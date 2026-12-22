@@ -7,6 +7,7 @@ import * as G from '../../paintball/rules.ts';
 import { groundAt, lieAt, sunk, type World } from '../../paintball/world.ts';
 import { step, type Jumper } from '../drop.ts';
 import { PROP } from '../arms/rules.ts';
+import { itemOf } from '../slots.ts';
 import { pocket } from '../arms/pocket.ts';
 import { gunWith } from '../gear.ts';
 import { Splashdown } from '../match.ts';
@@ -14,6 +15,7 @@ import * as R from '../rules.ts';
 import { seaAt } from '../sea/surface.ts';
 import type { coming } from './coming.ts';
 import { LASTS } from './wave.ts';
+const DUCK = itemOf('duck');
 
 const NORTH = 8, seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, n | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
 function setup(settings: Partial<R.Settings> = {}, seed = 5) {
@@ -65,10 +67,10 @@ test('nor can they throw or set down what is in their pocket', () => {
   // Not to the last of it, when they are let go and may.
   for (let i = 0; i < 12 / TICK && tried <= 60; i++) {
     const rolling = (body.tumble?.t ?? -1) >= 1;
-    if (rolling) { if (tried & 1) pocket(me, 'duck', 1); else pocket(me, 'grenades', 1); tried++; }
-    go(TICK, { b: K.holding(tried & 1 ? G.GRENADE : G.THING) | (rolling ? K.USE : 0) });
+    if (rolling) { pocket(me, tried & 1 ? 'duck' : 'grenades', 1); tried++; }
+    go(TICK, { b: K.holding(tried & 1 ? G.GRENADE : DUCK) | (rolling ? K.USE : 0) });
     // The tick that has them back on their feet, they may.
-    if (rolling && (body.tumble?.t ?? -1) >= 0) { assert.ok(me.grenades || body.pocket); assert.equal(m.view().props.length + m.view().tossed.length, 0); }
+    if (rolling && (body.tumble?.t ?? -1) >= 0) { assert.ok(me.grenades || body.things); assert.equal(m.view().props.length + m.view().tossed.length, 0); }
   }
   assert.ok(tried > 60);
 });
@@ -134,8 +136,8 @@ test('paint it covers is washed off, and sentries it catches break', () => {
 });
 test('it carries off whatever else is set down where it is rough, and leaves what is out of its reach', () => {
   const { m, go, wave, body, me } = at(164, 215), stands = (z: number, y = lieAt(m.world, body.x, z)) => {
-    Object.assign(body, { z, y, ground: true }); go(0.8, { b: K.holding(G.THING) });
-    pocket(me, 'duck', 1); go(TICK, { b: K.holding(G.THING) | K.USE, pitch: -1.4 }); go(1.5);
+    Object.assign(body, { z, y, ground: true }); go(0.8, { b: K.holding(DUCK) });
+    pocket(me, 'duck', 1); go(TICK, { b: K.holding(DUCK) | K.USE, pitch: -1.4 }); go(1.5);
   };
   // They last 45 seconds by themselves.
   wave.send(NORTH, 1); go(28); stands(235); stands(215, 10.5);

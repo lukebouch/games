@@ -16,7 +16,8 @@ import { step, type Jumper } from '../drop.ts';
 import { GUN_OF, KINDS, NAMES, ODD_GUNS, POCKET, SET_DOWN, THROWN, deal, gunWith, type Kind, type Thing } from '../gear.ts';
 import { NONE } from '../twists/days.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, suits } from './guns.ts';
-import { pocket, pocketOf } from './pocket.ts';
+import { kindsOf, manyOf, pocket } from './pocket.ts';
+import { itemOf } from '../slots.ts';
 import './models.ts';
 import { showArms } from './show.ts';
 import { inHand, smoke } from './things.ts';
@@ -42,8 +43,8 @@ function yard(people = 2, seed = 4) {
   const who = (id: number) => m.find(id)!, body = (id: number) => who(id).body as Jumper;
   const give = (id: number, kind: Kind) => { const p = who(id), gun = GUN_OF[kind]; if (gun !== undefined) { p.weapon.bag = [...P.bagOf(p.weapon), gunWith(gun)]; } else pocket(p, kind as Thing, POCKET[kind as Thing].most); };
   const props = (kind?: Thing) => { const l = m.view().props, out: Prop[] = []; for (let i = 0; i < l.length; i += PROP) out.push({ id: l[i], kind: THINGS[l[i + 1]], by: l[i + 2], at: l[i + 3], x: l[i + 4], y: l[i + 5], z: l[i + 6], yaw: l[i + 7], n: l[i + 8] }); return kind ? out.filter(p => p.kind === kind) : out; };
-  /** Uses what is in their pocket once, looking that way. */
-  const use = (id: number, yaw = 0, pitch = 0) => { go(0.7, { [id]: { b: K.holding(G.THING), yaw, pitch } }); go(TICK, { [id]: { b: K.holding(G.THING) | K.USE, yaw, pitch } }); };
+  /** Uses the first kind of thing they have once, looking that way. */
+  const use = (id: number, yaw = 0, pitch = 0) => { const b = K.holding(itemOf(kindsOf(who(id))[0] ?? 'smoke')); go(0.7, { [id]: { b, yaw, pitch } }); go(TICK, { [id]: { b: b | K.USE, yaw, pitch } }); };
   return { m, go, put, who, body, give, props, use };
 }
 /** The yaw to look at `b` from `a`. */
@@ -52,7 +53,7 @@ const WEST = Math.PI / 2, EAST = -Math.PI / 2;
 const room = (f: (k: Kit) => void = () => {}): World => { const k = new Kit({ name: 't', w: 60, d: 60 }); k.zone(0, 0, 0, 2, 2); f(k); return k.done(); };
 
 test('controls carry everything that can be in hand', () => {
-  for (const item of [G.PISTOL, G.GRENADE, G.SENTRY, G.THERMAL, G.THING, BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT] as const) assert.equal(K.itemOf(K.tidy({ ...K.IDLE, b: K.holding(item) | K.FIRE })), item);
+  for (const item of [G.PISTOL, G.GRENADE, G.SENTRY, G.THERMAL, ...THINGS.map(itemOf), BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT] as const) assert.equal(K.itemOf(K.tidy({ ...K.IDLE, b: K.holding(item) | K.FIRE })), item);
   for (const g of [G.RIFLE, G.RPG, BLUNDERBUSS, SLINGSHOT] as const) assert.equal(K.gunOf(K.gunBits(g) | K.ALIVE | K.GROUNDED), g);
 });
 test('the blunderbuss sends out a fan of paint, the same for the server and for every browser, that only goes a little way', () => {
@@ -79,7 +80,7 @@ test('bubbles slow to the pace of the breeze and hang about for whoever walks in
 test('each gun and each thing fits in the hands, however full and while it is filled', () => {
   const boxes = (h: object) => { let n = 0; hands(new Rig(() => n++), { c: '#ffffff', outfit: 0, ammo: 0, reload: -1, tall: false, kick: 0.5, bobX: 0, bobY: 0, lagX: 0, lagY: 0, draw: 0, aim: 0, torch: true, ...h } as never); return n; };
   for (const item of [BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT] as const) for (let ammo = 0; ammo <= G.specOf(item).hopper; ammo++) for (const reload of [-1, 0.2, 0.75]) { const n = boxes({ item, ammo, reload }); assert.ok(n > 8 && n <= HAND_BOXES, `${G.specOf(item).name} with ${ammo} needs ${n}`); }
-  for (const kind of THINGS) { const n = boxes({ item: G.THING, thing: (r: Rig, c: string) => inHand(r, kind, c) }); assert.ok(n > 3 && n <= HAND_BOXES, `${kind} needs ${n}`); }
+  for (const kind of THINGS) { const n = boxes({ item: itemOf(kind), thing: (r: Rig, c: string) => inHand(r, kind, c) }); assert.ok(n > 3 && n <= HAND_BOXES, `${kind} needs ${n}`); }
 });
 test('a slingshot is heard by nobody, and its balloon soaks those near where it lands', () => {
   const { m, go, who, body, give, put } = yard(2); let heard = 0;
@@ -95,20 +96,15 @@ test('one shot of the blunderbuss up close soaks them through, once', () => {
   assert.ok(!who(2).alive); assert.equal(who(1).splats, 1);
 });
 
-test('a pocket holds one kind at a time and so many of it, and G swaps it for another', () => {
+test('so many of each kind are carried and no more', () => {
   const { m, go, who, body } = yard(1), me = who(1), b = body(1), lay = (...kinds: Kind[]) => { m.dropped = kinds.map((kind, i) => ({ id: 900 + i, kind, p: [b.x, b.y, b.z] as [number, number, number] })); };
-  lay('smoke', 'smoke', 'smoke', 'duck', 'grenades'); go(1);
-  assert.deepEqual(pocketOf(me), { kind: 'smoke', n: POCKET.smoke.most }); assert.deepEqual(m.dropped.map(d => d.kind), ['smoke', 'duck', 'grenades']);
-  m.dropped = m.dropped.slice(1); go(TICK, { 1: { b: K.holding(G.PISTOL) | K.DROP } });
-  assert.deepEqual(pocketOf(me), { kind: 'duck', n: POCKET.duck.n }); assert.deepEqual(m.dropped.map(d => [d.kind, d.n]), [['grenades', undefined], ['smoke', POCKET.smoke.most]]);
-  m.dropped = m.dropped.slice(0, 1); go(TICK, { 1: { b: K.holding(G.PISTOL) | K.DROP } });
-  assert.equal(me.grenades, POCKET.grenades.n); assert.equal(b.pocket, undefined);
-  lay('grenades', 'sentry'); go(0.5); assert.equal(me.grenades, POCKET.grenades.n * 2); assert.equal(me.sentries, 0);
+  lay('smoke', 'smoke', 'smoke', 'duck', 'sentry', 'sentry'); go(1);
+  assert.deepEqual(b.things, { smoke: POCKET.smoke.most, duck: POCKET.duck.n }); assert.equal(me.sentries, 1); assert.deepEqual(m.dropped.map(d => d.kind), ['smoke', 'sentry']);
 });
-test('whoever goes out leaves what was in their pocket, as many as there were', () => {
+test('whoever goes out leaves what they had to throw or set down, as many as there were', () => {
   const { m, who, give } = yard(2);
   give(1, 'tent'); (m as unknown as { eliminate(p: Player, fate: string): void }).eliminate(who(1), 'splat');
-  assert.deepEqual(m.dropped.filter(d => d.kind === 'tent').map(d => d.n), [POCKET.tent.most]); assert.equal(pocketOf(who(1)), null);
+  assert.deepEqual(m.dropped.filter(d => d.kind === 'tent').map(d => d.n), [POCKET.tent.most]); assert.equal(manyOf(who(1), 'tent'), 0);
 });
 test('each of these is a treat to find, and most guns lying about are the ones people know', () => {
   const dealt = deal(40_000, seeded(9)).filter(Boolean).map(n => KINDS[n - 1]), share = (l: readonly Kind[]) => dealt.filter(k => l.includes(k)).length / dealt.length, guns = share(KINDS.filter(k => GUN_OF[k] !== undefined));
@@ -117,11 +113,11 @@ test('each of these is a treat to find, and most guns lying about are the ones p
 });
 
 test('a smoke pot goes off where it comes down, for browsers as for the server, and nothing is seen through it until it thins', () => {
-  const { m, go, body, give, props, use } = yard(2), w = m.world;
+  const { m, go, who, give, props, use } = yard(2), w = m.world;
   give(1, 'smoke'); use(1, 0, 0.1);
   const l = m.view().tossed, t: Tossed = { id: l[0], kind: THINGS[l[1]], by: l[2], at: l[3], x: l[4], y: l[5], z: l[6], vx: l[7], vy: l[8], vz: l[9] }, mine = thrown(t); let n = 1; while (!flies(w, mine)) n++;
   go(3); const [p] = props('smoke'), end = rests(w, mine);
-  assert.ok(Math.hypot(end.x - p.x, end.y - p.y, end.z - p.z) < 0.002); assert.equal(p.at, t.at + n - 1); assert.equal(m.view().tossed.length, 0); assert.equal(body(1).pocket!.n, POCKET.smoke.most - 1);
+  assert.ok(Math.hypot(end.x - p.x, end.y - p.y, end.z - p.z) < 0.002); assert.equal(p.at, t.at + n - 1); assert.equal(m.view().tossed.length, 0); assert.equal(manyOf(who(1), 'smoke'), POCKET.smoke.most - 1);
   const through = (y = 1.4) => m.veils(p.x, p.y + y, p.z - 15, p.x, p.y + y, p.z + 15);
   assert.ok(through()); assert.ok(!m.veils(p.x - 12, p.y + 1.4, p.z - 15, p.x - 12, p.y + 1.4, p.z + 15), 'only through it'); assert.ok(!through(12), 'or over it');
   assert.ok(!m.veils(p.x, p.y + 1.4, p.z, p.x + 1, p.y + 1.4, p.z), 'close up they see each other');
@@ -228,13 +224,13 @@ test('a browser draws everything that is out, as it comes, once it is hit and as
   put(2, -60); let drawn = 0, bad = 0;
   const rig = new Rig((e, ...rest) => { drawn++; if (![...e, ...rest.filter(v => typeof v === 'number')].every(Number.isFinite)) bad++; }), boxes = { rig, light: [0, 0, 0, 1] };
   const field = { things: boxes, streaks: boxes, inView: () => true, cam: { position: { x: FLAT[0], y: 5, z: FLAT[1] + 9 }, rotation: { x: 0, y: 0 }, aspect: 1.6, fov: 75 } }, quiet = () => {};
-  const show = showArms({ field, myId: 1, me: () => body(1), world: () => m.world, yaw: () => 0, holding: () => G.THING, tell: quiet, sound: quiet, say: quiet, burst: quiet, colour: () => '#3377ee' } as never);
+  const show = showArms({ field, myId: 1, me: () => body(1), world: () => m.world, yaw: () => 0, holding: () => itemOf(kindsOf(m.find(1)!)[0] ?? 'smoke'), tell: quiet, sound: quiet, say: quiet, burst: quiet, colour: () => '#3377ee' } as never);
   let now = 0;
   const look = () => { const v = structuredClone(m.view()); show.view!(v as never, { kit: { grenades: 0, sentries: 0 } } as never); now += 0.1; show.frame!(0.1, m.ticks, 0); drawn = bad = 0; show.draw!(now, [0, 0, 0, 1] as never, id => body(id) as never); return drawn; };
   look();
   for (const kind of THINGS) {
-    delete body(1).pocket; const none = look();
-    give(1, kind); put(1, THINGS.indexOf(kind) * 3 - 6); use(1, 0, -0.2); go(1.2); delete body(1).pocket;
+    delete body(1).things; const none = look();
+    give(1, kind); put(1, THINGS.indexOf(kind) * 3 - 6); use(1, 0, -0.2); go(1.2); delete body(1).things;
     assert.ok(props(kind).length, kind); look(); assert.ok(look() > none, `${kind} is drawn`); assert.equal(bad, 0, kind);
     const l = m.view().props; if (kind !== 'smoke') { l[l.length - 1]++; look(); assert.equal(bad, 0, `${kind}, hit`); }
   }

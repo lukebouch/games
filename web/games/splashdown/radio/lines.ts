@@ -12,14 +12,14 @@ const said = (name: string) => name.replace(/^The /, 'the ');
 export const nearest = (x: number, z: number): string => said(PLACES.reduce((a, p) => Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a).name);
 
 /** As the plane sets off, before whatever is different today. */
-export const hello = (rnd: Rnd, hour: Hour = 'day') => pick([`Ranger Radio, good ${hour === 'dawn' || hour === 'day' ? 'morning' : 'evening'}.`, 'This is Ranger Radio. Seat belts, please.', 'Ranger Radio here, awake and mostly dressed.', 'Welcome to Paintball Island, says Ranger Radio.', 'Ranger Radio on the air.', 'You are listening to Ranger Radio. There is nothing else to listen to.'], rnd);
+export const hello = (rnd: Rnd, hour: Hour = 'day') => pick([`Ranger Radio, good ${hour === 'dawn' || hour === 'day' ? 'morning' : 'evening'}.`, 'This is Ranger Radio. Seat belts, please.', 'Ranger Radio here, awake and mostly dressed.', 'Welcome to Splashdown Island, says Ranger Radio.', 'Ranger Radio on the air.', 'You are listening to Ranger Radio. There is nothing else to listen to.'], rnd);
 /** The ring is about to close round somewhere else. */
 export const moving = (x: number, z: number, last: boolean, rnd: Rnd) => { const at = nearest(x, z); return last
   ? pick([`Last circle, round ${at}. Everyone be nice.`, `It all ends by ${at}. No pushing.`, `One circle left, by ${at}. Good luck to all of you.`], rnd)
   : pick([`The next ring is round ${at}. Do keep up.`, `Next ring: ${at}. Bring a friend.`, `The ring closes round ${at} next. It is very pretty and you must not touch it.`, `Everybody to ${at}, please. The ring is coming too.`], rnd); };
 export const firstOut = (who: string, rnd: Rnd) => pick([`First one out is ${who}. Hard luck, ${who}.`, `${who} is out already. Somebody get ${who} a towel.`, `A round of applause for ${who}, who is first out.`], rnd);
 /** Somebody is doing rather well. */
-export const rampage = (who: string, n: number, rnd: Rnd) => pick([`${who} has splatted ${n}. Would somebody have a word?`, `That is ${n} for ${who}. The laundry will be furious.`, `${n} splats for ${who}. I would walk the other way.`], rnd);
+export const rampage = (who: string, n: number, rnd: Rnd) => pick([`${who} has soaked ${n}. Would somebody have a word?`, `That is ${n} for ${who}. The laundry will be furious.`, `${n} soakings for ${who}. I would walk the other way.`], rnd);
 /** Only so many are still in. */
 export const LEFT: Readonly<Record<number, readonly string[]>> = {
   12: ['A dozen of you left. The gift shop closes at five.', 'Twelve left. The bus home is filling up nicely.'],
@@ -32,7 +32,7 @@ export const CHAT: readonly string[] = [
   'Lost property has one canoe paddle, one left boot and a tuba. No questions asked.',
   'Whoever is feeding the bears: they would like more mustard.',
   'A reminder that the bison is not a bus.',
-  'Please stop painting the scenery. We only just got it dry.',
+  'Please stop watering the scenery. We only just got it dry.',
   'Would the owner of a very small red hat please come and explain it.',
   'Visitors are asked not to race the squirrels. It upsets them when they win.',
   'The gift shop is open. We have mugs. We have so many mugs.',
@@ -56,11 +56,11 @@ export const CHAT: readonly string[] = [
 export const HINTS: readonly string[] = [
   'If you are after something gold, people do talk about the Lost Temple.',
   'Thunder Peaks is the place for wings. It is also the place for falling off.',
-  'Somebody at Maple Mill is giving out paint smocks. They take one hit for you.',
+  'Somebody at Maple Mill is giving out raincoats. One takes the first of a soaking for you.',
   'Stilt Town has radars. It will know you are coming. So will you.',
   'There are spring boots at Geyser Basin. Mind the ceiling.',
-  'You can see a very long way from Lighthouse Point, and there are snipers there to do it with.',
-  'The Sea Fort still has its machine guns. The sea has not attacked in years.',
+  'You can see a very long way from Lighthouse Point, and there are Long Jets there, to reach it with.',
+  'The Sea Fort still has its Drenchers. The sea has not attacked in years.',
   'Your ranger badges are on your map. There is something nice for each one.',
   'If the ring looks far away, it is walking towards you.',
   'Orange smoke is a supply drop. Everyone else can see it as well.',
@@ -71,17 +71,19 @@ export const HINTS: readonly string[] = [
   'A twister leans the way it is going. So should you, in the other direction.',
   'Five stone beasts are asleep about the island. The old vault at the Lost Temple listens for them.',
   'There is often a map in a bottle on the beach. The cross is where you think it is.',
-  'If something looks odd, splat it. You would not believe what some of it does.',
-  'Splat the dish up the radio mast, and it will tell you where everybody is.',
-  'A tent keeps the paint off you for a while. It is also rather cosy.',
+  'If something looks odd, soak it. You would not believe what some of it does.',
+  'Soak the dish up the radio mast, and it will tell you where everybody is.',
+  'A tent keeps the water off you for a while. It is also rather cosy.',
   'Hats are free. Walk up to a stand to take one, and leave yours for somebody else.',
   'Keep still in a bush and you are a bush. Nobody looks twice at a bush.',
   'A gilded chest wants a golden key. The keys are about. We counted them out, not in.',
   'You may stay under the sea for as long as you can hold your breath. Tanks help.',
   'If every goose in a field goes up at once, somebody is standing in the geese.',
   'A bison pawing the ground is not waving at you. Step to one side.',
-  'Raccoons take things. Splat one and it will give them back.',
+  'Raccoons take things. Soak one and it will give them back.',
   'If every animal on the shore is running uphill, run uphill.',
+  'If your tank is empty: this is an island. Stand in the edge of it.',
+  'If you are wet, stay out of the way for a bit and you will dry. It works for laundry.',
 ];
 /** What to say when nothing is going on, all match, in an order of its own: a joke or two for each hint. */
 export function chatter(rnd: Rnd): string[] {

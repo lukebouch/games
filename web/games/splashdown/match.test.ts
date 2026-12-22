@@ -59,7 +59,7 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
 test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
   const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 6 }, 1, 9);
   go(G.COUNTDOWN + 6 * 60 + 60);
-  assert.match(m.result ?? m.phase.name, /at Paintball Royale!$/);
+  assert.match(m.result ?? m.phase.name, /at Splashdown!$/);
   assert.equal(m.view().won?.length, 1);
 });
 test('they walk about in the plane, which carries them along, and its walls and shut ramp keep them in', () => {
@@ -147,12 +147,10 @@ test('a golden gun takes over from a plain one, holding twice as much', () => {
   assert.ok(me.weapon.gold); assert.equal(me.weapon.ammo, 60); assert.equal(me.weapon.spare, 90); assert.equal(me.weapon.refill * 2, G.RELOAD_TICKS);
   go(0.5, hold(G.PISTOL)); assert.ok(!me.weapon.gold); go(0.5, hold(G.RIFLE)); assert.ok(me.weapon.gold);
 });
-test('a smock takes one hit, boots jump high, and wings open once, high up', () => {
+test('boots jump high, and wings open once, high up', () => {
   const { m, go, me, body, put } = landed();
-  put('smock', 'boots', 'wings', 'radar'); go(1);
+  put('smock', 'boots', 'wings', 'radar'); go(1); assert.ok(me.alive);
   assert.ok(m.smocks.has(1) && body.boots && body.wings && body.radar);
-  const spared = m as unknown as { spared(p: unknown): boolean };
-  assert.equal(spared.spared(me), true); assert.equal(spared.spared(me), false);
   // Out in the open, on the flat by Boardwalk Park.
   Object.assign(body, { x: 120, z: 100, y: 60, vx: 0, vy: 0, vz: 0 }); go(4);
   const y = body.y; let top = 0;

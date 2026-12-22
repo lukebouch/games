@@ -1,4 +1,4 @@
-// The plane everyone comes in on, what lies about to be found, and the smock, out of boxes like the rest of Paintball.
+// The plane everyone comes in on, what lies about to be found, and the raincoat, out of boxes like the rest of Paintball.
 import { GUN_OF, isGold, isPocketed, type Kind } from './gear.ts';
 import { BENCH, FREIGHT, HOLD_H, HOLD_L, HOLD_W, RAMP } from './flight.ts';
 import { C, GOLD } from '../paintball/look.ts';
@@ -8,6 +8,7 @@ import { MACHINE, PISTOL, RIFLE, RPG, SNIPER } from '../paintball/rules.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
 import { lying as thing } from './arms/things.ts';
 import './arms/models.ts';
+import { CLEAR, GLEAM, WATER } from './arms/soakers.ts';
 import { key } from './chests/model.ts';
 import { hookAndLine, jetpack } from './gadgets/models.ts';
 import { fin, tank } from './sea/models.ts';
@@ -16,6 +17,8 @@ import type { Rig } from '../../kit/three/rig.ts';
 const { ink, cream, yellow } = C;
 const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', ORANGE = '#ff8a1f', PURPLE = '#8f5be8';
 const HIDE = '#7a4526', SHELL = '#f4ecd6', SHADE = '#d3c5a4', DECK = '#5b6478', RIB = '#8d97ab', GLASS = '#2b4a6b';
+/** The raincoat in the light and in its seams, and the bottom of the water jug. */
+const SLICK = '#ffdc6b', FOLD = '#e5ab1e', TIDE = '#1f86c4';
 const Q = Math.PI / 4;
 
 // ---- The plane
@@ -122,15 +125,17 @@ export function plane(r: Rig, t: number, down: number) {
 // ---- What lies about
 
 /** What marks each kind of loot from afar, on its pad and in its paint. */
-export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', pistol: '#8e97aa', goldRifle: GOLD, goldSniper: GOLD, goldMachine: GOLD, goldPistol: GOLD, paint: '#4fbf4a', grenades: TEAL, smock: yellow, sentry: '#ff5fa2', wings: '#f4ecd6', boots: '#a8502e', radar: '#20283a', scuba: '#1fa2c9', fins: '#ffb01f', jets: '#e2483d', hook: '#8a6cf0', key: GOLD, blunderbuss: '#c8862a', bouncer: '#ff5f4a', bubbles: '#5fd6c0', slingshot: '#e0a35e', smoke: '#9b6cf0', duck: '#ffc928', pad: '#f03f8f', tent: '#ff8a1f', sprinkler: '#2fa8e8', bush: '#3f9a3a' };
+export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', pistol: '#8e97aa', goldRifle: GOLD, goldSniper: GOLD, goldMachine: GOLD, goldPistol: GOLD, paint: GLEAM, grenades: TEAL, smock: yellow, sentry: '#ff5fa2', wings: '#f4ecd6', boots: '#a8502e', radar: '#20283a', scuba: '#1fa2c9', fins: '#ffb01f', jets: '#e2483d', hook: '#8a6cf0', key: GOLD, blunderbuss: '#c8862a', bouncer: '#ff5f4a', bubbles: '#5fd6c0', slingshot: '#e0a35e', smoke: '#9b6cf0', duck: '#ffc928', pad: '#f03f8f', tent: '#ff8a1f', sprinkler: '#2fa8e8', bush: '#3f9a3a' };
 /** How big each floats, so a rocket launcher doesn't dwarf a rifle, and how far back its middle is. */
 const FLOAT: Record<number, readonly [k: number, z: number]> = { [RIFLE]: [1.25, 0.1], [SNIPER]: [1.05, 0.36], [MACHINE]: [1.2, 0.19], [RPG]: [1.2, 0.2], [PISTOL]: [1.6, 0.15], [BLUNDERBUSS]: [1.35, 0.1], [BOUNCER]: [1.35, 0.2], [BUBBLES]: [1.7, 0.14], [SLINGSHOT]: [1.75, 0.12] };
 
-/** The front of the smock from the middle of its neck, looking along -z, `d` thick. */
-function apron(r: Rig, d: number) {
-  r.box(0.42, 0.26, d, yellow, 0, -0.13, 0).box(0.62, 0.5, d, yellow, 0, -0.49, 0);
-  r.box(0.3, 0.17, 0.02, cream, 0.04, -0.57, -d / 2 - 0.006);
-  r.box(0.15, 0.13, 0.02, RED, -0.1, -0.13, -d / 2 - 0.008).box(0.05, 0.2, 0.02, RED, -0.13, -0.22, -d / 2 - 0.006).box(0.17, 0.15, 0.02, BLUE, 0.2, -0.36, -d / 2 - 0.008).box(0.16, 0.16, 0.02, TEAL, -0.2, -0.6, -d / 2 - 0.008);
+/** The front of a yellow raincoat from the middle of its neck, looking along -z, `d` thick: done up with toggles, with a flap over each pocket. */
+function coat(r: Rig, d: number) {
+  const front = -d / 2;
+  r.box(0.42, 0.26, d, yellow, 0, -0.13, 0).box(0.62, 0.5, d, yellow, 0, -0.49, 0).box(0.64, 0.05, d + 0.02, FOLD, 0, -0.725, 0);
+  r.box(0.09, 0.66, 0.02, FOLD, 0, -0.37, front - 0.004);
+  for (let i = 0; i < 4; i++) r.box(0.13, 0.035, 0.02, cream, 0, -0.14 - i * 0.16, front - 0.016).box(0.04, 0.05, 0.02, ink, 0.05, -0.14 - i * 0.16, front - 0.024);
+  for (const s of [-1, 1]) r.box(0.17, 0.05, 0.03, FOLD, s * 0.19, -0.47, front - 0.008).box(0.15, 0.14, 0.02, SLICK, s * 0.19, -0.56, front - 0.004).push().move(s * 0.1, -0.03, front - 0.01).rz(s * 0.5).box(0.17, 0.09, 0.03, SLICK).pop();
 }
 /** Lying on the ground at the rig. */
 export function find(r: Rig, kind: Kind, t: number) {
@@ -139,12 +144,13 @@ export function find(r: Rig, kind: Kind, t: number) {
   for (let i = 0; i < 4; i++) r.push().ry(i * Q).up(1.3, 0.1, 0.54, cream, 0, 0, 0).up(1.06, 0.22, 0.44, c, 0, 0, 0).pop();
   floating(r, kind, t);
 }
-/** A tin of paint with a dripping lip and its handle up. */
-function tin(r: Rig) {
-  for (let i = 0; i < 2; i++) r.push().ry(i * Q).up(0.5, 0.58, 0.5, STEEL, 0, 0, 0).up(0.505, 0.26, 0.505, cream, 0, 0.14, 0).up(0.56, 0.06, 0.56, '#8e97aa', 0, 0.55, 0).up(0.46, 0.04, 0.46, TINTS.paint, 0, 0.59, 0).pop();
-  r.box(0.2, 0.18, 0.02, RED, -0.05, 0.27, -0.27).box(0.12, 0.12, 0.02, BLUE, 0.1, 0.32, -0.275).box(0.1, 0.09, 0.02, yellow, 0.06, 0.2, -0.275);
-  r.box(0.1, 0.3, 0.03, TINTS.paint, 0.14, 0.48, -0.29).box(0.08, 0.17, 0.03, TINTS.paint, -0.16, 0.53, -0.29);
-  r.limb(-0.29, 0.52, 0, -0.17, 0.86, 0, 0.035, ink).limb(0.29, 0.52, 0, 0.17, 0.86, 0, 0.035, ink).box(0.36, 0.06, 0.06, HIDE, 0, 0.86, 0);
+/** A big jug of water, with a spout and a handle, and a drop on its label. */
+function jug(r: Rig) {
+  for (let i = 0; i < 2; i++) r.push().ry(i * Q).up(0.5, 0.04, 0.5, TIDE, 0, 0, 0).up(0.48, 0.4, 0.48, WATER, 0, 0.04, 0).up(0.484, 0.03, 0.484, GLEAM, 0, 0.42, 0).up(0.476, 0.09, 0.476, CLEAR, 0, 0.45, 0).up(0.3, 0.12, 0.3, CLEAR, 0, 0.54, 0).up(0.24, 0.1, 0.24, ORANGE, 0, 0.66, 0).pop();
+  // Two ribs round it, and the handle.
+  for (const y of [0.1, 0.35]) for (let i = 0; i < 2; i++) r.push().ry(i * Q).up(0.505, 0.03, 0.505, CLEAR, 0, y, 0).pop();
+  r.limb(0.2, 0.56, 0, 0.4, 0.5, 0, 0.06, cream).limb(0.4, 0.52, 0, 0.4, 0.2, 0, 0.06, cream).limb(0.4, 0.22, 0, 0.24, 0.16, 0, 0.06, cream);
+  for (const s of [-1, 1]) r.box(0.26, 0.2, 0.02, cream, 0, 0.24, s * 0.258).box(0.1, 0.09, 0.02, BLUE, 0, 0.215, s * 0.266).box(0.05, 0.06, 0.02, BLUE, 0, 0.28, s * 0.266);
 }
 /** A pair of folded wings with their straps. */
 function pack(r: Rig) {
@@ -185,7 +191,7 @@ export function floating(r: Rig, kind: Kind, t: number) {
     for (const s of [-1, 1]) { r.push().move(s * 0.27, -0.08 + s * 0.08, 0).rz(-s * 0.22).scale(1.75); grenade(r, c); r.pop(); }
   } else if (kind === 'sentry') {
     r.move(0, -0.5, 0).scale(0.95); sentry(r, c, 0, 0, 0);
-  } else if (kind === 'paint') tin(r.move(0, -0.3, 0).rz(0.12));
+  } else if (kind === 'paint') jug(r.move(0, -0.3, 0).rz(0.12));
   else if (kind === 'wings') pack(r);
   else if (kind === 'boots') { for (const s of [-1, 1]) { r.push().move(s * 0.24, -0.35 + s * 0.05, 0); boot(r); r.pop(); } }
   else if (kind === 'key') key(r.move(0, 0.05, 0), 0.95);
@@ -199,13 +205,14 @@ export function floating(r: Rig, kind: Kind, t: number) {
   else {
     // Hung on a peg like washing.
     r.move(0, 0.42, 0).box(0.08, 0.16, 0.08, STEEL, 0, 0.12, 0).box(0.66, 0.07, 0.07, HIDE, 0, 0.04, 0);
-    r.scale(1.15); apron(r, 0.12);
+    r.scale(1.15); coat(r, 0.12);
   }
   r.pop();
 }
-/** Over the front of a fighter who stands at the rig, looking along -z. Their sleeves, back and head show whose side they are on. */
+/** Over the front of a fighter who stands at the rig, looking along -z, with its hood down behind. Their sleeves, back and head show whose side they are on. */
 export function smock(r: Rig) {
-  r.push().move(0, 1.27, -0.265); apron(r, 0.05); r.pop();
+  r.push().move(0, 1.27, -0.265); coat(r, 0.05); r.pop();
   for (const s of [-1, 1]) r.box(0.09, 0.05, 0.42, yellow, s * 0.2, 1.33, -0.07);
   r.box(0.67, 0.06, 0.42, yellow, 0, 0.82, -0.05);
+  r.box(0.44, 0.1, 0.12, yellow, 0, 1.33, 0.2).box(0.34, 0.12, 0.1, SLICK, 0, 1.28, 0.24);
 }

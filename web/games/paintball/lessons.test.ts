@@ -99,6 +99,7 @@ test('every device has its own words, which change once the thing is in hand', (
   for (const l of LESSONS) if (l !== 'hill') assert.equal(new Set((['keys', 'pad', 'touch'] as const).map(d => words(l, NOW, d))).size, 3, l);
   assert.equal(words('grenade', NOW, 'keys'), 'Press 2, then click to throw your grenade');
   assert.equal(words('grenade', { ...NOW, item: G.GRENADE }, 'keys'), 'Click to throw your grenade');
+  assert.equal(words('grenade', { ...NOW, item: G.GRENADE, water: true }, 'keys'), 'Click to throw your water balloon');
 });
 
 test('what was stored is only believed where it makes sense', () => {

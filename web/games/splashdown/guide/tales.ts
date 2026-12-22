@@ -5,7 +5,7 @@ import { either } from './land.ts';
 import type { Chapter, Page } from './page.ts';
 import { fable } from './poses.ts';
 
-const CROSS = { id: 'cross', name: 'Upset', hint: 'Not recommended.' } as const, DONE = { id: 'done', name: 'Having had enough', hint: 'It takes a good deal of paint, and usually company.' } as const;
+const CROSS = { id: 'cross', name: 'Upset', hint: 'Not recommended.' } as const, DONE = { id: 'done', name: 'Having had enough', hint: 'It takes a good deal of water, and usually company.' } as const;
 const tale = (kind: number, p: Omit<Page, 'draw' | 'homes'> & Partial<Pick<Page, 'draw'>>): Page => ({ homes: LEGENDS[kind].homes, draw: either(fable(kind), { cross: fable(kind, WARN, 0.7, { cross: 1, warn: 1 }), done: fable(kind, YIELD, 1.9, { over: true, hurt: 1 }) }), more: [CROSS, DONE], ...p });
 const PAGES: readonly Page[] = [
   tale(0, { id: 'mossy', name: 'Old Mossy', latin: 'Truncus dubius', where: 'Mirror Lake.', when: 'On mornings when the lake has one more log than usual.', line: 'Officially, it is a log. The log would like that in writing.', hint: 'Count the logs in the lake. Count them again.', on: 'water', turn: 0.45, fill: 1.02 }),

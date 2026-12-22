@@ -815,7 +815,7 @@ P('hill-zone', 160, 171, { w: 6, d: 4 });
 const strata = new Uint8Array(N); for (let c = 0; c < N; c++) strata[c] = crag[c] === 2 || red[c] || dry[c] > 0.3 && !walls[c] && !crag[c] ? 1 : crag[c] && (cover[c] === id.snow || cover[c] === id.snow2) ? 2 : walls[c] || steep[c] || stack[c] || inland[c] < 9 && inland[c] > 0 && rocky[c] > 0.45 ? 3 : 0;
 const rows = a => Array.from({ length: D }, (_, k) => a.subarray(k * W, k * W + W));
 const map = {
-  name: 'Paintball Island', w: W, d: D, ground: ['#84c050', '#8dc958'], soil: '#8f8f90', turf: '#6fa04c',
+  name: 'Splashdown Island', w: W, d: D, ground: ['#84c050', '#8dc958'], soil: '#8f8f90', turf: '#6fa04c',
   palette: { sky: '#3f94e8', fog: '#cdeafb', sun: '#fff0cb', hemiSky: '#b9deff', hemiGround: '#c9b0a0', azimuth: 145, elevation: 46, deep: '#0f7fb8', shallow: '#45dfd4', disc: 1 },
   robots: { few: 8, normal: 16, lots: 24 }, sheer: true,
   undergrowth: Object.fromEntries([['', 'meadow'], ...Object.entries(GROWS).flatMap(([h, l]) => l.map(n => [COLOURS[n], h]))]),

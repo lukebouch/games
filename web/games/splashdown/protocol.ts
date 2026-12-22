@@ -1,6 +1,7 @@
 // Paintball's messages, and what this game adds to them.
 import type * as K from '../paintball/protocol.ts';
 import type { Find, Kind } from './gear.ts';
+import type { Told as Soaks } from './soak/server.ts';
 import type { Told as Arms } from './arms/arms.ts';
 import type { Told as Band, ToldOne as BandOne } from './band/company.ts';
 import type { Told as Drops } from './drops/server.ts';
@@ -31,7 +32,7 @@ import type { Told as Forage, Mine as Foraging } from './forage/server.ts';
 export const AIR = 7, ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
-export type View = K.View & Sea & Tools & Fleet & Balloons & Steeds & Rides & Chests & Drops & Wave & Tempest & Twist & Visitors & Dress & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Wildlife & Park & Folk & Forage & Band & {
+export type View = K.View & Sea & Tools & Fleet & Balloons & Steeds & Rides & Chests & Drops & Wave & Tempest & Twist & Visitors & Dress & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Soaks & Wildlife & Park & Folk & Forage & Band & {
   flight: Flight;
   /** Ticks since the plane set off, up to a while after it has gone. */
   aloft: number;

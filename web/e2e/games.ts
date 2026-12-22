@@ -106,7 +106,7 @@ const ROWS: Row[] = [
     heard: (s, id, was) => { const p = by(s.view.players, id)?.p; return acked(s) && s.view.phase === 'play' && moved(p && { x: p[0], y: p[2] }, was); },
   },
   {
-    id: 'splashdown', name: 'Paintball Royale', play: 'play', wait: 20, small: { width: 640, height: 420 },
+    id: 'splashdown', name: 'Splashdown', play: 'play', wait: 20, small: { width: 640, height: 420 },
     ready: async (g, how) => {
       const b = g.page.locator('#stage').getByRole('button', { name: /to play$/ });
       // A finger plays straight away. A mouse has to be captured first.

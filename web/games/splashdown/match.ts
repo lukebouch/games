@@ -13,6 +13,7 @@ import { lieAt, sees, type World, AFLOAT, sunk } from '../paintball/world.ts';
 import './sound/music.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import { arms } from './arms/arms.ts';
+import { soaking, type Soaking } from './soak/server.ts';
 import { suits } from './arms/guns.ts';
 import { hasRoom, pocket, pocketOf } from './arms/pocket.ts';
 import { chests } from './chests/chests.ts';
@@ -110,6 +111,7 @@ export class Splashdown extends PaintballMatch {
   private readonly town: ReturnType<typeof visitors>;
   private readonly dressed: ReturnType<typeof dress>;
   private readonly clothes: Wardrobe;
+  private readonly soak: Soaking;
   /** Whichever of them a ball last met. */
   private met: Part | null = null;
 
@@ -137,7 +139,7 @@ export class Splashdown extends PaintballMatch {
     const about = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
     let wild: ReturnType<typeof wildlife>;
     let herd: ReturnType<typeof steeds>, plants: ReturnType<typeof forage>;
-    const parts = [locals, herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), this.dressed = dress(host, states), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), tunes];
+    const parts = [locals, herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), this.dressed = dress(host, states), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), this.soak = soaking(host, this.smocks), tunes];
     // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
     this.parts = [balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 })), ...tunes.posts.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground), ...parts];
     this.ready = true;
@@ -360,10 +362,11 @@ export class Splashdown extends PaintballMatch {
     return this.roams.next(p, this.players, this.ring!, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
   }
   protected override spared(p: Player) {
-    if (!this.parts.some(q => q.spared?.(p)) && !this.smocks.delete(p.id)) return false;
+    if (!this.parts.some(q => q.spared?.(p))) return false;
     p.shield = R.SAVED;
     return true;
   }
+  protected override withstood(p: Player, gun: G.Gun | undefined) { return this.soak.douse(p, gun); }
   /** What they had is left where they fell. */
   protected override eliminate(p: Player, fate: K.Fate) {
     super.eliminate(p, fate);

@@ -1,5 +1,6 @@
 // What Splashdown draws into Paintball's field and says over it: the plane, the way down, the finds and the ring here, and then each part's own (parts.ts).
 import type { Extra, Hang } from '../paintball/arena.ts';
+import { showSoak } from './soak/show.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { forDevice } from '../../kit/input/device.ts';
@@ -73,18 +74,18 @@ type Rider = { x: number; y: number; z: number; vx: number; vz: number; seen: nu
 
 /** What each find does for whoever has just picked it up, where its name doesn't say. */
 const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds twice as much and reloads twice as fast` : ({
-  paint: 'Paint tin: more for every gun you carry', smock: 'Paint smock: it takes one hit for you',
+  paint: 'Water jug: more for every gun you carry', smock: 'Raincoat: it takes the first of a soaking for you',
   wings: `Wings: ${forDevice({ keys: 'press Space', pad: 'press A', touch: 'tap Jump' })} in the air, high up, to fly`,
   boots: 'Spring boots: you jump more than twice as high', radar: `Radar: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows everyone within ${RADAR} m`,
   scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: `Golden key: ${forDevice({ keys: 'your map (Y) shows what it opens', pad: 'your map shows what it opens', touch: 'it opens a gilded chest' })}`,
   jets: `Jetpack: ${forDevice({ keys: 'hold Space', pad: 'hold A', touch: 'hold Jump' })} in the air to fly`, hook: `Grappling hook: ${forDevice({ keys: 'press E', pad: 'press RB', touch: 'tap Hook' })} to throw it at a wall and be pulled there`,
   blunderbuss: 'Blunderbuss: get close', bouncer: 'Bouncer: shoot it round corners', bubbles: 'Bubble Blower: leave some where they will walk', slingshot: 'Slingshot: nobody hears it',
-  smoke: 'Smoke pots: nobody sees through the cloud', duck: 'Decoy ducks: robots and radars take one for you', pad: 'Bounce pads: they throw whoever steps on them', tent: 'Pop-up tent: it stops paint for a while', sprinkler: 'Sprinkler: set it down and stand back',
+  smoke: 'Smoke pots: nobody sees through the cloud', duck: 'Decoy ducks: robots and radars take one for you', pad: 'Bounce pads: they throw whoever steps on them', tent: 'Pop-up tent: it stops water for a while', sprinkler: 'Sprinkler: set it down and stand back',
   bush: 'Bush: keep still and you are one',
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showBalloons, showFolk, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showDress, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showBand];
+const shows = (air: Air) => [showRadio(air), showBalloons, showFolk, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showDress, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showSoak, showBand];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -149,13 +150,13 @@ export const ride: Extra['open'] = given => {
       v = next as View;
       for (const p of v.players) colours.set(p.id, colorOf(p));
       const last = (o as Own).got, n = last?.n ?? 0;
-      if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More paint for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
+      if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More water for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
       got = n;
       for (const p of parts) p.view?.(v, o as Own);
     },
     worn() {
       const m = mine();
-      return !m ? [] : [v?.smocks.includes(myId) && 'Smock', m.wings && 'Wings', m.boots && 'Boots', m.radar && 'Radar', m.key && 'Golden key', ...parts.flatMap(p => p.worn?.() ?? [])].filter(s => typeof s === 'string');
+      return !m ? [] : [v?.smocks.includes(myId) && 'Raincoat', m.wings && 'Wings', m.boots && 'Boots', m.radar && 'Radar', m.key && 'Golden key', ...parts.flatMap(p => p.worn?.() ?? [])].filter(s => typeof s === 'string');
     },
     finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()) || parts.some(p => p.finds?.(x, z)); },
     soft: at => parts.some(p => p.soft?.(at)),
@@ -247,7 +248,7 @@ export const ride: Extra['open'] = given => {
         if (mine) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${mine} for the ${NAMES[kind]}`;
       });
       if (here || inAll(m)) return here;
-      return bag.some(inAll) ? forDevice({ keys: 'Out of paint: press Q for another gun', pad: 'Out of paint: press LB for another gun', touch: 'Out of paint: tap another gun' }) : 'Out of paint: find a paint tin or another gun';
+      return bag.some(inAll) ? forDevice({ keys: 'Out of water: stand in some, or press Q for another gun', pad: 'Out of water: stand in some, or press LB for another gun', touch: 'Out of water: stand in some, or tap another gun' }) : 'Out of water: stand in some, or find a jug or another gun';
     },
     status() {
       if (!v) return '';

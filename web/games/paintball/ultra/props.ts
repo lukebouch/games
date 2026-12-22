@@ -9,7 +9,7 @@ import { MeshBasicNodeMaterial, PointsNodeMaterial, ReferenceAttributeNode, type
 import { rgb } from '../../../kit/three/color.ts';
 import { C } from '../look.ts';
 import { IRON, STEEL, WOODS } from '../guns.ts';
-import { DRY, type Paintwork } from '../paintwork.ts';
+import { DRY, WET_FOR, type Paintwork } from '../paintwork.ts';
 import { PX } from '../splat.ts';
 import { cloudCover, inWind } from './common.ts';
 import type { Maker } from './context.ts';
@@ -116,7 +116,8 @@ const fleckAt = Fn(([p, r0, age]: [V2, F, F]) => {
 
 // ---- Paint (paintwork.ts) ----
 
-function paintMaterial(m: MeshLambertMaterial, paint: Paintwork, ctx: Parameters<Maker>[2]) {
+/** `under` is for the depth of wet patches alone (paintwork.ts). */
+function paintMaterial(m: MeshLambertMaterial, paint: Paintwork, ctx: Parameters<Maker>[2], under = false) {
   const l = ctx.lights, o = litOptions(m, { kind: 'paint' });
   const t = new MeshBasicNodeMaterial({ fog: false, vertexColors: true });
   if (o.polygonOffset) { t.polygonOffset = true; t.polygonOffsetFactor = o.polygonOffset[0]; t.polygonOffsetUnits = o.polygonOffset[1]; }
@@ -141,6 +142,7 @@ function paintMaterial(m: MeshLambertMaterial, paint: Paintwork, ctx: Parameters
     // Thin flecks dry first. The deep centre keeps its sheen after the rim goes matte.
     const thickness = smoothstep(0, .12, found.x.negate()).toVar();
     const gloss = smoothstep(thickness.mul(2).add(1), mix(float(8), float(DRY), thickness), age).oneMinus().toVar();
+    if (paint.watery) gloss.assign(smoothstep(.2, 4, age).oneMinus());
     const liquid = gloss.greaterThan(0);
     const n0 = normalWorld.toVar();
     const n = vec3(n0).toVar();
@@ -162,6 +164,21 @@ function paintMaterial(m: MeshLambertMaterial, paint: Paintwork, ctx: Parameters
       n.assign(n0.sub(slope.mul(gloss)).normalize());
     });
     Discard(found.x.greaterThanEqual(0));
+    if (paint.watery) {
+      const left = smoothstep(mix(float(8), float(13), thickness), WET_FOR, age).oneMinus().toVar();
+      Discard(left.lessThanEqual(0));
+      if (under) return vec4(0, 0, 0, 1);
+      // Lit as if it were white, to know how much light there is to shine. It darkens what is under it, and reflects the sky while it is fresh.
+      const s = shadeLit(l, vec3(1), n, light, null), full = s.indirect.add(s.direct), day = u.day.greaterThan(.5);
+      const here = full.clamp(vec3(.02), vec3(1.1)).toVar(), dark = left.mul(.42).toVar();
+      const eye = cameraPosition.sub(positionWorld).normalize(), ray = reflect(eye.negate(), n).toVar(), rim = n.dot(eye).clamp(0, 1).oneMinus().pow(4);
+      const edge = select(vFleck.equal(0).and(found.x.greaterThan(-PX * .75)), float(.2), float(0));
+      const glint = ray.dot(u.sun).max(0).pow(90).mul(select(day, float(.8), float(.3)));
+      const bright = edge.add(rim.mul(.7)).add(.06).add(glint).max(select(found.y.lessThan(0), float(.75), float(0))).mul(gloss).min(.85).toVar();
+      const a = dark.add(bright).sub(dark.mul(bright)).toVar();
+      const col = here.mul(vec3(.02, .10, .20).mul(dark).mul(bright.oneMinus()).add(select(found.y.lessThan(0), vec3(.86, .97, 1), vec3(.45, .82, 1)).mul(bright))).div(a.max(.001));
+      return vec4(litFog(col, s.world), a);
+    }
     const diff = diffuseColor.rgb.toVar();
     // Flecks are too small for an edge. Ultra always draws the paint wet (`wet` in paintwork.ts), so the shine is left to the reflection.
     If(vFleck.equal(0).and(found.x.greaterThan(-PX * .75)), () => { diff.mulAssign(.64); });
@@ -279,7 +296,7 @@ function starsMaterial() {
 }
 
 export const makers: Record<string, Maker> = {
-  paint: (m, r, c) => paintMaterial(m as MeshLambertMaterial, r.paint as Paintwork, c),
+  paint: (m, r, c) => paintMaterial(m as MeshLambertMaterial, r.paint as Paintwork, c, !!r.under),
   gun: (m, _, c) => gunMaterial(m as MeshLambertMaterial, c),
   // Broad sky reflection on painted wood, and a soft glint when it turns through sunlight.
   varnish: (m, r, c) => litMaterial(c.lights, litOptions(m as MeshLambertMaterial, r), s => {

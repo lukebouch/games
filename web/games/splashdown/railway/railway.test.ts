@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
+import type { Player } from '../../paintball/match.ts';
 import { overlaps } from '../../paintball/world.ts';
 import type { Ring } from '../../paintball/ring.ts';
 import { deal, make, sits } from '../band/places.ts';
@@ -15,8 +16,10 @@ import { RAIL } from '../steeds/kinds.ts';
 import { GROUNDS } from '../visitors/grounds.ts';
 import { can, cellAt, landOf, route } from '../wildlife/land.ts';
 import type { Jumper } from '../jumper.ts';
+import type { Host } from '../parts.ts';
 import { CARS, FLOOR, LOADS, NOSE, ROOF, SOLID, TAIL, ahead, into, outOf, trainAt } from './cars.ts';
 import { CROSSES, LENGTH, STANDS, between, beside as by, inTheWay, inTunnel, legFrom, limit, nearest, newOn, on, wrap } from './line.ts';
+import { passengers } from './passengers.ts';
 import { STOP, Plan, newNow } from './plan.ts';
 import { CROSSINGS, REFUGES, STATIONS } from './route.ts';
 import { lay, onTime, trained } from './step.ts';
@@ -143,6 +146,24 @@ test('they walk on from a platform, and off onto the next one', () => {
   lay(world, plan);
 });
 
+test('robots get off a train that has stopped for good, wherever they are on it', () => {
+  const shut: Ring = { x: 0, z: 0, r: 0, s: 1 }, left: string[] = [];
+  for (let i = 0; i < STATIONS.length; i++) {
+    const w = { ...island() }, stood = new Plan(0, 60 * 480, i, shut), all = lay(w, stood), t = trainAt(stood, 1000); assert.equal(t.now.at, i); assert.equal(t.now.leaves, Infinity);
+    for (let c = 0; c < CARS.length; c++) for (let z = -4.2; z < 4.3; z += 0.7) for (const x of [-1, -0.5, 0, 0.5, 1]) {
+      // On whatever there is to stand on there, from the roof down.
+      for (let y = 4; y > 0.9; y -= 0.05) {
+        if (!P.fits(all.in[c], x, y, z) || P.fits(all.in[c], x, y - 0.05, z)) continue;
+        const q = outOf(t.cars[c], x, y + 0.01, z, { ...spot }); if (!P.fits(w, q.x, q.y, q.z)) continue;
+        const b = someone(q.x, q.y, q.z, { ground: true, train: { t: 1000, on: { c, at: { ...P.newBody(x, y + 0.01, z), ground: true } } } }), p = { id: -3 - i, team: -1, alive: true, yaw: 0, pitch: 0, body: b, weapon: P.newWeapon() } as unknown as Player;
+        const host = { world: w, players: [p], ticks: 1000, rnd: () => 0.9, inside: () => true, hid: () => false, find: () => p, guide: null }, who = passengers(host as unknown as Host, () => stood, () => all);
+        while (b.train?.on && host.ticks < 1000 + 60 * 12) { host.ticks++; who.tick(); onTime(w, b, host.ticks); const k = who.steps(p)?.[0].k ?? still; p.yaw = k.yaw; if (trained(w, b, p.weapon, k) === null) P.step(w, b, k, null); }
+        if (b.train?.on) { const { c: n, at } = b.train.on; left.push(`${STATIONS[i].name}: from ${CARS[c].kind} ${x}, ${y.toFixed(1)}, ${z.toFixed(1)} to ${CARS[n].kind} ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}`); }
+      }
+    }
+  }
+  assert.deepEqual(left, []);
+});
 test('whoever is on the line is put off it, unhurt and not inside anything', () => {
   let n = 0;
   for (let s = 20; s < LENGTH; s += 23) for (const off of [-0.8, 0.1, 0.9]) {

@@ -132,3 +132,10 @@ export function lay(w: World, s: Slide, a: Still, high: Float64Array, part = 0, 
     }
   }
 }
+/** Up onto whatever snow lies there, for an animal that would stand on the ground under it. */
+export function onto(w: World, o: { x: number; y: number; z: number }) {
+  const { high, terrain: { h } } = w, i = Math.floor(o.x + w.w / 2), k = Math.floor(o.z + w.d / 2);
+  if (!high || i < 0 || k < 0 || i >= w.w || k >= w.d) return;
+  const c = k * w.w + i;
+  if (high[c] > h[c] && o.y < high[c] && o.y > h[c] - 1) o.y = high[c];
+}

@@ -5,6 +5,7 @@ import type { Player } from '../../paintball/match.ts';
 import { jumper, type Host } from '../parts.ts';
 import type { Kind as Find } from '../gear.ts';
 import { dreadOf } from '../tempest/great.ts';
+import { onto } from '../tempest/slide.ts';
 import { can, cellAt, depthAt, floorAt, landOf, route, tenths, walks, type Land, type Needs } from './land.ts';
 import { BURROW, LODGE, STUMP } from './dens.ts';
 import { KINDS, LEADER, MOST, PLAIN, YOUNG, type Home, type Kind } from './kinds.ts';
@@ -127,11 +128,11 @@ export class Herds {
   }
 
   // ---- Doing things
-  private place(a: Animal, tick: number) { where(this.land, a.k.needs, a.k.pace, a.act, a.i, tick, a.at); }
+  private place(a: Animal, tick: number) { where(this.land, a.k.needs, a.k.pace, a.act, a.i, tick, a.at); onto(this.host.world, a.at); }
   /** Works out where it will be when it begins on whatever is next, `late` ticks after everyone has had word of it, and gives that tick. */
   private from(a: Animal, late = 0): number {
     const t = this.host.ticks + REACT + Math.round(late);
-    where(this.land, a.k.needs, a.k.pace, a.act, a.i, t, spot);
+    where(this.land, a.k.needs, a.k.pace, a.act, a.i, t, spot); onto(this.host.world, spot);
     spot.x = tenths(spot.x) / 10; spot.z = tenths(spot.z) / 10;
     return t;
   }

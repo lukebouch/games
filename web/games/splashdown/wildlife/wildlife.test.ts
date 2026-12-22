@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
 import { deal, withTown } from '../visitors/town.ts';
+import { dread } from '../tempest/great.ts';
 import { Herds, REACT, type Animal, type Herd } from './herds.ts';
 import { KINDS, YOUNG, type Kind, type Name } from './kinds.ts';
 import { around, can, cellAt, floorAt, landOf, restAt, route, walks } from './land.ts';
@@ -202,4 +203,15 @@ test('a shot sends birds up from much further off than walking does', () => {
   const { w, go } = setup(['crow'], 2), a = w.all[0]; go(1);
   w.shot(a.at.x + 90, a.at.z); go(0.3); assert.ok(!acts(w).has(FLY));
   w.shot(a.at.x + 28, a.at.z); go(0.3); assert.ok(acts(w).has(FLY));
+});
+test('nothing waits about for a twister or an avalanche, and whoever stands where snow has come down stands on it', () => {
+  for (const name of ['deer', 'rabbit', 'goose', 'crow'] as const) {
+    const { w, host, go } = setup([name], 2), h = w.herds[0]; go(2);
+    const were = h.all.map(a => ({ ...a.at }));
+    dread(host.world, { x: h.x + 8, z: h.z, r: 40 }); go(3); dread(host.world, null);
+    assert.ok(h.all.filter((a, i) => a.under || Math.hypot(a.at.x - were[i].x, a.at.y - were[i].y, a.at.z - were[i].z) > 3).length > h.all.length / 2, name);
+  }
+  const { w, host, go } = setup(['cow'], 2), a = w.all[0]; go(1); const { y } = a.at;
+  Object.assign(host, { world: { ...W, high: W.terrain.h.map(h => h + 1) } }); go(0.2);
+  assert.ok(Math.abs(a.at.y - y - 1) < 0.3, `${a.at.y - y} m up`);
 });

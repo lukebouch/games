@@ -11,6 +11,7 @@ import type { View } from '../protocol.ts';
 import { newDrawn, pose, settle, type Drawn } from './drawn.ts';
 import { legendShow } from './legend-show.ts';
 import { LEADER, YOUNG, kindOf, type Kind, type Name } from './kinds.ts';
+import { onto } from '../tempest/slide.ts';
 import { cellAt, floorAt, landOf, type Land } from './land.ts';
 import { meets } from './meets.ts';
 import { animal, den } from './models.ts';
@@ -111,7 +112,7 @@ export const showWildlife: Show = s => {
       if (!v || !w) return;
       land = landOf(w); legend.frame(dt, land); now += dt; tick += dt / TICK; turn++;
       since += dt;
-      for (let i = 0; i < all.length; i++) { const b = all[i]; where(land, b.k.needs, b.k.pace, b.act, i, tick + AHEAD, b.at); stir(b, dt); }
+      for (let i = 0; i < all.length; i++) { const b = all[i]; where(land, b.k.needs, b.k.pace, b.act, i, tick + AHEAD, b.at); onto(w, b.at); stir(b, dt); }
       // One of those near by has something to say for itself.
       if ((chat -= dt) < 0 && all.length) {
         chat = 1.6 + Math.random() * 3.4;

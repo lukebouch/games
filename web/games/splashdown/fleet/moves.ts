@@ -14,6 +14,8 @@ const GRAVITY = 20;
 const BIT = 0.24;
 /** How much of its speed into a wall it keeps, coming back off it. */
 const BOUNCE = 0.22;
+/** The most it is lifted in a tick, in metres. */
+const LIFT = 0.3;
 /** Seconds that a full boost lasts, and that it takes to come back. */
 const LASTS = 2.2, REFILL = 7;
 const ease = (rate: number) => 1 - Math.exp(-rate * TICK);
@@ -101,10 +103,11 @@ function pull(v: number, ask: number, top: number, back: number, go: number, bra
 }
 /** What holds it up: a spring under it, which can only push. `rise` is how fast that is coming up at it, and `give` how far it can sink in. */
 function ride(q: Drive, on: number, rise: number, stiff: number, damp: number, give: number) {
-  const gap = q.y - on, a = gap < 0.16 ? Math.max(-GRAVITY, -stiff * stiff * gap - 2 * damp * stiff * (q.vy - rise)) : -GRAVITY;
+  const was = q.y, gap = q.y - on, a = gap < 0.16 ? Math.max(-GRAVITY, -stiff * stiff * gap - 2 * damp * stiff * (q.vy - rise)) : -GRAVITY;
   q.vy = clamp(q.vy + a * TICK, -30, 16);
   q.y += q.vy * TICK;
-  if (q.y < on - give) { q.y = on - give; q.vy = Math.max(q.vy, Math.min(9, rise * 0.75), 0); }
+  // However far under it is, it is lifted no faster than this, so that it clambers up onto things and never pops.
+  if (q.y < on - give) { q.y = Math.min(on - give, Math.max(q.y, was + LIFT)); q.vy = Math.max(q.vy, Math.min(9, rise * 0.75), 0); }
   q.up = q.y - on;
 }
 

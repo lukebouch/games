@@ -1,6 +1,6 @@
 // The drilling rig out at sea, Gusher 7: three storeys of somebody else's bad idea to climb about on. Its main deck is at 0, the sea about 9 m under that, and the bed below its legs.
 import { hash, type Kit } from '../kit.ts';
-import { both, word } from './parts.ts';
+import { both, chestAt, word } from './parts.ts';
 import { bars, beam, bunting, disc, hoop, type P3 } from './thrills.ts';
 
 const OCHRE = '#e39a31', OCHRE2 = '#c47f24', RUST = '#a5532c', RUST2 = '#7f4127', DECK = '#7e8894', DECK2 = '#69727e', STEEL = '#98a2b0', STEEL2 = '#5d6673', INK = '#2a2f3a';
@@ -211,7 +211,7 @@ function derrick(k: Kit, zip: P3 | null) {
   for (const s of both) { k.off(0.24, 1.6, 0.24, RED, DX + s * 0.9, CROWN, DZ); }
   k.off(2.1, 0.24, 0.3, RED, DX, CROWN + 1.6, DZ); for (const s of both) hoop(k, 'z', 0.55, 0.16, YEL, DX + s * 0.35, CROWN + 2.2, DZ + s * 0.1, 5); k.off(0.12, 2, 0.12, CREAM, DX, CROWN + 1.8, DZ); k.deco(0.34, 0.34, 0.34, '#ff4636', DX, CROWN + 3.8, DZ, { glow: true });
   for (const [i, c] of [RED, CREAM, RED].entries()) k.deco(1.5 - i * 0.1, 0.3, 0.05, c, DX + 0.85, CROWN + 3.3 - i * 0.3, DZ, { breeze: 0.7 });
-  k.mark('chest', DX, CROWN, DZ - 1.15, { is: 'gilded' });
+  chestAt(k, DX, CROWN, DZ - 1.15, 'gilded');
   if (!zip) return;
   // A line back to the land, off a board on the west side.
   const ZX = DX - 3.4;

@@ -4,6 +4,7 @@ import type { Find, Kind } from './gear.ts';
 import type { Told as Drops } from './drops/server.ts';
 import type { Flight } from './flight.ts';
 import type { Told as Awards } from './finale/awards.ts';
+import type { Told as Badges } from './badges/server.ts';
 import type { Told as Twist } from './twists/server.ts';
 import type { Told as Sea } from './sea/diving.ts';
 import type { Told as Tools } from './gadgets/tools.ts';
@@ -32,4 +33,4 @@ export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Twist
   dropped: Find[];
 };
 /** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only paint for a gun they had. */
-export type Own = K.Own & { got?: { n: number; kind: Kind; more?: 1 } };
+export type Own = K.Own & Badges & { got?: { n: number; kind: Kind; more?: 1 } };

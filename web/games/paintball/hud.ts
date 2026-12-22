@@ -31,6 +31,8 @@ type Slot = { /** Or null for room for a gun. */ item: G.Item | null; key: numbe
 /** Their match rank, and the match points they have toward the one after. */
 type Rank = { n: number; points: number };
 /** Something that runs down and fills up again, such as breath or fuel: `n` from 0 to 1, and `low` once it matters. */
+/** A short list of what there is to do, with how far along each is. */
+export type Card = { title: string; note: string; lines: { say: string; how: string; done: boolean }[] };
 export type Meter = { label: string; n: number; c: string; low?: boolean };
 type Bar = { worn: string[]; slots: Slot[]; light: boolean | null; rank: Rank | null };
 const icon = (d: string) => h('svg', { viewBox: '0 0 10 10' }, h('path', { d }));
@@ -58,7 +60,7 @@ export type State = {
   aim: { x: number; y: number } | null;
   gun: G.Gun; item: G.Item; scoped: boolean;
   /** Where they may carry several guns: what they carry, how many they may, balls left to refill the one in hand from, and what else they have on. */
-  bag?: readonly Held[]; slots?: number; spare?: number; worn?: string[]; meters?: Meter[];
+  bag?: readonly Held[]; slots?: number; spare?: number; worn?: string[]; meters?: Meter[]; card?: Card | null;
   /** The scope is the Rifle's, which shows more around it. */
   wide: boolean;
   /** Looking through the binoculars. */
@@ -196,7 +198,7 @@ export class Hud {
   private signal: AbortSignal;
   private myId: number;
   /** In the order they are drawn over each other. */
-  private picks; private top; private status; private feed; private bar; private meters; private big; private sub; private note; private board; private ask; private watch; private end;
+  private picks; private top; private status; private feed; private bar; private meters; private card; private big; private sub; private note; private board; private ask; private watch; private end;
   /** `use` is told which item, or the light, was tapped in the bar, and `turn` which way to change who is watched. */
   constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
@@ -215,6 +217,7 @@ export class Hud {
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       m.rank && h(Progress, { key: 'rank', ...m.rank }),
     ]);
+    this.card = this.part<Card>('pb-card', c => [h('b', null, c.title), h('ul', null, c.lines.map(l => h('li', { key: l.say, class: l.done ? 'done' : '' }, l.say, l.how && h('i', null, l.how)))), c.note && h('small', null, c.note)]);
     this.meters = this.part<Meter[]>('pb-meters', l => l.map(m => h('div', { key: m.label, class: m.low ? 'low' : '', style: { '--n': m.n, '--m': m.c } }, h('span', null, m.label), h('i', { role: 'progressbar', 'aria-label': m.label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.n * 100) }))));
     this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
     this.big = this.part<string>('pb-big', s => s);
@@ -320,7 +323,7 @@ export class Hud {
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
     const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
-    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -339,6 +342,7 @@ export class Hud {
     const rest = G.ITEMS.map((name, i): Slot => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item, slots) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || !bag && i === s.gun);
     this.bar.show(mine ? { slots: [...(bag ?? []), ...rest], worn: s.worn ?? [], light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
     this.meters.show(mine && s.meters?.length ? s.meters : null);
+    this.card.show(mine && s.card ? s.card : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;

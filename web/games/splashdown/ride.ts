@@ -31,6 +31,7 @@ import { showDrops } from './drops/show.ts';
 import { DAYS, isCalled } from './twists/days.ts';
 import { showTwist } from './twists/show.ts';
 import { showTrip } from './finale/show.ts';
+import { showBadges } from './badges/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
@@ -57,7 +58,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showLog, showTrip, showLife, showHorizon];
+const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showLife, showHorizon];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -228,6 +229,7 @@ export const ride: Extra['open'] = given => {
     idle() { const m = mine(); return !!m && (!!(m.aboard || m.air) || parts.some(p => p.idle?.())); },
     names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
+    card: open => first(p => p.card?.(open)),
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     gadget: () => first(p => p.gadget?.()),
     keepsake: () => first(p => p.keepsake?.()),

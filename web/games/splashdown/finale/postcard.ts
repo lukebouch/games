@@ -1,6 +1,7 @@
 // The postcard someone takes home from a match, drawn on a canvas: the island with the way they went on it, and what they have to say.
 import { drawWorld } from '../../paintball/from-above.ts';
 import type { World } from '../../paintball/world.ts';
+import { patch } from '../badges/patches.ts';
 import type { Trip } from './trip.ts';
 
 /** In its own pixels. It is shown smaller. */
@@ -46,7 +47,7 @@ function wrap(g: CanvasRenderingContext2D, line: string, wide: number): string[]
 }
 
 /** `won` puts a rosette where they ended up, in place of a cross. `n` settles the stamp. */
-export function postcard(w: World, t: Trip, lines: readonly string[], from: string, o: { day: string | null; won: boolean; n: number; date: string }): HTMLCanvasElement {
+export function postcard(w: World, t: Trip, lines: readonly string[], from: string, o: { day: string | null; won: boolean; n: number; date: string; /** Of the badges they earned (../badges/patches.ts). */ patches: readonly string[] }): HTMLCanvasElement {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, display = '"Bagel Fat One", sans-serif';
   c.width = WIDE; c.height = HIGH;
   g.fillStyle = CARD; g.fillRect(0, 0, WIDE, HIGH);
@@ -88,5 +89,7 @@ export function postcard(w: World, t: Trip, lines: readonly string[], from: stri
   for (; size > 19; size--) { g.font = `600 ${size}px ${hand}`; set = lines.map(l => wrap(g, l, R - L)); if (set.reduce((a, l) => a + l.length, 0) * size * 1.28 + lines.length * 5 < HIGH - y - 90) break; }
   for (const l of set) { for (const s of l) { g.fillText(s, L, y); y += size * 1.28; } y += 5; }
   g.font = `700 ${size + 7}px ${hand}`; g.textAlign = 'right'; g.fillText(from, R - 8, Math.min(HIGH - 44, y + size * 0.9), R - L);
+  // The badges they earned, sewn along the foot of the picture.
+  o.patches.forEach((p, i) => patch(g, p, X + 56 + i * 92, Y + H - 52, 40));
   return c;
 }

@@ -78,7 +78,7 @@ export function plane(r: Rig, t: number, go: boolean) {
 // ---- What lies about
 
 /** What marks each kind of loot from afar, on its pad and in its paint. */
-export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', pistol: '#8e97aa', goldRifle: GOLD, goldSniper: GOLD, goldMachine: GOLD, goldPistol: GOLD, paint: '#4fbf4a', grenades: TEAL, smock: yellow, sentry: '#ff5fa2', wings: '#f4ecd6', boots: '#a8502e', radar: '#20283a' };
+export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', pistol: '#8e97aa', goldRifle: GOLD, goldSniper: GOLD, goldMachine: GOLD, goldPistol: GOLD, paint: '#4fbf4a', grenades: TEAL, smock: yellow, sentry: '#ff5fa2', wings: '#f4ecd6', boots: '#a8502e', radar: '#20283a', scuba: '#1fa2c9', fins: '#ffb01f', jets: '#e2483d', hook: '#8a6cf0', key: GOLD };
 /** How big each floats, so a rocket launcher doesn't dwarf a rifle, and how far back its middle is. */
 const FLOAT: Record<Gun, readonly [k: number, z: number]> = { [RIFLE]: [1.25, 0.1], [SNIPER]: [1.05, 0.36], [MACHINE]: [1.2, 0.19], [RPG]: [1.2, 0.2], [PISTOL]: [1.6, 0.15] };
 

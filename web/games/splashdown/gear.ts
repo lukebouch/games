@@ -4,16 +4,21 @@ import type { Held } from '../paintball/physics.ts';
 
 /**
  * Guns, some of them of gold; tins of paint, which refill every gun carried; grenades and a sentry to set down; a smock, painted canvas to pull on, which takes one hit for whoever wears it;
- * wings for one more flight; boots to jump high in; and a radar, which shows everyone near on the map.
+ * wings for one more flight; boots to jump high in; a radar, which shows everyone near on the map; a scuba tank to breathe from under water and fins to swim fast in; a jetpack; a grappling hook;
+ * and a golden key, for the gilded chests.
  */
-export const KINDS = ['rifle', 'sniper', 'machine', 'rpg', 'pistol', 'goldRifle', 'goldSniper', 'goldMachine', 'goldPistol', 'paint', 'grenades', 'smock', 'sentry', 'wings', 'boots', 'radar'] as const;
+export const KINDS = ['rifle', 'sniper', 'machine', 'rpg', 'pistol', 'goldRifle', 'goldSniper', 'goldMachine', 'goldPistol', 'paint', 'grenades', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'] as const;
 export type Kind = (typeof KINDS)[number];
+/** What is worn or carried once and has a flag of its own on whoever has it. */
+export const WORN = ['wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'] as const satisfies readonly Kind[];
+export type Worn = (typeof WORN)[number];
+export const isWorn = (k: Kind): k is Worn => (WORN as readonly Kind[]).includes(k);
 /** How often each is dealt, out of their sum. Pistols only lie where they were left. */
-const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4 };
+const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4, scuba: 4, fins: 3, jets: 3, hook: 4, key: 1.5 };
 export const GUN_OF: Partial<Record<Kind, Gun>> = { rifle: RIFLE, sniper: SNIPER, machine: MACHINE, rpg: RPG, pistol: PISTOL, goldRifle: RIFLE, goldSniper: SNIPER, goldMachine: MACHINE, goldPistol: PISTOL };
 export const isGold = (k: Kind) => k.startsWith('gold');
 export const kindOf = (h: { gun: Gun; gold?: true }) => KINDS.find(k => GUN_OF[k] === h.gun && isGold(k) === !!h.gold) ?? 'pistol';
-export const NAMES: Record<Kind, string> = { rifle: 'Rifle', sniper: 'Sniper', machine: 'Machine Gun', rpg: 'RPG', pistol: 'Pistol', goldRifle: 'Golden Rifle', goldSniper: 'Golden Sniper', goldMachine: 'Golden Machine Gun', goldPistol: 'Golden Pistol', paint: 'Paint tin', grenades: '2 grenades', smock: 'Paint smock', sentry: 'Sentry', wings: 'Wings', boots: 'Spring boots', radar: 'Radar' };
+export const NAMES: Record<Kind, string> = { rifle: 'Rifle', sniper: 'Sniper', machine: 'Machine Gun', rpg: 'RPG', pistol: 'Pistol', goldRifle: 'Golden Rifle', goldSniper: 'Golden Sniper', goldMachine: 'Golden Machine Gun', goldPistol: 'Golden Pistol', paint: 'Paint tin', grenades: '2 grenades', smock: 'Paint smock', sentry: 'Sentry', wings: 'Wings', boots: 'Spring boots', radar: 'Radar', scuba: 'Scuba tank', fins: 'Fins', jets: 'Jetpack', hook: 'Grappling hook', key: 'Golden key' };
 /** Something lying there, in metres, `y` being the ground under it. `n` is how many balls a gun someone left has in all. */
 export type Find = { id: number; kind: Kind; p: [x: number, y: number, z: number]; n?: number };
 
@@ -33,7 +38,7 @@ export function gunWith(gun: Gun, gold = false, rounds = roundsOf(gun, gold)): H
   return { gun, ammo, spare: Math.min(most(gun), rounds - ammo), cool: 0, hopper, refill: gold ? Math.round(reload / 2) : reload, ...(gold ? { gold: true as const } : {}) };
 }
 /** How much slower each thing carried makes them. The paint in guns weighs nothing, or shooting would speed them up. */
-const WEIGHT: Record<Kind, number> = { rifle: 0.015, sniper: 0.015, machine: 0.02, rpg: 0.025, pistol: 0.005, goldRifle: 0.015, goldSniper: 0.015, goldMachine: 0.02, goldPistol: 0.005, paint: 0, grenades: 0.005, smock: 0.01, sentry: 0.02, wings: 0.01, boots: 0.005, radar: 0.005 };
+const WEIGHT: Record<Kind, number> = { rifle: 0.015, sniper: 0.015, machine: 0.02, rpg: 0.025, pistol: 0.005, goldRifle: 0.015, goldSniper: 0.015, goldMachine: 0.02, goldPistol: 0.005, paint: 0, grenades: 0.005, smock: 0.01, sentry: 0.02, wings: 0.01, boots: 0.005, radar: 0.005, scuba: 0.015, fins: 0.005, jets: 0.02, hook: 0.01, key: 0 };
 export const weightOf = (...kinds: Kind[]) => kinds.reduce((a, k) => a + WEIGHT[k], 0);
 export const inAll = (h: { ammo: number; spare?: number }) => h.ammo + (h.spare ?? 0);
 

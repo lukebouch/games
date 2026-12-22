@@ -1,7 +1,7 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
 // Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that decides what
 // firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used where they fit.
-import { CROUCH, DROP, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, type Control } from './protocol.ts';
+import { CROUCH, DROP, FIRE, GADGET, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, type Control } from './protocol.ts';
 import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, RPG, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
@@ -51,6 +51,8 @@ export class Input {
   nudge = { x: 0, y: 0 };
   /** Fire was pressed with the map up: launch at the spot this tick. */
   launch = false;
+  /** What E works, in a game with something for it: a hook to throw, say, or a horn. Then RB on a controller works it too rather than firing, and touch has a button of that name. */
+  gadget: string | null = null;
   /** The flashlight is on. */
   light = false;
   /** LIGHT, BRIGHT, GUN_LIGHT and GUN_BRIGHT as last sent: which lights of theirs are on, and how bright. */
@@ -81,17 +83,17 @@ export class Input {
   private mouse = false; private clicked = false; private asking = false; private asleep = false; private moved = 0; private movedAt = 0; private ducked = false; private at = 0;
   private read = padReader();
   private stick: () => { x: number; y: number };
-  private buttons: Record<'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', () => boolean> & { drop?: () => boolean };
+  private buttons: Record<'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', () => boolean> & { drop?: () => boolean; gadget?: () => boolean };
   private canvas: HTMLElement;
   private changed: () => void;
   /** Whether a match is on, so there is something to play. */
   on: () => boolean;
 
-  constructor(canvas: HTMLElement, zones: Record<'move' | 'look' | 'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', HTMLElement> & { drop?: HTMLElement }, on: () => boolean, changed: () => void, signal: AbortSignal) {
+  constructor(canvas: HTMLElement, zones: Record<'move' | 'look' | 'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', HTMLElement> & { drop?: HTMLElement; gadget?: HTMLElement }, on: () => boolean, changed: () => void, signal: AbortSignal) {
     this.canvas = canvas; this.on = on; this.changed = changed;
     this.stick = touchStick(zones.move, signal);
     // Fire is on both sides, so the left thumb can shoot while the right one aims. Only the right one also turns the view.
-    this.buttons = { fire: touchButton(zones.fire, signal), shoot: touchButton(zones.shoot, signal), jump: touchButton(zones.jump, signal), duck: touchButton(zones.duck, signal), reload: touchButton(zones.reload, signal), zoom: touchButton(zones.zoom, signal), ...(zones.drop ? { drop: touchButton(zones.drop, signal) } : {}) };
+    this.buttons = { fire: touchButton(zones.fire, signal), shoot: touchButton(zones.shoot, signal), jump: touchButton(zones.jump, signal), duck: touchButton(zones.duck, signal), reload: touchButton(zones.reload, signal), zoom: touchButton(zones.zoom, signal), ...(zones.drop ? { drop: touchButton(zones.drop, signal) } : {}), ...(zones.gadget ? { gadget: touchButton(zones.gadget, signal) } : {}) };
     // The right side of the screen and the right fire button both turn the view.
     for (const z of [zones.look, zones.fire]) {
       let finger: number | null = null, x = 0, y = 0;
@@ -229,7 +231,7 @@ export class Input {
     let side = +has('r') - +has('l'), fwd = +has('u') - +has('d'), b = (has('jump') ? JUMP : 0) | (has('crouch') ? CROUCH : 0) | (has('reload') ? RELOAD : 0) | (this.mouse || this.clicked ? FIRE : 0);
     let go = this.tapped.has('jump') || this.clicked, dx = +this.tapped.has('r') - +this.tapped.has('l');
     this.scores = down.has('scores');
-    let press = this.tapped.has('zoom'), flick = this.tapped.has('light'), drop = this.tapped.has('drop');
+    let press = this.tapped.has('zoom'), flick = this.tapped.has('light'), drop = this.tapped.has('drop'), gadget = has('gadget');
     if (this.active && this.tapped.has('view')) this.turnView();
     if (this.active && this.tapped.has('map')) this.set({ map: !this.prefs.map });
     if (this.tapped.has('swap')) this.swap();
@@ -248,7 +250,8 @@ export class Input {
         if (n > 0 && this.targeting) { this.nudge.x += pad.right.x * n * 450 * this.prefs.sens * dt; this.nudge.y += pad.right.y * n * 450 * this.prefs.sens * dt; }
         else if (n > 0) { this.yaw -= pad.right.x * s; this.pitch = clamp(this.pitch - pad.right.y * s * 0.72 * (this.prefs.invert ? -1 : 1), -MAX_PITCH, MAX_PITCH); this.turned.x += pad.right.x * s; }
       }
-      b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT', 'RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0);
+      b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT') || !this.gadget && pad.held('RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0);
+      gadget ||= pad.held('RB');
       if (pad.held('Y')) this.scores = true;
       if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) { this.swap(); if (this.choosing && isGun(this.item)) this.openPick(); } flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('menu')) this.openMenu(); drop ||= pad.hit('left'); }
       go ||= pad.hit('A'); dx ||= +pad.hit('right', 'RB') - +pad.hit('left', 'LB');
@@ -265,6 +268,7 @@ export class Input {
       const dropping = !!this.buttons.drop?.();
       if (dropping && !this.touchedDrop) drop = true;
       this.touchedDrop = dropping;
+      gadget ||= !!this.buttons.gadget?.();
     }
     if (!this.active) { side = fwd = b = 0; }
     // Right-click does whatever the selected item does: guns and binoculars zoom in, and the rest are thrown or placed, which firing does too.
@@ -301,6 +305,7 @@ export class Input {
     this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && !this.sniping && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
     // Once for each press, like USE.
     if (drop && this.active) b |= DROP;
+    if (gadget && this.gadget && this.active) b |= GADGET;
     b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps;
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }

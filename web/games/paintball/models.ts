@@ -206,6 +206,8 @@ export type Pose = {
   wings?: boolean;
   /** Where their left and right hands are, from the middle of their hips, with no gun in them. */
   hands?: readonly [left: Point, right: Point];
+  /** Sitting down, their knees bent before them. */
+  sit?: boolean;
 };
 type Point = readonly [x: number, y: number, z: number];
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
@@ -243,8 +245,8 @@ export function fighter(r: Rig, p: Pose) {
   }
   const hip = 0.72 - crouch * 0.34, lean = crouch * 0.42 + (p.pace > 0.6 ? 0.06 : 0);
   for (const s of [-1, 1]) {
-    const go = Math.sin(p.stride + (s > 0 ? 0 : Math.PI)), swing = dead ? -s * 0.25 : p.climb ? 0.5 + go * 0.5 : p.air ? s * 0.45 : go * 0.75 * p.pace;
-    const thigh = swing + crouch * 1.15, knee = dead ? 0 : p.climb ? -0.9 : p.air ? -0.7 : -Math.max(0, -Math.cos(p.stride + (s > 0 ? 0 : Math.PI))) * 0.8 * p.pace - crouch * 1.75;
+    const go = Math.sin(p.stride + (s > 0 ? 0 : Math.PI)), sit = p.sit && !dead, swing = dead ? -s * 0.25 : sit ? 1.42 : p.climb ? 0.5 + go * 0.5 : p.air ? s * 0.45 : go * 0.75 * p.pace;
+    const thigh = swing + crouch * 1.15, knee = dead ? 0 : sit ? -1.4 : p.climb ? -0.9 : p.air ? -0.7 : -Math.max(0, -Math.cos(p.stride + (s > 0 ? 0 : Math.PI))) * 0.8 * p.pace - crouch * 1.75;
     r.push().move(s * 0.16, hip, 0).rx(thigh);
     o.thigh(r, c, s);
     r.move(0, -0.32, 0).rx(knee);

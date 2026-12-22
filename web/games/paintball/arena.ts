@@ -10,7 +10,7 @@ import { songOf } from './music.ts';
 import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
-import { Hud } from './hud.ts';
+import { Hud, type Meter } from './hud.ts';
 import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from './behind.ts';
 import { FOV, Input, SENS } from './input.ts';
 import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
@@ -69,15 +69,18 @@ export type Extra = {
   step: typeof P.stepAndTrigger;
   /** How many guns each may carry. */
   slots: number;
-  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void }): {
+  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
+    /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
+    /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */ splash(x: number, y: number, z: number, strength: number): void;
+    /** Drops of a colour thrown out from a place, the way of `n`. */ burst(at: readonly number[], n: readonly number[], c: string, count: number, wide?: number, stain?: boolean): void }): {
     view(v: K.View, o: K.Own, now: number): void;
     /** Before anyone is placed, each frame. `tick` is the one others are drawn at, and `part` how far into this tick it is. */
     frame(dt: number, tick: number, part: number): void;
-    /** Where someone being carried is, or null if nothing carries them. */
+    /** Where someone being carried is drawn, you among them, or null if nothing carries them or your own controls already say. */
     seat(id: number): { x: number; y: number; z: number } | null;
     /** How someone in the air is held, or null if they are on their feet. */
     hang(id: number): Hang | null;
-    /** The camera while you are in the air, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
+    /** The camera while you are in the air or in something, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
     air(): { yaw: number; roll: number; up: number; back: number } | null;
     /** What else they wear, drawn from where they stand. */
     wear(id: number, r: Rig): void;
@@ -95,10 +98,18 @@ export type Extra = {
     /** Whether there is nothing to do with a gun for now, so neither it nor its cards are shown. */
     idle(): boolean;
     names: readonly { x: number; z: number; name: string }[];
+    /** What of theirs runs down, such as breath. */
+    meters(): Meter[];
+    /** What else to put on the map. */
+    pins(): Pin[];
+    /** What E would do now, in a word or two for the button on a touch screen, or null for nothing. */
+    gadget(): string | null;
+    /** How far along a ball's way this tick, 0 to 1, something else is in it, or null. */
+    blocks(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   };
 };
-/** Which way up someone in the air is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are. */
-export type Hang = { yaw: number; pitch: number; roll: number; hands: NonNullable<Pose['hands']> };
+/** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
+export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean };
 /** How high their chest is over their feet. */
 const CHEST = 1.25;
 /** What each gun sounds like. */
@@ -176,6 +187,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     jump: zone('jump', 'Jump'), duck: zone('duck', 'Crouch'), zoom: zone('zoom', 'Zoom'),
     reload: zone('reload', 'Reload', icon('<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>')),
     ...(drops || extra ? { drop: zone('drop', extra ? 'Take' : 'Drop your gun', extra ? 'Take' : 'Drop') } : {}),
+    ...(extra ? { gadget: zone('gadget', 'Use', 'Use') } : {}),
   };
   const box = el('div', 'pb-box', canvas);
   ctx.stage.append(box);
@@ -600,7 +612,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function fly(b: Ball, restored = false) {
     if (b.spent) { if (--b.ball.t < -60) b.b = -1; return; }
     b.px = b.ball.x; b.py = b.ball.y; b.pz = b.ball.z;
-    const hit = P.stepBall(world!, b.ball, b.mine ? targets() : []);
+    const hit = P.stepBall(world!, b.ball, b.mine ? targets() : []), solid = more?.blocks(b.px, b.py, b.pz, b.ball.x - b.px, b.ball.y - b.py, b.ball.z - b.pz) ?? null;
+    // Stopped by a boat, say. The server tells everyone where, with a mark to show for it.
+    if (solid !== null) { b.spent = true; return; }
     if (!restored && !b.mine && !b.passed) {
       const pass = nearPass(cam, b.px, b.py, b.pz, b.ball);
       if (pass) {
@@ -655,7 +669,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Until when something rare is being named, which a common find doesn't talk over. */
   let told = 0;
   /** What this game adds, if it isn't Paintball itself. */
-  const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, tell, say(words, rare) { const now = performance.now() / 1000; if (rare || now > told) hud.say(words, now, rare ? 3.2 : 1.8); if (rare) told = now + 3.2; tell(rare ? S.earn : S.pocket, 0.16); } }) ?? null;
+  const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, tell, say(words, rare) { const now = performance.now() / 1000; if (rare || now > told) hud.say(words, now, rare ? 3.2 : 1.8); if (rare) told = now + 3.2; tell(rare ? S.earn : S.pocket, 0.16); },
+    sound: (s, x, y, z, loud, motion) => { if (world) sound(s, x, y, z, loud, motion); }, splash: (x, y, z, k) => spray.splash(x, y, z, k), burst: (at, n, c, count, wide, stain) => spray.burst(at, n, c, count, wide, stain) }) ?? null;
   /** The camera while in the air: how far it has gone from your own eye to behind you, 0 to 1, whether it is to go there, and what it last went by. */
   let aloft = 0, behind = true, flown: ReturnType<NonNullable<typeof more>['air']> = null, swung = { up: 0, back: 0 };
   input.viewing = () => { if (!flown) return false; behind = !behind; hud.say(VIEWS[behind ? THIRD : FIRST], performance.now() / 1000); return true; };
@@ -834,7 +849,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         if (riding) { me.x = riding.x; me.y = riding.y; me.z = riding.z; }
         else ahead.at(clamp(acc / TICK, 0, 1), me);
         // Nobody moves in the countdown, but what they are in may.
-        const seated = snap!.phase === 'ready' && more?.seat(myId);
+        const seated = !riding && more?.seat(myId);
         if (seated) { me.x = seated.x; me.y = seated.y; me.z = seated.z; }
         myself(d, p, ahead.me, dt);
         continue;
@@ -1074,7 +1089,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (dark) { t.light = UNSEEN; t.shade = SHAPE; }
       // On wings, they lie along the way they go.
       const lean = more?.wings(p.id) ? -0.95 : 0, hang = d.out < 0 ? more?.hang(p.id) : null, stand = (down = 0) => hang ? r.reset().move(d.x, d.y + CHEST, d.z).ry(hang.yaw).rx(hang.pitch).rz(-hang.roll).move(0, -CHEST, 0) : r.reset().move(d.x, d.y - down, d.z).ry(d.yaw).rx(lean);
-      pose.hands = hang?.hands; if (hang) pose.pace = 0;
+      pose.hands = hang?.hands; pose.sit = hang?.sit; if (hang) pose.pace = 0;
       fighter(stand(), pose);
       if (more && d.out < 0) more.wear(p.id, stand(0.45 * d.crouch));
       t.shade = null;
@@ -1304,6 +1319,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const ring = v.ring;
     const at = aiming && strike ? strike : null;
     const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;
+    if (more) pins.push(...more.pins());
     minimap.draw(world!, { dots, pins, ...(more ? { names: more.names } : {}), ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()) } } : {}), ...(aim ? { aim } : {}) });
   }
   /** What is in front of them, looked up a few times a second. */
@@ -1384,7 +1400,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
     const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = alive && pickable() && !input.menu && !cardsUp() ? forDevice({ keys: 'Press E to change your gun', pad: 'Press LB to change your gun', touch: 'Tap your gun to change it' }, device()) : null;
-    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster: coaster ?? more?.ask() ?? null, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), title: extra!.name, idle: more.idle(), unranked: true, ...(m?.bag ? { bag: P.bagOf(m), slots: extra!.slots } : {}), worn: more.worn() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased) } : null, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster: coaster ?? more?.ask() ?? null, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), title: extra!.name, idle: more.idle(), unranked: true, ...(m?.bag ? { bag: P.bagOf(m), slots: extra!.slots } : {}), worn: more.worn(), meters: more.meters() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased) } : null, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({
@@ -1393,6 +1409,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         touch: `${flying ? 'Drag to look around. ' : ''}Tap to change who you watch, or tap the scores for the rest.`,
       })}`);
     }
+    input.gadget = alive && more ? more.gadget() : null;
+    if (zones.gadget) { show(zones.gadget, !!input.gadget); if (input.gadget && zones.gadget.textContent !== input.gadget) { zones.gadget.textContent = input.gadget; zones.gadget.ariaLabel = input.gadget; } }
     zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom);
     if (zones.drop && drops) { const say = m?.down ? 'Pick up' : 'Drop'; if (zones.drop.textContent !== say) { zones.drop.textContent = say; zones.drop.ariaLabel = m?.down ? 'Pick up your gun' : 'Drop your gun'; } }
     const act = input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : input.item === G.RPG ? 'Map' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }

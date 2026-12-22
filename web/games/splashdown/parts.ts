@@ -1,0 +1,69 @@
+// What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
+import type { Step } from '../paintball/inbox.ts';
+import type { Extra, Hang } from '../paintball/arena.ts';
+import type { Meter } from '../paintball/hud.ts';
+import type { Pin } from '../paintball/minimap.ts';
+import type { Player } from '../paintball/match.ts';
+import type { Weapon } from '../paintball/physics.ts';
+import type { Control } from '../paintball/protocol.ts';
+import type { World } from '../paintball/world.ts';
+import type { Rig } from '../../kit/three/rig.ts';
+import type { Light } from '../../kit/three/boxes.ts';
+import type { Kind } from './gear.ts';
+import type { Jumper } from './jumper.ts';
+import type { Own, View } from './protocol.ts';
+
+export type Spot = { x: number; y: number; z: number };
+
+// ---- On the server
+/** What the match lets its parts do. */
+export type Host = {
+  readonly world: World; readonly players: readonly Player[]; readonly teams: boolean;
+  /** Counts up from the start, countdown and all. */ readonly ticks: number;
+  /** Seconds of play so far, and until the end. */ readonly played: number; readonly left: number;
+  rnd(): number;
+  find(id: number): Player | undefined;
+  /** Whether the ring leaves a spot alone for that many seconds more. */ inside(x: number, z: number, seconds: number): boolean;
+  /** Leaves something lying there. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): void;
+  /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
+};
+export const jumper = (p: Player) => p.body as Jumper;
+export type Part = {
+  /** Once a tick in play, after everyone has moved. */ tick?(): void;
+  /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;
+  /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
+  /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
+  /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
+  /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
+  /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** What everyone is told, 30 times a second: numbers rounded, in flat lists where there are many, as only what changed is sent. */ view(): Partial<View>;
+  /** What only they are told. */ own?(id: number): Partial<Own>;
+};
+
+// ---- In the browser
+export type Mine = Jumper & Weapon;
+/** What a part has to draw and speak with: all that Paintball's arena gives, and the latest there is. */
+export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
+  /** The latest view, null until there is one. */ view(): View | null;
+  /** You, as predicted, or null while you are out or only watching. */ me(): Mine | null;
+  /** The colour someone wears. */ colour(id: number): string;
+  /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
+};
+/** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
+export type Shown = {
+  view?(v: View, o: Own): void;
+  frame?(dt: number, tick: number, part: number): void;
+  seat?(id: number): Spot | null;
+  hang?(id: number): Hang | null;
+  air?(): { yaw: number; roll: number; up: number; back: number } | null;
+  wear?(id: number, r: Rig): void;
+  draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;
+  ask?(): string | null;
+  worn?(): string[];
+  meters?(): Meter[];
+  pins?(): Pin[];
+  gadget?(): string | null;
+  blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** Something other than a gun has their hands. */ idle?(): boolean;
+};
+export type Show = (s: Stage) => Shown;

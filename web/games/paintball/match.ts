@@ -409,15 +409,22 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   protected outside(p: Player) {
     if (inRing(this.ring!, this.phase.left * TICK, p.body.x, p.body.z)) { p.outside = 0; return false; }
     if (++p.outside < G.RING_OUT) return false;
+    this.lose(p, 'ring');
+    return true;
+  }
+  /** Out for the rest of the match with nobody to thank for it. */
+  protected lose(p: Player, fate: 'ring' | 'sea') {
     p.alive = false; p.streak = 0; p.by = 0;
     this.flags?.drop(p);
     this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
-    this.feed.push({ by: p.id, on: p.id, ring: 1 }); this.newFeed++;
+    const out: K.Splat = { by: p.id, on: p.id, ...(fate === 'ring' ? { ring: 1 } : { sea: 1 }) };
+    this.feed.push(out); this.newFeed++;
     if (this.feed.length > G.FEED_KEPT) this.feed.shift();
-    this.say({ e: 'out', by: p.id, on: p.id, ring: 1 });
-    this.eliminate(p, 'ring');
-    return true;
+    this.say({ e: 'out', ...out });
+    this.eliminate(p, fate);
   }
+  /** How far along a ball's way this tick, 0 to 1, something of this game's own is in it, or null. */
+  protected blocks(_ox: number, _oy: number, _oz: number, _dx: number, _dy: number, _dz: number): number | null { return null; }
   /** Out for the rest of the match, in Elimination or in overtime. */
   protected eliminate(p: Player, fate: K.Fate) { p.fate = fate; p.lasted = this.ticks; p.back = 0; p.outside = 0; }
   /** A side: a team, or without teams a player. */
@@ -492,6 +499,13 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       // A trail is only of this life, so there is nowhere earlier to be hit. On teams, paint goes through its own side, so no teammate soaks up a shot.
       const targets = this.players.filter(p => p.alive && p.id !== b.view.by && !(this.teams && p.team === b.team)).map(p => P.targetOf(p.id, ago(p.trail, b.rewind)!));
       const ox = b.x, oy = b.y, oz = b.z, hit = P.stepBall(this.world, b, targets);
+      const along = this.blocks(ox, oy, oz, b.x - ox, b.y - oy, b.z - oz);
+      if (along !== null && !(hit && hit !== 'gone' && hit.on !== null)) {
+        const x = ox + (b.x - ox) * along, y = oy + (b.y - oy) * along, z = oz + (b.z - oz) * along, l = Math.hypot(b.vx, b.vy, b.vz) || 1;
+        if (b.view.gun === G.RPG) this.rocket(b, x, y, z);
+        else this.say({ e: 'ding', b: b.view.b, by: b.view.by, at: [K.mm(x), K.mm(y), K.mm(z)], n: [K.mm(-b.vx / l), K.mm(-b.vy / l), K.mm(-b.vz / l)] });
+        continue;
+      }
       // A sentry of the other side in the way this tick, before whatever else it met, takes the hit.
       if (this.sentries.length) {
         const by = this.find(b.view.by), dx = b.x - ox, dy = b.y - oy, dz = b.z - oz;

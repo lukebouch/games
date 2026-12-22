@@ -1,0 +1,108 @@
+// node scripts/splashdown-visit.ts <folder> <plan.mjs>
+// Run npm run build first. Plays Splashdown in a real browser against the real server, alone, and goes wherever a plan says, to look at something or try it out. The plan's default export is an async function that is given `t`:
+//   await t.put(120, null, 40)            feet at x, y, z in metres, standing still, `null` being the ground or the bed there
+//   await t.give('scuba', 'fins', 'jets') whatever gear.ts KINDS has, put straight on or in hand
+//   await t.turn(1.2, -0.3)               looks that way: yaw, 0 being north and growing to the left, and pitch, in radians
+//   await t.press('KeyG')  await t.hold('KeyW', 2000)  await t.down('Space')  await t.up('Space')
+//   await t.wait(500)  await t.shot('name')  console.log(await t.rate())
+//   await t.server('return b.breath')     runs code in the match itself, `m` being the Splashdown, `p` your Player and `b` its body, and gives back what it returns, as JSON
+// PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match.
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium, type Page } from '@playwright/test';
+
+const root = fileURLToPath(new URL('..', import.meta.url)), [folder, plan] = process.argv.slice(2);
+if (!folder || !plan) { console.error('Say which folder the pictures go in, and which plan to follow.'); process.exit(1); }
+const out = resolve(folder), port = String(21000 + process.pid % 9000), [width, height] = (process.env.SIZE ?? '1280x800').split('x').map(Number), robots = Number(process.env.ROBOTS ?? 0);
+mkdirSync(out, { recursive: true });
+const file = join(root, 'games/splashdown/levels/island.json'), level = JSON.parse(readFileSync(file, 'utf8'));
+if (process.env.PIECES) level.pieces.push(...JSON.parse(readFileSync(process.env.PIECES, 'utf8')));
+const text = JSON.stringify(level), here = (f: string) => JSON.stringify(new URL(`../games/${f}`, import.meta.url).href);
+/** Only in this script's own server: another island, no long wait at the start, and an ear for what the plan wants done. */
+const PATCH = 'data:text/javascript,' + encodeURIComponent(`
+  import { registerHooks } from 'node:module';
+  import { readFileSync } from 'node:fs';
+  const changed = ${JSON.stringify(process.env.PIECES ? resolve(process.env.PIECES) : '')};
+  registerHooks({ load(url, context, next) {
+    if (!changed || !url.endsWith('splashdown/levels/island.json')) return next(url, context);
+    const l = JSON.parse(readFileSync(new URL(url), 'utf8')); l.pieces.push(...JSON.parse(readFileSync(changed, 'utf8')));
+    return { format: 'json', source: JSON.stringify(l), shortCircuit: true };
+  } });
+  const { Splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
+  let match = null; const todo = [], tick = Splashdown.prototype.tick, Async = (async () => {}).constructor;
+  Splashdown.prototype.tick = function () {
+    match = this; tick.call(this);
+    const p = this.find(1); if (!p) return;
+    if (this.phase.is('ready')) this.phase.left = Math.min(this.phase.left, 30);
+    // Nobody splats them, and the ring keeps off, so that a visit lasts as long as it needs to.
+    if (this.phase.is('play')) { this.phase.left = Math.max(this.phase.left, 27000); p.shield = 600; }
+    for (const { id, code } of todo.splice(0)) new Async('m', 'p', 'b', 'gear', 'world', 'P', code)(this, p, p.body, gear, world, P).then(value => process.send({ id, value: value ?? null }), e => process.send({ id, error: String(e?.stack ?? e) }));
+  };
+  process.on('message', q => todo.push(q));`);
+const server = spawn(process.execPath, ['--import', PATCH, 'shared/server/main.ts'], { cwd: root, env: { ...process.env, PORT: port, TUNNEL_HOST: '' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+let asked = 0; const waiting = new Map<number, [(v: unknown) => void, (e: Error) => void]>();
+server.on('message', (m: { id: number; value?: unknown; error?: string }) => { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w?.[1](new Error(m.error)); else w?.[0](m.value); });
+const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
+
+/** Radians the view turns for each pixel the mouse goes (paintball/input.ts BASE). */
+const TURN = 0.0022;
+function visit(page: Page) {
+  const wait = (ms: number) => page.waitForTimeout(ms), look = { yaw: 0, pitch: 0 };
+  const ask = (code: string) => new Promise<unknown>((done, failed) => { const id = ++asked; waiting.set(id, [done, failed]); server.send({ id, code }); });
+  const nudge = async (yaw: number, pitch: number) => {
+    let x = -yaw / TURN, y = -pitch / TURN; const n = Math.max(1, Math.ceil(Math.max(Math.abs(x), Math.abs(y)) / 220)); x /= n; y /= n;
+    for (let i = 0; i < n; i++) { await page.evaluate(([a, b]) => document.dispatchEvent(new MouseEvent('mousemove', { movementX: a, movementY: b, bubbles: true })), [x, y]); await wait(20); }
+  };
+  return {
+    page, wait, server: ask,
+    async put(x: number, y: number | null, z: number) {
+      await ask(`for (const k of ['aboard', 'air', 'laid', 'ride', 'rail', 'drive', 'seat', 'swim', 'line', 'glide', 'breath']) delete b[k]; b.x = ${x}; b.z = ${z}; b.y = ${y ?? `world.groundAt(m.world, ${x}, ${z}) + 0.05`}; b.vx = b.vy = b.vz = 0; b.ground = false;`);
+      await wait(500);
+    },
+    async give(...kinds: string[]) {
+      await ask(`for (const kind of ${JSON.stringify(kinds)}) { const gun = gear.GUN_OF[kind]; if (gun !== undefined) p.weapon.bag = [...P.bagOf(p.weapon).filter(h => h.gun !== gun), gear.gunWith(gun, gear.isGold(kind))].slice(-3); else if (kind === 'grenades') p.grenades = 6; else if (kind === 'sentry') p.sentries = 1; else if (kind === 'smock') m.smocks.add(p.id); else b[kind] = true; }`);
+      await wait(300);
+    },
+    /** By the server's word for where they look now, so it is right whatever has turned them since. */
+    async turn(yaw: number, pitch = 0) {
+      Object.assign(look, await ask('return { yaw: p.yaw, pitch: p.pitch }'));
+      const d = yaw - look.yaw; await nudge(Math.atan2(Math.sin(d), Math.cos(d)), pitch - look.pitch); await wait(150);
+    },
+    async press(key: string) { await page.keyboard.press(key, { delay: 60 }); await wait(120); },
+    async hold(key: string, ms: number) { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key); },
+    down: (key: string) => page.keyboard.down(key), up: (key: string) => page.keyboard.up(key),
+    async shot(name: string) { const path = join(out, `${name}.png`); await page.screenshot({ path }); console.log(path); },
+    rate: (ms = 1500) => page.evaluate(ms => new Promise<{ fps: number; slowest: number }>(done => {
+      let n = 0, was = performance.now(), slowest = 0; const t = was;
+      const f = () => { const now = performance.now(); n++; slowest = Math.max(slowest, now - was); was = now; if (now - t > ms) done({ fps: Math.round(n * 1000 / (now - t)), slowest: Math.round(slowest) }); else requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+    }), ms),
+  };
+}
+export type Visit = ReturnType<typeof visit>;
+let failed = false;
+try {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', e => { failed = true; console.log('PAGE ERROR', e.stack); }); page.on('console', m => { if (m.type() === 'error') console.log('console:', m.text()); });
+  if (process.env.PIECES) await page.route(/\/island[^/]*\.json/, r => r.fulfill({ contentType: 'application/json', body: text }));
+  for (let i = 0; i < 100; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
+  await page.goto(`http://localhost:${port}/`); await page.waitForLoadState('networkidle');
+  await page.locator('#name').fill('Ada');
+  await page.locator('#create').click();
+  await page.locator('#shelf button').filter({ has: page.getByText('Splashdown', { exact: true }) }).click({ timeout: 10_000 });
+  await page.locator('#options, [aria-label="Options"], #settings').first().waitFor({ timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  await page.locator('#start').click();
+  const go = page.locator('#stage').getByRole('button', { name: /to play$/ });
+  await go.waitFor({ timeout: 60_000 }); await go.click(); await page.waitForTimeout(1500);
+  const t = visit(page);
+  if (!robots) await t.server('for (const q of m.players) if (q !== p && q.alive) { q.alive = false; }');
+  const { default: follow } = await import(pathToFileURL(resolve(plan)).href) as { default: (t: Visit) => Promise<void> };
+  await follow(t);
+} catch (e) {
+  failed = true; console.log(e);
+  for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: join(out, 'stuck.png') }).catch(() => {});
+} finally { await browser.close(); server.kill(); }
+process.exit(failed ? 1 : 0);

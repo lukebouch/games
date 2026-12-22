@@ -8,6 +8,7 @@ import { buildLevel } from '../../games/paintball/level.ts';
 import { Kit, spin } from '../../games/paintball/kit.ts';
 import { pieceOf } from '../../games/paintball/pieces/index.ts';
 import { pack } from '../../games/paintball/pieces/country.ts';
+import { horizon } from './horizon.mjs';
 import { SITES } from './sites.mjs';
 
 const W = 640, D = 560, HW = W / 2, HD = D / 2, N = W * D, SEA = -0.6;
@@ -383,10 +384,18 @@ for (const o of over) {
 }
 // The biggest first, and whatever stands about near them where they leave it.
 for (const s of [...SITES].sort((a, b) => (b.foot[2] - b.foot[0]) * (b.foot[3] - b.foot[1]) - (a.foot[2] - a.foot[0]) * (a.foot[3] - a.foot[1]))) if (s.flat) { const lie = []; for (const [n] of cells(s.foot)) if (!trail[n]) lie.push(Y[n]); lie.sort((p, q) => p - q); level(s.foot, s.at ? s.at * 2 : lie.length ? lie[lie.length >> 1] : Y[cellOf(s.x, s.z)]); }
-// ---- Water. Everything is shallow enough to wade.
+// ---- Water. The lake, the rivers and the pools are shallow enough to wade, and so is the sea along the shore. Farther out it goes down to a bed to dive to.
+/** Where the sea stays shallow however far out: about Stilt Town, and the bar to the wreck. */
+const SHALLOWS = [[-94, 220, 52], [-266, 178, 34]];
+/** How deep the sea is there, in metres. */
+const fathoms = (c, x, z) => {
+  const d = -inland[c], shore = clamp(0.7 + d * (rocky[c] > 0.5 ? 0.12 : 0.045) + 0.25 * fbm(x, z, 18, 101), 0.7, 1.4), out = Math.max(0, d - (rocky[c] > 0.5 ? 2 : 9));
+  let deep = Math.min(10.5, out * 0.3) + 0.9 * fbm(x, z, 24, 102) * smooth(4, 20, out); for (const [a, b, r] of SHALLOWS) deep *= smooth(r * 0.7, r, Math.hypot(x - a, z - b));
+  return shore + Math.max(0, deep);
+};
 const wet = new Float32Array(N).fill(NaN), flow = new Uint8Array(N), DIR = [null, [0.316, 0.949], [0.87, 0.493], [-0.6, 0.8], [-0.96, -0.28], [0.316, -0.949]];
 for (const [c, x, z] of cells()) {
-  if (inland[c] <= 0) { Y[c] = -Math.round(2 * clamp(0.7 - inland[c] * (rocky[c] > 0.5 ? 0.12 : 0.045) + 0.25 * fbm(x, z, 18, 101), 0.7, 2)); if (Y[c] > -2) Y[c] = -2; wet[c] = SEA; }
+  if (inland[c] <= 0) { Y[c] = Math.min(-2, -Math.round(2 * (fathoms(c, x, z) - SEA))); wet[c] = SEA; }
   if (lakeOff[c] < 0) { const i = isletIn(x, z); if (i > 0) Y[c] = Math.round(2 * Math.min(LAKE + 5.6, LAKE - 0.4 + i * 0.5)); else Y[c] = Math.round(2 * (LAKE - clamp(0.6 - lakeOff[c] * 0.14, 0.6, 1.4))); if (Y[c] / 2 < LAKE) wet[c] = LAKE; }
 }
 for (const [sx, sz, r] of SPRINGS) for (const [c, x, z] of cells([sx - r, sz - r, sx + r, sz + r])) if (Math.hypot(x - sx, z - sz) + 0.6 * fbm(x, z, 5, 157) < r * 0.5) { Y[c] = 20; wet[c] = 10.3; }
@@ -702,6 +711,8 @@ for (const f of FALLS) { const bx = Math.round(f.x), bz = Math.round(f.z), g = Y
 // Bridges. The covered one stands where the park road goes over the river to town.
 for (const o of over) {
   const { ax, l, X: x, Z: z } = o, covered = Math.hypot(o.x - 35, o.z - 31) < 8;
+  // Nobody starts on a bridge, nor half in its railing.
+  { const a = l / 2 + 1, b = (covered ? 8 : o.w + 0.5) / 2 + 1; for (const [c] of cells(ax ? [x - a, z - b, x + a, z + b] : [x - b, z - a, x + b, z + a])) stood[c] = 1; }
   P(covered ? 'park-covered-bridge' : 'log-bridge', x, z, { l, w: covered ? 8 : o.w + 0.5 }, ax ? 0 : 1, Math.round((Math.round(o.y * 2) / 2 - Y[cellOf(x + 0.01, z + 0.01)] / 2) * 100) / 100);
 }
 
@@ -758,14 +769,7 @@ const map = {
   palette: { sky: '#3f94e8', fog: '#cdeafb', sun: '#fff0cb', hemiSky: '#b9deff', hemiGround: '#c9b0a0', azimuth: 145, elevation: 46, deep: '#0f7fb8', shallow: '#45dfd4', disc: 1 },
   robots: { few: 8, normal: 16, lots: 24 },
   undergrowth: Object.fromEntries([['', 'meadow'], ...Object.entries(GROWS).flatMap(([h, l]) => l.map(n => [COLOURS[n], h]))]),
-  surroundings: {
-    base: 'coast', island: true, seed: 82, water: SEA, mist: 0.14, floor: '#56a96b', grass: ['#56ac51', '#398e4c', '#89c654', '#34814a'], shore: '#e9cf98', rock: '#8e929c', rock2: '#787d89', wild: 'pine', thick: 0.44,
-    fence: { post: 0.01, thick: 0.01, rails: [], c: '#2f9fcb', wood: '#2f9fcb' },
-    features: [
-      { kind: 'mountain', x: -540, z: -440, r: 110, h: 84 }, { kind: 'mountain', x: 520, z: -470, r: 100, h: 74 }, { kind: 'mountain', x: 640, z: 140, r: 90, h: 60 }, { kind: 'mountain', x: -500, z: 470, r: 96, h: 66 }, { kind: 'mountain', x: 210, z: 560, r: 90, h: 50 },
-      { kind: 'boat', x: 352, z: 96, k: 1.7, turn: 0, c: '#ea4057' }, { kind: 'boat', x: 372, z: -140, k: 1.7, turn: 1, c: '#109eaa' }, { kind: 'boat', x: 40, z: -340, k: 1.8, turn: 1, c: '#ff972c' }, { kind: 'boat', x: -372, z: 60, k: 1.7, turn: 2, c: '#347ad9' }, { kind: 'boat', x: 120, z: 334, k: 1.8, turn: 3, c: '#ac4429' },
-      { kind: 'balloon', x: 420, z: 260, c: '#ea4057', h: 52 }, { kind: 'balloon', x: -430, z: -60, c: '#ff972c', h: 58 }],
-  },
+  deep: true, surroundings: horizon(SEA),
   pieces: [{ piece: 'drawn-land', x: 0, z: 0, set: { w: W, heights: pack(rows(Y)), cover: pack(rows(cover)), colours: NAMES.map(n => COLOURS[n]), water, falls, rock: pack(rows(strata)), strata: ['#b4552f', '#c8663c', '#d9854f', '#b85732', '#e6ab78', '#cf7443', '#a84a2c', '#d98c5a', '#f0cfa6', '#c2623a'], stone: ['#7d8189', '#8f9298', '#757a80', '#9a9c9f', '#868a86', '#6f747c', '#92958f', '#a5a6a6'] } }, ...green.map(({ foot, ...p }) => p)],
 };
 mkdirSync(out, { recursive: true });

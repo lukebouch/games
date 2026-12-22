@@ -5,14 +5,14 @@ import type { World } from './world.ts';
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
 export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
 /** `stand` is where a side's flag belongs. */
-export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill'; /** The hill's size. */ w?: number; d?: number; };
+export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'spot'; /** The hill's size. */ w?: number; d?: number; /** What a spot is called, if it says. */ name?: string };
 /** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
 export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
 /** Elimination's ring, as it is now. */
 export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; aim?: Aim; /** Places by name. */ names?: readonly { x: number; z: number; name: string }[] };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
-const UNDER: Pin['kind'][] = ['hill', 'stand', 'flag'];
+const UNDER: Pin['kind'][] = ['hill', 'stand', 'spot', 'flag'];
 
 export class Minimap {
   readonly root: HTMLDivElement;
@@ -84,6 +84,10 @@ export class Minimap {
       } else if (p.kind === 'stand') {
         g.translate(x, y); g.scale(u, u);
         g.beginPath(); g.arc(0, 0, 9, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2; g.strokeStyle = p.c; g.stroke();
+      } else if (p.kind === 'spot') {
+        g.translate(x, y); g.scale(u, u);
+        g.beginPath(); g.moveTo(0, -7); g.lineTo(6, 0); g.lineTo(0, 7); g.lineTo(-6, 0); g.closePath(); g.fillStyle = p.c; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+        if (p.name) { g.font = '800 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeText(p.name, 0, 9); g.fillStyle = '#fff'; g.fillText(p.name, 0, 9); }
       } else {
         g.translate(x, y); g.scale(u * 1.3, u * 1.3); flagGlyph(g, 0, 0, p.c);
       }

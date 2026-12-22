@@ -8,7 +8,7 @@ import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from
 // ---- Browser to server
 
 /** USE throws or places what is in hand, once for each control that has it, and DROP likewise puts down or picks up their gun, in Capture the Flag. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
-export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576, BUTTONS = 2097151;
+export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576, GADGET = 2097152, BUTTONS = 4194303;
 export const holding = (item: Item) => item << 4;
 export const itemOf = (k: { b: number }) => (k.b & ITEM) >> 4 as Item;
 export const bright = (level: number) => level << 13 & BRIGHT;
@@ -18,7 +18,7 @@ export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT
 export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {
-  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP. */
+  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP | GADGET. */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */
   side: number; fwd: number;
@@ -94,9 +94,9 @@ export type PlayerView = {
 export type BallView = { b: number; by: number; seq: number; tick: number; at: Vec; v: Vec; gun: Gun; /** A sentry's of theirs fired it, so no control of theirs did. */ sentry?: 1 };
 /** A mark left on the world. `by` gives the colour, and `c` is that colour's index: team in team modes, else room colour, so it outlives a player who left. */
 export type Paint = { b: number; by: number; c: number; at: Vec; n: Vec };
-export type Splat = { by: number; on: number; /** Caught outside Elimination's ring, so `by` is themselves. */ ring?: 1 };
-/** How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, away too long, or they came after it began. */
-export type Fate = 'splat' | 'ring' | 'away' | 'late';
+export type Splat = { by: number; on: number; /** Caught outside Elimination's ring, so `by` is themselves. */ ring?: 1; /** Ran out of breath under water, likewise. */ sea?: 1 };
+/** How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, out of breath under water, away too long, or they came after it began. */
+export type Fate = 'splat' | 'ring' | 'sea' | 'away' | 'late';
 
 /** Each has an `id` one higher than the one before, over the whole match. Ignore any id not above the highest seen. */
 export type GameEvent = { id: number } & (

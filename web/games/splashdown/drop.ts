@@ -1,19 +1,21 @@
-// Riding the plane, jumping and coming down by parachute, changing guns, and what boots and wings do. The server and browsers both run this for every control, around Paintball's own step.
+// Riding the plane, jumping and coming down by parachute, changing guns, what boots and wings do, and whose turn it is among every other way to get about. The server and browsers both run this for every control, around Paintball's own step.
 import * as K from '../paintball/protocol.ts';
 import * as P from '../paintball/physics.ts';
 import * as G from '../paintball/rules.ts';
 import { cast, type World } from '../paintball/world.ts';
 import { clamp } from '../../kit/math.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { falling, fly, opened, type Air } from './canopy.ts';
+import { falling, fly, opened } from './canopy.ts';
 import { BEYOND, HOLD_L, HOLD_W, PACE, headingOf, secondsOf, standAt, type Flight } from './flight.ts';
-import { kindOf, weightOf } from './gear.ts';
+import { WORN, kindOf, weightOf } from './gear.ts';
+import { drive } from './fleet/drive.ts';
+import { gadgets } from './gadgets/step.ts';
+import { ridden } from './rides/step.ts';
+import { swim } from './sea/swim.ts';
+import type { Jumper, Way } from './jumper.ts';
 
 export type Aboard = { f: Flight; /** Which of STANDS. */ n: number; /** Ticks since it set off. */ t: number };
-/** `air` is how they are coming down, from jumping until they land, and `laid` where their canopy came down with them: feet, then the way they faced. Each is replaced, never changed. */
-export type Jumper = P.Body & { aboard?: Aboard; air?: Air; laid?: readonly [x: number, y: number, z: number, yaw: number];
-  /** What they have found to wear: boots to jump high in, wings for one flight, and a radar. */ boots?: true; wings?: true; radar?: true;
-  /** What the grenades, sentry and smock they have weigh, which only the server knows. See gear.ts. */ pack?: number };
+export type { Jumper };
 
 /** What spring boots add to a jump, in metres a second: up onto what takes others a climb. */
 const SPRING = 3.6;
@@ -22,7 +24,9 @@ const HIGH = 3;
 /** How fast they run with nothing on them, as a share of Paintball's own. */
 const BARE = 1.2;
 /** Which gun is in hand makes no difference: only how much they carry. */
-const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - (b.pack ?? 0) - weightOf(...P.bagOf(m).map(kindOf), ...(['boots', 'wings', 'radar'] as const).filter(k => b[k])));
+const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - (b.pack ?? 0) - weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k])));
+/** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
+const WAYS: readonly Way[] = [drive, ridden, swim, gadgets];
 
 /** A canopy opens by itself this far above whatever is below, in metres: enough to fill and level out. */
 export const LOW = 120;
@@ -48,7 +52,10 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
   b.pace = paceOf(b, m);
-  if (!b.aboard && !b.air) return afoot(w, b, m, k, wings, tick, drops);
+  if (!b.aboard && !b.air) {
+    for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
+    return afoot(w, b, m, k, wings, tick, drops);
+  }
   const press = !!(k.b & K.JUMP) && !b.jumping;
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   if (b.aboard) {

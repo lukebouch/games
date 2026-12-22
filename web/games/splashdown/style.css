@@ -10,3 +10,11 @@
   &:has(.pb-menu:not([hidden])) :is(.pb-top,.pb-status,.pb-feed){display:none}
   &[data-phase=match]:not(:has(.pb-menu:not([hidden]),.pb-load:not([hidden]),#stage>.loading,#asks,#asking,#net)) #bar{display:none}
 }
+/* What runs down, such as breath, over the guns: a bar each, which flashes once it is nearly gone. */
+.pb-meters{left:50%;bottom:calc(3.3% + 5.2rem);translate:-50% 0;display:flex;gap:.4rem;font-size:clamp(.7rem,2cqh,1rem)}
+.pb-meters div{display:flex;align-items:center;gap:.45em;background:#20283acc;border:3px solid var(--ink);padding:.12em .5em}
+.pb-meters i{display:block;width:7.5em;height:.6em;border:2px solid var(--ink);background:linear-gradient(90deg,var(--m) calc(var(--n) * 100%),#20283a 0)}
+.pb-meters .low{border-color:#ff5a48}
+@media(prefers-reduced-motion:no-preference){.pb-meters .low{animation:pb-low .5s steps(2,jump-none) infinite}@keyframes pb-low{to{background:#a5262b}}}
+body.touch:not(.pad) .pb-meters{position:static;translate:none;flex-direction:column;gap:3px;font-size:11px}
+body.touch:not(.pad) .pb-meters i{width:5em}

@@ -1,7 +1,7 @@
 // Works out where feet can get to, with the real limits of physics.ts. Robots find their way with it, and tests check the maps with it. It is slow work, so a match does it in slices.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, type World } from './world.ts';
+import { airy, AFLOAT, type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, type World } from './world.ts';
 import { type Body, fits } from './physics.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
@@ -23,6 +23,21 @@ const R = G.HALF, E = 1e-4, EPS = 1e-6;
 /** How much dearer a step in water is than one on dry ground. */
 const WADING = 2.5;
 const lim = (v: number, hi: number) => (v < 0 ? 0 : v > hi ? hi : v);
+
+/** How high deep water stands over each metre of the field, or nothing where no water is deep. */
+function drownedCells(w: World): Float32Array | null {
+  if (!w.water.some(q => q.deep)) return null;
+  const top = new Float32Array(w.w * w.d).fill(-Infinity);
+  for (const q of w.water) if (q.deep) for (let z = Math.max(0, q.z0 + w.d / 2); z < Math.min(w.d, q.z1 + w.d / 2); z++) for (let x = Math.max(0, q.x0 + w.w / 2); x < Math.min(w.w, q.x1 + w.w / 2); x++) {
+    const c = Math.floor(z) * w.w + Math.floor(x);
+    if (w.terrain.h[c] < q.y) top[c] = q.y;
+  }
+  return top;
+}
+const drowned = (top: Float32Array, w: World, x: number, y: number, z: number) => {
+  const i = Math.floor(x + w.w / 2), k = Math.floor(z + w.d / 2);
+  return i >= 0 && k >= 0 && i < w.w && k < w.d && top[k * w.w + i] - y > AFLOAT && !airy(w, x, y + 0.01, z);
+};
 
 const drain = <T>(it: Generator<void, T>): T => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 export const buildNav = (world: World, cell = 0.5): Nav => drain(navSteps(world, cell));
@@ -64,6 +79,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
   };
   const liftCols = hasLifts ? new Uint8Array(cols) : null;
 
+  // Nobody walks on the bed of deep water, so there is nowhere to stand there: robots keep to the shallows.
+  const abyss = drownedCells(w);
   const buildNodeRow = (k: number) => {
     const z = oz + k * cell;
     const k0 = Math.max(0, Math.floor(z - R + hd + E)), k1 = Math.min(D - 1, Math.floor(z + R + hd - E));
@@ -98,6 +115,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
 
       if (!hasBox && !inLift && i0 === ovI0 && i1 === ovI1 && k0 === ovK0 && k1 === ovK1 && (minH === maxH || maxH - minH > EPS)) {
         // Open terrain with no boxes or lifts: only maxH fits, and it always fits standing.
+        if (abyss && drowned(abyss, w, x, maxH, z)) { column[col + 1] = n; continue; }
         if (n === nodeCap) growNodes();
         X[n] = x; Y[n] = maxH; Z[n] = z; low[n] = 0; off[n] = 0; n++;
       } else {
@@ -152,7 +170,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
               if (y1Tall > by0) tall = false;
             }
           }
-          if (!fitsLow) continue;
+          if (!fitsLow || abyss && drowned(abyss, w, x, y, z)) continue;
           if (n === nodeCap) growNodes();
           X[n] = x; Y[n] = y; Z[n] = z; low[n] = tall ? 0 : 1; off[n] = topOff[t]; n++;
         }

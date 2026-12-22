@@ -108,10 +108,11 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
   & .jump{right:calc(24px + var(--fire-size));bottom:14px;width:54px;height:54px}
   & .reload{right:calc(30px + var(--fire-size));bottom:76px}
   & .drop{right:calc(30px + var(--fire-size));bottom:132px;font-size:11px}
+  & .gadget{right:calc(86px + var(--fire-size));bottom:76px;font-size:11px}
   & .duck{right:24px;bottom:calc(var(--fire-bottom) + var(--fire-size) + 8px);width:60px;height:48px;border-radius:24px}
   & .shoot{left:16px;bottom:var(--shoot-bottom);width:56px;height:56px}
   & .zoom{left:80px;bottom:calc(var(--shoot-bottom) + 4px)}
-  & :is(.fire,.shoot,.jump,.duck,.reload,.zoom,.drop).held,& :is(.duck,.zoom).on,& .pb-gear:active{background:#ffcf3f;color:#20283a}
+  & :is(.fire,.shoot,.jump,.duck,.reload,.zoom,.drop,.gadget).held,& :is(.duck,.zoom).on,& .pb-gear:active{background:#ffcf3f;color:#20283a}
   & .pb-ask{bottom:auto;top:24%}
   &:not(:has(.pb-menu:not([hidden]))) #bar{display:none}
   &:has(.pb-menu:not([hidden])) .pb-touch,&:has(.pb-watch:not([hidden])) .pb-touch:not(.look){display:none}

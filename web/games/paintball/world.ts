@@ -58,7 +58,9 @@ export type Ladder = { x0: number; y0: number; z0: number; x1: number; y1: numbe
 /** An elevator: a shaft with nothing in it between floors. Anyone whose middle is in it floats: up while jumping, down while crouching, and otherwise to the nearest of its stops, where they stand as on a floor. Stops are the floors it serves, lowest first. */
 export type Lift = { x0: number; z0: number; x1: number; z1: number; stops: number[] };
 /** Mean surface height. A channel also has a downstream axis and the sideways offset of its centre from the rounded bed. */
-export type Water = { x0: number; z0: number; x1: number; z1: number; y: number; flow?: [dx: number, dz: number, offset: number] };
+export type Water = { x0: number; z0: number; x1: number; z1: number; y: number; flow?: [dx: number, dz: number, offset: number]; /** It goes all the way down to its bed, to swim and dive in, but for the world's `airs`. Other water is only as deep as a wade, and anything well below it is dry. */ deep?: true };
+/** Somewhere a game on this engine has something of its own: a boat, a chest, one end of a zip line. The engine only carries it. `to` is where it leads, in the same metres. */
+export type Mark = { kind: string; x: number; y: number; z: number; yaw: number; to?: [x: number, y: number, z: number]; /** Which of its kind: a colour, a size, a look. */ is?: string; n?: number };
 /** `night` is a lantern, lit only then. */
 export type Lamp = { x: number; y: number; z: number; i: number; night?: boolean; /** What its glow in the air is coloured, if not as a lamp's. */ halo?: string };
 /** The foot of a pole. The browser draws them. `hill` takes the holder's colour, the rest wear `c`. */
@@ -84,6 +86,9 @@ export type WorldData = {
   undergrowth?: Readonly<Record<string, string>>;
   /** How high the sky goes, as far as the ring's wall reaches. */
   ceiling: number;
+  /** Rooms full of air under deep water. */
+  airs?: Bounds[];
+  marks?: Mark[];
   /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
   ringEnds?: { x: number; z: number }[];
 };
@@ -285,9 +290,13 @@ export function liftAt(w: World, x: number, y: number, z: number): Lift | null {
 }
 /** The stop nearest a height. */
 export const stopNear = (l: Lift, y: number) => l.stops.reduce((a, s) => Math.abs(s - y) < Math.abs(a - y) ? s : a);
+/** In water deeper than this over their feet, in metres, nobody stands: they swim. */
+export const AFLOAT = 1.15;
 /** Half-open water strips leave no dry seams. Tunnels well below the bed stay dry. */
 const wet = (w: World, q: Water, x: number, y: number, z: number) =>
-  x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y <= q.y && y > q.y - 1.5 && groundAt(w, x, z) < q.y;
+  x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y <= q.y && (q.deep ? !airy(w, x, y, z) : y > q.y - 1.5) && groundAt(w, x, z) < q.y;
+/** Whether a point is in one of the rooms of air under deep water. */
+export const airy = (w: World, x: number, y: number, z: number) => !!w.airs?.some(a => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 && y < a.y1);
 /** The visible surface at or above a hit. At the mouth of a mill race the upper surface hides the creek. */
 export function waterAt(w: World, x: number, y: number, z: number): number | undefined {
   let top: number | undefined;

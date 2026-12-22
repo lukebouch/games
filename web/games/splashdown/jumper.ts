@@ -1,0 +1,29 @@
+// Someone in Splashdown: Paintball's body, and every other way there is to get about here. It goes to its own browser as it is, which carries on from it,
+// so it is plain numbers and flags, and whatever is an object in it is replaced, never changed.
+import type * as K from '../paintball/protocol.ts';
+import type * as P from '../paintball/physics.ts';
+import type { World } from '../paintball/world.ts';
+import type { Aboard } from './drop.ts';
+import type { Air } from './canopy.ts';
+import type { Drive, Seat } from './fleet/drive.ts';
+import type { Line } from './gadgets/step.ts';
+import type { Rail } from './rides/step.ts';
+import type { Swim } from './sea/swim.ts';
+import type { Worn } from './gear.ts';
+
+/** `air` is how they are coming down, from jumping until they land, and `laid` where their canopy came down with them: feet, then the way they faced. What they wear is a flag each (gear.ts WORN). */
+export type Jumper = P.Body & { [K in Worn]?: true } & {
+  aboard?: Aboard; air?: Air; laid?: readonly [x: number, y: number, z: number, yaw: number];
+  /** What the grenades, sentry and smock they have weigh, which only the server knows. See gear.ts. */ pack?: number;
+  /** While they are out of their depth. */ swim?: Swim;
+  /** Ticks of breath left. Left out while they have all of it. */ breath?: number;
+  /** Ticks of jetpack fuel left. Left out while it is full. */ fuel?: number;
+  /** The line of the hook they threw, while it is out. */ line?: Line;
+  /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
+  /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail;
+};
+/**
+ * One way to get about other than on foot, for one control. The server and browsers both run it, on a tidy control, so it must come out the same and may only look at the world and at what it is given.
+ * Null if that isn't how they are getting about now, and otherwise whether a ball left their gun. `tick` is the server's, and browsers don't have it.
+ */
+export type Way = (w: World, b: Jumper, m: P.Weapon, k: K.Control, tick?: number) => boolean | null;

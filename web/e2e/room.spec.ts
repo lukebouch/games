@@ -171,6 +171,24 @@ test('the host can make someone else the host, and it moves on when the host goe
   await start(a); await endMatch(a);
 });
 
+test('an admin runs a room they join, and its host stays the host', async ({ visit }) => {
+  const host = await visit('Host'), admin = await visit('Admin');
+  await admin.ctx.request.post('/admin/login', { form: { password: 'e2e' } });
+  await join(admin, await create(host));
+  await pick(admin, 'Boom Party');
+  await settings(admin);
+  const lives = (g: typeof host) => g.page.getByLabel('Lives');
+  const other = await lives(admin).locator('option').evaluateAll(o => (o as HTMLOptionElement[]).find(x => !x.selected)!.value);
+  await lives(admin).selectOption(other);
+  await expect(lives(host)).toHaveValue(other);
+  await expect(lives(host)).toBeEnabled();
+  await start(admin, [host, admin]);
+  await expect(host.page.locator('#endmatch')).toBeVisible();
+  await endMatch(admin);
+  expect(admin.room!.host).toBe(host.id);
+  await expect(host.page.locator('#start')).toBeVisible();
+});
+
 test('a match that ends by itself shows the result, and Rematch plays another', async ({ visit }) => {
   const g = await visit('Solo');
   await create(g); await pick(g, 'Boom Party'); await settings(g); await g.page.getByLabel(/^Robots(?! are)/).selectOption('0'); await start(g);
@@ -304,8 +322,8 @@ test('on a phone, every button fits beside a match', async ({ visit }) => {
   await join(other, await create(g));
   for (const r of GAMES.filter(r => (r.needs ?? 1) <= 2)) {
     await pick(g, r.name); await start(g);
-    // Paintball keeps the match bar behind its menu on touch screens.
-    if (r.id === 'paintball') await g.page.locator('.pb-gear:not(.pb-view)').tap();
+    // Paintball, and Splashdown which is built on it, keep the match bar behind their menu on touch screens.
+    if (r.id === 'paintball' || r.id === 'splashdown') await g.page.locator('.pb-gear:not(.pb-view)').tap();
     await expect(g.page.locator('#leave')).toBeInViewport({ ratio: 0.99 });
     await expect(g.page.locator('#endmatch')).toBeInViewport({ ratio: 0.99 });
     await endMatch(g);

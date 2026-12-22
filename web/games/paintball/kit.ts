@@ -1,5 +1,5 @@
 // Pieces maps are built from. x, z is a piece's middle and y its bottom unless said otherwise, and w, d its size along x and z.
-import { CAP, indexWorld, type Mechanism, type Base, type Bounds, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
+import { CAP, indexWorld, type Mechanism, type Base, type Bounds, type Box, type Flag, type Ladder, type Lamp, type Lift, type Mark, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
 import { CEILING } from './rules.ts';
 import type { Surroundings } from './surroundings.ts';
 
@@ -12,7 +12,7 @@ export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
 export type Opening = [at: number, w: number, y0: number, y1: number];
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
-type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'roost' | 'voice' | 'note' | 'rx' | 'ry' | 'rz' | 'panel'>>;
+type Flags = Partial<Pick<Box, 'deco' | 'see' | 'veil' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'roost' | 'voice' | 'note' | 'rx' | 'ry' | 'rz' | 'panel'>>;
 
 export const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -102,6 +102,9 @@ export type KitOptions = {
   turf?: string;
   /** What lies beyond the fence. A flat meadow if left out. */
   land?: Surroundings;
+  undergrowth?: Record<string, string>;
+  /** Still water at the level of the sea beyond, `land.water`, is as deep as its bed, to swim and dive in. */
+  deep?: boolean;
 };
 export const FLOOR = 3, RISE = 0.5, RUN = 0.6, STAIR_W = 1.3, STAIR_L = 3;
 /** How long and how deep a base is. */
@@ -116,6 +119,8 @@ export class Kit {
   readonly ladders: Ladder[] = [];
   readonly lifts: Lift[] = [];
   readonly waters: Water[] = [];
+  readonly airs: Bounds[] = [];
+  readonly marks: Mark[] = [];
   readonly lamps: Lamp[] = [];
   readonly flags: Flag[] = [];
   private axles: Mechanism[] = [];
@@ -161,6 +166,8 @@ export class Kit {
   }
   /** Decoration. */
   deco(w: number, h: number, d: number, c: string, x: number, y: number, z: number, f: Flags = {}) { return this.box(w, h, d, c, x, y, z, { deco: true, ...f }); }
+  /** Leaves to walk into and hide in. */
+  veil(w: number, h: number, d: number, c: string, x: number, y: number, z: number, f: Flags = {}) { return this.box(w, h, d, c, x, y, z, { deco: true, veil: true, ...f }); }
   /** Solid, but nobody is meant to be on top of it. */
   off(w: number, h: number, d: number, c: string, x: number, y: number, z: number, f: Flags = {}) { return this.box(w, h, d, c, x, y, z, { off: true, ...f }); }
   /** A box by its corners. */
@@ -297,8 +304,8 @@ export class Kit {
   /** What depths are measured from. */
   private get ground0() { return this.frame?.y ?? 0; }
   private lower(x: number, z: number, h: number, c: string) { h += this.ground0; const i = this.cell(x, z); if (i >= 0 && this.h[i] > h) { this.h[i] = h; this.dug[i] = c; } }
-  /** Covers columns with ground you can walk on, over something dug. The ground that was there, unless a height is given. */
-  roof(x0: number, z0: number, x1: number, z1: number, top?: number, lining = this.o.lining ?? '#9c7647') { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = this.cell(x, z); if (i >= 0) this.roofed[i] = { top: top === undefined ? this.top[i] : top + this.ground0, lining, from: this.ground0 }; } }
+  /** Covers columns with ground you can walk on, over something dug. The ground that was there, unless a height is given. It hangs no higher than `under`, solid from there up: a cave's roof under a hill. */
+  roof(x0: number, z0: number, x1: number, z1: number, top?: number, lining = this.o.lining ?? '#9c7647', under = -CAP) { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = this.cell(x, z); if (i >= 0) this.roofed[i] = { top: top === undefined ? this.top[i] : top + this.ground0, lining, from: this.ground0 + under + CAP }; } }
   /** Opens a roof back up. */
   unroof(x0: number, z0: number, x1: number, z1: number) { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = this.cell(x, z); if (i >= 0) this.roofed[i] = undefined; } }
 
@@ -346,6 +353,10 @@ export class Kit {
     if (flow) q.flow = [...spin(flow[0], flow[1], this.frame?.turn ?? 0), flow[2]];
     this.waters.push(q);
   }
+  /** A room of air under deep water, up to its ceiling. */
+  air(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) { this.airs.push({ x0, y0, z0, x1, y1, z1 }); }
+  /** Something a game of its own puts here. See world.ts Mark. */
+  mark(kind: string, x: number, y: number, z: number, more: { yaw?: number; to?: Mark['to']; is?: string; n?: number } = {}) { this.marks.push({ kind, x, y, z, yaw: 0, ...more }); }
 
   // ---- Getting about
 
@@ -670,7 +681,7 @@ export class Kit {
   placed(x: number, y: number, z: number, turn: number, f: () => void) {
     if (this.frame) throw new Error('Already placing something');
     const bFrom = this.boxes.length, ladFrom = this.ladders.length, wFrom = this.waters.length, baFrom = this.bases.length, lfFrom = this.lifts.length;
-    const lmFrom = this.lamps.length, flFrom = this.flags.length, spFrom = this.spawns.length, scFrom = this.scattered.length, stFrom = this.stands.length, axFrom = this.axles.length;
+    const lmFrom = this.lamps.length, flFrom = this.flags.length, spFrom = this.spawns.length, scFrom = this.scattered.length, stFrom = this.stands.length, axFrom = this.axles.length, aiFrom = this.airs.length, maFrom = this.marks.length;
     const timbers = this.timbers.length, panels = this.panels.length, hill = this.hill, q = ((turn % 4) + 4) % 4;
     this.frame = { x, y, z, turn: q };
     try { f(); } finally { this.frame = null; }
@@ -699,6 +710,7 @@ export class Kit {
     moveSpans(this.panels, panels);
     if (this.ladders.length > ladFrom) moveSpans(this.ladders as Span[], ladFrom);
     if (this.waters.length > wFrom) moveSpans(this.waters as Span[], wFrom);
+    if (this.airs.length > aiFrom) moveSpans(this.airs as Span[], aiFrom);
     if (this.bases.length > baFrom) moveSpans(this.bases as Span[], baFrom);
     if (this.lifts.length > lfFrom) moveSpans(this.lifts as Span[], lfFrom);
     const put = (p: Spot) => {
@@ -717,6 +729,7 @@ export class Kit {
     if (this.scattered.length > scFrom) moveSpots(this.scattered, scFrom);
     if (this.stands.length > stFrom) moveSpots(this.stands, stFrom);
     if (this.axles.length > axFrom) moveSpots(this.axles, axFrom);
+    for (let i = maFrom; i < this.marks.length; i++) { const m = this.marks[i]; put(m); if (m.to) { const to = { x: m.to[0], y: m.to[1], z: m.to[2] }; put(to); m.to = [to.x, to.y, to.z]; } }
     if (this.hill && this.hill !== hill) { put(this.hill); if (q % 2) { const tw = this.hill.w; this.hill.w = this.hill.d; this.hill.d = tw; } }
     for (let i = timbers; i < this.timbers.length; i++) {
       const t = this.timbers[i];
@@ -787,7 +800,8 @@ export class Kit {
         else turfs[c] = turf;
       }
     }
-    return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(turfs ? { turf: turfs } : {}), ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, ...(this.lifts.length ? { lifts: this.lifts } : {}), water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, bases: this.bases, stands: this.stands, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
+    if (this.o.deep) for (const q of this.waters) if (land && !q.flow && Math.abs(q.y - land.water) < 1e-3) q.deep = true;
+    return indexWorld({ ...(this.airs.length ? { airs: this.airs } : {}), ...(this.marks.length ? { marks: this.marks } : {}), name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(turfs ? { turf: turfs } : {}), ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, ...(this.lifts.length ? { lifts: this.lifts } : {}), water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, bases: this.bases, stands: this.stands, palette, ...(this.o.undergrowth ? { undergrowth: this.o.undergrowth } : {}), backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
   }
   /** Rectangles of columns that share a key. */
   private merge(key: (c: number) => string | undefined, put: (x0: number, z0: number, x1: number, z1: number, k: string) => void) {

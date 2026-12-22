@@ -13,6 +13,7 @@
 //  crumple-zone    WASD/arrows, Space, H, C, Q                   steer drag, gas, brake, handbrake, horn yes
 import { expect, finger, hold, pad, type Guest } from './kit.ts';
 import { OFF } from '../games/shelf.ts';
+import { STANDS } from '../games/splashdown/flight.ts';
 
 type Seen = { view: any; own: any };
 export type Row = {
@@ -115,9 +116,10 @@ const ROWS: Row[] = [
       else await b.click();
       await expect(b).toBeHidden();
     },
-    // The balloon carries them, so this looks for the jump out of it.
-    keys: g => hold(g, ['Space'], 200), touch: async g => { await g.page.locator('#stage').getByLabel('Jump', { exact: true }).tap(); }, pad: g => pad(g, ['A'], 200),
-    heard: (s, id) => acked(s) && s.view.phase === 'play' && !s.view.aboard.includes(id),
+    keys: wander, touch: g => finger(g, [0.15, 0.6], [0.15 + (turn++ % 2 ? 0.1 : -0.1), 0.5], 400),
+    pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
+    // The plane carries them all, so this looks for a step away from where they first stood in it.
+    heard: (s, id) => { const a = s.view.aboard as number[], i = a.findIndex((n, i) => i % 4 === 0 && n === id); return acked(s) && s.view.phase === 'play' && (i < 0 || !STANDS.some(([x, z]) => Math.hypot(x - a[i + 1], z - a[i + 3]) < 0.1)); },
   },
   {
     id: 'hung-out-to-dry', name: 'Hung Out to Dry', play: 'play', wait: 12, small: { width: 640, height: 420 },

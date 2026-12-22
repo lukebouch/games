@@ -22,7 +22,7 @@ const scarlet = { back: '#ef4137', head: '#ff4d34', bib: '#ff733d', wing: '#ffbd
 const blue = { back: '#008fc0', head: '#12a7b7', bib: '#ffb52e', wing: '#1dc7ad', tip: '#284982', bill: '#283346' };
 
 /** Fold each wing backwards against the body. On the upstroke the tip follows the elbow. */
-function bird(r: Rig, kind: Bird, i: number, t: number, spread: number, beat: number, dip: number) {
+export function bird(r: Rig, kind: Bird, i: number, t: number, spread: number, beat: number, dip: number) {
   const parrot = kind === 'macaws', colour = parrot ? (i % 2 ? blue : scarlet) : kind === 'gulls' ? gull : i === 1 ? dove : pigeon;
   const { back, head, bib, wing, tip, bill } = colour, feet = parrot ? '#594349' : kind === 'gulls' ? '#f18a22' : '#f78080';
   const still = 1 - spread, look = t * 1.24 + i * 2.2, peck = still * Math.max(0, Math.sin(look)) ** 18;

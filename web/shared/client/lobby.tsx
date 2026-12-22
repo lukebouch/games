@@ -3,7 +3,7 @@ import { same } from '../../kit/ui/dom.ts';
 import { COLORS, liveOf, type Person, type RoomView } from '../protocol.ts';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
-import { blocked, crowd, headcount, hostName, isHost, range } from './facts.ts';
+import { blocked, crowd, headcount, hostName, range, runs } from './facts.ts';
 import type { Manifest } from './game.ts';
 import { games, partOf } from './games.ts';
 import { clear, teach } from './howto.tsx';
@@ -17,7 +17,7 @@ import { Journal } from './match.tsx';
 
 /** What the lobby draws from. Its parts are only drawn once there is a room. */
 type In = { s: Session; room: RoomView };
-const at = ({ s, room }: In) => ({ room, id: s.id });
+const at = ({ s, room }: In) => ({ room, id: s.id, admin: s.admin });
 
 export const Tiles = ({ code }: { code: string }) => <>{[...code].map((c, i) => <i key={i}>{c}</i>)}</>;
 
@@ -54,7 +54,7 @@ const Cover = ({ g, note }: { g: Manifest; note: string }) => <>
   <div class="caption"><b>{g.info.name}</b><span>{g.info.tagline}</span><small>{note}</small></div>
 </>;
 export function Pick({ s, room }: In) {
-  const host = isHost(at({ s, room }));
+  const host = runs(at({ s, room }));
   const pick = (g: Manifest) => { void partOf(g)().catch(() => {}); s.send({ t: 'pick', game: g.info.id, settings: picks(g.info).get() }); };
   return <>
     <h2 id="pickhead">{host ? 'Choose a game' : `${hostName(room)} is choosing a game`}</h2>
@@ -81,7 +81,7 @@ const choose = (s: Session, info: Manifest['info'], k: string, value: number) =>
 };
 /** `live` shows only those the host can change partway through a match. The game's showcase, if any, is shown by itself. */
 export function Choices({ s, room, g: { info, showcase }, live }: In & { g: Manifest; live?: boolean }) {
-  const host = isHost(at({ s, room }));
+  const host = runs(at({ s, room }));
   const set = (k: string, value: number) => choose(s, info, k, value);
   const n = headcount(room);
   return <>{(live ? liveOf(info.settings) : Object.entries(info.settings).filter(([, v]) => !v.liveOnly)).filter(([k]) => k !== showcase?.setting).map(([k, { label, options }]) => <label key={k}>{label}
@@ -100,7 +100,7 @@ const STEP = { prev: 'm12.5 4-6 6 6 6', next: 'm7.5 4 6 6-6 6' };
  * the arrow keys, or a swipe, past any too small for everyone here. Pictures are only fetched while the settings are open.
  */
 function Showcase({ s, room, g: { info, showcase }, open, flush }: In & { g: Manifest; open: boolean; flush: { current: () => void } }) {
-  const { setting: k, choices } = showcase!, { label, options } = info.settings[k], host = isHost(at({ s, room })), n = headcount(room);
+  const { setting: k, choices } = showcase!, { label, options } = info.settings[k], host = runs(at({ s, room })), n = headcount(room);
   const fits = (o: (typeof options)[number]) => o[2] === undefined || n <= o[2];
   // Shown at once, and kept until the room agrees, so that quick steps don't flicker back as each arrives.
   const [want, setWant] = useState<number | null>(null), now = room.settings[k];
@@ -153,9 +153,9 @@ export const outside = (e: PointerEvent) => {
   const d = e.currentTarget as HTMLDialogElement, r = d.getBoundingClientRect();
   if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 };
-/** Keyed by its game, so each one starts afresh. The page is about the game: its cover, what it is, and how to play. Settings are in a dialog behind the gear, which everyone can open and only the host can change. */
+/** Keyed by its game, so each one starts afresh. The page is about the game: its cover, what it is, and how to play. Settings are in a dialog behind the gear, which everyone can open and only the host or an admin can change. */
 export function Setup({ s, room, g }: In & { g: Manifest }) {
-  const { info } = g, host = isHost(at({ s, room })), why = blocked(room, info), key = same([room.settings, host]), howto = useRef<HTMLElement>(null), box = useRef<HTMLDialogElement>(null), [open, setOpen] = useState(false), flush = useRef(() => {});
+  const { info } = g, host = runs(at({ s, room })), why = blocked(room, info), key = same([room.settings, host]), howto = useRef<HTMLElement>(null), box = useRef<HTMLDialogElement>(null), [open, setOpen] = useState(false), flush = useRef(() => {});
   // Redrawn only on a real change, so a choice doesn't flicker back while it is on its way to the server. Preact skips a component that is the very same one as before, but not plain elements.
   const settings = useMemo(() => <Choices s={s} room={room} g={g} />, [key, tooSmall(info, headcount(room))]);
   useLayoutEffect(() => teach(howto.current!, info.name, partOf(g), () => room.settings), [key]);

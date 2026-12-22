@@ -8,13 +8,15 @@ import { Field } from '../../games/paintball/scene.ts';
 type View = { from: [number, number, number]; to: [number, number, number]; fov?: number; seconds?: number };
 const frame = () => new Promise(r => requestAnimationFrame(r));
 let field: Field;
-async function open(level: Level) {
+async function open(level: Level, lighting = 'Auto', night = false) {
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  const w = byDay(buildLevel(level)), t = performance.now(), it = bake(w);
+  const lit = buildLevel(level), w = night ? lit : byDay(lit), t = performance.now(), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
-  field = new Field(canvas); field.setWorld(w, r.value); field.lighting = 'Auto';
+  field = new Field(canvas); await field.loadWorld(w, r.value, night, false); field.lighting = lighting as typeof field.lighting;
+  for (let i = 0; i < 3; i++) { field.updateFrustum(innerWidth, innerHeight); field.render(1 / 60, false, innerWidth, innerHeight); await frame(); }
+  if (lighting !== 'Low') await field.prepareDaylight();
   return Math.round(performance.now() - t);
 }
 async function draw({ from, to, fov = 50, seconds = 0 }: View) {
@@ -26,12 +28,13 @@ async function draw({ from, to, fov = 50, seconds = 0 }: View) {
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   // On to a moment worth seeing, such as the geyser at its height.
   for (let i = 0; i < seconds * 60; i++) field.render(1 / 60, false, innerWidth, innerHeight);
-  // Twice, as the first sets the haze back to its range in play.
-  for (let i = 0; i < 2; i++) {
+  // The first sets the haze back to its range in play, and the undergrowth takes a while to come up.
+  for (let i = 0; i < (field.lighting === 'Ultra' ? 90 : high ? 2 : 40); i++) {
     const fog = field.stage.fog as Fog | null;
     if (fog) [fog.near, fog.far] = high ? [1200, 6000] : [700, 2300];
     field.updateFrustum(innerWidth, innerHeight); field.render(1 / 60, false, innerWidth, innerHeight);
-    await frame(); await frame();
+    // Ultra draws nothing until it has had real frames to get ready in.
+    if (i % 20 < 2 || field.lighting === 'Ultra') await frame();
   }
 }
 Object.assign(globalThis, { openLand: open, drawView: draw });

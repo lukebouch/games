@@ -1,5 +1,5 @@
 // node scripts/splashdown-play.ts <folder>
-// Run npm run build first. With TOUR=1 it goes round every place instead, says how many frames a second each is drawn at, and rides the Comet. Plays Splashdown for about a minute in a real browser against the real server, and saves a picture of each part: the basket, the way down, the landing and the map.
+// Run npm run build first. With TOUR=1 it goes round every place instead, says how many frames a second each is drawn at, and rides the Comet. Plays Splashdown for about a minute in a real browser against the real server, and saves a picture of each part: the plane, the way down, the landing and the map.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), out = process.argv[2] ?? join(root, 'node_modules/.cache/splashdown'), port = String(21000 + process.pid % 9000);
 mkdirSync(out, { recursive: true });
-/** On landing, the first player is put beside some guns, as walking there blind would take luck. Only in this script's own server. */
+/** Partway down the first player is put low over the meadow, and a while after landing beside some guns, as flying and walking there blind would take luck. Only in this script's own server. */
 const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
   const { Splashdown } = await import(${JSON.stringify(new URL('../games/splashdown/match.ts', import.meta.url).href)});
   const { LOOT } = await import(${JSON.stringify(new URL('../games/splashdown/places.ts', import.meta.url).href)});
@@ -19,7 +19,10 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
   Splashdown.prototype.tick = function () {
     tick.call(this);
     const p = this.players.find(p => p.id === 1), b = p?.body;
-    if (!b?.ground && !b?.ride || b.aboard || b.drop) return;
+    if (b?.air?.open && b.y < 40 && !this.over) { this.over = true; b.x = 40; b.z = -60; }
+    // Nobody splats them once down, so that all of it gets its picture.
+    if (b?.ground && !b.aboard) p.shield = 600;
+    if (!b?.ground && !b?.ride || b.aboard || b.air || !${!!process.env.TOUR} && (this.down = (this.down ?? 0) + 1) < 420) return;
     if (${!!process.env.TOUR}) {
       this.phase.left = Math.max(this.phase.left, 25000); p.shield = 600;
       if ((this.toured ??= 0) >= globalThis.stop.n || b.ride) return;
@@ -31,10 +34,11 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
     if (put.has(this)) return;
     put.add(this);
     const [x, y, z] = LOOT[${process.env.SPOT ?? 9}];
-    ['rifle', 'sniper', 'machine', 'smock', 'sentry'].forEach((kind, i) => this.lay(kind, [x + (i - 2) * 1.7, y, z - 1.5]));
+    ['rifle', 'paint', 'goldSniper', 'radar', 'sentry'].forEach((kind, i) => this.lay(kind, [x + (i - 2) * 1.7, y, z - 1.5]));
+    for (const kind of ['machine', 'wings', 'boots']) this.lay(kind, [x, y, z + 3]);
     b.x = x; b.y = y; b.z = z + 3; b.vx = b.vz = 0;
   };`);
-const TOUR: [name: string, x: number, z: number, y?: number][] = [['peaks', -150, -150], ['valley', -153, -80], ['grove', -205, 25], ['lake', -20, 5], ['springs', -90, 75], ['canyon', -30, 125], ['town', 120, 100], ['park', 170, 165], ['wheel', 215, 140], ['lighthouse', 270, 0]];
+const TOUR: [name: string, x: number, z: number, y?: number][] = [['peaks', -150, -150], ['valley', -153, -80], ['grove', -205, 25], ['lake', -20, 5], ['springs', -90, 75], ['canyon', -30, 125], ['town', 120, 100], ['park', 170, 165], ['wheel', 215, 140], ['lighthouse', 270, 0], ['fort', 28, -190], ['gorge', 80, -128], ['mill', 178, -132], ['temple', -270, -120], ['cove', -154, -205], ['farm', 0, -20], ['gulch', 20, 187], ['stilts', -95, 200], ['maze', -186, 214], ['ice cave', -226, -155]];
 const server = spawn(process.execPath, ['--import', BESIDE, 'shared/server/main.ts'], { cwd: root, env: { ...process.env, PORT: port, TUNNEL_HOST: '' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 try {
@@ -57,15 +61,20 @@ try {
   const go = page.locator('#stage').getByRole('button', { name: /to play$/ });
   await go.waitFor({ timeout: 40_000 }); say('field ready');
   await go.click();
-  await page.waitForTimeout(1200); await shot('2-basket');
-  await look(200, 260); await page.waitForTimeout(6500); await shot('3-over-the-rim');
-  await page.waitForTimeout(6500);
-  await press('Space', 120); await page.waitForTimeout(500); await shot('4-jump');
-  await look(0, -150); await page.waitForTimeout(2200); await shot('5-glide');
-  await page.keyboard.press('KeyV'); await page.waitForTimeout(700); await shot('6-wings');
-  for (let i = 0; i < 3; i++) await page.keyboard.press('KeyV');
-  await look(0, 180); await page.waitForTimeout(5000); await shot('7-low');
-  await look(0, -250); await page.waitForFunction(() => !document.querySelector('.pb-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.waitForTimeout(400); await shot('8-landed');
+  await page.waitForTimeout(1200); await shot('2-plane');
+  await page.waitForTimeout(2200); await press('KeyA', 500); await shot('3-walked'); await page.keyboard.press('KeyV'); await page.waitForTimeout(500); await shot('3-third-person'); await page.keyboard.press('KeyV'); await page.keyboard.press('KeyV'); await press('KeyD', 300);
+  await page.waitForFunction(() => /off the ramp/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await shot('3-ramp-down');
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(1100); await shot('4-running');
+  await page.waitForFunction(() => /m up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await page.keyboard.up('KeyW'); await shot('4-out');
+  await page.waitForTimeout(400); await shot('5-opening'); await look(1430, 0); await shot('5-plane-behind'); await look(-1430, 0); await page.waitForTimeout(2500); await shot('6-canopy');
+  await page.keyboard.down('KeyD'); await page.waitForTimeout(1600); await shot('6-bank-right'); await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyA'); await page.waitForTimeout(2200); await shot('6-bank-left'); await page.keyboard.up('KeyA');
+  await page.keyboard.press('KeyV'); await page.waitForTimeout(900); await shot('6-own-eyes'); await look(0, -500); await shot('6-look-up'); await look(0, 500); await page.keyboard.press('KeyV');
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await shot('7-nose-down'); await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyS'); await page.waitForTimeout(1500); await shot('7-nose-up'); await page.keyboard.up('KeyS');
+  await page.waitForFunction(() => /to nose up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 90_000 }); await shot('7-low');
+  await page.keyboard.down('KeyS'); await page.waitForFunction(() => !document.querySelector('.pb-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.keyboard.up('KeyS');
+  await page.waitForTimeout(500); await shot('8-landed'); await page.waitForTimeout(700); await shot('8-settling'); await page.waitForTimeout(1500); await shot('8-chute'); await look(700, 200); await shot('8-round'); await look(-700, -200); await page.waitForTimeout(4000);
   if (process.env.TOUR) {
     let n = 0;
     // Feet on the ground, or `y` up. Each is looked at both ways.
@@ -79,6 +88,8 @@ try {
     throw new Error('Tour done');
   }
   await press('KeyW', 700); await shot('9-found'); await press('KeyW', 900); await shot('9-ground');
+  for (const n of [1, 2, 3, 4]) { await page.keyboard.press(`Digit${n}`); await page.waitForTimeout(700); await shot(`9-slot-${n}`); }
+  await page.keyboard.press('Digit1'); await page.mouse.down(); await page.waitForTimeout(6000); await page.mouse.up(); await shot('9-empty');
   await page.keyboard.down('Tab'); await page.waitForTimeout(300); await shot('10-tab'); await page.keyboard.up('Tab');
   await page.keyboard.press('KeyY'); await page.waitForTimeout(500); await shot('11-map'); await page.keyboard.press('KeyY'); await page.keyboard.press('Escape'); await page.evaluate(() => document.exitPointerLock()); await page.waitForTimeout(500); await shot('12-menu');
   const fps = await page.evaluate(() => new Promise<number>(done => { let n = 0; const t = performance.now(), f = () => { n++; if (performance.now() - t > 2000) done(n / 2); else requestAnimationFrame(f); }; f(); }));

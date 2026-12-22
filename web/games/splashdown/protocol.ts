@@ -1,19 +1,47 @@
 // Paintball's messages, and what this game adds to them.
 import type * as K from '../paintball/protocol.ts';
-import type { Find } from './gear.ts';
+import type { Find, Kind } from './gear.ts';
+import type { Told as Arms } from './arms/arms.ts';
+import type { Told as Drops } from './drops/server.ts';
 import type { Flight } from './flight.ts';
+import type { Told as Awards } from './finale/awards.ts';
+import type { Told as Badges } from './badges/server.ts';
+import type { Told as Gulls, Mine as Gulled } from './gull/server.ts';
+import type { Told as Twist } from './twists/server.ts';
+import type { Told as Sea } from './sea/diving.ts';
+import type { Told as Tools } from './gadgets/tools.ts';
+import type { Told as Fleet } from './fleet/fleet.ts';
+import type { Told as Rides } from './rides/rides.ts';
+import type { Told as Chests } from './chests/chests.ts';
+import type { Told as Wildlife } from './wildlife/wildlife.ts';
+import type { Told as Park, ToldOne as ParkOne } from './parklife/server.ts';
+import type { Told as Wave } from './wave/coming.ts';
+import type { Told as Skies } from './skies/today.ts';
+import type { Told as Visitors } from './visitors/server.ts';
+import type { Told as Wardrobe } from './wardrobe/server.ts';
+import type { Told as Toys, ToldOwn as OwnToys } from './toys/toy.ts';
 
-export type View = K.View & {
+export const AIR = 7, ABOARD = 4;
+/** Whose canopy, where their feet landed and the way they faced. */
+export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
+export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Wave & Twist & Visitors & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Wildlife & Park & {
   flight: Flight;
-  /** Ticks since the balloon set off. */
+  /** Ticks since the plane set off, up to a while after it has gone. */
   aloft: number;
-  /** Who is at each of STANDS, or 0. */
+  /** The tick the plane set off at, for whatever goes by the time since then all match long. */
+  since: number;
+  /** Everyone still in the plane, ABOARD numbers each: their id, then where they are in its hold. */
   aboard: number[];
-  /** Who is gliding down, and who wears a smock. */
+  /** Everyone coming down, AIR numbers each: their id, then canopy.ts Air's `open`, `head`, `nose`, `bank`, `left` and `right`. */
+  air: number[];
+  /** Where each canopy came down. */
+  chutes: Chute[];
+  /** Who flies on wings they found, and who wears a smock. */
   gliding: number[]; smocks: number[];
   /** What lies at each place in LOOT: 0 for nothing, or one more than its place in KINDS. */
   loot: number[];
   /** What people have dropped. */
   dropped: Find[];
 };
-export type Own = K.Own;
+/** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only paint for a gun they had. */
+export type Own = K.Own & ParkOne & Badges & OwnToys & Gulled & { got?: { n: number; kind: Kind; more?: 1 } };

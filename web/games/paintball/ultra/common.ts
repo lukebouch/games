@@ -23,10 +23,26 @@ export const weatherUV = (p: V2) => p.sub(vec2(2.3, .82).mul(u.drift)).div(680);
 /** Projected to the bulk of the cloud layer, with a soft penumbra (weather.ts `cloudCover`). */
 export function cloudCover(p: V3, light: V3) {
   const uv = weatherUV(p.xz.add(light.xz.mul(float(CLOUD_BASE + 10).sub(p.y)).div(light.y.max(.1))));
-  return smoothstep(.455, .655, u.weatherMap.sample(uv).level(float(0)).r);
+  return smoothstep(.455, .655, u.weatherMap.sample(uv).level(float(0)).r.add(u.weather.x));
 }
 /** A large softbox overhead. Direct light comes and goes, bounced light stays. */
 export const cloudLight = (p: V3, light: V3) => cloudCover(p, light).mul(-.52).add(1);
+
+/** Fog that lies low, over what is seen of `at` from `eye` (heavens.ts BANK). */
+export function lowFog(col: V3, eye: V3, at: V3) {
+  const { x: lies, y: thick, z: soft } = u.bank, way = at.sub(eye).toVar(), far = way.length().max(.001);
+  const to = eye.add(way.mul(float(1400).div(far).min(1))).toVar(), z = far.min(1400), tall = lies.add(soft.mul(1.5));
+  const over = (y: F) => soft.mul(lies.sub(y).div(soft).clamp(-30, 30).exp().add(1).log());
+  const above = eye.y.greaterThan(tall), into = above.and(to.y.lessThan(tall)).select(eye.y.sub(tall).div(eye.y.sub(to.y)), float(0));
+  const top = mix(eye.xz, to.xz, above.select(into, float(26).div(to.xz.sub(eye.xz).length().max(1)).min(1)));
+  const flow = top.sub(vec2(1.6, .7).mul(u.drift)).div(520), cloud = (p: V2) => u.weatherMap.sample(p).level(float(0)).r;
+  const roll = cloud(flow).mul(.7).add(cloud(flow.mul(3.1).add(.37)).mul(.3)).toVar();
+  const drop = eye.y.sub(to.y), level = eye.y.sub(lies).div(soft).clamp(-30, 30).exp().add(1).reciprocal();
+  const mean = drop.abs().lessThan(.02).select(level, over(to.y).sub(over(eye.y)).div(drop)).max(0);
+  const hidden = thick.negate().mul(smoothstep(.3, .7, roll).mul(1.3).add(.35)).mul(mean).mul(z).exp().oneMinus();
+  const high = smoothstep(0, 40, eye.y.sub(tall));
+  return mix(col, u.air.mul(mix(float(1), roll.mul(.3).add(.86), high)), hidden);
+}
 
 /** A slow gust front bends neighbouring plants together. The shorter waves flutter at different rates on different branches. */
 export function gustAt(p: V3, t: F) {
@@ -79,7 +95,8 @@ export function faceOf() {
   const bits = int(surface.w.mul(127).round());
   return {
     face: varying(surface.xyz).setInterpolation('flat'),
-    kind: varying(float(bits.shiftRight(4))).setInterpolation('flat'),
+    // Bare ground has kind 7 (finish.ts). Here it is finished like the paving round it.
+    kind: varying(float(bits.shiftRight(4)).mod(7)).setInterpolation('flat'),
     edge: varying(vec4(float(bits.bitAnd(1)), float(bits.bitAnd(2)).div(2), float(bits.bitAnd(4)).div(4), float(bits.bitAnd(8)).div(8))),
   };
 }

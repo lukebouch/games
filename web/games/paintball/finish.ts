@@ -10,6 +10,8 @@ const enamel = new Set(['#d8452b', '#a8331f', '#2a1f24', '#2e9a7e', '#1f6f5c', '
   // Lacquered wood, glazed market tiles and the painted trim at the water's edge.
   '#116760', '#1d8876', '#168b83', '#12565a', '#ff8518', '#137888', '#45cabb', '#e44236', '#15716e', '#f65a2a', '#143955', '#29458a', '#192c54']);
 
+/** Bare ground on a map with undergrowth, which no box is. */
+export const EARTH = 7;
 function finish(b: Box) {
   if (b.glow) return 4;
   if (metal.has(b.c)) return 5;

@@ -3,6 +3,8 @@
 // It is all blocks, in rings whose blocks get bigger with distance: one metre along the fence, sixteen at the horizon.
 import { rgb, type Baked, type Motion, type Moving } from './bake.ts';
 import { C, GRASS, hash, spin } from './kit.ts';
+import { farOf } from './far/far.ts';
+import type { Far } from './far/sheet.ts';
 import type { Feature, Surroundings, Tree } from './surroundings.ts';
 import type { World } from './world.ts';
 
@@ -10,14 +12,14 @@ const STRATA = ['#c8744a', '#d98c5a', '#b4623f', '#e6a36e', '#cf8050', '#a8583a'
 const STRATA_RGB = STRATA.map(rgb);
 const SNOW_A = rgb('#f2f7ff'), SNOW_B = rgb('#dfe9f6'), CANYON_TINT = rgb('#e0ab74'), PLANK_RGB = rgb('#a9793f');
 
-const smooth = (a: number, b: number, v: number) => {
+export const smooth = (a: number, b: number, v: number) => {
   if (v <= a) return 0;
   if (v >= b) return 1;
   const t = (v - a) / (b - a);
   return t * t * (3 - 2 * t);
 };
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-function noise(x: number, z: number, s: number) {
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export function noise(x: number, z: number, s: number) {
   const i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   const ks = Math.imul(s, 982451653), zi0 = Math.imul(k, 668265263) + ks, zi1 = zi0 + 668265263;
   const xi0 = Math.imul(i, 374761393), xi1 = xi0 + 374761393;
@@ -28,12 +30,12 @@ function noise(x: number, z: number, s: number) {
   const r0 = h00 + (h10 - h00) * a;
   return (r0 + (h01 + (h11 - h01) * a - r0) * b) * (1 / 4294967296);
 }
-const fbm = (x: number, z: number, s: number, n = 4) => {
+export const fbm = (x: number, z: number, s: number, n = 4) => {
   let sum = 0, of = 0;
   for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.03) { sum += a * noise(x * f + i * 17.3, z * f - i * 9.1, s + i); of += a; }
   return sum / of;
 };
-const ridged = (x: number, z: number, s: number, n = 4) => {
+export const ridged = (x: number, z: number, s: number, n = 4) => {
   let sum = 0, of = 0;
   for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.1) { const v = 1 - Math.abs(noise(x * f + i * 31.7, z * f + i * 5.3, s + i) * 2 - 1); sum += a * v * v; of += a; }
   return sum / of;
@@ -715,7 +717,7 @@ export class Country {
 // ---- As meshes
 
 /** The country as meshes that can be left undrawn when out of sight, and its water. `near` is how many leading parts lie inside shadow reach, `mid` includes the middle ring (within 190 m). */
-export type Vista = { parts: Baked[]; moving: Moving[]; near?: number; mid?: number; trees?: Baked[]; water: { pos: Float32Array; idx: Uint32Array } | null };
+export type Vista = { parts: Baked[]; moving: Moving[]; near?: number; mid?: number; trees?: Baked[]; water: { pos: Float32Array; idx: Uint32Array } | null; /** What is out at sea beyond it all. */ far?: Far[] };
 const kept: { key: string; vista: Vista }[] = [];
 const countries = new WeakMap<World, Country>();
 /** The lie of the land round a world that has any. */
@@ -792,7 +794,7 @@ class Mesh {
 /** How far round the field each size of block goes, beyond the one before. */
 const RINGS: [size: number, more: number][] = [[2, 48], [4, 112], [8, 256], [16, 512]];
 const FAST_RINGS: [size: number, more: number][] = [[2, 32], [4, 64], [8, 160], [16, 384]];
-const EDGE = 2400;
+const EDGE = 2400, FAR_EDGE = 9000;
 
 /** Yields how far along it is, 0 to 1. The last few are kept, so a map played again costs nothing. When `bound` is finite, faces strictly facing away from the playable camera reach are culled and distant rings merge more aggressively. */
 export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
@@ -1034,7 +1036,8 @@ export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
   }
   // On to the horizon, where it is all haze. Keep each skirt in its own outer wedge so near wedges stay tightly bounded.
   const last = land === 'coast' ? low - 4 : 0, hazy = rgb(land === 'coast' ? c.ground.shore : c.ground.floor ?? C.grass);
-  for (const [a, b, p, q] of [[-EDGE, -EDGE, EDGE, -Q], [-EDGE, Q, EDGE, EDGE], [-EDGE, -Q, -R, Q], [R, -Q, EDGE, Q]]) {
+  const E = c.ground.far ? FAR_EDGE : EDGE;
+  for (const [a, b, p, q] of [[-E, -E, E, -Q], [-E, Q, E, E], [-E, -Q, -R, Q], [R, -Q, E, Q]]) {
     if (last < low) pool(a, b, p, q);
     else parts[16 + wedgeOf((a + p) / 2, (b + q) / 2)].quad(2, a, last, b, a, last, q, p, last, q, p, last, b, hazy, 1, 1, 1, 1);
   }
@@ -1114,6 +1117,7 @@ export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
     ...(trees?.length ? { trees } : {}),
     moving: Array.from(moving, ([motion, mesh]) => ({ ...mesh.done(), motion })),
     water: wp.length ? { pos: new Float32Array(wp), idx: new Uint32Array(wi) } : null,
+    ...(c.ground.far ? { far: farOf(c.ground, w.sun) } : {}),
   };
   kept.push({ key, vista }); if (kept.length > 3) kept.shift();
   return vista;

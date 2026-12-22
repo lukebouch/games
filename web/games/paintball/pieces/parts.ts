@@ -59,3 +59,5 @@ export function outsideStairs(k: Kit, x: number, z: number, h: number, w: number
   for (const a of [-1, 1]) k.off(0.25, h - 0.3, 0.25, C.dark, x + (i || a) * (w / 2 - 0.13), 0, z + (j || a) * (w / 2 - 0.13));
 }
 export function barrel(k: Kit, x: number, z: number, y: number) { k.off(0.8, 1.1, 0.8, '#b07a44', x, y, z); for (const h of [0.15, 0.8]) k.deco(0.86, 0.12, 0.86, C.ink, x, y + h, z); }
+/** A chest at a spot, its lid to the south, or to the east with `side`: something solid to walk up to. The game draws it, as it opens. */
+export function chestAt(k: Kit, x: number, y: number, z: number, is: 'wood' | 'gilded', side = false) { k.off(side ? 0.8 : 1.3, 0.8, side ? 1.3 : 0.8, '#8f5642', x, y, z, { hide: true }); k.mark('chest', x, y, z, side ? { yaw: Math.PI / 2, is } : { is }); }

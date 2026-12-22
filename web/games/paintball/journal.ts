@@ -4,7 +4,7 @@
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { MAPS } from './maps/index.ts';
-import { radiusOf } from './ring.ts';
+import { circleOf } from './ring.ts';
 import { baseAt } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { Journal as Lines, r1, r2 } from '../../kit/match/journal.ts';
@@ -68,13 +68,13 @@ export class Journal {
   private get ended() { return this.lines.ended; }
   private write(k: string, o: object = {}) { this.lines.write(k, o); }
   private who(p: Player) { return { id: p.id, name: p.bot || this.m.seats.name(p.id), team: p.team, ...(p.bot && { robot: true }) }; }
-  private gun(p: Player) { return G.GUNS[p.weapon.gun].name; }
+  private gun(p: Player) { return G.specOf(p.weapon.gun).name; }
 
   /** Something the match told everyone. Paint on the world, balls that vanish and reloads are left out, and shots are only counted: there are too many. */
   event(e: K.GameEvent) {
     if (this.ended) return;
     switch (e.e) {
-      case 'shot': this.shots.set(e.by, (this.shots.get(e.by) ?? 0) + 1); this.balls.set(e.b, e.sentry ? 'sentry' : G.GUNS[e.gun].name); return;
+      case 'shot': this.shots.set(e.by, (this.shots.get(e.by) ?? 0) + 1); this.balls.set(e.b, e.sentry ? 'sentry' : G.specOf(e.gun).name); return;
       case 'gone': this.balls.delete(e.b); return;
       case 'back': { const p = this.m.find(e.on); this.born.set(e.on, this.m.ticks); return this.write('back', { id: e.on, at: vec(e.at), ...(p && { gun: this.gun(p) }) }); }
       case 'hit': {
@@ -92,7 +92,7 @@ export class Journal {
   }
   private out(e: Extract<K.GameEvent, { e: 'out' }>) {
     const m = this.m, on = m.find(e.on), by = m.find(e.by);
-    if (e.ring || !on) return this.write('out', { by: e.by, on: e.on, with: 'ring', ...(on && { at: at(on.body), lasted: this.lasted(on) }) });
+    if (e.ring || e.sea || !on) return this.write('out', { by: e.by, on: e.on, with: e.sea ? 'sea' : 'ring', ...(on && { at: at(on.body), lasted: this.lasted(on) }) });
     this.write('out', {
       by: e.by, on: e.on, with: this.hits.get(e.on) ?? '', at: at(on.body), lasted: this.lasted(on), crouched: on.body.crouch, gun: this.gun(on),
       ...(by && by !== on && { from: at(by.body), far: r1(Math.hypot(by.body.x - on.body.x, by.body.y - on.body.y, by.body.z - on.body.z)), byGun: this.gun(by), byAlive: by.alive }),
@@ -135,7 +135,7 @@ export class Journal {
     this.write('at', {
       phase: m.phase.name, players,
       ...(m.teams && { score: m.teamScores }),
-      ...(m.ring && { ring: r1(radiusOf(m.ring, m.phase.is('play') ? m.phase.left * TICK : Infinity)) }),
+      ...(m.ring && { ring: r1(circleOf(m.ring, m.phase.is('play') ? m.phase.left * TICK : Infinity).r) }),
       ...(m.onHill && { hill: { ...m.hill } }),
       ...(m.flags && { flags: m.flags.list.map(f => ({ state: f.state, at: at(f), ...(f.by && { by: f.by }) })) }),
       ...(m.nades.length && { nades: m.nades.map(n => ({ by: n.by, at: at(n) })) }),

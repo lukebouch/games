@@ -135,6 +135,8 @@ export const LOOSE = { still: 0.0119, move: 0.01764, air: 0.0602 }, STEADY = 0.1
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
+/** And with calm hands (physics.ts Body), which only Splashdown gives anyone. */
+export const CALM = 0.55;
 /**
  * The RPG is fired from the map: its rocket is lobbed high to come down on a spot chosen there, at most ROCKET_REACH metres off on the level,
  * which is as far as its speed carries it at 45 degrees. It never leaves lower than ROCKET_PITCH, so it can't be fired straight at anyone.
@@ -149,16 +151,39 @@ export const GUNS = [
   { name: 'RPG', lift: 3, hopper: 1, fire: ticks(0.9), reload: ticks(3.2), speed: ROCKET_SPEED, gravity: ROCKET_SPEED ** 2 / ROCKET_REACH, life: ticks(6), zoom: 1, tight: 0.3, pace: 0.8, sway: 1, shake: 0.03, rise: 0, settle: 0, recover: 4 },
 ] as const;
 export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3, RPG = 4;
-export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
+type Stock = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
+/** Guns that another game on this engine brings, which nobody in Paintball can have. They are numbered from BROUGHT, past everything else in the hotbar. */
+export const BROUGHT = 8;
+export type Brought = 8 | 9 | 10 | 11 | 12 | 13 | 14;
+export type Gun = Stock | Brought;
+export const isBrought = (g: Gun | undefined): g is Brought => g !== undefined && g >= BROUGHT;
+/** What a gun is like. All but the numbers of GUNS are only for guns that are brought. */
+export type GunSpec = { [K in Exclude<keyof (typeof GUNS)[number], 'name'>]: number } & {
+  name: string;
+  /** Several balls at once, at most `wide` off where it points, as a share of how far they have gone. */ fan?: { n: number; wide: number };
+  /** How many times its balls bounce, and how much of their speed they keep each time. */ hops?: { n: number; keep: number };
+  /** Its balls lose this share of their speed each tick until they only go as `to` says, in metres a second: carried off by the wind. */ drift?: { by: number; to: readonly [x: number, y: number, z: number] };
+  /** How big its balls are, as the distance from their middle at which they touch someone. */ size?: number;
+  /** They go off where they stop, painting everyone within `reach` metres that they can see, and fling paint `marks` ways. */ blast?: { reach: number; marks: number };
+  /** Nobody hears it but whoever is right beside it, and firing gives nobody away. */ quiet?: true;
+  /** How far off it is best fired from, in metres, for robots. */ best: number;
+  /** What it leaves where a ball lands, in place of a splash: square flecks, each so far across the surface and up it, and so big. */ leaves?(seed: number): readonly (readonly [u: number, v: number, size: number])[];
+};
+const SPECS: (GunSpec | undefined)[] = GUNS.map(g => ({ ...g, best: 0 }));
+/** Tells the engine what a gun it is brought is like. */
+export const bring = (g: Brought, spec: GunSpec) => { SPECS[g] = spec; };
+export const specOf = (g: Gun) => SPECS[g]!;
 /** How far a gun's balls carry, in metres, before they are gone. */
-export const reachOf = (g: Gun) => g === RPG ? ROCKET_REACH : GUNS[g].speed * GUNS[g].life * TICK;
+export const reachOf = (g: Gun) => { if (g === RPG) return ROCKET_REACH; const { speed, life, best, drift, gravity } = specOf(g), far = speed * life * TICK; return drift ? best * 1.6 : g >= BROUGHT ? Math.min(far, speed * speed / gravity) : far; };
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
 export const GRENADE = 5, SENTRY = 6, THERMAL = 7;
-export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
+/** What another game brings to throw or set down, whichever of them they have. */
+export const THING = 16;
+export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL | typeof THING;
 export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'RPG', 'Grenade', 'Sentry', 'Thermal'] as const;
-/** The hotbar slot an item is in, which is its number key. */
-export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
+/** The hotbar slot an item is in, which is its number key. The first `guns` slots are for guns. */
+export const slotOf = (i: Item, guns = 1) => i < GRENADE || i >= BROUGHT && i < THING ? 1 : i === THING ? guns + 1 : i - GRENADE + guns + 1;
 
 /** Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept through being splatted, for the whole match. */
 export const POINTS = { splat: 10, assist: 5, held: 1, cap: 60 } as const;

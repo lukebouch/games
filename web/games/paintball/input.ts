@@ -1,8 +1,8 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
 // Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that decides what
 // firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used where they fit.
-import { CROUCH, DROP, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, type Control } from './protocol.ts';
-import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, RPG, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { CROUCH, DROP, FIRE, GADGET, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, type Control } from './protocol.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, RPG, SNIPER, RIFLE, SENTRY, THERMAL, THING, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
 import { WheelKind } from './wheel.ts';
@@ -41,12 +41,20 @@ export class Input {
   gun: Gun = RIFLE;
   /** How many of each item there are. Guns never run out. */
   stock = [1, 1, 1, 1, 1, 0, 0, 0];
+  /** One place holds whatever they have to throw or set down, one kind of it at a time, in a game that says so. */
+  pocket = false;
+  /** The guns they carry, by slot, in a game where they may carry several, and how many slots there are for them. Any of them can be drawn at any time. */
+  bag: readonly Gun[] | null = null; slots = 1;
+  /** When the wheel last changed guns, as a trackpad's scrolling comes in a stream. */
+  private rolled = 0;
   /** With the RPG in hand, the map is up to choose where its rocket comes down, and moving the mouse, the right stick or a finger moves that spot rather than the view. */
   targeting = false;
   /** How far the spot has been moved since last asked, in screen pixels, right and down. */
   nudge = { x: 0, y: 0 };
   /** Fire was pressed with the map up: launch at the spot this tick. */
   launch = false;
+  /** What E works, in a game with something for it: a hook to throw, say, or a horn. Then RB on a controller works it too rather than firing, and touch has a button of that name. */
+  gadget: string | null = null;
   /** The flashlight is on. */
   light = false;
   /** LIGHT, BRIGHT, GUN_LIGHT and GUN_BRIGHT as last sent: which lights of theirs are on, and how bright. */
@@ -77,17 +85,17 @@ export class Input {
   private mouse = false; private clicked = false; private asking = false; private asleep = false; private moved = 0; private movedAt = 0; private ducked = false; private at = 0;
   private read = padReader();
   private stick: () => { x: number; y: number };
-  private buttons: Record<'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', () => boolean> & { drop?: () => boolean };
+  private buttons: Record<'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', () => boolean> & { drop?: () => boolean; gadget?: () => boolean };
   private canvas: HTMLElement;
   private changed: () => void;
   /** Whether a match is on, so there is something to play. */
   on: () => boolean;
 
-  constructor(canvas: HTMLElement, zones: Record<'move' | 'look' | 'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', HTMLElement> & { drop?: HTMLElement }, on: () => boolean, changed: () => void, signal: AbortSignal) {
+  constructor(canvas: HTMLElement, zones: Record<'move' | 'look' | 'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', HTMLElement> & { drop?: HTMLElement; gadget?: HTMLElement }, on: () => boolean, changed: () => void, signal: AbortSignal) {
     this.canvas = canvas; this.on = on; this.changed = changed;
     this.stick = touchStick(zones.move, signal);
     // Fire is on both sides, so the left thumb can shoot while the right one aims. Only the right one also turns the view.
-    this.buttons = { fire: touchButton(zones.fire, signal), shoot: touchButton(zones.shoot, signal), jump: touchButton(zones.jump, signal), duck: touchButton(zones.duck, signal), reload: touchButton(zones.reload, signal), zoom: touchButton(zones.zoom, signal), ...(zones.drop ? { drop: touchButton(zones.drop, signal) } : {}) };
+    this.buttons = { fire: touchButton(zones.fire, signal), shoot: touchButton(zones.shoot, signal), jump: touchButton(zones.jump, signal), duck: touchButton(zones.duck, signal), reload: touchButton(zones.reload, signal), zoom: touchButton(zones.zoom, signal), ...(zones.drop ? { drop: touchButton(zones.drop, signal) } : {}), ...(zones.gadget ? { gadget: touchButton(zones.gadget, signal) } : {}) };
     // The right side of the screen and the right fire button both turn the view.
     for (const z of [zones.look, zones.fire]) {
       let finger: number | null = null, x = 0, y = 0;
@@ -113,7 +121,7 @@ export class Input {
     document.addEventListener('wheel', e => {
       if (!this.locked && !(this.mousing && e.target === canvas)) return;
       e.preventDefault();
-      if (!this.active || !this.night) return;
+      if (!this.active || !this.night && !this.bag) return;
       // Sideways counts as down and up, right as down, so it works with Shift held, which turns a Mac's wheel sideways.
       const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), dy = side ? e.deltaX : e.deltaY;
       const mouse = this.wheels.mouse(side ? { deltaX: 0, deltaY: dy, deltaMode: e.deltaMode, timeStamp: e.timeStamp, wheelDeltaY: (e as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX } : e);
@@ -122,6 +130,8 @@ export class Input {
       const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(dy) : Math.trunc(this.spun / 60));
       if (!steps) return;
       this.spun = 0;
+      // Where several guns are carried it goes through them instead.
+      if (this.bag) { if (e.timeStamp - this.rolled > (mouse ? 40 : 250)) { this.rolled = e.timeStamp; this.swap(dy > 0 ? 1 : -1, this.bag); } return; }
       this.dial += steps;
     }, { passive: false, signal });
     addEventListener('keydown', e => {
@@ -163,7 +173,9 @@ export class Input {
   /** The next way to see yourself. */
   /** Turns the light in use on or off, as T does. */
   flick() { this.tapped.add('light'); }
-  turnView() { this.set({ view: (this.prefs.view + 1) % VIEWS.length }); }
+  /** Has the view button while it returns true, in place of changing how they see themselves on foot. */
+  viewing: (() => boolean) | null = null;
+  turnView() { if (!this.viewing?.()) this.set({ view: (this.prefs.view + 1) % VIEWS.length }); }
   openMenu() { this.menu = true; this.picking = false; this.unlock(); this.changed(); }
   /** Lets the mouse go and puts up the guns, when it plays by capturing the mouse. */
   openPick() {
@@ -221,13 +233,15 @@ export class Input {
     let side = +has('r') - +has('l'), fwd = +has('u') - +has('d'), b = (has('jump') ? JUMP : 0) | (has('crouch') ? CROUCH : 0) | (has('reload') ? RELOAD : 0) | (this.mouse || this.clicked ? FIRE : 0);
     let go = this.tapped.has('jump') || this.clicked, dx = +this.tapped.has('r') - +this.tapped.has('l');
     this.scores = down.has('scores');
-    let press = this.tapped.has('zoom'), flick = this.tapped.has('light'), drop = this.tapped.has('drop');
+    let press = this.tapped.has('zoom'), flick = this.tapped.has('light'), drop = this.tapped.has('drop'), gadget = has('gadget');
     if (this.active && this.tapped.has('view')) this.turnView();
     if (this.active && this.tapped.has('map')) this.set({ map: !this.prefs.map });
     if (this.tapped.has('swap')) this.swap();
     // The first slot is the gun, and pressing it again is the next gun while there is a choice.
-    if (this.tapped.has('slot1')) this.pick(this.changing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
-    for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i)}`)) this.pick(i);
+    if (this.bag) { for (let i = 0; i < this.slots; i++) if (this.tapped.has(`slot${i + 1}`) && i < this.bag.length) this.pick(this.bag[i]); }
+    else if (this.tapped.has('slot1')) this.pick(this.changing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
+    if (this.pocket) { if (this.tapped.has(`slot${this.slots + 1}`)) this.pick(this.pocketed ?? this.gun); }
+    else for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i, this.slots)}`)) this.pick(i);
     let sight = this.sighting || this.sighted;
     this.sighted = false;
     this.tapped.clear(); this.clicked = false;
@@ -239,7 +253,8 @@ export class Input {
         if (n > 0 && this.targeting) { this.nudge.x += pad.right.x * n * 450 * this.prefs.sens * dt; this.nudge.y += pad.right.y * n * 450 * this.prefs.sens * dt; }
         else if (n > 0) { this.yaw -= pad.right.x * s; this.pitch = clamp(this.pitch - pad.right.y * s * 0.72 * (this.prefs.invert ? -1 : 1), -MAX_PITCH, MAX_PITCH); this.turned.x += pad.right.x * s; }
       }
-      b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT', 'RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0);
+      b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT') || !this.gadget && pad.held('RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0);
+      gadget ||= pad.held('RB');
       if (pad.held('Y')) this.scores = true;
       if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) { this.swap(); if (this.choosing && isGun(this.item)) this.openPick(); } flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('menu')) this.openMenu(); drop ||= pad.hit('left'); }
       go ||= pad.hit('A'); dx ||= +pad.hit('right', 'RB') - +pad.hit('left', 'LB');
@@ -256,6 +271,7 @@ export class Input {
       const dropping = !!this.buttons.drop?.();
       if (dropping && !this.touchedDrop) drop = true;
       this.touchedDrop = dropping;
+      gadget ||= !!this.buttons.gadget?.();
     }
     if (!this.active) { side = fwd = b = 0; }
     // Right-click does whatever the selected item does: guns and binoculars zoom in, and the rest are thrown or placed, which firing does too.
@@ -292,6 +308,7 @@ export class Input {
     this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && !this.sniping && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
     // Once for each press, like USE.
     if (drop && this.active) b |= DROP;
+    if (gadget && this.gadget && this.active) b |= GADGET;
     b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps;
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }
@@ -301,14 +318,28 @@ export class Input {
   get night() { return this.stock[THERMAL] > 0; }
   set night(on: boolean) { this.stock[THERMAL] = +on; }
   /** Selects something, if they have it. The sights come down. */
-  pick(i: Item) { if (isGun(i) && !this.changing) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
-  /** The next thing they have. */
-  private swap() { let i = this.item; do i = (i + 1) % ITEMS.length as Item; while (!this.has(i)); this.pick(i); }
-  private has(i: Item) { return isGun(i) ? this.changing || i === this.gun : !this.only && this.stock[i] > 0; }
+  pick(i: Item) { if (isGun(i) && !this.changing && !this.bag?.includes(i)) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
+  /** The next thing they have, or of `among`, or the one before. */
+  private swap(by: 1 | -1 = 1, among: readonly Item[] = this.bag ? [...this.bag, GRENADE, SENTRY, THERMAL, THING] : ITEMS.map((_, i) => i as Item)) {
+    const l = among.filter(i => this.has(i)), at = l.indexOf(this.item);
+    if (l.length) this.pick(at < 0 ? this.gun : l[(at + by + l.length) % l.length]);
+  }
+  private has(i: Item) { return isGun(i) ? this.bag ? this.bag.includes(i) : this.changing || i === this.gun : !this.only && this.stock[i] > 0; }
   /** The gun they have, whatever they chose. */
   own(g: Gun) { if (isGun(this.item) && this.item !== g) { this.item = g; this.zoomed = false; } this.gun = g; }
+  /** The guns they carry, with `on` the one in hand. The one they chose stays chosen while they have it. */
+  carryGuns(bag: readonly Gun[], on: Gun, slots: number) {
+    this.bag = bag; this.slots = slots;
+    if (!bag.includes(this.gun)) this.own(on);
+  }
   /** What they carry now. Back to the gun when the last of something is gone. */
-  carry(grenades: number, sentries: number) { this.stock[GRENADE] = grenades; this.stock[SENTRY] = sentries; if (!this.stock[this.item]) this.pick(this.gun); }
+  carry(grenades: number, sentries: number, things = 0) {
+    this.stock[GRENADE] = grenades; this.stock[SENTRY] = sentries; this.stock[THING] = things;
+    // Swapped for another kind, that is in hand in its place.
+    if (!isGun(this.item) && !this.stock[this.item]) this.pick(this.pocket && this.pocketed || this.gun);
+  }
+  /** Whatever is in their pocket. */
+  private get pocketed() { return [GRENADE, SENTRY, THING].find((i): i is typeof GRENADE | typeof SENTRY | typeof THING => this.stock[i] > 0); }
   lower() { this.zoomed = this.sighting = this.sighted = this.zoom = false; }
   private touchedDuck = false; private touchedDrop = false;
   get ducking() { return this.ducked; }

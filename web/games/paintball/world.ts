@@ -1,4 +1,5 @@
 // A map as plain data, and fast questions about it for both the server and the browser. x is east, y up, z south.
+import type { Heavens } from './heavens.ts';
 import type { Surroundings } from './surroundings.ts';
 
 /** Pivot and radius of a decorative water wheel. */
@@ -18,12 +19,16 @@ export type Bounds = { x0: number; y0: number; z0: number; x1: number; y1: numbe
 /** An axis-aligned box. Unless flagged it stops players, balls and sight. */
 export type Box = Bounds & {
   c: string;
+  /** What lies on it, such as snow, as the colour of its top. For looks only. */
+  top?: string;
   /** Original surface before cutting openings, shared by the remaining pieces. */
   panel?: Bounds;
   /** Only drawn: nothing touches it. */
   deco?: boolean;
   /** Stops players, but balls and sight go through. */
   see?: boolean;
+  /** Leaves and stalks to walk into and hide in: nothing touches them, but robots can't see far through them either. Always decoration. */
+  veil?: boolean;
   /** Not meant to be stood on (roofs, treetops, wall tops), so nav doesn't mind if nobody can get there. */
   off?: boolean;
   /** Not drawn. */
@@ -56,9 +61,11 @@ export type Ladder = { x0: number; y0: number; z0: number; x1: number; y1: numbe
 /** An elevator: a shaft with nothing in it between floors. Anyone whose middle is in it floats: up while jumping, down while crouching, and otherwise to the nearest of its stops, where they stand as on a floor. Stops are the floors it serves, lowest first. */
 export type Lift = { x0: number; z0: number; x1: number; z1: number; stops: number[] };
 /** Mean surface height. A channel also has a downstream axis and the sideways offset of its centre from the rounded bed. */
-export type Water = { x0: number; z0: number; x1: number; z1: number; y: number; flow?: [dx: number, dz: number, offset: number] };
+export type Water = { x0: number; z0: number; x1: number; z1: number; y: number; flow?: [dx: number, dz: number, offset: number]; /** It goes all the way down to its bed, to swim and dive in, but for the world's `airs`. Other water is only as deep as a wade, and anything well below it is dry. */ deep?: true };
+/** Somewhere a game on this engine has something of its own: a boat, a chest, one end of a zip line. The engine only carries it. `to` is where it leads, in the same metres. */
+export type Mark = { kind: string; x: number; y: number; z: number; yaw: number; to?: [x: number, y: number, z: number]; /** Which of its kind: a colour, a size, a look. */ is?: string; n?: number };
 /** `night` is a lantern, lit only then. */
-export type Lamp = { x: number; y: number; z: number; i: number; night?: boolean };
+export type Lamp = { x: number; y: number; z: number; i: number; night?: boolean; /** What its glow in the air is coloured, if not as a lamp's. */ halo?: string };
 /** The foot of a pole. The browser draws them. `hill` takes the holder's colour, the rest wear `c`. */
 export type Flag = { x: number; y: number; z: number; c: string; hill?: boolean };
 /** A rectangle on the floor at y: feet within it and from 0.5 below to `h` above count. */
@@ -78,8 +85,15 @@ export type WorldData = {
   name: string; w: number; d: number;
   terrain: Terrain; boxes: Box[]; ladders: Ladder[]; /** Left out where there are none. */ lifts?: Lift[]; water: Water[]; lamps: Lamp[]; flags: Flag[];
   zone: Zone; spawns: Spawn[]; /** Where everyone comes in without teams: all over the map, outdoors. */ scattered: Place[]; bases: Base[]; stands: Stand[]; palette: Palette; backdrop: Backdrop;
+  /** What grows on each colour of ground, for looks only (undergrowth.ts). Left out on maps with bare ground. */
+  undergrowth?: Readonly<Record<string, string>>;
   /** How high the sky goes, as far as the ring's wall reaches. */
   ceiling: number;
+  /** Rooms full of air under deep water. */
+  airs?: Bounds[];
+  marks?: Mark[];
+  /** A sky, and an hour and a season, other than Paintball's (heavens.ts). For looks only. */
+  heavens?: Heavens;
   /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
   ringEnds?: { x: number; z: number }[];
   /** Walls can't be climbed, only ladders. Left out on most maps. */
@@ -88,7 +102,11 @@ export type WorldData = {
 /** Boxes by the one metre column they touch: ids[start[c]] to ids[start[c + 1] - 1]. `b` holds x0 y0 z0 x1 y1 z1 for each, and decoration isn't in it. */
 type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Array };
 export type Car = Extract<Mechanism, { kind: 'train' }>;
-export type World = WorldData & { coaster?: Car[]; grid: Grid; sun: readonly [number, number, number] };
+/** The boxes to hide in by the one metre column they touch, as in `Grid`. */
+type Veils = { start: Int32Array; ids: Int32Array };
+/** Something round that stands there for one match without being among the boxes, as whatever game put it there keeps people out of it in its own way: its middle, how wide it is, and from how low to how high. */
+export type Post = { x: number; z: number; r: number; y0: number; y1: number };
+export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; /** For robots to go round, along with whatever else is only there for that match. */ posts?: readonly Post[]; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; /** How high the deep water stands at a spot while a game has it on the move: null where it is dry, and undefined where it lies as ever. For balls, eyes and ears, and not for how people move, which must come out the same on the server and in browsers. */ surge?: (x: number, z: number) => number | null | undefined; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -117,7 +135,25 @@ export function indexWorld(data: WorldData): World {
   const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
   const cars = new Set<Car>();
   for (const { axle } of boxes) if (axle?.kind === 'train' && axle.track.coaster) cars.add(axle);
-  return { ...data, ...(cars.size ? { coaster: [...cars] } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+  const veils = veilsOf(boxes, w, d), deeps = data.water.filter(q => q.deep);
+  return { ...data, ...(deeps.length ? { deeps } : {}), ...(cars.size ? { coaster: [...cars] } : {}), ...(veils ? { veils } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+}
+
+function veilsOf(boxes: Box[], w: number, d: number): Veils | undefined {
+  if (!boxes.some(q => q.veil)) return undefined;
+  const cells = new Map<number, number[]>(), start = new Int32Array(w * d + 1);
+  boxes.forEach((q, i) => {
+    if (!q.veil) return;
+    for (let z = Math.max(0, Math.floor(q.z0 + d / 2)); z <= Math.min(d - 1, Math.floor(q.z1 + d / 2)); z++) for (let x = Math.max(0, Math.floor(q.x0 + w / 2)); x <= Math.min(w - 1, Math.floor(q.x1 + w / 2)); x++) {
+      const c = z * w + x, l = cells.get(c);
+      if (l) l.push(i); else cells.set(c, [i]);
+      start[c + 1]++;
+    }
+  });
+  for (let c = 0; c < w * d; c++) start[c + 1] += start[c];
+  const ids = new Int32Array(start[w * d]);
+  for (const [c, l] of cells) ids.set(l, start[c]);
+  return { start, ids };
 }
 
 /** Height of the bare ground, ignoring boxes. Flat at 0 outside. */
@@ -224,7 +260,28 @@ export function segment(w: World, ax: number, ay: number, az: number, bx: number
   const x = bx - ax, y = by - ay, z = bz - az, l = Math.sqrt(x * x + y * y + z * z);
   return l < 1e-9 ? null : cast(w, ax, ay, az, x / l, y / l, z / l, l);
 }
-export const sees = (w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number) => !segment(w, ax, ay, az, bx, by, bz);
+export const sees = (w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number) => !segment(w, ax, ay, az, bx, by, bz) && !veiled(w, ax, ay, az, bx, by, bz);
+/** How much of anything to hide in it takes to hide someone, in metres. */
+const VEIL = 0.7;
+/** Whether there are enough leaves between two points to hide one from the other. */
+export function veiled(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  if (!w.veils) return false;
+  const { start, ids } = w.veils, b = w.grid.b, dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz), n = Math.ceil(l / 0.35), each = l / n;
+  let thick = 0;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, x = ax + dx * t, y = ay + dy * t, z = az + dz * t, gx = Math.floor(x + w.w / 2), gz = Math.floor(z + w.d / 2);
+    if (gx < 0 || gz < 0 || gx >= w.w || gz >= w.d) continue;
+    const c = gz * w.w + gx;
+    for (let j = start[c]; j < start[c + 1]; j++) {
+      const o = ids[j] * 6;
+      if (x < b[o] || x > b[o + 3] || y < b[o + 1] || y > b[o + 4] || z < b[o + 2] || z > b[o + 5]) continue;
+      thick += each;
+      if (thick >= VEIL) return true;
+      break;
+    }
+  }
+  return false;
+}
 
 /** The ladder these feet could climb, if any. */
 export function ladderAt(w: World, x: number, y: number, z: number, half: number): Ladder | null {
@@ -242,13 +299,35 @@ export function liftAt(w: World, x: number, y: number, z: number): Lift | null {
 }
 /** The stop nearest a height. */
 export const stopNear = (l: Lift, y: number) => l.stops.reduce((a, s) => Math.abs(s - y) < Math.abs(a - y) ? s : a);
+/** In water deeper than this over their feet, in metres, nobody stands: they swim. */
+export const AFLOAT = 1.15;
 /** Half-open water strips leave no dry seams. Tunnels well below the bed stay dry. */
 const wet = (w: World, q: Water, x: number, y: number, z: number) =>
-  x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y <= q.y && y > q.y - 1.5 && groundAt(w, x, z) < q.y;
+  x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y <= q.y && (q.deep ? !airy(w, x, y, z) : y > q.y - 1.5) && groundAt(w, x, z) < q.y;
+/** Whether a point is in one of the rooms of air under deep water. */
+export const airy = (w: World, x: number, y: number, z: number) => !!w.airs?.some(a => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 - SKIN && y < a.y1);
+/** Feet flat on the floor of a room of air are in it, not in the water under it. */
+const SKIN = 0.02;
+/** How far under deep water a point is, or 0 if it isn't. It is next to nothing to ask above the sea at rest. */
+export function sunk(w: World, x: number, y: number, z: number): number {
+  const top = w.surge?.(x, z);
+  if (top !== undefined) return top !== null && y < top && !airy(w, x, y, z) ? top - y : 0;
+  if (w.deeps) for (const q of w.deeps) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
+  return 0;
+}
+/** How deep someone has to be to be hidden from above, and how far anyone sees under water, in metres. */
+export const HIDDEN = 2.5, MURK = 30;
+/** Whether there is too much water between two eyes for either to see the other. */
+export function murky(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  if (!w.deeps) return false;
+  const a = sunk(w, ax, ay, az), b = sunk(w, bx, by, bz);
+  return a && b ? Math.hypot(bx - ax, by - ay, bz - az) > MURK : Math.max(a, b) > HIDDEN;
+}
 /** The visible surface at or above a hit. At the mouth of a mill race the upper surface hides the creek. */
 export function waterAt(w: World, x: number, y: number, z: number): number | undefined {
-  let top: number | undefined;
-  for (const q of w.water) if (wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
+  const sea = w.surge?.(x, z);
+  let top = typeof sea === 'number' && y <= sea && !airy(w, x, y, z) ? sea : undefined;
+  for (const q of w.water) if ((sea === undefined || !q.deep) && wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
   return top;
 }
 /** Test just in front of a vertical face. A hit on the underwater side of a quay can land exactly on its dry column. */

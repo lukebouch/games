@@ -179,6 +179,29 @@ test('the admin page can make anyone here host, even during a match', () => {
   assert.equal(seen(0).host, b.id);
 });
 
+test('an admin can do all the host can, without being the host', () => {
+  const { room, ps: [a, b, c], run, match, seen } = setup(3);
+  b.admin = true;
+  room.pick(b, 'one'); assert.equal(room.phase, 'setup');
+  room.configure(b, 'size', 2); assert.equal(room.settings.size, 2);
+  room.reset(b); assert.equal(room.settings.size, 1);
+  room.start(b); assert.equal(room.phase, 'match');
+  room.configure(b, 'loud', 0); run(0.1);
+  assert.deepEqual(match().calls, [['configure', { size: 1, loud: 0 }]]);
+  assert.deepEqual([seen(0).setBy, seen(0).host], [b.id, a.id]);
+  match().result = 'done'; run(0.1);
+  room.start(b); assert.equal(room.phase, 'match');
+  room.toSetup(b); assert.equal(room.phase, 'setup');
+  room.call(b, true, false); assert.ok(b.voice);
+  room.call(c, true, false); assert.ok(!c.voice);
+  room.answer(b, c.id, true); assert.ok(c.voice);
+  // The host still is it, and still can too, until an admin says otherwise: even to be it themselves.
+  assert.equal(room.host, a.id);
+  room.configure(a, 'size', 0); assert.equal(room.settings.size, 0);
+  room.handOver(b, c.id); assert.equal(room.host, c.id);
+  room.handOver(b, b.id); assert.equal(room.host, b.id);
+});
+
 test('a room holds 24 players, each with their own color', () => {
   const { room, ps } = setup(MAX_PLAYERS);
   assert.equal(new Set(ps.map(p => p.color)).size, MAX_PLAYERS);

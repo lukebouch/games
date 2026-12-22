@@ -69,6 +69,8 @@ export type RoomView = {
   /** The id of the last match's journal, to download from /journals/<id>, until the next starts. Only for games that keep one. */
   journal?: string;
   next?: { label: string; seconds: number };
+  /** Who last changed a setting: the host, or an admin. */
+  setBy?: number;
 };
 /** `build` is the server's, or '' in development. A page from another build is out of date. */
 export type ServerMsg =
@@ -79,7 +81,7 @@ export type ServerMsg =
   | { t: 'view'; n: number; view: unknown; own: unknown }
   | { t: 'v'; n: number; d?: unknown; o?: unknown }
   | { t: 'sync'; at: number; clock: number }
-  | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string; admin?: true } // `admin`: signed in to the admin page (shared/server/admin.ts)
+  | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string; admin?: true } // `admin`: signed in to the admin page (shared/server/admin.ts), so may do all the host can
   | { t: 'watching'; code: string; build?: string }
   | { t: 'waiting'; code: string; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
   | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room

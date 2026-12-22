@@ -21,8 +21,8 @@ const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, ro
 /** What the night adds to them. */
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
-/** Where guns are found lying about, and swapped for. */
-const FOUND: Record<Device, string[][]> = { keys: [['Swap gun', 'G']], pad: [['Swap gun', 'Left']], touch: [['Swap gun', 'Take']] };
+/** Where several guns are carried, and found lying about. */
+const FOUND: Record<Device, string[][]> = { keys: [['Your guns', '1 to 3, or the wheel'], ['Grenade, sentry', '4, 5'], ['Swap guns, ride, open or use', 'G']], pad: [['Swap guns, ride, open or use', 'Left']], touch: [['Swap guns, ride, open or use', 'Take']] };
 
 /** What Capture the Flag adds to them. */
 const FLAG_CONTROLS = { keys: [['Drop or pick up gun', 'G']], pad: [['Drop or pick up gun', 'Left']], touch: [['Drop or pick up gun', 'Drop']] };
@@ -68,7 +68,7 @@ export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, ch
   const guns = pick !== null && h(Guns, { on: pick, c, choose });
   const controls = h('div', { class: 'pb-keys' },
     !arrival && h('h3', null, 'Controls'),
-    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d).filter(([a]) => !name || a !== 'Change gun'), ...(name ? forDevice(FOUND, d) : []), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
+    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d).filter(([a]) => !name || a !== 'Change gun' && (d !== 'keys' || a !== 'Hotbar')), ...(name ? forDevice(FOUND, d) : []), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
   const admin = ranks && h('section', { class: 'pb-admin' },
     h('h3', null, 'Admin · Ranks'),
     ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
@@ -77,7 +77,7 @@ export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, ch
       [...Array(G.SET_RANKS).keys(), ...(r.n > G.SET_RANKS ? [r.n - 1] : [])].map(i => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, disabled: i >= G.SET_RANKS, title: `Rank ${i + 1}`, onClick: () => rank(r.id, i + 1) }, String(i + 1))))));
   const action = watching ? 'watch' : 'play';
   const footer = h('footer', null,
-    !arrival && h('span', null, pick !== null && G.GUNS[pick].name),
+    !arrival && h('span', null, pick !== null && G.specOf(pick).name),
     h(Button, { cls: 'pb-options', act: options, children: 'Settings' }),
     h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: `Click to ${action}`, pad: `Press A to ${action}`, touch: `Tap to ${action}` }, d) }));
   if (arrival) return [

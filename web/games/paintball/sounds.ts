@@ -98,6 +98,12 @@ export const swap: Sound = k => {
   k.hiss(k.noise, k.t + 0.025, 0.22, 0.15, k.out, ['bandpass', between(450, 750), 1800]);
   knock(k, k.t + 0.2, 315, 0.24);
 };
+/** Something picked up and put away. */
+export const pocket: Sound = k => {
+  knock(k, k.t, 420, 0.2);
+  k.hiss(k.noise, k.t + 0.02, 0.12, 0.14, k.out, ['bandpass', 700, between(1500, 2200)]);
+  knock(k, k.t + 0.11, 640, 0.16);
+};
 export const click: Sound = k => knock(k, k.t, 960, 0.13);
 export const empty: Sound = k => {
   knock(k, k.t, 260, 0.21);

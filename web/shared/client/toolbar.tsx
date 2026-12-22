@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { canHandOver, hostName, inGame, isHost } from './facts.ts';
+import { canHandOver, hostName, inGame, runs } from './facts.ts';
 import { Asks } from './asks.tsx';
 import { EXPAND, Icon } from './icon.tsx';
 import { gameOf } from './games.ts';
@@ -36,14 +36,14 @@ function Twice({ id, sure, act, children }: { id: string; sure: string; act: () 
 }
 
 export function Tools({ s, v, handOver, leave }: { s: Session; v: Voice; handOver: () => void; leave: () => void }) {
-  const { room, id } = s, here = room && { room, id };
+  const { room, id, admin } = s, here = room && { room, id, admin };
   const fullName = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
   // Focus is dropped so Space goes to the game, not the button.
   const full = (e: { currentTarget: HTMLElement }) => { e.currentTarget.blur(); void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {}); };
   return <>
     <Asks s={s} />
     {here && canHandOver(here) && <button id="handover" onClick={handOver}>Change host</button>}
-    {here && isHost(here) && room.phase === 'match' && <Twice id="endmatch" sure="End for everyone?" act={() => s.send({ t: 'setup' })}>End match</Twice>}
+    {here && runs(here) && room.phase === 'match' && <Twice id="endmatch" sure="End for everyone?" act={() => s.send({ t: 'setup' })}>End match</Twice>}
     <button id="full" hidden={!here && !s.spectating || !document.fullscreenEnabled} aria-label={fullName} onClick={full}><Icon d={EXPAND} /><span>{fullName}</span></button>
     {!s.quick && Voice.works && here && !s.spectating && <Call v={v} host={hostName(room)} />}
     <button id="openoptions" title="Sound, controls, graphics and the match" onClick={e => { e.currentTarget.blur(); openOptions(); }}>Settings{muteLabel() && <span class="muted">{` · ${muteLabel()}`}</span>}</button>

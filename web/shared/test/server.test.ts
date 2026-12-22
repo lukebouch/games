@@ -228,7 +228,7 @@ test('a TV sent from one room to another and back on one socket is sent each roo
   };
   try {
     const tv = await go({ t: 'tv', key: 'k1', tv: '', code: '' }), code = (await tv.next('tv', 0)).tv;
-    const rooms = await Promise.all([['A', 'TVX', 'boom-party'], ['B', 'TVY', 'repo-derby']].map(async ([name, room, game]) => {
+    const rooms = await Promise.all([['A', 'TVX', 'boom-party'], ['B', 'TVY', 'hung-out-to-dry']].map(async ([name, room, game]) => {
       const p = await go(join(name, room));
       await p.next('joined', 0);
       for (const m of [{ t: 'pick', game }, { t: 'start' }]) p.ws.send(JSON.stringify(m));

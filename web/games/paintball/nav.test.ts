@@ -32,6 +32,18 @@ test('it notices a platform nobody can reach, a pit nobody can leave, a bad ladd
   assert.match(find(k => k.house(4, 4, 7, 7, { n: [win()], s: [win()], inner: false })), /unreachable/);
 });
 
+test('a step up past the corner of a drop is gone round square, not across the drop', () => {
+  // Two decks, one a step higher than the other, that meet along x = 0 as far as z = 0. Beyond that the lower one ends.
+  const w = make(k => { k.box(5, 2, 4, '#fff', 2.5, 0, -2); k.box(4, 2.55, 9, '#fff', -2, 0, 0.5); k.box(2, 1, 2, '#fff', 6, 0, -2); }), n = N.buildNav(w);
+  for (const [a, b] of [[[0.5, 2, -0.5], [-1.5, 2.55, 3]], [[1.5, 2, -1.5], [-0.5, 2.55, 2]], [[-0.5, 2.55, 2.5], [2, 2, -1]], [[-1, 2.55, 1], [1, 2, -0.5]]] as const) {
+    const at = P.newBody(a[0], a[1], a[2]), feet = new N.Walker(n); let least = Infinity;
+    assert.ok(feet.go(at, b[0], b[1], b[2]));
+    for (let i = 0; i < 400 && !feet.arrived; i++) { P.step(w, at, feet.control(at)); least = Math.min(least, at.y); }
+    assert.ok(feet.arrived && least > 1.9, `from ${a} to ${b}: down to ${least}`);
+  }
+  const one = (i: number) => Array.from({ length: n.first[i + 1] - n.first[i] }, (_, e) => n.to[n.first[i] + e]);
+  for (let i = 0; i < n.x.length; i++) if (n.x[i] > 0.2 && Math.abs(n.y[i] - 2) < 0.01) for (const q of one(i)) if (Math.abs(n.y[q] - 2.55) < 0.01) assert.ok(n.x[i] === n.x[q] || n.z[i] === n.z[q] || n.z[q] < 0.3 && n.z[i] < 0.3, `${n.x[i]},${n.z[i]} to ${n.x[q]},${n.z[q]}`);
+});
 test('jumps and crouching count, up to their limits', () => {
   const lost = (f: (k: Kit) => void) => N.check(make(f)).unreachable.length;
   assert.equal(lost(k => k.box(3, 1.1, 3, '#fff', 4, 0, 4)), 0);

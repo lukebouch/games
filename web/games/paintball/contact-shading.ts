@@ -1,5 +1,9 @@
 import { DepthTexture, type DirectionalLight, GLSL3, LinearFilter, Matrix4, Mesh, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, type Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { BANK } from './heavens.ts';
+import { SEA, sea } from './sea.ts';
+import { seen } from './shading.ts';
+import { SHAFTS } from './underwater.ts';
 
 const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quadGeo = new PlaneGeometry(2, 2);
@@ -29,13 +33,15 @@ export class ContactShading {
   private shift = new Vector2();
   private toSun = new Matrix4();
   private sunDir = new Vector3();
+  private toWorld = new Matrix4();
 
   private aoMaterial: ShaderMaterial;
   private compositeMaterial: ShaderMaterial;
   private aoQuad: FullScreenQuad;
   private screen: FullScreenQuad;
 
-  constructor(night: boolean) {
+  /** `bank` is fog lying low (heavens.ts), for a world that has some. `wet` is for one with deep water, where the shafts of light are the sea's while the eye is under it. */
+  constructor(night: boolean, bank = false, wet = false) {
     this.half = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.aoMaterial = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -56,6 +62,11 @@ uniform vec3 sunDir;
 uniform highp sampler2DShadow shadow;
 uniform vec2 halfPixel;
 uniform vec4 unproj;
+#ifdef SEA
+uniform mat4 toWorld;
+${SEA}
+${SHAFTS}
+#endif
 
 float viewZ(float d) {
   return -unproj.w / (unproj.z + (d * 2.0 - 1.0));
@@ -99,6 +110,9 @@ float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize) {
     ray = mat2(-0.73737, 0.67549, -0.67549, -0.73737) * ray;
   }
   float fade = 1.0 - smoothstep(38.0, 85.0, -p.z);
+  #ifdef SEA
+    if (seaMode == 1) fade *= exp(.075 * p.z);
+  #endif
   return 1.0 - min(0.67, sum * (2.47 / float(taps))) * fade;
 }
 void main() {
@@ -108,6 +122,14 @@ void main() {
   float phase = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
   float ao = shade(p, phase, depthSize, invDepthSize);
   float code = 1. / (1. + max(0., -p.z) * .12);
+  #ifdef SEA
+    if (seaMode == 1) {
+      float far = length(p);
+      vec3 ray = p / max(far, .0001);
+      outAO = vec4(ao, seaShafts(mat3(toWorld) * ray, min(far, 34.), toSun[3].xyz, mat3(toSun) * ray, phase), 0., code);
+      return;
+    }
+  #endif
   #ifdef NIGHT
     // The smaller tiers can borrow the shaft channel for a warm pool of
     // light around the brightest visible lanterns, without an HDR buffer.
@@ -148,17 +170,27 @@ void main() {
       uniforms: {
         frame: { value: this.target.texture },
         aoMap: { value: this.half.textures[0] },
-        focus: { value: 0 },
+        focus: { value: 0 }, shaft: seen.shaft,
         depths: { value: this.target.depthTexture }, halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
+        ...(bank ? { shift: { value: this.shift }, toWorld: { value: this.toWorld }, bank: seen.bank, air: seen.air, weatherMap: seen.weatherMap, drift: seen.drift } : {}),
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: `
 varying vec2 coord;
 uniform sampler2D frame, aoMap;
 uniform float focus;
+uniform vec3 shaft;
 uniform sampler2D depths;
 uniform vec2 halfPixel;
 uniform vec4 unproj;
+#ifdef SEA
+uniform int seaMode;
+uniform float seaDay;
+uniform vec3 seaGlow;
+#endif
+#ifdef BANK
+${BANK}
+#endif
 
 // Bilinear taps at half resolution soften contact shadows on flat surfaces.
 // Compare reciprocal depths so near rails don't throw a halo onto distant hills.
@@ -216,12 +248,35 @@ void main() {
   float z = unproj.w / (unproj.z + 2. * texture2D(depths, coord).x - 1.);
   vec3 col = filtered(texture2D(frame, coord).rgb);
   if (focus > 0.) col = lens(col, z);
+  #ifdef SEA
+    vec3 was = col;
+  #endif
   #ifdef NIGHT
     vec2 light = lighting(z).rg;
     col = col * mix(1., light.x, .73) * 1.06 + light.y * vec3(.18, .084, .028);
   #else
     vec2 ag = lighting(z).rg;
-    col = col * ag.x * 1.05 + (ag.y * .21) * vec3(1., .76, .47);
+    col = col * ag.x * 1.05 + (ag.y * .21) * shaft;
+  #endif
+  #ifdef BANK
+    if (bank.y > 0.) {
+      vec3 ray = mat3(toWorld) * vec3((coord * 2. - 1. + shift) * unproj.xy, -1.);
+      col = lowFog(col, toWorld[3].xyz, ray, z);
+    }
+  #endif
+  #ifdef SEA
+    // Light the water throws back is the water's colour, nearly white where there is most of it.
+    if (seaMode == 1) {
+      // Wider than contact is, or the steps of the light would show as a weave.
+      vec4 shafts = lighting(z) * 5.;
+      float code = 1. / (1. + max(0., z) * .12), weight = 5.;
+      vec2 e = halfPixel * vec2(1.9, .9), f = halfPixel * vec2(-.9, 1.9);
+      shafts += neighbour(coord + e, code, weight) + neighbour(coord - e, code, weight) + neighbour(coord + f, code, weight) + neighbour(coord - f, code, weight);
+      e *= 1.7; f *= 1.7;
+      shafts += neighbour(coord + e, code, weight) + neighbour(coord - e, code, weight) + neighbour(coord + f, code, weight) + neighbour(coord - f, code, weight);
+      shafts /= weight;
+      col = was * mix(1., shafts.x, .85) * 1.04 + shafts.y * (seaGlow * 1.5 + shafts.y * vec3(.3, .42, .4) * (.06 + .94 * seaDay));
+    }
   #endif
   vec2 edge = coord - 0.5;
   col *= 1.0 - 0.42 * dot(edge, edge);
@@ -234,6 +289,9 @@ void main() {
     this.screen = new FullScreenQuad(this.compositeMaterial);
 
     if (night) for (const m of [this.aoMaterial, this.compositeMaterial]) m.defines.NIGHT = 1;
+    if (bank) this.compositeMaterial.defines.BANK = 1;
+    if (wet) for (const m of [this.aoMaterial, this.compositeMaterial]) { m.defines.SEA = 1; Object.assign(m.uniforms, sea.uniforms); }
+    if (wet) this.aoMaterial.uniforms.toWorld = { value: this.toWorld };
     this.target.texture.minFilter = LinearFilter;
     this.target.texture.magFilter = LinearFilter;
   }
@@ -254,7 +312,7 @@ void main() {
     gl.clear();
     gl.render(scene, camera);
 
-    this.toSun.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld);
+    this.toSun.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld); this.toWorld.copy(camera.matrixWorld);
     const e = this.toSun.elements;
     this.sunDir.set(-e[2], -e[6], -e[10]).normalize();
     this.aoMaterial.uniforms.shadow.value = sun.shadow.map!.depthTexture;

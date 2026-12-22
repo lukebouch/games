@@ -28,12 +28,16 @@ export type Level = {
   ringEnds?: { x: number; z: number }[];
   /** Walls can't be climbed by jumping at them, only ladders. */
   sheer?: boolean;
+  /** What grows on the ground, by its colour, with '' for the map's own grass: one of the habitats in undergrowth.ts. For looks only. */
+  undergrowth?: Record<string, string>;
+  /** Its sea goes down to its bed, to swim and dive in, where on every other map water is only ever waded. */
+  deep?: boolean;
   pieces: Placed[];
 };
 
 /** A level's own settings, as its Kit takes them. */
-export function kitOptions({ name, w, d, ground, soil, turf, lining, palette, surroundings: land }: Level): KitOptions {
-  return { name, w, d, ground: ground as [string, string] | undefined, soil, ...(turf ? { turf } : {}), lining, land, palette: { ...SUNNY, ...palette } };
+export function kitOptions({ name, w, d, ground, soil, turf, lining, palette, surroundings: land, undergrowth, deep }: Level): KitOptions {
+  return { name, w, d, ground: ground as [string, string] | undefined, soil, ...(turf ? { turf } : {}), lining, land, ...(undergrowth ? { undergrowth } : {}), ...(deep ? { deep } : {}), palette: { ...SUNNY, ...palette } };
 }
 /** How high a piece stands as it is put down: `y` above the ground under its middle, as the ground is by then. Landforms make that ground, so they are at 0. Rounded, so 1.6 above 1.3 is 2.9. */
 export const standing = (k: Kit, p: Placed, q: Piece) => (q.phase === 0 ? 0 : Math.round((k.surface(p.x, p.z) + (p.y ?? q.y)) * 1e6) / 1e6);

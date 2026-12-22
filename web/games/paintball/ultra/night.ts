@@ -52,12 +52,12 @@ function halos(place: Place) {
   m.sizeNode = u.glow.mul(.8).add(1).mul(1.55);
   const depth = cameraViewMatrix.mul(vec4(centre, 1)).z.negate();
   const strength = varying(smoothstep(.3, 1, depth).mul(smoothstep(18, 55, depth).oneMinus()));
-  const c = new Color('#ffb04e'), opacity = place.night ? .62 : .32;
+  const c = varying(instancedBufferAttribute(new InstancedBufferAttribute(new Float32Array(place.w.lamps.flatMap(l => new Color(l.halo ?? '#ffb04e').toArray())), 3)) as unknown as V3), opacity = place.night ? .62 : .32;
   m.outputNode = Fn(() => {
     const falloff = uv().sub(.5).length().mul(2).oneMinus().max(0);
     const core = falloff.oneMinus().mul(u.glow.mul(.8).add(1)).oneMinus().max(0);
     const a = strength.mul(core.mul(core).add(u.glow.mul(.45).mul(falloff).mul(falloff)));
-    return vec4(c.r, c.g, c.b, a.mul(opacity));
+    return vec4(c, a.mul(opacity));
   })();
   m.mrtNode = keepMotion();
   const sprite = new Sprite(m);

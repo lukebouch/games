@@ -206,7 +206,7 @@ export class Session {
     for (let i = 0; i < 8; i++) this.ports.later(() => { if (here()) this.sync(); }, i * 120);
     const restarted = this.restarting;
     this.joined = true; this.waiting = waiting; this.tries = 0; this.room = null; this.code = code; this.restarting = false;
-    if (this.spectating) this.id = SPECTATOR;
+    if (this.spectating) { this.id = SPECTATOR; this.admin = false; }
     this.error = ''; this.notice = notice;
     this.status = waiting ? 'Nobody is using this code right now. The room will show up here as soon as someone creates it.' : '';
     this.hooks.entered(again, restarted); this.hooks.changed();

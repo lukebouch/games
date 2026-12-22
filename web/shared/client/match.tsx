@@ -1,6 +1,6 @@
 // What surrounds a game on screen.
 import { COLORS, type RoomView } from '../protocol.ts';
-import { blocked, isHost } from './facts.ts';
+import { blocked, runs } from './facts.ts';
 import { TalkMark } from './call.tsx';
 import type { GameContext } from './game.ts';
 import { gameOf } from './games.ts';
@@ -25,7 +25,7 @@ export function Journal({ room }: { room: RoomView }) {
   return <button id="journal" title="Everything that happened in the match, as a file" onClick={() => { const a = document.createElement('a'); a.href = `/journals/${id}`; a.download = `${id}.jsonl`; a.click(); }}>Download match log</button>;
 }
 export function End({ s, room }: { s: Session; room: RoomView }) {
-  const host = isHost({ room, id: s.id });
+  const host = runs({ room, id: s.id, admin: s.admin });
   return <>
     <h2 id="champ">{room.result ?? ''}</h2>
     <div id="endbtns" hidden={!host}>

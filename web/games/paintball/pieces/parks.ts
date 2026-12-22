@@ -1,6 +1,6 @@
 // Splashdown's national parks: sequoias, red rock, a geyser and the mine railroad's trestle. Rough shapes that make the land, to be finished with the buildings.
 import { C, hash } from '../kit.ts';
-import { colour, data, num, piece, yes } from './piece.ts';
+import { choice, colour, data, num, piece, yes } from './piece.ts';
 
 const BARK = '#a0522f', BARK2 = '#8a4527', BARK3 = '#b8653b', RED = ['#c8663c', '#d9854f', '#b85732', '#e6ab78', '#cf7443'];
 
@@ -34,15 +34,16 @@ piece('Nature and rock', 'ground', 'Hoodoo', { h: num(8, 3, 14), seed: num(1, 0,
   }
 });
 
-/** A natural arch of red rock along x, open underneath: `w` across its opening and `h` up to it. */
-piece('Landmarks', 'ground', 'Rock arch', { w: num(12, 6, 20), h: num(8, 4, 12) }, (k, { w, h }) => {
+/** A natural arch of red rock or grey along x, open underneath: `w` across its opening and `h` up to it. */
+piece('Landmarks', 'ground', 'Rock arch', { w: num(12, 6, 20), h: num(8, 4, 12), look: choice('red', 'red', 'grey') }, (k, { w, h, look }) => {
+  const ROCK = look === 'grey' ? ['#8c9096', '#9a9da2', '#7d8189', '#a5a6a6', '#868a86'] : RED;
   for (const s of [-1, 1]) for (let i = 0, n = 5; i < n; i++) {
     const t = h / n, a = 5.2 - i * 0.35 + 1.5 * hash(i, s + 5, 7), lean = i * i * 0.16;
-    k.off(a, t + (i ? 0 : 2), 4.6 - i * 0.3, RED[(i + (s > 0 ? 1 : 0)) % 5], s * (w / 2 + a / 2 - lean), i * t - (i ? 0 : 2), 0);
+    k.off(a, t + (i ? 0 : 2), 4.6 - i * 0.3, ROCK[(i + (s > 0 ? 1 : 0)) % 5], s * (w / 2 + a / 2 - lean), i * t - (i ? 0 : 2), 0);
   }
   const l = w + 6.5;
-  k.off(l, 1.5, 3.2, RED[1], 0, h, 0); k.off(l * 0.8, 1.2, 2.9, RED[3], 0.4, h + 1.5, 0); k.off(l * 0.42, 0.9, 2.5, RED[0], 1, h + 2.7, 0);
-  for (const s of [-1, 1]) k.off(2.4, 1.1, 3, RED[4], s * (w / 2 - 1.6), h - 1.1, 0);
+  k.off(l, 1.5, 3.2, ROCK[1], 0, h, 0); k.off(l * 0.8, 1.2, 2.9, ROCK[3], 0.4, h + 1.5, 0); k.off(l * 0.42, 0.9, 2.5, ROCK[0], 1, h + 2.7, 0);
+  for (const s of [-1, 1]) k.off(2.4, 1.1, 3, ROCK[4], s * (w / 2 - 1.6), h - 1.1, 0);
 });
 
 /** A geyser on a low cone of its own white stone. It steams, and every eighteen seconds or so throws up thin jets of water, the tallest `h` high. Nothing but the cone stops anybody. */

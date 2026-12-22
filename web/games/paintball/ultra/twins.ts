@@ -8,13 +8,14 @@ import { makers as water } from './water.ts';
 import { makers as props } from './props.ts';
 import { makers as night } from './night.ts';
 import { makers as outdoors } from './outdoors.ts';
+import { makers as far } from './far.ts';
 
 const makers: Record<string, Maker> = {
   day: (_, r, c) => dayStatic(c, r.opts as Parameters<typeof dayStatic>[1]),
   night: (_, r, c) => nightStatic(c, r.opts as Parameters<typeof nightStatic>[1]),
   lit: (m, r, c) => litMaterial(c.lights, litOptions(m as MeshLambertMaterial, r)),
   sky: (_, r, c) => skyMaterial(r as unknown as Parameters<typeof skyMaterial>[0], c),
-  ...water, ...props, ...night, ...outdoors,
+  ...water, ...props, ...night, ...outdoors, ...far,
 };
 
 /** The options of a Lambert material that `litMaterial` follows. */
@@ -45,6 +46,8 @@ export function twinOf(m: Material, ctx: Ctx): Material | null | undefined {
   const r = m.userData.ultra as Recipe | undefined;
   if (!r) return m.onBeforeCompile === plain && !(m as { isShaderMaterial?: boolean }).isShaderMaterial ? m : undefined;
   if (r.kind === 'hide') return null;
+  // Only WebGL has anything to add to it, for under water, which Ultra leaves to WebGL.
+  if (r.kind === 'plain') return m;
   const make = makers[r.kind];
   if (!make) return undefined;
   const twin = make(m, r, ctx);

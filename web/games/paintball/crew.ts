@@ -2,11 +2,11 @@
 import * as G from './rules.ts';
 import { fits, eyeOf, type Body } from './physics.ts';
 import { columnAt, guideOf, nodeAt, outwardSteps, pathSteps, scratch, type Guide, type Scratch, type Way } from './nav.ts';
-import { cast, isLarge, lieAt, sees } from './world.ts';
+import { AFLOAT, HIDDEN, cast, isLarge, lieAt, sees, sunk } from './world.ts';
 import { crowded, placeFor } from './gear.ts';
 import { Traffic } from './traffic.ts';
 import { SKILLS, STYLES, type Skill, type Style } from './temper.ts';
-import { radiusOf } from './ring.ts';
+import { circleOf, radiusOf, type Circle } from './ring.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import type { Step } from './inbox.ts';
@@ -81,6 +81,7 @@ export class Crew {
   /** What a robot that has played is like and about, for the match's journal. */
   about(p: Player) { return this.robots.get(p.id); }
   hear(o: Player) {
+    if (sunk(this.m.world, o.body.x, eyeOf(o.body), o.body.z) > HIDDEN) return;
     for (const p of this.m.players) if (isRobot(p.id) && p !== o && p.alive && !(this.m.teams && p.team === o.team) && Math.hypot(p.body.x - o.body.x, p.body.y - o.body.y, p.body.z - o.body.z) < EARSHOT) this.robot(p).hear(p, o.body);
   }
   /** Paint from the other side landing within a couple of metres, or stopped by a shield or a base, fired from `from`. Whoever already felt it go past, in `felt`, doesn't feel it again. */
@@ -171,6 +172,15 @@ export class Crew {
     return i >= 0 && this.guide!.good[i] ? i : this.any();
   }
   private any() { const g = this.guide!, u = this.rnd(), l = u < 0.22 && g.under.length ? g.under : u < 0.5 && g.up.length ? g.up : g.ground; return l[Math.floor(this.rnd() * l.length)]; }
+  /** Somewhere to stand about where `b` would be brought in towards the middle of a circle, `k` of the way out from there. For a ring in stages, whose circles aren't all round the one spot. */
+  within(b: Spot, c: Circle, k: number): number {
+    const g = this.guide!, n = g.nav, d = Math.hypot(b.x - c.x, b.z - c.z) || 1, r = Math.min(d, c.r * k);
+    for (let t = 0; t < 48; t++) {
+      const s = t * 0.5, a = this.rnd() * 6.283, x = c.x + (b.x - c.x) / d * r + Math.cos(a) * s, z = c.z + (b.z - c.z) / d * r + Math.sin(a) * s, [s0, s1] = columnAt(n, x, z);
+      for (let i = s0; i < s1; i++) if (g.good[i] && !n.off[i] && !n.low[i] && !n.wet[i] && Math.hypot(n.x[i] - c.x, n.z[i] - c.z) < c.r) return i;
+    }
+    return this.node({ x: c.x, y: lieAt(this.m.world, c.x, c.z), z: c.z });
+  }
   /** In Elimination, the furthest from the ring's middle a way in to it goes from a node or a place: as the crow flies until that is worked out, or for somewhere with no node. */
   outward(s: number | Spot): number {
     const q = this.m.ring!, n = this.guide!.nav, i = typeof s === 'number' ? s : nodeAt(n, s.x, s.y, s.z), out = this.ways.out;
@@ -211,7 +221,7 @@ export class Crew {
     const l = Math.hypot(x, z);
     if (l < 0.05) return true;
     const px = b.x + x / l * 0.7, pz = b.z + z / l * 0.7;
-    return fits(this.m.world, px, b.y + 0.56, pz, G.LOW) && !fits(this.m.world, px, b.y - 0.7, pz, 0.6);
+    return fits(this.m.world, px, b.y + 0.56, pz, G.LOW) && !fits(this.m.world, px, b.y - 0.7, pz, 0.6) && sunk(this.m.world, px, b.y - 0.5, pz) < AFLOAT;
   }
   tick() {
     const m = this.m;
@@ -240,7 +250,7 @@ export class Crew {
         if (from < 0) from = nodeAt(n, b.x, b.y, b.z, 2.5, g.good);
         if (from < 0 || !g.good[node]) { r.feet!.found(b, node, null); continue; }
         // In Elimination, ways keep inside where the ring will soon be where they can.
-        const q = m.ring, keep = q ? { x: q.x, z: q.z, r: radiusOf(q, m.phase.left * TICK - SOON) } : null;
+        const q = m.ring, keep = q ? q.stages ? circleOf(q, m.phase.left * TICK - SOON) : { x: q.x, z: q.z, r: radiusOf(q, m.phase.left * TICK - SOON) } : null;
         this.search = { it: pathSteps(n, from, node, this.space, who.body.side, MOST, keep), r, node, life: who.life };
       }
       const s = this.search, q = s.it.next();

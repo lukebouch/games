@@ -1,7 +1,7 @@
 // Works out where feet can get to, with the real limits of physics.ts. Robots find their way with it, and tests check the maps with it. It is slow work, so a match does it in slices.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, type World } from './world.ts';
+import { airy, AFLOAT, type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, type World } from './world.ts';
 import { type Body, fits } from './physics.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
@@ -18,11 +18,28 @@ export type Nav = {
   first: Int32Array; to: Int32Array; kind: Uint8Array; cost: Float64Array; via: Int32Array;
   /** Only by crouching. */
   duck: Uint8Array;
+  /** For one match with more on its map than the map has: the map's own nav, all of whose ways this one shares, and which of its places are built over (nav.ts over). */
+  of?: Nav; shut?: Uint8Array;
 };
 const R = G.HALF, E = 1e-4, EPS = 1e-6;
 /** How much dearer a step in water is than one on dry ground. */
 const WADING = 2.5;
 const lim = (v: number, hi: number) => (v < 0 ? 0 : v > hi ? hi : v);
+
+/** How high deep water stands over each metre of the field, or nothing where no water is deep. */
+function drownedCells(w: World): Float32Array | null {
+  if (!w.water.some(q => q.deep)) return null;
+  const top = new Float32Array(w.w * w.d).fill(-Infinity);
+  for (const q of w.water) if (q.deep) for (let z = Math.max(0, q.z0 + w.d / 2); z < Math.min(w.d, q.z1 + w.d / 2); z++) for (let x = Math.max(0, q.x0 + w.w / 2); x < Math.min(w.w, q.x1 + w.w / 2); x++) {
+    const c = Math.floor(z) * w.w + Math.floor(x);
+    if (w.terrain.h[c] < q.y) top[c] = q.y;
+  }
+  return top;
+}
+const drowned = (top: Float32Array, w: World, x: number, y: number, z: number) => {
+  const i = Math.floor(x + w.w / 2), k = Math.floor(z + w.d / 2);
+  return i >= 0 && k >= 0 && i < w.w && k < w.d && top[k * w.w + i] - y > AFLOAT && !airy(w, x, y + 0.01, z);
+};
 
 const drain = <T>(it: Generator<void, T>): T => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 export const buildNav = (world: World, cell = 0.5): Nav => drain(navSteps(world, cell));
@@ -64,6 +81,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
   };
   const liftCols = hasLifts ? new Uint8Array(cols) : null;
 
+  // Nobody walks on the bed of deep water, so there is nowhere to stand there: robots keep to the shallows.
+  const abyss = drownedCells(w);
   const buildNodeRow = (k: number) => {
     const z = oz + k * cell;
     const k0 = Math.max(0, Math.floor(z - R + hd + E)), k1 = Math.min(D - 1, Math.floor(z + R + hd - E));
@@ -98,6 +117,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
 
       if (!hasBox && !inLift && i0 === ovI0 && i1 === ovI1 && k0 === ovK0 && k1 === ovK1 && (minH === maxH || maxH - minH > EPS)) {
         // Open terrain with no boxes or lifts: only maxH fits, and it always fits standing.
+        if (abyss && drowned(abyss, w, x, maxH, z)) { column[col + 1] = n; continue; }
         if (n === nodeCap) growNodes();
         X[n] = x; Y[n] = maxH; Z[n] = z; low[n] = 0; off[n] = 0; n++;
       } else {
@@ -152,7 +172,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
               if (y1Tall > by0) tall = false;
             }
           }
-          if (!fitsLow) continue;
+          if (!fitsLow || abyss && drowned(abyss, w, x, y, z)) continue;
           if (n === nodeCap) growNodes();
           X[n] = x; Y[n] = y; Z[n] = z; low[n] = tall ? 0 : 1; off[n] = topOff[t]; n++;
         }
@@ -316,6 +336,11 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
     return true;
   };
 
+  /** Whether there is something to stand on in that column between two heights. */
+  const held = (c: number, y0: number, y1: number): boolean => { for (let q = column[c]; q < column[c + 1]; q++) if (Y[q] > y0 - E && Y[q] < y1 + E) return true; return false; };
+  /** Whether a step up or down across a corner can fall down a hole to either side of it, so that it has to be gone round square. */
+  const hollow = (i: number, k: number, ni: number, nk: number, y: number, yq: number): boolean => { const y0 = y < yq ? y : yq, y1 = y > yq ? y : yq; return y1 - y0 > E && !(held(k * nx + ni, y0, y1) && held(nk * nx + i, y0, y1)); };
+
   const cellDiag = cell * Math.SQRT2, incLeap = cell <= 2 * R;
   const snugArr = new Uint8Array(n);
   yield;
@@ -388,6 +413,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
               } else if (dy < 0 && !fell && !diag && clearTerrain(x, z, bx, bz, y)) {
                 m = DROP;
               }
+              if (m === WALK && diag && hollow(i, k, ni, nk, y, yq)) m = -1;
               if (m === WALK) {
                 if (edges === capacity) grow();
                 to[edges] = q; kind[edges] = WALK; cost[edges] = wet[q] ? len * WADING : len; via[edges] = -1; duck[edges] = 0; edges++;
@@ -489,6 +515,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
                     }
                   }
                 }
+                if (m === WALK && diag && hollow(i, k, ni, nk, y, yq)) m = -1;
               } else if (dy < 0 && !fell && !diag) {
                 const ch = clearH(x, z, bx, bz, y);
                 if (ch === 2 && (y + G.TALL <= qKnownTop || clear(bx, bz, bx, bz, yq, y + G.TALL))) m = DROP;
@@ -612,7 +639,7 @@ export function nodeAt(n: Nav, x: number, y: number, z: number, reach = 1.5, ok?
   let best = -1, at = Infinity;
   for (let k = Math.max(0, ck - r); k <= Math.min(n.nz - 1, ck + r); k++) for (let i = Math.max(0, ci - r); i <= Math.min(n.nx - 1, ci + r); i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
     const up = n.y[q] - y, d = Math.hypot(n.x[q] - x, n.z[q] - z) + Math.abs(up) * (up > G.STEP_UP ? 6 : up < -2.5 ? 4 : 1.2);
-    if (d < at && Math.abs(up) < 6 && (!ok || ok[q])) { at = d; best = q; }
+    if (d < at && Math.abs(up) < 6 && (!ok || ok[q]) && !n.shut?.[q]) { at = d; best = q; }
   }
   return best;
 }
@@ -626,6 +653,7 @@ export function columnAt(n: Nav, x: number, z: number): [number, number] {
 type Back = { first: Int32Array; from: Int32Array };
 const backs = new WeakMap<Nav, Back>();
 function* backSteps(n: Nav): Generator<void, Back> {
+  if (n.of) return yield* backSteps(n.of);
   const had = backs.get(n);
   if (had) return had;
   const len = n.x.length, eLen = n.to.length, to = n.to, kind = n.kind, nFirst = n.first;
@@ -643,7 +671,7 @@ function* backSteps(n: Nav): Generator<void, Back> {
 }
 /** For a ring with its middle at `x`, `z`: from each node, the furthest from the middle that the way in to it on foot has to go, at least, or Infinity where there is none. Never less than how far the node is itself. Up on a ledge whose only way down is outside, that is further than it looks. */
 export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Float32Array> {
-  const back = yield* backSteps(n), nx = n.x, nz = n.z, len = nx.length;
+  const back = yield* backSteps(n), nx = n.x, nz = n.z, len = nx.length, built = n.shut;
   const out = new Float32Array(len).fill(Infinity);
   const bFirst = back.first, bFrom = back.from;
   // Metre by metre outwards, so each node is first reached the least far out it can be.
@@ -667,6 +695,7 @@ export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Flo
       if ((++k & 4095) === 0) yield;
       for (let e = bFirst[i], end = bFirst[i + 1]; e < end; e++) {
         const t = bFrom[e], dx = nx[t] - x, dz = nz[t] - z, ft = Math.sqrt(dx * dx + dz * dz);
+        if (built?.[t]) continue;
         const v = Math.fround(o > ft ? o : ft);
         if (v < out[t]) { out[t] = v; (buckets[v | 0] ??= []).push(t); }
       }
@@ -810,6 +839,7 @@ function coarseScratch(count: number): CoarseScratch {
 
 /** Builds the coarse region graph in slices. Each region is strongly connected by symmetric WALK edges of uniform low/wet/base properties inside one chunk. */
 function* regionSteps(n: Nav): Generator<void, Regions> {
+  if (n.of) return yield* regionSteps(n.of);
   const had = regionsMap.get(n);
   if (had) return had;
   const len = n.x.length, nx = n.x, ny = n.y, nz = n.z, low = n.low, wet = n.wet;
@@ -1108,6 +1138,7 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
   // Over long ways it needn't be quite the quickest, or finding it takes too long, the more so as keeping off walls makes for more to look through.
   const keen = isLarge(n.world) ? 1.25 : 1;
   const { g, came, cameNode, stamp } = s;
+  const built = n.shut ?? null;
 
   let count = 0;
   // Runs fine A* from `segFrom` until reaching `segTo` (or any valid node in `targetR` when `targetR >= 0`),
@@ -1177,7 +1208,7 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
           const t = toArr[e];
           if (corridor !== null && corridor[regionOf![t]] !== cGen) continue;
           const st = stamp[t];
-          if (st === closedGen) continue;
+          if (st === closedGen || built !== null && built[t]) continue;
           // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
           const ec = cost[e];
           let c = gi + ec + (ek === WALK ? TIGHT * snugArr[t] : 0);
@@ -1239,7 +1270,7 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
   // Hierarchical corridor-segmented search on larger maps: coarse A* picks the globally optimal macro route,
   // open dry stretches glide across via straight() in O(1), and obstructed spans run short fine A* sub-searches.
   if (nx.length >= REGION_MIN_NODES && (straightDist >= 12 || hasKeep) && most >= 500) {
-    const reg = regionsMap.get(n) ?? (yield* regionSteps(n));
+    const reg = regionsMap.get(n.of ?? n) ?? (yield* regionSteps(n));
     const startR = reg.regionOf[from], goalR = reg.regionOf[to];
     let shutMask = 0;
     for (let b = 0; b < shutLen; b++) shutMask |= 1 << shut[b].side;
@@ -1299,7 +1330,11 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
         const aimZ = isFinal ? nz[to] : (aimR >= 0 ? regZ[aimR] : nz[to]);
         const cGen = markSubCorridor(reg, cs, curIdx, subIdx, shutMask);
         const landed = yield* runSegment(curNode, isFinal ? to : regRep[targetR], raw, regOf, cs.corridor, cGen, targetR, needOpen, aimX, aimZ);
-        if (landed < 0) return null;
+        if (landed < 0) {
+          // The rough way was worked out without what this match has built on it, so go round that with the whole field to look in.
+          if (built === null || (yield* runSegment(curNode, to, raw, null, null, 0)) < 0) return null;
+          break;
+        }
         curNode = landed;
         curIdx = subIdx;
       }
@@ -1321,6 +1356,7 @@ const TIGHT = 0.07;
 const snugs = new WeakMap<Nav, Uint8Array>();
 /** How many of the eight ways on foot are missing from each node, precomputed during buildNav (or lazily once). */
 function snugOf(n: Nav): Uint8Array {
+  if (n.of) return snugOf(n.of);
   let s = snugs.get(n);
   if (!s) {
     const len = n.x.length, first = n.first, to = n.to, kind = n.kind, ny = n.y;
@@ -1451,7 +1487,11 @@ export class Walker {
     // Not getting anywhere: back off and think again.
     else if (++this.slow > 60) { this.back = 8 + ++this.tries % 5 * 6; this.slow = 0; }
     if (this.back > 0) {
-      if (--this.back === 0) this.goTo(b, this.goal);
+      if (--this.back === 0 && this.goal >= 0) {
+        // In the air there may be nowhere to start from, and then they keep to the way they had until they land.
+        const { goal, ways } = this;
+        if (!this.goTo(b, goal)) { this.goal = goal; this.ways = ways; }
+      }
       tx = 2 * b.x - tx; tz = 2 * b.z - tz;
     }
     const careful = t.by !== 'walk' || this.ways[1]?.by !== 'walk', k = t.ladder || t.by === 'jump' && !b.ground ? 10 : careful ? 2.5 : 8;
@@ -1476,7 +1516,7 @@ export class Walker {
 }
 
 /** What robots share about a map. */
-export type Guide = { nav: Nav; /** Places out of the water that can be got to and back from, by level: under the ground, on it and above it. */ under: number[]; ground: number[]; up: number[]; /** Where they can be sent. */ good: Uint8Array };
+export type Guide = { nav: Nav; /** Places out of the water that can be got to and back from, by level: under the ground, on it and above it. */ under: number[]; ground: number[]; up: number[]; /** Where they can be sent. */ good: Uint8Array; /** The same with only what the map itself has on it. */ was?: Uint8Array };
 // Worlds live for the life of the server. Keep builds alive between lobby ticks,
 // but let the last match holding a guide release it when it ends.
 const guides = new WeakMap<World, WeakRef<Guide>>();
@@ -1534,8 +1574,45 @@ function* floodSteps(n: Nav, from: number[], back = false): Generator<void, Uint
   }
   return it;
 }
+const overs = new WeakMap<World, Guide>();
+/** The guide to a map with more on it for one match. All it has of its own is which places are built over, so that robots go round and between. They don't climb on any of it. */
+function over(w: World, g: Guide): Guide {
+  const n = g.nav, { start, ids, b } = w.grid, new0 = w.under!.boxes.length, shut = new Uint8Array(n.x.length), good = g.good.slice(), off = n.off.slice();
+  const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, seen = new Set<number>();
+  const close = (q: number) => { shut[q] = off[q] = 1; good[q] = 0; };
+  for (let c = 0; c < w.w * w.d; c++) for (let j = start[c + 1] - 1; j >= start[c] && ids[j] >= new0; j--) seen.add(ids[j]);
+  for (const id of seen) {
+    const o = id * 6, i1 = Math.min(n.nx - 1, Math.floor((b[o + 3] + R - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((b[o + 5] + R - oz) / n.cell));
+    for (let k = Math.max(0, Math.ceil((b[o + 2] - R - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((b[o] - R - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
+      if (shut[q] || overlaps(w, n.x[q] - R, n.y[q], n.z[q] - R, n.x[q] + R, n.y[q] + G.TALL, n.z[q] + R)) close(q);
+    }
+  }
+  for (const p of w.posts ?? []) {
+    const r = p.r + R, i1 = Math.min(n.nx - 1, Math.floor((p.x + r - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((p.z + r - oz) / n.cell));
+    for (let k = Math.max(0, Math.ceil((p.z - r - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((p.x - r - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
+      if (Math.hypot(n.x[q] - p.x, n.z[q] - p.z) < r && n.y[q] < p.y1 && n.y[q] + G.TALL > p.y0) close(q);
+    }
+  }
+  return { ...g, nav: { ...n, world: w, off, of: n, shut }, good, was: g.good };
+}
+/** Keeps the robots of one match, whose own `g` is, out of wherever between `x0`, `z0` and `x1`, `z1` `fills` says something has come to stand, and gives back what lets them in again once it has gone. */
+export function block({ nav: n, good, was }: Guide, x0: number, z0: number, x1: number, z1: number, fills: (x: number, y: number, z: number) => boolean): () => void {
+  const { shut, off, of } = n, all: number[] = [];
+  if (!shut || !of || !was) return () => {};
+  const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, i1 = Math.min(n.nx - 1, Math.floor((x1 - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((z1 - oz) / n.cell));
+  for (let k = Math.max(0, Math.ceil((z0 - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((x0 - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
+    // Something else may stand there already, so each is counted.
+    if (shut[q] < 255 && fills(n.x[q], n.y[q], n.z[q])) { all.push(q); shut[q]++; off[q] = 1; good[q] = 0; }
+  }
+  return () => { for (const q of all) if (!--shut[q]) { off[q] = of.off[q]; good[q] = was[q]; } };
+}
 /** The guide to a map, made once for every room and worked on for at most `ms` at a time. Null until it is finished. */
 export function guideOf(w: World, ms: number): Guide | null {
+  if (w.under) {
+    let o = overs.get(w);
+    if (!o) { const g = guideOf(w.under, ms); if (g) overs.set(w, o = over(w, g)); }
+    return o ?? null;
+  }
   const t = performance.now();
   for (const [world, job] of preparing) if (world !== w && t - job.last > 1000) preparing.delete(world);
   let g = preparing.get(w);

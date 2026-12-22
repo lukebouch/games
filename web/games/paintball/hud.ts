@@ -1,6 +1,7 @@
 // What is written over the field. What moves or changes every frame is plain elements; the rest only draws when it has changed.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
+import type { Held } from './physics.ts';
 import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
@@ -22,14 +23,18 @@ const Badge = ({ team }: { team: number }) => (team < 0 ? null : h('i', { class:
 type Who = { name: string; team: number; color: string };
 const Who = ({ name, team, color }: Who) => h('b', { style: { color: tint(color) } }, h(Badge, { team }), name);
 
-type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; x: number };
+type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; sea: boolean; x: number };
 type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
-type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
+type Slot = { /** Or null for room for a gun. */ item: G.Item | null; key: number; name: string; n: number | null; on: boolean; /** What a gun holds and has to spare, where paint runs out, and whether it is made of gold. */ paint?: string; gold?: boolean };
 /** Their match rank, and the match points they have toward the one after. */
 type Rank = { n: number; points: number };
-type Bar = { slots: Slot[]; light: boolean | null; rank: Rank | null };
+/** Something that runs down and fills up again, such as breath or fuel: `n` from 0 to 1, and `low` once it matters. */
+/** A short list of what there is to do, with how far along each is. */
+export type Card = { title: string; note: string; lines: { say: string; how: string; done: boolean }[] };
+export type Meter = { label: string; n: number; c: string; low?: boolean };
+type Bar = { worn: string[]; slots: Slot[]; light: boolean | null; rank: Rank | null };
 const icon = (d: string) => h('svg', { viewBox: '0 0 10 10' }, h('path', { d }));
 const NADE = 'M4 0h4v1H6v1h1v1h1v1h1v4H8v1H7v1H3V9H2V8H1V4h1V3h1V2h1z', TURRET = 'M0 2h5V1h4v4H7v1l3 4H8L6 7l-2 3H2l3-4V4H0z';
 /** The stretch from their rank to the next: a small mark for each grenade on the way, and the next rank and its sentry at the end. */
@@ -54,6 +59,9 @@ export type State = {
   /** Where that is from the middle, in pixels, or null if it can't be seen. */
   aim: { x: number; y: number } | null;
   gun: G.Gun; item: G.Item; scoped: boolean;
+  /** Where they may carry several guns: what they carry, how many they may, balls left to refill the one in hand from, and what else they have on. */
+  bag?: readonly Held[]; slots?: number; spare?: number; worn?: string[]; meters?: Meter[]; card?: Card | null;
+  /** Where one place is for whatever they have to throw or set down, one kind of it at a time: what that is and how many, or null for nothing. */ pocket?: { item: G.Item; name: string; n: number } | null;
   /** The scope is the Rifle's, which shows more around it. */
   wide: boolean;
   /** Looking through the binoculars. */
@@ -75,7 +83,9 @@ export type State = {
   /** Out, and watching whoever did it. */
   cam: boolean;
   /** Out for good: who they watch, or 0 for where they fell themselves, and whether there is anyone else to change to. */
-  watch: { id: number; more: boolean } | null;
+  watch: { id: number; more: boolean; /** What Jump would turn them into. */ turns: string | null } | null;
+  /** Whether they are something else by now, having gone out. */ soul: boolean;
+  /** What is being said on the radio, where there is one. */ radio?: string | null;
   /** How to change guns, while there is a choice and the cards aren't up. */
   change: string | null;
   /** Their gun lies where they put it down, and what to tell them about getting it back. */
@@ -106,7 +116,7 @@ export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: 
   const s = new Sketch(g, w, h);
   s.woods = WOODS;
   s.look(-d * 0.9, (y0 + y1) / 2 + d * 0.43, mid + d * 0.055, 0, (y0 + y1) / 2, mid, fov);
-  gunModel(s.rig.reset(), gun, c, G.GUNS[gun].hopper);
+  gunModel(s.rig.reset(), gun, c, G.specOf(gun).hopper);
   s.paint();
 }
 export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you', 'Rockets, aimed on the map'] as const;
@@ -148,7 +158,7 @@ const Step = ({ p, rank }: { p: Finisher; rank: number }) => h('div', { class: `
   h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, p.outfit, p.color, p.team) }),
   h('div', { style: { background: p.color, color: dark(p.color) ? '#fff' : '#20283a' } }, h('b', null, ordinal(p.place)), h('span', null, h(Badge, { team: p.team }), p.name), h('small', null, p.points)));
 /** The end of the match, over the whole screen: who won, the best three on a podium, and everyone else after them. */
-const End = (m: End) => {
+const End = ({ m, keep }: { m: End; keep: (() => HTMLElement | null) | null }) => {
   const [first, second, third] = m.players, rest = m.players.slice(3);
   return h('section', { style: { '--w': m.color }, 'aria-label': 'Final scores' },
     h('header', null,
@@ -157,6 +167,7 @@ const End = (m: End) => {
       m.tally && h('p', { class: 'tally' }, m.tally.map((n, t) => h('b', { key: t, style: { color: G.TEAM_COLORS[t] } }, n))),
       h('p', { class: 'about' }, m.about)),
     h('div', { class: 'steps' }, second && h(Step, { p: second, rank: 2 }), first && h(Step, { p: first, rank: 1 }), third && h(Step, { p: third, rank: 3 })),
+    keep && h('div', { class: 'pb-keep', ref: (e: HTMLElement | null) => { const it = e && keep(); if (it && it.parentNode !== e) e.replaceChildren(it); } }),
     rest.length > 0 && h('ol', null, rest.map(p => h('li', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}`, style: { '--c': p.color } }, h('i', null, p.place), h(Badge, { team: p.team }), p.name, h('b', null, p.short)))));
 };
 
@@ -184,12 +195,15 @@ export class Hud {
   private lastV: K.View | null = null; private lastOwn: K.Own | null = null; private lastStateKey = '';
   private lastCross = ''; private lastAmmoKey = ''; private lastMarks = ['', ''];
 
+  /** Something of theirs to show with the final scores, from a game that has it. */
+  keep: (() => HTMLElement | null) | null = null;
+
   private signal: AbortSignal;
   private myId: number;
   /** In the order they are drawn over each other. */
-  private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private ask; private watch; private end;
+  private picks; private top; private status; private feed; private bar; private meters; private card; private radio; private big; private sub; private note; private board; private ask; private watch; private end;
   /** `use` is told which item, or the light, was tapped in the bar, and `turn` which way to change who is watched. */
-  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1) => void) {
+  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1 | 0) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
     this.splash.className = 'pb-splash'; this.splash.hidden = true;
     for (const e of [this.scope, this.lenses, this.splash, this.cross, this.tagBox, ...this.marks]) e.ariaHidden = 'true';
@@ -199,12 +213,16 @@ export class Hud {
       h(Score, { cls: 'l', side: m.left }), h('b', { class: m.extra ? 'hurry extra' : m.hurry ? 'hurry' : '' }, m.time), h(Score, { cls: 'r', side: m.right }),
     ]);
     this.status = this.part<string>('pb-status', s => s);
-    this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
+    this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.sea ? ' ran out of breath' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
     this.bar = this.part<Bar>('pb-bar', m => [
-      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
+      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none ' : ''}${s.gold ? 'gold' : ''}`, onPointerDown: () => { if (s.item !== null) use(s.item); } }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null, s.paint && h('small', null, s.paint))),
+      m.worn.length > 0 && h('p', { key: 'worn', class: 'worn' }, m.worn.map(w => h('span', { key: w }, w))),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       m.rank && h(Progress, { key: 'rank', ...m.rank }),
     ]);
+    this.card = this.part<Card>('pb-card', c => [h('b', null, c.title), h('ul', null, c.lines.map(l => h('li', { key: l.say, class: l.done ? 'done' : '' }, l.say, l.how && h('i', null, l.how)))), c.note && h('small', null, c.note)]);
+    this.radio = this.part<string>('pb-radio', s => [h('i', null), h('span', { key: s }, s)]);
+    this.meters = this.part<Meter[]>('pb-meters', l => l.map(m => h('div', { key: m.label, class: m.low ? 'low' : '', style: { '--n': m.n, '--m': m.c } }, h('span', null, m.label), h('i', { role: 'progressbar', 'aria-label': m.label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.n * 100) }))));
     this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
@@ -212,13 +230,14 @@ export class Hud {
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.ask = this.part<string>('pb-ask', m => h('p', null, m));
-    this.watch = this.part<{ who: Who | null; more: boolean; how: string }>('pb-watch', ({ who, more, how }) => [
+    this.watch = this.part<{ who: Who | null; more: boolean; how: string; turns: string | null }>('pb-watch', ({ who, more, how, turns }) => [
       more && h(Button, { key: 'l', label: 'Watch the one before', act: () => turn(-1), children: '‹' }),
       h('p', { key: 'who' }, who ? ['Watching ', h(Who, who)] : 'You’re out', more && h('small', null, how)),
       more && h(Button, { key: 'r', label: 'Watch the next one', act: () => turn(1), children: '›' }),
+      turns && h(Button, { key: 't', label: turns, act: () => turn(0), children: h('small', null, turns, forDevice({ keys: h('br', null), pad: h('br', null), touch: null }), forDevice({ keys: 'Space', pad: 'A', touch: null })) }),
     ]);
-    this.end = this.part<End>('pb-end', m => h(End, m));
-    this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
+    this.end = this.part<End>('pb-end', m => h(End, { m, keep: this.keep }));
+    this.status.root.role = this.radio.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
     for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe'), { signal });
   }
@@ -242,7 +261,7 @@ export class Hud {
   }
   private who(v: K.View, id: number): Who { const p = v.players.find(q => q.id === id); return { name: this.name(id), team: p?.team ?? -1, color: colorOf(p) }; }
   splat(v: K.View, s: K.Splat, now: number) {
-    this.lines.push({ key: this.made++, me: s.by === this.myId || s.on === this.myId, by: this.who(v, s.by), on: s.by === s.on ? null : this.who(v, s.on), ring: !!s.ring, x: now + 6 });
+    this.lines.push({ key: this.made++, me: s.by === this.myId || s.on === this.myId, by: this.who(v, s.by), on: s.by === s.on ? null : this.who(v, s.on), ring: !!s.ring, sea: !!s.sea, x: now + 6 });
     if (this.lines.length > 5) this.lines.shift();
     this.feedDirty = true;
   }
@@ -295,7 +314,7 @@ export class Hud {
     this.root.classList.toggle('cam', s.cam);
     const me = v.players.find(p => p.id === s.myId);
     if (mine) {
-      const ak = `${s.gun}|${s.ammo}|${s.reload}|${s.hopper}|${colorOf(me)}`;
+      const ak = `${s.gun}|${s.ammo}|${s.spare}|${s.reload}|${s.hopper}|${colorOf(me)}`;
       if (ak !== this.lastAmmoKey) {
         this.lastAmmoKey = ak;
         css(this.ammo, '--c', colorOf(me));
@@ -303,12 +322,13 @@ export class Hud {
         const k = Math.min(s.hopper, this.cells.length);
         const n = s.reload > 0 ? Math.floor((1 - s.reload / s.refill) * k) : Math.ceil(s.ammo / s.hopper * k);
         this.cells.forEach((e, i) => { show(e, i < k); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
-        text(this.count, s.reload > 0 ? '…' : String(s.ammo));
+        text(this.count, `${s.reload > 0 ? '…' : s.ammo}${s.spare === undefined ? '' : ` / ${s.spare}`}`);
         this.ammo.classList.toggle('low', s.ammo <= s.hopper / 5 || s.reload > 0);
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
+    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.pocket ? `${s.pocket.name}${s.pocket.n}` : ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -318,9 +338,18 @@ export class Hud {
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
     this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show((s.status ?? this.line(s, me)) || null);
-    this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
+    this.ask.show((mine || s.soul && v.phase === 'play') && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || i === s.gun), light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
+    const slots = s.slots ?? 1, bag = s.bag && Array.from({ length: slots }, (_, i): Slot => {
+      const b = s.bag![i];
+      return b ? { item: b.gun, key: i + 1, name: G.specOf(b.gun).name, n: null, on: b.gun === s.item, paint: `${b.ammo} / ${b.spare}`, gold: !!b.gold } : { item: null, key: i + 1, name: 'Empty', n: 0, on: false };
+    });
+    const rest = G.ITEMS.map((name, i): Slot => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item, slots) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || !bag && i === s.gun);
+    const one = s.pocket !== undefined && ((p): Slot => ({ item: p?.item ?? null, key: slots + 1, name: p?.name ?? 'Empty', n: p?.n ?? 0, on: !!p && p.item === s.item }))(s.pocket);
+    this.bar.show(mine ? { slots: [...(bag ?? []), ...(one ? [one, ...rest.filter(r => r.item === G.THERMAL)] : rest)], worn: s.worn ?? [], light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
+    this.meters.show(mine && s.meters?.length ? s.meters : null);
+    this.card.show(mine && s.card ? s.card : null);
+    this.radio.show(v.phase === 'play' && s.radio || null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
@@ -335,17 +364,19 @@ export class Hud {
       sub.words = 'You’re back next round';
     } else if (gone) {
       big = gone === 'late' ? 'Watching' : 'Out';
-      sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
+      sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'sea' ? { words: 'You ran out of breath' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = 'Head for the middle of the map'; }
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (v.left > G.playSeconds(s.settings) - 0.9) big = 'Go!';
+    // Whoever is something else by now has long since heard.
+    if (s.soul && v.phase === 'play') { big = ''; sub.words = ''; }
     this.big.show(big || null);
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : own.outside && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
-    this.watch.show(s.watch ? { who: s.watch.id ? this.who(v, s.watch.id) : null, more: s.watch.more, how: forDevice({ keys: 'A and D, or click, to change', pad: 'Left and right to change', touch: 'Tap the arrows to change' }) } : null);
+    this.watch.show(s.watch ? { who: s.watch.id ? this.who(v, s.watch.id) : null, more: s.watch.more, turns: s.watch.turns, how: forDevice({ keys: 'A and D, or click, to change', pad: 'Left and right to change', touch: 'Tap the arrows to change' }) } : null);
     this.board.show(!explore && s.scores && v.phase !== 'over' ? this.rows(s) : null);
     this.end.show(!explore && v.phase === 'over' ? this.ending(s, me) : null);
   }

@@ -61,7 +61,7 @@ export function rides(host: Host): Part {
       const riders: number[] = [];
       for (const p of host.players) {
         const r = p.alive ? jumper(p).rail : undefined;
-        if (r) riders.push(p.id, ON.indexOf(r.on), r.on === 'car' ? r.n * 2 + r.c : r.n, r.on === 'zip' ? Math.round(r.u * 1e5) / 1e5 : r.on === 'car' ? cents(r.f) : r.on === 'barrel' ? r.t : Math.min(r.t, 200), r.on === 'car' ? cents(r.g) : 0);
+        if (r && r.on !== 'balloon') riders.push(p.id, ON.indexOf(r.on), r.on === 'car' ? r.n * 2 + r.c : r.n, r.on === 'zip' ? Math.round(r.u * 1e5) / 1e5 : r.on === 'car' ? cents(r.f) : r.on === 'barrel' ? r.t : Math.min(r.t, 200), r.on === 'car' ? cents(r.g) : 0);
       }
       return { riders };
     },

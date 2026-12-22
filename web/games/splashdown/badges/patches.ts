@@ -23,6 +23,7 @@ const DRAWN: Record<string, { cloth: string; ink: Record<string, string>; rows: 
   berry: { cloth: '#cfe3a1', ink: { g: '#3f8f3a', r: '#b0305c', w: '#fff' }, rows: ['...gg...', '..gggg..', '...g....', '.rr..rr.', 'rwrrrwrr', 'rrrrrrrr', '.rr..rr.', '........'] },
   train: { cloth: '#8ac06a', ink: { w: '#fff', k: '#20283a', r: '#d1492f', b: '#9fe0f0', y: '#ffcf3f' }, rows: ['ww......', '.ww.....', '.k..rrrr', '.k..rbbr', 'kkkkrbbr', 'kkkkrrrr', 'rrrrrrrr', '.yy..yy.'] },
   shoe: { cloth: '#b9d8e8', ink: { s: '#5b6470', w: '#fff', y: '#ffcf3f' }, rows: ['.ss..ss.', '.sw..ws.', 'ss....ss', 'sw....ws', 'ss....ss', '.sw..ws.', '.ssssss.', '..ssss..'] },
+  balloon: { cloth: '#9fd4ea', ink: { r: '#e2413a', y: '#ffc93c', k: '#5f3b22', b: '#b98548' }, rows: ['..ryyr..', '.rryyrr.', '.rryyrr.', '.rryyrr.', '..ryyr..', '...kk...', '..k..k..', '..bbbb..'] },
 };
 /** Its middle at `x`, `y`, and `r` out to its edge. */
 export function patch(g: CanvasRenderingContext2D, which: string, x: number, y: number, r: number) {

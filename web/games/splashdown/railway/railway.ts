@@ -3,6 +3,8 @@ import { TICK } from '../../../shared/protocol.ts';
 import { pick } from '../../../kit/math.ts';
 import * as K from '../../paintball/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
+import { balloonsOf } from '../balloons/balloons.ts';
+import { BASKET } from '../balloons/shape.ts';
 import { KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { nowOf } from '../tempest/sway.ts';
@@ -10,6 +12,7 @@ import { NOSE, SEEDS, SOLID, STOWED, TAIL, ahead, outOf, trainAt } from './cars.
 import { inTheWay, nearest } from './line.ts';
 import { passengers } from './passengers.ts';
 import { Plan } from './plan.ts';
+import { shunted } from './shunt.ts';
 import { inWay, lay, trained } from './step.ts';
 import { GOODS, PLATFORM, type Told } from './told.ts';
 import { halting } from './weather.ts';
@@ -21,6 +24,8 @@ const NEVER = 1e9;
 const FREIGHT: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol', 'rpg', 'smock', 'smock', 'sentry', 'wings', 'boots', 'radar', 'jets', 'jets', 'hook', 'hook', 'blunderbuss', 'bouncer', 'bubbles', 'bush', 'sprinkler'];
 const PARCELS: readonly Kind[] = ['rifle', 'machine', 'sniper', 'paint', 'paint', 'smock', 'grenades', 'smoke', 'duck', 'pad', 'tent', 'boots', 'hook', 'scuba', 'slingshot'];
 
+/** How fast a balloon is bumped off it, out to the side and up, in metres a second. */
+const BUMP = 1.8, LIFTS = 2.2, SIZE = { wide: BASKET.half, long: BASKET.half, low: 0, high: BASKET.tall };
 export function railway(host: Host): Part & { readonly plan: Plan } {
   const seed = Math.floor(host.rnd() * SEEDS), goods = Array.from({ length: GOODS }, (_, i) => 1 + KINDS.indexOf(pick(i < STOWED.length ? FREIGHT : PARCELS, host.rnd)));
   let plan = new Plan(NEVER, 60 * 480, seed, host.ring), all = lay(host.world, plan), rails: Told['rails'] = [NEVER, 0, seed], knocks: Told['knocks'] = [0, 0, 0], going = false, storm = '', met: ReturnType<typeof inWay> = null;
@@ -35,6 +40,11 @@ export function railway(host: Host): Part & { readonly plan: Plan } {
       // A twister or an avalanche has begun.
       const { gale, slip } = nowOf(host.world) ?? {}, is = gale ? `gale ${gale.id}` : slip ? `slip ${slip.id}` : '';
       if (is !== storm) { storm = is; const halt = is && halting(host.world, plan, host.ticks); if (halt) { rails = [...rails, ...halt]; plan = new Plan(rails[0], rails[1], seed, host.ring, rails.slice(3)); all = lay(host.world, plan); } }
+      // A balloon that stands on the line or comes down on the train is bumped off it, and goes on from there.
+      const up = balloonsOf.get(host.world); if (up) for (const { id, x, y, z, vx, vy, vz, c, s } of up.all()) {
+        const to = shunted(host.world, host.ticks, { x, y, z, vx, vy, vz, yaw: Math.atan2(s, c), turn: 0 }, SIZE, () => true); if (!to) continue;
+        const dx = to.x - x, dz = to.z - z, l = Math.hypot(dx, dz) || 1, more = Math.max(0, BUMP - (to.vx * dx + to.vz * dz) / l); up.push(id, to.vx + dx / l * more, Math.max(to.vy, LIFTS), to.vz + dz / l * more);
+      }
       // Sentries, tents and the like that somebody has set down on the line go the way of anything left there.
       const { now: n } = now(); if (n.v && host.ticks % 6 === 0) host.wash(() => false, (x, y, z) => { if (!inTheWay(x, y + 0.5, z, -0.4)) return false; const gap = ahead(n, nearest(x, z).s); return gap < 0.6 && gap > -NOSE - TAIL; });
     },

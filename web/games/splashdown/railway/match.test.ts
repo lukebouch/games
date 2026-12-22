@@ -6,6 +6,10 @@ import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import type { Player } from '../../paintball/match.ts';
 import { groundAt, overlaps, type World } from '../../paintball/world.ts';
+import { survey } from '../balloons/place.ts';
+import { resting } from '../balloons/fly.ts';
+import { BASKET } from '../balloons/shape.ts';
+import type { One } from '../balloons/balloons.ts';
 import { bare } from '../bare.ts';
 import { SPEC } from '../fleet/craft.ts';
 import { parked } from '../fleet/drive.ts';
@@ -39,7 +43,7 @@ class Watched extends Splashdown {
     return ball;
   }
 }
-function setup(seed = 5, fill = 0, keep?: 'only') {
+function setup(seed = 5, fill = 0, keep?: 'only' | 'balloons') {
   let r = seed * 7919 + 1; const rnd = () => { r = (r + 0x6d2b79f5) | 0; let n = r; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 2 ** 32; };
   const m = bare(new Watched({ settings: { ...R.defaults(), fill, twist: NONE }, players: () => [{ id: 1, name: 'P1', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, rnd), keep);
   let seq = 0; const go = (seconds: number, k: Partial<K.Control> = {}) => { for (let i = 0; i < seconds / TICK; i++) { m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] } as never); m.tick(); } };
@@ -135,5 +139,18 @@ test('whoever sits on one in the way of the train is shoved aside with it, and s
     const now = train().now, p = on(wrap(now.s + now.d * (NOSE + 12)), newOn()); b.mount = { ...b.mount, x: p.x + p.dz * 0.4, y: p.y + 0.1, z: p.z - p.dx * 0.4 }; sit(b, b.mount); let deep = 0, moved = 0; const from = b.mount;
     for (let i = 0; i < 60 * 9; i++) { go(TICK); assert.ok(b.mount && me.alive, `they were thrown off the ${kind}`); deep = Math.max(deep, into2(train(), b.mount)); moved = Math.max(moved, Math.hypot(b.mount.x - from.x, b.mount.z - from.z)); }
     assert.ok(deep < 0.25, `the train went ${deep} m into a ${kind} with somebody on it`); assert.ok(moved > 2 && !inTheWay(b.mount!.x, b.mount!.y, b.mount!.z), `the ${kind} is still on the line`);
+  }
+});
+
+test('no balloon is tied down by the line, and one that stands on it or comes down on the train is bumped off, out of its way', () => {
+  const { m, go, line } = setup(7, 0, 'balloons'), all = (m.parts.find(p => 'balloons' in p) as unknown as { balloons: One[] }).balloons, now = newNow();
+  for (const { x, y, z } of survey(m.world)) assert.ok(!inTheWay(x, y, z, 3), `one would stand on the line at ${x}, ${z}`);
+  all.length = 1; const [c] = all, { winds } = c.at; let t = m.ticks; while (line.plan.at(t, now).v < 7 && now.v > -7) t += 6; go((t - m.ticks) * TICK);
+  /** Whether any of a basket is in any of the cars. */
+  const inside = () => trainAt(line.plan, m.ticks).cars.some((f, i) => c.at.y < f.y + ROOF && c.at.y + BASKET.high > f.y + 0.3 && meet(c.at.x, c.at.z, 0, BASKET.half, BASKET.half, f.x, f.z, headOf(f), SIDE, CARS[i].half, { x: 0, z: 0 }) > 0.6);
+  for (const [what, ahead_, up, vy] of [['standing on it', 12, 0, 0], ['coming down on the engine', 0, 5, -1.5], ['coming down on the cars', -22, 5, -1.5]] as const) {
+    line.plan.at(m.ticks, now); const at = on(wrap(now.s + now.d * (NOSE + ahead_)), newOn()); Object.assign(c, { course: null, flat: 0, spent: 0, at: { ...resting(0, at.x, at.y + up, at.z, winds), tied: !up, down: !up, vy, heat: up ? 0.3 : 0.45 } });
+    let caught = 0; for (let i = 0; i < 480; i++) { go(TICK); if (inside()) caught++; } assert.ok(caught < 50, `${what} it is in the train for ${caught} ticks`); assert.ok(Number.isFinite(c.at.x + c.at.y + c.at.z));
+    assert.ok(!inTheWay(c.at.x, c.at.y, c.at.z, 0) || c.at.y > at.y + 3, `${what} it is on the line again after`);
   }
 });

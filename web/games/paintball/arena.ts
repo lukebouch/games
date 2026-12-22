@@ -275,7 +275,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   gear.ariaLabel = 'Settings';
   const viewer = button('pb-gear pb-view', () => input.turnView(), 'View');
   viewer.ariaLabel = 'Change how you see yourself';
-  if (!spectating) ctx.stage.append(...Object.values(zones), gear, viewer);
+  // Only where the map is worth a button: Paintball's fields are small enough to do without it on a phone.
+  const chart = extra ? button('pb-gear pb-view pb-chart', () => input.turnMap(), 'Map') : null;
+  if (!spectating) ctx.stage.append(...Object.values(zones), gear, viewer, ...(chart ? [chart] : []));
   // ---- the menu over the game ----
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
@@ -286,6 +288,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   menu.root.hidden = true;
   const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world;
   const input = new Input(canvas, zones, playing, () => cover(), signal);
+  // There it hides what they play with, so it is never up before they ask for it.
+  if (device() === 'touch') input.prefs.map = false;
   if (extra) {
     /** Has two of their slots change places, if anything can be moved now. */
     const swap = (from: number, to: number) => {
@@ -366,6 +370,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (opened) input.stand();
     if ((opened || refocus) && device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true });
     show(gear, !on && playing()); show(viewer, !on && playing());
+    if (chart) { show(chart, !on && playing()); const up = input.prefs.map; if (chart.classList.toggle('on', up) !== (chart.textContent === 'Close')) { chart.textContent = up ? 'Close' : 'Map'; chart.ariaLabel = up ? 'Close the map' : 'Open the map'; } }
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);
     if (shownView !== input.prefs.view && !on) hud.say(VIEWS[input.prefs.view], performance.now() / 1000);
     soundedSens = input.prefs.sens; shownView = input.prefs.view;
@@ -1536,7 +1541,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     let aim: { x: number; y: number } | null = { x: 0, y: 0 };
     if (m && !spectating && back > 0) {
       const at = aimedAt(world!, eye, targets());
-      aim = project(at.x, at.y, at.z, w, h, v3) ? { x: v3.x - w / 2, y: v3.y - h / 2 } : null;
+      aim = project(at.x, at.y, at.z, w, h, v3) ? { x: v3.x - w / 2, y: v3.y - h / 2 } : more ? aim : null;
       if (cam.yaw !== eye.yaw) aim = null;
     }
     hud.startTags();
@@ -1583,7 +1588,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const d = f.by ? bodies.get(f.by) : undefined, [x, y, z] = d?.shown ? [d.x, d.y, d.z] : f.p;
       mark(i, x, y + (f.by ? 3.2 : 2.9), z, G.TEAM_COLORS[i], f.state === 'carried' ? 'Taken ' : f.state === 'dropped' ? `${Math.ceil(f.left ?? 0)}s ` : '');
     }
-    const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
+    const gap = m && P.isGun(input.item) && !more?.idle() ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
     let coaster = null;
     if (m?.ride) coaster = `${extra?.coaster ?? 'Canyon Coaster'} · Jump to get off`;
     else if (m && atGate(world!, m)) {

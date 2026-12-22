@@ -315,7 +315,8 @@ export class Hud {
     if (this.noteShown && now > this.noteUntil) { this.noteShown = false; this.note.show(null); }
     // Your own per-frame elements.
     const explore = v.mode === G.EXPLORE, mine = !s.spectating && s.alive && v.phase !== 'over';
-    show(this.cross, mine && !s.thermal && !!s.aim);
+    // It stays with them whatever has their hands, and as whatever else they come back as.
+    show(this.cross, (mine || s.soul && v.phase !== 'over') && !s.thermal && !!s.aim);
     if (s.aim) {
       const tr = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
       if (tr !== this.lastCross) { this.lastCross = tr; this.cross.style.transform = tr; }

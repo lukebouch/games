@@ -42,7 +42,7 @@
 .sd-log li:not(.on) span{width:62%;min-height:0;height:1em;margin-bottom:1.1em;border-bottom:2px dotted #c9b88f}
 .sd-log li.new{color:#cf3a28}
 @container(min-aspect-ratio:19/10){.sd-log section{--u:calc(var(--side)/36);width:min(calc((100cqw - var(--wide))/2 - 2*var(--gap)),calc(var(--side)*.86))}.sd-log ul{grid-template-columns:repeat(4,minmax(0,1fr))}}
-/* A touch screen has no map to open, so it is there for a while once they are out, small and without its names. */
+/* A phone's map has no room for it on either side, so it is there for a while once they are out, small and without its names. */
 .touch:not(.pad) .sd-stamp{--u:11px;right:18px;top:66px}
 @container(max-height:480px) or (max-width:600px){
   .sd-stamp{width:calc(19*var(--u));height:calc(8*var(--u))}

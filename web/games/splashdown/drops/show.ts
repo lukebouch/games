@@ -21,7 +21,7 @@ export const showDrops: Show = ({ field, tell, news }) => {
     view(next) {
       v = next;
       if (v.phase !== 'play') return;
-      if (told !== null && v.crates.length > told) news(`Supply drop coming down ${where(v.crates.at(-1)!.p[0], v.crates.at(-1)!.p[2])}. ${forDevice({ keys: 'It is on your map (Y), or follow the smoke', pad: 'It is on your map, or follow the smoke', touch: 'Follow the smoke' })}.`, true);
+      if (told !== null && v.crates.length > told) news(`Supply drop coming down ${where(v.crates.at(-1)!.p[0], v.crates.at(-1)!.p[2])}. ${forDevice({ keys: 'It is on your map (Y), or follow the smoke', pad: 'It is on your map, or follow the smoke', touch: 'It is on your map, or follow the smoke' })}.`, true);
       told = v.crates.length;
     },
     frame(_dt, tick, part) {

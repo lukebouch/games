@@ -82,3 +82,25 @@ test('Paintball keeps the field and touch controls clear on a phone', async ({ v
   await g.page.locator('.pb-menu .go').tap();
   await expect(g.page.locator('.pb-touch.fire')).toBeVisible();
 });
+
+test('Splashdown opens its map on a phone held either way, and never takes the crosshair away', async ({ visit }, info) => {
+  test.slow();
+  const g = await visit('Host', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }), $ = (at: string) => g.page.locator(at);
+  await create(g);
+  await pick(g, 'Splashdown');
+  await start(g);
+  await expect(g.page.getByLabel('Open the map')).toBeVisible({ timeout: 60_000 });
+  // In the plane there is no gun in hand, though there is still somewhere to look.
+  await expect($('.pb-hud.idle')).toBeVisible(); await expect($('.pb-cross')).toBeVisible();
+  for (const [width, height] of [[667, 375], [390, 780]]) {
+    await g.page.setViewportSize({ width, height });
+    await g.page.getByLabel('Open the map').tap();
+    await expect($('.pb-map canvas')).toBeVisible(); await expect($('.pb-touch.jump')).toBeHidden(); await expect($('.stick')).toBeVisible();
+    await g.page.screenshot({ path: info.outputPath(`map-${width}.png`) });
+    const over = await $('.pb-gear,.pb-status,.pb-card,.stick').evaluateAll(nodes => nodes.filter(e => e.checkVisibility()).map(e => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { name: e.className, left, top, right, bottom }; }));
+    for (const [i, a] of over.entries()) for (const b of over.slice(i + 1)) expect.soft(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${width} ${a.name} over ${b.name}`).toBe(false);
+    await g.page.getByLabel('Close the map').tap();
+    await expect($('.pb-map')).toBeHidden(); await expect($('.pb-touch.jump')).toBeVisible();
+  }
+  await endMatch(g);
+});

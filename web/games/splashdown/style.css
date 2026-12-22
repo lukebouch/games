@@ -37,6 +37,28 @@ body.touch:not(.pad) .pb-meters i{width:5em}
   /* The menu's name is where the scores are. */
   &:has(.pb-menu:not([hidden])) :is(.pb-top,.pb-status,.pb-feed,.pb-radio){display:none}
 }
+/* The map on a touch screen has a button beside View. While it is up only the stick is left of what they play with, and on a phone on its side the island has the whole height, with what there is to read down either side of it. */
+[data-game=splashdown].touch:not(.pad)[data-phase=match]:has(.pb-map:not([hidden],.aiming)){
+  & .pb-touch:not(.move,.look),& .pb-hud :is(.pb-loadout,.pb-ask,.pb-feed,.pb-note){display:none}
+  @container(min-width:541px) and (max-height:500px){
+    /* What the island leaves on each side of it: it is 640 by 560, less the edge the map keeps (../paintball/minimap.ts). */
+    & .pb-hud>*{--beside:calc((100cqw - (100cqh - 12px)*1.052)/2 - 16px)}
+    & .pb-map{padding:6px}
+    & .pb-hud :is(.pb-top,.pb-radio){display:none}
+    & .pb-hud .pb-card{max-width:var(--beside);left:8px}
+    & .pb-hud .pb-status{left:auto;right:8px;top:8px;translate:none;box-sizing:border-box;width:max-content;max-width:var(--beside);white-space:normal;text-align:left;z-index:2}
+    & .pb-hud .pb-meters{left:auto;right:8px;bottom:8px;translate:none;z-index:2}
+    & .pb-hud .hunt-sketch:not(.large){--w:max(var(--beside),118px);top:auto;right:8px;bottom:36px}
+  }
+  /* Upright it is as wide as the phone, under what there is to read. */
+  @container(max-width:540px){
+    & .pb-map{padding:130px 4% 0}
+    & .pb-hud .pb-radio{display:none}
+    & .pb-hud .pb-status{z-index:2}
+    & .pb-hud .pb-card{top:84px;max-width:92cqw}
+    & .pb-hud .hunt-sketch:not(.large){--w:38cqw;top:auto;right:8px;bottom:150px}
+  }
+}
 /* In a window as low as a phone's they are set close, so as to be done above the buttons on the left, or a sketch in hand. */
 @container(min-width:541px) and (max-height:440px){[data-game=splashdown][data-phase=match] .pb-hud .pb-card{top:52px;padding-block:.2em .3em;font-size:clamp(10.5px,1.5cqw,11px);& b{margin:0}& li{line-height:1.05}}}
 /* Whoever is out has read so by now, and has somebody to watch. */

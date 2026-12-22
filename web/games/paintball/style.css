@@ -77,7 +77,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 [data-watching] .pb-ammo,[data-watching] .pb-cross{display:none}
 /* ---- touch ---- */
 .pb-touch{display:none}
-.pb-loadout{display:contents}.pb-hud.idle :is(.pb-loadout,.pb-cross){display:none!important}
+.pb-loadout{display:contents}.pb-hud.idle .pb-loadout{display:none!important}
 .pb-loadout>*{position:absolute}
 .touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown])[data-phase=match]{
   touch-action:none;
@@ -100,7 +100,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
     box-shadow:0 1px 4px #10172844;color:white;font:700 12px/1 var(--body);-webkit-tap-highlight-color:transparent
   }
   & .pb-gear{left:8px;top:6px;width:44px;height:44px;border:0;z-index:3}
-  & .pb-view{left:56px}
+  & .pb-view{left:56px}& .pb-chart{left:104px}
   & .pb-touch svg{display:block;width:24px;height:24px}
   & :is(.fire,.shoot) svg{width:52%;height:auto;margin:auto}
   & :is(.fire,.shoot) span{width:100%}
@@ -112,7 +112,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
   & .duck{right:24px;bottom:calc(var(--fire-bottom) + var(--fire-size) + 8px);width:60px;height:48px;border-radius:24px}
   & .shoot{left:16px;bottom:var(--shoot-bottom);width:56px;height:56px}
   & .zoom{left:80px;bottom:calc(var(--shoot-bottom) + 4px)}
-  & :is(.fire,.shoot,.jump,.duck,.reload,.zoom,.drop,.gadget).held,& :is(.duck,.zoom).on,& .pb-gear:active{background:#ffcf3f;color:#20283a}
+  & :is(.fire,.shoot,.jump,.duck,.reload,.zoom,.drop,.gadget).held,& :is(.duck,.zoom).on,& :is(.pb-gear:active,.pb-chart.on){background:#ffcf3f;color:#20283a}
   & .pb-ask{bottom:auto;top:24%}
   /* All a gull can do is fly, drop paint and stop. */
   &.pb-soul :is(.shoot,.zoom,.reload,.duck,.drop){display:none}
@@ -146,7 +146,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
     & .pb-loadout{bottom:234px;max-width:96%}
     & .pb-note{top:auto;bottom:322px}
     & .pb-feed{top:calc(2.3% + clamp(24px,4cqh,37px) + 72px)}
-    & .pb-view{left:auto;right:8px}
+    & .pb-view{left:auto;right:8px}& .pb-chart{left:56px;right:auto}
   }
 }
 .touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown]){& #bar{display:flex;justify-content:space-between;gap:.5rem;padding:.25rem .4rem}& #mark,& #clock{display:none}& #place{font-size:.85rem}& #place:before{content:none}& #tools{flex-wrap:nowrap;gap:.3rem}& #tools button{padding:.2em .5em;font-size:.8rem;min-height:2rem;white-space:nowrap}& #game{padding:0}}
@@ -156,8 +156,8 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 @media(max-width:600px){.pb-top{width:9rem;left:50%}.pb-feed{top:calc(5% + 2.8rem)}.pb-status{font-size:.8rem}.pb-ammo i{width:6px;border-width:1px}.pb-ammo div{gap:2px}}
 /* ---- the map, over a darkened game ---- */
 .pb-map{inset:0;background:#161c29d9;padding:clamp(3.5rem,13cqh,7rem) 4% 4%;z-index:1}.pb-map canvas{display:block;width:100%;height:100%}
-/* No keys to turn it off or change it with, and no room beside the thumbs yet. */
-.touch:not(.pad) .pb-map:not(.aiming){display:none}
+/* No keys to turn it off or change it with, and no room beside the thumbs yet. Splashdown has a button for it, and makes room (../splashdown/style.css). */
+[data-game=paintball].touch:not(.pad) .pb-map:not(.aiming){display:none}
 .pb-cols section.pb-admin{gap:.45rem;flex-grow:1}.pb-rank{display:flex;align-items:center;gap:.3rem}.pb-rank span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;border-left:.5rem solid var(--c);padding-left:.4rem}.pb-rank button{width:2.1rem;height:2.1rem;padding:0;border:3px solid #20283a;border-radius:0;background:#e3d8bb;color:#20283a;font:800 1rem var(--body);cursor:pointer}.pb-rank button.on{background:#ffcf3f}
 
 /* What there is to do, in a game that has it: down the left, clear of the scores and of a thumb on the stick. */

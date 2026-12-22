@@ -183,6 +183,8 @@ export class Input {
   /** Has the view button while it returns true, in place of changing how they see themselves on foot. */
   viewing: (() => boolean) | null = null;
   turnView() { if (!this.viewing?.()) this.set({ view: (this.prefs.view + 1) % VIEWS.length }); }
+  /** Puts the map up, or takes it down. */
+  turnMap() { this.set({ map: !this.prefs.map }); }
   openMenu() { this.menu = true; this.picking = false; this.unlock(); this.changed(); }
   /** Lets the mouse go and puts up the guns, when it plays by capturing the mouse. */
   openPick() {
@@ -242,7 +244,7 @@ export class Input {
     this.scores = down.has('scores');
     let press = this.tapped.has('zoom'), flick = this.tapped.has('light'), drop = this.tapped.has('drop'), gadget = has('gadget');
     if (this.active && this.tapped.has('view')) this.turnView();
-    if (this.active && this.tapped.has('map')) this.set({ map: !this.prefs.map });
+    if (this.active && this.tapped.has('map')) this.turnMap();
     if (this.tapped.has('swap')) this.swap();
     // The first slot is the gun, and pressing it again is the next gun while there is a choice.
     if (this.row) this.row.forEach((i, n) => { if (i !== null && this.tapped.has(`slot${n + 1}`)) this.pick(i); });

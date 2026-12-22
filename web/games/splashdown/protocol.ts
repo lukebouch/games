@@ -12,11 +12,12 @@ import type { Told as Tools } from './gadgets/tools.ts';
 import type { Told as Fleet } from './fleet/fleet.ts';
 import type { Told as Rides } from './rides/rides.ts';
 import type { Told as Chests } from './chests/chests.ts';
+import type { Told as Wardrobe } from './wardrobe/server.ts';
 
 export const AIR = 7, ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
-export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Twist & Awards & Gulls & {
+export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Twist & Awards & Gulls & Wardrobe & {
   flight: Flight;
   /** Ticks since the plane set off. */
   aloft: number;

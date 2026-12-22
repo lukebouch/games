@@ -7,6 +7,7 @@ import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
+import { crate, smoke } from './drops/models.ts';
 import { defaults } from './rules.ts';
 import { tutorial } from './tutorial.ts';
 import { KINDS } from './gear.ts';
@@ -41,6 +42,8 @@ const SHOTS: Record<string, Shot> = {
   loot: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75) },
   gear: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75, 8) },
   'loot-25m': { eye: [0, 1.65, -25], to: [0, 0.8, 0], fov: 40, size: 14, ground: 0, grass: true, draw: loot(3, 8) },
+  crate: { eye: [7, 5, -11], to: [0, 3.6, 0], fov: 60, size: 14, ground: 0, draw: b => { const a = { open: 1, head: 0.4, nose: 0, bank: 0.1, left: 0, right: 0 }; canopy(hung(b.rig, -4, 3.6, 0, a).scale(1.5), a, '#ff8a1f', 1); crate(hung(b.rig, -4, 3.6, 0, a).move(0, -1.6, 0), false); crate(b.rig.reset().move(3, 0, 0), true); (['goldRifle', 'smock', 'paint', 'boots'] as const).forEach((k, i) => find(b.rig.reset().move(3 + [1.5, 0, -1.5, 0][i], 0, [0, 1.5, 0, -1.5][i]), k, 1)); } },
+  smoke: { eye: [10, 2, -75], to: [6, 22, 0], fov: 50, size: 60, ground: 0, draw: b => { smoke(b.rig.reset(), 3); crate(b.rig.reset(), true); } },
   smock: { eye: [1.1, 1.8, -5.4], to: [0, 0.95, 0], fov: 38, size: 5, ground: 0, draw: b => [[-1.95, 0.3, 0], [-0.65, 0.1, 1], [0.65, -0.1, 2], [1.95, 2.6, 1]].forEach(([x, yaw, outfit], i) => { b.rig.reset().move(x, 0, 0).ry(yaw); fighter(b.rig, { ...POSE, outfit, c: COLORS[i], team: i & 1 }); smock(b.rig.reset().move(x, 0, 0).ry(yaw)); }) },
 };
 const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(5000, new MeshLambertMaterial());

@@ -115,6 +115,8 @@ const ring = pic(6, 2.6, (k, s, t) => {
   s.layer = 0; s.flat(-21, -15, 21, 12, -0.5, SAND); s.paint(); s.layer = 0; s.flat(-19.5, -13.5, 19.5, 10.5, 0, GRASS[0]); s.paint();
   s.layer = 0; for (let i = -18; i < 18; i += 3) for (let j = -12; j < 9; j += 3) if ((i + j) / 3 & 1) s.flat(i, j, i + 3, j + 3, 0, GRASS[1]); s.paint();
   wall(k, s, 0, 0, r, Math.PI / 2, Math.PI * 1.5);
+  // The circle it is closing to.
+  { const { g } = k; g.save(); g.beginPath(); for (let i = 0; i < 48; i++) { const q = i * Math.PI / 24, p = s.at(Math.sin(q) * 7.5, 0, Math.cos(q) * 7.5); g.lineTo(p.x, p.y); } g.closePath(); g.setLineDash([16, 12]); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.restore(); }
   hut(s, -5, 0, -5, RED); hut(s, 5.5, 0, -7.5, C.yellow); hut(s, -14, 0, 3, BLUE); tree(s, 13, 0, -6); tree(s, -13, 0, -8, 0.9); tree(s, -3, 0, 5.5, 0.8); tree(s, 16.5, 0, 2, 0.9);
   big(-1.5, 0.6, -2.1, { c: BLUE, team: -1 });
   big(x, z, Math.atan2(9.6, 4.8), { c: RED, team: -1, stride: t * 10, pace: run > 0 && run < 1 ? 1 : 0 });
@@ -146,8 +148,8 @@ export function tutorial(s: Settings): Tutorial {
     { title: 'Jump when you like', text: `${by('Press [Space]', 'Press [A]', 'Tap [Jump]')} to jump out of the plane anywhere over the island. You fall fast: press it again to open your **parachute**, or wait and it opens by itself.`, picture: jump },
     { title: 'Fly your parachute', text: `${by('[A] and [D] pull', 'The left stick pulls', 'Dragging on the left pulls')} a brake, and you **bank into the turn**. ${by('[W] dives', 'Push up to dive', 'Drag up to dive')}. ${by('[S] slows you down', 'Pull down to slow', 'Drag down to slow')}: do it just above the ground to **flare** and land softly.`, picture: steer },
     { title: 'Find guns and paint', text: `You land with a pistol and **${gunWith(G.PISTOL).ammo + gunWith(G.PISTOL).spare} shots**. Walk over things to pick them up. You carry **${SLOTS} guns**, each with its own paint, and a **paint tin** adds more to all of them. ${by('Press [1] to [3], or roll the wheel,', 'Press [LB]', 'Tap one at the bottom')} to change guns. With no room for another, ${take} to swap.`, picture: loot },
-    { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **paint smock** takes one hit for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down.`, picture: rare },
-    { title: 'Stay inside the ring', text: `A pink wall closes in across the island. Outside it for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
+    { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **paint smock** takes one hit for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down. **Supply drops** always bring a golden gun: follow the orange smoke, but so will everyone else.`, picture: rare },
+    { title: 'Stay inside the ring', text: `A pink wall closes in across the island. It closes a stage at a time and holds still between, and your map shows **the next circle** as a dashed line. Outside the wall for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
     solo ? { title: 'Be the last one in', text: 'You have **one life**, and one hit puts you out. The last one still in wins.', picture: SOLE }
       : { title: 'Be the last side in', text: 'You have **one life**, and one hit puts you out. Your side wins if anyone on it is still in at the end.', picture: SIDE },
   ];
@@ -167,7 +169,7 @@ export function tutorial(s: Settings): Tutorial {
         ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
         ['Throw a grenade', by('[4], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
       ],
-      tips: ['Open high to glide far, or fall as long as you dare to be first to the guns.', 'You carry on the way the plane was going, so jump a little early.', 'A dive builds speed. Let go and it turns into a long, flat glide.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
+      tips: ['Your map names what some places are known for: jump there to be sure of finding it.', 'Open high to glide far, or fall as long as you dare to be first to the guns.', 'You carry on the way the plane was going, so jump a little early.', 'A dive builds speed. Let go and it turns into a long, flat glide.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
     },
   };
 }

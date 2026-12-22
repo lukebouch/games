@@ -20,7 +20,7 @@ import { beside } from './watching.ts';
 import { gunModel } from './guns.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
-import { Minimap, type Dot, type Pin } from './minimap.ts';
+import { Minimap, type Dot, type Frame, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { Field, nextPaint } from './scene.ts';
 import type { Light } from '../../kit/three/boxes.ts';
@@ -36,7 +36,7 @@ import type { Beam } from './beams.ts';
 import { bellNear } from './scenery.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
-import { fieldFor, radiusOf } from './ring.ts';
+import { aheadOf, circleOf, fieldFor, isClosing } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, inZone, liftAt, sees, type Box, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -69,7 +69,7 @@ export type Extra = {
   step: typeof P.stepAndTrigger;
   /** How many guns each may carry. */
   slots: number;
-  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
+  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
     /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
     /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */ splash(x: number, y: number, z: number, strength: number): void;
     /** Drops of a colour thrown out from a place, the way of `n`. */ burst(at: readonly number[], n: readonly number[], c: string, count: number, wide?: number, stain?: boolean): void }): {
@@ -97,7 +97,7 @@ export type Extra = {
     status(): string;
     /** Whether there is nothing to do with a gun for now, so neither it nor its cards are shown. */
     idle(): boolean;
-    names: readonly { x: number; z: number; name: string }[];
+    names: Frame['names'];
     /** What of theirs runs down, such as breath. */
     meters(): Meter[];
     /** What else to put on the map. */
@@ -669,7 +669,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Until when something rare is being named, which a common find doesn't talk over. */
   let told = 0;
   /** What this game adds, if it isn't Paintball itself. */
-  const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, tell, say(words, rare) { const now = performance.now() / 1000; if (rare || now > told) hud.say(words, now, rare ? 3.2 : 1.8); if (rare) told = now + 3.2; tell(rare ? S.earn : S.pocket, 0.16); },
+  const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, left: () => ringLeft(), tell, say(words, rare) { const now = performance.now() / 1000; if (rare || now > told) hud.say(words, now, rare ? 3.2 : 1.8); if (rare) told = now + 3.2; tell(rare ? S.earn : S.pocket, 0.16); },
     sound: (s, x, y, z, loud, motion) => { if (world) sound(s, x, y, z, loud, motion); }, splash: (x, y, z, k) => spray.splash(x, y, z, k), burst: (at, n, c, count, wide, stain) => spray.burst(at, n, c, count, wide, stain) }) ?? null;
   /** The camera while in the air: how far it has gone from your own eye to behind you, 0 to 1, whether it is to go there, and what it last went by. */
   let aloft = 0, behind = true, flown: ReturnType<NonNullable<typeof more>['air']> = null, swung = { up: 0, back: 0 };
@@ -790,7 +790,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       field.turnBlur.update(cam.yaw, cam.pitch, dt, ahead.me && !spectating && input.active && !zoom ? blur : 0);
       paintThings(now, dt, blur);
       const ring = snap.ring;
-      field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
+      field.ring(ring && snap.phase !== 'over' ? { ...circleOf(ring, ringLeft()), closing: isClosing(ring, ringLeft()) } : null);
       field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime, scoped() || peers());
       overlay(now, w, h);
     }
@@ -1316,11 +1316,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (hl) pins.push({ x: z.x, z: z.z, w: z.w, d: z.d, kind: 'hill', c: hl.state === 'contested' ? '#ffcf3f' : hl.by === null ? '#f4ecd6' : teams() ? G.TEAM_COLORS[hl.by] : colorOf(player(hl.by)) });
     if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
     v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
+    pins.push(...more?.pins() ?? []);
     const ring = v.ring;
     const at = aiming && strike ? strike : null;
     const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;
     if (more) pins.push(...more.pins());
-    minimap.draw(world!, { dots, pins, ...(more ? { names: more.names } : {}), ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()) } } : {}), ...(aim ? { aim } : {}) });
+    minimap.draw(world!, { dots, pins, ...(more ? { names: more.names } : {}), ...(ring ? { ring: circleOf(ring, ringLeft()), next: aheadOf(ring, ringLeft()) } : {}), ...(aim ? { aim } : {}) });
   }
   /** What is in front of them, looked up a few times a second. */
   let near: Climbable | null = null, room = false, nextLook = 0;

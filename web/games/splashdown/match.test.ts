@@ -5,7 +5,9 @@ import * as R from './rules.ts';
 import * as K from '../paintball/protocol.ts';
 import * as G from '../paintball/rules.ts';
 import { step, type Jumper } from './drop.ts';
-import { LOOT } from './places.ts';
+import { CLEARINGS, LOOT, PLACES } from './places.ts';
+import { KNOWN, stock } from './stock.ts';
+import { CRATES, HIGH, SINK, dueAt, overGround } from './drops/supply.ts';
 import { placeFor } from '../paintball/gear.ts';
 import { GUN_OF, KINDS, deal, most, type Kind } from './gear.ts';
 import * as P from '../paintball/physics.ts';
@@ -228,6 +230,41 @@ test('the Comet takes whoever crouches at its gate round the park, and the ring 
   const { x, z } = body; let far = 0;
   for (let i = 0; i < 18; i++) { go(1); far = Math.max(far, Math.hypot(body.x - x, body.z - z)); }
   assert.ok(body.ride && far > 40, `${far}`);
-  Object.assign(m.ring!, { x: -280, z: -240, r: 50, s: 1 });
+  Object.assign(m.ring!, { x: -280, z: -240, r: 50, s: 1, stages: undefined });
   go(6); assert.ok(!me.alive); assert.equal(me.fate, 'ring');
+});
+
+test('supply drops come down inside the next circle, a golden gun in each, and are done once it is taken', () => {
+  const { m, go, body, me } = setup({ fill: 0, minutes: 6 }, 1, 3), { stages } = m.ring!;
+  const until = (left: number) => { while (m.phase.left * TICK > left) go(0.5, { pitch: -1 }); };
+  go(G.COUNTDOWN + 1); until(dueAt(stages!, 0) + 1); assert.equal(m.view().crates.length, 0);
+  until(dueAt(stages!, 0) - 1); assert.equal(m.view().crates.length, 1);
+  const [c] = m.view().crates, s = stages![1];
+  assert.ok(Math.hypot(c.p[0] - s.x, c.p[2] - s.z) < s.r);
+  assert.ok(overGround(c, m.ticks) > 100); const lay = m.dropped.length;
+  go(HIGH / SINK); assert.equal(overGround(c, m.ticks), 0);
+  const fell = m.dropped.slice(lay); assert.equal(fell.length, 4); assert.ok(fell[0].kind.startsWith('gold')); assert.ok(!m.view().crates[0].done);
+  assert.ok(fell.every(f => Math.hypot(f.p[0] - c.p[0], f.p[2] - c.p[2]) < 1.6));
+  Object.assign(body, { x: fell[0].p[0], y: fell[0].p[1], z: fell[0].p[2], vx: 0, vy: 0, vz: 0 }); go(0.5);
+  assert.ok(P.bagOf(me.weapon).some(h => h.gold)); assert.equal(m.view().crates[0].done, 1);
+});
+test('all the supply drops of a match come, apart from each other, before the last of the ring', { timeout: 120_000 }, () => {
+  for (const seed of [2, 5, 8]) {
+    const { m, me, go } = setup({ fill: 0, minutes: 6 }, 1, seed);
+    for (let i = 0; i < 6 * 60 - 45; i++) { Object.assign(me.body, { x: m.ring!.x, z: m.ring!.z }); me.outside = 0; go(1); }
+    assert.equal(m.view().crates.length, CRATES);
+    for (const c of m.view().crates) assert.ok(CLEARINGS.some(p => p.every((n, i) => n === c.p[i])));
+    assert.ok(m.view().crates.every((c, i) => m.view().crates.slice(i + 1).every(o => Math.hypot(c.p[0] - o.p[0], c.p[2] - o.p[2]) > 30)));
+  }
+});
+test('each place has what it is known for, every match', () => {
+  for (let seed = 1; seed < 20; seed++) {
+    const loot = stock(deal(LOOT.length, seeded(seed)), seeded(seed + 50));
+    assert.equal(loot.length, LOOT.length);
+    for (const [name, { n, kinds }] of Object.entries(KNOWN)) {
+      const p = PLACES.find(p => p.name === name); assert.ok(p, `there is no ${name}`);
+      const has = LOOT.filter(([x, , z], i) => Math.hypot(x - p.x, z - p.z) <= p.r && kinds.includes(KINDS[loot[i] - 1])).length;
+      assert.ok(has >= n, `${name} has ${has}`);
+    }
+  }
 });

@@ -3,6 +3,7 @@ import type { Extra, Hang } from '../paintball/arena.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { forDevice } from '../../kit/input/device.ts';
+import { aheadOf, circleOf, isClosing } from '../paintball/ring.ts';
 import { mmss } from '../../kit/format.ts';
 import { clamp, lerp, angle as turn } from '../../kit/math.ts';
 import { ALIVE } from '../paintball/protocol.ts';
@@ -23,7 +24,9 @@ import { BEYOND, PACE, planeAt, headingOf, secondsOf, standAt } from './flight.t
 import { GUN_OF, KINDS, NAMES, SLOTS, inAll, isGold, kindOf, type Kind } from './gear.ts';
 import { find, plane, smock } from './models.ts';
 import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
-import { LOOT, PLACES } from './places.ts';
+import { LOOT } from './places.ts';
+import { NAMED } from './stock.ts';
+import { showDrops } from './drops/show.ts';
 import { AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
@@ -48,10 +51,10 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showSwimmers, showGadgets, showLog, showLife, showHorizon];
+const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showLog, showLife, showHorizon];
 
 export const ride: Extra['open'] = given => {
-  const { field, me, myId, world, tell, say } = given;
+  const { field, me, myId, world, left, tell, say } = given;
   let v: View | null = null, t = 0, time = 0;
   const flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
   /** When the next piece of each noise that goes on is due, and when your canopy opened. */
@@ -65,6 +68,8 @@ export const ride: Extra['open'] = given => {
   const parts: Shown[] = SHOWS.map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
+  /** Which of the ring's circles they have been told of, or null before the first view. */
+  let circle: number | null = null;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
   function ease(id: number, a: Shape, k: number) {
     let f = flyers.get(id);
@@ -101,6 +106,10 @@ export const ride: Extra['open'] = given => {
       if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More paint for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
       got = n;
       for (const p of parts) p.view?.(v, o as Own);
+      if (v.phase !== 'play') return;
+      const ahead = aheadOf(v.ring!, v.left)?.n ?? 0;
+      if (circle !== null && ahead > circle) say(`The next ring is on your map${forDevice({ keys: ' (Y)', pad: '', touch: '' })}`, false);
+      circle = ahead;
     },
     worn() {
       const m = mine();
@@ -195,12 +204,14 @@ export const ride: Extra['open'] = given => {
     status() {
       if (!v) return '';
       if (v.phase === 'ready') return 'Pick a place to land';
-      const left = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!;
+      const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
       const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
-      return `${high}${left} left · ${v.left <= ring.s ? 'The ring is closing' : `The ring closes in ${mmss(v.left - ring.s)}`}`;
+      // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
+      const go = m && next?.r ? Math.ceil(Math.hypot(m.x - next.x, m.z - next.z) - next.r) : 0;
+      return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in` : ''}`;
     },
     idle() { const m = mine(); return !!m && (!!(m.aboard || m.air) || parts.some(p => p.idle?.())); },
-    names: PLACES,
+    names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     gadget: () => first(p => p.gadget?.()),

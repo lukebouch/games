@@ -23,6 +23,9 @@ import { BEYOND, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } fro
 import { GUN_OF, KINDS, LOAD, SLOTS, WORN, deal, gunWith, inAll, isGold, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind } from './gear.ts';
 import { island } from './island.ts';
 import { LOOT, PLACES } from './places.ts';
+import { closingRing } from './closing.ts';
+import { stock } from './stock.ts';
+import { drops } from './drops/server.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
 
@@ -60,13 +63,12 @@ export class Splashdown extends PaintballMatch {
   private met: Part | null = null;
 
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, world: World = island()) {
-    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG });
-    this.ring!.s = Math.min(this.ring!.s, ctx.settings.minutes * 60 * (1 - R.QUIET));
+    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG, ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
     this.flight = flightOver(world.w, world.d, rnd);
     this.long = ticksOf(this.flight);
-    this.loot = deal(LOOT.length, rnd);
+    this.loot = stock(deal(LOOT.length, rnd), rnd);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), diving(host), tools(host)];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host), diving(host), tools(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -74,12 +76,12 @@ export class Splashdown extends PaintballMatch {
   }
   private host(): Host {
     // Inside its getters `this` is the host itself.
-    const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK;
+    const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!;
     return {
       world: this.world, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
-      get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); },
+      get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'),
+      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'),
     };
   }
   /** With only a pistol, and not much paint. */
@@ -151,10 +153,11 @@ export class Splashdown extends PaintballMatch {
   }
 
   // ---- finds ----
+  /** How many balls a gun nobody has had yet comes with. */
+  private loaded(kind: Kind) { const gun = GUN_OF[kind]; return gun === undefined ? 0 : roundsOf(gun, isGold(kind)); }
   private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; take(): void }> {
-    const full = (kind: Kind) => GUN_OF[kind] === undefined ? 0 : roundsOf(GUN_OF[kind], isGold(kind));
-    for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: full(kind), p: LOOT[i], take: () => { this.loot[i] = 0; } }; }
-    for (const f of this.dropped) yield { kind: f.kind, n: f.n ?? full(f.kind), p: f.p, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
+    for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: this.loaded(kind), p: LOOT[i], take: () => { this.loot[i] = 0; } }; }
+    for (const f of this.dropped) yield { kind: f.kind, n: f.n ?? this.loaded(f.kind), p: f.p, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
   }
   /**
    * Whether they'd have it without being asked: a gun there is room for, paint a gun of theirs has room for, and any gear they lack.
@@ -219,8 +222,9 @@ export class Splashdown extends PaintballMatch {
     const worth = (h: P.Held) => (inAll(h) ? 4 : 0) + (h.gun === G.PISTOL ? 0 : 2) + (h.gold ? 1 : 0);
     return P.bagOf(p.weapon).filter(h => h.gun !== G.RPG).reduce<P.Held | null>((a, h) => !a || worth(h) > worth(a) ? h : a, null)?.gun ?? p.weapon.gun;
   }
-  private lay(kind: Kind, p: readonly [number, number, number], n?: number) {
+  private lay(kind: Kind, p: readonly [number, number, number], n?: number): number {
     this.dropped = [...this.dropped, { id: ++this.finds, kind, p: [K.mm(p[0]), K.mm(p[1]), K.mm(p[2])] as [number, number, number], ...(n === undefined ? {} : { n }) }].slice(-LITTER);
+    return this.finds;
   }
   /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. */
   private spill(p: Player) {
@@ -241,7 +245,9 @@ export class Splashdown extends PaintballMatch {
       const d = Math.hypot(f.p[0] - p.body.x, f.p[2] - p.body.z) + 3 * Math.abs(f.p[1] - p.body.y);
       if (d < near && this.wants(p, f) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; }
     }
-    return best;
+    if (best) return best;
+    for (const q of this.parts) { const to = q.quest?.(p); if (to) return to; }
+    return null;
   }
   protected override spared(p: Player) {
     if (!this.smocks.delete(p.id)) return false;

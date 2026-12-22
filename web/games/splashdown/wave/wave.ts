@@ -15,11 +15,11 @@ export const LASTS = 135;
 export const STEPS = Math.round(LASTS / STEP);
 
 /** The open sea along the way it goes, a strip one cell wide: metres before the island's middle where it starts, and past it where it ends. */
-const BACK = 1500, ON = 700, LONG = (BACK + ON) / CELL;
+export const BACK = 1500, ON = 700, LONG = (BACK + ON) / CELL;
 /** How deep the sea is far out, and between which distances from the middle it shoals to FLOOR. */
 const ABYSS = 42, NEAR = 600, FAR = 1100;
 /** Where the crest begins, metres before the middle, how high it stands there, and how far the sea draws down ahead of it. */
-const START = 900, CREST = 3.2, DIP = 3.2;
+const START = 900, CREST = 3.7, DIP = 3.3;
 /** How long the crest's front and back are, and how high the lower one after it. */
 const FRONT = 140, BEHIND = 260, SECOND = 1.2;
 /** Seconds until what is left on land sinks in, at this many metres a step and this share of it, and until the sea begins to settle, a share of what is left each step. */

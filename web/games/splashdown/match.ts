@@ -17,6 +17,7 @@ import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
+import { coming } from './wave/coming.ts';
 import type { Host, Part } from './parts.ts';
 import { steer, throwOf } from './pilot.ts';
 import { BEYOND, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
@@ -66,7 +67,7 @@ export class Splashdown extends PaintballMatch {
     this.long = ticksOf(this.flight);
     this.loot = deal(LOOT.length, rnd);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), diving(host), tools(host)];
+    this.parts = [fleet(host), rides(host), chests(host), diving(host), tools(host), coming(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);

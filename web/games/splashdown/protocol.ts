@@ -7,11 +7,12 @@ import type { Told as Tools } from './gadgets/tools.ts';
 import type { Told as Fleet } from './fleet/fleet.ts';
 import type { Told as Rides } from './rides/rides.ts';
 import type { Told as Chests } from './chests/chests.ts';
+import type { Told as Wave } from './wave/coming.ts';
 
 export const AIR = 7;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
-export type View = K.View & Sea & Tools & Fleet & Rides & Chests & {
+export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Wave & {
   flight: Flight;
   /** Ticks since the plane set off. */
   aloft: number;

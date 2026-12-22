@@ -510,7 +510,7 @@ export class Field {
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(v.water.idx) : v.water.idx, 1));
       // Distant vista ocean/lake has no ripples or shadows, so always use the lightweight water shader.
-      const m = new Mesh(g, this.waterFast); m.renderOrder = 1;
+      const m = new Mesh(g, this.waterFast); m.renderOrder = 1; m.userData.openSea = true;
       this.extras.push(m);
     }
   }
@@ -561,6 +561,17 @@ void main() {
     }));
     stars.renderOrder = 3;
     return stars;
+  }
+  /** What the water at that height is made of, for a game that draws its own there for a while, and whether everything is drawn the plain way just now. */
+  waterAt(y: number) {
+    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
+    return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, plain: this.appliedLevel === 'Low' || saving() };
+  }
+  /** Leaves out the water at that height and the open sea, or shows them again. */
+  hideWater(y: number, hidden: boolean) {
+    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
+    // Whether each is drawn at all is for the quality to say.
+    for (const m of [...plane?.meshes ?? [], ...this.extras]) if (plane?.meshes.includes(m as Mesh) || m.userData.openSea) m.layers.set(hidden ? 31 : 0);
   }
   /** Changes what it is looked at with. By day it is always bare eyes. */
   look(v: Vision, postcard = false) {

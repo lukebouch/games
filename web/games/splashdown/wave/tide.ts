@@ -3,12 +3,12 @@ import { groundAt, type World } from '../../paintball/world.ts';
 import type { Surface, Tide } from '../sea/surface.ts';
 import { bedOf, type Bed } from './bed.ts';
 import { CELL, FILM } from './water.ts';
-import { EVERY, STEPS, Surge } from './wave.ts';
+import { EVERY, LONG, STEPS, Surge } from './wave.ts';
 
 /** How many steps back it can still be asked about, as a browser goes back to what the server last said and on from there. */
 export const KEPT = 20;
 /** The water after one step: how high it stands in each cell, or DRY, and which way it runs in the middle of it. */
-export type Still = { n: number; level: Float32Array; vx: Float32Array; vz: Float32Array };
+export type Still = { n: number; level: Float32Array; vx: Float32Array; vz: Float32Array; /** The same of the strip of open sea along the way it goes. */ open: Float32Array; go: Float32Array };
 /** Lower than any sea. */
 export const DRY = -1000;
 
@@ -30,9 +30,10 @@ export class Run {
     return true;
   }
   private keep() {
-    const { surge: { n, water: { deep, east, south } }, bed: { nx, nz, high } } = this;
-    const s: Still = this.kept.length < KEPT ? { n, level: new Float32Array(nx * nz), vx: new Float32Array(nx * nz), vz: new Float32Array(nx * nz) } : this.kept.shift()!;
+    const { surge: { n, strip, water: { deep, east, south } }, bed: { nx, nz, high } } = this;
+    const s: Still = this.kept.length < KEPT ? { n, level: new Float32Array(nx * nz), vx: new Float32Array(nx * nz), vz: new Float32Array(nx * nz), open: new Float32Array(LONG), go: new Float32Array(LONG) } : this.kept.shift()!;
     s.n = n; this.kept.push(s);
+    for (let i = 0; i < LONG; i++) { s.open[i] = strip.bed[i] + strip.deep[i]; s.go[i] = (strip.east[i] + strip.east[i + 1]) / 2; }
     for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
       const c = k * nx + i, f = c + k, d = deep[c];
       if (d <= FILM * 5) { s.level[c] = DRY; s.vx[c] = s.vz[c] = 0; continue; }

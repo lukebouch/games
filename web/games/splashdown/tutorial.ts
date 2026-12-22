@@ -6,6 +6,8 @@ import { device, forDevice } from '../../kit/input/device.ts';
 import { along, ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
 import { LIP } from './flight.ts';
 import { canopy, hung, type Shape } from './chute.ts';
+import { handsOn, craft } from './fleet/models.ts';
+import { gantry, trolley } from './rides/models.ts';
 import { TINTS, floating, plane, smock } from './models.ts';
 import { SOLO, type Settings } from './rules.ts';
 import { SLOTS, gunWith, type Kind } from './gear.ts';
@@ -146,6 +148,36 @@ const wave = pic(7, 3.1, (k, s, t) => {
   man(s, x, y, 0.9, going ? -Math.PI / 2 : 0.6, { c: RED, team: -1, stride: t * 10, pace: going ? 1 : 0 }); s.paint();
   if (t > 0.3 && t < 1.9) { const q = s.at(-3.2, 3.1, 0.9); k.say('!', q.x, q.y, { size: 9, color: PINK }); }
 });
+/** A speedboat crosses a bay, a buggy goes along the beach, and someone comes down a zip line over them both. */
+const about = pic(6, 2.6, (k, s, t) => {
+  s.look(-1, 5.6, 14.5, 0.4, 2.1, -6, 50);
+  s.layer = 0; s.flat(-200, -260, 200, 3, 0, SEA); s.paint();
+  // The far shore, with a hill at one end that the line comes down from and a beach at the other.
+  s.layer = 0; s.flat(-90, -60, 90, -17, 0.02, GRASS[0]); s.paint(); s.layer = 0; s.flat(-90, -17, 90, -15, 0.02, SAND); s.paint();
+  for (const [i, [w, y]] of ([[15, 0], [12, 1.6], [9, 3.2]] as const).entries()) { s.layer = i; s.rig.reset().up(w, 1.6, w * 0.5, GRASS[i & 1], 15.5, y, -21); }
+  s.paint();
+  hut(s, -4, 0, -22, C.yellow); hut(s, -19, 0, -24, RED); for (const [x, z, q] of [[-11, -21, 1.3], [2, -24, 1.5], [6, -21, 1.1], [-25, -21, 1.4]] as const) tree(s, x, 0, z, q); s.paint();
+  const from = [13, 9, -20], to = [-13, 3.4, -9], on = (u: number) => [lerp(from[0], to[0], u), lerp(from[1], to[1], u) - 3.2 * u * (1 - u), lerp(from[2], to[2], u)] as const, way = Math.atan2(from[0] - to[0], from[2] - to[2]);
+  gantry(s.rig.reset().move(13.4, 4.8, -20.2).ry(way)); s.paint();
+  s.layer = 0; s.rig.reset().up(6, 0.5, 6, SAND, -14.6, 0, -8.6); s.layer = 1; s.rig.reset().up(0.5, 3.6, 0.5, '#9a6238', -13.3, 0.4, -8.9); s.paint();
+  for (let i = 0; i < 16; i++) { const a = on(i / 16), b = on((i + 1) / 16); s.rig.reset().limb(...a, ...b, 0.12, '#2b2f40'); } s.paint();
+  // The boat, with its wake behind it.
+  const x = lerp(-17, 17, ramp(t, 0.2, 5.6)), y = 0.35 + Math.sin(t * 5) * 0.06;
+  for (let i = 0; i < 9; i++) for (const e of [-1, 1]) s.rig.reset().up(1.3, 0.05, 0.3, '#eafaff', x - 3 - i * 1.3, 0.03, -4 + e * (0.5 + i * 0.26)); s.paint();
+  const look = { gas: 1, speed: 14, on: 1, t, spin: t * 30, drop: [0, 0, 0, 0], far: 0, manned: true } as const;
+  man(s, x + 0.2, y + 0.5, -4, -Math.PI / 2, { c: BLUE, team: -1, sit: true, hands: handsOn('speedboat', 0)! });
+  craft(s.rig.reset().move(x, y, -4).ry(-Math.PI / 2).rx(0.09), 'speedboat', { ...look, steer: 0, n: 0 }); s.paint();
+  // Whoever is on the line.
+  const u = Math.min(0.97, 0.04 + ramp(t, 0.6, 4.4) * 0.93), [zx, zy, zz] = on(u);
+  trolley(s.rig.reset().move(zx, zy, zz).ry(way).scale(1.5), t * 20, 0.2, false); s.paint();
+  man(s, zx, zy - 2.35, zz, way, { c: RED, team: -1, air: true, hands: [[-0.2, 1.05, -0.05], [0.2, 1.05, -0.05]] }, -0.15); s.paint();
+  // The near beach, and a buggy on it the other way.
+  s.layer = 0; s.flat(-80, 3, 80, 40, 0.02, SAND); s.paint();
+  const bx = lerp(13, -15, ramp(t, 1.6, 6));
+  s.layer = 0; for (const e of [-1, 1]) s.flat(bx + 1, 5.2 + e * 0.75, 30, 5.5 + e * 0.75, 0.03, '#d9c48a'); s.paint();
+  man(s, bx, 0.55, 5.35, Math.PI / 2, { c: RED, team: -1, sit: true, hands: handsOn('buggy', 0)! });
+  craft(s.rig.reset().move(bx, 0.02 + Math.abs(Math.sin(t * 9)) * 0.05, 5.35).ry(Math.PI / 2), 'buggy', { ...look, spin: t * 14, steer: 0, n: 1 }); s.paint();
+});
 /** One hit and the last of the others is out, and there is dancing as the plane goes over. */
 const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   const hit = t > 1, up = (i: number) => t > 1.6 ? Math.abs(Math.sin((t + i * 0.23) * 6)) * 0.55 : 0;
@@ -171,6 +203,7 @@ export function tutorial(s: Settings): Tutorial {
     { title: 'Fly your parachute', text: `${by('[A] and [D] bank', 'Left and right on the left stick bank', 'Dragging left and right on the left banks')} you into a turn. ${by('[W]', 'Up', 'Up')} tips your **nose down**, to drop fast and gain speed. ${by('[S]', 'Down', 'Down')} tips your **nose up**: you climb on the speed you have, and slow as you do. Do it just above the ground to land softly.`, picture: steer },
     { title: 'Find guns and paint', text: `You land with a pistol and **${gunWith(G.PISTOL).ammo + gunWith(G.PISTOL).spare} shots**. Walk over things to pick them up. You carry **${SLOTS} guns**, each with its own paint, and a **paint tin** adds more to all of them. ${by('Press [1] to [3], or roll the wheel,', 'Press [LB]', 'Tap one at the bottom')} to change guns. With no room for another, ${take} to swap.`, picture: loot },
     { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **paint smock** takes one hit for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down. **Supply drops** always bring a golden gun: follow the orange smoke, but so will everyone else.`, picture: rare },
+    { title: 'Ride something', text: `**Boats, buggies, carts, balloons and a submarine** stand about for anyone: ${take} beside one to get in, and again to get out. **Zip lines**, cable cars and circus cannons go between the hills and over the water. There is plenty to find on the way: **treasure chests**, sunken ruins, wild animals, and three **ranger badges** to earn.`, picture: about },
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. It closes a stage at a time and holds still between, and your map shows **the next circle** as a dashed line. Outside the wall for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
     { title: 'Mind the great wave', text: 'Once in most matches a **great wave** comes in from the sea. Ranger Radio says which shore it is headed for, and you can see it from far off. Get **off the beach and up somewhere high**, or it carries you away. As the sea draws back before it, there is **treasure on the bare sand**.', picture: wave },
     solo ? { title: 'Be the last one in', text: 'You have **one life**, and one hit puts you out. The last one still in wins.', picture: SOLE }
@@ -186,13 +219,13 @@ export function tutorial(s: Settings): Tutorial {
     more: {
       about: 'Other controls and tips', chapters: [],
       controls: [
-        ['Swap for a gun you find', by('[G]', '[Left]', '[Take]')],
+        ['Swap guns, ride, open or use', by('[G]', '[Left]', '[Take]')],
         ['Crouch', by('[C] or [Shift]', '[B]', '[Crouch]')],
         ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
         ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
         ['Throw a grenade', by('[4], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
       ],
-      tips: ['Your map names what some places are known for: jump there to be sure of finding it.', 'Jump early to pick your spot, and dive with your nose down to be first to the guns.', 'A dive builds speed. Nose up out of it to turn that into height.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
+      tips: ['Your map names what some places are known for: jump there to be sure of finding it.', 'A red and gold chest needs a golden key, and has the best of what there is.', 'Under water you can hold your breath for a while. A scuba tank lets you stay down.', 'Listen to Ranger Radio: it says who is visiting today, and where.', 'Jump early to pick your spot, and dive with your nose down to be first to the guns.', 'A dive builds speed. Nose up out of it to turn that into height.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
     },
   };
 }

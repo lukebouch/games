@@ -46,9 +46,12 @@ export function drum(k: Kit, a: At, b: At, d: number, c: string, solid = false) 
 /** Something round standing: solid as a square, and drawn with another turned an eighth inside it. */
 export function round(k: Kit, x: number, y: number, z: number, h: number, d: number, c: string, c2 = c) { k.off(d * 0.92, h, d * 0.92, c, x, y, z); k.deco(d * 0.9, h - 0.02, d * 0.9, c2, x, y, z, { ry: TAU / 8 }); }
 
+/** Where the bed is under what stands at a piece's foot: it is seldom quite level, so 0 is only about there. Anything put higher stays where it was put. */
+export const bed = (k: Kit, x: number, z: number, y = 0) => y ? y : k.surface(x, z, 'point');
+
 /** Ribbons of weed. They sway from the foot. */
 export function weed(k: Kit, x: number, y: number, z: number, h: number, seed: number, n = 4) {
-  for (let i = 0; i < n; i++) { const a = hash(i, seed, 211) * TAU, r = 0.12 + 0.3 * hash(i, seed, 212); k.deco(0.26 - 0.03 * (i % 3), h * (0.5 + 0.5 * hash(i, seed, 213)), 0.09, WEED[(i + seed) % 4], x + r * Math.cos(a), y - 0.05, z + r * Math.sin(a), { breeze: [0, 1] }); }
+  y = bed(k, x, z, y); for (let i = 0; i < n; i++) { const a = hash(i, seed, 211) * TAU, r = 0.12 + 0.3 * hash(i, seed, 212); k.deco(0.26 - 0.03 * (i % 3), h * (0.5 + 0.5 * hash(i, seed, 213)), 0.09, WEED[(i + seed) % 4], x + r * Math.cos(a), y - 0.05, z + r * Math.sin(a), { breeze: [0, 1] }); }
 }
 /** Weed hanging from `top` down a face that looks to a side, `v` out from the middle, for `w` along it from its middle `u`. */
 export function hanging(k: Kit, side: Side, v: number, u: number, w: number, top: number, drop: number, seed: number) {
@@ -62,7 +65,7 @@ export function barnacles(k: Kit, side: Side, v: number, u: number, y: number, r
 }
 /** One head of coral, `s` across: a brain, tubes, a fan, a table or fingers. */
 export function coral(k: Kit, x: number, y: number, z: number, s: number, seed: number) {
-  const c = CORAL[seed % 6], pale = CORAL[(seed + 3) % 6], of = Math.floor(hash(seed, 3, 218) * 5);
+  y = bed(k, x, z, y); const c = CORAL[seed % 6], pale = CORAL[(seed + 3) % 6], of = Math.floor(hash(seed, 3, 218) * 5);
   if (of === 0) { k.deco(s, s * 0.6, s * 0.9, c, x, y - 0.08, z); k.deco(s * 0.7, s * 0.25, s * 0.62, c, x, y + s * 0.5, z, { ry: 0.5 }); for (let i = 0; i < 3; i++) k.deco(s * 1.02, 0.05, s * 0.5, pale, x, y + s * (0.12 + i * 0.15), z, { ry: i * 0.5 }); }
   else if (of === 1) for (let i = 0; i < 5; i++) { const a = i * 1.26 + seed, r = i ? s * 0.32 : 0, h = s * (0.6 + 0.8 * hash(i, seed, 219)); k.deco(s * 0.26, h, s * 0.26, c, x + r * Math.cos(a), y - 0.05, z + r * Math.sin(a), { ry: a }); k.deco(s * 0.32, s * 0.1, s * 0.32, pale, x + r * Math.cos(a), y + h - 0.08, z + r * Math.sin(a), { ry: a }); }
   else if (of === 2) { k.deco(s * 0.16, s * 0.5, s * 0.14, c, x, y - 0.05, z, { ry: seed }); for (let i = -2; i <= 2; i++) k.deco(s * 0.12, s * (1.2 - Math.abs(i) * 0.14), s * 0.08, c, x + s * 0.16 * i * Math.cos(seed), y + s * 0.2, z - s * 0.16 * i * Math.sin(seed), { ry: seed, rz: -i * 0.24 }); k.deco(s * 0.9, s * 0.08, s * 0.06, pale, x, y + s * 0.8, z, { ry: seed }); }
@@ -72,7 +75,9 @@ export function coral(k: Kit, x: number, y: number, z: number, s: number, seed: 
 /** Sand drifted against something: a low mound with eight sides and a flat top, and under it steps with nothing to trip on. */
 export function drift(k: Kit, x: number, z: number, w: number, d: number, h: number, seed: number) {
   const n = upTo(h / 0.4), rim = 0.5, c = SAND[0]; for (let i = 0; i < n; i++) { const t = h * (i + 1) / n - 0.06, q = 0.86 * (1 - rim * t / h); k.box(w * q, t + 0.6, d * q, c, x, -0.6, z, { off: true, hide: true }); }
-  for (let i = 0; i < 8; i++) { const a = (i + 0.3 + 0.4 * hash(seed, 1, 221)) * TAU / 8, u = Math.cos(a) * w / 2, v = Math.sin(a) * d / 2; beam(k, [x + u, -0.14, z + v], [x + u * rim, h - 0.16, z + v * rim], 0.7 * Math.hypot(Math.sin(a) * w / 2, Math.cos(a) * d / 2), 0.24, c); }
+  for (let i = 0; i < 8; i++) { const a = (i + 0.3 + 0.4 * hash(seed, 1, 221)) * TAU / 8, u = Math.cos(a) * w / 2, v = Math.sin(a) * d / 2; const wide = 0.7 * Math.hypot(Math.sin(a) * w / 2, Math.cos(a) * d / 2); beam(k, [x + u, -0.14, z + v], [x + u * rim, h - 0.16, z + v * rim], wide, 0.24, c);
+    // Where the bed drops away beside it, on down to that.
+    const g = bed(k, x + u * 1.1, z + v * 1.1); if (g < -0.1) beam(k, [x + u * 1.14, g - 0.2, z + v * 1.14], [x + u * 0.96, -0.1, z + v * 0.96], wide * 1.12, 0.24, c); }
   for (const e of both) k.deco(w * rim * 0.84, 0.3, d * rim * 0.84, SAND[2], x, h - 0.33 + e * 0.01, z, { ry: seed + e * 0.4 });
 }
 /** Crystals that give light, `s` high. */

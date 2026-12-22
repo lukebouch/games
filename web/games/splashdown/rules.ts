@@ -27,8 +27,8 @@ export const CROWDS: G.Crowds = { few: 8, normal: 18, lots: 24 };
 
 /** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
 export const QUIET = 0.3;
-/** How far off robots notice anyone until then, as a share of how far they do after. */
-export const CALM = 0.35;
+/** How far off robots notice anyone while people are still coming down and looking about, as a share of how far they do from half way through the match on. It grows from one to the other, so that the first minutes are for finding things and the last for fighting. */
+export const CALM = 0.35, EARLY = 0.2, BOLD = 0.55;
 /** How near a find is picked up, in metres. */
 export const REACH = 1.4;
 /** How far off a radar finds people for the map, in metres. */
@@ -41,6 +41,6 @@ export const HURRY = 8;
 export const INFO: GameInfo = {
   id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
-  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, spring boots and a radar. Keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
+  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, spring boots and a radar. Some places are known for what lies there, and supply drops with golden guns come down where everyone can see. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

@@ -9,7 +9,8 @@ import type { Control, Vec } from '../paintball/protocol.ts';
 import type { World } from '../paintball/world.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Light } from '../../kit/three/boxes.ts';
-import type { Kind } from './gear.ts';
+import type { Ring } from '../paintball/ring.ts';
+import type { Find, Kind } from './gear.ts';
 import type { Jumper } from './jumper.ts';
 import type { Own, View } from './protocol.ts';
 
@@ -24,7 +25,10 @@ export type Host = {
   rnd(): number;
   find(id: number): Player | undefined;
   /** Whether the ring leaves a spot alone for that many seconds more. */ inside(x: number, z: number, seconds: number): boolean;
-  /** Leaves something lying there. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): void;
+  /** The ring closing in, for the circles it stops at. */ readonly ring: Ring;
+  /** What people and parts have left lying about, though not what the island was dealt. */ readonly lying: readonly Find[];
+  /** Leaves something lying there, and gives its Find's id. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): number;
+  /** Whether they have a use for it: a gun they have room for, say. */ wants(p: Player, f: Find): boolean;
   /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
 };
@@ -34,6 +38,7 @@ export type Part = {
   /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;
   /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
+  /** Somewhere of this part's worth a robot's while to go, once it has nothing nearer to do, or null. */ quest?(p: Player): Spot | null;
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;

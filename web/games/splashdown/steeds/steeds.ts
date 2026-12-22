@@ -58,8 +58,9 @@ type One = {
   /** Where it keeps robots from walking, while it stands there. */ kept?: { x: number; z: number; yaw: number; free(): void };
 };
 
-/** `only` is for trying some out: the only ones there are, whatever the luck of the match, each where it says or somewhere it lives. */
-export const steeds = (host: Host, only?: readonly (readonly [kind: Name, x?: number, z?: number])[]): Part & { all: readonly One[]; leave(p: Player): void } => {
+/** `only` is for trying them out: exactly these, facing north, whatever the luck of the match. They may be changed later, too. */
+export type Steeds = Part & { readonly all: readonly One[]; only(these: readonly (readonly [kind: Name, x: number, z: number])[]): void; leave(p: Player): void };
+export const steeds = (host: Host): Steeds => {
   const w = host.world, all: One[] = [], { rnd } = host;
   let ground: Land | null = null, hitch: Steed | null = null;
   const land = () => ground ??= landOf(w), span = (a: number, b: number) => a + rnd() * (b - a);
@@ -83,7 +84,6 @@ export const steeds = (host: Host, only?: readonly (readonly [kind: Name, x?: nu
     all.push({ at: standing(all.length, kind, x, y, z, yaw), coat: Math.floor(rnd() * SPEC[kind].coats), paint: [], rider: 0, awake: true, still: 0, trail: [], home, hitched, way: [], till: 0, until: host.ticks + seconds(span(2, 12)), sulks: 0, hates: 0, grudge: 0, balks: 0 });
   }
   function deal() {
-    if (only) { for (const [kind, x, z] of only) { const at = x !== undefined && z !== undefined ? { x, z } : LIVES[kind].homes.map(h => spot(kind, h)).find(Boolean); if (at) add(kind, at.x, at.z, 0, [at.x, at.z, STRAYS]); } return; }
     // Two at the rail in Dry Gulch, and the rest out to grass.
     const fx = -Math.sin(RAIL.yaw), fz = -Math.cos(RAIL.yaw), back = SPEC.horse.long + 0.55, stalls = [-0.95, 0.95].map(a => ({ x: RAIL.x - fx * back + fz * a, z: RAIL.z - fz * back - fx * a }));
     if (stalls.every(s => likes('horse', s.x, s.z))) {
@@ -298,6 +298,7 @@ export const steeds = (host: Host, only?: readonly (readonly [kind: Name, x?: nu
   deal();
   return {
     all,
+    only(these) { all.length = 0; hitch = null; for (const [kind, x, z] of these) add(kind, x, z, 0, [x, z, STRAYS]); },
     leave: off,
     /** G does what E does, as it is what gets people in and out of everything else. */
     press(p) {

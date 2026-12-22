@@ -37,6 +37,12 @@ export function log(k: Kit, a: At, b: At, d: number, c: string, solid = true, c2
   for (const i of [0, 1]) k.deco(l - i * 0.02, d * 0.9, d * 0.9, i ? c2 : c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - d * 0.45, (a[2] + b[2]) / 2, { rx: i * TAU / 8, ry: Math.asin(-dz / l), rz: Math.atan2(dy, dx) }).xFirst = true;
   if (solid) solidAlong(k, a, b, d);
 }
+/** Something round and wide lying from one point to another, such as a wheel: eight true sides, where a log has the edges of two squares. */
+export function drum(k: Kit, a: At, b: At, d: number, c: string, solid = false) {
+  const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(dx, dy, dz);
+  for (let i = 0; i < 4; i++) k.deco(l - i * 0.006, d, d * 0.414, c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - d / 2, (a[2] + b[2]) / 2, { rx: i * TAU / 8, ry: Math.asin(-dz / l), rz: Math.atan2(dy, dx) }).xFirst = true;
+  if (solid) solidAlong(k, a, b, d);
+}
 /** Something round standing: solid as a square, and drawn with another turned an eighth inside it. */
 export function round(k: Kit, x: number, y: number, z: number, h: number, d: number, c: string, c2 = c) { k.off(d * 0.92, h, d * 0.92, c, x, y, z); k.deco(d * 0.9, h - 0.02, d * 0.9, c2, x, y, z, { ry: TAU / 8 }); }
 
@@ -63,9 +69,11 @@ export function coral(k: Kit, x: number, y: number, z: number, s: number, seed: 
   else if (of === 3) { k.deco(s * 0.3, s * 0.5, s * 0.3, pale, x, y - 0.05, z); k.deco(s * 1.3, s * 0.14, s, c, x, y + s * 0.42, z, { ry: seed }); k.deco(s * 0.8, s * 0.12, s * 0.7, c, x + s * 0.2, y + s * 0.68, z, { ry: seed + 1 }); }
   else for (let i = 0; i < 6; i++) { const a = i * 1.05 + seed; k.deco(s * 0.15, s * (0.8 + 0.4 * hash(i, seed, 220)), s * 0.15, i % 3 ? c : pale, x + s * 0.2 * Math.cos(a), y - 0.05, z + s * 0.2 * Math.sin(a), { rx: 0.4 * Math.sin(a), rz: -0.4 * Math.cos(a) }); }
 }
-/** Sand drifted against something, in low steps with nothing to trip on. */
+/** Sand drifted against something: a low mound with eight sides and a flat top, and under it steps with nothing to trip on. */
 export function drift(k: Kit, x: number, z: number, w: number, d: number, h: number, seed: number) {
-  for (let i = 0, n = upTo(h / 0.4); i < n; i++) { const q = 1 - i / (n + 0.6); k.box(w * q, h * (i + 1) / n + 0.6, d * q, SAND[(i + seed) % 3], x + 0.3 * i * (hash(i, seed, 221) - 0.5), -0.6, z + 0.3 * i * (hash(i, seed, 222) - 0.5), { off: true }); }
+  const n = upTo(h / 0.4), rim = 0.5, c = SAND[0]; for (let i = 0; i < n; i++) { const t = h * (i + 1) / n - 0.06, q = 0.86 * (1 - rim * t / h); k.box(w * q, t + 0.6, d * q, c, x, -0.6, z, { off: true, hide: true }); }
+  for (let i = 0; i < 8; i++) { const a = (i + 0.3 + 0.4 * hash(seed, 1, 221)) * TAU / 8, u = Math.cos(a) * w / 2, v = Math.sin(a) * d / 2; beam(k, [x + u, -0.14, z + v], [x + u * rim, h - 0.16, z + v * rim], 0.7 * Math.hypot(Math.sin(a) * w / 2, Math.cos(a) * d / 2), 0.24, c); }
+  for (const e of both) k.deco(w * rim * 0.84, 0.3, d * rim * 0.84, SAND[2], x, h - 0.33 + e * 0.01, z, { ry: seed + e * 0.4 });
 }
 /** Crystals that give light, `s` high. */
 export function crystals(k: Kit, x: number, y: number, z: number, s: number, seed: number, c = '#7ff5e0', c2 = '#5fd0ff') {

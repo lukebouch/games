@@ -209,9 +209,3 @@ piece('Landmarks', 'ground', 'Fallen colossus', {}, k => {
   for (const [x, z, h] of [[-8.3, 1.6, 2.2], [-6.4, -2.6, 2.6], [2.7, 2.6, 1.6], [4.9, -2.2, 2.4], [8.6, 1.6, 1.4], [0.9, 3.6, 1.2]]) weed(k, x, 0, z, h, Math.round(x * 3 + 40)); for (const [x, z, s] of [[-7.8, 3.6, 0.9], [-1.9, 3.7, 0.8], [4.2, 3.2, 0.7], [8.4, -3, 1], [3.2, -3, 0.8], [-3.4, -3.6, 1.1]]) coral(k, x, 0, z, s, Math.round(x * 7 + 60)); coral(k, 0.1, 2.6, -1.6, 0.8, 8); coral(k, 3.5, 4.5, -0.3, 0.7, 5); for (let i = 0; i < 9; i++) { const x = -8 + 16 * hash(i, 1, 267), z = (i % 2 ? 3.3 : -3.8) + 0.9 * hash(i, 2, 267), w = 0.4 + 0.7 * hash(i, 3, 267); k.deco(w, w * 0.6, w, STONE[i % 4], x, -0.06, z, { ry: i, rx: 0.2 }); }
   k.mark('loot', 7.6, 1.2, 0.2); k.mark('loot', 2.9, 0, 1.9);
 });
-/** An old bomber. 24 m by 20. */
-piece('Landmarks', 'ground', 'Sunken bomber', {}, k => { k.off(3, 3, 20, '#7d8a78', 0, 0, 0); k.off(24, 0.6, 4, '#7d8a78', 0, 1.4, -2); k.mark('loot', 0, 0, 12); });
-/** A submarine with air still in it, and its hatch open. 32 m by 7. */
-piece('Landmarks', 'ground', 'Sunken submarine', {}, k => { k.off(32, 1, 6, '#4b5563', 0, 0, 0); k.mark('chest', 0, 1, 0, { is: 'wood' }); k.mark('loot', 8, 1, 0); });
-/** Domes of glass full of air, joined by tunnels, with a pool in the floor of the middle one to come up in and a sub beside it. 34 m by 28. */
-piece('Landmarks', 'ground', 'Sea lab', {}, k => { k.off(12, 0.4, 12, '#dfe6ec', 0, 1, 0); k.mark('craft', 14, 1.5, 0, { is: 'sub' }); k.mark('loot', 0, 1.4, 3); k.mark('loot', 0, 1.4, -3); });

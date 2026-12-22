@@ -34,6 +34,7 @@ import './caves.ts';
 import './marks.ts';
 import './sunken.ts';
 import './wrecks.ts';
+import './sea-lab.ts';
 import './reef.ts';
 import './moorings.ts';
 import './thrills.ts';

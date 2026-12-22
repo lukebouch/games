@@ -65,7 +65,8 @@ const PIECES = ['drowned-temple', 'drowned-ruins', 'fallen-colossus', 'sunken-ga
 for (const id of PIECES) test(`${id}: rooms of air have walls, and whatever is in it can be swum to`, () => {
   const w = sunk(id), all = explored(w), found = leaks(w);
   assert.equal(found.length, 0, `air meets water at ${found.slice(0, 6).join(' and ')}`);
-  for (const a of w.airs ?? []) { let any = false; for (let x = a.x0 + 0.5; x < a.x1; x += 0.5) for (let z = a.z0 + 0.5; z < a.z1; z += 0.5) any ||= all.near(x, a.y0 + 0.5, z); assert.ok(any, `no way into the air at ${a.x0}, ${a.z0}`); }
+  // The upper part of a room is over their heads, so only what has a floor under it.
+  for (const a of (w.airs ?? []).filter(a => !w.airs!.some(o => o.y0 < a.y0 && o.y1 >= a.y0 && o.x0 < a.x1 && o.x1 > a.x0 && o.z0 < a.z1 && o.z1 > a.z0))) { let any = false; for (let x = a.x0 + 0.5; x < a.x1; x += 0.5) for (let z = a.z0 + 0.5; z < a.z1; z += 0.5) any ||= all.near(x, a.y0 + 0.5, z); assert.ok(any, `no way into the air at ${a.x0}, ${a.z0}`); }
   for (const m of w.marks!) {
     if (m.kind === 'craft') continue;
     assert.ok(fits(w, m.x, m.y + 0.02, m.z), `no room for ${m.kind} at ${m.x}, ${m.y}, ${m.z}`);
@@ -84,4 +85,18 @@ test('the galleon: from the break to the cabin and out of it, up to the air, and
   const w = sunk('sunken-galleon');
   passes(w, [[0, 0.6, 0], [-3, 0.6, 0.3], [-4.1, 0.6, 1.25], [-7, 0.6, 1.25], [-7, 0.6, 0.4], [-11.55, 0.6, 0], [-11.55, 3.5, 0], [-18, 3.6, 0]]); passes(w, [[-11.4, 3.4, 2.3], [-9, 3.4, 2.3], [-9, 9, 2.3]]); passes(w, [[-8.25, 0.6, 0], [-8.25, 6, 0]]); passes(w, [[-4.8, 0.9, 6], [-4.8, 0.9, 1.6]]);
   passes(w, [[2, 0.5, 0.2], [3, 0.5, 0.75], [7.95, 1.1, 0.75], [7.95, 6, 0.75]]); climbsOut(w, [-15.1, 4, 1], [-12.6, 6, 0.6]);
+});
+test('the bomber: up through the bay and out by the canopy, the gunners\' windows or the nose', () => {
+  const w = sunk('sunken-bomber');
+  passes(w, [[0, 0.1, 9], [0, 0.1, 2.45], [0, 2.52, 2.45], [0, 2.52, 5.5], [0, 7.5, 5.5]]); passes(w, [[0, 2.52, 2.45], [0, 2.45, 0.2], [0, 2.45, -1.2], [0, 2.15, -1.2], [0, 2.15, -4.3], [0, 1.95, -5.1], [5, 1.95, -5.1]]); passes(w, [[0, 1.95, -5.1], [-5, 1.95, -5.1]]); passes(w, [[0, 2.55, 8.45], [-4, 2.55, 8.45]]);
+});
+test('the submarine: down the tower, through its flooded half and out of either hole, and up into the dry half', () => {
+  const w = sunk('sunken-submarine');
+  passes(w, [[4.1, 11, -0.9], [4.1, 8.4, -0.72], [4.1, 5.8, -0.42], [4.1, 3, -0.3], [4.6, 3, 0], [7.6, 3, 0], [9.2, 3, -0.6], [9.2, 0.7, -0.6], [9.2, 0.7, -8]]); passes(w, [[4.1, 3, -0.3], [0.95, 3, -0.3], [0.95, 3, 1.05], [0.95, 0.6, 1.05], [0.95, 0.6, 0.2], [6.3, 0.6, 0], [9.2, 0.6, 0]]); passes(w, [[0.95, 0.6, 0.2], [-6.45, 0.6, 0.2], [-6.45, 0.6, 8]]);
+  passes(w, [[-7, 3.05, 0], [-5, 3.05, 0]]); climbsOut(w, [-2.5, 0.6, 1], [-4.8, 2.9, 0.9]);
+});
+test('the lab: all of it can be swum under, both pools climbed out of, and every room walked to', () => {
+  const w = sunk('sea-lab');
+  passes(w, [[-20, 0.2, 0], [20, 0.2, 0]]); passes(w, [[0, 0.2, -18], [0, 0.2, 18]]); passes(w, [[0, 0.2, 0], [0, 4, 0]]); passes(w, [[9.7, 0.2, 0], [9.7, 3.6, 0]]); passes(w, [[-10.2, 3.1, 0], [-3, 3.1, 0]]); passes(w, [[0, 3.1, -9], [0, 3.1, -3]]); passes(w, [[0, 3.1, 3], [0, 3.1, 9.5]]); passes(w, [[3, 3.1, 0], [7.4, 3.1, 0]]);
+  climbsOut(w, [0, 0.6, 0], [-3.4, 3, 0]); climbsOut(w, [9.6, 0.6, 0], [7.4, 3, 0]);
 });

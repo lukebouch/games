@@ -93,10 +93,13 @@ function round(w: World, q: Steed, from: Readonly<Steed>, rate: number, hold: nu
 }
 /** Whether it goes backward now, as it had no room to come about, until it faces the way it is asked to or has nothing behind it but a wall. */
 const backs = (q: Steed, from: Readonly<Steed>, go: number, v: number, off: number) => !!(from.on & BACKS) && go > 0 && v < 1.2 && off > COMES_ABOUT && q.jam < 50;
+/** How fast it turns to get past something round, in radians a second. */
+const VEERS = 2;
 /** Takes it along as far as there is room, and slides it along what is in the way. */
 function along(w: World, q: Steed, fits: Fits, herd: Herd | undefined, craft: Near | undefined) {
   const far = Math.max(Math.abs(q.vx), Math.abs(q.vz)) * TICK, n = Math.ceil(far / BIT), { mass } = SPEC[q.kind];
   if (far < 1e-6) return;
+  const fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), on = q.vx * fx + q.vz * fz > 0;
   let ix = q.vx * TICK / n, iz = q.vz * TICK / n;
   const ok = (x: number, z: number) => against(w, q.kind, x, q.y, z, q.yaw, herd, craft) <= Math.max(was - 0.0001, 0.005) && fits(x, q.y, z, q.yaw);
   let was = 0;
@@ -105,6 +108,8 @@ function along(w: World, q: Steed, fits: Fits, herd: Herd | undefined, craft: Ne
     if (ok(q.x + ix, q.z + iz)) { q.x += ix; q.z += iz; continue; }
     bumped = true;
     if (against(w, q.kind, q.x + ix, q.y, q.z + iz, q.yaw, herd, craft) > 0.005) {
+      // It turns its head to whichever side gets it past.
+      if (met.round && on) q.turn += ((met.z * -fx + met.x * fz < 0 ? -VEERS : VEERS) - q.turn) * 0.5;
       const into = (q.vx - met.vx) * met.x + (q.vz - met.vz) * met.z;
       // The heavier it is beside what it has met, the less that takes off it.
       const keeps = met.mass === Infinity ? 0 : clamp(mass / (mass + met.mass) - 0.15, 0, 0.7);

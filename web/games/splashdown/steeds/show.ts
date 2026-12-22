@@ -12,7 +12,7 @@ import type { Sound } from '../../paintball/sounds.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
 import { under, waterAt } from '../fleet/solid.ts';
 import { glimpse } from '../guide/glimpse.ts';
-import { meant, type Show, type Spot } from '../parts.ts';
+import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { nowAndThen, strideOf } from '../wildlife/bones.ts';
 import { DESERT, GRASS, ROCK, SAND, SNOW, WOODS, cellAt, landOf } from '../wildlife/land.ts';
@@ -22,7 +22,7 @@ import { AFLOAT, ALOFT, BALKS, GRAZES, TUCKED, UNDER, WILD } from './move.ts';
 import { HEN, PINTO, RUSSET } from './pages.ts';
 import { seated } from './rider.ts';
 import * as S from './sounds.ts';
-import { besideOf, within } from './step.ts';
+import { within } from './step.ts';
 import { EACH, stopped } from './told.ts';
 
 /** How far off they are drawn at all, in metres, and within what they are drawn in full and in part. */
@@ -59,6 +59,8 @@ export const showSteeds: Show = stage => {
   const boxes = new Boxes(1500, lit(new MeshLambertMaterial())), hitch = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: 0, has: false };
   boxes.mesh.receiveShadow = true; field.adopt(boxes);
   let v: View | null = null, time = 0, turned = 0, mode = 0, chat = 3, step = 0;
+  /** Which one G would get you on, or -1. */
+  let given = -1;
   /** Which is yours, since when, and where your eye last was in the saddle and out of it. */
   let ride = -1, since = -99, calm = 0, high = 0, back = 0;
   const last: Spot = { x: 0, y: 0, z: 0 }, foot: Spot = { x: 0, y: 0, z: 0 }, eye: Spot = { x: 0, y: 0, z: 0 }, swings = new Map<number, Swing>(), were = new Map<number, Spot>();
@@ -262,12 +264,12 @@ export const showSteeds: Show = stage => {
     swung(b.rider, b.at, b);
   }
   const rides = () => { const m = me(); return m?.mount ? all[m.mount.id] ?? null : null; };
-  /** The one they would get on now, as the server will have it. */
-  const offered = () => { const m = me(), id = m && !m.mount ? within(m, m.herd) : -1; return id < 0 ? null : all[id] ?? null; };
+  /** The one they would get on now, by the server's word, as it knows of everything else that G could be for. */
+  const offered = () => { const m = me(); return m && !m.mount && within(m, m.herd) >= 0 ? all[given] ?? null : null; };
 
   return {
-    view(next) {
-      v = next; mode = next.mode;
+    view(next, own) {
+      v = next; mode = next.mode; given = own.steed ?? -1;
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push({ tick: next.tick, f: next.steeds });
       if (hist.length > 40) hist.shift();
       for (let i = 0; i < all.length; i++) if (next.steedCoats[i]) all[i].coat = next.steedCoats[i];
@@ -360,8 +362,6 @@ export const showSteeds: Show = stage => {
         tortoise: ['Its shell stops paint'], moose: ['It swims as fast as it runs'], dolphin: [`${jump} to leap`, `${forDevice({ keys: 'C', pad: 'B', touch: 'Crouch' })} to dive`],
       }[b.kind], `${forDevice({ keys: 'G', pad: 'Left', touch: 'Take' })} to get off`].filter(Boolean).join(' · ');
     },
-    yields: true,
-    means() { const m = me(), q = offered(); return m?.mount ? 0 : m && q ? meant(m, field.cam.rotation.y, q.x, q.z, besideOf(KINDS.indexOf(q.kind), q.x, q.z, q.yaw, m.x, m.z)) : null; },
     /** Only those nobody is on, and only near by. */
     pins() { const m = me(); return !m || m.aboard ? [] : all.filter(b => !b.rider && b.id !== ride && Math.hypot(b.x - m.x, b.z - m.z) < 100).map(b => ({ x: b.x, z: b.z, c: PIN[b.kind], kind: 'spot' as const })); },
     blocks(...way) { poses.length = 0; for (const b of all) poses.push([b, KINDS.indexOf(b.kind), b.rider > 0]); if (hitch.has) poses.push([hitch as unknown as Beast, KINDS.length, false]); return stopped(poses, ...way); },

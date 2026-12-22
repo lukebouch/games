@@ -77,7 +77,7 @@ test('between a horse and a cart, or with a gun at their feet, the button goes t
   const guns = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false));
   for (const [yaw, rides] of [[east, true], [-east, false]] as const) {
     s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns.slice(0, SLOTS); (s.m as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);
-    s.go(0.1); s.tap(1, K.DROP, { yaw: -yaw }); assert.equal(!!s.body().mount, rides); assert.equal(P.bagOf(p.weapon).some(h => h.gun === G.RPG), !rides);
+    s.go(0.1, { 1: { yaw: -yaw } }); assert.equal(s.m.viewFor(1).steed, rides ? 0 : undefined, 'which is what they are told'); s.tap(1, K.DROP, { yaw: -yaw }); assert.equal(!!s.body().mount, rides); assert.equal(P.bagOf(p.weapon).some(h => h.gun === G.RPG), !rides);
   }
 });
 test('they shoot from the saddle and never hit what they ride, and are splatted in it, which lets it go', () => {

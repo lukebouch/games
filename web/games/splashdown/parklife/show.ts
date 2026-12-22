@@ -9,7 +9,7 @@ import type { Pin } from '../../paintball/minimap.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { KINDS, isGold } from '../gear.ts';
 import { LOOT } from '../places.ts';
-import { meant, type Show, type Spot } from '../parts.ts';
+import type { Show, Spot } from '../parts.ts';
 import { DOWNWIND } from '../skies/today.ts';
 import type { Own, View } from '../protocol.ts';
 import { CATCHES, GRAND, boast, name, sizeOf, weigh } from './fish.ts';
@@ -171,14 +171,6 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       if (field.inView(k.x, k.y - 1, k.z, 4)) M.kite(r.reset().move(k.x, k.y, k.z).ry(Math.atan2(k.x - s.x, k.z - s.z)).rx(-0.5).rz(still() ? 0 : Math.sin(t * 0.9 + n) * 0.22).scale(2), n, t, 1);
     }
   }
-  /** Which of them is near enough to use, or -1. */
-  function handy(): number {
-    const m = me(), all = stands();
-    if (!v || !m || !m.ground || m.swim || m.drive || m.seat || m.mount || m.rail) return -1;
-    let best = -1, close = Infinity;
-    for (const n of v.park) { const s = all[n]; if (!s) continue; const d = Math.hypot(s.x - m.x, s.z - m.z); if (d < close && d < S.REACH[s.kind] && Math.abs(s.y - m.y) < 1.3) { best = n; close = d; } }
-    return best;
-  }
   return {
     view(next, o) {
       v = next; own = o;
@@ -292,7 +284,6 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       return out;
     },
     pins: () => charts.filter(c => v?.loot[c.i]).map(({ x, z }): Pin => ({ x, z, c: '#ffc21a', kind: 'spot', name: 'Rare find' })),
-    means() { if (mine()) return 0; const m = me(), s = stands()[handy()]; return m && s ? meant(m, field.cam.rotation.y, s.x, s.z) : null; },
     ask() {
       const m = me(), u = mine();
       if (!v || !m) return null;
@@ -307,7 +298,11 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
         if (u.what === S.FLY) return 'Your kite shows whoever is about on your side’s map';
         return null;
       }
-      const best = handy(), s = stands()[best];
+      if (!m.ground || m.swim || m.drive || m.seat || m.mount || m.rail) return null;
+      const all = stands();
+      let best = -1, close = Infinity;
+      for (const n of v.park) { const s = all[n]; if (!s) continue; const d = Math.hypot(s.x - m.x, s.z - m.z); if (d < close && d < S.REACH[s.kind] && Math.abs(s.y - m.y) < 1.3) { best = n; close = d; } }
+      const s = all[best];
       if (!s) return null;
       if (S.ALONE.includes(s.kind) && by(best) || s.float && !lying(s)) return null;
       if (s.kind === 'stall') { if (of(v.jugs, JUG, best) === 0) return 'The jug is empty'; if (own.zip) return null; }

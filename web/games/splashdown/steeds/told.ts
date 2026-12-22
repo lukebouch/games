@@ -14,6 +14,8 @@ export type Told = {
   /** The paint on each: whose, and where on it, as wildlife/bones.ts coat has it. */
   steedCoats: number[][];
 };
+/** `steed` is which one G would get you on just now, if it would. */
+export type ToldOne = { steed?: number };
 type Stands = Omit<Pose, 'roll'> & { /** The bits of Steed.on. */ on: number };
 const HITCH = [[-RAIL.long, 0, -0.1, RAIL.long, RAIL.high, 0.1]] as const;
 /** Whether a point is over one, where only whoever rides it can be, so that what they fire doesn't stop on their own side of it. */

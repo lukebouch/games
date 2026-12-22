@@ -3,7 +3,7 @@ import { isRobot } from '../../../kit/robots.ts';
 import { ticks } from '../../paintball/rules.ts';
 import * as K from '../../paintball/protocol.ts';
 import { GUN_OF, KINDS } from '../gear.ts';
-import { jumper, meant, type Host, type Part } from '../parts.ts';
+import { jumper, type Host, type Part } from '../parts.ts';
 import { hoard, isAt, isGilded, isUnder, marksOf, sink, spotsFor } from './hoard.ts';
 import type { Player } from '../../paintball/match.ts';
 import type { Kind } from '../gear.ts';
@@ -43,11 +43,7 @@ export const chests = (host: Host, day: Day): Part => {
   const busy = (p: Player) => { const b = jumper(p); return !p.alive || !!(b.aboard || b.air || b.drive || b.seat || b.rail); };
   return {
     press: p => !busy(p) && all.some((c, i) => !open[i] && isAt(world, c, p.body, GRASP) && lift(i, p)),
-    means(p) {
-      let best: number | null = null;
-      if (!busy(p)) for (let i = 0; i < all.length; i++) if (!open[i] && (!isGilded(all[i]) || jumper(p).key) && isAt(world, all[i], p.body, GRASP)) best = Math.min(best ?? Infinity, meant(p.body, p.yaw, all[i].x, all[i].z));
-      return best;
-    },
+    reach: p => (!busy(p) && all.find((c, i) => !open[i] && (!isGilded(c) || jumper(p).key) && isAt(world, c, p.body, GRASP))) || null,
     tick() {
       for (const h of hops) if (host.ticks >= h.at) for (const { kind, to } of h.things) host.lay(kind, [to.x, to.y, to.z]);
       if (hops.some(h => host.ticks >= h.at)) hops = hops.filter(h => host.ticks < h.at);

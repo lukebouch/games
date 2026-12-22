@@ -14,18 +14,19 @@ import { canJump, heightOver, over } from './drop.ts';
 import { showArms } from './arms/show.ts';
 import { showChests } from './chests/show.ts';
 import { showFleet } from './fleet/show.ts';
-import { showSteeds } from './steeds/show.ts';
+import { showFolk } from './folk/show.ts';
 import { showGadgets } from './gadgets/show.ts';
 import { showHorizon } from './horizon/show.ts';
 import { showLife } from './sea/life.ts';
 import { showGuide } from './guide/show.ts';
 import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
+import { showSteeds } from './steeds/show.ts';
 import { showSwimmers } from './sea/show.ts';
 import { showWildlife } from './wildlife/show.ts';
 import { showWave } from './wave/show.ts';
 import { showToys } from './toys/show.ts';
-import { meant, type Mine, type Shown, type Stage } from './parts.ts';
+import type { Mine, Shown, Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
 import { GUN_OF, KINDS, NAMES, ODD_GUNS, SLOTS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
 import { around } from './hold.ts';
@@ -77,7 +78,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showSteeds, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
+const shows = (air: Air) => [showRadio(air), showFolk, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -231,17 +232,14 @@ export const ride: Extra['open'] = given => {
         if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to nose up and land softly`;
         return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W noses down · S noses up', pad: 'Left stick steers · Push to nose down · Pull to nose up', touch: 'Drag on the left to steer · Up noses down · Down noses up' }) : null;
       }
-      const bag = bagOf(m), had = held(), look = field.cam.rotation.y;
-      let swap: string | null = null, lies = Infinity, close = Infinity, likely: Shown | null = null;
-      each((kind, x, y, z) => {
+      let here = first(p => p.ask?.());
+      if (here) return here;
+      const bag = bagOf(m), had = held();
+      if (!m.mount) each((kind, x, y, z) => {
         if (Math.abs(x - m.x) > REACH || Math.abs(z - m.z) > REACH || Math.abs(y - m.y) > 1.3) return;
         const gun = GUN_OF[kind], mine = gun !== undefined ? bag.length >= SLOTS && !bag.some(h => h.gun === gun) ? NAMES[kindOf(m)] : null : isPocketed(kind) && had && had.name !== NAMES[kind] ? had.name : null;
-        const d = mine ? meant(m, look, x, z) : Infinity;
-        if (d < lies) { lies = d; swap = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${mine} for the ${NAMES[kind]}`; }
+        if (mine) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${mine} for the ${NAMES[kind]}`;
       });
-      // What G would do is what is said, as match.ts decides it.
-      for (const p of parts) { const d = p.means?.() ?? null; if (d !== null && d < close) { close = d; likely = p; } }
-      const here = (likely?.yields && lies < close ? swap : likely?.ask?.()) ?? first(p => p.ask?.()) ?? swap;
       if (here || inAll(m)) return here;
       return bag.some(inAll) ? forDevice({ keys: 'Out of paint: press Q for another gun', pad: 'Out of paint: press LB for another gun', touch: 'Out of paint: tap another gun' }) : 'Out of paint: find a paint tin or another gun';
     },

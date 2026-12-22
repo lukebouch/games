@@ -4,7 +4,7 @@ import type { World } from '../../paintball/world.ts';
 import { SPEC as CRAFTS } from '../fleet/craft.ts';
 import { CRAFT, type Drive } from '../fleet/drive.ts';
 import { EACH_NEAR, meet, under, type Near } from '../fleet/solid.ts';
-import { fieldOf } from '../toys/toy.ts';
+import { fieldOf, strewn } from '../toys/toy.ts';
 import { KINDS, RAIL, SPEC, type Name } from './kinds.ts';
 
 /** How much higher than what it stands on something may be and still be stepped up onto. */
@@ -75,12 +75,12 @@ export function clear(w: World, kind: Name, x: number, y: number, z: number, yaw
 
 const n = { x: 0, z: 0 };
 /** What it would be into worst, there: which way out, and how fast that goes. */
-export const met = { x: 0, z: 0, vx: 0, vz: 0, /** How heavy that is, or Infinity for what never moves. */ mass: 0 };
-/** How far it would be into the worst of what stands about it there: other steeds, craft, toys. 0 is clear. */
+export const met = { x: 0, z: 0, vx: 0, vz: 0, /** How heavy that is, or Infinity for what never moves. */ mass: 0, /** Something small and round, that it can go round. */ round: false };
+/** How far it would be into the worst of what stands about it there: other steeds, craft, toys, tents. 0 is clear. */
 export function against(w: World, kind: Name, x: number, y: number, z: number, yaw: number, herd: Herd | undefined, craft: Near | undefined): number {
   const s = SPEC[kind], low = y + (kind === 'dolphin' ? -0.3 : 0), high = low + s.high;
   let worst = 0;
-  const seen = (deep: number, ox: number, oz: number, vx: number, vz: number, mass: number) => { if (deep > worst) { worst = deep; met.x = ox; met.z = oz; met.vx = vx; met.vz = vz; met.mass = mass; } };
+  const seen = (deep: number, ox: number, oz: number, vx: number, vz: number, mass: number, round = false) => { if (deep > worst) { worst = deep; met.x = ox; met.z = oz; met.vx = vx; met.vz = vz; met.mass = mass; met.round = round; } };
   if (herd) for (let i = 0; i < herd.length; i += HERD) {
     const k = herd[i + 1], o = shapeOf(k), by = herd[i + 3] + lowOf(k), far = s.long + s.wide + o.long + o.wide;
     if (Math.abs(herd[i + 2] - x) > far || Math.abs(herd[i + 4] - z) > far || low >= by + o.high || high <= by) continue;
@@ -93,15 +93,18 @@ export function against(w: World, kind: Name, x: number, y: number, z: number, y
     const deep = meet(x, z, yaw, s.wide, s.long, craft[i + 1], craft[i + 3], craft[i + 4], o.wide, o.long, n);
     if (deep) seen(deep, n.x, n.z, craft[i + 5], craft[i + 6], o.mass * 4);
   }
-  const field = fieldOf(w), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  if (field) for (const a of s.posts) {
-    const px = x + fx * a, pz = z + fz * a, near = field.near(px, pz);
-    if (near) for (const t of near) for (const [tx, tz, r, tall] of t.rounds) {
+  // Toys, and whatever else somebody has set out for the match, are all as good as round.
+  const field = fieldOf(w), about = strewn(w), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  for (const a of s.posts) {
+    const px = x + fx * a, pz = z + fz * a;
+    const round = (tx: number, tz: number, r: number, foot: number, top: number) => {
       const dx = px - tx, dz = pz - tz, reach = r + s.post, d2 = dx * dx + dz * dz;
-      if (d2 >= reach * reach || y + STEP >= t.y + tall || high <= t.y) continue;
+      if (d2 >= reach * reach || y + STEP >= top || high <= foot) return;
       const d = Math.sqrt(d2) || 0.01;
-      seen(reach - d, dx / d, dz / d, 0, 0, Infinity);
-    }
+      seen(reach - d, dx / d, dz / d, 0, 0, Infinity, true);
+    };
+    for (const t of field?.near(px, pz) ?? []) for (const [tx, tz, r, tall] of t.rounds) round(tx, tz, r, t.y, t.y + tall);
+    for (const o of about) if (Math.abs(o.x - px) < 2.5 && Math.abs(o.z - pz) < 2.5) round(o.x, o.z, o.r, o.y0, o.y1);
   }
   return worst;
 }

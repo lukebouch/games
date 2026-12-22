@@ -4,6 +4,7 @@ import * as K from '../../paintball/protocol.ts';
 import { groundAt, indexWorld, type Box, type World } from '../../paintball/world.ts';
 import { island } from '../island.ts';
 import { waterAt } from '../fleet/solid.ts';
+import { strew } from '../toys/toy.ts';
 import { TALL, clear, room } from './ground.ts';
 import { KINDS, SPEC, type Name } from './kinds.ts';
 import { AFLOAT, ALOFT, BALKS, TUCKED, UNDER, moveOn, standing, type Steed } from './move.ts';
@@ -96,6 +97,13 @@ test('a horse at a gallop takes a fence by itself, one at a walk stops at it, an
   // Nor is it caught there for good, however long they push.
   const walks = run(rail(5.2), at('horse', 0, 3), 0.8, { fwd: 0.2 }); assert.ok(walks.z > FIELD[1], 'it stops');
   const wall = run(rail(8), at('horse', 0, 25), 3, { fwd: 1 }); assert.ok(wall.z > FIELD[1] + 0.5 && Math.abs(wall.x - FIELD[0]) < 3, `${wall.z - FIELD[1]}`);
+});
+test('it goes round a tent that somebody has pitched for the match, and never through it', () => {
+  const w = field(), tent = { x: FIELD[0] + 0.4, z: FIELD[1] - 20, r: 0.8, y0: 4, y1: 6 }; strew(w, [tent]);
+  for (const kind of LEGS) {
+    let near = 9; const end = run(w, at(kind), kind === 'tortoise' ? 40 : 12, { fwd: 1 }, q => { for (const a of SPEC[kind].posts) near = Math.min(near, Math.hypot(q.x - Math.sin(q.yaw) * a - tent.x, q.z - Math.cos(q.yaw) * a - tent.z)); });
+    assert.ok(near > tent.r + SPEC[kind].post - 0.15, `${kind} ${near}`); assert.ok(near < 3 && end.z < tent.z - 3, `${kind} ${near} ${end.z - tent.z}`);
+  }
 });
 test('a jump goes up and lands, and holding Jump is one jump', () => {
   for (const kind of LEGS) {

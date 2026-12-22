@@ -8,7 +8,7 @@ import * as P from '../../paintball/physics.ts';
 import { block } from '../../paintball/nav.ts';
 import { AFLOAT, cast, segment, type World } from '../../paintball/world.ts';
 import { opening } from '../canopy.ts';
-import { jumper, meant, type Host, type Part } from '../parts.ts';
+import { jumper, type Host, type Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
@@ -28,10 +28,10 @@ const CHUTE = 9;
 const HAIL = 22, WAIT = 25, LEFT = 60;
 /** How near the middle of a robot may come to the side of one that stands there, in metres: a little over half its own width. */
 const ROUND = 0.36;
-/** Every craft of the match being played in a world, and a way to push one along, for whatever else goes about in it. */
-export const craftOf = new WeakMap<World, { all(): readonly Drive[]; push(id: number, vx: number, vz: number): void }>();
 type One = { at: Drive; /** Where it keeps robots from walking, while it stands there. */ kept?: { x: number; z: number; yaw: number; free(): void }; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number; /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean };
 
+/** Every craft of the match being played in a world, and a way to push one along, for whatever else goes about in it. */
+export const craftOf = new WeakMap<World, { all(): readonly Drive[]; push(id: number, vx: number, vz: number): void }>();
 export const fleet = (host: Host): Part => {
   const w = host.world, all: One[] = [];
   for (const m of w.marks ?? []) if (m.kind === 'craft' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
@@ -50,7 +50,7 @@ export const fleet = (host: Host): Part => {
     if (n) b.seat = { id: c.at.id, n }; else { b.drive = c.at; wake(c); }
     sit(b, c.at, n);
   }
-  /** The nearest with a place for them. */
+  /** The nearest they could get into from there. */
   function handy(p: Player): One | null {
     const b = jumper(p);
     if (b.rail || b.mount) return null;
@@ -149,11 +149,10 @@ export const fleet = (host: Host): Part => {
     put(b, { ...q, ...moved(q, share - 1), vx: vbx, vz: vbz, turn: q.turn + spin * (1 - share) });
   }
 
-  craftOf.set(w, { all: () => all.map(c => c.at), push(id, vx, vz) { const c = all[id]; if (SPEC[c.at.kind].seats.length && !c.moored) put(c, { ...c.at, vx, vz }); } });
   const drives = chauffeur(host, () => all.length, id => { const at = besides(all[id], 0, true); return at && { x: at.x, y: at.y, z: at.z }; }, id => { const c = all[id]; return c && !c.seats.some(Boolean) && Math.hypot(c.at.vx, c.at.vz) < 0.5 ? c.at : null; }, getOut);
 
+  craftOf.set(w, { all: () => all.map(c => c.at), push(id, vx, vz) { const c = all[id]; if (SPEC[c.at.kind].seats.length && !c.moored) put(c, { ...c.at, vx, vz }); } });
   return {
-    means(p) { if (seatOf(p)) return 0; const b = p.body, c = handy(p)?.at; return c ? meant(b, p.yaw, c.x, c.z, besideOf(c, b.x, b.z)) : null; },
     press(p) {
       const at = seatOf(p);
       if (!at) return getIn(p);
@@ -161,6 +160,13 @@ export const fleet = (host: Host): Part => {
       // With nobody at the wheel, a passenger takes it first.
       if (n && !c.seats[0]) { c.seats[n] = 0; take(p, c, 0); } else getOut(p);
       return true;
+    },
+    reach(p) {
+      const { x, y, z } = p.body, c = seatOf(p) ? null : handy(p)?.at;
+      if (!c) return seatOf(p) ? p.body : null;
+      // The nearest side of it, more or less, as some of them are long.
+      const k = besideOf(c, x, z) / (Math.hypot(c.x - x, c.z - z) || 1);
+      return { x: x + (c.x - x) * k, y, z: z + (c.z - z) * k };
     },
     out(p) { drives.out(p); let_go(p); },
     heed: drives.heed,

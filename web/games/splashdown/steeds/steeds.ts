@@ -9,7 +9,7 @@ import * as P from '../../paintball/physics.ts';
 import { AFLOAT as FLOATS, cast, segment } from '../../paintball/world.ts';
 import { craftOf } from '../fleet/fleet.ts';
 import { meet, waterAt } from '../fleet/solid.ts';
-import { jumper, meant, type Host, type Part } from '../parts.ts';
+import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import { beside } from '../wildlife/haunts.ts';
 import { DESERT, GRASS, SAND, WOODS, can, cellAt, floorAt, landOf, route, walks, type Land, type Needs } from '../wildlife/land.ts';
 import { spouting } from '../rides/lines.ts';
@@ -18,9 +18,9 @@ import { KINDS, LIVES, RAIL, SPEC, type Home, type Name } from './kinds.ts';
 import { AFLOAT, ALOFT, BALKS, GRAZES, SLEEPS, UNDER, moveOn, standing, type Steed } from './move.ts';
 import { riders } from './riders.ts';
 import { REACH, besideOf, free, sit, within } from './step.ts';
-import { met, stopped, type Told } from './told.ts';
+import { met, stopped, type Told, type ToldOne } from './told.ts';
 
-export type { Told };
+export type { Told, ToldOne };
 
 /** How far off others are told of to whoever rides, and to whoever is on foot. */
 const FAR = 14, CLOSE = 6;
@@ -72,7 +72,7 @@ export const steeds = (host: Host): Steeds => {
     let best: { x: number; z: number } | null = null, most = 3;
     for (let i = 0; i < tries; i++) {
       const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * r, p = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d };
-      if (!likes(kind, p.x, p.z) || all.some(o => Math.hypot(o.at.x - p.x, o.at.z - p.z) < 5)) continue;
+      if (!likes(kind, p.x, p.z) || all.some(o => Math.hypot(o.at.x - p.x, o.at.z - p.z) < 5) || against(w, kind, p.x, floorAt(land(), p.x, p.z), p.z, a, undefined, undefined)) continue;
       let good = 0;
       for (let j = 0; j < 8; j++) if (likes(kind, p.x + Math.cos(j * 0.785) * 4, p.z + Math.sin(j * 0.785) * 4)) good++;
       if (good > most) { most = good; best = p; }
@@ -295,6 +295,21 @@ export const steeds = (host: Host): Steeds => {
     if (r && fright === 'dash' && rnd() < THROWS) thrown(r, s);
   }
 
+  /** The nearest side of the one they could get on, more or less, as they are long. */
+  function near(p: Player): Spot | null {
+    const b = jumper(p), q = all[within(b, b.herd)]?.at;
+    if (!q) return null;
+    const k = besideOf(KINDS.indexOf(q.kind), q.x, q.z, q.yaw, b.x, b.z) / (Math.hypot(q.x - b.x, q.z - b.z) || 1);
+    return { x: b.x + (q.x - b.x) * k, y: b.y, z: b.z + (q.z - b.z) * k };
+  }
+  /** Which of them G is for, for somebody there, by its id, unless it is more plainly for something else, or -1. */
+  function handy(p: Player): number {
+    const at = near(p), b = jumper(p);
+    if (!at) return -1;
+    const least = plainly(p, at) - 1e-6;
+    return host.reached(p).some(o => plainly(p, o) < least) ? -1 : within(b, b.herd);
+  }
+
   deal();
   return {
     all,
@@ -303,13 +318,13 @@ export const steeds = (host: Host): Steeds => {
     press(p) {
       const b = jumper(p);
       if (b.mount) { off(p); return true; }
-      const id = within(b, b.herd);
+      const id = handy(p);
       if (id < 0) return false;
       // Whether it will have them or not, that was what they asked.
       getOn(p, id); return true;
     },
-    yields: true,
-    means(p) { const b = jumper(p), q = b.mount ? undefined : all[within(b, b.herd)]?.at; return b.mount ? 0 : q ? meant(b, p.yaw, q.x, q.z, besideOf(KINDS.indexOf(q.kind), q.x, q.z, q.yaw, b.x, b.z)) : null; },
+    reach: p => (jumper(p).mount ? p.body : near(p)),
+    own(id) { const p = host.find(id), n = p?.alive && !isRobot(id) ? handy(p) : -1; return n < 0 ? {} : { steed: n }; },
     out(p) { saddled.out(p); const s = mine(p); if (s) { s.at = jumper(p).mount!; loose(s); } delete jumper(p).mount; },
     heed: saddled.heed,
     steps: saddled.steps,

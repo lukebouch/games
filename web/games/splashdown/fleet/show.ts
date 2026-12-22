@@ -8,7 +8,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Hang } from '../../paintball/arena.ts';
 import { lit } from '../../paintball/shading.ts';
 import { cast, groundAt } from '../../paintball/world.ts';
-import { meant, type Show, type Spot } from '../parts.ts';
+import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { SPEC, WHEELS, isBoat } from './craft.ts';
 import { AGROUND, ALOFT, BOOST, CRAFT, HORN, SKID, type Craft } from './drive.ts';
@@ -181,7 +181,7 @@ export const showFleet: Show = stage => {
   }
   const nearest = (): Ship | null => {
     const m = me();
-    if (!m || m.rail || m.swim?.under && !ships.some(s => s.kind === 'sub')) return null;
+    if (!m || m.rail || m.mount || m.swim?.under && !ships.some(s => s.kind === 'sub')) return null;
     let best: Ship | null = null, near = REACH;
     for (const s of ships) { if (!levelWith(s, m.y) || !s.seats.slice(0, SPEC[s.kind].seats.length).includes(0)) continue; const d = besideOf(s, m.x, m.z); if (d < near) { near = d; best = s; } }
     return best;
@@ -284,7 +284,6 @@ export const showFleet: Show = stage => {
       if (SPEC[s.kind].boost > 1) return `${forDevice({ keys: 'Hold Space', pad: 'Hold A', touch: 'Hold Jump' })} for a boost · ${off}`;
       return forDevice({ keys: `E for the horn · ${off}`, pad: `RB for the horn · ${off}`, touch: 'Tap Take to get out' });
     },
-    means() { if (mine()) return 0; const m = me(), s = nearest(); return m && s ? meant(m, field.cam.rotation.y, s.x, s.z, besideOf(s, m.x, m.z)) : null; },
     gadget: () => { const own = mine(); return own && !own[1] ? 'Horn' : null; },
     idle: () => { const own = mine(); return !!own && !own[1]; },
     meters() { const d = me()?.drive; return !d ? [] : d.kind === 'balloon' ? [{ label: 'Heat', n: d.fuel, c: '#ff8a1f' }] : SPEC[d.kind].boost > 1 && d.fuel < 0.995 ? [{ label: 'Boost', n: d.fuel, c: '#ffd23f', low: d.fuel < 0.1 }] : []; },

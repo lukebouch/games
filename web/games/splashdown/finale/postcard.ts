@@ -33,7 +33,7 @@ function postmark(g: CanvasRenderingContext2D, x: number, y: number, about: stri
   g.save(); g.translate(x, y); g.rotate(-0.12); g.strokeStyle = g.fillStyle = '#2d3142b0'; g.lineWidth = 3.5;
   for (const r of [66, 44]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 14px Manrope, sans-serif';
-  const round = 'SPLASHDOWN ISLAND';
+  const round = 'PAINTBALL ISLAND';
   [...round].forEach((c, i) => { g.save(); g.rotate((i - (round.length - 1) / 2) * 0.2); g.fillText(c, 0, -55); g.restore(); });
   g.fillText(date, 0, about ? -8 : 0, 80); if (about) { g.font = '700 12px Manrope, sans-serif'; g.fillText(about, 0, 11, 82); }
   for (let j = 0; j < 5; j++) { g.beginPath(); for (let i = 0; i <= 150; i += 5) g.lineTo(-74 - i, -30 + j * 15 + Math.sin(i / 11) * 5); g.stroke(); }
@@ -76,7 +76,7 @@ export function postcard(w: World, t: Trip, lines: readonly string[], from: stri
   // ---- Its name across the top, as such cards have.
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
   const say = (s: string, size: number, y: number, fill: string, wide: number) => { g.font = `${size}px ${display}`; g.lineWidth = wide; g.strokeStyle = INK; g.strokeText(s, ox, y, W - 40); g.fillStyle = fill; g.fillText(s, ox, y, W - 40); };
-  say('Greetings from', 34, Y + 46, '#fff', 8); say('Splashdown Island', 66, Y + 108, '#ffcf3f', 14);
+  say('Greetings from', 34, Y + 46, '#fff', 8); say('Paintball Island', 66, Y + 108, '#ffcf3f', 14);
   g.restore();
   g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(X, Y, W, H);
   // ---- The back of it, for what they have to say.

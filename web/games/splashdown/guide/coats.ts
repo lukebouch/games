@@ -12,7 +12,7 @@ import { YOUNG, kindOf, type Name } from '../wildlife/kinds.ts';
 type Dye = { c: string; k: number; dark?: readonly [c: string, k: number]; keep?: readonly string[] };
 /** By the page they are on and their own part of its id. */
 export const DYES = {
-  'bison/white': { c: '#fffaf0', k: 0.88, dark: ['#f3eada', 0.9] }, 'moose/ghost': { c: '#fffaf2', k: 0.88, dark: ['#f1ebe0', 0.9] }, 'bear/spirit': { c: '#fbeccb', k: 0.8, dark: ['#ecd6a8', 0.82] }, 'deer/white': { c: '#fffdf6', k: 0.9, dark: ['#f4efe4', 0.88] },
+  'bison/white': { c: '#fffaf0', k: 0.88, dark: ['#fcf4e6', 0.93] }, 'moose/ghost': { c: '#fffaf2', k: 0.88, dark: ['#fbf6ec', 0.93] }, 'bear/spirit': { c: '#fbeccb', k: 0.8, dark: ['#ecd6a8', 0.82] }, 'deer/white': { c: '#fffdf6', k: 0.9, dark: ['#fbf7ef', 0.92] },
   'goat/black': { c: '#33323c', k: 0.92 }, 'cow/roan': { c: '#8fa3bd', k: 0.7, dark: ['#6d80a0', 0.55], keep: ['#d9503c', '#f5a9a4', '#e98d8a', '#f5b3aa'] }, 'marmot/black': { c: '#2c2a33', k: 0.86 }, 'raccoon/blond': { c: '#f3d79a', k: 0.72, dark: ['#d09a55', 0.68] }, 'armadillo/pink': { c: '#ffa9b8', k: 0.72, dark: ['#e8809a', 0.6] },
   'hen/blue': { c: '#7f97b8', k: 0.86, dark: ['#5d7396', 0.8], keep: ['#e2352f', '#ffc23f', '#f2a63a'] }, 'crab/gold': { c: '#ffc726', k: 0.8, dark: ['#e39a12', 0.7] }, 'crow/white': { c: '#fffaf0', k: 0.93, dark: ['#f8f2e6', 0.94] }, 'pelican/rosy': { c: '#ff9ec0', k: 0.6, dark: ['#e0668f', 0.5] }, 'macaw/hyacinth': { c: '#2f55e0', k: 0.93, dark: ['#26349c', 0.85], keep: ['#fff1c9'] },
   'eagle/gold': { c: '#ffc62e', k: 0.74, dark: ['#e8a317', 0.76] }, 'bat/white': { c: '#fffaf0', k: 0.9, dark: ['#f6eee0', 0.92] }, 'fox/winter': { c: '#fbfdff', k: 0.87, dark: ['#d5dfeb', 0.72] },

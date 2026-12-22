@@ -181,7 +181,7 @@ export function smoke(r: Rig, film: Rig, c: string, k: number, t: number, ex: nu
     }
     for (let i = 0; i < 26; i++) {
       const y = 1 - (i + 0.5) / 13, q = Math.sqrt(1 - y * y), a = i * 2.39996 + t * 0.12, d = 0.75 + 0.6 * roll(i, 7);
-      film.push().move(ex + Math.cos(a) * q * d, ey + y * d, ez + Math.sin(a) * q * d).ry(Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI).rx(-Math.asin(y)).rz(i + t * 0.1).box(d * 1.2, d * 1.2, 0.02, RISE[i % 5](c)).pop();
+      film.push().move(ex + Math.cos(a) * q * d, ey + y * d, ez + Math.sin(a) * q * d).ry(Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI).rx(-Math.asin(y)).rz(Math.sin(t * 0.4 + i) * 0.09).box(d * 1.3, d * 1.05, 0.02, RISE[i % 5](c)).pop();
     }
     return;
   }
@@ -192,11 +192,12 @@ export function smoke(r: Rig, film: Rig, c: string, k: number, t: number, ex: nu
     for (let i = 0; i < 5; i++) { const a = 0.22 + i * 0.28; r.box(2 * w * size * Math.cos(a), 2 * tall * size * Math.sin(a), 0.02, RISE[2](c), 0, 0, i * 0.004); }
     r.pop();
   }
+  // All of them near enough upright, as the clouds in the sky are.
   for (const p of PUFFS) {
     // None is seen on its far side.
     if (p.x * x + p.y * y + p.z * z < -0.25) continue;
     const s = p.s * (0.35 + 0.65 * k);
-    film.push().move(p.x * w + Math.sin(t * 0.7 + p.a) * 0.18, p.y * h + Math.sin(t * 0.9 + p.a * 2) * 0.14, p.z * w + Math.cos(t * 0.6 + p.a) * 0.18).ry(turn + Math.PI).rx(lean).rz(p.a + t * 0.15).box(s, s, 0.02, rise(p.y)(c)).pop();
+    film.push().move(p.x * w + Math.sin(t * 0.7 + p.a) * 0.18, p.y * h + Math.sin(t * 0.9 + p.a * 2) * 0.14, p.z * w + Math.cos(t * 0.6 + p.a) * 0.18).ry(turn + Math.PI).rx(lean).rz(Math.sin(t * 0.5 + p.a) * 0.09).box(s, s * 0.8, 0.02, rise(p.y)(c)).pop();
   }
 }
 /** What smoke is lit by: much the same from every side, and as bright as the hour is. */

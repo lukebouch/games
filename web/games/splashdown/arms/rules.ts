@@ -5,6 +5,7 @@ import { eyeOf, type Body } from '../../paintball/physics.ts';
 import { stepNade, type Nade } from '../../paintball/gear.ts';
 import { cast, overlaps, sees, waterAt, type World } from '../../paintball/world.ts';
 import { SET_DOWN, THROWN, type Thing } from '../gear.ts';
+import { clear } from '../toys/toy.ts';
 import { BREEZE } from './guns.ts';
 
 export const THINGS: readonly Thing[] = [...THROWN, ...SET_DOWN];
@@ -102,7 +103,7 @@ export function spotFor(w: World, b: Body, yaw: number, kind: Thing): { x: numbe
   const { ahead, half, tall, over } = room, x = b.x - Math.sin(yaw) * ahead, z = b.z - Math.cos(yaw) * ahead, eye = eyeOf(b);
   if (Math.abs(x) > w.w / 2 - EDGE - half || Math.abs(z) > w.d / 2 - EDGE - half || !sees(w, b.x, eye, b.z, x, eye, z)) return null;
   const floor = cast(w, x, eye, z, 0, -1, 0, eye - b.y + 1);
-  if (!floor || Math.abs(floor.y - b.y) > 0.8 || overlaps(w, x - half, floor.y + over, z - half, x + half, floor.y + tall, z + half)) return null;
+  if (!floor || Math.abs(floor.y - b.y) > 0.8 || overlaps(w, x - half, floor.y + over, z - half, x + half, floor.y + tall, z + half) || !clear(w, x, z, half + 0.3)) return null;
   return { x, y: floor.y, z };
 }
 /** Something thrown as it starts, to go on by one tick at a time with `flies`. */

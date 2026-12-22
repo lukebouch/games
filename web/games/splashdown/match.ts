@@ -16,6 +16,7 @@ import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
+import { toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
@@ -62,6 +63,8 @@ export class Splashdown extends PaintballMatch {
   private readonly roams = new Roam();
   /** Where each robot means to come down. */
   private aims = new Map<number, Aim>();
+  /** The island with this match's own things standing about on it, for whatever keeps people out of them. */
+  private readonly land: World;
   private readonly long: number;
   private finds = 0;
   /** The last thing each person picked up. */
@@ -77,13 +80,14 @@ export class Splashdown extends PaintballMatch {
 
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, world: World = island()) {
     super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG, ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
+    this.land = { ...this.world };
     this.flight = flightOver(world.w, world.d, rnd);
     this.long = ticksOf(this.flight);
     this.day = dayFor(ctx.settings.twist, rnd);
     const { swap } = DAYS[this.day];
     this.loot = stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host)];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -94,7 +98,7 @@ export class Splashdown extends PaintballMatch {
     // Inside its getters `this` is the host itself.
     const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!, over = () => this.phase.is('over');
     return {
-      world: this.world, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
+      world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
       get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
       lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'), dab: (by, at, n, on) => this.dab(by, at, n, on),
@@ -128,7 +132,7 @@ export class Splashdown extends PaintballMatch {
 
   // ---- coming down ----
   protected override move(p: Player, k: K.Control): boolean {
-    const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.world, b, p.weapon, k, false, this.ticks, false);
+    const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
     if (up && !b.aboard && !b.air) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
     if (!up && k.b & K.DROP && !this.parts.some(q => q.press?.(p))) this.take(p, true);
     for (const q of this.parts) q.moved?.(p, k);

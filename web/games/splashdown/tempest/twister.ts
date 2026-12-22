@@ -13,7 +13,7 @@ import { claim, comesFirst, dread, release } from './great.ts';
 import { EASES, halt } from './halts.ts';
 import { setNow } from './sway.ts';
 import { whirling } from './whirled.ts';
-import { FAILS, LASTS, REACHES, TOUCHES, Twister, newFoot, newWind, twisterOf, windAt } from './wind.ts';
+import { FAILS, LASTS, REACHES, TOUCHES, Twister, bends, newFoot, twisterOf } from './wind.ts';
 
 export type Told = {
   /** The twister that is about, or none: its number, which all of it follows from, and the tick its cloud began to turn. */
@@ -47,7 +47,7 @@ const LOOKS_ON = [0, 3, 6, 9, 12, 16, 20], NEAR = 44, STICKS = 7;
 type Aloft = { id: number; kind: Kind; n: number; at: number; from: Spot; to: number; land: Spot };
 
 export const twister = (host: Host, day: number, turns: number): Part & { strike(id: number, skip?: number): void } => {
-  const w = host.world, self = {}, foot = newFoot(), then = newFoot(), wind = newWind(), between = ([a, b]: readonly [number, number]) => a + host.rnd() * (b - a);
+  const w = host.world, self = {}, foot = newFoot(), then = newFoot(), between = ([a, b]: readonly [number, number]) => a + host.rnd() * (b - a);
   let due = -1, dealt = true, looks: { id: number; score: number }[] = [], on: { id: number; start: number; t: Twister } | null = null;
   let aloft: Aloft[] = [], flat: number[] = [], taken_ = 0, halts: number[] = [];
   const runs = new Map<number, { to: Spot; till: number }>();
@@ -72,13 +72,7 @@ export const twister = (host: Host, day: number, turns: number): Part & { strike
   }
   function begin(id: number, skip = 0) {
     on = { id, start: host.ticks - skip, t: twisterOf(w, id) };
-    // Paint goes round in it too.
-    host.nature({ gale: b => {
-      windAt(foot, b.x, b.y, b.z, wind);
-      if (wind.v < 4) return;
-      const e = Math.min(0.085, wind.v * 0.0026);
-      b.vx += (wind.x - b.vx) * e; b.vy += (wind.y - b.vy) * e; b.vz += (wind.z - b.vz) * e;
-    } });
+    host.nature({ gale: b => bends(foot, b) });
     // The cable cars stop while it is anywhere near their line.
     ridesOf(w).cables.forEach((c, i) => {
       let from = -1, until = -1;

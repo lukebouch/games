@@ -61,6 +61,31 @@ export const PIECES = pieces({
       if (p.bar % 2 === 1) p.hit('swell', 1.6, 0.06 + 0.14 * level); if (p.bar === 0) p.hit('cymbal', 0, 0.07 + 0.08 * level);
     },
   },
+  /** A twister about: strings that go round and round and never come to rest, and brass underneath like something on rails. */
+  twister: {
+    name: 'The twister', chords: [5, 3, 4, 5],
+    play(p, bar, level) {
+      const loud = 0.45 + 0.55 * level, per = level > 0.6 ? 4 : 3, turn = [0, 1, 2, 3, 4, 3, 2, 1];
+      // The same few notes, one step further round each time, so that no two bars begin alike.
+      for (let k = 0; k < 4 * per; k++) { const at = k / per; p.put('spicc', p.tone(turn[(k + bar) % 8], 45 + (level > 0.5 ? 5 : 0), at), at, 0.26, (k % per ? 0.17 : 0.28) * loud, 0.5 * (k % 8 < 4 ? k % 4 / 2 - 0.75 : 0.75 - k % 4 / 2)); }
+      p.put('trombone', p.low(38), 0, 3.6, 0.3 * loud, -0.2); p.put('strings', p.low(36), 0, 4, 0.3 * loud); if (level > 0.3) p.hold('choir', 55, 0.12 * loud);
+      p.beat('taiko', level > 0.5 ? 'X.xX..X.X.xX..Xx' : 'X.....X.....X...', 4, 0.34 * loud); if (level > 0.6) p.beat('snare', '..x...x...x.x.xx', 4, 0.09 * loud, 0.25);
+      if (level > 0.25 && bar % 2 === 1) p.sing('horn', ['5:2 7:2', '3:1 5:1 7:2', '6:2 4:2', '5:3 4:1'][p.bar], 0, 0.36 * loud, 0.1);
+      if (p.bar === 3) p.hit('swell', 1.6, 0.07 + 0.13 * level); if (p.bar === 0) p.hit('cymbal', 0, 0.06 + 0.08 * level);
+    },
+  },
+  /** An avalanche: one long fall, all of it downhill, over drums that tumble after each other. */
+  avalanche: {
+    name: 'The avalanche', chords: [5, 4, 3, 4],
+    play(p, bar, level) {
+      const loud = 0.5 + 0.5 * level;
+      for (let k = 0; k < 16; k++) { const at = k / 4; p.put('spicc', p.tone(7 - Math.floor(k % 8), 48, at), at, 0.24, (k % 4 ? 0.18 : 0.3) * loud, 0.3 - k % 8 * 0.08); }
+      p.put('strings', p.low(36), 0, 4, 0.34 * loud); p.put('trombone', p.low(38), 0, 1.8, 0.34 * loud, -0.2); p.put('trombone', p.low(38, 2), 2, 1.8, 0.34 * loud, 0.2);
+      p.beat('taiko', 'X..x..X.xxX.x.xx', 4, 0.38 * loud); p.beat('tom', level > 0.4 ? 'xxx.xx.xxx.xxxxx' : 'x...x...x...x.xx', 4, 0.2 * loud, 0.25);
+      if (level > 0.35) p.sing('horn', ['9:1 7:1 5:2', '8:1 6:1 4:2', '7:1 5:1 3:2', '6:1 5:1 4:2'][p.bar], 0, 0.36 * loud, 0.1);
+      if (bar === 0) p.hit('gong', 0, 0.2); if (p.bar === 3) p.hit('swell', 1.6, 0.08 + 0.12 * level);
+    },
+  },
   /** Head under water: the tune at half its pace, all glass. The player muffles it besides. */
   deep: {
     name: 'Under water', chords: [0, 0, 3, 3],

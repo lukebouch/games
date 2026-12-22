@@ -107,6 +107,14 @@ export function windAt(f: Foot, x: number, y: number, z: number, o: Wind): Wind 
   o.v = Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z);
   return o;
 }
+const blown: Wind = { x: 0, y: 0, z: 0, v: 0 };
+/** Paint goes round in it too: a tick of the wind on something that flies, with the foot as given. */
+export function bends(f: Foot, b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }) {
+  const o = windAt(f, b.x, b.y, b.z, blown);
+  if (o.v < 4) return;
+  const e = lim(o.v * 0.0026, 0, 0.085);
+  b.vx += (o.x - b.vx) * e; b.vy += (o.y - b.vy) * e; b.vz += (o.z - b.vz) * e;
+}
 export const newFoot = (): Foot => ({ x: 0, y: 0, z: 0, lx: 0, lz: 0, down: 0, force: 0, wide: 1, wet: false });
 export const newWind = (): Wind => ({ x: 0, y: 0, z: 0, v: 0 });
 

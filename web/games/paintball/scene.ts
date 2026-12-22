@@ -29,6 +29,7 @@ import { ABOVE, BELOW, curtain, type Flow, FOOT, Sea, sea } from './sea.ts';
 import { seabed } from './seabed.ts';
 import { Underwater } from './underwater.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
+import { VeilPass, type Veil } from './veil.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
 import { skyBy, type Sky } from './heavens.ts';
@@ -72,6 +73,7 @@ export class Field {
   readonly things: Boxes;
   readonly streaks = new Boxes(800, streakMaterial());
   readonly turnBlur = new TurnBlur();
+  private veil?: VeilPass;
   /** Your own hands and gun, drawn over the rest. */
   readonly hands: Boxes;
   readonly shades: Boxes;
@@ -691,6 +693,14 @@ void main() {
     // On Low, render() draws them in as far as the device needs.
     if (this.appliedLevel !== 'Low') { fog.near = this.dayFogNear; fog.far = this.dayFogFar; }
   }
+  /** Whether a veil can be drawn as things are. Low has no picture of how far off everything is, and Ultra needs WebGPU for it. */
+  get veils() { return this.canvasUltra() ? this.ultra!.backend === 'WebGPU' : !!this.contactShading; }
+  /** Something in the air with no surface to it (veil.ts), or nothing. */
+  veiled(v: Veil | null) {
+    if (this.veil?.veil === v || !v && !this.veil) return;
+    this.veil?.dispose(); this.veil = v ? new VeilPass(v) : undefined;
+    if (this.contactShading) void this.veil?.compileAsync(this.gl, this.quality.level === 'Medium' ? 'Medium' : 'High');
+  }
   /** Changes what it is looked at with. By day it is always bare eyes. */
   look(v: Vision, postcard = false) {
     this.postcard = postcard;
@@ -758,6 +768,7 @@ void main() {
   }
   private torch = false;
   private clearWorld() {
+    this.veiled(null);
     this.ultra?.setWorld(null);
     this.sea?.dispose(); this.sea = undefined; this.flow = null;
     this.request?.abort(); this.request = undefined;
@@ -1033,7 +1044,7 @@ void main() {
       this.nearCam.rotation.copy(this.cam.rotation);
       const drawn = ultra.draw({
         scene: this.scene, cam: this.cam, near: this.near, nearCam: this.nearCam, hands: showHands, dt, calm,
-        sky: this.sky, nearSun: this.nearSun, nearSky: this.nearSky, night: this.night, clear: this.bg, eye: pos, focus,
+        sky: this.sky, nearSun: this.nearSun, nearSky: this.nearSky, night: this.night, clear: this.bg, eye: pos, focus, veil: this.veil?.veil,
       });
       ultra.show(drawn);
       if (drawn) { if (!focus) this.paint.sent(); return; }
@@ -1063,6 +1074,7 @@ void main() {
     }
     if (composite) composite.draw(this.gl, this.scene, this.cam, this.sun, focus);
     else this.gl.render(this.scene, this.cam);
+    if (composite && this.veil && !this.air.away) this.veil.draw(this.gl, this.cam, composite.depths, level === 'High' ? level : 'Medium');
     this.surfaced();
     this.turnBlur.draw(this.gl);
     if (!focus) this.paint.sent();

@@ -171,7 +171,9 @@ export const showWave: Show = stage => {
       if (s) for (let i = 1; i < LONG; i++) if (s.open[i] > s.open[crest]) crest = i;
       const far = (crest + 0.5) * CELL - BACK;
       on.sea.u.part.value = Math.min(1, t / EVERY - step);
-      on.sea.show(field.cam.position, (x, y, z, r) => field.inView(x, y, z, r), far, field.waterAt(bed.sea).plain);
+      const { plain, light } = field.waterAt(bed.sea);
+      on.lumps.by(light);
+      on.sea.show(field.cam.position, (x, y, z, r) => field.inView(x, y, z, r), far, plain);
       on.sea.meshes[on.sea.meshes.length - 1].visible = ready;
       if (!ready) { for (const m of on.sea.meshes) m.visible = false; return; }
       const at = (x: number, z: number) => Math.floor((z - bed.z0) / CELL) * bed.nx + Math.floor((x - bed.x0) / CELL), level = (x: number, z: number) => { const l = now?.level[at(x, z)]; return l === undefined || l === DRY ? null : l; };

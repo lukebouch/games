@@ -628,10 +628,10 @@ void main() {
     stars.renderOrder = 3;
     return stars;
   }
-  /** What the water at that height is made of, for a game that draws its own there for a while, and whether everything is drawn the plain way just now. */
+  /** What the water at that height is made of, for a game that draws its own there for a while, whether everything is drawn the plain way just now, and how light it is out there, about 1.4 being a fine noon. */
   waterAt(y: number) {
     const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
-    return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, clear: !!plane?.fast, plain: this.appliedLevel === 'Low' || saving() };
+    return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, clear: !!plane?.fast, light: this.white.g, plain: this.appliedLevel === 'Low' || saving() };
   }
   private flow: Flow | null = null;
   /** Leaves out the water at that height and the open sea, for a game that says where they are instead, or shows them again. */

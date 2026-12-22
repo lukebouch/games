@@ -10,13 +10,19 @@ const WHITES = ['#ffffff', '#eefaff', '#dff4fb', '#c9ecf6'];
 /** Numbers kept for each: where it is, how it goes, its size, its age and how long it has. */
 const OF = 9;
 
+/** How much brighter than what falls on them they are at noon, with the light that comes through them. */
+const GLOW = 0.75;
+
 export class Lumps {
-  private readonly boxes = new Boxes(MOST, lit(new MeshLambertMaterial({ emissive: '#8fb3c2', emissiveIntensity: 0.75 })));
+  private readonly white = lit(new MeshLambertMaterial({ emissive: '#8fb3c2', emissiveIntensity: GLOW }));
+  private readonly boxes = new Boxes(MOST, this.white);
   private readonly at = new Float32Array(MOST * OF);
   private n = 0;
   private owed = 0;
   get mesh() { return this.boxes.mesh; }
   constructor() { this.mesh.castShadow = false; this.mesh.receiveShadow = false; this.boxes.light = [0, 0, 0, 1]; }
+  /** `light` is how light it is, about 1.4 at noon. */
+  by(light: number) { this.white.emissiveIntensity = GLOW * Math.min(1, light / 1.4); }
   /** `level` is how high the water stands somewhere, or null where there is none. `much` is 1, or less for those who asked for less. */
   move(dt: number, breaks: readonly Break[], eye: Vector3, sees: (x: number, y: number, z: number, r: number) => boolean, level: (x: number, z: number) => number | null, much: number) {
     const { at, boxes } = this;

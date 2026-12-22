@@ -3,7 +3,7 @@ import test from 'node:test';
 import { DataTexture, PerspectiveCamera } from 'three';
 import { bake, isSea, seaLevel, type Baked } from './bake.ts';
 import { Kit } from './kit.ts';
-import { ABOVE, apart, BELOW, CROSSING, curtain, FOOT, Sea, sea, surfaceAt } from './sea.ts';
+import { ABOVE, apart, BELOW, CEILING, CROSSING, curtain, FOOT, SEA, SEA_WHERE, Sea, sea, surfaceAt } from './sea.ts';
 import { seabed } from './seabed.ts';
 import { pools } from './underwater.ts';
 import { waterPatches } from './water.ts';
@@ -154,4 +154,10 @@ test('the ring over a sea is as solid as on any map wherever anyone stands, with
   assert.ok(mean(0.8) > 2); assert.ok(mean(140) === 0);
   // The scene is as solid as the material says times FOOT, so nothing here may be more than whole.
   for (let i = 0; i < tint.count; i++) assert.ok(tint.getW(i) <= 1);
+});
+test('the shaders declare each of the numbers they use of the sea, once', () => {
+  for (const code of [SEA_WHERE, SEA, SEA + CEILING]) for (const name of Object.keys(sea.uniforms)) {
+    const declared = [...code.matchAll(/^uniform [^;]*;/gm)].filter(m => new RegExp(`\\b${name}\\b`).test(m[0])).length, used = new RegExp(`\\b${name}\\b`).test(code);
+    assert.equal(declared, used ? 1 : 0, name);
+  }
 });

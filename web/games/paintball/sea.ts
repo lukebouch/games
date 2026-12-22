@@ -254,6 +254,7 @@ bool seaInRoom(vec3 p) {
  */
 export const SEA = `${SEA_WHERE}
 uniform highp mat3 seaLens;
+uniform vec3 seaHorizon;
 bool seaBelow() {
   if (seaMode != ${CROSSING}) return seaMode == ${BELOW};
   vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);

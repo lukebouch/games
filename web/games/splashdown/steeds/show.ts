@@ -354,7 +354,7 @@ export const showSteeds: Show = stage => {
       if (!b) {
         const s = offered();
         if (!s) return null;
-        return s.on & (BALKS | WILD) || time - s.since < 2 ? `The ${SPEC[s.kind].name} won't have you just now` : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to ride the ${SPEC[s.kind].name}`;
+        return s.on & (BALKS | WILD) || time - s.since < 2 ? `The ${SPEC[s.kind].name} won’t have you just now` : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to ride the ${SPEC[s.kind].name}`;
       }
       if (time - since > TAUGHT) return null;
       const jump = forDevice({ keys: 'Space', pad: 'A', touch: 'Jump' }), leap = forDevice({ keys: 'Space to jump', pad: 'A to jump', touch: '' });

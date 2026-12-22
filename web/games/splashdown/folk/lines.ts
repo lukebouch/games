@@ -127,7 +127,7 @@ const OWN: Record<number, Lines> = {
     [SWAPPED]: ['Listen to that. B flat. Magnificent.'],
     [DUCKS]: ['Everybody is a critic!', 'That was not in time!'],
     [HIT]: ['It is in the tuba. It is in the tuba!', 'That was a wet note.', 'I take that as applause.'],
-    [WOKEN]: ['And a one, and a— Oh.'], [RAIN]: ['The drum gets sad in the wet.'], [SNOW]: ['Cold valves. Everything is a bit lower today.'], [WAVE]: ['Women and tubas first!'],
+    [WOKEN]: ['And a one, and a… Oh.'], [RAIN]: ['The drum gets sad in the wet.'], [SNOW]: ['Cold valves. Everything is a bit lower today.'], [WAVE]: ['Women and tubas first!'],
     [TWISTER]: ['It is playing me! It is playing me!'], [SLIDE]: ['I only did the one low note!'],
     [LEAVE]: ['Thank you! You have been here! Goodnight!'], [TUNE]: ['Somebody else is playing! Finally! From the top!'],
   },

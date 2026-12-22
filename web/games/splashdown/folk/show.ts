@@ -329,8 +329,8 @@ export const showFolk: Show = s => {
     const { ware, k: { short } } = o, m = s.me(), mine = errand && errand[1] < OVER ? errand : null, i = all.indexOf(o);
     if (dozing(o)) return `to wake ${short}`;
     if (sorry(o)) return `to say sorry to ${short}`;
-    if (mine && mine[0] === i && mine[1] === TODO && FAVOURS[ware.f]?.sort === POINT) return `while you look toward ${placeOf(ware.on)}`;
-    if (ware.f === SWAPS && ware.kind >= 0 && m?.bag && m.bag.length > 1) return `to swap your ${NAMES[kindOf(m)]} for the ${NAMES[KINDS[ware.kind]]}`;
+    if (mine && mine[0] === i && mine[1] === TODO && FAVOURS[ware.f]?.sort === POINT) return `while you look towards ${placeOf(ware.on)}`;
+    if (ware.f === SWAPS && ware.kind >= 0 && m?.bag && m.bag.length > 1) return `to swap your ${NAMES[kindOf(m)]} for ${kindOf(m) === KINDS[ware.kind] ? 'theirs' : `the ${NAMES[KINDS[ware.kind]]}`}`;
     return `to talk to ${short}`;
   }
   function meets(at: At, wide: number, tall: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {

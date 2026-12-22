@@ -14,7 +14,7 @@ export type Told = {
   /** Which of DAYS it is. */ day: number;
   /** On Most Wanted, who is, or 0 for nobody yet. */ wanted?: number;
   /** On Falling Stars, those down and those on their way. */ stars?: Star[];
-  /** On Runaway Parade, how many more hits each of BALLOONS takes, and what those that burst let go of. */ balloons?: number[]; prizes?: Prize[];
+  /** On Runaway Parade, how many more hits each of BALLOONS takes, and what those that burst let go of. */ parade?: number[]; prizes?: Prize[];
 };
 const GOLD: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol'];
 /** How far off a robot goes from to see what came down, in metres. */
@@ -102,7 +102,7 @@ const parade = (h: Host): Partial<Part> => {
       if (n >= 0 && !--left[n]) burst(n);
     },
     quest: p => nearest(h, p, prizes.filter(q => h.ticks < q.at + FLOAT + 300).map(q => q.p)),
-    view: () => ({ balloons: [...left], prizes }),
+    view: () => ({ parade: [...left], prizes }),
   };
 };
 

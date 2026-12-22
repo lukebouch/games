@@ -30,7 +30,8 @@ function watch(all: Dweller[], t: number, who: number[], seen: (kind: string, x:
 }
 
 test('a round is clear water all the way, and the same round every time', () => {
-  const w = island(); let made = 0;
+  // In open water off the island, whatever may stand on the bed there.
+  const all = island(), off = (x: number, z: number) => Math.max(Math.abs(x - 175), Math.abs(z - 10)) > 72, w = indexWorld({ ...all, terrain: { ...all.terrain, h: all.terrain.h.map((h, i) => off(i % all.w - all.w / 2, Math.floor(i / all.w) - all.d / 2) || h > -2 ? h : -13) }, boxes: all.boxes.filter(b => off((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)) }); let made = 0;
   for (let i = 0; i < 60; i++) {
     const a = i * 2.4, d = 7 * Math.sqrt(i), want = { x: 175 + Math.cos(a) * d, z: 10 + Math.sin(a) * d, r: 10, low: 1, high: 7, wide: 0.6, tall: 0.4, seed: i }, q = round(w, want) ?? round(w, want, 1); if (!q) continue; made++;
     assert.deepEqual(q.at, (round(w, want) ?? round(w, want, 1))!.at); const out = new Float32Array(8);

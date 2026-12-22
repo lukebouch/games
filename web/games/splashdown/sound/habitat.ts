@@ -71,6 +71,7 @@ export class Habitat {
       else if (b.axle?.kind === 'wheel' && Math.min(this.far('sea', x, z), this.far('still', x, z), this.far('running', x, z)) < 9) apart(things.mills, b.axle.x, b.axle.y, b.axle.z, 12);
       else if (b.axle?.kind === 'carousel' && b.axle.lit && b.axle.bob) apart(things.carousels, b.axle.x, b.axle.y + 2, b.axle.z, 12);
     }
+    for (const m of w.marks ?? []) if (m.kind === 'geyser') apart(things.geysers, m.x, m.y + 1, m.z, 6);
     for (const c of w.coaster ?? []) if (!things.coaster || c.offset < things.coaster.offset) things.coaster = c;
   }
   private at(m: Float32Array, x: number, z: number) {

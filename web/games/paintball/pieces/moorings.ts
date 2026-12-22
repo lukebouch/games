@@ -136,7 +136,8 @@ piece('Landmarks', 'ground', 'Balloon field', {}, k => {
 piece('Getting about', 'ground', 'Stunt ramp', { w: num(5, 3, 8), h: num(2, 1, 4, 0.5) }, (k, { w, h }) => {
   const long = h * 2, slope = Math.atan2(0.5, 1), z1 = h + 0.5;
   // Steps for whatever stands on it, and one smooth board laid over their edges, which is all that is seen.
-  for (let y = 0.5; y <= h; y += 0.5) k.box(w - 0.1, y, 1, ORANGE, 0, 0, h - y * 2 + 0.5, { hide: true });
+  // They stand a little off the ground, or it isn't drawn under them.
+  for (let y = 0.5; y <= h; y += 0.5) k.box(w - 0.1, y - 0.03, 1, ORANGE, 0, 0.03, h - y * 2 + 0.5, { hide: true });
   const len = Math.hypot(long, h), at = (t: number) => [t * h, z1 - 0.5 - t * long] as const;
   for (let i = 0; i < 6; i++) { const [y, z] = at((i + 0.5) / 6); k.deco(w, 0.14, len / 6 + 0.02, i & 1 ? WHITE : ORANGE, 0, y + 0.02, z + 0.5, { rx: slope }); }
   // Chevrons up the middle, a red lip, trestles under it and tyres at the sides.

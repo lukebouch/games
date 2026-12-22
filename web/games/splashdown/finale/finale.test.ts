@@ -44,7 +44,7 @@ test('what people did best is told once the match is over, and not before', () =
   const put = (id: number, x: number, z: number) => { const b = m.find(id)!.body as Jumper; delete b.aboard; delete b.air; Object.assign(b, { x, y: lieAt(m.world, x, z), z, vx: 0, vy: 0, vz: 0, ground: true, crouch: false }); return b; };
   go(5); put(2, 60, 0); go(1); put(1, 0, 0); put(3, 8, -21);
   // One of them wanders off a long way, and another hardly stirs.
-  for (let i = 0; i < 400; i++) { put(1, 60 + Math.abs(i % 100 - 50), 0); go(0.1); }
+  for (let i = 0; i < 400; i++) { put(1, 45 + Math.abs(i % 100 - 50), 0); go(0.1); }
   assert.equal(m.view().awards, undefined);
   const out = m as unknown as { eliminate(p: unknown, fate: string): void };
   put(1, 60, 0); put(3, 8, 0); m.find(3)!.by = 1; out.eliminate(m.find(3), 'splat'); out.eliminate(m.find(2), 'ring'); go(1);

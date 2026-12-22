@@ -57,7 +57,7 @@ const APART = 240;
 
 export function dealTasks(w: World, rnd: () => number): Task[] {
   return SETS.map((l): Task => {
-    const k = pick(l.filter(n => TASKS[n].can?.(w) ?? true), rnd), { places } = TASKS[k], order = shuffle(PLACES.map((_, i) => i), rnd), a = order[0];
+    const k = pick(l.filter(n => TASKS[n].can?.(w) ?? true), rnd), { places } = TASKS[k], order = shuffle(PLACES.map((_, i) => i).filter(i => !PLACES[i].sea), rnd), a = order[0];
     const b = order.find(i => i !== a && Math.hypot(PLACES[i].x - PLACES[a].x, PLACES[i].z - PLACES[a].z) < APART) ?? order[1];
     return [k, places ? a : -1, places === 2 ? b : -1, 0];
   });

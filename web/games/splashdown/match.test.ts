@@ -259,8 +259,8 @@ test('supply drops come down inside the next circle, a golden gun in each, and a
   assert.ok(Math.hypot(c.p[0] - s.x, c.p[2] - s.z) < s.r);
   assert.ok(overGround(c, m.ticks) > 100); const lay = m.dropped.length;
   go(HIGH / SINK); assert.equal(overGround(c, m.ticks), 0);
-  const fell = m.dropped.slice(lay); assert.equal(fell.length, 4); assert.ok(fell[0].kind.startsWith('gold')); assert.ok(!m.view().crates[0].done);
-  assert.ok(fell.every(f => Math.hypot(f.p[0] - c.p[0], f.p[2] - c.p[2]) < 1.6));
+  // They may have walked up to a chest meanwhile, wherever they came down.
+  const fell = m.dropped.slice(lay).filter(f => Math.hypot(f.p[0] - c.p[0], f.p[2] - c.p[2]) < 1.6); assert.equal(fell.length, 4); assert.ok(fell[0].kind.startsWith('gold')); assert.ok(!m.view().crates[0].done);
   Object.assign(body, { x: fell[0].p[0], y: fell[0].p[1], z: fell[0].p[2], vx: 0, vy: 0, vz: 0 }); go(0.5);
   assert.ok(P.bagOf(me.weapon).some(h => h.gold)); assert.equal(m.view().crates[0].done, 1);
 });

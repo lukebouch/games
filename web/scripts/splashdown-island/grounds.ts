@@ -8,6 +8,8 @@ import { pieceOf } from '../../games/paintball/pieces/index.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
 import { lieAt } from '../../games/paintball/world.ts';
 import { LOOT, PLACES } from '../../games/splashdown/places.ts';
+import { GREENS } from './greens.ts';
+import { hanging } from './reach.ts';
 import { LOOSE, WIDE, beyond, cleared, eased, type Ground } from '../../games/splashdown/visitors/grounds.ts';
 
 /** How many, how far apart at least, how far one may be from level before, in metres, how much overhead must be clear, how wide a rim may be, and how far from the edge anything built must stand, so there is room to get at its doors and ladders past whatever a visitor sets out. */
@@ -35,6 +37,13 @@ w.boxes.forEach((b, i) => {
 // Whoever climbs a ladder needs room behind them as well.
 for (const b of w.ladders) for (let z = Math.floor(b.z0) - 1; z <= Math.ceil(b.z1); z++) for (let x = Math.floor(b.x0) - 1; x <= Math.ceil(b.x1); x++) if (Math.abs(x) < W / 2 && Math.abs(z) < D / 2) built[at(x, z)] = 1;
 for (const [x, y, z] of LOOT) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const c = at(Math.floor(x) + i, Math.floor(z) + j); if (y > h[c] - 3) kept[c] = 1; }
+// Nor under a zip line, where a ride sets people down, on anything to find, or in the way of what drives out of a shed.
+const keep = (x: number, z: number, r: number) => { for (let j = Math.floor(z - r); j <= z + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) if (Math.abs(i) < W / 2 && Math.abs(j) < D / 2) kept[at(i, j)] = 1; };
+for (const m of w.marks ?? []) {
+  const to = m.to && { x: m.to[0], y: m.to[1], z: m.to[2] }; keep(m.x, m.z, 3); if (to) keep(to.x, to.z, 4);
+  if (to && m.kind === 'zip') for (let u = 0; u <= 1; u += 0.01) { const p = hanging(m, to, u); if (p.y - lieAt(w, p.x, p.z) < HEAD) keep(p.x, p.z, 3); }
+  if (m.is === 'cart' || m.is === 'buggy') for (let d = 2; d < 20; d += 2) keep(m.x - Math.sin(m.yaw) * d, m.z - Math.cos(m.yaw) * d, 3);
+}
 
 /** Levels a square to the height that moves the least earth, and eases the land round it as far as it can without touching what must be kept. */
 function level_(x: number, z: number): (Ground & { cost: number }) | null {
@@ -58,7 +67,9 @@ function level_(x: number, z: number): (Ground & { cost: number }) | null {
 }
 const found: (Ground & { cost: number })[] = [];
 for (let z = -D / 2 + 20; z < D / 2 - 20; z++) for (let x = -W / 2 + 20; x < W / 2 - 20; x++) { const g = level_(x, z); if (g) found.push(g); }
-found.sort((a, b) => a.cost - b.cost);
+// Those the island leaves open for them first, then whatever else is best.
+const left = (g: Ground) => GREENS.some(([x, z]) => Math.abs(g.x - x) < 3 && Math.abs(g.z - z) < 3);
+found.sort((a, b) => Number(left(b)) - Number(left(a)) || a.cost - b.cost);
 const grounds: Ground[] = [];
 for (const { cost, ...g } of found) {
   if (grounds.length >= MOST || !grounds.every(o => Math.hypot(o.x - g.x, o.z - g.z) >= APART)) continue;

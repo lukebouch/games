@@ -2,6 +2,8 @@
 import { fits } from '../../paintball/physics.ts';
 import { AFLOAT, type World } from '../../paintball/world.ts';
 import { nodeAt, type Guide } from '../../paintball/nav.ts';
+import { SPEC, isBoat } from '../fleet/craft.ts';
+import type { Craft } from '../fleet/drive.ts';
 import { REACH } from './swim.ts';
 
 /** `next` is the metre to swim to from each, itself where they can get out, and -1 where there is no way. `out` is what to make for there. */
@@ -21,6 +23,11 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
     const c = cellOf(w, x, z), [mx, mz] = at(c);
     top[c] = q.y;
     if (h[c] < q.y - AFLOAT && (start[c] === start[c + 1] || fits(w, mx, q.y - 1.25, mz, 1.7))) open[c] = 1;
+  }
+  // Round whatever is moored there, too.
+  for (const m of w.marks ?? []) if (m.kind === 'craft' && (isBoat(m.is as Craft) || m.is === 'sub')) {
+    const { wide, long } = SPEC[m.is as Craft], s = Math.sin(m.yaw), k = Math.cos(m.yaw);
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const c = cellOf(w, m.x + i, m.z + j); if (c < 0) continue; const [x, z] = at(c), dx = x - m.x, dz = z - m.z; if (Math.abs(dx * k - dz * s) < wide + 0.4 && Math.abs(dx * s + dz * k) < long + 0.4) open[c] = 0; }
   }
   const queue: number[] = [], from = (c: number, x: number, z: number) => { if (c >= 0 && next[c] < 0) { next[c] = c; out.set(c, [x, z]); queue.push(c); } };
   // The sea is level, so any of it says how high it is by a shore.

@@ -1,6 +1,7 @@
 // The server's side of the sea: who is in it, who has run out of breath, and robots, who only ever want to get out of it.
 import * as K from '../../paintball/protocol.ts';
 import { guideOf } from '../../paintball/nav.ts';
+import { fits } from '../../paintball/physics.ts';
 import type { Step } from '../../paintball/inbox.ts';
 import type { Player } from '../../paintball/match.ts';
 import { clamp } from '../../../kit/math.ts';
@@ -37,7 +38,9 @@ export function diving(host: Host): Part {
     const go = y.yaw + (y.veer > 0 ? (y.veer--, y.by) : 0), off = Math.atan2(Math.sin(go - p.yaw), Math.cos(go - p.yaw)), yaw = p.yaw + clamp(off, -TURN, TURN), a = go - yaw;
     // Now and then a hop, for whatever only hangs over the water.
     const hop = to?.there && host.ticks % 60 < 6 && !b.climb && Math.hypot(b.x - to.x, b.z - to.z) < 2.5;
-    return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw, fwd: Math.cos(a), side: -Math.sin(a), b: K.holding(p.weapon.gun) | (hop ? K.JUMP : 0) }) }];
+    // Under a dock it keeps down until it is out from under the edge.
+    const low = b.crouch && !fits(w, b.x, b.y, b.z);
+    return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw, fwd: Math.cos(a), side: -Math.sin(a), b: K.holding(p.weapon.gun) | (low ? K.CROUCH : hop ? K.JUMP : 0) }) }];
   }
   return {
     steps,

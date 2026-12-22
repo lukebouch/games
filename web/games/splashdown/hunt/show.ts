@@ -149,7 +149,7 @@ export const showHunt: Show = s => {
     const t = field.things, r = t.rig, far = d < NEAR ? 0 : d < SOME ? 1 : 2, age = since(h); t.light = glow = h.light;
     r.reset().move(h.x, h.y, h.z).ry(h.yaw); M.hole(r, h.soil, h.dug, M.whichOf(h.x, h.z), far);
     if (!still() && age < 2) M.clods(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.soil, age - (M.FLUNG - BITE / STROKE) * STROKE * TICK, M.whichOf(h.x, h.z), h.dug, far);
-    if (!still()) for (const at of h.flew) { const t = (tick - at) * TICK; if (t > 0 && t < M.HANGS) M.dust(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.soil[0], t, M.whichOf(h.x, h.z), at, d); }
+    if (!still()) for (const at of h.flew) { const t = (tick - at) * TICK; if (t > 0 && t < M.HANGS) M.dust(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.soil, t, M.whichOf(h.x, h.z), at, d); }
     if (!h.what || age < 0) return;
     RISE.real = age; RISE.t = still() ? Math.max(age, 60) : age; RISE.clock = now; RISE.n = M.whichOf(h.x, h.z); RISE.soil = h.soil;
     rising(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.what - 1, RISE); t.light = h.light;

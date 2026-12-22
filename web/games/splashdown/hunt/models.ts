@@ -155,12 +155,12 @@ export function clods(r: Rig, soil: Soil, t: number, n: number, dug: number, far
 /** Seconds that the dust of a spadeful hangs over the heap. */
 export const HANGS = 3.2;
 /** What is lighter goes on up, over whatever stands about, so that somebody digging is seen from well off: more of it and higher the further that is, in metres, and none from near, where it would only be in the way. */
-export function dust(r: Rig, c: string, t: number, n: number, seed: number, d: number) {
-  const s = sideOf(n), u = t / HANGS, much = Math.min(1.2, (d - 9) * 0.045), up = Math.min(5, 2.2 + d * 0.06);
+export function dust(r: Rig, soil: Soil, t: number, n: number, seed: number, d: number) {
+  const s = sideOf(n), u = t / HANGS, much = Math.min(2, (d - 9) * 0.045), up = Math.min(5.5, 2.2 + d * 0.06);
   if (much <= 0) return;
-  for (let i = 0; i < 5; i++) {
-    const a = hash(seed, i) * TAU + t * 0.8, h = up * (0.55 + 0.45 * hash(i, seed)) * (1 - (1 - u) ** 2.4), out = (0.12 + 0.55 * u) * (0.6 + 0.6 * hash(i, n)), k = (0.2 + 0.75 * u) * (1 - u ** 3) * much * (0.65 + 0.5 * hash(n, seed + i));
-    r.push().move(s * HEAP[0] * 0.8 + Math.cos(a) * out + s * u * 0.5, 0.5 + h, HEAP[1] * 0.8 + Math.sin(a) * out).ry(a).rx(i + t * 0.5).box(k, k, k, c).pop();
+  for (let i = 0; i < 6; i++) {
+    const a = hash(seed, i) * TAU + t * 0.8, h = up * (0.3 + 0.14 * i) * (1 - (1 - u) ** 2.4), out = (0.12 + 0.55 * u) * (0.6 + 0.6 * hash(i, n)), k = (0.2 + 0.75 * u) * (1 - u ** 3) * much * (0.65 + 0.5 * hash(n, seed + i));
+    r.push().move(s * HEAP[0] * 0.8 + Math.cos(a) * out + s * u * 0.5, 0.5 + h, HEAP[1] * 0.8 + Math.sin(a) * out).ry(a).rx(i + t * 0.5).box(k, k, k, soil[i % 3 ? 1 : 2]).pop();
   }
 }
 

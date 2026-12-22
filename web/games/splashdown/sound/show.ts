@@ -12,6 +12,7 @@ import { closeness } from './closeness.ts';
 import { dayOf, FINE } from './day.ts';
 import { unask, want } from './moments.ts';
 import { ears } from './player.ts';
+import { dark } from './wilds.ts';
 
 /** How near a shot is felt, in metres, how much each one adds, and seconds for that to wear off by two thirds. */
 const SHOTS = 45, EACH = 0.22, CALMS = 3.5;
@@ -48,7 +49,7 @@ export const showSound: Show = s => {
       const v = view(), w = world();
       if (!v || !w) return;
       const cam = field.cam.position, m = me(), day = dayOf(v) ?? FINE;
-      ears.known = true; ears.x = cam.x; ears.z = cam.z;
+      ears.known = true; ears.x = cam.x; ears.z = cam.z; ears.dark = dark(day); ears.snow = day.snow;
       ears.fight = Math.max(0, ears.fight - dt * Math.max(0.05, ears.fight) / CALMS);
       const top = waterAt(w, cam.x, cam.y, cam.z), under = top !== undefined && top > cam.y + 0.05;
       ears.under = clamp(ears.under + (under ? dt : -dt) * 6, 0, 1); soaked = under ? soaked + dt : 0;

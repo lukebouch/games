@@ -37,8 +37,9 @@ export type Scene = {
   /** What is going on that has a piece of its own, how far along that is, 0 to 1, and the bar it began. */ moment: Moment | null; level: number; began: number;
   /** How close the ring is to catching them, 0 to 1. It is a layer over whatever else there is. */ ring: number;
   /** Shots about them, 0 to 1: the tune stands aside, so that they can hear. */ fight: number;
+  /** How dark it is and how hard it snows, 0 to 1: the drums are put away by night, and sleigh bells come out in the snow. */ dark: number; snow: number;
 };
-export const CALM: Scene = { at: 'lake', near: 1, since: 0, moment: null, level: 0, began: 0, ring: 0, fight: 0 };
+export const CALM: Scene = { at: 'lake', near: 1, since: 0, moment: null, level: 0, began: 0, ring: 0, fight: 0, dark: 0, snow: 0 };
 
 /** A line of the tune: each note is a step of the scale up from the keynote and how many beats it lasts, `_` being a rest. A bar to a string. */
 export type Tune = readonly [string, string, string, string];
@@ -64,6 +65,8 @@ export class Page {
   readonly notes: Note[] = [];
   /** How much of whatever is being put there is heard: the chord, the band and the tune each come and go on their own. */
   gain = 1;
+  /** How much of what is struck to keep the beat is. */
+  drums = 1;
   /** The number that varies the match, which bar this is since the music began, the part it is in and which bar of that. */
   readonly seed: number; readonly n: number; readonly part: Part; readonly bar: number;
   /** Goes up by one each time the form comes round. */
@@ -90,7 +93,7 @@ export class Page {
   pick<T>(of: readonly T[], salt = 0): T { return of[Math.floor(random(this.seed + salt * 101)() * of.length)]; }
   /** Nobody plays quite on the beat, or two notes just alike. */
   put(i: Instrument, n: number, at: number, d: number, g: number, pan = 0, from?: number) { this.write({ i, n, at, d, g, pan, ...(from ? { from } : {}) }, 0.014); }
-  hit(drum: Drum, at: number, g: number, pan = 0) { this.write({ i: 'drums', n: DRUMS.indexOf(drum), at, d: 99, g, pan }, 0.008); }
+  hit(drum: Drum, at: number, g: number, pan = 0) { this.write({ i: 'drums', n: DRUMS.indexOf(drum), at, d: 99, g: g * this.drums, pan }, 0.008); }
   private write(x: Note, loose: number) {
     const late = (this.luck() - 0.35) * loose, loud = 0.9 + 0.2 * this.luck(), g = x.g * loud * this.gain;
     if (g < 0.012 || x.at >= BEATS) return;
@@ -156,7 +159,7 @@ export function barOf(seed: number, n: number, s: Scene): Note[] {
     const theme = THEMES[s.at], quiet = (moment ? 0.6 : 1) * (1 - 0.3 * s.ring);
     if (part !== 'rest') {
       page.gain = quiet * (0.55 + 0.45 * s.near) * (1 - 0.3 * s.fight); theme.bed(page);
-      if (part !== 'hush') { page.gain = quiet * ease(s.near, 0.15, 0.8) * (1 - 0.35 * s.fight); if (page.gain > 0.05) theme.band(page); }
+      if (part !== 'hush') { page.gain = quiet * ease(s.near, 0.15, 0.8) * (1 - 0.35 * s.fight); if (page.gain > 0.05) { page.drums = 1 - 0.55 * s.dark; theme.band(page); page.drums = 1; if (s.snow > 0.1) page.beat('jingle', 'X.x.x.x.', 2, 0.035 * (0.5 + 0.5 * s.snow), 0.35); } }
     }
     if (isLine(part)) {
       page.gain = quiet * ease(s.near, 0.3, 0.85) * (1 - 0.9 * s.fight);

@@ -204,6 +204,9 @@ DRUMS = {
     'tree': (one(S + 'Mark Trees/Legacy/windchimes_slowDesc1.wav'), 3.2), 'guiro': (one(S + 'Guiro/Guiro_Fast_rr1_Mid.wav'), .4), 'flexatone': (one(S + 'Flexatone/flexatone1.wav'), 1.4),
 }
 
+# Players of short low notes don't agree on them. How many hundredths of a semitone sharp each of these was recorded.
+CENTS = {'tuba': {30: 12, 34: 5, 38: 27, 42: -32, 46: 16, 50: -6}, 'spicc': {36: 24, 40: -14, 44: 15, 48: 13, 52: 28, 56: -14}}
+
 def encode(name, notes, quality=5):
     """One after another in a file. Gives where each is, in samples at RATE from the click."""
     out = [np.zeros(int(FIRST * SR))]; out[0][int(MARK * SR)] = .8; at = len(out[0]); where = []
@@ -224,7 +227,7 @@ def encode(name, notes, quality=5):
 def instrument(name):
     source, notes, ring, change, _ = BAND[name]; get = source(); made = []
     for n in notes:
-        x = get(n)
+        x = stretch(get(n), 2 ** (-CENTS.get(name, {}).get(n, 0) / 1200))
         if change: x = change(x)
         x, loop = held(x, *ring) if isinstance(ring, tuple) else struck(x, ring)
         # Every note of every instrument is as loud as the next: how loud each plays is the score's business.

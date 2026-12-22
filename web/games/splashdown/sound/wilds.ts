@@ -14,7 +14,8 @@ export type Around = Record<Kind, number> & {
   /** Shots about them. Whatever has ears goes quiet. */ fight: number; day: Day;
 };
 const near = (d: number, within: number) => clamp(1 - d / within, 0, 1);
-const dark = ({ hour }: Day) => (hour === 'night' ? 1 : hour === 'dusk' ? 0.7 : 0);
+/** How dark it is, 0 to 1. */
+export const dark = ({ hour }: Day) => (hour === 'night' ? 1 : hour === 'dusk' ? 0.7 : 0);
 const light = ({ hour }: Day) => (hour === 'night' ? 0 : hour === 'dusk' ? 0.3 : 1);
 const wet = ({ rain, storm }: Day) => Math.max(rain, storm), cold = ({ season, snow }: Day) => (season === 'winter' || snow > 0.2 ? 1 : 0);
 

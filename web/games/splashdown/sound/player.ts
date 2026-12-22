@@ -12,7 +12,7 @@ import { CALM, barOf, castOf, chordAt, chordOf, type Chord, type Scene } from '.
 import type { Ask, Played } from './worker.ts';
 
 /** What the music goes by, set as often as you like. `known` once there is somewhere to listen from, `under` is how far under water they are, 0 to 1, and `won` how the match ended for them, null until it has. */
-export const ears = { known: false, x: 0, z: 0, ring: 0, fight: 0, under: 0, won: null as boolean | null };
+export const ears = { known: false, x: 0, z: 0, ring: 0, fight: 0, under: 0, dark: 0, snow: 0, won: null as boolean | null };
 
 /** Seconds before a bar begins that it is asked for: no earlier than it has to be, so that the music can turn at the next bar line. A hidden page wakes only once a second. */
 const LEAD = 0.55, HIDDEN = 3.4;
@@ -147,7 +147,7 @@ export class Playing implements Performer {
 const moment = (m: Moment): Scene => ({ ...CALM, moment: m, level: 1 });
 /** On the way down in order, then wherever they could soon be, then the rest of what may happen. */
 const ahead = (x: number, z: number): Scene[] => [...(['plane', 'fall', 'canopy'] as const).map(moment), ...soon(x, z, DISTRICTS, NEAR).map(at => ({ ...CALM, at })), ...MOMENTS.map(moment)];
-perform('island', (cue: Cue, c, into) => new Playing(cue.seed, c, into, () => ({ x: ears.x, z: ears.z, ring: ears.ring, fight: ears.fight,
+perform('island', (cue: Cue, c, into) => new Playing(cue.seed, c, into, () => ({ x: ears.x, z: ears.z, ring: ears.ring, fight: ears.fight, dark: ears.dark, snow: ears.snow,
   // Until the field is there to be seen, they are on their way to it.
   moment: ears.known ? wanted() : { moment: 'plane', level: 1 } }), () => ahead(ears.x, ears.z)));
 perform('islandEnd', (cue: Cue, c, into) => new Playing(cue.seed, c, into, () => (ears.won === null ? null : { x: ears.x, z: ears.z, ring: 0, fight: 0, moment: { moment: ears.won ? 'won' : 'lost', level: 1 } }), () => []));

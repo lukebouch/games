@@ -94,6 +94,13 @@ test('the ring adds a layer over any district without changing what else is play
   }
 });
 
+test('by night the drums are softer, and there are sleigh bells in the snow', () => {
+  const drums = (s: Partial<Scene>) => { let sum = 0; for (let n = 0; n < BARS; n++) for (const x of barOf(7, n, { ...CALM, at: 'farm', ...s })) if (x.i === 'drums') sum += x.g; return sum; };
+  assert.ok(drums({ dark: 1 }) < drums({}) * 0.6 && drums({ dark: 1 }) > 0);
+  const bells = (snow: number) => barOf(7, 0, { ...CALM, at: 'farm', snow }).filter(x => x.i === 'drums' && DRUMS[x.n] === 'jingle').length;
+  assert.ok(bells(1) >= 4 && bells(0) === 0);
+});
+
 test('a moment grows with what was asked for', () => {
   const loud = (moment: 'wave' | 'beast', level: number) => { let sum = 0; for (let n = 0; n < 8; n++) for (const x of barOf(7, n, { ...CALM, moment, level })) sum += x.g; return sum; };
   for (const m of ['wave', 'beast'] as const) assert.ok(loud(m, 0.2) < loud(m, 0.6) && loud(m, 0.6) < loud(m, 1), m);

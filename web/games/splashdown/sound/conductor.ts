@@ -4,8 +4,8 @@ import type { Moment } from './moments.ts';
 import { FADE, distance, districtAt, nearness, type District } from './regions.ts';
 import { CALM, type Scene } from './score.ts';
 
-/** Where the ears are, what has been asked for (moments.ts), how close the ring is, and how many shots are about them, all from 0 to 1. */
-export type Now = { x: number; z: number; moment: { moment: Moment; level: number } | null; ring: number; fight: number };
+/** Where the ears are, what has been asked for (moments.ts), how close the ring is, how many shots are about them, how dark it is and how hard it snows, all from 0 to 1. */
+export type Now = { x: number; z: number; moment: { moment: Moment; level: number } | null; ring: number; fight: number; dark?: number; snow?: number };
 /** Bars a district keeps the music at the least, unless they have gone well clear of it. */
 export const STAY = 4;
 /** How much more or less of a district's music there may be from one bar to the next, and how much there is of it in the bar it takes over. */
@@ -25,14 +25,14 @@ export class Conductor {
     return this.last = want;
   }
   private turn(n: number, now: Now, was: Scene | null): Scene {
-    const { x, z, ring, fight } = now, moment = now.moment?.moment ?? null, level = now.moment?.level ?? 0;
-    if (!was) { const at = districtAt(x, z); return { ...CALM, at, near: nearness(at, x, z), since: n, moment, level, began: n, ring, fight }; }
+    const { x, z, ring, fight, dark = 0, snow = 0 } = now, moment = now.moment?.moment ?? null, level = now.moment?.level ?? 0;
+    if (!was) { const at = districtAt(x, z); return { ...CALM, at, near: nearness(at, x, z), since: n, moment, level, began: n, ring, fight, dark, snow }; }
     let { at, near, since } = was;
     const to = districtAt(x, z, at), back = !!was.moment && !moment && n - was.began >= AWAY;
     if (to !== at && (n - since >= STAY || moment || back || distance(at, x, z) > FADE)) { at = to; near = Math.min(ENTER, nearness(at, x, z)); since = n; }
     else near = clamp(nearness(at, x, z), near - EASE, near + EASE);
     if (back) since = n;
-    return { at, near, since, moment, level: moment && moment === was.moment ? was.level + (level - was.level) * 0.6 : level, began: moment === was.moment ? was.began : n, ring, fight };
+    return { at, near, since, moment, level: moment && moment === was.moment ? was.level + (level - was.level) * 0.6 : level, began: moment === was.moment ? was.began : n, ring, fight, dark, snow };
   }
 }
 /** For the instruments to have ready: the districts someone could soon be in, the nearest first. */

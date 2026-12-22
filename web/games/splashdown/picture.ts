@@ -50,7 +50,7 @@ async function draw({ from: [x, y, z], to, fov = 50, day, turned, tick = 0, ligh
     const fog = f.stage.fog as Fog | null;
     if (day !== undefined) {
       Object.assign(told, { sky: [day, turned ? 1e6 : 0], tick });
-      live ??= showSkies({ field: f, world: () => dressed, view: () => told, left: () => 0, tell() {}, me: () => null } as unknown as Parameters<typeof showSkies>[0]);
+      live ??= showSkies({ field: f, world: () => dressed, view: () => told, left: () => 0, tell() {}, news() {}, me: () => null } as unknown as Parameters<typeof showSkies>[0]);
       live.frame?.(1 / 60, tick, 0);
     } else if (fog) [fog.near, fog.far] = high ? [1200, 6000] : [700, 2300];
     f.updateFrustum(innerWidth, innerHeight);

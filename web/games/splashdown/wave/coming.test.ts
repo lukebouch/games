@@ -163,7 +163,10 @@ test('a robot that has gone up out of its way stays up until it is over, and goe
     assert.ok(been.every(q => Math.hypot(q.x - next.x, q.z - next.z) > 0.5), 'never back to the same place'); assert.equal(where(), next); been.push(next);
   }
   // One they never get to is given up.
-  const last = been.at(-1)!; Object.assign(body, { x: last.x + 30 }); assert.equal(where(), last); go(25); assert.notEqual(where(), last);
+  const last = been.at(-1)!; Object.assign(body, { x: last.x + 30 }); assert.equal(where(), last);
+  // The further off it was, the longer they are given.
+  for (let s = 0; s < 40 && where() === last; s++) go(1);
+  assert.notEqual(where(), last); assert.notEqual(where(), inland, 'and while it is still on');
   go(60); assert.equal(where(), inland);
 });
 test('one comes in every match, at a different time and from a different side, once people are down', { timeout: 120_000 }, () => {

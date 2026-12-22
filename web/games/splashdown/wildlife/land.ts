@@ -109,15 +109,17 @@ export function restAt(l: Land, n: Needs, x: number, z: number): number {
 /** How far of the way from one place straight to another it can walk, 0 to 1, looking at every metre the line so much as touches. */
 export function walks(l: Land, n: Needs, x0: number, z0: number, x1: number, z1: number): number {
   const dx = x1 - x0, dz = z1 - z0, sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = dx ? 1 / Math.abs(dx) : Infinity, tz = dz ? 1 / Math.abs(dz) : Infinity;
+  const endx = Math.floor(x1), endz = Math.floor(z1);
   let i = Math.floor(x0), k = Math.floor(z0), nx = dx ? (sx > 0 ? i + 1 - x0 : x0 - i) * tx : Infinity, nz = dz ? (sz > 0 ? k + 1 - z0 : z0 - k) * tz : Infinity, y = restAt(l, n, x0, z0);
-  for (;;) {
-    const t = Math.min(nx, nz);
-    if (t > 1) return 1;
-    if (nx < nz) { i += sx; nx += tx; } else { k += sz; nz += tz; }
+  // One line of metres after another until the one it ends in, which on the very line between two is the one to the south or east of it.
+  while (i !== endx || k !== endz) {
+    const east = k === endz || i !== endx && nx < nz, t = east ? nx : nz;
+    if (east) { i += sx; nx += tx; } else { k += sz; nz += tz; }
     const next = restAt(l, n, i + 0.5, k + 0.5);
     if (!can(l, n, cellAt(l, i + 0.5, k + 0.5)) || Math.abs(next - y) > n.step) return Math.max(0, t - 0.02 * Math.min(tx, tz));
     y = next;
   }
+  return 1;
 }
 /** A place in tenths of a metre, as acts have it (way.ts), rounded without ever leaving the metre it is in. */
 export const tenths = (at: number): number => { const n = Math.round(at * 10); return Math.floor(n / 10) === Math.floor(at) ? n : Math.floor(at) * 10 + 9; };
@@ -152,8 +154,8 @@ export function route(l: Land, n: Needs, x0: number, z0: number, x1: number, z1:
       if (nx < 1 || nz < 1 || nx > SPAN - 2 || nz > SPAN - 2) continue;
       const j = nz * SPAN + nx, c = cell(j), all = cost[i] + far;
       if (all >= cost[j] || !can(l, n, c) || Math.abs(heightOf(c) - here) > n.step) continue;
-      // Not across a corner.
-      if (dx && dz && (!can(l, n, cell(z * SPAN + nx)) || !can(l, n, cell(nz * SPAN + x)))) continue;
+      // Not across a corner, nor past one that is a step too high or too low for it: setting off from anywhere but the middle of a metre, it goes over one of the two beside it.
+      if (dx && dz && [cell(z * SPAN + nx), cell(nz * SPAN + x)].some(b => !can(l, n, b) || Math.abs(heightOf(b) - here) > n.step || Math.abs(heightOf(b) - heightOf(c)) > n.step)) continue;
       cost[j] = all; from[j] = i; push(j, all + left(j));
     }
   }

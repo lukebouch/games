@@ -664,6 +664,8 @@ void main() {
     this.extras = []; this.distant = []; this.country = null;
     this.appliedLevel = null;
   }
+  /** Takes off the paint where `wet` says. */
+  wash(wet: (x: number, y: number, z: number) => boolean) { this.paint.wash(wet); }
   clearPaint() { this.paint.clear(); this.ripples.clear(); }
   /** Gold motes off a bell just found. Not for anyone who asked for less motion, or while saving power: the scenery stands still then. */
   sparkle(bell: Box) { if (!still() && !saving()) this.outdoors?.sparkle(bell, seen.drift.value); }

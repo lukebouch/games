@@ -30,6 +30,8 @@ export type Host = {
   /** Leaves something lying there, and gives its Find's id. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): number;
   /** Whether they have a use for it: a gun they have room for, say. */ wants(p: Player, f: Find): boolean;
   /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
+  /** Takes away everything lying where `covered` says, and says what it was. */ sweep(covered: (x: number, y: number, z: number) => boolean): { kind: Kind; n: number; p: readonly [x: number, y: number, z: number] }[];
+  /** Washes off the paint where `wet` says, and breaks the sentries where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
 };
 export const jumper = (p: Player) => p.body as Jumper;
@@ -39,6 +41,7 @@ export type Part = {
   /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
   /** Somewhere of this part's worth a robot's while to go, once it has nothing nearer to do, or null. */ quest?(p: Player): Spot | null;
+  /** Where a robot off somewhere, or nowhere, should go instead, whatever it was after. */ heed?(p: Player, to: Spot | null): Spot | null;
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
@@ -71,6 +74,7 @@ export type Shown = {
   worn?(): string[];
   meters?(): Meter[];
   pins?(): Pin[];
+  flood?(): CanvasImageSource | null;
   gadget?(): string | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** Something other than a gun has their hands. */ idle?(): boolean;

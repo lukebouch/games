@@ -3,36 +3,67 @@ import { DataUtils } from 'three';
 import { saving } from '../../../kit/canvas/battery.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { TICK } from '../../../shared/protocol.ts';
+import { groundAt } from '../../paintball/world.ts';
+import { KINDS } from '../gear.ts';
+import { find } from '../models.ts';
 import type { Show } from '../parts.ts';
-import type { Tide } from '../sea/surface.ts';
+import { PLACES } from '../places.ts';
+import { seaAt, type Tide } from '../sea/surface.ts';
+import { flood } from './flood.ts';
+import { Gulls } from './gulls.ts';
 import { Look, frame, type Frame } from './look.ts';
+import { Scout, shoreOf } from './scout.ts';
 import { Sea } from './sea.ts';
+import * as S from './sounds.ts';
 import { Lumps } from './spray.ts';
 import { DRY, forget, runOf, type Run } from './tide.ts';
-import { BACK, EVERY, LASTS, LONG, STEPS, wayOf } from './wave.ts';
 import { CELL } from './water.ts';
+import { BACK, EVERY, LASTS, LONG, STEPS, WAYS, wayOf } from './wave.ts';
+import { Wrack } from './wrack.ts';
 
-/** Milliseconds a frame may spend catching up. */
-const SPARE = 7;
+/** Milliseconds a frame may spend catching up, and looking ahead. */
+const SPARE = 7, AHEAD = 3;
+/** Seconds after it sets off that the lighthouse sounds its siren, each time it does. */
+const WAILS = [0.6, 10.5, 20.5, 30];
+/** Anyone who gets here later than this, in seconds, isn't told it is coming. */
+const NEWS = 25;
+/** Seconds after which there is no more danger. */
+const PAST = 90;
+const LIGHT = PLACES.find(p => p.name === 'Lighthouse Point')!;
 
-type On = { tide: Tide; run: Run; sea: Sea; lumps: Lumps; look: Look; far: Look; frames: [Frame, Frame]; fars: [Frame, Frame]; n: number; none: Float32Array };
+type On = {
+  id: number; start: number; run: Run; from: number; sea: Sea; lumps: Lumps; look: Look; far: Look; frames: [Frame, Frame]; fars: [Frame, Frame]; n: number; none: Float32Array;
+  scout: Scout; map: HTMLCanvasElement | null; gulls: Gulls; rnd(): number;
+  /** Ticks since it set off, as drawn, and how many wails have been sounded. */ t: number; wails: number; /** Whether each cell has been under water. */ been: Uint8Array;
+};
+type Float = { kind: number; x: number; z: number; tx: number; tz: number; seen: boolean };
+
+/** The same numbers in every browser. */
+const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, n | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
 
 export const showWave: Show = stage => {
-  const { field } = stage;
-  let on: On | null = null;
-  function begin(tide: Tide) {
+  const { field, tell, say, sound } = stage;
+  let on: On | null = null, left: Wrack | null = null, time = 0, next = 0, low = 0, loud = 0, side = 0, wash = 0, spin = 0, washed = 0;
+  const adrift = new Map<number, Float>();
+  function begin(tide: Tide, start: number, t: number) {
     const w = stage.world();
     if (!w) return;
-    const run = runOf(w, tide), { bed } = run, sea = new Sea(bed, field.waterAt(bed.sea)), cells = bed.nx * bed.nz;
-    sea.u.way.value.set(...wayOf(tide.from));
-    on = { tide, run, sea, lumps: new Lumps(), look: new Look(bed.nx, bed.nz), far: new Look(LONG, 1), frames: [frame(cells), frame(cells)], fars: [frame(LONG), frame(LONG)], n: -1, none: new Float32Array(LONG) };
+    const run = runOf(w, tide), { bed } = run, sea = new Sea(bed, field.waterAt(bed.sea)), cells = bed.nx * bed.nz, rnd = seeded(tide.id), way = wayOf(tide.from);
+    sea.u.way.value.set(...way);
+    on = {
+      id: tide.id, start, run, from: tide.from, sea, lumps: new Lumps(), look: new Look(bed.nx, bed.nz), far: new Look(LONG, 1), frames: [frame(cells), frame(cells)], fars: [frame(LONG), frame(LONG)], n: -1, none: new Float32Array(LONG),
+      scout: new Scout(w, tide.from, tide.size), map: null, gulls: new Gulls(shoreOf(bed, WAYS).filter(s => s.open >> tide.from & 1), way, rnd), rnd, t, wails: WAILS.filter(s => s < t * TICK - 1).length, been: new Uint8Array(cells),
+    };
+    left = null; washed = 0;
     field.stage.add(...sea.meshes, on.lumps.mesh);
+    if (t * TICK < NEWS) say('A great wave is coming: get away from the shore', false);
   }
   function end() {
     if (!on) return;
     const w = stage.world();
-    if (w) { forget(w, on.tide.id); field.hideWater(on.run.bed.sea, false); }
-    on.sea.dispose(); on.lumps.dispose(); on = null;
+    if (w) { forget(w, on.id); field.hideWater(on.run.bed.sea, false); }
+    left?.move(0, null, () => true);
+    on.sea.dispose(); on.lumps.dispose(); on = null; adrift.clear();
   }
   /** Takes in every step up to the one after `step`. */
   function take(o: On, step: number) {
@@ -48,38 +79,117 @@ export const showWave: Show = stage => {
       // The strip runs along x, whichever way the wave goes.
       turn(o, far);
       o.sea.take(f, far, s.level, o.look.breaks);
+      for (let c = 0; c < s.level.length; c++) if (s.level[c] !== DRY) o.been[c] = 1;
     }
     return true;
   }
   /** Speeds and leans along the strip, turned to the way the wave goes. */
   function turn(o: On, f: Frame) {
-    const [x, z] = wayOf(o.tide.from);
+    const [x, z] = wayOf(o.from);
     for (let i = 0; i < f.lean.length; i += 4) { const a = DataUtils.fromHalfFloat(f.lean[i + 2]), b = DataUtils.fromHalfFloat(f.run[i]); f.lean[i + 2] = DataUtils.toHalfFloat(a * x); f.lean[i + 3] = DataUtils.toHalfFloat(a * z); f.run[i] = DataUtils.toHalfFloat(b * x); f.run[i + 1] = DataUtils.toHalfFloat(b * z); }
   }
+  /** What it is heard as from here, a few times a second. `crest` is how far along its way the crest is. */
+  function noises(o: On, crest: number) {
+    const { position: e, matrixWorld: { elements: m } } = field.cam, [dx, dz] = wayOf(o.from), t = o.t * TICK, pan = (x: number, z: number) => (x * m[0] + z * m[2]) / (Math.hypot(x, z) || 1);
+    for (; o.wails < WAILS.length && t >= WAILS[o.wails]; o.wails++) {
+      const x = LIGHT.x - e.x, z = LIGHT.z - e.z, near = 1 / (1 + (Math.hypot(x, z) / 170) ** 2);
+      tell(S.siren(near), pan(x, z), 0.32 + 0.5 * near);
+    }
+    if (t > 1 && t < 16 && Math.random() < 0.09) tell(S.cries, Math.random() - 0.5, 0.7 / (1 + Math.max(0, e.y - 10) / 40));
+    let sum = 0, over = 0;
+    for (const b of o.look.breaks) { const x = b.x - e.x, z = b.z - e.z, k = b.hard * (b.top - b.foot) / (1 + ((x * x + z * z + (b.top - e.y) ** 2) / 500)); sum += k; over += k * pan(x, z); }
+    side = sum > 0 ? over / sum : side;
+    loud = Math.min(1, sum / 9);
+    // Long before it is here, it is somewhere out that way.
+    const away = Math.abs(e.x * dx + e.z * dz - crest);
+    low = t > 6 && t < 75 ? Math.max(0, 1 - Math.max(0, away - 60) / 900) ** 1.5 * (0.35 + 0.65 * Math.min(1, t / 30)) : 0;
+    // Thin water running nearby.
+    const s = o.run.after(Math.max(0, o.n - 1)), { nx, nz, x0, z0, high } = o.run.bed, i = Math.floor((e.x - x0) / CELL), k = Math.floor((e.z - z0) / CELL);
+    let thin = 0;
+    if (s && t > 25) for (let q = Math.max(0, k - 6); q <= Math.min(nz - 1, k + 6); q++) for (let p = Math.max(0, i - 6); p <= Math.min(nx - 1, i + 6); p++) { const c = q * nx + p, d = s.level[c] === DRY ? 0 : s.level[c] - high[c]; if (d > 0.03 && d < 1) thin += Math.min(3, Math.hypot(s.vx[c], s.vz[c])) / (3 + Math.hypot(p - i, q - k) * 2); }
+    wash = Math.min(1, thin / 6) / (1 + Math.max(0, e.y - 12) / 25);
+    const slam = o.look.breaks.find(b => b.wall && b.hard > 0.7);
+    if (slam && Math.random() < 0.12) sound(S.slam, slam.x, slam.foot + 1, slam.z, 1.3);
+  }
+  const mine = () => { const m = stage.me(); return m && (m.tumble?.t ?? -1) >= 0 ? m : null; };
   return {
     frame(dt, tick, part) {
-      const v = stage.view(), w = v?.wave;
-      const tide = w?.length ? { id: w[0], from: w[2], size: w[3], t: 0 } : null;
-      if (on && on.tide.id !== tide?.id) end();
-      if (tide && !on) begin(tide);
-      if (!on || !w) return;
-      const t = Math.max(0, tick + part - w[1]);
-      if (t * TICK > LASTS) { field.hideWater(on.run.bed.sea, false); for (const m of on.sea.meshes) m.visible = false; return; }
-      const step = Math.min(STEPS - 1, Math.floor(t / EVERY));
-      on.run.reach(step + 1, SPARE);
-      const ready = take(on, step);
-      field.hideWater(on.run.bed.sea, ready);
-      const s = on.run.after(step);
+      const v = stage.view(), w = v?.wave, me = stage.me();
+      time += dt; spin += dt;
+      if (on && on.id !== w?.[0]) end();
+      if (!w?.length) { left?.move(dt, null, () => true); return; }
+      const [id, start, from, size] = w;
+      // Whoever is playing is a little ahead of the match as the rest of it is drawn, and so is the water round them.
+      const due = Math.max(0, me?.tide ? me.tide.t - 1 + part : tick + part - start);
+      if (!on) begin({ id, from, size, t: 0 }, start, due);
+      if (!on) return;
+      const to = on.t + dt / TICK;
+      const t = on.t = Math.abs(due - on.t) > 30 ? due : to + (due - to) * Math.min(1, dt * 4), { bed } = on.run;
+      if (t * TICK > LASTS) { field.hideWater(bed.sea, false); for (const m of on.sea.meshes) m.visible = false; return; }
+      const step = Math.min(STEPS - 1, Math.floor(t / EVERY)), up = on.run.reach(step + 1, SPARE), ready = take(on, step);
+      if (up && !on.map && on.scout.go(Infinity, AHEAD)) { on.map = flood(stage.world()!, on.scout); left = new Wrack(stage.world()!, on.scout, on.rnd); }
+      field.hideWater(bed.sea, ready);
+      const s = on.run.after(step), now = on.run.after(step + 1);
       let crest = 0;
       if (s) for (let i = 1; i < LONG; i++) if (s.open[i] > s.open[crest]) crest = i;
+      const far = (crest + 0.5) * CELL - BACK;
       on.sea.u.part.value = Math.min(1, t / EVERY - step);
-      on.sea.show(field.cam.position, (x, y, z, r) => field.inView(x, y, z, r), (crest + 0.5) * CELL - BACK, field.waterAt(on.run.bed.sea).plain);
-      const now = on.run.after(step + 1), { bed } = on.run;
-      on.lumps.move(dt, ready ? on.look.breaks : [], field.cam.position, (x, y, z, r) => field.inView(x, y, z, r), (x, z) => {
-        const c = Math.floor((z - bed.z0) / CELL) * bed.nx + Math.floor((x - bed.x0) / CELL), l = now?.level[c];
-        return l === undefined || l === DRY ? null : l;
-      }, still() ? 0.12 : saving() ? 0.4 : 1);
-      if (!ready) for (const m of on.sea.meshes) m.visible = false; else on.sea.meshes[on.sea.meshes.length - 1].visible = true;
+      on.sea.show(field.cam.position, (x, y, z, r) => field.inView(x, y, z, r), far, field.waterAt(bed.sea).plain);
+      on.sea.meshes[on.sea.meshes.length - 1].visible = ready;
+      if (!ready) { for (const m of on.sea.meshes) m.visible = false; return; }
+      const at = (x: number, z: number) => Math.floor((z - bed.z0) / CELL) * bed.nx + Math.floor((x - bed.x0) / CELL), level = (x: number, z: number) => { const l = now?.level[at(x, z)]; return l === undefined || l === DRY ? null : l; };
+      on.lumps.move(dt, on.look.breaks, field.cam.position, (x, y, z, r) => field.inView(x, y, z, r), level, still() ? 0.12 : saving() ? 0.4 : 1);
+      left?.move(dt, c => now?.level[c] !== DRY, c => !!on!.been[c]);
+      const { been } = on;
+      if (now && step >= washed + 5) washed = step, field.wash((x, y, z) => { const c = at(x, z), l = now.level[c]; return !!been[c] && l !== DRY && l > y + 0.05; });
+      if (time > next && v?.phase === 'play') {
+        next = time + S.PIECE / 2;
+        noises(on, far);
+        if (low > 0.03) tell(S.rumble, 0, low);
+        if (loud > 0.03) tell(S.roar(loud), side, 0.25 + 0.75 * loud);
+        if (wash > 0.04) tell(S.drain, 0, wash);
+      }
     },
+    air() {
+      const m = mine(), w = stage.world();
+      if (!m || !w) return null;
+      // From a little way back and clear of the water, or there would be nothing to see but foam.
+      const s = seaAt(w, m.x, m.z, m.tide), eye = m.y + 1.6;
+      return { yaw: 0, roll: Math.sin(spin * 3.1) * 0.16, up: Math.max(0.7, (s?.y ?? eye) + 1.1 - eye), back: 4.2 };
+    },
+    hang(id) {
+      if (id === stage.myId ? !mine() : !stage.view()?.tumbling.includes(id)) return null;
+      return still() ? { yaw: id, pitch: -1.2, roll: 0 } : { yaw: spin * 2.3 + id, pitch: -1.3 + Math.sin(spin * 4.1 + id) * 0.9, roll: Math.sin(spin * 5.3 + id * 2) * 1.2, hands: [[-0.55, 0.9 + 0.3 * Math.sin(spin * 9), -0.25], [0.55, 0.9 + 0.3 * Math.cos(spin * 8), -0.25]] };
+    },
+    draw(now) {
+      const r = field.things.rig, w = stage.world(), v = stage.view(), e = field.cam.position, sees = (x: number, y: number, z: number, n: number) => field.inView(x, y, z, n);
+      if (!w) return;
+      left?.draw(r, e, stage.now(), sees);
+      if (!on) return;
+      if (!still()) on.gulls.draw(r, on.t * TICK, (x, z) => Math.max(groundAt(w, x, z), on!.run.bed.sea), sees);
+      // What it is carrying off bobs along on it.
+      for (const f of adrift.values()) f.seen = false;
+      const all = v?.adrift ?? [];
+      for (let i = 0; i < all.length; i += 4) {
+        const f = adrift.get(all[i]), x = all[i + 2] / 10, z = all[i + 3] / 10;
+        if (f) { f.tx = x; f.tz = z; f.seen = true; } else adrift.set(all[i], { kind: all[i + 1], x, z, tx: x, tz: z, seen: true });
+      }
+      const tide = { id: on.id, from: on.from, size: on.run.surge.size, t: Math.floor(on.t) };
+      for (const [n, f] of adrift) {
+        if (!f.seen) { adrift.delete(n); continue; }
+        f.x += (f.tx - f.x) * 0.12; f.z += (f.tz - f.z) * 0.12;
+        const s = seaAt(w, f.x, f.z, tide), y = s ? s.y - 0.25 : groundAt(w, f.x, f.z);
+        if (Math.hypot(f.x - e.x, f.z - e.z) < 90 && sees(f.x, y + 0.5, f.z, 1.5)) find(r.reset().move(f.x, y + 0.08 * Math.sin(now * 2.2 + n), f.z).rz(0.35 * Math.sin(now * 1.7 + n)).rx(0.3 * Math.sin(now * 1.3 + n * 2)), KINDS[f.kind], still() ? 0 : now);
+      }
+    },
+    ask() {
+      const m = stage.me();
+      if (!on || !m || !on.map || m.aboard || m.air || on.t * TICK > PAST) return null;
+      const { scout } = on;
+      if (m.y > scout.bed.sea + 0.3 && !scout.reaches(m.x, m.y, m.z)) return null;
+      const c = scout.cell(m.x, m.z), when = c >= 0 && scout.when[c] >= 0 ? scout.when[c] * EVERY - on.t : 0, s = Math.ceil(when * TICK);
+      return s > 0 && s < 60 ? `The wave gets here in ${s}: go higher up` : on.t * TICK < 45 ? 'The wave is coming: go higher up' : null;
+    },
+    flood: () => (on && on.t * TICK < PAST ? on.map : null),
   };
 };

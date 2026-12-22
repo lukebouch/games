@@ -451,6 +451,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.sentries = this.sentries.filter(o => o !== s);
     this.say({ e: 'wreck', of: s.by, by, at: [K.mm(s.x), K.mm(s.y), K.mm(s.z)] });
   }
+  /** Water has got to the paint where `wet` says, which comes off, and to the sentries where `rough` does, which break. For a game with a sea that moves. */
+  protected wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean) {
+    this.unmark(this.paint.filter(p => wet(...p.at)));
+    for (const s of [...this.sentries]) if (rough(s.x, s.y, s.z)) this.dent(s, s.by, s.hp);
+  }
   private foes(p: Player, o: Player) { return !this.exploring && o.alive && o !== p && !(this.teams && o.team === p.team); }
   private guard(shots: Flying[]) {
     for (const s of this.sentries) {
@@ -485,6 +490,13 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const l = Math.hypot(b.vx, b.vy, b.vz) || 1;
     this.burst(p, { x: x - b.vx / l * 0.15, y: y - b.vy / l * 0.15, z: z - b.vz / l * 0.15 }, G.ROCKET_BLAST, b.rewind, spared, true);
   }
+  private unmark(marks: readonly K.Paint[]) {
+    if (!marks.length) return;
+    const gone = new Set(marks), fresh = this.paint.length - this.newPaint;
+    this.newPaint -= this.paint.slice(fresh).filter(p => gone.has(p)).length;
+    this.paint = this.paint.filter(p => !gone.has(p));
+    for (const p of marks) { this.cover.drop(this.covers.get(p)!); this.covers.delete(p); }
+  }
   private mark(paint: K.Paint, quiet = false) {
     this.painted(paint.by, paint.at, paint.n);
     // A water hit still reaches everyone now, but has no mark for someone joining later.
@@ -493,12 +505,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       const { tiles, drips } = splash(this.world, this.deco ??= decoNear(this.world), paint.b, paint.at, paint.n);
       const { entry, buried } = this.cover.add(paint, { tiles, at: paint.at, n: paint.n, seed: paint.b, drips });
       this.covers.set(paint, entry);
-      if (buried.length) {
-        const gone = new Set(buried), fresh = this.paint.length - this.newPaint;
-        this.newPaint -= this.paint.slice(fresh).filter(p => gone.has(p)).length;
-        this.paint = this.paint.filter(p => !gone.has(p));
-        for (const p of buried) { this.cover.drop(this.covers.get(p)!); this.covers.delete(p); }
-      }
+      this.unmark(buried);
       if (this.paint.length > G.PAINT_KEPT) { const p = this.paint.shift()!; this.cover.drop(this.covers.get(p)!); this.covers.delete(p); }
     }
     this.say({ e: 'paint', ...paint, ...(quiet ? { quiet: 1 as const } : {}) });

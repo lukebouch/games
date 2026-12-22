@@ -77,7 +77,7 @@ export class Splashdown extends PaintballMatch {
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
-    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.quest(p); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
+    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.parts.reduce<Spot | null>((to, q) => q.heed ? q.heed(p, to) : to, this.quest(p)); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
   }
   private host(): Host {
     // Inside its getters `this` is the host itself.
@@ -86,7 +86,8 @@ export class Splashdown extends PaintballMatch {
       world: this.world, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
       get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'),
+      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => this.wash(wet, rough),
+      sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }), drown: p => this.lose(p, 'sea'),
     };
   }
   /** With only a pistol, and not much paint. */

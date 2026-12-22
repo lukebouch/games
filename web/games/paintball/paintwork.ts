@@ -128,6 +128,8 @@ if (wet) {
       this.place(s, part, tiles);
     }
   }
+  /** Water has washed off whatever is where `wet` says. */
+  wash(wet: (x: number, y: number, z: number) => boolean) { for (const s of this.splats) if (wet(s.centre[0], s.centre[1], s.centre[2])) this.remove(s); }
   private room() { return this.free.length + SQUARES - this.top; }
   private remove(s: Splat) {
     if (!this.splats.delete(s)) return;

@@ -227,6 +227,7 @@ export const ride: Extra['open'] = given => {
     names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
+    flood: () => first(p => p.flood?.()),
     gadget: () => first(p => p.gadget?.()),
     blocks: (...way) => { let near: number | null = null; for (const p of parts) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
   };

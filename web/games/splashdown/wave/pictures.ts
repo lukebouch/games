@@ -21,7 +21,7 @@ async function open(from: number, size: number, lighting = 'Auto') {
   field = new Field(canvas); await field.loadWorld(w, r.value, false, false); field.lighting = lighting as typeof field.lighting;
   wave[2] = from; wave[3] = size;
   const nothing = () => {};
-  shown = showWave({ field, myId: 1, me: () => null, world: () => w, tell: nothing, say: nothing, sound: nothing, splash: nothing, burst: nothing, view: () => ({ wave, tick, players: [] }) as unknown as View, colour: () => '#fff', now: () => tick / 60 } satisfies Stage);
+  shown = showWave({ field, myId: 1, me: () => null, world: () => w, left: () => 300, tell: nothing, say: nothing, sound: nothing, splash: nothing, burst: nothing, view: () => ({ wave, tick, players: [] }) as unknown as View, colour: () => '#fff', now: () => tick / 60 } satisfies Stage);
   for (let i = 0; i < 3; i++) { draw(); await frame(); }
   if (lighting !== 'Low') await field.prepareDaylight();
 }

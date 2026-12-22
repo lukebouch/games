@@ -61,7 +61,7 @@ export function runOf(w: World, { id, from, size }: Tide): Run {
 export function forget(w: World, id: number) { runs.get(w)?.delete(id); }
 
 /** What the four cells round a spot say, those that are dry having no say. */
-function sample(b: Bed, s: Still, x: number, z: number): Surface | null {
+export function sample(b: Bed, s: Still, x: number, z: number): Surface | null {
   const p = (x - b.x0) / CELL - 0.5, q = (z - b.z0) / CELL - 0.5, i = Math.floor(p), k = Math.floor(q), u = p - i, v = q - k;
   if (i < 0 || k < 0 || i >= b.nx - 1 || k >= b.nz - 1) return null;
   let y = 0, vx = 0, vz = 0, of = 0;
@@ -73,9 +73,13 @@ function sample(b: Bed, s: Still, x: number, z: number): Surface | null {
   }
   return of < 0.001 ? null : { y: y / of, vx: vx / of, vz: vz / of };
 }
-/** The surface at `x`, `z` while there is a wave: null where it is dry. Until it has been worked out that far, `undefined`. */
+/** How many steps whoever asks may have to wait for, a millisecond or so each. */
+const WAIT = 4;
+/** The surface at `x`, `z` while there is a wave: null where it is dry. For someone who joined halfway, `undefined` until whatever draws it has caught up. */
 export function tideAt(w: World, x: number, z: number, tide: Tide): Surface | null | undefined {
-  const r = runOf(w, tide), step = Math.min(STEPS - 1, Math.floor(tide.t / EVERY)), a = r.after(step), b = r.after(step + 1);
+  const r = runOf(w, tide), step = Math.min(STEPS - 1, Math.floor(tide.t / EVERY)), at = r.surge.n;
+  if (at <= step && at > step - WAIT) r.reach(step);
+  const a = r.after(step), b = r.after(step + 1);
   if (!a || !b) return undefined;
   const p = sample(r.bed, a, x, z), q = sample(r.bed, b, x, z);
   if (!p && !q) return null;

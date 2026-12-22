@@ -13,7 +13,8 @@ import { legendShow } from './legend-show.ts';
 import { LEADER, YOUNG, kindOf, type Kind, type Name } from './kinds.ts';
 import { cellAt, floorAt, landOf, type Land } from './land.ts';
 import { meets } from './meets.ts';
-import { animal, den } from './models.ts';
+import { den } from './models.ts';
+import { wildly } from '../guide/wild.ts';
 import * as S from './sounds.ts';
 import { BOLT, CHARGE, FLY, GO, HIDE, LEAP, LOOK, SOAR, SWARM, WARN, newAt, where, type Act, type At } from './way.ts';
 
@@ -83,7 +84,7 @@ export const showWildlife: Show = s => {
     pose.far = seen < 22 + 9 * long ? 0 : seen < 62 + 16 * long ? 1 : 2; pose.coat = b.coat; pose.load = b.load ? FINDS[b.load - 1] : null; pose.paint = paint;
     r.reset().move(d.x, d.y, d.z).ry(d.yaw);
     if (air && seen > SMALL_FROM) r.scale(Math.min(LARGER, 1 + (seen - SMALL_FROM) / 130));
-    animal(r, k.name as Name, pose);
+    wildly(boxes, k.name as Name, pose, d.x, d.y, d.z, tick);
     if (seen < 60 && !at.off && !pose.wet && at.rest < 1e6 && b.act[0] !== HIDE && k.life !== 'cave') { const w = k.size[1] * b.size * 1.5, l = k.size[0] * b.size * 1.25; shades.rig.reset().move(d.x, floorAt(land!, d.x, d.z) + 0.02, d.z).ry(d.yaw).box(w, 0.004, l, '#000'); }
   }
   return {

@@ -18,7 +18,7 @@ export function menu(now: number) {
   if (!p || (screen !== 'lobby' && phase !== 'ended' && !stuck && !dialog?.matches(':modal'))) { stepped(0, 0, now); return; }
   if (screen === 'lobby' && p.right.y) document.getElementById('lobby')!.scrollTop += p.right.y * 18;
   const { dx, dy } = steps(p), step = stepped(dx, dy, now);
-  const spots = reachable(document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(dialog ? 'dialog[open] :is(button, input, select)' : stuck ? '#stage :is(.loading, .pb-load) button' : '#update button, #asks, #handover, #call, #mic, #hangup, #openoptions, #shelf button, #setup button, #setup select, #howto summary, #endbtns button'));
+  const spots = reachable(document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(dialog ? 'dialog[open] :is(button, input, select)' : stuck ? '#stage :is(.loading, .pb-load) button' : '#update button, #asks, #handover, #call, #mic, #hangup, #openoptions, #shelf button, #setup button, #setup select, #howto summary, #endbtns button, .sd-keep button'));
   const at = spots.find(e => e === document.activeElement);
   if (dialog && p.hit('B')) { dialog.close(); return; }
   if (p.hit('B')) { const back = document.getElementById('change'); if (spots.some(e => e === back)) back!.click(); return; }

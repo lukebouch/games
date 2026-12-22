@@ -1,4 +1,5 @@
 // The browser's side of the legend: where it has got to and what it looks like doing it, what it leaves about before anybody finds it, and what comes of bothering it.
+import { legendary } from '../guide/wild.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import type { Boxes } from '../../../kit/three/boxes.ts';
@@ -189,7 +190,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
     r.reset().move(d.x, d.y, d.z).ry(d.yaw);
     // The one in the sky is drawn larger the further off it is, to be made out from anywhere.
     if (t.kind === BIRD && seen > 90) r.scale(Math.min(1.8, 1 + (seen - 90) / 300)); else if (t.kind === HARE && seen > 25) r.scale(Math.min(1.7, 1 + (seen - 25) / 90));
-    giant(r, t.kind, p);
+    giant(r, t.kind, p); legendary(t.kind, d.x, t.kind === BIRD ? d.y : d.y + k.size[2] / 2, d.z, big, !!t.cross, p.over);
     if (seen < 90 && t.kind !== MOSSY && t.kind !== BIRD && what !== HIDE) shades.rig.reset().move(d.x, floorAt(land!, d.x, d.z) + 0.02, d.z).ry(d.yaw).box(k.size[1] * 1.3, 0.004, k.size[0] * 1.5, '#000');
     if (t.kind === MOSSY && seen < 200 && what !== HIDE) wake();
   }

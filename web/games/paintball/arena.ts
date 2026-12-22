@@ -111,7 +111,7 @@ export type Extra = {
   };
 };
 /** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
-export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean };
+export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean; /** What their left hand holds on to, with their gun in the other. */ grip?: Pose['grip'] };
 /** How high their chest is over their feet. */
 const CHEST = 1.25;
 /** What each gun sounds like. */
@@ -1091,7 +1091,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (dark) { t.light = UNSEEN; t.shade = SHAPE; }
       // On wings, they lie along the way they go.
       const lean = more?.wings(p.id) ? -0.95 : 0, hang = d.out < 0 ? more?.hang(p.id) : null, stand = (down = 0) => hang ? r.reset().move(d.x, d.y + CHEST, d.z).ry(hang.yaw).rx(hang.pitch).rz(-hang.roll).move(0, -CHEST, 0) : r.reset().move(d.x, d.y - down, d.z).ry(d.yaw).rx(lean);
-      pose.hands = hang?.hands; pose.sit = hang?.sit; if (hang) pose.pace = 0;
+      pose.hands = hang?.hands; pose.sit = hang?.sit; pose.grip = hang?.grip; if (hang) pose.pace = 0;
       fighter(stand(), pose);
       if (more && d.out < 0) more.wear(p.id, stand(0.45 * d.crouch));
       t.shade = null;
@@ -1194,7 +1194,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     hold.c = colorOf(player(myId)); hold.gold = !!m.gold; hold.outfit = G.outfitOf(own.rank?.n ?? 1); hold.ammo = m.ammo; hold.reload = m.reload ? 1 - m.reload / m.refill : -1; hold.item = P.isGun(input.item) ? m.gun : input.item; hold.aim = zoom; hold.kick = calm ? 0 : kick;
     hold.bobX = calm ? 0 : Math.sin(bob) * 0.014 * sway; hold.bobY = calm ? 0 : -Math.abs(Math.cos(bob)) * 0.014 * sway + 0.007 * sway; hold.lagX = calm ? 0 : lagX; hold.lagY = calm ? 0 : -lagY + clamp(m.vy * -0.005, -0.05, 0.05); hold.tall = field.cam.aspect < 1; hold.draw = calm ? 0 : draw;
     // Behind the scope there is only the scope.
-    hold.torch = night && hold.item !== G.SNIPER;
+    hold.torch = night && hold.item !== G.SNIPER; hold.one = !!more?.hang(myId)?.grip;
     // An empty hand where the gun was.
     if (m.down && P.isGun(input.item)) return;
     if (!throughScope() && !peers() && !outside() && !more?.idle()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);

@@ -41,6 +41,8 @@ const OUT = 7.5, CLEAR = 2.6;
 const EACH = 0.5;
 /** One car's way from the first stop to the last, sampled every EACH metres: where its floor is and which way along that is. */
 export type Track = { side: 1 | -1; x: Float64Array; y: Float64Array; z: Float64Array; dx: Float64Array; dz: Float64Array; /** How far along each stop is. */ stops: number[] };
+/** Half how thick a pylon is. */
+export const MAST = 0.4;
 export type Pylon = { x: number; z: number; /** The ground there, how high its arms are, and the way the line goes over it. */ foot: number; y: number; dx: number; dz: number };
 export type Cable = { stops: Mark[]; tracks: [Track, Track]; pylons: Pylon[]; /** Ticks from each stop to the next, and from one end to the other with every wait. */ runs: number[]; half: number; /** All it goes over, with room round it. */ x0: number; z0: number; x1: number; z1: number };
 /** Where a car is: the middle of its floor, the way it points, how fast it goes, and which stop it stands at. `open` is whether its gates are. */

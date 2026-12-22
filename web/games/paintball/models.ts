@@ -208,6 +208,8 @@ export type Pose = {
   hands?: readonly [left: Point, right: Point];
   /** Sitting down, their knees bent before them. */
   sit?: boolean;
+  /** What their left hand holds on to, from the middle of their hips, while the right keeps the gun. */
+  grip?: Point;
 };
 type Point = readonly [x: number, y: number, z: number];
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
@@ -279,11 +281,12 @@ export function fighter(r: Rig, p: Pose) {
   else {
     const re = p.reload >= 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0, g = HELD[p.gun], G = 0.68, gy = -0.04, gz = -0.34;
     r.push().move(0, top - 0.08, 0).rx(p.pitch + lean - re * 0.35).move(0, 0, p.kick * 0.06);
-    arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a, bands);
+    if (!p.grip) arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a, bands);
     r.push().move(0, gy, gz).scale(G); gunModel(r, p.gun, c, undefined, p.kick); r.move(...UNDER); LAMP.set(r.m); r.pop();
     arm(r, sx, 0.04, 0, g.grip[0] * G + 0.02, gy + g.grip[1] * G + 0.03, gz + g.grip[2] * G, 1, a, bands);
     if (re > 0.2) r.box(0.12, 0.2, 0.12, c, -0.02, gy + 0.36 + (1 - re) * 0.2, gz + 0.02);
     r.pop();
+    if (p.grip) arm(r, -sx, sy, 0, p.grip[0], p.grip[1], p.grip[2], -1, a, bands);
   }
   // Head: a little of the pitch.
   r.move(0, top + 0.05, 0).rx(lean + (dead ? 0.3 : Math.max(-0.5, Math.min(0.6, p.pitch * 0.6))));
@@ -299,7 +302,7 @@ export function fighter(r: Rig, p: Pose) {
   r.pop();
 }
 
-export type Hold = { c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
+export type Hold = { /** The left hand is busy elsewhere. */ one?: boolean; c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
 export const handFov = (tall: boolean) => tall ? 74 : 62;
 
 function holdGun(r: Rig, h: Hold) {
@@ -335,7 +338,7 @@ export function hands(r: Rig, h: Hold) {
     return;
   }
   const gun = h.item < GRENADE ? h.item as Gun : RIFLE, g = HELD[gun];
-  if (u < 0) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
+  if (u < 0 && !h.one) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
   gunModel(r, gun, h.gold ? GOLD : c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
   if (u >= 0) {

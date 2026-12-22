@@ -106,7 +106,10 @@ test('whoever walks into a cable car is carried in it to the next stop, can walk
   assert.ok(Math.abs((b.x - a.x) * a.dx + (b.z - a.z) * a.dz - CAR.l) < 0.01, 'up against its front'); assert.equal(b.y, a.y); assert.ok(b.ground);
   r.until(() => carAt(line, 0, r.t, a).open);
   // The platform is between the two cars, to the left of this one.
-  r.until(() => !b.rail, 200, { fwd: 1, yaw: Math.atan2(-a.dz, a.dx) });
+  const out = { fwd: 1, yaw: Math.atan2(-a.dz, a.dx) };
+  for (let i = 0; i < 20; i++) r.tick(out);
+  assert.equal(on(b), 'car', 'not through its side, only by its gates');
+  r.until(() => (b.x - a.x) * a.dx + (b.z - a.z) * a.dz < 0.2, 200, { fwd: -1, yaw }); r.until(() => !b.rail, 200, out);
   assert.equal(b.rail, undefined);
   assert.ok(Math.hypot(b.x - line.stops[1].x, b.z - line.stops[1].z) < 1.9);
 });

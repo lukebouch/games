@@ -6,7 +6,8 @@ import { cast, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { opening } from '../canopy.ts';
 import type { Jumper, Way } from '../jumper.ts';
-import { BANG, CAP, CAR, ENDS, HANG, LOADED, PULL, SNOUT, SPOUT, barrelAt, cableAt, carAt, climbAt, ease, gushAt, newCar, ridesOf, stretchAt, type Cannon, type Point, type Rides, type Zip } from './lines.ts';
+import { GATE } from './hull.ts';
+import { BANG, CAP, CAR, ENDS, HANG, LOADED, MAST, PULL, SNOUT, SPOUT, barrelAt, cableAt, carAt, climbAt, ease, gushAt, newCar, ridesOf, stretchAt, type Cannon, type Point, type Rides, type Zip } from './lines.ts';
 
 /** What has them. `n` is its place among the world's marks, or for a cable car its line's among them, and `t` how many ticks it has had them. */
 export type Rail =
@@ -84,7 +85,7 @@ function grab(all: Rides, b: Jumper): (Rail & { on: 'zip' }) | null {
 }
 
 function car(all: Rides, b: Jumper, m: P.Weapon, k: K.Control, r: Rail & { on: 'car' }, now: number) {
-  const press = pressed(b, k), line = all.cables[r.n], door = -line.tracks[r.c].side;
+  const press = pressed(b, k), line = all.cables[r.n];
   carAt(line, r.c, now, at);
   let { side, fwd } = k;
   const len = sq(side * side + fwd * fwd); if (len > 1) { side /= len; fwd /= len; }
@@ -94,7 +95,8 @@ function car(all: Rides, b: Jumper, m: P.Weapon, k: K.Control, r: Rail & { on: '
   const ef = wx * at.dx + wz * at.dz - r.vf, eg = wz * at.dx - wx * at.dz - r.vg, e = sq(ef * ef + eg * eg), a = Math.min(1, G.GROUND_ACCEL * TICK / (e || 1));
   let vf = r.vf + ef * a, vg = r.vg + eg * a, f = r.f + vf * TICK, g = r.g + vg * TICK;
   if (f > CAR.l || f < -CAR.l) { f = lim(f, -CAR.l, CAR.l); vf = 0; }
-  const out = at.open && g * door > 0;
+  // Its gates are open on both sides of it, and its sides are not.
+  const out = at.open && f < GATE - 0.15 && f > 0.15 - GATE;
   if (!out && (g > CAR.w || g < -CAR.w)) { g = lim(g, -CAR.w, CAR.w); vg = 0; }
   b.x = at.x + at.dx * f - at.dz * g; b.y = at.y; b.z = at.z + at.dz * f + at.dx * g;
   b.vx = at.dx * vf - at.dz * vg; b.vz = at.dz * vf + at.dx * vg; b.vy = 0;
@@ -103,8 +105,8 @@ function car(all: Rides, b: Jumper, m: P.Weapon, k: K.Control, r: Rail & { on: '
   if (press) {
     // Over the side the way they look, with the car's own speed.
     b.vx = at.dx * at.v - s * 5; b.vz = at.dz * at.v - c * 5; b.vy = 6.2;
-    fling(b, line.stops.length);
-  } else if (out && g * door > CAR.w + 0.32) delete b.rail;
+    fling(b, -1);
+  } else if (out && (g > CAR.w + 0.32 || g < -CAR.w - 0.32)) delete b.rail;
   else b.rail = { on: 'car', n: r.n, t: r.t + 1, c: r.c, f, g, vf, vg };
   return ball;
 }
@@ -112,13 +114,13 @@ function car(all: Rides, b: Jumper, m: P.Weapon, k: K.Control, r: Rail & { on: '
 function aboard(all: Rides, b: Jumper, now: number): (Rail & { on: 'car' }) | null {
   if (b.by?.busy) return null;
   for (let n = 0; n < all.cables.length; n++) for (const c of SIDES) {
-    const line = all.cables[n], t = line.tracks[c];
+    const line = all.cables[n];
     if (b.x < line.x0 || b.x > line.x1 || b.z < line.z0 || b.z > line.z1) break;
     carAt(line, c, now, at);
     const x = b.x - at.x, z = b.z - at.z, f = x * at.dx + z * at.dz, g = z * at.dx - x * at.dz;
     if (f < -CAR.l || f > CAR.l || g < -CAR.w || g > CAR.w || b.y < at.y - 0.6 || b.y > at.y + 1.1 || b.vy > 3) continue;
     // Shut gates keep out whoever only stands beside it.
-    if (at.at >= 0 && !at.open && g * -t.side > CAR.w - 0.25) continue;
+    if (at.at >= 0 && !at.open && (g > CAR.w - 0.25 || g < 0.25 - CAR.w)) continue;
     delete b.glide; delete b.line;
     return { on: 'car', n, t: 0, c, f, g, vf: b.vx * at.dx + b.vz * at.dz, vg: b.vz * at.dx - b.vx * at.dz };
   }
@@ -163,6 +165,14 @@ function shot(w: World, b: Jumper, m: P.Weapon, k: K.Control, r: Rail) {
   return P.trigger(m, k, STEADY);
 }
 
+/** Round the foot of a pylon, which isn't in the world as where it stands follows from everything that is. */
+function round(all: Rides, b: Jumper) {
+  for (const c of all.cables) for (const p of c.pylons) {
+    const x = b.x - p.x, z = b.z - p.z, r = MAST + G.HALF, d = x * x + z * z;
+    if (d > r * r || b.y > p.y + CAR.rope || b.y < p.foot - 1) continue;
+    const l = sq(d) || 1; b.x = p.x + (d ? x : 1) / l * r; b.z = p.z + z / l * r;
+  }
+}
 /** Thrown off a mushroom they stand on, or have just come down on. */
 function bounce(all: Rides, b: Jumper, k: K.Control) {
   if (b.ground) for (const q of all.bounces) {
@@ -202,6 +212,7 @@ export const ridden: Way = (w, b, m, k, tick) => {
     else { const c = all.cannons.find(c => c.n === r.n); if (c && r.on === 'barrel') return barrel(c, b, m, k, r); if (c) return shot(w, b, m, k, r); }
     delete b.rail; return null;
   }
+  round(all, b);
   bounce(all, b, k);
   if (now !== undefined) spout(all, b, now);
   if (b.rail && b.rail.t < AGAIN) return null;

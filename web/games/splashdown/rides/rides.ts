@@ -12,7 +12,7 @@ export const EACH = 5;
 /** What Told.riders calls each way of being carried. */
 export const ON = ['zip', 'car', 'barrel', 'shot', 'flung'] as const satisfies readonly Rail['on'][];
 export type Told = {
-  /** Who is on something, EACH numbers each: their id, which of ON, its place as in step.ts Rail, then how far along a line they are and nothing, or where in a car, or ticks in a barrel and nothing. */
+  /** Who is on something, EACH numbers each: their id, which of ON, its place as in step.ts Rail (twice that for a car, and one more for a line's second), then how far along a line they are and nothing, or where in a car, or ticks since the rest began and nothing. */
   riders: number[];
 };
 /** Someone doing nothing. */
@@ -61,7 +61,7 @@ export function rides(host: Host): Part {
       const riders: number[] = [];
       for (const p of host.players) {
         const r = p.alive ? jumper(p).rail : undefined;
-        if (r) riders.push(p.id, ON.indexOf(r.on), r.n, r.on === 'zip' ? Math.round(r.u * 1000) / 1000 : r.on === 'car' ? cents(r.f) : r.on === 'barrel' ? r.t : 0, r.on === 'car' ? cents(r.g) : 0);
+        if (r) riders.push(p.id, ON.indexOf(r.on), r.on === 'car' ? r.n * 2 + r.c : r.n, r.on === 'zip' ? Math.round(r.u * 1e5) / 1e5 : r.on === 'car' ? cents(r.f) : r.on === 'barrel' ? r.t : Math.min(r.t, 200), r.on === 'car' ? cents(r.g) : 0);
       }
       return { riders };
     },

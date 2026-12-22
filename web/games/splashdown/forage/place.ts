@@ -101,17 +101,22 @@ function reached(w: World, l: Land): Uint8Array {
   }
   return seen;
 }
-/** Where something lies flat on the ground that can be walked over, as rails and their sleepers, mats and painted lines do. */
-function covered(w: World, l: Land): Uint8Array {
-  const laid = new Uint8Array(l.y.length);
-  for (const b of w.boxes) {
+/** Marks cells covered by flat boxes from `from` onward in `w.boxes`. */
+function markCovered(w: World, l: Land, laid: Uint8Array, from = 0): void {
+  for (let idx = from; idx < w.boxes.length; idx++) {
+    const b = w.boxes[idx];
     if (Math.max(b.x1 - b.x0, b.z1 - b.z0) < 1 || b.y1 - b.y0 > 0.6) continue;
     const c = cellAt(l, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
     if (c < 0 || b.y0 > l.y[c] + 0.15 || b.y1 < l.y[c] || b.y1 > l.y[c] + 0.35) continue;
     // One that is turned is taken to be as wide as it is long.
     const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, r = b.ry ? Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 : 0, wx = Math.max(r, (b.x1 - b.x0) / 2) + 0.4, wz = Math.max(r, (b.z1 - b.z0) / 2) + 0.4;
-    for (let k = Math.floor(z - wz); k <= z + wz; k++) for (let i = Math.floor(x - wx); i <= x + wx; i++) { const c = cellAt(l, i + 0.5, k + 0.5); if (c >= 0) laid[c] = 1; }
+    for (let k = Math.floor(z - wz); k <= z + wz; k++) for (let i = Math.floor(x - wx); i <= x + wx; i++) { const cell = cellAt(l, i + 0.5, k + 0.5); if (cell >= 0) laid[cell] = 1; }
   }
+}
+/** Where something lies flat on the ground that can be walked over, as rails and their sleepers, mats and painted lines do. */
+function covered(w: World, l: Land): Uint8Array {
+  const laid = new Uint8Array(l.y.length);
+  markCovered(w, l, laid, 0);
   return laid;
 }
 /** The bark of something with room for a comb on it, out of all that is as thick and as brown as a trunk and has something over it. */
@@ -130,12 +135,11 @@ function trunks(w: World, l: Land, seen: Uint8Array): Survey['trunks'] {
   }
   return all;
 }
-function survey(w: World): Survey {
+function surveyBase(w: World): Survey {
   const l = landOf(w);
   let s = known.get(l);
   if (s) return s;
   const seen = reached(w, l), laid = covered(w, l), at = {} as Record<Haunt, Int32Array>, some: number[] = [];
-  // Every match has land of its own, and its server stands still while this is done, so what would do for nothing is left out once and not for each haunt.
   for (let k = 14; k < l.d - 14; k++) for (let i = 14; i < l.w - 14; i++) { const c = k * l.w + i; if (seen[c] && !laid[c] && bare(w, l, c)) some.push(c); }
   for (const h of new Set(PLANTS.map(p => p.haunt))) {
     if (h === 'trunk') { at[h] = new Int32Array(); continue; }
@@ -145,6 +149,17 @@ function survey(w: World): Survey {
     at[h] = Int32Array.from(all);
   }
   known.set(l, s = { at, seen, laid, trunks: trunks(w, l, seen) });
+  return s;
+}
+function survey(w: World): Survey {
+  if (!w.under || w.under === w) return surveyBase(w);
+  const l = landOf(w);
+  let s = known.get(l);
+  if (s) return s;
+  const base = surveyBase(w.under);
+  const laid = base.laid.slice();
+  markCovered(w, l, laid, w.under.boxes.length);
+  known.set(l, s = { at: base.at, seen: base.seen, laid, trunks: base.trunks });
   return s;
 }
 

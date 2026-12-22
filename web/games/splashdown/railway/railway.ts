@@ -31,7 +31,9 @@ const BUMP = 1.8, LIFTS = 2.2, SIZE = { wide: BASKET.half, long: BASKET.half, lo
 export function railway(host: Host, day: Day): Part & { readonly plan: Plan } {
   const seed = Math.floor(host.rnd() * SEEDS), goods = Array.from({ length: GOODS }, (_, i) => { const kind = pick(i < STOWED.length ? FREIGHT : PARCELS, host.rnd); return 1 + KINDS.indexOf(day.swap ? day.swap(kind, host.rnd) : kind); });
   let plan = new Plan(NEVER, 60 * 480, seed, host.ring), all = lay(host.world, plan), rails: Told['rails'] = [NEVER, 0, seed], knocks: Told['knocks'] = [0, 0, 0], going = false, storm = '', met: ReturnType<typeof inWay> = null;
-  const now = () => trainAt(plan, host.ticks), cents = (n: number) => Math.round(n * 100) / 100, still = (p: Player): K.Control => ({ ...K.IDLE, b: K.holding(p.weapon.gun), yaw: p.yaw, pitch: p.pitch }), robots = passengers(host, () => plan, () => all);
+  let goodsView = [...goods], nowTick = -1, nowPlan: Plan | null = null, nowTrain: ReturnType<typeof trainAt> | null = null;
+  const now = () => { if (nowTick !== host.ticks || nowPlan !== plan) { nowTick = host.ticks; nowPlan = plan; nowTrain = trainAt(plan, host.ticks); } return nowTrain!; };
+  const cents = (n: number) => Math.round(n * 100) / 100, still = (p: Player): K.Control => ({ ...K.IDLE, b: K.holding(p.weapon.gun), yaw: p.yaw, pitch: p.pitch }), robots = passengers(host, () => plan, () => all);
   return {
     get plan() { return plan; },
     tick() {
@@ -55,18 +57,26 @@ export function railway(host: Host, day: Day): Part & { readonly plan: Plan } {
     blocks(ox, oy, oz, dx, dy, dz) { met = inWay(all, now(), ox, oy, oz, dx, dy, dz, true); return met && met.f; },
     hit() { if (!met) return; const n = met.box === -1 ? 0 : met.box === -2 ? 1 : met.c === 3 && met.box >= SOLID.wagon.length ? 2 : -1; if (n >= 0) knocks = [knocks[0] + +(n === 0), knocks[1] + +(n === 1), knocks[2] + +(n === 2)]; },
     veils: (ax, ay, az, bx, by, bz) => !!inWay(all, now(), ax, ay, az, bx - ax, by - ay, bz - az),
-    *lies() {
+    *lies(x?: number, _y?: number, z?: number, r?: number) {
       const f = now().cars[4], moving = f.v !== 0;
-      for (let i = 0; i < GOODS; i++) if (goods[i]) {
-        const kind = KINDS[goods[i] - 1], take = () => { goods[i] = 0; };
-        // Robots leave what goes by alone, and fetch it where the train stands.
-        if (i < STOWED.length) { const q = outOf(f, ...STOWED[i], { x: 0, y: 0, z: 0 }); yield { kind, p: [q.x, q.y, q.z], take, ...(moving ? { far: true as const } : {}) }; } else yield { kind, p: PLATFORM[i - STOWED.length], take };
+      const nearCar = r === undefined || Math.abs(f.x - x!) <= r + 15 && Math.abs(f.z - z!) <= r + 15;
+      if (nearCar) for (let i = 0; i < STOWED.length; i++) if (goods[i]) {
+        const q = outOf(f, ...STOWED[i], { x: 0, y: 0, z: 0 });
+        if (r !== undefined && (Math.abs(q.x - x!) > r || Math.abs(q.z - z!) > r)) continue;
+        const kind = KINDS[goods[i] - 1], take = () => { goods[i] = 0; goodsView = [...goods]; };
+        yield { kind, p: [q.x, q.y, q.z], take, ...(moving ? { far: true as const } : {}) };
+      }
+      for (let i = STOWED.length; i < GOODS; i++) if (goods[i]) {
+        const p = PLATFORM[i - STOWED.length];
+        if (r !== undefined && (Math.abs(p[0] - x!) > r || Math.abs(p[2] - z!) > r)) continue;
+        const kind = KINDS[goods[i] - 1], take = () => { goods[i] = 0; goodsView = [...goods]; };
+        yield { kind, p, take };
       }
     },
     view() {
       const riding: number[] = [];
       for (const p of host.players) { const on = p.alive ? jumper(p).train?.on : undefined; if (on) riding.push(p.id, on.c, cents(on.at.x), cents(on.at.y), cents(on.at.z)); }
-      return { rails, riding, goods: [...goods], knocks };
+      return { rails, riding, goods: goodsView, knocks };
     },
   };
 }

@@ -38,6 +38,7 @@ export type Animal = {
   /** How long somebody has been too near it, in ticks, when it will next put up with that, and whom it is about to go for, when, and how often it has. */ crowded: number; calm: number; mad: { p: Player; at: number; went: number } | null;
   /** What it carries off, and what it is after. */ load: { kind: Find; n: number } | null; quest: Place | null;
   /** In its hole. */ under: boolean;
+  /** The act for which `at` was last placed, so stationary animals skip `where()` each tick. */ placed?: Act;
   /** Where it was, in a place of its own: on the shore and in the water, on its perch, under its roof. */ dry?: Place; deep?: Place; perch?: Perch;
 };
 export type Herd = {
@@ -139,6 +140,11 @@ export class Herds {
   /** What everybody is told it is doing. What it has a mind to do later is kept until just before it begins, or it would be seen to skip ahead to where that sets off from. */
   told(a: Animal): Act { return this.host.ticks < a.act[1] - REACT ? a.was : a.act; }
   private place(a: Animal, tick: number) {
+    const act = a.act[0];
+    if (a.placed === a.act && a.at.rest > 0 && tick >= a.act[1] - REACT && act !== SOAR && act !== SWARM && act !== FLY && act !== LEAP && !this.host.world.high && !this.lift(a.i, tick)) {
+      a.at.rest += TICK;
+      return;
+    }
     const { needs, pace } = a.k, told = this.told(a);
     where(this.land, needs, pace, a.act, a.i, tick, a.at);
     if (told !== a.act) {
@@ -149,6 +155,7 @@ export class Herds {
     onto(this.host.world, a.at);
     const up = this.lift(a.i, tick);
     if (up) { a.at.y += up; a.at.off = 1; }
+    a.placed = a.act;
   }
   /** Works out where it will be when it begins on whatever is next, `late` ticks after everyone has had word of it, and gives that tick. */
   private from(a: Animal, late = 0): number {

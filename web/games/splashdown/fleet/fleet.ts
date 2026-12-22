@@ -15,6 +15,7 @@ import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from
 import { chauffeur } from './chauffeur.ts';
 import { EACH_NEAR, meet, out, room, clear, waterAt, type Pose } from './solid.ts';
 import { nowOf, stirs, sway, torn } from '../tempest/sway.ts';
+import { stirred } from '../wave/tide.ts';
 import { REACH, SEATS, besideOf, helm, levelWith, stopped, type Told } from './told.ts';
 
 export type { Told };
@@ -27,7 +28,7 @@ const SETTLE = 30, TOOT = 5;
 const HAIL = 22, WAIT = 25, LEFT = 60;
 /** How near the middle of a robot may come to the side of one that stands there, in metres: a little over half its own width. */
 const ROUND = 0.36;
-type One = { at: Drive; /** Where it keeps robots from walking, while it stands there. */ kept?: { x: number; z: number; yaw: number; free(): void }; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number; /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean };
+type One = { at: Drive; /** Where it keeps robots from walking, while it stands there. */ kept?: { x: number; z: number; yaw: number; free(): void }; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number; /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean; /** Spatial bin index for fast proximity queries. */ bin: number };
 
 /** Every craft of the match being played in a world, and a way to push one along, for whatever else goes about in it. */
 export const craftOf = new WeakMap<World, { all(): readonly Drive[]; push(id: number, vx: number, vz: number): void }>();
@@ -35,19 +36,34 @@ export const craftOf = new WeakMap<World, { all(): readonly Drive[]; push(id: nu
 export const bulky = new WeakMap<World, () => readonly number[]>();
 export const fleet = (host: Host): Part => {
   const w = host.world, all: One[] = [];
+  const BIN = 32, hw = w.w / 2, hd = w.d / 2, bnx = Math.max(1, Math.ceil(w.w / BIN)), bnz = Math.max(1, Math.ceil(w.d / BIN));
+  const bins: (One[] | undefined)[] = new Array(bnx * bnz);
+  const binOf = (x: number, z: number) => Math.max(0, Math.min(bnz - 1, Math.floor((z + hd) / BIN))) * bnx + Math.max(0, Math.min(bnx - 1, Math.floor((x + hw) / BIN)));
+  const placeBin = (c: One) => {
+    const b = binOf(c.at.x, c.at.z);
+    if (b === c.bin) return;
+    if (c.bin >= 0) { const old = bins[c.bin]; if (old) { const i = old.indexOf(c); if (i >= 0) old.splice(i, 1); } }
+    c.bin = b;
+    const list = bins[b]; if (list) list.push(c); else bins[b] = [c];
+  };
+  let viewDirty = true, fleetView: number[] = [];
   for (const m of w.marks ?? []) if (m.kind === 'craft' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
     const kind = m.is as Craft, moored = kind === 'sub' && (waterAt(w, m.x, m.z)?.y ?? m.y) - m.y > 2;
-    all.push({ at: parked(all.length, kind, m.x, m.y, m.z, m.yaw), seats: SPEC[kind].seats.map(() => 0), awake: !moored, still: 0, trail: [], vx: 0, vz: 0, toot: 0, stood: 0, empty: 0, moored });
+    const one: One = { at: parked(all.length, kind, m.x, m.y, m.z, m.yaw), seats: SPEC[kind].seats.map(() => 0), awake: !moored, still: 0, trail: [], vx: 0, vz: 0, toot: 0, stood: 0, empty: 0, moored, bin: -1 };
+    all.push(one);
+    placeBin(one);
   }
   const fits = (q: Drive, x: number, z: number) => q.kind === 'sub' ? clear(w, q.kind, x, q.y, z, q.yaw) : room(w, q.kind, x, q.y, z, q.yaw, Math.sin(q.pitch));
-  const wake = (c: One) => { c.awake = true; c.still = 0; c.moored = false; };
+  let shunting: Drive;
+  const fitsShunt = (x: number, z: number) => fits(shunting, x, z);
+  const wake = (c: One) => { c.awake = true; c.still = 0; c.moored = false; viewDirty = true; };
   /** Which one someone is in, and in which of its seats. */
   const seatOf = (p: Player): [One, number] | null => { const b = jumper(p), c = all[b.drive?.id ?? b.seat?.id ?? -1], n = c?.seats.indexOf(p.id) ?? -1; return n < 0 ? null : [c, n]; };
 
   function take(p: Player, c: One, n: number) {
     const b = jumper(p);
     delete b.swim; delete b.breath; delete b.line; delete b.glide; delete b.near; delete b.drive; delete b.seat;
-    c.seats[n] = p.id;
+    c.seats[n] = p.id; viewDirty = true;
     if (n) b.seat = { id: c.at.id, n }; else { b.drive = c.at; wake(c); }
     sit(b, c.at, n);
   }
@@ -107,17 +123,23 @@ export const fleet = (host: Host): Part => {
 
   /** The great wave is the same for everyone. */
   const tide = () => { for (const p of host.players) { const t = p.alive && jumper(p).tide; if (t) return t; } return undefined; };
-  const wetNear = (x: number, z: number) => {
-    const s = w.surge;
-    return !s || s(x, z) !== null || s(x + 4, z) !== null || s(x - 4, z) !== null || s(x, z + 4) !== null || s(x, z - 4) !== null;
-  };
   const about: number[] = [];
   function fillNear(x: number, y: number, z: number, far: number, not: One | null, more: readonly number[]): number[] | undefined {
     about.length = 0;
-    for (const c of all) {
-      const q = c.at;
-      if (c === not || Math.abs(q.x - x) > far || Math.abs(q.z - z) > far || Math.abs(q.y - y) > 8 || besideOf(q, x, z) > far) continue;
-      about.push(CRAFT.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(q.yaw), K.mm(q.vx), K.mm(q.vz));
+    const span = far + 4;
+    const i0 = Math.max(0, Math.floor((x - span + hw) / BIN)), i1 = Math.min(bnx - 1, Math.floor((x + span + hw) / BIN));
+    const k0 = Math.max(0, Math.floor((z - span + hd) / BIN)), k1 = Math.min(bnz - 1, Math.floor((z + span + hd) / BIN));
+    for (let bk = k0; bk <= k1; bk++) {
+      const row = bk * bnx;
+      for (let bi = i0; bi <= i1; bi++) {
+        const list = bins[row + bi];
+        if (!list) continue;
+        for (let j = 0; j < list.length; j++) {
+          const c = list[j], q = c.at;
+          if (c === not || Math.abs(q.x - x) > far || Math.abs(q.z - z) > far || Math.abs(q.y - y) > 8 || besideOf(q, x, z) > far) continue;
+          about.push(CRAFT.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(q.yaw), K.mm(q.vx), K.mm(q.vz));
+        }
+      }
     }
     for (let i = 0; i < more.length; i += EACH_NEAR) if (Math.abs(more[i + 1] - x) < far && Math.abs(more[i + 3] - z) < far && Math.abs(more[i + 2] - y) < 8) for (let k = 0; k < EACH_NEAR; k++) about.push(more[i + k]);
     return about.length ? about : undefined;
@@ -132,7 +154,9 @@ export const fleet = (host: Host): Part => {
   function put(c: One, q: Drive) { c.at = q; const p = c.seats[0] ? host.find(c.seats[0]) : undefined; if (p) jumper(p).drive = q; wake(c); }
   /** Has robots walk round one once it stands somewhere, and lets them through again when it has gone. */
   function keep(c: One) {
-    const { x, y, z, yaw, kind } = c.at, s = SPEC[kind], far = Math.hypot(s.wide, s.long) + ROUND, k = c.kept;
+    const k = c.kept;
+    if (!c.awake && k) return;
+    const { x, y, z, yaw, kind } = c.at, s = SPEC[kind], far = Math.hypot(s.wide, s.long) + ROUND;
     if (k && (c.awake || Math.abs(k.x - x) + Math.abs(k.z - z) > 0.2 || Math.abs(angle(k.yaw - yaw)) > 0.1)) { k.free(); delete c.kept; }
     if (!c.awake && !c.kept && host.guide) c.kept = { x, z, yaw, free: block(host.guide, x - far, z - far, x + far, z + far, (px, py, pz) => py < y + s.high && py + 1.8 > y + s.low && meet(px, pz, 0, ROUND, ROUND, x, z, yaw, s.wide, s.long) > 0) };
   }
@@ -183,28 +207,29 @@ export const fleet = (host: Host): Part => {
       for (const p of host.players) {
         const b = jumper(p);
         // Whoever has just taken over from a robot, or has gone, is put right here.
-        if ((b.drive || b.seat) && !seatOf(p)) { const c = all[(b.drive ?? b.seat)!.id], k = b.seat?.n ?? 0; if (p.alive && !host.find(c.seats[k])) c.seats[k] = p.id; else { delete b.drive; delete b.seat; } }
+        if ((b.drive || b.seat) && !seatOf(p)) { const c = all[(b.drive ?? b.seat)!.id], k = b.seat?.n ?? 0; if (p.alive && !host.find(c.seats[k])) { c.seats[k] = p.id; viewDirty = true; } else { delete b.drive; delete b.seat; } }
       }
       for (const c of all) {
         for (let i = 0; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i]); if (!p?.alive || !(i ? jumper(p).seat : jumper(p).drive)) { c.seats[i] = 0; wake(c); } }
         if (c.seats.some(Boolean) && torn(w, c.at)) for (const id of [...c.seats]) { const p = id && host.find(id); if (p) getOut(p); }
         const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at;
         c.vx = was.vx; c.vz = was.vz;
-        if (p) { c.at = jumper(p).drive!; c.awake = true; c.still = 0; }
-        else if (!c.moored && (c.awake || wave && wetNear(was.x, was.z) || nature && stirs(w, was))) {
-          c.awake = true;
+        if (p) { c.at = jumper(p).drive!; c.awake = true; c.still = 0; viewDirty = true; }
+        else if (!c.moored && (c.awake || wave && stirred(w, wave, was.x, was.z) || nature && stirs(w, was))) {
+          c.awake = true; viewDirty = true;
           c.at = sway(w, coast(w, was, wave, fillNear(was.x, was.y, was.z, FAR, c, more)), nature?.gale, nature?.slip);
           if (!resting(was, c.at)) c.still = 0; else if (++c.still > SETTLE) { c.awake = false; c.at = { ...c.at, vx: 0, vy: 0, vz: 0, turn: 0, steer: 0, gas: 0 }; c.trail.length = 0; }
         }
-        if (c.at.on & HORN) c.toot = host.ticks + TOOT;
+        if (c.at.on & HORN) { c.toot = host.ticks + TOOT; viewDirty = true; }
+        else if (c.toot >= host.ticks) viewDirty = true;
         const slow = Math.hypot(c.at.vx, c.at.vz) < 1.4;
         c.stood = p && slow ? c.stood + 1 : 0; c.empty = p ? 0 : c.empty + 1;
       }
       for (let i = 0; i < all.length; i++) if (all[i].awake) for (let j = 0; j < all.length; j++) if (j !== i && (j > i || !all[j].awake)) bump(all[i], all[j]);
-      for (const c of all) { const to = shunted(w, host.ticks, c.at, SPEC[c.at.kind], (x, z) => fits(c.at, x, z)); if (to) put(c, to); }
+      for (const c of all) { shunting = c.at; const to = shunted(w, host.ticks, c.at, SPEC[c.at.kind], fitsShunt); if (to) put(c, to); }
       for (const c of all) {
         keep(c);
-        if (c.awake) { c.trail.push(c.at); if (c.trail.length > REWIND + 1) c.trail.shift(); }
+        if (c.awake) { placeBin(c); c.trail.push(c.at); if (c.trail.length > REWIND + 1) c.trail.shift(); }
         for (let i = 1; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i])!; sit(jumper(p), c.at, i); if (isRobot(p.id) && c.empty > LEFT && (c.empty > 900 || besides(c, i, true))) getOut(p); }
       }
       for (const p of host.players) if (p.alive) {
@@ -225,12 +250,14 @@ export const fleet = (host: Host): Part => {
     quest(p) { const c = host.teams && !jumper(p).seat && hailed(p); return c ? { x: c.at.x, y: c.at.y, z: c.at.z } : null; },
     blocks(...way) { return stopped(all.map(c => [c.trail[0] ?? c.at, c.at.kind] as const), ...way); },
     view() {
+      if (!viewDirty) return { fleet: fleetView };
+      viewDirty = false;
       const fleet: number[] = [];
       for (const { at: q, seats, toot } of all) {
         fleet.push(CRAFT.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(angle(q.yaw)), K.mm(q.pitch), K.mm(q.roll), Math.round((-Math.sin(q.yaw) * q.vx - Math.cos(q.yaw) * q.vz) * 10) / 10, helm(q.steer, q.gas), q.on & ~HORN | (toot > host.ticks ? HORN : 0));
         for (let i = 0; i < SEATS; i++) fleet.push(seats[i] ?? 0);
       }
-      return { fleet };
+      return { fleet: fleetView = fleet };
     },
   };
   function hailed(p: Player): One | null {

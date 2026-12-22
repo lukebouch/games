@@ -17,6 +17,7 @@ import { DESERT, GRASS, SAND, WOODS, can, cellAt, floorAt, landOf, route, walks,
 import { inTheWay } from '../railway/line.ts';
 import { struck } from '../railway/shunt.ts';
 import { spouting } from '../rides/lines.ts';
+import { stirred } from '../wave/tide.ts';
 import { against, listed, met as into } from './ground.ts';
 import { KINDS, LIVES, RAIL, SPEC, type Home, type Name } from './kinds.ts';
 import { AFLOAT, ALOFT, BALKS, GRAZES, SLEEPS, UNDER, moveOn, standing, type Steed } from './move.ts';
@@ -249,10 +250,6 @@ export const steeds = (host: Host): Steeds => {
   // ---- Meetings
   /** The great wave is the same for everyone. */
   const tide = () => { for (const p of host.players) { const t = p.alive && jumper(p).tide; if (t) return t; } return undefined; };
-  const wetNear = (x: number, z: number) => {
-    const s = w.surge;
-    return !s || s(x, z) !== null || s(x + 4, z) !== null || s(x - 4, z) !== null || s(x, z + 4) !== null || s(x, z - 4) !== null;
-  };
   const herdBuf: number[] = [];
   function herd(x: number, y: number, z: number, far: number, not: One | null): number[] | undefined {
     herdBuf.length = 0;
@@ -288,7 +285,9 @@ export const steeds = (host: Host): Steeds => {
   }
   /** Has robots walk round one while it stands somewhere, and lets them through again when it has gone. */
   function keep(s: One) {
-    const { x, y, z, yaw, kind } = s.at, { wide, long, high } = SPEC[kind], far = Math.hypot(wide, long) + 0.36, k = s.kept, here = !s.awake && kind !== 'dolphin';
+    const k = s.kept;
+    if (!s.awake && k && s.at.kind !== 'dolphin') return;
+    const { x, y, z, yaw, kind } = s.at, { wide, long, high } = SPEC[kind], far = Math.hypot(wide, long) + 0.36, here = !s.awake && kind !== 'dolphin';
     if (k && (!here || Math.abs(k.x - x) + Math.abs(k.z - z) > 0.2 || Math.abs(angle(k.yaw - yaw)) > 0.1)) { k.free(); delete s.kept; }
     if (here && !s.kept && host.guide) s.kept = { x, z, yaw, free: block(host.guide, x - far, z - far, x + far, z + far, (px, py, pz) => py < y + high && py + 1.8 > y && meet(px, pz, 0, 0.36, 0.36, x, z, yaw, wide, long) > 0) };
   }
@@ -379,7 +378,7 @@ export const steeds = (host: Host): Steeds => {
           // The train puts one that is in its way out of it, and it goes on by itself from there.
           const hit = struck(w, s.at, host.ticks, 0); if (hit) { put(s, hit); scare(s, hit.x - hit.vx, hit.z - hit.vz, 0.6); }
           const was = s.at, k = mind(s), moves = !!k.fwd || !!k.b || was.wild > 0;
-          if (moves || wave && wetNear(was.x, was.z) || was !== s.at) wake(s);
+          if (moves || wave && stirred(w, wave, was.x, was.z) || was !== s.at) wake(s);
           if (s.awake) {
             crafts ??= craftOf.get(w)?.all() ?? [];
             const next = moveOn(w, s.at, k, wave, herd(was.x, was.y, was.z, 9, s), listed(crafts, was.x, was.y, was.z, 9), false);

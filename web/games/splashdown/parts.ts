@@ -80,7 +80,7 @@ export type Part = {
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
   /** What Host.did was told. */ did?(p: Player, what: Deed, which: number): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
-  /** What lies about that this part looks after, to be picked up like the rest. `far` is where robots can't get. */ lies?(): Iterable<{ kind: Kind; p: readonly [x: number, y: number, z: number]; far?: true; take(): void }>;
+  /** What lies about that this part looks after, to be picked up like the rest. `far` is where robots can't get. When `r` is given, only what is within `r` metres of `x`, `z` need be yielded. */ lies?(x?: number, y?: number, z?: number, r?: number): Iterable<{ kind: Kind; p: readonly [x: number, y: number, z: number]; far?: true; take(): void }>;
   /** A ball of theirs stopped on what `blocks` said was in its way. */ hit?(by: Player, at: Vec): void;
   /** Paint has landed on the island itself: whose, where, and which way that surface faces. */ painted?(by: number, at: Vec, n: Vec): void;
   /** A grenade or rocket of theirs went off, painting whatever is within `reach` metres in its sight. */ boom?(by: Player, at: Vec, reach: number): void;

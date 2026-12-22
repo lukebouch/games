@@ -15,17 +15,19 @@ export class Scout {
   readonly top: Float32Array; readonly when: Int16Array;
   /** For how many steps each cell of the sea bed lies bare, and from which. */
   readonly bare: Int16Array; readonly from: Int16Array;
-  private readonly surge: Surge;
+  private surge: Surge | null;
   constructor(w: World, from: number, size: number) {
     const b = this.bed = bedOf(w), n = b.nx * b.nz;
     this.surge = new Surge(b, from, size);
     this.top = new Float32Array(n).fill(-Infinity); this.when = new Int16Array(n).fill(-1); this.bare = new Int16Array(n); this.from = new Int16Array(n).fill(-1);
   }
-  get done() { return this.surge.n >= LOOKS; }
+  get done() { return !this.surge || this.surge.n >= LOOKS; }
   /** Goes on by so many steps, or for about `ms` milliseconds if that is less. Whether it is done. */
   go(steps: number, ms = Infinity) {
-    const { surge, bed: { nx, high, still }, top, when, bare, from } = this, until = ms === Infinity ? ms : performance.now() + ms;
-    for (let i = 0; i < steps && !this.done; i++) {
+    const surge = this.surge;
+    if (!surge) return true;
+    const { bed: { nx, high, still }, top, when, bare, from } = this, until = ms === Infinity ? ms : performance.now() + ms;
+    for (let i = 0; i < steps && surge.n < LOOKS; i++) {
       surge.step();
       const { water: { deep, awake }, n } = surge;
       for (let b = 0; b < awake.length; b += 4) for (let k = awake[b]; k < awake[b + 1]; k++) for (let c = k * nx + awake[b + 2], to = k * nx + awake[b + 3]; c < to; c++) {
@@ -37,13 +39,14 @@ export class Scout {
       }
       if (ms !== Infinity && performance.now() > until) break;
     }
+    if (surge.n >= LOOKS) this.surge = null;
     return this.done;
   }
   /** Goes on by `share` of a step, or by what is left of one. Whether it is done. */
   some(share: number) {
     if (this.done) return true;
-    if (this.surge.water.ready) return this.go(1);
-    this.surge.water.ahead(share);
+    if (this.surge!.water.ready) return this.go(1);
+    this.surge!.water.ahead(share);
     return false;
   }
   /** Which cell a spot is in, or -1 off the grid. */
@@ -56,6 +59,21 @@ export class Scout {
     for (let n = 0; n < 5; n++) { const c = this.cell(x + (n === 1 ? CELL : n === 2 ? -CELL : 0), z + (n === 3 ? CELL : n === 4 ? -CELL : 0)); if (c >= 0 && this.top[c] > y + MATTERS) return true; }
     return false;
   }
+}
+
+const scouts = new WeakMap<Bed, Map<string, Scout>>();
+const MOST_SCOUTS = 32;
+/** Reuses a cached Scout for the same bed, direction and size once built, so repeat waves skip the 900-step look-ahead. */
+export function scoutOf(w: World, from: number, size: number): Scout {
+  const b = bedOf(w), key = `${from}:${size}`;
+  let all = scouts.get(b);
+  if (!all) scouts.set(b, all = new Map());
+  let s = all.get(key);
+  if (!s) {
+    all.set(key, s = new Scout(w, from, size));
+    if (all.size > MOST_SCOUTS) all.delete(all.keys().next().value!);
+  }
+  return s;
 }
 
 /** Somewhere along the shore, and which of WAYS a wave has to go to come straight in at it. */

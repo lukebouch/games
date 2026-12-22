@@ -51,8 +51,12 @@ export const chests = (host: Host, day: Day): Part => {
       if (host.ticks % 3) return;
       for (const p of host.players) if (!busy(p)) for (let i = 0; i < all.length; i++) if (!open[i] && isAt(world, all[i], p.body, isRobot(p.id) ? PASSING : TOUCH)) lift(i, p);
     },
-    *lies() {
-      for (let i = 0; i < sunk.length; i++) if (sunk[i]) yield { kind: KINDS[sunk[i] - 1], p: pos[i], far: true, take: () => { sunk[i] = 0; sunkView = [...sunk]; } };
+    *lies(x?: number, _y?: number, z?: number, r?: number) {
+      for (let i = 0; i < sunk.length; i++) if (sunk[i]) {
+        const p = pos[i];
+        if (r !== undefined && (Math.abs(p[0] - x!) > r || Math.abs(p[2] - z!) > r)) continue;
+        yield { kind: KINDS[sunk[i] - 1], p, far: true, take: () => { sunk[i] = 0; sunkView = [...sunk]; } };
+      }
     },
     view: () => ({ chests: openView, hops: hops.length ? hops.flatMap(h => h.things.flatMap(({ kind, to }) => [h.chest, 1 + KINDS.indexOf(kind), K.mm(to.x), K.mm(to.y), K.mm(to.z)])) : [], sunk: sunkView }),
   };

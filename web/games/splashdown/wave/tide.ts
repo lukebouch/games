@@ -89,6 +89,20 @@ export const surgeOf = (b: Bed, s: Still | null) => (x: number, z: number): numb
   const l = s.level[k * b.nx + i];
   return l === DRY ? null : l;
 };
+/** Whether the great wave has actually reached or disturbed the water within a cell of `x`, `z`. */
+export function stirred(w: World, tide: Tide, x: number, z: number): boolean {
+  const r = runOf(w, tide), s = r.after(Math.min(STEPS - 1, Math.floor(tide.t / EVERY)));
+  if (!s) return true;
+  const b = r.bed, i = Math.floor((x - b.x0) / CELL), k = Math.floor((z - b.z0) / CELL), { nx, nz, sea, still } = b;
+  const { level, vx, vz } = s;
+  for (let n = 0; n < 5; n++) {
+    const ci = i + (n === 1 ? 1 : n === 2 ? -1 : 0), ck = k + (n === 3 ? 1 : n === 4 ? -1 : 0);
+    if (ci < 0 || ck < 0 || ci >= nx || ck >= nz) continue;
+    const c = ck * nx + ci, l = level[c];
+    if (l !== DRY && (still[c] <= 0 || Math.abs(l - sea) > 0.005 || vx[c] !== 0 || vz[c] !== 0)) return true;
+  }
+  return false;
+}
 /** How many steps whoever asks may have to wait for, a millisecond or so each. */
 const WAIT = 4;
 /** The surface at `x`, `z` while there is a wave: null where it is dry. For someone who joined halfway, `undefined` until whatever draws it has caught up. */

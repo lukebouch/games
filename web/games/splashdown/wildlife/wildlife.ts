@@ -24,11 +24,13 @@ export const wildlife = (host: Host, only?: readonly string[], which?: number): 
   const w = new Herds(host, only), kinds = w.all.map(a => numberOf(a.k.name as Name) * 4 + a.look), l = new Fable(host, w, which);
   /** Whether the legend was what a ball last met, rather than one of the animals. */
   let big = false, settled = false;
+  let actsView: (readonly number[])[] = w.all.map(a => w.told(a)), coatsView: number[][] = [...w.coat], loadsView: number[] = [];
+  let wildView: Told['wild'] = { kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens };
   return {
     herds: w, legend: l,
     tick() {
       // Bells, gongs and the like are set out after the animals are.
-      if (!settled) { settled = true; w.land = l.land = around(w.land, (fieldOf(host.world)?.toys ?? []).flatMap(t => t.rounds), (x, z) => w.all.some(a => Math.hypot(a.at.x - x, a.at.z - z) < 4)); }
+      if (!settled) { settled = true; w.land = l.land = around(w.land, (fieldOf(host.world)?.toys ?? []).flatMap(t => t.rounds), (x, z) => w.all.some(a => Math.hypot(a.at.x - x, a.at.z - z) < 4)); for (const a of w.all) a.placed = undefined; }
       w.tick(); l.tick();
     },
     // They have just fired something with a bang to it.
@@ -50,6 +52,20 @@ export const wildlife = (host: Host, only?: readonly string[], which?: number): 
     hit: (by, at) => big ? l.hit(by, at) : w.hit(by, at),
     painted: (_, at) => w.landed(...at),
     boom(by, at, reach) { w.boom(by, at, reach); l.boom(by, at, reach); },
-    view: () => ({ wild: { kinds, acts: w.all.map(a => w.told(a)), coats: [...w.coat], loads: w.all.flatMap(a => a.load ? [a.i, 1 + FINDS.indexOf(a.load.kind)] : []), dens: w.dens }, legend: l.told() }),
+    view() {
+      let dirty = false;
+      const all = w.all;
+      for (let i = 0; i < all.length; i++) if (actsView[i] !== w.told(all[i])) { actsView = all.map(a => w.told(a)); dirty = true; break; }
+      for (let i = 0; i < w.coat.length; i++) if (coatsView[i] !== w.coat[i]) { coatsView = [...w.coat]; dirty = true; break; }
+      let loadCount = 0;
+      for (let i = 0; i < all.length; i++) if (all[i].load) loadCount += 2;
+      if (loadCount !== loadsView.length || loadCount > 0) {
+        const next: number[] = [];
+        for (let i = 0; i < all.length; i++) { const ld = all[i].load; if (ld) next.push(all[i].i, 1 + FINDS.indexOf(ld.kind)); }
+        if (next.length !== loadsView.length || next.some((v, i) => v !== loadsView[i])) { loadsView = next; dirty = true; }
+      }
+      if (dirty) wildView = { kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens };
+      return { wild: wildView, legend: l.told() };
+    },
   };
 };

@@ -9,7 +9,7 @@ import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import type { Surface, Tide } from '../sea/surface.ts';
 import { bedOf } from './bed.ts';
-import { Scout, shoreOf } from './scout.ts';
+import { Scout, scoutOf, shoreOf } from './scout.ts';
 import { TORN } from './swept.ts';
 import { forget, runOf, sample, surgeOf, type Run } from './tide.ts';
 import { CELL } from './water.ts';
@@ -152,7 +152,7 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
       }
       if (!on && !next && plan.length && host.played > plan[0] - AHEAD) {
         const from = side();
-        if (from < 0) plan.shift(); else { const size = Math.round((0.9 + host.rnd() * 0.25) * 100) / 100; next = { from, size, scout: new Scout(w, from, size) }; }
+        if (from < 0) plan.shift(); else { const size = Math.round((0.9 + host.rnd() * 0.25) * 100) / 100; next = { from, size, scout: scoutOf(w, from, size) }; }
       }
       // Four ticks to a step, which is done just before it is due.
       if (next?.scout.some(LOOKING) && host.played >= plan[0] && claim(w, self)) { const { from, size, scout } = next; next = null; plan.shift(); begin(from, size, scout); hide(scout); }

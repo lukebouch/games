@@ -21,6 +21,7 @@ export type Soaking = Part & {
   /** One more hit from that gun, or a grenade if undefined. True if they are only wetter for it, and false if they are soaked through. */ douse(p: Player, gun: Gun | undefined): boolean;
   /** How wet they are, from 0 to 1. */ of(id: number): number;
 };
+const EMPTY_SOAKS: number[] = [];
 /** `coats` is who wears a raincoat. One that has taken all it can comes off. */
 export const soaking = (h: Host, coats: Set<number>): Soaking => {
   const wet = new Map<number, { n: number; at: number }>(), worn = new Map<number, number>();
@@ -63,6 +64,6 @@ export const soaking = (h: Host, coats: Set<number>): Soaking => {
       }
     },
     out(p) { wet.delete(p.id); worn.delete(p.id); dips.delete(p.id); },
-    view: () => ({ soaks: [...wet].flatMap(([id, s]) => [id, Math.max(1, Math.round(s.n * 100))]) }),
+    view: () => ({ soaks: wet.size ? [...wet].flatMap(([id, s]) => [id, Math.max(1, Math.round(s.n * 100))]) : EMPTY_SOAKS }),
   };
 };

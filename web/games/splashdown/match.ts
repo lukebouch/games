@@ -113,7 +113,7 @@ export class Splashdown extends PaintballMatch {
   /** Where each robot means to come down. */
   private aims = new Map<number, Aim>();
   /** What each robot is set on picking up, by markOf, until when it tries, and what it has given up on, with when it may think of it again. */
-  private readonly minds = new Map<number, { at: number; till: number; not: Map<number, number> }>();
+  private readonly minds = new Map<number, { at: number; idx: number; till: number; not: Map<number, number> }>();
   /** The island with this match's own things standing about on it, for whatever keeps people out of them. */
   private readonly land: World;
   private readonly long: number;
@@ -381,7 +381,7 @@ export class Splashdown extends PaintballMatch {
       if (!fits(f.kind, n)) continue;
       yield { kind: f.kind, n, p: pos, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
     }
-    for (const q of this.liesParts) for (const f of q.lies!()) {
+    for (const q of this.liesParts) for (const f of q.lies!(bx, by, bz, R.REACH)) {
       const pos = f.p;
       if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
       const n = this.loaded(f.kind);
@@ -463,13 +463,13 @@ export class Splashdown extends PaintballMatch {
   }
   /** The nearest thing a robot wants, if the ring leaves it time and it needn't dive. */
   private quest(p: Player): Spot | null {
-    const mind = this.minds.get(p.id) ?? { at: 0, till: 0, not: new Map<number, number>() }, now = this.ticks, b = p.body;
+    const mind = this.minds.get(p.id) ?? { at: 0, idx: -1, till: 0, not: new Map<number, number>() }, now = this.ticks, b = p.body;
     this.minds.set(p.id, mind);
     // What they have not got to by now they leave be for a while: it may be on a roof, or behind a wall.
-    if (mind.at && now > mind.till) { mind.not.set(mind.at, now + FORGET); mind.at = 0; }
-    let best: Spot | null = null, near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY, at = 0;
+    if (mind.at && now > mind.till) { mind.not.set(mind.at, now + FORGET); mind.at = 0; mind.idx = -1; }
+    let best: Spot | null = null, near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY, at = 0, atIdx = -1;
     const bx = b.x, by = b.y, bz = b.z, leftRing = this.phase.left * TICK - 20, ring = this.ring!;
-    const consider = (kind: Kind, n: number, pos: readonly [number, number, number], far?: true): boolean => {
+    const consider = (kind: Kind, n: number, pos: readonly [number, number, number], idx: number, far?: true): boolean => {
       const dx = pos[0] - bx, dz = pos[2] - bz, dy = Math.abs(pos[1] - by);
       // Fast Manhattan lower-bound before hypot.
       if (!mind.at && (Math.abs(dx) >= near || Math.abs(dz) >= near || 3 * dy >= near)) return false;
@@ -477,25 +477,63 @@ export class Splashdown extends PaintballMatch {
       if (d >= near && !mind.at) return false;
       const k = markOf(pos), set = k === mind.at;
       if ((set || d < near && (mind.not.get(k) ?? 0) < now) && this.wants(p, { kind, n, far }) && !this.town.beyond(pos) && !this.dressed.beyond(pos) && inRing(ring, leftRing, pos[0], pos[2]) && !sunk(this.world, pos[0], pos[1] + AFLOAT, pos[2])) {
-        near = d; best = { x: pos[0], y: pos[1], z: pos[2] }; at = k;
+        near = d; best = { x: pos[0], y: pos[1], z: pos[2] }; at = k; atIdx = idx;
         return set;
       }
       return false;
     };
     let done = false;
-    for (let i = 0; i < this.loot.length; i++) {
-      const code = this.loot[i];
-      if (!code) continue;
-      const kind = KINDS[code - 1];
-      if (consider(kind, this.loaded(kind), LOOT[i])) { done = true; break; }
+    // Fast path: if still pursuing a known LOOT index, check it first in O(1).
+    if (mind.at && mind.idx >= 0) {
+      const code = this.loot[mind.idx];
+      if (code) {
+        const kind = KINDS[code - 1];
+        if (consider(kind, this.loaded(kind), LOOT[mind.idx], mind.idx)) done = true;
+      }
     }
-    if (!done) for (const f of this.dropped) if (consider(f.kind, f.n ?? this.loaded(f.kind), f.p)) { done = true; break; }
+    if (!done) {
+      if (mind.at) {
+        for (let i = 0; i < this.loot.length; i++) {
+          const code = this.loot[i];
+          if (!code) continue;
+          const kind = KINDS[code - 1];
+          if (consider(kind, this.loaded(kind), LOOT[i], i)) { done = true; break; }
+        }
+      } else {
+        // Expand outward in 16m cell rings around the robot and stop once the ring's min distance >= near.
+        const { x0, z0, nx, nz, cells } = LOOT_GRID;
+        const cx = Math.floor((bx - x0) / LOOT_CELL), cz = Math.floor((bz - z0) / LOOT_CELL);
+        const maxR = Math.ceil(near / LOOT_CELL) + 1;
+        for (let rad = 0; rad <= maxR; rad++) {
+          if (rad > 1 && (rad - 1) * LOOT_CELL >= near) break;
+          const xMin = Math.max(0, cx - rad), xMax = Math.min(nx - 1, cx + rad);
+          const zMin = Math.max(0, cz - rad), zMax = Math.min(nz - 1, cz + rad);
+          for (let iz = zMin; iz <= zMax; iz++) {
+            const onEdgeZ = iz === cz - rad || iz === cz + rad;
+            const row = iz * nx;
+            for (let ix = xMin; ix <= xMax; ix++) {
+              if (!onEdgeZ && ix !== cx - rad && ix !== cx + rad) continue;
+              const bin = cells[row + ix];
+              if (!bin) continue;
+              for (let j = 0; j < bin.length; j++) {
+                const i = bin[j], code = this.loot[i];
+                if (!code) continue;
+                const kind = KINDS[code - 1];
+                consider(kind, this.loaded(kind), LOOT[i], i);
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!done) for (const f of this.dropped) if (consider(f.kind, f.n ?? this.loaded(f.kind), f.p, -1)) { done = true; break; }
     if (!done) for (const q of this.liesParts) {
-      for (const f of q.lies!()) if (consider(f.kind, this.loaded(f.kind), f.p, f.far)) { done = true; break; }
+      const iter = mind.at ? q.lies!() : q.lies!(bx, by, bz, near);
+      for (const f of iter) if (consider(f.kind, this.loaded(f.kind), f.p, -1, f.far)) { done = true; break; }
       if (done) break;
     }
     // Once set on something they stay with it, or the way round to one thing takes them nearer another and they go to and fro between the two.
-    if (at !== mind.at) { mind.at = at; mind.till = now + (8 + near / 3) / TICK; }
+    if (at !== mind.at) { mind.at = at; mind.idx = atIdx; mind.till = now + (8 + near / 3) / TICK; }
     if (best) return best;
     for (const q of this.questParts) { const to = q.quest!(p); if (to) return to; }
     return this.roams.next(p, this.players, ring, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);

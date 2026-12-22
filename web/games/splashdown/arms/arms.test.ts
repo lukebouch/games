@@ -81,15 +81,15 @@ test('each gun and each thing fits in the hands, however full and while it is fi
   for (const item of [BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT] as const) for (let ammo = 0; ammo <= G.specOf(item).hopper; ammo++) for (const reload of [-1, 0.2, 0.75]) { const n = boxes({ item, ammo, reload }); assert.ok(n > 8 && n <= HAND_BOXES, `${G.specOf(item).name} with ${ammo} needs ${n}`); }
   for (const kind of THINGS) { const n = boxes({ item: G.THING, thing: (r: Rig, c: string) => inHand(r, kind, c) }); assert.ok(n > 3 && n <= HAND_BOXES, `${kind} needs ${n}`); }
 });
-test('a slingshot is heard by nobody, and its balloon splats those near where it lands', () => {
+test('a slingshot is heard by nobody, and its balloon soaks those near where it lands', () => {
   const { m, go, who, body, give, put } = yard(2); let heard = 0;
   give(1, 'slingshot'); put(2, 0.9, -12); go(0.5, { 1: { b: K.holding(SLINGSHOT) } });
   assert.equal(who(1).weapon.gun, SLINGSHOT);
   const { pitch } = P.arc(SLINGSHOT, 12, body(2).y - body(1).y - G.EYE)!;
   for (let i = 0; i < 90; i++) { go(TICK, { 1: { b: K.holding(SLINGSHOT) | (i ? 0 : K.FIRE), pitch } }); heard += m.view().players[0].f & K.FIRING; }
-  assert.equal(heard, 0); assert.ok(!who(2).alive); assert.equal(who(1).splats, 1);
+  assert.equal(heard, 0); assert.ok(who(2).alive); const [id, wet] = m.view().soaks; assert.equal(id, 2); assert.ok(wet > 45 && wet <= 55, `${wet}`);
 });
-test('one shot of the blunderbuss up close splats, once', () => {
+test('one shot of the blunderbuss up close soaks them through, once', () => {
   const { go, who, give } = yard(2);
   give(1, 'blunderbuss'); go(0.5, { 1: { b: K.holding(BLUNDERBUSS), yaw: EAST } }); go(0.4, { 1: { b: K.holding(BLUNDERBUSS) | K.FIRE, yaw: EAST } });
   assert.ok(!who(2).alive); assert.equal(who(1).splats, 1);
@@ -203,7 +203,7 @@ test('a bounce pad throws whoever steps on it, just as their own browser has it,
   assert.equal(props('pad')[0].n, 2);
   put(2, p.x - FLAT[0], p.z - FLAT[1]); go(1.5 * PAD.times); assert.equal(props('pad').length, 0); go(0.2); assert.equal(body(2).pads, undefined);
 });
-test('a sprinkler splats those of the other side who stay by it, as its owner, and runs dry', () => {
+test('a sprinkler soaks those of the other side who stay by it, as its owner, and runs dry', () => {
   const { go, who, give, use, props, put } = yard(4);
   put(4, 40); give(1, 'sprinkler'); use(1, 0); const [s] = props('sprinkler'); assert.ok(s);
   put(2, s.x - FLAT[0] + 2.5, s.z - FLAT[1]); put(3, s.x - FLAT[0] - 2.5, s.z - FLAT[1]); go(0.1); who(2).shield = who(3).shield = 0;

@@ -97,7 +97,7 @@ test('a player leans to be busier or gentler, looks up to go higher, and shows o
   s.go(3, { 1: { b: K.FIRE } }); assert.ok(row()[4] >= 2 && row()[4] <= 4, `${row()[4]} in three seconds`); assert.equal(s.m.find(1)!.weapon.ammo, n);
   s.go(0.6, { 1: { side: 1 } }); assert.equal(s.body().perch, undefined, 'kept there though they went on leaning');
 });
-test('nobody can have what somebody else is at, and one who is splatted lets go of it', () => {
+test('nobody can have what somebody else is at, and one who is out lets go of it', () => {
   const s = setup(2), q = alone(s); s.use(1, q); s.use(2, q); assert.ok(s.body(1).perch); assert.ok((s.body(2).perch?.i ?? -1) !== s.body(1).perch!.i);
   const seat = s.part.sits.find(o => o.pose === 4)!; s.use(2, seat); s.use(1, seat); assert.ok(s.body(2).perch); assert.notDeepEqual([s.body(1).perch?.x, s.body(1).perch?.z], [seat.fx, seat.fz]);
   s.go(0.3, { 1: { fwd: 1 } }); s.use(1, q); assert.equal(s.m.view().band.plays.length, PLAYS);

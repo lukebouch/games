@@ -14,6 +14,7 @@ import { dress } from './skies/dress.ts';
 import { SLOTS } from './gear.ts';
 import { ARMS } from './arms/arsenal.ts';
 import { ride } from './ride.ts';
+import { WATER } from './water.ts';
 import { openGuide } from './guide/reader.ts';
 import { forDevice } from '../../kit/input/device.ts';
 import { painted } from './sound/habitat.ts';
@@ -43,6 +44,6 @@ field.prefetch();
 function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   void level().catch(() => {});
   const inner = Object.create(ctx, { settings: { get: () => asPaintball(ctx.settings) } }) as Parameters<typeof openField>[0];
-  return openField(inner, { name: NAME, scale: MAJOR, coaster: 'Comet', slots: SLOTS, arms: ARMS, level, step, today: v => { const [n] = (v as View).sky; return { key: n, dress: w => painted(dress(w, DAYS[n]), w) }; }, open: ride, book: { says: () => forDevice({ keys: 'Field guide', pad: 'X: Field guide' }), open: openGuide }, ...(ctx.spectating ? {} : { options: favourites(ctx.send) }) }) as Screen<View, Own>;
+  return openField(inner, { name: NAME, scale: MAJOR, coaster: 'Comet', slots: SLOTS, arms: ARMS, water: WATER, level, step, today: v => { const [n] = (v as View).sky; return { key: n, dress: w => painted(dress(w, DAYS[n]), w) }; }, open: ride, book: { says: () => forDevice({ keys: 'Field guide', pad: 'X: Field guide' }), open: openGuide }, ...(ctx.spectating ? {} : { options: favourites(ctx.send) }) }) as Screen<View, Own>;
 }
 export const splashdown = GAME.client({ art, tutorial, open, wire: wire as never });

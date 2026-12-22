@@ -27,7 +27,7 @@ export const CATCHES: readonly Catch[] = [
   { id: 'golden', say: 'The golden carp!', gift: GOLD, kg: [5, 9], n: { lake: 3, pond: 6, river: 3, sea: 2.5, deep: 3, marsh: 3, hot: 5 } },
   { id: 'boot', say: 'An old boot. The other one is inside it', gift: ['boots'], n: { lake: 5, pond: 8, river: 6, sea: 6, marsh: 8, hot: 10 } },
   { id: 'bottle', say: 'A bottle with a map in it: it marks something rare', gift: [], n: { sea: 9, deep: 8, marsh: 6, river: 3 } },
-  { id: 'box', say: 'Somebody’s box of grenades', gift: ['grenades'], n: { lake: 6, pond: 6, river: 5, sea: 5, deep: 5, marsh: 6 } },
+  { id: 'box', say: 'Somebody’s bag of water balloons', gift: ['grenades'], n: { lake: 6, pond: 6, river: 5, sea: 5, deep: 5, marsh: 6 } },
   { id: 'gun', say: 'Somebody’s gun, and it still works', gift: GUNS, n: { lake: 6, pond: 5, river: 5, sea: 5, deep: 5, marsh: 5, hot: 8 } },
   { id: 'duck', say: 'A rubber duck, and what it was sitting on', gift: ['paint'], n: { lake: 4, pond: 8, hot: 12, sea: 2 } },
 ];

@@ -29,6 +29,6 @@ export const PAGES: readonly Page[] = [
     id: 'tortoise', name: 'Giant tortoise', latin: 'Chelonoidis niger', where: 'Quiet corners near the sea, and it was there first.', when: 'All day, every day, for the last hundred and sixty years.', hint: 'A boulder, somewhere else than it was this morning.',
     line: 'Has outlived everybody who ever told it to hurry.', homes: LIVES.tortoise.homes, on: 'beach', turn: 0.45, fill: 1,
     draw: held('tortoise', { turn: 0.2 }, { shut: { tucked: 1 }, russet: { fur: RUSSET, turn: 0.2 } }),
-    more: [{ id: 'shut', name: 'Shut', hint: 'Paint makes it go indoors. It is always near a door.' }, { id: 'russet', name: 'A russet one', hint: 'The colour of an old suitcase, and about as quick.' }],
+    more: [{ id: 'shut', name: 'Shut', hint: 'Water makes it go indoors. It is always near a door.' }, { id: 'russet', name: 'A russet one', hint: 'The colour of an old suitcase, and about as quick.' }],
   },
 ];

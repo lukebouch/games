@@ -2,7 +2,7 @@
 import { MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { paintColor } from '../../paintball/look.ts';
+import { SOAKED } from '../../paintball/streams.ts';
 import { contact, lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { KINDS as FINDS } from '../gear.ts';
@@ -39,10 +39,10 @@ export const showWildlife: Show = s => {
   const legend = legendShow(s, boxes, shades);
   boxes.mesh.receiveShadow = true;
   field.adopt(boxes); field.adopt(shades);
-  let v: View | null = null, all: Beast[] = [], kinds: readonly number[] | null = null, land: Land | null = null, now = 0, tick = 0, chat = 2, turn = 0, mode = 0, since = 0;
+  let v: View | null = null, all: Beast[] = [], kinds: readonly number[] | null = null, land: Land | null = null, now = 0, tick = 0, chat = 2, turn = 0, since = 0;
   /** When each herd was last heard going, by the first of them, so that a flock makes one noise. */
   const gone = new Map<string, number>();
-  const paint = (c: number) => paintColor(mode, c);
+  const paint = () => SOAKED;
 
   function meet(next: View) {
     kinds = next.wild.kinds; tick = next.tick;
@@ -94,7 +94,6 @@ export const showWildlife: Show = s => {
       const { wild } = next;
       legend.view(next);
       if (!wild) return;
-      mode = next.mode;
       if (kinds !== wild.kinds && (!kinds || kinds.length !== wild.kinds.length || kinds.some((n, i) => n !== wild.kinds[i]))) meet(next);
       kinds = wild.kinds;
       v = next;

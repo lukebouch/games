@@ -35,7 +35,7 @@ import { cloudBank, cloudNoise } from './weather.ts';
 import { skyBy, type Sky } from './heavens.ts';
 import { FAR_EYE, FAR_SKY, farMeshes, farSea } from './far/look.ts';
 import { gunFinish } from './gun-finish.ts';
-import { DRY, Paintwork } from './paintwork.ts';
+import { DRY, Paintwork, SETTLED, WET_FOR } from './paintwork.ts';
 import type { UltraView } from './ultra/view.ts';
 
 const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560' };
@@ -89,7 +89,7 @@ export class Field {
   private nearSky = new HemisphereLight();
   private sun = new DirectionalLight();
   private sky = new HemisphereLight();
-  private paint = new Paintwork();
+  private paint: Paintwork;
   private time = { value: 0 };
   readonly ripples = new Ripples();
   private bg = new Color();
@@ -171,8 +171,10 @@ export class Field {
   private w = 0; private h = 0;
   lost = false;
 
-  /** Throws if there is no WebGL to draw with. */
-  constructor(canvas: HTMLCanvasElement) {
+  private readonly watery: boolean;
+  /** Throws if there is no WebGL to draw with. `watery` leaves wet patches that dry, in place of paint. */
+  constructor(canvas: HTMLCanvasElement, watery = false) {
+    this.watery = watery; this.paint = new Paintwork(watery);
     this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
@@ -835,7 +837,8 @@ void main() {
     const { tiles, drips, water } = splash(w, this.deco, seed, at, n, fleck);
     if (!tiles.length) return water;
     lightAt(w, at[0] + n[0] * 0.1, at[1] + n[1] * 0.1, at[2] + n[2] * 0.1, this.tmp);
-    const born = fresh && !still() ? this.paint.elapsed.value : -DRY;
+    // What was there before a joiner came is well on its way to dry.
+    const now = this.paint.elapsed.value, born = this.watery ? now - (fresh ? still() ? SETTLED : 0 : WET_FOR * (0.5 + seedOf(seed) % 16 / 64)) : fresh && !still() ? now : -DRY;
     // Flecks all share seed 0, so tell them apart by where they land.
     const col = vary(rgb(c), fleck ? Math.round(at[0] * 100) * 7919 + Math.round(at[1] * 100) * 104729 + Math.round(at[2] * 100) : seedOf(seed));
     this.paint.add(tiles, at, n, seed, drips, fleck, col, this.tmp, born);
@@ -1108,7 +1111,7 @@ void main() {
     const level = seaLevel(w), on = level !== undefined;
     if (sea.on !== on) {
       sea.on = on;
-      for (const m of [this.waterFast, this.paint.mesh.material, this.things.mesh.material, this.hands.mesh.material, this.wildlife.mesh.material, this.smoke.mesh.material, this.streaks.mesh.material, this.shades.mesh.material, this.wall.material]) (m as Material).needsUpdate = true;
+      for (const m of [this.waterFast, ...this.paint.materials, this.things.mesh.material, this.hands.mesh.material, this.wildlife.mesh.material, this.smoke.mesh.material, this.streaks.mesh.material, this.shades.mesh.material, this.wall.material]) (m as Material).needsUpdate = true;
     }
     this.waterFast.side = on ? DoubleSide : FrontSide;
     this.sea = level === undefined ? undefined : new Sea(w, level);

@@ -109,7 +109,7 @@ export type GameEvent = { id: number } & (
   | { e: 'boom'; by: number; at: Vec; rocket?: 1; gun?: Brought }
   | { e: 'placed'; by: number; at: Vec }
   /** Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base or friendly fire rules stopped it counting. */
-  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }
+  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1; /** It got them wetter, but not out. */ wet?: 1 }
   /** Ball `b` of `by`'s hit a sentry of the other side. `n` faces back along its flight. */
   | { e: 'ding'; b: number; by: number; at: Vec; n: Vec }
   /** A sentry of `of`'s was broken by `by`. */

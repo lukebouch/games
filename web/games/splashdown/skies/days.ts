@@ -99,7 +99,7 @@ const DAYS_: Day[] = [
     season: 'summer', hour: 'day', weather: 'cloud',
     sun: { from: 118, up: 38, c: '#fff0cf', k: 3.9 }, sky: { up: '#b0cdf0', down: '#b0a490', k: 1.85 }, sea: ['#16688f', '#4cc7bd'], banks: 40, windows: 0.35,
     look: { high: '#4287cf', air: '#cfdfe6', dusk: ['#4c5e86', 0.5], shade: '#5a6884', cream: '#f4eee2', cover: 0.03, wind: 1.7, near: 105, far: 950 },
-    turns: { weather: 'storm', over: 40, news: 'There is a storm coming in over the island. Fresh paint will run. So should you.', look: { high: '#39465c', air: '#7e8e98', warm: ['#c8c4a0', 0.1], dusk: ['#3a465e', 0.5], ridge: '#4a5a6c', shade: '#333e54', cream: '#8d98a4', cover: 0.4, sun: 0.22, fill: 0.68, wind: 3, near: 45, far: 520, rain: 1, bolts: 0.8 } },
+    turns: { weather: 'storm', over: 40, news: 'There is a storm coming in over the island. It has a bigger tank than you.', look: { high: '#39465c', air: '#7e8e98', warm: ['#c8c4a0', 0.1], dusk: ['#3a465e', 0.5], ridge: '#4a5a6c', shade: '#333e54', cream: '#8d98a4', cover: 0.4, sun: 0.22, fill: 0.68, wind: 3, near: 45, far: 520, rain: 1, bolts: 0.8 } },
   },
   {
     name: 'Thunder at dusk', says: 'There is thunder tonight. Try not to be tall.',

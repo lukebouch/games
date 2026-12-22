@@ -55,7 +55,7 @@ export function words(t: Trip, e: End, rnd: () => number): string[] {
   if (t.ways.length) { const list = t.ways.slice(0, 3).map(w => WAYS[w]); lines.push(`I ${list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]}.`); } else if (t.high > 30) lines.push(say(`I climbed to ${Math.round(t.high)} m. You can see everything.`, `The view from ${Math.round(t.high)} m up is worth it.`));
   if (e.finds > 2) lines.push(`Found ${e.finds} things${e.gold ? `, ${e.gold === 1 ? 'one' : e.gold} of them gold` : ''}.`);
   if (e.day || e.sky) lines.push(`It was ${[e.day, e.sky].filter(Boolean).join(', on ')}.`);
-  if (e.splats) lines.push(say(`I got ${e.splats} of them.`, `Splats: ${e.splats}. They were very good about it.`));
+  if (e.splats) lines.push(say(`I soaked ${e.splats} of them.`, `Soaked: ${e.splats}. They were very good about it.`));
   lines.push(e.tied ? say('Nobody won, or everybody did.', 'We called it a draw.') : e.won ? say('We came home dry!', 'Not a drop on us at the end.', 'And we won!') : e.fate === 'ring' ? say(`The ring caught me up ${end}.`, `I stayed too long ${end}.`) : e.fate === 'sea' ? 'I ran out of breath down there.' : e.fate && e.by ? say(`Then ${e.by} got me ${end}.`, `All went well until I met ${e.by} ${end}.`) : e.fate ? `It ended ${end}.` : say('We nearly had it.', 'So close!'));
   if (e.gull) { const [n, on] = e.gull; lines.push(`Then I was a seagull${n ? `, and had ${n === 1 ? 'somebody’s fries' : `${n} helpings of fries`}` : ''}${on ? `${n ? '.' : ','} ${on === 1 ? (n ? 'Got someone on the head.' : 'and got someone on the head.') : `${n ? 'Got' : 'and got'} ${on} people on the head.`}` : '.'}`); }
   lines.push(say('Wish you were here.', 'See you soon.', 'Same again tomorrow?', 'Water the plants.'));

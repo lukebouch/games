@@ -7,6 +7,7 @@ import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
+import { crate, smoke } from './drops/models.ts';
 import { defaults } from './rules.ts';
 import { tutorial } from './tutorial.ts';
 import { KINDS } from './gear.ts';
@@ -15,7 +16,7 @@ import { indexWorld } from '../paintball/world.ts';
 
 type Shot = { eye: [number, number, number]; to: [number, number, number]; fov?: number; size?: number; ground?: number; grass?: boolean; draw: (b: Boxes) => void };
 const crowd = (b: Boxes) => STANDS.forEach(([x, z, yaw], i) => { b.rig.reset().move(x, 0, z).ry(yaw); fighter(b.rig, { ...POSE, c: COLORS[i % COLORS.length], team: -1, outfit: i % 3 }); });
-const ride = (go: boolean, full = true) => (b: Boxes) => { plane(b.rig.reset(), 1.3, go); if (full) crowd(b); };
+const ride = (down: number, full = true) => (b: Boxes) => { plane(b.rig.reset(), 1.3, down); if (full) crowd(b); };
 /** Someone under a canopy, their chest at `x`, `y`, `z`. */
 const jumper = (b: Boxes, i: number, x: number, y: number, z: number, a: Partial<Shape>) => {
   const s = { open: 1, head: 0, nose: -0.2, bank: 0, left: 0, right: 0, ...a };
@@ -28,12 +29,15 @@ const FLAT = indexWorld({ name: '', w: 64, d: 64, terrain: { h: new Float32Array
 const loot = (gap: number, from = 0) => (b: Boxes) => KINDS.slice(from, from + 8).forEach((k, i) => find(b.rig.reset().move((3.5 - i) * gap, 0, 0), k, k === 'smock' ? 0.35 : 2.2 + i * 0.35));
 /** Everything there is a picture of. */
 const SHOTS: Record<string, Shot> = {
-  plane: { eye: [20, 6, -24], to: [0, 2, 1], fov: 48, size: 40, ground: -60, draw: ride(true) },
-  behind: { eye: [13, 5, 30], to: [0, 2, 3], fov: 48, size: 40, ground: -60, draw: ride(true) },
-  below: { eye: [24, -38, -28], to: [0, 0, 0], fov: 38, size: 40, ground: -60, draw: ride(true) },
-  // As whoever stands first sees it: straight out, then along the hold to the ramp.
-  out: { eye: [1.95, 1.65, -0.8], to: [12, 0.2, -3], fov: 75, size: 14, ground: -190, draw: ride(false, false) },
-  hold: { eye: [0.4, 1.75, -5], to: [-0.2, 1.4, 6], fov: 80, size: 14, ground: -190, draw: ride(true) },
+  plane: { eye: [27, 9, -31], to: [0, 2, 3], fov: 52, size: 40, ground: -60, draw: ride(0) },
+  behind: { eye: [16, 6, 42], to: [0, 2, 6], fov: 48, size: 40, ground: -60, draw: ride(1) },
+  below: { eye: [30, -44, -34], to: [0, 0, 3], fov: 42, size: 40, ground: -60, draw: ride(1) },
+  // From the back row: the ramp shut, on its way and down, and the freight behind them.
+  shut: { eye: [0.4, 1.65, -5], to: [-0.2, 1.4, 6], fov: 74, size: 24, ground: -230, draw: ride(0) },
+  lowering: { eye: [0.4, 1.65, 3], to: [-0.2, 1.4, 12], fov: 74, size: 24, ground: -230, draw: ride(0.5, false) },
+  hold: { eye: [0.4, 1.65, -5], to: [-0.2, 1.4, 6], fov: 74, size: 24, ground: -230, draw: ride(1) },
+  lip: { eye: [0.4, 1.65, 11], to: [0, -4, 22], fov: 74, size: 24, ground: -230, draw: ride(1) },
+  freight: { eye: [0.4, 1.65, 5], to: [0, 1.2, -9], fov: 74, size: 24, ground: -230, draw: ride(1, false) },
   under: { eye: [0, 5.2, 10.5], to: [0, 4, 0], fov: 74, size: 40, ground: -100, draw: b => jumper(b, 0, 0, 1.25, 0, {}) },
   canopies: { eye: [6, 7, -15], to: [0, 5, 0], fov: 60, size: 40, ground: -60, draw: b => { jumper(b, 0, -6, 2, 0, { bank: 0.8, right: 1, head: -0.4 }); jumper(b, 1, 4, 3, 5, { left: 1, right: 1, nose: 0 }); jumper(b, 3, 12, 1, 12, { open: 0.35, nose: -0.3 }); } },
   heap: { eye: [4, 3.4, 5], to: [0, 0.3, -3.5], fov: 55, size: 10, ground: 0, draw: b => { const q = heap(FLAT, { by: 1, p: [0, 0, 0], yaw: 0 }, null); lying(b.rig, q, COLORS[0], 99); fighter(b.rig.reset().move(1.2, 0, 0.6), { ...POSE, c: COLORS[0], team: -1 }); } },
@@ -41,6 +45,8 @@ const SHOTS: Record<string, Shot> = {
   loot: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75) },
   gear: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75, 8) },
   'loot-25m': { eye: [0, 1.65, -25], to: [0, 0.8, 0], fov: 40, size: 14, ground: 0, grass: true, draw: loot(3, 8) },
+  crate: { eye: [7, 5, -11], to: [0, 3.6, 0], fov: 60, size: 14, ground: 0, draw: b => { const a = { open: 1, head: 0.4, nose: 0, bank: 0.1, left: 0, right: 0 }; canopy(hung(b.rig, -4, 3.6, 0, a).scale(1.5), a, '#ff8a1f', 1); crate(hung(b.rig, -4, 3.6, 0, a).move(0, -1.6, 0), false); crate(b.rig.reset().move(3, 0, 0), true); (['goldRifle', 'smock', 'paint', 'boots'] as const).forEach((k, i) => find(b.rig.reset().move(3 + [1.5, 0, -1.5, 0][i], 0, [0, 1.5, 0, -1.5][i]), k, 1)); } },
+  smoke: { eye: [10, 2, -75], to: [6, 22, 0], fov: 50, size: 60, ground: 0, draw: b => { smoke(b.rig.reset(), 3); crate(b.rig.reset(), true); } },
   smock: { eye: [1.1, 1.8, -5.4], to: [0, 0.95, 0], fov: 38, size: 5, ground: 0, draw: b => [[-1.95, 0.3, 0], [-0.65, 0.1, 1], [0.65, -0.1, 2], [1.95, 2.6, 1]].forEach(([x, yaw, outfit], i) => { b.rig.reset().move(x, 0, 0).ry(yaw); fighter(b.rig, { ...POSE, outfit, c: COLORS[i], team: i & 1 }); smock(b.rig.reset().move(x, 0, 0).ry(yaw)); }) },
 };
 const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(5000, new MeshLambertMaterial());
@@ -64,7 +70,7 @@ function show(name: string) {
 /** How many boxes each model takes. */
 function counts() {
   const of = (draw: () => void) => { boxes.begin(); boxes.rig.reset(); draw(); return boxes.count; };
-  return { plane: of(() => plane(boxes.rig, 1, true)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])) };
+  return { plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])) };
 }
 /** One of how to play's pictures, by itself over everything, at a moment or at its still one. */
 function card(n: number, at?: number, party = 0) {

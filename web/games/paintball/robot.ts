@@ -11,7 +11,7 @@ import { inZone, lieAt, sees } from './world.ts';
 import { Hand, bell } from './hand.ts';
 import { camp, choose, clears, flank, lob, open, outlook, overlook, perch, post, weigh, type Kind } from './plan.ts';
 import { daring, Mood, SKILLS, skillOf, temperOf, type Skill, type Temper } from './temper.ts';
-import { radiusOf } from './ring.ts';
+import { circleOf, radiusOf } from './ring.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { Player } from './match.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
@@ -923,7 +923,9 @@ export class Robot {
   private keep(p: Player, i: number): number {
     const c = this.c, q = c.m.ring;
     if (!q || i < 0) return i;
-    const n = c.guide!.nav, b = p.body, trip = Math.hypot(n.x[i] - b.x, n.z[i] - b.z) / G.RUN, safe = radiusOf(q, c.m.phase.left * TICK - SOON - trip);
+    const n = c.guide!.nav, b = p.body, trip = Math.hypot(n.x[i] - b.x, n.z[i] - b.z) / G.RUN;
+    if (q.stages) { const o = circleOf(q, c.m.phase.left * TICK - SOON - trip); return Math.hypot(n.x[i] - o.x, n.z[i] - o.z) < o.r - 4 ? i : c.within(b, o, this.r(0.5, 0.9)); }
+    const safe = radiusOf(q, c.m.phase.left * TICK - SOON - trip);
     if (c.outward(i) < safe - 4) return i;
     if (this.plan?.spot === i) this.plan.spot = -1;
     return c.inward(b, safe * this.r(0.3, 0.6));
@@ -1071,7 +1073,15 @@ export class Robot {
   }
   /** In Elimination, into the ring before it closes on them: once it will reach them or the way in from where they are soon, to somewhere well inside where it will be by then. Once on their way they keep on until well in, and a place already chosen does while it is still well inside. */
   private squeeze(p: Player, was: { what: string; to: Spot } | null) {
-    const c = this.c, m = c.m, q = m.ring!, b = p.body, soon = radiusOf(q, m.phase.left * TICK - SOON), on = was?.what === 'ring';
+    const c = this.c, m = c.m, q = m.ring!, b = p.body;
+    if (q.stages) {
+      // Only once it is coming for them, and then no further in than they need: the circles after that are somewhere else.
+      const left = m.phase.left * TICK, o = circleOf(q, left - SOON - Math.max(0, Math.hypot(b.x - q.x, b.z - q.z) - 60) / G.RUN), out = (s: Spot) => Math.hypot(s.x - o.x, s.z - o.z);
+      if (out(b) < o.r - 4) return;
+      this.errand = was?.what === 'ring' && out(was.to) < o.r * 0.95 ? was : { what: 'ring', to: c.at(c.within(b, o, this.r(0.5, 0.85))) };
+      return;
+    }
+    const soon = radiusOf(q, m.phase.left * TICK - SOON), on = was?.what === 'ring';
     if (c.outward(b) < (on ? soon * 0.75 - 4 : soon - 4)) return;
     if (on && c.outward(was.to) < soon * 0.7) { this.errand = was; return; }
     this.errand = { what: 'ring', to: c.at(c.inward(b, soon * this.r(0.2, 0.5))) };

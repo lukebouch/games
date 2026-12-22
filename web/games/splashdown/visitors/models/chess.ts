@@ -79,7 +79,7 @@ export const chess: Visitor = {
     k.deco(0.4, 0.2, 0.4, PINK, 8.9, 0.85, 9.2); k.deco(0.26, 0.2, 0.26, GOLD, 8.9, 1.05, 9.2); k.deco(0.12, 0.2, 0.12, PINK, 8.9, 1.25, 9.2);
     picnic(k, -8.4, 9.9, 0, PLANK, RED); for (const [x, c] of [[-8.9, WHITE], [-8, '#7fb8d8']] as const) { k.deco(0.18, 0.16, 0.18, c, x, 0.87, 9.8); } k.deco(0.36, 0.3, 0.36, '#c9693f', -8.45, 0.87, 10);
     // Whose go it is.
-    k.off(4.4, 1.2, 0.14, TIMBER, 1.2, 1.1, 10.4); for (const s of both) k.off(0.16, 2.6, 0.16, DARK, 1.2 + s * 2, 0, 10.38); word(k, 'WHITE TO SPLAT', 1.2, 1.7, 10.5, 0.072, CREAM);
+    k.off(4.4, 1.2, 0.14, TIMBER, 1.2, 1.1, 10.4); for (const s of both) k.off(0.16, 2.6, 0.16, DARK, 1.2 + s * 2, 0, 10.38); word(k, 'WHITE TO SOAK', 1.2, 1.7, 10.5, 0.072, CREAM);
     for (const s of both) { const x = (x0 + x1) / 2 + s * 8.9; k.off(0.18, 4, 0.18, WHITE, x, 0, z1 + 0.9); k.deco(0.3, 0.3, 0.3, BULB, x, 4, z1 + 0.9, glow); }
     pennants(k, [(x0 + x1) / 2 - 8.9, 3.9, z1 + 0.9], [(x0 + x1) / 2 + 8.9, 3.9, z1 + 0.9], 0.9, 0.9, [EBONY2, WHITE]);
   },

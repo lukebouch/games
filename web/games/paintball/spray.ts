@@ -12,6 +12,9 @@ export type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz
 
 /** A puff of paint in the water. It spreads to `s` metres and thins out where it is. */
 type Puff = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; turn: number; c: string };
+/** Paint of one colour, or water, whose drops take these in turn. */
+type Tint = string | readonly string[];
+const pick = (c: Tint, i: number) => (typeof c === 'string' ? c : c[i % c.length]);
 /** Nothing further down than this stirs the surface. */
 const STIRS = 0.8;
 
@@ -31,11 +34,13 @@ export class Spray {
   /** Whether a hit at height `y`, in water whose surface is at `surface`, is too deep in the sea for a splash. */
   deep(y: number, surface: number) { return surface - y > STIRS && isSea(seaLevel(this.world()), { y: surface }); }
   /** `wide` is how many times further than a ball's the drops fly out to the sides. */
-  burst(at: readonly number[], n: readonly number[], c: string, count: number, wide = 1, stain = true) {
+  burst(at: readonly number[], n: readonly number[], c: Tint, count: number, wide = 1, stain = true) {
     if (!this.visible || replaying()) return;
     // The side of a wreck may stand right on the edge of a dry column, or of a room of air.
     const w = this.world(), surface = waterAt(w, at[0], at[1], at[2]) ?? (seaLevel(w) === undefined ? undefined : waterOnFace(w, at, n));
     if (surface !== undefined) { if (this.deep(at[1], surface)) this.cloud(at, n, c, count, wide); else this.splash(at[0], surface, at[2], Math.min(1, count / 30)); return; }
+    // Water breaks up into more, smaller drops than paint. Far off, where a stream lands many times a second, only a few of them, that leave nothing.
+    if (typeof c !== 'string') { const far = (this.cam.x - at[0]) ** 2 + (this.cam.z - at[2]) ** 2 > 32 ** 2; count = Math.ceil(count * (far ? 0.5 : 1.7)); if (far) stain = false; }
     const calm = still();
     if (calm) count = Math.min(count, 4);
     else if (saving()) count = Math.ceil(count / 2);
@@ -50,13 +55,13 @@ export class Spray {
         x: at[0] + n[0] * 0.06, y: at[1] + n[1] * 0.06, z: at[2] + n[2] * 0.06,
         vx: n[0] * out + x * across + z * n[1] * up, vy: n[1] * out + horizontal * up + 0.85,
         vz: n[2] * out + z * across - x * n[1] * up,
-        s, at: 0, life: 0.36 + 4.5 * s, c, stain: stain && !calm && s > 0.075,
+        s, at: 0, life: 0.36 + 4.5 * s, c: pick(c, i), stain: stain && !calm && s > 0.075,
       });
     }
     if (this.list.length > 260) this.list.splice(0, this.list.length - 260);
   }
   /** Paint let go in the water: it puffs out from the hit, slows at once and hangs there, thinning. */
-  private cloud(at: readonly number[], n: readonly number[], c: string, count: number, wide: number) {
+  private cloud(at: readonly number[], n: readonly number[], c: Tint, count: number, wide: number) {
     const calm = still(), size = Math.min(2.6, 0.75 + count / 60), many = Math.ceil(Math.min(34, 5 + count * 0.55) * (calm ? 0.4 : saving() ? 0.6 : 1)), phase = Math.random() * Math.PI * 2;
     for (let i = 0; i < many; i++) {
       // Evenly all round, so that it is a ball of paint and not a line.
@@ -64,7 +69,7 @@ export class Spray {
       this.puffs.push({
         x: at[0] + n[0] * 0.12 + Math.cos(a) * round * 0.06, y: at[1] + n[1] * 0.12 + up * 0.06, z: at[2] + n[2] * 0.12 + Math.sin(a) * round * 0.06,
         vx: Math.cos(a) * round * speed + n[0] * 1.1, vy: up * speed * 0.8 + n[1] * 1.1, vz: Math.sin(a) * round * speed + n[2] * 1.1,
-        s: (0.13 + Math.random() * 0.2) * size, at: 0, life: (1.1 + Math.random() * 1.1) * Math.sqrt(size), turn: a, c,
+        s: (0.13 + Math.random() * 0.2) * size, at: 0, life: (1.1 + Math.random() * 1.1) * Math.sqrt(size), turn: a, c: pick(c, i),
       });
     }
     if (this.puffs.length > 180) this.puffs.splice(0, this.puffs.length - 180);

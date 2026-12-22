@@ -17,7 +17,7 @@ import { newTrip, note, sort, words } from './trip.ts';
 /** How often, in seconds, where they are is looked at. */
 const OFTEN = 0.25;
 const SAYS: Record<Award, (n: number) => [what: string, how: string]> = {
-  longest: n => ['Longest splat', `${n} m`], miles: n => ['Walked furthest', n < 1000 ? `${n} m` : `${(n / 1000).toFixed(1)} km`], places: n => ['Saw most of the island', `${n} places`],
+  longest: n => ['Furthest soaking', `${n} m`], miles: n => ['Walked furthest', n < 1000 ? `${n} m` : `${(n / 1000).toFixed(1)} km`], places: n => ['Saw most of the island', `${n} places`],
   quiet: n => ['Kept lowest', `${mmss(n)} crouching`], jumps: n => ['Jumped most', `${n} times`], first: n => ['First down', `at ${mmss(n)}`],
 };
 

@@ -23,6 +23,14 @@ const Badge = ({ team }: { team: number }) => (team < 0 ? null : h('i', { class:
 type Who = { name: string; team: number; color: string };
 const Who = ({ name, team, color }: Who) => h('b', { style: { color: tint(color) } }, h(Badge, { team }), name);
 
+/** What it says of what is fired, and of being hit by it. */
+const PAINT = { did: 'splatted', by: 'Splatted by ', own: 'Your own paint!', heads: 'Splats', count: (n: number) => `${n} splat${n === 1 ? '' : 's'}`, none: 'Paint can’t splat anyone', safe: 'Safe: no paint gets in or out', next: 'Overtime: the next splat wins', all: 'splat' };
+const WET: typeof PAINT = { did: 'soaked', by: 'Soaked by ', own: 'Your own water!', heads: 'Soaked', count: n => `${n} soaked`, none: 'Water can’t soak anyone', safe: 'Safe: no water gets in or out', next: 'Overtime: the next one soaked through settles it', all: 'soak' };
+/** What water is drawn in, whoever fired it. */
+const WATER = '#38b6f2';
+/** How full a tank is, and how many more there are to spare, as `72% +2`. One with anything left in it is never at 0%. */
+const tank = (ammo: number, holds: number, spare = 0) => `${ammo > 0 ? Math.max(1, Math.round(ammo / holds * 100)) : 0}%${spare > 0 ? ` +${Math.ceil(spare / holds)}` : ''}`;
+
 type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; sea: boolean; x: number };
 type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
@@ -45,10 +53,10 @@ const Progress = ({ n, points }: Rank) => {
     h('span', { class: 'track', style: { '--n': (points / G.RANK_POINTS).toFixed(3) } }, Array.from({ length: small }, (_, i) => h('i', { key: i, class: i < passed ? 'got' : '', style: { '--at': (i + 1) / (small + 1) } }, icon(NADE)))),
     h('span', { class: 'end' }, icon(TURRET), `Rank ${n + 1}`));
 };
-type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
+type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null; /** What heads the splats. */ splats: string };
 /** Both teams in one table, so that their columns line up. */
-const Table = ({ groups, points }: Board) => h('table', null, groups.map((g, i) => h('tbody', { key: i },
-  h('tr', { class: 'head', style: { background: g.color } }, h('th', null, g.label), [...(points ? [points] : []), 'Splats', 'Out'].map(s => h('td', null, s))),
+const Table = ({ groups, points, splats }: Board) => h('table', null, groups.map((g, i) => h('tbody', { key: i },
+  h('tr', { class: 'head', style: { background: g.color } }, h('th', null, g.label), [...(points ? [points] : []), splats, 'Out'].map(s => h('td', null, s))),
   g.rows.map(p => h('tr', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}` },
     h('th', null, p.team >= 0 ? h(Badge, { team: p.team }) : h('i', { class: 'dot', style: { background: p.color } }), p.name, p.style && h('small', null, p.style)),
     p.nums.map(n => h('td', null, n)))))));
@@ -119,12 +127,13 @@ export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: 
   gunModel(s.rig.reset(), gun, c, G.specOf(gun).hopper);
   s.paint();
 }
+type Names = Partial<Record<G.Gun, string>>;
 export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you', 'Rockets, aimed on the map'] as const;
 /** The guns, to choose one of for this life. `keys` shows which number takes each. */
-export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; choose: (g: G.Gun) => void; keys?: boolean }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}${i === G.RPG ? ', advanced' : ''}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
+export const Guns = ({ on, c, choose, keys = false, names = {} }: { on: G.Gun; c: string; choose: (g: G.Gun) => void; keys?: boolean; /** What they go by here, where that isn't as in Paintball. */ names?: Names }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${names[i as G.Gun] ?? g.name}${i === G.RPG ? ', advanced' : ''}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
     keys && h('kbd', null, i + 1),
-    h('b', null, g.name, i === G.RPG && h('em', null, 'Advanced')),
+    h('b', null, names[i as G.Gun] ?? g.name, i === G.RPG && h('em', null, 'Advanced')),
     h('canvas', { width: 480, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => gunPicture(e, i as G.Gun, c) }),
     h('small', null, ROLE[i], h('span', null, `Holds ${g.hopper}`)))));
 
@@ -197,6 +206,9 @@ export class Hud {
 
   /** Something of theirs to show with the final scores, from a game that has it. */
   keep: (() => HTMLElement | null) | null = null;
+  /** What the guns are called where they fire water, and null where it is paint. It is all worded and drawn to match. */
+  water: Names | null = null;
+  private get said() { return this.water ? WET : PAINT; }
 
   private signal: AbortSignal;
   private myId: number;
@@ -213,7 +225,7 @@ export class Hud {
       h(Score, { cls: 'l', side: m.left }), h('b', { class: m.extra ? 'hurry extra' : m.hurry ? 'hurry' : '' }, m.time), h(Score, { cls: 'r', side: m.right }),
     ]);
     this.status = this.part<string>('pb-status', s => s);
-    this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.sea ? ' ran out of breath' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
+    this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.sea ? ' ran out of breath' : l.on ? [` ${this.said.did} `, h(Who, l.on)] : ` ${this.said.did} themselves`)));
     this.bar = this.part<Bar>('pb-bar', m => [
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none ' : ''}${s.gold ? 'gold' : ''}`, onPointerDown: () => { if (s.item !== null) use(s.item); } }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null, s.paint && h('small', null, s.paint))),
       m.worn.length > 0 && h('p', { key: 'worn', class: 'worn' }, m.worn.map(w => h('span', { key: w }, w))),
@@ -226,7 +238,7 @@ export class Hud {
     this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
-    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, `Click one or press 1 to ${G.GUNS.length} · Space keeps it`), h(Guns, { on, c, choose, keys })]);
+    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, `Click one or press 1 to ${G.GUNS.length} · Space keeps it`), h(Guns, { on, c, choose, keys, names: this.water ?? {} })]);
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.ask = this.part<string>('pb-ask', m => h('p', null, m));
@@ -239,7 +251,7 @@ export class Hud {
     this.end = this.part<End>('pb-end', m => h(End, { m, keep: this.keep }));
     this.status.root.role = this.radio.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
-    for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe'), { signal });
+    for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe', 'wet'), { signal });
   }
   private part<D>(cls: string, draw: (data: D) => ComponentChild) { const m = mount<D>(this.root, this.signal, draw, { cls }); m.root.hidden = true; return m; }
   /** What opens the scores when it is tapped. */
@@ -266,12 +278,14 @@ export class Hud {
     this.feedDirty = true;
   }
   clearFeed() { this.lines = []; this.feedDirty = true; }
-  hit(kind: 'out' | 'safe') { this.cross.className = 'pb-cross'; replay(this.cross, kind); }
+  /** `wet` is one hit of several, so it never cuts short the word that somebody is out. */
+  hit(kind: 'out' | 'safe' | 'wet') { if (kind === 'wet' && this.cross.classList.contains('out')) return; this.cross.className = 'pb-cross'; replay(this.cross, kind); }
   say(s: string, now: number, seconds = 1.6) { this.note.show(s); this.noteUntil = now + seconds; this.noteShown = true; }
   /** Something is being said in passing. */
   get saying() { return this.noteShown; }
-  /** Paint all over your mask. */
+  /** Paint all over your mask, or water, which is seen through. */
   mask(c: string, seed: number) {
+    if (this.water) c = WATER;
     const cv = this.splash, W = 20, H = Math.max(8, Math.min(20, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
     const g = cv.getContext('2d', { willReadFrequently: true })!, off = cv.hidden || cv.classList.contains('off') || cv.width !== W || cv.height !== H;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -282,7 +296,7 @@ export class Hud {
       const f = fill[i];
       if (!f) continue;
       for (let k = 0; k < 3; k++) img.data[i * 4 + k] = f === 3 ? rgb[k] + (255 - rgb[k]) * 0.9 : rgb[k] * shade[f];
-      img.data[i * 4 + 3] = 255;
+      img.data[i * 4 + 3] = this.water && f !== 3 ? 150 : 255;
     }
     g.putImageData(img, 0, 0);
     cv.className = 'pb-splash'; show(cv, true); void cv.offsetWidth;
@@ -317,12 +331,12 @@ export class Hud {
       const ak = `${s.gun}|${s.ammo}|${s.spare}|${s.reload}|${s.hopper}|${colorOf(me)}`;
       if (ak !== this.lastAmmoKey) {
         this.lastAmmoKey = ak;
-        css(this.ammo, '--c', colorOf(me));
+        css(this.ammo, '--c', this.water ? WATER : colorOf(me));
         // A hopper bigger than the row of cells fills them by its share, so every cell stands for several balls.
         const k = Math.min(s.hopper, this.cells.length);
         const n = s.reload > 0 ? Math.floor((1 - s.reload / s.refill) * k) : Math.ceil(s.ammo / s.hopper * k);
         this.cells.forEach((e, i) => { show(e, i < k); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
-        text(this.count, `${s.reload > 0 ? '…' : s.ammo}${s.spare === undefined ? '' : ` / ${s.spare}`}`);
+        text(this.count, this.water ? s.reload > 0 ? '…' : tank(s.ammo, s.hopper, s.spare) : `${s.reload > 0 ? '…' : s.ammo}${s.spare === undefined ? '' : ` / ${s.spare}`}`);
         this.ammo.classList.toggle('low', s.ammo <= s.hopper / 5 || s.reload > 0);
       }
     }
@@ -342,7 +356,7 @@ export class Hud {
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     const slots = s.slots ?? 1, bag = s.bag && Array.from({ length: slots }, (_, i): Slot => {
       const b = s.bag![i];
-      return b ? { item: b.gun, key: i + 1, name: G.specOf(b.gun).name, n: null, on: b.gun === s.item, paint: `${b.ammo} / ${b.spare}`, gold: !!b.gold } : { item: null, key: i + 1, name: 'Empty', n: 0, on: false };
+      return b ? { item: b.gun, key: i + 1, name: this.water?.[b.gun] ?? G.specOf(b.gun).name, n: null, on: b.gun === s.item, paint: this.water ? tank(b.ammo, b.hopper, b.spare) : `${b.ammo} / ${b.spare}`, gold: !!b.gold } : { item: null, key: i + 1, name: 'Empty', n: 0, on: false };
     });
     const rest = G.ITEMS.map((name, i): Slot => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item, slots) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || !bag && i === s.gun);
     const one = s.pocket !== undefined && ((p): Slot => ({ item: p?.item ?? null, key: slots + 1, name: p?.name ?? 'Empty', n: p?.n ?? 0, on: !!p && p.item === s.item }))(s.pocket);
@@ -356,19 +370,19 @@ export class Hud {
     if (v.phase === 'ready') {
       big = String(Math.max(1, Math.ceil(v.left)));
       if (v.round) sub.words = !me ? `${G.TEAM_NAMES[v.round.attack]} attacks` : me.team === v.round.attack
-        ? `Attack · Hold the hill for ${G.CAPTURE_SECONDS}s or splat all defenders`
+        ? `Attack · Hold the hill for ${G.CAPTURE_SECONDS}s or ${this.said.all} all defenders`
         : 'Defend the hill · One life';
-      else sub.words = explore ? 'Paint can’t splat anyone' : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves';
+      else sub.words = explore ? this.said.none : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves';
     } else if (gone && v.round) {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub.words = 'You’re back next round';
     } else if (gone) {
       big = gone === 'late' ? 'Watching' : 'Out';
-      sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'sea' ? { words: 'You ran out of breath' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
+      sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'sea' ? { words: 'You ran out of breath' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: this.said.own } : { words: this.said.by, by: this.who(v, own.by!) };
     } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = 'Head for the middle of the map'; }
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
-      sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
+      sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: this.said.own } : { words: this.said.by, by: this.who(v, own.by!) };
     } else if (v.left > G.playSeconds(s.settings) - 0.9) big = 'Go!';
     // Whoever is something else by now has long since heard.
     if (s.soul && v.phase === 'play') { big = ''; sub.words = ''; }
@@ -395,7 +409,7 @@ export class Hud {
     }
     if (v.phase === 'ready') return G.MODE_NAMES[v.mode];
     if (v.phase === 'over') return '';
-    if (v.overtime && !v.hill && !v.flags) return 'Overtime: the next splat wins';
+    if (v.overtime && !v.hill && !v.flags) return this.said.next;
     if (v.hill) {
       const h = v.hill, team = G.isTeams(v.mode), who = h.by === null ? '' : team ? G.TEAM_NAMES[h.by] : h.by === s.myId ? 'You' : this.name(h.by);
       if (h.state === 'contested') return 'The hill is contested';
@@ -408,7 +422,7 @@ export class Hud {
     }
     const said = this.flagLine(s, me);
     if (said) return said;
-    if (s.safe) return 'Safe: no paint gets in or out';
+    if (s.safe) return this.said.safe;
     if (s.own.shield && me && s.alive) return 'Protected until you shoot';
     return '';
   }
@@ -428,7 +442,7 @@ export class Hud {
   private rows({ v, myId }: State): Board {
     const hill = G.isHill(v.mode), flag = G.isFlag(v.mode), group = (label: string, list: K.PlayerView[], color?: string) => ({ label, color, rows: ranked(list, p => p.score, p => p.splats, p => -p.outs).map(p =>
       ({ id: p.id, name: this.name(p.id), style: p.style, team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
-    return { points: hill ? 'Hill' : flag ? 'Flags' : null, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.MODE_NAMES[v.mode], v.players)] };
+    return { points: hill ? 'Hill' : flag ? 'Flags' : null, splats: this.said.heads, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.MODE_NAMES[v.mode], v.players)] };
   }
   private ending({ v, myId, spectating, settings, title }: State, me: K.PlayerView | undefined): End {
     const won = v.won ?? [], teams = G.isTeams(v.mode);
@@ -437,7 +451,7 @@ export class Hud {
     const keys = [lasted, (p: K.PlayerView) => p.score, (p: K.PlayerView) => p.splats, (p: K.PlayerView) => -p.outs];
     const order = ranked(v.players, ...keys), mine = me && !spectating ? (teams ? G.TEAM_NAMES[me.team] : this.name(me.id)) : null;
     const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-    const points = (p: K.PlayerView) => (G.isHill(v.mode) ? `${p.score}s on the hill` : G.isFlag(v.mode) ? plural(p.score, 'flag') : plural(p.splats, 'splat'));
+    const points = (p: K.PlayerView) => (G.isHill(v.mode) ? `${p.score}s on the hill` : G.isFlag(v.mode) ? plural(p.score, 'flag') : this.said.count(p.splats));
     const winner = won.length === 1 ? (teams ? G.TEAM_NAMES.indexOf(won[0]) : -1) : -1;
     const color = won.length !== 1 ? '#3b4660' : teams ? G.TEAM_COLORS[winner] ?? '#3b4660' : colorOf(order.find(p => this.name(p.id) === won[0]));
     return {

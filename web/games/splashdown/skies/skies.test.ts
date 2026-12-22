@@ -9,7 +9,7 @@ import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import { DAYS } from './days.ts';
 import { dress, roofs } from './dress.ts';
-import { boltAt, flash } from './lightning.ts';
+import { boltAt, flash } from './bolt.ts';
 import { pick, sight, windOf } from './skies.ts';
 import { dayAt, today, turned } from './today.ts';
 

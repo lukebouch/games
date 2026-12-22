@@ -30,6 +30,8 @@ const WAILS = [0.6, 10.5, 20.5, 30];
 const NEWS = 25;
 /** Seconds it takes the ground to dry, and the last of it to, however late it was wet. */
 const DRIES = 50, AIRS = 18;
+/** How much wetter each step under water makes it, up to 1. */
+const SOAKS = 0.08;
 /** Seconds after which there is no more danger, and when the radio says so. */
 const PAST = 90, CLEAR = 97;
 const LIGHT = PLACES.find(p => p.name === 'Lighthouse Point')!;
@@ -62,8 +64,7 @@ export const showWave: Show = stage => {
     on = {
       id: tide.id, start, run, from: tide.from, sea, lumps: new Lumps(), look: new Look(bed.nx, bed.nz), far: new Look(LONG, 1), frames: [frame(cells), frame(cells)], fars: [frame(LONG), frame(LONG)], n: -1, none: new Float32Array(LONG),
       scout: new Scout(w, tide.from, tide.size), map: null, gulls: new Gulls(shoreOf(bed, WAYS).filter(s => s.open >> tide.from & 1), way, rnd), rnd, t, told: t * TICK < NEWS, wails: WAILS.filter(s => s < t * TICK - 1).length, been: new Uint8Array(cells),
-      // The bed of the sea is wet through when the sea leaves it.
-      damp: Float32Array.from(bed.still, d => d > 0 ? 1 : 0), mark: new Float32Array(cells),
+      damp: new Float32Array(cells), mark: new Float32Array(cells),
       flow: { map: sea.map, x: bed.x0, z: bed.z0, w: bed.nx * CELL, d: bed.nz * CELL, high: bed.sea, top: (x, z) => { const s = on && on.run.after(on.n); return s ? sample(bed, s, x, z)?.y ?? null : null; }, rise },
     };
     left = null; washed = 0;
@@ -100,7 +101,7 @@ export const showWave: Show = stage => {
     const { been, damp, mark, sea, run: { bed } } = o, last = Math.min(1, Math.max(0, (LASTS - o.n * EVERY * TICK) / AIRS));
     let high = 0;
     for (let c = 0; c < level.length; c++) {
-      if (level[c] !== DRY) { been[c] = 1; damp[c] = last; mark[c] = Math.max(mark[c], level[c] - bed.sea); }
+      if (level[c] !== DRY) { been[c] = 1; damp[c] = Math.min(last, damp[c] + SOAKS); mark[c] = Math.max(mark[c], level[c] - bed.sea); }
       else if (bed.still[c] <= 0 && damp[c] > 0) damp[c] = Math.min(last, Math.max(0, damp[c] - EVERY * TICK / DRIES));
       if (damp[c] > 0 && mark[c] > high) high = mark[c];
     }

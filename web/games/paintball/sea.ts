@@ -282,12 +282,16 @@ vec3 seaDamp(vec3 col, vec3 p, float flat_) {
   if (!seaMoves() || p.y >= seaHigh) return col;
   vec4 over = seaOver(p.xz + vec2(.6) * (seaNetAt(p.xz * .4) - 1.));
   float damp = over.b * (1. - smoothstep(-.1, .15, p.y - seaLevel - over.a));
-  if (damp <= 0. || over.r > .5 && p.y < seaLevel + over.g) return col;
+  // Under a film of water it is as dark, and what shines is the water. Deeper than that the water does the rest.
+  float film = over.r > .5 ? seaLevel + over.g - p.y : 0.;
+  damp *= 1. - smoothstep(.08, .6, film);
+  if (damp <= 0.) return col;
   vec3 ray = normalize(p - seaEye);
   float low = 1. + min(0., ray.y); low *= low;
   float pool = sin(p.x * .9 + 1.3 * sin(p.z * .7)) * sin(p.z * .8 + 1.7 * sin(p.x * .6)) + .35 * sin(p.x * 2.7 + p.z * 1.9);
   pool = smoothstep(.42, .5, pool * damp) * step(.7, flat_);
   col *= 1. - damp * vec3(.44, .40, .34);
+  if (film > 0.) return col;
   return mix(col, seaHorizon * vec3(.62, .84, 1.) * (.55 + .45 * seaDay), damp * max(0., flat_) * low * mix(.16 + .3 * low * low, .7, pool));
 }
 `;

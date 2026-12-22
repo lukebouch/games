@@ -15,9 +15,9 @@ const PIECES = (level as unknown as { pieces: Placed[] }).pieces, Q = Math.PI / 
 /** Somewhere to sit: the middle of what they sit on, its top, and the way they face, or null for whichever way they were looking. `out` is how far in front of that their feet are kept, so that they are clear of its back, and `down` that they stand on the ground before it, as it isn't really there. */
 export type Sit = { pose: number; x: number; y: number; z: number; yaw: number | null; fx: number; fy: number; fz: number; /** Which of `made` it is part of, or 1 or -1 for which way its swing goes. */ of: number };
 type Made = readonly [make: number, x: number, y: number, z: number, yaw: number];
-/** The yaw of someone who looks that way: 0 is north, and it grows to the left. */
 /** Whether the sea is within a few steps. */
 const ashore = (w: World, x: number, z: number) => { for (let a = 0; a < 6.2; a += 0.78) if (waterAt(w, x + Math.sin(a) * 9, -0.9, z + Math.cos(a) * 9) !== undefined) return true; return false; };
+/** The yaw of someone who looks that way: 0 is north, and it grows to the left. */
 export const toward = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const named = (name: string) => PIECES.filter(p => p.piece === name), num = (p: Placed, key: string, or: number) => Number((p.set as Record<string, unknown> | undefined)?.[key] ?? or);
 /** The floor under a spot, no more than `down` metres below `y`. */
@@ -73,7 +73,7 @@ function spare(w: World, x: number, z: number, near: number, far: number, room: 
 /** What there is this match to sit on that the island hasn't got: a throne in the Sea Fort, a couple of seesaws and some rocking chairs out on porches. */
 export function make(w: World, rnd: () => number): { made: Made[]; sits: Sit[] } {
   const made: Made[] = [], all: Sit[] = [], add = (make: (typeof MAKES)[number], x: number, y: number, z: number, yaw: number) => made.push([MAKES.indexOf(make), x, y, z, yaw]) - 1;
-  for (const p of named('sea-fort')) { const [dx, dz] = spin(0, -11.4, p.turn ?? 0), x = p.x + dx, z = p.z + dz, y = floor(w, x, lieAt(w, p.x, p.z) + (p.y ?? 0) + 4.6, z, 3), yaw = angle(Math.PI - (p.turn ?? 0) * Q); if (y !== null && flat(w, { x, y, z }, 0.8)) { const of = add('throne', x, y, z, yaw); all.push({ pose: POSES.indexOf('throne'), x, y: y + 0.62, z, yaw, fx: x - Math.sin(yaw) * 0.55, fy: y, fz: z - Math.cos(yaw) * 0.55, of }); } }
+  for (const p of named('sea-fort')) { const [dx, dz] = spin(0, -12.2, p.turn ?? 0), x = p.x + dx, z = p.z + dz, y = floor(w, x, lieAt(w, p.x, p.z) + (p.y ?? 0) + 7, z, 2.5), yaw = angle(Math.PI - (p.turn ?? 0) * Q); if (y !== null && flat(w, { x, y, z }, 0.8)) { const of = add('throne', x, y, z, yaw); all.push({ pose: POSES.indexOf('throne'), x, y: y + 0.62, z, yaw, fx: x - Math.sin(yaw) * 0.55, fy: y, fz: z - Math.cos(yaw) * 0.55, of }); } }
   const near = shuffle([[-66, -52], [18, -72], [150, 160], [8, -21], [170, -128], [96, 100], [-45, 66]] as const, rnd);
   for (const [x, z] of near) {
     if (made.filter(m => m[0] === 1).length > 1) break;
@@ -150,12 +150,22 @@ export function deal(w: World, rnd: () => number, not: readonly { x: number; z: 
       const of = named(piece); if (!of.length) continue;
       const p = of[Math.floor(rnd() * of.length)], [dx, dz] = spin(x, z, p.turn ?? 0), X = p.x + dx, Z = p.z + dz, at = kind === 'organ' ? indoors(w, p, X, Z) : spare(w, X, Z, 0, far, ROOM[kind], rnd, busy);
       if (!at || kind === 'conch' && !ashore(w, at.x, at.z)) continue;
+      if (kind === 'alphorn') { const yaw = outward(w, at); if (yaw === null) continue; put(kind, at, yaw); break; }
       const out = Math.hypot(at.x - p.x, at.z - p.z) > 1.5;
-      put(kind, at, kind === 'organ' ? angle(0 - (p.turn ?? 0) * Q) : kind === 'conch' || kind === 'alphorn' ? toward(at.x, at.z) : toward(...(out ? [at.x - p.x, at.z - p.z] as const : [0, 1] as const)));
+      put(kind, at, kind === 'organ' ? angle(0 - (p.turn ?? 0) * Q) : kind === 'conch' ? toward(at.x, at.z) : toward(...(out ? [at.x - p.x, at.z - p.z] as const : [0, 1] as const)));
       break;
     }
   }
   return all;
+}
+/** Which way something three metres long can be laid out from there under an open sky, or null if there is none: as near as it can be to away from the middle of the island. */
+function outward(w: World, { x, y, z }: { x: number; y: number; z: number }): number | null {
+  if (cast(w, x, y + 1.9, z, 0, 1, 0, 9)) return null;
+  for (let n = 0; n < 12; n++) {
+    const yaw = angle(toward(x, z) + Math.ceil(n / 2) * (n & 1 ? 1 : -1) * Math.PI / 6), dx = -Math.sin(yaw), dz = -Math.cos(yaw);
+    if ([-0.35, 0, 0.35].every(side => !cast(w, x - dz * side, y + 0.75, z + dx * side, dx, 0, dz, 3.7)) && [1.2, 2.2, 3.1].every(d => { const g = floor(w, x + dx * d, y + 1.2, z + dz * d, 1.8); return g !== null && Math.abs(g - y) < 0.3; })) return yaw;
+  }
+  return null;
 }
 /** Against a wall inside, where there is no room for anybody else. */
 function indoors(w: World, p: Placed, x: number, z: number) { const y = floor(w, x, lieAt(w, p.x, p.z) + (p.y ?? 0) + 1.8, z, 2.6); return y !== null && fits(w, x, y + 0.03, z) ? { x, y, z } : null; }

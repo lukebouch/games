@@ -57,8 +57,8 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
   function put(p: Player, q: Left | Sit) {
     const b = jumper(p), i = left.indexOf(q as Left);
     delete b.line; delete b.jet;
-    if (i >= 0) { const l = q as Left; b.perch = sat(i, l.x, l.y, l.z, l.kind === 'guitar' || l.kind === 'organ'); at.set(p.id, { since: h.ticks, till: h.ticks + between(STAYS), high: 0, tuned: h.ticks }); seated.delete(p.id); }
-    else { const s = q as Sit; b.perch = sat(-1, s.fx, s.fy, s.fz, true); seated.set(p.id, { s, yaw: s.yaw ?? p.yaw, since: h.ticks, till: h.ticks + between(STAYS) }); at.delete(p.id); }
+    if (i >= 0) { const l = q as Left; b.perch = sat(i, l.x, l.y, l.z, false); at.set(p.id, { since: h.ticks, till: h.ticks + between(STAYS), high: 0, tuned: h.ticks }); seated.delete(p.id); }
+    else { const s = q as Sit; b.perch = sat(-1, s.fx, s.fy, s.fz, s.y - s.fy < 0.3); seated.set(p.id, { s, yaw: s.yaw ?? p.yaw, since: h.ticks, till: h.ticks + between(STAYS) }); at.delete(p.id); }
     b.x = b.perch.x; b.y = b.perch.y; b.z = b.perch.z; b.vx = b.vy = b.vz = 0;
   }
   const up = (p: Player) => { delete jumper(p).perch; at.delete(p.id); seated.delete(p.id); };

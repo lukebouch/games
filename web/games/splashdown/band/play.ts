@@ -243,6 +243,11 @@ export function crowd(seed: number, n: number, s: Scene, many: number): Note[] {
 
 /** The shortest a flourish takes to get to where it is going, in beats. */
 export const SHORTEST = 0.5;
+/** Where showing off begins that is wanted from `beat` on, counted in beats from the match's first: at the next quarter of one, to land on the next beat that gives it long enough. */
+export function lands(beat: number): { from: number; lead: number; bar: number; on: number } {
+  const from = Math.ceil(beat * 4) / 4, to = Math.ceil(from + SHORTEST);
+  return { from, lead: to - from, bar: Math.floor(to / BEATS), on: to % BEATS };
+}
 /** Something to show off with: it runs for `lead` beats and lands on beat `on` of bar `n`. Counted from its own beginning. */
 export function flourish(kind: Kind, seed: number, n: number, s: Scene, h: Hand, on: number, lead: number): Note[] {
   const [p, c] = pageOf(seed, n, s, h.salt ^ n * 16 + Math.round(on * 4)), notes: Note[] = [], which = Math.floor(p.chance() * 3), up = p.chance() < 0.65;

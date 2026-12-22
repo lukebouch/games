@@ -9,7 +9,7 @@ const PAGES: readonly Page[] = [
   {
     id: 'duck', name: 'Mallard', latin: 'Anas platyrhynchos', where: 'Mirror Lake, Harvest Farm and Granite Valley, on the water.', when: 'All day, and delighted when it rains.', hint: 'Follow the laughing.',
     line: 'Half of it is always in the water. Which half depends on lunch.', homes: homesOf('duck'), on: 'water', turn: 0.45, fill: 0.95,
-    draw: either(beast('duck', { at: 2.2, on: true, look: LEADER, wet: 0.12 }), { duckling: all(beast('duck', { at: 2.2, on: true, look: YOUNG, wet: 0.12, z: -0.35 }), beast('duck', { at: 2.5, on: true, look: YOUNG, wet: 0.12, x: 0.08, z: 0 }), beast('duck', { at: 2.8, on: true, look: YOUNG, wet: 0.12, z: 0.35 })), dabble: beast('duck', { act: CALM, at: 6.1, n: 0, look: LEADER, wet: 0.02 }) }),
+    draw: either(beast('duck', { at: 2.2, on: true, n: 0, wet: 0.12 }), { drake: beast('duck', { at: 2.2, on: true, look: LEADER, wet: 0.12 }), duckling: all(beast('duck', { at: 2.2, on: true, look: YOUNG, wet: 0.12, z: -0.35 }), beast('duck', { at: 2.5, on: true, look: YOUNG, wet: 0.12, x: 0.08, z: 0 }), beast('duck', { at: 2.8, on: true, look: YOUNG, wet: 0.12, z: 0.35 })), dabble: beast('duck', { act: CALM, at: 6.1, n: 0, look: LEADER, wet: 0.02 }) }),
     more: [{ id: 'drake', name: 'A drake', hint: 'The one with the green head and nothing to do.' }, { id: 'duckling', name: 'Ducklings', hint: 'In a line, more or less.' }, { id: 'dabble', name: 'Bottom up', hint: 'Wait. There it goes.' }],
   },
   {

@@ -37,7 +37,7 @@ export const showGuide: Show = s => {
   let queue: string[] = [], up: string | null = null, from = 0;
   const slip = el('div', 'sd-noted'), art = el('canvas'), what = el('small'), name = el('b'), tally = el('i');
   slip.role = 'status'; slip.append(art, el('div', '', what, name), tally);
-  const here = el('div', 'sd-here'), title = el('h3'), row = el('ul'), cells = Array.from({ length: HERE }, () => { const li = el('li'), c = el('canvas'), t = el('span'); li.append(c, t); row.append(li); return { li, c, t, key: '' }; });
+  const here = el('div', 'sd-here'), title = el('h3'), row = el('ul'), cells = Array.from({ length: HERE }, () => { const li = el('li'), c = el('canvas'); li.append(c); row.append(li); return { li, c, key: '' }; });
   here.ariaHidden = 'true'; here.append(title, row);
   s.hud.append(slip, here);
   const map = s.hud.querySelector<HTMLElement>('.pb-map');
@@ -75,13 +75,14 @@ export const showGuide: Show = s => {
   function hide() { up = null; slip.classList.remove('on'); }
   /** Beside the map: who lives round here, and who of them has yet to be seen. */
   function round() {
-    const m = s.me(); if (!m || !s.world()) return;
+    const m = s.me(), w = s.world(); if (!m || !w) return;
+    here.style.setProperty('--long', String(w.w / w.d));
     const b = open(), all = about(b, m.x, m.z, !!m.swim, HERE);
     title.replaceChildren('Living round here', el('span', '', `${count(b)} of ${ALL.length} seen`));
     cells.forEach((c, i) => {
       const p = all[i], seen = !!p && !!b[p.id], key = p ? p.id + seen : ''; if (c.key === key) return;
       c.key = key; c.li.hidden = !p; if (!p) return;
-      hang(c.c, p, seen); c.t.textContent = seen ? p.name : ''; c.li.classList.toggle('on', seen);
+      hang(c.c, p, seen);
     });
     here.classList.toggle('none', !all.length);
   }

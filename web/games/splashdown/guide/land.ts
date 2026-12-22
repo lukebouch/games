@@ -33,7 +33,7 @@ const PAGES: readonly Page[] = [
   {
     id: 'elk', name: 'Elk', latin: 'Cervus canadensis', where: 'Granite Valley, the Giant Grove and the woods by Maple Mill.', when: 'All day, and heard from further off in autumn.', hint: 'Listen for somebody blowing a rusty trumpet.',
     line: 'Grows a coat stand on its head every spring, fights about it all autumn, and drops it in the winter.', homes: homesOf('elk'), on: 'grove', turn: 0.45, fill: 1.08,
-    draw: either(beast('elk', { act: LOOK, at: 2.5, look: LEADER, up: 0.7 }), { calf: all(beast('elk', { act: LOOK, at: 2.2, look: YOUNG, z: -0.5 }), beast('elk', { act: CALM, at: 6, x: 0.3, z: 0.8, down: 1 })), run: beast('elk', { act: BOLT, at: 1.72, on: true, look: LEADER }) }),
+    draw: either(beast('elk', { act: LOOK, at: 2.5, up: 0.7 }), { bull: beast('elk', { act: LOOK, at: 2.5, look: LEADER, up: 0.7 }), calf: all(beast('elk', { act: LOOK, at: 2.2, look: YOUNG, z: -0.5 }), beast('elk', { act: CALM, at: 6, x: 0.3, z: 0.8, down: 1 })) }),
     more: [{ id: 'bull', name: 'A bull', hint: 'The one with the antlers. You will know.' }, { id: 'calf', name: 'A calf', hint: 'Spotted, and at the back.' }],
   },
   {

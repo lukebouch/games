@@ -53,12 +53,18 @@ function bind() {
   const cover = button('sd-tab', () => go(null, null), el('span', '', 'Cover')); tabs.append(cover);
   const marks = CHAPTERS.map(c => { const b = button('sd-tab', () => go(c, null), el('span', '', c.name)); b.style.setProperty('--c', c.c); tabs.append(b); return b; });
 
-  /** The title page: whose it is, and how much of it there is. */
+  /** The title page: whose it is, and a picture of whoever went into it last. */
   function front(): Node[] {
-    const b = open(), fresh = newThisMatch().filter(id => ALL.some(p => p.id === id)).slice(-4), mine = reader?.name(reader.myId) ?? '';
-    const list = el('ul', 'sd-chapters'); for (const c of CHAPTERS) { const n = count(b, c.pages), li = el('li', full(b, c.pages) ? 'full' : ''), go1 = button('', () => go(c, null), el('b', '', c.name), el('i', '', `${n} of ${c.pages.length}`)); li.style.setProperty('--c', c.c); li.style.setProperty('--n', String(n / c.pages.length)); li.append(go1); list.append(li); }
-    const news = el('div', 'sd-new'); if (fresh.length) { news.append(el('h4', '', 'New this match')); for (const id of fresh) news.append(cell(ALL.find(p => p.id === id)!)); }
-    return [el('header', 'sd-title', el('small', '', 'A pocket'), el('h2', '', 'Field Guide'), el('small', '', 'to the living things of Paintball Island')), el('p', 'sd-owner', 'This book belongs to ', el('em', '', mine)), list, fresh.length ? news : el('p', 'sd-how', count(b) ? 'Get near, look for a moment, and it goes in the book.' : 'Nothing in it yet. Get near to something living, look at it for a moment, and it goes in the book.')];
+    const b = open(), last = ALL.filter(p => b[p.id]).reduce<Page | null>((q, p) => (q && (b[q.id].day > b[p.id].day || newThisMatch().indexOf(q.id) > newThisMatch().indexOf(p.id)) ? q : p), null), art = el('canvas');
+    hang(art, last ?? ALL[1], !!last, undefined, true);
+    return [el('header', 'sd-title', el('small', '', 'A pocket'), el('h2', '', 'Field Guide'), el('small', '', 'to the living things of Paintball Island')), el('figure', last ? '' : 'blank', art), el('p', 'sd-owner', 'This book belongs to ', el('em', '', reader?.name(reader.myId) ?? ''))];
+  }
+  /** Opposite it: how much of each chapter is filled in, and what is new. */
+  function contents(): Node[] {
+    const b = open(), fresh = newThisMatch().filter(id => ALL.some(p => p.id === id)).slice(-8), list = el('ul', 'sd-chapters');
+    for (const c of CHAPTERS) { const n = count(b, c.pages), li = el('li', full(b, c.pages) ? 'full' : ''); li.style.setProperty('--c', c.c); li.style.setProperty('--n', String(n / c.pages.length)); li.append(button('', () => go(c, null), el('b', '', c.name), el('i', '', `${n} of ${c.pages.length}`))); list.append(li); }
+    const news = el('div', 'sd-new'); if (fresh.length) news.append(el('h4', '', 'New this match'), ...fresh.map(id => cell(ALL.find(p => p.id === id)!)));
+    return [el('header', '', el('h2', '', 'In this book'), el('b', '', `${count(b)} of ${ALL.length}`)), list, fresh.length ? news : el('p', 'sd-how', count(b) ? 'Get near, look for a moment, and it goes in the book.' : 'Nothing in it yet. Get near to something living, look at it for a moment, and it goes in the book.')];
   }
   /** One of the small pictures: whoever it is, or the shape of them. */
   function cell(p: Page): HTMLButtonElement {
@@ -78,7 +84,7 @@ function bind() {
     const about = el('dl', '', el('div', '', el('dt', '', 'Where'), el('dd', '', p.where)), el('div', '', el('dt', '', 'When'), el('dd', '', p.when)));
     const seasons = el('p', 'sd-seasons', el('span', '', 'Seen in')); MARKS.forEach(([name, svg], i) => { const has = !!(had.in >> i & 1), m = drawn(has ? 'on' : '', `<svg viewBox="0 0 24 24">${svg}</svg>`, `${has ? 'Seen' : 'Not seen'} ${i < DARK ? `in ${name}` : name}`); seasons.append(m); });
     const pen = el('p', 'sd-pen', `${had.at ? `${had.at}, ` : ''}${dated(had.day)}`);
-    const more = el('div', 'sd-more'); if (p.more?.length) {
+    const more = el('div', `sd-more n${p.more?.length ?? 0}`); if (p.more?.length) {
       more.append(el('h4', '', 'Also look out for'));
       for (const m of p.more) {
         const id = `${p.id}/${m.id}`, seen = !!b[id], pic = el('canvas'); hang(pic, p, seen, m.id);
@@ -92,10 +98,12 @@ function bind() {
   /** Puts what is open on the two pages, or on the one there is room for. */
   function lay() {
     stale = false;
-    left.replaceChildren(...(chapter ? index(chapter) : front())); left.classList.toggle('front', !chapter);
-    right.replaceChildren(...(chapter && page ? entry(chapter, page) : [el('p', 'sd-pressed', chapter?.about ?? '')])); right.scrollTop = 0;
+    left.replaceChildren(...(chapter ? index(chapter) : wide() ? front() : [...front(), ...contents()])); left.classList.toggle('front', !chapter);
+    right.replaceChildren(...(chapter && page ? entry(chapter, page) : wide() ? contents() : [])); right.scrollTop = 0;
     book.classList.toggle('one', !!page); book.style.setProperty('--c', chapter?.c ?? '#7a6a45'); right.dataset.id = page?.id ?? '';
     cover.classList.toggle('at', !chapter); marks.forEach((m, i) => { m.classList.toggle('at', CHAPTERS[i] === chapter); m.ariaCurrent = String(CHAPTERS[i] === chapter); });
+    // On a phone there are more of them than there is room for.
+    const tab = chapter ? marks[CHAPTERS.indexOf(chapter)] : cover; tabs.scrollTo({ left: tab.offsetLeft - tabs.clientWidth * 0.3, behavior: still() ? 'auto' : 'smooth' });
     back.disabled = !chapter; on.disabled = chapter === CHAPTERS.at(-1) && page === chapter?.pages.at(-1);
     keys.textContent = forDevice({ keys: 'Arrow keys turn the page · Esc closes it', pad: 'LB and RB turn the page · B closes it', touch: '' });
   }
@@ -123,7 +131,8 @@ function bind() {
   }
   const turn = (by: number) => { const k = (chapter ? CHAPTERS.indexOf(chapter) : -1) + by; if (k >= -1 && k < CHAPTERS.length) go(CHAPTERS[k] ?? null, null); };
 
-  dialog.addEventListener('keydown', e => {
+  // Clicking a button leaves the keys with nobody, so they are read from the window while it is open, and nothing of the game's hears them.
+  const keyed = (e: KeyboardEvent) => {
     const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; e.stopPropagation();
     if (by) { leaf(by); e.preventDefault(); } else if (e.key === 'PageDown' || e.key === 'PageUp') { turn(e.key === 'PageDown' ? 1 : -1); e.preventDefault(); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -131,9 +140,10 @@ function bind() {
       const all = [...left.querySelectorAll<HTMLElement>('.sd-cell')], at = all.findIndex(q => q.dataset.id === page?.id), across = all.filter(q => q.offsetTop === all[0]?.offsetTop).length, to = all[at + (e.key === 'ArrowDown' ? across : -across)];
       if (wide() && chapter && at >= 0) { if (to) to.click(); e.preventDefault(); }
     }
-  });
+  };
+  dialog.addEventListener('close', () => removeEventListener('keydown', keyed, true));
   // On a controller, the page follows whichever of them is picked out.
-  left.addEventListener('focusin', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('.sd-cell'), p = b && chapter?.pages.find(q => q.id === b.dataset.id); if (p && p !== page && wide() && b.matches(':focus-visible')) go(chapter, p); });
+  left.addEventListener('focusin', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('.sd-cell'), p = b && chapter?.pages.find(q => q.id === b.dataset.id); if (p && p !== page && wide()) go(chapter, p); });
   let start: { x: number; y: number } | null = null;
   book.addEventListener('pointerdown', e => { start = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }; });
   book.addEventListener('pointerup', e => { if (!start) return; const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null; if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy) * 1.6) leaf(dx < 0 ? 1 : -1); });
@@ -144,7 +154,7 @@ function bind() {
     if (!dialog.open) return;
     const p = pad(); if (p) { const by = +p.hit('RB') - +p.hit('LB'), far = +p.hit('RT') - +p.hit('LT'); if (by) leaf(by); else if (far) turn(far); }
     // Turned on its side, a phone has room for both pages.
-    if (size !== wide()) { size = wide(); if (size && chapter && !page) { page = chapter.pages.find(q => open()[q.id]) ?? chapter.pages[0]; stale = true; } }
+    if (size !== wide()) { size = wide(); stale = true; if (size && chapter && !page) page = chapter.pages.find(q => open()[q.id]) ?? chapter.pages[0]; }
     if (stale && !book.querySelector('.sd-turning')) lay();
     work(BRUSH); requestAnimationFrame(frame);
   }
@@ -152,7 +162,7 @@ function bind() {
     dialog,
     show() {
       if (!dialog.isConnected) document.body.append(dialog); if (dialog.open) return;
-      dialog.showModal(); size = wide(); lay(); requestAnimationFrame(frame); tell(); dialog.focus();
+      dialog.showModal(); addEventListener('keydown', keyed, true); size = wide(); lay(); requestAnimationFrame(frame); tell(); dialog.focus();
     },
   };
 }

@@ -9,7 +9,7 @@ import { nowAndThen, type Pose } from '../wildlife/bones.ts';
 import { KINDS, LEADER, YOUNG, type Name } from '../wildlife/kinds.ts';
 import { animal } from '../wildlife/models.ts';
 import { BALL, BOLT, CALM, CHARGE, FLY, HIDE, LEAP, PERCH, SLEEP, SWARM, WARN } from '../wildlife/way.ts';
-import { pageOf } from './book.ts';
+import { IDS, pageOf } from './book.ts';
 import { bare, deal, dull, shine, wear, type Coat } from './coats.ts';
 import { glimpse } from './glimpse.ts';
 
@@ -40,7 +40,7 @@ export const SHOWS: Partial<Record<Name, readonly Told[]>> = {
   bat: [['bat/roost', p => p.act === PERCH], ['bat/out', p => p.act === SWARM]],
 };
 /** Those whose eyes give light back after dark, and the thing on their page that that is. */
-const EYES: Partial<Record<Name, string>> = { moose: 'moose/eyes', deer: 'deer/eyes', fox: 'fox/eyes', raccoon: 'raccoon/eyes' };
+export const EYES: Partial<Record<Name, string>> = { moose: 'moose/eyes', deer: 'deer/eyes', fox: 'fox/eyes', raccoon: 'raccoon/eyes' };
 /** How big one counts as being, where that isn't how long it is: things on the wing are known by their wings. */
 const SPAN: Partial<Record<Name, number>> = { eagle: 3, condor: 3.6, bat: 1.1, goose: 1.4, pelican: 1.5 };
 const SIZES = Object.fromEntries(KINDS.map(k => [k.name, SPAN[k.name] ?? Math.max(...k.size)])) as Record<Name, number>, TALL = Object.fromEntries(KINDS.map(k => [k.name, k.size[2] / 2])) as Record<Name, number>;
@@ -73,14 +73,14 @@ export function wildly(boxes: { rig: Rig; light: Light }, name: Name, p: Pose, x
 
 // ---- Everybody else, each with a line where they are drawn
 export const isDark = () => dark;
-const TALES = ['mossy', 'bigfoot', 'yeti', 'hermit', 'thunderbird', 'jackalope'] as const, CROSS = TALES.map(t => `${t}/cross`), DONE = TALES.map(t => `${t}/done`);
+const TALES = ['mossy', 'bigfoot', 'yeti', 'hermit', 'thunderbird', 'jackalope'] as const, found = (what: string) => TALES.map(t => (IDS.has(`${t}/${what}`) ? `${t}/${what}` : null)), CROSS = found('cross'), DONE = found('done');
 /** One of the legends, by its number, `size` metres over all. It has to be come a good deal nearer to than it could be made out from. */
 export function legendary(kind: number, x: number, y: number, z: number, size: number, cross: boolean, over: boolean) {
   const near = Math.max(2, size * 0.45);
-  if (glimpse(TALES[kind], x, y, z, near)) { if (over) glimpse(DONE[kind], x, y, z, near); else if (cross) glimpse(CROSS[kind], x, y, z, near); }
+  const more = over ? DONE[kind] : cross ? CROSS[kind] : null; if (glimpse(TALES[kind], x, y, z, near) && more) glimpse(more, x, y, z, near);
 }
 /** What each of parklife/fish.ts CATCHES is in the book, and a big one of it. Some live in the sea as well, and have a page there. */
-const LINED = CATCHES.map(c => ({ bottle: null, box: null, gun: null, crab: 'reef-crab/line', octopus: 'octopus/line', puffer: 'puffer/line', lantern: 'angler/line' } as Record<string, string | null>)[c.id]).map((id, i) => id === undefined ? `line:${CATCHES[i].id}` : id), BIG = LINED.map(id => id && pageOf(id)?.more?.some(m => m.id === 'big') ? `${id}/big` : null);
+const LINED = CATCHES.map(c => ({ bottle: null, box: null, gun: null, crab: 'reef-crab/line', octopus: 'octopus/line', puffer: 'puffer/line', lantern: 'angler/line' } as Record<string, string | null>)[c.id]).map((id, i) => id === undefined ? `line:${CATCHES[i].id}` : id), BIG = LINED.map(id => id && !id.includes('/') && pageOf(id)?.more?.some(m => m.id === 'big') ? `${id}/big` : null);
 /** Something on somebody's line, or held up over their head, where the rig is. `size` is from 0 to 1. Their own they needn't look for. */
 export function landed(r: Rig, i: number, size: number, mine: boolean) {
   const id = LINED[i], x = r.m[9], y = r.m[10], z = r.m[11]; if (!id) return;

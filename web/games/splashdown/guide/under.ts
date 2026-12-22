@@ -7,7 +7,7 @@ import { all, caught, fish, swims } from './poses.ts';
 
 const LANDED = { id: 'line', name: 'On a line', hint: 'It can come to you, if you have a rod.', on: 'line' } as const;
 /** A page for one of the shoals. */
-const reef = (kind: FishKind, p: Omit<Page, 'id' | 'draw' | 'on'> & Partial<Pick<Page, 'on' | 'draw'>>): Page => ({ id: `reef:${kind}`, on: 'reef', draw: either(fish(kind)), turn: 0.4, ...p });
+const reef = (kind: FishKind, p: Omit<Page, 'id' | 'draw' | 'on'> & Partial<Pick<Page, 'on' | 'draw'>>): Page => ({ id: `reef:${kind}`, on: 'reef', draw: either(fish(kind)), turn: 0.24, ...p });
 const three: Parameters<typeof fish>[1] = [[0, 0, -0.3, 0.1, 1], [0.12, 0.24, 0.22, -0.1, 0.86], [-0.1, -0.2, 0.3, 0.05, 0.9]];
 
 const PAGES: readonly Page[] = [

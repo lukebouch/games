@@ -8,7 +8,7 @@
 //   await t.hear('name', 8000)            records what is heard for that many milliseconds, as a .webm. MUSIC and EFFECTS say how loud each is, 0 to 100
 //   await t.server('return b.breath')     runs code in the match itself, `m` being the Splashdown, `p` your Player and `b` its body, and gives back what it returns, as JSON
 // PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match, DAY is which of twists/days.ts DAYS it is, an ordinary one if left out, SKY which of skies/days.ts DAYS, a clear noon if left out, and TOWN is who is visiting the island and where, three numbers each as in visitors/town.ts, such as 0,1,2.
-// LIGHTING is Auto, Low, Medium, High or Ultra.
+// LIGHTING is Auto, Low, Medium, High or Ultra. KEPT is a JSON file of what is on the device beforehand, by its key: {"splashdown:guide": {}}.
 // WITH=touch plays on a phone's screen, turned sideways, and WITH=pad has a controller that a plan works by `await t.pad([0, 0, 0, 0], ['LB'], 100)`: the sticks, what is held, and for how long.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -121,6 +121,7 @@ try {
   page.on('pageerror', e => { failed = true; console.log('PAGE ERROR', e.stack); }); page.on('console', m => { if (m.type() === 'error') console.log('console:', m.text()); });
   const { MUSIC, EFFECTS } = process.env;
   if (MUSIC || EFFECTS) await page.addInitScript(v => localStorage.setItem('volume:splashdown', v), JSON.stringify({ music: Number(MUSIC ?? 50), effects: Number(EFFECTS ?? 50) }));
+  if (process.env.KEPT) await page.addInitScript(all => { for (const [k, v] of Object.entries(all)) if (localStorage.getItem(k) === null) localStorage.setItem(k, JSON.stringify(v)); }, JSON.parse(readFileSync(process.env.KEPT, 'utf8')) as Record<string, unknown>);
   if (process.env.LIGHTING) await page.addInitScript(v => localStorage.setItem('paintball:lighting', v), JSON.stringify(process.env.LIGHTING));
   if (process.env.PIECES) await page.route(/\/island[^/]*\.json/, r => r.fulfill({ contentType: 'application/json', body: text }));
   for (let i = 0; i < 100; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 200)); } }

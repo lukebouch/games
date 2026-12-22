@@ -44,7 +44,7 @@ export function about(b: Book, x: number, z: number, wet: boolean, most: number)
   const far = (p: Page) => Math.min(...(p.homes ?? []).map(h => Math.hypot(h[0] - x, h[1] - z) - h[2])), near = wet ? CHAPTERS.find(c => c.id === 'sea')!.pages.map(p => ({ p, d: 0 })) : ALL.filter(p => p.homes).map(p => ({ p, d: far(p) })).filter(q => q.d < 45);
   return near.sort((a, c) => +!!b[a.p.id] - +!!b[c.p.id] || a.d - c.d).slice(0, most).map(q => q.p);
 }
-/** `22 Dec`, for the day a page was filled in. */
-export const dated = (day: number) => new Date(day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** `22 Dec`, for the day a page was filled in, never parted at the end of a line. */
+export const dated = (day: number) => new Date(day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(' ', '\u00a0');
 /** Today, as Note has it. */
 export const dayNow = (now = new Date()) => Math.floor((now.getTime() - now.getTimezoneOffset() * 6e4) / 864e5);

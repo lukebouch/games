@@ -5,6 +5,7 @@ import * as G from '../../paintball/rules.ts';
 import { AFLOAT, airy, cast, ladderAt, slide, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { ACROSS, ALONG, drift, edgeAt, heading, mount, room, type Edge } from '../gadgets/ledge.ts';
+import { burn, hook, refuel } from '../gadgets/step.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt, type Surface } from './surface.ts';
 
@@ -40,6 +41,8 @@ const KICK = 3.6;
 /** How high over the water something may be for them to get up onto it, how fast they do, and how long they try. */
 export const REACH = 1.2;
 const UP = 4.2, TRY = G.ticks(1.6);
+/** A jetpack under water: how hard and how fast it drives them, and how much of its fuel comes back a tick. */
+const JET = 34, JETTING = 11, DRIP = 0.5;
 
 /** What everyone is told of who wears a tank and who wears fins. */
 export const TANK_ON = 1, FIN_ON = 2;
@@ -116,6 +119,14 @@ export const swim: Way = (w, b, m, k) => {
   }
   const [dx, dz, push] = heading(k), into = push ? ladderAt(w, b.x, b.y, b.z, G.HALF) : null;
   if (into && -(dx * into.nx + dz * into.nz) > 0.3) return ashore(b);
+  // The hook works here as anywhere, and then it is what moves them.
+  const hauled = hook(w, b, m, k);
+  if (hauled !== null) {
+    const y = P.eyeOf(b);
+    delete b.jet; b.swim = { t: s.t + 1, ...(y < top.y ? { under: true as const, rise: true as const } : {}) };
+    breathe(b, y < top.y && !airy(w, b.x, y, b.z) && !vented(w, b));
+    return hauled;
+  }
   const press = !!(k.b & K.JUMP) && !b.jumping, duck = !!(k.b & K.CROUCH);
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   b.ground = b.climb = b.wade = false; delete b.ride; delete b.tap;
@@ -129,7 +140,8 @@ export const swim: Way = (w, b, m, k) => {
   if (dive) rise = undefined;
   if (under) b.crouch = true; else if (b.crouch && P.fits(w, b.x, b.y, b.z)) b.crouch = false;
 
-  const pace = b.fins ? FINS : PACE;
+  const pace = b.fins ? FINS : PACE, lit = burn(b, k, press);
+  if (!lit) refuel(b, DRIP);
   let vx = b.vx - top.vx, vy = b.vy, vz = b.vz - top.vz, ax = dx, ay = 0, az = dz, float = false;
   const quick = Math.max(0, Math.hypot(vx, vy, vz) - pace) * DRAG;
   // With no breath left they are drawn up, if there is a way.
@@ -141,12 +153,18 @@ export const swim: Way = (w, b, m, k) => {
     ax *= f; ay *= f; az *= f;
     const up = clear ? DRAWN : rise ? Math.max(BUOY, ay * pace) : ay * pace, r = 1 + ((l > 0.05 || rise || clear ? STROKE : COAST) + quick) * TICK;
     vx = ax * pace + (vx - ax * pace) / r; vy = up + (vy - up) / r; vz = az * pace + (vz - az * pace) / r;
+    if (lit) {
+      // Mostly the way they look, and always somewhat up, for a leap out of the water.
+      const jy = sp * 0.8 + 0.6, n = Math.hypot(cp * 0.8, jy) || 1, jx = -sy * cp * 0.8 / n, jz = -cy * cp * 0.8 / n;
+      if (vx * jx + vy * jy / n + vz * jz < JETTING) { vx += jx * JET * TICK; vy += jy / n * JET * TICK; vz += jz * JET * TICK; }
+    }
     if (clear || rise) ay = 1;
   } else {
     const v = pace * ON_TOP, r = 1 + ((push ? STROKE : COAST) + quick) * TICK;
     vx = dx * v + (vx - dx * v) / r; vz = dz * v + (vz - dz * v) / r;
-    if (press) vy = Math.max(vy, KICK);
-    if (vy > LEAPING && !press) vy -= G.GRAVITY * 0.5 * TICK;
+    if (press && !b.jets) vy = Math.max(vy, KICK);
+    if (lit) vy = Math.min(8, Math.max(0, vy) + JET * TICK);
+    else if (vy > LEAPING && !(press && !b.jets)) vy -= G.GRAVITY * 0.5 * TICK;
     else {
       const rest = Math.max(top.y - (b.crouch ? TUCKED : HANG) + BOB * Math.sin(s.t * BEAT), push ? shelf(w, b, top.y, dx, dz) + 0.01 : -Infinity);
       vy += Math.max(-G.GRAVITY, Math.min(PUSH, (rest - b.y) * SPRING - vy * SETTLE)) * TICK;

@@ -42,3 +42,8 @@ export function stopped(poses: Iterable<readonly [Pose, Craft]>, ox: number, oy:
   }
   return best;
 }
+/** Where on one, by its own measure, water lies that stopped at `at`, `n` being the way back to whoever fired. Null if its way never met this one: what stopped on something beside it would hang in the air there, and go about with it. */
+export function lies(p: Pose, kind: Craft, at: readonly number[], n: readonly number[]): { x: number; y: number; z: number } | null {
+  const [x, y, z] = [0, 1, 2].map(i => at[i] + n[i]), f = struck(p, SPEC[kind].body, x, y, z, -2 * n[0], -2 * n[1], -2 * n[2]), on = f === null ? 0 : -2 * f;
+  return f === null ? null : into(p, x + n[0] * on - p.x, y + n[1] * on - p.y, z + n[2] * on - p.z);
+}

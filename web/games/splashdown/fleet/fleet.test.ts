@@ -14,7 +14,7 @@ import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { SPEC, isBoat, most } from './craft.ts';
 import { ALOFT, BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Drive } from './drive.ts';
-import { EACH } from './told.ts';
+import { EACH, lies } from './told.ts';
 import { clear, meet, room, waterAt } from './solid.ts';
 import { bare } from '../bare.ts';
 import type { coming } from '../wave/coming.ts';
@@ -262,4 +262,17 @@ test('a submarine waits at its berth deep under the sea until somebody takes it,
     const a = rnd() * 6.28, x = dock[0] + Math.cos(a) * 14, z = dock[1] + Math.sin(a) * 14, yaw = Math.atan2(x - dock[0], z - dock[1]) + rnd() - 0.5; if (!waterAt(w, x, z) || !clear(w, 'sub', x, -0.35, z, yaw)) continue;
     let q = parked(0, 'sub', x, -0.35, z, yaw); for (let i = 0; i < 300; i++) { q = moveOn(w, q, { ...K.IDLE, fwd: 1, b: K.JUMP }); assert.ok(q.y < -0.1, `it is up at ${q.x}, ${q.y}, ${q.z}`); }
   }
+});
+
+test('water lies on the side of a boat or cart that it hit, and what stops on something beside one leaves none in the air there', () => {
+  const p = { x: 100, y: 5, z: -40, yaw: Math.PI / 2, pitch: 0, roll: 0 }, { long, wide } = SPEC.cart;
+  // It looks along -x, so its nose is at a smaller x and its right side at a smaller z.
+  const side = lies(p, 'cart', [100, 5.4, -40 - wide], [0, 0, -1])!;
+  assert.ok(Math.abs(side.x - 0.62) < 0.01 && Math.abs(side.y - 0.4) < 0.01 && Math.abs(side.z) < 0.01, JSON.stringify(side));
+  // As it is drawn a little to one side of where it was hit, the water still lies against it.
+  assert.ok(Math.abs(lies(p, 'cart', [100, 5.4, -40 - wide - 0.4], [0, 0, -1])!.x - 0.62) < 0.01);
+  // On a sprinkler or a duck half a metre before its nose, fired at from the side.
+  assert.equal(lies(p, 'cart', [100 - long - 0.5, 5.4, -40.4], [0, 0, -1]), null);
+  // Over its bonnet, on whatever is flying past.
+  assert.equal(lies(p, 'cart', [99.2, 6.4, -40], [0, 0, -1]), null);
 });

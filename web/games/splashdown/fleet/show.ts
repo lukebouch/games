@@ -7,6 +7,7 @@ import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Hang } from '../../paintball/arena.ts';
+import { WET_FOR } from '../../paintball/paintwork.ts';
 import { lit } from '../../paintball/shading.ts';
 import { cast, groundAt } from '../../paintball/world.ts';
 import type { Show, Spot } from '../parts.ts';
@@ -15,7 +16,7 @@ import { SPEC, WHEELS, isBoat } from './craft.ts';
 import { AGROUND, ALOFT, BOOST, CRAFT, HORN, SKID, type Craft } from './drive.ts';
 import { colourOf, craft, handsOn, type Look } from './models.ts';
 import { into, loose, out, seatAt, under, type Pose } from './solid.ts';
-import { EACH, REACH, SEATS, besideOf, levelWith, stopped, unhelm } from './told.ts';
+import { EACH, REACH, SEATS, besideOf, levelWith, lies, stopped, unhelm } from './told.ts';
 import { PIECE, bump, getIn, horn, land, motor, scrape, skid, slap } from './sounds.ts';
 
 /** How far off they are drawn at all, and the balloon, in metres, and within what they are drawn in full and in part. */
@@ -28,11 +29,11 @@ const RISES = [0, 0.25, 0.6, 1];
 const CAMERA: Record<Craft, readonly [up: number, back: number]> = { cart: [1.3, 5.4], buggy: [1.4, 5.8], jetski: [1.4, 5.6], speedboat: [1.9, 8.2], sub: [2, 8.4], balloon: [1.6, 8.5], pedalo: [1.6, 6] };
 /** What lies behind one: foam or dust, a spot of it every so often, for so long. */
 const TRAIL = 28, EVERY = 0.09, LASTS = 2.4;
-/** The most paint kept on one. */
+/** The most wet marks kept on one. */
 const MARKS = 28;
 /** Seconds that how to drive it stays up. */
 const TAUGHT = 7;
-type Mark = Spot & { b: number; c: string; nx: number; ny: number; nz: number; s: number };
+type Mark = Spot & { b: number; c: string; nx: number; ny: number; nz: number; s: number; at: number };
 type Ship = Pose & Look & {
   id: number; kind: Craft; seats: number[]; light: Float32Array; lit: number;
   /** As told or worked out, before what is only for looks. */ to: Pose; vx: number; vy: number; vz: number; raw: number; fell: number;
@@ -169,10 +170,12 @@ export const showFleet: Show = stage => {
       r.box(q, q, q * 1.5, i & 1 ? '#ffffff' : '#c9f3fb', e * (sp.wide * 0.86 + a * (0.9 + fast)), a * (1 - a) * (1.4 + fast * 2.2) * (0.7 + (i * 7 % 5) * 0.12), -sp.long * 0.42 + a * (1.6 + fast * 2.4) + (i % 3) * 0.24);
     }
   }
-  /** Splats that have stuck to it, flat against whichever of its sides they hit. */
+  /** Water on it, flat against whichever of its sides it hit, until it has dried there as it does on a wall. */
   function paint(s: Ship) {
     const r = solid.rig;
-    for (const { x, y, z, nx, ny, nz, c, s: big, b } of s.marks) {
+    while (s.marks.length && time - s.marks[0].at > WET_FOR) s.marks.shift();
+    for (const { x, y, z, nx, ny, nz, c, s: size, b, at } of s.marks) {
+      const big = size * Math.min(1, (WET_FOR - time + at) / 8);
       r.push().move(x, y, z);
       if (Math.abs(ny) > Math.abs(nx) && Math.abs(ny) > Math.abs(nz)) r.rx(Math.PI / 2); else if (Math.abs(nx) > Math.abs(nz)) r.ry(Math.PI / 2);
       r.rz(b * 1.7).box(big, big * 0.8, 0.05, c).box(big * 0.55, big * 1.25, 0.056, c);
@@ -195,10 +198,10 @@ export const showFleet: Show = stage => {
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push({ tick: next.tick, f: next.fleet });
       if (hist.length > 40) hist.shift();
       for (const e of next.events) if (e.e === 'ding') for (const s of ships) {
-        const p = into(s, e.at[0] - s.x, e.at[1] - s.y, e.at[2] - s.z), q = SPEC[s.kind];
-        if (Math.abs(p.x) > q.wide + 0.5 && s.kind !== 'balloon' || Math.abs(p.z) > q.long + 0.6 && s.kind !== 'balloon' || p.y < q.low - 0.3 || p.y > (s.kind === 'balloon' ? 15 : q.high + 0.4) || Math.hypot(p.x, p.z) > 5 || s.marks.some(m => m.b === e.b)) continue;
+        const p = lies(s, s.kind, e.at, e.n);
+        if (!p || s.marks.some(m => m.b === e.b)) continue;
         const n = into(s, e.n[0], e.n[1], e.n[2]);
-        s.marks.push({ ...p, b: e.b, c: SOAKED, nx: n.x, ny: n.y, nz: n.z, s: 0.26 + e.b % 5 * 0.035 });
+        s.marks.push({ ...p, b: e.b, c: SOAKED, nx: n.x, ny: n.y, nz: n.z, s: 0.26 + e.b % 5 * 0.035, at: time });
         if (s.marks.length > MARKS) s.marks.shift();
         break;
       }

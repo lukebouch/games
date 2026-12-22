@@ -960,7 +960,7 @@ void main() {
     m.visible = !!q && !!w && q.r > 0.05;
     if (!m.visible || !q || !w) return;
     // Faint while it holds still, so it doesn't colour the whole sky for most of the match.
-    (m.material as MeshBasicMaterial).opacity = q.closing ? 0.3 : 0.1;
+    (m.material as MeshBasicMaterial).opacity = (q.closing ? 0.3 : 0.1) * (w.heavens?.moon ? 0.5 : 1);
     const lo = -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }

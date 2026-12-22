@@ -14,11 +14,13 @@ type Sort = {
   size: readonly [number, number, number]; colours: readonly string[] | null; opacity: number;
 };
 const SORTS: Readonly<Record<Kind, Sort>> = {
-  rain: { most: 1100, reach: 17, up: 9, down: 9, fall: 17, blown: 1.6, size: [0.016, 0.62, 0.016], colours: null, opacity: 0.42 },
+  rain: { most: 1100, reach: 17, up: 9, down: 9, fall: 17, blown: 1.6, size: [0.012, 0.56, 0.012], colours: null, opacity: 0.4 },
   snow: { most: 1500, reach: 19, up: 10, down: 9, fall: 1.5, blown: 2.1, size: [0.05, 0.05, 0.05], colours: null, opacity: 0.95 },
   leaves: { most: 170, reach: 24, up: 9, down: 9, fall: 1.1, blown: 2.3, size: [0.17, 0.025, 0.12], colours: ['#d9512a', '#ee8a30', '#f3bb42', '#c23a26', '#cdbf4c', '#e56d2b'], opacity: 1 },
   petals: { most: 240, reach: 20, up: 8, down: 8, fall: 0.8, blown: 1.7, size: [0.075, 0.015, 0.06], colours: ['#f7a8c4', '#fbc4d6', '#ffdde8', '#fff0f4'], opacity: 1 },
 };
+/** Nothing is drawn nearer than this, in metres. */
+const NEAR = 1.7;
 /** Seconds a drop is seen where it hits. */
 const SPLASH = 0.11;
 
@@ -90,7 +92,9 @@ export class Falling {
         } else if (y < foot || y > top + 4) y = foot + ((y - foot) % (top - foot) + (top - foot)) % (top - foot);
       }
       at[o] = x; at[o + 1] = y; at[o + 2] = z;
-      if (dry?.(x, y, z)) size = 0;
+      // One right in front of the eye would only be a smear.
+      const by = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2;
+      if (by < NEAR * NEAR || dry?.(x, y, z)) size = 0;
       if (rain) {
         const wet = hit[i] >= 0, wide = wet ? (4 + 40 * hit[i]) * size : size;
         // It leans over as a whole, which makes it no thicker.

@@ -79,7 +79,7 @@ export const PIECES = pieces({
     name: 'The avalanche', chords: [5, 4, 3, 4],
     play(p, bar, level) {
       const loud = 0.5 + 0.5 * level;
-      for (let k = 0; k < 16; k++) { const at = k / 4; p.put('spicc', p.tone(7 - Math.floor(k % 8), 48, at), at, 0.24, (k % 4 ? 0.18 : 0.3) * loud, 0.3 - k % 8 * 0.08); }
+      for (let k = 0; k < 16; k++) { const at = k / 4; p.put('spicc', p.tone([5, 4, 3, 2, 4, 3, 2, 1][k % 8], 45, at), at, 0.24, (k % 4 ? 0.18 : 0.3) * loud, 0.3 - k % 8 * 0.08); }
       p.put('strings', p.low(36), 0, 4, 0.34 * loud); p.put('trombone', p.low(38), 0, 1.8, 0.34 * loud, -0.2); p.put('trombone', p.low(38, 2), 2, 1.8, 0.34 * loud, 0.2);
       p.beat('taiko', 'X..x..X.xxX.x.xx', 4, 0.38 * loud); p.beat('tom', level > 0.4 ? 'xxx.xx.xxx.xxxxx' : 'x...x...x...x.xx', 4, 0.2 * loud, 0.25);
       if (level > 0.35) p.sing('horn', ['9:1 7:1 5:2', '8:1 6:1 4:2', '7:1 5:1 3:2', '6:1 5:1 4:2'][p.bar], 0, 0.36 * loud, 0.1);

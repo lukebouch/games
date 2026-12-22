@@ -78,8 +78,8 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
         // What of the sun gets there, from how much more there is a little way toward it.
         vec3 up = stuff(p + sun.xyz * (2.2 + f.y * .13));
         float light = exp(-2.4 * up.x) * (.4 + .6 * s.z);
-        float folds = clamp((s.y - .34) * 2.1, 0., 1.);
-        vec3 col = mix(shade.xyz, lit.xyz, clamp(light * (.45 + .55 * folds) + folds * .22, 0., 1.)) * (.7 + .3 * smoothstep(0., .6, s.z));
+        float folds = smoothstep(lit.w, lit.w + .3, s.y);
+        vec3 col = mix(shade.xyz, lit.xyz, clamp(light * (.28 + .72 * folds) + folds * .2, 0., 1.)) * (.7 + .3 * smoothstep(0., .6, s.z));
         col = mix(col, air.xyz, clamp((t - haze.x) / haze.y, 0., 1.) * haze.z);
         // Thinner about their own head, so that whoever is in it still sees what is next to them.
         float hides = 1. - exp(-s.x * .62 * pace * (.14 + .86 * smoothstep(1., 16., t)));
@@ -174,13 +174,13 @@ export class Powder implements Veil {
     this.on = this.alive && high > low;
     if (this.on) { numbers.low.value.set(x0 + (i0 - 1) * WIDE, low - 6, z0 + (k0 - 1) * WIDE, 0); numbers.high.value.set(x0 + (i1 + 2) * WIDE, high + 1, z0 + (k1 + 2) * WIDE, 0); }
   }
-  /** In the light there is, seen as far as anyone can see. Ultra (`rich`) has a longer way from light to dark, and would have it all white. */
+  /** In the light there is, seen as far as anyone can see. Ultra (`rich`) has a longer way from light to dark, and would have it all one white. */
   show(near: number, far: number, rich: boolean) {
-    const n = this.numbers, deep = rich ? 0.52 : 1, { cream, shade, air, sun, weather } = seen, dim = Math.min(1, 0.45 + 0.55 * weather.value.y);
+    const n = this.numbers, own = rich ? { r: 0.26, g: 0.38, b: 0.6, lit: 1.16, folds: 0.4 } : { r: 0.6, g: 0.69, b: 0.85, lit: 1, folds: 0.32 }, { cream, shade, air, sun, weather } = seen, dim = Math.min(1, 0.45 + 0.55 * weather.value.y);
     n.clock.value.set(this.time / ROUND % 1, this.time * 0.9 % 4096, ROUND, 0);
     n.sun.value.set(sun.value.x, Math.max(0.35, sun.value.y), sun.value.z, 0);
-    n.lit.value.set((cream.value.r + dim * 0.95) / 2, (cream.value.g + dim * 0.97) / 2, (cream.value.b + dim) / 2, 0);
-    n.shade.value.set(shade.value.r * 0.6 * deep, shade.value.g * 0.69 * deep, shade.value.b * 0.85 * deep, 0);
+    n.lit.value.set((cream.value.r + dim * 0.95) / 2, (cream.value.g + dim * 0.97) / 2, (cream.value.b + dim) / 2, 0).multiplyScalar(own.lit).setW(own.folds);
+    n.shade.value.set(shade.value.r * own.r, shade.value.g * own.g, shade.value.b * own.b, 0);
     n.air.value.set(air.value.r, air.value.g, air.value.b, 0);
     n.haze.value.set(near, Math.max(60, far - near) * 1.4, 0.7, 0);
   }

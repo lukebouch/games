@@ -45,7 +45,7 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
 test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
   const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 6 }, 1, 9);
   go(G.COUNTDOWN + 6 * 60 + 60);
-  assert.ok(m.result, m.phase.name);
+  assert.match(m.result ?? m.phase.name, /at Splashdown!$/);
   assert.equal(m.view().won?.length, 1);
 });
 test('a jump takes them out, a press opens their parachute, and landing ends it and leaves it there, with no shot fired on the way', () => {

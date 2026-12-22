@@ -60,7 +60,7 @@ export class Splashdown extends PaintballMatch {
   private met: Part | null = null;
 
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, world: World = island()) {
-    super(translated(ctx), undefined, rnd, { map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG });
+    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG });
     this.ring!.s = Math.min(this.ring!.s, ctx.settings.minutes * 60 * (1 - R.QUIET));
     this.flight = flightOver(world.w, world.d, rnd);
     this.long = ticksOf(this.flight);

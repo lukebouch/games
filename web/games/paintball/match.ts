@@ -86,13 +86,14 @@ export function surprise(s: G.Settings, people: number, rnd: () => number): numb
   return some[Math.floor(rnd() * some.length)].i;
 }
 
-/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, and the song, by its place in SONGS. */
-export type Venue = { map: number; world: World; crowds: G.Crowds; seats: number; song: number };
+/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, the song, by its place in SONGS, and the game's name. */
+export type Venue = { name: string; map: number; world: World; crowds: G.Crowds; seats: number; song: number };
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
   readonly settings: G.Settings;
   readonly map: number;
+  private readonly name: string;
   private readonly song: number;
   readonly world: World;
   readonly teams: boolean;
@@ -142,6 +143,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.settings = G.played(ctx.settings);
     const crowd = ctx.players().filter(p => p.connected).length;
     this.map = venue ? venue.map : this.settings.map >= 0 ? this.settings.map : surprise(this.settings, crowd, rnd);
+    this.name = venue?.name ?? G.INFO.name;
     this.world = fieldFor(venue?.world ?? world ?? worldOf(this.map), this.settings.mode);
     this.most = venue?.seats ?? G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode);
     this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
@@ -683,7 +685,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
     this.balls = []; this.nades = []; this.sentries = [];
     const won = this.won = this.exploring ? [] : this.winners();
-    this.headline = outcome(won, { win: a => `${a} wins at Paintball!`, pair: (a, b) => `${a} and ${b} share the win at Paintball!`, none: 'Nobody is left.' });
+    this.headline = outcome(won, { win: a => `${a} wins at ${this.name}!`, pair: (a, b) => `${a} and ${b} share the win at ${this.name}!`, none: 'Nobody is left.' });
     this.diary?.end(this.headline, won);
     endMusic(this.ctx, 'skirmishEnd', { seed: this.song, fanfare: G.OVER });
   }

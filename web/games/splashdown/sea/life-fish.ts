@@ -27,7 +27,7 @@ const LOOKS = {
   angel: { l: 0.7, h: 0.5, w: 0.12, body: '#2747c9', fin: '#ff9f2e', tail: 'fan', nose: '#ffe07a', bands: [[0.34, 0.04, '#ffd84a'], [0.45, 0.04, '#7fe3ff'], [0.56, 0.04, '#ffd84a'], [0.67, 0.04, '#7fe3ff']] },
   parrot: { l: 0.9, h: 0.34, w: 0.2, body: '#25b8a6', belly: '#ff8fb0', fin: '#ff6fa8', tail: 'fan', nose: '#ffd27a', bands: [[0.42, 0.05, '#5fdcc4'], [0.6, 0.05, '#5a86e8']] },
   idol: { l: 0.44, h: 0.4, w: 0.08, body: '#fff6d8', fin: '#26282f', tail: 'fan', nose: '#ff9d3c', bands: [[0.3, 0.09, '#26282f'], [0.68, 0.1, '#26282f'], [0.52, 0.05, '#ffe25a']], more: [[0.02, 0.06, 0.5, '#ffffff', 0, 0.42, 0.18, 0.7]] },
-  grouper: { l: 1.8, h: 0.62, w: 0.42, body: '#8a6a4c', belly: '#d9c4a0', fin: '#6d5038', tail: 'fan', nose: '#7d5d42', bands: [[0.35, 0.05, '#a8845e'], [0.55, 0.05, '#a8845e'], [0.72, 0.05, '#a8845e']], more: [[0.36, 0.05, 0.26, '#4a3326', 0, -0.14, -0.66], [0.3, 0.05, 0.2, '#d9c4a0', 0, -0.2, -0.68]] },
+  grouper: { l: 1.8, h: 0.62, w: 0.42, body: '#c9663a', belly: '#ffd9a8', fin: '#8f4030', tail: 'fan', nose: '#b9572f', bands: [[0.35, 0.05, '#f2a35e'], [0.55, 0.05, '#f2a35e'], [0.72, 0.05, '#f2a35e']], more: [[0.36, 0.05, 0.26, '#4a3326', 0, -0.14, -0.66], [0.3, 0.05, 0.2, '#d9c4a0', 0, -0.2, -0.68]] },
   clown: { l: 0.28, h: 0.15, w: 0.09, body: '#ff7a1f', fin: '#ff9a3d', tail: 'fan', bands: [[0.27, 0.07, '#ffffff'], [0.5, 0.08, '#ffffff'], [0.74, 0.05, '#ffffff']] },
 } satisfies Record<string, Look>;
 export type FishKind = keyof typeof LOOKS;

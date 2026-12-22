@@ -14,6 +14,7 @@ export type Now = {
   /** Everyone in the water near you, three numbers each, and how many there are. */ who: Float32Array; many: number;
   fish: Shoals; /** Boxes you can't see through, and those you can. */ solid: Boxes; soft: Boxes; motes: Motes;
   light(x: number, y: number, z: number, out: Float32Array): void; inView(x: number, y: number, z: number, r: number): boolean;
+  /** Only water, `r` to every side and `h` up and down. Dear, so only for the few that ask. */ clear(x: number, y: number, z: number, r: number, h: number): boolean;
   /** It has been startled into a cloud of ink. */ inked(x: number, y: number, z: number): void;
 };
 export type Dweller = { /** A ball that it is always in. */ x: number; y: number; z: number; r: number; /** How far off it can be seen. */ far: number; /** `k` is how much of its size it is at, so that it is never suddenly there. */ draw(n: Now, k: number): void; /** The light on it, looked up now and then. */ light: Float32Array };
@@ -82,32 +83,38 @@ export const cloud = (o: { kind: FishKind; n: number; x: number; z: number; r: n
 
 // ---- The bigger ones
 
-/** Sets the pencil down where a round has got to, nose along it, leaning into its turns, and gives the light there. */
-function ride(n: Now, q: Round, s: number, size: number, lean: number, light: Float32Array) {
-  along(q, s + 1.2, at); const nx = at[5], nz = at[6]; along(q, s, at); const turn = at[5] * nz - at[6] * nx;
+/** Sets the pencil down where a round has got to, nose along it, leaning into its turns, and gives the light there. `off` is how far it has gone round whoever is in its way, kept from frame to frame so that it does so smoothly, three numbers for each that goes. */
+function ride(n: Now, q: Round, s: number, size: number, lean: number, light: Float32Array, off: Float32Array, i = 0) {
+  along(q, s + 1.2, at); const nx = at[5], nz = at[6]; along(q, s, at); const turn = at[5] * nz - at[6] * nx, reach = 1.6 + 1.5 * size, o = i * 3, ease = Math.min(1, n.dt * 3.5); let x = 0, y = 0, z = 0;
+  if (shy(n, at[0] + off[o] * 0.5, at[1] + off[o + 1] * 0.5, at[2] + off[o + 2] * 0.5, reach)) {
+    // Off to a side, over or under, as far as is needed if the water there is clear, and otherwise only as far as there is known to be room.
+    const f = reach * push[3] / (Math.hypot(push[0], push[1], push[2]) || 1) * 1.3; x = push[0] * f; y = push[1] * f * 0.8; z = push[2] * f;
+    if (!n.clear(at[0] + x, at[1] + y, at[2] + z, 0.5 * size, 0.25 * size)) { const m = Math.min(1, at[3] / (Math.hypot(x, z) || 1)); x *= m; z *= m; y = clamp(y, -at[4], at[4]); }
+  }
+  off[o] += (x - off[o]) * ease; off[o + 1] += (y - off[o + 1]) * ease; off[o + 2] += (z - off[o + 2]) * ease; at[0] += off[o]; at[1] += off[o + 1]; at[2] += off[o + 2];
   n.solid.light = light; return n.solid.rig.reset().move(at[0], at[1], at[2]).ry(Math.atan2(-at[5], -at[6])).rx(Math.atan(at[7]) * 0.8).rz(clamp(-turn * lean, -0.7, 0.7)).scale(size);
 }
 export const glider = (o: Want & { is: keyof typeof RAYS; size: number; speed: number; n?: number; far?: number }): Try => (w, go) => {
-  const q = round(w, o, go); if (!q) return null; const light = lights(), many = o.n ?? 1, start = hash(o.seed, 9, 331) * q.long;
-  return { x: q.x, y: q.y, z: q.z, r: q.r + o.size * 1.5, far: o.far ?? 40, light, draw(n, k) { for (let i = 0; i < many; i++) { const r = ride(n, q, start + n.t * o.speed - i * o.size * 2.4, o.size * k * (1 - 0.08 * i), 2.6, light); ray(r, RAYS[o.is], n.t * (o.is === 'manta' ? 0.45 : 0.8) + i * 0.7 + o.seed, o.is === 'manta'); } } };
+  const q = round(w, o, go); if (!q) return null; const light = lights(), many = o.n ?? 1, off = new Float32Array(many * 3), start = hash(o.seed, 9, 331) * q.long;
+  return { x: q.x, y: q.y, z: q.z, r: q.r + o.size * 1.5, far: o.far ?? 40, light, draw(n, k) { for (let i = 0; i < many; i++) { const r = ride(n, q, start + n.t * o.speed - i * o.size * 2.4, o.size * k * (1 - 0.08 * i), 2.6, light, off, i); ray(r, RAYS[o.is], n.t * (o.is === 'manta' ? 0.45 : 0.8) + i * 0.7 + o.seed, o.is === 'manta'); } } };
 };
 export const paddler = (o: Want & { size: number; speed: number }): Try => (w, go) => {
-  const q = round(w, o, go); if (!q) return null; const light = lights(), start = hash(o.seed, 9, 332) * q.long;
-  return { x: q.x, y: q.y, z: q.z, r: q.r + 1.5, far: 38, light, draw(n, k) { turtle(ride(n, q, start + n.t * o.speed, o.size * k, 2, light), n.t + o.seed); } };
+  const q = round(w, o, go); if (!q) return null; const light = lights(), off = new Float32Array(3), start = hash(o.seed, 9, 332) * q.long;
+  return { x: q.x, y: q.y, z: q.z, r: q.r + 1.5, far: 38, light, draw(n, k) { turtle(ride(n, q, start + n.t * o.speed, o.size * k, 2, light, off), n.t + o.seed); } };
 };
 /** From somewhere dark, with its lamp out in front. */
 export const lamplit = (o: Want & { speed: number }): Try => (w, go) => {
-  const q = round(w, o, go); if (!q) return null; const light = lights(), start = hash(o.seed, 9, 333) * q.long;
+  const q = round(w, o, go); if (!q) return null; const light = lights(), off = new Float32Array(3), start = hash(o.seed, 9, 333) * q.long;
   return { x: q.x, y: q.y, z: q.z, r: q.r + 1, far: 28, light, draw(n, k) {
-    const d = nearest(n, q.x, q.y, q.z), s = start + n.t * o.speed; angler(ride(n, q, s, k, 2, light), n.t, d < q.r + 3 ? 0.8 : 0.2 + 0.2 * sin(n.t * 0.8));
+    const d = nearest(n, q.x, q.y, q.z), s = start + n.t * o.speed; angler(ride(n, q, s, k, 2, light, off), n.t, d < q.r + 3 ? 0.8 : 0.2 + 0.2 * sin(n.t * 0.8));
     n.motes.add(at[0] + at[5] * 0.66 * k, at[1] + 0.55 * k, at[2] + at[6] * 0.66 * k, 0.17 * k, 0.17 * k, 0.75, 1, 0.86, 0.5 + 0.12 * sin(n.t * 3), 0); n.motes.add(at[0] + at[5] * 0.66 * k, at[1] + 0.55 * k, at[2] + at[6] * 0.66 * k, 0.42 * k, 0.42 * k, 0.2, 0.75, 0.6, 0.4, 0);
   } };
 };
 export const worrier = (o: Want): Try => (w, go) => {
-  const q = round(w, o, go); if (!q) return null; const light = lights(), start = hash(o.seed, 9, 334) * q.long; let big = 0, s = start, was = 0;
+  const q = round(w, o, go); if (!q) return null; const light = lights(), off = new Float32Array(3), start = hash(o.seed, 9, 334) * q.long; let big = 0, s = start, was = 0;
   return { x: q.x, y: q.y, z: q.z, r: q.r + 1, far: 24, light, draw(n, k) {
     along(q, s, at); const d = nearest(n, at[0], at[1], at[2]), want = d < 2.8 ? 1 : 0; big += (want - big) * Math.min(1, n.dt * (want ? 9 : 0.5)); s += (n.t - was) * 0.5 * (1 - big) * (was ? 1 : 0); was = n.t;
-    puffer(ride(n, q, s, k, 1, light).rz(big * 0.25 * sin(n.t * 3)), n.t, big);
+    puffer(ride(n, q, s, k, 1, light, off).rz(big * 0.25 * sin(n.t * 3)), n.t, big);
   } };
 };
 

@@ -10,7 +10,7 @@ import { cloud, eels, glider, jellies, lamplit, lurker, paddler, scuttler, shoal
 import { Shoals } from './life-fish.ts';
 import { dolphin, whale } from './life-models.ts';
 import { Motes } from './life-motes.ts';
-import { depthAt } from './life-paths.ts';
+import { depthAt, free } from './life-paths.ts';
 import { bubbling, clicks, ink, snaps, song } from './life-sounds.ts';
 
 /** How wide a patch of open sea is that has its own inhabitants, how near one has to be for them to be settled, and how far off they are forgotten again. */
@@ -92,7 +92,7 @@ class Sea {
     this.w = w; this.s = s; this.homes = homesIn(w).filter(q => q.kind !== 'smoke' || depthAt(w, q.x, q.z) > 1); this.smokes = this.homes.filter(q => q.kind === 'smoke'); this.deep = w.water.filter(q => q.deep);
     const top = { y: 0 }; for (const m of w.marks ?? []) if (m.kind === 'vent' && depthAt(w, m.x, m.z, top) > 1) this.vents.push({ x: m.x, y: m.y, z: m.z, top: top.y });
     const { field } = s, scene = field.stage; this.solid.mesh.receiveShadow = true; this.soft.mesh.renderOrder = 2; scene.add(this.solid.mesh, this.soft.mesh); this.bubbles = new Motes(scene, 700, 0.72); this.bubbles.mesh.renderOrder = 2;
-    this.n = { t: 0, dt: 0, x: 0, y: 0, z: 0, who: new Float32Array(24 * 3), many: 0, fish: new Shoals(scene), solid: this.solid, soft: this.soft, motes: this.bubbles, light: (x, y, z, out) => field.light(x, y, z, out), inView: (x, y, z, r) => field.inView(x, y, z, r), inked: (x, y, z) => s.sound(ink, x, y, z, 0.8) };
+    this.n = { t: 0, dt: 0, x: 0, y: 0, z: 0, who: new Float32Array(24 * 3), many: 0, fish: new Shoals(scene), solid: this.solid, soft: this.soft, motes: this.bubbles, light: (x, y, z, out) => field.light(x, y, z, out), inView: (x, y, z, r) => field.inView(x, y, z, r), clear: (x, y, z, r, h) => free(w, x, y, z, r, h), inked: (x, y, z) => s.sound(ink, x, y, z, 0.8) };
   }
   /** Whoever lives within reach is asked where they would like to be, nearest first, and those far behind are let go. */
   private survey(x: number, z: number) {

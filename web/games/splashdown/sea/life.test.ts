@@ -5,7 +5,7 @@ import { MAPS } from '../../paintball/maps/index.ts';
 import { pieceOf } from '../../paintball/pieces/index.ts';
 import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../paintball/world.ts';
 import { island } from '../island.ts';
-import type { Dweller, Now } from './life-dwellers.ts';
+import { glider, type Dweller, type Now } from './life-dwellers.ts';
 import { STEPS, WIDE, along, depthAt, free, round } from './life-paths.ts';
 import { about, homesIn, patch } from './life.ts';
 import { seaAt } from './surface.ts';
@@ -25,7 +25,7 @@ const everyone = (w: World) => [...homesIn(w).flatMap((q, i) => settled(w, about
 /** Draws them and tells `seen` where every fish is. Whatever else is drawn is only checked for being near where it says it is. */
 function watch(all: Dweller[], t: number, who: number[], seen: (kind: string, x: number, y: number, z: number, d: Dweller) => void) {
   let of: Dweller; const chain: object = new Proxy({}, { get: (_, name) => (name === 'then' ? undefined : () => chain) }), boxes = { light: null, rig: chain };
-  const n = { t, dt: 1 / 30, x: who[0], y: who[1], z: who[2], who: new Float32Array(who), many: who.length / 3, solid: boxes, soft: boxes, motes: { add() {} }, light() {}, inView: () => true, inked() {}, fish: { add(kind: string, x: number, y: number, z: number) { seen(kind, x, y, z, of); } } } as unknown as Now;
+  const n = { t, dt: 1 / 30, x: who[0], y: who[1], z: who[2], who: new Float32Array(who), many: who.length / 3, solid: boxes, soft: boxes, motes: { add() {} }, light() {}, inView: () => true, clear: () => true, inked() {}, fish: { add(kind: string, x: number, y: number, z: number) { seen(kind, x, y, z, of); } } } as unknown as Now;
   for (const d of all) { of = d; d.draw(n, 1); }
 }
 
@@ -63,6 +63,14 @@ test('small fish part round whoever swims into them, or go in among the coral', 
     assert.ok(near([x, y, z]) <= Math.max(1, near([x, y + 9, z]) / 2), `${near([x, y, z])} of ${near([x, y + 9, z])} stayed`);
   }
   assert.ok(tried > 3 && hid > 2);
+});
+
+test('a ray goes round whoever is in its way, and never into the sand to do it', () => {
+  const w = bay(), d = [0, 1, 2, 3].map(go => glider({ x: 45, z: -45, r: 12, low: 0.4, high: 0.9, wide: 0.8, tall: 0.25, seed: 5, is: 'sting', size: 1, speed: 1 })(w, go)).find(q => q)!; let at = [0, 0, 0], first = false;
+  const rig: Record<string, unknown> = new Proxy({}, { get: (_, name) => (...a: number[]) => { if (name === 'reset') first = true; if (name === 'move' && first) { at = a; first = false; } return rig; } });
+  const swim = (who: number[]) => { let near = Infinity; for (let t = 0; t < 40; t += 1 / 30) { d.draw({ t, dt: 1 / 30, x: 0, y: 0, z: 0, who: new Float32Array(who), many: who.length / 3, solid: { rig, light: null }, clear: (x: number, y: number, z: number, r: number, h: number) => free(w, x, y, z, r, h) } as unknown as Now, 1); assert.ok(at[1] > groundAt(w, at[0], at[2]) && at[1] < SEA, `${at}`); if (t > 2) near = Math.min(near, Math.hypot(at[0] - who[0], at[1] - who[1], at[2] - who[2])); } return near; };
+  // Somebody hangs right on its way round.
+  swim([0, 50, 0]); const spot = [...at]; assert.ok(swim([spot[0], spot[1], spot[2]]) > 1.1);
 });
 
 test('there is nobody where the sea is shallow or there is none', () => { const w = island(); assert.equal(patch(w, 0, -1).length, 0); });

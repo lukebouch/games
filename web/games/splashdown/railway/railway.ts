@@ -3,16 +3,16 @@ import { TICK } from '../../../shared/protocol.ts';
 import { pick } from '../../../kit/math.ts';
 import * as K from '../../paintball/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
-import { cast, type World } from '../../paintball/world.ts';
+import type { World } from '../../paintball/world.ts';
 import type { Drive } from '../fleet/drive.ts';
 import { SPEC } from '../fleet/craft.ts';
 import { meet } from '../fleet/solid.ts';
 import { KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
-import { BELL, CARS, ROOF, SEEDS, SIDE, SOLID, STOWED, WHISTLE, into, outOf, trainAt, type Spot, type Train } from './cars.ts';
+import { CARS, ROOF, SEEDS, SIDE, SOLID, STOWED, into, outOf, trainAt, type Spot } from './cars.ts';
 import { passengers } from './passengers.ts';
 import { Plan } from './plan.ts';
-import { headOf, lay, railsOf, trained, type Rails } from './step.ts';
+import { headOf, inWay, lay, railsOf, trained } from './step.ts';
 import { GOODS, PLATFORM, type Told } from './told.ts';
 
 export type { Told };
@@ -21,23 +21,7 @@ const NEVER = 1e9;
 /** What it carries that is worth catching a train for, and what waits on the platforms. */
 const FREIGHT: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol', 'rpg', 'smock', 'smock', 'sentry', 'wings', 'boots', 'radar', 'jets', 'jets', 'hook', 'hook', 'blunderbuss', 'bouncer', 'bubbles', 'bush', 'sprinkler'];
 const PARCELS: readonly Kind[] = ['rifle', 'machine', 'sniper', 'paint', 'paint', 'smock', 'grenades', 'smoke', 'duck', 'pad', 'tent', 'boots', 'hook', 'scuba', 'slingshot'];
-/** How near a ball has to come to the bell or the whistle to ring or blow it, in metres. */
-const KNOCK = 0.34;
-const a: Spot = { x: 0, y: 0, z: 0 }, b: Spot = { x: 0, y: 0, z: 0 };
-
-/** The first thing of the train's in the way of a ball or a look, as how far along that is, 0 to 1, and which car and what of it: -1 for the bell, -2 for the whistle. */
-export function inWay(all: Rails, t: Train, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, bells = false): { f: number; c: number; box: number } | null {
-  const mid = t.cars[3], l2 = dx * dx + dz * dz, u = l2 ? Math.max(0, Math.min(1, ((mid.x - ox) * dx + (mid.z - oz) * dz) / l2)) : 0, qx = ox + dx * u - mid.x, qz = oz + dz * u - mid.z;
-  if (qx * qx + qz * qz > 27 * 27) return null;
-  let best: { f: number; c: number; box: number } | null = null; const l = Math.sqrt(l2 + dy * dy); if (!l) return null;
-  for (let c = 0; c < CARS.length; c++) {
-    const f = t.cars[c]; into(f, ox, oy, oz, a); into(f, ox + dx, oy + dy, oz + dz, b); const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, far = CARS[c].half + 1.2;
-    if (a.x > 1.8 && b.x > 1.8 || a.x < -1.8 && b.x < -1.8 || a.z > far && b.z > far || a.z < -far && b.z < -far || a.y > 4.4 && b.y > 4.4 || a.y < 0 && b.y < 0) continue;
-    const e = Math.sqrt(ex * ex + ey * ey + ez * ez), h = cast(all.in[c], a.x, a.y, a.z, ex / e, ey / e, ez / e, e); if (h && h.box >= 0 && (!best || h.dist / e < best.f)) best = { f: h.dist / e, c, box: h.box };
-    if (bells && c === 0) [BELL, WHISTLE].forEach((q, i) => { const g = Math.max(0, Math.min(1, ((q.x - a.x) * ex + (q.y - a.y) * ey + (q.z - a.z) * ez) / (e * e))); if ((a.x + ex * g - q.x) ** 2 + (a.y + ey * g - q.y) ** 2 + (a.z + ez * g - q.z) ** 2 < KNOCK * KNOCK && (!best || g <= best.f + 0.4 / e)) best = { f: Math.min(1, g), c, box: -1 - i }; });
-  }
-  return best;
-}
+const a: Spot = { x: 0, y: 0, z: 0 };
 
 /** Someone's cart that the train has run into, thrown off the line, or null. `fits` is whether it could stand there. */
 export function shunted(w: World, tick: number, q: Drive, fits: (x: number, z: number) => boolean): Drive | null {

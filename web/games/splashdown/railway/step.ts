@@ -2,10 +2,10 @@
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import * as G from '../../paintball/rules.ts';
-import { groundAt, ladderAt, slide, type World } from '../../paintball/world.ts';
+import { cast, groundAt, ladderAt, slide, type World } from '../../paintball/world.ts';
 import { SPRING } from '../gear.ts';
 import type { Jumper, Way } from '../jumper.ts';
-import { BOARD, CARS, FLOOR, ROOF, SIDE, insides, into, outOf, trainAt, type Frame, type Spot, type Train } from './cars.ts';
+import { BELL, BOARD, CARS, FLOOR, ROOF, SIDE, WHISTLE, insides, into, outOf, trainAt, type Frame, type Spot, type Train } from './cars.ts';
 import { beside, inTheWay, newOn, on } from './line.ts';
 import type { Plan } from './plan.ts';
 
@@ -160,4 +160,21 @@ const here = newOn();
 export function broughtOn<T extends Spot>(w: World, by: P.Body | undefined, b: P.Body, at: T, tick: number, back: number): T {
   const all = rails.get(w), on = (b as Jumper).train?.on; if (!all || !on || !back || !(by as Jumper | undefined)?.train) return at;
   into(trainAt(all.plan, tick - back).cars[on.c], at.x, at.y, at.z, p); outOf(trainAt(all.plan, tick).cars[on.c], p.x, p.y, p.z, q); return { ...at, x: q.x, y: q.y, z: q.z };
+}
+
+/** How near a ball has to come to the bell or the whistle to ring or blow it, in metres. */
+const KNOCK = 0.34;
+const a: Spot = { x: 0, y: 0, z: 0 }, b: Spot = { x: 0, y: 0, z: 0 };
+/** The first thing of the train's in the way of a ball or a look, as how far along that is, 0 to 1, and which car and what of it: -1 for the bell, -2 for the whistle. */
+export function inWay(all: Rails, t: Train, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, bells = false): { f: number; c: number; box: number } | null {
+  const mid = t.cars[3], l2 = dx * dx + dz * dz, u = l2 ? Math.max(0, Math.min(1, ((mid.x - ox) * dx + (mid.z - oz) * dz) / l2)) : 0, qx = ox + dx * u - mid.x, qz = oz + dz * u - mid.z;
+  if (qx * qx + qz * qz > 27 * 27) return null;
+  let best: { f: number; c: number; box: number } | null = null; const l = Math.sqrt(l2 + dy * dy); if (!l) return null;
+  for (let c = 0; c < CARS.length; c++) {
+    const f = t.cars[c]; into(f, ox, oy, oz, a); into(f, ox + dx, oy + dy, oz + dz, b); const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, far = CARS[c].half + 1.2;
+    if (a.x > 1.8 && b.x > 1.8 || a.x < -1.8 && b.x < -1.8 || a.z > far && b.z > far || a.z < -far && b.z < -far || a.y > 4.4 && b.y > 4.4 || a.y < 0 && b.y < 0) continue;
+    const e = Math.sqrt(ex * ex + ey * ey + ez * ez), h = cast(all.in[c], a.x, a.y, a.z, ex / e, ey / e, ez / e, e); if (h && h.box >= 0 && (!best || h.dist / e < best.f)) best = { f: h.dist / e, c, box: h.box };
+    if (bells && c === 0) [BELL, WHISTLE].forEach((q, i) => { const g = Math.max(0, Math.min(1, ((q.x - a.x) * ex + (q.y - a.y) * ey + (q.z - a.z) * ez) / (e * e))); if ((a.x + ex * g - q.x) ** 2 + (a.y + ey * g - q.y) ** 2 + (a.z + ez * g - q.z) ** 2 < KNOCK * KNOCK && (!best || g <= best.f + 0.4 / e)) best = { f: Math.min(1, g), c, box: -1 - i }; });
+  }
+  return best;
 }

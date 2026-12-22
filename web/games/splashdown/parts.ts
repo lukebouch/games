@@ -1,6 +1,7 @@
 // What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
 import type { Step } from '../paintball/inbox.ts';
 import type { Extra, Hang, Lens, Pocket, Soul } from '../paintball/arena.ts';
+import type { Solid } from '../paintball/behind.ts';
 import type { Card, Meter } from '../paintball/hud.ts';
 import type { Dot, Pin } from '../paintball/minimap.ts';
 import type { Bait, Player } from '../paintball/match.ts';
@@ -97,7 +98,8 @@ export type Shown = {
   frame?(dt: number, tick: number, part: number): void;
   seat?(id: number): Spot | null;
   hang?(id: number): Hang | null;
-  air?(): { yaw: number; roll: number; up: number; back: number; pitch?: number } | null;
+  air?(): { yaw: number; roll: number; up: number; back: number; pitch?: number; only?: boolean } | null;
+  around?(): Solid | null;
   wear?(id: number, r: Rig): void;
   /** The clothes they have on, and what their canopy is sewn from. */ dress?(id: number): Outfit | null;
   cloth?(id: number): Cloth | null;

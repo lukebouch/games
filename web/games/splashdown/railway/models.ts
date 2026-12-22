@@ -99,12 +99,12 @@ function engine(b: Boxes, l: Livery, n: number) {
     r.box(0.1, 1.2, 0.12, l.body, s * (SIDE - 0.05), 2.75, 1.26).box(0.1, 2.1, 0.1, l.body, s * (SIDE - 0.05), 2.3, 3.25).box(0.1, 0.16, 2.05, l.body, s * (SIDE - 0.05), 3.27, 2.25); r.box(0.56, 1.05, 0.12, l.body, s * 1.02, 1.775, 1.2).box(0.56, 0.05, 0.05, l.line, s * 1.02, 2.32, 1.14).box(0.05, 1, 0.08, l.body, s * 0.77, 2.8, 1.2);
     r.box(0.4, 0.07, 0.96, WOOD, s * 1.4, 0.565, 2.8).box(0.05, 0.66, 0.06, INK, s * 1.32, 0.9, 2.34).box(0.05, 0.66, 0.06, INK, s * 1.32, 0.9, 3.26); r.limb(s * 1.33, 1.3, 2.4, s * 1.33, 2.1, 2.4, 0.04, BRASS).limb(s * 1.33, 1.3, 3.24, s * 1.33, 2.5, 3.24, 0.04, BRASS); r.box(0.34, 0.08, 0.36, WOOD, s * 0.98, 1.75, 2.02).up(0.06, 0.46, 0.06, INK, s * 0.98, 1.25, 2.02);
   }
-  r.box(1.48, 0.85, 0.16, l.body, 0, 2.95, 1.155).box(1.5, 1.32, 0.08, l.dark, 0, 1.9, 1.21); r.box(2 * SIDE + 0.34, 0.1, 2.64, l.wheel, 0, 3.4, 2.25).box(2 * SIDE + 0.1, 0.08, 2.6, l.wheel, 0, 3.465, 2.25).box(2 * SIDE + 0.38, 0.05, 0.08, l.line, 0, 3.39, 0.95).box(2 * SIDE + 0.38, 0.05, 0.08, l.line, 0, 3.39, 3.56).box(2.3, 0.04, 2.3, SOOT, 0, 3.32, 2.25);
+  r.box(1.48, 0.85, 0.16, l.body, 0, 2.95, 1.155).box(1.5, 1.32, 0.08, l.dark, 0, 1.9, 1.21); r.box(2 * SIDE + 0.34, 0.1, 2.64, l.wheel, 0, 3.4, 2.25).box(2 * SIDE + 0.1, 0.08, 2.6, l.wheel, 0, 3.465, 2.25).box(2 * SIDE + 0.38, 0.05, 0.08, l.line, 0, 3.39, 0.95).box(2 * SIDE + 0.38, 0.05, 0.08, l.line, 0, 3.39, 3.56).box(2.36, 0.04, 2.3, '#c9b48c', 0, 3.32, 2.25);
   // The end of the boiler in there, with its gauges, levers and taps, round the fire door.
   tube(r, 0.6, 0.1, INK, 0, 1.95, 1.3); for (const [x, y, R] of [[-0.3, 2.3, 0.1], [0.02, 2.4, 0.13], [0.32, 2.28, 0.1]]) { tube(r, R, 0.05, BRASS, x, y, 1.37); tube(r, R * 0.75, 0.03, CREAM, x, y, 1.39); r.push().move(x, y, 1.41).rz(0.7 + x * 3).box(0.02, R * 0.7, 0.01, '#d8402f', 0, R * 0.25).pop(); }
   r.limb(-0.45, 2.02, 1.35, -0.7, 2.12, 1.75, 0.05, '#d8402f').limb(0.36, 1.98, 1.34, 0.62, 1.9, 1.72, 0.05, STEEL).limb(0.55, 1.25, 1.6, 0.5, 2, 1.8, 0.06, STEEL).limb(-0.22, 2.1, 1.35, -0.22, 2, 1.55, 0.05, BRASS); r.box(0.09, 0.09, 0.09, INK, 0.5, 2.03, 1.8); r.limb(-0.7, 3.26, 1.3, -0.35, 3.26, 2.6, 0.03, ROPE);
   // A shovel, and a kettle that is never off the boil.
-  r.limb(1.05, 1.28, 2.95, 1.12, 2.2, 3.1, 0.045, WOOD); r.box(0.26, 0.34, 0.05, STEEL2, 1.03, 1.42, 2.93); r.box(0.2, 0.16, 0.2, '#3f86c9', -0.5, 2.62, 1.36).box(0.08, 0.05, 0.1, '#3f86c9', -0.5, 2.68, 1.5);
+  r.limb(1.05, 1.28, 2.95, 1.12, 2.2, 3.1, 0.045, WOOD); r.box(0.26, 0.34, 0.05, STEEL2, 1.03, 1.42, 2.93); r.box(0.36, 0.04, 0.3, STEEL2, -0.5, 2.52, 1.36).box(0.2, 0.16, 0.2, '#3f86c9', -0.5, 2.62, 1.36).box(0.08, 0.05, 0.1, '#3f86c9', -0.5, 2.68, 1.5);
 }
 /** What turns, shakes and glows on it: `spin` is how far its driving wheels have turned, `bell` how far that swings, and `fire` how high it burns, 0 to 1. */
 export function engineLive(b: Boxes, l: Livery, spin: number, bell: number, fire: number, flicker: number, near: boolean) {
@@ -156,7 +156,7 @@ function coach(b: Boxes, l: Livery) {
   // Seats two by two, a luggage rack with somebody's hat box on it, and lamps.
   const plush = l.coach === '#a83a34' ? '#3f7f63' : '#b5383a';
   for (const s of both) { for (const z of SEATS) { r.box(0.68, 0.14, 0.48, plush, s * 0.84, FLOOR + 0.36, z + 0.24).box(0.62, 0.3, 0.4, WOOD2, s * 0.84, FLOOR + 0.15, z + 0.24).box(0.68, 0.6, 0.09, plush, s * 0.84, FLOOR + 0.68, z + 0.44).box(0.72, 0.05, 0.12, BRASS, s * 0.84, FLOOR + 1, z + 0.44).box(0.05, 0.22, 0.44, WOOD, s * 0.51, FLOOR + 0.52, z + 0.24); } r.box(0.34, 0.03, 6.2, BRASS2, s * 1.0, FLOOR + 1.78, 0); for (let i = 0; i < 4; i++) r.box(0.3, 0.2 + (i * 3 + (s > 0 ? 1 : 0)) % 3 * 0.04, 0.42 + i % 2 * 0.14, ['#8c5a3a', '#3f6f86', '#c9a24a', '#a8416a'][(i + (s > 0 ? 1 : 0)) % 4], s * 1, FLOOR + 1.91, -2.6 + i * 1.6 + s * 0.3); }
-  r.box(2 * SIDE - 0.3, 0.03, 6.5, CREAM, 0, ROOF - 0.12, 0); for (const z of [-2.2, 0, 2.2]) lantern(b, 0, ROOF - 0.32, z); r.box(0.8, 0.012, 6.5, l.coach2, 0, FLOOR + 0.004, 0); for (const e of both) lantern(b, e * 0.9, ROOF - 0.36, e * -3.5, BRASS, 0.9);
+  r.box(2 * SIDE - 0.3, 0.03, 6.5, CREAM, 0, ROOF - 0.12, 0); for (const z of [-2.2, 0, 2.2]) lantern(b, 0, ROOF - 0.23, z, BRASS, 0.62); r.box(0.8, 0.012, 6.5, l.coach2, 0, FLOOR + 0.004, 0); for (const e of both) lantern(b, e * 0.9, ROOF - 0.36, e * -3.5, BRASS, 0.9);
 }
 function wagon(b: Boxes, l: Livery, load: string) {
   const r = b.rig, c = l.freight; under(r, 3.3, l.freight2, [-2.1, 2.1]); steps(r, 3.3, l.freight2); boards(r, -3.3, 3.3);
@@ -207,7 +207,7 @@ function freight(b: Boxes, l: Livery, n: number) {
   for (const e of both) { bulkhead(r, e * 3.24, c, l.line); r.box(0.07, 0.07, 0.4, BRASS, e * 0.9, ROOF + 0.05, e * 3.2); }
   r.box(2 * SIDE + 0.06, 0.1, 6.72, l.roof, 0, ROOF - 0.05, 0); for (let i = 0; i < 12; i++) r.box(2 * SIDE + 0.1, 0.02, 0.06, c2, 0, ROOF + 0.005, -3.08 + i * 0.56); for (let i = 0; i < 9; i++) r.box(0.6, 0.05, 0.7, i % 2 ? PLANK : '#b37d4a', 0, ROOF + 0.035, -2.96 + i * 0.74);
   // Inside: posts, somebody's packing, and a lantern that swings from a hook.
-  for (const s of both) { for (const z of [-2.2, -1.2, 1.2, 2.2]) r.box(0.06, H - FLOOR, 0.1, WOOD2, s * (SIDE - 0.13), (H + FLOOR) / 2, z); for (const y of [0.7, 1.4]) for (const e of both) r.box(0.03, 0.12, 2.3, PLANK, s * (SIDE - 0.15), FLOOR + y, e * 2.02); } lantern(b, 0, H - 0.3, 0.05); r.box(2.3, 0.02, 6.4, WOOD2, 0, H - 0.01, 0);
+  for (const s of both) { for (const z of [-2.2, -1.2, 1.2, 2.2]) r.box(0.06, H - FLOOR, 0.1, WOOD2, s * (SIDE - 0.13), (H + FLOOR) / 2, z); for (const y of [0.7, 1.4]) for (const e of both) r.box(0.03, 0.12, 2.3, PLANK, s * (SIDE - 0.15), FLOOR + y, e * 2.02); } lantern(b, 0, H - 0.17, 0.05, BRASS, 0.7); r.box(2.3, 0.02, 6.4, WOOD2, 0, H - 0.01, 0);
 }
 function caboose(b: Boxes, l: Livery, n: number) {
   const r = b.rig, c = l.caboose, c2 = l.caboose2; under(r, 3, c2, [-1.8, 1.8]); steps(r, 3, c2); boards(r, -3, 3);
@@ -237,12 +237,12 @@ export function car(b: Boxes, i: number, livery: number, load: number, n: number
 // ---- Beside the line
 /** How long a gate's arm is. */
 export const ARM = 3.4;
-/** One gate at a level crossing, its foot at the rig and its arm out along x once it is `down`, 0 to 1. `lit` is which of its two lamps shines, or 0. */
+/** One gate at a level crossing, its foot at the rig and its arm out along x once it is `down`, 0 to 1. `lit` is which of its two lamps shines, 3 for both, or 0. */
 export function gate(b: Boxes, down: number, lit: number, bell: number, near: boolean) {
   const r = b.rig, day = b.light; r.up(0.62, 0.24, 0.62, '#a29c90').up(0.2, 3.1, 0.2, CREAM); for (let i = 0; i < 3; i++) r.up(0.215, 0.3, 0.215, '#d8402f', 0, 0.5 + i * 0.6, 0); r.box(0.4, 0.44, 0.34, INK, 0, 1.12, 0);
   // Two boards crossed, two red lamps under them, and a bell on top.
   for (const s of both) { r.push().move(0, 2.62, s * 0.13).rz(s * 0.62).box(1.5, 0.2, 0.04, CREAM).box(1.4, 0.05, 0.05, '#d8402f', 0, 0.075).box(1.4, 0.05, 0.05, '#d8402f', 0, -0.075).pop(); r.push().move(0, 2.62, s * 0.15).rz(-s * 0.62).box(1.5, 0.2, 0.04, CREAM).pop(); }
-  r.box(1.1, 0.08, 0.08, INK, 0, 2.1, 0); for (const s of both) { r.box(0.36, 0.36, 0.14, INK, s * 0.42, 2.1, 0).box(0.42, 0.06, 0.34, INK, s * 0.42, 2.3, 0); const on = lit === (s < 0 ? 1 : 2); if (on) b.light = BRIGHT; r.box(0.24, 0.24, 0.17, on ? '#ff3b28' : '#6d2420', s * 0.42, 2.1, 0); b.light = day; }
+  r.box(1.1, 0.08, 0.08, INK, 0, 2.1, 0); for (const s of both) { r.box(0.36, 0.36, 0.14, INK, s * 0.42, 2.1, 0).box(0.42, 0.06, 0.34, INK, s * 0.42, 2.3, 0); const on = lit === 3 || lit === (s < 0 ? 1 : 2); if (on) b.light = BRIGHT; r.box(0.24, 0.24, 0.17, on ? '#ff3b28' : '#6d2420', s * 0.42, 2.1, 0); b.light = day; }
   r.push().move(0, 3.14, 0).rz(bell); post(r, 0.17, 0.16, BRASS, 0, 0, 0); post(r, 0.1, 0.07, BRASS2, 0, 0.16, 0); r.pop();
   r.push().move(0, 1.12, 0.24).rz((1 - down) * 1.42); r.box(0.5, 0.36, 0.12, SOOT, -0.42, 0, 0); for (let i = 0; i < 6; i++) r.box(ARM / 6, 0.14, 0.07, i % 2 ? CREAM : '#d8402f', 0.3 + (i + 0.5) * ARM / 6, 0, 0); if (near) for (const u of [0.35, 0.65, 0.97]) { b.light = lit ? BRIGHT : day; r.box(0.1, 0.12, 0.1, '#ff3b28', 0.3 + u * ARM, 0.12, 0); } b.light = day; r.pop();
 }

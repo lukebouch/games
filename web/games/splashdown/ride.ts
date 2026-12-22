@@ -13,6 +13,7 @@ import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
 import { canJump, heightOver, over } from './drop.ts';
 import { showArms } from './arms/show.ts';
 import { showChests } from './chests/show.ts';
+import { showRailway } from './railway/show.ts';
 import { showFleet } from './fleet/show.ts';
 import { showGadgets } from './gadgets/show.ts';
 import { showHorizon } from './horizon/show.ts';
@@ -76,7 +77,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
+const shows = (air: Air) => [showRadio(air), showRailway, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -184,7 +185,7 @@ export const ride: Extra['open'] = given => {
       const h = headingOf(v.flight), s = Math.sin(h), c = Math.cos(h);
       return { ...fromHold(v.flight, t, q.x, q.y, q.z), vx: q.vx * c + q.vz * s, vz: -q.vx * s + q.vz * c };
     },
-    around() { return v && (v.phase === 'ready' || mine()?.aboard) ? around(v.flight, t) : null; },
+    around() { return v && (v.phase === 'ready' || mine()?.aboard) ? around(v.flight, t) : first(p => p.around?.()); },
     hang(id) {
       const f = flyers.get(id);
       if (!f || f.seen < time) return first(p => p.hang?.(id));

@@ -17,6 +17,9 @@ import { BEYOND, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } fro
 import { GUN_OF, KINDS, LOAD, SLOTS, deal, gunWith, inAll, isGold, kindOf, most, roundsOf, weightOf, type Find, type Kind } from './gear.ts';
 import { island } from './island.ts';
 import { LOOT, PLACES } from './places.ts';
+import { closingRing } from './closing.ts';
+import { stock } from './stock.ts';
+import { Drops } from './drops/server.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
 
@@ -36,6 +39,7 @@ export class Splashdown extends PaintballMatch {
   readonly flight: Flight;
   readonly loot: number[];
   dropped: Find[] = [];
+  readonly drops = new Drops();
   /** Canopies on the ground, where each came down. They stay all match. */
   readonly chutes: Chute[] = [];
   readonly smocks = new Set<number>();
@@ -50,11 +54,10 @@ export class Splashdown extends PaintballMatch {
   private readonly ready: boolean;
 
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, world: World = island()) {
-    super(translated(ctx), undefined, rnd, { map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG });
-    this.ring!.s = Math.min(this.ring!.s, ctx.settings.minutes * 60 * (1 - R.QUIET));
+    super(translated(ctx), undefined, rnd, { map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG, ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
     this.flight = flightOver(world.w, world.d, rnd);
     this.long = ticksOf(this.flight);
-    this.loot = deal(LOOT.length, rnd);
+    this.loot = stock(deal(LOOT.length, rnd), rnd);
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -203,7 +206,8 @@ export class Splashdown extends PaintballMatch {
       const d = Math.hypot(f.p[0] - p.body.x, f.p[2] - p.body.z) + 3 * Math.abs(f.p[1] - p.body.y);
       if (d < near && this.wants(p, f) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; }
     }
-    return best;
+    // With nothing nearer to do, every other one makes for a supply drop.
+    return best ?? (p.id & 1 ? this.drops.draw(p.body.x, p.body.z, this.dropped, f => this.wants(p, { kind: f.kind, n: roundsOf(GUN_OF[f.kind]!, true) }), (x, z) => inRing(this.ring!, this.phase.left * TICK - 20, x, z)) : null);
   }
   protected override spared(p: Player) {
     if (!this.smocks.delete(p.id)) return false;
@@ -225,6 +229,7 @@ export class Splashdown extends PaintballMatch {
     super.tick();
     if (!this.phase.is('play')) return;
     this.aloft++;
+    this.drops.tick({ world: this.world, ticks: this.ticks, left: this.phase.left * TICK, stages: this.ring!.stages, dropped: this.dropped, rnd: this.rnd, lay: (kind, at) => { this.lay(kind, at); return this.finds; } });
     if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && p.body.ground && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
     for (const p of this.players) (p.body as Jumper).pack = weightOf(...Array<Kind>(p.grenades).fill('grenades'), ...(p.sentries ? ['sentry' as const] : []), ...(this.smocks.has(p.id) ? ['smock' as const] : []));
     // With only robots left in, the rest goes by fast.
@@ -239,7 +244,7 @@ export class Splashdown extends PaintballMatch {
       else if (a) air.push(p.id, r(a.open), r(a.head), r(a.nose), r(a.bank), r(a.left), r(a.right));
       else if (b.glide) gliding.push(p.id);
     }
-    return { ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: [...this.loot], dropped: this.dropped };
+    return { ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: [...this.loot], dropped: this.dropped, crates: this.drops.crates };
   }
 }
 

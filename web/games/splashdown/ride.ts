@@ -3,6 +3,7 @@ import type { Extra, Hang } from '../paintball/arena.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { forDevice } from '../../kit/input/device.ts';
+import { aheadOf, circleOf, isClosing } from '../paintball/ring.ts';
 import { mmss } from '../../kit/format.ts';
 import { clamp, lerp, angle as turn } from '../../kit/math.ts';
 import { ALIVE } from '../paintball/protocol.ts';
@@ -14,7 +15,9 @@ import { BEYOND, PACE, planeAt, headingOf, secondsOf, standAt } from './flight.t
 import { GUN_OF, KINDS, NAMES, SLOTS, inAll, isGold, kindOf, type Kind } from './gear.ts';
 import { find, plane, smock } from './models.ts';
 import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
-import { LOOT, PLACES } from './places.ts';
+import { LOOT } from './places.ts';
+import { NAMED } from './stock.ts';
+import { drops } from './drops/show.ts';
 import { AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
@@ -37,7 +40,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar'];
 
-export const ride: Extra['open'] = ({ field, me, myId, world, tell, say }) => {
+export const ride: Extra['open'] = ({ field, me, myId, world, left, tell, say }) => {
   let v: View | null = null, t = 0, time = 0;
   const flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
   /** When the next piece of each noise that goes on is due, and when your canopy opened. */
@@ -46,6 +49,9 @@ export const ride: Extra['open'] = ({ field, me, myId, world, tell, say }) => {
   let round = 0;
   /** How many finds they had when last told. */
   let got: number | null = null;
+  /** Which of the ring's circles they have been told of, or null before the first view. */
+  let circle: number | null = null;
+  const supply = drops({ field, tell, say });
   const mine = () => me() as (Jumper & Weapon) | null;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
   function ease(id: number, a: Shape, k: number) {
@@ -82,6 +88,11 @@ export const ride: Extra['open'] = ({ field, me, myId, world, tell, say }) => {
       const last = (o as Own).got, n = last?.n ?? 0;
       if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More paint for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
       got = n;
+      if (v.phase !== 'play') return;
+      const ahead = aheadOf(v.ring!, v.left)?.n ?? 0;
+      if (circle !== null && ahead > circle) say(`The next ring is on your map${forDevice({ keys: ' (Y)', pad: '', touch: '' })}`, false);
+      circle = ahead;
+      supply.view(v);
     },
     worn() {
       const m = mine();
@@ -110,6 +121,7 @@ export const ride: Extra['open'] = ({ field, me, myId, world, tell, say }) => {
       // Yours is down as soon as you are, without waiting for word of it.
       if (m?.laid) lay({ by: myId, p: [m.laid[0], m.laid[1], m.laid[2]], yaw: m.laid[3] });
       for (const [id, f] of flyers) if (f.seen < time - 0.5) flyers.delete(id);
+      supply.frame(tick, part);
       noises(dt, v.phase === 'over' ? null : m);
     },
     seat(id) {
@@ -143,6 +155,7 @@ export const ride: Extra['open'] = ({ field, me, myId, world, tell, say }) => {
         if (p && field.inView(p.x, p.y + 4, p.z, 7)) canopy(hung(r, p.x, p.y + 1.25, p.z, f), f, colours.get(id) ?? '#f4ecd6', still() ? 0 : now);
       }
       for (const [id, q] of heaps) if (field.inView(q.x, q.y + 2, q.z, 9)) lying(r, q, colours.get(id) ?? '#f4ecd6', time - q.at);
+      supply.draw(now);
       near.length = 0;
       each((kind, x, y, z) => { const d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d < SEEN && field.inView(x, y + 0.7, z, 1.2)) near.push({ d, kind, x, y, z }); });
       near.sort((p, q) => p.d - q.d);
@@ -171,11 +184,14 @@ export const ride: Extra['open'] = ({ field, me, myId, world, tell, say }) => {
     status() {
       if (!v) return '';
       if (v.phase === 'ready') return 'Pick a place to land';
-      const left = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!;
+      const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
       const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
-      return `${high}${left} left · ${v.left <= ring.s ? 'The ring is closing' : `The ring closes in ${mmss(v.left - ring.s)}`}`;
+      // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
+      const go = m && next?.r ? Math.ceil(Math.hypot(m.x - next.x, m.z - next.z) - next.r) : 0;
+      return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in` : ''}`;
     },
     idle() { const m = mine(); return !!m && !!(m.aboard || m.air); },
-    names: PLACES,
+    names: NAMED,
+    pins: supply.pins,
   };
 };

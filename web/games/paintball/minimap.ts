@@ -5,14 +5,14 @@ import type { World } from './world.ts';
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
 export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
 /** `stand` is where a side's flag belongs. */
-export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill'; /** The hill's size. */ w?: number; d?: number; };
+export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'crate'; /** The hill's size. */ w?: number; d?: number; };
 /** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
 export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
-/** Elimination's ring, as it is now. */
-export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; aim?: Aim; /** Places by name. */ names?: readonly { x: number; z: number; name: string }[] };
+/** Elimination's ring, as it is now, and `next` the circle it closes to, if that is known. A name's `note` goes under it. */
+export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; next?: { x: number; z: number; r: number } | null; aim?: Aim; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
-const UNDER: Pin['kind'][] = ['hill', 'stand', 'flag'];
+const UNDER: Pin['kind'][] = ['hill', 'stand', 'crate', 'flag'];
 
 export class Minimap {
   readonly root: HTMLDivElement;
@@ -84,6 +84,12 @@ export class Minimap {
       } else if (p.kind === 'stand') {
         g.translate(x, y); g.scale(u, u);
         g.beginPath(); g.arc(0, 0, 9, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2; g.strokeStyle = p.c; g.stroke();
+      } else if (p.kind === 'crate') {
+        // A box under a little parachute.
+        g.translate(x, y); g.scale(u * 1.2, u * 1.2); g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(-8, -5); g.lineTo(-4, 3); g.moveTo(8, -5); g.lineTo(4, 3); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+        g.beginPath(); g.arc(0, -5, 9, Math.PI, 0); g.closePath(); g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff6e0'; g.fill();
+        g.beginPath(); g.rect(-5, 2, 10, 9); g.stroke(); g.fillStyle = p.c; g.fill();
       } else {
         g.translate(x, y); g.scale(u * 1.3, u * 1.3); flagGlyph(g, 0, 0, p.c);
       }
@@ -100,9 +106,19 @@ export class Minimap {
       g.lineWidth = 4 * u; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2 * u; g.strokeStyle = '#ff3d7f'; g.stroke();
       g.restore();
     }
+    if (f.next) {
+      // Never so small that it can't be found.
+      const x = px(f.next.x), y = pz(f.next.z), rr = Math.max(5 * u, f.next.r * s);
+      g.save();
+      g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2);
+      g.lineWidth = 5 * u; g.strokeStyle = INK; g.stroke(); g.setLineDash([9 * u, 6 * u]); g.lineWidth = 2.5 * u; g.strokeStyle = '#fff'; g.stroke();
+      g.restore();
+    }
     if (f.names) {
       g.save(); g.font = `800 ${Math.round(12 * u)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * u; g.strokeStyle = INK; g.fillStyle = '#fff6e0';
       for (const n of f.names) { g.strokeText(n.name, px(n.x), pz(n.z)); g.fillText(n.name, px(n.x), pz(n.z)); }
+      g.font = `800 ${Math.round(9 * u)}px sans-serif`; g.lineWidth = 3 * u; g.fillStyle = '#ffcf3f';
+      for (const n of f.names) if (n.note) { g.strokeText(n.note, px(n.x), pz(n.z) + 12 * u); g.fillText(n.note, px(n.x), pz(n.z) + 12 * u); }
       g.restore();
     }
     for (const p of pins) if (p.kind !== 'flag') pin(p);

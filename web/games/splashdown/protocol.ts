@@ -1,6 +1,7 @@
 // Paintball's messages, and what this game adds to them.
 import type * as K from '../paintball/protocol.ts';
 import type { Find, Kind } from './gear.ts';
+import type { Crate } from './drops/supply.ts';
 import type { Flight } from './flight.ts';
 
 export const AIR = 7;
@@ -22,6 +23,8 @@ export type View = K.View & {
   loot: number[];
   /** What people have dropped. */
   dropped: Find[];
+  /** Supply drops so far, those still coming down among them. */
+  crates: Crate[];
 };
 /** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only paint for a gun they had. */
 export type Own = K.Own & { got?: { n: number; kind: Kind; more?: 1 } };

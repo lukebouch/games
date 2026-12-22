@@ -107,7 +107,8 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
     for (const t of treasure) if (n >= t.at && !water(t.x, t.z)) { host.lay(t.kind, [t.x, t.y, t.z]); t.at = Infinity; }
     // Half a second is soon enough for what only lies there.
     if (n % 5 === 0) {
-      for (const f of host.sweep((x, y, z) => { const s = under(x, y, z, LIFTS); return !!s && s.vx * s.vx + s.vz * s.vz > FAST * FAST; })) float(f.kind, f.n, f.p[0], f.p[1], f.p[2], n);
+      // What lies on the sea's own bed stays there.
+      for (const f of host.sweep((x, y, z) => { if (y < on!.run.bed.sea - 2) return false; const s = under(x, y, z, LIFTS); return !!s && s.vx * s.vx + s.vz * s.vz > FAST * FAST; })) float(f.kind, f.n, f.p[0], f.p[1], f.p[2], n);
       host.wash((x, y, z) => !!under(x, y, z, 0.05), (x, y, z) => { const s = under(x, y, z, 0.45); return !!s && s.vx * s.vx + s.vz * s.vz > 1.7; });
     }
     carry(n);

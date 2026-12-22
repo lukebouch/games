@@ -243,8 +243,8 @@ const press = ([px, pz, a, b, y, skirt, tilt = 0]) => { for (const [c, x, z] of 
 for (const p of PADS) press(p);
 // Where shows are to come: half as uneven as it was, and never by more than two metres either way.
 for (const [a, b] of GREENS) {
-  const lie = []; for (const [c] of cells([a - 12, b - 12, a + 12, b + 12])) lie.push(H[c]); lie.sort((p, q) => p - q); const y = lie[lie.length >> 1];
-  for (const [c, x, z] of cells([a - 20, b - 20, a + 20, b + 20])) { if (inland[c] < 2 || lakeOff[c] < 3) continue; const q = Math.max(0, Math.max(Math.abs(x - a), Math.abs(z - b)) - 12); H[c] = lerp(y + clamp((H[c] - y) * 0.5, -2, 2), H[c], smooth(0, 8, q)); if (!q) steep[c] = red[c] = 0; }
+  const lie = []; for (const [c] of cells([a - 12, b - 12, a + 12, b + 12])) lie.push(H[c]); lie.sort((p, q) => p - q); const y = lie[lie.length >> 1], tame = lie.at(-1) - lie[0] < 4;
+  if (!tame) for (const [c, x, z] of cells([a - 20, b - 20, a + 20, b + 20])) { if (inland[c] < 2 || lakeOff[c] < 3) continue; const q = Math.max(0, Math.max(Math.abs(x - a), Math.abs(z - b)) - 12); H[c] = lerp(y + clamp((H[c] - y) * 0.5, -2, 2), H[c], smooth(0, 8, q)); if (!q) steep[c] = red[c] = 0; }
 }
 // What stands up among the crags is only cut into them, once they are there.
 for (const s of SITES) if (s.flat && !s.crag) { const [a, b, c, d] = s.foot, lie = []; for (const [n] of cells(s.foot)) lie.push(H[n]); lie.sort((p, q) => p - q); const pad = [(a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, Math.round(lie[lie.length >> 1] * 2) / 2, 7]; press(pad); PADS.push(pad); }
@@ -510,8 +510,8 @@ for (const [c, x, z] of cells()) {
   if (!t && Number.isNaN(wet[c]) && x > 60 && z > 90 && d > 0 && k !== id.pave && k !== id.pave2) { const e = near(HOOK, x, z).off * (inFoot(PLACES[6].foot, x, z) ? 1 : -1) + 22 * ragged + 10 * fbm(x, z, 24, 163); if (e > 4) k = ragged > 0.2 && e < 26 ? id.sand2 : id.sand; else if (e > -6 && (!k || k === id.meadow || k === id.heath)) k = id.dune; }
   // and the springs on their own white stone, in rings of colour.
   const hot = Math.min(...SPRINGS.map(([a, b, p]) => (Math.hypot(x - a, z - b) + 1.2 * fbm(x, z, 5, 161)) / p)), pale = Math.hypot((x + 98) / 1.35, z - 57) + 9 * ragged;
-  if (onGreen(x, z, 1) && !t && Number.isNaN(wet[c]) && !OPEN.has(k)) k = D2 > 0.26 ? id.straw : id.meadow;
   if (!t && lakeOff[c] > 4 && !flow[c] && !red[c]) { if (hot < 0.52) k = id.blue; else if (hot < 0.66) k = id.ring4; else if (hot < 0.8) k = id.ring3; else if (hot < 0.93) k = id.ring2; else if (hot < 1.06) k = id.ring1; else if (pale < 22) k = id.sinter; }
+  if (onGreen(x, z, 1) && !t && Number.isNaN(wet[c]) && !OPEN.has(k)) k = D2 > 0.26 ? id.straw : id.meadow;
   cover[c] = k;
 }
 // Where X marks the spot.
@@ -556,7 +556,7 @@ for (const s of SITES) if (s.to) {
   if (s.piece !== 'zip-tower') continue; const [ax, az] = spin(0, 1.5, s.turn); overhead({ x: s.x + ax, y: floorAt(s.x, s.z) + s.set.h, z: s.z + az }, { x: X, y: floor, z: Z });
 }
 // The rig has a line of its own, off a board on its derrick.
-for (const s of bed.flats) if (s.to) { const [X, Z] = s.to, floor = floorAt(X, Z) + 0.3; s.set = { x: X - s.x, y: Math.round((floor - s.deck) * 100) / 100, z: Z - s.z }; overhead({ x: s.x + 1.6, y: s.deck + 13, z: s.z - 3 }, { x: X, y: floor, z: Z }); }
+for (const s of bed.flats) if (s.to) { const [X, Z] = s.to, floor = floorAt(X, Z) + 0.3; const [ax, az] = spin(1.6, -3, s.turn), [dx, dz] = spin(X - s.x, Z - s.z, 4 - s.turn); s.set = { x: dx, y: Math.round((floor - s.deck) * 100) / 100, z: dz }; overhead({ x: s.x + ax, y: s.deck + 13, z: s.z + az }, { x: X, y: floor, z: Z }); }
 function overhead(a, b) {
   const l = Math.hypot(b.x - a.x, b.z - a.z);
   for (let d = 0; d < l; d++) { const p = hanging(a, b, d / l); for (const [c, x, z] of cells([p.x - 3.5, p.z - 3.5, p.x + 3.5, p.z + 3.5])) if (Math.hypot(x - p.x, z - p.z) < 3.5) head[c] = Math.min(head[c], Math.max(0, p.y - 2.4 - Y[c] / 2)); }

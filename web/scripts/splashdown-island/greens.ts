@@ -2,7 +2,7 @@
 
 /** The middle of each, an x and a z, at least 44 m apart. */
 export const GREENS: readonly (readonly [x: number, z: number])[] = [
-  [2, -132], [72, -89], [-61, -128], [-15, -91], [41, -167], [135, -150], [56, 44], [66, 116], [106, 192], [154, 236], [-140, 76], [-188, 176], [-222, 223], [-141, 214],
+  [2, -132], [72, -89], [-61, -128], [-15, -91], [41, -167], [135, -150], [56, 44], [66, 116], [106, 192], [154, 236], [-140, 76], [-188, 176], [-222, 224], [-141, 214],
 ];
 /** Whether somewhere is on one of them, or within `by` metres of it. */
 export const onGreen = (x: number, z: number, by = 0) => GREENS.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - z)) < 11 + by);

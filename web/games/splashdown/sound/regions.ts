@@ -19,8 +19,8 @@ export const REGIONS: readonly Region[] = [
   ...all('canyon', [-98, 54, 36], [-30, 138, 52], [6, 186.5, 24], [-14, 220, 26], [58, 239, 12]),
   // Boardwalk Park and the main street.
   ...all('fair', [186, 172, 70], [76, 82, 32]),
-  // Lighthouse Point, Sea Fort, Smugglers’ Cove, the gun battery, the wreck and the cape between them.
-  ...all('coast', [284, 14, 32], [28, -204, 26], [-154, -221, 27], [234, -144, 16], [-282, 165, 22], [235, -50, 26]),
+  // Lighthouse Point, Sea Fort, Smugglers’ Cove, the gun battery, the wreck, the cape between them, and what is out at sea.
+  ...all('coast', [284, 14, 32], [28, -204, 26], [-154, -221, 27], [234, -144, 16], [-282, 165, 22], [235, -50, 26], [174, 12, 26], [284, 240, 18], [284, -231, 20], [-236, 114, 16]),
   // Harvest Farm, Maple Mill, the ball field, the covered bridge and the roadside.
   ...all('farm', [8, -21, 24], [170, -138.5, 32], [57, -23, 24], [35, 28, 14], [112, -110, 20]),
   ...all('temple', [-266, -126, 34]),

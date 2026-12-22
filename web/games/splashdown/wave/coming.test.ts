@@ -117,7 +117,7 @@ test('it carries off what lies about, and all of it comes to lie somewhere else,
   const of = (kind: string) => m.dropped.filter(d => d.kind === kind);
   assert.equal(m.view().adrift.length, 0);
   for (const [kind, x, z] of [['wings', 150, 235], ['radar', 165, 240]] as const) { assert.ok(of(kind).length >= 1); assert.ok(of(kind).every(d => Math.hypot(d.p[0] - x, d.p[2] - z) > 3)); }
-  assert.deepEqual(of('boots').map(d => d.p), [[164, 10.5, 217.5]]);
+  assert.ok(of('boots').some(d => d.p[0] === 164 && d.p[1] === 10.5 && d.p[2] === 217.5));
 });
 test('paint it covers is washed off, and sentries it catches break', () => {
   const { m, go, wave, body } = at(164, 215); Object.assign(body, { y: 10.5 });

@@ -14,6 +14,7 @@ import { tutorial } from './tutorial.ts';
 import { KINDS } from './gear.ts';
 import type { Shape } from './chute.ts';
 import { indexWorld } from '../paintball/world.ts';
+import { shots as wardrobe } from './wardrobe/page.ts';
 
 type Shot = { eye: [number, number, number]; to: [number, number, number]; fov?: number; size?: number; ground?: number; grass?: boolean; draw: (b: Boxes) => void };
 const crowd = (b: Boxes) => STANDS.forEach(([x, z, yaw], i) => { b.rig.reset().move(x, 0, z).ry(yaw); fighter(b.rig, { ...POSE, c: COLORS[i % COLORS.length], team: -1, outfit: i % 3 }); });
@@ -50,6 +51,7 @@ const SHOTS: Record<string, Shot> = {
   crate: { eye: [7, 5, -11], to: [0, 3.6, 0], fov: 60, size: 14, ground: 0, draw: b => { const a = { open: 1, head: 0.4, nose: 0, bank: 0.1, left: 0, right: 0 }; canopy(hung(b.rig, -4, 3.6, 0, a).scale(1.5), a, '#ff8a1f', 1); crate(hung(b.rig, -4, 3.6, 0, a).move(0, -1.6, 0), false); crate(b.rig.reset().move(3, 0, 0), true); (['goldRifle', 'smock', 'paint', 'boots'] as const).forEach((k, i) => find(b.rig.reset().move(3 + [1.5, 0, -1.5, 0][i], 0, [0, 1.5, 0, -1.5][i]), k, 1)); } },
   smoke: { eye: [10, 2, -75], to: [6, 22, 0], fov: 50, size: 60, ground: 0, draw: b => { smoke(b.rig.reset(), 3); crate(b.rig.reset(), true); } },
   smock: { eye: [1.1, 1.8, -5.4], to: [0, 0.95, 0], fov: 38, size: 5, ground: 0, draw: b => [[-1.95, 0.3, 0], [-0.65, 0.1, 1], [0.65, -0.1, 2], [1.95, 2.6, 1]].forEach(([x, yaw, outfit], i) => { b.rig.reset().move(x, 0, 0).ry(yaw); fighter(b.rig, { ...POSE, outfit, c: COLORS[i], team: i & 1 }); smock(b.rig.reset().move(x, 0, 0).ry(yaw)); }) },
+  ...wardrobe(FLAT),
 };
 const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(5000, new MeshLambertMaterial());
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);

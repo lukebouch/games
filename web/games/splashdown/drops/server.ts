@@ -1,6 +1,8 @@
 // The server's side of supply drops: when each sets off, where it lands and what is in it.
 import type { Host, Part } from '../parts.ts';
+import { aheadOf, circleOf, type Circle } from '../../paintball/ring.ts';
 import type { Find, Kind } from '../gear.ts';
+import type { Day } from '../twists/days.ts';
 import { CRATES, FALL, contents, dueAt, landing, layout, type Crate } from './supply.ts';
 
 /** How far off a robot goes to one from, in metres. */
@@ -10,22 +12,24 @@ export type Told = {
   crates: Crate[];
 };
 
-export const drops = (h: Host): Part => {
-  let crates: Crate[] = [];
+/** On Airmail Day, how long after the match starts the first of the rest sets off and then each after it, in seconds, how many there are, and how long before the end they stop. */
+const SOON = 35, OFTEN = 32, MOST = 9, LAST = 70;
+export const drops = (h: Host, day: Day): Part => {
+  let crates: Crate[] = [], due = 0, more = 0;
+  /** Sends one off to somewhere inside a circle. */
+  const send = (c: Circle) => { const p = landing(h.world, c, crates, h.rnd); if (p) crates = [...crates, { id: crates.length + 1, p, at: h.ticks }]; return !!p; };
   /** The golden gun each left as it landed, by the crate's id. */
   const gold = new Map<number, number>();
   return {
     /** Sends the next off once it is due, and lays out what was in each as it lands. */
     tick() {
-      const n = crates.length, { stages } = h.ring;
-      if (stages && n < CRATES && h.left <= dueAt(stages, n)) {
-        const p = landing(h.world, stages[n + 1], crates, h.rnd);
-        if (p) crates = [...crates, { id: n + 1, p, at: h.ticks }];
-      }
+      const { stages } = h.ring;
+      if (stages && due < CRATES && h.left <= dueAt(stages, due) && send(stages[due + 1])) due++;
+      if (day.airmail && more < MOST && h.left > LAST && h.played >= SOON + more * OFTEN) { more++; send(aheadOf(h.ring, h.left) ?? circleOf(h.ring, h.left)); }
       crates = crates.map(c => {
         const gun = gold.get(c.id);
         if (gun !== undefined) return c.done || h.lying.some(f => f.id === gun) ? c : { ...c, done: 1 };
-        if (h.ticks >= c.at + FALL) { const spots = layout(c.p); gold.set(c.id, contents(h.rnd).map((kind: Kind, i) => h.lay(kind, spots[i]))[0]); }
+        if (h.ticks >= c.at + FALL) { const spots = layout(c.p); gold.set(c.id, contents(h.rnd).map((kind: Kind, i) => h.lay(day.swap && kind.startsWith('gold') ? day.swap(kind, h.rnd) : kind, spots[i]))[0]); }
         return c;
       });
     },

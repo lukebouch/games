@@ -6,6 +6,8 @@ import * as P from '../../paintball/physics.ts';
 import * as G from '../../paintball/rules.ts';
 import { groundAt, lieAt, sunk, type World } from '../../paintball/world.ts';
 import { step, type Jumper } from '../drop.ts';
+import { PROP } from '../arms/rules.ts';
+import { pocket } from '../arms/pocket.ts';
 import { gunWith } from '../gear.ts';
 import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
@@ -52,6 +54,18 @@ test('no gun fires while the water has them off their feet', () => {
     go(TICK, { b: K.FIRE | K.holding(gun) });
     if (rolling && (body.tumble?.t ?? -1) >= 1 && me.weapon.gun === gun) assert.ok(me.weapon.ammo >= ammo);
   }
+});
+test('nor can they throw or set down what is in their pocket', () => {
+  const { go, m, body, wave, me } = at(150, 235);
+  wave.send(NORTH, 1); go(40);
+  let tried = 0;
+  for (let i = 0; i < 12 / TICK; i++) {
+    const rolling = (body.tumble?.t ?? -1) >= 1;
+    if (rolling) { if (tried & 1) pocket(me, 'duck', 1); else pocket(me, 'grenades', 1); tried++; }
+    go(TICK, { b: K.holding(tried & 1 ? G.GRENADE : G.THING) | (rolling ? K.USE : 0) });
+    if (rolling) assert.ok(me.grenades || body.pocket);
+  }
+  assert.ok(tried > 60); assert.equal(m.view().props.length + m.view().tossed.length, 0);
 });
 test('nothing happens to anyone who got up out of its way', () => {
   const { go, me, body, wave } = at(164, 215), y = 10.5;
@@ -112,6 +126,15 @@ test('paint it covers is washed off, and sentries it catches break', () => {
   m.sentries.push({ id: 77, by: 1, x: 150, y: lieAt(m.world, 150, 232), z: 232, yaw: 0, aim: 0, pitch: 0, cool: 0, hp: G.SENTRY_HP } as never);
   wave.send(NORTH, 1); go(60);
   assert.deepEqual((m as unknown as { paint: K.Paint[] }).paint.map(p => p.b), [9002]); assert.equal(m.sentries.length, 0);
+});
+test('it carries off whatever else is set down where it is rough, and leaves what is out of its reach', () => {
+  const { m, go, wave, body, me } = at(164, 215), stands = (z: number, y = lieAt(m.world, body.x, z)) => {
+    Object.assign(body, { z, y, ground: true }); go(0.8, { b: K.holding(G.THING) });
+    pocket(me, 'duck', 1); go(TICK, { b: K.holding(G.THING) | K.USE, pitch: -1.4 }); go(1.5);
+  };
+  stands(235); stands(215, 10.5); assert.equal(m.view().props.length, PROP * 2);
+  wave.send(NORTH, 1); go(30); assert.equal(m.view().props.length, PROP * 2, 'not before it is there');
+  go(14); assert.equal(m.view().props.length, PROP); assert.ok(m.view().props[5] > 9);
 });
 test('robots on the shore make for higher ground in time, most of them', { timeout: 60_000 }, () => {
   const { m, go, wave } = setup({ fill: 3 }), robots = () => m.players.filter(p => p.alive && p.id !== 1);

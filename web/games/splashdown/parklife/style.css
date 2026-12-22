@@ -1,5 +1,5 @@
-/* Through a viewfinder: two round eyepieces that run into each other, and a shutter that drops when the coin runs out. */
-.park-lens{position:absolute;inset:0;z-index:1;pointer-events:none;container-type:size;overflow:hidden;opacity:0;transition:opacity .12s}
+/* Through a viewfinder: two round eyepieces that run into each other, and a shutter that drops when the coin runs out. It comes right after the field, so all that is said lies over it. */
+.park-lens{position:absolute;inset:0;z-index:0;pointer-events:none;container-type:size;overflow:hidden;opacity:0;transition:opacity .12s}
 .park-lens::before{content:'';position:absolute;inset:0;--r:46cqh;--o:27cqh;background:#0c0f16;--w:#0000 calc(var(--r) - 1.2cqh),#000 var(--r);mask:radial-gradient(circle at calc(50% - var(--o)) 50%,var(--w)) intersect,radial-gradient(circle at calc(50% + var(--o)) 50%,var(--w))}
 .park-lens::after{content:'';position:absolute;inset:0;background:#0c0f16;transition:translate .16s ease-in}
 .park-lens.open{opacity:1}

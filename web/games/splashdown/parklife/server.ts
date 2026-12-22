@@ -114,10 +114,10 @@ export const parklife = (h: Host): Part => {
       if (l > 4 && l < S.FAR && (x * dx + u * dy + z * dz) / l > Math.cos(S.SPOTTED) && sees(h.world, b.x, y, b.z, o.body.x, o.body.y + 1.1, o.body.z)) mark(p, o);
     }
   }
-  /** Whoever is about under a kite, out in the open. */
+  /** Whoever is about under a kite, and can be seen from it. */
   function watch(p: Player) {
-    const b = p.body;
-    for (const o of h.players) if (foe(p, o) && !jumper(o).aboard && Math.hypot(o.body.x - b.x, o.body.z - b.z) < S.KITE.sees && sees(h.world, b.x, b.y + S.KITE.up, b.z, o.body.x, o.body.y + 1.6, o.body.z)) mark(p, o);
+    const b = p.body, x = b.x + S.WIND.x * S.KITE.back, z = b.z + S.WIND.z * S.KITE.back;
+    for (const o of h.players) if (foe(p, o) && !jumper(o).aboard && Math.hypot(o.body.x - b.x, o.body.z - b.z) < S.KITE.sees && sees(h.world, x, b.y + S.KITE.up, z, o.body.x, o.body.y + 1.6, o.body.z)) mark(p, o);
   }
   const press = (p: Player): boolean => {
     const u = using.get(p.id);

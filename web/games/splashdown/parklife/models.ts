@@ -33,11 +33,11 @@ export function rod(r: Rig, c: string, bend: number, tip: { x: number; y: number
 export function bobber(r: Rig, k = 1) {
   r.push().scale(k).box(0.2, 0.09, 0.2, WHITE, 0, -0.03, 0).box(0.15, 0.16, 0.15, WHITE, 0, -0.03, 0).box(0.2, 0.09, 0.2, RED, 0, 0.05, 0).box(0.15, 0.15, 0.15, RED, 0, 0.06, 0).box(0.045, 0.2, 0.045, yellow, 0, 0.2, 0).box(0.07, 0.05, 0.07, ink, 0, 0.3, 0).pop();
 }
-/** From the tip of a rod to a float, hanging slack by `slack` metres. The rig is left at the origin of the field. */
-export function line(r: Rig, a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, slack: number) {
+/** From the tip of a rod to a float, hanging slack by `slack` metres, and `far` metres thick at that end, so that a long one can still be seen there. The rig is left at the origin of the field. */
+export function line(r: Rig, a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, slack: number, far = 0.014) {
   r.reset();
   const n = 7; let x = a.x, y = a.y, z = a.z;
-  for (let i = 1; i <= n; i++) { const t = i / n, X = a.x + (b.x - a.x) * t, Y = a.y + (b.y - a.y) * t - slack * 4 * t * (1 - t), Z = a.z + (b.z - a.z) * t; r.limb(x, y, z, X, Y, Z, 0.014, WHITE); x = X; y = Y; z = Z; }
+  for (let i = 1; i <= n; i++) { const t = i / n, X = a.x + (b.x - a.x) * t, Y = a.y + (b.y - a.y) * t - slack * 4 * t * (1 - t), Z = a.z + (b.z - a.z) * t; r.limb(x, y, z, X, Y, Z, 0.014 + (far - 0.014) * t, WHITE); x = X; y = Y; z = Z; }
 }
 /** What is by a rod: a forked stick to rest it in, a creel, a bucket and a tin of bait. `free` has the rod in it. */
 export function pitch(r: Rig, n: number, free: boolean, tip: { x: number; y: number; z: number }) {
@@ -145,7 +145,8 @@ export function spring(r: Rig, n: number, t: number) {
 }
 /** What comes off it. */
 export function steam(r: Rig, n: number, t: number) {
-  for (let i = 0; i < 18; i++) { const u = (t * 0.16 + i / 18 + chance(n)) % 1, a = i * 2.4 + n, d = 0.3 + chance(i * 5 + n) * 1.2, k = (0.1 + u * 0.24) * Math.sin(u * Math.PI); r.push().move(Math.cos(a) * d + u * 0.5, 0.45 + u * 2.6, Math.sin(a) * d).ry(i + t * 0.3).rx(i * 0.7).box(k, k * 0.8, k, i & 1 ? '#f4fafc' : '#e4eff4').pop(); }
+  // Thin white wisps, widest low down over the water and gone to nothing at the top. Anything thicker looks like flying stones.
+  for (let i = 0; i < 26; i++) { const u = (t * 0.13 + i / 26 + chance(n)) % 1, a = i * 2.4 + n, d = 0.2 + chance(i * 5 + n) * 1.3, k = Math.min(1, u * 7) * (1 - u); r.push().move(Math.cos(a) * d * (1 - u * 0.4) + Math.sin(t * 0.9 + i) * 0.12 * u + u * 0.5, 0.42 + u * 2.2, Math.sin(a) * d * (1 - u * 0.4)).ry(i * 1.9 + t * 0.4).box(0.2 * k, 0.05 * k + 0.012, 0.07 * k, '#ffffff').box(0.09 * k, 0.13 * k, 0.05 * k, '#f2fbff', 0.05 * k, 0.04, 0).pop(); }
 }
 
 // ---- Lemonade
@@ -194,11 +195,11 @@ export function kite(r: Rig, n: number, t: number, wind: number) {
 }
 /** Two grips with the string wound on between them. */
 export const reel = (r: Rig, turn: number) => { r.box(0.5, 0.045, 0.045, WOOD).push().rx(turn); r.box(0.2, 0.13, 0.13, WHITE).push().rx(Q).box(0.2, 0.13, 0.13, '#ffe0a0').pop(); for (const s of [-1, 1]) r.box(0.03, 0.2, 0.2, RED, s * 0.12, 0, 0); r.pop(); };
-/** Where one is kept: a post in the ground with a wind sock, and the kite leaning on it if nobody is flying it. */
-export function mast(r: Rig, n: number, t: number, free: boolean) {
+/** Where one is kept: a post in the ground with a wind sock, which hangs toward `wind`, and the kite leaning on it if nobody is flying it. */
+export function mast(r: Rig, n: number, t: number, free: boolean, wind = 0.7) {
   const [a, b] = KITES[n % KITES.length];
   r.push().move(0.75, 0, -0.45); round(r, 0.4, 0.09, STONE2, 0); r.up(0.09, 3, 0.09, WHITE); for (let i = 0; i < 4; i++) r.up(0.094, 0.34, 0.094, RED, 0, 0.3 + i * 0.72, 0); r.up(0.15, 0.12, 0.15, yellow, 0, 3, 0);
-  r.push().move(0, 2.86, 0).ry(0.7 + Math.sin(t * 0.8) * 0.25); for (let i = 0; i < 6; i++) { const k = 0.34 - i * 0.035; r.rx(-0.05 + Math.sin(t * 4 - i * 0.7) * 0.07).box(k, k, 0.24, i & 1 ? WHITE : '#ff7a2e', 0, 0, 0.18).move(0, 0, 0.23); } r.pop();
+  r.push().move(0, 2.86, 0).ry(wind + Math.sin(t * 0.8) * 0.25); for (let i = 0; i < 6; i++) { const k = 0.34 - i * 0.035; r.rx(-0.05 + Math.sin(t * 4 - i * 0.7) * 0.07).box(k, k, 0.24, i & 1 ? WHITE : '#ff7a2e', 0, 0, 0.18).move(0, 0, 0.23); } r.pop();
   if (free) { r.push().move(-0.02, 1.12, 0.34).rx(0.2).rz(0.12).scale(0.78); kite(r, n, 0, 0); r.pop().push().move(-0.5, 0.08, 0.5).ry(0.6); reel(r, 0.4); r.pop(); }
   else r.up(0.3, 0.02, 0.3, a, 0, 0.09, 0).up(0.1, 0.03, 0.1, b, 0, 0.1, 0);
   r.pop();

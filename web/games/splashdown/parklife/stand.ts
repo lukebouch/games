@@ -46,7 +46,9 @@ export const CUPS = 6;
 
 /** How far to either side of the way it stands a viewfinder turns, and how far down and up, in radians, how many times nearer it brings things, how far off it is any use, in metres, and how near the middle of it someone has to be to be spotted. */
 export const TURN = { wide: 1.35, low: -0.62, high: 0.4 }, NEARER = 5, FAR = 280, SPOTTED = 0.13;
-/** How high a kite flies, how far downwind of whoever has hold of it, and how far round it people can be seen from it, in metres. */
-export const KITE = { up: 30, back: 14, sees: 55, rise: 3.5 };
+/** How high a kite flies, how far downwind of whoever has hold of it, and how far round them people can be seen from it, in metres, with how many seconds it takes to get up there. Low enough to be in sight without looking up. */
+export const KITE = { up: 22, back: 26, sees: 55, rise: 3.5 };
+/** Which way the wind blows, as east and south. */
+export const WIND = { x: 0.92, z: -0.39 };
 /** Seconds that someone spotted stays on the map. */
 export const MARKED = 8;

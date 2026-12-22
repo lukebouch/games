@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { island } from '../../games/splashdown/island.ts';
 import { CLEARINGS, LOOT, PLACES } from '../../games/splashdown/places.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { cast, groundAt, lieAt } from '../../games/paintball/world.ts';
+import { cast, groundAt, lieAt, sees } from '../../games/paintball/world.ts';
 import { castable, floats, level, lookout, type Water } from '../../games/splashdown/parklife/ground.ts';
 
 const w = island(), nav = buildNav(w), size = nav.x.length;
@@ -46,23 +46,27 @@ for (const p of floors) for (let i = 0; i < 16; i++) {
     const at = { ...p, yaw, out }, f = floats(w, at);
     if (!f || !castable(w, at) || !free(p, 2)) continue;
     const pier = p.y - groundAt(w, p.x, p.z) > 0.4;
-    (rods[f.water] ??= []).push({ at: { ...at, water: f.water }, k: (pier ? 6 : 0) + out * 0.3 + Math.min(3, f.deep) - Math.abs(p.y - f.y - 1) + (bare(p, 0.8) ? 1 : -4) + Math.sin(p.x * 12.9 + p.z * 78.2) * 0.5 });
+    // Room behind them for the camera, to either side as well.
+    const cramped = [0, 0.45, -0.45, 0.9, -0.9].filter(a => cast(w, p.x, p.y + 1.7, p.z, Math.sin(yaw + a) * 0.99, 0.1, Math.cos(yaw + a) * 0.99, 5)).length;
+    (rods[f.water] ??= []).push({ at: { ...at, water: f.water }, k: (pier ? 6 : 0) + out * 0.3 + Math.min(3, f.deep) - Math.abs(p.y - f.y - 1) + (bare(p, 0.8) ? 1 : -4) - cramped * 2 + Math.sin(p.x * 12.9 + p.z * 78.2) * 0.5 });
     break;
   }
 }
 const RODS = keep(Object.entries(rods).flatMap(([water, l]) => choose(l, NEAR[water as Water], MANY[water as Water])));
 
-// ---- Viewfinders: wherever there is most to see, high up, to the front and either side.
-const views: { at: At; k: number }[] = [];
+// ---- Viewfinders: right at an edge, high up, wherever the most land that people walk on is in sight to the front and either side. Open sea is no use to anyone.
+const views: { at: At; k: number }[] = [], AROUND = 16, STEP = Math.PI * 2 / AROUND;
 for (const p of floors) {
-  if (Math.round(p.x) % 2 || Math.round(p.z) % 2 || p.y < 3 || !bare(p, 0.7) || !free(p, 1.6) || taken.some(q => off(p, q) < 5)) continue;
-  const far = Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, h = cast(w, p.x, p.y + 1.6, p.z, -Math.sin(a) * 0.995, -0.09, -Math.cos(a) * 0.995, 200); return h ? h.dist : 200; });
-  for (let i = 0; i < 24; i++) {
-    let k = 0; for (let j = -5; j <= 5; j++) k += Math.min(150, far[(i + j + 24) % 24]);
-    // Right at the edge, so that nobody stands in front of it.
-    const a = i * Math.PI / 12, drop = p.y - groundAt(w, p.x - Math.sin(a) * 2.5, p.z - Math.cos(a) * 2.5);
-    const at = { ...p, x: round(p.x), z: round(p.z), yaw: round(a, 1000) };
-    if (lookout(w, at)) views.push({ at, k: k + Math.min(6, drop) * 25 + Math.min(40, p.y) * 4 });
+  if (Math.round(p.x) % 2 || Math.round(p.z) % 2 || p.y < 5 || !bare(p, 0.7) || !free(p, 1.6) || taken.some(q => off(p, q) < 5)) continue;
+  const ways = Array.from({ length: AROUND }, (_, i) => i).filter(i => p.y - groundAt(w, p.x - Math.sin(i * STEP) * 2.5, p.z - Math.cos(i * STEP) * 2.5) > 1.5 && lookout(w, { ...p, yaw: i * STEP }));
+  if (!ways.length) continue;
+  const land = Array.from({ length: AROUND }, (_, i) => { let n = 0; for (let d = 30; d <= 240; d += 14) { const x = p.x - Math.sin(i * STEP) * d, z = p.z - Math.cos(i * STEP) * d; if (Math.abs(x) > w.w / 2 - 4 || Math.abs(z) > w.d / 2 - 4) break; const q = nodeAt(nav, x, lieAt(w, x, z), z, 1.5); if (q >= 0 && there[q] && !nav.wet[q] && sees(w, p.x, p.y + 1.6, p.z, x, nav.y[q] + 1.2, z)) n++; } return n; });
+  for (const i of ways) {
+    const a = i * STEP;
+    // Nothing to find lies right in front of it.
+    if (LOOT.some(([x, y, z]) => { const d = Math.hypot(x - p.x, z - p.z); return d < 9 && Math.abs(y - p.y) < 3 && (-(x - p.x) * Math.sin(a) - (z - p.z) * Math.cos(a)) / d > 0.6; })) continue;
+    let k = 0; for (let j = -3; j <= 3; j++) k += land[(i + j + AROUND) % AROUND];
+    views.push({ at: { ...p, x: round(p.x), z: round(p.z), yaw: round(a, 1000) }, k: k + Math.min(40, p.y) * 0.15 });
   }
 }
 const VIEWERS = keep(choose(views, 62, 14));
@@ -110,5 +114,6 @@ export const KITES: readonly Row[] = [
 ${lines(KITES)}
 ];
 `);
+console.log(VIEWERS.map(v => [v.x, v.y, v.z, Math.round(views.find(q => q.at === v)!.k)].join()).join('  '));
 console.log({ floors: floors.length, rods: RODS.length, viewers: VIEWERS.length, fires: FIRES.length, springs: SPRINGS.length, stalls: STALLS.length, kites: KITES.length });
 for (const [k, l] of Object.entries(rods)) console.log(k, l.length);

@@ -29,6 +29,10 @@ const LIT = [0.8, 0.8, 0.8, 0] as const, HEARD = 26;
 const smooth = (u: number) => { const k = clamp(u, 0, 1); return k * k * (3 - 2 * k); };
 /** How far they sink to sit, in metres: on a log, and on the bottom of a pool. */
 const SAT = 0.36, SUNK = 0.58;
+/** How far over their eyes the camera is, and how far back, in metres: low enough that they stand clear of what is written under them, and lower still to look up at a catch or a kite. */
+const STANDS_BACK: Partial<Record<Doing, { up: number; back: number }>> = {
+  [S.WAIT]: { up: 0.2, back: 4.8 }, [S.HOLD]: { up: -0.4, back: 3.9 }, [S.LIGHT]: { up: 0, back: 4.6 }, [S.TOAST]: { up: -0.35, back: 4.6 }, [S.SOAK]: { up: -0.2, back: 4.6 }, [S.DRINK]: { up: -0.2, back: 4.4 }, [S.FLY]: { up: -0.8, back: 6 },
+};
 const HANDS: Partial<Record<Doing, NonNullable<Hang['hands']>>> = {
   [S.HOLD]: [[-0.27, 1.14, -0.12], [0.27, 1.14, -0.12]], [S.LOOK]: [[-0.32, 0.36, -0.42], [0.32, 0.36, -0.42]], [S.LIGHT]: [[-0.1, 0.02, -0.5], [0.12, 0.08, -0.48]],
   [S.TOAST]: [[-0.42, 0.12, -0.3], [0.2, 0.22, -0.44]], [S.SOAK]: [[-0.66, 0.4, 0.06], [0.66, 0.4, 0.06]], [S.DRINK]: [[-0.46, 0.02, -0.08], [0.1, 0.6, -0.36]], [S.FLY]: [[-0.24, 0.42, -0.42], [0.24, 0.42, -0.42]],
@@ -42,6 +46,9 @@ const toward = (s: Stand, p: Spot) => Math.atan2(p.x - s.x, p.z - s.z);
 export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splash, now }) => {
   let v: View | null = null, own: Own = { ack: 0 }, clock = 0, crackled = 0, bubbled = 0, ticked = 0, near = 0;
   const using = new Map<number, Use>(), where = new Map<number, { x: number; z: number }>(), lights = new Map<number, Float32Array>(), idleTip: Spot = { x: 0, y: 0, z: 0 };
+  /** How the camera stands while you are at something: how far it has turned you to face it, of how far it means to. */
+  const view = { yaw: 0, roll: 0, up: 0, back: 0 }, given = [{ ...view }, { ...view }];
+  let facing = 0, seen = false;
   let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number; /** Which of LOOT. */ i: number }[] = [], charted = 0;
   const stands = () => { const w = world(); return w ? S.standsOf(w) : []; }, mine = () => using.get(myId), since = (u: Use) => (clock - u.at) * TICK;
   // What is seen through a viewfinder, over the field and under everything that is said.
@@ -50,10 +57,16 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
   /** What the ends of a list of pairs say of one of them. */
   const of = (list: readonly number[], step: number, n: number) => { for (let i = 0; i < list.length; i += step) if (list[i] === n) return list[i + 1]; return undefined; };
   const lightAt = (n: number, s: Stand) => { let l = lights.get(n); if (!l) { l = new Float32Array(4); field.light(s.x, s.y + 1, s.z, l); lights.set(n, l); } return l; };
+  /** Which way you are turned to see it all, a little to one side so that you are not in the way yourself. */
+  function faces(s: Stand) {
+    const m = me();
+    return s.kind === 'kite' ? Math.atan2(-S.WIND.x, -S.WIND.z) + 0.12 : (m && (s.kind === 'fire' || s.kind === 'spring') ? toward(s, m) : s.yaw) + 0.42;
+  }
   /** Told of what someone has just begun. */
   function begun(u: Use, was: Doing | null, fresh: boolean) {
     const s = stands()[u.n], my = u.id === myId;
     if (!s) return;
+    if (my && was === null) { facing = turn(faces(s) - u.yaw); view.yaw = 0; seen = false; Object.assign(view, STANDS_BACK[u.what] ?? STANDS_BACK[S.WAIT]); }
     const y = s.y + 1.2;
     if (u.what === S.WAIT) { if (was === S.BITE) { if (my) { tell(N.away); say('It got away. Wait for it to dip again', false); } } else if (fresh) sound(N.cast, s.x, y, s.z, 0.7); }
     else if (u.what === S.BITE) { const f = s.float!; splash(f.x, f.y, f.z, 0.35); if (my) tell(N.dip); else sound(N.plop, f.x, f.y, f.z, 0.8); }
@@ -120,7 +133,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
   /** Where a kite flies, `t` seconds after it was let go. */
   function aloft(s: Stand, at: number, t: number) {
     const up = smooth(at / S.KITE.rise), calm = still(), sway = calm ? 0 : Math.sin(t * 0.7 + s.x) * 2.4;
-    return { x: s.x + (S.KITE.back * 0.92) * up + sway * 0.3, y: s.y + 1.6 + (S.KITE.up - 1.6) * up + (calm ? 0 : Math.sin(t * 1.1 + s.z) * 0.9), z: s.z - S.KITE.back * 0.4 * up + sway, up };
+    return { x: s.x + S.KITE.back * S.WIND.x * up + sway * 0.3, y: s.y + 1.6 + (S.KITE.up - 1.6) * up + (calm ? 0 : Math.sin(t * 1.1 + s.z) * 0.9), z: s.z + S.KITE.back * S.WIND.z * up + sway, up };
   }
   /** Whose is it, if anybody has it. */
   const by = (n: number) => { for (const u of using.values()) if (u.n === n) return u; return null; };
@@ -140,14 +153,14 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
       const lit = of(v!.lit, FIRE, n), burning = lit === undefined ? -1 : Math.max(0, (clock - lit) * TICK), left = 1 - burning / S.BURNS;
       if (far < RANGE.fire) { M.campfire(place(), n, burning, left, t); shade(2, 2); if (burning >= 0) { field.things.light = LIT; M.flames(place(), burning, left, t); } }
       if (burning >= 0 && field.inView(s.x + 6, s.y + 20, s.z, 26)) { field.things.light = lightAt(n, s); M.smoke(r.reset().move(s.x, s.y, s.z), burning, left, t); }
-    } else if (s.kind === 'spring') { shade(4.3, 4.3); M.spring(place(), n, t); field.things.light = lightAt(n, s); M.steam(r.reset().move(s.x, s.y, s.z), n, t); }
+    } else if (s.kind === 'spring') { shade(4.3, 4.3); M.spring(place(), n, t); field.things.light = LIT; M.steam(r.reset().move(s.x, s.y, s.z), n, t); }
     else if (s.kind === 'stall') { M.stall(place(), of(v!.jugs, JUG, n) ?? S.CUPS, S.CUPS, t); shade(2.4, 1.4, -0.75); }
     else {
-      if (far < RANGE.kite) { M.mast(place(), n, t, !u); shade(0.8, 0.8); }
+      if (far < RANGE.kite) { M.mast(place(), n, t, !u, Math.atan2(S.WIND.x, S.WIND.z) - s.yaw); shade(0.8, 0.8); }
       if (!u) return;
       const k = aloft(s, since(u), t);
-      if (u.tip.y && field.inView((k.x + s.x) / 2, k.y / 2 + s.y / 2, (k.z + s.z) / 2, 20)) M.line(r, u.tip, k, 2.2 * k.up);
-      if (field.inView(k.x, k.y - 1, k.z, 4)) M.kite(r.reset().move(k.x, k.y, k.z).ry(Math.atan2(k.x - s.x, k.z - s.z)).rx(-0.5).rz(still() ? 0 : Math.sin(t * 0.9 + n) * 0.22).scale(1.55), n, t, 1);
+      if (u.tip.y && field.inView((k.x + s.x) / 2, k.y / 2 + s.y / 2, (k.z + s.z) / 2, 20)) { const c = field.cam.position; M.line(r, u.tip, k, 2.2 * k.up, 0.014 + 0.0016 * Math.hypot(k.x - c.x, k.y - c.y, k.z - c.z)); }
+      if (field.inView(k.x, k.y - 1, k.z, 4)) M.kite(r.reset().move(k.x, k.y, k.z).ry(Math.atan2(k.x - s.x, k.z - s.z)).rx(-0.5).rz(still() ? 0 : Math.sin(t * 0.9 + n) * 0.22).scale(2), n, t, 1);
     }
   }
   return {
@@ -170,6 +183,10 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
       const all = stands(), c = field.cam.position, k = 1 - Math.exp(-dt * 16);
       for (const p of v?.players ?? []) { const u = using.get(p.id); if (u && p.p) { u.yaw = turn(u.yaw + turn(p.p[3] - u.yaw) * k); u.pitch += (p.p[4] - u.pitch) * k; } }
       const u = mine(), on = u?.what === S.LOOK && since(u) > 0.25;
+      if (u && seen) {
+        const ease = still() ? 1 : 1 - Math.exp(-dt * 4), to = STANDS_BACK[u.what] ?? STANDS_BACK[S.WAIT]!;
+        view.yaw += (facing - view.yaw) * ease; view.up += (to.up - view.up) * ease; view.back += (to.back - view.back) * ease;
+      }
       near += ((on ? 1 : 0) - near) * (still() ? 1 : 1 - Math.exp(-dt * 9));
       if (near < 0.01) near = 0;
       if (u?.what === S.LOOK && !mask.isConnected) field.canvas.after(mask);
@@ -198,10 +215,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
       if (u.what === S.REEL && !still()) { const w = t * 34; hands = [[-0.06 + Math.cos(w) * 0.06, 0.2 + Math.sin(w) * 0.06, -0.34], hands[1]]; }
       return { yaw, pitch: u.what === S.LIGHT ? -0.3 : u.what === S.FLY ? 0.06 : u.what === S.REEL ? 0.14 : 0, roll: 0, hands, ...(sits ? { sit: true } : {}) };
     },
-    air() {
-      const u = mine();
-      return !u || u.what === S.LOOK ? null : u.what === S.FLY ? { yaw: 0, roll: 0, up: 0.5, back: 5.6 } : u.what === S.SOAK || u.what === S.TOAST ? { yaw: 0, roll: 0, up: 0.75, back: 4.4 } : { yaw: 0, roll: 0, up: 0.55, back: 4.6 };
-    },
+    air() { const u = mine(); if (!u || u.what === S.LOOK) return null; seen = true; given.reverse(); return Object.assign(given[0], view); }, // Never the one it was given last, which it goes by to tell how far that has turned.
     lens() { const u = mine(), s = u && stands()[u.n]; return s && u.what === S.LOOK ? { near: 1 + (S.NEARER - 1) * near, yaw: s.yaw, ...S.TURN } : null; },
     wear(id, r) {
       const u = using.get(id), t = u ? since(u) : 0, calm = still(), light = field.things.light;
@@ -253,14 +267,12 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
     },
     finds(x, z) { for (const id of spied) { const p = where.get(id); if (p && Math.abs(p.x - x) < 0.02 && Math.abs(p.z - z) < 0.02) return true; } return false; },
     idle: () => !!mine(),
+    worn: () => [own.clean && 'Clean', own.steady && 'Steady aim', own.zip && 'Quick feet'].filter(s => typeof s === 'string'),
     meters() {
       const u = mine(), out: Meter[] = [], t = u ? since(u) : 0;
       if (u?.what === S.LOOK) { const n = 1 - t / (S.LOOKING * TICK); out.push({ label: 'Coin', n: clamp(n, 0, 1), c: '#ffcf3f', low: n < 0.2 }); }
       if (u?.what === S.TOAST) out.push({ label: 'Toasting', n: clamp(t / (S.TOASTING * TICK), 0, 1), c: '#ffb02e' });
       if (u?.what === S.SOAK) out.push({ label: 'Soaking', n: clamp(t / (S.SOAKING * TICK), 0, 1), c: '#4fd0c4' });
-      if (own.steady) out.push({ label: 'Steady aim', n: own.steady / S.STEADY, c: '#ffb02e' });
-      if (own.clean) out.push({ label: 'Clean', n: own.clean / S.CLEAN, c: '#8fe0ff' });
-      if (own.zip) out.push({ label: 'Quick feet', n: own.zip / S.ZIP, c: '#ffe14a' });
       return out;
     },
     pins: () => charts.filter(c => v?.loot[c.i]).map(({ x, z }): Pin => ({ x, z, c: '#ffc21a', kind: 'spot', name: 'Rare find' })),

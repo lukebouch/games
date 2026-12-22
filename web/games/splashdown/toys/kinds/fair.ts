@@ -78,7 +78,19 @@ export const POSTERS: readonly (readonly string[])[] = [
   sign('WET', 'PAINT'), sign('NICE', 'SHOT!', 'b'), sign('MIND', 'DUCKS', 'g'), sign('LOOK', 'UP!', 'p'),
   // A duck, and somebody very pleased with themselves.
   ['ssssssssssssssssssssssss', 'sssssssssyyyysssssssssss', 'ssssssssyyykyyssssssssss', 'ssssssssyyyyyooossssssss', 'ssssssssyyyyyoosssssssss', 'ysssssssyyyyssssssssssss', 'yyyyyyyyyyyyysssssssssss', 'syyyyddddyyyysssssssssss', 'bbyyyyyyyyyybbbbbbbbbbbb', 'bbbwwbbbbbbbbbbwwwbbbbbb'],
-  ['oooooooyyyyyyyyyyooooooo', 'ooooooyyyyyyyyyyyyoooooo', 'oooooyyykyyyyyykyyyooooo', 'oooooyyykyyyyyykyyyooooo', 'oooooyyyyyyyyyyyyyyooooo', 'oooooykyyyyyyyyyykyooooo', 'oooooykwwwwwwwwwwkyooooo', 'ooooooykwwwwwwwwkyoooooo', 'oooooooykkkkkkkkyooooooo', 'oooooooooyyyyyyooooooooo'],
+  ['oooooooyyyyyyyyyyooooooo', 'ooooooyyyyyyyyyyyyoooooo', 'oooooyyykyyyyyykyyyooooo', 'oooooyyykyyyyyykyyyooooo', 'oooooyyyyyyyyyyyyyyooooo', 'oooooykyyyyyyyyyykyooooo', 'oooooykwwwwwwwwwwkyooooo', 'ooooooykwwwwwwwwkyoooooo', 'oooooooykkkkkkkkyooooooo', 'oooooooooyyyyyyooooooooo'],  // The backs of them, which know something about the secrets (secrets.ts).
+  // Five lights over a door.
+  ['kkkkkkkkkkkkkkkkkkkkkkkk', 'kkkookkbbkkllkkyykkppkkk', 'kkkookkbbkkllkkyykkppkkk', 'kkkkkkkkkkkkkkkkkkkkkkkk', 'kkkkkkkttttttttttkkkkkkk', 'kkkkkkkttyyyyyyttkkkkkkk', 'kkkkkkkttyyyyyyttkkkkkkk', 'kkkkkkkttyyyyyyttkkkkkkk', 'kkkkkkkttyyyyyyttkkkkkkk', 'nnnnnnnnnnnnnnnnnnnnnnnn'],
+  // A bottle, a way to go and a cross.
+  ['cccccccccccccccccccccccc', 'cccccccccccccccrrcccrrcc', 'ccchhccccccccchcrrcrrccc', 'cccllcccchchcccccrrrcccc', 'ccllllhcccccccccrrcrrccc', 'ccllllcccccccccrrcccrrcc', 'ccllllcccccccccccccccccc', 'ccllllcccccccccccccccccc', 'ccllllcccccccccccccccccc', 'cccccccccccccccccccccccc'],
+  // A bird, and what it sings, in the colours of the tubes that play it.
+  ['ssssssssssssssssssssssss', 'ssssssssssssrrssssssssss', 'sssbbsssssssrrssyyssbbss', 'ssbkbbssssssssssyyssbbss', 'yybbbbbsssssssssssssssss', 'ssoobbbbbsssssllssssssss', 'ssoooobbbbbsssllssssssss', 'sssooobbbsssssssssssssss', 'hhhhhhhhhhhhhsssssssssss', 'ssssssssssssssssssssssss'],
+  // Something red on a door, and a red lamp over it.
+  ['llllllllllkkkkllllllllll', 'llllllllllkrrkllllllllll', 'llllllllllkkkkllllllllll', 'lllllllbbbbbbbbbblllllll', 'lllllllbccccccccblllllll', 'lllllllbccclccccblllllll', 'lllllllbccrrrrccblllllll', 'lllllllbccrrrrccblllllll', 'lllllllbccccccccblllllll', 'gggggggggggggggggggggggg'],
+  // Something round and dark on its way down a well.
+  ['ssssssssssskyyssssssssss', 'sssssssssskkkkssssssssss', 'ssssssssskkkkkksssssssss', 'ssssssssskkkkkksssssssss', 'sssssssssskkkkssssssssss', 'ssssssssssssssssssssssss', 'sssssttttttttttttttsssss', 'sssssttbbbbbbbbbbttsssss', 'sssssttttttttttttttsssss', 'gggggggggggggggggggggggg'],
+  // Three stone faces, and what they are all looking at.
+  ['oooooooooottttoooooooooo', 'oooooooooottttoooooooooo', 'ooooooooookttkoooooooooo', 'oottttoooottttoooottttoo', 'oottktoooottttooootkttoo', 'ootttttooooooooootttttoo', 'oottttooohhhhhhooottttoo', 'oottttooohyyyyhooottttoo', 'oottttooohhhhhhooottttoo', 'nnnnnnnnnnnnnnnnnnnnnnnn'],
 ];
 const PAPER: Record<string, string> = { '.': WHITE, r: RED, b: BLUE, g: '#3f8a45', p: PURPLE, s: '#8fd0f2', y: YELLOW, k: INK, o: ORANGE, d: '#e0a52c', w: '#ffffff', t: STONE, n: '#c9b27a', c: '#f4e2b0', l: GREEN, h: '#7a4a2e' };
 const DOT = 0.365, SLATS = 12;
@@ -92,7 +104,7 @@ export const billboard: Kind = {
   holds: [[0, 5.2, 0.15, 9, 4, 0.5]], rest: 2.4, size: 5, seen: 190, shade: 0, clean: true,
   look(r, s) {
     if (!s.n) return;
-    const k = POSTERS.length, of = (n: number) => n % 3 === 0 ? null : POSTERS[n % 3 === 1 ? s.is % 6 : 6 + (s.is + s.i) % Math.max(1, k - 6)] ?? POSTERS[s.is % 6], now = of(s.n), was = of(s.n - 1);
+    const of = (n: number) => n % 3 === 0 ? null : POSTERS[n % 3 === 1 ? s.is % 6 : 6 + s.i % 6], now = of(s.n), was = of(s.n - 1);
     for (let i = 0; i < SLATS; i++) {
       const a = spring(s.age, 1.4, 6, i * 0.11) * Math.PI, over = a > Math.PI / 2, p = over ? now : was;
       if (!p && (over ? a > 2.9 : a < 0.05)) continue;

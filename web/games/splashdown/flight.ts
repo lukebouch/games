@@ -2,7 +2,7 @@
 import { TICK } from '../../shared/protocol.ts';
 
 /** The way it goes: from `x0`, `z0` to `x1`, `z1` in metres, with its floor `y` up. */
-export type Flight = { x0: number; z0: number; x1: number; z1: number; y: number };
+export type Flight = { x0: number; z0: number; x1: number; z1: number; y: number; /** Which way the wind carries whoever jumps out, along the field's axes in metres a second, if there is enough to feel. */ wind?: readonly [x: number, z: number] };
 /** How fast it goes, in metres a second, and how high its floor is. */
 export const PACE = 34, HEIGHT = 230;
 /** The hold, in metres, along and across the way it goes, and up. Only its back opens, onto a ramp let down level with its floor, which reaches `RAMP` further. */

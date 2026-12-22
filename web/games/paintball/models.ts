@@ -1,5 +1,6 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, GUNS, RED, SENTRY, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, RED, SENTRY, RIFLE, THERMAL, THING, specOf, type Gun, type Item } from './rules.ts';
+import { isGun } from './physics.ts';
 import { HELD, gunModel, STEEL } from './guns.ts';
 import { C, GOLD } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
@@ -314,7 +315,7 @@ export function fighter(r: Rig, p: Pose) {
   r.pop();
 }
 
-export type Hold = { /** The left hand is busy elsewhere. */ one?: boolean; c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; /** Clothes of their own instead. */ wear?: Outfit | null; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
+export type Hold = { /** The left hand is busy elsewhere. */ one?: boolean; c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; /** Clothes of their own instead. */ wear?: Outfit | null; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** Draws what another game brings to throw or set down, while that is in hand. */ thing?: (r: Rig, c: string) => void; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
 export const handFov = (tall: boolean) => tall ? 74 : 62;
 
 function holdGun(r: Rig, h: Hold) {
@@ -342,17 +343,18 @@ export function hands(r: Rig, h: Hold) {
     r.pop();
     return;
   }
-  if (h.item === GRENADE || h.item === SENTRY) {
-    if (h.item === GRENADE) grenade(r.push().move(0, 0.08, -0.1).scale(1.7), c); else sentry(r.push().move(0, -0.1, -0.2).scale(0.4), c, 0, 0, 0);
+  if (h.item === GRENADE || h.item === SENTRY || h.item === THING) {
+    if (h.item === THING) h.thing?.(r.push().move(0, 0.02, -0.1), c);
+    else if (h.item === GRENADE) grenade(r.push().move(0, 0.08, -0.1).scale(1.7), c); else sentry(r.push().move(0, -0.1, -0.2).scale(0.4), c, 0, 0, 0);
     r.pop();
     r.box(0.2, 0.17, 0.2, a.glove, 0, -0.17, 0.02).box(0.21, 0.21, 0.8, a.fore, 0.08, -0.22, 0.5);
     r.pop();
     return;
   }
-  const gun = h.item < GRENADE ? h.item as Gun : RIFLE, g = HELD[gun];
+  const gun = isGun(h.item) ? h.item : RIFLE, g = HELD[gun];
   if (u < 0 && !h.one) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
-  gunModel(r, gun, h.gold ? GOLD : c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
+  gunModel(r, gun, h.gold ? GOLD : c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * specOf(gun).hopper)), h.kick);
   if (u >= 0) {
     // The left hand tips a pod of paint over the hopper.
     const tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);

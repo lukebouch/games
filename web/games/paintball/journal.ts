@@ -68,13 +68,13 @@ export class Journal {
   private get ended() { return this.lines.ended; }
   private write(k: string, o: object = {}) { this.lines.write(k, o); }
   private who(p: Player) { return { id: p.id, name: p.bot || this.m.seats.name(p.id), team: p.team, ...(p.bot && { robot: true }) }; }
-  private gun(p: Player) { return G.GUNS[p.weapon.gun].name; }
+  private gun(p: Player) { return G.specOf(p.weapon.gun).name; }
 
   /** Something the match told everyone. Paint on the world, balls that vanish and reloads are left out, and shots are only counted: there are too many. */
   event(e: K.GameEvent) {
     if (this.ended) return;
     switch (e.e) {
-      case 'shot': this.shots.set(e.by, (this.shots.get(e.by) ?? 0) + 1); this.balls.set(e.b, e.sentry ? 'sentry' : G.GUNS[e.gun].name); return;
+      case 'shot': this.shots.set(e.by, (this.shots.get(e.by) ?? 0) + 1); this.balls.set(e.b, e.sentry ? 'sentry' : G.specOf(e.gun).name); return;
       case 'gone': this.balls.delete(e.b); return;
       case 'back': { const p = this.m.find(e.on); this.born.set(e.on, this.m.ticks); return this.write('back', { id: e.on, at: vec(e.at), ...(p && { gun: this.gun(p) }) }); }
       case 'hit': {

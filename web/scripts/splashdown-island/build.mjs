@@ -2,7 +2,7 @@
 // Makes the whole island afresh and puts it in the game: the land and all that stands on it, the treasure, the loot, the show grounds, where supply drops land, and then its tests. Run it after changing the island, or any piece that stands on it.
 // About half a minute. With `draft` after it, it stops before the game's own files are written.
 import { spawn } from 'node:child_process';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const at = file => fileURLToPath(new URL(file, import.meta.url)), web = at('../../'), draft = file => at(`../../node_modules/.cache/splashdown/draft/${file}`);
@@ -19,6 +19,10 @@ try {
   await Promise.all([run('land-loot.mjs'), run('land-check.mjs', '--expose-gc')]);
   if (!process.argv.includes('draft')) {
     copyFileSync(draft('island.json'), at('../../games/splashdown/levels/island.json')); copyFileSync(draft('places.ts'), at('../../games/splashdown/places.ts'));
+    // The explorer's log calls the secrets what they are called here.
+    const log = at('../../games/splashdown/log/secrets.ts'), text = readFileSync(log, 'utf8'), secrets = JSON.parse(readFileSync(at('secrets.json'), 'utf8')), lines = [];
+    for (let i = 0; i < secrets.length; i += 5) lines.push(`  ${secrets.slice(i, i + 5).map(s => `{ n: ${s.n}, name: '${s.name.replaceAll("'", '’')}' }`).join(', ')},\n`);
+    writeFileSync(log, `${text.slice(0, text.indexOf('= [') + 3)}\n${lines.join('')}];\n`);
     // They read the island in the game, so they have to come after, and drops keep off the show grounds.
     await run('grounds.ts'); await run('clearings.ts');
     await run('games/splashdown/island.test.ts', '--test');

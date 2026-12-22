@@ -2,7 +2,7 @@
 // The colour it goes to is the sky's behind it, so it is never cut out of it, and it goes sooner by the water, so that everything stands in the mist at its feet.
 import { BufferAttribute, BufferGeometry, type Color, DoubleSide, type Material, Mesh, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
 import { HIGHLIGHTS } from '../exposure.ts';
-import { SEA, sea, seaKey } from '../sea.ts';
+import { SEA, sea } from '../sea.ts';
 import { GRADIENT, seen, water } from '../shading.ts';
 import type { Ripples } from '../water.ts';
 import { CLOUDS } from '../weather.ts';
@@ -12,12 +12,16 @@ import type { Far } from './sheet.ts';
 export const FAR_EYE = 11_000, FAR_SKY = 6.9;
 /** The sky behind whatever is `dir` from the eye, all but the sun itself (shading.ts `skyDome`). */
 const BEHIND = `${GRADIENT}
+uniform bool moon;
 vec3 behind(vec3 dir) {
   vec3 sky = gradient(dir, sun, airColour, skyTop, !day);
   float d = max(0., 1. - dot(dir, sun));
-  if (d < .6 && day) sky += vec3(1.07, .69, .23) * ((1. - smoothstep(0., .6, d)) / (1. + 42. * d));
+  if (d < .6 && day) sky += (moon ? vec3(.04, .08, .16) : vec3(1.07, .69, .23)) * ((1. - smoothstep(0., .6, d)) / (1. + 42. * d)) * (1. - .94 * smoothstep(0., .22, weather.x));
   return sky;
 }`;
+
+/** What the sky's colours go by, besides the air and the sky overhead. */
+const SKIES = { warm: seen.warm, dusk: seen.dusk, sunk: seen.sunk, weather: seen.weather, ridge: seen.ridge, moon: seen.moon };
 
 export function farShape(b: Far) {
   const g = new BufferGeometry(), n = b.pos.length / 12, idx = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6);
@@ -31,7 +35,7 @@ export function farShape(b: Far) {
 /** For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead, and `boxes` whether it is for those. */
 export function farMat(sky: Color, boxes = false) {
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
-  Object.assign(uniforms, { sun: seen.sun, day: seen.day, drift: seen.drift, airColour: seen.air, weatherMap: seen.weatherMap, skyTop: { value: sky }, clear: seen.clear }, sea.on ? sea.uniforms : {});
+  Object.assign(uniforms, { sun: seen.sun, day: seen.day, drift: seen.drift, airColour: seen.air, weatherMap: seen.weatherMap, skyTop: { value: sky }, clear: seen.clear, ...SKIES }, sea.on ? sea.uniforms : {});
   const m = new ShaderMaterial({
     lights: true, fog: true, uniforms, defines: sea.on ? { SEA: '' } : {},
     vertexShader: `#include <common>
@@ -67,7 +71,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * at;
 }`,
     fragmentShader: `#include <common>
-uniform vec3 airColour, skyTop, sun;
+uniform vec3 airColour, skyTop, sun, ridge;
 uniform float clear, fogNear, fogFar;
 uniform bool day;
 varying vec3 vCol, vFill, vBeam, vWorld;
@@ -94,7 +98,7 @@ void main() {
   vec3 toEye = cameraPosition - vWorld;
   float dist = length(toEye);
   vec3 dir = -toEye / max(.01, dist);
-  vec3 light = vFill + vBeam * cloudLight(vWorld, sun);
+  vec3 light = vFill * weather.z + vBeam * cloudLight(vWorld, sun) * weather.y;
   float side = 1. - step(.6, abs(vFace.y));
   // Along the face, and up it, in metres.
   vec2 uv = side > .5 ? vec2(dot(vWorld.xz, vec2(vFace.z, -vFace.x)), vWorld.y) : vWorld.xz;
@@ -116,7 +120,7 @@ void main() {
       vec2 lean = normalize(out_.xz + 1e-4), key = normalize(sun.xz);
       float turn = (n - .5) * 1.5, blaze = smoothstep(.988, .999, dot(mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * lean, key)) * step(.3, chance(q + 9.)) * vBeam.g;
       vec3 glass = mix(vec3(.055, .12, .2), vec3(.5, .72, .92), .2 + .4 * n) * (.35 + .75 * light.g);
-      if (!day) glass = mix(glass * .4, vec3(1., .72, .34), step(.55, chance(floor(p) + 5.)) * .9);
+      if (moon) glass = mix(glass * .4, vec3(1., .72, .34), step(.55, chance(floor(p) + 5.)) * .9);
       col = mix(col, glass, pane * .8) + vec3(2.6, 1.6, .5) * blaze;
       clearer = blaze * .72;
     }
@@ -139,7 +143,7 @@ void main() {
   float far_ = 1. - exp(-pow(dist / (clear * 1.6), 1.25)), foot = exp(-max(0., vWorld.y) / (16. + dist * .012));
   float sea = smoothstep(fogNear, fogFar, dist);
   vec3 sky = behind(dir);
-  vec3 blue = mix(vec3(.23, .47, .82), sky, .42 + .5 * far_);
+  vec3 blue = mix(ridge, sky, .42 + .5 * far_);
   float haze = max(far_, mix(far_, sea * .96, foot * .85)) * (1. - clearer);
   col = mix(col, day ? blue : airColour, haze);
   gl_FragColor = vec4(col, 1.);
@@ -150,19 +154,24 @@ void main() {
   return m;
 }
 
-/** The open sea as it is everywhere else (shading.ts `water`), but into the colour of the sky by the time it gets there. */
-export function farSea(time: { value: number }, ripples: Ripples, sky: Color): Material {
-  const m = water(time, ripples, sky, true), before = m.onBeforeCompile;
-  m.customProgramCacheKey = () => 'farWater' + seaKey();
-  if (sea.on) m.side = DoubleSide;
+/** Has open water go into the colour of the sky by the time it gets there. */
+export function intoSky(m: Material, sky: Color) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => `${key}-far`;
   m.userData.ultra = { ...m.userData.ultra, far: true };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
-    s.uniforms.skyTop = { value: sky }; s.uniforms.airColour = seen.air; s.uniforms.clear = seen.clear;
+    s.uniforms.skyTop = { value: sky }; s.uniforms.airColour = seen.air; s.uniforms.clear = seen.clear; Object.assign(s.uniforms, SKIES);
     s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 skyTop, airColour;\nuniform float clear;\n${BEHIND}\nvoid main() {`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 { vec3 off = vWater.xyz - cameraPosition; float d = length(off); gl_FragColor = mix(gl_FragColor, linearToOutputTexel(vec4(behind(off / d), 1.)), smoothstep(clear * .4, clear * 1.5, d) * step(vWater.y, cameraPosition.y)); }`);
   };
+  return m;
+}
+/** The open sea as it is everywhere else (shading.ts `water`), out to islands kilometres off. */
+export function farSea(time: { value: number }, ripples: Ripples, sky: Color): Material {
+  const m = intoSky(water(time, ripples, sky, true), sky);
+  if (sea.on) m.side = DoubleSide;
   return m;
 }
 /** The far scenery of a map as meshes, all of one material. */

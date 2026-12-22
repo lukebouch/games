@@ -1,10 +1,14 @@
 // The plane everyone comes in on, what lies about to be found, and the smock, out of boxes like the rest of Paintball.
-import { GUN_OF, isGold, type Kind } from './gear.ts';
+import { GUN_OF, isGold, isPocketed, type Kind } from './gear.ts';
 import { BENCH, FREIGHT, HOLD_H, HOLD_L, HOLD_W, RAMP } from './flight.ts';
 import { C, GOLD } from '../paintball/look.ts';
 import { STEEL, gunModel } from '../paintball/guns.ts';
 import { grenade, sentry } from '../paintball/models.ts';
-import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../paintball/rules.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER } from '../paintball/rules.ts';
+import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
+import { lying as thing } from './arms/things.ts';
+import './arms/models.ts';
+import { key } from './chests/model.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow } = C;
@@ -116,9 +120,9 @@ export function plane(r: Rig, t: number, down: number) {
 // ---- What lies about
 
 /** What marks each kind of loot from afar, on its pad and in its paint. */
-export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', pistol: '#8e97aa', goldRifle: GOLD, goldSniper: GOLD, goldMachine: GOLD, goldPistol: GOLD, paint: '#4fbf4a', grenades: TEAL, smock: yellow, sentry: '#ff5fa2', wings: '#f4ecd6', boots: '#a8502e', radar: '#20283a', scuba: '#1fa2c9', fins: '#ffb01f', jets: '#e2483d', hook: '#8a6cf0', key: GOLD };
+export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', pistol: '#8e97aa', goldRifle: GOLD, goldSniper: GOLD, goldMachine: GOLD, goldPistol: GOLD, paint: '#4fbf4a', grenades: TEAL, smock: yellow, sentry: '#ff5fa2', wings: '#f4ecd6', boots: '#a8502e', radar: '#20283a', scuba: '#1fa2c9', fins: '#ffb01f', jets: '#e2483d', hook: '#8a6cf0', key: GOLD, blunderbuss: '#c8862a', bouncer: '#ff5f4a', bubbles: '#5fd6c0', slingshot: '#e0a35e', smoke: '#9b6cf0', duck: '#ffc928', pad: '#f03f8f', tent: '#ff8a1f', sprinkler: '#2fa8e8', bush: '#3f9a3a' };
 /** How big each floats, so a rocket launcher doesn't dwarf a rifle, and how far back its middle is. */
-const FLOAT: Record<Gun, readonly [k: number, z: number]> = { [RIFLE]: [1.25, 0.1], [SNIPER]: [1.05, 0.36], [MACHINE]: [1.2, 0.19], [RPG]: [1.2, 0.2], [PISTOL]: [1.6, 0.15] };
+const FLOAT: Record<number, readonly [k: number, z: number]> = { [RIFLE]: [1.25, 0.1], [SNIPER]: [1.05, 0.36], [MACHINE]: [1.2, 0.19], [RPG]: [1.2, 0.2], [PISTOL]: [1.6, 0.15], [BLUNDERBUSS]: [1.35, 0.1], [BOUNCER]: [1.35, 0.2], [BUBBLES]: [1.7, 0.14], [SLINGSHOT]: [1.75, 0.12] };
 
 /** The front of the smock from the middle of its neck, looking along -z, `d` thick. */
 function apron(r: Rig, d: number) {
@@ -182,7 +186,9 @@ export function floating(r: Rig, kind: Kind, t: number) {
   } else if (kind === 'paint') tin(r.move(0, -0.3, 0).rz(0.12));
   else if (kind === 'wings') pack(r);
   else if (kind === 'boots') { for (const s of [-1, 1]) { r.push().move(s * 0.24, -0.35 + s * 0.05, 0); boot(r); r.pop(); } }
+  else if (kind === 'key') key(r.move(0, 0.05, 0), 0.95);
   else if (kind === 'radar') radar(r.move(0, -0.25, 0), t);
+  else if (kind === 'bush' || isPocketed(kind)) thing(r, kind, c, t);
   else {
     // Hung on a peg like washing.
     r.move(0, 0.42, 0).box(0.08, 0.16, 0.08, STEEL, 0, 0.12, 0).box(0.66, 0.07, 0.07, HIDE, 0, 0.04, 0);

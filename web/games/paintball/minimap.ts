@@ -9,7 +9,7 @@ export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'h
 /** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
 export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
 /** Elimination's ring, as it is now, and `next` the circle it closes to, if that is known. A name's `note` goes under it. */
-export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; next?: { x: number; z: number; r: number } | null; aim?: Aim; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
+export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; next?: { x: number; z: number; r: number } | null; aim?: Aim; /** Laid over the whole field, under all else. */ flood?: CanvasImageSource | null; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
 const UNDER: Pin['kind'][] = ['hill', 'stand', 'spot', 'crate', 'cross', 'flag'];
@@ -70,6 +70,7 @@ export class Minimap {
     g.save();
     if (look) { g.beginPath(); g.rect(...field); g.clip(); g.fillStyle = '#0a1f1b'; g.fill(); }
     g.drawImage(base, ox, oz, w.w * s, w.d * s);
+    if (f.flood) { g.globalAlpha = 0.72 + 0.28 * Math.sin(now / 260); g.drawImage(f.flood, ox, oz, w.w * s, w.d * s); g.globalAlpha = 1; }
     // Glyphs keep their size whatever the scale.
     const u = dpr * 1.5;
     const pins = [...f.pins].sort((a, b) => UNDER.indexOf(a.kind) - UNDER.indexOf(b.kind)), pin = (p: Pin) => {
@@ -123,9 +124,11 @@ export class Minimap {
     }
     if (f.names) {
       g.save(); g.font = `800 ${Math.round(12 * u)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * u; g.strokeStyle = INK; g.fillStyle = '#fff6e0';
-      for (const n of f.names) { g.strokeText(n.name, px(n.x), pz(n.z)); g.fillText(n.name, px(n.x), pz(n.z)); }
+      // Kept on the field, whatever is beside it.
+      const mid = (n: { x: number; name: string }) => { const half = g.measureText(n.name).width / 2 + 5 * u; return Math.max(ox + half, Math.min(ox + w.w * s - half, px(n.x))); }, at = f.names.map(mid);
+      f.names.forEach((n, i) => { g.strokeText(n.name, at[i], pz(n.z)); g.fillText(n.name, at[i], pz(n.z)); });
       g.font = `800 ${Math.round(9 * u)}px sans-serif`; g.lineWidth = 3 * u; g.fillStyle = '#ffcf3f';
-      for (const n of f.names) if (n.note) { g.strokeText(n.note, px(n.x), pz(n.z) + 12 * u); g.fillText(n.note, px(n.x), pz(n.z) + 12 * u); }
+      f.names.forEach((n, i) => { if (n.note) { g.strokeText(n.note, at[i], pz(n.z) + 12 * u); g.fillText(n.note, at[i], pz(n.z) + 12 * u); } });
       g.restore();
     }
     for (const p of pins) if (p.kind !== 'flag') pin(p);

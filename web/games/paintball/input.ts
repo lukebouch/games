@@ -2,7 +2,7 @@
 // Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that decides what
 // firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used where they fit.
 import { CROUCH, DROP, FIRE, GADGET, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, type Control } from './protocol.ts';
-import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, RPG, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, RPG, SNIPER, RIFLE, SENTRY, THERMAL, THING, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
 import { WheelKind } from './wheel.ts';
@@ -41,6 +41,8 @@ export class Input {
   gun: Gun = RIFLE;
   /** How many of each item there are. Guns never run out. */
   stock = [1, 1, 1, 1, 1, 0, 0, 0];
+  /** One place holds whatever they have to throw or set down, one kind of it at a time, in a game that says so. */
+  pocket = false;
   /** The guns they carry, by slot, in a game where they may carry several, and how many slots there are for them. Any of them can be drawn at any time. */
   bag: readonly Gun[] | null = null; slots = 1;
   /** When the wheel last changed guns, as a trackpad's scrolling comes in a stream. */
@@ -238,7 +240,8 @@ export class Input {
     // The first slot is the gun, and pressing it again is the next gun while there is a choice.
     if (this.bag) { for (let i = 0; i < this.slots; i++) if (this.tapped.has(`slot${i + 1}`) && i < this.bag.length) this.pick(this.bag[i]); }
     else if (this.tapped.has('slot1')) this.pick(this.changing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
-    for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i, this.slots)}`)) this.pick(i);
+    if (this.pocket) { if (this.tapped.has(`slot${this.slots + 1}`)) this.pick(this.pocketed ?? this.gun); }
+    else for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i, this.slots)}`)) this.pick(i);
     let sight = this.sighting || this.sighted;
     this.sighted = false;
     this.tapped.clear(); this.clicked = false;
@@ -317,7 +320,7 @@ export class Input {
   /** Selects something, if they have it. The sights come down. */
   pick(i: Item) { if (isGun(i) && !this.changing && !this.bag?.includes(i)) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
   /** The next thing they have, or of `among`, or the one before. */
-  private swap(by: 1 | -1 = 1, among: readonly Item[] = this.bag ? [...this.bag, GRENADE, SENTRY, THERMAL] : ITEMS.map((_, i) => i as Item)) {
+  private swap(by: 1 | -1 = 1, among: readonly Item[] = this.bag ? [...this.bag, GRENADE, SENTRY, THERMAL, THING] : ITEMS.map((_, i) => i as Item)) {
     const l = among.filter(i => this.has(i)), at = l.indexOf(this.item);
     if (l.length) this.pick(at < 0 ? this.gun : l[(at + by + l.length) % l.length]);
   }
@@ -330,7 +333,13 @@ export class Input {
     if (!bag.includes(this.gun)) this.own(on);
   }
   /** What they carry now. Back to the gun when the last of something is gone. */
-  carry(grenades: number, sentries: number) { this.stock[GRENADE] = grenades; this.stock[SENTRY] = sentries; if (!this.stock[this.item]) this.pick(this.gun); }
+  carry(grenades: number, sentries: number, things = 0) {
+    this.stock[GRENADE] = grenades; this.stock[SENTRY] = sentries; this.stock[THING] = things;
+    // Swapped for another kind, that is in hand in its place.
+    if (!isGun(this.item) && !this.stock[this.item]) this.pick(this.pocket && this.pocketed || this.gun);
+  }
+  /** Whatever is in their pocket. */
+  private get pocketed() { return [GRENADE, SENTRY, THING].find((i): i is typeof GRENADE | typeof SENTRY | typeof THING => this.stock[i] > 0); }
   lower() { this.zoomed = this.sighting = this.sighted = this.zoom = false; }
   private touchedDuck = false; private touchedDrop = false;
   get ducking() { return this.ducked; }

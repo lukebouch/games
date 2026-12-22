@@ -48,8 +48,8 @@ export type Day = {
   /** How many banks of cloud stand round the horizon, where there aren't 28. */
   banks?: number;
   look: Look;
-  /** What it turns to while they play, if it does, and over how many seconds. Whatever isn't said stays as it was. */
-  turns?: { weather: Weather; look: Partial<Look>; over: number };
+  /** What it turns to while they play, if it does, over how many seconds, and what Ranger Radio says of it as it starts. Whatever isn't said stays as it was. */
+  turns?: { weather: Weather; look: Partial<Look>; over: number; news: string };
 };
 
 const DAYS_: Day[] = [
@@ -63,13 +63,13 @@ const DAYS_: Day[] = [
     name: 'Sun and showers', season: 'spring', hour: 'day', weather: 'rain',
     sun: { from: 235, up: 31, c: '#ffe7b4', k: 4.4 }, sky: { up: '#a9c4ea', down: '#a8a88c', k: 1.8 }, sea: ['#1f6f94', '#5fcfc0'], banks: 34, windows: 0.2,
     look: { high: '#4f7fb8', air: '#c5d6de', warm: ['#ffe2a0', 0.2], dusk: ['#4c5f86', 0.62], ridge: '#5b7f9c', shade: '#5d6c88', cream: '#fff6e0', cover: 0.09, sun: 0.86, wind: 1.5, near: 80, far: 760, rain: 0.55, bow: 0.55 },
-    turns: { weather: 'clear', over: 45, look: { high: '#4a9ae6', air: '#d8ecf4', dusk: ['#7fa2dc', 0.4], cover: -0.02, sun: 1.05, wind: 1, rain: 0, bow: 0, near: 110, far: 1050, shade: '#90a6c8' } },
+    turns: { weather: 'clear', over: 45, news: 'The shower is moving off. You can all stop pretending to like it.', look: { high: '#4a9ae6', air: '#d8ecf4', dusk: ['#7fa2dc', 0.4], cover: -0.02, sun: 1.05, wind: 1, rain: 0, bow: 0, near: 110, far: 1050, shade: '#90a6c8' } },
   },
   {
     name: 'First light', season: 'spring', hour: 'dawn', weather: 'fog',
     sun: { from: 84, up: 11, c: '#ffad7e', k: 5.6 }, sky: { up: '#a9b8f0', down: '#b08a96', k: 1.75 }, sea: ['#3a6fa8', '#8fd0d4'], banks: 24, windows: 0.25,
     look: { high: '#5c86cf', air: '#ffd2bd', warm: ['#ff9a6a', 0.34], dusk: ['#9a8ade', 0.6], ridge: '#8c78b8', shade: '#8f7fb8', cream: '#ffc9ae', cover: -0.04, wind: 0.5, near: 90, far: 900, bank: [2.6, 0.03, 1.8] },
-    turns: { weather: 'clear', over: 80, look: { bank: [1, 0.004, 1.8], high: '#5a94dd', air: '#ffe2cc', near: 105, far: 1000 } },
+    turns: { weather: 'clear', over: 80, news: 'The mist is lifting. So that is where everybody was.', look: { bank: [1, 0.004, 1.8], high: '#5a94dd', air: '#ffe2cc', near: 105, far: 1000 } },
   },
   // ---- summer
   {
@@ -91,7 +91,7 @@ const DAYS_: Day[] = [
     name: 'Storm coming', season: 'summer', hour: 'day', weather: 'cloud',
     sun: { from: 118, up: 38, c: '#fff0cf', k: 3.9 }, sky: { up: '#b0cdf0', down: '#b0a490', k: 1.85 }, sea: ['#16688f', '#4cc7bd'], banks: 40, windows: 0.35,
     look: { high: '#4287cf', air: '#cfdfe6', dusk: ['#4c5e86', 0.5], shade: '#5a6884', cream: '#f4eee2', cover: 0.03, wind: 1.7, near: 105, far: 950 },
-    turns: { weather: 'storm', over: 40, look: { high: '#39465c', air: '#7e8e98', warm: ['#c8c4a0', 0.1], dusk: ['#3a465e', 0.5], ridge: '#4a5a6c', shade: '#333e54', cream: '#8d98a4', cover: 0.4, sun: 0.22, fill: 0.68, wind: 3, near: 45, far: 520, rain: 1, bolts: 0.8 } },
+    turns: { weather: 'storm', over: 40, news: 'There is a storm coming in over the island. Fresh paint will run. So should you.', look: { high: '#39465c', air: '#7e8e98', warm: ['#c8c4a0', 0.1], dusk: ['#3a465e', 0.5], ridge: '#4a5a6c', shade: '#333e54', cream: '#8d98a4', cover: 0.4, sun: 0.22, fill: 0.68, wind: 3, near: 45, far: 520, rain: 1, bolts: 0.8 } },
   },
   {
     name: 'Thunder at dusk', season: 'summer', hour: 'dusk', weather: 'storm',
@@ -113,7 +113,7 @@ const DAYS_: Day[] = [
     name: 'Sea fog', season: 'autumn', hour: 'day', weather: 'fog',
     sun: { from: 112, up: 27, c: '#ffedcf', k: 3.9 }, sky: { up: '#d3e0ec', down: '#c0a890', k: 2.05 }, sea: ['#4f8299', '#9cc9c8'], banks: 6,
     look: { high: '#86b2d8', air: '#e9edec', warm: ['#fff0cc', 0.2], dusk: ['#b4c6d8', 0.5], ridge: '#b0bcc8', cover: -0.2, wind: 0.6, near: 90, far: 900, bank: [13, 0.034, 4.5] },
-    turns: { weather: 'clear', over: 90, look: { bank: [3, 0.004, 3], high: '#4e97dc', air: '#dfeaf0', near: 110, far: 1050, dusk: ['#8fb0e0', 0.4], cover: 0 } },
+    turns: { weather: 'clear', over: 90, news: 'The fog is going back out to sea. If you were hiding in it, you no longer are.', look: { bank: [3, 0.004, 3], high: '#4e97dc', air: '#dfeaf0', near: 110, far: 1050, dusk: ['#8fb0e0', 0.4], cover: 0 } },
   },
   {
     name: 'Autumn rain', season: 'autumn', hour: 'day', weather: 'rain',
@@ -140,7 +140,7 @@ const DAYS_: Day[] = [
     name: 'Snowstorm', season: 'winter', hour: 'day', weather: 'snow', white: 1,
     sun: { from: 170, up: 32, c: '#eaf0f8', k: 1.5 }, sky: { up: '#c4d2e6', down: '#aab4c4', k: 1.75 }, sea: ['#38586e', '#7898a4'], banks: 40, windows: 0.9,
     look: { high: '#8797aa', air: '#c0ccd8', warm: ['#dce4ec', 0.04], dusk: ['#8a9ab0', 0.4], ridge: '#90a0b4', shade: '#8492a6', cream: '#ccd6e0', cover: 0.34, sun: 0.6, wind: 1.8, near: 55, far: 600, snow: 0.6 },
-    turns: { weather: 'snow', over: 30, look: { high: '#a2aebc', air: '#c4ced8', sun: 0.3, fill: 0.92, wind: 3.4, near: 8, far: 150, snow: 1 } },
+    turns: { weather: 'snow', over: 30, news: 'It is about to snow a good deal harder. If you can’t see anyone, they can’t see you either.', look: { high: '#a2aebc', air: '#c4ced8', sun: 0.3, fill: 0.92, wind: 3.4, near: 8, far: 150, snow: 1 } },
   },
   {
     name: 'Blue hour', season: 'winter', hour: 'dusk', weather: 'cloud', white: 1,

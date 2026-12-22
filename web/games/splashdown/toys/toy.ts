@@ -22,8 +22,8 @@ export type Where = {
   at?: readonly string[];
   /** How far out it needs flat, clear ground, in metres, and how tall it is. */
   room: number; tall: number;
-  /** Beside a road, out in the woods away from every place, afloat in the sea, or with its back against a wall. */
-  by?: 'road' | 'woods' | 'sea' | 'wall';
+  /** Beside a road, out in the woods away from every place, afloat in the sea, or with its back against a wall, or under a cliff as good as sheer for three quarters of how tall it is. */
+  by?: 'road' | 'woods' | 'sea' | 'wall' | 'cliff';
   /** Hangs from a branch or whatever else is overhead, this far over the ground. */
   hung?: number;
   /** On a piece that is already part of the island, and where on it: every one of them, or `n` if there are more. */
@@ -59,12 +59,17 @@ export type Works = {
   tell(t: Toy): void;
   /** Puts it somewhere else. */
   go(t: Toy, to: Spot, yaw: number): void;
+  /** Splats another part of it, as if they had hit that too. */
+  splat(by: Player, t: Toy, on: number): void;
   /** Shows them everyone on their map for that many seconds. */
   reveal(p: Player, seconds: number): void;
+  /** The same of one person alone. */
+  spot(p: Player, whom: Player, seconds: number): void;
   /** Someone has found out a secret, for the explorer's log. */
   learnt(p: Player, name: string): void;
-  /** Marks a place on their own map with a cross until it is dug up. */
-  cross(p: Player, at: Spot | null): void;
+  /** Marks a place on their own map with a cross, and takes it off everyone's once it has been dug up. */
+  cross(p: Player, at: Spot): void;
+  dug(at: Spot): void;
 };
 /** How a toy looks now. */
 export type Look = {
@@ -75,11 +80,14 @@ export type Look = {
   /** Seconds, for whatever is never still, and the match's own clock in seconds, for what must be where the server has it. */ readonly now: number; readonly clock: number;
   /** How far off it is being looked at from, in metres. */ readonly far: number;
   /** Where whoever `by` names is, from the toy's own feet and turned as it is, or null. */ who(id: number): Spot | null;
+  /** Where the first of another kind is, the same way. */ kin(name: string): Spot | null;
   /** What is drawn from now on shines, or doesn't. */ lit(on: boolean): Rig;
+  /** Draws light in the air, from the toy's feet: a box of it is brightest at its -z end and fades and narrows to nothing at the other. */ mist(): Rig;
 };
 /** What a toy can do in a browser besides being drawn. Places are from its feet, turned as it is. */
 export type Effects = {
   /** Plays a sound there. `carry` is how far off it can still be heard, in metres, and `by` whoever it goes about with, by id. */ play(s: Sound, loud?: number, carry?: number, by?: number): void;
+  /** The same from somewhere else than the toy itself. */ from(x: number, y: number, z: number, s: Sound, loud?: number, carry?: number): void;
   /** Throws out bits of a colour. */ burst(x: number, y: number, z: number, c: string, n: number, wide?: number, stain?: boolean): void;
   /** Water where it lands, on the ground or in the sea. */ wet(x: number, y: number, z: number, strength: number): void;
 };
@@ -98,6 +106,8 @@ export type Kind = {
   start?(t: Toy, w: Works): void;
   /** Six times a second. */
   turn?(t: Toy, w: Works): void;
+  /** In place of the usual one splat, when something goes off within reach of it: whether it answered. */
+  booms?(t: Toy, by: Player, at: readonly number[], reach: number, w: Works): boolean;
   /** What it may leave: with this chance, from this splat on, and only once. */
   gives?: { odds: number; from?: number; of: readonly Find[] };
   look(r: Rig, s: Look): void;
@@ -105,8 +115,12 @@ export type Kind = {
   hear?(s: Look, fx: Effects): void;
   /** Each frame, for as long as it takes, with how long that frame is: water running, bees. */
   runs?(s: Look, fx: Effects, dt: number): void;
-  /** How far round its middle it reaches, and how far off it can be seen, in metres. */
-  size?: number; seen?: number;
+  /** `runs` goes on whether or not anything has happened to it. */
+  always?: boolean;
+  /** What it does to the sky or over the land for that many seconds after a splat, drawn from wherever on the island someone is, and shining. */
+  sky?: { long: number; look(r: Rig, s: Look): void };
+  /** How far round its middle it reaches and how tall it is, and how far off it can be seen, in metres. */
+  size?: number; tall?: number; seen?: number;
   /** Paint doesn't stay on it. */
   clean?: boolean;
   /** How big its shadow is, or 0 for what hangs or floats. */
@@ -218,5 +232,5 @@ export type Told = {
   /** How each is, DONE numbers each: `n`, `t`, `by` and `on`. */
   toyed: number[];
 };
-/** `cross` is where their old map says to dig, `sweep` the tick until which everyone shows on their map, and `learnt` the secrets they have found out this match, by name, for the explorer's log. */
-export type ToldOwn = { cross?: [x: number, z: number]; sweep?: number; learnt?: string[] };
+/** `cross` is where their old map says to dig, `sweep` the tick until which everyone shows on their map, `spied` the ids of those who do besides, and `learnt` the secrets they have found out this match, by name, for the explorer's log. */
+export type ToldOwn = { cross?: [x: number, z: number]; sweep?: number; spied?: number[]; learnt?: string[] };

@@ -21,11 +21,10 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
   const all = only ?? placeAll(kinds, h.world, (level as { pieces: Placed[] }).pieces, h.rnd), field = new Field(), busy = all.filter(t => t.k.turn);
   field.set(all); furnish(h.world, field);
   let stand: number[] = [], done: number[] = [], due: { at: number; act: () => void }[] = [], met: { t: Toy; on: number } | null = null;
-  const sweeps = new Map<number, number>(), crosses = new Map<number, [number, number]>(), learnt = new Map<number, string[]>();
+  const sweeps = new Map<number, number>(), spied = new Map<number, Map<number, number>>(), crosses = new Map<number, [number, number]>(), learnt = new Map<number, string[]>();
   /** Lists are new whenever anything in them is, so that one already sent never changes. */
   const stood = () => { stand = all.flatMap(t => [kinds.indexOf(t.k), t.x, t.y, t.z, t.yaw, t.is]); };
   const tell = (t: Toy) => { settle(t); done = [...done]; done.splice(t.i * 4, 4, t.n, t.t, t.by, t.on); };
-  stood(); done = all.flatMap(t => [t.n, t.t, t.by, t.on]);
 
   /** Somewhere in front of it that a find can lie and be got to. */
   function before(t: Toy, i: number, of: number): readonly [number, number, number] {
@@ -37,8 +36,10 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
     const x = t.x + Math.sin(t.yaw) * far, z = t.z + Math.cos(t.yaw) * far;
     return [x, groundAt(w, x, z), z];
   }
+  /** Them and whoever is on their side. */
+  const side = (p: Player) => h.players.filter(q => q === p || h.teams && q.team === p.team);
   const works: Works = {
-    host: h, toys: all, tell,
+    host: h, toys: all, tell, splat: (by, t, on) => { splat(by, t, on); },
     pay(t, ...finds) { finds.forEach((f, i) => h.lay(f, before(t, i, finds.length))); },
     pick: of => of[Math.floor(h.rnd() * of.length)],
     later(seconds, act) { due.push({ at: h.ticks + Math.round(seconds / TICK), act }); },
@@ -48,12 +49,14 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
       return best;
     },
     go(t, to, yaw) { Object.assign(t, { x: r2(to.x), y: r2(to.y), z: r2(to.z), yaw: r2(yaw) }); tell(t); field.set(all); stood(); },
-    reveal(p, seconds) { for (const q of h.players) if (q === p || h.teams && q.team === p.team) sweeps.set(q.id, h.ticks + Math.round(seconds / TICK)); },
+    reveal(p, seconds) { for (const q of side(p)) sweeps.set(q.id, h.ticks + Math.round(seconds / TICK)); },
+    spot(p, whom, seconds) { for (const q of side(p)) { const l = spied.get(q.id) ?? new Map<number, number>(); l.set(whom.id, h.ticks + Math.round(seconds / TICK)); spied.set(q.id, l); } },
     learnt(p, name) { const l = learnt.get(p.id) ?? []; if (!l.includes(name)) learnt.set(p.id, [...l, name]); },
-    cross(p, at) { if (at) crosses.set(p.id, [r2(at.x), r2(at.z)]); else crosses.delete(p.id); },
+    cross(p, at) { for (const q of side(p)) crosses.set(q.id, [r2(at.x), r2(at.z)]); },
+    dug(at) { for (const [id, [x, z]] of crosses) if (x === r2(at.x) && z === r2(at.z)) crosses.delete(id); },
   };
-  for (const t of all) t.k.start?.(t, works);
-  for (const t of all) if (t.n || t.on) tell(t);
+  for (const t of all) { t.k.start?.(t, works); settle(t); }
+  stood(); done = all.flatMap(t => [t.n, t.t, t.by, t.on]);
 
   function splat(by: Player, t: Toy, on: number) {
     if (h.ticks < t.next) return;
@@ -75,6 +78,7 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
     boom(by, at, reach) {
       for (const t of all) {
         if (Math.abs(t.x - at[0]) > reach + 5 || Math.abs(t.z - at[2]) > reach + 5) continue;
+        if (t.k.booms) { if (t.k.booms(t, by, at, reach, works)) tell(t); continue; }
         let on = -1, near = reach;
         holdsOf(t, h.ticks * TICK).forEach((o, i) => { const p: Spot = out(t, o[0], o[1], o[2]), d = Math.max(0, Math.hypot(p.x - at[0], p.y - at[1], p.z - at[2]) - Math.min(o[3], o[4]) / 2); if (d < near && sees(h.world, at[0], at[1] + 0.3, at[2], p.x, p.y, p.z)) { near = d; on = i; } });
         if (on >= 0) splat(by, t, on);
@@ -84,11 +88,11 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
       if (due.length) { const now = due.filter(d => d.at <= h.ticks); if (now.length) { due = due.filter(d => d.at > h.ticks); for (const d of now) d.act(); } }
       if (h.ticks % 10 === 0) for (const t of busy) t.k.turn!(t, works);
     },
-    out(p) { sweeps.delete(p.id); crosses.delete(p.id); },
+    out(p) { sweeps.delete(p.id); spied.delete(p.id); crosses.delete(p.id); },
     view: () => ({ toys: stand, toyed: done }),
     own(id): ToldOwn {
-      const sweep = sweeps.get(id), cross = crosses.get(id), l = learnt.get(id);
-      return { ...(sweep && sweep > h.ticks ? { sweep } : {}), ...(cross ? { cross } : {}), ...(l ? { learnt: l } : {}) };
+      const sweep = sweeps.get(id), cross = crosses.get(id), l = learnt.get(id), seen = [...spied.get(id) ?? []].filter(([, until]) => until > h.ticks).map(([q]) => q);
+      return { ...(seen.length ? { spied: seen } : {}), ...(sweep && sweep > h.ticks ? { sweep } : {}), ...(cross ? { cross } : {}), ...(l ? { learnt: l } : {}) };
     },
   };
 }

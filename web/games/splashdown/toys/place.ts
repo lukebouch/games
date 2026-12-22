@@ -71,20 +71,33 @@ export function placeAll(kinds: readonly Kind[], w: World, pieces: readonly Plac
   /** Which way it came, or for one that hangs, how long its rope is. */
   const way = (q: Where) => q.ways ? Math.floor(rnd() * q.ways) : 0;
 
+  /** Spots all over a place with room to walk about, for what goes under cliffs, as little that is for finding lies there. */
+  const foot = (p: { x: number; z: number; r: number }) => {
+    const l: Spot[] = [];
+    for (let i = 0; i < 90; i++) {
+      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * p.r, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      if (!inside(w, x, z)) continue;
+      const s = { x, y: groundAt(w, x, z), z };
+      let ways = 0; for (let k = 0; k < 8; k++) if (walkable(w, s, x + Math.cos(k * Math.PI / 4) * 6, z + Math.sin(k * Math.PI / 4) * 6)) ways++;
+      if (ways >= 3 && waterAt(w, x, s.y + 0.02, z) === undefined) l.push(s);
+    }
+    return l;
+  };
   /** One attempt from somewhere people get to. */
   function attempt(k: Kind, q: Where, s: Spot): boolean {
     const a = rnd() * Math.PI * 2;
-    if (q.by === 'wall') {
-      // Straight at whatever is that way, and then flat against it.
+    if (q.by === 'wall' || q.by === 'cliff') {
+      // Straight at whatever is that way, and then flat against it. A cliff may be the ground itself, going up.
+      const cliff = q.by === 'cliff';
       const [dx, dz] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(rnd() * 4)], off = (rnd() - 0.5) * 8, ox = s.x + dz * off, oz = s.z + dx * off, y = groundAt(w, ox, oz);
       if (!inside(w, ox, oz) || !walkable(w, s, ox, oz)) return false;
       const hit = cast(w, ox, y + 1.2, oz, dx, 0, dz, 12);
-      if (!hit || hit.box < 0 || hit.dist < q.room + 1.4) return false;
-      const x = hit.x - dx * (q.room + 0.04), z = hit.z - dz * (q.room + 0.04), g = groundAt(w, x, z), side = q.room + 0.75;
+      if (!hit || hit.box < (cliff ? -1 : 0) || hit.dist < q.room + 1.4) return false;
+      const x = hit.x - dx * (q.room + 0.04), z = hit.z - dz * (q.room + 0.04), g = groundAt(w, x, z), side = q.room + (cliff ? 0.2 : 0.75);
       if (g !== y || waterAt(w, x, g, z) !== undefined || isRoad(w, x, z) || !free(x, z, q.room)) return false;
       // The wall goes on far enough either side, high and low, that this is no doorway or window.
-      for (const u of [-side, 0, side]) for (const v of [0.4, 1.2, Math.min(q.tall, 2.4)]) { const at = cast(w, x + dz * u, g + v, z + dx * u, dx, 0, dz, q.room + 0.2); if (!at || at.box < 0 || at.dist < q.room - 0.1) return false; }
-      for (const u of [-side, side]) if (groundAt(w, x + dz * u - dx * 0.8, z + dx * u - dz * 0.8) !== g) return false;
+      for (const u of [-side, 0, side]) for (const v of cliff ? [0.4, 1.5, q.tall * 0.4, q.tall * 0.75] : [0.4, 1.2, Math.min(q.tall, 2.4)]) { const at = cast(w, x + dz * u, g + v, z + dx * u, dx, 0, dz, q.room + (cliff ? 0.8 : 0.2)); if (!at || at.box < (cliff ? -1 : 0) || at.dist < q.room - 0.1) return false; }
+      for (const u of [-side, 0, side]) for (const v of cliff ? [0, 0.8, 2, 2.8] : [0.8]) if (groundAt(w, x + dz * u - dx * v, z + dx * u - dz * v) !== g) return false;
       const r = q.room - 0.02;
       if (overlaps(w, x - r, g + 0.05, z - r, x + r, g + q.tall, z + r)) return false;
       if (!fits(w, x - dx * (q.room + 0.6), g + 0.02, z - dz * (q.room + 0.6))) return false;
@@ -132,9 +145,9 @@ export function placeAll(kinds: readonly Kind[], w: World, pieces: readonly Plac
     const towns = shuffle(PLACES.filter(p => !q.at || q.at.includes(p.name)), rnd);
     for (let i = 0, n = between(q.n); i < n; i++) {
       if (q.by === 'sea') { for (let t = 0; t < 400 && !afloat(k, q); t++); continue; }
-      const p = towns[i % towns.length], near = q.by === 'woods' ? wild : q.at ? seeds.filter(s => Math.hypot(s.x - p.x, s.z - p.z) < p.r) : seeds;
-      // Verges are narrow and there is little snow, so both take more finding.
-      const tries = q.by === 'road' || q.ground ? 900 : 160; let done = false;
+      const p = towns[i % towns.length], near = q.by === 'woods' ? wild : q.by === 'cliff' ? foot(p) : q.at ? seeds.filter(s => Math.hypot(s.x - p.x, s.z - p.z) < p.r) : seeds;
+      // Verges are narrow and there is little snow and not much under a cliff, so those take more finding.
+      const tries = q.by === 'road' || q.by === 'cliff' || q.ground ? 900 : 160; let done = false;
       for (let t = 0; t < tries && !done && near.length; t++) done = attempt(k, q, near[Math.floor(rnd() * near.length)]);
       // No room there after all, so anywhere it belongs, or failing that anywhere at all.
       const others = q.at ? seeds.filter(s => towns.some(p => Math.hypot(s.x - p.x, s.z - p.z) < p.r + 12)) : seeds;

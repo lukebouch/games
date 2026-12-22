@@ -152,6 +152,8 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
     },
     moved(p) {
       const b = jumper(p);
+      // Two, as one is taken off before what is in their pocket is asked for.
+      if (b.tumble && b.tumble.t >= 0) p.busy = Math.max(p.busy, 2);
       if (on && b.tumble?.t === TORN) { const had = host.disarm(p); if (had) float(had.kind, had.n, b.x, b.y, b.z, Math.floor(on.tide.t / EVERY)); }
     },
     heed(p, to) {

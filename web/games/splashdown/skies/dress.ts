@@ -188,7 +188,7 @@ export function dress(w: World, day: Day): World {
     // Lanterns hang unlit in broad daylight. After dark rooms are bright enough, ceilings too, for their windows to show from the street.
     lamps: !dark ? w.lamps.filter(l => !l.night) : w.lamps.map(l => {
       const under = dark[Math.min(D - 1, Math.max(0, Math.floor(l.z + D / 2))) * W + Math.min(W - 1, Math.max(0, Math.floor(l.x + W / 2)))] > l.y + 0.2;
-      return under ? { ...l, y: l.y - 0.5, i: l.i * 3 } : { ...l, i: l.i * 1.45 };
+      return under ? { ...l, y: l.y - 0.5, i: l.i * 5.5 } : { ...l, i: l.i * 1.45 };
     }),
     sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)],
     palette: { ...w.palette, sky: day.look.high, fog: day.look.air, sun: c, hemiSky: day.sky.up, hemiGround: day.sky.down, azimuth: from, elevation: up, deep: day.sea[0], shallow: day.sea[1], disc: size ?? w.palette.disc },

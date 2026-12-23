@@ -95,6 +95,8 @@ export const OPENING_CHOICE = 5;
 export const GRACE = ticks(5);
 /** The same where everyone has one life, as being away too long is then out for good: as long as the room keeps their seat. */
 export const ONE_LIFE_GRACE = ticks(15);
+/** How much of that comes back for each tick they are here: all of it in a minute. Well under 1, so that coming and going still uses it up. */
+export const GRACE_BACK = 0.25;
 
 /** Seconds that browsers draw others behind the server's clock, and the least that paint is tested behind it. */
 export const BEHIND = 0.1;

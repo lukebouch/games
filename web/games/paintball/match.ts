@@ -383,6 +383,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (!p.alive) continue;
       // Gone too long: this life is over, though nobody splatted them.
       if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; if (this.ring || this.overtime || this.defending(p)) this.eliminate(p, 'away'); else p.back = G.ticks(G.RESPAWN); continue; }
+      if (this.ring && !p.away) p.grace = Math.min(G.ONE_LIFE_GRACE, p.grace + G.GRACE_BACK);
       if (this.ring && this.outside(p)) continue;
       if (p.body.waiting && !p.away && !isRobot(p.id) && atGate(this.world, p.body)) {
         const cars = this.world.coaster!, gate = cars[0];

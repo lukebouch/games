@@ -228,7 +228,9 @@ export class Eye {
       const through = hoop.yaw + (Math.cos(way - hoop.yaw) < 0 ? Math.PI : 0), a = through + angle(way - through) * tall;
       const at = (turn: number) => { const by = a + turn * (1 - tall * 0.6), s = Math.sin(by), q = Math.cos(by), x = hoop.x + s * r, z = hoop.z + q * r; return { x, z, y: Math.max(hoop.y + 8, tops(L.highest(x, z, -s, -q, 30, 6))), who: 0 }; };
       const stands = [0.45, -0.45, 0.75, -0.75, 0.1, 1.1, -1.1].map(at), sees = stands.filter(p => !L.blocked(p.x, p.y, p.z, 4) && open(p, hoop));
-      this.stand = sees.find(p => !d || open(p, d)) ?? sees[0] ?? stands[2];
+      // Best of all is where they are in the picture beside it, however much from the side they come.
+      const wide = Math.atan(Math.tan(22 * Math.PI / 180) * this.cam.aspect), both = (p: At) => !d || Math.abs(angle(Math.atan2(p.x - d.x, p.z - d.z) - Math.atan2(p.x - hoop.x, p.z - hoop.z))) < wide;
+      this.stand = sees.find(p => both(p) && (!d || open(p, d))) ?? sees.find(p => !d || open(p, d)) ?? sees[0] ?? stands[2];
     }
     const s = this.stand; c.seen = 0; c.x = s.x; c.y = s.y; c.z = s.z; c.fov = 44;
     this.aim(dt, d?.on ? { x: lerp(hoop.x, d.x, 0.3), y: lerp(hoop.y, d.y, 0.3), z: lerp(hoop.z, d.z, 0.3) } : hoop, fresh, 4);

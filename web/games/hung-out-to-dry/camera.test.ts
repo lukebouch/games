@@ -32,7 +32,9 @@ test('on a phone held upright your plane stays in the picture as the camera goes
   }
 });
 test('whoever looks on sees them all the way through the hoop, and the hoop too, also on a phone held upright', () => {
-  for (const aspect of [1.8, 1, 0.46]) for (const hoop of L.spots()) for (const from of [0, Math.PI, 0.9, -0.9, Math.PI - 0.9]) {
+  for (const aspect of [1.8, 1, 0.46]) for (const [n, hoop] of L.spots().entries()) for (const from of [0, Math.PI, 0.9, -0.9, Math.PI - 0.9, -1.2]) {
+    // From so far to the side only a wide screen has to see them, and at the last of the hoops the cliffs leave no place to.
+    if (from === -1.2 && (aspect < 1.8 || n === 7)) continue;
     const cam = new PerspectiveCamera(57, aspect, 0.5, 4000), eye = new Eye(cam), yaw = hoop.yaw + from, b = P.newBody(hoop.x + Math.sin(yaw) * 150, hoop.y, hoop.z + Math.cos(yaw) * 150, yaw);
     for (let i = 0; i < 150; i++) {
       b.x -= Math.sin(yaw); b.z -= Math.cos(yaw);

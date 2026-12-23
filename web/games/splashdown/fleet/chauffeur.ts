@@ -1,5 +1,5 @@
 // Robots at the wheel: one bound for somewhere far off takes a cart or a buggy that stands by its way, drives as near as it gets, and walks the rest.
-import { angle } from '../../../kit/math.ts';
+import { angle, mod } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import type { Step } from '../../paintball/inbox.ts';
 import type { Player } from '../../paintball/match.ts';
@@ -70,7 +70,7 @@ export function chauffeur(host: Host, count: () => number, beside: (id: number) 
       const go = (side: number, fwd: number): Step[] => [{ seq: 1, k: K.tidy({ ...K.IDLE, side, fwd, yaw: q.yaw, pitch: -0.05 }) }];
       const far = t ? off(q, t.to) : 0, fast = Math.hypot(q.vx, q.vz);
       if (t && far < t.best - 1.5) { t.best = far; t.at = host.ticks; }
-      const foe = host.ticks % 10 === p.id % 10 && host.players.some(o => o.alive && o !== p && !(host.teams && o.team === p.team) && off(o.body, q) < FOE && !jumper(o).aboard && !host.hid(p, { x: q.x, y: q.y + 1.6, z: q.z }, o) && sees(w, q.x, q.y + 1.6, q.z, o.body.x, o.body.y + 1.2, o.body.z));
+      const foe = host.ticks % 10 === mod(p.id, 10) && host.players.some(o => o.alive && o !== p && !(host.teams && o.team === p.team) && off(o.body, q) < FOE && !jumper(o).aboard && !host.hid(p, { x: q.x, y: q.y + 1.6, z: q.z }, o) && sees(w, q.x, q.y + 1.6, q.z, o.body.x, o.body.y + 1.2, o.body.z));
       if (!t || foe || b.tide || far < THERE || host.ticks > t.till || host.ticks - t.at > SLOW * 60) {
         // It stops first, unless there is somebody to see to.
         if (!foe && t && fast > 3) { t.till = Math.min(t.till, host.ticks); if (host.ticks - t.till < 90) return go(0, (-Math.sin(q.yaw) * q.vx - Math.cos(q.yaw) * q.vz) > 0 ? -1 : 1); }

@@ -1,0 +1,106 @@
+// What is seen over a real connection, frame by frame, without a browser: nothing that flies may shake, jump or be put right in a way anyone notices.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from './rules.ts';
+import * as P from './physics.ts';
+import { Aloft } from './aloft.ts';
+import { ground, PEGS, strung } from './land.ts';
+import { Trail } from './line.ts';
+import { hungOutToDry } from './match.ts';
+import { lagged, type Lag } from '../../kit/testing/lag.ts';
+import { testMatch } from '../../kit/testing/match.ts';
+
+const POOR: Lag = { delay: 0.08, jitter: 0.03, stall: { every: 1.7, seconds: 0.2 } }, TICK = 1 / 60;
+type Did = [string, number];
+/** Player 1 flies by `keys` over a connection like that, and `seen` is asked after every frame. */
+function fly(lag: Lag, seconds: number, keys: (t: number) => Partial<P.Control>, seen: (sky: Aloft, now: number) => void, players = 2, before: (t: ReturnType<typeof setup>) => void = () => {}) {
+  const t = setup(players), told: Did[] = []; let now = 0, going = false;
+  before(t);
+  const sky = new Aloft(1, { happened: e => told.push([e.e, sky.moment]), renamed() {}, gone() {} }), net = lagged(t, {
+    1: { view(v: G.View, o: G.Own) { going = v.phase === 'play'; sky.view(v, o, now); }, tick: () => (going ? sky.tick({ ...P.IDLE, ...keys(now) }) : null) },
+  }, lag);
+  net.run(seconds, () => { now = net.now; if (!sky.shown) return; sky.frame(now, TICK, 0.5, true); if (now > 1.5) seen(sky, now); });
+  return { t, sky, told };
+}
+function setup(players: number) { const t = testMatch(hungOutToDry, players, { robots: 0 }); t.until(m => m.phase.is('play')); t.m.seats.list.forEach((s, i) => { s.b = P.newBody(i * 60 - 60, 240, 480, 0); }); return t; }
+/** The most anything's speed changed from one frame to the next, in metres a frame. */
+function jolts() {
+  const was = new Map<string, number[][]>(); let worst = 0;
+  return { add(key: string, ...p: number[]) { const h = was.get(key) ?? []; was.set(key, h); h.push(p); if (h.length > 3) h.shift(); if (h.length === 3) worst = Math.max(worst, Math.hypot(...p.map((q, i) => q - 2 * h[1][i] + h[0][i]))); }, get worst() { return worst; } };
+}
+
+/** The match being flown in, to do things to. */
+let t0: ReturnType<typeof setup>;
+test('on a poor connection your own plane flies as it would on none, and laundry doesn’t tug at it', () => {
+  const j = jolts(), n = new Set<number>();
+  const { sky, t } = fly(POOR, 12, t => ({ x: Math.sin(t * 2.3) > 0 ? 1 : -0.5, y: Math.sin(t) * 0.3, boost: t % 4 > 3 }), (sky, now) => {
+    const d = sky.all.get(1)!; j.add('me', d.x, d.y, d.z); n.add(sky.ahead.me!.n);
+    // Something more on the line every second.
+    if (now % 1 < TICK) t0.m.seats.find(1)!.kinds.push(0);
+  }, 2, t => { t0 = t; });
+  assert.ok(n.size > 8); assert.ok(j.worst < 0.045, `${j.worst} m`);
+  assert.ok(Math.abs(sky.ahead.me!.yaw - t.m.seats.find(1)!.b.yaw) < 1);
+});
+test('the sea stops a dive all at once, but it isn’t drawn as a jump', () => {
+  const j = jolts(); let low = Infinity, nose = 0, was = 0;
+  fly(POOR, 5, () => ({ y: -1 }), sky => { const d = sky.all.get(1)!; j.add('me', d.x, d.y, d.z); low = Math.min(low, d.y); if (was) nose = Math.max(nose, Math.abs(d.pitch - was)); was = d.pitch; }, 2, t => { t.m.seats.find(1)!.b.y = 60; });
+  assert.ok(low < P.SKIM + 0.1 && low > 1, `down to ${low} m`); assert.ok(j.worst < 0.35, `${j.worst} m`); assert.ok(nose < 0.09, `${nose} in a frame`);
+});
+test('your own plane is gone as soon as it hits something, and the server says so too', () => {
+  let gone = 0, said = 0;
+  fly({ delay: 0.1 }, 8, () => ({}), (sky, now) => { if (!gone && !sky.all.get(1)!.on) gone = now; if (!said && !sky.ahead.me) said = now; }, 2, t => {
+    // On its way in from the sea, with a mountain before it.
+    for (let a = 0; a < 7; a += 0.05) if (ground(Math.sin(a) * 300, Math.cos(a) * 300) > 90) { Object.assign(t.m.seats.find(1)!.b, { x: Math.sin(a) * 520, y: 60, z: Math.cos(a) * 520, yaw: a }); break; }
+  });
+  assert.ok(gone && said, 'it hit something'); assert.ok(said - gone > 0.1 && said - gone < 0.4, `${said - gone} s`);
+});
+test('laundry is yours as you reach it, once, unless somebody else had it first', () => {
+  // Along the second washing line, where nothing is in the way, and somebody has the last piece of it just before the server has us there.
+  const { pegs } = strung()[1], [a, z] = [pegs[0], pegs[PEGS - 1]], l = Math.hypot(z.x - a.x, z.z - a.z), dx = (z.x - a.x) / l, dz = (z.z - a.z) / l; let most = 0, late = 0;
+  const { told, sky, t } = fly(POOR, 6, () => ({}), sky => {
+    const d = sky.all.get(1)!, n = sky.shown!.players[0].kinds.length; most = Math.max(most, n);
+    if (most < PEGS) late = Math.max(late, pegs.filter(g => (d.x - g.x) * dx + (d.z - g.z) * dz > -G.REACH + 1).length - n);
+    const { b } = t0.m.seats.find(1)!; if (Math.hypot(b.x - z.x, b.y - z.y, b.z - z.z) < G.REACH + 1.5) t0.m.pegs.find(p => p.peg.id === z.id)!.wait = 9;
+  }, 2, t => { t0 = t; Object.assign(t.m.seats.find(1)!.b, P.newBody(a.x - dx * 200, a.y, a.z - dz * 200, Math.atan2(-dx, -dz))); });
+  assert.equal(told.filter(([e]) => e === 'take').length, PEGS); assert.equal(most, PEGS);
+  assert.ok(late < 1, 'shown late'); assert.equal(sky.shown!.players[0].kinds, t.m.seats.find(1)!.kinds.join('')); assert.equal(sky.shown!.players[0].kinds.length, PEGS - 1);
+});
+test('someone else and all of their line go by without a jolt, however unevenly views come', () => {
+  const j = jolts(); let keys = 0;
+  fly({ delay: 0.05, jitter: 0.04, stall: { every: 3.1, seconds: 0.15 } }, 10, () => ({}), (sky, now) => {
+    const d = sky.all.get(2)!; j.add('plane', d.x, d.y, d.z);
+    for (let i = 0; i < 12; i++) j.add(`piece ${i}`, d.hang[3 + i * 3], d.hang[4 + i * 3], d.hang[5 + i * 3]);
+    t0.input(2, { seq: ++keys, ...P.IDLE, x: Math.sin(now * 1.7) > 0 ? 1 : -1 });
+  }, 2, t => { t0 = t; const s = t.m.seats.find(2)!; s.kinds = Array(12).fill(0); for (let z = 580; z >= 480; z--) s.trail.push(s.b.x, s.b.y, z, 90); });
+  assert.ok(j.worst < 0.07, `${j.worst} m`);
+});
+test('a line follows its plane through a barrel roll without shaking', () => {
+  const b = P.newBody(0, 200, 0, 0), t = new Trail(), j = jolts(); b.n = 20;
+  for (let i = 0; i < 300; i++) { P.step(b, { ...P.IDLE, x: 0.6, roll: i === 120 }, TICK); t.push(b.x, b.y, b.z, 90); const h = t.hang(b.x, b.y, b.z, 20, []); if (i > 110) for (let k = 0; k < 20; k++) j.add(`${k}`, h[3 + k * 3], h[4 + k * 3], h[5 + k * 3]); }
+  assert.ok(j.worst < 0.12, `${j.worst} m`);
+});
+test('what others do to each other is seen once they are seen to be there, and what falls starts from where it hung', () => {
+  let at = 0, most = -1, cut = false; const was = { n: 0, x: 0, y: 0, z: 0 };
+  const { told, sky } = fly({ delay: 0.05 }, 4, () => ({}), sky => {
+    const d = sky.all.get(3)!, s = t0.m.seats.find(3)!;
+    if (!cut && t0.time > 6) { cut = true; at = t0.m.time; (t0.m as any).cut(s, t0.m.seats.find(2)!, 4, [s.b.x, s.b.y, s.b.z], false); }
+    const n = (d.hang.length - 3) / 3;
+    if (was.n > n) for (const l of sky.loose) { const a = sky.fall(l); most = Math.max(most, Math.hypot(a.x - was.x, a.y - was.y, a.z - was.z)); }
+    if (n) Object.assign(was, { n, x: d.hang.at(-3)!, y: d.hang.at(-2)!, z: d.hang.at(-1)! });
+  }, 3, t => { t0 = t; t.m.seats.find(3)!.kinds = [0, 1, 2, 3, 0]; });
+  const [e] = told.filter(([e]) => e === 'cut');
+  assert.ok(e && e[1] >= at - TICK && e[1] < at + 0.1, `at ${e?.[1]}, and it was at ${at}`);
+  assert.equal(sky.shown!.players.find(p => p.id === 3)!.kinds.length, 4); assert.ok(was.n === 4 && most >= 0 && most < 0.5, `${most} m from where it hung`);
+});
+test('a new player takes over a plane where it was, line and all', () => {
+  const t = setup(3), sky = new Aloft(1, { happened() {}, renamed: (a, b) => names.push([a, b]), gone() {} }), names: number[][] = [], j = jolts(); let now = 0;
+  t.m.seats.find(3)!.kinds = [0, 1, 2, 3, 0, 1];
+  for (let i = 0; i < 240; i++) {
+    now += TICK; t.tick(); if (i === 180) { (t.m as any).ctx.settings.robots = 3; t.remove(3); }
+    if (i % 2) { const [s] = t.seen(1); sky.view(s.view, s.own, now); } else if (!sky.shown) continue;
+    sky.frame(now, TICK, 0.5, true);
+    const d = [...sky.all].find(([id]) => id !== 1 && id !== 2)?.[1];
+    if (i > 120) { j.add('plane', d!.x, d!.y, d!.z); j.add('last', ...d!.hang.slice(-3)); }
+  }
+  assert.equal(names.length, 1); assert.ok(j.worst < 0.07, `${j.worst} m`);
+});

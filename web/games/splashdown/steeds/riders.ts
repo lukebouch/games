@@ -1,5 +1,5 @@
 // Robots in the saddle: one bound for somewhere far off gets on an animal that stands by its way, rides as near as it gets, and walks the rest. It gets off to fight.
-import { angle } from '../../../kit/math.ts';
+import { angle, mod } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import type { Step } from '../../paintball/inbox.ts';
 import type { Player } from '../../paintball/match.ts';
@@ -80,7 +80,7 @@ export function riders(host: Host, land: () => Land, needs: (kind: Name) => Need
       if (!q || !isRobot(p.id)) return null;
       const far = t ? off(q, t.to) : 0;
       if (t && far < t.best - 1.5) { t.best = far; t.at = host.ticks; }
-      const foe = host.ticks % 10 === p.id % 10 && host.players.some(o => o.alive && o !== p && !(host.teams && o.team === p.team) && off(o.body, b) < FOE && !jumper(o).aboard && !host.hid(p, { x: b.x, y: b.y + 1.6, z: b.z }, o) && sees(w, b.x, b.y + 1.6, b.z, o.body.x, o.body.y + 1.2, o.body.z));
+      const foe = host.ticks % 10 === mod(p.id, 10) && host.players.some(o => o.alive && o !== p && !(host.teams && o.team === p.team) && off(o.body, b) < FOE && !jumper(o).aboard && !host.hid(p, { x: b.x, y: b.y + 1.6, z: b.z }, o) && sees(w, b.x, b.y + 1.6, b.z, o.body.x, o.body.y + 1.2, o.body.z));
       if (!t || foe || far < THERE || host.ticks > t.till || host.ticks - t.at > SLOW * 60) {
         // It pulls up first, unless there is somebody to see to.
         if (!foe && t && Math.hypot(q.vx, q.vz) > 3) { t.till = Math.min(t.till, host.ticks); if (host.ticks - t.till < 80) return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw: q.yaw, pitch: 0, b: K.holding(p.weapon.gun) }) }]; }

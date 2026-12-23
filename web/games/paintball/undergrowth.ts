@@ -148,6 +148,10 @@ export class Undergrowth {
 }`);
     };
     mat.customProgramCacheKey = () => 'undergrowth'; mat.userData.ultra = { kind: 'undergrowth', far: this.far };
+    // Nothing is planted yet, but whoever gets the field's materials ready goes by what is in it.
+    const none = new InstancedMesh(this.geo, mat, 1);
+    none.count = 0; none.visible = false; none.instanceColor = new InstancedBufferAttribute(new Float32Array(3), 3);
+    this.group.add(none);
   }
   /** Plants what is near the eye and hides the rest. `reach` is how far it goes, 0 for none. */
   update(eye: { x: number; y: number; z: number }, reach: number) {

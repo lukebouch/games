@@ -1,6 +1,7 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
 import { atGate, seat } from './coaster.ts';
 import { Climb } from '../../kit/three/climb.ts';
+import { Between } from '../../kit/net/between.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
@@ -398,10 +399,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const ahead = new Predictor(settings.elytra === 1, drops, extra?.step), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
   /** The field as built, and as this match has it. */
   let plain: World | null = null;
-  let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, acc = 0, beeped = 9, dead = false;
+  let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, beeped = 9, dead = false;
   let balls: Ball[] = [], queue: [K.View, K.Own][] = [];
   const painted = new Set<number>();
-  const climb = new Climb(), tension = new Tension(settings, myId);
+  const between = new Between(), climb = new Climb(), tension = new Tension(settings, myId);
   signal.addEventListener('abort', () => setIntensity(0));
   /** Seconds left to stay in the scope after the shot that emptied the Sniper. */
   let linger = 0;
@@ -830,7 +831,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
   function tick() {
     if (!world || !snap) return;
-    acc -= TICK;
+    between.tick();
     climb.tick(0);
     const lit = input.prefs.scopeLight, flashlight = input.light, k = input.tick(TICK);
     if (input.light !== flashlight || input.prefs.scopeLight !== lit) tell(S.click, 0.15);
@@ -907,7 +908,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const lookable = new Map<number, boolean>();
   const aPlayers = new Map<number, K.PlayerView>(), bPlayers = new Map<number, K.PlayerView>();
   let lastA: K.View | null = null, lastB: K.View | null = null;
-  function frame(now: number, dt: number) {
+  function frame(now: number, dt: number, part: number) {
     if (document.body.dataset.phase !== 'match') { if (input.locked) input.unlock(); }
     if (!spectating) {
       const playNow = playing(), onNow = playNow && !input.active && !input.picking;
@@ -917,7 +918,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       }
     }
     if (!world || !snap) return;
-    acc = Math.min(TICK, acc + dt); if (acc < -TICK) acc = 0;
+    between.frame(dt, part);
     ahead.fade(dt);
     move(now, dt);
     discover();
@@ -974,7 +975,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const cars = world!.coaster, ride = ahead.me?.ride;
     if (cars && ride && !spectating) {
       // Ease timing corrections along the rails so the car and camera never drift apart.
-      const target = (ride.tick - 1 + clamp(acc / TICK, 0, 1)) * TICK;
+      const target = (ride.tick - 1 + between.part) * TICK;
       coasterTime = riding && Math.abs(target - coasterTime) < 0.15 ? mix(coasterTime + dt, target, Math.min(1, dt * 12)) : target;
       const next = seat(cars[ride.car], coasterTime);
       if (!riding) { input.yaw = next.yaw; input.pitch = next.pitch; climb.reset(); }
@@ -987,7 +988,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       riding = undefined;
       coasterTime = mix(a.time, b.time, f);
     }
-    more?.frame(dt, mix(a.time, b.time, f) / TICK, clamp(acc / TICK, 0, 1));
+    more?.frame(dt, mix(a.time, b.time, f) / TICK, between.part);
     const flying = !spectating && ahead.me ? more?.air() ?? null : null;
     // They look about from under it, so it takes the view round with it.
     if (flying && flown) { input.yaw = turn(input.yaw + turn(flying.yaw - flown.yaw)); input.pitch = clamp(input.pitch + (flying.pitch ?? 0) - (flown.pitch ?? 0), -K.MAX_PITCH, K.MAX_PITCH); }
@@ -1004,7 +1005,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (d.out >= 0) { d.out += dt; if (d.out > OUT_FOR) { d.out = -1; d.shown = false; } }
       if (p.id === myId && ahead.me) {
         if (riding) { me.x = riding.x; me.y = riding.y; me.z = riding.z; }
-        else ahead.at(clamp(acc / TICK, 0, 1), me);
+        else ahead.at(between.part, me);
         // Nobody moves in the countdown, but what they are in may.
         const seated = !riding && more?.seat(myId);
         if (seated) { me.x = seated.x; me.y = seated.y; me.z = seated.z; }
@@ -1040,7 +1041,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** You, as others see you but without the wait. The camera says whether you are drawn. */
   function myself(d: Body, p: K.PlayerView, m: P.Body & P.Weapon, dt: number) {
     const go = snap!.phase === 'play', speed = go ? Math.hypot(m.vx, m.vz) : 0, climbing = go && m.climb && Math.abs(m.vy) > 0.1;
-    d.x = me.x; d.y = me.y + climb.at(clamp(acc / TICK, 0, 1)); d.z = me.z; d.yaw = input.yaw; d.pitch = input.pitch; d.out = -1;
+    d.x = me.x; d.y = me.y + climb.at(between.part); d.z = me.z; d.yaw = input.yaw; d.pitch = input.pitch; d.out = -1;
     d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
     d.stride += (m.climb ? climbing ? 9 : 0 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0) * (m.vx * -Math.sin(d.yaw) + m.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1)) * dt;
     d.crouch += (+m.crouch - d.crouch) * Math.min(1, dt * 14);
@@ -1077,7 +1078,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       eyeY += ((m.crouch ? G.EYE_LOW : G.EYE) - eyeY) * Math.min(1, dt * 16);
       const v = m.ground && snap!.phase === 'play' ? Math.hypot(m.vx, m.vz) : 0;
       bob += (more ? Math.min(v, 9) : v) * dt * 1.55;
-      eye.x = me.x; eye.y = me.y + eyeY + climb.at(clamp(acc / TICK, 0, 1)) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
+      eye.x = me.x; eye.y = me.y + eyeY + climb.at(between.part) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
       // Down the gun, or through the binoculars, it is always your own eye. Walls push the camera in at once, and it eases out again.
       const view = lens || flown && !behind ? FIRST : input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
@@ -1290,7 +1291,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.wear = more?.dress(chased); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE; pose.bare = false; pose.hands = undefined; pose.swim = undefined; pose.sit = pose.twist = undefined; pose.legs = undefined; pose.nod = pose.turn = undefined;
       fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
     }
-    const k = clamp(acc / TICK, 0, 1);
+    const k = between.part;
     t.light = AIR;
     for (const b of balls) {
       if (b.spent) continue;

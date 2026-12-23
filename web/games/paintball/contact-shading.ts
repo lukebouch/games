@@ -346,6 +346,8 @@ void main() {
       gl.compileAsync(new Mesh(quadGeo, this.aoMaterial), quadCamera),
     ]));
   }
+  /** Gives back the memory of its pictures while it isn't used. What it has compiled stays, so coming back to it is quick. */
+  rest() { this.target.dispose(); this.half.dispose(); }
   dispose() {
     this.target.dispose();
     this.half.dispose();

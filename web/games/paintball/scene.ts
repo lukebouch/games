@@ -1,5 +1,5 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, FrontSide, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, type Vector3, WebGLRenderer, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, FrontSide, Frustum, HemisphereLight, type InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, type Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, isSea, rgb, lightAt, seaLevel, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, freight, type Country } from './land.ts';
 import { HAND_BOXES } from './guns.ts';
@@ -507,15 +507,72 @@ export class Field {
     // Night scopes and thermal binoculars bypass the composite. Queue their
     // canvas variant first so the ordinary view is ready for the opening frame.
     if (this.night && this.contactShading) tasks.push(this.gl.compileAsync(this.scene, this.cam));
-    this.compileField(() => {
-      this.dress(false);
-      tasks.push(this.gl.compileAsync(this.scene, this.cam));
-      // And as it will be drawn under water, so that nobody's first dive stutters.
-      if (this.sea) { this.dress(true); tasks.push(this.gl.compileAsync(this.scene, this.cam)); this.dress(false); }
-    });
+    this.compileField(() => { tasks.push(this.compileDressed()); });
     if (this.contactShading) tasks.push(this.contactShading.compileAsync(this.gl));
     if (this.lighting === 'Ultra' && !saving()) tasks.push(this.loadUltra().then(() => this.ultra?.warm(this.scene, this.cam)));
     await Promise.all(tasks);
+    this.warmed = true;
+    // Auto may turn to Low at any time. It waits for this, and the match doesn't.
+    if (this.lighting === 'Auto' && !saving()) void this.warmLow();
+  }
+  /** Compiles all there is in the field as it is now, and as it will be drawn under water, so that nobody's first dive stutters. */
+  private compileDressed() {
+    this.dress(false);
+    const all = [this.compiled(this.scene.children)];
+    if (this.sea) { this.dress(true); all.push(this.compiled(this.scene.children)); this.dress(false); }
+    for (const o of this.scene.children) this.met.add(o);
+    return Promise.all(all);
+  }
+  /** Compiles what is needed to draw these without holding up the page, for whatever is being drawn to now. Most meshes share a material, so only one of each sort is looked at. */
+  private async compiled(objects: readonly Object3D[]) {
+    const root = new Object3D(), sorts = new Set<string>();
+    for (const o of objects) o.traverse(o => {
+      const { material: m, geometry: g } = o as Mesh, many = o as InstancedMesh;
+      if (!m || Array.isArray(m)) return;
+      const sort = `${m.uuid} ${o.type} ${!!many.isInstancedMesh} ${!!many.instanceColor} ${g.getAttribute('color')?.itemSize}`;
+      // Not `add`, which would take it out of the field.
+      if (!sorts.has(sort)) { sorts.add(sort); root.children.push(o); }
+    });
+    // Drawing changes which program a material has at hand, so it is these that are waited for, not the materials.
+    type Program = { program?: unknown; isReady(): boolean };
+    const programs = [...this.gl.compile(root, this.cam, this.scene)].flatMap(m => (this.gl.properties.get(m) as { currentProgram?: Program }).currentProgram ?? []);
+    while (!this.lost && programs.some(p => p.program && !p.isReady())) await new Promise(done => setTimeout(done, 10));
+  }
+  /** The world whose materials for Low are compiled, or being so. */
+  private low?: { w: World | null; ready: boolean };
+  /** Low has materials of its own, and draws straight to the canvas, which takes a program of its own for everything else. Compiled as they are first drawn, they stop the game for a second or two. */
+  private async warmLow() {
+    if (this.lost || this.low?.w === this.world) return;
+    const low: NonNullable<Field['low']> = this.low = { w: this.world, ready: false };
+    const worn = [...this.land, ...this.detailNear, ...this.detailMid, ...this.vistaNear, ...this.vistaMid, ...this.vistaFar, ...this.vistaTrees, ...this.distant, ...this.waterMeshes, ...(this.farSea ? [this.farSea.mesh] : [])].map(m => [m, m.material, m.receiveShadow] as const), { wading } = this;
+    let done: Promise<unknown>;
+    try {
+      this.wading = undefined; this.clothe(true, false);
+      done = this.compileDressed();
+    } finally {
+      for (const [m, material, shaded] of worn) { m.material = material; m.receiveShadow = shaded; }
+      this.wading = wading;
+    }
+    await done.catch(() => {});
+    low.ready = true;
+  }
+  /** What has been in the field while it was got ready, and the last of it when last looked at. */
+  private met = new WeakSet<Object3D>();
+  private newest?: Object3D;
+  private warmed = false;
+  /** Whatever comes into the field during a match, such as a twister's dust, is left out for the moment it takes to get ready rather than stopping everything. */
+  private greet(low: boolean) {
+    const all = this.scene.children, last = all[all.length - 1];
+    if (!this.warmed || last === this.newest) return;
+    this.newest = last;
+    const fresh = all.filter(o => !this.met.has(o));
+    for (const o of fresh) this.met.add(o);
+    const cold: Object3D[] = [];
+    for (const o of fresh) o.traverse(o => { const m = (o as Mesh).material; if (m && !Array.isArray(m) && !(this.gl.properties.get(m) as { currentProgram?: unknown }).currentProgram) cold.push(o); });
+    if (!cold.length) return;
+    const masks = cold.map(o => o.layers.mask), compile = async (low: boolean) => { let done: Promise<void> | undefined; if (low) done = this.compiled(cold); else this.compileField(() => { done = this.compiled(cold); }); await done; };
+    for (const o of cold) o.layers.mask = 0;
+    void compile(low).catch(() => {}).then(() => { cold.forEach((o, i) => { o.layers.mask = masks[i]; }); if (this.lighting === 'Auto' && !this.lost) return compile(!low); }).catch(() => {});
   }
   private fitShadowMap(level: Level) {
     if (!this.world) return;
@@ -696,7 +753,7 @@ void main() {
     if (this.appliedLevel !== 'Low') { fog.near = this.dayFogNear; fog.far = this.dayFogFar; }
   }
   /** Whether a veil can be drawn as things are. Low has no picture of how far off everything is, and Ultra needs WebGPU for it. */
-  get veils(): false | 'WebGL' | 'WebGPU' { return this.canvasUltra() ? this.ultra!.backend === 'WebGPU' && 'WebGPU' : !!this.contactShading && 'WebGL'; }
+  get veils(): false | 'WebGL' | 'WebGPU' { return this.canvasUltra() ? this.ultra!.backend === 'WebGPU' && 'WebGPU' : !!this.contactShading && this.appliedLevel !== 'Low' && 'WebGL'; }
   /** Something in the air with no surface to it (veil.ts), or nothing. */
   veiled(v: Veil | null) {
     if (this.veil?.veil === v || !v && !this.veil) return;
@@ -809,7 +866,7 @@ void main() {
     this.matMain = this.matMainLow = this.matGround = this.matGroundLow = null;
     this.matVistaNear = this.matVistaNearLow = this.matVistaFar = this.matVistaFarLow = null;
     this.extras = []; this.distant = []; this.country = null; this.guest = [];
-    this.appliedLevel = null;
+    this.appliedLevel = null; this.low = undefined; this.warmed = false;
   }
   /** Takes off the paint where `wet` says. */
   rinse(wet: (x: number, y: number, z: number) => boolean) { this.paint.rinse(wet); }
@@ -877,31 +934,8 @@ void main() {
       if (this.world) this.ultra.setWorld(this.world, this.night, this.casters());
     }).catch(e => console.warn('Ultra could not load', e));
   }
-  private applyQuality(level: Level, saver: boolean) {
-    // Ultra draws with its own renderer (ultra/view.ts). WebGL draws it as High when Ultra can't.
-    if (this.lighting === 'Ultra' && !saver) this.loadUltra();
-    const wanted = (this.lighting === 'Ultra' || this.lighting === 'High') && !saver && !this.night;
-    if (!wanted && !this.daylight && this.request) { this.request.abort(); this.request = undefined; }
-    if (wanted && this.daylightFile && !this.request) {
-      void this.prepareDaylight().catch(e => { if (e.name !== 'AbortError') console.warn(e); });
-    }
-    const traced = wanted && !!this.daylight;
-    if (this.appliedLevel === level && this.traced === traced) return;
-    this.wading = undefined;
-    const low = level === 'Low' || saver;
-    if (low || this.traced && !traced) {
-      this.contactShading?.dispose(); this.contactShading = undefined;
-      if (!traced) for (const plane of this.waterPlanes) plane.reflection.dispose();
-    }
-    this.traced = traced;
-    // The lightweight composite also runs on Auto. Only traced daylight draws reflections.
-    if (!low) this.contactShading ??= new ContactShading(this.night, !!this.world?.heavens, !!this.sea);
-    this.appliedLevel = level;
-    const skyNoise = this.polar || !this.night && !low;
-    seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
-    seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : 2;
-    seen.breeze.value = low ? 0 : seen.weather.value.w ** 0.65;
-    if (!low) this.fitShadowMap(level);
+  /** Puts the field in the materials of Low, or of what is above it. */
+  private clothe(low: boolean, traced: boolean) {
     const mMain = traced ? this.daylight!.solid : low && this.matMainLow ? this.matMainLow : this.matMain;
     if (mMain) {
       for (const m of this.landSolid) { m.material = mMain; m.receiveShadow = !low; }
@@ -916,11 +950,38 @@ void main() {
     if (mVN) for (const m of this.vistaNear) { m.material = mVN; m.receiveShadow = !low; }
     const mVF = low && this.matVistaFarLow ? this.matVistaFarLow : this.matVistaFar;
     if (mVF) for (const m of this.vistaMid) m.material = mVF;
-    if (!this.night) for (const m of this.cloudMeshes) m.visible = !low;
     for (const { material, meshes, fast } of this.waterPlanes) for (const m of meshes) {
       m.material = low ? fast ?? this.waterFast : material; m.receiveShadow = !low;
     }
     if (this.farSea) this.farSea.mesh.material = low ? this.farSea.fast : this.farSea.material;
+  }
+  private applyQuality(level: Level, saver: boolean) {
+    // Ultra draws with its own renderer (ultra/view.ts). WebGL draws it as High when Ultra can't.
+    if (this.lighting === 'Ultra' && !saver) this.loadUltra();
+    const wanted = (this.lighting === 'Ultra' || this.lighting === 'High') && !saver && !this.night;
+    if (!wanted && !this.daylight && this.request) { this.request.abort(); this.request = undefined; }
+    if (wanted && this.daylightFile && !this.request) {
+      void this.prepareDaylight().catch(e => { if (e.name !== 'AbortError') console.warn(e); });
+    }
+    const traced = wanted && !!this.daylight;
+    if (this.appliedLevel === level && this.traced === traced) return;
+    this.wading = undefined;
+    const low = level === 'Low' || saver;
+    if (low || this.traced && !traced) {
+      this.contactShading?.rest();
+      if (!traced) for (const plane of this.waterPlanes) plane.reflection.dispose();
+    }
+    this.traced = traced;
+    // The lightweight composite also runs on Auto. Only traced daylight draws reflections.
+    if (!low) this.contactShading ??= new ContactShading(this.night, !!this.world?.heavens, !!this.sea);
+    this.appliedLevel = level;
+    const skyNoise = this.polar || !this.night && !low;
+    seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
+    seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : 2;
+    seen.breeze.value = low ? 0 : seen.weather.value.w ** 0.65;
+    if (!low) this.fitShadowMap(level);
+    this.clothe(low, traced);
+    if (!this.night) for (const m of this.cloudMeshes) m.visible = !low;
     for (const m of this.vistaFar) m.visible = !low;
     for (const m of this.vistaTrees) m.visible = !low;
     if (!low && !this.night) {
@@ -940,8 +1001,12 @@ void main() {
     q.above = this.lighting === 'Ultra' ? 'Ultra' : undefined;
     q.frame(dt, this.lighting === 'Ultra' ? 'High' : this.lighting, saver, devicePixelRatio || 1);
     if (this.ratio !== q.ratio) { this.ratio = q.ratio; this.w = 0; }
-    const level = q.level, low = level === 'Low' || saver;
+    // Auto turns to Low once that can be drawn at once.
+    const wait = q.level === 'Low' && !saver && !!this.appliedLevel && this.appliedLevel !== 'Low' && !(this.low?.w === this.world && this.low.ready);
+    if (wait && this.low?.w !== this.world) void this.warmLow();
+    const level = wait ? this.appliedLevel! : q.level, low = level === 'Low' || saver;
     this.applyQuality(level, saver);
+    this.greet(low);
     const postProcess = this.vision === EYES && this.traced;
     this.paint.wet.value = postProcess;
     // Ease in without recompiling materials. Drop the extra shadow samples immediately on slow frames.
@@ -1056,7 +1121,7 @@ void main() {
       if (ultra.lights.handBack()) this.gl.shadowMap.needsUpdate = true;
     }
     this.gl.info.reset();
-    const composite = this.vision === EYES && this.contactShading;
+    const composite = this.vision === EYES && !low && this.contactShading;
     if (!composite) this.gl.clear(true, true, false);
     this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end(); this.murk?.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }

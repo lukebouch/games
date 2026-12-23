@@ -44,7 +44,8 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
     if (!s) return;
     for (const { id, code } of todo.splice(0)) (async () => new Async('m', 's', 'b', 'G', 'L', 'P', code)(this, s, s.b, G, L, P))().then(value => process.send({ id, value: value ?? null }), e => process.send({ id, error: String(e?.stack ?? e) }));
   };
-  process.on('message', q => todo.push(q));`);
+  process.on('message', q => todo.push(q));
+  process.on('disconnect', () => process.exit()); // the visit is gone, however it ended`);
 const server = spawn(process.execPath, ['--import', PATCH, 'shared/server/main.ts'], { cwd: root, env: { ...env, PORT: String(port), TUNNEL_HOST: '' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
 let asked = 0; const waiting = new Map<number, [(v: unknown) => void, (e: Error) => void]>();
 server.on('message', (m: { id: number; value?: unknown; error?: string }) => { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w?.[1](new Error(m.error)); else w?.[0](m.value); });

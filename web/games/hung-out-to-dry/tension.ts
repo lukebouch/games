@@ -2,7 +2,7 @@
 import { clamp } from '../../kit/math.ts';
 
 /** The song's layers, quietest first, and where between 0 and 1 each comes in and is all there: the evening, light feet, the tune, all sail. */
-export const LAYERS = [[-1, -1], [0.06, 0.26], [0.22, 0.46], [0.62, 0.92]] as const;
+export const LAYERS = [[-1, -1], [0.06, 0.26], [0.22, 0.46], [0.44, 0.72]] as const;
 /** What is always there, and the most each thing adds. */
 export const CALM = 0.08, WEIGHTS = { line: 0.5, tail: 0.36, chase: 0.2, home: 0.2, late: 0.24 };
 /** A line this long is a full one as far as the music goes. Someone this near, in metres, is felt. Homeward is this near the hoop. */

@@ -38,7 +38,9 @@ test('the music is the evening alone when flying empty, has its tune with a line
   assert.equal(intensity(me(), [], far, 100), CALM);
   assert.ok(calm[0] === 1 && calm[1] < 0.1 && calm[2] === 0);
   assert.ok(some[1] === 1 && some[2] > 0.5 && some[3] === 0, `${some}`);
-  assert.ok(chased[2] === 1 && chased[3] > 0.5, `${chased}`);
+  assert.ok(chased[2] === 1 && chased[3] > 0.9, `${chased}`);
+  // The top of the song is for the big moments, and bringing a long line home is one.
+  const home = mix(intensity(me(14), [], { x: 0, z: -40 }, 100)); assert.ok(home[3] > 0.5, `${home}`);
 });
 test('somebody is on your tail only from behind, near, and coming your way', () => {
   const at = (z: number, yaw = 0) => tailing(me(9), { x: 0, y: 50, z, yaw, n: 0 });

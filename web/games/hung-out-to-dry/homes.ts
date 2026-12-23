@@ -13,18 +13,18 @@ function block(p: Parts, pts: [number, number][], d: number, color: string, at =
   const g = new ExtrudeGeometry(new Shape(pts.map(([x, y]) => new Vector2(x, y))), { depth: d, bevelEnabled: false });
   p.add(g.translate(0, 0, -d / 2), color, at, outer);
 }
-/** Walls `w` wide and `d` long up to a gable at either end, on footings that go down to wherever the ground is, under two slopes of roof. */
-function shell(p: Parts, w: number, d: number, eave: number, ridge: number, roof: string, o: { walls?: string; over?: number; at?: Matrix4; low?: number } = {}) {
-  const { walls = WALLS, over = 0.55, at, low = -3 } = o, h = w / 2, slope = Math.atan2(ridge - eave, h), long = h / Math.cos(slope) + over;
+/** Walls `w` wide and `d` long up to a gable at either end, on footings that go down to wherever the ground is, under two slopes of roof. A `wing` has no back, as that is inside another roof. */
+function shell(p: Parts, w: number, d: number, eave: number, ridge: number, roof: string, o: { walls?: string; over?: number; at?: Matrix4; low?: number; wing?: boolean } = {}) {
+  const { walls = WALLS, over = 0.55, at, low = -3, wing } = o, deep = d + over * (wing ? 1 : 2), mid = wing ? -over / 2 : 0, h = w / 2, slope = Math.atan2(ridge - eave, h), long = h / Math.cos(slope) + over;
   p.box(w + 0.24, 1.35 - low, d + 0.24, STONE, { y: (1.35 + low) / 2 }, at);
   block(p, [[-h, 1.3], [h, 1.3], [h, eave], [0, ridge], [-h, eave]], d, walls, {}, at);
   for (const s of [-1, 1]) {
     const x = s * (Math.cos(slope) * long / 2 - 0.03), y = ridge + 0.12 - Math.sin(slope) * long / 2;
-    p.box(long, 0.26, d + over * 2, roof, { x, y, rz: -s * slope }, at);
+    p.box(long, 0.26, deep, roof, { x, y, z: mid, rz: -s * slope }, at);
     // Boards along the edge of the roof, and down the corners.
-    for (const z of [-1, 1]) { p.box(long, 0.34, 0.12, TRIM, { x, y: y - 0.02, z: z * (d / 2 + over + 0.04), rz: -s * slope }, at); p.box(0.3, eave - 1.3, 0.3, TRIM, { x: s * h, y: (eave + 1.3) / 2, z: z * d / 2 }, at); }
+    for (const z of wing ? [-1] : [-1, 1]) { p.box(long, 0.34, 0.12, TRIM, { x, y: y - 0.02, z: z * (d / 2 + over + 0.04), rz: -s * slope }, at); p.box(0.3, eave - 1.3, 0.3, TRIM, { x: s * h, y: (eave + 1.3) / 2, z: z * d / 2 }, at); }
   }
-  p.box(0.34, 0.2, d + over * 2 + 0.1, roof, { y: ridge + 0.2 }, at);
+  p.box(0.34, 0.2, deep + 0.1, roof, { y: ridge + 0.2, z: mid }, at);
 }
 const flat = (w: number, h: number) => new PlaneGeometry(w, h);
 /** Outward from a wall that faces `turn`. */
@@ -73,8 +73,8 @@ const HOMES: (() => Building)[] = [
   },
   // Broad side on, with a gable in the middle of its front.
   () => {
-    const p = new Parts(), w: Pane[] = [], turned = new Matrix4().makeRotationY(Math.PI / 2), wing = new Matrix4().makeTranslation(0, 0, -1.5);
-    shell(p, 5, 8.2, 4.5, 7.7, SLATE, { at: turned }); shell(p, 3.4, 3.4, 5, 7.5, SLATE, { at: wing, over: 0.4 });
+    const p = new Parts(), w: Pane[] = [], turned = new Matrix4().makeRotationY(Math.PI / 2), wing = new Matrix4().makeTranslation(0, 0, -1.7);
+    shell(p, 5, 8.2, 4.5, 7.7, SLATE, { at: turned }); shell(p, 3.4, 3, 5, 7.45, SLATE, { at: wing, over: 0.4, wing: true });
     for (const x of [-2.9, 2.9]) sash(p, w, x, 3, -2.5, Math.PI);
     for (const x of [-2.7, 0, 2.7]) sash(p, w, x, 3, 2.5, 0);
     for (const x of [-4.1, 4.1]) { for (const z of [-1.2, 1.2]) sash(p, w, x, 3, z, x < 0 ? -Math.PI / 2 : Math.PI / 2); sash(p, w, x, 5.7, 0, x < 0 ? -Math.PI / 2 : Math.PI / 2, 0.8, 1); }

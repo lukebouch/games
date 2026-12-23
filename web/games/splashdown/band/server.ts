@@ -1,4 +1,5 @@
 // Things to do with friends that have nothing to do with winning: instruments left about the island for anyone to pick up, and somewhere to sit wherever they would want to. The server's side: who is at what, who can hear them, who comes to listen, and what robots make of it.
+import { mod } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
@@ -146,8 +147,8 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
       const a = at.get(p.id) ?? seated.get(p.id), t = a ? h.ticks - a.since : 0;
       if (!a || h.ticks > a.till || (h.ticks + p.id) % 12 === 0 && worried(p, a.since) || !h.inside(b.x, b.z, 20)) { up(p); rest(p); return null; }
       // It gets into its stride, and thinks again now and then.
-      const yaw = q.i >= 0 ? left[q.i].yaw : seated.get(p.id)!.yaw, n = Math.floor(t / 300) + p.id, more = q.i >= 0 && t % 300 === 150 ? (n * 7 % 3 - 1) || (q.busy < WAYS - 1 ? 1 : -1) : 0, show = q.i >= 0 && t % 390 === 260 ? K.FIRE : 0;
-      return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw: yaw + (q.i < 0 ? Math.sin(t * 0.01) * 0.5 : 0), pitch: q.i >= 0 ? [0, 0.3, 0, -0.3][n % 4] : 0, side: more, b: hold | show }) }];
+      const yaw = q.i >= 0 ? left[q.i].yaw : seated.get(p.id)!.yaw, n = Math.floor(t / 300) + p.id, more = q.i >= 0 && t % 300 === 150 ? (mod(n * 7, 3) - 1) || (q.busy < WAYS - 1 ? 1 : -1) : 0, show = q.i >= 0 && t % 390 === 260 ? K.FIRE : 0;
+      return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw: yaw + (q.i < 0 ? Math.sin(t * 0.01) * 0.5 : 0), pitch: q.i >= 0 ? [0, 0.3, 0, -0.3][mod(n, 4)] : 0, side: more, b: hold | show }) }];
     },
     // A soaking ends the tune, or the sit down, and leaves them on their feet to do something about it.
     doused(p) { if (jumper(p).perch) { up(p); if (isRobot(p.id)) rest(p); } },

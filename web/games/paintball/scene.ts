@@ -494,7 +494,7 @@ export class Field {
     // Drawn at the quality in use from the next frame, with the sun's shadows done again.
     this.appliedLevel = null;
     this.sunlight();
-    this.ultra?.setWorld(w, this.night, this.casters());
+    this.ultra?.adapt(w, this.casters());
   }
   /** The arena's large moving parts, which cast moving shadows on Ultra by day. */
   private casters() { return this.moving.flatMap(m => m.cast && m.mesh && !this.heavens.includes(m.mesh) ? [m.mesh] : []); }
@@ -519,6 +519,8 @@ export class Field {
     // Auto may turn to Low at any time. It waits for this, and the match doesn't.
     if (this.lighting === 'Auto' && !saving()) void this.warmLow();
   }
+  /** Gets ready what this match has added to the field since it was loaded, while the first frames are still behind the loading card. Only Ultra needs to: WebGL's first frames do as much by themselves. */
+  async settle() { if (this.lighting === 'Ultra' && !saving() && !this.lost) await this.ultra?.warm(this.scene, this.cam); }
   /** Compiles all there is in the field as it is now, and as it will be drawn under water, so that nobody's first dive stutters. */
   private compileDressed() {
     this.dress(false);

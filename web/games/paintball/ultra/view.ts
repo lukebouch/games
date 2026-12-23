@@ -10,8 +10,9 @@ import { Lights } from './light.ts';
 import { chain, update } from './post.ts';
 import { syncUniforms, state } from './uniforms.ts';
 import { twinOf } from './twins.ts';
-import { prepare as prepareNight } from './night.ts';
-import { prepare as prepareOutdoors } from './outdoors.ts';
+import { prepare as prepareNight, relight } from './night.ts';
+import { prepare as prepareOutdoors, regrow } from './outdoors.ts';
+import { warmMirror } from './water.ts';
 import { MOVERS, prepare as prepareMovers } from './movers.ts';
 
 /** A camera that keeps the field's own view offset (the arrival shot) under the jitter TRAA adds. */
@@ -119,6 +120,15 @@ export class UltraView {
     // Only rainy maps need a full-size overlay. Else the pass just clears to black.
     this.overlay.setResolutionScale(place.overlays.length ? 1 : .125);
   }
+  /** The same map with something else standing on it. What was made for the map is kept, as all of its materials would have to be compiled again. */
+  adapt(w: World, casters: Object3D[] = []) {
+    const { place } = this.ctx;
+    if (!place || place.night) { this.setWorld(w, place?.night, casters); return; }
+    const lamps = place.w.lamps.length !== w.lamps.length;
+    place.w = w; place.casters = casters;
+    regrow(place);
+    if (lamps) relight(place);
+  }
   private build() {
     const p = this.field;
     const pipeline = new RenderPipeline(this.renderer);
@@ -147,22 +157,34 @@ export class UltraView {
     for (const o of this.hidden) o.visible = true;
     this.swapped.length = 0; this.hidden.length = 0;
   }
-  /** Compiles Ultra's twins for everything in `scene` without drawing, so the first frame doesn't stall. */
+  /** Compiles Ultra's twins for everything in `scene`, and in its mirrors, and sends it all to the graphics card without drawing, so that neither the first frame nor the first look at any of it stalls. */
   async warm(scene: Scene, cam: PerspectiveCamera) {
     await this.started;
-    if (!this.ready) return;
-    const proxy = new Scene();
-    scene.traverseVisible(o => {
-      const m = (o as Mesh).material as Material | Material[] | undefined;
-      if (!m || Array.isArray(m) || (m as NodeMaterial).isNodeMaterial) return;
-      const twin = twinOf(m, this.ctx);
-      if (!twin || twin === m) return;
-      const copy = o.clone(false) as Mesh;
-      copy.material = twin; copy.matrixAutoUpdate = false; copy.matrixWorld.copy(o.matrixWorld);
-      proxy.add(copy);
-    });
+    const { renderer: r, field } = this, place = this.ctx.place;
+    if (!this.ready || this.failed || !place) return;
+    if (place.objects.length && place.objects[0].parent !== scene) scene.add(...place.objects);
     this.eye.follow(cam);
-    await this.renderer.compileAsync(proxy, this.eye);
+    // As the field's pass draws it, or none of what is compiled would be of use to it.
+    await this.compile(scene, () => {
+      field.renderTarget.samples = r.samples; field.renderTarget.texture.type = r.getOutputBufferType();
+      r.setRenderTarget(field.renderTarget); r.setMRT(field.getMRT());
+      return r.compileAsync(scene, this.eye);
+    });
+    if (this.ctx.place === place) await this.compile(scene, () => warmMirror(place, r, cam => r.compileAsync(scene, cam)));
+  }
+  /** Has `start` compile the field in Ultra's materials with all of it in view. The renderer takes what it needs at once, so everything is as it was when this returns, though the work isn't done. */
+  private compile(scene: Scene, start: () => Promise<unknown> | undefined) {
+    const r = this.renderer, target = r.getRenderTarget(), outputs = r.getMRT(), were: [Object3D, boolean, boolean][] = [];
+    // Whatever is behind the camera or too far off to be drawn yet is wanted too.
+    scene.traverse(o => { were.push([o, o.visible, o.frustumCulled]); if ((o as Mesh).material) { o.visible = true; o.frustumCulled = false; } });
+    try {
+      this.dress(scene);
+      return start();
+    } finally {
+      r.setRenderTarget(target); r.setMRT(outputs);
+      this.undress();
+      for (const [o, visible, culled] of were) { o.visible = visible; o.frustumCulled = culled; }
+    }
   }
   /** Draws the frame. False if Ultra can't yet, and the field should draw it with WebGL. */
   draw(f: Draw) {

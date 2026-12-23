@@ -78,6 +78,8 @@ export type GameScreen = {
   settings?: (settings: Settings) => void;
   /** `part` is how far it is from the last tick to the next one, 0 to 1, for drawing smoothly between them. */
   frame?: (now: number, dt: number, part: number) => void;
+  /** Whether it is still behind a loading card. Its frames say nothing then of how smoothly it plays, so they aren't counted. */
+  loading?: () => boolean;
 };
 export type ClientGame = {
   info: GameInfo;

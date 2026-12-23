@@ -188,7 +188,7 @@ if (onTv()) {
   joinScreen(s);
 }
 
-let counter: { code: string; match: number; frames: FrameCounter } | undefined;
+let counter: { code: string; match: number; frames?: FrameCounter } | undefined;
 document.addEventListener('visibilitychange', () => { counter = undefined; });
 function reportFrames(ms: number) {
   const room = s.room;
@@ -198,10 +198,12 @@ function reportFrames(ms: number) {
   }
   const match = room.matches;
   if (!counter || counter.code !== s.code || counter.match !== match) {
-    counter = { code: s.code, match, frames: new FrameCounter(ms) };
+    counter = { code: s.code, match };
     s.send({ t: 'device', match, ...device() });
-    return;
   }
+  // A loading card stutters, and nobody is playing yet.
+  if (play.loading) { counter.frames = undefined; return; }
+  if (!counter.frames) { counter.frames = new FrameCounter(ms); return; }
   const rates = counter.frames.frame(ms);
   if (rates) s.send({ t: 'fps', match, ...rates, ...drawing(ms) });
 }

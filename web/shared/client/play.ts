@@ -46,6 +46,8 @@ export class Play {
   get on() { return !!this.closing; }
   /** Whether what is on screen is a game that can carry on through a reconnect, rather than one loading or broken. */
   get lasting() { return !!this.closing && !!this.screen?.rejoined; }
+  /** Whether there is a game to be played on screen yet. */
+  get loading() { return !this.screen || !!this.screen.loading?.(); }
   close() {
     if (this.closing) this.hear(null);
     this.closing?.abort(); this.closing = null; this.screen = null; this.wire = undefined; this.held = []; this.marks = new Map(); this.out = () => {};

@@ -41,6 +41,15 @@ export function prepare(place: Place, ctx: Ctx) {
   if (w.name === 'Alpine Pass') place.aurora = northernLights;
 }
 
+/** Has the glow by day go round the lamps there are now. */
+export function relight(place: Place) {
+  const was = place.objects.findIndex(o => o.name === 'halos');
+  if (was >= 0) { const [old] = place.objects.splice(was, 1); old.removeFromParent(); }
+  if (!place.w.lamps.length) return;
+  const next = halos(place), beside = place.objects[0]?.parent;
+  place.objects.push(next); beside?.add(next);
+}
+
 /** One soft spot per lamp, tested against the scene's depth so walls hide the glow too (shading.ts `halos`). */
 function halos(place: Place) {
   const pos: number[] = [];
@@ -61,6 +70,7 @@ function halos(place: Place) {
   })();
   m.mrtNode = keepMotion();
   const sprite = new Sprite(m);
+  sprite.name = 'halos';
   sprite.count = pos.length / 3;
   sprite.frustumCulled = false;
   place.dispose.push(() => m.dispose());

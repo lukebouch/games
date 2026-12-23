@@ -142,6 +142,15 @@ function choose(all: Mirrors, f: Frame) {
   }
 }
 
+/** Has `compile` get ready what the map's mirrors show, once they have been looked for: the first water to come into view would stop the game otherwise. All of them draw alike, so one will do for the rest. */
+export function warmMirror(place: Place, renderer: Renderer, compile: (cam: PerspectiveCamera) => Promise<unknown>) {
+  const all = place.keep.get('water') as Mirrors | undefined, m = all?.list.find(m => m.meshes.length);
+  if (!all || !m) return undefined;
+  for (const group of [all.water, all.skip, place.objects]) for (const o of group) o.visible = false;
+  renderer.setMRT(colourOnly); renderer.setRenderTarget(m.target);
+  return compile(m.camera);
+}
+
 /** Draws a waterline's mirror the first time its water is drawn in a frame, with the field already dressed in Ultra's materials. */
 class MirrorNode extends Node {
   private mirror: Mirror;

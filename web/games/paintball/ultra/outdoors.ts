@@ -21,6 +21,15 @@ export function groundOf(place: Place): DataTexture {
   });
 }
 
+/** Works the ground out afresh for what stands on the map now, for all that already reads it. */
+export function regrow(place: Place) {
+  const tex = place.keep.get('outdoors.ground') as DataTexture | undefined;
+  if (!tex) return;
+  const next = weatherGround(place.w);
+  (tex.image.data as Float32Array).set(next.image.data as Float32Array); tex.needsUpdate = true;
+  next.dispose();
+}
+
 /** The ground under `xz` (weather.ts `terrainAt`), or nothing off the map. */
 function terrainAt(ground: DataTexture, xz: V2) {
   const size = vec2(ground.image.width, ground.image.height);

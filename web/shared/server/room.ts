@@ -428,7 +428,7 @@ export class Room {
         header.legend ??= {};
         if (this.rates.length) {
           header.fps = this.rates;
-          header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds. '
+          header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. '
             + 'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up.';
         }
         header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));

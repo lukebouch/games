@@ -986,12 +986,18 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let lostShown = false;
   /** Whether the field is drawn behind the loading card still. Its first frames send all of it to the graphics card and make ready what this match adds, which would freeze the game just as it appears. */
   let settling = false;
-  /** When the card goes even if frames are still slow, as they always are on some devices. 0 until one has been drawn. */
+  /** When the card goes even if frames are still slow, as they always are on some devices. 0 until one has been drawn, and never until all that is new in the field is ready. */
   let settleBy = 0;
   /** Quick frames in a row. One can come between two slow ones. */
   let quick = 0;
   function settle(now: number, dt: number) {
-    if (!settleBy) { settleBy = now + 0.25; return; }
+    if (!settleBy) {
+      settleBy = Infinity;
+      const go = () => { if (world && settling) settleBy = performance.now() / 1000 + 0.25; };
+      void field.settle().catch(e => console.warn(e)).then(go);
+      return;
+    }
+    if (settleBy === Infinity) return;
     quick = dt < 1 / 40 ? quick + 1 : 0;
     if (quick >= 3 || now >= settleBy) { settling = false; say(null); }
   }
@@ -1703,5 +1709,5 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // Our balls the server never said it fired are let go: the whole view brings those it did.
     for (const b of balls) if (!b.b) { b.spent = true; b.seq = 0; }
   }
-  return { view, tick, frame, rejoined };
+  return { view, tick, frame, rejoined, loading: () => !world || settling };
 }

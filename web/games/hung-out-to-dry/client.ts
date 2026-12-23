@@ -19,11 +19,12 @@ flight.prefetch(); // this game has been picked, so it will be wanted soon
 
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   // A piece is hung on the line for each part of it that is ready.
-  const ROPE = 'M-20 20Q200 74 420 20', at = (x: number) => 20 + 108 * (x / 440) * (1 - x / 440);
+  // It hangs from one edge of the screen to the other, however wide.
+  const ROPE = 'M-1200-737Q200 831 1600-737', at = (x: number) => 47 - (x - 200) ** 2 / 2500;
   const card = mount<{ words: string; hung: number; rule: boolean; retry?: boolean }>(ctx.stage, ctx.signal, m => [
     // Where it stays until the start (hud.ts), so that there is time to read it.
     m.rule && Intro({ name: RULE.name, tip: ctx.spectating ? '' : RULE.tip }),
-    h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(73 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, seed: 0 }))))),
+    h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(53 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, seed: 0 }))))),
     h('p', null, m.words), m.retry && h(Button, { cls: 'go', act: () => void start(), children: 'Try again' }),
   ], { cls: 'hd-load' });
   card.root.role = 'status';

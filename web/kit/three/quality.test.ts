@@ -137,3 +137,30 @@ test('a machine too slow for its frames to be told apart still gives up pixels',
   play(q, 5, 1000, 30);
   assert.equal(q.ratio, 0.5);
 });
+
+test('a game that asks first keeps the pixels of a lighting they chose, and says when it is too slow', () => {
+  const q = new Quality();
+  q.asks = true;
+  play(q, 5, 60, 3);
+  assert.equal(q.slow, false);
+  assert.ok(play(q, 5, 60, 30).every(r => r === 1));
+  assert.equal(q.slow, true);
+  play(q, 10, 1, 12);
+  assert.equal(q.slow, false);
+  play(q, 5, 60, 10, 'Low');
+  assert.equal(q.slow, false);
+  assert.ok(q.ratio < 1, 'there is nothing lower than Low to offer');
+  play(q, 5, 60, 10, 'Auto');
+  assert.equal(q.slow, false);
+  assert.ok(q.ratio < 1, 'and Auto has already lowered it');
+});
+
+test('going from Ultra to High starts judging it afresh', () => {
+  const q = new Quality();
+  q.asks = true; q.above = 'Ultra';
+  play(q, 5, 60, 10);
+  assert.equal(q.slow, true);
+  q.above = undefined;
+  play(q, 5, 60, 1);
+  assert.equal(q.slow, false);
+});

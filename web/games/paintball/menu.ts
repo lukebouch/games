@@ -1,6 +1,7 @@
 // The menu over the game: the gun, settings, and the controls.
 import * as G from './rules.ts';
 import type { Own, View } from './protocol.ts';
+import type { Lighting } from './lighting.ts';
 import { mmss } from '../../kit/format.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { Guns } from './hud.ts';
@@ -40,9 +41,9 @@ export function matchStatus(view: View | null, own: Own) {
 }
 
 /** What the menu does. `options` opens the settings dialog, and `rank` sets a player's rank, for an admin. */
-type Actions = { /** Something of that game's to read. */ book?: { says(): string; open(): void }; /** Another game on this engine, where guns are found. */ name?: string; quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
+type Actions = { /** Lowers the lighting to what is offered, or keeps it as it is. */ ease(): void; keep(): void; /** Something of that game's to read. */ book?: { says(): string; open(): void }; /** Another game on this engine, where guns are found. */ name?: string; quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
 /** `ranks` is everyone in the match and their rank, for an admin to change. */
-export type Menu = { /** New, so no gun need be chosen yet. */ fresh: boolean; status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
+export type Menu = { /** Before they first play: it runs slowly with the lighting they chose, and what there is instead. After that a dialog says so (slow.ts). */ slow: { now: Lighting; to: Lighting } | null; /** New, so no gun need be chosen yet. */ fresh: boolean; status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
 type Pages = { guns: ComponentChild; controls: ComponentChild; admin: ComponentChild; footer: ComponentChild };
 
 /** Someone `fresh` starts at the controls, with the guns a tab away.
@@ -59,12 +60,15 @@ function Playbook({ fresh, guns, controls, admin, footer }: Pages & { fresh: boo
 }
 
 /** The first menu introduces the location. Pausing later keeps the player's own view. */
-export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, choose, options, book }: Actions) => ({ fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
+export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, choose, options, book, ease, keep }: Actions) => ({ slow, fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
   const note = quick ? `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`
     : exploring ? 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.'
     : people === 1 ? robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone. Look around and shoot anything.'
     : '';
   const info = (quick || !watching) && note && h('p', { class: 'pb-practice' }, note);
+  const heavy = slow && h('div', { class: 'pb-heavy', role: 'status' },
+    h('p', null, h('b', null, 'The game is running slowly.'), ` Your lighting is set to ${slow.now}, which is too much for this device. ${slow.to} should run more smoothly.`),
+    h(Button, { act: ease, children: `Switch to ${slow.to}` }), h(Button, { act: keep, children: `Keep ${slow.now}` }));
   const guns = pick !== null && h(Guns, { on: pick, c, choose });
   const controls = h('div', { class: 'pb-keys' },
     !arrival && h('h3', null, 'Controls'),
@@ -88,7 +92,7 @@ export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, ch
     h(Playbook, { fresh, guns, controls, admin, footer }),
   ];
   return [
-    h('header', null, h('h2', null, name ?? 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info),
+    h('header', null, h('h2', null, name ?? 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info, heavy),
     h('div', { class: 'pb-cols' },
       guns && h('section', null, h('h3', null, 'Gun'), guns),
       h('section', null, controls), admin),

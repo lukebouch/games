@@ -154,6 +154,39 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   expect(bakes).toHaveLength(1);
 });
 
+test('a lighting they chose that is too slow is lowered a step at a time, only when they say so, and never blurs', async ({ visit }) => {
+  // Drawn without a graphics card this is slow whatever the machine.
+  const g = await visit('Host', { deviceScaleFactor: 1.5, viewport: { width: 1000, height: 640 } }), slowly = { timeout: 120_000 };
+  await create(g);
+  await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"High"'));
+  await pick(g, 'Paintball');
+  await start(g);
+  const chosen = () => g.page.evaluate(() => localStorage.getItem('paintball:lighting'));
+  const sharp = () => g.page.locator('canvas[aria-label="The field"]').evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
+  const menu = g.page.locator('.pb-menu'), box = g.page.getByRole('dialog', { name: 'Your game is running slowly' });
+  await menu.getByRole('button', { name: /to play$/ }).click({ timeout: 60_000 });
+  // It comes up over play, on its own, with the mouse let go to click it.
+  await expect(box).toBeVisible(slowly);
+  await expect(menu).toBeHidden();
+  expect(await g.page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await expect(box.locator('.now')).toContainText('High');
+  expect(await chosen()).toBe('"High"');
+  expect(await sharp()).toBeCloseTo(1.5, 1);
+  if (process.env.SHOTS) await g.page.screenshot({ path: `${process.env.SHOTS}/dialog.png` });
+  await box.getByRole('button', { name: 'Switch to Medium' }).click();
+  await expect(box).toBeHidden();
+  expect(await chosen()).toBe('"Medium"');
+  // Straight back to playing.
+  await expect(menu).toBeHidden();
+  // Still slow, so it offers the next. Esc is a no, and leaves them at the menu, as only a click can catch the mouse.
+  await expect(box.getByRole('button', { name: 'Switch to Low' })).toBeVisible(slowly);
+  expect(await sharp()).toBeCloseTo(1.5, 1);
+  await g.page.keyboard.press('Escape');
+  await expect(box).toBeHidden();
+  await expect(menu).toBeVisible();
+  expect(await chosen()).toBe('"Medium"');
+});
+
 test('saved Ultra renders Lantern Express at night without fetching daylight', async ({ visit }) => {
   const g = await visit('Host', { viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];

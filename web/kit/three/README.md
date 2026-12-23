@@ -28,7 +28,7 @@ acoustics(clear, ear, at, loud)   nearPass(ear, from..., to)
 // display.ts (three.js): the renderer on a canvas, fitted to it, that knows when the graphics card takes it away
 new Display(params, { lost?, restored? })   gl   canvas   lost   fit(w, h, ratio, cam?): changed   dispose()
 // quality.ts: lighting and resolution chosen from frame times
-LIGHTING   new Quality({ start?, most? })   frame(dt, setting, saver, density, limit?)   level   ratio
+LIGHTING   new Quality({ start?, most? })   frame(dt, setting, saver, density, limit?)   level   ratio   asks   slow   fps
 // climb.ts: the eye carried smoothly over steps the feet take at once
 new Climb()
 // later.ts: a screen whose 3D half loads once the game is open

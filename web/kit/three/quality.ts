@@ -28,6 +28,14 @@ export class Quality {
   /** A game's own tier above High, drawn on High's settings, which the frame rates sent name instead of High. */
   above?: 'Ultra';
   ratio = 1;
+  /** The game asks someone who chose a lighting above Low before giving up any of it, so their pixels are kept and `slow` says when to ask. */
+  asks = false;
+  /** Frames have come too slowly for a while with a lighting they chose. Only for a game that `asks`. */
+  slow = false;
+  /** Frames a second over the last window. */
+  fps = 0;
+  /** Windows too slow lately, less those quick enough. */
+  private late = 0;
   /** Where Auto starts, before any frames are timed. */
   start: Level;
   /** The most pixels to each CSS pixel, short of the battery saver's 1. */
@@ -35,6 +43,7 @@ export class Quality {
   constructor({ start = 'Medium', most = 1.75 }: { start?: Level; most?: number } = {}) { this.start = start; this.most = most; }
   private top = 0;
   private setting?: Lighting;
+  private over?: 'Ultra';
   private elapsed = 0;
   private frames = 0;
   private smooth = 0;
@@ -55,7 +64,8 @@ export class Quality {
   frame(dt: number, setting: Lighting, saver: boolean, density: number, limit = Infinity) {
     last = { q: this, at: performance.now() };
     const top = Math.min(density, saver ? 1 : this.most);
-    if (this.setting !== setting || this.saving !== saver || this.top !== top) {
+    if (this.setting !== setting || this.over !== this.above || this.saving !== saver || this.top !== top) {
+      this.over = this.above; this.slow = false; this.late = 0;
       this.saving = saver; this.setting = setting;
       this.top = this.ratio = top;
       this.level = saver ? 'Low' : setting === 'Auto' ? this.start : setting;
@@ -71,8 +81,15 @@ export class Quality {
     // A cap below 60 is the player's choice, not a slow machine, so frames are judged as a share of it.
     const cap = capped(), share = cap && cap < 60 && !saver ? 60 / cap : 1, fps = this.frames / this.elapsed * share;
     const steady = this.frames > 1 ? (this.frames - 1) / (this.elapsed - this.longest) * share : fps;
+    this.fps = this.frames / this.elapsed;
     this.elapsed = this.frames = this.longest = 0;
     const auto = setting === 'Auto' && !saver, least = saver ? 20 : 40, drawn = Math.min(this.ratio, limit);
+    if (this.asks && !saver && setting !== 'Auto' && setting !== 'Low') {
+      this.ratio = top;
+      this.late = fps < least ? Math.min(8, this.late + 1) : fps >= 45 ? Math.max(0, this.late - 1) : this.late;
+      this.slow = this.late >= (this.slow ? 1 : 4);
+      return;
+    }
     this.since++;
     if (this.rest) this.rest--;
     if (this.judge(steady, least)) { this.smooth = 0; return; }

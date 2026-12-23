@@ -163,6 +163,10 @@ export class Field {
   private deco: (x: number, z: number) => Box[] = () => [];
   lighting = lighting.get();
   private quality = new Quality();
+  /** They are asked before a lighting they chose is lowered, so the picture is kept sharp until they answer. `slow` is when to ask. */
+  set asks(on: boolean) { this.quality.asks = on; }
+  get slow() { return this.quality.slow && !this.lost; }
+  get fps() { return this.quality.fps; }
   /** Ultra's own renderer, loaded the first time Ultra is chosen. */
   private ultra?: UltraView;
   private ultraLoading?: Promise<void>;

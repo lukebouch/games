@@ -16,6 +16,7 @@ import { Hotbar, type Slots } from './hotbar.ts';
 import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor, type Solid } from './behind.ts';
 import { FOV, Input, SENS } from './input.ts';
 import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
+import { Easier, lower } from './easier.ts';
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { beside } from './watching.ts';
@@ -34,6 +35,7 @@ import { DROPS, SOAKED, Streams } from './streams.ts';
 import { arrival, safeToVisit, visitFor } from './arrival.ts';
 import { keepStage, opensItself, splatted, stageNow, type Stage } from './first-gun.ts';
 import { matchStatus, pauseMenu, type Menu } from './menu.ts';
+import { SlowDialog } from './slow.ts';
 import { EYES, HOT, SCOPE, THERMAL } from './shading.ts';
 import type { Beam } from './beams.ts';
 import { bellNear } from './scenery.ts';
@@ -300,10 +302,35 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
     ...(extra ? { name: extra.name } : {}), quick: ctx.quick,
-    night, exploring, drops, play, choose: g => choose(g), options: () => ctx.openOptions(), ...(extra?.book ? { book: extra.book } : {}),
+    night, exploring, drops, play, ease: () => ease(), keep: () => keepLighting(), choose: g => choose(g), options: () => ctx.openOptions(), ...(extra?.book ? { book: extra.book } : {}),
     rank: (id, n) => ctx.send({ a: 'rank', id, n }),
   }), { cls: 'pb-menu' });
   menu.root.hidden = true;
+  // ---- a lighting that is too much for their device ----
+  // Watching, there may be nobody to ask, as on a TV, so there the picture blurs to keep up.
+  field.asks = !spectating;
+  const easier = new Easier(), slowly = new SlowDialog(ctx.stage, signal);
+  /** What to offer in place of the lighting they chose, and whether they have played yet: until then the first menu says it. */
+  let offered: Lighting | null = null, begun = false;
+  const light = (l: Lighting) => { field.lighting = l; lighting.set(l); };
+  const ease = () => { const to = lower(field.lighting); offered = null; if (to) { light(to); hud.say(`Lighting is now ${to}`, performance.now() / 1000); } };
+  const keepLighting = () => { easier.keep(field.lighting); offered = null; };
+  /** Asks, once they are playing and not in a fight. */
+  function struggling() {
+    begun ||= input.active;
+    offered = snap!.phase === 'over' || replaying() || saving() ? null : easier.offer(field.lighting, field.slow);
+    // Once it is up it stays, though frames may come quicker with nobody playing.
+    if (slowly.open) { if (snap!.phase === 'over' || saving()) slowly.drop(); return; }
+    if (!offered || !input.active || !easier.calm(performance.now() / 1000)) return;
+    // The mouse is let go to click it, and a click catches it again. Closed any other way it can't be, so the menu is there.
+    input.openMenu();
+    slowly.ask(field.lighting, offered, field.fps, yes => {
+      if (yes) ease(); else keepLighting();
+      easier.answered(performance.now() / 1000);
+      if (yes !== null || device() !== 'keys') play(); else cover();
+    });
+    cover();
+  }
   const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world;
   const input = new Input(canvas, zones, playing, () => cover(), signal);
   // There it hides what they play with, so it is never up before they ask for it.
@@ -354,11 +381,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     toggle('Scroll up for a brighter light', 'wheelUp', { hidden: () => !night || device() !== 'keys' }),
     { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight'
       + (extra ? ' and reflections. Ultra adds volumetric clouds, rolling mist and windblown grass.' : ', reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.'), locked: () => saving() && 'Battery saver uses low lighting',
-      get: () => (saving() ? 'Low' : field.lighting), set: l => { field.lighting = l as Lighting; lighting.set(field.lighting); } },
+      get: () => (saving() ? 'Low' : field.lighting), set: l => light(l as Lighting) },
   ]);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
-    const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
+    const on = playing() && !input.active && !input.picking && !slowly.open, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
     if (input.active || input.picking) beforePlay = false;
     if (beforePlay && world && snap) {
@@ -381,7 +408,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     introducing = visit;
     // The menu has the same cards.
     if (on && stage === 'due' && pickable()) reach('known');
-    menu.show(on ? { fresh: stage === 'new', status: matchStatus(snap, own), watching: !!own.out,
+    menu.show(on ? { slow: offered && !begun && !visit ? { now: field.lighting, to: offered } : null, fresh: stage === 'new', status: matchStatus(snap, own), watching: !!own.out,
       arrival: visit ? { name: world!.name, mode: G.MODE_NAMES[settings.mode], light: visit.light } : null,
       device: device(), waiting: input.waiting, people: all.length - robots, robots, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
       ranks: ctx.admin && !extra ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null } : null);
@@ -692,6 +719,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'hit': {
         balls = balls.filter(b => b.b !== e.b);
         if (e.on !== myId) spray.burst(e.at, e.n, thrown(e.by), e.safe ? 5 : 16, 1, !e.safe);
+        if (e.on === myId) easier.fought(now);
         if (e.by === myId && e.on !== myId) { hud.hit(e.safe ? 'safe' : e.wet ? 'wet' : 'out'); tell(e.safe ? S.safe : e.wet ? S.splat : S.splatted); }
         else if (e.on === myId && e.safe) tell(S.safe);
         sound(S.splat, ...e.at, e.on === myId || e.by === myId ? 0.55 : 1);
@@ -851,6 +879,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (more?.row()) stowed(true);
     lessons.watch(c, m, !!ball, could);
     if (ball) {
+      easier.fought(performance.now() / 1000);
       for (const [n, one] of P.fanned(ball, ahead.seq).entries()) {
         const b = add({ b: 0, by: myId, seq: ahead.seq, ball: one, c: ballColor(myId), dx: 0, dy: 0, dz: 0, age: 0, px: ball.x, py: ball.y, pz: ball.z, spent: false, seed: ahead.seq + n, gun: m.gun, mine: true, n });
         if (!outside()) continue;
@@ -919,6 +948,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     if (!world || !snap) return;
     between.frame(dt, part);
+    if (!spectating) struggling();
     ahead.fade(dt);
     move(now, dt);
     discover();

@@ -38,6 +38,8 @@ else transformed = at + vec3(position.x, 0., position.y) * own.z * mix(.32, 1.3,
       tint: `float age = vPuff.z, r = length(vPuff.xy), n = texture2D(noise, vPuff.xy * .13 + vPuff.w * 1.7).r - .48;
 if (vPuff.w >= 2.) { if (abs(r - .82 + n * .3) > .1 * (1. - age) + .02 || n < age * .5 - .22) discard; }
 else if (r + max(n, -.15) * (vPuff.w < 1. ? 2.1 : 1.2) > .95 - smoothstep(vPuff.w < 1. ? .25 : .35, 1., age) * 1.1) discard;
+// Spray sits on the water in a lump of its own: the water would cut the sheet it is on off in a straight line.
+else if (vPuff.w >= 1. && vAt.y < vPuff.x * vPuff.x * 1.4 + n * 2.5) discard;
 // Lumps in the light, as it falls across anything this flat in a straight line.
 diffuseColor.rgb = (vPuff.w < 1. ? vec3(1., .88, .78) : vec3(1., .95, .9)) * (1. + clamp(n, -.2, .2) * 1.3);`,
     });

@@ -112,24 +112,26 @@ class Way {
 }
 /** Up one side of the fjord and down the other, turning in the open and at its head. */
 function fjordWay() {
-  const pts: [number, number][] = [], side = 15;
-  for (let z = 490; z >= -120; z -= 8) pts.push([L.fjord(z) + side, z]);
+  const pts: [number, number][] = [], side = 15, rafts = L.strung().flatMap(s => [[s.a, s.foot[0]], [s.b, s.foot[1]]] as const).filter(([, y]) => y <= 0).map(([e]) => e);
+  // Wide of the rafts some of the washing stands on, or boats would go through them.
+  const lane = (z: number, s: number): [number, number] => [rafts.reduce((x, [rx, , rz]) => { const d = L.fjord(rz) + s * side - rx; return x + Math.sign(d) * Math.max(0, 9 - Math.abs(d)) * Math.exp(-(((z - rz) / 14) ** 2)); }, L.fjord(z) + s * side), z];
+  for (let z = 490; z >= -120; z -= 8) pts.push(lane(z, 1));
   for (let a = 0.2; a < 3.1; a += 0.2) pts.push([L.fjord(-124) + side * Math.cos(a), -124 - side * Math.sin(a)]);
-  for (let z = -120; z <= 490; z += 8) pts.push([L.fjord(z) - side, z]);
+  for (let z = -120; z <= 490; z += 8) pts.push(lane(z, -1));
   for (let a = 0.2; a < 3.1; a += 0.2) pts.push([L.fjord(494) - side * Math.cos(a), 494 + side * Math.sin(a)]);
   return new Way(pts);
 }
 const roundWay = () => new Way(Array.from({ length: 90 }, (_, i): [number, number] => { const a = i / 90 * Math.PI * 2; return [Math.sin(a) * 650, Math.cos(a) * 545]; }));
 
 type Boat = { of: Crowd; n: number; way: Way | null; along: number; speed: number; x: number; z: number; yaw: number; seed: number; rock: number; wake: number };
-/** What there is of each kind, and its color: on the fjord's way at so many metres, or round the island, and how fast. */
+/** What there is of each kind, and its color: on the fjord's way at so many metres, or round the island, and how fast. The slow ones start far enough ahead not to be run through by a fast one while a match lasts. */
 const KINDS = [smack, longboat, sloop, rower], [red, white, gold, blue] = C.HOUSES;
 const SAILING: readonly (readonly [kind: number, color: string, round: boolean, along: number, speed: number])[] = [
-  [0, blue, false, 95, 4.2], [0, red, false, 760, 4.2], [1, C.WOOD, false, 330, 3], [2, red, false, 560, 3], [2, gold, false, 980, 3],
+  [0, blue, false, 95, 4.2], [0, red, false, 760, 4.2], [1, C.WOOD, false, 650, 3], [2, red, false, 560, 3], [2, gold, false, 1240, 3],
   [1, C.WOOD, true, 100, 3.4], [2, gold, true, 900, 3.4], [2, red, true, 2000, 3.4], [1, '#3f4a5a', true, 3100, 3.4], [2, blue, true, 3650, 3.4],
 ];
 /** And lying about, on nobody's way. */
-const LYING: readonly (readonly [kind: number, color: string, x: number, z: number, yaw: number])[] = [[3, gold, 38, 425, 0.5], [3, white, -50, 268, 2.4], [3, red, 28, 372, 1.9], [0, blue, -62, 398, 0.7], [3, blue, -8, 212, -0.4], [0, gold, 24, 150, 0.3], [3, gold, 40, 40, 1.2], [3, red, -30, -30, 2.7], [1, '#3f4a5a', -28, 120, 2.9]];
+const LYING: readonly (readonly [kind: number, color: string, x: number, z: number, yaw: number])[] = [[3, gold, 38, 425, 0.5], [3, white, -62, 268, 2.4], [3, red, 28, 372, 1.9], [0, blue, -62, 398, 0.7], [3, blue, -8, 212, -0.4], [0, gold, 24, 150, 0.3], [3, gold, 54, 44, 1.2], [3, red, 8, -30, 2.7], [1, '#3f4a5a', -40, 120, 2.9]];
 export class Fleet {
   private boats: Boat[] = []; private kinds: Crowd[]; private wakes: InstancedMesh; private trash: { dispose(): void }[] = []; private d = new Object3D(); private p = { x: 0, z: 0 }; private q = { x: 0, z: 0 };
   /** Where the boat is that gulls follow. */

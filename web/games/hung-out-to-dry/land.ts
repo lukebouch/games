@@ -81,9 +81,13 @@ export function houses(): House[] {
   for (let i = 0; i < 1200 && all.length < 85; i++) {
     const z = 410 - r() * 480, d = r() < 0.5 ? -1 : 1, x = fjord(z) + d * (62 + r() * 65), yaw = r() * 0.7 + d * 1.4, y = ground(x, z);
     if (y < 3 || y > 26 || Math.abs(ground(x + 4, z) - y) > 2.5 || all.some(h => Math.hypot(h.x - x, h.z - z) < 10)) continue;
-    all.push({ x, y: y - 1, z, yaw, kind: all.length });
+    // On a slope it is built up, or its windows and doors would be in the hill behind it.
+    const s = Math.sin(yaw), c = Math.cos(yaw), high = Math.max(...[-3, 3].flatMap(u => [-4, 4].map(v => ground(x + u * c + v * s, z - u * s + v * c))));
+    all.push({ x, y: Math.max(y - 1, high - 2.9), z, yaw, kind: all.length });
   }
-  return (village = all);
+  // Not where a pole for the washing stands, nor a pier of the bridge.
+  const posts = [...strung().flatMap(s => [s.a, s.b].map(([x, , z]) => ({ x, z, r: 5 }))), ...[-1, 1].map(s => ({ x: BRIDGE.x + s * (BRIDGE.reach - 3), z: BRIDGE.z, r: 9 }))];
+  return (village = all.filter(h => posts.every(p => Math.hypot(h.x - p.x, h.z - p.z) > p.r)));
 }
 /** Other buildings there are to fly into: round, `r` across and `h` high, from `y` up. */
 type Stout = { x: number; y: number; z: number; r: number; h: number };

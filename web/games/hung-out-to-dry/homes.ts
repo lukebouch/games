@@ -15,7 +15,7 @@ function block(p: Parts, pts: [number, number][], d: number, color: string, at =
 }
 /** Walls `w` wide and `d` long up to a gable at either end, on footings that go down to wherever the ground is, under two slopes of roof. A `wing` has no back, as that is inside another roof. */
 function shell(p: Parts, w: number, d: number, eave: number, ridge: number, roof: string, o: { walls?: string; over?: number; at?: Matrix4; low?: number; wing?: boolean } = {}) {
-  const { walls = WALLS, over = 0.55, at, low = -3, wing } = o, deep = d + over * (wing ? 1 : 2), mid = wing ? -over / 2 : 0, h = w / 2, slope = Math.atan2(ridge - eave, h), long = h / Math.cos(slope) + over;
+  const { walls = WALLS, over = 0.55, at, low = -4.5, wing } = o, deep = d + over * (wing ? 1 : 2), mid = wing ? -over / 2 : 0, h = w / 2, slope = Math.atan2(ridge - eave, h), long = h / Math.cos(slope) + over;
   p.box(w + 0.24, 1.35 - low, d + 0.24, STONE, { y: (1.35 + low) / 2 }, at);
   block(p, [[-h, 1.3], [h, 1.3], [h, eave], [0, ridge], [-h, eave]], d, walls, {}, at);
   for (const s of [-1, 1]) {
@@ -118,7 +118,7 @@ export function boathouse(): Building {
   for (const s of [-1, 1]) p.box(1.4, 2.5, 0.1, TIMBER, { x: s * 1.85, y: 2.35, z: -3.75, ry: s * 0.95 });
   sash(p, w, 0, 4.2, -3.2, Math.PI, 0.6, 0.6); for (const x of [-2.2, 2.2]) sash(p, w, x, 2.5, 0.4, x < 0 ? -Math.PI / 2 : Math.PI / 2, 0.8, 0.8);
   // The slip the boats come up, and a wheel on the wall.
-  for (const x of [-0.7, 0.7]) p.box(0.22, 0.22, 7, TIMBER, { x, y: 0.55, z: -6, rx: -0.13 });
+  for (const x of [-0.7, 0.7]) p.box(0.22, 0.22, 9, TIMBER, { x, y: -0.68, z: -7.2, rx: -0.42 });
   return done(p, w);
 }
 /** Boards on posts, `far` out from the shore toward -z, with crates and barrels at the end. */

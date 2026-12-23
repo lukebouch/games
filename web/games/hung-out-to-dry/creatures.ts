@@ -24,11 +24,11 @@ function gull() {
   }
   return p.build();
 }
-/** Round what they wheel, how wide and how high. The first follow a fishing boat. */
-export const FLOCKS: readonly (readonly [x: number, z: number, wide: number, high: number, n: number])[] = [[0, 0, 9, 9, 8], [80, 425, 16, 17, 6], [36, 330, 18, 12, 6], [-88, 372, 20, 20, 5], [100, -112, 20, 42, 7], [-40, 60, 26, 24, 6]];
+/** Round what they wheel, how wide and how high. The first follow a fishing boat, and the others keep clear of walls and cliffs. */
+export const FLOCKS: readonly (readonly [x: number, z: number, wide: number, high: number, n: number])[] = [[0, 0, 9, 9, 8], [80, 425, 16, 17, 6], [8, 330, 18, 12, 6], [-72, 386, 20, 20, 5], [68, -112, 20, 42, 7], [-12, 60, 26, 24, 6]];
 type Gull = { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; bank: number; beat: number; flap: number; flock: number; turn: number; wide: number; high: number; pace: number; /** Where it sits, if it isn't up. */ perch: readonly [number, number, number] | null; /** Seconds until it dares sit down again. */ up: number };
 class Gulls {
-  private all: Gull[] = []; private crowd: Crowd;
+  private all: Gull[] = []; private crowd: Crowd; private fresh = true;
   constructor(scene: Scene, perches: readonly (readonly [number, number, number])[]) {
     const r = L.rng(91), one = (o: Partial<Gull>) => this.all.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: r() * 6, bank: 0, beat: r() * 6, flap: 0, flock: 0, turn: r() * 6.28, wide: 0.6 + r() * 0.7, high: r(), pace: (r() < 0.8 ? 1 : -1) * (0.75 + r() * 0.4), perch: null, up: 0, ...o });
     FLOCKS.forEach(([x, z, , high, n], flock) => { for (let i = 0; i < n; i++) one({ flock, x, z, y: high }); });
@@ -49,7 +49,10 @@ class Gulls {
       }
       if (scare) g.up = 5 + g.high * 5; else g.up = Math.max(0, g.up - dt);
       const px = g.perch ? g.perch[0] : g.flock ? fx : lead.x, py = g.perch ? g.perch[1] : 0, pz = g.perch ? g.perch[2] : g.flock ? fz : lead.z, home = sits && !g.up, a = g.turn + time * 0.42 * g.pace, w = sits ? 9 : wide * g.wide;
-      const tx = home ? px : px + Math.cos(a) * w, tz = home ? pz : pz + Math.sin(a) * w, ty = home ? py : sits ? py + 9 : high * (0.75 + g.high * 0.6) + Math.sin(time * 0.5 + g.turn * 3) * 1.6, far = Math.hypot(tx - g.x, ty - g.y, tz - g.z);
+      const tx = home ? px : px + Math.cos(a) * w, tz = home ? pz : pz + Math.sin(a) * w, ty = home ? py : sits ? py + 9 : high * (0.75 + g.high * 0.6) + Math.sin(time * 0.5 + g.turn * 3) * 1.6;
+      // Each begins on its own way round, or a flock would set out as one bird with many wings.
+      if (this.fresh && !sits) { g.x = tx; g.y = ty; g.z = tz; }
+      const far = Math.hypot(tx - g.x, ty - g.y, tz - g.z);
       if (home && far < 0.5) {
         // Settled, turning now and then to look about.
         g.x = px; g.y = py; g.z = pz; g.vx = g.vy = g.vz = 0; g.bank = 0; g.flap *= 1 - Math.min(1, dt * 8);
@@ -71,7 +74,7 @@ class Gulls {
       }
       d.scale.setScalar(1.15); d.updateMatrix(); this.crowd.mesh.setMatrixAt(i, d.matrix);
     });
-    this.crowd.changed();
+    this.fresh = false; this.crowd.changed();
   }
   dispose() { this.crowd.dispose(); }
 }
@@ -84,7 +87,7 @@ function sheep() {
   return p.build();
 }
 /** Where they graze: the middle, how far they stray, and how many. */
-export const PASTURES: readonly (readonly [x: number, z: number, wide: number, n: number])[] = [[FIELDS[3].x, FIELDS[3].z, 11, 14], [100, 181, 7, 6], [-107, 391, 7, 5], [-140, 118, 6, 5]];
+export const PASTURES: readonly (readonly [x: number, z: number, wide: number, n: number])[] = [[FIELDS[3].x, FIELDS[3].z, 11, 14], [100, 181, 7, 6], [-112, 360, 5, 5], [-140, 118, 6, 5]];
 type Ewe = { x: number; z: number; yaw: number; tx: number; tz: number; wait: number; fear: number; step: number; size: number; at: number };
 class Sheep {
   private all: Ewe[] = []; private crowd: Crowd; private r = L.rng(23);
@@ -166,11 +169,11 @@ export class Creatures {
     // Outside the church, up the lighthouse, on the bridge, in the fields, and under the washing.
     const ch = L.CHURCH, s = Math.sin(ch.yaw), c = Math.cos(ch.yaw);
     for (const [f, a] of [[9.5, -1.2], [10.4, 0.6], [9.2, 2]]) land(ch.x + s * f + c * a, ch.z + c * f - s * a, ch.yaw + a);
-    stand.push([L.LIGHT.x - 1.2, L.LIGHT.y + 13.7, L.LIGHT.z + 1.2, 2.4]);
+    stand.push([L.LIGHT.x - 0.95, L.LIGHT.y + 13.7, L.LIGHT.z + 0.95, 2.4]);
     for (const x of [-22, -19.5, 30]) stand.push([L.BRIDGE.x + x, L.BRIDGE.deck + 0.8, L.BRIDGE.z + (x > 0 ? -2 : 2), x > 0 ? 0 : Math.PI]);
     for (const [n, u, w] of [[0, 0.3, 0.2], [1, -0.4, -0.3], [2, 0.1, 0.5], [3, 1.15, 0]]) { const [x, z] = inField(FIELDS[n], u, w); land(x, z, n * 2); }
     for (const l of L.strung()) if (l.foot[0] > 1 && l.foot[0] < 40) land(l.a[0] + 1.6, l.a[2] + 1.2, l.yaw);
-    L.houses().forEach((h, i) => { if (i % 9 === 4) land(h.x - Math.sin(h.yaw) * 6.5, h.z - Math.cos(h.yaw) * 6.5, h.yaw); });
+    L.houses().forEach(h => { if (h.kind % 9 === 0) land(h.x - Math.sin(h.yaw) * 6.5, h.z - Math.cos(h.yaw) * 6.5, h.yaw); });
     this.gulls = new Gulls(scene, perches); this.sheep = new Sheep(scene); this.people = new People(scene, stand);
   }
   update(time: number, dt: number, planes: readonly Vector3[], lead: { x: number; z: number }) { this.gulls.update(time, dt, planes, lead); this.sheep.update(dt, planes); this.people.update(time, dt, planes); }

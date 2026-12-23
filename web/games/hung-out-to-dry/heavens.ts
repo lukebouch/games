@@ -22,7 +22,7 @@ void main() {
   vec2 q = vec2(a * 3.2, y * 9.), q2 = q - vec2(20.106, 0.); float k = smoothstep(2.5, 3.14, a) * .5, k2 = smoothstep(-2.5, -3.14, a) * .5;
   q2 = a > 0. ? q - vec2(20.106, 0.) : q + vec2(20.106, 0.); k = max(k, k2);
   float n = mix(fbm(q * 1.3 + 3.), fbm(q2 * 1.3 + 3.), k), n2 = mix(fbm(q * 1.3 + vec2(3.12, 3.25)), fbm(q2 * 1.3 + vec2(3.12, 3.25)), k);
-  float b = smoothstep(0., .06, y) * smoothstep(.62, .12, y), m = smoothstep(.655, .685, n + b * .12) * b;
+  float b = smoothstep(0., .06, y) * smoothstep(.62, .12, y), m = smoothstep(.655, .685, n + b * .12 - .3 * smoothstep(.29, .42, y)) * b; // None high up, where the strip is squeezed together and they would be thin columns.
   c = mix(c, mix(cs, cl, smoothstep(.35, .5, .55 + (n - n2) * 4.5)), m);
   // Other islands, a long way off, that come up out of the haze.
   for (float i = 0.; i < 2.; i++) {

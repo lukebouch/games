@@ -102,7 +102,7 @@ export function* build(): Generator<number, Built> {
 const GROUND = `float wide = texture2D(noise, vAt.xz * .0063).r - .48, q = wide * .75 + (texture2D(noise, vAt.zx * .021).r - .48) * .4, ny = normalize(vUp).y, fine = texture2D(noise, vAt.xz * .075).r - .48, turned = smoothstep(.3, -.2, dot(normalize(vUp), toSun));
 vec3 k = mix(land[1], land[2], smoothstep(-.2, .2, q)); k *= 1. - .2 * smoothstep(.03, .07, texture2D(noise, vAt.xz * .043 + .3).r - .53) * smoothstep(.75, .9, ny);
 vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) * .011, vAt.y * .0035)).r); // Heather grows in the grass here and there. Rock is streaked the way it falls.
-float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48, chip = texture2D(noise, vec2((vAt.x - vAt.z * .7) * .034 + .2, vAt.y * .017 + vAt.z * .006)).r - .48;
+float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48, chip = texture2D(noise, vec2((vAt.x + vAt.z * .7) * .034 + .2, vAt.y * .009 + vAt.z * .006)).r - .48;
 k = mix(k, vec3(.34, .19, .2), smoothstep(.04, .07, fine + wide * .7 - .125) * .4 * smoothstep(-.1, .3, dot(normalize(vUp), toSun)));
 rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen * (1. - turned);
 float bare = smoothstep(.75, .69, ny + q * .15 + fine * .13); k = mix(k, rock, bare); float lies = smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.44, .82, ny); k = mix(k, land[4], smoothstep(.42, .56, lies + (fine * .55 + streak * .9 + chip * .8) * smoothstep(0., .3, lies)));
@@ -122,8 +122,8 @@ k = mix(k, vec3(.6, .4, .24), smoothstep(.76, .84, mark.r + fine * .16) * .8);
 k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));
 // Slopes that face away from the sun go to plum, rock most of all. They still face one half of the sky or the other, which is what gives them a shape there: planes of mauve and of deep plum, that meet along cracks. Haze brings the mauve out from afar, so near by it is lighter to begin with.
 float crag = texture2D(noise, vec2((vAt.x * .8 - vAt.z) * .017, vAt.y * .0042 + vAt.x * .002) + .6).r - .48;
-float bulk = texture2D(noise, vec2((vAt.x - vAt.z * .6) * .0062, vAt.y * .0026) + .3).r - .48;
-float face = dot(normalize(vUp), vec3(.5, .35, -.72)) * .3 + bulk * 1.5 + crag * 1.6 + (streak * .9 + chip * .8) * seen, lit = smoothstep(.24, .33, face), plane = smoothstep(-.07, .07, face) * .72 + lit * .28;
+float bulk = texture2D(noise, vec2((vAt.x * .4 + vAt.z) * .0062, vAt.y * .0026) + .3).r - .48; // Each of these runs another way, or they would all be a smear on a cliff that faces the wrong one.
+float face = dot(normalize(vUp), vec3(.5, .35, -.72)) * .3 + bulk * 1.5 + crag * 1.6 + (streak * 1.1 + chip * .6) * seen, lit = smoothstep(.24, .33, face), plane = smoothstep(-.07, .07, face) * .72 + lit * .28;
 k *= mix(vec3(1.), mix(mix(vec3(.86, .85, .92), vec3(.98, .94, .98), plane), mix(vec3(.74, .68, .77), vec3(1.3, 1.08, 1.02) * (1. + .32 * seen * lit), plane), smoothstep(.76, .67, ny)), turned);
 diffuseColor.rgb = k * (1. + (q * .35 + fine * .3) * (1. - .6 * turned));
 // Where the sun is, a plane is in its way.

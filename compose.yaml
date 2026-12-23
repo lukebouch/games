@@ -13,6 +13,10 @@ services:
       LOG_DIR: /app/logs
       # The password for /admin, from .env beside this file. Without one there is no admin page.
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      # A Cloudflare TURN key (dashboard: Realtime > TURN Server), from .env too, for voice calls between people who can't
+      # connect directly, as on the same guest Wi-Fi. Without one, those calls don't connect.
+      TURN_KEY_ID: "${TURN_KEY_ID:-}"
+      TURN_KEY_API_TOKEN: "${TURN_KEY_API_TOKEN:-}"
       # Under mem_limit, leaving room for memory outside the JavaScript heap, so Node reports running out before Docker kills it.
       NODE_OPTIONS: --max-old-space-size=1024
     ports:

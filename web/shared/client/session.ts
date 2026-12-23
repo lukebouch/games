@@ -1,5 +1,5 @@
 // This page's place in a room: getting in, staying connected, and what it has been told.
-import { QUICK, SPECTATOR, type ClientMsg, type RoomView } from '../protocol.ts';
+import { QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
@@ -28,7 +28,7 @@ export type Hooks = {
   view: (view: unknown, own: unknown) => void;
   news: (text: string) => void;
   /** The server let us into the voice call. */
-  call: (call: number) => void;
+  call: (call: number, relay?: Relay) => void;
   /** It didn't: see ServerMsg. */
   nocall: (refused: boolean, wait: number) => void;
   signal: (from: number, call: number, data: string) => void;
@@ -101,7 +101,7 @@ export class Session {
       heard: {
         view: m => this.seen(m),
         v: m => this.seen(m),
-        call: m => hooks.call(m.call),
+        call: m => hooks.call(m.call, m.relay),
         nocall: m => hooks.nocall(m.refused, m.wait),
         signal: m => hooks.signal(m.from, m.call, m.data),
         sync: m => {

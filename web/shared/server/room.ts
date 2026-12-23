@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Device, type Drawing, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Device, type Drawing, type FrameRates, type Person, type Phase, type Relay, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -68,6 +68,8 @@ export const RESTORED_GRACE = 180;
 
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
+  /** The relay for voice calls, if there is one now: the same for every room. */
+  static relay: () => Relay | undefined = () => undefined;
   players: Player[] = [];
   playlist?: Playlist;
   private next?: ReturnType<Playlist['next']>;
@@ -339,8 +341,11 @@ export class Room {
   private enter(p: Player) {
     Object.assign(p, { voice: p.voice || ++this.calls, asking: undefined, trusted: true });
     this.dirty = true;
-    this.say(p, { t: 'call', call: p.voice! });
+    this.admit(p);
   }
+  private admit(p: Player) { const relay = Room.relay(); this.say(p, { t: 'call', call: p.voice!, ...(relay && { relay }) }); }
+  /** There is a new login for the relay, which everyone in the call is given. */
+  relayed() { for (const p of this.players) if (p.voice) this.admit(p); }
   private say(p: Player, m: ServerMsg) { p.send?.(JSON.stringify(m)); }
   /** Passes on what one browser says to another to set the call up. Late words, from or for a call that is over, go no further. */
   signal(p: Player, to: number, call: number, mine: number, data: string) {

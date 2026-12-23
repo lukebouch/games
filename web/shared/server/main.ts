@@ -16,6 +16,7 @@ import { signedInAs } from './admin.ts';
 import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
 import { keepRooms, takeRooms } from './restart.ts';
+import { Relays } from './relay.ts';
 
 // Written down before the process goes. Docker starts it again.
 for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
@@ -33,6 +34,16 @@ const playable = () => games.filter(g => !OFF.includes(g.info.id));
 if (kept) for (const saved of takeRooms(kept)) {
   try { rooms.set(saved.code, Room.restore(saved, playable(), undefined, log, (game, text) => journals.keep(game, text))); }
   catch (e) { log('error', 'room.restore.failed', { room: saved.code, ...errorOf(e) }); }
+}
+// Without a key, voice calls only work between browsers that can reach each other.
+const { TURN_KEY_ID, TURN_KEY_API_TOKEN } = process.env;
+if (TURN_KEY_ID && TURN_KEY_API_TOKEN) {
+  const relays = new Relays(TURN_KEY_ID, TURN_KEY_API_TOKEN, {
+    ready: () => { log('info', 'relay.ready'); for (const r of rooms.values()) r.relayed(); },
+    failed: e => log('error', 'relay.failed', errorOf(e)),
+  });
+  Room.relay = () => relays.current;
+  void relays.renew();
 }
 const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
 const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
@@ -354,7 +365,7 @@ process.on('SIGTERM', () => {
 });
 
 http.listen(port, () => {
-  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null, admin: !!process.env.ADMIN_PASSWORD, ...(rooms.size && { restored: rooms.size }) });
+  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null, admin: !!process.env.ADMIN_PASSWORD, relay: !!(TURN_KEY_ID && TURN_KEY_API_TOKEN), ...(rooms.size && { restored: rooms.size }) });
   if (!process.stdout.isTTY) return;
   console.log(`Games: http://localhost:${port}`);
   for (const a of Object.values(networkInterfaces()).flat()) if (a?.family === 'IPv4' && !a.internal) console.log(`  on network: http://${a.address}:${port}`);

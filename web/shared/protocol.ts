@@ -86,10 +86,12 @@ export type ServerMsg =
   | { t: 'waiting'; code: string; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
   | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room
   | { t: 'cast'; text: string } // how showing the room on a TV went
-  | { t: 'call'; call: number } // they are in the voice call
+  | { t: 'call'; call: number; relay?: Relay } // they are in the voice call. Said again when there is a new `relay` login
   | { t: 'nocall'; refused: boolean; wait: number } // not let in: the host said no, or they asked again too soon. They can ask again in `wait` seconds
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
+/** A login to the server that passes sound on between browsers that can't reach each other (shared/server/relay.ts). */
+export type Relay = { urls: string[]; username: string; credential: string };
 export type FrameRates = { min: number; max: number; avg: number };
 /** How a 3D game was drawing when FPS were sampled: its lighting level and pixels per CSS pixel, which it lowers to keep up. */
 export type Drawing = { level?: 'Low' | 'Medium' | 'High' | 'Ultra'; ratio?: number };

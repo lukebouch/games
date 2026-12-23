@@ -133,7 +133,7 @@ export class Washing {
     for (let i = 0; i <= LONG; i++) for (let k = 0; k < 3; k++) pos.push(Math.cos(k * 2.0944), Math.sin(k * 2.0944), i / LONG);
     for (let i = 0; i < LONG; i++) for (let k = 0; k < 3; k++) { const a = i * 3 + k, b = i * 3 + (k + 1) % 3; idx.push(a, b, a + 3, b, b + 3, a + 3); }
     geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('normal', new BufferAttribute(new Float32Array(pos), 3)); geo.setIndex(idx); geo.instanceCount = 0;
-    const rope = painted({ craft: true, color: C.ROPE, side: DoubleSide, head: 'attribute vec4 from4, to4; attribute vec3 mid; varying float vInk;', pixel: 'varying float vInk;', tint: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .03, .06), smoothstep(1., 1.5, vInk));',
+    const rope = painted({ craft: true, color: C.ROPE, side: DoubleSide, head: 'attribute vec4 from4, to4; attribute vec3 mid; varying float vInk;', pixel: 'varying float vInk;', tint: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .03, .06), smoothstep(.55, .85, vInk));',
       normal: 'float t = position.z; vec3 way3 = normalize(mix(mid - from4.xyz, to4.xyz - mid, t) + 1e-5), side = normalize(cross(way3, vec3(.02, 1., .03))); objectNormal = side * position.x + cross(side, way3) * position.y;',
       // Never thinner than a line of ink, or it would come and go from one pixel to the next. From where it would be, it is one: too thin for a color and an outline both.
       vertex: 'transformed = mix(mix(from4.xyz, mid, t), mix(mid, to4.xyz, t), t); float r4 = mix(from4.w, to4.w, t), ink4 = length((viewMatrix * vec4(transformed, 1.)).xyz) / projectionMatrix[1][1] * .0024; vInk = ink4 / r4; transformed += objectNormal * max(r4, ink4);' });

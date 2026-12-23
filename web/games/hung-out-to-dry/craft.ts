@@ -28,10 +28,10 @@ export class Parts {
   cyl(a: number, b: number, h: number, color: string, at?: At, sides = 8, outer?: Matrix4) { this.add(new CylinderGeometry(a, b, h, sides), color, at, outer); }
   ball(r: number, color: string, at?: At, detail = 2) { this.add(new IcosahedronGeometry(r, detail), color, at); }
   tube(pts: Vector3[], r: number, color: string, n = 8, sides = 4) { this.add(new TubeGeometry(new CatmullRomCurve3(pts), n, r, sides), color); }
-  /** A straight round pole between two places. */
-  pole(a: Vector3, b: Vector3, r: number, color: string, sides = 5) {
+  /** A straight round pole between two places, `open` if nobody sees its ends. */
+  pole(a: Vector3, b: Vector3, r: number, color: string, sides = 5, open = false) {
     const d = b.clone().sub(a), o = new Matrix4().compose(a.clone().addScaledVector(d, 0.5), new Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()), V(1, 1, 1));
-    this.add(new CylinderGeometry(r, r, d.length(), sides), color, {}, o);
+    this.add(new CylinderGeometry(r, r, d.length(), sides, 1, open), color, {}, o);
   }
   /** How many corners there are so far. */
   get count() { return this.pos.length / 3; }

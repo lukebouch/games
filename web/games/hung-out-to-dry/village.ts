@@ -65,22 +65,22 @@ function slender() {
     const A: Vector3[] = [];
     for (let t = -B.tower; t <= B.tower; t += 8) A.push(V(B.x + t, at(t), B.z + q));
     p.tube(A, 0.35, red, 26, 5);
-    for (const d of [-1, 1]) p.pole(V(B.x + d * B.tower, B.top, B.z + q), V(B.x + d * 112, B.deck + 1, B.z + q), 0.3, red);
-    for (let t = -48; t <= 48; t += 6) p.pole(V(B.x + t, 40, B.z + q), V(B.x + t, at(t), B.z + q), 0.14, red, 4);
+    for (const d of [-1, 1]) p.pole(V(B.x + d * B.tower, B.top, B.z + q), V(B.x + d * 112, B.deck + 1, B.z + q), 0.3, red, 5, true);
+    for (let t = -48; t <= 48; t += 6) p.pole(V(B.x + t, 40, B.z + q), V(B.x + t, at(t), B.z + q), 0.14, red, 4, true);
   }
   for (const q of [-2.9, 2.9]) {
-    p.pole(V(B.x - B.reach, B.deck + 1.9, B.z + q), V(B.x + B.reach, B.deck + 1.9, B.z + q), 0.11, red, 4);
-    for (let x = -B.reach; x <= B.reach; x += 5) p.pole(V(B.x + x, B.deck + 0.7, B.z + q), V(B.x + x, B.deck + 1.9, B.z + q), 0.09, red, 4);
+    p.pole(V(B.x - B.reach, B.deck + 1.9, B.z + q), V(B.x + B.reach, B.deck + 1.9, B.z + q), 0.11, red, 4, true);
+    for (let x = -B.reach; x <= B.reach; x += 5) p.pole(V(B.x + x, B.deck + 0.7, B.z + q), V(B.x + x, B.deck + 1.9, B.z + q), 0.09, red, 3, true);
   }
   for (const s of L.strung()) if (poled(s)) for (const [e, y] of [[V(...s.a), s.foot[0]], [V(...s.b), s.foot[1]]] as const) {
     mast(p, e, y);
-    if (y <= 0) for (const q of [-1, 1]) p.pole(V(e.x + q * 1.9, 0.9, e.z), V(e.x, 6, e.z), 0.12, '#8a5a3c');
+    if (y <= 0) for (const q of [-1, 1]) p.pole(V(e.x + q * 1.9, 0.9, e.z), V(e.x, 6, e.z), 0.12, '#8a5a3c', 4, true);
   }
   return p.build();
 }
 /** A pole for washing, from the ground at `y` to where the line is tied at `e`: thinner toward its top, which is painted in rings, with the line lashed round it. */
 function mast(p: Parts, e: Vector3, y: number) {
-  const wood = '#8a5a3c', r = (h: number) => 0.4 - 0.17 * (h - y) / (e.y - y), ring = (a: number, b: number, color: string, out = 0) => p.add(new CylinderGeometry(r(b) + out, r(a) + out, b - a, 8, 1, true), color, { x: e.x, y: (a + b) / 2, z: e.z });
+  const wood = '#8a5a3c', r = (h: number) => 0.4 - 0.17 * (h - y) / (e.y - y), ring = (a: number, b: number, color: string, out = 0) => p.add(new CylinderGeometry(r(b) + out, r(a) + out, b - a, 7, 1, true), color, { x: e.x, y: (a + b) / 2, z: e.z });
   const top = e.y + 1.3; let at = top;
   for (const [long, color] of [[0.8, C.HOUSES[0]], [0.55, C.ROPE], [0.55, ROPED], [0.55, C.ROPE], [1.1, C.HOUSES[0]], [0.7, C.ROPE]] as const) { ring(at - long, at, color, color === ROPED ? 0.09 : 0.012); at -= long; }
   ring(y - 1, at, wood);

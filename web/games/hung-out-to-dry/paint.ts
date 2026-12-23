@@ -1,9 +1,8 @@
 // Makes every material paint in the same light, and turns what they draw into a painting: brush strokes, soft bands of light, and ink.
-import { Color, DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+import { DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
 import { LIGHT, SUN, WATER } from './look.ts';
 import { SIZE, rng } from './land.ts';
 
-export const srgb = (s: string) => new Color(s);
 /** From light to what is seen. Everything does it as it is drawn, so what the brush works on is eight bits a color. */
 export const TONE = `vec3 toned(vec3 x) { x *= ${LIGHT.exposure.toFixed(2)}; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return pow(clamp(x, 0., 1.), vec3(1. / 2.2)); }`;
 /** The far plane, which the ink needs too. */
@@ -89,7 +88,7 @@ export function grain(size = 256): DataTexture {
 }
 
 const quad = 'precision highp float; in vec3 position; out vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
-const BRUSH = `precision highp float; in vec2 u; out vec4 o; uniform sampler2D t, noise, depth; uniform vec2 px; uniform float rad;
+const BRUSH = `precision highp float; precision highp sampler2D; in vec2 u; out vec4 o; uniform sampler2D t, noise, depth; uniform vec2 px; uniform float rad;
 // Each of six ways from here, how even the paint is. The evenest wins, which leaves flat strokes with clean edges.
 void main() {
   // Near things are painted with a finer brush, or their edges fray.
@@ -110,7 +109,7 @@ void main() {
   }
   o = vec4(best, 1.);
 }`;
-const INK = `precision highp float; in vec2 u; out vec4 o; uniform sampler2D t, brush, depth, noise; uniform vec2 px, look; uniform float brushed, pen;
+const INK = `precision highp float; precision highp sampler2D; in vec2 u; out vec4 o; uniform sampler2D t, brush, depth, noise; uniform vec2 px, look; uniform float brushed, pen;
 float D(vec2 p) { float d = texture(depth, p).r * 2. - 1.; return 2. * ${NEAR.toFixed(1)} * ${FAR.toFixed(1)} / (${(FAR + NEAR).toFixed(1)} - d * ${(FAR - NEAR).toFixed(1)}); }
 float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
 // How far things are is compared as one over it, which is even across anything flat, however steeply it is seen.
@@ -135,7 +134,7 @@ void main() {
 /** How many pixels further it looks for the end of an edge, each time. */
 const REACH = [1, 1, 1.5, 2, 2, 3, 4, 8];
 // Takes the steps out of slanting edges and ink lines, which would crawl as they move. It is FXAA: it finds how far along a step it is, and leans on the pixel across it by as much. How light each pixel is comes in its alpha.
-const SMOOTH = `precision highp float; in vec2 u; out vec4 o; uniform sampler2D t; uniform vec2 px;
+const SMOOTH = `precision highp float; precision highp sampler2D; in vec2 u; out vec4 o; uniform sampler2D t; uniform vec2 px;
 float L(vec2 p) { return textureLod(t, p, 0.).a; }
 void main() {
   vec4 here = textureLod(t, u, 0.); vec2 X = vec2(px.x, 0.), Y = vec2(0., px.y);

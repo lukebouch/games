@@ -64,6 +64,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const engine = new Engine(signal), ears = new Ears(signal, engine), director = new Director(), pegs = L.pegs(), colors = new Colors();
   let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, lap: Lap | null = null;
   const shots: Shot[] = [], flying: Flying[] = [], whisks: Whisk[] = [];
+  /** Our own pins that were over here before the server said a word about them, on a very slow connection. They have been seen and heard already. */
+  let unsaid = 0;
   let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, wrecked = false, pinAt = 0, watched = 0, ready = false, started = false;
   const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world);
   const sky = new Aloft(spectating ? null : myId, {
@@ -88,7 +90,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     own = o;
     sky.view(v, o, performance.now() / 1000);
     v = snap = sky.shown!;
-    if (o.life !== life && o.me) { eye.cut(); if (life) tell(S.back); }
+    if (o.life !== life && o.me) { unsaid = 0; eye.cut(); if (life) tell(S.back); }
     colors.settle(v.players, sky.loose);
     settled();
     const left = Math.ceil(v.left);
@@ -131,7 +133,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       colors.lost(e.id, e.n, []);
     } else if (e.e === 'pin') {
       const mine = e.id === myId && shots.find(s => s.guess);
-      if (mine) aimed(mine, e.p, e.v); else { if (e.id === myId) tell(S.pin()); else sound(S.pin, e.p); if (show) shoot(e.id, e.p, e.v, false); }
+      if (mine) aimed(mine, e.p, e.v); else if (e.id === myId && unsaid) unsaid--; else { if (e.id === myId) tell(S.pin()); else sound(S.pin, e.p); if (show) shoot(e.id, e.p, e.v, false); }
     }
     else if (e.e === 'warn') tell(S.warn);
     else if (e.e === 'move') { tell(S.move); if (show && was) moments.move(L.spots()[was.hoop.at], L.spots()[snap!.hoop.at]); }
@@ -227,7 +229,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   /** Which color a piece on a line is, unless it is still on its way there. */
   const dress = (id: number, i: number, kind: number) => (whisked(id, i) ? -1 : colors.worn(id, i, kind));
   function paint(now: number, dt: number) {
-    const { washing } = world, over = !!lap?.on;
+    // Things go where they are going, but nothing whirls for whoever would rather it didn't.
+    const { washing } = world, over = !!lap?.on, spin = still() ? 0 : 1;
     world.begin();
     aged(whisks, dt, WHISK);
     for (const p of snap!.players) {
@@ -242,7 +245,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
         // Snatched to the front of the line, and then down it to its place.
         const i = w.i, kind = +kinds[i], u = w.t / WHISK, g = 1 - (1 - Math.min(1, u * 1.5)) ** 2, j = lerp(Math.min(i, 1), i, clamp((u - 0.45) / 0.55, 0, 1) ** 2), a = 3 + Math.floor(j) * 3, b = Math.min(3 + i * 3, a + 3), f = j % 1;
         const X = lerp(w.p[0], lerp(d.hang[a], d.hang[b], f), g), Y = lerp(w.p[1], lerp(d.hang[a + 1], d.hang[b + 1], f), g) + Math.sin(g * Math.PI) * 1.6, Z = lerp(w.p[2], lerp(d.hang[a + 2], d.hang[b + 2], f), g), q = clear(X, Y, Z);
-        if (q > 0.02) washing.laundry({ kind, x: X, y: Y, z: Z, yaw: Math.atan2(cam.x - X, cam.z - Z) + (1 - u) * 7, roll: Math.sin(u * Math.PI) * 1.3, size: lerp(2.6, 1.5, u) * q, seed: colors.worn(p.id, i, kind), blow: -1.6 * (1 - u) - 0.5, held: true });
+        if (q > 0.02) washing.laundry({ kind, x: X, y: Y, z: Z, yaw: Math.atan2(cam.x - X, cam.z - Z) + (1 - u) * 7 * spin, roll: Math.sin(u * Math.PI) * 1.3 * spin, size: lerp(2.6, 1.5, u) * q, seed: colors.worn(p.id, i, kind), blow: -1.6 * (1 - u) - 0.5, held: true });
       }
     }
     const { hoop, pegs: bits } = snap!;
@@ -251,14 +254,15 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     aged(flying, dt, POUR);
     for (const f of flying) {
       // In a spiral, closing on the middle of the hoop.
-      const u = clamp((f.t - f.wait) / POUR, 0, 1), g = u * u * (3 - 2 * u), to = L.spots()[f.to], a = f.n * 0.9 + u * 7, r = Math.sin(u * Math.PI) * 4.5, x = lerp(f.p[0], to.x, g) + Math.cos(a) * r * Math.cos(to.yaw), y = lerp(f.p[1], to.y, g) + Math.sin(a) * r + Math.sin(u * Math.PI) * 2, z = lerp(f.p[2], to.z, g) - Math.cos(a) * r * Math.sin(to.yaw), k = clear(x, y, z);
-      if (k > 0.02) washing.laundry({ kind: f.kind, x, y, z, yaw: now * 6 + f.n, roll: u * 5, size: (1.5 + Math.sin(u * Math.PI) * 0.7) * (1 - u ** 4) * k, seed: f.seed, blow: 0.6 });
+      const u = clamp((f.t - f.wait) / POUR, 0, 1), g = u * u * (3 - 2 * u), to = L.spots()[f.to], a = f.n * 0.9 + u * 7, r = Math.sin(u * Math.PI) * 4.5 * spin, x = lerp(f.p[0], to.x, g) + Math.cos(a) * r * Math.cos(to.yaw), y = lerp(f.p[1], to.y, g) + Math.sin(a) * r + Math.sin(u * Math.PI) * 2, z = lerp(f.p[2], to.z, g) - Math.cos(a) * r * Math.sin(to.yaw), k = clear(x, y, z);
+      if (k > 0.02) washing.laundry({ kind: f.kind, x, y, z, yaw: now * 6 * spin + f.n, roll: u * 5 * spin, size: (1.5 + Math.sin(u * Math.PI) * 0.7) * (1 - u ** 4) * k, seed: f.seed, blow: 0.6 });
     }
+    for (const s of shots) if (s.guess && s.t + dt >= G.PIN_LIFE) unsaid++;
     aged(shots, dt, G.PIN_LIFE);
     for (const s of shots) {
       const j = 1 - Math.exp(-dt * 12); s.x -= s.off[0] * j; s.y -= s.off[1] * j; s.z -= s.off[2] * j; for (let i = 0; i < 3; i++) s.off[i] -= s.off[i] * j;
       const k = s.t, x = s.x + s.v[0] * k, y = s.y + s.v[1] * k + 1.8 * Math.exp(-k * 7), z = s.z + s.v[2] * k, d = all.get(s.by), out = Math.min(1, k * 12);
-      washing.clothespin(x, y, z, Math.atan2(-s.v[0], -s.v[2]), Math.atan2(s.v[1], Math.hypot(s.v[0], s.v[2])), now * 14);
+      washing.clothespin(x, y, z, Math.atan2(-s.v[0], -s.v[2]), Math.atan2(s.v[1], Math.hypot(s.v[0], s.v[2])), now * 14 * spin);
       moments.twang(s, k, out, d);
     }
     if (!over) {
@@ -310,7 +314,5 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const pads = padReader();
   // For measuring and looking from outside (scripts/hung-out-visit.ts).
   (globalThis as { hungOutToDry?: unknown }).hungOutToDry = { sky, cam, stats: () => world.stats(), from: (at: number[] | null) => { eye.from = at; } };
-  /** Back on a new connection to the same match. */
-  function rejoined() { sky.rejoined(); hud.missed(); }
-  return { view, tick, frame, rejoined };
+  return { view, tick, frame, /** Back on a new connection to the same match. */ rejoined: () => sky.rejoined() };
 }

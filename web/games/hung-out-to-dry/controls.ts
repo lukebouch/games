@@ -48,7 +48,7 @@ export class Controls {
     return did;
   }
   private follow(b: P.Body): { k: P.Control; crashed: boolean } {
-    const { sure, queue, guess } = this, late = this.owed;
+    const { sure, queue, guess, before } = this, late = this.owed;
     // Whatever else has been done to it counts too.
     if (!this.owed) Object.assign(sure, b); else sure.n = b.n;
     if (queue.length - this.owed > MANY) while (queue.length > 1) this.skip();
@@ -58,6 +58,8 @@ export class Controls {
     if (!queue.length) {
       // Nobody crashes only because their controls are late, unless they never come.
       const hit = P.step(b, k, TICK);
+      // Until then it waits in front of whatever it would hit, and isn't seen to go on into the hill.
+      if (hit) Object.assign(b, before);
       if (this.owed > LATE) { crashed = hit; this.away = true; this.last = P.IDLE; this.settle(); }
     } else {
       if (late) { Object.assign(guess, b); P.step(guess, k, TICK); this.seen = guess; }
@@ -68,7 +70,7 @@ export class Controls {
         crashed = P.step(sure, q.k, TICK);
       }
       Object.assign(b, sure);
-      for (let i = 0; i < this.owed && !crashed; i++) P.step(b, held(this.last), TICK);
+      for (let i = 0; i < this.owed && !crashed; i++) if (P.step(b, held(this.last), TICK)) break;
     }
     this.look();
     return { k, crashed };

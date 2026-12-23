@@ -70,6 +70,8 @@ export type View = {
   /** The way each has come, for somebody new. */
   trails: { id: number; pts: number[] }[] | null;
   events: Event[];
+  /** What else everyone did, once it is over: the most they brought in at once, and how often they cut a line. */
+  deeds: { id: number; best: number; cuts: number }[] | null;
 };
 /** For one player: the last of their controls that has been used, and exactly how they are. */
 export type Own = { ack: number; me: Body | null; pins: number; pinIn: number; out: number; life: number };

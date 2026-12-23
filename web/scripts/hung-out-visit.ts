@@ -10,13 +10,13 @@
 //   await t.film('name', 4000)            a picture 10 times a second, side by side in one, to see something move
 //   await t.hear('name', 8000)            records what is heard for that many milliseconds, as a .webm. MUSIC and EFFECTS say how loud each is, 0 to 100
 //   await t.server('return s.score')      runs code in the match itself, `m` being the match, `s` your seat, `b` its body, and `G`, `L` and `P` the rules, land and physics, and gives back what it returns, as JSON
-// ROBOTS is how many there are, none if left out, MODE=1 has teams, MINUTES is how long the match is, READY=1 keeps the countdown, SIZE is how big the window is, WITH=touch plays on a phone turned sideways, WITH=tall on one held upright, STILL=1 asks for less motion, WATCH=1 looks on as a spectator, and DPR is how many pixels to each.
+// ROBOTS is how many there are, none if left out, MODE=1 has teams, MINUTES is how long the match is, READY=1 keeps the countdown, SIZE is how big the window is, WITH=touch plays on a phone turned sideways, WITH=tall on one held upright, STILL=1 asks for less motion, WATCH=1 looks on as a spectator, DPR is how many pixels to each, and BROWSER is webkit or firefox instead of Chrome, once Playwright has installed it.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, firefox, webkit, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), [folder, plan] = process.argv.slice(2), env = process.env;
@@ -53,11 +53,12 @@ const cacheDir = join(root, `node_modules/.cache/visit-${port}`);
 process.on('exit', () => rmSync(cacheDir, { recursive: true, force: true }));
 const dev = await createServer({ root: join(root, 'shared/client'), configFile: join(root, 'vite.config.ts'), logLevel: 'silent', cacheDir, server: { port: front, strictPort: true, hmr: false, watch: null } });
 await dev.listen();
-const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
+const kind = env.BROWSER, browser = kind ? await (kind === 'webkit' ? webkit : firefox).launch() : await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 
 function visit(page: Page) {
   const wait = (ms: number) => page.waitForTimeout(ms);
-  const ask = (code: string) => new Promise<unknown>((done, failed) => { const id = ++asked; waiting.set(id, [done, failed]); server.send({ id, code }); });
+  // A match that is over and gone never answers.
+  const ask = (code: string) => new Promise<unknown>((done, failed) => { const id = ++asked, late = setTimeout(() => { waiting.delete(id); failed(new Error('The match didn\'t answer. Is it still going?')); }, 8000); waiting.set(id, [v => { clearTimeout(late); done(v); }, e => { clearTimeout(late); failed(e); }]); server.send({ id, code }); });
   const seat = (i: number) => (i ? `m.seats.list.filter(q => q.id < 0)[${i - 1}]` : 's');
   const place = (who: string, x: number, y: number, z: number, yaw: number) => ask(`const q = ${who}, n = q.kinds.length; q.out = 0; q.b = P.newBody(${x}, ${y}, ${z}, ${yaw}); q.b.n = n; q.life++; q.trail.reset(); for (let d = 90; d >= 0; d--) q.trail.push(${x} + Math.sin(${yaw}) * d, ${y}, ${z} + Math.cos(${yaw}) * d, 200); q.trail.hang(q.b.x, q.b.y, q.b.z, n, q.hang); m.fresh = true;`);
   return {

@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
-import { Aloft } from './aloft.ts';
+import { Aloft, Track } from './aloft.ts';
+import { Controls } from './controls.ts';
 import { ground, PEGS, strung } from './land.ts';
 import { Trail } from './line.ts';
 import { hungOutToDry } from './match.ts';
@@ -103,4 +104,20 @@ test('a new player takes over a plane where it was, line and all', () => {
     if (i > 120) { j.add('plane', d!.x, d!.y, d!.z); j.add('last', ...d!.hang.slice(-3)); }
   }
   assert.equal(names.length, 1); assert.ok(j.worst < 0.07, `${j.worst} m`);
+});
+test('someone whose controls are late waits in front of a hill, and isn’t seen inside it', () => {
+  let a = 0; while (ground(Math.sin(a) * 300, Math.cos(a) * 300) <= 90) a += 0.05;
+  const b = P.newBody(Math.sin(a) * 520, 60, Math.cos(a) * 520, a), c = new Controls(); let deepest = 0, crashed = 0;
+  // Theirs come half a second late, thirty at a time.
+  for (let i = 1; i < 900 && !crashed; i++) {
+    if (i % 28 === 0) for (let k = i - 27; k <= i; k++) c.push(k, P.IDLE);
+    if (c.fly(b).crashed) crashed = i; else deepest = Math.max(deepest, ground(b.x, b.z) - b.y);
+  }
+  assert.ok(crashed, 'it still crashes'); assert.ok(deepest < 1.5, `${deepest} m inside`);
+});
+test('the same view twice changes nothing', () => {
+  const t = new Track(), at = (x: number): G.Plane => ({ ...plane, p: [x, 50, 0, 0, 0, 0, 0] }), out = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, f: 0, life: 0 };
+  const plane = setup(1).view().players[0];
+  for (const n of [0, 1, 2, 2, 2]) t.add(n / 30, at(n * 2), n / 30);
+  assert.ok(t.draw(0.08, TICK, out)); assert.ok(Math.abs(out.x - 4.8) < 0.2, `${out.x}`);
 });

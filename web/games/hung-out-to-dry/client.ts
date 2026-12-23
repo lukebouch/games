@@ -23,7 +23,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const card = mount<{ words: string; hung: number; rule: boolean; retry?: boolean }>(ctx.stage, ctx.signal, m => [
     // Where it stays until the start (hud.ts), so that there is time to read it.
     m.rule && Intro({ name: RULE.name, tip: ctx.spectating ? '' : RULE.tip }),
-    h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(73 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, seed: 0 }), h('path', { class: 'hd-peg', d: 'M0-3V4' }))))),
+    h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(73 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, seed: 0 }))))),
     h('p', null, m.words), m.retry && h(Button, { cls: 'go', act: () => void start(), children: 'Try again' }),
   ], { cls: 'hd-load' });
   card.root.role = 'status';

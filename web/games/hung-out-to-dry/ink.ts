@@ -23,12 +23,12 @@ function draw(kind: number, seed: number) {
   return { whole: sheets.map(s => part(s, -9, 9)).join(''), prints: made[print]?.() ?? [], faint: print === GINGHAM, trim: marks.filter(m => m.how === 'trim' && !m.wide).map(m => shape(m.pts)).join(''), base, other };
 }
 const drawn = new Map<string, ReturnType<typeof draw>>();
-/** `seed` picks how it is dyed, as it does in the game. */
+/** A piece of laundry and what holds it. `seed` picks how it is dyed, as it does in the game. */
 export const Piece = ({ kind, seed }: { kind: number; seed: number }) => {
-  const id = `${kind} ${LAUNDRY[kind % LAUNDRY.length].ways.indexOf(wayOf(kind, seed))}`;
+  const id = `${kind} ${LAUNDRY[kind].ways.indexOf(wayOf(kind, seed))}`;
   let p = drawn.get(id);
-  if (!p) drawn.set(id, p = draw(kind % LAUNDRY.length, seed));
-  return h('g', null, h('path', { class: 'hd-edge', d: p.whole }), h('path', { d: p.whole, fill: p.base }), p.prints.map((d, i) => h('path', { key: i, d, fill: p.other, opacity: p.faint ? 0.55 : 1 })), h('path', { d: p.trim, fill: p.other === INK ? CLOTH.cream : p.other }));
+  if (!p) drawn.set(id, p = draw(kind, seed));
+  return h('g', null, h('path', { class: 'hd-edge', d: p.whole }), h('path', { d: p.whole, fill: p.base }), p.prints.map((d, i) => h('path', { key: i, d, fill: p.other, opacity: p.faint ? 0.55 : 1 })), h('path', { d: p.trim, fill: p.other === INK ? CLOTH.cream : p.other }), h('path', { class: 'hd-peg', d: 'M0-3V4' }));
 };
 /** A length of rope. */
 export const Rope = ({ d }: { d: string }) => h('g', { class: 'hd-rope' }, h('path', { d }), h('path', { d }));

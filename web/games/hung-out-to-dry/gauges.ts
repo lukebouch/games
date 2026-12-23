@@ -19,13 +19,13 @@ export function lineBox(into: HTMLElement, signal: AbortSignal) {
     // More than there is room for are only counted.
     const room = Math.floor((w - FROM - 36) / 7) + 1;
     const place = (i: number, of: number) => { const x = FROM + 12 + i * Math.min(27, (w - FROM - 36) / Math.max(1, Math.min(of, room) - 1)); return { transform: `translate(${x.toFixed(1)}px,${rope(x).toFixed(1)}px)` }; };
-    const hung = (kind: string, i: number) => [h(Piece, { kind: +kind, seed: m.dyes[i] }), h('path', { class: 'hd-peg', d: 'M0-3V4' })];
+    const piece = (kind: string, i: number) => h(Piece, { kind: +kind, seed: m.dyes[i] });
     return [
       h('svg', { viewBox: `0 0 ${w} 76`, style: { width: `${m.span}em` }, 'aria-hidden': 'true' },
         h(Rope, { d: `M-120 -4L${Array.from({ length: 17 }, (_, i) => `${i * all / 16} ${rope(i * all / 16).toFixed(1)}`).join('L')}L${all + 120} ${m.on ? -4 : -50}` }),
         // The nearest to the plane is drawn over the next, as it is out there.
-        [...m.kinds.slice(0, room)].map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, hung(k, i)))).reverse(),
-        [...m.lost.slice(0, room)].map((k, i) => i >= n && h('g', { key: `${m.turn} ${i}`, style: place(i, m.lost.length) }, h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, hung(k, i))))),
+        [...m.kinds.slice(0, room)].map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, piece(k, i)))).reverse(),
+        [...m.lost.slice(0, room)].map((k, i) => i >= n && h('g', { key: `${m.turn} ${i}`, style: place(i, m.lost.length) }, h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, piece(k, i))))),
       // An empty line says so itself.
       n > 0 && h('b', { key: `n${m.turn}`, class: `hd-cloth hd-count${m.turn ? m.lost ? ' less' : ' more' : ''}` }, n, n >= G.FULL && h('small', null, 'Full')),
     ];
@@ -68,7 +68,6 @@ export function gauges(into: HTMLElement, signal: AbortSignal) {
   const parts = [...sock.root.querySelectorAll<SVGGElement>('.hd-part>g')];
   let drawnAt = -1, flying = 0;
   return {
-    root,
     /** `now` is for the flutter while boosting. */
     show(me: { fuel: number; dry: boolean } | null, own: { pins: number; pinIn: number }, boosting: boolean, now: number) {
       if (root.hidden === !!me) root.hidden = !me;

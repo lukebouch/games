@@ -1,13 +1,15 @@
 // The room's voice call. Browsers talk straight to each other (WebRTC); the server only introduces them, and no sound passes through it.
-import type { ClientMsg, Person, RoomView } from '../protocol.ts';
+// Where they can't reach each other, a relay passes the sound on, still encrypted, if the server has one (shared/server/relay.ts).
+import type { ClientMsg, Person, Relay, RoomView } from '../protocol.ts';
 import type { Hearing } from './game.ts';
 import { recentCall } from './memory.ts';
 import { gainOf } from './volume.ts';
 import { setVoiceLevel, voiceLevel } from './voices.ts';
 import { report, reportError } from './report.ts';
 
-/** Tells a browser its own address from outside, so others can reach it. Nothing is relayed, so some networks can't connect. */
+/** Tells a browser its own address from outside, so others can reach it. */
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const servers = (relay?: Relay): RTCIceServer[] => (relay ? [...ICE, relay] : ICE);
 const RETRY = 10, LOUD = 0.02, HOLD = 0.35; // seconds, a level from 0 to 1, and seconds
 
 /** Everything one browser says to another. */
@@ -51,7 +53,7 @@ function amp(mixer: AudioContext, stream: MediaStream): Amp {
 
 /** The connection to one other person, for as long as both of their calls last. */
 class Peer {
-  readonly pc = new RTCPeerConnection({ iceServers: ICE });
+  readonly pc: RTCPeerConnection;
   readonly audio = new Audio();
   readonly call: number;
   /** Whoever joined the call later does the offering, so they never both do. */
@@ -72,7 +74,8 @@ class Peer {
   private began = performance.now() / 1000;
   private routes = { mine: new Set<string>(), theirs: new Set<string>() };
   private told: '' | 'connected' | 'failed' = '';
-  constructor(call: number, offers: boolean, mic: MediaStream | null, post: (n: Note) => void, changed: () => void) {
+  constructor(call: number, offers: boolean, mic: MediaStream | null, relay: Relay | undefined, post: (n: Note) => void, changed: () => void) {
+    this.pc = new RTCPeerConnection({ iceServers: servers(relay) });
     this.call = call; this.offers = offers; this.post = post;
     const { pc, audio } = this, track = mic?.getAudioTracks()[0];
     audio.autoplay = true;
@@ -88,6 +91,8 @@ class Peer {
     if (offers) this.offer(); else this.tried = performance.now() / 1000;
   }
   get connected() { return this.pc.connectionState === 'connected'; }
+  /** From the next try on: a connection that works is left alone. */
+  relayed(relay: Relay) { try { this.pc.setConfiguration({ iceServers: servers(relay) }); } catch (e) { reportError('voice relay', e); } }
   play() { if (this.audio.srcObject) void this.audio.play().catch(() => {}); }
   /** Whether the game has them in earshot, to light up as speaking. Turned down by the listener themselves, they still are. */
   earshot = true;
@@ -186,6 +191,7 @@ export class Voice {
   private peers = new Map<number, Peer>();
   /** Which call of ours this is, as the server counts them. 0 until it has let us in. */
   private call = 0;
+  private relay?: Relay;
   private recent?: ReturnType<typeof recentCall>;
   private saved = 0;
   private spoke = -1;
@@ -282,9 +288,11 @@ export class Voice {
     const then = wait >= 90 ? `${Math.round(wait / 60)} minutes` : wait > 1 ? `${wait} seconds` : 'a moment';
     this.ports.tell(`${refused ? 'The host didn’t let you into the call.' : 'You stopped asking a moment ago.'} You can ask again in ${then}.`);
   }
-  /** The server let us in. Everyone hears of it after this. */
-  joined(call: number) {
-    if (!this.on || call === this.call) return;
+  /** The server let us in, or has a new relay for the call we are in. Everyone hears of it after this. */
+  joined(call: number, relay?: Relay) {
+    if (!this.on) return;
+    this.relay = relay;
+    if (call === this.call) { if (relay) for (const p of this.peers.values()) p.relayed(relay); return; }
     this.drop(); this.call = call;
     this.remember();
     this.match();
@@ -347,7 +355,7 @@ export class Voice {
   private add(id: number, call: number) {
     const mine = this.call;
     this.peers.get(id)?.close();
-    const p = new Peer(call, mine > call, this.mic, n => this.ports.send({ t: 'signal', to: id, call, mine, data: JSON.stringify(n) }), () => this.ports.changed());
+    const p = new Peer(call, mine > call, this.mic, this.relay, n => this.ports.send({ t: 'signal', to: id, call, mine, data: JSON.stringify(n) }), () => this.ports.changed());
     this.peers.set(id, p);
     this.levels();
     return p;

@@ -23,7 +23,7 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 <a class="back" href="./">← Back to Bonus Room</a>
 
 <h1>Privacy and terms</h1>
-<p class="sub">Last updated December 21, 2026</p>
+<p class="sub">Last updated December 23, 2026</p>
 
 <p>Bonus Room is a set of small browser games made by one person, Luke Bouch (“I”, “me”), as a hobby. It runs on a computer in my home. I made it to play with friends, and anyone else is welcome to use it for free. This page says what the site does with information about you, and the terms you agree to by using it.</p>
 
@@ -60,9 +60,9 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 <ul>
 <li>Your microphone is used only with your browser’s permission. You can mute or hang up at any time. If you leave the room while in a call, returning with the same name and room code in this browser within five minutes automatically rejoins the call or asks the host again. Your browser remembers the name, code, time and mute setting. If you were muted, you stay muted. Choose Leave call before leaving the room to prevent automatic rejoining.</li>
 <li>The room’s host approves who joins the call. When I am playing in a room, signed in as the site’s admin, I can join and approve others too. Anyone else who chooses Join call waits until they are let in, and until then the server doesn’t connect them to anyone in it. Once let in, they can rejoin without asking for as long as they stay in the room.</li>
-<li>Sound goes directly between the browsers of the people in the call. It doesn’t pass through my server, and I don’t record or keep it. I can’t stop someone else in the call from recording what they hear.</li>
-<li>Because the connection is direct, the browsers of the other people in the call receive your IP address, which someone with the know-how could look at. Don’t join a call with people you wouldn’t want to have it.</li>
-<li>To help browsers find each other, yours contacts public “STUN” servers run by Google and Cloudflare, which see your IP address but none of the sound.</li>
+<li>Sound goes directly between the browsers of the people in the call when they can reach each other. When they can’t, as on some shared networks, Cloudflare’s relay passes it on. It is encrypted between the browsers, so the relay can’t listen. It doesn’t pass through my server, and I don’t record or keep it. I can’t stop someone else in the call from recording what they hear.</li>
+<li>To connect directly, the browsers of the other people in the call receive your IP address, which someone with the know-how could look at. Don’t join a call with people you wouldn’t want to have it.</li>
+<li>To help browsers find each other, yours contacts public “STUN” servers run by Google and Cloudflare, which see your IP address but none of the sound. It may also contact Cloudflare’s relay, which sees your IP address and, if it is needed, carries the encrypted sound.</li>
 </ul>
 
 <h3>What is kept on your own device</h3>
@@ -78,7 +78,7 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 <h3>Others involved</h3>
 <ul>
 <li><b>Cloudflare.</b> Visits from the internet reach my server through Cloudflare, which carries the traffic, sees your IP address and what is sent, and handles it under <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">its own privacy policy</a>.</li>
-<li><b>Google and Cloudflare STUN servers</b>, only if you join a voice call, as described above.</li>
+<li><b>Google and Cloudflare STUN servers, and Cloudflare’s voice relay</b>, only if you join a voice call, as described above.</li>
 <li><b>Other people in your room</b>, who see your name and what you do in the games, and hear you if you are in the call.</li>
 </ul>
 

@@ -255,6 +255,22 @@ test('everyone hears about the room only when it changes, always before the game
   assert.deepEqual(types.slice(0, 4), ['room', 'room', 'room', 'view']);
 });
 
+test('everyone let into the call is given the relay, and each new login for it', () => {
+  const { room, ps: [a, b], got } = setup(3);
+  const told = (i: number) => got[i].filter(m => m.t === 'call');
+  let relay = { urls: ['turn:x'], username: 'one', credential: 'c' };
+  Room.relay = () => relay;
+  try {
+    room.call(a, true, false); room.call(b, true, false);
+    assert.deepEqual([told(0), told(1)], [[{ t: 'call', call: 1, relay }], []]); // not to someone still asking
+    room.answer(a, b.id, true);
+    const old = relay;
+    relay = { ...relay, username: 'two' }; room.relayed();
+    assert.deepEqual(told(1), [{ t: 'call', call: 2, relay: old }, { t: 'call', call: 2, relay }]);
+    assert.deepEqual(told(2), []);
+  } finally { Room.relay = () => undefined; }
+});
+
 test('the voice call outlasts matches, and only those in it can signal each other', () => {
   const { room, ps: [a, b, c], got, run, seen } = setup(3);
   const signals = (i: number) => got[i].filter(m => m.t === 'signal');

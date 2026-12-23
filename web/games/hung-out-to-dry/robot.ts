@@ -129,31 +129,36 @@ function mind(b: P.Body, k: P.Control, m: Brain, time: number, sees: number): P.
 }
 /** What a robot does this tick. Also flies for anyone whose connection is down. */
 export function think(id: number, v: Look, m: Brain, level: number): P.Control {
-  const me = v.planes.find(p => p.id === id)!, { b } = me, skill = SKILL[m.level ?? level] ?? SKILL[1], prey = v.planes.find(p => p.id === m.target);
-  if (v.time > m.until || m.goal === 'chase' && (!prey || prey.out || !prey.b.n) || m.goal === 'pick' && !v.pegs[m.target]?.up || m.goal === 'bank' && !b.n) choose(me, v, m, skill);
-  let k: P.Control;
-  if (m.goal === 'chase' && prey && prey.b.n) {
+  const me = v.planes.find(p => p.id === id)!, { b } = me, skill = SKILL[m.level ?? level] ?? SKILL[1], hunted = () => (m.goal === 'chase' ? v.planes.find(p => p.id === m.target && !p.out && p.b.n) : undefined);
+  if (v.time > m.until || m.goal === 'chase' && !hunted() || m.goal === 'pick' && !v.pegs[m.target]?.up || m.goal === 'bank' && !b.n) choose(me, v, m, skill);
+  const prey = hunted();
+  /** `to` is where its errand is, though it may steer a little ahead of it. */
+  let k: P.Control, to: Place;
+  if (prey) {
     // Cuts across the line near its front, where most of it falls.
     const i = 3 * Math.min(prey.b.n, 1 + Math.floor(prey.b.n * 0.35)), h = prey.hang, t = clamp(dist(b, prey.b) / (b.v + 20), 0, 1.6), sx = -Math.sin(prey.b.yaw) * prey.b.v, sz = -Math.cos(prey.b.yaw) * prey.b.v;
-    const to = { x: h[i] + sx * t, y: h[i + 1] + Math.sin(prey.b.pitch) * prey.b.v * t, z: h[i + 2] + sz * t }, d = dist(b, prey.b);
+    const d = dist(b, prey.b);
+    to = { x: h[i] + sx * t, y: h[i + 1] + Math.sin(prey.b.pitch) * prey.b.v * t, z: h[i + 2] + sz * t };
     k = steer(b, to, m, v.time, skill);
     const off = Math.abs(round(b, { x: h[i], y: h[i + 1], z: h[i + 2] }));
     if (d < 75 && off < 0.2 && v.time > m.fireAt) { k.fire = true; m.fireAt = v.time + skill.pin + Math.random() * skill.pin; }
     k.boost = d > 35 && off < 0.5 && b.fuel > 1 - skill.boost;
   } else if (m.goal === 'catch') {
     const l = v.loose.find(q => q.id === m.target);
-    if (!l) { m.until = 0; k = steer(b, v.spot, m, v.time, skill); } else k = steer(b, { x: l.x, y: l.y - G.FALL * clamp(dist(b, l) / b.v, 0, 3) * 0.6, z: l.z }, m, v.time, skill);
+    if (!l) m.until = 0;
+    to = l ?? v.spot;
+    k = steer(b, l ? { x: l.x, y: l.y - G.FALL * clamp(dist(b, l) / b.v, 0, 3) * 0.6, z: l.z } : v.spot, m, v.time, skill);
   } else if (m.goal === 'bank') {
-    const s = bankAt(b, v, skill.sharp);
-    k = steer(b, s, m, v.time, skill, 8);
-    k.boost = b.n >= 4 && dist(b, s) > 60 && Math.abs(k.x) < 0.4 && b.fuel > 1 - skill.boost;
-    if (dist(b, s) < 60) { m.want = Math.max(3, skill.want + m.greed + Math.floor(Math.random() * skill.more)); if (b.n >= 10 && !m.joy) m.joy = v.time + 1.6; }
+    to = bankAt(b, v, skill.sharp);
+    k = steer(b, to, m, v.time, skill, 8);
+    k.boost = b.n >= 4 && dist(b, to) > 60 && Math.abs(k.x) < 0.4 && b.fuel > 1 - skill.boost;
+    if (dist(b, to) < 60) { m.want = Math.max(3, skill.want + m.greed + Math.floor(Math.random() * skill.more)); if (b.n >= 10 && !m.joy) m.joy = v.time + 1.6; }
   } else {
-    const peg = v.pegs[m.target]?.peg ?? v.spot, row = m.target - m.target % L.PEGS, end = v.pegs[m.target - row < L.PEGS / 2 || !skill.sharp ? row + L.PEGS - 1 : row]?.peg;
+    const peg = to = v.pegs[m.target]?.peg ?? v.spot, row = m.target - m.target % L.PEGS, end = v.pegs[m.target - row < L.PEGS / 2 || !skill.sharp ? row + L.PEGS - 1 : row]?.peg;
     // Runs down the line when it is lined up with it.
     k = steer(b, end && dist(b, peg) < 14 ? { x: peg.x + (end.x - peg.x) * 0.3, y: peg.y, z: peg.z + (end.z - peg.z) * 0.3 } : peg, m, v.time, skill);
   }
-  if (skill.dash && b.fuel > 0.3 && Math.abs(k.x) < 0.25 && m.goal !== 'chase' && dist(b, m.goal === 'bank' ? v.spot : v.pegs[m.target]?.peg ?? v.spot) > 70) k.boost = true;
+  if (skill.dash && b.fuel > 0.3 && Math.abs(k.x) < 0.25 && !prey && dist(b, to) > 70) k.boost = true;
   // Someone close behind with a line to lose for it.
   if (skill.wary && b.n > 3 && v.time > m.rollAt && v.planes.some(o => G.rivals(me, o) && !o.out && dist(o.b, b) < skill.wary && Math.abs(round(o.b, b)) < 0.3)) { k.roll = true; m.rollAt = v.time + 2.5 / skill.keen + Math.random() * 2; k.boost ||= b.fuel > 0.4; }
   // It has just brought a lot in, and is pleased.

@@ -38,6 +38,8 @@ export function capture(canvas: HTMLElement, o: { moved: (x: number, y: number) 
   }
   return {
     get locked() { return locked(); },
+    /** Asked for, and not answered yet. */
+    get asking() { return asking; },
     /** This browser won't hold the mouse, so it has to be played from where it is on the page. */
     get loose() { return loose; },
     /** Call from a click or a key. */

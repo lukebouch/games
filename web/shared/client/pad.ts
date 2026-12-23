@@ -40,13 +40,14 @@ function current(): Gamepad | null {
  * its, as the keys are, so a game reads nothing then: only a reader for `dialogs` does.
  */
 export function padReader(o: { dialogs?: boolean } = {}) {
-  let was: Set<Button> | null = null, theirs = new Set<Button>();
+  let was: Set<Button> | null = null, theirs = new Set<Button>(), under = false;
   return () => {
     const g = current();
     if (!g) { was = null; return null; }
     const held = new Set((Object.keys(B) as Button[]).filter(b => down(g, b)));
-    if (!o.dialogs && document.querySelector('dialog:modal')) { was = null; theirs = held; return null; }
-    // One pressed in a dialog stays the dialog's until it is let go, though the dialog closed with it.
+    if (!o.dialogs && document.querySelector('dialog:modal')) { was = null; under = true; return null; }
+    // One pressed in a dialog stays the dialog's until it is let go, though the dialog closed with it, and maybe before anything here saw it pressed.
+    if (under) { theirs = held; under = false; }
     for (const b of theirs) if (!held.has(b)) theirs.delete(b);
     // View answers whoever asks to join the call (shared/client/asks.tsx), and is the game's again once nobody does.
     if (!o.dialogs && held.has('view') && document.querySelector('#asks')) theirs.add('view');

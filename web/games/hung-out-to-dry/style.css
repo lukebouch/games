@@ -115,7 +115,7 @@
   /* What it is about lies at the foot, clear of the count and your plane. */
   & .kit-intro{inset:auto auto max(5cqh,var(--b)) 50%;translate:-50% 0;width:max-content;max-width:calc(100cqw - 2*var(--in));padding:.35em .9em .45em;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:var(--torn);text-shadow:none;text-wrap:balance;& b{font:800 1.3em/1.25 var(--body);letter-spacing:-.015em}& :is(p,small){margin:0;font-size:1em;font-weight:700}}}
 /* Whatever else belongs there waits for it. */
-[data-game=hung-out-to-dry]:has(:is(.hd-intro,.hd-load):not([hidden]) .kit-intro) #hint{visibility:hidden}
+[data-game=hung-out-to-dry]:has(:is(.hd-intro,.hd-load):not([hidden]) .kit-intro) :is(#hint,.hd-ask){visibility:hidden}
 @container hd (max-width:1000px) or (max-aspect-ratio:5/3){[data-game=hung-out-to-dry]:has(.hd-intro:not([hidden]) .kit-intro) :is(.hd-keys,.hd-fuel){opacity:0}}
 .hd-load{position:absolute;inset:0;z-index:5;overflow:hidden;display:grid;place-content:center;justify-items:center;padding-bottom:10cqh;background:linear-gradient(#4b62ab,#c98aa0 34%,#f0b28e 62%,#ffd9a0);color:var(--ink);font-weight:800;text-align:center;text-wrap:balance;
   & svg{width:min(34em,100cqw)}&>p{font-size:1.3em;font-weight:800;max-width:24em;padding:.9em 1em 0}& .go{margin-top:1em;border:var(--line) solid var(--ink);border-radius:var(--torn)}}

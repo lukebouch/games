@@ -4,6 +4,7 @@ import * as L from './land.ts';
 import * as P from './physics.ts';
 import { Trail, clipped, falling } from './line.ts';
 import { Sketch, type Eye } from './sketch.ts';
+import { kept } from './steer.ts';
 import { plural } from '../../kit/format.ts';
 import { forDevice } from '../../kit/input/device.ts';
 import { film, type Kit, type Picture, type Tutorial } from '../../shared/client/tutorial.ts';
@@ -171,11 +172,11 @@ const sides: Picture = { view: VIEW, loop: 3.2, still: 0.5, draw(k, t) {
   k.tag('Red 24', 30, 9, { color: G.TEAM_COLORS[0], ink: '#fff' }); k.tag('Blue 31', 130, 9, { color: G.TEAM_COLORS[1], ink: '#fff' });
 } };
 export const tutorial = (s: G.Settings): Tutorial => {
-  const teams = s.mode === 1, whose = teams ? 'a rival’s' : 'someone’s';
+  const teams = s.mode === 1, whose = teams ? 'a rival’s' : 'someone’s', { pull, invert } = kept.get();
   return {
     goal: `Your plane trails a clothesline. Fill it with laundry and fly it through the hoop. ${teams ? 'The team' : 'The player'} who delivers the most in ${plural(s.minutes, 'minute')} wins.`,
     controls: [
-      ['Steer', by('[W] [A] [S] [D] or the arrow keys. [W] goes up and [S] goes down.', 'The left stick. Push it up to climb and pull it down to dive.', 'Drag on the left. Drag up to climb and down to dive.')],
+      ['Steer', by(`[W] [A] [S] [D] or the arrow keys. ${pull ? '[S] goes up and [W] goes down.' : '[W] goes up and [S] goes down.'}`, `The left stick. ${invert ? 'Pull it down to climb and push it up to dive.' : 'Push it up to climb and pull it down to dive.'}`, `Drag on the left. ${invert ? 'Drag down to climb and up to dive.' : 'Drag up to climb and down to dive.'}`)],
       ['Boost', by('Hold [Shift]', 'Hold [A] or [RT]', 'Hold [Boost]')],
       ['Fire a clothespin', by('[Space]', '[X]', '[Fire]')],
       ['Barrel roll', by('[Q] or [E]', '[LB], [RB] or [B]', '[Roll]')],

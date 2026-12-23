@@ -87,3 +87,24 @@ test('the nearest spot that way is found, dead ahead before off to the side', ()
   assert.equal(nextSpot(all, a, 1, 0), right); assert.equal(nextSpot(all, a, 0, 1), below);
   assert.equal(nextSpot(all, a, -1, 0), null); assert.equal(nextSpot(all, right, 0, 1), askew);
 });
+test('in a dialog a slider and the box to tick under it are one under the other, by their rows', () => {
+  const at = (x: number, y: number, width: number) => ({ getBoundingClientRect: () => ({ x, y, width, height: 20 }) }) as unknown as Element;
+  // Two columns, and a box in the second that is nearer to the slider than the one in its own.
+  const slider = at(130, 0, 180), box = at(0, 90, 20), other = at(400, 30, 20), rows = new Map([[slider, at(0, 0, 370)], [box, at(0, 90, 370)], [other, at(400, 30, 370)]]), row = (e: Element) => rows.get(e)!;
+  assert.equal(nextSpot([slider, box, other], slider, 0, 1), other); assert.equal(nextSpot([slider, box, other], slider, 0, 1, row), box);
+});
+test('the press that closes a dialog is never the game’s, however it is let go', async () => {
+  const g = globalThis as Record<string, unknown>, was = ['document', 'addEventListener', 'navigator'].map(k => [k, Object.getOwnPropertyDescriptor(g, k)] as const);
+  let up = true, held: number[] = [];
+  const set = (k: string, value: unknown) => Object.defineProperty(g, k, { value, configurable: true });
+  set('addEventListener', () => {}); set('document', { hasFocus: () => true, querySelector: () => (up ? {} : null), body: { classList: { toggle() {} } } });
+  set('navigator', { getGamepads: () => [{ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held.includes(i), value: 0 })) }] });
+  try {
+    const { padReader, B } = await import('../../shared/client/pad.ts'), read = padReader();
+    assert.equal(read(), null);
+    // Pressed and closed since the last look.
+    held = [B.B]; up = false; assert.ok(!read()!.held('B')); assert.ok(!read()!.held('B'));
+    held = [B.B, B.A]; const both = read()!; assert.ok(both.hit('A') && !both.held('B'));
+    held = []; read(); held = [B.B]; assert.ok(read()!.hit('B'));
+  } finally { for (const [k, d] of was) if (d) Object.defineProperty(g, k, d); else delete g[k]; }
+});

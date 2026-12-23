@@ -3,9 +3,9 @@
 /** The ones that can be reached: shown, and not disabled. */
 export const reachable = <T extends HTMLElement & { disabled: boolean }>(all: Iterable<T>) => [...all].filter(e => !e.disabled && e.getClientRects().length);
 
-/** The nearest that way on the screen, or null. Dead ahead beats off to the side. */
-export function nextSpot<T extends Element>(spots: readonly T[], at: Element, dx: number, dy: number): T | null {
-  const mid = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+/** The nearest that way on the screen, or null. Dead ahead beats off to the side. `of` is what stands for each where that isn't itself, such as the row it is in. */
+export function nextSpot<T extends Element>(spots: readonly T[], at: Element, dx: number, dy: number, of = (e: Element) => e): T | null {
+  const mid = (e: Element) => { const r = of(e).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
   const from = mid(at);
   let best: T | null = null, far = Infinity;
   for (const e of spots) {

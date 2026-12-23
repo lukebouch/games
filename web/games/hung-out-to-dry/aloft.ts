@@ -149,7 +149,7 @@ export class Aloft {
     this.heard = time; this.view_ = v;
     this.clock.heard(time, now);
     if (Number.isNaN(this.clock.time)) this.clock.run(now, 0);
-      this.swap(v);
+    this.swap(v);
     for (const p of v.players) if (p.id !== this.me) { let k = this.tracks.get(p.id); if (!k) this.tracks.set(p.id, k = new Track()); k.add(time, p, this.moment); }
     if (v.loose) this.fallen = v.loose;
     // The way they came, for whoever's isn't known.
@@ -162,7 +162,7 @@ export class Aloft {
     for (const e of v.events) { const n = news.find(n => n.e === e); if (n && this.later.includes(n)) continue; if (n) this.drop(n); this.tell.happened(e, was); }
     for (const id of this.all.keys()) if (!v.players.some(p => p.id === id)) { this.all.delete(id); this.tracks.delete(id); this.tell.gone(id); }
     // The lines are kept up though nobody is looking, or they would be in a heap when somebody is.
-    if (asleep) this.fly(now, Math.min(1, now - this.flown), 1);
+    if (asleep) { this.ahead.settle(); this.fly(now, Math.min(1, now - this.flown), 1); }
   }
   /** A seat that is somebody else's goes on where it was. */
   private swap(v: G.View) {

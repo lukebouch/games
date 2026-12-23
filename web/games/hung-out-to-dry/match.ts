@@ -1,7 +1,7 @@
 import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
-import { GAP, LEAD, Trail, falling, lengthOf, nearest } from './line.ts';
+import { GAP, LEAD, Trail, aim, falling, lengthOf, nearest } from './line.ts';
 import { Controls } from './controls.ts';
 import { newBrain, think, type Brain, type Look } from './robot.ts';
 import { read } from './input.ts';
@@ -10,7 +10,7 @@ import { FLIGHTS } from './music.ts';
 import { Diary } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
-import { pick, round, shuffle, tidy, turn } from '../../kit/math.ts';
+import { clamp, pick, round, shuffle, tidy, turn } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
 import { NotTwice, endMusic, shift } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
@@ -22,12 +22,16 @@ type Seat = {
   id: number; color: number; team: number; score: number; inbox: Controls; k: P.Control; b: P.Body; brain: Brain;
   /** Their line, front first. */
   kinds: number[]; trail: Trail; hang: number[];
+  /** Where it hung in each of the last few ticks, by turns, and how many ticks later than others they see everybody else's. */
+  past: number[][]; late: number;
   /** Until they are back, until they can be cut, until they can be cut again, and until a touch of the ground or sea is worth saying. */
   out: number; safe: number; rest: number; touch: number;
   life: number; pins: number; pinIn: number; cool: number;
 };
+/** Everybody sees the others about this long ago, in seconds. Whoever sees them later still, on a slow connection, cuts lines where they saw them, up to so many ticks back. */
+const USUAL = 0.12, BACK = 16;
 const songs = new NotTwice();
-type Pin = { by: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number };
+type Pin = { by: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; late: number };
 type Drop = G.Loose & { by: number; rest: number };
 
 export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
@@ -49,6 +53,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   tally = { hung: 0, delivered: 0, lost: 0, taken: 0, caught: 0, wing: 0, pin: 0, crashes: 0, banks: 0 };
   private seed: number;
   private made = 0;
+  private ticks = 0;
   private changed = true;
   private fresh = true;
   private events = new Events<G.Event>(120);
@@ -64,7 +69,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.hoop = { at, next: this.another(at), left: G.STAY };
     this.seats = new Seats(ctx, (id, color): Seat => { const team = this.smaller(); return {
       id, color, team, score: 0, inbox: new Controls(), k: P.IDLE, b: this.start(team), brain: newBrain(),
-      kinds: [], trail: new Trail(), hang: [], out: 0, safe: 0, rest: 0, touch: 0, life: 1, pins: G.PINS, pinIn: 0, cool: 0,
+      kinds: [], trail: new Trail(), hang: [], past: [], late: 0, out: 0, safe: 0, rest: 0, touch: 0, life: 1, pins: G.PINS, pinIn: 0, cool: 0,
     }; }, G.NAMES);
     for (const p of this.teams ? shuffle(ctx.players()) : ctx.players()) if (p.connected) this.seats.add(p.id, p.color);
     this.staff();
@@ -99,13 +104,20 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   private another(at: number) { return pick(L.spots().map((_, i) => i).filter(i => i !== at && Math.hypot(L.spots()[i].x - L.spots()[at].x, L.spots()[i].z - L.spots()[at].z) > 80)); }
 
-  input(id: number, { seq, ...k }: G.Input) { this.seats.find(id)?.inbox.push(seq, k); }
+  input(id: number, { seq, at, ...k }: G.Input) {
+    const s = this.seats.find(id);
+    s?.inbox.push(seq, k);
+    // Evened out, as they don't come evenly.
+    if (s && Number.isFinite(at)) s.late += (clamp((this.time - (at as number) / 100 - USUAL) / TICK, 0, BACK - 1) - s.late) * 0.1;
+  }
+  /** Someone's line, as it was so many ticks ago. */
+  private line(s: Seat, late: number) { return s.past[(this.ticks + BACK - Math.round(late)) % BACK] ?? s.hang; }
   /** Someone back gets their seat. Someone new takes over the robot doing worst, if there are robots to spare. */
   join(id: number, color: number) {
     let took: number | undefined;
     const s = this.seats.find(id) ?? this.seats.newcomer(id, color, robots => { const r = this.toTake(robots); took = r?.id; return r; });
     this.diary?.note('join', s, took);
-    s.inbox.reset();
+    s.inbox.reset(); s.late = 0;
     this.fresh = true;
     this.even();
   }
@@ -114,7 +126,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   private count(team: number) { return this.seats.list.filter(s => s.team === team).length; }
   /** The robot doing worst, of those on the team with fewer people. */
   private toTake(robots: Seat[]) { const people = (t: number) => this.seats.people.filter(s => s.team === t).length; return ranked(robots, r => -people(r.team), r => -r.score)[0]; }
-  leave(id: number) { const s = this.seats.find(id); if (s) this.diary?.note('leave', s); }
+  leave(id: number) { const s = this.seats.find(id); if (s) { s.late = 0; this.diary?.note('leave', s); } }
   watch() { this.fresh = true; }
   remove(id: number) {
     const s = this.seats.find(id);
@@ -146,6 +158,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     // Robots all look before anyone moves.
     for (const s of list) if (this.seats.connected(s.id)) { if (s.out) { s.inbox.idle(); s.k = P.IDLE; } } else s.k = s.out ? P.IDLE : think(s.id, look ??= this.look(), s.brain, this.ctx.settings.skill);
     for (const s of list) this.fly(s);
+    this.ticks++;
     for (const s of list) this.hangUp(s);
     for (const s of list) if (!s.out) { this.cutters(s); this.collect(s); }
     this.shoot();
@@ -177,6 +190,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.spill(s, 0);
   }
   private hangUp(s: Seat) {
+    s.hang = s.past[this.ticks % BACK] ??= [];
     if (s.out) { s.hang.length = 0; return; }
     s.trail.push(s.b.x, s.b.y, s.b.z, LEAD + GAP * G.FULL);
     s.trail.hang(s.b.x, s.b.y, s.b.z, s.kinds.length, s.hang);
@@ -205,9 +219,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const { b } = s, a = P.lean(b), c = Math.cos(b.yaw), q = Math.sin(b.yaw), h = P.SPAN / 2, ca = Math.cos(a), sa = Math.sin(a);
     const wx = c * ca * h, wy = sa * h, wz = -q * ca * h;
     for (const o of this.seats.list) {
-      if (!this.open(o, s) || Math.hypot(o.b.x - b.x, o.b.y - b.y, o.b.z - b.z) > lengthOf(o.kinds.length) + 30) continue;
-      const l = o.hang;
-      for (let i = 0; i < o.kinds.length; i++) {
+      if (!this.open(o, s) || Math.hypot(o.b.x - b.x, o.b.y - b.y, o.b.z - b.z) > lengthOf(o.kinds.length) + 45) continue;
+      const l = this.line(o, s.late), m = Math.min(o.kinds.length, l.length / 3 - 1);
+      for (let i = 0; i < m; i++) {
         const j = i * 3, n = nearest(b.x - wx, b.y - wy, b.z - wz, b.x + wx, b.y + wy, b.z + wz, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]);
         if (n.d2 < G.CUT * G.CUT) { this.cut(o, s, i, [round(l[j + 3], 10), round(l[j + 4], 10), round(l[j + 5], 10)], false); break; }
       }
@@ -236,21 +250,10 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     s.b.n = s.kinds.length;
   }
   private fire(s: Seat) {
-    const { b } = s;
+    const { b } = s, v = aim(b, this.seats.list.filter(o => this.open(o, s)).map(o => ({ hang: this.line(o, s.late), yaw: o.b.yaw, v: o.b.v }))), p: Pin = { by: s.id, x: b.x, y: b.y, z: b.z, vx: v[0], vy: v[1], vz: v[2], t: 0, late: s.late };
     s.pins--; s.cool = G.PIN_REST;
-    const c = Math.cos(b.pitch);
-    let d = [-Math.sin(b.yaw) * c, Math.sin(b.pitch), -Math.cos(b.yaw) * c], best = Math.cos(G.PIN_CONE);
-    // A little help: a pin goes for the nearest line it is nearly pointed at.
-    for (const o of this.seats.list) if (this.open(o, s)) for (let i = 3; i < o.hang.length; i += 3) {
-      const x = o.hang[i] - b.x, y = o.hang[i + 1] - b.y, z = o.hang[i + 2] - b.z, r = Math.hypot(x, y, z), t = r / G.PIN_SPEED;
-      if (r > 75 || r < 1) continue;
-      // Where that piece will be, as the line goes the way the plane went.
-      const ax = x - Math.sin(o.b.yaw) * o.b.v * t * 0.6, az = z - Math.cos(o.b.yaw) * o.b.v * t * 0.6, l = Math.hypot(ax, y, az), dot = (ax * d[0] + y * d[1] + az * d[2]) / l;
-      if (dot > best) { best = dot; d = [ax / l, y / l, az / l]; }
-    }
-    const v = G.PIN_SPEED, p: Pin = { by: s.id, x: b.x, y: b.y, z: b.z, vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, t: 0 };
     this.pinsOut.push(p);
-    this.say({ e: 'pin', id: s.id, p: this.at(b), v: [p.vx, p.vy, p.vz].map(n => round(n, 10)) as G.Vec });
+    this.say({ e: 'pin', id: s.id, p: this.at(b), v: v.map(n => round(n, 10)) as G.Vec });
   }
   private shoot() {
     this.pinsOut = this.pinsOut.filter(p => {
@@ -258,9 +261,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       p.x += p.vx * TICK; p.y += p.vy * TICK; p.z += p.vz * TICK; p.t += TICK;
       if (!by || p.t > G.PIN_LIFE || p.y < L.surface(p.x, p.z)) return false;
       for (const o of this.seats.list) {
-        if (!this.open(o, by) || P.dodging(o.b) || Math.hypot(o.b.x - x, o.b.y - y, o.b.z - z) > lengthOf(o.kinds.length) + 10) continue;
-        for (let i = 0; i < o.kinds.length; i++) {
-          const l = o.hang, j = i * 3;
+        if (!this.open(o, by) || P.dodging(o.b) || Math.hypot(o.b.x - x, o.b.y - y, o.b.z - z) > lengthOf(o.kinds.length) + 25) continue;
+        for (let i = 0, l = this.line(o, p.late), m = Math.min(o.kinds.length, l.length / 3 - 1); i < m; i++) {
+          const j = i * 3;
           if (nearest(x, y, z, p.x, p.y, p.z, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]).d2 < G.PIN_REACH ** 2) { this.cut(o, by, i, this.at(p), true); return false; }
         }
       }

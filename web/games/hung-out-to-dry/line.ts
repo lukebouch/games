@@ -1,6 +1,7 @@
 // The clothesline behind each plane, which goes wherever the plane went, and laundry falling. The server and browsers work both out the same way.
-import { FALL, type Loose } from './rules.ts';
+import { FALL, PIN_CONE, PIN_SPEED, type Loose, type Vec } from './rules.ts';
 import { surface } from './land.ts';
+import type { Body } from './physics.ts';
 
 /** Where the first piece hangs behind the plane's middle, how far apart they are, and how often the way is noted down. */
 export const LEAD = 6, GAP = 2.7, STEP = 1.1;
@@ -10,6 +11,8 @@ export const sag = (s: number) => SAG * (1 - Math.exp(-s / 10)), aside = (s: num
 /** Half of the length of the way that each piece hangs from the middle of. */
 const SOFT = 3.5;
 const PLACES = 128, way = new Float64Array(PLACES * 7), A = new Float64Array(3), B = new Float64Array(3), C = new Float64Array(3), D = new Float64Array(3), E = new Float64Array(3);
+/** `Math.hypot` leaves something to clear away each time, and this is asked hundreds of times a frame. */
+const far = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
 export const lengthOf = (n: number) => (n ? LEAD + (n - 1) * GAP : 0);
 
 export class Trail {
@@ -17,7 +20,7 @@ export class Trail {
   pts: { x: number; y: number; z: number }[] = [];
   reset() { this.pts = []; }
   push(x: number, y: number, z: number, most: number) {
-    const last = this.pts[0], d = last ? Math.hypot(x - last.x, y - last.y, z - last.z) : Infinity;
+    const last = this.pts[0], d = last ? far(x - last.x, y - last.y, z - last.z) : Infinity;
     if (d > 40) this.reset();
     if (d < STEP) return;
     // The oldest is written over, as this goes on in every frame.
@@ -35,7 +38,7 @@ export class Trail {
     let m = 0;
     way[0] = 0; way[1] = x; way[2] = y; way[3] = z; way[4] = way[5] = way[6] = 0;
     for (let i = 0; i < pts.length && m < PLACES - 1 && way[m * 7] < most; i++) {
-      const p = pts[i], a = m * 7, l = Math.hypot(p.x - way[a + 1], p.y - way[a + 2], p.z - way[a + 3]);
+      const p = pts[i], a = m * 7, l = far(p.x - way[a + 1], p.y - way[a + 2], p.z - way[a + 3]);
       if (l < 1e-6) continue;
       const b = ++m * 7;
       way[b] = way[a] + l; way[b + 1] = p.x; way[b + 2] = p.y; way[b + 3] = p.z;
@@ -69,6 +72,19 @@ export function nearest(ax: number, ay: number, az: number, bx: number, by: numb
   if (t < 0) { t = 0; s = a > 1e-9 ? lim(-c / a) : 0; } else if (t > 1) { t = 1; s = a > 1e-9 ? lim((b - c) / a) : 0; }
   const x = rx + ux * s - vx * t, y = ry + uy * s - vy * t, z = rz + uz * s - vz * t;
   return { d2: x * x + y * y + z * z, t };
+}
+/** How a clothespin fired from `b` flies. There is a little help: it goes for the nearest of these lines that it is nearly pointed at. */
+export function aim(b: Pick<Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>, lines: { hang: number[]; yaw: number; v: number }[]): Vec {
+  const c = Math.cos(b.pitch);
+  let d = [-Math.sin(b.yaw) * c, Math.sin(b.pitch), -Math.cos(b.yaw) * c], best = Math.cos(PIN_CONE);
+  for (const { hang: h, yaw, v } of lines) for (let i = 3; i < h.length; i += 3) {
+    const x = h[i] - b.x, y = h[i + 1] - b.y, z = h[i + 2] - b.z, r = far(x, y, z), t = r / PIN_SPEED;
+    if (r > 75 || r < 1) continue;
+    // Where that piece will be, as the line goes the way the plane went.
+    const ax = x - Math.sin(yaw) * v * t * 0.6, az = z - Math.cos(yaw) * v * t * 0.6, l = far(ax, y, az), dot = (ax * d[0] + y * d[1] + az * d[2]) / l;
+    if (dot > best) { best = dot; d = [ax / l, y / l, az / l]; }
+  }
+  return [d[0] * PIN_SPEED, d[1] * PIN_SPEED, d[2] * PIN_SPEED];
 }
 /** Where something that came loose is, and whether it has come to rest. */
 export function falling(l: Loose, time: number, out = { x: 0, y: 0, z: 0, down: false }) {

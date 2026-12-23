@@ -58,6 +58,17 @@ test('a wing through a line drops everything behind the cut', () => {
   assert.ok(cut.n > 0 && cut.n < 10); assert.deepEqual(at(2).kinds, was.slice(0, 10 - cut.n));
   assert.equal(m.loose.length + at(1).kinds.length, cut.n); assert.equal(all(m), m.tally.hung);
 });
+test('whoever sees others late cuts a line where they saw it', () => {
+  // Across just where the end of the line was a fifth of a second before.
+  const cut = (late: number) => {
+    const { t, m, at, put } = setup(2);
+    for (let i = 1; i < 90; i++) { t.input(1, { seq: i, ...P.IDLE, at: (m.time - 0.12 - late) * 100 }); t.tick(); }
+    put(2, 0, HIGH, 480, 0, 10); put(1, -20, HIGH - 2, 480 + 6 + 2.7 * 9 - 13, -Math.PI / 2);
+    for (let i = 90; i < 140; i++) { t.input(1, { seq: i, ...P.IDLE, at: (m.time - 0.12 - late) * 100 }); t.tick(); }
+    return at(2).kinds.length;
+  };
+  assert.equal(cut(0), 10); assert.ok(cut(0.2) < 10); assert.equal(cut(NaN), 10);
+});
 test('your own line, and someone with a shield, can’t be cut', () => {
   const { t, at, put } = setup(2);
   put(2, 0, HIGH, 480, 0, 10); at(2).safe = 9;

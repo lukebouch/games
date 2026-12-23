@@ -26,7 +26,7 @@ function stream(x: number, z: number): Pts {
 }
 let water: { pts: Pts; wide: number }[] | null = null;
 /** The great fall off the eastern wall, one at the head of the fjord, and a stream through the western houses. Highest first. */
-export const streams = () => (water ??= [{ pts: stream(134, -120), wide: 1 }, { pts: stream(140, -30), wide: 0.62 }, { pts: stream(-20, -168), wide: 0.8 }, { pts: stream(-204, 256), wide: 0.45 }]);
+export const streams = () => (water ??= [{ pts: stream(134, -120), wide: 1.3 }, { pts: stream(140, -30), wide: 1 }, { pts: stream(-20, -168), wide: 0.8 }, { pts: stream(-204, 256), wide: 0.45 }]);
 
 /** From every door to the nearest one already reached, which leaves each side of the fjord joined up with no way round twice. */
 function paths(): Pts[] {
@@ -70,7 +70,7 @@ export class Marks {
       }
     };
     for (const p of paths()) line(p, 0, () => 1);
-    for (const s of streams()) line(s.pts, 1, f => s.wide * (0.4 + 1.2 * Math.sqrt(f)));
+    for (const s of streams()) line(s.pts, 1, f => Math.max(0.5, s.wide * (0.4 + 1.2 * Math.sqrt(f))));
     FIELDS.forEach((f, n) => {
       const c = Math.cos(f.yaw), s = Math.sin(f.yaw), r = Math.hypot(f.long, f.wide);
       cells(f.x - r, f.x + r, f.z - r, f.z + r, (x, z, o) => {

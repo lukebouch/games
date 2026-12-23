@@ -84,3 +84,14 @@ test('a browser running ahead agrees with the server in the end', () => {
   // Just as far ahead as the delay, along the same way.
   assert.ok(gap() < P.CRUISE * 0.3); assert.ok(Math.abs(me.me!.yaw - real.yaw) < 0.002);
 });
+test('nothing on a line shakes as its plane turns', () => {
+  const b = P.newBody(0, 200, 0, 0), t = new Trail(), n = b.n = 20, seen: number[][] = [];
+  for (let i = 0; i < 240; i++) {
+    P.step(b, { ...P.IDLE, x: 1 }, DT); t.push(b.x, b.y, b.z, 80);
+    const s = Math.sin(b.yaw), c = Math.cos(b.yaw), h = t.hang(b.x, b.y, b.z, n, []), now: number[] = [];
+    // As it is seen from the plane, where in a steady turn it all but hangs still.
+    for (let k = 1; k <= n; k++) { const x = h[k * 3] - b.x, z = h[k * 3 + 2] - b.z; now.push(x * c - z * s, x * s + z * c); }
+    seen.push(now);
+  }
+  for (let i = 200; i < 240; i++) for (let j = 0; j < n * 2; j++) assert.ok(Math.abs(seen[i][j] - 2 * seen[i - 1][j] + seen[i - 2][j]) < 0.03, `${Math.floor(j / 2)} shakes`);
+});

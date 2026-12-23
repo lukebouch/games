@@ -154,13 +154,13 @@ export function strung(): Strung[] {
     const y = top + up, [ax, az] = end(-1), [bx, bz] = end(1);
     return {
       a: [ax, y + 1.6, az], b: [bx, y + 1.6, bz], foot: up > 40 ? [y - 14, y - 14] : [Math.max(-3, ground(ax, az)), Math.max(-3, ground(bx, bz))], yaw: -way,
-      pegs: Array.from({ length: PEGS }, (_, i) => { const k = (i - (PEGS - 1) / 2) / (PEGS - 1) * 1.6; return { id: n * PEGS + i, x: x + c * r * k, y: y + 1.6 - 1.4 * (1 - k * k), z: z + s * r * k, kind: (n * 3 + i * 2 + (i >> 1)) % KINDS }; }),
+      pegs: Array.from({ length: PEGS }, (_, i) => { const k = (i - (PEGS - 1) / 2) / (PEGS - 1) * 1.6; return { id: n * PEGS + i, x: x + c * r * k, y: y + 1.6 - 1.4 * (1 - k * k), z: z + s * r * k, kind: (n * 7 + i * 3) % KINDS }; }),
     };
   }));
 }
 export const pegs = () => strung().flatMap(s => s.pegs);
-/** Kinds of laundry: shirts, trousers, socks, towels. */
-export const KINDS = 4;
+/** Kinds of laundry, which are in cloth.ts. A line is sent as a digit for each piece, so there can't be more than ten. */
+export const KINDS = 10;
 export type Spot = { x: number; y: number; z: number; yaw: number };
 /** The hoop's places, all along the fjord. */
 const SPOTS: readonly (readonly [x: number, z: number, up: number])[] = [[fjord(330), 330, 40], [fjord(60), 60, 36], [130, 300, 46], [BRIDGE.x, BRIDGE.z, 98], [-110, 60, 44], [fjord(-70), -70, 50], [85, 130, 44], [fjord(230), 230, 26]];

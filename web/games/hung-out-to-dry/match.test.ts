@@ -121,7 +121,7 @@ test('someone alone gets robots, who fly, deliver and rarely crash', () => {
   assert.equal(t.m.seats.robots.length, 3);
   t.leave(1); t.until(m => m.phase.is('over'), 200);
   assert.ok(t.m.seats.robots.filter(s => s.score > 0).length >= 2, JSON.stringify(t.m.seats.list.map(s => s.score)));
-  assert.ok(t.m.tally.crashes < 16, `${t.m.tally.crashes} crashes`);
+  assert.ok(t.m.tally.crashes < 5, `${t.m.tally.crashes} crashes`);
   assert.equal(testMatch(hungOutToDry, 2).m.seats.robots.length, 0);
 });
 test('someone who drops out is flown by a robot, and who leaves gives their seat up', () => {

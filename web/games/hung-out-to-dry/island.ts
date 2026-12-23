@@ -67,13 +67,15 @@ export function* build(): Generator<number, Built> {
     }
     rim.forEach((r, i) => { plain[N + i] = plain[r] - 9; plainly.set(plainly.subarray(r * 4, r * 4 + 4), (N + i) * 4); });
     const faces = (s: number) => {
-      const f: number[] = [], y = (k: number) => pos[k * 3 + 1];
+      const f: number[] = [], y = (k: number) => pos[k * 3 + 1], wet = (...of: number[]) => of.every(k => all[k * 3 + 1] < -1 && plain[k] < -1);
       for (let j = 0; j < PER; j += s) for (let i = 0; i < PER; i += s) {
         // Folded along whichever way is flatter, so slopes across the squares have no teeth.
         const a = j * n + i, b = a + s, c = a + s * n, d = c + s;
+        // Nothing shows through the sea, so what is under it is left out.
+        if (wet(a, b, c, d)) continue;
         if (Math.abs(y(a) - y(d)) < Math.abs(y(b) - y(c))) f.push(a, c, d, a, d, b); else f.push(a, c, b, b, c, d);
       }
-      for (let i = 0; i < rim.length; i += s) { const j = (i + s) % rim.length; f.push(rim[i], rim[j], N + i, rim[j], N + j, N + i); }
+      for (let i = 0; i < rim.length; i += s) { const j = (i + s) % rim.length; if (wet(rim[i], rim[j])) continue; f.push(rim[i], rim[j], N + i, rim[j], N + j, N + i); }
       return new BufferAttribute(new Uint16Array(f), 1);
     };
     const geo = new BufferGeometry();
@@ -121,11 +123,11 @@ k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));
 // Slopes that face away from the sun go to deep plum, rock most of all.
 float turned = smoothstep(.3, -.2, dot(normalize(vUp), toSun)); k *= mix(vec3(1.), mix(vec3(.86, .85, .92), vec3(.7, .64, .78), smoothstep(.76, .67, ny)), turned);
 diffuseColor.rgb = k * (1. + q * .35 + fine * .3);
-// Water coming down, in long strands that fall faster the steeper it is, and part around the rock.
+// Water coming down, in long strands that fall faster the steeper it is, and part around the rock. From far off it is one soft ribbon, as strands would be scratches there.
 if (mark.g > .02) {
-  float steep = smoothstep(.1, .6, 1. - ny), across = vAt.x + vAt.z, part = texture2D(noise, vec2(across * .052, vAt.y * mix(.05, .0045, steep) + time * .012)).r - .48, wet = mark.g + part * mix(.5, 1.5, steep) + (texture2D(noise, vAt.xz * .2 + vAt.y * .013).r - .48) * .35;
+  float close = smoothstep(420., 160., length(vViewPosition)), steep = smoothstep(.1, .6, 1. - ny), across = vAt.x + vAt.z, part = texture2D(noise, vec2(across * .052, vAt.y * mix(.05, .0045, steep) + time * .012)).r - .48, wet = mark.g + part * mix(.5, 1.5, steep) * mix(.25, 1., close) + (texture2D(noise, vAt.xz * .2 + vAt.y * .013).r - .48) * .35;
   float run = texture2D(noise, vec2(across * .13, vAt.y * mix(.03, .009, steep) + time * mix(.06, .2, steep))).r;
-  diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .3 * smoothstep(.12, .3, wet)), mix(vec3(.2, .42, .62), vec3(1., .93, .84), smoothstep(.36, .5, run + (wet - .62) * .3)), smoothstep(.36, .44, wet));
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .3 * smoothstep(.12, .3, wet)), mix(vec3(.2, .42, .62), vec3(1., .93, .84), smoothstep(.36, .5, run + (wet - .62) * .3)), smoothstep(.36, mix(.6, .44, close), wet) * mix(.7, 1., close));
 }`;
 
 /** Each skirt of branches: how wide, how tall, and how high its middle is. From far off there are only two, with three corners each. */
@@ -221,8 +223,8 @@ void main() {
   float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl) * (1. + (a - .47) * .7 * smoothstep(600., 100., d)); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
   float f = smoothstep(-3.2, -.3, h + (lumps(w.xz * .015 + time * .006) - .5) * 5. + sin(time * .8) * .25);
   vec3 r = reflect(-v, n); r.y = abs(r.y) + .16; c = mix(toned(c), heaven(r), fr); c = mix(c, toned(mix(rose, top, .38)), .13 + smoothstep(300., 1500., d) * .67);
-  // It is ruffled where a plane skims it, and the plane's shadow says how low that is.
-  for (int i = 0; i < 4; i++) { vec2 b = w.xz - gusts[i].xz, o = b + toSun.xz / toSun.y * gusts[i].y; c *= 1. - .34 * smoothstep(15., 9., dot(o, o) + (a - .47) * 40.) * smoothstep(45., 12., gusts[i].y) * gusts[i].w; float g = exp(-dot(b, b) / 60.) * smoothstep(16., 3., gusts[i].y) * gusts[i].w; if (g > .02) f = max(f, .62 * g * smoothstep(.0, .05, lumps(w.xz * .13 + time * .15) - .56 + g * .04)); }
+  // A plane's shadow, painted in, says how low it is.
+  for (int i = 0; i < 4; i++) { vec2 o = w.xz - gusts[i].xz + toSun.xz / toSun.y * gusts[i].y; c *= 1. - .34 * smoothstep(15., 9., dot(o, o) + (a - .47) * 40.) * smoothstep(45., 12., gusts[i].y) * gusts[i].w; }
   c = mix(c, toned(foam), f * .8); c = mix(c, toned(haze), min(1., aerial(d) + valleyMist(w, d))); gl_FragColor = vec4(mix(c, heaven(vec3(-v.x, 0., -v.z)), max(smoothstep(.1, .012, v.y) * smoothstep(400., 1500., d), smoothstep(2000., 4300., d))), .95);
 }` }));
     water.rotation.x = -Math.PI / 2; scene.add(water); trash.push(water.geometry, water.material as Material);

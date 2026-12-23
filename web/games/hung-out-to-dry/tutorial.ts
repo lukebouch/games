@@ -44,7 +44,7 @@ function meets(a: P.Body, o: Actor) {
   for (let i = 0; i < o.kinds.length; i++) { const j = i * 3, q = o.hang; if (nearest(a.x - x, a.y - y, a.z - z, a.x + x, a.y + y, a.z + z, q[j], q[j + 1], q[j + 2], q[j + 3], q[j + 4], q[j + 5]).d2 < G.CUT * G.CUT) return i; }
   return -1;
 }
-const drop = (s: Sketch, l: G.Loose, t: number) => { const p = falling(l, t * SLOW); s.wash(l.kind, p.x, p.y, p.z, l.id, 1.9, Math.sin(t * 4 + l.id) * 0.4); };
+const drop = (s: Sketch, l: G.Loose, t: number) => { const p = falling(l, t * SLOW); s.wash(l.kind, p.x, p.y, p.z, 0, 1.9, Math.sin(t * 4 + l.id) * 0.4); };
 
 const LINE = L.strung()[10];
 const filling = film(3.4, () => {
@@ -83,7 +83,7 @@ const shoot: Picture = { view: VIEW, loop: 2.8, still: 0.7, draw(k, t) {
   k.key('Space', 24, 81, t > 0.35 && t < 0.7);
 } };
 const catching = film(3.2, () => {
-  const me = actor(-10, 57, 402, -1.4, 0, 1), loose: G.Loose[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 3, kind: i % 4, x: -1 + i * 7, y: 62.5 + (i % 2) * 2.5 - i * 0.2, z: 402 - i * 1.2, vx: 0, vz: 0, t: -0.5 }));
+  const me = actor(-10, 57, 402, -1.4, 0, 1), loose: G.Loose[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 3, kind: i + 1, x: -1 + i * 7, y: 62.5 + (i % 2) * 2.5 - i * 0.2, z: 402 - i * 1.2, vx: 0, vz: 0, t: -0.5 }));
   return t => { fly(me); for (let i = loose.length - 1; i >= 0; i--) { const p = falling(loose[i], t * SLOW); if (Math.hypot(p.x - me.b.x, (p.y - me.b.y) * 0.5, p.z - me.b.z) < 4) { me.kinds.push(loose[i].kind); loose.splice(i, 1); } } return { me: still(me), loose: [...loose] }; };
 });
 const grab: Picture = { view: VIEW, loop: 3.2, still: 1.1, draw(k, t) { const s = close(k), f = catching(t); for (const l of f.loose) drop(s, l, t); draw(s, f.me, t); foot(k, `${f.me.kinds.length} on your line`); } };

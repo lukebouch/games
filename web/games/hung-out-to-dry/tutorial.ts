@@ -57,7 +57,12 @@ const fill: Picture = { view: VIEW, loop: 3.4, still: 1.5, draw(k, t) {
 const cutting = film(3.2, () => {
   const you = actor(0, 58.5, 401, -1.4, 1, 8), me = actor(10, 57.6, 419.5, 0.5, 0), loose: G.Loose[] = [];
   let at = -1;
-  return t => { fly(you); fly(me, { y: at < 0 ? 0 : 0.5 }); const i = at < 0 ? clipped(you.hang, you.kinds.length, me.b) : -1; if (i >= 0) { at = t; loose.push(...spill(you, i, t)); } return { you: still(you), me: still(me), loose: [...loose], at }; };
+  return t => {
+    fly(you); fly(me, { y: at < 0 ? 0 : 0.5 });
+    const i = at < 0 ? clipped(you.hang, you.kinds.length, me.b) : -1;
+    if (i >= 0) { at = t; loose.push(...spill(you, i, t)); }
+    return { you: still(you), me: still(me), loose: [...loose], at };
+  };
 });
 const cut: Picture = { view: VIEW, loop: 3.2, still: 1.5, draw(k, t) {
   const s = close(k), f = cutting(t);
@@ -69,8 +74,19 @@ const shooting = film(2.8, () => {
   let at = -1, pin: { x: number; y: number; z: number; vx: number; vy: number; vz: number } | null = null;
   return t => {
     fly(you); fly(me);
-    if (t > 0.4 && !pin && at < 0) { const i = 3 * 3, dx = you.hang[i] - me.b.x, dy = you.hang[i + 1] - me.b.y, dz = you.hang[i + 2] - me.b.z, tt = Math.hypot(dx, dy, dz) / G.PIN_SPEED, sx = -Math.sin(you.b.yaw) * you.b.v * tt, sz = -Math.cos(you.b.yaw) * you.b.v * tt, n = Math.hypot(dx + sx, dy, dz + sz); pin = { x: me.b.x, y: me.b.y, z: me.b.z, vx: (dx + sx) / n * G.PIN_SPEED, vy: dy / n * G.PIN_SPEED, vz: (dz + sz) / n * G.PIN_SPEED }; }
-    if (pin) for (let n = 0; n < 2 && pin; n++) { const d = SLOW / 120 * 0.6; pin.x += pin.vx * d; pin.y += pin.vy * d; pin.z += pin.vz * d; for (let i = 0; i < you.kinds.length; i++) if (Math.hypot(you.hang[3 + i * 3] - pin.x, you.hang[4 + i * 3] - pin.y, you.hang[5 + i * 3] - pin.z) < 2.2) { loose.push(...spill(you, i, t, 20)); pin = null; at = t; break; } }
+    if (t > 0.4 && !pin && at < 0) {
+      // At where their third piece will be once it is there.
+      const { x, y, z } = me.b, v = you.b.v * Math.hypot(you.hang[9] - x, you.hang[10] - y, you.hang[11] - z) / G.PIN_SPEED;
+      const dx = you.hang[9] - x - Math.sin(you.b.yaw) * v, dy = you.hang[10] - y, dz = you.hang[11] - z - Math.cos(you.b.yaw) * v, n = Math.hypot(dx, dy, dz) / G.PIN_SPEED;
+      pin = { x, y, z, vx: dx / n, vy: dy / n, vz: dz / n };
+    }
+    // Twice a frame, or it might go by between two of them.
+    for (let n = 0; n < 2 && pin; n++) {
+      const d = SLOW / 120 * 0.6, p = pin;
+      p.x += p.vx * d; p.y += p.vy * d; p.z += p.vz * d;
+      const i = you.kinds.findIndex((_, i) => Math.hypot(you.hang[3 + i * 3] - p.x, you.hang[4 + i * 3] - p.y, you.hang[5 + i * 3] - p.z) < 2.2);
+      if (i >= 0) { loose.push(...spill(you, i, t, 20)); pin = null; at = t; }
+    }
     return { you: still(you), me: still(me), loose: [...loose], pin: pin && { ...pin }, at };
   };
 });
@@ -82,7 +98,14 @@ const shoot: Picture = { view: VIEW, loop: 2.8, still: 0.7, draw(k, t) {
 } };
 const catching = film(3.2, () => {
   const me = actor(-10, 57, 402, -1.4, 0, 1), loose: G.Loose[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 3, kind: i + 1, x: -1 + i * 7, y: 62.5 + (i % 2) * 2.5 - i * 0.2, z: 402 - i * 1.2, vx: 0, vz: 0, t: -0.5 }));
-  return t => { fly(me); for (let i = loose.length - 1; i >= 0; i--) { const p = falling(loose[i], t * SLOW); if (Math.hypot(p.x - me.b.x, (p.y - me.b.y) * 0.5, p.z - me.b.z) < 4) { me.kinds.push(loose[i].kind); loose.splice(i, 1); } } return { me: still(me), loose: [...loose] }; };
+  return t => {
+    fly(me);
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const p = falling(loose[i], t * SLOW);
+      if (Math.hypot(p.x - me.b.x, (p.y - me.b.y) * 0.5, p.z - me.b.z) < 4) me.kinds.push(...loose.splice(i, 1).map(l => l.kind));
+    }
+    return { me: still(me), loose: [...loose] };
+  };
 });
 const grab: Picture = { view: VIEW, loop: 3.2, still: 1.1, draw(k, t) { const s = close(k), f = catching(t); for (const l of f.loose) drop(s, l, t); draw(s, f.me, t); foot(k, `${f.me.kinds.length} on your line`); } };
 const HOOP: L.Spot = { x: 15, y: 58, z: 386, yaw: 0.75 };

@@ -22,3 +22,14 @@ export class Run {
     return hz;
   }
 }
+/** Things that come all at once, heard one after another instead, quickly. */
+export class Handful {
+  private last = -9; private i = 0;
+  /** Which of them this is, from 0, and how many seconds it should wait. Nothing if there have been enough. */
+  next(t: number) {
+    const i = t > this.last + 0.16 ? 0 : this.i + 1, at = i ? Math.max(t, this.last + 0.07) : t;
+    if (at - t > 0.36) return null;
+    this.last = at; this.i = i;
+    return { i, wait: at - t };
+  }
+}

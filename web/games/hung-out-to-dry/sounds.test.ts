@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from './foley.ts';
-import { FAR, Run, carried, doppler, side } from './hearing.ts';
+import { FAR, Handful, Run, carried, doppler, side } from './hearing.ts';
 import { scaleTone, type Cue } from '../../shared/music.ts';
 import './music.ts';
 
@@ -34,6 +34,12 @@ test('a run off a line goes up the scale of the song, and one on its own starts 
   // Over a change of chord it still only goes up.
   const over = [0, 1, 2, 3, 4, 5].map(i => at(59.7 + i * 0.12));
   assert.ok(over.every((n, i) => !i || n > over[i - 1]), `${over}`);
+});
+test('what is caught all at once is heard one after another, and not for long', () => {
+  const h = new Handful(), at = (t: number) => { const o = h.next(t); return o && [o.i, +o.wait.toFixed(2)]; };
+  assert.deepEqual(Array.from({ length: 9 }, () => at(10)), [[0, 0], [1, 0.07], [2, 0.14], [3, 0.21], [4, 0.28], [5, 0.35], null, null, null]);
+  // One more, a little later, still goes after those. Later than that it is on its own.
+  assert.deepEqual(at(10.4), [6, 0.02]); assert.deepEqual(at(12), [0, 0]);
 });
 test('other engines fade with distance, and drop as they go by', () => {
   assert.ok(carried(5) > 0.9 && carried(24) < 0.55 && carried(100) < 0.08 && carried(FAR) === 0 && carried(400) === 0);

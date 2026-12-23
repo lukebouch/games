@@ -174,8 +174,8 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       return;
     }
     s.b.n = s.kinds.length;
-    let crashed;
-    if (this.seats.connected(s.id)) ({ k: s.k, crashed } = s.inbox.fly(s.b)); else crashed = P.step(s.b, s.k, TICK);
+    const { k, crashed } = s.inbox.fly(s.b, this.seats.connected(s.id) ? undefined : s.k);
+    s.k = k;
     if (crashed) { this.crash(s); return; }
     s.touch = Math.max(0, s.touch - TICK);
     const sea = L.ground(s.b.x, s.b.z) < 0.2;
@@ -314,7 +314,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
         return {
           id: s.id, color: s.color, team: s.team, score: s.score, kinds: s.kinds.join(''), life: s.life,
           f: (s.out ? G.IS_OUT : 0) | (s.safe ? G.SAFE : 0) | (on ? G.BOOSTING : 0) | (b.side < 0 ? G.LEFT : 0),
-          p: [round(b.x + off.get(0), 100), round(b.y + off.get(1), 100), round(b.z + off.get(2), 100), round(turn(b.yaw + off.get(3))), round(b.pitch), round(b.w, 100), round(b.roll, 100)],
+          p: [round(b.x + off.get(0), 100), round(b.y + off.get(1), 100), round(b.z + off.get(2), 100), round(turn(b.yaw + off.get(3))), round(b.pitch + off.get(4)), round(b.w, 100), round(b.roll, 100)],
         };
       }),
       loose: fresh || changed ? this.loose.map(({ by: _, rest: __, ...l }) => tidy(l, 100)) : null,

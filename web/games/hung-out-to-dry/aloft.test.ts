@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { Aloft } from './aloft.ts';
+import { ground } from './land.ts';
 import { Trail } from './line.ts';
 import { hungOutToDry } from './match.ts';
 import { lagged, type Lag } from '../../kit/testing/lag.ts';
@@ -39,6 +40,19 @@ test('on a poor connection your own plane flies as it would on none, and laundry
   }, 2, t => { t0 = t; });
   assert.ok(n.size > 8); assert.ok(j.worst < 0.045, `${j.worst} m`);
   assert.ok(Math.abs(sky.ahead.me!.yaw - t.m.seats.find(1)!.b.yaw) < 1);
+});
+test('the sea stops a dive all at once, but it isn’t drawn as a jump', () => {
+  const j = jolts(); let low = Infinity, nose = 0, was = 0;
+  fly(POOR, 5, () => ({ y: -1 }), sky => { const d = sky.all.get(1)!; j.add('me', d.x, d.y, d.z); low = Math.min(low, d.y); if (was) nose = Math.max(nose, Math.abs(d.pitch - was)); was = d.pitch; }, 2, t => { t.m.seats.find(1)!.b.y = 60; });
+  assert.ok(low < P.SKIM + 0.1 && low > 1, `down to ${low} m`); assert.ok(j.worst < 0.35, `${j.worst} m`); assert.ok(nose < 0.09, `${nose} in a frame`);
+});
+test('your own plane is gone as soon as it hits something, and the server says so too', () => {
+  let gone = 0, said = 0;
+  fly({ delay: 0.1 }, 8, () => ({}), (sky, now) => { if (!gone && !sky.all.get(1)!.on) gone = now; if (!said && !sky.ahead.me) said = now; }, 2, t => {
+    // On its way in from the sea, with a mountain before it.
+    for (let a = 0; a < 7; a += 0.05) if (ground(Math.sin(a) * 300, Math.cos(a) * 300) > 90) { Object.assign(t.m.seats.find(1)!.b, { x: Math.sin(a) * 520, y: 60, z: Math.cos(a) * 520, yaw: a }); break; }
+  });
+  assert.ok(gone && said, 'it hit something'); assert.ok(said - gone > 0.1 && said - gone < 0.4, `${said - gone} s`);
 });
 test('someone else and all of their line go by without a jolt, however unevenly views come', () => {
   const j = jolts(); let keys = 0;

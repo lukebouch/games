@@ -62,7 +62,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const engine = new Engine(signal), director = new Director(), pegs = L.pegs(), colors = new Colors();
   let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, lap: Lap | null = null;
   const shots: Shot[] = [], flying: Flying[] = [], whisks: Whisk[] = [];
-  let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, pinAt = 0, watched = 0, ready = false;
+  let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, wrecked = false, pinAt = 0, watched = 0, ready = false;
   const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world);
   const sky = new Aloft(spectating ? null : myId, {
     happened(e, was) { snap = sky.shown; happen(e, was); },
@@ -115,9 +115,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       director.happened(e.by);
     } else if (e.e === 'crash') {
       colors.lost(e.id, e.n, sky.loose);
-      if (e.id === myId) { tell(S.crash()); eye.knock(1); hud.shout(e.n ? `Crashed! ${e.n} lost` : 'Crashed!', true); } else sound(S.crash, e.p, 340);
-      const p = plane(e.id);
-      if (show) moments.crash(e.p, e.id, e.n, d, p?.color ?? 0, p?.team ?? G.SOLO);
+      if (e.id === myId) hud.shout(e.n ? `Crashed! ${e.n} lost` : 'Crashed!', true); else sound(S.crash, e.p, 340);
+      if (e.id !== myId || !wrecked) wreck(e.id, e.p, e.n, show);
     } else if (e.e === 'bank') {
       if (e.id === myId) { tell(S.bank(e.n)); hud.shout(`+${e.n} delivered`); eye.knock(0.4); } else sound(v => S.bank(e.n, v), e.p, 400);
       if (show) {
@@ -137,6 +136,12 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     else if (e.e === 'splash') { if (e.id === myId) tell(S.splash()); else sound(S.splash, e.p, 160); if (show) moments.splash(e.p, d); }
   }
 
+  /** Our own is seen as soon as it happens here, as the server always says the same a moment later. */
+  function wreck(id: number, at: G.Vec, n: number, show: boolean) {
+    const p = plane(id);
+    if (id === myId) { tell(S.crash()); eye.knock(1); }
+    if (show) moments.crash(at, id, n, all.get(id), p?.color ?? 0, p?.team ?? G.SOLO);
+  }
   function shoot(by: number, p: G.Vec, v: G.Vec, guess: boolean) { moments.pin(p, v); shots.push({ by, x: p[0], y: p[1], z: p[2], v, t: 0, said: false, off: [0, 0, 0], guess }); }
   /** Whoever's line we could cut. */
   const foes = () => { const mine = plane(myId)?.team; return snap!.players.filter(p => p.id !== myId && (p.team === G.SOLO || p.team !== mine) && !(p.f & G.SAFE) && p.kinds && sky.drawn(p.id).on).map(p => sky.drawn(p.id)); };
@@ -153,7 +158,9 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if (!going) return;
     ctx.send({ ...ahead.tick(c, true), at: Math.round(sky.moment * 100) });
     const me = ahead.me;
-    if (!me) { wasBoost = false; wasRoll = 0; return; }
+    if (!me) { wasBoost = wrecked = false; wasRoll = 0; return; }
+    if (ahead.crashed && !wrecked) wreck(myId, [me.x, me.y, me.z], plane(myId)?.kinds.length ?? 0, true);
+    wrecked = ahead.crashed;
     // Our own pins leave at once.
     pinAt = Math.max(0, pinAt - TICK);
     if (k.fire && !pinAt && !ahead.crashed && own.pins > shots.filter(s => s.guess).length) { pinAt = G.PIN_REST; tell(S.pin()); shoot(myId, [me.x, me.y, me.z], aim(me, foes()), true); }

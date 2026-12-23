@@ -1,6 +1,6 @@
 // The server's side of a player's controls, and of how they fly. Their plane never waits for controls that are late: the last ones stand in for them, and once they come it is flown again from there as it really was. So a player's own plane is just where their browser thought, however unevenly their controls arrive, and everybody else sees it put right by a few centimetres.
 import * as P from './physics.ts';
-import { Ease } from './ease.ts';
+import { Ease, pace, soften } from './ease.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { turn } from '../../kit/math.ts';
 
@@ -20,9 +20,11 @@ export class Controls {
   private body: P.Body | null = null; private sure = P.newBody(0, 0, 0, 0); private owed = 0;
   /** Nothing has come yet, or for too long. What comes next is for the tick it comes in. */
   private away = true;
-  /** How far from where it is everybody else is shown it, so that it doesn't hop there when it is put right: x, y, z and yaw. */
-  readonly off = new Ease(4, 8);
-  private guess = P.newBody(0, 0, 0, 0);
+  /** How far from where it is everybody else is shown it, so that it doesn't hop there when it is put right: x, y, z, yaw and pitch. */
+  readonly off = new Ease(5, 8);
+  /** How it goes on from the last tick, whatever is put right: itself or `guess`. */
+  private seen = this.sure;
+  private guess = P.newBody(0, 0, 0, 0); private before = P.newBody(0, 0, 0, 0);
   /** How many were waiting, or if below 0 owed, at the least and at the most, in the `n` ticks since that was last asked. */
   private least = Infinity; private most = -Infinity; private n = 0;
 
@@ -34,11 +36,19 @@ export class Controls {
   }
   /** A tick without a plane, so that nothing old is waiting when there is one. */
   idle() { const q = this.queue.shift(); if (q) { this.ack = q.seq; this.last = q.k; } }
-  /** A tick of flying `b`, in place: what was pressed, in time or late, and whether it crashed. */
-  fly(b: P.Body): { k: P.Control; crashed: boolean } {
-    const { sure, queue, guess, off } = this, late = this.owed;
-    off.fade(TICK);
+  /** A tick of flying `b`, in place, by these controls or by `robot`: what was pressed, in time or late, and whether it crashed. */
+  fly(b: P.Body, robot?: P.Control): { k: P.Control; crashed: boolean } {
+    const { off, before, guess } = this;
+    Object.assign(before, b); this.seen = b;
     if (b !== this.body) { this.body = b; this.settle(); off.clear(); }
+    const did = robot ? { k: robot, crashed: P.step(b, robot, TICK) } : this.follow(b);
+    if (!did.crashed) soften(off, before, this.seen);
+    off.fade(TICK);
+    if (this.seen === guess) { const v = pace(guess), w = pace(b); off.shift(0, guess.x - b.x, v[0] - w[0]); off.shift(1, guess.y - b.y, v[1] - w[1]); off.shift(2, guess.z - b.z, v[2] - w[2]); off.shift(3, turn(guess.yaw - b.yaw), guess.w - b.w); off.shift(4, guess.pitch - b.pitch, 0); }
+    return did;
+  }
+  private follow(b: P.Body): { k: P.Control; crashed: boolean } {
+    const { sure, queue, guess } = this, late = this.owed;
     // Whatever else has been done to it counts too.
     if (!this.owed) Object.assign(sure, b); else sure.n = b.n;
     if (queue.length - this.owed > MANY) while (queue.length > 1) this.skip();
@@ -50,7 +60,7 @@ export class Controls {
       const hit = P.step(b, k, TICK);
       if (this.owed > LATE) { crashed = hit; this.away = true; this.last = P.IDLE; this.settle(); }
     } else {
-      if (late) { Object.assign(guess, b); P.step(guess, k, TICK); }
+      if (late) { Object.assign(guess, b); P.step(guess, k, TICK); this.seen = guess; }
       while (this.owed && queue.length && !crashed) {
         const q = queue.shift()!;
         this.ack = q.seq; this.last = q.k; this.owed--;
@@ -59,7 +69,6 @@ export class Controls {
       }
       Object.assign(b, sure);
       for (let i = 0; i < this.owed && !crashed; i++) P.step(b, held(this.last), TICK);
-      if (late) { off.shift(0, guess.x - b.x, 0); off.shift(1, guess.y - b.y, 0); off.shift(2, guess.z - b.z, 0); off.shift(3, turn(guess.yaw - b.yaw), 0); }
     }
     this.look();
     return { k, crashed };

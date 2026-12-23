@@ -1,6 +1,6 @@
 // Runs your own plane ahead of the server, so it answers at once. Nobody else is guessed at.
 import * as P from './physics.ts';
-import { Ease } from './ease.ts';
+import { Ease, bumped, soften } from './ease.ts';
 import type { Own } from './rules.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { angle, turn } from '../../kit/math.ts';
@@ -23,6 +23,9 @@ export class Ahead {
   private keys = new Predictor<P.Control>();
   private off = new Ease(AXES.length, 10);
   private drawn = P.newBody(0, 0, 0, 0);
+  private before = P.newBody(0, 0, 0, 0);
+  /** How much of this tick has been drawn. */
+  private f = 1;
 
   /** What the server says. Nothing moves unless the match is in play. */
   snap(own: Own, going: boolean) {
@@ -38,31 +41,38 @@ export class Ahead {
     const was = this.was ??= { ...me, x: me.x + older!.x - old.x, y: me.y + older!.y - old.y, z: me.z + older!.z - old.z, yaw: me.yaw + turn(older!.yaw - old.yaw), pitch: me.pitch + older!.pitch - old.pitch, w: me.w + older!.w - old.w };
     for (let i = 0; i < AXES.length; i++) {
       const a = AXES[i], d = (q: number) => (a === 'yaw' ? turn(q) : q);
-      this.off.shift(i, d(old[a] - me[a]), (d(old[a] - older![a]) - d(me[a] - was[a])) / TICK);
+      const v = d(old[a] - older![a]) - d(me[a] - was[a]);
+      this.off.shift(i, d(old[a] - me[a]) - v * (1 - this.f), v / TICK);
     }
     if (Math.hypot(this.off.get(0), this.off.get(1), this.off.get(2)) > JUMP) this.off.clear();
   }
   private run(k: P.Control) {
     const { me } = this;
     if (!me) return;
-    if (this.was) Object.assign(this.was, me); else this.was = { ...me };
-    if (!this.crashed && P.step(me, k, TICK)) this.crashed = true;
+    const was = this.was ? Object.assign(this.was, me) : this.was = { ...me };
+    if (this.crashed) return;
+    if (P.step(me, k, TICK)) { this.crashed = true; return; }
+    // As if it had been going there all along, if the ground put it there.
+    const up = bumped(me, was.y);
+    if (Math.abs(up) > 1e-3) { was.y += up; was.pitch = me.pitch; }
   }
   /** One tick of our own controls. Gives back what to send. */
   tick(k: P.Control, going: boolean) {
     const full = this.keys.full || this.waiting, sent = this.keys.send(k), { me, was: older } = this;
-    if (!full && going) this.run(k);
-    else if (me) {
+    this.fade(1); this.f = 0;
+    if (!full && going) {
+      if (me) Object.assign(this.before, me);
+      this.run(k);
+      if (me && !this.crashed) soften(this.off, this.before, me);
+    } else if (me) {
       this.was = { ...me };
       // Too long without a word from the server and it comes to rest.
       if (full && older) for (const a of AXES) me[a] += (a === 'yaw' ? turn(me[a] - older[a]) : me[a] - older[a]) * SLOWER;
     }
-    // So it is at the end of a roll, which slips sideways and then stops dead, though nobody pressed anything.
-    const { was } = this;
-    if (me && was && P.rolling(was) && !P.rolling(me)) { this.off.shift(0, 0, Math.cos(me.yaw) * me.side * P.SLIP); this.off.shift(2, 0, -Math.sin(me.yaw) * me.side * P.SLIP); }
     return sent;
   }
-  fade(dt: number) { this.off.fade(dt); }
+  /** Corrections go as far through the tick as it is drawn, or what a tick changes would show a little early or late. */
+  private fade(f: number) { this.off.fade((f < this.f ? 1 + f - this.f : f - this.f) * TICK); this.f = f; }
   /** Draws it just where it is, as after nobody has looked for a while. */
   settle() { this.off.clear(); }
   /** On a new connection the server counts our controls from 1 again, so those it never used are forgotten. */
@@ -70,6 +80,7 @@ export class Ahead {
   /** How to draw it, `f` of the way through this tick. It is the same one every time, written over. */
   at(f: number) {
     const { me, was, off, drawn: d } = this;
+    this.fade(f);
     if (!me || !was) return null;
     Object.assign(d, me);
     for (let i = 0; i < AXES.length; i++) { const a = AXES[i]; d[a] = was[a] + (a === 'yaw' ? angle(me.yaw - was.yaw) : me[a] - was[a]) * f + off.get(i); }

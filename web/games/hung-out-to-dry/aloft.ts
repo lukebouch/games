@@ -207,7 +207,6 @@ export class Aloft {
   }
   /** Every frame, `part` of the way through this tick. Nobody is moved if they aren't `flying`, as when it is all over. */
   frame(now: number, dt: number, part: number, flying: boolean) {
-    this.ahead.fade(dt);
     this.framed = now;
     if (flying) this.fly(now, dt, part); else this.clock.run(now, dt);
     // Before the lines are drawn without it.
@@ -224,8 +223,9 @@ export class Aloft {
       const d = this.drawn(p.id);
       if (p.id === this.me) {
         const m = this.ahead.at(part);
-        d.on = !!m;
-        if (!m) continue;
+        // Once it has hit something it is no more, whether or not the server has said so yet.
+        d.on = !!m && !this.ahead.crashed;
+        if (!m || !d.on) continue;
         if (d.life !== this.ahead.life) { d.trail.reset(); d.life = this.ahead.life; }
         d.x = m.x; d.y = m.y; d.z = m.z; d.yaw = m.yaw; d.pitch = m.pitch; d.w = m.w; d.roll = m.roll; d.side = m.side; d.v = m.v; d.f = p.f;
       } else {

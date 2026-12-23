@@ -51,6 +51,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const world = new World(canvas, on => say(on ? 'The graphics stopped. Waiting for them to come back…' : null));
   signal.addEventListener('abort', () => world.dispose());
   say('Hanging out the washing…');
+  S.rehearse();
   const it = build();
   let land: Built | null = null;
   for (let t = performance.now(); !land;) {
@@ -66,7 +67,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const ahead = new Ahead(), past = new Timeline<{ time: number; v: G.View }>(), all = new Map<number, Drawn>(), engine = new Engine(signal), ears = new Ears(signal, engine), director = new Director(), pegs = L.pegs(), colors = new Colors();
   let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, loose: G.Loose[] = [], lap: Lap | null = null;
   const shots: Shot[] = [], flying: Flying[] = [], whisks: Whisk[] = [];
-  let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, watched = 0, ready = false;
+  let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, watched = 0, ready = false, started = false;
   const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world);
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
   const you = (id: number) => (id === myId ? 'You' : who(id)), plane = (id: number) => snap?.players.find(p => p.id === id);
@@ -80,6 +81,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if (d < reach && vol > 0.04) effect(make(vol), snap!.clock - 0.2, (dx * Math.cos(cam.yaw) - dz * Math.sin(cam.yaw)) / Math.max(1, d));
   }
   const tell = (s: (k: Kit) => void) => effect(s, snap!.clock - 0.2);
+  world.wreck.landed = (wheel, sea, hard, at) => sound(v => S.clatter(sea ? 'sea' : wheel ? 'wheel' : 'stick', hard, v), at, 160);
 
   function view(v: G.View, o: G.Own) {
     const was = snap, now = performance.now() / 1000, going = v.phase === 'play';
@@ -173,7 +175,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     }
     lap.t += Math.min(dt, 0.1);
     const start = !lap.on && lap.t >= HOLD, t = lap.t - HOLD;
-    if (start) { lap.on = true; world.hoops.hide(); const p = lap.parade.at(lap.parade.lead, 1.5); if (!replaying()) for (let i = 0; i < world.puffs.some(40); i++) moments.afloat(p.x, p.y, p.z, 34); }
+    if (start) { lap.on = true; tell(S.honor); world.hoops.hide(); const p = lap.parade.at(lap.parade.lead, 1.5); if (!replaying()) for (let i = 0; i < world.puffs.some(40); i++) moments.afloat(p.x, p.y, p.z, 34); }
     for (const p of players) {
       const d = drawn(p.id), b = lap.bodies.get(p.id);
       d.f = 0;
@@ -284,8 +286,10 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     world.render(dt, w, ht);
     hud.frame(w, ht, { snap, all, watched, me: ahead.me, own });
     const d = all.get(watched);
-    engine.set(d?.on && snap.phase === 'play' && !director.hoop ? d.v / P.CRUISE : 0, wasBoost || !!((d?.f ?? 0) & G.BOOSTING), plane(watched)?.kinds.length ?? 0);
-    ears.frame(dt, cam, snap, all, director.hoop ? 0 : watched, watched);
+    const left = until(), idle = snap.phase === 'ready';
+    if (idle && !started && !spectating && left < 2.75) { started = true; tell(S.start); }
+    engine.set(d?.on && !director.hoop && (snap.phase === 'play' || idle && left < 1.35) ? d.v / P.CRUISE : 0, wasBoost || !!((d?.f ?? 0) & G.BOOSTING), plane(watched)?.kinds.length ?? 0, idle);
+    ears.frame(dt, cam, snap, all, director.hoop || snap.phase === 'over' ? 0 : watched, watched);
     for (const p of snap.players) {
       // Heard as it goes by, at its nearest.
       const o = all.get(p.id);

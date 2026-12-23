@@ -50,8 +50,8 @@ export class Engine {
     src.connect(rush).connect(wind).connect(b.out); src.connect(sing).connect(wires).connect(b.out); cloth.connect(pass('lowpass', 2600, 0.5)).connect(flap).connect(b.out);
     this.p = { b, to, motor: m, lope, heave, wind, rush, wires, sing, flap, cloth, stop: () => { for (const n of [m.src, src, cloth, lope]) n.stop(); } };
   }
-  /** `v` is 1 at a cruise, and nothing is heard at 0. `n` is how much is on the line. */
-  set(v: number, boost: boolean, n: number) {
+  /** `v` is 1 at a cruise, and nothing is heard at 0. `n` is how much is on the line. `idle` is before the start, turning over slowly. */
+  set(v: number, boost: boolean, n: number, idle = false) {
     const now = performance.now() / 1000, dt = Math.min(0.2, now - this.last);
     if (dt < EVERY) return;
     this.last = now;
@@ -60,13 +60,13 @@ export class Engine {
     if (!p) return;
     const { to } = p, heavy = clamp(n / 22, 0, 1), up = clamp(this.pitch * 1.4, 0, 1), down = clamp(-this.pitch * 1.4, 0, 1), hush = quiet() ? 0.3 : 1;
     // Climbing and hauling hold it back and work it harder. Diving lets it run.
-    const rate = (0.98 + 0.12 * (v - 1) + (boost ? 0.24 : 0) - 0.08 * up - 0.1 * heavy + 0.05 * down) * (1 + 0.012 * Math.sin(now * 0.9) + 0.009 * Math.sin(now * 2.3)), work = clamp(0.1 + (boost ? 0.62 : 0) + 0.5 * up + 0.3 * heavy - 0.1 * down, 0, 1);
+    const rate = (0.98 - (idle ? 0.34 : 0) + 0.12 * (v - 1) + (boost ? 0.24 : 0) - 0.08 * up - 0.1 * heavy + 0.05 * down) * (1 + 0.012 * Math.sin(now * 0.9) + 0.009 * Math.sin(now * 2.3)), work = clamp(0.1 + (boost ? 0.62 : 0) + 0.5 * up + 0.3 * heavy - 0.1 * down, 0, 1);
     this.stir = clamp(this.stir + (Math.abs(rate - this.rate) * 5 + Math.abs(work - this.work) * 2.4) - dt * this.stir / 3.2, 0, 1);
     this.rate = rate; this.work = work;
     // Quick to pick up and slow to wind down.
     const slow = boost ? 0.13 : 0.5;
     p.motor.set(v ? rate : 0.6, work, 720 + 1700 * work + 500 * Math.max(0, v - 1), slow);
-    to(p.motor.out.gain, v ? hush * (0.075 + 0.04 * this.stir + 0.035 * work) * (1 - 0.3 * down) : 0, hush < 1 ? 0.02 : 0.15);
+    to(p.motor.out.gain, v ? hush * (idle ? 0.07 : 0.075 + 0.04 * this.stir + 0.035 * work) * (1 - 0.3 * down) : 0, hush < 1 ? 0.02 : 0.15);
     to(p.heave.gain, 0.05 + 0.26 * heavy, 0.3); to(p.lope.frequency, FIRING / 7 * rate, 0.2);
     const fast = v * (1 + 0.35 * down), rush = clamp((fast - 0.7) / 1.1, 0, 1);
     to(p.wind.gain, v ? hush * (0.014 + 0.13 * rush ** 1.6) : 0, 0.25); to(p.rush.frequency, 320 + 900 * rush, 0.25);

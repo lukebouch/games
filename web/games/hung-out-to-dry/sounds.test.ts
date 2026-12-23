@@ -18,7 +18,7 @@ for (const [name, make] of Object.entries(F.ALL)) test(`${name}: heard, not clip
   }
 });
 test('the tuned ones are the note they are taken for', () => {
-  for (const make of [F.bar, F.harp, F.chime, F.reeds, F.bell, F.handbell, F.tock]) { const d = make(1); for (const off of [-1, -0.5, 0.5, 1]) assert.ok(has(d, F.TUNED) > has(d, F.TUNED * 2 ** (off / 12)), `${off}`); }
+  for (const make of [F.bar, F.harp, F.chime, F.reeds, F.bell, F.handbell, F.tock, F.band, F.rim]) { const d = make(1); for (const off of [-1, -0.5, 0.5, 1]) assert.ok(has(d, F.TUNED) > has(d, F.TUNED * 2 ** (off / 12)), `${off}`); }
 });
 test('what goes round and round has no click where it comes round', () => {
   for (const d of [...F.engine(), ...F.air(), F.flaps()]) {

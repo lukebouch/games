@@ -52,6 +52,8 @@ function floater() {
 
 export class Wreck {
   private bits: InstancedMesh; private kinds: InstancedBufferAttribute; private folk: InstancedMesh; private puffs: Puffs;
+  /** Told of a piece as it lands, how fast it came down, and whether that was into the sea. */
+  landed: ((wheel: boolean, sea: boolean, hard: number, at: readonly number[]) => void) | null = null;
   private pieces: Piece[] = []; private pilots: Pilot[] = []; private d = new Object3D();
   constructor(scene: Scene, puffs: Puffs, time: { value: number }) {
     this.puffs = puffs;
@@ -82,6 +84,7 @@ export class Wreck {
       p.vy -= 24 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.a += p.spin * dt; p.b += p.spin * 0.6 * dt;
       const g = L.ground(p.x, p.z), floor = Math.max(0, g) + 0.5;
       if (p.y < floor && p.vy < 0) {
+        if (p.vy < -5) this.landed?.(p.kind === WHEEL, g < 0, -p.vy, [p.x, p.y, p.z]);
         if (g < 0) { for (let k = 0; k < puffs.some(7); k++) puffs.bit(DROP, p.x, 0.4, p.z, (Math.random() - 0.5) * 7, 7 + Math.random() * 7, (Math.random() - 0.5) * 7, 0.7 + Math.random() * 0.6, 0.9, '#e9fbf8'); this.pieces.splice(i, 1); continue; }
         // Off along the slope as well as up.
         const k = BOUNCE[p.kind], sx = (L.ground(p.x + 1.5, p.z) - L.ground(p.x - 1.5, p.z)) / 3, sz = (L.ground(p.x, p.z + 1.5) - L.ground(p.x, p.z - 1.5)) / 3;

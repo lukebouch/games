@@ -5,13 +5,14 @@ import { GAP, LEAD, Trail, falling, lengthOf, nearest } from './line.ts';
 import { newBrain, think, type Brain, type Look } from './robot.ts';
 import { read } from './input.ts';
 import { wire } from './wire.ts';
-import { FLIGHTS } from './music.ts';
+import { BEAT, SONGS } from './music.ts';
 import { Diary } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round, shuffle, tidy } from '../../kit/math.ts';
+import { LEAD as AHEAD } from '../../shared/music.ts';
 import { Events } from '../../kit/match/events.ts';
-import { NotTwice, endMusic, shift } from '../../kit/match/music.ts';
+import { NotTwice, endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
@@ -48,6 +49,8 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   /** What has happened, for tests and tuning. Everything ever hung up is on a peg, on a line, falling, delivered or lost. */
   tally = { hung: 0, delivered: 0, lost: 0, taken: 0, caught: 0, wing: 0, pin: 0, crashes: 0, banks: 0 };
   private seed: number;
+  /** When the song begins, and its last lap once that is known. */
+  private song: number; private lap = 0;
   private made = 0;
   private changed = true;
   private fresh = true;
@@ -69,9 +72,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const p of this.teams ? shuffle(ctx.players()) : ctx.players()) if (p.connected) this.seats.add(p.id, p.color);
     this.staff();
     this.even();
-    this.seed = songs.seed(ctx, Math.floor(Math.random() * 1e6), FLIGHTS.length);
+    this.seed = songs.seed(ctx, Math.floor(Math.random() * 1e6), SONGS.length);
     const c = ctx.music.cue('taxi', undefined, this.seed);
-    ctx.music.cue('breeze', c.start + G.READY, this.seed);
+    this.song = ctx.music.cue('breeze', c.start + G.READY, this.seed).start;
     this.diary = new Diary(this, ctx.settings);
   }
   journal() { return this.diary?.text() ?? null; }
@@ -137,9 +140,16 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (phase.is('over')) { if (up) { this.result = this.headline(); this.diary?.end(this.result); } return; }
     this.play();
     this.diary?.tick();
-    if (phase.left <= G.HURRY) shift(this.ctx, 'gale', ['breeze']);
-    if (up) { phase.enter('over', G.OVER); this.diary?.phase('over'); endMusic(this.ctx, this.winners().length === 1 ? 'homeward' : 'becalmed', { seed: this.seed }); }
+    if (phase.left <= G.HURRY + 1 && !this.lap) this.lastLap();
+    if (up) { phase.enter('over', G.OVER); this.diary?.phase('over'); endMusic(this.ctx, this.winners().length === 1 ? 'homeward' : 'becalmed', { seed: this.seed, start: this.finish(), fanfare: G.OVER }); }
   }
+  /** The song's last lap is as long as the last of the match, and starts on the bar that has them end together. */
+  private lastLap() {
+    const { music } = this.ctx, due = music.now() + AHEAD + this.phase.left - G.HURRY;
+    this.lap = music.cue('gale', this.song + Math.round((due - this.song) / BEAT) * BEAT, this.seed).start;
+  }
+  /** The beat after it, unless the clocks have drifted too far apart to wait for it, or to go back. */
+  private finish() { const now = this.ctx.music.now(), end = this.lap + G.HURRY; return Math.max(now + 0.02, end - now < 0.3 ? end : now + AHEAD); }
   private play() {
     const { list } = this.seats;
     let look: Look | null = null;

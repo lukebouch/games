@@ -3,10 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as M from '../music.ts';
-import '../../games/hung-out-to-dry/music.ts';
 
 // Recorded scores have no notes, and the island's are up to each browser.
-type Recorded = 'island' | 'islandEnd' | 'skirmish' | 'skirmishEnd';
+type Recorded = 'island' | 'islandEnd' | 'skirmish' | 'skirmishEnd' | 'taxi' | 'breeze' | 'gale' | 'homeward' | 'becalmed';
 const GOLDEN: Record<Exclude<M.Mode, Recorded>, string> = {
   lobby: '1de4c38c0debf683',
   stroll: 'd58a71fd390c237f',
@@ -17,11 +16,6 @@ const GOLDEN: Record<Exclude<M.Mode, Recorded>, string> = {
   win: '6fb58cfbc0b5ee24',
   champ: '7086aee25f3df488',
   draw: 'c1c5d5ccbe4f8dd0',
-  taxi: '0327545c9a02c37b',
-  breeze: '629ac52dd5ace7a0',
-  gale: 'b6c95f7192216b9c',
-  homeward: '6dbafe491f2247ed',
-  becalmed: '8b2a7e00093f17e4',
 };
 const seeds = [...Array(24).keys(), 7919, 104_729, 123_456_789, 2 ** 31 - 2];
 for (const [mode, hash] of Object.entries(GOLDEN) as [M.Mode, string][]) test(`${mode} sounds as it always has`, () => {

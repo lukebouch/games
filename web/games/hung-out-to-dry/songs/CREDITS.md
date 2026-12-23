@@ -1,0 +1,1 @@
+The songs were written for this game (`/music/hung-out-to-dry`). They are played on MuseScore_General.sf2 (MIT license), whose notice is in [Paintball's credits](../../paintball/songs/CREDITS.md), and on sounds made for them.

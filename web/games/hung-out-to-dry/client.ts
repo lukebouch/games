@@ -3,6 +3,8 @@ import './style.css';
 import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import * as G from './rules.ts';
+import { Piece, Rope } from './ink.ts';
+import { CLOTH } from './look.ts';
 import { tutorial } from './tutorial.ts';
 import { wire } from './wire.ts';
 import art from './art.svg';
@@ -15,17 +17,22 @@ const flight = part('games/hung-out-to-dry/flight.ts', (): Promise<Flight> => im
 flight.prefetch(); // this game has been picked, so it will be wanted soon
 
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
-  const card = mount<{ words: string; retry?: boolean }>(ctx.stage, ctx.signal, m => [h('p', null, m.words), m.retry && h(Button, { act: () => void start(), children: 'Try again' })], { cls: 'hd-load' });
+  // A piece is hung on the line for each part of it that is ready.
+  const ROPE = 'M-20 20Q200 74 420 20', at = (x: number) => 20 + 108 * (x / 440) * (1 - x / 440);
+  const card = mount<{ words: string; hung: number; retry?: boolean }>(ctx.stage, ctx.signal, m => [
+    h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(73 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, color: CLOTH[(i * 3 + 1) % CLOTH.length] }), h('path', { class: 'hd-peg', d: 'M0-3V4' }))))),
+    h('p', null, m.words), m.retry && h(Button, { cls: 'go', act: () => void start(), children: 'Try again' }),
+  ], { cls: 'hd-load' });
   card.root.role = 'status';
   let screen: Screen<G.View, G.Own> | null = null, waiting: [G.View, G.Own][] = [], gone = false;
   ctx.signal.addEventListener('abort', () => { gone = true; waiting = []; });
-  const show = (words: string | null) => card.show(words === null ? null : { words });
+  const show = (words: string | null, part = 0) => card.show(words === null ? null : { words, hung: Math.floor(part * 8) });
   async function start() {
     show('Warming the engines…');
     let it: Flight;
     try { it = await flight(); } catch (e) {
       console.error(e);
-      if (!gone) card.show(e instanceof Outdated ? { words: 'The game didn’t load. Reload the page to try again.' } : { words: 'The game didn’t load. Check your connection.', retry: true });
+      if (!gone) card.show(e instanceof Outdated ? { words: 'The game didn’t load. Reload the page to try again.', hung: 0 } : { words: 'The game didn’t load. Check your connection.', hung: 0, retry: true });
       return;
     }
     if (gone) return;

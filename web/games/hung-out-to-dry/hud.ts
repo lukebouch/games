@@ -1,139 +1,158 @@
-// The panels, words and tags over the game. It only says what it is told, and keeps nothing about the match.
+// What is written and drawn over the game. It only says what it is told, and keeps nothing about the match.
 import * as G from './rules.ts';
 import * as L from './land.ts';
+import { board, result } from './board.ts';
 import type { Drawn } from './drawn.ts';
+import { gauges, lineBox } from './gauges.ts';
 import type { Body } from './physics.ts';
 import type { Steer } from './steer.ts';
-import { Vector3, type PerspectiveCamera } from 'three';
+import { tagging, type Rect } from './tags.ts';
+import type { PerspectiveCamera } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { replaying } from '../../shared/client/replay.ts';
-import { mmss, nth, plural } from '../../kit/format.ts';
 import type { Context } from '../../kit/game.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
-import { placeOf, ranked } from '../../kit/match/standings.ts';
-import { clamp } from '../../kit/math.ts';
-import { el } from '../../kit/ui/dom.ts';
+import { numberIn, preference } from '../../kit/input/store.ts';
+import { el, replay, show, text } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
-import { Button, Card, Countdown, Intro, Scores, h } from '../../kit/ui/parts.ts';
+import { Button, Countdown, Intro, h } from '../../kit/ui/parts.ts';
 
-const HINT = { keys: 'WASD or arrows steer, Shift boosts, Space fires, Q or E rolls. I swaps up and down, T steers with the mouse, and Esc lets go of it.', pad: 'Left stick steers, A or RT boosts, X fires, LB or RB rolls. Menu inverts up and down.', touch: '' };
 /** This frame: what is known, who is watched, and your own plane as it is on this side, if you have one up. */
 export type Now = { snap: G.View; all: ReadonlyMap<number, Drawn>; watched: number; me: Body | null; own: G.Own };
 export type Hud = ReturnType<typeof panels>;
+/** How many matches someone has flown. The first few say which keys do what, until each has been used. */
+const flown = preference('hung-out-to-dry:flown', 0, numberIn(0, 99)), LEARNING = 3;
+/** Others are named from this near, and a line this long is worth pointing out. */
+const NEAR = 280, SEEN = 620, RICH = 8;
+/** Someone out of sight and this near your line, coming for it, is pointed out. */
+const HUNT = 95, CLOSE = 45;
+/** What to keep clear of. */
+const PANELS = '.hd-line,.hd-board .hd-cloth,.hd-fuel,.hd-keys p,.hd-more,.hd-pad,.stick,.hd-word.on,.hd-back,#hint,#bar,#tools button';
+type Keys = { on: ReturnType<typeof device>; mouse: boolean; steer: boolean; boost: boolean; fire: boolean; roll: boolean };
+
 /** `cam` is what draws it, `eye` where that is, and `steer` how it is flown, which is only there once all of this is. */
 export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElement, cam: PerspectiveCamera, eye: { x: number; y: number; z: number }, steer: () => Steer, who: (id: number) => string) {
-  const { myId, signal, spectating } = ctx, hud = el('div', 'hd-hud'), spot3 = new Vector3();
+  const { myId, signal, spectating } = ctx, hud = el('div', 'hd-hud'), learning = flown.get() < LEARNING;
   ctx.stage.append(hud);
-  const tags = el('div', 'hd-tags'); hud.append(tags);
-  const lineBox = mount<{ n: number }>(hud, signal, m => [h('b', null, m.n), ' on your line'], { cls: 'hd-line' });
-  const board = mount<{ clock: string; hurry: boolean; teams: number[]; mine: number; rows: { id: number; name: string; score: number; color: number; team: number }[] }>(hud, signal, m => [h('b', { class: m.hurry ? 'hurry' : '' }, m.clock), m.teams.map((n, i) => h('div', { key: `t${i}`, class: i === m.mine ? 'hd-team mine' : 'hd-team', style: { '--t': G.TEAM_COLORS[i] } }, G.TEAM_NAMES[i], h('b', null, n))), m.rows.map(r => h('p', { key: r.id, class: r.id === myId ? 'me' : '' }, h('i', { style: { background: COLORS[r.color] } }), h('span', null, r.name), ` ${r.score}`))], { cls: 'hd-board' });
-  const fuel = mount<{ fuel: number; dry: boolean; pins: number; next: number }>(hud, signal, m => [
-    h('div', { class: m.dry ? 'dry' : '' }, 'Boost', h('s', null, h('u', { style: { width: `${m.fuel}%` } }))),
-    h('div', null, 'Pins', h('em', { role: 'img', 'aria-label': plural(m.pins, 'clothespin') }, Array.from({ length: G.PINS }, (_, i) => h('i', { key: i, style: { '--f': i < m.pins ? 1 : i === m.pins ? m.next : 0 } })))),
-  ], { cls: 'hd-fuel' });
-  const word = el('div', 'hd-word'), small = el('div', 'hd-toast'); hud.append(word, small);
+  const under = el('div', 'hd-tags'); hud.append(under);
+  const tags = tagging(under, cam), line = lineBox(hud, signal), standing = board(hud, ctx, who), left = gauges(hud, signal), final = result(ctx, who);
+  const word = el('div', 'hd-word'), back = el('div', 'hd-back', 'Back in ', el('i', 'hd-ring')), wait = back.lastElementChild as HTMLElement; word.role = 'status'; back.hidden = true; hud.append(word, back);
   const cross = el('div', 'hd-cross'), middle = el('div', 'hd-middle'), ask = el('div', 'hd-ask', 'Click to steer with the mouse'); cross.hidden = middle.hidden = ask.hidden = true; hud.append(middle, cross, ask);
-  type Opts = { invert: boolean; mouse: boolean; pull: boolean; open: boolean };
-  let opened = false;
-  const opts = (): Opts => ({ ...steer().prefs, open: opened });
-  const gear = mount<Opts>(ctx.stage, signal, o => [
-    h(Button, { cls: 'hd-gear', label: 'Options', pressed: o.open, act: () => { opened = !opened; gear.show(opts()); }, children: '⚙︎' }),
-    o.open && h('div', { class: 'hd-opts' }, device() === 'keys' && h(Button, { act: steer().pull, pressed: o.pull, children: `S goes up, W goes down: ${o.pull ? 'on' : 'off'}` }), (device() !== 'keys' || o.mouse) && h(Button, { act: steer().invert, pressed: o.invert, children: `Invert ${device() === 'keys' ? 'the mouse' : 'up and down'}: ${o.invert ? 'on' : 'off'}` }), device() !== 'touch' && h(Button, { act: steer().mouse, pressed: o.mouse, children: `Mouse steers: ${o.mouse ? 'on' : 'off'}` })),
-  ], { cls: 'hd-menu' });
-  const intro = mount<{ left: number; team: number }>(ctx.stage, signal, ({ left, team }) => [left > 1 ? Intro({ over: team >= 0 ? `You are on the ${G.TEAM_NAMES[team]} team` : undefined, name: 'Fill your line. Fly it through the hoop.', tip: spectating ? '' : forDevice({ keys: 'Cut other lines with your wing, or fire pins with Space.', pad: 'Cut other lines with your wing, or fire pins with X.', touch: 'Cut other lines with your wing, or tap Pin.' }) }) : null, Countdown({ left, from: 3 })], { cls: 'hd-intro' });
-  type Row = { id: number; place: number; name: string; color: number; score: number; team: number };
-  const card = mount<{ rows: Row[]; teams: number[] }>(ctx.stage, signal, ({ rows, teams }) => Card({ title: 'Delivered', children: [
-    teams.length > 0 && h('div', { class: 'hd-result' }, teams.map((n, i) => h('span', { key: i, style: { '--t': G.TEAM_COLORS[i] } }, G.TEAM_NAMES[i], h('b', null, n)))),
-    Scores({ rows, id: r => r.id, me: r => r.id === myId, color: r => r.color, columns: [{ cell: r => (teams.length ? h('i', { class: 'hd-dot', style: { '--t': G.TEAM_COLORS[r.team] } }) : nth(r.place)) }, { name: true, cell: r => r.name }, { cell: r => r.score }] }),
-  ] }));
-  let wordTill = 0, toastTill = 0;
-  const shout = (s: string, bad = false) => { if (replaying()) return; word.textContent = s; word.classList.toggle('bad', bad); word.classList.remove('on'); void word.offsetWidth; word.classList.add('on'); wordTill = performance.now() + 1700; };
-  const toast = (s: string) => { if (replaying()) return; small.textContent = s; small.classList.add('on'); toastTill = performance.now() + 2600; };
+  const keys = mount<Keys>(hud, signal, k => {
+    const pad = k.on === 'pad', key = (name: string) => h('kbd', null, name), cap = (of: 'boost' | 'fire') => (pad ? key(steer().name(of, 'pad')) : k.mouse ? key(of === 'fire' ? 'Click' : 'Right click') : key(of === 'fire' ? 'Space' : 'Shift'));
+    return [
+      k.boost && h('p', { class: 'boost' }, cap('boost'), 'Boost'), k.fire && h('p', { class: 'fire' }, cap('fire'), 'Fire a pin'),
+      (k.steer || k.roll) && h('p', { class: 'fly' }, k.steer && h('span', null, pad ? key('Left stick') : k.mouse ? key('Mouse') : ['W', 'A', 'S', 'D'].map(key), 'Steer'), k.roll && h('span', null, pad ? key('LB') : [key('Q'), key('E')], 'Roll')),
+    ];
+  }, { cls: 'hd-keys' });
+  keys.root.hidden = true;
+  const intro = mount<{ left: number; team: number }>(ctx.stage, signal, ({ left, team }) => [
+    left > 1 && (learning || spectating || team >= 0) ? Intro({ over: team >= 0 ? `You are on the ${G.TEAM_NAMES[team]} team` : undefined, name: learning || spectating ? 'Fill your line. Fly it through the hoop.' : '', tip: learning && !spectating ? 'Cut the other lines with your wing.' : '' }) : null,
+    Countdown({ left, from: 3 }),
+  ], { cls: 'hd-intro' });
+  // A phone held sideways has no room for the bar, so this brings it out (style.css).
+  let open = false;
+  const more = mount<{ open: boolean }>(ctx.stage, signal, m => h(Button, { cls: 'hd-more', label: 'Menu', pressed: m.open, act: () => { open = !open; more.show({ open }); }, children: h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M4 7h16M4 12h16M4 17h16' })) }));
+  more.show({ open });
+  canvas.addEventListener('pointerdown', () => { if (open) more.show({ open: open = false }); }, { signal });
 
-  const labels = new Map<string, HTMLElement>(), used = new Set<string>();
-  type Rect = { l: number; r: number; t: number; b: number };
-  /** Where the panels and buttons are, looked at now and then, and the hoop's tag. The hoops' tags keep clear of them. */
-  let panels: Rect[] = [], panelsAt = 0, hoopAt: Rect | null = null;
-  function measure() {
-    const now = performance.now();
-    hoopAt = null;
-    if (now < panelsAt) return;
-    panelsAt = now + 500;
+  let wordTill = 0;
+  /** One thing at a time, over the middle: 'good' is yours, 'bad' is a loss, and the rest is only worth knowing. */
+  function say(words: string, tone: 'good' | 'bad' | '' = '') {
+    if (replaying()) return;
+    word.className = `hd-word ${tone}`; word.textContent = words; replay(word, 'on'); looked = 0;
+    wordTill = performance.now() + (tone ? 1900 : 2600);
+  }
+
+  // ---- every frame ----
+  const obstacles: Rect[] = [], others: { p: G.Plane; d: Drawn; far: number }[] = [], near = new Set<number>(), done = { steer: 0, boost: false, fire: false, roll: false };
+  let looked = 0, wide = 0, tall = 0, notch = 0, span = 21, on = 0, rows = 4, last = 0, hunted = 0, huntTill = 0, flownFor = 0, fuelWas = 1;
+  /** Where everything else is, looked at now and then, as asking makes the page lay itself out. */
+  function look(now: number, w: number, ht: number) {
+    if (w !== wide || ht !== tall) {
+      wide = w; tall = ht; looked = 0;
+      const em = parseFloat(getComputedStyle(hud).fontSize) || 16;
+      notch = parseFloat(getComputedStyle(under).paddingLeft) || 0; on = w < 620 ? 10.4 : 0; span = on ? w / em - on : 21; rows = spectating ? G.MOST : ht < 480 ? 2 : w < 560 ? 3 : 4;
+    }
+    if (now < looked) return;
+    looked = now + 500;
     const o = hud.getBoundingClientRect();
-    panels = [...ctx.stage.querySelectorAll('.hd-line,.hd-board,.hd-fuel,.hd-gear,.hd-opts,.hd-pad'), ...document.querySelectorAll('#tools button')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0).map(r => ({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }));
+    obstacles.length = 0;
+    for (const e of document.querySelectorAll(PANELS)) { const r = e.getBoundingClientRect(); if (r.width) obstacles.push({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }); }
   }
-  function tag(key: string, words: string, x: number, y: number, z: number, cls: string, w: number, ht: number, edge = false) {
-    spot3.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
-    const behind = spot3.z > -0.5;
-    spot3.applyMatrix4(cam.projectionMatrix);
-    let sx = (spot3.x * (behind ? -1 : 1) + 1) * w / 2, sy = (1 - spot3.y * (behind ? -1 : 1)) * ht / 2;
-    const off = behind || sx < 80 || sx > w - 80 || sy < 60 || sy > ht - 60;
-    if (off && !edge) return;
-    let way = '';
-    if (off) {
-      const cx = w / 2, cy = ht / 2, dx = sx - cx, dy = behind ? Math.abs(sy - cy) + 1 : sy - cy, k = Math.min((cx - 90 - notch) / Math.max(1, Math.abs(dx)), (cy - 74) / Math.max(1, Math.abs(dy)));
-      sx = cx + dx * k; sy = cy + dy * k;
-      // Clear of the panels in the corners.
-      if (Math.abs(sx - cx) > cx - 250) sy = clamp(sy, Math.min(ht * 0.5, 230), Math.max(ht * 0.5, ht - 260));
-      way = Math.abs(dx) / cx > Math.abs(dy) / cy ? (dx < 0 ? '◀ ' : '▶ ') : dy < 0 ? '▲ ' : '▼ ';
-    }
-    let e = labels.get(key);
-    if (!e) { e = el('span', cls); labels.set(key, e); tags.append(e); }
-    used.add(key);
-    if (e.className !== cls) e.className = cls;
-    const text = way + words; if (e.textContent !== text) e.textContent = text;
-    e.hidden = false;
-    if (cls.startsWith('hd-hoop')) {
-      const tw = e.offsetWidth, th = e.offsetHeight;
-      // Whole, though it is held by its middle.
-      sx = clamp(sx, Math.min(w / 2, tw / 2 + 12 + notch), Math.max(w / 2, w - tw / 2 - 12 - notch));
-      // Up or down to the nearest room there is, clear of the panels and of the other hoop's. Where there is none, further in.
-      const others = [...panels, ...(hoopAt && key !== 'hoop' ? [hoopAt] : [])], from = sx;
-      for (let i = 0; i < 12; i++) {
-        const x = from + Math.sign(w / 2 - from) * Math.min(i * 40, Math.abs(w / 2 - from)), hits = others.filter(p => x - tw / 2 < p.r + 6 && x + tw / 2 > p.l - 6);
-        const free = (y: number) => y - th >= 4 && y <= ht - 4 && hits.every(p => y - th >= p.b + 5 || y <= p.t - 5), ys = [sy, ...hits.flatMap(p => [p.b + th + 6, p.t - 6])].filter(free);
-        if (ys.length) { sx = x; sy = ys.reduce((a, b) => (Math.abs(b - sy) < Math.abs(a - sy) ? b : a)); break; }
-      }
-      const l = sx - tw / 2;
-      if (key === 'hoop') hoopAt = { l, r: l + tw, t: sy - th, b: sy };
-    }
-    e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`;
+  /** Whether someone is near your line and coming for it. */
+  function hunting(d: Drawn, hang: readonly number[]) {
+    let best = HUNT * HUNT, dx = 0, dz = 0;
+    for (let i = 3; i + 2 < hang.length; i += 3) { const x = hang[i] - d.x, y = hang[i + 1] - d.y, z = hang[i + 2] - d.z, q = x * x + y * y + z * z; if (q < best) { best = q; dx = x; dz = z; } }
+    const far = Math.sqrt(best);
+    return far < HUNT && (far < CLOSE || (-Math.sin(d.yaw) * dx - Math.cos(d.yaw) * dz) / (Math.hypot(dx, dz) || 1) > 0.75) ? far : Infinity;
   }
-  let notch = 0, notchAt = 0;
   function frame(w: number, ht: number, { snap, all, watched, me, own }: Now) {
-    if (w !== notchAt) { notchAt = w; notch = parseFloat(getComputedStyle(tags).paddingLeft) || 0; }
-    used.clear(); measure();
-    const { hoop } = snap, at = L.spots()[hoop.at], to = L.spots()[hoop.next], far = (s: { x: number; y: number; z: number }) => Math.round(Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) / 10) * 10, going = snap.phase !== 'over';
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000), going = snap.phase !== 'over', mine = spectating ? undefined : snap.players.find(p => p.id === myId);
+    last = now;
+    look(now, w, ht);
+    tags.begin(w, ht, notch, dt, obstacles);
+    const { hoop } = snap, spots = L.spots(), at = spots[hoop.at], to = spots[hoop.next], metres = (s: { x: number; y: number; z: number }) => `${Math.round(Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) / 10) * 10} m`;
+    if (going) {
+      const soon = hoop.left < G.WARN;
+      // Not while you fly through it.
+      if (Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) > 32) tags.put('hoop', { cls: 'sun', words: `${mine?.kinds.length ? 'Deliver ' : ''}${metres(at)}`, ring: soon ? hoop.left / G.WARN : 1, inside: soon ? String(Math.ceil(hoop.left)) : '', edge: true }, at.x, at.y + L.HOOP + 3, at.z);
+      if (soon) tags.put('next', { cls: '', words: `Next ${metres(to)}`, edge: true }, to.x, to.y + L.HOOP + 3, to.z);
+    }
+    // Whoever is after your line, where you can't see them.
+    const hang = going && me && mine?.kinds && !(mine.f & G.SAFE) ? all.get(myId)?.hang : undefined;
+    let after: Drawn | undefined, how = HUNT;
+    others.length = 0;
     for (const p of snap.players) {
       const d = all.get(p.id);
-      if (!d?.on || p.id === watched || Math.hypot(d.x - eye.x, d.z - eye.z) > 620) continue;
-      tag('p' + p.id, p.kinds.length ? `${who(p.id)} · ${p.kinds.length}` : who(p.id), d.x, d.y + 3.2, d.z, p.team < 0 ? 'hd-name' : `hd-name t${p.team}`, w, ht);
+      if (!going || !d?.on || p.id === watched) continue;
+      const far = Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z);
+      if (far < SEEN) others.push({ p, d, far });
+      if (hang && p.id !== myId && (p.team < 0 || p.team !== mine!.team)) { const f = hunting(d, hang); if (f < how) { how = f; after = d; hunted = p.id; huntTill = now + 500; } }
     }
-    if (going) {
-      tag('hoop', `${hoop.left < G.WARN ? `Moves in ${Math.ceil(hoop.left)} · ` : 'Deliver · '}${far(at)} m`, at.x, at.y + L.HOOP + 3, at.z, 'hd-hoop', w, ht, true);
-      if (hoop.left < G.WARN) tag('next', `Next · ${far(to)} m`, to.x, to.y + L.HOOP + 3, to.z, 'hd-hoop next', w, ht, true);
+    if (hang && !after && now < huntTill) after = all.get(hunted);
+    if (after?.on) tags.put('hunter', { cls: how < CLOSE ? 'ink hunter close' : 'ink hunter', words: '', edge: true, away: true }, after.x, after.y, after.z);
+    // The nearest are named first, and the far ones only counted.
+    others.sort((a, b) => a.far - b.far);
+    for (const { p, d, far } of others) {
+      const named = far < (near.has(p.id) ? NEAR + 40 : NEAR), n = p.kinds.length;
+      if (named) near.add(p.id); else near.delete(p.id);
+      tags.put(`p${p.id}`, { cls: `${named ? 'name' : 'name far'}${p.team < 0 ? '' : ` t${p.team}`}`, color: p.team < 0 ? COLORS[p.color] : G.TEAM_COLORS[p.team], words: named ? who(p.id) : '', count: n ? String(n) : '', rich: n >= RICH, gives: true }, d.x, d.y + 3.2, d.z);
     }
-    for (const [k, e] of labels) if (!used.has(k)) { e.hidden = true; if (k[0] === 'p' && !snap.players.some(p => p.id === +k.slice(1))) { e.remove(); labels.delete(k); } }
-    const show = !spectating && going && !!me;
-    fuel.show(show ? { fuel: Math.round(me!.fuel * 50) * 2, dry: me!.dry, pins: own.pins, next: Math.round(own.pinIn * 10) / 10 } : null);
-    const t = performance.now();
-    if (t > wordTill) word.classList.remove('on');
-    if (t > toastTill) small.classList.remove('on');
+    tags.end(key => key[0] !== 'p' || snap.players.some(p => `p${p.id}` === key));
+
+    const up = !spectating && going ? me : null, boosting = !!up && up.fuel < fuelWas;
+    left.show(up, own, boosting, now / 1000);
+    if (up) {
+      // The same on the buttons under a thumb.
+      const s = steer();
+      s.mark('boost', Math.round(up.fuel * 50) / 50, up.dry); s.mark('fire', own.pins + Math.round(own.pinIn * 10) / 10, !own.pins); s.mark('roll', Math.round((1 - up.roll / 1.5) * 25) / 25, up.roll > 0);
+      if (snap.phase === 'play') { flownFor += dt; done.boost ||= up.fuel < 0.8; done.fire ||= own.pins < G.PINS; done.roll ||= up.roll > 0; }
+      fuelWas = up.fuel;
+    }
+    const teach = learning && !!up && flownFor < 60 && device() !== 'touch', k: Keys = { on: device(), mouse: steer().prefs.mouse, steer: flownFor < 12, boost: !done.boost, fire: !done.fire, roll: !done.roll };
+    keys.show(teach && (k.steer || k.boost || k.fire || k.roll) ? k : null);
+    const out = !spectating && snap.phase === 'play' && !me && own.out > 0;
+    if (show(back, out), out) { text(wait, String(Math.ceil(own.out))); wait.style.setProperty('--f', (own.out / G.OUT).toFixed(2)); }
+    if (now > wordTill) word.classList.remove('on');
     cross.hidden = middle.hidden = !steer().pointing() || !me && snap.phase === 'play'; ask.hidden = !steer().toTake();
     canvas.style.cursor = cross.hidden ? '' : 'none';
-    const at2 = steer().at();
-    if (!cross.hidden) cross.style.transform = `translate(${(w / 2 + at2.x).toFixed(1)}px,${(ht / 2 + at2.y).toFixed(1)}px)`;
+    const point = steer().at();
+    if (!cross.hidden) cross.style.transform = `translate(${(w / 2 + point.x).toFixed(1)}px,${(ht / 2 + point.y).toFixed(1)}px)`;
   }
-  /** Whenever a view comes. `watching` is what someone looking on is shown, in words, and `auto` whether that is chosen for them. */
-  function view(v: G.View, watching: { what: string; auto: boolean }) {
-    const going = v.phase === 'play', left = Math.ceil(v.left), mine = v.players.find(p => p.id === myId);
-    const table = ranked(v.players, p => p.score);
-    board.show({ clock: mmss(going ? v.left : v.phase === 'ready' ? ctx.settings.minutes * 60 : 0), hurry: going && v.left <= G.HURRY, teams: v.teams, mine: mine?.team ?? -1, rows: table.slice(0, v.teams.length ? 0 : 8).map(p => ({ id: p.id, name: p.id === myId ? 'You' : who(p.id), score: p.score, color: p.color, team: p.team })) });
-    lineBox.show(mine ? { n: mine.kinds.length } : null);
-    ctx.hint(spectating ? `${watching.what}. ${forDevice({ keys: `Left and right change who you watch.${watching.auto ? '' : ' Space goes back to choosing for you.'}`, pad: `Left and right change who you watch.${watching.auto ? '' : ' A goes back to choosing for you.'}`, touch: 'Tap to change who you watch.' })}` : going ? forDevice(HINT) : '');
+  let counted = spectating;
+  const opened = performance.now();
+  /** Whenever a view comes. `watching` is who someone looking on is shown, in words too, and `auto` whether that is chosen for them. */
+  function view(v: G.View, watching: { id: number; what: string; auto: boolean }) {
+    if (!counted && v.phase === 'play') { counted = true; flown.set(Math.min(99, flown.get() + 1)); }
+    const id = spectating ? watching.id : myId, theirs = v.phase === 'over' ? undefined : v.players.find(p => p.id === id);
+    standing.show(v, rows);
+    line.show(theirs ?? null, span, on, v.events.some(e => e.e === 'bank' && e.id === id), !spectating);
+    // How to change it is said for a while, and how to change it back for as long as that is so.
+    if (spectating) ctx.hint(watching.what + (!watching.auto ? forDevice({ keys: '. Space goes back to choosing for you.', pad: '. A goes back to choosing for you.', touch: '. Tap for the next.' }) : performance.now() - opened < 30_000 ? forDevice({ keys: '. Left and right change who you watch.', touch: '. Tap to change who you watch.' }) : ''));
     ctx.marks(new Map(v.players.map(p => [p.id, { note: String(p.score) }])));
-    intro.show(v.phase === 'ready' ? { left, team: mine?.team ?? -1 } : null);
-    card.show(v.phase === 'over' ? { teams: v.teams, rows: (v.teams.length ? ranked(v.players, p => v.teams[p.team], p => -p.team, p => p.score) : table).map(p => ({ id: p.id, color: p.color, score: p.score, team: p.team, name: who(p.id), place: placeOf(v.players, p, q => q.score) })) } : null);
+    intro.show(v.phase === 'ready' ? { left: Math.ceil(v.left), team: v.players.find(p => p.id === myId)?.team ?? -1 } : null);
+    final.show(v);
   }
-  return { view, frame, shout, toast, /** The menu, to be drawn again. */ menu() { if (!spectating) gear.show(opts()); } };
+  return { view, frame, say, /** Some of the match went by unseen. */ missed: final.missed };
 }

@@ -35,7 +35,7 @@ const HIDE = [7, 13] as const;
 type Shot = { by: number; x: number; y: number; z: number; v: G.Vec; t: number; said: boolean };
 type Flying = { n: number; p: G.Vec; kind: number; t: number; to: number };
 
-export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: string | null) => void): Promise<Screen<G.View, G.Own> | null> {
+export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: string | null, part?: number) => void): Promise<Screen<G.View, G.Own> | null> {
   const { myId, signal, spectating } = ctx;
   // ---- the world, a slice at a time, so the page stays alive ----
   const canvas = document.createElement('canvas');
@@ -48,7 +48,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   for (let t = performance.now(); !land;) {
     const r = it.next();
     if (r.done) { land = r.value; break; }
-    if (performance.now() - t > 24) { say(`Hanging out the washing… ${Math.round(r.value * 100)}%`); await new Promise(f => setTimeout(f)); t = performance.now(); if (signal.aborted) return null; }
+    if (performance.now() - t > 24) { say('Hanging out the washing…', r.value); await new Promise(f => setTimeout(f)); t = performance.now(); if (signal.aborted) return null; }
   }
   if (signal.aborted) return null;
   world.setLand(land);
@@ -62,9 +62,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
   const you = (id: number) => (id === myId ? 'You' : who(id)), plane = (id: number) => snap?.players.find(p => p.id === id);
   const drawn = (id: number) => { let d = all.get(id); if (!d) all.set(id, d = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, v: P.CRUISE, f: 0, on: false, life: -1, trail: new Trail(), hang: [], tips: [] }); return d; };
-  const steer = steering(ctx, canvas, box, () => !spectating && !!snap && snap.phase !== 'over', words => { hud.toast(words); hud.menu(); });
+  const steer = steering(ctx, canvas, box, () => !spectating && !!snap && snap.phase !== 'over', words => hud.say(words));
   const hud = panels(ctx, canvas, world.cam, cam, () => steer, who);
-  hud.menu();
   /** Heard at once, quieter the further off. */
   function sound(make: (vol: number) => (k: Kit) => void, p: readonly number[], reach = 260) {
     const dx = p[0] - cam.x, dy = p[1] - cam.y, dz = p[2] - cam.z, d = Math.hypot(dx, dy, dz), vol = (1 - d / reach) ** 1.5;
@@ -87,7 +86,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if ((going && left <= 10 || v.phase === 'ready') && left !== lastTick) tell(S.tick);
     lastTick = left;
     if (was?.phase === 'ready' && going) ctx.banner('Go!'); else if (!going || v.left < ctx.settings.minutes * 60 - 1) ctx.banner('');
-    hud.view(v, { what: director.hoop ? 'The hoop' : `Watching ${who(watched)}`, auto: director.auto });
+    hud.view(v, { id: watched, what: director.hoop ? 'The hoop' : `Watching ${who(watched)}`, auto: director.auto });
     steer.show(going);
   }
   const burst: World['puffs']['burst'] = (...a) => { if (!replaying()) world.puffs.burst(...a); };
@@ -96,19 +95,19 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     else if (e.e === 'cut') {
       if (e.on === myId || e.by === myId) tell(S.cut(e.on === myId)); else sound(v => S.cut(false, v), e.p);
       burst(e.p, 14, '#ffe27a', 13, 0.5); burst(e.p, 12, '#ffffff', 8, 0.55);
-      if (e.by === myId) hud.shout(`Cut! ${e.n} off ${who(e.on)}`); else if (e.on === myId) { hud.shout(`${who(e.by)} cut ${e.n} off you`, true); eye.shake = 0.6; }
+      if (e.by === myId) hud.say(`You cut ${e.n} off ${who(e.on)}`, 'good'); else if (e.on === myId) { hud.say(`${who(e.by)} cut ${e.n} off you`, 'bad'); eye.shake = 0.6; }
       if (!replaying()) ctx.feed(`${you(e.by)} cut ${e.n} off ${e.on === myId ? 'you' : who(e.on)}`);
       director.happened(e.by);
     } else if (e.e === 'crash') {
-      if (e.id === myId) { tell(S.crash()); eye.shake = 1; hud.shout(e.n ? `Crashed! ${e.n} lost` : 'Crashed!', true); } else sound(S.crash, e.p, 340);
+      if (e.id === myId) { tell(S.crash()); eye.shake = 1; } else sound(S.crash, e.p, 340);
       burst(e.p, 26, '#6b4a30', 14, 1); burst(e.p, 20, '#fff0d2', 11, 0.9);
     } else if (e.e === 'bank') {
-      if (e.id === myId) { tell(S.bank(e.n)); hud.shout(`+${e.n} delivered`); } else sound(v => S.bank(e.n, v), e.p, 400);
+      if (e.id === myId) { tell(S.bank(e.n)); hud.say(`+${e.n} delivered`, 'good'); } else sound(v => S.bank(e.n, v), e.p, 400);
       burst(e.p, 24, COLORS[plane(e.id)?.color ?? 0], 14, 0.6);
       if (!replaying()) { ctx.feed(`${you(e.id)} delivered ${e.n}`); const d = all.get(e.id); if (d) for (let i = 0; i < e.n; i++) flying.push({ n: i, p: [d.hang[3 + i * 3] ?? d.x, d.hang[4 + i * 3] ?? d.y, d.hang[5 + i * 3] ?? d.z], kind: i, t: 0, to: snap!.hoop.at }); }
     } else if (e.e === 'pin') { if (e.id === myId) tell(S.pin()); else sound(S.pin, e.p); if (!replaying()) shots.push({ by: e.id, x: e.p[0], y: e.p[1], z: e.p[2], v: e.v, t: 0, said: false }); }
-    else if (e.e === 'warn') { tell(S.warn); hud.toast('The hoop is about to move'); }
-    else if (e.e === 'move') { tell(S.move); hud.shout('The hoop has moved'); }
+    else if (e.e === 'warn') tell(S.warn);
+    else if (e.e === 'move') tell(S.move);
     else if (e.e === 'scrape') { if (e.id === myId) { tell(S.scrape()); eye.shake = 0.35; } else sound(S.scrape, e.p, 140); burst(e.p, 8, '#8a6b4a', 6, 0.35); }
     else if (e.e === 'splash') { if (e.id === myId) tell(S.splash()); else sound(S.splash, e.p, 160); burst(e.p, 12, '#dff3f2', 7, 0.35); }
   }
@@ -238,6 +237,6 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   // For measuring and looking from outside (scripts/hung-out-visit.ts).
   (globalThis as { hungOutToDry?: unknown }).hungOutToDry = { stats: () => world.stats(), from: (at: number[] | null) => { eye.from = at; } };
   /** Back on a new connection to the same match. */
-  function rejoined() { ahead.restart(); }
+  function rejoined() { ahead.restart(); hud.missed(); }
   return { view, tick, frame, rejoined };
 }

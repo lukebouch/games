@@ -12,12 +12,12 @@ import type { Context } from '../../kit/game.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { el, replay, show, text } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
-import { Button, Countdown, Intro, h } from '../../kit/ui/parts.ts';
+import { Button, Countdown, Intro, h, type ComponentChild } from '../../kit/ui/parts.ts';
 
 /** This frame, and what the server says is yours. */
 type Now = Seen & { own: G.Own };
 /** What to keep clear of. */
-const PANELS = '.hd-line,.hd-board .hd-cloth,.hd-rows em,.hd-fuel,.hd-keys p,.hd-more,.hd-pad,.stick,.hd-word.on:not(.quiet),.hd-back,#hint,#bar,#tools button';
+const PANELS = '.hd-line,.hd-board .hd-cloth,.hd-rows em,.hd-fuel,.hd-keys p:not(.off),.hd-more,.hd-pad,.stick,.hd-word.on:not(.quiet),.hd-back,#hint,#bar,#tools button';
 type Keys = { on: ReturnType<typeof device>; mouse: boolean; steer: boolean; boost: boolean; fire: boolean; roll: boolean };
 
 /** `cam` is what draws it, `eye` where that is, and `steer` how it is flown, which is only there once all of this is. `worn` is how piece `i` of a line is dyed. */
@@ -30,10 +30,9 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
   const cross = el('div', 'hd-cross'), middle = el('div', 'hd-middle'), ask = el('div', 'hd-ask', 'Click to steer with the mouse'); cross.hidden = middle.hidden = ask.hidden = true; hud.append(middle, cross, ask);
   const keys = mount<Keys>(hud, signal, k => {
     const pad = k.on === 'pad', key = (name: string) => h('kbd', null, name), cap = (of: 'boost' | 'fire') => (pad ? key(steer().name(of, 'pad')) : k.mouse ? key(of === 'fire' ? 'Click' : 'Right click') : key(of === 'fire' ? 'Space' : 'Shift'));
-    return [
-      k.boost && h('p', { class: 'boost' }, cap('boost'), 'Boost'), k.fire && h('p', { class: 'fire' }, cap('fire'), 'Fire a pin'),
-      (k.steer || k.roll) && h('p', { class: 'fly' }, k.steer && h('span', null, pad ? key('Left stick') : k.mouse ? key('Mouse') : ['W', 'A', 'S', 'D'].map(key), 'Steer'), k.roll && h('span', null, pad ? key('LB') : [key('Q'), key('E')], 'Roll')),
-    ];
+    // One that has been used fades, and the rest stay where they are.
+    const line = (of: 'steer' | 'roll' | 'boost' | 'fire', what: string, ...caps: ComponentChild[]) => h('p', { key: of, class: k[of] ? of : `${of} off` }, caps, what);
+    return [line('steer', 'Steer', pad ? key('Left stick') : k.mouse ? key('Mouse') : ['W', 'A', 'S', 'D'].map(key)), line('roll', 'Roll', pad ? key('LB') : ['Q', 'E'].map(key)), line('boost', 'Boost', cap('boost')), line('fire', 'Fire', cap('fire'))];
   }, { cls: 'hd-keys' });
   keys.root.hidden = true;
   const intro = mount<{ left: number; team: number }>(ctx.stage, signal, ({ left, team }) => [
@@ -62,7 +61,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     if (w !== room.w || ht !== room.ht) {
       room.w = w; room.ht = ht; looked = 0;
       const em = parseFloat(getComputedStyle(hud).fontSize) || 16;
-      room.notch = parseFloat(getComputedStyle(under).paddingLeft) || 0; on = w < 620 ? 11.6 : 0; span = on ? w / em - on : 21; rows = spectating ? (ht < 480 ? 4 : G.MOST) : ht < 480 ? 2 : w < 560 ? 3 : 4;
+      room.notch = parseFloat(getComputedStyle(under).paddingLeft) || 0; on = w < 620 ? 12 : 0; span = on ? w / em - on : 21; rows = spectating ? (ht < 480 ? 4 : G.MOST) : ht < 480 ? 2 : w < 560 ? 3 : 4;
     }
     if (now < looked) return;
     looked = now + 500;

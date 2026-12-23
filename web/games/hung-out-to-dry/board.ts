@@ -60,7 +60,7 @@ export function result(ctx: Context<G.Settings, G.Input>, who: Who) {
         columns: [
           { cls: 'place', cell: r => (m.teams.length || !m.rows.some(q => q.score) ? null : nth(r.place)) },
           { name: true, cell: r => [h(Mark, r), h('span', null, r.name)] },
-          ...(m.deeds ? [{ head: 'Cuts', cell: r => r.cuts || '–' }, { head: 'Best trip', cell: r => r.best || '–' }] satisfies Column<Final>[] : []),
+          ...(m.deeds ? [{ head: 'Cuts', cell: r => r.cuts || '–' }, { head: 'Best trip', cls: 'best', cell: r => r.best || '–' }] satisfies Column<Final>[] : []),
           { head: m.deeds ? 'Delivered' : undefined, cls: 'score', cell: r => r.score },
         ],
       })))),

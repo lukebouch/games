@@ -13,6 +13,8 @@ export type Look = { cls: string; words: string; count?: string; rich?: boolean;
 export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
   const all = new Map<string, Tag>(), spot = new Vector3();
   let taken: Rect[] = [], w = 0, ht = 0, notch = 0, ease = 1;
+  /** To a whole pixel of the screen, or the words blur. */
+  const whole = (n: number) => { const k = devicePixelRatio || 1; return Math.round(n * k) / k; };
   function make(): Tag {
     const ring = el('i', 'hd-ring'), words = el('span'), count = el('b'), root = el('div', '', ring, words, count);
     into.append(root);
@@ -89,7 +91,7 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
       const k = fresh ? 1 : ease;
       t.dx += (nx - sx - t.dx) * k; t.dy += (ny - sy - t.dy) * k;
       taken.push({ l: nx - half, r: nx + half, t: ny - t.h, b: ny });
-      t.root.style.transform = `translate(${clamp(sx + t.dx, left, right).toFixed(1)}px,${(sy + t.dy).toFixed(1)}px) translate(-50%,-100%)`;
+      t.root.style.transform = `translate(${whole(clamp(sx + t.dx, left, right) - t.w / 2)}px,${whole(sy + t.dy - t.h)}px)`;
       if (!t.on) { t.on = true; t.root.classList.add('on'); }
       return true;
     },

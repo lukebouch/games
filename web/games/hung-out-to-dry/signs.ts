@@ -10,7 +10,7 @@ import type { Context } from '../../kit/game.ts';
 type Place = { x: number; y: number; z: number };
 /** This frame: what is known, who is watched, and your own plane as it is on this side, if you have one up. */
 export type Seen = { snap: G.View; all: ReadonlyMap<number, Drawn>; watched: number; me: Body | null };
-/** Others are named from this near, and a line this long is worth pointing out. */
+/** Others are named from this near, and from this much further with a line this long. */
 const NEAR = 280, SEEN = 620, RICH = 8, /** And no more than this many at once, or one fewer on a phone. */ MOST = 3;
 /** Someone out of sight and this near your line, coming for it, is pointed out. */
 const HUNT = 95, CLOSE = 45;
@@ -33,7 +33,7 @@ const side = (p: G.Plane) => (p.team === G.SOLO ? '' : ` t${p.team}`);
 /** `eye` is where `cam` is. */
 export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam: PerspectiveCamera, eye: Place, who: (id: number) => string, learning: boolean) {
   const { myId, spectating } = ctx, tags = tagging(into, cam);
-  const near = new Set<number>(), shown = new Set<number>();
+  const shown = new Set<number>();
   let hunted = 0, huntTill = 0, aimed = -1, aimedTill = 0;
   const away = (s: Place) => Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z), metres = (s: Place) => `${Math.round(away(s) / 10) * 10} m`;
 
@@ -75,26 +75,24 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     if (to && away(to) > HERE) tags.put('washing', { cls: 'sun', words: `Laundry ${metres(to)}`, edge: true }, to.x, to.y + 2, to.z);
     // Whoever is after your line, where you can't see them.
     const hang = on && me && mine && full && !(mine.f & G.SAFE) ? all.get(myId)?.hang : undefined;
-    const others: { p: G.Plane; d: Drawn; far: number; worth: number }[] = [];
+    const others: { p: G.Plane; d: Drawn; worth: number }[] = [];
     let how = Infinity;
     if (on) for (const p of snap.players) {
       const d = all.get(p.id);
       if (!d?.on || p.id === watched) continue;
       const far = away(d);
-      // Whoever is near, and whoever has a lot, however far.
-      if (far < SEEN) others.push({ p, d, far, worth: far - p.kinds.length * 14 - (shown.has(p.id) ? 40 : 0) });
+      // Whoever is near, and whoever has a lot. One already named keeps it a little longer.
+      if (far < (p.kinds.length >= RICH ? SEEN : NEAR) + (shown.has(p.id) ? 40 : 0)) others.push({ p, d, worth: far - p.kinds.length * 14 - (shown.has(p.id) ? 40 : 0) });
       if (hang && G.rivals(p, mine!)) { const f = hunting(d, hang); if (f < how) { how = f; hunted = p.id; huntTill = now + 500; } }
     }
     const h = hang && now < huntTill ? snap.players.find(p => p.id === hunted) : undefined, after = h && all.get(h.id);
     if (h && after?.on) tags.put('hunter', { cls: `ink name hunter${how < CLOSE ? ' close' : ''}${side(h)}`, color: G.colorOf(h), words: who(h.id), edge: true, away: true }, after.x, after.y, after.z);
-    // Those near are named, and those further off only counted.
     others.sort((a, b) => a.worth - b.worth);
     const most = Math.min(room.w, room.ht) < 480 ? MOST - 1 : MOST;
     shown.clear();
-    for (const { p, d, far } of others) {
-      const named = far < (near.has(p.id) ? NEAR + 40 : NEAR), n = p.kinds.length;
-      if (named) near.add(p.id); else near.delete(p.id);
-      if (shown.size < most && (named || n) && tags.put(`p${p.id}`, { cls: `${named ? 'name' : 'name far'}${side(p)}`, color: G.colorOf(p), words: named ? who(p.id) : '', count: n ? String(n) : '', rich: n >= RICH, gives: true }, d.x, d.y + 3.2, d.z)) shown.add(p.id);
+    for (const { p, d } of others) {
+      const n = p.kinds.length;
+      if (shown.size < most && tags.put(`p${p.id}`, { cls: `name${side(p)}`, color: G.colorOf(p), words: who(p.id), count: n ? String(n) : '', rich: n >= RICH, gives: true }, d.x, d.y + 3.2, d.z)) shown.add(p.id);
     }
     tags.end(key => key[0] !== 'p' || snap.players.some(p => `p${p.id}` === key));
   };

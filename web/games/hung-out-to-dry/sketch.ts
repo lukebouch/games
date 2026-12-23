@@ -7,11 +7,10 @@ import { clamp } from '../../kit/math.ts';
 
 /** What is painted across the wings, as in livery.ts, only simpler: from where to where along each, from how far back to how far, and how much it leans. */
 const BANDS: readonly (readonly (readonly number[])[])[] = [[[0.66, 0.78]], [[0.72, 0.97, 0.06, 0.9], [0, 0.14]], [[0.52, 0.59], [0.66, 0.73], [0.8, 0.87]], [[0.3, 0.37, 0.03, 0.96, 0.1], [0.5, 0.57, 0.03, 0.96, 0.1], [0.7, 0.77, 0.03, 0.96, 0.1]], [0, 0.18, 0.36, 0.54, 0.72].map(x => [x, x + 0.08, 0.03, 0.96, 0.16]), [[0, 0.96, 0.27, 0.45], [0, 0.94, 0.58, 0.66]], [[0.54, 0.68, 0.15, 0.85]], [[0, 0.95]]];
-/** What is needed of a canvas, so that other things can stand in for one. */
-export type G = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'lineTo' | 'closePath' | 'fill' | 'stroke' | 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'lineJoin' | 'lineCap'>;
 type V = readonly [x: number, y: number, z: number];
 export type Eye = { x: number; y: number; z: number; yaw: number; pitch: number };
-export const W = 160, H = 90;
+/** How big the picture is, and how many pieces across the island is drawn in. */
+const W = 160, H = 90, FINE = 190;
 /** What the sea fades to. The land's haze would turn it gray. */
 const FAR = '#a58fb4';
 const LONG = 118, sun = (() => { const l = Math.hypot(...SUN); return SUN.map(n => n / l) as unknown as V; })();
@@ -23,8 +22,8 @@ const css = (c: V, k = 1) => '#' + c.map(v => clamp(Math.round(v * k), 0, 255).t
 const lit = (c: V, light: number): V => { const f = clamp(light, 0, 1); return [c[0] * (0.46 + 0.62 * f), c[1] * (0.34 + 0.62 * f), c[2] * (0.56 + 0.24 * f)]; };
 
 export class Sketch {
-  readonly g: G; readonly eye: Eye;
-  constructor(g: G, eye: Eye) { this.g = g; this.eye = eye; }
+  private g: CanvasRenderingContext2D; private eye: Eye;
+  constructor(g: CanvasRenderingContext2D, eye: Eye) { this.g = g; this.eye = eye; }
   /** Where something is in the picture, and how far off. */
   at(x: number, y: number, z: number): V {
     const { eye: e } = this, s = Math.sin(e.yaw), c = Math.cos(e.yaw), sp = Math.sin(e.pitch), cp = Math.cos(e.pitch), dx = x - e.x, dy = y - e.y, dz = z - e.z;
@@ -41,23 +40,23 @@ export class Sketch {
     const { g } = this;
     g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.lineWidth = w; g.strokeStyle = color; g.lineJoin = g.lineCap = 'round'; g.stroke();
   }
-  /** Sky, sea, the island and all that stands on it. `fine` is how many pieces across. */
-  scenery(fine = 190) {
+  /** Sky, sea, the island and all that stands on it. */
+  scenery() {
     const { eye: e } = this, bands = [LIGHT.top, '#8577b0', '#c98aa0', LIGHT.rose, '#f0b28e', LIGHT.haze, '#ffd9a0'].map(hex), mid = H / 2 + Math.tan(e.pitch) * LONG;
     for (let i = 0; i < 42; i++) { const y = mid - 92 + i * 92 / 42, f = i / 42 * (bands.length - 1), k = Math.floor(f); this.poly([[-2, y - 0.1], [W + 2, y - 0.1], [W + 2, y + 2.5], [-2, y + 2.5]], css(mix(bands[k], bands[Math.min(k + 1, bands.length - 1)], f - k))); }
     const r = L.rng(3);
     for (let i = 0; i < 9; i++) { const x = r() * 170 - 5, y = mid - 12 - r() * 46, w = 10 + r() * 26; this.poly(Array.from({ length: 18 }, (_, k) => { const a = k / 18 * Math.PI * 2; return [x + Math.cos(a) * w, y + Math.sin(a) * w * 0.09 * (1 + 0.5 * Math.sin(k * 2.3 + i))]; }), i % 3 ? '#f3dcae' : '#d7a0a8'); }
     this.poly([[-2, mid - 0.2], [W + 2, mid - 0.2], [W + 2, H + 2], [-2, H + 2]], css(mix(hex(WATER.deep), hex(FAR), 0.58)));
     // Back to front, in rows across the view.
-    const rows = Math.round(fine * 0.9), far = 1050, near = 24, row = (k: number) => far * (near / far) ** (k / rows), c = Math.cos(e.yaw), s = Math.sin(e.yaw);
-    const spot = (i: number, d: number): V => { const r = ((i / fine - 0.5) * W * 1.1) / LONG * d, x = e.x - s * d + c * r, z = e.z - c * d - s * r; return [x, L.surface(x, z), z]; };
+    const rows = Math.round(FINE * 0.9), far = 1050, near = 24, row = (k: number) => far * (near / far) ** (k / rows), c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+    const spot = (i: number, d: number): V => { const r = ((i / FINE - 0.5) * W * 1.1) / LONG * d, x = e.x - s * d + c * r, z = e.z - c * d - s * r; return [x, L.surface(x, z), z]; };
     const things: { d: number; draw: () => void }[] = [], depth = (x: number, z: number) => -(x - e.x) * s - (z - e.z) * c;
-    this.stand(things, depth, fine);
+    this.stand(things, depth);
     things.sort((a, b) => b.d - a.d);
-    const high: number[] = Array(fine + 1).fill(mid);
+    const high: number[] = Array(FINE + 1).fill(mid);
     for (let k = 0, t = 0; k < rows; k++) {
-      const d0 = row(k), d1 = row(k + 1), a = Array.from({ length: fine + 1 }, (_, i) => spot(i, d0)), b = Array.from({ length: fine + 1 }, (_, i) => spot(i, d1)), pa = a.map(p => this.at(...p)), pb = b.map(p => this.at(...p)), haze = clamp((d0 - 180) / 1500, 0, 0.62);
-      for (let i = 0; i < fine; i++) {
+      const d0 = row(k), d1 = row(k + 1), a = Array.from({ length: FINE + 1 }, (_, i) => spot(i, d0)), b = Array.from({ length: FINE + 1 }, (_, i) => spot(i, d1)), pa = a.map(p => this.at(...p)), pb = b.map(p => this.at(...p)), haze = clamp((d0 - 180) / 1500, 0, 0.62);
+      for (let i = 0; i < FINE; i++) {
         const [x, y, z] = [0, 1, 2].map(n => (a[i][n] + b[i + 1][n]) / 2), g = L.ground(x, z);
         let col: V;
         if (g < 0.3) col = mix(hex(WATER.deep), hex(WATER.shallow), L.smooth(-18, -1, g) * 0.9);
@@ -69,14 +68,14 @@ export class Sketch {
         const seen = css(mix(col, hex(g < 0.3 ? FAR : LIGHT.haze), haze)); this.poly([pa[i], pa[i + 1], pb[i + 1], pb[i]].map(p => [p[0], p[1]]), seen, 0.25, seen);
       }
       // Ink along the top of whatever stands in front of something further off.
-      for (let i = 0; i < fine; i++) if (pb[i][1] < high[i] - 1.3 && pb[i + 1][1] < high[i + 1] + 1 && b[i][1] > 1) this.path([pb[i], pb[i + 1]].map(p => [p[0], p[1]]), INK, 0.28);
-      for (let i = 0; i <= fine; i++) high[i] = Math.min(high[i], pb[i][1]);
+      for (let i = 0; i < FINE; i++) if (pb[i][1] < high[i] - 1.3 && pb[i + 1][1] < high[i + 1] + 1 && b[i][1] > 1) this.path([pb[i], pb[i + 1]].map(p => [p[0], p[1]]), INK, 0.28);
+      for (let i = 0; i <= FINE; i++) high[i] = Math.min(high[i], pb[i][1]);
       for (; t < things.length && things[t].d > d1; t++) things[t].draw();
     }
   }
-  private stand(out: { d: number; draw: () => void }[], depth: (x: number, z: number) => number, fine: number) {
+  private stand(out: { d: number; draw: () => void }[], depth: (x: number, z: number) => number) {
     const r = L.rng(31), seen = (p: V) => p[0] > -12 && p[0] < W + 12;
-    for (let i = 0, n = 0; i < 26000 && n < Math.min(2400, fine * 16); i++) {
+    for (let i = 0, n = 0; i < 26000 && n < 2400; i++) {
       const x = (r() - 0.5) * 1100, z = 450 - r() * 950, d = depth(x, z), y = d > 12 && d < 520 ? L.ground(x, z) : 0;
       if (y < 4 || y > 95 || Math.abs(L.ground(x + 2, z) - y) + Math.abs(L.ground(x, z + 2) - y) > 4.5 || L.lumps(x * 0.02, (z - 560) * 0.02) < 0.44) continue;
       const p = this.at(x, y, z);
@@ -136,16 +135,16 @@ export class Sketch {
     for (const x of [-pins, pins]) this.path([[x, -0.12], [x, 0.12]].map(put), '#d9a45c', 0.07 * u);
   }
   /** What someone trails, as `Trail.hang` gives it. */
-  line(b: { x: number; y: number; z: number; yaw: number; pitch: number }, hang: readonly number[], kinds: readonly number[], color: number, t = 0, size = 1.5) {
-    const tail = this.at(b.x + Math.sin(b.yaw) * 3.5, b.y - Math.sin(b.pitch) * 3.5, b.z + Math.cos(b.yaw) * 3.5), pts = [tail, ...kinds.map((_, i) => this.at(hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3]))];
+  line(b: { x: number; y: number; z: number; yaw: number; pitch: number }, hang: readonly number[], kinds: readonly number[], t: number) {
     if (!kinds.length) return;
+    const tail = this.at(b.x + Math.sin(b.yaw) * 3.5, b.y - Math.sin(b.pitch) * 3.5, b.z + Math.cos(b.yaw) * 3.5), pts = [tail, ...kinds.map((_, i) => this.at(hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3]))];
     this.path(pts, INK, 0.8); this.path(pts, ROPE, 0.4);
-    kinds.forEach((k, i) => this.wash(k, hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3], kinds.indexOf(k) === i ? 0 : 1, size, Math.sin(t * 5 - i) * 0.12));
+    kinds.forEach((k, i) => this.wash(k, hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3], kinds.indexOf(k) === i ? 0 : 1, 1.5, Math.sin(t * 5 - i) * 0.12));
   }
-  plane(b: Pick<P.Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch' | 'w' | 'roll' | 'side'>, color: number, body = paintOf(color)[0], size = 1) {
+  plane(b: Pick<P.Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch' | 'w' | 'roll' | 'side'>, color: number, body = paintOf(color)[0]) {
     const [, wings, mark] = paintOf(color), a = P.lean(b), [cy, sy, cp, sp, cr, sr] = [Math.cos(b.yaw), Math.sin(b.yaw), Math.cos(b.pitch), Math.sin(b.pitch), Math.cos(a), Math.sin(a)];
     const turn = (x: number, y: number, z: number): V => { const X = x * cr - y * sr, Y = x * sr + y * cr, yy = Y * cp - z * sp, zz = z * cp + Y * sp; return [X * cy + zz * sy, yy, -X * sy + zz * cy]; };
-    const put = (p: V): V => { const [x, y, z] = turn(p[0] * size, p[1] * size, p[2] * size); return this.at(b.x + x, b.y + y, b.z + z); };
+    const put = (p: V): V => { const [x, y, z] = turn(...p); return this.at(b.x + x, b.y + y, b.z + z); };
     const faces: { pts: V[]; d: number; fill: string; line?: number }[] = [], face = (pts: V[], color: string, light = 0.8, d?: number) => { const q = pts.map(put), far = d ?? q.reduce((n, p) => n + p[2], 0) / q.length; faces.push({ pts: q, d: far, fill: css(lit(hex(color), light)) }); return far; };
     const prof = [[0.06, -2.4], [0.42, -2.3], [0.57, -1.7], [0.57, -0.6], [0.5, 0.8], [0.32, 2.3], [0.1, 3.7]], N = 8;
     for (let i = 0; i + 1 < prof.length; i++) for (let k = 0; k < N; k++) {
@@ -159,7 +158,7 @@ export class Sketch {
     } };
     wing(4, -0.42, -1.1, 1.25, wings, true, 0.05); wing(4.5, 0.95, -1.45, 1.35, wings, true, 0.03); wing(1.6, 0.12, 2.75, 0.85, wings, false, 0.02);
     face([[0, 0.12, 2.7], [0, 1.2, 3.1], [0, 1.3, 3.6], [0, 0.12, 3.8]], paintOf(color)[0], 0.85);
-    const u = LONG / put([0, 0, 0])[2] * size;
+    const u = LONG / put([0, 0, 0])[2];
     faces.sort((p, q) => q.d - p.d);
     for (const f of faces) this.poly(f.pts, '', u * 0.16 + 0.5);
     const strut = (p: V, q: V) => this.path([put(p), put(q)], css(lit(hex(WOOD), 0.5)), Math.max(0.25, u * 0.09));

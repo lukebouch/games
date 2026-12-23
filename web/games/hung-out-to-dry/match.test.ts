@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
 import { hungOutToDry } from './match.ts';
+import { newBrain, think } from './robot.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 function setup(n: number, settings: Partial<G.Settings> = {}) {
@@ -19,7 +20,7 @@ function setup(n: number, settings: Partial<G.Settings> = {}) {
       m.tally.hung -= s.kinds.length;
       s.b = P.newBody(x, y, z, yaw); s.kinds = Array.from({ length: n }, (_, i) => i % L.KINDS); s.b.n = n; s.trail.reset();
       m.tally.hung += n;
-      for (let d = 90; d >= 0; d--) s.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d, 80);
+      for (let d = 90; d >= 0; d--) s.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d);
       s.trail.hang(x, y, z, n, s.hang);
     },
     keys(id: number, k: Partial<P.Control>) { t.input(id, { seq: ++seq, ...P.IDLE, ...k }); },
@@ -143,6 +144,13 @@ test('someone alone gets robots, who fly, deliver and rarely crash', () => {
   assert.ok(t.m.seats.robots.filter(s => s.score > 0).length >= 2, JSON.stringify(t.m.seats.list.map(s => s.score)));
   assert.ok(t.m.tally.crashes < 5, `${t.m.tally.crashes} crashes`);
   assert.equal(testMatch(hungOutToDry, 2).m.seats.robots.length, 0);
+});
+test('a hard robot boosts to laundry falling far off, and not to what is near', () => {
+  const boosts = (far: number) => {
+    const b = P.newBody(0, HIGH, 480, 0), [spot, nextSpot] = L.spots();
+    return think(-1, { time: 1, left: 60, planes: [{ id: -1, team: G.SOLO, out: false, safe: false, b, hang: [] }], pegs: L.pegs().map(peg => ({ peg, up: true })), loose: [{ id: 3, x: 0, y: HIGH, z: 480 - far }], spot, nextSpot, hoopLeft: 30 }, { ...newBrain(), goal: 'catch', target: 3, until: 9 }, 2).boost;
+  };
+  assert.deepEqual([boosts(200), boosts(50)], [true, false]);
 });
 test('someone who drops out is flown by a robot, and who leaves gives their seat up', () => {
   const { t, m, at } = setup(2);

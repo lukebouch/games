@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium, firefox, webkit, type Page } from '@playwright/test';
+import { chromium, firefox, webkit, type Locator, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), [folder, plan] = process.argv.slice(2), env = process.env;
@@ -60,13 +60,13 @@ function visit(page: Page) {
   // A match that is over and gone never answers.
   const ask = (code: string) => new Promise<unknown>((done, failed) => { const id = ++asked, late = setTimeout(() => { waiting.delete(id); failed(new Error('The match didn\'t answer. Is it still going?')); }, 8000); waiting.set(id, [v => { clearTimeout(late); done(v); }, e => { clearTimeout(late); failed(e); }]); server.send({ id, code }); });
   const seat = (i: number) => (i ? `m.seats.list.filter(q => q.id < 0)[${i - 1}]` : 's');
-  const place = (who: string, x: number, y: number, z: number, yaw: number) => ask(`const q = ${who}, n = q.kinds.length; q.out = 0; q.b = P.newBody(${x}, ${y}, ${z}, ${yaw}); q.b.n = n; q.life++; q.trail.reset(); for (let d = 90; d >= 0; d--) q.trail.push(${x} + Math.sin(${yaw}) * d, ${y}, ${z} + Math.cos(${yaw}) * d, 200); q.trail.hang(q.b.x, q.b.y, q.b.z, n, q.hang); m.fresh = true;`);
+  const place = (who: string, x: number, y: number, z: number, yaw: number) => ask(`const q = ${who}, n = q.kinds.length; q.out = 0; q.b = P.newBody(${x}, ${y}, ${z}, ${yaw}); q.b.n = n; q.life++; q.trail.reset(); for (let d = 90; d >= 0; d--) q.trail.push(${x} + Math.sin(${yaw}) * d, ${y}, ${z} + Math.cos(${yaw}) * d); q.trail.hang(q.b.x, q.b.y, q.b.z, n, q.hang); m.fresh = true;`);
   return {
     page, wait, server: ask,
     put: (x: number, y: number, z: number, yaw = 0) => place('s', x, y, z, yaw),
     rival: (i: number, x: number, y: number, z: number, yaw = 0) => place(seat(i + 1), x, y, z, yaw),
     carry: (n: number, who = 0) => ask(`const q = ${seat(who)}; q.kinds = Array.from({ length: ${n} }, (_, i) => (i * 3 + (i >> 1)) % L.KINDS); q.b.n = ${n};`),
-    still: (on: boolean) => ask(`for (const q of m.seats.list) if (q.id < 0) { q.think ??= q.brain; } m.seats.connected = ${on} ? (() => true) : Object.getPrototypeOf(m.seats).connected;`),
+    still: (on: boolean) => ask(`m.seats.connected = ${on} ? (() => true) : Object.getPrototypeOf(m.seats).connected;`),
     freeze: (on: boolean) => ask(`m.frozen = ${on};`),
     view: (...at: number[]) => page.evaluate(at => { (globalThis as any).hungOutToDry.from(at.length ? at : null); }, at),
     async press(key: string) { await page.keyboard.press(key, { delay: 60 }); await wait(60); },
@@ -109,8 +109,8 @@ function visit(page: Page) {
 export type Visit = ReturnType<typeof visit>;
 let failed = false;
 try {
-  const by = env.WITH, reducedMotion = env.STILL ? 'reduce' as const : 'no-preference' as const, scale = Number(env.DPR ?? 0);
-  const make = () => browser.newPage(by === 'touch' || by === 'tall' ? { viewport: env.SIZE ? { width, height } : by === 'tall' ? { width: 390, height: 844 } : { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: scale || 2, reducedMotion } : { viewport: { width, height }, deviceScaleFactor: scale || 1, reducedMotion });
+  const upright = env.WITH === 'tall', phone = upright || env.WITH === 'touch', reducedMotion = env.STILL ? 'reduce' as const : 'no-preference' as const, scale = Number(env.DPR ?? 0);
+  const make = () => browser.newPage(phone ? { viewport: env.SIZE ? { width, height } : upright ? { width: 390, height: 844 } : { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: scale || 2, reducedMotion } : { viewport: { width, height }, deviceScaleFactor: scale || 1, reducedMotion });
   const page = await make(), { MUSIC, EFFECTS } = env;
   page.setDefaultTimeout(8000);
   const ready = async (p: Page) => {
@@ -123,14 +123,13 @@ try {
   for (let i = 0; i < 200; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
   await page.goto(`http://localhost:${front}/`);
   await page.locator('#name').fill('Ada');
-  const press = async (p: Page, s: string) => { const b = p.locator(s); await (by === 'touch' || by === 'tall' ? b.tap() : b.click()); };
-  await press(page, '#create');
-  const card = page.locator('#shelf button').filter({ has: page.getByText('Hung Out to Dry', { exact: true }) });
-  await (by === 'touch' || by === 'tall' ? card.tap() : card.click());
+  const press = (b: Locator) => (phone ? b.tap() : b.click());
+  await press(page.locator('#create'));
+  await press(page.locator('#shelf button').filter({ has: page.getByText('Hung Out to Dry', { exact: true }) }));
   let see = page;
-  if (env.WATCH) { const code = await page.locator('#code').textContent(); see = await make(); await ready(see); await see.goto(`http://localhost:${front}/?watch#${code}`); await press(see, '#enter'); }
+  if (env.WATCH) { const code = await page.locator('#code').textContent(); see = await make(); await ready(see); await see.goto(`http://localhost:${front}/?watch#${code}`); await press(see.locator('#enter')); }
   await page.waitForTimeout(300);
-  await press(page, '#start');
+  await press(page.locator('#start'));
   await see.waitForFunction(() => !!(globalThis as any).hungOutToDry, null, { timeout: 60_000 });
   await see.waitForFunction(() => { const c = document.querySelector('.hd-load'); return !c || (c as HTMLElement).hidden || !c.clientHeight; }, null, { timeout: 60_000 });
   if (!env.READY) await see.waitForTimeout(400);

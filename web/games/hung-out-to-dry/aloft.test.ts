@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
-import { Aloft, Track } from './aloft.ts';
+import { Aloft } from './aloft.ts';
 import { Controls } from './controls.ts';
 import { ground, PEGS, strung } from './land.ts';
 import { Trail } from './line.ts';
 import { hungOutToDry } from './match.ts';
+import { Track, place } from './track.ts';
 import { lagged, type Lag } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -72,12 +73,12 @@ test('someone else and all of their line go by without a jolt, however unevenly 
     const d = sky.all.get(2)!; j.add('plane', d.x, d.y, d.z);
     for (let i = 0; i < 12; i++) j.add(`piece ${i}`, d.hang[3 + i * 3], d.hang[4 + i * 3], d.hang[5 + i * 3]);
     t0.input(2, { seq: ++keys, ...P.IDLE, x: Math.sin(now * 1.7) > 0 ? 1 : -1 });
-  }, 2, t => { t0 = t; const s = t.m.seats.find(2)!; s.kinds = Array(12).fill(0); for (let z = 580; z >= 480; z--) s.trail.push(s.b.x, s.b.y, z, 90); });
+  }, 2, t => { t0 = t; const s = t.m.seats.find(2)!; s.kinds = Array(12).fill(0); for (let z = 580; z >= 480; z--) s.trail.push(s.b.x, s.b.y, z); });
   assert.ok(j.worst < 0.07, `${j.worst} m`);
 });
 test('a line follows its plane through a barrel roll without shaking', () => {
   const b = P.newBody(0, 200, 0, 0), t = new Trail(), j = jolts(); b.n = 20;
-  for (let i = 0; i < 300; i++) { P.step(b, { ...P.IDLE, x: 0.6, roll: i === 120 }, TICK); t.push(b.x, b.y, b.z, 90); const h = t.hang(b.x, b.y, b.z, 20, []); if (i > 110) for (let k = 0; k < 20; k++) j.add(`${k}`, h[3 + k * 3], h[4 + k * 3], h[5 + k * 3]); }
+  for (let i = 0; i < 300; i++) { P.step(b, { ...P.IDLE, x: 0.6, roll: i === 120 }, TICK); t.push(b.x, b.y, b.z); const h = t.hang(b.x, b.y, b.z, 20, []); if (i > 110) for (let k = 0; k < 20; k++) j.add(`${k}`, h[3 + k * 3], h[4 + k * 3], h[5 + k * 3]); }
   assert.ok(j.worst < 0.12, `${j.worst} m`);
 });
 test('what others do to each other is seen once they are seen to be there, and what falls starts from where it hung', () => {
@@ -116,7 +117,7 @@ test('someone whose controls are late waits in front of a hill, and isn’t seen
   assert.ok(crashed, 'it still crashes'); assert.ok(deepest < 1.5, `${deepest} m inside`);
 });
 test('the same view twice changes nothing', () => {
-  const t = new Track(), at = (x: number): G.Plane => ({ ...plane, p: [x, 50, 0, 0, 0, 0, 0] }), out = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, f: 0, life: 0 };
+  const t = new Track(), at = (x: number): G.Plane => ({ ...plane, p: [x, 50, 0, 0, 0, 0, 0] }), out = place();
   const plane = setup(1).view().players[0];
   for (const n of [0, 1, 2, 2, 2]) t.add(n / 30, at(n * 2), n / 30);
   assert.ok(t.draw(0.08, TICK, out)); assert.ok(Math.abs(out.x - 4.8) < 0.2, `${out.x}`);

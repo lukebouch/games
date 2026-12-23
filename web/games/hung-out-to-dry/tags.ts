@@ -3,19 +3,20 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import { clamp } from '../../kit/math.ts';
 import { el, text } from '../../kit/ui/dom.ts';
 
-export type Rect = { l: number; r: number; t: number; b: number };
-type Tag = { root: HTMLElement; ring: HTMLElement; words: HTMLElement; count: HTMLElement; key: string; w: number; h: number; x: number; y: number; /** How far it has been moved out of the way, eased. */ dx: number; dy: number; /** Which way to turn for it, once it is behind. */ turn: number; used: boolean; on: boolean; at: Rect };
+type Rect = { l: number; r: number; t: number; b: number };
+/** How big the picture is, how far in from its sides to keep, and where the panels over it are. */
+export type Room = { w: number; ht: number; notch: number; panels: Rect[] };
+type Tag = { root: HTMLElement; ring: HTMLElement; words: HTMLElement; count: HTMLElement; key: string; w: number; h: number; /** How far it has been moved out of the way, eased. */ dx: number; dy: number; /** Which way to turn for it, once it is behind. */ turn: number; used: boolean; on: boolean };
 /** `ring` is how much of a ring to draw, with `inside` in it. `rich` marks the count as a lot. `edge` keeps it on screen, with an arrow, `away` has it only then, and `gives` lets it go where there is no room. `color` is whose it is. */
 export type Look = { cls: string; words: string; count?: string; rich?: boolean; ring?: number; inside?: string; edge?: boolean; away?: boolean; color?: string; gives?: boolean };
-const hits = (l: number, r: number, t: number, b: number, o: Rect, gap: number) => l < o.r + gap && r > o.l - gap && t < o.b + gap && b > o.t - gap;
 
 export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
-  const all = new Map<string, Tag>(), taken: Rect[] = [], spot = new Vector3(), pool: Rect[] = [];
-  let w = 0, ht = 0, notch = 0, ease = 1, kept = 0;
+  const all = new Map<string, Tag>(), spot = new Vector3();
+  let taken: Rect[] = [], w = 0, ht = 0, notch = 0, ease = 1;
   function make(): Tag {
     const ring = el('i', 'hd-ring'), words = el('span'), count = el('b'), root = el('div', '', ring, words, count);
     into.append(root);
-    return { root, ring, words, count, key: '', w: 0, h: 0, x: 0, y: 0, dx: 0, dy: 0, turn: 0, used: false, on: false, at: { l: 0, r: 0, t: 0, b: 0 } };
+    return { root, ring, words, count, key: '', w: 0, h: 0, dx: 0, dy: 0, turn: 0, used: false, on: false };
   }
   function dress(t: Tag, o: Look, way: string) {
     const ring = o.ring === undefined ? '' : String(Math.round(o.ring * 40) / 40), key = `${o.cls}|${o.words}|${o.count ?? ''}|${o.rich ? 1 : 0}|${ring}|${o.inside ?? ''}|${way}`;
@@ -29,12 +30,12 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
     t.w = t.root.offsetWidth; t.h = t.root.offsetHeight;
   }
   /** Whether there is nothing there, and it is on the screen. */
-  function clear(l: number, r: number, t: number, b: number) { if (t < 4 || b > ht - 4) return false; for (const p of taken) if (hits(l, r, t, b, p, 5)) return false; return true; }
+  const clear = (l: number, r: number, t: number, b: number) => t >= 4 && b <= ht - 4 && !taken.some(o => l < o.r + 5 && r > o.l - 5 && t < o.b + 5 && b > o.t - 5);
   return {
     /** Before the others each frame. Tags put first have first pick of the room. */
-    begin(width: number, height: number, inset: number, dt: number, panels: readonly Rect[]) {
-      w = width; ht = height; notch = inset; ease = 1 - Math.exp(-dt * 14);
-      taken.length = kept = 0; for (const p of panels) taken.push(p);
+    begin(room: Room, dt: number) {
+      ({ w, ht, notch } = room); ease = 1 - Math.exp(-dt * 14);
+      taken = [...room.panels];
       for (const t of all.values()) t.used = false;
     },
     /** Nothing goes over what is there, so far to each side and up and down, unless it fills the screen. */
@@ -44,9 +45,8 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
       const k = ht / 2 * cam.projectionMatrix.elements[5] / -spot.z;
       if (tall * k > ht * 0.36) return;
       spot.applyMatrix4(cam.projectionMatrix);
-      const sx = (spot.x + 1) * w / 2, sy = (1 - spot.y) * ht / 2, o = pool[kept] ??= { l: 0, r: 0, t: 0, b: 0 };
-      kept++; o.l = sx - wide * k; o.r = sx + wide * k; o.t = sy - tall * k; o.b = sy + tall * k;
-      taken.push(o);
+      const sx = (spot.x + 1) * w / 2, sy = (1 - spot.y) * ht / 2;
+      taken.push({ l: sx - wide * k, r: sx + wide * k, t: sy - tall * k, b: sy + tall * k });
     },
     /** Beside a place in the world. Says whether it is shown. */
     put(key: string, o: Look, x: number, y: number, z: number) {
@@ -87,9 +87,9 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
       t.used = true;
       // Steps aside smoothly, and starts where it belongs.
       const k = fresh ? 1 : ease;
-      t.dx += (nx - sx - t.dx) * k; t.dy += (ny - sy - t.dy) * k; t.x = clamp(sx + t.dx, left, right); t.y = sy + t.dy;
-      const a = t.at; a.l = nx - half; a.r = nx + half; a.t = ny - t.h; a.b = ny; taken.push(a);
-      t.root.style.transform = `translate(${t.x.toFixed(1)}px,${t.y.toFixed(1)}px) translate(-50%,-100%)`;
+      t.dx += (nx - sx - t.dx) * k; t.dy += (ny - sy - t.dy) * k;
+      taken.push({ l: nx - half, r: nx + half, t: ny - t.h, b: ny });
+      t.root.style.transform = `translate(${clamp(sx + t.dx, left, right).toFixed(1)}px,${(sy + t.dy).toFixed(1)}px) translate(-50%,-100%)`;
       if (!t.on) { t.on = true; t.root.classList.add('on'); }
       return true;
     },

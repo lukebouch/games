@@ -1,7 +1,7 @@
 import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
-import { GAP, LEAD, Trail, aim, falling, lengthOf, nearest } from './line.ts';
+import { Trail, aim, clipped, falling, lengthOf, struck } from './line.ts';
 import { Controls } from './controls.ts';
 import { newBrain, think, type Brain, type Look } from './robot.ts';
 import { read } from './input.ts';
@@ -16,8 +16,8 @@ import { Events } from '../../kit/match/events.ts';
 import { NotTwice, endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
-import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
-import { byId, isRobot } from '../../kit/robots.ts';
+import { leaders, ranked } from '../../kit/match/standings.ts';
+import { byId } from '../../kit/robots.ts';
 
 type Seat = {
   id: number; color: number; team: number; score: number; inbox: Controls; k: P.Control; b: P.Body; brain: Brain;
@@ -91,23 +91,23 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   /** The team with fewer planes, and of two the same, the one with fewer people. */
   private smaller() {
     if (!this.teams) return G.SOLO;
-    const list = this.seats?.list ?? [], n = (t: number, on: (s: Seat) => boolean) => list.filter(s => s.team === t && on(s)).length, all = () => true, person = (s: Seat) => !isRobot(s.id);
-    return n(0, all) - n(1, all) || n(0, person) - n(1, person) ? +(n(0, all) > n(1, all) || n(0, all) === n(1, all) && n(0, person) > n(1, person)) : +(Math.random() < 0.5);
+    const more = this.count(0) - this.count(1) || this.count(0, this.seats.people) - this.count(1, this.seats.people);
+    return more ? +(more > 0) : +(Math.random() < 0.5);
   }
   /** A place in the row that starts off into the fjord, or in through a door once it has. */
   private start(team: number): P.Body {
-    const list = this.seats?.list ?? [], d = L.doors()[0];
     if (!this.phase.is('ready')) return this.door(team);
     // Each team is together on its own side of the row, filled from the middle, so neither is nearer anything.
-    const order = team === G.SOLO ? [0, 1, 2, 3, 4, 5, 6, 7] : team === this.west ? [3, 2, 1, 0, 4, 5, 6, 7] : [4, 5, 6, 7, 3, 2, 1, 0], free = order.find(i => !list.some(s => Math.abs(s.b.x - (d.x + (i - 3.5) * 22)) < 1)) ?? 0;
+    const order = team === G.SOLO ? [0, 1, 2, 3, 4, 5, 6, 7] : team === this.west ? [3, 2, 1, 0, 4, 5, 6, 7] : [4, 5, 6, 7, 3, 2, 1, 0], d = L.doors()[0], free = order.find(i => !this.seats.list.some(s => Math.abs(s.b.x - (d.x + (i - 3.5) * 22)) < 1)) ?? 0;
     return P.newBody(d.x + (free - 3.5) * 22, d.y + (free % 2) * 8, d.z + (free % 2) * 14, d.yaw);
   }
   /** The way in that is furthest from everybody, or from everybody on the other team. */
-  private door(of = G.SOLO): P.Body {
+  private door(of: number): P.Body {
     const up = this.seats.list.filter(s => !s.out && (of === G.SOLO || s.team !== of)), d = ranked(L.doors(), d => Math.min(400, ...up.map(s => Math.hypot(s.b.x - d.x, s.b.z - d.z))) + Math.random() * 120)[0];
     return P.newBody(d.x, d.y, d.z, d.yaw);
   }
-  private another(at: number) { return pick(L.spots().map((_, i) => i).filter(i => i !== at && Math.hypot(L.spots()[i].x - L.spots()[at].x, L.spots()[i].z - L.spots()[at].z) > 80)); }
+  /** Somewhere for the hoop to go from there that isn't close by. */
+  private another(at: number) { const all = L.spots(), was = all[at]; return pick([...all.keys()].filter(i => Math.hypot(all[i].x - was.x, all[i].z - was.z) > 80)); }
 
   input(id: number, { seq, at, ...k }: G.Input) {
     const s = this.seats.find(id);
@@ -128,9 +128,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   /** One more robot if the teams need it, even if every color is spoken for. */
   private even() { if (this.teams && this.seats.people.length > 1 && this.count(0) !== this.count(1)) { const r = this.seats.addRobot(); this.diary?.note('robot', r); } }
-  private count(team: number) { return this.seats.list.filter(s => s.team === team).length; }
+  private count(team: number, of = this.seats.list) { return of.filter(s => s.team === team).length; }
   /** The robot doing worst, of those on the team with fewer people. */
-  private toTake(robots: Seat[]) { const people = (t: number) => this.seats.people.filter(s => s.team === t).length; return ranked(robots, r => -people(r.team), r => -r.score)[0]; }
+  private toTake(robots: Seat[]) { return ranked(robots, r => -this.count(r.team, this.seats.people), r => -r.score)[0]; }
   leave(id: number) { const s = this.seats.find(id); if (s) { s.late = 0; this.diary?.note('leave', s); } }
   watch() { this.fresh = true; }
   remove(id: number) {
@@ -151,7 +151,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const { phase } = this, up = phase.tick();
     this.time += TICK;
     if (phase.is('ready')) { if (up) { phase.enter('play', this.ctx.settings.minutes * 60); this.diary?.phase('play'); } return; }
-    if (phase.is('over')) { if (up) { this.result = this.headline(); this.diary?.end(this.result); } return; }
+    if (phase.is('over')) { if (up) { this.result = G.headline(this.teams ? this.won : [], this.seats.list, id => this.seats.name(id)); this.diary?.end(this.result); } return; }
     this.play();
     this.diary?.tick();
     if (phase.left <= G.HURRY + 1 && !this.lap) this.lastLap();
@@ -204,7 +204,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   private hangUp(s: Seat) {
     s.hang = s.past[this.ticks % BACK] ??= [];
     if (s.out) { s.hang.length = 0; return; }
-    s.trail.push(s.b.x, s.b.y, s.b.z, LEAD + GAP * G.FULL);
+    s.trail.push(s.b.x, s.b.y, s.b.z);
     s.trail.hang(s.b.x, s.b.y, s.b.z, s.kinds.length, s.hang);
   }
   /** Everything from piece `i` of their line falls. */
@@ -219,7 +219,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (gone.length) this.changed = true;
     return gone.length;
   }
-  private open(s: Seat, by: Seat) { return s !== by && (s.team === G.SOLO || s.team !== by.team) && !s.out && !s.safe && !s.rest && s.kinds.length > 0; }
+  private open(s: Seat, by: Seat) { return G.rivals(s, by) && !s.out && !s.safe && !s.rest && s.kinds.length > 0; }
   private cut(s: Seat, by: Seat, i: number, p: G.Vec, pin: boolean) {
     const n = this.spill(s, i);
     s.rest = G.CUT_REST; by.cuts++;
@@ -228,22 +228,18 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   /** Their wings, against everyone's lines. */
   private cutters(s: Seat) {
-    const { b } = s, a = P.lean(b), c = Math.cos(b.yaw), q = Math.sin(b.yaw), h = P.SPAN / 2, ca = Math.cos(a), sa = Math.sin(a);
-    const wx = c * ca * h, wy = sa * h, wz = -q * ca * h;
+    const { b } = s;
     for (const o of this.seats.list) {
       if (!this.open(o, s) || Math.hypot(o.b.x - b.x, o.b.y - b.y, o.b.z - b.z) > lengthOf(o.kinds.length) + 45) continue;
-      const l = this.line(o, s.late), m = Math.min(o.kinds.length, l.length / 3 - 1);
-      for (let i = 0; i < m; i++) {
-        const j = i * 3, n = nearest(b.x - wx, b.y - wy, b.z - wz, b.x + wx, b.y + wy, b.z + wz, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]);
-        if (n.d2 < G.CUT * G.CUT) { this.cut(o, s, i, [round(l[j + 3], 10), round(l[j + 4], 10), round(l[j + 5], 10)], false); break; }
-      }
+      const l = this.line(o, s.late), i = clipped(l, o.kinds.length, b);
+      if (i >= 0) this.cut(o, s, i, l.slice(3 + i * 3, 6 + i * 3).map(n => round(n, 10)) as G.Vec, false);
     }
   }
   private collect(s: Seat) {
     const { b } = s, near = (p: { x: number; y: number; z: number }, r: number) => Math.abs(p.x - b.x) < r && Math.abs(p.z - b.z) < r && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < r;
     for (const p of this.pegs) if (!p.wait && s.kinds.length < G.FULL && near(p.peg, G.REACH)) {
       p.wait = G.REHANG; s.kinds.push(p.peg.kind); this.tally.taken++;
-      this.say({ e: 'take', id: s.id, p: [p.peg.x, p.peg.y, p.peg.z].map(n => round(n, 10)) as G.Vec });
+      this.say({ e: 'take', id: s.id, p: this.at(p.peg) });
     }
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const l = this.loose[i];
@@ -253,10 +249,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.loose.splice(i, 1); s.kinds.push(l.kind); this.changed = true; this.tally.caught++;
       this.say({ e: 'catch', id: s.id, p: this.at(at) }, false, l.by);
     }
-    const spot = L.spots()[this.hoop.at];
-    if (s.kinds.length && near(spot, L.HOOP)) {
-      const n = s.kinds.length;
-      s.score += n; s.best = Math.max(s.best, n); if (this.teams) this.won[s.team] += n; s.kinds = []; s.b.n = 0; this.tally.delivered += n; this.tally.banks++;
+    const spot = L.spots()[this.hoop.at], n = s.kinds.length;
+    if (n && near(spot, L.HOOP)) {
+      s.score += n; s.best = Math.max(s.best, n); if (this.teams) this.won[s.team] += n; s.kinds = []; this.tally.delivered += n; this.tally.banks++;
       this.say({ e: 'bank', id: s.id, n, p: this.at(spot) }, true);
     }
     s.b.n = s.kinds.length;
@@ -274,10 +269,8 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (!by || p.t > G.PIN_LIFE || p.y < L.surface(p.x, p.z)) return false;
       for (const o of this.seats.list) {
         if (!this.open(o, by) || P.dodging(o.b) || Math.hypot(o.b.x - x, o.b.y - y, o.b.z - z) > lengthOf(o.kinds.length) + 25) continue;
-        for (let i = 0, l = this.line(o, p.late), m = Math.min(o.kinds.length, l.length / 3 - 1); i < m; i++) {
-          const j = i * 3;
-          if (nearest(x, y, z, p.x, p.y, p.z, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]).d2 < G.PIN_REACH ** 2) { this.cut(o, by, i, this.at(p), true); return false; }
-        }
+        const i = struck(this.line(o, p.late), o.kinds.length, G.PIN_REACH, x, y, z, p.x, p.y, p.z);
+        if (i >= 0) { this.cut(o, by, i, this.at(p), true); return false; }
       }
       return true;
     });
@@ -288,8 +281,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (this.loose.length !== n) { this.tally.lost += n - this.loose.length; this.changed = true; }
   }
   private hoopTick() {
-    const h = this.hoop;
-    const was = h.left;
+    const h = this.hoop, was = h.left;
     h.left -= TICK;
     if (was > G.WARN && h.left <= G.WARN) this.say({ e: 'warn' }, true);
     if (h.left > 0) return;
@@ -300,27 +292,18 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   private look(): Look {
     return {
       time: this.time, left: this.phase.left,
-      planes: this.seats.list.map(s => ({ id: s.id, team: s.team, score: s.score, out: s.out > 0, safe: s.safe > 0, b: s.b, hang: s.hang })),
+      planes: this.seats.list.map(s => ({ id: s.id, team: s.team, out: s.out > 0, safe: s.safe > 0, b: s.b, hang: s.hang })),
       pegs: this.pegs.map(p => ({ peg: p.peg, up: !p.wait })), loose: this.loose.map(l => ({ ...falling(l, this.time), id: l.id })),
       spot: L.spots()[this.hoop.at], nextSpot: L.spots()[this.hoop.next], hoopLeft: this.hoop.left,
     };
   }
   private winners(): unknown[] { return this.teams ? leaders([0, 1], t => this.won[t]) : leaders(this.seats.list, s => s.score); }
-  private headline() {
-    const { list } = this.seats;
-    if (this.teams) return !this.won[0] && !this.won[1] ? 'Nobody delivered anything!' : this.won[0] === this.won[1] ? 'Red and Blue tie!' : `${G.TEAM_NAMES[+(this.won[1] > this.won[0])]} team wins!`;
-    if (!list.some(s => s.score)) return 'Nobody delivered anything!';
-    if (list.length === 1) return `${list[0].score} delivered`;
-    return outcome(leaders(list, s => s.score).map(s => this.seats.name(s.id)));
-  }
 
   view(): G.View {
     const { fresh, changed } = this;
     this.fresh = this.changed = false;
-    let pegs = '';
-    for (let i = 0; i < this.pegs.length; i += 5) { let n = 0; for (let k = 0; k < 5; k++) if (this.pegs[i + k] && !this.pegs[i + k].wait) n |= 1 << k; pegs += n.toString(32); }
     return {
-      time: round(this.time), clock: this.ctx.music.now(), phase: this.phase.name, left: round(this.phase.left, 100), hoop: { ...this.hoop, left: round(this.hoop.left, 100) }, pegs, teams: this.teams ? [...this.won] : [],
+      time: round(this.time), clock: this.ctx.music.now(), phase: this.phase.name, left: round(this.phase.left, 100), hoop: { ...this.hoop, left: round(this.hoop.left, 100) }, pegs: G.packed(this.pegs.map(p => !p.wait)), teams: this.teams ? [...this.won] : [],
       players: [...this.seats.list].sort(byId).map(s => {
         const { b } = s, { off } = s.inbox, on = !s.out && P.boosting(b, s.k);
         return {

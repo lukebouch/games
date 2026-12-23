@@ -1,5 +1,14 @@
 import * as P from './physics.ts';
 import { TICK } from '../../shared/protocol.ts';
+import { turn } from '../../kit/math.ts';
+
+/** What there is to draw of how a plane goes. */
+export const AXES = ['x', 'y', 'z', 'yaw', 'pitch', 'w'] as const;
+type Axis = typeof AXES[number];
+/** How much further along `a` is than `b`, or for the way it faces, round, the shorter way. */
+export const apart = (k: Axis, a: Record<Axis, number>, b: Record<Axis, number>) => (k === 'yaw' ? turn(a.yaw - b.yaw) : a[k] - b[k]);
+/** Further than this and something isn't put right but somewhere else. */
+export const JUMP = 24;
 
 /** Hides corrections. Something is drawn off from where it belongs by an offset that closes like a door with a damper, so that neither where it is nor how fast it goes ever jumps. */
 export class Ease {

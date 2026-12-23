@@ -6,10 +6,12 @@
  */
 [data-screen=game][data-game=hung-out-to-dry]{
   --ink:#2b1a30;--paper:#fff3dc;--fold:#ecd3c0;--sun:#ffe27a;--rust:#a5402e;--line:max(1.5px,.125em);
+  /* No two corners of a label are alike. */
+  --torn:.45em .3em .5em .25em/.3em .5em .3em .45em;
   --bg:var(--ink);--text:var(--paper);--deep:var(--ink);--card:var(--paper);--card-ink:var(--ink);--edge:var(--fold);--go:var(--sun);--go-edge:var(--ink);--go-ink:var(--ink);
   --display:"Bricolage Grotesque",sans-serif;background-image:none;
   /* A sheet pinned at its top corners: it dips between them, and its foot is never quite straight. */
-  --cloth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M1.5 1.5Q50 6 98.5 1.5Q96.8 50 98.4 97Q74 99.6 50 97.6T1.6 97.4Q3.2 50 1.5 1.5Z' fill='%23fff3dc'/%3E%3Cpath d='M1.5 1.5Q50 6 98.5 1.5Q96.8 50 98.4 97Q74 99.6 50 97.6T1.6 97.4Q3.2 50 1.5 1.5Z' fill='none' stroke='%232b1a30' stroke-width='2' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --cloth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M1.5 1.5Q50 6 98.5 1.5Q96.8 50 98.4 97Q74 99.6 50 97.6T1.6 97.4Q3.2 50 1.5 1.5Z' fill='%23fff3dc' stroke='%232b1a30' stroke-width='2' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   --folds:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M4.5 6Q8 13 6.5 25M95.5 6Q91 14 93.5 22' fill='none' stroke='%23ecd3c0' stroke-width='3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18'%3E%3Cpath d='M2 9 10 3V15Z' fill='%232b1a30' stroke='%23fff3dc' stroke-width='2.4' stroke-linejoin='round' paint-order='stroke'/%3E%3C/svg%3E");
   --peg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 30'%3E%3Cpath d='M1.6 4 2.4 26Q2.6 28.6 4.6 28.6L5.6 13H6.4L7.4 28.6Q9.4 28.6 9.6 26L10.4 4Q6-1 1.6 4Z' fill='%23d9a45c' stroke='%232b1a30' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M.8 12H11.2' stroke='%232b1a30' stroke-width='2.2'/%3E%3C/svg%3E");
@@ -53,7 +55,7 @@
 .hd-rows{position:relative;height:calc(var(--n)*1.5em);& p{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:.4em;height:1.5em;padding:0 .35em;font-weight:700;translate:0 calc(var(--at)*100%);transition:translate .45s cubic-bezier(.3,1.2,.4,1)}
   & span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}& b{font-weight:800;animation:hd-beat .5s}& .me{background:var(--sun);border-radius:.3em}
   /* What you have just delivered, beside the score it goes to. */
-  & em{position:absolute;right:calc(100% + 1.1em);padding:0 .5em;font-style:normal;font-size:1.5em;line-height:1.25;font-weight:800;white-space:nowrap;background:var(--sun);border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em;animation:hd-gain .4s cubic-bezier(.2,1.5,.4,1)}}@keyframes hd-gain{from{translate:-2.5em 0;scale:.6}}
+  & em{position:absolute;right:calc(100% + 1.1em);padding:0 .5em;font-style:normal;font-size:1.5em;line-height:1.25;font-weight:800;white-space:nowrap;background:var(--sun);border:var(--line) solid var(--ink);border-radius:var(--torn);animation:hd-gain .4s cubic-bezier(.2,1.5,.4,1)}}@keyframes hd-gain{from{translate:-2.5em 0;scale:.6}}
 .hd-mark{flex:none;display:inline-block;width:.72em;height:.72em;border:var(--line) solid var(--ink);border-radius:50%;&.t0{border-radius:.1em}}
 
 /* ---- boost and pins ---- */
@@ -63,7 +65,7 @@
 
 /* ---- words ---- */
 /* A label, wherever it is. */
-.hd-tag,.hd-word,.hd-back,.hd-ask,.hd-keys p{width:max-content;white-space:nowrap;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em;padding:.08em .5em}
+.hd-tag,.hd-word,.hd-back,.hd-ask,.hd-keys p{width:max-content;white-space:nowrap;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:var(--torn);padding:.08em .5em}
 .hd-tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.35em;font-size:.95em;will-change:transform;opacity:0;transition:opacity .15s;&.on{opacity:1}
   & b{font-weight:800}& b.rich{margin-right:-.3em;padding:0 .35em;background:var(--sun);border-radius:.3em;box-shadow:0 0 0 1px var(--ink)}
   &.sun{background:var(--sun);font-weight:800}
@@ -72,12 +74,12 @@
   /* Which way it is, once it is out of sight. */
   &:is(.to-l,.to-r,.to-u,.to-d):after{content:"";position:absolute;width:.8em;height:1.2em;background:var(--arrow) center/contain no-repeat}&.to-l:after{left:-1em}&.to-r:after{right:-1em;rotate:180deg}&.to-u:after{left:50%;top:-1.2em;translate:-50% 0;rotate:90deg}&.to-d:after{left:50%;bottom:-1.2em;translate:-50% 0;rotate:-90deg}}
 /* Runs down: before the hoop moves, and until you are back. */
-.hd-ring{display:grid;place-items:center;flex:none;width:1.45em;height:1.45em;border-radius:50%;font-style:normal;font-size:.95em;font-weight:800;line-height:1;background:radial-gradient(closest-side,var(--sun) 70%,#0000 74%),conic-gradient(var(--ink) calc(var(--f,1)*1turn),#2b1a3038 0);&:empty{width:.95em;height:.95em}}
+.hd-ring{display:grid;place-items:center;flex:none;width:1.45em;height:1.45em;border-radius:50%;font-style:normal;font-size:.95em;font-weight:800;line-height:1;background:radial-gradient(closest-side,var(--in,var(--sun)) 70%,#0000 74%),conic-gradient(var(--ink) calc(var(--f,1)*1turn),#2b1a3038 0);&:empty{width:.95em;height:.95em}}
 .hunter.close:before{animation:hd-near .3s infinite alternate}@keyframes hd-near{to{scale:1.5}}
 .hd-word,.hd-back{position:absolute;left:50%;top:13%;translate:-50% 0;font-size:1.3em;font-weight:800;display:flex;align-items:center;gap:.4em}
+.hd-back{--in:var(--paper)}
 .hd-word.quiet{opacity:0!important}
 .hd-word{opacity:0;transition:opacity .2s;transform-origin:50% -1em;&.on{opacity:1;animation:hd-in .35s cubic-bezier(.2,1.6,.4,1)}&.good{background:var(--sun)}&.bad{background:var(--ink);color:var(--paper);border-color:var(--paper)}}@keyframes hd-in{from{rotate:-6deg;scale:.8}}
-.hd-back .hd-ring{background:radial-gradient(closest-side,var(--paper) 70%,#0000 74%),conic-gradient(var(--ink) calc(var(--f,1)*1turn),#2b1a3038 0)}
 /* Which key does what, beside what it does, until it has been used. */
 .hd-keys p{position:absolute;display:flex;gap:.9em;font-weight:700;padding:.2em .55em;font-size:.95em;&.boost{left:11.4em;bottom:7.6em}&.fire{left:14.2em;bottom:1.6em}&.fly{left:1.1em;bottom:10.9em}&:not(.fly),& span{display:flex;align-items:center;gap:.28em}
   & kbd{font:800 .85em/1.35 var(--body);min-width:1.6em;padding:0 .35em;text-align:center;border:var(--line) solid var(--ink);border-bottom-width:.22em;border-radius:.3em;background:#fff}& kbd:last-of-type{margin-right:.15em}}
@@ -94,7 +96,7 @@
 [data-game=hung-out-to-dry] #banner,.hd-intro .kit-count b{font:800 clamp(5rem,22cqmin,14rem)/1 var(--body)}
 .hd-intro{position:absolute;inset:0;pointer-events:none}
 :is(.hd-intro,.hd-load){
-  & .kit-intro{inset:8cqh auto auto 50%;translate:-50% 0;width:max-content;max-width:calc(100cqw - 1.4em);padding:.35em .9em .45em;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em;text-shadow:none;text-wrap:balance;& b{font:800 1.45em/1.2 var(--body);letter-spacing:-.015em}& :is(p,small){margin:0;font-size:1.05em;font-weight:700}}}
+  & .kit-intro{inset:8cqh auto auto 50%;translate:-50% 0;width:max-content;max-width:calc(100cqw - 1.4em);padding:.35em .9em .45em;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:var(--torn);text-shadow:none;text-wrap:balance;& b{font:800 1.45em/1.2 var(--body);letter-spacing:-.015em}& :is(p,small){margin:0;font-size:1.05em;font-weight:700}}}
 /* In a small or narrow window it takes the board's place, which has nothing to say yet. */
 @container hd (min-width:621px) and ((max-width:820px) or (max-aspect-ratio:27/20)){[data-game=hung-out-to-dry]:not(.touch):has(.hd-intro:not([hidden]) .kit-intro) .hd-board{visibility:hidden}}
 .hd-load{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;background:linear-gradient(#4b62ab,#c98aa0 34%,#f0b28e 62%,#ffd9a0);color:var(--ink);font-weight:800;text-align:center;text-wrap:balance;
@@ -105,17 +107,17 @@
 /* One cloth: the result hangs on it, and #end is laid over its foot (board.ts measures both). */
 .hd-result{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;color:var(--ink);font-family:var(--body);font-variant-numeric:tabular-nums;
   & .hd-over{top:calc(var(--top) - 1.75em)}
-  &>.hd-cloth{background:var(--cloth) center/100% 100% no-repeat;pointer-events:auto;position:absolute;right:var(--side);top:var(--top);width:var(--wide);padding:1.1em 1.3em max(.5em,var(--end,0px));transform-origin:50% 0;animation:hd-hung .7s cubic-bezier(.2,1.5,.4,1)}
+  &>.hd-cloth{background:var(--cloth) center/100% 100% no-repeat;pointer-events:auto;position:absolute;right:var(--side);top:var(--top);width:var(--wide);padding:1.1em 1.3em max(.5em,var(--end,0px));transform-origin:50% 0;animation:hd-drop .7s cubic-bezier(.2,1.5,.4,1)}
   & .hd-sum{display:flex;flex-direction:column;max-height:calc(100cqh - var(--top) - var(--end,0px) - 1.5em);padding-bottom:1em}& .hd-table{min-height:3em;overflow:auto;
     /* A shade where there is more to scroll to, which the paper's own ends cover. */
     background:linear-gradient(var(--paper) 40%,#fff3dc00) 0 0/100% 1.6em no-repeat local,linear-gradient(#fff3dc00,var(--paper) 60%) 0 100%/100% 1.6em no-repeat local,linear-gradient(#2b1a3055,#2b1a3000) 0 1px/100% .6em no-repeat,linear-gradient(#2b1a3000,#2b1a3055) 0 calc(100% - 1px)/100% .6em no-repeat}& h2{font-weight:800;font-size:1.9em;line-height:1.1;text-align:center;text-wrap:balance;overflow-wrap:anywhere;letter-spacing:-.025em;margin:.1em 0 .45em}
   & .kit-scores{width:100%;margin:0;& :is(td,th){padding:.16em .35em}& thead th{font-size:max(12px,.82em);font-weight:700;line-height:1.05;white-space:normal;vertical-align:bottom}& tbody tr+tr{border-top:1.5px solid var(--fold)}& tbody th{width:99%;max-width:0;font-weight:700}& .hd-mark{margin-right:.45em}& .place{padding-right:0;font-weight:700}& td.score{font-weight:800;font-size:1.15em}
     /* In sight, however long the list. */
     & .me{position:sticky;top:0;bottom:0;background:var(--sun);&>:first-child{border-radius:.35em 0 0 .35em}&>:last-child{border-radius:0 .35em .35em 0}}}}
-@keyframes hd-hung{from{transform:translateY(-1.5em) rotate(-2.5deg)}}
+@keyframes hd-drop{from{transform:translateY(-1.5em) rotate(-2.5deg)}}
 .hd-teams{display:flex;gap:.6em;margin-bottom:.6em;& p{flex:1;display:flex;align-items:center;gap:.45em;padding:.1em .6em;font-weight:700;border:var(--line) solid var(--ink);border-radius:.4em}& .won{background:var(--sun)}& b{margin-left:auto;font-size:1.6em;font-weight:800;line-height:1.3}}
 [data-game=hung-out-to-dry] #end{z-index:6;border-radius:.3em;box-shadow:none;border:var(--line) solid var(--ink);padding:1.2em;
-  & h2{font-size:1.9em;font-weight:800;margin-bottom:.6em}& #endbtns{gap:.5em}& button{font-size:max(12px,.92em);letter-spacing:-.01em;padding:.45em .2em;white-space:nowrap;border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em}& .go{font-size:1.15em;font-weight:800}& button:hover:enabled{background:var(--sun);filter:none}
+  & h2{font-size:1.9em;font-weight:800;margin-bottom:.6em}& #endbtns{gap:.5em}& button{font-size:max(12px,.92em);letter-spacing:-.01em;padding:.45em .2em;white-space:nowrap;border:var(--line) solid var(--ink);border-radius:var(--torn)}& .go{font-size:1.15em;font-weight:800}& button:hover:enabled{background:var(--sun);filter:none}
   & #endjournal{margin-top:.5em}& #journal{border:0;padding:.2em;font-size:max(12px,.85em);font-weight:700;text-decoration:underline;text-underline-offset:.2em}& #journal:hover{background:none}& #endwait{font-weight:700}}
 [data-phase=ended][data-game=hung-out-to-dry]{& .hd-hud{display:none}
   & #stagewrap:has(.hd-result:not([hidden])) #end{background:none;border:0;translate:none;inset:var(--at) var(--side) auto auto;width:var(--wide);max-width:none;padding:0 1.3em 1.4em;& h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}}

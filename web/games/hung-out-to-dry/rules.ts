@@ -1,5 +1,6 @@
-import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
+import { COLORS, defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import { defineGame } from '../../kit/game.ts';
+import { leaders, outcome } from '../../kit/match/standings.ts';
 import type { Input } from './input.ts';
 import type { Body } from './physics.ts';
 
@@ -19,6 +20,18 @@ export const INFO: GameInfo = {
 export const MOST = 8;
 export const SOLO = -1, RED = 0, BLUE = 1;
 export const TEAM_NAMES = ['Red', 'Blue'], TEAM_COLORS = ['#e2533f', '#4f9be0'];
+/** What somebody is known by over the game: their team's color, or their own. */
+export const colorOf = (p: { color: number; team: number }) => (p.team === SOLO ? COLORS[p.color] : TEAM_COLORS[p.team]);
+/** Whether they could cut each other's lines. */
+export const rivals = (a: Side, b: Side) => a.id !== b.id && (a.team === SOLO || a.team !== b.team);
+type Side = { id: number; team: number };
+/** Who won, in words, by what each team has delivered, if there are any, and each player. */
+export function headline(teams: readonly number[], players: readonly { id: number; score: number }[], name: (id: number) => string) {
+  if (![...teams, ...players.map(p => p.score)].some(n => n)) return 'Nobody delivered anything!';
+  if (teams.length) return teams[0] === teams[1] ? 'Red and Blue tie!' : `${TEAM_NAMES[+(teams[1] > teams[0])]} team wins!`;
+  if (players.length === 1) return `${players[0].score} delivered`;
+  return outcome(leaders(players, p => p.score).map(p => name(p.id)), { win: a => (a === 'You' ? 'You win!' : `${a} wins!`) });
+}
 /** How many robots play with this many people. Two teams get one more if they would be uneven, unless someone has asked to be alone. */
 export function robotsFor(s: Settings, people: number) {
   const n = Math.min(Math.max(0, MOST - people), s.robots < 0 ? (people === 1 ? 3 : 0) : s.robots);
@@ -73,6 +86,9 @@ export type View = {
   /** What else everyone did, once it is over: the most they brought in at once, and how often they cut a line. */
   deeds: { id: number; best: number; cuts: number }[] | null;
 };
+/** Which pegs have something on them, as a View has it, and whether one of them does. */
+export function packed(pegs: readonly boolean[]) { let s = ''; for (let i = 0; i < pegs.length; i += 5) { let n = 0; for (let k = 0; k < 5; k++) if (pegs[i + k]) n |= 1 << k; s += n.toString(32); } return s; }
+export const hung = (pegs: string, i: number) => (parseInt(pegs[Math.floor(i / 5)], 32) >> i % 5 & 1) === 1;
 /** For one player: the last of their controls that has been used, and exactly how they are. */
 export type Own = { ack: number; me: Body | null; pins: number; pinIn: number; out: number; life: number };
 export type { Input };

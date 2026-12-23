@@ -70,7 +70,7 @@ export class Marks {
       }
     };
     for (const p of paths()) line(p, 0, () => 1);
-    for (const s of streams()) line(s.pts, 1, f => s.wide * (0.75 + 0.45 * f));
+    for (const s of streams()) line(s.pts, 1, f => s.wide * (0.4 + 1.2 * Math.sqrt(f)));
     FIELDS.forEach((f, n) => {
       const c = Math.cos(f.yaw), s = Math.sin(f.yaw), r = Math.hypot(f.long, f.wide);
       cells(f.x - r, f.x + r, f.z - r, f.z + r, (x, z, o) => {

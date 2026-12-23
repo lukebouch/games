@@ -99,11 +99,11 @@ export function* build(): Generator<number, Built> {
 /** Sand by the water, then grass, rock where it is steep, and snow on high ledges. Then what is marked on it. */
 const GROUND = `float wide = texture2D(noise, vAt.xz * .0063).r - .48, q = wide * .75 + (texture2D(noise, vAt.zx * .021).r - .48) * .4, ny = normalize(vUp).y, fine = texture2D(noise, vAt.xz * .075).r - .48;
 vec3 k = mix(land[1], land[2], smoothstep(-.2, .2, q)); k *= 1. - .2 * smoothstep(.03, .07, texture2D(noise, vAt.xz * .043 + .3).r - .53) * smoothstep(.75, .9, ny);
-vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) * .011, vAt.y * .0035)).r); // Heather grows in the grass here and there. Rock is streaked the way it falls, and cracked where it is steep.
-float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48, crack = texture2D(noise, vec2((vAt.x + vAt.z * .7) * .017 + .2, vAt.y * .0035)).r - .5;
+vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) * .011, vAt.y * .0035)).r); // Heather grows in the grass here and there. Rock is streaked the way it falls.
+float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48;
 k = mix(k, vec3(.34, .19, .2), smoothstep(.04, .07, fine + wide * .7 - .11) * .5);
-rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen; rock *= 1. - .45 * smoothstep(.006, .003, abs(crack)) * smoothstep(0., .05, streak + wide * .4) * smoothstep(.68, .5, ny) * seen;
-k = mix(k, rock, smoothstep(.75, .69, ny + q * .15 + fine * .13)); k = mix(k, land[4], smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.42, .62, ny));
+rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen;
+k = mix(k, rock, smoothstep(.75, .69, ny + q * .15 + fine * .13)); k = mix(k, land[4], smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.48, .64, ny));
 vec4 mark = texture2D(marks, vAt.xz / ${L.SIZE.toFixed(1)} + .5);
 if (mark.a > .5) {
   // Rows, whichever way this field runs.
@@ -115,9 +115,12 @@ if (mark.a > .5) {
 k = mix(k, vec3(.6, .4, .24), smoothstep(.76, .84, mark.r + fine * .16) * .8);
 k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));
 diffuseColor.rgb = k * (1. + q * .35 + fine * .3);
-// Water coming down, in long strands that fall faster the steeper it is.
-float wet = mark.g + (texture2D(noise, vAt.xz * vec2(.21, .19) + vAt.y * .013).r - .48) * .5;
-if (wet > .3) { float steep = 1. - ny, run = texture2D(noise, vec2((vAt.x + vAt.z) * .11, vAt.y * mix(.03, .011, steep) + time * mix(.06, .2, steep))).r; diffuseColor.rgb = mix(diffuseColor.rgb * .7, mix(vec3(.2, .42, .62), vec3(1., .93, .84), smoothstep(.36, .52, run + (wet - .55) * .35)), smoothstep(.36, .46, wet)); }`;
+// Water coming down, in long strands that fall faster the steeper it is, and part around the rock.
+if (mark.g > .02) {
+  float steep = smoothstep(.1, .6, 1. - ny), across = vAt.x + vAt.z, part = texture2D(noise, vec2(across * .052, vAt.y * mix(.05, .0045, steep) + time * .012)).r - .48, wet = mark.g + part * mix(.5, 1.5, steep) + (texture2D(noise, vAt.xz * .2 + vAt.y * .013).r - .48) * .35;
+  float run = texture2D(noise, vec2(across * .13, vAt.y * mix(.03, .009, steep) + time * mix(.06, .2, steep))).r;
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .3 * smoothstep(.12, .3, wet)), mix(vec3(.2, .42, .62), vec3(1., .93, .84), smoothstep(.36, .5, run + (wet - .62) * .3)), smoothstep(.36, .44, wet));
+}`;
 
 /** Each skirt of branches: how wide, how tall, and how high its middle is. From far off there are only two, with three corners each. */
 const NEARBY = [[1.55, 4, 2.6], [1.2, 3.4, 4.3], [0.78, 2.9, 6]], DISTANT = [[1.85, 4.7, 2.9], [1.3, 4.1, 5.4]];

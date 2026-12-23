@@ -140,13 +140,13 @@ export class Fleet {
     const fjord = fjordWay(), round = roundWay(), boat = (k: number, o: Partial<Boat>) => { this.boats.push({ of: this.kinds[k], n: fill[k]++, way: null, along: 0, speed: 0, x: 0, z: 0, yaw: 0, seed: this.boats.length * 2.4, rock: 0, wake: -1, ...o }); };
     SAILING.forEach(([k, , r, along, speed], wake) => boat(k, { way: r ? round : fjord, along, speed, wake }));
     for (const [k, , x, z, yaw] of LYING) boat(k, { x, z, yaw });
-    // The wake: two lines that spread from the bow, and churned water between them, cut out of a flat sheet.
+    // The wake: two lines that spread from the bow, and churned water between them, cut out of a flat sheet. There is none inside the hull, where it would lie on the floor.
     const sheet = new PlaneGeometry(22, 40).rotateX(-Math.PI / 2).translate(0, 0, 16);
     const foam = painted({
       color: C.WATER.foam, soft: true, shade: { value: shade }, uniforms: { time, noise },
       head: 'varying vec2 vWake;', vertex: 'vWake = vec2(position.x, position.z + 4.);', pixel: 'varying vec2 vWake; uniform float time; uniform sampler2D noise;',
-      tint: `float w = abs(vWake.x), l = vWake.y, n = texture2D(noise, vec2(vWake.x * .05, l * .03 - time * .11)).r, arm = abs(w - .5 - l * .19), age = l / 38.;
-if (l < 0. || (arm > (.42 - age * .28) + (n - .5) * 1.1 * (.35 + age) && (w > .55 + l * .035 || n < .36 + age * .32))) discard;`,
+      tint: `float w = abs(vWake.x), l = vWake.y, n = texture2D(noise, vec2(vWake.x * .05, l * .03 - time * .11)).r, age = l / 38., k = (l - 4.) / 5.6, hull = k > 1. ? 0. : 1.75 * (1. - pow(abs(k), k < 0. ? 2. : 6.)), arm = abs(w - max(.5 + l * .19, hull + .2));
+if (w < hull || (arm > (.42 - age * .28) + (n - .5) * 1.1 * (.35 + age) && (w > .55 + l * .035 || n < .36 + age * .32))) discard;`,
     });
     this.wakes = new InstancedMesh(sheet, foam, SAILING.length); this.wakes.renderOrder = 1; this.wakes.frustumCulled = false; this.wakes.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(this.wakes);
     this.trash.push(sheet, foam, this.wakes);

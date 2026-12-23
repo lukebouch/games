@@ -5,8 +5,8 @@ import { clamp } from '../../kit/math.ts';
 export const LAYERS = [[-1, -1], [0.06, 0.26], [0.22, 0.46], [0.44, 0.72]] as const;
 /** What is always there, and the most each thing adds. */
 export const CALM = 0.08, WEIGHTS = { line: 0.5, tail: 0.36, chase: 0.2, home: 0.2, late: 0.24 };
-/** As a match begins the whole tune is there, and then it settles to what the flying is worth. */
-export const OPENING = 0.5;
+/** A match begins with most of the band, or "Go!" would be where the music stops. It settles to what the flying is worth from there. */
+export const OPENING = 0.6;
 /** A line this long is a full one as far as the music goes. Someone this near, in metres, is felt. Homeward is this near the hoop. */
 const LONG = 16, NEAR = 130, HOME = 260;
 /** Seconds to come most of the way to what it should be, louder and quieter. */

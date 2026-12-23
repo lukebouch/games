@@ -80,13 +80,16 @@ export class Ears {
     }
     near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, MOST);
     for (const v of voices) if (v.id && !near.some(n => n.id === v.id)) { v.id = 0; to(v.m.out.gain, 0, 0.06); }
+    // Whoever is most on your tail is working at it, and is the one to hear. Only one is, or a crowd would drown everything.
+    let after = 0, most = 0;
+    if (phase === 'play') for (const { id } of near) { const n = tailing(this.me, all.get(id)!); if (n > most) { most = n; after = id; } }
     for (const { id, d } of near) {
       const o = all.get(id)!, had = voices.find(v => v.id === id), v = had ?? voices.find(v => !v.id);
       if (!v) continue;
       if (!had || Math.abs(v.was - d) > 30) { v.id = id; v.was = d; v.closing = 0; }
       v.closing += (clamp((v.was - d) / dt, -160, 160) - v.closing) * 0.45; v.was = d;
-      // Nobody's is quite like anybody else's. Whoever is on your tail is working at it, and is the one to hear.
-      const on = phase === 'play' ? tailing(this.me, o) : 0, hard = Math.max(o.f & BOOSTING ? 0.75 : 0.2 + 0.5 * clamp(o.pitch, 0, 1), 0.95 * on), each = 0.88 + (((id * 7) % 11) + 11) % 11 * 0.026;
+      // Nobody's is quite like anybody else's.
+      const on = id === after ? most : 0, hard = Math.max(o.f & BOOSTING ? 0.75 : 0.2 + 0.5 * clamp(o.pitch, 0, 1), 0.95 * on), each = 0.88 + (((id * 7) % 11) + 11) % 11 * 0.026;
       v.m.set(each * (0.94 + 0.08 * hard - (phase === 'ready' ? 0.32 : 0)) * doppler(v.closing), hard, 260 + 2600 / (1 + (d / 45) ** 1.5), 0.05);
       to(v.m.out.gain, 0.24 * (1 + 1.2 * on) * carried(d) * hush, had ? 0.07 : 0.15); to(v.pan.pan, clamp(side(cam, o.x, o.z, d) * 0.85, -0.85, 0.85), 0.05);
     }

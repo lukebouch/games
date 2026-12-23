@@ -90,8 +90,8 @@ def struck(name, vel):
     return _drums[k]
 
 class Song:
-    """`beats` to a bar of `bar` seconds, for `bars` bars, going round. `swing` is where between two beats the one between them falls."""
-    def __init__(s, bar, beats, bars, swing=.5, tail=6.): s.bar, s.beats, s.bars, s.swing = bar, beats, bars, swing; s.length = bar * bars; s.secs = s.length + tail; s.t = {}
+    """`beats` to a bar of `bar` seconds, for `bars` bars, going round. `swing` is where between two beats the one between them falls, and `long` how many beats make a note that is held."""
+    def __init__(s, bar, beats, bars, swing=.5, tail=6., long=1.4): s.bar, s.beats, s.bars, s.swing, s.long = bar, beats, bars, swing, long; s.length = bar * bars; s.secs = s.length + tail; s.t = {}
     def on(s, bus):
         if bus not in s.t: s.t[bus] = Track(s.secs + PRE)
         return s.t[bus]
@@ -110,9 +110,9 @@ class Song:
         for w in txt.replace('|', ' ').split():
             p, d = w.split(':'); marks = re.sub(r'[\d.]', '', d); d = float(re.sub(r"[^\d.]", '', d))
             if p != 'r':
-                n = nm(p) + tr; long = d >= 1.4
+                n = nm(p) + tr; long = d >= s.long
                 s.n(bus, who, n, bar, beat, d * (.5 if "'" in marks else leg), min(1, vel * (1.18 if '>' in marks else 1)), pan, slur='~' in marks and was is not None, bend=1.4 if '^' in marks else grace if long else 0, glide=.85 * (n - was) if who == 'whistle' and was and '~' in marks and abs(n - was) < 6 else 0,
-                    vib=vib if d >= .9 else 0, swell=swell if long else 0, end=-3 if 'v' in marks else 0)
+                    vib=vib if d >= s.long * .64 else 0, swell=swell if long else 0, end=-3 if 'v' in marks else 0)
                 was = n
             else: was = None
             beat += d
@@ -153,11 +153,11 @@ def soft(y, top=.62):
     a = np.abs(y); return np.where(a < top * .7, y, np.sign(y) * (top * .7 + top * .3 * np.tanh((a - top * .7) / (top * .3)))).astype('f4')
 
 LV = (-26.5, -25.5, -22.5, -20.)
-def loop(name, seconds, stems, lv=LV, q=5):
+def loop(name, seconds, stems, lv=LV, q=(5, 5, 5, 6)):
     """The layers, quietest first, each at its loudness. Any number of them together fit under the top."""
     st = [soft(y * 10 ** ((l - lufs(y)) / 20)) for y, l in ((fold(hp(x, 30), seconds), l) for x, l in zip(stems, lv))]
     full = sum(st); g = min(1, .93 / np.abs(full).max()); p = int((PAD + .5) * SR)
-    for i, y in enumerate(st): encode(np.vstack([y[-p:], y, y[:p]]) * g, '%s-%d' % (name, i + 1), q)
+    for i, y in enumerate(st): encode(np.vstack([y[-p:], y, y[:p]]) * g, '%s-%d' % (name, i + 1), q[i])
     print(name, 'loop %.5f s' % (len(full) / SR), 'LUFS as layers join', [round(float(lufs(sum(st[:i + 1]) * g)), 1) for i in range(len(st))], 'gain %.2f, peak %.2f' % (g, np.abs(full).max() * g), flush=True)
     return [y * g for y in st]
 def once(name, x, seconds, level=-16.5, q=4, fade=0.):

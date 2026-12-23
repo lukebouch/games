@@ -12,6 +12,8 @@ export const SONGS = [
   song('westerly', 43, '0021440000332510', '3302521433025154', '0021440000332510', '5665156656213544'),
   // A back-yard swing band in F: a call over the fence, the roofs, the call in thirds, and on tiptoe.
   song('shirt-tails', 41, '0051025400330250', '3300140033025544', '0051025400330250', '5566555511055144'),
+  // A skipping dance in D: a tumble and a scoop, between the islands, the tumble with company, and open sea. Its E major is given as B minor, which has nothing that rubs.
+  song('windfall', 38, '0504054405031240', '5432154654301344', '0504054405031240', '3425301434251544'),
 ];
 export const songOf = (seed: number) => SONGS[seed % SONGS.length];
 /** Every bar of the loops, and of the last lap, which is quicker and a step up. It is as long as the last stretch of a match. */

@@ -4,7 +4,7 @@ Makes `web/games/hung-out-to-dry/songs`. Not part of the game or its build.
 
 1. `python3 -m venv v && v/bin/pip install numpy scipy soundfile numba && v/bin/pip install --no-deps tinysoundfont` (and ffmpeg). On Python 3.9, tinysoundfont needs the changes in `../paintball/README.md`.
 2. Put [MuseScore_General.sf2](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) into `dl/` as `ms.sf2`, or say where it is with `DL`.
-3. `v/bin/python westerly.py` or `v/bin/python shirt_tails.py`, about 15 seconds each, or only some of it: `v/bin/python westerly.py lap home`. Copy the MP3s from `out/` to the game's `songs/`.
+3. `v/bin/python westerly.py`, `shirt_tails.py` or `windfall.py`, about 15 seconds each, or only some of it: `v/bin/python westerly.py lap home`. Copy the MP3s from `out/` to the game's `songs/`.
 
 Each song is a file that says its tune, its chords and who plays what. `band.py` is how a note, a phrase and a hit are played, on top of `../paintball/eng.py`.
 

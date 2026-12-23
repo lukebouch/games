@@ -32,6 +32,8 @@ body.touch:not(.pad) .pb-meters i{width:5em}
   @container(max-width:540px){& .pb-status{top:52px}}
   /* Under what is left of the time, which is nearer the top here than on a desktop. */
   & .pb-big.warn{top:56px}& .pb-big.warn+.pb-sub{top:90px}
+  /* Upright, under the ring's line too, each on one line. */
+  @container(max-width:540px){& .pb-big.warn{top:78px;font-size:8.6cqw}& .pb-big.warn+.pb-sub{top:114px;font-size:5.4cqw}}
   /* There is nothing to fire while their hands are full. */
   &:has(.pb-hud.idle) :is(.fire,.shoot,.zoom,.reload){display:none}
   /* The menu's name is where the scores are. */
@@ -92,3 +94,16 @@ body.touch:not(.pad) .pb-meters i{width:5em}
 /* How soaked you are (soak/show.ts): water creeping in round the edges, with a few drops on it. */
 .sd-wet{inset:0;pointer-events:none;opacity:calc(.25 + var(--wet,0) * .75);background:radial-gradient(ellipse at 50% 50%,#0000 calc(78% - var(--wet,0) * 26%),#4cc3f566 calc(100% - var(--wet,0) * 14%),#2a9fe0aa)}
 .sd-wet[hidden]{display:none}
+/* The compass, under what is said of the ring: its strip is as wide as a whole turn. Whatever would be where it is goes further down while it is up. */
+.pb-hud:has(.sd-compass:not([hidden])){--compass:calc(clamp(.72rem,1.9cqh,1.05rem) * 1.75)}
+.sd-compass{left:50%;top:calc(2.6% + clamp(1.5rem,4cqh,2.3rem) + clamp(1.15rem,3cqh,1.75rem));translate:-50% 0;box-sizing:border-box;width:16em;height:1.55em;overflow:hidden;background:#20283acc;font-size:clamp(.72rem,1.9cqh,1.05rem);line-height:1}
+.sd-compass::after{content:'';position:absolute;left:50%;top:0;translate:-50% 0;border:.32em solid #0000;border-top-color:#ffcf3f;border-bottom:0}
+.sd-compass div{position:absolute;inset:0 auto 0 50%;width:38em;transform:translateX(calc(var(--at,0) / -360 * 100%));will-change:transform}
+.sd-compass :is(b,i){position:absolute;left:calc(var(--d) / 360 * 100%);bottom:.18em;translate:-50% 0}
+.sd-compass i{width:2px;height:.4em;background:#fff9}
+.sd-compass b{font-size:.72em;font-weight:400;opacity:.85}.sd-compass .main{font-size:1em;opacity:1}
+.pb-radio{margin-top:var(--compass,0px)}
+.pb-hud:has(.sd-compass:not([hidden])) :is(.pb-big.warn,.pb-big.warn+.pb-sub){margin-top:var(--compass)}
+@container(max-width:540px){.touch:not(.pad) .pb-hud .pb-feed{margin-top:var(--compass,0px)}}
+/* The map has an arrow for it. */
+.pb-hud:has(.pb-map:not([hidden],.aiming)) .sd-compass{display:none}

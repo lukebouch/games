@@ -40,7 +40,7 @@ const WHISK = 0.42, POUR = 0.55;
 /** The lap of honor, and until it starts, how everyone flies on. */
 type Lap = { t: number; parade: Parade; bodies: Map<number, P.Body>; on: boolean };
 
-export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: string | null) => void): Promise<Screen<G.View, G.Own> | null> {
+export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: string | null, part?: number) => void): Promise<Screen<G.View, G.Own> | null> {
   const { myId, signal, spectating } = ctx;
   // ---- the world, a slice at a time, so the page stays alive ----
   const canvas = document.createElement('canvas');
@@ -54,7 +54,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   for (let t = performance.now(); !land;) {
     const r = it.next();
     if (r.done) { land = r.value; break; }
-    if (performance.now() - t > 24) { say(`Hanging out the washing… ${Math.round(r.value * 100)}%`); await new Promise(f => setTimeout(f)); t = performance.now(); if (signal.aborted) return null; }
+    if (performance.now() - t > 24) { say('Hanging out the washing…', r.value); await new Promise(f => setTimeout(f)); t = performance.now(); if (signal.aborted) return null; }
   }
   if (signal.aborted) return null;
   world.setLand(land);
@@ -73,9 +73,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   }), { all, ahead } = sky;
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
   const you = (id: number) => (id === myId ? 'You' : who(id)), plane = (id: number) => snap?.players.find(p => p.id === id);
-  const steer = steering(ctx, canvas, box, () => !spectating && !!snap && snap.phase !== 'over', words => { hud.toast(words); hud.menu(); });
-  const hud = panels(ctx, canvas, world.cam, cam, () => steer, who);
-  hud.menu();
+  const steer = steering(ctx, canvas, box, () => !spectating && !!snap && snap.phase !== 'over', words => hud.say(words));
+  const hud = panels(ctx, canvas, world.cam, cam, () => steer, who, (id, i, kind) => colors.worn(id, i, kind));
   /** Heard at once, quieter the further off. */
   function sound(make: (vol: number) => (k: Kit) => void, p: readonly number[], reach = 260) {
     const dx = p[0] - cam.x, dy = p[1] - cam.y, dz = p[2] - cam.z, d = Math.hypot(dx, dy, dz), vol = (1 - d / reach) ** 1.5;
@@ -96,7 +95,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if ((going && left <= 10 || v.phase === 'ready') && left !== lastTick) tell(S.tick);
     lastTick = left;
     if (was?.phase === 'ready' && going) ctx.banner('Go!'); else if (!going || v.left < ctx.settings.minutes * 60 - 1) ctx.banner('');
-    hud.view(v, { what: director.hoop ? 'The hoop' : `Watching ${who(watched)}`, auto: director.auto });
+    hud.view(v, { id: watched, what: director.hoop ? 'The hoop' : `Watching ${who(watched)}`, auto: director.auto });
     steer.show(going);
   }
   /** The newest are the last on the line. */
@@ -114,15 +113,15 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       colors.lost(e.on, e.n, sky.loose);
       if (e.on === myId || e.by === myId) tell(S.cut(e.on === myId)); else sound(v => S.cut(false, v), e.p);
       if (show) { moments.cut(e.p, e.n, all.get(e.by)); }
-      if (e.by === myId) { hud.shout(`Cut! ${e.n} off ${who(e.on)}`); eye.knock(0.35); } else if (e.on === myId) { hud.shout(`${who(e.by)} cut ${e.n} off you`, true); eye.knock(0.8); }
+      if (e.by === myId) { hud.say(`You cut ${e.n} off ${who(e.on)}`, 'good'); eye.knock(0.35); } else if (e.on === myId) { hud.say(`${who(e.by)} cut ${e.n} off you`, 'bad'); eye.knock(0.8); }
       if (show) ctx.feed(`${you(e.by)} cut ${e.n} off ${e.on === myId ? 'you' : who(e.on)}`);
       director.happened(e.by);
     } else if (e.e === 'crash') {
       colors.lost(e.id, e.n, sky.loose);
-      if (e.id === myId) hud.shout(e.n ? `Crashed! ${e.n} lost` : 'Crashed!', true); else sound(S.crash, e.p, 340);
+      if (e.id !== myId) sound(S.crash, e.p, 340);
       if (e.id !== myId || !wrecked) wreck(e.id, e.p, e.n, show);
     } else if (e.e === 'bank') {
-      if (e.id === myId) { tell(S.bank(e.n)); hud.shout(`+${e.n} delivered`); eye.knock(0.4); } else sound(v => S.bank(e.n, v), e.p, 400);
+      if (e.id === myId) { tell(S.bank(e.n)); hud.gain(e.n); eye.knock(0.4); } else sound(v => S.bank(e.n, v), e.p, 400);
       if (show) {
         const p = plane(e.id), kinds = was?.players.find(q => q.id === e.id)?.kinds ?? '', gap = Math.min(0.035, 0.5 / e.n);
         ctx.feed(`${you(e.id)} delivered ${e.n}`);
@@ -134,8 +133,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       const mine = e.id === myId && shots.find(s => s.guess);
       if (mine) aimed(mine, e.p, e.v); else { if (e.id === myId) tell(S.pin()); else sound(S.pin, e.p); if (show) shoot(e.id, e.p, e.v, false); }
     }
-    else if (e.e === 'warn') { tell(S.warn); hud.toast('The hoop is about to move'); }
-    else if (e.e === 'move') { tell(S.move); hud.shout('The hoop has moved'); if (show && was) moments.move(L.spots()[was.hoop.at], L.spots()[snap!.hoop.at]); }
+    else if (e.e === 'warn') tell(S.warn);
+    else if (e.e === 'move') { tell(S.move); if (show && was) moments.move(L.spots()[was.hoop.at], L.spots()[snap!.hoop.at]); }
     else if (e.e === 'scrape') { if (e.id === myId) { tell(S.scrape()); eye.knock(0.45); } else sound(S.scrape, e.p, 140); if (show) moments.scrape(e.p, d); }
     else if (e.e === 'splash') { if (e.id === myId) tell(S.splash()); else sound(S.splash, e.p, 160); if (show) moments.splash(e.p, d); }
   }
@@ -312,6 +311,6 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   // For measuring and looking from outside (scripts/hung-out-visit.ts).
   (globalThis as { hungOutToDry?: unknown }).hungOutToDry = { sky, cam, stats: () => world.stats(), from: (at: number[] | null) => { eye.from = at; } };
   /** Back on a new connection to the same match. */
-  function rejoined() { sky.rejoined(); }
+  function rejoined() { sky.rejoined(); hud.missed(); }
   return { view, tick, frame, rejoined };
 }

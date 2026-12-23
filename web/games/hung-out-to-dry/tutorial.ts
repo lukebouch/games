@@ -64,7 +64,7 @@ const cutting = film(3.2, () => {
 const cut: Picture = { view: VIEW, loop: 3.2, still: 1.5, draw(k, t) {
   const s = close(k), f = cutting(t);
   draw(s, f.you, t); for (const l of f.loose) drop(s, l, t); draw(s, f.me, t);
-  if (f.at >= 0 && t < f.at + 1.3) k.say(`Cut! ${f.loose.length} off`, 80, 13, { size: 7, color: '#ffe27a' });
+  if (f.at >= 0 && t < f.at + 1.3) k.say(`You cut ${f.loose.length} off`, 80, 13, { size: 7, color: '#ffe27a' });
 } };
 const shooting = film(2.8, () => {
   const you = actor(13, 60.5, 396, -1.0, 2, 5), me = actor(-13, 57.5, 413, -0.95, 0), loose: G.Loose[] = [];
@@ -104,8 +104,14 @@ const moving: Picture = { view: VIEW, loop: 4, still: 1, draw(k, t) {
   const s = behind(k, UP), a: L.Spot = { x: -14, y: 58, z: 366, yaw: 0.3 }, b: L.Spot = { x: 46, y: 62, z: 348, yaw: -0.4 }, gone = t > 3, at = gone ? b : a, p = s.at(at.x, at.y + L.HOOP, at.z), n = s.at(b.x, b.y + L.HOOP, b.z);
   if (!gone) s.path(Array.from({ length: 40 }, (_, i) => s.at(b.x + Math.cos(i / 39 * 6.283) * Math.cos(b.yaw) * L.HOOP, b.y + Math.sin(i / 39 * 6.283) * L.HOOP, b.z)), '#fff0d2', 0.9);
   s.hoop(at);
-  k.tag(gone ? 'Deliver' : `Moves in ${Math.ceil(3 - t)}`, p[0], p[1] - 4, { color: '#ffe27a', size: 3.6 });
-  if (!gone) k.tag('Next', n[0], n[1] - 4, { size: 3.6 });
+  if (gone) k.tag('Deliver', p[0], p[1] - 4, { color: '#ffe27a', size: 3.6 });
+  else {
+    const x = p[0], y = p[1] - 5;
+    k.disc(x, y, 4.6, '#2b1a30'); k.disc(x, y, 4.1, '#ffe27a');
+    k.g.beginPath(); k.g.arc(x, y, 3.4, -Math.PI / 2, -Math.PI / 2 + (1 - t / 3) * Math.PI * 2); k.g.lineWidth = 0.9; k.g.strokeStyle = '#2b1a30'; k.g.stroke();
+    k.say(`${Math.ceil(3 - t)}`, x, y + 0.1, { size: 2.9, color: '#2b1a30', edge: null });
+    k.tag('Next', n[0], n[1] - 4, { size: 3.6 });
+  }
 } };
 const rolling = film(2.8, () => {
   const you = actor(4, 59, 403, -1.1, 1, 5);
@@ -131,7 +137,7 @@ const crash: Picture = { view: VIEW, loop: 2.6, still: 1.5, draw(k, t) {
   const s = close(k), f = crashFilm(t);
   for (const l of f.loose) drop(s, l, t);
   if (f.at < 0) draw(s, f.me, t);
-  else { const p = s.at(f.me.b.x, f.me.b.y, f.me.b.z); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 3 + (t - f.at) * (12 + i % 5 * 6); k.box(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r + (t - f.at) ** 2 * 14, 2.2, 1.2, i % 2 ? '#6b4a30' : '#fff0d2'); } if (t < f.at + 1.2) k.say('Crashed!', 80, 15, { size: 8, color: '#ff9a86' }); }
+  else { const p = s.at(f.me.b.x, f.me.b.y, f.me.b.z); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 3 + (t - f.at) * (12 + i % 5 * 6); k.box(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r + (t - f.at) ** 2 * 14, 2.2, 1.2, i % 2 ? '#6b4a30' : '#fff0d2'); } if (t < f.at + 1.2) k.tag(`Back in ${G.OUT}`, 80, 15, { size: 5 }); }
 } };
 const teamFilm = film(3.2, () => {
   const a = [actor(0, 64, 398, -0.5, 0, 4), actor(-2, 57, 405, -0.45, 4, 3), actor(26, 63, 398, 0.5, 1, 4), actor(27, 56.5, 405, 0.45, 5, 3)];
@@ -152,7 +158,7 @@ export const tutorial = (s: G.Settings): Tutorial => {
       ['Boost', 'Hold [Shift].'],
       ['Fire a clothespin', '[Space]'],
       ['Barrel roll', '[Q] or [E].'],
-      ['Options', '[I] swaps up and down, and so does the ⚙︎ menu. [T] turns mouse steering on and off. With it on, click the game and it holds the mouse. Move the crosshair to steer, click to fire and right-click to boost. [Esc] lets the mouse go.'],
+      ['Options', '[I] swaps up and down. [T] turns mouse steering on and off. With it on, click the game and it holds the mouse. Move the crosshair to steer, click to fire and right-click to boost. [Esc] lets the mouse go. Both are in Settings too.'],
       ['Controller', 'The left stick steers. Push up to climb and pull down to dive. A or RT boosts. X fires. LB, RB or B rolls. The Menu button swaps up and down.'],
       ['Touch', 'Drag on the left to steer. Drag up to climb and down to dive. The buttons on the right are Boost, Pin and Roll.'],
     ],
@@ -161,7 +167,7 @@ export const tutorial = (s: G.Settings): Tutorial => {
         { title: 'Fill your line', text: 'Fly along a washing line to take what hangs on it. It joins the clothesline behind your plane. The line fills up again after a while.', picture: fill },
         { title: 'Heavier and slower', text: `Each piece makes you a little slower, and your turns a little wider. You can carry up to ${G.FULL}.`, picture: heavy },
         { title: 'Deliver', text: 'Fly through the **hoop** to deliver everything on your line. Each piece counts as one.', picture: deliver },
-        { title: 'The hoop moves', text: `It moves every ${G.STAY} seconds. For the last ${G.WARN} seconds, you can see where it will go next.`, picture: moving },
+        { title: 'The hoop moves', text: `It moves every ${G.STAY} seconds. For the last ${G.WARN}, a ring runs down and you can see where it goes next.`, picture: moving },
       ] },
       { title: 'Cutting lines', steps: [
         { title: 'Cut with your wing', text: `Fly your wing through ${teams ? 'a rival’s' : 'someone’s'} line. Everything **behind** the cut falls off. Cut close to their plane to get more.`, picture: cut },

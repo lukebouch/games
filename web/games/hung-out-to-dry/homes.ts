@@ -106,7 +106,6 @@ const HOMES: (() => Building)[] = [
     return done(p, w);
   },
 ];
-export const KINDS_OF_HOME = HOMES.length;
 export const homes = () => HOMES.map(h => h());
 /** Where each kind's smoke comes out, if anyone lives in it. */
 export const FLUES: (readonly [number, number, number] | null)[] = [[-0.5, 10, 1.4], [1.1, 10.2, 1.9], [-2.2, 9.4, 0.5], null, [0.4, 9.2, 1.5]];

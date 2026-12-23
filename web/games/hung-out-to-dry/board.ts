@@ -44,16 +44,6 @@ export function board(into: HTMLElement, ctx: Context<G.Settings, G.Input>, who:
 }
 
 type Final = { id: number; place: number; name: string; color: number; score: number; team: number; best: number; cuts: number };
-/** What each did, counted as it happened, for the result. */
-class Deeds {
-  best = new Map<number, number>(); cuts = new Map<number, number>();
-  /** Nothing was missed, by joining late or losing the connection. */
-  whole: boolean | null = null;
-  see(v: G.View, minutes: number) {
-    this.whole ??= v.phase === 'ready' || v.left > minutes * 60 - 3;
-    for (const e of v.events) if (e.e === 'bank') this.best.set(e.id, Math.max(e.n, this.best.get(e.id) ?? 0)); else if (e.e === 'cut') this.cuts.set(e.by, (this.cuts.get(e.by) ?? 0) + 1);
-  }
-}
 function headline(v: G.View, myId: number, who: Who) {
   const win = (names: string[]) => (names.length === 1 && names[0] === 'You' ? 'You win!' : outcome(names)), name = (id: number) => (id === myId ? 'You' : who(id));
   if (!v.players.some(p => p.score) && !v.teams.some(n => n)) return 'Nobody delivered anything!';
@@ -65,7 +55,7 @@ function headline(v: G.View, myId: number, who: Who) {
  * that is, in --at and --end, and style.css puts them there.
  */
 export function result(ctx: Context<G.Settings, G.Input>, who: Who) {
-  const { myId, signal, stage } = ctx, deeds = new Deeds(), end = document.getElementById('end'), over = stage.parentElement!;
+  const { myId, signal, stage } = ctx, end = document.getElementById('end'), over = stage.parentElement!;
   const sheet = mount<{ head: string; teams: { n: number; team: number }[]; rows: Final[]; deeds: boolean }>(stage, signal, m => [
     h(Hung, { w: 42 }),
     h('div', { class: 'hd-cloth' }, h('div', { class: 'hd-sum' },
@@ -92,13 +82,10 @@ export function result(ctx: Context<G.Settings, G.Input>, who: Who) {
   eye.observe(sheet.root); eye.observe(over); if (end) eye.observe(end);
   signal.addEventListener('abort', () => { eye.disconnect(); for (const k of ['--at', '--end']) over.style.removeProperty(k); });
   return {
-    /** It missed some of what happened. */
-    missed() { deeds.whole = false; },
     show(v: G.View) {
-      deeds.see(v, ctx.settings.minutes);
       if (v.phase !== 'over') { sheet.show(null); return; }
-      const teams = ranked(v.teams.map((n, team) => ({ n, team })), t => t.n), all = teams.length ? ranked(v.players, p => v.teams[p.team], p => -p.team, p => p.score) : ranked(v.players, p => p.score);
-      if (sheet.show({ head: headline(v, myId, who), teams, deeds: !!deeds.whole && all.some(p => p.score) && all.every(p => !p.score || deeds.best.has(p.id)), rows: all.map(p => ({ id: p.id, color: p.color, score: p.score, team: p.team, name: who(p.id), place: placeOf(v.players, p, q => q.score), best: deeds.best.get(p.id) ?? 0, cuts: deeds.cuts.get(p.id) ?? 0 })) })) fit();
+      const did = (id: number) => v.deeds?.find(d => d.id === id), teams = ranked(v.teams.map((n, team) => ({ n, team })), t => t.n), all = teams.length ? ranked(v.players, p => v.teams[p.team], p => -p.team, p => p.score) : ranked(v.players, p => p.score);
+      if (sheet.show({ head: headline(v, myId, who), teams, deeds: !!v.deeds && all.some(p => p.score), rows: all.map(p => ({ id: p.id, color: p.color, score: p.score, team: p.team, name: who(p.id), place: placeOf(v.players, p, q => q.score), best: did(p.id)?.best ?? 0, cuts: did(p.id)?.cuts ?? 0 })) })) fit();
     },
   };
 }

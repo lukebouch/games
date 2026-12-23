@@ -9,6 +9,8 @@ export function stock(order: Order) {
   if (asked) return;
   asked = true;
   const w = new Worker(new URL('./workshop.ts', import.meta.url), { type: 'module' });
+  // Asked for again the next time, if it can't be had now.
+  w.onerror = () => { w.terminate(); asked = false; };
   w.onmessage = ({ data }: MessageEvent<Made | null>) => {
     if (!data) { w.terminate(); return; }
     const { name, sides } = data, b = new AudioBuffer({ length: sides[0].length, numberOfChannels: sides.length, sampleRate: RATE }), had = made.get(name);

@@ -2,7 +2,7 @@
 import { Box3, BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, HalfFloatType, InstancedMesh, LinearFilter, Mesh, Object3D, PlaneGeometry, RedFormat, ShaderMaterial, Sphere, Vector3, type Material, type Scene } from 'three';
 import * as C from './look.ts';
 import * as L from './land.ts';
-import { CLOUDS, TONE, painted, weather } from './paint.ts';
+import { CLOUDS, HEAVEN, TONE, painted, weather } from './paint.ts';
 import { V } from './craft.ts';
 
 /** The land is drawn in squares of so many cells, coarser further off. */
@@ -127,19 +127,20 @@ export class Island {
       scene.add(a, f); this.woods.push({ near: a, far: f, x: a.boundingSphere!.center.x, z: a.boundingSphere!.center.z }); trash.push(a, f);
     }
     const water = new Mesh(new PlaneGeometry(9000, 9000), new ShaderMaterial({
-      uniforms: { ...weather, hm: { value: b.heights }, noise: { value: noise }, time, sun: { value: V(...C.SUN).normalize() }, sc: { value: new Color(C.LIGHT.sun) }, deep: { value: new Color(C.WATER.deep) }, shal: { value: new Color(C.WATER.shallow) }, haze: { value: new Color(C.LIGHT.haze) }, top: { value: new Color(C.LIGHT.top) }, foam: { value: new Color(C.WATER.foam) } },
+      uniforms: { ...weather, hm: { value: b.heights }, noise: { value: noise }, time, sun: { value: V(...C.SUN).normalize() }, sc: { value: new Color(C.LIGHT.sun) }, deep: { value: new Color(C.WATER.deep) }, shal: { value: new Color(C.WATER.shallow) }, haze: { value: new Color(C.LIGHT.haze) }, rose: { value: new Color(C.LIGHT.rose) }, top: { value: new Color(C.LIGHT.top) }, foam: { value: new Color(C.WATER.foam) } },
       vertexShader: 'varying vec3 w; void main() { w = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }',
-      fragmentShader: `${TONE}${CLOUDS}
-varying vec3 w; uniform sampler2D hm, noise; uniform vec3 sun, sc, deep, shal, haze, top, foam; uniform float time;
+      fragmentShader: `${TONE}${CLOUDS}${HEAVEN}
+varying vec3 w; uniform sampler2D hm, noise; uniform vec3 sun, sc, deep, shal, haze, rose, top, foam; uniform float time;
 float lumps(vec2 p) { return texture2D(noise, p).r * .6 + texture2D(noise, mat2(.8, .6, -.6, .8) * p * 1.73 + .31).r * .4; }
 void main() {
   float d = distance(w, cameraPosition); vec2 u = w.xz / ${L.SIZE.toFixed(1)} + .5; vec2 e = abs(u - .5);
   float h = max(e.x, e.y) > .495 ? ${L.DEEP.toFixed(1)} : texture2D(hm, u).r, k = 1. / (1. + d * .004);
   vec2 q = w.xz * .02 + time * vec2(.004, .006); float s = .0125, a = lumps(q), bx = lumps(q + vec2(s, 0.)), bz = lumps(q + vec2(0., s));
-  vec3 n = normalize(vec3((a - bx) * 2.4 * k, 1., (a - bz) * 2.4 * k)), v = normalize(cameraPosition - w); float fr = .03 + .8 * pow(1. - max(dot(n, v), 0.), 5.);
-  float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl); c = mix(c, mix(haze, top, .35), fr); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
+  vec3 n = normalize(vec3((a - bx) * 2.4 * k, 1., (a - bz) * 2.4 * k)), v = normalize(cameraPosition - w); float fr = .1 + .73 * pow(1. - max(dot(n, v), 0.), 5.);
+  float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
   float f = smoothstep(-3.2, -.3, h + (lumps(w.xz * .015 + time * .006) - .5) * 5. + sin(time * .8) * .25); c = mix(c, foam, f * .75);
-  c = mix(c, haze, min(1., smoothstep(500., 2875., d) + aerial(d) + valleyMist(w, d))); gl_FragColor = vec4(toned(c), 1.);
+  vec3 r = reflect(-v, n); r.y = abs(r.y) + .16; c = mix(toned(c), heaven(r), fr); c = mix(c, toned(haze), min(1., aerial(d) + valleyMist(w, d)));
+  c = mix(c, toned(mix(rose, top, .38)), smoothstep(300., 1500., d) * .8); gl_FragColor = vec4(mix(c, heaven(vec3(-v.x, 0., -v.z)), max(smoothstep(.1, .012, v.y) * smoothstep(400., 1500., d), smoothstep(2000., 4300., d))), 1.);
 }` }));
     water.rotation.x = -Math.PI / 2; scene.add(water); trash.push(water.geometry, water.material as Material);
   }

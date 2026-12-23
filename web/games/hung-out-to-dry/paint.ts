@@ -9,7 +9,9 @@ export const TONE = `vec3 toned(vec3 x) { x *= ${LIGHT.exposure.toFixed(2)}; x =
 /** The far plane, which the ink needs too. */
 export const NEAR = 0.5, FAR = 6000;
 /** Shared by the scenery and the water: the noise the clouds are cut from, and how far they have drifted. */
-export const weather = { cloudNoise: { value: null as Texture | null }, drift: { value: 0 }, toSun: { value: new Vector3(...SUN).normalize() } };
+export const weather = { cloudNoise: { value: null as Texture | null }, drift: { value: 0 }, toSun: { value: new Vector3(...SUN).normalize() }, sky: { value: null as Texture | null } };
+/** What the sky looks like that way, as seen. The sea is given its colors at the horizon and in the water, so nobody can say where one ends. */
+export const HEAVEN = 'uniform sampler2D sky; vec3 heaven(vec3 v) { return textureLod(sky, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb; }';
 /** How much of the sun a passing cloud keeps off a place, 0 to 1. Projected along the sunlight, so the shadow climbs the slopes facing it. */
 export const CLOUDS = `uniform sampler2D cloudNoise; uniform float drift; uniform vec3 toSun;
 float clouded(vec3 at) {
@@ -90,9 +92,14 @@ void main() {
   }
   o = vec4(best, 1.);
 }`;
-const INK = `precision highp float; in vec2 u; out vec4 o; uniform sampler2D t, brush, depth, noise; uniform vec2 px, look; uniform float brushed;
+const INK = `precision highp float; in vec2 u; out vec4 o; uniform sampler2D t, brush, depth, noise; uniform vec2 px, look; uniform float brushed, pen;
 float D(vec2 p) { float d = texture(depth, p).r * 2. - 1.; return 2. * ${NEAR.toFixed(1)} * ${FAR.toFixed(1)} / (${(FAR + NEAR).toFixed(1)} - d * ${(FAR - NEAR).toFixed(1)}); }
 float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
+// The near side of an edge is inked, which makes one line of anything thinner than the pen. The far side is too, but only by things wide enough to have an outline, or a mast would get a line of its own on either side.
+float edge(vec2 a, float w, float d) {
+  float into = D(u + a * w) + D(u - a * w) - 2. * d, p = D(u + a), q = D(u - a), n = min(p, q);
+  return max(max(0., into), step(D(u + a * (p < q ? 3. : -3.)), (d + n) * .5) * max(0., 2. * d - p - q));
+}
 void main() {
   vec4 sharp = texture(t, u); float d = D(u);
   float craft = 1. - step(.5, sharp.a);
@@ -100,10 +107,9 @@ void main() {
   vec2 s = u * look; float g = texture(noise, s * vec2(.0022, .0062) + texture(noise, s * .00125).r * .5).r * 1.03;
   float l = lum(c) + (g - .5) * .05;
   float q = .14 + .17 * smoothstep(.17, .2, l) + .18 * smoothstep(.34, .38, l) + .2 * smoothstep(.53, .58, l) + .2 * smoothstep(.74, .79, l);
-  c *= mix(1., q / max(l, .03), d > 3500. ? 0. : .6);
+  c *= mix(1., q / max(l, .03), smoothstep(3000., 1300., d) * .6);
   c *= .95 + g * .1; c = mix(vec3(lum(c)), c, 1.15);
-  vec2 e = 1.2 * px;
-  float k = abs(D(u + vec2(e.x, 0.)) + D(u - vec2(e.x, 0.)) - 2. * d) + abs(D(u + vec2(0., e.y)) + D(u - vec2(0., e.y)) - 2. * d);
+  float k = edge(vec2(px.x, 0.), pen, d) + edge(vec2(0., px.y), pen, d);
   c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k / d) * smoothstep(2500., 1200., d) * .8);
   o = vec4(min(c, 1.), 1.);
 }`;
@@ -121,7 +127,7 @@ export class Painting {
     this.strokes = new WebGLRenderTarget(4, 4, { depthBuffer: false });
     const make = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: quad, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending });
     this.brush = make(BRUSH, { t: { value: this.view.texture }, noise: { value: noise }, depth: { value: this.view.depthTexture }, px: { value: [1, 1] }, rad: { value: 7 } });
-    this.ink = make(INK, { t: { value: this.view.texture }, brush: { value: this.strokes.texture }, depth: { value: this.view.depthTexture }, noise: { value: noise }, px: { value: [1, 1] }, look: { value: [1600, 900] }, brushed: { value: 1 } });
+    this.ink = make(INK, { t: { value: this.view.texture }, brush: { value: this.strokes.texture }, depth: { value: this.view.depthTexture }, noise: { value: noise }, px: { value: [1, 1] }, pen: { value: 1 }, look: { value: [1600, 900] }, brushed: { value: 1 } });
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.brush); this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
   size(w: number, h: number) {
@@ -129,7 +135,7 @@ export class Painting {
     // Strokes and ink are as wide on any screen as on one 900 tall.
     const k = h / 900;
     this.brush.uniforms.px.value = [1 / w, 1 / h]; this.brush.uniforms.rad.value = 7 * Math.max(0.45, k);
-    this.ink.uniforms.px.value = [Math.max(0.8, Math.min(1.4, k)) / w, Math.max(0.8, Math.min(1.4, k)) / h]; this.ink.uniforms.look.value = [w / k, 900];
+    this.ink.uniforms.px.value = [1 / w, 1 / h]; this.ink.uniforms.pen.value = 1.2 * Math.max(0.8, Math.min(1.4, k)); this.ink.uniforms.look.value = [w / k, 900];
   }
   render(draw: () => void) {
     const { gl } = this;

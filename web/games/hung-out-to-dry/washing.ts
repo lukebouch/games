@@ -40,7 +40,7 @@ function sewn() {
   return t;
 }
 const HEAD = `attribute vec4 wave, dye, way; attribute vec2 cut; attribute float peg; uniform vec3 toSun;
-varying vec4 vDye; varying vec3 vPiece; varying float vPeg, vSunny;`;
+varying vec4 vDye; varying vec3 vPiece; varying float vPeg, vSunny, vFold;`;
 /** `wave` is how far into a flap, how hard, and which way it swings. `way` is its kind, whether it is loose, a number of its own, and how far down its middle is. `cut` is how wide it is to a side, and where its pins are. */
 const BEND = `
 float s = -position.y * way.w * 2., x = position.x * cut.x, free = way.y, swing = length(wave.zw);
@@ -51,14 +51,15 @@ vec3 down = vec3(to.x * sin(a), -cos(a), to.y * sin(a)), out3 = normalize(vec3(0
 float much = wave.y * mix(smoothstep(-.15, 1.35, s), .7, free), pleat = .018 * (1. - .4 * s) * (1. - free), cup = free * .34 * sin(wave.x * .31 + way.z), mid = s - way.w;
 float lift = (sin(r1) * .15 + sin(r2) * .055) * much + cos(r3) * pleat + cup * (x * x * 1.3 + mid * mid);
 float dDown = (cos(r1) * .51 + cos(r2) * .355) * much + cup * 2. * mid, dAcross = (cos(r1) * .24 - cos(r2) * .187) * much - sin(r3) * 8.5 * pleat + cup * 2.6 * x;
-if (peg == 0.) objectNormal = normalize(out3 - down * dDown - vec3(dAcross, 0., 0.));
-vSunny = dot(normalize(mat3(instanceMatrix) * objectNormal), toSun);`;
+// Lit as if its folds were deeper than they are, or a painting would lose them.
+if (peg == 0.) objectNormal = normalize(out3 - 1.6 * (down * dDown + vec3(dAcross, 0., 0.)));
+vSunny = dot(normalize(mat3(instanceMatrix) * objectNormal), toSun); vFold = clamp(dDown * .55 + dAcross * .9, -1., 1.);`;
 const PLACE = `
 vDye = dye; vPiece = vec3(x, s, way.x); vPeg = abs(peg);
 if (peg != 0.) transformed = (transformed + vec3(peg * cut.y, 0., 0.)) * (1. - free);
-else { transformed = vec3(x, 0., 0.) + down * s + out3 * lift; transformed.y += free * way.w - (1. - free) * .05 * max(0., 1. - x * x * 6.) * max(0., 1. - s * 2.); }`;
+else { transformed = vec3(x, 0., 0.) + down * s + out3 * lift + vec3(sin(r1 * .9 + x) * .045, cos(r1 + x * 2.2) * .05, 0.) * much * min(s, 1.4); transformed.y += free * way.w - (1. - free) * .018 * max(0., 1. - x * x * 6.) * max(0., 1. - s * 2.); }`;
 /** The patterns. They fade to their own average where they would be finer than a pixel. */
-const PRINTS = `varying vec4 vDye; varying vec3 vPiece; varying float vPeg, vSunny; uniform sampler2D sewn;
+const PRINTS = `varying vec4 vDye; varying vec3 vPiece; varying float vPeg, vSunny, vFold; uniform sampler2D sewn;
 float edge(float d, float f) { return 1. - smoothstep(-f, f, d); }
 float stripe(float x, float w) { float f = fwidth(x) * .7; return mix(edge(abs(fract(x) - .5) - w * .5, f), w, smoothstep(.25, .7, f)); }
 /** Rows of something, each half a step along from the last. */
@@ -86,7 +87,7 @@ if (vPeg > .5) diffuseColor.rgb = vec3(.66, .37, .13);
 else {
   vec4 m = texture2D(sewn, vec2((mod(vPiece.z + .5, ${WIDE}.) - .5 + vPiece.x / ${CELL[0].toFixed(2)} + .5) / ${WIDE}., 1. - (floor((vPiece.z + .5) / ${WIDE}.) + (vPiece.y + .05) / ${CELL[1].toFixed(2)}) / ${HIGH}.));
   if (m.b < .5) discard;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vDye.rgb, max(m.g, printed(int(vDye.w + .5), vPiece.xy) * (1. - m.g))) * (1. - .62 * m.r);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vDye.rgb, max(m.g, printed(int(vDye.w + .5), vPiece.xy) * (1. - m.g))) * (1. - .62 * m.r) * (1. + .48 * vFold);
   // The low sun comes through thin cloth.
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.15, .7, .36) * max(0., gl_FrontFacing ? -vSunny : vSunny);
 }`;
@@ -162,7 +163,7 @@ export class Washing {
     // Away for a moment, or somewhere new: nothing is left of how it hung.
     if (l.stamp !== this.stamp - 1) l.n = 0;
     l.stamp = this.stamp; l.n = Math.min(l.n, n); l.phase += step * calm * (4 + 3.6 * air * air);
-    const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), cp = Math.cos(p.pitch), whip = (0.07 + 0.07 * air * air) * calm;
+    const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), cp = Math.cos(p.pitch), whip = (0.06 + 0.045 * air * air) * calm;
     if (this.moverN < 16) this.movers.set([p.x, p.y, p.z, -sn * cp * p.v, Math.sin(p.pitch) * p.v, -cs * cp * p.v], this.moverN++ * 6);
     // The end of the rope so far.
     let x = p.x + sn * cp * 3.86, y = p.y - Math.sin(p.pitch) * 3.86 - 0.1, z = p.z + cs * cp * 3.86, k = 1, tx = -sn * cp, ty = Math.sin(p.pitch), tz = -cs * cp;
@@ -190,7 +191,7 @@ export class Washing {
       if (k > 0.02) {
         this.piece(kind, way, hx, hy, hz, yaw, 0, up, size, s[e + PHASE], flap, (s[e + EAST] * c - s[e + SOUTH] * q) * (hide ? 0.4 : 1), s[e + EAST] * q + s[e + SOUTH] * c, 0, i * 5 + kind);
         const r = 0.024 + 0.018 * k;
-        this.bend(x, y, z, hx + c * w, hy + v, hz - q * w, i ? 0.17 : 0.3, r, r); this.bend(hx + c * w, hy + v, hz - q * w, hx - c * w, hy - v, hz + q * w, 0.035, r, r);
+        this.bend(x, y, z, hx + c * w, hy + v, hz - q * w, i ? 0.17 : 0.3, r, r); this.bend(hx + c * w, hy + v, hz - q * w, hx - c * w, hy - v, hz + q * w, 0.012, r, r);
       }
       x = hx - c * w; y = hy - v; z = hz + q * w;
     }

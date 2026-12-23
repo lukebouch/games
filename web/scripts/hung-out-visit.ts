@@ -51,7 +51,7 @@ server.on('message', (m: { id: number; value?: unknown; error?: string }) => { c
 process.env.PORT = String(port);
 const cacheDir = join(root, `node_modules/.cache/visit-${port}`);
 process.on('exit', () => rmSync(cacheDir, { recursive: true, force: true }));
-const dev = await createServer({ root: join(root, 'shared/client'), configFile: join(root, 'vite.config.ts'), logLevel: 'error', cacheDir, server: { port: front, strictPort: true, hmr: false, watch: null } });
+const dev = await createServer({ root: join(root, 'shared/client'), configFile: join(root, 'vite.config.ts'), logLevel: 'silent', cacheDir, server: { port: front, strictPort: true, hmr: false, watch: null } });
 await dev.listen();
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 

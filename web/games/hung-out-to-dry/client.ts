@@ -4,7 +4,6 @@ import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import * as G from './rules.ts';
 import { Piece, Rope } from './ink.ts';
-import { CLOTH } from './look.ts';
 import { tutorial } from './tutorial.ts';
 import { wire } from './wire.ts';
 import art from './art.svg';
@@ -20,7 +19,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   // A piece is hung on the line for each part of it that is ready.
   const ROPE = 'M-20 20Q200 74 420 20', at = (x: number) => 20 + 108 * (x / 440) * (1 - x / 440);
   const card = mount<{ words: string; hung: number; retry?: boolean }>(ctx.stage, ctx.signal, m => [
-    h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(73 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, color: CLOTH[(i * 3 + 1) % CLOTH.length] }), h('path', { class: 'hd-peg', d: 'M0-3V4' }))))),
+    h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(73 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, seed: 0 }), h('path', { class: 'hd-peg', d: 'M0-3V4' }))))),
     h('p', null, m.words), m.retry && h(Button, { cls: 'go', act: () => void start(), children: 'Try again' }),
   ], { cls: 'hd-load' });
   card.root.role = 'status';

@@ -1,6 +1,6 @@
 // What is yours, drawn as it is out there: your line with what hangs on it, a windsock that goes limp as the boost runs out, and your clothespins.
 import * as G from './rules.ts';
-import { Piece, Pin, Rope, clothOf } from './ink.ts';
+import { Piece, Pin, Rope } from './ink.ts';
 import { plural } from '../../kit/format.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { clamp } from '../../kit/math.ts';
@@ -8,8 +8,8 @@ import { el } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { h, type ComponentChild } from '../../kit/ui/parts.ts';
 
-/** `span` is how wide, in ems of 16, and `on` how much further the rope goes, to the other edge of a narrow screen, instead of up out of the top. `lost` is what has just gone, and `how` where it went. `turn` tells one change from the next. */
-type Line = { kinds: string; color: number; span: number; on: number; lost: string; how: 'gone' | 'home'; turn: number };
+/** `span` is how wide, in ems of 16, and `on` how much further the rope goes, to the other edge of a narrow screen, instead of up out of the top. `lost` is what has just gone, and `how` where it went. `turn` tells one change from the next, and `dyes` is which color each piece is, of what has gone too. */
+type Line = { kinds: string; dyes: number[]; span: number; on: number; lost: string; how: 'gone' | 'home'; turn: number };
 /** Your line, or that of whoever is watched, in the corner. */
 export function lineBox(into: HTMLElement, signal: AbortSignal) {
   // Where the pieces start.
@@ -17,7 +17,7 @@ export function lineBox(into: HTMLElement, signal: AbortSignal) {
   const box = mount<Line>(into, signal, m => {
     const n = m.kinds.length, w = m.span * 16, all = w + m.on * 16, rope = (x: number) => { const t = x / all; return m.on ? 12 + 40 * t * (1 - t) : 13 - 13 * t + 52 * t * (1 - t); };
     const place = (i: number, of: number) => { const x = FROM + 12 + i * Math.min(27, (w - FROM - 36) / Math.max(1, of - 1)); return { transform: `translate(${x.toFixed(1)}px,${rope(x).toFixed(1)}px)` }; };
-    const hung = (kind: string, i: number) => [h(Piece, { kind: +kind, color: clothOf(i, +kind, m.color) }), h('path', { class: 'hd-peg', d: 'M0-3V4' })];
+    const hung = (kind: string, i: number) => [h(Piece, { kind: +kind, seed: m.dyes[i] }), h('path', { class: 'hd-peg', d: 'M0-3V4' })];
     return [
       h('svg', { viewBox: `0 0 ${w} 76`, style: { width: `${m.span}em` }, 'aria-hidden': 'true' },
         h(Rope, { d: `M-120 -4L${Array.from({ length: 17 }, (_, i) => `${i * all / 16} ${rope(i * all / 16).toFixed(1)}`).join('L')}L${all + 120} ${m.on ? -4 : -50}` }),
@@ -28,14 +28,16 @@ export function lineBox(into: HTMLElement, signal: AbortSignal) {
     ];
   }, { cls: 'hd-line' });
   box.root.setAttribute('role', 'img');
-  let was: { id: number; kinds: string } | null = null, turn = 0, lost = '', how: Line['how'] = 'gone';
+  let was: { id: number; kinds: string; dyes: number[] } | null = null, turn = 0, lost = '', how: Line['how'] = 'gone';
   return {
     /** `home` is whether what left it was delivered. `mine` is false for someone looking on. */
-    show(who: { id: number; kinds: string; color: number } | null, span: number, on: number, home: boolean, mine: boolean) {
+    show(who: { id: number; kinds: string } | null, dye: (i: number) => number, span: number, on: number, home: boolean, mine: boolean) {
       if (!who) { was = null; box.show(null); return; }
       if (was?.id !== who.id) { lost = ''; turn = 0; } else if (was.kinds !== who.kinds) { turn++; how = home ? 'home' : 'gone'; lost = who.kinds.length < was.kinds.length ? was.kinds : ''; }
-      was = { id: who.id, kinds: who.kinds };
-      if (box.show({ kinds: who.kinds, color: who.color, span, on, lost, how, turn })) box.root.ariaLabel = `${who.kinds.length} on ${mine ? 'your' : 'their'} line`;
+      const dyes = Array.from(who.kinds, (_, i) => dye(i));
+      if (lost) dyes.push(...was!.dyes.slice(dyes.length));
+      was = { id: who.id, kinds: who.kinds, dyes };
+      if (box.show({ kinds: who.kinds, dyes, span, on, lost, how, turn })) box.root.ariaLabel = `${who.kinds.length} on ${mine ? 'your' : 'their'} line`;
     },
   };
 }

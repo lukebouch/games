@@ -30,8 +30,8 @@ const HUNT = 95, CLOSE = 45;
 const PANELS = '.hd-line,.hd-board .hd-cloth,.hd-fuel,.hd-keys p,.hd-more,.hd-pad,.stick,.hd-word.on,.hd-back,#hint,#bar,#tools button';
 type Keys = { on: ReturnType<typeof device>; mouse: boolean; steer: boolean; boost: boolean; fire: boolean; roll: boolean };
 
-/** `cam` is what draws it, `eye` where that is, and `steer` how it is flown, which is only there once all of this is. */
-export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElement, cam: PerspectiveCamera, eye: { x: number; y: number; z: number }, steer: () => Steer, who: (id: number) => string) {
+/** `cam` is what draws it, `eye` where that is, and `steer` how it is flown, which is only there once all of this is. `worn` is how piece `i` of a line is dyed. */
+export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElement, cam: PerspectiveCamera, eye: { x: number; y: number; z: number }, steer: () => Steer, who: (id: number) => string, worn: (id: number, i: number, kind: number) => number) {
   const { myId, signal, spectating } = ctx, hud = el('div', 'hd-hud'), learning = flown.get() < LEARNING;
   ctx.stage.append(hud);
   const under = el('div', 'hd-tags'); hud.append(under);
@@ -149,7 +149,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     if (!counted && v.phase === 'play') { counted = true; flown.set(Math.min(99, flown.get() + 1)); }
     const id = spectating ? watching.id : myId, theirs = v.phase === 'over' ? undefined : v.players.find(p => p.id === id);
     standing.show(v, rows);
-    line.show(theirs ?? null, span, on, v.events.some(e => e.e === 'bank' && e.id === id), !spectating);
+    line.show(theirs ?? null, i => worn(id, i, +theirs!.kinds[i]), span, on, v.events.some(e => e.e === 'bank' && e.id === id), !spectating);
     // How to change it is said for a while, and how to change it back for as long as that is so.
     if (spectating) ctx.hint(v.phase === 'over' ? '' : watching.what + (!watching.auto ? forDevice({ keys: '. Space goes back to choosing for you.', pad: '. A goes back to choosing for you.', touch: '. Tap for the next.' }) : performance.now() - opened < 30_000 ? forDevice({ keys: '. Left and right change who you watch.', touch: '. Tap to change who you watch.' }) : ''));
     ctx.marks(new Map(v.players.map(p => [p.id, { note: String(p.score) }])));

@@ -58,7 +58,7 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
   assert.equal(m.players.length, 24); assert.equal(m.find(2)!.color, 20); assert.equal(new Set(m.players.map(p => p.color)).size, 24);
 });
 test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
-  const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 6 }, 1, 9);
+  const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 8 }, 1, 9);
   go(G.COUNTDOWN + 6 * 60 + 60);
   assert.match(m.result ?? m.phase.name, /at Splashdown!$/);
   assert.equal(m.view().won?.length, 1);
@@ -240,7 +240,7 @@ test('robots wedged between the ore train and the rail beside it jump out', { ti
   assert.deepEqual(bots.filter(p => !out.has(p.id)).map(({ body: { x, y, z } }) => [x, y, z]), []);
 });
 test('robots land all over, find better guns and play it out to a result', { timeout: 120_000 }, () => {
-  const { m, go } = setup({ minutes: 6 }, 1, 9);
+  const { m, go } = setup({ minutes: 8 }, 1, 9);
   go(75, { pitch: -0.4 });
   const bots = m.players.filter(p => isRobot(p.id));
   assert.ok(bots.every(p => !(p.body as Jumper).aboard && !(p.body as Jumper).air));
@@ -273,9 +273,9 @@ test('a sentry is rare, one is carried at a time, and it stands where it is set 
 });
 
 test('the ring always leaves time to land and look around', () => {
-  for (const minutes of [6, 8, 12]) for (let seed = 1; seed < 5; seed++) {
+  for (const minutes of [8, 12, 16]) for (let seed = 1; seed < 5; seed++) {
     const { s, r } = setup({ minutes, fill: 0 }, 1, seed).m.ring!;
-    assert.ok(minutes * 60 - s >= minutes * 60 * R.QUIET - 0.01); assert.ok(r / s < 3.2, `${r / s} m/s can be outrun`);
+    assert.ok(minutes * 60 - s >= minutes * 60 * R.QUIET - 0.01); assert.ok(r / s < 1.5, `${r / s} m/s can be outrun`);
   }
 });
 
@@ -294,7 +294,7 @@ test('the Comet takes whoever crouches at its gate round the park, and the ring 
 });
 
 test('supply drops come down inside the next circle, a golden gun in each, and are done once it is taken', () => {
-  const { m, go, body, me } = setup({ fill: 0, minutes: 6 }, 1, 3), { stages } = m.ring!;
+  const { m, go, body, me } = setup({ fill: 0, minutes: 8 }, 1, 3), { stages } = m.ring!;
   const until = (left: number) => { while (m.phase.left * TICK > left) go(0.5, { pitch: -1 }); };
   go(G.COUNTDOWN + 1); until(dueAt(stages!, 0) + 1); assert.equal(m.view().crates.length, 0);
   until(dueAt(stages!, 0) - 1); assert.equal(m.view().crates.length, 1);
@@ -309,8 +309,8 @@ test('supply drops come down inside the next circle, a golden gun in each, and a
 });
 test('all the supply drops of a match come, apart from each other, before the last of the ring', { timeout: 120_000 }, () => {
   for (const seed of [2, 5, 8]) {
-    const { m, me, go } = setup({ fill: 0, minutes: 6 }, 1, seed);
-    for (let i = 0; i < 6 * 60 - 45; i++) { Object.assign(me.body, { x: m.ring!.x, z: m.ring!.z }); me.outside = 0; go(1); }
+    const { m, me, go } = setup({ fill: 0, minutes: 8 }, 1, seed);
+    for (let i = 0; i < 8 * 60 - 45; i++) { Object.assign(me.body, { x: m.ring!.x, z: m.ring!.z }); me.outside = 0; go(1); }
     assert.equal(m.view().crates.length, CRATES);
     for (const c of m.view().crates) assert.ok(CLEARINGS.some(p => p.every((n, i) => n === c.p[i])));
     assert.ok(m.view().crates.every((c, i) => m.view().crates.slice(i + 1).every(o => Math.hypot(c.p[0] - o.p[0], c.p[2] - o.p[2]) > 30)));

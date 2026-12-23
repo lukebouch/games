@@ -5,7 +5,7 @@ import { island } from './island.ts';
 import { FORETOLD, aheadOf, circleOf, inRing, isClosing, radiusOf } from '../paintball/ring.ts';
 
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647, w = island();
-const rings = [252, 336, 504].flatMap(s => Array.from({ length: 40 }, (_, i) => closingRing(w, s, seeded(i * 7 + s))));
+const rings = [336, 504, 672].flatMap(s => Array.from({ length: 40 }, (_, i) => closingRing(w, s, seeded(i * 7 + s))));
 
 test('it takes in the whole island, then each circle lies inside the last, down to nothing as time runs out', () => {
   for (const q of rings) {

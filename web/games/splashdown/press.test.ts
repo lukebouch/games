@@ -40,7 +40,7 @@ const placesIn = (m: Splashdown): (() => Spot[])[] => {
 const CARRIED: readonly Pocketed[] = ['grenades', 'sentry', 'smoke', 'duck', 'pad'];
 
 for (const seed of [2, 5, 8]) test(`a press of G does what it was said to, and for whatever is most plainly in front of them (${seed})`, () => {
-  const rnd = dice(seed), ctx = { settings: { ...R.defaults(), twist: NONE, fill: 0 }, players: () => [{ id: 1, name: 'Ada', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } };
+  const rnd = dice(seed), ctx = { settings: { ...R.defaults(), minutes: 8, twist: NONE, fill: 0 }, players: () => [{ id: 1, name: 'Ada', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } };
   const m = new Splashdown(ctx as never, rnd), in_ = m as unknown as Inside, p = m.find(1)!;
   let n = 0, hand: Item = 0, did: string | null = null, got: Kind = 'paint', me: unknown = null;
   for (const q of m.parts) { const { press } = q; if (press) q.press = who => { const yes = press.call(q, who); if (yes) did = q.is ?? USE_ELSE; return yes; }; }

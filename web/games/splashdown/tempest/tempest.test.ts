@@ -181,11 +181,11 @@ test('there is never more than one great event at once', () => {
 test('on a day of thunder most matches have a twister, before any great wave, and on a clear one none do', { timeout: 120_000 }, () => {
   let storms = 0, both = 0;
   for (let seed = 1; seed < 5; seed++) {
-    const { m, go } = setup({ sky: STORM }, seed); let first = '';
+    const { m, go } = setup({ sky: STORM, minutes: 8 }, seed); let first = '';
     for (let i = 0; i < 165; i++) { go(1); const v = m.view(), wind = v.twister.length > 0, wave = v.wave.length > 0; if (wind && wave) both++; first ||= wind ? 'twister' : wave ? 'wave' : ''; }
     // Which of them do is up to the dice.
     const dealt = isFirst((m as unknown as { land: World }).land); assert.equal(first === 'twister', dealt); if (dealt) storms++;
   }
   assert.ok(storms >= 2, `${storms} of 4`); assert.equal(both, 0);
-  const { m, go } = setup({ sky: NOON }, 3); for (let i = 0; i < 165; i++) { go(1); assert.equal(m.view().twister.length, 0); }
+  const { m, go } = setup({ sky: NOON, minutes: 8 }, 3); for (let i = 0; i < 165; i++) { go(1); assert.equal(m.view().twister.length, 0); }
 });

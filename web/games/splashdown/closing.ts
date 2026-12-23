@@ -6,8 +6,8 @@ import type { Circle, Ring, Stage } from '../paintball/ring.ts';
 
 /** How wide each circle is, in metres out from its middle, and the shares of the time it takes to close to it and then holds still. The last closes to nothing as the match runs out. */
 const CIRCLES: readonly (readonly [r: number, closing: number, still: number])[] = [[210, 0.36, 0.09], [105, 0.15, 0.08], [45, 0.1, 0.06], [0, 0.16, 0]];
-/** The fastest any of its edge comes in, in metres a second: well under a run. */
-export const FASTEST = 4;
+/** The fastest any of its edge comes in, in metres a second: a stroll. */
+export const FASTEST = 2.5;
 
 /** Room to stand in the open, so the last of it isn't inside a wall. */
 const open = (w: World, x: number, z: number) => { const y = groundAt(w, x, z); return !overlaps(w, x - G.HALF, y + 0.05, z - G.HALF, x + G.HALF, y + G.TALL, z + G.HALF); };

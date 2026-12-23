@@ -51,7 +51,7 @@ test('the host can choose the day, and left to chance a room never has the same 
   for (let i = 0; i < 5; i++) assert.notEqual(match({}, music).view().sky[0], match({}, music).view().sky[0]);
 });
 test('the weather turns once, part of the way through, and stays turned', () => {
-  for (const [n, day] of DAYS.entries()) for (const minutes of [6, 8, 12]) {
+  for (const [n, day] of DAYS.entries()) for (const minutes of [8, 12, 16]) {
     const { sky } = match({ sky: n, minutes }).view(), whole = minutes * 60;
     if (!day.turns) { assert.equal(sky[1], 0); assert.equal(dayAt(sky, 1).turned, 0); continue; }
     assert.ok(sky[1] < whole * 0.8 && sky[1] - day.turns.over > whole * 0.3, `${day.name} turns at ${sky[1]} s`);

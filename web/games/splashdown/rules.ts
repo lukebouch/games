@@ -13,7 +13,7 @@ export const MAP = 100;
 export const TOGETHER = 0, SIDES = 1, SOLO = 2;
 export const SETTINGS = {
   party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Every man standing']] },
-  minutes: { label: 'Match length', value: 8, options: [[6, '6 min'], [8, '8 min'], [12, '12 min']] },
+  minutes: { label: 'Match length', value: 12, options: [[8, '8 min'], [12, '12 min'], [16, '16 min']] },
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
   sky: { label: 'Season and weather', value: ANY, options: [[ANY, 'Different each match'], ...SKIES.map((d, i): [number, string] => [i, d.name])] },

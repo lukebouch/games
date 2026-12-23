@@ -30,28 +30,28 @@ class Paper {
   }
 }
 export class Strokes {
-  private solid: Paper; private air: Paper; private p = new Float32Array(LONG * 4); private k = 0; private cam: Vector3; private c = new Color();
+  private solid: Paper; private air: Paper; private p = new Float32Array(LONG * 5); private k = 0; private cam: Vector3; private c = new Color();
   constructor(scene: Scene, cam: Vector3) { this.cam = cam; this.solid = new Paper(scene, false); this.air = new Paper(scene, true); }
   begin() { this.solid.n = this.air.n = 0; this.k = 0; }
-  /** The next place a stroke goes through, and how wide it is there. */
-  to(x: number, y: number, z: number, w: number) { if (this.k >= LONG) return; const { p } = this, i = this.k++ * 4; p[i] = x; p[i + 1] = y; p[i + 2] = z; p[i + 3] = w; }
+  /** The next place a stroke goes through, how wide it is there, and for air how much of it is left, 0 to 1. */
+  to(x: number, y: number, z: number, w: number, a = 1) { if (this.k >= LONG) return; const { p } = this, i = this.k++ * 5; p[i] = x; p[i + 1] = y; p[i + 2] = z; p[i + 3] = w; p[i + 4] = a; }
   /** Draws it through everywhere it was sent. It turns its face to the camera, or lies flat if it is foam, or stands the way it is told to, which is `ax`, `ay`, `az` and goes for up. */
   draw(kind: Kind, color: string, alpha = 1, ax = 0, ay = 0, az = 0) {
     const { p, cam, k } = this, on = kind === 'air' ? this.air : this.solid; this.k = 0;
     if (k < 2 || on.n + (k - 1) * 6 > ROOM) return;
-    const { r, g, b } = this.c.copyLinearToSRGB(tint(color)), R = Math.round(r * 255), G = Math.round(g * 255), B = Math.round(b * 255), A = kind === 'air' ? Math.round(alpha * 255) : kind === 'foam' ? 255 : 0;
-    let lx = 0, ly = 0, lz = 0, rx = 0, ry = 0, rz = 0;
+    const { r, g, b } = this.c.copyLinearToSRGB(tint(color)), R = Math.round(r * 255), G = Math.round(g * 255), B = Math.round(b * 255), thick = (i: number) => (kind === 'air' ? Math.round(alpha * p[i * 5 + 4] * 255) : kind === 'foam' ? 255 : 0);
+    let lx = 0, ly = 0, lz = 0, rx = 0, ry = 0, rz = 0, was = 0;
     for (let i = 0; i < k; i++) {
-      const j = i * 4, a = Math.max(0, i - 1) * 4, c = Math.min(k - 1, i + 1) * 4, dx = p[c] - p[a], dy = p[c + 1] - p[a + 1], dz = p[c + 2] - p[a + 2], x = p[j], y = p[j + 1], z = p[j + 2], ex = cam.x - x, ey = cam.y - y, ez = cam.z - z;
+      const j = i * 5, A = thick(i), a = Math.max(0, i - 1) * 5, c = Math.min(k - 1, i + 1) * 5, dx = p[c] - p[a], dy = p[c + 1] - p[a + 1], dz = p[c + 2] - p[a + 2], x = p[j], y = p[j + 1], z = p[j + 2], ex = cam.x - x, ey = cam.y - y, ez = cam.z - z;
       let sx = dy * ez - dz * ey, sy = dz * ex - dx * ez, sz = dx * ey - dy * ex;
       if (kind === 'foam') { sx = dz; sy = 0; sz = -dx; } else if (ay) { sx = ax; sy = ay; sz = az; }
       const w = p[j + 3] * (kind === 'foam' ? 1 : clamp((Math.hypot(ex, ey, ez) - LENS[0]) / (LENS[1] - LENS[0]), 0, 1)) / (Math.hypot(sx, sy, sz) || 1);
       sx *= w; sy *= w; sz *= w;
       if (i) {
-        on.corner(lx, ly, lz, R, G, B, A); on.corner(rx, ry, rz, R, G, B, A); on.corner(x + sx, y + sy, z + sz, R, G, B, A);
-        on.corner(x + sx, y + sy, z + sz, R, G, B, A); on.corner(rx, ry, rz, R, G, B, A); on.corner(x - sx, y - sy, z - sz, R, G, B, A);
+        on.corner(lx, ly, lz, R, G, B, was); on.corner(rx, ry, rz, R, G, B, was); on.corner(x + sx, y + sy, z + sz, R, G, B, A);
+        on.corner(x + sx, y + sy, z + sz, R, G, B, A); on.corner(rx, ry, rz, R, G, B, was); on.corner(x - sx, y - sy, z - sz, R, G, B, A);
       }
-      lx = x + sx; ly = y + sy; lz = z + sz; rx = x - sx; ry = y - sy; rz = z - sz;
+      was = A; lx = x + sx; ly = y + sy; lz = z + sz; rx = x - sx; ry = y - sy; rz = z - sz;
     }
   }
   end() { this.solid.end(); this.air.end(); }

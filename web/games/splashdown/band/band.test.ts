@@ -160,6 +160,19 @@ test('robots play and sit when they have nothing better to do, and are up and of
   const b = at.body as Jumper; s.go(0.5); assert.ok(b.perch); s.m.find(1)!.team = 1 - team; const a = [0, 1, 2, 3, 4, 5, 6, 7].map(n => n * Math.PI / 4).find(a => fits(world, b.x + Math.sin(a) * 3, b.y + 0.1, b.z + Math.cos(a) * 3) && !cast(world, b.x, b.y + 1.4, b.z, Math.sin(a), 0, Math.cos(a), 3)) ?? 0;
   s.put(1, b.x + Math.sin(a) * 3, b.y + 0.1, b.z + Math.cos(a) * 3); s.m.find(1)!.shield = 1e6; s.go(1); assert.equal(b.perch, undefined, 'it went on as if nobody were there');
 });
+test('robots look up, down and level as they play, and get both busier and gentler', () => {
+  const s = setup(1, { fill: 2 } as never), bots = s.m.players.filter(p => isRobot(p.id)).slice(0, 12), q = alone(s), ways = new Set<number>(), leans = new Set<number>(), m = s.m as { ticks: number }, from = m.ticks;
+  assert.equal(bots.length, 12);
+  for (const o of s.m.players) o.alive = false;
+  for (const o of bots) {
+    o.alive = true; o.near.clear(); m.ticks = from; s.part.put(o, q);
+    const first = s.part.steps!(o); m.ticks = from + 150; const next = s.part.steps!(o);
+    assert.ok(first && next, `${o.id} got up`);
+    for (const { k } of [...first, ...next]) { assert.ok(Object.values(k).every(Number.isFinite), `${o.id}: ${JSON.stringify(k)}`); ways.add(Math.sign(k.pitch)); }
+    leans.add(Math.sign(next[0].k.side)); o.alive = false; delete (o.body as Jumper).perch;
+  }
+  assert.deepEqual([...ways].sort(), [-1, 0, 1]); assert.deepEqual([...leans].sort(), [-1, 1]);
+});
 test('what is told of it is flat, short and whole numbers, and what never changes is the same all match', () => {
   const s = setup(2), v = s.m.view().band; assert.equal(v.set.length, s.part.left.length * SET); assert.equal(v.made.length % MADE, 0); s.use(1, alone(s)); s.use(2, s.part.sits[0]); const now = s.m.view().band;
   assert.deepEqual([now.set, now.made], [v.set, v.made]); assert.equal(now.sits.length, SITS); for (const list of [now.set, now.made, now.plays, now.sits, now.pals]) assert.ok(list.every(Number.isInteger));

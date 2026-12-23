@@ -106,7 +106,8 @@ export class Diary {
     for (const s of m.seats.list) {
       if (s.b.roll > (this.rolled.get(s.id) ?? 0)) this.rolls.set(s.id, (this.rolls.get(s.id) ?? 0) + 1);
       this.rolled.set(s.id, s.b.roll);
-      if (!s.out && this.flown(s)) this.think(s);
+      // One that has only just taken over hasn't looked for anything yet.
+      if (!s.out && this.flown(s) && (s.brain.goal !== 'pick' || s.brain.target >= 0)) this.think(s);
     }
     if (Math.round(m.time / TICK) % EVERY === 0) this.where();
   }

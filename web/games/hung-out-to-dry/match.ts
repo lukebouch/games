@@ -153,7 +153,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   tick() {
     const { phase } = this, up = phase.tick();
     this.time += TICK;
-    if (phase.is('ready')) { if (up) { phase.enter('play', this.ctx.settings.minutes * 60); this.diary?.phase('play'); } return; }
+    if (phase.is('ready')) { if (up) { phase.enter('play', this.ctx.settings.minutes * 60); for (const s of this.seats.list) s.inbox.listen(); this.diary?.phase('play'); } return; }
     if (phase.is('over')) { if (up) { this.result = G.headline(this.teams ? this.won : [], this.seats.list, id => this.names.get(id) ?? ''); this.diary?.end(this.result); } return; }
     this.play();
     this.diary?.tick();

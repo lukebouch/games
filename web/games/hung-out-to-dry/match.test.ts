@@ -254,6 +254,10 @@ test('a robot flies for whoever is still loading, or has gone quiet, until their
   t.input(1, { seq: 99, ...P.IDLE, x: 1 }); t.tick(); assert.equal(m.flown(s()), false); assert.equal(s().k.x, 1);
   t.leave(1); t.join(1); assert.equal(m.flown(s()), true, 'back, but not up yet'); t.input(1, { seq: 1, ...P.IDLE }); t.tick(); assert.equal(m.flown(s()), false); assert.equal(t.own(1).ack, 1);
 });
+test('no robot steers at the start for somebody who came back during the count', () => {
+  const t = testMatch(hungOutToDry, 2, { robots: 0 }), { m } = t; t.run(1); t.leave(1); t.join(1); t.until(m => m.phase.is('play'));
+  const s = m.seats.find(1)!, { yaw } = s.b; t.run(1); assert.equal(m.flown(s), false); assert.equal(s.b.yaw, yaw); t.run(3); assert.equal(m.flown(s), true);
+});
 test('a pin in the air outlives nobody who fired it', () => {
   const { t, m, put, keys } = setup(2); put(1, 0, HIGH, 480, 0); keys(1, { fire: true }); t.tick(); assert.equal(m.pinsOut.length, 1);
   t.remove(1); t.run(1); assert.equal(m.pinsOut.length, 0); t.view();

@@ -38,6 +38,8 @@ export class Controls {
     this.queue.push({ seq: seq as number, k }); this.quiet = 0;
     if (this.queue.length > LATE + MANY) this.skip();
   }
+  /** Silence counts from now, as nobody sends anything before it starts. */
+  listen() { this.quiet = 0; }
   /** Nobody is there: their page is still loading, or in the background, or their connection has stopped. */
   get silent() { return this.quiet > GONE; }
   /** A tick without a plane, so that nothing old is waiting when there is one. */

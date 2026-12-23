@@ -1129,9 +1129,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
       place(walls, eye, how === FACING ? FACING : THIRD, back, c);
       if (aloft) {
-        // Straight behind and above, so all of the canopy is in sight.
+        // Straight behind and above, so all of the canopy is in sight. Down the gun or through the binoculars it comes in to your own eye, as it does on foot.
+        const away = aloft * (1 - zoom);
         const s = Math.sin(eye.yaw), q = Math.cos(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch), y = eye.y + swung.up, h = cast(w, eye.x, y, eye.z, s * cp, -sp, q * cp, swung.back + 0.4), far = h ? Math.max(0, h.dist - 0.4) : swung.back;
-        c.x = mix(c.x, eye.x + s * cp * far, aloft); c.y = mix(c.y, y - sp * far, aloft); c.z = mix(c.z, eye.z + q * cp * far, aloft); back = mix(back, far, aloft);
+        c.x = mix(c.x, eye.x + s * cp * far, away); c.y = mix(c.y, y - sp * far, away); c.z = mix(c.z, eye.z + q * cp * far, away); back = mix(back, far, away);
         if (flown) { c.yaw = eye.yaw; c.pitch = eye.pitch; }
       }
       body(myId).shown = outside();
@@ -1153,7 +1154,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     } else watch(now, dt);
     // Firing jolts the view, harder the heavier the gun; mostly up, as the barrel climbs. Down a scope it is magnified, so it is cut back, though not all the way.
     const j = m && !spectating ? shake / Math.sqrt(near) : 0;
-    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch + j * (0.7 + 0.3 * Math.sin(now * 97)), c.yaw + j * 0.6 * Math.sin(now * 83 + 1), j * 0.8 * Math.sin(now * 71 + 2) - (flown && m && !spectating && !still() ? flown.roll * mix(0.85, 0.4, aloft) : soul && !still() ? soul.roll : 0));
+    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch + j * (0.7 + 0.3 * Math.sin(now * 97)), c.yaw + j * 0.6 * Math.sin(now * 83 + 1), j * 0.8 * Math.sin(now * 71 + 2) - (flown && m && !spectating && !still() ? flown.roll * mix(0.85, 0.4, aloft * (1 - zoom)) : soul && !still() ? soul.roll : 0));
   }
   /** Once you have fallen, behind whoever splatted you, or over where they fell. False if it isn't time yet, or there is nobody to watch. */
   function chase(now: number, dt: number) {
@@ -1480,13 +1481,15 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     t.light = AIR;
   }
-  const scoped = () => ahead.me?.gun === G.SNIPER && input.item === G.SNIPER && zoom > 0.6;
+  /** Zoomed in, with the camera at your own eye: a scope is never drawn over yourself seen from outside. */
+  const eyeing = () => zoom > 0.6 && !outside();
+  const scoped = () => ahead.me?.gun === G.SNIPER && input.item === G.SNIPER && eyeing();
   /** Looking through the Rifle's scope, which is wider and doesn't see in the dark. */
-  const rifleScoped = () => ahead.me?.gun === G.RIFLE && input.item === G.RIFLE && zoom > 0.6;
+  const rifleScoped = () => ahead.me?.gun === G.RIFLE && input.item === G.RIFLE && eyeing();
   /** Looking through either scope, so the gun and hands are out of the way. */
   const throughScope = () => scoped() || rifleScoped();
   /** Looking through the binoculars. */
-  const peers = () => !!ahead.me && !spectating && input.item === G.THERMAL && zoom > 0.6;
+  const peers = () => !!ahead.me && !spectating && input.item === G.THERMAL && eyeing();
   /** Your lights that are on. */
   const myShine = () => ahead.me && !spectating ? shineOf(input.lamps | (input.zoom ? K.ZOOM : 0) | K.holding(input.item)) : 0;
   const litUp = () => !!myShine();

@@ -114,6 +114,8 @@ if (mark.a > .5) {
 }
 k = mix(k, vec3(.6, .4, .24), smoothstep(.76, .84, mark.r + fine * .16) * .8);
 k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));
+// Slopes that face away from the sun go to deep plum, rock most of all.
+float turned = smoothstep(.3, -.2, dot(normalize(vUp), toSun)); k *= mix(vec3(1.), mix(vec3(.86, .85, .92), vec3(.7, .64, .78), smoothstep(.76, .67, ny)), turned);
 diffuseColor.rgb = k * (1. + q * .35 + fine * .3);
 // Water coming down, in long strands that fall faster the steeper it is, and part around the rock.
 if (mark.g > .02) {
@@ -211,11 +213,11 @@ void main() {
   float d = distance(w, cameraPosition); vec2 u = w.xz / ${L.SIZE.toFixed(1)} + .5; vec2 e = abs(u - .5);
   float h = max(e.x, e.y) > .495 ? ${L.DEEP.toFixed(1)} : texture2D(hm, u).r, k = 1. / (1. + d * .004);
   vec2 q = w.xz * .02 + time * vec2(.004, .006); float s = .0125, a = lumps(q), bx = lumps(q + vec2(s, 0.)), bz = lumps(q + vec2(0., s));
-  vec3 n = normalize(vec3((a - bx) * 2.4 * k, 1., (a - bz) * 2.4 * k)), v = normalize(cameraPosition - w); float fr = .1 + .73 * pow(1. - max(dot(n, v), 0.), 5.);
-  float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
-  float f = smoothstep(-3.2, -.3, h + (lumps(w.xz * .015 + time * .006) - .5) * 5. + sin(time * .8) * .25); c = mix(c, foam, f * .75);
-  vec3 r = reflect(-v, n); r.y = abs(r.y) + .16; c = mix(toned(c), heaven(r), fr); c = mix(c, toned(haze), min(1., aerial(d) + valleyMist(w, d)));
-  c = mix(c, toned(mix(rose, top, .38)), .24 + smoothstep(300., 1500., d) * .56); gl_FragColor = vec4(mix(c, heaven(vec3(-v.x, 0., -v.z)), max(smoothstep(.1, .012, v.y) * smoothstep(400., 1500., d), smoothstep(2000., 4300., d))), .95);
+  vec3 n = normalize(vec3((a - bx) * 2.4 * k, 1., (a - bz) * 2.4 * k)), v = normalize(cameraPosition - w); float fr = .04 + .79 * pow(1. - max(dot(n, v), 0.), 5.);
+  float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl) * (1. + (a - .47) * .7 * smoothstep(600., 100., d)); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
+  float f = smoothstep(-3.2, -.3, h + (lumps(w.xz * .015 + time * .006) - .5) * 5. + sin(time * .8) * .25);
+  vec3 r = reflect(-v, n); r.y = abs(r.y) + .16; c = mix(toned(c), heaven(r), fr); c = mix(c, toned(mix(rose, top, .38)), .13 + smoothstep(300., 1500., d) * .67);
+  c = mix(c, toned(foam), f * .8); c = mix(c, toned(haze), min(1., aerial(d) + valleyMist(w, d))); gl_FragColor = vec4(mix(c, heaven(vec3(-v.x, 0., -v.z)), max(smoothstep(.1, .012, v.y) * smoothstep(400., 1500., d), smoothstep(2000., 4300., d))), .95);
 }` }));
     water.rotation.x = -Math.PI / 2; scene.add(water); trash.push(water.geometry, water.material as Material);
   }

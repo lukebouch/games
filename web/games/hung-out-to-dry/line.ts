@@ -1,13 +1,15 @@
 // The clothesline behind each plane, which goes wherever the plane went, and laundry falling. The server and browsers work both out the same way.
-import { FALL, PIN_CONE, PIN_SPEED, type Loose, type Vec } from './rules.ts';
+import { CUT, FALL, FULL, PIN_CONE, PIN_SPEED, type Loose, type Vec } from './rules.ts';
 import { surface } from './land.ts';
-import type { Body } from './physics.ts';
+import { SPAN, lean, type Body } from './physics.ts';
 
-/** Where the first piece hangs behind the plane's middle, how far apart they are, and how often the way is noted down. */
-export const LEAD = 6, GAP = 2.7, STEP = 1.1;
+/** Where the first piece hangs behind the plane's middle, and how far apart they are. */
+const LEAD = 6;
+export const GAP = 2.7;
+/** How often the way is noted down, and how many places on it are kept, which is enough for a full line. */
+const STEP = 1.1, KEPT = Math.ceil((LEAD + GAP * FULL) / STEP) + 6;
 /** How far the line has sagged below the way it came, and blown out to the right of it, which is where its owner can see it without it being in the way. */
-export const SAG = 1.7, ASIDE = 8;
-export const sag = (s: number) => SAG * (1 - Math.exp(-s / 10)), aside = (s: number) => ASIDE * (1 - Math.exp(-s / 9));
+const sag = (s: number) => 1.7 * (1 - Math.exp(-s / 10)), aside = (s: number) => 8 * (1 - Math.exp(-s / 9));
 /** Half of the length of the way that each piece hangs from the middle of. */
 const SOFT = 3.5;
 const PLACES = 128, way = new Float64Array(PLACES * 7), A = new Float64Array(3), B = new Float64Array(3), C = new Float64Array(3), D = new Float64Array(3), E = new Float64Array(3);
@@ -19,12 +21,12 @@ export class Trail {
   /** Newest first. */
   pts: { x: number; y: number; z: number }[] = [];
   reset() { this.pts = []; }
-  push(x: number, y: number, z: number, most: number) {
+  push(x: number, y: number, z: number) {
     const last = this.pts[0], d = last ? far(x - last.x, y - last.y, z - last.z) : Infinity;
     if (d > 40) this.reset();
     if (d < STEP) return;
     // The oldest is written over, as this goes on in every frame.
-    const p = this.pts.length >= Math.ceil(most / STEP) + 6 ? this.pts.pop()! : { x, y, z };
+    const p = this.pts.length >= KEPT ? this.pts.pop()! : { x, y, z };
     p.x = x; p.y = y; p.z = z;
     this.pts.unshift(p);
   }
@@ -63,15 +65,25 @@ function sum(i: number, m: number, s: number, to: Float64Array) {
   const a = i * 7, d = s - way[a], l = i < m ? way[a + 7] - way[a] : 1;
   for (let j = 0; j < 3; j++) to[j] = way[a + 4 + j] + way[a + 1 + j] * d + (i < m ? (way[a + 8 + j] - way[a + 1 + j]) * d * d / (2 * l) : 0);
 }
-/** How near two lengths come to each other, squared, and how far along the second that is. */
-export function nearest(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, dx: number, dy: number, dz: number) {
+/** How near two lengths come to each other, squared. */
+function nearest(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, dx: number, dy: number, dz: number) {
   const ux = bx - ax, uy = by - ay, uz = bz - az, vx = dx - cx, vy = dy - cy, vz = dz - cz, rx = ax - cx, ry = ay - cy, rz = az - cz;
   const a = ux * ux + uy * uy + uz * uz, e = vx * vx + vy * vy + vz * vz, f = vx * rx + vy * ry + vz * rz, c = ux * rx + uy * ry + uz * rz, b = ux * vx + uy * vy + uz * vz, den = a * e - b * b;
   const lim = (t: number) => Math.max(0, Math.min(1, t));
   let s = den > 1e-9 ? lim((b * f - c * e) / den) : 0, t = e > 1e-9 ? (b * s + f) / e : 0;
   if (t < 0) { t = 0; s = a > 1e-9 ? lim(-c / a) : 0; } else if (t > 1) { t = 1; s = a > 1e-9 ? lim((b - c) / a) : 0; }
   const x = rx + ux * s - vx * t, y = ry + uy * s - vy * t, z = rz + uz * s - vz * t;
-  return { d2: x * x + y * y + z * z, t };
+  return x * x + y * y + z * z;
+}
+/** The first piece of the `n` on a line that comes this `near` to the way from one place to another, or -1. */
+export function struck(l: readonly number[], n: number, near: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+  for (let i = 0, m = Math.min(n, l.length / 3 - 1); i < m; i++) { const j = i * 3; if (nearest(ax, ay, az, bx, by, bz, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]) < near * near) return i; }
+  return -1;
+}
+/** The first piece of it that someone's wings go through, or -1. */
+export function clipped(l: readonly number[], n: number, b: Body) {
+  const a = lean(b), h = SPAN / 2, x = Math.cos(b.yaw) * Math.cos(a) * h, y = Math.sin(a) * h, z = -Math.sin(b.yaw) * Math.cos(a) * h;
+  return struck(l, n, CUT, b.x - x, b.y - y, b.z - z, b.x + x, b.y + y, b.z + z);
 }
 /** How a clothespin fired from `b` flies. There is a little help: it goes for the nearest of these lines that it is nearly pointed at. */
 export function aim(b: Pick<Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>, lines: { hang: number[]; yaw: number; v: number }[]): Vec {

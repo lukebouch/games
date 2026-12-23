@@ -72,12 +72,12 @@ test('someone else and all of their line go by without a jolt, however unevenly 
     const d = sky.all.get(2)!; j.add('plane', d.x, d.y, d.z);
     for (let i = 0; i < 12; i++) j.add(`piece ${i}`, d.hang[3 + i * 3], d.hang[4 + i * 3], d.hang[5 + i * 3]);
     t0.input(2, { seq: ++keys, ...P.IDLE, x: Math.sin(now * 1.7) > 0 ? 1 : -1 });
-  }, 2, t => { t0 = t; const s = t.m.seats.find(2)!; s.kinds = Array(12).fill(0); for (let z = 580; z >= 480; z--) s.trail.push(s.b.x, s.b.y, z, 90); });
+  }, 2, t => { t0 = t; const s = t.m.seats.find(2)!; s.kinds = Array(12).fill(0); for (let z = 580; z >= 480; z--) s.trail.push(s.b.x, s.b.y, z); });
   assert.ok(j.worst < 0.07, `${j.worst} m`);
 });
 test('a line follows its plane through a barrel roll without shaking', () => {
   const b = P.newBody(0, 200, 0, 0), t = new Trail(), j = jolts(); b.n = 20;
-  for (let i = 0; i < 300; i++) { P.step(b, { ...P.IDLE, x: 0.6, roll: i === 120 }, TICK); t.push(b.x, b.y, b.z, 90); const h = t.hang(b.x, b.y, b.z, 20, []); if (i > 110) for (let k = 0; k < 20; k++) j.add(`${k}`, h[3 + k * 3], h[4 + k * 3], h[5 + k * 3]); }
+  for (let i = 0; i < 300; i++) { P.step(b, { ...P.IDLE, x: 0.6, roll: i === 120 }, TICK); t.push(b.x, b.y, b.z); const h = t.hang(b.x, b.y, b.z, 20, []); if (i > 110) for (let k = 0; k < 20; k++) j.add(`${k}`, h[3 + k * 3], h[4 + k * 3], h[5 + k * 3]); }
   assert.ok(j.worst < 0.12, `${j.worst} m`);
 });
 test('what others do to each other is seen once they are seen to be there, and what falls starts from where it hung', () => {

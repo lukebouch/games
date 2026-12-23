@@ -19,7 +19,7 @@ function setup(n: number, settings: Partial<G.Settings> = {}) {
       m.tally.hung -= s.kinds.length;
       s.b = P.newBody(x, y, z, yaw); s.kinds = Array.from({ length: n }, (_, i) => i % L.KINDS); s.b.n = n; s.trail.reset();
       m.tally.hung += n;
-      for (let d = 90; d >= 0; d--) s.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d, 80);
+      for (let d = 90; d >= 0; d--) s.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d);
       s.trail.hang(x, y, z, n, s.hang);
     },
     keys(id: number, k: Partial<P.Control>) { t.input(id, { seq: ++seq, ...P.IDLE, ...k }); },

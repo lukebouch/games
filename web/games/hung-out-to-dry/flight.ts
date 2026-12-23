@@ -12,7 +12,7 @@ import { Ears } from './ears.ts';
 import { Engine } from './engine.ts';
 import { panels } from './hud.ts';
 import { build, type Built } from './island.ts';
-import { GAP, LEAD, aim } from './line.ts';
+import { aim } from './line.ts';
 import { Moments } from './moments.ts';
 import { HOLD, Parade } from './parade.ts';
 import { World } from './scene.ts';
@@ -199,11 +199,11 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       d.f = 0;
       if (!lap.on) { if (b && !P.step(b, P.IDLE, Math.min(dt, 0.05))) Object.assign(d, { x: b.x, y: b.y, z: b.z, yaw: b.yaw, pitch: b.pitch, w: b.w, roll: b.roll }); d.on &&= !!b; }
       else {
-        if (start) { d.trail.reset(); for (let k = 100; k > 0; k--) { const q = lap.parade.at(p.id, t - k / 30); d.trail.push(q.x, q.y, q.z, LEAD + GAP * G.FULL); } d.life = -2; }
+        if (start) { d.trail.reset(); for (let k = 100; k > 0; k--) { const q = lap.parade.at(p.id, t - k / 30); d.trail.push(q.x, q.y, q.z); } d.life = -2; }
         Object.assign(d, lap.parade.at(p.id, t), { roll: 0, v: P.CRUISE, on: true });
       }
       if (!d.on) continue;
-      d.trail.push(d.x, d.y, d.z, LEAD + GAP * G.FULL);
+      d.trail.push(d.x, d.y, d.z);
       d.trail.hang(d.x, d.y, d.z, (lap.on ? lap.parade.line(p.id) : p.kinds).length, d.hang);
     }
     if (lap.on && !still() && Math.random() < dt * 9) { const p = lap.parade.at(lap.parade.lead, t + 1.4); moments.afloat(p.x, p.y, p.z, 26); }

@@ -2,7 +2,7 @@
 import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
-import { GAP, LEAD, Trail, falling, nearest } from './line.ts';
+import { Trail, clipped, falling } from './line.ts';
 import { Sketch, type Eye } from './sketch.ts';
 import { plural } from '../../kit/format.ts';
 import { forDevice } from '../../kit/input/device.ts';
@@ -31,10 +31,10 @@ type Actor = { b: P.Body; kinds: number[]; trail: Trail; hang: number[]; color: 
 /** Someone already flying, so that their line is out behind them. */
 function actor(x: number, y: number, z: number, yaw: number, color: number, n = 0): Actor {
   const a: Actor = { b: P.newBody(x, y, z, yaw), kinds: Array.from({ length: n }, (_, i) => i % L.KINDS), trail: new Trail(), hang: [], color };
-  for (let d = 60; d >= 0; d--) a.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d, LEAD + GAP * 20);
+  for (let d = 60; d >= 0; d--) a.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d);
   return a;
 }
-function fly(a: Actor, k: Partial<P.Control> = {}) { a.b.n = a.kinds.length; P.step(a.b, { ...P.IDLE, ...k }, SLOW / 60); a.trail.push(a.b.x, a.b.y, a.b.z, LEAD + GAP * 20); a.trail.hang(a.b.x, a.b.y, a.b.z, a.kinds.length, a.hang); }
+function fly(a: Actor, k: Partial<P.Control> = {}) { a.b.n = a.kinds.length; P.step(a.b, { ...P.IDLE, ...k }, SLOW / 60); a.trail.push(a.b.x, a.b.y, a.b.z); a.trail.hang(a.b.x, a.b.y, a.b.z, a.kinds.length, a.hang); }
 const still = (a: Actor): Actor => ({ ...a, b: { ...a.b }, kinds: [...a.kinds], hang: [...a.hang] });
 const draw = (s: Sketch, a: Actor, t: number) => { s.line(a.b, a.hang, a.kinds, a.color, t); s.plane(a.b, a.color, a.team === undefined ? undefined : G.TEAM_COLORS[a.team]); };
 const foot = (k: Kit, s: string) => k.tag(s, 80, 84, { size: 3.8 });
@@ -42,12 +42,6 @@ const foot = (k: Kit, s: string) => k.tag(s, 80, 84, { size: 3.8 });
 const done = (k: Kit, s: string, y = 13) => k.tag(s, 80, y, { size: 5, color: '#ffe27a' });
 /** What falls off a line from piece `i`. */
 const spill = (a: Actor, i: number, t: number, id = 0): G.Loose[] => a.kinds.splice(i).map((kind, j) => ({ id: id + j + 1, kind, x: a.hang[3 + (i + j) * 3], y: a.hang[4 + (i + j) * 3], z: a.hang[5 + (i + j) * 3], vx: (j % 3 - 1) * 3, vz: (j % 2) * 3, t: t * SLOW }));
-/** Where a wing first meets a line, as in a match. */
-function meets(a: P.Body, o: Actor) {
-  const l = P.lean(a), h = P.SPAN / 2, x = Math.cos(a.yaw) * Math.cos(l) * h, y = Math.sin(l) * h, z = -Math.sin(a.yaw) * Math.cos(l) * h;
-  for (let i = 0; i < o.kinds.length; i++) { const j = i * 3, q = o.hang; if (nearest(a.x - x, a.y - y, a.z - z, a.x + x, a.y + y, a.z + z, q[j], q[j + 1], q[j + 2], q[j + 3], q[j + 4], q[j + 5]).d2 < G.CUT * G.CUT) return i; }
-  return -1;
-}
 const drop = (s: Sketch, l: G.Loose, t: number) => { const p = falling(l, t * SLOW); s.wash(l.kind, p.x, p.y, p.z, 0, 1.9, Math.sin(t * 4 + l.id) * 0.4); };
 
 const LINE = L.strung()[10];
@@ -63,7 +57,7 @@ const fill: Picture = { view: VIEW, loop: 3.4, still: 1.5, draw(k, t) {
 const cutting = film(3.2, () => {
   const you = actor(0, 58.5, 401, -1.4, 1, 8), me = actor(10, 57.6, 419.5, 0.5, 0), loose: G.Loose[] = [];
   let at = -1;
-  return t => { fly(you); fly(me, { y: at < 0 ? 0 : 0.5 }); const i = at < 0 ? meets(me.b, you) : -1; if (i >= 0) { at = t; loose.push(...spill(you, i, t)); } return { you: still(you), me: still(me), loose: [...loose], at }; };
+  return t => { fly(you); fly(me, { y: at < 0 ? 0 : 0.5 }); const i = at < 0 ? clipped(you.hang, you.kinds.length, me.b) : -1; if (i >= 0) { at = t; loose.push(...spill(you, i, t)); } return { you: still(you), me: still(me), loose: [...loose], at }; };
 });
 const cut: Picture = { view: VIEW, loop: 3.2, still: 1.5, draw(k, t) {
   const s = close(k), f = cutting(t);

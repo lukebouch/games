@@ -1,7 +1,7 @@
 import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
-import { GAP, LEAD, Trail, aim, falling, lengthOf, nearest } from './line.ts';
+import { Trail, aim, clipped, falling, lengthOf, struck } from './line.ts';
 import { Controls } from './controls.ts';
 import { newBrain, think, type Brain, type Look } from './robot.ts';
 import { read } from './input.ts';
@@ -204,7 +204,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   private hangUp(s: Seat) {
     s.hang = s.past[this.ticks % BACK] ??= [];
     if (s.out) { s.hang.length = 0; return; }
-    s.trail.push(s.b.x, s.b.y, s.b.z, LEAD + GAP * G.FULL);
+    s.trail.push(s.b.x, s.b.y, s.b.z);
     s.trail.hang(s.b.x, s.b.y, s.b.z, s.kinds.length, s.hang);
   }
   /** Everything from piece `i` of their line falls. */
@@ -228,15 +228,11 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   /** Their wings, against everyone's lines. */
   private cutters(s: Seat) {
-    const { b } = s, a = P.lean(b), c = Math.cos(b.yaw), q = Math.sin(b.yaw), h = P.SPAN / 2, ca = Math.cos(a), sa = Math.sin(a);
-    const wx = c * ca * h, wy = sa * h, wz = -q * ca * h;
+    const { b } = s;
     for (const o of this.seats.list) {
       if (!this.open(o, s) || Math.hypot(o.b.x - b.x, o.b.y - b.y, o.b.z - b.z) > lengthOf(o.kinds.length) + 45) continue;
-      const l = this.line(o, s.late), m = Math.min(o.kinds.length, l.length / 3 - 1);
-      for (let i = 0; i < m; i++) {
-        const j = i * 3, n = nearest(b.x - wx, b.y - wy, b.z - wz, b.x + wx, b.y + wy, b.z + wz, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]);
-        if (n.d2 < G.CUT * G.CUT) { this.cut(o, s, i, [round(l[j + 3], 10), round(l[j + 4], 10), round(l[j + 5], 10)], false); break; }
-      }
+      const l = this.line(o, s.late), i = clipped(l, o.kinds.length, b);
+      if (i >= 0) this.cut(o, s, i, l.slice(3 + i * 3, 6 + i * 3).map(n => round(n, 10)) as G.Vec, false);
     }
   }
   private collect(s: Seat) {
@@ -273,10 +269,8 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (!by || p.t > G.PIN_LIFE || p.y < L.surface(p.x, p.z)) return false;
       for (const o of this.seats.list) {
         if (!this.open(o, by) || P.dodging(o.b) || Math.hypot(o.b.x - x, o.b.y - y, o.b.z - z) > lengthOf(o.kinds.length) + 25) continue;
-        for (let i = 0, l = this.line(o, p.late), m = Math.min(o.kinds.length, l.length / 3 - 1); i < m; i++) {
-          const j = i * 3;
-          if (nearest(x, y, z, p.x, p.y, p.z, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]).d2 < G.PIN_REACH ** 2) { this.cut(o, by, i, this.at(p), true); return false; }
-        }
+        const i = struck(this.line(o, p.late), o.kinds.length, G.PIN_REACH, x, y, z, p.x, p.y, p.z);
+        if (i >= 0) { this.cut(o, by, i, this.at(p), true); return false; }
       }
       return true;
     });

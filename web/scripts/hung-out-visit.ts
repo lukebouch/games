@@ -60,7 +60,7 @@ function visit(page: Page) {
   // A match that is over and gone never answers.
   const ask = (code: string) => new Promise<unknown>((done, failed) => { const id = ++asked, late = setTimeout(() => { waiting.delete(id); failed(new Error('The match didn\'t answer. Is it still going?')); }, 8000); waiting.set(id, [v => { clearTimeout(late); done(v); }, e => { clearTimeout(late); failed(e); }]); server.send({ id, code }); });
   const seat = (i: number) => (i ? `m.seats.list.filter(q => q.id < 0)[${i - 1}]` : 's');
-  const place = (who: string, x: number, y: number, z: number, yaw: number) => ask(`const q = ${who}, n = q.kinds.length; q.out = 0; q.b = P.newBody(${x}, ${y}, ${z}, ${yaw}); q.b.n = n; q.life++; q.trail.reset(); for (let d = 90; d >= 0; d--) q.trail.push(${x} + Math.sin(${yaw}) * d, ${y}, ${z} + Math.cos(${yaw}) * d, 200); q.trail.hang(q.b.x, q.b.y, q.b.z, n, q.hang); m.fresh = true;`);
+  const place = (who: string, x: number, y: number, z: number, yaw: number) => ask(`const q = ${who}, n = q.kinds.length; q.out = 0; q.b = P.newBody(${x}, ${y}, ${z}, ${yaw}); q.b.n = n; q.life++; q.trail.reset(); for (let d = 90; d >= 0; d--) q.trail.push(${x} + Math.sin(${yaw}) * d, ${y}, ${z} + Math.cos(${yaw}) * d); q.trail.hang(q.b.x, q.b.y, q.b.z, n, q.hang); m.fresh = true;`);
   return {
     page, wait, server: ask,
     put: (x: number, y: number, z: number, yaw = 0) => place('s', x, y, z, yaw),

@@ -4,7 +4,7 @@ import * as L from './land.ts';
 import * as P from './physics.ts';
 import type { Drawn } from './drawn.ts';
 import { Ease } from './ease.ts';
-import { GAP, LEAD, Trail, falling } from './line.ts';
+import { Trail, falling } from './line.ts';
 import { Ahead } from './predict.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { clamp, turn } from '../../kit/math.ts';
@@ -265,7 +265,7 @@ export class Aloft {
       // The line follows on behind, so nothing on its way may be in front, as it is after being put back a little.
       const { pts } = d.trail, fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
       while (pts.length && (pts[0].x - d.x) * fx + (pts[0].z - d.z) * fz > 0 && Math.hypot(pts[0].x - d.x, pts[0].z - d.z) < 40) pts.shift();
-      d.trail.push(d.x, d.y, d.z, LEAD + GAP * G.FULL);
+      d.trail.push(d.x, d.y, d.z);
     }
   }
   /** Back on a new connection to the same match. */

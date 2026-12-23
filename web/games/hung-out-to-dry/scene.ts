@@ -50,7 +50,7 @@ export class World {
     this.scene.fog = new Fog(C.LIGHT.haze, ...C.FOG);
     this.heavens = new Heavens(this.gl, this.scene, strong);
 
-    this.planes = new Hangar(this.scene, this.craftMat, this.time); this.washing = new Washing(this.scene, this.craftMat, this.time); this.puffs = new Puffs(this.scene); this.hoops = new Hoops(this.scene, this.craftMat);
+    this.planes = new Hangar(this.scene, this.time); this.washing = new Washing(this.scene, this.craftMat); this.puffs = new Puffs(this.scene); this.hoops = new Hoops(this.scene, this.craftMat);
   }
   private sunlight() { this.sun.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true; }
   setLand(b: Built) {
@@ -58,7 +58,7 @@ export class World {
     this.sunlight();
   }
   /** Before a frame's planes and washing are put in. */
-  begin() { this.planes.begin(); this.washing.begin(); }
+  begin() { this.planes.begin(); this.washing.begin(this.cam.position); }
 
   render(dt: number, width: number, height: number) {
     if (this.display.lost || !width || !height || !this.island) return;

@@ -1,39 +1,122 @@
 // The planes, and the bubble round each that can't be cut yet.
-import { DoubleSide, Group, Mesh, ShaderMaterial, SphereGeometry, type BufferGeometry, type Material, type Scene } from 'three';
+// The controls, the pilot and the scarf move where they are drawn. What each is doing is worked out here from how the plane flies, so it looks the same for everybody's.
+import { DoubleSide, Group, Mesh, ShaderMaterial, SphereGeometry, Vector4, type BufferGeometry, type Material, type Scene, type Texture } from 'three';
 import { disc, plane } from './craft.ts';
+import type { Drawn } from './drawn.ts';
+import { livery } from './livery.ts';
+import { paintOf } from './look.ts';
+import { painted, weather } from './paint.ts';
+import * as P from './physics.ts';
 import { TEAM_COLORS } from './rules.ts';
+import { still } from '../../kit/canvas/motion.ts';
+import { clamp, lerp } from '../../kit/math.ts';
 
-type Craft = { root: Group; body: Mesh; prop: Mesh; color: number };
+/** `stick` is the ailerons, elevator, rudder and how far the wings bend. `pilot` is how they lean, turn their head and nod. `wind` is how far the scarf is into a flap, how hard, and which way it is thrown. */
+const HEAD = `attribute vec4 joint; uniform vec4 stick, pilot, wind;
+mat3 rx(float a) { float s = sin(a), c = cos(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
+mat3 ry(float a) { float s = sin(a), c = cos(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
+mat3 rz(float a) { float s = sin(a), c = cos(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
+// Where the middle of a scarf's end is, by how far along. It streams back, and each flap runs down it and grows.
+vec3 streams(float s, float end, float len) {
+  float a = wind.x - s * 6.2 + end * 1.9, b = wind.x * 1.31 - s * 9.5 + end * 4.1, free = s * s * (1.6 - .6 * s);
+  return vec3((sin(a) * .2 + sin(b) * .08) * wind.y * s + wind.z * free + (end - .5) * .22 * s, (cos(a * .83 + 1.) * .13 + sin(b * 1.2) * .06) * wind.y * s - wind.w * free + .1 * s, s * len * (1. - .1 * wind.y * s));
+}`;
+const POSE = `
+int part = int(joint.w + .001); mat3 turned = mat3(1.), sat = ry(pilot.y * .2) * rz(pilot.x); vec3 about = joint.xyz; const vec3 HIP = vec3(0., .36, .5);
+if (part == 1) turned = rx(stick.x); else if (part == 2) turned = rx(-stick.x); else if (part == 3) turned = rx(stick.y); else if (part == 4) turned = ry(stick.z);
+else if (part == 5) turned = sat; else if (part == 6) turned = sat * ry(pilot.y * .8) * rx(pilot.z);
+vec3 cloth = vec3(0.);
+if (part == 7) {
+  float s = (joint.w - 7.) / .98, twist = sin(wind.x * .6 - s * 4.5 + joint.x * 2.) * .9 * s + .5; vec3 a = streams(s, joint.x, joint.z), d = normalize(streams(s + .04, joint.x, joint.z) - a), edge = normalize(cross(d, vec3(sin(twist), cos(twist), 0.)));
+  cloth = a + edge * joint.y * (.07 + .035 * s); objectNormal = normalize(cross(edge, d));
+} else objectNormal = turned * objectNormal;`;
+const PUT = `
+if (part == 7) transformed = HIP + sat * (transformed - HIP) + cloth;
+else if (part == 6) transformed = HIP + sat * (about - HIP) + turned * (transformed - about);
+else if (part > 0) transformed = about + turned * (transformed - about);
+transformed.y += stick.w * transformed.x * transformed.x * .0494;`;
+type Pose = { stick: Vector4; pilot: Vector4; wind: Vector4 };
+type Craft = { root: Group; body: Mesh; prop: Mesh; mat: Material; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number };
 export class Hangar {
-  private crafts = new Map<number, Craft>(); private bodies = new Map<number, BufferGeometry>();
-  private discGeo = disc(); private propMat: ShaderMaterial; private scene: Scene; private mat: Material;
+  private crafts = new Map<number, Craft>(); private bodies = new Map<number, BufferGeometry>(); private paints = new Map<number, Texture>();
+  private discGeo = disc(); private propMat: ShaderMaterial; private scene: Scene; private stamp = 0;
   /** Only ever a pattern for the ones that are shown. */
   readonly shield: Mesh; private shields: Mesh[] = [];
   private trash: { dispose(): void }[] = [];
-  /** `mat` is what they are painted with. */
-  constructor(scene: Scene, mat: Material, time: { value: number }) {
-    this.scene = scene; this.mat = mat;
+  constructor(scene: Scene, time: { value: number }) {
+    this.scene = scene;
     const flap = { time };
-    this.propMat = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: flap, vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 p; uniform float time; void main() { float r = length(p); if (r > 1.) discard; float a = atan(p.y, p.x) + time * 23.; gl_FragColor = vec4(.93, .87, .8, .12 + .34 * smoothstep(.82, 1., abs(cos(a))) + .25 * smoothstep(.93, .98, r)); }' });
+    // Two blades, seen as a smear of each, their tips as a ring, and the sun in them where it would be.
+    this.propMat = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { time, toSun: weather.toSun }, vertexShader: 'varying vec2 p, sun; uniform vec3 toSun; void main() { p = position.xy; sun = (vec4(toSun, 0.) * modelMatrix).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 p, sun; uniform float time;
+void main() {
+  float r = length(p), f = fwidth(r); if (r > 1.) discard;
+  float a = atan(p.y, p.x), blade = pow(abs(cos(a + time * 21.)), 7.) * .34 + pow(abs(cos(a - time * 9. + 1.)), 16.) * .12, tip = smoothstep(.86, .9, r) * (1. - smoothstep(1. - f * 1.5, 1., r));
+  float glint = pow(abs(dot(p / max(r, .01), normalize(sun))), 26.) * smoothstep(.12, .5, r) * (1. - smoothstep(.8, .96, r));
+  vec3 c = mix(vec3(.55, .36, .26), vec3(1., .86, .5), tip * .85); c = mix(c, vec3(1., .97, .86), glint);
+  gl_FragColor = vec4(c, smoothstep(.1, .25, r) * (.09 + blade * (.55 + .45 * r)) + tip * .34 + glint * .5);
+}` });
     this.shield = new Mesh(new SphereGeometry(4.9, 24, 14), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: flap, vertexShader: 'varying vec3 n, v; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, v; uniform float time; void main() { float f = 1. - abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(1., .92, .72, (.02 + .5 * pow(f, 3.5)) * (.75 + .25 * sin(time * 9.))); }' }));
     this.trash.push(this.propMat, this.shield.geometry, this.shield.material as Material, this.discGeo);
   }
-  begin() { for (const c of this.crafts.values()) c.root.visible = false; for (const s of this.shields) s.visible = false; }
-  put(id: number, color: number, team: number, x: number, y: number, z: number, yaw: number, pitch: number, lean: number, safe: boolean) {
+  begin() { this.stamp++; for (const c of this.crafts.values()) c.root.visible = false; for (const s of this.shields) s.visible = false; }
+  private make(id: number, color: number, team: number, key: number): Craft {
+    const own = team < 0 ? undefined : TEAM_COLORS[team];
+    let g = this.bodies.get(key), map = this.paints.get(key);
+    if (!g || !map) { this.bodies.set(key, g = plane(color, own ?? paintOf(color)[0])); this.paints.set(key, map = livery(color, own)); this.trash.push(g, map); }
+    const pose = { stick: new Vector4(), pilot: new Vector4(), wind: new Vector4() }, mat = painted({ craft: true, vertexColors: true, side: DoubleSide, map, head: HEAD, normal: POSE, vertex: PUT, uniforms: { stick: { value: pose.stick }, pilot: { value: pose.pilot }, wind: { value: pose.wind } } });
+    const c: Craft = { root: new Group(), body: new Mesh(g, mat), prop: new Mesh(this.discGeo, this.propMat), mat, color: key, pose, x: 0, y: 0, z: 0, yaw: 0, stamp: 0, w: 0, pitch: 0, dw: 0, dp: 0, glance: 4 + Math.random() * 6, look: 0, side: 1, t: id * 7 % 50 };
+    c.prop.scale.setScalar(1.3); c.prop.position.z = -2.62; c.root.rotation.order = 'YXZ'; c.root.add(c.body, c.prop); this.scene.add(c.root); this.crafts.set(id, c); this.trash.push(mat);
+    return c;
+  }
+  /** Puts a plane where it is, leaning, with somebody in it who has `n` pieces of laundry to be proud of. */
+  put(id: number, color: number, team: number, d: Drawn, lean: number, safe: boolean, fast: boolean, n: number, dt: number) {
     let c = this.crafts.get(id);
-    const key = color + (team + 1) * 10;
-    if (!c || c.color !== key) {
-      if (c) this.scene.remove(c.root);
-      let g = this.bodies.get(key);
-      if (!g) { this.bodies.set(key, g = plane(color, team < 0 ? undefined : TEAM_COLORS[team])); this.trash.push(g); }
-      c = { root: new Group(), body: new Mesh(g, this.mat), prop: new Mesh(this.discGeo, this.propMat), color: key };
-      c.prop.scale.setScalar(1.25); c.prop.position.z = -2.5; c.root.rotation.order = 'YXZ'; c.root.add(c.body, c.prop); this.scene.add(c.root); this.crafts.set(id, c);
-    }
-    c.root.visible = true; c.root.position.set(x, y, z); c.root.rotation.set(pitch, yaw, lean);
+    const key = color + (team + 1) * 100;
+    if (!c || c.color !== key) { if (c) this.scene.remove(c.root); c = this.make(id, color, team, key); }
+    this.pose(c, id, d, fast, n, dt);
+    c.root.visible = true;
+    this.place(c, d, lean, fast);
     if (!safe) return;
     let s = this.shields.find(s => !s.visible);
     if (!s) { s = new Mesh(this.shield.geometry, this.shield.material); this.shields.push(s); this.scene.add(s); }
-    s.visible = true; s.position.set(x, y, z);
+    s.visible = true; s.position.set(d.x, d.y, d.z);
+  }
+  /** The air and the engine shake it a little, and only what is drawn: the camera and the pins know nothing of it. */
+  private place(c: Craft, d: Drawn, lean: number, fast: boolean) {
+    const k = still() ? 0 : fast ? 1 : 0.45, t = c.t;
+    c.root.position.set(d.x, d.y, d.z); c.root.rotation.set(d.pitch, d.yaw, lean);
+    c.body.position.set(Math.sin(t * 63) * 0.008 * k, Math.sin(t * 2.3) * 0.045 * k + Math.sin(t * 5.9 + 1) * 0.02 * k + Math.sin(t * 77) * 0.01 * k, 0);
+    c.body.rotation.set(Math.sin(t * 3.1) * 0.005 * k, 0, (Math.sin(t * 1.7) * 0.6 + Math.sin(t * 4.3 + 2) * 0.4) * 0.016 * k);
+    c.prop.position.y = c.body.position.y;
+  }
+  private pose(c: Craft, id: number, d: Drawn, fast: boolean, n: number, dt: number) {
+    const { stick, pilot, wind } = c.pose, calm = still(), fresh = c.stamp !== this.stamp - 1;
+    c.stamp = this.stamp; c.x = d.x; c.y = d.y; c.z = d.z; c.yaw = d.yaw;
+    if (fresh) { c.w = d.w; c.pitch = d.pitch; c.dw = c.dp = 0; }
+    c.t = (c.t + dt) % 600;
+    if (dt > 0) { const k = 1 - Math.exp(-dt * 14); c.dw += (clamp((d.w - c.w) / dt, -9, 9) - c.dw) * k; c.dp += (clamp((d.pitch - c.pitch) / dt, -3, 3) - c.dp) * k; }
+    c.w = d.w; c.pitch = d.pitch;
+    // How the stick must be held for it to fly as it does.
+    const over = P.rolling(d) ? d.side : 0, x = clamp(over * 1.2 - (d.w + c.dw / P.TURN_IN) / P.TURN, -1.2, 1.2), y = clamp((d.pitch + c.dp / P.PITCH_IN) / P.PITCH, -1, 1), k = fresh ? 1 : 1 - Math.exp(-dt * 16), turn = d.w / P.TURN;
+    stick.x += (x * 0.46 - stick.x) * k; stick.y += (-y * 0.5 - stick.y) * k; stick.z += (clamp(x, -1, 1) * 0.42 - stick.z) * k;
+    stick.w += (0.03 + 0.13 * Math.abs(turn) + clamp(c.dp * 0.09, -0.08, 0.12) + (calm ? 0 : Math.sin(c.t * 11) * (fast ? 0.012 : 0.004)) - stick.w) * (1 - Math.exp(-dt * 9));
+    // They look where they are going, over a shoulder at whoever is close behind, and now and then at their washing.
+    const s = Math.sin(d.yaw), q = Math.cos(d.yaw);
+    let near = 62, chased = 0;
+    for (const [other, o] of this.crafts) if (other !== id && o.stamp >= this.stamp - 1) {
+      const dx = o.x - d.x, dy = o.y - d.y, dz = o.z - d.z, far = Math.hypot(dx, dy, dz);
+      if (far < near && dx * s + dz * q > far * 0.6) { near = far; chased = dx * q - dz * s > 0 ? -1 : 1; }
+    }
+    c.glance -= dt;
+    if (c.glance < 0) {
+      if (c.look) { c.look = 0; c.glance = chased ? 1.1 + Math.random() * 1.2 : 5 + Math.random() * 8; }
+      else { c.side = chased || (n ? -1 : Math.random() < 0.5 ? -1 : 1); c.look = chased || n ? 1 : 0.5; c.glance = 0.8 + Math.random() * 0.7; }
+    } else if (chased && !c.look && c.glance > 2.4) c.glance = 0.15;
+    const busy = Math.abs(turn) > 0.7 || over ? 0 : c.look, to = lerp(turn * 0.75, c.side * 2.45, busy), h = fresh ? 1 : 1 - Math.exp(-dt * 8);
+    pilot.x += (turn * 0.24 - pilot.x) * (1 - Math.exp(-dt * 7)); pilot.y += (to - pilot.y) * h; pilot.z += (clamp(y * 0.3 + (fast ? -0.16 : 0), -0.4, 0.4) * (1 - busy) - pilot.z) * h;
+    // The scarf streams in the wind, and is thrown out in turns.
+    const air = clamp(d.v / P.CRUISE, 0.3, 1.7), slow = calm ? 0.3 : 1;
+    wind.x = (wind.x + dt * slow * (7 + 6.5 * air * air)) % 628.32; wind.y += ((0.55 + 0.55 * air) * (calm ? 0.45 : 1) - wind.y) * h; wind.z += (turn * -0.55 - over * 0.5 - wind.z) * (1 - Math.exp(-dt * 5)); wind.w += (clamp(0.45 - 0.3 * air + d.pitch * 0.4, -0.2, 0.5) - wind.w) * (1 - Math.exp(-dt * 4));
   }
   dispose() { for (const t of this.trash) t.dispose(); }
 }

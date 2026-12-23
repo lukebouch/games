@@ -1,15 +1,15 @@
 // The island and planes drawn flat, in the game's own shapes and colors, for the tutorial.
 import * as L from './land.ts';
 import * as P from './physics.ts';
-import { OFFSET, SHEETS } from './cloth.ts';
-import { BRIDGE, CLOTH, HOUSES, LAND, LIGHT, ROOF, ROPE, SUN, TREES, WATER, WOOD, paintOf } from './look.ts';
+import { ACROSS, DOTS, DOWN, FLOWERS, GINGHAM, HEARTS, KNIT, LAUNDRY, PLAIN, STARS, WIDE, edge, rows, wayOf } from './cloth.ts';
+import { BRIDGE, HOUSES, INK, LAND, LIGHT, ROOF, ROPE, SUN, TREES, WATER, WOOD, paintOf } from './look.ts';
 import { clamp } from '../../kit/math.ts';
 
 /** What is needed of a canvas, so that other things can stand in for one. */
 export type G = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'lineTo' | 'closePath' | 'fill' | 'stroke' | 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'lineJoin' | 'lineCap'>;
 type V = readonly [x: number, y: number, z: number];
 export type Eye = { x: number; y: number; z: number; yaw: number; pitch: number };
-export const INK = '#2b1a30', W = 160, H = 90;
+export const W = 160, H = 90;
 const LONG = 118, sun = (() => { const l = Math.hypot(...SUN); return SUN.map(n => n / l) as unknown as V; })();
 
 const hex = (s: string): V => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) as unknown as V;
@@ -101,26 +101,36 @@ export class Sketch {
     for (const [e, y] of [[s.a, s.foot[0]], [s.b, s.foot[1]]] as const) { const a = this.at(e[0], y, e[2]), b = this.at(e[0], e[1] + 1, e[2]); this.path([a, b], INK, LONG / b[2] * 0.8 + 0.5); this.path([a, b], css(lit(hex('#8a5a3c'), 0.6)), LONG / b[2] * 0.8); }
     const pts = Array.from({ length: 13 }, (_, i) => { const k = i / 6 - 1, m = (n: 0 | 1 | 2) => (s.a[n] + s.b[n]) / 2 + (s.b[n] - s.a[n]) / 2 * k; return this.at(m(0), s.a[1] - 1.4 * (1 - k * k), m(2)); });
     this.path(pts, ROPE, 0.45);
-    for (const [i, p] of s.pegs.entries()) if (left(i)) this.wash(p.kind, p.x, p.y, p.z, p.id, 2.7);
+    for (const [i, p] of s.pegs.entries()) if (left(i)) this.wash(p.kind, p.x, p.y, p.z, Math.floor(p.id / L.PEGS), 2.7);
   }
-  /** A piece of laundry, facing whoever looks. */
-  wash(kind: number, x: number, y: number, z: number, seed: number, size: number, lean = 0) {
-    const p = this.at(x, y, z), u = LONG / p[2] * size, col = hex(CLOTH[seed % CLOTH.length]), c = Math.cos(lean), s = Math.sin(lean);
-    const put = (a: number, b: number) => [p[0] + (a * c - b * s) * u, p[1] + (b * c + a * s) * u];
-    for (const pass of [0, 1]) SHEETS[kind].forEach((sheet, k) => {
-      const n = 6, side = (f: (u: number) => number, i: number) => put(f(i / n) * sheet.w, i / n * sheet.h + OFFSET[kind][k]), out: number[][] = [];
-      for (let i = 0; i <= n; i++) out.push(side(sheet.left, i));
-      for (let i = n; i >= 0; i--) out.push(side(sheet.right, i));
-      this.poly(out, css(lit(col, 0.9)), pass ? 0 : 0.7);
-      if (pass) for (let i = 0; i < 12; i++) { const a = i / 12, b = (i + 1) / 12; if (sheet.tint((sheet.left(a) + sheet.right(a)) / 2 + 0.2, (a + b) / 2) < 0.9 && kind) this.poly([put(sheet.left(a) * sheet.w, a * sheet.h + OFFSET[kind][k]), put(sheet.right(a) * sheet.w, a * sheet.h + OFFSET[kind][k]), put(sheet.right(b) * sheet.w, b * sheet.h + OFFSET[kind][k]), put(sheet.left(b) * sheet.w, b * sheet.h + OFFSET[kind][k])], css(lit(col, 0.35))); }
-    });
+  /** A piece of laundry, facing whoever looks, the `way`th of its kind. */
+  wash(kind: number, x: number, y: number, z: number, way: number, size: number, lean = 0) {
+    const p = this.at(x, y, z), u = LONG / p[2] * size, { sheets, marks, pins } = LAUNDRY[kind], [print, base, other] = wayOf(kind, way), a = css(lit(hex(base), 0.9)), b = css(lit(hex(other), 0.9)), shade = css(lit(hex(base), 0.35)), c = Math.cos(lean), s = Math.sin(lean);
+    const put = (q: readonly number[]) => [p[0] + (q[0] * c - q[1] * s) * u, p[1] + (q[1] * c + q[0] * s) * u];
+    for (const l of sheets) this.poly([...l.left, ...[...l.right].reverse()].map(put), a, 0.7);
+    for (const l of sheets) {
+      this.poly([...l.left, ...[...l.right].reverse()].map(put), a);
+      if (print === PLAIN) continue;
+      // Stripes and checks as bands from edge to edge, and everything else as spots.
+      const top = l.left[0][1], end = l.left.at(-1)![1], band = (y0: number, y1: number, fill: string) => { const cut = rows(l, 9).filter(y => y > y0 && y < y1), ys = [y0, ...cut, y1]; this.poly([...ys.map(y => [edge(l.left, y), y]), ...ys.reverse().map(y => [edge(l.right, y), y])].map(put), fill); };
+      const n = print === WIDE ? 2.1 : print === GINGHAM ? 4.6 : 5.2;
+      if (print === ACROSS || print === WIDE || print === GINGHAM) for (let i = 0; i < end * n; i++) if (i / n >= top && (i + 0.5) / n <= end) band(i / n, (i + 0.5) / n, print === GINGHAM ? b + '88' : b);
+      if (print === DOWN || print === GINGHAM) for (let x = -5; x <= 5; x++) { const at = x * 0.17, in_ = l.left.map(q => q[1]).filter(y => edge(l.left, y) <= at && edge(l.right, y) >= at + 0.07); if (in_.length > 1) this.poly([[at, in_[0]], [at + 0.07, in_[0]], [at + 0.07, in_.at(-1)!], [at, in_.at(-1)!]].map(put), print === GINGHAM ? b + '88' : b); }
+      if (print === KNIT) { band(0.26, 0.31, b); band(0.4, 0.5, b); band(0.6, 0.65, b); }
+      if (print === DOTS || print === HEARTS || print === STARS || print === FLOWERS) for (let j = 0; j * 0.28 + 0.2 < end; j++) for (let i = -4; i <= 4; i++) {
+        const x = i * 0.28 + (j % 2) * 0.14, y = j * 0.28 + 0.2;
+        if (y > top + 0.05 && x - 0.08 > edge(l.left, y) && x + 0.08 < edge(l.right, y)) this.poly((print === HEARTS ? [[0, 0.09], [-0.09, -0.02], [-0.05, -0.08], [0, -0.04], [0.05, -0.08], [0.09, -0.02]] : [[0, -0.07], [0.06, -0.03], [0.06, 0.04], [0, 0.07], [-0.06, 0.04], [-0.06, -0.03]]).map(([dx, dy]) => put([x + dx, y + dy])), b);
+      }
+    }
+    for (const m of marks) if (m.how === 'trim') { if (m.wide) this.path(m.pts.map(put), b, m.wide * u); else this.poly(m.pts.map(put), b); } else if (m.how === 'seam' && u * m.wide! > 0.08) this.path(m.pts.map(put), shade, m.wide! * u);
+    for (const x of [-pins, pins]) this.path([[x, -0.12], [x, 0.12]].map(put), '#d9a45c', 0.07 * u);
   }
   /** What someone trails, as `Trail.hang` gives it. */
   line(b: { x: number; y: number; z: number; yaw: number; pitch: number }, hang: readonly number[], kinds: readonly number[], color: number, t = 0, size = 1.5) {
     const tail = this.at(b.x + Math.sin(b.yaw) * 3.5, b.y - Math.sin(b.pitch) * 3.5, b.z + Math.cos(b.yaw) * 3.5), pts = [tail, ...kinds.map((_, i) => this.at(hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3]))];
     if (!kinds.length) return;
     this.path(pts, INK, 0.8); this.path(pts, ROPE, 0.4);
-    kinds.forEach((k, i) => this.wash(k, hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3], i * 2 + k + color, size, Math.sin(t * 5 - i) * 0.12));
+    kinds.forEach((k, i) => this.wash(k, hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3], kinds.indexOf(k) === i ? 0 : 1, size, Math.sin(t * 5 - i) * 0.12));
   }
   plane(b: Pick<P.Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch' | 'w' | 'roll' | 'side'>, color: number, body = paintOf(color)[0], size = 1) {
     const wings = paintOf(color)[1], a = P.lean(b), [cy, sy, cp, sp, cr, sr] = [Math.cos(b.yaw), Math.sin(b.yaw), Math.cos(b.pitch), Math.sin(b.pitch), Math.cos(a), Math.sin(a)];

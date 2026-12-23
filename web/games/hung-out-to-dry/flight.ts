@@ -9,7 +9,7 @@ import type { Drawn } from './drawn.ts';
 import { Engine } from './engine.ts';
 import { panels } from './hud.ts';
 import { build, type Built } from './island.ts';
-import { GAP, LEAD, Trail, falling } from './line.ts';
+import { GAP, LEAD, Trail } from './line.ts';
 import { Ahead } from './predict.ts';
 import { World } from './scene.ts';
 import { steering } from './steer.ts';
@@ -165,36 +165,17 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       const d = drawn(p.id);
       if (!d.on) continue;
       const lean = P.lean(d), safe = !!(d.f & G.SAFE);
-      world.planes.put(p.id, p.color, p.team, d.x, d.y, d.z, d.yaw, d.pitch, lean, safe);
       const own = p.id === watched, fast = !!(d.f & G.BOOSTING) || own && !spectating && wasBoost, s = Math.sin(d.yaw), c = Math.cos(d.yaw);
+      world.planes.put(p.id, p.color, p.team, d, lean, safe, fast, p.kinds.length, dt);
       for (const q of [-1, 1]) if (fast && !still()) { const l = 4.4 * Math.cos(lean); d.tips.unshift([d.x + c * q * l, d.y + 0.9 + Math.sin(lean) * q * 4.4, d.z - s * q * l]); }
       if (!fast) d.tips.splice(-2);
       if (d.tips.length > 12) d.tips.length = 12;
       for (let i = 0; i + 2 < d.tips.length; i++) { const [a, b] = [d.tips[i], d.tips[i + 2]]; world.washing.rope(a[0], a[1], a[2], b[0], b[1], b[2], 0.04 * (1 - i / 12)); }
-      // From the tail, down to the line and along it.
-      const tail = 3.5, cp = Math.cos(d.pitch);
-      let x = d.x + s * cp * tail, y = d.y - Math.sin(d.pitch) * tail + 0.05, z = d.z + c * cp * tail;
-      const n = p.kinds.length;
-      for (let i = 0; i < n; i++) {
-        const o = 3 + i * 3, hx = d.hang[o], hy = d.hang[o + 1] + Math.sin(now * 5 - i * 0.9) * 0.12, hz = d.hang[o + 2], far = own ? Math.hypot(hx - cam.x, hy - cam.y, hz - cam.z) : 99, k = clamp((far - HIDE[0]) / (HIDE[1] - HIDE[0]), 0, 1);
-        if (k > 0.02) {
-          world.washing.rope(x, y, z, hx, hy, hz, 0.03 + 0.03 * k);
-          // It turns on the line to show whoever is looking its face, and never edge on.
-          const yaw = Math.atan2(cam.x - hx, cam.z - hz) + Math.sin(now * 2.1 + i * 1.7) * 0.22;
-          world.washing.laundry({ kind: +p.kinds[i], x: hx, y: hy, z: hz, yaw, size: 1.5 * k, seed: Math.imul(i * 5 + +p.kinds[i] + p.color + 1, 2654435761) >>> 24, blow: -0.5 });
-        }
-        x = hx; y = hy; z = hz;
-      }
+      world.washing.trail(p.id, d, p.kinds, own ? HIDE : null, fast, now, dt);
     }
     const { hoop, pegs: bits, time } = snap!, t = past.time(performance.now() / 1000);
-    for (let i = 0; i < pegs.length; i++) if (parseInt(bits[Math.floor(i / L.PEGS)] ?? '0', 32) >> i % L.PEGS & 1) {
-      const g = pegs[i], s = L.strung()[Math.floor(i / L.PEGS)];
-      world.washing.laundry({ kind: g.kind, x: g.x, y: g.y, z: g.z, yaw: s.yaw, size: 2.7, seed: i, blow: 0.15 });
-    }
-    for (const l of loose) {
-      const a = falling(l, Math.max(t, time - 0.2));
-      world.washing.laundry({ kind: l.kind, x: a.x, y: a.y + 1.2, z: a.z, yaw: l.id + now * 0.9, roll: Math.sin(now * 2 + l.id) * 0.5, size: 2.1, seed: l.id, blow: 0.5 });
-    }
+    for (let i = 0; i < pegs.length; i++) if (parseInt(bits[Math.floor(i / L.PEGS)] ?? '0', 32) >> i % L.PEGS & 1) world.washing.peg(i, now, dt);
+    for (const l of loose) world.washing.drop(l, Math.max(t, time - 0.2));
     flying = flying.filter(f => (f.t += dt) < 0.7 + f.n * 0.03);
     for (const f of flying) { const u = clamp((f.t - f.n * 0.03) / 0.7, 0, 1), to = L.spots()[f.to], x = lerp(f.p[0], to.x, u), y = lerp(f.p[1], to.y, u) + Math.sin(u * Math.PI) * 5, z = lerp(f.p[2], to.z, u), far = Math.hypot(x - cam.x, y - cam.y, z - cam.z), k = clamp((far - HIDE[0]) / (HIDE[1] - HIDE[0]), 0, 1); if (k > 0.02) world.washing.laundry({ kind: f.kind, x, y, z, yaw: now * 5 + f.n, size: 1.5 * (1 - u * 0.7) * k, seed: f.n * 7 + f.kind, blow: 0 }); }
     shots = shots.filter(s => (s.t += dt) < G.PIN_LIFE);

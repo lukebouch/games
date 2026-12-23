@@ -271,8 +271,10 @@ register({
 export const notes = (c: Cue, k: number): Note[] => styleOf(c).notes(c, k);
 
 /** A note of the chord playing at server time `t`, so sound effects stay in tune with the song. */
-export function chordTone(c: Cue | undefined, t: number, i: number): number {
+export const chordTone = (c: Cue | undefined, t: number, i: number) => scaleTone(c, t, [0, 2, 4][i % 3] + 7 * Math.floor(i / 3));
+/** A note of the song's scale, counted up from the root of the chord playing at `t`. */
+export function scaleTone(c: Cue | undefined, t: number, i: number): number {
   if (!c) return 69;
   const s = styleOf(c), step = c.from + Math.max(0, Math.floor((t - c.start) / stepLen(c)));
-  return pitch(s.key(c.seed), (s.chord?.(c.seed, step) ?? 0) + [0, 2, 4][i % 3] + 7 * Math.floor(i / 3)) + (s.up ?? 0);
+  return pitch(s.key(c.seed), (s.chord?.(c.seed, step) ?? 0) + i) + (s.up ?? 0);
 }

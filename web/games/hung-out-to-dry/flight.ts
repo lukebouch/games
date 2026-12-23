@@ -6,6 +6,7 @@ import * as S from './sounds.ts';
 import { Eye } from './camera.ts';
 import { Director } from './director.ts';
 import type { Drawn } from './drawn.ts';
+import { Ears } from './ears.ts';
 import { Engine } from './engine.ts';
 import { panels } from './hud.ts';
 import { build, type Built } from './island.ts';
@@ -55,7 +56,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const box = el('div', 'hd-box', canvas);
   ctx.stage.append(box);
   // ---- state ----
-  const ahead = new Ahead(), past = new Timeline<{ time: number; v: G.View }>(), all = new Map<number, Drawn>(), engine = new Engine(signal), director = new Director(), pegs = L.pegs();
+  const ahead = new Ahead(), past = new Timeline<{ time: number; v: G.View }>(), all = new Map<number, Drawn>(), engine = new Engine(signal), ears = new Ears(signal, engine), director = new Director(), pegs = L.pegs();
   let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, loose: G.Loose[] = [], shots: Shot[] = [], flying: Flying[] = [];
   let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, watched = 0, ready = false;
   const eye = new Eye(world.cam), cam = eye.at;
@@ -221,6 +222,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     hud.frame(w, ht, { snap, all, watched, me: ahead.me, own });
     const d = all.get(watched);
     engine.set(d?.on && snap.phase === 'play' && !director.hoop ? d.v / P.CRUISE : 0, wasBoost || !!((d?.f ?? 0) & G.BOOSTING), plane(watched)?.kinds.length ?? 0);
+    ears.frame(dt, cam, snap, all, director.hoop ? 0 : watched, watched);
     for (const p of snap.players) {
       // Heard as it goes by, at its nearest.
       const o = all.get(p.id);

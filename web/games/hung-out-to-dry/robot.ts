@@ -4,14 +4,16 @@ import * as P from './physics.ts';
 import * as L from './land.ts';
 import { clamp, turn } from '../../kit/math.ts';
 
+type Place = { x: number; y: number; z: number };
 export type Look = {
   time: number; left: number;
   /** Everyone, with where each piece of their line is. */
-  planes: readonly { id: number; team: number; score: number; out: boolean; safe: boolean; b: P.Body; hang: readonly number[] }[];
+  planes: readonly Plane[];
   pegs: readonly { peg: L.Peg; up: boolean }[];
-  loose: readonly { id: number; x: number; y: number; z: number }[];
+  loose: readonly ({ id: number } & Place)[];
   spot: L.Spot; nextSpot: L.Spot; hoopLeft: number;
 };
+type Plane = { id: number; team: number; out: boolean; safe: boolean; b: P.Body; hang: readonly number[] };
 export type Brain = { goal: 'pick' | 'catch' | 'chase' | 'bank'; target: number; until: number; want: number; wob: number; fireAt: number; rollAt: number; way: number;
   /** What it is doing not to crash, and until when. */
   dodge: P.Control | null; dodgeTill: number; lookAt: number;
@@ -22,30 +24,36 @@ export type Brain = { goal: 'pick' | 'catch' | 'chase' | 'bank'; target: number;
   /** How well it flies, if not as the settings say. */ level?: number };
 export const newBrain = (): Brain => ({ goal: 'pick', target: -1, until: 0, want: 6, wob: Math.random() * 9, fireAt: 0, rollAt: 0, way: 1, dodge: null, dodgeTill: 0, lookAt: 0, keen: 0.65 + Math.random() * 0.8, greed: Math.floor(Math.random() * 3) - 1, joy: 0 });
 /**
- * How well each skill flies: how hard it steers, how much it wanders, how often it boosts, how keen it is on other people's laundry, how often it fires,
- * whether it boosts on every errand, how soon it sees someone behind it, how much it wants before it delivers (and up to how much more), how readily it delivers on the way past,
- * whether it works out if it can be at the hoop before it moves, and which end of a line is nearer, and how many seconds before a crash it sees it coming.
+ * How well each skill flies. `hand` is how hard it steers and `wander` how much it strays, `boost` how readily it boosts, and on every errand if `dash`.
+ * `keen` is on other people's laundry, `pin` the seconds between two clothespins, and `wary` how near someone behind it is noticed. It delivers once it has
+ * `want`, or up to `more` than that, and `pass` is how readily it does on the way past with less. If `sharp` it works out whether it can be at the hoop
+ * before that moves, and which end of a line is nearer. `sees` is how many seconds before a crash it sees it coming.
  */
-export const SKILL = [
+const SKILL = [
   { hand: 1.7, wander: 0.13, boost: 0.1, keen: 0.35, pin: 1.6, dash: false, wary: 0, want: 7, more: 8, pass: 0.12, sharp: false, sees: 0.5 },
   { hand: 2.3, wander: 0.07, boost: 0.25, keen: 0.5, pin: 0.9, dash: false, wary: 45, want: 6, more: 7, pass: 0.16, sharp: false, sees: 0.7 },
   { hand: 3, wander: 0.015, boost: 0.8, keen: 0.6, pin: 0.4, dash: true, wary: 70, want: 5, more: 4, pass: 0.35, sharp: true, sees: 0.8 },
 ];
 
-const dist = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.4, a.z - b.z);
+type Skill = typeof SKILL[number];
+
+/** Up and down counts for more. */
+const dist = (a: Place, b: Place) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.4, a.z - b.z);
+/** How far round to its left something is, from where it is heading. */
+const round = (b: P.Body, to: Place) => turn(Math.atan2(b.x - to.x, b.z - to.z) - b.yaw);
 /** What it would be worth going there, for how far it is and how far round. */
-const worth = (b: P.Body, to: { x: number; y: number; z: number }, prize: number) => prize / (60 + dist(b, to) + Math.abs(turn(Math.atan2(b.x - to.x, b.z - to.z) - b.yaw)) * 55);
+const worth = (b: P.Body, to: Place, prize: number) => prize / (60 + dist(b, to) + Math.abs(round(b, to)) * 55);
 
 /** The first peg of the line across the bridge. */
 const ACROSS = L.strung().findIndex(s => s.foot[0] > 20) * L.PEGS;
 /** Whether somebody nearer is already flying at it, so that there won't be much left. */
-const taken = (me: Look['planes'][number], v: Look, to: { x: number; y: number; z: number }) => {
+const taken = (me: Plane, v: Look, to: Place) => {
   const mine = dist(me.b, to) * 0.85;
-  return v.planes.some(o => o.id !== me.id && !o.out && dist(o.b, to) < mine && Math.abs(turn(Math.atan2(o.b.x - to.x, o.b.z - to.z) - o.b.yaw)) < 0.5);
+  return v.planes.some(o => o.id !== me.id && !o.out && dist(o.b, to) < mine && Math.abs(round(o.b, to)) < 0.5);
 };
 /** Which hoop to make for: the next, if this one will have gone by the time it got there. */
 const bankAt = (b: P.Body, v: Look, sharp: boolean) => (v.hoopLeft < (sharp ? dist(b, v.spot) / (P.CRUISE * 1.15) : 4) ? v.nextSpot : v.spot);
-function choose(me: Look['planes'][number], v: Look, m: Brain, skill: typeof SKILL[number]) {
+function choose(me: Plane, v: Look, m: Brain, skill: Skill) {
   const { b } = me;
   let best = 0;
   const offer = (goal: Brain['goal'], target: number, w: number) => { if (w > best) { best = w; m.goal = goal; m.target = target; } };
@@ -66,28 +74,28 @@ function choose(me: Look['planes'][number], v: Look, m: Brain, skill: typeof SKI
   m.until = v.time + (m.goal === 'chase' ? 3.5 : 1.2) + Math.random();
 }
 /** Steers toward a place, keeping clear of the ground. */
-function steer(b: P.Body, to: { x: number; y: number; z: number }, m: Brain, time: number, skill: typeof SKILL[number], low = 5): P.Control {
-  const dx = to.x - b.x, dy = to.y - b.y, dz = to.z - b.z, flat = Math.hypot(dx, dz);
-  let off = turn(Math.atan2(-dx, -dz) - b.yaw);
+function steer(b: P.Body, to: Place, m: Brain, time: number, skill: Skill, low = 5): P.Control {
+  const flat = Math.hypot(to.x - b.x, to.z - b.z);
+  let off = round(b, to);
   // Inside the circle it would turn in, where it would go round and round it: fly on a little first.
   if (Math.abs(off) > 1 && flat < 2 * P.CRUISE * (1 + b.n * P.WIDE) / P.TURN * (Math.abs(off) > 1.57 ? 1 : Math.sin(Math.abs(off)))) off = off > 0 ? 0.12 : -0.12;
   off += Math.sin(time * 0.9 + m.wob) * skill.wander;
-  let pitch = Math.atan2(dy, Math.max(flat, 6));
   const far = Math.max(90, b.v * 2.2), sx = -Math.sin(b.yaw), sz = -Math.cos(b.yaw);
-  let need = -2, at = far;
-  const rise = (c: number, s: number, gap: number) => {
-    let most = -2;
-    for (let d = 14; d <= far; d += 14) { const x = b.x + c * d, z = b.z + s * d, a = Math.atan2(L.surface(x, z) + gap - b.y, d); if (a > most) { most = a; if (c === sx) at = d; } }
-    return most;
+  /** How steeply it has to climb to be `gap` clear of the ground that way, and how far off the ground is that says so. */
+  const rise = (yaw: number, gap: number) => {
+    const c = -Math.sin(yaw), s = -Math.cos(yaw);
+    let need = -2, at = far;
+    for (let d = 14; d <= far; d += 14) { const a = Math.atan2(L.surface(b.x + c * d, b.z + s * d) + gap - b.y, d); if (a > need) { need = a; at = d; } }
+    return { need, at };
   };
-  need = rise(sx, sz, low + b.v * 0.06);
+  const { need, at } = rise(b.yaw, low + b.v * 0.06);
   if (need > 0.62) {
     // Too steep to go over, so round it, by the lower side.
-    const l = rise(-Math.sin(b.yaw + 0.8), -Math.cos(b.yaw + 0.8), 8), r = rise(-Math.sin(b.yaw - 0.8), -Math.cos(b.yaw - 0.8), 8);
+    const l = rise(b.yaw + 0.8, 8).need, r = rise(b.yaw - 0.8, 8).need;
     if (Math.abs(l - r) > 0.06) m.way = l < r ? 1 : -1;
     off = m.way * 1.2;
   }
-  pitch = Math.max(pitch, need + (at < 50 ? 0.12 : 0.04));
+  let pitch = Math.max(Math.atan2(to.y - b.y, Math.max(flat, 6)), need + (at < 50 ? 0.12 : 0.04));
   // The bridge is in the way only from near it.
   const B = L.BRIDGE, gap = (B.z - b.z) / (sz || 1e-6);
   if (gap > 0 && gap < 110 && Math.abs(b.x + sx * gap - B.x) < B.reach + 10) {
@@ -129,7 +137,7 @@ export function think(id: number, v: Look, m: Brain, level: number): P.Control {
     const i = 3 * Math.min(prey.b.n, 1 + Math.floor(prey.b.n * 0.35)), h = prey.hang, t = clamp(dist(b, prey.b) / (b.v + 20), 0, 1.6), sx = -Math.sin(prey.b.yaw) * prey.b.v, sz = -Math.cos(prey.b.yaw) * prey.b.v;
     const to = { x: h[i] + sx * t, y: h[i + 1] + Math.sin(prey.b.pitch) * prey.b.v * t, z: h[i + 2] + sz * t }, d = dist(b, prey.b);
     k = steer(b, to, m, v.time, skill);
-    const off = Math.abs(turn(Math.atan2(b.x - h[i], b.z - h[i + 2]) - b.yaw));
+    const off = Math.abs(round(b, { x: h[i], y: h[i + 1], z: h[i + 2] }));
     if (d < 75 && off < 0.2 && v.time > m.fireAt) { k.fire = true; m.fireAt = v.time + skill.pin + Math.random() * skill.pin; }
     k.boost = d > 35 && off < 0.5 && b.fuel > 1 - skill.boost;
   } else if (m.goal === 'catch') {
@@ -147,7 +155,7 @@ export function think(id: number, v: Look, m: Brain, level: number): P.Control {
   }
   if (skill.dash && b.fuel > 0.3 && Math.abs(k.x) < 0.25 && m.goal !== 'chase' && dist(b, m.goal === 'bank' ? v.spot : v.pegs[m.target]?.peg ?? v.spot) > 70) k.boost = true;
   // Someone close behind with a line to lose for it.
-  if (skill.wary && b.n > 3 && v.time > m.rollAt && v.planes.some(o => G.rivals(me, o) && !o.out && dist(o.b, b) < skill.wary && Math.abs(turn(Math.atan2(o.b.x - b.x, o.b.z - b.z) - o.b.yaw)) < 0.3)) { k.roll = true; m.rollAt = v.time + 2.5 / skill.keen + Math.random() * 2; k.boost ||= b.fuel > 0.4; }
+  if (skill.wary && b.n > 3 && v.time > m.rollAt && v.planes.some(o => G.rivals(me, o) && !o.out && dist(o.b, b) < skill.wary && Math.abs(round(o.b, b)) < 0.3)) { k.roll = true; m.rollAt = v.time + 2.5 / skill.keen + Math.random() * 2; k.boost ||= b.fuel > 0.4; }
   // It has just brought a lot in, and is pleased.
   if (m.joy && v.time > m.joy) { if (!b.n) k.roll = true; m.joy = 0; }
   return mind(b, k, m, v.time, skill.sees);

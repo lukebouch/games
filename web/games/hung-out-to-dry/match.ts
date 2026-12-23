@@ -292,7 +292,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   private look(): Look {
     return {
       time: this.time, left: this.phase.left,
-      planes: this.seats.list.map(s => ({ id: s.id, team: s.team, score: s.score, out: s.out > 0, safe: s.safe > 0, b: s.b, hang: s.hang })),
+      planes: this.seats.list.map(s => ({ id: s.id, team: s.team, out: s.out > 0, safe: s.safe > 0, b: s.b, hang: s.hang })),
       pegs: this.pegs.map(p => ({ peg: p.peg, up: !p.wait })), loose: this.loose.map(l => ({ ...falling(l, this.time), id: l.id })),
       spot: L.spots()[this.hoop.at], nextSpot: L.spots()[this.hoop.next], hoopLeft: this.hoop.left,
     };

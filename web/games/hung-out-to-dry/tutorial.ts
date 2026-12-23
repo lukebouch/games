@@ -36,7 +36,7 @@ function actor(x: number, y: number, z: number, yaw: number, color: number, n = 
 }
 function fly(a: Actor, k: Partial<P.Control> = {}) { a.b.n = a.kinds.length; P.step(a.b, { ...P.IDLE, ...k }, SLOW / 60); a.trail.push(a.b.x, a.b.y, a.b.z); a.trail.hang(a.b.x, a.b.y, a.b.z, a.kinds.length, a.hang); }
 const still = (a: Actor): Actor => ({ ...a, b: { ...a.b }, kinds: [...a.kinds], hang: [...a.hang] });
-const draw = (s: Sketch, a: Actor, t: number) => { s.line(a.b, a.hang, a.kinds, a.color, t); s.plane(a.b, a.color, a.team === undefined ? undefined : G.TEAM_COLORS[a.team]); };
+const draw = (s: Sketch, a: Actor, t: number) => { s.line(a.b, a.hang, a.kinds, t); s.plane(a.b, a.color, a.team === undefined ? undefined : G.TEAM_COLORS[a.team]); };
 const foot = (k: Kit, s: string) => k.tag(s, 80, 84, { size: 3.8 });
 /** What you did, as the game itself says it. */
 const done = (k: Kit, s: string, y = 13) => k.tag(s, 80, y, { size: 5, color: '#ffe27a' });

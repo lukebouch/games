@@ -12,7 +12,8 @@
 //   await t.server('return s.score')      runs code in the match itself, `m` being the match, `s` your seat, `b` its body, and `G`, `L` and `P` the rules, land and physics, and gives back what it returns, as JSON
 // ROBOTS is how many there are, none if left out, MODE=1 has teams, MINUTES is how long the match is, READY=1 keeps the countdown, SIZE is how big the window is, WITH=touch plays on a phone turned sideways, WITH=tall on one held upright, STILL=1 asks for less motion, WATCH=1 looks on as a spectator, and DPR is how many pixels to each.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
@@ -22,6 +23,14 @@ const root = fileURLToPath(new URL('..', import.meta.url)), [folder, plan] = pro
 if (!folder || !plan) { console.error('Say which folder the pictures go in, and which plan to follow.'); process.exit(1); }
 const out = resolve(folder), port = 21000 + process.pid % 9000, front = port + 9000, [width, height] = (env.SIZE ?? '1280x720').split('x').map(Number);
 mkdirSync(out, { recursive: true });
+/** Only a few visits at once on one machine, as each is a browser, a server and a build of its own. The rest wait their turn. */
+const SLOTS = 3, queue = join(tmpdir(), 'hung-out-visits');
+mkdirSync(queue, { recursive: true });
+const alive = (f: string) => { try { process.kill(Number(readFileSync(f, 'utf8')), 0); return true; } catch { return false; } };
+for (let i = 0, slot = ''; !slot; i++) {
+  const f = join(queue, String(i % SLOTS));
+  try { writeFileSync(f, String(process.pid), { flag: 'wx' }); slot = f; process.on('exit', () => rmSync(slot, { force: true })); } catch { if (!alive(f)) rmSync(f, { force: true }); else if (i % SLOTS === SLOTS - 1) await new Promise(r => setTimeout(r, 300)); }
+}
 const here = (f: string) => JSON.stringify(new URL(`../games/hung-out-to-dry/${f}`, import.meta.url).href);
 /** Only in this script's own server: settings from outside, no countdown, and an ear for what the plan wants done. */
 const PATCH = 'data:text/javascript,' + encodeURIComponent(`
@@ -127,5 +136,5 @@ try {
 } catch (e) {
   failed = true; console.log(e);
   for (const c of browser.contexts()) for (const [i, p] of c.pages().entries()) await p.screenshot({ path: join(out, `stuck-${i}.png`) }).catch(() => {});
-} finally { await browser.close(); server.kill(); await dev.close(); }
+} finally { await browser.close(); server.kill(); await dev.close(); rmSync(join(root, `node_modules/.cache/visit-${port}`), { recursive: true, force: true }); }
 process.exit(failed ? 1 : 0);

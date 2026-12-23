@@ -15,6 +15,9 @@ for (const [width, height, notch] of [[874, 290, 62], [874, 402, 62], [667, 240,
   await g.page.screenshot({ path: info.outputPath('open.png') });
   for (const id of ['#leave', '#endmatch', '#openoptions', '#share']) await expect(g.page.locator(id)).toBeInViewport({ ratio: 0.99 });
   await g.page.locator('.hd-more').tap(); await expect(g.page.locator('#leave')).toBeHidden();
+  // It also goes when you fly on, and is gone when you come back from the settings.
+  for (const at of ['.kit-stick', '.hd-boost']) { await g.page.locator('.hd-more').tap(); await expect(g.page.locator('#leave')).toBeVisible(); await g.page.locator(at).tap(); await expect(g.page.locator('#leave')).toBeHidden(); }
+  await g.page.locator('.hd-more').tap(); await g.page.locator('#openoptions').tap(); await g.page.getByRole('button', { name: 'Done' }).tap(); await expect(g.page.locator('#leave')).toBeHidden();
   // In the call, the microphone can still be reached.
   await g.page.locator('.hd-more').tap(); await g.page.locator('#call').tap(); await expect(g.page.locator('#mic')).toBeVisible();
   for (const id of ['#leave', '#hangup', '#endmatch']) await expect(g.page.locator(id)).toBeInViewport({ ratio: 0.99 });

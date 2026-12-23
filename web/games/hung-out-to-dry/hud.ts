@@ -43,7 +43,9 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
   let open = false;
   const more = mount<{ open: boolean }>(ctx.stage, signal, m => h(Button, { cls: 'hd-more', label: 'Menu', pressed: m.open, act: () => { open = !open; more.show({ open }); }, children: h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M4 7h16M4 12h16M4 17h16' })) }));
   more.show({ open });
-  canvas.addEventListener('pointerdown', () => { if (open) more.show({ open: open = false }); }, { signal });
+  // It goes again when anything else is touched, and when it has led to the settings or the whole screen.
+  const away = (by: 'pointerdown' | 'click', at: (e: Element) => boolean) => addEventListener(by, e => { if (open && e.target instanceof Element && at(e.target)) more.show({ open: open = false }); }, { signal, capture: by === 'pointerdown' });
+  away('pointerdown', e => !e.closest('#bar,.hd-more,dialog')); away('click', e => !!e.closest('#openoptions,#full'));
 
   let wordTill = 0, gained = 0, gainTill = 0, home = false;
   /** One thing at a time, over the middle: 'good' is yours, 'bad' is a loss, 'quiet' is only read aloud, and the rest is only worth knowing. */

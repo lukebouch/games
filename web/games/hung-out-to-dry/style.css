@@ -192,7 +192,7 @@
     /* Until then only the microphone is left out. */
     &:has(.hd-more[aria-pressed=false]) #bar{padding:0;top:calc(var(--em)*2.1);right:calc(var(--r) + var(--board) + 3.8rem);&:not(:has(#mic)){display:none}& #tools>:not(#mic){display:none}& #mic{min-height:2.75rem;min-width:2.75rem;justify-content:center;border:0}}}
   & .kit-stick{height:55%}& .hd-pads{width:12em;height:12em}& .hd-roll{bottom:6.9em}
-  &:has(.hd-result:not([hidden])){& #bar{right:auto;left:var(--l);max-width:calc(50vw - var(--l))}& #tools{flex-wrap:wrap;justify-self:start}& .hd-more{display:none}
+  &:has(.hd-result:not([hidden])){& #bar{right:auto;left:var(--l);max-width:calc(50vw - var(--l))}& #tools{flex-wrap:wrap;justify-self:start}& :is(.hd-more,#endmatch){display:none}
     @media(max-width:700px){& #bar{padding:.2rem}& #tools{gap:.2rem;& button{padding-inline:.35em}}}}
 }}
 @media(max-height:500px) and (orientation:landscape){[data-game=hung-out-to-dry]{

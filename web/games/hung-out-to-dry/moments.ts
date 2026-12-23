@@ -145,7 +145,7 @@ export class Moments {
       step[3] = d.x + cy * l * ca - cy * up * sa; step[4] = d.y + sa * l + up * ca; step[5] = d.z - sy * l * ca + sy * up * sa; step[6] = w.n > 1 ? lerp(step[13], show, 0.3) : 0;
       this.skim(w, d, puffs);
     }
-    w.long = Math.max(rolling ? TIPS : near ? 18 : 32, w.long - dt * 40);
+    w.long = Math.max(rolling ? TIPS : near ? 12 : 26, w.long - dt * 40);
     const long = Math.min(w.n, Math.floor(w.long)), T = w.tips;
     for (const o of [0, 3]) {
       // Torn off here and there, as a dry brush leaves it, and drawn as one curve however few places it was seen in.
@@ -154,7 +154,7 @@ export class Moments {
         if (k <= 0.01) { strokes.draw('air', CREAM, 0.9); continue; }
         const wide = (0.07 + 0.075 * Math.abs(Math.sin((w.k - i) * 0.33 + o))) * k, a = Math.max(0, i - 1) * 7 + o, b = j + o, c = Math.min(long - 1, i + 1) * 7 + o, d = Math.min(long - 1, i + 2) * 7 + o;
         const bent = Math.abs(T[a] - 2 * T[b] + T[c]) + Math.abs(T[a + 1] - 2 * T[b + 1] + T[c + 1]) + Math.abs(T[a + 2] - 2 * T[b + 2] + T[c + 2]) > 0.08;
-        for (let q = 0; q < (bent ? 3 : 1); q++) { const t = q / 3; strokes.to(curve(T[a], T[b], T[c], T[d], t), curve(T[a + 1], T[b + 1], T[c + 1], T[d + 1], t), curve(T[a + 2], T[b + 2], T[c + 2], T[d + 2], t), wide); }
+        for (let q = 0; q < (bent ? 3 : 1); q++) { const t = q / 3; strokes.to(curve(T[a], T[b], T[c], T[d], t), curve(T[a + 1], T[b + 1], T[c + 1], T[d + 1], t), curve(T[a + 2], T[b + 2], T[c + 2], T[d + 2], t), wide, 1 - u); }
       }
       strokes.draw('air', CREAM, 0.9);
     }

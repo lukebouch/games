@@ -1,7 +1,7 @@
 // The sky, painted once onto a strip that goes all the way round.
 import { BackSide, Color, Mesh, OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, WebGLRenderTarget, type Vector3, type WebGLRenderer } from 'three';
 import * as C from './look.ts';
-import { TONE } from './paint.ts';
+import { TONE, weather } from './paint.ts';
 import { V } from './craft.ts';
 
 const NOISE = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -12,7 +12,7 @@ export class Heavens {
   private dome: Mesh; private tex: WebGLRenderTarget; private paint: ShaderMaterial; private gl: WebGLRenderer;
   constructor(gl: WebGLRenderer, scene: Scene, strong: boolean) {
     this.gl = gl;
-    this.tex = new WebGLRenderTarget(strong ? 2048 : 1024, strong ? 768 : 384, { depthBuffer: false }); this.tex.texture.wrapS = RepeatWrapping;
+    this.tex = new WebGLRenderTarget(strong ? 2048 : 1024, strong ? 768 : 384, { depthBuffer: false }); this.tex.texture.wrapS = RepeatWrapping; weather.sky.value = this.tex.texture;
     const u = { sun: { value: V(...C.SUN).normalize() }, sc: { value: new Color(C.LIGHT.sun) }, haze: { value: new Color(C.LIGHT.haze) }, rose: { value: new Color(C.LIGHT.rose) }, top: { value: new Color(C.LIGHT.top) }, cl: { value: new Color(C.CLOUD.lit) }, cs: { value: new Color(C.CLOUD.shade) } };
     // Painted once onto a strip that goes all the way round, and blended where its ends meet.
     this.paint = new ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `${NOISE}${TONE}varying vec2 u; uniform vec3 sun, sc, haze, rose, top, cl, cs;
@@ -23,7 +23,13 @@ void main() {
   q2 = a > 0. ? q - vec2(20.106, 0.) : q + vec2(20.106, 0.); k = max(k, k2);
   float n = mix(fbm(q * 1.3 + 3.), fbm(q2 * 1.3 + 3.), k), n2 = mix(fbm(q * 1.3 + vec2(3.12, 3.25)), fbm(q2 * 1.3 + vec2(3.12, 3.25)), k);
   float b = smoothstep(0., .06, y) * smoothstep(.62, .12, y), m = smoothstep(.655, .685, n + b * .12) * b;
-  c = mix(c, mix(cs, cl, smoothstep(.35, .5, .55 + (n - n2) * 4.5)), m); gl_FragColor = vec4(toned(c), 1.);
+  c = mix(c, mix(cs, cl, smoothstep(.35, .5, .55 + (n - n2) * 4.5)), m);
+  // Other islands, a long way off, that come up out of the haze.
+  for (float i = 0.; i < 2.; i++) {
+    vec2 w = vec2(sin(a), cos(a)); float g = smoothstep(.42, .7, vn(w * 2.6 + 9. + i * 17.)), n = fbm(w * (15. + i * 9.) + 30. * i + 40.), t = g * (.004 + (.25 - i * .11) * n * n * n * g);
+    c = mix(c, mix(rose, top, .42 + i * .12) * (1.05 - .15 * i), smoothstep(t + .0008, t - .0008, y) * smoothstep(0., .008, y) * (.34 + i * .16) * step(.001, g));
+  }
+  gl_FragColor = vec4(toned(c), 1.);
 }` });
     const mat = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { t: { value: this.tex.texture } }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 d; uniform sampler2D t; void main() { vec3 v = normalize(d); gl_FragColor = vec4(textureLod(t, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb, 1.); }' });
     this.dome = new Mesh(new SphereGeometry(5000, 32, 24), mat); this.dome.frustumCulled = false; this.dome.renderOrder = -1; scene.add(this.dome);

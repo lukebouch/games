@@ -54,6 +54,8 @@ export class Track {
     const { seen, a, b, c, d } = this, last = seen.at(-1), was = !!last && last.life === life && this.at(t, a) && this.at(t - TICK, b);
     // How they got here while nothing was heard isn't known.
     if (last && time - last.t > ON + STOP) seen.length = 0;
+    // Told twice of the same moment, the last word counts, as nothing can be worked out from no time at all.
+    if (last?.t === time) seen.pop();
     const s = seen.length < KEEP ? { t: 0, life: 0, f: 0, p: [0, 0, 0, 0, 0, 0, 0] } : seen.shift()!;
     s.t = time; s.life = life; s.f = f;
     for (let i = 0; i < p.length; i++) s.p[i] = p[i];

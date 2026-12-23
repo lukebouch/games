@@ -15,4 +15,5 @@ test('a hiccup, or a long sleep, costs nothing', () => {
   for (let i = 0; i < 40; i++) { p.frame(0.1); run(p, 1 / 60, 1); p.frame(9); }
   assert.deepEqual([p.ratio, p.brushed], [1.5, true]);
 });
+test('the slowest are helped soonest', () => { for (const fps of [1.5, 4, 10]) { const p = new Pace(1.5); run(p, 1 / fps, 7.5); assert.ok(!p.brushed && p.ratio <= SOFT, `${fps} a second`); } });
 test('it only goes as far as it has to', () => { const p = new Pace(1.5); run(p, 1 / 30, 3.5); const at = p.ratio; assert.ok(at < 1.5 && at > SOFT); run(p, 1 / 60, 30); assert.equal(p.ratio, at); });

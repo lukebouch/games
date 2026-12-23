@@ -39,14 +39,14 @@
 
 /* ---- your line ---- */
 .hd-line{position:absolute;left:0;top:0;& svg{height:4.75em}& g{transition:transform .35s cubic-bezier(.2,.9,.3,1)}}
-.hd-count{position:absolute;left:.75em;top:.55em;display:grid;place-items:center;min-width:1.35em;height:1.3em;padding:.08em .16em 0;font-size:2.7em;font-weight:800;line-height:1;letter-spacing:-.03em;rotate:-1.5deg;transform-origin:50% 0;&:before,&:after{font-size:.37em}
+.hd-count{position:absolute;left:.6em;top:.55em;display:grid;place-items:center;min-width:1.4em;height:1.3em;padding:.08em .24em 0;font-size:2.7em;font-weight:800;line-height:1;letter-spacing:-.03em;rotate:-1.5deg;transform-origin:50% 0;&:before,&:after{font-size:.37em}
   &.more{animation:hd-more .35s cubic-bezier(.2,1.6,.4,1)}&.less{animation:hd-less .5s}}
 .hd-hung{animation:hd-hang .45s cubic-bezier(.2,1.7,.4,1);&.gone{animation:hd-gone .7s calc(var(--i)*25ms) cubic-bezier(.5,0,.9,.6) both}&.home{animation:hd-home .5s calc(var(--i)*30ms) cubic-bezier(.5,0,.8,.4) both}}
 @keyframes hd-hang{from{transform:translateY(-14px) rotate(14deg)}}@keyframes hd-gone{to{transform:translate(-14px,90px) rotate(-50deg);opacity:0}}@keyframes hd-home{to{transform:translate(60px,-70px) scale(.5) rotate(30deg)}}
 @keyframes hd-more{from{scale:1.22}}@keyframes hd-less{20%{rotate:-9deg}45%{rotate:6deg}70%{rotate:-4deg}}
 
 /* ---- the time, and how everyone stands ---- */
-.hd-board{position:absolute;right:0;top:0;& .hd-cloth{margin:.95em 1.3em 0 0;padding:.5em .8em .65em;min-width:8.6em}}
+.hd-board{position:absolute;right:0;top:0;& .hd-cloth{margin:.95em 1.3em 0 0;padding:.5em .8em .65em;min-width:var(--board,10.8em)}}
 .hd-clock{display:block;width:max-content;margin:0 auto .1em;padding:0 .18em;font-size:2.3em;font-weight:800;line-height:1.08;letter-spacing:-.03em;border-radius:.16em;&.hurry{background:var(--sun);animation:hd-beat .45s}}@keyframes hd-beat{from{scale:1.16}}
 .hd-rows{position:relative;height:calc(var(--n)*1.5em);& p{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:.4em;height:1.5em;padding:0 .35em;font-weight:700;translate:0 calc(var(--at)*100%);transition:translate .45s cubic-bezier(.3,1.2,.4,1)}
   & span{flex:1;max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}& b{font-weight:800;animation:hd-beat .5s}& .me{background:var(--sun);border-radius:.3em}}
@@ -122,16 +122,17 @@
   &.held{background:var(--paper);scale:.94}}
 .hd-boost{right:0;bottom:0;--w:6em;font-size:1.1em}.hd-roll{right:.5em;bottom:7.4em}
 /* A quarter for each pin. */
-.hd-fire{right:7.4em;bottom:.2em;&:before{background:conic-gradient(var(--sun) calc(var(--f,4)*.25turn),#2b1a3080 0);mask:radial-gradient(closest-side,#0000 calc(100% - .5em),#000 calc(100% - .45em)),repeating-conic-gradient(from -4deg,#0000 0 8deg,#000 8deg 90deg);mask-composite:intersect}}
+.hd-fire{right:7.4em;bottom:.2em;&:before{background:repeating-conic-gradient(from -2.5deg,var(--ink) 0 5deg,#0000 5deg 90deg),conic-gradient(var(--sun) calc(var(--f,4)*.25turn),#2b1a3080 0)}}
 [data-game=hung-out-to-dry] .kit-stick .stick{border:var(--line) solid var(--ink);background:#fff3dc4d;& b{background:var(--paper);border:var(--line) solid var(--ink)}}
 /* Whoever plays by touch has it all on the buttons, and keeps the bar to one line. */
-.touch:not(.pad,[data-watching])[data-game=hung-out-to-dry]{& .hd-fuel{display:none}
+.touch:not(.pad,[data-watching])[data-game=hung-out-to-dry]{--board:9.6em;& .hd-fuel{display:none}
   & #bar{grid-template-columns:1fr;padding:.3rem .5rem}& :is(#title,#clock){display:none}& #tools{justify-self:end;flex-wrap:nowrap;gap:.3rem}& #tools button{min-height:2.2rem;padding:.15em .5em;font-size:.8rem;white-space:nowrap}}
 [data-game=hung-out-to-dry]{& .hd-line{left:env(safe-area-inset-left)}& .hd-board{right:env(safe-area-inset-right)}
   /* How far in from the sides tags keep. */
   & .hd-tags{padding-left:max(env(safe-area-inset-left),env(safe-area-inset-right))}}
 
 /* ---- narrow, as a phone held upright ---- */
+@container hd (max-width:900px){.hd-keys p.fly{left:auto;right:1.1em;translate:none}}
 @container hd (max-width:620px){
   .hd-keys{display:none}
   .hd-word,.hd-back{top:10.2em}
@@ -150,11 +151,11 @@
   --l:max(.6rem,env(safe-area-inset-left));--r:max(.6rem,env(safe-area-inset-right));--t:max(.5rem,env(safe-area-inset-top));--b:max(.6rem,env(safe-area-inset-bottom));padding:0;position:relative;
   & #update{padding:.3rem var(--r) .3rem var(--l)}
   & #bar{position:absolute;z-index:8;top:var(--t);right:var(--r);padding:.3rem;border-radius:.6rem;background:var(--ink)}&:has(#update:not(:empty)) #bar{top:calc(var(--t) + 3rem)}
-  & .hd-more{display:grid;place-items:center;position:absolute;z-index:2;top:var(--t);right:calc(env(safe-area-inset-right) + 11.4em);width:2.75rem;height:2.75rem;padding:0;border:2px solid var(--ink);border-radius:.7rem;background:#fff3dcc4;& svg{width:1.5rem;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round}&[aria-pressed=true]{background:var(--sun)}}
+  & .hd-more{display:grid;place-items:center;position:absolute;z-index:2;top:var(--t);right:calc(env(safe-area-inset-right) + 12.8em);width:2.75rem;height:2.75rem;padding:0;border:2px solid var(--ink);border-radius:.7rem;background:#fff3dcc4;& svg{width:1.5rem;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round}&[aria-pressed=true]{background:var(--sun)}}
   &[data-phase=match]:not(:has(:is(.hd-load,.hd-result):not([hidden]))){
     &:has(.hd-more[aria-pressed=true]) #bar{top:calc(var(--t) + 3.1rem)}
     /* Until then only the microphone is left out. */
-    &:has(.hd-more[aria-pressed=false]) #bar{padding:0;right:calc(env(safe-area-inset-right) + 11.4em + 3.2rem);&:not(:has(#mic)){display:none}& #tools>:not(#mic){display:none}& #mic{min-height:2.75rem;min-width:2.75rem;justify-content:center;border:0}}}
+    &:has(.hd-more[aria-pressed=false]) #bar{padding:0;right:calc(env(safe-area-inset-right) + 12.8em + 3.2rem);&:not(:has(#mic)){display:none}& #tools>:not(#mic){display:none}& #mic{min-height:2.75rem;min-width:2.75rem;justify-content:center;border:0}}}
   & .kit-stick{left:var(--l);bottom:var(--b);height:55%;& .stick{left:4rem;bottom:.2rem}&.held .stick{left:50%;bottom:50%}}
   & .hd-pads{right:var(--r);bottom:var(--b);width:12em;height:12em}& .hd-roll{bottom:6.9em}
   & #stagewrap{--wide:min(25em,50cqw);--side:var(--r);--top:1.75em}&:has(.hd-result:not([hidden])){& #bar{right:auto;left:var(--l)}& .hd-more{display:none}}

@@ -13,18 +13,17 @@ type Line = { kinds: string; color: number; span: number; on: number; lost: stri
 /** Your line, or that of whoever is watched, in the corner. */
 export function lineBox(into: HTMLElement, signal: AbortSignal) {
   // Where the pieces start.
-  const FROM = 88;
+  const FROM = 102;
   const box = mount<Line>(into, signal, m => {
     const n = m.kinds.length, w = m.span * 16, all = w + m.on * 16, rope = (x: number) => { const t = x / all; return m.on ? 12 + 40 * t * (1 - t) : 13 - 13 * t + 52 * t * (1 - t); };
-    const gap = Math.min(27, (w - FROM - 36) / Math.max(1, Math.max(n, m.lost.length) - 1)), x = (i: number) => FROM + 12 + i * gap;
-    const place = (i: number) => ({ transform: `translate(${x(i).toFixed(1)}px,${rope(x(i)).toFixed(1)}px)` });
+    const place = (i: number, of: number) => { const x = FROM + 12 + i * Math.min(27, (w - FROM - 36) / Math.max(1, of - 1)); return { transform: `translate(${x.toFixed(1)}px,${rope(x).toFixed(1)}px)` }; };
     const hung = (kind: string, i: number) => [h(Piece, { kind: +kind, color: clothOf(i, +kind, m.color) }), h('path', { class: 'hd-peg', d: 'M0-3V4' })];
     return [
       h('svg', { viewBox: `0 0 ${w} 76`, style: { width: `${m.span}em` }, 'aria-hidden': 'true' },
         h(Rope, { d: `M-120 -4L${Array.from({ length: 17 }, (_, i) => `${i * all / 16} ${rope(i * all / 16).toFixed(1)}`).join('L')}L${all + 120} ${m.on ? -4 : -50}` }),
         // The nearest to the plane is drawn over the next, as it is out there.
-        [...m.kinds].map((k, i) => h('g', { key: i, style: place(i) }, h('g', { class: 'hd-hung' }, hung(k, i)))).reverse(),
-        [...m.lost].map((k, i) => i >= n && h('g', { key: `${m.turn} ${i}`, style: place(i) }, h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, hung(k, i))))),
+        [...m.kinds].map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, hung(k, i)))).reverse(),
+        [...m.lost].map((k, i) => i >= n && h('g', { key: `${m.turn} ${i}`, style: place(i, m.lost.length) }, h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, hung(k, i))))),
       h('b', { key: `n${m.turn}`, class: `hd-cloth hd-count${m.turn ? m.lost ? ' less' : ' more' : ''}${n >= G.FULL ? ' full' : ''}` }, n),
     ];
   }, { cls: 'hd-line' });

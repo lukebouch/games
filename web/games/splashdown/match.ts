@@ -36,6 +36,7 @@ import { scoutToys, toys } from './toys/toys.ts';
 import { band } from './band/server.ts';
 import { plainly, type Host, type Part } from './parts.ts';
 import { pick as pickSky, skies } from './skies/skies.ts';
+import { leavesOf } from './steeds/ground.ts';
 import { steeds } from './steeds/steeds.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
@@ -591,7 +592,7 @@ export const splashdown = R.GAME.server({
   input: read, start: ctx => new Splashdown(ctx), wire: K.wire as never,
   prepare: s => {
     const w = island();
-    scoutShore(w); scoutToys(w, 1.5); scoutHunt(w, 1.5);
+    scoutShore(w); leavesOf(w); scoutToys(w, 1.5); scoutHunt(w, 1.5);
     if (s.fill) { const field = fieldFor(w, G.ELIMINATION); if (guideOf(field, 2)) ashoreIn(field); }
   },
 });

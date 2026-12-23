@@ -101,6 +101,18 @@ test('those on low ground are well above the great wave while it lasts, and home
   for (const f of low) assert.ok(f.at.up === 0 && near(f.at, f.home.work) < 40 && f.act[0] !== HOVER, `${f.k.name} is doing ${f.act[0]}`);
 });
 
+test('they begin on finding ways up from the great wave before they run, and run just as they would have without', () => {
+  const run = (forget: boolean) => {
+    const { part, go, h } = setup([DOLLY, HETTY, NELL], { seed: 2 });
+    let ahead = 0;
+    h.surge(() => -0.6);
+    for (let i = 0; i < 12 / TICK; i++) { go(TICK); for (const f of part.folk) { if (f.ways) ahead++; if (forget) f.ways = undefined; } }
+    assert.ok(ahead > 0);
+    return part.folk.map(f => f.act);
+  };
+  assert.deepEqual(run(false), run(true));
+});
+
 test('from a twister they get under a roof or down a hatch, and are up and about again once it has gone over', () => {
   for (const who of [PLUM, GUS, DOLLY, NELL]) {
     const { part, f, go, h } = setup([who, HETTY]), w = h.world, hid = (q = f) => q.act[0] === DOWN && q.at.rest > 2.6 || q.act[0] === DUCK, does = () => `${f.k.name} does ${f.act[0]} for ${f.at.rest} s`;

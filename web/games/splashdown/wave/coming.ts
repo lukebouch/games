@@ -11,7 +11,7 @@ import type { Surface, Tide } from '../sea/surface.ts';
 import { bedOf } from './bed.ts';
 import { Scout, scoutOf, shoreOf } from './scout.ts';
 import { TORN } from './swept.ts';
-import { forget, runOf, sample, surgeOf, type Run } from './tide.ts';
+import { Run, forget, runOf, sample, surgeOf } from './tide.ts';
 import { CELL } from './water.ts';
 import { EVERY, LASTS, STEPS, WAYS } from './wave.ts';
 import { claim, isFirst, release } from '../tempest/great.ts';
@@ -31,6 +31,8 @@ const FIRST = [0.16, 0.27] as const, SECOND = [0.42, 0.52] as const, LONG_ONE = 
 const AHEAD = 62, SPARE = 109, LOOKING = 0.34;
 /** How much of the water's next step is worked out in each tick before it is due, so that no tick has all of it to do. */
 const SHARE = 0.25;
+/** The same of its first two, which nobody waits for: they are done while it is still being looked ahead at. */
+const EARLY = 0.1;
 /** How many stretches of shore it has to come in at to be worth it. */
 const WORTH = 45;
 /** Seconds before robots have noticed, at the least and at the most, and until they come back down. */
@@ -51,7 +53,7 @@ export const scoutShore = (w: World) => { shoreOf(bedOf(w), WAYS); };
 
 export const coming = (host: Host): Part & { send(from: number, size: number): void } => {
   const w = host.world, plan: number[] = [], self = {};
-  let next: { from: number; size: number; scout: Scout } | null = null, on: { id: number; start: number; tide: Tide; run: Run; scout: Scout } | null = null;
+  let next: { from: number; size: number; scout: Scout; run: Run } | null = null, on: { id: number; start: number; tide: Tide; run: Run; scout: Scout } | null = null;
   let floated = 0, adrift: Adrift[] = [], treasure: { x: number; y: number; z: number; at: number; kind: Kind }[] = [];
   const refuges = new Map<number, Refuge>(), between = ([a, b]: readonly [number, number]) => a + host.rnd() * (b - a);
 
@@ -64,12 +66,12 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
     let pick = host.rnd() * open.reduce((a, n) => a + (n > best * 0.6 ? n : 0), 0);
     return open.findIndex(n => n > best * 0.6 && (pick -= n) <= 0);
   }
-  function begin(from: number, size: number, scout: Scout) {
+  function begin(from: number, size: number, scout: Scout, begun?: Run) {
     claim(w, self);
     const tide = { id: 1 + Math.floor(host.rnd() * 1e9), from, size, t: 0 };
     // A match cut short may have left one by the same number.
     forget(w, tide.id);
-    on = { id: tide.id, start: host.ticks, tide, run: runOf(w, tide), scout };
+    on = { id: tide.id, start: host.ticks, tide, run: runOf(w, tide, begun), scout };
     treasure = [];
   }
   function end() {
@@ -155,10 +157,11 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
       }
       if (!on && !next && plan.length && host.played > plan[0] - AHEAD) {
         const from = side();
-        if (from < 0) plan.shift(); else { const size = Math.round((0.9 + host.rnd() * 0.25) * 100) / 100; next = { from, size, scout: scoutOf(w, from, size) }; }
+        if (from < 0) plan.shift(); else { const size = Math.round((0.9 + host.rnd() * 0.25) * 100) / 100; next = { from, size, scout: scoutOf(w, from, size), run: new Run(w, from, size) }; }
       }
+      next?.run.some(1, EARLY);
       // Four ticks to a step, which is done just before it is due.
-      if (next?.scout.some(LOOKING) && host.played >= plan[0] && claim(w, self)) { const { from, size, scout } = next; next = null; plan.shift(); begin(from, size, scout); hide(scout); }
+      if (next?.scout.some(LOOKING) && host.played >= plan[0] && claim(w, self)) { const { from, size, scout, run } = next; next = null; plan.shift(); begin(from, size, scout, run); hide(scout); }
       if (!on) return;
       const t = host.ticks - on.start, n = Math.floor(t / EVERY);
       if (t * TICK >= LASTS) { end(); return; }

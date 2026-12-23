@@ -78,6 +78,9 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
   const kept = [...about, ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })), ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: 2 }] : []))];
   /** Which of the views will do with what has been put up on the island for this match, as far as anyone has asked. */
   const good = new Map<View, boolean>(), will = (v: View) => { let ok = good.get(v); if (ok === undefined) good.set(v, ok = stands(h.world, l!, v)); return ok; };
+  /** Asks that of one more of them a tick, so that whoever finds the first clue doesn't have every one of them asked at once. */
+  let asked = 0;
+  const ask = () => { const all = viewsOf(real!); if (asked < all.length) will(all[asked++]); };
   /** Whether nobody can dig there in this match, or one like it has been drawn already. */
   const spoken = (v: View) => caches.some(c => c.view.of === v.of || Math.hypot(c.view.cross.x - v.cross.x, c.view.cross.z - v.cross.z) < 12) || kept.some(o => Math.hypot(o.x - v.cross.x, o.z - v.cross.z) < o.room + 2.2) || !will(v);
   const drawnOf = (v: View, leg: 0 | 1): Cache => { const c: Cache = { id: ++ids, view: v, leg, dug: 0, at: 0, what: -1, yaw: 0 }; caches.push(c); return c; };
@@ -201,6 +204,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
     tick() {
       if (!l) return;
       const now = h.ticks;
+      ask();
       for (let i = due.length - 1; i >= 0; i--) if (due[i].at <= now) due.splice(i, 1)[0].act();
       if (heaved.length && heaved[0].at <= now) { for (const o of heaved) if (o.at <= now) o.kinds.forEach((k, i) => h.lay(k, [o.to[i].x, o.to[i].y, o.to[i].z])); heaved = heaved.filter(o => o.at > now); tell(); }
       for (const [id, s] of digging) {

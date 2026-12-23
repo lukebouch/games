@@ -46,7 +46,9 @@ export class Water {
     this.nx = nx; this.nz = nz; this.bed = bed; this.rough = rough; this.open = open;
     this.deep = new Float64Array(nx * nz);
     this.east = new Float64Array((nx + 1) * nz); this.east2 = new Float64Array((nx + 1) * nz); this.qe = new Float64Array((nx + 1) * nz);
-    this.px = Math.ceil(nx / PATCH); this.pz = Math.ceil(nz / PATCH); this.patches = new Uint8Array(this.px * this.pz).fill(1); this.awake = [0, nz, 0, nx];
+    this.px = Math.ceil(nx / PATCH); this.pz = Math.ceil(nz / PATCH); this.patches = new Uint8Array(this.px * this.pz).fill(1); 
+    // In strips, as it is later, or `ahead` would have all of the first step to do at once.
+    this.awake = Array.from({ length: this.pz }, (_, z) => [z * PATCH, Math.min(nz, (z + 1) * PATCH), 0, nx]).flat();
     this.south = new Float64Array(nx * (nz + 1)); this.south2 = new Float64Array(nx * (nz + 1)); this.qs = new Float64Array(nx * (nz + 1));
   }
   /** How many sides there are round the edge: the west side north to south, the east side, then the north side west to east, and the south side. */

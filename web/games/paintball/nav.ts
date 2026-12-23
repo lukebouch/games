@@ -52,6 +52,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
   const lifts = w.lifts ?? [], hasLifts = lifts.length > 0;
   const boxOff = new Uint8Array(w.boxes.length);
   for (let q = 0; q < w.boxes.length; q++) if (w.boxes[q].off) boxOff[q] = 1;
+  yield;
 
   let nodeCap = Math.max(16, Math.ceil(cols * 1.25)), n = 0;
   let X = new Float64Array(nodeCap), Y = new Float64Array(nodeCap), Z = new Float64Array(nodeCap);
@@ -83,6 +84,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
 
   // Nobody walks on the bed of deep water, so there is nowhere to stand there: robots keep to the shallows.
   const abyss = drownedCells(w);
+  yield;
   const buildNodeRow = (k: number) => {
     const z = oz + k * cell;
     const k0 = Math.max(0, Math.floor(z - R + hd + E)), k1 = Math.min(D - 1, Math.floor(z + R + hd - E));
@@ -232,6 +234,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
       const wi0 = Math.max(0, Math.floor((q.x0 - ox) / cell) - 1), wi1 = Math.min(nx - 1, Math.ceil((q.x1 - ox) / cell) + 1);
       const wk0 = Math.max(0, Math.floor((q.z0 - oz) / cell) - 1), wk1 = Math.min(nz - 1, Math.ceil((q.z1 - oz) / cell) + 1);
       for (let ck = wk0; ck <= wk1; ck++) {
+        // The sea has as many rows as the field.
+        if ((ck & 31) === 31) yield;
         const cz = oz + ck * cell;
         if (cz < q.z0 || cz >= q.z1) continue;
         const tk = Math.floor(cz + hd);
@@ -260,6 +264,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
   if (cell <= 0.5 && !hasLifts) {
     openFlag = new Uint8Array(W * D);
     for (let tk = 1; tk < D - 1; tk++) {
+      if ((tk & 31) === 31) yield;
       const row = tk * W;
       for (let ti = 1; ti < W - 1; ti++) {
         const h0 = terrainH[row + ti];
@@ -660,6 +665,7 @@ function* backSteps(n: Nav): Generator<void, Back> {
   const first = new Int32Array(len + 1);
   for (let e = 0; e < eLen; e++) { if (kind[e] !== LEAP) first[to[e] + 1]++; if ((e & 65535) === 65535) yield; }
   for (let i = 1; i <= len; i++) first[i] += first[i - 1];
+  yield;
   const from = new Int32Array(first[len]), at = first.slice();
   for (let i = 0; i < len; i++) {
     if ((i & 16383) === 16383) yield;
@@ -870,7 +876,7 @@ function* regionSteps(n: Nav): Generator<void, Regions> {
       }
     }
   };
-  for (let k = 0; k < gridNz; k += 32) { buildTags(k, Math.min(gridNz, k + 32)); yield; }
+  for (let k = 0; k < gridNz; k += 8) { buildTags(k, Math.min(gridNz, k + 8)); yield; }
 
   const regionOf = new Int32Array(len).fill(-1);
   const nodeNext = new Int32Array(len);
@@ -938,7 +944,7 @@ function* regionSteps(n: Nav): Generator<void, Regions> {
       regRep[r] = bestU;
     }
   };
-  for (let a = 0; a < len; a += 16384) { floodRegions(a, Math.min(len, a + 16384)); yield; }
+  for (let a = 0; a < len; a += 2048) { floodRegions(a, Math.min(len, a + 2048)); yield; }
 
   // Pass 2: build deduplicated directed inter-region edges and reverse adjacency.
   const rFirst = new Int32Array(rCount + 1);
@@ -987,7 +993,7 @@ function* regionSteps(n: Nav): Generator<void, Regions> {
       }
     }
   };
-  for (let r = 0; r < rCount; r += 2048) { buildCoarseEdges(r, Math.min(rCount, r + 2048)); yield; }
+  for (let r = 0; r < rCount; r += 256) { buildCoarseEdges(r, Math.min(rCount, r + 256)); yield; }
   rFirst[rCount] = rEdges;
 
   const reg: Regions = {
@@ -1001,11 +1007,11 @@ function* regionSteps(n: Nav): Generator<void, Regions> {
   return reg;
 }
 
-/** Runs coarse A* on `reg` from `startR` to `goalR`, writing the forward region sequence into `cs.pathBuf[0..pLen-1]`. Returns `pLen`, or 0 if unreachable. */
-function findCoarsePath(
+/** Runs coarse A* on `reg` from `startR` to `goalR` in slices, writing the forward region sequence into `cs.pathBuf[0..pLen-1]`. Returns `pLen`, or 0 if unreachable. */
+function* findCoarsePath(
   reg: Regions, cs: CoarseScratch, startR: number, goalR: number, shutMask: number,
   hasKeep: boolean, kx: number, kz: number, kr2: number,
-): number {
+): Generator<void, number> {
   const { x, z, baseMask, first, to, cost } = reg;
   const { g, came, done, stamp } = cs;
   if (++cs.gen > 0xfffffff0) { stamp.fill(0); cs.gen = 1; }
@@ -1063,7 +1069,8 @@ function findCoarsePath(
   { const dx = x[startR] - gx, dz = z[startR] - gz; push(startR, Math.sqrt(dx * dx + dz * dz)); }
 
   let reached = startR === goalR;
-  while (hLen > 0) {
+  for (let k = 1; hLen > 0; k++) {
+    if ((k & 511) === 0) yield;
     const i = pop();
     if (i === goalR) { reached = true; break; }
     if (done[i]) continue;
@@ -1278,7 +1285,7 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
     if (startR !== goalR) {
       let cs = s.coarse;
       if (!cs || cs.corridor.length !== reg.count) s.coarse = cs = coarseScratch(reg.count);
-      const pLen = findCoarsePath(reg, cs, startR, goalR, shutMask, hasKeep, kx, kz, kr2);
+      const pLen = yield* findCoarsePath(reg, cs, startR, goalR, shutMask, hasKeep, kx, kz, kr2);
       if (!pLen) return null;
 
       const pBuf = cs.pathBuf, regRep = reg.rep, regOf = reg.regionOf, regX = reg.x, regZ = reg.z;
@@ -1290,8 +1297,10 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
       };
 
       const raw: Way[] = [];
-      let curNode = from, curIdx = 0;
+      let curNode = from, curIdx = 0, paused = 0;
       while (curNode !== to) {
+        // A long way is many short searches, none of them long enough to pause by itself.
+        if (count - paused >= 256) { paused = count; yield; }
         // 1. Try greedy straight-line dry walk from an open standing node to the furthest open region ahead (up to 16 m).
         // With `keep`, allow gliding inside the circle, into it, or along outside segments, but never jumping out from inside.
         let jumped = false;
@@ -1338,14 +1347,14 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
         curNode = landed;
         curIdx = subIdx;
       }
-      return straighten(n, from, raw, shut, snugArr);
+      return yield* straighten(n, from, raw, shut, snugArr);
     }
   }
 
   // Short path, small map, or tight `most` cap: direct fine A*.
   const raw: Way[] = [];
   if ((yield* runSegment(from, to, raw, null, null, 0)) < 0) return null;
-  return straighten(n, from, raw, shut, snugArr);
+  return yield* straighten(n, from, raw, shut, snugArr);
 }
 
 type Spot = { x: number; y: number; z: number };
@@ -1418,12 +1427,13 @@ function straight(n: Nav, a: Spot, b: Spot, shut: Base[], snugArr: Uint8Array, d
   return Math.abs(y - b.y) <= G.STEP_UP + E;
 }
 /** Cuts out the grid's zigzags: on foot they go straight to the furthest way they can walk to directly. Jumps, drops, ladders and crawling are kept as they are. */
-function straighten(n: Nav, from: number, ways: Way[], shut: Base[], snugArr: Uint8Array): Way[] {
+function* straighten(n: Nav, from: number, ways: Way[], shut: Base[], snugArr: Uint8Array): Generator<void, Way[]> {
   const out: Way[] = [], wLen = ways.length;
   const plain = (w: Way) => w.by === 'walk' && !w.low && !w.ladder;
   let a: Spot = { x: n.x[from], y: n.y[from], z: n.z[from] }, low = !!n.low[from];
-  for (let i = 0; i < wLen;) {
+  for (let i = 0, k = 1; i < wLen; k++) {
     let j = i;
+    if ((k & 7) === 0) yield;
     // The last step before a jump, a drop or a crawl is kept, so they come up to it square on as the grid has it.
     if (plain(ways[i]) && !low) {
       const cap = i + 31 < wLen - 1 ? i + 31 : wLen - 1;
@@ -1532,6 +1542,7 @@ function* guideSteps(w: World): Generator<void, Guide> {
   const under: number[] = [], ground: number[] = [], up: number[] = [], good = new Uint8Array(len);
   const bases = w.bases, nBases = bases.length, lie = w.terrain.lie, W = w.w, D = w.d, hw = W / 2, hd = D / 2;
   for (let i = 0; i < len; i++) {
+    if ((i & 16383) === 16383) yield;
     if (!reach[i] || !home[i]) continue;
     const x = nx[i], y = ny[i], z = nz[i];
     let inBase = false;
@@ -1583,7 +1594,7 @@ function over(w: World, g: Guide): Guide {
   const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, seen = new Set<number>();
   const close = (q: number) => { shut[q] = off[q] = 1; good[q] = 0; };
   // What there was to stand on under a new floor is on it now, and out of bounds where there is a hole in it.
-  for (const f of w.floors ?? []) for (let q = 0; q < y.length; q++) if (n.x[q] > f.x0 && n.x[q] < f.x1 && n.z[q] > f.z0 && n.z[q] < f.z1 && y[q] > f.y0 - UNDER && y[q] < f.y1) { y[q] = f.y1; wet[q] = 0; if (!overlaps(w, n.x[q] - R, f.y1 - 0.1, n.z[q] - R, n.x[q] + R, f.y1, n.z[q] + R)) close(q); }
+  for (const f of w.floors ?? []) for (let k = Math.max(0, Math.floor((f.z0 - oz) / n.cell)), k1 = Math.min(n.nz - 1, Math.ceil((f.z1 - oz) / n.cell)), i0 = Math.max(0, Math.floor((f.x0 - ox) / n.cell)), i1 = Math.min(n.nx - 1, Math.ceil((f.x1 - ox) / n.cell)); k <= k1 && i0 <= i1; k++) for (let q = n.column[k * n.nx + i0]; q < n.column[k * n.nx + i1 + 1]; q++) if (n.x[q] > f.x0 && n.x[q] < f.x1 && n.z[q] > f.z0 && n.z[q] < f.z1 && y[q] > f.y0 - UNDER && y[q] < f.y1) { y[q] = f.y1; wet[q] = 0; if (!overlaps(w, n.x[q] - R, f.y1 - 0.1, n.z[q] - R, n.x[q] + R, f.y1, n.z[q] + R)) close(q); }
   for (let c = 0; c < w.w * w.d; c++) for (let j = start[c + 1] - 1; j >= start[c] && ids[j] >= new0; j--) seen.add(ids[j]);
   for (const id of seen) {
     const o = id * 6, i1 = Math.min(n.nx - 1, Math.floor((b[o + 3] + R - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((b[o + 5] + R - oz) / n.cell));

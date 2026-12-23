@@ -4,7 +4,7 @@ import { cast, wadeDepth, type Post, type World } from '../../paintball/world.ts
 import { fits } from '../../paintball/physics.ts';
 import type { Spot } from '../parts.ts';
 import { inTheWay } from '../railway/line.ts';
-import { clear, strewn } from '../toys/toy.ts';
+import { clear, fieldOf, strewn } from '../toys/toy.ts';
 
 /** How high a step they take, up or down, in metres. */
 export const STEP = 0.6;
@@ -35,10 +35,21 @@ export function open(w: World, { x, y, z }: Spot, up = 40, round = 1.4): boolean
 /** The middle of the metre a place is in. */
 const mid = (n: number) => Math.floor(n) + 0.5;
 const keyOf = (w: World, x: number, z: number, y: number) => (Math.floor(z + w.d / 2) * w.w + Math.floor(x + w.w / 2)) * 256 + Math.round(y * 2) + 20;
-/** The next metre over, and how high it is, or null if they can't get there from here. Looked at halfway too, for a fence between. */
-function over(w: World, x: number, y: number, z: number, i: number, k: number): number | null {
-  const half = stand(w, x + i / 2, z + k / 2, y);
-  return half === null ? null : stand(w, x + i, z + k, half);
+/** The next metre over, and how high it is, or null if they can't get there from here. Looked at halfway too, for a fence between. `on` is what finds the floor. */
+function over(w: World, x: number, y: number, z: number, i: number, k: number, on = stand): number | null {
+  const half = on(w, x + i / 2, z + k / 2, y);
+  return half === null ? null : on(w, x + i, z + k, half);
+}
+
+/** What `stand` said in the middle of a metre and halfway to the next, for a search, which comes to each from all sides: where, how high it was asked about, and the answer, or NaN for null. One takes the place of another now and then, and only what `known` marks counts. */
+const KEPT = 1 << 14, spots = new Float64Array(KEPT), highs = new Float64Array(KEPT), under = new Float64Array(KEPT), known = new Uint32Array(KEPT);
+let asking = 0;
+function stood(w: World, x: number, z: number, y: number): number | null {
+  const at = (z + w.d) * 2 * 4096 + (x + w.w) * 2, n = (at * 7 + Math.floor(y * 8) * 911) & KEPT - 1;
+  if (known[n] === asking && spots[n] === at && highs[n] === y) { const h = under[n]; return h === h ? h : null; }
+  const h = stand(w, x, z, y);
+  known[n] = asking; spots[n] = at; highs[n] = y; under[n] = h ?? NaN;
+  return h;
 }
 
 /** Everywhere within `r` metres that can be walked to from a place, nearest first, up to `most` metres of it. */
@@ -64,10 +75,28 @@ export function patch(w: World, from: Spot, r: number, most = 900): Spot[] {
 
 /** How far from their middle they are kept from whatever else stands about for this match. */
 const CLEAR = 0.26;
+/** Whatever stands about, by each metre that any of it is in the way in. */
+type About = Map<number, Post[]>;
+const metre = (x: number, z: number) => Math.floor(z) * 4096 + Math.floor(x);
 /** Whatever stands about that is in the way of somebody going from one of those places to the other: everything within reach, but for what they are in already or are going into, as a bed is. */
-const between = (w: World, a: Spot, b: Spot): readonly Post[] => strewn(w).filter(l => { const r = l.r + CLEAR; return Math.abs(l.x - a.x) < 70 && Math.abs(l.z - a.z) < 70 && (l.x - a.x) ** 2 + (l.z - a.z) ** 2 > r * r && (l.x - b.x) ** 2 + (l.z - b.z) ** 2 > r * r; });
+function between(w: World, a: Spot, b: Spot): About {
+  const all: About = new Map();
+  for (const l of strewn(w)) {
+    const r = l.r + CLEAR;
+    if (!(Math.abs(l.x - a.x) < 70 && Math.abs(l.z - a.z) < 70 && (l.x - a.x) ** 2 + (l.z - a.z) ** 2 > r * r && (l.x - b.x) ** 2 + (l.z - b.z) ** 2 > r * r)) continue;
+    for (let z = Math.floor(l.z - r); z <= Math.floor(l.z + r); z++) for (let x = Math.floor(l.x - r); x <= Math.floor(l.x + r); x++) { const c = metre(x, z), had = all.get(c); if (had) had.push(l); else all.set(c, [l]); }
+  }
+  return all;
+}
+const inIt = (l: Post, x: number, y: number, z: number) => (l.x - x) ** 2 + (l.z - z) ** 2 < (l.r + CLEAR) ** 2 && y < l.y1 && y + 1.5 > l.y0;
 /** Whether something stands about there. */
-export const taken = (w: World, x: number, y: number, z: number, all = strewn(w)) => all.some(l => (l.x - x) ** 2 + (l.z - z) ** 2 < (l.r + CLEAR) ** 2 && y < l.y1 && y + 1.5 > l.y0) || !clear(w, x, z, CLEAR);
+export const taken = (w: World, x: number, y: number, z: number) => strewn(w).some(l => inIt(l, x, y, z)) || !clear(w, x, z, CLEAR);
+/** The same, of only what is `about`. */
+function amid(w: World, x: number, y: number, z: number, about: About): boolean {
+  const near = about.get(metre(x, z));
+  if (near) for (const l of near) if (inIt(l, x, y, z)) return true;
+  return !clear(w, x, z, CLEAR);
+}
 
 /** How far apart a straight line is looked at, in metres. */
 const EVERY = 0.3;
@@ -78,47 +107,74 @@ export function straight(w: World, a: Spot, b: Spot, floors?: number[], about = 
   if (floors) floors.length = 0;
   for (let i = 1; i <= n; i++) {
     const at = stand(w, a.x + dx * i / n, a.z + dz * i / n, y);
-    if (at === null || i < n && taken(w, a.x + dx * i / n, at, a.z + dz * i / n, about)) return false;
+    if (at === null || i < n && amid(w, a.x + dx * i / n, at, a.z + dz * i / n, about)) return false;
     y = at; floors?.push(y);
   }
   return Math.abs(y - b.y) < STEP;
 }
-const ROUND = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]] as const;
-type Node = { x: number; y: number; z: number; from: Node | null; cost: number; rank: number; done: boolean };
+/** What of the island can change where they can walk, as it is now: what is strewn about, where the toys stand, and the snow. */
+export type Lie = { strewn: readonly Post[]; toys: readonly (readonly (readonly number[])[])[]; high: World['high'] };
+export const lieOf = (w: World): Lie => ({ strewn: strewn(w), toys: fieldOf(w)?.toys.map(t => t.rounds) ?? [], high: w.high });
+/** Whether it is all still so. While there is any snow about nothing is, as that may be on the move. */
+export function same({ strewn: about, toys, high }: Lie, w: World): boolean {
+  const now = fieldOf(w)?.toys ?? [];
+  return !high && !w.high && strewn(w) === about && now.length === toys.length && now.every(({ rounds: r }, i) => r === toys[i] || r.length === toys[i].length && r.every((q, n) => q.every((v, k) => v === toys[i][n][k])));
+}
 
-/** The corners of a way there on foot, the last of them the place itself, or null if there is none within `most` metres looked at. Between two of them the floor is never far from a straight line, so whoever is told only the corners knows how high it is. */
-export function way(w: World, from: Spot, to: Spot, most = 2400): Spot[] | null {
+const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
+/** The most metres any search looks at. */
+const MOST = 2400;
+/** Every place one search has come to: where, how high, from which, how far that is and at least all the way through it, and whether it is done with. `heap` has those still to look at, nearest first. */
+const SPACE = MOST * 8 + 1, atX = new Float64Array(SPACE), atY = new Float64Array(SPACE), atZ = new Float64Array(SPACE), came = new Int32Array(SPACE), cost = new Float64Array(SPACE), rank = new Float64Array(SPACE), done = new Uint8Array(SPACE), heap = new Int32Array(SPACE);
+/** Which of those is at a metre and a height (keyOf), in the first free place from where that would be, `held` saying whether what is there is this search's. */
+const PLACES = 1 << 16, keys = new Float64Array(PLACES), at = new Int32Array(PLACES), held = new Uint32Array(PLACES);
+let search = 0;
+function placeOf(key: number): number { let p = Math.imul(key, 0x9e3779b1) >>> 16; while (held[p] === search && keys[p] !== key) p = p + 1 & PLACES - 1; return p; }
+
+/** The corners of a way there on foot, the last of them the place itself, or null if there is none within `most` metres looked at. Between two of them the floor is never far from a straight line, so whoever is told only the corners knows how high it is. `same` is for another way asked for in the same breath, when nothing on the island can have changed. */
+export function way(w: World, from: Spot, to: Spot, most = MOST, same = false): Spot[] | null {
+  if (!same) asking++;
   const floors: number[] = [], about = between(w, from, to);
   if (straight(w, from, to, undefined, about)) return corners([from, to]);
-  const nodes = new Map<number, Node>(), heap: Node[] = [], gx = mid(to.x), gz = mid(to.z);
-  const left = (x: number, z: number) => { const i = Math.abs(x - gx), k = Math.abs(z - gz); return Math.max(i, k) + 0.42 * Math.min(i, k); };
-  const push = (n: Node) => { let a = heap.push(n) - 1; while (a) { const p = a - 1 >> 1; if (heap[p].rank <= n.rank) break; heap[a] = heap[p]; a = p; } heap[a] = n; };
-  const pop = () => { const top = heap[0], n = heap.pop()!; if (heap.length) { let a = 0; for (;;) { let k = a * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1].rank < heap[k].rank) k++; if (heap[k].rank >= n.rank) break; heap[a] = heap[k]; a = k; } heap[a] = n; } return top; };
-  const x0 = mid(from.x), z0 = mid(from.z), y0 = stand(w, x0, z0, from.y);
+  const gx = mid(to.x), gz = mid(to.z), x0 = mid(from.x), z0 = mid(from.z), y0 = stand(w, x0, z0, from.y);
   if (y0 === null) return null;
-  const first: Node = { x: x0, y: y0, z: z0, from: null, cost: 0, rank: left(x0, z0), done: false };
-  nodes.set(keyOf(w, x0, z0, y0), first); push(first);
-  let end: Node | null = null;
-  for (let looked = 0; heap.length && looked < most;) {
+  search++;
+  const left = (x: number, z: number) => { const i = Math.abs(x - gx), k = Math.abs(z - gz); return Math.max(i, k) + 0.42 * Math.min(i, k); };
+  let made = 0, size = 0, end = -1;
+  const add = (x: number, y: number, z: number, by: number, far: number, place: number, key: number) => {
+    const n = made++, r = far + left(x, z);
+    atX[n] = x; atY[n] = y; atZ[n] = z; came[n] = by; cost[n] = far; rank[n] = r; done[n] = 0;
+    held[place] = search; keys[place] = key; at[place] = n;
+    let a = size++;
+    while (a) { const p = a - 1 >> 1; if (rank[heap[p]] <= r) break; heap[a] = heap[p]; a = p; }
+    heap[a] = n;
+  };
+  const pop = () => {
+    const top = heap[0], n = heap[--size], r = rank[n];
+    if (size) { let a = 0; for (;;) { let k = a * 2 + 1; if (k >= size) break; if (k + 1 < size && rank[heap[k + 1]] < rank[heap[k]]) k++; if (rank[heap[k]] >= r) break; heap[a] = heap[k]; a = k; } heap[a] = n; }
+    return top;
+  };
+  const key0 = keyOf(w, x0, z0, y0);
+  add(x0, y0, z0, -1, 0, placeOf(key0), key0);
+  for (let looked = 0; size && looked < most;) {
     const n = pop();
-    if (n.done) continue;
-    n.done = true; looked++;
-    if (n.x === gx && n.z === gz && Math.abs(n.y - to.y) < STEP) { end = n; break; }
-    for (const [i, k, far] of ROUND) {
-      const cost = n.cost + far, known = nodes.get(keyOf(w, n.x + i, n.z + k, n.y));
-      if (known && known.cost <= cost) continue;
-      const y = over(w, n.x, n.y, n.z, i, k);
-      if (y === null || (n.x + i !== gx || n.z + k !== gz) && taken(w, n.x + i, y, n.z + k, about)) continue;
-      const key = keyOf(w, n.x + i, n.z + k, y), was = nodes.get(key);
-      if (was && was.cost <= cost) continue;
-      const next: Node = { x: n.x + i, y, z: n.z + k, from: n, cost, rank: cost + left(n.x + i, n.z + k), done: false };
-      if (was) was.done = true;
-      nodes.set(key, next); push(next);
+    if (done[n]) continue;
+    done[n] = 1; looked++;
+    const nx = atX[n], ny = atY[n], nz = atZ[n];
+    if (nx === gx && nz === gz && Math.abs(ny - to.y) < STEP) { end = n; break; }
+    for (let a = 0; a < 8; a++) {
+      const i = DX[a], k = DZ[a], x = nx + i, z = nz + k, far = cost[n] + (a < 4 ? 1 : 1.42), had = placeOf(keyOf(w, x, z, ny));
+      if (held[had] === search && cost[at[had]] <= far) continue;
+      const y = over(w, nx, ny, nz, i, k, stood);
+      if (y === null || (x !== gx || z !== gz) && amid(w, x, y, z, about)) continue;
+      const key = keyOf(w, x, z, y), p = placeOf(key);
+      if (held[p] === search) { if (cost[at[p]] <= far) continue; done[at[p]] = 1; }
+      add(x, y, z, n, far, p, key);
     }
   }
-  if (!end) return null;
+  if (end < 0) return null;
   const back: Spot[] = [to];
-  for (let n: Node | null = end.from; n; n = n.from) back.push(n);
+  for (let n = came[end]; n >= 0; n = came[n]) back.push({ x: atX[n], y: atY[n], z: atZ[n] });
   back.push(from); back.reverse();
   // Pulled tight: from each corner straight to the furthest metre they can walk to.
   const tight: Spot[] = [back[0]];

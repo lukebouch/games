@@ -57,12 +57,12 @@ export class Run {
 const runs = new WeakMap<World['terrain'], Map<number, Run>>();
 /** How many waves are kept at once, one for each match going on here. */
 const MOST = 12;
-export function runOf(w: World, { id, from, size }: Tide): Run {
+export function runOf(w: World, { id, from, size }: Tide, /** Begun already, by whoever saw it coming. */ begun?: Run): Run {
   let all = runs.get(w.terrain);
   if (!all) runs.set(w.terrain, all = new Map());
   let r = all.get(id);
   if (!r) {
-    all.set(id, r = new Run(w, from, size));
+    all.set(id, r = begun ?? new Run(w, from, size));
     if (all.size > MOST) all.delete(all.keys().next().value!);
   }
   return r;

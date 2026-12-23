@@ -215,37 +215,51 @@ export const tenths = (at: number): number => { const n = Math.round(at * 10); r
 /** How many metres across the ground looked at for a way round is, and how many of them are looked at. */
 const SPAN = 112, MOST = 3600;
 const from = new Int32Array(SPAN * SPAN), cost = new Float32Array(SPAN * SPAN), heap = new Int32Array(MOST * 8 + 8), rank = new Float32Array(MOST * 8 + 8);
-const ROUND = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]] as const;
+/** Of each metre looked at, which search last came to it, which last worked out whether it can be stood on, and that: how high, or NaN if it can't. Older than this search, they count for nothing, so nothing has to be cleared for each. */
+const come = new Uint32Array(SPAN * SPAN), felt = new Uint32Array(SPAN * SPAN), foot = new Float64Array(SPAN * SPAN);
+let search = 0;
+const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
 /** The corners of a way there, the last of them the place itself, or null if there is none near by. At most `most` of them. */
 export function route(l: Land, n: Needs, x0: number, z0: number, x1: number, z1: number, most = 8): number[] | null {
   if (walks(l, n, x0, z0, x1, z1) === 1) return [x1, z1];
   const ox = Math.floor((x0 + x1) / 2 + l.w / 2) - SPAN / 2, oz = Math.floor((z0 + z1) / 2 + l.d / 2) - SPAN / 2;
   const sx = Math.floor(x0 + l.w / 2) - ox, sz = Math.floor(z0 + l.d / 2) - oz, gx = Math.floor(x1 + l.w / 2) - ox, gz = Math.floor(z1 + l.d / 2) - oz;
   if (sx < 1 || sz < 1 || gx < 1 || gz < 1 || sx > SPAN - 2 || sz > SPAN - 2 || gx > SPAN - 2 || gz > SPAN - 2) return null;
-  const goal = gz * SPAN + gx, first = sz * SPAN + sx, cell = (i: number) => { const x = i % SPAN + ox, z = Math.floor(i / SPAN) + oz; return x < 0 || z < 0 || x >= l.w || z >= l.d ? -1 : z * l.w + x; };
+  const goal = gz * SPAN + gx, first = sz * SPAN + sx, { w: W, d: D, y: floor, water } = l, float = n.float ?? 0, swims = n.float !== undefined, step = n.step;
+  const cell = (i: number) => { const x = i % SPAN + ox, z = (i / SPAN | 0) + oz; return x < 0 || z < 0 || x >= W || z >= D ? -1 : z * W + x; };
   if (!can(l, n, cell(goal))) return null;
-  from.fill(-1); cost.fill(Infinity);
+  if (++search > 0xfffffff0) { come.fill(0); felt.fill(0); search = 1; }
+  const now = search, heightOf = (c: number) => swims && water[c] - float > floor[c] ? water[c] - float : floor[c];
+  const feel = (i: number) => { felt[i] = now; const c = cell(i); return foot[i] = can(l, n, c) ? heightOf(c) : NaN; };
   let size = 0;
   const push = (i: number, r: number) => { let a = size++; while (a) { const p = a - 1 >> 1; if (rank[p] <= r) break; heap[a] = heap[p]; rank[a] = rank[p]; a = p; } heap[a] = i; rank[a] = r; };
   const pop = () => { const top = heap[0], i = heap[--size], r = rank[size]; let a = 0; for (;;) { let k = a * 2 + 1; if (k >= size) break; if (k + 1 < size && rank[k + 1] < rank[k]) k++; if (rank[k] >= r) break; heap[a] = heap[k]; rank[a] = rank[k]; a = k; } heap[a] = i; rank[a] = r; return top; };
-  const left = (i: number) => { const x = Math.abs(i % SPAN - gx), z = Math.abs(Math.floor(i / SPAN) - gz); return Math.max(x, z) + 0.42 * Math.min(x, z); };
-  const heightOf = (c: number) => n.float !== undefined && l.water[c] - n.float > l.y[c] ? l.water[c] - n.float : l.y[c];
-  cost[first] = 0; push(first, left(first));
+  const left = (x: number, z: number) => { const a = x > gx ? x - gx : gx - x, b = z > gz ? z - gz : gz - z; return a > b ? a + 0.42 * b : b + 0.42 * a; };
+  cost[first] = 0; from[first] = -1; come[first] = now; push(first, left(sx, sz));
   for (let seen = 0; size && seen < MOST; seen++) {
     const i = pop();
     if (i === goal) break;
-    const x = i % SPAN, z = Math.floor(i / SPAN), here = heightOf(cell(i));
-    for (const [dx, dz, far] of ROUND) {
-      const nx = x + dx, nz = z + dz;
+    // Where it sets off from may be somewhere it couldn't go.
+    const x = i % SPAN, z = i / SPAN | 0, here = i === first ? heightOf(cell(i)) : foot[i], so = cost[i];
+    for (let a = 0; a < 8; a++) {
+      const dx = DX[a], dz = DZ[a], nx = x + dx, nz = z + dz;
       if (nx < 1 || nz < 1 || nx > SPAN - 2 || nz > SPAN - 2) continue;
-      const j = nz * SPAN + nx, c = cell(j), all = cost[i] + far;
-      if (all >= cost[j] || !can(l, n, c) || Math.abs(heightOf(c) - here) > n.step) continue;
+      const j = nz * SPAN + nx, all = so + (a < 4 ? 1 : 1.42);
+      if (come[j] === now && all >= cost[j]) continue;
+      // Where it can't stand is NaN, which is within a step of nothing.
+      const h = felt[j] === now ? foot[j] : feel(j);
+      if (!(Math.abs(h - here) <= step)) continue;
       // Not across a corner, nor past one that is a step too high or too low for it: setting off from anywhere but the middle of a metre, it goes over one of the two beside it.
-      if (dx && dz && [cell(z * SPAN + nx), cell(nz * SPAN + x)].some(b => !can(l, n, b) || Math.abs(heightOf(b) - here) > n.step || Math.abs(heightOf(b) - heightOf(c)) > n.step)) continue;
-      cost[j] = all; from[j] = i; push(j, all + left(j));
+      if (a > 3) {
+        const p = i + dx, q = i + dz * SPAN, b = felt[p] === now ? foot[p] : feel(p);
+        if (!(Math.abs(b - here) <= step && Math.abs(b - h) <= step)) continue;
+        const c = felt[q] === now ? foot[q] : feel(q);
+        if (!(Math.abs(c - here) <= step && Math.abs(c - h) <= step)) continue;
+      }
+      cost[j] = all; from[j] = i; come[j] = now; push(j, all + left(nx, nz));
     }
   }
-  if (from[goal] < 0) return null;
+  if (come[goal] !== now) return null;
   const back: number[] = [];
   for (let i = goal; i >= 0; i = from[i]) back.push(i);
   back.reverse();

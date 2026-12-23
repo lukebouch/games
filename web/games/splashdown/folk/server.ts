@@ -17,7 +17,7 @@ import { onto } from '../tempest/slide.ts';
 import { fieldOf, strew, strewn } from '../toys/toy.ts';
 import { CROSS, DANCE, DOWN, DOWNS, DUCK, GIVE, GONE, HABIT, HAIL, HOVER, HURRY, IDLE, NAP, OFF, PACK, POINT as POINTS, RISE, RUN, SAIL, SULK, Trail, UNDER, UPS, WALK, WATCH, WORK, crew, dm, here, lasts, newAt, there, where, type Act, type At } from './act.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT, type Favour } from './favours.ts';
-import { open, stand, straight, taken, way } from './ground.ts';
+import { lieOf, open, same, stand, straight, taken, way, type Lie } from './ground.ts';
 import { settle, type Busy, type Site } from './homes.ts';
 import * as L from './lines.ts';
 import { lumpsOf, strikes } from './lumps.ts';
@@ -40,6 +40,8 @@ const NEXT = [35, 60] as const;
 const COAT = 10;
 /** How far off they hear somebody play, in metres. */
 const EARSHOT = 60;
+/** How many of the places up from the great wave that are nearest are tried, the most metres looked at for a way to each, and how many ticks before they run for it that is begun on. */
+const UPS_TRIED = 3, LOOKED = 1500, AHEAD = 60;
 /** Toys with a tune in them. */
 const TUNES = ['bell', 'gong', 'chimes', 'piano', 'jukebox', 'cuckoo'];
 
@@ -58,6 +60,7 @@ type Folk = {
   offer: Offer | null; next: number; said: number; line: readonly [number, number]; called: number;
   /** How far they have got with going: 0 not at all, 1 packing, 2 on the way, 3 off. */ going: number;
   /** They have run from the wave, or know of it by then. */ fled: boolean; heed: number;
+  /** Ways up from the wave found before they need them, in the order they would be tried, for as long as they go on with `act`. */ ways?: { act: Act; done: boolean; all: { from: Spot; to: Spot; corners: Spot[] | null; lie: Lie }[] };
   /** Not in bed until then. */ up: number; dodged: number;
   /** What they are handing over, to whom, and when they let go of it. */ gift: { to: number; at: number; o: Offer } | null;
 };
@@ -243,12 +246,40 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     f.going = 1; say(f, L.LEAVE, -1, true);
     stop(f, PACK, f.at.yaw, 3.4);
   }
+  /** The nearest places the great wave won't get to, from there. */
+  const highs = (at: { x: number; z: number }) => [...LOOT, ...CLEARINGS].map(([x, y, z]) => ({ x, y, z })).filter(p => p.y >= HIGH && off(p, at) < FAR && h.inside(p.x, p.z, 60)).sort((a, b) => off(a, at) - off(b, at)).slice(0, UPS_TRIED);
+  /** Running up there by that way, from tick `t`, or null if it is too long a way round. `l` is how far off it is. */
+  function climb(f: Folk, t: number, a: Spot, corners: Spot[], l: number): Act | null { const act = there(WATCH, t, RUN, 0, a, corners); return lasts(f.k.pace, act) > l / f.k.pace[RUN] * 2.2 + 4 ? null : act; }
+  /** Finds one of the ways that somebody who knows of the wave will ask for when they run for it, so that they needn't all be found in that one tick. */
+  function scout(now: number) {
+    for (const f of all) {
+      if (!f.heed || f.fled || f.going || now < f.heed - AHEAD || now >= f.heed) continue;
+      if (f.ways?.act !== f.act) f.ways = { act: f.act, done: false, all: [] };
+      const { ways } = f;
+      if (ways.done) continue;
+      // They set off when they next think after that, and from where they will be a moment later still.
+      const on = f.heed + ((-(f.heed + f.i * 3) % THINK) + THINK) % THINK, t = on + REACT, at = where(w, f.k.pace, told(f, on), on, newAt()), a = where(w, f.k.pace, told(f, t), t, newAt()), to = highs(at)[ways.all.length];
+      if (!to) { ways.done = true; continue; }
+      const from = { x: a.x, y: a.y, z: a.z }, corners = way(w, from, to, LOOKED);
+      ways.all.push({ from, to, corners, lie: lieOf(w) });
+      ways.done = !!corners && !!climb(f, t, from, corners, off(to, at));
+      return;
+    }
+  }
   /** Uphill from the great wave if there is time to get there, and otherwise up. */
   function flee(f: Folk) {
     f.fled = true; f.heed = 0;
     say(f, L.WAVE, -1, true);
-    const high = [...LOOT, ...CLEARINGS].map(([x, y, z]) => ({ x, y, z })).filter(p => p.y >= HIGH && off(p, f.at) < FAR && h.inside(p.x, p.z, 60)).sort((a, b) => off(a, f.at) - off(b, f.at));
-    for (const p of high.slice(0, 3)) { const l = off(p, f.at), t = from(f), corners = way(w, spot, p, 1500); if (!corners) continue; const act = there(WATCH, t, RUN, 0, spot, corners); if (lasts(f.k.pace, act) > l / f.k.pace[RUN] * 2.2 + 4) continue; begin(f, act, 200); return; }
+    const { ways } = f, is = (p: Spot, q: Spot) => p.x === q.x && p.y === q.y && p.z === q.z;
+    let looked = false;
+    f.ways = undefined;
+    for (const p of highs(f.at)) {
+      const t = from(f), had = ways?.all.find(o => is(o.from, spot) && is(o.to, p) && same(o.lie, w));
+      const corners = had ? had.corners : way(w, spot, p, LOOKED, looked);
+      looked ||= !had;
+      const act = corners && climb(f, t, spot, corners, off(p, f.at));
+      if (act) { begin(f, act, 200); return; }
+    }
     const under = open(w, f.at, 30, 1.6) ? f.at : f.home.yard.find(p => open(w, p, 30, 1.6)) ?? f.at;
     if (off(under, f.at) > 0.5 && go(f, IDLE, RUN, under, 0, 0)) { f.heed = f.until; return; }
     begin(f, [...here(HOVER, from(f), spot, f.at.yaw), 0], 1e5);
@@ -442,6 +473,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
         if (f.gift && now >= f.gift.at) hand(f);
         if ((now + f.i * 3) % THINK === 0) think(f, now);
       }
+      if (wave) scout(now);
       people(now);
     },
     did(p, what, which) {

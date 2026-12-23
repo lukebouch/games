@@ -27,6 +27,15 @@ test('A lake at rest stays at rest, islands and all', () => {
   assert(w.east.every(v => Math.abs(v) < 1e-9) && w.south.every(v => Math.abs(v) < 1e-9));
 });
 
+test('Its first step can be done a little at a time, like any other, and comes out the same', () => {
+  const at = () => { const w = tank(); fill(w, i => i < 20 ? 7 : -2); return w; }, whole = at(), bits = at();
+  let goes = 1;
+  while (!bits.ahead(0.25)) goes++;
+  assert.ok(goes >= 3, `${goes} goes`);
+  whole.step(); bits.step();
+  assert.equal(print(bits), print(whole));
+});
+
 test('No water is made or lost, and none of it runs away with itself', () => {
   for (const seed of [1, 2, 3]) {
     const w = tank(40, 30, seed);

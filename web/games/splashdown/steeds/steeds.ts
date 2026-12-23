@@ -18,7 +18,7 @@ import { inTheWay } from '../railway/line.ts';
 import { struck } from '../railway/shunt.ts';
 import { spouting } from '../rides/lines.ts';
 import { stirred } from '../wave/tide.ts';
-import { against, listed, met as into } from './ground.ts';
+import { against, listed, met as into, leavesOf } from './ground.ts';
 import { KINDS, LIVES, RAIL, SPEC, type Home, type Name } from './kinds.ts';
 import { AFLOAT, ALOFT, BALKS, GRAZES, SLEEPS, UNDER, moveOn, standing, type Steed } from './move.ts';
 import { riders } from './riders.ts';
@@ -338,6 +338,8 @@ export const steeds = (host: Host): Steeds => {
   }
 
   deal();
+  // Now, or everybody waits for it when the first of them takes a step.
+  leavesOf(w);
   return {
     is: 'steed', all,
     only(these) { all.length = 0; hitch = null; for (const [kind, x, z] of these) add(kind, x, z, 0, [x, z, STRAYS]); },

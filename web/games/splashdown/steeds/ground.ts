@@ -23,9 +23,16 @@ const lowOf = (kind: number) => (KINDS[kind] === 'dolphin' ? -0.35 : 0);
 
 /** Which boxes of a world are leaves. A rider brushes through those, as nobody would thank a horse for stopping at every tree. */
 const leaves = new WeakMap<object, Uint8Array>();
-function leavesOf(w: World): Uint8Array {
+export function leavesOf(w: World): Uint8Array {
   let l = leaves.get(w.boxes);
-  if (!l) { l = new Uint8Array(w.boxes.length); w.boxes.forEach((b, i) => { if (b.off && b.breeze !== undefined) l![i] = 1; }); leaves.set(w.boxes, l); }
+  if (!l) {
+    const { boxes, under } = w;
+    leaves.set(boxes, l = new Uint8Array(boxes.length));
+    // What a match puts up comes after what the island has already, which is the same for all of them.
+    let i = 0;
+    if (under && under.boxes !== boxes && under.boxes.length <= boxes.length) { l.set(leavesOf(under)); i = under.boxes.length; }
+    for (; i < boxes.length; i++) { const b = boxes[i]; if (b.off && b.breeze !== undefined) l[i] = 1; }
+  }
   return l;
 }
 /** Whether anything but leaves reaches into a box, which starts higher over the ground than over what is built. */

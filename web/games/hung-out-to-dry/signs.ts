@@ -26,14 +26,14 @@ function hunting(d: Drawn, hang: readonly number[]) {
   const far = Math.sqrt(best);
   return far < HUNT && (far < CLOSE || heading(d, dx, dz) > 0.75) ? far : Infinity;
 }
-/** Whether the straight way there is through a mountain. */
-const hidden = (d: Drawn, { x, y, z }: Place) => { for (let k = 1; k < 12; k++) { const f = k / 12; if (L.surface(d.x + (x - d.x) * f, d.z + (z - d.z) * f) > d.y + (y - d.y) * f - 2) return true; } return false; };
+/** Whether the straight way there is through a mountain, or with less than so much room over one. */
+const hidden = (d: Drawn, { x, y, z }: Place, room = 2) => { for (let k = 1; k < 12; k++) { const f = k / 12; if (L.surface(d.x + (x - d.x) * f, d.z + (z - d.z) * f) > d.y + (y - d.y) * f - room) return true; } return false; };
 const side = (p: G.Plane) => (p.team === G.SOLO ? '' : ` t${p.team}`);
 
 /** `eye` is where `cam` is. */
 export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam: PerspectiveCamera, eye: Place, who: (id: number) => string, learning: boolean) {
   const { myId, spectating } = ctx, tags = tagging(into, cam);
-  const shown = new Set<number>();
+  const shown = new Set<number>(), /** When each of the others was last in sight. */ sighted = new Map<number, number>();
   let hunted = 0, huntTill = 0, aimed = -1, aimedTill = 0;
   const away = (s: Place) => Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z), metres = (s: Place) => `${Math.round(away(s) / 10) * 10} m`;
 
@@ -60,8 +60,8 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     const on = snap.phase === 'play' && snap.left < ctx.settings.minutes * 60 - 1 && (spectating || !!flying?.on);
     if (on && flying?.on) {
       const a = lean(flying), up = Math.abs(Math.sin(a)); tags.keep(flying.x, flying.y, flying.z, SPAN / 2 * Math.abs(Math.cos(a)) + up, SPAN / 2 * up + 1.8);
-      // And its line, as far as it is near enough to be looked at.
-      for (let i = 6; i + 2 < flying.hang.length && i < 36; i += 6) tags.keep(flying.hang[i], flying.hang[i + 1] - 0.8, flying.hang[i + 2], 1.2, 1.2);
+      // And its line, as far as it is near enough to be looked at. From the hoop it isn't, and would only leave no room for the name.
+      if (!apart) for (let i = 6; i + 2 < flying.hang.length && i < 36; i += 6) tags.keep(flying.hang[i], flying.hang[i + 1] - 0.8, flying.hang[i + 2], 1.2, 1.2);
     }
     // Somebody new is only shown where there is washing to take, until they have some to bring home.
     const seeking = on && learning && !!me && !brought && !full;
@@ -81,9 +81,11 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     if (on) for (const p of snap.players) {
       const d = all.get(p.id);
       if (!d?.on || p.id === watched && !apart) continue;
-      const far = p.id === watched ? -Infinity : away(d);
+      const far = p.id === watched ? -Infinity : away(d), rich = p.kinds.length >= RICH;
+      // A name on a bare mountain is nobody's, unless what is behind it is worth going round for.
+      if (rich || p.id === watched || !hidden(d, eye, -1)) sighted.set(p.id, now);
       // Whoever is near, and whoever has a lot. One already named keeps it a little longer.
-      if (far < (p.kinds.length >= RICH ? SEEN : NEAR) + (shown.has(p.id) ? 40 : 0)) others.push({ p, d, worth: far - p.kinds.length * 14 - (shown.has(p.id) ? 40 : 0) });
+      if (now - (sighted.get(p.id) ?? -Infinity) < 400 && far < (rich ? SEEN : NEAR) + (shown.has(p.id) ? 40 : 0)) others.push({ p, d, worth: far - p.kinds.length * 14 - (shown.has(p.id) ? 40 : 0) });
       if (hang && G.rivals(p, mine!)) { const f = hunting(d, hang); if (f < how) { how = f; hunted = p.id; huntTill = now + 500; } }
     }
     const h = hang && now < huntTill ? snap.players.find(p => p.id === hunted) : undefined, after = h && all.get(h.id);

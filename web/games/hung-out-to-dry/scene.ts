@@ -36,7 +36,7 @@ export class World {
     test?.getExtension('WEBGL_lose_context')?.loseContext();
     this.display = new Display({ canvas, antialias: false, alpha: false, depth: false, stencil: false }, {
       lost: () => lost(true),
-      restored: () => { this.heavens.repaint(); this.sunlight(); lost(false); },
+      restored: () => { this.heavens.repaint(); this.sunlight(); this.first = true; lost(false); },
     });
     this.gl = this.display.gl;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
@@ -75,7 +75,7 @@ export class World {
     }
     this.cam.updateProjectionMatrix();
     const p = this.cam.position;
-    this.washing.end(); this.strokes.end(); this.wreck.update(dt); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, p, this.planes.aloft(this.aloft));
+    this.washing.end(); this.strokes.end(); this.wreck.update(dt); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, this.planes.aloft(this.aloft));
     this.planes.nearest(weather.gusts.value, weather.noses.value);
     this.island.update(p);
     this.gl.info.reset();

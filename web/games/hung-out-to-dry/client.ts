@@ -3,6 +3,7 @@ import './style.css';
 import './recordings.ts';
 import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
+import { reportError } from '../../shared/client/report.ts';
 import * as G from './rules.ts';
 import { Piece, Rope } from './ink.ts';
 import { LEARNING, RULE, flown } from './lesson.ts';
@@ -34,7 +35,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     show('Warming the engines…');
     let it: Flight;
     try { it = await flight(); } catch (e) {
-      console.error(e);
+      console.error(e); reportError('Hung Out to Dry load', e);
       if (!gone) card.show(e instanceof Outdated ? { words: 'The game didn’t load. Reload the page to try again.', hung: 0, rule: false } : { words: 'The game didn’t load. Check your connection.', hung: 0, rule: false, retry: true });
       return;
     }
@@ -45,8 +46,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       replay(waiting, ([v, o]) => s.view(v, o));
       waiting = []; screen = s;
     } catch (e) {
-      console.error(e);
-      if (!gone) card.show({ words: 'This game needs WebGL 2, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.', hung: 0, rule: false });
+      console.error(e); reportError('Hung Out to Dry start', e);
+      const able = !!document.createElement('canvas').getContext('webgl2');
+      if (!gone) card.show({ words: able ? 'The game didn’t start. Reload the page to try again.' : 'This game needs WebGL 2, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.', hung: 0, rule: false });
     }
   }
   void start();

@@ -116,7 +116,8 @@ if (mark.a > .5) {
 }
 // Wind goes over the grass in long waves, twice as plain in a field, and planes flying low press it down as they pass.
 float air = smoothstep(.0, .09, texture2D(noise, vec2(dot(vAt.xz, vec2(.9, .42)) * .0065 + time * .05, dot(vAt.xz, vec2(-.42, .9)) * .017)).r - .49) * seen * (mark.a > .5 ? .2 : .09);
-for (int i = 0; i < 4; i++) { vec2 b = vAt.xz - gusts[i].xz; air += exp(-dot(b, b) / 110.) * smoothstep(26., 6., gusts[i].y - vAt.y) * gusts[i].w * (.12 + .3 * smoothstep(0., .06, texture2D(noise, vAt.xz * .11 + time * vec2(.3, .2)).r - .48)); }
+float pressed = 0.; for (int i = 0; i < 4; i++) { vec2 b = vAt.xz - gusts[i].xz; pressed += exp(-dot(b, b) / 110.) * smoothstep(26., 6., gusts[i].y - vAt.y) * gusts[i].w; }
+air += pressed * (.12 + .3 * smoothstep(0., .06, texture2D(noise, vAt.xz * .11 + time * vec2(.3, .2)).r - .48));
 k *= 1. + air * (1. - bare);
 k = mix(k, vec3(.6, .4, .24), smoothstep(.76, .84, mark.r + fine * .16) * .8);
 k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));

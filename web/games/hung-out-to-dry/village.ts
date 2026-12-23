@@ -119,6 +119,6 @@ export class Village {
     for (const g of all) { const m = new Mesh(g, painted({ vertexColors: true, shade: { value: shade } })); m.castShadow = m.receiveShadow = true; scene.add(m); this.still.push(m); this.trash.push(g, m.material as Material); }
   }
   /** Every frame. `time` stops for nobody, and goes slower for whoever has asked for less motion. */
-  update(time: number, dt: number, _cam: Vector3, planes: readonly Vector3[]) { this.fleet.update(time, dt, planes); this.creatures.update(time, dt, planes, this.fleet.lead); }
+  update(time: number, dt: number, planes: readonly Vector3[]) { this.fleet.update(time, dt, planes); this.creatures.update(time, dt, planes, this.fleet.lead); }
   dispose() { for (const t of [this.fleet, this.smoke, this.creatures]) t.dispose(); for (const t of this.trash) t.dispose(); }
 }

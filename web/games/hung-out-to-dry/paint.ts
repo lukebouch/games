@@ -1,6 +1,6 @@
 // Makes every material paint in the same light, and turns what they draw into a painting: brush strokes, soft bands of light, and ink.
-import { DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
-import { LIGHT, SUN, WATER } from './look.ts';
+import { DataTexture, DepthTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+import { LIGHT, SUN } from './look.ts';
 import { SIZE, rng } from './land.ts';
 
 /** From light to what is seen. Everything does it as it is drawn, so what the brush works on is eight bits a color. */
@@ -97,15 +97,19 @@ void main() {
   vec2 p = u + far * (vec2(texture(noise, u * vec2(10., 5.6)).r, texture(noise, u * vec2(10., 5.6) + .37).r) - .5) * vec2(.0018, .0032);
   vec4 here = texture(t, p);
   vec3 best = here.rgb; float bv = 1e9, turn = texture(noise, u * vec2(20., 11.)).r * .75;
+  // One sixth of the way round, and a third of that to either side.
+  vec2 way = vec2(cos(turn), sin(turn)); const mat2 SIXTH = mat2(.50011, .86596, -.86596, .50011), ASIDE = mat2(.93937, .34290, -.34290, .93937);
   for (int k = 0; k < 6; k++) {
-    float a = turn + float(k) * 1.047; vec3 m = here.rgb * 2., q = here.rgb * here.rgb * 2.; float n = 2.;
-    for (int i = 1; i < 4; i++) for (int j = -1; j < 2; j++) {
-      float b = a + float(j) * .35; vec3 c = texture(t, p + vec2(cos(b), sin(b)) * px * wide * float(i) / 3.).rgb;
-      m += c; q += c * c; n += 1.;
+    vec3 m = here.rgb * 2., q = here.rgb * here.rgb * 2.;
+    vec2 s = px * wide / 3., a = way * s, b = (ASIDE * way) * s, c = (way * ASIDE) * s;
+    for (int i = 1; i < 4; i++) {
+      float f = float(i); vec3 x = texture(t, p + a * f).rgb, y = texture(t, p + b * f).rgb, z = texture(t, p + c * f).rgb;
+      m += x + y + z; q += x * x + y * y + z * z;
     }
-    m /= n; q = q / n - m * m;
+    m /= 11.; q = q / 11. - m * m;
     float v = q.r + q.g + q.b;
     if (v < bv) { bv = v; best = m; }
+    way = SIXTH * way;
   }
   o = vec4(best, 1.);
 }`;
@@ -197,4 +201,3 @@ export class Painting {
   }
   dispose() { this.view.depthTexture?.dispose(); this.view.dispose(); this.strokes.dispose(); this.inked.dispose(); this.brush.dispose(); this.ink.dispose(); this.smooth.dispose(); this.quad.geometry.dispose(); }
 }
-export { DoubleSide, HalfFloatType, WATER };

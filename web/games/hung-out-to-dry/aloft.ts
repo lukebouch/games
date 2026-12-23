@@ -95,7 +95,7 @@ export class Aloft {
       // What we did ourselves is seen at once, and so is everything if nobody is looking.
       if (asleep || id === this.me || e.e === 'cut' && e.by === this.me) told.push({ e, fall }); else this.later.push(fall);
     }
-    for (const [i, seq] of this.took) if (!own.me || own.ack >= seq + DENIED) this.took.delete(i);
+    for (const [i, seq] of this.took) if (v.phase !== 'play' || !own.me || own.ack >= seq + DENIED) this.took.delete(i);
     this.show();
     for (const { e, fall } of told) { if (fall) this.drop(fall); this.tell.happened(e, was); }
     for (const id of this.all.keys()) if (!v.players.some(p => p.id === id)) { this.all.delete(id); this.tracks.delete(id); this.tell.gone(id); }

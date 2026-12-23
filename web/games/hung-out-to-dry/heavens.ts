@@ -31,8 +31,8 @@ void main() {
   }
   gl_FragColor = vec4(toned(c), 1.);
 }` });
-    const mat = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { t: { value: this.tex.texture } }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 d; uniform sampler2D t; void main() { vec3 v = normalize(d); gl_FragColor = vec4(textureLod(t, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb, 1.); }' });
-    this.dome = new Mesh(new SphereGeometry(5000, 32, 24), mat); this.dome.frustumCulled = false; this.dome.renderOrder = -1; scene.add(this.dome);
+    const mat = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { t: { value: this.tex.texture } }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }', fragmentShader: 'varying vec3 d; uniform sampler2D t; void main() { vec3 v = normalize(d); gl_FragColor = vec4(textureLod(t, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb, 1.); }' });
+    this.dome = new Mesh(new SphereGeometry(5000, 32, 24), mat); this.dome.frustumCulled = false; this.dome.renderOrder = 0.5; scene.add(this.dome);
     this.repaint();
   }
   /** Again when the graphics card has lost it. */

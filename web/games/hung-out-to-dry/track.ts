@@ -8,6 +8,10 @@ import { clamp, turn } from '../../kit/math.ts';
 
 /** Others are drawn at least this far behind, and as far as this if their views come unevenly, a few hundredths of a second slower or faster until they are. */
 const BEHIND = 0.1, FURTHEST = 0.2, SLEW = 0.03;
+/** If even the quickest of this many views came this much later than the quickest before them, it is the server's clock that has fallen behind, as it leaves out what it can't keep up with, or the way there has grown longer. */
+const LATELY = 60, SLIPPED = 0.05;
+/** From here on it is put right faster, the more it is out. Beyond the last it jumps, as after a sleep. */
+const OUT = 0.06, HASTE = 0.4, LOST = 0.7;
 /** When views are late, the others fly on as they were for this long, and then slow down and stop. */
 const ON = 0.3, STOP = 0.2;
 /** How many views are kept of each. */
@@ -19,16 +23,21 @@ export class Clock {
   /** How much later than the quickest nearly all views come. */
   private late = 0;
   private behind = BEHIND; private off = Infinity;
+  /** How late the last LATELY views came. */
+  private lately: number[] = [];
   /** The moment others are drawn in. */
   get moment() { return this.time - this.behind; }
   heard(time: number, now: number) {
-    const o = now - time;
+    const o = now - time, { lately } = this;
+    lately.push(o); if (lately.length > LATELY) lately.shift();
     this.off = Math.min(this.off + 0.00005, o);
+    if (lately.length === LATELY) { const least = Math.min(...lately); if (least > this.off + SLIPPED) { this.off = least; this.late = 0; } }
     this.late = Math.max(0, this.late + (o - this.off > this.late ? 0.004 : -0.0002));
   }
   run(now: number, dt: number) {
     const to = now - this.off, by = to - this.time;
-    this.time = Math.abs(by) < 0.25 ? this.time + dt * (1 + clamp(by * 2, -SLEW, SLEW)) : to;
+    const most = Math.min(HASTE, SLEW + Math.max(0, Math.abs(by) - OUT));
+    this.time = Math.abs(by) < LOST ? this.time + dt * (1 + clamp(by * 2, -most, most)) : to;
     this.behind += clamp(clamp(this.late + 0.045, BEHIND, FURTHEST) - this.behind, -SLEW * dt, SLEW * dt);
   }
 }

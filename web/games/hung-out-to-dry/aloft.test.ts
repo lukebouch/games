@@ -116,6 +116,27 @@ test('someone whose controls are late waits in front of a hill, and isn’t seen
   }
   assert.ok(crashed, 'it still crashes'); assert.ok(deepest < 1.5, `${deepest} m inside`);
 });
+test('when the server loses time, others are back where they were a few seconds later, without a jump', () => {
+  for (const lost of [0.25, 0.5]) {
+    const t = setup(2), sky = new Aloft(1, { happened() {}, renamed() {}, gone() {} }), j = jolts(), { b } = t.m.seats.find(2)!, way: number[][] = []; let now = 0, off = 0;
+    for (let i = 0; i < 60 * 15; i++) {
+      now += TICK + (i === 300 ? lost : 0);
+      t.input(2, { seq: i + 1, ...P.IDLE, x: Math.sin(i / 60 * 1.7) > 0 ? 1 : -1 }); t.tick(); b.y = 240; b.pitch = 0;
+      way.push([b.x, b.z]); if (way.length > 20) way.shift();
+      if (i % 2) { const [s] = t.seen(1); sky.view(s.view, s.own, now); } else if (!sky.shown) continue;
+      sky.frame(now, TICK, 0.5, true);
+      const d = sky.all.get(2)!; if (i > 330) j.add('plane', d.x, d.z); if (i > 60 * 11) off = Math.max(off, Math.min(...way.map(([x, z]) => Math.hypot(x - d.x, z - d.z))));
+    }
+    assert.ok(off < 0.5, `${off} m from anywhere they were, having lost ${lost} s`); assert.ok(j.worst < 0.35, `${j.worst} m, having lost ${lost} s`);
+  }
+});
+test('laundry reached as the match ends stays only if the server gave it', () => {
+  const { pegs } = strung()[1], [a, z] = [pegs[0], pegs[PEGS - 1]], l = Math.hypot(z.x - a.x, z.z - a.z), dx = (z.x - a.x) / l, dz = (z.z - a.z) / l;
+  for (let early = 0; early < 12; early++) {
+    const { sky, t } = fly({ delay: 0.1 }, 5, () => ({}), () => {}, 1, t => { const s = t.m.seats.find(1)!; s.b = P.newBody(a.x - dx * 60, a.y, a.z - dz * 60, Math.atan2(-dx, -dz)); t.m.phase.left = 1.35 - early / 60; });
+    assert.equal(sky.shown!.phase, 'over'); assert.equal(sky.shown!.players[0].kinds.length, t.m.seats.find(1)!.kinds.length);
+  }
+});
 test('the same view twice changes nothing', () => {
   const t = new Track(), at = (x: number): G.Plane => ({ ...plane, p: [x, 50, 0, 0, 0, 0, 0] }), out = place();
   const plane = setup(1).view().players[0];

@@ -10,7 +10,10 @@ import { angle, clamp, lerp } from '../../kit/math.ts';
 
 /** Where the camera is from the plane, how quickly it follows, how much of the plane's lean and pitch it shares, and how far down it looks. */
 const BACK = 23, UP = 5.4, FOLLOW = 7, TILT = 0.07, NOD = 0.42, DOWN = 0.14, FOV = 57, FOV_BOOST = 8;
+/** How many seconds ahead it looks for what will be in its way, and how much of the way in it comes in a second for that. */
+const SOON = 0.6, CLOSE = 1.2;
 type At = { x: number; y: number; z: number };
+const THEN: At = { x: 0, y: 0, z: 0 };
 const smooth = (t: number) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 /** Keeps the camera off the hoop's rim. It looks along the way the plane goes for where they would touch, settles well before then which way round to go, and eases over, so it never jumps. */
 class Rim {
@@ -49,7 +52,7 @@ export class Eye {
   lost = false;
   /** Where to look from instead of where the camera would be: x, y, z, yaw, pitch and how wide. */
   from: number[] | null = null;
-  private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private round = 0; private over = 0; private drift = 0;
+  private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private round = 0; private over = 0; private drift = 0; private lift = 0;
   private cam: PerspectiveCamera; private rim = new Rim();
   constructor(cam: PerspectiveCamera) { this.cam = cam; }
   /** Somebody new, or somewhere new: go there at once. */
@@ -84,18 +87,30 @@ export class Eye {
     c.yaw += angle(d.yaw - c.yaw) * (cut ? 1 : 1 - Math.exp(-dt * (FOLLOW * 0.75)));
     c.pitch += (d.pitch * NOD - c.pitch) * k; c.lean += ((still() ? 0 : d.w / P.TURN * TILT) - c.lean) * k;
     // Tall screens see less to the sides, so they stand further off.
-    const wide = clamp(this.cam.aspect / 1.5, 0.55, 1), back = BACK / Math.sqrt(wide), s = Math.sin(c.yaw), q = Math.cos(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+    const wide = clamp(this.cam.aspect / 1.5, 0.55, 1), back = BACK / Math.sqrt(wide), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
     // Closer in, if the ground or something built is in the way of it.
     const right = clamp(1 - this.cam.aspect, 0, 0.5) * 6;
-    let want = 1;
-    const at = (f: number) => { c.x = d.x + (s * (cp * back + sp * UP) + q * right) * f; c.z = d.z + (q * (cp * back + sp * UP) - s * right) * f; c.y = d.y + (-sp * back + cp * UP) * f; };
-    for (; want > 0.25; want -= 0.08) { at(want); if (c.y > L.surface(c.x, c.z) + 2 && !L.blocked(c.x, c.y, c.z, 1.2)) { const m = want * 0.6; if (d.y + (c.y - d.y) * 0.6 > L.surface(d.x + (c.x - d.x) * 0.6, d.z + (c.z - d.z) * 0.6) + 0.8 || m < 0.2) break; } }
-    c.room = cut ? want : want < c.room ? Math.max(want, c.room - Math.max(0.6, (c.room - want) * 14) * dt) : Math.min(want, c.room + dt * 0.8);
-    at(c.room);
-    c.y = Math.max(c.y, L.surface(c.x, c.z) + 1.6);
+    // Where it would be in so many seconds, going on as they are, so much of the way back.
+    const on = (t: number, f: number): At => {
+      const go = d.v * t, flat = Math.cos(d.pitch) * go, a = c.yaw + d.w * t, s = Math.sin(a), q = Math.cos(a), b = cp * back + sp * UP;
+      THEN.x = d.x - Math.sin(d.yaw) * flat + (s * b + q * right) * f; THEN.y = d.y + Math.sin(d.pitch) * go + (cp * UP - sp * back) * f; THEN.z = d.z - Math.cos(d.yaw) * flat + (q * b - s * right) * f;
+      return THEN;
+    };
+    const over = (p: At, by: number) => p.y - L.surface(p.x, p.z) - by;
+    // How much of the way back there is room for then.
+    const free = (t: number) => { let f = 1; for (; f > 0.25; f -= 0.08) { const p = on(t, f); if (over(p, 2) > 0 && !L.blocked(p.x, p.y, p.z, 1.2) && (f * 0.6 < 0.2 || over(on(t, f * 0.6), 0.8) > 0)) break; } return f; };
+    // It begins to come in, or up over a rock, well before it has to, so that it is never thrown.
+    // Whatever is beyond where they would crash, they will steer clear of.
+    let soon = 0, want = 1, lift = 0;
+    while (!cut && soon < SOON && over(on(soon + 0.05, 0), 1) > 0) soon += 0.05;
+    for (let t = 0; t <= soon; t += 0.05) want = Math.min(want, free(t) + t * CLOSE);
+    c.room = cut ? want : want < c.room ? Math.max(want, c.room - clamp((c.room - want) * 14, 0.6, 2.2) * dt) : Math.min(want, c.room + dt * 0.8);
+    for (let t = 0; t <= soon; t += 0.02) lift = Math.max(lift, -over(on(t, c.room), 1.6) * smooth(1 - t / SOON));
+    this.lift = cut ? lift : Math.max(-over(on(0, c.room), 1.6), Math.min(lift, this.lift + dt * 26), this.lift * Math.exp(-dt * 3));
+    Object.assign(c, on(0, c.room)); c.y += this.lift;
     this.rim.off(c, d, hoop, dt, cut);
     c.fov += (FOV + (fast && !still() ? FOV_BOOST : 0) - c.fov) * (1 - Math.exp(-dt * 5));
-    this.put(c.pitch - DOWN, c.yaw, c.lean);
+    this.put(c.pitch - DOWN - Math.atan2(this.lift, back * c.room) * 0.7, c.yaw, c.lean);
   }
   /** Before the start: round from your plane's nose to where it is flown from, which it reaches a moment before anyone may move. `left` is in seconds. */
   private greet(d: Drawn, left: number) {

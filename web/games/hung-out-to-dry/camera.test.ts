@@ -63,3 +63,16 @@ test('a pilot who crashes under the bridge is seen coming down', () => {
     assert.ok(hidden < 45, `hidden for ${hidden} of 91 frames, ${was}`);
   }
 });
+test('the camera is not thrown by a sharp rock that goes by between it and the plane', () => {
+  for (const aspect of [1.8, 0.46]) for (const [x, y, z] of [[121, 175, -29], [-164, 114, 80], [116, 220, -188], [-205, 126, 199]]) for (let k = 0; k < 24; k++) for (const aside of [-12, 0, 12]) for (const turn of [0, 0.1, -0.1]) {
+    const yaw = k / 12 * Math.PI, s = Math.sin(yaw), c = Math.cos(yaw), eye = new Eye(new PerspectiveCamera(57, aspect, 0.5, 4000)), b = P.newBody(x + s * 110 + c * aside, y, z + c * 110 - s * aside, yaw), slips: number[] = [];
+    let was: number[] | null = null, down = false;
+    for (let i = 0; i < 260 && !down; i++) {
+      down = P.step(b, { ...P.IDLE, x: turn }, 1 / 60);
+      eye.look(1 / 60, { who: 1, d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] }, fast: false, hoop: L.spots()[0], shot: 'chase', others: new Map(), fallen: null, left: 0, lap: 0 });
+      const now = [eye.at.x - b.x, eye.at.y - b.y, eye.at.z - b.z], then = was ?? now; slips.push(i > 45 ? Math.hypot(...now.map((v, n) => v - then[n])) : 0); was = now;
+    }
+    // Somebody about to hit the rock themselves has other worries.
+    const worst = Math.max(...slips.slice(0, down ? -45 : undefined)); assert.ok(worst < 1.5, `${worst.toFixed(1)} m in a frame, at ${x}, ${z}, ${k} of 24, ${aside} m to the side, turning ${turn}, ${aspect} wide`);
+  }
+});

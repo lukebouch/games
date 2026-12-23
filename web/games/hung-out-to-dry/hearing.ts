@@ -33,3 +33,10 @@ export class Handful {
     return { i, wait: at - t };
   }
 }
+type Box = { x: number; y: number; z: number; w: number; h: number; d: number };
+/** How far a place is from the nearest of some boxes. */
+export function gap(at: { x: number; y: number; z: number }, all: readonly Box[]) {
+  let least = Infinity;
+  for (const b of all) least = Math.min(least, Math.hypot(Math.max(0, Math.abs(at.x - b.x) - b.w / 2), Math.max(0, Math.abs(at.y - b.y) - b.h / 2), Math.max(0, Math.abs(at.z - b.z) - b.d / 2)));
+  return least;
+}

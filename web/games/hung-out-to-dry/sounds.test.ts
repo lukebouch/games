@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from './foley.ts';
-import { FAR, Handful, Run, carried, doppler, side } from './hearing.ts';
+import { FAR, Handful, Run, carried, doppler, gap, side } from './hearing.ts';
 import { scaleTone, type Cue } from '../../shared/music.ts';
 import './music.ts';
 
@@ -46,4 +46,8 @@ test('other engines fade with distance, and drop as they go by', () => {
   assert.ok(doppler(40) > 1.1 && doppler(0) === 1 && doppler(-40) < 0.91);
   assert.ok(side({ x: 0, z: 0, yaw: 0 }, 50, 0, 50) === 1 && side({ x: 0, z: 0, yaw: 0 }, 0, -50, 50) === 0);
   assert.ok(doppler(9999) <= 1.5 && doppler(-9999) >= 0.68);
+});
+test('how near anything is, from outside it, over it and inside it', () => {
+  const all = [{ x: 0, y: 40, z: 160, w: 200, h: 2, d: 6 }, { x: 300, y: 10, z: 0, w: 4, h: 20, d: 4 }];
+  assert.deepEqual([gap({ x: 0, y: 30, z: 160 }, all), gap({ x: 0, y: 40, z: 157 }, all), gap({ x: 305, y: 24, z: 0 }, all), gap({ x: 0, y: 0, z: 0 }, [])], [9, 0, 5, Infinity]);
 });

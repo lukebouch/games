@@ -127,6 +127,15 @@ test('a match ends, and says who won or who tied', () => {
   const end = (...scores: number[]) => { const { t, m } = setup(2, { minutes: 2 }); m.seats.list.forEach((s, i) => { s.score = scores[i]; }); m.pegs.forEach(p => { p.wait = 999; }); m.seats.list.forEach(s => { s.kinds = []; }); m.phase.left = 0.1; t.run(G.OVER + 1); return m.result; };
   assert.equal(end(4, 1), 'p1 wins!'); assert.equal(end(3, 3), 'p1 and p2 tie!'); assert.equal(end(0, 0), 'Nobody delivered anything!');
 });
+test('once it is over everyone is told what each did, counted all along', () => {
+  const { t, put, m } = setup(2, { minutes: 2 }), hoop = () => L.spots()[m.hoop.at];
+  assert.equal((t.view() as G.View).deeds, null);
+  for (const n of [7, 3]) { const s = hoop(); put(1, s.x, s.y, s.z + 20, 0, n); t.run(1); }
+  put(2, 0, HIGH, 480, 0, 10); put(1, -20, HIGH - 2, 480 + 6 + 2.2 * 5 - 18, -Math.PI / 2); t.run(0.8);
+  const cuts = m.tally.wing; assert.ok(cuts);
+  m.phase.left = 0.1; t.run(1);
+  assert.deepEqual((t.view() as G.View).deeds, [{ id: 1, best: 7, cuts }, { id: 2, best: 0, cuts: 0 }]);
+});
 test('someone alone gets robots, who fly, deliver and rarely crash', () => {
   const t = testMatch(hungOutToDry, 1, {}, { seed: 5 });
   assert.equal(t.m.seats.robots.length, 3);

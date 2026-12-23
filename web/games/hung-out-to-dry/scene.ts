@@ -86,7 +86,7 @@ export class World {
   /** Draws one of everything behind the first real frame, as a browser only gets a material ready when it is first drawn, which can take long enough to see. */
   private rehearse() {
     this.first = false;
-    const all: Object3D[] = [...this.hoops.groups, this.hoops.beam, ...this.puffs.hidden, ...this.strokes.hidden, ...this.island!.woods, ...this.village!.still], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.planes.counted, ...this.washing.counted, ...this.puffs.counted, ...this.wreck.counted], n = counts.map(m => m.count);
+    const all: Object3D[] = [...this.hoops.groups, ...this.hoops.groups.flatMap(g => g.children), this.hoops.beam, ...this.puffs.hidden, ...this.strokes.hidden, ...this.island!.woods, ...this.village!.still], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.planes.counted, ...this.washing.counted, ...this.puffs.counted, ...this.wreck.counted], n = counts.map(m => m.count);
     for (const o of all) { o.visible = true; o.frustumCulled = false; }
     for (const m of counts) m.count = 1;
     const shadow = this.sun.shadow.needsUpdate, map = this.gl.shadowMap.needsUpdate;

@@ -165,5 +165,5 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     intro.show(v.phase === 'ready' ? { left: Math.ceil(v.left), team: v.players.find(p => p.id === myId)?.team ?? -1 } : null);
     final.show(v);
   }
-  return { view, frame, say, /** You delivered this many, which your score shows. */ gain(n: number) { if (replaying()) return; gained = n; gainTill = performance.now() + 1900; say(`You delivered ${n}`, 'quiet'); }, /** Some of the match went by unseen. */ missed: final.missed };
+  return { view, frame, say, /** You delivered this many, which your score shows. */ gain(n: number) { if (replaying()) return; gained = n; gainTill = performance.now() + 1900; say(`You delivered ${n}`, 'quiet'); } };
 }

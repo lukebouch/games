@@ -28,7 +28,7 @@ export class Director {
     const here = (id: number) => all.some(s => s.id === id), best = (f: (s: Subject) => number) => all.reduce<Subject | undefined>((a, b) => (b.on && (!a || f(b) > f(a)) ? b : a), undefined), was = `${this.who} ${this.shot}`, age = now - this.since;
     const cut = (who: number, at = false) => { this.who = who; this.shot = at ? 'hoop' : TURNS[this.turn++ % TURNS.length]; this.since = now; };
     this.now = now;
-    if (!here(this.who)) cut(best(s => s.n)?.id ?? all[0]?.id ?? 0);
+    if (!here(this.who)) { cut(best(s => s.n)?.id ?? all[0]?.id ?? 0); if (!this.auto) this.shot = 'chase'; }
     if (!this.auto) { this.news = 0; return was !== `${this.who} ${this.shot}`; }
     const coming = best(s => (Math.hypot(s.x - hoop.x, s.y - hoop.y, s.z - hoop.z) < NEAR_HOOP ? s.n : -1));
     if (this.news && here(this.news) && age > LEAST) cut(this.news);

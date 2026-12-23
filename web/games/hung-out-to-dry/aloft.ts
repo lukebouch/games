@@ -51,6 +51,7 @@ export class Track {
   get newest() { return this.seen.at(-1); }
   /** Another view of them. What is drawn at `t` doesn't jump, though this may show that they weren't quite where we thought. */
   add(time: number, { p, f, life }: G.Plane, t: number) {
+    if (time <= (this.newest?.t ?? -Infinity)) return;
     const { seen, a, b, c, d } = this, last = seen.at(-1), was = !!last && last.life === life && this.at(t, a) && this.at(t - TICK, b);
     // How they got here while nothing was heard isn't known.
     if (last && time - last.t > ON + STOP) seen.length = 0;

@@ -99,6 +99,11 @@ void main() {
   vec3 best = here.rgb; float bv = 1e9, turn = texture(noise, u * vec2(20., 11.)).r * .75;
   // One sixth of the way round, and a third of that to either side.
   vec2 way = vec2(cos(turn), sin(turn)); const mat2 SIXTH = mat2(.50011, .86596, -.86596, .50011), ASIDE = mat2(.93937, .34290, -.34290, .93937);
+  // Where all of it is one color already, as most of the sky and sea is, there is nothing to choose between.
+  vec2 A = way * px * wide, B = (SIXTH * way) * px * wide, C = B - A;
+  vec3 a0 = texture(t, p + A).rgb, a1 = texture(t, p - A).rgb, b0 = texture(t, p + B).rgb, b1 = texture(t, p - B).rgb, c0 = texture(t, p + C).rgb, c1 = texture(t, p - C).rgb;
+  vec3 apart = max(here.rgb, max(max(max(a0, a1), max(b0, b1)), max(c0, c1))) - min(here.rgb, min(min(min(a0, a1), min(b0, b1)), min(c0, c1)));
+  if (max(apart.r, max(apart.g, apart.b)) < .0125) { o = vec4((here.rgb + a0 + a1 + b0 + b1 + c0 + c1) / 7., 1.); return; }
   for (int k = 0; k < 6; k++) {
     vec3 m = here.rgb * 2., q = here.rgb * here.rgb * 2.;
     vec2 s = px * wide / 3., a = way * s, b = (ASIDE * way) * s, c = (way * ASIDE) * s;

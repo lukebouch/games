@@ -42,8 +42,8 @@ test('the music is the evening alone when flying empty, has its tune with a line
   // The top of the song is for the big moments, and bringing a long line home is one.
   const home = mix(intensity(me(14), [], { x: 0, z: -40 }, 100)); assert.ok(home[3] > 0.5, `${home}`);
 });
-test('a match opens with the tune, and an empty line lets it go within a few bars', () => {
-  assert.ok(mix(OPENING)[2] === 1 && mix(OPENING)[3] > 0.5);
+test('a match opens with the whole band, and an empty line lets it go within a few bars', () => {
+  assert.ok(mix(OPENING).every(v => v === 1));
   const t = new Tension(); t.level = OPENING;
   for (let i = 0; i < 60 * 12; i++) t.toward(CALM, 1 / 60);
   assert.ok(mix(t.level)[2] === 0, `${t.level}`);

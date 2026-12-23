@@ -127,7 +127,7 @@ export class Aloft {
   private later: Later[] = [];
   /** Where each falling piece was seen to hang, from where it was, and when it was let go. */
   private from = new Map<number, { x: number; y: number; z: number; t: number }>();
-  private down = { x: 0, y: 0, z: 0, down: false };
+  private down = { x: 0, y: 0, z: 0, down: false, age: 0 };
   /** When a frame was last drawn, everyone last moved, and a view last came, that by the server's clock. */
   private framed = -Infinity; private flown = -Infinity; private heard = -Infinity;
   private me: number | null;
@@ -194,11 +194,14 @@ export class Aloft {
       const a = falling(l, now), x = d.hang[o] - a.x, y = d.hang[o + 1] - a.y, z = d.hang[o + 2] - a.z;
       if (Math.hypot(x, y, z) < 40) this.from.set(f, { x, y, z, t: now });
     });
-    for (const [f, o] of this.from) if (now - o.t > JOIN) this.from.delete(f);
+    for (const f of this.from.keys()) if (!this.fallen.some(l => l.id === f)) this.from.delete(f);
   }
-  /** Where a falling piece is to be drawn. The same one every time, written over. */
+  /** Where a falling piece is to be drawn, and for how long it has been seen to fall. The same one every time, written over. */
   fall(l: G.Loose) {
-    const a = falling(l, this.time, this.down), o = this.from.get(l.id), u = o ? (this.time - o.t) / JOIN : 1;
+    const a = this.down, o = this.from.get(l.id);
+    falling(l, this.time, a);
+    a.age = Math.max(0, this.time - (o ?? l).t);
+    const u = a.age / JOIN;
     if (o && u < 1) { const k = 1 - u * u * (3 - 2 * u); a.x += o.x * k; a.y += o.y * k; a.z += o.z * k; }
     return a;
   }

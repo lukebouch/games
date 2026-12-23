@@ -94,7 +94,8 @@ function steer(b: P.Body, to: { x: number; y: number; z: number }, m: Brain, tim
   const B = L.BRIDGE, gap = (B.z - b.z) / (sz || 1e-6);
   if (gap > 0 && gap < 110 && Math.abs(b.x + sx * gap - B.x) < B.reach + 10) {
     const y = b.y + Math.tan(b.pitch) * gap, x = b.x + sx * gap - B.x, tower = Math.abs(Math.abs(x) - B.tower) < 10;
-    if (tower && y < B.top + 8) off = Math.abs(x) > B.tower === x > 0 ? -0.6 : 0.6;
+    // To whichever side of it is nearer, which is the other hand on the way back south.
+    if (tower && y < B.top + 8) off = (Math.abs(x) > B.tower === x > 0 ? -0.6 : 0.6) * (sz < 0 ? 1 : -1);
     if (Math.abs(y - B.deck) < 10 || tower) pitch = Math.max(pitch, Math.atan2((tower ? B.top : B.deck) + 16 - b.y, gap));
   }
   for (const d of [20, 40, 60]) if (b.y + Math.sin(b.pitch) * d < 40 && L.blocked(b.x + sx * d, b.y + Math.sin(b.pitch) * d, b.z + sz * d, 5)) pitch = Math.max(pitch, 0.5);

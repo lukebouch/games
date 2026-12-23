@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { Eye } from './camera.ts';
 import * as L from './land.ts';
+import { Parade } from './parade.ts';
 import * as P from './physics.ts';
 
 test('the camera never jumps as a plane goes through the hoop, or just past it', () => {
@@ -19,14 +20,28 @@ test('the camera never jumps as a plane goes through the hoop, or just past it',
   }
 });
 
-test('whoever looks on sees them all the way through the hoop, and the hoop too', () => {
-  for (const hoop of L.spots()) for (const from of [0, Math.PI, 0.9, -0.9, Math.PI - 0.9]) {
-    const cam = new PerspectiveCamera(57, 1.8, 0.5, 4000), eye = new Eye(cam), yaw = hoop.yaw + from, b = P.newBody(hoop.x + Math.sin(yaw) * 150, hoop.y, hoop.z + Math.cos(yaw) * 150, yaw);
+test('whoever looks on sees them all the way through the hoop, and the hoop too, also on a phone held upright', () => {
+  for (const aspect of [1.8, 1, 0.46]) for (const hoop of L.spots()) for (const from of [0, Math.PI, 0.9, -0.9, Math.PI - 0.9]) {
+    const cam = new PerspectiveCamera(57, aspect, 0.5, 4000), eye = new Eye(cam), yaw = hoop.yaw + from, b = P.newBody(hoop.x + Math.sin(yaw) * 150, hoop.y, hoop.z + Math.cos(yaw) * 150, yaw);
     for (let i = 0; i < 150; i++) {
       b.x -= Math.sin(yaw); b.z -= Math.cos(yaw);
       eye.look(1 / 60, { who: 1, d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] }, fast: false, hoop, shot: 'hoop', others: new Map(), fallen: null, left: 0, lap: 0 });
       cam.updateProjectionMatrix();
-      for (const [what, q] of [['the hoop', hoop], ['the plane', b]] as const) { const at = new Vector3(q.x, q.y, q.z).project(cam); assert.ok(at.z < 1 && Math.abs(at.x) < 0.9 && Math.abs(at.y) < 0.9, `${what} is out of sight ${150 - i} m from the hoop at ${Math.round(hoop.x)}, ${Math.round(hoop.z)}, from ${from.toFixed(1)}`); }
+      for (const [what, q] of [['the hoop', hoop], ['the plane', b]] as const) { const at = new Vector3(q.x, q.y, q.z).project(cam); assert.ok(at.z < 1 && Math.abs(at.x) < 0.9 && Math.abs(at.y) < 0.9, `${what} is out of sight ${150 - i} m from the hoop at ${Math.round(hoop.x)}, ${Math.round(hoop.z)}, from ${from.toFixed(1)}, ${aspect} wide`); }
+    }
+  }
+});
+test('all who won fly in view beside the result', () => {
+  for (const n of [1, 2, 3, 4]) {
+    const all = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, score: 40 - i, team: i < n ? 0 : 1, color: i })), lap = new Parade(all, n > 1 ? [9, 5] : []), cam = new PerspectiveCamera(50, 1.72, 0.5, 4000), eye = new Eye(cam);
+    for (const { id } of all.slice(0, n)) {
+      let seen = 0;
+      for (let i = 0; i < 900; i++) {
+        eye.look(1 / 30, { who: lap.lead, d: { ...lap.at(lap.lead, i / 30), v: 30, roll: 0, side: 1, f: 0, on: true, life: 1, trail: null!, hang: [] }, fast: false, hoop: L.spots()[0], shot: 'chase', others: new Map(), fallen: null, left: 0, lap: lap.front }); cam.updateProjectionMatrix();
+        // The result covers the right of the picture.
+        const { x, y, z } = lap.at(id, i / 30), at = new Vector3(x, y, z).project(cam); if (at.x > -1 && at.x < 0.25 && Math.abs(at.y) < 0.9) seen++;
+      }
+      assert.ok(seen > 900 * 0.85, `number ${id} of ${n} for ${Math.round(seen / 9)}% of the time`);
     }
   }
 });

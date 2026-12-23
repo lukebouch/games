@@ -4,6 +4,7 @@ import * as L from './land.ts';
 import * as P from './physics.ts';
 import type { Shot } from './director.ts';
 import type { Drawn } from './drawn.ts';
+import { ABREAST, BEHIND } from './parade.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { angle, clamp, lerp } from '../../kit/math.ts';
 
@@ -174,24 +175,27 @@ export class Eye {
     c.fov += (FOV - 5 - c.fov) * (1 - Math.exp(-dt * 3));
     const lean = c.lean; this.aim(dt, { x: p.x, y: p.y - 3.4, z: p.z }, false, 3.6 * Math.min(1, this.down * 4)); this.cam.rotation.z = lean;
   }
-  /** Alongside the lap of honor, looking back at whoever leads it, who is kept to the left of a wide screen and the top of a tall one, where no card is. */
+  /** Alongside the lap of honor, looking back at whoever leads it, or on a wide screen at all who won, kept to the left of a wide screen and the top of a tall one, where no card is. */
   private abreast(dt: number, d: Drawn, front: number) {
     const c = this.at, fresh = c.seen !== 0.7, look = this.cam, tall = look.aspect < 1;
     if (fresh) { this.drift = 0; c.lean = d.yaw; c.seen = 0.7; }
     if (!still()) this.drift += dt;
     c.lean += angle(d.yaw - c.lean) * (1 - Math.exp(-dt * 1.6));
-    const a = c.lean - 2.62 - 0.3 * Math.sin(this.drift * 0.2 + 0.2), r = (tall ? 25 : 21) + (front - 1) * 6, up = 2.8 + 1.7 * Math.sin(this.drift * 0.27);
-    c.x = d.x + Math.sin(a) * r; c.z = d.z + Math.cos(a) * r; c.y = d.y + up; c.fov = 50;
-    const half = Math.tan(c.fov / 2 * Math.PI / 180), yaw = Math.atan2(c.x - d.x, c.z - d.z), pitch = -Math.atan2(up, r);
-    this.put(pitch - Math.atan((tall ? 0.44 : 0.1) * half), yaw - Math.atan((tall ? 0 : 0.53) * half * look.aspect), 0);
+    const a = c.lean - 2.62 - 0.3 * Math.sin(this.drift * 0.2 + 0.2), r = (tall ? 25 : 21) + (front - 1) * (tall ? 6 : 15.5 / look.aspect), up = 2.8 + 1.7 * Math.sin(this.drift * 0.27);
+    // The middle of those who won (parade.ts): with an even number of them it is beside the leader.
+    const row = tall ? 0 : front - 1, aside = row % 2 * -ABREAST / 2, back = row / 4 * BEHIND, s = Math.sin(c.lean), q = Math.cos(c.lean), x = d.x + q * aside + s * back, z = d.z - s * aside + q * back;
+    c.x = x + Math.sin(a) * r; c.z = z + Math.cos(a) * r; c.y = d.y + up; c.fov = 50;
+    const half = Math.tan(c.fov / 2 * Math.PI / 180), pitch = -Math.atan2(up, r);
+    this.put(pitch - Math.atan((tall ? 0.44 : 0.1) * half), a - Math.atan((tall ? 0 : row ? 0.4 : 0.53) * half * look.aspect), 0);
     c.yaw = look.rotation.y; c.pitch = look.rotation.x;
   }
-  /** From beyond the hoop, a little above it and to one side, so that it is seen open and they come through it towards you. */
+  /** From beyond the hoop, a little above it and to one side, so that it is seen open and they come through it towards you. A tall screen sees less to the sides, so there it is nearer to the way they come. */
   private beyond(dt: number, hoop: L.Spot, d: Drawn | undefined) {
     const c = this.at, fresh = !this.stand;
     if (!this.stand) {
-      const a = hoop.yaw + (d && Math.sin(hoop.yaw) * (hoop.x - d.x) + Math.cos(hoop.yaw) * (hoop.z - d.z) < 0 ? Math.PI : 0), r = 62 / Math.sqrt(Math.min(1, this.cam.aspect));
-      const at = (turn: number) => { const s = Math.sin(a + turn), q = Math.cos(a + turn), x = hoop.x + s * r, z = hoop.z + q * r; return { x, z, y: Math.max(hoop.y + 8, tops(L.highest(x, z, -s, -q, 30, 6))), who: 0 }; };
+      const way = d ? Math.atan2(hoop.x - d.x, hoop.z - d.z) : hoop.yaw, tall = clamp(1.5 - this.cam.aspect, 0, 0.8) * 1.25, r = 62 / Math.sqrt(Math.min(1, this.cam.aspect));
+      const through = hoop.yaw + (Math.cos(way - hoop.yaw) < 0 ? Math.PI : 0), a = through + angle(way - through) * tall;
+      const at = (turn: number) => { const by = a + turn * (1 - tall * 0.6), s = Math.sin(by), q = Math.cos(by), x = hoop.x + s * r, z = hoop.z + q * r; return { x, z, y: Math.max(hoop.y + 8, tops(L.highest(x, z, -s, -q, 30, 6))), who: 0 }; };
       const stands = [0.45, -0.45, 0.75, -0.75, 0.1, 1.1, -1.1].map(at), sees = stands.filter(p => !L.blocked(p.x, p.y, p.z, 4) && open(p, hoop));
       this.stand = sees.find(p => !d || open(p, d)) ?? sees[0] ?? stands[2];
     }

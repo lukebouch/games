@@ -6,6 +6,8 @@ import { clamp } from '../../kit/math.ts';
 
 /** How fast it goes, how long the last moment of the match flies on before it, and how much room is kept over the land. */
 export const PACE = 30, HOLD = 0.9, ROOM = 34;
+/** How far to the side of each other those who won fly, and how far behind each other. */
+export const ABREAST = 12.5, BEHIND = 9;
 /** A loop out over the mouth of the fjord and back in over the bridge. */
 const MID = [2, 262], WIDE = 118, DEEP = 218, N = 180;
 type Mark = { x: number; y: number; z: number; s: number };
@@ -47,8 +49,8 @@ export class Parade {
     const won = ranked(champions(all, teams), p => p.score), first = won.length ? won : ranked([...all], p => p.score).slice(0, 1), rest = ranked(all.filter(p => !first.includes(p)), p => p.score);
     this.lead = first[0]?.id ?? 0; this.front = Math.max(1, first.length); track(); this.start = start * long;
     // The first in the middle, then out to either side by turns.
-    first.forEach((p, i) => { const k = Math.ceil(i / 2) * (i % 2 ? -1 : 1); this.slots.set(p.id, { back: Math.abs(k) * 9, side: k * 21, up: Math.abs(k) * -1.5 }); if (won.length) this.lines.set(p.id, Array.from({ length: Math.min(G.FULL, p.score) }, (_, i) => (i * 3 + (i >> 1)) % L.KINDS).join('')); });
-    const out = Math.ceil((first.length - 1) / 2) * 21;
+    first.forEach((p, i) => { const k = Math.ceil(i / 2) * (i % 2 ? -1 : 1); this.slots.set(p.id, { back: Math.abs(k) * BEHIND, side: k * ABREAST, up: Math.abs(k) * -1.5 }); if (won.length) this.lines.set(p.id, Array.from({ length: Math.min(G.FULL, p.score) }, (_, i) => (i * 3 + (i >> 1)) % L.KINDS).join('')); });
+    const out = Math.ceil((first.length - 1) / 2) * ABREAST;
     rest.forEach((p, i) => { const row = i >> 1, k = i % 2 ? -1 : 1; this.slots.set(p.id, { back: 25 + row * 21 + (i % 2) * 8, side: k * (Math.min(out, 21) + 20 + row * 7), up: 5 + row * 5.5 + (i % 2) * 2.5 }); });
   }
   /** What they trail. */

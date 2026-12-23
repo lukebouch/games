@@ -63,7 +63,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     if (w !== room.w || ht !== room.ht) {
       room.w = w; room.ht = ht; looked = 0;
       const em = parseFloat(getComputedStyle(hud).fontSize) || 16;
-      room.notch = parseFloat(getComputedStyle(under).paddingLeft) || 0; on = w < 620 ? 12 : 0; span = on ? w / em - on : 21; rows = spectating ? (ht < 480 ? 4 : G.MOST) : ht < 480 ? 2 : w < 560 ? 3 : 4;
+      room.notch = parseFloat(getComputedStyle(under).paddingLeft) || 0; on = w < 620 ? 12 : 0; span = on ? w / em - on : 21; rows = spectating ? (ht < 480 || w < 560 ? 4 : G.MOST) : ht < 480 ? 2 : w < 560 ? 3 : 4;
     }
     if (now < looked) return;
     looked = now + 500;

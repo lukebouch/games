@@ -16,15 +16,17 @@ export function lineBox(into: HTMLElement, signal: AbortSignal) {
   const FROM = 102;
   const box = mount<Line>(into, signal, m => {
     const n = m.kinds.length, w = m.span * 16, all = w + m.on * 16, rope = (x: number) => { const t = x / all; return m.on ? 12 + 40 * t * (1 - t) : 13 - 13 * t + 52 * t * (1 - t); };
-    const place = (i: number, of: number) => { const x = FROM + 12 + i * Math.min(27, (w - FROM - 36) / Math.max(1, of - 1)); return { transform: `translate(${x.toFixed(1)}px,${rope(x).toFixed(1)}px)` }; };
+    // More than there is room for are only counted.
+    const room = Math.floor((w - FROM - 36) / 7) + 1;
+    const place = (i: number, of: number) => { const x = FROM + 12 + i * Math.min(27, (w - FROM - 36) / Math.max(1, Math.min(of, room) - 1)); return { transform: `translate(${x.toFixed(1)}px,${rope(x).toFixed(1)}px)` }; };
     const hung = (kind: string, i: number) => [h(Piece, { kind: +kind, seed: m.dyes[i] }), h('path', { class: 'hd-peg', d: 'M0-3V4' })];
     return [
       h('svg', { viewBox: `0 0 ${w} 76`, style: { width: `${m.span}em` }, 'aria-hidden': 'true' },
         h(Rope, { d: `M-120 -4L${Array.from({ length: 17 }, (_, i) => `${i * all / 16} ${rope(i * all / 16).toFixed(1)}`).join('L')}L${all + 120} ${m.on ? -4 : -50}` }),
         // The nearest to the plane is drawn over the next, as it is out there.
-        [...m.kinds].map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, hung(k, i)))).reverse(),
-        [...m.lost].map((k, i) => i >= n && h('g', { key: `${m.turn} ${i}`, style: place(i, m.lost.length) }, h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, hung(k, i))))),
-      h('b', { key: `n${m.turn}`, class: `hd-cloth hd-count${m.turn ? m.lost ? ' less' : ' more' : ''}` }, n),
+        [...m.kinds.slice(0, room)].map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, hung(k, i)))).reverse(),
+        [...m.lost.slice(0, room)].map((k, i) => i >= n && h('g', { key: `${m.turn} ${i}`, style: place(i, m.lost.length) }, h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, hung(k, i))))),
+      h('b', { key: `n${m.turn}`, class: `hd-cloth hd-count${m.turn ? m.lost ? ' less' : ' more' : ''}` }, n, n >= G.FULL && h('small', null, 'Full')),
     ];
   }, { cls: 'hd-line' });
   box.root.setAttribute('role', 'img');
@@ -37,7 +39,7 @@ export function lineBox(into: HTMLElement, signal: AbortSignal) {
       const dyes = Array.from(who.kinds, (_, i) => dye(i));
       if (lost) dyes.push(...was!.dyes.slice(dyes.length));
       was = { id: who.id, kinds: who.kinds, dyes };
-      if (box.show({ kinds: who.kinds, dyes, span, on, lost, how, turn })) box.root.ariaLabel = `${who.kinds.length} on ${mine ? 'your' : 'their'} line`;
+      if (box.show({ kinds: who.kinds, dyes, span, on, lost, how, turn })) box.root.ariaLabel = `${who.kinds.length} on ${mine ? 'your' : 'their'} line${who.kinds.length < G.FULL ? '' : ', which is full'}`;
     },
   };
 }

@@ -22,7 +22,7 @@ function shown(all: G.Plane[], myId: number, most: number) {
   if (most === 2) return me ? [table[me - 1], table[me]] : table.slice(0, 2);
   return [...table.slice(0, most - 1), table[me]];
 }
-type Row = { id: number; name: string; score: number; color: number; team: number; at: number };
+type Row = { id: number; name: string; score: number; color: number; team: number; at: number; gain: number };
 export function board(into: HTMLElement, ctx: Context<G.Settings, G.Input>, who: Who) {
   const { myId, signal } = ctx;
   const box = mount<{ clock: string; hurry: boolean; rows: Row[]; n: number }>(into, signal, m => [
@@ -30,14 +30,14 @@ export function board(into: HTMLElement, ctx: Context<G.Settings, G.Input>, who:
     h('div', { class: 'hd-cloth' },
       h('b', { class: m.hurry ? 'hd-clock hurry' : 'hd-clock', key: m.hurry ? m.clock : 'clock', role: 'timer', 'aria-label': 'Time left' }, m.clock),
       // Always in the same order on the page, and moved to their places, so that they slide past each other.
-      h('div', { class: 'hd-rows', style: { '--n': m.n } }, m.rows.map(r => h('p', { key: r.id, class: r.at < 0 ? 'me' : '', style: { '--at': Math.abs(r.at) - 1 } }, h(Mark, { color: r.color, team: r.team }), h('span', null, r.name), h('b', { key: r.score }, r.score))))),
+      h('div', { class: 'hd-rows', style: { '--n': m.n } }, m.rows.map(r => h('p', { key: r.id, class: r.at < 0 ? 'me' : '', style: { '--at': Math.abs(r.at) - 1 } }, h(Mark, { color: r.color, team: r.team }), h('span', null, r.name), h('b', { key: r.score }, r.score), r.gain > 0 && h('em', { key: `+${r.score}`, 'aria-hidden': 'true' }, `+${r.gain}`))))),
   ], { cls: 'hd-board' });
   return {
-    /** `most` is how many rows there is room for. */
-    show(v: G.View, most: number) {
+    /** `most` is how many rows there is room for, and `gain` what you have only just delivered. */
+    show(v: G.View, most: number, gain: number) {
       const going = v.phase === 'play', mine = v.players.find(p => p.id === myId);
-      const rows: Row[] = v.teams.length ? ranked(v.teams.map((score, team) => ({ score, team })), t => t.score).map((t, i) => ({ id: t.team, name: G.TEAM_NAMES[t.team], score: t.score, color: 0, team: t.team, at: (i + 1) * (t.team === mine?.team ? -1 : 1) }))
-        : shown(v.players, myId, most).map((p, i) => ({ id: p.id, name: p.id === myId ? 'You' : who(p.id), score: p.score, color: p.color, team: -1, at: (i + 1) * (p.id === myId ? -1 : 1) }));
+      const rows: Row[] = v.teams.length ? ranked(v.teams.map((score, team) => ({ score, team })), t => t.score).map((t, i) => ({ id: t.team, name: G.TEAM_NAMES[t.team], score: t.score, color: 0, team: t.team, at: (i + 1) * (t.team === mine?.team ? -1 : 1), gain: t.team === mine?.team ? gain : 0 }))
+        : shown(v.players, myId, most).map((p, i) => ({ id: p.id, name: p.id === myId ? 'You' : who(p.id), score: p.score, color: p.color, team: -1, at: (i + 1) * (p.id === myId ? -1 : 1), gain: p.id === myId ? gain : 0 }));
       box.show(v.phase === 'over' ? null : { clock: mmss(going ? v.left : ctx.settings.minutes * 60), hurry: going && v.left <= G.HURRY, n: rows.length, rows: rows.sort((a, b) => a.id - b.id) });
     },
   };

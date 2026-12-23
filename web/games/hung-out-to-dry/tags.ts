@@ -10,8 +10,8 @@ export type Look = { cls: string; words: string; count?: string; rich?: boolean;
 const hits = (l: number, r: number, t: number, b: number, o: Rect, gap: number) => l < o.r + gap && r > o.l - gap && t < o.b + gap && b > o.t - gap;
 
 export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
-  const all = new Map<string, Tag>(), taken: Rect[] = [], spot = new Vector3(), kept: Rect = { l: 0, r: 0, t: 0, b: 0 };
-  let w = 0, ht = 0, notch = 0, ease = 1;
+  const all = new Map<string, Tag>(), taken: Rect[] = [], spot = new Vector3(), pool: Rect[] = [];
+  let w = 0, ht = 0, notch = 0, ease = 1, kept = 0;
   function make(): Tag {
     const ring = el('i', 'hd-ring'), words = el('span'), count = el('b'), root = el('div', '', ring, words, count);
     into.append(root);
@@ -28,22 +28,25 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
     t.count.hidden = !o.count; t.count.className = o.rich ? 'rich' : ''; text(t.count, o.count ?? '');
     t.w = t.root.offsetWidth; t.h = t.root.offsetHeight;
   }
+  /** Whether there is nothing there, and it is on the screen. */
+  function clear(l: number, r: number, t: number, b: number) { if (t < 4 || b > ht - 4) return false; for (const p of taken) if (hits(l, r, t, b, p, 5)) return false; return true; }
   return {
     /** Before the others each frame. Tags put first have first pick of the room. */
     begin(width: number, height: number, inset: number, dt: number, panels: readonly Rect[]) {
       w = width; ht = height; notch = inset; ease = 1 - Math.exp(-dt * 14);
-      taken.length = 0; for (const p of panels) taken.push(p);
+      taken.length = kept = 0; for (const p of panels) taken.push(p);
       for (const t of all.values()) t.used = false;
     },
-    /** Nothing goes over what is there, so far to each side and up and down: the plane that is flown. */
+    /** Nothing goes over what is there, so far to each side and up and down, unless it fills the screen. */
     keep(x: number, y: number, z: number, wide: number, tall: number) {
       spot.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
       if (spot.z > -1) return;
       const k = ht / 2 * cam.projectionMatrix.elements[5] / -spot.z;
+      if (tall * k > ht * 0.36) return;
       spot.applyMatrix4(cam.projectionMatrix);
-      const sx = (spot.x + 1) * w / 2, sy = (1 - spot.y) * ht / 2;
-      kept.l = sx - wide * k; kept.r = sx + wide * k; kept.t = sy - tall * k; kept.b = sy + tall * k;
-      taken.push(kept);
+      const sx = (spot.x + 1) * w / 2, sy = (1 - spot.y) * ht / 2, o = pool[kept] ??= { l: 0, r: 0, t: 0, b: 0 };
+      kept++; o.l = sx - wide * k; o.r = sx + wide * k; o.t = sy - tall * k; o.b = sy + tall * k;
+      taken.push(o);
     },
     /** Beside a place in the world. Says whether it is shown. */
     put(key: string, o: Look, x: number, y: number, z: number) {
@@ -64,17 +67,20 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
       if (!t) all.set(key, t = make());
       dress(t, o, way);
       // Held by the middle of its foot, and whole.
-      const half = t.w / 2 + (way ? 14 : 4), px = clamp(sx, Math.min(w / 2, half + 8 + notch), Math.max(w / 2, w - half - 8 - notch)), py = clamp(sy, t.h + 16, ht - 16);
-      let nx = px, ny = py, room = false;
-      // Up or down to the nearest room there is. Where there is none, further in.
-      for (let i = 0; i < (o.gives ? 1 : 12) && !room; i++) {
-        nx = px + Math.sign(w / 2 - px) * Math.min(i * 40, Math.abs(w / 2 - px));
-        let best = Infinity;
-        const free = (y: number) => { if (y - t.h < 4 || y > ht - 4 || Math.abs(y - py) >= best) return; for (const p of taken) if (hits(nx - half, nx + half, y - t.h, y, p, 5)) return; best = Math.abs(y - py); ny = y; room = true; };
-        free(py);
-        if (!room) for (const p of taken) { if (o.gives && Math.abs(p.t - py) > t.h * 2) continue; free(p.t - 6); free(p.b + t.h + 6); }
+      const half = t.w / 2 + (way ? 14 : 4), left = Math.min(w / 2, half + 8 + notch), right = Math.max(w / 2, w - half - 8 - notch), px = clamp(sx, left, right), py = clamp(sy, t.h + 16, ht - 16);
+      // One that gives stays put rather than climb over the rest, but isn't dropped as soon as it is in the way.
+      const far = o.gives ? t.h * (fresh ? 0.6 : 1.5) : Infinity;
+      // To the nearest room there is, sooner up or down than aside, but along the top and foot of the screen for what is beyond them. What it costs to leave where it is keeps it from going back and forth.
+      const along = way === ' to-u' || way === ' to-d', aside = along ? 1 : 2, rise = along ? 3 : 1;
+      let nx = px, ny = py, best = Infinity;
+      for (let i = 0; i < (o.gives ? 1 : 24) && (i + 1 >> 1) * 40 * aside < best; i++) {
+        const x = clamp(px + (i + 1 >> 1) * (i % 2 ? -40 : 40), left, right);
+        for (let j = -1; j < taken.length * 2; j++) {
+          const y = j < 0 ? py : j % 2 ? taken[j >> 1].b + t.h + 6 : taken[j >> 1].t - 6, by = Math.abs(y - py), cost = Math.abs(x - px) * aside + by * rise + (fresh ? 0 : 0.3 * (Math.abs(x - sx - t.dx) + Math.abs(y - sy - t.dy)));
+          if (by <= far && cost < best && clear(x - half, x + half, y - t.h, y)) { best = cost; nx = x; ny = y; }
+        }
       }
-      if (o.gives && (!room || Math.abs(ny - py) > t.h * 2.2)) return false;
+      if (best === Infinity && o.gives) return false;
       t.used = true;
       // Steps aside smoothly, and starts where it belongs.
       const k = fresh ? 1 : ease;

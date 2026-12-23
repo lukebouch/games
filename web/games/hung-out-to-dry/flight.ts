@@ -121,7 +121,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       const p = plane(e.id);
       if (show) moments.crash(e.p, e.id, e.n, d, p?.color ?? 0, p?.team ?? G.SOLO);
     } else if (e.e === 'bank') {
-      if (e.id === myId) { tell(S.bank(e.n)); hud.say(`+${e.n} delivered`, 'good'); eye.knock(0.4); } else sound(v => S.bank(e.n, v), e.p, 400);
+      if (e.id === myId) { tell(S.bank(e.n)); hud.gain(e.n); eye.knock(0.4); } else sound(v => S.bank(e.n, v), e.p, 400);
       if (show) {
         const p = plane(e.id), kinds = was?.players.find(q => q.id === e.id)?.kinds ?? '', gap = Math.min(0.035, 0.5 / e.n);
         ctx.feed(`${you(e.id)} delivered ${e.n}`);

@@ -9,7 +9,7 @@ for (const [width, height, notch] of [[874, 290, 62], [874, 402, 62], [667, 240,
   await create(g); await insets(g, { left: notch, right: notch, bottom: notch && 21 });
   await pick(g, 'Hung Out to Dry'); await start(g);
   await told(g, () => g.last?.view.phase === 'play', 'playing', 60_000);
-  await expect(g.page.locator('.hd-boost')).toBeVisible({ timeout: 60_000 });
+  await expect(g.page.locator('.hd-line')).toBeVisible({ timeout: 60_000 });
   expect(await box(g, '.hd-box canvas')).toMatchObject({ l: 0, t: 0, r: width, b: height });
   await g.page.locator('.hd-more').tap(); await expect(g.page.locator('#leave')).toBeVisible();
   await g.page.screenshot({ path: info.outputPath('open.png') });

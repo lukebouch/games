@@ -4,9 +4,9 @@ import type { Input } from './input.ts';
 import type { Body } from './physics.ts';
 
 export const SETTINGS = {
-  mode: { label: 'Mode', value: 0, options: [[0, 'Everyone for themselves'], [1, 'Two teams']] },
+  mode: { label: 'Mode', value: 0, options: [[0, 'Free for all'], [1, 'Two teams']] },
   minutes: { label: 'Match length', value: 3, options: [[2, '2 min'], [3, '3 min'], [5, '5 min']] },
-  robots: { label: 'Robots', value: -1, options: [[-1, '3, only when alone'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, 'Fill every seat']] },
+  robots: { label: 'Robots', value: -1, options: [[-1, '3 if alone'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, 'Every seat']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
@@ -14,7 +14,7 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'hung-out-to-dry', name: 'Hung Out to Dry', players: [1, 8], settings: SETTINGS,
   tagline: 'Biplanes fight over the laundry.',
-  about: 'Biplanes over a fjord trail clotheslines. Collect laundry, cut other people’s lines with a wing or a clothespin, catch what falls, and fly it through the hoop. Most delivered wins.',
+  about: 'Your biplane trails a clothesline. Fill it with laundry and fly it through the hoop. Cut other people’s lines with your wing, and catch what falls. Whoever delivers the most wins.',
 };
 export const MOST = 8;
 export const SOLO = -1, RED = 0, BLUE = 1;

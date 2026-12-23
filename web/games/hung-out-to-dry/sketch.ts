@@ -56,7 +56,6 @@ export class Sketch {
     for (let k = 0, t = 0; k < rows; k++) {
       const d0 = row(k), d1 = row(k + 1), a = Array.from({ length: fine + 1 }, (_, i) => spot(i, d0)), b = Array.from({ length: fine + 1 }, (_, i) => spot(i, d1)), pa = a.map(p => this.at(...p)), pb = b.map(p => this.at(...p)), haze = clamp((d0 - 180) / 1500, 0, 0.62);
       for (let i = 0; i < fine; i++) {
-        if (Math.max(a[i][1], a[i + 1][1], b[i][1], b[i + 1][1]) <= 0 && d0 > 700) continue;
         const [x, y, z] = [0, 1, 2].map(n => (a[i][n] + b[i + 1][n]) / 2), g = L.ground(x, z);
         let col: V;
         if (g < 0.3) col = mix(hex(WATER.deep), hex(WATER.shallow), L.smooth(-18, -1, g) * 0.9);

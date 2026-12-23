@@ -84,13 +84,14 @@ export const start: Sound = k => play(k, k.out, 'catching', 0.3);
 /** In the air again. */
 export const back: Sound = k => { play(k, k.out, 'shove', 0.3, 0, 1.15); [0, 1, 2, 3].forEach(i => note(k, k.out, 'harp', k.n(i) * 4, 0.24 + i * 0.03, i * 0.075)); };
 /** The bubble round you goes: you can be cut again. It swells first, for a moment. */
-export const bare: Sound = k => { play(k, k.out, 'popped', 0.7, 0.14); note(k, k.out, 'harp', k.n(4) * 4, 0.18, 0.2); note(k, k.out, 'harp', k.n(3) * 4, 0.2, 0.29); };
+export const bare: Sound = k => { play(k, k.out, 'popped', 0.88, 0.14); note(k, k.out, 'harp', k.n(4) * 4, 0.18, 0.2); note(k, k.out, 'harp', k.n(3) * 4, 0.2, 0.29); };
 /** The same round somebody else. */
 export const pop = (vol: number): Sound => k => play(k, away(k, vol), 'popped', 0.8, 0.14, some(0.85, 1.1));
 /** The hoop is about to move, and then does. */
 export const warn: Sound = k => { note(k, k.out, 'handbell', k.n(4) * 4, 0.58); note(k, k.out, 'handbell', k.n(4) * 4, 0.64, 0.2); };
 export const move: Sound = k => { play(k, k.out, 'pulley', 0.36); play(k, k.out, 'whirl', 0.4); play(k, k.out, 'suds', 0.3, 0.08); [2, 3, 5].forEach((i, j) => note(k, k.out, 'handbell', k.n(i) * 4, 0.28 + 0.04 * j, 0.1 + j * 0.13)); };
-export const tick: Sound = k => note(k, k.out, 'tock', k.n(2) * 4, 0.42);
+/** Every second before the start, and of the last ten, over the song at its fullest. */
+export const tick: Sound = k => { note(k, k.out, 'tock', k.n(2) * 4, 0.9); note(k, k.out, 'bar', k.n(2) * 4, 0.24); };
 
 // ---- the place. All of it is far off
 export const gull = (vol: number): Sound => k => play(k, away(k, vol), 'gulls', 0.8, 0, some(0.85, 1.12));

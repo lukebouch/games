@@ -100,20 +100,22 @@ export class Ears {
     for (const f of spray()) { const d = Math.hypot(f.x - cam.x, f.y - cam.y, f.z - cam.z), v = f.wide / (1 + (d / 42) ** 2); if (v > loud) { loud = v; at = side(cam, f.x, f.z, d); } }
     to(falls.gain, Math.min(0.11, 0.17 * Math.max(0, loud - 0.05)) * hush, 0.2); to(from.pan, clamp(at * 0.7, -0.7, 0.7), 0.15);
     if (snap.phase === 'ready') return;
-    const clock = this.clock - 0.2, say = (what: keyof typeof due, here: boolean, least: number, more: number, sound: () => void) => { if ((due[what] -= dt) > 0) return; due[what] = here ? least + more * Math.random() : what === 'scatter' || what === 'bleat' || what === 'whoomp' ? 0 : 1.5; if (here) sound(); };
+    const clock = this.clock - 0.2;
+    // Said now and then where there is somebody to say it, and looked for again after `otherwise` seconds where there isn't, which is at once for what answers to you.
+    const say = (what: keyof typeof due, here: boolean, least: number, more: number, otherwise: number, sound: () => void) => { if ((due[what] -= dt) > 0) return; due[what] = here ? least + more * Math.random() : otherwise; if (here) sound(); };
     const [gx, gz, , high] = nearest(cam, FLOCKS, 1), g = Math.hypot(gx - cam.x, high - cam.y, gz - cam.z), [sx, sz, wide] = nearest(cam, PASTURES), s = Math.hypot(sx - cam.x, sz - cam.z);
-    say('scatter', g < 36, 14, 8, () => { due.gull = 12; effect(S.scatter(some(0.4, 0.5) * hush), clock, side(cam, gx, gz, g) * 0.6); });
-    say('bleat', s < wide + 34 && up < over + 40, 9, 7, () => { due.sheep = 9; effect(S.bleat(some(0.42, 0.55) * hush), clock, side(cam, sx, sz, s) * 0.6); });
-    say('gull', g < 240, 11, 17, () => effect(S.gull((0.12 + 0.24 * (1 - g / 240)) * calm), clock, side(cam, gx, gz, g) * 0.8));
-    say('sheep', s < 170 && up < 130, 9, 12, () => effect(S.sheep((0.1 + 0.2 * (1 - s / 170)) * calm), clock, side(cam, sx, sz, s) * 0.8));
+    say('scatter', g < 36, 14, 8, 0, () => { due.gull = 12; effect(S.scatter(some(0.4, 0.5) * hush), clock, side(cam, gx, gz, g) * 0.6); });
+    say('bleat', s < wide + 34 && up < over + 40, 9, 7, 0, () => { due.sheep = 9; effect(S.bleat(some(0.42, 0.55) * hush), clock, side(cam, sx, sz, s) * 0.6); });
+    say('gull', g < 240, 11, 17, 1.5, () => effect(S.gull((0.12 + 0.24 * (1 - g / 240)) * calm), clock, side(cam, gx, gz, g) * 0.8));
+    say('sheep', s < 170 && up < 130, 9, 12, 1.5, () => effect(S.sheep((0.1 + 0.2 * (1 - s / 170)) * calm), clock, side(cam, sx, sz, s) * 0.8));
     // Air thrown back by the bridge, the church or the lighthouse as each is only just missed. A leap of many metres is not flying, but being put somewhere else.
     const miss = gap(cam, tall()), was = this.near, by = miss > was && miss < was + 12 && was < 11 && !this.told;
     this.near = miss; if (by) this.told = true; else if (miss < was) this.told = false;
-    say('whoomp', by, 0.9, 0.3, () => effect(S.pass(clamp(1 - was / 15, 0.25, 0.9) * hush), clock));
+    say('whoomp', by, 0.9, 0.3, 0, () => effect(S.pass(clamp(1 - was / 15, 0.25, 0.9) * hush), clock));
     // The bubbles that are let go ahead of whoever won, for as long as anyone would listen to them.
-    if (this.over > 1) say('suds', this.over < 24, 1.1, 1.6, () => effect(S.bubbles(some(0.12, 0.28)), clock, some(-0.8, 0.8)));
+    if (this.over > 1) say('suds', this.over < 24, 1.1, 1.6, 1.5, () => effect(S.bubbles(some(0.12, 0.28)), clock, some(-0.8, 0.8)));
     const far = Math.hypot(CHURCH.x - cam.x, CHURCH.z - cam.z);
-    say('toll', far < 460, 42, 34, () => effect(S.toll(clamp(0.42 - far / 1500, 0.1, 0.4) * calm), clock, side(cam, CHURCH.x, CHURCH.z, far)));
+    say('toll', far < 460, 42, 34, 1.5, () => effect(S.toll(clamp(0.42 - far / 1500, 0.1, 0.4) * calm), clock, side(cam, CHURCH.x, CHURCH.z, far)));
   }
 }
 type Spot = readonly [x: number, z: number, ...rest: number[]];

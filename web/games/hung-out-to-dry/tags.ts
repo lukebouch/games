@@ -4,7 +4,9 @@ import { clamp } from '../../kit/math.ts';
 import { el, text } from '../../kit/ui/dom.ts';
 
 export type Rect = { l: number; r: number; t: number; b: number };
-type Tag = { root: HTMLElement; ring: HTMLElement; words: HTMLElement; count: HTMLElement; key: string; w: number; h: number; x: number; y: number; /** How far it has been moved out of the way, eased. */ dx: number; dy: number; /** Which way to turn for it, once it is behind. */ turn: number; used: boolean; on: boolean; at: Rect };
+/** How big the picture is, how far in from its sides to keep, and where the panels over it are. */
+export type Room = { w: number; ht: number; notch: number; panels: Rect[] };
+type Tag = { root: HTMLElement; ring: HTMLElement; words: HTMLElement; count: HTMLElement; key: string; w: number; h: number; /** How far it has been moved out of the way, eased. */ dx: number; dy: number; /** Which way to turn for it, once it is behind. */ turn: number; used: boolean; on: boolean; at: Rect };
 /** `ring` is how much of a ring to draw, with `inside` in it. `rich` marks the count as a lot. `edge` keeps it on screen, with an arrow, `away` has it only then, and `gives` lets it go where there is no room. `color` is whose it is. */
 export type Look = { cls: string; words: string; count?: string; rich?: boolean; ring?: number; inside?: string; edge?: boolean; away?: boolean; color?: string; gives?: boolean };
 const hits = (l: number, r: number, t: number, b: number, o: Rect, gap: number) => l < o.r + gap && r > o.l - gap && t < o.b + gap && b > o.t - gap;
@@ -15,7 +17,7 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
   function make(): Tag {
     const ring = el('i', 'hd-ring'), words = el('span'), count = el('b'), root = el('div', '', ring, words, count);
     into.append(root);
-    return { root, ring, words, count, key: '', w: 0, h: 0, x: 0, y: 0, dx: 0, dy: 0, turn: 0, used: false, on: false, at: { l: 0, r: 0, t: 0, b: 0 } };
+    return { root, ring, words, count, key: '', w: 0, h: 0, dx: 0, dy: 0, turn: 0, used: false, on: false, at: { l: 0, r: 0, t: 0, b: 0 } };
   }
   function dress(t: Tag, o: Look, way: string) {
     const ring = o.ring === undefined ? '' : String(Math.round(o.ring * 40) / 40), key = `${o.cls}|${o.words}|${o.count ?? ''}|${o.rich ? 1 : 0}|${ring}|${o.inside ?? ''}|${way}`;
@@ -32,9 +34,9 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
   function clear(l: number, r: number, t: number, b: number) { if (t < 4 || b > ht - 4) return false; for (const p of taken) if (hits(l, r, t, b, p, 5)) return false; return true; }
   return {
     /** Before the others each frame. Tags put first have first pick of the room. */
-    begin(width: number, height: number, inset: number, dt: number, panels: readonly Rect[]) {
-      w = width; ht = height; notch = inset; ease = 1 - Math.exp(-dt * 14);
-      taken.length = kept = 0; for (const p of panels) taken.push(p);
+    begin(room: Room, dt: number) {
+      ({ w, ht, notch } = room); ease = 1 - Math.exp(-dt * 14);
+      taken.length = kept = 0; taken.push(...room.panels);
       for (const t of all.values()) t.used = false;
     },
     /** Nothing goes over what is there, so far to each side and up and down, unless it fills the screen. */
@@ -87,9 +89,9 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
       t.used = true;
       // Steps aside smoothly, and starts where it belongs.
       const k = fresh ? 1 : ease;
-      t.dx += (nx - sx - t.dx) * k; t.dy += (ny - sy - t.dy) * k; t.x = clamp(sx + t.dx, left, right); t.y = sy + t.dy;
+      t.dx += (nx - sx - t.dx) * k; t.dy += (ny - sy - t.dy) * k;
       const a = t.at; a.l = nx - half; a.r = nx + half; a.t = ny - t.h; a.b = ny; taken.push(a);
-      t.root.style.transform = `translate(${t.x.toFixed(1)}px,${t.y.toFixed(1)}px) translate(-50%,-100%)`;
+      t.root.style.transform = `translate(${clamp(sx + t.dx, left, right).toFixed(1)}px,${(sy + t.dy).toFixed(1)}px) translate(-50%,-100%)`;
       if (!t.on) { t.on = true; t.root.classList.add('on'); }
       return true;
     },

@@ -11,7 +11,7 @@ import { COLORS } from '../../shared/protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { clamp, lerp } from '../../kit/math.ts';
 
-const CREAM = '#fff3dc', SUN = '#ffe27a', FOAM = '#f3fbf4', LINEN = ['#ffffff', '#ffe9b8', '#f6cdd6', '#cfe3f2'], GRASS = ['#8f9a35', '#5f7d33', '#c2a545'];
+const CREAM = '#fff3dc', SUN = '#ffe27a', FOAM = '#f0dfe8', SPRAY = '#a9cbe8', CREST = '#fff4e6', LINEN = ['#ffffff', '#ffe9b8', '#f6cdd6', '#cfe3f2'], GRASS = ['#8f9a35', '#5f7d33', '#c2a545'];
 const any = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)], off = (n: number) => (Math.random() - 0.5) * 2 * n;
 /** The same luck each time for the same number, 0 to 1, so that a stroke stays as it was drawn. */
 const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v); };
@@ -161,20 +161,20 @@ export class Moments {
     for (let i = 0; i < w.seas; i++) w.sea[i * 4 + 2] += dt;
     if (w.seas > 1) for (const s of [-1, 1]) this.wake(w, s, cy * s, -sy * s);
   }
-  /** One side of what they leave on the water, which is to `X`, `Z` of them: a line that opens and thins as it goes, and lower still, a sheet of spray thrown up beside them. */
+  /** One side of what they leave on the water, which is to `X`, `Z` of them: dabs of foam that drift apart and thin as they go, and lower still, spray thrown up beside them, which leaves its foam where it comes down. */
   private wake(w: Wake, s: number, X: number, Z: number) {
     const { strokes } = this.world, { sea, seas } = w;
     for (let i = 0; i < seas; i++) {
-      const j = i * 4, age = sea[j + 2], n = w.k - i, a = Math.min(seas - 1, i + 1) * 4, b = Math.max(0, i - 1) * 4, dx = sea[b] - sea[a], dz = sea[b + 1] - sea[a + 1], l = Math.hypot(dx, dz) || 1, o = (0.8 + age * 6.5) * s, fade = clamp(1 - age / 1.5, 0, 1) * Math.min(1, i / 4), brush = clamp(0.42 + 0.7 * Math.sin(n * 0.43 + s) * Math.sin(n * 0.17 - s * 2), 0, 1);
+      const j = i * 4, age = sea[j + 2], n = w.k - i, a = Math.min(seas - 1, i + 1) * 4, b = Math.max(0, i - 1) * 4, dx = sea[b] - sea[a], dz = sea[b + 1] - sea[a + 1], l = Math.hypot(dx, dz) || 1, up = clamp((sea[j + 3] - 0.72) * 20, 0, 1), o = (1 + age * 6.5 + (hash(n * 1.7 + s) - 0.5) * 0.35) * s, fade = clamp(1 - age / 1.5, 0, 1) * Math.min(1, i / 9) * (1 - up * clamp(3.1 - age * 5, 0, 1)), brush = hash(Math.floor(n / 4) + s * 3) < 0.3 ? 0 : 0.25 + 0.75 * hash(n + s * 5);
       if (fade * brush < 0.02 || !sea[j + 3]) { strokes.draw('foam', FOAM); continue; }
-      strokes.to(sea[j] + dz / l * o, 0.22, sea[j + 1] - dx / l * o, (0.1 + 0.42 * fade) * sea[j + 3] * brush);
+      strokes.to(sea[j] + dz / l * o, 0.22, sea[j + 1] - dx / l * o, (0.06 + 0.4 * fade) * sea[j + 3] * brush);
     }
     strokes.draw('foam', FOAM);
-    // It stands in rounded lumps that stay where they were thrown up, and rise and sink one after another.
-    for (const [high, out, c, m] of [[1.9, 1, '#bfe0ea', 0], [1.35, 1.35, '#ffffff', 1.9]] as const) {
-      for (let f = 0; f < seas - 1; f += 0.2) {
+    // A sheet of water with foam breaking over it, both in lumps of every size that stay where they were thrown up, and rise and sink one after another.
+    for (const [high, out, often, c] of [[1.2, 1.16, 1.5, SPRAY], [1.8, 1.25, 2.3, CREST]] as const) {
+      for (let f = 0; f < seas - 1; f += 0.16) {
         const i = Math.floor(f), t = f - i, j = i * 4, u = lerp(sea[j + 2], sea[j + 6], t) / 0.42, k = clamp((lerp(sea[j + 3], sea[j + 7], t) - 0.72) * 4, 0, 1); if (u >= 1) break;
-        const lump = (w.k - f) * 0.92 + s * 1.3 + m, h = high * k * Math.sin(Math.PI * u ** 0.6) * (0.2 + 0.8 * Math.abs(Math.sin(lump)) ** 0.6) * (0.6 + 0.4 * hash(Math.floor(lump / Math.PI) + s)) * 0.5, o = (1 + u * 3.4) * out;
+        const lump = (w.k - f) * often + s * 1.3 + high, size = 0.35 + 0.65 * hash(Math.floor(lump / Math.PI) + s * 7), h = high * k * Math.sin(Math.PI * u ** 0.6) * (0.3 + 0.7 * Math.abs(Math.sin(lump)) ** 0.7 * size) * 0.5, o = (1 + u * 3.4) * out;
         strokes.to(lerp(sea[j], sea[j + 4], t) + X * (o + h * 0.7), h * 0.9, lerp(sea[j + 1], sea[j + 5], t) + Z * (o + h * 0.7), h * 1.2);
       }
       strokes.draw('solid', c, 1, X * 0.55, 0.84, Z * 0.55);

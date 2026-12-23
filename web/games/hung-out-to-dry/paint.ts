@@ -114,9 +114,14 @@ float D(vec2 p) { float d = texture(depth, p).r * 2. - 1.; return 2. * ${NEAR.to
 float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
 // How far things are is compared as one over it, which is even across anything flat, however steeply it is seen.
 // The near side of an edge is inked, which makes one line of anything thinner than the pen. The far side is too, but only by things wide enough to have an outline, or a mast would get a line of its own on either side.
-float edge(vec2 a, float w, float d) {
-  float into = 2. - d / D(u + a * w) - d / D(u - a * w), p = D(u + a), q = D(u - a), n = min(p, q);
-  return max(max(0., into), step(D(u + a * (p < q ? 3. : -3.)), (d + n) * .5) * max(0., d / p + d / q - 2.));
+// Rope and wings seen edge on are thin too, but pale: near enough to tell, those keep their color and have a line on either side.
+float pale(vec2 p) { vec4 s = texture(t, p); return step(s.a, .9) * smoothstep(.36, .46, lum(s.rgb)); }
+bool thin(vec2 a, float d) { return d < .96 * min(D(u + a), D(u - a)); }
+float beside = 0.; // How much there is of one of those next to here, whose line shows even on the sky.
+float edge(vec2 a, float w, float d, float slim) {
+  float into = 2. - d / D(u + a * w) - d / D(u - a * w), p = D(u + a), q = D(u - a), n = min(p, q), over = max(0., d / p + d / q - 2.); vec2 to = p < q ? a : -a;
+  if (over > .02) { float wide = step(D(u + to * 3.), (d + n) * .5), slip = pale(u + to) * smoothstep(190., 110., n); over *= max(wide, slip); beside = max(beside, slip * (1. - step(D(u + to * (1. + 3. * pen)), (d + n) * .5))); }
+  return max(max(0., into) * (1. - slim), over);
 }
 void main() {
   vec4 sharp = texture(t, u); float d = D(u);
@@ -127,8 +132,12 @@ void main() {
   float q = .14 + .17 * smoothstep(.17, .2, l) + .18 * smoothstep(.34, .38, l) + .2 * smoothstep(.53, .58, l) + .2 * smoothstep(.74, .79, l);
   c *= mix(1., q / max(l, .03), (abs(sharp.a - .95) < .02 ? smoothstep(700., 300., d) : smoothstep(3000., 1300., d)) * .6);
   c *= .95 + g * .1; c = mix(vec3(lum(c)), c, 1.15);
-  float k = edge(vec2(px.x, 0.), pen, d) + edge(vec2(0., px.y), pen, d);
-  c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k / (1. + 1.4 * smoothstep(120., 500., d) + 1.6 * smoothstep(350., 900., d))) * smoothstep(2500., 1200., d) * .8 * (craft < .5 && sharp.a < .9 ? 0. : 1.));
+  float slim = 0.; if (sharp.a < .9 && d < 190. && (thin(vec2(px.x * pen * 3., 0.), d) || thin(vec2(0., px.y * pen * 3.), d))) slim = pale(u) * smoothstep(190., 110., d);
+  float k = edge(vec2(px.x, 0.), pen, d, slim) + edge(vec2(0., px.y), pen, d, slim);
+  // Smoke and foam have none. Where something sharp only covers part of a pixel it looks as they do from here, but has something sharp beside it, and there the line goes on.
+  float soft = 0.;
+  if (k > .02 && craft < .5 && sharp.a < .9) { vec2 X = vec2(px.x, 0.) * 1.5, Y = vec2(0., px.y) * 1.5; soft = step(.3, min(min(texture(t, u + X).a, texture(t, u - X).a), min(texture(t, u + Y).a, texture(t, u - Y).a))); }
+  c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k / (1. + 1.4 * smoothstep(120., 500., d) + 1.6 * smoothstep(350., 900., d))) * max(smoothstep(2500., 1200., d), beside) * .8 * (1. - soft));
   c = min(c, 1.); o = vec4(c, mix(1., lum(c), brushed));
 }`;
 /** How many pixels further it looks for the end of an edge, each time. */

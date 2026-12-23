@@ -28,10 +28,10 @@ export class Parts {
   cyl(a: number, b: number, h: number, color: string, at?: At, sides = 8, outer?: Matrix4) { this.add(new CylinderGeometry(a, b, h, sides), color, at, outer); }
   ball(r: number, color: string, at?: At, detail = 2) { this.add(new IcosahedronGeometry(r, detail), color, at); }
   tube(pts: Vector3[], r: number, color: string, n = 8, sides = 4) { this.add(new TubeGeometry(new CatmullRomCurve3(pts), n, r, sides), color); }
-  /** A straight round pole between two places. */
-  pole(a: Vector3, b: Vector3, r: number, color: string, sides = 5) {
+  /** A straight round pole between two places, `open` if nobody sees its ends. */
+  pole(a: Vector3, b: Vector3, r: number, color: string, sides = 5, open = false) {
     const d = b.clone().sub(a), o = new Matrix4().compose(a.clone().addScaledVector(d, 0.5), new Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()), V(1, 1, 1));
-    this.add(new CylinderGeometry(r, r, d.length(), sides), color, {}, o);
+    this.add(new CylinderGeometry(r, r, d.length(), sides, 1, open), color, {}, o);
   }
   /** How many corners there are so far. */
   get count() { return this.pos.length / 3; }
@@ -46,7 +46,7 @@ export class Parts {
 /** Nearly the color of ink, as a wire is too thin for both. */
 const WIRE = '#3d3040';
 /** What moves on a plane, by the number its corners carry, about the place they carry with it. */
-export const LEFT_AILERON = 1, RIGHT_AILERON = 2, ELEVATOR = 3, RUDDER = 4, BODY = 5, HEAD = 6, SCARF = 7, ARM = 8;
+export const LEFT_AILERON = 1, RIGHT_AILERON = 2, ELEVATOR = 3, RUDDER = 4, BODY = 5, HEAD = 6, SCARF = 7, ARM = 8, BRACE = 9;
 const HIP = V(0, 0.36, 0.5), NECK = V(0, 0.82, 0.46);
 /** Parts that can move and be painted on. */
 class Model extends Parts {
@@ -129,8 +129,8 @@ export function plane(color: number, body: string, rough = false) {
   fin(front, t => Math.min(0.72, rear(t))); p.on = [0, 0, 3.33, RUDDER]; fin(() => 0.72, rear); p.on = [0, 0, 0, 0];
   for (const d of [-1, 1]) {
     for (const z of [-1.1, -0.3]) { p.cyl(0.04, 0.04, 1.38, WOOD, { x: d * 3, y: 0.345, z, rz: d * -0.03 }, 6); p.cyl(0.035, 0.035, 0.66, WOOD, { x: d * 0.45, y: 0.66, z: z * 0.75 - 0.2, rz: d * -0.25 }, 6); }
-    p.pole(V(d * 0.5, -0.4, -0.7), V(d * 3, 1.05, -0.7), 0.02, WIRE, 3); p.pole(V(d * 0.5, 0.95, -0.7), V(d * 3, -0.3, -0.7), 0.02, WIRE, 3);
-    p.pole(V(d * 0.12, 1.2, 3.1), V(d * 1.2, 0.16, 3.1), 0.017, WIRE, 3);
+    p.on = [0, 0, 0, BRACE]; p.pole(V(d * 0.5, -0.4, -0.7), V(d * 3, 1.05, -0.7), 0.02, WIRE, 3); p.pole(V(d * 0.5, 0.95, -0.7), V(d * 3, -0.3, -0.7), 0.02, WIRE, 3);
+    p.pole(V(d * 0.12, 1.2, 3.1), V(d * 1.2, 0.16, 3.1), 0.017, WIRE, 3); p.on = [0, 0, 0, 0];
     p.cyl(0.36, 0.36, 0.16, '#2c2a29', { x: d * 0.75, y: -1.25, z: -1.05, rz: Math.PI / 2 }, 18); p.cyl(0.2, 0.22, 0.185, body, { x: d * 0.755, y: -1.25, z: -1.05, rz: Math.PI / 2 }, 14);
     p.pole(V(d * 0.3, -0.4, -1.4), V(d * 0.66, -1.22, -1.05), 0.045, WOOD); p.pole(V(d * 0.3, -0.4, -0.6), V(d * 0.66, -1.22, -1.05), 0.045, WOOD);
   }

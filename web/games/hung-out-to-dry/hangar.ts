@@ -36,6 +36,7 @@ if (part == 7) {
 const PUT = `
 if (part == 7) transformed = HIP + sat * (transformed - HIP) + cloth;
 else if (part == 6 || part == 8) transformed = HIP + sat * (about - HIP) + turned * (transformed - about) * (part == 8 ? 1. + pilot.w * .32 : 1.);
+else if (part == 9) transformed += normal * max(0., length((modelViewMatrix * vec4(position, 1.)).xyz) / projectionMatrix[1][1] * .0017 - .02);
 else if (part > 0) transformed = about + turned * (transformed - about);
 transformed.y += stick.w * transformed.x * transformed.x * .0494;`;
 type Pose = { stick: Vector4; pilot: Vector4; wind: Vector4 };

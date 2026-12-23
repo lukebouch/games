@@ -86,11 +86,11 @@ export function houses(): House[] {
   return (village = all);
 }
 /** Other buildings there are to fly into: round, `r` across and `h` high, from `y` up. */
-export type Stout = { x: number; y: number; z: number; r: number; h: number };
+type Stout = { x: number; y: number; z: number; r: number; h: number };
 /** The church on the western headland, with its spire toward the fjord, and the lighthouse on the eastern. */
 export const CHURCH = { x: -104, z: 372, yaw: 1.2, y: ground(-104, 372) - 0.4 }, LIGHT = { x: 78, z: 419, y: ground(78, 419) - 0.4 };
 /** A boathouse at the water's edge, and the jetty beside it. `yaw` is the way out to sea, and `far` how far the jetty goes. */
-export type Quay = { x: number; y: number; z: number; yaw: number; far: number };
+type Quay = { x: number; y: number; z: number; yaw: number; far: number };
 let harbour: Quay[] | null = null;
 export function quays(): Quay[] {
   if (harbour) return harbour;

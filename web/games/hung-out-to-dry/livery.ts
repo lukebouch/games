@@ -3,7 +3,7 @@ import { CanvasTexture, Color, SRGBColorSpace } from 'three';
 import { INK, paintOf } from './look.ts';
 
 /** The picture is this many pixels each way. In it `k` is pixels to a unit, and the rest where each part of the plane is. */
-export const SHEET = 1024;
+const SHEET = 1024;
 const K = 111;
 export const LAID = {
   /** Wings from tip to tip, by how far along and how far back: the upper, the lower, and the undersides of both. */
@@ -18,7 +18,7 @@ export const LAID = {
 };
 const light = (c: string) => { const { r, g, b } = new Color(c).convertLinearToSRGB(); return r * 0.3 + g * 0.59 + b * 0.11; };
 /** Cream or ink, whichever can be read on it. */
-export const readable = (c: string) => (light(c) > 0.62 ? INK : '#fff0d2');
+const readable = (c: string) => (light(c) > 0.62 ? INK : '#fff0d2');
 
 export function livery(color: number, team?: string) {
   const [own, wing, second] = paintOf(color), body = team ?? own, cv = document.createElement('canvas'), g = cv.getContext('2d')!, H = K / 100;

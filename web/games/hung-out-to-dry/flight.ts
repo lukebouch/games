@@ -149,7 +149,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   }
   function shoot(by: number, p: G.Vec, v: G.Vec, guess: boolean) { moments.pin(p, v); shots.push({ by, x: p[0], y: p[1], z: p[2], v, t: 0, said: false, off: [0, 0, 0], guess }); }
   /** Whoever's line we could cut. */
-  const foes = () => { const mine = plane(myId)?.team; return snap!.players.filter(p => p.id !== myId && (p.team === G.SOLO || p.team !== mine) && !(p.f & G.SAFE) && p.kinds && sky.drawn(p.id).on).map(p => sky.drawn(p.id)); };
+  const foes = () => { const mine = plane(myId); return mine ? snap!.players.filter(p => G.rivals(mine, p) && !(p.f & G.SAFE) && p.kinds && sky.drawn(p.id).on).map(p => sky.drawn(p.id)) : []; };
   /** The way our own pin really goes, by where the server had the line it goes for. */
   function aimed(s: Shot, p: G.Vec, v: G.Vec) { const now: G.Vec = [s.x, s.y, s.z]; s.off = now.map((q, i) => q + s.v[i] * s.t - p[i] - v[i] * s.t) as G.Vec; [s.x, s.y, s.z] = p.map((q, i) => q + s.off[i]); s.v = v; s.guess = false; }
   const round = (v: number) => Math.round(v * 64) / 64;
@@ -240,7 +240,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       world.wreck.gone(p.id);
       world.planes.put(p, d, P.lean(d), fast, dt);
       moments.fly(p.id, d, dt, fast, own && (!spectating || director.shot === 'chase'));
-      washing.trail(p.id, d, kinds, own || over ? HIDE : null, fast, now, dt, dress);
+      washing.trail(p.id, d, kinds, own || over ? HIDE : null, fast, dt, dress);
       for (const w of whisks) if (w.id === p.id && w.i >= 0 && w.i < kinds.length) {
         // Snatched to the front of the line, and then down it to its place.
         const i = w.i, kind = +kinds[i], u = w.t / WHISK, g = 1 - (1 - Math.min(1, u * 1.5)) ** 2, j = lerp(Math.min(i, 1), i, clamp((u - 0.45) / 0.55, 0, 1) ** 2), a = 3 + Math.floor(j) * 3, b = Math.min(3 + i * 3, a + 3), f = j % 1;

@@ -35,7 +35,7 @@ function village() {
   return { all, lit: lit.build() };
 }
 /** Which of its kinds a house is. Barns are up the hill, and merchants by the water. */
-export const homeOf = (h: L.House) => (h.y > 16 && h.kind % 3 === 0 ? 3 : h.y < 9 && h.kind % 3 === 1 ? 1 : [0, 2, 4, 0, 2][h.kind % 5]);
+const homeOf = (h: L.House) => (h.y > 16 && h.kind % 3 === 0 ? 3 : h.y < 9 && h.kind % 3 === 1 ? 1 : [0, 2, 4, 0, 2][h.kind % 5]);
 /** The bridge, but for what is thin, and the rafts some of the washing stands on. */
 function works() {
   const p = new Parts(), B = L.BRIDGE, red = C.BRIDGE;

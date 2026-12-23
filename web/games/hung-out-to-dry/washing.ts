@@ -164,7 +164,7 @@ export class Washing {
   /** A line that is somebody else's from now on. */
   renamed(from: number, to: number) { handOver(this.lines, from, to); }
   /** The line behind a plane, from the hook under its tail to the knot at its end. Your own is let shrink away between the two distances in `hide`, where it nears the camera. */
-  trail(id: number, p: Drawn, kinds: string, hide: readonly [number, number] | null, fast: boolean, now: number, dt: number, worn?: Worn) {
+  trail(id: number, p: Drawn, kinds: string, hide: readonly [number, number] | null, fast: boolean, dt: number, worn?: Worn) {
     let l = this.lines.get(id);
     if (!l) this.lines.set(id, l = { s: new Float32Array(32 * EACH), n: 0, phase: id, stamp: 0, cut: CRACK });
     const { cam, counts } = this, { s } = l, h = p.hang, n = Math.min(kinds.length, 32), calm = still() ? 0.3 : 1, step = Math.min(dt, 0.04), air = clamp(p.v / CRUISE, 0, 1.7);

@@ -2,6 +2,7 @@
 import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
+import { handOver } from './colors.ts';
 import type { Drawn } from './drawn.ts';
 import { paintOf } from './look.ts';
 import { DROP, FEATHER, LEAF, PEG, SPLINTER, THREAD, type Puffs } from './puffs.ts';
@@ -189,6 +190,8 @@ export class Moments {
     const s = Math.sin(d.yaw), c = Math.cos(d.yaw), v = d.v * 0.55;
     for (const q of [-1, 1]) { const o = 3 + Math.random() * 5; puffs.bit(DROP, d.x + c * q * 1.6 + s * 2, 0.4, d.z - s * q * 1.6 + c * 2, c * q * o - s * v, 4 + Math.random() * 6, -s * q * o - c * v, 0.25 + Math.random() * 0.2, 0.55, '#d8eef2'); }
   }
+  /** A plane that is somebody else's from now on. */
+  renamed(from: number, to: number) { handOver(this.wakes, from, to); }
   gone(id: number) { this.wakes.delete(id); this.world.wreck.gone(id, true); }
 
   /** Every frame, once the planes are in. */

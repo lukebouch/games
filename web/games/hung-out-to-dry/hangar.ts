@@ -1,5 +1,5 @@
 // The planes, and the bubble round each that can't be cut yet.
-import { DoubleSide, Group, Mesh, ShaderMaterial, SphereGeometry, type BufferGeometry, type Material, type Scene } from 'three';
+import { DoubleSide, Group, Mesh, ShaderMaterial, SphereGeometry, type BufferGeometry, type Material, type Scene, type Vector3 } from 'three';
 import { disc, plane } from './craft.ts';
 import { TEAM_COLORS } from './rules.ts';
 
@@ -35,5 +35,7 @@ export class Hangar {
     if (!s) { s = new Mesh(this.shield.geometry, this.shield.material); this.shields.push(s); this.scene.add(s); }
     s.visible = true; s.position.set(x, y, z);
   }
+  /** Where the ones in the air are, for whatever is startled by them. */
+  aloft(to: Vector3[]) { to.length = 0; for (const c of this.crafts.values()) if (c.root.visible) to.push(c.root.position); return to; }
   dispose() { for (const t of this.trash) t.dispose(); }
 }

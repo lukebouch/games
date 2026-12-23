@@ -1,5 +1,5 @@
 // The island and everything over it, drawn with three.js. Only flight.ts may import this, or everyone would download three.js.
-import { DirectionalLight, DoubleSide, Fog, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, type Object3D, type WebGLRenderer } from 'three';
+import { DirectionalLight, DoubleSide, Fog, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, type Object3D, type Vector3, type WebGLRenderer } from 'three';
 import * as C from './look.ts';
 import { FAR, NEAR, Painting, grain, painted, weather } from './paint.ts';
 import { V } from './craft.ts';
@@ -22,7 +22,7 @@ export class World {
   readonly planes: Hangar; readonly washing: Washing; readonly puffs: Puffs; readonly hoops: Hoops;
   private island: Island | null = null; private village: Village | null = null; private heavens: Heavens;
   private gl: WebGLRenderer; private scene = new Scene(); private art: Painting; private noise = grain();
-  private time = { value: 0 };
+  private time = { value: 0 }; private aloft: Vector3[] = [];
   private sun = new DirectionalLight(C.LIGHT.sun, C.LIGHT.strength);
   private craftMat = painted({ craft: true, vertexColors: true, side: DoubleSide });
   private display: Display; private pace: Pace;
@@ -54,7 +54,7 @@ export class World {
   }
   private sunlight() { this.sun.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true; }
   setLand(b: Built) {
-    this.island = new Island(this.scene, b, this.noise, this.time); this.village = new Village(this.scene, b.shade);
+    this.island = new Island(this.scene, b, this.noise, this.time); this.village = new Village(this.scene, b.shade, this.time, this.noise);
     this.sunlight();
   }
   /** Before a frame's planes and washing are put in. */
@@ -73,8 +73,9 @@ export class World {
     }
     this.cam.updateProjectionMatrix();
     const p = this.cam.position;
-    this.washing.end(); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, p);
-    this.island.update(p, this.gl.shadowMap.needsUpdate);
+    this.washing.end(); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, p, this.planes.aloft(this.aloft));
+    this.aloft.sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p)); weather.gusts.value.forEach((g, i) => { const a = this.aloft[i]; if (a) g.set(a.x, a.y, a.z, 1); else g.w = 0; });
+    this.island.update(p);
     this.gl.info.reset();
     if (this.first) this.rehearse();
     this.art.render(() => this.gl.render(this.scene, this.cam));
@@ -83,7 +84,7 @@ export class World {
   /** Draws one of everything behind the first real frame, as a browser only gets a material ready when it is first drawn, which can take long enough to see. */
   private rehearse() {
     this.first = false;
-    const all: Object3D[] = [...this.hoops.groups, ...this.island!.woods.flatMap(w => [w.near, w.far])], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted], n = counts.map(m => m.count);
+    const all: Object3D[] = [...this.hoops.groups, ...this.island!.woods], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted], n = counts.map(m => m.count);
     const s = new Mesh(this.planes.shield.geometry, this.planes.shield.material); s.frustumCulled = false; this.scene.add(s);
     for (const o of all) { o.visible = true; o.frustumCulled = false; }
     for (const m of counts) m.count = 1;

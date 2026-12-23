@@ -1,5 +1,5 @@
 // Makes every material paint in the same light, and turns what they draw into a painting: brush strokes, soft bands of light, and ink.
-import { Color, DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector3, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+import { Color, DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
 import { LIGHT, SUN, WATER } from './look.ts';
 import { SIZE, rng } from './land.ts';
 
@@ -9,7 +9,9 @@ export const TONE = `vec3 toned(vec3 x) { x *= ${LIGHT.exposure.toFixed(2)}; x =
 /** The far plane, which the ink needs too. */
 export const NEAR = 0.5, FAR = 6000;
 /** Shared by the scenery and the water: the noise the clouds are cut from, and how far they have drifted. */
-export const weather = { cloudNoise: { value: null as Texture | null }, drift: { value: 0 }, toSun: { value: new Vector3(...SUN).normalize() }, sky: { value: null as Texture | null } };
+export const weather = { cloudNoise: { value: null as Texture | null }, drift: { value: 0 }, toSun: { value: new Vector3(...SUN).normalize() }, sky: { value: null as Texture | null },
+  /** The planes nearest the camera, whose wash bends trees and washing: x, y, z, and 0 if there is none. */
+  gusts: { value: [0, 1, 2, 3].map(() => new Vector4()) } };
 /** What the sky looks like that way, as seen. The sea is given its colors at the horizon and in the water, so nobody can say where one ends. */
 export const HEAVEN = 'uniform sampler2D sky; vec3 heaven(vec3 v) { return textureLod(sky, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb; }';
 /** How much of the sun a passing cloud keeps off a place, 0 to 1. Projected along the sunlight, so the shadow climbs the slopes facing it. */
@@ -26,6 +28,8 @@ float aerial(float far) { float k = max(0., far / 350. - .25); return .2 * k / (
 type Opts = MeshLambertMaterialParameters & {
   /** Drawn sharp, with a little warm light of its own so cream stays cream in the shade. */
   craft?: boolean;
+  /** Brushed like the scenery but without ink, its own or that of what is behind it: smoke, spray and foam. Cut it out rather than fade it. Drawn after everything solid, by a renderOrder of 1. */
+  soft?: boolean;
   /** Put after the vertex is placed and its normal known. They can use anything in `uniforms`. */
   head?: string; normal?: string; vertex?: string; uniforms?: Record<string, { value: unknown }>;
   /** Where the land's own shadow falls, by place. */
@@ -33,8 +37,8 @@ type Opts = MeshLambertMaterialParameters & {
   /** Put before and after a pixel's color is known, which can use `vAt`, where it is. */
   pixel?: string; tint?: string;
 };
-export function painted({ craft, head = '', normal = '', vertex = '', uniforms = {}, shade, pixel = '', tint = '', ...o }: Opts = {}) {
-  const m = new MeshLambertMaterial(o);
+export function painted({ craft, soft, head = '', normal = '', vertex = '', uniforms = {}, shade, pixel = '', tint = '', ...o }: Opts = {}) {
+  const m = new MeshLambertMaterial(soft ? { depthWrite: false, ...o } : o);
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
     if (shade) s.uniforms.shade = shade;
@@ -46,9 +50,9 @@ export function painted({ craft, head = '', normal = '', vertex = '', uniforms =
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${shade ? `reflectedLight.directDiffuse *= smoothstep(.12, .88, texture2D(shade, vAt.xz / ${SIZE.toFixed(1)} + .5).r) * (1.06 - .5 * clouded(vAt));` : ''}`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>\n${shade ? `#ifdef USE_FOG\nfloat far = length(vViewPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, aerial(far) + valleyMist(vAt, far));\n#endif` : ''}`)
       .replace('#include <opaque_fragment>', `${craft ? 'outgoingLight += diffuseColor.rgb * vec3(.30, .20, .07);' : ''}\n#include <opaque_fragment>`)
-      .replace('#include <dithering_fragment>', `gl_FragColor.rgb = toned(gl_FragColor.rgb);${o.transparent ? '' : craft ? 'gl_FragColor.a = 0.;' : 'gl_FragColor.a = 1.;'}`);
+      .replace('#include <dithering_fragment>', `gl_FragColor.rgb = toned(gl_FragColor.rgb);${o.transparent ? '' : craft ? 'gl_FragColor.a = 0.;' : soft ? 'gl_FragColor.a = .7;' : 'gl_FragColor.a = 1.;'}`);
   };
-  m.customProgramCacheKey = () => [!!craft, !!o.transparent, head, normal, vertex, !!shade, pixel, tint].join('|');
+  m.customProgramCacheKey = () => [!!craft, !!soft, !!o.transparent, head, normal, vertex, !!shade, pixel, tint].join('|');
   return m;
 }
 
@@ -95,10 +99,11 @@ void main() {
 const INK = `precision highp float; in vec2 u; out vec4 o; uniform sampler2D t, brush, depth, noise; uniform vec2 px, look; uniform float brushed, pen;
 float D(vec2 p) { float d = texture(depth, p).r * 2. - 1.; return 2. * ${NEAR.toFixed(1)} * ${FAR.toFixed(1)} / (${(FAR + NEAR).toFixed(1)} - d * ${(FAR - NEAR).toFixed(1)}); }
 float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
+// How far things are is compared as one over it, which is even across anything flat, however steeply it is seen.
 // The near side of an edge is inked, which makes one line of anything thinner than the pen. The far side is too, but only by things wide enough to have an outline, or a mast would get a line of its own on either side.
 float edge(vec2 a, float w, float d) {
-  float into = D(u + a * w) + D(u - a * w) - 2. * d, p = D(u + a), q = D(u - a), n = min(p, q);
-  return max(max(0., into), step(D(u + a * (p < q ? 3. : -3.)), (d + n) * .5) * max(0., 2. * d - p - q));
+  float into = 2. - d / D(u + a * w) - d / D(u - a * w), p = D(u + a), q = D(u - a), n = min(p, q);
+  return max(max(0., into), step(D(u + a * (p < q ? 3. : -3.)), (d + n) * .5) * max(0., d / p + d / q - 2.));
 }
 void main() {
   vec4 sharp = texture(t, u); float d = D(u);
@@ -110,7 +115,7 @@ void main() {
   c *= mix(1., q / max(l, .03), smoothstep(3000., 1300., d) * .6);
   c *= .95 + g * .1; c = mix(vec3(lum(c)), c, 1.15);
   float k = edge(vec2(px.x, 0.), pen, d) + edge(vec2(0., px.y), pen, d);
-  c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k / d) * smoothstep(2500., 1200., d) * .8);
+  c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k) * smoothstep(2500., 1200., d) * .8 * (craft < .5 && sharp.a < .9 ? 0. : 1.));
   o = vec4(min(c, 1.), 1.);
 }`;
 /** What the world is drawn into on its way to the screen. */

@@ -246,7 +246,7 @@ export class Aloft {
     for (const p of this.shown!.players) {
       const d = this.drawn(p.id);
       if (p.id === this.me) {
-        const m = this.ahead.at(part);
+        const m = this.ahead.at(part, dt);
         // Once it has hit something it is no more, whether or not the server has said so yet.
         d.on = !!m && !this.ahead.crashed;
         if (!m || !d.on) continue;

@@ -26,6 +26,8 @@ export class Ahead {
   private before = P.newBody(0, 0, 0, 0);
   /** How much of this tick has been drawn. */
   private f = 1;
+  /** How far it was drawn, less the ticks since. */
+  private gone = -Infinity;
 
   /** What the server says. Nothing moves unless the match is in play. */
   snap(own: Own, going: boolean) {
@@ -59,7 +61,7 @@ export class Ahead {
   /** One tick of our own controls. Gives back what to send. */
   tick(k: P.Control, going: boolean) {
     const full = this.keys.full || this.waiting, sent = this.keys.send(k), { me, was: older } = this;
-    this.fade(1); this.f = 0;
+    this.fade(1); this.f = 0; this.gone--;
     if (!full && going) {
       if (me) Object.assign(this.before, me);
       this.run(k);
@@ -74,14 +76,16 @@ export class Ahead {
   /** Corrections go as far through the tick as it is drawn, or what a tick changes would show a little early or late. */
   private fade(f: number) { this.off.fade((f < this.f ? 1 + f - this.f : f - this.f) * TICK); this.f = f; }
   /** Draws it just where it is, as after nobody has looked for a while. */
-  settle() { this.off.clear(); }
+  settle() { this.off.clear(); this.gone = -Infinity; }
   /** On a new connection the server counts our controls from 1 again, so those it never used are forgotten. */
   restart() { this.keys.restart(); this.waiting = true; }
-  /** How to draw it, `f` of the way through this tick. It is the same one every time, written over. */
-  at(f: number) {
-    const { me, was, off, drawn: d } = this;
-    this.fade(f);
+  /** How to draw it, `f` of the way through this tick and `dt` seconds after the last time. It is the same one every time, written over. */
+  at(f: number, dt: number) {
+    const { me, was, off, drawn: d } = this, missed = Math.round(this.gone + dt / TICK - f);
+    this.fade(f); this.gone = f;
     if (!me || !was) return null;
+    // Ticks have gone by without us, as one may while a new connection is made. It flies on and is put right, or it would stand still for a frame.
+    if (missed > 0) for (let i = 0; i < AXES.length; i++) { const a = AXES[i]; off.shift(i, (a === 'yaw' ? turn(me.yaw - was.yaw) : me[a] - was[a]) * missed, 0); }
     Object.assign(d, me);
     for (let i = 0; i < AXES.length; i++) { const a = AXES[i]; d[a] = was[a] + (a === 'yaw' ? angle(me.yaw - was.yaw) : me[a] - was[a]) * f + off.get(i); }
     if (Math.abs(me.roll - was.roll) <= 0.5) d.roll = was.roll + (me.roll - was.roll) * f;

@@ -12,6 +12,8 @@ export type G = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'lineTo'
 type V = readonly [x: number, y: number, z: number];
 export type Eye = { x: number; y: number; z: number; yaw: number; pitch: number };
 export const W = 160, H = 90;
+/** What the sea fades to. The land's haze would turn it gray. */
+const FAR = '#a58fb4';
 const LONG = 118, sun = (() => { const l = Math.hypot(...SUN); return SUN.map(n => n / l) as unknown as V; })();
 
 const hex = (s: string): V => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) as unknown as V;
@@ -45,7 +47,7 @@ export class Sketch {
     for (let i = 0; i < 42; i++) { const y = mid - 92 + i * 92 / 42, f = i / 42 * (bands.length - 1), k = Math.floor(f); this.poly([[-2, y - 0.1], [W + 2, y - 0.1], [W + 2, y + 2.5], [-2, y + 2.5]], css(mix(bands[k], bands[Math.min(k + 1, bands.length - 1)], f - k))); }
     const r = L.rng(3);
     for (let i = 0; i < 9; i++) { const x = r() * 170 - 5, y = mid - 12 - r() * 46, w = 10 + r() * 26; this.poly(Array.from({ length: 18 }, (_, k) => { const a = k / 18 * Math.PI * 2; return [x + Math.cos(a) * w, y + Math.sin(a) * w * 0.09 * (1 + 0.5 * Math.sin(k * 2.3 + i))]; }), i % 3 ? '#f3dcae' : '#d7a0a8'); }
-    this.poly([[-2, mid - 0.2], [W + 2, mid - 0.2], [W + 2, H + 2], [-2, H + 2]], css(mix(hex(WATER.deep), hex(LIGHT.haze), 0.55)));
+    this.poly([[-2, mid - 0.2], [W + 2, mid - 0.2], [W + 2, H + 2], [-2, H + 2]], css(mix(hex(WATER.deep), hex(FAR), 0.58)));
     // Back to front, in rows across the view.
     const rows = Math.round(fine * 0.9), far = 1050, near = 24, row = (k: number) => far * (near / far) ** (k / rows), c = Math.cos(e.yaw), s = Math.sin(e.yaw);
     const spot = (i: number, d: number): V => { const r = ((i / fine - 0.5) * W * 1.1) / LONG * d, x = e.x - s * d + c * r, z = e.z - c * d - s * r; return [x, L.surface(x, z), z]; };
@@ -64,7 +66,7 @@ export class Sketch {
           col = y < 2 ? hex(LAND[0]) : mix(mix(mix(hex(LAND[1]), hex(LAND[2]), L.smooth(-0.2, 0.2, q)), hex(LAND[3]), L.smooth(0.85, 0.62, ny)), hex(LAND[4]), L.smooth(105, 135, y + q * 60) * L.smooth(0.42, 0.62, ny));
           col = lit(col, 0.12 + 1.5 * Math.max(0, (nx * sun[0] + sun[1] + nz * sun[2]) / l) * +!L.shaded(x, y, z, sun));
         }
-        this.poly([pa[i], pa[i + 1], pb[i + 1], pb[i]].map(p => [p[0], p[1]]), css(mix(col, hex(LIGHT.haze), haze)), 0.25, css(mix(col, hex(LIGHT.haze), haze)));
+        const seen = css(mix(col, hex(g < 0.3 ? FAR : LIGHT.haze), haze)); this.poly([pa[i], pa[i + 1], pb[i + 1], pb[i]].map(p => [p[0], p[1]]), seen, 0.25, seen);
       }
       // Ink along the top of whatever stands in front of something further off.
       for (let i = 0; i < fine; i++) if (pb[i][1] < high[i] - 1.3 && pb[i + 1][1] < high[i + 1] + 1 && b[i][1] > 1) this.path([pb[i], pb[i + 1]].map(p => [p[0], p[1]]), INK, 0.28);

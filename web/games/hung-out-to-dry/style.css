@@ -110,13 +110,14 @@
 /* The count, straight on the picture and inked round, over the plane. */
 [data-game=hung-out-to-dry] #banner,.hd-intro .kit-count{place-content:start center;justify-items:center;padding-top:25cqh;color:var(--paper);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:none;letter-spacing:-.03em}
 [data-game=hung-out-to-dry] #banner,.hd-intro .kit-count b{font:800 clamp(5rem,22cqmin,14rem)/1 var(--body)}
-/* The page's own word there, as when the connection is gone, is a long one and has to fit a phone held upright. */
-[data-game=hung-out-to-dry] #stage:not([data-go])+#banner{font-size:min(12cqw,clamp(5rem,22cqmin,14rem))}
+/* The page's own word there, as when the connection is gone, is a long one, and has to fit a phone held upright and stay off the board. */
+[data-game=hung-out-to-dry] #stage:not([data-go])+#banner{font-size:min(12cqw,clamp(2.9rem,7cqw,7rem))}
 .hd-intro{position:absolute;inset:0;pointer-events:none}
 :is(.hd-intro,.hd-load){
   /* What it is about lies at the foot, clear of the count and your plane. */
   & .kit-intro{inset:auto auto max(5cqh,var(--b)) 50%;translate:-50% 0;width:max-content;max-width:calc(100cqw - 2*var(--in));padding:.35em .9em .45em;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:var(--torn);text-shadow:none;text-wrap:balance;& b{font:800 1.3em/1.25 var(--body);letter-spacing:-.015em}& :is(p,small){margin:0;font-size:1em;font-weight:700}}}
-/* Whatever else belongs there waits for it. */
+/* Whatever else belongs there waits for it, and until it has gone. */
+[data-game=hung-out-to-dry] #hint{transition:visibility 0s .25s}
 [data-game=hung-out-to-dry]:has(:is(.hd-intro,.hd-load):not([hidden]) .kit-intro) #hint{visibility:hidden}
 @container hd (max-width:1000px) or (max-aspect-ratio:5/3){[data-game=hung-out-to-dry]:has(.hd-intro:not([hidden]) .kit-intro) :is(.hd-keys,.hd-fuel){opacity:0}}
 .hd-load{position:absolute;inset:0;z-index:5;overflow:hidden;display:grid;place-content:center;justify-items:center;padding-bottom:10cqh;background:linear-gradient(#4b62ab,#c98aa0 34%,#f0b28e 62%,#ffd9a0);color:var(--ink);font-weight:800;text-align:center;text-wrap:balance;

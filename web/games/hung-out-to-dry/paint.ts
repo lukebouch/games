@@ -116,13 +116,34 @@ void main() {
   c *= .95 + g * .1; c = mix(vec3(lum(c)), c, 1.15);
   float k = edge(vec2(px.x, 0.), pen, d) + edge(vec2(0., px.y), pen, d);
   c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k / (1. + 1.4 * smoothstep(120., 500., d) + 1.6 * smoothstep(350., 900., d))) * smoothstep(2500., 1200., d) * .8 * (craft < .5 && sharp.a < .9 ? 0. : 1.));
-  o = vec4(min(c, 1.), 1.);
+  c = min(c, 1.); o = vec4(c, mix(1., lum(c), brushed));
+}`;
+/** How many pixels further it looks for the end of an edge, each time. */
+const REACH = [1, 1, 1.5, 2, 2, 3, 4, 8];
+// Takes the steps out of slanting edges and ink lines, which would crawl as they move. It is FXAA: it finds how far along a step it is, and leans on the pixel across it by as much. How light each pixel is comes in its alpha.
+const SMOOTH = `precision highp float; in vec2 u; out vec4 o; uniform sampler2D t; uniform vec2 px;
+float L(vec2 p) { return textureLod(t, p, 0.).a; }
+void main() {
+  vec4 here = textureLod(t, u, 0.); vec2 X = vec2(px.x, 0.), Y = vec2(0., px.y);
+  float m = here.a, n = L(u + Y), s = L(u - Y), e = L(u + X), w = L(u - X), hi = max(m, max(max(n, s), max(e, w))), range = hi - min(m, min(min(n, s), min(e, w)));
+  if (range < max(.04, hi * .1)) { o = vec4(here.rgb, 1.); return; }
+  float ne = L(u + X + Y), nw = L(u - X + Y), se = L(u + X - Y), sw = L(u - X - Y);
+  bool level = abs(nw + sw - 2. * w) + 2. * abs(n + s - 2. * m) + abs(ne + se - 2. * e) >= abs(nw + ne - 2. * n) + 2. * abs(w + e - 2. * m) + abs(sw + se - 2. * s);
+  float a = level ? s : w, b = level ? n : e; bool back = abs(a - m) >= abs(b - m);
+  vec2 over = (level ? Y : X) * (back ? -1. : 1.), along = level ? X : Y;
+  float mean = ((back ? a : b) + m) * .5, enough = max(abs(a - m), abs(b - m)) * .25;
+  float A = 0., B = 0., da = 0., db = 0.; bool enda = false, endb = false;
+  ${REACH.map(k => `if (!enda) { A += ${k.toFixed(1)}; da = L(u + over * .5 - along * A) - mean; enda = abs(da) >= enough; } if (!endb) { B += ${k.toFixed(1)}; db = L(u + over * .5 + along * B) - mean; endb = abs(db) >= enough; }`).join('\n  ')}
+  float by = ((A < B ? da : db) < 0.) != (m < mean) ? .5 - min(A, B) / (A + B) : 0.;
+  // Specks and single thin lines are softened a little as well.
+  float lone = smoothstep(0., 1., abs(((n + s + e + w) * 2. + ne + nw + se + sw) / 12. - m) / range);
+  o = vec4(textureLod(t, u + over * max(by, lone * lone * .5), 0.).rgb, 1.);
 }`;
 /** What the world is drawn into on its way to the screen. */
 export class Painting {
-  private view: WebGLRenderTarget; private strokes: WebGLRenderTarget;
+  private view: WebGLRenderTarget; private strokes: WebGLRenderTarget; private inked = new WebGLRenderTarget(4, 4, { depthBuffer: false });
   private cam = new OrthographicCamera(); private scene = new Scene(); private quad: Mesh;
-  private brush: RawShaderMaterial; private ink: RawShaderMaterial;
+  private brush: RawShaderMaterial; private ink: RawShaderMaterial; private smooth: RawShaderMaterial;
   brushed = true;
   readonly noise: Texture;
   private gl: WebGLRenderer;
@@ -133,10 +154,11 @@ export class Painting {
     const make = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: quad, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending });
     this.brush = make(BRUSH, { t: { value: this.view.texture }, noise: { value: noise }, depth: { value: this.view.depthTexture }, px: { value: [1, 1] }, rad: { value: 7 } });
     this.ink = make(INK, { t: { value: this.view.texture }, brush: { value: this.strokes.texture }, depth: { value: this.view.depthTexture }, noise: { value: noise }, px: { value: [1, 1] }, pen: { value: 1 }, look: { value: [1600, 900] }, brushed: { value: 1 } });
+    this.smooth = make(SMOOTH, { t: { value: this.inked.texture }, px: { value: [1, 1] } });
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.brush); this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
   size(w: number, h: number) {
-    this.view.setSize(w, h); this.strokes.setSize(Math.max(1, Math.round(w * 0.75)), Math.max(1, Math.round(h * 0.75)));
+    this.view.setSize(w, h); this.inked.setSize(w, h); this.smooth.uniforms.px.value = [1 / w, 1 / h]; this.strokes.setSize(Math.max(1, Math.round(w * 0.75)), Math.max(1, Math.round(h * 0.75)));
     // Strokes and ink are as wide on any screen as on one 900 tall.
     const k = h / 900;
     this.brush.uniforms.px.value = [1 / w, 1 / h]; this.brush.uniforms.rad.value = 7 * Math.max(0.45, k);
@@ -147,8 +169,10 @@ export class Painting {
     gl.setRenderTarget(this.view); gl.clear(); draw();
     if (this.brushed) { this.quad.material = this.brush; gl.setRenderTarget(this.strokes); gl.render(this.scene, this.cam); }
     this.ink.uniforms.brushed.value = +this.brushed;
-    this.quad.material = this.ink; gl.setRenderTarget(null); gl.render(this.scene, this.cam);
+    // Whoever can't afford the brush gets the ink as it is.
+    this.quad.material = this.ink; gl.setRenderTarget(this.brushed ? this.inked : null); gl.render(this.scene, this.cam);
+    if (this.brushed) { this.quad.material = this.smooth; gl.setRenderTarget(null); gl.render(this.scene, this.cam); }
   }
-  dispose() { this.view.depthTexture?.dispose(); this.view.dispose(); this.strokes.dispose(); this.brush.dispose(); this.ink.dispose(); this.quad.geometry.dispose(); }
+  dispose() { this.view.depthTexture?.dispose(); this.view.dispose(); this.strokes.dispose(); this.inked.dispose(); this.brush.dispose(); this.ink.dispose(); this.smooth.dispose(); this.quad.geometry.dispose(); }
 }
 export { DoubleSide, HalfFloatType, WATER };

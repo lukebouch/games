@@ -67,8 +67,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     if (now < looked) return;
     looked = now + 500;
     const o = hud.getBoundingClientRect();
-    room.panels.length = 0;
-    for (const e of document.querySelectorAll(PANELS)) { const r = e.getBoundingClientRect(); if (r.width) room.panels.push({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }); }
+    room.panels = [...document.querySelectorAll(PANELS)].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }));
   }
   function frame(w: number, ht: number, seen: Now) {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000), { snap, me, own } = seen, going = snap.phase === 'play';

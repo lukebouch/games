@@ -33,7 +33,7 @@ const side = (p: G.Plane) => (p.team === G.SOLO ? '' : ` t${p.team}`);
 /** `eye` is where `cam` is. */
 export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam: PerspectiveCamera, eye: Place, who: (id: number) => string, learning: boolean) {
   const { myId, spectating } = ctx, tags = tagging(into, cam);
-  const others: { p: G.Plane; d: Drawn; far: number; worth: number }[] = [], near = new Set<number>(), shown = new Set<number>();
+  const near = new Set<number>(), shown = new Set<number>();
   let hunted = 0, huntTill = 0, aimed = -1, aimedTill = 0;
   const away = (s: Place) => Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z), metres = (s: Place) => `${Math.round(away(s) / 10) * 10} m`;
 
@@ -75,8 +75,8 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     if (to && away(to) > HERE) tags.put('washing', { cls: 'sun', words: `Laundry ${metres(to)}`, edge: true }, to.x, to.y + 2, to.z);
     // Whoever is after your line, where you can't see them.
     const hang = on && me && mine && full && !(mine.f & G.SAFE) ? all.get(myId)?.hang : undefined;
+    const others: { p: G.Plane; d: Drawn; far: number; worth: number }[] = [];
     let how = Infinity;
-    others.length = 0;
     if (on) for (const p of snap.players) {
       const d = all.get(p.id);
       if (!d?.on || p.id === watched) continue;

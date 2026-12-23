@@ -52,11 +52,10 @@ export class Track {
     if (last && time - last.t > ON + STOP) seen.length = 0;
     // Told twice of the same moment, the last word counts, as nothing can be worked out from no time at all.
     if (last?.t === time) seen.pop();
-    const s = seen.length < KEEP ? { t: 0, life: 0, f: 0, p: [0, 0, 0, 0, 0, 0, 0] } : seen.shift()!;
-    s.t = time; s.life = life; s.f = f;
-    for (let i = 0; i < p.length; i++) s.p[i] = p[i];
-    if (last) s.p[YAW] = last.p[YAW] + turn(p[YAW] - last.p[YAW]);
-    seen.push(s);
+    const way: number[] = [...p];
+    if (last) way[YAW] = last.p[YAW] + turn(p[YAW] - last.p[YAW]);
+    seen.push({ t: time, life, f, p: way });
+    if (seen.length > KEEP) seen.shift();
     if (!was || !this.at(t, c) || !this.at(t - TICK, d) || Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > JUMP) return;
     for (let i = 0; i < AXES.length; i++) { const k = AXES[i]; this.off.shift(i, a[k] - c[k], (a[k] - b[k] - c[k] + d[k]) / TICK); }
   }

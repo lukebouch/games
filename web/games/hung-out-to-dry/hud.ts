@@ -45,7 +45,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
   more.show({ open });
   canvas.addEventListener('pointerdown', () => { if (open) more.show({ open: open = false }); }, { signal });
 
-  let wordTill = 0, gained = 0, gainTill = 0;
+  let wordTill = 0, gained = 0, gainTill = 0, home = false;
   /** One thing at a time, over the middle: 'good' is yours, 'bad' is a loss, 'quiet' is only read aloud, and the rest is only worth knowing. */
   function say(words: string, tone: 'good' | 'bad' | 'quiet' | '' = '') {
     if (replaying()) return;
@@ -100,7 +100,8 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     if (!counted && v.phase === 'play') { counted = true; flown.set(Math.min(99, flown.get() + 1)); }
     const id = spectating ? watching.id : myId, theirs = v.phase === 'over' ? undefined : v.players.find(p => p.id === id);
     standing.show(v, rows, performance.now() < gainTill ? gained : 0);
-    line.show(theirs ?? null, i => worn(id, i, +theirs!.kinds[i]), span, on, v.events.some(e => e.e === 'bank' && e.id === id), !spectating);
+    line.show(theirs ?? null, i => worn(id, i, +theirs!.kinds[i]), span, on, home || v.events.some(e => e.e === 'bank' && e.id === id), !spectating);
+    home = false;
     if (spectating) {
       // How to change it is said for a while, and how to change it back for as long as that is so.
       const how = !watching.auto ? forDevice({ keys: '. Space goes back to choosing for you.', pad: '. A goes back to choosing for you.', touch: '. Tap for the next.' })
@@ -113,7 +114,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
   }
   /** You delivered this many, which your score shows. */
   function gain(n: number) {
-    brought = true;
+    brought = home = true;
     if (replaying()) return;
     gained = n; gainTill = performance.now() + 1900; say(`You delivered ${n}`, 'quiet');
   }

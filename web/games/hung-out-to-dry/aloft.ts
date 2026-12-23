@@ -13,8 +13,10 @@ import { clamp } from '../../kit/math.ts';
 const ASLEEP = 0.3;
 /** How long what falls takes to get from where it was seen to hang to where it is. */
 const JOIN = 0.6;
-/** When the server has used this many more of our controls and says nothing of what we took, somebody else had it first. */
+/** When the server has used this many more of our controls and says nothing of what we took or delivered, it saw it otherwise. */
 const DENIED = 12;
+/** The hoop and the match have to be there this much longer than we need for a delivery to be shown before the server says so. */
+const SURE = 0.1;
 
 type Fall = Extract<G.Event, { e: 'cut' | 'crash' }>;
 /** Something that befell others, kept until they are drawn where it did: whose line it was, how that was before, and what fell off it. */
@@ -38,6 +40,8 @@ export class Aloft {
   private later: Later[] = [];
   /** What we have taken off washing lines and the server hasn't said so yet, by its number there: with which of our controls. */
   private took = new Map<number, number>(); private pegs = L.pegs();
+  /** How much we have delivered that the server hasn't said yet, and with which of our controls. `acked` is the last of those it has used. */
+  private gave: { n: number; seq: number } | null = null; private acked = 0;
   /** Where each falling piece was seen to hang, from where it was, and when it was let go. */
   private from = new Map<number, { x: number; y: number; z: number; t: number }>();
   private down = { x: 0, y: 0, z: 0, down: false, age: 0 };
@@ -67,7 +71,15 @@ export class Aloft {
       this.took.set(i, sent.seq); this.show();
       this.tell.happened({ e: 'take', id: p.id, p: [g.x, g.y, g.z] }, was);
     }
+    if (me && !crashed) this.bring(me, sent.seq);
     return sent;
+  }
+  /** What is on our line is delivered as we reach the hoop, if it will still be there when the server has us there. */
+  private bring(me: P.Body, seq: number) {
+    const v = this.view_!, was = this.shown!, n = was.players.find(p => p.id === this.me)?.kinds.length, h = L.spots()[v.hoop.at];
+    if (!n || this.gave || Math.hypot(h.x - me.x, h.y - me.y, h.z - me.z) > L.HOOP - 0.2 || Math.min(v.hoop.left, v.left) < (seq - this.acked) * TICK + SURE) return;
+    this.gave = { n, seq }; this.show();
+    this.tell.happened({ e: 'bank', id: this.me!, n, p: [h.x, h.y, h.z] }, was);
   }
   view(v: G.View, own: G.Own, now: number) {
     // Views say when to the thousandth, but it is always a whole tick.
@@ -88,14 +100,18 @@ export class Aloft {
     const fresh = v.loose?.filter(l => !this.fallen.some(o => o.id === l.id)) ?? [], told: { e: G.Event; fall?: Later }[] = [];
     if (v.loose) this.fallen = v.loose;
     for (const e of v.events) {
-      // What we took has been shown already.
+      // What we took and delivered has been shown already.
       if (e.e === 'take' && e.id === this.me && this.took.delete(this.pegs.findIndex(g => Math.hypot(g.x - e.p[0], g.y - e.p[1], g.z - e.p[2]) < 0.2))) continue;
+      if (e.e === 'bank' && e.id === this.me && this.gave) { this.gave = null; continue; }
       if (e.e !== 'cut' && e.e !== 'crash') { told.push({ e }); continue; }
       const id = e.e === 'cut' ? e.on : e.id, fall = { at: time, e, id, kinds: was?.players.find(p => p.id === id)?.kinds ?? '', fell: fresh.splice(0, e.n).map(l => l.id) };
       // What we did ourselves is seen at once, and so is everything if nobody is looking.
       if (asleep || id === this.me || e.e === 'cut' && e.by === this.me) told.push({ e, fall }); else this.later.push(fall);
     }
-    for (const [i, seq] of this.took) if (v.phase !== 'play' || !own.me || own.ack >= seq + DENIED) this.took.delete(i);
+    const denied = (seq: number) => v.phase !== 'play' || !own.me || own.ack >= seq + DENIED;
+    for (const [i, seq] of this.took) if (denied(seq)) this.took.delete(i);
+    if (this.gave && denied(this.gave.seq)) this.gave = null;
+    this.acked = own.ack;
     this.show();
     for (const { e, fall } of told) { if (fall) this.drop(fall); this.tell.happened(e, was); }
     for (const id of this.all.keys()) if (!v.players.some(p => p.id === id)) { this.all.delete(id); this.tracks.delete(id); this.tell.gone(id); }
@@ -118,10 +134,11 @@ export class Aloft {
     }
   }
   private show() {
-    const { later, took, view_: v } = this;
-    if (!later.length && !took.size) { this.shown = v; this.loose = this.fallen; return; }
+    const { later, took, gave, view_: v } = this;
+    if (!later.length && !took.size && !gave) { this.shown = v; this.loose = this.fallen; return; }
     const mine = [...took.keys()].map(i => this.pegs[i].kind).join('');
-    this.shown = { ...v!, players: v!.players.map(p => { const l = later.find(l => l.id === p.id); return l ? { ...p, kinds: l.kinds } : p.id === this.me ? { ...p, kinds: p.kinds + mine } : p; }) };
+    this.shown = { ...v!, players: v!.players.map(p => { const l = later.find(l => l.id === p.id); return l ? { ...p, kinds: l.kinds } : p.id === this.me ? { ...p, kinds: (p.kinds + mine).slice(gave?.n), score: p.score + (gave?.n ?? 0) } : p; }) };
+    if (gave && v!.teams.length) { const { team } = v!.players.find(p => p.id === this.me)!; this.shown.teams = v!.teams.map((n, i) => (i === team ? n + gave.n : n)); }
     if (took.size) this.shown.pegs = G.packed(this.pegs.map((_, i) => G.hung(v!.pegs, i) && !took.has(i)));
     this.loose = this.fallen.filter(l => !later.some(n => n.fell.includes(l.id)));
   }
@@ -181,5 +198,5 @@ export class Aloft {
     }
   }
   /** Back on a new connection to the same match. */
-  rejoined() { this.ahead.restart(); this.took.clear(); }
+  rejoined() { this.ahead.restart(); this.took.clear(); this.gave = null; this.acked = 0; }
 }

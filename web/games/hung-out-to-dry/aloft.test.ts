@@ -5,7 +5,7 @@ import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { Aloft } from './aloft.ts';
 import { Controls } from './controls.ts';
-import { ground, PEGS, strung } from './land.ts';
+import { ground, HOOP, PEGS, spots, strung } from './land.ts';
 import { Trail } from './line.ts';
 import { hungOutToDry } from './match.ts';
 import { Track, place } from './track.ts';
@@ -128,6 +128,27 @@ test('when the server loses time, others are back where they were a few seconds 
       const d = sky.all.get(2)!; if (i > 330) j.add('plane', d.x, d.z); if (i > 60 * 11) off = Math.max(off, Math.min(...way.map(([x, z]) => Math.hypot(x - d.x, z - d.z))));
     }
     assert.ok(off < 0.5, `${off} m from anywhere they were, having lost ${lost} s`); assert.ok(j.worst < 0.35, `${j.worst} m, having lost ${lost} s`);
+  }
+});
+test('laundry is delivered as you reach the hoop, once, and only if the server says so in the end', () => {
+  const h = spots()[0], s = Math.sin(h.yaw), c = Math.cos(h.yaw);
+  for (const cut of [false, true]) {
+    let first = 0, least = Infinity; const scores = new Set<number>();
+    const { told, sky, t } = fly(POOR, 6, () => ({}), (sky, now) => {
+      const d = sky.all.get(1)!, me = sky.shown!.players[0], { b, kinds } = t0.m.seats.find(1)!, far = Math.hypot(d.x - h.x, d.y - h.y, d.z - h.z);
+      scores.add(me.score); if (me.score && !first) { first = now; least = far; assert.equal(me.kinds, ''); }
+      // Somebody has it all just before the server has us there.
+      if (cut && Math.hypot(b.x - h.x, b.y - h.y, b.z - h.z) < HOOP + 2) kinds.length = 0;
+    }, 2, t => { t0 = t; const q = t.m.seats.find(1)!; q.b = P.newBody(h.x + s * 200, h.y, h.z + c * 200, h.yaw); q.kinds = [1, 2, 3, 4, 5, 6]; Object.assign(t.m.hoop, { at: 0, left: 60 }); });
+    assert.equal(told.filter(([e]) => e === 'bank').length, 1); assert.ok(first && least > HOOP - 2.5, `${least} m from it`);
+    assert.deepEqual([...scores], [0, 6]); assert.equal(sky.shown!.players[0].score, cut ? 0 : 6); assert.equal(t.m.seats.find(1)!.score, cut ? 0 : 6); assert.equal(sky.shown!.players[0].kinds, '');
+  }
+});
+test('nothing is delivered to a hoop that will be gone by then', () => {
+  const h = spots()[0], s = Math.sin(h.yaw), c = Math.cos(h.yaw);
+  for (let early = 0; early < 16; early++) {
+    const { told, t } = fly({ delay: 0.1 }, 5, () => ({}), () => {}, 1, t => { const q = t.m.seats.find(1)!; q.b = P.newBody(h.x + s * 150, h.y, h.z + c * 150, h.yaw); q.kinds = [1, 2]; Object.assign(t.m.hoop, { at: 0, next: 3, left: 2.35 + early / 60 }); });
+    assert.equal(told.filter(([e]) => e === 'bank').length, +(t.m.seats.find(1)!.score > 0));
   }
 });
 test('laundry reached as the match ends stays only if the server gave it', () => {

@@ -71,23 +71,33 @@ export class Aloft {
   }
   view(v: G.View, own: G.Own, now: number) {
     // Views say when to the thousandth, but it is always a whole tick.
-    const time = Math.round(v.time / TICK) * TICK, was = this.shown, gap = time - this.heard > 0.5, asleep = this.asleep(now), known = this.fallen;
+    const time = Math.round(v.time / TICK) * TICK, was = this.shown, gap = time - this.heard > 0.5, asleep = this.asleep(now);
     this.heard = time; this.view_ = v;
     this.clock.heard(time, now);
     if (Number.isNaN(this.clock.time)) this.clock.run(now, 0);
     this.swap(v);
     for (const p of v.players) if (p.id !== this.me) { let k = this.tracks.get(p.id); if (!k) this.tracks.set(p.id, k = new Track()); k.add(time, p, this.moment); }
-    if (v.loose) this.fallen = v.loose;
     // The way they came, for whoever's isn't known.
-    for (const t of v.trails ?? []) { const d = this.drawn(t.id), { trail } = d; if (!gap && trail.pts.length > 1) continue; trail.pts = []; for (let i = 0; i + 2 < t.pts.length; i += 3) trail.pts.push({ x: t.pts[i], y: t.pts[i + 1], z: t.pts[i + 2] }); d.life = v.players.find(p => p.id === t.id)?.life ?? -1; }
+    for (const { id, pts } of v.trails ?? []) {
+      const d = this.drawn(id);
+      if (!gap && d.trail.pts.length > 1) continue;
+      d.trail.pts = Array.from({ length: pts.length / 3 }, (_, i) => ({ x: pts[i * 3], y: pts[i * 3 + 1], z: pts[i * 3 + 2] }));
+      d.life = v.players.find(p => p.id === id)?.life ?? -1;
+    }
     this.ahead.snap(own, v.phase === 'play' && this.me !== null);
-    const news: Later[] = [], fresh = v.loose ? v.loose.filter(l => !known.some(o => o.id === l.id)) : [];
-    for (const e of v.events) if (e.e === 'cut' || e.e === 'crash') { const id = e.e === 'cut' ? e.on : e.id; news.push({ at: time, e, id, kinds: was?.players.find(p => p.id === id)?.kinds ?? '', fell: fresh.splice(0, e.n).map(l => l.id) }); }
-    const ours = v.events.filter(e => { if (e.e !== 'take' || e.id !== this.me) return false; const i = this.pegs.findIndex(g => Math.hypot(g.x - e.p[0], g.y - e.p[1], g.z - e.p[2]) < 0.2); return this.took.delete(i); });
+    const fresh = v.loose?.filter(l => !this.fallen.some(o => o.id === l.id)) ?? [], told: { e: G.Event; fall?: Later }[] = [];
+    if (v.loose) this.fallen = v.loose;
+    for (const e of v.events) {
+      // What we took has been shown already.
+      if (e.e === 'take' && e.id === this.me && this.took.delete(this.pegs.findIndex(g => Math.hypot(g.x - e.p[0], g.y - e.p[1], g.z - e.p[2]) < 0.2))) continue;
+      if (e.e !== 'cut' && e.e !== 'crash') { told.push({ e }); continue; }
+      const id = e.e === 'cut' ? e.on : e.id, fall = { at: time, e, id, kinds: was?.players.find(p => p.id === id)?.kinds ?? '', fell: fresh.splice(0, e.n).map(l => l.id) };
+      // What we did ourselves is seen at once, and so is everything if nobody is looking.
+      if (asleep || id === this.me || e.e === 'cut' && e.by === this.me) told.push({ e, fall }); else this.later.push(fall);
+    }
     for (const [i, seq] of this.took) if (!own.me || own.ack >= seq + DENIED) this.took.delete(i);
-    if (!asleep) for (const n of news) if (n.id !== this.me && (n.e.e === 'crash' || n.e.by !== this.me)) this.later.push(n);
     this.show();
-    for (const e of v.events) { const n = news.find(n => n.e === e); if (n && this.later.includes(n) || ours.includes(e)) continue; if (n) this.drop(n); this.tell.happened(e, was); }
+    for (const { e, fall } of told) { if (fall) this.drop(fall); this.tell.happened(e, was); }
     for (const id of this.all.keys()) if (!v.players.some(p => p.id === id)) { this.all.delete(id); this.tracks.delete(id); this.tell.gone(id); }
     // The lines are kept up though nobody is looking, or they would be in a heap when somebody is.
     if (asleep) { this.ahead.settle(); this.fly(now, Math.min(1, now - this.flown), 1); }

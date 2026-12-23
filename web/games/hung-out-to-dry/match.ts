@@ -17,7 +17,7 @@ import { NotTwice, endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
-import { byId, isRobot } from '../../kit/robots.ts';
+import { byId } from '../../kit/robots.ts';
 
 type Seat = {
   id: number; color: number; team: number; score: number; inbox: Controls; k: P.Control; b: P.Body; brain: Brain;
@@ -91,23 +91,23 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   /** The team with fewer planes, and of two the same, the one with fewer people. */
   private smaller() {
     if (!this.teams) return G.SOLO;
-    const list = this.seats?.list ?? [], n = (t: number, on: (s: Seat) => boolean) => list.filter(s => s.team === t && on(s)).length, all = () => true, person = (s: Seat) => !isRobot(s.id);
-    return n(0, all) - n(1, all) || n(0, person) - n(1, person) ? +(n(0, all) > n(1, all) || n(0, all) === n(1, all) && n(0, person) > n(1, person)) : +(Math.random() < 0.5);
+    const more = this.count(0) - this.count(1) || this.count(0, this.seats.people) - this.count(1, this.seats.people);
+    return more ? +(more > 0) : +(Math.random() < 0.5);
   }
   /** A place in the row that starts off into the fjord, or in through a door once it has. */
   private start(team: number): P.Body {
-    const list = this.seats?.list ?? [], d = L.doors()[0];
     if (!this.phase.is('ready')) return this.door(team);
     // Each team is together on its own side of the row, filled from the middle, so neither is nearer anything.
-    const order = team === G.SOLO ? [0, 1, 2, 3, 4, 5, 6, 7] : team === this.west ? [3, 2, 1, 0, 4, 5, 6, 7] : [4, 5, 6, 7, 3, 2, 1, 0], free = order.find(i => !list.some(s => Math.abs(s.b.x - (d.x + (i - 3.5) * 22)) < 1)) ?? 0;
+    const order = team === G.SOLO ? [0, 1, 2, 3, 4, 5, 6, 7] : team === this.west ? [3, 2, 1, 0, 4, 5, 6, 7] : [4, 5, 6, 7, 3, 2, 1, 0], d = L.doors()[0], free = order.find(i => !this.seats.list.some(s => Math.abs(s.b.x - (d.x + (i - 3.5) * 22)) < 1)) ?? 0;
     return P.newBody(d.x + (free - 3.5) * 22, d.y + (free % 2) * 8, d.z + (free % 2) * 14, d.yaw);
   }
   /** The way in that is furthest from everybody, or from everybody on the other team. */
-  private door(of = G.SOLO): P.Body {
+  private door(of: number): P.Body {
     const up = this.seats.list.filter(s => !s.out && (of === G.SOLO || s.team !== of)), d = ranked(L.doors(), d => Math.min(400, ...up.map(s => Math.hypot(s.b.x - d.x, s.b.z - d.z))) + Math.random() * 120)[0];
     return P.newBody(d.x, d.y, d.z, d.yaw);
   }
-  private another(at: number) { return pick(L.spots().map((_, i) => i).filter(i => i !== at && Math.hypot(L.spots()[i].x - L.spots()[at].x, L.spots()[i].z - L.spots()[at].z) > 80)); }
+  /** Somewhere for the hoop to go from there that isn't close by. */
+  private another(at: number) { const all = L.spots(), was = all[at]; return pick([...all.keys()].filter(i => Math.hypot(all[i].x - was.x, all[i].z - was.z) > 80)); }
 
   input(id: number, { seq, at, ...k }: G.Input) {
     const s = this.seats.find(id);
@@ -128,9 +128,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   /** One more robot if the teams need it, even if every color is spoken for. */
   private even() { if (this.teams && this.seats.people.length > 1 && this.count(0) !== this.count(1)) { const r = this.seats.addRobot(); this.diary?.note('robot', r); } }
-  private count(team: number) { return this.seats.list.filter(s => s.team === team).length; }
+  private count(team: number, of = this.seats.list) { return of.filter(s => s.team === team).length; }
   /** The robot doing worst, of those on the team with fewer people. */
-  private toTake(robots: Seat[]) { const people = (t: number) => this.seats.people.filter(s => s.team === t).length; return ranked(robots, r => -people(r.team), r => -r.score)[0]; }
+  private toTake(robots: Seat[]) { return ranked(robots, r => -this.count(r.team, this.seats.people), r => -r.score)[0]; }
   leave(id: number) { const s = this.seats.find(id); if (s) { s.late = 0; this.diary?.note('leave', s); } }
   watch() { this.fresh = true; }
   remove(id: number) {
@@ -243,7 +243,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const { b } = s, near = (p: { x: number; y: number; z: number }, r: number) => Math.abs(p.x - b.x) < r && Math.abs(p.z - b.z) < r && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < r;
     for (const p of this.pegs) if (!p.wait && s.kinds.length < G.FULL && near(p.peg, G.REACH)) {
       p.wait = G.REHANG; s.kinds.push(p.peg.kind); this.tally.taken++;
-      this.say({ e: 'take', id: s.id, p: [p.peg.x, p.peg.y, p.peg.z].map(n => round(n, 10)) as G.Vec });
+      this.say({ e: 'take', id: s.id, p: this.at(p.peg) });
     }
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const l = this.loose[i];
@@ -253,10 +253,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.loose.splice(i, 1); s.kinds.push(l.kind); this.changed = true; this.tally.caught++;
       this.say({ e: 'catch', id: s.id, p: this.at(at) }, false, l.by);
     }
-    const spot = L.spots()[this.hoop.at];
-    if (s.kinds.length && near(spot, L.HOOP)) {
-      const n = s.kinds.length;
-      s.score += n; s.best = Math.max(s.best, n); if (this.teams) this.won[s.team] += n; s.kinds = []; s.b.n = 0; this.tally.delivered += n; this.tally.banks++;
+    const spot = L.spots()[this.hoop.at], n = s.kinds.length;
+    if (n && near(spot, L.HOOP)) {
+      s.score += n; s.best = Math.max(s.best, n); if (this.teams) this.won[s.team] += n; s.kinds = []; this.tally.delivered += n; this.tally.banks++;
       this.say({ e: 'bank', id: s.id, n, p: this.at(spot) }, true);
     }
     s.b.n = s.kinds.length;
@@ -288,8 +287,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (this.loose.length !== n) { this.tally.lost += n - this.loose.length; this.changed = true; }
   }
   private hoopTick() {
-    const h = this.hoop;
-    const was = h.left;
+    const h = this.hoop, was = h.left;
     h.left -= TICK;
     if (was > G.WARN && h.left <= G.WARN) this.say({ e: 'warn' }, true);
     if (h.left > 0) return;

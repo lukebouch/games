@@ -95,6 +95,8 @@
 .hd-intro{position:absolute;inset:0;pointer-events:none}
 :is(.hd-intro,.hd-load){
   & .kit-intro{inset:8cqh auto auto 50%;translate:-50% 0;width:max-content;max-width:calc(100cqw - 1.4em);padding:.35em .9em .45em;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em;text-shadow:none;text-wrap:balance;& b{font:800 1.45em/1.2 var(--body);letter-spacing:-.015em}& :is(p,small){margin:0;font-size:1.05em;font-weight:700}}}
+/* In a small or narrow window it takes the board's place, which has nothing to say yet. */
+@container hd (min-width:621px) and ((max-width:820px) or (max-aspect-ratio:27/20)){[data-game=hung-out-to-dry]:not(.touch):has(.hd-intro:not([hidden]) .kit-intro) .hd-board{visibility:hidden}}
 .hd-load{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;background:linear-gradient(#4b62ab,#c98aa0 34%,#f0b28e 62%,#ffd9a0);color:var(--ink);font-weight:800;text-align:center;text-wrap:balance;
   & svg{width:min(34em,100cqw)}&>p{font-size:1.3em;font-weight:800;max-width:24em;padding:.9em 1em 0}& .go{margin-top:1em;border:2px solid var(--ink)}}
 

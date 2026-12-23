@@ -17,12 +17,15 @@ import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
 import { keepRooms, takeRooms } from './restart.ts';
 import { Relays } from './relay.ts';
+import { Traffic } from './traffic.ts';
 
 // Written down before the process goes. Docker starts it again.
 for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
 
 const port = Number(process.env.PORT ?? 3000);
 const rooms = new Map<string, Room>();
+const traffic = process.env.ADMIN_PASSWORD ? new Traffic() : undefined;
+if (traffic) setInterval(() => traffic.sample(rooms.values()), 1000);
 // A room stays open for a minute after its last player leaves, in case they come back.
 /** Matches' journals go beside the logs, or with none only stay in memory for a while. */
 const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
@@ -94,6 +97,7 @@ function shut(r: Room, why: unknown) {
   log('error', 'room.crash', { ...r.facts(), ...errorOf(why) });
   if (rooms.get(r.code) === r) rooms.delete(r.code);
   creator.delete(r);
+  traffic?.close(r);
   for (const s of r.spectators) s.close();
   for (const p of r.players) {
     const ws = sockets.get(p);
@@ -128,12 +132,14 @@ wss.on('connection', (ws, req) => {
   /** This socket's code, if it is a TV. A TV never waits for a room: it shows its code until it is given one. */
   let tv = '';
   const refill = setInterval(() => { budget = 200; signals = Math.min(100_000, signals + 20_000); }, 1000);
-  const beat = setInterval(() => { if (!alive) ws.terminate(); alive = false; ws.ping(); }, 10000);
-  const fail = (text: string) => ws.send(JSON.stringify({ t: 'error', text }));
-  ws.on('pong', () => (alive = true));
+  const beat = setInterval(() => { if (!alive) ws.terminate(); alive = false; traffic?.ping(ws); ws.ping(); }, 10000);
+  const send = (s: string, queued = traffic ? ws.bufferedAmount : 0) => { ws.send(s); traffic?.sent(ws, s, queued > SLOW); };
+  const fail = (text: string) => send(JSON.stringify({ t: 'error', text }));
+  ws.on('pong', () => { alive = true; traffic?.pong(ws); });
   ws.on('error', () => ws.terminate());
   ws.on('close', () => {
     clearTimeout(joinBy);
+    traffic?.leave(ws, true);
     const left = online.get(ip)! - 1;
     if (left) online.set(ip, left); else online.delete(ip);
     clearInterval(refill); clearInterval(beat);
@@ -147,17 +153,28 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('message', data => {
     // One visitor's bad message must never take the server down for everyone.
-    try { receive(String(data)); } catch (e) { log('error', 'message.failed', { msg: doing, ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
+    try {
+      // Count a join with the room it entered and a leave with the room it left.
+      const joined = me || spectator;
+      if (joined) traffic?.received(ws, data);
+      receive(String(data));
+      if (!joined) traffic?.received(ws, data);
+    } catch (e) { log('error', 'message.failed', { msg: doing, ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
   });
   // A connection that stalls for a moment is sent no views until it drains (see Room), rather than dropped: the rest is
   // small. Only one that has been stuck for long, or holds more than anyone should, goes, as no browser is reading it.
   let stuck = 0;
-  const slow = () => ws.bufferedAmount > SLOW;
+  const slow = () => {
+    if (ws.bufferedAmount <= SLOW) return false;
+    traffic?.blocked(ws);
+    return true;
+  };
   const deliver = (s: string) => {
-    if (ws.bufferedAmount < SLOW) stuck = 0;
+    const queued = ws.bufferedAmount;
+    if (queued < SLOW) stuck = 0;
     else if (!stuck) stuck = Date.now();
-    if (ws.bufferedAmount > MOST_BUFFERED || (stuck && Date.now() - stuck > STUCK_MS)) return ws.terminate();
-    ws.send(s);
+    if (queued > MOST_BUFFERED || (stuck && Date.now() - stuck > STUCK_MS)) return ws.terminate();
+    send(s, queued);
   };
   const wait = (code: string) => {
     const queue = waiting.get(code) ?? new Set();
@@ -175,6 +192,7 @@ wss.on('connection', (ws, req) => {
     const s: Spectator = { send: deliver, close, slow }, no = found.watch(s);
     if (no) return no;
     room = found; spectator = s;
+    traffic?.join(ws, room);
     deliver(JSON.stringify({ t: 'watching', code: found.code, build } satisfies ServerMsg));
     return null;
   };
@@ -191,9 +209,11 @@ wss.on('connection', (ws, req) => {
     const old = sockets.get(p);
     room = target; me = p;
     sockets.set(p, ws);
+    traffic?.join(ws, room, p);
     old?.close(4001, 'opened in another tab');
     transfers.set(p, next => {
       sockets.delete(p);
+      traffic?.leave(ws);
       target.leave(p, true);
       reported.clear();
       quick(next);
@@ -206,6 +226,7 @@ wss.on('connection', (ws, req) => {
     if (data.length > MOST && m?.t !== 'signal') { ws.close(1009); return; }
     if (!m) return;
     doing = m.t;
+    if (m.t === 'leave') traffic?.leave(ws);
     if (m.t === 'report') {
       if (--reports < 0) return;
       const { what, where, text, stack, build: page, detail } = m;
@@ -213,8 +234,8 @@ wss.on('connection', (ws, req) => {
         { where, text, ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
     }
     // Also how a browser knows it is still connected, so whoever is waiting for a room is answered too.
-    if (m.t === 'sync' && (spectator || tv || unwait || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
-    else if (m.t === 'resync') { if (spectator) room!.resync(spectator); else if (me && room && sockets.get(me) === ws) room.resync(me); }
+    if (m.t === 'sync' && (spectator || tv || unwait || (me && sockets.get(me) === ws))) send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
+    else if (m.t === 'resync') { traffic?.resync(ws); if (spectator) room!.resync(spectator); else if (me && room && sockets.get(me) === ws) room.resync(me); }
     else if (tv) { if (m.t === 'leave') { if (spectator) room!.unwatch(spectator); room = spectator = undefined; idle(); } } // only players say what a TV shows
     else if (spectator || unwait) { if (m.t === 'leave') ws.close(); } // anything else is for players
     else if (m.t === 'tv' && !me) {
@@ -276,8 +297,9 @@ wss.on('connection', (ws, req) => {
       if (typeof r === 'string') return fail(r);
       const old = sockets.get(r);
       me = r; sockets.set(me, ws); me.admin = admin; me.ua = ua;
+      traffic?.join(ws, room, me);
       old?.close(4001, 'opened in another tab');
-      ws.send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
+      send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
       if (created) {
         const queue = waiting.get(code);
         waiting.delete(code);
@@ -305,9 +327,9 @@ wss.on('connection', (ws, req) => {
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
       else if (m.t === 'fps') room.fps(me, m.match, m);
       else if (m.t === 'device') room.device(me, m.match, m);
-      else if (m.t === 'input') room.input(me, m.match, m.data);
+      else if (m.t === 'input') { traffic?.input(ws); room.input(me, m.match, m.data); }
       else if (m.t === 'cast') {
-        const say = (text: string) => ws.send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));
+        const say = (text: string) => send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));
         if (!TV_CODE.test(m.tv)) return say('A TV’s code is 4 letters.');
         if (badCodes.full(ip)) return say('Too many tries. Try again in a minute.');
         const screen = screens.get(m.tv);
@@ -324,13 +346,14 @@ setInterval(() => {
   const now = performance.now();
   owed = Math.min(0.1, owed + (now - last) / 1000);
   last = now;
-  for (; owed >= TICK; owed -= TICK)
+  for (; owed >= TICK; owed -= TICK, traffic?.nextTick())
     for (const r of rooms.values()) {
       try {
         if (r.playlist) {
           for (const p of r.players) if (p.connected && r.idle(p)) {
             const ws = sockets.get(p);
             sockets.delete(p);
+            if (ws) traffic?.leave(ws);
             r.leave(p, true);
             ws?.close(4003, 'inactive');
           }
@@ -342,7 +365,7 @@ setInterval(() => {
         }
         r.tick();
       } catch (e) { shut(r, e); continue; }
-      if (r.playlist ? !r.players.length : r.empty > 60) { rooms.delete(r.code); creator.delete(r); for (const s of r.spectators) s.close(); log('info', 'room.close', { ...r.facts(), rooms: rooms.size }); }
+      if (r.playlist ? !r.players.length : r.empty > 60) { rooms.delete(r.code); creator.delete(r); traffic?.close(r); for (const s of r.spectators) s.close(); log('info', 'room.close', { ...r.facts(), rooms: rooms.size }); }
     }
 }, 4);
 

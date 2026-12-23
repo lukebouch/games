@@ -10,7 +10,7 @@ import type { Drawn } from './drawn.ts';
 import { Engine } from './engine.ts';
 import { panels } from './hud.ts';
 import { build, type Built } from './island.ts';
-import { GAP, LEAD, Trail, falling } from './line.ts';
+import { GAP, LEAD, Trail } from './line.ts';
 import { Moments } from './moments.ts';
 import { HOLD, Parade } from './parade.ts';
 import { Ahead } from './predict.ts';
@@ -38,7 +38,7 @@ type Shot = { by: number; x: number; y: number; z: number; v: G.Vec; t: number; 
 type Flying = { n: number; wait: number; p: G.Vec; kind: number; seed: number; t: number; to: number };
 /** On its way from where it hung, or fell, to piece `i` of someone's line. */
 type Whisk = { id: number; i: number; p: G.Vec; t: number };
-const WHISK = 0.42, POUR = 0.55, WHIP = 0.6;
+const WHISK = 0.42, POUR = 0.55;
 /** The lap of honor, and until it starts, how everyone flies on. */
 type Lap = { t: number; parade: Parade; bodies: Map<number, P.Body>; on: boolean };
 
@@ -66,7 +66,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, loose: G.Loose[] = [], lap: Lap | null = null;
   const shots: Shot[] = [], flying: Flying[] = [], whisks: Whisk[] = [];
   let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, watched = 0, ready = false;
-  const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world), whips = new Map<number, number>();
+  const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world);
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
   const you = (id: number) => (id === myId ? 'You' : who(id)), plane = (id: number) => snap?.players.find(p => p.id === id);
   const drawn = (id: number) => { let d = all.get(id); if (!d) all.set(id, d = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, v: P.CRUISE, f: 0, on: false, life: -1, trail: new Trail(), hang: [] }); return d; };
@@ -93,7 +93,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     colors.settle(v.players, loose);
     // The newest are the last on the line.
     for (const p of v.players) { let n = p.kinds.length; for (let i = whisks.length - 1; i >= 0; i--) if (whisks[i].id === p.id && whisks[i].i < 0) whisks[i].i = Math.max(0, --n); }
-    for (const id of all.keys()) if (!v.players.some(p => p.id === id)) { all.delete(id); moments.gone(id); whips.delete(id); }
+    for (const id of all.keys()) if (!v.players.some(p => p.id === id)) { all.delete(id); moments.gone(id); }
     const left = Math.ceil(v.left);
     if ((going && left <= 10 || v.phase === 'ready') && left !== lastTick) tell(S.tick);
     lastTick = left;
@@ -112,7 +112,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     } else if (e.e === 'cut') {
       colors.lost(e.on, e.n, loose);
       if (e.on === myId || e.by === myId) tell(S.cut(e.on === myId)); else sound(v => S.cut(false, v), e.p);
-      if (show) { moments.cut(e.p, e.n, all.get(e.by)); whips.set(e.on, 0); }
+      if (show) { moments.cut(e.p, e.n, all.get(e.by)); }
       if (e.by === myId) { hud.shout(`Cut! ${e.n} off ${who(e.on)}`); eye.knock(0.35); } else if (e.on === myId) { hud.shout(`${who(e.by)} cut ${e.n} off you`, true); eye.knock(0.8); }
       if (show) ctx.feed(`${you(e.by)} cut ${e.n} off ${e.on === myId ? 'you' : who(e.on)}`);
       director.happened(e.by);
@@ -217,6 +217,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   /** Lets go of what has been going on for longer than it lasts, in place, as this is every frame. */
   function aged(a: { t: number; wait?: number }[], dt: number, life: number) { let n = 0; for (const q of a) if ((q.t += dt) < life + (q.wait ?? 0)) a[n++] = q; a.length = n; }
   function whisked(id: number, i: number) { for (const w of whisks) if (w.id === id && w.i === i) return w; return null; }
+  /** Which color a piece on a line is, unless it is still on its way there. */
+  const dress = (id: number, i: number, kind: number) => (whisked(id, i) ? -1 : colors.worn(id, i, kind));
   function paint(now: number, dt: number) {
     const { washing } = world, over = !!lap?.on;
     world.begin();
@@ -224,44 +226,21 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     for (const p of snap!.players) {
       const d = drawn(p.id);
       if (!d.on) continue;
+      const own = p.id === watched && !over, fast = !!(d.f & G.BOOSTING) || own && !spectating && wasBoost, kinds = over ? lap!.parade.line(p.id) : p.kinds;
       world.wreck.gone(p.id);
-      world.planes.put(p.id, p.color, p.team, d.x, d.y, d.z, d.yaw, d.pitch, P.lean(d));
-      const own = p.id === watched && !over, kinds = over ? lap!.parade.line(p.id) : p.kinds, n = kinds.length;
-      moments.fly(p.id, d, dt, !!(d.f & G.BOOSTING) || own && !spectating && wasBoost, own && (!spectating || director.shot === 'chase'));
-      // From the tail, down to the line and along it.
-      const s = Math.sin(d.yaw), c = Math.cos(d.yaw), tail = 3.5, cp = Math.cos(d.pitch);
-      let x = d.x + s * cp * tail, y = d.y - Math.sin(d.pitch) * tail + 0.05, z = d.z + c * cp * tail;
-      for (let i = 0; i < n; i++) {
-        const o = 3 + i * 3, hx = d.hang[o], hy = d.hang[o + 1] + Math.sin(now * 5 - i * 0.9) * 0.12, hz = d.hang[o + 2], k = own || over ? clear(hx, hy, hz) : 1;
-        if (k > 0.02) washing.rope(x, y, z, hx, hy, hz, 0.03 + 0.03 * k);
-        const kind = +kinds[i], seed = colors.worn(p.id, i, kind), w = whisked(p.id, i);
-        // It turns on the line to show whoever is looking its face, and never edge on.
-        const yaw = Math.atan2(cam.x - hx, cam.z - hz) + Math.sin(now * 2.1 + i * 1.7) * 0.22;
-        if (w) {
-          // Snatched to the front of the line, and then down it to its place.
-          const u = w.t / WHISK, g = 1 - (1 - Math.min(1, u * 1.5)) ** 2, j = lerp(Math.min(i, 1), i, clamp((u - 0.45) / 0.55, 0, 1) ** 2), a = 3 + Math.floor(j) * 3, b = Math.min(3 + i * 3, a + 3), f = j % 1;
-          const X = lerp(w.p[0], lerp(d.hang[a], d.hang[b], f), g), Y = lerp(w.p[1], lerp(d.hang[a + 1], d.hang[b + 1], f), g) + Math.sin(g * Math.PI) * 1.6, Z = lerp(w.p[2], lerp(d.hang[a + 2], d.hang[b + 2], f), g), q = clear(X, Y, Z);
-          if (q > 0.02) washing.laundry({ kind, x: X, y: Y, z: Z, yaw: yaw + (1 - u) * 7, roll: Math.sin(u * Math.PI) * 1.3, size: lerp(2.6, 1.5, u) * q, seed, blow: -1.6 * (1 - u) - 0.5 });
-        } else if (k > 0.02) washing.laundry({ kind, x: hx, y: hy, z: hz, yaw, size: 1.5 * k, seed, blow: -0.5 });
-        x = hx; y = hy; z = hz;
-      }
-      // What is left of a cut line cracks like a whip.
-      const t = whips.get(p.id);
-      if (t !== undefined) {
-        const u = t / WHIP; if (u >= 1) whips.delete(p.id); else whips.set(p.id, t + dt);
-        for (let i = 1, l = 6.5 * (1 - u) ** 0.7; i <= 9 && u < 1 && clear(x, y, z) > 0.5; i++) { const g = i / 9, bend = Math.sin(g * 5 - t * 24) * 2.1 * g * (1 - u), X = x + s * l / 9 + c * bend * 0.35, Y = y + bend * 0.32 - g * 0.12, Z = z + c * l / 9 - s * bend * 0.35; washing.rope(x, y, z, X, Y, Z, 0.055); x = X; y = Y; z = Z; }
+      world.planes.put(p, d, P.lean(d), fast, dt);
+      moments.fly(p.id, d, dt, fast, own && (!spectating || director.shot === 'chase'));
+      washing.trail(p.id, d, kinds, own || over ? HIDE : null, fast, now, dt, dress);
+      for (const w of whisks) if (w.id === p.id && w.i >= 0 && w.i < kinds.length) {
+        // Snatched to the front of the line, and then down it to its place.
+        const i = w.i, kind = +kinds[i], u = w.t / WHISK, g = 1 - (1 - Math.min(1, u * 1.5)) ** 2, j = lerp(Math.min(i, 1), i, clamp((u - 0.45) / 0.55, 0, 1) ** 2), a = 3 + Math.floor(j) * 3, b = Math.min(3 + i * 3, a + 3), f = j % 1;
+        const X = lerp(w.p[0], lerp(d.hang[a], d.hang[b], f), g), Y = lerp(w.p[1], lerp(d.hang[a + 1], d.hang[b + 1], f), g) + Math.sin(g * Math.PI) * 1.6, Z = lerp(w.p[2], lerp(d.hang[a + 2], d.hang[b + 2], f), g), q = clear(X, Y, Z);
+        if (q > 0.02) washing.laundry({ kind, x: X, y: Y, z: Z, yaw: Math.atan2(cam.x - X, cam.z - Z) + (1 - u) * 7, roll: Math.sin(u * Math.PI) * 1.3, size: lerp(2.6, 1.5, u) * q, seed: colors.worn(p.id, i, kind), blow: -1.6 * (1 - u) - 0.5, held: true });
       }
     }
     const { hoop, pegs: bits, time } = snap!, t = past.time(performance.now() / 1000);
-    for (let i = 0; i < pegs.length; i++) if (parseInt(bits[Math.floor(i / L.PEGS)] ?? '0', 32) >> i % L.PEGS & 1) {
-      const g = pegs[i], s = L.strung()[Math.floor(i / L.PEGS)];
-      washing.laundry({ kind: g.kind, x: g.x, y: g.y, z: g.z, yaw: s.yaw, size: 2.7, seed: i, blow: 0.15 });
-    }
-    if (!over) for (const l of loose) {
-      // Thrown up first. It is only where it looks to be a moment later, but never further off than it can be caught from.
-      const a = falling(l, Math.max(t, time - 0.2)), age = Math.max(0, t - l.t), up = age < 1.4 ? Math.sin(age / 1.4 * Math.PI) * (2.6 + l.id % 3 * 1.1) : 0, wild = Math.exp(-age * 1.8);
-      washing.laundry({ kind: l.kind, x: a.x, y: a.y + 1.2 + up, z: a.z, yaw: l.id + now * 0.9 - wild * 9, roll: Math.sin(now * 2 + l.id) * 0.5 + wild * Math.sin(age * 9 + l.id) * 1.6, size: 2.1, seed: colors.dropped(l), blow: 0.5 });
-    }
+    for (let i = 0; i < pegs.length; i++) if (parseInt(bits[Math.floor(i / L.PEGS)] ?? '0', 32) >> i % L.PEGS & 1) washing.peg(i, now, dt);
+    if (!over) for (const l of loose) washing.drop(l, Math.max(t, time - 0.2), colors.dropped(l));
     aged(flying, dt, POUR);
     for (const f of flying) {
       // In a spiral, closing on the middle of the hoop.

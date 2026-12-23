@@ -52,7 +52,7 @@ export class World {
     this.scene.fog = new Fog(C.LIGHT.haze, ...C.FOG);
     this.heavens = new Heavens(this.gl, this.scene, strong);
 
-    this.planes = new Hangar(this.scene, this.craftMat, this.time); this.washing = new Washing(this.scene, this.craftMat, this.time); this.puffs = new Puffs(this.scene, this.time); this.strokes = new Strokes(this.scene, this.cam.position); this.wreck = new Wreck(this.scene, this.puffs, this.time); this.hoops = new Hoops(this.scene);
+    this.planes = new Hangar(this.scene, this.time); this.washing = new Washing(this.scene, this.craftMat); this.puffs = new Puffs(this.scene, this.time); this.strokes = new Strokes(this.scene, this.cam.position); this.wreck = new Wreck(this.scene, this.puffs, this.time); this.hoops = new Hoops(this.scene);
   }
   private sunlight() { this.sun.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true; }
   setLand(b: Built) {
@@ -60,7 +60,7 @@ export class World {
     this.sunlight();
   }
   /** Before a frame's planes and washing are put in. */
-  begin() { this.planes.begin(); this.washing.begin(); this.strokes.begin(); }
+  begin() { this.planes.begin(this.cam.position); this.washing.begin(this.cam.position); this.strokes.begin(); }
 
   render(dt: number, width: number, height: number) {
     if (this.display.lost || !width || !height || !this.island) return;
@@ -85,7 +85,7 @@ export class World {
   /** Draws one of everything behind the first real frame, as a browser only gets a material ready when it is first drawn, which can take long enough to see. */
   private rehearse() {
     this.first = false;
-    const all: Object3D[] = [...this.hoops.groups, this.hoops.beam, ...this.puffs.hidden, ...this.strokes.hidden, ...this.island!.woods.flatMap(w => [w.near, w.far])], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted, ...this.wreck.counted], n = counts.map(m => m.count);
+    const all: Object3D[] = [...this.hoops.groups, this.hoops.beam, ...this.puffs.hidden, ...this.strokes.hidden, ...this.island!.woods.flatMap(w => [w.near, w.far])], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.planes.counted, ...this.washing.counted, ...this.puffs.counted, ...this.wreck.counted], n = counts.map(m => m.count);
     for (const o of all) { o.visible = true; o.frustumCulled = false; }
     for (const m of counts) m.count = 1;
     const shadow = this.sun.shadow.needsUpdate, map = this.gl.shadowMap.needsUpdate;

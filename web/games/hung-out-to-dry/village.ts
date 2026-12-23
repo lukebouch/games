@@ -1,5 +1,5 @@
 // What people have put on the island: houses, the bridge, and poles for the washing.
-import { Matrix4, Mesh, PlaneGeometry, ShaderMaterial, type DataTexture, type Material, type Scene, type Texture, type Vector3 } from 'three';
+import { CylinderGeometry, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, type DataTexture, type Material, type Scene, type Texture, type Vector3 } from 'three';
 import * as C from './look.ts';
 import * as L from './land.ts';
 import { painted } from './paint.ts';
@@ -36,35 +36,59 @@ function village() {
 }
 /** Which of its kinds a house is. Barns are up the hill, and merchants by the water. */
 export const homeOf = (h: L.House) => (h.y > 16 && h.kind % 3 === 0 ? 3 : h.y < 9 && h.kind % 3 === 1 ? 1 : [0, 2, 4, 0, 2][h.kind % 5]);
+/** The bridge, but for what is thin, and the rafts some of the washing stands on. */
 function works() {
-  const p = new Parts(), B = L.BRIDGE, red = C.BRIDGE, at = (t: number) => t * t / (B.tower * B.tower) * 28 + 43;
+  const p = new Parts(), B = L.BRIDGE, red = C.BRIDGE;
   for (const b of L.beams) p.box(b.w, b.h, b.d, b.w === 5 ? '#8d7f86' : red, { x: b.x, y: b.y, z: b.z });
+  // Plates between the ribs of each tower and along the deck, a shade deeper than the steel round them, and a road of planks.
+  const deep = '#a83a30', plate = (w: number, h: number, at: { x: number; y: number; z: number; ry?: number }) => p.add(new PlaneGeometry(w, h), deep, at);
+  for (const s of [-1, 1]) for (const q of [-2.6, 2.6]) for (let y = 1; y < 72; y += 7.2) if (Math.abs(y + 3 - B.deck) > 4) for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; for (const o of [-0.42, 0.42]) plate(0.5, 5.6, { x: B.x + s * B.tower + Math.sin(a) * 1.02 + Math.cos(a) * o, y: y + 3, z: B.z + q + Math.cos(a) * 1.02 - Math.sin(a) * o, ry: a }); }
+  for (let x = -B.reach + 2.5; x < B.reach; x += 5) for (const s of [0, 1]) plate(4.2, 0.85, { x: B.x + x, y: B.deck, z: B.z + (s ? 3.02 : -3.02), ry: s ? 0 : Math.PI });
+  p.box(B.reach * 2, 0.06, 5.2, '#7b5f5e', { x: B.x, y: B.deck + 0.82, z: B.z });
   for (const s of [-1, 1]) {
-    // A cap on each tower, a cornice on each pier, and rails all the way over.
+    // A cap on each tower and a cornice on each pier.
     p.box(2.6, 0.5, 7.6, red, { x: B.x + s * B.tower, y: 73.2, z: B.z }); p.box(5.8, 0.6, 7.8, '#a3949a', { x: B.x + s * (B.reach - 3), y: 38.9, z: B.z });
-    p.box(B.reach * 2, 0.14, 0.14, red, { x: B.x, y: B.deck + 1.9, z: B.z + s * 2.9 });
   }
-  for (let x = -B.reach; x <= B.reach; x += 5) for (const s of [-1, 1]) p.box(0.12, 1.2, 0.12, red, { x: B.x + x, y: B.deck + 1.3, z: B.z + s * 2.9 });
+  // At sea a pole stands on a raft, held up by barrels.
+  for (const s of L.strung()) if (poled(s)) for (const [e, y] of [[s.a, s.foot[0]], [s.b, s.foot[1]]] as const) if (y <= 0) {
+    p.box(4.6, 0.3, 4.6, '#a77d55', { x: e[0], y: 0.75, z: e[2] });
+    for (const q of [-1.7, 1.7]) p.cyl(0.55, 0.55, 5, q > 0 ? C.HOUSES[0] : C.HOUSES[2], { x: e[0] + q, y: 0.25, z: e[2], rx: Math.PI / 2 }, 10);
+  }
+  return p.build();
+}
+/** One hung between the bridge's towers has no poles of its own. */
+const poled = (s: L.Strung) => s.a[1] - s.foot[0] > 14.5 || s.foot[0] < s.a[1] - 20;
+/** Everything long and thin that stands still: the bridge's cables and rails, and poles for the washing. The lines themselves are in washing.ts. */
+function slender() {
+  const p = new Parts(), B = L.BRIDGE, red = C.BRIDGE, at = (t: number) => t * t / (B.tower * B.tower) * 28 + 43;
   for (const q of [-2.6, 2.6]) {
     const A: Vector3[] = [];
     for (let t = -B.tower; t <= B.tower; t += 8) A.push(V(B.x + t, at(t), B.z + q));
     p.tube(A, 0.35, red, 26, 5);
     for (const d of [-1, 1]) p.pole(V(B.x + d * B.tower, B.top, B.z + q), V(B.x + d * 112, B.deck + 1, B.z + q), 0.3, red);
+    for (let t = -48; t <= 48; t += 6) p.pole(V(B.x + t, 40, B.z + q), V(B.x + t, at(t), B.z + q), 0.14, red, 4);
   }
-  for (let t = -48; t <= 48; t += 6) for (const q of [-2.6, 2.6]) p.box(0.25, at(t) - 40, 0.25, red, { x: B.x + t, y: (at(t) + 40) / 2, z: B.z + q });
-  // Poles for the washing. One hung between the bridge's towers has none of its own.
-  for (const s of L.strung()) {
-    const a = V(...s.a), b = V(...s.b), pts: Vector3[] = [];
-    if (s.a[1] - s.foot[0] > 14.5 || s.foot[0] < s.a[1] - 20) for (const [e, y] of [[a, s.foot[0]], [b, s.foot[1]]] as const) {
-      p.pole(V(e.x, y - 1, e.z), V(e.x, e.y + 1.2, e.z), 0.42, '#8a5a3c', 6); p.ball(0.6, '#e2533f', { x: e.x, y: e.y + 1.4, z: e.z }, 1);
-      // At sea it stands on a raft, held up by barrels.
-      if (y <= 0) { p.box(4.6, 0.3, 4.6, '#a77d55', { x: e.x, y: 0.75, z: e.z }); for (const q of [-1.7, 1.7]) p.cyl(0.55, 0.55, 5, q > 0 ? C.HOUSES[0] : C.HOUSES[2], { x: e.x + q, y: 0.25, z: e.z, rx: Math.PI / 2 }, 10); for (const q of [-1, 1]) p.pole(V(e.x + q * 1.9, 0.9, e.z), V(e.x, 6, e.z), 0.12, '#8a5a3c'); }
-    }
-    for (let k = -1; k <= 1.01; k += 0.2) pts.push(V((a.x + b.x) / 2 + (b.x - a.x) / 2 * k, a.y - 1.4 * (1 - k * k), (a.z + b.z) / 2 + (b.z - a.z) / 2 * k));
-    p.tube(pts, 0.12, C.ROPE, 12, 4);
+  for (const q of [-2.9, 2.9]) {
+    p.pole(V(B.x - B.reach, B.deck + 1.9, B.z + q), V(B.x + B.reach, B.deck + 1.9, B.z + q), 0.11, red, 4);
+    for (let x = -B.reach; x <= B.reach; x += 5) p.pole(V(B.x + x, B.deck + 0.7, B.z + q), V(B.x + x, B.deck + 1.9, B.z + q), 0.09, red, 4);
+  }
+  for (const s of L.strung()) if (poled(s)) for (const [e, y] of [[V(...s.a), s.foot[0]], [V(...s.b), s.foot[1]]] as const) {
+    mast(p, e, y);
+    if (y <= 0) for (const q of [-1, 1]) p.pole(V(e.x + q * 1.9, 0.9, e.z), V(e.x, 6, e.z), 0.12, '#8a5a3c');
   }
   return p.build();
 }
+/** A pole for washing, from the ground at `y` to where the line is tied at `e`: thinner toward its top, which is painted in rings, with the line lashed round it. */
+function mast(p: Parts, e: Vector3, y: number) {
+  const wood = '#8a5a3c', r = (h: number) => 0.4 - 0.17 * (h - y) / (e.y - y), ring = (a: number, b: number, color: string, out = 0) => p.add(new CylinderGeometry(r(b) + out, r(a) + out, b - a, 8, 1, true), color, { x: e.x, y: (a + b) / 2, z: e.z });
+  const top = e.y + 1.3; let at = top;
+  for (const [long, color] of [[0.8, C.HOUSES[0]], [0.55, C.ROPE], [0.55, ROPED], [0.55, C.ROPE], [1.1, C.HOUSES[0]], [0.7, C.ROPE]] as const) { ring(at - long, at, color, color === ROPED ? 0.09 : 0.012); at -= long; }
+  ring(y - 1, at, wood);
+  // Two old lashings, where it has been mended.
+  for (const f of [0.3, 0.62]) { const h = y + (at - y) * f; ring(h, h + 0.45, ROPED, 0.05); }
+  p.ball(0.42, C.HOUSES[0], { x: e.x, y: top + 0.3, z: e.z }, 1);
+}
+const ROPED = '#c9a878';
 /** The lighthouse's lamp as it swings round to face whoever is looking: a star, bigger the straighter it looks at them, and never too small to see. */
 function flash(time: { value: number }) {
   const m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
@@ -89,6 +113,9 @@ export class Village {
     const lamp = flash(time); lamp.position.set(L.LIGHT.x, L.LIGHT.y + 14.7, L.LIGHT.z); scene.add(lamp); this.trash.push(lamp.geometry, lamp.material as Material);
     const { all, lit } = village(), glow = new Mesh(lit, painted({ color: '#d98a3c', emissive: '#ff7d1e', emissiveIntensity: 1.5 }));
     scene.add(glow); this.still.push(glow); this.trash.push(lit, glow.material as Material);
+    // From afar they are kept as wide as a line of ink, or they would break up into dashes that crawl.
+    const thin = slender(), slim = new Mesh(thin, painted({ vertexColors: true, shade: { value: shade }, vertex: 'transformed += objectNormal * max(0., distance(position, cameraPosition) / projectionMatrix[1][1] * .0021 - .26);' }));
+    slim.castShadow = slim.receiveShadow = true; scene.add(slim); this.still.push(slim); this.trash.push(thin, slim.material as Material);
     for (const g of all) { const m = new Mesh(g, painted({ vertexColors: true, shade: { value: shade } })); m.castShadow = m.receiveShadow = true; scene.add(m); this.still.push(m); this.trash.push(g, m.material as Material); }
   }
   /** Every frame. `time` stops for nobody, and goes slower for whoever has asked for less motion. */

@@ -1,0 +1,20 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PerspectiveCamera } from 'three';
+import { Eye } from './camera.ts';
+import * as L from './land.ts';
+import * as P from './physics.ts';
+
+test('the camera never jumps as a plane goes through the hoop, or just past it', () => {
+  for (const hoop of L.spots()) for (const aside of [-20, -15, -9, 0, 12, 15, 18]) for (const up of [-9, 0, 9]) {
+    const eye = new Eye(new PerspectiveCamera(57, 1.8, 0.5, 4000)), s = Math.sin(hoop.yaw), c = Math.cos(hoop.yaw), b = P.newBody(hoop.x + s * 80 + c * aside, hoop.y + up, hoop.z + c * 80 - s * aside, hoop.yaw);
+    let was: number[] | null = null;
+    for (let i = 0; i < 180; i++) {
+      if (P.step(b, P.IDLE, 1 / 60)) break;
+      eye.look(1 / 60, { who: 1, d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] }, fast: false, hoop, shot: 'chase', others: new Map(), fallen: null, left: 0, lap: 0 });
+      const now = [eye.at.x - b.x, eye.at.y - b.y, eye.at.z - b.z], then = was ?? now, slip = Math.hypot(...now.map((v, k) => v - then[k]));
+      assert.ok(slip < 1.5, `${slip.toFixed(1)} m in a frame, ${aside} m to the side and ${up} m up`);
+      was = now;
+    }
+  }
+});

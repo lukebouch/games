@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
 import * as K from '../../paintball/protocol.ts';
-import { lieAt } from '../../paintball/world.ts';
+import { groundAt, lieAt, sunk } from '../../paintball/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { CEILING, OUT, fly, hatch } from './fly.ts';
-import { DIZZIED, DOWN, GULL } from './server.ts';
+import { DIZZIED, DOWN, GULL, UNDER } from './server.ts';
 
 const seeded = (seed: number) => { let r = seed * 7919 + 1; return () => { r = (r + 0x6d2b79f5) | 0; let n = r; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
 /** Two people and some robots down on the island, the first of them out. */
@@ -67,6 +67,67 @@ test('the open sea past the edges holds it up, and it can fly home from there', 
     for (let i = 0; i < 60 * 8; i++) fly(w, g, K.tidy({ b: i < 120 ? K.JUMP : 0, fwd: 1, side: 0, yaw, pitch: i < 120 ? 0.5 : 0 }));
     assert.ok(Math.abs(g.x) < w.w / 2 && Math.abs(g.z) < w.d / 2 && g.y > sea, 'home');
   }
+});
+
+/** Somewhere in the open sea with water this deep all round. */
+function deepSea(w: ReturnType<typeof setup>['m']['world'], deep: number) {
+  for (let z = -w.d / 2 + 30; z < w.d / 2 - 30; z += 7) for (let x = -w.w / 2 + 30; x < w.w / 2 - 30; x += 7) {
+    if ([-12, 0, 12].every(i => [-12, 0, 12].every(k => groundAt(w, x + i, z + k) < -deep && sunk(w, x + i, -1.5, z + k)))) return { x, z };
+  }
+  throw new Error('no deep sea');
+}
+
+test('it dives into the sea, swims about down there, and bursts back out into the air', () => {
+  const { m } = setup(), w = m.world, sea = w.backdrop.land!.water, { x, z } = deepSea(w, 7), g = hatch(x, 14, z), run = (s: number, k: Partial<K.Control>) => { for (let i = 0; i < s / TICK; i++) fly(w, g, K.tidy({ ...K.IDLE, ...k })); };
+  while (!g.under && g.y > sea - 1) run(TICK, { fwd: 1, pitch: -1.4 });
+  run(0.4, { fwd: 1, pitch: -1.4 }); assert.ok(g.under && !g.down && g.y < sea - 2, `down at ${g.y}`);
+  run(0.5, { fwd: 1 }); const { z: from, y } = g; run(1, { fwd: 1 }); assert.ok(g.under && g.z < from - 5, 'swims on'); assert.ok(Math.abs(g.y - y) < 1, 'level');
+  run(3, { b: K.JUMP, pitch: 0.3 }); assert.ok(!g.under && !g.down && g.y > sea + 3, `up at ${g.y}`);
+});
+
+test('on the water it stays afloat until it means to dive, and left alone it floats back up', () => {
+  const { m } = setup(), w = m.world, sea = w.backdrop.land!.water, { x, z } = deepSea(w, 5), g = hatch(x, 5, z), run = (s: number, k: Partial<K.Control>) => { for (let i = 0; i < s / TICK; i++) fly(w, g, K.tidy({ ...K.IDLE, ...k })); };
+  run(6, { fwd: -1, pitch: -0.6 }); assert.ok(g.down && !g.under, 'lands if it brakes');
+  run(1, { pitch: -1 }); run(1, { fwd: 1, pitch: -0.2 }); assert.ok(g.down && Math.abs(g.y - sea) < 0.01, 'afloat');
+  run(1, { b: K.CROUCH }); assert.ok(g.under && g.y < sea - 2, 'crouch');
+  run(8, {}); assert.ok(g.down && !g.under && Math.abs(g.y - sea) < 0.01, 'up again');
+  run(1, { fwd: 1, pitch: -1 }); assert.ok(g.under, 'and down'); g.dizzy = 200; run(8, {}); assert.ok(!g.under && g.y >= sea - 0.01, 'and up, dizzy');
+});
+
+test('under water it stays over the sea bed and inside the map, whatever it does', () => {
+  const { m } = setup(), w = m.world, rnd = seeded(9), { x, z } = deepSea(w, 7); let wet = 0;
+  for (let n = 0; n < 12; n++) {
+    const g = hatch(n % 2 ? x : w.w / 2 - 6, 6, z); let yaw = rnd() * 6, pitch = -1, b = 0, fwd = 1;
+    for (let i = 0; i < 60 * 40; i++) {
+      if (i % 50 === 0) { yaw += rnd() * 2 - 1; pitch = rnd() * 2 - 1.4; b = rnd() < 0.2 ? K.CROUCH : 0; fwd = rnd() < 0.8 ? 1 : 0; if (n % 2 === 0) yaw = -Math.PI / 2; }
+      fly(w, g, K.tidy({ b, fwd, side: 0, yaw, pitch }));
+      assert.ok(Number.isFinite(g.x + g.y + g.z));
+      if (g.under) { wet++; assert.ok(Math.abs(g.x) < w.w / 2 && Math.abs(g.z) < w.d / 2); assert.ok(g.y >= groundAt(w, g.x, g.z) - 0.01); }
+    }
+  }
+  assert.ok(wet > 2000, `${wet}`);
+});
+
+test('it can come up into a room of air under the sea, and go out again', () => {
+  const { m } = setup(), w = m.world;
+  // Rise from below into every room there is a way into.
+  let ways = 0;
+  for (const a of w.airs!) for (let x = a.x0 + 0.5; x < a.x1; x += 0.5) for (let z = a.z0 + 0.5; z < a.z1; z += 0.5) {
+    const g = hatch(x, a.y0 - 1, z); g.under = true; g.up = 0; g.vy = 0;
+    if (!sunk(w, x, g.y, z) || groundAt(w, x, z) > g.y) continue;
+    for (let i = 0; i < 90; i++) fly(w, g, K.IDLE);
+    if (!g.down || Math.abs(g.y - a.y0) > 0.01) { assert.ok(g.y < a.y0 + 0.01 || g.y > -0.7, `neither in nor out at ${g.y}`); continue; }
+    ways++;
+    for (let i = 0; i < 30; i++) fly(w, g, K.tidy({ ...K.IDLE, b: K.CROUCH }));
+    assert.ok(g.y <= a.y0, `not thrown up to the top: ${g.y}`);
+  }
+  assert.ok(ways > 0);
+});
+
+test('everyone is told that it is under, and it lets go of nothing down there', () => {
+  const { m, go, out, gull } = setup(), { x, z } = deepSea(m.world, 7); Object.assign(m.find(1)!.body, { x, y: 3, z }); out(); go(2); go(0.1, { b: K.JUMP });
+  go(4, { fwd: 1, pitch: -1.2 }); assert.ok(gull()!.f & UNDER); go(0.1, { b: K.FIRE, fwd: 1, pitch: -1.2 }); assert.equal(m.view().dabs?.length, 0);
+  go(3, { b: K.JUMP }); assert.ok(!(gull()!.f & UNDER));
 });
 
 test('ground it is somehow inside puts it back on top', () => {

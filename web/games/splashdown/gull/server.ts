@@ -8,7 +8,7 @@ import { DIZZY, fly, hatch, type Gull } from './fly.ts';
 
 /** How many numbers there are for each gull: its id, where its feet are, the way it faces, up or down, and bits of what it is doing. */
 export const GULL = 7;
-export const DOWN = 1, FLAPPING = 2, DIZZIED = 4;
+export const DOWN = 1, FLAPPING = 2, DIZZIED = 4, UNDER = 8;
 /** Paint on its way down, from where it was at the end of tick `t`. */
 export type Dab = { id: number; by: number; t: number; p: Vec; v: Vec };
 export type Told = {
@@ -59,7 +59,7 @@ export const gulls = (h: Host): Part => {
       const { g } = b;
       fly(h.world, g, k); b.yaw = k.yaw; b.pitch = k.pitch;
       if (b.rest) b.rest--;
-      else if (fresh & FIRE && !g.dizzy) {
+      else if (fresh & FIRE && !g.dizzy && !g.under) {
         b.rest = REST;
         dabs = [...dabs, { id: ++ids, by: p.id, t: h.ticks, p: [r(g.x), r(g.y - 0.1), r(g.z)], v: [r(g.vx * 0.8), r(g.vy * 0.5 - 2), r(g.vz * 0.8)] }];
       }
@@ -96,7 +96,7 @@ export const gulls = (h: Host): Part => {
     },
     hit() { if (met) { met.g.dizzy = DIZZY; met.g.vy = 3; met = null; } },
     view: () => birds.size || dabs.length ? {
-      gulls: [...birds].flatMap(([id, { g, yaw, pitch }]) => [id, r(g.x), r(g.y), r(g.z), r(yaw), r(pitch), (g.down ? DOWN : 0) | (g.flap ? FLAPPING : 0) | (g.dizzy ? DIZZIED : 0)]),
+      gulls: [...birds].flatMap(([id, { g, yaw, pitch }]) => [id, r(g.x), r(g.y), r(g.z), r(yaw), r(pitch), (g.down ? DOWN : 0) | (g.flap ? FLAPPING : 0) | (g.dizzy ? DIZZIED : 0) | (g.under ? UNDER : 0)]),
       dabs, fries: fries.flat(),
     } : {},
     own(id) { const s = scores.get(id); return s ? { gull: s } : {}; },

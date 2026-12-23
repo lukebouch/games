@@ -3,41 +3,46 @@ import { still } from '../../../kit/canvas/motion.ts';
 import { forDevice } from '../../../kit/input/device.ts';
 import { angle as turn, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { cast } from '../../paintball/world.ts';
+import { cast, sunk, waterAt } from '../../paintball/world.ts';
 import { bird } from '../../paintball/roost.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { lookOf } from '../wardrobe/deal.ts';
 import { hatOf } from '../wardrobe/hats.ts';
+import { bubbler } from '../sea/bubbles.ts';
+import { bubbles, plunge, stroke, surface } from '../sea/sounds.ts';
 import { fly, type Gull } from './fly.ts';
 import { SOAKED } from '../../paintball/streams.ts';
 import { bandana, drip, fries } from './models.ts';
-import { DIZZIED, DOWN, FALL, FLAPPING, GULL } from './server.ts';
+import { DIZZIED, DOWN, FALL, FLAPPING, GULL, UNDER } from './server.ts';
 import { flap, munch, plip, squark, squawk } from './sounds.ts';
 
-/** One as drawn: `spread` is how far its wings are out, `beat` how far through a stroke they are, and `spin` how far head over heels. */
-type Bird = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; spread: number; beat: number; spin: number; f: number; seen: number };
+/** One as drawn: `spread` is how far its wings are out, `beat` how far through a stroke they are, `spin` how far head over heels, `under` whether it swims under water, and `breath` seconds until it next lets some go. */
+type Bird = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; spread: number; beat: number; spin: number; under: boolean; breath: number; f: number; seen: number };
 /** How far behind and above itself your camera is, on the wing and on its feet. */
 const BACK = 3.6, UP = 1.15;
-/** Seconds that what a gull can do stays up, how far off they are heard and drawn, in metres, and how much bigger they are than the island's own. */
-const TAUGHT = 14, HEARD = 60, SEEN = 170, SIZE = 1.5;
+/** Seconds that what a gull can do stays up, and how to dive once it is first afloat, how far off they are heard and drawn, in metres, and how much bigger they are than the island's own. */
+const TAUGHT = 14, DIVING = 7, HEARD = 60, SEEN = 170, SIZE = 1.5;
 /** How many of your last places are kept to hold against what the server says, and how far out is a jump. */
 const KEPT = 64, JUMP = 6;
 const GOLD = '#ffcf3f';
 
-export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }) => {
-  let v: View | null = null, mine: Gull | null = null, clock = 0, shown = 0, since = 0, had: [number, number] | null = null, cam = { x: 0, y: 0, z: 0 }, eased = false;
+export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound, splash }) => {
+  const air = bubbler({ field, world }, 120);
+  let v: View | null = null, mine: Gull | null = null, clock = 0, shown = 0, since = 0, had: [number, number] | null = null, cam = { x: 0, y: 0, z: 0 }, eased = false, floated = 0, step = 0;
   /** Where the last tick had it, for drawing between ticks, and how your controls had it facing. */
   let was = { x: 0, y: 0, z: 0 }, look = { yaw: 0, pitch: 0 }, bank = 0;
-  const places: { seq: number; x: number; y: number; z: number }[] = [], birds = new Map<number, Bird>(), heard = new Set<number>();
+  const places: { seq: number; x: number; y: number; z: number; under: boolean }[] = [], birds = new Map<number, Bird>(), heard = new Set<number>();
   /** Which hat they wore last, or were dealt. */
   const hatOn = (id: number) => { const l = v!.hats; for (let i = 0; i < l.length; i += 2) if (l[i] === id) return l[i + 1]; return lookOf(v!.outfits, id).hat; };
   const from = (x: number, y: number, z: number) => { const c = field.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z); };
   /** Yours is wherever your own controls have taken it, put right by however far out it was when the server last ran one. */
-  function right(x: number, y: number, z: number, down: boolean, ack: number) {
-    if (!mine) { mine = { x, y, z, vx: 0, vy: 0, vz: 0, s: 8, down, flap: true, dizzy: 0, up: 30 }; was = { x, y, z }; places.length = 0; since = clock; eased = false; tell(squawk, 0, 0.9); return; }
+  function right(x: number, y: number, z: number, down: boolean, under: boolean, ack: number) {
+    if (!mine) { mine = { x, y, z, vx: 0, vy: 0, vz: 0, s: 8, down, under, flap: true, dizzy: 0, up: 30 }; was = { x, y, z }; places.length = 0; since = clock; eased = false; tell(squawk, 0, 0.9); return; }
     const p = places.find(q => q.seq === ack);
     if (!p) return;
+    // In the water or out of it is for the server to say, or the two would never meet at the surface.
+    if (p.under !== under) { mine.under = under; if (under) mine.down = false; for (const q of places) q.under = under; }
     const dx = x - p.x, dy = y - p.y, dz = z - p.z, k = Math.hypot(dx, dy, dz) > JUMP ? 1 : 0.25;
     for (const q of [mine, was, ...places]) { q.x += dx * k; q.y += dy * k; q.z += dz * k; }
   }
@@ -49,9 +54,9 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
       let me = false;
       for (let i = 0; i < g.length; i += GULL) {
         const [id, x, y, z, yaw, pitch, f] = g.slice(i, i + GULL);
-        if (id === myId) { me = true; right(x, y, z, !!(f & DOWN), o.ack); if (f & DIZZIED && !mine!.dizzy) { mine!.dizzy = 60; mine!.vy = 3; } }
+        if (id === myId) { me = true; right(x, y, z, !!(f & DOWN), !!(f & UNDER), o.ack); if (f & DIZZIED && !mine!.dizzy) { mine!.dizzy = 60; mine!.vy = 3; } }
         const b = birds.get(id);
-        if (!b) birds.set(id, { x, y, z, yaw, pitch, roll: 0, spread: 1, beat: 0, spin: 0, f, seen: clock });
+        if (!b) birds.set(id, { x, y, z, yaw, pitch, roll: 0, spread: 1, beat: 0, spin: 0, under: !!(f & UNDER), breath: 1, f, seen: clock });
         else { if (f & DIZZIED && !(b.f & DIZZIED)) sound(squark, x, y, z, 1); b.f = f; b.seen = clock; if (Math.hypot(x - b.x, y - b.y, z - b.z) > 15) Object.assign(b, { x, y, z }); }
       }
       if (!me) mine = null;
@@ -68,30 +73,34 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
       was = { x: mine.x, y: mine.y, z: mine.z };
       look = { yaw: k.yaw, pitch: k.pitch };
       fly(w, mine, k);
-      places.push({ seq, x: mine.x, y: mine.y, z: mine.z });
+      places.push({ seq, x: mine.x, y: mine.y, z: mine.z, under: mine.under });
       if (places.length > KEPT) places.shift();
       return true;
     },
     frame(dt, tick, part) {
-      clock += dt; shown = tick + part;
+      clock += dt; step = dt; shown = tick + part;
       const g = v?.gulls ?? [];
       for (let i = 0; i < g.length; i += GULL) {
         const b = birds.get(g[i]);
         if (!b) continue;
         const own = b && g[i] === myId && mine, [x, y, z, yaw, pitch] = own ? [mine!.x, mine!.y, mine!.z, look.yaw, look.pitch] : g.slice(i + 1, i + 6);
-        const down = own ? mine!.down : !!(b.f & DOWN), flaps = own ? mine!.flap : !!(b.f & FLAPPING), dizzy = own ? mine!.dizzy > 0 : !!(b.f & DIZZIED);
-        const k = 1 - Math.exp(-dt * (own ? 40 : 11)), slow = 1 - Math.exp(-dt * 8), turned = turn(yaw - b.yaw);
+        const down = own ? mine!.down : !!(b.f & DOWN), flaps = own ? mine!.flap : !!(b.f & FLAPPING), dizzy = own ? mine!.dizzy > 0 : !!(b.f & DIZZIED), under = own ? mine!.under : !!(b.f & UNDER);
+        const vx = b.x, vy = b.y, vz = b.z, k = 1 - Math.exp(-dt * (own ? 40 : 11)), slow = 1 - Math.exp(-dt * 8), turned = turn(yaw - b.yaw);
         b.x += (x - b.x) * k; b.y += (y - b.y) * k; b.z += (z - b.z) * k;
-        b.yaw = turn(b.yaw + turned * k); b.pitch += ((down ? 0 : pitch) - b.pitch) * slow;
+        b.yaw = turn(b.yaw + turned * k); b.pitch += ((down || under && !flaps ? 0 : pitch) - b.pitch) * slow;
         b.roll += (clamp(dt ? turned * k / dt * 0.35 : 0, -0.9, 0.9) * +!down - b.roll) * slow;
-        b.spread += (+!down - b.spread) * slow;
+        // Under water its wings are half shut, and row.
+        b.spread += ((down ? 0 : under ? 0.6 : 1) - b.spread) * slow;
         const before = Math.floor(b.beat);
-        b.beat += dt * (flaps ? 3.4 : 0.35);
-        if (flaps && !down && Math.floor(b.beat) !== before) { if (own) tell(flap, 0, 0.4); else if (from(b.x, b.y, b.z) < 25) sound(flap, b.x, b.y, b.z, 0.5); }
+        b.beat += dt * (flaps ? under ? 1.7 : 3.4 : 0.35);
+        if (flaps && !down && Math.floor(b.beat) !== before) { const s = under ? stroke(true) : flap; if (own) tell(s, 0, 0.4); else if (from(b.x, b.y, b.z) < 25) sound(s, b.x, b.y, b.z, 0.5); }
         b.spin = dizzy ? b.spin + dt * 11 : b.spin + (Math.round(b.spin / 6.2832) * 6.2832 - b.spin) * slow;
         if (own) bank = b.roll;
+        wet(b, under, !!own, dt, dt ? (b.x - vx) / dt : 0, dt ? (b.y - vy) / dt : 0, dt ? (b.z - vz) / dt : 0);
       }
       for (const [id, b] of birds) if (b.seen < clock - 0.5) birds.delete(id);
+      const w = world();
+      if (mine?.under) floated = DIVING; else if (mine?.down && w && sunk(w, mine.x, mine.y - 1, mine.z)) floated += dt;
     },
     soul(dt) {
       const w = world();
@@ -107,6 +116,7 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
     draw(now) {
       if (!v) return;
       const r = field.things.rig, t = still() ? 0 : now;
+      air.draw(step);
       for (const [id, b] of birds) {
         if (from(b.x, b.y, b.z) > SEEN || !field.inView(b.x, b.y + 0.3, b.z, 1.6)) continue;
         // Wings come down hard and up easily.
@@ -124,10 +134,27 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
       // Only gulls care where there are fries.
       if (mine) for (let i = 0, f = v.fries ?? []; i < f.length; i += 3) if (field.inView(f[i], f[i + 1] + 0.6, f[i + 2], 2)) { fries(r.reset().move(f[i], f[i + 1], f[i + 2]), t + i); beam(f[i], f[i + 1], f[i + 2]); }
     },
-    ask: () => mine && clock - since < TAUGHT ? forDevice({ keys: 'Look to steer · Space or W to flap · Click drops water · E to watch instead', pad: 'Look to steer · A to flap · RT drops water · RB to watch instead', touch: 'Look to steer · Jump to flap · Fire drops water' }) : null,
+    ask: () => mine?.down && floated > 0 && floated < DIVING ? forDevice({ keys: 'Look down and press W, or hold C, to dive', pad: 'Look down and push forward, or hold B, to dive', touch: 'Look down and push forward, or hold Crouch, to dive' }) : mine && clock - since < TAUGHT ? mine.under ? forDevice({ keys: 'Look and hold W to swim · Space to come up', pad: 'Look and push forward to swim · A to come up', touch: 'Look and push forward to swim · Jump to come up' }) : forDevice({ keys: 'Look to steer · Space or W to flap · Click drops water · E to watch instead', pad: 'Look to steer · A to flap · RT drops water · RB to watch instead', touch: 'Look to steer · Jump to flap · Fire drops water' }) : null,
     gadget: () => (mine ? 'Watch' : null),
     pins: () => mine ? Array.from({ length: (v?.fries?.length ?? 0) / 3 }, (_, i) => ({ x: v!.fries![i * 3], z: v!.fries![i * 3 + 2], c: GOLD, kind: 'spot' as const, name: 'Fries' })) : [],
   };
+  /** What the water does about one that goes in, comes out or swims, `vx`, `vy`, `vz` metres a second as it is drawn. */
+  function wet(b: Bird, under: boolean, own: boolean, dt: number, vx: number, vy: number, vz: number) {
+    const w = world(), near = from(b.x, b.y, b.z) < HEARD, speed = Math.hypot(vx, vy, vz);
+    if (!w || !near) { b.under = under; return; }
+    const y = b.y + 0.25, top = waterAt(w, b.x, b.y - 0.3, b.z) ?? y, off = (n: number) => (Math.random() - 0.5) * 2 * n;
+    const puff = (n: number, wide: number) => { for (let i = 0; i < n; i++) air.add(b.x + off(wide), Math.min(y, top - 0.15) + off(wide), b.z + off(wide), off(0.4), 0.6 + Math.random() * 0.6, off(0.4), 0.035 + Math.random() ** 2 * 0.09, top); };
+    if (b.under !== under) {
+      const hard = clamp(speed / 22, 0.15, 0.8), s = under ? plunge(hard) : surface;
+      b.under = under; b.breath = 1.2;
+      splash(b.x, top, b.z, under ? 0.3 + hard * 0.7 : 0.3);
+      if (own) tell(s, 0, 0.6); else sound(s, b.x, b.y, b.z, 0.6);
+      if (under) puff(Math.round(5 + 18 * hard), 0.3);
+    }
+    if (!under) return;
+    if ((b.breath -= dt) < 0) { b.breath = 2.2 + Math.random() * 1.6; puff(4, 0.08); if (own) tell(bubbles, 0, 0.3); else sound(bubbles, b.x, b.y, b.z, 0.3); }
+    if (speed > 2 && Math.random() < dt * speed * 1.2) puff(1, 0.2);
+  }
   /** So that fries are seen from far off. */
   function beam(x: number, y: number, z: number) {
     const far = from(x, y, z);

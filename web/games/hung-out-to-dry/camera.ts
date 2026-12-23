@@ -46,7 +46,7 @@ export class Eye {
   lost = false;
   /** Where to look from instead of where the camera would be: x, y, z, yaw, pitch and how wide. */
   from: number[] | null = null;
-  private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private drift = 0;
+  private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private round = 0; private over = 0; private drift = 0;
   private cam: PerspectiveCamera; private rim = new Rim();
   constructor(cam: PerspectiveCamera) { this.cam = cam; }
   /** Somebody new, or somewhere new: go there at once. */
@@ -153,16 +153,18 @@ export class Eye {
     this.aim(dt, { x: d.x, y: d.y, z: d.z }, fresh, 14);
     return true;
   }
-  /** Down with a crash: back and up from it, to watch the pilot come down. */
+  /** Down with a crash: back and up from it, to watch the pilot come down, from the nearest side they can be seen from. */
   private after(dt: number, p: At) {
-    const c = this.at;
-    if (!this.down) { this.down = 1e-4; c.pitch = this.cam.rotation.x; c.yaw = this.cam.rotation.y; c.lean = this.cam.rotation.z; }
+    const c = this.at, wide = clamp(this.cam.aspect / 1.5, 0.55, 1), r = 20 / wide;
+    if (!this.down) { this.down = 1e-4; this.round = 0; this.over = 0; c.pitch = this.cam.rotation.x; c.yaw = this.cam.rotation.y; c.lean = this.cam.rotation.z; }
     this.down += dt;
     c.seen = 0; c.lean *= Math.exp(-dt * 4);
-    const wide = clamp(this.cam.aspect / 1.5, 0.55, 1), r = 20 / wide, x = c.x - p.x, z = c.z - p.z, l = Math.hypot(x, z) || 1;
+    const a = Math.atan2(c.x - p.x, c.z - p.z);
     if (!still()) {
-      const tx = p.x + x / l * r, tz = p.z + z / l * r, ty = Math.max(p.y - 1, L.highest(tx, tz, -x / l, -z / l, r * 0.7, 4) + 4), k = 1 - Math.exp(-dt * 2.4 * Math.min(1, this.down * 3));
-      const n = { x: lerp(c.x, tx, k), y: lerp(c.y, ty, k), z: lerp(c.z, tz, k) };
+      const stand = (turn: number, up: number) => { const s = Math.sin(a + turn), q = Math.cos(a + turn), x = p.x + s * r, z = p.z + q * r; return { x, z, y: Math.max(p.y - 1, L.highest(x, z, -s, -q, r * 0.7, 4) + 4) + up }; };
+      // If a rock or a house stands in the way, a little further round, or higher. It looks again now and then, as they drift.
+      if (Math.floor(this.down * 4) !== Math.floor((this.down - dt) * 4)) { this.round = this.over = 0; find: for (const up of [0, 9, 20]) for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) if (open(stand(turn, up), p)) { this.round = turn; this.over = up; break find; } }
+      const t = stand(clamp(this.round, -0.6, 0.6), this.over), k = 1 - Math.exp(-dt * 2.4 * Math.min(1, this.down * 3)), n = { x: lerp(c.x, t.x, k), y: lerp(c.y, t.y, k), z: lerp(c.z, t.z, k) };
       if (!L.blocked(n.x, n.y, n.z, 1.5)) Object.assign(c, n);
       c.y = Math.max(c.y, L.surface(c.x, c.z) + 2);
     }

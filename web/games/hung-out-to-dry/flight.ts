@@ -219,8 +219,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       d.y += Math.sin(now * 1.9 + p.id * 2.1) * 0.55 * bob; d.x += Math.sin(now * 1.1 + p.id) * 0.5 * bob; d.w = Math.sin(now * 1.4 + p.id * 1.7) * 0.16 * bob; d.pitch = Math.cos(now * 1.9 + p.id * 2.1) * 0.05 * bob;
     }
   }
-  /** How much of something shows, which is none right in front of the camera. */
-  const clear = (x: number, y: number, z: number) => clamp((Math.hypot(x - cam.x, y - cam.y, z - cam.z) - HIDE[0]) / (HIDE[1] - HIDE[0]), 0, 1);
+  /** How much of something shows, which is none right in front of the camera. `keen` is how much sooner it goes than laundry on a line. */
+  const clear = (x: number, y: number, z: number, keen = 1) => clamp((Math.hypot(x - cam.x, y - cam.y, z - cam.z) - HIDE[0] * keen) / ((HIDE[1] - HIDE[0]) * keen), 0, 1);
   /** Lets go of what has been going on for longer than it lasts, in place, as this is every frame. */
   function aged(a: { t: number; wait?: number }[], dt: number, life: number) { let n = 0; for (const q of a) if ((q.t += dt) < life + (q.wait ?? 0)) a[n++] = q; a.length = n; }
   function whisked(id: number, i: number) { for (const w of whisks) if (w.id === id && w.i === i) return w; return null; }
@@ -251,7 +251,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     aged(flying, dt, POUR);
     for (const f of flying) {
       // In a spiral, closing on the middle of the hoop.
-      const u = clamp((f.t - f.wait) / POUR, 0, 1), g = u * u * (3 - 2 * u), to = L.spots()[f.to], a = f.n * 0.9 + u * 7, r = Math.sin(u * Math.PI) * 4.5, x = lerp(f.p[0], to.x, g) + Math.cos(a) * r * Math.cos(to.yaw), y = lerp(f.p[1], to.y, g) + Math.sin(a) * r + Math.sin(u * Math.PI) * 2, z = lerp(f.p[2], to.z, g) - Math.cos(a) * r * Math.sin(to.yaw), k = clear(x, y, z);
+      const u = clamp((f.t - f.wait) / POUR, 0, 1), g = u * u * (3 - 2 * u), to = L.spots()[f.to], a = f.n * 0.9 + u * 7, r = Math.sin(u * Math.PI) * 4.5, x = lerp(f.p[0], to.x, g) + Math.cos(a) * r * Math.cos(to.yaw), y = lerp(f.p[1], to.y, g) + Math.sin(a) * r + Math.sin(u * Math.PI) * 2, z = lerp(f.p[2], to.z, g) - Math.cos(a) * r * Math.sin(to.yaw), k = clear(x, y, z, 1.9);
       if (k > 0.02) washing.laundry({ kind: f.kind, x, y, z, yaw: now * 6 + f.n, roll: u * 5, size: (1.5 + Math.sin(u * Math.PI) * 0.7) * (1 - u ** 4) * k, seed: f.seed, blow: 0.6 });
     }
     aged(shots, dt, G.PIN_LIFE);

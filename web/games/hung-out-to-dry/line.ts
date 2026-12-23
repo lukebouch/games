@@ -24,15 +24,17 @@ export class Trail {
   hang(x: number, y: number, z: number, n: number, out: number[]) {
     out.length = 0;
     out.push(x, y, z);
-    let i = 0, s = 0, ax = x, ay = y, az = z, l = 0;
-    const next = () => { const p = this.pts[i]; l = p ? Math.hypot(p.x - ax, p.y - ay, p.z - az) : Infinity; return p; };
-    let b = next(), rx = 0, rz = 0;
+    const { pts } = this, head = { x, y, z };
+    let i = 0, s = 0, a = head, b = pts[0], l = b ? Math.hypot(b.x - x, b.y - y, b.z - z) : 0, rx = 0, rz = 0;
     for (let k = 0; k < n; k++) {
-      const want = LEAD + k * GAP;
-      while (b && s + l < want) { s += l; ax = b.x; ay = b.y; az = b.z; i++; b = next(); }
-      const f = b && l > 0 ? (want - s) / l : 0, d = b ? Math.hypot(b.x - ax, b.z - az) : 0, o = aside(want);
-      if (b && d > 1e-6) { rx = (b.z - az) / d; rz = (ax - b.x) / d; }
-      out.push((b ? ax + (b.x - ax) * f : ax) + rx * o, (b ? ay + (b.y - ay) * f : ay) - sag(want), (b ? az + (b.z - az) * f : az) + rz * o);
+      const want = LEAD + k * GAP, o = aside(want);
+      while (b && s + l < want) { s += l; a = b; b = pts[++i]; l = b ? Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) : 0; }
+      if (!b) { out.push(a.x + rx * o, a.y - sag(want), a.z + rz * o); continue; }
+      // Which way is right turns smoothly from one point to the next. If it jumped at each, everything on the line would shake in a turn.
+      const f = l > 0 ? (want - s) / l : 0, before = i > 1 ? pts[i - 2] : i ? head : a, after = pts[i + 1] ?? b;
+      const dx = (b.x - before.x) * (1 - f) + (after.x - a.x) * f, dz = (b.z - before.z) * (1 - f) + (after.z - a.z) * f, d = Math.hypot(dx, dz);
+      if (d > 1e-6) { rx = dz / d; rz = -dx / d; }
+      out.push(a.x + (b.x - a.x) * f + rx * o, a.y + (b.y - a.y) * f - sag(want), a.z + (b.z - a.z) * f + rz * o);
     }
     return out;
   }

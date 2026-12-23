@@ -552,7 +552,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (cancelled()) return;
       world = plain = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
     } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
-    say(null);
+    // `frame` takes the card away once the field draws smoothly.
+    settling = true; settleBy = quick = 0;
     const c = Math.max(w0().w, w0().d);
     cam.x = 0; cam.z = c * 0.6; cam.y = c * 0.5;
     const late = queue; queue = [];
@@ -969,7 +970,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       field.updateFrustum(w, h);
       field.things.begin(); field.streaks.begin(); field.shades.begin(); field.ghosts.begin();
       field.ring(null);
-      field.render(dt, false, w, h, coasterTime, false, shot.focus);
+      field.render(settling ? 0 : dt, false, w, h, coasterTime, false, shot.focus);
     } else {
       field.updateFrustum(w, h);
       if (night) darkness();
@@ -979,13 +980,24 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       paintThings(now, dt, blur);
       const ring = snap.ring;
       field.ring(ring && snap.phase !== 'over' ? { ...circleOf(ring, ringLeft()), closing: isClosing(ring, ringLeft()) } : null);
-      field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime, scoped() || peers());
+      field.render(settling ? 0 : dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime, scoped() || peers());
       overlay(now, w, h);
     }
-    if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (lostShown) say(null);
+    if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (settling) settle(now, dt); else if (lostShown) say(null);
     lostShown = field.lost;
   }
   let lostShown = false;
+  /** Whether the field is drawn behind the loading card still. Its first frames send all of it to the graphics card and make ready what this match adds, which would freeze the game just as it appears. */
+  let settling = false;
+  /** When the card goes even if frames are still slow, as they always are on some devices. 0 until one has been drawn. */
+  let settleBy = 0;
+  /** Quick frames in a row. One can come between two slow ones. */
+  let quick = 0;
+  function settle(now: number, dt: number) {
+    if (!settleBy) { settleBy = now + 0.25; return; }
+    quick = dt < 1 / 40 ? quick + 1 : 0;
+    if (quick >= 3 || now >= settleBy) { settling = false; say(null); }
+  }
   /** Bells marked in the level, and whether one has already been found this match. */
   let bells: Box[] = [], found = false;
   function discover() {

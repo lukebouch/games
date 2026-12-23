@@ -10,7 +10,9 @@ const url = (seed: number, part: string | number) => new URL(files[`./songs/${so
 const once = (part: string, soon: (string | number)[] = []) => (seed: number): Recording => ({ loop: 0, pad: PAD, gain: GAIN, soon: soon.map(p => url(seed, p)), layers: [always(url(seed, part))] });
 
 record('taxi', once('ready', LAYERS.map((_, i) => i + 1)));
-record('breeze', seed => ({ loop: songOf(seed).loop, pad: PAD, gain: GAIN, soon: ['lap', 'home', 'sigh'].map(p => url(seed, p)), layers: LAYERS.map(([from, to], i) => ({ url: url(seed, i + 1), from, to })) }));
+/** It is lower while there is flying to be heard over it, which leaves the last lap somewhere to come up from. */
+const UNDER = 0.7;
+record('breeze', seed => ({ loop: songOf(seed).loop, pad: PAD, gain: GAIN * UNDER, soon: ['lap', 'home', 'sigh'].map(p => url(seed, p)), layers: LAYERS.map(([from, to], i) => ({ url: url(seed, i + 1), from, to })) }));
 record('gale', once('lap', ['home', 'sigh']));
 record('homeward', once('home'));
 record('becalmed', once('sigh'));

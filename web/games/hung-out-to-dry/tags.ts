@@ -3,7 +3,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import { clamp } from '../../kit/math.ts';
 import { el, text } from '../../kit/ui/dom.ts';
 
-export type Rect = { l: number; r: number; t: number; b: number };
+type Rect = { l: number; r: number; t: number; b: number };
 /** How big the picture is, how far in from its sides to keep, and where the panels over it are. */
 export type Room = { w: number; ht: number; notch: number; panels: Rect[] };
 type Tag = { root: HTMLElement; ring: HTMLElement; words: HTMLElement; count: HTMLElement; key: string; w: number; h: number; /** How far it has been moved out of the way, eased. */ dx: number; dy: number; /** Which way to turn for it, once it is behind. */ turn: number; used: boolean; on: boolean; at: Rect };

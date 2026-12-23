@@ -15,7 +15,7 @@ import { mount } from '../../kit/ui/mount.ts';
 import { Button, Countdown, Intro, h } from '../../kit/ui/parts.ts';
 
 /** This frame, and what the server says is yours. */
-export type Now = Seen & { own: G.Own };
+type Now = Seen & { own: G.Own };
 /** What to keep clear of. */
 const PANELS = '.hd-line,.hd-board .hd-cloth,.hd-rows em,.hd-fuel,.hd-keys p,.hd-more,.hd-pad,.stick,.hd-word.on:not(.quiet),.hd-back,#hint,#bar,#tools button';
 type Keys = { on: ReturnType<typeof device>; mouse: boolean; steer: boolean; boost: boolean; fire: boolean; roll: boolean };

@@ -58,7 +58,7 @@ export class Aloft {
 
   /** One tick of our own controls. Gives back what to send. What we fly by is ours at once, as the server nearly always says too. */
   tick(k: P.Control) {
-    const sent = this.ahead.tick(k, true), { pegs, me: id, ahead: { me, crashed } } = this;
+    const sent = this.ahead.tick(k), { pegs, me: id, ahead: { me, crashed } } = this;
     if (me && !crashed) for (let i = 0; i < pegs.length; i++) {
       const g = pegs[i], x = g.x - me.x, y = g.y - me.y, z = g.z - me.z;
       if (x * x + y * y + z * z >= G.REACH ** 2) continue;

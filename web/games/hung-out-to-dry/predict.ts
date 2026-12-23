@@ -54,17 +54,17 @@ export class Ahead {
     if (Math.abs(up) > 1e-3) { was.y += up; was.pitch = me.pitch; }
   }
   /** One tick of our own controls. Gives back what to send. */
-  tick(k: P.Control, going: boolean) {
+  tick(k: P.Control) {
     const full = this.keys.full || this.waiting, sent = this.keys.send(k), { me, was: older } = this;
     this.fade(1); this.f = 0; this.gone--;
-    if (!full && going) {
+    if (!full) {
       if (me) Object.assign(this.before, me);
       this.run(k);
       if (me && !this.crashed) soften(this.off, this.before, me);
     } else if (me) {
       this.was = { ...me };
       // Too long without a word from the server and it comes to rest.
-      if (full && older) for (const a of AXES) me[a] += apart(a, me, older) * SLOWER;
+      if (older) for (const a of AXES) me[a] += apart(a, me, older) * SLOWER;
     }
     return sent;
   }

@@ -78,7 +78,7 @@ test('a browser running ahead agrees with the server in the end', () => {
   const t = testMatch(hungOutToDry, 1, { robots: 0 });
   t.until(m => m.phase.is('play'));
   const me = new Ahead(); let n = 0;
-  const net = lagged(t, { 1: { view(v: any, own: any) { me.snap(own, v.phase === 'play'); }, tick() { n++; return me.tick({ x: n < 90 ? 0.5 : 0, y: n < 60 ? 0.25 : 0, boost: n > 30 && n < 70, fire: false, roll: n === 100 }, true); } } }, { delay: 0.08, jitter: 0.02 });
+  const net = lagged(t, { 1: { view(v: any, own: any) { me.snap(own, v.phase === 'play'); }, tick() { n++; return me.tick({ x: n < 90 ? 0.5 : 0, y: n < 60 ? 0.25 : 0, boost: n > 30 && n < 70, fire: false, roll: n === 100 }); } } }, { delay: 0.08, jitter: 0.02 });
   net.run(1);
   const real = t.m.seats.find(1)!.b, gap = () => Math.hypot(me.me!.x - real.x, me.me!.y - real.y, me.me!.z - real.z);
   assert.ok(gap() > 2, 'ahead of the server');

@@ -169,6 +169,8 @@ export class Eye {
       // If a rock or a house stands in the way, a little further round, or higher. It looks again now and then, as they drift.
       if (Math.floor(this.down * 4) !== Math.floor((this.down - dt) * 4)) { this.round = this.over = 0; find: for (const up of [0, 9, 20]) for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) if (open(stand(turn, up), p)) { this.round = turn; this.over = up; break find; } }
       const t = stand(clamp(this.round, -0.6, 0.6), this.over), k = 1 - Math.exp(-dt * 2.4 * Math.min(1, this.down * 3)), n = { x: lerp(c.x, t.x, k), y: lerp(c.y, t.y, k), z: lerp(c.z, t.z, k) };
+      // Along whatever it comes up against, not stopped by it.
+      if (L.blocked(n.x, n.y, n.z, 1.5)) n.y = c.y;
       if (!L.blocked(n.x, n.y, n.z, 1.5)) Object.assign(c, n);
       c.y = Math.max(c.y, L.surface(c.x, c.z) + 2);
     }

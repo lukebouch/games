@@ -7,6 +7,8 @@ import { WOOD } from './look.ts';
 import { DROP, ONLY, several, tint, type Puffs } from './puffs.ts';
 import { clamp } from '../../kit/math.ts';
 
+/** Whether the deck of the bridge is over a place, and near enough for a pilot to be thrown up into it. */
+const under = (x: number, y: number, z: number) => { const { deck, reach } = L.BRIDGE; return y < deck && y > deck - 17 && Math.abs(z - L.BRIDGE.z) < 6.4 && Math.abs(x - L.BRIDGE.x) < reach + 4; };
 /** The pieces, by number. */
 const WING = 0, WHEEL = 1, PROP = 2, TAIL = 3;
 /** How much of its speed each keeps when it lands. */
@@ -70,7 +72,9 @@ export class Wreck {
     const s = -Math.sin(yaw), c = -Math.cos(yaw), throw_ = (kind: number, out: number, up: number, on: number, color: string) => { if (this.pieces.length < PIECES) this.pieces.push({ kind, x, y: y + 1, z, vx: c * out - s * on, vy: up, vz: -s * out - c * on, a: Math.random() * 6, b: Math.random() * 6, spin: (6 + Math.random() * 6) * (out < 0 ? -1 : 1), t: 0, c: color }); };
     throw_(WING, -9, 15, 5, wings); throw_(WHEEL, 7, 19, 8, '#ffffff'); throw_(WHEEL, -4, 13, 10, '#ffffff'); throw_(PROP, 4, 22, 2, '#ffffff'); throw_(TAIL, 11, 12, 3, body);
     this.gone(id, true);
-    if (this.pilots.length < PILOTS) this.pilots.push({ id, x, y: y + 3, z, vx: -s * 7, vz: -c * 7, up: 0, t: 0, gone: 0, c: body });
+    // Back the way they came, or out from under the bridge to the side they came from, unless they are nearly out on the other.
+    const off = z - L.BRIDGE.z, out = (Math.abs(off) > 3 ? off : -c) < 0 ? -15 : 15, low = under(x, y, z);
+    if (this.pilots.length < PILOTS) this.pilots.push({ id, x, y: y + 3, z, vx: low ? 0 : -s * 7, vz: low ? out : -c * 7, up: 0, t: 0, gone: 0, c: body });
   }
   /** Where a pilot is who is floating down. */
   pilot(id: number) { return this.pilots.find(p => p.id === id && !p.gone) ?? null; }
@@ -99,7 +103,7 @@ export class Wreck {
       const p = this.pilots[i]; p.t += dt; if (p.gone) p.gone += dt * 5; if (p.gone >= 1 || p.t > 8) { this.pilots.splice(i, 1); continue; }
       // Up out of the smoke like a cork, and then slowly down.
       const was = p.up; p.up = 13 * (1 - Math.exp(-p.t * 3.4)) - 1.7 * Math.max(0, p.t - 0.5); p.y += p.up - was;
-      p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= Math.exp(-1.6 * dt); p.vz *= Math.exp(-1.6 * dt); p.y = Math.max(p.y, L.surface(p.x, p.z) + 7.2);
+      p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= Math.exp(-1.6 * dt); p.vz *= Math.exp(-1.6 * dt); if (under(p.x, p.y, p.z)) p.y = Math.min(p.y, L.BRIDGE.deck - 1.5); p.y = Math.max(p.y, L.surface(p.x, p.z) + 7.2);
       // The sheet opens a moment after.
       const open = clamp((p.t - 0.12) * 4, 0, 1), k = (1 - p.gone) * Math.min(1, p.t * 8), full = open + Math.sin(open * Math.PI) * 0.22;
       d.position.set(p.x + Math.sin(p.t * 1.9) * 0.9, p.y, p.z); d.rotation.set(Math.sin(p.t * 2.6) * 0.1, p.id * 1.3 + p.t * 0.35, Math.cos(p.t * 1.9) * 0.24); d.scale.set((0.35 + 0.65 * full) * k, (1.25 - 0.25 * open) * k, (0.35 + 0.65 * full) * k); d.updateMatrix(); folk.setMatrixAt(n, d.matrix); folk.setColorAt(n++, tint(p.c));

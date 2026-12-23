@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Scene, Vector3 } from 'three';
 import { Eye } from './camera.ts';
 import * as L from './land.ts';
 import { Parade } from './parade.ts';
 import * as P from './physics.ts';
+import { Puffs } from './puffs.ts';
+import { Wreck } from './wreck.ts';
 
 test('the camera never jumps as a plane goes through the hoop, or just past it', () => {
   for (const hoop of L.spots()) for (const aside of [-20, -15, -9, 0, 12, 15, 18]) for (const up of [-9, 0, 9]) {
@@ -43,5 +45,21 @@ test('all who won fly in view beside the result', () => {
       }
       assert.ok(seen > 900 * 0.85, `number ${id} of ${n} for ${Math.round(seen / 9)}% of the time`);
     }
+  }
+});
+test('a pilot who crashes under the bridge is seen coming down', () => {
+  const { x, deck, z, reach, tower } = L.BRIDGE, time = { value: 0 }, scene = new Scene(), wreck = new Wreck(scene, new Puffs(scene, time), time), hoop = L.spots()[0], still = { who: 1, fast: false, hoop, shot: 'chase' as const, others: new Map(), left: 0, lap: 0 };
+  for (const from of [-70, 20, 70]) for (const up of [6, 9]) for (const slant of [0, -0.12, 0.12]) for (const way of [1, -1]) {
+    const eye = new Eye(new PerspectiveCamera(57, 1.78, 0.5, 4000)), b = P.newBody(x + from, deck - up, z, way * Math.PI / 2 + slant), was = `from ${from} m along it, ${up} m under it, ${slant} to the side`;
+    for (let i = 0; i < 400 && !P.step(b, P.IDLE, 1 / 60); i++) eye.look(1 / 60, { ...still, d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] }, fallen: null });
+    if (Math.abs(b.x - x) > reach + 4 || Math.abs(b.z - z) > 6 || Math.abs(b.x - x) < tower - 4) continue;
+    wreck.crash(1, b.x, b.y, b.z, b.yaw, '#ff0000', '#ffffff');
+    let hidden = 0;
+    for (let i = 0; i < 132; i++) {
+      wreck.update(1 / 60);
+      const p = wreck.pilot(1)!, { at } = eye; eye.look(1 / 60, { ...still, d: undefined, fallen: p });
+      if (i > 40 && Array.from({ length: 24 }, (_, k) => k / 24).some(f => L.blocked(at.x + (p.x - at.x) * f, at.y + (p.y - 4 - at.y) * f, at.z + (p.z - at.z) * f, 0))) hidden++;
+    }
+    assert.ok(hidden < 45, `hidden for ${hidden} of 91 frames, ${was}`);
   }
 });

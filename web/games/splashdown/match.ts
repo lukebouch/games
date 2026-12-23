@@ -19,6 +19,7 @@ import { suits } from './arms/guns.ts';
 import { POCKET_KINDS, hasRoom, kindsOf, manyOf, pocket, settle, taken } from './arms/pocket.ts';
 import { chests } from './chests/chests.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
+import { ashoreIn } from './sea/ashore.ts';
 import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { balloons } from './balloons/balloons.ts';
@@ -28,7 +29,7 @@ import { railway } from './railway/railway.ts';
 import { broughtOn } from './railway/step.ts';
 import { tools } from './gadgets/tools.ts';
 import { wildlife } from './wildlife/wildlife.ts';
-import { coming } from './wave/coming.ts';
+import { coming, scoutShore } from './wave/coming.ts';
 import { tempest } from './tempest/tempest.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
@@ -186,6 +187,8 @@ export class Splashdown extends PaintballMatch {
     this.parts = [up, ...parts, dug];
     // The small animals that take to people find room among everything else, and are the last that G is for.
     this.parts = [...this.parts, pals(host, [...kept, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2.5 })), ...dug.caches.map(({ view: { cross: { x, z } } }) => ({ x, z, room: 1.5 })), ...dug.clues.map(({ x, z }) => ({ x, z, room: 1 }))], wild.herds)];
+    // What paint lands on, now rather than when the first ball does, which would stop the match for everyone.
+    this.primed();
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -586,6 +589,10 @@ export class Splashdown extends PaintballMatch {
 
 export const splashdown = R.GAME.server({
   input: read, start: ctx => new Splashdown(ctx), wire: K.wire as never,
-  prepare: s => { scoutToys(island(), 1.5); scoutHunt(island(), 1.5); if (s.fill) guideOf(fieldFor(island(), G.ELIMINATION), 2); },
+  prepare: s => {
+    const w = island();
+    scoutShore(w); scoutToys(w, 1.5); scoutHunt(w, 1.5);
+    if (s.fill) { const field = fieldFor(w, G.ELIMINATION); if (guideOf(field, 2)) ashoreIn(field); }
+  },
 });
 export type { Input };

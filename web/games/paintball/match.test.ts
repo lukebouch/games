@@ -746,7 +746,10 @@ test('elimination: late joiners watch until the next match, and take no robot\'s
 
 test('elimination: away too long is out for good', () => {
   const { m, leave, join, go } = setup(3, { mode: G.LAST_STANDING });
-  leave(2); go({}, G.GRACE + 2);
+  leave(2); go({}, G.ONE_LIFE_GRACE - 10);
+  assert.ok(m.find(2)!.alive, 'a short drop costs nobody the match');
+  join(2); go(); assert.ok(m.find(2)!.alive);
+  leave(2); go({}, 12);
   assert.equal(m.viewFor(2).out, 'away');
   join(2); go({}, 400);
   assert.ok(!m.find(2)!.alive);

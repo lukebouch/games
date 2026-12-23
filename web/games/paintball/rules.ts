@@ -93,6 +93,8 @@ export const SOLO_SHIELD = 5;
 export const OPENING_CHOICE = 5;
 /** Ticks that a body stays in play without its player, over a whole life. */
 export const GRACE = ticks(5);
+/** The same where everyone has one life, as being away too long is then out for good: as long as the room keeps their seat. */
+export const ONE_LIFE_GRACE = ticks(15);
 
 /** Seconds that browsers draw others behind the server's clock, and the least that paint is tested behind it. */
 export const BEHIND = 0.1;

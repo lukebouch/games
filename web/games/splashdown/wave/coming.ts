@@ -3,7 +3,7 @@ import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import type { Player } from '../../paintball/match.ts';
-import { groundAt } from '../../paintball/world.ts';
+import { groundAt, type World } from '../../paintball/world.ts';
 import { GUN_OF, KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
@@ -45,6 +45,9 @@ const LIFTS = 0.35, FAST = 0.9, LETS = 0.22, FLOATS = 0.8, LONGEST = 450;
 type Adrift = { id: number; kind: Kind; n: number; x: number; z: number; since: number; /** The last of the land it came over. */ land: Spot };
 /** Where a robot has made for out of its way, the tick it goes on from there, or gives up on getting there, and where it has been since it came up. */
 type Refuge = { to: Spot; till: number; been: Spot[] };
+
+/** Works out the sea bed and the shore of an island, once, so that a match needn't stop for it when its first wave is due. */
+export const scoutShore = (w: World) => { shoreOf(bedOf(w), WAYS); };
 
 export const coming = (host: Host): Part & { send(from: number, size: number): void } => {
   const w = host.world, plan: number[] = [], self = {};

@@ -13,7 +13,7 @@ import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Around, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, inZone, isLarge, murky, sees, waterOnFace, type Place, type World } from './world.ts';
-import { decoNear } from './bake.ts';
+import { decoNear, gridOf } from './bake.ts';
 import { Cover, type Entry } from './cover.ts';
 import { splash } from './splat.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
@@ -292,7 +292,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
     p.alive = true; p.life++; p.back = 0; p.shield = this.exploring ? 0 : G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
-    p.weapon = P.newWeapon(p.weapon.gun); p.shot = false; p.trail = []; p.grace = G.GRACE; p.near.clear();
+    p.weapon = P.newWeapon(p.weapon.gun); p.shot = false; p.trail = []; p.grace = this.ring ? G.ONE_LIFE_GRACE : G.GRACE; p.near.clear();
     p.yaw = s.yaw; p.pitch = 0;
     this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
   }
@@ -523,6 +523,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const b = ++this.ballId;
     if (on) this.say({ e: 'hit', b, by: by.id, on: on.id, at, n, safe: 1 }); else this.mark({ b, by: by.id, c: this.teams ? by.team : by.color, at, n });
   }
+  /** Works out what paint lands on, which is otherwise done when the first does. */
+  protected primed() { gridOf(this.world); this.deco ??= decoNear(this.world); }
   private mark(paint: K.Paint, quiet = false) {
     this.painted(paint.by, paint.at, paint.n);
     // A water hit still reaches everyone now, but has no mark for someone joining later.

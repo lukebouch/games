@@ -1,12 +1,11 @@
 // The server's side of the sea: who is in it, who has run out of breath, and robots, who only ever want to get out of it.
 import * as K from '../../paintball/protocol.ts';
-import { guideOf } from '../../paintball/nav.ts';
 import { fits } from '../../paintball/physics.ts';
 import type { Step } from '../../paintball/inbox.ts';
 import type { Player } from '../../paintball/match.ts';
 import { clamp } from '../../../kit/math.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
-import { BELOW, ashoreOf, covered, stranded, towards } from './ashore.ts';
+import { BELOW, ashoreIn, covered, stranded, towards } from './ashore.ts';
 import { seaAt } from './surface.ts';
 import { FIN_ON, LAST, TANK_ON, breathe } from './swim.ts';
 
@@ -30,7 +29,7 @@ export function diving(host: Host): Part {
   function steps(p: Player): Step[] | null {
     const b = jumper(p), had = ways.get(p.id);
     // On a ladder or over an edge it carries on until it stands somewhere.
-    const wading = b.ground && b.wade && !b.swim, guide = b.swim || had || wading ? guideOf(w, 0) : null, sea = guide && ashoreOf(w, guide);
+    const wading = b.ground && b.wade && !b.swim, sea = b.swim || had || wading ? ashoreIn(w, host.guide) : null;
     if (!b.swim && !(had && !b.ground) && !(wading && sea && stranded(w, sea, b.x, b.z))) { if (had) ways.delete(p.id); return null; }
     const y = had ?? { yaw: p.yaw, x: b.x, z: b.z, since: host.ticks, veer: 0, by: 0, breath: Infinity };
     // Under a dock it keeps down until it is out from under the edge, however much room there is to stand up where it is.

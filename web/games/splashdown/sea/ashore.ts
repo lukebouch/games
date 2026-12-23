@@ -2,7 +2,7 @@
 import { fits } from '../../paintball/physics.ts';
 import { HALF } from '../../paintball/rules.ts';
 import { AFLOAT, type World } from '../../paintball/world.ts';
-import { nodeAt, type Guide } from '../../paintball/nav.ts';
+import { guideOf, nodeAt, type Guide } from '../../paintball/nav.ts';
 import { SPEC, isBoat } from '../fleet/craft.ts';
 import type { Craft } from '../fleet/drive.ts';
 import { REACH } from './swim.ts';
@@ -58,6 +58,13 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
   const a = { next, low, shoal, out };
   made.set(w.terrain, a);
   return a;
+}
+/** The same, if it has been worked out or now can be, and otherwise null. Goes by the guide to the map as it always is, as the one with a match's own things on it takes a while to make. `spare` is for if that one has been let go. */
+export function ashoreIn(w: World, spare: Guide | null = null): Ashore | null {
+  const had = made.get(w.terrain);
+  if (had) return had;
+  const guide = guideOf(w.under ?? w, 0) ?? spare;
+  return guide && ashoreOf(w, guide);
 }
 /** How far down whoever is beneath a dock keeps, in metres from the surface to their feet: clear of the boards along its edges, which hang lower than the rest of it. */
 export const BELOW = 1.95;

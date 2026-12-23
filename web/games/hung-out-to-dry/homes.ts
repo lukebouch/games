@@ -1,9 +1,9 @@
 // What the village is built of, each kind of building once. They stand on y = 1, with their fronts, which look out over the fjord, toward -z.
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, PlaneGeometry, Shape, SphereGeometry, Vector2, type Vector3 } from 'three';
 import { Parts, V } from './craft.ts';
+import { DYED } from './crowd.ts';
 
-/** Painted over with the color of each house. */
-const WALLS = '#ff00ff', TRIM = '#fff3dc', STONE = '#8d7f86', TIMBER = '#7a5236', DARK = '#3c3846', SLATE = '#504a58', TILE = '#7d4038', TURF = '#74893c';
+const WALLS = DYED, TRIM = '#fff3dc', STONE = '#8d7f86', TIMBER = '#7a5236', DARK = '#3c3846', SLATE = '#504a58', TILE = '#7d4038', TURF = '#74893c';
 /** Where the glass goes: middle, way it faces, width and height. Some have a light on behind them. */
 export type Pane = [x: number, y: number, z: number, turn: number, w: number, h: number];
 export type Building = { geo: BufferGeometry; panes: Pane[] };
@@ -31,7 +31,7 @@ const flat = (w: number, h: number) => new PlaneGeometry(w, h);
 const out = (x: number, z: number, turn: number, by: number) => ({ x: x + Math.sin(turn) * by, z: z + Math.cos(turn) * by });
 function sash(p: Parts, panes: Pane[], x: number, y: number, z: number, turn: number, w = 0.95, h = 1.25) {
   p.add(flat(w + 0.36, h + 0.36), TRIM, { ...out(x, z, turn, 0.04), y, ry: turn });
-  p.box(w + 0.5, 0.12, 0.26, TRIM, { ...out(x, z, turn, 0.1), y: y - h / 2 - 0.16, ry: turn });
+  p.add(flat(w + 0.6, 0.2), TRIM, { ...out(x, z, turn, 0.14), y: y - h / 2 - 0.2, ry: turn });
   p.add(flat(0.09, h), TRIM, { ...out(x, z, turn, 0.12), y, ry: turn }); p.add(flat(w, 0.09), TRIM, { ...out(x, z, turn, 0.12), y: y + h * 0.12, ry: turn });
   const o = out(x, z, turn, 0.08);
   panes.push([o.x, y, o.z, turn, w, h]);
@@ -159,6 +159,31 @@ export function lighthouse(): Building {
   for (const [y, a] of [[3.6, Math.PI], [8.4, Math.PI * 0.8], [11, Math.PI * 1.1]] as const) sash(p, w, Math.sin(a) * (r(y) - 0.02), y, Math.cos(a) * (r(y) - 0.02), a, 0.6, 0.9);
   door(p, 0, 2, 0, '#c8402f');
   return done(p, w);
+}
+
+/** Somewhere `u` along a field and `v` across it, and how high the ground is there. */
+type Place = (u: number, v: number) => Vector3;
+/** A fence all round, and what is standing in it. */
+export function field(p: Parts, crop: string, long: number, wide: number, at: Place) {
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let k = 0; k < 4; k++) {
+    const [a, b] = [corners[k], corners[(k + 1) % 4]], n = Math.round((k % 2 ? wide : long) * 2 / 4);
+    let was: Vector3 | null = null;
+    for (let i = 0; i <= n; i++) {
+      const q = at(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n);
+      if (i < n) p.box(0.2, 1.9, 0.2, TIMBER, { x: q.x, y: q.y + 0.45, z: q.z });
+      // A gap to come in by, on one side.
+      if (was && !(k === 1 && i === 2)) for (const y of [0.6, 1.15]) p.pole(V(was.x, was.y + y, was.z), V(q.x, q.y + y, q.z), 0.08, '#a77d55', 3);
+      was = q;
+    }
+  }
+  if (crop === 'rye') for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const q = at(-0.76 + i * 0.38, -0.6 + j * 0.6); p.cyl(0.25, 0.7, 1.5, '#e0b050', { x: q.x, y: q.y + 0.7, z: q.z }, 7); p.cyl(0.5, 0.22, 0.4, '#f0c868', { x: q.x, y: q.y + 1.55, z: q.z }, 7); }
+  // Hay hung on racks to dry, like washing.
+  if (crop === 'hay') for (let i = 0; i < 3; i++) for (const v of [-0.62, 0, 0.62]) {
+    const a = at(-0.8 + i * 0.6, v), b = at(-0.42 + i * 0.6, v), y = Math.atan2(-(b.z - a.z), b.x - a.x), l = Math.hypot(b.x - a.x, b.z - a.z);
+    p.add(new CylinderGeometry(0.5, 0.75, l, 7), '#c9b04e', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 1.1, z: (a.z + b.z) / 2, ry: y, rz: Math.PI / 2, sx: 1.5 });
+    for (const q of [a, b]) p.box(0.16, 2.6, 0.16, TIMBER, { x: q.x, y: q.y + 1.1, z: q.z });
+  }
 }
 
 /** Many copies of a few shapes, in one mesh. What is painted as WALLS takes a color of its own. */

@@ -9,7 +9,7 @@ import { FIELDS, Marks } from './grounds.ts';
 /** The land is drawn in squares of so many cells, coarser further off. */
 const PER = 50, SQUARES = L.CELLS / PER;
 /** Within this it is drawn with every corner it has, and trees with every branch. They are eased into their plainer selves before they get there, so nothing is seen to change. */
-const FINE = 260, LEAFY = 200;
+const FINE = 210, LEAFY = 150;
 export type Built = { land: { geo: BufferGeometry; fine: BufferAttribute; rough: BufferAttribute; box: Box3 }[]; trees: Float32Array; heights: DataTexture; shade: DataTexture; marks: Marks };
 let built: Built | null = null;
 /** Numbers to a tree: where it is, how big, which way round, how light, and a number of its own. */
@@ -115,18 +115,18 @@ diffuseColor.rgb = k * (1. + q * .35 + fine * .3);
 float wet = mark.g + (texture2D(noise, vAt.xz * vec2(.21, .19) + vAt.y * .013).r - .48) * .5;
 if (wet > .3) { float steep = 1. - ny, run = texture2D(noise, vec2((vAt.x + vAt.z) * .11, vAt.y * mix(.03, .011, steep) + time * mix(.06, .2, steep))).r; diffuseColor.rgb = mix(diffuseColor.rgb * .7, mix(vec3(.2, .42, .62), vec3(1., .93, .84), smoothstep(.36, .52, run + (wet - .55) * .35)), smoothstep(.36, .46, wet)); }`;
 
-/** Each skirt of branches: how wide, how tall, and how high its middle is. From far off there are only two, square ones. */
-const NEARBY = [[1.55, 4, 2.6], [1.2, 3.4, 4.3], [0.78, 2.9, 6]], DISTANT = [[1.6, 4.7, 2.9], [1.1, 4.1, 5.4]];
+/** Each skirt of branches: how wide, how tall, and how high its middle is. From far off there are only two, with three corners each. */
+const NEARBY = [[1.55, 4, 2.6], [1.2, 3.4, 4.3], [0.78, 2.9, 6]], DISTANT = [[1.85, 4.7, 2.9], [1.3, 4.1, 5.4]];
 /** A pine, and where each corner of it is from far off, so it can turn into that. */
 function pine(near: boolean) {
-  const pos: number[] = [], nor: number[] = [], idx: number[] = [], far: number[] = [], col: number[] = [], sides = near ? 8 : 4;
-  // How far out a square skirt is, that way.
-  const square = (a: number) => Math.SQRT1_2 / Math.cos((a % (Math.PI / 2)) - Math.PI / 4);
+  const pos: number[] = [], nor: number[] = [], idx: number[] = [], far: number[] = [], col: number[] = [], sides = near ? 8 : 3;
+  // How far out a skirt with three corners is, that way.
+  const third = Math.PI / 3, three = (a: number) => 0.5 / Math.cos((a % (third * 2)) - third);
   (near ? NEARBY : DISTANT).forEach(([w, h, y], n) => {
     const [fw, fh, fy] = DISTANT[near ? n >> 1 : n], from = pos.length / 3, l = Math.hypot(h, w);
     for (let i = 0; i < sides; i++) {
       // Every other branch hangs lower and shorter.
-      const a = i / sides * Math.PI * 2, r = near ? w * (i % 2 ? 0.86 : 1.05) : w, s = fw * square(a);
+      const a = i / sides * Math.PI * 2, r = near ? w * (i % 2 ? 0.86 : 1.05) : w, s = fw * three(a);
       pos.push(Math.cos(a) * r, y - h / 2 + (near ? (i % 2 ? 0.28 : -0.12) : 0), Math.sin(a) * r); nor.push(Math.cos(a) * h / l, w / l, Math.sin(a) * h / l); far.push(Math.cos(a) * s, fy - fh / 2, Math.sin(a) * s); col.push(near ? 1.1 : 1);
     }
     for (let i = 0; i < sides; i++) {
@@ -149,7 +149,7 @@ const leaves = (near: boolean) => ({
   head: `attribute vec3 far; attribute float deep; varying float vDeep; uniform float time; uniform vec4 gusts[4];`,
   vertex: `vec3 root = instanceMatrix[3].xyz; float off = distance(root, cameraPosition); vDeep = deep;
 ${near ? `if (off > ${LEAFY.toFixed(1)}) transformed = vec3(0.); else {
-  float ease = smoothstep(${(LEAFY - 60).toFixed(1)}, ${(LEAFY - 5).toFixed(1)}, off); transformed = mix(transformed, far, ease); vDeep = mix(deep, 1., ease);
+  float ease = smoothstep(${(LEAFY - 55).toFixed(1)}, ${(LEAFY - 5).toFixed(1)}, off); transformed = mix(transformed, far, ease); vDeep = mix(deep, 1., ease);
   float t = time * 1.3 + root.x * .06 + root.z * .045, up = position.y * position.y * .02; vec2 w = vec2(sin(t) + .5 * sin(t * 2.3 + root.x), .6 * cos(t * .8) + .3 * sin(t * 1.9)) * .16;
   for (int i = 0; i < 4; i++) { vec2 b = root.xz - gusts[i].xz; float g = exp(-dot(b, b) / 170.) * smoothstep(30., 8., gusts[i].y - root.y) * gusts[i].w; w += (normalize(b + .01) * 1.1 + vec2(sin(time * 17. + root.x), cos(time * 15. + root.z)) * .4) * g; }
   transformed += transpose(mat3(instanceMatrix)) * vec3(w.x, -dot(w, w) * .1, w.y) * up * (1. - ease) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
@@ -167,7 +167,7 @@ export class Island {
     const shade = { value: b.shade };
     const mat = painted({
       shade, uniforms: { noise: { value: noise }, time, marks: { value: b.marks.tex }, fields: { value: FIELDS.map(f => new Vector4(f.x, f.z, Math.cos(f.yaw), Math.sin(f.yaw))) }, land: { value: C.LAND.map(c => new Color(c)) } },
-      head: 'attribute float plain; attribute vec4 plainly; varying vec3 vUp;', normal: `float ease = smoothstep(${(FINE - 90).toFixed(1)}, ${(FINE - 10).toFixed(1)}, distance(position, cameraPosition)); objectNormal = mix(objectNormal, plainly.xyz, ease); vUp = objectNormal;`, vertex: 'transformed.y = mix(position.y, plain, ease);',
+      head: 'attribute float plain; attribute vec4 plainly; varying vec3 vUp;', normal: `float ease = smoothstep(${(FINE - 80).toFixed(1)}, ${(FINE - 10).toFixed(1)}, distance(position, cameraPosition)); objectNormal = mix(objectNormal, plainly.xyz, ease); vUp = objectNormal;`, vertex: 'transformed.y = mix(position.y, plain, ease);',
       pixel: `varying vec3 vUp; uniform sampler2D noise, marks; uniform vec3 land[5]; uniform vec4 fields[${FIELDS.length}]; uniform float time;`, tint: GROUND,
     });
     trash.push(mat);
@@ -179,7 +179,7 @@ export class Island {
     }
     const d = new Object3D(), c = new Color(), leaf = { time, gusts: weather.gusts };
     for (const near of [true, false]) {
-      const g = pine(near), m = painted({ shade, uniforms: leaf, ...leaves(near) }), across = near ? 8 : 4, squares = new Map<number, number[]>();
+      const g = pine(near), m = painted({ shade, uniforms: leaf, ...leaves(near) }), across = near ? 12 : 4, squares = new Map<number, number[]>();
       trash.push(g, m);
       for (let i = 0; i < b.trees.length; i += TREE) { const k = Math.floor((b.trees[i + 2] + L.HALF) / L.SIZE * across) * across + Math.floor((b.trees[i] + L.HALF) / L.SIZE * across), at = squares.get(k); if (at) at.push(i); else squares.set(k, [i]); }
       for (const list of squares.values()) {

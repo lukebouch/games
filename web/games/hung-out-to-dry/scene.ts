@@ -22,7 +22,7 @@ export class World {
   readonly planes: Hangar; readonly washing: Washing; readonly puffs: Puffs; readonly hoops: Hoops;
   private island: Island | null = null; private village: Village | null = null; private heavens: Heavens;
   private gl: WebGLRenderer; private scene = new Scene(); private art: Painting; private noise = grain();
-  private time = { value: 0 }; private aloft: Vector3[] = [];
+  private time = { value: 0 }; private aloft: Vector3[] = []; private nearer = (a: Vector3, b: Vector3) => a.distanceToSquared(this.cam.position) - b.distanceToSquared(this.cam.position);
   private sun = new DirectionalLight(C.LIGHT.sun, C.LIGHT.strength);
   private craftMat = painted({ craft: true, vertexColors: true, side: DoubleSide });
   private display: Display; private pace: Pace;
@@ -74,7 +74,8 @@ export class World {
     this.cam.updateProjectionMatrix();
     const p = this.cam.position;
     this.washing.end(); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, p, this.planes.aloft(this.aloft));
-    this.aloft.sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p)); weather.gusts.value.forEach((g, i) => { const a = this.aloft[i]; if (a) g.set(a.x, a.y, a.z, 1); else g.w = 0; });
+    this.aloft.sort(this.nearer);
+    for (let i = 0; i < weather.gusts.value.length; i++) { const g = weather.gusts.value[i], a = this.aloft[i]; if (a) g.set(a.x, a.y, a.z, 1); else g.w = 0; }
     this.island.update(p);
     this.gl.info.reset();
     if (this.first) this.rehearse();
@@ -84,7 +85,7 @@ export class World {
   /** Draws one of everything behind the first real frame, as a browser only gets a material ready when it is first drawn, which can take long enough to see. */
   private rehearse() {
     this.first = false;
-    const all: Object3D[] = [...this.hoops.groups, ...this.island!.woods], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted], n = counts.map(m => m.count);
+    const all: Object3D[] = [...this.hoops.groups, ...this.island!.woods, ...this.village!.still], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted], n = counts.map(m => m.count);
     const s = new Mesh(this.planes.shield.geometry, this.planes.shield.material); s.frustumCulled = false; this.scene.add(s);
     for (const o of all) { o.visible = true; o.frustumCulled = false; }
     for (const m of counts) m.count = 1;

@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Mesh, Object3D, type Material, type Scene } from 'three';
 import * as C from './look.ts';
 import * as L from './land.ts';
-import { painted } from './paint.ts';
+import { painted, weather } from './paint.ts';
 import { cloth, pin } from './craft.ts';
 
 /** The most of any one kind at once, and of pins. */
@@ -17,10 +17,10 @@ export class Washing {
   /** `mat` is what planes are painted with. */
   constructor(scene: Scene, mat: Material, time: { value: number }) {
     const cloth1 = painted({
-      craft: true, vertexColors: true, side: DoubleSide, uniforms: { time },
-      head: 'attribute vec2 seed; uniform float time;\n#define WAVE (u * 2.6 + position.x * 2. + seed.x - time * 7.)',
+      craft: true, vertexColors: true, side: DoubleSide, uniforms: { time, gusts: weather.gusts },
+      head: 'attribute vec2 seed; uniform float time; uniform vec4 gusts[4];\n#define WAVE (u * 2.6 + position.x * 2. + seed.x - time * 7.)',
       normal: 'float u = -position.y; objectNormal = normalize(vec3(-cos(WAVE) * .2 * min(u, 1.2), cos(WAVE) * .24 * min(u, 1.2), 1.));',
-      vertex: 'transformed.z += sin(WAVE) * .085 * u; transformed.x += u * u * seed.y * .16;',
+      vertex: 'transformed.z += sin(WAVE) * .085 * u; transformed.x += u * u * seed.y * .16; if (seed.y > .1) for (int i = 0; i < 4; i++) { vec3 b = instanceMatrix[3].xyz - gusts[i].xyz; float g = exp(-dot(b, b) / 260.) * gusts[i].w; transformed.z += u * u * g * (.35 + .25 * sin(time * 21. + seed.x)) * sign(dot(b, instanceMatrix[2].xyz)); }',
     });
     for (let k = 0; k < L.KINDS; k++) {
       const g = cloth(k), seed = new InstancedBufferAttribute(new Float32Array(CLOTHS * 2), 2).setUsage(DynamicDrawUsage) as InstancedBufferAttribute, m = new InstancedMesh(g, cloth1, CLOTHS);

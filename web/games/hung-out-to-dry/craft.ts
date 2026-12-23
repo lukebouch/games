@@ -31,6 +31,8 @@ export class Parts {
     const d = b.clone().sub(a), o = new Matrix4().compose(a.clone().addScaledVector(d, 0.5), new Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()), V(1, 1, 1));
     this.add(new CylinderGeometry(r, r, d.length(), sides), color, {}, o);
   }
+  /** How many corners there are so far. */
+  get count() { return this.pos.length / 3; }
   build() {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3));

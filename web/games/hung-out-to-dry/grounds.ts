@@ -84,6 +84,7 @@ export class Marks {
   /** Whether nothing should grow there. */
   bare(x: number, z: number) {
     const o = (clamp(Math.floor((z + L.HALF) / L.SIZE * ACROSS), 0, ACROSS - 1) * ACROSS + clamp(Math.floor((x + L.HALF) / L.SIZE * ACROSS), 0, ACROSS - 1)) * 4, { d } = this;
-    return d[o] > 175 || d[o + 1] > 40 || d[o + 2] > 0;
+    // Nor within reach of a fence.
+    return d[o] > 175 || d[o + 1] > 40 || FIELDS.some(f => { const c = Math.cos(f.yaw), s = Math.sin(f.yaw), a = x - f.x, b = z - f.z; return Math.abs(a * c - b * s) < f.long + 3 && Math.abs(a * s + b * c) < f.wide + 3; });
   }
 }

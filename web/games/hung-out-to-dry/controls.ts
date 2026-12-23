@@ -6,6 +6,8 @@ import { turn } from '../../kit/math.ts';
 
 /** Controls this many ticks late aren't waited for any longer: it flies straight on. With more than MANY waiting, all but the newest go. */
 const LATE = 30, MANY = 12;
+/** With no word from them for this many ticks nobody is flying it. */
+const GONE = 180;
 /** How often it is asked whether they are always late, or always early, in ticks. */
 const LOOK = 60;
 /** As it goes on while nothing new is known. Nothing is pressed twice. */
@@ -20,6 +22,8 @@ export class Controls {
   private body: P.Body | null = null; private sure = P.newBody(0, 0, 0, 0); private owed = 0;
   /** Nothing has come yet, or for too long. What comes next is for the tick it comes in. */
   private away = true;
+  /** Ticks since anything came. */
+  private quiet = 0;
   /** How far from where it is everybody else is shown it, so that it doesn't hop there when it is put right: x, y, z, yaw and pitch. */
   readonly off = new Ease(5, 8);
   /** How it goes on from the last tick, whatever is put right: itself or `guess`. */
@@ -31,14 +35,17 @@ export class Controls {
   /** `seq` is untrusted, but `k` must be tidy already. */
   push(seq: unknown, k: P.Control) {
     if (!Number.isSafeInteger(seq) || (seq as number) <= (this.queue.at(-1)?.seq ?? this.ack)) return;
-    this.queue.push({ seq: seq as number, k });
+    this.queue.push({ seq: seq as number, k }); this.quiet = 0;
     if (this.queue.length > LATE + MANY) this.skip();
   }
+  /** Nobody is there: their page is still loading, or in the background, or their connection has stopped. */
+  get silent() { return this.quiet > GONE; }
   /** A tick without a plane, so that nothing old is waiting when there is one. */
-  idle() { const q = this.queue.shift(); if (q) { this.ack = q.seq; this.last = q.k; } }
+  idle() { this.quiet++; const q = this.queue.shift(); if (q) { this.ack = q.seq; this.last = q.k; } }
   /** A tick of flying `b`, in place, by these controls or by `robot`: what was pressed, in time or late, and whether it crashed. */
   fly(b: P.Body, robot?: P.Control): { k: P.Control; crashed: boolean } {
     const { off, before, guess } = this;
+    this.quiet++;
     Object.assign(before, b); this.seen = b;
     if (b !== this.body) { this.body = b; this.settle(); off.clear(); }
     const did = robot ? { k: robot, crashed: P.step(b, robot, TICK) } : this.follow(b);
@@ -89,6 +96,6 @@ export class Controls {
   /** The oldest goes, into the one after it. */
   private skip() { const [p, next] = this.queue; if (!next) return; this.queue.shift(); next.k = { ...next.k, roll: next.k.roll || p.k.roll, fire: next.k.fire || p.k.fire }; }
   private settle() { this.owed = this.n = 0; this.least = Infinity; this.most = -Infinity; }
-  /** The browser starts counting again. */
-  reset() { this.ack = 0; this.queue = []; this.last = P.IDLE; this.away = true; this.settle(); }
+  /** The browser starts counting again, once it is ready to. */
+  reset() { this.ack = 0; this.quiet = Infinity; this.queue = []; this.last = P.IDLE; this.away = true; this.settle(); }
 }

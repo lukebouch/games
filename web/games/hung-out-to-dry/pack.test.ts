@@ -61,7 +61,8 @@ test('every view of a robot match unpacks to what the match made, from the start
   // One of them goes for good.
   t.remove(t.people.at(-1)!.id); step();
   t.join(1); step();
-  for (let i = 0; i < 30 * 120 && !t.over; i++) step();
+  // Back at the controls, and never turning, which sooner or later ends at a mountain.
+  for (let i = 0; i < 30 * 120 && !t.over; i++) { t.input(1, { seq: i + 1, x: 0, y: 0, boost: false, fire: false, roll: false, at: 0 }); step(); }
   for (let i = 0; i < 10; i++) check(t.view());
   for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k}: ${n}`);
   assert.ok(seen.steady > seen.views * 0.9, `the list kept its length in ${seen.steady} of ${seen.views}`);

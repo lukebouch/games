@@ -59,13 +59,16 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
 
   // ---- every frame ----
   const room: Room = { w: 0, ht: 0, notch: 0, panels: [] }, done = { steer: 0, boost: false, fire: false, roll: false };
-  let looked = 0, span = 21, on = 0, rows = 4, last = 0, flownFor = 0, fuelWas = 1, brought = false;
+  /** How many rows of the board there is room for. */
+  const fits = (w: number, ht: number) => (spectating ? (ht < 480 || w < 560 ? 4 : G.MOST) : ht < 480 ? 2 : w < 560 ? 3 : 4);
+  // Known from the start, or one would slide off the board as it is first seen.
+  let looked = 0, span = 21, on = 0, rows = fits(innerWidth, innerHeight), last = 0, flownFor = 0, fuelWas = 1, brought = false;
   /** Where everything else is, looked at now and then, as asking makes the page lay itself out. */
   function look(now: number, w: number, ht: number) {
     if (w !== room.w || ht !== room.ht) {
       room.w = w; room.ht = ht; looked = 0;
       const em = parseFloat(getComputedStyle(hud).fontSize) || 16;
-      room.notch = parseFloat(getComputedStyle(under).paddingLeft) || 0; on = w < 620 ? 12 : 0; span = on ? w / em - on : 21; rows = spectating ? (ht < 480 || w < 560 ? 4 : G.MOST) : ht < 480 ? 2 : w < 560 ? 3 : 4;
+      room.notch = parseFloat(getComputedStyle(under).paddingLeft) || 0; on = w < 620 ? 12 : 0; span = on ? w / em - on : 21; rows = fits(w, ht);
     }
     if (now < looked) return;
     looked = now + 500;

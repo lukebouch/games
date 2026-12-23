@@ -73,7 +73,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     renamed(from, to) { for (const a of [colors, moments, world.planes, world.washing]) a.renamed(from, to); },
     gone(id) { moments.gone(id); },
   }), { all, ahead } = sky;
-  const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
+  const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? (snap?.deeds?.find(d => d.id === id)?.name || 'Someone'));
   const you = (id: number) => (id === myId ? 'You' : who(id)), plane = (id: number) => snap?.players.find(p => p.id === id);
   const steer = steering(ctx, canvas, box, () => !spectating && !!snap && snap.phase !== 'over', words => hud.say(words));
   const hud = panels(ctx, canvas, world.cam, cam, () => steer, who, (id, i, kind) => colors.worn(id, i, kind));
@@ -85,6 +85,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const tell = (s: (k: Kit) => void) => effect(s, snap!.clock - 0.2);
   world.wreck.landed = (wheel, sea, hard, at) => sound(v => S.clatter(sea ? 'sea' : wheel ? 'wheel' : 'stick', hard, v), at, 160);
 
+  /** It is larger than whatever else the page says there (style.css). */
+  const go = (on: boolean) => { ctx.banner(on ? 'Go!' : ''); ctx.stage.toggleAttribute('data-go', on); };
   function view(v: G.View, o: G.Own) {
     const was = snap, going = v.phase === 'play', { life } = ahead;
     own = o;
@@ -96,7 +98,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     const left = Math.ceil(v.left);
     if ((going && left <= 10 || v.phase === 'ready') && left !== lastTick) tell(S.tick);
     lastTick = left;
-    if (was?.phase === 'ready' && going) ctx.banner('Go!'); else if (!going || v.left < ctx.settings.minutes * 60 - 1) ctx.banner('');
+    if (was?.phase === 'ready' && going) go(true); else if (!going || v.left < ctx.settings.minutes * 60 - 1) go(false);
     hud.view(v, { id: watched, what: `Watching ${who(watched)}`, auto: director.auto });
     steer.show(going);
   }
@@ -189,7 +191,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   function honor(dt: number) {
     const { players, teams } = snap!;
     if (!lap) {
-      lap = { t: 0, parade: new Parade(players, teams), bodies: new Map(), on: false };
+      // Whoever has only just come has seen nobody fly, and has nothing to wait for.
+      lap = { t: ready ? 0 : HOLD, parade: new Parade(players, teams), bodies: new Map(), on: false };
       for (const [id, d] of all) if (d.on) lap.bodies.set(id, { ...P.newBody(d.x, d.y, d.z, d.yaw), pitch: d.pitch, w: d.w, v: d.v, roll: d.roll, side: d.side });
       wasBoost = false;
     }

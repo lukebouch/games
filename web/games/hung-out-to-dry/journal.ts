@@ -64,7 +64,7 @@ export class Diary {
     const s = this.m.seats.find(id);
     return s && this.flown(s) ? this.mind(s).goal : undefined;
   }
-  private flown(s: Seat) { return !this.m.seats.connected(s.id); }
+  private flown(s: Seat) { return this.m.flown(s); }
   private mind(s: Seat) {
     const b = s.brain, t = b.target;
     return {

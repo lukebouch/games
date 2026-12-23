@@ -54,7 +54,8 @@ export class Eye {
   from: number[] | null = null;
   private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private round = 0; private over = 0; private drift = 0; private lift = 0;
   private cam: PerspectiveCamera; private rim = new Rim();
-  constructor(cam: PerspectiveCamera) { this.cam = cam; }
+  /** Until there is somebody to look at it looks up the fjord, or it would be in the ground. */
+  constructor(cam: PerspectiveCamera) { this.cam = cam; this.put(this.at.pitch, this.at.yaw, 0); }
   /** Somebody new, or somewhere new: go there at once. */
   cut() { this.at.seen = 0; }
   /** Knocked, 0 to 1. It is a nod and a tremble that is over in a moment, and only ever turns the camera a little, so nothing is lost sight of. */

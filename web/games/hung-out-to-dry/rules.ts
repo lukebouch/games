@@ -83,8 +83,8 @@ export type View = {
   /** The way each has come, for somebody new. */
   trails: { id: number; pts: number[] }[] | null;
   events: Event[];
-  /** What else everyone did, once it is over: the most they brought in at once, and how often they cut a line. */
-  deeds: { id: number; best: number; cuts: number }[] | null;
+  /** What else everyone did, once it is over: the most they brought in at once, and how often they cut a line. And what they are called, as they may leave. */
+  deeds: { id: number; name: string; best: number; cuts: number }[] | null;
 };
 /** Which pegs have something on them, as a View has it, and whether one of them does. */
 export function packed(pegs: readonly boolean[]) { let s = ''; for (let i = 0; i < pegs.length; i += 5) { let n = 0; for (let k = 0; k < 5; k++) if (pegs[i + k]) n |= 1 << k; s += n.toString(32); } return s; }

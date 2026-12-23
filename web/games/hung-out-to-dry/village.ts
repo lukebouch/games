@@ -39,7 +39,7 @@ const homeOf = (h: L.House) => (h.y > 16 && h.kind % 3 === 0 ? 3 : h.y < 9 && h.
 /** The bridge, but for what is thin, and the rafts some of the washing stands on. */
 function works() {
   const p = new Parts(), B = L.BRIDGE, red = C.BRIDGE;
-  for (const b of L.beams) p.box(b.w, b.h, b.d, b.w === 5 ? '#8d7f86' : red, { x: b.x, y: b.y, z: b.z });
+  for (const b of L.beams) if (!L.stairs.includes(b as (typeof L.stairs)[0])) p.box(b.w, b.h, b.d, b.w === 5 ? '#8d7f86' : red, { x: b.x, y: b.y, z: b.z });
   // Plates between the ribs of each tower and along the deck, a shade deeper than the steel round them, and a road of planks.
   const deep = '#a83a30', plate = (w: number, h: number, at: { x: number; y: number; z: number; ry?: number }) => p.add(new PlaneGeometry(w, h), deep, at);
   for (const s of [-1, 1]) for (const q of [-2.6, 2.6]) for (let y = 1; y < 72; y += 7.2) if (Math.abs(y + 3 - B.deck) > 4) for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; for (const o of [-0.42, 0.42]) plate(0.5, 5.6, { x: B.x + s * B.tower + Math.sin(a) * 1.02 + Math.cos(a) * o, y: y + 3, z: B.z + q + Math.cos(a) * 1.02 - Math.sin(a) * o, ry: a }); }
@@ -49,12 +49,25 @@ function works() {
     // A cap on each tower and a cornice on each pier.
     p.box(2.6, 0.5, 7.6, red, { x: B.x + s * B.tower, y: 73.2, z: B.z }); p.box(5.8, 0.6, 7.8, '#a3949a', { x: B.x + s * (B.reach - 3), y: 38.9, z: B.z });
   }
+  // Stairs up to it, to and fro behind each pier.
+  for (const s of L.stairs) flights(s, (y0, y1, z, lane) => {
+    p.box(1.25, 0.22, Math.hypot(FLIGHT * 2, y1 - y0) + 0.3, '#c39468', { x: s.x + lane, y: (y0 + y1) / 2, z: B.z, rx: Math.atan2(y0 - y1, z * 2) });
+    // The last leads out onto a floor beside the road.
+    const last = y1 > B.deck; p.box(2.8, 0.25, last ? 3.8 : 1.3, '#a77d55', { x: s.x, y: y1, z: B.z + (last ? Math.sign(z) * 1.85 : z + Math.sign(z) * 0.6) });
+  });
   // At sea a pole stands on a raft, held up by barrels.
   for (const s of L.strung()) if (poled(s)) for (const [e, y] of [[s.a, s.foot[0]], [s.b, s.foot[1]]] as const) if (y <= 0) {
     p.box(4.6, 0.3, 4.6, '#a77d55', { x: e[0], y: 0.75, z: e[2] });
     for (const q of [-1.7, 1.7]) p.cyl(0.55, 0.55, 5, q > 0 ? C.HOUSES[0] : C.HOUSES[2], { x: e[0] + q, y: 0.25, z: e[2], rx: Math.PI / 2 }, 10);
   }
   return p.build();
+}
+/** Half as long as a flight of the bridge's stairs is on the ground. */
+const FLIGHT = 2.5;
+/** Each flight from the ground up: from how high to how high, which side it ends on, and which of the two lanes it is in. */
+function flights(s: (typeof L.stairs)[0], each: (y0: number, y1: number, z: number, lane: number) => void) {
+  const top = L.BRIDGE.deck + 0.7, n = Math.round((top - s.foot) / 3.3), up = (top - s.foot) / n;
+  for (let i = 0; i < n; i++) each(s.foot + i * up, s.foot + (i + 1) * up, i % 2 ? -FLIGHT : FLIGHT, i % 2 ? 0.68 : -0.68);
 }
 /** One hung between the bridge's towers has no poles of its own. */
 const poled = (s: L.Strung) => s.a[1] - s.foot[0] > 14.5 || s.foot[0] < s.a[1] - 20;
@@ -71,6 +84,12 @@ function slender() {
   for (const q of [-2.9, 2.9]) {
     p.pole(V(B.x - B.reach, B.deck + 1.9, B.z + q), V(B.x + B.reach, B.deck + 1.9, B.z + q), 0.11, red, 4, true);
     for (let x = -B.reach; x <= B.reach; x += 5) p.pole(V(B.x + x, B.deck + 0.7, B.z + q), V(B.x + x, B.deck + 1.9, B.z + q), 0.09, red, 3, true);
+  }
+  for (const s of L.stairs) {
+    for (const u of [-1.4, 1.4]) for (const q of [-3.8, 3.8]) p.pole(V(s.x + u, s.foot - 1, B.z + q), V(s.x + u, B.deck + 1.9, B.z + q), 0.13, red, 4, true);
+    for (const q of [-3.8, 3.8]) p.pole(V(s.x - 1.4, B.deck + 1.9, B.z + q), V(s.x + 1.4, B.deck + 1.9, B.z + q), 0.11, red, 4, true);
+    p.pole(V(s.x + s.side * 1.4, B.deck + 1.9, B.z - 3.8), V(s.x + s.side * 1.4, B.deck + 1.9, B.z + 3.8), 0.11, red, 4, true);
+    flights(s, (y0, y1, z) => p.pole(V(s.x + s.side * 1.4, y0 + 1.1, B.z - z), V(s.x + s.side * 1.4, y1 + 1.1, B.z + z), 0.1, red, 4, true));
   }
   for (const s of L.strung()) if (poled(s)) for (const [e, y] of [[V(...s.a), s.foot[0]], [V(...s.b), s.foot[1]]] as const) {
     mast(p, e, y);

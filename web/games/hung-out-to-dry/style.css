@@ -168,7 +168,8 @@
   .hd-board .hd-over{display:none}
 }
 /* With less motion the camera stays near a crash, and the pilot comes down where this is otherwise. */
-@media(prefers-reduced-motion:reduce){.hd-back{top:auto;bottom:1em}@container hd (max-width:620px){.hd-back{bottom:16em}}}
+/* What has left the line goes by its animation, so without one it is simply gone. */
+@media(prefers-reduced-motion:reduce){.hd-hung:is(.gone,.home){display:none}.hd-back{top:auto;bottom:1em}@container hd (max-width:620px){.hd-back{bottom:16em}}}
 @media(max-width:620px) and (orientation:portrait){[data-game=hung-out-to-dry]{
   /* The upper half is the winner's. */
   & #stagewrap{--wide:calc(100cqw - 2*var(--in));--top:42cqh}& .hd-result{&>.hd-cloth{padding-top:.8em}& h2{margin-bottom:.2em}& .hd-sum{padding-bottom:.6em}/* Rather than cut everybody's name short. */& .best{display:none}& .kit-scores :is(td,th){padding-block:.03em}}& .hd-teams{margin-bottom:.2em}

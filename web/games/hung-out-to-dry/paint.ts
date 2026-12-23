@@ -112,10 +112,10 @@ void main() {
   vec2 s = u * look; float g = texture(noise, s * vec2(.0022, .0062) + texture(noise, s * .00125).r * .5).r * 1.03;
   float l = lum(c) + (g - .5) * .05;
   float q = .14 + .17 * smoothstep(.17, .2, l) + .18 * smoothstep(.34, .38, l) + .2 * smoothstep(.53, .58, l) + .2 * smoothstep(.74, .79, l);
-  c *= mix(1., q / max(l, .03), smoothstep(3000., 1300., d) * .6);
+  c *= mix(1., q / max(l, .03), (abs(sharp.a - .95) < .02 ? smoothstep(450., 120., d) : smoothstep(3000., 1300., d)) * .6);
   c *= .95 + g * .1; c = mix(vec3(lum(c)), c, 1.15);
   float k = edge(vec2(px.x, 0.), pen, d) + edge(vec2(0., px.y), pen, d);
-  c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k) * smoothstep(2500., 1200., d) * .8 * (craft < .5 && sharp.a < .9 ? 0. : 1.));
+  c = mix(c, vec3(.17, .09, .2), smoothstep(.02, .07, k / (1. + 1.6 * smoothstep(120., 500., d))) * smoothstep(2500., 1200., d) * .8 * (craft < .5 && sharp.a < .9 ? 0. : 1.));
   o = vec4(min(c, 1.), 1.);
 }`;
 /** What the world is drawn into on its way to the screen. */

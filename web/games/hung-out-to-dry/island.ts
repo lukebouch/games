@@ -99,7 +99,11 @@ export function* build(): Generator<number, Built> {
 /** Sand by the water, then grass, rock where it is steep, and snow on high ledges. Then what is marked on it. */
 const GROUND = `float wide = texture2D(noise, vAt.xz * .0063).r - .48, q = wide * .75 + (texture2D(noise, vAt.zx * .021).r - .48) * .4, ny = normalize(vUp).y, fine = texture2D(noise, vAt.xz * .075).r - .48;
 vec3 k = mix(land[1], land[2], smoothstep(-.2, .2, q)); k *= 1. - .2 * smoothstep(.03, .07, texture2D(noise, vAt.xz * .043 + .3).r - .53) * smoothstep(.75, .9, ny);
-vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) * .011, vAt.y * .0035)).r); k = mix(k, rock, smoothstep(.76, .67, ny + q * .15)); k = mix(k, land[4], smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.42, .62, ny));
+vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) * .011, vAt.y * .0035)).r); // Heather grows in the grass here and there. Rock is streaked the way it falls, and cracked where it is steep.
+float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48, crack = texture2D(noise, vec2((vAt.x + vAt.z * .7) * .017 + .2, vAt.y * .0035)).r - .5;
+k = mix(k, vec3(.34, .19, .2), smoothstep(.04, .07, fine + wide * .7 - .11) * .5);
+rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen; rock *= 1. - .45 * smoothstep(.006, .003, abs(crack)) * smoothstep(0., .05, streak + wide * .4) * smoothstep(.68, .5, ny) * seen;
+k = mix(k, rock, smoothstep(.75, .69, ny + q * .15 + fine * .13)); k = mix(k, land[4], smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.42, .62, ny));
 vec4 mark = texture2D(marks, vAt.xz / ${L.SIZE.toFixed(1)} + .5);
 if (mark.a > .5) {
   // Rows, whichever way this field runs.
@@ -208,7 +212,7 @@ void main() {
   float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
   float f = smoothstep(-3.2, -.3, h + (lumps(w.xz * .015 + time * .006) - .5) * 5. + sin(time * .8) * .25); c = mix(c, foam, f * .75);
   vec3 r = reflect(-v, n); r.y = abs(r.y) + .16; c = mix(toned(c), heaven(r), fr); c = mix(c, toned(haze), min(1., aerial(d) + valleyMist(w, d)));
-  c = mix(c, toned(mix(rose, top, .38)), smoothstep(300., 1500., d) * .8); gl_FragColor = vec4(mix(c, heaven(vec3(-v.x, 0., -v.z)), max(smoothstep(.1, .012, v.y) * smoothstep(400., 1500., d), smoothstep(2000., 4300., d))), 1.);
+  c = mix(c, toned(mix(rose, top, .38)), .24 + smoothstep(300., 1500., d) * .56); gl_FragColor = vec4(mix(c, heaven(vec3(-v.x, 0., -v.z)), max(smoothstep(.1, .012, v.y) * smoothstep(400., 1500., d), smoothstep(2000., 4300., d))), .95);
 }` }));
     water.rotation.x = -Math.PI / 2; scene.add(water); trash.push(water.geometry, water.material as Material);
   }

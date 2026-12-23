@@ -22,6 +22,15 @@ test('the camera never jumps as a plane goes through the hoop, or just past it',
   }
 });
 
+test('on a phone held upright your plane stays in the picture as the camera goes round the hoop', () => {
+  for (const hoop of L.spots()) for (const aside of [-20, -15, -9, 9, 12, 15, 18]) for (const up of [-9, 0, 9]) {
+    const cam = new PerspectiveCamera(57, 0.46, 0.5, 4000), eye = new Eye(cam), s = Math.sin(hoop.yaw), c = Math.cos(hoop.yaw), b = P.newBody(hoop.x + s * 80 + c * aside, hoop.y + up, hoop.z + c * 80 - s * aside, hoop.yaw);
+    for (let i = 0; i < 180 && !P.step(b, P.IDLE, 1 / 60); i++) {
+      eye.look(1 / 60, { who: 1, d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] }, fast: false, hoop, shot: 'chase', others: new Map(), fallen: null, left: 0, lap: 0 }); cam.updateProjectionMatrix();
+      const at = new Vector3(b.x, b.y, b.z).project(cam); assert.ok(Math.abs(at.x) < 0.8 && Math.abs(at.y) < 0.8, `${at.x.toFixed(2)} across, ${aside} m to the side and ${up} m up`);
+    }
+  }
+});
 test('whoever looks on sees them all the way through the hoop, and the hoop too, also on a phone held upright', () => {
   for (const aspect of [1.8, 1, 0.46]) for (const hoop of L.spots()) for (const from of [0, Math.PI, 0.9, -0.9, Math.PI - 0.9]) {
     const cam = new PerspectiveCamera(57, aspect, 0.5, 4000), eye = new Eye(cam), yaw = hoop.yaw + from, b = P.newBody(hoop.x + Math.sin(yaw) * 150, hoop.y, hoop.z + Math.cos(yaw) * 150, yaw);

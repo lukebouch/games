@@ -119,9 +119,12 @@ export class Eye {
     for (let t = 0; t <= soon; t += 0.02) up = Math.max(up, -over(on(t, room.at), 1.6) * smooth((SOON - t) / (SOON - BY)));
     if (cut) lift.set(up); else { lift.to(up, dt); lift.least(-over(on(0, room.at), 1.6), dt); }
     Object.assign(c, on(0, room.at)); c.y += lift.at;
+    const from = Math.atan2(c.x - d.x, c.z - d.z);
     this.rim.off(c, d, hoop, dt, cut);
+    // A tall screen sees so little to the sides that it turns to them as it goes round, or they would be out of sight.
+    const turn = angle(Math.atan2(c.x - d.x, c.z - d.z) - from) * clamp(1.5 - this.cam.aspect, 0, 0.9);
     c.fov += (FOV + (fast && !still() ? FOV_BOOST : 0) - c.fov) * (1 - Math.exp(-dt * 5));
-    this.put(c.pitch - DOWN - Math.atan2(lift.at, back * room.at) * 0.7, c.yaw, c.lean);
+    this.put(c.pitch - DOWN - Math.atan2(lift.at, back * room.at) * 0.7, c.yaw + turn, c.lean);
   }
   /** Before the start: round from your plane's nose to where it is flown from, which it reaches a moment before anyone may move. `left` is in seconds. */
   private greet(d: Drawn, left: number) {

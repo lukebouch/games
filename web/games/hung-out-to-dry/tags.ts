@@ -10,7 +10,7 @@ export type Look = { cls: string; words: string; count?: string; rich?: boolean;
 const hits = (l: number, r: number, t: number, b: number, o: Rect, gap: number) => l < o.r + gap && r > o.l - gap && t < o.b + gap && b > o.t - gap;
 
 export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
-  const all = new Map<string, Tag>(), taken: Rect[] = [], spot = new Vector3();
+  const all = new Map<string, Tag>(), taken: Rect[] = [], spot = new Vector3(), kept: Rect = { l: 0, r: 0, t: 0, b: 0 };
   let w = 0, ht = 0, notch = 0, ease = 1;
   function make(): Tag {
     const ring = el('i', 'hd-ring'), words = el('span'), count = el('b'), root = el('div', '', ring, words, count);
@@ -34,6 +34,16 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
       w = width; ht = height; notch = inset; ease = 1 - Math.exp(-dt * 14);
       taken.length = 0; for (const p of panels) taken.push(p);
       for (const t of all.values()) t.used = false;
+    },
+    /** Nothing goes over what is there, so far to each side and up and down: the plane that is flown. */
+    keep(x: number, y: number, z: number, wide: number, tall: number) {
+      spot.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
+      if (spot.z > -1) return;
+      const k = ht / 2 * cam.projectionMatrix.elements[5] / -spot.z;
+      spot.applyMatrix4(cam.projectionMatrix);
+      const sx = (spot.x + 1) * w / 2, sy = (1 - spot.y) * ht / 2;
+      kept.l = sx - wide * k; kept.r = sx + wide * k; kept.t = sy - tall * k; kept.b = sy + tall * k;
+      taken.push(kept);
     },
     /** Beside a place in the world. Says whether it is shown. */
     put(key: string, o: Look, x: number, y: number, z: number) {

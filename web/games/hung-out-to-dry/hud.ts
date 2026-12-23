@@ -4,7 +4,7 @@ import * as L from './land.ts';
 import { board, result } from './board.ts';
 import type { Drawn } from './drawn.ts';
 import { gauges, lineBox } from './gauges.ts';
-import type { Body } from './physics.ts';
+import { SPAN, type Body } from './physics.ts';
 import type { Steer } from './steer.ts';
 import { tagging, type Rect } from './tags.ts';
 import type { PerspectiveCamera } from 'three';
@@ -92,6 +92,8 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     last = now;
     look(now, w, ht);
     tags.begin(w, ht, notch, dt, obstacles);
+    const flying = all.get(watched);
+    if (flying?.on) tags.keep(flying.x, flying.y, flying.z, SPAN / 2, 1.8);
     const { hoop } = snap, spots = L.spots(), at = spots[hoop.at], to = spots[hoop.next], metres = (s: { x: number; y: number; z: number }) => `${Math.round(Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) / 10) * 10} m`;
     if (going) {
       const soon = hoop.left < G.WARN;

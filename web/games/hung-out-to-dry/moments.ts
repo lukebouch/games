@@ -20,22 +20,22 @@ const pales = new Map<string, string>();
 /** A color as suds take it. */
 function pastel(c: string) { let p = pales.get(c); if (!p) pales.set(c, p = '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.5 + 127).toString(16).padStart(2, '0')).join('')); return p; }
 /** Short strokes out from a place, as a pen marks a blow. */
-type Rays = { x: number; y: number; z: number; n: number; from: number; to: number; wide: number; t: number; life: number; c: string; turn: number };
+type Rays = { x: number; y: number; z: number; n: number; from: number; to: number; wide: number; t: number; life: number; c: string; turn: number; fat: number };
 /** One stroke where something was cut. */
 type Slash = { x: number; y: number; z: number; dx: number; dy: number; dz: number; t: number };
 /** What the air and sea behind one plane still show. */
-type Wake = { /** Each wingtip and how strongly it showed, newest first: x, y, z, x, y, z, how much. */ tips: Float32Array; n: number; k: number; sea: Float32Array; seas: number; smoke: number; x: number; y: number; z: number; side: number; safe: boolean; pop: number; life: number };
+type Wake = { /** Each wingtip and how strongly it showed, newest first: x, y, z, x, y, z, how much. */ tips: Float32Array; n: number; /** How many of them it is drawn through, which lets go little by little after a roll. */ long: number; k: number; sea: Float32Array; seas: number; smoke: number; x: number; y: number; z: number; side: number; safe: boolean; pop: number; life: number };
 const TIPS = 46, SEA = 40, SLASH = 0.26;
 
 export class Moments {
   private world: World; private puffs: Puffs; private rays: Rays[] = []; private slashes: Slash[] = []; private wakes = new Map<number, Wake>(); private froth = 0;
   constructor(world: World) { this.world = world; this.puffs = world.puffs; }
-  private ray(x: number, y: number, z: number, n: number, from: number, to: number, wide: number, life: number, c: string) { if (this.rays.length < 24) this.rays.push({ x, y, z, n, from, to, wide, t: 0, life, c, turn: Math.random() * 6 }); }
+  private ray(x: number, y: number, z: number, n: number, from: number, to: number, wide: number, life: number, c: string, fat = 0.075) { if (this.rays.length < 24) this.rays.push({ x, y, z, n, from, to, wide, t: 0, life, c, fat, turn: Math.random() * 6 }); }
 
   /** Off a washing line, or `air` if it was caught as it fell, which is worth more of a show. */
   take([x, y, z]: G.Vec, air: boolean) {
     const { puffs } = this;
-    this.ray(x, y, z, air ? 9 : 6, air ? 1.8 : 1.4, air ? 5.2 : 3.4, air ? 0.3 : 0.2, air ? 0.34 : 0.24, air ? SUN : CREAM);
+    this.ray(x, y, z, air ? 9 : 6, air ? 1.8 : 1.4, air ? 5.2 : 3.4, air ? 0.3 : 0.2, air ? 0.34 : 0.26, air ? SUN : CREAM, 0.13);
     if (!air) for (let i = 0; i < puffs.some(2); i++) puffs.bit(PEG, x + off(0.8), y, z + off(0.8), off(5), 6 + Math.random() * 5, off(5), 0.9, 0.9);
     else for (let i = 0; i < puffs.some(5); i++) puffs.bubble(x + off(1.5), y + off(1.5), z + off(1.5), off(7), off(5) + 2, off(7), 0.3 + Math.random() * 0.35, 0.5 + Math.random() * 0.6, SUN);
   }
@@ -54,7 +54,7 @@ export class Moments {
     this.ray(x, y + 1, z, 11, 3, 12, 0.5, 0.32, SUN);
     for (let i = 0; i < Math.max(7, puffs.some(17)); i++) {
       const a = i * 2.4, up = Math.random(), q = 5 + Math.random() * 13;
-      puffs.puff(x + Math.cos(a) * 1.6, y + 0.8 + up * 2, z + Math.sin(a) * 1.6, Math.cos(a) * q * (1 - up * 0.6), 3 + up * 15, Math.sin(a) * q * (1 - up * 0.6), 2.2 + Math.random() * 2.2, 0.9 + Math.random() * 0.75, i % 3 ? CREAM : home || bridge ? '#e7b9a0' : wet ? '#e4f4f2' : '#d8b07c');
+      puffs.puff(x + Math.cos(a) * 1.6, y + 0.8 + up * 2, z + Math.sin(a) * 1.6, Math.cos(a) * q * (1 - up * 0.6), 3 + up * 15, Math.sin(a) * q * (1 - up * 0.6), 1.9 + Math.random() * 1.9, 0.7 + Math.random() * 0.6, i % 3 ? CREAM : home || bridge ? '#e7b9a0' : wet ? '#e4f4f2' : '#d8b07c');
     }
     for (let i = 0; i < puffs.some(9); i++) puffs.bit(SPLINTER, x, y + 1, z, off(14), 6 + Math.random() * 14, off(14), 0.8 + Math.random() * 0.8, 1.3 + Math.random() * 0.5, any([body, wings, '#8a5a3c']));
     // Somebody's pillows, if it was a house.
@@ -80,18 +80,18 @@ export class Moments {
   }
   pin([x, y, z]: G.Vec, v: G.Vec) {
     const { puffs } = this, k = 5 / G.PIN_SPEED;
-    this.ray(x + v[0] * k, y + v[1] * k, z + v[2] * k, 5, 0.7, 2.6, 0.13, 0.18, CREAM);
-    for (let i = 0; i < puffs.some(3); i++) puffs.puff(x + v[0] * k, y + v[1] * k, z + v[2] * k, v[0] * 0.3 + off(4), v[1] * 0.3 + off(3), v[2] * 0.3 + off(4), 0.6, 0.35, CREAM);
+    this.ray(x + v[0] * k, y + 2 + v[1] * k, z + v[2] * k, 7, 0.6, 3, 0.16, 0.2, SUN, 0.11);
+    for (let i = 0; i < puffs.some(3); i++) puffs.puff(x + v[0] * k, y + 1.8 + v[1] * k, z + v[2] * k, v[0] * 0.36 + off(5), v[1] * 0.36 + 1 + off(3), v[2] * 0.36 + off(5), 0.55, 0.4, CREAM);
   }
-  /** A pin in the air, `t` seconds after it left: the line it was on springs back, and the air closes behind it. */
+  /** A pin in the air, `t` seconds after it left: the band it was on springs back, and the air closes behind it. It leaves from over the wing, where it can be seen, though it counts from the plane's middle. */
   twang(s: { x: number; y: number; z: number; v: G.Vec }, t: number, out: number, d: Drawn | undefined) {
     if (still()) return;
-    const { strokes } = this.world, [vx, vy, vz] = s.v, x = s.x + vx * t, y = s.y + vy * t, z = s.z + vz * t, l = 9 * out / G.PIN_SPEED;
+    const { strokes } = this.world, [vx, vy, vz] = s.v, x = s.x + vx * t, y = s.y + vy * t + 1.8 * Math.exp(-t * 7), z = s.z + vz * t, l = 11 * out / G.PIN_SPEED;
     for (let i = 0; i < 6; i++) { const k = i / 5; strokes.to(x - vx * l * k, y - vy * l * k, z - vz * l * k, 0.13 * (1 - k)); }
     strokes.draw('air', CREAM, 0.9);
     const u = t / 0.2; if (!d?.on || u >= 1) return;
     const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw), long = 7 * (1 - u) * Math.min(1, u * 9);
-    for (let i = 0; i < 16; i++) { const k = i / 15, w = Math.sin(k * 9.4 + t * 70) * 0.55 * k * (1 - u); strokes.to(d.x + fx * (2.6 + long * k) - fz * w, d.y + 0.35 + w * 0.7, d.z + fz * (2.6 + long * k) + fx * w, 0.075); }
+    for (let i = 0; i < 16; i++) { const k = i / 15, w = Math.sin(k * 9.4 + t * 70) * 0.55 * k * (1 - u); strokes.to(d.x + fx * (0.4 + long * k) - fz * w, d.y + 1.5 + w * 0.7 + k * 0.4, d.z + fz * (0.4 + long * k) + fx * w, 0.075); }
     strokes.draw('solid', CREAM);
   }
   scrape([x, y, z]: G.Vec, d: Drawn | undefined) {
@@ -101,7 +101,7 @@ export class Moments {
   }
   splash([x, , z]: G.Vec, d: Drawn | undefined) {
     const { puffs } = this, s = d ? Math.sin(d.yaw) : 0, c = d ? Math.cos(d.yaw) : 1, v = d ? d.v * 0.7 : 0;
-    for (let i = 0; i < puffs.some(18); i++) { const k = i % 2 ? 1 : -1, o = 5 + Math.random() * 8; puffs.bit(DROP, x + c * k * 1.2, 0.5, z - s * k * 1.2, c * k * o - s * v, 6 + Math.random() * 10, -s * k * o - c * v, 0.6 + Math.random() * 0.8, 0.8 + Math.random() * 0.3, FOAM); }
+    for (let i = 0; i < puffs.some(18); i++) { const k = i % 2 ? 1 : -1, o = 5 + Math.random() * 8; puffs.bit(DROP, x + c * k * 1.2, 0.5, z - s * k * 1.2, c * k * o - s * v, 6 + Math.random() * 10, -s * k * o - c * v, 0.45 + Math.random() * 0.5, 0.8 + Math.random() * 0.3, FOAM); }
     for (let i = 0; i < puffs.some(6); i++) { const k = i % 2 ? 1 : -1, o = 5 + Math.random() * 9; puffs.puff(x + c * k * 1.8, 0.5, z - s * k * 1.8, c * k * o - s * v, 1 + Math.random() * 2, -s * k * o - c * v, 0.45 + Math.random() * 0.5, 0.35 + Math.random() * 0.2, '#ffffff'); }
   }
   /** Bubbles off the rim of a hoop as it goes, or comes. */
@@ -125,14 +125,14 @@ export class Moments {
   fly(id: number, d: Drawn, dt: number, fast: boolean, near: boolean) {
     const { puffs } = this, { strokes } = this.world;
     let w = this.wakes.get(id);
-    if (!w) this.wakes.set(id, w = { tips: new Float32Array(TIPS * 7), n: 0, k: 0, sea: new Float32Array(SEA * 4), seas: 0, smoke: 0, x: d.x, y: d.y, z: d.z, side: 1, safe: false, pop: 0, life: d.life });
+    if (!w) this.wakes.set(id, w = { tips: new Float32Array(TIPS * 7), n: 0, long: 0, k: 0, sea: new Float32Array(SEA * 4), seas: 0, smoke: 0, x: d.x, y: d.y, z: d.z, side: 1, safe: false, pop: 0, life: d.life });
     const lean = P.lean(d), sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), far = Math.hypot(d.x - w.x, d.y - w.y, d.z - w.z), safe = !!(d.f & G.SAFE);
     if (w.life !== d.life || far > 40) { w.n = w.seas = 0; w.life = d.life; w.x = d.x; w.y = d.y; w.z = d.z; w.pop = 0; w.safe = false; }
     // The bubble round whoever can't be cut. It goes with a pop.
     if (safe) { w.safe = true; w.pop = 0; } else if (w.safe) { w.pop += dt / 0.2; if (w.pop >= 1) { w.safe = false; for (let i = 0; i < puffs.some(9); i++) { const a = i * 0.7; puffs.bubble(d.x + Math.cos(a) * cy * 4.5, d.y + Math.sin(a) * 4.5, d.z - Math.cos(a) * sy * 4.5, -sy * d.v * 0.8 + off(4), Math.sin(a) * 5, -cy * d.v * 0.8 + off(4), 0.25 + Math.random() * 0.3, 0.3 + Math.random() * 0.5); } } }
     if (w.safe) puffs.held(d.x, d.y + 0.2, d.z, 5.7, id * 1.7, Math.max(0.001 * +!safe, w.pop), '#ffffff', w.pop ? 0.05 : 0.02);
     if (still()) return;
-    const ca = Math.cos(lean), sa = Math.sin(lean), rolling = P.rolling(d), show = fast || rolling ? 1 : clamp((Math.abs(d.w) / P.TURN - 0.72) * 3, 0, 0.7);
+    const ca = Math.cos(lean), sa = Math.sin(lean), rolling = P.rolling(d), show = rolling ? 1.2 : fast ? 1 : clamp((Math.abs(d.w) / P.TURN - 0.72) * 3, 0, 0.7);
     w.smoke += dt;
     // Two exhausts, by turns.
     if (fast) { if (w.smoke > 0.045) { w.smoke = 0; w.side *= -1; const k = w.side, o = 1.1; puffs.puff(d.x + cy * k * o * ca + sy * 1.2, d.y - 0.5 + sa * k * o, d.z - sy * k * o * ca + cy * 1.2, -sy * d.v * 0.72 + cy * k * 7, Math.sin(d.pitch) * d.v * 0.7 - 2.5, -cy * d.v * 0.72 - sy * k * 7, near ? 0.5 : 1.1, near ? 0.3 : 0.55, CREAM); } }
@@ -144,33 +144,39 @@ export class Moments {
       step[3] = d.x + cy * l * ca - cy * up * sa; step[4] = d.y + sa * l + up * ca; step[5] = d.z - sy * l * ca + sy * up * sa; step[6] = show;
       this.skim(w, d, puffs);
     }
-    const long = Math.min(w.n, rolling ? TIPS : near ? 18 : 32), T = w.tips;
+    w.long = Math.max(rolling ? TIPS : near ? 18 : 32, w.long - dt * 40);
+    const long = Math.min(w.n, Math.floor(w.long)), T = w.tips;
     for (const o of [0, 3]) {
       // Torn off here and there, as a dry brush leaves it, and drawn as one curve however few places it was seen in.
       for (let i = 0; i < long; i++) {
-        const j = i * 7, u = i / Math.max(1, long - 1), torn = (w.k - i + o * 4) % 15 < 2 && !rolling ? 0 : 1, k = T[j + 6] * torn * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)) ** 0.7;
+        const j = i * 7, u = i / Math.max(1, long - 1), torn = (w.k - i + o * 4) % 15 < 2 && T[j + 6] < 1.1 ? 0 : 1, k = T[j + 6] * torn * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)) ** 0.7;
         if (k <= 0.01) { strokes.draw('air', CREAM, 0.9); continue; }
         const wide = (0.07 + 0.075 * Math.abs(Math.sin((w.k - i) * 0.33 + o))) * k, a = Math.max(0, i - 1) * 7 + o, b = j + o, c = Math.min(long - 1, i + 1) * 7 + o, d = Math.min(long - 1, i + 2) * 7 + o;
-        for (let q = 0; q < (rolling ? 3 : 1); q++) { const t = q / 3; strokes.to(curve(T[a], T[b], T[c], T[d], t), curve(T[a + 1], T[b + 1], T[c + 1], T[d + 1], t), curve(T[a + 2], T[b + 2], T[c + 2], T[d + 2], t), wide); }
+        const bent = Math.abs(T[a] - 2 * T[b] + T[c]) + Math.abs(T[a + 1] - 2 * T[b + 1] + T[c + 1]) + Math.abs(T[a + 2] - 2 * T[b + 2] + T[c + 2]) > 0.08;
+        for (let q = 0; q < (bent ? 3 : 1); q++) { const t = q / 3; strokes.to(curve(T[a], T[b], T[c], T[d], t), curve(T[a + 1], T[b + 1], T[c + 1], T[d + 1], t), curve(T[a + 2], T[b + 2], T[c + 2], T[d + 2], t), wide); }
       }
       strokes.draw('air', CREAM, 0.9);
     }
     for (let i = 0; i < w.seas; i++) w.sea[i * 4 + 2] += dt;
-    // A V on the water, which opens and thins as it goes.
-    if (w.seas > 1) for (const s of [-1, 1]) {
-      for (let i = 0; i < w.seas; i++) {
-        const j = i * 4, age = w.sea[j + 2], k = Math.abs(w.sea[j + 3]), a = Math.min(w.seas - 1, i + 1) * 4, b = Math.max(0, i - 1) * 4, dx = w.sea[b] - w.sea[a], dz = w.sea[b + 1] - w.sea[a + 1], l = Math.hypot(dx, dz) || 1, o = (0.8 + age * 6.5) * s, n = w.seas - i + w.k, fade = clamp(1 - age / 1.5, 0, 1) * Math.min(1, i / 3 + 0.2) * (hash(n * s) < 0.2 ? 0 : 0.35 + 0.65 * hash(n * 3 + s));
-        if (fade <= 0 || !w.sea[j + 3]) { strokes.draw('foam', FOAM); continue; }
-        strokes.to(w.sea[j] + dz / l * o, 0.22, w.sea[j + 1] - dx / l * o, (0.12 + 0.5 * fade) * k * fade);
+    if (w.seas > 1) for (const s of [-1, 1]) this.wake(w, s, cy * s, -sy * s);
+  }
+  /** One side of what they leave on the water, which is to `X`, `Z` of them: a line that opens and thins as it goes, and lower still, a sheet of spray thrown up beside them. */
+  private wake(w: Wake, s: number, X: number, Z: number) {
+    const { strokes } = this.world, { sea, seas } = w;
+    for (let i = 0; i < seas; i++) {
+      const j = i * 4, age = sea[j + 2], n = w.k - i, a = Math.min(seas - 1, i + 1) * 4, b = Math.max(0, i - 1) * 4, dx = sea[b] - sea[a], dz = sea[b + 1] - sea[a + 1], l = Math.hypot(dx, dz) || 1, o = (0.8 + age * 6.5) * s, fade = clamp(1 - age / 1.5, 0, 1) * Math.min(1, i / 4), brush = clamp(0.42 + 0.7 * Math.sin(n * 0.43 + s) * Math.sin(n * 0.17 - s * 2), 0, 1);
+      if (fade * brush < 0.02 || !sea[j + 3]) { strokes.draw('foam', FOAM); continue; }
+      strokes.to(sea[j] + dz / l * o, 0.22, sea[j + 1] - dx / l * o, (0.1 + 0.42 * fade) * sea[j + 3] * brush);
+    }
+    strokes.draw('foam', FOAM);
+    // It stands in rounded lumps that stay where they were thrown up, and rise and sink one after another.
+    for (const [high, out, c, m] of [[1.9, 1, '#bfe0ea', 0], [1.35, 1.35, '#ffffff', 1.9]] as const) {
+      for (let f = 0; f < seas - 1; f += 0.2) {
+        const i = Math.floor(f), t = f - i, j = i * 4, u = lerp(sea[j + 2], sea[j + 6], t) / 0.42, k = clamp((lerp(sea[j + 3], sea[j + 7], t) - 0.72) * 4, 0, 1); if (u >= 1) break;
+        const lump = (w.k - f) * 0.92 + s * 1.3 + m, h = high * k * Math.sin(Math.PI * u ** 0.6) * (0.2 + 0.8 * Math.abs(Math.sin(lump)) ** 0.6) * (0.6 + 0.4 * hash(Math.floor(lump / Math.PI) + s)) * 0.5, o = (1 + u * 3.4) * out;
+        strokes.to(lerp(sea[j], sea[j + 4], t) + X * (o + h * 0.7), h * 0.9, lerp(sea[j + 1], sea[j + 5], t) + Z * (o + h * 0.7), h * 1.2);
       }
-      strokes.draw('foam', FOAM);
-      // Lower still, the water stands up on either side of them in jets.
-      for (let i = 1; i < w.seas; i++) {
-        const j = i * 4, age = w.sea[j + 2], n = w.seas - i + w.k, k = clamp((w.sea[j + 3] - 0.7) * 4, 0, 1) * (0.5 + 0.8 * hash(n + s * 7)), u = age / 0.42; if (u >= 1 || k <= 0.05 || n % 2) continue;
-        const a = Math.min(w.seas - 1, i + 1) * 4, b = (i - 1) * 4, dx = w.sea[b] - w.sea[a], dz = w.sea[b + 1] - w.sea[a + 1], l = Math.hypot(dx, dz) || 1, X = dz / l * s, Z = -dx / l * s, o = 1 + age * 9, high = 4.4 * k * Math.sin(Math.PI * Math.min(1, u + 0.12)), out = high * 0.9, wide = 0.2 * (1 - u * 0.6);
-        strokes.to(w.sea[j] + X * o, 0.1, w.sea[j + 1] + Z * o, wide * 0.7); strokes.to(w.sea[j] + X * (o + out * 0.35), high * 0.62, w.sea[j + 1] + Z * (o + out * 0.35), wide); strokes.to(w.sea[j] + X * (o + out), high, w.sea[j + 1] + Z * (o + out), 0.02);
-        strokes.draw('solid', FOAM);
-      }
+      strokes.draw('solid', c, 1, X * 0.55, 0.84, Z * 0.55);
     }
   }
   /** Low over the sea: it is blown apart behind them, and lower still it is thrown up. */
@@ -179,9 +185,9 @@ export class Moments {
     if (!k && !w.seas) return;
     w.sea.copyWithin(4, 0, (SEA - 1) * 4); w.seas = Math.min(SEA, w.seas + 1); w.sea[0] = d.x; w.sea[1] = d.z; w.sea[2] = 0; w.sea[3] = k;
     while (w.seas && (w.sea[w.seas * 4 - 2] > 1.5)) w.seas--;
-    if (k < 0.75 || w.k % 2) return;
+    if (k < 0.75 || w.k % 4) return;
     const s = Math.sin(d.yaw), c = Math.cos(d.yaw), v = d.v * 0.55;
-    for (const q of [-1, 1]) { const o = 3 + Math.random() * 5; puffs.bit(DROP, d.x + c * q * 1.6 + s * 2, 0.4, d.z - s * q * 1.6 + c * 2, c * q * o - s * v, 4 + Math.random() * 6, -s * q * o - c * v, 0.4 + Math.random() * 0.5, 0.6, FOAM); }
+    for (const q of [-1, 1]) { const o = 3 + Math.random() * 5; puffs.bit(DROP, d.x + c * q * 1.6 + s * 2, 0.4, d.z - s * q * 1.6 + c * 2, c * q * o - s * v, 4 + Math.random() * 6, -s * q * o - c * v, 0.25 + Math.random() * 0.2, 0.55, '#d8eef2'); }
   }
   gone(id: number) { this.wakes.delete(id); this.world.wreck.gone(id, true); }
 
@@ -190,7 +196,7 @@ export class Moments {
     const { strokes, cam } = this.world, e = cam.matrixWorld.elements;
     for (let i = this.rays.length - 1; i >= 0; i--) {
       const r = this.rays[i]; if ((r.t += dt) >= r.life) { this.rays.splice(i, 1); continue; }
-      const u = r.t / r.life, out = 1 - (1 - u) ** 2.4, head = lerp(r.from, r.to, out), tail = lerp(r.from, r.to, Math.max(0, out * 1.5 - 0.5) ** 1.3), wide = Math.min(r.wide, (head - tail) * 0.075);
+      const u = r.t / r.life, out = 1 - (1 - u) ** 2.4, head = lerp(r.from, r.to, out), tail = lerp(r.from, r.to, Math.max(0, out * 1.5 - 0.5) ** 1.3), wide = Math.min(r.wide, (head - tail) * r.fat);
       for (let k = 0; k < r.n; k++) {
         const a = r.turn + (k + Math.sin(k * 7.3) * 0.3) / r.n * 6.283, c = Math.cos(a), s = Math.sin(a), l = 0.72 + 0.28 * Math.sin(k * 5.1 + r.turn);
         for (const q of [0, 0.35, 0.75, 1]) { const d = lerp(tail, r.from + (head - r.from) * l, q); strokes.to(r.x + (e[0] * c + e[4] * s) * d, r.y + (e[1] * c + e[5] * s) * d, r.z + (e[2] * c + e[6] * s) * d, wide * (q === 0 ? 0.1 : q === 1 ? 0.05 : 1) * (1 - u * u)); }

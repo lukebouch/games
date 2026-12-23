@@ -158,10 +158,10 @@ export class Eye {
     if (fresh) { this.drift = 0; c.lean = d.yaw; c.seen = 0.7; }
     if (!still()) this.drift += dt;
     c.lean += angle(d.yaw - c.lean) * (1 - Math.exp(-dt * 1.6));
-    const a = c.lean - 2.62 - 0.3 * Math.sin(this.drift * 0.2 + 0.2), r = (tall ? 25 : 18) + (front - 1) * 6, up = 2.8 + 1.7 * Math.sin(this.drift * 0.27);
+    const a = c.lean - 2.62 - 0.3 * Math.sin(this.drift * 0.2 + 0.2), r = (tall ? 25 : 21) + (front - 1) * 6, up = 2.8 + 1.7 * Math.sin(this.drift * 0.27);
     c.x = d.x + Math.sin(a) * r; c.z = d.z + Math.cos(a) * r; c.y = d.y + up; c.fov = 50;
     const half = Math.tan(c.fov / 2 * Math.PI / 180), yaw = Math.atan2(c.x - d.x, c.z - d.z), pitch = -Math.atan2(up, r);
-    this.put(pitch - Math.atan((tall ? 0.44 : 0.1) * half), yaw - Math.atan((tall ? 0 : 0.42) * half * look.aspect), 0);
+    this.put(pitch - Math.atan((tall ? 0.44 : 0.1) * half), yaw - Math.atan((tall ? 0 : 0.53) * half * look.aspect), 0);
     c.yaw = look.rotation.y; c.pitch = look.rotation.x;
   }
   private beside(hoop: L.Spot, d: Drawn | undefined) {

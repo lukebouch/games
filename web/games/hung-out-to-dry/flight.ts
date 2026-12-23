@@ -4,6 +4,7 @@ import * as L from './land.ts';
 import * as P from './physics.ts';
 import * as S from './sounds.ts';
 import { Eye } from './camera.ts';
+import { Colors } from './colors.ts';
 import { Director } from './director.ts';
 import type { Drawn } from './drawn.ts';
 import { Engine } from './engine.ts';
@@ -61,8 +62,9 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const box = el('div', 'hd-box', canvas);
   ctx.stage.append(box);
   // ---- state ----
-  const ahead = new Ahead(), past = new Timeline<{ time: number; v: G.View }>(), all = new Map<number, Drawn>(), engine = new Engine(signal), director = new Director(), pegs = L.pegs();
-  let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, loose: G.Loose[] = [], shots: Shot[] = [], flying: Flying[] = [], whisks: Whisk[] = [], lap: Lap | null = null;
+  const ahead = new Ahead(), past = new Timeline<{ time: number; v: G.View }>(), all = new Map<number, Drawn>(), engine = new Engine(signal), director = new Director(), pegs = L.pegs(), colors = new Colors();
+  let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, loose: G.Loose[] = [], lap: Lap | null = null;
+  const shots: Shot[] = [], flying: Flying[] = [], whisks: Whisk[] = [];
   let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, watched = 0, ready = false;
   const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world), whips = new Map<number, number>();
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
@@ -88,6 +90,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     ahead.snap(o, going && !spectating);
     if (o.life !== life && o.me) { eye.cut(); if (life) tell(S.back); }
     for (const e of v.events) happen(e, was);
+    colors.settle(v.players, loose);
     // The newest are the last on the line.
     for (const p of v.players) { let n = p.kinds.length; for (let i = whisks.length - 1; i >= 0; i--) if (whisks[i].id === p.id && whisks[i].i < 0) whisks[i].i = Math.max(0, --n); }
     for (const id of all.keys()) if (!v.players.some(p => p.id === id)) { all.delete(id); moments.gone(id); whips.delete(id); }
@@ -103,15 +106,18 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     const show = !replaying(), d = 'id' in e ? all.get(e.id) : undefined;
     if (e.e === 'take' || e.e === 'catch') {
       const n = plane(e.id)?.kinds.length ?? 1, what = e.e === 'take' ? S.take : S.grab;
+      colors.took(e.id, e.p, e.e === 'catch', snap!.time);
       if (e.id === myId) tell(what(n)); else sound(v => what(n, v * 0.5), e.p, 120);
       if (show) { moments.take(e.p, e.e === 'catch'); whisks.push({ id: e.id, i: -1, p: e.p, t: 0 }); }
     } else if (e.e === 'cut') {
+      colors.lost(e.on, e.n, loose);
       if (e.on === myId || e.by === myId) tell(S.cut(e.on === myId)); else sound(v => S.cut(false, v), e.p);
       if (show) { moments.cut(e.p, e.n, all.get(e.by)); whips.set(e.on, 0); }
       if (e.by === myId) { hud.shout(`Cut! ${e.n} off ${who(e.on)}`); eye.knock(0.35); } else if (e.on === myId) { hud.shout(`${who(e.by)} cut ${e.n} off you`, true); eye.knock(0.8); }
       if (show) ctx.feed(`${you(e.by)} cut ${e.n} off ${e.on === myId ? 'you' : who(e.on)}`);
       director.happened(e.by);
     } else if (e.e === 'crash') {
+      colors.lost(e.id, e.n, loose);
       if (e.id === myId) { tell(S.crash()); eye.knock(1); hud.shout(e.n ? `Crashed! ${e.n} lost` : 'Crashed!', true); } else sound(S.crash, e.p, 340);
       const p = plane(e.id);
       if (show) moments.crash(e.p, e.id, e.n, d, p?.color ?? 0, p?.team ?? G.SOLO);
@@ -121,8 +127,9 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
         const p = plane(e.id), kinds = was?.players.find(q => q.id === e.id)?.kinds ?? '', gap = Math.min(0.035, 0.5 / e.n);
         ctx.feed(`${you(e.id)} delivered ${e.n}`);
         moments.bank(e.p, e.n, d, p?.color ?? 0, L.spots()[snap!.hoop.at].yaw);
-        if (d) for (let i = 0; i < e.n; i++) { const kind = +(kinds[i] ?? i % L.KINDS); flying.push({ n: i, wait: i * gap, p: [d.hang[3 + i * 3] ?? d.x, d.hang[4 + i * 3] ?? d.y, d.hang[5 + i * 3] ?? d.z], kind, seed: seedOf(i, kind, p?.color ?? 0), t: 0, to: snap!.hoop.at }); }
+        if (d) for (let i = 0; i < e.n; i++) { const kind = +(kinds[i] ?? i % L.KINDS); flying.push({ n: i, wait: i * gap, p: [d.hang[3 + i * 3] ?? d.x, d.hang[4 + i * 3] ?? d.y, d.hang[5 + i * 3] ?? d.z], kind, seed: colors.worn(e.id, i, kind), t: 0, to: snap!.hoop.at }); }
       }
+      colors.lost(e.id, e.n, []);
     } else if (e.e === 'pin') { if (e.id === myId) tell(S.pin()); else sound(S.pin, e.p); if (show) { moments.pin(e.p, e.v); shots.push({ by: e.id, x: e.p[0], y: e.p[1], z: e.p[2], v: e.v, t: 0, said: false }); } }
     else if (e.e === 'warn') { tell(S.warn); hud.toast('The hoop is about to move'); }
     else if (e.e === 'move') { tell(S.move); hud.shout('The hoop has moved'); if (show && was) moments.move(L.spots()[was.hoop.at], L.spots()[snap!.hoop.at]); }
@@ -205,14 +212,15 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       if (bob) { d.y += Math.sin(now * 1.9 + p.id * 2.1) * 0.55 * bob; d.x += Math.sin(now * 1.1 + p.id) * 0.5 * bob; d.w = Math.sin(now * 1.4 + p.id * 1.7) * 0.16 * bob; d.pitch = Math.cos(now * 1.9 + p.id * 2.1) * 0.05 * bob; }
     }
   }
-  /** Which color a piece is, by where on whose line it is. */
-  const seedOf = (i: number, kind: number, color: number) => Math.imul(i * 5 + kind + color + 1, 2654435761) >>> 24;
   /** How much of something shows, which is none right in front of the camera. */
   const clear = (x: number, y: number, z: number) => clamp((Math.hypot(x - cam.x, y - cam.y, z - cam.z) - HIDE[0]) / (HIDE[1] - HIDE[0]), 0, 1);
+  /** Lets go of what has been going on for longer than it lasts, in place, as this is every frame. */
+  function aged(a: { t: number; wait?: number }[], dt: number, life: number) { let n = 0; for (const q of a) if ((q.t += dt) < life + (q.wait ?? 0)) a[n++] = q; a.length = n; }
+  function whisked(id: number, i: number) { for (const w of whisks) if (w.id === id && w.i === i) return w; return null; }
   function paint(now: number, dt: number) {
     const { washing } = world, over = !!lap?.on;
     world.begin();
-    whisks = whisks.filter(w => (w.t += dt) < WHISK && w.i >= 0);
+    aged(whisks, dt, WHISK);
     for (const p of snap!.players) {
       const d = drawn(p.id);
       if (!d.on) continue;
@@ -226,7 +234,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       for (let i = 0; i < n; i++) {
         const o = 3 + i * 3, hx = d.hang[o], hy = d.hang[o + 1] + Math.sin(now * 5 - i * 0.9) * 0.12, hz = d.hang[o + 2], k = own || over ? clear(hx, hy, hz) : 1;
         if (k > 0.02) washing.rope(x, y, z, hx, hy, hz, 0.03 + 0.03 * k);
-        const kind = +kinds[i], seed = seedOf(i, kind, p.color), w = whisks.find(w => w.id === p.id && w.i === i);
+        const kind = +kinds[i], seed = colors.worn(p.id, i, kind), w = whisked(p.id, i);
         // It turns on the line to show whoever is looking its face, and never edge on.
         const yaw = Math.atan2(cam.x - hx, cam.z - hz) + Math.sin(now * 2.1 + i * 1.7) * 0.22;
         if (w) {
@@ -252,17 +260,17 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if (!over) for (const l of loose) {
       // Thrown up first. It is only where it looks to be a moment later, but never further off than it can be caught from.
       const a = falling(l, Math.max(t, time - 0.2)), age = Math.max(0, t - l.t), up = age < 1.4 ? Math.sin(age / 1.4 * Math.PI) * (2.6 + l.id % 3 * 1.1) : 0, wild = Math.exp(-age * 1.8);
-      washing.laundry({ kind: l.kind, x: a.x, y: a.y + 1.2 + up, z: a.z, yaw: l.id + now * 0.9 - wild * 9, roll: Math.sin(now * 2 + l.id) * 0.5 + wild * Math.sin(age * 9 + l.id) * 1.6, size: 2.1, seed: l.id, blow: 0.5 });
+      washing.laundry({ kind: l.kind, x: a.x, y: a.y + 1.2 + up, z: a.z, yaw: l.id + now * 0.9 - wild * 9, roll: Math.sin(now * 2 + l.id) * 0.5 + wild * Math.sin(age * 9 + l.id) * 1.6, size: 2.1, seed: colors.dropped(l), blow: 0.5 });
     }
-    flying = flying.filter(f => (f.t += dt) < POUR + f.wait);
+    aged(flying, dt, POUR);
     for (const f of flying) {
       // In a spiral, closing on the middle of the hoop.
       const u = clamp((f.t - f.wait) / POUR, 0, 1), g = u * u * (3 - 2 * u), to = L.spots()[f.to], a = f.n * 0.9 + u * 7, r = Math.sin(u * Math.PI) * 4.5, x = lerp(f.p[0], to.x, g) + Math.cos(a) * r * Math.cos(to.yaw), y = lerp(f.p[1], to.y, g) + Math.sin(a) * r + Math.sin(u * Math.PI) * 2, z = lerp(f.p[2], to.z, g) - Math.cos(a) * r * Math.sin(to.yaw), k = clear(x, y, z);
       if (k > 0.02) washing.laundry({ kind: f.kind, x, y, z, yaw: now * 6 + f.n, roll: u * 5, size: (1.5 + Math.sin(u * Math.PI) * 0.7) * (1 - u ** 4) * k, seed: f.seed, blow: 0.6 });
     }
-    shots = shots.filter(s => (s.t += dt) < G.PIN_LIFE);
+    aged(shots, dt, G.PIN_LIFE);
     for (const s of shots) {
-      const k = s.t, x = s.x + s.v[0] * k, y = s.y + s.v[1] * k, z = s.z + s.v[2] * k, d = all.get(s.by), out = Math.min(1, k * 12);
+      const k = s.t, x = s.x + s.v[0] * k, y = s.y + s.v[1] * k + 1.8 * Math.exp(-k * 7), z = s.z + s.v[2] * k, d = all.get(s.by), out = Math.min(1, k * 12);
       washing.clothespin(x, y, z, Math.atan2(-s.v[0], -s.v[2]), Math.atan2(s.v[1], Math.hypot(s.v[0], s.v[2])), now * 14);
       moments.twang(s, k, out, d);
     }

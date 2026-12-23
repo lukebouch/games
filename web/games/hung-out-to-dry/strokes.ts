@@ -5,7 +5,7 @@ import { tint } from './puffs.ts';
 import { clamp } from '../../kit/math.ts';
 
 /** Corners there is room for in each, and points in one stroke. */
-const ROOM = 12000, LONG = 160;
+const ROOM = 15000, LONG = 160;
 /** Something solid has ink round it. Air has none, or it would look like rope. Foam lies flat on the water and is painted along with it. */
 export type Kind = 'solid' | 'air' | 'foam';
 const LENS = [6, 13] as const;
@@ -35,8 +35,8 @@ export class Strokes {
   begin() { this.solid.n = this.air.n = 0; this.k = 0; }
   /** The next place a stroke goes through, and how wide it is there. */
   to(x: number, y: number, z: number, w: number) { if (this.k >= LONG) return; const { p } = this, i = this.k++ * 4; p[i] = x; p[i + 1] = y; p[i + 2] = z; p[i + 3] = w; }
-  /** Draws it through everywhere it was sent. It turns its face to the camera, or lies flat if it is foam. */
-  draw(kind: Kind, color: string, alpha = 1) {
+  /** Draws it through everywhere it was sent. It turns its face to the camera, or lies flat if it is foam, or stands the way it is told to, which is `ax`, `ay`, `az` and goes for up. */
+  draw(kind: Kind, color: string, alpha = 1, ax = 0, ay = 0, az = 0) {
     const { p, cam, k } = this, on = kind === 'air' ? this.air : this.solid; this.k = 0;
     if (k < 2 || on.n + (k - 1) * 6 > ROOM) return;
     const { r, g, b } = this.c.copyLinearToSRGB(tint(color)), R = Math.round(r * 255), G = Math.round(g * 255), B = Math.round(b * 255), A = kind === 'air' ? Math.round(alpha * 255) : kind === 'foam' ? 255 : 0;
@@ -44,7 +44,7 @@ export class Strokes {
     for (let i = 0; i < k; i++) {
       const j = i * 4, a = Math.max(0, i - 1) * 4, c = Math.min(k - 1, i + 1) * 4, dx = p[c] - p[a], dy = p[c + 1] - p[a + 1], dz = p[c + 2] - p[a + 2], x = p[j], y = p[j + 1], z = p[j + 2], ex = cam.x - x, ey = cam.y - y, ez = cam.z - z;
       let sx = dy * ez - dz * ey, sy = dz * ex - dx * ez, sz = dx * ey - dy * ex;
-      if (kind === 'foam') { sx = dz; sy = 0; sz = -dx; }
+      if (kind === 'foam') { sx = dz; sy = 0; sz = -dx; } else if (ay) { sx = ax; sy = ay; sz = az; }
       const w = p[j + 3] * (kind === 'foam' ? 1 : clamp((Math.hypot(ex, ey, ez) - LENS[0]) / (LENS[1] - LENS[0]), 0, 1)) / (Math.hypot(sx, sy, sz) || 1);
       sx *= w; sy *= w; sz *= w;
       if (i) {

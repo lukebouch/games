@@ -125,9 +125,9 @@ export class Puffs {
   /** A bubble that is only there for this frame, held round something. `pop` is how far gone it is, 0 to 1. Call after `update`'s last frame and before the next. */
   held(x: number, y: number, z: number, r: number, seed: number, pop: number, c: string, wobble = 0.018) {
     const i = this.extra; if (i >= 16) return;
-    this.extra++; this.at.setXYZW(i, x, y, z, r); this.how.setXYZW(i, seed, pop, wobble, still() ? 0.25 : 1); this.tone.setXYZ(i, ...this.shown(tint(c)));
+    this.extra++; this.at.setXYZW(i, x, y, z, r); this.how.setXYZW(i, seed, pop, wobble, still() ? 0.25 : 1); this.shown(i, tint(c));
   }
-  private shown(c: Color): [number, number, number] { const { r, g, b } = this.c.copyLinearToSRGB(c); return [r, g, b]; }
+  private shown(i: number, c: Color) { const { r, g, b } = this.c.copyLinearToSRGB(c); this.tone.setXYZ(i, r, g, b); }
   update(dt: number, cam: Vector3) {
     const { d, smoke, soap, scraps, lumps, bits } = this, near = (s: Speck, r: number) => clamp((Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z) - r - LENS[0]) / (LENS[1] - LENS[0]), 0, 1);
     let n = 0;
@@ -159,7 +159,7 @@ export class Puffs {
       s.x += (s.vx + Math.sin(s.t * 2.3 + s.seed) * 0.8) * dt; s.y += s.vy * dt; s.z += (s.vz + Math.cos(s.t * 1.9 + s.seed) * 0.8) * dt;
       const k = near(s, s.r); if (k <= 0 || n >= BUBBLES) continue;
       const born = Math.min(1, s.t * 6);
-      this.at.setXYZW(n, s.x, s.y, s.z, s.r * k * born * (1 + 0.25 * Math.sin(born * Math.PI))); this.how.setXYZW(n, s.seed, clamp((s.t - s.life) / 0.16, 0, 1), 0.045, 1); this.tone.setXYZ(n++, ...this.shown(s.c));
+      this.at.setXYZW(n, s.x, s.y, s.z, s.r * k * born * (1 + 0.25 * Math.sin(born * Math.PI))); this.how.setXYZW(n, s.seed, clamp((s.t - s.life) / 0.16, 0, 1), 0.045, 1); this.shown(n++, s.c);
     }
     this.round.instanceCount = Math.max(1, n); this.extra = 0; this.rims.visible = n > 0;
     this.at.needsUpdate = this.how.needsUpdate = this.tone.needsUpdate = true;

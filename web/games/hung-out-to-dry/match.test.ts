@@ -135,7 +135,15 @@ test('once it is over everyone is told what each did, counted all along', () => 
   put(2, 0, HIGH, 480, 0, 10); put(1, -20, HIGH - 2, 480 + 6 + 2.2 * 5 - 18, -Math.PI / 2); t.run(0.8);
   const cuts = m.tally.wing; assert.ok(cuts);
   m.phase.left = 0.1; t.run(1);
-  assert.deepEqual((t.view() as G.View).deeds, [{ id: 1, best: 7, cuts }, { id: 2, best: 0, cuts: 0 }]);
+  assert.deepEqual((t.view() as G.View).deeds, [{ id: 1, name: 'p1', best: 7, cuts }, { id: 2, name: 'p2', best: 0, cuts: 0 }]);
+});
+test('a result stays as it was, whoever comes and goes', () => {
+  for (const robots of [0, 5]) {
+    const { t, m, at } = setup(2, { robots, minutes: 2 }); at(1).score = 90; m.phase.left = 0.1; t.run(1);
+    const rows = () => (t.view() as G.View).players.map(p => [p.id, p.color, p.score]), was = rows();
+    t.remove(1); t.join(); assert.deepEqual(rows(), was); assert.equal((t.view() as G.View).deeds!.find(d => d.id === 1)!.name, 'p1');
+    t.run(G.OVER); assert.equal(m.result, 'p1 wins!'); t.remove(2); t.join(); assert.deepEqual(rows(), was);
+  }
 });
 test('someone alone gets robots, who fly, deliver and rarely crash', () => {
   const t = testMatch(hungOutToDry, 1, {}, { seed: 5 });
@@ -239,6 +247,12 @@ test('someone who drops out and is back has what they had, in the air or on the 
   put(1, L.BRIDGE.x, L.BRIDGE.deck, L.BRIDGE.z + 12, 0, 4); t.run(0.5); assert.ok(at(1).out > 0);
   t.leave(1); t.run(0.5); t.join(1); assert.equal(t.own(1).me, null); assert.ok(t.own(1).out > 0);
   t.run(G.OUT); assert.ok(t.own(1).me); assert.equal(all(m), m.tally.hung);
+});
+test('a robot flies for whoever is still loading, or has gone quiet, until their first controls come', () => {
+  const { t, m, at, keys } = setup(2), s = () => at(1);
+  keys(1, {}); t.run(1); assert.equal(m.flown(s()), false); t.run(3); assert.equal(m.flown(s()), true, 'a page in the background says nothing');
+  t.input(1, { seq: 99, ...P.IDLE, x: 1 }); t.tick(); assert.equal(m.flown(s()), false); assert.equal(s().k.x, 1);
+  t.leave(1); t.join(1); assert.equal(m.flown(s()), true, 'back, but not up yet'); t.input(1, { seq: 1, ...P.IDLE }); t.tick(); assert.equal(m.flown(s()), false); assert.equal(t.own(1).ack, 1);
 });
 test('a pin in the air outlives nobody who fired it', () => {
   const { t, m, put, keys } = setup(2); put(1, 0, HIGH, 480, 0); keys(1, { fire: true }); t.tick(); assert.equal(m.pinsOut.length, 1);

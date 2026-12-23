@@ -2,11 +2,14 @@
 import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
-import { GAP, LEAD, Trail, falling, nearest } from './line.ts';
+import { Trail, clipped, falling } from './line.ts';
 import { Sketch, type Eye } from './sketch.ts';
+import { kept } from './steer.ts';
 import { plural } from '../../kit/format.ts';
+import { forDevice } from '../../kit/input/device.ts';
 import { film, type Kit, type Picture, type Tutorial } from '../../shared/client/tutorial.ts';
 
+const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
 const VIEW: Picture['view'] = [0, 0, 160], SHARP = 4;
 /** Up the fjord to the bridge, and across it to the village. */
 const UP: Eye = { x: 12, y: 64, z: 452, yaw: 0, pitch: -0.1 };
@@ -29,22 +32,18 @@ type Actor = { b: P.Body; kinds: number[]; trail: Trail; hang: number[]; color: 
 /** Someone already flying, so that their line is out behind them. */
 function actor(x: number, y: number, z: number, yaw: number, color: number, n = 0): Actor {
   const a: Actor = { b: P.newBody(x, y, z, yaw), kinds: Array.from({ length: n }, (_, i) => i % L.KINDS), trail: new Trail(), hang: [], color };
-  for (let d = 60; d >= 0; d--) a.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d, LEAD + GAP * 20);
+  for (let d = 60; d >= 0; d--) a.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d);
   return a;
 }
-function fly(a: Actor, k: Partial<P.Control> = {}) { a.b.n = a.kinds.length; P.step(a.b, { ...P.IDLE, ...k }, SLOW / 60); a.trail.push(a.b.x, a.b.y, a.b.z, LEAD + GAP * 20); a.trail.hang(a.b.x, a.b.y, a.b.z, a.kinds.length, a.hang); }
+function fly(a: Actor, k: Partial<P.Control> = {}) { a.b.n = a.kinds.length; P.step(a.b, { ...P.IDLE, ...k }, SLOW / 60); a.trail.push(a.b.x, a.b.y, a.b.z); a.trail.hang(a.b.x, a.b.y, a.b.z, a.kinds.length, a.hang); }
 const still = (a: Actor): Actor => ({ ...a, b: { ...a.b }, kinds: [...a.kinds], hang: [...a.hang] });
-const draw = (s: Sketch, a: Actor, t: number) => { s.line(a.b, a.hang, a.kinds, a.color, t); s.plane(a.b, a.color, a.team === undefined ? undefined : G.TEAM_COLORS[a.team]); };
+const draw = (s: Sketch, a: Actor, t: number) => { s.line(a.b, a.hang, a.kinds, t); s.plane(a.b, a.color, a.team === undefined ? undefined : G.TEAM_COLORS[a.team]); };
 const foot = (k: Kit, s: string) => k.tag(s, 80, 84, { size: 3.8 });
+/** What you did, as the game itself says it. */
+const done = (k: Kit, s: string) => k.tag(s, 80, 13, { size: 5, color: '#ffe27a' });
 /** What falls off a line from piece `i`. */
 const spill = (a: Actor, i: number, t: number, id = 0): G.Loose[] => a.kinds.splice(i).map((kind, j) => ({ id: id + j + 1, kind, x: a.hang[3 + (i + j) * 3], y: a.hang[4 + (i + j) * 3], z: a.hang[5 + (i + j) * 3], vx: (j % 3 - 1) * 3, vz: (j % 2) * 3, t: t * SLOW }));
-/** Where a wing first meets a line, as in a match. */
-function meets(a: P.Body, o: Actor) {
-  const l = P.lean(a), h = P.SPAN / 2, x = Math.cos(a.yaw) * Math.cos(l) * h, y = Math.sin(l) * h, z = -Math.sin(a.yaw) * Math.cos(l) * h;
-  for (let i = 0; i < o.kinds.length; i++) { const j = i * 3, q = o.hang; if (nearest(a.x - x, a.y - y, a.z - z, a.x + x, a.y + y, a.z + z, q[j], q[j + 1], q[j + 2], q[j + 3], q[j + 4], q[j + 5]).d2 < G.CUT * G.CUT) return i; }
-  return -1;
-}
-const drop = (s: Sketch, l: G.Loose, t: number) => { const p = falling(l, t * SLOW); s.wash(l.kind, p.x, p.y, p.z, l.id, 1.9, Math.sin(t * 4 + l.id) * 0.4); };
+const drop = (s: Sketch, l: G.Loose, t: number) => { const p = falling(l, t * SLOW); s.wash(l.kind, p.x, p.y, p.z, 0, 1.9, Math.sin(t * 4 + l.id) * 0.4); };
 
 const LINE = L.strung()[10];
 const filling = film(3.4, () => {
@@ -59,20 +58,36 @@ const fill: Picture = { view: VIEW, loop: 3.4, still: 1.5, draw(k, t) {
 const cutting = film(3.2, () => {
   const you = actor(0, 58.5, 401, -1.4, 1, 8), me = actor(10, 57.6, 419.5, 0.5, 0), loose: G.Loose[] = [];
   let at = -1;
-  return t => { fly(you); fly(me, { y: at < 0 ? 0 : 0.5 }); const i = at < 0 ? meets(me.b, you) : -1; if (i >= 0) { at = t; loose.push(...spill(you, i, t)); } return { you: still(you), me: still(me), loose: [...loose], at }; };
+  return t => {
+    fly(you); fly(me, { y: at < 0 ? 0 : 0.5 });
+    const i = at < 0 ? clipped(you.hang, you.kinds.length, me.b) : -1;
+    if (i >= 0) { at = t; loose.push(...spill(you, i, t)); }
+    return { you: still(you), me: still(me), loose: [...loose], at };
+  };
 });
 const cut: Picture = { view: VIEW, loop: 3.2, still: 1.5, draw(k, t) {
   const s = close(k), f = cutting(t);
   draw(s, f.you, t); for (const l of f.loose) drop(s, l, t); draw(s, f.me, t);
-  if (f.at >= 0 && t < f.at + 1.3) k.say(`Cut! ${f.loose.length} off`, 80, 13, { size: 7, color: '#ffe27a' });
+  if (f.at >= 0 && t < f.at + 1.3) done(k, `You cut ${f.loose.length} off`);
 } };
 const shooting = film(2.8, () => {
   const you = actor(13, 60.5, 396, -1.0, 2, 5), me = actor(-13, 57.5, 413, -0.95, 0), loose: G.Loose[] = [];
   let at = -1, pin: { x: number; y: number; z: number; vx: number; vy: number; vz: number } | null = null;
   return t => {
     fly(you); fly(me);
-    if (t > 0.4 && !pin && at < 0) { const i = 3 * 3, dx = you.hang[i] - me.b.x, dy = you.hang[i + 1] - me.b.y, dz = you.hang[i + 2] - me.b.z, tt = Math.hypot(dx, dy, dz) / G.PIN_SPEED, sx = -Math.sin(you.b.yaw) * you.b.v * tt, sz = -Math.cos(you.b.yaw) * you.b.v * tt, n = Math.hypot(dx + sx, dy, dz + sz); pin = { x: me.b.x, y: me.b.y, z: me.b.z, vx: (dx + sx) / n * G.PIN_SPEED, vy: dy / n * G.PIN_SPEED, vz: (dz + sz) / n * G.PIN_SPEED }; }
-    if (pin) for (let n = 0; n < 2 && pin; n++) { const d = SLOW / 120 * 0.6; pin.x += pin.vx * d; pin.y += pin.vy * d; pin.z += pin.vz * d; for (let i = 0; i < you.kinds.length; i++) if (Math.hypot(you.hang[3 + i * 3] - pin.x, you.hang[4 + i * 3] - pin.y, you.hang[5 + i * 3] - pin.z) < 2.2) { loose.push(...spill(you, i, t, 20)); pin = null; at = t; break; } }
+    if (t > 0.4 && !pin && at < 0) {
+      // At where their third piece will be once it is there.
+      const { x, y, z } = me.b, v = you.b.v * Math.hypot(you.hang[9] - x, you.hang[10] - y, you.hang[11] - z) / G.PIN_SPEED;
+      const dx = you.hang[9] - x - Math.sin(you.b.yaw) * v, dy = you.hang[10] - y, dz = you.hang[11] - z - Math.cos(you.b.yaw) * v, n = Math.hypot(dx, dy, dz) / G.PIN_SPEED;
+      pin = { x, y, z, vx: dx / n, vy: dy / n, vz: dz / n };
+    }
+    // Twice a frame, or it might go by between two of them.
+    for (let n = 0; n < 2 && pin; n++) {
+      const d = SLOW / 120 * 0.6, p = pin;
+      p.x += p.vx * d; p.y += p.vy * d; p.z += p.vz * d;
+      const i = you.kinds.findIndex((_, i) => Math.hypot(you.hang[3 + i * 3] - p.x, you.hang[4 + i * 3] - p.y, you.hang[5 + i * 3] - p.z) < 2.2);
+      if (i >= 0) { loose.push(...spill(you, i, t, 20)); pin = null; at = t; }
+    }
     return { you: still(you), me: still(me), loose: [...loose], pin: pin && { ...pin }, at };
   };
 });
@@ -80,11 +95,18 @@ const shoot: Picture = { view: VIEW, loop: 2.8, still: 0.7, draw(k, t) {
   const s = close(k), f = shooting(t);
   draw(s, f.you, t); for (const l of f.loose) drop(s, l, t); draw(s, f.me, t);
   if (f.pin) s.pin(f.pin.x, f.pin.y, f.pin.z);
-  k.key('Space', 24, 81, t > 0.35 && t < 0.7);
+  k.key(by('Space', 'X', 'Fire'), 24, 81, t > 0.35 && t < 0.7);
 } };
 const catching = film(3.2, () => {
-  const me = actor(-10, 57, 402, -1.4, 0, 1), loose: G.Loose[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 3, kind: i % 4, x: -1 + i * 7, y: 62.5 + (i % 2) * 2.5 - i * 0.2, z: 402 - i * 1.2, vx: 0, vz: 0, t: -0.5 }));
-  return t => { fly(me); for (let i = loose.length - 1; i >= 0; i--) { const p = falling(loose[i], t * SLOW); if (Math.hypot(p.x - me.b.x, (p.y - me.b.y) * 0.5, p.z - me.b.z) < 4) { me.kinds.push(loose[i].kind); loose.splice(i, 1); } } return { me: still(me), loose: [...loose] }; };
+  const me = actor(-10, 57, 402, -1.4, 0, 1), loose: G.Loose[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 3, kind: i + 1, x: -1 + i * 7, y: 62.5 + (i % 2) * 2.5 - i * 0.2, z: 402 - i * 1.2, vx: 0, vz: 0, t: -0.5 }));
+  return t => {
+    fly(me);
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const p = falling(loose[i], t * SLOW);
+      if (Math.hypot(p.x - me.b.x, (p.y - me.b.y) * 0.5, p.z - me.b.z) < 4) me.kinds.push(...loose.splice(i, 1).map(l => l.kind));
+    }
+    return { me: still(me), loose: [...loose] };
+  };
 });
 const grab: Picture = { view: VIEW, loop: 3.2, still: 1.1, draw(k, t) { const s = close(k), f = catching(t); for (const l of f.loose) drop(s, l, t); draw(s, f.me, t); foot(k, `${f.me.kinds.length} on your line`); } };
 const HOOP: L.Spot = { x: 15, y: 58, z: 386, yaw: 0.75 };
@@ -98,14 +120,20 @@ const deliver: Picture = { view: VIEW, loop: 3, still: 0.7, draw(k, t) {
   if (f.at >= 0) draw(s, f.me, t);
   s.hoop(HOOP);
   if (f.at < 0) draw(s, f.me, t);
-  else if (t < f.at + 1.4) k.say('+7', 80, 30 - (t - f.at) * 8, { size: 10, color: '#ffe27a' });
+  else if (t < f.at + 1.4) done(k, '+7');
 } };
 const moving: Picture = { view: VIEW, loop: 4, still: 1, draw(k, t) {
   const s = behind(k, UP), a: L.Spot = { x: -14, y: 58, z: 366, yaw: 0.3 }, b: L.Spot = { x: 46, y: 62, z: 348, yaw: -0.4 }, gone = t > 3, at = gone ? b : a, p = s.at(at.x, at.y + L.HOOP, at.z), n = s.at(b.x, b.y + L.HOOP, b.z);
   if (!gone) s.path(Array.from({ length: 40 }, (_, i) => s.at(b.x + Math.cos(i / 39 * 6.283) * Math.cos(b.yaw) * L.HOOP, b.y + Math.sin(i / 39 * 6.283) * L.HOOP, b.z)), '#fff0d2', 0.9);
   s.hoop(at);
-  k.tag(gone ? 'Deliver' : `Moves in ${Math.ceil(3 - t)}`, p[0], p[1] - 4, { color: '#ffe27a', size: 3.6 });
-  if (!gone) k.tag('Next', n[0], n[1] - 4, { size: 3.6 });
+  if (gone) k.tag('Hoop', p[0], p[1] - 4, { color: '#ffe27a', size: 3.6 });
+  else {
+    const x = p[0], y = p[1] - 5;
+    k.disc(x, y, 4.6, '#2b1a30'); k.disc(x, y, 4.1, '#ffe27a');
+    k.g.beginPath(); k.g.arc(x, y, 3.4, -Math.PI / 2, -Math.PI / 2 + (1 - t / 3) * Math.PI * 2); k.g.lineWidth = 0.9; k.g.strokeStyle = '#2b1a30'; k.g.stroke();
+    k.say(`${Math.ceil(3 - t)}`, x, y + 0.1, { size: 2.9, color: '#2b1a30', edge: null });
+    k.tag('Next hoop', n[0], n[1] - 4, { size: 3.6 });
+  }
 } };
 const rolling = film(2.8, () => {
   const you = actor(4, 59, 403, -1.1, 1, 5);
@@ -115,12 +143,12 @@ const roll: Picture = { view: VIEW, loop: 2.8, still: 1.15, draw(k, t) {
   const s = close(k), you = rolling(t);
   draw(s, you, t);
   if (t > 0.6 && t < 1.7) s.pin(you.b.x - 26 + (t - 0.6) * 44, you.b.y - 0.6, you.b.z + 3);
-  k.key('E', 24, 81, t > 0.65 && t < 1);
+  k.key(by('E', 'RB', 'Roll'), 24, 81, t > 0.65 && t < 1);
 } };
 const heavyFilm = film(3.2, () => { const light = actor(-6, 64, 401, -1.45, 2), heavy = actor(-6, 55.5, 403, -1.45, 0, 12); return () => { fly(light); fly(heavy); return { light: still(light), heavy: still(heavy) }; }; });
 const heavy: Picture = { view: VIEW, loop: 3.2, still: 1.3, draw(k, t) {
   const s = close(k), f = heavyFilm(t);
-  for (const a of [f.heavy, f.light]) { draw(s, a, t); const p = s.at(a.b.x, a.b.y + 2.4, a.b.z); k.tag(a.kinds.length ? '12 pieces' : 'Empty', p[0], p[1] - 2, { size: 3.4 }); }
+  for (const a of [f.heavy, f.light]) { draw(s, a, t); const p = s.at(a.b.x, a.b.y + 2.4, a.b.z); if (Math.abs(p[0] - 80) < 64) k.tag(a.kinds.length ? '12 pieces' : 'Empty', p[0], p[1] - 2, { size: 3.4 }); }
 } };
 const crashFilm = film(2.6, () => {
   const me = actor(-4, 60, 408, -0.9, 0, 5), loose: G.Loose[] = [];
@@ -131,7 +159,7 @@ const crash: Picture = { view: VIEW, loop: 2.6, still: 1.5, draw(k, t) {
   const s = close(k), f = crashFilm(t);
   for (const l of f.loose) drop(s, l, t);
   if (f.at < 0) draw(s, f.me, t);
-  else { const p = s.at(f.me.b.x, f.me.b.y, f.me.b.z); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 3 + (t - f.at) * (12 + i % 5 * 6); k.box(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r + (t - f.at) ** 2 * 14, 2.2, 1.2, i % 2 ? '#6b4a30' : '#fff0d2'); } if (t < f.at + 1.2) k.say('Crashed!', 80, 15, { size: 8, color: '#ff9a86' }); }
+  else { const p = s.at(f.me.b.x, f.me.b.y, f.me.b.z); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 3 + (t - f.at) * (12 + i % 5 * 6); k.box(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r + (t - f.at) ** 2 * 14, 2.2, 1.2, i % 2 ? '#6b4a30' : '#fff0d2'); } if (t < f.at + 1.2) k.tag(`Back in ${G.OUT}`, 80, 15, { size: 5 }); }
 } };
 const teamFilm = film(3.2, () => {
   const a = [actor(0, 64, 398, -0.5, 0, 4), actor(-2, 57, 405, -0.45, 4, 3), actor(26, 63, 398, 0.5, 1, 4), actor(27, 56.5, 405, 0.45, 5, 3)];
@@ -144,42 +172,46 @@ const sides: Picture = { view: VIEW, loop: 3.2, still: 0.5, draw(k, t) {
   k.tag('Red 24', 30, 9, { color: G.TEAM_COLORS[0], ink: '#fff' }); k.tag('Blue 31', 130, 9, { color: G.TEAM_COLORS[1], ink: '#fff' });
 } };
 export const tutorial = (s: G.Settings): Tutorial => {
-  const teams = s.mode === 1;
+  const teams = s.mode === 1, whose = teams ? 'a rival’s' : 'someone’s', { pull, invert } = kept.get();
   return {
-    goal: `You have ${plural(s.minutes, 'minute')}. Collect laundry on your clothesline and fly it through the hoop. ${teams ? 'The team' : 'The player'} who delivers the most wins.`,
+    goal: `Your plane trails a clothesline. Fill it with laundry and fly it through the hoop. ${teams ? 'The team' : 'The player'} who delivers the most in ${plural(s.minutes, 'minute')} wins.`,
     controls: [
-      ['Steer', '[W] [A] [S] [D] or the arrow keys. [W] goes up and [S] goes down.'],
-      ['Boost', 'Hold [Shift].'],
-      ['Fire a clothespin', '[Space]'],
-      ['Barrel roll', '[Q] or [E].'],
-      ['Options', '[I] swaps up and down, and so does the ⚙︎ menu. [T] turns mouse steering on and off. With it on, click the game and it holds the mouse. Move the crosshair to steer, click to fire and right-click to boost. [Esc] lets the mouse go.'],
-      ['Controller', 'The left stick steers. Push up to climb and pull down to dive. A or RT boosts. X fires. LB, RB or B rolls. The Menu button swaps up and down.'],
-      ['Touch', 'Drag on the left to steer. Drag up to climb and down to dive. The buttons on the right are Boost, Pin and Roll.'],
+      ['Steer', by(`[W] [A] [S] [D] or the arrow keys. ${pull ? '[S] goes up and [W] goes down.' : '[W] goes up and [S] goes down.'}`, `The left stick. ${invert ? 'Pull it down to climb and push it up to dive.' : 'Push it up to climb and pull it down to dive.'}`, `Drag on the left. ${invert ? 'Drag down to climb and up to dive.' : 'Drag up to climb and down to dive.'}`)],
+      ['Boost', by('Hold [Shift]', 'Hold [A] or [RT]', 'Hold [Boost]')],
+      ['Fire a clothespin', by('[Space]', '[X]', '[Fire]')],
+      ['Barrel roll', by('[Q] or [E]', '[LB], [RB] or [B]', '[Roll]')],
     ],
-    chapters: [
-      { title: 'Laundry', steps: [
-        { title: 'Fill your line', text: 'Fly along a washing line to take what hangs on it. It joins the clothesline behind your plane. The line fills up again after a while.', picture: fill },
-        { title: 'Heavier and slower', text: `Each piece makes you a little slower, and your turns a little wider. You can carry up to ${G.FULL}.`, picture: heavy },
-        { title: 'Deliver', text: 'Fly through the **hoop** to deliver everything on your line. Each piece counts as one.', picture: deliver },
-        { title: 'The hoop moves', text: `It moves every ${G.STAY} seconds. For the last ${G.WARN} seconds, you can see where it will go next.`, picture: moving },
-      ] },
-      { title: 'Cutting lines', steps: [
-        { title: 'Cut with your wing', text: `Fly your wing through ${teams ? 'a rival’s' : 'someone’s'} line. Everything **behind** the cut falls off. Cut close to their plane to get more.`, picture: cut },
-        { title: 'Fire a clothespin', text: `Press [Space] with ${teams ? 'a rival’s' : 'someone’s'} line ahead of you. You have ${G.PINS} pins, and a new one comes every ${G.REPIN} seconds.`, picture: shoot },
-        { title: 'Catch it', text: 'Anyone can catch falling laundry by flying into it. Be quick. Soon after it lands, it is gone.', picture: grab },
-      ] },
-      { title: 'Staying in the air', steps: [
-        { title: 'Barrel roll', text: 'Clothespins miss you while you roll. You also slide a little to the side.', picture: roll },
-        { title: 'Don’t crash', text: `If you hit a mountain, a house or the bridge, you drop your whole line. You come back after ${G.OUT} seconds, and nobody can cut your line for the next ${G.SHIELD}. You can skim the sea, and slide over gentle hills.`, picture: crash },
-      ] },
-      ...(teams ? [{ title: 'Teams', steps: [{ title: 'Red and Blue', text: 'Planes are painted in their team’s color. You can’t cut your own team’s lines. Everything your team delivers counts together. If the teams would be uneven, a robot joins the smaller one.', picture: sides }] }] : []),
-    ],
-    tips: [
-      'Your line always hangs to your right. Turn left to keep it away from someone on that side.',
-      'A short trip to the hoop with a few pieces is safer than a long one with many.',
-      `After a cut, a line can’t be cut again for ${G.CUT_REST} seconds.`,
-      'Diving makes you faster. Climbing makes you slower.',
-      ...(s.robots ? ['Robots give up their planes to people who join.'] : []),
-    ],
+    chapters: [{ title: 'The basics', steps: [
+      { title: 'Fill your line', text: 'Fly along a washing line to take what hangs on it. It joins the clothesline behind your plane.', picture: fill },
+      { title: 'Deliver', text: 'Fly through the **hoop** to deliver everything on your line. Each piece counts as one.', picture: deliver },
+      { title: 'Cut with your wing', text: `Fly your wing through ${whose} line. Everything **behind** the cut falls off, so cut close to their plane.`, picture: cut },
+      { title: 'Catch it', text: 'Anyone can catch falling laundry by flying into it. Be quick. Soon after it lands, it is gone.', picture: grab },
+    ] }],
+    tips: [],
+    more: {
+      about: `Clothespins, barrel rolls, crashing${teams ? ', teams' : ''} and tips`,
+      controls: [
+        ...by<[string, string][]>([['Steer with the mouse', '[T] turns it on and off. Click the game and it holds the mouse. Then move the crosshair to steer, click to fire and right-click to boost. [Esc] lets the mouse go.']], [], []),
+        ['Swap up and down', by('[I], or in Settings', 'The [Menu] button, or in Settings', 'In Settings')],
+      ],
+      chapters: [
+        { title: 'In the air', steps: [
+          { title: 'Fire a clothespin', text: `It cuts ${whose} line from further away. You have ${G.PINS}, and a new one comes every ${G.REPIN} seconds.`, picture: shoot },
+          { title: 'Barrel roll', text: 'Clothespins miss you while you roll. You also slide a little to the side.', picture: roll },
+          { title: 'Don’t crash', text: `If you hit a mountain, a house or the bridge, you drop your whole line. You come back after ${G.OUT} seconds, and nobody can cut your line for the next ${G.SHIELD}. You can skim the sea, and slide over gentle hills.`, picture: crash },
+          { title: 'Heavier and slower', text: `Each piece makes you a little slower, and your turns a little wider. You can carry up to ${G.FULL}.`, picture: heavy },
+          { title: 'The hoop moves', text: `It moves every ${G.STAY} seconds. For the last ${G.WARN}, a ring runs down and you can see where it goes next.`, picture: moving },
+          ...(teams ? [{ title: 'Red and Blue', text: 'Planes are painted in their team’s color. You can’t cut your own team’s lines. Everything your team delivers counts together. If the teams would be uneven, a robot joins the smaller one.', picture: sides }] : []),
+        ] },
+      ],
+      tips: [
+        'Your line always hangs to your right. Turn left to keep it away from someone on that side.',
+        'A short trip to the hoop with a few pieces is safer than a long one with many.',
+        'A washing line fills up again after a while.',
+        `After a cut, a line can’t be cut again for ${G.CUT_REST} seconds.`,
+        'Diving makes you faster. Climbing makes you slower.',
+        ...(s.robots ? ['Robots give up their planes to people who join.'] : []),
+      ],
+    },
   };
 };

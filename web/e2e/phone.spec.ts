@@ -9,18 +9,21 @@ for (const [width, height, notch] of [[874, 290, 62], [874, 402, 62], [667, 240,
   await create(g); await insets(g, { left: notch, right: notch, bottom: notch && 21 });
   await pick(g, 'Hung Out to Dry'); await start(g);
   await told(g, () => g.last?.view.phase === 'play', 'playing', 60_000);
-  await expect(g.page.locator('.hd-fuel')).toBeVisible({ timeout: 60_000 });
+  await expect(g.page.locator('.hd-line')).toBeVisible({ timeout: 60_000 });
   expect(await box(g, '.hd-box canvas')).toMatchObject({ l: 0, t: 0, r: width, b: height });
-  await g.page.locator('.hd-gear').tap(); await expect(g.page.locator('#leave')).toBeVisible();
+  await g.page.locator('.hd-more').tap(); await expect(g.page.locator('#leave')).toBeVisible();
   await g.page.screenshot({ path: info.outputPath('open.png') });
   for (const id of ['#leave', '#endmatch', '#openoptions', '#share']) await expect(g.page.locator(id)).toBeInViewport({ ratio: 0.99 });
-  await g.page.locator('.hd-gear').tap(); await expect(g.page.locator('#leave')).toBeHidden();
+  await g.page.locator('.hd-more').tap(); await expect(g.page.locator('#leave')).toBeHidden();
+  // It also goes when you fly on, and is gone when you come back from the settings.
+  for (const at of ['.kit-stick', '.hd-boost']) { await g.page.locator('.hd-more').tap(); await expect(g.page.locator('#leave')).toBeVisible(); await g.page.locator(at).tap(); await expect(g.page.locator('#leave')).toBeHidden(); }
+  await g.page.locator('.hd-more').tap(); await g.page.locator('#openoptions').tap(); await g.page.getByRole('button', { name: 'Done' }).tap(); await expect(g.page.locator('#leave')).toBeHidden();
   // In the call, the microphone can still be reached.
-  await g.page.locator('.hd-gear').tap(); await g.page.locator('#call').tap(); await expect(g.page.locator('#mic')).toBeVisible();
+  await g.page.locator('.hd-more').tap(); await g.page.locator('#call').tap(); await expect(g.page.locator('#mic')).toBeVisible();
   for (const id of ['#leave', '#hangup', '#endmatch']) await expect(g.page.locator(id)).toBeInViewport({ ratio: 0.99 });
-  await g.page.locator('.hd-gear').tap();
-  // Nobody is flying, so the plane may crash, which hides its panels until it has a new one: they are all measured at once, while it flies.
-  const panels = ['.hd-line', '.hd-fuel', '.hd-board', '.hd-gear', '#mic', '.kit-stick .stick', '.hd-boost', '.hd-fire', '.hd-roll'];
+  await g.page.locator('.hd-more').tap();
+  // Nobody is flying, so they are all measured at once, whatever the plane is up to.
+  const panels = ['.hd-line', '.hd-board .hd-cloth', '.hd-more', '#mic', '.kit-stick .stick', '.hd-boost', '.hd-fire', '.hd-roll'];
   const measure = () => g.page.evaluate(ats => ats.map(at => { const e = document.querySelector(at), r = e?.getBoundingClientRect(); return r?.width ? { at, l: r.x, t: r.y, r: r.right, b: r.bottom } : null; }), panels);
   let all: { at: string; l: number; t: number; r: number; b: number }[] = [];
   await expect.poll(async () => (all = (await measure()).filter(a => !!a)).length, { timeout: 60_000 }).toBe(panels.length);
@@ -29,7 +32,7 @@ for (const [width, height, notch] of [[874, 290, 62], [874, 402, 62], [667, 240,
     expect.soft(a.l >= notch && a.r <= width - notch && a.t >= 0 && a.b <= height, `${a.at} is clear of the notch`).toBe(true);
     for (const b of all.slice(i + 1)) expect.soft(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, `${a.at} over ${b.at}`).toBe(false);
   }
-  await g.page.locator('.hd-gear').tap(); await endMatch(g);
+  await g.page.locator('.hd-more').tap(); await endMatch(g);
 });
 
 test('an iPhone is told once how to lose the browser bars, and only outside the Home Screen', async ({ visit }, info) => {

@@ -7,6 +7,7 @@
 - **Light:** low sun from ahead and left, warm orange, with strong lilac fill so shadows stay readable.
 - **Paint:** Kuwahara filter (wide on scenery, narrow on planes), brush texture, softened light bands.
 - **Ink:** thin dark plum outlines from depth.
+- **Sound:** wood, rope, cloth, wicker, soap, water and air, and any note in it is one of the song's (`foley.ts`, `sounds.ts`). A small radial engine that putters and works, never a drone. Nothing is louder than your own line being cut.
 - **Place:** an original fjord island with jagged peaks, pines, a village, a red suspension bridge and turquoise shallows.
 
 Every colour and shader value is in `mockup/f1.js`. `mockup/` is throwaway code for a still and not for shipping.

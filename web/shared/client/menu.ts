@@ -31,7 +31,8 @@ export function menu(now: number) {
     if (by) { at.valueAsNumber += by * 5; for (const type of ['input', 'change']) at.dispatchEvent(new Event(type, { bubbles: true })); }
     if (by || dx) return;
   }
-  if (step) nextSpot(spots, at, dx, dy)?.focus();
+  // A dialog's rows are what is one under another: a box to tick is at the start of its own, and a slider in the middle.
+  if (step) nextSpot(spots, at, dx, dy, dialog ? e => e.closest('label') ?? e : undefined)?.focus();
   if (at instanceof HTMLSelectElement) {
     const by = +p.hit('A', 'RB') - +p.hit('LB');
     if (by) { at.selectedIndex = (at.selectedIndex + by + at.length) % at.length; at.dispatchEvent(new Event('change')); }

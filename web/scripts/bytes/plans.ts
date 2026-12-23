@@ -92,7 +92,7 @@ export const PLANS: Plan[] = [
     game: 'hung-out-to-dry', settings: { robots: 7 }, people: 1,
     how: '1 person whose connection drops at the start, so a robot flies their plane, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
     away: true,
-    script: r => every(phase('play'), seq => ({ seq, x: Math.round((r() - 0.5) * 64) / 64, y: Math.round((r() - 0.5) * 32) / 64, boost: r() < 0.2, fire: r() < 0.1, roll: false })),
+    script: r => every(phase('play'), seq => ({ seq, x: Math.round((r() - 0.5) * 64) / 64, y: Math.round((r() - 0.5) * 32) / 64, boost: r() < 0.2, fire: r() < 0.1, roll: false, at: Math.round(seq * 100 / 60) })),
   },
   {
     game: 'jailbreak', settings: { robots: 7 }, people: 1,

@@ -1,12 +1,13 @@
-import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
+import { COLORS, defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import { defineGame } from '../../kit/game.ts';
+import { leaders, outcome } from '../../kit/match/standings.ts';
 import type { Input } from './input.ts';
 import type { Body } from './physics.ts';
 
 export const SETTINGS = {
-  mode: { label: 'Mode', value: 0, options: [[0, 'Everyone for themselves'], [1, 'Two teams']] },
+  mode: { label: 'Mode', value: 0, options: [[0, 'Free for all'], [1, 'Two teams']] },
   minutes: { label: 'Match length', value: 3, options: [[2, '2 min'], [3, '3 min'], [5, '5 min']] },
-  robots: { label: 'Robots', value: -1, options: [[-1, '3, only when alone'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, 'Fill every seat']] },
+  robots: { label: 'Robots', value: -1, options: [[-1, '3 if alone'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, 'Every seat']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
@@ -14,11 +15,23 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'hung-out-to-dry', name: 'Hung Out to Dry', players: [1, 8], settings: SETTINGS,
   tagline: 'Biplanes fight over the laundry.',
-  about: 'Biplanes over a fjord trail clotheslines. Collect laundry, cut other people’s lines with a wing or a clothespin, catch what falls, and fly it through the hoop. Most delivered wins.',
+  about: 'Your biplane trails a clothesline. Fill it with laundry and fly it through the hoop. Cut other people’s lines with your wing, and catch what falls. Whoever delivers the most wins.',
 };
 export const MOST = 8;
 export const SOLO = -1, RED = 0, BLUE = 1;
 export const TEAM_NAMES = ['Red', 'Blue'], TEAM_COLORS = ['#e2533f', '#4f9be0'];
+/** What somebody is known by over the game: their team's color, or their own. */
+export const colorOf = (p: { color: number; team: number }) => (p.team === SOLO ? COLORS[p.color] : TEAM_COLORS[p.team]);
+/** Whether they could cut each other's lines. */
+export const rivals = (a: Side, b: Side) => a.id !== b.id && (a.team === SOLO || a.team !== b.team);
+type Side = { id: number; team: number };
+/** Who won, in words, by what each team has delivered, if there are any, and each player. */
+export function headline(teams: readonly number[], players: readonly { id: number; score: number }[], name: (id: number) => string) {
+  if (![...teams, ...players.map(p => p.score)].some(n => n)) return 'Nobody delivered anything!';
+  if (teams.length) return teams[0] === teams[1] ? 'Red and Blue tie!' : `${TEAM_NAMES[+(teams[1] > teams[0])]} team wins!`;
+  if (players.length === 1) return `${players[0].score} delivered`;
+  return outcome(leaders(players, p => p.score).map(p => name(p.id)), { win: a => (a === 'You' ? 'You win!' : `${a} wins!`) });
+}
 /** How many robots play with this many people. Two teams get one more if they would be uneven, unless someone has asked to be alone. */
 export function robotsFor(s: Settings, people: number) {
   const n = Math.min(Math.max(0, MOST - people), s.robots < 0 ? (people === 1 ? 3 : 0) : s.robots);
@@ -70,7 +83,12 @@ export type View = {
   /** The way each has come, for somebody new. */
   trails: { id: number; pts: number[] }[] | null;
   events: Event[];
+  /** What else everyone did, once it is over: the most they brought in at once, and how often they cut a line. And what they are called, as they may leave. */
+  deeds: { id: number; name: string; best: number; cuts: number }[] | null;
 };
+/** Which pegs have something on them, as a View has it, and whether one of them does. */
+export function packed(pegs: readonly boolean[]) { let s = ''; for (let i = 0; i < pegs.length; i += 5) { let n = 0; for (let k = 0; k < 5; k++) if (pegs[i + k]) n |= 1 << k; s += n.toString(32); } return s; }
+export const hung = (pegs: string, i: number) => (parseInt(pegs[Math.floor(i / 5)], 32) >> i % 5 & 1) === 1;
 /** For one player: the last of their controls that has been used, and exactly how they are. */
 export type Own = { ack: number; me: Body | null; pins: number; pinIn: number; out: number; life: number };
 export type { Input };

@@ -81,25 +81,63 @@ export function houses(): House[] {
   for (let i = 0; i < 1200 && all.length < 85; i++) {
     const z = 410 - r() * 480, d = r() < 0.5 ? -1 : 1, x = fjord(z) + d * (62 + r() * 65), yaw = r() * 0.7 + d * 1.4, y = ground(x, z);
     if (y < 3 || y > 26 || Math.abs(ground(x + 4, z) - y) > 2.5 || all.some(h => Math.hypot(h.x - x, h.z - z) < 10)) continue;
-    all.push({ x, y: y - 1, z, yaw, kind: all.length });
+    // On a slope it is built up, or its windows and doors would be in the hill behind it.
+    const s = Math.sin(yaw), c = Math.cos(yaw), high = Math.max(...[-3, 3].flatMap(u => [-4, 4].map(v => ground(x + u * c + v * s, z - u * s + v * c))));
+    all.push({ x, y: Math.max(y - 1, high - 2.9), z, yaw, kind: all.length });
   }
-  return (village = all);
+  // Not where a pole for the washing stands, nor a pier of the bridge.
+  const posts = [...strung().flatMap(s => [s.a, s.b].map(([x, , z]) => ({ x, z, r: 5 }))), ...[-1, 1].map(s => ({ x: BRIDGE.x + s * (BRIDGE.reach - 3), z: BRIDGE.z, r: 9 }))];
+  return (village = all.filter(h => posts.every(p => Math.hypot(h.x - p.x, h.z - p.z) > p.r)));
 }
+/** Other buildings there are to fly into: round, `r` across and `h` high, from `y` up. */
+type Stout = { x: number; y: number; z: number; r: number; h: number };
+/** The church on the western headland, with its spire toward the fjord, and the lighthouse on the eastern. */
+export const CHURCH = { x: -104, z: 372, yaw: 1.2, y: ground(-104, 372) - 0.4 }, LIGHT = { x: 78, z: 419, y: ground(78, 419) - 0.4 };
+/** A boathouse at the water's edge, and the jetty beside it. `yaw` is the way out to sea, and `far` how far the jetty goes. */
+type Quay = { x: number; y: number; z: number; yaw: number; far: number };
+let harbour: Quay[] | null = null;
+export function quays(): Quay[] {
+  if (harbour) return harbour;
+  const r = rng(12), all: Quay[] = [];
+  for (let z = 392; z > -90; z -= 8) for (const d of [-1, 1]) {
+    const w = z + r() * 9, m = fjord(w);
+    let f = 40;
+    while (f < 90 && ground(m + d * f, w) < 0.5) f += 0.5;
+    const x = m + d * f, gx = ground(x + 4, w) - ground(x - 4, w), gz = ground(x, w + 4) - ground(x, w - 4), l = Math.hypot(gx, gz) || 1, yaw = Math.atan2(-gx / l, -gz / l), s = Math.sin(yaw), c = Math.cos(yaw), hx = x - s * 1.5, hz = w - c * 1.5, y = ground(hx, hz);
+    // Only where the beach is gentle, the water beyond it is deep, and nobody lives or hangs washing already.
+    if (f > 88 || ground(x - s * 5, w - c * 5) > 5.5 || ground(x + s * 16, w + c * 16) > -4 || Math.abs(w - BRIDGE.z) < 14) continue;
+    if (houses().some(h => Math.hypot(h.x - hx, h.z - hz) < 8.6) || all.some(q => Math.hypot(q.x - hx, q.z - hz) < 27)) continue;
+    all.push({ x: hx, y: Math.max(0.2, y) - 0.3, z: hz, yaw, far: 12 + r() * 6 });
+  }
+  return (harbour = all);
+}
+let stout: Stout[] | null = null;
+export const stouts = () => (stout ??= [
+  { ...CHURCH, r: 4.6, h: 10 }, { x: CHURCH.x + Math.sin(CHURCH.yaw) * 5.6, y: CHURCH.y, z: CHURCH.z + Math.cos(CHURCH.yaw) * 5.6, r: 1.9, h: 22 },
+  { ...LIGHT, r: 2, h: 17.5 }, ...quays().map(q => ({ ...q, r: 3, h: 5.2 })),
+]);
 export type Box = { x: number; y: number; z: number; w: number; h: number; d: number };
 export const BRIDGE = { z: 160, x: fjord(160), deck: 40, tower: 52, top: 72, reach: 115 };
-/** What there is of the bridge to fly into. Its cables are let off. */
-export const beams: readonly Box[] = [
+/** The stairs up to either end of it, on the far side of the pier there, down to the ground at `foot`. */
+export const stairs = [-1, 1].map(s => { const x = BRIDGE.x + s * (BRIDGE.reach + 1.2), foot = ground(x, BRIDGE.z); return { side: s, foot, x, y: (BRIDGE.deck + foot) / 2, z: BRIDGE.z, w: 3, h: BRIDGE.deck - foot + 2, d: 7 }; });
+/** Its deck, towers and piers. */
+export const steel: readonly Box[] = [
   { x: BRIDGE.x, y: BRIDGE.deck, z: BRIDGE.z, w: BRIDGE.reach * 2, h: 1.6, d: 6 },
   ...[-1, 1].flatMap(s => [
     ...[-2.6, 2.6].map(q => ({ x: BRIDGE.x + s * BRIDGE.tower, y: 28, z: BRIDGE.z + q, w: 2, h: 90, d: 2 })),
     ...[62, 72].map(y => ({ x: BRIDGE.x + s * BRIDGE.tower, y, z: BRIDGE.z, w: 2, h: 2, d: 7 })),
+    // A stone pier under either end.
+    { x: BRIDGE.x + s * (BRIDGE.reach - 3), y: 21, z: BRIDGE.z, w: 5, h: 37, d: 7 },
   ]),
 ];
-/** Whether something `r` across is in a house or the bridge. */
+/** What there is of the bridge to fly into. Its cables are let off. */
+export const beams: readonly Box[] = [...stairs, ...steel];
+/** Whether something `r` across is in a building or the bridge. */
 export function blocked(x: number, y: number, z: number, r: number) {
   for (const b of beams) if (Math.abs(x - b.x) < b.w / 2 + r && Math.abs(y - b.y) < b.h / 2 + r && Math.abs(z - b.z) < b.d / 2 + r) return true;
   if (y > 40 || Math.abs(x) > 260) return false;
   for (const h of houses()) if (y < h.y + HOUSE_H && (x - h.x) ** 2 + (z - h.z) ** 2 < (HOUSE_R + r * 0.5) ** 2) return true;
+  for (const s of stouts()) if (y < s.y + s.h && (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + r * 0.5) ** 2) return true;
   return false;
 }
 
@@ -124,13 +162,13 @@ export function strung(): Strung[] {
     const y = top + up, [ax, az] = end(-1), [bx, bz] = end(1);
     return {
       a: [ax, y + 1.6, az], b: [bx, y + 1.6, bz], foot: up > 40 ? [y - 14, y - 14] : [Math.max(-3, ground(ax, az)), Math.max(-3, ground(bx, bz))], yaw: -way,
-      pegs: Array.from({ length: PEGS }, (_, i) => { const k = (i - (PEGS - 1) / 2) / (PEGS - 1) * 1.6; return { id: n * PEGS + i, x: x + c * r * k, y: y + 1.6 - 1.4 * (1 - k * k), z: z + s * r * k, kind: (n * 3 + i * 2 + (i >> 1)) % KINDS }; }),
+      pegs: Array.from({ length: PEGS }, (_, i) => { const k = (i - (PEGS - 1) / 2) / (PEGS - 1) * 1.6; return { id: n * PEGS + i, x: x + c * r * k, y: y + 1.6 - 1.4 * (1 - k * k), z: z + s * r * k, kind: (n * 7 + i * 3) % KINDS }; }),
     };
   }));
 }
 export const pegs = () => strung().flatMap(s => s.pegs);
-/** Kinds of laundry: shirts, trousers, socks, towels. */
-export const KINDS = 4;
+/** Kinds of laundry, which are in cloth.ts. A line is sent as a digit for each piece, so there can't be more than ten. */
+export const KINDS = 10;
 export type Spot = { x: number; y: number; z: number; yaw: number };
 /** The hoop's places, all along the fjord. */
 const SPOTS: readonly (readonly [x: number, z: number, up: number])[] = [[fjord(330), 330, 40], [fjord(60), 60, 36], [130, 300, 46], [BRIDGE.x, BRIDGE.z, 98], [-110, 60, 44], [fjord(-70), -70, 50], [85, 130, 44], [fjord(230), 230, 26]];

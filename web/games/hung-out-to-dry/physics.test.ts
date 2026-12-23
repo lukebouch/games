@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from './land.ts';
 import * as P from './physics.ts';
-import { GAP, Trail, falling, nearest } from './line.ts';
+import { GAP, Trail, falling, struck } from './line.ts';
 import { Ahead } from './predict.ts';
 import { hungOutToDry } from './match.ts';
 import { lagged } from '../../kit/testing/lag.ts';
@@ -53,15 +53,17 @@ test('mountains, houses and the bridge are hard, and the sea only pushes', () =>
 });
 test('a trail goes where its plane went, and pieces hang from it in order', () => {
   const t = new Trail(), out: number[] = [];
-  for (let i = 0; i <= 100; i++) t.push(0, 50, -i, 80);
+  for (let i = 0; i <= 100; i++) t.push(0, 50, -i);
   t.hang(0, 50, -100, 5, out);
   assert.equal(out.length, 18);
   for (let i = 0; i < 5; i++) { assert.ok(Math.abs(out[5 + i * 3] + 100 - 6 - i * GAP) < 0.01); assert.ok(out[4 + i * 3] < 50); }
   t.reset(); t.hang(1, 2, 3, 2, out); assert.equal(out.length, 9); assert.ok(out.every(Number.isFinite));
 });
-test('how near two lengths come', () => {
-  assert.ok(Math.abs(nearest(-1, 0, 0, 1, 0, 0, 0, 3, -1, 0, 3, 1).d2 - 9) < 1e-9);
-  assert.ok(Math.abs(nearest(0, 0, 0, 0, 0, 0, 3, 4, 0, 3, 4, 0).d2 - 25) < 1e-9);
+test('a line is cut at the first piece that something comes near enough to', () => {
+  const l = [0, 0, 0, 0, 0, 3, 0, 0, 6, 0, 0, 9], by = (...way: [number, number, number, number, number, number]) => struck(l, 3, 1, ...way);
+  assert.equal(by(-5, 0, 4, 5, 0, 4), 1); assert.equal(by(0, 0.9, 8, 0, 0.9, 1), 0); assert.equal(by(0, 0.9, 7, 0, 0.9, 7), 2, 'something that hangs still');
+  assert.equal(by(-5, 1.1, 4, 5, 1.1, 4), -1); assert.equal(by(-5, 0, 11, 5, 0, 11), -1);
+  assert.equal(struck(l, 9, 1, -5, 0, 7, 5, 0, 7), 2, 'one that has just grown'); assert.equal(struck([0, 0, 0], 4, 1, 0, 0, 0, 1, 0, 0), -1);
 });
 test('what comes loose drifts down and rests', () => {
   const l = { id: 1, kind: 0, x: 0, y: 60, z: 560, vx: 4, vz: 0, t: 0 };
@@ -76,11 +78,22 @@ test('a browser running ahead agrees with the server in the end', () => {
   const t = testMatch(hungOutToDry, 1, { robots: 0 });
   t.until(m => m.phase.is('play'));
   const me = new Ahead(); let n = 0;
-  const net = lagged(t, { 1: { view(v: any, own: any) { me.snap(own, v.phase === 'play'); }, tick() { n++; return me.tick({ x: n < 90 ? 0.5 : 0, y: n < 60 ? 0.25 : 0, boost: n > 30 && n < 70, fire: false, roll: n === 100 }, true); } } }, { delay: 0.08, jitter: 0.02 });
+  const net = lagged(t, { 1: { view(v: any, own: any) { me.snap(own, v.phase === 'play'); }, tick() { n++; return me.tick({ x: n < 90 ? 0.5 : 0, y: n < 60 ? 0.25 : 0, boost: n > 30 && n < 70, fire: false, roll: n === 100 }); } } }, { delay: 0.08, jitter: 0.02 });
   net.run(1);
   const real = t.m.seats.find(1)!.b, gap = () => Math.hypot(me.me!.x - real.x, me.me!.y - real.y, me.me!.z - real.z);
   assert.ok(gap() > 2, 'ahead of the server');
   net.run(3);
   // Just as far ahead as the delay, along the same way.
   assert.ok(gap() < P.CRUISE * 0.3); assert.ok(Math.abs(me.me!.yaw - real.yaw) < 0.002);
+});
+test('nothing on a line shakes as its plane turns', () => {
+  const b = P.newBody(0, 200, 0, 0), t = new Trail(), n = b.n = 20, seen: number[][] = [];
+  for (let i = 0; i < 240; i++) {
+    P.step(b, { ...P.IDLE, x: 1 }, DT); t.push(b.x, b.y, b.z);
+    const s = Math.sin(b.yaw), c = Math.cos(b.yaw), h = t.hang(b.x, b.y, b.z, n, []), now: number[] = [];
+    // As it is seen from the plane, where in a steady turn it all but hangs still.
+    for (let k = 1; k <= n; k++) { const x = h[k * 3] - b.x, z = h[k * 3 + 2] - b.z; now.push(x * c - z * s, x * s + z * c); }
+    seen.push(now);
+  }
+  for (let i = 200; i < 240; i++) for (let j = 0; j < n * 2; j++) assert.ok(Math.abs(seen[i][j] - 2 * seen[i - 1][j] + seen[i - 2][j]) < 0.03, `${Math.floor(j / 2)} shakes`);
 });

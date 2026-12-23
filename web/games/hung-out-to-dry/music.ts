@@ -1,90 +1,31 @@
-// Songs for flying to: breezy, in major keys, over a light shuffle. Written like the ones in shared/songs.ts.
-import { BAR, pitch, register, writtenStyle, type Key, type Note, type Voice } from '../../shared/music.ts';
-import { inKey } from '../../kit/audio/styles.ts';
-import type { Track } from '../../shared/songs.ts';
+// The music, on both sides. It is recorded (recordings.ts, and how in /music/hung-out-to-dry), so there are no notes, only the key and the chords for sounds to be in tune with.
+import { BAR, register, type Style } from '../../shared/music.ts';
+import { HURRY } from './rules.ts';
 
 declare module '../../shared/music.ts' { interface Modes { taxi: true; breeze: true; gale: true; homeward: true; becalmed: true } }
 
-const MAJOR = [0, 2, 4, 5, 7, 9, 11], LYDIAN = [0, 2, 4, 6, 7, 9, 11], MIXO = [0, 2, 4, 5, 7, 9, 10];
-const GLIDE = { bass: 'X.....x.X...x...', comp: '....X..x....X.x.', kick: 'X.......X.......', snare: '....x.......x..x', hat: 'X.x.X.x.X.x.X.xx' } as const;
-const SWOOP = { bass: 'X.x.X.x.X.x.X.x.', comp: '..X...X...X..X..', kick: 'X...x...X...x...', snare: '....X.......X...', hat: 'x.X.x.X.x.X.x.X.' } as const;
-const DRIFT = { bass: 'X.......X.......', comp: 'x..x..x..x..x.x.', kick: 'X...............', snare: '............x...', hat: 'x...x...x...x...' } as const;
-
-export const FLIGHTS: Track[] = [
-  { // a whistle over brushed drums
-    name: 'Fair Wind', bpm: 126, swing: 0.1, root: 48, scale: MAJOR, bassVoice: 'bass', compVoice: 'harm', bounce: true, order: [0, 1, 0, 2, 1, 3],
-    parts: [
-      { ...GLIDE, voice: 'bell', chords: [0, 0, 5, 5, 3, 3, 4, 4], lead: [
-        '4...2.4.7.......', '9...7.4.2.......', '5...4.5.7...9...', '7.......5.......',
-        '3...5.7.a...9...', '7...5...3.......', '4...6.8.b...9...', '8...6...4.......'] },
-      { ...SWOOP, voice: 'horn', chords: [3, 4, 2, 5, 3, 4, 0, 0], harmony: -2, lead: [
-        'a.......9...7...', '8...9...b.......', '9.......8...6...', '7.......9.......',
-        'a...9.7.a...c...', 'b...9.8.6.......', '7...4...9...7...', '7...............'] },
-      { ...DRIFT, voice: 'bell', chords: [5, 3, 0, 4, 5, 3, 4, 4], lead: [
-        '9...............', 'a.......7.......', '9.......7...4...', '8...............',
-        '9...........c...', 'a.......9...7...', '6...8...b.......', 'b...9...8...6...'] },
-      { ...SWOOP, voice: 'lead', fill: true, chords: [0, 4, 5, 3, 0, 4, 3, 4], lead: [
-        '7.4.7.9.b.9.7.4.', '8.6.4.6.8.b.8.6.', '9.7.5.7.9.c.9.7.', 'a.7.5.7.a.9.7.5.',
-        '7.4.7.9.b.9.b.e.', 'd.b.8.b.d.b.9.8.', 'a...9...7...5...', '6.8.b.d.b.8.6.4.'] },
-    ],
-  },
-  { // twanging, over the sea
-    name: 'Salt Line', bpm: 138, swing: 0.04, root: 45, scale: MIXO, bassVoice: 'bass', compVoice: 'stab', bounce: false, order: [0, 0, 1, 2, 1, 3],
-    parts: [
-      { ...SWOOP, voice: 'twang', chords: [0, 0, 6, 6, 3, 3, 0, 4], lead: [
-        '7..7..9.b...9...', '7..4..2.4.......', '6..6..8.a...8...', '6..8..a.8.......',
-        '5..5..7.a...9...', '7..5..3.5.......', '7..9..b.9..7..4.', '8...6...4.......'] },
-      { ...SWOOP, voice: 'twang', harmony: 2, chords: [3, 3, 0, 0, 6, 6, 4, 4], lead: [
-        'a...c...a.9.7...', 'a.......7.......', 'b...9...7.9.b...', '9.......7.......',
-        'd...c...a.8.6...', 'a.......8.......', 'b...9...8.6.4...', '8...............'] },
-      { ...DRIFT, voice: 'horn', chords: [5, 5, 3, 3, 0, 0, 4, 4], lead: [
-        '9...........7...', '5...............', 'a...........9...', '7...............',
-        '7...9...b.......', '9.......7.......', '8...6...8.......', 'b...............'] },
-      { ...GLIDE, voice: 'twang', fill: true, chords: [0, 6, 3, 0, 0, 6, 3, 4], lead: [
-        '7.9.7.4.7.9.b.9.', '6.8.6.4.6.8.a.8.', '5.7.a.7.5.7.a.c.', 'b.9.7.9.b.......',
-        '7.9.7.4.7.9.b.e.', 'd.a.8.a.d.a.8.6.', '7.a.c.a.7.5.7.a.', '8.b.d.b.8.6.4.6.'] },
-    ],
-  },
-  { // floating, with a raised fourth
-    name: 'Thermals', bpm: 118, swing: 0.12, root: 50, scale: LYDIAN, bassVoice: 'sub', compVoice: 'arp', bounce: false, order: [0, 1, 0, 2, 3, 1],
-    parts: [
-      { ...GLIDE, voice: 'horn', chords: [0, 1, 0, 1, 4, 5, 1, 1], lead: [
-        '4.......7...9...', '8.......6.......', '7...b...9...7...', 'a.......8.......',
-        'b.......8...6...', '9.......7.......', '8...a...c...a...', '8...............'] },
-      { ...SWOOP, voice: 'bell', harmony: -2, chords: [4, 4, 0, 0, 5, 5, 1, 1], lead: [
-        'b.8.6.8.b...d...', 'b.......8.......', 'b.9.7.9.b...e...', 'b.......9.......',
-        'c.9.7.9.c...e...', 'c.......9.......', 'a.8.5.8.a...c...', 'f...c...a...8...'] },
-      { ...DRIFT, voice: 'bell', chords: [5, 1, 4, 0, 5, 1, 4, 4], lead: [
-        '9.......7.......', 'a...........8...', 'b.......8.......', '9...7...4.......',
-        '9.......c.......', 'c...........a...', 'b...........d...', 'b...8...6...4...'] },
-      { ...SWOOP, voice: 'lead', fill: true, chords: [0, 1, 4, 5, 0, 1, 4, 1], lead: [
-        '7...4.7.9...b...', 'a...8.a.c...a...', 'b...8.b.d...b...', 'c...9.c.e...c...',
-        'b.9.7.9.b.e.b.9.', 'c.a.8.a.c.f.c.a.', 'd.b.8.b.d.b.8.6.', 'a.8.6.5.6.8.a.c.'] },
-    ],
-  },
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+/** A chord to a bar, as the degree of the scale whose triad is nearest it. `loop` is exactly as long as the files are, in seconds, and `turn` the chord that turns the last lap home, in its last bar but one. */
+const song = (name: string, root: number, turn: number, ...parts: string[]) => ({ name, root, turn, loop: 80, chords: [...parts.join('')].map(Number) });
+export const SONGS = [
+  // A waltz in G: the tune, the wide water, the tune with company, and weather.
+  song('westerly', 43, 5, '0021440000360210', '3300221435021544', '0021440000360210', '5665156656213544'),
+  // A back-yard swing band in F: a call over the fence, the roofs, the call in thirds, and on tiptoe.
+  song('shirt-tails', 41, 5, '0051025400360250', '3300140036025544', '0051025400360250', '5566555511055144'),
+  // A skipping dance in D: a tumble and a scoop, between the islands, the tumble with company, and open sea. Its E major is given as B minor, which has nothing that rubs.
+  song('windfall', 38, 1, '0504054405031240', '5432154654301344', '0504054405031240', '3425301434251544'),
 ];
-export const songOf = (seed: number) => FLIGHTS[seed % FLIGHTS.length];
-/** Three seconds of engines catching, and a step up the scale for each. */
-export const TAXI = 24;
-function taxi(s: Key, k: number): Note[] {
-  const out: Note[] = [], put = (v: Voice, n: number, d: number, g: number) => out.push({ v, n, d, g });
-  if (k >= TAXI) return out;
-  if (k === 0) put('riser', 40, TAXI, 0.45);
-  if (k % 8 === 0) { const d = [0, 2, 4][k / 8]; put('horn', pitch(s, 7 + d), 6, 0.7); put('harm', pitch(s, 9 + d), 6, 0.35); put('bass', pitch(s, d) - 12, 6, 0.7); put('kick', 36, 1, 0.9); }
-  if (k >= 16 || k % 4 === 0 || k >= 8 && k % 2 === 0) put('snare', 46 + k / 3, 1, 0.12 + k / 60);
-  return out;
-}
-function ending(s: Key, k: number, won: boolean): Note[] {
-  const out: Note[] = [], put = (v: Voice, n: number, d: number, g: number) => out.push({ v, n, d, g });
-  const tune = won ? [[0, 4], [2, 7], [4, 9], [6, 11], [10, 14]] : [[0, 9], [4, 7], [8, 4], [12, 5]], hit = tune.find(([t]) => t === k);
-  if (hit) { const last = hit === tune.at(-1), d = last ? BAR + 4 : 3; put('horn', pitch(s, hit[1] + 7), d, 0.75); put('harm', pitch(s, hit[1] + 5), d, 0.4); put('bass', pitch(s, last ? 0 : hit[1] % 7) - 12, d, 0.7); if (last) { put('crash', 60, 16, 0.7); for (const t of [0, 2, 4]) put('bell', pitch(s, t + 14), d, 0.4); } put('kick', 36, 1, 0.8); }
-  if (won && k < 10 && k % 2 === 0) put('snare', 50, 1, 0.3 + k / 30);
-  return out;
-}
-const breeze = writtenStyle('breeze', songOf), gale = writtenStyle('gale', songOf);
+export const songOf = (seed: number) => SONGS[seed % SONGS.length];
+/** Every bar of the loops, and of the last lap, which is quicker and a step up. It is as long as the last stretch of a match. */
+export const BEAT = 1.25, LAP = HURRY / 18, UP = 2;
+
+/** `bar` is how long a bar is. The clock counts it in BAR steps, however many beats it has. */
+const style = (bar: number, chords: (seed: number) => number[], up = 0): Style => ({
+  bpm: () => BAR * 15 / bar, key: seed => ({ root: songOf(seed).root, scale: MAJOR }), notes: () => [], up,
+  chord: (seed, step) => { const c = chords(seed); return c[Math.floor(step / BAR) % c.length]; },
+});
 register({
-  taxi: inKey(120, songOf, taxi), breeze,
-  // The last stretch: the same song, faster and a step up.
-  gale: { ...gale, bpm: seed => songOf(seed).bpm * 1.12, up: 2 },
-  homeward: inKey(132, songOf, (s, k) => ending(s, k, true)), becalmed: inKey(104, songOf, (s, k) => ending(s, k, false)),
+  // A chord a second while everyone lines up.
+  taxi: style(1, () => [0, 1, 4, 0]), breeze: style(BEAT, seed => songOf(seed).chords),
+  gale: style(LAP, seed => { const { chords, turn } = songOf(seed); return [4, 4, ...chords.slice(0, 14), turn, 4]; }, UP), homeward: style(1, () => [0], UP), becalmed: style(1, () => [0], UP),
 });

@@ -25,7 +25,7 @@ function gull() {
   return p.build();
 }
 /** Round what they wheel, how wide and how high. The first follow a fishing boat. */
-const FLOCKS: readonly (readonly [x: number, z: number, wide: number, high: number, n: number])[] = [[0, 0, 9, 9, 8], [80, 425, 16, 17, 6], [36, 330, 18, 12, 6], [-88, 372, 20, 20, 5], [100, -112, 20, 42, 7], [-40, 60, 26, 24, 6]];
+export const FLOCKS: readonly (readonly [x: number, z: number, wide: number, high: number, n: number])[] = [[0, 0, 9, 9, 8], [80, 425, 16, 17, 6], [36, 330, 18, 12, 6], [-88, 372, 20, 20, 5], [100, -112, 20, 42, 7], [-40, 60, 26, 24, 6]];
 type Gull = { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; bank: number; beat: number; flap: number; flock: number; turn: number; wide: number; high: number; pace: number; /** Where it sits, if it isn't up. */ perch: readonly [number, number, number] | null; /** Seconds until it dares sit down again. */ up: number };
 class Gulls {
   private all: Gull[] = []; private crowd: Crowd;
@@ -84,7 +84,7 @@ function sheep() {
   return p.build();
 }
 /** Where they graze: the middle, how far they stray, and how many. */
-const PASTURES: readonly (readonly [x: number, z: number, wide: number, n: number])[] = [[FIELDS[3].x, FIELDS[3].z, 11, 14], [100, 181, 7, 6], [-107, 391, 7, 5], [-140, 118, 6, 5]];
+export const PASTURES: readonly (readonly [x: number, z: number, wide: number, n: number])[] = [[FIELDS[3].x, FIELDS[3].z, 11, 14], [100, 181, 7, 6], [-107, 391, 7, 5], [-140, 118, 6, 5]];
 type Ewe = { x: number; z: number; yaw: number; tx: number; tz: number; wait: number; fear: number; step: number; size: number; at: number };
 class Sheep {
   private all: Ewe[] = []; private crowd: Crowd; private r = L.rng(23);

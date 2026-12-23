@@ -246,6 +246,10 @@ export const pulley = make(0.75, 0.16, t => { for (let i = 0, at = 0; i < 9; i++
 export const tock = make(0.16, 0.18, t => { t.ring(0, TUNED, 0.022, 1); t.ring(0, TUNED * 2.71, 0.008, 0.45); t.ring(0, TUNED * 5.1, 0.003, 0.3); t.hush(0, 0.004, 3000, 2000, 0.7, 0.5, u => 1 - u); });
 
 // ---- the place
+/** A little bell of folded iron. */
+const jingle = (t: Tape, at: number, f: number, vol: number) => { for (const [m, d, a] of [[1, 0.1, 1], [1.47, 0.08, 0.75], [2.55, 0.03, 0.3], [3.7, 0.015, 0.14]]) t.ring(at, f * m, d, vol * a); t.wood(at, 800, vol * 0.25); };
+/** How much there is of each harmonic of `f` in an open mouth: "eh". `small` makes it a smaller one. */
+const vowel = (f: number, small: number) => Array.from({ length: Math.min(24, Math.floor(6500 / f)) }, (_, i) => { const at = (i + 1) * f; let v = 0.05; for (const [F, w, a] of [[640, 170, 1], [1750, 260, 0.8], [2750, 380, 0.4]]) v += a / (1 + ((at - F * small) / w) ** 2); return v / (i + 1) ** 0.35; });
 /** Gulls, a long way off: a few cries, falling. */
 export const gulls = make(3.2, 0.16, t => {
   let at = 0.02;
@@ -255,11 +259,26 @@ export const gulls = make(3.2, 0.16, t => {
     at += len + t.some(0.1, 0.24); f *= t.some(0.95, 1.01);
   }
 });
-/** Cows on the hill, a few bells between them. */
-export const cowbells = make(3.4, 0.14, t => {
+/** Gulls that somebody has just flown through: all of them at once, and cross about it. */
+export const mobbed = make(1.9, 0.18, t => {
+  for (let i = 0; i < 9; i++) {
+    const at = 0.02 + i * 0.14 + t.some(0, 0.1), len = t.some(0.1, 0.2), f = t.some(1150, 1750);
+    t.cry(at, len, u => f * (0.86 + 0.3 * Math.sin(Math.min(1, u * 1.5) * Math.PI * 0.8)), t.some(0.45, 1) * (1 - i / 14), [1, 0.7, 0.4, 0.15], u => Math.min(1, u * 9) * (1 - u) ** 0.7);
+  }
+  // Wings.
+  t.flutter(0, 1.2, 15, 0.22, 1.5);
+});
+/** The bells some of the sheep wear, as they graze. */
+export const grazing = make(3.4, 0.14, t => {
   const each = [1, 1.19, 0.84].map(m => m * t.some(0.97, 1.03));
-  for (let i = 0; i < 10; i++) { const f = 560 * each[Math.floor(t.luck() * 3)], at = t.some(0, 2.8), v = t.some(0.25, 1); for (const [m, d, a] of [[1, 0.1, 1], [1.47, 0.08, 0.75], [2.55, 0.03, 0.3], [3.7, 0.015, 0.14]]) t.ring(at, f * m, d, v * a); t.wood(at, 800, v * 0.25); }
+  for (let i = 0; i < 10; i++) jingle(t, t.some(0, 2.8), 760 * each[Math.floor(t.luck() * 3)], t.some(0.25, 1));
+});
+/** The same sheep with a plane coming: they say so, a big one and then a small one, and run with their bells going. */
+export const bleat = make(2.1, 0.17, t => {
+  const baa = (at: number, len: number, f: number, vol: number) => { const shake = t.some(8.5, 10.5) * len * Math.PI, bend = t.some(0.05, 0.12); t.cry(at, len, u => f * (1 + bend * Math.sin(u * Math.PI) - 0.1 * u + 0.022 * Math.sin(u * shake * 2)), vol, vowel(f, f > 300 ? 1.25 : 1), u => Math.min(1, u * 12) * Math.min(1, (1 - u) * 5) * (0.62 + 0.38 * Math.cos(u * shake * 2))); };
+  baa(0.02, t.some(0.6, 0.75), t.some(205, 250), 1); baa(t.some(0.5, 0.75), t.some(0.42, 0.55), t.some(360, 430), 0.7);
+  for (let i = 0; i < 9; i++) jingle(t, 0.1 + i * 0.19 + t.some(0, 0.07), 760 * t.some(0.84, 1.19), t.some(0.2, 0.45) * (1 - i / 12));
 });
 /** All of them, by name. */
 export const LOOPS = { engine, air, flaps };
-export const ALL = { bar, harp, chime, reeds, bell, handbell, peg, caught, lost, snipped, parted, sprung, band, spun, none, clipped, shove, cough, over, rasp, splashed, wreck, cork, sheet, tire, stick, home, rim, whirl, catching, gust, popped, suds, pulley, tock, gulls, cowbells } satisfies Record<string, Make>;
+export const ALL = { bar, harp, chime, reeds, bell, handbell, peg, caught, lost, snipped, parted, sprung, band, spun, none, clipped, shove, cough, over, rasp, splashed, wreck, cork, sheet, tire, stick, home, rim, whirl, catching, gust, popped, suds, pulley, tock, gulls, mobbed, grazing, bleat } satisfies Record<string, Make>;

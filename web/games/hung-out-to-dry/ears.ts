@@ -2,7 +2,9 @@
 import * as S from './sounds.ts';
 import { loops, motor, parts, quiet, type Engine } from './engine.ts';
 import { FAR, carried, doppler, side } from './hearing.ts';
-import { ground, houses, spots } from './land.ts';
+import { FLOCKS, PASTURES } from './creatures.ts';
+import { streams } from './grounds.ts';
+import { CHURCH, ground, spots } from './land.ts';
 import { CALM, Tension, intensity, type Flyer } from './tension.ts';
 import { BOOSTING, SAFE, type View } from './rules.ts';
 import type { Drawn } from './drawn.ts';
@@ -15,12 +17,12 @@ type Cam = { x: number; y: number; z: number; yaw: number };
 const MOST = 3, EVERY = 0.05;
 
 type Voice = { id: number; m: ReturnType<typeof motor>; pan: StereoPannerNode; was: number; closing: number };
-type Place = { b: Bed; to: ReturnType<typeof parts>['to']; voices: Voice[]; wash: GainNode; surf: BiquadFilterNode; open: GainNode; stop: () => void };
+type Place = { b: Bed; to: ReturnType<typeof parts>['to']; voices: Voice[]; wash: GainNode; surf: BiquadFilterNode; open: GainNode; falls: GainNode; from: StereoPannerNode; stop: () => void };
 export class Ears {
   private p: Place | null = null; private signal: AbortSignal; private engine: Engine; private tension = new Tension();
   private wait = 0; private t = 0;
   /** Seconds until the next of each is due. */
-  private due = { gull: 6, cows: 9, toll: 14, suds: 0 };
+  private due = { gull: 6, scatter: 0, sheep: 9, bleat: 0, toll: 14, suds: 0 };
   /** Seconds since the match was over, and who has a bubble round them. */
   private over = 0; private safe = new Set<number>();
   /** The server's clock, which goes on after it has stopped saying what it is, so that what is heard stays in tune. */
@@ -35,9 +37,9 @@ export class Ears {
     if (!b) return;
     const { gain, pass, loop, to } = parts(b);
     const voices = Array.from({ length: MOST }, (_, i): Voice => { const m = motor(b, made, 0.4 + i * 0.7), pan = b.ctx.createStereoPanner(); m.out.connect(pan).connect(b.out); return { id: 0, m, pan, was: 0, closing: 0 }; });
-    const src = loop(made.air, 2), surf = pass('bandpass', 700, 0.5), wash = gain(), wide = pass('lowpass', 420, 0.5), open = gain();
-    src.connect(surf).connect(wash).connect(b.out); src.connect(wide).connect(open).connect(b.out);
-    this.p = { b, to, voices, wash, surf, open, stop: () => { src.stop(); for (const v of voices) v.m.src.stop(); } };
+    const src = loop(made.air, 2), surf = pass('bandpass', 700, 0.5), wash = gain(), wide = pass('lowpass', 420, 0.5), open = gain(), roar = pass('bandpass', 850, 0.35), falls = gain(), from = b.ctx.createStereoPanner();
+    src.connect(surf).connect(wash).connect(b.out); src.connect(wide).connect(open).connect(b.out); src.connect(roar).connect(falls).connect(from).connect(b.out);
+    this.p = { b, to, voices, wash, surf, open, falls, from, stop: () => { src.stop(); for (const v of voices) v.m.src.stop(); } };
   }
   /** Every frame. `own` is whose engine is already heard, or 0, and `watched` whose music it is. */
   frame(dt: number, cam: Cam, snap: View, all: ReadonlyMap<number, Drawn>, own: number, watched: number) {
@@ -87,19 +89,31 @@ export class Ears {
       to(v.m.out.gain, 0.24 * carried(d) * hush, had ? 0.07 : 0.15); to(v.pan.pan, clamp(side(cam, o.x, o.z, d) * 0.85, -0.85, 0.85), 0.05);
     }
   }
-  /** Air, the fjord when low over it, and now and then a gull, some cows or the village bell. Less of it the more there is going on. */
-  private place({ wash, surf, open, to }: Place, dt: number, cam: Cam, snap: View) {
-    const { t, due } = this, sea = ground(cam.x, cam.z) < 0.2, up = Math.max(0, cam.y), hush = quiet() ? 0.4 : 1, calm = 1 - 0.55 * this.tension.level;
+  /** Air, the fjord when low over it, and falls when near them. Now and then a gull, sheep or the church bell, from where they are, and gulls and sheep have something to say to whoever comes too close. Less of it the more there is going on. */
+  private place({ wash, surf, open, falls, from, to }: Place, dt: number, cam: Cam, snap: View) {
+    const { t, due } = this, over = ground(cam.x, cam.z), sea = over < 0.2, up = Math.max(0, cam.y), hush = quiet() ? 0.4 : 1, calm = 1 - 0.55 * this.tension.level;
     const low = sea ? clamp(1 - up / 42, 0, 1) ** 1.6 : 0, swell = 0.7 + 0.2 * Math.sin(t * 0.7) + 0.1 * Math.sin(t * 1.83 + 1);
     to(wash.gain, 0.14 * low * swell * hush, 0.4); to(surf.frequency, 520 + 900 * clamp(1 - up / 14, 0, 1), 0.3); to(open.gain, 0.022 * (0.8 + 0.2 * Math.sin(t * 0.31)) * hush, 0.5);
+    let loud = 0, at = 0;
+    for (const f of spray()) { const d = Math.hypot(f.x - cam.x, f.y - cam.y, f.z - cam.z), v = f.wide / (1 + (d / 42) ** 2); if (v > loud) { loud = v; at = side(cam, f.x, f.z, d); } }
+    to(falls.gain, Math.min(0.11, 0.17 * Math.max(0, loud - 0.05)) * hush, 0.2); to(from.pan, clamp(at * 0.7, -0.7, 0.7), 0.15);
     if (snap.phase === 'ready') return;
-    const say = (what: keyof typeof due, here: boolean, least: number, more: number, sound: () => void) => { if ((due[what] -= dt) > 0) return; due[what] = here ? least + more * Math.random() : 1.5; if (here) sound(); }, clock = this.clock - 0.2, any = Math.random() * 1.6 - 0.8;
-    say('gull', up < 90 && cam.z > -160 && Math.abs(cam.x) < 520, 13, 19, () => effect(S.gull(some(0.16, 0.34) * calm), clock, any));
-    say('cows', up < 130 && !sea && ground(cam.x, cam.z) > 14, 12, 16, () => effect(S.cows(some(0.12, 0.24) * calm), clock, any));
+    const clock = this.clock - 0.2, say = (what: keyof typeof due, here: boolean, least: number, more: number, sound: () => void) => { if ((due[what] -= dt) > 0) return; due[what] = here ? least + more * Math.random() : what === 'scatter' || what === 'bleat' ? 0 : 1.5; if (here) sound(); };
+    const [gx, gz, , high] = nearest(cam, FLOCKS, 1), g = Math.hypot(gx - cam.x, high - cam.y, gz - cam.z), [sx, sz, wide] = nearest(cam, PASTURES), s = Math.hypot(sx - cam.x, sz - cam.z);
+    say('scatter', g < 36, 14, 8, () => { due.gull = 12; effect(S.scatter(some(0.4, 0.5) * hush), clock, side(cam, gx, gz, g) * 0.6); });
+    say('bleat', s < wide + 34 && up < over + 40, 9, 7, () => { due.sheep = 9; effect(S.bleat(some(0.42, 0.55) * hush), clock, side(cam, sx, sz, s) * 0.6); });
+    say('gull', g < 240, 11, 17, () => effect(S.gull((0.12 + 0.24 * (1 - g / 240)) * calm), clock, side(cam, gx, gz, g) * 0.8));
+    say('sheep', s < 170 && up < 130, 9, 12, () => effect(S.sheep((0.1 + 0.2 * (1 - s / 170)) * calm), clock, side(cam, sx, sz, s) * 0.8));
     // The bubbles that are let go ahead of whoever won, for as long as anyone would listen to them.
-    if (this.over > 1) say('suds', this.over < 24, 1.1, 1.6, () => effect(S.bubbles(some(0.12, 0.28)), clock, any));
-    const home = houses()[0], far = Math.hypot(home.x - cam.x, home.z - cam.z);
-    say('toll', far < 420, 42, 34, () => effect(S.toll(clamp(0.42 - far / 1400, 0.1, 0.4) * calm), clock, side(cam, home.x, home.z, far)));
+    if (this.over > 1) say('suds', this.over < 24, 1.1, 1.6, () => effect(S.bubbles(some(0.12, 0.28)), clock, some(-0.8, 0.8)));
+    const far = Math.hypot(CHURCH.x - cam.x, CHURCH.z - cam.z);
+    say('toll', far < 460, 42, 34, () => effect(S.toll(clamp(0.42 - far / 1500, 0.1, 0.4) * calm), clock, side(cam, CHURCH.x, CHURCH.z, far)));
   }
 }
+type Spot = readonly [x: number, z: number, ...rest: number[]];
+/** The nearest of some places, from the `first` of them on: the first gulls follow a boat about. */
+function nearest<T extends Spot>(cam: Cam, all: readonly T[], first = 0) { let best = all[first], least = Infinity; for (let i = first; i < all.length; i++) { const d = Math.hypot(all[i][0] - cam.x, all[i][1] - cam.z); if (d < least) { least = d; best = all[i]; } } return best; }
+let steep: { x: number; y: number; z: number; wide: number }[] | null = null;
+/** Where the streams fall rather than run. */
+const spray = () => (steep ??= streams().flatMap(({ pts, wide }) => pts.slice(1).flatMap(([x, z], i) => { const y = Math.max(0, ground(x, z)); return ground(...pts[i]) - y > 2.5 ? [{ x, y, z, wide }] : []; })));
 const some = (a: number, b: number) => a + (b - a) * Math.random();

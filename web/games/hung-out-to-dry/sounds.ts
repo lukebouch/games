@@ -10,7 +10,7 @@ type Sound = (k: Kit) => void;
 const some = (a: number, b: number) => a + (b - a) * Math.random();
 
 /** How many different ones there are of each, played in turn, so that no two are quite alike. */
-const HOW_MANY: Order = { catching: 1, peg: 5, caught: 4, lost: 2, snipped: 3, parted: 3, sprung: 4, band: 1, spun: 3, none: 2, clipped: 3, shove: 2, cough: 2, over: 2, rasp: 3, splashed: 4, wreck: 3, cork: 1, sheet: 2, tire: 2, stick: 4, home: 2, rim: 1, whirl: 1, gust: 3, popped: 3, suds: 3, pulley: 2, tock: 1, bar: 1, harp: 2, chime: 1, reeds: 1, bell: 1, handbell: 1, gulls: 5, cowbells: 4 };
+const HOW_MANY: Order = { catching: 1, peg: 5, caught: 4, lost: 2, snipped: 3, parted: 3, sprung: 4, band: 1, spun: 3, none: 2, clipped: 3, shove: 2, cough: 2, over: 2, rasp: 3, splashed: 4, wreck: 3, cork: 1, sheet: 2, tire: 2, stick: 4, home: 2, rim: 1, whirl: 1, gust: 3, popped: 3, suds: 3, pulley: 2, tock: 1, bar: 1, harp: 2, chime: 1, reeds: 1, bell: 1, handbell: 1, gulls: 5, mobbed: 2, grazing: 4, bleat: 3 };
 /** Has them made, the one that is wanted first before the rest. Called as the island is being built, which takes longer. */
 export const rehearse = () => stock(HOW_MANY);
 
@@ -89,8 +89,12 @@ export const tick: Sound = k => note(k, k.out, 'tock', k.n(2) * 4, 0.42);
 
 // ---- the place. All of it is far off
 export const gull = (vol: number): Sound => k => play(k, away(k, vol), 'gulls', 0.8, 0, some(0.85, 1.12));
-export const cows = (vol: number): Sound => k => play(k, away(k, vol), 'cowbells', 0.8, 0, some(0.92, 1.08));
-/** The village's: two strokes or three, on the song's own keynote. */
+/** Gulls that somebody has flown through. */
+export const scatter = (vol: number): Sound => k => play(k, away(k, vol), 'mobbed', 0.8, 0, some(0.92, 1.08));
+/** Sheep grazing, by their bells, and with somebody coming low over them. */
+export const sheep = (vol: number): Sound => k => play(k, away(k, vol), 'grazing', 0.8, 0, some(0.92, 1.08));
+export const bleat = (vol: number): Sound => k => play(k, away(k, vol), 'bleat', 0.8, 0, some(0.9, 1.12));
+/** The church's: two strokes or three, on the song's own keynote. */
 export const toll = (vol: number): Sound => k => { const out = away(k, vol), n = Math.random() < 0.5 ? 2 : 3; for (let i = 0; i < n; i++) note(k, out, 'bell', k.n(0) * 4, 0.9 - i * 0.12, i * 1.7); };
 /** The lap of honor begins: the village rings for whoever won, and there are bubbles. */
 export const honor: Sound = k => { const out = away(k, 0.42); for (let i = 0; i < 5; i++) note(k, out, 'bell', k.n([0, 2, 1, 0, 0][i]) * 4, 0.8 - i * 0.07, 0.5 + i * 1.25); play(k, k.out, 'suds', 0.24); };

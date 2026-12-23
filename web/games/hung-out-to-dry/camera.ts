@@ -9,16 +9,32 @@ import { angle, clamp, lerp } from '../../kit/math.ts';
 
 /** Where the camera is from the plane, how quickly it follows, how much of the plane's lean and pitch it shares, and how far down it looks. */
 const BACK = 23, UP = 5.4, FOLLOW = 7, TILT = 0.07, NOD = 0.42, DOWN = 0.14, FOV = 57, FOV_BOOST = 8;
-/** Pushes the camera off the hoop's rim, so it never goes through it. */
-function clearOfHoop(c: { x: number; y: number; z: number }, h: L.Spot) {
-  const s = Math.sin(h.yaw), q = Math.cos(h.yaw), dx = c.x - h.x, dz = c.z - h.z, y = c.y - h.y, x = dx * q - dz * s, z = dx * s + dz * q, r = Math.hypot(x, y) || 1e-3, R = L.HOOP - 1.5, off = Math.hypot(r - R, z), room = 5.5;
-  if (off >= room) return;
-  // Toward the middle or outward, whichever it is nearer.
-  const k = r < R ? -1 : 1, to = Math.sqrt(Math.max(0, room * room - z * z)), n = R + k * to;
-  c.x = h.x + x / r * n * q + z * s; c.y = h.y + y / r * n; c.z = h.z - x / r * n * s + z * q;
-}
 type At = { x: number; y: number; z: number };
 const smooth = (t: number) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
+/** Keeps the camera off the hoop's rim. It looks along the way the plane goes for where they would touch, settles well before then which way round to go, and eases over, so it never jumps. */
+class Rim {
+  /** Where on the rim it is going round, as an angle, and which way it goes, if it is. */
+  private at = 0; private way: number[] | null = null; private push = 0;
+  off(c: At, d: Drawn, h: L.Spot, dt: number, cut: boolean) {
+    const R = L.HOOP - 1.5, room = 5.5, AHEAD = 30, cp = Math.cos(d.pitch), ux = -Math.sin(d.yaw) * cp, uy = Math.sin(d.pitch), uz = -Math.cos(d.yaw) * cp;
+    if (cut) { this.way = null; this.push = 0; }
+    if (!this.way && Math.hypot(h.x - c.x, h.y - c.y, h.z - c.z) > R + AHEAD + room) return;
+    // Where it goes by nearest to the rim, or to the bit of it that it is going round: how far off, and from which side.
+    let near = this.way ? Infinity : room, x = 0, y = 0, z = 0, soon = 0, on = this.at;
+    for (let i = -12; i < (this.way ? 13 : 36); i++) {
+      const a = this.way ? this.at + i * 0.05 : i / 48 * Math.PI * 2, o = Math.cos(a) * R, wx = h.x + o * Math.cos(h.yaw) - c.x, wy = h.y + Math.sin(a) * R - c.y, wz = h.z - o * Math.sin(h.yaw) - c.z, t = wx * ux + wy * uy + wz * uz;
+      if (!this.way && (t < 0 || t > AHEAD)) continue;
+      const ex = ux * t - wx, ey = uy * t - wy, ez = uz * t - wz, far = Math.hypot(ex, ey, ez);
+      if (far < near) { near = far; on = a; x = ex; y = ey; z = ez; soon = 1 - smooth(Math.abs(t) / AHEAD); }
+    }
+    if (!this.way) { if (near >= room) return; const l = near || 1; this.way = near > 0.01 ? [x / l, y / l, z / l] : [0, 1, 0]; }
+    this.at = on;
+    const w = this.way, want = Math.max(0, room - (x * w[0] + y * w[1] + z * w[2])) * soon;
+    this.push += (Math.min(want, room * 1.6) - this.push) * (1 - Math.exp(-dt * 14));
+    c.x += w[0] * this.push; c.y += w[1] * this.push; c.z += w[2] * this.push;
+    if (!soon && this.push < 0.05) { this.way = null; this.push = 0; }
+  }
+}
 /** Whether there is nothing but air between two places. */
 function open(a: At, b: At) { for (let i = 1; i < 10; i++) { const f = i / 10, x = lerp(a.x, b.x, f), y = lerp(a.y, b.y, f), z = lerp(a.z, b.z, f); if (y < L.surface(x, z) + 1.5 || L.blocked(x, y, z, 1)) return false; } return true; }
 /** What there is to look at this frame. `d` is who is watched, if they are up, `fast` whether they are boosting, and `shot` how someone looking on sees them. `fallen` is where your pilot is, `left` how long until the match starts, and `lap` how many are abreast in the lap of honor. */
@@ -31,7 +47,7 @@ export class Eye {
   /** Where to look from instead of where the camera would be: x, y, z, yaw, pitch and how wide. */
   from: number[] | null = null;
   private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private drift = 0;
-  private cam: PerspectiveCamera;
+  private cam: PerspectiveCamera; private rim = new Rim();
   constructor(cam: PerspectiveCamera) { this.cam = cam; }
   /** Somebody new, or somewhere new: go there at once. */
   cut() { this.at.seen = 0; }
@@ -71,10 +87,10 @@ export class Eye {
     let want = 1;
     const at = (f: number) => { c.x = d.x + (s * (cp * back + sp * UP) + q * right) * f; c.z = d.z + (q * (cp * back + sp * UP) - s * right) * f; c.y = d.y + (-sp * back + cp * UP) * f; };
     for (; want > 0.25; want -= 0.08) { at(want); if (c.y > L.surface(c.x, c.z) + 2 && !L.blocked(c.x, c.y, c.z, 1.2)) { const m = want * 0.6; if (d.y + (c.y - d.y) * 0.6 > L.surface(d.x + (c.x - d.x) * 0.6, d.z + (c.z - d.z) * 0.6) + 0.8 || m < 0.2) break; } }
-    c.room = cut || want < c.room ? want : Math.min(want, c.room + dt * 0.8);
+    c.room = cut ? want : want < c.room ? Math.max(want, c.room - Math.max(0.6, (c.room - want) * 14) * dt) : Math.min(want, c.room + dt * 0.8);
     at(c.room);
     c.y = Math.max(c.y, L.surface(c.x, c.z) + 1.6);
-    clearOfHoop(c, hoop);
+    this.rim.off(c, d, hoop, dt, cut);
     c.fov += (FOV + (fast && !still() ? FOV_BOOST : 0) - c.fov) * (1 - Math.exp(-dt * 5));
     this.put(c.pitch - DOWN, c.yaw, c.lean);
   }

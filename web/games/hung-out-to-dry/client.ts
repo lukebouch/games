@@ -5,12 +5,13 @@ import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import * as G from './rules.ts';
 import { Piece, Rope } from './ink.ts';
+import { LEARNING, RULE, flown } from './lesson.ts';
 import { tutorial } from './tutorial.ts';
 import { wire } from './wire.ts';
 import art from './art.svg';
 import type { Context, Screen } from '../../kit/game.ts';
 import { mount } from '../../kit/ui/mount.ts';
-import { Button, h } from '../../kit/ui/parts.ts';
+import { Button, Intro, h } from '../../kit/ui/parts.ts';
 
 type Flight = typeof import('./flight.ts');
 const flight = part('games/hung-out-to-dry/flight.ts', (): Promise<Flight> => import('./flight.ts'));
@@ -19,20 +20,22 @@ flight.prefetch(); // this game has been picked, so it will be wanted soon
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   // A piece is hung on the line for each part of it that is ready.
   const ROPE = 'M-20 20Q200 74 420 20', at = (x: number) => 20 + 108 * (x / 440) * (1 - x / 440);
-  const card = mount<{ words: string; hung: number; retry?: boolean }>(ctx.stage, ctx.signal, m => [
+  const card = mount<{ words: string; hung: number; rule: boolean; retry?: boolean }>(ctx.stage, ctx.signal, m => [
+    // Where it stays until the start (hud.ts), so that there is time to read it.
+    m.rule && Intro({ name: RULE.name, tip: ctx.spectating ? '' : RULE.tip }),
     h('svg', { viewBox: '0 0 400 84', 'aria-hidden': 'true' }, h(Rope, { d: ROPE }), Array.from({ length: m.hung }, (_, i) => h('g', { key: i, transform: `translate(${53 + i * 42} ${at(73 + i * 42).toFixed(1)})` }, h('g', { class: 'hd-hung' }, h(Piece, { kind: i, seed: 0 }), h('path', { class: 'hd-peg', d: 'M0-3V4' }))))),
     h('p', null, m.words), m.retry && h(Button, { cls: 'go', act: () => void start(), children: 'Try again' }),
   ], { cls: 'hd-load' });
   card.root.role = 'status';
   let screen: Screen<G.View, G.Own> | null = null, waiting: [G.View, G.Own][] = [], gone = false;
   ctx.signal.addEventListener('abort', () => { gone = true; waiting = []; });
-  const show = (words: string | null, part = 0) => card.show(words === null ? null : { words, hung: Math.floor(part * 8) });
+  const show = (words: string | null, part = 0) => card.show(words === null ? null : { words, hung: Math.floor(part * 8), rule: ctx.spectating || flown.get() < LEARNING });
   async function start() {
     show('Warming the engines…');
     let it: Flight;
     try { it = await flight(); } catch (e) {
       console.error(e);
-      if (!gone) card.show(e instanceof Outdated ? { words: 'The game didn’t load. Reload the page to try again.', hung: 0 } : { words: 'The game didn’t load. Check your connection.', hung: 0, retry: true });
+      if (!gone) card.show(e instanceof Outdated ? { words: 'The game didn’t load. Reload the page to try again.', hung: 0, rule: false } : { words: 'The game didn’t load. Check your connection.', hung: 0, rule: false, retry: true });
       return;
     }
     if (gone) return;
@@ -43,7 +46,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       waiting = []; screen = s;
     } catch (e) {
       console.error(e);
-      if (!gone) show('This game needs WebGL 2, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.');
+      if (!gone) card.show({ words: 'This game needs WebGL 2, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.', hung: 0, rule: false });
     }
   }
   void start();

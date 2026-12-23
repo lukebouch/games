@@ -84,7 +84,7 @@ export function tagging(into: HTMLElement, cam: PerspectiveCamera) {
       t.used = true;
       // Steps aside smoothly, and starts where it belongs.
       const k = fresh ? 1 : ease;
-      t.dx += (nx - sx - t.dx) * k; t.dy += (ny - sy - t.dy) * k; t.x = sx + t.dx; t.y = sy + t.dy;
+      t.dx += (nx - sx - t.dx) * k; t.dy += (ny - sy - t.dy) * k; t.x = clamp(sx + t.dx, left, right); t.y = sy + t.dy;
       const a = t.at; a.l = nx - half; a.r = nx + half; a.t = ny - t.h; a.b = ny; taken.push(a);
       t.root.style.transform = `translate(${t.x.toFixed(1)}px,${t.y.toFixed(1)}px) translate(-50%,-100%)`;
       if (!t.on) { t.on = true; t.root.classList.add('on'); }

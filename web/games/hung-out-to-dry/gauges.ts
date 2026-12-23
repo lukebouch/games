@@ -26,7 +26,8 @@ export function lineBox(into: HTMLElement, signal: AbortSignal) {
         // The nearest to the plane is drawn over the next, as it is out there.
         [...m.kinds.slice(0, room)].map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, hung(k, i)))).reverse(),
         [...m.lost.slice(0, room)].map((k, i) => i >= n && h('g', { key: `${m.turn} ${i}`, style: place(i, m.lost.length) }, h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, hung(k, i))))),
-      h('b', { key: `n${m.turn}`, class: `hd-cloth hd-count${m.turn ? m.lost ? ' less' : ' more' : ''}` }, n, n >= G.FULL && h('small', null, 'Full')),
+      // An empty line says so itself.
+      n > 0 && h('b', { key: `n${m.turn}`, class: `hd-cloth hd-count${m.turn ? m.lost ? ' less' : ' more' : ''}` }, n, n >= G.FULL && h('small', null, 'Full')),
     ];
   }, { cls: 'hd-line' });
   box.root.setAttribute('role', 'img');

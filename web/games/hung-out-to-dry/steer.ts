@@ -45,7 +45,7 @@ export function steering(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasEl
     way: stick({ touch: { label: 'Steer' } }),
     aim: aim({ pad: 'none' }),
     boost: button({ keys: ['ShiftLeft', 'ShiftRight'], pad: ['A', 'RT'], mouse: 2, touch: { label: 'Boost', text: 'Boost', in: 'hd-pads', cls: 'hd-pad hd-boost' } }),
-    fire: button({ keys: ['Space'], pad: ['X'], mouse: 0, touch: { label: 'Fire a clothespin', text: 'Pin', in: 'hd-pads', cls: 'hd-pad hd-fire' } }),
+    fire: button({ keys: ['Space'], pad: ['X'], mouse: 0, touch: { label: 'Fire a clothespin', text: 'Fire', in: 'hd-pads', cls: 'hd-pad hd-fire' } }),
     roll: button({ keys: ['KeyQ', 'KeyE'], pad: ['LB', 'RB', 'B'], touch: { label: 'Barrel roll', text: 'Roll', in: 'hd-pads', cls: 'hd-pad hd-roll' } }),
     invert: button({ keys: ['KeyI'], pad: ['menu'], run: () => (device() === 'keys' && !prefs.mouse ? pull() : invert()) }),
     mouse: button({ keys: ['KeyT'], run: mouse }),

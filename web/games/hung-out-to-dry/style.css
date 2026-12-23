@@ -47,11 +47,13 @@
 
 /* ---- the time, and how everyone stands ---- */
 .hd-board{position:absolute;right:0;top:0;& .hd-cloth{margin:.95em 1.3em 0 0;padding:.5em .8em .65em;min-width:var(--board,10.8em)}}
+/* With a long name in the match, where there is room for all of it. */
+@container hd (min-width:900px){[data-game=hung-out-to-dry]:not(.touch) .hd-board .long{min-width:13.6em}}
 .hd-clock{display:block;width:max-content;margin:0 auto .1em;padding:0 .18em;font-size:2.3em;font-weight:800;line-height:1.08;letter-spacing:-.03em;border-radius:.16em;&.hurry{background:var(--sun);animation:hd-beat .45s}}@keyframes hd-beat{from{scale:1.16}}
 .hd-rows{position:relative;height:calc(var(--n)*1.5em);& p{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:.4em;height:1.5em;padding:0 .35em;font-weight:700;translate:0 calc(var(--at)*100%);transition:translate .45s cubic-bezier(.3,1.2,.4,1)}
-  & span{flex:1;max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}& b{font-weight:800;animation:hd-beat .5s}& .me{background:var(--sun);border-radius:.3em}
+  & span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}& b{font-weight:800;animation:hd-beat .5s}& .me{background:var(--sun);border-radius:.3em}
   /* What you have just delivered, beside the score it goes to. */
-  & em{position:absolute;right:calc(100% + 1.4em);padding:0 .5em;font-style:normal;font-size:1.15em;font-weight:800;white-space:nowrap;background:var(--sun);border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em;animation:hd-gain .4s cubic-bezier(.2,1.5,.4,1)}}@keyframes hd-gain{from{translate:-2.5em 0;scale:.6}}
+  & em{position:absolute;right:calc(100% + 1.1em);padding:0 .5em;font-style:normal;font-size:1.5em;line-height:1.25;font-weight:800;white-space:nowrap;background:var(--sun);border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em;animation:hd-gain .4s cubic-bezier(.2,1.5,.4,1)}}@keyframes hd-gain{from{translate:-2.5em 0;scale:.6}}
 .hd-mark{flex:none;display:inline-block;width:.72em;height:.72em;border:var(--line) solid var(--ink);border-radius:50%;&.t0{border-radius:.1em}}
 
 /* ---- boost and pins ---- */
@@ -71,7 +73,7 @@
   &:is(.to-l,.to-r,.to-u,.to-d):after{content:"";position:absolute;width:.8em;height:1.2em;background:var(--arrow) center/contain no-repeat}&.to-l:after{left:-1em}&.to-r:after{right:-1em;rotate:180deg}&.to-u:after{left:50%;top:-1.2em;translate:-50% 0;rotate:90deg}&.to-d:after{left:50%;bottom:-1.2em;translate:-50% 0;rotate:-90deg}}
 /* Runs down: before the hoop moves, and until you are back. */
 .hd-ring{display:grid;place-items:center;flex:none;width:1.45em;height:1.45em;border-radius:50%;font-style:normal;font-size:.95em;font-weight:800;line-height:1;background:radial-gradient(closest-side,var(--sun) 70%,#0000 74%),conic-gradient(var(--ink) calc(var(--f,1)*1turn),#2b1a3038 0);&:empty{width:.95em;height:.95em}}
-.hunter{padding:.3em .45em;&:before{content:"";width:2em;height:1.1em;background:var(--paper);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 22'%3E%3Cpath d='M2 2H38V6H2zM4 13H36V17H4zM9 6h2v7H9zM29 6h2v7h-2zM16 9a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0z'/%3E%3C/svg%3E") center/contain no-repeat}&.close:before{animation:hd-near .3s infinite alternate}}@keyframes hd-near{to{scale:1.25}}
+.hunter.close:before{animation:hd-near .3s infinite alternate}@keyframes hd-near{to{scale:1.5}}
 .hd-word,.hd-back{position:absolute;left:50%;top:13%;translate:-50% 0;font-size:1.3em;font-weight:800;display:flex;align-items:center;gap:.4em}
 .hd-word.quiet{opacity:0!important}
 .hd-word{opacity:0;transition:opacity .2s;transform-origin:50% -1em;&.on{opacity:1;animation:hd-in .35s cubic-bezier(.2,1.6,.4,1)}&.good{background:var(--sun)}&.bad{background:var(--ink);color:var(--paper);border-color:var(--paper)}}@keyframes hd-in{from{rotate:-6deg;scale:.8}}
@@ -90,10 +92,11 @@
 /* The count, straight on the picture and inked round, over the plane. */
 [data-game=hung-out-to-dry] #banner,.hd-intro .kit-count{place-content:start center;justify-items:center;padding-top:25cqh;color:var(--paper);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:none;letter-spacing:-.03em}
 [data-game=hung-out-to-dry] #banner,.hd-intro .kit-count b{font:800 clamp(5rem,22cqmin,14rem)/1 var(--body)}
-.hd-intro{position:absolute;inset:0;pointer-events:none;
+.hd-intro{position:absolute;inset:0;pointer-events:none}
+:is(.hd-intro,.hd-load){
   & .kit-intro{inset:8cqh auto auto 50%;translate:-50% 0;width:max-content;max-width:calc(100cqw - 1.4em);padding:.35em .9em .45em;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:.45em .3em .5em .25em/.3em .5em .3em .45em;text-shadow:none;text-wrap:balance;& b{font:800 1.45em/1.2 var(--body);letter-spacing:-.015em}& :is(p,small){margin:0;font-size:1.05em;font-weight:700}}}
 .hd-load{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;background:linear-gradient(#4b62ab,#c98aa0 34%,#f0b28e 62%,#ffd9a0);color:var(--ink);font-weight:800;text-align:center;text-wrap:balance;
-  & svg{width:min(34em,100cqw)}& p{font-size:1.3em;font-weight:800;max-width:24em;padding:.9em 1em 0}& .go{margin-top:1em;border:2px solid var(--ink)}}
+  & svg{width:min(34em,100cqw)}&>p{font-size:1.3em;font-weight:800;max-width:24em;padding:.9em 1em 0}& .go{margin-top:1em;border:2px solid var(--ink)}}
 
 /* ---- the result, and what's next ---- */
 [data-game=hung-out-to-dry] #stagewrap{--wide:25em;--side:1.8em;--top:1.75em}
@@ -130,22 +133,22 @@
 .hd-fire{right:7.4em;bottom:.2em;&:before{background:repeating-conic-gradient(from -2.5deg,var(--ink) 0 5deg,#0000 5deg 90deg),conic-gradient(var(--sun) calc(var(--f,4)*.25turn),#2b1a3080 0)}}
 [data-game=hung-out-to-dry] .kit-stick .stick{border:var(--line) solid var(--ink);background:#fff3dc4d;& b{background:var(--paper);border:var(--line) solid var(--ink)}}
 /* Whoever plays by touch has it all on the buttons, and keeps the bar to one line. */
-.touch:not(.pad,[data-watching])[data-game=hung-out-to-dry]{--board:9.6em;& .hd-fuel{display:none}
+.touch:not(.pad,[data-watching])[data-game=hung-out-to-dry]{--board:11.2em;& .hd-fuel{display:none}
   & #bar{grid-template-columns:1fr;padding:.3rem .5rem}& :is(#title,#clock){display:none}& #tools{justify-self:end;flex-wrap:nowrap;gap:.3rem}& #tools button{min-height:2.2rem;padding:.15em .5em;font-size:.8rem;white-space:nowrap}}
 [data-game=hung-out-to-dry]{& .hd-line{left:env(safe-area-inset-left)}& .hd-board{right:env(safe-area-inset-right)}
   /* How far in from the sides tags keep. */
   & .hd-tags{padding-left:max(env(safe-area-inset-left),env(safe-area-inset-right))}}
 
 /* What it is about lies at the foot of a phone, clear of the count and your plane. */
-.touch:not(.pad) .hd-intro .kit-intro{inset:auto auto max(5cqh,env(safe-area-inset-bottom)) 50%}
+.touch:not(.pad) :is(.hd-intro,.hd-load) .kit-intro{inset:auto auto max(5cqh,env(safe-area-inset-bottom)) 50%}
 
 /* ---- narrow, as a phone held upright ---- */
 @container hd (max-width:620px){
   .hd-keys{display:none}
   .hd-word,.hd-back{top:10.2em}
   .hd-board .hd-over{display:none}
-  .hd-board .hd-cloth{margin-right:1em;min-width:9.6em}
-  .hd-intro .kit-intro{inset:auto auto max(5cqh,env(safe-area-inset-bottom)) 50%}
+  .hd-board .hd-cloth{margin-right:1em;min-width:10.8em}
+  :is(.hd-intro,.hd-load) .kit-intro{inset:auto auto max(5cqh,env(safe-area-inset-bottom)) 50%}
 }
 /* With less motion the camera stays near a crash, and the pilot comes down where this is otherwise. */
 @media(prefers-reduced-motion:reduce){.hd-back{top:auto;bottom:1em}@container hd (max-width:620px){.hd-back{bottom:16em}}}
@@ -170,11 +173,11 @@
     &:has(.hd-more[aria-pressed=false]) #bar{padding:0;right:calc(env(safe-area-inset-right) + 12.8em + 3.2rem);&:not(:has(#mic)){display:none}& #tools>:not(#mic){display:none}& #mic{min-height:2.75rem;min-width:2.75rem;justify-content:center;border:0}}}
   & .kit-stick{left:var(--l);bottom:var(--b);height:55%;& .stick{left:4rem;bottom:.2rem}&.held .stick{left:50%;bottom:50%}}
   & .hd-pads{right:var(--r);bottom:var(--b);width:12em;height:12em}& .hd-roll{bottom:6.9em}
-  & #stagewrap{--side:var(--r)}&:has(.hd-result:not([hidden])){& #bar{right:auto;left:var(--l)}& .hd-more{display:none}}
+  & #stagewrap{--side:var(--r)}&:has(.hd-result:not([hidden])){& #bar{right:auto;left:var(--l);max-width:calc(50vw - var(--l))}& #tools{flex-wrap:wrap;justify-self:start}& .hd-more{display:none}}
   &[data-phase=ended] #end{padding-bottom:.9em;& #endbtns{grid-template-columns:1fr 1fr;gap:.35em}& #endbtns button:not(.go){padding:.35em .1em;font-size:max(12px,.88em)}& .go{padding:.35em}& #endjournal{margin-top:.2em}}
 }}
 @media(max-height:500px) and (orientation:landscape){[data-game=hung-out-to-dry]{
-  & #stagewrap{--wide:min(25em,50cqw)}
+  & #stagewrap{--wide:min(28em,50cqw)}
   & .hd-result{&>.hd-cloth{padding-top:.8em}& h2{font-size:1.6em;margin-bottom:.1em}& .hd-sum{padding-bottom:.6em}& .kit-scores :is(td,th){padding-block:.01em}}
   /* Eight in two teams go side by side, each under their own, as they don't fit one under another. */
   & .hd-teams{margin-bottom:.3em;& :has(.t1){order:1}&+.hd-table{& thead,& td:not(.score){display:none}& tbody{display:grid;grid:auto-flow dense/1fr 1fr;column-gap:.6em}& tr{display:flex;align-items:baseline;grid-column:1;&:has(.t1){grid-column:2}}& tbody tr+tr{border:0}& tbody th{flex:1;width:0;max-width:none}}}

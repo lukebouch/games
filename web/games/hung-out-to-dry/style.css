@@ -154,6 +154,9 @@
   & #stagewrap{--wide:calc(100cqw - 1.4em);--side:.7em;--top:42cqh}& .hd-result{&>.hd-cloth{padding-top:.8em}& h2{margin-bottom:.2em}& .hd-sum{padding-bottom:.6em}& .kit-scores :is(td,th){padding-block:.03em}}& .hd-teams{margin-bottom:.2em;& b{font-size:1.35em}}
   &[data-phase=ended] #endbtns{grid-template-columns:1fr 1fr}&[data-phase=ended] #endbtns button:not(.go){padding-inline:.1em;font-size:max(12px,.88em)}}}
 
+/* On a phone, seven or eight fit whole without what else they did. */
+@media(max-width:620px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){.hd-table:has(tbody tr:nth-child(7)) :is(thead,td:not(.score,.place)){display:none}}
+
 /* ---- a phone held sideways ---- */
 /* The picture runs to the edges of the screen, the bar comes when it is asked for (.hd-more), and what is held stays clear of the notch. */
 @media(max-height:500px) and (orientation:landscape){.touch:not(.pad,[data-watching])[data-game=hung-out-to-dry]{

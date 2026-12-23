@@ -99,13 +99,13 @@ export function* build(): Generator<number, Built> {
   return (built = { land, trees: new Float32Array(trees), heights, shade, marks });
 }
 /** Sand by the water, then grass, rock where it is steep, and snow on high ledges. Then what is marked on it. */
-const GROUND = `float wide = texture2D(noise, vAt.xz * .0063).r - .48, q = wide * .75 + (texture2D(noise, vAt.zx * .021).r - .48) * .4, ny = normalize(vUp).y, fine = texture2D(noise, vAt.xz * .075).r - .48;
+const GROUND = `float wide = texture2D(noise, vAt.xz * .0063).r - .48, q = wide * .75 + (texture2D(noise, vAt.zx * .021).r - .48) * .4, ny = normalize(vUp).y, fine = texture2D(noise, vAt.xz * .075).r - .48, turned = smoothstep(.3, -.2, dot(normalize(vUp), toSun));
 vec3 k = mix(land[1], land[2], smoothstep(-.2, .2, q)); k *= 1. - .2 * smoothstep(.03, .07, texture2D(noise, vAt.xz * .043 + .3).r - .53) * smoothstep(.75, .9, ny);
 vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) * .011, vAt.y * .0035)).r); // Heather grows in the grass here and there. Rock is streaked the way it falls.
-float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48;
+float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48, chip = texture2D(noise, vec2((vAt.x - vAt.z * .7) * .034 + .2, vAt.y * .017 + vAt.z * .006)).r - .48;
 k = mix(k, vec3(.34, .19, .2), smoothstep(.04, .07, fine + wide * .7 - .125) * .4 * smoothstep(-.1, .3, dot(normalize(vUp), toSun)));
-rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen;
-float bare = smoothstep(.75, .69, ny + q * .15 + fine * .13); k = mix(k, rock, bare); k = mix(k, land[4], smoothstep(.42, .56, smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.44, .68, ny) + fine * .55 + streak * .4));
+rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen * (1. - turned);
+float bare = smoothstep(.75, .69, ny + q * .15 + fine * .13); k = mix(k, rock, bare); float lies = smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.44, .82, ny); k = mix(k, land[4], smoothstep(.42, .56, lies + (fine * .55 + streak * .9 + chip * .8) * smoothstep(0., .3, lies)));
 vec4 mark = texture2D(marks, vAt.xz / ${L.SIZE.toFixed(1)} + .5);
 if (mark.a > .5) {
   // Rows, whichever way this field runs.
@@ -120,16 +120,20 @@ for (int i = 0; i < 4; i++) { vec2 b = vAt.xz - gusts[i].xz; air += exp(-dot(b, 
 k *= 1. + air * (1. - bare);
 k = mix(k, vec3(.6, .4, .24), smoothstep(.76, .84, mark.r + fine * .16) * .8);
 k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));
-// Slopes that face away from the sun go to deep plum, rock most of all.
-float turned = smoothstep(.3, -.2, dot(normalize(vUp), toSun)); k *= mix(vec3(1.), mix(vec3(.86, .85, .92), vec3(.7, .64, .78), smoothstep(.76, .67, ny)), turned);
-diffuseColor.rgb = k * (1. + q * .35 + fine * .3);
+// Slopes that face away from the sun go to plum, rock most of all. They still face one half of the sky or the other, which is what gives them a shape there: planes of mauve and of deep plum, that meet along cracks. Haze brings the mauve out from afar, so near by it is lighter to begin with.
+float crag = texture2D(noise, vec2((vAt.x * .8 - vAt.z) * .017, vAt.y * .0042 + vAt.x * .002) + .6).r - .48;
+float bulk = texture2D(noise, vec2((vAt.x - vAt.z * .6) * .0062, vAt.y * .0026) + .3).r - .48;
+float face = dot(normalize(vUp), vec3(.5, .35, -.72)) * .3 + bulk * 1.5 + crag * 1.6 + (streak * .9 + chip * .8) * seen, lit = smoothstep(.24, .33, face), plane = smoothstep(-.07, .07, face) * .72 + lit * .28;
+k *= mix(vec3(1.), mix(mix(vec3(.86, .85, .92), vec3(.98, .94, .98), plane), mix(vec3(.74, .68, .77), vec3(1.3, 1.08, 1.02) * (1. + .32 * seen * lit), plane), smoothstep(.76, .67, ny)), turned);
+diffuseColor.rgb = k * (1. + (q * .35 + fine * .3) * (1. - .6 * turned));
 // Where the sun is, a plane is in its way.
 diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .4, .6), under(vAt, fine * .9) * (1. - turned) * smoothstep(.12, .88, texture2D(shade, vAt.xz / ${L.SIZE.toFixed(1)} + .5).r));
-// Water coming down, in long strands that fall faster the steeper it is, and part around the rock. From far off it is one soft ribbon, as strands would be scratches there.
+// Water coming down, in strands that run with it, faster the steeper it is, and part around the rock. From far off it is one soft ribbon, as strands would be scratches there.
 if (mark.g > .02) {
-  float close = smoothstep(420., 160., length(vViewPosition)), steep = smoothstep(.1, .6, 1. - ny), across = vAt.x + vAt.z, part = texture2D(noise, vec2(across * .052, vAt.y * mix(.05, .0045, steep) + time * .012)).r - .48, wet = mark.g + part * mix(.5, 1.5, steep) * mix(.25, 1., close) + (texture2D(noise, vAt.xz * .2 + vAt.y * .013).r - .48) * .35;
-  float run = texture2D(noise, vec2(across * .13, vAt.y * mix(.03, .009, steep) + time * mix(.06, .2, steep))).r;
-  diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .3 * smoothstep(.12, .3, wet)), mix(vec3(.2, .42, .62), vec3(1., .93, .84), smoothstep(.36, .5, run + (wet - .62) * .3)), smoothstep(.36, mix(.6, .44, close), wet) * mix(.7, 1., close));
+  float close = smoothstep(420., 160., length(vViewPosition)), steep = smoothstep(.1, .6, 1. - ny), across = vAt.x + vAt.z, wave = texture2D(noise, vec2(vAt.y * .016 + across * .006, across * .009)).r - .48, part = texture2D(noise, vec2(mark.g * .55 + across * .012, vAt.y * mix(.05, .007, steep) + time * .012)).r - .48;
+  float wet = mark.g + wave * mix(.5, .3, steep) + part * mix(.3, .8, steep) * mix(.25, 1., close) + (texture2D(noise, vAt.xz * .2 + vAt.y * .013).r - .48) * .2;
+  float run = texture2D(noise, vec2(mark.g * .9 + across * .02, vAt.y * mix(.03, .008, steep) + time * mix(.06, .2, steep))).r;
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .3 * smoothstep(.12, .3, wet) * (1. - turned)), mix(vec3(.3, .46, .62), vec3(1., .93, .84), smoothstep(.36, .5, run + (wet - .62) * .35)), smoothstep(.42, mix(.62, .5, close), wet) * mix(.7, 1., close));
 }`;
 
 /** Each skirt of branches: how wide, how tall, and how high its middle is. From far off there are only two, with three corners each. */

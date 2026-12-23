@@ -40,7 +40,7 @@ const foot = (k: Kit, s: string) => k.tag(s, 80, 84, { size: 3.8 });
 const spill = (a: Actor, i: number, t: number, id = 0): G.Loose[] => a.kinds.splice(i).map((kind, j) => ({ id: id + j + 1, kind, x: a.hang[3 + (i + j) * 3], y: a.hang[4 + (i + j) * 3], z: a.hang[5 + (i + j) * 3], vx: (j % 3 - 1) * 3, vz: (j % 2) * 3, t: t * SLOW }));
 /** Where a wing first meets a line, as in a match. */
 function meets(a: P.Body, o: Actor) {
-  const h = P.SPAN / 2, [x, y, z] = P.right(a.yaw, a.pitch, P.lean(a)).map(n => n * h);
+  const l = P.lean(a), h = P.SPAN / 2, x = Math.cos(a.yaw) * Math.cos(l) * h, y = Math.sin(l) * h, z = -Math.sin(a.yaw) * Math.cos(l) * h;
   for (let i = 0; i < o.kinds.length; i++) { const j = i * 3, q = o.hang; if (nearest(a.x - x, a.y - y, a.z - z, a.x + x, a.y + y, a.z + z, q[j], q[j + 1], q[j + 2], q[j + 3], q[j + 4], q[j + 5]).d2 < G.CUT * G.CUT) return i; }
   return -1;
 }
@@ -109,7 +109,7 @@ const moving: Picture = { view: VIEW, loop: 4, still: 1, draw(k, t) {
 } };
 const rolling = film(2.8, () => {
   const you = actor(4, 59, 403, -1.1, 1, 5);
-  return t => { fly(you, t > 0.7 && t < 0.75 ? { roll: true, x: 0.4 } : {}); return still(you); };
+  return t => { fly(you, { roll: t > 0.7 && t < 0.75, x: 0.4 }); return still(you); };
 });
 const roll: Picture = { view: VIEW, loop: 2.8, still: 1.15, draw(k, t) {
   const s = close(k), you = rolling(t);
@@ -148,13 +148,13 @@ export const tutorial = (s: G.Settings): Tutorial => {
   return {
     goal: `You have ${plural(s.minutes, 'minute')}. Collect laundry on your clothesline and fly it through the hoop. ${teams ? 'The team' : 'The player'} who delivers the most wins.`,
     controls: [
-      ['Steer', '[A] and [D] or left and right roll the plane. [W] pulls the nose up and [S] pushes it down, whichever way up you are. Roll over and pull to turn. Hold [W] to loop. Let go and the plane levels out.'],
+      ['Steer', '[W] [A] [S] [D] or the arrow keys. [W] goes up and [S] goes down.'],
       ['Boost', 'Hold [Shift].'],
       ['Fire a clothespin', '[Space]'],
       ['Barrel roll', '[Q] or [E].'],
       ['Options', '[I] swaps up and down, and so does the ⚙︎ menu. [T] turns mouse steering on and off. With it on, click the game and it holds the mouse. Move the crosshair to steer, click to fire and right-click to boost. [Esc] lets the mouse go.'],
-      ['Controller', 'The left stick steers: left and right roll, up pulls the nose up and down pushes it down. Roll over and pull to turn. A or RT boosts. X fires. LB, RB or B rolls. The Menu button swaps up and down.'],
-      ['Touch', 'Drag on the left to steer: sideways rolls, up pulls the nose up and down pushes it down. The buttons on the right are Boost, Pin and Roll.'],
+      ['Controller', 'The left stick steers. Push up to climb and pull down to dive. A or RT boosts. X fires. LB, RB or B rolls. The Menu button swaps up and down.'],
+      ['Touch', 'Drag on the left to steer. Drag up to climb and down to dive. The buttons on the right are Boost, Pin and Roll.'],
     ],
     chapters: [
       { title: 'Laundry', steps: [

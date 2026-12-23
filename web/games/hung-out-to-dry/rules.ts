@@ -45,7 +45,7 @@ export const PINS = 4, REPIN = 3.5, PIN_REST = 0.4, PIN_SPEED = 150, PIN_LIFE = 
 // ---- messages ----
 export type Phase = 'ready' | 'play' | 'over';
 export type Vec = [x: number, y: number, z: number];
-/** `p` is x, y, z, yaw, pitch, bank, and how much of a roll is left. `f` is a set of flags below. `kinds` is their line, front first, a digit each. */
+/** `p` is x, y, z, yaw, pitch, w, and how much of a roll is left. `f` is a set of flags below. `kinds` is their line, front first, a digit each. */
 export type Plane = { id: number; color: number; team: number; score: number; kinds: string; f: number; life: number; p: [...Vec, number, number, number, number] };
 export const IS_OUT = 1, SAFE = 2, BOOSTING = 4, LEFT = 8;
 /** Something falling. Where it is at a time is in line.ts. `t` is when it came loose. */

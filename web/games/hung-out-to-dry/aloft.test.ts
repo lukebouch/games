@@ -6,7 +6,7 @@ import * as P from './physics.ts';
 import { Aloft } from './aloft.ts';
 import { Controls } from './controls.ts';
 import { ground, HOOP, PEGS, spots, strung } from './land.ts';
-import { Trail } from './line.ts';
+import { falling, Trail } from './line.ts';
 import { hungOutToDry } from './match.ts';
 import { Track, place } from './track.ts';
 import { lagged, type Lag } from '../../kit/testing/lag.ts';
@@ -128,6 +128,22 @@ test('when the server loses time, others are back where they were a few seconds 
       const d = sky.all.get(2)!; if (i > 330) j.add('plane', d.x, d.z); if (i > 60 * 11) off = Math.max(off, Math.min(...way.map(([x, z]) => Math.hypot(x - d.x, z - d.z))));
     }
     assert.ok(off < 0.5, `${off} m from anywhere they were, having lost ${lost} s`); assert.ok(j.worst < 0.35, `${j.worst} m, having lost ${lost} s`);
+  }
+});
+test('what falls is caught as you reach it, once, unless somebody else had it first', () => {
+  for (const denied of [false, true]) {
+    let begun = false, near = 0, got = 0;
+    const { told, sky, t } = fly(POOR, 6, () => ({}), (sky, now) => {
+      const { m } = t0, { b, kinds } = m.seats.find(1)!, d = sky.all.get(1)!, l = sky.loose.find(l => l.id === 900);
+      if (!begun) { begun = true; m.loose.push({ id: 900, kind: 3, x: b.x, y: b.y + 9, z: b.z - 90, vx: 0, vz: 0, t: m.time, by: 2, rest: 0 }); (m as unknown as { changed: boolean }).changed = true; }
+      if (!near && l) { const a = sky.fall(l); if (Math.hypot(a.x - d.x, a.y - d.y, a.z - d.z) < G.CATCH - 1.5) near = now; }
+      if (!got && sky.shown!.players[0].kinds) { got = now; assert.ok(!sky.loose.some(l => l.id === 900), 'and falls no more'); }
+      const i = m.loose.findIndex(l => l.id === 900), a = i < 0 ? null : falling(m.loose[i], m.time);
+      if (denied && a && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < G.CATCH + 1.5) { m.loose.splice(i, 1); (m as unknown as { changed: boolean }).changed = true; }
+      assert.ok(kinds.length < 2);
+    }, 2, t => { t0 = t; });
+    assert.equal(told.filter(([e]) => e === 'catch').length, 1); assert.ok(got && (!near || got <= near + 0.02), `${got - near} s late`);
+    assert.equal(t.m.seats.find(1)!.kinds.join(''), denied ? '' : '3'); assert.equal(sky.shown!.players[0].kinds, denied ? '' : '3');
   }
 });
 test('laundry is delivered as you reach the hoop, once, and only if the server says so in the end', () => {

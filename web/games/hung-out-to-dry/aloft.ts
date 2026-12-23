@@ -11,6 +11,8 @@ import { clamp } from '../../kit/math.ts';
 
 /** With no frame drawn for this long, nobody is looking. */
 const ASLEEP = 0.3;
+/** What falls has to be this much nearer than the server asks, as it isn't known to the tick when it has us there. */
+const NEARER = 0.4;
 /** How long what falls takes to get from where it was seen to hang to where it is. */
 const JOIN = 0.6;
 /** When the server has used this many more of our controls and says nothing of what we took or delivered, it saw it otherwise. */
@@ -18,6 +20,8 @@ const DENIED = 12;
 /** The hoop and the match have to be there this much longer than we need for a delivery to be shown before the server says so. */
 const SURE = 0.1;
 
+/** Something we have that the server hasn't said so of yet: which place on a washing line it hung in or which falling piece it was, or -1, and with which of our controls. */
+type Took = { peg: number; loose: number; kind: number; seq: number };
 type Fall = Extract<G.Event, { e: 'cut' | 'crash' }>;
 /** Something that befell others, kept until they are drawn where it did: whose line it was, how that was before, and what fell off it. */
 type Later = { at: number; e: Fall; id: number; kinds: string; fell: number[] };
@@ -38,13 +42,14 @@ export class Aloft {
   private spot = place();
   private view_: G.View | null = null; private fallen: G.Loose[] = [];
   private later: Later[] = [];
-  /** What we have taken off washing lines and the server hasn't said so yet, by its number there: with which of our controls. */
-  private took = new Map<number, number>(); private pegs = L.pegs();
+  private took: Took[] = []; private pegs = L.pegs();
+  /** What fell off our own line, which isn't ours again at once. */
+  private lost = new Set<number>();
   /** How much we have delivered that the server hasn't said yet, and with which of our controls. `acked` is the last of those it has used. */
   private gave: { n: number; seq: number } | null = null; private acked = 0;
   /** Where each falling piece was seen to hang, from where it was, and when it was let go. */
   private from = new Map<number, { x: number; y: number; z: number; t: number }>();
-  private down = { x: 0, y: 0, z: 0, down: false, age: 0 };
+  private down = { x: 0, y: 0, z: 0, down: false, age: 0 }; private spare = { x: 0, y: 0, z: 0, down: false };
   /** When a frame was last drawn, everyone last moved, and a view last came, that by the server's clock. */
   private framed = -Infinity; private flown = -Infinity; private heard = -Infinity;
   private me: number | null;
@@ -62,17 +67,24 @@ export class Aloft {
 
   /** One tick of our own controls. Gives back what to send. What we fly by is ours at once, as the server nearly always says too. */
   tick(k: P.Control) {
-    const sent = this.ahead.tick(k), { pegs, me: id, ahead: { me, crashed } } = this;
-    if (me && !crashed) for (let i = 0; i < pegs.length; i++) {
-      const g = pegs[i], x = g.x - me.x, y = g.y - me.y, z = g.z - me.z;
-      if (x * x + y * y + z * z >= G.REACH ** 2) continue;
-      const was = this.shown!, p = was.players.find(p => p.id === id);
-      if (!p || p.kinds.length >= G.FULL || !G.hung(was.pegs, i)) continue;
-      this.took.set(i, sent.seq); this.show();
-      this.tell.happened({ e: 'take', id: p.id, p: [g.x, g.y, g.z] }, was);
-    }
-    if (me && !crashed) this.bring(me, sent.seq);
+    const sent = this.ahead.tick(k), { me, crashed } = this.ahead;
+    if (me && !crashed) { this.reach(me, sent.seq); this.bring(me, sent.seq); }
     return sent;
+  }
+  /** Takes and catches whatever is within reach, in the order the server will. */
+  private reach(me: P.Body, seq: number) {
+    const { pegs, loose, view_: v } = this, then = v!.time + (seq - this.acked) * TICK, a = this.spare, far = (g: { x: number; y: number; z: number }) => Math.hypot(g.x - me.x, g.y - me.y, g.z - me.z);
+    const got = (q: Took, e: 'take' | 'catch', { x, y, z }: { x: number; y: number; z: number }) => {
+      const was = this.shown!;
+      if ((was.players.find(p => p.id === this.me)?.kinds.length ?? G.FULL) >= G.FULL) return;
+      this.took.push(q); this.show(); this.tell.happened({ e, id: this.me!, p: [x, y, z] }, was);
+    };
+    for (let i = 0; i < pegs.length; i++) if (far(pegs[i]) < G.REACH && G.hung(this.shown!.pegs, i)) got({ peg: i, loose: -1, kind: pegs[i].kind, seq }, 'take', pegs[i]);
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const l = loose[i];
+      // Said to be where it was in the last view, which is how its color is known.
+      if (far(falling(l, then, a)) < G.CATCH - NEARER && !(this.lost.has(l.id) && then - l.t < G.VICTIM + TICK)) got({ peg: -1, loose: l.id, kind: l.kind, seq }, 'catch', falling(l, v!.time, a));
+    }
   }
   /** What is on our line is delivered as we reach the hoop, if it will still be there when the server has us there. */
   private bring(me: P.Body, seq: number) {
@@ -101,15 +113,19 @@ export class Aloft {
     if (v.loose) this.fallen = v.loose;
     for (const e of v.events) {
       // What we took and delivered has been shown already.
-      if (e.e === 'take' && e.id === this.me && this.took.delete(this.pegs.findIndex(g => Math.hypot(g.x - e.p[0], g.y - e.p[1], g.z - e.p[2]) < 0.2))) continue;
+      if ((e.e === 'take' || e.e === 'catch') && e.id === this.me) {
+        const { pegs, took } = this, i = took.findIndex(q => (e.e === 'catch' ? q.loose >= 0 && !this.fallen.some(l => l.id === q.loose) : q.peg >= 0 && Math.hypot(pegs[q.peg].x - e.p[0], pegs[q.peg].y - e.p[1], pegs[q.peg].z - e.p[2]) < 0.2));
+        if (i >= 0) { took.splice(i, 1); continue; }
+      }
       if (e.e === 'bank' && e.id === this.me && this.gave) { this.gave = null; continue; }
       if (e.e !== 'cut' && e.e !== 'crash') { told.push({ e }); continue; }
       const id = e.e === 'cut' ? e.on : e.id, fall = { at: time, e, id, kinds: was?.players.find(p => p.id === id)?.kinds ?? '', fell: fresh.splice(0, e.n).map(l => l.id) };
+      if (id === this.me) for (const f of fall.fell) this.lost.add(f);
       // What we did ourselves is seen at once, and so is everything if nobody is looking.
       if (asleep || id === this.me || e.e === 'cut' && e.by === this.me) told.push({ e, fall }); else this.later.push(fall);
     }
     const denied = (seq: number) => v.phase !== 'play' || !own.me || own.ack >= seq + DENIED;
-    for (const [i, seq] of this.took) if (denied(seq)) this.took.delete(i);
+    this.took = this.took.filter(q => !denied(q.seq));
     if (this.gave && denied(this.gave.seq)) this.gave = null;
     this.acked = own.ack;
     this.show();
@@ -135,12 +151,12 @@ export class Aloft {
   }
   private show() {
     const { later, took, gave, view_: v } = this;
-    if (!later.length && !took.size && !gave) { this.shown = v; this.loose = this.fallen; return; }
-    const mine = [...took.keys()].map(i => this.pegs[i].kind).join('');
+    if (!later.length && !took.length && !gave) { this.shown = v; this.loose = this.fallen; return; }
+    const mine = took.map(q => q.kind).join('');
     this.shown = { ...v!, players: v!.players.map(p => { const l = later.find(l => l.id === p.id); return l ? { ...p, kinds: l.kinds } : p.id === this.me ? { ...p, kinds: (p.kinds + mine).slice(gave?.n), score: p.score + (gave?.n ?? 0) } : p; }) };
     if (gave && v!.teams.length) { const { team } = v!.players.find(p => p.id === this.me)!; this.shown.teams = v!.teams.map((n, i) => (i === team ? n + gave.n : n)); }
-    if (took.size) this.shown.pegs = G.packed(this.pegs.map((_, i) => G.hung(v!.pegs, i) && !took.has(i)));
-    this.loose = this.fallen.filter(l => !later.some(n => n.fell.includes(l.id)));
+    if (took.length) this.shown.pegs = G.packed(this.pegs.map((_, i) => G.hung(v!.pegs, i) && !took.some(q => q.peg === i)));
+    this.loose = this.fallen.filter(l => !later.some(n => n.fell.includes(l.id)) && !took.some(q => q.loose === l.id));
   }
   /** Falls from where it is seen to hang, not from where the server had it. */
   private drop({ id, fell }: Later) {
@@ -152,6 +168,7 @@ export class Aloft {
       if (Math.hypot(x, y, z) < 40) this.from.set(f, { x, y, z, t: now });
     });
     for (const f of this.from.keys()) if (!this.fallen.some(l => l.id === f)) this.from.delete(f);
+    for (const f of this.lost) if (!this.fallen.some(l => l.id === f)) this.lost.delete(f);
   }
   /** Where a falling piece is to be drawn, and for how long it has been seen to fall. The same one every time, written over. */
   fall(l: G.Loose) {
@@ -198,5 +215,5 @@ export class Aloft {
     }
   }
   /** Back on a new connection to the same match. */
-  rejoined() { this.ahead.restart(); this.took.clear(); this.gave = null; this.acked = 0; }
+  rejoined() { this.ahead.restart(); this.took = []; this.gave = null; this.acked = 0; }
 }

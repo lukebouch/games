@@ -23,15 +23,15 @@ export class Ears {
   private due = { gull: 6, cows: 9, toll: 14 };
   private me: Flyer = { x: 0, y: 0, z: 0, yaw: 0, n: 0 }; private others: Flyer[] = []; private near: { id: number; d: number }[] = [];
   constructor(signal: AbortSignal, engine: Engine) {
-    this.signal = signal; this.engine = engine; S.rehearse(signal);
+    this.signal = signal; this.engine = engine; S.rehearse();
     signal.addEventListener('abort', () => { this.p?.stop(); setIntensity(0); });
   }
   private start() {
-    const b = bed(this.signal);
+    const made = loops(), b = made && bed(this.signal);
     if (!b) return;
     const { gain, pass, loop, to } = parts(b);
-    const voices = Array.from({ length: MOST }, (_, i): Voice => { const m = motor(b, 0.4 + i * 0.7), pan = b.ctx.createStereoPanner(); m.out.connect(pan).connect(b.out); return { id: 0, m, pan, was: 0, closing: 0 }; });
-    const src = loop(loops().air, 2), surf = pass('bandpass', 700, 0.5), wash = gain(), wide = pass('lowpass', 420, 0.5), open = gain();
+    const voices = Array.from({ length: MOST }, (_, i): Voice => { const m = motor(b, made, 0.4 + i * 0.7), pan = b.ctx.createStereoPanner(); m.out.connect(pan).connect(b.out); return { id: 0, m, pan, was: 0, closing: 0 }; });
+    const src = loop(made.air, 2), surf = pass('bandpass', 700, 0.5), wash = gain(), wide = pass('lowpass', 420, 0.5), open = gain();
     src.connect(surf).connect(wash).connect(b.out); src.connect(wide).connect(open).connect(b.out);
     this.p = { b, to, voices, wash, surf, open, stop: () => { src.stop(); for (const v of voices) v.m.src.stop(); } };
   }

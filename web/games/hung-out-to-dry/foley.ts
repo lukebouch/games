@@ -243,5 +243,6 @@ export const cowbells = make(3.4, 0.14, t => {
   const each = [1, 1.19, 0.84].map(m => m * t.some(0.97, 1.03));
   for (let i = 0; i < 10; i++) { const f = 560 * each[Math.floor(t.luck() * 3)], at = t.some(0, 2.8), v = t.some(0.25, 1); for (const [m, d, a] of [[1, 0.1, 1], [1.47, 0.08, 0.75], [2.55, 0.03, 0.3], [3.7, 0.015, 0.14]]) t.ring(at, f * m, d, v * a); t.wood(at, 800, v * 0.25); }
 });
-/** All of them, for a test to go through. */
-export const ALL: Record<string, Make> = { bar, harp, chime, reeds, bell, handbell, peg, caught, lost, snipped, parted, sprung, spun, none, clipped, shove, cough, over, rasp, splashed, wreck, home, gust, popped, suds, pulley, tock, gulls, cowbells };
+/** All of them, by name. */
+export const LOOPS = { engine, air, flaps };
+export const ALL = { bar, harp, chime, reeds, bell, handbell, peg, caught, lost, snipped, parted, sprung, spun, none, clipped, shove, cough, over, rasp, splashed, wreck, home, gust, popped, suds, pulley, tock, gulls, cowbells } satisfies Record<string, Make>;

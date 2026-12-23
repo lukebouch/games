@@ -1,12 +1,12 @@
 // What goes on as long as you fly: the engine, the wind past it, and your line flapping behind.
-import { FIRING, RATE, air, engine, flaps } from './foley.ts';
+import { FIRING } from './foley.ts';
+import { one } from './shelf.ts';
 import { bed, type Bed } from '../../shared/client/audio.ts';
 import { clamp } from '../../kit/math.ts';
 
-const buffer = (chans: Float32Array[]) => { const b = new AudioBuffer({ length: chans[0].length, numberOfChannels: chans.length, sampleRate: RATE }); chans.forEach((d, i) => b.copyToChannel(d as Float32Array<ArrayBuffer>, i)); return b; };
-let made: { engine: AudioBuffer; air: AudioBuffer; flaps: AudioBuffer } | null = null;
-/** What loops, made once. The engine is easy on one side and working hard on the other. */
-export const loops = () => (made ??= { engine: buffer(engine()), air: buffer(air()), flaps: buffer([flaps()]) });
+/** What loops, once it is made. The engine is easy on one side and working hard on the other. */
+export const loops = () => { const engine = one('engine'), air = one('air'), flaps = one('flaps'); return engine && air && flaps && { engine, air, flaps }; };
+type Loops = NonNullable<ReturnType<typeof loops>>;
 
 let hushed = 0;
 /** What goes on makes way, for this many seconds, for something that matters more. */
@@ -23,8 +23,8 @@ export function parts({ ctx }: Bed) {
   };
 }
 /** One engine: how fast it goes round, how hard it works, how clearly it is heard. */
-export function motor(b: Bed, at: number) {
-  const { gain, pass, loop, to } = parts(b), src = loop(loops().engine, at), split = b.ctx.createChannelSplitter(2), easy = gain(1), hard = gain(), low = pass('lowpass', 900, 0.5), out = gain();
+export function motor(b: Bed, { engine }: Loops, at: number) {
+  const { gain, pass, loop, to } = parts(b), src = loop(engine, at), split = b.ctx.createChannelSplitter(2), easy = gain(1), hard = gain(), low = pass('lowpass', 900, 0.5), out = gain();
   src.connect(split); split.connect(easy, 0).connect(low); split.connect(hard, 1).connect(low); low.connect(out);
   return { src, out, set(rate: number, work: number, clear: number, s = 0.1) { to(src.playbackRate, rate, s); to(easy.gain, 1 - 0.75 * work, s); to(hard.gain, 0.95 * work, s); to(low.frequency, clear, s); } };
 }
@@ -38,15 +38,15 @@ export class Engine {
   pitch = 0;
   /** How much has changed of late. Flying along steadily, the engine settles back, as ears do. */
   private stir = 1; private rate = 0.8; private work = 0; private last = 0;
-  constructor(signal: AbortSignal) { this.signal = signal; loops(); signal.addEventListener('abort', () => this.p?.stop()); }
+  constructor(signal: AbortSignal) { this.signal = signal; signal.addEventListener('abort', () => this.p?.stop()); }
   private start() {
-    const b = bed(this.signal);
+    const made = loops(), b = made && bed(this.signal);
     if (!b) return;
-    const { gain, pass, loop, to } = parts(b), m = motor(b, 0), body = gain(1), heave = gain(), lope = b.ctx.createOscillator();
+    const { gain, pass, loop, to } = parts(b), m = motor(b, made, 0), body = gain(1), heave = gain(), lope = b.ctx.createOscillator();
     // With a heavy line it labours, round and round.
     lope.frequency.value = FIRING / 7; lope.connect(heave).connect(body.gain); lope.start();
     m.out.connect(body).connect(b.out);
-    const src = loop(loops().air), rush = pass('bandpass', 500, 0.6), wind = gain(), sing = pass('bandpass', 700, 26), wires = gain(), cloth = loop(loops().flaps), flap = gain();
+    const src = loop(made.air), rush = pass('bandpass', 500, 0.6), wind = gain(), sing = pass('bandpass', 700, 26), wires = gain(), cloth = loop(made.flaps), flap = gain();
     src.connect(rush).connect(wind).connect(b.out); src.connect(sing).connect(wires).connect(b.out); cloth.connect(pass('lowpass', 2600, 0.5)).connect(flap).connect(b.out);
     this.p = { b, to, motor: m, lope, heave, wind, rush, wires, sing, flap, cloth, stop: () => { for (const n of [m.src, src, cloth, lope]) n.stop(); } };
   }

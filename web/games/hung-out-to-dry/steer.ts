@@ -38,7 +38,7 @@ export function steering(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasEl
   /** Takes the mouse if it is to steer, and otherwise lets it go. Call from a click or a key. */
   const grab = () => { if (!wanted()) held.free(); else if (device() === 'keys') { canvas.focus({ preventScroll: true }); held.take(); } };
   // The click that takes the mouse isn't one to fire with.
-  const toTake = () => wanted() && device() === 'keys' && !held.locked && !held.loose;
+  const toTake = () => wanted() && device() === 'keys' && !held.locked && !held.loose && !held.asking;
   canvas.addEventListener('mousedown', e => { if (e.button === 0 && toTake()) { e.stopImmediatePropagation(); e.preventDefault(); } }, { signal, capture: true });
   canvas.addEventListener('click', () => { if (toTake()) grab(); }, { signal });
   const input = actions(ctx, {
@@ -50,13 +50,18 @@ export function steering(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasEl
     invert: button({ keys: ['KeyI'], pad: ['menu'], run: () => (device() === 'keys' && !prefs.mouse ? pull() : invert()) }),
     mouse: button({ keys: ['KeyT'], run: mouse }),
   }, { surface: canvas });
+  // Tab is right beside Q, and a button in the bar that has the focus keeps every key, so whoever flies on takes them back.
+  addEventListener('keydown', e => {
+    if (!flying() || !/^(Key[WASDQE]|Arrow.*)$/.test(e.code) || e.ctrlKey || e.metaKey || e.altKey || !(e.target instanceof Element && e.target.closest('#tools button'))) return;
+    e.stopImmediatePropagation(); e.preventDefault(); canvas.focus({ preventScroll: true }); canvas.dispatchEvent(new KeyboardEvent('keydown', e));
+  }, { signal, capture: true });
 
   // In the settings dialog, under the game's name.
   if (!ctx.spectating) {
     const toggle = (key: keyof Prefs, label: string, hidden: () => boolean, name: () => string | undefined, title?: string): Option => ({ kind: 'switch', label, title, hidden, get keys() { return name(); }, get: () => prefs[key], set(on) { set({ [key]: on }); if (key === 'mouse' && !on) held.free(); } });
     const swap = () => input.name('invert', 'keys');
     ctx.options([
-      toggle('mouse', 'Mouse steers', () => device() === 'touch', () => input.name('mouse', 'keys'), 'Click the game to have it hold the mouse. Esc lets go'),
+      toggle('mouse', 'Mouse steers', () => device() !== 'keys', () => input.name('mouse', 'keys'), 'Click the game to have it hold the mouse. Esc lets go'),
       toggle('pull', 'S goes up, W goes down', () => device() !== 'keys', () => (prefs.mouse ? undefined : swap())),
       toggle('invert', 'Swap up and down on the mouse', () => device() !== 'keys' || !prefs.mouse, swap),
       toggle('invert', 'Swap up and down', () => device() === 'keys', () => undefined),
@@ -68,14 +73,15 @@ export function steering(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasEl
     const { way, aim: at, boost, fire, roll } = input.read();
     // Up goes up on everything, unless the keys are set to pull back to climb.
     let x = way.x, y = way.from === 'keys' && prefs.pull ? way.y : -way.y;
-    if (held.loose && at.cursor) { const r = canvas.getBoundingClientRect(); push((at.cursor.x - r.left - r.width / 2) / reach(), (at.cursor.y - r.top - r.height / 2) / reach()); }
+    // Over the settings it is for them.
+    if (held.loose && document.querySelector('dialog:modal')) center(); else if (held.loose && at.cursor) { const r = canvas.getBoundingClientRect(); push((at.cursor.x - r.left - r.width / 2) / reach(), (at.cursor.y - r.top - r.height / 2) / reach()); }
     // Near enough the middle is straight on.
     if (pointing() && !way.x && !way.y) { const ease = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.06) / 0.94; x = ease(point.x); y = -ease(point.y); }
     if (prefs.invert && way.from !== 'keys') y = -y;
     return { fired: fire.hit, k: { x: clamp(x, -1, 1), y: clamp(y, -1, 1), boost: boost.on, fire: fire.on, roll: roll.on } };
   }
   return {
-    controls, pointing, toTake,
+    controls, pointing, toTake, center,
     /** What to call a control on a controller, a keyboard or a screen. */
     name: input.name,
     /** Shows on a button under a thumb how much is left of what it does, and whether it is `spent`. */

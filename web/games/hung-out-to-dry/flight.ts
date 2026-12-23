@@ -165,7 +165,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     ctx.send({ ...sky.tick(c), at: Math.round(sky.moment * 100) });
     settled();
     const me = ahead.me;
-    if (!me) { wasBoost = wrecked = false; wasRoll = 0; return; }
+    // Whoever steers with the mouse comes back flying straight, not the way that they crashed.
+    if (!me) { wasBoost = wrecked = false; wasRoll = 0; steer.center(); return; }
     if (ahead.crashed && !wrecked) wreck(myId, [me.x, me.y, me.z], plane(myId)?.kinds.length ?? 0, true);
     wrecked = ahead.crashed;
     // Our own pins leave at once.

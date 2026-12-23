@@ -6,6 +6,8 @@ import * as L from './land.ts';
 /** Any number does: what is drawn picks a color by it. */
 const any = (i: number, kind: number, id: number) => Math.imul(i * 5 + kind + id + 1, 2654435761) >>> 24;
 const off = (p: Vec, x: number, y: number, z: number) => (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2;
+/** What is kept about one seat goes on under another's number, for whoever takes over its plane. */
+export function handOver<T>(all: Map<number, T>, from: number, to: number) { const a = all.get(from); if (a) { all.set(to, a); all.delete(from); } }
 export class Colors {
   private lines = new Map<number, number[]>(); private fallen = new Map<number, number>(); private loose: readonly Loose[] = [];
   private pegs = L.pegs();
@@ -14,6 +16,8 @@ export class Colors {
   /** One that is falling. */
   dropped(l: Loose) { return this.fallen.get(l.id) ?? l.id; }
   private line(id: number) { let a = this.lines.get(id); if (!a) this.lines.set(id, a = []); return a; }
+  /** A line that is somebody else's from now on. */
+  renamed(from: number, to: number) { handOver(this.lines, from, to); }
   /** Taken from a place, off a washing line, or `air` if it was falling. */
   took(id: number, p: Vec, air: boolean, time: number) {
     let best = 0, d = Infinity;

@@ -2,6 +2,7 @@
 // The controls, the pilot and the scarf move where they are drawn. What each is doing is worked out here from how the plane flies, so it looks the same for everybody's.
 import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, Object3D, ShaderMaterial, Vector4, type BufferGeometry, type Material, type Scene, type Texture, type Vector3 } from 'three';
 import { disc, plane } from './craft.ts';
+import { handOver } from './colors.ts';
 import type { Drawn } from './drawn.ts';
 import { livery } from './livery.ts';
 import { paintOf } from './look.ts';
@@ -67,6 +68,8 @@ void main() {
     c.prop.scale.setScalar(1.3); c.prop.position.z = -2.62; c.root.rotation.order = 'YXZ'; c.root.add(c.body, c.prop); this.scene.add(c.root); this.crafts.set(id, c); this.trash.push(mat);
     return c;
   }
+  /** A plane that is somebody else's from now on. */
+  renamed(from: number, to: number) { handOver(this.crafts, from, to); }
   /** Puts somebody's plane where it is, leaning, and them in it. */
   put({ id, color, team, score, kinds }: Plane, d: Drawn, lean: number, fast: boolean, dt: number) {
     let c = this.crafts.get(id);

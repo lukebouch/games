@@ -4,10 +4,10 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Dyna
 import * as C from './look.ts';
 import * as L from './land.ts';
 import { CRUISE } from './physics.ts';
-import { falling } from './line.ts';
 import { painted, weather } from './paint.ts';
 import { knot, pin, swatch } from './craft.ts';
 import { ACROSS_, LAUNDRY, nth, TALL } from './cloth.ts';
+import { handOver } from './colors.ts';
 import type { Drawn } from './drawn.ts';
 import type { Loose } from './rules.ts';
 import { still } from '../../kit/canvas/motion.ts';
@@ -160,6 +160,8 @@ export class Washing {
   /** A piece on its own. */
   laundry(c: Cloth) { this.piece(c.kind, c.seed, c.x, c.y, c.z, c.yaw, c.pitch ?? 0, c.roll ?? 0, c.size, c.yaw * 2 + c.seed, 0.9, c.held ? (c.blow ?? 0) * 0.5 : 0, 0, c.held ? 0 : 1, c.seed); }
 
+  /** A line that is somebody else's from now on. */
+  renamed(from: number, to: number) { handOver(this.lines, from, to); }
   /** The line behind a plane, from the hook under its tail to the knot at its end. Your own is let shrink away between the two distances in `hide`, where it nears the camera. */
   trail(id: number, p: Drawn, kinds: string, hide: readonly [number, number] | null, fast: boolean, now: number, dt: number, worn?: Worn) {
     let l = this.lines.get(id);
@@ -237,9 +239,9 @@ export class Washing {
     const c = Math.cos(line.yaw), q = Math.sin(line.yaw), at = (i % L.PEGS - (L.PEGS - 1) / 2) / (L.PEGS - 1) * 1.6;
     this.piece(g.kind, i, g.x, g.y - 0.05, g.z, line.yaw, 0, Math.atan(2.8 * at / 24), 2.7 * shown(s[e + AGE]), s[e + PHASE], (0.4 + 0.3 * gust + s[e + STIR] * 0.5) * (calm < 1 ? 0.6 : 1), s[e + EAST] * c - s[e + SOUTH] * q, s[e + EAST] * q + s[e + SOUTH] * c, 0, i);
   }
-  /** Something cut loose, as it is at a time of the match: thrown over once or twice, then sailing from side to side on the air until it is down. */
-  drop(l: Loose, time: number, seed = -1) {
-    const a = falling(l, time), t = Math.max(0, time - l.t), calm = still() ? 0.35 : 1, f = this.fallen;
+  /** Something cut loose, where it is and so long after: thrown over once or twice, then sailing from side to side on the air until it is down. */
+  drop(l: Loose, a: { x: number; y: number; z: number; down: boolean; age: number }, seed = -1) {
+    const t = a.age, calm = still() ? 0.35 : 1, f = this.fallen;
     let mine = f.get(l.id);
     // Dyed as those cut from the front of a line are, so that most keep their color as they come loose.
     if (!mine) { let way = 0; if (seed < 0) for (const o of f.values()) if (o.kind === l.kind) way++; f.set(l.id, mine = { kind: l.kind, way: seed < 0 ? way : seed, stamp: 0 }); }

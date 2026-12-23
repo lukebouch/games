@@ -519,11 +519,6 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.paint = this.paint.filter(p => !gone.has(p));
     for (const p of marks) { const entry = this.covers.get(p); if (entry) this.cover.drop(entry); this.covers.delete(p); }
   }
-  /** Paint of theirs that hurts nobody, on the island or on someone. */
-  protected dab(by: Player, at: K.Vec, n: K.Vec, on?: Player) {
-    const b = ++this.ballId;
-    if (on) this.say({ e: 'hit', b, by: by.id, on: on.id, at, n, safe: 1 }); else this.mark({ b, by: by.id, c: this.teams ? by.team : by.color, at, n });
-  }
   /** Works out what paint lands on, which is otherwise done when the first does. */
   protected primed() { gridOf(this.world); this.deco ??= decoNear(this.world); }
   private mark(paint: K.Paint, quiet = false) {

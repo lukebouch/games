@@ -59,7 +59,7 @@ export function words(t: Trip, e: End, rnd: () => number): string[] {
   if (e.day || e.sky) lines.push(`It was ${[e.day, e.sky].filter(Boolean).join(', on ')}.`);
   if (e.splats) lines.push(say(`I soaked ${e.splats} of them.`, `Soaked: ${e.splats}. They were very good about it.`));
   lines.push(e.tied ? say('Nobody won, or everybody did.', 'We called it a draw.') : e.won ? say('We came home dry!', 'Not a drop on us at the end.', 'And we won!') : e.fate === 'ring' ? say(`The ring caught me up ${end}.`, `I stayed too long ${end}.`) : e.fate === 'sea' ? 'I ran out of breath down there.' : e.fate && e.by ? say(`Then ${e.by} got me ${end}.`, `All went well until I met ${e.by} ${end}.`) : e.fate ? `It ended ${end}.` : say('We nearly had it.', 'So close!'));
-  if (e.gull) { const [n, on] = e.gull; lines.push(`Then I was a seagull${n ? `, and had ${n === 1 ? 'somebody’s fries' : `${n} helpings of fries`}` : ''}${on ? `${n ? '.' : ','} ${on === 1 ? (n ? 'Got someone on the head.' : 'and got someone on the head.') : `${n ? 'Got' : 'and got'} ${on} people on the head.`}` : '.'}`); }
+  if (e.gull) { const [n, on] = e.gull; lines.push(`Then I was a seagull${n ? `, and had ${n === 1 ? 'somebody’s fries' : `${n} helpings of fries`}` : ''}${on ? `${n ? '.' : ','} ${n ? 'Pooped' : 'and pooped'} on ${on === 1 ? 'someone' : `${on} people`}.` : '.'}`); }
   lines.push(say('Wish you were here.', 'See you soon.', 'Same again tomorrow?', 'Water the plants.'));
   return lines;
 }

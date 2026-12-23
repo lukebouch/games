@@ -8,7 +8,7 @@ import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { CEILING, OUT, fly, hatch } from './fly.ts';
-import { DIZZIED, DOWN, GULL, UNDER } from './server.ts';
+import { DIZZIED, DOWN, GULL, MESS, UNDER } from './server.ts';
 
 const seeded = (seed: number) => { let r = seed * 7919 + 1; return () => { r = (r + 0x6d2b79f5) | 0; let n = r; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
 /** Two people and some robots down on the island, the first of them out. */
@@ -126,7 +126,7 @@ test('it can come up into a room of air under the sea, and go out again', () => 
 
 test('everyone is told that it is under, and it lets go of nothing down there', () => {
   const { m, go, out, gull } = setup(), { x, z } = deepSea(m.world, 7); Object.assign(m.find(1)!.body, { x, y: 3, z }); out(); go(2); go(0.1, { b: K.JUMP });
-  go(4, { fwd: 1, pitch: -1.2 }); assert.ok(gull()!.f & UNDER); go(0.1, { b: K.FIRE, fwd: 1, pitch: -1.2 }); assert.equal(m.view().dabs?.length, 0);
+  go(4, { fwd: 1, pitch: -1.2 }); assert.ok(gull()!.f & UNDER); go(0.1, { b: K.FIRE, fwd: 1, pitch: -1.2 }); assert.equal(m.view().poops?.length, 0);
   go(3, { b: K.JUMP }); assert.ok(!(gull()!.f & UNDER));
 });
 
@@ -135,14 +135,23 @@ test('ground it is somehow inside puts it back on top', () => {
   g.vy = -5; g.up = 0; fly(w, g, K.IDLE); assert.ok(g.y >= top);
 });
 
-test('paint it drops lands on heads and does them no harm', () => {
+test('its poop lands on heads, does them no harm, and comes off in water', () => {
   const { m, go, out, gull } = setup(); out(); go(2); go(0.1, { b: K.JUMP }); go(1, { b: K.JUMP });
   const p = m.find(2)!, g = gull()!; p.shield = 0;
   // Right under it, and it goes on as it was, so a little further along.
   const b = p.body; b.x = g.x; b.z = g.z; b.y = lieAt(m.world, g.x, g.z);
-  for (let i = 0; i < 8 && !m.viewFor(1).gull?.[1]; i++) { go(0.02, { b: K.FIRE, fwd: -1 }); for (let j = 0; j < 100; j++) { const d = m.view().dabs?.[0]; if (d) { const t = (m.ticks - d.t) * TICK; b.x = d.p[0] + d.v[0] * t; b.z = d.p[2] + d.v[2] * t; } go(TICK, { fwd: -1 }); } }
+  for (let i = 0; i < 8 && !m.viewFor(1).gull?.[1]; i++) { go(0.02, { b: K.FIRE, fwd: -1 }); for (let j = 0; j < 100; j++) { const d = m.view().poops?.[0]; if (d) { const t = (m.ticks - d.t) * TICK; b.x = d.p[0] + d.v[0] * t; b.z = d.p[2] + d.v[2] * t; } go(TICK, { fwd: -1 }); } }
   assert.ok(m.viewFor(1).gull![1] > 0, 'hit'); assert.ok(p.alive); assert.equal(m.find(1)!.splats, 0);
   assert.equal(m.viewFor(2).gull, undefined);
+  assert.deepEqual(m.view().pooped!.slice(0, 2), [2, 1]);
+  m.parts.find(q => q.after)!.doused!(p); assert.deepEqual(m.view().pooped, []);
+});
+
+test('its poop stays where it lands for a while, and not on water', () => {
+  const { m, go, out, gull } = setup(); out(); go(2); go(0.1, { b: K.JUMP }); go(1, { b: K.JUMP }); go(0.1, { b: K.FIRE });
+  for (let i = 0; i < 300 && !m.view().messes!.length; i++) go(TICK);
+  const l = m.view().messes!; assert.equal(l.length, MESS); assert.ok(l[6] > 0.5, 'on the ground'); assert.ok(Math.hypot(l[2] - gull()!.x, l[4] - gull()!.z) < 40);
+  go(31); assert.deepEqual(m.view().messes, []);
 });
 
 test('it eats fries, there are always more, and paint only makes it dizzy', () => {

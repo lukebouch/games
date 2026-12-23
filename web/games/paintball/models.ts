@@ -234,6 +234,8 @@ export const OUT_FOR = 1.5;
 export const LAMP: Frame = new Float64Array(12);
 /** The middle of the back of the last fighter drawn, and their left and right feet, for what else they wear there. */
 export const BACK: Frame = new Float64Array(12), FEET: readonly [left: Frame, right: Frame] = [new Float64Array(12), new Float64Array(12)];
+/** The bottom of the head of the last fighter drawn, turned as it is, for what lands on it. */
+export const HEAD: Frame = new Float64Array(12);
 /** From BEACON_RANK, a short stalk rises behind the head of the last fighter drawn, and the light on its top is here, to be drawn glowing (beacon). */
 export const BEACON: Frame = new Float64Array(12);
 export const BEACON_RANK = 4;
@@ -321,6 +323,7 @@ export function fighter(r: Rig, p: Pose) {
   r.move(0, top + 0.05, 0);
   if (p.turn && !dead) r.ry(p.turn);
   r.rx(lean + (dead ? 0.3 : Math.max(-0.5, Math.min(0.6, p.pitch * 0.6))) - (dead ? 0 : p.nod ?? 0));
+  HEAD.set(r.m);
   o.head(r, c, p.team);
   if (p.peer) { r.push().move(0, o.eyes, -0.42); binoculars(r, c); r.pop(); }
   if (dead) {

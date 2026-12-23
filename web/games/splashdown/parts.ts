@@ -51,7 +51,6 @@ export type Host = {
   /** They can be heard by robots of the other side that far off. */ loud(p: Player, far: number): void;
   /** They did something, to whichever of its sort `which` says. */ did(p: Player, what: Deed, which: number): void;
   /** Fires a ball of that gun's from somewhere they aren't, which splats whoever it meets as theirs. */ squirt(by: Player, x: number, y: number, z: number, yaw: number, pitch: number, gun: Gun): void;
-  /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
 };
 export const jumper = (p: Player) => p.body as Jumper;
 /** What G does goes to whatever is nearest, and something right behind counts as twice this many metres further off than it is. */

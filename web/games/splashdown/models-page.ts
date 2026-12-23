@@ -1,7 +1,7 @@
 // A bare page that draws the models for scripts/splashdown-models.ts, lit much as on the field.
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Boxes } from '../../kit/three/boxes.ts';
-import { POSE, fighter, hands, type Hold, BACK, FEET } from '../paintball/models.ts';
+import { POSE, fighter, hands, type Hold, BACK, FEET, HEAD } from '../paintball/models.ts';
 import { GRENADE, MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from '../paintball/rules.ts';
 import { GOLD } from '../paintball/look.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './arms/guns.ts';
@@ -14,6 +14,7 @@ import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
+import { mess, onHead } from './gull/models.ts';
 import { gunModel, skin } from '../paintball/guns.ts';
 import { SOAKERS } from './arms/soakers.ts';
 import { streakMaterial } from '../paintball/motion-blur.ts';
@@ -31,6 +32,8 @@ import { KINDS } from './gear.ts';
 import type { Shape } from './chute.ts';
 import { indexWorld } from '../paintball/world.ts';
 import { shots as wardrobe } from './wardrobe/page.ts';
+import { dressed } from './wardrobe/clothes.ts';
+import { lookOf } from './wardrobe/deal.ts';
 
 skin(SOAKERS);
 
@@ -111,6 +114,8 @@ const SHOTS: Record<string, Shot> = {
   spring: { eye: [2.8, 3, 5.4], to: [0, 0.4, 0], fov: 46, size: 7, ground: 0, draw: b => { Park.spring(b.rig.reset(), 2, 1); Park.steam(b.rig.reset(), 2, 1); } },
   kites: { eye: [0, 0.8, -8], to: [0, 0.2, 0], fov: 50, size: 8, ground: -9, draw: b => [0, 1, 2, 3, 4].forEach(i => Park.kite(b.rig.reset().move((i - 2) * 2.3, 1.2, 0), i, i, 1)) },
   catches: { eye: [-0.01, 3.4, -8.6], to: [0, 0, 0], fov: 47, size: 9, ground: -3, draw: b => CATCHES.forEach((_, i) => catching(b.rig.reset().move((2.5 - i % 6) * 1.7, 1.9 - Math.floor(i / 6) * 1.25, 0).ry(Math.PI / 2 + 0.35), i, 0.5, 0.2)) },
+  // Whoever a gull has got, in one hat and another, and what missed.
+  pooped: { eye: [0, 3, -6], to: [0, 1.1, 0], fov: 42, size: 6, ground: 0, draw: b => { for (let i = 0; i < 5; i++) { fighter(b.rig.reset().move((2 - i) * 1.2, 0, 0).ry(i === 3 ? 2.8 : 0.4 - i * 0.2), { ...POSE, c: COLORS[i], team: -1, crouch: i === 4 ? 1 : 0, wear: dressed({ ...lookOf(7, i + 1), hat: i * 2 }, { t: 1, bare: false, laden: false, covered: false }) }); b.rig.m.set(HEAD); onHead(b.rig); mess(b.rig.reset().move((2 - i) * 1.1, 0, -1.6), i); } } },
   smock: { eye: [1.1, 1.8, -5.4], to: [0, 0.95, 0], fov: 38, size: 5, ground: 0, draw: b => [[-1.95, 0.3, 0], [-0.65, 0.1, 1], [0.65, -0.1, 2], [1.95, 2.6, 1]].forEach(([x, yaw, outfit], i) => { b.rig.reset().move(x, 0, 0).ry(yaw); fighter(b.rig, { ...POSE, outfit, c: COLORS[i], team: i & 1 }); smock(b.rig.reset().move(x, 0, 0).ry(yaw)); }) },
   ...wardrobe(FLAT),
 };

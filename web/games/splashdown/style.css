@@ -107,3 +107,9 @@ body.touch:not(.pad) .pb-meters i{width:5em}
 @container(max-width:540px){.touch:not(.pad) .pb-hud .pb-feed{margin-top:var(--compass,0px)}}
 /* The map has an arrow for it. */
 .pb-hud:has(.pb-map:not([hidden],.aiming)) .sd-compass{display:none}
+/* What a gull did to you (gull/show.ts): down from the top of the screen, and gone in a few seconds. */
+.sd-poop{inset:0 0 auto;height:42%;pointer-events:none;opacity:0;animation:sd-poop 4.5s linear}
+.sd-poop[hidden]{display:none}
+.sd-poop svg{display:block;width:100%;height:100%;transform-origin:top}
+@keyframes sd-poop{0%,60%{opacity:.94}to{opacity:0}}
+@media(prefers-reduced-motion:no-preference){.sd-poop svg{animation:sd-runs 4.5s cubic-bezier(.1,.9,.3,1)}@keyframes sd-runs{from{transform:scaleY(.15)}}}

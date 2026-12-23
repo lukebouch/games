@@ -24,5 +24,14 @@ export const munch: Sound = ({ t, out, tone, hiss, crunch }) => {
   for (let i = 0; i < 4; i++) hiss(crunch, t + i * 0.085, 0.05, 0.34, out, ['bandpass', between(1500, 2600), 900]);
   tone({ wave: 'sine', from: 520, to: 1040, t: t + 0.3, len: 0.12, vol: 0.12, out }); tone({ wave: 'sine', from: 780, to: 1560, t: t + 0.4, len: 0.16, vol: 0.1, out });
 };
-/** It lets go of some paint. */
-export const plip: Sound = ({ t, out, tone }) => { tone({ wave: 'sine', from: 900, to: 260, t, len: 0.16, vol: 0.2, out }); };
+/** It lets go: a short, rude one. */
+export const pfft: Sound = ({ t, out, tone, hiss, noise }) => {
+  const hz = between(150, 210);
+  for (let i = 0; i < 4; i++) tone({ wave: 'sawtooth', from: hz * (1 - i * 0.09), to: hz * (0.8 - i * 0.09), t: t + i * 0.035, len: 0.04, vol: 0.09, out });
+  hiss(noise, t, 0.15, 0.09, out, ['bandpass', 1300, 500]);
+};
+/** And it lands, wetly. */
+export const plop: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
+  tone({ wave: 'sine', from: 340, to: 90, t, len: 0.12, vol: 0.24, out });
+  hiss(noise, t, 0.13, 0.2, out, ['lowpass', 1700, 300]); hiss(crunch, t + 0.05, 0.09, 0.12, out, ['bandpass', 900, 400]);
+};

@@ -114,7 +114,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
   & .zoom{left:80px;bottom:calc(var(--shoot-bottom) + 4px)}
   & :is(.fire,.shoot,.jump,.duck,.reload,.zoom,.drop,.gadget).held,& :is(.duck,.zoom).on,& :is(.pb-gear:active,.pb-chart.on){background:#ffcf3f;color:#20283a}
   & .pb-ask{bottom:auto;top:24%}
-  /* All a gull can do is fly, drop paint and stop. */
+  /* All a gull can do is fly, poop and stop. */
   &.pb-soul :is(.shoot,.zoom,.reload,.duck,.drop){display:none}
   &:not(:has(.pb-menu:not([hidden]))) #bar{display:none}
   &:has(.pb-menu:not([hidden])) .pb-touch,&:has(.pb-watch:not([hidden])) .pb-touch:not(.look){display:none}

@@ -12,10 +12,10 @@ import { hatOf } from '../wardrobe/hats.ts';
 import { bubbler } from '../sea/bubbles.ts';
 import { bubbles, plunge, stroke, surface } from '../sea/sounds.ts';
 import { fly, type Gull } from './fly.ts';
-import { SOAKED } from '../../paintball/streams.ts';
-import { bandana, drip, fries } from './models.ts';
-import { DIZZIED, DOWN, FALL, FLAPPING, GULL, UNDER } from './server.ts';
-import { flap, munch, plip, squark, squawk } from './sounds.ts';
+import { HEAD } from '../../paintball/models.ts';
+import { POOP, bandana, drip, fries, mess, onHead, smear } from './models.ts';
+import { DIZZIED, DOWN, FALL, FLAPPING, GULL, MESS, POOPED, UNDER } from './server.ts';
+import { flap, munch, pfft, plop, squark, squawk } from './sounds.ts';
 
 /** One as drawn: `spread` is how far its wings are out, `beat` how far through a stroke they are, `spin` how far head over heels, `under` whether it swims under water, and `breath` seconds until it next lets some go. */
 type Bird = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; spread: number; beat: number; spin: number; under: boolean; breath: number; f: number; seen: number };
@@ -25,14 +25,22 @@ const BACK = 3.6, UP = 1.15;
 const TAUGHT = 14, DIVING = 7, HEARD = 60, SEEN = 170, SIZE = 1.5;
 /** How many of your last places are kept to hold against what the server says, and how far out is a jump. */
 const KEPT = 64, JUMP = 6;
+/** Ticks after poop lands that it is still news, so that whoever joins later doesn't hear of all of it, and seconds that it is on your screen. */
+const NEWS = 30, SMEARED = 4.5;
 const GOLD = '#ffcf3f';
 
-export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound, splash }) => {
+export const showGulls: Show = ({ field, hud, myId, world, colour, name, tell, say, sound, splash, burst }) => {
   const air = bubbler({ field, world }, 120);
   let v: View | null = null, mine: Gull | null = null, clock = 0, shown = 0, since = 0, had: [number, number] | null = null, cam = { x: 0, y: 0, z: 0 }, eased = false, floated = 0, step = 0;
   /** Where the last tick had it, for drawing between ticks, and how your controls had it facing. */
   let was = { x: 0, y: 0, z: 0 }, look = { yaw: 0, pitch: 0 }, bank = 0;
-  const places: { seq: number; x: number; y: number; z: number; under: boolean }[] = [], birds = new Map<number, Bird>(), heard = new Set<number>();
+  const places: { seq: number; x: number; y: number; z: number; under: boolean }[] = [], birds = new Map<number, Bird>();
+  /** What has been heard let go of and heard landing, and when whoever has some on their head got it. */
+  let heard = new Set<number>(), landed = new Set<number>(), worn = new Map<number, number>(), smeared = 0;
+  const veil = document.createElement('div');
+  veil.className = 'sd-poop'; veil.ariaHidden = 'true'; veil.hidden = true; veil.innerHTML = smear();
+  // Under everything there is to read.
+  hud.prepend(veil);
   /** Which hat they wore last, or were dealt. */
   const hatOn = (id: number) => { const l = v!.hats; for (let i = 0; i < l.length; i += 2) if (l[i] === id) return l[i + 1]; return lookOf(v!.outfits, id).hat; };
   const from = (x: number, y: number, z: number) => { const c = field.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z); };
@@ -60,7 +68,28 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound, 
         else { if (f & DIZZIED && !(b.f & DIZZIED)) sound(squark, x, y, z, 1); b.f = f; b.seen = clock; if (Math.hypot(x - b.x, y - b.y, z - b.z) > 15) Object.assign(b, { x, y, z }); }
       }
       if (!me) mine = null;
-      for (const d of v.dabs ?? []) if (!heard.has(d.id)) { heard.add(d.id); if (d.by === myId) { tell(plip, 0, 0.7); if (d.id % 3 === 0) tell(squawk, 0, 0.6); } else if (from(...d.p) < HEARD) sound(d.id % 3 ? plip : squawk, ...d.p, 0.8); }
+      for (const d of v.poops ?? []) if (!heard.has(d.id)) { if (d.by === myId) { tell(pfft, 0, 0.7); if (d.id % 3 === 0) tell(squawk, 0, 0.6); } else if (from(...d.p) < HEARD) sound(d.id % 3 ? pfft : squawk, ...d.p, 0.8); }
+      heard = new Set(v.poops?.map(d => d.id));
+      const down = new Set<number>(), on = new Map<number, number>();
+      for (let i = 0, l = v.messes ?? []; i < l.length; i += MESS) {
+        const [id, t, x, y, z, nx, ny, nz] = l.slice(i, i + MESS);
+        down.add(id);
+        if (landed.has(id) || v.tick - t > NEWS || from(x, y, z) > HEARD) continue;
+        if (nx || ny || nz) { sound(plop, x, y, z, 0.8); burst([x, y, z], [nx, ny, nz], POOP, 7, 0.7, false); } else splash(x, y, z, 0.25);
+      }
+      landed = down;
+      for (let i = 0, l = v.pooped ?? []; i < l.length; i += POOPED) {
+        const [id, by, t] = l.slice(i, i + POOPED);
+        on.set(id, t);
+        if (worn.get(id) === t || v.tick - t > NEWS) continue;
+        if (id === myId) { tell(plop, 0, 1); say(`${name(by)} pooped on you`, false); smeared = SMEARED; veil.hidden = true; void veil.offsetWidth; veil.hidden = false; continue; }
+        if (by === myId) say(`You pooped on ${name(id)}`, false);
+        const b = v.players.find(p => p.id === id)?.p;
+        if (b && from(b[0], b[1], b[2]) < HEARD) { sound(plop, b[0], b[1] + 1.7, b[2], 1); burst([b[0], b[1] + 1.8, b[2]], [0, 1, 0], POOP, 10, 0.8, false); }
+      }
+      // Washed off is washed off, on the screen too.
+      if (!on.has(myId)) smeared = 0;
+      worn = on;
       if (o.gull) {
         if (had && o.gull[0] > had[0]) tell(munch);
         if (had && o.gull[1] > had[1]) tell(squawk);
@@ -79,6 +108,7 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound, 
     },
     frame(dt, tick, part) {
       clock += dt; step = dt; shown = tick + part;
+      if (!veil.hidden && (smeared -= dt) <= 0) veil.hidden = true;
       const g = v?.gulls ?? [];
       for (let i = 0; i < g.length; i += GULL) {
         const b = birds.get(g[i]);
@@ -113,6 +143,7 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound, 
       cam = { x: lerp(cam.x, to.x, k), y: lerp(cam.y, to.y, k), z: lerp(cam.z, to.z, k) };
       return { ...cam, yaw: look.yaw, pitch: look.pitch, roll: bank * 0.25 };
     },
+    wear(id, r) { if (worn.has(id)) { r.push().m.set(HEAD); onHead(r); r.pop(); } },
     draw(now) {
       if (!v) return;
       const r = field.things.rig, t = still() ? 0 : now;
@@ -127,14 +158,18 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound, 
         hatOf(hatOn(id)).draw(r.move(0, 0.095, 0.01).scale(0.47), colour(id), t);
         bandana(set(), colour(id), b.spread);
       }
-      for (const d of v.dabs ?? []) {
+      for (const d of v.poops ?? []) {
         const a = Math.max(0, shown - d.t) * TICK, x = d.p[0] + d.v[0] * a, y = d.p[1] + d.v[1] * a - FALL / 2 * a * a, z = d.p[2] + d.v[2] * a;
-        if (field.inView(x, y, z, 0.5)) drip(r.reset().move(x, y, z), SOAKED);
+        if (field.inView(x, y, z, 0.5)) drip(r.reset().move(x, y, z));
+      }
+      for (let i = 0, l = v.messes ?? []; i < l.length; i += MESS) {
+        const [id, , x, y, z, nx, ny, nz] = l.slice(i, i + MESS);
+        if ((nx || ny || nz) && from(x, y, z) < SEEN / 2 && field.inView(x, y, z, 0.6)) mess(r.reset().move(x, y, z).ry(Math.atan2(nx, nz)).rx(Math.acos(clamp(ny, -1, 1))), id);
       }
       // Only gulls care where there are fries.
       if (mine) for (let i = 0, f = v.fries ?? []; i < f.length; i += 3) if (field.inView(f[i], f[i + 1] + 0.6, f[i + 2], 2)) { fries(r.reset().move(f[i], f[i + 1], f[i + 2]), t + i); beam(f[i], f[i + 1], f[i + 2]); }
     },
-    ask: () => mine?.down && floated > 0 && floated < DIVING ? forDevice({ keys: 'Look down and press W, or hold C, to dive', pad: 'Look down and push forward, or hold B, to dive', touch: 'Look down and push forward, or hold Crouch, to dive' }) : mine && clock - since < TAUGHT ? mine.under ? forDevice({ keys: 'Look and hold W to swim · Space to come up', pad: 'Look and push forward to swim · A to come up', touch: 'Look and push forward to swim · Jump to come up' }) : forDevice({ keys: 'Look to steer · Space or W to flap · Click drops water · E to watch instead', pad: 'Look to steer · A to flap · RT drops water · RB to watch instead', touch: 'Look to steer · Jump to flap · Fire drops water' }) : null,
+    ask: () => mine?.down && floated > 0 && floated < DIVING ? forDevice({ keys: 'Look down and press W, or hold C, to dive', pad: 'Look down and push forward, or hold B, to dive', touch: 'Look down and push forward, or hold Crouch, to dive' }) : mine && clock - since < TAUGHT ? mine.under ? forDevice({ keys: 'Look and hold W to swim · Space to come up', pad: 'Look and push forward to swim · A to come up', touch: 'Look and push forward to swim · Jump to come up' }) : forDevice({ keys: 'Look to steer · Space or W to flap · Click to poop · E to watch instead', pad: 'Look to steer · A to flap · RT to poop · RB to watch instead', touch: 'Look to steer · Jump to flap · Fire to poop' }) : null,
     gadget: () => (mine ? 'Watch' : null),
     pins: () => mine ? Array.from({ length: (v?.fries?.length ?? 0) / 3 }, (_, i) => ({ x: v!.fries![i * 3], z: v!.fries![i * 3 + 2], c: GOLD, kind: 'spot' as const, name: 'Fries' })) : [],
   };

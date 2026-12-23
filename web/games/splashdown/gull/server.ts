@@ -1,4 +1,4 @@
-// The server's side of being a seagull: whoever is out for good can be one until the match is over. A gull can do nobody any harm. It eats fries, and it drops paint on people's heads.
+// The server's side of being a seagull: whoever is out for good can be one until the match is over. A gull can do nobody any harm. It eats fries, and it poops on people's heads.
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { FIRE, GADGET, JUMP, type Vec } from '../../paintball/protocol.ts';
@@ -8,29 +8,35 @@ import { DIZZY, fly, hatch, type Gull } from './fly.ts';
 
 /** How many numbers there are for each gull: its id, where its feet are, the way it faces, up or down, and bits of what it is doing. */
 export const GULL = 7;
+export const MESS = 8, POOPED = 3;
 export const DOWN = 1, FLAPPING = 2, DIZZIED = 4, UNDER = 8;
-/** Paint on its way down, from where it was at the end of tick `t`. */
-export type Dab = { id: number; by: number; t: number; p: Vec; v: Vec };
+/** Poop on its way down, from where it was at the end of tick `t`. */
+export type Poop = { id: number; by: number; t: number; p: Vec; v: Vec };
 export type Told = {
   /** Everyone who is a gull, GULL numbers each. */ gulls?: number[];
-  /** Paint that gulls let go of. */ dabs?: Dab[];
+  /** What gulls have let go of. */ poops?: Poop[];
+  /** Where it has landed, MESS numbers each: its id, the tick it landed, where, and the way what it is on faces, all 0 for water. */ messes?: number[];
+  /** Who has some on their head, POOPED numbers each: their id, whose it is, and the tick it landed. */ pooped?: number[];
   /** Where there are fries left out, three numbers each. */ fries?: number[];
 };
 export type Mine = { /** How many helpings they have eaten as a gull, and how many heads they have hit. */ gull?: [eaten: number, hit: number] };
 
 /** Ticks after going out before they can be one, so that whoever was jumping when hit still sees who did it. */
 const WAIT = 90;
-/** Ticks between two dabs of paint, and how fast one falls faster. */
+/** Ticks between two poops, and how fast one falls faster. */
 const REST = 50; export const FALL = 22;
 /** Helpings of fries about at once, how near a gull has to be to eat one, and how far off the next is, in metres. */
 const HELPINGS = 3, BITE = 1.5, NEAR = 35, FAR = 120;
-/** How near paint going past a gull or somebody's head has to be to hit it. */
+/** How near paint going past a gull, or poop going past somebody's head, has to be to hit it. */
 const SIZE = 0.55, HEAD = 0.55;
+/** Ticks that poop stays on somebody's head, unless water gets it off, and on the ground, and the most there is on the ground at once. */
+const WORN = 20 * 60, LEFT = 30 * 60, MOST = 40;
 
 type Bird = { g: Gull; yaw: number; pitch: number; rest: number; eaten: number; hit: number };
 export const gulls = (h: Host): Part => {
   const birds = new Map<number, Bird>(), scores = new Map<number, [number, number]>(), was = new Map<number, number>();
-  let dabs: Dab[] = [], fries: Vec[] = [], ids = 0, met: Bird | null = null;
+  const pooped = new Map<number, { by: number; t: number }>();
+  let poops: Poop[] = [], messes: number[][] = [], fries: Vec[] = [], ids = 0, met: Bird | null = null;
   const r = (n: number) => Math.round(n * 100) / 100;
   /** Out in the open, on whatever is highest there: a roof, a treetop, a rock. */
   function spot(from: { x: number; z: number }): Vec {
@@ -61,27 +67,35 @@ export const gulls = (h: Host): Part => {
       if (b.rest) b.rest--;
       else if (fresh & FIRE && !g.dizzy && !g.under) {
         b.rest = REST;
-        dabs = [...dabs, { id: ++ids, by: p.id, t: h.ticks, p: [r(g.x), r(g.y - 0.1), r(g.z)], v: [r(g.vx * 0.8), r(g.vy * 0.5 - 2), r(g.vz * 0.8)] }];
+        poops = [...poops, { id: ++ids, by: p.id, t: h.ticks, p: [r(g.x), r(g.y - 0.1), r(g.z)], v: [r(g.vx * 0.8), r(g.vy * 0.5 - 2), r(g.vz * 0.8)] }];
       }
       const i = fries.findIndex(c => Math.hypot(c[0] - g.x, c[1] + 0.2 - g.y, c[2] - g.z) < BITE);
       if (i >= 0) { b.eaten++; score(p.id, b); fries = fries.map((c, j) => j === i ? spot(g) : c); }
     },
     tick() {
       for (const id of birds.keys()) if (!h.find(id)) birds.delete(id);
-      if (!birds.size && !dabs.length) { fries = []; return; }
-      dabs = dabs.filter(d => {
+      for (const [id, o] of pooped) {
+        const b = h.find(id)?.body;
+        // Up to their chest in water is a wash.
+        if (!b || h.ticks - o.t > WORN || waterAt(h.world, b.x, b.y + 1.1, b.z) !== undefined) pooped.delete(id);
+      }
+      if (messes.length && h.ticks - messes[0][1] > LEFT) messes = messes.slice(1);
+      if (!birds.size && !poops.length) { fries = []; return; }
+      const land = (id: number, ...at: number[]) => { messes = [...messes.slice(1 - MOST), [id, h.ticks, ...at.map(r)]]; };
+      poops = poops.filter(d => {
         const t = (h.ticks - d.t) * TICK, at = (t: number): Vec => [d.p[0] + d.v[0] * t, d.p[1] + d.v[1] * t - FALL / 2 * t * t, d.p[2] + d.v[2] * t], from = at(t - TICK), to = at(t), by = h.find(d.by);
         if (t <= 0) return true;
         if (!by || to[1] < -40 || t > 8) return false;
         for (const q of h.players) {
           const { x, y, z, crouch } = q.body;
           if (!q.alive || to[1] > y + (crouch ? 1.3 : 1.8) || from[1] < y || Math.hypot(to[0] - x, to[2] - z) > HEAD) continue;
-          h.dab(by, [r(to[0]), r(Math.max(to[1], y + 1)), r(to[2])], [0, 1, 0], q);
+          pooped.set(q.id, { by: d.by, t: h.ticks });
           const b = birds.get(d.by); if (b) { b.hit++; score(d.by, b); }
           return false;
         }
-        const hit = segment(h.world, ...from, ...to);
-        if (hit) h.dab(by, [r(hit.x), r(hit.y), r(hit.z)], [hit.nx, hit.ny, hit.nz]);
+        const hit = segment(h.world, ...from, ...to), sea = waterAt(h.world, ...to);
+        if (sea !== undefined && !(hit && hit.y > sea)) { land(d.id, to[0], sea, to[2], 0, 0, 0); return false; }
+        if (hit) land(d.id, hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz);
         return !hit;
       });
     },
@@ -95,9 +109,12 @@ export const gulls = (h: Host): Part => {
       return near;
     },
     hit() { if (met) { met.g.dizzy = DIZZY; met.g.vy = 3; met = null; } },
-    view: () => birds.size || dabs.length ? {
+    /** A soaking has one good side. */
+    doused(p) { pooped.delete(p.id); },
+    out(p) { pooped.delete(p.id); },
+    view: () => birds.size || poops.length || messes.length || pooped.size ? {
       gulls: [...birds].flatMap(([id, { g, yaw, pitch }]) => [id, r(g.x), r(g.y), r(g.z), r(yaw), r(pitch), (g.down ? DOWN : 0) | (g.flap ? FLAPPING : 0) | (g.dizzy ? DIZZIED : 0) | (g.under ? UNDER : 0)]),
-      dabs, fries: fries.flat(),
+      poops, messes: messes.flat(), pooped: [...pooped].flatMap(([id, o]) => [id, o.by, o.t]), fries: fries.flat(),
     } : {},
     own(id) { const s = scores.get(id); return s ? { gull: s } : {}; },
   };

@@ -149,7 +149,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     standing.show(v, rows);
     line.show(theirs ?? null, span, on, v.events.some(e => e.e === 'bank' && e.id === id), !spectating);
     // How to change it is said for a while, and how to change it back for as long as that is so.
-    if (spectating) ctx.hint(watching.what + (!watching.auto ? forDevice({ keys: '. Space goes back to choosing for you.', pad: '. A goes back to choosing for you.', touch: '. Tap for the next.' }) : performance.now() - opened < 30_000 ? forDevice({ keys: '. Left and right change who you watch.', touch: '. Tap to change who you watch.' }) : ''));
+    if (spectating) ctx.hint(v.phase === 'over' ? '' : watching.what + (!watching.auto ? forDevice({ keys: '. Space goes back to choosing for you.', pad: '. A goes back to choosing for you.', touch: '. Tap for the next.' }) : performance.now() - opened < 30_000 ? forDevice({ keys: '. Left and right change who you watch.', touch: '. Tap to change who you watch.' }) : ''));
     ctx.marks(new Map(v.players.map(p => [p.id, { note: String(p.score) }])));
     intro.show(v.phase === 'ready' ? { left: Math.ceil(v.left), team: v.players.find(p => p.id === myId)?.team ?? -1 } : null);
     final.show(v);

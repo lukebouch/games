@@ -77,7 +77,7 @@ export function result(ctx: Context<G.Settings, G.Input>, who: Who) {
           { cls: 'place', cell: r => (m.teams.length ? null : nth(r.place)) },
           { name: true, cell: r => [h(Mark, { color: r.color, team: r.team }), h('span', null, r.name)] },
           ...(m.deeds ? [{ head: 'Cuts', cell: r => r.cuts || '–' }, { head: 'Best trip', cell: r => r.best || '–' }] satisfies Column<Final>[] : []),
-          { head: 'Delivered', cls: 'score', cell: r => r.score },
+          { head: m.deeds ? 'Delivered' : undefined, cls: 'score', cell: r => r.score },
         ],
       })))),
   ], { cls: 'hd-result' });

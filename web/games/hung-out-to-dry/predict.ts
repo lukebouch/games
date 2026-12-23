@@ -1,16 +1,12 @@
 // Runs your own plane ahead of the server, so it answers at once. Nobody else is guessed at.
 import * as P from './physics.ts';
-import { Ease, bumped, soften } from './ease.ts';
+import { AXES, Ease, JUMP, apart, bumped, soften } from './ease.ts';
 import type { Own } from './rules.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { angle, turn } from '../../kit/math.ts';
 import { Predictor } from '../../kit/net/predictor.ts';
 
-/** Further out than this and it is a jump, not a correction. */
-const JUMP = 24;
 /** How much of its speed is left a tick later when it comes to rest. */
 const SLOWER = 0.94;
-const AXES = ['x', 'y', 'z', 'yaw', 'pitch', 'w'] as const;
 export class Ahead {
   me: P.Body | null = null;
   /** A tick ago, for drawing between ticks. */
@@ -40,11 +36,10 @@ export class Ahead {
     if (fresh) { this.off.clear(); this.was = { ...me }; return; }
     if (this.crashed) this.was = { ...me };
     // With nothing to run again, it is taken to be going as it was.
-    const was = this.was ??= { ...me, x: me.x + older!.x - old.x, y: me.y + older!.y - old.y, z: me.z + older!.z - old.z, yaw: me.yaw + turn(older!.yaw - old.yaw), pitch: me.pitch + older!.pitch - old.pitch, w: me.w + older!.w - old.w };
-    for (let i = 0; i < AXES.length; i++) {
-      const a = AXES[i], d = (q: number) => (a === 'yaw' ? turn(q) : q);
-      const v = d(old[a] - older![a]) - d(me[a] - was[a]);
-      this.off.shift(i, d(old[a] - me[a]) - v * (1 - this.f), v / TICK);
+    if (!this.was) { this.was = { ...me }; for (const a of AXES) this.was[a] += apart(a, older!, old); }
+    for (const [i, a] of AXES.entries()) {
+      const v = apart(a, old, older!) - apart(a, me, this.was);
+      this.off.shift(i, apart(a, old, me) - v * (1 - this.f), v / TICK);
     }
     if (Math.hypot(this.off.get(0), this.off.get(1), this.off.get(2)) > JUMP) this.off.clear();
   }
@@ -69,7 +64,7 @@ export class Ahead {
     } else if (me) {
       this.was = { ...me };
       // Too long without a word from the server and it comes to rest.
-      if (full && older) for (const a of AXES) me[a] += (a === 'yaw' ? turn(me[a] - older[a]) : me[a] - older[a]) * SLOWER;
+      if (full && older) for (const a of AXES) me[a] += apart(a, me, older) * SLOWER;
     }
     return sent;
   }
@@ -85,9 +80,9 @@ export class Ahead {
     this.fade(f); this.gone = f;
     if (!me || !was) return null;
     // Ticks have gone by without us, as one may while a new connection is made. It flies on and is put right, or it would stand still for a frame.
-    if (missed > 0) for (let i = 0; i < AXES.length; i++) { const a = AXES[i]; off.shift(i, (a === 'yaw' ? turn(me.yaw - was.yaw) : me[a] - was[a]) * missed, 0); }
+    if (missed > 0) for (let i = 0; i < AXES.length; i++) off.shift(i, apart(AXES[i], me, was) * missed, 0);
     Object.assign(d, me);
-    for (let i = 0; i < AXES.length; i++) { const a = AXES[i]; d[a] = was[a] + (a === 'yaw' ? angle(me.yaw - was.yaw) : me[a] - was[a]) * f + off.get(i); }
+    for (let i = 0; i < AXES.length; i++) { const a = AXES[i]; d[a] = was[a] + apart(a, me, was) * f + off.get(i); }
     if (Math.abs(me.roll - was.roll) <= 0.5) d.roll = was.roll + (me.roll - was.roll) * f;
     return d;
   }

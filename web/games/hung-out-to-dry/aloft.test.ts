@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
-import { Aloft, Track } from './aloft.ts';
+import { Aloft } from './aloft.ts';
 import { Controls } from './controls.ts';
 import { ground, PEGS, strung } from './land.ts';
 import { Trail } from './line.ts';
 import { hungOutToDry } from './match.ts';
+import { Track, place } from './track.ts';
 import { lagged, type Lag } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -116,7 +117,7 @@ test('someone whose controls are late waits in front of a hill, and isn’t seen
   assert.ok(crashed, 'it still crashes'); assert.ok(deepest < 1.5, `${deepest} m inside`);
 });
 test('the same view twice changes nothing', () => {
-  const t = new Track(), at = (x: number): G.Plane => ({ ...plane, p: [x, 50, 0, 0, 0, 0, 0] }), out = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, f: 0, life: 0 };
+  const t = new Track(), at = (x: number): G.Plane => ({ ...plane, p: [x, 50, 0, 0, 0, 0, 0] }), out = place();
   const plane = setup(1).view().players[0];
   for (const n of [0, 1, 2, 2, 2]) t.add(n / 30, at(n * 2), n / 30);
   assert.ok(t.draw(0.08, TICK, out)); assert.ok(Math.abs(out.x - 4.8) < 0.2, `${out.x}`);

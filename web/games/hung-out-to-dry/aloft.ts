@@ -3,114 +3,18 @@ import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
 import type { Drawn } from './drawn.ts';
-import { Ease } from './ease.ts';
 import { Trail, falling } from './line.ts';
 import { Ahead } from './predict.ts';
+import { Clock, Track, place } from './track.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { clamp, turn } from '../../kit/math.ts';
+import { clamp } from '../../kit/math.ts';
 
-/** Others are drawn at least this far behind, and as far as this if their views come unevenly, a few hundredths of a second slower or faster until they are. */
-const BEHIND = 0.1, FURTHEST = 0.2, SLEW = 0.03;
-/** When views are late, the others fly on as they were for this long, and then slow down and stop. */
-const ON = 0.3, STOP = 0.2;
 /** With no frame drawn for this long, nobody is looking. */
 const ASLEEP = 0.3;
 /** How long what falls takes to get from where it was seen to hang to where it is. */
 const JOIN = 0.6;
-/** Further than this and something isn't put right but somewhere else. */
-const JUMP = 24;
 /** When the server has used this many more of our controls and says nothing of what we took, somebody else had it first. */
 const DENIED = 12;
-
-/** The server's clock, read off when views come but running as evenly as frames do. If it didn't, everything that flies by would shiver. */
-class Clock {
-  time = NaN;
-  /** How much later than the quickest nearly all views come. */
-  late = 0;
-  private off = Infinity;
-  heard(time: number, now: number) {
-    const o = now - time;
-    this.off = Math.min(this.off + 0.00005, o);
-    this.late = Math.max(0, this.late + (o - this.off > this.late ? 0.004 : -0.0002));
-  }
-  run(now: number, dt: number) {
-    const to = now - this.off, by = to - this.time;
-    this.time = Math.abs(by) < 0.25 ? this.time + dt * (1 + clamp(by * 2, -SLEW, SLEW)) : to;
-  }
-}
-/** One plane in one view. `p` is as in the view, but `yaw` goes on past half a turn. */
-type Seen = { t: number; life: number; f: number; p: number[] };
-type Place = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; roll: number; side: number; f: number; life: number };
-const place = (): Place => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, f: 0, life: 0 });
-const AXES = ['x', 'y', 'z', 'yaw', 'pitch', 'w'] as const, YAW = 3, W = 5, ROLL = 6, KEEP = 12;
-/** The way someone else has flown, as a smooth curve through where the views had them. */
-export class Track {
-  private seen: Seen[] = [];
-  private off = new Ease(AXES.length, 10); private life = 0;
-  private a = place(); private b = place(); private c = place(); private d = place();
-  get newest() { return this.seen.at(-1); }
-  /** Another view of them. What is drawn at `t` doesn't jump, though this may show that they weren't quite where we thought. */
-  add(time: number, { p, f, life }: G.Plane, t: number) {
-    if (time <= (this.newest?.t ?? -Infinity)) return;
-    const { seen, a, b, c, d } = this, last = seen.at(-1), was = !!last && last.life === life && this.at(t, a) && this.at(t - TICK, b);
-    // How they got here while nothing was heard isn't known.
-    if (last && time - last.t > ON + STOP) seen.length = 0;
-    // Told twice of the same moment, the last word counts, as nothing can be worked out from no time at all.
-    if (last?.t === time) seen.pop();
-    const s = seen.length < KEEP ? { t: 0, life: 0, f: 0, p: [0, 0, 0, 0, 0, 0, 0] } : seen.shift()!;
-    s.t = time; s.life = life; s.f = f;
-    for (let i = 0; i < p.length; i++) s.p[i] = p[i];
-    if (last) s.p[YAW] = last.p[YAW] + turn(p[YAW] - last.p[YAW]);
-    seen.push(s);
-    if (!was || !this.at(t, c) || !this.at(t - TICK, d) || Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > JUMP) return;
-    for (let i = 0; i < AXES.length; i++) { const k = AXES[i]; this.off.shift(i, a[k] - c[k], (a[k] - b[k] - c[k] + d[k]) / TICK); }
-  }
-  /** How fast number `j` was changing at view `i`, from the views on either side, or if it is the last, as it was coming to. */
-  private pace(i: number, j: number): number {
-    const { seen } = this, s = seen[i], a = seen[i - 1], b = seen[i + 1], before = a && a.life === s.life && !(a.f & G.IS_OUT), after = b && b.life === s.life;
-    if (j === YAW) return s.p[W];
-    if (before && after) return (b.p[j] - a.p[j]) / (b.t - a.t);
-    if (after) return (b.p[j] - s.p[j]) / (b.t - s.t);
-    if (!before) return 0;
-    const v = (s.p[j] - a.p[j]) / (s.t - a.t), q = seen[i - 2];
-    return q && q.life === s.life && !(q.f & G.IS_OUT) ? 2 * v - (s.p[j] - q.p[j]) / (s.t - q.t) : v;
-  }
-  /** Where they were at `t` as far as the views say, into `o`. False if they weren't flying. */
-  at(t: number, o: Place): boolean {
-    const { seen } = this;
-    let i = seen.length - 1;
-    while (i > 0 && seen[i].t > t) i--;
-    const a = seen[i], b = seen[i + 1];
-    if (!a) return false;
-    o.f = a.f; o.life = a.life;
-    if (a.f & G.IS_OUT) return false;
-    t -= a.t;
-    const rolled = b && b.p[ROLL] > a.p[ROLL] ? b.p[ROLL] + b.t - a.t - t : Infinity;
-    if (rolled <= P.ROLL_REST) { o.roll = rolled; o.side = b.f & G.LEFT ? -1 : 1; } else { o.roll = clamp(a.p[ROLL] - t, 0, P.ROLL_REST); o.side = a.f & G.LEFT ? -1 : 1; }
-    if (b && b.life === a.life && t >= 0) {
-      const h = b.t - a.t, u = t / h, v = 1 - u;
-      for (let j = 0; j < AXES.length; j++) o[AXES[j]] = (1 + 2 * u) * v * v * a.p[j] + u * v * v * h * this.pace(i, j) + u * u * (3 - 2 * u) * b.p[j] - u * u * v * h * this.pace(i + 1, j);
-      return true;
-    }
-    // Nothing after it, or before: round the turn they were in.
-    if (t > ON) t = ON + STOP * (1 - Math.exp((ON - t) / STOP));
-    const w = a.p[W], vx = this.pace(i, 0), vz = this.pace(i, 2), s = Math.abs(w) > 1e-3 ? Math.sin(w * t) / w : t, c = Math.abs(w) > 1e-3 ? (1 - Math.cos(w * t)) / w : 0;
-    o.x = a.p[0] + vx * s + vz * c; o.y = a.p[1] + this.pace(i, 1) * t; o.z = a.p[2] + vz * s - vx * c;
-    o.yaw = a.p[YAW] + w * t; o.pitch = a.p[4]; o.w = w;
-    return true;
-  }
-  /** Where to draw them at `t`. */
-  draw(t: number, dt: number, o: Place) {
-    const { off } = this;
-    off.fade(dt);
-    const up = this.at(t, o);
-    if (!up || o.life !== this.life) off.clear();
-    this.life = o.life;
-    if (!up) return false;
-    for (let i = 0; i < AXES.length; i++) o[AXES[i]] += off.get(i);
-    return true;
-  }
-}
 
 type Fall = Extract<G.Event, { e: 'cut' | 'crash' }>;
 /** Something that befell others, kept until they are drawn where it did: whose line it was, how that was before, and what fell off it. */
@@ -128,7 +32,6 @@ export class Aloft {
   shown: G.View | null = null;
   loose: G.Loose[] = [];
   private clock = new Clock();
-  private behind = BEHIND;
   private tracks = new Map<number, Track>();
   private spot = place();
   private view_: G.View | null = null; private fallen: G.Loose[] = [];
@@ -148,10 +51,10 @@ export class Aloft {
   /** The server's clock now. */
   get time() { return this.clock.time; }
   /** The moment others are drawn in. */
-  get moment() { return this.clock.time - this.behind; }
+  get moment() { return this.clock.moment; }
   /** Nobody is looking, as in a tab in the background. */
-  asleep(now: number) { return now - this.framed > ASLEEP; }
-  drawn(id: number) { let d = this.all.get(id); if (!d) this.all.set(id, d = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, v: P.CRUISE, f: 0, on: false, life: -1, trail: new Trail(), hang: [] }); return d; }
+  private asleep(now: number) { return now - this.framed > ASLEEP; }
+  drawn(id: number) { let d = this.all.get(id); if (!d) this.all.set(id, d = { ...place(), v: P.CRUISE, on: false, life: -1, trail: new Trail(), hang: [] }); return d; }
 
   /** One tick of our own controls. Gives back what to send. What we fly by is ours at once, as the server nearly always says too. */
   tick(k: P.Control) {
@@ -244,7 +147,6 @@ export class Aloft {
   private fly(now: number, dt: number, part: number) {
     this.flown = now;
     this.clock.run(now, dt);
-    this.behind += clamp(clamp(this.clock.late + 0.045, BEHIND, FURTHEST) - this.behind, -SLEW * dt, SLEW * dt);
     const { spot: s, moment } = this;
     for (const p of this.shown!.players) {
       const d = this.drawn(p.id);
@@ -258,9 +160,9 @@ export class Aloft {
       } else {
         d.on = !!this.tracks.get(p.id)?.draw(moment, dt, s);
         if (!d.on) continue;
-        if (d.life !== s.life) { d.trail.reset(); d.life = s.life; }
+        if (d.life !== s.life) d.trail.reset();
         else if (dt) d.v += (clamp(Math.hypot(s.x - d.x, s.y - d.y, s.z - d.z) / dt, 0, 120) - d.v) * Math.min(1, dt * 4);
-        d.x = s.x; d.y = s.y; d.z = s.z; d.yaw = s.yaw; d.pitch = s.pitch; d.w = s.w; d.roll = s.roll; d.side = s.side; d.f = s.f;
+        Object.assign(d, s);
       }
       // The line follows on behind, so nothing on its way may be in front, as it is after being put back a little.
       const { pts } = d.trail, fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);

@@ -13,7 +13,7 @@ type Line = { kinds: string; dyes: number[]; span: number; on: number; lost: str
 /** Your line, or that of whoever is watched, in the corner. */
 export function lineBox(into: HTMLElement, signal: AbortSignal) {
   // Where the pieces start.
-  const FROM = 102;
+  const FROM = 76;
   const box = mount<Line>(into, signal, m => {
     const n = m.kinds.length, w = m.span * 16, all = w + m.on * 16, rope = (x: number) => { const t = x / all; return m.on ? 12 + 40 * t * (1 - t) : 13 - 13 * t + 52 * t * (1 - t); };
     // More than there is room for are only counted.

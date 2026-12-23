@@ -115,9 +115,9 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     const seeking = tagged && learning && !!me && !brought && !mine?.kinds;
     if (tagged) {
       const soon = hoop.left < G.WARN, full = !!mine?.kinds.length;
+      tags.keep(at.x, at.y, at.z, L.HOOP + 1, L.HOOP + 1);
       // Not while you fly through it.
       if (!seeking && Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) > 32) tags.put('hoop', { cls: full || spectating ? 'sun' : '', words: spectating ? 'Hoop' : `${full ? 'Deliver' : 'Hoop'} ${metres(at)}`, ring: soon ? hoop.left / G.WARN : 1, inside: soon ? String(Math.ceil(hoop.left)) : '', edge: true }, at.x, at.y + L.HOOP + 3, at.z);
-      tags.keep(at.x, at.y, at.z, L.HOOP + 1, L.HOOP + 1);
       if (soon && !seeking) { tags.put('next', { cls: '', words: spectating ? 'Next hoop' : `Next hoop ${metres(to)}`, edge: true }, to.x, to.y + L.HOOP + 3, to.z); tags.keep(to.x, to.y, to.z, L.HOOP + 1, L.HOOP + 1); }
     }
     if (seeking && flying) {

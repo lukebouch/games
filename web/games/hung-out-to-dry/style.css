@@ -29,7 +29,7 @@
 
 /* ---- the drawings (ink.ts) ---- */
 :is(.hd-hud,.hd-load,.hd-result) svg{display:block;overflow:visible;stroke-linejoin:round;stroke-linecap:round}
-.hd-edge{fill:none;stroke:var(--ink);stroke-width:3.6}.hd-band{fill:var(--ink);opacity:.3}
+.hd-edge{fill:none;stroke:var(--ink);stroke-width:3.6}
 .hd-peg{fill:none;stroke:var(--ink);stroke-width:3.4}
 .hd-rope{fill:none;& :first-child{stroke:var(--ink);stroke-width:4.6}& :last-child{stroke:var(--paper);stroke-width:1.8}}
 .hd-pin{stroke:var(--ink);stroke-width:1.8;fill:#fff3dc59;& .wood{fill:#d9a45c}& .spring{stroke-width:2.4}}.hd-pin.spent .wood{fill:#f3dcae}
@@ -39,7 +39,7 @@
 
 /* ---- your line ---- */
 .hd-line{position:absolute;left:0;top:0;& svg{height:4.75em}& g{transition:transform .35s cubic-bezier(.2,.9,.3,1)}}
-.hd-count{position:absolute;left:.6em;top:.55em;display:grid;place-items:center;min-width:1.4em;height:1.3em;padding:.08em .24em 0;font-size:2.7em;font-weight:800;line-height:1;letter-spacing:-.03em;rotate:-1.5deg;transform-origin:50% 0;&:before,&:after{font-size:.37em}&:has(small){height:1.74em;padding-bottom:.12em}& small{font-size:.4em;letter-spacing:0;padding:0 .4em;background:var(--sun);border-radius:.3em}
+.hd-count{position:absolute;left:.6em;top:.55em;display:grid;place-items:center;min-width:1.6em;height:1.5em;padding:.3em .3em 0;font-size:2em;font-weight:800;line-height:1;letter-spacing:-.03em;rotate:-1.5deg;transform-origin:50% 0;&:before,&:after{font-size:.5em}&:has(small){height:2.1em;padding-bottom:.12em}& small{font-size:.54em;letter-spacing:0;padding:0 .4em;background:var(--sun);border-radius:.3em}
   &.more{animation:hd-more .35s cubic-bezier(.2,1.6,.4,1)}&.less{animation:hd-less .5s}}
 .hd-hung{animation:hd-hang .45s cubic-bezier(.2,1.7,.4,1);&.gone{animation:hd-gone .7s calc(var(--i)*25ms) cubic-bezier(.5,0,.9,.6) both}&.home{animation:hd-home .5s calc(var(--i)*30ms) cubic-bezier(.5,0,.8,.4) both}}
 @keyframes hd-hang{from{transform:translateY(-14px) rotate(14deg)}}@keyframes hd-gone{to{transform:translate(-14px,90px) rotate(-50deg);opacity:0}}@keyframes hd-home{to{transform:translate(60px,-70px) scale(.5) rotate(30deg)}}

@@ -168,7 +168,11 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     if (!w || !h || display.lost) return;
     const saver = saving();
     if (!software) tiers.start = coarse.matches ? 'Medium' : 'High';
-    tiers.frame(dt, chosen, saver, devicePixelRatio || 1);
+    const limit = () => {
+      const pixels = tiers.level === 'High' ? 3000000 : tiers.level === 'Medium' ? 1400000 : software ? 172000 : 650000;
+      return Math.min(tiers.level === 'High' ? 2 : 1.5, Math.sqrt(pixels / (w * h)));
+    };
+    tiers.frame(dt, chosen, saver, devicePixelRatio || 1, limit());
     const level = tiers.level;
     const high = level === 'High';
     renderer.shadowMap.enabled = level !== 'Low';
@@ -178,9 +182,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
     }
-    const pixels = high ? 3000000 : level === 'Medium' ? 1400000 : software ? 172000 : 650000;
-    const scale = Math.min(tiers.ratio, high ? 2 : 1.5, Math.sqrt(pixels / (w * h)));
-    if (display.fit(w, h, scale)) {
+    if (display.fit(w, h, Math.min(tiers.ratio, limit()))) {
       camera.fov = w < h ? 68 : 54;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();

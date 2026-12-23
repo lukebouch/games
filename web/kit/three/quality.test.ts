@@ -82,3 +82,58 @@ test('a frame rate held down by the FPS cap is no reason to lower the lighting',
     assert.equal(q.ratio, 1.75);
   } finally { setCap(0); }
 });
+
+/** A machine whose frames take `fixed` ms however sharp they are, and `drawn` ms more at one pixel to each CSS pixel. */
+function play(q: Quality, fixed: number, drawn: number, seconds: number, setting: Lighting = 'High', density = 1) {
+  const sharp: number[] = [];
+  for (let t = 0; t < seconds;) {
+    const dt = Math.max(1 / 60, (fixed + drawn * q.ratio ** 2) / 1000);
+    q.frame(dt, setting, false, density); t += dt; sharp.push(q.ratio);
+  }
+  return sharp;
+}
+const share = (sharp: number[], of: (r: number) => boolean) => sharp.filter(of).length / sharp.length;
+
+test('a slow start doesn\'t leave the picture blurry at a steady 40 to 57 FPS', () => {
+  for (const setting of ['Auto', 'High'] as const) for (const fixed of [18, 20, 24]) {
+    const q = new Quality();
+    play(q, 5, 200, 8, setting);
+    assert.ok(q.ratio < 0.6);
+    play(q, fixed, 0.5, 30, setting);
+    assert.equal(q.ratio, 1, `${setting}, ${fixed} ms`);
+  }
+});
+
+test('pixels are kept when giving them up wouldn\'t make frames quicker', () => {
+  const q = new Quality(), sharp = play(q, 33, 1, 180);
+  assert.ok(share(sharp, r => r === 1) > 0.9);
+  assert.ok(Math.min(...sharp) >= 0.8);
+});
+
+test('a graphics card that is short of time still gets fewer pixels, and is seldom asked for more', () => {
+  const q = new Quality(), sharp = play(q, 4, 60, 300);
+  assert.ok(q.ratio < 0.65);
+  assert.ok(share(sharp.slice(sharp.length / 2 | 0), r => r > 0.65) < 0.1);
+});
+
+test('one long frame, as when the canvas is resized, doesn\'t undo a cut that helped', () => {
+  const q = new Quality();
+  for (let i = 0; i < 31; i++) q.frame(1 / 30, 'High', false, 1);
+  const cut = q.ratio;
+  assert.ok(cut < 1);
+  q.frame(0.1, 'High', false, 1);
+  for (let i = 0; i < 32; i++) q.frame(1 / 35, 'High', false, 1);
+  assert.ok(q.ratio <= cut);
+});
+
+test('a cut starts from what the game draws, if it draws less than it might', () => {
+  const q = new Quality();
+  for (let i = 0; i < 31; i++) q.frame(1 / 30, 'High', false, 2, 0.8);
+  assert.ok(q.ratio < 0.8);
+});
+
+test('a machine too slow for its frames to be told apart still gives up pixels', () => {
+  const q = new Quality();
+  play(q, 5, 1000, 30);
+  assert.equal(q.ratio, 0.5);
+});

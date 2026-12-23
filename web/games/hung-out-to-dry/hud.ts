@@ -86,6 +86,8 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     const far = Math.sqrt(best);
     return far < HUNT && (far < CLOSE || (-Math.sin(d.yaw) * dx - Math.cos(d.yaw) * dz) / (Math.hypot(dx, dz) || 1) > 0.75) ? far : Infinity;
   }
+  /** Whether the straight way there is through a mountain. */
+  const hidden = (d: Drawn, x: number, y: number, z: number) => { for (let k = 1; k < 12; k++) { const f = k / 12; if (L.surface(d.x + (x - d.x) * f, d.z + (z - d.z) * f) > d.y + (y - d.y) * f - 2) return true; } return false; };
   /** The washing line that is quickest got to, for somebody new. It isn't left for one that is hardly better. */
   function washing(d: Drawn, pegs: string, now: number) {
     const lines = L.strung(), was = aimed, bare = (i: number) => !(parseInt(pegs[i] ?? '0', 32) & 14);
@@ -93,7 +95,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     let least = Infinity;
     aimedTill = now + 700;
     lines.forEach(({ a, b }, i) => {
-      const x = (a[0] + b[0]) / 2 - d.x, z = (a[2] + b[2]) / 2 - d.z, ahead = (-Math.sin(d.yaw) * x - Math.cos(d.yaw) * z) / (Math.hypot(x, z) || 1), cost = Math.hypot(x, a[1] - d.y, z) * (1.7 - ahead) * (i === was ? 0.6 : 1);
+      const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2, x = mx - d.x, z = mz - d.z, ahead = (-Math.sin(d.yaw) * x - Math.cos(d.yaw) * z) / (Math.hypot(x, z) || 1), cost = Math.hypot(x, a[1] - d.y, z) * (1.7 - ahead) * (i === was ? 0.6 : 1) * (hidden(d, mx, a[1], mz) ? 4 : 1);
       if (!bare(i) && cost < least) { least = cost; aimed = i; }
     });
     return lines[aimed];

@@ -5,7 +5,7 @@ import { forDevice } from '../../../kit/input/device.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Show } from '../parts.ts';
-import { nearest } from '../radio/lines.ts';
+import { nearest } from '../finale/trip.ts';
 import { ploughed } from '../railway/weather.ts';
 import { want } from '../sound/moments.ts';
 import { Lumps } from '../wave/spray.ts';

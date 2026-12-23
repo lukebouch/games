@@ -61,7 +61,7 @@ function build(k: Kit) {
   k.deco(0.8, 0.22, 0.5, TIMBER, -160.2, 0.9, -205.2, { ry: 0.6 }); k.deco(0.6, 0.45, 0.6, NAVY, -157.4, 1, -204.4, { ry: 0.4 }); k.deco(0.95, 0.1, 0.95, NAVY, -157.4, 1, -204.4, { ry: 0.4 }); k.deco(0.62, 0.08, 0.62, GOLD, -157.4, 1.12, -204.4, { ry: 0.4 }); k.deco(0.18, 0.6, 0.3, PLANK, -158.6, 1, -206.4, { rz: 1.4 });
 }
 export const octopus: State = {
-  id: 'octopus', says: 'There is an octopus asleep on the wreck at Smugglers’ Cove. It is a light sleeper, and it is not light.', at: [X, DECK, Z], r: 23, build, on: d => (d.weather === 'storm' ? 0.5 : 1),
+  id: 'octopus', at: [X, DECK, Z], r: 23, build, on: d => (d.weather === 'storm' ? 0.5 : 1),
   finds: [[-165.1, DECK, -208.9, ['grenades', 'smoke', 'hook']], [-169.9, DECK, -219.3, ['scuba', 'fins', 'radar']], [-156.4, 1, -210.4, ['smock', 'tent', 'grenades']]],
   answers: [{ at: [X, DECK + 4, Z], r: 4.4, sound: grumble, lasts: 4 }],
   hums: [{ at: [X + 1.5, DECK + 2, Z], every: [4.6, 5.2], far: 46, loud: 0.8, sound: snore }],

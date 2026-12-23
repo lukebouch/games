@@ -71,7 +71,7 @@ function cow(k: Kit) {
   rod(k, [0, 1.75, -0.95], [0.1, 0.9, -1.2], 0.08, WHITE); k.deco(0.16, 0.26, 0.16, INK, 0.1, 0.72, -1.2); k.deco(0.24, 0.28, 0.24, GOLD, 0.24, 1.16, 1.28, { voice: 'cowbell' });
 }
 export const circles: State = {
-  id: 'circles', says: 'About the corn at Harvest Farm: it was like that when we got here.', on: d => (d.season === 'summer' ? 1.2 : d.season === 'autumn' ? 0.6 : 0),
+  id: 'circles', on: d => (d.season === 'summer' ? 1.2 : d.season === 'autumn' ? 0.6 : 0),
   at: [X, G + 1, Z], r: 22, build, alters: b => (gone(b) ? null : b),
   finds: [[X + 10.9, G, Z - 6.9, ['radar', 'smock', 'hook']], [X - 10.9, G, Z + 6.9, ['bubbles', 'bouncer', 'pad']], [X - 12, G, Z, ['smoke', 'duck', 'bush']]],
   answers: [{ at: [-12, 17.4, -26.4], r: 1.8, sound: moo, lasts: 1.5 }], hums: [{ at: [X, G + 1, Z], every: [1.4, 1.4], far: 24, loud: 0.7, sound: hum }],

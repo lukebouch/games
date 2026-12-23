@@ -63,7 +63,7 @@ function build(k: Kit, ground: Ground) {
   const [ox, oz, oy] = TOWERS[2]; k.off(0.16, 2.9, 0.16, RED, ox - 0.5, oy, oz - 0.5); k.off(0.16, 3, 0.16, RED, DOWN[0] + 0.5, DOWN[1], DOWN[2] + 0.5); k.deco(0.7, 0.7, 0.05, GAY[0], DOWN[0] + 0.5, DOWN[1] + 2, DOWN[2] + 0.6, { rz: 0.785 }); k.mark('zip', ox, oy, oz, { to: [...DOWN] });
 }
 export const castle: State = {
-  id: 'castle', says: 'There is a castle on Thunder Peaks that was not there at bedtime. Two buckets are missing from stores.', at: [-190, 25, -126], r: 39, build, on: d => (d.season === 'winter' ? (d.white ?? 0) + 0.8 : 0),
+  id: 'castle', at: [-190, 25, -126], r: 39, build, on: d => (d.season === 'winter' ? (d.white ?? 0) + 0.8 : 0),
   finds: [[TOWERS[1][0] + 0.3, TOWERS[1][2] + 0.05, TOWERS[1][1] + 0.7, ['sniper', 'goldSniper', 'wings'], 'up'], [-194.6, 25, -126.5, ['smock', 'tent', 'smoke']], [-186.6, 25, -122.2, ['grenades', 'boots', 'hook']]],
   answers: GUARDS.map(([x, y, z]) => ({ at: [x, y + 1.7, z] as P3, r: 1.2, sound: clank, lasts: 1.2 })),
   hums: [{ at: [-190, 28, -126], every: [6, 14], far: 26, loud: 0.5, sound: flump }],

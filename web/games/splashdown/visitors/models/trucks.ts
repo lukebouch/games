@@ -58,7 +58,7 @@ const ICE = [0, 4.6, -8.8] as const, DOG = [-7.6, 3.4, -8.6] as const;
 function doughnut(r: Rig) { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; r.push().rz(a).box(0.62, 0.6, 0.5, BUN, 0, 0.72).box(0.6, 0.5, 0.56, PINK, 0, 0.76).box(0.07, 0.2, 0.6, [WHITE, SKY, GOLD][i % 3], 0.1, 0.8 - (i % 2) * 0.12).pop(); } }
 
 export const trucks: Visitor = {
-  id: 'trucks', name: 'Food Trucks', says: 'The food trucks are at', c: '#f58fa6',
+  id: 'trucks', name: 'Food Trucks', c: '#f58fa6',
   build(k) {
     truck(k, -7, -8.8, 0, '#e2483d', GOLD, 'HOT DOGS', 0.066, hotdog); truck(k, 0.5, -9.2, 0, '#7fc8e8', PINK, 'ICES', 0.1, cone); truck(k, 7.8, -8.8, 0, '#3f9148', '#f0c04e', 'TACOS', 0.1, taco, false);
     truck(k, -8.5, 0.8, 3, '#ffb03a', RED, 'BURGERS', 0.075, burger, true); truck(k, 9.4, 1.2, 1, '#5a4536', CREAM, 'COFFEE', 0.085, cup); truck(k, -7.4, 9, 2, '#dfe9d2', '#6fb23f', 'SALAD', 0.1, salad);

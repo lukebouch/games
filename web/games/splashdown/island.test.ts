@@ -129,7 +129,7 @@ test('every chest can be walked, swum or ridden to, and so can every secret', ()
   for (const m of marksOf('loot')) if (m.y < 0) assert.ok(canReach(m, 6), `nobody can swim to the ${name(m)}`);
 });
 
-test('there are twenty secrets, each once, and the log knows them all', () => {
+test('there are twenty secrets, each once, and each has a name', () => {
   const table = JSON.parse(readFileSync(new URL('../../scripts/splashdown-island/secrets.json', import.meta.url), 'utf8')) as { n: number; name: string }[], all = Array.from({ length: 20 }, (_, i) => i + 1);
   assert.deepEqual(marksOf('secret').map(m => m.n).sort((a, b) => a! - b!), all); assert.deepEqual(table.map(s => s.n), all); assert.equal(new Set(table.map(s => s.name)).size, 20);
 });

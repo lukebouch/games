@@ -56,7 +56,7 @@ function aloft(r: Rig, t: number, puffed: boolean) {
 }
 
 export const balloons: Visitor = {
-  id: 'balloons', name: 'Balloon Meet', says: 'A balloon meet is at', c: '#4fb3ae', on: 'grass',
+  id: 'balloons', name: 'Balloon Meet', c: '#4fb3ae', on: 'grass',
   build(k) {
     teapot(k); lying(k);
     // Where the one in the air is tied, with a crate to stand on and wave from.

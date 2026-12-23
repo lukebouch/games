@@ -13,7 +13,6 @@ import { contact, lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { groundAt, waterAt, type Post, type World } from '../../paintball/world.ts';
 import { KINDS, NAMES, kindOf } from '../gear.ts';
-import { glimpse } from '../guide/glimpse.ts';
 import { find } from '../models.ts';
 import type { Mine, Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
@@ -31,12 +30,11 @@ import type { Place } from './homes.ts';
 import * as L from './lines.ts';
 import { lumpsOf, strikes } from './lumps.ts';
 import { LOOKS } from './looks.ts';
-import { IDS } from './pages.ts';
 import { DOLLY, FOLK, GUS, HETTY, NELL, OOMPAH, OTTERS, OTTOLINE, PLUM, WICK, type Person } from './people.ts';
 import { balloon, bed, boat, bunch, camp, easel, hatch, lie, line, onEasel, props, snores, type Setting } from './props.ts';
 import * as S from './sounds.ts';
 import { crate, isWorn, sign, suitcase, thing } from './things.ts';
-import { BEATEN, DONE, EXITS, LEFT, NONE, OVER, SWAPS, TODO, WARE, WHO } from './told.ts';
+import { DONE, EXITS, NONE, OVER, SWAPS, TODO, WARE, WHO } from './told.ts';
 import { placeOf, saying, type Ware } from './words.ts';
 import './style.css';
 
@@ -47,7 +45,7 @@ const AHEAD = 3;
 /** How far off, in metres, somebody is drawn, what they have pitched, and what they work at, and from how far each is drawn with less to it, and with less again. */
 const SEEN = 230, PITCHED = 190, NEAR = 23, MID = 60;
 /** How near they look at whoever comes by, and how near somebody has to be to hear what they say, and to see it. */
-const LOOKS_AT = 9, HEARD = 26, READS = 13;
+const LOOKS_AT = 9, HEARD = 26, READS = 5;
 /** How far off a fight is no time to read, and for how many seconds after. */
 const FIGHT = 18, CALM = 2.6;
 const GLOW: Light = [1.5, 1.35, 1.1, 1], MARK: Light = [0.5, 0.5, 0.5, 1];
@@ -138,21 +136,13 @@ export const showFolk: Show = s => {
   }
   /** Who that favour is for now: whoever asked, or whoever something is to be taken to. */
   const waits = (o: One) => (o.ware.f >= 0 && FAVOURS[o.ware.f].sort === CARRY ? all[o.ware.on] ?? o : o);
-  const theirs = (o: One) => `${o.k.short.replace(/^the /, 'The ')}’${o.k.short.endsWith('s') ? '' : 's'}`;
   /** Something of yours to do has got further. */
   function told(now: readonly [number, number] | null) {
     const was = errand; errand = now;
     if (!now || was && was[0] === now[0] && was[1] === now[1]) return;
-    const o = all[now[0]], v = FAVOURS[o?.ware.f ?? -1], fresh = !was || was[0] !== now[0] || was[1] >= OVER;
-    if (!o) return;
-    if (now[1] === TODO || now[1] === DONE && v?.sort === CARRY) s.tell(S.agreed, 0, 0.7);
-    else if (now[1] === DONE) {
-      if (v?.sort === FETCH) s.say(fresh ? `${theirs(o)} ${v.thing}. Take it back and it will be worth your while` : `You have the ${v.thing}. ${o.k.short.replace(/^the /, 'The ')} will be glad of it`, true);
-      else if (v?.sort === SPLAT) s.say(`That did it. Go and tell ${o.k.short}`, true);
-      else s.tell(S.agreed, 0, 0.7);
-    } else if (now[1] === OVER) s.tell(S.thanked, 0, 0.8);
-    else if (now[1] === BEATEN) s.say('Somebody else got there first', false);
-    else if (now[1] === LEFT) s.say(`${o.k.short.replace(/^the /, 'The ')} had to go${was?.[1] === DONE ? ', but left you something on the crate' : ''}`, false);
+    if (!all[now[0]]) return;
+    if (now[1] === TODO || now[1] === DONE) s.tell(S.agreed, 0, 0.7);
+    else if (now[1] === OVER) s.tell(S.thanked, 0, 0.8);
   }
 
   // ---- Where they are, and what is heard of it
@@ -249,8 +239,6 @@ export const showFolk: Show = s => {
       const b = o.bodies[n], { pose: p } = b;
       if (!field.inView(b.x, b.y + 1, b.z, 1.7)) { b.seen = false; continue; }
       pose(b, dt);
-      // For the field guide.
-      if (!n && glimpse(IDS[o.p].id, b.x, b.y + o.k.tall / 2, b.z, o.k.tall)) { if (what === DANCE) glimpse(IDS[o.p].dance, b.x, b.y + o.k.tall / 2, b.z, o.k.tall); else if (night && (o.k.night === 'lantern' || what === NAP && at.rest >= 0)) glimpse(IDS[o.p].night, b.x, b.y + o.k.tall / 2, b.z, o.k.tall); }
       p.far = dist < NEAR ? 0 : dist < MID ? 1 : 2;
       let sunk = 0;
       if (what === DOWN) { const u = clamp((at.rest - OPENS) / (UNDER - OPENS), 0, 1); if (u >= 1) continue; sunk = u * u * (3 - 2 * u) * (o.k.tall + 0.3); }

@@ -51,7 +51,6 @@ export const showToys: Show = s => {
       afar(sound, x, y, z, loud, carry);
     },
     from(x, y, z, sound, loud = 1, carry = 46) { const p = out(q.t, x, y, z); afar(sound, p.x, p.y, p.z, loud, carry); },
-    news(words) { s.news(words); },
     burst(x, y, z, c, n, wide = 1, stain = false) { if (q.d < 90) { const p = out(q.t, x, y, z); s.burst([p.x, p.y, p.z], [0, 1, 0], c, n, wide, stain); } },
     wet(x, y, z, strength) { if (q.d < 70) { const p = out(q.t, x, y, z); s.splash(p.x, p.y, p.z, strength); } },
   };
@@ -87,7 +86,6 @@ export const showToys: Show = s => {
   return {
     view(v, o) {
       tick = v.tick; sweep = o.sweep ?? 0; spied = o.spied ?? NOBODY;
-      if (o.cross && !cross) s.say('Somebody’s old map! X marks the spot, on yours', true);
       cross = o.cross ?? null;
       if (v.toys !== told) { place(told = v.toys); done = null; }
       if (v.toyed !== done) change(done = v.toyed, v.tick);

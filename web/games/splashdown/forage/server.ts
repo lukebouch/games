@@ -46,7 +46,7 @@ const CHEST = 1.9, FURTHEST = 1.7;
 export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Taken[] = [], only?: readonly string[]): Part & { plants: readonly Grown[]; eats(p: Player, g: Grown): void } => {
   const used = [...taken, ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })), ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: BY[s.kind] + FURTHEST }] : [])), ...(h.world.marks ?? []).flatMap(m => (m.kind === 'chest' || m.kind === 'craft' ? [{ x: m.x, z: m.z, room: (m.kind === 'chest' ? CHEST : HULL) + FURTHEST }] : []))];
   const sown = fixed(sow(h.world, season, h.rnd, used, lures(wild), only)), plants = grown(landOf(h.world), sown);
-  const [odd] = ODD[Math.floor(h.rnd() * ODD.length)], gone = new Set<number>(), ripe = plants.filter(g => g.ripe), balls = ripe.filter(g => g.kind === PUFFBALL), food = ripe.filter(g => g.kind !== PUFFBALL);
+  const odd = ODD[Math.floor(h.rnd() * ODD.length)], gone = new Set<number>(), ripe = plants.filter(g => g.ripe), balls = ripe.filter(g => g.kind === PUFFBALL), food = ripe.filter(g => g.kind !== PUFFBALL);
   const BIN = 16, hw = h.world.w / 2, hd = h.world.d / 2, bnx = Math.max(1, Math.ceil(h.world.w / BIN)), bnz = Math.max(1, Math.ceil(h.world.d / BIN));
   const binList = (list: readonly Grown[]) => {
     const out: (Grown[] | undefined)[] = new Array(bnx * bnz);

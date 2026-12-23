@@ -130,7 +130,7 @@ function horse(k: Kit) {
 }
 
 export const film: Visitor = {
-  id: 'film', name: 'Film Set', says: 'A film crew is at', c: '#5fae4d',
+  id: 'film', name: 'Film Set', c: '#5fae4d',
   build(k) {
     k.deco(14.6, 0.03, 5.6, '#cfa468', -3.4, 0, -0.9); for (let i = 0; i < 2; i++) k.deco(14.6, 0.035, 0.16, '#b98d54', -3.4, 0, -1.6 + i * 1.3);
     street(k); foot(k); trailer(k); crew(k); horse(k);

@@ -8,9 +8,7 @@ import type { Mine, Show } from '../parts.ts';
 import type { Own, View } from '../protocol.ts';
 import { today as dayNow } from '../skies/today.ts';
 import { DAYS } from '../twists/days.ts';
-import { TASKS, isDone, type Task } from '../badges/tasks.ts';
 import type { Award } from './awards.ts';
-import { guideButton } from '../guide/reader.ts';
 import { postcard } from './postcard.ts';
 import { newTrip, note, sort, words } from './trip.ts';
 
@@ -23,7 +21,7 @@ const SAYS: Record<Award, (n: number) => [what: string, how: string]> = {
 
 export const showTrip: Show = ({ world, myId, me, name }) => {
   const trip = newTrip();
-  let v: View | null = null, own: Own | null = null, gull: Own['gull'] | null = null, badges: Task[] = [], since = 0, finds = 0, gold = 0, by = 0, last: Mine | null = null, made: HTMLElement | null = null;
+  let v: View | null = null, own: Own | null = null, gull: Own['gull'] | null = null, since = 0, finds = 0, gold = 0, by = 0, last: Mine | null = null, made: HTMLElement | null = null;
   /** Once, as the scores come up. */
   function make(v: View): HTMLElement | null {
     const w = world(), mine = v.players.find(p => p.id === myId), list = el('ul', 'sd-awards');
@@ -32,18 +30,18 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
     const won = (v.won ?? []).some(n => n === name(myId) || n === TEAM_NAMES[mine.team]), fate = own?.out ?? null;
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase(), day = v.day ? DAYS[v.day]?.name ?? null : null, n = Math.round(Math.abs(v.flight.x0 + v.flight.z0));
     let seed = n * 7919 + myId; const rnd = () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647; };
-    const card = postcard(w, trip, words(trip, { won, tied: won && v.won!.length > 1, fate, by: by ? name(by) : null, splats: mine.splats, finds, gold, day, sky: sort(dayNow(v)!), gull }, rnd), `${name(myId)}`, { day, won, n, date: today, patches: badges.filter(isDone).map(([k]) => TASKS[k].patch) });
+    const card = postcard(w, trip, words(trip, { won, tied: won && v.won!.length > 1, fate, by: by ? name(by) : null, splats: mine.splats, finds, gold, day, sky: sort(dayNow(v)!), gull }, rnd), `${name(myId)}`, { day, won, n, date: today });
     card.setAttribute('role', 'img'); card.ariaLabel = 'A postcard of your trip, with the way you went drawn on the island';
     const save = button('ghost', () => card.toBlob(b => {
       if (!b) return;
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'splashdown-postcard.png'; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }), 'Save postcard');
-    return el('div', 'sd-keep', el('figure', '', card, el('div', 'sd-keep-do', guideButton(), save)), list);
+    return el('div', 'sd-keep', el('figure', '', card, el('div', 'sd-keep-do', save)), list);
   }
   return {
     view(next, o) {
-      v = next; own = o; badges = o.badges ?? badges; gull = o.gull ?? gull;
+      v = next; own = o; gull = o.gull ?? gull;
       if (o.got && o.got.n > finds) { finds = o.got.n; if (isGold(o.got.kind)) gold++; }
       if (o.out && o.by && o.by !== myId) by = o.by;
     },

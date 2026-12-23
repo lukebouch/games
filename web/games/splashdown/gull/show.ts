@@ -5,7 +5,6 @@ import { angle as turn, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { cast } from '../../paintball/world.ts';
 import { bird } from '../../paintball/roost.ts';
-import { glimpse } from '../guide/glimpse.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { lookOf } from '../wardrobe/deal.ts';
@@ -58,8 +57,8 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
       if (!me) mine = null;
       for (const d of v.dabs ?? []) if (!heard.has(d.id)) { heard.add(d.id); if (d.by === myId) { tell(plip, 0, 0.7); if (d.id % 3 === 0) tell(squawk, 0, 0.6); } else if (from(...d.p) < HEARD) sound(d.id % 3 ? plip : squawk, ...d.p, 0.8); }
       if (o.gull) {
-        if (had && o.gull[0] > had[0]) { tell(munch); say(o.gull[0] === 1 ? 'Fries! You are a natural' : `${o.gull[0]} helpings of fries`, false); }
-        if (had && o.gull[1] > had[1]) { tell(squawk); say(o.gull[1] === 1 ? 'Right on the head!' : `Right on the head! That is ${o.gull[1]}`, true); }
+        if (had && o.gull[0] > had[0]) tell(munch);
+        if (had && o.gull[1] > had[1]) tell(squawk);
         had = [o.gull[0], o.gull[1]];
       }
     },
@@ -114,7 +113,7 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
         const u = b.beat % 1, flaps = id === myId && mine ? mine.flap : !!(b.f & FLAPPING), beat = (u < 0.4 ? Math.cos(u / 0.4 * Math.PI) : -Math.cos((u - 0.4) / 0.6 * Math.PI)) * (flaps ? 0.75 : 0.12);
         const set = () => r.reset().move(b.x, b.y + 0.3, b.z).ry(b.yaw).rx(b.pitch * 0.8 + b.spin).rz(b.roll).move(0, -0.3, 0).scale(SIZE);
         // It leaves them holding the bird's head, where a small one of their own hat goes.
-        bird(set(), 'gulls', id, t, b.spread, beat, 0); if (id !== myId && glimpse('gull', b.x, b.y + 0.3, b.z, 1.2)) glimpse('gull/hat', b.x, b.y + 0.3, b.z, 1.2);
+        bird(set(), 'gulls', id, t, b.spread, beat, 0);
         hatOf(hatOn(id)).draw(r.move(0, 0.095, 0.01).scale(0.47), colour(id), t);
         bandana(set(), colour(id), b.spread);
       }

@@ -67,7 +67,7 @@ export type Works = {
   reveal(p: Player, seconds: number): void;
   /** The same of one person alone. */
   spot(p: Player, whom: Player, seconds: number): void;
-  /** Someone has found out a secret, for the explorer's log. */
+  /** Someone has found out a secret. */
   learnt(p: Player, name: string): void;
   /** Marks a place on their own map with a cross, and takes it off everyone's once it has been dug up. */
   cross(p: Player, at: Spot): void;
@@ -90,7 +90,6 @@ export type Look = {
 export type Effects = {
   /** Plays a sound there. `carry` is how far off it can still be heard, in metres, and `by` whoever it goes about with, by id. */ play(s: Sound, loud?: number, carry?: number, by?: number): void;
   /** The same from somewhere else than the toy itself. */ from(x: number, y: number, z: number, s: Sound, loud?: number, carry?: number): void;
-  /** Has the ranger tell everyone about it, in a sentence or two. Only for what matters to all of them. */ news(words: string): void;
   /** Throws out bits of a colour. */ burst(x: number, y: number, z: number, c: string, n: number, wide?: number, stain?: boolean): void;
   /** Water where it lands, on the ground or in the sea. */ wet(x: number, y: number, z: number, strength: number): void;
 };
@@ -253,5 +252,5 @@ export type Told = {
   /** How each is, DONE numbers each: `n`, `t`, `by` and `on`. */
   toyed: number[];
 };
-/** `cross` is where their old map says to dig, `sweep` the tick until which everyone shows on their map, `spied` the ids of those who do besides, and `learnt` the secrets they have found out this match, by name, for the explorer's log. */
+/** `cross` is where their old map says to dig, `sweep` the tick until which everyone shows on their map, `spied` the ids of those who do besides, and `learnt` the secrets they have found out this match, by name. */
 export type ToldOwn = { cross?: [x: number, z: number]; sweep?: number; spied?: number[]; learnt?: string[] };

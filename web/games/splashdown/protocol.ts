@@ -7,7 +7,6 @@ import type { Told as Band, ToldOne as BandOne } from './band/company.ts';
 import type { Told as Drops } from './drops/server.ts';
 import type { Flight } from './flight.ts';
 import type { Told as Awards } from './finale/awards.ts';
-import type { Told as Badges } from './badges/server.ts';
 import type { Told as Gulls, Mine as Gulled } from './gull/server.ts';
 import type { Told as Folk, ToldOne as FolkOne } from './folk/told.ts';
 import type { Told as Steeds, ToldOne as SteedOne } from './steeds/steeds.ts';
@@ -55,6 +54,6 @@ export type View = K.View & Sea & Tools & Fleet & Balloons & Steeds & Rides & Ra
   dropped: Find[];
 };
 /** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only water for a gun they had. `use` is what a press of G would go to: the name of a part (parts.ts Part), or USE_FIND for what lies at their feet. */
-export type Own = K.Own & ParkOne & FolkOne & SteedOne & Foraging & BandOne & Hunting & PalOne & Badges & OwnToys & Gulled & { got?: { n: number; kind: Kind; more?: 1 }; use?: string };
+export type Own = K.Own & ParkOne & FolkOne & SteedOne & Foraging & BandOne & Hunting & PalOne & OwnToys & Gulled & { got?: { n: number; kind: Kind; more?: 1 }; use?: string };
 /** And USE_ELSE for a part that has no name of its own. */
 export const USE_FIND = 'find', USE_ELSE = '?';

@@ -8,7 +8,7 @@ import { cast, type World } from '../../paintball/world.ts';
 import { KINDS } from '../gear.ts';
 import { find } from '../models.ts';
 import type { Show } from '../parts.ts';
-import { nearest } from '../radio/lines.ts';
+import { nearest } from '../finale/trip.ts';
 import { ridesOf } from '../rides/lines.ts';
 import { DAYS } from '../skies/days.ts';
 import { want } from '../sound/moments.ts';
@@ -107,7 +107,7 @@ export const showTwister: Show = stage => {
       // The cable cars hang still by the clock, here as there.
       const key = v.halts.join();
       if (key !== stops) { stops = key; ridesOf(w).cables.forEach((c, i) => halt(c, v.halts.flatMap((n, k) => (k % 3 === 0 && n === i ? [v.halts[k + 1], v.halts[k + 2]] : [])))); }
-      if (!v.twister.length) { if (litter) { if (told === 1 && v.phase === 'play') news('The twister has blown itself out. If anybody finds a cow, it is ours.'); told = 2; end(w, false); } return; }
+      if (!v.twister.length) { if (litter) { told = 2; end(w, false); } return; }
       const [n, start] = v.twister, me = stage.me(), t = Math.max(0, me?.gale ? me.gale.t - 1 + part : tick + part - start);
       if (n !== id) begin(w, n, t);
       s = t * TICK;

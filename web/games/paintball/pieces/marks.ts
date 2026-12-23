@@ -4,7 +4,7 @@ import { choice, num, piece } from './piece.ts';
 /**
  * Splashdown's, by kind. `loot` is somewhere a find can lie that nobody can walk to, and `chest` a chest, which `is` wood or gilded. `craft` is where something to drive waits, and `is` says what.
  * `zip` starts a zip line and leads to its other end, `cable` a stop of the cable car and leads to the next, `cannon` leads to where its shot comes down, `bounce` throws whoever lands on it `n` metres up, and `geyser` does so now and then.
- * `vent` gives off air to breathe under water. `secret` is something for the explorer's log, `n` being which.
+ * `vent` gives off air to breathe under water. `secret` is something to find out, `n` being which.
  */
 const KINDS = ['loot', 'chest', 'craft', 'zip', 'cable', 'cannon', 'bounce', 'geyser', 'vent', 'secret'] as const;
 /** Turn it to face another way. What it `leads` to is measured from its own middle and height. */

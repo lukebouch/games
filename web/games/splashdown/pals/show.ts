@@ -12,16 +12,14 @@ import { cast, type Post, type World } from '../../paintball/world.ts';
 import { PLAYS } from '../band/company.ts';
 import { CRAFT } from '../fleet/drive.ts';
 import { drawnFleet } from '../fleet/show.ts';
-import { glimpse } from '../guide/glimpse.ts';
 import { standsOf } from '../parklife/stand.ts';
 import type { Show, Spot } from '../parts.ts';
 import { drawnTrain } from '../railway/show.ts';
 import type { View } from '../protocol.ts';
 import { strew, strewn } from '../toys/toy.ts';
-import { DOES, ODD, PAGE, bundle } from './pages.ts';
-import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
+import { bundle, drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import { ABOARD, GLADLY, GOING, GROUND, MOPES, POINTS, ROOTS, SHAKES, SHOULDER, follows, go, newLead, newPal, put, type Lead, type Pal } from './go.ts';
-import { BEG, CRAB, DIG, DOG, DUCK, FOX, GREET, HOP, KID, KINDS, LOOK, PARROT, PIGLET, RACCOON, ROLL, SIT, SLEEP, SNIFF, SPIN, isOdd, kindOf, nameOf } from './kinds.ts';
+import { BEG, CRAB, DIG, DOG, DUCK, FOX, GREET, HOP, KID, KINDS, LOOK, PARROT, PIGLET, RACCOON, ROLL, SIT, SLEEP, SNIFF, SPIN, kindOf, nameOf } from './kinds.ts';
 import type { About } from './moves.ts';
 import { ROOM, TALL, postsAt, scene, seatIn } from './scenes.ts';
 import { rideIn } from './seats.ts';
@@ -44,7 +42,7 @@ type One = {
 };
 
 export const showPals: Show = s => {
-  const { field, myId, say, burst } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
+  const { field, myId, burst } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
   boxes.mesh.receiveShadow = true; field.adopt(boxes); field.adopt(shades);
   let v: View | null = null, all: One[] = [], movers: Pal[] = [], posts: Post[] = [], who: readonly number[] | null = null, tick = 0, time = 0, since = 0, turn = 0, offered = 0, pats = 0, world: World | null = null, looked = 0;
   const eye = { x: 0, y: 0, z: 0 }, off = (x: number, y: number, z: number) => Math.hypot(x - eye.x, y - eye.y, z - eye.z);
@@ -160,12 +158,9 @@ export const showPals: Show = s => {
     drawPal(r, o.d, pal, o.about, o.look, seen < FULL ? 0 : seen < PART ? 1 : 2, o.about.t, o.hark, o.kind === RACCOON && o.sign ? bundle : null, o.act[0] === WAIT && !o.met);
     const y = pal.place === GROUND && !pal.leap && !pal.swims;
     if (y && seen < 45) shades.rig.reset().move((pal.x + pal.hx) / 2, Math.min(pal.y, pal.hy) + 0.02, (pal.z + pal.hz) / 2).ry(Math.atan2(pal.hx - pal.x, pal.hz - pal.z)).box(size[1] * 1.3, 0.004, size[0] * 0.95, '#000');
-    const mid = pal.y + size[2] / 2, wide = Math.max(0.8, size[0]); glimpse(PAGE[o.kind], pal.x, mid, pal.z, wide); if (isOdd(o.look)) glimpse(ODD[o.kind], pal.x, mid, pal.z, wide); if (does(o)) glimpse(DOES[o.kind], pal.x, mid, pal.z, wide);
   }
   /** Whether you look out of your own eyes, rather than at yourself from behind. */
   const inside = () => { const m = s.me(), c = field.cam.position; return !!m && Math.hypot(c.x - m.x, c.z - m.z) < 0.5 && c.y - m.y < 2.1; };
-  /** Whether it is at what there is a picture of on its page. */
-  const does = ({ kind, pal, sign }: One) => { const d = pal.doing; return kind === DOG ? d === POINTS : kind === DUCK ? pal.swims : kind === PARROT ? d === SPIN || d === HOP || d === GLADLY : kind === RACCOON ? !!sign : kind === PIGLET ? d === ROLL && pal.since > 0.5 : kind === KID ? !!pal.leap : d === SLEEP && pal.since > 1; };
   const press = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 
   return {
@@ -178,10 +173,8 @@ export const showPals: Show = s => {
       if (who !== told.who && (!who || who.length !== told.who.length || who.some((n, i) => n !== told.who[i]))) meet(told);
       who = told.who;
       for (const o of all) {
-        const by = told.with[o.n], act = told.acts[o.n], sign = told.signs[o.n * 2], signed = told.signs[o.n * 2 + 1], name = nameOf(o.look);
+        const by = told.with[o.n], act = told.acts[o.n], sign = told.signs[o.n * 2], signed = told.signs[o.n * 2 + 1];
         if (by !== o.by) {
-          if (by === myId) say(isOdd(o.look) ? `${name} is coming with you. There aren't many like ${name}.` : `${name} is coming with you.`, isOdd(o.look));
-          else if (o.by === myId && s.me() && act[0] !== STAY) say(`${name} has gone home.`, false);
           o.by = by; o.lead = newLead();
         }
         if (act !== o.act && (act[0] !== o.act[0] || act[1] !== o.act[1])) changed(o, act);

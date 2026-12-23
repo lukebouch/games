@@ -79,7 +79,7 @@ function tent(k: Kit, x: number, z: number, l: number, turn: number, c: string, 
 const DOG: P3 = [6.6, 0, 7.4];
 
 export const dig: Visitor = {
-  id: 'dig', name: 'Dinosaur Dig', says: 'A dinosaur dig is at', c: '#efe6cd',
+  id: 'dig', name: 'Dinosaur Dig', c: '#efe6cd',
   build(k) {
     earth(k); bones(k); skull(k);
     tent(k, -7.6, 7.8, 4.6, 1, '#e9dcae', '#c8b67c'); tent(k, 8.7, -7.6, 4.2, 0, '#6fae8e', '#4d8c6e');

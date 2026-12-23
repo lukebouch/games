@@ -110,7 +110,7 @@ function build(k: Kit) {
 }
 
 export const washing: State = {
-  id: 'washing', says: 'It is washing day at Stilt Town. Somebody has put a red sock in with the whites.',
+  id: 'washing',
   on: d => (d.weather === 'snow' || d.weather === 'rain' || d.weather === 'storm' ? 0 : d.season === 'winter' ? 0.2 : 1),
   at: [-93, 1, 222], r: 47, build,
   finds: [[-98.6, DECK, 225.4, ['smock', 'smock', 'boots']], [MAST[0] + 1, NEST, MAST[2] - 0.7, ['sniper', 'wings', 'hook'], 'up'], [-90.5, DECK, 214.9, ['smock', 'grenades', 'bush']]],

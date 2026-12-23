@@ -5,12 +5,12 @@ import { hash } from '../../paintball/kit.ts';
 import { rgb } from '../../../kit/three/color.ts';
 import { COLORS } from '../../../shared/protocol.ts';
 import { TEAM_COLORS } from '../../paintball/rules.ts';
-import { INK, GLINT } from '../wildlife/bones.ts';
-import { YOUNG, kindOf, type Name } from '../wildlife/kinds.ts';
+import { INK, GLINT } from './bones.ts';
+import { YOUNG, kindOf, type Name } from './kinds.ts';
 
 /** `c` is the colour it goes, and `k` how far toward it. A second pair is for whatever of it was dark, and `keep` is what is no part of its coat: a comb, a collar. */
 type Dye = { c: string; k: number; dark?: readonly [c: string, k: number]; keep?: readonly string[] };
-/** By the page they are on and their own part of its id. */
+/** By whose they are and what they are called. */
 export const DYES = {
   'bison/white': { c: '#fffaf0', k: 0.88, dark: ['#fcf4e6', 0.93] }, 'moose/ghost': { c: '#fffaf2', k: 0.88, dark: ['#fbf6ec', 0.93] }, 'bear/spirit': { c: '#fbeccb', k: 0.8, dark: ['#ecd6a8', 0.82] }, 'deer/white': { c: '#fffdf6', k: 0.9, dark: ['#fbf7ef', 0.92] },
   'goat/black': { c: '#33323c', k: 0.92 }, 'cow/roan': { c: '#8fa3bd', k: 0.7, dark: ['#6d80a0', 0.55], keep: ['#d9503c', '#f5a9a4', '#e98d8a', '#f5b3aa'] }, 'marmot/black': { c: '#2c2a33', k: 0.86 }, 'raccoon/blond': { c: '#f3d79a', k: 0.72, dark: ['#d09a55', 0.68] }, 'armadillo/pink': { c: '#ffa9b8', k: 0.72, dark: ['#e8809a', 0.6] },

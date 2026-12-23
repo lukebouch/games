@@ -31,11 +31,6 @@ const OUT = 1.05, EACH = 0.13, FLIGHT = 0.62;
 /** Seconds the wireless plays, and between two words from something small. */
 const PLAYS = 40, PEEPS = 5;
 const MAIN = numberOf('main'), MOLE = numberOf('mole'), WIRELESS = numberOf('wireless'), LAMP: Light = [0.8, 0.8, 0.8, 0], CHEST = 0.78;
-/** What there is to say of having one, by how it was come by. */
-const HAD: Record<number, string> = {
-  [BOTTLE]: 'No message in it. Only a drawing, with a cross on it', [PINNED]: 'Not one of the park’s. Somebody has drawn a place, and a cross to dig at',
-  [CRAB]: 'It was only going to line a burrow with it', [KEPT]: 'It was here when they came. There is a cross on it', [LOOSE]: 'Somebody drew this, and somebody dropped it. Dig at the cross',
-};
 const press = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 
 /** A clue as this browser draws it: where it has got to, how fast it goes, and what light falls on it. */
@@ -53,7 +48,7 @@ const STANDS = 0.98, STEPS = 6;
 const ASIDE = 1.2;
 
 export const showHunt: Show = s => {
-  const { field, myId, tell, say } = s, clues = new Map<number, Clue>(), holes = new Map<number, Hole>(), diggers = new Map<number, Digger>(), children = new Map<number, Child>();
+  const { field, myId, tell } = s, clues = new Map<number, Clue>(), holes = new Map<number, Hole>(), diggers = new Map<number, Digger>(), children = new Map<number, Child>();
   let v: View | null = null, tick = 0, time = 0, out: Out[] = [], outs = '', due: { at: number; go(): void }[] = [], held: readonly number[] | null = null, patch: readonly [number, number, number] | null = null, soil = M.EARTH, mine = false, stamp = 0;
   const easel = new Easel(s.hud, s.signal, () => tell(S.scribble, -0.4, 0.5)), later = (after: number, go: () => void) => { due.push({ at: time + after, go }); };
   const lightAt = (x: number, y: number, z: number) => { const l = new Float32Array(4); field.light(x, y + 0.8, z, l); return l; }, away = (x: number, y: number, z: number) => { const c = field.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z); };
@@ -87,10 +82,8 @@ export const showHunt: Show = s => {
     }
     for (const [id, c] of clues) if (c.seen !== stamp) { clues.delete(id); if (!first) gone(c); }
   }
-  let last: Clue | null = null, lastAt = -9; const shown = new Set<number>();
   /** One has been taken, or has come out of what it was in. */
   function gone(c: Clue) {
-    const m = s.me(); if (m && Math.hypot(c.x - m.x, c.z - m.z) < 4) { last = c; lastAt = time; }
     if (c.how === BOTTLE) { heard(S.clink, c.x, c.y + 0.4, c.z, 1); if (away(c.x, c.y, c.z) < 60) s.burst([c.x, c.y + 0.4, c.z], [0, 1, 0], '#8fd4e6', 7, 0.6, false); } else if (c.how !== KEPT) heard(S.flutter, c.x, c.y + 0.4, c.z, 0.9);
   }
   function readHoles(l: readonly number[], first: boolean) {
@@ -105,7 +98,7 @@ export const showHunt: Show = s => {
       }
       if (up) {
         const f = FINDS[what - 1], ours = diggers.get(myId);
-        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; later(0.7, () => say(f.line, true)); later(what - 1 === MOLE ? 0.8 : what - 1 === MAIN ? 1.1 : LOOKS - (still() ? 0.1 : 0.55), () => { if (!ours.done) facing -= (ASIDE - 0.3) * side; }); }
+        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; later(what - 1 === MOLE ? 0.8 : what - 1 === MAIN ? 1.1 : LOOKS - (still() ? 0.1 : 0.55), () => { if (!ours.done) facing -= (ASIDE - 0.3) * side; }); }
         for (const [t, sound, loud = 1] of S.HEARD[f.id]) later(t, () => heard(sound, x, y + 0.6, z, loud, LOUD));
         if (what - 1 === MAIN) { later(0.75, () => s.splash(x, y + 0.1, z, 1.2)); later(RUNS - 0.6, () => heard(S.ends, x, y + 0.4, z, 0.8)); }
         if (away(x, y, z) < 80) later(0.02, () => s.burst([x, y + 0.2, z], [0, 1, 0], h.soil[1], 22, 1, false));
@@ -125,12 +118,12 @@ export const showHunt: Show = s => {
     const was = held; if (now === was || now && was && now.length === was.length && now.every((n, i) => n === was[i])) return;
     held = now; easel.show(now, s.world());
     const m = s.me();
-    if (now?.length) { tell(S.unfold, -0.3, 0.9); const how = last && time - lastAt < 0.6 ? last.how : null; if (how !== null) say(HAD[how], false); }
-    else if (now) { tell(S.ran, 0, 0.8); say('The ink has run. It could be anywhere', false); }
+    if (now?.length) tell(S.unfold, -0.3, 0.9);
+    else if (now) tell(S.ran, 0, 0.8);
     else if (was?.length && m) {
       // It is of no use once somebody has been there, unless that was you.
       const dug = [...holes.values()].some(h => h.what && Math.hypot(h.x - was[6], h.z - was[8]) < 0.5);
-      if (dug && !mine) { tell(S.ran, 0, 0.7); say('Somebody got there first', false); } else tell(S.flutter, -0.3, 0.6);
+      if (dug && !mine) tell(S.ran, 0, 0.7); else tell(S.flutter, -0.3, 0.6);
     }
     mine = false;
   }
@@ -195,7 +188,6 @@ export const showHunt: Show = s => {
       const by = fresh ? 0 : still() ? 1 : 1 - Math.exp(-dt * 5); fresh = false; view.yaw += (facing - view.yaw) * by; view.pitch += (tilt - view.pitch) * by;
       for (const [id, q] of diggers) { q.back += Math.max(-dt * STEPS, Math.min(dt * STEPS, (q.done ? 0 : 1) - q.back)); if (q.done && q.back <= 0) diggers.delete(id); }
       for (const [id, c] of children) if (!Number.isNaN(c.after.x)) follow(c, c.after, id, dt);
-      const m = s.me(); for (const c of clues.values()) if (c.how === KEPT && m && !shown.has(c.id) && Math.hypot(c.x - m.x, c.z - m.z) < 5 && Math.abs(c.y - m.y) < 2) { shown.add(c.id); say('There is a drawing by the crate. It goes with a favour, or a swap', false); }
       for (const c of clues.values()) {
         if (c.how === CRAB) {
           // It is told of thirty times a second, and goes on smoothly in between.

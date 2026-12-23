@@ -326,7 +326,6 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
       const now = h.ticks;
       if (h.played && !h.over) for (const p of h.players) {
         if (p.fired) { shots.set(p.id, now); if (p.alive) hears(SHOT + p.weapon.gun, p.body.x, p.body.z); }
-        if ((now + p.id) % 6 === 0 && !isRobot(p.id)) { const o = p.alive ? nearest(p) : null, mine = o || !p.alive ? null : pats(p); if (o) offered.set(p.id, o.n + 1); else if (mine) offered.set(p.id, -mine.n - 1); else offered.delete(p.id); }
         // One that happens to be going by, and has none.
         if (isRobot(p.id) && (now + p.id * 7) % 60 === 0 && !with_(p.id) && free(p) && all.filter(o => isRobot(o.by)).length < ROBOTS) { const o = all.find(o => o.act[0] === WAIT && off(p, o) < PASSES); if (o && rnd() < FANCIES) take(p, o); }
       }
@@ -337,6 +336,8 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
         // A small breath of the air in its cup, now and then.
         if (o.s.kind === CRAB && o.by && now % 2 && o.pal.place !== GROUND) { const p = h.find(o.by), b = p && jumper(p); if (b && b.breath !== undefined && b.breath > 0 && b.swim?.under) b.breath += 1; }
       }
+      // On the same tick as what G is for is worked out, and after they have moved.
+      if (h.played && !h.over) for (const p of h.players) if ((now + p.id) % 3 === 0 && !isRobot(p.id)) { const o = p.alive ? nearest(p) : null, mine = o || !p.alive ? null : pats(p); if (o) offered.set(p.id, o.n + 1); else if (mine) offered.set(p.id, -mine.n - 1); else offered.delete(p.id); }
       if (wild && now % 45 === 0) for (const o of all) if (o.s.kind === PARROT && o.by) { const a = wild.all[Math.floor(rnd() * wild.all.length)], what = a ? voiceOf(a.h.k.name) : 0; if (what && Math.hypot(a.at.x - o.pal.x, a.at.z - o.pal.z) < EARSHOT) o.heard = [what, now]; }
       if (changed) { changed = false; told = say(); }
     },

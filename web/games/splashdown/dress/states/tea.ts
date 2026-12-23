@@ -91,7 +91,7 @@ function build(k: Kit) {
   for (let i = 0; i < 9; i++) { const [x, z] = [[-208, 217], [-207.6, 222.6], [-201.6, 216.6], [-188.4, 219.6], [-188.4, 225.5], [-191.6, 232.4], [-198, 235.6], [-204.4, 226.2], [-201, 232.6]][i], s = rnd(0.6, 1.1); k.deco(0.12 * s, 0.4 * s, 0.12 * s, CREAM, x, G, z); k.deco(0.5 * s, 0.16 * s, 0.5 * s, i % 2 ? RED : '#9a55c8', x, G + 0.36 * s, z); k.deco(0.3 * s, 0.1 * s, 0.3 * s, i % 2 ? RED : '#9a55c8', x, G + 0.5 * s, z); k.deco(0.1 * s, 0.03, 0.1 * s, CREAM, x + 0.12 * s, G + 0.52 * s, z + 0.1 * s); }
 }
 export const tea: State = {
-  id: 'tea', says: 'There is tea in the middle of The Maze. It has been going on since Tuesday.', on: d => (d.weather === 'storm' ? 0.4 : 1),
+  id: 'tea', on: d => (d.weather === 'storm' ? 0.4 : 1),
   at: [X, G + 1, Z], r: 15, build,
   alters: b => (b.emit === 'spray' || b.c === '#6fd3e0' ? null : b),
   finds: [[-200.1, G, 227.4, ['smoke', 'pad', 'duck']], [-195.9, G, 227.2, ['smock', 'blunderbuss', 'bubbles']], [-194.6, G + 2.5, 236.9, ['boots', 'wings', 'jets'], 'up']],

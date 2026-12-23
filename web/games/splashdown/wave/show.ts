@@ -34,8 +34,8 @@ const NEWS = 25;
 const DRIES = 50, AIRS = 18;
 /** How much wetter each step under water makes it, up to 1. */
 const SOAKS = 0.08;
-/** Seconds after which there is no more danger, and when the radio says so. */
-const PAST = 90, CLEAR = 97;
+/** Seconds after which there is no more danger. */
+const PAST = 90;
 /** For how long before it gets to somebody nothing else is said to them, in seconds. */
 const SOON = 20, NOTHING: readonly [null, boolean] = [null, false];
 /** How much of a threat it has to be before it has the music (peril.ts), seconds that takes to die away from its height, so that a lull between two waves doesn't end it, and how far eyes are above feet. */
@@ -177,7 +177,6 @@ export const showWave: Show = stage => {
       const t = on.t = Math.abs(due - on.t) > 30 ? due : to + (due - to) * Math.min(1, dt * 4), { bed } = on.run;
       const world = stage.world()!;
       if (t * TICK > LASTS) { on.drawn = false; world.surge = undefined; field.moveWater(bed.sea, null); for (const m of on.sea.meshes) m.visible = false; return; }
-      if (on.told && t * TICK > CLEAR) { on.told = false; news('That was the wave. The beach is all yours again. Mind the fish.'); }
       const step = Math.min(STEPS - 1, Math.floor(t / EVERY)), up = on.run.reach(step + 1, SPARE), ready = take(on, step) && (field.lighting !== 'Ultra' || on.sea.ultra(field.waterAt(bed.sea).time));
       if (up && !on.map && on.scout.go(Infinity, AHEAD)) { on.map = flood(stage.world()!, on.scout); left = new Wrack(stage.world()!, on.scout, on.rnd); }
       field.moveWater(bed.sea, ready ? on.flow : null); on.drawn = ready;

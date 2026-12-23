@@ -82,7 +82,7 @@ function child(r: Rig, skin: string, hair: string, smock: string, reach: number,
 }
 const WHO: readonly (readonly [at: P3, yaw: number, skin: string, hair: string, smock: string, brush: string])[] = [[[X - R - 1.05, G + 3, Z + 2.5], -1.57, '#e8b48c', '#5a3a24', WHITE, SKY], [[X - R - 1.05, G + 6, Z - 1.3], -1.57, '#8a5a3c', INK, '#fff6d8', PINK], [[X - R - 1.05, G + 9.2, Z + 1.3], -1.57, '#f3c9a4', '#d98a3a', WHITE, '#3f86dc'], [[X + 1.7, G, Z + R + 0.95], 0, '#c98d63', '#3a2a20', '#e8f3ff', RED]];
 export const whales: State = {
-  id: 'whales', says: 'The children at Lighthouse Point asked to paint one small whale. We should have asked what they meant by small.', at: [X, G, Z], r: 20, build, on: d => (d.weather === 'storm' || d.hour === 'night' ? 0 : d.season === 'winter' ? 0.3 : d.weather === 'rain' ? 0.5 : 1),
+  id: 'whales', at: [X, G, Z], r: 20, build, on: d => (d.weather === 'storm' || d.hour === 'night' ? 0 : d.season === 'winter' ? 0.3 : d.weather === 'rain' ? 0.5 : 1),
   finds: [[X - R - 1.3, G + 6, Z + 0.6, ['hook', 'sniper', 'wings'], 'up'], [280.2, G, 14.4, ['paint', 'grenades', 'sprinkler']], [297, G + 0.5, 23, ['paint', 'smock', 'grenades']]],
   answers: [{ at: [280.4, G + 1.4, 16.6], r: 1.6, sound: splosh, lasts: 1 }, { at: [295.9, G + 1.3, 24.6], r: 1.6, sound: splosh, lasts: 1 }],
   hums: [{ at: [X - R - 1, G + 6, Z], every: [4, 9], far: 30, loud: 0.6, sound: giggle }],

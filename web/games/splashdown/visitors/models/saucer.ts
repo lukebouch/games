@@ -51,7 +51,7 @@ function alien(r: Rig, c: string, hat: string | null, look: number, wave: number
 }
 
 export const saucer: Visitor = {
-  id: 'saucer', name: 'Broken Saucer', says: 'A flying saucer has broken down at', c: '#8d6fd1',
+  id: 'saucer', name: 'Broken Saucer', c: '#8d6fd1',
   build(k) {
     hull(k); tow(k);
     // Out in front, as the law asks.

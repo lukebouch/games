@@ -97,7 +97,7 @@ test('Splashdown opens its map on a phone held either way, and never takes the c
     await g.page.getByLabel('Open the map').tap();
     await expect($('.pb-map canvas')).toBeVisible(); await expect($('.pb-touch.jump')).toBeHidden(); await expect($('.stick')).toBeVisible();
     await g.page.screenshot({ path: info.outputPath(`map-${width}.png`) });
-    const over = await $('.pb-gear,.pb-status,.pb-card,.stick').evaluateAll(nodes => nodes.filter(e => e.checkVisibility()).map(e => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { name: e.className, left, top, right, bottom }; }));
+    const over = await $('.pb-gear,.pb-status,.stick').evaluateAll(nodes => nodes.filter(e => e.checkVisibility()).map(e => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { name: e.className, left, top, right, bottom }; }));
     for (const [i, a] of over.entries()) for (const b of over.slice(i + 1)) expect.soft(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${width} ${a.name} over ${b.name}`).toBe(false);
     await g.page.getByLabel('Close the map').tap();
     await expect($('.pb-map')).toBeHidden(); await expect($('.pb-touch.jump')).toBeVisible();

@@ -9,6 +9,7 @@ import type { Sound } from '../../paintball/sounds.ts';
 import { KINDS as FINDS } from '../gear.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { today } from '../skies/today.ts';
 import { honks, lifted } from '../forage/beasts.ts';
 import { newDrawn, pose, settle, type Drawn } from './drawn.ts';
 import { legendShow } from './legend-show.ts';
@@ -17,7 +18,7 @@ import { onto } from '../tempest/slide.ts';
 import { cellAt, floorAt, landOf, type Land } from './land.ts';
 import { meets } from './meets.ts';
 import { den } from './models.ts';
-import { wildly } from '../guide/wild.ts';
+import { dress, dressed } from './dressed.ts';
 import * as S from './sounds.ts';
 import { BOLT, CHARGE, FLY, GO, HIDE, LEAP, LOOK, SOAR, SWARM, WARN, newAt, where, type Act, type At } from './way.ts';
 
@@ -51,6 +52,7 @@ export const showWildlife: Show = s => {
 
   function meet(next: View) {
     kinds = next.wild.kinds; tick = next.tick;
+    const day = today(next)!; dress(kinds, next.flight.x0 + next.flight.z0 * 1.7, day.season, day.hour);
     all = kinds.map((n, i) => ({ k: kindOf(n >> 2), look: n & 3, act: next.wild.acts[i], at: newAt(), d: newDrawn(), light: new Float32Array([0.5, 0.5, 0.5, 1]), lit: -1, size: (n & 3) === YOUNG ? 0.6 : 1, coat: [], load: 0, said: 0, struck: 0, wet: false, up: 0 }));
   }
   const speak = (b: Beast, sound: Sound | null | undefined, loud: number) => { if (sound && now - b.said > 0.7) { b.said = now; s.sound(sound, b.at.x, b.at.y + b.k.size[2] * 0.7, b.at.z, loud); } };
@@ -91,7 +93,7 @@ export const showWildlife: Show = s => {
     pose.far = seen < 22 + 9 * long ? 0 : seen < 62 + 16 * long ? 1 : 2; pose.coat = b.coat; pose.load = b.load ? FINDS[b.load - 1] : null; pose.paint = paint;
     r.reset().move(d.x, d.y, d.z).ry(d.yaw);
     if (air && seen > SMALL_FROM) r.scale(Math.min(LARGER, 1 + (seen - SMALL_FROM) / 130));
-    wildly(boxes, k.name as Name, pose, d.x, d.y, d.z, tick);
+    dressed(boxes, k.name as Name, pose, tick);
     if (seen < 60 && !at.off && !pose.wet && at.rest < 1e6 && b.act[0] !== HIDE && k.life !== 'cave') { const w = k.size[1] * b.size * 1.5, l = k.size[0] * b.size * 1.25; shades.rig.reset().move(d.x, floorAt(land!, d.x, d.z) + 0.02, d.z).ry(d.yaw).box(w, 0.004, l, '#000'); }
   }
   return {

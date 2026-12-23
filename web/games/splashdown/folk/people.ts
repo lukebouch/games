@@ -26,7 +26,7 @@ const STATION: Home = [-28, 60, 24], CAMP: Home = [20, -72, 24], BASIN: Home = [
   CANYON: Home = [-24, 134, 44], CHAPEL: Home = [208, -146, 18], TEMPLE: Home = [-268, -138, 28], STILTS: Home = [-92, 204, 44], COVE: Home = [-154, -218, 26], WRECK: Home = [-282, 168, 24], MINE: Home = [-16, 216, 28], GULCH: Home = [6, 188, 22],
   PEAKS: Home = [-173, -161, 36], VALLEY: Home = [-153, -90, 32], MAZE: Home = [-185, 216, 36], STARS: Home = [12, -172, 16], SAUCER: Home = [60, 238, 18], BALLS: Home = [60, -26, 32], BRIDGE: Home = [34, 28, 22], HOLLOW: Home = [-82, -234, 26], EAST: Home = [252, -62, 26], MOORINGS: Home = [116, 210, 28];
 
-/** In an order that badges and the field guide may go by, so add to the end. */
+/** What is said of them goes by their place in this, so add to the end. */
 export const FOLK: readonly Person[] = [
   {
     name: 'Ranger Plum', short: 'Plum', about: 'Has looked after the park for nineteen years. Sweeps up after all of you.',

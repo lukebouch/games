@@ -42,10 +42,8 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
   let patter = 0, gale = 0, time = 0;
   /** How far the rain has washed the paint out by now. It takes it a while, and what is gone is gone. */
   let soaked = 0;
-  /** Whether the weather is still as the day began, so that whoever sees it turn is told, and nobody who comes in later. */
-  let settled = false;
   function begin(v: View, w: World) {
-    on = w; day = v.sky[0]; line = new Skyline(DAYS[day]); roof = new Shelter(w); last = heard = null; due = []; soaked = 0; settled = false;
+    on = w; day = v.sky[0]; line = new Skyline(DAYS[day]); roof = new Shelter(w); last = heard = null; due = []; soaked = 0;
     for (const f of falls.values()) f.dispose();
     falls.clear();
     const { look, turns, season } = DAYS[day], any = (k: 'rain' | 'snow' | 'drift' | 'bolts' | 'bow') => Math.max(look[k] ?? 0, turns?.look[k] ?? 0) > 0;
@@ -88,8 +86,6 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
       time += dt;
       if (w !== on || v.sky[0] !== day) begin(v, w);
       const sec = v.phase === 'ready' ? Infinity : v.phase === 'play' ? left() : 0, u = turned(DAYS[day], v.sky[1], sec), eye = field.cam.position;
-      if (settled && u > 0 && v.phase === 'play') news(DAYS[day].turns!.news);
-      settled = u === 0;
       const rain = much('rain', u), snow = much('snow', u), wind = much('wind', u);
       const s = line!.at(u), f = rod ? lightning(v, tick + part, much('bolts', u)) : 0;
       // Down through the air there is less haze than along it, and whoever is in the plane must see where to jump.

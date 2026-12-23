@@ -9,21 +9,17 @@ import type { State } from './state.ts';
 
 /** How far off what moves is drawn, in metres. */
 const SEEN = 240;
-/** Seconds into the match at which the radio mentions one of them, and then another, and how much later is too late to. */
-const TELL = [17, 58], LATE = 12;
 /** Lit by nothing but itself. */
 const GLOW: Light = [0.5, 0.5, 0.5, 1];
 
 export const showDress: Show = ({ field, view, news, sound, now }) => {
-  let all: State[] = [], of = -1, tick = 0, told = 0, first = true;
+  let all: State[] = [], of = -1, tick = 0, first = true;
   /** When each thing that answers last did, by `answerOf`, and how many seconds until each thing heard is next heard. */
   const stirred = new Map<number, number>();
   let waits: number[][] = [];
   const eye: [number, number, number] = [0, 0, 0];
   let day: Light = GLOW;
   const shine = (on: boolean) => { field.things.light = on ? GLOW : day; };
-  /** What the radio may mention: a different two of them in a different match. */
-  const mentioned = () => { const l = all.filter(s => s.says), n = l.length ? of % l.length : 0; return [...l.slice(n), ...l.slice(0, n)].slice(0, TELL.length); };
   return {
     view(v) {
       if (v.dress !== of) { of = v.dress ?? 0; all = statesOf(of); waits = all.map(s => (s.hums ?? []).map(h => h.every[0] * Math.random())); }
@@ -35,12 +31,6 @@ export const showDress: Show = ({ field, view, news, sound, now }) => {
         if (a && !first) sound(a.sound, ...a.at, 1);
       }
       first = false;
-      if (v.phase !== 'play' || told >= TELL.length) return;
-      const s = (v.tick - v.since) * TICK;
-      if (s < TELL[told]) return;
-      const says = mentioned()[told]?.says;
-      if (says && s < TELL[told] + LATE) news(says);
-      told++;
     },
     frame(dt, at, part) {
       tick = at + part;

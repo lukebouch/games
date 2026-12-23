@@ -133,7 +133,7 @@ function lion(k: Kit) {
 }
 
 export const circus: Visitor = {
-  id: 'circus', name: 'Circus', says: 'The circus is at', c: RED,
+  id: 'circus', name: 'Circus', c: RED,
   build(k) {
     bigTop(k); highWire(k); entrance(k); strongman(k); cannon(k); lion(k);
     // The flag at the crown stands on a frame over the hole.

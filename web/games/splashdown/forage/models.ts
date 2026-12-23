@@ -4,6 +4,8 @@ import { TAU, ball, drum, hash } from '../toys/craft.ts';
 import { PLANTS, type Id } from './plants.ts';
 
 export const GREEN = 0, RIPE = 1, PICKED = 2;
+/** What spores look like. */
+export const SPORES = '#a37a3a';
 export type State = typeof GREEN | typeof RIPE | typeof PICKED;
 /** How one is to be drawn. `n` is a number of its own to grow by, `far` leaves out what can't be seen from there, `when` is the season, 0 for spring, and `shine` is called with what lights the boxes after it: itself, or the day. */
 export type Look = { n: number; state: State; far: boolean; when: number; /** Snow lies on it. */ white: boolean; shine(on: boolean): void };

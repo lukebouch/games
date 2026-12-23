@@ -259,7 +259,7 @@ test('one that drifts about with nobody in it comes down once its time is up, wh
     go(200); assert.ok(c.at.down, `from ${x}, ${z} it is still at ${c.at.x}, ${c.at.y}, ${c.at.z}`); assert.equal(c.at.gas, 0.5);
   }
 });
-test('somebody a good way up in one has done something worth a badge, once', () => {
+test('somebody a good way up in one is told of, once', () => {
   const { m, c, go, board } = setup(); const did: string[] = [];
   (m.parts as unknown as { did?: unknown }[]).push({ did: (p: Player, what: string) => did.push(`${p.id} ${what}`), view: () => ({}) } as never);
   board(); go(28, { 1: { b: K.JUMP } }); assert.ok(c.at.y > UP + 4);

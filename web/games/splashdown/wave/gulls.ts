@@ -1,7 +1,6 @@
 // The gulls that sit about the shore get up all at once and go inland over everyone's heads, well before there is anything else to see. Only for looks: each browser makes them up from the wave's own number.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { bird } from '../../paintball/roost.ts';
-import { glimpse } from '../guide/glimpse.ts';
 
 type Gull = { x: number; z: number; /** Seconds after the first that it gets up, and how fast and which way it goes. */ at: number; speed: number; dx: number; dz: number; up: number; beat: number };
 /** How many there are, for how many seconds they sit there first, and how long it is until the last is out of sight. */
@@ -26,7 +25,7 @@ export class Gulls {
       const s = Math.max(0, t - g.at), up = g.up * (1 - Math.exp(-s * 0.35)), x = g.x + g.dx * g.speed * s, z = g.z + g.dz * g.speed * s, y = floor(g.x, g.z) + up + Math.sin(s * 0.8 + g.beat) * 0.6 * Math.min(1, s);
       if (s > GONE - 8 || !sees(x, y, z, 1)) return;
       const out = Math.min(1, s * 3), flap = s * (11 - Math.min(5, s)) + g.beat;
-      bird(r.reset().move(x, y, z).ry(Math.atan2(-g.dx, -g.dz)).rz(Math.sin(s * 0.5 + g.beat) * 0.16 * out).scale(1.7), 'gulls', i, t, out, Math.sin(flap) * 0.75 * out, 0); if (s > 0) glimpse('gull/inland', x, y, z, 3);
+      bird(r.reset().move(x, y, z).ry(Math.atan2(-g.dx, -g.dz)).rz(Math.sin(s * 0.5 + g.beat) * 0.16 * out).scale(1.7), 'gulls', i, t, out, Math.sin(flap) * 0.75 * out, 0);
     });
   }
 }

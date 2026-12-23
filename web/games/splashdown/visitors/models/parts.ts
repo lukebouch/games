@@ -8,7 +8,7 @@ export type P3 = readonly [x: number, y: number, z: number];
 export type Visitor = {
   id: string;
   /** What the map calls it, and what everyone is told as the match starts, before the name of where it is. */
-  name: string; says: string;
+  name: string;
   /** Its pin's colour on the map. */ c: string;
   /** The only ground it suits, if it doesn't suit both. */ on?: 'sand' | 'grass';
   build(k: Kit): void;

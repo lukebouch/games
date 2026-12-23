@@ -11,8 +11,6 @@ import { PLOT, parties, placed, plot, withTown, type Party } from './town.ts';
 
 /** How far off what moves there is drawn, in metres, and how long each frame may go on getting them ready, in milliseconds, before the match and during it. */
 const SEEN = 230, BEFORE = 9, DURING = 3;
-/** How many seconds into the match the radio is told who is in town, so that its good morning comes first, and when it is too late to. */
-const TELL = 1.5, LATE = 40;
 
 /** Takes out what lies beyond the plot and what there is of its ground, since the island has its own there, and puts the rest where it stands. */
 export function moved(b: Baked, x: number, y: number, z: number): Baked {
@@ -38,7 +36,7 @@ function* baked(w: World, { visitor, ground: g, turn }: Party): Generator<void, 
 }
 
 export const showVisitors: Show = ({ field, news, sound, now }) => {
-  let v: View | null = null, from: World | null = null, was = '', here: World | null = null, all: Party[] = [], told = false, tick = 0;
+  let v: View | null = null, from: World | null = null, was = '', here: World | null = null, all: Party[] = [], tick = 0;
   let job: Generator<void, Scene> | null = null, todo: Party[] = [], done: Scene[] = [];
   /** When each thing that answers last did, by `answerOf`, and those of them not to be heard, from before you came. */
   const rung = new Map<number, number>();
@@ -64,10 +62,6 @@ export const showVisitors: Show = ({ field, news, sound, now }) => {
         if (a && !first) sound(ANSWERS[a.sound], ...placed(p, a.at), 1);
       }
       first = false;
-      const s = v.aloft * TICK;
-      if (told || v.phase !== 'play' || s < TELL) return;
-      told = true;
-      if (all.length && s < LATE) news(`${all.map(({ visitor, ground }, i) => { const { says } = visitor; return `${i ? says[0].toLowerCase() + says.slice(1) : says} ${ground.name}`; }).join(', and ')}.`);
     },
     frame(_dt, at, part) {
       tick = at + part;

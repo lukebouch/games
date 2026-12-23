@@ -8,7 +8,7 @@
 .hunt-sketch.run>i{background:radial-gradient(ellipse at 35% 45%,#3d4a63cc 0 9%,#5a688066 17%,#0000 30%),radial-gradient(ellipse at 62% 55%,#33405acc 0 6%,#59667f77 15%,#0000 33%),radial-gradient(ellipse at 55% 80%,#4a5870aa 0 4%,#0000 22%),radial-gradient(circle at 30% 20%,#0000 55%,#8a6a3355),#dcc797}
 .hunt-sketch kbd{position:absolute;right:4%;top:-7%;min-width:1.7em;box-sizing:border-box;padding:.1em .45em;border:3px solid var(--ink);background:#fff6e0;color:var(--ink);font:400 clamp(.8rem,2.2cqh,1.1rem)/1.3 var(--display);text-align:center;rotate:4deg;opacity:0;transition:opacity .4s}
 .hunt-sketch.new kbd{opacity:1}
-/* Large, where the map leaves room for it: over the page of what is still to find, a little of the way onto the sea. A controller has no button for the map, and has it beside the scores. */
+/* Large, where the map leaves room for it, a little of the way onto the sea. A controller has no button for the map, and has it beside the scores. */
 :is(.pb-map:not([hidden],.aiming),.pad .pb-board:not([hidden]))~.hunt-sketch{--w:min(31cqw,58cqh);left:auto;right:1.2%;bottom:2.5%;rotate:2deg;transform-origin:100% 100%;z-index:3}
 :is(.pb-map:not([hidden],.aiming),.pad .pb-board:not([hidden]))~.hunt-sketch kbd{opacity:0}
 .pb-hud.cam .hunt-sketch{display:none}
@@ -17,8 +17,6 @@
   & kbd{font-size:.72rem;border-width:2px}&.large kbd{opacity:0}
   transition:opacity .3s;
 }
-/* The page for somewhere new comes up in the same corner of a phone, and has it to itself. */
-.touch:not(.pad) .pb-hud:has(.sd-stamp.on) .hunt-sketch:not(.large){opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
   .hunt-sketch{animation:hunt-got .42s cubic-bezier(.2,1.4,.5,1)}
   @keyframes hunt-got{from{translate:-20% 60%;rotate:-24deg;scale:.4;opacity:0}}

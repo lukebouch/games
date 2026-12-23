@@ -11,7 +11,7 @@ import { songOf } from './music.ts';
 import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
-import { Hud, tank, type Card, type Meter } from './hud.ts';
+import { Hud, tank, type Meter } from './hud.ts';
 import { Hotbar, type Slots } from './hotbar.ts';
 import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor, type Solid } from './behind.ts';
 import { FOV, Input, SENS } from './input.ts';
@@ -87,7 +87,6 @@ export type Extra = {
   /** Guns of its own. */
   arms?: Partial<Record<G.Brought, Arm>>;
   water?: Water;
-  /** Something of its own to read, from the menu over the game: what the button says, and what opens it. */ book?: { says(): string; open(): void };
   open(t: { field: Field; /** Aborts as the game closes. */ signal: AbortSignal; myId: number; /** What lies over the picture, for a game to add to. */ hud: HTMLElement; /** What they have in hand. */ holding(): G.Item; /** Which way they look. */ yaw(): number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
     /** What someone goes by. */ name(id: number): string;
     /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
@@ -130,8 +129,6 @@ export type Extra = {
     names: Frame['names'];
     /** What of theirs runs down, such as breath. */
     meters(): Meter[];
-    /** What there is to do, to list at the side for a while, or for as long as the map is `open`. */
-    card(open: boolean): Card | null;
     /** What is being said on the radio, or null. */
     radio(): string | null;
     /** What else to put on the map. */
@@ -302,7 +299,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
     ...(extra ? { name: extra.name } : {}), quick: ctx.quick,
-    night, exploring, drops, play, ease: () => ease(), keep: () => keepLighting(), choose: g => choose(g), options: () => ctx.openOptions(), ...(extra?.book ? { book: extra.book } : {}),
+    night, exploring, drops, play, ease: () => ease(), keep: () => keepLighting(), choose: g => choose(g), options: () => ctx.openOptions(),
     rank: (id, n) => ctx.send({ a: 'rank', id, n }),
   }), { cls: 'pb-menu' });
   menu.root.hidden = true;
@@ -1660,7 +1657,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
     const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = alive && pickable() && !input.menu && !cardsUp() ? forDevice({ keys: 'Press E to change your gun', pad: 'Press LB to change your gun', touch: 'Tap your gun to change it' }, device()) : null;
     const here = coaster ?? more?.ask() ?? null;
-    hud.update({ bare, lesson: lesson(now, !!here || !!bare || lift, !!change), coaster: here, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), way: more.way(), title: extra!.name, idle: more.idle(), unranked: true, carried: carried(now), meters: more.meters(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ bare, lesson: lesson(now, !!here || !!bare || lift, !!change), coaster: here, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), way: more.way(), title: extra!.name, idle: more.idle(), unranked: true, carried: carried(now), meters: more.meters(), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

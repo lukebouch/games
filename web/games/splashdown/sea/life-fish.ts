@@ -1,7 +1,6 @@
 // The small fish, hundreds at a time: each kind is one mesh of a few boxes, drawn in one call, and beats its tail in the shader.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type Object3D } from 'three';
 import { lit } from '../../paintball/shading.ts';
-import { glimpse } from '../guide/glimpse.ts';
 
 type Bit = [w: number, h: number, d: number, c: string, x?: number, y?: number, z?: number, rx?: number, ry?: number, rz?: number];
 /** `l` long, `h` high and `w` thick, its nose toward -Z. */
@@ -37,8 +36,6 @@ export type FishKind = keyof typeof LOOKS;
 /** The boxes a kind is made of. */
 export const partsOf = (kind: FishKind) => bits(LOOKS[kind]);
 export const LENGTH = Object.fromEntries(Object.entries(LOOKS).map(([k, q]) => [k, q.l])) as Record<FishKind, number>;
-/** Each kind's page in the field guide. */
-const PAGES = Object.fromEntries(Object.keys(LOOKS).map(k => [k, `reef:${k}`])) as Record<FishKind, string>;
 
 /** Boxes made into one mesh, with their colours in it. */
 function weld(all: Bit[]): BufferGeometry {
@@ -86,7 +83,7 @@ export class Shoals {
   /** One fish at a place, its nose along the flat unit vector `hx`, `hz` and up by `climb`, leaning over by `roll`. `beat` is where its tail is, and `shade` how bright it is beside the others. */
   add(kind: FishKind, x: number, y: number, z: number, hx: number, hz: number, climb: number, roll: number, size: number, beat: number, light: Float32Array, shade: number) {
     const k = this.of(kind), i = k.n, a = k.mesh.instanceMatrix.array as Float32Array, o = i * 16; if (o + 16 > a.length) return;
-    k.n++; if (!(i & 3)) glimpse(PAGES[kind], x, y, z, LENGTH[kind]);
+    k.n++;
     const c = 1 / Math.sqrt(1 + climb * climb), s = climb * c, cr = Math.cos(roll) * size, sr = Math.sin(roll) * size, yx = -s * hx, yz = -s * hz;
     a[o] = -hz * cr + yx * sr; a[o + 1] = c * sr; a[o + 2] = hx * cr + yz * sr; a[o + 4] = yx * cr + hz * sr; a[o + 5] = c * cr; a[o + 6] = yz * cr - hx * sr; a[o + 8] = -hx * c * size; a[o + 9] = -s * size; a[o + 10] = -hz * c * size; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1;
     const l = k.light.array as Float32Array, q = i * 4; l[q] = light[0]; l[q + 1] = light[1]; l[q + 2] = light[2]; l[q + 3] = light[3];

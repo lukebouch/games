@@ -1,6 +1,6 @@
 // Puts what the island's people say into words: which line it is, with the whereabouts and names in it filled in.
 import { PLACES } from '../places.ts';
-import { nearest } from '../radio/lines.ts';
+import { nearest } from '../finale/trip.ts';
 import { FAVOURS } from './favours.ts';
 import * as L from './lines.ts';
 import { FOLK } from './people.ts';

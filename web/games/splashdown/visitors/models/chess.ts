@@ -59,7 +59,7 @@ function umpire(k: Kit) {
 }
 
 export const chess: Visitor = {
-  id: 'chess', name: 'Giant Chess', says: 'A giant game of chess is at', c: '#55507a',
+  id: 'chess', name: 'Giant Chess', c: '#55507a',
   build(k) {
     const [x0, z0] = at(-0.5, -0.5), [x1, z1] = at(7.5, 7.5);
     k.deco(17.2, 0.16, 17.2, TIMBER, (x0 + x1) / 2, 0, (z0 + z1) / 2); k.deco(16.6, 0.2, 16.6, GOLD, (x0 + x1) / 2, 0, (z0 + z1) / 2);

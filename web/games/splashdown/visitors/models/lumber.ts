@@ -78,7 +78,7 @@ function beaver(r: Rig, c: string, arms: number) {
 }
 
 export const lumber: Visitor = {
-  id: 'lumber', name: 'Lumberjacks', says: 'A lumberjack contest is at', c: '#8a5a34', on: 'grass',
+  id: 'lumber', name: 'Lumberjacks', c: '#8a5a34', on: 'grass',
   build(k) {
     poles(k); heap(k); hollow(k); cabin(k); bear(k); prizes(k);
     // The trough the log they run on turns in.

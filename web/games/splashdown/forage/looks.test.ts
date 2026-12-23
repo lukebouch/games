@@ -2,11 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rig } from '../../../kit/three/rig.ts';
 import { OUTFITS, POSE, fighter } from '../../paintball/models.ts';
-import { IDS } from '../guide/book.ts';
 import { Bed } from './bed.ts';
 import { Bits, SORTS, type SortId } from './bits.ts';
 import { GREEN, PICKED, RIPE, plant, type State } from './models.ts';
-import { ROOTED, eatenOf, pageOf } from './pages.ts';
 import type { Grown } from './place.ts';
 import { EFFECTS, PLANTS, numberOf, type Effect } from './plants.ts';
 import { altered, type Worn } from './worn.ts';
@@ -56,14 +54,4 @@ test('whatever comes off people is gone in the end, and there is never too much 
   assert.ok(most > 200 && most < 2200, `${most} boxes`);
   for (let i = 0; i < 400; i++) draw(0.05);
   assert.equal(draw(0.05), 0);
-});
-
-test('every plant has a page in the field guide, and what it does is only on it for whoever has had one', () => {
-  assert.equal(ROOTED.pages.length, PLANTS.length);
-  for (const [i, p] of PLANTS.entries()) {
-    const page = ROOTED.pages[i]; assert.equal(page.id, pageOf(p.id)); assert.ok(IDS.has(pageOf(p.id)) && IDS.has(eatenOf(p.id)), p.name);
-    assert.equal(!!page.under, p.haunt === 'seabed', `${p.name} is looked for where it grows`);
-    const told = [page.line, page.hint, page.where, page.when, ...page.more!.map(m => m.hint)].join(' ').toLowerCase();
-    if (p.does) assert.ok(!told.includes(EFFECTS[p.does].label.toLowerCase()), p.name);
-  }
 });

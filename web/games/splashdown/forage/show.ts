@@ -7,20 +7,19 @@ import type { Outfit } from '../../paintball/models.ts';
 import { ALIVE, GROUNDED } from '../../paintball/protocol.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
-import { CLOUD, cloudAt, clouds, type Prop } from '../arms/rules.ts';
+import { cloudAt, clouds, type Prop } from '../arms/rules.ts';
 import { haze, smoke } from '../arms/things.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { DAYS } from '../skies/days.ts';
 import { DOWNWIND, today } from '../skies/today.ts';
 import { landOf } from '../wildlife/land.ts';
-import { glimpse } from '../guide/glimpse.ts';
 import { met } from './ball.ts';
 import { Bed } from './bed.ts';
 import { BOW, Bits, HONEY, ICE, SCORCH, SKID } from './bits.ts';
 import { grown, type Grown } from './place.ts';
-import { SPORES, eatenOf, pageOf } from './pages.ts';
-import { ATE, EFFECTS, FROG, FROST, GLOW, HEAD, HICCUP, HONK, HOP, HOT, ITCH, LIGHT, LUNGS, NAMELESS, ODD, PLANTS, PUFF, PUFFBALL, RAINBOW, REEK, SEASONS, SLIP, STUCK, lasting, plantOf, type Effect, type Id } from './plants.ts';
+import { SPORES } from './models.ts';
+import { ATE, EFFECTS, FROG, FROST, GLOW, HEAD, HICCUP, HONK, HOP, HOT, ITCH, LIGHT, LUNGS, NAMELESS, PUFF, PUFFBALL, RAINBOW, REEK, SEASONS, SLIP, STUCK, lasting, plantOf, type Effect, type Id } from './plants.ts';
 import * as S from './sounds.ts';
 import { HIC, icy } from './step.ts';
 import { altered, bee, hue, type Worn } from './worn.ts';
@@ -32,8 +31,6 @@ const SEEN = 70, STIRS = 17;
 const BITE = 0.5, WARN = 2.5;
 /** Seconds each piece of the bees is, and ticks between two honks. */
 const HUM = 1, HONKS = 230;
-/** For the field guide, by their place in PLANTS: the page each has, what is on it for whoever has eaten one, how high its middle is, and how large it counts as. */
-const NOTES = PLANTS.map(p => ({ page: pageOf(p.id), eaten: eatenOf(p.id), up: p.haunt === 'trunk' ? 1.5 : p.tall / 2, size: Math.max(0.9, Math.min(1.2, p.tall)) }));
 /** Metres to a step. */
 const STEP = 0.72;
 /** How each sounds as it starts to work, and as it is over. */
@@ -48,9 +45,9 @@ type Eater = Worn & { ate: number; plant: number; began: number; warned: boolean
 const GLOWS: [number, number, number, number] = [0, 0, 0, 0], GREENISH = [0.42, 0.95, 0.8, 0.45] as const, LIT: Light = [0.8, 0.8, 0.8, 0];
 
 export const showForage: Show = s => {
-  const { field, myId, tell, say, burst } = s, bed = new Bed(field), bits = new Bits(), people = new Map<number, Eater>(), gone = new Set<number>();
+  const { field, myId, tell, burst } = s, bed = new Bed(field), bits = new Bits(), people = new Map<number, Eater>(), gone = new Set<number>();
   let v: View | null = null, sown: number[] | null = null, plants: Grown[] = [], ripe: Grown[] = [], food: Grown[] = [], balls: Grown[] = [], near: Grown[] = [], from: World | null = null;
-  let time = 0, step = 0, tick = 0, looked = 0, crowd = 0, trod = false, eats = -1, was: { ate: number[] | null; puffs: number[] | null; foraged: number[] | null } = { ate: null, puffs: null, foraged: null };
+  let time = 0, step = 0, tick = 0, looked = 0, crowd = 0, eats = -1, was: { ate: number[] | null; puffs: number[] | null; foraged: number[] | null } = { ate: null, puffs: null, foraged: null };
   let puffs: { prop: Prop; popped: boolean; sneeze: number }[] = [], lit: { w: World | null; light: Light } | null = null;
   const wind: [number, number] = [2, 0.7], later: { at: number; go(): void }[] = [], glare = new Float32Array(4);
   /** Over the picture and under everything that is written on it: the dark made light, and the edges of their sight. */
@@ -71,7 +68,6 @@ export const showForage: Show = s => {
     const [crisp, c] = BITES[plantOf(plant).id as Id];
     // Where they are isn't known until they are next drawn.
     later.push({ at: time + 0.02, go() { heard(q, S.crunch(crisp), 0.9); if (q.placed) burst([q.x, q.y + 1.5, q.z], [0, 0.6, 0], c, 9, 0.5, false); } }, { at: q.began, go() { if (people.get(id) === q) { heard(q, STARTS[k], 1); poof(q, 14); } } });
-    if (id === myId) say(plant === NAMELESS ? ODD.find(o => o[0] === k)![1] : plantOf(plant).line, plant === NAMELESS);
   }
   function over(q: Eater) {
     const p = v!.players.find(p => p.id === q.id);
@@ -225,7 +221,6 @@ export const showForage: Show = s => {
         if (tick < q.at) continue;
         if (!p.popped) {
           p.popped = true; s.sound(S.poof, q.x, q.y + 0.6, q.z, 1.3); burst([q.x, q.y + 0.6, q.z], [0, 1, 0], SPORES, 26, 1.4, false);
-          const m = s.me(); if (m && !trod && Math.hypot(m.x - q.x, m.z - q.z) < 1.4) { trod = true; say(plantOf(PUFFBALL).line, false); }
         }
         p.sneeze -= dt;
       }
@@ -250,9 +245,6 @@ export const showForage: Show = s => {
       }
       if (dt > 0) stirs(dt);
       bits.draw(field, dt, light, wind);
-      // What there is of all this for the field guide to know of.
-      for (const g of ripe) if (!gone.has(g.n)) { const n = NOTES[g.kind]; glimpse(n.page, g.x + Math.sin(g.yaw) * 0.3, g.y + n.up, g.z + Math.cos(g.yaw) * 0.3, n.size); }
-      const fed = people.get(myId); if (fed && fed.on > 0) glimpse(NOTES[fed.plant].eaten, cam.position.x, cam.position.y, cam.position.z, 1, true);
       if (puffs.length) {
         if (lit?.w !== w) lit = { w, light: haze(w) };
         things.light = film.light = lit!.light;
@@ -261,8 +253,6 @@ export const showForage: Show = s => {
           if (tick < p.prop.at) continue;
           const c = cloudAt(p.prop, tick);
           if (c.k > 0.03 && field.inView(c.x, c.y, c.z, 6)) smoke(things.rig.reset().move(c.x, c.y, c.z), film.rig.reset().move(c.x, c.y, c.z), SPORES, c.k, s.now(), e.x - c.x, e.y - c.y, e.z - c.z, cam.rotation.y, cam.rotation.x, high * cam.aspect, high);
-          // It is seen from its own edge, or from wherever in it they are, as nothing can be seen through it.
-          if (c.k > 0.5) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z, k = Math.min(1, 1 / (Math.hypot(dx / CLOUD.wide, dy / CLOUD.tall, dz / CLOUD.wide) / c.k) - 0.6 / Math.hypot(dx, dy, dz)); glimpse(NOTES[PUFFBALL].eaten, c.x + dx * k, c.y + dy * k, c.z + dz * k, 2, k === 1); }
           // Nobody can stand in it for long and keep it to themselves.
           if (p.sneeze > 0 || c.k < 0.5) continue;
           p.sneeze = 1.3 + Math.random() * 1.9;

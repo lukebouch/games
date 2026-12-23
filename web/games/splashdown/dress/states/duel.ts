@@ -67,7 +67,7 @@ const BANG: readonly (readonly [number, number, number, number])[] = [
   [-0.41, 0, 0.05, 0.3], [-0.34, 0.13, 0.13, 0.05], [-0.34, 0, 0.13, 0.05], [-0.34, -0.13, 0.13, 0.05], [-0.28, 0.065, 0.05, 0.1], [-0.28, -0.065, 0.05, 0.1], [-0.18, -0.02, 0.05, 0.27], [-0.05, -0.02, 0.05, 0.27], [-0.115, 0.13, 0.12, 0.05], [-0.115, 0, 0.12, 0.05],
   [0.06, 0, 0.05, 0.3], [0.19, 0, 0.05, 0.3], [0.125, 0.02, 0.05, 0.16], [0.3, 0, 0.05, 0.3], [0.37, 0.13, 0.14, 0.05], [0.37, -0.13, 0.14, 0.05], [0.42, -0.06, 0.05, 0.12], [0.39, -0.02, 0.08, 0.05]];
 export const duel: State = {
-  id: 'duel', says: 'There is a duel at Dry Gulch, at high noon. It has been high noon since they were wound up.', at: [19.5, G, Z], r: 16, build, on: d => (d.weather === 'storm' ? 0.4 : 1),
+  id: 'duel', at: [19.5, G, Z], r: 16, build, on: d => (d.weather === 'storm' ? 0.4 : 1),
   finds: [[19.4, G, 177.6, ['sniper', 'pistol', 'blunderbuss']], [STAND[0] + 1.2, G, STAND[2] - 1.9, ['grenades', 'smoke', 'boots']], [MEN[0].x - 0.2, G, Z + 2.4, ['radar', 'smock', 'grenades']]],
   answers: MEN.map(m => ({ at: [m.x, G + 2.8, Z] as P3, r: 2, sound: ratchet, lasts: 2 })),
   hums: [{ at: [CLOCK[0], G + 4.4, CLOCK[2]], every: [1, 1], far: 24, loud: 0.5, sound: tick }, { at: [CLOCK[0], G + 5.6, CLOCK[2]], every: [ROUND, ROUND], far: 55, loud: 0.8, sound: chime }],

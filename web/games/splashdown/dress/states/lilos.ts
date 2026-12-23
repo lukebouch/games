@@ -51,7 +51,7 @@ function build(k: Kit) {
   k.deco(1, 0.12, 0.42, TEAL, 296.4, S - 0.02, -242.3, { ry: 0.7 }); k.deco(0.5, 0.1, 0.1, GOLD, 296.5, S + 0.12, -242.35, { ry: 0.3 }); for (let i = 0; i < 5; i++) k.deco(0.4, 0.12, 2.4, i % 2 ? CREAM : NAVY, 274.6 + i * 0.38, S - 0.06 - (i === 3 ? 0.05 : 0), -246, { ry: 0.12 * (i - 2), rx: 0.03 * i });
 }
 export const lilos: State = {
-  id: 'lilos', says: 'If you have lost an inflatable of any size, please look at the Blue Hole. If you have lost a flamingo, please bring a boat.', on: d => (d.season === 'winter' ? 0.2 : d.weather === 'storm' ? 0.5 : 1),
+  id: 'lilos', on: d => (d.season === 'winter' ? 0.2 : d.weather === 'storm' ? 0.5 : 1),
   at: [285, S, -234], r: 22, build,
   finds: [[FLAMINGO[0], S + 0.2, FLAMINGO[2], ['scuba', 'jets', 'goldPistol'], 'up'], [ISLE[0] + 0.3, S + 0.47, ISLE[2] - 1.2, ['fins', 'duck', 'bubbles'], 'up'], [CHAIR[0], CHAIR[1] + 5.24, CHAIR[2] + 0.2, ['sniper', 'radar', 'hook'], 'up']],
   answers: [{ at: [CHAIR[0], CHAIR[1] + 5.9, CHAIR[2]], r: 1.3, sound: peep, lasts: 1.4 }, { at: [FLAMINGO[0] + 2.2, S + 6.2, FLAMINGO[2]], r: 1.6, sound: squeak, lasts: 1 }, { at: [BALL[0], S + 1, BALL[2]], r: 1.8, sound: squeak, lasts: 0.8 }],

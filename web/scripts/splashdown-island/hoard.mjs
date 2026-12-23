@@ -1,4 +1,4 @@
-// What there is to find on Splashdown's island besides what lies about: chests, and small secrets for the explorer's log. land-hoard.mjs puts each on a clear spot near where it says here.
+// What there is to find on Splashdown's island besides what lies about: chests, and small secrets. land-hoard.mjs puts each on a clear spot near where it says here.
 
 /** Chests, by where to look: an x, a z and how far round it, and which floor there: `y` is about how high, `top` the highest, `sea` the bed, and `shut` the best hidden, in a corner or under a roof. Those in the drowned temple, the galleon, the submarine, the rig, the shrine and the castaway's camp come with them. */
 export const CHESTS = [
@@ -10,7 +10,7 @@ export const CHESTS = [
   { at: 'the hall in the sea cave', x: 270, z: -18, r: 6, y: 0.5, gilded: true }, { at: 'the ice cave', x: -228, z: -157, r: 7, y: 24, gilded: true }, { at: 'the bottom of the blue hole', x: 282, z: -233, r: 7, sea: true, gilded: true },
 ];
 
-/** The secrets, by number: what the log calls each, and where it is. Those with a `y` are on a floor about that high. */
+/** The secrets, by number: what each is called, and where it is. Those with a `y` are on a floor about that high. */
 export const SECRETS = [
   { name: 'Crashed Saucer', x: 58, z: 238 }, { name: 'The Lost Prince', x: -277, z: -142 }, { name: 'Old Bones', x: 57, z: 134 }, { name: 'Message in Stones', x: 114, z: -252 }, { name: 'Sleeping Giant', x: 174, z: 73, sea: true },
   { name: 'Heart of Roses', x: -198, z: 226 }, { name: 'Ring of Stones', x: 113, z: -158 }, { name: 'Whale’s Rest', x: 298, z: 91, sea: true }, { name: 'Street to Nowhere', x: -260.5, z: 209, sea: true }, { name: 'Snowman’s Holiday', x: 299, z: 156 },

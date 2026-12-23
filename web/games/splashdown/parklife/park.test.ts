@@ -12,7 +12,7 @@ import type { Player } from '../../paintball/match.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Host } from '../parts.ts';
 import { parklife } from './server.ts';
-import { CATCHES, bite, name } from './fish.ts';
+import { CATCHES, bite } from './fish.ts';
 import { NONE } from '../twists/days.ts';
 import { watching, type Water } from './ground.ts';
 import * as S from './stand.ts';
@@ -60,7 +60,6 @@ test('something different bites in each water, and every catch can be had somewh
     for (const i of got) { assert.ok(CATCHES[i].n[w], `${CATCHES[i].id} in ${w}`); had.add(i); }
   }
   assert.equal(had.size, CATCHES.length);
-  for (let i = 0; i < CATCHES.length; i++) assert.doesNotMatch(name(i, 1234), /NaN|undefined/);
 });
 test('a float thrown in dips, and pressed in time it brings up a catch, which leaves something at their feet', () => {
   const it = setup(), { n } = it.at('rod');

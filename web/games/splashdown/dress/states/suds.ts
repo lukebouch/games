@@ -45,7 +45,7 @@ function build(k: Kit, ground: Ground) {
   k.box(1.7, 0.94, 1.7, GOLD, DUCK[0], DUCK[1] - 0.3, DUCK[2], { hide: true }); k.mark('bounce', DUCK[0], DUCK[1] + 0.65, DUCK[2], { n: 7, is: 'duck' });
 }
 export const suds: State = {
-  id: 'suds', says: 'Would whoever put soap in the geyser please say so. The bear would like a word.', on: d => (d.weather === 'storm' ? 0.4 : d.season === 'winter' ? 0.8 : 1),
+  id: 'suds', on: d => (d.weather === 'storm' ? 0.4 : d.season === 'winter' ? 0.8 : 1),
   at: [-100, 11, 59], r: 25, build,
   finds: [[-96, G, 61.6, ['bubbles', 'bubbles', 'smock']], [-115.8, G, 65.4, ['bubbles', 'smoke', 'fins']], [-86.4, G, 46.4, ['bubbles', 'grenades', 'hook']]],
   answers: [{ at: [BEAR[0], BEAR[1] + 1.4, BEAR[2]], r: 1.7, sound: growl, lasts: 1.8 }, { at: [DUCK[0], DUCK[1] + 1, DUCK[2]], r: 1.6, sound: squeak, lasts: 0.8 }],

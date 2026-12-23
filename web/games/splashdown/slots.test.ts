@@ -31,7 +31,6 @@ function alone(settings: Partial<R.Settings> = {}, whole = false) {
   if (!whole) m.loot.fill(0);
   const b = me.body as Jumper, x = 120, z = 100;
   delete b.aboard; delete b.air; Object.assign(b, { x, z, y: groundAt(m.world, x, z) + 0.02, vx: 0, vy: 0, vz: 0, ground: true, wade: false });
-  for (const t of m.viewFor(1).badges ?? []) t[3] = Infinity;
   const lay = (...kinds: Kind[]) => { m.dropped = kinds.map((kind, i) => ({ id: 900 + i, kind, p: [b.x, b.y, b.z] as [number, number, number] })); };
   const give = (...kinds: Pocketed[]) => { for (const k of kinds) { pocket(me, k, 1); settle(me); } };
   const guns = (...g: G.Gun[]) => { for (const gun of g) { me.weapon.bag = [...P.bagOf(me.weapon), gunWith(gun)]; settle(me); } };

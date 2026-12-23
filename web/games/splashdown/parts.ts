@@ -2,7 +2,7 @@
 import type { Step } from '../paintball/inbox.ts';
 import type { Extra, Hang, Lens, Pocket, Soul } from '../paintball/arena.ts';
 import type { Solid } from '../paintball/behind.ts';
-import type { Card, Meter } from '../paintball/hud.ts';
+import type { Meter } from '../paintball/hud.ts';
 import type { Dot, Pin } from '../paintball/minimap.ts';
 import type { Bait, Player } from '../paintball/match.ts';
 import type { Gun } from '../paintball/rules.ts';
@@ -20,7 +20,7 @@ import type { Jumper } from './jumper.ts';
 import type { Own, View } from './protocol.ts';
 
 export type Spot = { x: number; y: number; z: number };
-/** Something someone did that is worth a ranger badge (badges/tasks.ts), told by whichever part it was done to. */
+/** Something someone did that another part may go by, told by whichever part it was done to. */
 export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'favour' | 'forage' | 'ride' | 'balloon' | 'tune' | 'swap' | 'dig' | 'pal';
 
 // ---- On the server
@@ -99,7 +99,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** The latest view, null until there is one. */ view(): View | null;
   /** You, as predicted, or null while you are out or only watching. */ me(): Mine | null;
   /** The colour someone wears. */ colour(id: number): string;
-  /** Tells everyone's radio something about the island as a whole, in a sentence or two. It waits its turn, though what is `urgent` cuts in. `say` is for what is only about them. */ news(words: string, urgent?: boolean): void;
+  /** Warns everyone over the radio of something they have to get away from, and is for nothing else. It waits its turn, though what is `urgent` cuts in. */ news(words: string, urgent?: boolean): void;
   /** What the radio is saying, or null. */ radio(): string | null;
   /** Whether some part has put something on their back, so that nothing else goes there. */ laden(id: number): boolean;
   /** How far whatever floats there stands above or below where it would on the sea at rest, in metres, on the bed at the lowest. */ heave(x: number, z: number): number;
@@ -126,7 +126,6 @@ export type Shown = {
   /** What can't wait, such as a wave that is coming: it is said ahead of whatever G is for. */ warn?(): string | null;
   worn?(): string[];
   meters?(): Meter[];
-  card?(open: boolean): Card | null;
   pins?(): Pin[];
   flood?(): CanvasImageSource | null;
   heave?(x: number, z: number): number | null;

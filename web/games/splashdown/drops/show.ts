@@ -1,6 +1,5 @@
 // The browser's side of supply drops: coming down, landed, and on the map.
 import { still } from '../../../kit/canvas/motion.ts';
-import { forDevice } from '../../../kit/input/device.ts';
 import { canopy, hung } from '../chute.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
@@ -8,21 +7,17 @@ import { today } from '../skies/today.ts';
 import { ORANGE, crate, smoke } from './models.ts';
 import { thump } from './sounds.ts';
 import { overGround } from './supply.ts';
-import { where } from '../finale/trip.ts';
 
 /** How far off one is heard to land, in metres. */
 const HEARD = 90;
 
 export const showDrops: Show = ({ field, tell, news }) => {
-  /** How many they have been told of, or null before the first view, the moment drawn, in ticks, and those already down. */
-  let v: View | null = null, told: number | null = null, shown = 0;
+  /** The moment drawn, in ticks, and those already down. */
+  let v: View | null = null, shown = 0;
   const down = new Set<number>();
   return {
     view(next) {
       v = next;
-      if (v.phase !== 'play') return;
-      if (told !== null && v.crates.length > told) news(`Supply drop coming down ${where(v.crates.at(-1)!.p[0], v.crates.at(-1)!.p[2])}. ${forDevice({ keys: 'It is on your map (Y), or follow the smoke', pad: 'It is on your map (View button), or follow the smoke', touch: 'It is on your map, or follow the smoke' })}.`, true);
-      told = v.crates.length;
     },
     frame(_dt, tick, part) {
       shown = tick + part;

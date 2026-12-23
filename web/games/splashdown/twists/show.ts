@@ -8,7 +8,6 @@ import { crate } from '../drops/models.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { want } from '../sound/moments.ts';
-import { DAYS, isCalled } from './days.ts';
 import { GLOW, UNDER, balloon, crater, crown, glowing, star, warning } from './models.ts';
 import { BALLOONS, COMING, TOUGH, balloonAt, prizeAt, routeOver, meets, starAt, type Route } from './sky.ts';
 import { deflate, falling, landed, squeak } from './sounds.ts';
@@ -18,17 +17,14 @@ const EMBER = '#ff8a3c', FEST = ['#e8465a', '#ffcf3f', '#3aa7e0', '#4fbf4a', '#f
 const SPENT = 3, HEARD = 160;
 /** How near one of the parade's balloons has music of its own, in metres. */
 const MERRY = 70;
-/** What each of BALLOONS is called. */
-const CALLED = ['bison', 'trout', 'duck', 'bear', 'hot dog', 'beaver'];
 
 export const showTwist: Show = ({ field, myId, world, left, tell, say, news, name, sound, burst, view, now }) => {
-  let v: View | null = null, called = false, wanted = 0, tick = 0, route: Route | null = null;
+  let v: View | null = null, wanted = 0, tick = 0, route: Route | null = null;
   let hits: number[] = [];
   /** When each balloon was last hit, by the clock that everything moves by. */
   const hitAt = BALLOONS.map(() => -9);
   /** Stars heard coming and heard landing, and balloons seen to burst. */
   const heard = new Set<number>(), down = new Set<number>(), gone = new Set<number>();
-  const mates = (id: number) => { const me = v?.players.find(p => p.id === myId), p = v?.players.find(p => p.id === id); return !!me && !!p && me.team >= 0 && me.team === p.team; };
   const from = (x: number, y: number, z: number) => { const c = field.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z); };
   return {
     view(next) {
@@ -37,7 +33,6 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
       if (v.phase !== 'play') return;
       const who = v.wanted ?? 0;
       if (who !== wanted && who === myId) say('You are Most Wanted! Everyone can see where you are', true);
-      else if (who !== wanted && who) news(`${name(who)} is Most Wanted, and on ${mates(who) ? 'your side' : 'your map'}.`, true);
       wanted = who;
       const l = v.parade ?? [];
       l.forEach((n, i) => {
@@ -48,7 +43,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
         hitAt[i] = now();
         const b = route && balloonAt(route, i, v!.tick);
         if (b && n) sound(squeak, b.x, b.y, b.z);
-        if (!n && q && !gone.has(i)) { gone.add(i); sound(deflate, ...q.from, 1); for (const c of FEST) burst([q.from[0], q.from[1] + 4, q.from[2]], [0, 1, 0], c, 16, 1); news(`The ${CALLED[i]} has burst. Its prize is on your map.`, true); }
+        if (!n && q && !gone.has(i)) { gone.add(i); sound(deflate, ...q.from, 1); for (const c of FEST) burst([q.from[0], q.from[1] + 4, q.from[2]], [0, 1, 0], c, 16, 1); }
       });
       hits = l;
     },
@@ -56,7 +51,6 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
       tick = at + part;
       const w = world();
       if (v?.parade && w) route ??= routeOver(w);
-      if (v?.phase === 'play' && DAYS[v.day]?.goes === 'rollcall') { const on = isCalled(left()); if (on && !called) news('Roll call! Everyone is on the map.', true); called = on; }
       for (const s of v?.stars ?? []) {
         const { x, y, z, far } = starAt(s, tick);
         if (!heard.has(s.id) && s.at - tick < 200) { heard.add(s.id); if (far) sound(falling, ...s.p, 1); }

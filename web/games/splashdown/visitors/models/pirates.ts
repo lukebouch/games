@@ -54,7 +54,7 @@ function pool(k: Kit) {
 }
 
 export const pirates: Visitor = {
-  id: 'pirates', name: 'Pirate Camp', says: 'Pirates have landed at', c: '#2d3142',
+  id: 'pirates', name: 'Pirate Camp', c: '#2d3142',
   build(k) {
     ship(k); mast(k); gun(k); pool(k);
     // The hole, the heap out of it, the box they were after, and the seven other holes.

@@ -74,7 +74,7 @@ function knight(r: Rig, c: string, d: string, bob: number) {
 const SWORD: P3 = [8.6, 0, -1.2];
 
 export const fair: Visitor = {
-  id: 'fair', name: 'Medieval Fair', says: 'A medieval fair is at', c: '#b9b4a8',
+  id: 'fair', name: 'Medieval Fair', c: '#b9b4a8',
   build(k) {
     castle(k); list(k); catapult(k); pavilion(k, -7, 9, RED, 2); pavilion(k, 7.6, 9, SKY, 2);
     // The sword in the stone.

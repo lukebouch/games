@@ -38,3 +38,5 @@ export function drawPal(r: Rig, d: Drawn, p: Pal, about: About, look: number, fa
   if (b) body(r, d.m, p, LOOK, b); else wee(r, d.w, p, LOOK, about, coatOf(look));
   r.put = put;
 }
+/** What a raccoon brings, held in its teeth: a bundle in a spotted cloth, as nobody is to know what it is until it is put down. */
+export const bundle = (r: Rig) => { r.push().move(0, -0.09, -0.27).rz(0.1).box(0.2, 0.17, 0.18, '#e2473f').box(0.09, 0.07, 0.08, '#c93a33', 0, 0.11, 0).box(0.204, 0.045, 0.05, '#fff6e6', 0, 0.02, 0.03).box(0.05, 0.045, 0.184, '#fff6e6', -0.04, -0.04, 0).pop(); };

@@ -167,7 +167,7 @@ function penguin(r: Rig, flat: number, flap: number, lean: number, scarf: string
 }
 const SCARVES = [RED, TEAL, GOLD, PINK, SKY, '#7a57b8'];
 export const frozen: State = {
-  id: 'frozen', says: 'Mirror Lake has frozen over. We tested it with a bison.', on: d => (d.season === 'winter' ? 3 : 0),
+  id: 'frozen', on: d => (d.season === 'winter' ? 3 : 0),
   at: [-100, I, -15], r: 82, build, floors: LAKE.map(([x0, z0, x1, z1]) => ({ x0, y0: 7.9, z0, x1, y1: I, z1, slick: 0.16 })),
   dries: q => q.y > 9 && q.y < 9.8 && !q.flow && LAKE.some(([x0, z0, x1, z1]) => q.x0 === x0 && q.z0 === z0 && q.x1 === x1 && q.z1 === z1),
   wets: HOLES.map(([x0, z0, x1, z1]) => ({ x0, z0, x1, z1, y: I - 0.05 })),

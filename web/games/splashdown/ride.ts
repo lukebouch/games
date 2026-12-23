@@ -24,8 +24,6 @@ import { showGadgets } from './gadgets/show.ts';
 import { showHorizon } from './horizon/show.ts';
 import { showHunt } from './hunt/show.ts';
 import { showLife } from './sea/life.ts';
-import { showGuide } from './guide/show.ts';
-import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
 import { showSteeds } from './steeds/show.ts';
 import { showSwimmers } from './sea/show.ts';
@@ -49,11 +47,9 @@ import { showTwist } from './twists/show.ts';
 import { showVisitors } from './visitors/show.ts';
 import { showDress } from './dress/show.ts';
 import { showTrip } from './finale/show.ts';
-import { showBadges } from './badges/show.ts';
 import { showSkies } from './skies/show.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 import { Air } from './radio/air.ts';
-import { showRadio } from './radio/show.ts';
 import { voice } from './radio/sounds.ts';
 import { showGulls } from './gull/show.ts';
 import { showSound } from './sound/show.ts';
@@ -92,7 +88,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showBalloons, showFolk, showRailway, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showDress, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showSoak, showBand, showHunt, showPals];
+const shows = [showBalloons, showFolk, showRailway, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showDress, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showSoak, showBand, showHunt, showPals];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say, yaw, holding } = given;
@@ -117,7 +113,7 @@ export const ride: Extra['open'] = given => {
   const mine = () => me() as Mine | null;
   const air = new Air();
   const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), veiled: (...way) => parts.some(p => p.veils?.(...way)), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
-  const parts: Shown[] = shows(air).map(open => open(stage));
+  const parts: Shown[] = shows.map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
   /** Those a ball may hit something of, asked about for every ball in the air. */
@@ -290,7 +286,6 @@ export const ride: Extra['open'] = given => {
     carried() { const m = mine(); return !!m && !!(m.drive || m.seat || m.rail || m.mount || m.swim || m.glide || m.tumble || m.whirl || m.snow || m.line); },
     names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
-    card: open => first(p => p.card?.(open)),
     radio: () => air.on,
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     flood: () => first(p => p.flood?.()),

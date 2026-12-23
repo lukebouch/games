@@ -113,7 +113,7 @@ export const showArms: Show = s => {
       bushes = new Set(); leafy = new Set();
       each(v.bushes, 2, i => { (v!.bushes[i + 1] ? bushes : leafy).add(v!.bushes[i]); });
       const mine = bushes.has(myId);
-      if (mine !== hidden) { hidden = mine; tell(rustle, 0, 0.8); if (mine) say('You are a bush. Keep still', false); }
+      if (mine !== hidden) { hidden = mine; tell(rustle, 0, 0.8); }
     },
     frame(dt, at) {
       time += dt; tick = at;

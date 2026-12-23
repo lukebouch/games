@@ -33,7 +33,7 @@ export function stand(r: Rig, hat: number, c: string, t: number) {
 
 type Dressed = { hat: number; state: State; outfit: Outfit };
 export const showWardrobe: Show = ({ field, myId, colour, say, laden, me, now: clock }) => {
-  let v: View | null = null, had: number | null = null;
+  let v: View | null = null;
   const people = new Map<number, Dressed>(), looks = new Map<number, Look>(), alive = new Set<number>(), cloths = new Map<number, number>(), hats = new Map<number, number>();
   /** Hats seen to come off, by where they lie, and from whose head. Those already there when they were first told of never move. */
   const fallen = new Map<string, { at: number; x: number; y: number; z: number } | null>();
@@ -48,13 +48,6 @@ export const showWardrobe: Show = ({ field, myId, colour, say, laden, me, now: c
       pairs(v.hats, hats); pairs(v.cloths, cloths);
       alive.clear(); for (const p of v.players) if (p.f & ALIVE) alive.add(p.id);
       if (first) for (let i = 0; i < v.strewn.length; i += LAID) fallen.set(key(v.strewn, i), null);
-      const hat = hats.get(myId) ?? look(myId).hat, m = me();
-      // Not when they asked for it in the settings, nowhere near one.
-      if (had !== null && hat !== had && m?.ground) {
-        const near = (l: readonly number[], i: number) => Math.hypot(l[i] - m.x, l[i + 2] - m.z) < 3 && Math.abs(l[i + 1] - m.y) < 2;
-        if (v.racks.some((_, i) => near(v!.stands, i * 3)) || v.strewn.some((_, i) => i % LAID === 2 && near(v!.strewn, i))) { const { name, about, rare } = hatOf(hat); say(`${name}: ${about}`, !!rare); }
-      }
-      had = hat;
     },
     dress(id) {
       if (!v) return null;

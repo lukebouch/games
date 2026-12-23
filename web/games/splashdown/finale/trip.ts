@@ -34,6 +34,8 @@ export function note(t: Trip, b: Body, played: number) {
 }
 
 const far = (m: number) => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+/** The place nearest to a spot, by its edge, as it is said in the middle of a sentence. */
+export const nearest = (x: number, z: number): string => PLACES.reduce((a, p) => Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a).name.replace(/^The /, 'the ');
 /** Where a spot is, in words. */
 export function where(x: number, z: number, places: readonly Place[] = PLACES): string {
   const by = places.reduce((a, p) => Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a), name = by.name.replace(/^The /, 'the ');

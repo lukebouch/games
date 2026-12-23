@@ -5,7 +5,6 @@ import { hash } from '../../paintball/kit.ts';
 import { HOMES, type Home } from '../../paintball/pieces/homes.ts';
 import { lit } from '../../paintball/shading.ts';
 import { groundAt, type World } from '../../paintball/world.ts';
-import { glimpse } from '../guide/glimpse.ts';
 import type { Show, Stage } from '../parts.ts';
 import { cloud, eels, glider, jellies, lamplit, lurker, paddler, scuttler, shoal, steeds, worrier, type Dweller, type Now, type Try } from './life-dwellers.ts';
 import { Shoals } from './life-fish.ts';
@@ -189,7 +188,7 @@ class Sea {
     // Go after it and it draws away.
     const x = g.x - n.x, z = g.z - n.z, d = hypot(x, z) || 1; if (d < see * 0.74) { const k = min(9 * n.dt, see * 0.74 - d); g.x += x / d * k; g.z += z / d * k; }
     if (depthAt(w, g.x, g.z) < 6) { g.left = 0; return; }
-    this.lit4.set([0, 0, 0, 0.7]); this.solid.light = this.lit4; whale(this.solid.rig.reset().move(g.x, g.y + 0.5 * sin(t * 0.3), g.z).ry(Math.atan2(-g.dx, -g.dz)).scale(min(1, g.left / 3, (30 - g.left) / 3)), '#1d3a54', '#39607c', t); glimpse('whale', g.x, g.y, g.z, 17);
+    this.lit4.set([0, 0, 0, 0.7]); this.solid.light = this.lit4; whale(this.solid.rig.reset().move(g.x, g.y + 0.5 * sin(t * 0.3), g.z).ry(Math.atan2(-g.dx, -g.dz)).scale(min(1, g.left / 3, (30 - g.left) / 3)), '#1d3a54', '#39607c', t);
   }
   /** Two or three dolphins come up beside anyone going fast over deep water, and leap for as long as they do. They keep to `me`, not to where it is seen from, which may be from behind or from the side. */
   private dolphins(t: number, me: { x: number; y: number; z: number } | undefined) {
@@ -201,7 +200,7 @@ class Sea {
       const side = i === 1 ? -1 : 1, ahead = (1 - p.up) * -26 + 3 + 3.5 * i, X = x + ux * ahead - uz * side * (5 + i * 1.1), Z = z + uz * ahead + ux * side * (5 + i * 1.1); if (depthAt(w, X, Z) < 2.2) { p.was[i] = 0; continue; }
       const u = (p.t / 2.3 + i * 0.37) % 1, air = u < 0.42, a = air ? u / 0.42 : (u - 0.42) / 0.58, h = air ? 1.7 * sin(a * Math.PI) : -1.3 * sin(a * Math.PI), climb = (air ? 1.7 / 0.42 : -1.3 / 0.58) * cos(a * Math.PI) * Math.PI / 2.3, Y = top.y + h - 0.2;
       if (p.was[i] && (p.was[i] > 0) !== air) s.splash(X, top.y, Z, air ? 0.45 : 0.75); p.was[i] = air ? 1 : -1;
-      if (h > -0.9 || this.under) dolphin(this.solid.rig.reset().move(X, Y, Z).ry(Math.atan2(-ux, -uz)).rx(Math.atan2(climb, max(5, v)) * 1.5).scale(0.92 + 0.1 * i), t + i, -Math.sign(h) * sin(a * Math.PI) * 1.6), glimpse('dolphin', X, Y, Z, 2.4);
+      if (h > -0.9 || this.under) dolphin(this.solid.rig.reset().move(X, Y, Z).ry(Math.atan2(-ux, -uz)).rx(Math.atan2(climb, max(5, v)) * 1.5).scale(0.92 + 0.1 * i), t + i, -Math.sign(h) * sin(a * Math.PI) * 1.6);
     }
   }
   dispose() { const { solid, soft, bubbles } = this; for (const m of [solid.mesh, soft.mesh, bubbles.mesh]) m.removeFromParent(); solid.dispose(); soft.dispose(); bubbles.dispose(); this.n.fish.dispose(); }

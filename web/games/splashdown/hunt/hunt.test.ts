@@ -159,7 +159,7 @@ test('some sketches lead to a second, and the second to the best there is', () =
   assert.ok(again > n * 0.12 && again < n * 0.45, `${again} of ${n}`); assert.ok(seen.size > 12, `${seen.size} different things`);
 });
 test('there are a dozen things or more to find, all worth the walk, and none twice in a match', () => {
-  assert.ok(FINDS.length >= 14); assert.ok(FINDS.every(f => f.line.length < 62 && !/[.!—]$/.test(f.line)));
+  assert.ok(FINDS.length >= 14);
   const l = dealFinds(dice(4)); assert.equal(new Set(l).size, l.length); assert.equal(l.length, FINDS.filter(f => f.odds).length);
 });
 test('a mole shoves whoever woke him, and a burst main throws whoever steps in it, until it runs dry', () => {

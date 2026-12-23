@@ -12,8 +12,7 @@ import { LOOT } from '../places.ts';
 import type { Show, Spot } from '../parts.ts';
 import { DOWNWIND } from '../skies/today.ts';
 import type { Own, View } from '../protocol.ts';
-import { CATCHES, GRAND, boast, name, sizeOf, weigh } from './fish.ts';
-import { landed } from '../guide/wild.ts';
+import { CATCHES, sizeOf } from './fish.ts';
 import { GLOWS, catching } from './fishes.ts';
 import { POST, afloat, watching } from './ground.ts';
 import * as M from './models.ts';
@@ -51,7 +50,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
   /** How the camera stands while you are at something: how far it has turned you to face it, of how far it means to. */
   const view = { yaw: 0, pitch: 0, roll: 0, up: 0, back: 0 }, given = [{ ...view }, { ...view }];
   let facing = 0, tilt = 0, seen = false;
-  let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number; /** Which of LOOT. */ i: number }[] = [], charted = 0, record = GRAND;
+  let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number; /** Which of LOOT. */ i: number }[] = [], charted = 0;
   const stands = () => { const w = world(); return w ? S.standsOf(w) : []; }, mine = () => using.get(myId), since = (u: Use) => (clock - u.at) * TICK;
   // What is seen through a viewfinder, over the field and under everything that is said.
   const mask = document.createElement('div');
@@ -73,10 +72,10 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       facing = turn(s.float ? s.yaw + by - u.yaw : faces(s) - u.yaw); tilt = s.float ? down - u.pitch : 0; view.yaw = view.pitch = 0; seen = false; Object.assign(view, stood);
     }
     const y = s.y + 1.2;
-    if (u.what === S.WAIT) { if (was === S.BITE) { if (my) { tell(N.away); say('It got away. Wait for it to dip again', false); } } else if (fresh) sound(N.cast, s.x, y, s.z, 0.7); }
+    if (u.what === S.WAIT) { if (was === S.BITE) { if (my) { tell(N.away); } } else if (fresh) sound(N.cast, s.x, y, s.z, 0.7); }
     else if (u.what === S.BITE) { const f = s.float!; splash(f.x, f.y, f.z, 0.35); if (my) tell(N.dip); else sound(N.plop, f.x, f.y, f.z, 0.8); }
     else if (u.what === S.REEL) sound(N.haul, s.x, y, s.z, 0.9);
-    else if (u.what === S.HOLD) { const grand = !!CATCHES[u.fish] && (GLOWS.has(CATCHES[u.fish].id) || sizeOf(u.at) > 0.7); if (my) say(name(u.fish, u.at), true); else sound(N.tada(grand), s.x, y, s.z, 0.8); const kg = weigh(u.fish, u.at), gold = CATCHES[u.fish]?.id === 'golden'; if (fresh && (gold || kg > record)) news(boast(whose(u.id), u.fish, u.at)); record = Math.max(record, kg); }
+    else if (u.what === S.HOLD) { const grand = !!CATCHES[u.fish] && (GLOWS.has(CATCHES[u.fish].id) || sizeOf(u.at) > 0.7); if (my) tell(N.tada(grand)); else sound(N.tada(grand), s.x, y, s.z, 0.8); }
     else if (u.what === S.LOOK) { if (my) tell(N.coin); else sound(N.coin, s.x, y, s.z, 0.6); }
     else if (u.what === S.LIGHT) sound(N.strike, s.x, s.y + 0.3, s.z, 0.9);
     else if (u.what === S.DRINK) sound(N.pour, s.x, y, s.z, 0.9);
@@ -88,10 +87,10 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
     if (is.steady > had.steady + 1) say('A perfect marshmallow: your aim is steadier for a while', true);
     if (is.clean > had.clean + 1) { say('Squeaky clean: the next hit runs right off you', true); tell(N.fresh); }
     if (is.zip > had.zip + 1) say('Lemonade! You run quicker for a while', true);
-    if (!is.clean && had.clean > 1 && me()) { say('The water ran right off you', true); tell(N.fresh); }
+    if (!is.clean && had.clean > 1 && me()) { tell(N.fresh); }
     had = is;
     const seen = new Set(o.spotted ?? []), more = [...seen].filter(id => !spied.has(id)).length;
-    if (more && me()) { tell(N.spotted, 0, 0.8); if (!spied.size) say(`Spotted ${more === 1 ? 'someone' : more}: ${forDevice({ keys: 'your map (Y)', pad: 'your map (View button)', touch: 'your map' })} shows where`, false); }
+    if (more && me()) { tell(N.spotted, 0, 0.8); }
     spied = seen;
     // The nearest gold to where the bottle came up, or whatever else is worth going for.
     for (const n of (o.charts ?? []).slice(charted)) {
@@ -135,7 +134,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
     const from = 0.72 * (1 - out), px = s.x + (f.x - s.x) * from, pz = s.z + (f.z - s.z) * from, py = lerp(f.y, s.y + 1.95, smooth(out)) + Math.sin(out * Math.PI) * 1.1;
     M.line(r, u.tip, { x: px, y: py, z: pz }, 0);
     if (GLOWS.has(c.id)) field.things.light = LIT;
-    catching(r.reset().move(px, py, pz).ry(s.yaw).rx(1.3 - out * 1.3).ry(out * Math.PI / 2), u.fish, sizeOf(u.at + S.REELING), calm ? 0 : Math.sin(at * 30) * 0.5); landed(r, u.fish, sizeOf(u.at + S.REELING), u.id === myId);
+    catching(r.reset().move(px, py, pz).ry(s.yaw).rx(1.3 - out * 1.3).ry(out * Math.PI / 2), u.fish, sizeOf(u.at + S.REELING), calm ? 0 : Math.sin(at * 30) * 0.5);
   }
   /** Where a kite flies, `t` seconds after it was let go. */
   function aloft(s: Stand, at: number, t: number) {
@@ -236,7 +235,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       } else if (u?.what === S.HOLD && CATCHES[u.fish]) {
         if (GLOWS.has(CATCHES[u.fish].id)) field.things.light = LIT;
         const up = 1 + (calm ? 0 : Math.abs(Math.sin(t * 7)) * 0.05 * Math.max(0, 1.4 - t));
-        r.push().move(0, 2.2 * up, -0.1).ry(Math.PI / 2); catching(r, u.fish, sizeOf(u.at), calm ? 0 : Math.sin(t * 17) * Math.max(0.12, 0.55 - t * 0.18)); landed(r, u.fish, sizeOf(u.at), id === myId); r.pop();
+        r.push().move(0, 2.2 * up, -0.1).ry(Math.PI / 2); catching(r, u.fish, sizeOf(u.at), calm ? 0 : Math.sin(t * 17) * Math.max(0.12, 0.55 - t * 0.18)); r.pop();
         field.things.light = light;
       } else if (u?.what === S.TOAST) { r.push().move(0.19, 0.84, -0.42).rx(-0.12 + (calm ? 0 : Math.sin(t * 1.3) * 0.03)); M.marshmallow(r, smooth(t / (S.TOASTING * TICK))); r.pop(); }
       else if (u?.what === S.LIGHT) { r.push().move(0.02, 0.62, -0.56); r.box(0.08, 0.06, 0.06, '#5b6478', -0.07, 0, 0).box(0.05, 0.05, 0.14, '#c9ced8', 0.05, 0.02, 0); const f = [0.1, 0.62, 1.1].some(a => t > a && t < a + 0.12); if (f) { field.things.light = LIT; for (let i = 0; i < 6; i++) r.push().ry(i).rx(i * 1.7).box(0.03, 0.03, 0.26, '#ffe27a', 0, 0, -0.12).pop(); field.things.light = light; } r.pop(); }

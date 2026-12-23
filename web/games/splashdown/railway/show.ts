@@ -10,7 +10,6 @@ import { lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { cast, groundAt, overlaps, type World } from '../../paintball/world.ts';
 import { KINDS } from '../gear.ts';
-import { glimpse } from '../guide/glimpse.ts';
 import { today as dayOf } from '../skies/today.ts';
 import type { Show, Spot } from '../parts.ts';
 import { want } from '../sound/moments.ts';
@@ -58,7 +57,7 @@ function upon(r: Rig, f: Frame) {
 export const drawnTrain: { cars: readonly Frame[] } = { cars: [] };
 
 export const showRailway: Show = stage => {
-  const { field, me, myId, world, tell, sound, burst, news } = stage;
+  const { field, me, myId, world, tell, sound, burst } = stage;
   let v: View | null = null, plan: Plan | null = null, all: Rails | null = null, key = '', cars: Cars | null = null, live: Boxes | null = null, air: Boxes | null = null, damp: Boxes | null = null, w: World | null = null;
   const hist: View[] = [], frames = CARS.map(newFrame), was = CARS.map(() => 0), smoke = new Smoke(), now = newNow(), before = newNow(), riders = new Map<number, Rider>(), marks: Mark[] = [], later: { at: number; f(): void }[] = [];
   drawnTrain.cars = frames;
@@ -69,7 +68,7 @@ export const showRailway: Show = stage => {
   /** The bell: how far it swings, and where in its swing it is. */
   let swing = 0, phase = 0;
   let blowing: { call: S.Call; at: number } | null = null, fret = 0, knocks: readonly number[] | null = null, warned = -9;
-  let rolls = 0, sings = 0, simmers = 0, lifts = 9, plume = 0, ploughs = 0, dark = 0, wind = 1, looked = 0, closed = false, ran = false;
+  let rolls = 0, sings = 0, simmers = 0, lifts = 9, plume = 0, ploughs = 0, dark = 0, wind = 1, looked = 0;
   let gates: Cross[] = [], due = Infinity, asked = 0, stood = -9, standing = -1, boarded = -9, turned = 0;
   const cam = field.cam.position, p: Spot = { x: 0, y: 0, z: 0 }, q: Spot = { x: 0, y: 0, z: 0 }, stack: Spot = { x: 0, y: 0, z: 0 }, glow = new Float32Array([0, 0, 0, 1]);
   /** Just ahead of it, on the line. */
@@ -260,7 +259,6 @@ export const showRailway: Show = stage => {
       while (marks.length && time - marks[0].at > DRY) marks.shift();
       runs(dt); smoke.tick(dt, wind); crossings(dt);
       if (mine.t >= 0 && Math.abs(now.v) > 1) want('train', Math.abs(now.v) / TOP);
-      if (v.phase === 'play' && now.v) ran = true; if (!closed && ran && v.phase === 'play' && now.leaves === Infinity && now.at >= 0) { closed = true; news('The railway has shut for the day. The ring got to the line first.'); }
       if (time - asked > 0.5) {
         asked = time; let at = -1; if (m?.ground && mine.t < 0) STATIONS.forEach((s, i) => { const e = beside(m.x, m.z); if (e && Math.abs(e.y + DECK - m.y) < 0.3 && Math.abs(((s.at - e.s + LENGTH * 1.5) % LENGTH) - LENGTH / 2) < 10 && e.off * s.side < 0) at = i; }); if (at < 0) STATIONS.forEach((s, i) => { if (!m?.ground || mine.t >= 0) return; const o = on(s.at, newOn()); if (Math.hypot(o.x - m.x, o.z - m.z) < 11 && Math.abs(o.y + DECK - m.y) < 0.3) at = i; });
         if (at !== standing) { standing = at; stood = time; } due = at < 0 ? Infinity : plan.due(at, Math.floor(clock));
@@ -289,7 +287,7 @@ export const showRailway: Show = stage => {
         const f = frames[i], d = far(f.x, f.y + 1, f.z); if (d > TURNS || !cars.boxes[i].mesh.visible) continue;
         const r = upon(live!.rig, f), a = r.m; live!.light = glow; const near = d < FULL;
         if (i) wheels(live!, CARS[i].kind, gone / BIG, near); else engineLive(live!, l, gone / BIG, swing * Math.sin(phase), fired ? 0.4 + 0.6 * clamp(Math.abs(now.v) / 4, 0, 1) : 0, flicker, near);
-        if (i === 3) { lodger(live!, LOADS[load].is, t, fret, near); if (d < 60) { outOf(f, 0, 2.1, 0, p); if (LOADS[load].is === 'cow') glimpse('cow', p.x, p.y, p.z, 2.4); else if (LOADS[load].is === 'circus') glimpse('bear', p.x, p.y, p.z, 1.8); } }
+        if (i === 3) { lodger(live!, LOADS[load].is, t, fret, near); if (d < 60) { outOf(f, 0, 2.1, 0, p); } }
         if (d < 80) { const s = field.shades.rig.reset(), b = s.m; b.set(a); s.box(2.5, 0.004, CARS[i].half * 2, '#000', 0, 0.2, 0); }
       }
       const flash = still() ? 3 : Math.floor(time * 2.4) % 2 + 1;

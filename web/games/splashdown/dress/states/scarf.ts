@@ -67,7 +67,7 @@ function sheep(k: Kit, [x, y, z]: P3, turn: number, c?: string) {
   });
 }
 export const scarf: State = {
-  id: 'scarf', says: 'The keeper at Lighthouse Point has been knitting. The lighthouse is not cold, but it would have been rude to say so.', on: d => (d.season === 'winter' ? 2 : d.season === 'autumn' ? 0.35 : 0),
+  id: 'scarf', on: d => (d.season === 'winter' ? 2 : d.season === 'autumn' ? 0.35 : 0),
   at: [X, G, Z], r: 19, build(k) { round(k); hat(k); wool(k); sheep(k, SHEEP[0], 1); sheep(k, SHEEP[1], 0, TEAL); },
   finds: [[X - 2, 20.5, Z + 1, ['sniper', 'hook', 'wings']], [BALL[0] - 2.4, G, BALL[2] + 1.6, ['smock', 'tent', 'boots']]],
   answers: [{ at: [SHEEP[0][0], G + 0.9, SHEEP[0][2]], r: 1.1, sound: bleat, lasts: 0.8 }, { at: [SHEEP[1][0], G + 0.9, SHEEP[1][2]], r: 1.1, sound: bleat, lasts: 0.8 }],

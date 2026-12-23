@@ -17,7 +17,6 @@ export type Ground = (x: number, z: number) => number;
 export type Hum = { at: P3; every: readonly [number, number]; far: number; loud?: number; sound: Sound };
 export type State = {
   /** What it is asked for by, in a test or a visit. */ id: string;
-  /** What Ranger Radio may have to say about it. */ says?: string;
   /** How likely it is on such a day beside the others of its place, 0 being never and 1 usual. Any day will do if it is left out. */ on?(d: Day): number;
   /** Its middle, and how far from there anything of it reaches, in metres. */ at: P3; r: number;
   /** `w` is the island as usual. */ build(k: Kit, ground: Ground, w: World): void;

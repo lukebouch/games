@@ -11,7 +11,6 @@ export type Move = 'stamp' | 'hurl' | 'spout' | 'rush' | 'bolts';
 export type Bulk = readonly [l: number, w: number, h: number, ahead: number, side: number, up: number];
 export type Legend = {
   name: string;
-  /** What Ranger Radio says of it in the plane, once somebody has upset it, and once it has had enough. */ rumour: string; upset?: string; done: string;
   homes: readonly Home[]; on: readonly number[]; needs: Needs; pace: Paces;
   /** How many times larger than its model it is. */ big: number;
   bulk: readonly Bulk[]; /** Its size over all, as paint on it is placed by. Both are as it stands there. */ size: readonly [l: number, w: number, h: number];
@@ -27,37 +26,37 @@ const on = (wide: number, tall: number, step = 0.56, wade = 0.6): Needs => ({ wi
 
 const MADE: readonly Legend[] = [
   {
-    name: 'Old Mossy', rumour: 'Something big was seen in Mirror Lake this morning. Officially, it was a log.', upset: 'Somebody has upset the log in Mirror Lake.', done: 'Old Mossy has had enough, and sent something shiny our way. It is on your map.',
+    name: 'Old Mossy',
     homes: [[-104, -30, 34], [-70, -8, 30]], on: [], needs: { wide: 2, tall: 40, step: 1.6, wade: 9, float: 0.9, least: 1 }, pace: { walk: 1.7, trot: 3.6, run: 7 },
     big: 1.35, bulk: [[3.4, 2.4, 1.7, 0, 0, 0], [2.6, 1.7, 1.2, -2.9, 0, 0], [1, 1, 3.7, 2.2, 0, 0.7], [1.7, 1.1, 1, 2.9, 0, 3.9]], size: [8, 2.4, 2.6],
     tough: 44, blast: 7, near: 9, reach: 42, toss: 13, moves: ['spout', 'spout', 'stamp'], rest: 1.7, leaves: 'sinks', gold: 'goldSniper', rare: ['jets', 'rpg', 'hook'],
   },
   {
-    name: 'Bigfoot', rumour: 'Somebody very tall was seen in the Giant Grove. We would like our hat back.', upset: 'Somebody has upset Bigfoot. Things are being thrown in the Giant Grove.', done: 'Bigfoot has had enough, and dropped everything. It is on your map. No sign of the hat.',
+    name: 'Bigfoot',
     homes: [[-214, -14, 26], [-206, 18, 28], [-196, 44, 20]], on: [WOODS, GRASS, OTHER], needs: on(1, 48), pace: { walk: 1.8, trot: 4, run: 7.5 },
     big: 1.3, bulk: [[1.2, 2, 3.6, 0, 0, 0]], size: [1.4, 2.1, 3.6],
     tough: 40, blast: 7, near: 7, reach: 46, toss: 12, moves: ['hurl', 'stamp', 'hurl'], rest: 1.6, leaves: 'runs', gold: 'goldRifle', rare: ['boots', 'smock', 'hook'],
   },
   {
-    name: 'The Yeti', rumour: 'Somebody is rolling very big snowballs up on Thunder Peaks. Mind your heads.', upset: 'Somebody has upset the Yeti. Thunder Peaks would like an apology.', done: 'The Yeti has rolled off home without its things. They are on your map.',
+    name: 'The Yeti',
     homes: [[-186, -133, 16]], on: [SNOW, GRASS, ROCK], needs: on(1, 50), pace: { walk: 1.6, trot: 3.6, run: 9, charge: 12 },
     big: 1.3, bulk: [[1.5, 2.4, 3.7, 0, 0, 0]], size: [1.7, 2.5, 3.7],
     tough: 40, blast: 7, near: 7, reach: 60, toss: 13, moves: ['hurl', 'hurl', 'rush'], rest: 1.5, leaves: 'runs', gold: 'goldMachine', rare: ['wings', 'boots', 'rpg'],
   },
   {
-    name: 'The Hermit', rumour: 'A beach hut has got up and walked off. If you see it, do not knock.', upset: 'Somebody knocked on the beach hut.', done: 'The Hermit has moved out of its hut. What it kept in there is on your map.',
+    name: 'The Hermit',
     homes: [[150, -98, 24], [206, 216, 30], [214, 142, 28], [-284, 166, 22], [152, 144, 26]], on: [SAND], needs: on(3, 76, 0.56, 0.4), pace: { walk: 1.3, trot: 4, run: 6, charge: 10 },
     big: 1.2, bulk: [[4.4, 5, 2.2, 0, 0, 0.2], [3.8, 4.2, 4.6, 0, 0, 2.2]], size: [5.2, 5.6, 6.4],
     tough: 48, blast: 8, near: 8, reach: 40, toss: 13, moves: ['rush', 'rush', 'stamp'], rest: 1.5, leaves: 'sinks', gold: 'goldRifle', rare: ['sentry', 'smock', 'radar'], sideways: true,
   },
   {
-    name: 'The Thunderbird', rumour: 'There is thunder over the peaks, and it has feathers. Do look up.', upset: 'Somebody has upset the Thunderbird. Do not stand next to anything tall.', done: 'The Thunderbird has left without most of its feathers. What it dropped is on your map.',
+    name: 'The Thunderbird',
     homes: [[-173, -158, 26], [-222, -150, 26]], on: [], needs: on(0, 8, 9), pace: { walk: 1, trot: 1, run: 1 },
     big: 1.6, bulk: [[4.2, 1.5, 1.5, 0, 0, -0.8], [2.4, 11, 0.7, 0.2, 0, -0.2]], size: [4.4, 11, 1.5],
     tough: 26, blast: 6, near: 0, reach: 80, toss: 12, moves: ['bolts'], rest: 1.6, leaves: 'flies', gold: 'goldSniper', rare: ['wings', 'jets', 'radar'],
   },
   {
-    name: 'The Golden Jackalope', rumour: 'Something gold went by near Dry Gulch, too fast for the camera.', done: 'Somebody caught the Golden Jackalope! It has paid up, and that is on your map.',
+    name: 'The Golden Jackalope',
     homes: [[34, 84, 22], [14, 190, 18], [62, 126, 20]], on: [DESERT, GRASS, SAND], needs: on(0, 12, 1.1, 0.2), pace: { walk: 2.4, trot: 8, run: 15.5 },
     big: 1, bulk: [[1, 0.6, 1.1, 0, 0, 0]], size: [1, 0.6, 0.9],
     tough: 4, blast: 1, near: 0, reach: 30, toss: 10, moves: [], rest: 0, leaves: 'sinks', gold: 'goldMachine', rare: ['boots', 'wings', 'key'], shy: true,

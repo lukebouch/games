@@ -10,7 +10,6 @@ import { BALL_R } from '../../paintball/rules.ts';
 import { lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import type { Post } from '../../paintball/world.ts';
-import { where as whereabouts } from '../finale/trip.ts';
 import { strikes } from '../folk/lumps.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
@@ -37,8 +36,8 @@ const POSED = 150, NOTED = 70;
 const UP = 0.15, OFF = 3.3, ROUND: Partial<Record<Kind, number>> = { organ: 0.8, alphorn: 1.5, drums: 2.3 }, ASIDE = 2.05;
 /** Seconds somebody takes to sit down, that showing off shows, and that what to do is said for. */
 const EASES = 0.28, FLASHES = 1.6, TAUGHT = 7;
-/** How many it takes for an occasion, seconds before word of one goes round, and before another is worth saying. */
-const OCCASION = 3, SPREADS = 5, AGAIN = 100;
+/** How many it takes for an occasion. */
+const OCCASION = 3;
 /** What goes up from an occasion: seconds between one and the next, how long each is up for, how far it gets in that, and how far off it is seen. */
 const RISES = 1.7, UPFOR = 17, HIGH = 30, FAR = 420;
 const LIT: Light = [0.95, 0.95, 0.95, 0], PAPER = ['#ffb84d', '#ff8f5a', '#ffd97a'] as const, GLIMMER = '#eaff8a';
@@ -48,7 +47,7 @@ type Thing = { kind: Kind; x: number; y: number; z: number; yaw: number; drawn: 
 type Seat = { make: (typeof MAKES)[number]; x: number; y: number; z: number; yaw: number; light: Float32Array; /** How far over it is tipped, and how much it is rocked. */ tilt: number; go: number; /** Who is at each end. */ ends: [boolean, boolean]; since: number };
 /** Somebody at an instrument or in a seat. `i` is which instrument, or -1. */
 type Player = { id: number; i: number; pose: number; x: number; y: number; z: number; yaw: number; since: number; of: number; high: number; busy: number; more: number; p: Posed; at: Spot; from: Spot; in: number; look: number; flash: number; told: number };
-type Party = { x: number; y: number; z: number; from: number; until: number; many: number; said: boolean };
+type Party = { x: number; y: number; z: number; from: number; until: number; many: number };
 
 const press = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 const SITS_FOR: Partial<Record<(typeof POSES)[number], string>> = { lounge: 'to lie back', edge: 'to sit on the edge', throne: 'to sit on the throne', swing: 'to have a swing', seesaw: 'to get on the seesaw', rocker: 'to sit and rock' };
@@ -58,7 +57,7 @@ const chime: Sound = ({ t, out, n, tone }) => { for (const [k, i] of [2, 4, 7].e
 export const showBand: Show = s => {
   const { field, myId } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), r = boxes.rig, heard = new Heard(s);
   boxes.mesh.receiveShadow = true; field.adopt(boxes);
-  let v: View | null = null, set: readonly number[] | null = null, made: readonly number[] | null = null, posts: readonly Post[] = [], beat = 0, time = 0, clock = 0, offer = 0, hour = 0, spoke = -AGAIN, where: ((id: number) => Spot | undefined) | null = null;
+  let v: View | null = null, set: readonly number[] | null = null, made: readonly number[] | null = null, posts: readonly Post[] = [], beat = 0, time = 0, clock = 0, offer = 0, hour = 0, where: ((id: number) => Spot | undefined) | null = null;
   let taught = 0, begun = 0, pals = new Set<number>(), knots: readonly number[] = [], palsTold: readonly number[] | null = null, first = true;
   const things: Thing[] = [], seats: Seat[] = [], people = new Map<number, Player>(), near: Kind[] = [], parties = new Map<number, Party>(), musicians: Musician[] = [], groups: One[][] = [];
   const view = { yaw: 0, roll: 0, up: UP, back: OFF }, given = [{ ...view }, { ...view }];
@@ -107,7 +106,7 @@ export const showBand: Show = s => {
         const a = b.pals[i], c = b.pals[i + 1], other = a === myId ? c : c === myId ? a : 0;
         if (!other || pals.has(other)) continue;
         pals.add(other);
-        if (!first && s.me()) { s.tell(chime, 0, 0.8); s.say(`You and ${s.name(other)} are friends now. You will always find each other on the map`, true); }
+        if (!first && s.me()) { s.tell(chime, 0, 0.8); }
       }
     }
   }
@@ -165,8 +164,7 @@ export const showBand: Show = s => {
       for (const o of g) { const p = people.get(o.id)!, { leads, turn } = turnOf(g, o.id, stretch); x += p.x / g.length; y += p.y / g.length; z += p.z / g.length; musicians.push({ id: o.id, kind: things[p.i].kind, x: p.x, y: p.y + 1.2, z: p.z, high: p.high, busy: p.busy, more: p.more, salt: (o.id * 31 + p.since) & 0xffff, leads, turn, many: g.length }); }
       if (g.length < OCCASION) continue;
       const lead = g[0].id; musicians.push({ id: crowdOf(lead), kind: null, x, y: y + 0.5, z, high: 0, busy: 1, more: 0, salt: 5, leads: 1, turn: 0, many: g.length });
-      const had = parties.get(lead) ?? { x, y, z, from: time, until: 0, many: 0, said: first }; had.x = x; had.y = y; had.z = z; had.until = time; had.many = g.length; parties.set(lead, had);
-      if (!had.said && time - had.from > SPREADS) { had.said = true; if (time - spoke > AGAIN && v?.phase === 'play') { spoke = time; s.news(`There is ${g.length === 3 ? 'a band of three' : g.length === 4 ? 'a band of four' : 'quite a band'} playing ${whereabouts(x, z)}.`); } }
+      const had = parties.get(lead) ?? { x, y, z, from: time, until: 0, many: 0 }; had.x = x; had.y = y; had.z = z; had.until = time; had.many = g.length; parties.set(lead, had);
     }
   }
 

@@ -71,6 +71,6 @@ export class Engine {
     const fast = v * (1 + 0.35 * down), rush = clamp((fast - 0.7) / 1.1, 0, 1);
     to(p.wind.gain, v ? hush * (0.014 + 0.13 * rush ** 1.6) : 0, 0.25); to(p.rush.frequency, 320 + 900 * rush, 0.25);
     to(p.wires.gain, v ? hush * 0.09 * clamp((fast - 1.12) / 0.6, 0, 1) : 0, 0.35); to(p.sing.frequency, 460 + 330 * fast, 0.3);
-    to(p.flap.gain, v ? hush * 0.11 * Math.sqrt(Math.min(1, n / 18)) : 0, 0.2); to(p.cloth.playbackRate, 0.55 + 0.45 * v, 0.2);
+    to(p.flap.gain, v ? hush * 0.26 * Math.sqrt(Math.min(1, n / 18)) : 0, 0.2); to(p.cloth.playbackRate, 0.55 + 0.45 * v, 0.2);
   }
 }

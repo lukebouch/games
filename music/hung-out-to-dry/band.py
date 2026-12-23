@@ -105,13 +105,14 @@ class Song:
         a = s.at(bar, beat); z = s.at(bar, beat + d)
         for j, q in enumerate(notes): play(s.on(bus), who, int(q), a + j * gap + luck.normal(0, .002), max(.04, z - a), vel * (1 - .06 * j), pan, **k)
     def line(s, bus, who, bar, txt, vel=.7, pan=0., tr=0, leg=.97, vib=0., swell=0., grace=0.):
-        """'D5:.5 C#5:.5~ B5:1^ r:1', in beats, bars marked by | for the eye. ~ is slurred from the note before, ' short, > pushed, ^ scooped up into, v let fall off."""
-        beat = 0.; was = None
-        for w in txt.replace('|', ' ').split():
+        """'D5:.5 C#5:.5~ B5:1^ r:1', in beats, bars marked by | for the eye. ~ is slurred from the note before, ' short, > pushed, ^ scooped up into, v let fall off.
+        It leans on the beats that matter, is lighter between them, and grows as it climbs, as anybody breathing would play it."""
+        beat = 0.; was = None; words = txt.replace('|', ' ').split(); high = [nm(w.split(':')[0]) for w in words if w[0] != 'r']; mid = sum(high) / max(1, len(high)); half = 3 if s.beats == 6 else 2 if s.beats == 4 else 0
+        for w in words:
             p, d = w.split(':'); marks = re.sub(r'[\d.]', '', d); d = float(re.sub(r"[^\d.]", '', d))
             if p != 'r':
-                n = nm(p) + tr; long = d >= s.long
-                s.n(bus, who, n, bar, beat, d * (.5 if "'" in marks else leg), min(1, vel * (1.18 if '>' in marks else 1)), pan, slur='~' in marks and was is not None, bend=1.4 if '^' in marks else grace if long else 0, glide=.85 * (n - was) if who == 'whistle' and was and '~' in marks and abs(n - was) < 6 else 0,
+                n = nm(p) + tr; long = d >= s.long; at = beat % s.beats; lean = .13 if at < .01 else .06 if half and abs(at - half) < .01 else -.03 if at % 1 < .01 and s.beats != 6 else -.13
+                s.n(bus, who, n, bar, beat, d * (.5 if "'" in marks else leg), min(1, vel * (1.18 if '>' in marks else 1) * (1 + lean + .018 * float(np.clip(n - tr - mid, -9, 9)))), pan, slur='~' in marks and was is not None, bend=1.4 if '^' in marks else grace if long else 0, glide=.85 * (n - was) if who == 'whistle' and was and '~' in marks and abs(n - was) < 6 else 0,
                     vib=vib if d >= s.long * .64 else 0, swell=swell if long else 0, end=-3 if 'v' in marks else 0)
                 was = n
             else: was = None
@@ -161,8 +162,8 @@ def loop(name, seconds, stems, lv=LV, q=(5, 5, 5, 6)):
     print(name, 'loop %.5f s' % (len(full) / SR), 'LUFS as layers join', [round(float(lufs(sum(st[:i + 1]) * g)), 1) for i in range(len(st))], 'gain %.2f, peak %.2f' % (g, np.abs(full).max() * g), flush=True)
     return [y * g for y in st]
 def once(name, x, seconds, level=-16.5, q=4, fade=0.):
-    """Something heard once through. It begins on its first beat, PAD in."""
-    a = int((PRE - PAD - .5) * SR); x = np.vstack([np.zeros((max(0, -a), 2), 'f4'), hp(x, 30)[max(0, a):]])[:int((seconds + PAD + 1) * SR)]
+    """Something heard once through. It begins on its first beat, PAD in. One that doesn't fade by itself goes on for as long after its last, as the game needs a moment to fade it."""
+    a = int((PRE - PAD - .5) * SR); x = np.vstack([np.zeros((max(0, -a), 2), 'f4'), hp(x, 30)[max(0, a):]])[:int((seconds + PAD * (1 if fade else 2) + 1) * SR)]
     if fade: e = np.ones(len(x)); k = int(fade * SR); z = int((seconds + PAD + .5) * SR); e[z - k:z] = np.linspace(1, 0, k) ** 1.6; e[z:] = 0; x = x * e[:, None].astype('f4')
     x = soft(x * 10 ** ((level - lufs(x)) / 20), .92)
     encode(x, name, q); print(name, '%.2f s, LUFS %.1f, peak %.2f' % (seconds, lufs(x), np.abs(x).max()), flush=True)

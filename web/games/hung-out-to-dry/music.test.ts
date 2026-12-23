@@ -7,7 +7,7 @@ import { testMatch } from '../../kit/testing/match.ts';
 import { hungOutToDry } from './match.ts';
 import { BEAT, SONGS } from './music.ts';
 import { HURRY, OVER, READY } from './rules.ts';
-import { CALM, LAYERS, Tension, intensity, tailing, type Flyer } from './tension.ts';
+import { CALM, LAYERS, OPENING, Tension, intensity, tailing, type Flyer } from './tension.ts';
 
 test('every song has all its files, and a chord for every bar of its loop', () => {
   for (const s of SONGS) {
@@ -42,8 +42,14 @@ test('the music is the evening alone when flying empty, has its tune with a line
   // The top of the song is for the big moments, and bringing a long line home is one.
   const home = mix(intensity(me(14), [], { x: 0, z: -40 }, 100)); assert.ok(home[3] > 0.5, `${home}`);
 });
+test('a match opens with the whole band, and an empty line lets it go within a few bars', () => {
+  assert.ok(mix(OPENING).every(v => v === 1));
+  const t = new Tension(); t.level = OPENING;
+  for (let i = 0; i < 60 * 12; i++) t.toward(CALM, 1 / 60);
+  assert.ok(mix(t.level)[2] === 0, `${t.level}`);
+});
 test('somebody is on your tail only from behind, near, and coming your way', () => {
-  const at = (z: number, yaw = 0) => tailing(me(9), { x: 0, y: 50, z, yaw, n: 0 });
+  const at = (z: number, yaw = 0) => tailing(me(9), { x: 0, y: 50, z, yaw });
   assert.ok(at(25) > 0.9 && at(25) > at(90) && at(90) > 0);
   assert.equal(at(-25), 0); assert.equal(at(25, Math.PI), 0); assert.equal(at(200), 0);
 });

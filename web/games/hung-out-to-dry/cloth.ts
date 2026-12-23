@@ -97,4 +97,6 @@ export function rows(s: Sheet, most: number) {
   return out;
 }
 /** Which way the `n`th of its kind is dyed. */
-export const wayOf = (kind: number, n: number): Way => { const w = LAUNDRY[kind % LAUNDRY.length].ways; return w[n % w.length]; };
+export const wayOf = (kind: number, n: number): Way => { const w = LAUNDRY[kind % LAUNDRY.length].ways; return w[nth(n, w.length)]; };
+/** Which of so many ways a piece is dyed, by any number. The first few come in order. After that they skip, as what hangs on the island is numbered in step with its kinds, and some ways would never be seen there. */
+export const nth = (n: number, ways: number) => (n + Math.floor(n / 12) * 5) % ways;

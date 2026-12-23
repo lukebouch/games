@@ -7,7 +7,7 @@ import { CRUISE } from './physics.ts';
 import { falling } from './line.ts';
 import { painted, weather } from './paint.ts';
 import { knot, pin, swatch } from './craft.ts';
-import { ACROSS_, LAUNDRY, TALL } from './cloth.ts';
+import { ACROSS_, LAUNDRY, nth, TALL } from './cloth.ts';
 import type { Drawn } from './drawn.ts';
 import type { Loose } from './rules.ts';
 import { still } from '../../kit/canvas/motion.ts';
@@ -135,7 +135,8 @@ export class Washing {
     geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('normal', new BufferAttribute(new Float32Array(pos), 3)); geo.setIndex(idx); geo.instanceCount = 0;
     const rope = painted({ craft: true, color: C.ROPE, side: DoubleSide, head: 'attribute vec4 from4, to4; attribute vec3 mid;',
       normal: 'float t = position.z; vec3 way3 = normalize(mix(mid - from4.xyz, to4.xyz - mid, t) + 1e-5), side = normalize(cross(way3, vec3(.02, 1., .03))); objectNormal = side * position.x + cross(side, way3) * position.y;',
-      vertex: 'transformed = mix(mix(from4.xyz, mid, t), mix(mid, to4.xyz, t), t) + objectNormal * mix(from4.w, to4.w, t);' });
+      // Never thinner than a line of ink, or it would come and go from one pixel to the next.
+      vertex: 'transformed = mix(mix(from4.xyz, mid, t), mix(mid, to4.xyz, t), t); transformed += objectNormal * max(mix(from4.w, to4.w, t), length((viewMatrix * vec4(transformed, 1.)).xyz) / projectionMatrix[1][1] * .0021);' });
     this.ropes = { geo, a: more('from4', 4), b: more('to4', 4), mid: more('mid', 3), n: 0, mesh: new Mesh(geo, rope) }; this.ropes.mesh.frustumCulled = false; scene.add(this.ropes.mesh);
     const few = (g: BufferGeometry, most: number) => { const m = new InstancedMesh(g, mat, most); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m); this.trash.push(g, m); return m; };
     this.pins = few(pin(), PINS); this.knots = few(knot(), KNOTS);
@@ -149,7 +150,7 @@ export class Washing {
   private piece(kind: number, way: number, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number, phase: number, flap: number, sx: number, sz: number, free: number, seed: number) {
     const k = kind % LAUNDRY.length, c = this.cam, b = this.near.n < NEAR && (x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2 < AWAY * AWAY ? this.near : this.far;
     if (b.n >= b.most) return;
-    const n = b.n++, { d } = this, dyes = this.dyes[k], dye = dyes[way % dyes.length], i = n * 4;
+    const n = b.n++, { d } = this, dyes = this.dyes[k], dye = dyes[nth(way, dyes.length)], i = n * 4;
     d.position.set(x, y, z); d.rotation.set(pitch, yaw, roll, 'YXZ'); d.scale.setScalar(size); d.updateMatrix(); d.matrix.toArray(b.mat, n * 16);
     b.tint[n * 3] = dye[0]; b.tint[n * 3 + 1] = dye[1]; b.tint[n * 3 + 2] = dye[2];
     b.dye[i] = dye[3]; b.dye[i + 1] = dye[4]; b.dye[i + 2] = dye[5]; b.dye[i + 3] = dye[6];
@@ -195,7 +196,7 @@ export class Washing {
       const flap = (0.35 + 0.5 * air * air) * (calm < 1 ? 0.5 : 1), size = 1.5 * k * shown(s[e + AGE]), c = Math.cos(yaw), q = Math.sin(yaw), up = Math.asin(clamp(ty, -1, 1)) * Math.cos(angle(yaw - along)), hold = LAUNDRY[kind].pins * size, w = hold * Math.cos(up), v = hold * Math.sin(up);
       if (k > 0.02) {
         if (seed >= 0) this.piece(kind, seed, hx, hy, hz, yaw, 0, up, size, s[e + PHASE], flap, (s[e + EAST] * c - s[e + SOUTH] * q) * (hide ? 0.4 : 1), s[e + EAST] * q + s[e + SOUTH] * c, 0, i * 5 + kind);
-        const r = 0.024 + 0.018 * k;
+        const r = 0.03 + 0.022 * k;
         this.bend(x, y, z, hx + c * w, hy + v, hz - q * w, i ? 0.17 : 0.3, r, r); this.bend(hx + c * w, hy + v, hz - q * w, hx - c * w, hy - v, hz + q * w, 0.012, r, r);
       }
       x = hx - c * w; y = hy - v; z = hz + q * w;
@@ -203,7 +204,7 @@ export class Washing {
     l.n = n;
     if (k <= 0.02) return;
     // What is left over, a knot so nothing slips off, and two loose ends. Just cut, it is longer, and cracks like a whip.
-    const u = l.cut / CRACK, r = 0.022 + 0.018 * k, side = Math.sin(l.phase * 1.1) * whip * 2;
+    const u = l.cut / CRACK, r = 0.028 + 0.022 * k, side = Math.sin(l.phase * 1.1) * whip * 2;
     let ex = x, ey = y, ez = z;
     if (u < 1) for (let i = 1; i <= BENDS; i++) {
       const g = i / BENDS, long = (1.2 + 6 * (1 - u) ** 0.7) * g, lash = Math.sin(g * 5.5 - l.cut * 27) * 1.9 * g * (1 - u) * calm, X = x - tx * long + cs * lash * 0.4, Y = y - ty * long + lash - 0.22 * g, Z = z - tz * long - sn * lash * 0.4;

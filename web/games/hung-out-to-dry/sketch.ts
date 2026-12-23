@@ -103,7 +103,7 @@ export class Sketch {
     for (const [e, y] of [[s.a, s.foot[0]], [s.b, s.foot[1]]] as const) { const a = this.at(e[0], y, e[2]), b = this.at(e[0], e[1] + 1, e[2]); this.path([a, b], INK, LONG / b[2] * 0.8 + 0.5); this.path([a, b], css(lit(hex('#8a5a3c'), 0.6)), LONG / b[2] * 0.8); }
     const pts = Array.from({ length: 13 }, (_, i) => { const k = i / 6 - 1, m = (n: 0 | 1 | 2) => (s.a[n] + s.b[n]) / 2 + (s.b[n] - s.a[n]) / 2 * k; return this.at(m(0), s.a[1] - 1.4 * (1 - k * k), m(2)); });
     this.path(pts, ROPE, 0.45);
-    for (const [i, p] of s.pegs.entries()) if (left(i)) this.wash(p.kind, p.x, p.y, p.z, Math.floor(p.id / L.PEGS), 2.7);
+    for (const [i, p] of s.pegs.entries()) if (left(i)) this.wash(p.kind, p.x, p.y, p.z, p.id, 2.7);
   }
   /** A piece of laundry, facing whoever looks, the `way`th of its kind. */
   wash(kind: number, x: number, y: number, z: number, way: number, size: number, lean = 0) {

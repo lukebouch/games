@@ -9,7 +9,6 @@ import { SPAN, lean, type Body } from './physics.ts';
 import type { Steer } from './steer.ts';
 import { tagging, type Rect } from './tags.ts';
 import type { PerspectiveCamera } from 'three';
-import { COLORS } from '../../shared/protocol.ts';
 import { replaying } from '../../shared/client/replay.ts';
 import type { Context } from '../../kit/game.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
@@ -19,7 +18,6 @@ import { Button, Countdown, Intro, h } from '../../kit/ui/parts.ts';
 
 /** This frame: what is known, who is watched, and your own plane as it is on this side, if you have one up. */
 export type Now = { snap: G.View; all: ReadonlyMap<number, Drawn>; watched: number; me: Body | null; own: G.Own };
-export type Hud = ReturnType<typeof panels>;
 /** Others are named from this near, and a line this long is worth pointing out. */
 const NEAR = 280, SEEN = 620, RICH = 8, /** And no more than this many at once, or one fewer on a phone. */ MOST = 3;
 /** Someone out of sight and this near your line, coming for it, is pointed out. */
@@ -78,7 +76,6 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     obstacles.length = 0;
     for (const e of document.querySelectorAll(PANELS)) { const r = e.getBoundingClientRect(); if (r.width) obstacles.push({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }); }
   }
-  const tint = (p: G.Plane) => (p.team < 0 ? COLORS[p.color] : G.TEAM_COLORS[p.team]);
   /** Whether someone is near your line and coming for it. */
   function hunting(d: Drawn, hang: readonly number[]) {
     let best = HUNT * HUNT, dx = 0, dz = 0;
@@ -136,11 +133,11 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
       const far = Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z);
       // Whoever is near, and whoever has a lot, however far.
       if (far < SEEN) others.push({ p, d, far, worth: far - p.kinds.length * 14 - (shown.has(p.id) ? 40 : 0) });
-      if (hang && p.id !== myId && (p.team < 0 || p.team !== mine!.team)) { const f = hunting(d, hang); if (f < how) { how = f; after = d; hunted = p.id; huntTill = now + 500; } }
+      if (hang && G.rivals(p, mine!)) { const f = hunting(d, hang); if (f < how) { how = f; after = d; hunted = p.id; huntTill = now + 500; } }
     }
     if (hang && !after && now < huntTill) after = all.get(hunted);
     const h = after?.on ? snap.players.find(p => p.id === hunted) : undefined;
-    if (after && h) tags.put('hunter', { cls: `ink name hunter${how < CLOSE ? ' close' : ''}${h.team < 0 ? '' : ` t${h.team}`}`, color: tint(h), words: who(h.id), edge: true, away: true }, after.x, after.y, after.z);
+    if (after && h) tags.put('hunter', { cls: `ink name hunter${how < CLOSE ? ' close' : ''}${h.team < 0 ? '' : ` t${h.team}`}`, color: G.colorOf(h), words: who(h.id), edge: true, away: true }, after.x, after.y, after.z);
     // Those near are named, and those further off only counted.
     others.sort((a, b) => a.worth - b.worth);
     const most = Math.min(w, ht) < 480 ? MOST - 1 : MOST;
@@ -148,7 +145,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
     for (const { p, d, far } of others) {
       const named = far < (near.has(p.id) ? NEAR + 40 : NEAR), n = p.kinds.length;
       if (named) near.add(p.id); else near.delete(p.id);
-      if (shown.size < most && (named || n) && tags.put(`p${p.id}`, { cls: `${named ? 'name' : 'name far'}${p.team < 0 ? '' : ` t${p.team}`}`, color: tint(p), words: named ? who(p.id) : '', count: n ? String(n) : '', rich: n >= RICH, gives: true }, d.x, d.y + 3.2, d.z)) shown.add(p.id);
+      if (shown.size < most && (named || n) && tags.put(`p${p.id}`, { cls: `${named ? 'name' : 'name far'}${p.team < 0 ? '' : ` t${p.team}`}`, color: G.colorOf(p), words: named ? who(p.id) : '', count: n ? String(n) : '', rich: n >= RICH, gives: true }, d.x, d.y + 3.2, d.z)) shown.add(p.id);
     }
     tags.end(key => key[0] !== 'p' || snap.players.some(p => `p${p.id}` === key));
 

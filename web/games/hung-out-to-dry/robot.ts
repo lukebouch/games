@@ -32,8 +32,6 @@ export const SKILL = [
   { hand: 3, wander: 0.015, boost: 0.8, keen: 0.6, pin: 0.4, dash: true, wary: 70, want: 5, more: 4, pass: 0.35, sharp: true, sees: 0.8 },
 ];
 
-/** Someone whose line is worth cutting. */
-const rival = (a: { id: number; team: number }, b: { id: number; team: number }) => a.id !== b.id && (a.team < 0 || a.team !== b.team);
 const dist = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.4, a.z - b.z);
 /** What it would be worth going there, for how far it is and how far round. */
 const worth = (b: P.Body, to: { x: number; y: number; z: number }, prize: number) => prize / (60 + dist(b, to) + Math.abs(turn(Math.atan2(b.x - to.x, b.z - to.z) - b.yaw)) * 55);
@@ -63,7 +61,7 @@ function choose(me: Look['planes'][number], v: Look, m: Brain, skill: typeof SKI
       if (n) offer('pick', first, worth(b, v.pegs[first].peg, n * 0.9) * (taken(me, v, v.pegs[first].peg) ? 0.65 : 1));
     }
     for (const l of v.loose) if (l.y > L.surface(l.x, l.z) + 3) offer('catch', l.id, worth(b, l, 2.6));
-    for (const o of v.planes) if (rival(me, o) && !o.out && !o.safe && o.b.n >= 3) offer('chase', o.id, worth(b, o.b, Math.min(12, o.b.n) * 0.75 * skill.keen * m.keen));
+    for (const o of v.planes) if (G.rivals(me, o) && !o.out && !o.safe && o.b.n >= 3) offer('chase', o.id, worth(b, o.b, Math.min(12, o.b.n) * 0.75 * skill.keen * m.keen));
   }
   m.until = v.time + (m.goal === 'chase' ? 3.5 : 1.2) + Math.random();
 }
@@ -149,7 +147,7 @@ export function think(id: number, v: Look, m: Brain, level: number): P.Control {
   }
   if (skill.dash && b.fuel > 0.3 && Math.abs(k.x) < 0.25 && m.goal !== 'chase' && dist(b, m.goal === 'bank' ? v.spot : v.pegs[m.target]?.peg ?? v.spot) > 70) k.boost = true;
   // Someone close behind with a line to lose for it.
-  if (skill.wary && b.n > 3 && v.time > m.rollAt && v.planes.some(o => rival(me, o) && !o.out && dist(o.b, b) < skill.wary && Math.abs(turn(Math.atan2(o.b.x - b.x, o.b.z - b.z) - o.b.yaw)) < 0.3)) { k.roll = true; m.rollAt = v.time + 2.5 / skill.keen + Math.random() * 2; k.boost ||= b.fuel > 0.4; }
+  if (skill.wary && b.n > 3 && v.time > m.rollAt && v.planes.some(o => G.rivals(me, o) && !o.out && dist(o.b, b) < skill.wary && Math.abs(turn(Math.atan2(o.b.x - b.x, o.b.z - b.z) - o.b.yaw)) < 0.3)) { k.roll = true; m.rollAt = v.time + 2.5 / skill.keen + Math.random() * 2; k.boost ||= b.fuel > 0.4; }
   // It has just brought a lot in, and is pleased.
   if (m.joy && v.time > m.joy) { if (!b.n) k.roll = true; m.joy = 0; }
   return mind(b, k, m, v.time, skill.sees);

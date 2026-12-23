@@ -16,7 +16,7 @@ import { Events } from '../../kit/match/events.ts';
 import { NotTwice, endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
-import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
+import { leaders, ranked } from '../../kit/match/standings.ts';
 import { byId } from '../../kit/robots.ts';
 
 type Seat = {
@@ -151,7 +151,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const { phase } = this, up = phase.tick();
     this.time += TICK;
     if (phase.is('ready')) { if (up) { phase.enter('play', this.ctx.settings.minutes * 60); this.diary?.phase('play'); } return; }
-    if (phase.is('over')) { if (up) { this.result = this.headline(); this.diary?.end(this.result); } return; }
+    if (phase.is('over')) { if (up) { this.result = G.headline(this.teams ? this.won : [], this.seats.list, id => this.seats.name(id)); this.diary?.end(this.result); } return; }
     this.play();
     this.diary?.tick();
     if (phase.left <= G.HURRY + 1 && !this.lap) this.lastLap();
@@ -219,7 +219,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (gone.length) this.changed = true;
     return gone.length;
   }
-  private open(s: Seat, by: Seat) { return s !== by && (s.team === G.SOLO || s.team !== by.team) && !s.out && !s.safe && !s.rest && s.kinds.length > 0; }
+  private open(s: Seat, by: Seat) { return G.rivals(s, by) && !s.out && !s.safe && !s.rest && s.kinds.length > 0; }
   private cut(s: Seat, by: Seat, i: number, p: G.Vec, pin: boolean) {
     const n = this.spill(s, i);
     s.rest = G.CUT_REST; by.cuts++;
@@ -304,13 +304,6 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     };
   }
   private winners(): unknown[] { return this.teams ? leaders([0, 1], t => this.won[t]) : leaders(this.seats.list, s => s.score); }
-  private headline() {
-    const { list } = this.seats;
-    if (this.teams) return !this.won[0] && !this.won[1] ? 'Nobody delivered anything!' : this.won[0] === this.won[1] ? 'Red and Blue tie!' : `${G.TEAM_NAMES[+(this.won[1] > this.won[0])]} team wins!`;
-    if (!list.some(s => s.score)) return 'Nobody delivered anything!';
-    if (list.length === 1) return `${list[0].score} delivered`;
-    return outcome(leaders(list, s => s.score).map(s => this.seats.name(s.id)));
-  }
 
   view(): G.View {
     const { fresh, changed } = this;

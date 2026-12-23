@@ -12,7 +12,7 @@ import { changed as changedOn } from '../../kit/ui/dom.ts';
 /** `pull` is whether S and the down arrow climb. `invert` is for everything but keys.
  * Kept before version 2, both were about pulling back to climb being usual, so they are let go and only the mouse is kept. */
 type Prefs = { invert: boolean; mouse: boolean; pull: boolean };
-const kept = preference<Prefs>('hung-out-to-dry:prefs', { invert: false, mouse: false, pull: false }, v => { const p = (v ?? {}) as Partial<Prefs & { version: number }>, now = p.version === 2; return { invert: now && p.invert === true, mouse: p.mouse === true, pull: now && p.pull === true }; });
+export const kept = preference<Prefs>('hung-out-to-dry:prefs', { invert: false, mouse: false, pull: false }, v => { const p = (v ?? {}) as Partial<Prefs & { version: number }>, now = p.version === 2; return { invert: now && p.invert === true, mouse: p.mouse === true, pull: now && p.pull === true }; });
 export type Steer = ReturnType<typeof steering>;
 /** `flying` is whether there is a plane to steer or soon will be, and `changed` is told what a player has just set with a key, in words. */
 export function steering(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElement, box: HTMLElement, flying: () => boolean, changed: (words: string) => void) {

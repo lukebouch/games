@@ -41,7 +41,7 @@ def layers():
         sec = b // 16; r, x, y, z = hands(b)
         fig = [(0, r), (.5, x), (1, y), (1.5, z), (2, y), (2.5, x)] if sec != 1 else [(0, r), (.5, x), (1, y), (1.5, z), (2, x + 12), (2.5, z)]
         for k, p in fig: s.n('a', 'guitar', chord_at(b, k)[0 if k == 0 else [r, x, y, z, x + 12].index(p) % 4] if p < 67 else p, b, k, min(1.6, 3.05 - k) if k else 2.8, .6 if k == 0 else .42 if k % 1 else .48, -.22 + .1 * (k % 1), hum=.006)
-        for p in (x - 12 if x - 12 > 42 else x, z): s.n('pad', 'strings', p, b, 0, 3.1, .3, .1, swell=.5, att=.35)
+        for p in (x - 12 if x - 12 > 42 else x, z): s.n('pad', 'strings', p, b, 0, 3.1 if H[b] != 'G/B' else 1.95, .3, .1, swell=.5, att=.35)
         if b % 8 == 7: s.n('glint', 'harp', [z + 12, x + 24, y + 24], b, .5, 2.4, .4, .45); s.hit('glint', 'bubble', b, 2.5, .22, .5, 1.1)
     s.line('far', 'whistle', 0, A, .42, .3, vib=16, swell=.3, grace=.6)
     s.line('far', 'whistle', 32, A, .42, .3, vib=16, swell=.3, grace=.6)
@@ -86,7 +86,7 @@ def layers():
     for b in range(64):
         sec = b // 16; r, x, y, z = hands(b)
         if sec in (0, 2):
-            s.n('horn', 'horns', [x, z], b, 0, 2.85, .5, .2, swell=.45)
+            s.n('horn', 'horns', [x, z], b, 0, 2.85 if H[b] != 'G/B' else 1.95, .5, .2, swell=.45)
             s.n('horn', 'trombone', r if r > 40 else r + 12, b, 0, 1.7, .46, -.12, swell=.2)
         if sec == 3:
             s.n('horn', 'horns', [x, y, z], b, 0, .7, .56, .2); s.n('horn', 'trombone', r if r > 40 else r + 12, b, 0, .8, .52, -.12)

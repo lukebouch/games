@@ -1,5 +1,6 @@
 // Where everyone is as you see them: your own plane ahead of the server, everyone else a little behind it, where there is a view on either side to go by, and what falls in between. Loads without three.js.
 import * as G from './rules.ts';
+import * as L from './land.ts';
 import * as P from './physics.ts';
 import type { Drawn } from './drawn.ts';
 import { Ease } from './ease.ts';
@@ -18,6 +19,8 @@ const ASLEEP = 0.3;
 const JOIN = 0.6;
 /** Further than this and something isn't put right but somewhere else. */
 const JUMP = 24;
+/** When the server has used this many more of our controls and says nothing of what we took, somebody else had it first. */
+const DENIED = 12;
 
 /** The server's clock, read off when views come but running as evenly as frames do. If it didn't, everything that flies by would shiver. */
 class Clock {
@@ -127,6 +130,8 @@ export class Aloft {
   private spot = place();
   private view_: G.View | null = null; private fallen: G.Loose[] = [];
   private later: Later[] = [];
+  /** What we have taken off washing lines and the server hasn't said so yet, by its number there: with which of our controls. */
+  private took = new Map<number, number>(); private pegs = L.pegs();
   /** Where each falling piece was seen to hang, from where it was, and when it was let go. */
   private from = new Map<number, { x: number; y: number; z: number; t: number }>();
   private down = { x: 0, y: 0, z: 0, down: false, age: 0 };
@@ -145,6 +150,19 @@ export class Aloft {
   asleep(now: number) { return now - this.framed > ASLEEP; }
   drawn(id: number) { let d = this.all.get(id); if (!d) this.all.set(id, d = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, v: P.CRUISE, f: 0, on: false, life: -1, trail: new Trail(), hang: [] }); return d; }
 
+  /** One tick of our own controls. Gives back what to send. What we fly by is ours at once, as the server nearly always says too. */
+  tick(k: P.Control) {
+    const sent = this.ahead.tick(k, true), { pegs, me: id, ahead: { me, crashed } } = this;
+    if (me && !crashed) for (let i = 0; i < pegs.length; i++) {
+      const g = pegs[i], x = g.x - me.x, y = g.y - me.y, z = g.z - me.z;
+      if (x * x + y * y + z * z >= G.REACH ** 2) continue;
+      const was = this.shown!, p = was.players.find(p => p.id === id);
+      if (!p || p.kinds.length >= G.FULL || !(parseInt(was.pegs[Math.floor(i / L.PEGS)], 32) >> i % L.PEGS & 1)) continue;
+      this.took.set(i, sent.seq); this.show();
+      this.tell.happened({ e: 'take', id: p.id, p: [g.x, g.y, g.z] }, was);
+    }
+    return sent;
+  }
   view(v: G.View, own: G.Own, now: number) {
     // Views say when to the thousandth, but it is always a whole tick.
     const time = Math.round(v.time / TICK) * TICK, was = this.shown, gap = time - this.heard > 0.5, asleep = this.asleep(now), known = this.fallen;
@@ -159,9 +177,11 @@ export class Aloft {
     this.ahead.snap(own, v.phase === 'play' && this.me !== null);
     const news: Later[] = [], fresh = v.loose ? v.loose.filter(l => !known.some(o => o.id === l.id)) : [];
     for (const e of v.events) if (e.e === 'cut' || e.e === 'crash') { const id = e.e === 'cut' ? e.on : e.id; news.push({ at: time, e, id, kinds: was?.players.find(p => p.id === id)?.kinds ?? '', fell: fresh.splice(0, e.n).map(l => l.id) }); }
+    const ours = v.events.filter(e => { if (e.e !== 'take' || e.id !== this.me) return false; const i = this.pegs.findIndex(g => Math.hypot(g.x - e.p[0], g.y - e.p[1], g.z - e.p[2]) < 0.2); return this.took.delete(i); });
+    for (const [i, seq] of this.took) if (!own.me || own.ack >= seq + DENIED) this.took.delete(i);
     if (!asleep) for (const n of news) if (n.id !== this.me && (n.e.e === 'crash' || n.e.by !== this.me)) this.later.push(n);
     this.show();
-    for (const e of v.events) { const n = news.find(n => n.e === e); if (n && this.later.includes(n)) continue; if (n) this.drop(n); this.tell.happened(e, was); }
+    for (const e of v.events) { const n = news.find(n => n.e === e); if (n && this.later.includes(n) || ours.includes(e)) continue; if (n) this.drop(n); this.tell.happened(e, was); }
     for (const id of this.all.keys()) if (!v.players.some(p => p.id === id)) { this.all.delete(id); this.tracks.delete(id); this.tell.gone(id); }
     // The lines are kept up though nobody is looking, or they would be in a heap when somebody is.
     if (asleep) { this.ahead.settle(); this.fly(now, Math.min(1, now - this.flown), 1); }
@@ -182,9 +202,11 @@ export class Aloft {
     }
   }
   private show() {
-    const { later, view_: v } = this;
-    if (!later.length) { this.shown = v; this.loose = this.fallen; return; }
-    this.shown = { ...v!, players: v!.players.map(p => { const l = later.find(l => l.id === p.id); return l ? { ...p, kinds: l.kinds } : p; }) };
+    const { later, took, view_: v } = this;
+    if (!later.length && !took.size) { this.shown = v; this.loose = this.fallen; return; }
+    const mine = [...took.keys()].map(i => this.pegs[i].kind).join('');
+    this.shown = { ...v!, players: v!.players.map(p => { const l = later.find(l => l.id === p.id); return l ? { ...p, kinds: l.kinds } : p.id === this.me ? { ...p, kinds: p.kinds + mine } : p; }) };
+    if (took.size) this.shown.pegs = [...v!.pegs].map((c, n) => { let on = parseInt(c, 32); for (const i of took.keys()) if (Math.floor(i / L.PEGS) === n) on &= ~(1 << i % L.PEGS); return on.toString(32); }).join('');
     this.loose = this.fallen.filter(l => !later.some(n => n.fell.includes(l.id)));
   }
   /** Falls from where it is seen to hang, not from where the server had it. */
@@ -244,5 +266,5 @@ export class Aloft {
     }
   }
   /** Back on a new connection to the same match. */
-  rejoined() { this.ahead.restart(); }
+  rejoined() { this.ahead.restart(); this.took.clear(); }
 }

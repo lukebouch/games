@@ -88,8 +88,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     v = snap = sky.shown!;
     if (o.life !== life && o.me) { eye.cut(); if (life) tell(S.back); }
     colors.settle(v.players, sky.loose);
-    // The newest are the last on the line.
-    for (const p of v.players) { let n = p.kinds.length; for (let i = whisks.length - 1; i >= 0; i--) if (whisks[i].id === p.id && whisks[i].i < 0) whisks[i].i = Math.max(0, --n); }
+    settled();
     const left = Math.ceil(v.left);
     if ((going && left <= 10 || v.phase === 'ready') && left !== lastTick) tell(S.tick);
     lastTick = left;
@@ -97,6 +96,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     hud.view(v, { what: director.hoop ? 'The hoop' : `Watching ${who(watched)}`, auto: director.auto });
     steer.show(going);
   }
+  /** The newest are the last on the line. */
+  function settled() { for (const p of snap!.players) { let n = p.kinds.length; for (let i = whisks.length - 1; i >= 0; i--) if (whisks[i].id === p.id && whisks[i].i < 0) whisks[i].i = Math.max(0, --n); } }
   /** The one place everything that happens is answered: what is heard, what is said, what is seen and what is felt. */
   function happen(e: G.Event, was: G.View | null) {
     // What nobody saw would all be seen at once by whoever looks again.
@@ -156,7 +157,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     const c = { ...k, x: round(k.x), y: round(k.y) };
     const going = snap.phase === 'play';
     if (!going) return;
-    ctx.send({ ...ahead.tick(c, true), at: Math.round(sky.moment * 100) });
+    ctx.send({ ...sky.tick(c), at: Math.round(sky.moment * 100) });
+    settled();
     const me = ahead.me;
     if (!me) { wasBoost = wrecked = false; wasRoll = 0; return; }
     if (ahead.crashed && !wrecked) wreck(myId, [me.x, me.y, me.z], plane(myId)?.kinds.length ?? 0, true);

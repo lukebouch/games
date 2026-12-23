@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { Aloft } from './aloft.ts';
-import { ground } from './land.ts';
+import { ground, PEGS, strung } from './land.ts';
 import { Trail } from './line.ts';
 import { hungOutToDry } from './match.ts';
 import { lagged, type Lag } from '../../kit/testing/lag.ts';
@@ -17,7 +17,7 @@ function fly(lag: Lag, seconds: number, keys: (t: number) => Partial<P.Control>,
   const t = setup(players), told: Did[] = []; let now = 0, going = false;
   before(t);
   const sky = new Aloft(1, { happened: e => told.push([e.e, sky.moment]), renamed() {}, gone() {} }), net = lagged(t, {
-    1: { view(v: G.View, o: G.Own) { going = v.phase === 'play'; sky.view(v, o, now); }, tick: () => (going ? sky.ahead.tick({ ...P.IDLE, ...keys(now) }, true) : null) },
+    1: { view(v: G.View, o: G.Own) { going = v.phase === 'play'; sky.view(v, o, now); }, tick: () => (going ? sky.tick({ ...P.IDLE, ...keys(now) }) : null) },
   }, lag);
   net.run(seconds, () => { now = net.now; if (!sky.shown) return; sky.frame(now, TICK, 0.5, true); if (now > 1.5) seen(sky, now); });
   return { t, sky, told };
@@ -53,6 +53,17 @@ test('your own plane is gone as soon as it hits something, and the server says s
     for (let a = 0; a < 7; a += 0.05) if (ground(Math.sin(a) * 300, Math.cos(a) * 300) > 90) { Object.assign(t.m.seats.find(1)!.b, { x: Math.sin(a) * 520, y: 60, z: Math.cos(a) * 520, yaw: a }); break; }
   });
   assert.ok(gone && said, 'it hit something'); assert.ok(said - gone > 0.1 && said - gone < 0.4, `${said - gone} s`);
+});
+test('laundry is yours as you reach it, once, unless somebody else had it first', () => {
+  // Along the second washing line, where nothing is in the way, and somebody has the last piece of it just before the server has us there.
+  const { pegs } = strung()[1], [a, z] = [pegs[0], pegs[PEGS - 1]], l = Math.hypot(z.x - a.x, z.z - a.z), dx = (z.x - a.x) / l, dz = (z.z - a.z) / l; let most = 0, late = 0;
+  const { told, sky, t } = fly(POOR, 6, () => ({}), sky => {
+    const d = sky.all.get(1)!, n = sky.shown!.players[0].kinds.length; most = Math.max(most, n);
+    if (most < PEGS) late = Math.max(late, pegs.filter(g => (d.x - g.x) * dx + (d.z - g.z) * dz > -G.REACH + 1).length - n);
+    const { b } = t0.m.seats.find(1)!; if (Math.hypot(b.x - z.x, b.y - z.y, b.z - z.z) < G.REACH + 1.5) t0.m.pegs.find(p => p.peg.id === z.id)!.wait = 9;
+  }, 2, t => { t0 = t; Object.assign(t.m.seats.find(1)!.b, P.newBody(a.x - dx * 200, a.y, a.z - dz * 200, Math.atan2(-dx, -dz))); });
+  assert.equal(told.filter(([e]) => e === 'take').length, PEGS); assert.equal(most, PEGS);
+  assert.ok(late < 1, 'shown late'); assert.equal(sky.shown!.players[0].kinds, t.m.seats.find(1)!.kinds.join('')); assert.equal(sky.shown!.players[0].kinds.length, PEGS - 1);
 });
 test('someone else and all of their line go by without a jolt, however unevenly views come', () => {
   const j = jolts(); let keys = 0;

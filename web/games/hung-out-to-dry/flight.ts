@@ -249,7 +249,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       }
     }
     const { hoop, pegs: bits } = snap!;
-    for (let i = 0; i < pegs.length; i++) if (parseInt(bits[Math.floor(i / L.PEGS)] ?? '0', 32) >> i % L.PEGS & 1) washing.peg(i, now, dt);
+    for (let i = 0; i < pegs.length; i++) if (G.hung(bits, i)) washing.peg(i, now, dt);
     if (!over) for (const l of sky.loose) washing.drop(l, sky.fall(l), colors.dropped(l));
     aged(flying, dt, POUR);
     for (const f of flying) {

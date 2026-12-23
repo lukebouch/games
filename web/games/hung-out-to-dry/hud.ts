@@ -87,7 +87,7 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
   const hidden = (d: Drawn, x: number, y: number, z: number) => { for (let k = 1; k < 12; k++) { const f = k / 12; if (L.surface(d.x + (x - d.x) * f, d.z + (z - d.z) * f) > d.y + (y - d.y) * f - 2) return true; } return false; };
   /** The washing line that is quickest got to, for somebody new. It isn't left for one that is hardly better. */
   function washing(d: Drawn, pegs: string, now: number) {
-    const lines = L.strung(), was = aimed, bare = (i: number) => !(parseInt(pegs[i] ?? '0', 32) & 14);
+    const lines = L.strung(), was = aimed, bare = (i: number) => !lines[i].pegs.slice(1, -1).some(p => G.hung(pegs, p.id));
     if (now < aimedTill && aimed >= 0 && !bare(aimed)) return lines[aimed];
     let least = Infinity;
     aimedTill = now + 700;

@@ -63,7 +63,7 @@ export class Aloft {
       const g = pegs[i], x = g.x - me.x, y = g.y - me.y, z = g.z - me.z;
       if (x * x + y * y + z * z >= G.REACH ** 2) continue;
       const was = this.shown!, p = was.players.find(p => p.id === id);
-      if (!p || p.kinds.length >= G.FULL || !(parseInt(was.pegs[Math.floor(i / L.PEGS)], 32) >> i % L.PEGS & 1)) continue;
+      if (!p || p.kinds.length >= G.FULL || !G.hung(was.pegs, i)) continue;
       this.took.set(i, sent.seq); this.show();
       this.tell.happened({ e: 'take', id: p.id, p: [g.x, g.y, g.z] }, was);
     }
@@ -112,7 +112,7 @@ export class Aloft {
     if (!later.length && !took.size) { this.shown = v; this.loose = this.fallen; return; }
     const mine = [...took.keys()].map(i => this.pegs[i].kind).join('');
     this.shown = { ...v!, players: v!.players.map(p => { const l = later.find(l => l.id === p.id); return l ? { ...p, kinds: l.kinds } : p.id === this.me ? { ...p, kinds: p.kinds + mine } : p; }) };
-    if (took.size) this.shown.pegs = [...v!.pegs].map((c, n) => { let on = parseInt(c, 32); for (const i of took.keys()) if (Math.floor(i / L.PEGS) === n) on &= ~(1 << i % L.PEGS); return on.toString(32); }).join('');
+    if (took.size) this.shown.pegs = G.packed(this.pegs.map((_, i) => G.hung(v!.pegs, i) && !took.has(i)));
     this.loose = this.fallen.filter(l => !later.some(n => n.fell.includes(l.id)));
   }
   /** Falls from where it is seen to hang, not from where the server had it. */

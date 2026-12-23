@@ -302,10 +302,8 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   view(): G.View {
     const { fresh, changed } = this;
     this.fresh = this.changed = false;
-    let pegs = '';
-    for (let i = 0; i < this.pegs.length; i += 5) { let n = 0; for (let k = 0; k < 5; k++) if (this.pegs[i + k] && !this.pegs[i + k].wait) n |= 1 << k; pegs += n.toString(32); }
     return {
-      time: round(this.time), clock: this.ctx.music.now(), phase: this.phase.name, left: round(this.phase.left, 100), hoop: { ...this.hoop, left: round(this.hoop.left, 100) }, pegs, teams: this.teams ? [...this.won] : [],
+      time: round(this.time), clock: this.ctx.music.now(), phase: this.phase.name, left: round(this.phase.left, 100), hoop: { ...this.hoop, left: round(this.hoop.left, 100) }, pegs: G.packed(this.pegs.map(p => !p.wait)), teams: this.teams ? [...this.won] : [],
       players: [...this.seats.list].sort(byId).map(s => {
         const { b } = s, { off } = s.inbox, on = !s.out && P.boosting(b, s.k);
         return {

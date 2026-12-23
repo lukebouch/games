@@ -86,6 +86,9 @@ export type View = {
   /** What else everyone did, once it is over: the most they brought in at once, and how often they cut a line. */
   deeds: { id: number; best: number; cuts: number }[] | null;
 };
+/** Which pegs have something on them, as a View has it, and whether one of them does. */
+export function packed(pegs: readonly boolean[]) { let s = ''; for (let i = 0; i < pegs.length; i += 5) { let n = 0; for (let k = 0; k < 5; k++) if (pegs[i + k]) n |= 1 << k; s += n.toString(32); } return s; }
+export const hung = (pegs: string, i: number) => (parseInt(pegs[Math.floor(i / 5)], 32) >> i % 5 & 1) === 1;
 /** For one player: the last of their controls that has been used, and exactly how they are. */
 export type Own = { ack: number; me: Body | null; pins: number; pinIn: number; out: number; life: number };
 export type { Input };

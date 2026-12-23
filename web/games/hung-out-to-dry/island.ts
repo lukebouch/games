@@ -101,9 +101,9 @@ const GROUND = `float wide = texture2D(noise, vAt.xz * .0063).r - .48, q = wide 
 vec3 k = mix(land[1], land[2], smoothstep(-.2, .2, q)); k *= 1. - .2 * smoothstep(.03, .07, texture2D(noise, vAt.xz * .043 + .3).r - .53) * smoothstep(.75, .9, ny);
 vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) * .011, vAt.y * .0035)).r); // Heather grows in the grass here and there. Rock is streaked the way it falls.
 float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48;
-k = mix(k, vec3(.34, .19, .2), smoothstep(.04, .07, fine + wide * .7 - .11) * .5);
+k = mix(k, vec3(.34, .19, .2), smoothstep(.04, .07, fine + wide * .7 - .125) * .4 * smoothstep(-.1, .3, dot(normalize(vUp), toSun)));
 rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen;
-k = mix(k, rock, smoothstep(.75, .69, ny + q * .15 + fine * .13)); k = mix(k, land[4], smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.48, .64, ny));
+float bare = smoothstep(.75, .69, ny + q * .15 + fine * .13); k = mix(k, rock, bare); k = mix(k, land[4], smoothstep(.42, .56, smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.44, .68, ny) + fine * .55 + streak * .4));
 vec4 mark = texture2D(marks, vAt.xz / ${L.SIZE.toFixed(1)} + .5);
 if (mark.a > .5) {
   // Rows, whichever way this field runs.
@@ -112,6 +112,10 @@ if (mark.a > .5) {
   vec3 crop = f == 0 ? mix(vec3(.24, .12, .09), vec3(.13, .3, .09), rows) : f == 1 ? mix(vec3(.62, .36, .07), vec3(.86, .56, .15), rows) : f == 2 ? mix(vec3(.4, .4, .1), vec3(.56, .5, .15), rows) : k * mix(vec3(.94), vec3(1.04), smoothstep(0., .1, fine));
   k = mix(k, crop, .9);
 }
+// Wind goes over the grass in long waves, twice as plain in a field, and planes flying low press it down as they pass.
+float air = smoothstep(.0, .09, texture2D(noise, vec2(dot(vAt.xz, vec2(.9, .42)) * .0065 + time * .05, dot(vAt.xz, vec2(-.42, .9)) * .017)).r - .49) * seen * (mark.a > .5 ? .2 : .09);
+for (int i = 0; i < 4; i++) { vec2 b = vAt.xz - gusts[i].xz; air += exp(-dot(b, b) / 110.) * smoothstep(26., 6., gusts[i].y - vAt.y) * gusts[i].w * (.12 + .3 * smoothstep(0., .06, texture2D(noise, vAt.xz * .11 + time * vec2(.3, .2)).r - .48)); }
+k *= 1. + air * (1. - bare);
 k = mix(k, vec3(.6, .4, .24), smoothstep(.76, .84, mark.r + fine * .16) * .8);
 k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));
 // Slopes that face away from the sun go to deep plum, rock most of all.
@@ -175,9 +179,9 @@ export class Island {
     const { trash } = this;
     const shade = { value: b.shade };
     const mat = painted({
-      shade, uniforms: { noise: { value: noise }, time, marks: { value: b.marks.tex }, fields: { value: FIELDS.map(f => new Vector4(f.x, f.z, Math.cos(f.yaw), Math.sin(f.yaw))) }, land: { value: C.LAND.map(c => new Color(c)) } },
+      shade, uniforms: { noise: { value: noise }, time, gusts: weather.gusts, marks: { value: b.marks.tex }, fields: { value: FIELDS.map(f => new Vector4(f.x, f.z, Math.cos(f.yaw), Math.sin(f.yaw))) }, land: { value: C.LAND.map(c => new Color(c)) } },
       head: 'attribute float plain; attribute vec4 plainly; varying vec3 vUp;', normal: `float ease = smoothstep(${(FINE - 80).toFixed(1)}, ${(FINE - 10).toFixed(1)}, distance(position, cameraPosition)); objectNormal = mix(objectNormal, plainly.xyz, ease); vUp = objectNormal;`, vertex: 'transformed.y = mix(position.y, plain, ease);',
-      pixel: `varying vec3 vUp; uniform sampler2D noise, marks; uniform vec3 land[5]; uniform vec4 fields[${FIELDS.length}]; uniform float time;`, tint: GROUND,
+      pixel: `varying vec3 vUp; uniform sampler2D noise, marks; uniform vec3 land[5]; uniform vec4 fields[${FIELDS.length}], gusts[4]; uniform float time;`, tint: GROUND,
     });
     trash.push(mat);
     for (const of of b.land) {
@@ -207,7 +211,7 @@ export class Island {
       uniforms: { ...weather, hm: { value: b.heights }, noise: { value: noise }, time, sun: { value: V(...C.SUN).normalize() }, sc: { value: new Color(C.LIGHT.sun) }, deep: { value: new Color(C.WATER.deep) }, shal: { value: new Color(C.WATER.shallow) }, haze: { value: new Color(C.LIGHT.haze) }, rose: { value: new Color(C.LIGHT.rose) }, top: { value: new Color(C.LIGHT.top) }, foam: { value: new Color(C.WATER.foam) } },
       vertexShader: 'varying vec3 w; void main() { w = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }',
       fragmentShader: `${TONE}${CLOUDS}${HEAVEN}
-varying vec3 w; uniform sampler2D hm, noise; uniform vec3 sun, sc, deep, shal, haze, rose, top, foam; uniform float time;
+varying vec3 w; uniform sampler2D hm, noise; uniform vec4 gusts[4]; uniform vec3 sun, sc, deep, shal, haze, rose, top, foam; uniform float time;
 float lumps(vec2 p) { return texture2D(noise, p).r * .6 + texture2D(noise, mat2(.8, .6, -.6, .8) * p * 1.73 + .31).r * .4; }
 void main() {
   float d = distance(w, cameraPosition); vec2 u = w.xz / ${L.SIZE.toFixed(1)} + .5; vec2 e = abs(u - .5);
@@ -217,6 +221,8 @@ void main() {
   float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl) * (1. + (a - .47) * .7 * smoothstep(600., 100., d)); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
   float f = smoothstep(-3.2, -.3, h + (lumps(w.xz * .015 + time * .006) - .5) * 5. + sin(time * .8) * .25);
   vec3 r = reflect(-v, n); r.y = abs(r.y) + .16; c = mix(toned(c), heaven(r), fr); c = mix(c, toned(mix(rose, top, .38)), .13 + smoothstep(300., 1500., d) * .67);
+  // It is ruffled where a plane skims it, and the plane's shadow says how low that is.
+  for (int i = 0; i < 4; i++) { vec2 b = w.xz - gusts[i].xz, o = b + toSun.xz / toSun.y * gusts[i].y; c *= 1. - .34 * smoothstep(15., 9., dot(o, o) + (a - .47) * 40.) * smoothstep(45., 12., gusts[i].y) * gusts[i].w; float g = exp(-dot(b, b) / 60.) * smoothstep(16., 3., gusts[i].y) * gusts[i].w; if (g > .02) f = max(f, .62 * g * smoothstep(.0, .05, lumps(w.xz * .13 + time * .15) - .56 + g * .04)); }
   c = mix(c, toned(foam), f * .8); c = mix(c, toned(haze), min(1., aerial(d) + valleyMist(w, d))); gl_FragColor = vec4(mix(c, heaven(vec3(-v.x, 0., -v.z)), max(smoothstep(.1, .012, v.y) * smoothstep(400., 1500., d), smoothstep(2000., 4300., d))), .95);
 }` }));
     water.rotation.x = -Math.PI / 2; scene.add(water); trash.push(water.geometry, water.material as Material);

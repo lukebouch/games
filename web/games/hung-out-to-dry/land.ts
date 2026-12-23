@@ -85,6 +85,33 @@ export function houses(): House[] {
   }
   return (village = all);
 }
+/** Other buildings there are to fly into: round, `r` across and `h` high, from `y` up. */
+export type Stout = { x: number; y: number; z: number; r: number; h: number };
+/** The church on the western headland, with its spire toward the fjord, and the lighthouse on the eastern. */
+export const CHURCH = { x: -104, z: 372, yaw: 1.2, y: ground(-104, 372) - 0.4 }, LIGHT = { x: 78, z: 419, y: ground(78, 419) - 0.4 };
+/** A boathouse at the water's edge, and the jetty beside it. `yaw` is the way out to sea, and `far` how far the jetty goes. */
+export type Quay = { x: number; y: number; z: number; yaw: number; far: number };
+let harbour: Quay[] | null = null;
+export function quays(): Quay[] {
+  if (harbour) return harbour;
+  const r = rng(12), all: Quay[] = [];
+  for (let z = 392; z > -90; z -= 8) for (const d of [-1, 1]) {
+    const w = z + r() * 9, m = fjord(w);
+    let f = 40;
+    while (f < 90 && ground(m + d * f, w) < 0.5) f += 0.5;
+    const x = m + d * f, gx = ground(x + 4, w) - ground(x - 4, w), gz = ground(x, w + 4) - ground(x, w - 4), l = Math.hypot(gx, gz) || 1, yaw = Math.atan2(-gx / l, -gz / l), s = Math.sin(yaw), c = Math.cos(yaw), hx = x - s * 1.5, hz = w - c * 1.5, y = ground(hx, hz);
+    // Only where the beach is gentle, the water beyond it is deep, and nobody lives or hangs washing already.
+    if (f > 88 || ground(x - s * 5, w - c * 5) > 5.5 || ground(x + s * 16, w + c * 16) > -4 || Math.abs(w - BRIDGE.z) < 14) continue;
+    if (houses().some(h => Math.hypot(h.x - hx, h.z - hz) < 8.6) || all.some(q => Math.hypot(q.x - hx, q.z - hz) < 27)) continue;
+    all.push({ x: hx, y: Math.max(0.2, y) - 0.3, z: hz, yaw, far: 12 + r() * 6 });
+  }
+  return (harbour = all);
+}
+let stout: Stout[] | null = null;
+export const stouts = () => (stout ??= [
+  { ...CHURCH, r: 4.6, h: 10 }, { x: CHURCH.x + Math.sin(CHURCH.yaw) * 5.6, y: CHURCH.y, z: CHURCH.z + Math.cos(CHURCH.yaw) * 5.6, r: 1.9, h: 22 },
+  { ...LIGHT, r: 2, h: 17.5 }, ...quays().map(q => ({ ...q, r: 3, h: 5.2 })),
+]);
 export type Box = { x: number; y: number; z: number; w: number; h: number; d: number };
 export const BRIDGE = { z: 160, x: fjord(160), deck: 40, tower: 52, top: 72, reach: 115 };
 /** What there is of the bridge to fly into. Its cables are let off. */
@@ -93,13 +120,16 @@ export const beams: readonly Box[] = [
   ...[-1, 1].flatMap(s => [
     ...[-2.6, 2.6].map(q => ({ x: BRIDGE.x + s * BRIDGE.tower, y: 28, z: BRIDGE.z + q, w: 2, h: 90, d: 2 })),
     ...[62, 72].map(y => ({ x: BRIDGE.x + s * BRIDGE.tower, y, z: BRIDGE.z, w: 2, h: 2, d: 7 })),
+    // A stone pier under either end.
+    { x: BRIDGE.x + s * (BRIDGE.reach - 3), y: 21, z: BRIDGE.z, w: 5, h: 37, d: 7 },
   ]),
 ];
-/** Whether something `r` across is in a house or the bridge. */
+/** Whether something `r` across is in a building or the bridge. */
 export function blocked(x: number, y: number, z: number, r: number) {
   for (const b of beams) if (Math.abs(x - b.x) < b.w / 2 + r && Math.abs(y - b.y) < b.h / 2 + r && Math.abs(z - b.z) < b.d / 2 + r) return true;
   if (y > 40 || Math.abs(x) > 260) return false;
   for (const h of houses()) if (y < h.y + HOUSE_H && (x - h.x) ** 2 + (z - h.z) ** 2 < (HOUSE_R + r * 0.5) ** 2) return true;
+  for (const s of stouts()) if (y < s.y + s.h && (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + r * 0.5) ** 2) return true;
   return false;
 }
 

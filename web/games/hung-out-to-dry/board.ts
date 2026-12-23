@@ -78,8 +78,9 @@ export function result(ctx: Context<G.Settings, G.Input>, who: Who) {
   return {
     show(v: G.View) {
       if (v.phase !== 'over') { sheet.show(null); return; }
-      const did = (id: number) => v.deeds?.find(d => d.id === id), teams = ranked(v.teams.map((n, team) => ({ n, team })), t => t.n), all = teams.length ? ranked(v.players, p => v.teams[p.team], p => -p.team, p => p.score) : ranked(v.players, p => p.score);
-      if (sheet.show({ head: G.headline(v.teams, v.players, id => (id === myId ? 'You' : who(id))), teams, deeds: !!v.deeds && all.some(p => p.score), rows: all.map(p => ({ id: p.id, color: p.color, score: p.score, team: p.team, name: who(p.id), place: placeOf(v.players, p, q => q.score), best: did(p.id)?.best ?? 0, cuts: did(p.id)?.cuts ?? 0 })) })) fit();
+      const teams = ranked(v.teams.map((n, team) => ({ n, team })), t => t.n), all = teams.length ? ranked(v.players, p => v.teams[p.team], p => -p.team, p => p.score) : ranked(v.players, p => p.score);
+      const rows = all.map((p): Final => ({ id: p.id, color: p.color, score: p.score, team: p.team, name: who(p.id), place: placeOf(v.players, p, q => q.score), best: 0, cuts: 0, ...v.deeds?.find(d => d.id === p.id) }));
+      if (sheet.show({ head: G.headline(v.teams, v.players, id => (id === myId ? 'You' : who(id))), teams, deeds: !!v.deeds && all.some(p => p.score), rows })) fit();
     },
   };
 }

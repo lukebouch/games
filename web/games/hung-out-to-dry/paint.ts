@@ -1,5 +1,5 @@
 // Makes every material paint in the same light, and turns what they draw into a painting: brush strokes, soft bands of light, and ink.
-import { Color, DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+import { Color, DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
 import { LIGHT, SUN, WATER } from './look.ts';
 import { SIZE, rng } from './land.ts';
 
@@ -11,7 +11,9 @@ export const NEAR = 0.5, FAR = 6000;
 /** Shared by the scenery and the water: the noise the clouds are cut from, and how far they have drifted. */
 export const weather = { cloudNoise: { value: null as Texture | null }, drift: { value: 0 }, toSun: { value: new Vector3(...SUN).normalize() }, sky: { value: null as Texture | null },
   /** The planes nearest the camera, whose wash bends trees and washing: x, y, z, and 0 if there is none. */
-  gusts: { value: [0, 1, 2, 3].map(() => new Vector4()) } };
+  gusts: { value: [0, 1, 2, 3].map(() => new Vector4()) },
+  /** Which way each of those points: how far east and how far south. */
+  noses: { value: [0, 1, 2, 3].map(() => new Vector2()) } };
 /** What the sky looks like that way, as seen. The sea is given its colors at the horizon and in the water, so nobody can say where one ends. */
 export const HEAVEN = 'uniform sampler2D sky; vec3 heaven(vec3 v) { return textureLod(sky, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb; }';
 /** How much of the sun a passing cloud keeps off a place, 0 to 1. Projected along the sunlight, so the shadow climbs the slopes facing it. */
@@ -25,6 +27,18 @@ float clouded(vec3 at) {
 float valleyMist(vec3 at, float far) { return smoothstep(160., 1100., far) * (1. - smoothstep(6., 70., at.y)) * .32; }
 /** A little warm air between the near slopes and the next. */
 float aerial(float far) { float k = max(0., far / 350. - .25); return .2 * k / (2. + k); }`;
+/** How much of a plane's shadow falls on a place, 0 to 1, for something with `gusts` and `noses`, after CLOUDS. It is as they are from above, with a brush's edge, and says how low they are: it comes to meet them as they come down, and is gone once they are high. */
+export const UNDER = `float under(vec3 at, float rough) {
+  float most = 0.;
+  for (int i = 0; i < 4; i++) {
+    float up = gusts[i].y - at.y; vec2 o = at.xz - gusts[i].xz + toSun.xz / toSun.y * up;
+    if (up < 0. || dot(o, o) > 42.) continue;
+    float along = dot(o, noses[i]), across = abs(dot(o, vec2(-noses[i].y, noses[i].x)));
+    float wings = max(across - 4.6, abs(along - .8) - 1.), body = max(across - .5, abs(along) - 3.1), tail = max(across - 1.6, abs(along + 2.8) - .6), soft = .25 + up * .02;
+    most = max(most, smoothstep(soft, -soft, min(min(wings, body), tail) + rough) * smoothstep(55., 15., up) * gusts[i].w);
+  }
+  return most;
+}`;
 type Opts = MeshLambertMaterialParameters & {
   /** Drawn sharp, with a little warm light of its own so cream stays cream in the shade. */
   craft?: boolean;

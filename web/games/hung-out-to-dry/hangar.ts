@@ -1,6 +1,6 @@
 // The planes.
 // The controls, the pilot and the scarf move where they are drawn. What each is doing is worked out here from how the plane flies, so it looks the same for everybody's.
-import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, Object3D, ShaderMaterial, Vector4, type BufferGeometry, type Material, type Scene, type Texture, type Vector3 } from 'three';
+import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, Object3D, ShaderMaterial, Vector4, type Vector2, type BufferGeometry, type Material, type Scene, type Texture, type Vector3 } from 'three';
 import { disc, plane } from './craft.ts';
 import { handOver } from './colors.ts';
 import type { Drawn } from './drawn.ts';
@@ -39,10 +39,10 @@ else if (part == 6 || part == 8) transformed = HIP + sat * (about - HIP) + turne
 else if (part > 0) transformed = about + turned * (transformed - about);
 transformed.y += stick.w * transformed.x * transformed.x * .0494;`;
 type Pose = { stick: Vector4; pilot: Vector4; wind: Vector4 };
-type Craft = { root: Group; body: Mesh; prop: Object3D; mat: Material; bodies: readonly [BufferGeometry, BufferGeometry]; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number; score: number; n: number; joy: number };
+type Craft = { root: Group; body: Mesh; prop: Object3D; mat: Material; bodies: readonly [BufferGeometry, BufferGeometry]; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number; score: number; n: number; joy: number; /** From the camera, squared. */ off: number };
 export class Hangar {
   private crafts = new Map<number, Craft>(); private bodies = new Map<number, readonly [near: BufferGeometry, far: BufferGeometry]>(); private paints = new Map<number, Texture>();
-  private scene: Scene; private stamp = 0; private props: InstancedMesh; private cam: Vector3 | null = null;
+  private scene: Scene; private stamp = 0; private props: InstancedMesh; private cam: Vector3 | null = null; private near: Craft[] = [];
   private trash: { dispose(): void }[] = [];
   constructor(scene: Scene, time: { value: number }) {
     this.scene = scene;
@@ -64,7 +64,7 @@ void main() {
     let g = this.bodies.get(key), map = this.paints.get(key);
     if (!g || !map) { const c = own ?? paintOf(color)[0]; this.bodies.set(key, g = [plane(color, c), plane(color, c, true)]); this.paints.set(key, map = livery(color, own)); this.trash.push(...g, map); }
     const pose = { stick: new Vector4(), pilot: new Vector4(), wind: new Vector4() }, mat = painted({ craft: true, vertexColors: true, side: DoubleSide, map, head: HEAD, normal: POSE, vertex: PUT, uniforms: { stick: { value: pose.stick }, pilot: { value: pose.pilot }, wind: { value: pose.wind } } });
-    const c: Craft = { root: new Group(), body: new Mesh(g[0], mat), bodies: g, prop: new Object3D(), mat, color: key, pose, x: 0, y: 0, z: 0, yaw: 0, stamp: 0, w: 0, pitch: 0, dw: 0, dp: 0, glance: 4 + Math.random() * 6, look: 0, side: 1, t: id * 7 % 50, score: 0, n: 0, joy: 0 };
+    const c: Craft = { root: new Group(), body: new Mesh(g[0], mat), bodies: g, prop: new Object3D(), mat, color: key, pose, x: 0, y: 0, z: 0, yaw: 0, stamp: 0, w: 0, pitch: 0, dw: 0, dp: 0, glance: 4 + Math.random() * 6, look: 0, side: 1, t: id * 7 % 50, score: 0, n: 0, joy: 0, off: 0 };
     c.prop.scale.setScalar(1.3); c.prop.position.z = -2.62; c.root.rotation.order = 'YXZ'; c.root.add(c.body, c.prop); this.scene.add(c.root); this.crafts.set(id, c); this.trash.push(mat);
     return c;
   }
@@ -123,6 +123,13 @@ void main() {
   }
   /** Where the ones in the air are, for whatever is startled by them. */
   aloft(to: Vector3[]) { to.length = 0; for (const c of this.crafts.values()) if (c.root.visible) to.push(c.root.position); return to; }
+  /** The ones nearest the camera: where they are, whose air blows things about, and which way they point, whose shadows are painted. */
+  nearest(gusts: Vector4[], noses: Vector2[]) {
+    const { near, cam } = this; near.length = 0;
+    for (const c of this.crafts.values()) if (c.root.visible) { c.off = cam ? cam.distanceToSquared(c.root.position) : 0; near.push(c); }
+    near.sort((a, b) => a.off - b.off);
+    gusts.forEach((g, i) => { const c = near[i]; if (!c) { g.w = 0; return; } const { x, y, z } = c.root.position; g.set(x, y, z, 1); noses[i].set(-Math.sin(c.yaw), -Math.cos(c.yaw)); });
+  }
   /** Everything with a count, for drawing one of each beforehand. */
   get counted() { return [this.props]; }
   dispose() { for (const t of this.trash) t.dispose(); }

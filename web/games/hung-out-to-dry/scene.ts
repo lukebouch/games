@@ -24,7 +24,7 @@ export class World {
   readonly planes: Hangar; readonly washing: Washing; readonly puffs: Puffs; readonly strokes: Strokes; readonly wreck: Wreck; readonly hoops: Hoops;
   private island: Island | null = null; private village: Village | null = null; private heavens: Heavens;
   private gl: WebGLRenderer; private scene = new Scene(); private art: Painting; private noise = grain();
-  private time = { value: 0 }; private aloft: Vector3[] = []; private nearer = (a: Vector3, b: Vector3) => a.distanceToSquared(this.cam.position) - b.distanceToSquared(this.cam.position);
+  private time = { value: 0 }; private aloft: Vector3[] = [];
   private sun = new DirectionalLight(C.LIGHT.sun, C.LIGHT.strength);
   private craftMat = painted({ craft: true, vertexColors: true, side: DoubleSide });
   private display: Display; private pace: Pace;
@@ -76,8 +76,7 @@ export class World {
     this.cam.updateProjectionMatrix();
     const p = this.cam.position;
     this.washing.end(); this.strokes.end(); this.wreck.update(dt); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, p, this.planes.aloft(this.aloft));
-    this.aloft.sort(this.nearer);
-    for (let i = 0; i < weather.gusts.value.length; i++) { const g = weather.gusts.value[i], a = this.aloft[i]; if (a) g.set(a.x, a.y, a.z, 1); else g.w = 0; }
+    this.planes.nearest(weather.gusts.value, weather.noses.value);
     this.island.update(p);
     this.gl.info.reset();
     if (this.first) this.rehearse();

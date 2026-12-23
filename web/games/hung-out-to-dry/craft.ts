@@ -11,6 +11,8 @@ export class Parts {
   private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private idx: number[] = [];
   /** Where everything added after this goes. */
   frame = new Matrix4();
+  /** How many corners there are so far. */
+  get count() { return this.pos.length / 3; }
   add(g: BufferGeometry, color: string, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1 }: At = {}, outer?: Matrix4) {
     m.compose(V(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), V(sx, sy, sz));
     if (outer) m.premultiply(outer);

@@ -60,8 +60,8 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     const on = snap.phase === 'play' && snap.left < ctx.settings.minutes * 60 - 1 && (spectating || !!flying?.on);
     if (on && flying?.on) {
       const a = lean(flying), up = Math.abs(Math.sin(a)); tags.keep(flying.x, flying.y, flying.z, SPAN / 2 * Math.abs(Math.cos(a)) + up, SPAN / 2 * up + 1.8);
-      // And its line, as far as it is near enough to be looked at.
-      for (let i = 6; i + 2 < flying.hang.length && i < 36; i += 6) tags.keep(flying.hang[i], flying.hang[i + 1] - 0.8, flying.hang[i + 2], 1.2, 1.2);
+      // And its line, as far as it is near enough to be looked at. From the hoop it isn't, and would only leave no room for the name.
+      if (!apart) for (let i = 6; i + 2 < flying.hang.length && i < 36; i += 6) tags.keep(flying.hang[i], flying.hang[i + 1] - 0.8, flying.hang[i + 2], 1.2, 1.2);
     }
     // Somebody new is only shown where there is washing to take, until they have some to bring home.
     const seeking = on && learning && !!me && !brought && !full;

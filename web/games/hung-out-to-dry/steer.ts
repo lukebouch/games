@@ -53,13 +53,13 @@ export function steering(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasEl
 
   // In the settings dialog, under the game's name.
   if (!ctx.spectating) {
-    const by = () => device(), keys = (of: 'invert' | 'mouse', on = () => true) => ({ get keys() { return on() ? input.name(of, 'keys') : undefined; } });
-    const toggle = (key: keyof Prefs, label: string, hidden: () => boolean, name: { keys?: string } = {}, title?: string): Option => Object.defineProperties({ kind: 'switch', label, title, hidden, get: () => prefs[key], set: on => { set({ [key]: on }); if (key === 'mouse' && !on) held.free(); } } as Option, Object.getOwnPropertyDescriptors(name));
+    const toggle = (key: keyof Prefs, label: string, hidden: () => boolean, name: () => string | undefined, title?: string): Option => ({ kind: 'switch', label, title, hidden, get keys() { return name(); }, get: () => prefs[key], set(on) { set({ [key]: on }); if (key === 'mouse' && !on) held.free(); } });
+    const swap = () => input.name('invert', 'keys');
     ctx.options([
-      toggle('mouse', 'Mouse steers', () => by() === 'touch', keys('mouse'), 'Click the game to have it hold the mouse. Esc lets go'),
-      toggle('pull', 'S goes up, W goes down', () => by() !== 'keys', keys('invert', () => !prefs.mouse)),
-      toggle('invert', 'Swap up and down on the mouse', () => by() !== 'keys' || !prefs.mouse, keys('invert')),
-      toggle('invert', 'Swap up and down', () => by() === 'keys'),
+      toggle('mouse', 'Mouse steers', () => device() === 'touch', () => input.name('mouse', 'keys'), 'Click the game to have it hold the mouse. Esc lets go'),
+      toggle('pull', 'S goes up, W goes down', () => device() !== 'keys', () => (prefs.mouse ? undefined : swap())),
+      toggle('invert', 'Swap up and down on the mouse', () => device() !== 'keys' || !prefs.mouse, swap),
+      toggle('invert', 'Swap up and down', () => device() === 'keys', () => undefined),
     ]);
   }
 

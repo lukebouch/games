@@ -121,6 +121,8 @@ void main() {
     const air = clamp(d.v / P.CRUISE, 0.3, 1.7), slow = calm ? 0.3 : 1;
     wind.x = (wind.x + dt * slow * (7 + 6.5 * air * air)) % 628.32; wind.y += ((0.55 + 0.55 * air) * (calm ? 0.45 : 1) - wind.y) * h; wind.z += (turn * -0.55 - over * 0.5 - wind.z) * (1 - Math.exp(-dt * 5)); wind.w += (clamp(0.45 - 0.3 * air + d.pitch * 0.4, -0.2, 0.5) - wind.w) * (1 - Math.exp(-dt * 4));
   }
+  /** Where the ones in the air are, for whatever is startled by them. */
+  aloft(to: Vector3[]) { to.length = 0; for (const c of this.crafts.values()) if (c.root.visible) to.push(c.root.position); return to; }
   /** Everything with a count, for drawing one of each beforehand. */
   get counted() { return [this.props, this.shields]; }
   dispose() { for (const t of this.trash) t.dispose(); }

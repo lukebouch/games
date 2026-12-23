@@ -19,7 +19,7 @@ const NEAR = 160, FAR = 700, ROPES = 640, KNOTS = 24, PINS = 40, AWAY = 42;
 const FACING = 0.72, FACING_OWN = 0.22;
 /** Pixels to a unit in the picture of seams and trim, and how much of it each kind has. */
 const FINE = 196, CELL = [ACROSS_ * 2, TALL + 0.1] as const, WIDE = 5, HIGH = Math.ceil(LAUNDRY.length / WIDE);
-export type Cloth = { kind: number; x: number; y: number; z: number; yaw: number; size: number; seed: number; blow?: number; roll?: number; pitch?: number };
+export type Cloth = { kind: number; x: number; y: number; z: number; yaw: number; size: number; /** Which color it is, among other things. */ seed: number; blow?: number; roll?: number; pitch?: number; /** Whether it is pinned up by its top edge, there, and trails `blow` to its side, or loose about its middle. */ held?: boolean };
 
 /** What is sewn on: red is shade, green is trim, and there is cloth where it is blue. */
 function sewn() {
@@ -95,7 +95,11 @@ else {
 type Batch = { mesh: InstancedMesh; most: number; n: number; mat: Float32Array; tint: Float32Array; wave: Float32Array; dye: Float32Array; way: Float32Array; cut: Float32Array; all: InstancedBufferAttribute[] };
 /** How each piece on a line hangs: which way it faces, how far it swings to the east and south and how fast that changes, how far into a flap it is, how long it has been there, and which side it shows. */
 const YAW = 0, EAST = 1, SOUTH = 2, VE = 3, VS = 4, PHASE = 5, AGE = 6, SIDE = 7, STIR = 8, EACH = 9;
-type Line = { s: Float32Array; n: number; phase: number; stamp: number };
+type Line = { s: Float32Array; n: number; phase: number; stamp: number; /** How long ago some of it came off. */ cut: number };
+/** Which color piece `i` of someone's line is, by any number, or less than 0 while it is still on its way there. */
+export type Worn = (id: number, i: number, kind: number) => number;
+/** How long a rope goes on cracking after it is cut, and into how many parts it bends. */
+const CRACK = 0.55, BENDS = 9;
 const shown = (age: number) => { const u = clamp(age / 0.28, 0, 1); return 0.35 + 0.65 * u * (2 - u) + Math.sin(u * Math.PI) * 0.12; };
 
 export class Washing {
@@ -152,24 +156,25 @@ export class Washing {
     b.wave[i] = phase; b.wave[i + 1] = flap; b.wave[i + 2] = sx; b.wave[i + 3] = sz;
     b.way[i] = k; b.way[i + 1] = free; b.way[i + 2] = seed % 7; b.way[i + 3] = this.mids[k]; b.cut[n * 2] = this.wide[k]; b.cut[n * 2 + 1] = LAUNDRY[k].pins;
   }
-  /** A piece with nothing holding it, about its middle. */
-  laundry(c: Cloth) { this.piece(c.kind, c.seed, c.x, c.y, c.z, c.yaw, c.pitch ?? 0, c.roll ?? 0, c.size, c.yaw * 2 + c.seed, 0.9, 0, 0, 1, c.seed); }
+  /** A piece on its own. */
+  laundry(c: Cloth) { this.piece(c.kind, c.seed, c.x, c.y, c.z, c.yaw, c.pitch ?? 0, c.roll ?? 0, c.size, c.yaw * 2 + c.seed, 0.9, c.held ? (c.blow ?? 0) * 0.5 : 0, 0, c.held ? 0 : 1, c.seed); }
 
   /** The line behind a plane, from the hook under its tail to the knot at its end. Your own is let shrink away between the two distances in `hide`, where it nears the camera. */
-  trail(id: number, p: Drawn, kinds: string, hide: readonly [number, number] | null, fast: boolean, now: number, dt: number) {
+  trail(id: number, p: Drawn, kinds: string, hide: readonly [number, number] | null, fast: boolean, now: number, dt: number, worn?: Worn) {
     let l = this.lines.get(id);
-    if (!l) this.lines.set(id, l = { s: new Float32Array(32 * EACH), n: 0, phase: id, stamp: 0 });
+    if (!l) this.lines.set(id, l = { s: new Float32Array(32 * EACH), n: 0, phase: id, stamp: 0, cut: CRACK });
     const { cam, counts } = this, { s } = l, h = p.hang, n = Math.min(kinds.length, 32), calm = still() ? 0.3 : 1, step = Math.min(dt, 0.04), air = clamp(p.v / CRUISE, 0, 1.7);
     // Away for a moment, or somewhere new: nothing is left of how it hung.
-    if (l.stamp !== this.stamp - 1) l.n = 0;
-    l.stamp = this.stamp; l.n = Math.min(l.n, n); l.phase += step * calm * (4 + 3.6 * air * air);
+    if (l.stamp !== this.stamp - 1) { l.n = 0; l.cut = CRACK; }
+    if (n < l.n) l.cut = 0;
+    l.cut += dt; l.stamp = this.stamp; l.n = Math.min(l.n, n); l.phase += step * calm * (4 + 3.6 * air * air);
     const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), cp = Math.cos(p.pitch), whip = (0.06 + 0.045 * air * air) * calm;
     if (this.moverN < 16) this.movers.set([p.x, p.y, p.z, -sn * cp * p.v, Math.sin(p.pitch) * p.v, -cs * cp * p.v], this.moverN++ * 6);
     // The end of the rope so far.
     let x = p.x + sn * cp * 3.86, y = p.y - Math.sin(p.pitch) * 3.86 - 0.1, z = p.z + cs * cp * 3.86, k = 1, tx = -sn * cp, ty = Math.sin(p.pitch), tz = -cs * cp;
     counts.fill(0);
     for (let i = 0; i < n; i++) {
-      const o = 3 + i * 3, e = i * EACH, kind = +kinds[i], way = counts[kind]++, wave = Math.sin(l.phase - i * 0.9) * whip, hx = h[o] + cs * wave * 1.4, hy = h[o + 1] + Math.sin(l.phase * 0.83 - i * 0.7 + 1) * whip * 1.4, hz = h[o + 2] - sn * wave * 1.4;
+      const o = 3 + i * 3, e = i * EACH, kind = +kinds[i], seed = worn ? worn(id, i, kind) : counts[kind]++, wave = Math.sin(l.phase - i * 0.9) * whip, hx = h[o] + cs * wave * 1.4, hy = h[o + 1] + Math.sin(l.phase * 0.83 - i * 0.7 + 1) * whip * 1.4, hz = h[o + 2] - sn * wave * 1.4;
       k = hide ? clamp((Math.hypot(hx - cam.x, hy - cam.y, hz - cam.z) - hide[0]) / (hide[1] - hide[0]), 0, 1) : 1;
       // Which way the line runs here, toward the plane, and how it bends.
       const a = i ? o - 3 : 0, b = i < n - 1 ? o + 3 : o, ax = h[a] - h[b], ay = h[a + 1] - h[b + 1], az = h[a + 2] - h[b + 2], al = Math.hypot(ax, ay, az) || 1, bx = i ? tx - ax / al : 0, bz = i ? tz - az / al : 0;
@@ -186,10 +191,10 @@ export class Washing {
       if (fresh) { s[e + EAST] = we * 0.4; s[e + SOUTH] = ws * 0.4; }
       s[e + VE] += ((we - s[e + EAST]) * 46 / heavy - s[e + VE] * 4.6) * step; s[e + VS] += ((ws - s[e + SOUTH]) * 46 / heavy - s[e + VS] * 4.6) * step;
       s[e + EAST] = clamp(s[e + EAST] + s[e + VE] * step, -1.3, 1.3); s[e + SOUTH] = clamp(s[e + SOUTH] + s[e + VS] * step, -1.3, 1.3);
-      s[e + PHASE] += step * calm * (3 + 5.5 * air * air + (fast ? 3 : 0)); s[e + AGE] += dt;
+      s[e + PHASE] += step * calm * (3 + 5.5 * air * air + (fast ? 3 : 0)); s[e + AGE] = seed < 0 ? 1 : s[e + AGE] + dt;
       const flap = (0.35 + 0.5 * air * air) * (calm < 1 ? 0.5 : 1), size = 1.5 * k * shown(s[e + AGE]), c = Math.cos(yaw), q = Math.sin(yaw), up = Math.asin(clamp(ty, -1, 1)) * Math.cos(angle(yaw - along)), hold = LAUNDRY[kind].pins * size, w = hold * Math.cos(up), v = hold * Math.sin(up);
       if (k > 0.02) {
-        this.piece(kind, way, hx, hy, hz, yaw, 0, up, size, s[e + PHASE], flap, (s[e + EAST] * c - s[e + SOUTH] * q) * (hide ? 0.4 : 1), s[e + EAST] * q + s[e + SOUTH] * c, 0, i * 5 + kind);
+        if (seed >= 0) this.piece(kind, seed, hx, hy, hz, yaw, 0, up, size, s[e + PHASE], flap, (s[e + EAST] * c - s[e + SOUTH] * q) * (hide ? 0.4 : 1), s[e + EAST] * q + s[e + SOUTH] * c, 0, i * 5 + kind);
         const r = 0.024 + 0.018 * k;
         this.bend(x, y, z, hx + c * w, hy + v, hz - q * w, i ? 0.17 : 0.3, r, r); this.bend(hx + c * w, hy + v, hz - q * w, hx - c * w, hy - v, hz + q * w, 0.012, r, r);
       }
@@ -197,9 +202,19 @@ export class Washing {
     }
     l.n = n;
     if (k <= 0.02) return;
-    // What is left over, a knot so nothing slips off, and two loose ends.
-    const long = n ? 1.1 : 1.5, side = Math.sin(l.phase * 1.1) * whip * 2, ex = x - tx * long + cs * side, ey = y - ty * long - 0.22 + Math.cos(l.phase * 0.9) * whip * 2, ez = z - tz * long - sn * side, r = 0.022 + 0.018 * k;
-    this.bend(x, y, z, ex, ey, ez, 0.12, r, r); this.knot(ex, ey, ez, p.yaw + side, 1.1 * k);
+    // What is left over, a knot so nothing slips off, and two loose ends. Just cut, it is longer, and cracks like a whip.
+    const u = l.cut / CRACK, r = 0.022 + 0.018 * k, side = Math.sin(l.phase * 1.1) * whip * 2;
+    let ex = x, ey = y, ez = z;
+    if (u < 1) for (let i = 1; i <= BENDS; i++) {
+      const g = i / BENDS, long = (1.2 + 6 * (1 - u) ** 0.7) * g, lash = Math.sin(g * 5.5 - l.cut * 27) * 1.9 * g * (1 - u) * calm, X = x - tx * long + cs * lash * 0.4, Y = y - ty * long + lash - 0.22 * g, Z = z - tz * long - sn * lash * 0.4;
+      if (hide && Math.hypot(X - cam.x, Y - cam.y, Z - cam.z) < hide[0]) return;
+      this.bend(ex, ey, ez, X, Y, Z, 0, r, r); ex = X; ey = Y; ez = Z;
+    } else {
+      const long = n ? 1.1 : 1.5;
+      ex = x - tx * long + cs * side; ey = y - ty * long - 0.22 + Math.cos(l.phase * 0.9) * whip * 2; ez = z - tz * long - sn * side;
+      this.bend(x, y, z, ex, ey, ez, 0.12, r, r);
+    }
+    this.knot(ex, ey, ez, p.yaw + side, 1.1 * k);
     for (const q of [-1, 1]) { const f = Math.sin(l.phase * 1.7 + q) * 0.12; this.bend(ex, ey, ez, ex - tx * 0.5 + cs * (q * 0.13 + f), ey - ty * 0.5 - 0.1 + f * q, ez - tz * 0.5 - sn * (q * 0.13 + f), -0.05 * q, r * 0.9, r * 0.35); }
   }
   /** What hangs on the island, by its number there. The breeze stirs it, and a plane going by whips it up. */
@@ -219,17 +234,17 @@ export class Washing {
     s[e + EAST] = clamp(s[e + EAST] + s[e + VE] * step * calm, -1.45, 1.45); s[e + SOUTH] = clamp(s[e + SOUTH] + s[e + VS] * step * calm, -1.45, 1.45);
     s[e + PHASE] += step * calm * (2.6 + gust * 1.6 + s[e + STIR] * 6); s[e + AGE] += dt;
     const c = Math.cos(line.yaw), q = Math.sin(line.yaw), at = (i % L.PEGS - (L.PEGS - 1) / 2) / (L.PEGS - 1) * 1.6;
-    this.piece(g.kind, Math.floor(i / L.PEGS), g.x, g.y - 0.05, g.z, line.yaw, 0, Math.atan(2.8 * at / 24), 2.7 * shown(s[e + AGE]), s[e + PHASE], (0.4 + 0.3 * gust + s[e + STIR] * 0.5) * (calm < 1 ? 0.6 : 1), s[e + EAST] * c - s[e + SOUTH] * q, s[e + EAST] * q + s[e + SOUTH] * c, 0, i);
+    this.piece(g.kind, i, g.x, g.y - 0.05, g.z, line.yaw, 0, Math.atan(2.8 * at / 24), 2.7 * shown(s[e + AGE]), s[e + PHASE], (0.4 + 0.3 * gust + s[e + STIR] * 0.5) * (calm < 1 ? 0.6 : 1), s[e + EAST] * c - s[e + SOUTH] * q, s[e + EAST] * q + s[e + SOUTH] * c, 0, i);
   }
   /** Something cut loose, as it is at a time of the match: thrown over once or twice, then sailing from side to side on the air until it is down. */
-  drop(l: Loose, time: number) {
+  drop(l: Loose, time: number, seed = -1) {
     const a = falling(l, time), t = Math.max(0, time - l.t), calm = still() ? 0.35 : 1, f = this.fallen;
     let mine = f.get(l.id);
     // Dyed as those cut from the front of a line are, so that most keep their color as they come loose.
-    if (!mine) { let way = 0; for (const o of f.values()) if (o.kind === l.kind) way++; f.set(l.id, mine = { kind: l.kind, way, stamp: 0 }); }
+    if (!mine) { let way = 0; if (seed < 0) for (const o of f.values()) if (o.kind === l.kind) way++; f.set(l.id, mine = { kind: l.kind, way: seed < 0 ? way : seed, stamp: 0 }); }
     mine.stamp = this.stamp;
-    const look = Math.atan2(this.cam.x - a.x, this.cam.z - a.z), over = 7 * Math.exp(-2.1 * t) * (l.id % 2 ? 1 : -1) * calm, lie = a.down ? -0.85 : 0;
-    this.piece(l.kind, mine.way, a.x, a.y + 0.5, a.z, look + (Math.sin(t * 1.1 + l.id) * 0.6 + over * 0.3) * calm, lie + (a.down ? 0.1 : 0.5) * Math.sin(t * 1.6 + l.id * 2) * calm + over, (a.down ? 0.1 : -0.7) * Math.cos(t * 1.9 + l.id) * calm, 2, t * 7 * calm + l.id * 2, a.down ? 0.45 : 0.9, 0, 0, 1, l.id);
+    const look = Math.atan2(this.cam.x - a.x, this.cam.z - a.z), over = 6.283 * Math.exp(-2.1 * t) * (l.id % 2 ? 1 : -1) * calm, lie = a.down ? -0.85 : 0, fresh = Math.exp(-t * 7), up = t < 1.4 ? Math.sin(t / 1.4 * Math.PI) * (2.4 + l.id % 3 * 1.1) * calm : 0;
+    this.piece(l.kind, mine.way, a.x, a.y + 0.5 - fresh * 1.2 + up, a.z, look + (Math.sin(t * 1.1 + l.id) * 0.6 + over * 0.3) * calm, lie + (a.down ? 0.1 : 0.5) * Math.sin(t * 1.6 + l.id * 2) * calm + over, (a.down ? 0.1 : -0.7) * Math.cos(t * 1.9 + l.id) * calm, 2 - fresh * 0.5, t * 7 * calm + l.id * 2, a.down ? 0.45 : 0.9, 0, 0, 1, l.id);
   }
 
   /** A straight length of rope. */

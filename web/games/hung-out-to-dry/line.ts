@@ -31,7 +31,12 @@ export class Trail {
       const want = LEAD + k * GAP;
       while (b && s + l < want) { s += l; ax = b.x; ay = b.y; az = b.z; i++; b = next(); }
       const f = b && l > 0 ? (want - s) / l : 0, d = b ? Math.hypot(b.x - ax, b.z - az) : 0, o = aside(want);
-      if (b && d > 1e-6) { rx = (b.z - az) / d; rz = (ax - b.x) / d; }
+      if (b && d > 1e-6) {
+        // The way it was going, eased from one noted place to the next, or everything on the line would jump sideways at each of them in a turn.
+        const p = i > 1 ? this.pts[i - 2] : null, q = this.pts[i + 1] ?? b, ux = b.x - (p ? p.x : i ? x : ax), uz = b.z - (p ? p.z : i ? z : az), vx = q.x - ax, vz = q.z - az, u = Math.hypot(ux, uz) || 1, v = Math.hypot(vx, vz) || 1;
+        const dx = ux / u * (1 - f) + vx / v * f, dz = uz / u * (1 - f) + vz / v * f, m = Math.hypot(dx, dz) || 1;
+        rx = dz / m; rz = -dx / m;
+      }
       out.push((b ? ax + (b.x - ax) * f : ax) + rx * o, (b ? ay + (b.y - ay) * f : ay) - sag(want), (b ? az + (b.z - az) * f : az) + rz * o);
     }
     return out;

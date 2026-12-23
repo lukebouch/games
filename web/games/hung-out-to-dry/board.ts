@@ -58,9 +58,11 @@ export function result(ctx: Context<G.Settings, G.Input>, who: Who) {
       h('div', { class: 'hd-table' }, Scores({
         rows: m.rows, id: r => r.id, me: r => r.id === myId,
         columns: [
-          { cls: 'place', cell: r => (m.teams.length || !m.rows.some(q => q.score) ? null : nth(r.place)) },
+          { cls: 'place', cell: r => (m.teams.length || m.rows.length < 2 || !m.rows.some(q => q.score) ? null : nth(r.place)) },
           { name: true, cell: r => [h(Mark, r), h('span', null, r.name)] },
-          ...(m.deeds ? [{ head: 'Cuts', cell: r => r.cuts || '–' }, { head: 'Best trip', cls: 'best', cell: r => r.best || '–' }] satisfies Column<Final>[] : []),
+          // Alone there is nobody to cut.
+          ...(m.deeds && m.rows.length > 1 ? [{ head: 'Cuts', cell: r => r.cuts || '–' }] satisfies Column<Final>[] : []),
+          ...(m.deeds ? [{ head: 'Best trip', cls: 'best', cell: r => r.best || '–' }] satisfies Column<Final>[] : []),
           { head: m.deeds ? 'Delivered' : undefined, cls: 'score', cell: r => r.score },
         ],
       })))),

@@ -37,7 +37,7 @@
 }
 /* Without room for its name too, and with a hand's width of buttons on a phone. */
 @media(max-width:760px){[data-game=hung-out-to-dry]:not([data-watching]) #mark{display:none}}
-@media(max-width:620px){[data-game=hung-out-to-dry]{& #bar{padding-inline:.6rem}& #tools{gap:.3rem}&:not([data-watching]){& #title{display:none}& #bar{grid-template-columns:1fr}& #tools button{min-height:2.2rem;padding:.15em .5em;font-size:.8rem;white-space:nowrap}}&[data-watching] #tools{grid-column:1/-1;justify-self:start}}}
+@media(max-width:620px){[data-game=hung-out-to-dry]{& #bar{padding-inline:.6rem}& #tools{gap:.3rem}&:not([data-watching]){& #title:not(:has([data-weak])){display:none}& #bar{grid-template-columns:1fr}& #tools button{min-height:2.2rem;padding:.15em .5em;font-size:.8rem;white-space:nowrap}}&[data-watching] #tools{grid-column:1/-1;justify-self:start}}}
 :is(.hd-hud,.hd-intro,.hd-load,.hd-result,.hd-pads,.hd-more),[data-game=hung-out-to-dry] :is(#end,#banner){font-size:var(--em)}
 .hd-box,.hd-hud,.hd-tags{position:absolute;inset:0;overflow:hidden}
 .hd-box{background:#d9b0a8;& canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:0}}
@@ -158,7 +158,10 @@
 [data-game=hung-out-to-dry] .kit-stick:not(.held) .stick{left:calc(var(--l) + 3.25rem);bottom:var(--b)}
 [data-game=hung-out-to-dry] .kit-stick .stick{border:var(--line) solid var(--ink);background:#fff3dc4d;& b{background:var(--paper);border:var(--line) solid var(--ink)}}
 /* Whoever plays by touch has it all on the buttons, and room for no more than those in the bar. */
-.touch:not([data-watching])[data-game=hung-out-to-dry]{& #mark{display:none}& #tools{gap:.3rem;& button{position:relative;min-height:2.2rem;padding:.15em .5em;font-size:.8rem;white-space:nowrap;&:after{content:"";position:absolute;inset:-.35rem -.15rem}}}&:not(.pad){& .hd-fuel,& #title{display:none}& #bar{grid-template-columns:1fr}}}
+.touch:not([data-watching])[data-game=hung-out-to-dry]{& #mark{display:none}& #tools{gap:.3rem;& button{position:relative;min-height:2.2rem;padding:.15em .5em;font-size:.8rem;white-space:nowrap;&:after{content:"";position:absolute;inset:-.35rem -.15rem}}}&:not(.pad){& .hd-fuel,& #title:not(:has([data-weak])){display:none}& #bar{grid-template-columns:1fr}}}
+/* But once nothing comes through any more, everything stops, and it says why: under your line, or on a phone held sideways beside the menu. */
+@media(max-width:620px){[data-game=hung-out-to-dry]:not([data-watching]) #title:has([data-weak]){position:absolute;justify-self:start;translate:0 7.4rem;z-index:9}}
+@media(min-width:621px) and (min-height:501px){.touch:not(.pad,[data-watching])[data-game=hung-out-to-dry] #title:has([data-weak]){position:absolute;justify-self:start}}
 .touch[data-game=hung-out-to-dry] #endbtns button{min-height:2.75rem}
 /* How far in from the sides tags keep. */
 .hd-tags{padding-left:max(env(safe-area-inset-left),env(safe-area-inset-right))}
@@ -186,14 +189,14 @@
 @media(max-height:500px) and (orientation:landscape){.touch:not(.pad,[data-watching])[data-game=hung-out-to-dry]{
   --t:max(.5rem,env(safe-area-inset-top));padding:0;position:relative;
   & #update{padding:.3rem var(--r) .3rem var(--l)}
-  & #bar{position:absolute;z-index:8;top:var(--t);right:var(--r);padding:.3rem;border-radius:.6rem;background:var(--ink)}&:has(#update:not(:empty)) #bar{top:calc(var(--t) + 3rem)}
+  & #bar{position:absolute;z-index:8;top:var(--t);right:var(--r);padding:.3rem;border-radius:.6rem;background:var(--ink);&:has([data-weak]){grid-template-columns:auto auto}}&:has(#update:not(:empty)) #bar{top:calc(var(--t) + 3rem)}
   & .hd-more{display:grid;place-items:center;position:absolute;z-index:2;top:calc(var(--em)*2.1);right:calc(var(--r) + var(--board) + .6rem);width:2.75rem;height:2.75rem;padding:0;border:var(--line) solid var(--ink);border-radius:50%;background:#fff3dcc4;& svg{width:1.35rem;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round}&[aria-pressed=true]{background:var(--sun)}}
   /* Clear of what is beside the board here. */
   & .hd-rows em{right:calc(100% + 1.1em + 3.35rem)}&:has(#mic) .hd-rows em{right:calc(100% + 1.1em + 6.55rem)}
   &[data-phase=match]:not(:has(:is(.hd-load,.hd-result):not([hidden]))){
     &:has(.hd-more[aria-pressed=true]) #bar{top:calc(var(--em)*2.1 + 3.1rem)}
     /* Until then only the microphone is left out. */
-    &:has(.hd-more[aria-pressed=false]) #bar{padding:0;top:calc(var(--em)*2.1);right:calc(var(--r) + var(--board) + 3.8rem);&:not(:has(#mic)){display:none}& #tools>:not(#mic){display:none}& #mic{min-height:2.75rem;min-width:2.75rem;justify-content:center;border:0}}}
+    &:has(.hd-more[aria-pressed=false]) #bar{padding:0;top:calc(var(--em)*2.1);right:calc(var(--r) + var(--board) + 3.8rem);&:not(:has(#mic,[data-weak])){display:none}&:not(:has(#mic)){background:none;gap:0}& #tools>:not(#mic){display:none}& #mic{min-height:2.75rem;min-width:2.75rem;justify-content:center;border:0}}}
   & .kit-stick{height:55%}& .hd-pads{width:12em;height:12em}& .hd-roll{bottom:6.9em}
   &:has(.hd-result:not([hidden])){& #bar{right:auto;left:var(--l);max-width:calc(50vw - var(--l))}& #tools{flex-wrap:wrap;justify-self:start}& :is(.hd-more,#endmatch){display:none}
     @media(max-width:700px){& #bar{padding:.2rem}& #tools{gap:.2rem;& button{padding-inline:.35em}}}}

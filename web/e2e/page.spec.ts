@@ -1,6 +1,5 @@
 // How the page itself behaves around a game: keys, focus, loading and updates.
 import { create, drawn, endMatch, expect, join, pad, painted, pick, start, test, told, watch, type Guest } from './kit.ts';
-import { OFF } from '../games/shelf.ts';
 
 const GAME = /\/assets\/boom-party-.*\.js$/;
 const offline = (g: Guest) => { const all = g.problems.splice(0); expect(all.every(p => /Failed to load resource|Failed to fetch|TypeError/.test(p)), all.join()).toBe(true); };
@@ -26,24 +25,6 @@ test('a key held since before the match, or through a dropped connection, still 
   await g.page.keyboard.up('KeyD'); await g.page.waitForTimeout(150); g.inputs.length = 0;
   await g.page.waitForTimeout(200);
   expect(steers(g)).toBe(false);
-});
-
-const taunts = (g: Guest) => g.inputs.filter((i: any) => i.a === 'taunt').length;
-test('a repeating key does not press its button again, nor does a page button keep the keys', async ({ visit }) => {
-  test.skip(OFF.includes('divot-derby'), 'Divot Derby is off the shelf');
-  const g = await visit();
-  await create(g); await pick(g, 'Divot Derby'); await start(g); await play(g);
-  await repeat(g, 'Digit1');
-  await expect.poll(() => taunts(g)).toBe(1);
-  await g.page.keyboard.up('Digit1');
-  const b = g.page.locator('.dd-taunts button').first();
-  await b.focus();
-  await g.page.keyboard.press('Enter');
-  await expect.poll(() => taunts(g)).toBe(2);
-  await expect(b).not.toBeFocused();
-  for (let i = 0; i < 3; i++) await g.page.keyboard.press('Space', { delay: 60 });
-  expect(taunts(g)).toBe(2);
-  await told(g, () => g.last!.view.players[0].strokes > 0 || g.inputs.some((i: any) => i.a === 'shot'), 'Space putted');
 });
 
 test('a stick steers while the D-pad is pressed up', async ({ visit }) => {
@@ -82,47 +63,6 @@ test('a controller can try again when a game didn’t load for the match', async
   await pad(g, ['A'], 120);
   await drawn(g);
   offline(g);
-});
-
-test('what happened while a game loaded is not all told at once', async ({ visit }) => {
-  test.skip(OFF.includes('divot-derby'), 'Divot Derby is off the shelf');
-  const host = await visit('Host'), late = await visit('Late');
-  let go = () => {};
-  const held = new Promise<void>(done => { go = done; });
-  await join(late, await create(host));
-  await late.page.route(/\/assets\/divot-derby-.*\.js$/, async r => { await held; await r.continue(); });
-  await pick(host, 'Divot Derby'); await start(host, [host, late]); await play(host);
-  for (let i = 0; i < 4; i++) { await host.page.keyboard.press('Digit1'); await host.page.waitForTimeout(400); }
-  await late.page.evaluate(() => {
-    // Each sound effect has one of these of its own.
-    const w = window as any, make = AudioContext.prototype.createStereoPanner;
-    w.sounds = 0;
-    AudioContext.prototype.createStereoPanner = function () { w.sounds++; return make.call(this); };
-  });
-  await host.page.waitForTimeout(400);
-  expect(late.views).toBeLessThan(290); // all of it was held
-  go();
-  await drawn(late);
-  expect(await late.page.evaluate(() => (window as any).sounds)).toBeLessThan(2);
-  await host.page.waitForTimeout(1000); // the server takes one a second
-  await host.page.keyboard.press('Digit1');
-  await expect.poll(() => late.page.evaluate(() => (window as any).sounds)).toBeGreaterThan(0);
-});
-
-test('nothing on the page is written again without having changed', async ({ visit }) => {
-  test.skip(OFF.includes('divot-derby'), 'Divot Derby is off the shelf');
-  const g = await visit();
-  await create(g); await pick(g, 'Divot Derby'); await start(g);
-  await told(g, () => g.last!.view.phase === 'play', 'under way', 40_000);
-  await g.page.waitForTimeout(600);
-  const again = await g.page.evaluate(() => new Promise<string[]>(done => {
-    const all: string[] = [], o = new MutationObserver(list => {
-      for (const m of list) if (m.type === 'attributes' && m.oldValue === (m.target as Element).getAttribute(m.attributeName!)) all.push(`${(m.target as Element).className} ${m.attributeName}`);
-    });
-    o.observe(document.getElementById('stage')!, { subtree: true, attributes: true, attributeOldValue: true });
-    setTimeout(() => { o.disconnect(); done([...new Set(all)]); }, 1500);
-  }));
-  expect(again).toEqual([]);
 });
 
 /** Makes what the server says about its build be something else. */

@@ -1,6 +1,6 @@
 # kit/three
 
-Pieces for games drawn in 3D, taken out of Paintball, which Paintball, JailBreak, Crumple Zone, Hung Out to Dry and Iron Tide share. x is east, y up and z south; a yaw of 0 looks north, along -z.
+Pieces for games drawn in 3D, taken out of Paintball, which Paintball, JailBreak and Hung Out to Dry share. x is east, y up and z south; a yaw of 0 looks north, along -z.
 
 Only `boxes.ts`, `build.ts` and `display.ts` import three.js. A game must only load those, and whatever imports them, from the half of its client that `later` fetches, or everyone would download three.js with the lobby.
 
@@ -36,6 +36,6 @@ later(ctx, part, it => screen, { loading, name, cls })
 ```
 
 - `Solid` is the game's own walls. Paintball's is its World (`behind.ts`).
-- Each frame: `q.frame(dt, setting, saving(), devicePixelRatio || 1)`, then `display.fit(w, h, q.ratio, cam)`. Iron Tide and Hung Out to Dry hand `fit` a ratio of their own: a budget of pixels, or `Pace`.
+- Each frame: `q.frame(dt, setting, saving(), devicePixelRatio || 1)`, then `display.fit(w, h, q.ratio, cam)`. Hung Out to Dry hands `fit` a ratio of its own, from `Pace`.
 - `Boxes.light` is four numbers for every box added while it is set, which a material may read as the attribute `light`. Paintball's lit materials do; three's own ignore it.
 - `later` shows a card of class `cls` while the part loads, and says what to do if it doesn't, or there is no WebGL.

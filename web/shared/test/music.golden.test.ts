@@ -3,11 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as M from '../music.ts';
-import '../../games/repo-derby/music.ts';
 import '../../games/hung-out-to-dry/music.ts';
 
 // Recorded scores have no notes, and the island's are up to each browser.
-type Recorded = 'island' | 'islandEnd' | 'skirmish' | 'skirmishEnd' | 'smash' | 'smashEnd' | 'tideSignal' | 'tide' | 'tideVictory' | 'tideDraw';
+type Recorded = 'island' | 'islandEnd' | 'skirmish' | 'skirmishEnd';
 const GOLDEN: Record<Exclude<M.Mode, Recorded>, string> = {
   lobby: '1de4c38c0debf683',
   stroll: 'd58a71fd390c237f',
@@ -18,11 +17,6 @@ const GOLDEN: Record<Exclude<M.Mode, Recorded>, string> = {
   win: '6fb58cfbc0b5ee24',
   champ: '7086aee25f3df488',
   draw: 'c1c5d5ccbe4f8dd0',
-  lineup: '77cd05f20ea62f6f',
-  derby: 'adeb887a2d674097',
-  showdown: '9d3a34364240adf4',
-  trophy: '144c2439f3886373',
-  deadlock: 'f700dc8a77cd657d',
   taxi: '0327545c9a02c37b',
   breeze: '629ac52dd5ace7a0',
   gale: 'b6c95f7192216b9c',

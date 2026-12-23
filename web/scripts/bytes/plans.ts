@@ -1,6 +1,5 @@
 // For each game: how its seats are filled for a measured match, and what its browsers send.
 import type { ClientMsg } from '../../shared/protocol.ts';
-import { levels as holes } from '../../games/divot-derby/levels/index.ts';
 import * as PB from '../../games/paintball/protocol.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
@@ -67,22 +66,6 @@ function paintballer(random: () => number): Script {
   };
 }
 
-/** Aims at the cup, give or take, once the ball has stopped and they have had a moment to line up. */
-function golfer(random: () => number): Script {
-  let wait = 0, sent = '';
-  return {
-    tick(c) {
-      const v = c.view, me = v?.players.find((p: any) => p.id === c.id);
-      if (!v || v.phase !== 'play' || !me || me.life !== 'play' || me.moving) { wait = s(1 + random() * 2); return null; }
-      const key = `${v.hole}:${me.strokes}`;
-      if (key === sent || wait-- > 0) return null;
-      sent = key;
-      const [cx, cy] = holes[v.holes[v.hole]].cup, far = Math.hypot(cx - me.x, cy - me.y);
-      return input({ a: 'shot', hole: v.hole, strokes: me.strokes, angle: Math.atan2(cy - me.y, cx - me.x) + (random() - 0.5) * 0.6, power: Math.min(1, Math.max(0.05, far / 40 + (random() - 0.3) * 0.3)) });
-    },
-  };
-}
-
 /** Each game's plan, in the order of games/server.ts. A person's script is what their browser sends: fed to the room unless `away`, and counted as what goes up either way. */
 export const PLANS: Plan[] = [
   {
@@ -106,33 +89,6 @@ export const PLANS: Plan[] = [
     script: r => { const m = wander(r), a = sometimes(r, 0.15, 30), b = sometimes(r, 0.03, 10), c = sometimes(r, 0.005, 2); let aim = 0; const s: Script = every(phase('play'), seq => ({ seq, ...m(), a: a(), b: b(), c: c(), aim: guard ? aim += (r() - 0.5) * 0.2 : null })); let guard = false; return { ...s, view: (_c, _v, own) => { guard = own?.role === 'guard'; } }; },
   },
   {
-    game: 'dead-weight', settings: {}, people: 6,
-    how: '6 people (every seat) with scripted browsers (wander, grab now and then): Dead Weight has no robots.',
-    script: r => { const m = wander(r); let g = 0; return every(phase('play'), seq => { if (r() < 0.02) g++; return { seq, ...m(), g }; }); },
-  },
-  {
-    game: 'pecking-order', settings: {}, people: 8,
-    how: '8 people (every seat) with scripted browsers that steer about and flap: Pecking Order has no robots. Nobody draws in the edit phase, which waits out its time.',
-    script: r => { const m = wander(r), f = sometimes(r, 0.3, 8); return every(phase('grid', 'race'), seq => ({ a: 'run', seq, dx: m().dx, dy: 0, f: f() })); },
-  },
-  {
-    game: 'divot-derby', settings: {}, people: 8,
-    how: '8 people (every seat) with scripted browsers that putt at the cup, give or take, 1 to 3 s after their ball stops: Divot Derby has no robots.',
-    script: golfer,
-  },
-  {
-    game: 'repo-derby', settings: { bots: 8 }, people: 1,
-    how: '1 person whose connection drops at the start, and 7 robot trucks (fill to 8). A person who drops is parked, not driven, so 7 of the 8 trucks race. Up: a fixture at the client\'s rate, not fed to the match.',
-    away: true,
-    script: r => { const m = wander(r); return every(phase('grid', 'race'), seq => ({ a: 'drive', seq, dx: Math.round(m().dx * 100) / 100, dy: -1, f: r() < 0.01, j: false })); },
-  },
-  {
-    game: 'crumple-zone', settings: { fill: 8 }, people: 1,
-    how: '1 person whose connection drops at the start, so a robot drives their car, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
-    away: true,
-    script: r => { const m = wander(r); return every(phase('play'), seq => ({ seq, dx: Math.round(m().dx * 100) / 100, dy: -1, hb: r() < 0.02, horn: r() < 0.01 })); },
-  },
-  {
     game: 'hung-out-to-dry', settings: { robots: 7 }, people: 1,
     how: '1 person whose connection drops at the start, so a robot flies their plane, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
     away: true,
@@ -143,13 +99,5 @@ export const PLANS: Plan[] = [
     how: '1 person whose connection drops at the start, so a robot plays them, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
     away: true,
     script: r => { const m = wander(r); let look = 0; return every(phase('play'), seq => { const w = m(); return { seq, dx: w.dx, dy: w.dy, hit: r() < 0.1, alt: false, jump: r() < 0.01, look: look += (r() - 0.5) * 0.1, pitch: -0.1, slot: 0, deal: 0 }; }); },
-  },
-  {
-    game: 'iron-tide', settings: { robots: 7 }, people: 1,
-    how: 'One scripted captain steers and fires alongside seven robot ships in Pine Strait.',
-    script: r => {
-      const steer = wander(r);
-      return every(phase('play'), seq => ({ seq, ...steer(), aim: Math.sin(seq / 90) * Math.PI, fire: r() < 0.1 }));
-    },
   },
 ];

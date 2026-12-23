@@ -3,7 +3,7 @@
 Multiplayer browser games that friends play together in a room. The server runs the games; browsers only send inputs and draw.
 
 - Run: in `web/`, `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26.15.1+.
-- Test (in `web/`, like every `npm` command here): `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
+- Test (in `web/`, like every `npm` command here): `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install.
 - Join room joins the room with that code, or starts one if nobody is using it. Create room makes up a code.
 - Spectate on the front page (or a `?watch#CODE` link) shows a room on any screen without taking a seat: its lobby, then each match. Until someone creates the room, and again once it closes, a waiting screen shows. Up to 20 at once. They see only what isn't secret, so a second tab can't be used to cheat.
 - For a TV, open `/tv` once in its browser (a Fire TV Stick's Silk works) and bookmark it. It shows a 4-letter code, which stays the same from night to night. Anyone in a room chooses Show on TV in the lobby and types it, and the TV follows that room, as a spectator, until it closes or Stop showing is pressed; then it shows its code again. Any press of the remote goes full screen. It keeps trying to reach the server, and reloads itself onto a new version. Spectators' screens stay awake (over `https` only) and hide the pointer when it stops moving.
@@ -58,32 +58,6 @@ Boom Party also plays on a [Playdate](https://play.date), alone against robots a
 - The music is the browser's: `npm run playdate:songs` (which `npm run playdate` runs first) works out the notes with `web/shared/music.ts` and writes them to `songs.lua`. `music.lua` plays them and the sound effects on the Playdate's synths.
 - `"Playdate Simulator" BoomParty.pdx autoplay` plays by itself, match after match, and saves the screen to `/tmp/playdate-boom-party/` every 2 seconds with how long frames took. `autoplay crowd` plays 7 hard robots on a huge map.
 
-## Divot Derby
-
-<img src="web/games/divot-derby/icon.svg" width="64" height="64" alt="">
-
-Competitive mini golf. Everyone putts at once, balls knock each other around, and the lowest total wins.
-
-- Drag back anywhere and let go to putt, or aim with arrows and putt with Space. Keys 1 to 4 heckle.
-- Controller: left stick aims, right stick or D-pad sets power (up and down) and turns finely, A or RT putts, B cancels. X, Y, LB and RB heckle.
-- Touch: drag back anywhere and let go; a second finger cancels; tap a remark to heckle.
-- Levels are one data file each. See [adding a level](web/games/divot-derby/levels/README.md).
-- Rules and the host's options (`SETTINGS`) are in `web/games/divot-derby/rules.ts`; ball physics in `physics.ts`.
-
-
-## Pecking Order
-
-<img src="web/games/pecking-order/icon.svg" width="64" height="64" alt="">
-
-Chickens race downhill. After each lap, last place redraws the hill for the next one.
-
-- A/D or arrows steer, W tucks for speed, S brakes, Space flaps (hold to glide). Run up behind someone to peck them aside, or land on them to squash them.
-- Controller: left stick steers, RT tucks, LT brakes, A flaps; when editing the stick moves the brush, hold A to draw, LB and RB change brush, right stick looks, B undoes, Y is done. Touch: hold the sides to steer, tap the middle to flap, Tuck and Brake buttons, drag to draw.
-- The editor is bottom of the standings, not whoever lost one lap. They drag strokes of hedge, log, mud, ice, gale or ramp, or rake some away. With the builder's pass, their own work doesn't slow them on the next lap. If they idle or leave, the farmer draws instead.
-- An edit that would leave no route down, without climbing, is refused. Finishing above last scores, and the last lap counts double.
-- Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a chicken belongs in `physics.ts`.
-- Courses are one data file each. See [adding a course](web/games/pecking-order/courses/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
-
 ## Night Shift
 
 <img src="web/games/night-shift/icon.svg" width="64" height="64" alt="">
@@ -96,50 +70,6 @@ One badger guards a dark museum with a flashlight. Everyone else is a raccoon wh
 - The server sends the guard, and anyone watching, only what the light touches. Alarms and the loot count reach them late.
 - The night manager, a robot, guards in practice and covers for a guard who leaves.
 - Museums are one data file each. See [adding a museum](web/games/night-shift/maps/README.md). Rules and the host's options (`SETTINGS`) are in `web/games/night-shift/rules.ts`.
-
-## Dead Weight
-
-<img src="web/games/dead-weight/icon.svg" width="64" height="64" alt="">
-
-Co-op furniture moving for 2 to 6, or practice alone. Everyone is roped to one ridiculous thing and wins or loses together.
-
-- Walk with WASD or arrows. Space ties your rope to the nearest bit of the load, or lets go. Ropes only pull; stand still on a taut one to brake.
-- Controller: left stick or D-pad walks, A, RB or RT ties on and lets go. Touch: drag on the left, tap Rope.
-- Bumps cost condition. At 0%, or out of time, the job is lost and uses up a second chance. A job's score is its seconds plus its percent damage.
-- Each browser runs the same physics ahead on its own player's keys, then settles with the server, so pulling feels immediate.
-- Levels are one data file each. See [adding a level](web/games/dead-weight/levels/README.md).
-- Rules and the host's options (`SETTINGS`) are in `web/games/dead-weight/rules.ts`; ropes and the load in `physics.ts`; loads in `loads.ts`.
-
-## Repo Derby
-
-<img src="web/games/repo-derby/icon.svg" width="64" height="64" alt="">
-
-Tow trucks on a looping track fight over one prized wreck. Only laps completed while towing it score.
-
-- W gas, S brake, A/D steer, Space fires the hook, Shift (or K or X) drifts, and letting go burns the gas that built up. T switches to pointing where to go. The view follows you but never turns.
-- Controller: left stick steers, RT gas, LT brake, X or LB hook, RB or Y drift. Touch: left thumb steers with the gas always on, and there are Hook and Drift buttons.
-- A loose wreck is hooked at once. A towed one takes a line that holds for 0.9 seconds, so it can be outrun or swung away. A thief is safe for 5 seconds (longer in a crowd) and the victim can't fire for 4.
-- A lap starts wherever you hook the wreck. Lose it and you keep full quarters. A wreck nobody reaches is airlifted to where everyone has about as far to go. Whoever is hauling when time runs out may finish that lap if they hold on, with 5 seconds to come back if they drop out.
-- Robots fill empty seats and give them up to people. Alone without them, it's a time trial.
-- Songs are in `web/games/repo-derby/music.ts`. Engines and everything else that sounds continuously are in `rig.ts` and `engine.ts`, one-off sounds in `sounds.ts`.
-- Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a truck belongs in `physics.ts`.
-- Tracks are one data file each. See [adding a track](web/games/repo-derby/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
-
-
-## Crumple Zone
-
-<img src="web/games/crumple-zone/icon.svg" width="64" height="64" alt="">
-
-Demolition derby. Old cars smash each other to bits in a mud arena until one engine is left running, or score points for damage, or fight over a crown.
-
-- W gas, S brake and reverse, A/D steer (arrows too), Space handbrake, H horn, C changes the camera (chase, hood, from the stands), hold Q to look back. Wrecked or watching, left and right change who is followed.
-- Controller: RT gas, LT brake, left stick steers, A or RB handbrake, X horn, Y camera, B looks back. Touch: drag on the left to steer, with Gas, Brake, Hand brake and Horn on the right.
-- Modes (`mode` in `rules.ts`): Last car running (one life; hulks stay where they died), Points for damage (engine percent taken from others, plus `WRECK_POINTS` a wreck; cars come back after `RESPAWN`), and Crown (wear it to score; a hard enough hit takes it).
-- Damage (`damage.ts`) is the heart of it. Each hit's energy comes from the closing speed and the reduced mass, and is shared by how much each car gives where it was hit. It pushes in the body at 24 places round it (`crush`, capped by `MOST_CRUSH`), wears the parts near it (`PARTS` in `car.ts`), and takes engine by zone: the nose is a cheap ram but wears the radiator, the sides are worst, and the rear is fairly safe, so backing into people saves your engine and a T-bone is devastating. Crush shortens the body that collides, bent wheels pull, a lost wheel drags its corner, a hurt engine misfires, and a boiling radiator cooks the engine slowly.
-- Arenas are data in `arenas.ts`: the Mud Bowl, The Crumble (its edge falls into a pit as the match goes on), the Figure Eight and the County Fair (ramps, oil and hay). `ground.ts` answers what the floor is like for both the physics and the drawing.
-- Robots (`robot.ts`) take run-ups, aim for sides, back in once their nose is gone, and avoid the pit. `node web/games/crumple-zone/sim.ts` plays whole robot matches to tune them and the damage.
-- Each browser runs every car ahead of the server (`predict.ts`), so anything that moves or bends a car belongs in `physics.ts` or `damage.ts`.
-- It draws with three.js. Only `derby.ts`, `scene.ts`, `fx.ts`, `models.ts` and `deform.ts` may import it, and only `client.ts` may load `derby.ts`. The cars are built in `models.ts` and bent in `deform.ts` from the same crush and parts the physics keeps; the arenas and their surroundings are in `scene.ts`, and sparks, smoke, fire, glass and flying parts in `fx.ts`.
 
 ## Paintball
 
@@ -223,7 +153,3 @@ Blocky inmates work their way out of prison: farm, mine and smelt for money, buy
 - It draws with three.js. Only `prison.ts`, `scene.ts` and `models.ts` may import it, and only `client.ts` may load `prison.ts`.
 - Trades and inventory moves are a one-off number in the controls (`deal`), used only when a control is new: a repeated one must not trade again.
 - Prices, yields and times are in `items.ts`; the map, the crosshair's ray (`aim`) and pathfinding in `level.ts`. Each browser moves inmates ahead of the server (`predict.ts`), so anything that moves one belongs in `physics.ts`.
-
-## Iron Tide
-
-A third-person cruiser battle for one to eight players. Choose Pine Strait or open ocean and add computer captains in settings. Steer with A/D, accelerate or reverse with W/S, and hold Space or the mouse button to fire at the gold marker. The left stick and RT work on a controller. Touch players drag on the left and hold Fire. The sight follows the guns as they turn and rise. Two turrets fire forward, or turn side-on for a four-shell broadside. Each hit takes 9 hull points and reloading takes four seconds. The most ships sunk wins.

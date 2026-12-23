@@ -13,32 +13,11 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), a: seq % 90 === 9, f: seq % 50 === 9, aim: seq / 10 }],
   },
-  'divot-derby': {
-    play: 'play', roster: players, colors: true,
-    inputs: (v, _o, id, seq) => [{ a: 'shot', hole: v?.hole ?? 0, strokes: v?.players.find((p: any) => p.id === id)?.strokes ?? 0, angle: seq / 7, power: 0.3 }, { a: 'taunt', n: seq % 4 }],
-  },
-  'pecking-order': {
-    play: 'race', roster: players, ack, colors: true,
-    inputs: (v, _o, id, seq) => [
-      { a: 'run', seq, dx: way(seq, id), dy: -1, f: seq % 60 < 9 }, { a: 'draft', brush: 'log', pts: [[1, 40], [3, 40]], x: 1, y: 40 }, { a: 'place', lap: v?.lap ?? 1, brush: 'log', pts: [[-3, 60], [3, 60]] },
-      { a: 'undo', lap: v?.lap ?? 1 }, { a: 'done', lap: v?.lap ?? 1 }, { a: 'cluck' },
-    ],
-  },
   'night-shift': {
     play: 'play', roster: v => [v.guard, ...(v.thieves ?? [])].filter(Boolean), ack, colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 3), a: seq % 70 > 50, b: seq % 110 === 5, c: seq % 300 === 5, aim: seq / 20 }],
     watching: own => { assert.equal(own.role, 'spectator'); assert.ok(!('me' in own)); },
   },
-  'dead-weight': {
-    play: 'play', roster: v => [...v.tally, ...v.world.movers.map(({ id }: any) => ({ id }))], ack, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), g: Math.floor(seq / 40) }],
-  },
-  'repo-derby': {
-    play: 'race', roster: players, ack, robots: { bots: 8 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ a: 'drive', seq, dx: way(seq, id), dy: -1, f: seq % 40 === 3, j: seq % 90 > 60 }],
-  },
-
-
   'paintball': {
     play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ a: 'run', k: [[seq, seq % 30 ? 0 : 1, way(seq, id) * 100, 100, seq * 100, 0]] }],
@@ -62,14 +41,6 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
   'jailbreak': {
     play: 'play', roster: players, ack, robots: { robots: 3 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), hit: seq % 60 === 3 }],
-  },
-  'crumple-zone': {
-    play: 'play', roster: v => v.drivers, ack, robots: { fill: 8 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: seq % 120 < 90 ? -1 : 1, hb: seq % 90 > 80, horn: seq % 100 === 7 }],
-  },
-  'iron-tide': {
-    play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), fire: seq % 60 === 3, aim: seq % 90 === 0 ? null : seq / 40 }],
   },
 };
 /** Known to be broken. Un-todo each when it is mended. */

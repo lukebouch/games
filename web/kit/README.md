@@ -2,7 +2,7 @@
 
 Pieces shared by the games. Nothing in here imports `games/`, and every piece can be used without the others.
 
-## Net, match, racing, audio, validate, game
+## Net, match, audio, validate, game
 
 `template/` is a small game made of all this, which `npm run new -- <name>` copies. The rest is in [input](input/README.md), [canvas](canvas/README.md), [ui](ui/README.md) and [three](three/README.md).
 
@@ -45,7 +45,7 @@ ctx.openOptions()                      // for a Settings button in the game's ow
 ```
 
 - `Option` is in `kit/game.ts`. The dialog reads `get` each time it draws, and draws again after each `set`, so `hidden` and `locked` can follow other settings. Keep the value with `preference` from `kit/input/store.ts`.
-- `title` is shown on hover, `keys` names a key that does the same. Paintball (`arena.ts`) and Iron Tide (`scene.ts`) are the examples.
+- `title` is shown on hover, `keys` names a key that does the same. Paintball (`arena.ts`) is the example.
 
 ### Live settings and `kit/proximity.ts`: who hears whom in the voice call
 
@@ -73,7 +73,7 @@ type Parsed<typeof parser>
 // forgive: wrong or missing becomes nothing pressed
 step                 // -1 | 0 | 1, else 0 (typed as number)
 axis(per)            // -1..1 to the nearest 1/per; out of range becomes 0
-stick(per)           // the same, but out of range is clamped                 (repo-derby: 100)
+stick(per)           // the same, but out of range is clamped
 flag                 // only true is true
 aim                  // finite number, else null
 raw                  // anything, for the game to read
@@ -113,13 +113,12 @@ class Ahead<B, K, H>({ step(bodies, mine, t): H[], smooth, shown? })   // Predic
 pressing(me, mine, idle, bodies, seen?): (id) => K   // for `step`: ours for `me`, what the rest were last seen pressing (`seen`, else the body)
 ```
 
-- Pecking-order and repo-derby: `predict.ts` is one function that makes an Ahead. The rest use the Predictor itself.
-- `step` hands its physics `pressing(me, mine, P.IDLE, bodies)`; crumple-zone, whose cars keep theirs in `k`, adds `c => c.k`, and repo-derby passes its trucks alone.
+- `step` hands its physics `pressing(me, mine, P.IDLE, bodies)`. Bodies that keep their controls in `k` add `c => c.k`.
 - Spectators are never answered: `ahead.send(k, !ctx.spectating)`. `off.get(id)` is never undefined.
-- Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Dead Weight (60), Boom Party and Night Shift never look, and call `clear()` when nothing moves.
+- Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Boom Party and Night Shift never look, and call `clear()` when nothing moves.
 - Where an original wrote `pending = []` it must still `clear()`. The racers never do.
-- Merges: `edges('f')` (pecking-order) and `edges('f', 'j')` (repo-derby), as those answer to a key going down or coming up. Hung Out to Dry and the template go by what is down, so any press will do: `(next, skipped) => ({ ...next, dash: next.dash || skipped.dash })`.
-- Smooth by game: repo-derby (`across: ['x', 'y', 'z']`) gives `angle: (o, w, c) => angle(o + w - c)`. paintball judges a jump by the correction alone, `far: (_, moved) => ...`. Things fading at different speeds, or with different axes, get a Smooth each. A repo-derby wreck is another body, with an id of its own.
+- Merges: `edges('f')`, for a game that answers to a key going down or coming up. Hung Out to Dry and the template go by what is down, so any press will do: `(next, skipped) => ({ ...next, dash: next.dash || skipped.dash })`.
+- Smooth by game: paintball judges a jump by the correction alone, `far: (_, moved) => ...`. Things fading at different speeds, or with different axes, get a Smooth each.
 - Inbox runs one control a tick. What a stall leaves waiting is skipped, one every other tick, until two are left. A merge sees every skip.
 - `paintball/inbox.ts` stays as it is.
 
@@ -139,8 +138,6 @@ class Seats<S extends { id; color }>(ctx, make: (id, color) => S, names = [])
 // phase.ts
 class Phases<P>(phase, left = 0): name  left  t  is(...phases)  enter(phase, left?)  tick(dt?): out of time  hurry(seconds): changed
   short(seconds): changed   restore(): changed   // a hurry that can be taken back
-// away.ts
-class Away(ctx)   start()  tick()  waits(id): boolean  nobody: boolean
 // standings.ts (keys: higher is better)
 ranked(list, ...keys): T[]   leaders(list, ...keys): T[]   placeOf(list, t, ...keys): number
 outcome(names, { win?(a), pair?(a, b), tie?(n), none? }): string
@@ -168,39 +165,14 @@ class Tallies<T>(zero): Map<number, T>   of(id): T              // totals, made 
 - Make Seats in the constructor, after whatever its `make` reads.
 - `connected(id)` is false for robots, so `!connected(id)` is "a robot drives". `here(id)` counts robots in.
 - A race that restarts the same song at once is not `shift`, which waits for the bar line.
-- Seats decides nothing about when. Policies: wait (call `newcomer` when the waiting is over), or replace (paintball, repo-derby: `drop` then `add`).
+- Seats decides nothing about when. Policies: wait (call `newcomer` when the waiting is over), or replace (paintball: `drop` then `add`).
 - `hand` runs after the seat has its new id and color. Move whatever else is filed under the old id there. `newcomer` trades colors with the robot taken over.
 - A dropped player keeps their seat: run the bot when `!isRobot(id) && !connected(id)`.
 - A headline with special cases (alone, nobody scored) checks those before calling `outcome`. Map names first if the game says 'Someone'.
 - A journal is for working out afterwards how a match went, above all how robots played: the settings and who played, where everyone is every so often, what each robot decides as it changes its mind, everything that scores, and the result. `journal() { return this.diary.text(); }`. Paintball's `journal.ts` is the fullest.
-- Latest and Tallies are Maps, so a seat changing hands can move what is filed under it (jailbreak's `moved`). Repo Derby counts its own ticks, so it makes its Journal itself, and Divot Derby, with no robots, keeps its own `who`.
+- Latest and Tallies are Maps, so a seat changing hands can move what is filed under it (jailbreak's `moved`).
 - `events`: `add` for what physics makes, `must` for what a browser can't miss.
-- Away gives someone who drops 5 seconds to come back (10 in all from one `start` to the next). `start` each race, `tick` every tick, and end early once there's nobody it `waits` for. While `nobody` is connected, return before `phase.tick()` and `away.tick()`: the room removes them 15 seconds on. Being removed counts at once.
-- `const up = phase.tick()` comes first in `tick`, but for that. A view is `tidy({ ...body, ...control })` for each.
-
-### `kit/racing`
-
-```ts
-// loop.ts. Curves: uniform, centripetal, straight, eased
-sample(path: Row[], columns: Curve[], us = evenly(48)): Row[]   soften(rows, w, passes): Row[]   evenly(n)
-class Loop(rows, step): n  step  length  X  Y  heading  bend  columns[]   i  j  f
-  wrap(s)  gap(a, b)            // gap is from b forward to a
-  seek(s, wrapped?)  read(column, s)  mix(column)  along(s)  facing()  point(s, d): { x, y, h }
-  scan(x, y, mid?, reach?): sample      // nearest in a window, or anywhere
-  walk(x, y, from, most?): sample       // nearest, downhill from a hint
-// race.ts
-grid(i, n, { start, row, wide, apart, stagger?, center? }): { s, d }   lapsDone(prog, length)   faster(a, b)
-// curve.ts
-eased(points, column?): f   table(n, cell, f): { values, at }   read(values, cells)
-```
-
-To the last digit, on every track there is:
-
-- repo-derby: `new Loop(sample(path, [uniform, uniform, uniform]), 1)`, `walk(x, y, from, 60)`. It keeps its own TX and TY, and reads with `seek(s, s - Math.floor(s / length) * length)`. Its `gap(t, a, b)` is `loop.gap(b, a)`.
-- Grids: repo-derby `{ start: -5, row: 7, wide: 4, apart: 3.2, center: true }`.
-- Courses: pecking-order `table(n, 0.5, eased(edge, column))`.
-- `scan` gives a sample outside 0..n on purpose. Wrapping it moves the last digit.
-- What is left to a game: refining what `scan` or `walk` found, ramps, zones, walls and rises in the ground.
+- `const up = phase.tick()` comes first in `tick`. A view is `tidy({ ...body, ...control })` for each.
 
 ### `kit/audio`
 
@@ -211,16 +183,9 @@ inKey(bpm, key: seed => Key, notes(key, step)): Style // a line-up or a fanfare 
 // stems.ts, for recordings.ts
 songs(files, seed => { name, loop }, name => [from, to][], play, end, { gain?, pad? })   // a recorded song a seed, and its fanfare
 always(url): Layer   once(url, gain = GAIN): Recording   GAIN
-// engine.ts: a V8 made in the browser
-v8(rate, rpm, rnd, V8): samples   blend(loops, rpm): gains   buffer(c, samples)   perContext(c => T): c => T
-// rig.ts
-sounds(bed, signal): { set, start, end, voice(buffers, q), turn(voice, loops, rpm, note, gains), quiet(voice), wash(type, hz, q?, panned?), puff(type, from, to, len, vol, after?, pan?) }
 ```
 
 - `songs` wants `import.meta.glob<string>('./songs/*.mp3', { eager: true, import: 'default', query: '?url' })` from the game itself: Vite only finds files from there.
-- A V8 is a list of numbers, so two engines are told apart by them alone: crumple-zone's `V8` and repo-derby's `TRUCK`. Each loop is made from `random(seed)`, the same in every browser, once a context. The gearbox, which says how fast it turns, is the game's own.
-- Everything `sounds` starts stops 0.3 seconds after `signal`. A puff given no `pan` has no panner, and so is a little louder than one at 0, which crumple-zone passes.
-- Hung Out to Dry's engine is oscillators, not loops, and stays its own.
 
 ### `kit/math.ts`, `kit/format.ts`
 

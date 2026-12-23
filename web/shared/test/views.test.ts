@@ -225,7 +225,7 @@ for (const plan of PLANS) test(`${plan.game}: every browser is handed what the m
     // Where players move, their positions go as how far they moved.
     if (plan.game === 'paintball') assert.ok(people[0].moved > FIRST / 4, `${people[0].moved} changes moved a list`);
     // Where bodies move, their numbers go as how far they moved, with no names.
-    if (plan.game === 'repo-derby') assert.ok(people[0].bodies > FIRST / 4, `${people[0].bodies} changes moved an object`);
+    if (plan.game === 'jailbreak') assert.ok(people[0].bodies > FIRST / 4, `${people[0].bodies} changes moved an object`);
     // A game whose views travel in another shape packs each view once, and paintball's go with everyone's places in one list.
     if (game.wire) assert.equal(calls.packs, calls.views);
     if (plan.game === 'paintball') {
@@ -237,7 +237,7 @@ for (const plan of PLANS) test(`${plan.game}: every browser is handed what the m
 
 test('asking again and again gets a player or spectator no more than one whole view a second', () => {
   fixed(7, { time: 0 }, () => {
-    const { room, browser, join, fan, begin, start, run } = rig('repo-derby', { robots: 7 });
+    const { room, browser, join, fan, begin, start, run } = rig('jailbreak', { robots: 7 });
     const pest = browser('pest'), p = join(pest, 'token-pest');
     const { b: watcher, s } = fan('watcher');
     const calm = fan('calm').b;
@@ -280,7 +280,7 @@ test('asking right after a whole view does nothing, and a request that waited is
 
 test('spectators share their changes, but are each made whole on their own', () => {
   fixed(7, { time: 0 }, () => {
-    const { browser, join, fan, begin, start, run } = rig('repo-derby', { robots: 7 });
+    const { browser, join, fan, begin, start, run } = rig('jailbreak', { robots: 7 });
     join(browser('host'), 'token-host');
     const a = fan('a').b;
     begin(); start();
@@ -302,7 +302,7 @@ test('spectators share their changes, but are each made whole on their own', () 
 test('a resync that arrives a few views late, or twice at once, makes one whole view', () => {
   fixed(7, { time: 0 }, () => {
     const queue: (() => void)[] = [];
-    const { browser, join, fan, begin, start, run } = rig('repo-derby', { robots: 7 });
+    const { browser, join, fan, begin, start, run } = rig('jailbreak', { robots: 7 });
     const slow = browser('slow', {}, undefined, r => queue.push(r, r)); // the same request heard twice
     join(slow, 'token-slow');
     const far = fan('far', r => queue.push(r));

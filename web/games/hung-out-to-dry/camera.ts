@@ -45,12 +45,12 @@ export class Eye {
     if (!fallen) this.down = 0;
     if (lap) { if (d?.on) this.abreast(dt, d, lap); }
     else if (fallen) this.after(dt, fallen);
-    else if (shot === 'hoop') this.beside(hoop, d);
+    else if (shot === 'hoop') this.beside(dt, hoop, d);
     else if (d?.on && (shot === 'ground' && this.below(dt, d, who) || shot === 'front' && this.ahead(dt, d, who))) this.lost = false;
     else if (d?.on) {
       this.lost = shot !== 'chase';
       this.behind(dt, d, who, fast, hoop);
-      if (s.others.size) this.clear(s);
+      if (s.others.size) this.clear(dt, s);
       if (left > 0 && !still()) this.greet(d, left);
     }
     this.tremble(dt);
@@ -87,16 +87,17 @@ export class Eye {
     const turn = a0 - 2.55 * far, r = lerp(r0, 11.5 * Math.max(1, Math.sqrt(1.25 / this.cam.aspect)), far * (1 - 0.25 * Math.sin(far * Math.PI))), up = lerp(y, 0.9, far), aim = (h: number, r: number) => -Math.atan2(h, r);
     const yaw0 = angle(this.cam.rotation.y - (d.yaw + a0)), pitch0 = this.cam.rotation.x - aim(y, r0), look = d.yaw + turn, b = Math.cos(turn) * r, e = Math.sin(turn) * r;
     c.x = d.x + b * s + e * q; c.z = d.z + b * q - e * s; c.y = d.y + up;
-    // A little to the side of it, clear of the words in the middle.
-    this.put(aim(up - 0.4 * far, r) + pitch0 * u, look + yaw0 * u, 0);
+    // It is kept to the right of a wide screen and low on a tall one, clear of the count in the middle, until it is nearly over.
+    const { aspect } = this.cam, tall = aspect < 1, half = Math.tan(c.fov / 2 * Math.PI / 180), aside = far * (2 - far);
+    this.put(aim(up, r) + pitch0 * u + Math.atan((tall ? 0.36 : 0.12) * half) * aside, look + yaw0 * u + Math.atan((tall ? 0 : 0.46) * half * aspect) * aside, 0);
   }
   /** Off the poles and the wings of whoever flies by, for those looking on. */
-  private clear({ who, d, others }: Sight) {
+  private clear(dt: number, { who, d, others }: Sight) {
     const c = this.at, was = { x: c.x, y: c.y, z: c.z };
     for (const s of L.strung()) for (const e of [s.a, s.b]) { const x = c.x - e[0], z = c.z - e[2], r = Math.hypot(x, z) || 1e-3; if (r < 5 && c.y < e[1] + 4) { c.x = e[0] + x / r * 5; c.z = e[2] + z / r * 5; } }
     let up = 0;
     for (const [id, o] of others) if (id !== who && o.on) { const r = Math.hypot(o.x - c.x, (o.y - c.y) * 1.4, o.z - c.z); if (r < 15) up = Math.max(up, 15 - r); }
-    this.drift += (up - this.drift) * 0.08; c.y += this.drift;
+    this.drift += (up - this.drift) * (1 - Math.exp(-dt * 5)); c.y += this.drift;
     const look = this.cam; look.position.set(c.x, c.y, c.z);
     if (d && this.drift > 0.05) look.rotation.x -= Math.atan2(c.y - was.y, 23) * 0.8;
     // What it follows is not moved by any of this.
@@ -164,12 +165,12 @@ export class Eye {
     this.put(pitch - Math.atan((tall ? 0.44 : 0.1) * half), yaw - Math.atan((tall ? 0 : 0.53) * half * look.aspect), 0);
     c.yaw = look.rotation.y; c.pitch = look.rotation.x;
   }
-  private beside(hoop: L.Spot, d: Drawn | undefined) {
+  private beside(dt: number, hoop: L.Spot, d: Drawn | undefined) {
     // From a little above, across the way they come.
     const c = this.at, a = hoop.yaw + 0.9;
     c.seen = 0; c.x = hoop.x + Math.sin(a) * 52; c.z = hoop.z + Math.cos(a) * 52; c.y = Math.max(hoop.y + 9, L.highest(c.x, c.z, -Math.sin(a), -Math.cos(a), 30, 6) + 6); c.fov = 54;
     const to = d?.on ? { x: lerp(hoop.x, d.x, 0.35), y: lerp(hoop.y, d.y, 0.35), z: lerp(hoop.z, d.z, 0.35) } : hoop;
-    this.aim(0.016, to, this.stand?.who !== -0.5, 4); this.stand = { x: 0, y: 0, z: 0, who: -0.5 };
+    this.aim(dt, to, this.stand?.who !== -0.5, 4); this.stand = { x: 0, y: 0, z: 0, who: -0.5 };
   }
   private tremble(dt: number) {
     if (this.shake <= 0) return;

@@ -72,8 +72,8 @@ export class Hoops {
     this.glow.value = this.keen * (1 - 0.5 * f); this.bright.value = 0.26 + 0.34 * this.keen;
     this.place(rim, at, now);
     this.spun = this.since < 1.2 && !calm ? (1 - this.since / 1.2) ** 2.2 * TAU * 1.5 : 0;
-    rim.rotation.y += this.spun; rim.scale.set(k * (1 + bell), k * (1 - bell), k * (1 + r * 0.25));
-    if (!calm) { rim.rotation.z = Math.sin(now * 0.7) * 0.05 * (1 + this.keen) + fret * 0.11 * Math.sin(now * 13); rim.rotation.x = fret * 0.13 * Math.sin(now * 9.1 + 1); rim.position.y += fret * Math.abs(Math.sin(now * 6.5)) * 1.5; rim.position.x += fret * 0.4 * Math.sin(now * 17); } else rim.rotation.z = rim.rotation.x = 0;
+    rim.rotation.y += this.spun; const hop = fret * 0.05 * Math.sin(now * 13 + 1); rim.scale.set(k * (1 + bell + hop), k * (1 - bell - hop), k * (1 + r * 0.25));
+    if (!calm) { rim.rotation.z = Math.sin(now * 0.7) * 0.05 * (1 + this.keen) + fret * 0.19 * Math.sin(now * 13); rim.rotation.x = fret * 0.22 * Math.sin(now * 9.1 + 1); rim.position.y += fret * Math.abs(Math.sin(now * 6.5)) * 2.2; rim.position.x += fret * 0.4 * Math.sin(now * 17); } else rim.rotation.z = rim.rotation.x = 0;
     this.beam.visible = true; this.beam.position.set(at.x, at.y + 210 + R + 2, at.z);
     // The one it leaves spins itself small.
     const u = this.since / 0.55; gone.visible = !!this.from && u < 1 && !calm;

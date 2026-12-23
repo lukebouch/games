@@ -73,8 +73,8 @@ export class Moments {
       const a = Math.random() * 6.283, r = R * (0.45 + Math.random() * 0.55), cx = Math.cos(a) * r, k = 0.55 + Math.random() * 0.75;
       puffs.bubble(x + cx * q, y + Math.sin(a) * r, z - cx * s, fx * k - Math.cos(a) * q * 4, Math.sin(a) * -3 + 2, fz * k + Math.cos(a) * s * 4, 0.35 + Math.random() ** 2 * (1.1 + big), 0.7 + Math.random() * 1.5, i % 3 ? c : '#ffffff');
     }
-    for (let i = 0; i < puffs.some(12 + Math.round(big * 14)); i++) {
-      const a = i / (12 + Math.round(big * 14)) * 6.283 + Math.random() * 0.2, cx = Math.cos(a) * R, o = 5 + Math.random() * 7;
+    for (let i = 0, all = puffs.some(12 + Math.round(big * 14)); i < all; i++) {
+      const a = i / all * 6.283 + Math.random() * 0.2, cx = Math.cos(a) * R, o = 5 + Math.random() * 7;
       puffs.puff(x + cx * q, y + Math.sin(a) * R, z - cx * s, Math.cos(a) * q * o + fx * 0.25, Math.sin(a) * o, -Math.cos(a) * s * o + fz * 0.25, 1.3 + Math.random() * 1.6 + big, 0.7 + Math.random() * 0.5, i % 3 ? '#ffffff' : pale);
     }
   }
@@ -107,8 +107,8 @@ export class Moments {
   /** Bubbles off the rim of a hoop as it goes, or comes. */
   move(from: L.Spot, to: L.Spot) {
     const { puffs } = this, R = L.HOOP - 2;
-    for (const [s, n, out] of [[from, 30, 10], [to, 34, 5]] as const) for (let i = 0; i < puffs.some(n); i++) {
-      const a = i / n * 6.283 + Math.random() * 0.3, cx = Math.cos(a) * R, k = out * (0.4 + Math.random());
+    for (const [s, n, out] of [[from, 30, 10], [to, 34, 5]] as const) for (let i = 0, all = puffs.some(n); i < all; i++) {
+      const a = i / all * 6.283 + Math.random() * 0.3, cx = Math.cos(a) * R, k = out * (0.4 + Math.random());
       puffs.bubble(s.x + cx * Math.cos(s.yaw), s.y + Math.sin(a) * R, s.z - cx * Math.sin(s.yaw), Math.cos(a) * Math.cos(s.yaw) * k + off(2), Math.sin(a) * k + 3, -Math.cos(a) * Math.sin(s.yaw) * k + off(2), 0.5 + Math.random() ** 2 * 2.1, 0.8 + Math.random() * 2.2);
     }
   }

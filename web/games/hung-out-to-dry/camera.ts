@@ -10,8 +10,17 @@ import { angle, clamp, lerp } from '../../kit/math.ts';
 
 /** Where the camera is from the plane, how quickly it follows, how much of the plane's lean and pitch it shares, and how far down it looks. */
 const BACK = 23, UP = 5.4, FOLLOW = 7, TILT = 0.07, NOD = 0.42, DOWN = 0.14, FOV = 57, FOV_BOOST = 8;
-/** How many seconds ahead it looks for what will be in its way, and how much of the way in it comes in a second for that. */
-const SOON = 0.6, CLOSE = 1.2;
+/** How many seconds ahead it looks for what will be in its way, by when it wants to be clear of that, and how much of the way in it comes in a second. */
+const SOON = 0.7, BY = 0.2, CLOSE = 1.2;
+/** Goes to where it should be without ever starting or stopping short, `w` being how quickly. */
+class Glide {
+  at: number; private v = 0; private w: number;
+  constructor(at: number, w: number) { this.at = at; this.w = w; }
+  set(to: number) { this.at = to; this.v = 0; }
+  to(to: number, dt: number) { const d = this.at - to, k = (this.v + this.w * d) * dt, e = Math.exp(-this.w * dt); this.at = to + (d + k) * e; this.v = (this.v - this.w * k) * e; }
+  /** No lower than this, whatever it takes. */
+  least(to: number, dt: number) { if (this.at >= to) return; this.v = dt ? clamp((to - this.at) / dt, 0, 20) : 0; this.at = to; }
+}
 type At = { x: number; y: number; z: number };
 const THEN: At = { x: 0, y: 0, z: 0 };
 const smooth = (t: number) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
@@ -46,13 +55,13 @@ function open(a: At, b: At, over = 1.5) { for (let i = 1; i < 10; i++) { const f
 /** What there is to look at this frame. `d` is who is watched, if they are up, `fast` whether they are boosting, and `shot` how someone looking on sees them. `fallen` is where your pilot is, `left` how long until the match starts, and `lap` how many are abreast in the lap of honor. */
 export type Sight = { who: number; d: Drawn | undefined; fast: boolean; hoop: L.Spot; shot: Shot; others: ReadonlyMap<number, Drawn>; fallen: At | null; left: number; lap: number };
 export class Eye {
-  /** Where it is and which way it looks. `seen` is who it last followed, and `room` how much of the way back there is room for. */
-  readonly at = { x: 0, y: 90, z: 620, yaw: 0, pitch: -0.1, lean: 0, fov: FOV, seen: 0, room: 1 };
+  /** Where it is and which way it looks. `seen` is who it last followed. */
+  readonly at = { x: 0, y: 90, z: 620, yaw: 0, pitch: -0.1, lean: 0, fov: FOV, seen: 0 };
   /** The shot it was asked for can't be had any more, and whoever chose it should choose again. */
   lost = false;
   /** Where to look from instead of where the camera would be: x, y, z, yaw, pitch and how wide. */
   from: number[] | null = null;
-  private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private round = 0; private over = 0; private drift = 0; private lift = 0;
+  private shake = 0; private jolt = 0; private time = 0; private stand: At & { who: number } | null = null; private last: Shot = 'chase'; private down = 0; private round = 0; private over = 0; private drift = 0; private room = new Glide(1, 9); private lift = new Glide(0, 9);
   private cam: PerspectiveCamera; private rim = new Rim();
   /** Until there is somebody to look at it looks up the fjord, or it would be in the ground. */
   constructor(cam: PerspectiveCamera) { this.cam = cam; this.put(this.at.pitch, this.at.yaw, 0); }
@@ -102,16 +111,17 @@ export class Eye {
     const free = (t: number) => { let f = 1; for (; f > 0.25; f -= 0.08) { const p = on(t, f); if (over(p, 2) > 0 && !L.blocked(p.x, p.y, p.z, 1.2) && (f * 0.6 < 0.2 || over(on(t, f * 0.6), 0.8) > 0)) break; } return f; };
     // It begins to come in, or up over a rock, well before it has to, so that it is never thrown.
     // Whatever is beyond where they would crash, they will steer clear of.
-    let soon = 0, want = 1, lift = 0;
+    const { room, lift } = this;
+    let soon = 0, want = 1, up = 0;
     while (!cut && soon < SOON && over(on(soon + 0.05, 0), 1) > 0) soon += 0.05;
-    for (let t = 0; t <= soon; t += 0.05) want = Math.min(want, free(t) + t * CLOSE);
-    c.room = cut ? want : want < c.room ? Math.max(want, c.room - clamp((c.room - want) * 14, 0.6, 2.2) * dt) : Math.min(want, c.room + dt * 0.8);
-    for (let t = 0; t <= soon; t += 0.02) lift = Math.max(lift, -over(on(t, c.room), 1.6) * smooth(1 - t / SOON));
-    this.lift = cut ? lift : Math.max(-over(on(0, c.room), 1.6), Math.min(lift, this.lift + dt * 26), this.lift * Math.exp(-dt * 3));
-    Object.assign(c, on(0, c.room)); c.y += this.lift;
+    for (let t = 0; t <= soon; t += 0.05) want = Math.min(want, free(t) + Math.max(0, t - BY) * CLOSE);
+    if (cut) room.set(want); else room.to(want, dt);
+    for (let t = 0; t <= soon; t += 0.02) up = Math.max(up, -over(on(t, room.at), 1.6) * smooth((SOON - t) / (SOON - BY)));
+    if (cut) lift.set(up); else { lift.to(up, dt); lift.least(-over(on(0, room.at), 1.6), dt); }
+    Object.assign(c, on(0, room.at)); c.y += lift.at;
     this.rim.off(c, d, hoop, dt, cut);
     c.fov += (FOV + (fast && !still() ? FOV_BOOST : 0) - c.fov) * (1 - Math.exp(-dt * 5));
-    this.put(c.pitch - DOWN - Math.atan2(this.lift, back * c.room) * 0.7, c.yaw, c.lean);
+    this.put(c.pitch - DOWN - Math.atan2(lift.at, back * room.at) * 0.7, c.yaw, c.lean);
   }
   /** Before the start: round from your plane's nose to where it is flown from, which it reaches a moment before anyone may move. `left` is in seconds. */
   private greet(d: Drawn, left: number) {

@@ -49,6 +49,8 @@ export class Track {
   /** Another view of them. What is drawn at `t` doesn't jump, though this may show that they weren't quite where we thought. */
   add(time: number, { p, f, life }: G.Plane, t: number) {
     const { seen, a, b, c, d } = this, last = seen.at(-1), was = !!last && last.life === life && this.at(t, a) && this.at(t - TICK, b);
+    // How they got here while nothing was heard isn't known.
+    if (last && time - last.t > ON + STOP) seen.length = 0;
     const s = seen.length < KEEP ? { t: 0, life: 0, f: 0, p: [0, 0, 0, 0, 0, 0, 0] } : seen.shift()!;
     s.t = time; s.life = life; s.f = f;
     for (let i = 0; i < p.length; i++) s.p[i] = p[i];
@@ -76,15 +78,15 @@ export class Track {
     if (!a) return false;
     o.f = a.f; o.life = a.life;
     if (a.f & G.IS_OUT) return false;
-    t = Math.max(0, t - a.t);
+    t -= a.t;
     const rolled = b && b.p[ROLL] > a.p[ROLL] ? b.p[ROLL] + b.t - a.t - t : Infinity;
-    if (rolled <= P.ROLL_REST) { o.roll = rolled; o.side = b.f & G.LEFT ? -1 : 1; } else { o.roll = Math.max(0, a.p[ROLL] - t); o.side = a.f & G.LEFT ? -1 : 1; }
-    if (b && b.life === a.life) {
+    if (rolled <= P.ROLL_REST) { o.roll = rolled; o.side = b.f & G.LEFT ? -1 : 1; } else { o.roll = clamp(a.p[ROLL] - t, 0, P.ROLL_REST); o.side = a.f & G.LEFT ? -1 : 1; }
+    if (b && b.life === a.life && t >= 0) {
       const h = b.t - a.t, u = t / h, v = 1 - u;
       for (let j = 0; j < AXES.length; j++) o[AXES[j]] = (1 + 2 * u) * v * v * a.p[j] + u * v * v * h * this.pace(i, j) + u * u * (3 - 2 * u) * b.p[j] - u * u * v * h * this.pace(i + 1, j);
       return true;
     }
-    // Nothing after it: on round the turn they were in.
+    // Nothing after it, or before: round the turn they were in.
     if (t > ON) t = ON + STOP * (1 - Math.exp((ON - t) / STOP));
     const w = a.p[W], vx = this.pace(i, 0), vz = this.pace(i, 2), s = Math.abs(w) > 1e-3 ? Math.sin(w * t) / w : t, c = Math.abs(w) > 1e-3 ? (1 - Math.cos(w * t)) / w : 0;
     o.x = a.p[0] + vx * s + vz * c; o.y = a.p[1] + this.pace(i, 1) * t; o.z = a.p[2] + vz * s - vx * c;

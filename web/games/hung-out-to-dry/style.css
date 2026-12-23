@@ -90,8 +90,10 @@
 .hunter.close:before{animation:hd-near .3s infinite alternate}@keyframes hd-near{to{scale:1.5}}
 .hd-word,.hd-back{position:absolute;left:50%;top:13%;translate:-50% 0;font-size:1.3em;font-weight:800;display:flex;align-items:center;gap:.4em}
 .hd-back{--mid:var(--paper);animation:hd-in .35s cubic-bezier(.2,1.6,.4,1)}
+/* Under what is still being said. */
+.hd-word.on:not(.quiet)+.hd-back{translate:-50% calc(100% + .35em)}
 /* These go as softly as they came, though they are only hidden. */
-.hd-back,.hd-keys,.hd-load,.hd-intro .kit-intro{transition:opacity .25s,display .25s allow-discrete}:is(.hd-back,.hd-keys,.hd-load)[hidden],.hd-intro[hidden] .kit-intro{opacity:0}.hd-intro{transition:display .25s allow-discrete}.hd-intro[hidden] .kit-count{display:none}
+.hd-back,.hd-keys,.hd-load,.hd-intro .kit-intro{transition:opacity .25s,translate .25s,display .25s allow-discrete}:is(.hd-back,.hd-keys,.hd-load)[hidden],.hd-intro[hidden] .kit-intro{opacity:0}.hd-intro{transition:display .25s allow-discrete}.hd-intro[hidden] .kit-count{display:none}
 .hd-word.quiet{opacity:0!important}
 .hd-word{opacity:0;transition:opacity .2s;transform-origin:50% -1em;&.on{opacity:1;animation:hd-in .35s cubic-bezier(.2,1.6,.4,1)}&.good{background:var(--sun)}&.bad{background:var(--ink);color:var(--paper);border-color:var(--paper)}}@keyframes hd-in{from{rotate:-6deg;scale:.8}}
 /* Which key does what, until it has been used: the ways to fly over the windsock, and the rest beside what it uses up. */
@@ -164,12 +166,13 @@
 /* ---- narrow, as a phone held upright ---- */
 @container hd (max-width:620px){
   .hd-keys{display:none}
-  .hd-word,.hd-back{top:10.2em}
   .hd-board .hd-over{display:none}
 }
+/* Nor is there room for words beside the scores, there or on a tablet held upright, so they are said below them. */
+@container hd (max-width:620px) or ((max-width:1000px) and (max-aspect-ratio:1/1)){.hd-word,.hd-back{top:10.2em}}
 /* With less motion the camera stays near a crash, and the pilot comes down where this is otherwise. */
 /* What has left the line goes by its animation, so without one it is simply gone. */
-@media(prefers-reduced-motion:reduce){.hd-hung:is(.gone,.home){display:none}.hd-back{top:auto;bottom:1em}@container hd (max-width:620px){.hd-back{bottom:16em}}}
+@media(prefers-reduced-motion:reduce){.hd-hung:is(.gone,.home){display:none}:is(.hd-word.on:not(.quiet),.hd-word)+.hd-back{top:auto;bottom:1em;translate:-50% 0}@container hd (max-width:620px){:is(.hd-word.on:not(.quiet),.hd-word)+.hd-back{bottom:16em}}}
 @media(max-width:620px) and (orientation:portrait){[data-game=hung-out-to-dry]{
   /* The upper half is the winner's. */
   & #stagewrap{--wide:calc(100cqw - 2*var(--in));--top:42cqh}& .hd-result{&>.hd-cloth{padding-top:.8em}& h2{margin-bottom:.2em}& .hd-sum{padding-bottom:.6em}/* Rather than cut everybody's name short. */& .best{display:none}& .kit-scores :is(td,th){padding-block:.03em}}& .hd-teams{margin-bottom:.2em}

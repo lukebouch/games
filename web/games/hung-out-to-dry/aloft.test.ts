@@ -13,18 +13,18 @@ import { lagged, type Lag } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 const POOR: Lag = { delay: 0.08, jitter: 0.03, stall: { every: 1.7, seconds: 0.2 } }, TICK = 1 / 60;
-type Did = [string, number];
+type Did = [string, number, number];
 /** Player 1 flies by `keys` over a connection like that, and `seen` is asked after every frame. */
-function fly(lag: Lag, seconds: number, keys: (t: number) => Partial<P.Control>, seen: (sky: Aloft, now: number) => void, players = 2, before: (t: ReturnType<typeof setup>) => void = () => {}) {
-  const t = setup(players), told: Did[] = []; let now = 0, going = false;
+function fly(lag: Lag, seconds: number, keys: (t: number) => Partial<P.Control>, seen: (sky: Aloft, now: number) => void, players = 2, before: (t: ReturnType<typeof setup>) => void = () => {}, mode = 0) {
+  const t = setup(players, mode), told: Did[] = []; let now = 0, going = false;
   before(t);
-  const sky = new Aloft(1, { happened: e => told.push([e.e, sky.moment]), renamed() {}, gone() {} }), net = lagged(t, {
+  const sky = new Aloft(1, { happened: (e, _, held) => told.push([e.e, sky.moment, held]), renamed() {}, gone() {} }), net = lagged(t, {
     1: { view(v: G.View, o: G.Own) { going = v.phase === 'play'; sky.view(v, o, now); }, tick: () => (going ? sky.tick({ ...P.IDLE, ...keys(now) }) : null) },
   }, lag);
   net.run(seconds, () => { now = net.now; if (!sky.shown) return; sky.frame(now, TICK, 0.5, true); if (now > 1.5) seen(sky, now); });
   return { t, sky, told };
 }
-function setup(players: number) { const t = testMatch(hungOutToDry, players, { robots: 0 }); t.until(m => m.phase.is('play')); t.m.seats.list.forEach((s, i) => { s.b = P.newBody(i * 60 - 60, 240, 480, 0); }); return t; }
+function setup(players: number, mode = 0) { const t = testMatch(hungOutToDry, players, { robots: 0, mode }); t.until(m => m.phase.is('play')); t.m.seats.list.forEach((s, i) => { s.b = P.newBody(i * 60 - 60, 240, 480, 0); }); return t; }
 /** The most anything's speed changed from one frame to the next, in metres a frame. */
 function jolts() {
   const was = new Map<string, number[][]>(); let worst = 0;
@@ -161,11 +161,43 @@ test('laundry is delivered as you reach the hoop, once, and only if the server s
   }
 });
 test('nothing is delivered to a hoop that will be gone by then', () => {
-  const h = spots()[0], s = Math.sin(h.yaw), c = Math.cos(h.yaw);
+  const h = spots()[0], s = Math.sin(h.yaw), c = Math.cos(h.yaw), given = new Set<boolean>();
   for (let early = 0; early < 16; early++) {
-    const { told, t } = fly({ delay: 0.1 }, 5, () => ({}), () => {}, 1, t => { const q = t.m.seats.find(1)!; q.b = P.newBody(h.x + s * 150, h.y, h.z + c * 150, h.yaw); q.kinds = [1, 2]; Object.assign(t.m.hoop, { at: 0, next: 3, left: 2.35 + early / 60 }); });
-    assert.equal(told.filter(([e]) => e === 'bank').length, +(t.m.seats.find(1)!.score > 0));
+    const { told, t } = fly({ delay: 0.1 }, 5, () => ({}), () => {}, 1, t => { const q = t.m.seats.find(1)!; q.b = P.newBody(h.x + s * 150, h.y, h.z + c * 150, h.yaw); q.kinds = [1, 2]; Object.assign(t.m.hoop, { at: 0, next: 3, left: 2.7 + early / 30 }); });
+    const got = t.m.seats.find(1)!.score > 0; given.add(got);
+    assert.equal(told.filter(([e]) => e === 'bank').length, +got);
   }
+  assert.equal(given.size, 2, 'some come in time, and some don’t');
+});
+test('a delivery raises your team’s score as soon as yours', () => {
+  const h = spots()[0], seen = new Set<string>();
+  fly({ delay: 0.1 }, 5, () => ({}), sky => { const { players: [me], teams } = sky.shown!; seen.add(`${me.score} ${teams[me.team]}`); }, 2, t => { const q = t.m.seats.find(1)!; q.b = P.newBody(h.x + Math.sin(h.yaw) * 150, h.y, h.z + Math.cos(h.yaw) * 150, h.yaw); q.kinds = [1, 2]; Object.assign(t.m.hoop, { at: 0, left: 60 }); }, 1);
+  assert.deepEqual([...seen], ['0 0', '2 2']);
+});
+test('a line that is full takes no more', () => {
+  const { pegs } = strung()[1], [a, z] = [pegs[0], pegs[PEGS - 1]], l = Math.hypot(z.x - a.x, z.z - a.z), dx = (z.x - a.x) / l, dz = (z.z - a.z) / l; let most = 0;
+  const { told } = fly({ delay: 0.1 }, 5, () => ({}), sky => { most = Math.max(most, sky.shown!.players[0].kinds.length); }, 1, t => { const s = t.m.seats.find(1)!; s.b = P.newBody(a.x - dx * 150, a.y, a.z - dz * 150, Math.atan2(-dx, -dz)); s.kinds = Array(G.FULL - 1).fill(0); });
+  assert.equal(told.filter(([e]) => e === 'take').length, 1); assert.equal(most, G.FULL);
+});
+test('what is cut off you isn’t yours to catch at once', () => {
+  let near = Infinity;
+  const { told } = fly({ delay: 0.1 }, 4, () => ({}), (sky, now) => {
+    const { m } = t0, s = m.seats.find(1)!, d = sky.all.get(1)!;
+    if (now > 2 && s.kinds.length === 3) { (m as any).cut(s, m.seats.find(2)!, 1, [s.b.x, s.b.y, s.b.z], false); for (const l of m.loose) Object.assign(l, { x: s.b.x, y: s.b.y + 3, z: s.b.z - 26, vx: 0, vz: 0 }); }
+    for (const l of sky.loose) { const a = sky.fall(l); near = Math.min(near, Math.hypot(a.x - d.x, a.y - d.y, a.z - d.z)); }
+  }, 2, t => { t0 = t; t.m.seats.find(1)!.kinds = [1, 2, 3]; });
+  assert.ok(near < G.CATCH - 1, `${near} m from it`); assert.equal(told.filter(([e]) => e === 'catch').length, 0);
+});
+test('what is cut off you falls from where it hung, though something the server doesn’t know of yet hangs behind it', () => {
+  let was: number[] = [], worst = -1, cut = false;
+  const { told } = fly({ delay: 0.1 }, 4, () => ({}), sky => {
+    const { m } = t0, s = m.seats.find(1)!, d = sky.all.get(1)!, fell = sky.loose.filter(l => l.id !== 900);
+    if (!m.loose.length && !cut) { m.loose.push({ id: 900, kind: 3, x: s.b.x, y: s.b.y + 5, z: s.b.z - 60, vx: 0, vz: 0, t: m.time, by: 2, rest: 0 }); (m as any).changed = true; }
+    if (!cut && sky.shown!.players[0].kinds.length === 7) { cut = true; assert.equal(s.kinds.length, 6); (m as any).cut(s, m.seats.find(2)!, 4, [s.b.x, s.b.y, s.b.z], false); }
+    if (fell.length && worst < 0) for (const [j, l] of fell.entries()) { const a = sky.fall(l), o = 3 + (4 + j) * 3; worst = Math.max(worst, Math.hypot(a.x - was[o], a.y - was[o + 1], a.z - was[o + 2])); }
+    was = [...d.hang];
+  }, 2, t => { t0 = t; const s = t.m.seats.find(1)!; s.kinds = [0, 1, 2, 3, 4, 5]; for (let z = 580; z >= 480; z--) s.trail.push(s.b.x, s.b.y, z); });
+  assert.equal(told.find(([e]) => e === 'cut')![2], 1); assert.ok(worst >= 0 && worst < 1.2, `${worst} m from where it hung`);
 });
 test('laundry reached as the match ends stays only if the server gave it', () => {
   const { pegs } = strung()[1], [a, z] = [pegs[0], pegs[PEGS - 1]], l = Math.hypot(z.x - a.x, z.z - a.z), dx = (z.x - a.x) / l, dz = (z.z - a.z) / l;

@@ -33,17 +33,17 @@ export class Director {
   free() { this.auto = true; this.since = -Infinity; }
   /** Call every frame. True if this is a new shot. */
   watch(all: readonly Subject[], hoop: L.Spot, now: number): boolean {
-    const here = (id: number) => all.some(s => s.id === id), best = (f: (s: Subject) => number) => all.reduce<Subject | undefined>((a, b) => (b.on && (!a || f(b) > f(a)) ? b : a), undefined), was = `${this.who} ${this.shot}`, age = now - this.since;
+    const here = (id: number) => all.some(s => s.id === id), best = (f: (s: Subject) => number, from = all) => from.reduce<Subject | undefined>((a, b) => (b.on && (!a || f(b) > f(a)) ? b : a), undefined), was = `${this.who} ${this.shot}`, age = now - this.since;
     const cut = (who: number, at = false) => { this.who = who; this.shot = at ? 'hoop' : TURNS[this.turn++ % TURNS.length]; this.since = this.coming = now; this.spot = hoop; };
     this.now = now;
     if (!here(this.who)) { cut(best(s => s.n)?.id ?? all[0]?.id ?? 0); if (!this.auto) this.shot = 'chase'; }
     if (!this.auto) { this.news = 0; return was !== `${this.who} ${this.shot}`; }
-    const next = best(s => (s.soon < SOON ? s.n : -1)), seen = this.hoop ? all.find(s => s.id === this.who) : undefined;
+    const next = best(s => s.n, all.filter(s => s.soon < SOON && s.n >= MANY)), seen = this.hoop ? all.find(s => s.id === this.who) : undefined;
     if (seen?.on && seen.soon < SOON * 1.5 && this.spot === hoop) this.coming = now;
     // Whatever else happens, they are seen through the hoop.
     if (this.hoop && now - this.coming < LINGER) return was !== `${this.who} ${this.shot}`;
     if (this.news && here(this.news) && age > LEAST) cut(this.news);
-    else if (!this.hoop && age > LEAST && next && next.n >= MANY && next.soon < SOON) cut(next.id, true);
+    else if (!this.hoop && age > LEAST && next) cut(next.id, true);
     else if (this.hoop || age > MOST) cut(best(s => s.n + (s.id === this.who ? -6 : 0))?.id ?? this.who);
     if (age > LEAST) this.news = 0;
     return was !== `${this.who} ${this.shot}`;

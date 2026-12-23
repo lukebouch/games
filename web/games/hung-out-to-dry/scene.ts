@@ -27,7 +27,7 @@ export class World {
   private time = { value: 0 }; private aloft: Vector3[] = [];
   private sun = new DirectionalLight(C.LIGHT.sun, C.LIGHT.strength);
   private craftMat = painted({ craft: true, vertexColors: true, side: DoubleSide });
-  private display: Display; private pace: Pace;
+  private display: Display; private pace: Pace; private drew = 0;
 
   /** Throws if there is no WebGL to draw with. */
   constructor(canvas: HTMLCanvasElement, lost: (on: boolean) => void) {
@@ -64,7 +64,9 @@ export class World {
 
   render(dt: number, width: number, height: number) {
     if (this.display.lost || !width || !height || !this.island) return;
-    if (this.pace.frame(dt)) this.art.brushed = this.pace.brushed;
+    // By the clock, as `dt` is never more than a tenth of a second, however long a frame took.
+    const now = performance.now(), took = (now - this.drew) / 1000; this.drew = now;
+    if (this.pace.frame(took)) this.art.brushed = this.pace.brushed;
     const slow = still() ? dt * 0.25 : dt;
     this.time.value = (this.time.value + slow) % 1000;
     // Kept apart from the flapping clock, which wraps, so the clouds never jump.

@@ -69,7 +69,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, wrecked = false, pinAt = 0, watched = 0, ready = false, started = false;
   const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world);
   const sky = new Aloft(spectating ? null : myId, {
-    happened(e, was) { snap = sky.shown; happen(e, was); },
+    happened(e, was, held) { snap = sky.shown; happen(e, was, held); },
     renamed(from, to) { for (const a of [colors, moments, world.planes, world.washing]) a.renamed(from, to); },
     gone(id) { moments.gone(id); },
   }), { all, ahead } = sky;
@@ -103,7 +103,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   /** The newest are the last on the line. */
   function settled() { for (const p of snap!.players) { let n = p.kinds.length; for (let i = whisks.length - 1; i >= 0; i--) if (whisks[i].id === p.id && whisks[i].i < 0) whisks[i].i = Math.max(0, --n); } }
   /** The one place everything that happens is answered: what is heard, what is said, what is seen and what is felt. */
-  function happen(e: G.Event, was: G.View | null) {
+  function happen(e: G.Event, was: G.View | null, held: number) {
     // What nobody saw would all be seen at once by whoever looks again.
     const show = !replaying() && !document.hidden, d = 'id' in e ? all.get(e.id) : undefined;
     if (e.e === 'take' || e.e === 'catch') {
@@ -112,14 +112,14 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       if (e.id === myId) tell(what(n)); else sound(v => what(n, v * 0.5), e.p, 120);
       if (show) { moments.take(e.p, e.e === 'catch'); whisks.push({ id: e.id, i: -1, p: e.p, t: 0 }); }
     } else if (e.e === 'cut') {
-      colors.lost(e.on, e.n, sky.loose);
+      colors.lost(e.on, e.n, sky.loose, held);
       if (e.on === myId || e.by === myId) tell(S.cut(e.on === myId)); else sound(v => S.cut(false, v), e.p);
       if (show) { moments.cut(e.p, e.n, all.get(e.by)); }
       if (e.by === myId) { hud.say(`You cut ${e.n} off ${who(e.on)}`, 'good'); eye.knock(0.35); } else if (e.on === myId) { hud.say(`${who(e.by)} cut ${e.n} off you`, 'bad'); eye.knock(0.8); }
       if (show) ctx.feed(`${you(e.by)} cut ${e.n} off ${e.on === myId ? 'you' : who(e.on)}`);
       director.happened(e.by);
     } else if (e.e === 'crash') {
-      colors.lost(e.id, e.n, sky.loose);
+      colors.lost(e.id, e.n, sky.loose, held);
       if (e.id !== myId) sound(S.crash, e.p, 340);
       if (e.id !== myId || !wrecked) wreck(e.id, e.p, e.n, show);
     } else if (e.e === 'bank') {
@@ -131,7 +131,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
         const by = e.id === watched && chased() ? e.id : null, [ox, oy, oz] = by !== null && d ? [d.x, d.y, d.z] : [0, 0, 0];
         if (d) for (let i = 0; i < e.n; i++) { const kind = +(kinds[i] ?? i % L.KINDS); flying.push({ n: i, wait: i * gap, p: [(d.hang[3 + i * 3] ?? d.x) - ox, (d.hang[4 + i * 3] ?? d.y) - oy, (d.hang[5 + i * 3] ?? d.z) - oz], kind, seed: colors.worn(e.id, i, kind), t: 0, to: snap!.hoop.at, by }); }
       }
-      colors.lost(e.id, e.n, []);
+      colors.lost(e.id, e.n, [], held);
     } else if (e.e === 'pin') {
       const mine = e.id === myId && shots.find(s => s.guess);
       if (mine) aimed(mine, e.p, e.v); else if (e.id === myId && unsaid) unsaid--; else { if (e.id === myId) tell(S.pin()); else sound(S.pin, e.p); if (show) shoot(e.id, e.p, e.v, false); }
@@ -254,13 +254,14 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if (!over) for (const l of sky.loose) washing.drop(l, sky.fall(l), colors.dropped(l));
     aged(flying, dt, POUR);
     for (const f of flying) {
-      // In a spiral, closing on the middle of the hoop.
+      // In a spiral, along with the plane that brought it to a place ahead of that, or if nobody did, to the middle of the hoop. Without the spiral it goes under the wing, not through it.
       const d = f.by === null ? null : all.get(f.by), to = L.spots()[f.to], yaw = d?.yaw ?? to.yaw;
       if (d === undefined || d && !d.on) continue;
       const u = clamp((f.t - f.wait) / POUR, 0, 1), g = u * u * (3 - 2 * u), a = f.n * 0.9 + u * 7, r = Math.sin(u * Math.PI) * (d ? ROUND : 4.5) * spin;
-      const x = (d ? d.x + lerp(f.p[0], -Math.sin(yaw) * ON, g) : lerp(f.p[0], to.x, g)) + Math.cos(a) * r * Math.cos(yaw);
-      const y = (d ? d.y + lerp(f.p[1], 0, g) : lerp(f.p[1], to.y, g) + Math.sin(u * Math.PI) * 2) + Math.sin(a) * r;
-      const z = (d ? d.z + lerp(f.p[2], -Math.cos(yaw) * ON, g) : lerp(f.p[2], to.z, g)) - Math.cos(a) * r * Math.sin(yaw), k = clear(x, y, z, d ? 1.2 : 1.9);
+      const ox = d?.x ?? 0, oy = d?.y ?? 0, oz = d?.z ?? 0, up = d ? (spin ? 0 : -4) : 2;
+      const x = lerp(ox + f.p[0], d ? ox - Math.sin(yaw) * ON : to.x, g) + Math.cos(a) * r * Math.cos(yaw);
+      const y = lerp(oy + f.p[1], d ? oy : to.y, g) + Math.sin(u * Math.PI) * up + Math.sin(a) * r;
+      const z = lerp(oz + f.p[2], d ? oz - Math.cos(yaw) * ON : to.z, g) - Math.cos(a) * r * Math.sin(yaw), k = clear(x, y, z, d ? 1.2 : 1.9);
       if (k > 0.02) washing.laundry({ kind: f.kind, x, y, z, yaw: now * 6 * spin + f.n, roll: u * 5 * spin, size: (1.5 + Math.sin(u * Math.PI) * 0.7) * (1 - u ** 4) * k, seed: f.seed, blow: 0.6 });
     }
     for (const s of shots) if (s.guess && s.t + dt >= G.PIN_LIFE) unsaid++;
@@ -284,14 +285,21 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const nobody = new Map<number, Drawn>();
   function look(now: number, dt: number) {
     const hoop = L.spots()[snap!.hoop.at];
+    const choosing = spectating && !lap?.on && snap!.phase !== 'over';
+    const choose = () => { if (eye.lost) { eye.lost = false; director.lost(); } director.watch(subjects(), hoop, now); watched = director.who; };
+    const see = (dt: number) => {
+      const d = all.get(watched);
+      eye.look(dt, {
+        who: watched, d, fast: watched === myId && !spectating ? wasBoost : !!((d?.f ?? 0) & G.BOOSTING), hoop, shot: spectating ? director.shot : 'chase', others: spectating ? all : nobody,
+        fallen: d?.on ? null : world.wreck.pilot(watched), left: spectating ? 0 : until(), lap: lap?.on ? lap.parade.front : 0,
+      });
+    };
     if (lap?.on) watched = lap.parade.lead;
     else if (!spectating) watched = myId;
-    else if (snap!.phase !== 'over') { if (eye.lost) { eye.lost = false; director.lost(); } director.watch(subjects(), hoop, now); watched = director.who; }
-    const d = all.get(watched);
-    eye.look(dt, {
-      who: watched, d, fast: watched === myId && !spectating ? wasBoost : !!((d?.f ?? 0) & G.BOOSTING), hoop, shot: spectating ? director.shot : 'chase', others: spectating ? all : nobody,
-      fallen: d?.on ? null : world.wreck.pilot(watched), left: spectating ? 0 : until(), lap: lap?.on ? lap.parade.front : 0,
-    });
+    if (choosing) choose();
+    see(dt);
+    // Another shot takes over at once from one that can't be had any more, or there would be a flash of the view from behind.
+    if (choosing && eye.lost) { choose(); see(0); }
   }
   // ---- over it all ----
   const gaps = new Map<number, { far: number; said: boolean }>();

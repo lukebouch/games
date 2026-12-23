@@ -39,7 +39,7 @@ const homeOf = (h: L.House) => (h.y > 16 && h.kind % 3 === 0 ? 3 : h.y < 9 && h.
 /** The bridge, but for what is thin, and the rafts some of the washing stands on. */
 function works() {
   const p = new Parts(), B = L.BRIDGE, red = C.BRIDGE;
-  for (const b of L.beams) if (!L.stairs.includes(b as (typeof L.stairs)[0])) p.box(b.w, b.h, b.d, b.w === 5 ? '#8d7f86' : red, { x: b.x, y: b.y, z: b.z });
+  for (const b of L.steel) p.box(b.w, b.h, b.d, b.w === 5 ? '#8d7f86' : red, { x: b.x, y: b.y, z: b.z });
   // Plates between the ribs of each tower and along the deck, a shade deeper than the steel round them, and a road of planks.
   const deep = '#a83a30', plate = (w: number, h: number, at: { x: number; y: number; z: number; ry?: number }) => p.add(new PlaneGeometry(w, h), deep, at);
   for (const s of [-1, 1]) for (const q of [-2.6, 2.6]) for (let y = 1; y < 72; y += 7.2) if (Math.abs(y + 3 - B.deck) > 4) for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; for (const o of [-0.42, 0.42]) plate(0.5, 5.6, { x: B.x + s * B.tower + Math.sin(a) * 1.02 + Math.cos(a) * o, y: y + 3, z: B.z + q + Math.cos(a) * 1.02 - Math.sin(a) * o, ry: a }); }

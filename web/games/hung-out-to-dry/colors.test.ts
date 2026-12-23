@@ -19,6 +19,12 @@ test('a piece keeps its color from the washing line to yours, through the air, a
   c.took(2, [at.x, at.y, at.z], true, 1); c.settle([plane(1, ''), plane(2, `${b.kind}`)], [loose[0]]);
   assert.equal(c.worn(2, 0, b.kind), 9);
 });
+test('what is cut off you keeps its color, and so does what is behind it that isn’t yours yet', () => {
+  const c = new Colors(), pegs = L.pegs(), on = [4, 9, 12].map(i => pegs[i]), loose = [drop(70, on[1].kind, 0)];
+  for (const g of on) c.took(1, [g.x, g.y, g.z], false, 0);
+  c.lost(1, 1, loose, 1); c.settle([plane(1, `${on[0].kind}${on[2].kind}`)], loose);
+  assert.deepEqual([c.dropped(loose[0]), c.worn(1, 0, 0), c.worn(1, 1, 0)], [9, 4, 12]);
+});
 test('whoever only came to look later sees some color, and always the same', () => {
   const c = new Colors();
   c.settle([plane(3, '012')], []);

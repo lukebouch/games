@@ -25,9 +25,9 @@ export class Colors {
     else for (const [i, g] of this.pegs.entries()) { const q = off(p, g.x, g.y, g.z); if (q < d) { d = q; best = i; } }
     this.line(id).push(best);
   }
-  /** The last `n` of someone's line came off, and are among what is falling `now`, in the same order. */
-  lost(id: number, n: number, now: readonly Loose[]) {
-    const a = this.line(id), gone = a.splice(Math.max(0, a.length - n));
+  /** The last `n` of someone's line came off, but for `held` behind them, and are among what is falling `now`, in the same order. */
+  lost(id: number, n: number, now: readonly Loose[], held = 0) {
+    const a = this.line(id), end = Math.max(0, a.length - held), at = Math.max(0, end - n), gone = a.splice(at, end - at);
     for (const l of now) { if (!gone.length) return; if (!this.fallen.has(l.id) && !this.loose.some(o => o.id === l.id)) this.fallen.set(l.id, gone.shift()!); }
   }
   /** After everything that happened: whoever just came to look, or missed something, makes do with any color. */

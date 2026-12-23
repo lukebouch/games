@@ -120,9 +120,8 @@ export type Box = { x: number; y: number; z: number; w: number; h: number; d: nu
 export const BRIDGE = { z: 160, x: fjord(160), deck: 40, tower: 52, top: 72, reach: 115 };
 /** The stairs up to either end of it, on the far side of the pier there, down to the ground at `foot`. */
 export const stairs = [-1, 1].map(s => { const x = BRIDGE.x + s * (BRIDGE.reach + 1.2), foot = ground(x, BRIDGE.z); return { side: s, foot, x, y: (BRIDGE.deck + foot) / 2, z: BRIDGE.z, w: 3, h: BRIDGE.deck - foot + 2, d: 7 }; });
-/** What there is of the bridge to fly into. Its cables are let off. */
-export const beams: readonly Box[] = [
-  ...stairs,
+/** Its deck, towers and piers. */
+export const steel: readonly Box[] = [
   { x: BRIDGE.x, y: BRIDGE.deck, z: BRIDGE.z, w: BRIDGE.reach * 2, h: 1.6, d: 6 },
   ...[-1, 1].flatMap(s => [
     ...[-2.6, 2.6].map(q => ({ x: BRIDGE.x + s * BRIDGE.tower, y: 28, z: BRIDGE.z + q, w: 2, h: 90, d: 2 })),
@@ -131,6 +130,8 @@ export const beams: readonly Box[] = [
     { x: BRIDGE.x + s * (BRIDGE.reach - 3), y: 21, z: BRIDGE.z, w: 5, h: 37, d: 7 },
   ]),
 ];
+/** What there is of the bridge to fly into. Its cables are let off. */
+export const beams: readonly Box[] = [...stairs, ...steel];
 /** Whether something `r` across is in a building or the bridge. */
 export function blocked(x: number, y: number, z: number, r: number) {
   for (const b of beams) if (Math.abs(x - b.x) < b.w / 2 + r && Math.abs(y - b.y) < b.h / 2 + r && Math.abs(z - b.z) < b.d / 2 + r) return true;

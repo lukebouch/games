@@ -23,11 +23,11 @@ const SURE = 0.1;
 /** Something we have that the server hasn't said so of yet: which place on a washing line it hung in or which falling piece it was, or -1, and with which of our controls. */
 type Took = { peg: number; loose: number; kind: number; seq: number };
 type Fall = Extract<G.Event, { e: 'cut' | 'crash' }>;
-/** Something that befell others, kept until they are drawn where it did: whose line it was, how that was before, and what fell off it. */
-type Later = { at: number; e: Fall; id: number; kinds: string; fell: number[] };
+/** Something that befell others, kept until they are drawn where it did: whose line it was, how that was before, what fell off it, and how much hung behind that, which only we know of yet. */
+type Later = { at: number; e: Fall; id: number; kinds: string; fell: number[]; held: number };
 export type Told = {
-  /** Something has, and is to be seen now. `was` is how everything was shown before. */
-  happened(e: G.Event, was: G.View | null): void;
+  /** Something has, and is to be seen now. `was` is how everything was shown before, and `held` how much on our line only we know of yet, if that is whose it was. */
+  happened(e: G.Event, was: G.View | null, held: number): void;
   /** A seat is somebody else's from now on, or nobody's. */
   renamed(from: number, to: number): void; gone(id: number): void;
 };
@@ -77,7 +77,7 @@ export class Aloft {
     const got = (q: Took, e: 'take' | 'catch', { x, y, z }: { x: number; y: number; z: number }) => {
       const was = this.shown!;
       if ((was.players.find(p => p.id === this.me)?.kinds.length ?? G.FULL) >= G.FULL) return;
-      this.took.push(q); this.show(); this.tell.happened({ e, id: this.me!, p: [x, y, z] }, was);
+      this.took.push(q); this.show(); this.tell.happened({ e, id: this.me!, p: [x, y, z] }, was, 0);
     };
     for (let i = 0; i < pegs.length; i++) if (far(pegs[i]) < G.REACH && G.hung(this.shown!.pegs, i)) got({ peg: i, loose: -1, kind: pegs[i].kind, seq }, 'take', pegs[i]);
     for (let i = loose.length - 1; i >= 0; i--) {
@@ -91,7 +91,7 @@ export class Aloft {
     const v = this.view_!, was = this.shown!, n = was.players.find(p => p.id === this.me)?.kinds.length, h = L.spots()[v.hoop.at];
     if (!n || this.gave || Math.hypot(h.x - me.x, h.y - me.y, h.z - me.z) > L.HOOP - 0.2 || Math.min(v.hoop.left, v.left) < (seq - this.acked) * TICK + SURE) return;
     this.gave = { n, seq }; this.show();
-    this.tell.happened({ e: 'bank', id: this.me!, n, p: [h.x, h.y, h.z] }, was);
+    this.tell.happened({ e: 'bank', id: this.me!, n, p: [h.x, h.y, h.z] }, was, 0);
   }
   view(v: G.View, own: G.Own, now: number) {
     // Views say when to the thousandth, but it is always a whole tick.
@@ -109,7 +109,7 @@ export class Aloft {
       d.life = v.players.find(p => p.id === id)?.life ?? -1;
     }
     this.ahead.snap(own, v.phase === 'play' && this.me !== null);
-    const fresh = v.loose?.filter(l => !this.fallen.some(o => o.id === l.id)) ?? [], told: { e: G.Event; fall?: Later }[] = [];
+    const fresh = v.loose?.filter(l => !this.fallen.some(o => o.id === l.id)) ?? [], told: { e: G.Event; held: number; fall?: Later }[] = [];
     if (v.loose) this.fallen = v.loose;
     for (const e of v.events) {
       // What we took and delivered has been shown already.
@@ -118,18 +118,19 @@ export class Aloft {
         if (i >= 0) { took.splice(i, 1); continue; }
       }
       if (e.e === 'bank' && e.id === this.me && this.gave) { this.gave = null; continue; }
-      if (e.e !== 'cut' && e.e !== 'crash') { told.push({ e }); continue; }
-      const id = e.e === 'cut' ? e.on : e.id, fall = { at: time, e, id, kinds: was?.players.find(p => p.id === id)?.kinds ?? '', fell: fresh.splice(0, e.n).map(l => l.id) };
+      const id = e.e === 'cut' ? e.on : 'id' in e ? e.id : 0, held = id === this.me ? this.took.length : 0;
+      if (e.e !== 'cut' && e.e !== 'crash') { told.push({ e, held }); continue; }
+      const fall = { at: time, e, id, kinds: was?.players.find(p => p.id === id)?.kinds ?? '', fell: fresh.splice(0, e.n).map(l => l.id), held };
       if (id === this.me) for (const f of fall.fell) this.lost.add(f);
       // What we did ourselves is seen at once, and so is everything if nobody is looking.
-      if (asleep || id === this.me || e.e === 'cut' && e.by === this.me) told.push({ e, fall }); else this.later.push(fall);
+      if (asleep || id === this.me || e.e === 'cut' && e.by === this.me) told.push({ e, held, fall }); else this.later.push(fall);
     }
     const denied = (seq: number) => v.phase !== 'play' || !own.me || own.ack >= seq + DENIED;
     this.took = this.took.filter(q => !denied(q.seq));
     if (this.gave && denied(this.gave.seq)) this.gave = null;
     this.acked = own.ack;
     this.show();
-    for (const { e, fall } of told) { if (fall) this.drop(fall); this.tell.happened(e, was); }
+    for (const { e, held, fall } of told) { if (fall) this.drop(fall); this.tell.happened(e, was, held); }
     for (const id of this.all.keys()) if (!v.players.some(p => p.id === id)) { this.all.delete(id); this.tracks.delete(id); this.tell.gone(id); }
     // The lines are kept up though nobody is looking, or they would be in a heap when somebody is.
     if (asleep) { this.ahead.settle(); this.fly(now, Math.min(1, now - this.flown), 1); }
@@ -159,10 +160,10 @@ export class Aloft {
     this.loose = this.fallen.filter(l => !later.some(n => n.fell.includes(l.id)) && !took.some(q => q.loose === l.id));
   }
   /** Falls from where it is seen to hang, not from where the server had it. */
-  private drop({ id, fell }: Later) {
+  private drop({ id, fell, held }: Later) {
     const d = this.all.get(id), now = this.time;
     if (d && fell.length) fell.forEach((f, j) => {
-      const l = this.fallen.find(l => l.id === f), o = d.hang.length - (fell.length - j) * 3;
+      const l = this.fallen.find(l => l.id === f), o = d.hang.length - (fell.length - j + held) * 3;
       if (!l || o < 3) return;
       const a = falling(l, now), x = d.hang[o] - a.x, y = d.hang[o + 1] - a.y, z = d.hang[o + 2] - a.z;
       if (Math.hypot(x, y, z) < 40) this.from.set(f, { x, y, z, t: now });
@@ -185,7 +186,7 @@ export class Aloft {
     if (flying) this.fly(now, dt, part); else this.clock.run(now, dt);
     // Before the lines are drawn without it.
     const { later, moment } = this;
-    while (later.length && (later[0].at <= moment || !flying)) { const l = later.shift()!, was = this.shown; this.drop(l); this.show(); this.tell.happened(l.e, was); }
+    while (later.length && (later[0].at <= moment || !flying)) { const l = later.shift()!, was = this.shown; this.drop(l); this.show(); this.tell.happened(l.e, was, 0); }
     if (flying) for (const p of this.shown!.players) { const d = this.drawn(p.id); if (d.on) d.trail.hang(d.x, d.y, d.z, p.kinds.length, d.hang); }
   }
   private fly(now: number, dt: number, part: number) {

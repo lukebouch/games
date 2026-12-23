@@ -79,9 +79,19 @@ export function livery(color: number, team?: string) {
   // Paler underneath, and a stripe down each side that thins toward the tail.
   for (const [a, b] of [[y0 - 6, y0 + tall * 0.07], [y0 + tall * 0.93, 1024]]) rect(0, a, SHEET, b - a, '#fff0d23a');
   for (const m of [0.25, 0.75]) { const y = y0 + tall * m, s = m < 0.5 ? 1 : -1; shape(color === 6 && !team ? wing : trim, [along(-2.1), y - 9], [along(1.05), y - 7 + s * 2], [along(3.9), y + s * 9], [along(3.9), y + s * 11 + 1], [along(1.05), y + 7 + s * 2], [along(-2.1), y + 9]); }
+  // And the same pattern again behind the number, as wings seen from the side show nothing of theirs.
+  const mark = color === 2 || color === 3 || color === 5 ? second : wing, top = 706, ring = (z0: number, z1: number) => rect(along(z0), top, along(z1) - along(z0), 318, mark);
+  if (color === 0) { ring(2.2, 2.5); ring(2.62, 2.7); }
+  else if (color === 1) { ring(2.25, 2.33); ring(2.45, 3.9); }
+  else if (color === 2) { for (let i = 0; i < 4; i++) for (let j = 0; j < 12; j++) if ((i + j) % 2) rect(along(2.1 + i * 0.2), y0 + j * tall / 12, 0.2 * L_, tall / 12, mark); }
+  else if (color === 3) for (const m of [0.25, 0.75]) for (const z of [2.05, 2.5, 2.95]) shape(mark, [along(z), y0 + tall * m], [along(z + 0.3), y0 + tall * (m - 0.22)], [along(z + 0.52), y0 + tall * (m - 0.22)], [along(z + 0.22), y0 + tall * m], [along(z + 0.52), y0 + tall * (m + 0.22)], [along(z + 0.3), y0 + tall * (m + 0.22)]);
+  else if (color === 4) for (let i = 0; i < 5; i++) for (const s of [0, 1]) shape(mark, [along(2 + i * 0.44), y0 + tall * s], [along(2.2 + i * 0.44), y0 + tall * s], [along(2.5 + i * 0.44), y0 + tall / 2], [along(2.3 + i * 0.44), y0 + tall / 2]);
+  else if (color === 5) rect(along(0.95), y0 + tall * 0.38, SHEET, tall * 0.24, mark);
+  else if (color === 6) { ring(-2.1, -0.75); ring(-0.62, -0.5); }
+  else ring(2.05, 3.9);
   for (const [m, turn] of [[0.27, Math.PI], [0.73, 0]] as const) { const x = along(1.5), y = y0 + tall * m; g.fillStyle = '#fff0d2'; g.beginPath(); g.ellipse(x, y, 46 * H, 32 * H, 0, 0, 7); g.fill(); digit(x, y, 42, INK, turn, 1.35); }
   // Metal in front, with slots to let the heat out, then cloth.
-  rect(0, 706, along(-1.25), 318, '#fff0d214');
+  rect(0, top, along(-1.25), 318, '#fff0d214');
   for (const z of [-1.25, -0.2]) rect(along(z), 706, 3, 318, '#3a1f3a66');
   for (const m of [0.36, 0.64]) for (let i = 0; i < 4; i++) rect(along(-1.8 + i * 0.13), y0 + tall * m - 14, 8, 28, '#3a1f3a88');
   for (let z = 1; z < 3.7; z += 0.42) rect(along(z), 706, 2, 318, '#3a1f3a3a');

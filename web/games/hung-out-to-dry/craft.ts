@@ -42,7 +42,7 @@ export class Parts {
 }
 
 /** What moves on a plane, by the number its corners carry, about the place they carry with it. */
-export const LEFT_AILERON = 1, RIGHT_AILERON = 2, ELEVATOR = 3, RUDDER = 4, BODY = 5, HEAD = 6, SCARF = 7;
+export const LEFT_AILERON = 1, RIGHT_AILERON = 2, ELEVATOR = 3, RUDDER = 4, BODY = 5, HEAD = 6, SCARF = 7, ARM = 8;
 const HIP = V(0, 0.36, 0.5), NECK = V(0, 0.82, 0.46);
 /** Parts that can move and be painted on. */
 class Model extends Parts {
@@ -140,7 +140,8 @@ export function plane(color: number, body: string, rough = false) {
   // The pilot: a coat with a fur collar, and arms down to the stick.
   p.on = [HIP.x, HIP.y, HIP.z, BODY];
   p.ball(0.3, '#6e4a30', { y: 0.52, z: 0.47, sx: 1.12, sy: 0.92, sz: 0.76 });
-  for (const d of [-1, 1]) { p.tube([V(d * 0.25, 0.67, 0.46), V(d * 0.37, 0.55, 0.32), V(d * 0.2, 0.52, 0.08)], 0.085, '#6e4a30', 5, 6); p.ball(0.085, '#3f2a20', { x: d * 0.18, y: 0.53, z: 0.06 }, 1); }
+  for (const d of [-1, 1]) { if (d > 0) p.on = [0.25, 0.67, 0.46, ARM]; p.tube([V(d * 0.25, 0.67, 0.46), V(d * 0.37, 0.55, 0.32), V(d * 0.2, 0.52, 0.08)], 0.085, '#6e4a30', 5, 6); p.ball(0.085, '#3f2a20', { x: d * 0.18, y: 0.53, z: 0.06 }, 1); }
+  p.on = [HIP.x, HIP.y, HIP.z, BODY];
   p.add(new TorusGeometry(0.17, 0.07, rough ? 3 : 6, 14 * fine), '#d8bd92', { y: 0.76, z: 0.46, rx: Math.PI / 2 }); p.add(new TorusGeometry(0.155, 0.06, rough ? 3 : 6, 14 * fine), wool, { y: 0.82, z: 0.46, rx: Math.PI / 2 + 0.1 });
   // A face, a leather cap with flaps over the ears, goggles, and for some a moustache or a plait.
   p.on = [NECK.x, NECK.y, NECK.z, HEAD];

@@ -7,13 +7,13 @@ import { livery } from './livery.ts';
 import { paintOf } from './look.ts';
 import { painted, weather } from './paint.ts';
 import * as P from './physics.ts';
-import { MOST, TEAM_COLORS } from './rules.ts';
+import { MOST, TEAM_COLORS, type Plane } from './rules.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { clamp, lerp } from '../../kit/math.ts';
 
 /** Planes further off than this are drawn without what can't be seen from there. */
 const AWAY = 70;
-/** `stick` is the ailerons, elevator, rudder and how far the wings bend. `pilot` is how they lean, turn their head and nod. `wind` is how far the scarf is into a flap, how hard, and which way it is thrown. */
+/** `stick` is the ailerons, elevator, rudder and how far the wings bend. `pilot` is how they lean, turn their head, nod and hold up an arm. `wind` is how far the scarf is into a flap, how hard, and which way it is thrown. */
 const HEAD = `attribute vec4 joint; uniform vec4 stick, pilot, wind;
 mat3 rx(float a) { float s = sin(a), c = cos(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
 mat3 ry(float a) { float s = sin(a), c = cos(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
@@ -26,7 +26,7 @@ vec3 streams(float s, float end, float len) {
 const POSE = `
 int part = int(joint.w + .001); mat3 turned = mat3(1.), sat = ry(pilot.y * .2) * rz(pilot.x); vec3 about = joint.xyz; const vec3 HIP = vec3(0., .36, .5);
 if (part == 1) turned = rx(stick.x); else if (part == 2) turned = rx(-stick.x); else if (part == 3) turned = rx(stick.y); else if (part == 4) turned = ry(stick.z);
-else if (part == 5) turned = sat; else if (part == 6) turned = sat * ry(pilot.y * .8) * rx(pilot.z);
+else if (part == 5) turned = sat; else if (part == 6) turned = sat * ry(pilot.y * .8) * rx(pilot.z); else if (part == 8) turned = sat * rz(pilot.w * -.14) * rx(pilot.w);
 vec3 cloth = vec3(0.);
 if (part == 7) {
   float s = (joint.w - 7.) / .98, twist = sin(wind.x * .6 - s * 4.5 + joint.x * 2.) * .9 * s + .5; vec3 a = streams(s, joint.x, joint.z), d = normalize(streams(s + .04, joint.x, joint.z) - a), edge = normalize(cross(d, vec3(sin(twist), cos(twist), 0.)));
@@ -34,11 +34,11 @@ if (part == 7) {
 } else objectNormal = turned * objectNormal;`;
 const PUT = `
 if (part == 7) transformed = HIP + sat * (transformed - HIP) + cloth;
-else if (part == 6) transformed = HIP + sat * (about - HIP) + turned * (transformed - about);
+else if (part == 6 || part == 8) transformed = HIP + sat * (about - HIP) + turned * (transformed - about) * (part == 8 ? 1. + pilot.w * .32 : 1.);
 else if (part > 0) transformed = about + turned * (transformed - about);
 transformed.y += stick.w * transformed.x * transformed.x * .0494;`;
 type Pose = { stick: Vector4; pilot: Vector4; wind: Vector4 };
-type Craft = { root: Group; body: Mesh; prop: Object3D; mat: Material; bodies: readonly [BufferGeometry, BufferGeometry]; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number };
+type Craft = { root: Group; body: Mesh; prop: Object3D; mat: Material; bodies: readonly [BufferGeometry, BufferGeometry]; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number; score: number; n: number; joy: number };
 export class Hangar {
   private crafts = new Map<number, Craft>(); private bodies = new Map<number, readonly [near: BufferGeometry, far: BufferGeometry]>(); private paints = new Map<number, Texture>();
   private scene: Scene; private stamp = 0; private props: InstancedMesh; private shields: InstancedMesh; private m = new Matrix4(); private cam: Vector3 | null = null;
@@ -64,16 +64,16 @@ void main() {
     let g = this.bodies.get(key), map = this.paints.get(key);
     if (!g || !map) { const c = own ?? paintOf(color)[0]; this.bodies.set(key, g = [plane(color, c), plane(color, c, true)]); this.paints.set(key, map = livery(color, own)); this.trash.push(...g, map); }
     const pose = { stick: new Vector4(), pilot: new Vector4(), wind: new Vector4() }, mat = painted({ craft: true, vertexColors: true, side: DoubleSide, map, head: HEAD, normal: POSE, vertex: PUT, uniforms: { stick: { value: pose.stick }, pilot: { value: pose.pilot }, wind: { value: pose.wind } } });
-    const c: Craft = { root: new Group(), body: new Mesh(g[0], mat), bodies: g, prop: new Object3D(), mat, color: key, pose, x: 0, y: 0, z: 0, yaw: 0, stamp: 0, w: 0, pitch: 0, dw: 0, dp: 0, glance: 4 + Math.random() * 6, look: 0, side: 1, t: id * 7 % 50 };
+    const c: Craft = { root: new Group(), body: new Mesh(g[0], mat), bodies: g, prop: new Object3D(), mat, color: key, pose, x: 0, y: 0, z: 0, yaw: 0, stamp: 0, w: 0, pitch: 0, dw: 0, dp: 0, glance: 4 + Math.random() * 6, look: 0, side: 1, t: id * 7 % 50, score: 0, n: 0, joy: 0 };
     c.prop.scale.setScalar(1.3); c.prop.position.z = -2.62; c.root.rotation.order = 'YXZ'; c.root.add(c.body, c.prop); this.scene.add(c.root); this.crafts.set(id, c); this.trash.push(mat);
     return c;
   }
-  /** Puts a plane where it is, leaning, with somebody in it who has `n` pieces of laundry to be proud of. */
-  put(id: number, color: number, team: number, d: Drawn, lean: number, safe: boolean, fast: boolean, n: number, dt: number) {
+  /** Puts somebody's plane where it is, leaning, and them in it. */
+  put({ id, color, team, score, kinds }: Plane, d: Drawn, lean: number, safe: boolean, fast: boolean, dt: number) {
     let c = this.crafts.get(id);
     const key = color + (team + 1) * 100;
     if (!c || c.color !== key) { if (c) this.scene.remove(c.root); c = this.make(id, color, team, key); }
-    this.pose(c, id, d, fast, n, dt);
+    this.pose(c, id, d, fast, kinds.length, score, dt);
     this.place(c, d, lean, fast);
     c.root.visible = true; c.root.updateMatrixWorld(); if (this.props.count < MOST) { this.props.setMatrixAt(this.props.count++, c.prop.matrixWorld); this.props.instanceMatrix.needsUpdate = true; }
     if (!safe || this.shields.count >= MOST) return;
@@ -88,7 +88,7 @@ void main() {
     c.body.rotation.set(Math.sin(t * 3.1) * 0.005 * k, 0, (Math.sin(t * 1.7) * 0.6 + Math.sin(t * 4.3 + 2) * 0.4) * 0.016 * k);
     c.prop.position.y = c.body.position.y;
   }
-  private pose(c: Craft, id: number, d: Drawn, fast: boolean, n: number, dt: number) {
+  private pose(c: Craft, id: number, d: Drawn, fast: boolean, n: number, score: number, dt: number) {
     const { stick, pilot, wind } = c.pose, calm = still(), fresh = c.stamp !== this.stamp - 1;
     c.stamp = this.stamp; c.x = d.x; c.y = d.y; c.z = d.z; c.yaw = d.yaw;
     if (fresh) { c.w = d.w; c.pitch = d.pitch; c.dw = c.dp = 0; }
@@ -106,12 +106,16 @@ void main() {
       const dx = o.x - d.x, dy = o.y - d.y, dz = o.z - d.z, far = Math.hypot(dx, dy, dz);
       if (far < near && dx * s + dz * q > far * 0.6) { near = far; chased = dx * q - dz * s > 0 ? -1 : 1; }
     }
+    // A fist in the air for a delivery, and a look back at once if some of it is suddenly gone.
+    if (!fresh && score > c.score) c.joy = 1.7; else if (!fresh && n < c.n && !c.look) { c.glance = 0; }
+    c.score = score; c.n = n; c.joy = Math.max(0, c.joy - dt);
+    pilot.w += ((c.joy > 0.35 ? 2 + (calm ? 0 : Math.sin(c.joy * 15) * 0.35) : 0) - pilot.w) * (1 - Math.exp(-dt * 13));
     c.glance -= dt;
     if (c.glance < 0) {
       if (c.look) { c.look = 0; c.glance = chased ? 1.1 + Math.random() * 1.2 : 5 + Math.random() * 8; }
       else { c.side = chased || (n ? -1 : Math.random() < 0.5 ? -1 : 1); c.look = chased || n ? 1 : 0.5; c.glance = 0.8 + Math.random() * 0.7; }
     } else if (chased && !c.look && c.glance > 2.4) c.glance = 0.15;
-    const busy = Math.abs(turn) > 0.7 || over ? 0 : c.look, to = lerp(turn * 0.75, c.side * 2.45, busy), h = fresh ? 1 : 1 - Math.exp(-dt * 8);
+    const busy = Math.abs(turn) > 0.7 || over ? 0 : c.look, to = lerp(turn * 0.75, c.side * 2.45, c.joy ? 0 : busy), h = fresh ? 1 : 1 - Math.exp(-dt * 8);
     pilot.x += (turn * 0.24 - pilot.x) * (1 - Math.exp(-dt * 7)); pilot.y += (to - pilot.y) * h; pilot.z += (clamp(y * 0.3 + (fast ? -0.16 : 0), -0.4, 0.4) * (1 - busy) - pilot.z) * h;
     // The scarf streams in the wind, and is thrown out in turns.
     const air = clamp(d.v / P.CRUISE, 0.3, 1.7), slow = calm ? 0.3 : 1;

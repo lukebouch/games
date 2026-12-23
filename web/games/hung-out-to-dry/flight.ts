@@ -166,7 +166,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       if (!d.on) continue;
       const lean = P.lean(d), safe = !!(d.f & G.SAFE);
       const own = p.id === watched, fast = !!(d.f & G.BOOSTING) || own && !spectating && wasBoost, s = Math.sin(d.yaw), c = Math.cos(d.yaw);
-      world.planes.put(p.id, p.color, p.team, d, lean, safe, fast, p.kinds.length, dt);
+      world.planes.put(p, d, lean, safe, fast, dt);
       for (const q of [-1, 1]) if (fast && !still()) { const l = 4.4 * Math.cos(lean); d.tips.unshift([d.x + c * q * l, d.y + 0.9 + Math.sin(lean) * q * 4.4, d.z - s * q * l]); }
       if (!fast) d.tips.splice(-2);
       if (d.tips.length > 12) d.tips.length = 12;

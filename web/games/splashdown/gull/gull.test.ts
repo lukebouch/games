@@ -58,6 +58,22 @@ test('it never gets into the ground, over the edge or out of sight above', () =>
   }
 });
 
+test('the open sea past the edges holds it up, and it can fly home from there', () => {
+  const { m } = setup(), w = m.world, sea = w.backdrop.land!.water;
+  for (const [x, z, yaw] of [[w.w / 2 + 30, 0, Math.PI / 2], [-w.w / 2 - 30, 0, -Math.PI / 2], [0, w.d / 2 + 30, 0], [0, -w.d / 2 - 30, Math.PI]]) for (const dizzy of [0, 200]) {
+    const g = hatch(x, 15, z); g.dizzy = dizzy;
+    for (let i = 0; i < 60 * 8; i++) { fly(w, g, K.tidy({ b: 0, fwd: 0, side: 0, yaw: yaw + Math.PI / 2, pitch: -1.4 })); assert.ok(g.y >= sea, `under the sea at ${g.y}`); }
+    assert.ok(g.down && g.y === sea, 'afloat');
+    for (let i = 0; i < 60 * 8; i++) fly(w, g, K.tidy({ b: i < 120 ? K.JUMP : 0, fwd: 1, side: 0, yaw, pitch: i < 120 ? 0.5 : 0 }));
+    assert.ok(Math.abs(g.x) < w.w / 2 && Math.abs(g.z) < w.d / 2 && g.y > sea, 'home');
+  }
+});
+
+test('ground it is somehow inside puts it back on top', () => {
+  const { m } = setup(), w = m.world, x = 8.5, z = -20.5, top = lieAt(w, x, z), g = hatch(x, top - 0.5, z);
+  g.vy = -5; g.up = 0; fly(w, g, K.IDLE); assert.ok(g.y >= top);
+});
+
 test('paint it drops lands on heads and does them no harm', () => {
   const { m, go, out, gull } = setup(); out(); go(2); go(0.1, { b: K.JUMP }); go(1, { b: K.JUMP });
   const p = m.find(2)!, g = gull()!; p.shield = 0;

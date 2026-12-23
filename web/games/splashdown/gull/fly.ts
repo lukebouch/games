@@ -2,7 +2,7 @@
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { JUMP, type Control } from '../../paintball/protocol.ts';
-import { slide, waterAt, type World } from '../../paintball/world.ts';
+import { groundAt, slide, waterAt, type World } from '../../paintball/world.ts';
 
 /** `s` is how fast it goes the way it faces, and `x`, `y`, `z` its feet. */
 export type Gull = {
@@ -25,6 +25,12 @@ const EASE = 20;
 export const DIZZY = 70;
 
 export const hatch = (x: number, y: number, z: number): Gull => ({ x, y, z, vx: 0, vy: 7, vz: 0, s: 8, down: false, flap: true, dizzy: 0, up: 30 });
+
+/** The top of the water it is under, if any. The map's own stops at its edges, and past those there is open sea to look at, which has to hold it up as well. */
+function seaOver(w: World, x: number, y: number, z: number): number | undefined {
+  const top = waterAt(w, x, y, z), open = w.backdrop.land?.water ?? 0;
+  return top === undefined && (Math.abs(x) >= w.w / 2 || Math.abs(z) >= w.d / 2) && y < open ? open : top;
+}
 
 /** One tick of its controls, which must be tidy. */
 export function fly(w: World, g: Gull, k: Control) {
@@ -58,9 +64,12 @@ export function fly(w: World, g: Gull, k: Control) {
   const dz = g.vz * TICK, mz = slide(w, 2, dz, g.x - HALF, g.y, g.z - HALF, g.x + HALF, g.y + HIGH, g.z + HALF); g.z += mz;
   if (mx !== dx) { g.vx = 0; g.s *= 0.9; }
   if (mz !== dz) { g.vz = 0; g.s *= 0.9; }
-  const top = waterAt(w, g.x, g.y, g.z), afloat = top !== undefined && g.y < top;
+  const top = seaOver(w, g.x, g.y, g.z), afloat = top !== undefined && g.y < top;
   if (afloat) { g.y = top; g.vy = 0; }
-  const floor = afloat || my !== dy && dy < 0;
+  // Ground that rose over it, or that it was put right into, would let it fall on through.
+  const inside = Math.abs(g.x) < w.w / 2 && Math.abs(g.z) < w.d / 2, land = inside ? groundAt(w, g.x, g.z) : -Infinity, buried = g.y < land;
+  if (buried) { g.y = land; g.vy = 0; }
+  const floor = afloat || buried || my !== dy && dy < 0;
   if (my !== dy) g.vy = 0;
   if (floor && !g.dizzy && (!g.up || g.down)) g.down = true;
   else if (g.down && !floor) { g.down = false; g.s = 6; }

@@ -105,7 +105,7 @@ vec3 rock = land[3] * (.78 + .46 * texture2D(noise, vec2((vAt.x + vAt.z * 1.3) *
 float seen = smoothstep(420., 90., length(vViewPosition)), streak = texture2D(noise, vec2((vAt.x - vAt.z * .8) * .041, vAt.y * .005 + (vAt.x + vAt.z) * .004)).r - .48, chip = texture2D(noise, vec2((vAt.x + vAt.z * .7) * .034 + .2, vAt.y * .009 + vAt.z * .006)).r - .48;
 k = mix(k, vec3(.34, .19, .2), smoothstep(.04, .07, fine + wide * .7 - .125) * .4 * smoothstep(-.1, .3, dot(normalize(vUp), toSun)));
 rock *= 1. + (streak > 0. ? .13 : -.17) * smoothstep(.01, .09, abs(streak)) * seen * (1. - turned);
-float bare = smoothstep(.75, .69, ny + q * .15 + fine * .13); k = mix(k, rock, bare); float lies = smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.44, .82, ny); k = mix(k, land[4], smoothstep(.42, .56, lies + (fine * .55 + streak * .9 + chip * .8) * smoothstep(0., .3, lies)));
+float bare = smoothstep(.75, .69, ny + q * .15 + fine * .13); k = mix(k, rock, bare); float lies = smoothstep(105., 135., vAt.y + q * 60.) * smoothstep(.44, .82, ny); float white = smoothstep(.42, .56, lies + (fine * .55 + streak * 1.2 + chip * .9) * smoothstep(0., .3, lies)); k = mix(k, land[4], white);
 vec4 mark = texture2D(marks, vAt.xz / ${L.SIZE.toFixed(1)} + .5);
 if (mark.a > .5) {
   // Rows, whichever way this field runs.
@@ -124,7 +124,8 @@ k = mix(land[0], k, smoothstep(1.2, 2., vAt.y - q * 3.));
 float crag = texture2D(noise, vec2((vAt.x * .8 - vAt.z) * .017, vAt.y * .0042 + vAt.x * .002) + .6).r - .48;
 float bulk = texture2D(noise, vec2((vAt.x * .4 + vAt.z) * .0062, vAt.y * .0026) + .3).r - .48; // Each of these runs another way, or they would all be a smear on a cliff that faces the wrong one.
 float face = dot(normalize(vUp), vec3(.5, .35, -.72)) * .3 + bulk * 1.5 + crag * 1.6 + (streak * 1.1 + chip * .6) * seen, lit = smoothstep(.24, .33, face), plane = smoothstep(-.07, .07, face) * .72 + lit * .28;
-k *= mix(vec3(1.), mix(mix(vec3(.86, .85, .92), vec3(.98, .94, .98), plane), mix(vec3(.74, .68, .77), vec3(1.3, 1.08, 1.02) * (1. + .32 * seen * lit), plane), smoothstep(.76, .67, ny)), turned);
+k *= mix(vec3(1.), mix(mix(vec3(.86, .85, .92), vec3(.98, .94, .98), plane), mix(vec3(.74, .68, .77), vec3(1.3, 1.08, 1.02) * (1. + .32 * seen * lit), plane), smoothstep(.76, .67, ny)), turned * (1. - white));
+k *= mix(vec3(1.), mix(vec3(.76, .77, .95), vec3(1.1, 1.08, 1.05), plane), white * (.6 + .4 * turned)); // Snow is blown into drifts, with blue in their hollows.
 diffuseColor.rgb = k * (1. + (q * .35 + fine * .3) * (1. - .6 * turned));
 // Where the sun is, a plane is in its way.
 diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .4, .6), under(vAt, fine * .9) * (1. - turned) * smoothstep(.12, .88, texture2D(shade, vAt.xz / ${L.SIZE.toFixed(1)} + .5).r));

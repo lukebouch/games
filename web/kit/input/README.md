@@ -42,7 +42,7 @@ const { way, gas, drift } = input.read(); // once every tick, in every phase
 
 ## capture.ts
 
-- `capture(canvas, { moved, changed }, signal)` gives `{ locked, loose, take(), free() }`: the mouse held by the game. Call `take()` from a click or a key. Where the browser won't allow it `loose` is true, so play from `cursor` instead.
+- `capture(canvas, { moved, changed }, signal)` gives `{ locked, asking, loose, take(), free() }`: the mouse held by the game. Call `take()` from a click or a key, and while `asking` the browser hasn't answered yet. Where the browser won't allow it `loose` is true, so play from `cursor` instead.
 
 ## store.ts
 
@@ -53,7 +53,7 @@ const { way, gas, drift } = input.read(); // once every tick, in every phase
 For moving about buttons with a controller, as the lobby does.
 
 - `reachable(elements)`: those that are shown and enabled.
-- `nextSpot(spots, at, dx, dy)`: the nearest that way on the screen, or null.
+- `nextSpot(spots, at, dx, dy, of?)`: the nearest that way on the screen, or null. `of` gives what stands for each, such as the row it is in.
 - `stepping(next?)` gives `(dx, dy, now) => boolean`: whether a held direction takes a step now. Ask every tick, even when nothing is held.
 
 ## Pitfalls

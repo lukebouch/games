@@ -17,7 +17,7 @@ import { Button, Countdown, Intro, h, type ComponentChild } from '../../kit/ui/p
 /** This frame, and what the server says is yours. */
 type Now = Seen & { own: G.Own };
 /** What to keep clear of. */
-const PANELS = '.hd-line,.hd-board .hd-cloth,.hd-rows em,.hd-fuel,.hd-keys p:not(.off),.hd-more,.hd-pad,.stick,.hd-word.on:not(.quiet),.hd-back,#hint,#bar,#tools button';
+const PANELS = '.hd-line,.hd-board .hd-cloth,.hd-rows em,.hd-fuel,.hd-keys p:not(.off),.hd-more,.hd-pad,.stick,.hd-word.on:not(.quiet),.hd-back,.hd-ask,#hint,#bar,#tools button';
 type Keys = { on: ReturnType<typeof device>; mouse: boolean; steer: boolean; boost: boolean; fire: boolean; roll: boolean };
 
 /** `cam` is what draws it, `eye` where that is, and `steer` how it is flown, which is only there once all of this is. `worn` is how piece `i` of a line is dyed. */
@@ -46,6 +46,8 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
   // It goes again when anything else is touched, and when it has led to the settings or the whole screen.
   const away = (by: 'pointerdown' | 'click', at: (e: Element) => boolean) => addEventListener(by, e => { if (open && e.target instanceof Element && at(e.target)) more.show({ open: open = false }); }, { signal, capture: by === 'pointerdown' });
   away('pointerdown', e => !e.closest('#bar,.hd-more,dialog')); away('click', e => !!e.closest('#openoptions,#full'));
+  // With a controller the bar is always there, until a finger is put down, which might be on one of its buttons. It stays for that.
+  addEventListener('pointerdown', e => { if (!open && e.pointerType === 'touch' && e.target instanceof Element && e.target.closest('#bar button:not(#mic)')) more.show({ open: open = true }); }, { signal, capture: true });
 
   let wordTill = 0, gained = 0, gainTill = 0, home = false;
   /** One thing at a time, over the middle: 'good' is yours, 'bad' is a loss, 'quiet' is only read aloud, and the rest is only worth knowing. */

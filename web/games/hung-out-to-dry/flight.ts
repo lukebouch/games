@@ -6,7 +6,7 @@ import * as S from './sounds.ts';
 import { Aloft } from './aloft.ts';
 import { Eye } from './camera.ts';
 import { Colors } from './colors.ts';
-import { Director } from './director.ts';
+import { Director, reaching } from './director.ts';
 import type { Drawn } from './drawn.ts';
 import { Ears } from './ears.ts';
 import { Engine } from './engine.ts';
@@ -97,7 +97,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if ((going && left <= 10 || v.phase === 'ready') && left !== lastTick) tell(S.tick);
     lastTick = left;
     if (was?.phase === 'ready' && going) ctx.banner('Go!'); else if (!going || v.left < ctx.settings.minutes * 60 - 1) ctx.banner('');
-    hud.view(v, { id: watched, what: director.hoop ? 'The hoop' : `Watching ${who(watched)}`, auto: director.auto });
+    hud.view(v, { id: watched, what: `Watching ${who(watched)}`, auto: director.auto });
     steer.show(going);
   }
   /** The newest are the last on the line. */
@@ -272,7 +272,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     }
     moments.update(dt);
   }
-  const subjects = () => snap!.players.map(p => { const d = all.get(p.id); return { id: p.id, n: p.kinds.length, x: d?.x ?? p.p[0], y: d?.y ?? p.p[1], z: d?.z ?? p.p[2], on: !!d?.on }; });
+  const subjects = () => snap!.players.map(p => { const d = all.get(p.id); return { id: p.id, n: p.kinds.length, on: !!d?.on, soon: d ? reaching(d, L.spots()[snap!.hoop.at]) : Infinity }; });
   const nobody = new Map<number, Drawn>();
   function look(now: number, dt: number) {
     const hoop = L.spots()[snap!.hoop.at];
@@ -292,7 +292,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     const w = box.clientWidth, ht = box.clientHeight;
     place(now, dt, part); look(now, dt); paint(now, dt);
     world.render(dt, w, ht);
-    hud.frame(w, ht, { snap, all, watched, me: ahead.me, own });
+    hud.frame(w, ht, { snap, all, watched, apart: spectating && director.hoop, me: ahead.me, own });
     const d = all.get(watched);
     const left = until(), idle = snap.phase === 'ready';
     if (idle && !started && !spectating && left < 2.75) { started = true; tell(S.start); }

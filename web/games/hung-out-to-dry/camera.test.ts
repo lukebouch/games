@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { Eye } from './camera.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
@@ -15,6 +15,18 @@ test('the camera never jumps as a plane goes through the hoop, or just past it',
       const now = [eye.at.x - b.x, eye.at.y - b.y, eye.at.z - b.z], then = was ?? now, slip = Math.hypot(...now.map((v, k) => v - then[k]));
       assert.ok(slip < 1.5, `${slip.toFixed(1)} m in a frame, ${aside} m to the side and ${up} m up`);
       was = now;
+    }
+  }
+});
+
+test('whoever looks on sees them all the way through the hoop, and the hoop too', () => {
+  for (const hoop of L.spots()) for (const from of [0, Math.PI, 0.9, -0.9, Math.PI - 0.9]) {
+    const cam = new PerspectiveCamera(57, 1.8, 0.5, 4000), eye = new Eye(cam), yaw = hoop.yaw + from, b = P.newBody(hoop.x + Math.sin(yaw) * 150, hoop.y, hoop.z + Math.cos(yaw) * 150, yaw);
+    for (let i = 0; i < 150; i++) {
+      b.x -= Math.sin(yaw); b.z -= Math.cos(yaw);
+      eye.look(1 / 60, { who: 1, d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] }, fast: false, hoop, shot: 'hoop', others: new Map(), fallen: null, left: 0, lap: 0 });
+      cam.updateProjectionMatrix();
+      for (const [what, q] of [['the hoop', hoop], ['the plane', b]] as const) { const at = new Vector3(q.x, q.y, q.z).project(cam); assert.ok(at.z < 1 && Math.abs(at.x) < 0.9 && Math.abs(at.y) < 0.9, `${what} is out of sight ${150 - i} m from the hoop at ${Math.round(hoop.x)}, ${Math.round(hoop.z)}, from ${from.toFixed(1)}`); }
     }
   }
 });

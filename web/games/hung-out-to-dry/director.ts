@@ -1,20 +1,28 @@
-// Decides what someone watching sees: whoever something is happening to, from behind, from in front or from the ground, and the hoop when a full line nears it.
+// Decides what someone watching sees: whoever something is happening to, from behind, from in front or from the ground, and from beyond the hoop when a full line comes to it.
 import * as L from './land.ts';
 
-export type Subject = { id: number; x: number; y: number; z: number; n: number; on: boolean };
-/** How it is seen: from behind, from in front, from the ground as they go by, or from beside the hoop. */
+/** `n` is how much they carry, and `soon` how many seconds they are from the hoop, or Infinity if it isn't where they are going. */
+export type Subject = { id: number; n: number; on: boolean; soon: number };
+/** How it is seen: from behind, from in front, from the ground as they go by, or from beyond the hoop as they come through it. */
 export type Shot = 'chase' | 'front' | 'ground' | 'hoop';
 /** Seconds a shot lasts at least, and at most. */
-export const LEAST = 3.5, MOST = 10, NEAR_HOOP = 150;
+export const LEAST = 3.5, MOST = 10;
+/** The hoop is shown for a line of so many that is so many seconds from it, and for a while after it is through. */
+const MANY = 5, SOON = 3.4, LINGER = 1.3;
 /** By turns, so that no two shots after each other are alike. */
 const TURNS: readonly Shot[] = ['chase', 'front', 'ground'];
+/** How many seconds from the hoop someone is, if they are flying at it. */
+export function reaching(d: { x: number; y: number; z: number; yaw: number; pitch: number; v: number }, h: L.Spot) {
+  const x = h.x - d.x, y = h.y - d.y, z = h.z - d.z, far = Math.hypot(x, y, z), at = (Math.sin(d.pitch) * y - (Math.sin(d.yaw) * x + Math.cos(d.yaw) * z) * Math.cos(d.pitch)) / (far || 1);
+  return far < 12 || at > 0.85 ? far / Math.max(20, d.v) : Infinity;
+}
 export class Director {
   /** Whether it chooses, rather than the viewer. */
   auto = true;
   who = 0;
   shot: Shot = 'chase';
-  private since = 0; private news = 0; private turn = 0; private now = 0;
-  /** Watching the hoop instead of anyone. */
+  private since = 0; private news = 0; private turn = 0; private now = 0; private spot: L.Spot | null = null; private coming = 0;
+  /** Watching them come through the hoop. */
   get hoop() { return this.shot === 'hoop'; }
   /** Something happened to them. */
   happened(id: number) { this.news = id; }
@@ -26,14 +34,17 @@ export class Director {
   /** Call every frame. True if this is a new shot. */
   watch(all: readonly Subject[], hoop: L.Spot, now: number): boolean {
     const here = (id: number) => all.some(s => s.id === id), best = (f: (s: Subject) => number) => all.reduce<Subject | undefined>((a, b) => (b.on && (!a || f(b) > f(a)) ? b : a), undefined), was = `${this.who} ${this.shot}`, age = now - this.since;
-    const cut = (who: number, at = false) => { this.who = who; this.shot = at ? 'hoop' : TURNS[this.turn++ % TURNS.length]; this.since = now; };
+    const cut = (who: number, at = false) => { this.who = who; this.shot = at ? 'hoop' : TURNS[this.turn++ % TURNS.length]; this.since = this.coming = now; this.spot = hoop; };
     this.now = now;
     if (!here(this.who)) { cut(best(s => s.n)?.id ?? all[0]?.id ?? 0); if (!this.auto) this.shot = 'chase'; }
     if (!this.auto) { this.news = 0; return was !== `${this.who} ${this.shot}`; }
-    const coming = best(s => (Math.hypot(s.x - hoop.x, s.y - hoop.y, s.z - hoop.z) < NEAR_HOOP ? s.n : -1));
+    const next = best(s => (s.soon < SOON ? s.n : -1)), seen = this.hoop ? all.find(s => s.id === this.who) : undefined;
+    if (seen?.on && seen.soon < SOON * 1.5 && this.spot === hoop) this.coming = now;
+    // Whatever else happens, they are seen through the hoop.
+    if (this.hoop && now - this.coming < LINGER) return was !== `${this.who} ${this.shot}`;
     if (this.news && here(this.news) && age > LEAST) cut(this.news);
-    else if (!this.hoop && age > LEAST && coming && coming.n >= 5 && Math.hypot(coming.x - hoop.x, coming.z - hoop.z) < NEAR_HOOP) cut(coming.id, true);
-    else if (age > (this.hoop ? 5 : MOST)) cut(best(s => s.n + (s.id === this.who ? -6 : 0))?.id ?? this.who);
+    else if (!this.hoop && age > LEAST && next && next.n >= MANY && next.soon < SOON) cut(next.id, true);
+    else if (this.hoop || age > MOST) cut(best(s => s.n + (s.id === this.who ? -6 : 0))?.id ?? this.who);
     if (age > LEAST) this.news = 0;
     return was !== `${this.who} ${this.shot}`;
   }

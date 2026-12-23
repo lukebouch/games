@@ -8,8 +8,8 @@ import type { PerspectiveCamera } from 'three';
 import type { Context } from '../../kit/game.ts';
 
 type Place = { x: number; y: number; z: number };
-/** This frame: what is known, who is watched, and your own plane as it is on this side, if you have one up. */
-export type Seen = { snap: G.View; all: ReadonlyMap<number, Drawn>; watched: number; me: Body | null };
+/** This frame: what is known, who is watched, whether from so far that they need pointing out, and your own plane as it is on this side, if you have one up. */
+export type Seen = { snap: G.View; all: ReadonlyMap<number, Drawn>; watched: number; apart: boolean; me: Body | null };
 /** Others are named from this near, and from this much further with a line this long. */
 const NEAR = 280, SEEN = 620, RICH = 8, /** And no more than this many at once, or one fewer on a phone. */ MOST = 3;
 /** Someone out of sight and this near your line, coming for it, is pointed out. */
@@ -53,7 +53,7 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     return aimed < 0 ? undefined : middle(aimed);
   }
   /** `brought` is whether you have delivered anything. */
-  return function frame(room: Room, dt: number, now: number, { snap, all, watched, me }: Seen, brought: boolean) {
+  return function frame(room: Room, dt: number, now: number, { snap, all, watched, apart, me }: Seen, brought: boolean) {
     const { hoop } = snap, flying = all.get(watched), mine = spectating ? undefined : snap.players.find(p => p.id === myId), full = !!mine?.kinds;
     tags.begin(room, dt);
     // Nothing is pointed out over the start, or while there is a crash to look at.
@@ -67,8 +67,9 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     const seeking = on && learning && !!me && !brought && !full;
     if (on) {
       const at = L.spots()[hoop.at], to = L.spots()[hoop.next], soon = hoop.left < G.WARN;
-      tags.keep(at.x, at.y, at.z, L.HOOP + 1, L.HOOP + 1);
-      if (!seeking && away(at) > HERE) tags.put('hoop', { cls: full || spectating ? 'sun' : '', words: spectating ? 'Hoop' : `${full ? 'Deliver' : 'Hoop'} ${metres(at)}`, ring: soon ? hoop.left / G.WARN : 1, inside: soon ? String(Math.ceil(hoop.left)) : '', edge: true }, at.x, at.y + L.HOOP + 3, at.z);
+      // Whoever looks on from the hoop can see that it is one, and is told who comes through it instead.
+      if (!apart) tags.keep(at.x, at.y, at.z, L.HOOP + 1, L.HOOP + 1);
+      if (!seeking && !apart && away(at) > HERE) tags.put('hoop', { cls: full || spectating ? 'sun' : '', words: spectating ? 'Hoop' : `${full ? 'Deliver' : 'Hoop'} ${metres(at)}`, ring: soon ? hoop.left / G.WARN : 1, inside: soon ? String(Math.ceil(hoop.left)) : '', edge: true }, at.x, at.y + L.HOOP + 3, at.z);
       if (soon && !seeking) { tags.put('next', { cls: '', words: spectating ? 'Next hoop' : `Next hoop ${metres(to)}`, edge: true }, to.x, to.y + L.HOOP + 3, to.z); tags.keep(to.x, to.y, to.z, L.HOOP + 1, L.HOOP + 1); }
     }
     const to = seeking && flying ? washing(flying, snap.pegs, now) : undefined;
@@ -79,8 +80,8 @@ export function signs(into: HTMLElement, ctx: Context<G.Settings, G.Input>, cam:
     let how = Infinity;
     if (on) for (const p of snap.players) {
       const d = all.get(p.id);
-      if (!d?.on || p.id === watched) continue;
-      const far = away(d);
+      if (!d?.on || p.id === watched && !apart) continue;
+      const far = p.id === watched ? -Infinity : away(d);
       // Whoever is near, and whoever has a lot. One already named keeps it a little longer.
       if (far < (p.kinds.length >= RICH ? SEEN : NEAR) + (shown.has(p.id) ? 40 : 0)) others.push({ p, d, worth: far - p.kinds.length * 14 - (shown.has(p.id) ? 40 : 0) });
       if (hang && G.rivals(p, mine!)) { const f = hunting(d, hang); if (f < how) { how = f; hunted = p.id; huntTill = now + 500; } }

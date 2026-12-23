@@ -1,6 +1,6 @@
 // The planes.
 // The controls, the pilot and the scarf move where they are drawn. What each is doing is worked out here from how the plane flies, so it looks the same for everybody's.
-import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, Object3D, ShaderMaterial, Vector4, type Vector2, type BufferGeometry, type Material, type Scene, type Texture, type Vector3 } from 'three';
+import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, Object3D, ShaderMaterial, Vector4, type Vector2, type BufferGeometry, type Material, type PerspectiveCamera, type Scene, type Texture, type Vector3 } from 'three';
 import { disc, plane } from './craft.ts';
 import { handOver } from './colors.ts';
 import type { Drawn } from './drawn.ts';
@@ -12,8 +12,8 @@ import { MOST, TEAM_COLORS, type Plane } from './rules.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { clamp, lerp } from '../../kit/math.ts';
 
-/** Planes further off than this are drawn without what can't be seen from there. */
-const AWAY = 70;
+/** Planes further off than this are drawn without what can't be seen from there. Through a longer lens it is further. */
+const AWAY = 70, LENS = Math.tan(57 / 2 * Math.PI / 180);
 /** `stick` is the ailerons, elevator, rudder and how far the wings bend. `pilot` is how they lean, turn their head, nod and hold up an arm. `wind` is how far the scarf is into a flap, how hard, and which way it is thrown. */
 const HEAD = `attribute vec4 joint; uniform vec4 stick, pilot, wind;
 mat3 rx(float a) { float s = sin(a), c = cos(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
@@ -43,7 +43,7 @@ type Pose = { stick: Vector4; pilot: Vector4; wind: Vector4 };
 type Craft = { root: Group; body: Mesh; prop: Object3D; mat: Material; bodies: readonly [BufferGeometry, BufferGeometry]; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number; score: number; n: number; joy: number; /** From the camera, squared. */ off: number };
 export class Hangar {
   private crafts = new Map<number, Craft>(); private bodies = new Map<number, readonly [near: BufferGeometry, far: BufferGeometry]>(); private paints = new Map<number, Texture>();
-  private scene: Scene; private stamp = 0; private props: InstancedMesh; private cam: Vector3 | null = null; private near: Craft[] = [];
+  private scene: Scene; private stamp = 0; private props: InstancedMesh; private cam: Vector3 | null = null; private away = AWAY; private near: Craft[] = [];
   private trash: { dispose(): void }[] = [];
   constructor(scene: Scene, time: { value: number }) {
     this.scene = scene;
@@ -59,7 +59,7 @@ void main() {
     const g = disc(), props = this.props = new InstancedMesh(g, blades, MOST);
     props.count = 0; props.frustumCulled = false; props.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(props); this.trash.push(g, blades, props);
   }
-  begin(cam: Vector3) { this.cam = cam; this.stamp++; for (const c of this.crafts.values()) c.root.visible = false; this.props.count = 0; }
+  begin(cam: PerspectiveCamera) { this.cam = cam.position; this.away = AWAY * LENS / Math.tan(cam.fov / 2 * Math.PI / 180); this.stamp++; for (const c of this.crafts.values()) c.root.visible = false; this.props.count = 0; }
   private make(id: number, color: number, team: number, key: number): Craft {
     const own = team < 0 ? undefined : TEAM_COLORS[team];
     let g = this.bodies.get(key), map = this.paints.get(key);
@@ -83,7 +83,7 @@ void main() {
   /** The air and the engine shake it a little, and only what is drawn: the camera and the pins know nothing of it. */
   private place(c: Craft, d: Drawn, lean: number, fast: boolean) {
     const k = still() ? 0 : fast ? 1 : 0.45, t = c.t;
-    c.body.geometry = c.bodies[this.cam && Math.hypot(d.x - this.cam.x, d.y - this.cam.y, d.z - this.cam.z) > AWAY ? 1 : 0];
+    c.body.geometry = c.bodies[this.cam && Math.hypot(d.x - this.cam.x, d.y - this.cam.y, d.z - this.cam.z) > this.away ? 1 : 0];
     c.root.position.set(d.x, d.y, d.z); c.root.rotation.set(d.pitch, d.yaw, lean);
     c.body.position.set(Math.sin(t * 63) * 0.008 * k, Math.sin(t * 2.3) * 0.045 * k + Math.sin(t * 5.9 + 1) * 0.02 * k + Math.sin(t * 77) * 0.01 * k, 0);
     c.body.rotation.set(Math.sin(t * 3.1) * 0.005 * k, 0, (Math.sin(t * 1.7) * 0.6 + Math.sin(t * 4.3 + 2) * 0.4) * 0.016 * k);

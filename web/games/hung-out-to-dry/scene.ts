@@ -60,7 +60,7 @@ export class World {
     this.sunlight();
   }
   /** Before a frame's planes and washing are put in. */
-  begin() { this.planes.begin(this.cam.position); this.washing.begin(this.cam.position); this.strokes.begin(); }
+  begin() { this.planes.begin(this.cam); this.washing.begin(this.cam.position); this.strokes.begin(); }
 
   render(dt: number, width: number, height: number) {
     if (this.display.lost || !width || !height || !this.island) return;

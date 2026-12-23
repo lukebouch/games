@@ -1,4 +1,4 @@
-// Where it is all seen from: behind a plane, and for whoever is only looking on, from in front of it, from the ground and from beside the hoop. Around a match it shows you your plane, your pilot under a sheet, and whoever won.
+// Where it is all seen from: behind a plane, and for whoever is only looking on, from in front of it, from the ground and from beyond the hoop. Around a match it shows you your plane, your pilot under a sheet, and whoever won.
 import type { PerspectiveCamera } from 'three';
 import * as L from './land.ts';
 import * as P from './physics.ts';
@@ -35,8 +35,10 @@ class Rim {
     if (!soon && this.push < 0.05) { this.way = null; this.push = 0; }
   }
 }
-/** Whether there is nothing but air between two places. */
-function open(a: At, b: At) { for (let i = 1; i < 10; i++) { const f = i / 10, x = lerp(a.x, b.x, f), y = lerp(a.y, b.y, f), z = lerp(a.z, b.z, f); if (y < L.surface(x, z) + 1.5 || L.blocked(x, y, z, 1)) return false; } return true; }
+/** Over the trees, where there are any: how high to stand over ground that is so high. */
+const tops = (h: number) => h + (h > 1.5 ? 11.5 : 4);
+/** Whether there is nothing but air between two places, and so much of it over the ground on the way. */
+function open(a: At, b: At, over = 1.5) { for (let i = 1; i < 10; i++) { const f = i / 10, x = lerp(a.x, b.x, f), y = lerp(a.y, b.y, f), z = lerp(a.z, b.z, f); if (y < L.surface(x, z) + over * Math.min(1, i / 3) || L.blocked(x, y, z, 1)) return false; } return true; }
 /** What there is to look at this frame. `d` is who is watched, if they are up, `fast` whether they are boosting, and `shot` how someone looking on sees them. `fallen` is where your pilot is, `left` how long until the match starts, and `lap` how many are abreast in the lap of honor. */
 export type Sight = { who: number; d: Drawn | undefined; fast: boolean; hoop: L.Spot; shot: Shot; others: ReadonlyMap<number, Drawn>; fallen: At | null; left: number; lap: number };
 export class Eye {
@@ -61,7 +63,7 @@ export class Eye {
     if (!fallen) this.down = 0;
     if (lap) { if (d?.on) this.abreast(dt, d, lap); }
     else if (fallen) this.after(dt, fallen);
-    else if (shot === 'hoop') this.beside(dt, hoop, d);
+    else if (shot === 'hoop') this.beyond(dt, hoop, d);
     else if (d?.on && (shot === 'ground' && this.below(dt, d, who) || shot === 'front' && this.ahead(dt, d, who))) this.lost = false;
     else if (d?.on) {
       this.lost = shot !== 'chase';
@@ -129,7 +131,7 @@ export class Eye {
     const c = this.at, fresh = c.seen !== who + 0.3;
     if (fresh) c.lean = d.yaw;
     c.lean += angle(d.yaw - c.lean) * (1 - Math.exp(-dt * 2.2));
-    const a = c.lean + 2.62, r = 19, x = d.x + Math.sin(a) * r, z = d.z + Math.cos(a) * r, y = Math.max(d.y + 2.6, L.highest(x, z, -Math.sin(d.yaw), -Math.cos(d.yaw), 36, 6) + 5);
+    const a = c.lean + 2.62, r = 19, x = d.x + Math.sin(a) * r, z = d.z + Math.cos(a) * r, y = Math.max(d.y + 2.6, tops(L.highest(x, z, -Math.sin(d.yaw), -Math.cos(d.yaw), 36, 6)));
     if (L.blocked(x, y, z, 4) || y > d.y + 14 || !open({ x, y, z }, d)) { c.lean = 0; return false; }
     c.seen = who + 0.3; c.x = x; c.z = z; c.y = fresh ? y : lerp(c.y, y, 1 - Math.exp(-dt * 5)); c.fov = 52;
     this.aim(dt, { x: d.x + Math.sin(d.yaw) * 5, y: d.y - 0.5, z: d.z + Math.cos(d.yaw) * 5 }, fresh, 9);
@@ -142,14 +144,15 @@ export class Eye {
       const t = 1.9, x0 = d.x - Math.sin(d.yaw) * d.v * t, z0 = d.z - Math.cos(d.yaw) * d.v * t;
       this.stand = null;
       for (const k of [d.w > 0 ? 1 : -1, d.w > 0 ? -1 : 1]) {
-        const x = x0 + Math.cos(d.yaw) * 17 * k, z = z0 - Math.sin(d.yaw) * 17 * k, y = Math.max(L.surface(x, z) + 3.5, d.y - 14);
-        if (!L.blocked(x, y, z, 6) && y < d.y + 8 && L.strung().every(s => [s.a, s.b].every(e => Math.hypot(e[0] - x, e[2] - z) > 9)) && open({ x, y, z }, d)) { this.stand = { x, y, z, who }; break; }
+        const x = x0 + Math.cos(d.yaw) * 17 * k, z = z0 - Math.sin(d.yaw) * 17 * k, y = Math.max(tops(L.surface(x, z)), d.y - 14);
+        if (!L.blocked(x, y, z, 6) && y < d.y + 8 && L.strung().every(s => [s.a, s.b].every(e => Math.hypot(e[0] - x, e[2] - z) > 9)) && open({ x, y, z }, d, 9)) { this.stand = { x, y, z, who }; break; }
       }
       if (!this.stand) return false;
     }
     const s = this.stand!, far = Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z);
-    if (far > 190 || !fresh && !open(s, d)) { this.stand = null; return false; }
-    c.seen = 0; c.x = s.x; c.y = s.y; c.z = s.z; c.fov = clamp(64 - far * 0.2, 34, 58);
+    if (far > 170 || !fresh && !open(s, d, 4)) { this.stand = null; return false; }
+    // Through a longer lens the further off they are, so that they are never a speck.
+    c.seen = 0; c.x = s.x; c.y = s.y; c.z = s.z; c.fov = clamp(FOV * (26 / far) ** 0.62, 18, FOV);
     this.aim(dt, { x: d.x, y: d.y, z: d.z }, fresh, 14);
     return true;
   }
@@ -183,12 +186,17 @@ export class Eye {
     this.put(pitch - Math.atan((tall ? 0.44 : 0.1) * half), yaw - Math.atan((tall ? 0 : 0.53) * half * look.aspect), 0);
     c.yaw = look.rotation.y; c.pitch = look.rotation.x;
   }
-  private beside(dt: number, hoop: L.Spot, d: Drawn | undefined) {
-    // From a little above, across the way they come.
-    const c = this.at, a = hoop.yaw + 0.9;
-    c.seen = 0; c.x = hoop.x + Math.sin(a) * 52; c.z = hoop.z + Math.cos(a) * 52; c.y = Math.max(hoop.y + 9, L.highest(c.x, c.z, -Math.sin(a), -Math.cos(a), 30, 6) + 6); c.fov = 54;
-    const to = d?.on ? { x: lerp(hoop.x, d.x, 0.35), y: lerp(hoop.y, d.y, 0.35), z: lerp(hoop.z, d.z, 0.35) } : hoop;
-    this.aim(dt, to, this.stand?.who !== -0.5, 4); this.stand = { x: 0, y: 0, z: 0, who: -0.5 };
+  /** From beyond the hoop, a little above it and to one side, so that it is seen open and they come through it towards you. */
+  private beyond(dt: number, hoop: L.Spot, d: Drawn | undefined) {
+    const c = this.at, fresh = !this.stand;
+    if (!this.stand) {
+      const a = hoop.yaw + (d && Math.sin(hoop.yaw) * (hoop.x - d.x) + Math.cos(hoop.yaw) * (hoop.z - d.z) < 0 ? Math.PI : 0), r = 62 / Math.sqrt(Math.min(1, this.cam.aspect));
+      const at = (turn: number) => { const s = Math.sin(a + turn), q = Math.cos(a + turn), x = hoop.x + s * r, z = hoop.z + q * r; return { x, z, y: Math.max(hoop.y + 8, tops(L.highest(x, z, -s, -q, 30, 6))), who: 0 }; };
+      const stands = [0.45, -0.45, 0.75, -0.75, 0.1, 1.1, -1.1].map(at), sees = stands.filter(p => !L.blocked(p.x, p.y, p.z, 4) && open(p, hoop));
+      this.stand = sees.find(p => !d || open(p, d)) ?? sees[0] ?? stands[2];
+    }
+    const s = this.stand; c.seen = 0; c.x = s.x; c.y = s.y; c.z = s.z; c.fov = 44;
+    this.aim(dt, d?.on ? { x: lerp(hoop.x, d.x, 0.3), y: lerp(hoop.y, d.y, 0.3), z: lerp(hoop.z, d.z, 0.3) } : hoop, fresh, 4);
   }
   private tremble(dt: number) {
     if (this.shake <= 0) return;

@@ -63,8 +63,8 @@ function bits() {
   all.push(pin());
   part(p => { p.add(leaf(0.26, 1.5, 0.3, 7), '#ffffff'); p.box(0.04, 0.05, 0.6, '#d8c8b0', { z: 0.85, y: 0.32, rx: 0.4 }); });
   part(p => p.add(leaf(0.3, 0.9, 0.12), '#ffffff'));
-  part(p => p.tube([V(-0.9, 0, 0), V(-0.45, 0.3, 0.1), V(0, 0, 0.25), V(0.4, -0.25, 0), V(0.9, 0.1, -0.2)], 0.045, '#ffffff', 12, 3));
-  part(p => p.ball(0.17, '#ffffff', { sy: 2.6 }, 1));
+  part(p => p.tube([V(-0.9, 0, 0), V(-0.45, 0.3, 0.1), V(0, 0, 0.25), V(0.4, -0.25, 0), V(0.9, 0.1, -0.2)], 0.045, '#ffffff', 8, 3));
+  part(p => p.ball(0.17, '#ffffff', { sy: 2.6 }, 0));
   part(p => p.box(0.24, 0.1, 1.2, '#ffffff'));
   return several(all);
 }
@@ -86,7 +86,7 @@ void main() {
   gl_FragColor = vec4(c, k);
 }`;
 
-const PUFFS = 150, BUBBLES = 190, BITS = 150;
+const PUFFS = 110, BUBBLES = 190, BITS = 150;
 /** Nothing is ever drawn across the view: it is gone by the first of these from the camera, and whole from the second. */
 const LENS = [7, 15] as const;
 export class Puffs {

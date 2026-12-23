@@ -21,12 +21,12 @@ function basket() {
   // Withies in and out of the stakes, each row the other way from the last, between two twisted edges.
   for (let i = 0; i < ROWS; i++) {
     const t = (i + 0.5) / ROWS * 2 - 1, wave = (a: number) => 0.2 * Math.cos(a * STAKES / 2 + i * Math.PI);
-    p.add(new TubeGeometry(new Round(a => t * FLARE + wave(a) * WIDE / TILT, a => t * WIDE - wave(a) * FLARE / TILT), 224, 0.22, 4, true), i === 2 ? '#e2533f' : i % 2 ? '#c98a3e' : '#ecc27c');
+    p.add(new TubeGeometry(new Round(a => t * FLARE + wave(a) * WIDE / TILT, a => t * WIDE - wave(a) * FLARE / TILT), 168, 0.23, 3, true), i === 2 ? '#e2533f' : i % 2 ? '#c98a3e' : '#ecc27c');
   }
   for (let i = 0; i < STAKES; i++) { const a = i / STAKES * TAU, c = Math.cos(a), s = Math.sin(a), r = R - FLARE, q = R + FLARE; p.pole(new Vector3(c * r, s * r, -WIDE), new Vector3(c * q, s * q, WIDE), 0.13, '#8f5a26', 4); }
-  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) p.add(new TubeGeometry(new Round(a => s * FLARE + 0.27 * Math.cos(a * 34 + k * Math.PI), a => s * WIDE + 0.27 * Math.sin(a * 34 + k * Math.PI)), 238, 0.3, 4, true), k ? '#f0c680' : '#c98a3e');
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) p.add(new TubeGeometry(new Round(a => s * FLARE + 0.27 * Math.cos(a * 34 + k * Math.PI), a => s * WIDE + 0.27 * Math.sin(a * 34 + k * Math.PI)), 204, 0.3, 4, true), k ? '#f0c680' : '#c98a3e');
   // A handle on either side.
-  for (const s of [-1, 1]) { p.add(new TorusGeometry(3, 0.42, 6, 18, Math.PI), '#c98a3e', { x: s * (R + 0.5), rz: -s * Math.PI / 2 }); for (let i = 1; i < 9; i++) { const a = i / 9 * Math.PI; p.add(new TorusGeometry(0.46, 0.13, 4, 8), i % 2 ? '#e8b868' : '#e2533f', { x: s * (R + 0.5 + Math.sin(a) * 3), y: Math.cos(a) * 3, rz: s * (Math.PI / 2 - a), rx: 0, ry: Math.PI / 2 }); } }
+  for (const s of [-1, 1]) { p.add(new TorusGeometry(3, 0.42, 5, 14, Math.PI), '#c98a3e', { x: s * (R + 0.5), rz: -s * Math.PI / 2 }); for (let i = 1; i < 9; i++) { const a = i / 9 * Math.PI; p.add(new TorusGeometry(0.46, 0.13, 4, 8), i % 2 ? '#e8b868' : '#e2533f', { x: s * (R + 0.5 + Math.sin(a) * 3), y: Math.cos(a) * 3, rz: s * (Math.PI / 2 - a), rx: 0, ry: Math.PI / 2 }); } }
   return p.build();
 }
 /** Dashes of line, held by pegs. */

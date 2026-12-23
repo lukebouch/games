@@ -141,7 +141,7 @@ export class Moments {
       step.copyWithin(7, 0, (TIPS - 1) * 7); w.n = Math.min(TIPS, w.n + 1); w.k++; w.x = d.x; w.y = d.y; w.z = d.z;
       const l = 4.45, up = 0.95;
       step[0] = d.x - cy * l * ca - cy * up * sa; step[1] = d.y - sa * l + up * ca; step[2] = d.z + sy * l * ca + sy * up * sa;
-      step[3] = d.x + cy * l * ca - cy * up * sa; step[4] = d.y + sa * l + up * ca; step[5] = d.z - sy * l * ca + sy * up * sa; step[6] = show;
+      step[3] = d.x + cy * l * ca - cy * up * sa; step[4] = d.y + sa * l + up * ca; step[5] = d.z - sy * l * ca + sy * up * sa; step[6] = w.n > 1 ? lerp(step[13], show, 0.3) : 0;
       this.skim(w, d, puffs);
     }
     w.long = Math.max(rolling ? TIPS : near ? 18 : 32, w.long - dt * 40);
@@ -149,7 +149,7 @@ export class Moments {
     for (const o of [0, 3]) {
       // Torn off here and there, as a dry brush leaves it, and drawn as one curve however few places it was seen in.
       for (let i = 0; i < long; i++) {
-        const j = i * 7, u = i / Math.max(1, long - 1), torn = (w.k - i + o * 4) % 15 < 2 && T[j + 6] < 1.1 ? 0 : 1, k = T[j + 6] * torn * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)) ** 0.7;
+        const j = i * 7, u = i / Math.max(1, long - 1), torn = (w.k - i + o * 4) % 15 < 2 && T[j + 6] < 1.02 ? 0 : 1, k = T[j + 6] * torn * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)) ** 0.7;
         if (k <= 0.01) { strokes.draw('air', CREAM, 0.9); continue; }
         const wide = (0.07 + 0.075 * Math.abs(Math.sin((w.k - i) * 0.33 + o))) * k, a = Math.max(0, i - 1) * 7 + o, b = j + o, c = Math.min(long - 1, i + 1) * 7 + o, d = Math.min(long - 1, i + 2) * 7 + o;
         const bent = Math.abs(T[a] - 2 * T[b] + T[c]) + Math.abs(T[a + 1] - 2 * T[b + 1] + T[c + 1]) + Math.abs(T[a + 2] - 2 * T[b + 2] + T[c + 2]) > 0.08;

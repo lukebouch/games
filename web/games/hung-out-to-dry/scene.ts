@@ -1,5 +1,5 @@
 // The island and everything over it, drawn with three.js. Only flight.ts may import this, or everyone would download three.js.
-import { DirectionalLight, DoubleSide, Fog, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, type Object3D, type WebGLRenderer } from 'three';
+import { DirectionalLight, DoubleSide, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera, Scene, type Object3D, type WebGLRenderer } from 'three';
 import * as C from './look.ts';
 import { FAR, NEAR, Painting, grain, painted, weather } from './paint.ts';
 import { V } from './craft.ts';
@@ -58,7 +58,7 @@ export class World {
     this.sunlight();
   }
   /** Before a frame's planes and washing are put in. */
-  begin() { this.planes.begin(); this.washing.begin(this.cam.position); }
+  begin() { this.planes.begin(this.cam.position); this.washing.begin(this.cam.position); }
 
   render(dt: number, width: number, height: number) {
     if (this.display.lost || !width || !height || !this.island) return;
@@ -83,14 +83,13 @@ export class World {
   /** Draws one of everything behind the first real frame, as a browser only gets a material ready when it is first drawn, which can take long enough to see. */
   private rehearse() {
     this.first = false;
-    const all: Object3D[] = [...this.hoops.groups, ...this.island!.woods.flatMap(w => [w.near, w.far])], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted], n = counts.map(m => m.count);
-    const s = new Mesh(this.planes.shield.geometry, this.planes.shield.material); s.frustumCulled = false; this.scene.add(s);
+    const all: Object3D[] = [...this.hoops.groups, ...this.island!.woods.flatMap(w => [w.near, w.far])], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.planes.counted, ...this.washing.counted, ...this.puffs.counted], n = counts.map(m => m.count);
     for (const o of all) { o.visible = true; o.frustumCulled = false; }
     for (const m of counts) m.count = 1;
     const shadow = this.sun.shadow.needsUpdate, map = this.gl.shadowMap.needsUpdate;
     this.art.render(() => this.gl.render(this.scene, this.cam));
     this.sun.shadow.needsUpdate = shadow; this.gl.shadowMap.needsUpdate = map;
-    this.scene.remove(s); all.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); counts.forEach((m, i) => { m.count = n[i]; });
+    all.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); counts.forEach((m, i) => { m.count = n[i]; });
   }
   stats() { const { calls, triangles } = this.gl.info.render, { geometries, textures } = this.gl.info.memory; return { calls, triangles, geometries, textures, ratio: this.pace.ratio, brushed: this.art.brushed, width: this.canvas.width, height: this.canvas.height }; }
   dispose() {

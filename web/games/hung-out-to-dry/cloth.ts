@@ -1,6 +1,6 @@
 // What laundry looks like, for both the game and its pictures. It must load without three.js.
 // Everything hangs from y 0 and is measured down from there, with 0 across its middle. They are 0.8 to 1.8 tall.
-import { CLOTH as C } from './look.ts';
+import { CLOTH as C, INK } from './look.ts';
 import { clamp } from '../../kit/math.ts';
 
 type Pt = readonly [x: number, y: number];
@@ -8,7 +8,7 @@ type Pt = readonly [x: number, y: number];
 export type Sheet = { left: Pt[]; right: Pt[]; cols: number };
 /** Something sewn or knitted on: a line or a filled shape. `trim` is in the other color, `seam` is a shade darker, and `hole` is cut out. */
 export type Mark = { how: 'trim' | 'seam' | 'hole'; pts: Pt[]; wide?: number };
-export const PLAIN = 0, ACROSS = 1, DOWN = 2, DOTS = 3, GINGHAM = 4, HEARTS = 5, KNIT = 6, STARS = 7, FLOWERS = 8, WIDE = 9;
+export const PLAIN = 0, ACROSS = 1, DOWN = 2, DOTS = 3, GINGHAM = 4, HEARTS = 5, KNIT = 6, STARS = 7, FLOWERS = 8, WIDE = 9, GHOST = 10;
 /** How a piece is dyed: its pattern, its color, and the color of the pattern and trim. */
 export type Way = readonly [print: number, base: string, other: string];
 /** `pins` is how far each side of the middle its clothespins are. No two kinds have the same first way, so a line of different things is of many colors. */
@@ -22,6 +22,8 @@ const pair = (left: Pt[], right: Pt[], cols: number): Sheet[] => [{ left, right,
 const line = (how: Mark['how'], wide: number, ...pts: Pt[]): Mark => ({ how, wide, pts });
 const fill = (how: Mark['how'], ...pts: Pt[]): Mark => ({ how, pts });
 const box = (how: Mark['how'], x0: number, y0: number, x1: number, y1: number) => fill(how, [x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+/** What shows of a collar, from one shoulder under the chin to the other. */
+const collar = (rx: number, ry: number, wide: number): Mark => ({ how: 'trim', wide, pts: Array.from({ length: 11 }, (_, i): Pt => [Math.cos(i / 10 * Math.PI) * rx, Math.max(0, -0.03 + Math.sin(i / 10 * Math.PI) * ry)]) });
 const round = (how: Mark['how'], x: number, y: number, rx: number, ry = rx, wide?: number): Mark => ({ how, wide, pts: Array.from({ length: 19 }, (_, i): Pt => [x + Math.cos(i / 18 * 6.2832) * rx, y + Math.sin(i / 18 * 6.2832) * ry]) });
 const both = (...m: Mark[]): Mark[] => m.flatMap(a => [a, { ...a, pts: flip(a.pts) }]);
 const buttons = (x: number, from: number, to: number, n: number) => Array.from({ length: n }, (_, i) => round('trim', x, from + (to - from) * i / (n - 1), 0.03));
@@ -40,12 +42,12 @@ export const LAUNDRY: Garment[] = [
   { // a pair of socks, toes the same way
     pins: 0.42, ways: [[ACROSS, C.lilac, C.yellow], [ACROSS, C.white, C.red], [ACROSS, C.mint, C.navy], [PLAIN, C.brown, C.cream]],
     sheets: [-0.42, 0.42].map((x): Sheet => ({ cols: 4, left: [[x - 0.15, 0], [x - 0.13, 0.7], [x - 0.15, 0.88], [x - 0.06, 1.06], [x + 0.1, 1.12]], right: [[x + 0.15, 0], [x + 0.14, 0.66], [x + 0.38, 0.8], [x + 0.46, 0.94], [x + 0.38, 1.12]] })),
-    marks: [-0.42, 0.42].flatMap(x => [box('trim', x - 0.16, 0, x + 0.16, 0.13), fill('trim', [x - 0.17, 0.74], [x - 0.02, 0.86], [x - 0.02, 1.1], [x - 0.17, 1.1]), fill('trim', [x + 0.28, 0.7], [x + 0.5, 0.7], [x + 0.5, 1.14], [x + 0.26, 1.14]), ...[-0.08, 0, 0.08].map(d => line('seam', 0.016, [x + d, 0], [x + d, 0.13]))]),
+    marks: [-0.42, 0.42].flatMap(x => [box('trim', x - 0.15, 0, x + 0.15, 0.13), fill('trim', [x - 0.13, 0.7], [x, 0.84], [x - 0.03, 1.08], [x - 0.06, 1.06], [x - 0.15, 0.88]), fill('trim', [x + 0.26, 0.73], [x + 0.38, 0.8], [x + 0.46, 0.94], [x + 0.38, 1.12], [x + 0.24, 1.12], [x + 0.3, 0.92]), ...[-0.08, 0, 0.08].map(d => line('seam', 0.016, [x + d, 0], [x + d, 0.13]))]),
   },
   { // a towel, with a fringe
     pins: 0.5, ways: [[WIDE, C.white, C.teal], [WIDE, C.pink, C.white], [PLAIN, C.yellow, C.red], [WIDE, C.navy, C.cream]],
     sheets: [even([[-0.62, 0], [-0.62, 1.5]], 8)],
-    marks: [box('trim', -0.63, 1.24, 0.63, 1.29), box('trim', -0.63, 1.33, 0.63, 1.36), ...Array.from({ length: 13 }, (_, i) => fill('hole', [-0.62 + i * 0.1, 1.52], [-0.57 + i * 0.1, 1.42], [-0.52 + i * 0.1, 1.52])), line('seam', 0.02, [-0.63, 1.4], [0.63, 1.4])],
+    marks: [box('trim', -0.62, 1.24, 0.62, 1.29), box('trim', -0.62, 1.33, 0.62, 1.36), ...Array.from({ length: 13 }, (_, i) => fill('hole', [-0.62 + i * 0.1, 1.52], [-0.57 + i * 0.1, 1.42], [-0.52 + i * 0.1, 1.52])), line('seam', 0.02, [-0.63, 1.4], [0.63, 1.4])],
   },
   { // a summer dress
     pins: 0.24, ways: [[DOTS, C.yellow, C.white], [FLOWERS, C.pink, C.red], [DOTS, C.navy, C.white], [GINGHAM, C.white, C.teal]],
@@ -55,27 +57,27 @@ export const LAUNDRY: Garment[] = [
   { // long johns, all in one, with a flap behind
     pins: 0.32, ways: [[PLAIN, C.red, C.cream], [PLAIN, C.cream, C.red], [ACROSS, C.white, C.blue]],
     sheets: [...pair([[-0.4, 0], [-0.44, 0.06], [-0.38, 0.5], [-0.42, 0.9], [-0.4, 1.74]], [[0, 0], [0, 1], [-0.07, 1.1], [-0.17, 1.74]], 4), ...pair([[-0.4, 0], [-0.56, 0.12], [-0.72, 0.5], [-0.86, 0.9]], [[-0.36, 0], [-0.42, 0.3], [-0.52, 0.52], [-0.66, 0.9]], 3)],
-    marks: [round('hole', 0, -0.03, 0.16, 0.12), round('trim', 0, -0.03, 0.19, 0.15, 0.05), ...buttons(0, 0.2, 0.56, 4), line('seam', 0.02, [-0.05, 0.12], [-0.05, 0.66]), line('seam', 0.035, [-0.27, 0.68], [0.27, 0.68], [0.25, 1.0], [-0.25, 1.0], [-0.27, 0.68]), ...both(round('trim', 0.21, 0.74, 0.035), line('trim', 0.1, [0.67, 0.87], [0.88, 0.87]), line('trim', 0.12, [0.16, 1.69], [0.42, 1.69]), line('seam', 0.02, [0.36, 0], [0.42, 0.34]))],
+    marks: [round('hole', 0, -0.03, 0.16, 0.12), collar(0.19, 0.15, 0.05), ...buttons(0, 0.2, 0.56, 4), line('seam', 0.02, [-0.05, 0.12], [-0.05, 0.66]), line('seam', 0.035, [-0.27, 0.68], [0.27, 0.68], [0.25, 1.0], [-0.25, 1.0], [-0.27, 0.68]), ...both(round('trim', 0.21, 0.74, 0.035), line('trim', 0.1, [0.67, 0.87], [0.88, 0.87]), line('trim', 0.12, [0.16, 1.69], [0.42, 1.69]), line('seam', 0.02, [0.36, 0], [0.42, 0.34]))],
   },
-  { // a bed sheet
-    pins: 0.72, ways: [[FLOWERS, C.white, C.pink], [GINGHAM, C.white, C.blue], [PLAIN, C.white, C.white], [WIDE, C.cream, C.yellow]],
+  { // a bed sheet, one of which has been a ghost
+    pins: 0.72, ways: [[FLOWERS, C.white, C.pink], [GINGHAM, C.white, C.blue], [GHOST, C.white, INK], [WIDE, C.cream, C.yellow]],
     sheets: [even([[-0.86, 0], [-0.87, 1.42]], 11)],
     marks: [line('seam', 0.02, [-0.87, 0.14], [0.87, 0.14]), line('seam', 0.02, [-0.87, 0.18], [0.87, 0.18]), line('seam', 0.025, [-0.83, 0], [-0.83, 1.38], [0.83, 1.38], [0.83, 0]), line('seam', 0.012, [-0.29, 0.18], [-0.29, 1.38]), line('seam', 0.012, [0.29, 0.18], [0.29, 1.38])],
   },
   { // boxer shorts
     pins: 0.36, ways: [[HEARTS, C.white, C.red], [HEARTS, C.red, C.white], [ACROSS, C.blue, C.white], [HEARTS, C.lilac, C.cream]],
     sheets: pair([[-0.47, 0], [-0.48, 0.13], [-0.56, 0.5], [-0.64, 0.86]], [[0, 0], [0, 0.44], [-0.05, 0.52], [-0.07, 0.86]], 5),
-    marks: [box('trim', -0.5, 0, 0.5, 0.12), ...Array.from({ length: 12 }, (_, i) => line('seam', 0.014, [-0.44 + i * 0.08, 0.01], [-0.44 + i * 0.08, 0.12])), line('seam', 0.022, [0, 0.13], [0, 0.46]), line('seam', 0.02, [0.09, 0.13], [0.09, 0.36], [0, 0.42]), ...both(line('seam', 0.022, [0.64, 0.79], [0.07, 0.79]))],
+    marks: [box('trim', -0.48, 0, 0.48, 0.12), ...Array.from({ length: 12 }, (_, i) => line('seam', 0.014, [-0.44 + i * 0.08, 0.01], [-0.44 + i * 0.08, 0.12])), line('seam', 0.022, [0, 0.13], [0, 0.46]), line('seam', 0.02, [0.09, 0.13], [0.09, 0.36], [0, 0.42]), ...both(line('seam', 0.022, [0.64, 0.79], [0.07, 0.79]))],
   },
   { // a baby's romper, with feet
     pins: 0.26, ways: [[STARS, C.mint, C.white], [ACROSS, C.white, C.pink], [DOTS, C.lilac, C.white]],
     sheets: [...pair([[-0.33, 0], [-0.36, 0.05], [-0.35, 0.34], [-0.42, 0.62], [-0.37, 0.96], [-0.46, 1.08], [-0.42, 1.16]], [[0, 0], [0, 0.66], [-0.07, 0.74], [-0.14, 0.96], [-0.13, 1.08], [-0.16, 1.16]], 4), ...pair([[-0.33, 0], [-0.42, 0.05], [-0.68, 0.36], [-0.58, 0.5]], [[-0.3, 0], [-0.34, 0.15], [-0.36, 0.3], [-0.58, 0.5]], 3)],
-    marks: [round('hole', 0, -0.02, 0.13, 0.09), round('trim', 0, -0.02, 0.16, 0.12, 0.045), ...buttons(0.06, 0.18, 0.6, 4), line('seam', 0.018, [0, 0.1], [0, 0.66]), ...both(line('trim', 0.07, [0.67, 0.38], [0.59, 0.48]), box('trim', 0.1, 1, 0.5, 1.2), line('seam', 0.018, [0.33, 0.03], [0.36, 0.3]))],
+    marks: [round('hole', 0, -0.02, 0.13, 0.09), collar(0.16, 0.12, 0.045), ...buttons(0.06, 0.18, 0.6, 4), line('seam', 0.018, [0, 0.1], [0, 0.66]), ...both(line('trim', 0.07, [0.67, 0.38], [0.59, 0.48]), fill('trim', [0.14, 1], [0.39, 1], [0.46, 1.08], [0.42, 1.16], [0.16, 1.16], [0.13, 1.08]), line('seam', 0.018, [0.33, 0.03], [0.36, 0.3]))],
   },
   { // a jumper somebody's aunt knitted
     pins: 0.38, ways: [[KNIT, C.navy, C.cream], [KNIT, C.cream, C.red], [KNIT, C.red, C.white], [KNIT, C.moss, C.cream]],
     sheets: [even([[-0.44, 0], [-0.52, 0.06], [-0.47, 0.4], [-0.5, 1.1]], 8), ...pair([[-0.46, 0], [-0.62, 0.12], [-0.8, 0.5], [-0.92, 1]], [[-0.42, 0], [-0.47, 0.3], [-0.58, 0.56], [-0.7, 1]], 4)],
-    marks: [round('hole', 0, -0.03, 0.16, 0.12), round('trim', 0, -0.03, 0.2, 0.16, 0.08), box('trim', -0.54, 1.0, 0.54, 1.12), ...Array.from({ length: 15 }, (_, i) => line('seam', 0.018, [-0.49 + i * 0.07, 1.0], [-0.49 + i * 0.07, 1.12])), ...both(line('trim', 0.12, [0.67, 0.95], [0.95, 0.95]), line('seam', 0.02, [0.46, 0.02], [0.47, 0.36]))],
+    marks: [round('hole', 0, -0.03, 0.16, 0.12), collar(0.2, 0.16, 0.08), box('trim', -0.5, 1.0, 0.5, 1.1), ...Array.from({ length: 15 }, (_, i) => line('seam', 0.018, [-0.49 + i * 0.07, 1.0], [-0.49 + i * 0.07, 1.1])), ...both(line('trim', 0.12, [0.67, 0.95], [0.95, 0.95]), line('seam', 0.02, [0.46, 0.02], [0.47, 0.36]))],
   },
 ];
 /** The most any of them reaches to a side, and down. */

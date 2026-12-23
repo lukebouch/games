@@ -1,16 +1,18 @@
 // The planes, and the bubble round each that can't be cut yet.
 // The controls, the pilot and the scarf move where they are drawn. What each is doing is worked out here from how the plane flies, so it looks the same for everybody's.
-import { DoubleSide, Group, Mesh, ShaderMaterial, SphereGeometry, Vector4, type BufferGeometry, type Material, type Scene, type Texture } from 'three';
+import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Object3D, ShaderMaterial, SphereGeometry, Vector4, type BufferGeometry, type Material, type Scene, type Texture, type Vector3 } from 'three';
 import { disc, plane } from './craft.ts';
 import type { Drawn } from './drawn.ts';
 import { livery } from './livery.ts';
 import { paintOf } from './look.ts';
 import { painted, weather } from './paint.ts';
 import * as P from './physics.ts';
-import { TEAM_COLORS } from './rules.ts';
+import { MOST, TEAM_COLORS } from './rules.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { clamp, lerp } from '../../kit/math.ts';
 
+/** Planes further off than this are drawn without what can't be seen from there. */
+const AWAY = 70;
 /** `stick` is the ailerons, elevator, rudder and how far the wings bend. `pilot` is how they lean, turn their head and nod. `wind` is how far the scarf is into a flap, how hard, and which way it is thrown. */
 const HEAD = `attribute vec4 joint; uniform vec4 stick, pilot, wind;
 mat3 rx(float a) { float s = sin(a), c = cos(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
@@ -36,18 +38,15 @@ else if (part == 6) transformed = HIP + sat * (about - HIP) + turned * (transfor
 else if (part > 0) transformed = about + turned * (transformed - about);
 transformed.y += stick.w * transformed.x * transformed.x * .0494;`;
 type Pose = { stick: Vector4; pilot: Vector4; wind: Vector4 };
-type Craft = { root: Group; body: Mesh; prop: Mesh; mat: Material; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number };
+type Craft = { root: Group; body: Mesh; prop: Object3D; mat: Material; bodies: readonly [BufferGeometry, BufferGeometry]; color: number; pose: Pose; x: number; y: number; z: number; yaw: number; stamp: number; w: number; pitch: number; dw: number; dp: number; glance: number; look: number; side: number; t: number };
 export class Hangar {
-  private crafts = new Map<number, Craft>(); private bodies = new Map<number, BufferGeometry>(); private paints = new Map<number, Texture>();
-  private discGeo = disc(); private propMat: ShaderMaterial; private scene: Scene; private stamp = 0;
-  /** Only ever a pattern for the ones that are shown. */
-  readonly shield: Mesh; private shields: Mesh[] = [];
+  private crafts = new Map<number, Craft>(); private bodies = new Map<number, readonly [near: BufferGeometry, far: BufferGeometry]>(); private paints = new Map<number, Texture>();
+  private scene: Scene; private stamp = 0; private props: InstancedMesh; private shields: InstancedMesh; private m = new Matrix4(); private cam: Vector3 | null = null;
   private trash: { dispose(): void }[] = [];
   constructor(scene: Scene, time: { value: number }) {
     this.scene = scene;
-    const flap = { time };
-    // Two blades, seen as a smear of each, their tips as a ring, and the sun in them where it would be.
-    this.propMat = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { time, toSun: weather.toSun }, vertexShader: 'varying vec2 p, sun; uniform vec3 toSun; void main() { p = position.xy; sun = (vec4(toSun, 0.) * modelMatrix).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 p, sun; uniform float time;
+        // Two blades, seen as a smear of each, their tips as a ring, and the sun in them where it would be.
+    const blades = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { time, toSun: weather.toSun }, vertexShader: 'varying vec2 p, sun; uniform vec3 toSun; void main() { p = position.xy; sun = (vec4(toSun, 0.) * instanceMatrix).xy; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 p, sun; uniform float time;
 void main() {
   float r = length(p), f = fwidth(r); if (r > 1.) discard;
   float a = atan(p.y, p.x), blade = pow(abs(cos(a + time * 21.)), 7.) * .34 + pow(abs(cos(a - time * 9. + 1.)), 16.) * .12, tip = smoothstep(.86, .9, r) * (1. - smoothstep(1. - f * 1.5, 1., r));
@@ -55,16 +54,17 @@ void main() {
   vec3 c = mix(vec3(.55, .36, .26), vec3(1., .86, .5), tip * .85); c = mix(c, vec3(1., .97, .86), glint);
   gl_FragColor = vec4(c, smoothstep(.1, .25, r) * (.09 + blade * (.55 + .45 * r)) + tip * .34 + glint * .5);
 }` });
-    this.shield = new Mesh(new SphereGeometry(4.9, 24, 14), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: flap, vertexShader: 'varying vec3 n, v; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, v; uniform float time; void main() { float f = 1. - abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(1., .92, .72, (.02 + .5 * pow(f, 3.5)) * (.75 + .25 * sin(time * 9.))); }' }));
-    this.trash.push(this.propMat, this.shield.geometry, this.shield.material as Material, this.discGeo);
+    const bubble = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { time }, vertexShader: 'varying vec3 n, v; void main() { vec4 p = viewMatrix * instanceMatrix * vec4(position, 1.); n = mat3(viewMatrix) * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, v; uniform float time; void main() { float f = 1. - abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(1., .92, .72, (.02 + .5 * pow(f, 3.5)) * (.75 + .25 * sin(time * 9.))); }' });
+    const some = (g: BufferGeometry, m: Material) => { const i = new InstancedMesh(g, m, MOST); i.count = 0; i.frustumCulled = false; i.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(i); this.trash.push(g, m, i); return i; };
+    this.props = some(disc(), blades); this.shields = some(new SphereGeometry(4.9, 24, 14), bubble);
   }
-  begin() { this.stamp++; for (const c of this.crafts.values()) c.root.visible = false; for (const s of this.shields) s.visible = false; }
+  begin(cam: Vector3) { this.cam = cam; this.stamp++; for (const c of this.crafts.values()) c.root.visible = false; this.props.count = this.shields.count = 0; }
   private make(id: number, color: number, team: number, key: number): Craft {
     const own = team < 0 ? undefined : TEAM_COLORS[team];
     let g = this.bodies.get(key), map = this.paints.get(key);
-    if (!g || !map) { this.bodies.set(key, g = plane(color, own ?? paintOf(color)[0])); this.paints.set(key, map = livery(color, own)); this.trash.push(g, map); }
+    if (!g || !map) { const c = own ?? paintOf(color)[0]; this.bodies.set(key, g = [plane(color, c), plane(color, c, true)]); this.paints.set(key, map = livery(color, own)); this.trash.push(...g, map); }
     const pose = { stick: new Vector4(), pilot: new Vector4(), wind: new Vector4() }, mat = painted({ craft: true, vertexColors: true, side: DoubleSide, map, head: HEAD, normal: POSE, vertex: PUT, uniforms: { stick: { value: pose.stick }, pilot: { value: pose.pilot }, wind: { value: pose.wind } } });
-    const c: Craft = { root: new Group(), body: new Mesh(g, mat), prop: new Mesh(this.discGeo, this.propMat), mat, color: key, pose, x: 0, y: 0, z: 0, yaw: 0, stamp: 0, w: 0, pitch: 0, dw: 0, dp: 0, glance: 4 + Math.random() * 6, look: 0, side: 1, t: id * 7 % 50 };
+    const c: Craft = { root: new Group(), body: new Mesh(g[0], mat), bodies: g, prop: new Object3D(), mat, color: key, pose, x: 0, y: 0, z: 0, yaw: 0, stamp: 0, w: 0, pitch: 0, dw: 0, dp: 0, glance: 4 + Math.random() * 6, look: 0, side: 1, t: id * 7 % 50 };
     c.prop.scale.setScalar(1.3); c.prop.position.z = -2.62; c.root.rotation.order = 'YXZ'; c.root.add(c.body, c.prop); this.scene.add(c.root); this.crafts.set(id, c); this.trash.push(mat);
     return c;
   }
@@ -74,16 +74,15 @@ void main() {
     const key = color + (team + 1) * 100;
     if (!c || c.color !== key) { if (c) this.scene.remove(c.root); c = this.make(id, color, team, key); }
     this.pose(c, id, d, fast, n, dt);
-    c.root.visible = true;
     this.place(c, d, lean, fast);
-    if (!safe) return;
-    let s = this.shields.find(s => !s.visible);
-    if (!s) { s = new Mesh(this.shield.geometry, this.shield.material); this.shields.push(s); this.scene.add(s); }
-    s.visible = true; s.position.set(d.x, d.y, d.z);
+    c.root.visible = true; c.root.updateMatrixWorld(); if (this.props.count < MOST) { this.props.setMatrixAt(this.props.count++, c.prop.matrixWorld); this.props.instanceMatrix.needsUpdate = true; }
+    if (!safe || this.shields.count >= MOST) return;
+    this.shields.setMatrixAt(this.shields.count++, this.m.makeTranslation(d.x, d.y, d.z)); this.shields.instanceMatrix.needsUpdate = true;
   }
   /** The air and the engine shake it a little, and only what is drawn: the camera and the pins know nothing of it. */
   private place(c: Craft, d: Drawn, lean: number, fast: boolean) {
     const k = still() ? 0 : fast ? 1 : 0.45, t = c.t;
+    c.body.geometry = c.bodies[this.cam && Math.hypot(d.x - this.cam.x, d.y - this.cam.y, d.z - this.cam.z) > AWAY ? 1 : 0];
     c.root.position.set(d.x, d.y, d.z); c.root.rotation.set(d.pitch, d.yaw, lean);
     c.body.position.set(Math.sin(t * 63) * 0.008 * k, Math.sin(t * 2.3) * 0.045 * k + Math.sin(t * 5.9 + 1) * 0.02 * k + Math.sin(t * 77) * 0.01 * k, 0);
     c.body.rotation.set(Math.sin(t * 3.1) * 0.005 * k, 0, (Math.sin(t * 1.7) * 0.6 + Math.sin(t * 4.3 + 2) * 0.4) * 0.016 * k);
@@ -118,5 +117,7 @@ void main() {
     const air = clamp(d.v / P.CRUISE, 0.3, 1.7), slow = calm ? 0.3 : 1;
     wind.x = (wind.x + dt * slow * (7 + 6.5 * air * air)) % 628.32; wind.y += ((0.55 + 0.55 * air) * (calm ? 0.45 : 1) - wind.y) * h; wind.z += (turn * -0.55 - over * 0.5 - wind.z) * (1 - Math.exp(-dt * 5)); wind.w += (clamp(0.45 - 0.3 * air + d.pitch * 0.4, -0.2, 0.5) - wind.w) * (1 - Math.exp(-dt * 4));
   }
+  /** Everything with a count, for drawing one of each beforehand. */
+  get counted() { return [this.props, this.shields]; }
   dispose() { for (const t of this.trash) t.dispose(); }
 }

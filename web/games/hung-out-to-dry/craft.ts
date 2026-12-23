@@ -1,6 +1,5 @@
 // Planes and laundry as meshes.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Euler, IcosahedronGeometry, LatheGeometry, Matrix4, PlaneGeometry, Quaternion, TorusGeometry, TorusKnotGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
-import { ACROSS_, LAUNDRY, TALL, edge, rows } from './cloth.ts';
 import * as L from './land.ts';
 import { LAID } from './livery.ts';
 import { ROPE, WOOD } from './look.ts';
@@ -47,7 +46,12 @@ export const LEFT_AILERON = 1, RIGHT_AILERON = 2, ELEVATOR = 3, RUDDER = 4, BODY
 const HIP = V(0, 0.36, 0.5), NECK = V(0, 0.82, 0.46);
 /** Parts that can move and be painted on. */
 class Model extends Parts {
-  private uv: number[] = []; private joint: number[] = [];
+  private uv: number[] = []; private joint: number[] = []; private rough: boolean;
+  /** `rough` ones have fewer corners, for far off. */
+  constructor(rough: boolean) { super(); this.rough = rough; }
+  override cyl(a: number, b: number, h: number, color: string, at?: At, sides = 8, outer?: Matrix4) { super.cyl(a, b, h, color, at, this.rough ? Math.min(sides, a < 0.1 ? 3 : 9) : sides, outer); }
+  override ball(r: number, color: string, at?: At, detail = 2) { super.ball(r, color, at, this.rough ? +(r > 0.15) : detail); }
+  override tube(pts: Vector3[], r: number, color: string, n = 8, sides = 4) { super.tube(pts, r, color, this.rough ? 3 : n, this.rough ? 3 : sides); }
   /** What the next ones are part of. */
   on: readonly [number, number, number, number] = [0, 0, 0, 0];
   override add(g: BufferGeometry, color: string, at: At = {}, outer?: Matrix4) {
@@ -59,6 +63,7 @@ class Model extends Parts {
   strip(g: BufferGeometry, color: string, joints: number[]) { this.add(g, color); this.joint.splice(-joints.length, joints.length, ...joints); }
   /** A surface `a` by `b` pieces, each corner a place and where it is in the livery. */
   skin(a: number, b: number, at: (u: number, v: number) => readonly [x: number, y: number, z: number, u: number, v: number]) {
+    if (this.rough) { a = Math.ceil(a * 0.45); b = Math.ceil(b * 0.55); }
     const pos: number[] = [], uv: number[] = [], idx: number[] = [], g = new BufferGeometry();
     for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) { const p = at(i / a, j / b); pos.push(p[0], p[1], p[2]); uv.push(p[3], p[4]); }
     for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) { const n = i * (b + 1) + j; idx.push(n, n + 1, n + b + 1, n + 1, n + b + 2, n + b + 1); }
@@ -95,8 +100,8 @@ function wing(p: Model, w: Wing) {
 const HULL = [[-2.05, 0.52, 0.53, 0], [-1.3, 0.55, 0.59, 0], [-0.4, 0.53, 0.61, 0.01], [0.4, 0.49, 0.58, 0.03], [1.1, 0.42, 0.51, 0.04], [2.1, 0.28, 0.37, 0.07], [3, 0.15, 0.24, 0.1], [3.7, 0.06, 0.15, 0.13], [3.85, 0.01, 0.06, 0.14]];
 const FACES = ['#e0ac86', '#8a5a3e', '#f0c4a0', '#5e3c2a', '#d99a74', '#a8714c', '#eebd9a', '#744a33'], SCARVES = ['#f6ead0', '#f6c544', '#e04a38', '#f0a0b8', '#58c0b4', '#f3efe2', '#4f8fd0', '#7fcfae'];
 /** Nose along -z, wingtips 9 apart. What is painted on it is in livery.ts. `color` also says who flies it. */
-export function plane(color: number, body: string) {
-  const p = new Model(), metal = '#4a3a38', steel = '#8d8288', skin = FACES[color % 8], wool = SCARVES[color % 8], hair = ['#5b3a26', '#2f2430', '#7a4c2e'][color % 3];
+export function plane(color: number, body: string, rough = false) {
+  const p = new Model(rough), fine = rough ? 0.4 : 1, metal = '#4a3a38', steel = '#8d8288', skin = FACES[color % 8], wool = SCARVES[color % 8], hair = ['#5b3a26', '#2f2430', '#7a4c2e'][color % 3];
   p.skin(26, 22, (u, v) => {
     const z = -2.05 + u * 5.9, a = v * Math.PI * 2, i = Math.max(1, HULL.findIndex(h => h[0] >= z - 1e-6)), A = HULL[i - 1], B = HULL[i], f = L.smooth(A[0], B[0], z) * 0.5 + clamp((z - A[0]) / (B[0] - A[0]), 0, 1) * 0.5, [w, h, y] = [1, 2, 3].map(k => A[k] + (B[k] - A[k]) * f);
     // Flatter on its sides than round.
@@ -104,10 +109,10 @@ export function plane(color: number, body: string) {
     return [s * k * w, y + c * k * h, z, ...LAID.body(u, v)];
   });
   // The engine: a ring around seven cylinders, a nose cap, and a pipe along each side.
-  p.add(new LatheGeometry([[0.5, -2], [0.66, -2.02], [0.7, -2.12], [0.69, -2.38], [0.63, -2.46], [0.57, -2.42], [0.58, -2.15], [0.5, -2.05]].map(([x, y]) => new Vector2(x, y)), 28), metal, { rx: Math.PI / 2 });
-  p.add(new TorusGeometry(0.635, 0.028, 5, 28), '#c9965a', { z: -2.45 });
+  p.add(new LatheGeometry([[0.5, -2], [0.66, -2.02], [0.7, -2.12], [0.69, -2.38], [0.63, -2.46], [0.57, -2.42], [0.58, -2.15], [0.5, -2.05]].map(([x, y]) => new Vector2(x, y)), 28 * fine), metal, { rx: Math.PI / 2 });
+  p.add(new TorusGeometry(0.635, 0.028, rough ? 3 : 5, 28 * fine), '#c9965a', { z: -2.45 });
   p.cyl(0.5, 0.5, 0.04, '#2a2024', { z: -2.08, rx: Math.PI / 2 }, 16);
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, s = Math.sin(a), c = Math.cos(a); p.cyl(0.1, 0.11, 0.34, steel, { x: s * 0.38, y: c * 0.38, z: -2.26, rz: -a }, 7); for (const r of [0.34, 0.44]) p.cyl(0.135, 0.135, 0.028, '#5b5058', { x: s * r, y: c * r, z: -2.26, rz: -a }, 8); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, s = Math.sin(a), c = Math.cos(a); p.cyl(0.1, 0.11, 0.34, steel, { x: s * 0.38, y: c * 0.38, z: -2.26, rz: -a }, 7); if (!rough) for (const r of [0.34, 0.44]) p.cyl(0.135, 0.135, 0.028, '#5b5058', { x: s * r, y: c * r, z: -2.26, rz: -a }, 8); }
   p.ball(0.24, '#6a5a58', { z: -2.3, sz: 0.8 }); p.cyl(0.02, 0.15, 0.3, '#c9965a', { z: -2.68, rx: -Math.PI / 2 }, 12);
   for (const d of [-1, 1]) { p.tube([V(d * 0.42, -0.42, -2), V(d * 0.46, -0.5, -1.7), V(d * 0.42, -0.6, -1), V(d * 0.44, -0.66, -0.55)], 0.06, '#6f5a58', 8, 6); p.cyl(0.07, 0.064, 0.12, '#3b2a2a', { x: d * 0.44, y: -0.66, z: -0.56, rx: Math.PI / 2 }, 7); }
   const [over, below, under] = LAID.wing;
@@ -129,25 +134,27 @@ export function plane(color: number, body: string) {
   // Under the tail: a skid, and the hook the line is tied to.
   p.pole(V(0, -0.02, 3.1), V(0, -0.36, 3.5), 0.035, WOOD); p.tube([V(0, 0.06, 3.6), V(0, -0.02, 3.82), V(0, -0.12, 3.9), V(0, -0.17, 3.8), V(0, -0.1, 3.72)], 0.03, steel, 8, 5);
   // Where the pilot sits: a dark hole with a padded rim, a rest for the head, and a little glass in front.
-  p.cyl(0.36, 0.36, 0.1, '#2a1f24', { y: 0.57, z: 0.42, sz: 1.2 }, 18); p.add(new TorusGeometry(0.36, 0.055, 7, 22), '#8a5436', { y: 0.62, z: 0.42, rx: Math.PI / 2, sy: 1.2 });
+  p.cyl(0.36, 0.36, 0.1, '#2a1f24', { y: 0.57, z: 0.42, sz: 1.2 }, 18); p.add(new TorusGeometry(0.36, 0.055, rough ? 3 : 7, 22 * fine), '#8a5436', { y: 0.62, z: 0.42, rx: Math.PI / 2, sy: 1.2 });
   p.ball(0.3, body, { y: 0.5, z: 1.12, sx: 0.62, sy: 0.92, sz: 2 });
   for (const [x, turn, w] of [[0, 0, 0.3], [-0.215, 0.75, 0.2], [0.215, -0.75, 0.2]]) { p.box(w, 0.26, 0.012, '#bfe3e4', { x, y: 0.77, z: -0.12 + Math.abs(x) * 0.42, ry: -turn, rx: -0.35 }); p.box(w + 0.02, 0.03, 0.03, metal, { x, y: 0.9, z: -0.075 + Math.abs(x) * 0.42, ry: -turn, rx: -0.35 }); }
   // The pilot: a coat with a fur collar, and arms down to the stick.
   p.on = [HIP.x, HIP.y, HIP.z, BODY];
   p.ball(0.3, '#6e4a30', { y: 0.52, z: 0.47, sx: 1.12, sy: 0.92, sz: 0.76 });
   for (const d of [-1, 1]) { p.tube([V(d * 0.25, 0.67, 0.46), V(d * 0.37, 0.55, 0.32), V(d * 0.2, 0.52, 0.08)], 0.085, '#6e4a30', 5, 6); p.ball(0.085, '#3f2a20', { x: d * 0.18, y: 0.53, z: 0.06 }, 1); }
-  p.add(new TorusGeometry(0.17, 0.07, 6, 14), '#d8bd92', { y: 0.76, z: 0.46, rx: Math.PI / 2 }); p.add(new TorusGeometry(0.155, 0.06, 6, 14), wool, { y: 0.82, z: 0.46, rx: Math.PI / 2 + 0.1 });
+  p.add(new TorusGeometry(0.17, 0.07, rough ? 3 : 6, 14 * fine), '#d8bd92', { y: 0.76, z: 0.46, rx: Math.PI / 2 }); p.add(new TorusGeometry(0.155, 0.06, rough ? 3 : 6, 14 * fine), wool, { y: 0.82, z: 0.46, rx: Math.PI / 2 + 0.1 });
   // A face, a leather cap with flaps over the ears, goggles, and for some a moustache or a plait.
   p.on = [NECK.x, NECK.y, NECK.z, HEAD];
   p.ball(0.2, skin, { y: 0.98, z: 0.42, sy: 1.12, sx: 0.96 }); p.ball(0.045, skin, { y: 0.95, z: 0.2 }, 1);
   p.ball(0.222, hair, { y: 1.03, z: 0.462, sy: 1.06 }, 2); for (const d of [-1, 1]) p.ball(0.075, hair, { x: d * 0.195, y: 0.93, z: 0.44, sy: 1.5, sx: 0.55 }, 1);
-  p.add(new TorusGeometry(0.215, 0.026, 5, 20), '#2b2024', { y: 1.05, z: 0.45, rx: Math.PI / 2 - 0.12 });
-  for (const d of [-1, 1]) { p.cyl(0.078, 0.078, 0.05, '#c9965a', { x: d * 0.085, y: 1.02, z: 0.222, rx: Math.PI / 2, rz: d * 0.3 }, 12); p.cyl(0.056, 0.056, 0.06, '#a9dfe2', { x: d * 0.085, y: 1.02, z: 0.217, rx: Math.PI / 2, rz: d * 0.3 }, 12); }
-  if (color % 4 === 2) for (const d of [-1, 1]) p.ball(0.05, '#4a2c1c', { x: d * 0.05, y: 0.895, z: 0.222, sx: 1.5, sy: 0.6, rz: d * -0.3 }, 1);
-  if (color % 4 === 1 || color === 7) for (let i = 0; i < 4; i++) p.ball(0.062 - i * 0.007, '#7a3f22', { x: 0.03, y: 0.88 - i * 0.075, z: 0.66 + i * 0.045 }, 1);
+  if (!rough) {
+    p.add(new TorusGeometry(0.215, 0.026, 5, 20), '#2b2024', { y: 1.05, z: 0.45, rx: Math.PI / 2 - 0.12 });
+    for (const d of [-1, 1]) { p.cyl(0.078, 0.078, 0.05, '#c9965a', { x: d * 0.085, y: 1.02, z: 0.222, rx: Math.PI / 2, rz: d * 0.3 }, 12); p.cyl(0.056, 0.056, 0.06, '#a9dfe2', { x: d * 0.085, y: 1.02, z: 0.217, rx: Math.PI / 2, rz: d * 0.3 }, 12); }
+    if (color % 4 === 2) for (const d of [-1, 1]) p.ball(0.05, '#4a2c1c', { x: d * 0.05, y: 0.895, z: 0.222, sx: 1.5, sy: 0.6, rz: d * -0.3 }, 1);
+    if (color % 4 === 1 || color === 7) for (let i = 0; i < 4; i++) p.ball(0.062 - i * 0.007, '#7a3f22', { x: 0.03, y: 0.88 - i * 0.075, z: 0.66 + i * 0.045 }, 1);
+  }
   // Two ends of a scarf, as strips that only become cloth where they are drawn: each corner carries which end, which edge, how long, and how far along.
   for (const [end, long] of [[0, 2.1], [1, 1.55]]) {
-    const n = 16, g = new BufferGeometry(), pos: number[] = [], idx: number[] = [], joints: number[] = [];
+    const n = rough ? 8 : 16, g = new BufferGeometry(), pos: number[] = [], idx: number[] = [], joints: number[] = [];
     for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { pos.push(NECK.x, NECK.y, NECK.z + 0.12); joints.push(end, e, long, SCARF + i / n * 0.98); }
     for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length).fill(1), 3)); g.setIndex(idx);
@@ -156,28 +163,22 @@ export function plane(color: number, body: string) {
   return p.build();
 }
 
-/** A sheet of cloth, flat, from its top at y 0 down. It is bent where it is drawn. `peg` marks what holds it, which stays as it is. */
-function flatten(sheets: { rows: number[]; left: (y: number) => number; right: (y: number) => number; cols: number }[], pins = 0) {
-  const pos: number[] = [], nor: number[] = [], peg: number[] = [], idx: number[] = [];
-  for (const s of sheets) {
-    const n = pos.length / 3, w = s.cols + 1;
-    for (const y of s.rows) for (let i = 0; i < w; i++) { const l = s.left(y), r = s.right(y); pos.push(l + (r - l) * i / s.cols, -y, 0); nor.push(0, 0, 1); peg.push(0); }
-    for (let j = 0; j + 1 < s.rows.length; j++) for (let i = 0; i < s.cols; i++) { const a = n + j * w + i, b = a + w; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-  }
-  // Wooden clothespins astride the rope, a leg on each side of it.
-  if (pins) for (const x of [-pins, pins]) for (const z of [-1, 1]) {
-    const g = new BoxGeometry(0.062, 0.25, 0.034), n = pos.length / 3;
-    g.applyMatrix4(m.compose(V(x, 0.015, z * 0.032), q.setFromEuler(e.set(z * 0.13, 0, x * 0.2)), V(1, 1, 1)));
-    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) peg.push(1);
+/** A square of cloth, 1 to each side of its middle and 1 down, and two clothespins, `peg` saying which side each is on. The rest of its shape is given where it is drawn. */
+export function swatch(cols: number, rows: number, pins: boolean) {
+  const pos: number[] = [], nor: number[] = [], peg: number[] = [], idx: number[] = [], w = cols + 1;
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { pos.push(i / cols * 2 - 1, -j / rows, 0); nor.push(0, 0, 1); peg.push(0); }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * w + i, b = a + w; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  // Astride the rope, a wooden leg on each side of it. From afar, one flat leg will do.
+  for (const x of [-1, 1]) for (const z of pins ? [-1, 1] : [0]) {
+    const g = pins ? new BoxGeometry(0.062, 0.25, 0.034) : new PlaneGeometry(0.08, 0.25), n = pos.length / 3;
+    g.applyMatrix4(m.compose(V(0, 0.015, z * 0.032), q.setFromEuler(e.set(z * 0.13, 0, x * 0.08)), V(1, 1, 1)));
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) peg.push(x);
     idx.push(...[...g.index!.array].map(i => i + n)); g.dispose();
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('peg', new BufferAttribute(new Float32Array(peg), 1)); g.setIndex(idx);
   return g;
 }
-export const garment = (kind: number) => { const { sheets, pins } = LAUNDRY[kind]; return flatten(sheets.map(s => ({ rows: rows(s, 0.14), left: y => edge(s.left, y), right: y => edge(s.right, y), cols: s.cols })), pins); };
-/** Room for any of them, for where they are too small for more. Its shape is cut out as it is drawn. */
-export const flat = () => flatten([{ rows: [0, 0.3, 0.6, 0.9, 1.2, 1.5, TALL], left: () => -ACROSS_, right: () => ACROSS_, cols: 5 }]);
 /** The knot at the end of a line. */
 export function knot() { const p = new Parts(); p.add(new TorusKnotGeometry(0.085, 0.045, 36, 5, 2, 3), ROPE); return p.build(); }
 /** A clothespin, for firing. */

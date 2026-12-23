@@ -6,15 +6,15 @@ import * as L from './land.ts';
 import { CRUISE } from './physics.ts';
 import { falling } from './line.ts';
 import { painted, weather } from './paint.ts';
-import { flat, garment, knot, pin } from './craft.ts';
+import { knot, pin, swatch } from './craft.ts';
 import { ACROSS_, LAUNDRY, TALL } from './cloth.ts';
 import type { Drawn } from './drawn.ts';
 import type { Loose } from './rules.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { angle, clamp } from '../../kit/math.ts';
 
-/** The most of any one kind nearby, of all kinds further off, of lengths of rope, knots and fired pins. Pieces further off than AWAY are drawn with fewer corners. */
-const NEAR = 140, FAR = 700, ROPES = 640, KNOTS = 24, PINS = 40, AWAY = 52;
+/** The most laundry nearby and further off, lengths of rope, knots and fired pins. Pieces further off than AWAY are drawn with fewer corners. */
+const NEAR = 160, FAR = 700, ROPES = 640, KNOTS = 24, PINS = 40, AWAY = 42;
 /** How far from facing whoever looks a piece may hang, along the line as it would, before it turns to them: for other people's, and for your own, which you see from its end. */
 const FACING = 0.72, FACING_OWN = 0.22;
 /** Pixels to a unit in the picture of seams and trim, and how much of it each kind has. */
@@ -30,8 +30,7 @@ function sewn() {
     g.setTransform(cv.width / WIDE / CELL[0], 0, 0, cv.height / HIGH / CELL[1], cv.width / WIDE * (k % WIDE + 0.5), cv.height / HIGH * (Math.floor(k / WIDE) + 0.05 / CELL[1]));
     const trace = (pts: readonly (readonly number[])[]) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
     g.globalCompositeOperation = 'lighter';
-    // A little more than there is, so that it never eats the edge.
-    for (const s of sheets) { trace([...s.left, ...[...s.right].reverse()]); g.closePath(); g.fillStyle = g.strokeStyle = '#00f'; g.lineWidth = 0.045; g.fill(); g.stroke(); }
+    for (const s of sheets) { trace([...s.left, ...[...s.right].reverse()]); g.closePath(); g.fillStyle = g.strokeStyle = '#00f'; g.lineWidth = 0.02; g.fill(); g.stroke(); }
     for (const how of ['trim', 'seam', 'hole'] as const) for (const m of marks) if (m.how === how) {
       trace(m.pts); g.globalCompositeOperation = how === 'hole' ? 'multiply' : 'lighter'; g.fillStyle = g.strokeStyle = how === 'hole' ? '#ff0' : how === 'trim' ? '#0f0' : '#b00';
       if (m.wide) { g.lineWidth = m.wide; g.stroke(); } else { g.closePath(); g.fill(); }
@@ -40,11 +39,11 @@ function sewn() {
   const t = new CanvasTexture(cv); t.anisotropy = 8;
   return t;
 }
-const HEAD = `attribute vec4 wave, dye, way; attribute float peg; uniform vec3 toSun;
+const HEAD = `attribute vec4 wave, dye, way; attribute vec2 cut; attribute float peg; uniform vec3 toSun;
 varying vec4 vDye; varying vec3 vPiece; varying float vPeg, vSunny;`;
-/** `wave` is how far into a flap, how hard, and which way it swings. `way` is its kind, whether it is loose, a number of its own, and its middle. */
+/** `wave` is how far into a flap, how hard, and which way it swings. `way` is its kind, whether it is loose, a number of its own, and how far down its middle is. `cut` is how wide it is to a side, and where its pins are. */
 const BEND = `
-float s = max(0., -position.y), x = position.x, free = way.y, swing = length(wave.zw);
+float s = -position.y * way.w * 2., x = position.x * cut.x, free = way.y, swing = length(wave.zw);
 vec2 to = swing > 1e-4 ? wave.zw / swing : vec2(0., 1.);
 float a = swing * (.62 + .38 * min(s, 1.3)), ph = s * 3.4 - wave.x + way.z, r1 = ph + x * 1.6, r2 = ph * 1.9 - x * 3.4 + 1.7, r3 = x * 8.5 + way.z * 3.;
 vec3 down = vec3(to.x * sin(a), -cos(a), to.y * sin(a)), out3 = normalize(vec3(0., to.y * sin(a), cos(a)));
@@ -52,11 +51,11 @@ vec3 down = vec3(to.x * sin(a), -cos(a), to.y * sin(a)), out3 = normalize(vec3(0
 float much = wave.y * mix(smoothstep(-.15, 1.35, s), .7, free), pleat = .018 * (1. - .4 * s) * (1. - free), cup = free * .34 * sin(wave.x * .31 + way.z), mid = s - way.w;
 float lift = (sin(r1) * .15 + sin(r2) * .055) * much + cos(r3) * pleat + cup * (x * x * 1.3 + mid * mid);
 float dDown = (cos(r1) * .51 + cos(r2) * .355) * much + cup * 2. * mid, dAcross = (cos(r1) * .24 - cos(r2) * .187) * much - sin(r3) * 8.5 * pleat + cup * 2.6 * x;
-if (peg < .5) objectNormal = normalize(out3 - down * dDown - vec3(dAcross, 0., 0.));
+if (peg == 0.) objectNormal = normalize(out3 - down * dDown - vec3(dAcross, 0., 0.));
 vSunny = dot(normalize(mat3(instanceMatrix) * objectNormal), toSun);`;
 const PLACE = `
-vDye = dye; vPiece = vec3(x, s, way.x); vPeg = peg;
-if (peg > .5) transformed *= 1. - free;
+vDye = dye; vPiece = vec3(x, s, way.x); vPeg = abs(peg);
+if (peg != 0.) transformed = (transformed + vec3(peg * cut.y, 0., 0.)) * (1. - free);
 else { transformed = vec3(x, 0., 0.) + down * s + out3 * lift; transformed.y += free * way.w - (1. - free) * .05 * max(0., 1. - x * x * 6.) * max(0., 1. - s * 2.); }`;
 /** The patterns. They fade to their own average where they would be finer than a pixel. */
 const PRINTS = `varying vec4 vDye; varying vec3 vPiece; varying float vPeg, vSunny; uniform sampler2D sewn;
@@ -75,6 +74,7 @@ float printed(int n, vec2 p) {
     return max(edge(d, f), dots);
   }
   if (n == 0) return 0.;
+  if (n == 10) { vec2 q = vec2(abs(p.x), p.y); float d = min(length((q - vec2(.2, .46)) * vec2(1.35, 1.)) - .13, length((q - vec2(0., .82)) * vec2(1.25, 1.)) - .1); return edge(d, max(fwidth(p.y), .002) * .7); }
   float big = n == 5 ? 3.3 : n == 3 ? 4.4 : 3.2; vec3 q = rows(p * big); float d, mean = .2;
   if (n == 3) d = length(q.xy) - .23;
   else if (n == 5) { vec2 h = vec2(abs(q.x), q.y - .03); d = min((h.x + abs(h.y) - .25) * .707, length(h - vec2(.125, -.125)) - .177); mean = .22; }
@@ -91,14 +91,14 @@ else {
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.15, .7, .36) * max(0., gl_FrontFacing ? -vSunny : vSunny);
 }`;
 
-type Batch = { mesh: InstancedMesh; most: number; n: number; mat: Float32Array; tint: Float32Array; wave: Float32Array; dye: Float32Array; way: Float32Array; all: InstancedBufferAttribute[] };
+type Batch = { mesh: InstancedMesh; most: number; n: number; mat: Float32Array; tint: Float32Array; wave: Float32Array; dye: Float32Array; way: Float32Array; cut: Float32Array; all: InstancedBufferAttribute[] };
 /** How each piece on a line hangs: which way it faces, how far it swings to the east and south and how fast that changes, how far into a flap it is, how long it has been there, and which side it shows. */
 const YAW = 0, EAST = 1, SOUTH = 2, VE = 3, VS = 4, PHASE = 5, AGE = 6, SIDE = 7, STIR = 8, EACH = 9;
 type Line = { s: Float32Array; n: number; phase: number; stamp: number };
 const shown = (age: number) => { const u = clamp(age / 0.28, 0, 1); return 0.35 + 0.65 * u * (2 - u) + Math.sin(u * Math.PI) * 0.12; };
 
 export class Washing {
-  private near: Batch[] = []; private far: Batch;
+  private near: Batch; private far: Batch;
   private ropes: { mesh: Mesh; geo: InstancedBufferGeometry; a: InstancedBufferAttribute; b: InstancedBufferAttribute; mid: InstancedBufferAttribute; n: number };
   private pins: InstancedMesh; private pinN = 0; private knots: InstancedMesh; private knotN = 0;
   private trash: { dispose(): void }[] = [];
@@ -110,18 +110,19 @@ export class Washing {
   private counts = new Uint8Array(L.KINDS);
   /** Every way to dye each kind: a color, the pattern's color, and the pattern. */
   private dyes = LAUNDRY.map(g => g.ways.map(([print, base, other]) => { const a = new Color(base), b = new Color(other); return [a.r, a.g, a.b, b.r, b.g, b.b, print]; }));
-  private mids = LAUNDRY.map(g => Math.max(...g.sheets.map(s => s.left.at(-1)![1])) / 2);
+  private mids = LAUNDRY.map(g => Math.max(...g.sheets.map(s => s.left.at(-1)![1])) / 2 + 0.005);
+  private wide = LAUNDRY.map(g => Math.max(...g.sheets.flatMap(s => [...s.left, ...s.right].map(p => Math.abs(p[0])))) + 0.01);
   /** `mat` is what planes are painted with. */
   constructor(scene: Scene, mat: Material) {
     const map = sewn(), cloth = painted({ craft: true, side: DoubleSide, uniforms: { sewn: { value: map }, toSun: weather.toSun }, head: HEAD, normal: BEND, vertex: PLACE, pixel: PRINTS, tint: DYE });
     const batch = (g: BufferGeometry, most: number): Batch => {
-      const mesh = new InstancedMesh(g, cloth, most), more = (name: string) => { const a = new InstancedBufferAttribute(new Float32Array(most * 4), 4); g.setAttribute(name, a); return a; }, wave = more('wave'), dye = more('dye'), way = more('way');
+      const mesh = new InstancedMesh(g, cloth, most), more = (name: string, size = 4) => { const a = new InstancedBufferAttribute(new Float32Array(most * size), size); g.setAttribute(name, a); return a; }, wave = more('wave'), dye = more('dye'), way = more('way'), cut = more('cut', 2);
       mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(most * 3), 3); mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); this.trash.push(g, mesh);
-      const all = [mesh.instanceMatrix, mesh.instanceColor, wave, dye, way];
+      const all = [mesh.instanceMatrix, mesh.instanceColor, wave, dye, way, cut];
       for (const a of all) a.setUsage(DynamicDrawUsage);
-      return { mesh, most, n: 0, mat: mesh.instanceMatrix.array as Float32Array, tint: mesh.instanceColor.array as Float32Array, wave: wave.array as Float32Array, dye: dye.array as Float32Array, way: way.array as Float32Array, all };
+      return { mesh, most, n: 0, mat: mesh.instanceMatrix.array as Float32Array, tint: mesh.instanceColor.array as Float32Array, wave: wave.array as Float32Array, dye: dye.array as Float32Array, way: way.array as Float32Array, cut: cut.array as Float32Array, all };
     };
-    this.near = LAUNDRY.map((_, k) => batch(garment(k), NEAR)); this.far = batch(flat(), FAR);
+    this.near = batch(swatch(10, 11, true), NEAR); this.far = batch(swatch(5, 6, false), FAR);
     // A length of rope is a bend between two places, three-sided.
     const geo = new InstancedBufferGeometry(), pos: number[] = [], idx: number[] = [], LONG = 6, more = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(ROPES * size), size).setUsage(DynamicDrawUsage) as InstancedBufferAttribute; geo.setAttribute(name, a); return a; };
     for (let i = 0; i <= LONG; i++) for (let k = 0; k < 3; k++) pos.push(Math.cos(k * 2.0944), Math.sin(k * 2.0944), i / LONG);
@@ -136,20 +137,19 @@ export class Washing {
     this.trash.push(map, cloth, geo, rope);
   }
   begin(cam: Vector3) {
-    for (const b of this.near) b.n = 0;
-    this.far.n = this.ropes.n = this.pinN = this.knotN = this.moverN = 0; this.stamp++;
+    this.near.n = this.far.n = this.ropes.n = this.pinN = this.knotN = this.moverN = 0; this.stamp++;
     this.cam.x = cam.x; this.cam.y = cam.y; this.cam.z = cam.z;
   }
   /** One piece. It swings `sx` to its own right and `sz` toward its face, flaps as hard as `flap`, and is `free` when nothing holds it. */
   private piece(kind: number, way: number, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number, phase: number, flap: number, sx: number, sz: number, free: number, seed: number) {
-    const k = kind % LAUNDRY.length, c = this.cam, b0 = this.near[k], b = b0.n < b0.most && (x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2 < AWAY * AWAY ? b0 : this.far;
+    const k = kind % LAUNDRY.length, c = this.cam, b = this.near.n < NEAR && (x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2 < AWAY * AWAY ? this.near : this.far;
     if (b.n >= b.most) return;
     const n = b.n++, { d } = this, dyes = this.dyes[k], dye = dyes[way % dyes.length], i = n * 4;
     d.position.set(x, y, z); d.rotation.set(pitch, yaw, roll, 'YXZ'); d.scale.setScalar(size); d.updateMatrix(); d.matrix.toArray(b.mat, n * 16);
     b.tint[n * 3] = dye[0]; b.tint[n * 3 + 1] = dye[1]; b.tint[n * 3 + 2] = dye[2];
     b.dye[i] = dye[3]; b.dye[i + 1] = dye[4]; b.dye[i + 2] = dye[5]; b.dye[i + 3] = dye[6];
     b.wave[i] = phase; b.wave[i + 1] = flap; b.wave[i + 2] = sx; b.wave[i + 3] = sz;
-    b.way[i] = k; b.way[i + 1] = free; b.way[i + 2] = seed % 7; b.way[i + 3] = this.mids[k];
+    b.way[i] = k; b.way[i + 1] = free; b.way[i + 2] = seed % 7; b.way[i + 3] = this.mids[k]; b.cut[n * 2] = this.wide[k]; b.cut[n * 2 + 1] = LAUNDRY[k].pins;
   }
   /** A piece with nothing holding it, about its middle. */
   laundry(c: Cloth) { this.piece(c.kind, c.seed, c.x, c.y, c.z, c.yaw, c.pitch ?? 0, c.roll ?? 0, c.size, c.yaw * 2 + c.seed, 0.9, 0, 0, 1, c.seed); }
@@ -245,14 +245,13 @@ export class Washing {
   /** Once everything is in, before it is drawn. */
   end() {
     const send = (a: InstancedBufferAttribute, n: number) => { if (!n) return; a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-    for (const b of this.near) { b.mesh.count = b.n; for (const a of b.all) send(a, b.n); }
-    this.far.mesh.count = this.far.n; for (const a of this.far.all) send(a, this.far.n);
+    for (const b of [this.near, this.far]) { b.mesh.count = b.n; for (const a of b.all) send(a, b.n); }
     this.pins.count = this.pinN; send(this.pins.instanceMatrix, this.pinN); this.knots.count = this.knotN; send(this.knots.instanceMatrix, this.knotN);
     const { a, b, mid, n, geo } = this.ropes;
     geo.instanceCount = n; send(a, n); send(b, n); send(mid, n);
     for (const [id, m] of this.fallen) if (m.stamp < this.stamp) this.fallen.delete(id);
   }
   /** Everything with a count, for drawing one of each beforehand. */
-  get counted() { return [...this.near.map(b => b.mesh), this.far.mesh, this.pins, this.knots]; }
+  get counted() { return [this.near.mesh, this.far.mesh, this.pins, this.knots]; }
   dispose() { for (const t of this.trash) t.dispose(); }
 }

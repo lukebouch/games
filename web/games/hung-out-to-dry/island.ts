@@ -84,11 +84,11 @@ export function* build(): Generator<number, Built> {
     land.push({ geo, fine: faces(1), rough: faces(2), box: geo.boundingBox });
   }
   const shade = yield* shadow();
-  const r = L.rng(31), trees: number[] = [], marks = new Marks(), homes = [...L.houses().map(h => ({ x: h.x, z: h.z, r: 5 })), ...L.stouts().map(s => ({ x: s.x, z: s.z, r: s.r + 5 }))];
+  const r = L.rng(31), trees: number[] = [], marks = new Marks(), homes = [...L.houses().map(h => ({ x: h.x, z: h.z, r: 6 })), ...L.stouts().map(s => ({ x: s.x, z: s.z, r: s.r + 5 })), ...L.strung().flatMap(s => [s.a, s.b].map(([x, , z]) => ({ x, z, r: 4 }))), ...[-1, 1].map(s => ({ x: L.BRIDGE.x + s * (L.BRIDGE.reach - 3), z: L.BRIDGE.z, r: 6 }))];
   for (let i = 0; i < 70000 && trees.length < 11000 * TREE; i++) {
     const x = (r() - 0.5) * 1100, z = 450 - r() * 950, y = L.ground(x, z), a = r(), b = r(), c = r();
     if (i % 8000 === 0) yield 0.9 + 0.07 * i / 70000;
-    if (y < 4 || y > 95 || Math.abs(L.ground(x + 2, z) - y) + Math.abs(L.ground(x, z + 2) - y) > 4.5 || L.lumps(x * 0.02, (z - 560) * 0.02) < 0.44 || marks.bare(x, z) || homes.some(h => Math.abs(h.x - x) < h.r && Math.abs(h.z - z) < h.r)) continue;
+    if (y < 4 || y > 95 || Math.abs(L.ground(x + 2, z) - y) + Math.abs(L.ground(x, z + 2) - y) > 3.6 || L.lumps(x * 0.02, (z - 560) * 0.02) < 0.44 || marks.bare(x, z) || homes.some(h => Math.abs(h.x - x) < h.r && Math.abs(h.z - z) < h.r)) continue;
     trees.push(x, y, z, 0.6 + a * 0.8, b * 6, 0.75 + c * 0.4, i);
   }
   const M = 400, d = new Uint16Array(M * M);

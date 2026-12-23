@@ -109,7 +109,7 @@ export class Village {
   constructor(scene: Scene, shade: DataTexture, time: { value: number }, noise: Texture) {
     this.fleet = new Fleet(scene, shade, time, { value: noise }); this.creatures = new Creatures(scene);
     // About one house in five has a fire going.
-    this.smoke = new Smoke(scene, L.houses().flatMap((h, i) => { const f = FLUES[homeOf(h)], s = Math.sin(h.yaw), c = Math.cos(h.yaw); return f && i % 5 === 1 ? [[h.x + f[0] * c + f[2] * s, h.y + f[1], h.z - f[0] * s + f[2] * c] as const] : []; }), shade, time, { value: noise });
+    this.smoke = new Smoke(scene, L.houses().flatMap(h => { const f = FLUES[homeOf(h)], s = Math.sin(h.yaw), c = Math.cos(h.yaw); return f && h.kind % 5 === 1 ? [[h.x + f[0] * c + f[2] * s, h.y + f[1], h.z - f[0] * s + f[2] * c] as const] : []; }), shade, time, { value: noise });
     const lamp = flash(time); lamp.position.set(L.LIGHT.x, L.LIGHT.y + 14.7, L.LIGHT.z); scene.add(lamp); this.trash.push(lamp.geometry, lamp.material as Material);
     const { all, lit } = village(), glow = new Mesh(lit, painted({ color: '#d98a3c', emissive: '#ff7d1e', emissiveIntensity: 1.5 }));
     scene.add(glow); this.still.push(glow); this.trash.push(lit, glow.material as Material);

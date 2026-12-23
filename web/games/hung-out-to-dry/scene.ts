@@ -1,5 +1,5 @@
 // The island and everything over it, drawn with three.js. Only flight.ts may import this, or everyone would download three.js.
-import { DirectionalLight, DoubleSide, Fog, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, type Object3D, type WebGLRenderer } from 'three';
+import { DirectionalLight, DoubleSide, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera, Scene, type Object3D, type WebGLRenderer } from 'three';
 import * as C from './look.ts';
 import { FAR, NEAR, Painting, grain, painted, weather } from './paint.ts';
 import { V } from './craft.ts';
@@ -9,8 +9,10 @@ import { Hoops } from './hoop.ts';
 import { Island, type Built } from './island.ts';
 import { Pace } from './pace.ts';
 import { Puffs } from './puffs.ts';
+import { Strokes } from './strokes.ts';
 import { Village } from './village.ts';
 import { Washing } from './washing.ts';
+import { Wreck } from './wreck.ts';
 import { Display } from '../../kit/three/display.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 import { still } from '../../kit/canvas/motion.ts';
@@ -19,7 +21,7 @@ import { still } from '../../kit/canvas/motion.ts';
 export class World {
   readonly cam = new PerspectiveCamera(58, 16 / 9, NEAR, FAR);
   readonly canvas: HTMLCanvasElement;
-  readonly planes: Hangar; readonly washing: Washing; readonly puffs: Puffs; readonly hoops: Hoops;
+  readonly planes: Hangar; readonly washing: Washing; readonly puffs: Puffs; readonly strokes: Strokes; readonly wreck: Wreck; readonly hoops: Hoops;
   private island: Island | null = null; private village: Village | null = null; private heavens: Heavens;
   private gl: WebGLRenderer; private scene = new Scene(); private art: Painting; private noise = grain();
   private time = { value: 0 };
@@ -50,7 +52,7 @@ export class World {
     this.scene.fog = new Fog(C.LIGHT.haze, ...C.FOG);
     this.heavens = new Heavens(this.gl, this.scene, strong);
 
-    this.planes = new Hangar(this.scene, this.craftMat, this.time); this.washing = new Washing(this.scene, this.craftMat, this.time); this.puffs = new Puffs(this.scene); this.hoops = new Hoops(this.scene, this.craftMat);
+    this.planes = new Hangar(this.scene, this.craftMat, this.time); this.washing = new Washing(this.scene, this.craftMat, this.time); this.puffs = new Puffs(this.scene, this.time); this.strokes = new Strokes(this.scene, this.cam.position); this.wreck = new Wreck(this.scene, this.puffs, this.time); this.hoops = new Hoops(this.scene);
   }
   private sunlight() { this.sun.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true; }
   setLand(b: Built) {
@@ -58,7 +60,7 @@ export class World {
     this.sunlight();
   }
   /** Before a frame's planes and washing are put in. */
-  begin() { this.planes.begin(); this.washing.begin(); }
+  begin() { this.planes.begin(); this.washing.begin(); this.strokes.begin(); }
 
   render(dt: number, width: number, height: number) {
     if (this.display.lost || !width || !height || !this.island) return;
@@ -73,7 +75,7 @@ export class World {
     }
     this.cam.updateProjectionMatrix();
     const p = this.cam.position;
-    this.washing.end(); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, p);
+    this.washing.end(); this.strokes.end(); this.wreck.update(dt); this.puffs.update(dt, p); this.heavens.update(p); this.village!.update(this.time.value, slow, p);
     this.island.update(p, this.gl.shadowMap.needsUpdate);
     this.gl.info.reset();
     if (this.first) this.rehearse();
@@ -83,18 +85,17 @@ export class World {
   /** Draws one of everything behind the first real frame, as a browser only gets a material ready when it is first drawn, which can take long enough to see. */
   private rehearse() {
     this.first = false;
-    const all: Object3D[] = [...this.hoops.groups, ...this.island!.woods.flatMap(w => [w.near, w.far])], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted], n = counts.map(m => m.count);
-    const s = new Mesh(this.planes.shield.geometry, this.planes.shield.material); s.frustumCulled = false; this.scene.add(s);
+    const all: Object3D[] = [...this.hoops.groups, this.hoops.beam, ...this.puffs.hidden, ...this.strokes.hidden, ...this.island!.woods.flatMap(w => [w.near, w.far])], was = all.map(o => [o.visible, o.frustumCulled] as const), counts = [...this.washing.counted, ...this.puffs.counted, ...this.wreck.counted], n = counts.map(m => m.count);
     for (const o of all) { o.visible = true; o.frustumCulled = false; }
     for (const m of counts) m.count = 1;
     const shadow = this.sun.shadow.needsUpdate, map = this.gl.shadowMap.needsUpdate;
     this.art.render(() => this.gl.render(this.scene, this.cam));
     this.sun.shadow.needsUpdate = shadow; this.gl.shadowMap.needsUpdate = map;
-    this.scene.remove(s); all.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); counts.forEach((m, i) => { m.count = n[i]; });
+    all.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); counts.forEach((m, i) => { m.count = n[i]; });
   }
   stats() { const { calls, triangles } = this.gl.info.render, { geometries, textures } = this.gl.info.memory; return { calls, triangles, geometries, textures, ratio: this.pace.ratio, brushed: this.art.brushed, width: this.canvas.width, height: this.canvas.height }; }
   dispose() {
-    for (const t of [this.planes, this.washing, this.puffs, this.hoops, this.heavens, this.island, this.village, this.craftMat, this.noise]) t?.dispose();
+    for (const t of [this.planes, this.washing, this.puffs, this.strokes, this.wreck, this.hoops, this.heavens, this.island, this.village, this.craftMat, this.noise]) t?.dispose();
     this.sun.dispose(); this.art.dispose(); this.display.dispose();
   }
 }

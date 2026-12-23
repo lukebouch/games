@@ -157,12 +157,12 @@ test('teams are even, come in apart, and can’t cut their own', () => {
   }
   const { t, at, put, keys } = setup(2, { mode: 1 });
   at(1).team = at(2).team = G.RED;
-  put(2, 0, HIGH, 480, 0, 10); put(1, -20, HIGH - 2, 480 + 18, -Math.PI / 2); t.run(0.8);
+  put(2, 0, HIGH, 480, 0, 10); put(1, -20, HIGH - 2, 480 + 6 + 2.2 * 5 - 18, -Math.PI / 2); t.run(0.8);
   assert.equal(at(2).kinds.length, 10);
   put(2, 0, HIGH, 440, 0, 12); put(1, 0, HIGH - 1, 515, 0); t.tick(); keys(1, { fire: true }); t.run(0.5);
   assert.equal(at(2).kinds.length, 12);
   at(1).team = G.BLUE;
-  put(2, 0, HIGH, 480, 0, 10); put(1, -20, HIGH - 2, 480 + 18, -Math.PI / 2); t.run(0.8);
+  put(2, 0, HIGH, 480, 0, 10); put(1, -20, HIGH - 2, 480 + 6 + 2.2 * 5 - 18, -Math.PI / 2); t.run(0.8);
   assert.ok(at(2).kinds.length < 10);
 });
 test('a team keeps what it delivered when whoever did it leaves, and wins by it', () => {

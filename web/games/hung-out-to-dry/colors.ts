@@ -14,6 +14,8 @@ export class Colors {
   /** One that is falling. */
   dropped(l: Loose) { return this.fallen.get(l.id) ?? l.id; }
   private line(id: number) { let a = this.lines.get(id); if (!a) this.lines.set(id, a = []); return a; }
+  /** A line that is somebody else's from now on. */
+  renamed(from: number, to: number) { const a = this.lines.get(from); if (a) { this.lines.set(to, a); this.lines.delete(from); } }
   /** Taken from a place, off a washing line, or `air` if it was falling. */
   took(id: number, p: Vec, air: boolean, time: number) {
     let best = 0, d = Infinity;

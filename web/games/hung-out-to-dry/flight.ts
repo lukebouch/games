@@ -3,6 +3,7 @@ import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
 import * as S from './sounds.ts';
+import { Aloft } from './aloft.ts';
 import { Eye } from './camera.ts';
 import { Colors } from './colors.ts';
 import { Director } from './director.ts';
@@ -10,27 +11,21 @@ import type { Drawn } from './drawn.ts';
 import { Engine } from './engine.ts';
 import { panels } from './hud.ts';
 import { build, type Built } from './island.ts';
-import { GAP, LEAD, Trail, falling } from './line.ts';
+import { GAP, LEAD } from './line.ts';
 import { Moments } from './moments.ts';
 import { HOLD, Parade } from './parade.ts';
-import { Ahead } from './predict.ts';
 import { World } from './scene.ts';
 import { steering } from './steer.ts';
 import { effect, type Kit } from '../../shared/client/audio.ts';
 import { padReader } from '../../shared/client/pad.ts';
 import { replaying } from '../../shared/client/replay.ts';
-import { Timeline } from '../../shared/client/timeline.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { onKey } from '../../kit/input/guard.ts';
-import { angle, clamp, lerp } from '../../kit/math.ts';
+import { clamp, lerp } from '../../kit/math.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
 import { el } from '../../kit/ui/dom.ts';
 
-/** Others are drawn this far behind. */
-const BEHIND = 0.1;
-/** When views are late, the others fly on as they were for this long before they stop. */
-const GUESS_AHEAD = 0.1;
 /** Your own laundry shrinks away from here to here as it nears the camera. */
 const HIDE = [7, 13] as const;
 type Shot = { by: number; x: number; y: number; z: number; v: G.Vec; t: number; said: boolean };
@@ -62,14 +57,18 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const box = el('div', 'hd-box', canvas);
   ctx.stage.append(box);
   // ---- state ----
-  const ahead = new Ahead(), past = new Timeline<{ time: number; v: G.View }>(), all = new Map<number, Drawn>(), engine = new Engine(signal), director = new Director(), pegs = L.pegs(), colors = new Colors();
-  let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, loose: G.Loose[] = [], lap: Lap | null = null;
+  const engine = new Engine(signal), director = new Director(), pegs = L.pegs(), colors = new Colors();
+  let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, lap: Lap | null = null;
   const shots: Shot[] = [], flying: Flying[] = [], whisks: Whisk[] = [];
   let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, watched = 0, ready = false;
   const eye = new Eye(world.cam), cam = eye.at, moments = new Moments(world), whips = new Map<number, number>();
+  const sky = new Aloft(spectating ? null : myId, {
+    happened(e, was) { snap = sky.shown; happen(e, was); },
+    renamed(from, to) { colors.renamed(from, to); },
+    gone(id) { moments.gone(id); whips.delete(id); },
+  }), { all, ahead } = sky;
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
   const you = (id: number) => (id === myId ? 'You' : who(id)), plane = (id: number) => snap?.players.find(p => p.id === id);
-  const drawn = (id: number) => { let d = all.get(id); if (!d) all.set(id, d = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, v: P.CRUISE, f: 0, on: false, life: -1, trail: new Trail(), hang: [] }); return d; };
   const steer = steering(ctx, canvas, box, () => !spectating && !!snap && snap.phase !== 'over', words => { hud.toast(words); hud.menu(); });
   const hud = panels(ctx, canvas, world.cam, cam, () => steer, who);
   hud.menu();
@@ -81,19 +80,14 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const tell = (s: (k: Kit) => void) => effect(s, snap!.clock - 0.2);
 
   function view(v: G.View, o: G.Own) {
-    const was = snap, now = performance.now() / 1000, going = v.phase === 'play';
-    snap = v; own = o;
-    if (v.loose) loose = v.loose;
-    past.push({ time: v.time, v }, now);
-    if (v.trails && !replaying()) for (const t of v.trails) { const d = drawn(t.id); d.trail.pts = []; for (let i = 0; i + 2 < t.pts.length; i += 3) d.trail.pts.push({ x: t.pts[i], y: t.pts[i + 1], z: t.pts[i + 2] }); d.life = plane(t.id)?.life ?? -1; }
-    const life = ahead.life;
-    ahead.snap(o, going && !spectating);
+    const was = snap, going = v.phase === 'play', { life } = ahead;
+    own = o;
+    sky.view(v, o, performance.now() / 1000);
+    v = snap = sky.shown!;
     if (o.life !== life && o.me) { eye.cut(); if (life) tell(S.back); }
-    for (const e of v.events) happen(e, was);
-    colors.settle(v.players, loose);
+    colors.settle(v.players, sky.loose);
     // The newest are the last on the line.
     for (const p of v.players) { let n = p.kinds.length; for (let i = whisks.length - 1; i >= 0; i--) if (whisks[i].id === p.id && whisks[i].i < 0) whisks[i].i = Math.max(0, --n); }
-    for (const id of all.keys()) if (!v.players.some(p => p.id === id)) { all.delete(id); moments.gone(id); whips.delete(id); }
     const left = Math.ceil(v.left);
     if ((going && left <= 10 || v.phase === 'ready') && left !== lastTick) tell(S.tick);
     lastTick = left;
@@ -103,21 +97,22 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   }
   /** The one place everything that happens is answered: what is heard, what is said, what is seen and what is felt. */
   function happen(e: G.Event, was: G.View | null) {
-    const show = !replaying(), d = 'id' in e ? all.get(e.id) : undefined;
+    // What nobody saw would all be seen at once by whoever looks again.
+    const show = !replaying() && !document.hidden, d = 'id' in e ? all.get(e.id) : undefined;
     if (e.e === 'take' || e.e === 'catch') {
       const n = plane(e.id)?.kinds.length ?? 1, what = e.e === 'take' ? S.take : S.grab;
       colors.took(e.id, e.p, e.e === 'catch', snap!.time);
       if (e.id === myId) tell(what(n)); else sound(v => what(n, v * 0.5), e.p, 120);
       if (show) { moments.take(e.p, e.e === 'catch'); whisks.push({ id: e.id, i: -1, p: e.p, t: 0 }); }
     } else if (e.e === 'cut') {
-      colors.lost(e.on, e.n, loose);
+      colors.lost(e.on, e.n, sky.loose);
       if (e.on === myId || e.by === myId) tell(S.cut(e.on === myId)); else sound(v => S.cut(false, v), e.p);
       if (show) { moments.cut(e.p, e.n, all.get(e.by)); whips.set(e.on, 0); }
       if (e.by === myId) { hud.shout(`Cut! ${e.n} off ${who(e.on)}`); eye.knock(0.35); } else if (e.on === myId) { hud.shout(`${who(e.by)} cut ${e.n} off you`, true); eye.knock(0.8); }
       if (show) ctx.feed(`${you(e.by)} cut ${e.n} off ${e.on === myId ? 'you' : who(e.on)}`);
       director.happened(e.by);
     } else if (e.e === 'crash') {
-      colors.lost(e.id, e.n, loose);
+      colors.lost(e.id, e.n, sky.loose);
       if (e.id === myId) { tell(S.crash()); eye.knock(1); hud.shout(e.n ? `Crashed! ${e.n} lost` : 'Crashed!', true); } else sound(S.crash, e.p, 340);
       const p = plane(e.id);
       if (show) moments.crash(e.p, e.id, e.n, d, p?.color ?? 0, p?.team ?? G.SOLO);
@@ -161,7 +156,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
 
   // ---- every frame ----
   /** Seconds until the match starts, evenly, however views come. */
-  const until = () => (snap!.phase === 'ready' ? Math.max(0, snap!.time + snap!.left - past.time(performance.now() / 1000)) : 0);
+  const until = () => (snap!.phase === 'ready' ? Math.max(0, snap!.time + snap!.left - sky.time) : 0);
   /** Once it is over everyone flies on for a moment, and then there is the lap of honor. */
   function honor(dt: number) {
     const { players, teams } = snap!;
@@ -174,7 +169,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     const start = !lap.on && lap.t >= HOLD, t = lap.t - HOLD;
     if (start) { lap.on = true; world.hoops.hide(); const p = lap.parade.at(lap.parade.lead, 1.5); if (!replaying()) for (let i = 0; i < world.puffs.some(40); i++) moments.afloat(p.x, p.y, p.z, 34); }
     for (const p of players) {
-      const d = drawn(p.id), b = lap.bodies.get(p.id);
+      const d = sky.drawn(p.id), b = lap.bodies.get(p.id);
       d.f = 0;
       if (!lap.on) { if (b && !P.step(b, P.IDLE, Math.min(dt, 0.05))) Object.assign(d, { x: b.x, y: b.y, z: b.z, yaw: b.yaw, pitch: b.pitch, w: b.w, roll: b.roll }); d.on &&= !!b; }
       else {
@@ -188,28 +183,16 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if (lap.on && !still() && Math.random() < dt * 9) { const p = lap.parade.at(lap.parade.lead, t + 1.4); moments.afloat(p.x, p.y, p.z, 26); }
   }
   function place(now: number, dt: number, part: number) {
-    if (snap!.phase === 'over') { honor(dt); return; }
-    const { a, b, f } = past.at(performance.now() / 1000, BEHIND, GUESS_AHEAD), bob = still() ? 0 : clamp((until() - 0.25) * 1.6, 0, 1);
-    for (const p of snap!.players) {
-      const d = drawn(p.id), mine = p.id === myId && !spectating ? ahead.at(part) : null;
-      if (mine) {
-        if (d.life !== ahead.life) { d.trail.reset(); d.life = ahead.life; }
-        Object.assign(d, { x: mine.x, y: mine.y, z: mine.z, yaw: mine.yaw, pitch: mine.pitch, w: mine.w, roll: mine.roll, side: mine.side, v: mine.v, f: p.f, on: true });
-      } else if (p.id === myId && !spectating) d.on = false;
-      else {
-        const pa = a.v.players.find(q => q.id === p.id), pb = b.v.players.find(q => q.id === p.id), to = pb ?? pa ?? p, from = pa && pa.life === to.life ? pa : to;
-        d.on = !((from.f | (f > 0.5 ? to.f : 0)) & G.IS_OUT) && !!(pa ?? pb);
-        if (d.life !== to.life) { d.trail.reset(); d.life = to.life; }
-        const x = lerp(from.p[0], to.p[0], f), y = lerp(from.p[1], to.p[1], f), z = lerp(from.p[2], to.p[2], f);
-        if (dt) d.v += (clamp(Math.hypot(x - d.x, y - d.y, z - d.z) / dt, 0, 120) - d.v) * Math.min(1, dt * 4);
-        const r0 = from.p[6], r1 = to.p[6];
-        Object.assign(d, { x, y, z, yaw: from.p[3] + angle(to.p[3] - from.p[3]) * f, pitch: lerp(from.p[4], to.p[4], f), w: lerp(from.p[5], to.p[5], f), roll: r1 > r0 ? r1 : Math.max(0, lerp(r0, r1, f)), side: to.f & G.LEFT ? -1 : 1, f: to.f });
-      }
-      if (!d.on) continue;
-      d.trail.push(d.x, d.y, d.z, LEAD + GAP * G.FULL);
-      d.trail.hang(d.x, d.y, d.z, p.kinds.length, d.hang);
+    const over = snap!.phase === 'over';
+    sky.frame(performance.now() / 1000, dt, part, !over);
+    snap = sky.shown!;
+    colors.settle(snap.players, sky.loose);
+    if (over) { honor(dt); return; }
+    const bob = still() ? 0 : clamp((until() - 0.25) * 1.6, 0, 1);
+    if (bob) for (const p of snap.players) {
+      const d = sky.drawn(p.id);
       // Until the start they hold their places in the row like boats at a mooring, and are back in them by then.
-      if (bob) { d.y += Math.sin(now * 1.9 + p.id * 2.1) * 0.55 * bob; d.x += Math.sin(now * 1.1 + p.id) * 0.5 * bob; d.w = Math.sin(now * 1.4 + p.id * 1.7) * 0.16 * bob; d.pitch = Math.cos(now * 1.9 + p.id * 2.1) * 0.05 * bob; }
+      d.y += Math.sin(now * 1.9 + p.id * 2.1) * 0.55 * bob; d.x += Math.sin(now * 1.1 + p.id) * 0.5 * bob; d.w = Math.sin(now * 1.4 + p.id * 1.7) * 0.16 * bob; d.pitch = Math.cos(now * 1.9 + p.id * 2.1) * 0.05 * bob;
     }
   }
   /** How much of something shows, which is none right in front of the camera. */
@@ -222,7 +205,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     world.begin();
     aged(whisks, dt, WHISK);
     for (const p of snap!.players) {
-      const d = drawn(p.id);
+      const d = sky.drawn(p.id);
       if (!d.on) continue;
       world.wreck.gone(p.id);
       world.planes.put(p.id, p.color, p.team, d.x, d.y, d.z, d.yaw, d.pitch, P.lean(d));
@@ -252,14 +235,14 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
         for (let i = 1, l = 6.5 * (1 - u) ** 0.7; i <= 9 && u < 1 && clear(x, y, z) > 0.5; i++) { const g = i / 9, bend = Math.sin(g * 5 - t * 24) * 2.1 * g * (1 - u), X = x + s * l / 9 + c * bend * 0.35, Y = y + bend * 0.32 - g * 0.12, Z = z + c * l / 9 - s * bend * 0.35; washing.rope(x, y, z, X, Y, Z, 0.055); x = X; y = Y; z = Z; }
       }
     }
-    const { hoop, pegs: bits, time } = snap!, t = past.time(performance.now() / 1000);
+    const { hoop, pegs: bits } = snap!, t = sky.time;
     for (let i = 0; i < pegs.length; i++) if (parseInt(bits[Math.floor(i / L.PEGS)] ?? '0', 32) >> i % L.PEGS & 1) {
       const g = pegs[i], s = L.strung()[Math.floor(i / L.PEGS)];
       washing.laundry({ kind: g.kind, x: g.x, y: g.y, z: g.z, yaw: s.yaw, size: 2.7, seed: i, blow: 0.15 });
     }
-    if (!over) for (const l of loose) {
+    if (!over) for (const l of sky.loose) {
       // Thrown up first. It is only where it looks to be a moment later, but never further off than it can be caught from.
-      const a = falling(l, Math.max(t, time - 0.2)), age = Math.max(0, t - l.t), up = age < 1.4 ? Math.sin(age / 1.4 * Math.PI) * (2.6 + l.id % 3 * 1.1) : 0, wild = Math.exp(-age * 1.8);
+      const a = sky.fall(l), age = Math.max(0, t - l.t), up = age < 1.4 ? Math.sin(age / 1.4 * Math.PI) * (2.6 + l.id % 3 * 1.1) : 0, wild = Math.exp(-age * 1.8);
       washing.laundry({ kind: l.kind, x: a.x, y: a.y + 1.2 + up, z: a.z, yaw: l.id + now * 0.9 - wild * 9, roll: Math.sin(now * 2 + l.id) * 0.5 + wild * Math.sin(age * 9 + l.id) * 1.6, size: 2.1, seed: colors.dropped(l), blow: 0.5 });
     }
     aged(flying, dt, POUR);
@@ -320,8 +303,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   if (spectating) { onKey(signal, { ArrowRight: cycle(1), KeyD: cycle(1), ArrowLeft: cycle(-1), KeyA: cycle(-1), Space: free }); canvas.addEventListener('click', cycle(1), { signal }); }
   const pads = padReader();
   // For measuring and looking from outside (scripts/hung-out-visit.ts).
-  (globalThis as { hungOutToDry?: unknown }).hungOutToDry = { stats: () => world.stats(), from: (at: number[] | null) => { eye.from = at; } };
+  (globalThis as { hungOutToDry?: unknown }).hungOutToDry = { sky, cam, stats: () => world.stats(), from: (at: number[] | null) => { eye.from = at; } };
   /** Back on a new connection to the same match. */
-  function rejoined() { ahead.restart(); }
+  function rejoined() { sky.rejoined(); }
   return { view, tick, frame, rejoined };
 }

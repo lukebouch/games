@@ -2,6 +2,7 @@ import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
 import { GAP, LEAD, Trail, falling, lengthOf, nearest } from './line.ts';
+import { Controls } from './controls.ts';
 import { newBrain, think, type Brain, type Look } from './robot.ts';
 import { read } from './input.ts';
 import { wire } from './wire.ts';
@@ -9,17 +10,16 @@ import { FLIGHTS } from './music.ts';
 import { Diary } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
-import { pick, round, shuffle, tidy } from '../../kit/math.ts';
+import { pick, round, shuffle, tidy, turn } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
 import { NotTwice, endMusic, shift } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
-import { Inbox } from '../../kit/net/inbox.ts';
 import { byId, isRobot } from '../../kit/robots.ts';
 
 type Seat = {
-  id: number; color: number; team: number; score: number; inbox: Inbox<P.Control>; k: P.Control; b: P.Body; brain: Brain;
+  id: number; color: number; team: number; score: number; inbox: Controls; k: P.Control; b: P.Body; brain: Brain;
   /** Their line, front first. */
   kinds: number[]; trail: Trail; hang: number[];
   /** Until they are back, until they can be cut, until they can be cut again, and until a touch of the ground or sea is worth saying. */
@@ -63,7 +63,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const at = Math.floor(Math.random() * L.spots().length);
     this.hoop = { at, next: this.another(at), left: G.STAY };
     this.seats = new Seats(ctx, (id, color): Seat => { const team = this.smaller(); return {
-      id, color, team, score: 0, inbox: new Inbox(P.IDLE, (next, skipped) => ({ ...next, roll: next.roll || skipped.roll, fire: next.fire || skipped.fire })), k: P.IDLE, b: this.start(team), brain: newBrain(),
+      id, color, team, score: 0, inbox: new Controls(), k: P.IDLE, b: this.start(team), brain: newBrain(),
       kinds: [], trail: new Trail(), hang: [], out: 0, safe: 0, rest: 0, touch: 0, life: 1, pins: G.PINS, pinIn: 0, cool: 0,
     }; }, G.NAMES);
     for (const p of this.teams ? shuffle(ctx.players()) : ctx.players()) if (p.connected) this.seats.add(p.id, p.color);
@@ -119,7 +119,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   remove(id: number) {
     const s = this.seats.find(id);
     if (!s) return;
-    const vacate = () => { const was = { ...s }; this.seats.vacate(s); this.diary?.note('remove', was, s.id); };
+    const vacate = () => { const was = { ...s }; this.fresh = true; this.seats.vacate(s); this.diary?.note('remove', was, s.id); };
     if (this.ctx.settings.robots) { vacate(); return; }
     // Without robots the seat goes, and so that teams stay even, so does a robot against them. If there is none, one takes the seat after all.
     const even = this.teams && this.seats.people.length > 1 && this.count(1 - s.team) >= this.count(s.team), extra = even ? this.seats.robots.find(r => r.team !== s.team) : undefined;
@@ -143,11 +143,8 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   private play() {
     const { list } = this.seats;
     let look: Look | null = null;
-    // Everyone's controls are used up even if a robot is flying, so nothing old is waiting when they are back.
-    for (const s of list) {
-      const k = s.inbox.next();
-      s.k = this.seats.connected(s.id) ? k : s.out ? P.IDLE : think(s.id, look ??= this.look(), s.brain, this.ctx.settings.skill);
-    }
+    // Robots all look before anyone moves.
+    for (const s of list) if (this.seats.connected(s.id)) { if (s.out) { s.inbox.idle(); s.k = P.IDLE; } } else s.k = s.out ? P.IDLE : think(s.id, look ??= this.look(), s.brain, this.ctx.settings.skill);
     for (const s of list) this.fly(s);
     for (const s of list) this.hangUp(s);
     for (const s of list) if (!s.out) { this.cutters(s); this.collect(s); }
@@ -164,7 +161,9 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       return;
     }
     s.b.n = s.kinds.length;
-    if (P.step(s.b, s.k, TICK)) { this.crash(s); return; }
+    let crashed;
+    if (this.seats.connected(s.id)) ({ k: s.k, crashed } = s.inbox.fly(s.b)); else crashed = P.step(s.b, s.k, TICK);
+    if (crashed) { this.crash(s); return; }
     s.touch = Math.max(0, s.touch - TICK);
     const sea = L.ground(s.b.x, s.b.z) < 0.2;
     if (!s.touch && (sea ? s.b.y <= P.SKIM + 0.01 : s.b.y <= L.ground(s.b.x, s.b.z) + P.CLEAR + 0.01)) { s.touch = 0.6; this.say({ e: sea ? 'splash' : 'scrape', id: s.id, p: this.at(s.b) }); }
@@ -179,8 +178,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   private hangUp(s: Seat) {
     if (s.out) { s.hang.length = 0; return; }
-    const t = P.rolling(s.b) ? 0 : 1; // the line doesn't follow the sideways kick of a roll quite so closely
-    s.trail.push(s.b.x, s.b.y - 0.2 * t, s.b.z, LEAD + GAP * G.FULL);
+    s.trail.push(s.b.x, s.b.y, s.b.z, LEAD + GAP * G.FULL);
     s.trail.hang(s.b.x, s.b.y, s.b.z, s.kinds.length, s.hang);
   }
   /** Everything from piece `i` of their line falls. */
@@ -309,11 +307,11 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     return {
       time: round(this.time), clock: this.ctx.music.now(), phase: this.phase.name, left: round(this.phase.left, 100), hoop: { ...this.hoop, left: round(this.hoop.left, 100) }, pegs, teams: this.teams ? [...this.won] : [],
       players: [...this.seats.list].sort(byId).map(s => {
-        const { b } = s, on = !s.out && P.boosting(b, s.k);
+        const { b } = s, { off } = s.inbox, on = !s.out && P.boosting(b, s.k);
         return {
           id: s.id, color: s.color, team: s.team, score: s.score, kinds: s.kinds.join(''), life: s.life,
           f: (s.out ? G.IS_OUT : 0) | (s.safe ? G.SAFE : 0) | (on ? G.BOOSTING : 0) | (b.side < 0 ? G.LEFT : 0),
-          p: [round(b.x, 100), round(b.y, 100), round(b.z, 100), round(b.yaw), round(b.pitch), round(b.w, 100), round(b.roll, 100)],
+          p: [round(b.x + off.get(0), 100), round(b.y + off.get(1), 100), round(b.z + off.get(2), 100), round(turn(b.yaw + off.get(3))), round(b.pitch), round(b.w, 100), round(b.roll, 100)],
         };
       }),
       loose: fresh || changed ? this.loose.map(({ by: _, rest: __, ...l }) => tidy(l, 100)) : null,
@@ -323,7 +321,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   viewFor(id: number): G.Own {
     const s = this.seats.find(id);
-    return { ack: s?.inbox.ack ?? 0, me: s && !s.out ? tidy(s.b, 10000) : null, pins: s?.pins ?? 0, pinIn: s && s.pins < G.PINS ? round(s.pinIn / G.REPIN, 100) : 0, out: round(s?.out ?? 0, 100), life: s?.life ?? 0 };
+    return { ack: s?.inbox.ack ?? 0, me: s && !s.out ? tidy(s.inbox.known(s.b), 10000) : null, pins: s?.pins ?? 0, pinIn: s && s.pins < G.PINS ? round(s.pinIn / G.REPIN, 100) : 0, out: round(s?.out ?? 0, 100), life: s?.life ?? 0 };
   }
 }
 

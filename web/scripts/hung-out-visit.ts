@@ -49,7 +49,9 @@ const server = spawn(process.execPath, ['--import', PATCH, 'shared/server/main.t
 let asked = 0; const waiting = new Map<number, [(v: unknown) => void, (e: Error) => void]>();
 server.on('message', (m: { id: number; value?: unknown; error?: string }) => { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w?.[1](new Error(m.error)); else w?.[0](m.value); });
 process.env.PORT = String(port);
-const dev = await createServer({ root: join(root, 'shared/client'), configFile: join(root, 'vite.config.ts'), logLevel: 'error', cacheDir: join(root, `node_modules/.cache/visit-${port}`), server: { port: front, strictPort: true, hmr: false, watch: null } });
+const cacheDir = join(root, `node_modules/.cache/visit-${port}`);
+process.on('exit', () => rmSync(cacheDir, { recursive: true, force: true }));
+const dev = await createServer({ root: join(root, 'shared/client'), configFile: join(root, 'vite.config.ts'), logLevel: 'error', cacheDir, server: { port: front, strictPort: true, hmr: false, watch: null } });
 await dev.listen();
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 
@@ -136,5 +138,5 @@ try {
 } catch (e) {
   failed = true; console.log(e);
   for (const c of browser.contexts()) for (const [i, p] of c.pages().entries()) await p.screenshot({ path: join(out, `stuck-${i}.png`) }).catch(() => {});
-} finally { await browser.close(); server.kill(); await dev.close(); rmSync(join(root, `node_modules/.cache/visit-${port}`), { recursive: true, force: true }); }
+} finally { await browser.close(); server.kill(); await dev.close(); }
 process.exit(failed ? 1 : 0);

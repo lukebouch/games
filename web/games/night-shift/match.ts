@@ -6,7 +6,7 @@ import { maps } from './maps/index.ts';
 import { read } from './input.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
-import { plural } from '../../kit/format.ts';
+import { mmss, plural } from '../../kit/format.ts';
 import { round, shuffle } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
 import { NotTwice, cutTo, endMusic } from '../../kit/match/music.ts';
@@ -111,6 +111,24 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   private tell(event: G.GameEvent, by: Heard['by'] = 'all') { this.events.must({ event, by }); this.diary.event(event); }
   journal() { return this.diary.text(); }
+  journalPage(from?: number) { return this.diary.page(from); }
+  monitor() {
+    const g = this.guard;
+    // Until the report, only the ledger tells the guard how much was delivered, and never by whom.
+    return {
+      facts: {
+        Museum: this.museum.name, Phase: this.phase.name, 'Time left': mmss(this.phase.left),
+        Delivered: `${this.ledgered} of ${this.target}`, Jailed: this.thieves.filter(t => t.jailed).length,
+      },
+      players: [
+        { id: g.id, name: this.guardName(), stats: { Role: this.botOn ? 'Guard (robot)' : 'Guard', Catches: g.caught, 'False alarms': g.fooled } },
+        ...this.thieves.map(t => ({
+          id: t.id, name: this.nameOf(t.id),
+          stats: { Role: 'Raccoon', Status: t.jailed ? 'Jailed' : 'Free', Caught: t.caught, Freed: t.freed, ...(this.phase.is('over') && { Delivered: t.stole }) },
+        })),
+      ],
+    };
+  }
   private sees(p: Vec) { return G.inLight(this.museum, this.guard, p, this.settings.beam); }
 
   join(id: number) {

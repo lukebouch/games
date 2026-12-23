@@ -17,8 +17,10 @@ import { decoNear, gridOf } from './bake.ts';
 import { Cover, type Entry } from './cover.ts';
 import { splash } from './splat.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
+import type { MatchStats } from '../../shared/server/match.ts';
 import './music.ts';
 import { read, type Input } from './wire.ts';
+import { mmss } from '../../kit/format.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic } from '../../kit/match/music.ts';
@@ -187,6 +189,31 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   find(id: number) { return this.seats.find(id); }
   private say(e: Fresh<K.GameEvent>) { const made = { ...e, id: ++this.eventId } as K.GameEvent; this.events.must(made); this.diary?.event(made); }
   journal() { return this.diary?.text() ?? null; }
+  journalPage(from?: number) { return this.diary?.page(from) ?? null; }
+
+  /** Paintball and Splashdown share the clock, teams and seats. */
+  protected scoreboard(facts: MatchStats['facts'], stats: (p: Player) => Record<string, string | number>): MatchStats {
+    const [red, blue] = this.teamScores;
+    return {
+      facts: {
+        Map: this.world.name, ...facts, Phase: this.overtime && this.phase.is('play') ? 'overtime' : this.phase.name,
+        'Time left': this.exploring && this.phase.is('play') ? 'No limit' : mmss(this.phase.left * TICK),
+        ...(this.teams && { Red: red, Blue: blue }), ...(this.ring && { 'Still in': this.players.filter(p => !p.fate).length }), Robots: this.seats.robots.length,
+      },
+      players: this.players.map(p => ({
+        id: p.id, name: p.bot || this.seats.name(p.id), stats: { ...(this.teams && { Team: G.TEAM_NAMES[p.team] }), ...stats(p) },
+      })),
+    };
+  }
+  monitor() {
+    return this.scoreboard({
+      Mode: G.MODE_NAMES[this.settings.mode], ...(this.round && { Round: this.round.number, Attacking: G.TEAM_NAMES[this.round.attack] }),
+    }, p => ({
+      Status: p.away ? 'Away' : p.alive ? 'Alive' : p.back ? 'Respawning' : 'Out',
+      ...(this.flags && { Captures: p.caps }), ...(G.isHill(this.settings.mode) && { 'Hill seconds': this.scoreOf(p) }),
+      ...(this.exploring ? { Gun: G.specOf(p.weapon.gun).name } : { Splats: p.splats, Outs: p.outs, Rank: p.rank }),
+    }));
+  }
 
   accepting() { return this.phase.is('ready') || (this.phase.is('play') && !this.overtime && this.phase.left > G.ticks(30)); }
   join(id: number, color: number) {

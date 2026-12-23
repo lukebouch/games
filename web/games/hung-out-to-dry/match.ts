@@ -9,6 +9,7 @@ import { wire } from './wire.ts';
 import { BEAT, SONGS } from './music.ts';
 import { Diary } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
+import { mmss } from '../../kit/format.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { clamp, pick, round, shuffle, tidy, turn } from '../../kit/math.ts';
 import { LEAD as AHEAD } from '../../shared/music.ts';
@@ -87,6 +88,22 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.diary = new Diary(this, ctx.settings);
   }
   journal() { return this.diary?.text() ?? null; }
+  journalPage(from?: number) { return this.diary?.page(from) ?? null; }
+  monitor() {
+    return {
+      facts: {
+        Phase: this.phase.name, 'Time left': mmss(this.phase.left), Mode: this.teams ? 'Two teams' : 'Free for all',
+        ...(this.teams ? { Red: this.won[G.RED], Blue: this.won[G.BLUE] } : { Delivered: this.tally.delivered }), Crashes: this.tally.crashes,
+      },
+      players: this.seats.list.map(s => ({
+        id: s.id, name: this.names.get(s.id) ?? this.seats.name(s.id),
+        stats: {
+          ...(this.teams && { Team: G.TEAM_NAMES[s.team] }), Pilot: this.flown(s) ? 'Robot' : 'Player',
+          Delivered: s.score, Carrying: s.kinds.length, 'Best delivery': s.best, Cuts: s.cuts,
+        },
+      })),
+    };
+  }
   /** Told to everyone, and written down. `from` is whose line a caught piece fell from. */
   private say(e: G.Event, must = false, from?: number) { if (must) this.events.must(e); else this.events.add(e); this.diary?.event(e, from); }
   private staff() { this.seats.staff(G.robotsFor(this.ctx.settings, this.seats.people.length), { worst: r => ranked(r, s => -s.score)[0], gone: s => this.spill(s, 0) }); }

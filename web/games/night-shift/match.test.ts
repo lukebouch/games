@@ -321,15 +321,20 @@ test('a lone thief needs five treasures and two need seven; alone, one carries s
 });
 test('alarms and the count reach the guard late, and say no more than the gallery', () => {
   const { night, m, ts: [t], go, park, beside, run } = setup(3);
+  const before = night.monitor();
   park(); Object.assign(t, beside(m.cases[0])); go(t.id, { a: true }, G.STEAL_TIME * 60 + 2);
+  assert.deepEqual(night.monitor().players, before.players);
   night.view(); assert.equal(night.viewFor(1).alarm, -1);
   run(G.alarmDelay(night.thieves.length) + 0.1);
   night.view();
   assert.deepEqual(night.viewFor(1).events, [{ e: 'alarm', gallery: m.galleryAt(m.cases[0]) }]);
   assert.equal(night.viewFor(1).alarm, m.galleryAt(m.cases[0]));
   Object.assign(t, m.exits[0]); go(t.id, {});
+  assert.deepEqual(night.monitor().players, before.players);
+  assert.equal(night.monitor().facts.Delivered, `0 of ${night.target}`);
   night.view(); assert.equal(night.viewFor(1).delivered, 0); assert.equal(night.viewFor(t.id).delivered, 1);
   run(G.LEDGER_DELAY + 0.1); night.view(); assert.equal(night.viewFor(1).delivered, 1);
+  assert.equal(night.monitor().facts.Delivered, `1 of ${night.target}`);
 });
 test('through a real room, the guard is never sent a thief the light does not touch', () => {
   const room = new Room('TST', [nightShift], () => 0);

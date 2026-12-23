@@ -75,6 +75,7 @@ export class Diary {
     });
   }
   text() { return this.j.text(); }
+  page(from?: number) { return this.j.page(from); }
   private who(id: number) {
     const name = this.m.seats.name(id) || (this.names.get(id) ?? '');
     this.names.set(id, name);

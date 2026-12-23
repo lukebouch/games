@@ -177,6 +177,9 @@ test('a splat: hit, out, score, feed, wait, back with a shield that shooting end
   const { m, splat, go } = setup(2);
   m.view();
   splat(1, 2);
+  const { facts, players } = m.monitor();
+  assert.deepEqual([facts.Red, facts.Blue], m.teamScores);
+  assert.deepEqual(players!.map(p => [p.stats.Splats, p.stats.Outs, p.stats.Status]), [[1, 0, 'Alive'], [0, 1, 'Respawning']]);
   const v = m.view(), kinds = v.events.map(e => e.e);
   assert.deepEqual(kinds, ['shot', 'hit', 'out']);
   assert.deepEqual(v.events.map(e => e.id), [...v.events.keys()].map(i => i + v.events[0].id));
@@ -199,6 +202,13 @@ test('a splat: hit, out, score, feed, wait, back with a shield that shooting end
   assert.ok(flags & K.SHIELDED);
   go({ 2: { b: K.FIRE } }); assert.equal(p.shield, 0);
   const b = m.find(1)!; b.shield = 0; go({}, 130); assert.equal(m.viewFor(2).shield, 0);
+});
+
+test('the Explore scoreboard has no time limit or competition scores', () => {
+  const { m } = setup(1, { mode: G.EXPLORE });
+  const { facts, players } = m.monitor();
+  assert.equal(facts['Time left'], 'No limit');
+  assert.deepEqual(players![0].stats, { Status: 'Alive', Gun: 'Rifle' });
 });
 
 test('a shield stops paint', () => {
@@ -406,6 +416,9 @@ test('teams hold the hill together, and leaving or falling out lets go', () => {
   const { m, put, go, leave, remove } = setup(4, { mode: G.CAPTURE_HILL }), [a, b] = ids(m, 0), [c, d] = ids(m, 1);
   put(a, 0, 20); put(b, 1, 20); go({}, 60);
   assert.deepEqual(m.teamScores, [1, 0]);
+  const { facts, players } = m.monitor();
+  assert.deepEqual([facts.Mode, facts['Time left'], facts.Red], ['Capture the Hill', '4:59', 1]);
+  assert.equal(players!.find(p => p.id === a)!.stats['Hill seconds'], 1);
   put(c, 0, 21); go(); assert.equal(m.hill.state, 'contested');
   leave(c); assert.equal(m.hill.state, 'held'); go({}, 60); assert.deepEqual(m.teamScores, [2, 0]);
   put(d, 0, 21); go(); assert.equal(m.hill.state, 'contested');

@@ -2,9 +2,11 @@
 // Each line has `t`, seconds since the match began, and `k`, what kind of line it is. The first line is `match`, and carries
 // `legend`: what each kind means, so that whoever reads the file needs nothing else.
 import { TICK } from '../../shared/protocol.ts';
+import { clamp } from '../math.ts';
 
 /** Lines kept at most, so that a long match can't take up the server's memory. The rest are counted. */
 const MOST = 200_000;
+const PAGE = 100;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -43,6 +45,12 @@ export class Journal {
   end(o: object) { if (this.done) return; this.line('end', o); this.done = true; }
 
   private line(k: string, o: object) { this.lines.push(JSON.stringify({ t: r2(this.ticks() * TICK), k, ...o })); }
+
+  /** Only lines already written. The file's `stopped` and `full` lines don't take up a place here. */
+  page(from = this.lines.length - PAGE) {
+    const total = this.lines.length, start = clamp(Math.floor(from) || 0, 0, total);
+    return { from: start, lines: this.lines.slice(start, start + PAGE), total, dropped: this.dropped };
+  }
 
   /** All of it, as a file. A match ended early ends with `stopped`. */
   text() {

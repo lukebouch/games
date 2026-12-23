@@ -136,4 +136,5 @@ export class Journal {
 
   /** All of it, as a file. */
   text() { return this.lines.text(); }
+  page(from?: number) { return this.lines.page(from); }
 }

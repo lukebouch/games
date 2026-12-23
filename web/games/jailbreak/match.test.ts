@@ -27,6 +27,20 @@ function setup(n: number, settings: Partial<G.Settings> = {}) {
 const npc = (id: L.NpcId) => L.NPCS.findIndex(n => n.id === id);
 const offer = (id: L.NpcId, get: I.ItemId | '$', give?: I.ItemId) => I.SHOPS[id].offers.findIndex(o => o.get[0] === get && (!give || o.give[0] === give));
 
+test('the scoreboard covers the countdown and robot stand-ins without giving away money or inventory', () => {
+  const { m, run, at, give, leave } = setup(1);
+  assert.equal(m.journalPage(), null);
+  assert.equal(m.monitor().facts.Phase, 'ready');
+  run(5);
+  const stats = m.monitor();
+  assert.equal(stats.facts.Elapsed, '0:05');
+  assert.equal(stats.players[0].stats.Health, G.HEALTH);
+  at(1).money = 500; give(1, 'gas', 1);
+  assert.deepEqual(m.monitor(), stats);
+  leave(1);
+  assert.equal(m.monitor().players[0].stats.Control, 'Robot');
+});
+
 test('everyone wakes up in the hall with a hoe and no money', () => {
   const { m, go, at } = setup(2);
   assert.ok(go());

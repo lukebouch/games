@@ -151,4 +151,5 @@ export class Diary {
   }
 
   text() { return this.j.text(); }
+  page(from?: number) { return this.j.page(from); }
 }

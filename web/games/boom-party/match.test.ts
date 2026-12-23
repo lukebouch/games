@@ -30,6 +30,20 @@ function setup(n: number, change: Partial<G.Settings> = {}) {
 }
 const run = (room: BoomMatch, s: number) => { for (let i = 0; i < s * 60; i++) room.tick(); };
 
+test('reading the scoreboard and journal leaves the map and a bomb drop for the next view', () => {
+  const { room, ps, go } = setup(3);
+  go(ps[0], 0, 0, true);
+  const before = room.monitor();
+  assert.equal(before.facts.Bombs, 1);
+  assert.equal(JSON.parse(room.journalPage().lines.at(-1)!).k, 'drop');
+  const view = room.view();
+  assert.ok(view.map);
+  assert.deepEqual(view.events.map(e => e.e), ['drop']);
+  run(room, G.defaults().fuse + 0.1);
+  const after = room.monitor();
+  assert.deepEqual([after.facts.Standing, after.players[0].stats.Lives, before.players[0].stats.Lives], [2, 0, 1]);
+});
+
 test('a bomb breaks boxes, spares steel, and kills its owner', () => {
   const { room, ps, go } = setup(3);
   const before = [...room.map];

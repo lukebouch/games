@@ -206,7 +206,12 @@ test('a team keeps what it delivered when whoever did it leaves, and wins by it'
   assert.deepEqual([end(4, 1), end(1, 4), end(3, 3), end(0, 0)], ['Red team wins!', 'Blue team wins!', 'Red and Blue tie!', 'Nobody delivered anything!']);
   const { t, m, at, put } = setup(3, { mode: 1 }), s = L.spots()[m.hoop.at], { team } = at(1);
   put(1, s.x, s.y, s.z + 20, 0, 7); t.run(1);
+  const pilot = m.monitor().players.find(p => p.id === 1)!;
+  assert.deepEqual([pilot.stats.Team, pilot.stats.Delivered, pilot.stats.Carrying, pilot.stats['Best delivery']], [G.TEAM_NAMES[team], 7, 0, 7]);
   assert.equal(m.won[team], 7); t.remove(1); assert.equal(m.won[team], 7);
+  const { facts } = m.monitor();
+  assert.ok('Red' in facts);
+  assert.deepEqual([facts.Red, facts.Blue], m.won);
   assert.deepEqual((t.view() as G.View).teams, m.won); assert.deepEqual((testMatch(hungOutToDry, 2).view() as G.View).teams, []);
 });
 test('a robot evens up two teams, whoever comes and goes, and goes when it isn’t needed', () => {

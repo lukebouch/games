@@ -260,6 +260,16 @@ export class Splashdown extends PaintballMatch {
   /** There are no ranks: what anyone has, they found. */
   protected override earn() {}
   protected override rankAs() {}
+  override monitor() {
+    const party = !this.teams ? R.SOLO : G.together(this.settings) ? R.TOGETHER : R.SIDES;
+    return this.scoreboard({ Mode: R.SETTINGS.party.options[party][1], Surprise: DAYS[this.day].name }, p => {
+      const b = p.body as Jumper;
+      return {
+        Status: p.away ? 'Away' : !p.alive ? 'Out' : b.aboard ? 'Aboard' : b.air ? 'Parachuting' : 'In play',
+        Soaked: p.splats, ...(p.alive && { Wetness: `${Math.round(this.soak.of(p.id) * 100)}%` }),
+      };
+    });
+  }
   override viewFor(id: number): Own { this.syncParts(); const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); const use = this.meant.get(id); return Object.assign({ ...own, ...(got ? { got } : {}), ...(use === undefined ? {} : { use }) }, ...this.ownParts.map(q => q.own!(id))); }
 
   // ---- coming down ----

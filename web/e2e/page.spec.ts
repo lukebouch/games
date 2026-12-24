@@ -1,4 +1,5 @@
 // How the page itself behaves around a game: keys, focus, loading and updates.
+import type { ElementHandle } from '@playwright/test';
 import { create, drawn, endMatch, expect, join, pad, painted, pick, start, test, told, watch, type Guest } from './kit.ts';
 
 const GAME = /\/assets\/boom-party-.*\.js$/;
@@ -258,6 +259,36 @@ test('a field that isn’t drawn is taken for a blank screen', async ({ visit })
   await expect.poll(() => painted(g), { timeout: 30_000 }).toBeLessThan(4);
   await g.page.evaluate(() => { (window as any).blank = false; document.querySelector<HTMLElement>('#stage canvas')!.style.opacity = '0'; });
   expect(await painted(g)).toBe(0);
+});
+
+test('paintball can be tried again once the browser lets it draw, and only a graphics card that stops is reported', async ({ visit }) => {
+  const g = await visit(), sent: { t: string; text?: string }[] = [], lost = () => sent.filter(m => m.t === 'report' && m.text === 'WebGL context lost').length;
+  g.page.on('websocket', ws => ws.on('framesent', f => sent.push(JSON.parse(String(f.payload)))));
+  await g.ctx.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext as any; (window as any).refuse = true;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...a: unknown[]) {
+      if (kind !== 'webgl2' || !(window as any).refuse) return real.call(this, kind, ...a);
+      this.dispatchEvent(new WebGLContextEvent('webglcontextcreationerror', { statusMessage: 'blocked' })); return null;
+    } as any;
+  });
+  await create(g); await pick(g, 'Paintball'); await start(g);
+  const again = g.page.locator('.pb-load').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => sent.some(m => m.text === 'No WebGL context: blocked')).toBe(true);
+  // Being refused is what this is about, and the page says so in the console.
+  expect(g.problems.every(p => /WebGL/.test(p)), g.problems.join('\n')).toBe(true); g.problems.length = 0;
+  await g.page.evaluate(() => { (window as any).refuse = false; });
+  await again.click(); await drawn(g);
+
+  const field = await g.page.locator('canvas[aria-label="The field"]').elementHandle() as ElementHandle<HTMLCanvasElement>, gone = () => field.evaluate(c => c.getContext('webgl2')!.isContextLost());
+  await field.evaluate(c => { const x = c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!; x.loseContext(); setTimeout(() => x.restoreContext(), 1500); });
+  await expect(g.page.getByText('The graphics card stopped.')).toBeVisible();
+  await expect.poll(lost).toBe(1);
+  await expect.poll(gone).toBe(false); await drawn(g);
+  // The end of the match throws the field away, and its context with it.
+  await endMatch(g); await expect.poll(gone).toBe(true);
+  await g.page.waitForTimeout(500);
+  expect(lost()).toBe(1);
 });
 
 test('paintball carries on through a dropped connection, on the same field, and its controls count again', async ({ visit }) => {

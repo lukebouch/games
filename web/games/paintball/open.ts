@@ -40,7 +40,9 @@ export function openField(ctx: Context<Settings, Input>, extra?: Extra | (() => 
       waiting = []; screen = s;
     } catch (e) {
       console.error(e); reportError('paintball webgl', e);
-      card.show({ words: 'This game needs WebGL, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.' });
+      // Chrome gives a site no WebGL for a minute or two after the graphics card stops, even once reloaded, so it is worth another try. Nothing was begun, as this is the first thing the field asks for.
+      if (e instanceof Error && e.message.includes('creating WebGL context')) card.show({ words: 'Your browser isn’t letting this game draw in 3D. If the graphics card just stopped, wait a minute or two and try again. If not, turn on hardware acceleration or try another browser.', retry: () => void start() });
+      else card.show({ words: 'This game needs WebGL, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.' });
     }
   }
   void start();

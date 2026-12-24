@@ -1012,7 +1012,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       probe.endRender();
       if (!flight) overlay(now, w, h);
     }
-    if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (settling) settle(now, dt); else if (lostShown) say(null);
+    if (field.lost) say('The graphics card stopped. If this stays, wait a minute or two, then reload the page.'); else if (settling) settle(now, dt); else if (lostShown) say(null);
     lostShown = field.lost;
   }
   let lostShown = false;

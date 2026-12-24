@@ -17,6 +17,7 @@ function setup() {
     return 'file-' + kept.length;
   });
   rooms.set(room.code, room);
+  monitor.follow(room);
   const p = room.join('Ann', 'private-token', () => {}) as Player, q = room.join('Bob', 'other-token', () => {}) as Player;
   room.pick(p, boomParty.info.id);
   room.start(p);
@@ -49,7 +50,7 @@ test('read-only snapshots and subsequent events have bounded histories, server, 
   assert.equal(detail.players[0].fps?.avg, 55);
   assert.ok(detail.stats?.players?.some(o => o.name === 'Ann'));
   assert.ok(detail.lines > 0);
-  assert.equal(monitor.page('ABC', detail.instance, 1, 0)?.total, detail.lines);
+  assert.equal(monitor.page({ room: 'ABC', instance: detail.instance, match: 1 }, 0)?.total, detail.lines);
   assert.doesNotMatch(JSON.stringify(first), /private-token|other-token/);
   assert.equal(monitor.update('', 0, false).detail, undefined);
   for (let i = 0; i < 121; i++) sample();
@@ -139,7 +140,7 @@ test('marking a moment survives saving the journal but never leaks to players or
   assert.doesNotMatch(kept[0].log, /Private note|admin.mark|private-token/);
   assert.equal(monitor.mark('ABC', mark), null);
   room.start(p);
-  assert.equal(monitor.page('ABC', instance, 1), null);
+  assert.equal(monitor.page({ room: 'ABC', instance, match: 1 }), null);
   assert.equal(monitor.mark('ABC', mark), null);
   assert.equal(monitor.archive(room).issues.length, 0);
   assert.equal(monitor.archive(room).samples.length, 0);
@@ -151,6 +152,114 @@ test('marking a moment survives saving the journal but never leaks to players or
   assert.equal(next.matches, 1);
   assert.notEqual(view().detail?.instance, instance);
   assert.equal(monitor.mark('ABC', mark), null);
-  assert.equal(monitor.page('ABC', instance, 1), null);
+  assert.equal(monitor.page({ room: 'ABC', instance, match: 1 }), null);
   assert.equal(view().rooms[0].issues, 0);
+});
+
+test('a room keeps its own recent marks when other rooms fill the global feed', () => {
+  const { monitor, view } = setup();
+  const { instance, lines } = view().detail!;
+  const mark = monitor.mark('ABC', { instance, match: 1, line: lines, seconds: 0, note: 'Important' })!;
+  assert.deepEqual(view().previous?.issues, []);
+  assert.deepEqual(merge(undefined, view()).roomIssues, [mark]);
+  for (let i = 0; i < 210; i++) monitor.notice('warn', 'refused', { reason: 'Unrelated' });
+  const latest = merge(undefined, view());
+  assert.equal(latest.rooms[0].issues, 1);
+  assert.equal(latest.issues.find(i => i.id === mark.id), undefined);
+  assert.deepEqual(latest.roomIssues, [mark]);
+  assert.deepEqual(monitor.incident(mark.id), mark);
+  monitor.notice('error', 'client.error', { room: 'ABC', text: 'Another' });
+  const next = monitor.update('ABC', 0, false, latest.issues.at(-1)?.id);
+  const merged = merge(latest, next);
+  assert.equal(merged.roomIssues[1].message, 'Another');
+  assert.equal(merge(merged, next).roomIssues.length, 2);
+  assert.deepEqual(merge(undefined, view()).roomIssues, merged.roomIssues);
+  assert.deepEqual(merge(merged, monitor.update('', 0, true)).roomIssues, []);
+});
+
+test('busy rooms only send issue summaries once and retain full reports on demand', () => {
+  const { monitor, room, view } = setup();
+  const stack = 'Error in drawing\n' + 'x'.repeat(900);
+  for (let index = 0; index < 200; index++) monitor.notice('error', 'client.error', { room: 'ABC', text: 'Render ' + index, stack });
+  const update = view(), data = merge(undefined, update);
+  assert.deepEqual(update.previous?.issues, []);
+  assert.doesNotMatch(JSON.stringify(update), /Error in drawing/);
+  assert.equal(data.roomIssues.length, 60);
+  assert.equal(data.issues.length, 200);
+  const last = data.issues.at(-1)!;
+  assert.equal(last.hasStack, true);
+  assert.equal(monitor.incident(last.id)?.stack, stack);
+  assert.equal(monitor.archive(room).issues.at(-1)?.stack, stack);
+  monitor.notice('error', 'client.error', { room: 'ABC', text: 'One more', stack });
+  const next = monitor.update('ABC', 0, false, last.id);
+  assert.equal(next.issues?.length, 1);
+  assert.doesNotMatch(JSON.stringify(next), /Error in drawing/);
+  assert.equal(merge(data, next).roomIssues.length, 60);
+});
+
+test('a full live snapshot uses a fixed cutoff, includes device reports and never finalizes a match', async () => {
+  const { monitor, room, p, view } = setup();
+  const lines = [JSON.stringify({ k: 'match', t: 0 }), ...Array.from({ length: 219 }, (_, i) => JSON.stringify({ k: 'jump', i }))];
+  const first = room.match!;
+  first.journalPage = (from = 0) => ({ from, lines: lines.slice(from, from + 100), total: lines.length, dropped: 3 });
+  let finalized = false;
+  first.journal = () => { finalized = true; return null; };
+  room.device(p, 1, { w: 320, h: 600, dpr: 2, saver: true });
+  room.fps(p, 1, { min: 30, max: 50, avg: 44 });
+  const place = { room: 'ABC', instance: view().detail!.instance, match: 1 };
+  assert.equal(monitor.snapshot({ ...place, match: 2 }), null);
+  const stream = monitor.snapshot(place)!;
+  assert.ok(stream);
+  lines.push('{"k":"late"}');
+  room.device(p, 1, { w: 640, h: 480, dpr: 2, saver: true });
+  assert.equal(finalized, false);
+  room.toSetup(p); room.start(p);
+  assert.equal(finalized, true);
+  assert.equal(monitor.snapshot(place), null);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const rows = chunks.join('').trimEnd().split('\n');
+  assert.equal(chunks.length, 4);
+  assert.equal(JSON.parse(rows[0]).devices[0].w, 320);
+  assert.equal(JSON.parse(rows[0]).fps[0].avg, 44);
+  assert.deepEqual(rows.slice(1, -1), lines.slice(1, -1));
+  assert.deepEqual(JSON.parse(rows.at(-1)!), { k: 'full', dropped: 3 });
+});
+
+test('a failing game reader does not interfere with reporting or archiving a room crash', () => {
+  const { monitor, room, kept, view } = setup();
+  room.match!.journalPage = room.match!.monitor = () => { throw new Error('broken game'); };
+  monitor.notice('error', 'room.crash', { room: room.code, error: 'Failed' });
+  assert.equal(view().detail?.lines, 0);
+  assert.equal(view().detail?.stats, undefined);
+  room.abandoned('Room crashed');
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].details.issues[0].message, 'Failed');
+});
+
+test('a stop and rematch between live samples both appear exactly once in room activity', () => {
+  const { room, p, sample, view } = setup();
+  sample();
+  room.toSetup(p);
+  room.start(p);
+  sample(); sample();
+  const changes = view().detail!.changes.filter(c => c.text.startsWith('Match')).map(c => [c.text, c.match]);
+  assert.deepEqual(changes, [['Match started', 1], ['Match stopped early', 1], ['Match started', 2]]);
+});
+
+test('visits and reconnects between readings survive in activity and the saved roster', () => {
+  const { room, p, q, sample, view, kept } = setup();
+  sample();
+  const visitor = room.join('Flash', 'short-visit', () => {}) as Player;
+  room.leave(visitor, true);
+  room.tick();
+  room.leave(q);
+  room.join(q.name, q.token, () => {}, undefined, true);
+  room.toSetup(p);
+  sample();
+  const events = (id: number) => view().detail!.changes.filter(c => c.player?.id === id).map(c => c.text);
+  assert.deepEqual(events(visitor.id), ['Joined', 'Left']);
+  assert.deepEqual(events(q.id), ['Joined', 'Disconnected', 'Reconnected']);
+  assert.equal(kept[0].details.players.find(v => v.id === visitor.id)?.name, 'Flash');
+  assert.doesNotMatch(JSON.stringify(view()), /short-visit/);
 });

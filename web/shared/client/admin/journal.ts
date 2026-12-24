@@ -50,7 +50,7 @@ export function frameRates(header: Line) {
 
 /** Follow the games' player references, not arbitrary numbers (a flag's owner is a team,
  * JailBreak's guards have their own ids, and the night manager really is player zero). */
-function people(line: Line, header: Line) {
+export function people(line: Line, header: Line) {
   const ids = new Set<number>();
   const add = (v: unknown) => { if (number(v) && v !== 0) ids.add(v); };
   const mind = (m: Line) => {
@@ -85,7 +85,7 @@ export type JournalIndex = {
 /** Yield between batches so a long match can open without blocking input, or be abandoned partway through. */
 export function* scanJournal(text: string): Generator<number, JournalIndex> {
   const rows: Row[] = [], kinds = new Map<string, number>(), names = new Map<number, string>(), players = new Map<number, Line>();
-  let header: Line = {}, start: Row | undefined, finish: Row | undefined, end: Line = {}, full: Row | undefined, duration = 0;
+  let header: Line = {}, actors: Line = {}, start: Row | undefined, finish: Row | undefined, end: Line = {}, full: Row | undefined, duration = 0;
   const remember = (p: unknown, role?: string) => {
     if (!record(p) || !number(p.id)) return;
     if (typeof p.name === 'string' && p.name.trim()) names.set(p.id, p.name);
@@ -99,13 +99,19 @@ export function* scanJournal(text: string): Generator<number, JournalIndex> {
     const kind = line ? words(line.k) || 'Unknown' : 'Malformed';
     const time = number(line?.t) ? line.t : undefined;
     if (time !== undefined) duration = Math.max(duration, time);
-    if (line && kind === 'match' && !start) header = line;
-    const ids = line ? people(line, header) : [];
+    if (line && kind === 'match' && !start) actors = header = line;
+    const ids = line ? people(line, actors) : [];
     const row = { n: rows.length + 1, raw, kind, time, elapsed: duration, ids };
     rows.push(row);
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
     if (line) {
       if (kind === 'match') start ??= row;
+      // An absent guard still owns the seat. Removing them hands it to the manager for good.
+      if (kind === 'remove' && record(actors.guard) && line.id === actors.guard.id && number(line.id)) {
+        const guard = { id: 0, name: 'The night manager', robot: true };
+        actors = { ...actors, guard };
+        remember(guard, 'Guard');
+      }
       if (kind === 'full') full = row;
       if (kind === 'end' || kind === 'stopped') { end = line; finish = row; }
       if (kind === 'match' || kind === 'end') {

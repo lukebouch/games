@@ -23,6 +23,9 @@ test('a phone follows a new room, inspects a player and opens the same incident 
   await expect(row).toContainText('2 players');
   await fits(page);
   await row.locator('.room-code').tap();
+  await page.getByRole('link', { name: 'Live rooms' }).tap();
+  await expect(page.getByRole('searchbox')).toHaveValue(host.name);
+  await row.locator('.room-code').tap();
   await page.locator('.roster-row').filter({ hasText: friend.name }).tap();
   await page.getByRole('button', { name: 'Make host' }).tap();
   await page.getByRole('button', { name: 'Confirm' }).tap();
@@ -56,6 +59,12 @@ test('a phone follows a new room, inspects a player and opens the same incident 
   const frozen = await page.locator('.events summary').first().textContent();
   await expect(page.getByRole('button', { name: 'Follow live' })).toBeVisible();
   await expect(page.locator('.events summary').first()).toHaveText(frozen!);
+  await page.getByRole('link', { name: 'Search log so far' }).tap();
+  await expect(page.getByRole('heading', { name: 'Match in progress' })).toBeVisible();
+  await expect(page.locator('.j-rate').first()).toBeVisible();
+  await page.getByRole('searchbox').fill('fps');
+  await expect(page.locator('.j-entry')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Follow live' }).tap();
 
   await endMatch(friend);
   await expect(page.getByRole('heading', { name: 'Match no longer live' })).toBeVisible();
@@ -76,6 +85,14 @@ test('a phone follows a new room, inspects a player and opens the same incident 
   expect(contents).not.toContain(note);
   await page.locator('.j-name a').filter({ hasText: friend.name }).tap();
   await expect(page).toHaveURL(new RegExp('player=' + friend.id));
+  // A chart in the same log can point outside the player's filter.
+  await page.locator('.diagnostics > summary').tap();
+  await page.getByLabel('Inspect WebSocket traffic').press('ArrowLeft');
+  const event = page.locator('.chart .axis a').first();
+  const target = (await event.getAttribute('href'))!.split('#')[1];
+  await event.tap();
+  await expect(page.locator('.j-filters select').last()).toHaveValue('');
+  await expect(page.locator('#' + target)).toHaveAttribute('aria-expanded', 'true');
   await page.locator('.tools summary').tap();
   await page.getByRole('button', { name: 'Sign out' }).tap();
   await expect(page.getByLabel('Password')).toBeVisible();
@@ -113,4 +130,77 @@ test('a blocked live feed falls back to snapshots, refreshes manually and catche
   await page.getByRole('button', { name: 'Reload app' }).click();
   await expect(room).toContainText('Boom Party');
   expect(errors).toEqual([]);
+});
+
+test('a phone opens the reported stack on demand and follows a departed player’s chart through a rematch', async ({ visit }) => {
+  const { page } = await visit('Admin', { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+  const host = await visit('Ben'), guest = await visit('Alix');
+  const code = await create(host);
+  await join(guest, code);
+  await pick(host, 'Boom Party');
+  await start(host, [host, guest]);
+  let reports = 0;
+  page.on('request', r => { if (r.url().includes('/admin/api/issues/')) reports++; });
+  await signIn(page, '/admin/rooms/' + code);
+  await guest.page.evaluate(() => {
+    const error = new Error('Missing paint brush');
+    error.stack = 'drawBoard (render.ts:123)';
+    dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
+  });
+  const issue = page.locator('.issue .row-main').filter({ hasText: 'Missing paint brush' });
+  await expect(issue).toBeVisible();
+  expect(reports).toBe(0);
+  await issue.tap();
+  await expect(page.locator('.incident pre')).toHaveText('drawBoard (render.ts:123)');
+  expect(reports).toBe(1);
+  await page.locator('.incident').getByRole('link', { name: guest.name }).tap();
+  const chart = page.getByLabel('Inspect WebSocket traffic');
+  await expect(chart).toBeVisible();
+  await guest.page.locator('#leave').dblclick();
+  await expect(page.locator('.subtitle')).toContainText('Left the room');
+  await expect(page.getByRole('heading', { name: guest.name })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Player log' })).toBeVisible();
+  // Pick a sample from this match. It should still lead to the same event after another match starts.
+  await expect.poll(async () => Number(await chart.getAttribute('max'))).toBeGreaterThan(1);
+  await chart.press('Home');
+  await chart.press('End');
+  const event = page.locator('.chart .axis a').first();
+  await expect(event).toHaveAttribute('href', /match=1.*#line-/);
+  const line = (await event.getAttribute('href'))!.split('#')[1];
+  await endMatch(host);
+  await start(host);
+  await expect(event).toHaveAttribute('href', new RegExp('/admin/matches/.*#' + line + '$'));
+  await event.tap();
+  await expect(page.locator('#' + line)).toHaveAttribute('aria-expanded', 'true');
+  await fits(page);
+});
+
+test('a slow archive still opens while more matches finish and then catches up', async ({ page, visit }) => {
+  const host = await visit('Archive Kay');
+  const code = await create(host);
+  await pick(host, 'Boom Party');
+  await start(host);
+  let requests = 0, finish!: () => void;
+  const delay = new Promise<void>(resolve => { finish = resolve; });
+  await page.route('**/admin/api/matches', async route => {
+    const first = ++requests === 1;
+    const response = await route.fetch();
+    if (first) await delay;
+    await route.fulfill({ response });
+  });
+  try {
+    await signIn(page);
+    await expect(page.locator('.connection')).toContainText('Live');
+    expect(requests).toBe(0);
+    await page.locator('.bar nav').getByText('Match logs').click();
+    await expect.poll(() => requests).toBe(1);
+    await endMatch(host);
+    const clock = page.locator('.connection time');
+    await expect(clock).not.toHaveText((await clock.textContent())!);
+    await expect(clock).not.toHaveText((await clock.textContent())!);
+    expect(requests).toBe(1);
+    finish();
+    await expect(page.locator('.match-row').filter({ hasText: code }).first()).toContainText(host.name);
+    expect(requests).toBeGreaterThanOrEqual(2);
+  } finally { finish(); }
 });

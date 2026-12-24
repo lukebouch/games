@@ -36,8 +36,12 @@ const keep: Keep = (game, text, room, reason) => journals.keep(game, text, monit
 /** Where the rooms open when the server stops are kept for the next one, which opens them again. */
 const kept = process.env.LOG_DIR ? join(process.env.LOG_DIR, 'rooms.json') : undefined;
 const playable = () => games.filter(g => !OFF.includes(g.info.id));
+function register(room: Room) {
+  rooms.set(room.code, room);
+  monitor?.follow(room);
+}
 if (kept) for (const saved of takeRooms(kept)) {
-  try { rooms.set(saved.code, Room.restore(saved, playable(), undefined, log, keep)); }
+  try { register(Room.restore(saved, playable(), undefined, log, keep)); }
   catch (e) { log('error', 'room.restore.failed', { room: saved.code, ...errorOf(e) }); }
 }
 // Without a key, voice calls only work between browsers that can reach each other.
@@ -270,7 +274,7 @@ wss.on('connection', (ws, req) => {
         if (!creates.take(ip)) return fail('Too many new matches. Try again in a few minutes.');
         // Outside the code alphabet, so no invitation, spectator or TV can address it.
         target = Room.quick('quick-' + randomUUID(), game, log, monitor ? keep : undefined);
-        rooms.set(target.code, target);
+        register(target);
       }
       quick(target);
     } else if (m.t === 'join' && !me) {
@@ -288,7 +292,7 @@ wss.on('connection', (ws, req) => {
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
         code ||= newCode();
         const made = new Room(code, playable(), undefined, log, keep);
-        rooms.set(code, made); creator.set(made, ip);
+        register(made); creator.set(made, ip);
         created = true;
         log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });
       }

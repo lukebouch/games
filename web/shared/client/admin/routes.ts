@@ -3,7 +3,8 @@ import type { Incident, MatchSummary, Place, RoomSummary } from '../../monitor.t
 
 export const gamePath = (id: string) => '/admin/games/' + encodeURIComponent(id);
 export const matchPath = (id: string, player?: number) => '/admin/matches/' + encodeURIComponent(id) + (player != null ? '?player=' + player : '');
-export const issuePath = (item: Incident, file?: MatchSummary) => '/admin/issues/' + item.id + (file ? '?match=' + file.id : '');
+export const issuePath = ({ id, place }: Incident, file?: MatchSummary) => '/admin/issues/' + id +
+  (file ? '?match=' + file.id : place ? '?room=' + place.room + '&instance=' + place.instance + '&round=' + place.match : '');
 export const roomPath = (r: Pick<RoomSummary, 'code' | 'instance'> | Place, sub = '') =>
   '/admin/rooms/' + encodeURIComponent('code' in r ? r.code : r.room) + sub + '?instance=' + r.instance;
 export const playerPath = (r: Pick<RoomSummary, 'code' | 'instance'> | Place, id: number) => roomPath(r, '/players/' + id);
@@ -41,13 +42,15 @@ export function useRoute() {
       if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin || !/^\/admin(?:\/|$)/.test(a.pathname)) return;
       if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
       e.preventDefault();
+      const samePage = a.pathname === location.pathname;
       const back = a.classList.contains('back') && a.getAttribute('href') === history.state?.source;
       const top = back ? history.state.top : 0;
       if (location.href !== a.href) history.pushState({ source: location.pathname + location.search + location.hash, top: scrollY }, '', a.href);
       changed();
       window.scrollTo(0, 0);
+      if (samePage) dispatchEvent(new Event('admin-route'));
       if (top) requestAnimationFrame(() => window.scrollTo(0, top));
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true }));
+      if (!a.hash) requestAnimationFrame(() => document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true }));
     };
     addEventListener('click', open); addEventListener('popstate', changed); addEventListener('filter', changed);
     return () => { removeEventListener('click', open); removeEventListener('popstate', changed); removeEventListener('filter', changed); };

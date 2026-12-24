@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Diagnostics } from '../monitor.ts';
@@ -21,6 +21,7 @@ test('journals are written to their directory, and only the newest are kept', as
       writeFileSync(join(dir, id + '.jsonl'), String(i));
       if (i === 0) writeFileSync(join(dir, id + '.admin'), 'discarded');
     }
+    writeFileSync(join(dir, '2000-01-01T00-00-00-g-0123456789abcdef0123.tmp'), 'interrupted');
     const id = db.keep('g', 'newest\n');
     await db.flush();
     assert.equal(readdirSync(dir).length, KEEP);
@@ -111,4 +112,22 @@ test('with no directory the latest twenty records keep their diagnostics and old
   assert.equal(await j.read(ids[0]), null);
   assert.equal(await j.details(ids[0]), null);
   assert.ok(await j.details(ids[1]));
+});
+
+test('failure to save private diagnostics keeps notes readable and signals that they are temporary', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'journals-'));
+  try {
+    const errors: unknown[] = [], j = new Journals(dir, e => errors.push(e)), info = report('AB3');
+    const id = j.keep('g', 'player log', info);
+    mkdirSync(join(dir, id + '.admin')); // writing the journal succeeds, publishing its companion fails
+    await j.flush();
+    assert.equal(errors.length, 1);
+    assert.equal(await j.read(id), 'player log');
+    assert.deepEqual(await j.details(id), info);
+    assert.equal((await j.list())[0].temporary, true);
+    const afterRestart = new Journals(dir);
+    assert.equal(await afterRestart.read(id), 'player log');
+    assert.equal((await afterRestart.list())[0].issues, undefined);
+    assert.equal(await afterRestart.details(id), null);
+  } finally { rmSync(dir, { recursive: true }); }
 });

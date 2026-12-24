@@ -1,4 +1,5 @@
 import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
+import type { JournalPage } from '../monitor.ts';
 import type { Music } from './music.ts';
 
 export type MatchContext = {
@@ -46,7 +47,7 @@ export interface Match {
    * Raw journal lines for admins, including details hidden from players. Returns up to 100 starting at `from`
    * (0 for the header), or the latest 100 if omitted. `total` counts kept lines.
    */
-  journalPage?(from?: number): { from: number; lines: string[]; total: number; dropped: number } | null;
+  journalPage?(from?: number): JournalPage | null;
   /** Everything that happened, as JSON lines, to work out afterwards how it went. Asked for once, when it ends or is ended. */
   journal?(): string | null;
 }

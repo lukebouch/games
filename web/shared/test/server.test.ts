@@ -381,13 +381,21 @@ test('an interrupted game keeps its reports and Quick Play stays private across 
     const quick = await say(first.port, { t: 'quick', token: '', name: 'Do not share' });
     const synced = new Promise<void>(resolve => ann.ws.on('message', data => { if (JSON.parse(String(data)).t === 'sync') resolve(); }));
     for (const m of [{ t: 'pick', game: 'boom-party' }, { t: 'start' }, { t: 'fps', match: 1, min: 55, avg: 58, max: 60 },
-      { t: 'report', what: 'error', where: 'draw', text: 'Bad render', build: 'old' }, { t: 'sync', at: 1 }]) ann.ws.send(JSON.stringify(m));
+      { t: 'report', what: 'error', where: 'draw', text: 'Bad render', stack: 'render.ts:123', build: 'old' }, { t: 'sync', at: 1 }]) ann.ws.send(JSON.stringify(m));
     await synced;
     const snapshot = async (port: number) => await (await fetch(base(port) + '/admin/api/snapshot?room=ABC', { headers })).json() as Update;
     const before = await snapshot(first.port);
     assert.equal(before.detail?.players[0].fps?.avg, 58);
     assert.ok(before.detail!.net.bytesIn > 0);
-    assert.equal(before.issues?.find(i => i.message === 'Bad render')?.player, ann.reply.id);
+    const summary = before.issues?.find(i => i.message === 'Bad render');
+    assert.ok(summary);
+    assert.equal(summary.player, ann.reply.id);
+    assert.equal(summary.hasStack, true);
+    assert.doesNotMatch(JSON.stringify(before), /render.ts:123/);
+    const reportPath = '/admin/api/issues/' + summary.id;
+    const report = await fetch(base(first.port) + reportPath, { headers });
+    assert.equal(report.headers.get('cache-control'), 'no-store');
+    assert.match(await report.text(), /render.ts:123/);
     assert.doesNotMatch(JSON.stringify(before), /Do not share/);
     assert.ok(!JSON.stringify(before).includes(ann.reply.token));
     const exited = once(first.child, 'exit');
@@ -398,6 +406,7 @@ test('an interrupted game keeps its reports and Quick Play stays private across 
     next = await serve(first.logs, 'test');
     const url = base(next.port), after = await snapshot(next.port);
     assert.notEqual(before.detail?.instance, after.detail?.instance);
+    assert.notEqual(before.boot, after.boot);
     const files = await (await fetch(url + '/admin/api/matches', { headers })).json() as MatchSummary[];
     const personal = files.find(f => f.place?.room === 'ABC')!, open = files.find(f => f.place?.room.startsWith('quick-'))!;
     assert.equal(personal.result, 'Server restart');
@@ -409,6 +418,9 @@ test('an interrupted game keeps its reports and Quick Play stays private across 
     const issue = details.issues.find(i => i.message === 'Bad render')!;
     assert.ok(issue.line);
     assert.equal(issue.stale, true);
+    assert.equal(issue.stack, 'render.ts:123');
+    assert.deepEqual(await (await fetch(url + reportPath, { headers })).json(), { issue: null });
+    assert.deepEqual(await (await fetch(url + reportPath + '?match=' + personal.id, { headers })).json(), { issue });
     const raw = await (await fetch(url + '/journals/' + personal.id)).text();
     assert.match(raw, /"stopped"/);
     assert.doesNotMatch(raw, /Bad render/);

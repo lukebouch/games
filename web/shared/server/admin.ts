@@ -3,6 +3,7 @@
 // worked out from the password, so changing the password signs everyone out, and nothing about it is kept on the server.
 // It goes with every request to the site, so that a game's connection knows an admin is playing (signedInAs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -24,7 +25,7 @@ export type Admin = {
   games: { id: string; name: string }[];
   list(): Promise<Kept[]>;
   read(id: string): Promise<string | null>;
-  monitor?: Pick<Monitor, 'update' | 'page' | 'mark'>;
+  monitor?: Pick<Monitor, 'update' | 'page' | 'snapshot' | 'mark' | 'incident'>;
   version?(): number;
   details?(id: string): Promise<Diagnostics | null>;
   /** The rooms open now, newest first. */
@@ -40,7 +41,7 @@ const MARK = z.object({
   instance: z.string().regex(/^[a-f0-9]{16}$/), match: z.int().positive(), player: z.int().positive().optional(),
   line: z.int().nonnegative(), seconds: z.int().nonnegative(), note: z.string().max(180),
 });
-/** The longest a browser will keep a cookie (Chrome's limit). Each visit starts it again. */
+/** The login cookie lasts up to 400 days. Only a successful login can set it. */
 const KEEP_S = 400 * 24 * 3600;
 const GAME = /^[a-z-]{1,40}$/;
 const ROOM = /^(?:[A-Z0-9]{3}|quick-[0-9a-f-]{36})$/;
@@ -90,7 +91,7 @@ export function admin(app: FastifyInstance, a: Admin, dist: URL) {
   setInterval(() => tries.sweep(), 600_000).unref();
   const html = (res: FastifyReply, code: number, body: string) => res.code(code).header('cache-control', 'no-store')
     .header('referrer-policy', 'no-referrer').header('x-frame-options', 'DENY').type('text/html; charset=utf-8').send(body);
-  // Renew on page navigation only. A late response to a background fetch mustn't sign a user back in after logout.
+  // Never renew on reads. A delayed response from another tab mustn't undo a logout.
   const signedIn = (req: FastifyRequest) => same(cookieOf(req), token);
   const check = (req: FastifyRequest, res: FastifyReply) => {
     res.header('cache-control', 'no-store');
@@ -109,18 +110,19 @@ export function admin(app: FastifyInstance, a: Admin, dist: URL) {
     return res.code(typeof id === 'string' && a.apply(id) ? 202 : 409).send();
   });
 
+  const requestedRoom = (value: unknown = '') => typeof value === 'string' && (!value || ROOM.test(value)) ? value : null;
   app.get<{ Querystring: { room?: string } }>('/admin/api/live', { exposeHeadRoute: false }, (req, res) => {
     if (!check(req, res)) return;
-    const code = req.query.room ?? '';
-    if (typeof code !== 'string' || (code && !ROOM.test(code))) return res.code(400).send();
+    const code = requestedRoom(req.query.room);
+    if (code === null) return res.code(400).send();
     if (!live) return res.code(503).send();
     res.hijack();
     live.open(res.raw, code);
   });
   app.get<{ Querystring: { room?: string } }>('/admin/api/snapshot', (req, res) => {
     if (!check(req, res)) return;
-    const code = req.query.room ?? '';
-    if (typeof code !== 'string' || (code && !ROOM.test(code))) return res.code(400).send();
+    const code = requestedRoom(req.query.room);
+    if (code === null) return res.code(400).send();
     return a.monitor ? res.send(a.monitor.update(code, a.version?.() ?? 0, true)) : res.code(503).send();
   });
   app.get('/admin/api/matches', async (req, res) => {
@@ -132,13 +134,29 @@ export function admin(app: FastifyInstance, a: Admin, dist: URL) {
     if (!ID.test(req.params.id)) return res.code(404).send();
     return res.send({ details: await a.details?.(req.params.id) ?? null });
   });
-  app.get<{ Params: { code: string }; Querystring: { instance?: string; match?: string; from?: string } }>('/admin/api/rooms/:code/log', (req, res) => {
+  app.get<{ Params: { id: string }; Querystring: { match?: string } }>('/admin/api/issues/:id', async (req, res) => {
+    if (!check(req, res)) return;
+    const { id } = req.params, { match } = req.query;
+    if (!/^[0-9a-f]{16}$/.test(id) || (match !== undefined && (typeof match !== 'string' || !ID.test(match)))) return res.code(400).send();
+    const issue = a.monitor?.incident(id) ?? (match && (await a.details?.(match))?.issues.find(i => i.id === id));
+    return res.send({ issue: issue ?? null });
+  });
+  app.get<{ Params: { code: string }; Querystring: { instance?: string; match?: string; from?: string; snapshot?: string } }>('/admin/api/rooms/:code/log', async (req, res) => {
     if (!check(req, res)) return;
     const { code } = req.params, { instance, match, from } = req.query;
     if (!ROOM.test(code) || typeof instance !== 'string' || !/^[0-9a-f]{16}$/.test(instance) ||
         typeof match !== 'string' || !/^\d{1,9}$/.test(match) || (from !== undefined && (typeof from !== 'string' || !/^\d{1,9}$/.test(from)))) return res.code(400).send();
-    const result = a.monitor?.page(code, instance, Number(match), from === undefined ? undefined : Number(from));
-    return result ? res.send(result) : res.code(404).send();
+    const place = { room: code, instance, match: Number(match) };
+    if (req.query.snapshot === '1') {
+      const lines = a.monitor?.snapshot(place);
+      if (lines) return res.type('application/x-ndjson; charset=utf-8').send(Readable.from(lines, { objectMode: false }));
+    } else {
+      const result = a.monitor?.page(place, from === undefined ? undefined : Number(from));
+      if (result) return res.send(result);
+    }
+    // A final request may race an early stop or a rematch. The next live update will link to the saved file.
+    const ended = (await a.list()).some(f => f.place?.instance === instance && f.place.match === place.match);
+    return res.code(ended ? 204 : 404).send();
   });
 
   const marks = new Window(30, 60_000);
@@ -159,7 +177,6 @@ export function admin(app: FastifyInstance, a: Admin, dist: URL) {
     const home = path === '/admin' || path === '/admin/';
     if (!signedIn(req)) return home || req.headers.accept?.includes('text/html')
       ? html(res, 200, login('', req.url)) : res.redirect('/admin');
-    setCookie(req, res, token, KEEP_S);
     const { code, game, player, id, issue } = req.params;
     if ((game && !GAME.test(game)) || (code && !ROOM.test(code)) || (id && !ID.test(id)) ||
         (player && !/^-?\d{1,9}$/.test(player)) || (issue && !/^[0-9a-f]{16}$/.test(issue))) return html(res, 404, page(back, false));

@@ -15,10 +15,11 @@ export class Live {
     res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
     res.socket?.setNoDelay(true);
     this.pages.add(res);
-    let first = true, issue: string | undefined;
+    let first = true, issue: string | undefined, blocked = 0;
     const send = () => {
-      // A sleeping phone must not build a queue of stale updates.
-      if (res.writableNeedDrain) { res.destroy(); return; }
+      // Give a slow phone time to receive the history, without queuing stale updates behind it.
+      if (res.writableNeedDrain) { if (++blocked >= 15) res.destroy(); return; }
+      blocked = 0;
       try {
         const data = this.read(code, first, issue);
         res.write(`data: ${JSON.stringify(data)}\n\n`);

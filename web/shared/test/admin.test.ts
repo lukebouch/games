@@ -114,7 +114,7 @@ test('a signed-in admin sees the open rooms and can make someone in one host', a
 test('all monitoring data and posts require authentication, with no cached responses or renewals by late reads', async () => {
   const { http, go, signIn } = await serve();
   try {
-    for (const path of ['/admin/api/live', '/admin/api/snapshot', '/admin/api/matches', '/admin/api/matches/' + ID, '/admin/api/rooms/AB3/log', '/admin/api/rooms/AB3/mark']) {
+    for (const path of ['/admin/api/live', '/admin/api/snapshot', '/admin/api/matches', '/admin/api/matches/' + ID, '/admin/api/issues/0123456789abcdef', '/admin/api/rooms/AB3/log', '/admin/api/rooms/AB3/mark']) {
       const res = await go(path, { method: path.endsWith('/mark') ? 'POST' : 'GET' });
       assert.equal(res.status, 401);
       assert.equal(res.headers.get('cache-control'), 'no-store');
@@ -128,7 +128,8 @@ test('all monitoring data and posts require authentication, with no cached respo
     assert.equal(list.headers.get('cache-control'), 'no-store');
     assert.equal(list.headers.get('set-cookie'), null);
     assert.deepEqual(await list.json(), [{ id: ID, game: 'paintball', at: Date.parse('2026-12-05T10:20:30Z'), bytes: 2048 }]);
-    for (const path of ['/admin/api/live?room=bad', '/admin/api/snapshot?room=A&room=AB3', '/admin/api/rooms/AB3/log?from=-1']) {
+    for (const path of ['/admin/api/live?room=bad', '/admin/api/snapshot?room=A&room=AB3', '/admin/api/rooms/AB3/log?from=-1',
+      '/admin/api/issues/bad', '/admin/api/issues/0123456789abcdef?match=bad']) {
       assert.equal((await go(path, { headers })).status, 400);
     }
     for (const next of ['https://elsewhere.test', '//elsewhere.test', '/admin/..//elsewhere.test', '/admin/\\elsewhere.test', '/admin/../tv']) {
@@ -185,6 +186,13 @@ test('the live connection sees new rooms, journal pages, authenticated marks and
     const page = await go(path + '&match=1&from=0', { headers });
     assert.equal(page.status, 200);
     assert.match(await page.text(), /legend/);
+    const full = await go(path + '&match=1&snapshot=1', { headers });
+    assert.equal(full.status, 200);
+    assert.match(full.headers.get('content-type')!, /x-ndjson/);
+    const contents = await full.text();
+    assert.match(contents, /legend/);
+    assert.doesNotMatch(contents, /"k":"stopped"/);
+    assert.equal((await go(path + '&match=1&snapshot=1')).status, 401);
     const mark = { instance, match: 1, seconds: 0, line: lines, note: 'Screen froze', player: p.id };
     const send = (data: object, action = 'mark') => go('/admin/api/rooms/AB3/mark', {
       method: 'POST', headers: { cookie, 'x-admin-action': action, 'content-type': 'application/json' }, body: JSON.stringify(data),
@@ -198,4 +206,20 @@ test('the live connection sees new rooms, journal pages, authenticated marks and
     await go('/admin/logout', { method: 'POST', headers });
     assert.equal((await reader.read()).done, true);
   } finally { http.close(); http.closeAllConnections(); }
+});
+
+test('a slow page completing after sign-out cannot restore the login cookie', async () => {
+  let started!: () => void, finish!: () => void;
+  const loading = new Promise<void>(resolve => { started = resolve; });
+  const release = new Promise<void>(resolve => { finish = resolve; });
+  const { http, go, signIn } = await serve(undefined, [], { list: async () => { started(); await release; return []; } });
+  try {
+    const cookie = (await signIn('hunter2')).headers.get('set-cookie')!.split(';')[0], headers = { cookie };
+    const page = go('/admin/games/paintball', { headers });
+    await loading;
+    const out = await go('/admin/logout', { method: 'POST', headers });
+    assert.match(out.headers.get('set-cookie')!, /Max-Age=0/);
+    finish();
+    assert.equal((await page).headers.get('set-cookie'), null);
+  } finally { finish(); http.close(); http.closeAllConnections(); }
 });

@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { highLatency, slowFrames } from '../../monitor.ts';
 import type { MatchSummary, Reading, RoomDetail, RoomSummary } from '../../monitor.ts';
-import { Matches } from './Archive.tsx';
+import { LogReader, Matches } from './Archive.tsx';
 import { IssueList } from './Issues.tsx';
 import { MarkIssue } from './Mark.tsx';
 import { LiveLog } from './LiveLog.tsx';
@@ -41,19 +41,23 @@ function status(room: RoomSummary, p: Reading) {
 
 function Player({ room, detail, data, files, id }: Props & { id: number }) {
   const p = detail.players.find(p => p.id === id), score = detail.stats?.players?.find(s => s.id === id);
-  const issues = data.issues.filter(i => i.place?.instance === room.instance && i.player === id).reverse();
+  const issues = data.roomIssues.filter(i => i.place?.instance === room.instance && i.player === id).reverse();
   const logs = files.filter(f => f.place?.instance === room.instance && f.players?.some(p => p.id === id));
-  const name = p?.name ?? score?.name ?? logs[0]?.players?.find(p => p.id === id)?.name;
+  const recent = detail.changes.findLast(c => c.player?.id === id);
+  const name = p?.name ?? score?.name ?? recent?.player?.name ?? logs[0]?.players?.find(p => p.id === id)?.name;
   const net = p?.net, screen = p?.device;
   const match = room.journal && files.find(f => f.id === room.journal);
+  const played = score || recent?.match === room.match || data.samples.some(pt => pt.match === room.match && pt.players.some(p => p.id === id));
+  const link = played && room.phase === 'match' && detail.lines ? <a href={logPath(room) + '&inspect=1&player=' + id}>Player log →</a>
+    : match && (score || logs.some(f => f.id === match.id)) ? <a href={matchPath(match.id, id)}>Match log →</a> : null;
   return <>
     <Back href={roomPath(room)}>{roomName(room.code)}</Back>
-    <Title note={<span class="refs"><RoomLink room={room} /><GameLink id={room.game} />{p ? status(room, p) : score ? 'Robot' : 'Left the room'}</span>}
+    <Title note={<span class="refs"><RoomLink room={room} /><GameLink id={room.game} />{p ? status(room, p) : score && score.id <= 0 ? 'Robot' : 'Left the room'}</span>}
       actions={p && <div class="actions"><MarkIssue room={room} detail={detail} player={id} /><ChangeHost room={room} p={p} /></div>}>{name ?? 'Player ' + id}</Title>
-    {score && <Section title="In the match" link={room.phase === 'match' ? <a href={logPath(room)}>Live log →</a> : match && <a href={matchPath(match.id, id)}>Match log →</a>}>
-      <Facts items={score.stats} />
+    {(score || link) && <Section title="In the match" link={link}>
+      {score && <Facts items={score.stats} />}
     </Section>}
-    {p && net && <>
+    {p && net &&
       <Section title="Connection">
         <Facts items={{
           'Round trip': number(net.rttMs, ' ms'), 'Sent to player': rate(net.bytesOutPerSecond), 'From player': rate(net.bytesInPerSecond), Queued: bytes(net.queuedBytes),
@@ -62,7 +66,10 @@ function Player({ room, detail, data, files, id }: Props & { id: number }) {
           Disconnects: net.disconnections, Reconnects: net.reconnections, 'Resync requests': net.resyncRequests, 'Skipped views': net.blockedViews,
         }} />
       </Section>
-      <section class="section"><Performance room={room} points={data.samples} players={detail.players} player={id} /></section>
+    }
+    {(p || data.samples.some(pt => pt.players.some(player => player.id === id))) &&
+      <section class="section"><Performance room={room} points={data.samples} players={detail.players} player={id} logs={files} /></section>}
+    {p &&
       <Section title="Drawing & device">
         {screen || p.fps ? <Facts items={{
           'Average FPS': number(p.fps?.avg), 'Lowest FPS': number(p.fps?.min), 'Highest FPS': number(p.fps?.max),
@@ -72,10 +79,10 @@ function Player({ room, detail, data, files, id }: Props & { id: number }) {
           'FPS cap': screen?.cap ?? '—', Graphics: screen?.gpu, Browser: screen?.ua,
         }} /> : <Empty>Device and frame reports arrive during play.</Empty>}
       </Section>
-    </>}
+    }
     {!!issues.length && <Section title="Player issues"><IssueList items={issues} data={data} files={files} /></Section>}
-    {!!logs.length && <Section title="Matches in this room"><Matches files={logs} /></Section>}
-    {!p && !score && !logs.length && <Empty>This player is no longer in the room.</Empty>}
+    {!!logs.length && <Section title="Matches in this room"><Matches files={logs} player={id} /></Section>}
+    {!p && !score && !link && !logs.length && <Empty>This player is no longer in the room.</Empty>}
   </>;
 }
 
@@ -102,9 +109,10 @@ function Scoreboard({ room, detail }: { room: RoomSummary; detail: RoomDetail })
   </details>;
 }
 
-function Session({ room, detail, data, files, refresh }: Props & { refresh: number }) {
-  const issues = data.issues.filter(i => i.place?.instance === room.instance).reverse();
+function RoomOverview({ room, detail, data, files, refresh }: Props & { refresh: number }) {
+  const issues = data.roomIssues.filter(i => i.place?.instance === room.instance).reverse();
   const logs = files.filter(f => f.place?.instance === room.instance);
+  const [earlier, expand] = useState(false);
   const current = room.phase === 'match', quick = room.code.startsWith('quick-');
   return <>
     <Back href="/admin">Live rooms</Back>
@@ -127,10 +135,10 @@ function Session({ room, detail, data, files, refresh }: Props & { refresh: numb
       link={<span class="subtle">{room.spectators} watching</span>}>
       <Roster room={room} detail={detail} /><Scoreboard room={room} detail={detail} />
     </Section>
-    {!!issues.length && <div id="issues"><Section title="Room issues" link={<a href={'/admin/issues?q=' + encodeURIComponent(roomName(room.code))}>All issues →</a>}>
+    {!!issues.length && <div id="issues"><Section title="Room issues" link={<a href={'/admin/issues?room=' + room.code + '&instance=' + room.instance}>All issues →</a>}>
       <IssueList items={issues.slice(0, 5)} data={data} files={files} />
     </Section></div>}
-    <section id="performance" class="section"><Performance room={room} points={data.samples} players={detail.players} /></section>
+    <section id="performance" class="section"><Performance room={room} points={data.samples} players={detail.players} logs={logs} /></section>
     <details class="fold"><summary>Traffic &amp; timing</summary><Facts items={{
       'Peak tick time': detail.sample.peakMs + ' ms', 'Ticks per second': detail.sample.ticks,
       Sent: bytes(detail.net.bytesOut), Received: bytes(detail.net.bytesIn), 'Messages sent': number(detail.net.messagesOut),
@@ -141,8 +149,9 @@ function Session({ room, detail, data, files, refresh }: Props & { refresh: numb
     {current && <Section title="Latest events" link={<a href={logPath(room)}>{count(detail.lines, 'line')} →</a>}>
       <LiveLog key={room.match} room={room} detail={detail} compact refresh={refresh} />
     </Section>}
-    {!!detail.changes.length && <Section id="activity" title="Room activity">
-      <div class="sheet activity">{detail.changes.slice(-12).reverse().map((c, n) => {
+    {!!detail.changes.length && <Section id="activity" title="Room activity" link={detail.changes.length > 12 &&
+      <button aria-expanded={earlier} onClick={() => expand(!earlier)}>{earlier ? 'Show latest' : 'Show all ' + detail.changes.length}</button>}>
+      <div class="sheet activity">{detail.changes.slice(earlier ? 0 : -12).reverse().map((c, n) => {
         const file = logs.find(f => f.place?.match === c.match);
         return <div key={n}><time>{timeOf(c.at)}</time>{c.player && <PlayerLink room={room} player={c.player} />} {c.text}
           {c.game && <GameLink id={c.game} />}{file ? <MatchLink file={file} /> : c.match && c.match === room.match && current ? <a href={logPath(room)}>Match {c.match}</a> : null}
@@ -178,12 +187,20 @@ export function Room({ data, files, url, code, refresh }: { data: Data; files: M
   const props = { data, files, room, detail };
   if (sub === 'players') return <Player {...props} id={Number(id)} />;
   if (sub === 'log') {
-    const from = url.searchParams.get('from');
+    const from = url.searchParams.get('from'), inspect = url.searchParams.has('inspect');
+    const path = '/admin/api/rooms/' + room.code + '/log?instance=' + room.instance + '&match=' + room.match + '&snapshot=1';
     return <>
       <Back href={roomPath(room)}>{roomName(room.code)}</Back>
-      <Title note={<span class="refs"><RoomLink room={room} /><GameLink id={room.game} />Match {room.match} · {clock(room.seconds ?? 0)}</span>}>Live log</Title>
-      <LiveLog key={room.match} room={room} detail={detail} from={from && /^\d{1,9}$/.test(from) ? Number(from) : undefined} refresh={refresh} />
+      <Title note={<span class="refs"><RoomLink room={room} /><GameLink id={room.game} />Match {room.match} · {clock(room.seconds ?? 0)}</span>}
+        actions={inspect ? <a class="button primary" href={logPath(room)}>Follow live</a>
+          : !!detail.lines && <a class="button" href={logPath(room) + '&inspect=1'}>Search log so far</a>}>
+        {inspect ? 'Log snapshot' : 'Live log'}
+      </Title>
+      {inspect ? <>
+        <p class="subtle">This copy stays still while you read. Refresh data to include new events.</p>
+        <LogReader key={room.match} path={path} refresh={refresh} live />
+      </> : <LiveLog key={room.match} room={room} detail={detail} from={from && /^\d{1,9}$/.test(from) ? Number(from) : undefined} refresh={refresh} />}
     </>;
   }
-  return <Session {...props} refresh={refresh} />;
+  return <RoomOverview {...props} refresh={refresh} />;
 }

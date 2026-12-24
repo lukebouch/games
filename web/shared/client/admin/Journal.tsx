@@ -95,10 +95,10 @@ function Roster({ log, selected, player, link }: SummaryProps) {
   </details>;
 }
 
-function Summary({ log, selected, player, link, timeline }: SummaryProps & { timeline: () => void }) {
+function Summary({ live, log, selected, player, link, timeline }: SummaryProps & { live: boolean; timeline: () => void }) {
   const { header, end, start, finish, full, names, kinds, rows } = log;
   const date = new Date(words(header.started));
-  const title = finish ? describeLine(end, names) : 'No result recorded';
+  const title = finish ? describeLine(end, names) : live ? 'Match in progress' : 'No result recorded';
   const settings = record(header.settings) ? header.settings : header;
   const about = [words(header.map), words(header.museum), words(header.mode), header.night ? 'Night' : '',
     typeof settings.lives === 'number' ? plural(settings.lives, 'life', 'lives') : '',
@@ -176,7 +176,7 @@ function follow(e: MouseEvent, go: () => void) {
   e.preventDefault(); e.stopPropagation(); go();
 }
 
-function Reader({ log }: { log: JournalIndex }) {
+function Reader({ log, live }: { log: JournalIndex; live: boolean }) {
   const initial = useMemo(() => linked(log, new URL(location.href)), [log]);
   const [filter, setFilter] = useState<Filter>({ ...all, player: initial.player });
   const [query, setQuery] = useState(''), [open, inspect] = useState(initial.row), [first, move] = useState(0);
@@ -193,8 +193,9 @@ function Reader({ log }: { log: JournalIndex }) {
       const { player, row } = linked(log, new URL(location.href));
       setFilter({ ...all, player }); setQuery(''); inspect(row); move(0); seek(undefined);
     };
+    window.addEventListener('admin-route', read);
     window.addEventListener('hashchange', read); window.addEventListener('popstate', read);
-    return () => { window.removeEventListener('hashchange', read); window.removeEventListener('popstate', read); };
+    return () => { window.removeEventListener('admin-route', read); window.removeEventListener('hashchange', read); window.removeEventListener('popstate', read); };
   }, [log]);
 
   const change = (next: Filter, position = 0, row?: Row, push = false) => {
@@ -223,7 +224,7 @@ function Reader({ log }: { log: JournalIndex }) {
     return { row, line, title };
   }), [rows, log, start]);
   return <>
-    <Summary {...{ log, player, link, selected: filter.player }} timeline={() => focus(heading.current)} />
+    <Summary {...{ log, live, player, link, selected: filter.player }} timeline={() => focus(heading.current)} />
     <section class="j-card j-timeline">
       <div class="j-toolbar">
         <h2 ref={heading} tabIndex={-1}>Timeline</h2>
@@ -290,7 +291,7 @@ function Reader({ log }: { log: JournalIndex }) {
 }
 
 /** The parent owns fetching and navigation between matches. */
-export function Journal({ text }: { text: string }) {
+export function Journal({ text, live = false }: { text: string; live?: boolean }) {
   const [file, set] = useState<{ text: string; log: JournalIndex }>();
   useEffect(() => {
     set(undefined);
@@ -309,6 +310,6 @@ export function Journal({ text }: { text: string }) {
   }, [text]);
   const log = file?.text === text ? file.log : undefined;
   return <div class="journal">
-    {!log ? <p role="status">Reading match log…</p> : log.rows.length ? <Reader log={log} /> : <p>This match log is empty.</p>}
+    {!log ? <p role="status">Reading match log…</p> : log.rows.length ? <Reader log={log} live={live} /> : <p>This match log is empty.</p>}
   </div>;
 }

@@ -73,6 +73,8 @@ export class Room {
   /** The relay for voice calls, if there is one now: the same for every room. */
   static relay: () => Relay | undefined = () => undefined;
   players: Player[] = [];
+  /** A visit can begin and end between samples. Names stay out of the daily server logs. */
+  onPresence?: (player: Player, event: 'join' | 'return' | 'disconnect' | 'leave') => void;
   playlist?: Playlist;
   private next?: ReturnType<Playlist['next']>;
   private countdown = 0;
@@ -197,6 +199,7 @@ export class Room {
     if (this.playlist && !this.match) this.begin();
     else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
     else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    this.onPresence?.(p, back ? 'return' : 'join');
     this.dirty = true;
     return p;
   }
@@ -205,6 +208,7 @@ export class Room {
   leave(p: Player, forGood = false) {
     Object.assign(p, { send: null, slow: undefined, connected: false, gone: forGood ? Infinity : 0, ...(forGood && { voice: 0, asking: undefined }) });
     if (this.seated.has(p.id)) this.match?.leave(p.id);
+    if (!forGood) this.onPresence?.(p, 'disconnect');
     this.dirty = true;
   }
 
@@ -249,7 +253,7 @@ export class Room {
     this.dirty = true;
     if (this.phase === 'match') {
       this.match!.configure?.({ ...this.settings });
-      this.log('info', 'match.configure', { ...this.facts(), key, value: value as number });
+      this.log('info', 'match.configure', { ...this.facts(), player: p.id, key, value: value as number });
     }
   }
   reset(p: Player) {
@@ -395,7 +399,7 @@ export class Room {
     const gone = this.players.filter(p => p.gone >= 15);
     if (gone.length) {
       this.players = this.players.filter(p => p.gone < 15);
-      for (const p of gone) this.activity.delete(p.id);
+      for (const p of gone) { this.activity.delete(p.id); this.onPresence?.(p, 'leave'); }
       for (const p of gone) if (this.seated.delete(p.id)) this.match?.remove(p.id);
       // A seat given up goes to whoever is here watching for one.
       if (this.match && !(this.playlist && this.phase === 'ended')) for (const p of this.players) if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
@@ -431,6 +435,43 @@ export class Room {
     if (++this.ticks % 2 === 0) this.broadcast();
   }
 
+  /** Saved files and on-demand snapshots carry exactly the same browser reports. */
+  private withReports(line: string) {
+    if (!this.rates.length && !this.devices.size) return line;
+    const header = JSON.parse(line);
+    header.legend ??= {};
+    if (this.rates.length) {
+      header.fps = this.rates;
+      header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. '
+        + 'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up.';
+    }
+    header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
+    header.legend.devices = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
+      + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, '
+      + 'and gpu the graphics card WebGL names.';
+    return JSON.stringify(header);
+  }
+
+  /** Freeze the length and the reports. Page the original append-only journal, even if a rematch starts while it's in flight. */
+  snapshot() {
+    const match = this.match, first = match?.journalPage?.(0);
+    if (!match || !first?.lines.length || this.phase !== 'match') return null;
+    const { total, dropped } = first;
+    const header = this.withReports(first.lines[0]);
+    return (async function* () {
+      yield [header, ...first.lines.slice(1)].join('\n') + '\n';
+      for (let offset = first.lines.length; offset < total;) {
+        // Yield to the simulation between batches, and let the HTTP stream set the pace.
+        await new Promise<void>(resolve => setImmediate(resolve));
+        const lines = match.journalPage!(offset)?.lines.slice(0, total - offset);
+        if (!lines?.length) throw new Error('Journal unavailable');
+        yield lines.join('\n') + '\n';
+        offset += lines.length;
+      }
+      if (dropped) yield JSON.stringify({ k: 'full', dropped }) + '\n';
+    })();
+  }
+
   /** Keeps the match's journal, if it has one. */
   private write(reason?: string) {
     if (!this.keep) return;
@@ -438,20 +479,8 @@ export class Room {
       let text = this.match?.journal?.();
       if (!text) return;
       if (this.rates.length || this.devices.size) {
-        // Keep the game events in order and the result last. Only rewrite the match header.
         const end = text.indexOf('\n');
-        const header = JSON.parse(text.slice(0, end));
-        header.legend ??= {};
-        if (this.rates.length) {
-          header.fps = this.rates;
-          header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. '
-            + 'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up.';
-        }
-        header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
-        header.legend.devices = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
-          + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, '
-          + 'and gpu the graphics card WebGL names.';
-        text = JSON.stringify(header) + text.slice(end);
+        text = this.withReports(text.slice(0, end)) + text.slice(end);
       }
       this.journal = this.keep(this.game!.info.id, text, this, reason) || null;
     } catch (e) { this.log('error', 'journal.failed', { ...this.facts(), ...errorOf(e) }); }

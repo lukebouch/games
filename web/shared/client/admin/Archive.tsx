@@ -67,19 +67,33 @@ export function Archive({ url, data, files, game }: Props & { url: URL; game?: s
 }
 
 type Reader = typeof import('./Journal.tsx').Journal;
-export function Match({ data, files, id, refresh }: Props & { id: string; refresh: number }) {
-  const [log, show] = useState<{ text: string; Reader: Reader }>(), [report, inspect] = useState<Diagnostics | null>();
-  const [error, fail] = useState('');
-  const file = files.find(f => f.id === id);
+export function LogReader({ path, refresh, live = false }: { path: string; refresh: number; live?: boolean }) {
+  const [log, show] = useState<{ text: string; Reader: Reader }>();
+  const [error, fail] = useState(''), [loading, wait] = useState(true);
   // Only a new file or the reader's own controls should redraw a long journal.
-  const reader = useMemo(() => log && <log.Reader text={log.text} />, [log]);
+  const reader = useMemo(() => log && <log.Reader text={log.text} live={live} />, [log, live]);
   useEffect(() => {
     const c = new AbortController();
+    wait(true);
     const get = async () => {
-      const [text, { Journal }] = await Promise.all([read('/admin/journals/' + encodeURIComponent(id), c.signal).then(r => r.text()), import('./Journal.tsx')]);
-      if (!c.signal.aborted) { show({ text, Reader: Journal }); fail(''); }
+      const [text, { Journal }] = await Promise.all([read(path, c.signal).then(r => r.text()), import('./Journal.tsx')]);
+      if (!c.signal.aborted && (text || !live)) { show({ text, Reader: Journal }); fail(''); }
     };
-    get().catch(e => { if (!c.signal.aborted) fail(e.message); });
+    get().catch(e => { if (!c.signal.aborted) fail(e.message); }).finally(() => { if (!c.signal.aborted) wait(false); });
+    return () => c.abort();
+  }, [path, refresh]);
+  return <>
+    {error && <p class="error" role="alert">{error}</p>}
+    {loading && !log && <Empty>Loading match log…</Empty>}
+    {reader}
+  </>;
+}
+
+export function Match({ data, files, id, refresh }: Props & { id: string; refresh: number }) {
+  const [report, inspect] = useState<Diagnostics | null>();
+  const file = files.find(f => f.id === id);
+  useEffect(() => {
+    const c = new AbortController();
     read('/admin/api/matches/' + encodeURIComponent(id), c.signal).then(r => r.json()).then(({ details }) => {
       if (!c.signal.aborted) inspect(details);
     }).catch(() => { if (!c.signal.aborted) inspect(null); });
@@ -93,13 +107,13 @@ export function Match({ data, files, id, refresh }: Props & { id: string; refres
     </span>}>
       {file?.place ? matchTitle(file) : 'Match log'}
     </Title>
-    {error && <p class="error" role="alert">{error}</p>}
+    {file?.temporary && <p class="banner" role="alert">The server couldn’t save the whole record to disk. Download the log and copy any reports you want to keep.</p>}
     {report && <details class="diagnostics" id="diagnostics" open={location.hash === '#diagnostics'}>
       <summary>Performance &amp; issues <span>{count(report.issues.length, 'issue')} · {count(report.samples.length, 'sample')}</span></summary>
       {!!report.issues.length && <IssueList items={[...report.issues].reverse()} data={data} files={files} />}
       {!!report.samples.length && <Performance file={id} points={report.samples} players={report.players} />}
       <p class="footnote">{report.result} · Server build {report.build || 'development'} · Visible only to admins</p>
     </details>}
-    {reader ?? (!error && <Empty>Loading match log…</Empty>)}
+    <LogReader path={'/admin/journals/' + encodeURIComponent(id)} refresh={refresh} />
   </>;
 }

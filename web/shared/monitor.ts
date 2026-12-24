@@ -13,6 +13,8 @@ export type Incident = {
   where?: string; stack?: string; build?: string; stale?: boolean; detail?: Record<string, unknown>;
   game?: string; place?: Place; player?: number; seconds?: number; line?: number;
 };
+/** Stacks travel only when opening a report. */
+export type IncidentSummary = Omit<Incident, 'stack'> & { hasStack?: true };
 
 export type Mark = { instance: string; match: number; player?: number; line: number; seconds: number; note: string };
 export type FrameSample = FrameRates & Drawing & { t: number; id: number };
@@ -43,10 +45,14 @@ export type RoomDetail = {
   stats?: MatchStats; result?: string; sample: RoomPoint; changes: Change[];
   net: RoomTraffic; lines: number;
 };
-export type JournalPage = { from: number; total: number; dropped: number; lines: string[] };
+export type JournalPage = {
+  from: number; total: number; dropped: number; lines: string[];
+  /** Night Shift pages can straddle the handover to the night manager. */
+  formerGuard?: Person & { through: number };
+};
 export type MatchSummary = {
   id: string; game: string; at: number; bytes: number; place?: Place; players?: Person[];
-  result?: string; seconds?: number; issues?: number;
+  result?: string; seconds?: number; issues?: number; temporary?: boolean;
 };
 /** Private companion to a journal. Never written into the journal itself. */
 export type Diagnostics = {
@@ -54,8 +60,8 @@ export type Diagnostics = {
   samples: RoomPoint[]; issues: Incident[];
 };
 export type Update = {
-  server: ServerPoint; build: string; uptime: number; rooms: RoomSummary[];
-  detail?: RoomDetail; issues?: Incident[]; saved: number;
+  server: ServerPoint; boot: string; build: string; uptime: number; rooms: RoomSummary[];
+  detail?: RoomDetail; issues?: IncidentSummary[]; saved: number;
   // History travels once, on connection. Further updates carry a single sample.
-  previous?: { server: ServerPoint[]; room: RoomPoint[] };
+  previous?: { server: ServerPoint[]; room: RoomPoint[]; issues: IncidentSummary[] };
 };

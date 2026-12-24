@@ -6,6 +6,18 @@ import { z } from 'zod';
 import type { Diagnostics, MatchSummary } from '../monitor.ts';
 
 export const KEEP = 300;
+// Jobs still in progress must survive a different match being saved at the same time.
+const tempFiles = new Set<string>();
+async function save(path: string, suffix: string, text: string) {
+  const temp = path + '.tmp';
+  tempFiles.add(temp);
+  try {
+    await writeFile(temp, text, { mode: 0o600 });
+    await rename(temp, path + suffix);
+  } catch (e) { await rm(temp, { force: true }); throw e; }
+  finally { tempFiles.delete(temp); }
+}
+
 /** Kept in memory for downloading without a directory, or before the write finishes. */
 const RECENT = 20;
 /** Quick Play files have a q before the random suffix. No public address can open one, even if its companion file goes missing. */
@@ -13,7 +25,7 @@ export const ID = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-[a-z-]{1,40}-q?[0-9a-f]{20}$/
 const PRIVATE = /-q[0-9a-f]{20}$/;
 export type Kept = Omit<MatchSummary, 'at'> & { at: Date };
 type Summary = Omit<Kept, 'id' | 'at' | 'game' | 'bytes'>;
-type Recent = { text: string; details?: Diagnostics; file: Kept };
+type Recent = { text?: string; details?: Diagnostics; file: Kept };
 
 /** When it was kept and which game, from its id alone. */
 export function about(id: string): { game: string; at: Date } | null {
@@ -96,13 +108,20 @@ export class Journals {
   keep(game: string, text: string, details?: Diagnostics): string {
     const quick = details?.place.room.startsWith('quick-');
     const id = `${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}-${game.toLowerCase().replace(/[^a-z-]/g, '').slice(0, 40) || 'game'}-${quick ? 'q' : ''}${randomBytes(10).toString('hex')}`;
-    const file = { id, ...about(id)!, bytes: Buffer.byteLength(text), ...(details && summary(details)) };
+    const file: Kept = { id, ...about(id)!, bytes: Buffer.byteLength(text), ...(details && summary(details)) };
     this.recent.set(id, { text, details, file });
-    if (this.recent.size > RECENT) this.recent.delete(this.recent.keys().next().value!);
+    if (this.recent.size > RECENT) {
+      const expired = this.recent.keys().next().value!;
+      this.recent.delete(expired);
+      this.indexed.delete(expired);
+    }
     this.version++;
     if (this.dir) {
-      const writing = this.store(this.dir, file, text, details).catch(this.failed).finally(() => this.writing.delete(writing));
-      this.writing.add(writing);
+      const work = this.store(this.dir, file, text, details).catch(e => {
+        if (this.recent.has(id)) { file.temporary = true; this.version++; }
+        this.failed(e);
+      }).finally(() => this.writing.delete(work));
+      this.writing.add(work);
     }
     return id;
   }
@@ -113,24 +132,21 @@ export class Journals {
   private async store(dir: string, file: Kept, text: string, details?: Diagnostics) {
     const path = join(dir, file.id);
     await mkdir(dir, { recursive: true });
-    // A restart mid-write must not leave a partial match in the index.
+    await save(path, '.jsonl', text);
+    const item = this.recent.get(file.id);
+    if (item) item.text = undefined; // don't hold a large journal in memory once it's on disk
     try {
-      await writeFile(path + '.tmp', text, { mode: 0o600 });
-      await rename(path + '.tmp', path + '.jsonl');
-    } catch (e) { await rm(path + '.tmp', { force: true }); throw e; }
-    if (details) {
-      const data = JSON.stringify(summary(details)) + '\n' + JSON.stringify(details);
-      await writeFile(path + '.admin', data, { mode: 0o600 }).catch(this.failed);
-    }
-    this.recent.delete(file.id); // don't keep large logs in memory once they're on disk
-    this.indexed.set(file.id, file);
-    await this.prune(dir);
+      if (details) await save(path, '.admin', JSON.stringify(summary(details)) + '\n' + JSON.stringify(details));
+      // Leave the bounded in-memory copy readable if its private file failed to save.
+      this.recent.delete(file.id);
+      this.indexed.set(file.id, file);
+    } finally { await this.prune(dir); }
   }
 
   async read(id: string, admin = false): Promise<string | null> {
     if (!ID.test(id) || (!admin && PRIVATE.test(id))) return null;
     const kept = this.recent.get(id);
-    if (kept) return kept.text;
+    if (kept?.text !== undefined) return kept.text;
     if (!this.dir) return null;
     try { return await readFile(join(this.dir, `${id}.jsonl`), 'utf8'); } catch { return null; }
   }
@@ -191,8 +207,10 @@ export class Journals {
       this.indexed.delete(id);
       files.delete(f);
     }
-    for (const f of files) if (f.endsWith('.admin') && ID.test(f.slice(0, -6)) && !files.has(f.slice(0, -6) + '.jsonl')) {
-      await rm(join(dir, f), { force: true });
+    for (const f of files) {
+      const orphan = f.endsWith('.admin') && ID.test(f.slice(0, -6)) && !files.has(f.slice(0, -6) + '.jsonl');
+      const interrupted = f.endsWith('.tmp') && ID.test(f.slice(0, -4)) && !tempFiles.has(join(dir, f));
+      if (orphan || interrupted) await rm(join(dir, f), { force: true });
     }
   }
 }

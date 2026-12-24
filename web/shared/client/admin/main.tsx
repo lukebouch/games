@@ -54,15 +54,18 @@ function Panel() {
   const url = useRoute(), [, , part, id] = url.pathname.split('/');
   const tab: Tab = Object.hasOwn(sections, part) ? part as Tab : 'rooms';
   const [refresh, bump] = useState(0);
-  const { data, status } = useLive(tab === 'rooms' ? id ?? '' : '', refresh);
-  const { files, failed } = useArchive(data?.saved, refresh);
+  const related = tab === 'issues' ? url.searchParams.get('room') : null;
+  const room = related && /^(?:[A-Z0-9]{3}|quick-[0-9a-f-]{36})$/.test(related) ? related : '';
+  const { data, status } = useLive(tab === 'rooms' ? id ?? '' : room, refresh);
+  const archive = tab !== 'server' && (tab !== 'rooms' || !!id);
+  const { files, failed } = useArchive(archive && data ? [data.boot, data.saved, refresh].join('-') : undefined);
   const props = { url, files: files ?? [], refresh };
   useEffect(() => {
     const name = id && tab === 'rooms' ? roomName(id) : id && tab === 'games' ? gameName(id) : sections[tab];
     document.title = name + ' · Bonus Room Admin';
   }, [id, tab]);
   useEffect(() => {
-    if (!url.hash || (tab === 'matches' && url.hash.startsWith('#line-'))) return;
+    if (!url.hash || ((tab === 'matches' || url.searchParams.has('inspect')) && url.hash.startsWith('#line-'))) return;
     const go = () => {
       const el = document.getElementById(url.hash.slice(1));
       if (!el) return false;
@@ -80,7 +83,7 @@ function Panel() {
     if (!data) return <Empty>{status === 'Connecting' ? 'Opening Bonus Room…' : 'Waiting for the server…'}<button onClick={() => bump(n => n + 1)}>Try again</button></Empty>;
     if (tab === 'rooms') return id ? <Room {...props} data={data} code={id} /> : <Overview {...props} data={data} />;
     if (tab === 'server') return <Server data={data} />;
-    if (tab === 'issues') return id ? <Issue {...props} data={data} id={id} /> : <Issues {...props} data={data} />;
+    if (tab === 'issues') return id ? <Issue {...props} data={data} id={id} pending={!files && !failed} /> : <Issues {...props} data={data} />;
     if (tab === 'matches' && id) return <Match {...props} data={data} id={id} />;
     if (tab === 'games' && !id) return <Games {...props} data={data} />;
     return files ? <Archive {...props} data={data} game={tab === 'games' ? id : undefined} /> : !failed && <Empty>Opening match list…</Empty>;
@@ -91,7 +94,7 @@ function Panel() {
       {data && status !== 'Live' && status !== 'Connecting' &&
         <p class="banner" role="status">Updates interrupted. Last seen at {timeOf(data.server.at)}. Trying to reconnect…</p>}
       {data && data.build && data.build !== __BUILD__ && <p class="banner">A new version is available. <button onClick={() => location.reload()}>Reload app</button></p>}
-      {failed && <p class="banner" role="alert">Couldn’t update the match list. <button onClick={() => bump(n => n + 1)}>Retry</button></p>}
+      {archive && failed && <p class="banner" role="alert">Couldn’t update the match list. <button onClick={() => bump(n => n + 1)}>Retry</button></p>}
       <div key={url.pathname}>{page()}</div>
     </main>
   </>;

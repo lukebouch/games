@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
-import type { Incident, MatchSummary, RoomPoint, ServerPoint, Update } from '../../monitor.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Incident, IncidentSummary, MatchSummary, RoomPoint, ServerPoint, Update } from '../../monitor.ts';
 
-export type Data = Update & { issues: Incident[]; history: ServerPoint[]; samples: RoomPoint[] };
+export type Data = Update & { issues: IncidentSummary[]; roomIssues: IncidentSummary[]; history: ServerPoint[]; samples: RoomPoint[] };
 export type Status = 'Connecting' | 'Live' | 'Reconnecting' | 'Offline' | 'Delayed';
 
 export async function read(path: string, signal: AbortSignal) {
@@ -12,13 +12,16 @@ export async function read(path: string, signal: AbortSignal) {
 }
 
 const append = <T extends { at: number }>(a: T[], p: T) => a.at(-1)?.at === p.at ? a : [...a.slice(-119), p];
+const add = (old: IncidentSummary[], items: IncidentSummary[] | undefined, limit: number) => !items?.length ? old :
+  [...new Map([...old, ...items].map(i => [i.id, i])).values()].slice(-limit);
+
 export function merge(old: Data | undefined, next: Update): Data {
   const same = old?.detail?.instance === next.detail?.instance;
-  const previous = old?.issues ?? [];
-  const issues = next.previous ? next.issues ?? [] : next.issues ?
-    [...new Map([...previous, ...next.issues].map(i => [i.id, i])).values()].slice(-200) : previous;
+  const local = next.detail && next.issues?.filter(i => i.place?.instance === next.detail?.instance);
   return {
-    ...next, issues,
+    ...next,
+    issues: next.previous ? next.issues ?? [] : add(old?.issues ?? [], next.issues, 200),
+    roomIssues: add(next.previous?.issues ?? (same ? old?.roomIssues ?? [] : []), local, 60),
     history: append(next.previous?.server ?? old?.history ?? [], next.server),
     samples: next.detail ? append(next.previous?.room ?? (same && old?.samples || []), next.detail.sample) : [],
   };
@@ -39,10 +42,15 @@ export function useLive(code: string, refresh: number) {
       if (document.hidden || signingOut) return;
       show(navigator.onLine ? 'Reconnecting' : 'Offline');
       const controller = request = new AbortController();
+      // Don't interrupt a slow but successful first read when the next retry is due.
+      timer = window.setTimeout(start, 15_000);
       read('/admin/api/snapshot' + query, controller.signal).then(r => r.json()).then(next => {
         if (!controller.signal.aborted) { set(old => merge(old, next)); show('Delayed'); }
-      }).catch(() => {});
-      timer = window.setTimeout(start, Math.min(10_000, 1500 * 2 ** Math.min(tries++, 3)));
+      }).catch(() => {}).finally(() => {
+        if (controller.signal.aborted) return;
+        clearTimeout(timer);
+        timer = window.setTimeout(start, Math.min(10_000, 1500 * 2 ** Math.min(tries++, 3)));
+      });
     };
     const start = () => {
       close();
@@ -50,7 +58,7 @@ export function useLive(code: string, refresh: number) {
       show(navigator.onLine ? 'Connecting' : 'Offline');
       if (typeof EventSource === 'undefined') { recover(); return; }
       const source = stream = new EventSource('/admin/api/live' + query);
-      timer = window.setTimeout(recover, 6000);
+      timer = window.setTimeout(recover, 15_000);
       source.onmessage = e => {
         if (source !== stream) return;
         let next: Update;
@@ -61,7 +69,11 @@ export function useLive(code: string, refresh: number) {
       source.onerror = () => { if (source === stream) recover(); };
     };
     // Make a just-saved note navigable before the next server event arrives.
-    const marked = (e: Event) => set(old => old && { ...old, issues: [...old.issues, (e as CustomEvent<Incident>).detail].slice(-200) });
+    const marked = (e: Event) => {
+      const item = (e as CustomEvent<Incident>).detail;
+      set(old => old && { ...old, issues: add(old.issues, [item], 200),
+        roomIssues: old.detail?.instance === item.place?.instance ? add(old.roomIssues, [item], 60) : old.roomIssues });
+    };
     addEventListener('admin-marked', marked);
     const signOut = () => { signingOut = true; close(); };
     const resume = (e: PageTransitionEvent) => { if (e.persisted) { signingOut = false; start(); } };
@@ -81,25 +93,27 @@ export function useLive(code: string, refresh: number) {
   return { data, status };
 }
 
-export function useArchive(version: number | undefined, refresh: number) {
-  const [files, set] = useState<MatchSummary[]>(), [failed, fail] = useState(false);
+type Archive = { files?: MatchSummary[]; version?: string; failed?: boolean };
+/** Finish the current list even if another match ends in the meantime. Then catch up once with the newest version. */
+export function useArchive(version?: string) {
+  const [archive, set] = useState<Archive>({});
+  const pending = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
-    if (version === undefined) return;
-    const c = new AbortController();
-    let retry: number;
-    const update = () => {
-      clearTimeout(retry);
-      read('/admin/api/matches', c.signal).then(r => r.json()).then(list => {
-        if (!c.signal.aborted) { set(list); fail(false); }
-      }).catch(() => {
-        if (c.signal.aborted) return;
-        fail(true);
-        retry = window.setTimeout(update, 10_000);
-      });
-    };
-    update();
-    addEventListener('online', update);
-    return () => { c.abort(); clearTimeout(retry); removeEventListener('online', update); };
-  }, [version, refresh]);
-  return { files, failed };
+    if (!version || pending.current || archive.version === version) return;
+    const c = pending.current = new AbortController();
+    read('/admin/api/matches', c.signal).then(r => r.json()).then(files => {
+      if (!c.signal.aborted) { pending.current = undefined; set({ files, version }); }
+    }).catch(() => {
+      if (!c.signal.aborted) { pending.current = undefined; set({ files: archive.files, version, failed: true }); }
+    });
+  }, [archive, version]);
+  useEffect(() => {
+    if (!archive.failed || !version) return;
+    const retry = () => set({ files: archive.files });
+    const timer = setTimeout(retry, 10_000);
+    addEventListener('online', retry);
+    return () => { clearTimeout(timer); removeEventListener('online', retry); };
+  }, [archive, version]);
+  return archive;
 }

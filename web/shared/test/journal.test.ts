@@ -81,6 +81,20 @@ test('Night Shift includes guard zero, raccoons and their totals, and distinguis
   assert.equal(score(log.end), '4 of 7 delivered');
 });
 
+test('Night Shift changes guard after a permanent departure, preserving the original match header', () => {
+  const log = journal(
+    { k: 'match', guard: { id: 1, name: 'Al' } }, { k: 'leave', id: 1, role: 'guard' },
+    { k: 'at', guard: { away: 1 } }, { k: 'remove', id: 1, role: 'guard' },
+    { k: 'manager', on: true }, { k: 'mind', doing: 'patrol' }, { k: 'at', guard: { robot: true } },
+    { k: 'end', guard: { id: 0, robot: true, caught: 2 } },
+  );
+  assert.deepEqual(log.header.guard, { id: 1, name: 'Al' });
+  assert.deepEqual(find(log, { player: 1 }), [1, 2, 3, 4]);
+  assert.deepEqual(find(log, { player: 0 }), [5, 6, 7, 8]);
+  assert.equal(log.names.get(0), 'The night manager');
+  assert.equal(log.players.get(0)?.caught, 2);
+});
+
 test('five games have distinct ways of saying who did what', () => {
   assert.equal(describe({ k: 'out', by: 1, on: -2, with: 'Sniper', far: 12.1 }), 'Al splatted Fern with Sniper · 12.1 m');
   assert.equal(describe({ k: 'out', by: 1, on: 1, with: 'blast', lives: 0 }), 'Al hit themselves with blast · 0 lives left');

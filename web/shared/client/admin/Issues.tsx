@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { Diagnostics, Incident, MatchSummary, Place, RoomSummary } from '../../monitor.ts';
+import type { Incident, MatchSummary, Place, RoomSummary } from '../../monitor.ts';
 import { Icon } from '../icon.tsx';
 import { read, type Data } from './data.ts';
 import { filter, issuePath, logPath, matchPath, playerPath, roomName, sameMatch } from './routes.ts';
@@ -43,21 +43,25 @@ export function IssueList({ items, data, files }: { items: Incident[]; data: Dat
 type Props = { url: URL; data: Data; files: MatchSummary[] };
 export function Issues({ url, data, files }: Props) {
   const q = url.searchParams.get('q') ?? '', level = url.searchParams.get('level') ?? '', game = url.searchParams.get('game') ?? '';
-  const items = [...data.issues].reverse().filter(i => {
+  const instance = url.searchParams.get('instance');
+  const available = instance && instance === data.detail?.instance ? data.roomIssues : data.issues;
+  const items = [...available].reverse().filter(i => {
+    if (instance && i.place?.instance !== instance) return false;
     const place = i.place, room = findRoom(data.rooms, place);
     const name = (room?.players ?? related(files, i)?.players)?.find(p => p.id === i.player)?.name;
     return (!level || level === i.level) && (!game || game === i.game) &&
-      [title(i), i.event, i.message, i.where, i.stack, i.game && gameName(i.game), place && roomName(place.room), name].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+      [title(i), i.event, i.message, i.where, i.game && gameName(i.game), place && roomName(place.room), name].join(' ').toLowerCase().includes(q.trim().toLowerCase());
   });
   return <>
-    <Title note="The latest 200 warnings and errors since the server started. Match logs keep their own reports.">Issues</Title>
+    <Title note={instance ? <><a href="/admin/issues">All issues</a> · Recent issues in this room</>
+      : 'The latest 200 warnings and errors since the server started. Match logs keep their own reports.'}>Issues</Title>
     <div class="filters">
       <Search value={q} label="Search problems, rooms or players" />
       <select aria-label="Severity" value={level} onChange={e => filter('level', e.currentTarget.value)}>
         <option value="">All severities</option><option value="error">Errors</option><option value="warn">Warnings</option>
       </select>
       <select aria-label="Game" value={game} onChange={e => filter('game', e.currentTarget.value)}>
-        <option value="">All games</option>{[...new Set(data.issues.flatMap(i => i.game ? [i.game] : []))].map(id => <option key={id} value={id}>{gameName(id)}</option>)}
+        <option value="">All games</option>{[...new Set(available.flatMap(i => i.game ? [i.game] : []))].map(id => <option key={id} value={id}>{gameName(id)}</option>)}
       </select>
     </div>
     <h2 class="list-title">{count(items.length, 'issue')}</h2>
@@ -74,24 +78,30 @@ export function CopyReport({ text }: { text: string }) {
   </div>;
 }
 
-export function Issue({ url, data, files, id }: Props & { id: string }) {
-  const fileId = url.searchParams.get('match');
-  const live = data.issues.find(i => i.id === id);
-  const [saved, set] = useState<Incident | null>();
+export function Issue({ url, data, files, id, refresh, pending }: Props & { id: string; refresh: number; pending: boolean }) {
+  const instance = url.searchParams.get('instance'), match = Number(url.searchParams.get('round'));
+  const fileId = url.searchParams.get('match') ?? (instance && files.find(f => f.place?.instance === instance && f.place.match === match)?.id);
+  const live = data.issues.find(i => i.id === id) ?? data.roomIssues.find(i => i.id === id);
+  const [saved, set] = useState<Incident | null>(), [failed, fail] = useState(false);
+  const lookup = !live || live.hasStack;
   useEffect(() => {
-    if (live || !fileId) return;
+    if (!lookup) return;
     const c = new AbortController();
-    read('/admin/api/matches/' + encodeURIComponent(fileId), c.signal).then(r => r.json())
-      .then(({ details }: { details?: Diagnostics }) => set(details?.issues.find(i => i.id === id) ?? null))
-      .catch(() => { if (!c.signal.aborted) set(null); });
+    fail(false);
+    const path = '/admin/api/issues/' + encodeURIComponent(id) + (fileId ? '?match=' + encodeURIComponent(fileId) : '');
+    read(path, c.signal).then(r => r.json()).then(({ issue }) => {
+      if (!c.signal.aborted) set(issue);
+    }).catch(() => { if (!c.signal.aborted) fail(true); });
     return () => c.abort();
-  }, [id, fileId, !!live]);
-  const item = live ?? saved;
+  }, [id, fileId, lookup, refresh]);
+  const full = lookup ? saved : live;
+  const item: Incident | undefined = full ?? live;
   const back = <Back href="/admin/issues">Issues</Back>;
-  if (!item) return <>{back}<Empty>{fileId && saved === undefined ? 'Opening issue…' : 'This issue is no longer in the recent list. Check the match log for a saved report.'}</Empty></>;
+  const waiting = saved === undefined || (pending && !fileId && instance);
+  if (!item) return <>{back}<Empty>{failed ? 'Couldn’t load the report. Refresh to try again.' : waiting ? 'Opening issue…' : 'This issue is no longer in the recent list. Check the match log for a saved report.'}</Empty></>;
   const file = related(files, item), room = findRoom(data.rooms, item.place);
   return <>{back}
-    <Title note={dateOf(item.at) + (item.seconds == null ? '' : ' · ' + clock(item.seconds) + ' into the match')} actions={<CopyReport text={JSON.stringify(item, null, 2)} />}>{title(item)}</Title>
+    <Title note={dateOf(item.at) + (item.seconds == null ? '' : ' · ' + clock(item.seconds) + ' into the match')} actions={full && <CopyReport text={JSON.stringify(full, null, 2)} />}>{title(item)}</Title>
     <div class="sheet padded incident">
       <p>{item.message}</p><References item={item} room={room} file={file} />
       {!!item.line && item.place && (file || room?.phase === 'match' && room.match === item.place.match) &&
@@ -104,6 +114,7 @@ export function Issue({ url, data, files, id }: Props & { id: string }) {
         ...(item.stale && { Version: 'Out of date' }), ...(item.player && { 'Player ID': item.player }),
       }} />
       {item.detail && <pre>{JSON.stringify(item.detail, null, 2)}</pre>}
+      {!full && <p role="status">{failed ? 'Couldn’t load the stack trace. Refresh to try again.' : waiting ? 'Loading stack trace…' : 'The stack trace is no longer available.'}</p>}
       {item.stack && <><h2>Stack trace</h2><pre>{item.stack}</pre></>}
     </div>
   </>;

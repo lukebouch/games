@@ -1,7 +1,7 @@
 // A short memory of what just happened, even if nobody had the admin page open yet.
 // No game views or connection objects go over this interface.
 import { randomBytes } from 'node:crypto';
-import type { Change, Diagnostics, Incident, Mark, Person, Place, Reading, RoomDetail, RoomPoint, RoomSummary, ServerPoint, Update } from '../monitor.ts';
+import type { Change, Diagnostics, Incident, IncidentSummary, Mark, Person, Place, Reading, RoomDetail, RoomPoint, RoomSummary, ServerPoint, Update } from '../monitor.ts';
 import { highLatency, slowFrames } from '../monitor.ts';
 import type { Log } from './log.ts';
 import type { Room } from './room.ts';
@@ -26,6 +26,10 @@ function scoreboard(r: Room) {
   catch { return undefined; }
 }
 const person = ({ id, name }: Person) => ({ id, name });
+function brief(item: Incident): IncidentSummary {
+  const { stack, ...rest } = item;
+  return stack ? { ...rest, hasStack: true } : rest;
+}
 
 class Seen {
   readonly instance = key();
@@ -37,10 +41,21 @@ class Seen {
   players: Reading[] = [];
   match = 0;
   peak = 0;
-  phase = '';
-  game = '';
+  private stage = '';
   host = 0;
   place(room: Room): Place { return { room: room.code, instance: this.instance, match: room.match ? room.matches : 0 }; }
+  change(room: Room, at: number, text: string, player?: Person) {
+    trim(this.changes, { at, text, player: player && person(player), game: room.game?.info.id, match: room.match ? room.matches : 0 }, 40);
+  }
+  /** The game can stop and restart between two samples. Keep both transitions, without repeating them on the next sample. */
+  transition(room: Room, at: number, stopped = false) {
+    const phase = stopped ? 'ended' : room.phase;
+    const stage = [room.game?.info.id, room.matches, phase].join('/');
+    if (stage === this.stage) return;
+    this.stage = stage;
+    const label = { pick: 'Picking a game', setup: 'In the lobby', match: 'Match started', ended: stopped ? 'Match stopped early' : 'Match finished' };
+    this.change(room, at, label[phase]);
+  }
   start(room: Room) {
     if (this.match === room.matches) return;
     this.names.clear(); this.warningAt.clear();
@@ -72,6 +87,7 @@ export class Monitor {
   private now: () => number;
   private seen = new WeakMap<Room, Seen>();
   private history: ServerPoint[] = [];
+  private boot = key();
   private cpu = process.cpuUsage();
   private last: number;
   private ticks = 0;
@@ -85,6 +101,16 @@ export class Monitor {
     let seen = this.seen.get(room);
     if (!seen) { seen = new Seen(); this.seen.set(room, seen); }
     return seen;
+  }
+
+  follow(room: Room) {
+    const s = this.state(room);
+    for (const p of room.players) s.change(room, this.now(), p.connected ? 'Joined' : 'Away', p);
+    room.onPresence = (p, event) => {
+      const text = { join: 'Joined', return: 'Reconnected', disconnect: 'Disconnected', leave: 'Left' };
+      s.change(room, this.now(), text[event], p);
+      if (event === 'join' || event === 'return') s.remember(room);
+    };
   }
 
   private issue(info: Omit<Incident, 'id' | 'at'>, room?: Room) {
@@ -118,7 +144,15 @@ export class Monitor {
   /** Only the error itself and the parts that help locate it. No addresses, identity hashes, signalling or credentials. */
   notice: Log = (level, event, fields = {}) => {
     const r = typeof fields.room === 'string' ? this.rooms.get(fields.room) : undefined;
-    if (r && event === 'match.start') this.state(r).remember(r);
+    if (r && (event === 'match.start' || event === 'match.end')) {
+      const seen = this.state(r);
+      seen.remember(r);
+      seen.transition(r, this.now(), fields.early === true);
+    }
+    if (r && event === 'match.configure' && typeof fields.key === 'string') {
+      const info = r.game?.info.settings[fields.key], value = info?.options.find(o => o[0] === fields.value)?.[1] ?? fields.value;
+      this.state(r).change(r, this.now(), `${info?.label ?? fields.key} changed to ${value}`, r.players.find(p => p.id === fields.player));
+    }
     if (level === 'info') return;
     const { error, text, why, reason, where, stack, page, stale, player, detail } = fields;
     const message = String(error || text || why || reason || event).slice(0, 600);
@@ -156,16 +190,12 @@ export class Monitor {
     };
     this.ticks = this.peak = 0;
     for (const r of this.rooms.values()) {
-      const s = this.state(r), players = this.players(r), game = r.game?.info.id ?? '';
-      const change = (text: string, p?: Person) => trim(s.changes, { at, text, player: p && person(p), game, match: r.match ? r.matches : 0 }, 40);
-      if (r.matches !== s.match || s.phase !== r.phase || s.game !== game) {
-        change(r.phase === 'match' ? 'Match started' : r.phase === 'ended' ? 'Match finished' : r.phase === 'setup' ? 'In the lobby' : 'Picking a game');
-      }
+      const s = this.state(r), players = this.players(r);
+      const change = (text: string, p?: Person) => s.change(r, at, text, p);
+      s.transition(r, at);
       s.remember(r);
       for (const p of players) {
         const previous = s.players.find(v => v.id === p.id);
-        if (!previous) change(p.connected ? 'Joined' : 'Away', p);
-        else if (previous.connected !== p.connected) change(p.connected ? 'Reconnected' : 'Disconnected', p);
         if (s.host !== r.host && p.id === r.host && s.host) change('Became host', p);
         if (p.voice !== !!previous?.voice) change(p.voice ? 'Joined the call' : 'Left the call', p);
         warnings(p, previous, (event, message) => {
@@ -176,9 +206,8 @@ export class Monitor {
           this.issue({ event, message, level: 'warn', player: p.id }, r);
         });
       }
-      for (const p of s.players) if (!players.some(v => v.id === p.id)) change('Left', p);
       for (const [name, time] of s.warningAt) if (at - time >= 15_000) s.warningAt.delete(name);
-      s.players = players; s.phase = r.phase; s.game = game; s.host = r.host;
+      s.players = players; s.host = r.host;
       const net = rates(this.traffic.room(r));
       current.incoming += net.incoming; current.outgoing += net.outgoing;
       trim(s.samples, {
@@ -208,6 +237,16 @@ export class Monitor {
 
   instance(room: Room) { return this.state(room).instance; }
 
+  incident(id: string) {
+    const recent = this.incidents.find(i => i.id === id);
+    if (recent) return recent;
+    for (const room of this.rooms.values()) {
+      const local = this.seen.get(room)?.issues.find(i => i.id === id);
+      if (local) return local;
+    }
+    return null;
+  }
+
   summaries(): RoomSummary[] {
     return [...this.rooms.values()].reverse().map(r => {
       const s = this.state(r);
@@ -221,9 +260,16 @@ export class Monitor {
     });
   }
 
-  page(code: string, instance: string, match: number, from?: number) {
-    const r = this.rooms.get(code);
-    return r && this.state(r).instance === instance && r.matches === match ? r.match?.journalPage?.(from) ?? null : null;
+  private find({ room, instance, match }: Place) {
+    const r = this.rooms.get(room);
+    return r && this.instance(r) === instance && r.matches === match ? r : undefined;
+  }
+
+  page(place: Place, from?: number) {
+    return this.find(place)?.match?.journalPage?.(from) ?? null;
+  }
+  snapshot(place: Place) {
+    return this.find(place)?.snapshot() ?? null;
   }
 
   private detail(r: Room, at: number): RoomDetail {
@@ -246,11 +292,16 @@ export class Monitor {
     };
     const changed = first || this.incidents.at(-1)?.id !== lastIssue;
     const since = changed && !first ? this.incidents.findLastIndex(i => i.id === lastIssue) + 1 : 0;
+    const history = first && r && this.state(r);
     return {
-      server, build: this.build, uptime: Math.floor(process.uptime()), saved, rooms: this.summaries(),
+      server, boot: this.boot, build: this.build, uptime: Math.floor(process.uptime()), saved, rooms: this.summaries(),
       detail: r && this.detail(r, server.at),
-      issues: changed ? this.incidents.slice(since) : undefined,
-      previous: first ? { server: this.history.slice(0, -1), room: r ? this.state(r).samples.slice(0, -1) : [] } : undefined,
+      issues: changed ? this.incidents.slice(since).map(brief) : undefined,
+      previous: first ? {
+        server: this.history.slice(0, -1), room: history ? history.samples.slice(0, -1) : [],
+        // Only send room issues that have already fallen out of the global list.
+        issues: history ? history.issues.filter(i => !this.incidents.includes(i)).map(brief) : [],
+      } : undefined,
     };
   }
 }

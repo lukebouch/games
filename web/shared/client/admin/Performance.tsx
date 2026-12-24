@@ -1,18 +1,19 @@
 import { useState } from 'preact/hooks';
-import type { Person, RoomPoint, RoomSummary } from '../../monitor.ts';
+import type { MatchSummary, Person, RoomPoint, RoomSummary } from '../../monitor.ts';
 import { logPath, matchPath } from './routes.ts';
 import { Bandwidth, Chart, Charts, Ticks } from './Chart.tsx';
 
 /** Gaps mean a report was absent, never a frame rate of zero. */
-export function Performance({ points, players, player, room, file }: {
-  points: RoomPoint[]; players: Person[]; player?: number; room?: RoomSummary; file?: string;
+export function Performance({ points, players, player, room, file, logs }: {
+  points: RoomPoint[]; players: Person[]; player?: number; room?: RoomSummary; file?: string; logs?: MatchSummary[];
 }) {
   const [focus, select] = useState(0);
   const id = player ?? (players.some(p => p.id === focus) ? focus : 0);
   const event = (at: number) => {
     const point = points.find(p => p.at === at);
     if (!point?.line) return null;
-    const saved = file ?? (room?.match === point.match && room.phase !== 'match' ? room.journal : undefined);
+    const saved = file ?? logs?.find(f => f.place?.instance === room?.instance && f.place?.match === point.match)?.id
+      ?? (room?.match === point.match && room.phase !== 'match' ? room.journal : undefined);
     const path = saved ? matchPath(saved) + '#line-' + point.line : room && room.match === point.match && room.phase === 'match' && logPath(room, point.line);
     return path && <a href={path}>Line {point.line.toLocaleString()} →</a>;
   };

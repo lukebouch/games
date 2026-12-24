@@ -20,6 +20,10 @@ export const usingPad = () => using;
 for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => use(false), true);
 addEventListener('pointermove', e => { if (e.movementX || e.movementY) use(false); }, true);
 
+let pressed = () => {};
+/** Runs whenever the controller is found in use, as often as it is read. */
+export const onPad = (run: () => void) => { pressed = run; };
+
 /** The controller in use. Picking up another one switches to it. */
 function current(): Gamepad | null {
   // Other windows see the controller too, and only the one being played in should listen.
@@ -31,7 +35,7 @@ function current(): Gamepad | null {
   const g = was && busy(was) ? was : all.find(busy) ?? was ?? all[0];
   if (!g) return null;
   index = g.index;
-  if (busy(g)) use(true);
+  if (busy(g)) { use(true); pressed(); }
   return g;
 }
 

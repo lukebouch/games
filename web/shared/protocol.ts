@@ -62,6 +62,10 @@ export type Phase = 'pick' | 'setup' | 'match' | 'ended';
  * they want to join it, and wait for the host to let them in.
  */
 export type Person = { id: number; name: string; color: number; connected: boolean; voice?: number; muted?: boolean; asking?: true };
+/** Minutes someone may do nothing in a room before they are let go, so a forgotten tab doesn't hold it open. Quick Play is stricter. */
+export const IDLE_MINUTES = 20;
+/** What the server closes the connection of someone idle with. */
+export const INACTIVE = 4003;
 /** How long what one browser says to another to set up a call can be. */
 export const MAX_SIGNAL = 12_000;
 /** Sent whenever anything in it changes. `matches` counts those started. */
@@ -166,6 +170,7 @@ export type ClientMsg =
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
   | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
   | { t: 'sync'; at: number } // measures the clock difference, and whether the connection is still there
+  | { t: 'idle'; seconds: number } // how long since they last did anything: said on joining, and again as they do. Someone idle too long is let go (Room.idle)
   | { t: 'resync' } // this browser lost track of the views: send the next one in full
   | Report
   | { t: 'leave' }; // a TV stops showing its room

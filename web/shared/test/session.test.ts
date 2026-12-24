@@ -330,3 +330,19 @@ test('Quick Play and TVs check the protocol even with no build, and a rejected T
   tv.sock().dies(); tv.wait(); tv.s.nudge();
   assert.deepEqual([tv.s.incompatible, tv.s.code, tv.kept.size, tv.socks.length], [true, 'ABC', 0, 1]);
 });
+
+test('the server is told how long they have been idle: on joining, again as they do things, and no fresher after a reconnect', () => {
+  const p = page(), idle = () => p.sock().said.filter(m => m.t === 'idle').map(m => m.seconds);
+  const joins = () => { p.sock().opens(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); };
+  p.s.enter({ code: 'ABC', spectating: false, name: 'Ann' }); joins();
+  p.at(10); p.s.touched(); p.s.sync();
+  assert.deepEqual(idle(), [0], 'not again so soon');
+  p.at(40); p.s.sync();
+  assert.deepEqual(idle(), [0, 30]);
+  p.at(400); p.s.sync();
+  assert.deepEqual(idle(), [0, 30], 'nothing done since');
+  p.sock().dies(); p.wait(0); joins();
+  assert.deepEqual(idle(), [390]);
+  p.sock().dies(4003);
+  assert.deepEqual([p.s.joined, p.s.error], [false, 'You left the room after 20 minutes of inactivity.']);
+});

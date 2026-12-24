@@ -337,3 +337,19 @@ test('on a phone, every button fits beside a match', async ({ visit }) => {
     await g.page.locator('#change').tap();
   }
 });
+
+test('someone who did nothing for 20 minutes is out of the room and told why, and moving counts as doing something', async ({ visit }) => {
+  const a = await visit('Ann'), said: any[] = [];
+  a.page.on('websocket', ws => ws.on('framesent', f => { const m = JSON.parse(String(f.payload)); if (m.t === 'idle') said.push(m.seconds); }));
+  await a.page.clock.install();
+  await create(a);
+  await a.page.clock.fastForward(60_000);
+  await a.page.mouse.move(50, 50); await a.page.mouse.move(200, 200);
+  await expect.poll(() => said.length).toBeGreaterThan(1);
+  expect(said.at(-1)).toBeLessThan(5);
+  // Only this page's clock can be moved on, so the server hears of it as the page comes back on a new connection.
+  await a.page.clock.fastForward(21 * 60_000);
+  await a.page.evaluate(() => (window as any).dropAll());
+  await expect(screen(a)).toHaveAttribute('data-screen', 'join');
+  await expect(a.page.locator('#error')).toHaveText('You left the room after 20 minutes of inactivity.');
+});

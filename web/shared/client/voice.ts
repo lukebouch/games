@@ -14,7 +14,7 @@ const RETRY = 10, LOUD = 0.02, HOLD = 0.35; // seconds, a level from 0 to 1, and
 
 /** Everything one browser says to another. */
 type Note = { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit[] };
-type Ports = { send: (m: ClientMsg) => void; changed: () => void; tell: (text: string) => void };
+type Ports = { send: (m: ClientMsg) => void; changed: () => void; tell: (text: string) => void; spoke: () => void };
 export type Talk = '' | 'on' | 'muted' | 'connecting' | 'unreachable' | 'asking';
 /** How someone sounds right now: the listener's own level for them, times what the game makes of it. */
 type Sound = { gain: number; pan: number; muffle: number; radio: number };
@@ -375,7 +375,7 @@ export class Voice {
     if (this.meter && !this.muted) {
       const { node, data } = this.meter;
       node.getFloatTimeDomainData(data);
-      if (Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length) > LOUD) this.spoke = now;
+      if (Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length) > LOUD) { this.spoke = now; this.ports.spoke(); }
     }
     for (const p of this.peers.values()) {
       if (p.connected) { if (p.level() > LOUD) p.heard = now; continue; }

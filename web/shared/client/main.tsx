@@ -20,6 +20,7 @@ import { Party, Pick, Setup } from './lobby.tsx';
 import { End, Roster } from './match.tsx';
 import { lastRoom, names, tokens, tvMemory } from './memory.ts';
 import { menu, onView } from './menu.ts';
+import { onPad } from './pad.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
 import { Session } from './session.ts';
@@ -48,7 +49,7 @@ const s = new Session({
   clock: { reset: A.resetClock, sample: A.clockSample }, updating: swapping,
 }, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: (c, relay) => voice.joined(c, relay), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), tune: (match, o) => probe.setTune(`${s.code}/${match}`, o), adrift: () => play.banner('Reconnecting…'), left });
 const play = new Play(s, roster, draw, of => voice.hearing(of), { give: gameOptions, open: openOptions });
-const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
+const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); }, spoke: () => s.touched() });
 s.name = names.get();
 reportTo(() => s.connected, m => s.send(m));
 
@@ -263,6 +264,10 @@ onKey(new AbortController().signal, { [MUTE_KEY]: () => { if (!voice.on) return 
 onKey(new AbortController().signal, { [ANSWER_KEY]: () => openAsks(s) }, { buttons: true });
 onKey(new AbortController().signal, { [FPS_KEY]: toggleFps }, { buttons: true });
 onView(() => openAsks(s));
+// Anything done here says they haven't forgotten they are in a room, as does talking in its call.
+for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => s.touched(), { capture: true, passive: true });
+addEventListener('pointermove', e => { if (e.movementX || e.movementY) s.touched(); }, true);
+onPad(() => s.touched());
 addEventListener('gamepadconnected', e => {
   if (e.gamepad.mapping !== 'standard') s.tell('This browser can’t read your controller. Try another browser.');
 });

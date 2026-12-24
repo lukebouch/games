@@ -52,6 +52,7 @@ const KINDS = [
   kind('tune', { id, o: tune }),
   kind('bench', { match: id, map: label(40), parts: z.array(bench).min(1).max(BENCH_PARTS) }),
   kind('input', { match: id, data: raw }),
+  kind('idle', { seconds: z.number().min(0) }),
   kind('sync', { at: z.number() }),
   kind('report', {
     what: z.enum(['error', 'voice']), where: z.string().max(40), text: z.string().max(400), stack: z.string().max(900).optional(), build: z.string().max(40),

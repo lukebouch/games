@@ -564,3 +564,14 @@ test('benchmark results go into the journal readably, a few per player', () => {
   assert.equal(header.bench[0].map, 'Castle Creek');
   assert.ok(header.legend.bench);
 });
+
+test('someone is idle 20 minutes after they last did anything, and never if their page does not say', () => {
+  const { room, ps: [a, b], run } = setup(2);
+  room.idled(a, 19 * 60);
+  run(59);
+  assert.equal(room.idle(a), false);
+  run(2);
+  assert.deepEqual([room.idle(a), room.idle(b)], [true, false]);
+  room.idled(a, 0);
+  assert.equal(room.idle(a), false);
+});

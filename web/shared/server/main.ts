@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { PROTOCOL, compatible, QUICK, CODE, MAX_SIGNAL, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
+import { INACTIVE, PROTOCOL, compatible, QUICK, CODE, MAX_SIGNAL, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
 import { games } from '../../games/server.ts';
 import { OFF } from '../../games/shelf.ts';
 import { clock } from './music.ts';
@@ -313,6 +313,7 @@ wss.on('connection', (ws, req) => {
       else if (m.t === 'answer') room.answer(me, m.id, m.yes);
       // So that nobody can flood someone else off the server.
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
+      else if (m.t === 'idle') room.idled(me, m.seconds);
       else if (m.t === 'fps') room.fps(me, m.match, m);
       else if (m.t === 'device') room.device(me, m.match, m);
       else if (m.t === 'tune') room.tune(me, m.id, m.o);
@@ -341,14 +342,14 @@ const simulation = setInterval(() => {
     for (const r of rooms.values()) {
       const before = monitor ? performance.now() : 0;
       try {
+        for (const p of r.players) if (p.connected && r.idle(p)) {
+          const ws = sockets.get(p);
+          sockets.delete(p);
+          if (ws) traffic?.leave(ws);
+          r.leave(p, true);
+          ws?.close(INACTIVE, 'inactive');
+        }
         if (r.playlist) {
-          for (const p of r.players) if (p.connected && r.idle(p)) {
-            const ws = sockets.get(p);
-            sockets.delete(p);
-            if (ws) traffic?.leave(ws);
-            r.leave(p, true);
-            ws?.close(4003, 'inactive');
-          }
           // Only move a whole group between matches. Never split one up or interrupt play.
           if (r.rotating && r.population && r.population === r.players.length) {
             const target = fullest(rooms.values(), r.game!.info.id, r);

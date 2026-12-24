@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Bench, type Device, type Drawing, type FrameDetail, type FrameRates, type Person, type Phase, type Relay, type ServerMsg, type Settings, type Tune, type Wire } from '../protocol.ts';
+import { IDLE_MINUTES, MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Bench, type Device, type Drawing, type FrameDetail, type FrameRates, type Person, type Phase, type Relay, type ServerMsg, type Settings, type Tune, type Wire } from '../protocol.ts';
 import type { FrameSample, Screen } from '../monitor.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
@@ -97,6 +97,7 @@ export class Room {
   playlist?: Playlist;
   private next?: ReturnType<Playlist['next']>;
   private countdown = 0;
+  /** The tick each last did something on. In a room with a code, only for those whose page says: one from before it did is never idle. */
   private activity = new Map<number, number>();
 
   static quick(code: string, game: ServerGame, log: Log = quiet, keep?: Keep) {
@@ -117,7 +118,10 @@ export class Room {
     const promised = other.next?.settings;
     return this.phase === 'match' && !!promised && Object.entries(promised).every(([key, value]) => this.settings[key] === value);
   }
-  idle(p: Player) { return this.ticks - (this.activity.get(p.id) ?? this.ticks) >= 90 / TICK; }
+  /** Whether they have done nothing for so long that they should be let go. */
+  idle(p: Player) { return this.ticks - (this.activity.get(p.id) ?? this.ticks) >= (this.playlist ? 90 : IDLE_MINUTES * 60) / TICK; }
+  /** Their page says how long ago they last did anything. In Quick Play the match judges that itself. */
+  idled(p: Player, seconds: number) { if (!this.playlist) this.activity.set(p.id, this.ticks - seconds / TICK); }
   readonly spectators = new Set<Spectator>();
   phase: Phase = 'pick';
   game: ServerGame | null = null;

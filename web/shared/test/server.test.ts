@@ -509,3 +509,19 @@ test('all entry paths reject incompatible versions before admission, while legac
     current.ws.close();
   } finally { child.kill(); }
 });
+
+test('someone idle too long is taken out of their room, which closes only for them', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  try {
+    const ann = await say(port, join('Ann', 'AAA')), bob = await say(port, join('Bob', 'AAA')), eye = await say(port, { t: 'watch', code: 'AAA' });
+    const alone = new Promise<any>(done => bob.ws.on('message', d => { const m = JSON.parse(String(d)); if (m.t === 'room' && m.room.players.length === 1) done(m.room); }));
+    bob.ws.send(JSON.stringify({ t: 'idle', seconds: 60 }));
+    eye.ws.send(JSON.stringify({ t: 'idle', seconds: 20 * 60 }));
+    ann.ws.send(JSON.stringify({ t: 'idle', seconds: 20 * 60 }));
+    assert.equal(await ann.closed, 4003);
+    const room = await alone;
+    assert.deepEqual([room.players[0].name, room.host, room.spectators], ['Bob', bob.reply.id, 1]);
+    assert.deepEqual([bob.ws.readyState, eye.ws.readyState], [WebSocket.OPEN, WebSocket.OPEN]);
+    for (const { ws } of [bob, eye]) ws.terminate();
+  } finally { child.kill(); }
+});

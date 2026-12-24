@@ -1,5 +1,5 @@
 // This page's place in a room: getting in, staying connected, and what it has been told.
-import { PROTOCOL, compatible, QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView, type Tune } from '../protocol.ts';
+import { IDLE_MINUTES, INACTIVE, PROTOCOL, compatible, QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView, type Tune } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
@@ -51,6 +51,8 @@ const RESTART_TRIES = 85, RESTART_MS = 2000;
 export const WEAK = 1.5, DEAD = 6;
 /** Seconds the server may take to answer before the connection is shown as slow. */
 export const SLUGGISH = 0.25;
+/** Seconds between telling the server that they are still doing things. */
+const ACTIVE = 30;
 
 export class Session {
   name = '';
@@ -90,6 +92,9 @@ export class Session {
   /** When it was last asked. */
   private pinged = 0;
   private tries = 0;
+  /** When they last did anything, and when the server was last told how long ago that was. */
+  private active = 0;
+  private told = 0;
   private ports: Ports;
   private hooks: Hooks;
   private link: Connection;
@@ -126,6 +131,7 @@ export class Session {
           this.id = m.id; this.token = m.token; this.admin = !!m.admin; ports.tokens.set(m.code, m.token);
           // `code` is still the one that was asked for, or none.
           this.entered(m.code, m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '', false, again);
+          this.tellIdle(); // a reconnect or a restarted server doesn't make them any less idle
         },
         watching: m => { if (!this.accept(m)) return; const again = this.joined && !this.waiting && this.code === m.code; this.entered(m.code, '', false, again); },
         waiting: m => { if (this.accept(m)) this.entered(m.code, '', true); },
@@ -153,6 +159,7 @@ export class Session {
     this.code = o.code; this.spectating = o.spectating; this.name = o.name ?? this.name;
     this.token = this.ports.tokens.get(o.code);
     this.complain('');
+    this.touched();
     this.connect();
   }
   /** Makes this page a TV, showing that room again if it was before. */
@@ -175,7 +182,19 @@ export class Session {
   leave() { this.send({ t: 'leave' }); if (!this.isTv) this.exit(''); }
   complain(error: string) { this.error = error; if (error) this.restarting = false; this.hooks.changed(); }
   tell(notice: string) { this.notice = notice; this.hooks.changed(); }
-  sync() { if (this.joined) this.ping1(); }
+  sync() {
+    if (!this.joined) return;
+    this.ping1();
+    if (this.active > this.told && this.ports.now() - this.told >= ACTIVE) this.tellIdle();
+  }
+  /** They did something: pressed, moved or said it. */
+  touched() { this.active = this.ports.now(); }
+  /** Not for spectators, who hold no room open, nor in Quick Play, where the match judges it. */
+  private tellIdle() {
+    if (this.spectating || this.quick || !this.connected) return;
+    this.told = this.ports.now();
+    this.send({ t: 'idle', seconds: Math.max(0, this.told - this.active) });
+  }
   private ping1() {
     if (!this.connected) return;
     const now = this.ports.now();
@@ -250,7 +269,7 @@ export class Session {
     // Nobody is there to press anything, so a TV keeps trying, less often the longer it has been.
     const tv = this.isTv;
     if (!this.joined && !tv) return this.complain(this.error || "Can't reach the server. Try again.");
-    if (code === 4003 && this.quick) return this.exit('You left Quick Play after 90 seconds of inactivity.');
+    if (code === INACTIVE && !tv) return this.exit(this.quick ? 'You left Quick Play after 90 seconds of inactivity.' : `You left the room after ${IDLE_MINUTES} minutes of inactivity.`);
     if (code === OTHER_TAB && !tv) return this.exit('You opened this room in another tab.');
     // Once it is restarting, every try that fails is too, until it is back.
     if (code === RESTART || this.ports.updating?.()) this.restarting = true;

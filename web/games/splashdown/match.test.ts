@@ -44,6 +44,10 @@ test('everyone starts in the plane with a pistol, and nobody shares a stand', ()
   assert.equal(stands(v), 24);
   assert.ok(m.players.every(p => p.weapon.gun === G.PISTOL && p.grenades === 0));
   assert.equal(new Set(m.players.filter(p => !isRobot(p.id)).map(p => p.team)).size, 1);
+  const { facts, players } = m.monitor();
+  assert.deepEqual([facts.Map, facts.Mode, facts['Still in'], facts.Robots], [R.NAME, 'Friends on one side', 24, 21]);
+  assert.ok(players!.every(p => p.stats.Status === 'Aboard' && !('Rank' in p.stats)));
+  assert.equal(players!.find(p => p.id < 0)!.name, m.seats.robots[0].bot);
 });
 test('every man standing seats 24, each alone in a colour of their own, robots giving up places to people', () => {
   assert.equal(seatsFor(splashdown.info, { ...R.defaults(), party: R.SOLO }), 24);
@@ -54,6 +58,9 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
     assert.equal(new Set(m.players.map(p => p.color)).size, 24); assert.equal(stands(v), 24);
   }
   const { m } = setup({ party: R.SOLO, fill: 3 }, 1);
+  const { facts, players } = m.monitor();
+  assert.equal(facts.Mode, 'Every man standing');
+  assert.ok(!('Red' in facts) && players!.every(p => !('Team' in p.stats)));
   m.join(2, 20);
   assert.equal(m.players.length, 24); assert.equal(m.find(2)!.color, 20); assert.equal(new Set(m.players.map(p => p.color)).size, 24);
 });

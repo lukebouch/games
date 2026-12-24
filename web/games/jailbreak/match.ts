@@ -6,6 +6,7 @@ import { think } from './robot.ts';
 import { read } from './input.ts';
 import { Diary, Told } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
+import { mmss } from '../../kit/format.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { angle, clamp, tidy } from '../../kit/math.ts';
 import { countIn, endMusic, shift } from '../../kit/match/music.ts';
@@ -112,6 +113,24 @@ export class JailbreakMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   get settings() { return this.ctx.settings; }
   journal() { return this.diary?.text() ?? null; }
+  journalPage(from?: number) { return this.diary?.page(from) ?? null; }
+  monitor() {
+    const warden = this.guards.find(g => g.warden);
+    return {
+      facts: {
+        Phase: this.phase.name, Elapsed: mmss(Math.round(this.time / TICK) * TICK, Math.floor),
+        'Guards left': this.guards.filter(g => !g.warden && g.state !== 'down').length,
+        ...(warden && { Warden: this.freed ? 'Defeated' : `${warden.hp}/${warden.max} HP` }), 'Police chasing': this.cops.filter(c => c.state === 'chase').length,
+      },
+      players: this.seats.list.map(s => ({
+        id: s.id, name: this.seats.name(s.id),
+        stats: {
+          Control: this.seats.connected(s.id) ? 'Player' : 'Robot', Status: s.dead ? 'Respawning' : L.roomAt(s),
+          Health: s.hp, 'Guards beaten': s.kills,
+        },
+      })),
+    };
+  }
   private play() {
     const list = this.seats.list;
     for (const s of list) {

@@ -7,11 +7,12 @@ import WebSocket from 'ws';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
+import type { Diagnostics, MatchSummary, Update } from '../monitor.ts';
 import { buildOf } from '../server/web.ts';
 import { Views } from '../client/views.ts';
 
 /** The real server, with rooms that can be made to break: BAD on every tick, BYE when someone leaves. */
-async function serve(logs = mkdtempSync(path(tmpdir(), 'logs-'))) {
+async function serve(logs = mkdtempSync(path(tmpdir(), 'logs-')), password = '') {
   const s = createServer().listen(0, '127.0.0.1');
   await once(s, 'listening');
   const { port } = s.address() as AddressInfo;
@@ -23,11 +24,11 @@ async function serve(logs = mkdtempSync(path(tmpdir(), 'logs-'))) {
       Room.prototype[on] = function (...a) { if (this.code === code) throw new Error('rigged'); return real.apply(this, a); };
     }`;
   const child = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(rig), new URL('../server/main.ts', import.meta.url).pathname],
-    { env: { ...process.env, PORT: String(port), LOG_DIR: logs }, stdio: ['ignore', 'pipe', 'ignore'] });
+    { env: { ...process.env, PORT: String(port), LOG_DIR: logs, ADMIN_PASSWORD: password }, stdio: ['ignore', 'pipe', 'ignore'] });
   await Promise.race([once(child.stdout!, 'data'), once(child, 'exit').then(() => { throw new Error('server did not start'); })]);
   child.stdout!.resume();
   /** Everything it has written down so far. */
-  const logged = () => readdirSync(logs).flatMap(f => readFileSync(path(logs, f), 'utf8').trimEnd().split('\n')).map(l => JSON.parse(l));
+  const logged = () => readdirSync(logs).filter(f => f.endsWith('.jsonl')).flatMap(f => readFileSync(path(logs, f), 'utf8').trimEnd().split('\n')).map(l => JSON.parse(l));
   return { child, port, logged, logs };
 }
 /** Sends one message and returns the first thing that comes back and how to watch the socket. */
@@ -367,4 +368,64 @@ test('Quick Play accepts only the public playlist and counts people separately f
     for (const ws of opened) ws.terminate();
     child.kill();
   }
+});
+
+test('an interrupted game keeps its reports and Quick Play stays private across a real server restart', { timeout: 20_000 }, async () => {
+  const first = await serve(undefined, 'test');
+  const base = (port: number) => 'http://127.0.0.1:' + port;
+  let next: typeof first | undefined;
+  try {
+    const session = await fetch(base(first.port) + '/admin/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ password: 'test' }) });
+    const headers = { cookie: session.headers.get('set-cookie')!.split(';')[0] };
+    const ann = await say(first.port, join('Ann', 'ABC'));
+    const quick = await say(first.port, { t: 'quick', token: '', name: 'Do not share' });
+    const synced = new Promise<void>(resolve => ann.ws.on('message', data => { if (JSON.parse(String(data)).t === 'sync') resolve(); }));
+    for (const m of [{ t: 'pick', game: 'boom-party' }, { t: 'start' }, { t: 'fps', match: 1, min: 55, avg: 58, max: 60 },
+      { t: 'report', what: 'error', where: 'draw', text: 'Bad render', stack: 'render.ts:123', build: 'old' }, { t: 'sync', at: 1 }]) ann.ws.send(JSON.stringify(m));
+    await synced;
+    const snapshot = async (port: number) => await (await fetch(base(port) + '/admin/api/snapshot?room=ABC', { headers })).json() as Update;
+    const before = await snapshot(first.port);
+    assert.equal(before.detail?.players[0].fps?.avg, 58);
+    assert.ok(before.detail!.net.bytesIn > 0);
+    const summary = before.issues?.find(i => i.message === 'Bad render');
+    assert.ok(summary);
+    assert.equal(summary.player, ann.reply.id);
+    assert.equal(summary.hasStack, true);
+    assert.doesNotMatch(JSON.stringify(before), /render.ts:123/);
+    const reportPath = '/admin/api/issues/' + summary.id;
+    const report = await fetch(base(first.port) + reportPath, { headers });
+    assert.equal(report.headers.get('cache-control'), 'no-store');
+    assert.match(await report.text(), /render.ts:123/);
+    assert.doesNotMatch(JSON.stringify(before), /Do not share/);
+    assert.ok(!JSON.stringify(before).includes(ann.reply.token));
+    const exited = once(first.child, 'exit');
+    first.child.kill('SIGTERM');
+    assert.equal(await ann.closed, 1012);
+    assert.equal(await quick.closed, 1012);
+    assert.deepEqual(await exited, [0, null]);
+    next = await serve(first.logs, 'test');
+    const url = base(next.port), after = await snapshot(next.port);
+    assert.notEqual(before.detail?.instance, after.detail?.instance);
+    assert.notEqual(before.boot, after.boot);
+    const files = await (await fetch(url + '/admin/api/matches', { headers })).json() as MatchSummary[];
+    const personal = files.find(f => f.place?.room === 'ABC')!, open = files.find(f => f.place?.room.startsWith('quick-'))!;
+    assert.equal(personal.result, 'Server restart');
+    assert.equal(personal.place!.instance, before.detail!.instance);
+    assert.ok(open);
+    assert.equal((await fetch(url + '/journals/' + open.id)).status, 404);
+    assert.equal((await fetch(url + '/admin/journals/' + open.id, { headers })).status, 200);
+    const { details } = await (await fetch(url + '/admin/api/matches/' + personal.id, { headers })).json() as { details: Diagnostics };
+    const issue = details.issues.find(i => i.message === 'Bad render')!;
+    assert.ok(issue.line);
+    assert.equal(issue.stale, true);
+    assert.equal(issue.stack, 'render.ts:123');
+    assert.equal(issue.playerName, 'Ann');
+    assert.deepEqual(await (await fetch(url + reportPath, { headers })).json(), { issue: null });
+    assert.deepEqual(await (await fetch(url + reportPath + '?match=' + personal.id, { headers })).json(), { issue });
+    const raw = await (await fetch(url + '/journals/' + personal.id)).text();
+    assert.match(raw, /"stopped"/);
+    assert.doesNotMatch(raw, /Bad render/);
+    assert.ok(!raw.includes(ann.reply.token));
+    assert.ok(next.logged().some(l => l.restored === 1));
+  } finally { if (first.child.exitCode === null) first.child.kill(); next?.child.kill(); }
 });

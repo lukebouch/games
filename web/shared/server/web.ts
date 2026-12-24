@@ -50,7 +50,7 @@ export async function web(dist = DIST, status?: () => object, failed: (e: unknow
     if (text === null) return say(res, 404, 'Not found');
     return res.header('cache-control', 'no-store').header('content-disposition', `attachment; filename="${id}.jsonl"`).type('application/x-ndjson; charset=utf-8').send(text);
   });
-  if (panel) admin(app, panel);
+  if (panel) admin(app, panel, dist);
   // Held open, and written to as it changes.
   if (deploy) app.get('/deploy', { exposeHeadRoute: false }, (req, res) => {
     res.hijack();

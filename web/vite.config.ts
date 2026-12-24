@@ -45,15 +45,17 @@ const chunkList: Plugin = {
   name: 'chunk-list', apply: 'build',
   transformIndexHtml: {
     order: 'post',
-    handler(_html, { bundle }) {
+    handler(html, { bundle, path }) {
+      // Admin links work at any depth under /admin. It has neither the lobby nor its game preloads.
+      if (path === '/admin.html') return html;
       const chunks = Object.values(bundle!).filter(c => c.type === 'chunk'), by = new Map(chunks.map(c => [c.fileName, c]));
       const meta = (c: Rolldown.OutputChunk) => (c as any).viteMetadata as { importedCss: Set<string>; importedAssets: Set<string> };
       const all = (c: Rolldown.OutputChunk, found = new Set<Rolldown.OutputChunk>()) => {
         if (!found.has(c)) { found.add(c); for (const i of c.imports) if (by.has(i)) all(by.get(i)!, found); }
         return found;
       };
-      const entry = all(chunks.find(c => c.isEntry)!), assets = [...entry].flatMap(c => [...meta(c).importedAssets]);
-      const list = Object.fromEntries(chunks.filter(c => c.isDynamicEntry && c.facadeModuleId).map(c => {
+      const entry = all(chunks.find(c => c.isEntry && c.facadeModuleId?.endsWith('/index.html'))!), assets = [...entry].flatMap(c => [...meta(c).importedAssets]);
+      const list = Object.fromEntries(chunks.filter(c => c.isDynamicEntry && c.facadeModuleId && !c.facadeModuleId.includes('/client/admin/')).map(c => {
         const files = [...all(c)].filter(d => !entry.has(d)).flatMap(d => [d.fileName, ...meta(d).importedCss, ...meta(d).importedAssets]);
         // Songs and data a game fetches itself, when it wants them.
         return [relative(root, c.facadeModuleId!), [...new Set(files)].filter(f => !assets.includes(f) && !/\.(woff|mp3|json)$/.test(f))];
@@ -112,9 +114,9 @@ export default defineConfig({
     // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS is still put in the page before the part runs.
     modulePreload: false,
     // Named after the game it is for.
-    rolldownOptions: { output: { chunkFileNames: c => `assets/${c.name === 'client' ? c.facadeModuleId?.split('/').at(-2) ?? c.name : c.name}-[hash].js` } },
+    rolldownOptions: { input: { index: join(root, 'shared/client/index.html'), admin: join(root, 'shared/client/admin.html') }, output: { chunkFileNames: c => `assets/${c.name === 'client' ? c.facadeModuleId?.split('/').at(-2) ?? c.name : c.name}-[hash].js` } },
   },
   // Pre-bundling gives three/webgpu and three/tsl a copy of three each, and WebGPU can't find its own lights in the other copy (games/paintball/ultra).
   optimizeDeps: { exclude: ['three'] },
-  server: { fs: { allow: [root] }, proxy: { '/quick': { target: server }, '/ws': { target: server, ws: true }, '/journals': { target: server }, '^/deploy($|[/?])': { target: server } } },
+  server: { fs: { allow: [root] }, proxy: { '/assets/': { target: server }, '^/admin($|[/?])': { target: server }, '/quick': { target: server }, '/ws': { target: server, ws: true }, '/journals': { target: server }, '^/deploy($|[/?])': { target: server } } },
 });

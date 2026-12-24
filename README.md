@@ -18,6 +18,17 @@ Multiplayer browser games that friends play together in a room. The server runs 
 - Logs: the server writes one JSON object per line to `logs/YYYY-MM-DD.jsonl` (UTC) in the main checkout, keeps 14 days, and prints the same to `docker compose logs game`. Each line has `t`, `level` and `event`: `server.start`, `crash`, `room.open`, `room.close`, `room.crash`, `match.start`, `match.end`, `message.failed`, `http.failed`, `refused`, `relay.ready`, `relay.failed`, `client.error` (from browsers) and `voice` (how each voice connection went, and microphones that failed). No names or addresses: `who` is a hash of the address that changes every restart. For example, `jq 'select(.level == "error")' logs/*.jsonl`. Over 60 of one event in a minute are only counted, in `dropped`.
 - Per-visitor connection and room limits are in `web/shared/server/limits.ts`.
 
+## Watching a game as an admin
+
+Set `ADMIN_PASSWORD` on the game server and sign in at `/admin`. You can add this page to a phone's home screen. The top bar shows the last update and has a refresh button. The menu also has **Reload app** and **Sign out**. Without a password the server doesn't run the monitor or expose these routes.
+
+- **Rooms** updates every second over server-sent events. Search for a player, room code or game. Open a room for the scoreboard, latest events, call status, settings and activity. Open a player for their frame rate, drawing settings, device, traffic and connection history. Selecting **Make host** asks for confirmation.
+- **Mark issue** records the game clock and most recent log line as soon as you tap it. Add an optional note, then save. **Issues** also lists browser errors, disconnects, low FPS, server stalls and other warnings. Open one to copy a report or jump to the log. The recent list holds 200 issues since startup. Each room keeps its latest 60 for associating with saved matches.
+- **Performance** shows the last two minutes. Choose one player or the whole room. Select a time to compare charts and jump to the corresponding log line. Traffic is WebSocket payload bytes from the server's perspective, including spectators and TVs in room totals. Page downloads, protocol overhead and voice audio are excluded. The server checks round trips every ten seconds. Browsers report FPS over roughly five seconds of visible play. A gap means no current reading.
+- **Live log** follows the latest lines. Pause it to page back, or choose **Search log so far** to inspect a snapshot with frame reports while the game continues. **Match logs** has the original files and a reader with a timeline, player and event filters, search, field descriptions and links to individual lines. **Games** groups live rooms, problems and saved matches by game. **Server** shows simulation speed, CPU, memory and traffic.
+
+With `LOG_DIR`, the latest 300 match files live in its `journals/` directory. A private `.admin` file beside each new log keeps performance samples, issues and notes. The original player download excludes this information. Quick Play logs are admin-only. Existing logs remain readable with the fields they originally captured. Without a directory the last 20 matches stay in memory until restart. Keep the directory outside the web root.
+
 ## Layout
 
 Terms are defined in [CONTEXT.md](CONTEXT.md).

@@ -54,6 +54,7 @@ export class Diary {
   }
 
   text() { return this.j.text(); }
+  page(from?: number) { return this.j.page(from); }
 
   private who(p: Player) { return who(p.id, this.m.players.name(p.id)); }
   private at(p: G.Vec) { return [r1(p.x), r1(p.y)]; }

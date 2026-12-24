@@ -1,4 +1,5 @@
 import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Device, type Drawing, type FrameRates, type Person, type Phase, type Relay, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
+import type { FrameSample, Screen } from '../monitor.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -12,6 +13,7 @@ import { errorOf, quiet, type Log } from './log.ts';
  * `admin` is that their connection came from someone signed in to the admin page. They may do all the host can, without being it. It is never shown to anyone.
  */
 export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number; admin?: boolean; ua?: string };
+export type Keep = (game: string, text: string, room: Room, reason?: string) => string;
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
 
 /** Seconds before someone the host said no to may ask to join the call again, doubled each time after, up to the most. */
@@ -71,14 +73,16 @@ export class Room {
   /** The relay for voice calls, if there is one now: the same for every room. */
   static relay: () => Relay | undefined = () => undefined;
   players: Player[] = [];
+  /** A visit can begin and end between samples. Names stay out of the daily server logs. */
+  onPresence?: (player: Player, event: 'join' | 'return' | 'disconnect' | 'leave') => void;
   playlist?: Playlist;
   private next?: ReturnType<Playlist['next']>;
   private countdown = 0;
   private activity = new Map<number, number>();
 
-  static quick(code: string, game: ServerGame, log: Log = quiet) {
+  static quick(code: string, game: ServerGame, log: Log = quiet, keep?: Keep) {
     if (!game.playlist) throw new Error('No playlist');
-    const r = new Room(code, [game], clock, log);
+    const r = new Room(code, [game], clock, log, keep);
     r.playlist = game.playlist();
     r.game = game;
     r.phase = 'setup';
@@ -114,18 +118,19 @@ export class Room {
   private sent: Sent | null = null;
   /** The tick the match started on. */
   private began = 0;
-  private rates: (FrameRates & Drawing & { t: number; id: number })[] = [];
+  private rates: FrameSample[] = [];
   /** What each player whose FPS were counted plays on: their browser, and their screen if it said. */
-  private devices = new Map<number, Partial<Device> & { ua?: string }>();
-  private lastReport = new Map<number, number>();
+  private devices = new Map<number, Screen>();
+  private lastReport = new Map<number, FrameSample>();
+  private finished = 0;
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
-  private keep: (game: string, text: string) => string;
+  private keep?: Keep;
   /** The last match's journal, if it kept one. */
   private journal: string | null = null;
   /** Who last changed a setting. */
   private setBy = 0;
-  constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep: (game: string, text: string) => string = () => '') {
+  constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep?: Keep) {
     this.code = code; this.games = games; this.log = log; this.keep = keep; this.music = new Music(now); this.music.cue('lobby');
   }
 
@@ -137,7 +142,7 @@ export class Room {
     };
   }
   /** Back from what `save` kept, with everyone away until they reconnect, for longer than usual. Settings are checked again, as the games may have changed. */
-  static restore(saved: SavedRoom, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep: (game: string, text: string) => string = () => ''): Room {
+  static restore(saved: SavedRoom, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep?: Keep): Room {
     const r = new Room(saved.code, games, now, log, keep);
     for (const [id, picks] of Object.entries(saved.settings ?? {})) {
       const g = games.find(g => g.info.id === id);
@@ -161,6 +166,16 @@ export class Room {
     };
   }
 
+  /** A new match clears these, and a browser in the background stops sending samples. */
+  get seconds() { return ((this.phase === 'ended' ? this.finished : this.ticks) - this.began) * TICK; }
+  get lastJournal() { return this.journal; }
+  reading(p: Player) {
+    const last = this.lastReport.get(p.id);
+    const seated = !!this.match && this.seated.has(p.id);
+    const fresh = this.phase === 'match' && seated && p.connected && last && this.seconds - last.t <= 12;
+    return { seated, fps: fresh ? last : undefined, device: seated ? this.devices.get(p.id) : undefined };
+  }
+
   get settings(): Settings { return this.game ? this.saved.get(this.game.info.id)! : {}; }
 
   /** `slow` is as for Player. `again` is the same page on a new connection, still in the voice call it was in, if any. */
@@ -170,6 +185,7 @@ export class Room {
     const used = this.players.map(p => p.color);
     const p = back ?? { id: this.nextId++, name, color: [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!, token, send, slow, connected: true, gone: 0 };
     if (back) {
+      this.lastReport.delete(back.id);
       // A page that reconnected keeps its place in the call. A new one, after a refresh or in another tab, isn't in it.
       Object.assign(back, { send, slow, connected: true, gone: 0, name: this.playlist ? back.name : name, ...(!again && { voice: 0, asking: undefined }) });
       const r = this.sent?.players.get(back);
@@ -183,6 +199,7 @@ export class Room {
     if (this.playlist && !this.match) this.begin();
     else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
     else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    this.onPresence?.(p, back ? 'return' : 'join');
     this.dirty = true;
     return p;
   }
@@ -191,6 +208,7 @@ export class Room {
   leave(p: Player, forGood = false) {
     Object.assign(p, { send: null, slow: undefined, connected: false, gone: forGood ? Infinity : 0, ...(forGood && { voice: 0, asking: undefined }) });
     if (this.seated.has(p.id)) this.match?.leave(p.id);
+    if (!forGood) this.onPresence?.(p, 'disconnect');
     this.dirty = true;
   }
 
@@ -235,7 +253,7 @@ export class Room {
     this.dirty = true;
     if (this.phase === 'match') {
       this.match!.configure?.({ ...this.settings });
-      this.log('info', 'match.configure', { ...this.facts(), key, value: value as number });
+      this.log('info', 'match.configure', { ...this.facts(), player: p.id, key, value: value as number });
     }
   }
   reset(p: Player) {
@@ -284,7 +302,7 @@ export class Room {
   /** After a match, or partway through to end it early for everyone. */
   toSetup(p: Player) {
     if (!this.runs(p) || (this.phase !== 'match' && this.phase !== 'ended')) return;
-    if (this.phase === 'match') { this.music.cue('lobby'); this.log('info', 'match.end', { ...this.facts(), early: true }); this.write(); } // once ended, lobby music is already on
+    if (this.phase === 'match') { this.music.cue('lobby'); this.log('info', 'match.end', { ...this.facts(), early: true }); this.write('Stopped early'); } // once ended, lobby music is already on
     this.phase = 'setup'; this.match = this.sent = null;
     this.dirty = true;
   }
@@ -357,9 +375,10 @@ export class Room {
     if (!this.counting(p, match) || min > avg || avg > max) return;
     // Allow for network jitter, but bound both the report rate and memory for long matches.
     const t = Math.round((this.ticks - this.began) * TICK * 100) / 100;
-    if (t - (this.lastReport.get(p.id) ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
-    this.lastReport.set(p.id, t);
-    this.rates.push({ t, id: p.id, min, max, avg, ...(level && { level }), ...(ratio && { ratio: Math.round(ratio * 100) / 100 }) });
+    if (t - (this.lastReport.get(p.id)?.t ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
+    const sample = { t, id: p.id, min, max, avg, ...(level && { level }), ...(ratio && { ratio: Math.round(ratio * 100) / 100 }) };
+    this.lastReport.set(p.id, sample);
+    this.rates.push(sample);
     if (!this.devices.has(p.id)) this.devices.set(p.id, { ...(p.ua && { ua: p.ua }) });
   }
 
@@ -380,7 +399,7 @@ export class Room {
     const gone = this.players.filter(p => p.gone >= 15);
     if (gone.length) {
       this.players = this.players.filter(p => p.gone < 15);
-      for (const p of gone) this.activity.delete(p.id);
+      for (const p of gone) { this.activity.delete(p.id); this.onPresence?.(p, 'leave'); }
       for (const p of gone) if (this.seated.delete(p.id)) this.match?.remove(p.id);
       // A seat given up goes to whoever is here watching for one.
       if (this.match && !(this.playlist && this.phase === 'ended')) for (const p of this.players) if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
@@ -408,38 +427,67 @@ export class Room {
     if (this.phase === 'match') {
       this.match!.tick();
       if (this.match!.result) {
-        this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts());
+        this.finished = this.ticks; this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts());
         if (this.playlist) { this.next = this.playlist.next(); this.countdown = 12 / TICK; }
-        else this.write();
+        this.write();
       }
     }
     if (++this.ticks % 2 === 0) this.broadcast();
   }
 
-  /** Keeps the match's journal, if it has one. */
-  private write() {
-    let text = this.match?.journal?.();
-    if (!text) return;
-    try {
-      if (this.rates.length || this.devices.size) {
-        // Keep the game events in order and the result last. Only rewrite the match header.
-        const end = text.indexOf('\n');
-        const header = JSON.parse(text.slice(0, end));
-        header.legend ??= {};
-        if (this.rates.length) {
-          header.fps = this.rates;
-          header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. '
-            + 'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up.';
-        }
-        header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
-        header.legend.devices = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
-          + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, '
-          + 'and gpu the graphics card WebGL names.';
-        text = JSON.stringify(header) + text.slice(end);
+  /** Saved files and on-demand snapshots carry exactly the same browser reports. */
+  private withReports(line: string) {
+    if (!this.rates.length && !this.devices.size) return line;
+    const header = JSON.parse(line);
+    header.legend ??= {};
+    if (this.rates.length) {
+      header.fps = this.rates;
+      header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. '
+        + 'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up.';
+    }
+    header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
+    header.legend.devices = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
+      + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, '
+      + 'and gpu the graphics card WebGL names.';
+    return JSON.stringify(header);
+  }
+
+  /** Freeze the length and the reports. Page the original append-only journal, even if a rematch starts while it's in flight. */
+  snapshot() {
+    const match = this.match, first = match?.journalPage?.(0);
+    if (!match || !first?.lines.length || this.phase !== 'match') return null;
+    const { total, dropped } = first;
+    const header = this.withReports(first.lines[0]);
+    return (async function* () {
+      yield [header, ...first.lines.slice(1)].join('\n') + '\n';
+      for (let offset = first.lines.length; offset < total;) {
+        // Yield to the simulation between batches, and let the HTTP stream set the pace.
+        await new Promise<void>(resolve => setImmediate(resolve));
+        const lines = match.journalPage!(offset)?.lines.slice(0, total - offset);
+        if (!lines?.length) throw new Error('Journal unavailable');
+        yield lines.join('\n') + '\n';
+        offset += lines.length;
       }
-      this.journal = this.keep(this.game!.info.id, text) || null;
+      if (dropped) yield JSON.stringify({ k: 'full', dropped }) + '\n';
+    })();
+  }
+
+  /** Keeps the match's journal, if it has one. */
+  private write(reason?: string) {
+    if (!this.keep) return;
+    try {
+      let text = this.match?.journal?.();
+      if (!text) return;
+      if (this.rates.length || this.devices.size) {
+        const end = text.indexOf('\n');
+        text = this.withReports(text.slice(0, end)) + text.slice(end);
+      }
+      this.journal = this.keep(this.game!.info.id, text, this, reason) || null;
     } catch (e) { this.log('error', 'journal.failed', { ...this.facts(), ...errorOf(e) }); }
   }
+
+  /** A room can go away while the match is still running, without the host ending it. */
+  abandoned(reason: string) { if (this.phase === 'match' && !this.journal) this.write(reason); }
 
   private broadcast() {
     // The room goes first, so a browser has the game open before its first view arrives.
@@ -451,7 +499,7 @@ export class Room {
           players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({ id, name, color, connected, ...(voice && { voice, muted }), ...(asking && { asking }) })),
           ...(this.match && { seated: [...this.seated] }),
           ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
-          ...(this.journal && { journal: this.journal }),
+          ...(!this.playlist && this.journal && { journal: this.journal }),
         },
       } satisfies ServerMsg);
       for (const p of this.players) p.send?.(msg);

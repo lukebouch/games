@@ -1,4 +1,5 @@
 import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
+import type { JournalPage } from '../monitor.ts';
 import type { Music } from './music.ts';
 
 export type MatchContext = {
@@ -11,6 +12,11 @@ export type MatchContext = {
   music: Music;
   /** Whether that player is signed in to the admin page, so may do what only admins may in a game. */
   admin?: (id: number) => boolean;
+};
+/** A small scoreboard for the admin page. Labels and values are ready to show. */
+export type MatchStats = {
+  facts: Record<string, string | number>;
+  players?: { id: number; name: string; stats: Record<string, string | number> }[];
 };
 /** One play-through of a game. The room makes a new one for every start and rematch. */
 export interface Match {
@@ -35,6 +41,13 @@ export interface Match {
   viewFor?(id: number): unknown;
   /** The headline once the match is over. */
   readonly result: string | null;
+  /** Public match facts, without taking events or changing the next view. */
+  monitor?(): MatchStats;
+  /**
+   * Raw journal lines for admins, including details hidden from players. Returns up to 100 starting at `from`
+   * (0 for the header), or the latest 100 if omitted. `total` counts kept lines.
+   */
+  journalPage?(from?: number): JournalPage | null;
   /** Everything that happened, as JSON lines, to work out afterwards how it went. Asked for once, when it ends or is ended. */
   journal?(): string | null;
 }

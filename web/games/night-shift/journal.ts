@@ -45,17 +45,20 @@ export class Journal {
   private posers = new Map<number, number>();
   /** What the night manager was last written down as about. */
   private mind = '';
+  private guardName: string;
+  private formerGuard?: { id: number; name: string; through: number };
 
   constructor(m: NightMatch, peek: Peek) {
     this.m = m; this.peek = peek;
     const s = m.settings, mu = m.museum, g = m.guard;
+    this.guardName = g.id ? m.seats.name(g.id) : 'The night manager';
     this.lines = journalOf(LEGEND, m, {
       museum: mu.name, minutes: r2(s.time / 60), target: m.target, beam: s.beam, lights: !!s.lights, decoys: s.decoys, rescue: !!s.rescue, guardBy: s.guard ? 'random' : 'turns',
       bails: m.bails, size: [mu.W, mu.H],
       galleries: mu.galleries.map(([name, x, y, w, h]) => ({ name, from: [x, y], to: [x + w, y + h] })),
       plinths: mu.plinths.map(at), statues: m.statues.flatMap((s, i) => (s >= 0 ? [i] : [])),
       cases: mu.cases.map(at), exits: mu.exits.map(at), door: at(mu.door), jail: at(mu.cell), post: at(mu.post),
-      guard: { id: g.id, name: g.id ? m.seats.name(g.id) : 'The night manager', ...(!g.id && { robot: true }) },
+      guard: { id: g.id, name: this.guardName, ...(!g.id && { robot: true }) },
       raccoons: m.thieves.map(t => ({ id: t.id, name: m.seats.name(t.id), at: at(t) })),
     });
   }
@@ -120,6 +123,7 @@ export class Journal {
   note(k: 'join' | 'leave' | 'remove', id: number) {
     const m = this.m, role = id === m.guard.id ? 'guard' : m.seats.find(id) ? 'raccoon' : 'spectator';
     this.write(k, { id, name: m.seats.name(id), role });
+    if (k === 'remove' && role === 'guard') this.formerGuard = { id, name: this.guardName, through: this.lines.page(Infinity).total };
   }
 
   /** The moment the night is decided, which comes a little before its result. */
@@ -136,4 +140,8 @@ export class Journal {
 
   /** All of it, as a file. */
   text() { return this.lines.text(); }
+  page(from?: number) {
+    const page = this.lines.page(from);
+    return this.formerGuard ? { ...page, formerGuard: this.formerGuard } : page;
+  }
 }

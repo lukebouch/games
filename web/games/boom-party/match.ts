@@ -4,6 +4,7 @@ import { Diary } from './journal.ts';
 import { read } from './input.ts';
 import { SONGS } from '../../shared/music.ts';
 import { TICK } from '../../shared/protocol.ts';
+import { mmss } from '../../kit/format.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { Events } from '../../kit/match/events.ts';
 import { NotTwice, countIn, endMusic, shift } from '../../kit/match/music.ts';
@@ -68,6 +69,16 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
   leave(id: number) { const p = this.players.find(id); if (p) { this.letGo(p); this.diary.note('leave', id); } }
   remove(id: number) { const p = this.players.find(id); if (p) { this.diary.note('remove', id); this.players.drop(p); } }
   journal() { return this.diary.text(); }
+  journalPage(from?: number) { return this.diary.page(from); }
+  monitor() {
+    return {
+      facts: {
+        Phase: this.phase.name, 'Time left': mmss(this.phase.left), 'Map size': `${this.grid.W} × ${this.grid.H}`,
+        Standing: this.standing().length, Bombs: this.bombs.length, Robots: this.players.robots.length,
+      },
+      players: this.players.list.map(p => ({ id: p.id, name: this.players.name(p.id), stats: { Status: p.life, Lives: p.lives, Kills: p.kills } })),
+    };
+  }
   /** Tells everyone, and the journal. */
   private say(e: G.GameEvent) { this.events.must(e); this.diary.event(e); }
   private letGo(p: Player) { p.inbox.drop(); Object.assign(p, { held: false, holding: 0, charge: 0 }); }

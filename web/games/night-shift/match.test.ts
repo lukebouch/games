@@ -321,16 +321,39 @@ test('a lone thief needs five treasures and two need seven; alone, one carries s
 });
 test('alarms and the count reach the guard late, and say no more than the gallery', () => {
   const { night, m, ts: [t], go, park, beside, run } = setup(3);
+  const before = night.monitor();
   park(); Object.assign(t, beside(m.cases[0])); go(t.id, { a: true }, G.STEAL_TIME * 60 + 2);
+  assert.deepEqual(night.monitor().players, before.players);
   night.view(); assert.equal(night.viewFor(1).alarm, -1);
   run(G.alarmDelay(night.thieves.length) + 0.1);
   night.view();
   assert.deepEqual(night.viewFor(1).events, [{ e: 'alarm', gallery: m.galleryAt(m.cases[0]) }]);
   assert.equal(night.viewFor(1).alarm, m.galleryAt(m.cases[0]));
   Object.assign(t, m.exits[0]); go(t.id, {});
+  assert.deepEqual(night.monitor().players, before.players);
+  assert.equal(night.monitor().facts.Delivered, `0 of ${night.target}`);
   night.view(); assert.equal(night.viewFor(1).delivered, 0); assert.equal(night.viewFor(t.id).delivered, 1);
   run(G.LEDGER_DELAY + 0.1); night.view(); assert.equal(night.viewFor(1).delivered, 1);
+  assert.equal(night.monitor().facts.Delivered, `1 of ${night.target}`);
 });
+test('live journal pages identify the guard even on pages before a permanent handover', () => {
+  const { m, leave, remove, run } = testMatch(nightShift, 2, OPEN);
+  run(6);
+  const id = m.guard.id;
+  leave(id);
+  assert.ok(!('formerGuard' in m.journalPage()));
+  remove(id);
+  const through = m.journalPage().total;
+  run(2);
+  const first = m.journalPage(0), later = m.journalPage(through);
+  assert.ok('formerGuard' in first && 'formerGuard' in later);
+  assert.deepEqual(first.formerGuard, { id, name: 'p' + id, through });
+  assert.deepEqual(later.formerGuard, first.formerGuard);
+  assert.equal(JSON.parse(first.lines[through - 1]).k, 'remove');
+  assert.equal(m.monitor().players[0].id, 0);
+  assert.doesNotMatch(m.journal(), /formerGuard/);
+});
+
 test('through a real room, the guard is never sent a thief the light does not touch', () => {
   const room = new Room('TST', [nightShift], () => 0);
   const got: any[][] = [], ps = [0, 1, 2, 3].map(i => { got.push([]); return room.join('p' + i, 't' + i, listen(m => got[i].push(m))) as Player; });

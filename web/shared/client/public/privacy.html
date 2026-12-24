@@ -29,7 +29,7 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 
 <div class="short">
 <ul>
-<li>No accounts, no email addresses, no payments, no adverts, no analytics and no tracking.</li>
+<li>No accounts, email addresses, payments, adverts or tracking across sites.</li>
 <li>The only thing you type about yourself is a name, which can be anything. Please don’t use your full real name.</li>
 <li>Quick Play matches you with other people online. You get a nickname automatically. Your room name stays off the field and voice calls are disabled.</li>
 <li>Rooms aren’t private. Anyone who has or guesses a room’s code can join or watch it.</li>
@@ -46,12 +46,13 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 <li><b>Your network (IP) address.</b> Every website receives this. The server uses it to limit how many connections and rooms one visitor can open, and it may be recorded in logs by the server or by the services that carry traffic to it.</li>
 <li><b>Error reports.</b> If something breaks on your screen, or a voice connection fails, your browser tells the server what went wrong: the error’s text, which room and game you were in, and your browser’s description of itself (its “user agent”, such as the browser and operating system version).</li>
 <li><b>Server logs.</b> Rooms opening and closing, matches starting and ending with their settings, a room’s host being changed by me, refused connections, Quick Play reports (match, player numbers and reason), and the error reports above.</li>
-<li><b>Match logs.</b> Some games keep a file of everything that happened in a match, including the names players typed, so that I can work out how a match went and improve the games. Players in the room can download it when the match ends. Each has a long address that can’t be guessed, and anyone given that address can download it.</li>
+<li><b>Match logs.</b> Games keep a file of what happened in a match, including player names, scores, moves and game settings, so I can work out how it went. It can include frame rates, graphics settings, browser description, window size, pixel ratio, battery saver setting and the name of the graphics card. In a room with a code, players can download the log after the match. Anyone given that long download address can open it. Only I can open Quick Play logs.</li>
+<li><b>Performance and connection information.</b> I can see how much game data each connection sends and receives, how long messages take to make a round trip, when someone disconnects or reconnects, and when the game has trouble keeping up. I keep up to the last two minutes of performance readings along with problems and notes I make about a match. These records are separate from the file players can download.</li>
 </ul>
 
 <h3>What I can see and change as the site’s admin</h3>
 <ul>
-<li>A private admin page, behind a password only I have, lists the rooms open right now: each room’s code, its game and what stage it is at, the names of the players in it, who is host, who has stepped away, and how many people are watching. It doesn’t show anything said in the voice call or your IP address.</li>
+<li>My password-protected admin page shows open rooms and Quick Play as they run. I can see the players, host, number of spectators, who is in a call or muted, what’s happening in the match, the logs and the performance and error reports described above. The page doesn’t show your IP address or anything said in a call.</li>
 <li>From there I can make anyone in a room its host, at any time. I may do this to keep a room going, for example when its host has left or gone quiet.</li>
 <li>When I am signed in and playing Paintball, I can set any player’s rank in that match. Each change, who it was for and that I made it, goes into that match’s log.</li>
 </ul>
@@ -86,7 +87,7 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 <ul>
 <li>Rooms, and the names in them, are held in the server’s memory and dropped shortly after everyone leaves, or when the server restarts.</li>
 <li>The game server’s own logs are normally kept for about two weeks. The services that carry traffic to it, including Cloudflare, may keep their own records for longer, on their own schedules.</li>
-<li>Match logs: the most recent 300 are kept, and older ones are deleted as new ones arrive.</li>
+<li>I keep the most recent 300 match logs and their private performance records, problems and notes. Older ones are deleted as new ones arrive. The admin page also holds the 200 most recent problems in memory until they’re replaced or the server restarts.</li>
 <li>There are no backups I make of any of this on purpose.</li>
 </ul>
 

@@ -58,6 +58,19 @@ export class DeployFeed {
     this.sent = this.news();
     this.timers.push(setInterval(() => void this.look(), 1000), setInterval(() => this.all(': beat\n\n'), BEAT_MS));
   }
+  // The deploy renews every five seconds. Allow time for Compose to swap, but reopen
+  // automatically if the host dies without cancelling. A replacement starts open.
+  private until = 0;
+  private owner = '';
+  get draining() { return this.now() < this.until; }
+  drain(id: string, cancel: boolean) {
+    if (cancel) {
+      if (this.owner === id) this.until = 0;
+    } else {
+      this.owner = id;
+      this.until = this.now() + 120_000;
+    }
+  }
   // The host polls /status. A later deploy must never inherit an earlier override.
   forceId?: string;
   apply(id: string) {

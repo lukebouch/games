@@ -79,3 +79,19 @@ test('an override is specific to the waiting build and expires with the banner',
     assert.equal(feed.apply(id), false);
   } finally { feed.stop(); rmSync(top, { recursive: true, force: true }); }
 });
+
+test('only the current deploy can cancel a drain, and abandoned drains expire', () => {
+  let now = at;
+  const feed = new DeployFeed(undefined, '', () => now);
+  try {
+    assert.equal(feed.draining, false);
+    feed.drain('first', false);
+    now += MIN;
+    feed.drain('second', false);
+    feed.drain('first', true);
+    now += MIN;
+    assert.equal(feed.draining, true);
+    now += MIN;
+    assert.equal(feed.draining, false);
+  } finally { feed.stop(); }
+});

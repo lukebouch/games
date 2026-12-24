@@ -444,3 +444,41 @@ test('an interrupted game keeps its reports and Quick Play stays private across 
     assert.ok(next.logged().some(l => l.restored === 1));
   } finally { if (first.child.exitCode === null) first.child.kill(); next?.child.kill(); }
 });
+
+test('a deploy pauses creation while existing rooms remain available', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  const url = `http://127.0.0.1:${port}/drain`;
+  const control = (action: string) => fetch(url, { method: 'POST', body: action + ' abc1234-1234567890123' });
+  const opened: WebSocket[] = [];
+  const go = async (msg: object) => { const result = await say(port, msg); opened.push(result.ws); return result; };
+  const quick = { t: 'quick', token: '' };
+  try {
+    const first = await go(join('A', 'ABC'));
+    assert.equal((await fetch(url)).status, 404);
+    assert.equal((await control('bogus')).status, 400);
+    const browser = await fetch(url, { method: 'POST', headers: { Origin: 'https://example.org' }, body: 'renew abc1234-1234567890123' });
+    assert.equal(browser.status, 404);
+    assert.deepEqual(await (await control('renew')).json(), { draining: true, rooms: 1, players: 1 });
+    for (const msg of [join('B', ''), join('B', 'DEF'), quick]) {
+      assert.match((await go(msg)).reply.text, /paused for an update/);
+    }
+    first.ws.close(); await first.closed;
+    assert.deepEqual(await (await control('renew')).json(), { draining: true, rooms: 1, players: 0 });
+    const back = await go({ ...join('A', 'ABC'), back: true, token: first.reply.token });
+    assert.equal(back.reply.id, first.reply.id);
+    assert.equal((await go(join('B', 'ABC'))).reply.created, false);
+    assert.equal((await go({ t: 'watch', code: 'ABC' })).reply.t, 'watching');
+    await control('cancel');
+    const match = await go(quick);
+    assert.equal(match.reply.code, 'quick');
+    assert.equal((await (await control('renew')).json()).rooms, 2);
+    assert.equal((await go(quick)).reply.code, 'quick');
+    match.ws.close(); await match.closed;
+    assert.equal((await go({ ...quick, token: match.reply.token })).reply.id, match.reply.id);
+    await control('cancel');
+    assert.equal((await go(join('C', 'DEF'))).reply.created, true);
+  } finally {
+    for (const ws of opened) ws.terminate();
+    child.kill();
+  }
+});

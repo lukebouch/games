@@ -55,7 +55,8 @@ if (TURN_KEY_ID && TURN_KEY_API_TOKEN) {
   void relays.renew();
 }
 const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
-const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
+const paused = 'New rooms are paused for an update. Join an existing room or try again shortly.';
+const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId, draining: deploys.draining || undefined }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
   // The admin page is there only with a password to sign in with.
   monitor && process.env.ADMIN_PASSWORD ? {
     apply: id => deploys.apply(id), password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
@@ -68,7 +69,8 @@ const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.s
       return done;
     },
   } : undefined, (req, res) => deploys.listen(req, res),
-  () => [...rooms.values()].reduce((n, r) => n + (r.playlist ? r.population : 0), 0));
+  () => [...rooms.values()].reduce((n, r) => n + (r.playlist ? r.population : 0), 0),
+  (id, cancel) => deploys.drain(id, cancel));
 
 const creator = new Map<Room, string>();
 const online = new Map<string, number>();
@@ -274,6 +276,7 @@ wss.on('connection', (ws, req) => {
       if (back) return quick(back, m.token);
       let target = fullest(rooms.values(), game.info.id);
       if (!target) {
+        if (deploys.draining) return fail(paused);
         if (rooms.size >= 200) return fail('The server is full. Try again soon.');
         if (!creates.take(ip)) return fail('Too many new matches. Try again in a few minutes.');
         // Outside the code alphabet, so no invitation, spectator or TV can address it.
@@ -291,6 +294,7 @@ wss.on('connection', (ws, req) => {
       if (!rooms.has(code)) {
         const no = (text: string) => { if (code) badCodes.take(ip); fail(text); log('warn', 'refused', { why: text, who: who(ip) }); };
         if (m.back) return no('That room has closed.');
+        if (deploys.draining) return no(paused);
         if (rooms.size >= 200) return no('The server is full. Try again soon.');
         if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');

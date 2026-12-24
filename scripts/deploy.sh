@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploys the latest main, and writes its commit to .git/deployed. Exits 1 if nothing was deployed, 2 if the new version didn't start.
 # With --when-empty, it builds, then waits until no rooms are open before swapping, however long that takes.
+# --drain also waits, pausing new rooms after the build.
 set -uo pipefail
 
 stop() { why="$*"; echo "Not deployed: $*" >&2; exit 1; }
@@ -16,8 +17,18 @@ tell() {
       --argjson started "$started" --argjson at "$(date +%s%3N)" "$@" >"$report.new" && mv -f "$report.new" "$report"; } 2>/dev/null ||
     echo "Warning: couldn't write $report." >&2
 }
-# However it ends short of going live, even when stopped.
-ended() { [ -z "$phase" ] || [ "$phase" = live ] || tell failed --arg error "${why:-The deploy stopped partway.}"; }
+drain_id=
+drain() {
+  docker compose exec -T game wget -T 10 -qO- --header 'Content-Type: text/plain' \
+    --post-data="$1 $drain_id" http://127.0.0.1:3000/drain
+}
+# However it ends, even when stopped.
+ended() {
+  if [ -n "$drain_id" ]; then
+    drain cancel >/dev/null 2>&1 || echo "Couldn't cancel drain. It expires automatically within two minutes." >&2
+  fi
+  [ -z "$phase" ] || [ "$phase" = live ] || tell failed --arg error "${why:-The deploy stopped partway.}"
+}
 # The build's own output, passed on, saying which step it is on. How far along it is, is the stage with the most steps.
 building() {
   local line said= most=0 past=0
@@ -35,8 +46,14 @@ building() {
 
 # A function, so bash has read all of it before the pull can change this file.
 main() {
-  local root old common when_empty=
-  [ "${1:-}" = --when-empty ] && when_empty=1
+  local root old common when_empty= draining= arg
+  for arg in "$@"; do
+    case "$arg" in
+      --when-empty) when_empty=1 ;;
+      --drain) when_empty=1; draining=1 ;;
+      *) stop "usage: scripts/deploy.sh [--when-empty] [--drain]" ;;
+    esac
+  done
   common=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir) || stop "can't find the repo."
   root=$(dirname "$common")
   cd "$root" || stop "can't open $root."
@@ -79,17 +96,25 @@ main() {
 
   # Built while the old server keeps running, so players are only cut off for the swap.
   docker compose --progress plain build game 2>&1 | building || stop "the build failed."
-  # Checked here rather than before the build, so nobody can start a game in between.
+  # Only --drain closes admission between the last count and the swap.
   # A room stays open for a minute after its last player leaves, so they can come back.
   if [ -n "$when_empty" ]; then
     local rooms status said=
-    while [ -n "$(docker compose ps -q --status running game)" ]; do
-      status=$(docker compose exec -T game wget -qO- http://127.0.0.1:3000/status 2>/dev/null)
+    while true; do
+      if [ -n "$draining" ]; then
+        drain_id="${commit:0:7}-$started"
+        status=$(drain renew) || stop "couldn't drain the running server. Does it support --drain?"
+        rooms=$(jq -er 'select(.draining == true) | .rooms | select(type == "number" and . >= 0 and . == floor)' <<<"$status") ||
+          stop "server didn't confirm draining."
+      else
+        [ -n "$(docker compose ps -q --status running game)" ] || break
+        status=$(docker compose exec -T game wget -qO- http://127.0.0.1:3000/status 2>/dev/null)
+        rooms=$(grep -o '"rooms":[0-9]*' <<<"$status" | cut -d: -f2)
+      fi
       if [[ $status == *'"forceId":"'${commit:0:7}-$started'"'* ]]; then
         echo "Admin requested an immediate swap."
         break
       fi
-      rooms=$(grep -o '"rooms":[0-9]*' <<<"$status" | cut -d: -f2)
       [ "$rooms" = 0 ] && break
       if [ -n "$rooms" ]; then tell waiting --argjson rooms "$rooms"; else tell waiting; fi
       [ "$rooms" = "$said" ] || { echo "Waiting to swap: ${rooms:-?} room(s) open."; said=$rooms; }

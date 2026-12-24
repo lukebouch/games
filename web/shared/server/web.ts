@@ -27,7 +27,7 @@ const INSIDE = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
  * With `panel`, there is an admin page at /admin (admin.ts). With `deploy`, GET /deploy streams what a deploy is doing (deploy.ts).
  */
 export async function web(dist = DIST, status?: () => object, failed: (e: unknown) => void = console.error, journal?: (id: string) => Promise<string | null>, panel?: Admin,
-  deploy?: (req: IncomingMessage, res: ServerResponse) => void, population?: () => number) {
+  deploy?: (req: IncomingMessage, res: ServerResponse) => void, population?: () => number, drain?: (id: string, cancel: boolean) => void) {
   // A request has no body, and has to arrive in good time. An idle connection is let go as quickly as Node would.
   const app = fastify({
     bodyLimit: 1024, requestTimeout: 30_000, keepAliveTimeout: 5000, exposeHeadRoutes: true,
@@ -58,6 +58,14 @@ export async function web(dist = DIST, status?: () => object, failed: (e: unknow
   });
   if (population) app.get('/quick', (_req, res) => res.header('cache-control', 'no-store').send({ players: population() }));
   if (status) app.get('/status', (req, res) => INSIDE.test(req.socket.remoteAddress ?? '') ? res.header('cache-control', 'no-store').send(status()) : say(res, 404, 'Not found'));
+  // Take the room count only after closing admission, in the same turn.
+  if (status && drain) app.post('/drain', (req, res) => {
+    if (req.headers.origin !== undefined || !INSIDE.test(req.socket.remoteAddress ?? '')) return say(res, 404, 'Not found');
+    const match = typeof req.body === 'string' && /^(renew|cancel) ([a-f0-9]{7}-[0-9]{13})$/.exec(req.body);
+    if (!match) return say(res, 400, 'Invalid drain request');
+    drain(match[2], match[1] === 'cancel');
+    return res.header('cache-control', 'no-store').send(status());
+  });
   app.setNotFoundHandler((req, res) => {
     const unbuilt = req.method === 'GET' && PAGE.test(req.url.split('?')[0]);
     return unbuilt ? say(res, 500, 'Run npm run build first') : say(res, 404, 'Not found');

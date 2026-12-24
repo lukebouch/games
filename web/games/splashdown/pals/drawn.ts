@@ -28,7 +28,7 @@ function soggy(c: string, how: number): string {
   return to;
 }
 let put: Put;
-const WET: readonly Put[] = [0, 1, 2].map(how => (m, w, h, d, c) => put(m, w, h, d, soggy(c, how)));
+const WET: readonly Put[] = [0, 1, 2].map(how => (m, w, h, d, c, kind, round, taper) => put(m, w, h, d, soggy(c, how), kind, round, taper));
 const LOOK: Look = { n: 0, t: 0, far: 0, damp: 0, trim: '#fff', hark: null };
 /** Draws it with the rig where its chest is, on the ground, facing north. `hark` is the way its ears are turned, from that way, and `brings` draws what is in its mouth. `bare` is before anybody has given it what it wears. */
 export function drawPal(r: Rig, d: Drawn, p: Pal, about: About, look: number, far: number, t: number, hark: number | null, brings: ((r: Rig) => void) | null, bare = false) {
@@ -39,4 +39,4 @@ export function drawPal(r: Rig, d: Drawn, p: Pal, about: About, look: number, fa
   r.put = put;
 }
 /** What a raccoon brings, held in its teeth: a bundle in a spotted cloth, as nobody is to know what it is until it is put down. */
-export const bundle = (r: Rig) => { r.push().move(0, -0.09, -0.27).rz(0.1).box(0.2, 0.17, 0.18, '#e2473f').box(0.09, 0.07, 0.08, '#c93a33', 0, 0.11, 0).box(0.204, 0.045, 0.05, '#fff6e6', 0, 0.02, 0.03).box(0.05, 0.045, 0.184, '#fff6e6', -0.04, -0.04, 0).pop(); };
+export const bundle = (r: Rig) => { r.push().move(0, -0.09, -0.27).rz(0.1).ball(0.23, 0.2, 0.21, '#d9662f').can(0.1, 0.1, 0.1, '#d9662f', 0, 0.12, 0, 1.4, 0.6); for (const s of [-1, 1]) r.ball(0.05, 0.05, 0.05, '#fff6e6', s * 0.09, 0.02, 0.03).ball(0.05, 0.05, 0.05, '#fff6e6', s * 0.04, -0.05, -0.08); r.pop(); };

@@ -11,6 +11,7 @@ import { lookOf } from '../wardrobe/deal.ts';
 import { hatOf } from '../wardrobe/hats.ts';
 import { bubbler } from '../sea/bubbles.ts';
 import { bubbles, plunge, stroke, surface } from '../sea/sounds.ts';
+import { EDGE } from '../wildlife/bones.ts';
 import { fly, type Gull } from './fly.ts';
 import { HEAD } from '../../paintball/models.ts';
 import { POOP, bandana, drip, fries, mess, onHead, smear } from './models.ts';
@@ -154,9 +155,10 @@ export const showGulls: Show = ({ field, hud, myId, world, colour, name, tell, s
         const u = b.beat % 1, flaps = id === myId && mine ? mine.flap : !!(b.f & FLAPPING), beat = (u < 0.4 ? Math.cos(u / 0.4 * Math.PI) : -Math.cos((u - 0.4) / 0.6 * Math.PI)) * (flaps ? 0.75 : 0.12);
         const set = () => r.reset().move(b.x, b.y + 0.3, b.z).ry(b.yaw).rx(b.pitch * 0.8 + b.spin).rz(b.roll).move(0, -0.3, 0).scale(SIZE);
         // It leaves them holding the bird's head, where a small one of their own hat goes.
+        field.things.edge = field.things.smooth ? EDGE * 0.8 : 0;
         bird(set(), 'gulls', id, t, b.spread, beat, 0);
         hatOf(hatOn(id)).draw(r.move(0, 0.095, 0.01).scale(0.47), colour(id), t);
-        bandana(set(), colour(id), b.spread);
+        bandana(set(), colour(id), b.spread); field.things.edge = 0;
       }
       for (const d of v.poops ?? []) {
         const a = Math.max(0, shown - d.t) * TICK, x = d.p[0] + d.v[0] * a, y = d.p[1] + d.v[1] * a - FALL / 2 * a * a, z = d.p[2] + d.v[2] * a;

@@ -1,10 +1,10 @@
 // A bare page that draws the island's people for scripts/splashdown-folk.ts, each at everything they do, side by side and to scale, to be judged. Lit much as on the island.
 import { SOAKED } from '../../paintball/streams.ts';
-import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { Boxes } from '../../../kit/three/boxes.ts';
+import { AmbientLight, Color, DirectionalLight, HemisphereLight, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../../paintball/models.ts';
 import { CROSS, DANCE, DUCK, HABIT, HAIL, IDLE, NAP, OFF, SAIL, SULK, WORK } from './act.ts';
+import { booth, face, figures, floor } from '../poster/booth.ts';
 import { doll, newPose, settle, strike, type Pose } from './doll.ts';
 import { LOOKS } from './looks.ts';
 import { FOLK, OTTOLINE } from './people.ts';
@@ -14,10 +14,11 @@ import { stain } from './told.ts';
 import { Canvas } from './canvas.ts';
 import { THINGS } from './favours.ts';
 
-const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(20000, new MeshLambertMaterial());
+booth(+(new URLSearchParams(location.search).get('day') ?? 3));
+const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = figures(20000);
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
-scene.background = new Color('#9fdcf4'); boxes.mesh.castShadow = boxes.mesh.receiveShadow = true;
-const land = new Mesh(new BoxGeometry(900, 1, 900), new MeshLambertMaterial({ color: '#8fcb57' })); land.receiveShadow = true; land.position.y = -0.5;
+scene.background = new Color('#dfe6c4'); boxes.mesh.castShadow = boxes.mesh.receiveShadow = true;
+const land = floor(900, '#b9bf58');
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
 scene.add(boxes.mesh, land, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
 
@@ -39,7 +40,7 @@ function look(eye: readonly number[], to: readonly number[], fov: number, size: 
   cam.position.set(eye[0], eye[1], eye[2]); cam.lookAt(to[0], to[1], to[2]);
   sun.target.position.set(to[0], 0, to[2]); sun.position.set(to[0] + size, size * 1.7, to[2] - size * 0.6);
   c.left = c.bottom = -size * 1.5; c.right = c.top = size * 1.5; c.near = 0.1; c.far = size * 6; c.updateProjectionMatrix();
-  boxes.end(); gl.render(scene, cam);
+  face(scene, cam.position, sun); boxes.end(); gl.render(scene, cam);
 }
 /** One of them, and whoever is with them, at everything they do, in two rows. */
 function sheet(who: number, n = 0, far = 0) {
@@ -88,4 +89,6 @@ function ways() {
 const lying = (who: number) => { boxes.begin(); const r = boxes.rig; bed(r.reset(), who, setting(0, true), true, who === 3); LOOKS[who].forEach((k, n) => { const p = Object.assign(newPose(), { act: NAP, rest: 2, shut: true, n, less: 'hat' }); strike(k, p, p.j); doll(lie(r.reset(), n), k, p); }); look([-1.3, 1.65, -3.6], [0.3, 0.7, 0], 40, 5); };
 const counts = () => FOLK.map((k, who) => `${k.name}: ${LOOKS[who].map((_, n) => [0, 1, 2].map(f => { boxes.begin(); return one(who, n, { act: WORK, t: 1 }, 0, 0, 0, f); }).join('/')).join(', ')}`);
 declare global { interface Window { folk?: { sheet: typeof sheet; parade: typeof parade; close: typeof close; home: typeof home; ways: typeof ways; lying: typeof lying; counts: typeof counts; who: string[] } } }
-window.folk = { sheet, parade, close, home, ways, lying, counts, who: LOOKS.flatMap((l, i) => l.map((_, n) => `${i}.${n}`)) };
+/** Drawn twice, as how finely things are drawn goes by where they were looked at from last. */
+const twice = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { f(...a); f(...a); };
+window.folk = { sheet: twice(sheet), parade: twice(parade), close: twice(close), home: twice(home), ways: twice(ways), lying: twice(lying), counts, who: LOOKS.flatMap((l, i) => l.map((_, n) => `${i}.${n}`)) };

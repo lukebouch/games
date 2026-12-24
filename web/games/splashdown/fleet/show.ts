@@ -29,6 +29,7 @@ const RISES = [0, 0.25, 0.6, 1];
 const CAMERA: Record<Craft, readonly [up: number, back: number]> = { cart: [1.3, 5.4], buggy: [1.4, 5.8], jetski: [1.4, 5.6], speedboat: [1.9, 8.2], sub: [2, 8.4], pedalo: [1.6, 6] };
 /** What lies behind one: foam or dust, a spot of it every so often, for so long. */
 const TRAIL = 28, EVERY = 0.09, LASTS = 2.4;
+const FOAM = '#fffaf0';
 /** The most wet marks kept on one. */
 const MARKS = 28;
 /** Seconds that how to drive it stays up. */
@@ -47,8 +48,10 @@ export const drawnFleet: { all: readonly (Pose & { kind: Craft })[] } = { all: [
 
 export const showFleet: Show = stage => {
   const { field, me, myId, world, tell, sound } = stage, ships: Ship[] = [], hist: { tick: number; f: number[] }[] = [], poses: [Pose, Craft][] = [];
-  const solid = new Boxes(4200, lit(new MeshLambertMaterial())), foam = new Boxes(900, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false })));
-  solid.mesh.receiveShadow = true; foam.mesh.renderOrder = 1;
+  const solid = new Boxes(4200, lit(new MeshLambertMaterial())), foam = new Boxes(900, lit(new MeshLambertMaterial()));
+  /** What the dome of a submarine is made of. */
+  const glass = new Boxes(40, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.4, depthWrite: false })));
+  solid.mesh.receiveShadow = true; glass.mesh.renderOrder = 1;
   drawnFleet.all = ships;
   let v: View | null = null, time = 0, added = false;
   /** Where the camera has turned to with what they drive, which way they looked, how much of that was our doing, and when they last looked round for themselves. */
@@ -99,7 +102,7 @@ export const showFleet: Show = stage => {
     p.pitch = s.pitch + (pitch - s.pitch) * k; p.roll = s.roll + (roll - s.roll) * k;
     s.seats[n] = myId;
   }
-  /** Foam behind a boat, dust behind wheels. */
+  /** Foam behind a boat, dust behind wheels: cut out of paper, so each piece gets smaller and does not fade. */
   function lay(s: Ship, much: number, y: number) {
     s.laid = time;
     const o = s.next * 6, back = SPEC[s.kind].long * 0.8, t = s.trail;
@@ -151,17 +154,31 @@ export const showFleet: Show = stage => {
     const wheels = s.kind in WHEELS, w = world(), wide = SPEC[s.kind].wide, r = foam.rig;
     for (let i = 0; i < TRAIL; i++) {
       const o = i * 6, t = s.trail, a = (time - t[o + 4]) / LASTS, much = t[o + 5];
-      if (a > 1 || a < 0) continue;
+      if (a > 1 || a < -0.01) continue;
       const x = t[o], y = t[o + 1], z = t[o + 2];
       if (wheels) {
         const c = w ? w.terrain.cap[Math.floor(z + w.d / 2) * w.w + Math.floor(x + w.w / 2)] ?? '#d8c08a' : '#d8c08a', q = (0.25 + a * 0.9) * much * (1 - a * a);
-        for (const e of [-1, 1]) r.reset().move(x + Math.cos(t[o + 3]) * e * wide * 0.8, y + 0.16 + a * 0.8, z - Math.sin(t[o + 3]) * e * wide * 0.8).ry(i * 1.3 + a).rx(i).box(q, q, q, c);
+        for (const e of [-1, 1]) r.reset().move(x + Math.cos(t[o + 3]) * e * wide * 0.8, y + 0.16 + a * 0.8, z - Math.sin(t[o + 3]) * e * wide * 0.8).ry(i * 1.3).ball(q * 1.5, q * 1.2, q * 1.5, c);
       } else {
-        const half = wide * 0.75 + a * 2.6 * much, q = (0.55 - a * 0.4) * (0.4 + much * 0.6);
+        // A few flat blobs down the middle that go first.
         r.reset().move(x, y + 0.03 - a * 0.02, z).ry(t[o + 3]);
-        for (const e of [-1, 1]) r.push().move(e * half, 0, 0).ry(-e * 0.28).box(q, 0.05, 1.5 * much + 0.4, '#f4fdff').pop();
-        if (a < 0.55) r.box(wide * 1.3 * (1 - a), 0.04, 1.2 * much + 0.4, i & 1 ? '#e6fbff' : '#c9f3fb', Math.sin(i * 2.1) * 0.12, 0, 0);
+        if (a < 0.5) { const b = (1 - a * 2) * wide * (0.6 + (i * 5 % 3) * 0.2); r.can(b, 0.05, b * 1.3, FOAM, Math.sin(i * 2.1) * wide * 0.4, 0, 0, 1, 1); }
       }
+    }
+    if (!wheels) for (const e of [-1, 1]) edge(s, e);
+  }
+  /** The strip down one side of a wake, from the stern back: it spreads and thins, and each piece reaches from one spot to the next, so that it is one ribbon round any bend. */
+  function edge(s: Ship, e: number) {
+    const wide = SPEC[s.kind].wide, back = SPEC[s.kind].long * 0.8, t = s.trail, r = foam.rig;
+    let x = s.x + Math.sin(s.yaw) * back + Math.cos(s.yaw) * e * wide * 0.75, z = s.z + Math.cos(s.yaw) * back - Math.sin(s.yaw) * e * wide * 0.75, at = time;
+    for (let n = 1; n <= TRAIL; n++) {
+      const o = (s.next - n + TRAIL) % TRAIL * 6, a = (time - t[o + 4]) / LASTS, much = t[o + 5];
+      // One laid just now may be a hair younger than nothing, as it is kept less exactly.
+      if (a > 1 || a < -0.01) return;
+      const half = (wide * 0.75 + a * 2.6 * much) * e, q = (0.5 - a * 0.42) * (0.4 + much * 0.6), nx = t[o] + Math.cos(t[o + 3]) * half, nz = t[o + 2] - Math.sin(t[o + 3]) * half, dx = nx - x, dz = nz - z, long = Math.hypot(dx, dz);
+      // Where it left off for a while, as in the air, there is a gap.
+      if (at - t[o + 4] < EVERY * 3 && long < 6) r.reset().move((x + nx) / 2, t[o + 1] + 0.03 - a * 0.02, (z + nz) / 2).ry(Math.atan2(dx, dz)).pill(q, 0.06, long + q * 0.8, FOAM);
+      x = nx; z = nz; at = t[o + 4];
     }
   }
   /** Water thrown out either side of the bow. */
@@ -171,7 +188,7 @@ export const showFleet: Show = stage => {
     const r = foam.rig.reset().move(s.x, s.y, s.z).ry(s.yaw), n = s.far ? 5 : 11;
     for (let i = 0; i < n; i++) for (const e of [-1, 1]) {
       const a = (time * 2.6 + i / n + (e > 0 ? 0.04 : 0)) % 1, q = (0.2 - a * 0.11) * (0.6 + fast * 0.7);
-      r.box(q, q, q * 1.5, i & 1 ? '#ffffff' : '#c9f3fb', e * (sp.wide * 0.86 + a * (0.9 + fast)), a * (1 - a) * (1.4 + fast * 2.2) * (0.7 + (i * 7 % 5) * 0.12), -sp.long * 0.42 + a * (1.6 + fast * 2.4) + (i % 3) * 0.24);
+      r.ball(q * 1.2, q * 1.2, q * 1.6, i % 3 ? FOAM : '#c9f3fb', e * (sp.wide * 0.86 + a * (0.9 + fast)), a * (1 - a) * (1.4 + fast * 2.2) * (0.7 + (i * 7 % 5) * 0.12), -sp.long * 0.42 + a * (1.6 + fast * 2.4) + (i % 3) * 0.24);
     }
   }
   /** Water on it, flat against whichever of its sides it hit, until it has dried there as it does on a wall. */
@@ -182,8 +199,8 @@ export const showFleet: Show = stage => {
       const big = size * Math.min(1, (WET_FOR - time + at) / 8);
       r.push().move(x, y, z);
       if (Math.abs(ny) > Math.abs(nx) && Math.abs(ny) > Math.abs(nz)) r.rx(Math.PI / 2); else if (Math.abs(nx) > Math.abs(nz)) r.ry(Math.PI / 2);
-      r.rz(b * 1.7).box(big, big * 0.8, 0.05, c).box(big * 0.55, big * 1.25, 0.056, c);
-      if (s.far < 1) r.box(big * 0.3, big * 0.3, 0.05, c, big * 0.78, big * 0.4, 0).box(big * 0.22, big * 0.22, 0.05, c, -big * 0.6, -big * 0.62, 0);
+      r.rz(b * 1.7).ball(big * 1.15, big, 0.06, c).ball(big * 0.6, big * 1.35, 0.066, c);
+      if (s.far < 1) r.ball(big * 0.34, big * 0.34, 0.06, c, big * 0.78, big * 0.4, 0).ball(big * 0.25, big * 0.25, 0.06, c, -big * 0.6, -big * 0.62, 0);
       r.pop();
     }
   }
@@ -262,21 +279,21 @@ export const showFleet: Show = stage => {
       return camera;
     },
     draw(now, light) {
-      if (!added) { added = true; field.things.mesh.parent?.add(solid.mesh, foam.mesh); }
-      const c = field.cam.position; solid.begin(); foam.begin(); foam.light = light;
+      if (!added) { added = true; field.things.mesh.parent?.add(solid.mesh, foam.mesh, glass.mesh); }
+      const c = field.cam.position; solid.begin(); foam.begin(); glass.begin(); foam.light = light;
       for (const s of ships) {
         const d = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z);
         if (d > SEEN) continue;
         if (field.inView(s.x, s.y, s.z, 16)) { behind(s); if (isBoat(s.kind)) spray(s); }
         if (!field.inView(s.x, s.y + 0.8, s.z, 3.6)) continue;
-        solid.light = s.light;
+        solid.light = glass.light = s.light;
         const at = (r: typeof solid.rig) => r.reset().move(s.x, s.y, s.z).ry(s.yaw).rx(s.pitch).rz(-s.roll);
-        craft(at(solid.rig), s.kind, s, s.kind === 'sub' ? at(foam.rig) : null);
+        craft(at(solid.rig), s.kind, s, s.kind === 'sub' ? at(glass.rig) : null);
         if (s.marks.length && s.far < 2) paint(s);
         const w = world();
         if (w && s.kind in WHEELS && s.far < 2 && !(s.on & ALOFT)) field.shades.rig.reset().move(s.x, s.y + 0.015, s.z).ry(s.yaw).rx(s.pitch).rz(-s.roll).box(SPEC[s.kind].wide * 2.3, 0.004, SPEC[s.kind].long * 2.2, '#000');
       }
-      solid.end(); foam.end();
+      solid.end(); foam.end(); glass.end();
     },
     ask() {
       const m = me();

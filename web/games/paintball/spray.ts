@@ -1,4 +1,5 @@
 // Paint and water thrown up where something lands: drops that fly out, fall, and leave flecks of paint where they hit.
+import { style } from './style.ts';
 import * as S from './sounds.ts';
 import { isSea, seaLevel } from './bake.ts';
 import { segment, waterAt, waterOnFace, type World } from './world.ts';
@@ -86,7 +87,7 @@ export class Spray {
       if (p.at > p.life) continue;
       p.x += p.vx * dt; p.y += (p.vy + 0.05) * dt; p.z += p.vz * dt; p.vx *= slow; p.vy *= slow; p.vz *= slow;
       const t = p.at / p.life, s = p.s * (1 - (1 - Math.min(1, p.at / 0.45)) ** 3) * (1 - Math.max(0, (t - 0.45) / 0.55) ** 1.6);
-      if (s > 0.004 && this.field.inView(p.x, p.y, p.z, 0.5)) r.reset().move(p.x, p.y, p.z).ry(p.turn + p.at * 0.5).rx(p.turn * 1.7).box(s, s, s, p.c);
+      if (s > 0.004 && this.field.inView(p.x, p.y, p.z, 0.5)) r.reset().move(p.x, p.y, p.z).ry(p.turn + p.at * 0.5).rx(p.turn * 1.7)[r.smooth ? 'ball' : 'box'](s, s, s, p.c);
       this.puffs[n++] = p;
     }
     this.puffs.length = n;
@@ -102,7 +103,7 @@ export class Spray {
       const a = phase + i * 2.4, speed = strength * (1.3 + Math.random() * 2.1);
       const vy = (2.8 + Math.random() * 2.7) * strength, s = (0.055 + Math.random() * 0.085) * strength;
       this.list.push({ x, y: y + 0.05, z, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, vy,
-        s, at: 0, life: vy / 6, c: i % 3 ? '#d6faff' : '#74d8f8', stain: false });
+        s, at: 0, life: vy / 6, c: i % 3 ? '#d6faff' : style.now ? '#8fd9d2' : '#74d8f8', stain: false });
     }
     if (this.list.length > 260) this.list.splice(0, this.list.length - 260);
   }
@@ -125,7 +126,7 @@ export class Spray {
       const s = d.s * Math.min(1, (d.life - d.at) / 0.14);
       // The spray stretches into streaks at first, then beads up as it falls.
       const length = s * (1 + 1.8 * Math.max(0, 1 - d.at / 0.22));
-      r.reset().move(d.x, d.y, d.z).ry(Math.atan2(-d.vx, -d.vz)).rx(Math.atan2(d.vy, Math.hypot(d.vx, d.vz))).box(s, s, length, d.c);
+      r.reset().move(d.x, d.y, d.z).ry(Math.atan2(-d.vx, -d.vz)).rx(Math.atan2(d.vy, Math.hypot(d.vx, d.vz)))[r.smooth ? 'pill' : 'box'](s, s, length, d.c);
     }
     this.list[n++] = d;
   }

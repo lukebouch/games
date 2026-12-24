@@ -1,12 +1,9 @@
-// What the cloth of each balloon looks like, out of cubes a good foot across, in the same blocks as the island and as the teapot at the balloon meet (visitors/models/balloons.ts).
-// Each is a solid thing, told by what colour it is at a spot in it: metres to its right, up and back from the middle of its cloth, so that its face is toward -z. Only its skin is kept, so from the basket you look up into it.
+// What the cloth of each balloon looks like. Each is a solid thing, told by what colour it is at a spot in it: metres to its right, up and back from the middle of its cloth, so that its face is toward -z.
+// Only its skin is kept, smooth, with the edges of its colours cut clean across it (sewn.ts), so from the basket you look up into it.
 import { hash } from '../../paintball/kit.ts';
 import type { Design } from './designs.ts';
 
-/** How big a cube is, and how far out the furthest of them may be: to the sides, down and up. */
-export const CUBE = 0.4;
-const WIDE = 9, DEEP = 5.5, TALL = 10;
-type Skin = (x: number, y: number, z: number) => string | null;
+export type Skin = (x: number, y: number, z: number) => string | null;
 const TAU = Math.PI * 2, { sqrt, abs, floor, atan2, max, min, hypot } = Math;
 const RED = '#e2413a', ORANGE = '#f58a2c', GOLD = '#ffc93c', CREAM = '#fff1d6', WHITE = '#fffdf6', NAVY = '#22305e', BLUE = '#3a7bd5', SKY = '#7cc8ee', TEAL = '#2fa79b', GREEN = '#4f9d4b', PINE = '#2f6b45', LIME = '#a5cf4c', PLUM = '#7b3f8f', PINK = '#f47aa6', INK = '#26282f', BROWN = '#8a5a36', TAN = '#d9a870', SAND = '#ecd3a0';
 
@@ -25,13 +22,13 @@ function girth(y: number) {
   return 5 - 3.7 * u ** 1.5;
 }
 /** A plain one, coloured by how far round and how high. */
-const plain = (paint: (a: number, y: number, x: number, z: number) => string): Skin => (x, y, z) => hypot(x, z) <= girth(y) + 0.05 ? y < -4.7 ? INK : paint(turn(x, z), y, x, z) : null;
+const plain = (paint: (a: number, y: number, x: number, z: number) => string): Skin => (x, y, z) => hypot(x, z) < girth(y) ? y < -4.7 ? INK : paint(turn(x, z), y, x, z) : null;
 /** The cloth under whatever a shaped one is, down to where the flame goes in. */
 const neck = (x: number, y: number, z: number, top: number, wide: number, c: string) => y < top && y > -5.25 && hypot(x, z) <= 1.3 + (wide - 1.3) * (1 - ((top - y) / (top + 5.25)) ** 0.8) + 0.05 ? y < -4.7 ? INK : c : null;
 /** Whether a spot is in a flat round patch on whatever faces -z, as eyes are. */
 const spot = (x: number, y: number, u: number, v: number, r: number) => hypot(x - u, y - v) <= r;
 
-const SKINS: Record<Design, Skin> = {
+export const SKINS: Record<Design, Skin> = {
   // Dawn from the mouth up, in points.
   sunrise: plain((a, y) => { const h = y + zig(a * 10) * 1.5; return h < -2.6 ? PLUM : h < -1.1 ? '#c2457c' : h < 0.4 ? RED : h < 1.9 ? ORANGE : h < 3.3 ? GOLD : h < 4.7 ? '#ffe48a' : CREAM; }),
   harlequin: plain((a, y) => { const u = floor(a * 9 + (y + 0.6) / 3.6 + 20), v = floor(a * 9 - (y + 0.6) / 3.6 + 20); return y > 4.7 || y < -4 ? NAVY : nth((u - v) % 2 ? [TEAL, CREAM] : [RED, GOLD], floor((u + v) / 2)); }),
@@ -57,7 +54,7 @@ const SKINS: Record<Design, Skin> = {
       if (round(x - s * 6.2, y - 2.9, z - 1.2, 2.5, 1.5, 1.1) <= 1) return round(x - s * 6.4, y - 2.9, 0, 1.7, 0.8, 1) <= 1 ? '#d7f1fa' : WHITE;
       if (y > 4 && y < 7.2 && hypot(x - s * (1.1 + (y - 4) * 0.35), z + 2.2) < 0.36) return INK; if (round(x - s * 2.3, y - 7.4, z + 2.2, 0.8) <= 1) return INK;
     }
-    if (hypot(x, z) > girth(y) + 0.05) return null;
+    if (hypot(x, z) >= girth(y)) return null;
     if (y < -4.7) return INK;
     if (z < -2) {
       for (const s of [-1, 1]) { if (spot(x, y, s * 1.7 - 0.25, 2.4, 0.4)) return WHITE; if (spot(x, y, s * 1.7, 2, 1)) return INK; if (spot(x, y, s * 3.1, 0.5, 0.75)) return PINK; }
@@ -87,7 +84,7 @@ const SKINS: Record<Design, Skin> = {
     const belly = -0.6 - max(0, -z - 1) * 0.16;
     if (z < 0 && x * x > 6) { if (hypot(y - 0.7, z + 3.7) < 0.3) return WHITE; if (hypot(y - 0.4, z + 3.4) < 0.75) return INK; }
     if (abs(y - belly) < 0.3 && z < -1.2) return NAVY;
-    return y < belly ? floor((x + 20) / 1) % 2 ? '#dfeaec' : WHITE : hash(floor(x + 30), floor(y * 2 + 60), floor(z + 30)) > 0.93 ? SKY : y > 2.6 ? '#2f68ba' : BLUE;
+    return y < belly ? floor((x + 20) / 1) % 2 ? '#dfeaec' : WHITE : BLUE;
   },
   owl(x, y, z) {
     for (const s of [-1, 1]) {
@@ -101,7 +98,7 @@ const SKINS: Record<Design, Skin> = {
       for (const s of [-1, 1]) { const d = hypot(x - s * 1.85, y - 1.9); if (spot(x, y, s * 1.6 - 0.3, 2.3, 0.4)) return WHITE; if (d < 0.8) return INK; if (d < 1.4) return GOLD; if (d < 2.05) return CREAM; }
       if (hypot(x, y + 2.2) < 3.1 && y < 0.2) return zig(x / 1.6 + 0.5) * 0.9 + y - floor((zig(x / 1.6 + 0.5) * 0.9 + y) / 1.4) * 1.4 < 0.55 ? '#b98350' : SAND;
     }
-    return hash(floor(x + 30), floor(y + 30), floor(z + 30)) > 0.8 ? '#a9713f' : BROWN;
+    return y > 3.6 && z > -2.6 ? '#a9713f' : BROWN;
   },
   // It got away from the meet.
   teapot(x, y, z) {
@@ -125,9 +122,9 @@ const SKINS: Record<Design, Skin> = {
     if (z < -5.3 && abs(y + 0.4) < (-z - 5.2) * 0.8) return RED;
     if (abs(x) > 1.2 && hypot(y - 1.4, z + 4.2) < 0.35) return INK; if (abs(x) > 1 && hypot(y - 1.4, z + 4.2) < 0.85) return GOLD;
     if (abs(z + 2.6 - abs(y - 0.2) * -0.18) < 0.3 && y < 2.6) return '#8c5a5a';
-    if (abs(y - 0.2) < 0.8) return z < -2.8 ? '#f59a8c' : hash(floor(z * 1.3 + 40), floor(y + 40)) > 0.84 ? INK : '#ef6f86';
+    if (abs(y - 0.2) < 0.8) return z < -2.8 ? '#f59a8c' : '#ef6f86';
     if (y < -1.6) return CREAM; if (y < -0.6) return '#d5d9a2';
-    return hash(floor(x * 1.2 + 40), floor(y * 1.2 + 40), floor(z * 1.2 + 40)) > 0.8 ? INK : y > 2.4 ? '#5f7a3a' : '#93ab55';
+    return abs(x) > 1 && round((z + 20) % 2 - 1, (y + (floor((z + 20) / 2) % 2) * 0.7 + 20) % 1.6 - 0.8, 0, 0.34) <= 1 ? INK : y > 2.4 ? '#5f7a3a' : '#93ab55';
   },
   strawberry(x, y, z) {
     const r = hypot(x, z), a = turn(x, z);
@@ -163,7 +160,7 @@ const SKINS: Record<Design, Skin> = {
     if (round(x, y + 0.7, z + 4.2, 2.1, 1.65, 1.5) <= 1) { if (z < -4.6 && abs(x) < 1.05 - (0.5 - y) * 0.45 && y > -0.7) return INK; if (z < -4.6 && (abs(x) < 0.3 && y > -1.6 || abs(y + 1.65 - abs(x) * 0.3) < 0.3 && abs(x) < 1.1)) return INK; return SAND; }
     if (round(x, y - 0.3, z, 4.75, 4.6, 4.4) > 1) return y > -5.25 && y < -2.8 ? neck(x, y, z, -2.8, 3.6, y > -4.2 ? floor(turn(x, z) * 16) % 2 ? RED : WHITE : RED) : null;
     if (z < 0) for (const s of [-1, 1]) { if (spot(x, y, s * 1.95 - 0.25, 1.95, 0.35)) return WHITE; if (spot(x, y, s * 1.95, 1.6, 0.8)) return INK; if (abs(x - s * 2.1) < 0.7 && abs(y - 3.1 + (s * x - 2.1) * 0.35) < 0.28) return '#5e3a20'; if (spot(x, y, s * 3.5, -0.6, 0.7)) return '#c07f5b'; }
-    return y < -3.2 ? RED : hash(floor(x + 30), floor(y * 2 + 30), floor(z + 30)) > 0.85 ? '#7d4f2e' : BROWN;
+    return y < -3.2 ? RED : BROWN;
   },
 };
 
@@ -172,27 +169,3 @@ export const CLOTHS: Record<Design, readonly [string, string]> = {
   sunrise: [ORANGE, PLUM], harlequin: [RED, TEAL], ranger: [PINE, GOLD], swirl: [BLUE, RED], patchwork: [PINK, LIME], starry: [NAVY, GOLD], bee: [GOLD, INK], chequers: [RED, WHITE],
   pineapple: [GOLD, GREEN], whale: [BLUE, WHITE], owl: [BROWN, GOLD], teapot: [PINK, GOLD], trout: ['#93ab55', '#ef6f86'], strawberry: [RED, LIME], toadstool: [RED, CREAM], bear: [BROWN, RED],
 };
-/** The cubes of one, five numbers each: where its middle is from the middle of the cloth, how much of the flame's light gets to it, 0 to 1, and how bright it is next to the rest. Their colours come beside them. */
-export type Cloth = { n: number; at: Float32Array; colours: string[] };
-export const EACH_CUBE = 5;
-const made = new Map<string, Cloth>();
-export function clothOf(design: Design, cube = CUBE): Cloth {
-  const key = design + cube, had = made.get(key);
-  if (had) return had;
-  const skin = SKINS[design], half = Math.ceil(WIDE / cube), low = -Math.ceil(DEEP / cube), high = Math.ceil(TALL / cube), wide = half * 2, layers = high - low, all = new Array<string | null>(wide * wide * layers).fill(null);
-  const o = (i: number, j: number, k: number) => (j * wide + k) * wide + i, mid = (n: number) => (n + 0.5) * cube;
-  for (let j = 0; j < layers; j++) for (let k = 0; k < wide; k++) for (let i = 0; i < wide; i++) all[o(i, j, k)] = skin(mid(i - half), mid(j + low), mid(k - half));
-  const has = (i: number, j: number, k: number) => i >= 0 && j >= 0 && k >= 0 && i < wide && k < wide && j < layers && all[o(i, j, k)] !== null, at: number[] = [], colours: string[] = [];
-  for (let j = 0; j < layers; j++) for (let k = 0; k < wide; k++) for (let i = 0; i < wide; i++) {
-    const c = all[o(i, j, k)];
-    if (c === null || has(i - 1, j, k) && has(i + 1, j, k) && has(i, j - 1, k) && has(i, j + 1, k) && has(i, j, k - 1) && has(i, j, k + 1)) continue;
-    const x = mid(i - half), y = mid(j + low), z = mid(k - half), r = hypot(x, z);
-    // Its mouth is open.
-    if (y < -4 && r < 1) continue;
-    const up = (y + 5.2) / 10.8;
-    at.push(x, y, z, min(1, max(0.25, 1.12 - up * 0.72)) * (r > 6.2 ? 0.45 : 1), 0.95 + hash(i, j, k) * 0.09); colours.push(c);
-  }
-  const cloth = { n: colours.length, at: Float32Array.from(at), colours };
-  made.set(key, cloth);
-  return cloth;
-}

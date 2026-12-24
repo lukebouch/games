@@ -13,20 +13,19 @@ import { ridesOf } from '../rides/lines.ts';
 import { DAYS } from '../skies/days.ts';
 import { want } from '../sound/moments.ts';
 import { moo } from '../wildlife/sounds.ts';
-import { Funnel, grown } from './funnel.ts';
+import { Cone } from './cone.ts';
 import { seaOf } from '../wave/bed.ts';
 import { gloom } from './gloom.ts';
 import { halt } from './halts.ts';
 import { Litter } from './litter.ts';
 import { Puffs } from './puffs.ts';
 import * as S from './sounds.ts';
-import { stuff } from './stuff.ts';
 import { Track, grows } from './track.ts';
 import { whirling } from './whirled.ts';
-import { CORE, FAILS, LASTS, REACHES, TOUCHES, WIDENS, bends, ease, leanAt, newFoot, numbers, twisterOf } from './wind.ts';
+import { CORE, FAILS, LASTS, REACHES, TOUCHES, WIDENS, bends, ease, grown, leanAt, newFoot, twisterOf } from './wind.ts';
 
 /** What it throws up over water, and over whatever grows. */
-const SPRAY = new Color('#cfdde4'), EARTH = new Color('#7a6248');
+const SPRAY = new Color('#e4f1f5'), EARTH = new Color('#e0c49c');
 /** Seconds in that the radio speaks of it. Anyone who gets here later than so many isn't told. */
 const TOLD = 2.5, NEWS = 30;
 /** Seconds after it touches that it finds a cow. */
@@ -40,22 +39,21 @@ const HEARD = 42, FEARED = 135;
 
 export const showTwister: Show = stage => {
   const { field, tell, news, sound } = stage;
-  let funnel: Funnel | null = null, litter: Litter | null = null, puffs: Puffs | null = null, track: Track | null = null, on: World | null = null;
+  let cone: Cone | null = null, litter: Litter | null = null, puffs: Puffs | null = null, track: Track | null = null, on: World | null = null;
   let id = 0, time = 0, spin = 0, next = 0, s = -1, told = 0, stops = '', fear = 0;
-  const foot = newFoot(), ahead = newFoot(), skirt = new Color(), under = new Color(), flash = { x: 0, y: 0, z: 0, w: 0 }, cow = { x: 0, y: 0, z: 0, a: 0 };
+  const foot = newFoot(), ahead = newFoot(), skirt = new Color(), under = new Color(), cow = { x: 0, y: 0, z: 0, a: 0 };
   /** Whether there can be one today at all, for whatever is worth getting ready. */
   const may = (day: number) => { const d = DAYS[day] ?? DAYS[0]; return !d.white && !!(d.look.bolts || d.turns?.look.bolts || (d.look.wind ?? 1) >= 1.3); };
   function begin(w: World, n: number, late: number) {
     end(w); id = n; told = late * TICK > NEWS ? 2 : 0;
-    litter = new Litter(); track = new Track();
-    field.stage.add(litter.mesh, track.mesh);
+    litter = new Litter(); track = new Track(); puffs = new Puffs(); cone = new Cone(); skirt.copy(EARTH);
+    field.stage.add(litter.mesh, track.mesh, puffs.mesh, cone.mesh);
     w.gale = b => bends(foot, b);
   }
   /** It has blown over. What it did to the grass stays until the match is done with. */
   function end(w: World | null, all = true) {
-    if (funnel) funnel.on = false;
     gloom.value = gloom.gathers = 0;
-    litter?.dispose(); litter = null; puffs?.dispose(); puffs = null; s = -1; fear = 0;
+    litter?.dispose(); litter = null; puffs?.dispose(); puffs = null; cone?.dispose(); cone = null; s = -1; fear = 0;
     if (w) w.gale = undefined;
     if (all) { track?.dispose(); track = null; id = 0; }
   }
@@ -63,14 +61,8 @@ export const showTwister: Show = stage => {
   function dust(w: World, dt: number) {
     const { terrain } = w, i = Math.floor(foot.x + w.w / 2), k = Math.floor(foot.z + w.d / 2);
     if (foot.wet || i < 0 || k < 0 || i >= w.w || k >= w.d || terrain.h[k * w.w + i] < seaOf(w)) under.copy(SPRAY);
-    else { const cap = terrain.cap[k * w.w + i]; if (grows(cap)) under.copy(EARTH); else { const [r, g, b] = groundColour(cap, w.backdrop.ground); under.setRGB(r, g, b).lerp(EARTH, 0.25); } }
+    else { const cap = terrain.cap[k * w.w + i]; if (grows(cap)) under.copy(EARTH); else { const [r, g, b] = groundColour(cap, w.backdrop.ground); under.setRGB(r, g, b).lerp(EARTH, 0.7); } }
     skirt.lerp(under, 1 - Math.exp(-dt * 1.6));
-  }
-  /** It flickers inside now and then, by numbers of its own. */
-  function flicker() {
-    const beat = Math.floor(s / 1.7), rnd = numbers(id + beat * 7919), hit = rnd() < 0.42, after = s - beat * 1.7 - rnd() * 0.8;
-    flash.w = !hit || after < 0 ? 0 : still() ? 0.25 * Math.max(0, 1 - Math.abs(after - 0.5) * 2) : Math.exp(-after * 7) * (after > 0.13 && after < 0.2 ? 0.3 : 1) * 1.5;
-    flash.x = foot.x + foot.lx + (rnd() - 0.5) * 90; flash.z = foot.z + foot.lz + (rnd() - 0.5) * 90; flash.y = 140 + rnd() * 25;
   }
   const side = (x: number, z: number) => { const { matrixWorld: { elements: m } } = field.cam; return (x * m[0] + z * m[2]) / (Math.hypot(x, z) || 1); };
   /** What it is heard as from here, once a piece. */
@@ -98,12 +90,8 @@ export const showTwister: Show = stage => {
       const v = stage.view(), w = stage.world();
       time += dt; spin += dt;
       if (!v || !w) return;
-      if (w !== on) { end(null); on = w; if (funnel) { funnel = null; field.veiled(null); } stops = ''; }
+      if (w !== on) { end(null); on = w; stops = ''; }
       if (!v.twister.length && !may(v.sky[0])) return;
-      if (!funnel) {
-        const of = stuff(); if (!of) return;
-        funnel = new Funnel(of); skirt.copy(EARTH); field.veiled(funnel);
-      }
       // The cable cars hang still by the clock, here as there.
       const key = v.halts.join();
       if (key !== stops) { stops = key; ridesOf(w).cables.forEach((c, i) => halt(c, v.halts.flatMap((n, k) => (k % 3 === 0 && n === i ? [v.halts[k + 1], v.halts[k + 2]] : [])))); }
@@ -111,19 +99,15 @@ export const showTwister: Show = stage => {
       const [n, start] = v.twister, me = stage.me(), t = Math.max(0, me?.gale ? me.gale.t - 1 + part : tick + part - start);
       if (n !== id) begin(w, n, t);
       s = t * TICK;
-      if (s > LASTS) { funnel.on = false; gloom.value = gloom.gathers = 0; if (puffs) puffs.mesh.visible = false; return; }
+      if (s > LASTS) { gloom.value = gloom.gathers = 0; if (cone) cone.mesh.visible = puffs!.mesh.visible = false; return; }
       const tw = twisterOf(w, id);
       tw.at(t, foot);
-      dust(w, dt); flicker();
+      dust(w, dt);
       const eye = field.cam.position;
       gloom.gathers = ease(s, 0, GATHERED) * (1 - ease(s, FAILS + 2, LASTS));
       gloom.value = grown(s) * Math.min(1, Math.max(0, 1 - (Math.hypot(foot.x + foot.lx - eye.x, foot.z + foot.lz - eye.z) - SHADES) / FADES));
-      const fog = field.stage.fog as unknown as { near: number; far: number }, calm = still() ? 0.3 : saving() ? 0.5 : 1;
-      funnel.show(s, foot, skirt, foot.force * Math.min(1, foot.wide), flash, fog.near, fog.far);
-      if (field.veils) { if (puffs) puffs.mesh.visible = false; } else {
-        if (!puffs) field.stage.add((puffs = new Puffs()).mesh);
-        puffs.mesh.visible = true; puffs.funnel(s, foot, grown(s), skirt, (x, y, z, r) => field.inView(x, y, z, r));
-      }
+      const calm = still() ? 0.3 : saving() ? 0.5 : 1;
+      cone?.show(s, foot); puffs?.funnel(s, foot, grown(s), skirt, (x, y, z, r) => field.inView(x, y, z, r));
       litter?.draw(Math.min(dt, 0.1), s, foot, eye, w, s - TOUCHES - COW, calm, (x, y, z, r) => field.inView(x, y, z, r));
       track?.go(w, tw, t);
       if (v.phase !== 'play') return;

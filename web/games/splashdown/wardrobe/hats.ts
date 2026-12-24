@@ -3,6 +3,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import { C, GOLD } from '../../paintball/look.ts';
 import { STEEL } from '../../paintball/guns.ts';
 import { tint } from '../../paintball/models.ts';
+import { ROUND } from '../poster/body-hats.ts';
 
 const { ink, cream, yellow, lens } = C;
 const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', ORANGE = '#ff8a1f', PINK = '#ff8ab5', HIDE = '#7a4526', FELT = '#a9713f', STRAW = '#ecc865', WHITE = '#fffaf0', FUR = '#8a5a34', LEAF = '#4fae52';
@@ -252,7 +253,9 @@ export const HATS = [
   } },
 ] as const satisfies readonly Hat[];
 
-export const hatOf = (n: number): Hat => HATS[n] ?? HATS[0];
+/** Each as it is worn: round wherever smooth shapes are drawn (poster/body-hats.ts). */
+const WORN: readonly Hat[] = HATS.map((h: Hat) => { const round = ROUND[h.name]; return round ? { ...h, draw: (r, c, t) => (r.smooth ? round : h.draw)(r, c, t) } : h; });
+export const hatOf = (n: number): Hat => WORN[n] ?? WORN[0];
 export type HatName = (typeof HATS)[number]['name'];
 export const hatNamed = (name: HatName) => HATS.findIndex(h => h.name === name);
 /** Those anyone may start in, by their place in HATS. */

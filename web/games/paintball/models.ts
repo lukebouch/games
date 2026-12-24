@@ -26,7 +26,7 @@ export function badge(r: Rig, team: number, w: number, x: number, y: number, z: 
 }
 
 /** Where a light goes under the barrel. */
-const UNDER = [0, -0.13, -0.36] as const;
+export const UNDER = [0, -0.13, -0.36] as const;
 
 // What else is on the hotbar.
 
@@ -40,6 +40,7 @@ export function grenade(r: Rig, c: string) {
 }
 /** A gun on three legs. Feet at the rig. `yaw` is the way its legs face and `aim` the way its head does. */
 export function sentry(r: Rig, c: string, yaw: number, aim: number, pitch: number) {
+  if (r.smooth && round.sentry) { round.sentry(r, c, yaw, aim, pitch); return; }
   r.push().ry(yaw);
   for (const [x, z] of [[0, -0.42], [-0.36, 0.3], [0.36, 0.3]]) r.limb(0, 0.6, 0, x, 0.05, z, 0.07, STEEL).box(0.15, 0.04, 0.15, ink, x, 0.02, z);
   r.box(0.18, 0.14, 0.18, ink, 0, 0.63, 0);
@@ -54,6 +55,7 @@ export function sentry(r: Rig, c: string, yaw: number, aim: number, pitch: numbe
 }
 /** Thermal ones, a block with a big eye and a little one, about their middle, looking along -z. */
 export function binoculars(r: Rig, c: string) {
+  if (r.smooth && round.binoculars) { round.binoculars(r, c); return; }
   r.box(0.03, 0.03, 0.01, GLINT, -0.1, 0.025, -0.197).box(0.11, 0.11, 0.02, HOT, -0.08, 0, -0.185); tube(r, 0.15, 0.08, STEEL, -0.08, 0, -0.14);
   r.box(0.05, 0.05, 0.02, lens, 0.11, 0.02, -0.16).box(0.08, 0.08, 0.05, STEEL, 0.11, 0.02, -0.13).box(0.03, 0.03, 0.02, yellow, 0.11, -0.05, -0.115);
   r.box(0.36, 0.16, 0.22, ink).box(0.365, 0.05, 0.225, c, 0, -0.06, 0);
@@ -63,7 +65,7 @@ export function binoculars(r: Rig, c: string) {
   for (const s of [-1, 1]) r.box(0.11, 0.11, 0.05, ink, s * 0.085, 0.01, 0.14);
 }
 /** A flashlight, or the light under a gun. Its lens is drawn apart, as it glows. */
-export function torch(r: Rig) { return r.box(0.07, 0.07, 0.22, ink).box(0.1, 0.1, 0.06, STEEL, 0, 0, -0.12); }
+export function torch(r: Rig): Rig { return r.smooth && round.torch ? round.torch(r) : r.box(0.07, 0.07, 0.22, ink).box(0.1, 0.1, 0.06, STEEL, 0, 0, -0.12); }
 
 // The fighters. One skeleton moves them all, and an outfit dresses it.
 
@@ -226,7 +228,7 @@ export type Pose = {
   /** Swimming: how far through a stroke, how hard they kick, and from 0 upright, treading water, to 1 stretched out. */
   swim?: Readonly<{ stroke: number; hard: number; flat: number }>;
 };
-type Point = readonly [x: number, y: number, z: number];
+export type Point = readonly [x: number, y: number, z: number];
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
 /** How long a splatted fighter stays. */
 export const OUT_FOR = 1.5;
@@ -255,8 +257,12 @@ function elytra(r: Rig, c: string, open: boolean) {
   }
 }
 
+/** Figures of its own, for a look that has them (splashdown/poster/body.ts), drawn wherever a rig makes smooth shapes. Paintball has none. */
+export const round: { fighter?(r: Rig, p: Pose): void; hands?(r: Rig, h: Hold): void; sentry?(r: Rig, c: string, yaw: number, aim: number, pitch: number): void; binoculars?(r: Rig, c: string): void; torch?(r: Rig): Rig } = {};
+
 /** Feet at the rig, looking along -z. */
 export function fighter(r: Rig, p: Pose) {
+  if (r.smooth && round.fighter) { round.fighter(r, p); return; }
   const { c, swim } = p, crouch = swim ? 0 : p.crouch, o = p.wear ?? outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c), paint = skinned()?.filling ?? p.paint, rank = p.rank ?? 1, bands = rank >= 3 ? 2 : rank >= 2 ? 1 : 0;
   r.push().scale(0.94);
   if (dead) {
@@ -339,7 +345,8 @@ export function fighter(r: Rig, p: Pose) {
 export type Hold = { /** The left hand is busy elsewhere. */ one?: boolean; c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; /** Clothes of their own instead. */ wear?: Outfit | null; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** Draws what another game brings to throw or set down, while that is in hand. */ thing?: (r: Rig, c: string) => void; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
 export const handFov = (tall: boolean) => tall ? 74 : 62;
 
-function holdGun(r: Rig, h: Hold) {
+/** Turns the rig to the middle of a gun as they hold it. */
+export function holdGun(r: Rig, h: Hold) {
   const u = h.reload, re = u < 0 ? 0 : Math.min(1, u / 0.18, (1 - u) / 0.16);
   r.push().move((h.tall ? 0.2 : 0.36) * (1 - h.aim) + h.bobX + h.lagX, -0.38 - h.aim * 0.06 + h.bobY + h.lagY - h.draw * 0.5, -0.8 + h.kick * 0.07).rx(0.03 + h.kick * 0.05 - re * 0.16 - h.draw * 0.6).ry(0.1 * (1 - h.aim) + re * 0.22).rz(-re * 0.2).move(-re * 0.1, re * 0.05, 0).scale(h.tall ? 0.6 : 0.68);
 }
@@ -355,6 +362,7 @@ export function muzzle(r: Rig, h: Hold, gun: Gun, yaw: number, pitch: number, fo
 
 /** Your own hands and what is in them, as the camera sees them, furthest first for the tutorial, which paints them in that order. `reload` is 0 to 1, or -1. */
 export function hands(r: Rig, h: Hold) {
+  if (r.smooth && round.hands) { round.hands(r, h); return; }
   const { c } = h, u = h.reload, alt = tint(c, 1.24), a = (h.wear ?? outfitOf(h.outfit)).sleeve(c);
   holdGun(r, h);
   if (h.item === THERMAL) {

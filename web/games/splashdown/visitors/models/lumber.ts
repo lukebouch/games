@@ -1,6 +1,7 @@
 // The lumberjack contest: two tall poles with a bell each, a heap of logs to climb, a hollow one to run through, a cabin, and a beaver who has won everything.
 import type { Kit } from '../../../paintball/kit.ts';
 import { word } from '../../../paintball/pieces/parts.ts';
+import { axle } from '../../round.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { CREAM, GOLD, INK, NAVY, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, both, columns, disc, off, pennants, rod, turned, type Visitor } from './parts.ts';
 
@@ -72,9 +73,9 @@ function prizes(k: Kit) {
 }
 /** A beaver in a checked shirt, her feet at 0, 0, 0. */
 function beaver(r: Rig, c: string, arms: number) {
-  const B = '#8a5a34'; for (const s of both) r.up(0.18, 0.2, 0.3, INK, s * 0.15, 0, -0.04); r.up(0.62, 0.62, 0.5, c, 0, 0.18).up(0.64, 0.07, 0.52, INK, 0, 0.36).up(0.64, 0.07, 0.52, INK, 0, 0.6).up(0.1, 0.62, 0.52, INK, 0, 0.181);
-  r.up(0.54, 0.46, 0.48, B, 0, 0.8).box(0.34, 0.2, 0.16, '#c99a66', 0, 0.95, -0.28).box(0.12, 0.08, 0.06, INK, 0, 1.05, -0.36).box(0.16, 0.14, 0.04, WHITE, 0, 0.82, -0.34); for (const s of both) r.box(0.07, 0.09, 0.04, INK, s * 0.15, 1.1, -0.25).box(0.12, 0.12, 0.1, B, s * 0.24, 1.28, 0.04);
-  for (const s of both) r.push().move(s * 0.36, 0.7, 0).rx(arms).box(0.16, 0.42, 0.18, c, 0, -0.16).box(0.16, 0.14, 0.18, B, 0, -0.4).pop(); r.push().move(0, 0.2, 0.34).rx(1.1).box(0.44, 0.75, 0.1, '#5a3a26', 0, 0.3).pop();
+  const B = '#8a5a34'; for (const s of both) r.soft(0.18, 0.2, 0.3, INK, s * 0.15, 0.1, -0.04, 0.8); r.soft(0.62, 0.62, 0.5, c, 0, 0.49, 0, 0.8).up(0.64, 0.07, 0.52, INK, 0, 0.36).up(0.64, 0.07, 0.52, INK, 0, 0.6).up(0.1, 0.62, 0.52, INK, 0, 0.181);
+  r.soft(0.54, 0.46, 0.48, B, 0, 1.03, 0, 0.8).box(0.34, 0.2, 0.16, '#c99a66', 0, 0.95, -0.28).soft(0.12, 0.08, 0.06, INK, 0, 1.05, -0.36, 0.8).box(0.16, 0.14, 0.04, WHITE, 0, 0.82, -0.34); for (const s of both) r.box(0.07, 0.09, 0.04, INK, s * 0.15, 1.1, -0.25).ball(0.12, 0.12, 0.1, B, s * 0.24, 1.28, 0.04);
+  for (const s of both) r.push().move(s * 0.36, 0.7, 0).rx(arms).box(0.16, 0.42, 0.18, c, 0, -0.16).soft(0.16, 0.14, 0.18, B, 0, -0.4, 0, 0.8).pop(); r.push().move(0, 0.2, 0.34).rx(1.1).box(0.44, 0.75, 0.1, '#5a3a26', 0, 0.3).pop();
 }
 
 export const lumber: Visitor = {
@@ -90,12 +91,12 @@ export const lumber: Visitor = {
   finds: [[7.8, 3.32, -7.6, ['goldRifle', 'goldSniper', 'goldMachine']], [3.4, 0.04, 6.6, ['smock', 'boots']], [-7, 0.03, 0, ['hook', 'radar']], [2.6, 0, -3.2, ['paint', 'machine']]],
   answers: [{ at: [POLES[0][0], HIGH + 0.4, POLES[0][1]], r: 1.6, sound: 'bell' }, { at: [POLES[1][0], HIGH + 0.4, POLES[1][1]], r: 1.6, sound: 'bell' }, { at: [BX, 2.4, BZ], r: 1.7, sound: 'roar' }],
   draw(r, t, since) {
-    for (const i of [0, 1]) { const s = since(i), a = s < 3 ? Math.sin(s * 12) * 0.7 * (1 - s / 3) : 0; r.push().move(POLES[i][0], HIGH + 0.9, POLES[i][1]).rz(a).box(0.3, 0.16, 0.3, GOLD, 0, -0.14).box(0.46, 0.3, 0.46, GOLD, 0, -0.34).box(0.6, 0.1, 0.6, GOLD, 0, -0.52).box(0.12, 0.14, 0.12, INK, 0, -0.62).pop(); }
+    for (const i of [0, 1]) { const s = since(i), a = s < 3 ? Math.sin(s * 12) * 0.7 * (1 - s / 3) : 0; r.push().move(POLES[i][0], HIGH + 0.9, POLES[i][1]).rz(a).can(0.3, 0.16, 0.3, GOLD, 0, -0.14).can(0.46, 0.3, 0.46, GOLD, 0, -0.34).can(0.6, 0.1, 0.6, GOLD, 0, -0.52).can(0.12, 0.14, 0.12, INK, 0, -0.62).pop(); }
     // The log goes round, and she goes nowhere, very fast.
-    const a = t * 3.2; r.push().move(1, 1.15, 1.5).rx(a); r.box(3.7, 0.9, 0.6, BARK).box(3.7, 0.6, 0.9, BARK2).box(3.76, 0.6, 0.6, WOOD).box(3.8, 0.24, 0.24, RING); r.pop();
+    const a = t * 3.2; r.push().move(1, 1.15, 1.5).rx(a); axle(r, 0.95, 3.7, BARK); axle(r, 0.76, 3.76, WOOD); axle(r, 0.3, 3.8, RING); r.pill(3.4, 0.1, 0.1, BARK2, 0, 0.45, 0).pop();
     r.push().move(1.5, 1.6 + Math.abs(Math.sin(t * 9)) * 0.08, 1.5).ry(Math.PI); beaver(r, RED, 1.2 + Math.sin(t * 9) * 0.3); r.pop(); r.push().move(0.2, 1.6 + Math.abs(Math.cos(t * 9)) * 0.08, 1.5).ry(Math.PI + 0.2); beaver(r, NAVY, -1.2 + Math.sin(t * 7) * 0.5); r.pop();
     // Two on the saw, and the winner, who is also second and third.
-    const s = Math.sin(t * 3.4) * 0.3; r.push().move(4.9, 1.24, -1.7 + s).box(0.05, 0.34, 2.9, STEEL).box(0.12, 0.4, 0.12, PLANK, 0, 0.25, 1.4).box(0.12, 0.4, 0.12, PLANK, 0, 0.25, -1.4).pop(); r.push().move(4.9, 0, 0.15 + s * 0.4).rx(s * -0.5); beaver(r, TEAL, 1.4); r.pop(); r.push().move(4.9, 0, -3.55 + s * 0.4).ry(Math.PI).rx(s * 0.5); beaver(r, GOLD, 1.4); r.pop();
-    r.push().move(-4.8, 1.05, 8).ry(Math.PI + Math.sin(t * 0.7) * 0.4); beaver(r, RED, 2.7 + Math.sin(t * 5) * 0.2); r.box(0.4, 0.34, 0.24, GOLD, 0, 1.86, 0).box(0.6, 0.1, 0.1, GOLD, 0, 1.94, 0).box(0.14, 0.2, 0.14, GOLD, 0, 1.62, 0); r.pop();
+    const s = Math.sin(t * 3.4) * 0.3; r.push().move(4.9, 1.24, -1.7 + s).box(0.05, 0.34, 2.9, STEEL).can(0.12, 0.4, 0.12, PLANK, 0, 0.25, 1.4).can(0.12, 0.4, 0.12, PLANK, 0, 0.25, -1.4).pop(); r.push().move(4.9, 0, 0.15 + s * 0.4).rx(s * -0.5); beaver(r, TEAL, 1.4); r.pop(); r.push().move(4.9, 0, -3.55 + s * 0.4).ry(Math.PI).rx(s * 0.5); beaver(r, GOLD, 1.4); r.pop();
+    r.push().move(-4.8, 1.05, 8).ry(Math.PI + Math.sin(t * 0.7) * 0.4); beaver(r, RED, 2.7 + Math.sin(t * 5) * 0.2); r.soft(0.4, 0.34, 0.24, GOLD, 0, 1.86, 0, 0.8).pill(0.6, 0.1, 0.1, GOLD, 0, 1.94, 0).can(0.14, 0.2, 0.14, GOLD, 0, 1.62, 0); r.pop();
   },
 };

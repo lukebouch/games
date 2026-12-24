@@ -1,5 +1,5 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
-import { BEDROCK, CAP, TURF, groundAt, type Mechanism, type Box, type Water, type World } from './world.ts';
+import { BEDROCK, CAP, TURF, groundAt, indexWorld, type Mechanism, type Box, type Water, type World } from './world.ts';
 import { EARTH, markFinish } from './finish.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
@@ -2472,8 +2472,19 @@ class Baker {
   }
 }
 
-/** Yields how far along it is, 0 to 1, as often as it can. With `texturedGround`, flat ground tops are merged into `ground` and coloured from a 1 m texture. */
-export function* bake(w: World, texturedGround = false): Generator<number, Scene> {
+/** Only what moves and the country beyond, for a look that draws and lights all the rest by itself (style.ts). They come out just as they otherwise would. */
+function* bareBake(w: World): Generator<number, Scene> {
+  const bk = new Baker(indexWorld({ ...w, boxes: w.boxes.filter(b => b.axle) }), true), n = bk.w.boxes.length;
+  yield 0.2;
+  for (let i = 0; i < n; i += 128) { bk.bakeBoxRange(i, Math.min(n, i + 128)); yield 0.2 + (i + 128) / n * 0.3; }
+  const vista = vistaOf(w, Math.max(bk.W, bk.D) * 0.5 + 32);
+  let far = vista.next();
+  while (!far.done) { yield 0.5 + far.value * 0.5; far = vista.next(); }
+  return { ...bk.out.done(), wheels: Array.from(bk.wheels, ([pivot, mesh]) => ({ ...mesh.done(), motion: pivot })), vista: far.value };
+}
+/** `bare` leaves out all that stands still and its light. Yields how far along it is, 0 to 1, as often as it can. With `texturedGround`, flat ground tops are merged into `ground` and coloured from a 1 m texture. */
+export function* bake(w: World, texturedGround = false, bare = false): Generator<number, Scene> {
+  if (bare) return yield* bareBake(w);
   const bk = new Baker(w, texturedGround);
   const { W, D, hw, hd } = bk;
   yield 0.01;

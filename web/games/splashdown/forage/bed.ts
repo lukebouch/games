@@ -1,5 +1,5 @@
 // Draws everything that grows near the eye in one call, and its shadows in another. It is planted again only when something comes near, goes out of sight or is picked, and the wind moves it in between.
-import { InstancedBufferAttribute, DynamicDrawUsage, MeshLambertMaterial } from 'three';
+import { InstancedBufferAttribute, type InstancedMesh, DynamicDrawUsage, MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { contact, lit, seen } from '../../paintball/shading.ts';
 import { GREEN, PICKED, RIPE, plant, type State } from './models.ts';
@@ -26,8 +26,9 @@ type Field = { adopt(b: Boxes): void; light(x: number, y: number, z: number, out
 
 export class Bed {
   private readonly boxes: Boxes; private readonly shades: Boxes;
-  private readonly foot = new Float32Array(MOST); private readonly gives = new Float32Array(MOST);
-  private readonly attributes: InstancedBufferAttribute[];
+  /** The foot of what each box is of and how far that bends. Smooth shapes come in several meshes, by how finely each is drawn, and each has its own. */
+  private readonly own: { mesh: InstancedMesh; n: number; foot: InstancedBufferAttribute; gives: InstancedBufferAttribute }[];
+  private readonly eye = { x: 0, y: 0, z: 0 };
   private readonly field: Field;
   private all: Shown[] = []; private base = 0; private give = 0; private due = 0; private stale = true;
   constructor(field: Field) {
@@ -50,11 +51,16 @@ export class Bed {
     mat.customProgramCacheKey = () => 'forage'; mat.userData.ultra = { kind: 'undergrowth', far: { value: 1e5 } };
     this.boxes = new Boxes(MOST, mat); this.shades = new Boxes(SHADES, contact());
     this.boxes.mesh.receiveShadow = true;
-    this.attributes = [this.foot, this.gives].map(a => new InstancedBufferAttribute(a, 1).setUsage(DynamicDrawUsage));
-    this.boxes.mesh.geometry.setAttribute('foot', this.attributes[0]); this.boxes.mesh.geometry.setAttribute('gives', this.attributes[1]);
-    // Each box is told which plant it is of, and how far that bends.
+    const each = () => new InstancedBufferAttribute(new Float32Array(MOST), 1).setUsage(DynamicDrawUsage);
+    this.own = [this.boxes.mesh, ...this.boxes.mesh.children as InstancedMesh[]].map(mesh => ({ mesh, n: 0, foot: each(), gives: each() }));
+    for (const { mesh, foot, gives } of this.own) mesh.geometry.setAttribute('foot', foot).setAttribute('gives', gives);
+    // Each box is told which plant it is of, and how far that bends. Whichever mesh it went to has a 1 again at the end of its matrix.
     const { rig } = this.boxes, put = rig.put;
-    rig.put = (m, w, h, d, c) => { const n = this.boxes.count; if (n < MOST) { this.foot[n] = this.base; this.gives[n] = this.give; } put(m, w, h, d, c); };
+    rig.put = (m, w, h, d, c, kind, round, taper) => {
+      for (const o of this.own) if (o.n < MOST) o.mesh.instanceMatrix.array[o.n * 16 + 15] = 0;
+      put(m, w, h, d, c, kind, round, taper);
+      for (const o of this.own) if (o.n < MOST && o.mesh.instanceMatrix.array[o.n * 16 + 15]) { o.foot.array[o.n] = this.base; o.gives.array[o.n++] = this.give; break; }
+    };
     field.adopt(this.boxes); field.adopt(this.shades);
     for (const b of [this.boxes, this.shades]) { b.begin(); b.end(); b.mesh.visible = false; }
   }
@@ -69,14 +75,16 @@ export class Bed {
       const d = Math.hypot(s.g.x - eye.x, s.g.y - eye.y, s.g.z - eye.z) * zoom, as = d < CLOSE + (s.as === 2 ? SLACK : 0) ? 2 : d < SEEN + (s.as ? SLACK : 0) ? 1 : 0;
       if (as !== s.as) { s.as = as; this.stale = true; }
     }
-    if (this.stale) this.plant(eye, when, white);
+    // Smooth shapes are drawn as finely as they were near when they were planted.
+    if (this.boxes.smooth && Math.hypot(this.eye.x - eye.x, this.eye.y - eye.y, this.eye.z - eye.z) > 4) this.stale = true;
+    if (this.stale) { Object.assign(this.eye, { x: eye.x, y: eye.y, z: eye.z }); this.plant(eye, when, white); }
     this.stale = false;
   }
   private plant(eye: { x: number; y: number; z: number }, when: number, white: boolean) {
     const { boxes, shades } = this, own = [0, 0, 0, 1] as [number, number, number, number];
     let day: Float32Array = new Float32Array(own);
     const shine = (on: boolean) => { boxes.light = on ? SHINES : day; };
-    boxes.begin(); shades.begin();
+    boxes.begin(); shades.begin(); for (const o of this.own) o.n = 0;
     // The nearest first, in case there is no room for them all.
     for (const s of this.all.filter(s => s.as).sort((a, b) => Math.hypot(a.g.x - eye.x, a.g.z - eye.z) - Math.hypot(b.g.x - eye.x, b.g.z - eye.z))) {
       const { g, id } = s;
@@ -88,7 +96,7 @@ export class Bed {
     }
     boxes.end(); shades.end();
     boxes.mesh.visible = boxes.count > 0; shades.mesh.visible = shades.count > 0;
-    for (const a of this.attributes) { a.clearUpdateRanges(); a.addUpdateRange(0, boxes.count); a.needsUpdate = true; }
+    for (const { n, foot, gives } of this.own) for (const a of [foot, gives]) { a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n); a.needsUpdate = true; } }
   }
   /** How many boxes there are now, for tests. */
   get count() { return this.boxes.count; }

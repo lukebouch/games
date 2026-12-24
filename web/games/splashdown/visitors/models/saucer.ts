@@ -46,8 +46,8 @@ function tow(k: Kit) {
 }
 /** Three-eyed, in a sun hat. */
 function alien(r: Rig, c: string, hat: string | null, look: number, wave: number) {
-  for (const s of both) r.up(0.12, 0.34, 0.14, SKIN, s * 0.12, 0); r.up(0.46, 0.5, 0.32, c, 0, 0.3).up(0.18, 0.12, 0.18, SKIN, 0, 0.8); r.push().move(0, 0.92, 0).ry(look); r.up(0.7, 0.5, 0.56, SKIN).up(0.5, 0.14, 0.44, SKIN, 0, 0.5); for (const x of [-0.21, 0, 0.21]) r.box(0.16, 0.2, 0.05, WHITE, x, 0.3 + (x ? 0 : 0.08), -0.28).box(0.08, 0.1, 0.06, INK, x, 0.29 + (x ? 0 : 0.08), -0.29); r.box(0.2, 0.05, 0.04, INK, 0, 0.1, -0.28);
-  if (hat) r.up(1, 0.06, 0.9, hat, 0, 0.62).up(0.5, 0.24, 0.46, hat, 0, 0.66); else for (const s of both) r.box(0.05, 0.4, 0.05, SKIN, s * 0.2, 0.8).box(0.14, 0.14, 0.14, GOLD, s * 0.2, 1.02); r.pop(); for (const s of both) r.push().move(s * 0.28, 0.74, 0).rx(s > 0 ? wave : 0.7).box(0.1, 0.46, 0.1, SKIN, 0, -0.2).pop();
+  for (const s of both) r.up(0.12, 0.34, 0.14, SKIN, s * 0.12, 0); r.soft(0.46, 0.5, 0.32, c, 0, 0.55, 0, 0.8).can(0.18, 0.12, 0.18, SKIN, 0, 0.86); r.push().move(0, 0.92, 0).ry(look); r.soft(0.7, 0.5, 0.56, SKIN, 0, 0.25, 0, 0.8).up(0.5, 0.14, 0.44, SKIN, 0, 0.5); for (const x of [-0.21, 0, 0.21]) r.box(0.16, 0.2, 0.05, WHITE, x, 0.3 + (x ? 0 : 0.08), -0.28).soft(0.08, 0.1, 0.06, INK, x, 0.29 + (x ? 0 : 0.08), -0.29, 0.8); r.box(0.2, 0.05, 0.04, INK, 0, 0.1, -0.28);
+  if (hat) r.up(1, 0.06, 0.9, hat, 0, 0.62).soft(0.5, 0.24, 0.46, hat, 0, 0.78, 0, 0.8); else for (const s of both) r.pill(0.05, 0.4, 0.05, SKIN, s * 0.2, 0.8).ball(0.14, 0.14, 0.14, GOLD, s * 0.2, 1.02); r.pop(); for (const s of both) r.push().move(s * 0.28, 0.74, 0).rx(s > 0 ? wave : 0.7).can(0.1, 0.46, 0.1, SKIN, 0, -0.2).pop();
 }
 
 export const saucer: Visitor = {
@@ -69,10 +69,10 @@ export const saucer: Visitor = {
   draw(r, t, since) {
     // What light it has left goes round and round under it, and all of it comes on when it is hit.
     const s = since(0), on = s < 1.8;
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + t * 0.9; if (on || i % 4 === 0) r.box(0.4, 0.12, 0.4, on ? [GLOW, PINK, GOLD, SKY][i % 4] : GLOW, X + Math.cos(a) * 2.4, 1.7, Z + Math.sin(a) * 2.4); }
-    if (on) for (let i = 0; i < 24; i += 2) { const a = (i + 1) * Math.PI / 12; r.box(0.4, 0.3, 0.4, Math.floor(s * 10 + i / 2) % 2 ? PINK : GLOW, X + Math.cos(a) * 6.95, 2.42, Z + Math.sin(a) * 6.95); }
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + t * 0.9; if (on || i % 4 === 0) r.can(0.4, 0.12, 0.4, on ? [GLOW, PINK, GOLD, SKY][i % 4] : GLOW, X + Math.cos(a) * 2.4, 1.7, Z + Math.sin(a) * 2.4); }
+    if (on) for (let i = 0; i < 24; i += 2) { const a = (i + 1) * Math.PI / 12; r.can(0.4, 0.3, 0.4, Math.floor(s * 10 + i / 2) % 2 ? PINK : GLOW, X + Math.cos(a) * 6.95, 2.42, Z + Math.sin(a) * 6.95); }
     // The lamp on the truck.
-    r.push().move(8.3, 2.78, -0.2).ry(t * 5).box(0.34, 0.22, 0.3, '#ff9a3c').box(0.5, 0.12, 0.1, '#ffd9a0').pop();
+    r.push().move(8.3, 2.78, -0.2).ry(t * 5).soft(0.34, 0.22, 0.3, '#ff9a3c', 0, 0, 0, 0.8).box(0.5, 0.12, 0.1, '#ffd9a0').pop();
     // The family. The small one waves at everybody.
     r.push().move(5.4, 0.46, 6.65).ry(0.1); alien(r, SKY, '#e3c46a', Math.sin(t * 0.5) * 0.6, 0.7); r.pop(); r.push().move(6.6, 0.46, 6.65).ry(-0.2); alien(r, PINK, null, Math.sin(t * 0.7 + 1) * 0.5, 0.9 + Math.sin(t * 2) * 0.2); r.pop();
     r.push().move(3.4, Math.abs(Math.sin(t * 3)) * 0.12, 8.4).ry(Math.PI).scale(0.75); alien(r, GOLD, null, Math.sin(t * 0.9) * 0.3, 2.7 + Math.sin(t * 7) * 0.35); r.pop();

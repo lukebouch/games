@@ -1,15 +1,24 @@
 // The canopies, each with a pattern of its own and some with a tail of their own. Most of every one is in the colour of whoever is under it, darker or paler in places, as that is what says whose side is coming down.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { C } from '../../paintball/look.ts';
-import { tint } from '../../paintball/models.ts';
+import { tint as shade } from '../../paintball/models.ts';
+import { shapes } from '../../../kit/three/shapes-on.ts';
 import { PLAIN, type Cloth } from '../chute.ts';
 
 const { ink, cream, yellow } = C;
 const ORANGE = '#ff9d42', PINK = '#f7a8a8', WHITE = '#fffaf0', LEAF = '#4fae52';
 const Q = Math.PI / 4;
 
+/** A shade of someone's colour. Printed flat there are none to be had, so there it is their colour itself, or cream or ink where it would be far from it. */
+const tint = (c: string, k: number) => (!shapes.on ? shade(c, k) : k > 1.34 ? cream : k < 0.52 ? ink : c);
+/** The same on a rib, which is round: what goes right across it lies all the way round, and the rest comes just out of the top and the bottom, at however far out it is. */
+function onRib(r: Rig, w: number, d: number, c: string, x: number, z: number, turn: number) {
+  const front = z < -0.17, y = front ? 0.03 : 0.01, tall = front ? 0.55 : 0.5;
+  if (w > 0.6 && !turn && !x) { r.push().move(0, y, z).rx(Math.PI / 2).can(w * 1.13, d, tall + 0.01, c, 0, 0, 0, 1, 0.1).pop(); return r; }
+  const out = Math.min(0.44, Math.abs(x) + (turn ? Math.max(w, d) * 0.3 : w * 0.38)); return r.push().move(x, y, z).ry(turn).soft(w, tall * Math.sqrt(1 - (out / 0.47) ** 2) + 0.04, d, c, 0, 0, 0, 0.25).pop();
+}
 /** Sewn right through the front or the middle of a strip, `z` from the strip's middle: the front is from -1.2 to -0.2 and the middle from there to 0.65. */
-const on = (r: Rig, w: number, d: number, c: string, x: number, z: number, turn = 0) => (turn ? r.push().move(x, z < -0.17 ? 0.05 : 0.02, z).ry(turn).box(w, z < -0.17 ? 0.5 : 0.38, d, c).pop() : r.box(w, z < -0.17 ? 0.5 : 0.38, d, c, x, z < -0.17 ? 0.05 : 0.02, z));
+const on = (r: Rig, w: number, d: number, c: string, x: number, z: number, turn = 0) => (r.smooth ? onRib(r, w, d, c, x, z, turn) : turn ? r.push().move(x, z < -0.17 ? 0.05 : 0.02, z).ry(turn).box(w, z < -0.17 ? 0.5 : 0.38, d, c).pop() : r.box(w, z < -0.17 ? 0.5 : 0.38, d, c, x, z < -0.17 ? 0.05 : 0.02, z));
 const star = (r: Rig, k: number, c: string, x: number, z: number) => { on(r, k, k * 0.36, c, x, z); on(r, k * 0.36, k, c, x, z); on(r, k * 0.55, k * 0.55, c, x, z, Q); };
 /** A ribbon waving from the back edge. */
 function ribbon(r: Rig, n: number, step: number, now: number, at: number, colour: (k: number) => string, wide = 0.08) {
@@ -34,7 +43,7 @@ export const CLOTHS = [
     // A few birds, late home.
     if (i === 2 || i === 5) for (const s of [-1, 1]) on(r, 0.2, 0.06, ink, s * 0.08, -0.85 + i * 0.04, s * 0.5);
   } },
-  { name: 'Picnic', patch: (i, j, c) => (i & 1 && j === 1 ? cream : i & 1 || j === 1 ? tint(c, 1.42) : c), sewn(r, i, w, c) { on(r, w, 0.06, i & 1 ? cream : tint(c, 1.42), 0, -0.72); on(r, 0.06, 0.95, i & 1 ? cream : tint(c, 1.42), 0, -0.68); }, hem(r, i, w) { for (const s of [-1, 1]) r.box(w * 0.4, 0.06, 0.12, i & 1 ? cream : WHITE, s * w * 0.25, 0, 0.05); } },
+  { name: 'Picnic', patch: (i, j, c) => (i & 1 && j === 1 ? cream : i & 1 || j === 1 ? tint(c, 1.33) : c), sewn(r, i, w, c) { on(r, w, 0.06, i & 1 ? cream : tint(c, 1.42), 0, -0.72); on(r, 0.06, 0.95, i & 1 ? cream : tint(c, 1.42), 0, -0.68); }, hem(r, i, w) { for (const s of [-1, 1]) r.box(w * 0.4, 0.06, 0.12, i & 1 ? cream : WHITE, s * w * 0.25, 0, 0.05); } },
   { name: 'Treasure map', patch: (i, j, c) => (j === 1 && (i === 5 || i === 0) || j === 2 && i > 3 && i < 7 ? tint(c, 1.3) : j === 0 && (i === 3 || i === 7) ? tint(c, 0.8) : c), sewn(r, i, w, c) {
     if (i < 8) for (const [k, h] of HILLS.entries()) { const run = h[i + 1] - h[i]; on(r, Math.hypot(w, run) * 0.98, 0.065, k & 1 ? cream : tint(c, 0.48), w / 2 * 0.98, (h[i] + h[i + 1]) / 2, -Math.atan2(run, w)); }
     // The way to it, in dashes.

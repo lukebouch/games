@@ -1,6 +1,7 @@
 // Smoke and steam: puffs that are thrown out with the train's own speed, lose it to the air, and go off with the wind.
 import { lerp } from '../../../kit/math.ts';
 import type { Boxes, Light } from '../../../kit/three/boxes.ts';
+import { shapes } from '../../../kit/three/shapes-on.ts';
 import { DOWNWIND } from '../skies/today.ts';
 
 const MOST = 220, N = 12, FILL = 0.3, SPARK: Light = [0.95, 0.6, 0.2, 0];
@@ -25,13 +26,14 @@ export class Smoke {
     }
   }
   private readonly light = new Float32Array([0, 0, 0, 1]);
-  /** `dark` is how dark the day is, 0 to 1. Some of the sun goes right through it, so it has no black side. */
+  /** `dark` is how dark the day is, 0 to 1. Each is a round puff with a smaller one leaning on it, which don't fade but shrink, and shrink away from the eye too so as never to fill the picture. */
   draw(b: Boxes, dark: number) {
-    const a = this.all, r = b.rig, fill = FILL * (1 - dark); this.light[0] = fill; this.light[1] = fill * 0.98; this.light[2] = fill * 0.95;
+    const a = this.all, r = b.rig, { eye } = shapes, fill = FILL * (1 - dark); this.light[0] = fill; this.light[1] = fill * 0.98; this.light[2] = fill * 0.95;
     for (let i = 0; i < MOST; i++) {
       const o = i * N; if (!a[o + 7]) continue;
-      const u = a[o + 6] / a[o + 7], s = lerp(a[o + 8], a[o + 9], Math.sqrt(u)) * Math.min(1, (1 - u) * 2.6, 0.45 + u * 9); b.light = this.glows[i] ? SPARK : this.light;
-      r.reset().move(a[o], a[o + 1], a[o + 2]).ry(i * 1.3 + u * 0.8).rz(i * 0.7).box(s, s * 0.66, s * 0.72, this.c[i]); if (!this.glows[i]) r.box(s * 0.7, s * 0.92, s * 0.62, this.c[i], s * 0.06, s * 0.05, 0).box(s * 0.6, s * 0.56, s * 0.96, this.c[i], -s * 0.05, -s * 0.03, s * 0.04);
+      const u = a[o + 6] / a[o + 7], off = Math.hypot(a[o] - eye.x, a[o + 1] - eye.y, a[o + 2] - eye.z), s = lerp(a[o + 8], a[o + 9], Math.sqrt(u)) * Math.min(1, (1 - u) * 2.6, 0.45 + u * 9, off / 3) * 1.25; b.light = this.glows[i] ? SPARK : this.light;
+      if (s < 0.02) continue;
+      r.reset().move(a[o], a[o + 1], a[o + 2]).ry(i * 1.3 + u * 0.8).rz(i * 0.7).ball(s, s * 0.9, s, this.c[i]); if (!this.glows[i] && i & 1) r.ball(s * 0.7, s * 0.66, s * 0.7, this.c[i], s * 0.42, s * 0.12, 0);
     }
   }
 }

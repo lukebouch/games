@@ -100,13 +100,13 @@ export const tea: State = {
   draw(r, t, since) {
     // Tea, all the way down, and the ring it makes where it lands.
     const [x0, y0, z0] = TIP, x1 = X + 0.42, z1 = Z - 0.42, y1 = G + 1.08, hit = since(0), pour = hit < 1.2 ? 1.5 : 1;
-    for (let i = 0; i < 9; i++) { const u = (i + (t * 3.1) % 1) / 9, v = u * u; r.box(0.17 * pour, (y0 - y1) / 8 * (0.35 + 1.3 * u), 0.17 * pour, i % 3 ? TEA : '#d08a45', x0 + (x1 - x0) * u, y0 - (y0 - y1) * v, z0 + (z1 - z0) * u); }
-    for (let i = 0; i < 5; i++) { const u = (t * 1.6 + i * 0.2) % 1; r.box(0.08, 0.08, 0.08, '#d08a45', x1 + Math.cos(i * 2.4) * u * 0.4, y1 + u * (1 - u) * 1.3, z1 + Math.sin(i * 2.4) * u * 0.4); }
+    for (let i = 0; i < 9; i++) { const u = (i + (t * 3.1) % 1) / 9, v = u * u; r.can(0.17 * pour, (y0 - y1) / 8 * (0.35 + 1.3 * u), 0.17 * pour, i % 3 ? TEA : '#d08a45', x0 + (x1 - x0) * u, y0 - (y0 - y1) * v, z0 + (z1 - z0) * u); }
+    for (let i = 0; i < 5; i++) { const u = (t * 1.6 + i * 0.2) % 1; r.ball(0.08, 0.08, 0.08, '#d08a45', x1 + Math.cos(i * 2.4) * u * 0.4, y1 + u * (1 - u) * 1.3, z1 + Math.sin(i * 2.4) * u * 0.4); }
     // Whoever lives in the cup: a dormouse, who looks out when it is quiet and jumps when it is not.
     const s = since(1), a = 0.5 + t * 0.35, up = s < 2.6 ? Math.abs(Math.sin(s * 5)) * (1 - s / 2.6) * 0.7 : 0, peep = 0.5 + 0.5 * Math.sin(t * 0.8);
     r.push().move(X - Math.cos(a) * 0.55, G + 1.12 + 0.03 * Math.sin(t * 2), Z + Math.sin(a) * 0.55).ry(a).rz(0.08 * Math.sin(t * 1.7));
-    r.up(0.42, 0.07, 0.42, PINK).up(0.5, 0.25, 0.5, WHITE, 0, 0.07, 0).up(0.52, 0.05, 0.52, GOLD, 0, 0.3, 0).box(0.06, 0.2, 0.14, WHITE, 0.32, 0.2, 0);
-    r.move(0, 0.12 + 0.2 * Math.max(peep, up) + up, 0).up(0.26, 0.26, 0.26, '#c99a63', 0, 0, 0).box(0.14, 0.1, 0.08, CREAM, 0, 0.1, 0.15).box(0.05, 0.05, 0.05, PINK, 0, 0.14, 0.2); for (const e of both) r.box(0.12, 0.14, 0.05, '#c99a63', e * 0.12, 0.31, 0).box(0.05, up ? 0.08 : 0.02, 0.03, INK, e * 0.07, 0.18, 0.14);
+    r.can(0.42, 0.07, 0.42, PINK, 0, 0.035).can(0.44, 0.25, 0.44, WHITE, 0, 0.2, 0, 1.2).can(0.54, 0.05, 0.54, GOLD, 0, 0.33).soft(0.08, 0.2, 0.14, WHITE, 0.3, 0.2, 0, 1);
+    r.move(0, 0.12 + 0.2 * Math.max(peep, up) + up, 0).ball(0.26, 0.26, 0.26, '#c99a63', 0, 0.13).soft(0.14, 0.1, 0.08, CREAM, 0, 0.1, 0.15, 0.8).ball(0.05, 0.05, 0.05, PINK, 0, 0.14, 0.2); for (const e of both) r.box(0.12, 0.14, 0.05, '#c99a63', e * 0.12, 0.31, 0).box(0.05, up ? 0.08 : 0.02, 0.03, INK, e * 0.07, 0.18, 0.14);
     r.pop();
     // Zs, from both of those who are asleep.
     for (const dx of [-2, 2]) for (let i = 0; i < 3; i++) { const u = (t * 0.28 + i / 3 + dx) % 1, q = 0.07 + 0.12 * u; if (u < 0) continue; r.push().move(TABLE.x + dx + 0.25 + 0.25 * Math.sin(u * 5), G + 1.7 + u * 1.3, TABLE.z + 0.4).scale(q * Math.min(1, (1 - u) * 5)); for (const y of [-0.9, 0.9]) r.box(1.8, 0.34, 0.3, WHITE, 0, y, 0); r.push().rz(-0.75).box(0.34, 1.9, 0.3, WHITE).pop(); r.pop(); }

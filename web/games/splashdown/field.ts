@@ -3,10 +3,12 @@ import type { Context } from '../../kit/game.ts';
 import type { Extra } from '../paintball/arena.ts';
 import type { Level } from '../paintball/level.ts';
 import type { World } from '../paintball/world.ts';
+import { CHART } from './chart.ts';
 import { ARMS } from './arms/arsenal.ts';
 import { withDress } from './dress/world.ts';
 import { step } from './drop.ts';
 import { picture } from './pictures.ts';
+import { POSTER } from './poster/style.ts';
 import type { View } from './protocol.ts';
 import { ride } from './ride.ts';
 import { NAME, type Settings } from './rules.ts';
@@ -22,6 +24,6 @@ import { landOf } from './wildlife/land.ts';
 /** Works out ahead of a match what can be told from the island before it is known which day it is. What a day adds to it is then only patched in. */
 export const survey = (w: World) => { landOf(w); };
 export const extra = (ctx: Context<Settings, Input>, level: () => Promise<Level>): Extra => ({
-  name: NAME, scale: MAJOR, coaster: 'Comet', picture, arms: ARMS, water: WATER, level, step, today: v => { const { sky: [n], dress: how = 0 } = v as View; return { key: how * DAYS.length + n, dress: w => painted(dress(withDress(w, how), DAYS[n]), w) }; }, open: ride,
+  name: NAME, scale: MAJOR, coaster: 'Comet', picture, arms: ARMS, water: WATER, look: POSTER, chart: CHART, level, step, today: v => { const { sky: [n], dress: how = 0 } = v as View; return { key: how * DAYS.length + n, dress: w => painted(dress(withDress(w, how), DAYS[n]), w) }; }, open: ride,
   ...(ctx.spectating ? {} : { options: favourites(ctx.send) }),
 });

@@ -2,9 +2,9 @@
 import type { Fog, Mesh } from 'three';
 import { bake } from '../paintball/bake.ts';
 import { buildLevel, type Level } from '../paintball/level.ts';
-import { byDay } from '../paintball/night.ts';
 import { Field } from '../paintball/scene.ts';
 import { groundAt, type World } from '../paintball/world.ts';
+import { POSTER } from './poster/style.ts';
 import { DAYS } from './skies/days.ts';
 import { dress } from './skies/dress.ts';
 import { showSkies } from './skies/show.ts';
@@ -25,11 +25,11 @@ function field(day?: number) {
   if (!ready) {
     const canvas = document.body.appendChild(document.createElement('canvas'));
     canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-    ready = new Field(canvas); ready.lighting = 'Auto';
+    ready = new Field(canvas, true, POSTER); ready.lighting = 'Auto';
   }
   if (on === day) return ready;
   on = day; plain ??= buildLevel(cleared(level as unknown as Level));
-  const t = performance.now(), w = dressed = day === undefined ? byDay(plain) : dress(plain, DAYS[day]), begun = performance.now(), it = bake(w, true);
+  const t = performance.now(), w = dressed = day === undefined ? dress(plain, DAYS[3]) : dress(plain, DAYS[day]), begun = performance.now(), it = bake(w, true, true);
   let r = it.next();
   while (!r.done) r = it.next();
   Object.assign(spent, { dress: begun - t, bake: performance.now() - begun });

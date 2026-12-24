@@ -1,9 +1,10 @@
 // Paint on the field: every splash's rectangles in one mesh, with what newer paint hides taken away. Or water, for a game played with that: the same splashes as dark wet patches that dry.
-import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, CustomBlending, DstColorFactor, Mesh, MeshLambertMaterial, ShaderMaterial, ZeroFactor, type Material } from 'three';
 import { PAINT_KEPT } from './rules.ts';
 import { plane, PX, seedOf, SHAPE, type Tile } from './splat.ts';
 import { centreOf, Cover, type Entry, type Part } from './cover.ts';
 import { lit } from './shading.ts';
+import { style } from './style.ts';
 
 /** Rectangles of paint. A splash is about 6, more where it wraps trim. Paint wholly hidden under newer paint is taken away and partly hidden paint cut down to what shows,
  * so this holds the paint that can be seen. Only when it is full does the oldest go to make room. */
@@ -39,6 +40,33 @@ const WET_LIGHT = /* glsl */ `{
   outgoingLight = here * (vec3(0.02, 0.10, 0.20) * dark * (1.0 - bright) + shine * bright) / max(diffuseColor.a, 0.001);
 }
 #include <opaque_fragment>`;
+/** The same for a look of its own: the ground beneath a flat shade darker, cut out with a smooth edge that draws in as it dries. */
+const flatWet = (paint: Pick<Paintwork, 'elapsed'>) => new ShaderMaterial({
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: CustomBlending, blendSrc: DstColorFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: DstColorFactor,
+  uniforms: { elapsed: paint.elapsed },
+  vertexShader: `attribute vec3 local;
+attribute vec4 shape;
+uniform float elapsed;
+varying vec2 vAt;
+varying float vFar;
+flat varying float vFleck;
+flat varying vec4 vShape;
+void main() {
+  vAt = local.xy; vFleck = local.z; vShape = vec4(shape.x, elapsed - shape.y, shape.zw);
+  vec4 at = viewMatrix * vec4(position, 1.); vFar = -at.z; gl_Position = projectionMatrix * at;
+}`,
+  fragmentShader: `varying vec2 vAt;
+varying float vFar;
+flat varying float vFleck;
+flat varying vec4 vShape;
+${SHAPE}
+void main() {
+  float age = vShape.y, edge = vFleck > 0. ? fleckAt(vAt, vFleck, age).x : shapeAt(vAt, uint(vShape.x + .5), age, vShape.zw).x;
+  // A little wider than the rest of the game has it, which goes by whole squares, so that nothing of an older one shows round it.
+  if (edge >= ${(PX * 0.4).toFixed(4)} - .34 * smoothstep(${(WET_FOR * 0.45).toFixed(1)}, ${WET_FOR.toFixed(1)}, age)) discard;
+  gl_FragColor = vec4(mix(age < ${(WET_FOR * 0.6).toFixed(1)} ? vec3(.68, .75, .82) : vec3(.82, .87, .91), vec3(1.), floor(smoothstep(60., 200., vFar) * 3. + .5) / 3.), 1.);
+}`,
+});
 /** How to draw a splash's rectangles again when they are cut down or moved to another depth. */
 type Splat = { face: ReturnType<typeof plane>; centre: number[]; col: readonly number[]; light: number[]; shape: number[]; radius: number; settled: number; slots: Map<Part, number[]>; entry?: Entry<Splat> };
 export class Paintwork {
@@ -88,7 +116,8 @@ export class Paintwork {
     }
     this.geo.setDrawRange(0, 0);
   }
-  private material(under = false) {
+  private material(under = false): Material {
+    if (style.now && this.watery) return flatWet(this);
     const m = lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), before = m.onBeforeCompile;
     m.userData.ultra = { kind: 'paint', paint: this, under };
     m.onBeforeCompile = (s, gl) => {

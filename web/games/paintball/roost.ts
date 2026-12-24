@@ -25,6 +25,7 @@ const blue = { back: '#008fc0', head: '#12a7b7', bib: '#ffb52e', wing: '#1dc7ad'
 export function bird(r: Rig, kind: Bird, i: number, t: number, spread: number, beat: number, dip: number) {
   const parrot = kind === 'macaws', colour = parrot ? (i % 2 ? blue : scarlet) : kind === 'gulls' ? gull : i === 1 ? dove : pigeon;
   const { back, head, bib, wing, tip, bill } = colour, feet = parrot ? '#594349' : kind === 'gulls' ? '#f18a22' : '#f78080';
+  if (r.smooth) { rounded(r, kind, colour, feet, i, t, spread, beat, dip); return; }
   const still = 1 - spread, look = t * 1.24 + i * 2.2, peck = still * Math.max(0, Math.sin(look)) ** 18;
   for (const s of sides) r.box(0.06, 0.082, 0.12, feet, s * 0.066, 0.041 + 0.055 * spread, -0.025 + 0.17 * spread);
   r.move(0, 0.18 - 0.04 * dip + 0.007 * Math.sin(look * 3), 0);
@@ -45,6 +46,30 @@ export function bird(r: Rig, kind: Bird, i: number, t: number, spread: number, b
   for (const s of sides) r.box(0.028, blink ? 0.012 : 0.046, 0.043, '#23233a', s * 0.11, 0.014, -0.055);
   r.box(0.112, parrot ? 0.1 : 0.062, kind === 'gulls' ? 0.19 : 0.12, bill, 0, -0.017, -0.165);
   if (parrot) r.box(0.084, 0.059, 0.071, '#312336', 0, -0.076, -0.18);
+}
+
+/** The same bird for a rig that draws round shapes, moving as the square one does, and leaving the rig at its head just the same. */
+function rounded(r: Rig, kind: Bird, { back, head, bib, wing, tip, bill }: typeof gull, feet: string, i: number, t: number, spread: number, beat: number, dip: number) {
+  const parrot = kind === 'macaws', still = 1 - spread, look = t * 1.24 + i * 2.2, peck = still * Math.max(0, Math.sin(look)) ** 18;
+  for (const s of sides) r.pill(0.055, 0.1, 0.13, feet, s * 0.066, 0.045 + 0.055 * spread, -0.025 + 0.17 * spread);
+  r.move(0, 0.18 - 0.04 * dip + 0.007 * Math.sin(look * 3), 0);
+  r.ball(0.29, 0.27, 0.56, back, 0, 0, 0.02).ball(0.25, 0.24, 0.26, bib, 0, 0.02, -0.13);
+  r.push().move(0, -0.01, 0.17).rx(Math.PI / 2).can(0.12, 0.26, 0.05, parrot ? back : tip, 0, 0.12, 0, 1.6, 0.6).pop();
+  if (parrot) r.ball(0.12, 0.05, 0.42, tip, 0, -0.035, 0.46);
+  const length = 0.18 + (kind === 'gulls' ? 0.21 : 0.14) * spread, deep = 0.13 - spread * 0.075;
+  for (const s of sides) {
+    r.push().move(s * 0.133, 0.055, -0.128).ry(-s * still * Math.PI / 2).rz(s * spread * (0.22 + beat));
+    // Broad at the shoulder, and to a point at the tip, which is dark.
+    r.ball(length * 1.35, deep, 0.09 + 0.16 * spread, wing, s * length * 0.48);
+    r.move(s * length, 0, 0).rz(-s * spread * (0.35 + 0.3 * beat));
+    r.push().rz(-s * Math.PI / 2).can(0.115 - spread * 0.07, length * 1.15, 0.08 + 0.12 * spread, tip, 0, length * 0.42, spread * 0.02, 0.2, 0.8).pop().pop();
+  }
+  r.move(0, 0.193 - 0.093 * spread - 0.076 * peck, -0.18 - 0.073 * spread - 0.046 * peck);
+  r.ry(0.66 * still * Math.tanh(2 * Math.sin(look * 1.5))).rx(-0.62 * peck).ball(0.235, 0.23, 0.25, head);
+  if (parrot) r.ball(0.235, 0.14, 0.16, '#fff1c9', 0, -0.011, -0.04);
+  const blink = Math.sin(look * 0.87) > 0.998;
+  for (const s of sides) r.ball(0.035, blink ? 0.014 : 0.055, 0.048, '#23233a', s * 0.097, 0.02, -0.065);
+  r.push().move(0, -0.015, -0.1).rx(-Math.PI / 2 - (parrot ? 0.5 : 0.08)).can(0.09, kind === 'gulls' ? 0.2 : 0.13, parrot ? 0.11 : 0.075, parrot ? '#312336' : bill, 0, kind === 'gulls' ? 0.08 : 0.05, 0, 0.25, 0.8).pop();
 }
 
 export class Roost {

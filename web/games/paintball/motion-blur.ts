@@ -2,6 +2,7 @@ import { FramebufferTexture, LinearFilter, Mesh, MeshLambertMaterial, Orthograph
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { angle } from '../../kit/math.ts';
 import { lit } from './shading.ts';
+import { style } from './style.ts';
 
 const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quadGeo = new PlaneGeometry(2, 2);
@@ -79,7 +80,9 @@ void main() {
 
 /** The ball flies along local -Z. Fade and taper a translucent box behind it. */
 export function streakMaterial() {
-  const m = lit(new MeshLambertMaterial({ transparent: true, depthWrite: false, opacity: 0.46 }));
+  const m = lit(new MeshLambertMaterial({ transparent: true, depthWrite: false, opacity: style.now ? 0.6 : 0.46 }));
+  // Another look's are flat paper all along, in shapes of their own.
+  if (style.now) return m;
   const before = m.onBeforeCompile;
   m.userData.ultra = { kind: 'streak' };
   m.onBeforeCompile = (s, gl) => {

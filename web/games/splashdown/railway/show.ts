@@ -277,7 +277,7 @@ export const showRailway: Show = stage => {
     draw() {
       if (!plan || !v || clock < 0) return;
       if (!cars) {
-        cars = new Cars(field); live = new Boxes(2600, lit(new MeshLambertMaterial())); air = new Boxes(660, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.72, depthWrite: false })));
+        cars = new Cars(field); live = new Boxes(2600, lit(new MeshLambertMaterial())); air = new Boxes(660, lit(new MeshLambertMaterial()));
         damp = new Boxes(MARKS * 7, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.42, depthWrite: false }))); live.mesh.receiveShadow = true; damp.mesh.renderOrder = 1; air.mesh.renderOrder = 2; field.stage.add(live.mesh, damp.mesh, air.mesh);
       }
       const { livery, load } = today(plan.seed), l = LIVERY[livery], under = inTunnel(now.s + NOSE), fired = now.leaves !== Infinity, t = still() ? 0 : time, flicker = still() ? 0.6 : 0.6 + 0.25 * Math.sin(time * 9) + 0.15 * Math.sin(time * 23);
@@ -297,9 +297,9 @@ export const showRailway: Show = stage => {
       damp!.begin(); damp!.light = glow; for (const m of marks) {
         const f = frames[m.car], d = far(f.x, f.y + 1, f.z), age = time - m.at, s = m.s * clamp((DRY - age) / (DRY - DRIES), 0, 1); if (d > 70) continue;
         const r = upon(damp!.rig, f).move(m.x, m.y, m.z); if (Math.abs(m.ny) > 0.5) r.rx(Math.PI / 2); else if (Math.abs(m.nx) > 0.5) r.ry(Math.PI / 2);
-        r.rz(m.b * 1.7).box(s, s * 0.8, 0.03, WET); if (d > FULL) continue;
-        r.box(s * 0.55, s * 0.22, 0.03, WET, s * 0.06, s * 0.51, 0).box(s * 0.62, s * 0.2, 0.03, WET, -s * 0.05, -s * 0.5, 0).box(s * 0.16, s * 0.4, 0.03, WET, -s * 0.58, s * 0.05, 0).box(s * 0.22, s * 0.22, 0.03, WET, s * 0.78, s * 0.4, 0);
-        if (age < 3) { const g = 1 - age / 3; r.box(s * 0.34 * g, s * 0.09, 0.05, GLINT, -s * 0.12, s * 0.2, 0).box(s * 0.1, s * 0.09 * g, 0.05, GLINT, s * 0.2, s * 0.2, 0); }
+        r.rz(m.b * 1.7).ball(s * 1.15, s * 1.05, 0.05, WET); if (d > FULL) continue;
+        r.ball(s * 0.3, s * 0.3, 0.05, WET, s * 0.78, s * 0.4, 0).ball(s * 0.22, s * 0.22, 0.05, WET, -s * 0.66, -s * 0.44, 0);
+        if (age < 3) { const g = 1 - age / 3; r.pill(s * 0.36 * g, s * 0.1, 0.06, GLINT, -s * 0.12, s * 0.2, 0); }
       }
       damp!.end(); air!.end();
     },

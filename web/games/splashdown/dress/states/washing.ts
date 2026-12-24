@@ -122,7 +122,7 @@ export const washing: State = {
     const many = burst < 3 ? 26 : 9;
     for (let i = 0; i < many; i++) {
       const u = burst < 3 ? burst / 3 : (t * 0.13 + i * 0.111) % 1, a = i * 2.4, s = (0.1 + 0.05 * (i % 4)) * (u > 0.9 ? (1 - u) * 10 : Math.min(1, u * 8)), wide = burst < 3 ? 2.6 : 1.3;
-      r.push().move(tx + Math.cos(a + u * 3) * (0.3 + u * wide), ty + 1.1 + u * (3 + (i % 5) * 0.5), tz + Math.sin(a + u * 3) * (0.3 + u * wide)).ry(a + t).rx(0.6).box(s, s, s, i % 3 ? '#e6f6ff' : '#ffd9ec').pop();
+      r.push().move(tx + Math.cos(a + u * 3) * (0.3 + u * wide), ty + 1.1 + u * (3 + (i % 5) * 0.5), tz + Math.sin(a + u * 3) * (0.3 + u * wide)).ry(a + t).rx(0.6).ball(s, s, s, i % 3 ? '#e6f6ff' : '#ffd9ec').pop();
     }
     ghost(r, t, since(1));
   },
@@ -131,8 +131,8 @@ export const washing: State = {
 function ghost(r: Parameters<NonNullable<State['draw']>>[0], t: number, since: number) {
   const up = since < 2.4 ? Math.sin(since / 2.4 * Math.PI) : 0, spin = since < 2.4 ? since * 5 * up : 0;
   r.push().move(-91, 1.02 + 0.16 * Math.sin(t * 1.3) + up * 2.2, 224.6).ry(-2.3 + 0.25 * Math.sin(t * 0.7) + spin);
-  for (let i = 0; i < 5; i++) { const w = 0.11 * Math.sin(t * 2.6 + i * 1.4) * (1 + up); r.box(0.3, 1.5 - (i % 2) * 0.12, 0.62 + 0.06 * (i % 2), i % 2 ? '#fbf7f0' : '#ece7de', (i - 2) * 0.24, 0.95, w * 0.5); r.box(0.26, 0.24, 0.5, i % 2 ? '#fbf7f0' : '#ece7de', (i - 2) * 0.25, 0.14 + 0.05 * Math.sin(t * 3 + i), w); }
-  r.box(1, 0.36, 0.6, '#fbf7f0', 0, 1.78, 0).box(0.66, 0.2, 0.48, '#fbf7f0', 0, 2.02, 0);
-  for (const s of both) { r.box(0.17, up ? 0.3 : 0.24, 0.05, INK, s * 0.2, 1.68, 0.33); r.push().move(s * 0.66, 1.25, 0.05).rz(s * (0.5 + 0.9 * up + 0.12 * Math.sin(t * 2))).box(0.34, 0.62, 0.3, '#f3eee5', 0, -0.16, 0).pop(); }
+  for (let i = 0; i < 5; i++) { const w = 0.11 * Math.sin(t * 2.6 + i * 1.4) * (1 + up); r.box(0.3, 1.5 - (i % 2) * 0.12, 0.62 + 0.06 * (i % 2), i % 2 ? '#fbf7f0' : '#ece7de', (i - 2) * 0.24, 0.95, w * 0.5); r.soft(0.26, 0.24, 0.5, i % 2 ? '#fbf7f0' : '#ece7de', (i - 2) * 0.25, 0.14 + 0.05 * Math.sin(t * 3 + i), w, 0.8); }
+  r.box(1, 0.36, 0.6, '#fbf7f0', 0, 1.78, 0).ball(0.8, 0.4, 0.56, '#fbf7f0', 0, 1.95, 0);
+  for (const s of both) { r.box(0.17, up ? 0.3 : 0.24, 0.05, INK, s * 0.2, 1.68, 0.33); r.push().move(s * 0.66, 1.25, 0.05).rz(s * (0.5 + 0.9 * up + 0.12 * Math.sin(t * 2))).soft(0.34, 0.62, 0.3, '#f3eee5', 0, -0.16, 0, 0.8).pop(); }
   r.pop();
 }

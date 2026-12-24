@@ -2,6 +2,7 @@
 // Click to splat, drag to look round, scroll to go nearer and use the arrows or WASD to go along the rows.
 import { AmbientLight, Color, DirectionalLight, HemisphereLight, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Vector2, WebGLRenderer } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
+import { shapes } from '../../../kit/three/shapes-on.ts';
 import { spatialAudio } from '../../../kit/three/sound.ts';
 import { effect } from '../../../shared/client/audio.ts';
 import { TICK } from '../../../shared/protocol.ts';
@@ -14,6 +15,8 @@ import type { Kind as Find } from '../gear.ts';
 import { find } from '../models.ts';
 import type { Host, Stage } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { lit } from '../../paintball/shading.ts';
+import { booth, face, figures } from '../poster/booth.ts';
 import { showToys } from './show.ts';
 import { KINDS } from './table.ts';
 import { newToy, type Kind, type Toy } from './toy.ts';
@@ -31,23 +34,21 @@ for (const k of KINDS.flatMap(k => Array<Kind>(MANY[k.name] ?? 1).fill(k))) { co
 for (const q of spots) { q.z += Math.round(back / 2); const on = q.k.where[0].on; if (on) pieces.push({ piece: on, x: q.x, z: q.z }); }
 // Every map has a hill, and this one's is out of the way.
 pieces.push({ piece: 'hill-zone', x: 0, z: Math.round(back / 2) + 14 });
-const world = buildLevel({ name: '', w: WIDE + 24, d: Math.ceil(back / 2) * 2 + 40, ground: ['#8fcb57', '#74b54c'], pieces });
+const world = buildLevel({ name: '', w: WIDE + 24, d: Math.ceil(back / 2) * 2 + 40, ground: ['#b9bf58', '#9fae4c'], pieces });
 const only: Toy[] = spots.map(({ k, x, z }, i) => { const [ox, oy, oz] = k.where[0].off ?? [0, 0, 0]; return newToy(i, k, { x: x + ox, y: (k.where[0].hung ?? 0) + oy, z: z + oz }, 0, k.where[0].hung ? 16 : 0); });
 
-const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.5), paint = new MeshLambertMaterial();
-// What shines in the game shines here.
-paint.onBeforeCompile = m => {
-  m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 light; varying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = light.x;');
-  m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vShine * 1.7;');
-};
-const ground = new Boxes(world.boxes.length + 200, new MeshLambertMaterial()), things = new Boxes(9000, paint), shades = new Boxes(40, new MeshLambertMaterial({ transparent: true, opacity: 0.2 })), streaks = new Boxes(220, streakMaterial()), cam = new PerspectiveCamera(42, W / H, 0.1, 900);
+booth(+(new URLSearchParams(location.search).get('day') ?? 3));
+const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.5);
+// What is built has the corners it always had.
+shapes.on = false; const ground = new Boxes(world.boxes.length + 200, lit(new MeshLambertMaterial())); shapes.on = true;
+const things = figures(9000), shades = new Boxes(40, new MeshLambertMaterial({ transparent: true, opacity: 0.2 })), streaks = new Boxes(220, streakMaterial()), cam = new PerspectiveCamera(42, W / H, 0.1, 900);
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
-scene.background = new Color('#8fd6f4'); ground.mesh.castShadow = ground.mesh.receiveShadow = things.mesh.castShadow = things.mesh.receiveShadow = true;
+scene.background = new Color('#dfe6c4'); ground.mesh.castShadow = ground.mesh.receiveShadow = things.mesh.castShadow = things.mesh.receiveShadow = true;
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.position.set(30, 52, 40);
 { const c = sun.shadow.camera; c.left = c.bottom = -48; c.right = c.top = 48; c.far = 200; c.updateProjectionMatrix(); }
 scene.add(ground.mesh, things.mesh, shades.mesh, streaks.mesh, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
 ground.begin();
-ground.rig.reset().box(world.w, 1, world.d, '#86c553', 0, -0.5, 0);
+ground.rig.reset().box(world.w, 1, world.d, '#b9bf58', 0, -0.5, 0);
 for (const b of world.boxes) if (!b.hide) ground.rig.reset().move((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).rz(b.rz ?? 0).ry(b.ry ?? 0).rx(b.rx ?? 0).box(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, b.c);
 for (const q of spots) if (q.k.where[0].by === 'cliff') ground.rig.reset().move(q.x, 0, q.z - 2.9).up(6, 5, 3, '#c8663c').up(6.2, 0.4, 3.2, '#8fcb57', 0, 5, 0);
 for (const q of spots) if (q.k.where[0].by === 'sea') ground.rig.reset().move(q.x, 0, q.z).box(4.2, 0.03, 4.2, '#3aa3dc');
@@ -88,6 +89,7 @@ function tick() {
   show.frame!(TICK, ticks, 0);
 }
 function draw() {
+  face(scene, cam.position, sun);
   things.begin(); shades.begin(); streaks.begin();
   show.draw!(ticks * TICK, [0, 0, 0, 1], id => people.find(p => p.id === id)?.body);
   things.light = [0, 0, 0, 1];
@@ -138,7 +140,7 @@ type Row = { name: string; on?: number; /** How often it has been splatted befor
 function sheet(rows: Row[], ages: number[], across = 1) {
   still = true; names.style.display = 'none';
   const cols = (ages.length) * across, deepRows = Math.ceil(rows.length / across), w = Math.floor(W / cols), h = Math.floor(H / deepRows), all = rows.map(q => ({ q, t: only.find(t => t.k.name === q.name)! }));
-  gl.setScissorTest(true); gl.setClearColor('#8fd6f4');
+  gl.setScissorTest(true); gl.setClearColor('#dfe6c4');
   const wait = (n: number) => { for (let i = 0; i < n; i++) tick(); }, splat = (o: typeof all[number]) => { const holds = typeof o.t.k.holds === 'function' ? o.t.k.holds(o.t, ticks * TICK) : o.t.k.holds, p = holds[o.q.on ?? 0] ?? holds[0]; if (p) shoot({ x: o.t.x + p[0], y: o.t.y + p[1], z: o.t.z + p[2] + p[5] / 2 + 0.6 }, { x: 0, y: 0, z: -1 }); };
   const picture = (col: number) => { draw(); all.forEach(({ t, q }, i) => {
     const size = (t.k.size ?? 1.5), tall = q.high ?? Math.max(t.k.where[0].tall || 3.4, 1.2), far = Math.max(size * 2.6, tall * 1.7) * Math.max(1, 0.62 * h / w) + 1.4, mid = t.k.where[0].hung ? t.y - 0.4 : t.k.name === 'billboard' ? 4.5 : tall * 0.46, x = ((i % across) * ages.length + col) * w, y = H - (Math.floor(i / across) + 1) * h;

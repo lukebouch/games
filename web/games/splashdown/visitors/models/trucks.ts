@@ -55,7 +55,7 @@ const POLE = 6.2;
 /** Where the ice-cream truck's horn is, and the hot dog. */
 const ICE = [0, 4.6, -8.8] as const, DOG = [-7.6, 3.4, -8.6] as const;
 /** A ring doughnut, its middle at 0, 0, facing south. */
-function doughnut(r: Rig) { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; r.push().rz(a).box(0.62, 0.6, 0.5, BUN, 0, 0.72).box(0.6, 0.5, 0.56, PINK, 0, 0.76).box(0.07, 0.2, 0.6, [WHITE, SKY, GOLD][i % 3], 0.1, 0.8 - (i % 2) * 0.12).pop(); } }
+function doughnut(r: Rig) { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; r.push().rz(a).pill(0.62, 0.6, 0.5, BUN, 0, 0.72).pill(0.6, 0.5, 0.56, PINK, 0, 0.76).box(0.07, 0.2, 0.6, [WHITE, SKY, GOLD][i % 3], 0.1, 0.8 - (i % 2) * 0.12).pop(); } }
 
 export const trucks: Visitor = {
   id: 'trucks', name: 'Food Trucks', c: '#f58fa6',
@@ -84,9 +84,9 @@ export const trucks: Visitor = {
     // A doughnut that turns over the pole, and says there is food here to all of the island.
     r.push().move(0, POLE + 1.35, 0).ry(t * 0.8).scale(1.25); doughnut(r); r.pop();
     // Steam off the coffee.
-    for (let i = 0; i < 4; i++) { const u = (t * 0.3 + i / 4) % 1; r.box(0.3 * (1 - u) + 0.1, 0.3, 0.3 * (1 - u) + 0.1, WHITE, 9.4 + Math.sin(u * 7 + i) * 0.2, ROOF + 2.6 + u * 1.8, 0.7); }
+    for (let i = 0; i < 4; i++) { const u = (t * 0.3 + i / 4) % 1; r.can(0.3 * (1 - u) + 0.1, 0.3, 0.3 * (1 - u) + 0.1, WHITE, 9.4 + Math.sin(u * 7 + i) * 0.2, ROOF + 2.6 + u * 1.8, 0.7); }
     // Mustard, out of the hot dog.
-    const s = since(1); if (s < 1.6) for (let i = 0; i < 16; i++) { const u = s - i * 0.03, v = 4 + (i % 4) * 0.7, y = 0.9 + v * u - 5 * u * u; if (u > 0 && y > -3.2) r.box(0.18, 0.18, 0.18, GOLD, -7.5 + (i % 5 - 2) * 0.5 * (1 + u), ROOF + y, -8.8 + u * (1.5 + (i % 3))); }
-    const q = since(0); if (q < 3) { const w = Math.sin(q * 14) * 0.2 * (1 - q / 3); r.push().move(0, ROOF + 4.8, -9.2).rz(w); for (let i = 0; i < 3; i++) r.box(0.14, 0.14, 0.14, INK, -0.8 + i * 0.8, 0.5 + ((q * 1.4 + i * 0.4) % 1.4), 0).box(0.05, 0.4, 0.05, INK, -0.74 + i * 0.8, 0.7 + ((q * 1.4 + i * 0.4) % 1.4), 0); r.pop(); }
+    const s = since(1); if (s < 1.6) for (let i = 0; i < 16; i++) { const u = s - i * 0.03, v = 4 + (i % 4) * 0.7, y = 0.9 + v * u - 5 * u * u; if (u > 0 && y > -3.2) r.ball(0.18, 0.18, 0.18, GOLD, -7.5 + (i % 5 - 2) * 0.5 * (1 + u), ROOF + y, -8.8 + u * (1.5 + (i % 3))); }
+    const q = since(0); if (q < 3) { const w = Math.sin(q * 14) * 0.2 * (1 - q / 3); r.push().move(0, ROOF + 4.8, -9.2).rz(w); for (let i = 0; i < 3; i++) r.ball(0.14, 0.14, 0.14, INK, -0.8 + i * 0.8, 0.5 + ((q * 1.4 + i * 0.4) % 1.4), 0).pill(0.05, 0.4, 0.05, INK, -0.74 + i * 0.8, 0.7 + ((q * 1.4 + i * 0.4) % 1.4), 0); r.pop(); }
   },
 };

@@ -1,76 +1,65 @@
-// The cloth of a balloon as it is drawn: one mesh of all its cubes (looks.ts), which stay put in it while the whole of it leans, turns and comes down, so that nothing is worked out for them but their light and the holes in them.
-import { BoxGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, type Object3D } from 'three';
-import { rgb } from '../../../kit/three/color.ts';
+// The cloth of a balloon as it is drawn: one mesh (sewn.ts) that stays as it is while the whole of it leans, turns and comes down. The holes in it, the paint round them and the light of its flame are up to its shader.
+import { DynamicDrawUsage, InstancedMesh, Matrix4, type MeshLambertMaterial, type Object3D, Vector4 } from 'three';
 import { hash } from '../../paintball/kit.ts';
-import { lit } from '../../paintball/shading.ts';
+import { familyNumber } from '../poster/families.ts';
+import { print } from '../poster/print.ts';
 import type { Design } from './designs.ts';
-import { CUBE, EACH_CUBE, clothOf, type Cloth } from './looks.ts';
+import { sewn } from './sewn.ts';
 import { cellOf, type Fat } from './told.ts';
 
-/** How big a hole is, and the paint round it, in metres. */
-const HOLE = 0.52, SPLAT = 1.05;
-/** The flame's light through it, for each share of it. */
-const WARM = [1.15, 0.78, 0.42] as const;
-/** How big the cubes are far off, and from how far, in metres. */
-export const COARSE = 1, FAR = 210;
+/** How big a hole is, and the paint round it, in metres, and the most there can be. */
+const HOLE = 0.52, SPLAT = 1.05, MOST = 32;
+/** From how far off it is drawn more plainly, in metres. */
+export const FAR = 210;
 
+const inks = () => {
+  const own = { bagTorn: { value: Array.from({ length: MOST }, () => new Vector4()) }, bagHoles: { value: 0 }, bagGlow: { value: 0 } };
+  const m = print('each', { sided: true, more: {
+    key: 'balloon', uniforms: own, vertex: 'varying vec3 vCloth;', sent: 'vCloth = position;',
+    fragment: 'varying vec3 vCloth;\nuniform vec4 bagTorn[32];\nuniform int bagHoles;\nuniform float bagGlow;',
+    // A hole is a hole, with a splash of paint about it. The flame lights as much of the cloth from its mouth up as there is of it.
+    inks: `for (int i = 0; i < bagHoles; i++) {
+  float d = distance(vCloth, bagTorn[i].xyz) + .5 * (vn(vCloth.xy * 1.9 + vCloth.z * 1.3 + float(i) * 7.) - .5);
+  if (d < ${HOLE}) discard;
+  if (d < ${SPLAT}) { ink = int(bagTorn[i].w + .5); A = inkA(ink); B = inkB(ink); }
+}
+glows = step(vCloth.y + 5.4, bagGlow * 12.);
+A = mix(A, inkHot, .16 * glows);`,
+  } });
+  return Object.assign(m, { own });
+};
 export class Bag {
   readonly mesh: InstancedMesh;
-  private cloth: Cloth; private light: InstancedBufferAttribute; private cube: number; private fat: Fat;
-  /** Which cubes are drawn, by their place in the mesh. */ private kept: Int32Array;
+  /** Where it is. Say `moved` after changing it. */
+  readonly at = new Matrix4();
+  constructor(design: Design, far: boolean, mat: MeshLambertMaterial) {
+    this.mesh = new InstancedMesh(sewn(design, far).geometry, mat, 1); this.mesh.instanceMatrix.setUsage(DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
+  }
+  moved() { this.mesh.setMatrixAt(0, this.at); this.mesh.instanceMatrix.needsUpdate = true; }
+}
+/** A balloon's cloth near by and far off, of which one is drawn. */
+export class Cloth {
+  readonly near: Bag; readonly far: Bag;
   /** Where air comes out: x, y, z from the middle of the cloth for each hole. */ readonly holes: number[] = [];
-  private was = [9, 9, 9, 9, 9];
-  constructor(design: Design, fat: Fat, mat: MeshLambertMaterial, cube = CUBE) {
-    this.cube = cube; this.fat = fat;
-    const c = this.cloth = clothOf(design, cube), geo = new BoxGeometry(1, 1, 1);
-    this.mesh = new InstancedMesh(geo, mat, c.n);
-    this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(c.n * 3), 3);
-    this.light = new InstancedBufferAttribute(new Float32Array(c.n * 4), 4); this.light.setUsage(DynamicDrawUsage); geo.setAttribute('light', this.light);
-    this.kept = new Int32Array(c.n);
-    this.mesh.matrixAutoUpdate = false; this.mesh.receiveShadow = true;
-    this.paint([], () => '#fff');
-    this.mesh.computeBoundingSphere();
+  private readonly mat = inks(); private readonly place: readonly (readonly number[])[]; private readonly fat: Fat;
+  constructor(design: Design, fat: Fat, scene: Object3D) {
+    this.fat = fat; this.place = sewn(design).place; this.near = new Bag(design, false, this.mat); this.far = new Bag(design, true, this.mat);
+    scene.add(this.near.mesh, this.far.mesh);
   }
   /** Puts the holes in it: whose paint, and where, as told. */
   paint(torn: readonly number[], colour: (id: number) => string) {
-    const { at, colours, n } = this.cloth, [fx, fy, fz] = this.fat, m = this.mesh.instanceMatrix.array as Float32Array, k = this.mesh.instanceColor!.array as Float32Array, holes = this.holes, by: string[] = [];
+    const { place, holes, mat: { own } } = this, [fx, fy, fz] = this.fat, n = Math.min(MOST, torn.length / 2);
     holes.length = 0;
-    for (let h = 0; h < torn.length; h += 2) {
-      // Whichever cube lies nearest to that way out from the middle.
-      const [a, v] = cellOf(torn[h]), q = Math.sqrt(1 - v * v), u = a + (hash(torn[h], h) - 0.5) * 0.12, x = Math.sin(u) * q, z = Math.cos(u) * q;
-      let best = 0, most = -2;
-      for (let i = 0; i < n; i++) { const o = i * EACH_CUBE, X = at[o] / fx, Y = at[o + 1] / fy, Z = at[o + 2] / fz, d = (X * x + Y * v + Z * z) / Math.sqrt(X * X + Y * Y + Z * Z); if (d > most) { most = d; best = o; } }
-      holes.push(at[best], at[best + 1], at[best + 2]); by.push(torn[h + 1] ? colour(torn[h + 1]) : '#26282f');
-    }
-    let c = 0;
     for (let i = 0; i < n; i++) {
-      const o = i * EACH_CUBE, x = at[o], y = at[o + 1], z = at[o + 2];
-      let paint = colours[i], gone = false;
-      for (let h = 0; h < by.length && !gone; h++) { const d = Math.sqrt((x - holes[h * 3]) ** 2 + (y - holes[h * 3 + 1]) ** 2 + (z - holes[h * 3 + 2]) ** 2); if (d < HOLE) gone = true; else if (d < SPLAT + (hash(i, h) - 0.5) * 0.8) paint = by[h]; }
-      if (gone) continue;
-      const p = c * 16, [r, g, b] = rgb(paint), s = at[o + 4];
-      m.fill(0, p, p + 16); m[p] = m[p + 5] = m[p + 10] = this.cube; m[p + 12] = x; m[p + 13] = y; m[p + 14] = z; m[p + 15] = 1;
-      k[c * 3] = r * s; k[c * 3 + 1] = g * s; k[c * 3 + 2] = b * s; this.kept[c++] = i;
+      // Wherever the cloth is that way out from the middle.
+      const h = torn.length - (n - i) * 2, [a, v] = cellOf(torn[h]), q = Math.sqrt(1 - v * v), u = a + (hash(torn[h], h) - 0.5) * 0.12, x = Math.sin(u) * q, z = Math.cos(u) * q;
+      let best = place[0], most = -2;
+      for (const p of place) { const X = p[0] / fx, Y = p[1] / fy, Z = p[2] / fz, d = (X * x + Y * v + Z * z) / Math.sqrt(X * X + Y * Y + Z * Z); if (d > most) { most = d; best = p; } }
+      holes.push(best[0], best[1], best[2]); own.bagTorn.value[i].set(best[0], best[1], best[2], familyNumber(torn[h + 1] ? colour(torn[h + 1]) : '#26282f'));
     }
-    this.mesh.count = c; this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor!.needsUpdate = true;
-    this.was[4] = 9;
+    own.bagHoles.value = n;
   }
-  /** The light where it is, and how much of the flame's there is in it, 0 to 1. */
-  shine(from: ArrayLike<number>, glow: number) {
-    const w = this.was;
-    if (Math.abs(w[4] - glow) < 0.02 && Math.abs(w[0] - from[0]) + Math.abs(w[1] - from[1]) + Math.abs(w[2] - from[2]) + Math.abs(w[3] - from[3]) < 0.02) return;
-    for (let i = 0; i < 4; i++) w[i] = from[i]; w[4] = glow;
-    const l = this.light.array as Float32Array, { at } = this.cloth;
-    for (let c = 0; c < this.mesh.count; c++) { const s = at[this.kept[c] * EACH_CUBE + 3] * glow, o = c * 4; l[o] = from[0] + s * WARM[0]; l[o + 1] = from[1] + s * WARM[1]; l[o + 2] = from[2] + s * WARM[2]; l[o + 3] = from[3]; }
-    this.light.clearUpdateRanges(); this.light.addUpdateRange(0, this.mesh.count * 4); this.light.needsUpdate = true;
-  }
-  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.dispose(); }
-}
-/** The cloth all of them are made of. */
-export const cloth = () => lit(new MeshLambertMaterial());
-/** A balloon's cloth near by and far off, of which one is drawn. */
-export function bags(design: Design, fat: Fat, mat: MeshLambertMaterial, scene: Object3D): readonly [near: Bag, far: Bag] {
-  const both = [new Bag(design, fat, mat), new Bag(design, fat, mat, COARSE)] as const;
-  for (const b of both) { b.mesh.visible = false; scene.add(b.mesh); }
-  return both;
+  /** How much of the flame's light there is in it, 0 to 1. */
+  shine(glow: number) { this.mat.own.bagGlow.value = glow; }
+  dispose() { for (const { mesh } of [this.near, this.far]) { mesh.removeFromParent(); mesh.dispose(); } this.mat.dispose(); }
 }

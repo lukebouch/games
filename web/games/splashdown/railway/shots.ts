@@ -10,7 +10,7 @@ type At = [number, number, number];
 function one(b: Boxes, i: number, x: number, z: number, yaw: number, livery: number, load: number, near = true) {
   const put = b.add.bind(b), c = Math.cos(yaw), s = Math.sin(yaw), { kind } = CARS[i];
   // The whole of a car starts its rig afresh, so it is moved as it is put down.
-  b.add = (m, w, h, d, col) => { const t = new Float64Array(12); for (let k = 0; k < 4; k++) { const a = m[k * 3], q = m[k * 3 + 2]; t[k * 3] = a * c + q * s + (k === 3 ? x : 0); t[k * 3 + 1] = m[k * 3 + 1]; t[k * 3 + 2] = q * c - a * s + (k === 3 ? z : 0); } put(t, w, h, d, col); };
+  b.add = (m, w, h, d, col, ...shape) => { const t = new Float64Array(12); for (let k = 0; k < 4; k++) { const a = m[k * 3], q = m[k * 3 + 2]; t[k * 3] = a * c + q * s + (k === 3 ? x : 0); t[k * 3 + 1] = m[k * 3 + 1]; t[k * 3 + 2] = q * c - a * s + (k === 3 ? z : 0); } put(t, w, h, d, col, ...shape); };
   car(b, i, livery, load, 7 + livery * 11); b.rig.reset(); if (kind === 'engine') engineLive(b, LIVERY[livery], 0.7, 0.3, 1, 0.8, near); else wheels(b, kind, 0.7, near); if (kind === 'wagon') lodger(b, LOADS[load].is, 2, 0, near);
   b.rig.reset(); b.add = put;
 }

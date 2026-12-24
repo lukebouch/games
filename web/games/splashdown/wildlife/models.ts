@@ -3,7 +3,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import * as B from './beasts.ts';
 import * as F from './fowl.ts';
 import * as S from './small.ts';
-import type { Pose } from './bones.ts';
+import { type Pose } from './bones.ts';
 import { SMALL, YOUNG, type Name } from './kinds.ts';
 import { BURROW, LODGE } from './dens.ts';
 
@@ -15,21 +15,20 @@ const MODELS: Record<Name, (r: Rig, p: Pose) => void> = {
 /** Draws one where the rig is, facing the way it does, its feet on the ground there. */
 export function animal(r: Rig, name: Name, p: Pose) { if (p.look === YOUNG) r.scale(SMALL); MODELS[name](r, p); }
 
-const LOGS = ['#8f6a45', '#7a5a3c', '#a57d54'], EARTH = '#8a6a48', TURF = '#74b54c', STONE = '#9a9ea8', INKY = '#2b2230';
+const LOGS = ['#b5763c', '#6b4226', '#d9a86a'], EARTH = '#7a5236', LEAF = '#7fb84c', TURF = '#74b54c', INKY = '#23232e';
 /** What stands where some of them live. */
 export function den(r: Rig, what: number, far: number) {
   if (what === LODGE) {
     // A heap of sticks leaning in on each other, with mud between and a fresh branch on top.
-    r.up(2.1, 0.42, 1.9, '#5b4431', 0, 0, 0).up(1.5, 0.85, 1.3, '#6b4f36', 0, 0, 0).up(0.8, 1.12, 0.7, '#5b4431', 0, 0, 0);
-    if (far < 2) for (let i = 0; i < 26; i++) { const a = i * 2.4, out = 1.5 - (i % 4) * 0.2, top = 0.75 + (i % 5) * 0.14, c = Math.cos(a), n = Math.sin(a); r.limb(c * out, 0.02, n * out * 0.9, c * 0.12 - n * 0.3, top + 0.3, n * 0.12 + c * 0.3, 0.12 + i % 3 * 0.025, LOGS[i % 3]); }
-    else r.up(2.5, 0.3, 2.3, LOGS[1], 0, 0, 0);
-    if (!far) r.limb(-0.7, 1.05, 0.2, 0.8, 1.35, -0.1, 0.08, LOGS[2]).box(0.4, 0.2, 0.3, '#8cc653', 0.9, 1.4, -0.1).box(0.28, 0.16, 0.24, '#6fae3f', 0.55, 1.45, 0.05);
+    r.ball(2.2, 1.7, 2, '#5b3a24', 0, 0, 0);
+    if (far < 2) for (let i = 0; i < 14; i++) { const a = i * 2.4, out = 1.5 - (i % 4) * 0.18, top = 0.75 + (i % 5) * 0.14, c = Math.cos(a), n = Math.sin(a); r.bone(c * out, 0.02, n * out * 0.9, c * 0.12 - n * 0.3, top + 0.3, n * 0.12 + c * 0.3, 0.19, 0.11, LOGS[i % 3]); }
+    if (!far) { r.bone(-0.7, 1.05, 0.2, 0.8, 1.35, -0.1, 0.1, 0.06, LOGS[1]); r.ball(0.5, 0.28, 0.38, LEAF, 0.85, 1.42, -0.08); }
   } else if (what === BURROW) {
-    r.up(1.3, 0.2, 1.1, EARTH, 0, 0, 0.15).up(0.9, 0.36, 0.7, EARTH, 0, 0, 0.25).up(0.42, 0.3, 0.12, INKY, 0, 0.02, -0.12);
-    if (far < 2) r.up(0.7, 0.1, 0.5, TURF, 0, 0.36, 0.3).up(0.24, 0.16, 0.2, STONE, 0.55, 0, -0.3).up(0.18, 0.12, 0.16, STONE, -0.5, 0.05, -0.32).up(0.6, 0.05, 0.4, '#a5845c', 0, 0, -0.5);
+    r.ball(1.5, 0.95, 1.3, EARTH, 0, 0.02, 0.22).ball(0.5, 0.52, 0.3, INKY, 0, 0.12, -0.34);
+    if (far < 2) r.ball(1.1, 0.3, 0.8, TURF, 0, 0.42, 0.34).ball(0.32, 0.24, 0.28, '#8e929c', 0.55, 0.06, -0.36).ball(0.9, 0.1, 0.6, EARTH, 0, 0.01, -0.55);
   } else {
     // A hollow stump with a lookout's window.
-    r.up(1.1, 1.2, 1.1, '#7a5638', 0, 0, 0).up(1.3, 0.25, 0.7, '#6b4a30', 0, 0, 0).up(0.7, 0.25, 1.3, '#6b4a30', 0, 0, 0).up(0.9, 0.06, 0.9, '#d9b382', 0, 1.2, 0).up(0.46, 0.06, 0.46, '#5b4030', 0, 1.215, 0).up(0.42, 0.52, 0.04, INKY, 0, 0.06, -0.54);
-    if (far < 2) r.up(0.3, 0.7, 0.3, '#7a5638', 0.4, 1.1, 0.35).box(0.5, 0.1, 0.3, '#e2452f', -0.6, 0.62, 0.1).box(0.2, 0.2, 0.2, '#f4ecd6', -0.6, 0.5, 0.1).box(0.6, 0.1, 0.04, '#f4ecd6', 0, 0.72, -0.56).box(0.06, 0.06, 0.05, '#23233a', -0.12, 0.72, -0.565).box(0.06, 0.06, 0.05, '#23233a', 0.12, 0.72, -0.565);
+    r.can(1.4, 0.34, 1.4, '#6b4226', 0, 0.15, 0, 0.8, 0.8).can(1.16, 1.24, 1.16, '#6b4226', 0, 0.61, 0, 0.94, 0.06).can(0.98, 0.05, 0.98, '#e6c08c', 0, 1.23, 0).can(0.5, 0.06, 0.5, '#6b4226', 0, 1.24, 0).soft(0.44, 0.58, 0.1, INKY, 0, 0.32, -0.545, 1);
+    if (far < 2) { r.bone(0.38, 1.1, 0.32, 0.5, 1.75, 0.42, 0.34, 0.24, '#6b4226'); r.pill(0.09, 0.26, 0.09, '#f4ecd6', -0.62, 0.52, 0.1).ball(0.5, 0.26, 0.42, '#d9662f', -0.63, 0.66, 0.1).pill(0.6, 0.15, 0.1, '#f4ecd6', 0, 0.76, -0.545); for (const s of [-1, 1]) r.ball(0.08, 0.08, 0.05, INKY, s * 0.12, 0.76, -0.59); }
   }
 }

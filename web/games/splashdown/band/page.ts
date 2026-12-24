@@ -1,6 +1,6 @@
 // A bare page that draws the band for scripts/splashdown-band-looks.ts, to be judged: every instrument as it was left and as it is played, and every way there is to sit. Lit much as on the island.
-import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { Boxes } from '../../../kit/three/boxes.ts';
+import { AmbientLight, Color, DirectionalLight, HemisphereLight, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { booth, face, figures, floor } from '../poster/booth.ts';
 import { Kit } from '../../paintball/kit.ts';
 import { POSE, fighter } from '../../paintball/models.ts';
 import { pieceOf } from '../../paintball/pieces/index.ts';
@@ -9,10 +9,11 @@ import { KINDS } from './kinds.ts';
 import { left, rocker, seesaw, stands, throne, type Drawn } from './models.ts';
 import { OVER, held, newPosed, planted, playing, rest, rocked, sitting } from './poses.ts';
 
-const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(9000, new MeshLambertMaterial()), cam = new PerspectiveCamera(34, 1, 0.1, 300), r = boxes.rig;
+booth(+(new URLSearchParams(location.search).get('day') ?? 3));
+const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = figures(9000), cam = new PerspectiveCamera(34, 1, 0.1, 300), r = boxes.rig;
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
-scene.background = new Color('#8fd6f4'); boxes.mesh.castShadow = boxes.mesh.receiveShadow = true;
-const land = new Mesh(new BoxGeometry(200, 1, 200), new MeshLambertMaterial({ color: '#8fcb57' })); land.receiveShadow = true; land.position.y = -0.5;
+scene.background = new Color('#dfe6c4'); boxes.mesh.castShadow = boxes.mesh.receiveShadow = true;
+const land = floor(200, '#b9bf58');
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sun.position.set(6, 12, -8);
 { const c = sun.shadow.camera; c.left = c.bottom = -5; c.right = c.top = 5; c.far = 60; c.updateProjectionMatrix(); }
 scene.add(boxes.mesh, land, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
@@ -54,9 +55,9 @@ const drumlike = (h: number) => { r.up(2.4, h, 0.6, '#6f4d35').up(2.4, h * 0.7, 
 function sheet(what: string[], across: number, { turn = 0.5, near = 4.4, far = false, ways = 4 } = {}) {
   const cells = what.flatMap(w => Array.from({ length: ways }, (_, i) => [w, i] as const)), w = Math.floor(W / across), h = Math.floor(H / Math.ceil(cells.length / across)), n: Record<string, number> = {};
   cells.forEach(([name, how], i) => {
-    boxes.begin(); cell(name, how, far); if (how < 2) n[`${name}${how ? ' played' : ''}`] = boxes.count; boxes.end();
     cam.aspect = w / h; cam.updateProjectionMatrix(); const x = i % across * w, y = H - (Math.floor(i / across) + 1) * h, d = near * (name === 'alphorn' || name === OWN || name === 'organ' || name === 'seesaw' ? 1.35 : 1);
     cam.position.set(Math.sin(turn) * d, 1.5 + d * 0.16, -Math.cos(turn) * d); cam.lookAt(0, name === 'organ' ? 1 : 0.8, name === 'alphorn' || name === OWN ? -0.9 : -0.1);
+    face(scene, cam.position, sun); boxes.begin(); cell(name, how, far); if (how < 2) n[`${name}${how ? ' played' : ''}`] = boxes.count; boxes.end();
     gl.setViewport(x, y, w - 3, h - 3); gl.setScissor(x, y, w - 3, h - 3); gl.setScissorTest(true); gl.render(scene, cam);
   });
   return n;

@@ -13,13 +13,13 @@ await vite.listen();
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  page.on('pageerror', e => console.error(e));
-  const url = vite.resolvedUrls!.local[0] + 'splashdown-models';
+  page.on('pageerror', e => console.error(e)); page.on('console', m => { if (process.env.LOUD || m.type() === 'error') console.error(m.text().slice(0, 1500)); });
+  const url = vite.resolvedUrls!.local[0] + 'splashdown-models' + (process.env.DAY ? '?day=' + process.env.DAY : '');
   await page.route(url, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'games/splashdown/models-page.ts')}"></script>` }));
   await page.goto(url);
   await page.waitForFunction('!!window.models', null, { timeout: 60_000 });
-  console.log('Boxes:', await page.evaluate(() => window.models!.counts()));
   const only = process.argv.slice(2);
+  if (!only.length || only.includes('counts')) console.log('Boxes:', await page.evaluate(() => window.models!.counts()));
   for (const name of await page.evaluate(() => window.models!.names)) {
     if (only.length && !only.includes(name)) continue;
     await page.evaluate(n => window.models!.show(n), name);

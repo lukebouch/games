@@ -81,12 +81,12 @@ export function settle(j: Joints, to: Joints, k: number) { for (let i = 0; i < J
 function arm(r: Rig, k: Look, p: Pose, s: number) {
   const { j } = p, l = s < 0 ? LL : RL, t = k.thick ?? 0.17, long = (k.arm ?? 0.54) / 2;
   r.push().move(s * k.wide, k.chest - t * 0.4, 0).rz(s * j[l + 1]).rx(j[l]);
-  if (p.far > 1) { r.box(t, long * 2, t, k.sleeve, 0, -long, 0).pop(); return; }
-  r.box(t * 1.08, long + t * 0.6, t * 1.08, k.sleeve, 0, -long / 2, 0).move(0, -long, 0).rx(j[l + 2]);
-  r.box(t, long, t, k.sleeve, 0, -long / 2, 0);
-  if (!p.far) r.box(t * 1.2, 0.06, t * 1.2, k.cuff ?? tint(k.sleeve, 0.78), 0, -long + 0.03, 0);
-  r.box(t * 0.86, 0.13, t * 0.86, k.hand, 0, -long - 0.05, 0);
-  if (!p.far) r.box(0.045, 0.08, 0.06, k.hand, -s * t * 0.45, -long - 0.02, -t * 0.32);
+  if (p.far > 1) { r.pill(t * 1.1, long * 2 + t, t * 1.1, k.sleeve, 0, -long, 0).pop(); return; }
+  r.bone(0, 0, 0, 0, -long, 0, t * 1.2, t * 1.08, k.sleeve).move(0, -long, 0).rx(j[l + 2]);
+  r.can(t * 1.08, long, t * 1.08, k.sleeve, 0, -long / 2, 0);
+  if (!p.far) r.can(t * 1.24, 0.07, t * 1.24, k.cuff ?? tint(k.sleeve, 0.78), 0, -long + 0.03, 0);
+  r.ball(t * 1.02, 0.17, t * 1.02, k.hand, 0, -long - 0.06, 0);
+  if (!p.far) r.ball(0.06, 0.1, 0.07, k.hand, -s * t * 0.45, -long - 0.03, -t * 0.32);
   if (k.hold) { r.move(0, -long - 0.06, 0); k.hold(r, p, s); }
   r.pop();
 }
@@ -118,45 +118,43 @@ export function face(r: Rig, p: Pose, f: Face) {
   const { at, front: z, apart = 0.12 } = f, open = p.shut ? 0.02 : f.tired ? 0.07 : 0.12;
   if (p.far > 1) return;
   for (const s of [-1, 1]) {
-    if (p.shut) r.box(0.12, 0.022, 0.03, tint(f.skin, 0.55), s * apart, at - 0.03, -z);
+    if (p.shut) r.pill(0.12, 0.028, 0.05, '#26222b', s * apart, at - 0.03, -z);
     else {
-      r.box(0.125, open, 0.03, '#ffffff', s * apart, at - (0.12 - open) / 2, -z).box(0.06, Math.min(open, 0.085), 0.02, '#26222b', s * apart - s * 0.015, at - (0.12 - open) / 2, -z - 0.016);
-      if (f.tired && !p.far) r.box(0.14, 0.05, 0.045, tint(f.skin, 0.9), s * apart, at + 0.035, -z).box(0.1, 0.018, 0.03, tint(f.skin, 0.78), s * apart, at - 0.085, -z);
+      r.soft(0.08, open, 0.06, '#26222b', s * apart, at - (0.12 - open) / 2, -z, 0.6);
+      if (f.tired && !p.far) r.pill(0.13, 0.05, 0.06, f.skin, s * apart, at + 0.02, -z);
     }
     if (p.far) continue;
-    r.push().move(s * apart, at + (p.cross ? 0.085 : 0.115), -z - 0.012).rz(s * (p.cross ? -0.45 : f.tired ? 0.22 : 0.08)).box(0.15, 0.04, 0.035, f.brow).pop();
-    if (f.cheeks) r.box(0.08, 0.05, 0.02, f.cheeks, s * (apart + 0.05), at - 0.11, -z);
+    r.push().move(s * apart, at + (p.cross ? 0.085 : 0.115), -z - 0.012).rz(s * (p.cross ? -0.45 : f.tired ? 0.22 : 0.08)).pill(0.15, 0.045, 0.06, f.brow).pop();
+    if (f.cheeks) r.ball(0.1, 0.07, 0.04, f.cheeks, s * (apart + 0.05), at - 0.11, -z);
   }
   const n = f.snout ?? 0.09;
-  r.box(n, n, n * 1.1, f.nose ?? tint(f.skin, 0.9), 0, at - 0.065, -z - n * 0.4);
+  r.ball(n * 1.25, n * 1.15, n * 1.4, f.nose ?? f.skin, 0, at - 0.065, -z - n * 0.4);
   if (f.mouth === null || p.far) return;
   const m = f.mouth ?? at - 0.17, say = p.talk < 1.6 ? Math.abs(Math.sin(p.talk * 19)) * 0.07 : 0;
-  if (say > 0.015) r.box(0.1, 0.02 + say, 0.02, '#6b2b30', 0, m, -z); else if (p.cross) r.box(0.13, 0.025, 0.02, '#7c3a3a', 0, m, -z); else r.box(0.11, 0.022, 0.02, '#8a4742', 0, m, -z).box(0.03, 0.03, 0.02, '#8a4742', 0.06, m + 0.012, -z).box(0.03, 0.03, 0.02, '#8a4742', -0.06, m + 0.012, -z);
+  if (say > 0.015) r.ball(0.11, 0.04 + say, 0.05, '#4a2028', 0, m, -z); else r.pill(p.cross ? 0.13 : 0.12, 0.03, 0.05, '#4a2028', 0, m, -z);
 }
 
 /** Round the neck, with an end that hangs down and stirs. */
 function scarf(r: Rig, k: Look, p: Pose) {
   const c = k.scarf, dk = tint(c, 0.75), y = k.neck + 0.02, w = 0.47;
-  r.box(w, 0.13, w, c, 0, y + 0.02, 0);
+  r.can(w, 0.15, w, c, 0, y + 0.02, 0, 1, 0.9);
   if (p.far) return;
   r.push().move(0.12, y - 0.02, -k.deep - 0.02).rz(Math.sin(p.t * 2.3) * 0.08);
-  for (let i = 0; i < 4; i++) r.box(0.14, 0.09, 0.04, i % 2 ? dk : c, 0, -0.05 - i * 0.09, 0);
-  r.box(0.14, 0.05, 0.02, tint(c, 1.5), 0, -0.41, 0).pop();
+  r.soft(0.16, 0.4, 0.07, c, 0, -0.2, 0, 0.8).box(0.165, 0.07, 0.075, dk, 0, -0.32, 0).pop();
 }
 /** Held up over them in the left hand, whatever the right is doing. */
 function brolly(r: Rig, k: Look, p: Pose) {
   const c = k.brolly!, alt = tint(c, 1.55), y = k.neck + 0.98;
   r.push().move(-0.2, 0, -0.1).rz(0.06 + Math.sin(p.t * 1.3) * 0.03);
   r.limb(-0.12, k.chest - 0.2, -0.16, 0, y + 0.16, 0, 0.035, '#7a5a3c');
-  if (p.far > 1) { r.box(1.25, 0.2, 1.25, c, 0, y, 0).pop(); return; }
-  for (let i = 0; i < 2; i++) { r.push().ry(i * Math.PI / 4); const q = i ? alt : c; r.box(1.28, 0.05, 1.28, q, 0, y - 0.07 - i * 0.004, 0).box(1.02, 0.07, 1.02, q, 0, y - 0.005, 0).box(0.66, 0.07, 0.66, q, 0, y + 0.06, 0).box(0.3, 0.06, 0.3, q, 0, y + 0.115, 0).pop(); }
-  r.box(0.05, 0.14, 0.05, '#7a5a3c', 0, y + 0.2, 0).pop();
+  if (p.far > 1) { r.dome(1.3, 0.36, 1.3, c, 0, y - 0.1, 0).pop(); return; }
+  r.dome(1.34, 0.4, 1.34, c, 0, y - 0.1, 0).ball(0.42, 0.1, 0.42, alt, 0, y + 0.27, 0).pill(0.05, 0.16, 0.05, '#7a5a3c', 0, y + 0.36, 0).pop();
 }
 /** For the hand that has one: a lantern on a ring, lit. */
 export function lantern(r: Rig, p: Pose, c = '#5a4a3a') {
-  r.push().rx(-p.j[LL] - p.j[LB]).move(0, -0.06, 0).box(0.03, 0.12, 0.03, c, 0, 0, 0).box(0.2, 0.05, 0.2, c, 0, -0.08, 0).box(0.22, 0.04, 0.22, c, 0, -0.32, 0);
-  p.glow(true); r.box(0.14, 0.2, 0.14, '#ffd98a', 0, -0.2, 0); p.glow(false);
-  if (!p.far) for (const [x, z] of [[0.085, 0.085], [-0.085, 0.085], [0.085, -0.085], [-0.085, -0.085]]) r.box(0.025, 0.2, 0.025, c, x, -0.2, z);
+  r.push().rx(-p.j[LL] - p.j[LB]).move(0, -0.06, 0).pill(0.03, 0.12, 0.03, c, 0, 0, 0).can(0.2, 0.05, 0.2, c, 0, -0.08, 0).can(0.22, 0.04, 0.22, c, 0, -0.32, 0);
+  p.glow(true); r.can(0.14, 0.2, 0.14, '#ffd98a', 0, -0.2, 0); p.glow(false);
+  if (!p.far) for (const [x, z] of [[0.085, 0.085], [-0.085, 0.085], [0.085, -0.085], [-0.085, -0.085]]) r.pill(0.025, 0.2, 0.025, c, x, -0.2, z);
   r.pop();
 }
 
@@ -170,8 +168,8 @@ function stains(r: Rig, k: Look, p: Pose) {
     const y = 0.12 + up / 15 * (top - 0.12), on = y > k.hip + k.neck, low = y < k.hip * 0.7, w = on ? 0.27 : low ? k.apart + 0.12 : k.wide - 0.04, d = on ? 0.26 : low ? 0.14 : k.deep, q = side * Math.PI / 4, s = Math.sin(q), z = -Math.cos(q), flat = Math.abs(z) * w >= Math.abs(s) * d;
     // On the face of the box they are, more or less, that the ball came at.
     const x = flat ? clamp(-s * w * 0.8 + (i * 7 % 5 - 2) * 0.03, -w, w) : -Math.sign(s) * w, zz = flat ? Math.sign(z) * d : z * d * 0.8, h = 0.15 + i % 3 * 0.035;
-    r.push().move(x, y, zz).ry(flat ? 0 : Math.PI / 2).box(h * 1.3, h, 0.05, p.paint(c)).box(h * 0.8, h * 1.5, 0.045, p.paint(c), 0.01, -0.02, 0);
-    if (!p.far) r.box(0.045, 0.16, 0.05, p.paint(c), h * 0.4, -h * 0.8, 0).box(0.05, 0.05, 0.05, p.paint(c), -h * 0.9, h * 0.5, 0);
+    r.push().move(x, y, zz).ry(flat ? 0 : Math.PI / 2).ball(h * 1.4, h * 1.3, 0.08, p.paint(c)).pill(h * 0.4, h * 1.5, 0.07, p.paint(c), 0.01, -h * 0.5, 0);
+    if (!p.far) r.ball(0.07, 0.07, 0.07, p.paint(c), -h * 0.9, h * 0.5, 0);
     r.pop();
   }
 }

@@ -10,7 +10,7 @@ export const NOTES = [RED, YELLOW, GREEN, BLUE, PURPLE] as const;
 export function crotchet(r: Rig, age: number, x: number, y: number, z: number, c: string) {
   if (!during(age, 0, 1.5)) return;
   const k = 1 - ease(age, 0.5, 1);
-  r.push().move(x + Math.sin(age * 4) * 0.12, y + age * 0.7, z).scale(0.9 * k + 0.01).box(0.16, 0.12, 0.08, c, 0, 0, 0).box(0.04, 0.34, 0.05, c, 0.07, 0.18, 0).box(0.14, 0.08, 0.05, c, 0.13, 0.32, 0).pop();
+  r.push().move(x + Math.sin(age * 4) * 0.12, y + age * 0.7, z).scale(0.9 * k + 0.01).soft(0.16, 0.12, 0.08, c, 0, 0, 0, 0.8).box(0.04, 0.34, 0.05, c, 0.07, 0.18, 0).box(0.14, 0.08, 0.05, c, 0.13, 0.32, 0).pop();
 }
 
 const bellColours = [RED, BLUE, GREEN, TEAL, ORANGE];
@@ -18,16 +18,16 @@ export const bell: Kind = {
   name: 'bell', where: [{ n: [4, 5], at: ['Lighthouse Point', 'Sea Fort', 'Granite Valley', 'Harvest Farm', 'Stilt Town', 'Maple Mill', 'Smugglers’ Cove'], room: 0.9, tall: 2.8, ways: 5 }],
   holds: [[0, 1.5, 0, 0.86, 0.95, 0.86]], solid: [[-0.68, 0, 0.13, 2.5], [0.68, 0, 0.13, 2.5]], rest: 0.5, shade: 1.7,
   look(r, s) {
-    for (const x of both) r.up(0.18, 2.24, 0.18, WOOD, x * 0.68, 0, 0).up(0.34, 0.16, 0.42, STONE, x * 0.68, 0, 0).push().move(x * 0.52, 2.02, 0).rz(x * 0.8).box(0.1, 0.44, 0.1, DARK).pop();
+    for (const x of both) r.can(0.18, 2.24, 0.18, WOOD, x * 0.68, 1.12).up(0.34, 0.16, 0.42, STONE, x * 0.68, 0, 0).push().move(x * 0.52, 2.02, 0).rz(x * 0.8).can(0.1, 0.44, 0.1, DARK).pop();
     r.up(1.72, 0.16, 0.2, DARK, 0, 2.2, 0);
     // A little roof over it, in the colour of its note.
     const c = bellColours[s.is % 5];
     for (const z of both) r.push().move(0, 2.52, z * 0.2).rx(z * 0.62).box(1.9, 0.07, 0.56, c).box(1.94, 0.05, 0.08, WHITE, 0, -0.03, z * 0.27).pop();
     r.up(1.94, 0.08, 0.1, WHITE, 0, 2.63, 0);
     r.push().move(0, 2.16, 0).rx(sway(s.age, 0.85, 0.55) * 0.75);
-    r.up(0.12, 0.16, 0.12, IRON, 0, -0.14, 0); drum(r, 0.17, 0.1, BRASS, -0.24); drum(r, 0.26, 0.2, GOLD, -0.44); drum(r, 0.31, 0.3, BRASS, -0.74); drum(r, 0.36, 0.06, GOLD, -0.62); drum(r, 0.42, 0.1, BRONZE, -0.84);
-    r.push().move(0, -0.4, 0).rx(sway(s.age - 0.12, 0.85, 0.5) * -0.5).up(0.05, 0.42, 0.05, IRON, 0, -0.5, 0).box(0.14, 0.14, 0.14, INK, 0, -0.52, 0).pop();
-    r.up(0.04, 0.5, 0.04, '#d9c08a', 0, -1.44, 0.02).box(0.08, 0.1, 0.08, RED, 0, -1.44, 0.02).pop();
+    r.can(0.12, 0.16, 0.12, IRON, 0, -0.06); r.can(0.6, 0.6, 0.6, GOLD, 0, -0.46, 0, 0.66, 0.6).can(0.8, 0.12, 0.8, GOLD, 0, -0.79, 0, 0.78).can(0.61, 0.07, 0.61, BRONZE, 0, -0.64, 0);
+    r.push().move(0, -0.4, 0).rx(sway(s.age - 0.12, 0.85, 0.5) * -0.5).pill(0.05, 0.42, 0.05, IRON, 0, -0.29).ball(0.14, 0.14, 0.14, INK, 0, -0.52, 0).pop();
+    r.pill(0.04, 0.5, 0.04, '#d9c08a', 0, -1.19, 0.02).can(0.08, 0.1, 0.08, RED, 0, -1.44, 0.02).pop();
   },
   hear: (s, fx) => fx.play(S.bell(s.is % 5 - 1), 1.5, 170),
 };
@@ -37,18 +37,18 @@ export const gong: Kind = {
   holds: [[0, 1.42, 0, 1.75, 1.75, 0.3]], solid: [[-1.2, 0, 0.16, 2.6], [1.2, 0, 0.16, 2.6]], rest: 1.2, size: 1.8, shade: 2.6, seen: 90,
   look(r, s) {
     const c = '#c43a2c', c2 = '#8f2620';
-    for (const x of both) r.up(0.2, 2.55, 0.2, c, x * 1.2, 0, 0).up(0.3, 0.14, 1, c2, x * 1.2, 0, 0).up(0.24, 0.12, 0.24, GOLD, x * 1.2, 2.5, 0).box(0.12, 0.5, 0.5, c2, x * 1.2, 0.3, 0);
+    for (const x of both) r.can(0.2, 2.55, 0.2, c, x * 1.2, 1.275).up(0.3, 0.14, 1, c2, x * 1.2, 0, 0).can(0.24, 0.12, 0.24, GOLD, x * 1.2, 2.56).box(0.12, 0.5, 0.5, c2, x * 1.2, 0.3, 0);
     r.up(3, 0.18, 0.26, c, 0, 2.6, 0).up(3.4, 0.12, 0.34, c2, 0, 2.78, 0); for (const x of both) r.push().move(x * 1.7, 2.9, 0).rz(x * 0.5).box(0.4, 0.12, 0.34, c2).pop();
     r.up(2.3, 0.12, 0.14, c2, 0, 0.32, 0);
     r.push().move(0, 2.6, 0).rx(sway(s.age, 1.1, 0.6) * 0.34);
-    for (const x of both) r.box(0.04, 0.5, 0.04, '#e6cf9a', x * 0.4, -0.25, 0);
+    for (const x of both) r.pill(0.04, 0.5, 0.04, '#e6cf9a', x * 0.4, -0.25, 0);
     // It shivers as it sounds.
     const buzz = s.age < 3 ? Math.sin(s.age * 90) * 0.012 * (1 - s.age / 3) : 0;
     r.move(buzz, -1.18, 0); disc(r, 0.88, 0.1, BRONZE); disc(r, 0.76, 0.14, '#d6973f'); disc(r, 0.5, 0.17, BRONZE); disc(r, 0.27, 0.26, GOLD); r.pop();
     // The stick it was once beaten with.
-    r.push().move(1.62, 0, 0.2).rz(-0.16).up(0.06, 1, 0.06, DARK).box(0.2, 0.26, 0.2, CREAM, 0, 1.05, 0).pop();
+    r.push().move(1.62, 0, 0.2).rz(-0.16).can(0.06, 1, 0.06, DARK, 0, 0.5).can(0.2, 0.26, 0.2, CREAM, 0, 1.05, 0).pop();
     // The sound, going out.
-    s.lit(true); for (const late of [0, 0.35, 0.7]) if (during(s.age, late, late + 1.1)) { const a = (s.age - late) / 1.1; for (let i = 0; i < 14; i++) { const t = i / 14 * TAU, q = 0.9 + a * 2.6, z = 0.09 * (1 - a); r.box(z, z, z, GOLD, Math.cos(t) * q, 1.42 + Math.sin(t) * q, 0.1); } } s.lit(false);
+    s.lit(true); for (const late of [0, 0.35, 0.7]) if (during(s.age, late, late + 1.1)) { const a = (s.age - late) / 1.1; for (let i = 0; i < 14; i++) { const t = i / 14 * TAU, q = 0.9 + a * 2.6, z = 0.09 * (1 - a); r.ball(z, z, z, GOLD, Math.cos(t) * q, 1.42 + Math.sin(t) * q, 0.1); } } s.lit(false);
   },
   hear: (_, fx) => fx.play(S.gong, 1.8, 260),
 };
@@ -79,18 +79,18 @@ function bird(r: Rig, s: Look) {
   const at = s.clock % OVER, sings = !s.n && s.age > 3 && at < TUNE * BEAT, beak = sings && at % BEAT < 0.3 ? 0.06 : 0, glad = s.n ? s.since(20) : 1e4, loop = glad < 5 ? glad / 5 : 0, a = loop * TAU * 3, far = Math.sin(loop * Math.PI) * 2.4;
   if (sings) tuneOf(s.is).forEach((n, i) => { crotchet(r, at - i * BEAT, (i - 1.5) * 0.5, 3.1, 0.2, NOTES[n]); });
   r.push().move(Math.sin(a) * far, 2.76 + Math.sin(loop * Math.PI) * 1.6 + (beak ? 0.02 : 0), (Math.cos(a) - 1) * far).ry(loop ? a + Math.PI / 2 : Math.sin(s.now * 0.7) * 0.5).rx(beak * -2);
-  const flap = loop ? Math.sin(glad * 40) * 0.9 : 0; r.up(0.24, 0.24, 0.3, '#2f9be0', 0, 0.06, 0).up(0.2, 0.18, 0.22, '#2f9be0', 0, 0.27, 0.06).up(0.18, 0.16, 0.06, '#ffb14a', 0, 0.08, 0.14).up(0.06, 0.1, 0.06, '#1f78b8', 0, 0.43, 0.04); for (const x of both) { r.up(0.03, 0.07, 0.03, ORANGE, x * 0.05, 0, 0.02).box(0.04, 0.05, 0.03, INK, x * 0.08, 0.38, 0.175); r.push().move(x * 0.12, 0.24, 0).rz(x * flap).box(0.05, 0.15, 0.24, '#1f78b8', x * 0.02, -0.05, -0.02).pop(); }
+  const flap = loop ? Math.sin(glad * 40) * 0.9 : 0; r.soft(0.24, 0.24, 0.3, '#2f9be0', 0, 0.18, 0, 0.8).soft(0.2, 0.18, 0.22, '#2f9be0', 0, 0.36, 0.06, 0.8).up(0.18, 0.16, 0.06, '#ffb14a', 0, 0.08, 0.14).can(0.06, 0.1, 0.06, '#1f78b8', 0, 0.48, 0.04); for (const x of both) { r.pill(0.03, 0.07, 0.03, ORANGE, x * 0.05, 0.035, 0.02).box(0.04, 0.05, 0.03, INK, x * 0.08, 0.38, 0.175); r.push().move(x * 0.12, 0.24, 0).rz(x * flap).box(0.05, 0.15, 0.24, '#1f78b8', x * 0.02, -0.05, -0.02).pop(); }
   r.box(0.07, 0.03, 0.1, YELLOW, 0, 0.35 + beak * 0.3, 0.21).box(0.06, 0.025, 0.08, YELLOW, 0, 0.32 - beak * 0.5, 0.2).push().move(0, 0.2, -0.16).rx(0.5 + Math.sin(s.now * 5) * 0.08).box(0.12, 0.04, 0.22, '#1f78b8', 0, 0, -0.08).pop().pop();
 }
 /** Five long tubes in a bent-wood arch, each banded in the colour of its note. */
 export function hung(r: Rig, s: Look) {
-  for (const x of both) { r.up(0.17, 2.3, 0.17, BOARD, x * 1.22, 0, 0).up(0.42, 0.14, 0.42, STONE, x * 1.22, 0, 0).push().move(x * 1.05, 2.4, 0).rz(x * 0.75).box(0.16, 0.6, 0.17, BOARD).pop(); r.box(0.1, 0.34, 0.08, LEAF, x * 1.22, 1.7, 0.1).box(0.2, 0.16, 0.06, LEAF, x * 1.16, 0.9, 0.1); }
-  r.up(1.9, 0.17, 0.17, BOARD, 0, 2.52, 0).up(0.5, 0.1, 0.24, WOOD, 0, 2.67, 0);
+  for (const x of both) { r.can(0.17, 2.3, 0.17, BOARD, x * 1.22, 1.15).can(0.42, 0.14, 0.42, STONE, x * 1.22, 0.07).push().move(x * 1.05, 2.4, 0).rz(x * 0.75).box(0.16, 0.6, 0.17, BOARD).pop(); r.box(0.1, 0.34, 0.08, LEAF, x * 1.22, 1.7, 0.1).box(0.2, 0.16, 0.06, LEAF, x * 1.16, 0.9, 0.1); }
+  r.pill(1.9, 0.17, 0.17, BOARD, 0, 2.605).up(0.5, 0.1, 0.24, WOOD, 0, 2.67, 0);
   for (let i = 0; i < 5; i++) {
     const age = s.since(i), l = 1.4 - i * 0.19, x = (i - 2) * 0.42;
     r.push().move(x, 2.5, 0).rx(sway(age, 1.3, 0.8) * 0.4 + Math.sin(s.now * 1.1 + i * 1.3) * 0.025).rz(Math.sin(s.now * 0.8 + i) * 0.02);
-    r.box(0.02, 0.36, 0.02, CREAM, 0, -0.18, 0).up(0.13, l, 0.13, i & 1 ? '#e2c98a' : '#d8b86a', 0, -0.36 - l, 0).up(0.16, 0.06, 0.16, WHITE, 0, -0.42, 0);
-    s.lit(age < 0.6).up(0.17, 0.2, 0.17, NOTES[i], 0, -0.36 - l * 0.55, 0).up(0.17, 0.09, 0.17, NOTES[i], 0, -0.36 - l + 0.03, 0); s.lit(false).pop();
+    r.pill(0.02, 0.36, 0.02, CREAM, 0, -0.18, 0).can(0.13, l, 0.13, i & 1 ? '#e2c98a' : '#d8b86a', 0, -0.36 - l + l / 2).can(0.16, 0.06, 0.16, WHITE, 0, -0.39);
+    s.lit(age < 0.6).can(0.17, 0.2, 0.17, NOTES[i], 0, -0.36 - l * 0.55 + 0.1).can(0.17, 0.09, 0.17, NOTES[i], 0, -0.36 - l + 0.03 + 0.045); s.lit(false).pop();
     crotchet(r, age, x, 1.6, 0.35, NOTES[i]);
   }
 }
@@ -102,14 +102,14 @@ export const piano: Kind = {
   look(r, s) {
     const c = '#7a4a2e', c2 = '#5b3420', thunk = sway(s.since(8), 5, 5) * 0.03;
     r.push().move(0, 0, thunk).up(1.56, 1.2, 0.42, c, 0, 0.08, -0.16).up(1.7, 0.08, 0.56, c2, 0, 1.28, -0.12).up(1.66, 0.1, 0.72, c2, 0, 0, 0);
-    for (const x of both) r.up(0.12, 0.72, 0.36, c2, x * 0.77, 0, 0.2).up(0.12, 0.2, 0.42, c, x * 0.77, 0.72, 0.18).box(0.05, 0.05, 0.16, BRASS, x * 0.6, 0.98, 0.12).box(0.08, 0.14, 0.08, CREAM, x * 0.6, 1.08, 0.18);
+    for (const x of both) r.up(0.12, 0.72, 0.36, c2, x * 0.77, 0, 0.2).up(0.12, 0.2, 0.42, c, x * 0.77, 0.72, 0.18).pill(0.05, 0.05, 0.16, BRASS, x * 0.6, 0.98, 0.12).can(0.08, 0.14, 0.08, CREAM, x * 0.6, 1.08, 0.18);
     // Panels, music on its rest and a keyboard with a tooth missing.
     r.box(1.2, 0.34, 0.03, '#8f5a38', 0, 1.08, 0.06).box(1.2, 0.5, 0.03, '#8f5a38', 0, 0.36, 0.06).up(1.5, 0.06, 0.34, c2, 0, 0.7, 0.2).box(0.62, 0.36, 0.02, WHITE, 0, 1.1, 0.09); for (let i = 0; i < 4; i++) r.box(0.5, 0.012, 0.01, INK, 0, 1.2 - i * 0.07, 0.102);
     for (let i = 0; i < 8; i++) { const down = s.since(i) < 0.18 ? 0.03 : 0, lit = s.since(i) < 0.3; r.up(0.178, 0.05, 0.28, lit ? PARTY[i] : WHITE, (i - 3.5) * 0.185, 0.77 - down, 0.23); if (i % 7 !== 2 && i % 7 !== 6 && i < 7) r.up(0.09, 0.06, 0.16, INK, (i - 3) * 0.185, 0.8, 0.17); }
     for (const x of both) r.box(0.08, 0.04, 0.16, BRASS, x * 0.12, 0.1, 0.3);
     // A flowerpot and a moth-eaten stool.
-    r.up(0.2, 0.18, 0.2, '#c8623c', -0.6, 1.36, -0.14).up(0.05, 0.24, 0.05, LEAF, -0.6, 1.54, -0.14).box(0.18, 0.12, 0.18, PINK, -0.6, 1.82, -0.14);
-    drum(r, 0.24, 0.1, RED, 0.44, 0.1, 0.86); r.up(0.1, 0.44, 0.1, c2, 0.1, 0, 0.86).up(0.4, 0.05, 0.08, c2, 0.1, 0, 0.86).up(0.08, 0.05, 0.4, c2, 0.1, 0, 0.86);
+    r.can(0.2, 0.18, 0.2, '#c8623c', -0.6, 1.45, -0.14).pill(0.05, 0.24, 0.05, LEAF, -0.6, 1.66, -0.14).can(0.18, 0.12, 0.18, PINK, -0.6, 1.82, -0.14);
+    drum(r, 0.24, 0.1, RED, 0.44, 0.1, 0.86); r.can(0.1, 0.44, 0.1, c2, 0.1, 0.22, 0.86).up(0.4, 0.05, 0.08, c2, 0.1, 0, 0.86).up(0.08, 0.05, 0.4, c2, 0.1, 0, 0.86);
     r.pop();
     for (let i = 0; i < 8; i++) crotchet(r, s.since(i), (i - 3.5) * 0.185, 1.35, 0.2, PARTY[i]);
   },
@@ -124,13 +124,13 @@ export const mushrooms: Kind = {
   look(r, s) {
     CAPS.forEach(([x, z, q, c], i) => {
       const age = s.since(i), flat = 1 - clamp(sway(age, 3.2, 5) * 1.2, -0.3, 0.5), wide = 1 + (1 - flat) * 0.35;
-      r.push().move(x, 0, z).rz((hash(i, 3) - 0.5) * 0.2).up(q * 0.62, q * 1.5 * flat, q * 0.62, CREAM).up(q * 0.8, q * 0.16, q * 0.8, '#e9dcc0');
-      r.move(0, q * 1.2 * flat, 0); drum(r, q * wide, q * 0.42 * flat, c); drum(r, q * 0.74 * wide, q * 0.3 * flat, c, q * 0.4 * flat); drum(r, q * 1.02 * wide, q * 0.1, '#f7dcc0', -q * 0.06);
-      for (let j = 0; j < 5; j++) { const a = j * TAU / 5 + i, d = q * 0.62 * wide; r.box(q * 0.24, q * 0.12, q * 0.24, WHITE, Math.cos(a) * d, q * 0.45 * flat, Math.sin(a) * d); } r.box(q * 0.3, q * 0.1, q * 0.3, WHITE, 0, q * 0.72 * flat, 0).pop();
+      r.push().move(x, 0, z).rz((hash(i, 3) - 0.5) * 0.2).can(q * 0.62, q * 1.5 * flat, q * 0.62, CREAM, 0, (q * 1.5 * flat) / 2).can(q * 0.8, q * 0.16, q * 0.8, '#e9dcc0', 0, (q * 0.16) / 2);
+      r.move(0, q * 1.2 * flat, 0); r.dome(q * 2.1 * wide, q * 0.95 * flat, q * 2.1 * wide, c); drum(r, q * 1.02 * wide, q * 0.1, '#f7dcc0', -q * 0.06);
+      for (let j = 0; j < 5; j++) { const a = j * TAU / 5 + i, d = q * 0.62 * wide; r.can(q * 0.24, q * 0.12, q * 0.24, WHITE, Math.cos(a) * d, q * 0.45 * flat, Math.sin(a) * d); } r.can(q * 0.3, q * 0.1, q * 0.3, WHITE, 0, q * 0.72 * flat, 0).pop();
       // Spores, puffed out.
-      if (during(age, 0, 1.4)) for (let j = 0; j < 8; j++) { const a = hash(j, i) * TAU, d = q + age * (0.4 + hash(i, j) * 0.5), k = 0.05 * (1 - age / 1.4); r.box(k, k, k, '#fff2c8', x + Math.cos(a) * d, q * 1.4 + age * 0.8 * hash(j, 7), z + Math.sin(a) * d); }
+      if (during(age, 0, 1.4)) for (let j = 0; j < 8; j++) { const a = hash(j, i) * TAU, d = q + age * (0.4 + hash(i, j) * 0.5), k = 0.05 * (1 - age / 1.4); r.ball(k, k, k, '#fff2c8', x + Math.cos(a) * d, q * 1.4 + age * 0.8 * hash(j, 7), z + Math.sin(a) * d); }
     });
-    for (let i = 0; i < 6; i++) r.up(0.05, 0.2 + hash(i) * 0.14, 0.05, LEAF, Math.cos(i * 1.1) * 1.15, 0, Math.sin(i * 1.1) * 0.85);
+    for (let i = 0; i < 6; i++) r.can(0.05, 0.2 + hash(i) * 0.14, 0.05, LEAF, Math.cos(i * 1.1) * 1.15, (0.2 + hash(i) * 0.14) / 2, Math.sin(i * 1.1) * 0.85);
   },
   hear: (s, fx) => fx.play(S.tub([-5, -3, -1, 1, 3][s.on]), 1, 75),
 };
@@ -149,9 +149,9 @@ export const jukebox: Kind = {
     r.box(0.52, 0.09, 0.08, tube(5), 0, 1.47, 0.29);
     // The window, a record going round behind it, and rows of buttons.
     r.box(0.62, 0.4, 0.04, on ? '#ffe9a8' : '#e8c777', 0, 1.02, 0.275); s.lit(false);
-    r.push().move(0, 1, 0.31).rz(on ? -s.age * 5 : 0.3); disc(r, 0.17, 0.02, INK); r.box(0.1, 0.1, 0.03, PARTY[s.n % 8]).box(0.02, 0.26, 0.025, IRON).pop();
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) r.box(0.08, 0.05, 0.04, (i + j) & 1 ? WHITE : RED, (i - 2) * 0.12, 0.72 - j * 0.08, 0.3);
-    r.box(0.56, 0.36, 0.04, '#6b2f1c', 0, 0.36, 0.285); for (let i = 0; i < 5; i++) r.box(0.05, 0.36, 0.05, BRASS, (i - 2) * 0.12, 0.36, 0.29);
+    r.push().move(0, 1, 0.31).rz(on ? -s.age * 5 : 0.3); disc(r, 0.17, 0.02, INK); r.ball(0.1, 0.1, 0.03, PARTY[s.n % 8]).box(0.02, 0.26, 0.025, IRON).pop();
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) r.soft(0.08, 0.05, 0.04, (i + j) & 1 ? WHITE : RED, (i - 2) * 0.12, 0.72 - j * 0.08, 0.3, 0.8);
+    r.box(0.56, 0.36, 0.04, '#6b2f1c', 0, 0.36, 0.285); for (let i = 0; i < 5; i++) r.pill(0.05, 0.36, 0.05, BRASS, (i - 2) * 0.12, 0.36, 0.29);
     disc(r, 0.09, 0.06, GOLD, 0, 1.52, 0.28); r.pop();
     if (on) for (let i = 0; i < 4; i++) crotchet(r, (s.age + i * 0.42) % 1.7, (hash(i, Math.floor((s.age + i * 0.42) / 1.7)) - 0.5) * 1.1, 1.6, 0.2, PARTY[(i + s.n) % 8]);
   },
@@ -169,14 +169,14 @@ export const weathercock: Kind = {
     t.n++; t.on = Math.round((a - t.yaw) / TAU * POINTS + POINTS * 4) % POINTS;
   },
   look(r, s) {
-    r.up(0.42, 0.2, 0.42, STONE).up(0.1, 2.5, 0.1, IRON, 0, 0.1, 0); drum(r, 0.12, 0.1, BRASS, 1.3);
-    r.up(0.9, 0.035, 0.035, IRON, 0, 2.2, 0).up(0.035, 0.035, 0.9, IRON, 0, 2.2, 0);
+    r.can(0.42, 0.2, 0.42, STONE, 0, 0.1).can(0.1, 2.5, 0.1, IRON, 0, 1.35); drum(r, 0.12, 0.1, BRASS, 1.3);
+    r.pill(0.9, 0.035, 0.035, IRON, 0, 2.2175).pill(0.035, 0.035, 0.9, IRON, 0, 2.2175);
     for (const [ch, a] of [['N', Math.PI], ['E', Math.PI / 2], ['S', 0], ['W', -Math.PI / 2]] as const) { r.push().ry(a).move(0, 2.24, 0.5); word(r, ch, 0, 0, 0, 0.035, BRASS); r.pop(); }
     const left = clamp(1 - s.age / 5.5), wind = Math.sin(s.now * 0.7 + s.i) * 0.05 + Math.sin(s.now * 1.9) * 0.02;
     r.push().move(0, 2.62, 0).ry((s.n ? s.on / POINTS : hash(s.i)) * TAU + left ** 2.4 * 40 + wind);
     // An arrow along z, and the bird over it.
-    r.box(0.05, 0.05, 1.15, BRASS, 0, 0, 0).push().move(0, 0, 0.6).rx(Math.PI / 4).box(0.05, 0.2, 0.2, GOLD).pop().box(0.04, 0.3, 0.2, GOLD, 0, 0.02, -0.5);
-    r.up(0.07, 0.26, 0.42, RED, 0, 0.12, 0.02).up(0.07, 0.3, 0.16, RED, 0, 0.32, 0.18).box(0.05, 0.07, 0.12, GOLD, 0, 0.56, 0.3).box(0.06, 0.1, 0.18, '#ff7a5c', 0, 0.67, 0.18).box(0.06, 0.12, 0.05, '#ff7a5c', 0, 0.45, 0.27).box(0.075, 0.04, 0.04, INK, 0, 0.57, 0.2);
+    r.pill(0.05, 0.05, 1.15, BRASS, 0, 0, 0).push().move(0, 0, 0.6).rx(Math.PI / 4).box(0.05, 0.2, 0.2, GOLD).pop().box(0.04, 0.3, 0.2, GOLD, 0, 0.02, -0.5);
+    r.up(0.07, 0.26, 0.42, RED, 0, 0.12, 0.02).up(0.07, 0.3, 0.16, RED, 0, 0.32, 0.18).box(0.05, 0.07, 0.12, GOLD, 0, 0.56, 0.3).box(0.06, 0.1, 0.18, '#ff7a5c', 0, 0.67, 0.18).box(0.06, 0.12, 0.05, '#ff7a5c', 0, 0.45, 0.27).pill(0.075, 0.04, 0.04, INK, 0, 0.57, 0.2);
     for (let i = 0; i < 4; i++) r.push().move(0, 0.3, -0.18).rx(0.5 + i * 0.34).box(0.055, 0.42, 0.09, [TEAL, BLUE, TEAL, GREEN][i], 0, 0.2, 0).pop(); r.box(0.09, 0.14, 0.22, '#c43a2c', 0, 0.27, 0);
     r.pop();
   },
@@ -188,19 +188,19 @@ export const cuckoo: Kind = {
   name: 'cuckoo', where: [{ n: 3, at: ['Thunder Peaks', 'Granite Valley', 'Mirror Lake', 'Giant Grove'], room: 0.75, tall: 2.9 }],
   holds: [[0, 1.85, 0, 1.15, 1.5, 0.65]], solid: [[0, 0, 0.2, 2.6]], rest: 3.6, shade: 0.9, gives: { odds: 0.3, of: ['paint', 'smock'] },
   look(r, s) {
-    r.up(0.24, 1.4, 0.24, DARK).up(0.6, 0.14, 0.6, DARK).box(0.4, 0.12, 0.3, WOOD, 0, 1.3, 0);
+    r.can(0.24, 1.4, 0.24, DARK, 0, 0.7).can(0.6, 0.14, 0.6, DARK, 0, 0.07).box(0.4, 0.12, 0.3, WOOD, 0, 1.3, 0);
     r.up(0.92, 0.9, 0.46, '#8a5530', 0, 1.36, 0).up(1, 0.08, 0.54, DARK, 0, 1.34, 0); for (const x of both) r.up(0.07, 0.9, 0.5, DARK, x * 0.45, 1.36, 0);
-    for (const x of both) r.push().move(x * 0.33, 2.5, 0).rz(-x * 0.78).box(0.98, 0.09, 0.72, '#5f7f3a').box(0.98, 0.05, 0.74, '#7fa04e', 0, 0.05, 0).box(0.06, 0.12, 0.76, WHITE, x * 0.47, 0, 0).pop(); r.up(0.5, 0.36, 0.42, '#8a5530', 0, 2.24, 0).up(0.24, 0.3, 0.4, '#8a5530', 0, 2.5, 0);
+    for (const x of both) r.push().move(x * 0.33, 2.5, 0).rz(-x * 0.78).box(0.98, 0.09, 0.72, '#5f7f3a').box(0.98, 0.05, 0.74, '#7fa04e', 0, 0.05, 0).box(0.06, 0.12, 0.76, WHITE, x * 0.47, 0, 0).pop(); r.soft(0.5, 0.36, 0.42, '#8a5530', 0, 2.42, 0, 0.8).soft(0.24, 0.3, 0.4, '#8a5530', 0, 2.65, 0, 0.8);
     // The dial, a leaf at each corner, and the pendulum and its two fir cones.
-    disc(r, 0.29, 0.05, CREAM, 0, 1.72, 0.24); disc(r, 0.33, 0.03, DARK, 0, 1.72, 0.232); for (let i = 0; i < 12; i++) r.box(0.03, 0.03, 0.02, INK, Math.sin(i * TAU / 12) * 0.23, 1.72 + Math.cos(i * TAU / 12) * 0.23, 0.275);
+    disc(r, 0.29, 0.05, CREAM, 0, 1.72, 0.24); disc(r, 0.33, 0.03, DARK, 0, 1.72, 0.232); for (let i = 0; i < 12; i++) r.ball(0.03, 0.03, 0.02, INK, Math.sin(i * TAU / 12) * 0.23, 1.72 + Math.cos(i * TAU / 12) * 0.23, 0.275);
     const run = s.age < 3 ? s.age * 9 : 0; for (const [l, a] of [[0.2, s.now * 0.05 + run], [0.13, s.now * 0.004 + 2 + run / 12]]) r.push().move(0, 1.72, 0.285).rz(-a).box(0.03, l, 0.015, INK, 0, l / 2, 0).pop();
-    for (const x of both) r.push().move(x * 0.36, 1.46, 0.25).rz(x * 0.6).box(0.2, 0.1, 0.05, LEAF).pop().box(0.02, 0.5 - x * 0.12, 0.02, BRASS, x * 0.2, 1.1 + x * 0.06, 0.2).box(0.1, 0.18, 0.1, '#6b4426', x * 0.2, 0.8 + x * 0.12, 0.2);
+    for (const x of both) r.push().move(x * 0.36, 1.46, 0.25).rz(x * 0.6).box(0.2, 0.1, 0.05, LEAF).pop().can(0.02, 0.5 - x * 0.12, 0.02, BRASS, x * 0.2, 1.1 + x * 0.06, 0.2).can(0.1, 0.18, 0.1, '#6b4426', x * 0.2, 0.8 + x * 0.12, 0.2);
     r.push().move(0, 1.36, 0.16).rz(Math.sin(s.now * 3.4) * 0.22).box(0.03, 0.44, 0.02, DARK, 0, -0.22, 0); disc(r, 0.1, 0.04, BRASS, 0, -0.46, 0); r.pop();
     // Out it comes, three times.
     let k = 0; for (let i = 0; i < 3; i++) k = Math.max(k, ease(s.age, 0.12, COMES + i * EACH - 0.1) - ease(s.age, 0.16, COMES + i * EACH + 0.55));
     const ajar = ease(s.age, 0.15, 0.1) - ease(s.age, 0.2, 3); r.box(0.3, 0.32, 0.02, '#3a2416', 0, 2.22, 0.23);
-    for (const x of both) r.push().move(x * 0.16, 2.22, 0.24).ry(x * ajar * 2).box(0.16, 0.32, 0.03, RED, -x * 0.08, 0, 0).box(0.04, 0.04, 0.04, GOLD, -x * 0.13, 0, 0.02).pop();
-    if (k > 0.02) { r.push().move(0, 2.2, 0.08 + k * 0.5); r.box(0.04, 0.04, 0.6, IRON, 0, -0.1, -0.2).box(0.16, 0.16, 0.24, YELLOW).box(0.14, 0.14, 0.14, YELLOW, 0, 0.13, 0.08).box(0.06, 0.05, 0.12, ORANGE, 0, 0.12, 0.2); for (const x of both) r.box(0.03, 0.04, 0.04, INK, x * 0.07, 0.17, 0.12).push().move(x * 0.09, 0.02, -0.02).rz(-x * (0.4 + k * 0.9)).box(0.03, 0.14, 0.18, ORANGE, 0, -0.05, 0).pop(); r.pop(); }
+    for (const x of both) r.push().move(x * 0.16, 2.22, 0.24).ry(x * ajar * 2).box(0.16, 0.32, 0.03, RED, -x * 0.08, 0, 0).ball(0.04, 0.04, 0.04, GOLD, -x * 0.13, 0, 0.02).pop();
+    if (k > 0.02) { r.push().move(0, 2.2, 0.08 + k * 0.5); r.pill(0.04, 0.04, 0.6, IRON, 0, -0.1, -0.2).pill(0.16, 0.16, 0.24, YELLOW).ball(0.14, 0.14, 0.14, YELLOW, 0, 0.13, 0.08).box(0.06, 0.05, 0.12, ORANGE, 0, 0.12, 0.2); for (const x of both) r.box(0.03, 0.04, 0.04, INK, x * 0.07, 0.17, 0.12).push().move(x * 0.09, 0.02, -0.02).rz(-x * (0.4 + k * 0.9)).box(0.03, 0.14, 0.18, ORANGE, 0, -0.05, 0).pop(); r.pop(); }
   },
   hear: (_, fx) => { fx.play(S.after([0, S.clunk], [COMES, S.cuckoo], [COMES + EACH, S.cuckoo], [COMES + 2 * EACH, S.cuckoo], [3.05, S.clunk]), 1.3, 90); },
 };

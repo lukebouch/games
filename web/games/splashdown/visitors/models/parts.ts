@@ -24,6 +24,13 @@ export const RED = '#e2483d', CREAM = '#fff3dc', GOLD = '#ffc53d', TEAL = '#1f9e
 export const GAY = [RED, GOLD, TEAL, SKY, PINK, LIME];
 export const both = [-1, 1] as const, glow = { glow: true } as const, off = { off: true } as const;
 
+/** What `f` builds is there to be touched, and drawn only as part of some sculpture. */
+export function unseen(k: Kit, f: () => void) { const from = k.boxes.length; f(); for (const b of k.boxes.slice(from)) if (!b.axle) b.rough = true; }
+/** Something drawn smooth (poster/sculpt.ts, where `name` says how), its bottom's middle at x, y, z and `w` by `h` by `d` big. `rough` builds the boxes it is touched as, which are not drawn. */
+export function sculpt(k: Kit, name: string, w: number, h: number, d: number, x: number, y: number, z: number, rough: () => void = () => {}, f: Flags = {}) {
+  unseen(k, rough);
+  k.boxes.push({ x0: x - w / 2, y0: y, z0: z - d / 2, x1: x + w / 2, y1: y + h, z1: z + d / 2, c: '#fff', deco: true, hide: true, ...f, form: { name, turn: 0 } });
+}
 /** A thin box from one point to another, any way it goes. */
 export function rod(k: Kit, a: P3, b: P3, t: number, c: string, f: Flags = {}, w = t) {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];

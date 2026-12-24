@@ -77,7 +77,7 @@ export const circles: State = {
   answers: [{ at: [-12, 17.4, -26.4], r: 1.8, sound: moo, lasts: 1.5 }], hums: [{ at: [X, G + 1, Z], every: [1.4, 1.4], far: 24, loud: 0.7, sound: hum }],
   draw(r, t) {
     // Rings of light going up from the disc, which is what will happen to whoever stands on it.
-    for (let i = 0; i < 4; i++) { const u = (t * 0.45 + i / 4) % 1, q = 1.15 * (1 - u * 0.45), s = 0.09 * (1 - u); r.push().move(X, G + 1 + u * 5.5, Z).ry(t + i); for (let j = 0; j < 8; j++) r.push().ry(j * Math.PI / 4).box(q * 0.62, s, s, j % 2 ? '#8dfcd8' : '#d8fff2', 0, 0, q).pop(); r.pop(); }
-    for (let j = 0; j < 10; j++) { const a = j * Math.PI / 5, on = Math.floor(t * 6) % 10 === j; r.box(0.16, 0.14, 0.16, on ? '#ffffff' : ['#ff6b5b', '#ffc53d', '#8dfcd8'][j % 3], X + Math.cos(a) * 1.5, G + 0.44, Z + Math.sin(a) * 1.5); }
+    for (let i = 0; i < 4; i++) { const u = (t * 0.45 + i / 4) % 1, q = 1.15 * (1 - u * 0.45), s = 0.09 * (1 - u); r.push().move(X, G + 1 + u * 5.5, Z).ry(t + i); for (let j = 0; j < 8; j++) r.push().ry(j * Math.PI / 4).pill(q * 0.62, s, s, j % 2 ? '#8dfcd8' : '#d8fff2', 0, 0, q).pop(); r.pop(); }
+    for (let j = 0; j < 10; j++) { const a = j * Math.PI / 5, on = Math.floor(t * 6) % 10 === j; r.can(0.16, 0.14, 0.16, on ? '#ffffff' : ['#ff6b5b', '#ffc53d', '#8dfcd8'][j % 3], X + Math.cos(a) * 1.5, G + 0.44, Z + Math.sin(a) * 1.5); }
   },
 };

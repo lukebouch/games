@@ -136,8 +136,8 @@ export const showSwimmers: Show = stage => {
       const u = f.at / f.life, near = clamp((Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z) - 0.4) / 0.8, 0, 1);
       if (!near) continue;
       r.reset().move(f.x, f.y, f.z);
-      if (f.kind === FOAM) { const s = near * f.s * (1 + u * 1.6) * Math.min(1, (1 - u) * 2.4); r.ry(f.s * 60).box(s, 0.025, s * 0.7, '#f4fdff'); }
-      else r.box(f.s * near, f.s * 1.5 * near, f.s * near, '#d6faff');
+      if (f.kind === FOAM) { const s = near * f.s * (1 + u * 1.6) * Math.min(1, (1 - u) * 2.4); r.ry(f.s * 60)[r.smooth ? 'ball' : 'box'](s, 0.025, s * 0.7, '#f4fdff'); }
+      else r[r.smooth ? 'ball' : 'box'](f.s * near, f.s * 1.5 * near, f.s * near, '#d6faff');
     }
   }
   return {

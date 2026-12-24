@@ -7,7 +7,7 @@ import { still } from '../../kit/canvas/motion.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 
 /** What water thrown about is made of, for Spray to take in turn. */
-export const DROPS: readonly string[] = ['#ffffff', '#8fe2ff', '#4cc3f5'];
+export const DROPS: readonly string[] = ['#ffffff', '#d6faff', '#8fd9d2'];
 /** Water on whoever it got: their body, and your own screen. */
 export const SOAKED = '#62d0fa';
 const BODY = '#62d0fa', PALE = '#a8ebff', SHINE = '#ffffff', BEAD = '#d9f7ff';
@@ -134,8 +134,14 @@ export class Streams {
       const u = Math.max(-0.5, Math.min(0.5, ((eye.x - x) * dx + (eye.y - y) * dy + (eye.z - z) * dz) / (l * l))), close = Math.hypot(x + dx * u - eye.x, y + dy * u - eye.y, z + dz * u - eye.z);
       // It spreads as it goes, though what comes right at the eye stays thin enough to see past. Further off it is drawn a little thicker, or it would come and go between the pixels.
       const e = now - mid, wide = Math.max(fat * (0.6 + Math.min(1.5, mid * 3.2)) * (calm ? 1 : 0.88 + 0.24 * Math.abs(Math.sin(e * 60))), near * 0.0016) * Math.min(1, s.by === this.myId ? close / 0.5 : Math.hypot(x - eye.x, y - eye.y, z - eye.z) / 3);
-      r.reset().move(x, y, z).ry(Math.atan2(-dx, -dz)).rx(Math.atan2(dy, Math.hypot(dx, dz))).box(wide, wide, l * 1.04, (i + s.seed) % 3 ? BODY : PALE);
+      r.reset().move(x, y, z).ry(Math.atan2(-dx, -dz)).rx(Math.atan2(dy, Math.hypot(dx, dz)))[r.smooth ? 'pill' : 'box'](wide, wide, r.smooth ? l + wide * 0.9 : l * 1.04, r.smooth ? SHINE : (i + s.seed) % 3 ? BODY : PALE);
       this.count++;
+      if (r.smooth) {
+        // A ribbon cut from pale paper, with its shade along the underside, that breaks into beads.
+        if (shine) { r.pill(wide * 0.9, wide * 0.7, l + wide * 0.5, '#8fd9d2', 0, -wide * 0.24, 0); this.count++; }
+        if (beads && mid > 0.12 && !((i + s.seed) & 1)) { const q = 0.03 + 0.02 * ((s.seed + i) % 3); r.ball(q, q, q, SHINE, Math.sin(e * 47 + i) * wide * 1.6, Math.cos(e * 31 + i) * wide * 1.5, 0); this.count++; }
+        continue;
+      }
       if (shine) { r.box(wide * 0.45, wide * 0.3, l * 0.8, SHINE, -wide * 0.2, wide * 0.42, 0); this.count++; }
       if (beads && mid > 0.05 && !((i + s.seed) & 1)) { const q = 0.028 + 0.012 * ((s.seed + i) % 3); r.box(q, q, q * 1.9, BEAD, Math.sin(e * 47 + i) * wide * 1.9, Math.cos(e * 31 + i) * wide * 1.7, 0); this.count++; }
     }

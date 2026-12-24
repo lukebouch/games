@@ -23,11 +23,11 @@ export function moved(b: Baked, x: number, y: number, z: number): Baked {
   for (let i = 0; i < at.length; i += 3) { at[i] += x; at[i + 1] += y; at[i + 2] += z; }
   return { ...b, pos: at, idx: keep.slice(0, n) };
 }
-/** Lights one lot of visitors by themselves, on level ground, a little at a time, and puts them where they stand. */
+/** Works out what moves among one lot of visitors by themselves, on level ground, a little at a time, and puts it where they stand. The rest the look draws from the boxes. */
 function* baked(w: World, { visitor, ground: g, turn }: Party): Generator<void, Scene> {
   const alone = plot(w, visitor, turn, g.bare ? '#eed7a0' : '#86c353');
   yield;
-  const it = bake(alone, true);
+  const it = bake(alone, true, true);
   let r = it.next();
   while (!r.done) { yield; r = it.next(); }
   yield;

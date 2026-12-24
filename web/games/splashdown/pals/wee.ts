@@ -1,7 +1,7 @@
 // The pals that don't go on four legs: a duck with her ducklings in a row behind her, a parrot, and a crab that lives in a teacup. The birds are wildlife's own (wildlife/fowl.ts), dressed up a little.
 import { angle } from '../../../kit/math.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
+import { GLINT, INK, SIDES, blocks, clamp01, egg, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
 import { bird, chickOf, duckOf, macawOf, type Bird } from '../wildlife/fowl.ts';
 import type { Look } from './body.ts';
 import { ABOARD, GLADLY, MOPES, SHAKES, SHOULDER, type Pal } from './go.ts';
@@ -19,23 +19,23 @@ let talk = 0;
 const DUCKS: readonly Bird[] = [
   duckOf('#8a6544', '#b48d62', '#a37b52', '#8a6544', null, '#e59038'),
   // A straw hat, for the sun.
-  back(duckOf('#f4f1ea', '#ffffff', '#ffffff', '#ffffff', null, '#ff9d2e'), r => r.move(0, 0.125, -0.01).rz(0.1).box(0.27, 0.022, 0.27, '#f0cd78').box(0.15, 0.075, 0.15, '#f6d98d', 0, 0.045, 0).box(0.156, 0.028, 0.156, '#4f8fe0', 0, 0.026, 0).box(0.045, 0.045, 0.02, '#ff6f91', 0.05, 0.035, -0.085)),
+  back(duckOf('#f4f1ea', '#ffffff', '#ffffff', '#ffffff', null, '#ff9d2e'), r => r.move(0, 0.125, -0.01).rz(0.1).can(0.3, 0.024, 0.3, '#f0cd78').ball(0.17, 0.17, 0.17, '#f6d98d', 0, 0.02, 0).can(0.178, 0.03, 0.178, '#3f8f7a', 0, 0.022, 0).ball(0.055, 0.055, 0.03, '#ff6f91', 0.05, 0.03, -0.08)),
   duckOf('#2b3140', '#363e50', '#1f6e58', '#1f7a5c', null, '#5e6675'),
-  back(duckOf('#4d4a8c', '#e8a04b', '#7a3a78', '#1f7f6a', '#fff6e6', '#e8483c'), r => r.box(0.175, 0.055, 0.14, '#fff6e6', 0, 0.055, 0.005).push().move(0, 0.12, 0.05).rx(-0.4).box(0.09, 0.045, 0.17, '#e8713a', 0, 0, 0.02).pop()),
+  back(duckOf('#4d4a8c', '#e8a04b', '#7a3a78', '#1f7f6a', '#fff6e6', '#e8483c'), r => r.ball(0.185, 0.06, 0.16, '#fff6e6', 0, 0.055, 0.005).push().move(0, 0.11, 0.05).rx(-0.4).ball(0.1, 0.07, 0.22, '#e8713a', 0, 0, 0.02).pop()),
   duckOf('#8b8f9c', '#d9d6d0', '#7a3f2a', '#17805a', '#fff6e6', '#ffc93f'),
 ];
 const YELLOW = chickOf('#ffdf5c', '#f28a2c', true), BROWN = chickOf('#c99a5b', '#e59038', true), DARK = chickOf('#5d5a66', '#8f93a0', true), CYGNET = chickOf('#a7a5ad', '#4a4852', true);
 /** How many come after her, and how big a gap each keeps, in metres. */
 const BROOD = [4, 5, 4, 5, 5] as const, GAP = 0.36;
-const crest = (c: string, tall: number) => (r: Rig, p: Pose) => { if (p.far) return; for (let i = 0; i < 4; i++) r.push().move(0, 0.13, 0.03 - i * 0.03).rx(1.1 - i * 0.18 - p.alert * 0.75).up(0.035, tall - i * 0.02, 0.035, c).pop(); };
+const crest = (c: string, tall: number) => (r: Rig, p: Pose) => { if (p.far) return; for (let i = 0; i < 3; i++) r.push().move(0, 0.1, 0.03 - i * 0.04).rx(1.1 - i * 0.24 - p.alert * 0.75).pill(0.04, tall + 0.03 - i * 0.03, 0.055, c, 0, tall * 0.5, 0, 0.6).pop(); };
 const PARROTS: readonly Bird[] = [
   macawOf('#ef4137', '#ff4d34', '#ff733d', '#ffbd18', '#1674cc', '#fff1c9'), macawOf('#0a86c8', '#12a7b7', '#ffb52e', '#0f9ad8', '#284982', '#fff1c9'), macawOf('#45b04a', '#6cc24a', '#ffd23f', '#2f9e58', '#e2452f', '#fff1c9'),
   macawOf('#8f94a3', '#a9aebc', '#c5c9d4', '#7c8191', '#d63a3a', '#eceef3'), back(macawOf('#fffaf2', '#ffffff', '#fff3d6', '#f3eee2', '#ffe27a', '#ffffff'), crest('#ffd23f', 0.17)),
   // Somebody's idea of a joke.
-  back(macawOf('#d8342e', '#e23c33', '#ff733d', '#2f9e58', '#1f4f9e', '#fff1c9'), (r, p) => { r.box(0.226, 0.075, 0.08, '#1b1b24', 0.004, 0.055, -0.075); r.box(0.225, 0.02, 0.215, '#1b1b24', 0, 0.09, -0.03); if (p.far) return; r.push().move(0, 0.15, -0.01).box(0.23, 0.05, 0.22, '#1b1b24').box(0.3, 0.09, 0.04, '#1b1b24', 0, 0.03, -0.11).box(0.18, 0.07, 0.16, '#1b1b24', 0, 0.05, 0.02).box(0.31, 0.02, 0.045, '#ffc93f', 0, 0.075, -0.11).box(0.05, 0.05, 0.02, GLINT, 0, 0.03, -0.135).pop(); }),
+  back(macawOf('#d8342e', '#e23c33', '#ff733d', '#2f9e58', '#1f4f9e', '#fff1c9'), (r, p) => { r.ball(0.1, 0.085, 0.075, '#1b1b24', 0.075, 0.055, -0.075).can(0.222, 0.022, 0.225, '#1b1b24', 0, 0.085, -0.02); if (p.far) return; r.push().move(0, 0.15, -0.01).ball(0.25, 0.12, 0.23, '#1b1b24').ball(0.34, 0.16, 0.06, '#ffc93f', 0, 0.035, -0.075).ball(0.33, 0.14, 0.07, '#1b1b24', 0, 0.026, -0.08).ball(0.06, 0.06, 0.03, GLINT, 0, 0.035, -0.112).pop(); }),
 ];
 // A beak that opens as it speaks: its lower half, over the one that is drawn shut.
-const TALKERS = PARROTS.map(b => back(b, (r, p) => { if (talk > 0.05 && !p.far) r.push().move(0, -0.02, -0.14).rx(-0.7 * talk).box(0.07, 0.035, 0.1, INK, 0, -0.02, -0.03).pop(); }));
+const TALKERS = PARROTS.map(b => back(b, (r, p) => { if (talk > 0.05 && !p.far) r.push().move(0, -0.02, -0.14).rx(-0.7 * talk).pill(0.07, 0.04, 0.1, INK, 0, -0.02, -0.03).pop(); }));
 
 // ---- What they do with themselves
 let ground: About | null = null, who: Pal, sin = 0, cos = 1, high = 0, ox = 0, oz = 0, k = 1;
@@ -117,13 +117,13 @@ const CUPS: readonly Cup[] = [
 /** A cup standing on its foot. */
 export function cup(r: Rig, k: Cup | number, far: number) {
   const { c, band, dot, rim, two, tin } = typeof k === 'number' ? CUPS[Math.min(k, 4)] : k, w = tin ? 0.23 : 0.25;
-  r.up(w * 0.6, 0.03, w * 0.6, rim).up(w * 0.78, 0.07, w * 0.78, c, 0, 0.025, 0).up(w, 0.13, w * 0.72, c, 0, 0.08, 0).up(w * 0.72, 0.13, w, c, 0, 0.08, 0).push().ry(Math.PI / 4).up(w * 0.88, 0.128, w * 0.66, c, 0, 0.08, 0).up(w * 0.66, 0.128, w * 0.88, c, 0, 0.08, 0).pop();
+  r.can(w * 0.62, 0.035, w * 0.62, rim, 0, 0.017, 0); if (tin) r.can(w * 0.98, 0.19, w * 0.98, c, 0, 0.12, 0, 1, 0.5); else r.can(w, 0.19, w, c, 0, 0.12, 0, 1.45, 0.5);
   if (far > 1) return;
-  r.up(w * 1.03, 0.022, w * 0.74, rim, 0, 0.2, 0).up(w * 0.74, 0.022, w * 1.03, rim, 0, 0.2, 0).up(w * 0.74, 0.004, w * 0.74, '#5a3f36', 0, 0.221, 0).up(w * 1.015, 0.035, w * 0.735, band, 0, 0.115, 0).up(w * 0.735, 0.035, w * 1.015, band, 0, 0.115, 0);
-  for (const s of two ? SIDES : [1]) r.box(0.075, 0.025, 0.035, c, s * (w / 2 + 0.03), 0.185, 0).box(0.025, 0.1, 0.035, c, s * (w / 2 + 0.065), 0.14, 0).box(0.065, 0.025, 0.035, c, s * (w / 2 + 0.03), 0.095, 0);
-  if (!far && !tin) for (const s of SIDES) r.box(0.04, 0.04, w * 1.03, dot, s * 0.045, 0.165, 0).box(w * 1.03, 0.04, 0.04, dot, 0, 0.165, s * 0.045);
+  r.can(w * 1.05, 0.026, w * 1.05, rim, 0, 0.211, 0).can(w * 0.86, 0.006, w * 0.86, '#5a3f36', 0, 0.223, 0).can(w * (tin ? 1.02 : 0.99), 0.036, w * (tin ? 1.02 : 0.99), band, 0, 0.125, 0, tin ? 1 : 1.07);
+  for (const s of two ? SIDES : [1]) r.bone(s * w * 0.42, 0.185, 0, s * (w / 2 + 0.065), 0.17, 0, 0.032, 0.032, c).bone(s * (w / 2 + 0.065), 0.17, 0, s * w * 0.38, 0.085, 0, 0.032, 0.028, c);
+  if (!far && !tin) for (let i = 0; i < 6; i++) { const a = (i + 0.5) * Math.PI / 3; r.ball(0.042, 0.042, 0.042, dot, Math.sin(a) * w * 0.485, 0.168, Math.cos(a) * w * 0.485); }
 }
-const shell = (c: string): Block[] => [[0.25, 0.09, 0.17, c, 0, 0.09, -0.04]], SHELLS = CUPS.map(c => shell(c.shell));
+const shell = (c: string): Block[] => [egg(0.29, 0.13, 0.22, c, 0, 0.09, -0.04)], SHELLS = CUPS.map(c => shell(c.shell));
 function crab(r: Rig, d: Wee, p: Pal, q: Look, c: Cup) {
   const { t } = q, glad = p.doing === GLADLY || p.doing === HOP || p.doing === SPIN ? 1 : 0, hid = p.doing === SLEEP && p.since > 1 || p.doing === MOPES && p.since > 5 ? 1 : 0, busy = d.s * 16, l = Math.max(d.lie * 0.4, hid), walks = d.go;
   // Sideways, whichever way that is, with its face to whoever it is with.
@@ -131,17 +131,17 @@ function crab(r: Rig, d: Wee, p: Pal, q: Look, c: Cup) {
   const i = CUPS.indexOf(c);
   if (l < 0.95) {
     blocks(r, SHELLS[i], q.far);
-    if (q.far < 2) for (const s of SIDES) for (let j = 0; j < 3; j++) { const lift = Math.max(0, Math.sin(busy + j * 2.1 + (s < 0 ? 1 : 0))) * 0.05 * walks, z = -0.08 + j * 0.06; r.limb(s * 0.11, 0.09, z, s * 0.2, 0.12 + lift, z * 1.3, 0.032, c.shell); if (!q.far) r.limb(s * 0.2, 0.12 + lift, z * 1.3, s * 0.245, 0.012 + lift + 0.045 * l, z * 1.6, 0.024, INK); }
+    if (q.far < 2) for (const s of SIDES) for (let j = 0; j < 3; j++) { const lift = Math.max(0, Math.sin(busy + j * 2.1 + (s < 0 ? 1 : 0))) * 0.05 * walks, z = -0.08 + j * 0.06; r.bone(s * 0.11, 0.09, z, s * 0.2, 0.12 + lift, z * 1.3, 0.036, 0.034, c.shell); if (!q.far) r.bone(s * 0.2, 0.12 + lift, z * 1.3, s * 0.245, 0.012 + lift + 0.045 * l, z * 1.6, 0.03, 0.014, INK); }
     // Claws up, for whoever it is.
     const up = Math.max(d.alert * 0.5, glad, nowAndThen(POSE, 6, 1.4), d.says);
     for (const s of SIDES) {
       const snap = Math.max(0, Math.sin(t * 8 + s)) * up;
-      r.push().move(s * 0.13, 0.1, -0.13).ry(-s * 0.45).rx(up * (1 + 0.3 * Math.sin(t * 5 + s))).box(0.045, 0.045, 0.11, c.shell, 0, 0, -0.045).move(0, 0, -0.12).box(0.1, 0.085, 0.08, c.shell);
-      if (!q.far) r.push().rx(snap * 0.6).box(0.045, 0.035, 0.09, '#ffd9b8', -s * 0.022, 0.024, -0.075).pop().push().rx(-snap * 0.35).box(0.045, 0.035, 0.09, c.shell, s * 0.02, -0.022, -0.075).pop();
+      r.push().move(s * 0.13, 0.1, -0.13).ry(-s * 0.45).rx(up * (1 + 0.3 * Math.sin(t * 5 + s))).bone(0, 0, 0.01, 0, 0, -0.1, 0.04, 0.05, c.shell).move(0, 0, -0.12).ball(0.115, 0.1, 0.11, c.shell);
+      if (!q.far) r.push().rx(snap * 0.6).pill(0.05, 0.042, 0.11, '#ffd9b8', -s * 0.022, 0.024, -0.065).pop().push().rx(-snap * 0.35).pill(0.05, 0.042, 0.11, c.shell, s * 0.02, -0.022, -0.065).pop();
       r.pop();
     }
   }
-  if (q.far < 2) for (const s of SIDES) { const peep = 1 - 0.55 * hid; r.push().move(s * 0.05, 0.11 + 0.02 * hid, -0.105).rz(-s * (0.14 + 0.25 * nowAndThen(POSE, 3 + s, 0.6, s))).rx(-d.tilt * 0.5).up(0.022, 0.09 * peep, 0.022, c.shell).box(0.062, 0.062, 0.062, GLINT, 0, 0.115 * peep, 0).box(0.036, 0.042, 0.02, INK, -Math.sin(d.turn) * 0.016, 0.115 * peep, -0.028).pop(); }
+  if (q.far < 2) for (const s of SIDES) { const peep = 1 - 0.55 * hid; r.push().move(s * 0.05, 0.11 + 0.02 * hid, -0.105).rz(-s * (0.14 + 0.25 * nowAndThen(POSE, 3 + s, 0.6, s))).rx(-d.tilt * 0.5).can(0.026, 0.09 * peep, 0.026, c.shell, 0, 0.045 * peep, 0).ball(0.072, 0.072, 0.072, GLINT, 0, 0.115 * peep, 0).ball(0.04, 0.048, 0.03, INK, -Math.sin(d.turn) * 0.016, 0.115 * peep, -0.03).pop(); }
   // Leant back on it as it goes, and down over it like a lid when it has had enough.
   r.push().move(0, 0.135 + 0.055 * hid, 0.075 - 0.075 * hid).rx(-mix(1.95 + 0.06 * Math.sin(busy) * walks, Math.PI, hid)).move(0, -0.11, 0); cup(r, c, q.far); r.pop();
   r.pop();

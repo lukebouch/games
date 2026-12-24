@@ -1,10 +1,11 @@
 // How Splashdown's own guns look, in the hands, lying about and flying, built like Paintball's (guns.ts): the bore runs along -z, 3 cm above the middle of the receiver, and each fits in a pair of hands.
 import { C } from '../../paintball/look.ts';
-import { IRON, STEEL, bringModel } from '../../paintball/guns.ts';
+import { IRON, STEEL, bringModel, type Model } from '../../paintball/guns.ts';
 import { tint } from '../../paintball/models.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './guns.ts';
 import { CLEAR, GLEAM, WATER } from './soakers.ts';
+import { ODD, balloon as roundBalloon } from '../poster/body-arms.ts';
 
 const { ink, cream, yellow } = C;
 const wood = '#b0764a', dark = '#7a5232', brass = '#d9a441', glint = '#f3cf7a', rubber = '#e2483d', bark = '#8a5a34', cut = '#e3c08d', mint = '#8fe0cf', pink = '#ffa9c9', sky = '#a9ddff';
@@ -105,18 +106,21 @@ function slingshot(r: Rig, c: string, _fill: number, left: number, kick: number)
 }
 /** A water balloon, its knot behind. */
 function balloon(r: Rig, c: string) {
+  if (r.smooth) { roundBalloon(r, c, 0.18); return r; }
   return r.box(0.15, 0.15, 0.15, c).box(0.18, 0.1, 0.1, c).box(0.1, 0.18, 0.1, c).box(0.1, 0.1, 0.19, c).box(0.04, 0.04, 0.05, tint(c, 0.7), 0, 0, 0.11).box(0.05, 0.03, 0.02, '#fff', -0.04, 0.06, -0.08);
 }
 
-bringModel(BLUNDERBUSS, { barrel: 0.76, grip: [0, -0.16, 0.17], fore: [0, -0.13, -0.26], stock: 0.6, top: 0.27 }, blunderbuss);
-bringModel(BOUNCER, { barrel: 0.86, grip: [0, -0.2, 0.17], fore: [0, -0.17, -0.28], stock: 0.46, top: 0.33 }, bouncer);
-bringModel(BUBBLES, { barrel: 0.5, grip: [0, -0.2, 0.13], fore: [0, -0.27, -0.12], stock: 0.2, top: 0.24 }, bubbles);
-bringModel(SLINGSHOT, { barrel: 0.5, grip: [0, -0.02, 0.24], fore: [0, -0.26, -0.42], stock: 0.3, top: 0.22 }, slingshot);
+/** Round wherever smooth shapes are drawn. */
+const either = (g: OddGun, boxes: Model): Model => (r, ...how) => (r.smooth ? ODD[g] : boxes)(r, ...how);
+bringModel(BLUNDERBUSS, { barrel: 0.76, grip: [0, -0.16, 0.17], fore: [0, -0.13, -0.26], stock: 0.6, top: 0.27 }, either(BLUNDERBUSS, blunderbuss));
+bringModel(BOUNCER, { barrel: 0.86, grip: [0, -0.2, 0.17], fore: [0, -0.17, -0.28], stock: 0.46, top: 0.33 }, either(BOUNCER, bouncer));
+bringModel(BUBBLES, { barrel: 0.5, grip: [0, -0.2, 0.13], fore: [0, -0.27, -0.12], stock: 0.2, top: 0.24 }, either(BUBBLES, bubbles));
+bringModel(SLINGSHOT, { barrel: 0.5, grip: [0, -0.02, 0.24], fore: [0, -0.26, -0.42], stock: 0.3, top: 0.22 }, either(SLINGSHOT, slingshot));
 
 /** One of each gun's in the air, from its middle, with -z the way it is going. `age` is in seconds. */
 export const FLYING: Record<OddGun, (r: Rig, c: string, age: number, seed: number, film: Rig) => void> = {
-  [BLUNDERBUSS]: (r, _c, _age, seed) => { const s = 0.075 + seed % 4 * 0.012; r.box(s, s, s * 2.2, seed % 3 ? WATER : GLEAM); },
-  [BOUNCER]: (r, c, age, seed) => { r.rx(-age * 13).rz(seed).box(0.2, 0.14, 0.14, WATER).box(0.14, 0.2, 0.14, WATER).box(0.14, 0.14, 0.2, WATER).box(0.215, 0.05, 0.05, c).box(0.05, 0.215, 0.05, c).box(0.05, 0.05, 0.215, c); },
+  [BLUNDERBUSS]: (r, _c, _age, seed) => { const s = 0.075 + seed % 4 * 0.012; r.pill(s, s, s * 2.2, seed % 3 ? WATER : GLEAM); },
+  [BOUNCER]: (r, c, age, seed) => { r.rx(-age * 13).rz(seed); if (r.smooth) { r.ball(0.22, 0.22, 0.22, WATER).ring(0.24, 0.045, 0.24, c); return; } r.box(0.2, 0.14, 0.14, WATER).box(0.14, 0.2, 0.14, WATER).box(0.14, 0.14, 0.2, WATER).box(0.215, 0.05, 0.05, c).box(0.05, 0.215, 0.05, c).box(0.05, 0.05, 0.215, c); },
   [BUBBLES]: bubble,
   [SLINGSHOT]: (r, c, age) => { const w = Math.sin(age * 26) * 0.1; r.rx(-age * 2); balloon(r.push().scale(1.35 + w * 0.3), c).pop(); },
 };

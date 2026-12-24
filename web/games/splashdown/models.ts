@@ -12,6 +12,8 @@ import { CLEAR, GLEAM, WATER } from './arms/soakers.ts';
 import { key } from './chests/model.ts';
 import { hookAndLine, jetpack } from './gadgets/models.ts';
 import { fin, tank } from './sea/models.ts';
+import * as Body from './poster/body-plane.ts';
+import * as Round from './poster/body-things.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow } = C;
@@ -29,8 +31,12 @@ const ENGINES = [-11, -5.8, 5.8, 11], WING = -1.6, HIGH = TOP + 1.1;
 /** The windows down each side: how far along each is, how wide, and between what heights. */
 const PANES = [-7.4, -4.4, -1.4, 1.6, 4.6, 7.6], PANE = 0.8, SILL = 1.55, HEAD = 2.25;
 
+/** Its two stripes, which printed flat would be taken for the two sides' colours. */
+const livery = (r: Rig) => (r.smooth ? [Body.BELLY, Body.LINE] : [RED, BLUE]) as [string, string];
+const metal = (r: Rig) => (r.smooth ? Round.PIPE : STEEL);
 function hull(r: Rig) {
-  r.up(HOLD_W, 0.14, HOLD_L, DECK, 0, -0.14, 0).up(HOLD_W + 0.5, 0.42, HOLD_L, RED, 0, -0.56, 0).up(HOLD_W - 0.5, 0.45, HOLD_L + 0.4, SHELL, 0, -1.01, 0).up(HOLD_W - 2, 0.2, HOLD_L - 1, SHADE, 0, -1.2, 0);
+  const [RED, BLUE] = livery(r); r.up(HOLD_W, 0.14, HOLD_L, DECK, 0, -0.14, 0);
+  if (r.smooth) Body.back(r); else r.up(HOLD_W + 0.5, 0.42, HOLD_L, RED, 0, -0.56, 0).up(HOLD_W - 0.5, 0.45, HOLD_L + 0.4, SHELL, 0, -1.01, 0).up(HOLD_W - 2, 0.2, HOLD_L - 1, SHADE, 0, -1.2, 0);
   // Rollers down the middle of the floor, and a painted line to keep the benches' feet behind.
   for (const x of [-0.9, 0.9]) { r.up(0.3, 0.02, HOLD_L - 5, RIB, x, 0, 1.6); for (let i = 0; i < 10; i++) r.up(0.24, 0.03, 0.1, ink, x, 0, i * 1.5 - 5); }
   for (const s of [-1, 1]) r.up(0.08, 0.02, HOLD_L - 1, yellow, s * (X - BENCH.w - 0.12), 0, 0.3);
@@ -45,20 +51,21 @@ function hull(r: Rig) {
     bench(r, s);
   }
   // The roof, rounded off by a narrower one on top.
-  r.up(HOLD_W + 0.5, 0.55, HOLD_L, SHELL, 0, TOP, 0).up(HOLD_W - 0.8, 0.45, HOLD_L, SHELL, 0, TOP + 0.55, 0);
+  r.up(HOLD_W + 0.5, 0.55, HOLD_L, SHELL, 0, TOP, 0); if (!r.smooth) r.up(HOLD_W - 0.8, 0.45, HOLD_L, SHELL, 0, TOP + 0.55, 0);
   for (let i = 0; i < 8; i++) r.up(HOLD_W, 0.1, 0.16, RIB, 0, TOP - 0.1, i * 2.7 - 9.4);
   for (let i = 0; i < 4; i++) r.up(0.5, 0.05, 1.2, '#fff6d8', 0, TOP - 0.15, i * 5.4 - 8);
   // A cable down each side, with straps to hold.
   for (const s of [-1, 1]) {
-    r.up(0.05, 0.05, HOLD_L - 0.4, STEEL, s * 1.5, TOP - 0.4, 0);
+    r.up(0.05, 0.05, HOLD_L - 0.4, metal(r), s * 1.5, TOP - 0.4, 0);
     for (let i = 0; i < 8; i++) r.up(0.03, 0.55, 0.06, yellow, s * 1.5, TOP - 0.93, i * 2 - 5.4).up(0.05, 0.05, 0.22, yellow, s * 1.5, TOP - 0.97, i * 2 - 5.4);
   }
 }
 /** Red webbing on a frame, along one side. */
 function bench(r: Rig, s: number) {
+  const [RED] = livery(r);
   const { w, h, z0, z1 } = BENCH, x = s * (X - w / 2), d = z1 - z0, m = (z0 + z1) / 2, n = 9;
-  r.up(w, 0.07, d, RED, x, h - 0.07, m).up(0.05, 0.09, d, STEEL, s * (X - w), h - 0.09, m).up(0.05, 0.62, d, RED, s * (X - 0.08), h + 0.1, m);
-  for (let i = 0; i <= n; i++) r.up(0.05, h, 0.05, STEEL, s * (X - w + 0.03), 0, z0 + 0.05 + i * (d - 0.1) / n);
+  r.up(w, 0.07, d, RED, x, h - 0.07, m).up(0.05, 0.09, d, metal(r), s * (X - w), h - 0.09, m).up(0.05, 0.62, d, RED, s * (X - 0.08), h + 0.1, m);
+  for (let i = 0; i <= n; i++) r.up(0.05, h, 0.05, metal(r), s * (X - w + 0.03), 0, z0 + 0.05 + i * (d - 0.1) / n);
 }
 /** Crates under straps, right at the front. */
 function freight(r: Rig) {
@@ -71,6 +78,7 @@ function freight(r: Rig) {
 function nose(r: Rig) {
   // A wall behind the pilots with a door in it, then the front of it narrowing in steps.
   r.up(HOLD_W, TOP, 0.16, RIB, 0, 0, -Z - 0.06).up(1, 2.1, 0.06, HIDE, 2.4, 0, -Z + 0.04);
+  if (r.smooth) { Body.nose(r); return; }
   for (const [w, y, h, d, z, c] of [[6.4, -1, 5.7, 2, 1.1, SHELL], [5.7, -0.95, 4.7, 1.5, 2.8, SHELL], [4.8, -0.85, 3.2, 1.3, 4.2, SHELL], [3.7, -0.65, 2.4, 1, 5.3, SHELL], [2.4, -0.35, 1.7, 0.8, 6.2, ink]] as const) r.up(w, h, d, c, 0, y, -Z - z);
   for (const [w, d, z] of [[6.44, 2.04, 1.1], [5.74, 1.54, 2.8], [4.84, 1.34, 4.2]] as const) r.up(w, 0.42, d, RED, 0, -0.56, -Z - z).up(w, 0.5, d, BLUE, 0, 0.85, -Z - z);
   r.up(4.7, 1.05, 0.3, GLASS, 0, 2.45, -Z - 3.5).up(5.76, 0.95, 1, GLASS, 0, 2.5, -Z - 2.9).up(0.9, 0.55, 0.1, GLASS, 1.2, 1.55, -Z - 4.86).up(0.9, 0.55, 0.1, GLASS, -1.2, 1.55, -Z - 4.86);
@@ -78,18 +86,19 @@ function nose(r: Rig) {
 }
 /** Its back end rises to a point over the ramp, which is hinged at the end of the floor and shuts up against it. */
 function tail(r: Rig, down: number) {
-  const a = (1 - down) * 0.98, tip = [Math.sin(a) * RAMP - 0.14, Z + Math.cos(a) * RAMP];
-  for (const [w, y, h, d, z] of [[HOLD_W + 0.5, TOP, 1, RAMP, RAMP / 2], [5.2, TOP + 0.15, 0.8, 2.6, RAMP + 1.3], [3.8, TOP + 0.3, 0.6, 2.6, RAMP + 3.9], [2.4, TOP + 0.42, 0.44, 2.6, RAMP + 6.5]] as const) r.up(w, h, d, SHELL, 0, y, Z + z).up(w + 0.04, 0.16, d - 0.02, BLUE, 0, y + 0.16, Z + z);
+  const [RED, BLUE] = livery(r), a = (1 - down) * 0.98, tip = [Math.sin(a) * RAMP - 0.14, Z + Math.cos(a) * RAMP];
+  if (r.smooth) Body.tail(r); else for (const [w, y, h, d, z] of [[HOLD_W + 0.5, TOP, 1, RAMP, RAMP / 2], [5.2, TOP + 0.15, 0.8, 2.6, RAMP + 1.3], [3.8, TOP + 0.3, 0.6, 2.6, RAMP + 3.9], [2.4, TOP + 0.42, 0.44, 2.6, RAMP + 6.5]] as const) r.up(w, h, d, SHELL, 0, y, Z + z).up(w + 0.04, 0.16, d - 0.02, BLUE, 0, y + 0.16, Z + z);
   // The sides go halfway along the ramp, then slope up over it.
   for (const s of [-1, 1]) {
     r.up(0.25, TOP, RAMP / 2, SHELL, s * (X + 0.125), 0, Z + RAMP / 4).up(0.03, 0.5, RAMP / 2, BLUE, s * (X + 0.26), 0.85, Z + RAMP / 4).up(0.25, 0.42, RAMP / 2, RED, s * (X + 0.125), -0.42, Z + RAMP / 4);
     r.up(0.25, 1.9, RAMP / 4, SHELL, s * (X + 0.125), TOP - 1.9, Z + RAMP * 5 / 8).up(0.25, 0.9, RAMP / 4, SHELL, s * (X + 0.125), TOP - 0.9, Z + RAMP * 7 / 8);
-    r.limb(s * (X - 0.12), TOP - 0.3, Z + RAMP / 2 - 0.2, s * (X - 0.12), tip[0] * 0.8, Z + (tip[1] - Z) * 0.8, 0.09, STEEL);
+    r.limb(s * (X - 0.12), TOP - 0.3, Z + RAMP / 2 - 0.2, s * (X - 0.12), tip[0] * 0.8, Z + (tip[1] - Z) * 0.8, 0.09, metal(r));
   }
   r.push().move(0, -0.14, Z).rx(-a).up(HOLD_W, 0.14, RAMP, DECK, 0, 0, RAMP / 2).up(HOLD_W - 0.5, 0.2, RAMP - 0.3, SHADE, 0, -0.2, RAMP / 2);
   for (let i = 0; i < 6; i++) r.up(HOLD_W - 1, 0.02, 0.1, RIB, 0, 0.14, 0.4 + i * 0.6);
   for (let i = 0; i < 12; i++) r.up(HOLD_W / 12, 0.025, 0.4, i & 1 ? ink : yellow, (i - 5.5) * HOLD_W / 12, 0.14, RAMP - 0.2);
   r.pop();
+  if (r.smooth) return;
   // The fin, with the badge on it, and the little wing under it.
   const back = Z + RAMP;
   for (const [h, d, y, z] of [[2, 6, TOP + 0.9, 4.4], [2, 4.9, TOP + 2.9, 5.1], [2, 3.9, TOP + 4.9, 5.7], [1.2, 3, TOP + 6.9, 6.2]] as const) r.up(0.4, h, d, y > TOP + 6 ? RED : BLUE, 0, y, back + z);
@@ -98,6 +107,7 @@ function tail(r: Rig, down: number) {
   for (const s of [-1, 1]) r.up(4, 0.26, 2.3, SHELL, s * 6, TOP + 0.93, back + 6.4).up(1.4, 0.24, 1.9, RED, s * 8.6, TOP + 0.94, back + 6.5);
 }
 function wing(r: Rig, t: number) {
+  if (r.smooth) { Body.wing(r, t, ENGINES, WING, HIGH); return; }
   r.up(HOLD_W - 0.4, 0.75, 5.6, SHELL, 0, TOP + 0.75, WING);
   for (const s of [-1, 1]) {
     r.push().move(s * 2.6, HIGH, WING).rz(s * 0.025);
@@ -131,6 +141,7 @@ const FLOAT: Record<number, readonly [k: number, z: number]> = { [RIFLE]: [1.25,
 
 /** The front of a yellow raincoat from the middle of its neck, looking along -z, `d` thick: done up with toggles, with a flap over each pocket. */
 function coat(r: Rig, d: number) {
+  if (r.smooth) { Round.coat(r); return; }
   const front = -d / 2;
   r.box(0.42, 0.26, d, yellow, 0, -0.13, 0).box(0.62, 0.5, d, yellow, 0, -0.49, 0).box(0.64, 0.05, d + 0.02, FOLD, 0, -0.725, 0);
   r.box(0.09, 0.66, 0.02, FOLD, 0, -0.37, front - 0.004);
@@ -141,11 +152,12 @@ function coat(r: Rig, d: number) {
 export function find(r: Rig, kind: Kind, t: number) {
   const c = TINTS[kind];
   // Eight sides, from four boxes laid across each other.
-  for (let i = 0; i < 4; i++) r.push().ry(i * Q).up(1.3, 0.1, 0.54, cream, 0, 0, 0).up(1.06, 0.22, 0.44, c, 0, 0, 0).pop();
+  if (r.smooth) Round.pads(r, c); else for (let i = 0; i < 4; i++) r.push().ry(i * Q).up(1.3, 0.1, 0.54, cream, 0, 0, 0).up(1.06, 0.22, 0.44, c, 0, 0, 0).pop();
   floating(r, kind, t);
 }
 /** A big jug of water, with a spout and a handle, and a drop on its label. */
 function jug(r: Rig) {
+  if (r.smooth) { Round.jug(r); return; }
   for (let i = 0; i < 2; i++) r.push().ry(i * Q).up(0.5, 0.04, 0.5, TIDE, 0, 0, 0).up(0.48, 0.4, 0.48, WATER, 0, 0.04, 0).up(0.484, 0.03, 0.484, GLEAM, 0, 0.42, 0).up(0.476, 0.09, 0.476, CLEAR, 0, 0.45, 0).up(0.3, 0.12, 0.3, CLEAR, 0, 0.54, 0).up(0.24, 0.1, 0.24, ORANGE, 0, 0.66, 0).pop();
   // Two ribs round it, and the handle.
   for (const y of [0.1, 0.35]) for (let i = 0; i < 2; i++) r.push().ry(i * Q).up(0.505, 0.03, 0.505, CLEAR, 0, y, 0).pop();
@@ -154,6 +166,7 @@ function jug(r: Rig) {
 }
 /** A pair of folded wings with their straps. */
 function pack(r: Rig) {
+  if (r.smooth) { Round.pack(r); return; }
   r.box(0.24, 0.42, 0.14, HIDE).box(0.26, 0.06, 0.16, yellow, 0, 0.1, 0).box(0.26, 0.06, 0.16, yellow, 0, -0.12, 0);
   for (const s of [-1, 1]) {
     r.push().move(s * 0.13, 0.16, 0).rz(s * 0.32);
@@ -163,12 +176,14 @@ function pack(r: Rig) {
 }
 /** A boot on a coiled spring. */
 function boot(r: Rig) {
+  if (r.smooth) { Round.springBoot(r, TINTS.boots); return; }
   for (let i = 0; i < 3; i++) r.push().move(0, 0.04 + i * 0.09, 0).ry(i * 0.5).box(0.25, 0.045, 0.25, i & 1 ? '#8e97aa' : STEEL).pop();
   r.up(0.27, 0.07, 0.5, ink, 0, 0.27, -0.06).up(0.24, 0.17, 0.46, TINTS.boots, 0, 0.34, -0.06).up(0.24, 0.34, 0.25, TINTS.boots, 0, 0.45, 0.045).up(0.28, 0.09, 0.29, cream, 0, 0.75, 0.045);
   for (const y of [0.5, 0.6]) r.box(0.18, 0.03, 0.02, yellow, 0, y, -0.09);
 }
 /** A box with a round green screen and a dish that turns. */
 function radar(r: Rig, t: number) {
+  if (r.smooth) { Round.radar(r, t); return; }
   r.up(0.5, 0.46, 0.2, TEAL, 0, 0, 0).up(0.54, 0.07, 0.24, ink, 0, 0, 0).up(0.54, 0.07, 0.24, ink, 0, 0.41, 0);
   for (const s of [-1, 1]) {
     r.push().ry(s > 0 ? 0 : Math.PI).box(0.3, 0.24, 0.02, '#10351f', -0.05, 0.24, -0.105).box(0.24, 0.3, 0.02, '#10351f', -0.05, 0.24, -0.104);
@@ -180,7 +195,7 @@ function radar(r: Rig, t: number) {
 export function floating(r: Rig, kind: Kind, t: number) {
   const c = TINTS[kind], bob = Math.sin(t * 2) * 0.05;
   // A marker bobs above it, to see it by over grass and from far off.
-  r.push().move(0, 2 - bob * 1.6, 0).ry(-t).box(0.3, 0.1, 0.3, c).box(0.17, 0.32, 0.17, c, 0, -0.05, 0).pop();
+  if (r.smooth) { Round.marker(r.push().move(0, 1.94 - bob * 1.6, 0), c); r.pop(); } else r.push().move(0, 2 - bob * 1.6, 0).ry(-t).box(0.3, 0.1, 0.3, c).box(0.17, 0.32, 0.17, c, 0, -0.05, 0).pop();
   afloat(r.push().move(0, 0.95 + bob, 0).ry(t * 0.8), kind, t);
   r.pop();
 }
@@ -190,7 +205,7 @@ export function afloat(r: Rig, kind: Kind, t: number) {
   if (gun !== undefined) {
     const [k, z] = FLOAT[gun];
     // Glints turn about a golden one.
-    if (isGold(kind)) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = 0.05 + 0.05 * Math.max(0, Math.sin(t * 5 + i * 1.7)); r.box(s, s, s, '#fff3b8', Math.cos(a) * 0.55, 0.28 * Math.sin(t * 1.7 + i * 2), Math.sin(a) * 0.55); }
+    if (isGold(kind)) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = 0.05 + 0.05 * Math.max(0, Math.sin(t * 5 + i * 1.7)); r.ball(s, s, s, '#fff3b8', Math.cos(a) * 0.55, 0.28 * Math.sin(t * 1.7 + i * 2), Math.sin(a) * 0.55); }
     r.rx(0.12).scale(k).move(0, 0, z); gunModel(r, gun, c);
   } else if (kind === 'grenades') {
     for (const s of [-1, 1]) { r.push().move(s * 0.27, -0.08 + s * 0.08, 0).rz(-s * 0.22).scale(1.75); grenade(r, c); r.pop(); }
@@ -209,12 +224,13 @@ export function afloat(r: Rig, kind: Kind, t: number) {
   else if (kind === 'hook') hookAndLine(r.move(0, 0.05, 0));
   else {
     // Hung on a peg like washing.
-    r.move(0, 0.42, 0).box(0.08, 0.16, 0.08, STEEL, 0, 0.12, 0).box(0.66, 0.07, 0.07, HIDE, 0, 0.04, 0);
+    r.move(0, 0.42, 0).pill(0.08, 0.16, 0.08, STEEL, 0, 0.12, 0).pill(0.66, 0.07, 0.07, HIDE, 0, 0.04, 0);
     r.scale(1.15); coat(r, 0.12);
   }
 }
 /** Over the front of a fighter who stands at the rig, looking along -z, with its hood down behind. Their sleeves, back and head show whose side they are on. */
 export function smock(r: Rig) {
+  if (r.smooth) { Round.smock(r); return; }
   r.push().move(0, 1.27, -0.265); coat(r, 0.05); r.pop();
   for (const s of [-1, 1]) r.box(0.09, 0.05, 0.42, yellow, s * 0.2, 1.33, -0.07);
   r.box(0.67, 0.06, 0.42, yellow, 0, 0.82, -0.05);

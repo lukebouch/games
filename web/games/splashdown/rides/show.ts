@@ -77,7 +77,7 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     for (let i = 0; i < MOST; i++) {
       const o = i * P, life = puffs[o + 7]; if (!life) continue;
       const u = puffs[o + 6] / life, s = puffs[o + 8] * lerp(1, puffs[o + 9], Math.sqrt(u)) * Math.min(1, (1 - u) * 3);
-      r.reset().move(puffs[o], puffs[o + 1], puffs[o + 2]).ry(i * 1.3 + u * 0.6).rz(i * 0.7).box(s, s * 0.86, s, shades[i]);
+      r.reset().move(puffs[o], puffs[o + 1], puffs[o + 2]).ry(i * 1.3 + u * 0.6).rz(i * 0.7).ball(s * 1.15, s, s * 1.15, shades[i]);
     }
   }
 
@@ -99,8 +99,8 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     w = now; all = ridesOf(now); on.clear(); clock = -1;
     if (all.none) { all = null; return; }
     if (!solid) {
-      solid = new Boxes(5200, lit(new MeshLambertMaterial())); wet = new Boxes(700, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.6, depthWrite: false })));
-      solid.mesh.receiveShadow = true; wet.mesh.renderOrder = 2; field.stage.add(solid.mesh, wet.mesh);
+      solid = new Boxes(5200, lit(new MeshLambertMaterial())); wet = new Boxes(700, lit(new MeshLambertMaterial()));
+      solid.mesh.receiveShadow = true; field.stage.add(solid.mesh, wet.mesh);
     }
     lines = all.zips.map(q => ({ q, sprung: -9, posts: [!stands(now, q.x0, q.y0 - ENDS, q.z0), !stands(now, q.x1, q.y1 - ENDS, q.z1)], light: [0.02, 0.35, 0.65, 0.98].map(u => lightAt(lerp(q.x0, q.x1, u), cableAt(q, u), lerp(q.z0, q.z1, u))) }));
     const coach = (): Coach => ({ car: newCar(), open: 0, spin: 0, bell: 0, light: new Float32Array(DAY), lit: 0, due: 0, left: -99, was: { open: false, left: 0, pylon: -1 } });
@@ -248,7 +248,7 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
       if (i % 2 ** Math.max(0, Math.ceil(Math.log2(s * 1.5 / APART))) || !field.inView(x, y, z, 1.5)) continue;
       b.light = l.light[Math.round(u * 3)];
       const flap = still() ? 0 : Math.sin(time * 4.2 + i * 1.9) * 0.3, c = FLAGS[i % FLAGS.length];
-      r.reset().move(x, y, z).ry(yaw + Math.PI / 2).rx(flap).box(s, s * 0.5, 0.05, c, 0, -s * 0.25, 0).box(s * 0.62, s * 0.4, 0.05, c, 0, -s * 0.68, 0).box(s * 0.26, s * 0.3, 0.05, c, 0, -s, 0);
+      r.reset().move(x, y, z).ry(yaw + Math.PI / 2).rx(flap + Math.PI).can(s, s * 1.15, 0.06, c, 0, s * 0.57, 0, 0.1, 0.4);
     }
     if (l.posts[0]) { b.light = l.light[0]; gantry(r.reset().move(q.x0, q.y0 - ENDS, q.z0).ry(yaw)); }
     if (l.posts[1]) { b.light = l.light[3]; gantry(r.reset().move(q.x1, q.y1 - ENDS, q.z1).ry(yaw + Math.PI)); }
@@ -268,7 +268,7 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     if (id !== myId || !m || Math.hypot(cam.position.x - o.x, cam.position.y - o.y - 1.65, cam.position.z - o.z) > 0.5) return;
     // From a shoulder out of sight below, up to the bar.
     const a = cam.rotation.y, s = Math.sin(a), c = Math.cos(a), sx = cam.position.x - c * 0.36 - s * 0.08, sy = cam.position.y - 0.56, sz = cam.position.z + s * 0.36 - c * 0.08, hx = x, hy = y - BAR + 0.05, hz = z, e = 0.7, ex = lerp(sx, hx, e), ey = lerp(sy, hy, e), ez = lerp(sz, hz, e);
-    r.reset().limb(sx, sy, sz, ex, ey, ez, 0.078, colour(myId)).limb(ex, ey, ez, lerp(sx, hx, 0.93), lerp(sy, hy, 0.93), lerp(sz, hz, 0.93), 0.062, CREAM); r.reset().move(hx, hy, hz).ry(Math.atan2(-q.dx, -q.dz)).box(0.12, 0.11, 0.12, '#e9b48a'); for (let i = 0; i < 4; i++) r.box(0.026, 0.1, 0.03, '#d99f76', -0.045 + i * 0.03, 0.01, -0.07);
+    r.reset().limb(sx, sy, sz, ex, ey, ez, 0.078, colour(myId)).limb(ex, ey, ez, lerp(sx, hx, 0.93), lerp(sy, hy, 0.93), lerp(sz, hz, 0.93), 0.062, CREAM); r.reset().move(hx, hy, hz).ry(Math.atan2(-q.dx, -q.dz)).can(0.12, 0.11, 0.12, '#e9b48a'); for (let i = 0; i < 4; i++) r.box(0.026, 0.1, 0.03, '#d99f76', -0.045 + i * 0.03, 0.01, -0.07);
   }
   function cable(b: Boxes, way: Way) {
     const r = b.rig; b.light = DAY;
@@ -286,7 +286,7 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     r.reset().move(p.x + Math.sin(time * 91) * shake, p.y + Math.sin(time * 77) * shake, p.z).ry(Math.atan2(-d.x, -d.z)).rx(el); barrel(r, fat, kick, fuse);
     if (wait >= AIMED && fuse > 0) {
       b.light = GLOW; r.push().move(0, FUSE.up + fuse * 0.62, FUSE.back + fuse * 0.2 + kick).ry(time * 9).rz(time * 7);
-      const s = 0.16 + (calm ? 0 : 0.07 * Math.sin(time * 40)); r.box(s, s, s, '#fff3b0').rx(0.8).box(s * 1.6, 0.05, 0.05, SUN).box(0.05, s * 1.7, 0.05, '#ff9a2e').box(0.05, 0.05, s * 1.5, SUN); r.pop();
+      const s = 0.16 + (calm ? 0 : 0.07 * Math.sin(time * 40)); r.ball(s, s, s, '#fff3b0').rx(0.8).pill(s * 1.6, 0.05, 0.05, SUN).can(0.05, s * 1.7, 0.05, '#ff9a2e').pill(0.05, 0.05, s * 1.5, SUN); r.pop();
     }
     if (age < 0.09) { b.light = GLOW; r.box(1.7, 1.7, 0.7, '#fff3b0', 0, 0, -SNOUT - 0.4).box(1, 1, 1.6, SUN, 0, 0, -SNOUT - 0.9); }
   }
@@ -295,26 +295,26 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     const t = still() ? 0 : time, r = b.rig, q = s.rig, wide = Math.max(1, d / 60), froth = d > 90 ? q : r; b.light = DAY; s.light = o.light;
     // It heaves and spits first.
     if (o.warn > 0) {
-      for (let i = 0; i < 6; i++) { const f = (t * (0.7 + o.warn) + i * 0.37) % 1, a = i * 2.4, R = 0.2 + 0.75 * ((i * 0.618) % 1), k = Math.sin(f * Math.PI) * (0.2 + 0.4 * o.warn); q.reset().move(g.x + Math.cos(a) * R, g.y + k * 0.25, g.z + Math.sin(a) * R).ry(a).box(k, k * 0.7, k, i % 2 ? '#bdeefc' : '#e9fbff'); }
+      for (let i = 0; i < 6; i++) { const f = (t * (0.7 + o.warn) + i * 0.37) % 1, a = i * 2.4, R = 0.2 + 0.75 * ((i * 0.618) % 1), k = Math.sin(f * Math.PI) * (0.2 + 0.4 * o.warn); q.reset().move(g.x + Math.cos(a) * R, g.y + k * 0.25, g.z + Math.sin(a) * R).ry(a).ball(k * 1.2, k * 0.8, k * 1.2, i % 2 ? '#bdeefc' : '#e9fbff'); }
       const spit = Math.max(0, Math.sin(t * 5.1) * Math.sin(t * 1.7 + 1)) * o.warn * 2.6; if (spit > 0.1) for (let i = 0; i < 3; i++) q.reset().move(g.x + (i - 1) * 0.2, g.y, g.z + (i % 2) * 0.2).rz((i - 1) * 0.1).up(0.3 - i * 0.05, spit * (1 - i * 0.22), 0.3, i ? '#bdeefc' : '#ffffff');
     }
     if (o.up <= 0) return;
     const h = g.h * o.up, thin = clamp(o.up * 2, 0.3, 1);
     // Water in the middle going up fast, froth round it, and all of it breaking up at the top.
-    for (let i = 0; i < 5; i++) { const a = i * 1.257 + t * 1.3, R = i ? 0.34 : 0, top = h * [1.02, 0.86, 0.74, 0.93, 0.66][i] * (1 + 0.05 * Math.sin(t * 9 + i * 2)); s.light = DAY; q.reset().move(g.x + Math.cos(a) * R, g.y - 0.2, g.z + Math.sin(a) * R).ry(a).up((i ? 0.5 : 0.8) * thin * wide, top, (i ? 0.5 : 0.8) * thin * wide, i % 2 ? d > 90 ? '#7fcdea' : '#c4edfb' : '#eefbff'); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + t * 1.3, R = i ? 0.34 : 0, top = h * [1.02, 0.86, 0.74, 0.93, 0.66][i] * (1 + 0.05 * Math.sin(t * 9 + i * 2)); s.light = DAY; q.reset().move(g.x + Math.cos(a) * R, g.y - 0.2, g.z + Math.sin(a) * R).ry(a).can((i ? 0.5 : 0.8) * thin * wide, top, (i ? 0.5 : 0.8) * thin * wide, i % 2 ? d > 90 ? '#7fcdea' : '#c4edfb' : '#eefbff', 0, top / 2); }
     const n = 22;
     for (let i = 0; i < n; i++) {
       const f = (i / n + t * 0.9) % 1, y = f * h, R = (0.75 + 0.35 * Math.sin(i * 2.1) + 1.5 * f * f * f) * thin * wide, a = i * 2.4 + t * 2;
-      froth.reset().move(g.x + Math.cos(a) * 0.4 * (0.5 + f), g.y + y, g.z + Math.sin(a) * 0.4 * (0.5 + f)).ry(a).box(R * 1.5, h / n * 1.7, R * 1.5, i % 3 ? '#ffffff' : '#cdeffb');
+      froth.reset().move(g.x + Math.cos(a) * 0.4 * (0.5 + f), g.y + y, g.z + Math.sin(a) * 0.4 * (0.5 + f)).ry(a).ball(R * 1.7, Math.max(R * 1.3, h / n * 1.7), R * 1.7, i % 3 ? '#ffffff' : '#cdeffb');
     }
     for (let i = 0; i < 26; i++) {
       const f = (t * (0.55 + 0.02 * (i % 7)) + i * 0.381) % 1, a = i * 2.4, R = (0.5 + 4.4 * f) * thin, y = h + 1.4 + 5 * f * (1 - f) * 2 - 13 * f * f, k = 0.5 * (1.1 - f) * wide;
-      q.reset().move(g.x + Math.cos(a) * R, g.y + y, g.z + Math.sin(a) * R).ry(a + t).box(k, k * 1.6, k, i % 3 ? '#ffffff' : '#c4edfb');
+      q.reset().move(g.x + Math.cos(a) * R, g.y + y, g.z + Math.sin(a) * R).ry(a + t).ball(k, k * 1.5, k, i % 3 ? '#ffffff' : '#c4edfb');
     }
     // From far off it is solid white, under a head of steam that leans away on the wind.
-    if (d > 90) for (let i = 0; i < 9; i++) { const f = (i / 9 + t * 0.12) % 1, k = Math.sin(Math.PI * Math.min(1, f * 1.15 + 0.1)) * (1.5 + 2.6 * f) * wide * thin * 0.8, a = i * 2.4; q.reset().move(g.x + f * 9 * thin + Math.cos(a) * wide * 0.5, g.y + h + 1 + f * 5, g.z + Math.sin(a) * wide * 0.5).ry(a + f).rz(a).box(k, k * 0.8, k, i % 3 ? '#ffffff' : '#dcf1f8'); }
+    if (d > 90) for (let i = 0; i < 9; i++) { const f = (i / 9 + t * 0.12) % 1, k = Math.sin(Math.PI * Math.min(1, f * 1.15 + 0.1)) * (1.5 + 2.6 * f) * wide * thin * 0.8, a = i * 2.4; q.reset().move(g.x + f * 9 * thin + Math.cos(a) * wide * 0.5, g.y + h + 1 + f * 5, g.z + Math.sin(a) * wide * 0.5).ry(a + f).rz(a).ball(k * 1.2, k, k * 1.2, i % 3 ? '#ffffff' : '#dcf1f8'); }
     // Round its foot it comes back down.
-    for (let i = 0; i < 12; i++) { const f = (t * 1.6 + i * 0.27) % 1, a = i * 0.524, R = 1 + 1.9 * f, k = 0.4 * (1 - f * 0.6); r.reset().move(g.x + Math.cos(a) * R, g.y + 1.5 * f * (1 - f) * 2.2, g.z + Math.sin(a) * R).ry(a).box(k, k, k, '#ffffff'); }
+    for (let i = 0; i < 12; i++) { const f = (t * 1.6 + i * 0.27) % 1, a = i * 0.524, R = 1 + 1.9 * f, k = 0.4 * (1 - f * 0.6); r.reset().move(g.x + Math.cos(a) * R, g.y + 1.5 * f * (1 - f) * 2.2, g.z + Math.sin(a) * R).ry(a).ball(k, k, k, '#ffffff'); }
   }
 
   /** From the field to the frame someone's arms are drawn in, for how `h` holds them, as arena.ts and models.ts fighter turn them. */

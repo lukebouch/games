@@ -10,7 +10,7 @@ import { GOOD } from './big.ts';
 
 const DIRT = '#7d5638', DIRT2 = '#94683f';
 /** Light standing on end over a spot, wide at the foot and gone at the top. */
-const pillar = (m: Rig, y: number, wide: number, long: number, c: string) => { m.push().move(0, y, 0).rx(-Math.PI / 2).box(wide, wide, long, c, 0, 0, long / 2).pop(); };
+const pillar = (m: Rig, y: number, wide: number, long: number, c: string) => { m.push().move(0, y, 0).rx(-Math.PI / 2).pill(wide, wide, long, c, 0, 0, long / 2).pop(); };
 
 // ---- Five totems, and the vault they open
 /** Bear, eagle, frog, fish and snake: the colour each has once it is awake, and its sign, that is on the totem and over the vault's door. */
@@ -24,13 +24,13 @@ export const BEASTS: readonly { c: string; sign: readonly string[] }[] = [
 const AWAKE = 2 ** BEASTS.length - 1, FLIES = 4.5, SWINGS = 1.6;
 /** The beast's head, about a metre each way, its front to +z. */
 function beast(r: Rig, i: number, awake: boolean, c: string, lit: (on: boolean) => Rig) {
-  const s = awake ? c : STONE, d = awake ? c : STONE2, eye = (x: number, y: number, z: number, q = 0.15) => { lit(awake).box(q, q, 0.06, awake ? '#fffbe0' : '#6b6f64', x, y, z); lit(false); };
+  const s = awake ? c : STONE, d = awake ? c : STONE2, eye = (x: number, y: number, z: number, q = 0.15) => { lit(awake).pill(q, q, 0.06, awake ? '#fffbe0' : '#6b6f64', x, y, z); lit(false); };
   r.up(1, 0.86, 0.9, STONE, 0, 0, 0);
-  if (i === 0) { for (const x of both) { r.up(0.3, 0.26, 0.2, s, x * 0.36, 0.84, -0.05).up(0.16, 0.14, 0.06, STONE2, x * 0.36, 0.88, 0.07); eye(x * 0.25, 0.58, 0.46); } r.up(0.52, 0.36, 0.26, s, 0, 0.1, 0.52).up(0.24, 0.13, 0.08, INK, 0, 0.36, 0.63).box(0.05, 0.12, 0.04, INK, 0, 0.27, 0.66); }
-  else if (i === 1) { r.up(1.06, 0.2, 0.5, s, 0, 0.7, 0.24); for (const x of both) { r.push().move(x * 0.62, 0.4, -0.05).rz(x * -0.2).box(0.14, 0.9, 0.7, s).box(0.1, 0.6, 0.5, d, x * 0.08, -0.12, 0).pop(); eye(x * 0.26, 0.56, 0.46); } r.up(0.26, 0.3, 0.36, '#e8b23c', 0, 0.26, 0.58).up(0.2, 0.18, 0.14, '#c88f24', 0, 0.14, 0.7); }
-  else if (i === 2) { for (const x of both) { r.up(0.36, 0.36, 0.36, s, x * 0.3, 0.76, 0.2); eye(x * 0.3, 0.96, 0.39, 0.18); r.up(0.2, 0.14, 0.4, s, x * 0.48, 0, 0.4); } r.box(0.98, 0.07, 0.06, INK, 0, 0.36, 0.46).box(0.9, 0.24, 0.1, s, 0, 0.2, 0.46); }
+  if (i === 0) { for (const x of both) { r.soft(0.3, 0.26, 0.2, s, x * 0.36, 0.97, -0.05, 0.8).up(0.16, 0.14, 0.06, STONE2, x * 0.36, 0.88, 0.07); eye(x * 0.25, 0.58, 0.46); } r.soft(0.52, 0.36, 0.26, s, 0, 0.28, 0.52, 0.8).up(0.24, 0.13, 0.08, INK, 0, 0.36, 0.63).box(0.05, 0.12, 0.04, INK, 0, 0.27, 0.66); }
+  else if (i === 1) { r.up(1.06, 0.2, 0.5, s, 0, 0.7, 0.24); for (const x of both) { r.push().move(x * 0.62, 0.4, -0.05).rz(x * -0.2).box(0.14, 0.9, 0.7, s).box(0.1, 0.6, 0.5, d, x * 0.08, -0.12, 0).pop(); eye(x * 0.26, 0.56, 0.46); } r.soft(0.26, 0.3, 0.36, '#e8b23c', 0, 0.41, 0.58, 0.8).soft(0.2, 0.18, 0.14, '#c88f24', 0, 0.23, 0.7, 0.8); }
+  else if (i === 2) { for (const x of both) { r.ball(0.36, 0.36, 0.36, s, x * 0.3, 0.94, 0.2); eye(x * 0.3, 0.96, 0.39, 0.18); r.up(0.2, 0.14, 0.4, s, x * 0.48, 0, 0.4); } r.box(0.98, 0.07, 0.06, INK, 0, 0.36, 0.46).box(0.9, 0.24, 0.1, s, 0, 0.2, 0.46); }
   else if (i === 3) { r.up(0.16, 0.4, 0.8, s, 0, 0.84, -0.1); for (const x of both) { r.push().move(x * 0.6, 0.3, 0).ry(x * 0.5).box(0.1, 0.4, 0.5, s).pop(); eye(x * 0.28, 0.6, 0.46); } r.push().move(0, 0.26, 0.5); disc(r, 0.26, 0.12, s); disc(r, 0.15, 0.16, INK); r.pop(); }
-  else { r.up(1.2, 0.16, 1.1, s, 0, 0, 0).up(1.1, 0.12, 1, STONE2, 0, 0.16, 0); for (const x of both) { eye(x * 0.24, 0.62, 0.48); r.up(0.07, 0.18, 0.07, WHITE, x * 0.16, 0.2, 0.62); r.push().move(x * 0.56, 0.5, 0.1).ry(x * 0.4).box(0.12, 0.6, 0.6, s).pop(); } r.up(0.6, 0.2, 0.3, s, 0, 0.36, 0.52).box(0.06, 0.03, 0.4, RED, 0, 0.24, 0.72); }
+  else { r.up(1.2, 0.16, 1.1, s, 0, 0, 0).up(1.1, 0.12, 1, STONE2, 0, 0.16, 0); for (const x of both) { eye(x * 0.24, 0.62, 0.48); r.can(0.07, 0.18, 0.07, WHITE, x * 0.16, 0.29, 0.62); r.push().move(x * 0.56, 0.5, 0.1).ry(x * 0.4).box(0.12, 0.6, 0.6, s).pop(); } r.up(0.6, 0.2, 0.3, s, 0, 0.36, 0.52).box(0.06, 0.03, 0.4, RED, 0, 0.24, 0.72); }
 }
 export const totem: Kind = {
   name: 'totem', big: true, where: [{ n: 5, at: ['Thunder Peaks', 'Granite Valley', 'Mirror Lake', 'Giant Grove', 'Harvest Farm', 'Fern Gorge', 'Geyser Basin', 'Red Canyon', 'Maple Mill', 'Lighthouse Point', 'Smugglers’ Cove', 'The Maze'], room: 0.8, tall: 3.4 }],
@@ -71,7 +71,7 @@ export const totem: Kind = {
       // What woke goes home: a light with a tail, over the island to where it is needed.
       if (!to || k <= 0 || k >= 1) return;
       const far = Math.hypot(to.x, to.z), at = (q: number) => [to.x * q, 3 + (to.y - 1) * q + Math.sin(q * Math.PI) * Math.min(70, 14 + far * 0.2), to.z * q] as const;
-      for (let i = 0; i < 16; i++) { const q = k * k * (3 - 2 * k) - i * 0.007; if (q < 0) break; const [x, y, z] = at(q), b = (1.9 - i * 0.11) * (0.8 + hash(i, Math.floor(a * 20)) * 0.4); r.push().move(x, y, z).rx(a * 3 + i).ry(i).box(b, b, b, i ? c : WHITE).pop(); }
+      for (let i = 0; i < 16; i++) { const q = k * k * (3 - 2 * k) - i * 0.007; if (q < 0) break; const [x, y, z] = at(q), b = (1.9 - i * 0.11) * (0.8 + hash(i, Math.floor(a * 20)) * 0.4); r.push().move(x, y, z).rx(a * 3 + i).ry(i).ball(b, b, b, i ? c : WHITE).pop(); }
     },
   },
 };
@@ -117,7 +117,7 @@ export const bottle: Kind = {
   turn(t, w) { if (t.n) return; const p = w.nearest(t, 1.2); if (p) { readIt(t, p, w); w.tell(t); } },
   look(r, s) {
     if (s.n) { for (let i = 0; i < 6; i++) r.push().move((hash(i, s.i) - 0.5) * 0.6, 0.02, (hash(i, 1) - 0.5) * 0.6).ry(i * 2).box(0.1, 0.03, 0.06, '#8fd0a0').pop(); return; }
-    r.up(0.8, 0.05, 0.7, '#e6cb8e', 0, 0, 0).up(0.5, 0.05, 0.5, '#f0d9a0', -0.1, 0.05, 0); r.push().move(-0.06, 0.12, 0).rz(-0.95 + Math.sin(s.now * 1.3) * 0.03);
+    r.up(0.8, 0.05, 0.7, '#e6cb8e', 0, 0, 0).can(0.5, 0.05, 0.5, '#f0d9a0', -0.1, 0.075); r.push().move(-0.06, 0.12, 0).rz(-0.95 + Math.sin(s.now * 1.3) * 0.03);
     drum(r, 0.17, 0.4, '#6fc48a', -0.05); drum(r, 0.13, 0.08, '#8fd8a4', 0.34); drum(r, 0.07, 0.16, '#6fc48a', 0.42); drum(r, 0.08, 0.05, '#8fd8a4', 0.52); drum(r, 0.055, 0.1, '#b98352', 0.57); r.up(0.02, 0.34, 0.2, '#fff3d0', 0.165, -0.02, 0).box(0.03, 0.06, 0.21, RED, 0.17, 0.14, 0).pop();
     // The sun catches it every so often.
     const g = (s.clock * 0.45 + s.i * 0.37) % 1; if (g < 0.22) { const k = Math.sin(g / 0.22 * Math.PI) * 0.6; s.lit(true).push().move(0.12, 0.42, 0.2).rz(g * 5).box(k, 0.045 * k, 0.045, '#ffffff').box(0.045 * k, k, 0.045, '#ffffff').pop(); s.lit(false); }
@@ -140,7 +140,7 @@ export const treasure: Kind = {
     if (s.n) r.up(0.9 * deep + 0.2, 0.02, 0.8 * deep + 0.2, '#4f3422', 0, 0.075, 0);
     // Two old boards laid across each other, for whoever comes back for it.
     if (s.n < 2) for (const x of both) r.push().move(0, 0.21 + x * 0.02, 0).ry(x * 0.78).rz(s.n ? x * 0.2 : 0).box(1.3, 0.05, 0.16, '#d8c8a0').pop();
-    if (s.n > 1) { const lid = s.n >= DIGS ? ease(a, 0.4, 0.6) * 1.9 : 0, y = -0.36 + 0.13 * (s.n - 1) + up * 0.16; r.push().move(0, y, 0).ry(s.is + sway(a, 4, 4) * 0.1).up(0.8, 0.36, 0.5, WOOD).up(0.84, 0.06, 0.54, DARK); for (const x of both) r.up(0.07, 0.38, 0.53, BRASS, x * 0.3, 0, 0); r.push().move(0, 0.36, -0.25).rx(-lid).up(0.82, 0.18, 0.52, BOARD, 0, 0, 0.26).up(0.14, 0.14, 0.05, GOLD, 0, -0.04, 0.52).pop(); if (lid) { s.lit(true).up(0.7, 0.05, 0.4, '#ffe9a0', 0, 0.32, 0); s.lit(false); for (let i = 0; i < 7; i++) r.up(0.12, 0.06, 0.12, GOLD, (hash(i) - 0.5) * 0.6, 0.36, (hash(i, 1) - 0.5) * 0.3); } r.pop(); }
+    if (s.n > 1) { const lid = s.n >= DIGS ? ease(a, 0.4, 0.6) * 1.9 : 0, y = -0.36 + 0.13 * (s.n - 1) + up * 0.16; r.push().move(0, y, 0).ry(s.is + sway(a, 4, 4) * 0.1).up(0.8, 0.36, 0.5, WOOD).up(0.84, 0.06, 0.54, DARK); for (const x of both) r.up(0.07, 0.38, 0.53, BRASS, x * 0.3, 0, 0); r.push().move(0, 0.36, -0.25).rx(-lid).up(0.82, 0.18, 0.52, BOARD, 0, 0, 0.26).ball(0.14, 0.14, 0.05, GOLD, 0, 0.03, 0.52).pop(); if (lid) { s.lit(true).up(0.7, 0.05, 0.4, '#ffe9a0', 0, 0.32, 0); s.lit(false); for (let i = 0; i < 7; i++) r.can(0.12, 0.06, 0.12, GOLD, (hash(i) - 0.5) * 0.6, 0.39, (hash(i, 1) - 0.5) * 0.3); } r.pop(); }
   },
   hear(s, fx) { fx.play(s.n >= DIGS ? S.after([0, S.thud], [0.15, S.creak], [0.7, S.fanfare(true)]) : S.after([0, S.rustle], [0.03, s.n > 1 ? S.wood : S.thud]), s.n >= DIGS ? 1.4 : 0.9, s.n >= DIGS ? 140 : 40); for (const c of [DIRT, DIRT2]) fx.burst(0, 0.3, 0, c, 9, 1.5); if (s.n >= DIGS) fx.burst(0, 0.6, 0, GOLD, 14, 1.2); },
 };
@@ -172,14 +172,14 @@ export const door: Kind = {
   look(r, s) {
     const open = s.n >= OPEN, a = open ? s.since(20) : 0, swing = open ? spring(a, 0.7, 2) * 1.75 : 0, lamp = LAMPS[s.n % 10 % 6], rattle = !open && s.on === 1 ? sway(s.age, 9, 6) * 0.02 : 0, c = '#e8dcc0';
     // A step, a frame and nothing whatever round it.
-    r.up(2.1, 0.12, 1, STONE2).up(1.8, 0.1, 0.7, STONE, 0, 0.12, 0); for (const x of both) r.up(0.2, 2.5, 0.3, '#3f6f8f', x * 0.8, 0.12, 0).up(0.26, 0.2, 0.36, '#34607e', x * 0.8, 0.12, 0); r.up(1.9, 0.22, 0.32, '#3f6f8f', 0, 2.55, 0).up(2.1, 0.09, 0.42, '#34607e', 0, 2.76, 0);
+    r.up(2.1, 0.12, 1, STONE2).up(1.8, 0.1, 0.7, STONE, 0, 0.12, 0); for (const x of both) r.up(0.2, 2.5, 0.3, '#3f6f8f', x * 0.8, 0.12, 0).soft(0.26, 0.2, 0.36, '#34607e', x * 0.8, 0.22, 0, 0.8); r.up(1.9, 0.22, 0.32, '#3f6f8f', 0, 2.55, 0).up(2.1, 0.09, 0.42, '#34607e', 0, 2.76, 0);
     r.up(0.4, 0.02, 0.24, '#a8743c', 0, 0.23, 0.42);
     // On the other side of it is a night with stars in, whatever time of day it is.
-    if (open) { s.lit(true).up(1.38, 2.3, 0.05, '#141a3c', 0, 0.22, -0.05); for (let i = 0; i < 26; i++) { const q = 0.02 + hash(i, 2) * 0.035, z = Math.sin(s.now * 2 + i) > -0.5 ? 1 : 0.4; for (const f of both) r.box(q * z, q * z, 0.02, i % 5 ? '#fffbe0' : LAMPS[i % 6], (hash(i) - 0.5) * 1.26, 0.36 + hash(i, 1) * 2, -0.05 + f * 0.035); } s.lit(false); }
-    r.push().move(-0.7, 0.24, 0.08 + rattle).ry(-swing); r.up(1.38, 2.3, 0.09, c, 0.69, 0, 0); for (const y of [0.06, 2.1]) r.up(1.24, 0.12, 0.12, '#d6c8a6', 0.69, y, 0); for (const x of [0.08, 1.3]) r.up(0.12, 2.2, 0.12, '#d6c8a6', x, 0.05, 0);
+    if (open) { s.lit(true).up(1.38, 2.3, 0.05, '#141a3c', 0, 0.22, -0.05); for (let i = 0; i < 26; i++) { const q = 0.02 + hash(i, 2) * 0.035, z = Math.sin(s.now * 2 + i) > -0.5 ? 1 : 0.4; for (const f of both) r.pill(q * z, q * z, 0.02, i % 5 ? '#fffbe0' : LAMPS[i % 6], (hash(i) - 0.5) * 1.26, 0.36 + hash(i, 1) * 2, -0.05 + f * 0.035); } s.lit(false); }
+    r.push().move(-0.7, 0.24, 0.08 + rattle).ry(-swing); r.up(1.38, 2.3, 0.09, c, 0.69, 0, 0); for (const y of [0.06, 2.1]) r.pill(1.24, 0.12, 0.12, '#d6c8a6', 0.69, y + 0.06); for (const x of [0.08, 1.3]) r.can(0.12, 2.2, 0.12, '#d6c8a6', x, 1.15);
     picture(r, PAINTED[s.is % 6], TUBS, 0.69, 1.22, 0.055, 0.115); r.push().move(1.14, 0.98, 0.1); ball(r, 0.065, GOLD); r.pop().box(0.1, 0.12, 0.02, BRASS, 1.14, 0.82, 0.06).pop();
     // The lamp over it, that is another colour each time it is splatted.
-    r.push().move(0, 2.86, 0.12).ry(sway(s.since(0), 2, 2) * 0.5); r.up(0.4, 0.06, 0.4, INK).up(0.44, 0.08, 0.44, INK, 0, 0.46, 0).up(0.26, 0.1, 0.26, INK, 0, 0.54, 0).up(0.1, 0.08, 0.1, INK, 0, 0.64, 0); for (const x of both) for (const z of both) r.up(0.04, 0.42, 0.04, INK, x * 0.17, 0.05, z * 0.17); s.lit(true).up(0.28, 0.38, 0.28, lamp, 0, 0.07, 0).up(0.12, 0.24, 0.29, '#fffbe0', 0, 0.12, 0); s.lit(false).pop();
+    r.push().move(0, 2.86, 0.12).ry(sway(s.since(0), 2, 2) * 0.5); r.can(0.4, 0.06, 0.4, INK, 0, 0.03).can(0.44, 0.08, 0.44, INK, 0, 0.5).can(0.26, 0.1, 0.26, INK, 0, 0.59).can(0.1, 0.08, 0.1, INK, 0, 0.68); for (const x of both) for (const z of both) r.pill(0.04, 0.42, 0.04, INK, x * 0.17, 0.26, z * 0.17); s.lit(true).can(0.28, 0.38, 0.28, lamp, 0, 0.26).up(0.12, 0.24, 0.29, '#fffbe0', 0, 0.12, 0); s.lit(false).pop();
   },
   hear(s, fx) {
     if (s.on === 20) { fx.play(S.after([0, S.clunk], [0.15, S.creak], [0.5, S.chime(5)], [0.65, S.chime(7)], [0.8, S.chime(9)], [1, S.fanfare(true)]), 1.4, 140); for (const c of LAMPS) fx.burst(0, 1.3, 0.4, c, 8, 1.4); }
@@ -209,10 +209,10 @@ export const heads: Kind = {
     PLACED.forEach(([x, z, home], i) => {
       const age = calm && i === last ? done : s.since(i), q = calm ? 0 : turned(s.n, i), go = 1 - ease(age, 0.6), yaw = home + (q - go) * Math.PI / 2, glad = q === 0 && go < 0.2;
       r.up(1.3, 0.16, 1.3, STONE2, x, 0, z); r.push().move(x, 0.16, z).ry(yaw).rz(go * (1 - go) * Math.sin(age * 40) * 0.06);
-      r.up(0.74, 0.5, 0.7, STONE).up(0.86, 1.36, 0.78, STONE, 0, 0.42, 0).up(0.94, 0.26, 0.9, STONE2, 0, 1.44, 0.03).up(0.7, 0.2, 0.66, STONE, 0, 1.78, -0.02).up(0.24, 0.62, 0.26, STONE, 0, 0.92, 0.46).up(0.32, 0.16, 0.24, STONE2, 0, 0.88, 0.5); for (const e of both) { r.up(0.14, 0.7, 0.34, STONE2, e * 0.48, 0.8, -0.05); r.box(0.24, 0.2, 0.05, '#4d5148', e * 0.24, 1.34, 0.4); s.lit(glad).box(0.1, 0.1, 0.04, glad ? '#ffe36a' : '#7f8477', e * 0.24, 1.33, 0.43); s.lit(false); }
+      r.up(0.74, 0.5, 0.7, STONE).up(0.86, 1.36, 0.78, STONE, 0, 0.42, 0).up(0.94, 0.26, 0.9, STONE2, 0, 1.44, 0.03).up(0.7, 0.2, 0.66, STONE, 0, 1.78, -0.02).up(0.24, 0.62, 0.26, STONE, 0, 0.92, 0.46).up(0.32, 0.16, 0.24, STONE2, 0, 0.88, 0.5); for (const e of both) { r.up(0.14, 0.7, 0.34, STONE2, e * 0.48, 0.8, -0.05); r.box(0.24, 0.2, 0.05, '#4d5148', e * 0.24, 1.34, 0.4); s.lit(glad).ball(0.1, 0.1, 0.04, glad ? '#ffe36a' : '#7f8477', e * 0.24, 1.33, 0.43); s.lit(false); }
       // Cross until it has what it wants to look at.
-      if (glad) { r.box(0.4, 0.07, 0.06, '#4d5148', 0, 0.66, 0.4); for (const e of both) r.box(0.08, 0.1, 0.06, '#4d5148', e * 0.22, 0.71, 0.4); } else r.box(0.42, 0.08, 0.06, '#4d5148', 0, 0.66, 0.4).push().move(0, 1.5, 0.48).box(0.7, 0.08, 0.05, '#7f8477').pop();
-      r.box(0.4, 0.05, 0.4, MOSS, -0.14, 1.99, -0.05).box(0.05, 0.3, 0.24, MOSS, 0.44, 0.6, 0.1).pop();
+      if (glad) { r.box(0.4, 0.07, 0.06, '#4d5148', 0, 0.66, 0.4); for (const e of both) r.soft(0.08, 0.1, 0.06, '#4d5148', e * 0.22, 0.71, 0.4, 0.8); } else r.box(0.42, 0.08, 0.06, '#4d5148', 0, 0.66, 0.4).push().move(0, 1.5, 0.48).box(0.7, 0.08, 0.05, '#7f8477').pop();
+      r.can(0.4, 0.05, 0.4, MOSS, -0.14, 1.99, -0.05).box(0.05, 0.3, 0.24, MOSS, 0.44, 0.6, 0.1).pop();
     });
     // The table opens like a box.
     const lid = calm ? ease(done, 1.2, 0.8) : 0; r.up(1.2, 0.14, 0.9, STONE2, 0, 0, 0.15).up(0.9, 0.42, 0.66, STONE, 0, 0.14, 0.15); if (lid) { s.lit(true).up(0.7, 0.06, 0.5, '#ffe9a0', 0, 0.54, 0.15); s.lit(false); } r.push().move(lid * 0.75, 0.56 - lid * 0.2, 0.15).rz(-lid * 0.6).up(1.3, 0.14, 1, STONE2); for (let i = 0; i < 3; i++) { r.push().move(0, 0.15, 0).ry(i * Math.PI / 2 - Math.PI / 2).box(0.06, 0.02, 0.24, GOLD, 0, 0, -0.26).box(0.16, 0.02, 0.07, GOLD, 0, 0, -0.2).pop(); } r.pop();
@@ -238,9 +238,9 @@ export const well: Kind = {
   },
   look(r, s) {
     // Pennies at the bottom, winking.
-    for (let i = 0; i < 9; i++) { const g = Math.sin(s.now * 1.4 + i * 2.1) > 0.6; s.lit(g).box(0.09, 0.012, 0.09, g ? '#fff3b0' : GOLD, (hash(i) - 0.5) * 1.1, 0.005, (hash(i, 1) - 0.5) * 1.1); } s.lit(false);
-    const p = s.since(0); if (p < 1.6) for (const late of [0, 0.3]) { const q = (p - late) * 0.5, z = 0.06 * (1 - p / 1.6); if (q > 0 && q < 0.7) for (let i = 0; i < 10; i++) { const a = i * TAU / 10; r.box(z * 2, 0.02, z * 2, WHITE, Math.cos(a) * q, 0.03, Math.sin(a) * q); } }
-    const a = s.since(20); if (a < 3) { s.lit(true); const h = 7 * Math.min(1, a * 3) * (1 - ease(a, 1.4, 1.4)); for (let i = 0; i < 34; i++) { const f = (hash(i) + a * 1.6) % 1, q = 0.2 + f * f * 1.1, o = i * 2.4, z = (0.2 + hash(i, 2) * 0.24) * (1 - ease(a, 1, 1.9)); r.box(z, z * 1.8, z, i % 4 ? '#8fdcf6' : WHITE, Math.cos(o) * q, f * h, Math.sin(o) * q); } s.lit(false); }
+    for (let i = 0; i < 9; i++) { const g = Math.sin(s.now * 1.4 + i * 2.1) > 0.6; s.lit(g).can(0.09, 0.012, 0.09, g ? '#fff3b0' : GOLD, (hash(i) - 0.5) * 1.1, 0.005, (hash(i, 1) - 0.5) * 1.1); } s.lit(false);
+    const p = s.since(0); if (p < 1.6) for (const late of [0, 0.3]) { const q = (p - late) * 0.5, z = 0.06 * (1 - p / 1.6); if (q > 0 && q < 0.7) for (let i = 0; i < 10; i++) { const a = i * TAU / 10; r.can(z * 2, 0.02, z * 2, WHITE, Math.cos(a) * q, 0.03, Math.sin(a) * q); } }
+    const a = s.since(20); if (a < 3) { s.lit(true); const h = 7 * Math.min(1, a * 3) * (1 - ease(a, 1.4, 1.4)); for (let i = 0; i < 34; i++) { const f = (hash(i) + a * 1.6) % 1, q = 0.2 + f * f * 1.1, o = i * 2.4, z = (0.2 + hash(i, 2) * 0.24) * (1 - ease(a, 1, 1.9)); r.can(z, z * 1.8, z, i % 4 ? '#8fdcf6' : WHITE, Math.cos(o) * q, f * h, Math.sin(o) * q); } s.lit(false); }
   },
   hear(s, fx) { if (s.on === 20) { fx.play(S.after([0, S.deluge], [0.5, S.patter(16, 1700)], [0.9, S.fanfare()]), 1.6, 190); for (let i = 0; i < 4; i++) fx.wet(i - 1.5, 0, 1.4, 0.8); } else { fx.play(S.after([0, S.tub(3)], [0.5, S.ding(8)]), 0.8); fx.wet(0, 0, 0, 0.3); } },
 };

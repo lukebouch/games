@@ -29,13 +29,14 @@ export function outline({ x, y, z, w, d }: Zone): Box[] {
 export const door = (at = 0, w = 1.7, h = 2.3): Opening => [at, w, 0, h];
 export const win = (at = 0, w = 1.5): Opening => [at, w, 1.1, 2.2];
 
-type Span = { x0: number; x1: number; z0: number; z1: number; y?: number; y0?: number; y1?: number; nx?: number; nz?: number; rx?: number; ry?: number; rz?: number; xFirst?: boolean };
+type Span = { x0: number; x1: number; z0: number; z1: number; y?: number; y0?: number; y1?: number; nx?: number; nz?: number; rx?: number; ry?: number; rz?: number; xFirst?: boolean; form?: Box['form'] };
 type Spot = { x: number; y: number; z: number; yaw?: number };
 /** A point turned about 0, 0 by quarters, clockwise as seen from above. */
 export const spin = (x: number, z: number, turn: number): [number, number] => { for (let i = 0; i < turn; i++) [x, z] = [-z + 0, x]; return [x, z]; };
 /** Turn the axes of an angled decoration with its piece. Apply the tilts in their
  * original order or a sloping branch will point away from the trunk. */
-export function turnAxes(b: Pick<Box, 'rx' | 'ry' | 'rz' | 'xFirst'>, q: number) {
+export function turnAxes(b: Pick<Box, 'rx' | 'ry' | 'rz' | 'xFirst' | 'form'>, q: number) {
+  if (b.form && q) b.form = { ...b.form, turn: (b.form.turn + q) % 4 };
   if (!b.rx && !b.rz) return;
   if (q % 2 && (b.ry || (b.rx && b.rz))) b.xFirst = !b.xFirst;
   for (let n = 0; n < q; n++) [b.rx, b.rz] = [-(b.rz ?? 0), b.rx ?? 0];

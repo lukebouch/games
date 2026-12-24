@@ -17,13 +17,14 @@ import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor,
 import { FOV, Input, SENS } from './input.ts';
 import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
 import { Easier, lower } from './easier.ts';
+import type { Style } from './style.ts';
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { beside } from './watching.ts';
 import { gunModel, skin, type Skin } from './guns.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Outfit, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
-import { Minimap, type Dot, type Frame, type Pin } from './minimap.ts';
+import { Minimap, type Chart, type Dot, type Frame, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { Field, nextPaint } from './scene.ts';
 import type { Light } from '../../kit/three/boxes.ts';
@@ -89,6 +90,10 @@ export type Extra = {
   /** Guns of its own. */
   arms?: Partial<Record<G.Brought, Arm>>;
   water?: Water;
+  /** A look of its own for the whole field, in place of Paintball's. */
+  look?: Style;
+  /** Its map, printed rather than drawn as Paintball's is. */
+  chart?: Chart;
   open(t: { field: Field; /** Aborts as the game closes. */ signal: AbortSignal; myId: number; /** What lies over the picture, for a game to add to. */ hud: HTMLElement; /** What they have in hand. */ holding(): G.Item; /** Which way they look. */ yaw(): number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
     /** What someone goes by. */ name(id: number): string;
     /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
@@ -173,6 +178,8 @@ export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['han
   /** As in Pose. */ legs?: Pose['legs']; nod?: number; turn?: number };
 /** A camera of its own, and how far over it leans. */
 export type Soul = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
+/** How thick the line round people is, in a look that draws one (style.ts). */
+const EDGE = 0.018;
 /** How high their chest is over their feet. */
 const CHEST = 1.25;
 /** What each gun sounds like. */
@@ -268,7 +275,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const { myId, signal, spectating } = ctx, settings = G.played(ctx.settings), night = G.isNight(settings), exploring = settings.mode === G.EXPLORE, drops = G.isFlag(settings.mode);
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
-  const field = new Field(canvas, !!extra?.water);
+  const field = new Field(canvas, !!extra?.water, extra?.look);
   if (extra?.water) { const was = skin(extra.water.guns); signal.addEventListener('abort', () => skin(was)); }
   const zone = (cls: string, label: string, face: Node | string = label) => {
     const e = el('div', 'pb-touch ' + cls, face);
@@ -302,7 +309,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   signal.addEventListener('abort', () => ro.disconnect());
   const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else if (stage === 'new' && pickable() && i === input.item && i === input.gun) input.openPick(); else input.pick(exploring && i === input.item ? input.gun : i); }, by => { if (by) switchTo(by); else turned = true; });
   hud.water = extra?.water?.names ?? null;
-  const minimap = new Minimap(hud.root);
+  const minimap = new Minimap(hud.root); minimap.chart = extra?.chart ?? null;
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
   const viewer = button('pb-gear pb-view', () => input.turnView(), 'View');
@@ -541,7 +548,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       let b = baked.get(key);
       const fromCache = !!b;
       if (!b) {
-        const job = activeBake?.key === key ? activeBake : (activeBake = { key, it: bake(w, true), progress: 0 });
+        const job = activeBake?.key === key ? activeBake : (activeBake = { key, it: bake(w, true, !!extra?.look), progress: 0 });
         if (job.progress > 0) say(`Mowing the grass… ${Math.round(job.progress * 70)}%`);
         for (let t = performance.now(); ;) {
           const r = job.it.next();
@@ -1406,7 +1413,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       pose.hands = hang?.hands; pose.sit = hang?.sit; pose.twist = hang?.twist; pose.swim = swim; pose.grip = hang?.grip; pose.legs = hang?.legs; pose.nod = hang?.nod; pose.turn = hang?.turn; if (hang) pose.pace = 0; if (hang?.legs) pose.crouch = 0;
       // They look and aim where they did, however they lie.
       if (swim || hang?.aims) pose.pitch = d.pitch - tilt * Math.cos(hang?.twist ?? 0);
-      fighter(stand(), pose);
+      field.things.edge = EDGE; fighter(stand(), pose); field.things.edge = 0;
       if (more && d.out < 0) more.wear(p.id, hang?.twist ? stand().ry(hang.twist) : stand(0.45 * d.crouch));
       t.shade = null;
       // A high rank's beacon glows, by day or night, though not to give away someone the dark hides. Your own would be in the way of your aim from behind.
@@ -1428,7 +1435,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const d = fallen;
       field.light(d.x, d.y + 1, d.z, scratch); t.light = warm ? HOT : scratch;
       pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.wear = more?.dress(chased); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE; pose.bare = false; pose.hands = undefined; pose.swim = undefined; pose.sit = pose.twist = undefined; pose.legs = undefined; pose.nod = pose.turn = undefined;
-      fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
+      field.things.edge = EDGE; fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose); field.things.edge = 0;
     }
     const k = between.part;
     t.light = AIR;
@@ -1516,7 +1523,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     h.begin();
     if (!m || spectating) return;
     if (now > camNext) { camNext = now + 0.1; field.light(cam.x, cam.y, cam.z, scratch); for (let i = 0; i < 4; i++) camLight[i] += (scratch[i] - camLight[i]) * 0.55; }
-    h.light = camLight;
+    h.light = camLight; h.edge = EDGE / 2;
     const tx = input.turned.x, ty = input.turned.y, go = dt ? 1 - Math.exp(-dt * 12) : 0;
     input.turned.x = input.turned.y = 0;
     lagX += (clamp(tx * 0.5, -0.05, 0.05) - lagX) * go; lagY += (clamp(ty * 0.4, -0.04, 0.04) - lagY) * go;

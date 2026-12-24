@@ -51,7 +51,17 @@ export type Box = Bounds & {
   note?: number;
   /** Decoration turns about its centre in Z, Y, X order. A quarter turn of the piece swaps X and Z. */
   rx?: number; ry?: number; rz?: number; xFirst?: boolean;
+  /** The plant or rock it is a part of, shared by all its boxes, for a look that draws those another way (splashdown/poster/growth.ts). Nothing else minds it. */
+  part?: Part;
+  /** There to be walked on and to stop paint. A look that draws smooth shapes draws a `form` in its place, and any other draws it. */
+  rough?: boolean;
+  /** What such a look draws, in metres about the middle of the bottom of this box, which is how much room that takes and is never drawn itself (splashdown/poster/sculpt.ts). */
+  form?: Form;
 };
+/** A shape a look draws whole: its name, and how many quarters it has been turned, clockwise from above. */
+export type Form = { readonly name: string; readonly turn: number };
+/** A piece of nature as a level has it, and where it stands. */
+export type Part = { readonly piece: string; readonly x: number; readonly y: number; readonly z: number; readonly turn: number; /** All its fields. */ readonly set: Readonly<Record<string, unknown>> };
 /** Columns one metre square, row by row from the northwest corner: index (z + d/2) * w + (x + w/2). The cap is the top CAP metres. */
 export type Terrain = { w: number; d: number; h: Float64Array; cap: string[]; soil: string[]; /** On a map that asks for it, the colour of the top TURF of each column's sides, or '' where it is soil all the way up. */ turf?: string[]; /** How the land lay before anything was dug, on a map with hills. Without it that is flat at 0. */ lie?: Float64Array };
 /** Soil is drawn from the cap down to BEDROCK. */

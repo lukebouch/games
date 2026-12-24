@@ -3,6 +3,7 @@
 import { isSea } from './bake.ts';
 import type { Bounds, World } from './world.ts';
 import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, RGFormat, type Texture, Vector3, Vector4 } from 'three';
+import { style } from './style.ts';
 import { waves } from './water.ts';
 
 /** The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must ask. */
@@ -34,6 +35,8 @@ export const seaKey = () => sea.on ? '+sea' : '';
 
 /** How high the swell stands over open water, as `swell` in water.ts. */
 export function swellAt(x: number, z: number, t: number) {
+  // A look of its own draws it as flat sheets (SEA_FLAT).
+  if (style.now) return 0;
   const u = x + 0.67 * Math.sin(z * 0.52 + x * 0.17), v = z + 0.67 * Math.sin(x * 0.43 - z * 0.21);
   let y = 0;
   for (const [h, a, b, speed] of waves) y += h * Math.sin(u * a + v * b - t * speed);
@@ -223,7 +226,7 @@ const vec = (...n: number[]) => `vec3(${n.map(v => v.toFixed(4)).join(', ')})`;
 const TAKES = vec(0.098, 0.066, 0.056), DIMS = vec(0.052, 0.026, 0.017), HIDES = vec(0.46, 0.105, 0.08);
 
 /** Where the water is, for either shader. */
-export const SEA_WHERE = `
+const where = (top: string) => `
 uniform highp float seaLevel, seaHigh, seaTime, seaOpen, seaDay, seaNight;
 uniform highp int seaMode, seaRooms;
 uniform highp vec3 seaEye, seaSun;
@@ -235,8 +238,7 @@ uniform sampler2D seaWet, seaNet;
 vec4 seaOver(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.); }
 bool seaMoves() { return seaHigh > seaLevel; }
 float seaTop(vec2 p) {
-  p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
-  return seaLevel + ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - seaTime * ${speed})`).join(' + ')};
+${top}
 }
 bool seaCovers(vec2 p) { return seaOver(p).r > .5; }
 // The same, wherever a game has put the water.
@@ -246,6 +248,29 @@ bool seaInRoom(vec3 p) {
   return false;
 }
 `;
+export const SEA_WHERE = where(`  p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
+  return seaLevel + ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - seaTime * ${speed})`).join(' + ')};`);
+/** The same with no swell, for a look of its own. */
+export const SEA_FLAT = where('  return seaLevel;');
+/** Whether a pixel looks out from under water, for a fragment shader, after either of the two above. */
+export const SEA_LENS = `uniform highp mat3 seaLens;
+bool seaBelow() {
+  if (seaMode != ${CROSSING}) return seaMode == ${BELOW};
+  vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);
+  float top = seaTop(p.xz);
+  if (seaMoves()) { vec4 over = seaOver(p.xz); return over.r > .5 && p.y < top + over.g; }
+  return p.y < top;
+}`;
+/** How much of the way to a point is water, not rooms of air. */
+export const SEA_RUN = `float seaRun(vec3 ray, float far) {
+  float run = far;
+  vec3 per = 1. / (ray + vec3(equal(ray, vec3(0.))) * 1e-6);
+  for (int i = 0; i < seaRooms; i++) {
+    vec3 a = (seaRoomLo[i] - seaEye) * per, b = (seaRoomHi[i] - seaEye) * per, lo = min(a, b), hi = max(a, b);
+    run -= max(0., min(min(hi.x, far), min(hi.y, hi.z)) - max(max(lo.x, 0.), max(lo.y, lo.z)));
+  }
+  return max(0., run);
+}`;
 /**
  * For the fragment shader of anything that can be under water, or seen from there. In its `main`:
  *   bool below = seaBelow();                       // this pixel looks out from under water
@@ -253,15 +278,8 @@ bool seaInRoom(vec3 p) {
  *   col = seaSeen(col, p, below);                  // linear colour, seen through whatever water is between
  */
 export const SEA = `${SEA_WHERE}
-uniform highp mat3 seaLens;
 uniform vec3 seaHorizon;
-bool seaBelow() {
-  if (seaMode != ${CROSSING}) return seaMode == ${BELOW};
-  vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);
-  float top = seaTop(p.xz);
-  if (seaMoves()) { vec4 over = seaOver(p.xz); return over.r > .5 && p.y < top + over.g; }
-  return p.y < top;
-}
+${SEA_LENS}
 bool seaWets(vec3 p) {
   if (p.y >= seaHigh) return false;
   vec4 over = seaOver(p.xz);
@@ -304,16 +322,7 @@ vec3 seaThrough(vec3 col, vec3 ray, float run) {
   vec3 glow = seaGlow * exp(-down * ${DIMS}) * (gone / fall) * (1. - exp(-fall * run));
   return col * exp(-gone * run) + glow * seaOpen * (.86 + sun * (.35 + .65 * seaDay) * exp(-down * .05));
 }
-// How much of the way to a point is water, not rooms of air.
-float seaRun(vec3 ray, float far) {
-  float run = far;
-  vec3 per = 1. / (ray + vec3(equal(ray, vec3(0.))) * 1e-6);
-  for (int i = 0; i < seaRooms; i++) {
-    vec3 a = (seaRoomLo[i] - seaEye) * per, b = (seaRoomHi[i] - seaEye) * per, lo = min(a, b), hi = max(a, b);
-    run -= max(0., min(min(hi.x, far), min(hi.y, hi.z)) - max(max(lo.x, 0.), max(lo.y, lo.z)));
-  }
-  return max(0., run);
-}
+${SEA_RUN}
 // Nothing of it will show: it is too far through the water, or above the surface, which is drawn over it.
 bool seaLost(vec3 p) {
   vec3 ray = p - seaEye;

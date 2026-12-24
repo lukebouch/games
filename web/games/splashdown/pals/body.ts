@@ -1,6 +1,6 @@
 // Draws a small animal on four legs from how it holds itself (moves.ts): a chest and a rump that turn one after the other with a belly between, legs that end where its feet are, a neck, a head that looks at things and a tail. What each kind and coat is made of is in coats.ts.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
+import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, stem, type Block, type Pose } from '../wildlife/bones.ts';
 import type { Pal } from './go.ts';
 import { ABOARD } from './go.ts';
 import { frame, framed, type Moves } from './moves.ts';
@@ -24,11 +24,6 @@ export type Build = {
   /** What it wears about its neck, `long` ahead of the rig, on its back between its hips, and on each foot. */ collar?(r: Rig, long: number, m: Moves, q: Look): void; tack?(r: Rig, m: Moves, q: Look): void; boot?(r: Rig, q: Look): void;
   /** What is on its skin besides, only seen from near. */ marks?: { chest?: readonly Block[]; rump?: readonly Block[] };
 };
-/** A stick from one point to another, square on to whatever it is on whichever way it leans. */
-export function bar(r: Rig, ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, d: number, c: string) {
-  const x = bx - ax, y = by - ay, z = bz - az, l = Math.sqrt(x * x + y * y + z * z) || 1e-3;
-  r.push().move((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2).rx(Math.atan2(y, -z)).ry(-Math.asin(x / l)).box(w, d, l + w * 0.45, c).pop();
-}
 /** Where the last leg drawn ended, as it only reaches so far. */
 const end = { x: 0, y: 0, z: 0 };
 /** A leg in two parts, its joint bent forward or back: -1 or 1. */
@@ -36,13 +31,14 @@ function leg(r: Rig, ax: number, ay: number, az: number, fx: number, fy: number,
   let x = fx - ax, y = fy - ay, z = fz - az;
   const l = Math.sqrt(x * x + y * y + z * z) || 1e-3, d = Math.min(l, long * 0.995); x /= l; y /= l; z /= l;
   end.x = ax + x * d; end.y = ay + y * d; end.z = az + z * d;
-  if (far) { bar(r, ax, ay, az, end.x, end.y, end.z, (b.thick + b.thin) / 2, (b.thick + b.thin) / 2, c[1]); return; }
+  if (far) { r.bone(ax, ay, az, end.x, end.y, end.z, b.thick * 1.15, b.thin, c[1]); return; }
   const h = long / 2, out = Math.sqrt(Math.max(0, h * h - d * d / 4)) * bend;
   // Square to the way down, and as near as can be to ahead or behind.
   let ky = -y * z, kz = 1 - z * z, kx = -x * z; const k = Math.sqrt(kx * kx + ky * ky + kz * kz) || 1; kx /= k; ky /= k; kz /= k;
   const jx = ax + x * d / 2 + kx * out, jy = ay + y * d / 2 + ky * out, jz = az + z * d / 2 + kz * out;
-  bar(r, ax, ay, az, jx, jy, jz, b.thick, b.thick, c[0]); bar(r, jx, jy, jz, end.x, end.y, end.z, b.thin, b.thin, c[1]);
-  if (thigh) bar(r, ax, ay + long * 0.1, az - long * 0.03, mix(ax, jx, 0.6), mix(ay, jy, 0.6), mix(az, jz, 0.35), b.thick * 1.25, b.thick * 2, c[0]);
+  // Thick where it leaves the body, and slender by the foot.
+  const knee = (b.thick + b.thin) / 2;
+  r.bone(ax, ay + (thigh ? long * 0.08 : 0), az, jx, jy, jz, b.thick * (thigh ? 1.75 : 1.3), knee, c[0]).bone(jx, jy, jz, end.x, end.y, end.z, knee, b.thin * 0.88, c[1]);
 }
 /** Shaking itself dry, as it goes from its nose to its tail. */
 const twist = (m: Moves, q: Look, along: number) => m.shake > 0.02 ? Math.sin(q.t * 36 - along * 2.4) * 0.42 * m.shake : 0;
@@ -82,14 +78,14 @@ export function body(r: Rig, m: Moves, p: Pal, q: Look, b: Build) {
     if (q.far) continue;
     // A foot that is up hangs from its ankle.
     const lifted = Math.max(foot.up / (hip * 0.3), m.air, m.swim, m.beg * (hind ? 0 : 1), m.roll, m.point * (i === (q.n & 1) ? 1 : 0));
-    r.push().move(end.x, end.y - b.paw[0] * 0.5, end.z).ry(hind ? 0 : off * 0.55).rx(-0.75 * Math.min(1, lifted) * (1 - m.beg * 0.4)).up(b.thin * 1.36, b.paw[0], b.paw[1], c[2], 0, 0, -b.paw[1] * 0.16);
+    r.push().move(end.x, end.y - b.paw[0] * 0.5, end.z).ry(hind ? 0 : off * 0.55).rx(-0.75 * Math.min(1, lifted) * (1 - m.beg * 0.4)).ball(b.thin * 1.42, b.paw[0] * 1.35, b.paw[1] * 1.1, c[2], 0, b.paw[0] * 0.56, -b.paw[1] * 0.18);
     if (b.boot && !q.bare) b.boot(r, q);
     r.pop();
   }
   // ---- The rest of it, back to front
   const swell = 1 + breath / hip * 1.4 - 0.16 * q.damp;
   r.push().move(0, (cy + ry) / 2 + b.belly[2], (cz + rz) / 2).rx(pitch).rz((twist(m, q, 0) + twist(m, q, 1)) / 2);
-  r.box(b.belly[0] * swell, b.belly[1], flat / Math.max(0.3, Math.cos(pitch)) * 0.86, b.belly[3]); if (q.far < 2) r.box(b.belly[0] * 0.86 * swell, 0.05, long * 0.84, b.belly[4], 0, -b.belly[1] / 2, 0);
+  const along = flat / Math.max(0.3, Math.cos(pitch)); r.pill(b.belly[0] * swell, b.belly[1] * 1.06, along * 1.2, b.belly[3]); if (q.far < 2) r.ball(b.belly[0] * 0.92 * swell, b.belly[1] * 0.8, long * 1.05, b.belly[4], 0, -b.belly[1] * 0.17, 0);
   if (b.tack) b.tack(r, m, q);
   r.pop();
   r.push().move(0, ry, rz).ry(-off * 0.16).rx(pitch * (1 - 0.35 * m.sit) - m.bow * 0.1).rz(twist(m, q, 1) + (m.gait < 2 ? Math.sin(turns) * 0.045 * m.go : 0) + m.curl * 0.2 * (q.n & 1 ? 1 : -1));
@@ -103,7 +99,7 @@ export function body(r: Rig, m: Moves, p: Pal, q: Look, b: Build) {
   const held = mix(mix(n.up + 0.12 * m.prick - runs * n.up * 0.5 - m.point * n.up * 0.45 + m.tilt * 0.3 + m.beg * 0.3 + m.swim * 0.25 - m.lie * 0.1, floor, rests), -0.35, m.butt) + nod + sniffs;
   const turn = Math.max(-1.7, Math.min(1.7, (m.turn + off * 0.45) * (1 - m.curl) + m.curl * side * 2 + m.scratch * side * 0.5));
   r.push().move(0, n.y, n.z).ry(turn * 0.5).rx(held - pitch * (1 - 0.3 * m.beg));
-  r.box(n.w, n.h, n.long + n.h * 0.5, n.c, 0, 0, -n.long / 2 + n.h * 0.12);
+  r.push().move(0, 0, n.h * 0.45); stem(r, n.w * 1.22, n.h * 1.22, n.long + n.h * 0.85, n.c, 0.8); r.pop();
   if (b.collar && !q.bare) b.collar(r, n.long, m, q);
   r.move(0, 0, -n.long).rx(-held + mix(m.tilt * 0.75, m.curl > m.down ? -0.1 : -0.85, Math.max(m.down, m.curl)) - m.butt * 0.9 + m.scratch * 0.2).ry(turn * 0.5).rz(m.cock + m.scratch * side * 0.5 + twist(m, q, -1) * 1.2 + (m.curl > 0.5 ? side * 0.25 : 0));
   b.head(r, m, q);
@@ -118,21 +114,21 @@ export function eyes(r: Rig, m: Moves, q: Look, w: number, y: number, z: number,
   const shut = m.shut > 0.5 || nowAndThen(q as unknown as Pose, 3.9, 0.14) > 0;
   for (const s of SIDES) {
     const x = s * (w / 2 - k * 0.42);
-    if (shut) { r.box(k * 1.08, k * 0.22, k * 0.96, INK, x, y - k * 0.1, z); continue; }
-    r.box(k * 1.06, k * 1.16, k * 0.98, c, x, y, z);
+    if (shut) { r.pill(k * 1.1, k * 0.26, k * 0.96, INK, x, y - k * 0.1, z); continue; }
+    r.ball(k * 1.2, k * 1.36, k * 1.1, c, x, y, z);
     if (q.far) continue;
     // The middle of it, and the light in it, go round the corner of its face with the rest.
-    if (c !== INK) r.box(k * 0.74, k * 0.8, k * 0.76, INK, x + s * k * 0.2, y - k * 0.04, z - k * 0.16);
-    r.box(k * 0.42, k * 0.38, k * 0.48, GLINT, x + s * k * 0.39, y + k * 0.24, z - k * 0.34);
-    if (m.sad > 0.2) r.push().move(x, y + k * 0.62, z).rz(-s * 0.5 * m.sad).box(k * 1.5, k * 0.4 * m.sad, k * 1.1, INK).pop();
+    if (c !== INK) r.ball(k * 0.8, k * 0.94, k * 0.8, INK, x + s * k * 0.17, y - k * 0.03, z - k * 0.24);
+    r.ball(k * 0.4, k * 0.4, k * 0.4, GLINT, x + s * k * 0.3, y + k * 0.28, z - k * 0.42);
+    if (m.sad > 0.2) r.push().move(x, y + k * 0.62, z).rz(-s * 0.5 * m.sad).pill(k * 1.5, k * 0.4 * m.sad, k * 1.1, INK).pop();
   }
 }
 /** Its lower jaw and its tongue, from the back of its mouth. */
 export function mouth(r: Rig, m: Moves, q: Look, w: number, l: number, y: number, z: number, c: string) {
   if (q.far > 1) return;
   const open = m.mouth * (0.62 + 0.38 * Math.abs(Math.sin(q.t * 9 + q.n)));
-  r.push().move(0, y, z).rx(-0.5 * open).box(w * 0.86, l * 0.24, l * 0.92, c, 0, -l * 0.1, -l * 0.44);
-  if (open > 0.1 && !q.far) r.box(w * 0.52, l * 0.12, l * 0.86, '#f0808c', 0, l * 0.06, -l * 0.52).push().move(0, l * 0.06, -l * 0.92).rx(-0.9 * m.mouth).box(w * 0.5, l * 0.11, l * 0.5, '#f0808c', 0, 0, -l * 0.2).pop();
+  r.push().move(0, y, z).rx(-0.5 * open).ball(w * 0.88, l * 0.34, l * 1.1, c, 0, -l * 0.08, -l * 0.42);
+  if (open > 0.1 && !q.far) r.ball(w * 0.56, l * 0.18, l, '#f0808c', 0, l * 0.06, -l * 0.5).push().move(0, l * 0.06, -l * 0.92).rx(-0.9 * m.mouth).ball(w * 0.52, l * 0.14, l * 0.64, '#f0808c', 0, 0, -l * 0.18).pop();
   r.pop();
 }
 /** Which way each ear is turned: to the sides, unless there is something it hears. */
@@ -140,15 +136,15 @@ export const listens = (m: Moves, q: Look, s: number) => q.hark === null ? -s * 
 /** A pricked ear, `s` which side. Laid back as it runs, or is sorry. */
 export function pricked(r: Rig, m: Moves, q: Look, s: number, x: number, y: number, z: number, w: number, h: number, d: number, c: string, inner: string | null, tip: string | null, out = 0.16) {
   if (q.far > 1) return;
-  r.push().move(s * x, y, z).ry(listens(m, q, s)).rz(-s * (out + (m.prick < 0 ? -m.prick * 0.7 : 0))).rx(m.prick < 0 ? -m.prick * 0.9 : 0).up(w, h * 0.62, d, c).up(w * 0.62, h * 0.42, d * 0.9, tip ?? c, 0, h * 0.58, 0);
-  if (inner && !q.far) r.up(w * 0.56, h * 0.62, 0.02, inner, 0, h * 0.06, -d / 2);
+  r.push().move(s * x, y, z).ry(listens(m, q, s)).rz(-s * (out + (m.prick < 0 ? -m.prick * 0.7 : 0))).rx(m.prick < 0 ? -m.prick * 0.9 : 0).can(w * 1.25, h * 1.12, d * 1.2, c, 0, h * 0.46, 0, 0.16, 0.7); if (tip) r.can(w * 0.66, h * 0.48, d * 1.05, tip, 0, h * 0.82, 0, 0.12, 0.7);
+  if (inner && !q.far) r.can(w * 0.72, h * 0.68, 0.03, inner, 0, h * 0.34, -d * 0.52, 0.16, 0.7);
   r.pop();
 }
 /** An ear that hangs, and flies about. */
 export function floppy(r: Rig, m: Moves, q: Look, s: number, x: number, y: number, z: number, w: number, h: number, d: number, c: string, end = c) {
   if (q.far > 1) return;
   const up = m.flap * 0.9 + m.shake * Math.sin(q.t * 36 + s) * 1.1 + 0.12 + Math.max(0, m.prick) * 0.14;
-  r.push().move(s * x, y, z).rz(s * Math.max(0.05, Math.min(1.9, up + 0.1))).rx(0.12).box(w, h * 0.62, d, c, 0, -h * 0.28, 0).rz(s * Math.max(-0.3, Math.min(0.8, up * 0.5))).box(w * 0.94, h * 0.5, d * 1.08, end, 0, -h * 0.68, 0).pop();
+  r.push().move(s * x, y, z).rz(s * Math.max(0.05, Math.min(1.9, up + 0.1))).rx(0.12).ball(w * 1.1, h * 0.86, d * 1.05, c, 0, -h * 0.3, 0).rz(s * Math.max(-0.3, Math.min(0.8, up * 0.5))).ball(w * 1.05, h * 0.7, d * 1.2, end, 0, -h * 0.64, 0).pop();
 }
 /** How its tail swings from side to side now, `along` from 0 at its root. */
 export const wags = (m: Moves, along: number) => Math.sin(m.beat - along * 1.3) * 0.75 * m.wag * (0.5 + along);

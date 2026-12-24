@@ -32,7 +32,7 @@ export function roll(r: Rig, long: number, thick: number) {
   for (const s of both) r.push().move(s * thick * 0.4, long * 0.45, thick * 1.05).rz(s * 0.6).box(0.03, long * 0.2, 0.012, RED, 0, -long * 0.08, 0).pop();
 }
 /** The sun on something: `k` big, turned to nobody, as it is as long every way. */
-export function glint(r: Rig, x: number, y: number, z: number, k: number, turn: number) { if (k > 0.02) r.push().move(x, y, z).rz(turn).box(k, k * 0.07, k * 0.07, WHITE).box(k * 0.07, k, k * 0.07, WHITE).box(k * 0.07, k * 0.07, k, WHITE).pop(); }
+export function glint(r: Rig, x: number, y: number, z: number, k: number, turn: number) { if (k > 0.02) r.push().move(x, y, z).rz(turn).pill(k, k * 0.07, k * 0.07, WHITE).can(k * 0.07, k, k * 0.07, WHITE).pill(k * 0.07, k * 0.07, k, WHITE).pop(); }
 
 /** A bottle with a sheet in it and a red pennant in its cork: bobbing from where the water comes up to, or on its side in weed, where a wave has left it. */
 export function bottle(r: Rig, t: number, afloat: boolean, n: number, far: number) {
@@ -46,7 +46,7 @@ export function bottle(r: Rig, t: number, afloat: boolean, n: number, far: numbe
   if (far < 2) { drum(r, 0.13, 0.045, RED, 0.24); for (let i = 0; i < 4; i++) r.push().ry(i * Math.PI / 2 + 0.4).box(0.05, 0.34, 0.02, i % 2 ? GLASS : GLASS2, 0, 0.27, 0.165).pop(); } else drum(r, 0.17, 0.3, GLASS, 0.12);
   drum(r, 0.18, 0.05, GLASS, 0.44); drum(r, 0.12, 0.07, GLASS2, 0.49); drum(r, 0.07, 0.15, GLASS, 0.55); drum(r, 0.09, 0.05, GLASS2, 0.67); drum(r, 0.06, 0.09, CORK, 0.71);
   // It wants to be seen from the beach.
-  r.up(0.03, 0.62, 0.03, HANDLE, 0, 0.78, 0);
+  r.pill(0.03, 0.62, 0.03, HANDLE, 0, 1.09);
   for (let i = 0; i < 4; i++) r.box(0.12, 0.27 - i * 0.065, 0.02, i % 2 ? '#e8402f' : RED, 0.07 + i * 0.115, 1.24 - i * 0.012, Math.sin(t * 5 + n - i * 0.9) * 0.028 * i);
   if (far < 2) for (const s of both) r.push().move(0.14, 1.24, Math.sin(t * 5 + n - 0.9) * 0.028).rz(s * 0.78).box(0.17, 0.035, 0.03, WHITE).pop();
   r.pop();
@@ -86,10 +86,10 @@ export function carried(r: Rig) { r.push().move(0.17, 0.72, 0.27).rz(-0.62).rx(0
 /** A spade by the end of its handle, pointing along -z, with `load` of earth on its blade, 0 to 1. */
 export function spade(r: Rig, load = 0, soil: Soil = EARTH, old = false) {
   const steel = old ? RUST : STEEL, wood = old ? '#8a7358' : HANDLE;
-  r.box(0.2, 0.045, 0.045, wood).box(0.05, 0.055, 0.055, old ? RUST : RED, -0.1).box(0.05, 0.055, 0.055, old ? RUST : RED, 0.1).box(0.042, 0.042, 0.78, wood, 0, 0, -0.39).box(0.07, 0.06, 0.16, IRON, 0, 0, -0.74);
+  r.pill(0.2, 0.045, 0.045, wood).box(0.05, 0.055, 0.055, old ? RUST : RED, -0.1).box(0.05, 0.055, 0.055, old ? RUST : RED, 0.1).pill(0.042, 0.042, 0.78, wood, 0, 0, -0.39).box(0.07, 0.06, 0.16, IRON, 0, 0, -0.74);
   r.box(0.27, 0.03, 0.22, steel, 0, 0, -0.9).box(0.22, 0.03, 0.1, steel, 0, 0, -1.04).box(0.12, 0.03, 0.07, steel, 0, 0, -1.12).box(0.29, 0.05, 0.03, old ? RUST : '#e8eef4', 0, 0, -0.79);
   for (const s of both) r.box(0.025, 0.06, 0.24, old ? '#6f4028' : '#a9b4c0', s * 0.135, 0.015, -0.9);
-  if (load > 0.05) r.box(0.24 * load, 0.12 * load, 0.24 * load, soil[1], 0, 0.06 * load, -0.95).box(0.15 * load, 0.1 * load, 0.15 * load, soil[0], 0.03, 0.14 * load, -0.93);
+  if (load > 0.05) r.can(0.24 * load, 0.12 * load, 0.24 * load, soil[1], 0, 0.06 * load, -0.95).can(0.15 * load, 0.1 * load, 0.15 * load, soil[0], 0.03, 0.14 * load, -0.93);
 }
 type P3 = readonly [number, number, number];
 /** A stroke of digging, by how far through it is: where the handle is held and where the blade's tip is, from between their feet as they face it along -z, `s` being the side the earth goes to, how far over they lean, and how much is on the blade. */
@@ -121,7 +121,7 @@ export function swung(r: Rig, w: Swing, soil: Soil) {
 /** Where the ground has been dug before, `n` being which one: a little darker, a little higher, and nothing growing. */
 export function patch(r: Rig, soil: Soil, n: number) {
   r.push().ry(n); drum(r, 0.52, 0.03, soil[1], -0.01); drum(r, 0.36, 0.05, soil[0], -0.01);
-  for (let i = 0; i < 8; i++) { const a = i * 2.4 + n, d = 0.2 + 0.45 * hash(n, i), s = 0.06 + 0.07 * hash(i, n); r.push().move(Math.cos(a) * d, 0.02, Math.sin(a) * d).ry(a).box(s, s * 0.8, s, soil[i % 3]).pop(); }
+  for (let i = 0; i < 8; i++) { const a = i * 2.4 + n, d = 0.2 + 0.45 * hash(n, i), s = 0.06 + 0.07 * hash(i, n); r.push().move(Math.cos(a) * d, 0.02, Math.sin(a) * d).ry(a).can(s, s * 0.8, s, soil[i % 3]).pop(); }
   r.pop();
 }
 /** Holes by where they are, which is all that is known of one before the first spadeful, so that no two look the same. */
@@ -138,7 +138,7 @@ export function hole(r: Rig, soil: Soil, dug: number, n: number, far: number) {
   if (far < 2) for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + n, k = 0.8 + 0.4 * hash(n, i); r.push().move(Math.cos(a) * (wide + 0.05), 0.03, Math.sin(a) * (wide + 0.05)).ry(-a + 0.3 * k).rz(0.35).box(0.14 * k, (0.09 + 0.018 * dug) * k, wide * 0.62, soil[i % 2]).pop(); }
   r.push().move(s * HEAP[0], 0, HEAP[1]).ry(n);
   drum(r, heap * 1.15, 0.05 * dug, soil[2], -0.02); drum(r, heap * 0.86, 0.095 * dug, soil[1], -0.02); drum(r, heap * 0.5, 0.135 * dug, soil[0], -0.02);
-  if (!far) for (let i = 0; i < dug * 3; i++) { const a = i * 2.4 + n, d = heap * (0.5 + 0.8 * hash(i, n)), k = 0.08 + 0.08 * hash(n, i); r.push().move(Math.cos(a) * d, Math.max(0.02, 0.12 * dug * (1 - d / heap / 1.2)), Math.sin(a) * d).ry(a).rx(a).box(k, k, k, soil[i % 3]).pop(); }
+  if (!far) for (let i = 0; i < dug * 3; i++) { const a = i * 2.4 + n, d = heap * (0.5 + 0.8 * hash(i, n)), k = 0.08 + 0.08 * hash(n, i); r.push().move(Math.cos(a) * d, Math.max(0.02, 0.12 * dug * (1 - d / heap / 1.2)), Math.sin(a) * d).ry(a).rx(a).ball(k, k, k, soil[i % 3]).pop(); }
   r.pop();
 }
 /** What a spadeful is like on its way to the heap, `t` seconds after it left the blade. From the hole. */
@@ -148,7 +148,7 @@ export function clods(r: Rig, soil: Soil, t: number, n: number, dug: number, far
     const high = i > 12, long = high ? 0.95 + 0.25 * hash(i, dug) : 0.5 + 0.35 * hash(i, dug), u = t / long;
     if (u >= 1) continue;
     const a = hash(dug, i) * TAU, d = 0.42 * hash(i, n + dug), k = (0.07 + 0.1 * hash(n, i + dug)) * Math.min(1, (1 - u) * 5) * big, wild = i > 9 ? 1.6 : 1, x = s * (0.55 + (HEAP[0] * wild - 0.55) * u) + Math.cos(a) * d * u, z = 0.1 + (HEAP[1] * wild - 0.1) * u + Math.sin(a) * d * u;
-    r.push().move(x, 1.05 * (1 - u) + (high ? 7.5 + 4.5 * hash(i, dug + 3) : 1.5 + 2.1 * hash(i, 3)) * u * (1 - u), z).ry(a + t * 9).rx(t * 11).box(k, k, k, soil[i % 3]).pop();
+    r.push().move(x, 1.05 * (1 - u) + (high ? 7.5 + 4.5 * hash(i, dug + 3) : 1.5 + 2.1 * hash(i, 3)) * u * (1 - u), z).ry(a + t * 9).rx(t * 11).ball(k, k, k, soil[i % 3]).pop();
   }
 }
 
@@ -160,7 +160,7 @@ export function dust(r: Rig, soil: Soil, t: number, n: number, seed: number, d: 
   if (much <= 0) return;
   for (let i = 0; i < 6; i++) {
     const a = hash(seed, i) * TAU + t * 0.8, h = up * (0.3 + 0.14 * i) * (1 - (1 - u) ** 2.4), out = (0.12 + 0.55 * u) * (0.6 + 0.6 * hash(i, n)), k = (0.2 + 0.75 * u) * (1 - u ** 3) * much * (0.65 + 0.5 * hash(n, seed + i));
-    r.push().move(s * HEAP[0] * 0.8 + Math.cos(a) * out + s * u * 0.5, 0.5 + h, HEAP[1] * 0.8 + Math.sin(a) * out).ry(a).rx(i + t * 0.5).box(k, k, k, soil[i % 3 ? 1 : 2]).pop();
+    r.push().move(s * HEAP[0] * 0.8 + Math.cos(a) * out + s * u * 0.5, 0.5 + h, HEAP[1] * 0.8 + Math.sin(a) * out).ry(a).rx(i + t * 0.5).ball(k, k, k, soil[i % 3 ? 1 : 2]).pop();
   }
 }
 
@@ -170,14 +170,14 @@ export function hatchling(r: Rig, t: number, go: number, s: number, n: number) {
   const G = '#5fbf6a', G2 = '#8fdc84', D = '#3f9a55';
   r.push().move(0, hop, 0);
   for (const e of both) { const k = Math.sin(step + (e > 0 ? Math.PI : 0)) * go; r.limb(e * 0.085, 0.2, 0.03, e * 0.09, 0.03 + Math.max(0, k) * 0.07, -k * 0.1, 0.07, D).box(0.09, 0.04, 0.13, D, e * 0.09, 0.02 + Math.max(0, k) * 0.07, -k * 0.1 - 0.03); }
-  r.box(0.24, 0.24, 0.3, G, 0, 0.31, 0.02).box(0.18, 0.2, 0.2, G2, 0, 0.29, -0.08);
-  r.push().move(0, 0.3, 0.16).ry(Math.sin(step) * 0.3 * go + Math.sin(t * 5) * 0.15).rx(0.3).box(0.15, 0.14, 0.18, G, 0, 0, 0.07).box(0.09, 0.09, 0.17, D, 0, 0.0, 0.22).pop();
+  r.soft(0.24, 0.24, 0.3, G, 0, 0.31, 0.02, 0.8).soft(0.18, 0.2, 0.2, G2, 0, 0.29, -0.08, 0.8);
+  r.push().move(0, 0.3, 0.16).ry(Math.sin(step) * 0.3 * go + Math.sin(t * 5) * 0.15).rx(0.3).soft(0.15, 0.14, 0.18, G, 0, 0, 0.07, 0.8).pill(0.09, 0.09, 0.17, D, 0, 0.0, 0.22).pop();
   for (const e of both) r.limb(e * 0.11, 0.34, -0.1, e * 0.15, 0.27 + Math.sin(t * 8 + e) * 0.02 * go, -0.2, 0.04, D);
   r.push().move(0, 0.44, -0.08).ry(look).rx(-0.06 + 0.12 * Math.sin(step) * go);
-  r.box(0.27, 0.25, 0.26, G, 0, 0.13, -0.04).box(0.2, 0.13, 0.16, G2, 0, 0.07, -0.2).box(0.22, 0.02, 0.17, D, 0, 0.09, -0.2);
-  for (const e of both) { r.box(0.03, blink ? 0.015 : 0.09, 0.08, '#23233a', e * 0.135, 0.17, -0.09); if (!blink) r.box(0.034, 0.03, 0.03, WHITE, e * 0.136, 0.195, -0.105); r.box(0.02, 0.02, 0.02, '#23233a', e * 0.05, 0.12, -0.285); }
+  r.soft(0.27, 0.25, 0.26, G, 0, 0.13, -0.04, 0.8).soft(0.2, 0.13, 0.16, G2, 0, 0.07, -0.2, 0.8).box(0.22, 0.02, 0.17, D, 0, 0.09, -0.2);
+  for (const e of both) { r.box(0.03, blink ? 0.015 : 0.09, 0.08, '#23233a', e * 0.135, 0.17, -0.09); if (!blink) r.box(0.034, 0.03, 0.03, WHITE, e * 0.136, 0.195, -0.105); r.ball(0.02, 0.02, 0.02, '#23233a', e * 0.05, 0.12, -0.285); }
   // It still has a piece of the shell on.
-  r.push().move(0.02, 0.27, -0.03).rz(-0.16); drum(r, 0.16, 0.07, '#fbf3dc'); for (let i = 0; i < 5; i++) r.push().ry(i * TAU / 5).move(0, 0, 0.12).rz(0.78).box(0.07, 0.07, 0.03, '#fbf3dc').pop(); drum(r, 0.1, 0.05, '#fbf3dc', 0.06); r.box(0.06, 0.03, 0.05, '#4fb3a5', 0.05, 0.1, 0.02); r.pop();
+  r.push().move(0.02, 0.27, -0.03).rz(-0.16); drum(r, 0.16, 0.07, '#fbf3dc'); for (let i = 0; i < 5; i++) r.push().ry(i * TAU / 5).move(0, 0, 0.12).rz(0.78).ball(0.07, 0.07, 0.03, '#fbf3dc').pop(); drum(r, 0.1, 0.05, '#fbf3dc', 0.06); r.box(0.06, 0.03, 0.05, '#4fb3a5', 0.05, 0.1, 0.02); r.pop();
   r.pop().pop();
 }
 /** Over the edge of the ground and up to where it belongs, a little past that and back: how high something `deep` metres long is while it comes out, `t` seconds in. Below 0 until it is all out. */

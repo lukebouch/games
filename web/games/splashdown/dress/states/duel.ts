@@ -2,20 +2,21 @@
 import type { Kit } from '../../../paintball/kit.ts';
 import { word } from '../../../paintball/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
-import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, TEAL, TIMBER, WHITE, both, disc, pennants, rod, turned, type P3 } from '../../visitors/models/parts.ts';
+import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, TEAL, TIMBER, WHITE, both, disc, pennants, rod, sculpt, turned, unseen, type P3 } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';
 import { chime, ratchet, tick } from '../sounds.ts';
 
 const G = 18, Z = 179.6, STEEL = '#aab0bc';
 /** Where the two of them stand, which way each looks (quarter turns from south), and what each is painted in. The one in the black hat is on the east. */
-const MEN = [{ x: 13.8, turn: 3, hat: CREAM, band: RED, shirt: '#d9483c', coat: '#2f6fc4', legs: '#d9b36a', tash: '#b5652c' }, { x: 25, turn: 1, hat: '#34303c', band: '#7a57b8', shirt: '#8a7bb0', coat: '#3d3848', legs: '#4c4658', tash: '#24212b' }] as const;
+const MEN = [{ x: 13.8, turn: 3, hat: CREAM, band: RED, shirt: '#d9483c', coat: '#2f6fc4', legs: '#d9b36a', tash: '#b5652c' }, { x: 25, turn: 1, hat: '#34303c', band: GOLD, shirt: '#8a7bb0', coat: '#34303c', legs: '#565d6b', tash: '#24212b' }] as const;
 const CLOCK: P3 = [19.4, G, 184.2], STAND: P3 = [14.4, G, 172.6];
 /** Seconds from one noon to the next, and how far in they draw. */
 const ROUND = 22, NOON = 17;
 
+// Both of them, the clock, its buzzard and whoever came are drawn in one piece (poster/sculpts/duel.ts); what is `unseen` here is what of them can be touched.
 /** One of them, all but his arms, his key and what comes out of his gun, looking south and standing on a round tin base. */
 function man(k: Kit, m: typeof MEN[number]) {
-  k.placed(m.x, G, Z, m.turn, () => {
+  k.placed(m.x, G, Z, m.turn, () => unseen(k, () => {
     disc(k, 0, 0, 0, 1.5, 0.3, '#5aa84f'); disc(k, 0, 0.06, 0, 1.54, 0.12, GOLD, { deco: true }); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; k.deco(0.16, 0.2, 0.16, '#79c46a', Math.cos(a) * 1.15, 0.3, Math.sin(a) * 1.15, { ry: a }); }
     for (const s of both) { k.off(0.52, 0.42, 0.95, TIMBER, s * 0.42, 0.3, 0.14); k.deco(0.54, 0.12, 0.97, INK, s * 0.42, 0.3, 0.14); k.deco(0.36, 0.36, 0.08, GOLD, s * 0.42, 0.36, -0.4, { rz: 0.785 }); k.off(0.5, 1.15, 0.6, m.legs, s * 0.42, 0.72, 0); k.deco(0.1, 1.1, 0.7, CREAM, s * 0.7, 0.74, 0); for (let i = 0; i < 4; i++) k.deco(0.12, 0.1, 0.1, GOLD, s * 0.75, 0.86 + i * 0.26, 0); }
     k.off(1.4, 1.4, 0.95, m.shirt, 0, 1.85, 0); for (const s of both) { k.deco(0.42, 1.3, 1, m.coat, s * 0.52, 1.95, 0); k.deco(0.2, 0.2, 0.06, m.coat, s * 0.28, 2.95, 0.5, { rz: 0.785 }); } k.deco(1.44, 0.5, 0.06, m.coat, 0, 2.6, -0.5);
@@ -25,7 +26,7 @@ function man(k: Kit, m: typeof MEN[number]) {
     disc(k, 0, 4.24, 0, 1.18, 0.14, m.hat); for (const s of both) { k.deco(0.3, 0.16, 1.6, m.hat, s * 1.08, 4.32, 0, { rz: s * 0.5 }); } k.off(1.02, 0.62, 1, m.hat, 0, 4.36, 0); k.deco(1.08, 0.18, 1.06, m.band, 0, 4.4, 0); for (const s of both) k.deco(0.36, 0.2, 0.92, m.hat, s * 0.32, 4.94, 0); 
     // Where the two halves of him were pressed together, and where the key goes in.
     k.deco(0.03, 1.4, 0.98, STEEL, 0.71, 1.86, 0); k.deco(0.03, 1.4, 0.98, STEEL, -0.71, 1.86, 0); k.deco(0.5, 0.5, 0.1, STEEL, 0, 2.2, -0.52); k.deco(0.2, 0.2, 0.3, GOLD, 0, 2.35, -0.66);
-  });
+  }));
 }
 /** One of the town, much smaller but wound the same way: `y` is what they sit on. */
 function townsman(k: Kit, x: number, y: number, z: number, c: string, hat: string, tall: number) {
@@ -33,20 +34,24 @@ function townsman(k: Kit, x: number, y: number, z: number, c: string, hat: strin
   k.deco(tall ? 0.52 : 0.74, 0.07, tall ? 0.5 : 0.7, hat, x, y + 0.96, z); k.deco(0.36, tall || 0.2, 0.34, hat, x, y + 1, z); k.deco(0.05, 0.3, 0.3, GOLD, x, y + 0.2, z - 0.28); k.deco(0.05, 0.05, 0.16, GOLD, x, y + 0.32, z - 0.2);
 }
 function build(k: Kit) {
-  for (const m of MEN) man(k, m);
+  sculpt(k, 'duel', 16, 8.5, 15, 19.4, G, 178.4, () => { for (const m of MEN) man(k, m); });
   // ---- The ten paces each of them took, painted out so that nobody could say.
   const mid = (MEN[0].x + MEN[1].x) / 2; k.deco(0.12, 0.03, 3, WHITE, mid, G, Z); for (const s of both) for (let i = 0; i < 6; i++) k.deco(0.42, 0.03, 0.2, i % 2 ? '#fff3dc' : '#f7e3bd', mid + s * (0.75 + i * 0.56), G, Z + (i % 2 ? 0.22 : -0.22));
   // ---- The clock, which has two faces so that there can be no argument.
-  const [cx, , cz] = CLOCK; turned(k, cx, G, cz, [[0.6, 0.3, TIMBER], [0.42, 0.25, GOLD], [0.18, 2.6, NAVY], [0.34, 0.2, GOLD]], NAVY); k.off(2, 2, 0.5, NAVY, cx, G + 3.35, cz); k.off(1.5, 2.5, 0.48, NAVY, cx, G + 3.1, cz); k.off(2.5, 1.5, 0.48, NAVY, cx, G + 3.6, cz);
+  const [cx, , cz] = CLOCK; unseen(k, () => {
+  turned(k, cx, G, cz, [[0.6, 0.3, TIMBER], [0.42, 0.25, GOLD], [0.18, 2.6, NAVY], [0.34, 0.2, GOLD]], NAVY); k.off(2, 2, 0.5, NAVY, cx, G + 3.35, cz); k.off(1.5, 2.5, 0.48, NAVY, cx, G + 3.1, cz); k.off(2.5, 1.5, 0.48, NAVY, cx, G + 3.6, cz);
   for (const s of both) { const z = cz + s * 0.26; k.deco(1.75, 1.75, 0.06, CREAM, cx, G + 3.48, z); k.deco(2.15, 1.25, 0.05, CREAM, cx, G + 3.73, z); k.deco(1.25, 2.15, 0.05, CREAM, cx, G + 3.28, z); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, t = i % 3 ? 0.1 : 0.17; k.deco(t, t, 0.05, i ? INK : RED, cx + Math.sin(a) * 0.92, G + 4.35 + Math.cos(a) * 0.92 - t / 2, z + s * 0.03); } }
   k.off(1.9, 0.2, 0.8, GOLD, cx, G + 5.5, cz); k.deco(0.5, 0.36, 0.44, GOLD, cx, G + 5.7, cz);
+  });
   // A buzzard on top of it, in a black tie, with a tape measure.
-  k.placed(cx, G + 6.05, cz, 0, () => { k.deco(0.5, 0.62, 0.6, '#3d3848', 0, 0.12, 0); k.deco(0.6, 0.3, 0.4, WHITE, 0, 0.62, 0.02); k.deco(0.22, 0.4, 0.2, '#f0a09a', 0, 0.75, 0.16, { rx: 0.5 }); k.deco(0.3, 0.28, 0.32, '#f0a09a', 0, 1.02, 0.32); k.deco(0.1, 0.18, 0.26, GOLD, 0, 1, 0.56); for (const s of both) { k.deco(0.05, 0.06, 0.05, INK, s * 0.15, 1.16, 0.4); k.deco(0.14, 0.6, 0.6, '#4c4658', s * 0.3, 0.14, -0.05, { rz: s * -0.12 }); k.deco(0.07, 0.14, 0.16, GOLD, s * 0.13, 0, 0.12); } k.deco(0.34, 0.12, 0.34, INK, 0, 1.3, 0.3); k.deco(0.26, 0.3, 0.26, INK, 0, 1.38, 0.3); k.deco(0.07, 1.15, 0.03, GOLD, 0.24, -0.95, 0.42); for (let i = 0; i < 5; i++) k.deco(0.08, 0.025, 0.035, INK, 0.24, -0.85 + i * 0.22, 0.425); });
+  k.placed(cx, G + 6.05, cz, 0, () => unseen(k, () => { k.deco(0.5, 0.62, 0.6, '#3d3848', 0, 0.12, 0); k.deco(0.6, 0.3, 0.4, WHITE, 0, 0.62, 0.02); k.deco(0.22, 0.4, 0.2, '#f0a09a', 0, 0.75, 0.16, { rx: 0.5 }); k.deco(0.3, 0.28, 0.32, '#f0a09a', 0, 1.02, 0.32); k.deco(0.1, 0.18, 0.26, GOLD, 0, 1, 0.56); for (const s of both) { k.deco(0.05, 0.06, 0.05, INK, s * 0.15, 1.16, 0.4); k.deco(0.14, 0.6, 0.6, '#4c4658', s * 0.3, 0.14, -0.05, { rz: s * -0.12 }); k.deco(0.07, 0.14, 0.16, GOLD, s * 0.13, 0, 0.12); } k.deco(0.34, 0.12, 0.34, INK, 0, 1.3, 0.3); k.deco(0.26, 0.3, 0.26, INK, 0, 1.38, 0.3); k.deco(0.07, 1.15, 0.03, GOLD, 0.24, -0.95, 0.42); for (let i = 0; i < 5; i++) k.deco(0.08, 0.025, 0.035, INK, 0.24, -0.85 + i * 0.22, 0.425); }));
   // ---- The stand, three high, with a way under it, and who came.
   const [sx, , sz] = STAND; k.placed(sx, G, sz, 0, () => {
     for (let i = 0; i < 3; i++) { const y = 0.5 + i * 0.5, z = 1.1 - i * 0.95; k.box(5.6, 0.12, 0.98, PLANK, 0, y - 0.12, z); k.deco(5.62, 0.04, 0.06, TIMBER, 0, y - 0.1, z + 0.48); } for (const s of both) { k.off(0.14, 1.38, 0.14, TIMBER, s * 2.7, 0, -1.2); k.off(0.14, 0.88, 0.14, TIMBER, s * 2.7, 0, -0.25); k.off(0.14, 0.4, 0.14, TIMBER, s * 2.7, 0, 1.1); rod(k, [s * 2.7, 0, 1.2], [s * 2.7, 1.4, -1.25], 0.1, TIMBER); k.off(0.14, 2.7, 0.14, TIMBER, s * 2.7, 1.5, -1.25); }
     k.off(5.6, 0.7, 0.08, PLANK, 0, 1.5, -1.3); pennants(k, [-2.7, 4.1, -1.25], [2.7, 4.1, -1.25], 0.5, 0.7, [RED, WHITE, NAVY]);
+    unseen(k, () => {
     townsman(k, -1.8, 1.5, -0.8, TEAL, INK, 0.42); townsman(k, -0.6, 1.5, -0.8, PINK, '#e9c46a', 0); townsman(k, 1.7, 1.5, -0.8, '#8a7bb0', TIMBER, 0); townsman(k, 0.6, 1, 0.12, RED, CREAM, 0); townsman(k, -1.5, 1, 0.12, GOLD, NAVY, 0.34);
+    });
     k.deco(0.26, 0.34, 0.26, WHITE, 0.02, 1, 0.25); k.deco(0.27, 0.34, 0.09, RED, 0.02, 1, 0.25); k.deco(0.3, 0.14, 0.3, GOLD, 0.02, 1.32, 0.25);
   });
   // ---- What to be behind when it starts: bales, a board with the odds, and a box each, which is only sensible.
@@ -54,12 +59,15 @@ function build(k: Kit) {
   k.placed(22.6, G, 174.2, 0, () => { for (const s of both) k.off(0.12, 2.5, 0.12, TIMBER, s * 1.1, 0, 0); k.off(2.4, 1.6, 0.1, '#3a4a44', 0, 0.8, 0.02); k.deco(2.5, 0.12, 0.14, PLANK, 0, 0.72, 0.02); k.deco(2.5, 0.12, 0.14, PLANK, 0, 2.38, 0.02); word(k, 'HIGH NOON', 0, 2.1, 0.1, 0.055, GOLD); word(k, 'WHITE 2 TO 1', 0, 1.6, 0.1, 0.05, WHITE); word(k, 'BLACK 2 TO 1', 0, 1.15, 0.1, 0.05, WHITE); });
   for (const [i, m] of MEN.entries()) { const x = m.x + (i ? 2.4 : -0.4), z = Z + (i ? 4.4 : -3.9); k.off(0.72, 0.42, 1.9, PLANK, x, G, z); k.deco(0.95, 0.42, 1, PLANK, x, G, z - 0.3); k.deco(0.98, 0.1, 1.95, TIMBER, x + (i ? 0.05 : -0.2), G + 0.42, z, { ry: i ? 0 : 0.18 }); k.deco(0.12, 0.03, 0.8, GOLD, x + (i ? 0.05 : -0.2), G + 0.52, z - 0.1); k.deco(0.4, 0.03, 0.12, GOLD, x + (i ? 0.05 : -0.2), G + 0.52, z - 0.25); }
 }
+/** Either arm, hanging from the shoulder: a full sleeve, a band to hold it up and a glove with a wide cuff. */
+function arm(r: Rig, m: typeof MEN[number]) { r.bone(0, -0.05, 0, 0, -0.75, 0, 0.5, 0.42, m.shirt).can(0.46, 0.13, 0.46, m.band, 0, -0.74, 0).bone(0, -0.8, 0, 0, -1.2, 0, 0.42, 0.32, m.shirt).can(0.3, 0.26, 0.3, CREAM, 0, -1.3, 0, 1.5).ball(0.36, 0.4, 0.4, CREAM, 0, -1.54, 0).bone(0.02, -1.45, 0.14, 0.02, -1.62, 0.2, 0.13, 0.11, CREAM); }
 /** His right arm, with what is in it. `up` goes from 0, at his hip, to 1, straight out, and `flag` is how much of the flag has come out. */
 function gun(r: Rig, m: typeof MEN[number], up: number, flag: number, shake: number) {
-  r.push().move(-0.9, 2.95, 0).rx(-0.12 - up * 1.45 + shake).rz(-0.16 * (1 - up)).up(0.4, 0.85, 0.44, m.shirt, 0, -0.85, 0).box(0.44, 0.16, 0.48, m.band, 0, -0.86, 0).up(0.34, 0.5, 0.36, m.shirt, 0, -1.38, 0).box(0.34, 0.3, 0.36, CREAM, 0, -1.5, 0);
+  r.push().move(-0.9, 2.95, 0).rx(-0.12 - up * 1.45 + shake).rz(-0.16 * (1 - up));
+  arm(r, m);
   // The gun points the way the arm does.
-  r.box(0.16, 0.34, 0.2, TIMBER, 0, -1.62, -0.14).box(0.18, 0.75, 0.2, '#6d7480', 0, -1.9, 0.02).box(0.26, 0.26, 0.28, '#8b909c', 0, -1.72, 0.02);
-  if (flag > 0) { r.box(0.05, 0.9 * flag, 0.05, PLANK, 0, -2.25 - 0.45 * flag, 0.02); if (flag > 0.5) { const f = (flag - 0.5) * 2; r.push().move(0, -2.75, 0.02).ry(Math.PI / 2).rz(Math.PI / 2).box(1.05, 0.72 * f, 0.05, WHITE, 0.1, -0.4 * f, 0); if (f > 0.8) for (const s of both) for (const [a, b, w, h] of BANG) r.box(w, h, 0.02, RED, 0.1 + s * a, -0.4 + b, s * 0.035); r.pop(); } }
+  r.bone(0, -1.68, 0.02, 0, -1.54, -0.3, 0.2, 0.24, TIMBER, 0.8).can(0.17, 0.78, 0.17, '#6d7480', 0, -2, 0.02).can(0.21, 0.1, 0.21, '#6d7480', 0, -2.36, 0.02).can(0.29, 0.3, 0.29, '#8b909c', 0, -1.76, 0.02).pill(0.05, 0.1, 0.1, GOLD, 0, -2.36, 0.15);
+  if (flag > 0) { r.can(0.05, 0.9 * flag, 0.05, PLANK, 0, -2.25 - 0.45 * flag, 0.02); if (flag > 0.5) { const f = (flag - 0.5) * 2; r.push().move(0, -2.75, 0.02).ry(Math.PI / 2).rz(Math.PI / 2).box(1.05, 0.72 * f, 0.05, WHITE, 0.1, -0.4 * f, 0); if (f > 0.8) for (const s of both) for (const [a, b, w, h] of BANG) r.box(w, h, 0.02, RED, 0.1 + s * a, -0.4 + b, s * 0.035); r.pop(); } }
   r.pop();
 }
 /** The word on it, in as few boxes as it can be read in: each its middle, width and height. */
@@ -78,12 +86,12 @@ export const duel: State = {
       const hit = since(i), odd = hit < 2 ? Math.sin(hit * 26) * 0.12 * (1 - hit / 2) : 0, slow = i === (Math.floor(t / ROUND) & 1) ? 0.16 : 0, up = drawn ? Math.min(1, Math.max(0, (q - slow) * 7)) : at < NOON ? 0 : Math.max(0, 1 - (at - ROUND + 1.6)), itch = at > NOON - 5 && at < NOON ? Math.sin(t * 24) * 0.05 : 0;
       r.push().move(m.x, G, Z).ry(-m.turn * Math.PI / 2).rz(odd);
       gun(r, m, up, drawn ? Math.min(1, Math.max(0, (q - slow - 0.2) * 5)) : 0, itch);
-      r.push().move(0.9, 2.95, 0).rx(-0.12 + (hit < 2 ? -hit * 0.4 : 0)).rz(0.2).up(0.4, 0.85, 0.44, m.shirt, 0, -0.85, 0).box(0.44, 0.16, 0.48, m.band, 0, -0.86, 0).up(0.34, 0.5, 0.36, m.shirt, 0, -1.38, 0).box(0.34, 0.3, 0.36, CREAM, 0, -1.5, 0).pop();
+      r.push().move(0.9, 2.95, 0).rx(-0.12 + (hit < 2 ? -hit * 0.4 : 0)).rz(0.2); arm(r, m); r.pop();
       // The key: slowly down, and quickly when he draws or is hit.
-      r.push().move(0, 2.45, -0.95).rz(t * 0.9 + (hit < 2 ? hit * 9 : 0) + (drawn ? q * 6 : 0)).box(0.16, 0.16, 0.5, GOLD, 0, 0, 0.15); for (const s of both) r.box(0.62, 0.14, 0.14, GOLD, s * 0.46, 0.26, -0.1).box(0.62, 0.14, 0.14, GOLD, s * 0.46, -0.26, -0.1).box(0.14, 0.66, 0.14, GOLD, s * 0.76, 0, -0.1); r.pop().pop();
+      r.push().move(0, 2.45, -0.95).rz(t * 0.9 + (hit < 2 ? hit * 9 : 0) + (drawn ? q * 6 : 0)).pill(0.16, 0.16, 0.5, GOLD, 0, 0, 0.15); for (const s of both) r.push().move(s * 0.42, 0, -0.1).rx(Math.PI / 2).ring(0.82, 0.15, 0.7, GOLD).pop(); r.pop().pop();
     });
     // Five minutes to, and then it is.
     const m = -Math.max(0, 1 - at / NOON) * 2.4 * (at < ROUND - 1.6 ? 1 : 0) - (at >= ROUND - 1.6 ? (at - ROUND + 1.6) * 1.5 : 0);
-    for (const s of both) r.push().move(CLOCK[0], G + 4.35, CLOCK[2] + s * 0.36).push().rz(-m * s).up(0.09, 0.86, 0.04, INK, 0, -0.1, 0).pop().rz(-m * s / 12).up(0.13, 0.56, 0.04, INK, 0, -0.06, 0).box(0.18, 0.18, 0.06, RED).pop();
+    for (const s of both) r.push().move(CLOCK[0], G + 4.35, CLOCK[2] + s * 0.36).push().rz(-m * s).can(0.13, 0.96, 0.04, INK, 0, 0.36, 0, 0.35).pop().rz(-m * s / 12).can(0.2, 0.62, 0.04, INK, 0, 0.25, 0, 0.3).ball(0.18, 0.18, 0.06, RED).pop();
   },
 };

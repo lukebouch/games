@@ -69,8 +69,8 @@ export const castle: State = {
   hums: [{ at: [-190, 28, -126], every: [6, 14], far: 26, loud: 0.5, sound: flump }],
   draw(r, t, since) {
     // Whichever of the guard is hit has his helmet rung for him, and birds to show for it.
-    GUARDS.forEach(([x, y, z], i) => { const s = since(i); if (s < 1.2) for (let j = 0; j < 4; j++) { const a = s * 7 + j * 1.571; r.push().move(x + Math.cos(a) * 0.75, y + 2.75 + Math.sin(s * 9 + j) * 0.08, z + Math.sin(a) * 0.75).ry(-a).box(0.18, 0.18, 0.05, GOLD).rz(0.785).box(0.18, 0.18, 0.05, GOLD).pop(); } });
+    GUARDS.forEach(([x, y, z], i) => { const s = since(i); if (s < 1.2) for (let j = 0; j < 4; j++) { const a = s * 7 + j * 1.571; r.push().move(x + Math.cos(a) * 0.75, y + 2.75 + Math.sin(s * 9 + j) * 0.08, z + Math.sin(a) * 0.75).ry(-a).ball(0.18, 0.18, 0.05, GOLD).rz(0.785).ball(0.18, 0.18, 0.05, GOLD).pop(); } });
     // Loose snow blows off the tops of the walls.
-    for (let i = 0; i < 22; i++) { const u = (t * 0.22 + i * 0.137) % 1, side = i % 4, v = (i * 0.618) % 1, x = side < 2 ? W + (E - W) * v : side === 2 ? W : E, z = side < 2 ? (side ? S : N) : N + (S - N) * v, s = 0.13 * Math.min(1, u * 8, (1 - u) * 3); r.push().move(x + u * 3.4, 28.5 + Math.sin(u * 5 + i) * 0.5 - u * 0.8, z + u * 1.2).ry(i + u * 4).box(s, s, s, WHITE).pop(); }
+    for (let i = 0; i < 22; i++) { const u = (t * 0.22 + i * 0.137) % 1, side = i % 4, v = (i * 0.618) % 1, x = side < 2 ? W + (E - W) * v : side === 2 ? W : E, z = side < 2 ? (side ? S : N) : N + (S - N) * v, s = 0.13 * Math.min(1, u * 8, (1 - u) * 3); r.push().move(x + u * 3.4, 28.5 + Math.sin(u * 5 + i) * 0.5 - u * 0.8, z + u * 1.2).ry(i + u * 4).ball(s, s, s, WHITE).pop(); }
   },
 };

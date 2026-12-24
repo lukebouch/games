@@ -75,6 +75,13 @@ const Table = ({ groups, points, splats }: Board) => h('table', null, groups.map
   g.rows.map(p => h('tr', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}` },
     h('th', null, p.team >= 0 ? h(Badge, { team: p.team }) : h('i', { class: 'dot', style: { background: p.color } }), p.name, p.style && h('small', null, p.style)),
     p.nums.map(n => h('td', null, n)))))));
+/** The tank of the gun in hand as a drop of water, as full as it is, with what is left in it and what it is called: in place of a row of cells where they fire water. */
+class Drop {
+  readonly body = el('div', 'pb-tank');
+  private n = el('b', ''); private name = el('span', '');
+  constructor() { this.body.innerHTML = '<svg viewBox="0 0 58 74" aria-hidden="true"><clipPath id="pb-drop"><path d="M29 6C40 22 50 32 50 46a21 21 0 0 1-42 0C8 32 18 22 29 6z"/></clipPath><path class="in" d="M29 6C40 22 50 32 50 46a21 21 0 0 1-42 0C8 32 18 22 29 6z"/><g clip-path="url(#pb-drop)"><path d="M0 11q14.5-7 29 0t29 0v80H0z"/><path class="top" d="M0 11q14.5-7 29 0t29 0v5q-14.5 7-29 0t-29 0z"/></g><path class="rim" d="M29 6C40 22 50 32 50 46a21 21 0 0 1-42 0C8 32 18 22 29 6z"/></svg>'; this.body.append(el('p', '', this.n, this.name)); }
+  show(full: number, words: string, name: string) { css(this.body, '--n', Math.max(0, Math.min(1, full)).toFixed(2)); text(this.n, words); text(this.name, name); }
+}
 export type State = {
   v: K.View; own: K.Own; now: number; myId: number; spectating: boolean;
   /** How far from the middle of the screen the next ball may go, in pixels. */
@@ -158,7 +165,7 @@ function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: 
   e.dataset.drawn = key;
   g.clearRect(0, 0, e.width, e.height);
   const s = new Sketch(g, e.width, e.height);
-  s.look(1.3, 1.5, -2.6, 0, 0.95, 0, 34);
+  s.sticker(4).look(1.3, 1.5, -2.6, 0, 0.95, 0, 34);
   fighter(s.rig.reset(), { ...POSE, c, team, outfit, pitch: -0.1 });
   s.paint();
 }
@@ -223,7 +230,9 @@ export class Hud {
   /** The bar of slots they put in order themselves, for a game with one. */
   hotbar: Hotbar | null = null;
   /** What the guns are called where they fire water, and null where it is paint. It is all worded and drawn to match. */
-  water: Names | null = null;
+  get water() { return this.wet; }
+  set water(names: Names | null) { this.wet = names; if (names) { this.drop = new Drop(); this.ammo.replaceChildren(this.drop.body); } }
+  private wet: Names | null = null; private drop: Drop | null = null;
   private readonly loadout: HTMLElement;
   /** Puts up a bar of slots in place of the usual one. */
   sorts(b: Hotbar) { this.hotbar = b; this.loadout.prepend(b.root); }
@@ -243,7 +252,7 @@ export class Hud {
     this.top = this.part<{ left: Score | null; right: Score | null; time: string; hurry: boolean; extra: boolean }>('pb-top', m => [
       h(Score, { cls: 'l', side: m.left }), h('b', { class: m.extra ? 'hurry extra' : m.hurry ? 'hurry' : '' }, m.time), h(Score, { cls: 'r', side: m.right }),
     ]);
-    this.status = this.part<string>('pb-status', s => s);
+    this.status = this.part<string>('pb-status', s => this.water ? s.split(/(\d+:\d\d)/).map((t, i) => i & 1 ? h('em', null, t) : t) : s);
     this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.sea ? ' ran out of breath' : l.on ? [` ${this.said.did} `, h(Who, l.on)] : ` ${this.said.did} themselves`)));
     this.bar = this.part<Bar>('pb-bar', m => [
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
@@ -305,7 +314,7 @@ export class Hud {
   get saying() { return this.noteShown; }
   /** Paint all over your mask, or water, which is seen through. */
   mask(c: string, seed: number) {
-    if (this.water) c = WATER;
+    if (this.water) { this.drench(seed); return; }
     const cv = this.splash, W = 20, H = Math.max(8, Math.min(20, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
     const g = cv.getContext('2d', { willReadFrequently: true })!, off = cv.hidden || cv.classList.contains('off') || cv.width !== W || cv.height !== H;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -316,9 +325,23 @@ export class Hud {
       const f = fill[i];
       if (!f) continue;
       for (let k = 0; k < 3; k++) img.data[i * 4 + k] = f === 3 ? rgb[k] + (255 - rgb[k]) * 0.9 : rgb[k] * shade[f];
-      img.data[i * 4 + 3] = this.water && f !== 3 ? 150 : 255;
+      img.data[i * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);
+    cv.className = 'pb-splash'; show(cv, true); void cv.offsetWidth;
+    cv.classList.add('full');
+  }
+  /** The same in round drops of flat colour that run together, with a pale edge and a glint on some. */
+  private drench(seed: number) {
+    const cv = this.splash, W = 20, H = Math.max(8, Math.min(40, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16)))), k = 32, g = cv.getContext('2d')!, fill = maskSplash(seed, W, H);
+    if (cv.width !== W * k || cv.height !== H * k) { cv.width = W * k; cv.height = H * k; }
+    g.clearRect(0, 0, cv.width, cv.height);
+    const blobs = (c: string, size: number, kind: (f: number) => boolean, dx = 0, dy = 0) => {
+      g.fillStyle = c; g.beginPath();
+      fill.forEach((f, i) => { if (!kind(f)) return; const x = (i % W + 0.5 + dx) * k, y = (Math.floor(i / W) + 0.5 + dy) * k, r = size * k * (0.86 + (i * 7919 % 13) / 46); g.moveTo(x + r, y); g.arc(x, y, r, 0, 7); });
+      g.fill();
+    };
+    blobs('#eafaf4', 0.9, f => f > 0); blobs('#2f97a2', 0.78, f => f > 0); blobs('#5cc4cf', 0.74, f => f === 1 || f === 3, -0.08, -0.08); blobs('#eafaf4', 0.24, f => f === 3, -0.15, -0.2);
     cv.className = 'pb-splash'; show(cv, true); void cv.offsetWidth;
     cv.classList.add('full');
   }
@@ -353,6 +376,7 @@ export class Hud {
       if (ak !== this.lastAmmoKey) {
         this.lastAmmoKey = ak;
         css(this.ammo, '--c', this.water ? WATER : colorOf(me));
+        this.drop?.show(s.reload > 0 ? 1 - s.reload / s.refill : s.ammo / s.hopper, s.reload > 0 ? '…' : tank(s.ammo, s.hopper), `${this.water?.[s.gun] ?? G.specOf(s.gun).name}${s.spare ? ` · +${Math.ceil(s.spare / s.hopper)}` : ''}`);
         // A hopper bigger than the row of cells fills them by its share, so every cell stands for several balls.
         const k = Math.min(s.hopper, this.cells.length);
         const n = s.reload > 0 ? Math.floor((1 - s.reload / s.refill) * k) : Math.ceil(s.ammo / s.hopper * k);

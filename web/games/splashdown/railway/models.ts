@@ -1,6 +1,7 @@
 // The train in boxes, each car about the middle of its bed with the engine's way along -z, as cars.ts has them. What never moves on a car is drawn once and carried along with it, and what does is drawn every frame.
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Boxes, Light } from '../../../kit/three/boxes.ts';
+import { axle, tube as pipe } from '../round.ts';
 import { word } from '../toys/craft.ts';
 import { bear, cow } from '../wildlife/beasts.ts';
 import type { Pose } from '../wildlife/bones.ts';
@@ -22,21 +23,20 @@ export const LIVERY: readonly Livery[] = [
   { body: '#7a4a9c', dark: '#5d3679', line: '#ffcf4a', wheel: '#ffcf4a', coach: '#fbf0d8', coach2: '#d94e3c', roof: '#7a4a9c', freight: '#3f86c9', freight2: '#2f689e', caboose: '#4fa05a', caboose2: '#3b7d45' },
 ];
 
-/** Something round lying along the car, `R` from its middle to its edge, eight-sided. */
-function tube(r: Rig, R: number, l: number, c: string, x: number, y: number, z: number) { const w = 2 * R * 0.924, h = 2 * R * 0.383; for (let i = 0; i < 4; i++) r.push().move(x, y, z).rz(i * PI / 4 + PI / 8).box(w - i * 0.004, h, l - i * 0.004, c).pop(); }
+/** Something round lying along the car, `R` from its middle to its edge. */
+function tube(r: Rig, R: number, l: number, c: string, x: number, y: number, z: number) { pipe(r, 2 * R, l, c, x, y, z); }
 /** The same standing up, from y to `y + h`. */
-function post(r: Rig, R: number, h: number, c: string, x: number, y: number, z: number) { const w = 2 * R * 0.924, t = 2 * R * 0.383; for (let i = 0; i < 4; i++) r.push().move(x, y + h / 2, z).ry(i * PI / 4 + PI / 8).box(w, h - i * 0.004, t, c).pop(); }
+function post(r: Rig, R: number, h: number, c: string, x: number, y: number, z: number, taper = 1, round = 0.18) { r.can(2 * R, h, 2 * R, c, x, y + h / 2, z, taper, round); }
 /** A word on a car's side, to be read from outside it. */
 function sign(r: Rig, text: string, s: number, x: number, y: number, z: number, dot: number, c: string) { r.push().move(s * x, y, z).ry(s * PI / 2); word(r, text.replaceAll('N', 'n'), 0, 0, 0, dot, c); r.pop(); }
 /** A wheel on its edge, its middle at the rig: a tyre, spokes that stand out from it and a hub. `side` is which way is out. */
 function wheel(r: Rig, R: number, spin: number, c: string, side: number, near: boolean, spokes = 4) {
-  const w = 2 * R * 0.924, t = 2 * R * 0.383; r.push().rx(-spin);
-  for (let i = 0; i < (near ? 4 : 2); i++) r.push().rx(near ? i * PI / 4 + PI / 8 : i * PI / 4).box(0.13 - i * 0.004, near ? w : w * 0.82, near ? t : w * 0.82, STEEL2).pop();
-  if (near) { for (let i = 0; i < 4; i++) r.push().rx(i * PI / 4 + PI / 8).box(0.06, w * 0.84, t * 0.86, INK, side * 0.052).pop(); for (let i = 0; i < spokes; i++) r.push().rx(i * PI / spokes).box(0.05, w * 0.84, R * 0.17, c, side * 0.075).pop(); }
-  r.box(0.1, R * 0.5, R * 0.5, c, side * 0.075).pop();
+  r.push().rx(-spin); axle(r, 2 * R, 0.14, STEEL2); if (!near) { axle(r, 1.5 * R, 0.17, c).pop(); return; }
+  axle(r, 1.66 * R, 0.03, INK, side * 0.065); for (let i = 0; i < spokes; i++) r.push().rx(i * PI / spokes).box(0.06, 1.7 * R, R * 0.2, c, side * 0.075).pop();
+  axle(r, R * 0.6, 0.12, c, side * 0.075).pop();
 }
 /** A lantern on a bracket, lit. */
-function lantern(b: Boxes, x: number, y: number, z: number, c = BRASS, big = 1) { const r = b.rig, l = b.light; r.box(0.2 * big, 0.06 * big, 0.2 * big, c, x, y + 0.14 * big, z).box(0.2 * big, 0.05 * big, 0.2 * big, c, x, y - 0.13 * big, z); b.light = GLOW; r.box(0.14 * big, 0.22 * big, 0.14 * big, LAMP, x, y, z); b.light = l; }
+function lantern(b: Boxes, x: number, y: number, z: number, c = BRASS, big = 1) { const r = b.rig, l = b.light; r.can(0.26 * big, 0.12 * big, 0.26 * big, c, x, y + 0.17 * big, z, 0.4).can(0.22 * big, 0.06 * big, 0.22 * big, c, x, y - 0.13 * big, z); b.light = GLOW; r.can(0.17 * big, 0.24 * big, 0.17 * big, LAMP, x, y, z); b.light = l; }
 /** The iron under a car that isn't the engine: sills, trusses and what its wheels hang in. */
 function under(r: Rig, half: number, c: string, bogies: readonly number[]) {
   for (const s of both) {
@@ -51,7 +51,7 @@ function steps(r: Rig, half: number, c: string, ends: readonly number[] = both) 
   for (const e of ends) for (const s of both) { const z = e * (half - 0.525); r.box(0.42, 0.07, 0.96, WOOD, s * 1.39, 0.515, z).box(0.44, 0.05, 0.05, BRASS, s * 1.4, 0.54, z - 0.46).box(0.05, 0.6, 0.06, c, s * 1.3, 0.8, z - 0.48).box(0.05, 0.6, 0.06, c, s * 1.3, 0.8, z + 0.48); }
 }
 /** Boards along a floor. */
-function boards(r: Rig, z0: number, z1: number, W = SIDE, c = PLANK, c2 = '#b37d4a') { const n = Math.max(1, Math.round((z1 - z0) / 0.55)), d = (z1 - z0) / n; for (let i = 0; i < n; i++) r.box(2 * W - 0.03, 0.08, d - 0.02, i % 2 ? c : c2, 0, FLOOR - 0.04, z0 + (i + 0.5) * d); r.box(2 * W - 0.06, 0.3, z1 - z0 - 0.02, WOOD2, 0, FLOOR - 0.22, (z0 + z1) / 2); }
+function boards(r: Rig, z0: number, z1: number, W = SIDE, c = PLANK, c2 = '#b37d4a') { const n = Math.max(1, Math.round((z1 - z0) / 1.1)), d = (z1 - z0) / n; for (let i = 0; i < n; i++) r.box(2 * W - 0.03, 0.08, d - 0.02, i % 2 ? c : c2, 0, FLOOR - 0.04, z0 + (i + 0.5) * d); r.box(2 * W - 0.06, 0.3, z1 - z0 - 0.02, WOOD2, 0, FLOOR - 0.22, (z0 + z1) / 2); }
 /** Iron rungs up the outside of something. */
 function rungs(r: Rig, x: number, z: number, y0: number, y1: number, out: 'x' | 'z', s: number) { const wide = 0.42; for (let y = y0; y < y1; y += 0.32) r.box(out === 'x' ? 0.05 : wide, 0.045, out === 'x' ? wide : 0.05, STEEL, x + (out === 'x' ? s * 0.05 : 0), y, z + (out === 'z' ? s * 0.05 : 0)); for (const e of both) r.box(0.045, y1 - y0 + 0.2, 0.045, STEEL, x + (out === 'x' ? s * 0.05 : e * wide / 2), (y0 + y1) / 2, z + (out === 'x' ? e * wide / 2 : s * 0.05)); }
 /** A rail round an end platform, with a way through in the middle and at the steps. */
@@ -78,15 +78,15 @@ function engine(b: Boxes, l: Livery, n: number) {
   for (const s of both) { tube(r, 0.27, 0.86, l.body, s * 1.05, AXLE, -2.45); tube(r, 0.285, 0.07, BRASS, s * 1.05, AXLE, -2.9); tube(r, 0.285, 0.07, BRASS, s * 1.05, AXLE, -2.0); r.box(0.4, 0.2, 0.74, l.dark, s * 1.02, 1.1, -2.45); r.box(0.2, 0.05, 1.2, STEEL2, s * 1.03, AXLE + 0.13, -1.45).box(0.2, 0.05, 1.2, STEEL2, s * 1.03, AXLE - 0.13, -1.45); }
   // The boiler and its bands, and the smokebox with its door.
   tube(r, 0.66, 1.06, INK, 0, 1.92, -2.45); tube(r, 0.63, 3.2, l.body, 0, 1.92, -0.35); for (const z of [-1.9, -0.95, 0.05, 1.05]) tube(r, 0.655, 0.07, BRASS, 0, 1.92, z);
-  tube(r, 0.6, 0.06, SOOT, 0, 1.92, -3); tube(r, 0.42, 0.08, INK, 0, 1.92, -3.03); tube(r, 0.13, 0.1, BRASS, 0, 1.92, -3.07); for (let i = 0; i < 8; i++) r.box(0.07, 0.07, 0.05, STEEL, 0.52 * cos(i * PI / 4), 1.92 + 0.52 * sin(i * PI / 4), -3.04); r.limb(-0.42, 1.68, -3.07, 0.42, 2.16, -3.07, 0.05, STEEL);
+  tube(r, 0.6, 0.06, SOOT, 0, 1.92, -3); tube(r, 0.42, 0.08, INK, 0, 1.92, -3.03); tube(r, 0.13, 0.1, BRASS, 0, 1.92, -3.07); r.limb(-0.4, 1.7, -3.08, 0.4, 2.14, -3.08, 0.07, STEEL);
   r.box(0.62, 0.7, 2.4, l.dark, 0, 1.2, -1.2); r.box(1.36, 0.95, 1.1, l.dark, 0, 1.3, 0.72);
   // The stack: narrow, out to a great diamond, and in again.
-  post(r, 0.27, 0.75, INK, 0, 2.45, STACK.z); post(r, 0.32, 0.1, BRASS, 0, 2.52, STACK.z); for (const [R, y, h] of [[0.33, 3.14, 0.12], [0.43, 3.25, 0.12], [0.52, 3.36, 0.16], [0.45, 3.52, 0.12], [0.37, 3.64, 0.12], [0.3, 3.76, 0.18]]) post(r, R, h, INK, 0, y, STACK.z); post(r, 0.34, 0.07, BRASS, 0, 3.92, STACK.z); post(r, 0.22, 0.02, '#15161b', 0, 3.99, STACK.z);
-  // The lamp on its shelf, with somebody's idea of the mountains painted on its sides.
-  r.box(0.6, 0.06, 0.6, l.dark, 0, 2.58, -2.75).box(0.5, 0.52, 0.46, l.wheel, 0, 2.87, -2.72).box(0.56, 0.07, 0.52, BRASS, 0, 3.15, -2.72).box(0.3, 0.1, 0.3, BRASS, 0, 3.22, -2.72).box(0.56, 0.05, 0.52, BRASS, 0, 2.62, -2.72); tube(r, 0.24, 0.05, BRASS, 0, 2.87, -2.95); for (const s of both) r.box(0.02, 0.14, 0.34, '#7fc0df', s * 0.255, 2.95, -2.72).box(0.02, 0.12, 0.34, '#5da35a', s * 0.256, 2.82, -2.72).box(0.022, 0.1, 0.12, CREAM, s * 0.256, 2.9, -2.74);
-  b.light = BRIGHT; tube(r, 0.19, 0.03, '#fff6d6', 0, 2.87, -2.975); b.light = [0, 0, 0, 1];
+  post(r, 0.27, 0.75, INK, 0, 2.45, STACK.z); post(r, 0.32, 0.1, BRASS, 0, 2.52, STACK.z); post(r, 0.28, 0.34, INK, 0, 3.1, STACK.z, 1.9, 0.1); post(r, 0.54, 0.5, INK, 0, 3.42, STACK.z, 0.58, 0.1); post(r, 0.34, 0.07, BRASS, 0, 3.92, STACK.z); post(r, 0.22, 0.02, '#15161b', 0, 3.99, STACK.z);
+  // The lamp on its shelf, as big as a bucket.
+  r.box(0.6, 0.08, 0.6, l.dark, 0, 2.58, -2.75).soft(0.54, 0.56, 0.42, l.wheel, 0, 2.87, -2.68, 0.6).can(0.24, 0.16, 0.24, BRASS, 0, 3.2, -2.7, 0.7); tube(r, 0.29, 0.14, BRASS, 0, 2.87, -2.9);
+  b.light = BRIGHT; tube(r, 0.22, 0.03, '#fff6d6', 0, 2.87, -2.975); b.light = [0, 0, 0, 1];
   // Sand in one dome and steam in the other, where the whistle stands, and a frame for the bell.
-  post(r, 0.29, 0.34, l.body, 0, 2.5, -0.35); post(r, 0.31, 0.07, BRASS, 0, 2.52, -0.35); post(r, 0.22, 0.12, l.body, 0, 2.84, -0.35); post(r, 0.1, 0.09, BRASS, 0, 2.96, -0.35); post(r, 0.25, 0.3, BRASS, 0, 2.5, 0.45); post(r, 0.18, 0.1, BRASS, 0, 2.8, 0.45);
+  post(r, 0.3, 0.5, l.body, 0, 2.46, -0.35, 0.96, 0.8); post(r, 0.32, 0.08, BRASS, 0, 2.5, -0.35); post(r, 0.11, 0.12, BRASS, 0, 2.93, -0.35); post(r, 0.27, 0.46, BRASS, 0, 2.46, 0.45, 0.96, 0.85);
   for (const s of both) r.box(0.06, 0.7, 0.1, STEEL2, s * 0.27, 2.86, BELL.z).box(0.1, 0.06, 0.24, l.line, s * 0.27, 3.22, BELL.z); r.box(0.54, 0.07, 0.24, STEEL2, 0, 2.55, BELL.z);
   post(r, 0.05, 0.42, BRASS2, WHISTLE.x, 2.5, WHISTLE.z); post(r, 0.085, 0.24, BRASS, WHISTLE.x, 2.96, WHISTLE.z); post(r, 0.06, 0.05, STEEL, WHISTLE.x, 2.9, WHISTLE.z);
   // Pipes and a rail along it, a pump to one side and a flag at each corner.
@@ -102,9 +102,9 @@ function engine(b: Boxes, l: Livery, n: number) {
   r.box(1.48, 0.85, 0.16, l.body, 0, 2.95, 1.155).box(1.5, 1.32, 0.08, l.dark, 0, 1.9, 1.21); r.box(2 * SIDE + 0.34, 0.1, 2.64, l.wheel, 0, 3.4, 2.25).box(2 * SIDE + 0.1, 0.08, 2.6, l.wheel, 0, 3.465, 2.25).box(2 * SIDE + 0.38, 0.05, 0.08, l.line, 0, 3.39, 0.95).box(2 * SIDE + 0.38, 0.05, 0.08, l.line, 0, 3.39, 3.56).box(2.36, 0.04, 2.3, '#c9b48c', 0, 3.32, 2.25);
   // The end of the boiler in there, with its gauges, levers and taps, round the fire door.
   tube(r, 0.6, 0.1, INK, 0, 1.95, 1.3); for (const [x, y, R] of [[-0.3, 2.3, 0.1], [0.02, 2.4, 0.13], [0.32, 2.28, 0.1]]) { tube(r, R, 0.05, BRASS, x, y, 1.37); tube(r, R * 0.75, 0.03, CREAM, x, y, 1.39); r.push().move(x, y, 1.41).rz(0.7 + x * 3).box(0.02, R * 0.7, 0.01, '#d8402f', 0, R * 0.25).pop(); }
-  r.limb(-0.45, 2.02, 1.35, -0.7, 2.12, 1.75, 0.05, '#d8402f').limb(0.36, 1.98, 1.34, 0.62, 1.9, 1.72, 0.05, STEEL).limb(0.55, 1.25, 1.6, 0.5, 2, 1.8, 0.06, STEEL).limb(-0.22, 2.1, 1.35, -0.22, 2, 1.55, 0.05, BRASS); r.box(0.09, 0.09, 0.09, INK, 0.5, 2.03, 1.8); r.limb(-0.7, 3.26, 1.3, -0.35, 3.26, 2.6, 0.03, ROPE);
+  r.limb(-0.45, 2.02, 1.35, -0.7, 2.12, 1.75, 0.05, '#d8402f').limb(0.36, 1.98, 1.34, 0.62, 1.9, 1.72, 0.05, STEEL).limb(0.55, 1.25, 1.6, 0.5, 2, 1.8, 0.06, STEEL).limb(-0.22, 2.1, 1.35, -0.22, 2, 1.55, 0.05, BRASS); r.ball(0.13, 0.13, 0.13, INK, 0.5, 2.03, 1.8); r.limb(-0.7, 3.26, 1.3, -0.35, 3.26, 2.6, 0.03, ROPE);
   // A shovel, and a kettle that is never off the boil.
-  r.limb(1.05, 1.28, 2.95, 1.12, 2.2, 3.1, 0.045, WOOD); r.box(0.26, 0.34, 0.05, STEEL2, 1.03, 1.42, 2.93); r.box(0.36, 0.04, 0.3, STEEL2, -0.5, 2.52, 1.36).box(0.2, 0.16, 0.2, '#3f86c9', -0.5, 2.62, 1.36).box(0.08, 0.05, 0.1, '#3f86c9', -0.5, 2.68, 1.5);
+  r.limb(1.05, 1.28, 2.95, 1.12, 2.2, 3.1, 0.045, WOOD); r.box(0.26, 0.34, 0.05, STEEL2, 1.03, 1.42, 2.93); r.box(0.36, 0.04, 0.3, STEEL2, -0.5, 2.52, 1.36).can(0.24, 0.2, 0.24, '#3f86c9', -0.5, 2.63, 1.36, 0.7, 0.5).limb(-0.5, 2.6, 1.44, -0.5, 2.7, 1.54, 0.05, '#3f86c9');
 }
 /** What turns, shakes and glows on it: `spin` is how far its driving wheels have turned, `bell` how far that swings, and `fire` how high it burns, 0 to 1. */
 export function engineLive(b: Boxes, l: Livery, spin: number, bell: number, fire: number, flicker: number, near: boolean) {
@@ -119,7 +119,7 @@ export function engineLive(b: Boxes, l: Livery, spin: number, bell: number, fire
     const cross = DRIVERS[1] + dz - Math.sqrt(1.25 * 1.25 - (py - AXLE) ** 2); r.limb(s * 1.06, AXLE, cross, s * 1.06, py, DRIVERS[1] + dz, 0.09, STEEL); r.box(0.17, 0.2, 0.24, INK, s * 1.05, AXLE, cross); r.box(0.06, 0.06, Math.max(0.05, cross + 2), STEEL, s * 1.05, AXLE, (cross - 2) / 2); if (near) r.box(0.12, 0.13, 0.13, BRASS, s * 1.06, py, DRIVERS[1] + dz);
     if (near) r.limb(s * 1.09, AXLE + 0.22, -2.05, s * 1.08, AXLE + 0.06 + 0.08 * sin(a), DRIVERS[1] - 0.1 + 0.08 * cos(a), 0.05, STEEL2);
   }
-  r.push().move(BELL.x, BELL.y + 0.07, BELL.z).rx(bell); post(r, 0.07, 0.08, BRASS2, 0, -0.06, 0); post(r, 0.13, 0.12, BRASS, 0, -0.17, 0); post(r, 0.18, 0.12, BRASS, 0, -0.29, 0); post(r, 0.22, 0.05, BRASS2, 0, -0.33, 0); r.push().rx(-bell * 1.6).box(0.05, 0.2, 0.05, INK, 0, -0.3, 0).pop().pop();
+  r.push().move(BELL.x, BELL.y + 0.07, BELL.z).rx(bell); post(r, 0.07, 0.08, BRASS2, 0, -0.06, 0); post(r, 0.19, 0.26, BRASS, 0, -0.29, 0, 0.6, 0.5); post(r, 0.23, 0.07, BRASS2, 0, -0.34, 0, 0.9); r.push().rx(-bell * 1.6).box(0.05, 0.2, 0.05, INK, 0, -0.3, 0).pop().pop();
   // The fire door stands open a crack, or wide while there is steam to be made.
   if (fire > 0) { b.light = [0.5 + 0.35 * flicker * fire, 0.4 + 0.2 * flicker * fire, 0.2, 0]; r.box(0.42, 0.3, 0.04, '#ff9a3c', FIREBOX.x, FIREBOX.y, FIREBOX.z + 0.035).box(0.26, 0.16, 0.05, '#ffd76a', FIREBOX.x, FIREBOX.y - 0.04, FIREBOX.z + 0.04); b.light = day; } else r.box(0.42, 0.3, 0.04, '#15161b', FIREBOX.x, FIREBOX.y, FIREBOX.z + 0.035);
   for (const s of both) r.box(0.1 + 0.12 * (1 - fire), 0.36, 0.05, SOOT, s * (0.27 - 0.06 * (1 - fire)), FIREBOX.y, FIREBOX.z + 0.08);
@@ -130,7 +130,7 @@ function tender(b: Boxes, l: Livery) {
   r.box(2.46, 0.98, 3.06, l.body, 0, 1.59, 0.2); for (const s of both) { r.box(0.02, 0.05, 2.7, l.line, s * 1.24, 1.98, 0.2).box(0.02, 0.05, 2.7, l.line, s * 1.24, 1.2, 0.2).box(0.02, 0.82, 0.05, l.line, s * 1.24, 1.59, -1.13).box(0.02, 0.82, 0.05, l.line, s * 1.24, 1.59, 1.53); sign(r, 'SPLASHDOWN', s, 1.25, 1.74, 0.2, 0.056, l.line); sign(r, 'ISLAND', s, 1.25, 1.38, 0.2, 0.062, l.line); }
   r.box(2.4, 0.05, 3, COAL, 0, 2.065, 0.2); for (const e of both) r.box(0.1, 0.17, 3.16, BRASS, e * 1.23, 2.1, 0.2).box(2.36, 0.17, 0.1, BRASS, 0, 2.1, 0.2 + e * 1.53);
   // Heaped with coal, big lumps at the bottom, and the way in for the water behind it.
-  for (let i = 0; i < 46; i++) { const x = ((i * 0.618) % 1 - 0.5) * 2, z = ((i * 0.382 + 0.1) % 1 - 0.5) * 2, k = 0.3 + (i * 0.27 % 0.24), up = 0.2 * (1 - x * x) * (1 - z * z); r.push().move(x * 1.02, 2.1 + up, -0.05 + z * 1.12).ry(i * 1.7).rx(i * 0.9 % 0.6 - 0.3).box(k, 0.2, k * 0.9, i % 6 === 0 ? '#4a4f5e' : i % 2 ? COAL : '#333744').pop(); }
+  for (let i = 0; i < 22; i++) { const x = ((i * 0.618) % 1 - 0.5) * 2, z = ((i * 0.382 + 0.1) % 1 - 0.5) * 2, k = 0.46 + (i * 0.27 % 0.24), up = 0.2 * (1 - x * x) * (1 - z * z); r.push().move(x * 0.95, 2.08 + up, -0.05 + z * 1.06).ry(i * 1.7).soft(k, 0.3, k * 0.9, i % 4 === 0 ? '#5d6472' : COAL, 0, 0, 0, 0.9).pop(); }
   for (const s of both) { rungs(r, s * 0.95, -1.36, 1.25, 2, 'z', -1); rungs(r, s * 0.95, 1.77, 1.25, 2, 'z', 1); } post(r, 0.24, 0.12, l.body, 0, 2.08, 1.44); r.box(0.34, 0.03, 0.07, STEEL, 0, 2.21, 1.44);
 }
 
@@ -163,17 +163,17 @@ function wagon(b: Boxes, l: Livery, load: string) {
   for (const s of both) { for (let i = 0; i < 2; i++) r.box(0.1, 0.27, 4.5, i ? c : l.freight2, s * (SIDE - 0.05), FLOOR + 0.14 + i * 0.3, 0); r.box(0.14, 0.05, 4.5, l.line, s * (SIDE - 0.05), FLOOR + 0.6, 0); for (let i = 0; i < 5; i++) r.box(0.1, 0.78, 0.12, INK, s * (SIDE + 0.03), FLOOR + 0.24, -2.1 + i * 1.05); sign(r, 'SIRR', s, SIDE + 0.012, FLOOR + 0.3, 0.525, 0.05, CREAM); for (const e of both) { r.box(0.07, 0.95, 0.07, BRASS, s * (SIDE - 0.06), FLOOR + 0.47, e * 2.3).limb(s * (SIDE - 0.06), FLOOR + 0.9, e * 2.3, s * (SIDE - 0.06), FLOOR + 0.4, e * 3.2, 0.04, BRASS); } }
   LOAD[load]?.(b, l);
 }
-const straw = (r: Rig, x: number, y: number, z: number, w: number, h: number, d: number) => { r.box(w, h, d, '#e2bd55', x, y + h / 2, z).box(w * 0.86, h + 0.03, d * 0.9, '#d2a741', x, y + h / 2, z); for (const s of both) r.box(w + 0.03, h + 0.04, 0.05, '#a8703a', x, y + h / 2, z + s * d * 0.25); for (let i = 0; i < 8; i++) r.push().move(x + sin(i * 2.4) * w * 0.45, y + h, z + cos(i * 2.4) * d * 0.45).ry(i).rz(0.5).box(0.18, 0.02, 0.03, '#f0d684').pop(); };
+const straw = (r: Rig, x: number, y: number, z: number, w: number, h: number, d: number) => { r.soft(w, h, d, '#e2bd55', x, y + h / 2, z, 0.7); for (const s of both) r.soft(w + 0.05, h + 0.05, 0.1, '#a8703a', x, y + h / 2, z + s * d * 0.25, 0.8); for (let i = 0; i < 4; i++) r.push().move(x + sin(i * 2.4) * w * 0.4, y + h, z + cos(i * 2.4) * d * 0.4).ry(i).rz(0.5).pill(0.26, 0.05, 0.05, '#f0d684').pop(); };
 const log = (r: Rig, x: number, y: number, z: number, l: number, R: number) => { tube(r, R, l, '#7a4d2f', x, y, z); for (const e of both) { tube(r, R * 0.86, 0.02, '#e0b47c', x, y, z + e * (l / 2 + 0.005)); tube(r, R * 0.4, 0.02, '#c08a55', x, y, z + e * (l / 2 + 0.012)); } };
 const crate = (r: Rig, x: number, y: number, z: number, w: number, h: number, d: number, c = '#c99a5b', text = '') => { r.box(w, h, d, c, x, y + h / 2, z); for (const e of both) { for (const v of both) r.box(w + 0.05, 0.1, 0.1, WOOD2, x, y + h / 2 + v * (h / 2 - 0.05), z + e * (d / 2 - 0.02)).box(0.1, h + 0.02, 0.1, WOOD2, x + v * (w / 2 - 0.02), y + h / 2, z + e * (d / 2 - 0.02)); if (text) { r.push().move(x, y + h * 0.72, z); sign(r, text, e, w / 2 + 0.03, 0, 0, 0.042, '#7a3b24'); r.pop(); } r.push().move(x + e * (w / 2 + 0.01), y + h / 2, z).rx(e * 0.75).box(0.03, 0.09, Math.hypot(h, d) * 0.72, WOOD2).pop(); } };
 /** What lies on the wagon, where cars.ts LOADS says it is solid. */
 const LOAD: Record<string, (b: Boxes, l: Livery) => void> = {
-  hay(b) { const r = b.rig, F = FLOOR; straw(r, -0.375, F, -1.15, 1.45, 0.75, 1.5); straw(r, 0.375, F, 1.25, 1.45, 0.75, 1.5); straw(r, -0.7, F + 0.75, -1.1, 0.8, 0.7, 0.8); r.limb(0.1, F + 0.75, 1.1, 0.5, F + 1.7, 0.9, 0.045, WOOD); for (let i = -1; i <= 1; i++) r.limb(0.46 + i * 0.09, F + 1.6, 0.92, 0.56 + i * 0.12, F + 1.95, 0.86, 0.03, STEEL); for (let i = 0; i < 26; i++) r.push().move(sin(i * 2.4) * 1.1, F + 0.012, cos(i * 1.7) * 2.7).ry(i).box(0.3, 0.02, 0.05, i % 2 ? '#e2bd55' : '#f0d684').pop(); },
+  hay(b) { const r = b.rig, F = FLOOR; straw(r, -0.375, F, -1.15, 1.45, 0.75, 1.5); straw(r, 0.375, F, 1.25, 1.45, 0.75, 1.5); straw(r, -0.7, F + 0.75, -1.1, 0.8, 0.7, 0.8); r.limb(0.1, F + 0.75, 1.1, 0.5, F + 1.7, 0.9, 0.045, WOOD); for (let i = -1; i <= 1; i++) r.limb(0.46 + i * 0.09, F + 1.6, 0.92, 0.56 + i * 0.12, F + 1.95, 0.86, 0.03, STEEL); for (let i = 0; i < 12; i++) r.push().move(sin(i * 2.4) * 1.1, F + 0.012, cos(i * 1.7) * 2.7).ry(i).pill(0.42, 0.04, 0.09, i % 2 ? '#e2bd55' : '#f0d684').pop(); },
   logs(b) { const r = b.rig, F = FLOOR; for (const [x, y] of [[-0.83, 0.27], [-0.36, 0.27], [-0.86, 0.79]]) log(r, x, F + y, 0.15 + x * 0.05, 3.62, 0.26); for (const z of [-1, 1.3]) { r.box(0.09, 0.8, 0.12, WOOD2, -0.05, F + 0.4, z + 0.12).box(0.09, 1.2, 0.12, WOOD2, -1.15, F + 0.6, z + 0.12); r.limb(-1.13, F + 0.8, z, -1, F + 1.07, z, 0.05, STEEL2).limb(-1, F + 1.07, z, -0.7, F + 1.07, z, 0.05, STEEL2).limb(-0.7, F + 1.07, z, -0.22, F + 0.56, z, 0.05, STEEL2).limb(-0.22, F + 0.56, z, -0.06, F + 0.32, z, 0.05, STEEL2); } r.box(0.34, 0.05, 0.12, STEEL, -0.35, F + 0.58, 0.2).limb(-0.35, F + 0.58, 0.2, 0.3, F + 0.86, 0.35, 0.05, '#c8553d'); },
-  crates(b) { const r = b.rig, F = FLOOR; crate(r, -0.525, F, -1.375, 1.05, 1, 1.05, '#c99a5b', 'WATER'); crate(r, 0.6, F, 1.1, 1, 1, 1, '#b98550', 'WATER'); crate(r, -0.7, F, 1.25, 0.7, 0.7, 0.7, '#d8ab6b'); r.box(0.5, 0.05, 0.5, '#e2483d', 0.6, F + 1.02, 1.1).box(0.2, 0.2, 0.2, '#e2483d', -0.8, F + 1.1, -1.5).box(0.2, 0.2, 0.2, '#2f7de0', -0.5, F + 1.1, -1.2).box(0.2, 0.2, 0.2, '#ffcf3f', -0.75, F + 1.1, -1.12); },
+  crates(b) { const r = b.rig, F = FLOOR; crate(r, -0.525, F, -1.375, 1.05, 1, 1.05, '#c99a5b', 'WATER'); crate(r, 0.6, F, 1.1, 1, 1, 1, '#b98550', 'WATER'); crate(r, -0.7, F, 1.25, 0.7, 0.7, 0.7, '#d8ab6b'); r.box(0.5, 0.05, 0.5, '#e2483d', 0.6, F + 1.02, 1.1).ball(0.26, 0.26, 0.26, '#e2483d', -0.8, F + 1.12, -1.5).ball(0.26, 0.26, 0.26, '#2f7de0', -0.46, F + 1.12, -1.2).ball(0.26, 0.26, 0.26, '#ffcf3f', -0.78, F + 1.12, -1.1); },
   circus(b) {
-    const r = b.rig, F = FLOOR, RED = '#d8402f', GOLD = '#ffcf4a'; r.box(2.05, 0.28, 3.24, RED, 0, F + 0.42, 0).box(2.1, 0.06, 3.3, GOLD, 0, F + 0.57, 0).box(2.12, 0.18, 3.32, RED, 0, F + 2, 0).box(2.18, 0.06, 3.38, GOLD, 0, F + 1.92, 0).box(1.6, 0.16, 2.8, '#fbf0d8', 0, F + 2.17, 0).box(1, 0.14, 2.2, RED, 0, F + 2.32, 0);
-    for (const s of both) { for (let i = 0; i < 13; i++) r.box(0.045, 1.34, 0.045, i % 6 ? STEEL : GOLD, s * 0.97, F + 1.24, -1.5 + i * 0.25); for (let i = 0; i < 8; i++) r.box(0.045, 1.34, 0.045, STEEL, -0.85 + i * 0.243, F + 1.24, s * 1.56); for (const e of both) { r.box(0.14, 1.4, 0.14, GOLD, s * 0.97, F + 1.24, e * 1.54); r.push().move(s * 1.02, F + 0.34, e * 1.05); for (let i = 0; i < 4; i++) r.push().rx(i * PI / 4).box(0.08, 0.66, 0.09, i % 2 ? GOLD : RED).pop(); tube2(r, 0.34, GOLD); r.pop(); } for (let i = 0; i < 11; i++) r.box(0.03, 0.16, 0.28, i % 2 ? CREAM : RED, s * 1.09, F + 1.86, -1.5 + i * 0.3); sign(r, 'BRUTUS', s, 1.035, F + 0.42, 0, 0.038, GOLD); }
+    const r = b.rig, F = FLOOR, RED = '#d8402f', GOLD = '#ffcf4a'; r.box(2.05, 0.28, 3.24, RED, 0, F + 0.42, 0).box(2.1, 0.06, 3.3, GOLD, 0, F + 0.57, 0).box(2.12, 0.18, 3.32, RED, 0, F + 2, 0).box(2.18, 0.06, 3.38, GOLD, 0, F + 1.92, 0).soft(1.7, 0.24, 2.9, '#fbf0d8', 0, F + 2.17, 0, 0.9).soft(1, 0.18, 2.2, RED, 0, F + 2.32, 0, 0.9);
+    for (const s of both) { for (let i = 0; i < 13; i++) r.box(0.045, 1.34, 0.045, i % 6 ? STEEL : GOLD, s * 0.97, F + 1.24, -1.5 + i * 0.25); for (let i = 0; i < 8; i++) r.box(0.045, 1.34, 0.045, STEEL, -0.85 + i * 0.243, F + 1.24, s * 1.56); for (const e of both) { r.box(0.14, 1.4, 0.14, GOLD, s * 0.97, F + 1.24, e * 1.54); r.push().move(s * 1.02, F + 0.34, e * 1.05); axle(r, 0.72, 0.1, GOLD); axle(r, 0.52, 0.12, RED); for (let i = 0; i < 3; i++) r.push().rx(i * PI / 3).box(0.13, 0.58, 0.08, GOLD).pop(); r.pop(); } for (let i = 0; i < 11; i++) r.box(0.03, 0.16, 0.28, i % 2 ? CREAM : RED, s * 1.09, F + 1.86, -1.5 + i * 0.3); sign(r, 'BRUTUS', s, 1.035, F + 0.42, 0, 0.038, GOLD); }
     r.box(1.7, 0.05, 2.9, '#e2bd55', 0, F + 0.6, 0);
   },
   boat(b) {
@@ -189,15 +189,13 @@ const LOAD: Record<string, (b: Boxes, l: Livery) => void> = {
     for (const s of both) r.box(0.08, 0.52, 0.08, BLACK, 0.02, F + 0.33, -0.35 + s * 0.72).box(0.5, 0.26, 0.05, BLACK, -0.18, F + 0.72, -0.35 + s * 0.79); r.box(0.02, 0.3, 0.6, '#fbf3df', -0.4, F + 0.88, -0.35).box(0.03, 0.02, 0.5, BRASS, -0.38, F + 0.75, -0.35).box(0.05, 0.1, 0.05, BRASS, -0.36, F + 0.9, -1).box(0.05, 0.1, 0.05, BRASS, -0.36, F + 0.9, 0.3);
     r.box(0.44, 0.1, 0.44, '#a8332c', 0.7, F + 0.46, -0.35).up(0.1, 0.42, 0.1, BLACK, 0.7, F, -0.35).box(0.4, 0.06, 0.4, BLACK, 0.7, F + 0.03, -0.35); r.limb(-1.1, F + 0.02, 0.5, 0.25, F + 1.1, 0.42, 0.04, ROPE); crate(r, 0.75, F, 1.6, 0.5, 0.42, 0.6);
   },
-  cow(b) { const r = b.rig, F = FLOOR; for (let i = 0; i < 30; i++) r.push().move(sin(i * 2.4) * 1.05, F + 0.015, cos(i * 1.7) * 2).ry(i).box(0.4, 0.02, 0.07, i % 2 ? '#e2bd55' : '#f0d684').pop(); for (const e of both) for (let i = 0; i < 2; i++) r.box(2.3, 0.09, 0.07, WOOD, 0, F + 0.55 + i * 0.35, e * 2.22); r.box(0.5, 0.34, 0.36, STEEL2, 0.85, F + 0.17, -1.85).box(0.42, 0.04, 0.28, '#6ec4e8', 0.85, F + 0.33, -1.85); },
+  cow(b) { const r = b.rig, F = FLOOR; for (let i = 0; i < 16; i++) r.push().move(sin(i * 2.4) * 1.05, F + 0.015, cos(i * 1.7) * 2).ry(i).pill(0.5, 0.04, 0.11, i % 2 ? '#e2bd55' : '#f0d684').pop(); for (const e of both) for (let i = 0; i < 2; i++) r.box(2.3, 0.09, 0.07, WOOD, 0, F + 0.55 + i * 0.35, e * 2.22); r.box(0.5, 0.34, 0.36, STEEL2, 0.85, F + 0.17, -1.85).box(0.42, 0.04, 0.28, '#6ec4e8', 0.85, F + 0.33, -1.85); },
 };
-/** A flat ring for a wheel, its middle at the rig. */
-function tube2(r: Rig, R: number, c: string) { for (let i = 0; i < 8; i++) r.push().rx(i * PI / 4).box(0.1, 0.07, R * 0.8, c, 0, R - 0.04, 0).pop(); }
 
 function freight(b: Boxes, l: Livery, n: number) {
   const r = b.rig, c = l.freight, c2 = l.freight2, H = ROOF - 0.1; under(r, 3.3, c2, [-2.1, 2.1]); steps(r, 3.3, c2); boards(r, -3.3, 3.3);
   for (const s of both) {
-    for (const e of both) for (let i = 0; i < 6; i++) { const z = e * (0.85 + (i + 0.5) * 0.398); r.box(0.1, H - 0.8, 0.385, i % 2 ? c : c2, s * (SIDE - 0.05), (H + 0.8) / 2, z); }
+    for (const e of both) for (let i = 0; i < 4; i++) { const z = e * (0.85 + (i + 0.5) * 0.597); r.box(0.1, H - 0.8, 0.585, i % 2 ? c : c2, s * (SIDE - 0.05), (H + 0.8) / 2, z); }
     r.box(0.1, H - FLOOR - 2.05, 1.7, c2, s * (SIDE - 0.05), (H + FLOOR + 2.05) / 2, 0).box(0.09, 0.1, 5, INK, s * (SIDE + 0.03), FLOOR + 2.08, 0.75).box(0.08, 0.08, 5, INK, s * (SIDE + 0.03), FLOOR - 0.02, 0.75);
     // The door stands back along its rail, with a lamp by it.
     r.box(0.08, 2, 1.66, l.line, s * (SIDE + 0.08), FLOOR + 1.02, 1.72).box(0.1, 0.12, 1.6, c2, s * (SIDE + 0.09), FLOOR + 0.12, 1.72).box(0.1, 0.12, 1.6, c2, s * (SIDE + 0.09), FLOOR + 1.9, 1.72); r.push().move(s * (SIDE + 0.09), FLOOR + 1.02, 1.72).rx(s * 0.83).box(0.1, 0.12, 2.3, c2).pop(); r.box(0.12, 0.3, 0.06, STEEL, s * (SIDE + 0.13), FLOOR + 1.1, 1);
@@ -205,7 +203,7 @@ function freight(b: Boxes, l: Livery, n: number) {
     for (const e of both) rungs(r, s * SIDE, e * 2.75, 0.75, ROOF, 'x', s);
   }
   for (const e of both) { bulkhead(r, e * 3.24, c, l.line); r.box(0.07, 0.07, 0.4, BRASS, e * 0.9, ROOF + 0.05, e * 3.2); }
-  r.box(2 * SIDE + 0.06, 0.1, 6.72, l.roof, 0, ROOF - 0.05, 0); for (let i = 0; i < 12; i++) r.box(2 * SIDE + 0.1, 0.02, 0.06, c2, 0, ROOF + 0.005, -3.08 + i * 0.56); for (let i = 0; i < 9; i++) r.box(0.6, 0.05, 0.7, i % 2 ? PLANK : '#b37d4a', 0, ROOF + 0.035, -2.96 + i * 0.74);
+  r.box(2 * SIDE + 0.06, 0.1, 6.72, l.roof, 0, ROOF - 0.05, 0); for (let i = 0; i < 6; i++) r.box(2 * SIDE + 0.1, 0.03, 0.1, c2, 0, ROOF + 0.005, -2.8 + i * 1.12); r.box(0.6, 0.06, 6.6, PLANK, 0, ROOF + 0.03, 0);
   // Inside: posts, somebody's packing, and a lantern that swings from a hook.
   for (const s of both) { for (const z of [-2.2, -1.2, 1.2, 2.2]) r.box(0.06, H - FLOOR, 0.1, WOOD2, s * (SIDE - 0.13), (H + FLOOR) / 2, z); for (const y of [0.7, 1.4]) for (const e of both) r.box(0.03, 0.12, 2.3, PLANK, s * (SIDE - 0.15), FLOOR + y, e * 2.02); } lantern(b, 0, H - 0.17, 0.05, BRASS, 0.7); r.box(2.3, 0.02, 6.4, WOOD2, 0, H - 0.01, 0);
 }
@@ -239,11 +237,11 @@ export function car(b: Boxes, i: number, livery: number, load: number, n: number
 export const ARM = 3.4;
 /** One gate at a level crossing, its foot at the rig and its arm out along x once it is `down`, 0 to 1. `lit` is which of its two lamps shines, 3 for both, or 0. */
 export function gate(b: Boxes, down: number, lit: number, bell: number, near: boolean) {
-  const r = b.rig, day = b.light; r.up(0.62, 0.24, 0.62, '#a29c90').up(0.2, 3.1, 0.2, CREAM); for (let i = 0; i < 3; i++) r.up(0.215, 0.3, 0.215, '#d8402f', 0, 0.5 + i * 0.6, 0); r.box(0.4, 0.44, 0.34, INK, 0, 1.12, 0);
+  const r = b.rig, day = b.light; r.can(0.7, 0.24, 0.7, '#a29c90', 0, 0.12, 0, 0.8).can(0.2, 3.1, 0.2, CREAM, 0, 1.55, 0); for (let i = 0; i < 3; i++) r.can(0.22, 0.3, 0.22, '#d8402f', 0, 0.65 + i * 0.6, 0); r.box(0.4, 0.44, 0.34, INK, 0, 1.12, 0);
   // Two boards crossed, two red lamps under them, and a bell on top.
   for (const s of both) { r.push().move(0, 2.62, s * 0.13).rz(s * 0.62).box(1.5, 0.2, 0.04, CREAM).box(1.4, 0.05, 0.05, '#d8402f', 0, 0.075).box(1.4, 0.05, 0.05, '#d8402f', 0, -0.075).pop(); r.push().move(0, 2.62, s * 0.15).rz(-s * 0.62).box(1.5, 0.2, 0.04, CREAM).pop(); }
-  r.box(1.1, 0.08, 0.08, INK, 0, 2.1, 0); for (const s of both) { r.box(0.36, 0.36, 0.14, INK, s * 0.42, 2.1, 0).box(0.42, 0.06, 0.34, INK, s * 0.42, 2.3, 0); const on = lit === 3 || lit === (s < 0 ? 1 : 2); if (on) b.light = BRIGHT; r.box(0.24, 0.24, 0.17, on ? '#ff3b28' : '#6d2420', s * 0.42, 2.1, 0); b.light = day; }
-  r.push().move(0, 3.14, 0).rz(bell); post(r, 0.17, 0.16, BRASS, 0, 0, 0); post(r, 0.1, 0.07, BRASS2, 0, 0.16, 0); r.pop();
+  r.box(1.1, 0.08, 0.08, INK, 0, 2.1, 0); for (const s of both) { tube(r, 0.21, 0.16, INK, s * 0.42, 2.1, 0); r.soft(0.44, 0.08, 0.36, INK, s * 0.42, 2.31, 0, 0.9); const on = lit === 3 || lit === (s < 0 ? 1 : 2); if (on) b.light = BRIGHT; tube(r, 0.15, 0.2, on ? '#ff3b28' : '#6d2420', s * 0.42, 2.1, 0); b.light = day; }
+  r.push().move(0, 3.14, 0).rz(bell); post(r, 0.18, 0.24, BRASS, 0, 0, 0, 0.7, 0.8); r.pop();
   r.push().move(0, 1.12, 0.24).rz((1 - down) * 1.42); r.box(0.5, 0.36, 0.12, SOOT, -0.42, 0, 0); for (let i = 0; i < 6; i++) r.box(ARM / 6, 0.14, 0.07, i % 2 ? CREAM : '#d8402f', 0.3 + (i + 0.5) * ARM / 6, 0, 0); if (near) for (const u of [0.35, 0.65, 0.97]) { b.light = lit ? BRIGHT : day; r.box(0.1, 0.12, 0.1, '#ff3b28', 0.3 + u * ARM, 0.12, 0); } b.light = day; r.pop();
 }
 const LODGER: Pose = { n: 3, look: 0, act: 0, rest: 9, v: 0, s: 0, off: 0, t: 0, gait: 0, go: 0, down: 0, lie: 0, alert: 0, warn: 0, spread: 0, turn: 0, lean: 0, climb: 0, floor: () => 0, wet: 0, coat: [], paint: () => CREAM, load: null, far: 0 };

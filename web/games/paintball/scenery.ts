@@ -352,7 +352,7 @@ export class Outdoors {
         if ((x - eye.x) ** 2 + (z - eye.z) ** 2 > 40 ** 2) continue;
         const size = (0.18 + 0.3 * age) * Math.min(1, age * 14, (1 - age) * 4);
         smoke.reset().move(x + age * age * 0.4, p.y + height + age * 1.26, z);
-        smoke.ry(age * 1.5).box(size, size * 0.9, size, '#fff4df');
+        smoke.ry(age * 1.5).ball(size, size * 0.9, size, '#fff4df');
       }
     }
     for (const b of this.plumes) {

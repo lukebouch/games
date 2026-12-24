@@ -1,18 +1,23 @@
-// A bare page that draws every pal for scripts/splashdown-pals.ts, in each of its coats, at everything it does, going along and over steps, side by side and to scale, to be judged. Lit much as on the island.
-import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { Boxes } from '../../../kit/three/boxes.ts';
+// A bare page that draws every pal for scripts/splashdown-pals.ts, in each of its coats, at everything it does, going along and over steps, side by side and to scale, to be judged. Lit much as on the island, in the inks of whichever day the address asks for.
+import { AmbientLight, BoxGeometry, BufferAttribute, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { booth, face, figures } from '../poster/booth.ts';
+import { sheetsOf } from '../poster/today.ts';
+import { lit } from '../../paintball/shading.ts';
 import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../../paintball/models.ts';
 import { BEG, DIG, GREET, KINDS, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, STRETCH, lookOf } from './kinds.ts';
 import { GLADLY, GOING, MOPES, POINTS, SHAKES, newPal, put, type Pal } from './go.ts';
 import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import type { About } from './moves.ts';
+import { EDGE } from '../wildlife/bones.ts';
 import { scene as set } from './scenes.ts';
 
-const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), stage = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(16000, new MeshLambertMaterial());
+const DAY = +(new URLSearchParams(location.search).get('day') ?? 3);
+booth(DAY);
+const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), stage = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = figures(16000), cam = new PerspectiveCamera();
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
-stage.background = new Color('#7fd0f2'); boxes.mesh.castShadow = boxes.mesh.receiveShadow = true;
-const land = new Mesh(new BoxGeometry(900, 1, 900), new MeshLambertMaterial({ color: '#8fcb57' })); land.receiveShadow = true; land.position.y = -0.5;
+stage.background = new Color(sheetsOf(DAY).from.sky[1]); boxes.mesh.castShadow = boxes.mesh.receiveShadow = true;
+const land = new Mesh(new BoxGeometry(900, 1, 900), new MeshLambertMaterial({ color: sheetsOf(DAY).from.snow ? '#fffaf0' : '#b9bf58' })); lit(land.material as MeshLambertMaterial); land.geometry.setAttribute('light', new BufferAttribute(new Float32Array(24 * 4).fill(1), 4)); land.receiveShadow = true; land.position.y = -0.5;
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 stage.add(boxes.mesh, land, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
 
@@ -42,11 +47,12 @@ function one(kind: number, coat: number, q: Do, n: number, x: number, z: number,
   return boxes.count - from;
 }
 function look(eye: readonly number[], to: readonly number[], fov: number, size: number) {
-  const cam = new PerspectiveCamera(fov, W / H, 0.05, 2000), c = sun.shadow.camera;
+  const c = sun.shadow.camera;
+  cam.fov = fov; cam.aspect = W / H; cam.near = 0.05; cam.far = 2000; cam.updateProjectionMatrix();
   cam.position.set(eye[0], eye[1], eye[2]); cam.lookAt(to[0], to[1], to[2]);
-  sun.target.position.set(to[0], 0, to[2]); sun.position.set(to[0] + size, size * 1.7, to[2] - size * 0.6);
+  sun.target.position.set(to[0], 0, to[2]); sun.position.set(to[0] + size, size * 1.7, to[2] - size * 1.1);
   c.left = c.bottom = -size * 1.5; c.right = c.top = size * 1.5; c.near = 0.1; c.far = size * 6; c.updateProjectionMatrix();
-  boxes.end(); gl.render(stage, cam);
+  face(stage, cam.position, sun); boxes.end(); gl.render(stage, cam);
 }
 const man = (x: number, z: number, yaw: number) => { boxes.rig.reset().move(x, 0, z).ry(yaw); fighter(boxes.rig, { ...POSE, c: COLORS[0], team: -1 }); };
 const AT_YOU = { x: 1.2, y: 1.6, z: -2 };
@@ -93,4 +99,7 @@ function scenes(which: readonly number[], done: number) {
 /** How many boxes each takes, near by, a way off and far away. */
 const counts = () => KINDS.map((k, i) => { boxes.begin(); stairs = 0; return [k.name, ...[0, 1, 2].map(f => one(i, 0, { d: GOING, at: 1, v: 1.2 }, 1, 0, 0, 0, f))].join(' '); });
 declare global { interface Window { pals?: { coats: typeof coats; acts: typeof acts; gaits: typeof gaits; parade: typeof parade; scenes: typeof scenes; faces: typeof faces; counts: typeof counts } } }
-window.pals = { coats, acts, gaits, parade, scenes, faces, counts };
+/** Twice over, as how finely each is drawn goes by where it was last looked at from. */
+const twice = <A extends unknown[], T>(draw: (...a: A) => T) => (...a: A) => { draw(...a); return draw(...a); };
+boxes.edge = EDGE;
+window.pals = { coats: twice(coats), acts: twice(acts), gaits: twice(gaits), parade: twice(parade), scenes: twice(scenes), faces: twice(faces), counts };

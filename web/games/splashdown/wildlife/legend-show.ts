@@ -11,7 +11,7 @@ import type { Stage } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { want } from '../sound/moments.ts';
 import { warning } from '../twists/models.ts';
-import { clamp01, mix } from './bones.ts';
+import { EDGE, clamp01, mix } from './bones.ts';
 import { giant, hut, log, print, snowball, snowman, type Big } from './giants.ts';
 import * as H from './howls.ts';
 import { met, type Told } from './legend.ts';
@@ -135,7 +135,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
       const a = i * Math.PI * 2 / n, x = at.x + Math.sin(a) * far, z = at.z + Math.cos(a) * far, y = top(x, z);
       if (Math.abs(y - at.y) > 3.4) continue;
       const high = (0.75 + (i * 7 % 5) * 0.12) * k, wide = far * Math.PI * 2 / n * 1.05;
-      r.reset().move(x, y, z).ry(a).up(wide, high, 0.7, c[i & 1]).up(wide * 0.7, high * 0.6, 1.5, c[1 - (i & 1)], 0, 0, -0.3);
+      r.reset().move(x, y, z).ry(a).ball(wide * 1.5, high * 1.8, 1.2, c[i & 1], 0, 0, 0); if (i % 3 === 0) r.ball(wide * 0.9, high, 1.1, c[1 - (i & 1)], 0, 0.1, -0.7);
     }
   }
   /** What it breathed in, coming out. */
@@ -149,7 +149,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
       const x = x0 + at.dx * (l - out) - at.dz * j, z = z0 + at.dz * (l - out) + at.dx * j;
       // Whoever is in the middle of it can still see out.
       if ((x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 < (2 + wide) ** 2) continue;
-      r.reset().move(x, y + j * 0.5, z).ry(yaw).rx(-0.12 * f).rz(i * 0.7 + now * 6).box(wide, wide * 0.8, all / n * 1.35, i % 3 ? '#bfe6f7' : '#f2fbff');
+      r.reset().move(x, y + j * 0.5, z).ry(yaw).rx(-0.12 * f).rz(i * 0.7 + now * 6).ball(wide * 1.2, wide, all / n * 2, i % 3 ? '#8fcbe6' : '#f2fbff');
     }
     boxes.light = light;
   }
@@ -189,7 +189,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
     r.reset().move(d.x, d.y, d.z).ry(d.yaw);
     // The one in the sky is drawn larger the further off it is, to be made out from anywhere.
     if (t.kind === BIRD && seen > 90) r.scale(Math.min(1.8, 1 + (seen - 90) / 300)); else if (t.kind === HARE && seen > 25) r.scale(Math.min(1.7, 1 + (seen - 25) / 90));
-    giant(r, t.kind, p);
+    boxes.edge = p.far > 1 ? 0 : t.kind === HARE ? EDGE : EDGE * 1.6; giant(r, t.kind, p); boxes.edge = 0;
     if (seen < 90 && t.kind !== MOSSY && t.kind !== BIRD && what !== HIDE) shades.rig.reset().move(d.x, floorAt(land!, d.x, d.z) + 0.02, d.z).ry(d.yaw).box(k.size[1] * 1.3, 0.004, k.size[0] * 1.5, '#000');
     if (t.kind === MOSSY && seen < 200 && what !== HIDE) wake();
   }
@@ -198,8 +198,8 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
     const y = top(at.x, at.z) + 0.04, go = clamp01(at.v / 3), now = s.now();
     for (let i = 0; i < 12; i++) {
       const u = (now * 0.35 + i / 12) % 1, side = i & 1 ? 1 : -1, back = 2 + u * 13;
-      if (go > 0.1) { r.reset().move(d.x, y, d.z).ry(d.yaw).move(side * (1 + back * 0.36), 0, back - 2).ry(side * 0.34).box(0.34, 0.03, 1.9 * go * (1 - u * 0.5), i % 3 ? '#e6f6fc' : '#b5deee'); continue; }
-      const a = i * Math.PI / 6, far = 2.4 + (now * 0.8 + (i & 1) * 1.6) % 3.2; r.reset().move(d.x + Math.sin(a) * far, y, d.z + Math.cos(a) * far * 1.2).ry(a).box(1.1, 0.025, 0.12, '#cfeaf5');
+      if (go > 0.1) { r.reset().move(d.x, y, d.z).ry(d.yaw).move(side * (1 + back * 0.36), 0, back - 2).ry(side * 0.34).ball(0.4, 0.03, 2.4 * go * (1 - u * 0.5), i % 3 ? '#e6f6fc' : '#b5deee'); continue; }
+      const a = i * Math.PI / 6, far = 2.4 + (now * 0.8 + (i & 1) * 1.6) % 3.2; r.reset().move(d.x + Math.sin(a) * far, y, d.z + Math.cos(a) * far * 1.2).ry(a).ball(1.3, 0.025, 0.16, '#cfeaf5');
     }
   }
   return {
@@ -253,7 +253,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
         if (wait > 0) { boxes.light = FLASH; warning(r.reset().move(f.x, f.y, f.z), clamp01(1 - wait / (WIND.bolts * 60)), reach, s.now()); boxes.light = light; }
         if (t.kind === BIRD) lightning(f);
         else if (f.from && wait > 0) { const u = 1 - wait / THROWN; r.reset().move(mix(f.from[0], f.x, u), mix(f.from[1], f.y + 0.6, u) + Math.sin(u * Math.PI) * 7, mix(f.from[2], f.z, u)).ry(u * 5).rx(u * 9); if (t.kind === YETI) snowball(r, 1.5 + u * 0.6, 0); else log(r, 1.15); }
-        else if (f.from && wait > -90) { r.reset().move(f.x, f.y + 0.2 + wait * 0.006, f.z); if (t.kind === YETI) { for (let i = 0; i < 6; i++) r.push().ry(i * 1.05).move(0, 0, 0.7 + (i % 2) * 0.6).up(0.7, 0.4, 0.6, '#f3f7fd').pop(); } else log(r.ry(f.x), 1.15); }
+        else if (f.from && wait > -90) { r.reset().move(f.x, f.y + 0.2 + wait * 0.006, f.z); if (t.kind === YETI) { for (let i = 0; i < 6; i++) r.push().ry(i * 1.05).move(0, 0, 0.7 + (i % 2) * 0.6).ball(0.85, 0.6, 0.75, '#f3f7fd', 0, 0.12, 0).pop(); } else log(r.ry(f.x), 1.15); }
       }
       const q = t.prize;
       if (q.length && tick >= q[3] - PRIZE) {

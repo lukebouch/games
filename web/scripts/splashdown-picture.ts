@@ -1,6 +1,6 @@
 // node scripts/splashdown-picture.ts <outDir> [names...]
 // Draws previews of Splashdown's island into a folder, as the game draws it: all of it, what a jumper sees, and each place close to.
-// Name some to draw only those. A name with numbers is a view of its own: here=x,y,z,lookX,lookY,lookZ
+// Name some to draw only those. A name with numbers is a view of its own: here=x,y,z,lookX,lookY,lookZ,fov,day (the last two may be left out). A height of -99 is a pair of eyes over the ground there
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,7 @@ for (const p of PLACES) {
 }
 for (const o of only) {
   const [name, at] = o.split('=');
-  if (at) { const n = at.split(',').map(Number); VIEWS[name] = { from: [n[0], n[1], n[2]], to: [n[3], n[4], n[5]], fov: n[6] || 60 }; }
+  if (at) { const n = at.split(',').map(Number); VIEWS[name] = { from: [n[0], n[1] === -99 ? null : n[1], n[2]], to: [n[3], n[4], n[5]], fov: n[6] || 60, ...(n.length > 7 ? { day: n[7] } : {}) }; }
 }
 const wanted = only.length ? only.map(o => o.split('=')[0]) : Object.keys(VIEWS);
 for (const name of wanted) if (!VIEWS[name]) throw new Error(`There is no view called ${name}. There are: ${Object.keys(VIEWS).join(', ')}`);
@@ -40,6 +40,8 @@ const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enab
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   page.on('pageerror', e => console.error(e));
+  // Shaders that don't compile only say so here.
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('WebSocket')) console.error(m.text().slice(0, 2000)); });
   // A bare page of the dev server's own, with only the island on it.
   const url = vite.resolvedUrls!.local[0] + 'splashdown-picture';
   await page.route(url, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'games/splashdown/picture.ts')}"></script>` }));

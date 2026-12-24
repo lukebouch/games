@@ -1,5 +1,5 @@
-// The small fish, hundreds at a time: each kind is one mesh of a few boxes, drawn in one call, and beats its tail in the shader.
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type Object3D } from 'three';
+// The small fish, hundreds at a time: each kind is one mesh of a few round shapes, drawn in one call, and beats its tail in the shader.
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type Object3D } from 'three';
 import { lit } from '../../paintball/shading.ts';
 
 type Bit = [w: number, h: number, d: number, c: string, x?: number, y?: number, z?: number, rx?: number, ry?: number, rz?: number];
@@ -10,9 +10,10 @@ function bits({ l, h, w, body, belly, fin, tail = 'fork', bands = [], line, nose
   const out: Bit[] = [[w, h, l * 0.46, body, 0, 0, -l * 0.06], [w * 0.82, h * 0.66, l * 0.17, nose, 0, -h * 0.02, -l * 0.35], [w * 0.62, h * 0.56, l * 0.2, body, 0, 0, l * 0.24], [w * 0.36, h * 0.3, l * 0.12, body, 0, 0, l * 0.36],
     // Fins above and below, and one either side.
     [w * 0.2, h * 0.3, l * 0.34, fin, 0, h * 0.58, l * 0.02, 0.18], [w * 0.2, h * 0.24, l * 0.16, fin, 0, -h * 0.54, l * 0.1, -0.35], ...both.map((s): Bit => [w * 0.12, h * 0.2, l * 0.17, fin, s * w * 0.62, -h * 0.1, -l * 0.08, 0, s * 0.6, 0]), ...both.map((s): Bit => [w * 0.1, h * 0.15, h * 0.15, eye, s * w * 0.42, h * 0.1, -l * 0.35])];
-  if (belly) out.push([w * 0.9, h * 0.2, l * 0.5, belly, 0, -h * 0.44, -l * 0.08]);
-  if (line) out.push([w * 1.05, h * 0.15, l * 0.6, line[1], 0, h * line[0], l * 0.02]);
-  for (const [at, wide, c] of bands) out.push([w * 1.06, h * (at > 0.72 ? 0.62 : 1.03), l * wide, c, 0, 0, l * (at - 0.5)]);
+  if (belly) out.push([w * 0.9, h * 0.6, l * 0.5, belly, 0, -h * 0.2, -l * 0.08]);
+  if (line) out.push([w * 0.88, h * 0.16, l * 0.5, line[1], 0, h * line[0], l * 0.02]);
+  // As thick as it is there, and a little over.
+  for (const [at, wide, c] of bands) { const k = Math.sqrt(1 - Math.min(0.75, ((at - 0.44) / 0.4) ** 2)); out.push([w * 0.98 * k, h * 0.96 * k, l * wide, c, 0, 0, l * (at - 0.5)]); }
   if (tail === 'fan') out.push([w * 0.16, h * 0.62, l * 0.17, fin, 0, 0, l * 0.46]); else for (const s of both) out.push([w * 0.16, h * 0.24, l * 0.24, fin, 0, s * h * 0.2, l * 0.47, -s * 0.55]);
   return [...out, ...more];
 }
@@ -33,19 +34,22 @@ const LOOKS = {
   clown: { l: 0.28, h: 0.15, w: 0.09, body: '#ff7a1f', fin: '#ff9a3d', tail: 'fan', bands: [[0.27, 0.07, '#ffffff'], [0.5, 0.08, '#ffffff'], [0.74, 0.05, '#ffffff']] },
 } satisfies Record<string, Look>;
 export type FishKind = keyof typeof LOOKS;
-/** The boxes a kind is made of. */
+/** The boxes a kind is made of, each filled by a ball. */
 export const partsOf = (kind: FishKind) => bits(LOOKS[kind]);
 export const LENGTH = Object.fromEntries(Object.entries(LOOKS).map(([k, q]) => [k, q.l])) as Record<FishKind, number>;
 
-/** Boxes made into one mesh, with their colours in it. */
+/** Each box filled by a ball, and those made into one mesh, with their colours in it. A ball falls short of its box's corners, so they are made larger, those on the outside less so. */
 function weld(all: Bit[]): BufferGeometry {
-  const p: number[] = [], n: number[] = [], c: number[] = [], index: number[] = [], m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), one = new Vector3(1, 1, 1), shade = new Color();
-  for (const [w, h, d, colour, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] of all) {
-    const g = new BoxGeometry(w, h, d).applyMatrix4(m.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one)), from = p.length / 3; shade.set(colour);
-    p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); for (let i = 0; i < 24; i++) c.push(shade.r, shade.g, shade.b);
-    for (const i of g.index!.array) index.push(from + i); g.dispose();
-  }
-  const g = new BufferGeometry(); g.setIndex(index);
+  const p: number[] = [], n: number[] = [], c: number[] = [], m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), k = new Vector3(), shade = new Color(), fine = new IcosahedronGeometry(0.5, 2), rough = new IcosahedronGeometry(0.5, 1);
+  all.forEach(([w, h, d, colour, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0], i) => {
+    const big = i ? 1.22 : 1.12, long = i ? 1.3 : 1.75, g = (i ? rough : fine).clone().applyMatrix4(m.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), k.set(w * big, h * big, d * long))); shade.set(colour);
+    // Smooth all round, as a ball's normals point straight out of it.
+    const from = (i ? rough : fine).attributes.position; m.invert().transpose();
+    p.push(...g.attributes.position.array); for (let j = 0; j < from.count; j++) { v.fromBufferAttribute(from, j).transformDirection(m); n.push(v.x, v.y, v.z); c.push(shade.r, shade.g, shade.b); }
+    g.dispose();
+  });
+  fine.dispose(); rough.dispose();
+  const g = new BufferGeometry();
   for (const [name, a] of [['position', p], ['normal', n], ['color', c]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(a), 3));
   return g;
 }

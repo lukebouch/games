@@ -1,5 +1,5 @@
 // node scripts/splashdown-play.ts <folder>
-// Run npm run build first. With TOUR=1 it goes round every place instead, says how many frames a second each is drawn at, and rides the Comet. Plays Splashdown for about a minute in a real browser against the real server, and saves a picture of each part: the plane, the way down, the landing and the map.
+// Run npm run build first. DAY=8 plays on that day of skies/days.ts, and LOW=1 with Low lighting. With TOUR=1 it goes round every place instead, says how many frames a second each is drawn at, and rides the Comet. Plays Splashdown for about a minute in a real browser against the real server, and saves a picture of each part: the plane, the way down, the landing and the map.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
   const { Splashdown } = await import(${JSON.stringify(new URL('../games/splashdown/match.ts', import.meta.url).href)});
   const { LOOT } = await import(${JSON.stringify(new URL('../games/splashdown/places.ts', import.meta.url).href)});
   const { groundAt } = await import(${JSON.stringify(new URL('../games/paintball/world.ts', import.meta.url).href)});
+  if (${process.env.DAY ?? -1} >= 0) (await import(${JSON.stringify(new URL('../games/splashdown/rules.ts', import.meta.url).href)})).SETTINGS.sky.value = ${process.env.DAY ?? -1};
   globalThis.stop = { n: 0 };
   process.on('message', m => { globalThis.stop = m; });
   const tick = Splashdown.prototype.tick, put = new WeakSet();
@@ -43,6 +44,7 @@ const server = spawn(process.execPath, ['--import', BESIDE, 'shared/server/main.
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), t0 = performance.now();
+  if (process.env.LOW) await page.addInitScript(() => localStorage.setItem('paintball:lighting', '"Low"'));
   const say = (s: string) => console.log(`${((performance.now() - t0) / 1000).toFixed(1)}s ${s}`);
   page.on('pageerror', e => say('PAGE ERROR ' + e.stack)); page.on('console', m => { if (m.type() === 'error') say('console: ' + m.text()); });
   page.on('response', r => { if (r.status() >= 400) say(`${r.status()} ${r.url()}`); });
@@ -72,7 +74,7 @@ try {
   await page.keyboard.press('KeyV'); await page.waitForTimeout(900); await shot('6-own-eyes'); await look(0, -500); await shot('6-look-up'); await look(0, 500); await page.keyboard.press('KeyV');
   await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await shot('7-nose-down'); await page.keyboard.up('KeyW');
   await page.keyboard.down('KeyS'); await page.waitForTimeout(1500); await shot('7-nose-up'); await page.keyboard.up('KeyS');
-  await page.waitForFunction(() => /to nose up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 90_000 }); await shot('7-low');
+  await page.waitForFunction(() => /to nose up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => say('came down before nosing up')); await shot('7-low');
   await page.keyboard.down('KeyS'); await page.waitForFunction(() => !document.querySelector('.pb-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.keyboard.up('KeyS');
   await page.waitForTimeout(500); await shot('8-landed'); await page.waitForTimeout(700); await shot('8-settling'); await page.waitForTimeout(1500); await shot('8-chute'); await look(700, 200); await shot('8-round'); await look(-700, -200); await page.waitForTimeout(4000);
   if (process.env.TOUR) {

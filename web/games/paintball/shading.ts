@@ -8,6 +8,7 @@ import { AURORA } from './aurora.ts';
 import { HIGHLIGHTS } from './exposure.ts';
 import { DAY_HDR } from './patches.ts';
 import { CEILING, SEA, SEA_WHERE, sea, seaKey } from './sea.ts';
+import { style } from './style.ts';
 import { Ripples, SWELL, WATER_FINISH, WATER_LIGHT, WATER_LIGHT_FAST, WATER_PARS } from './water.ts';
 
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
@@ -199,10 +200,13 @@ export type GroundUniforms = { map: { value: DataTexture }; lightMap: { value: D
 /** Adds lamplight and daylight, baked or per box, to three's own sun and sky. With `bounce`, sunlight thrown back off what is near as well, baked with the map. */
 export function lit(m: MeshLambertMaterial, bounce = false) {
   if (bounce) m.defines = { ...m.defines, BOUNCE: BOUNCE.toFixed(3) };
-  m.userData.ultra = { kind: 'lit', bounce };
+  m.userData.ultra = { kind: 'lit', bounce }; m.userData.shapes = true;
+  // A look of its own has air of its own.
+  if (style.now) m.fog = false;
   // Three goes by the source of the hook, which is the same with a sea and without.
-  m.customProgramCacheKey = function (this: Material) { return this.onBeforeCompile.toString() + seaKey(); };
+  m.customProgramCacheKey = function (this: Material) { return this.onBeforeCompile.toString() + seaKey() + (style.now?.key ?? ''); };
   m.onBeforeCompile = s => {
+    if (style.now) { style.now.lit(m, s); if (sea.on) inSea(s); return; }
     const common = `#include <common>
 varying vec4 vLight;
 uniform vec3 sun;
@@ -270,7 +274,8 @@ if (vision > 0.5) {
   return m;
 }
 /** The light, the haze and the look of the water on anything in it or seen through it. Goes after the rest of `lit`, which leaves the names to replace. */
-function inSea(s: { uniforms: object; fragmentShader: string }) {
+export function inSea(s: { uniforms: object; fragmentShader: string }) {
+  if (style.now) { style.now.sea(s); return; }
   Object.assign(s.uniforms, sea.uniforms);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SEA)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>

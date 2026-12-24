@@ -2,7 +2,7 @@
 import { Kit, SUNNY, type KitOptions } from './kit.ts';
 import { pieceOf, type Piece } from './pieces/index.ts';
 import type { Surroundings } from './surroundings.ts';
-import type { Palette, World } from './world.ts';
+import type { Palette, Part, World } from './world.ts';
 import type { Crowds } from './rules.ts';
 
 export type Placed = {
@@ -45,7 +45,13 @@ export const standing = (k: Kit, p: Placed, q: Piece) => (q.phase === 0 ? 0 : Ma
 export function buildLevel(l: Level): World {
   const k = new Kit(kitOptions(l));
   const all = l.pieces.map(p => ({ p, q: pieceOf(p.piece) })).sort((a, b) => a.q.phase - b.q.phase);
-  for (const { p, q } of all) k.placed(p.x, standing(k, p, q), p.z, p.turn ?? 0, () => q.build(k, p.set));
+  for (const { p, q } of all) {
+    const y = standing(k, p, q), from = k.boxes.length;
+    k.placed(p.x, y, p.z, p.turn ?? 0, () => q.build(k, p.set));
+    if (q.group !== 'Nature and rock' && q.id !== 'treehouse' || k.boxes.length === from) continue;
+    const part: Part = { piece: p.piece, x: p.x, y, z: p.z, turn: ((p.turn ?? 0) % 4 + 4) % 4, set: { ...Object.fromEntries(Object.entries(q.fields).map(([n, f]) => [n, f.is])), ...p.set } };
+    for (let i = from; i < k.boxes.length; i++) k.boxes[i].part = part;
+  }
   const w = k.done();
   if (l.ringEnds?.length) w.ringEnds = l.ringEnds.map(({ x, z }) => ({ x, z }));
   if (l.sheer) w.sheer = true;

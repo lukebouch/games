@@ -52,7 +52,8 @@ const diagnostics = z.object({
   })),
   issues: z.array(z.object({
     id: z.string(), at: z.number(), level: z.enum(['warn', 'error']), event: z.string(), message: z.string(),
-    place: place.optional(), game: z.string().optional(), player: z.int().optional(), seconds: z.number().optional(), line: z.int().optional(),
+    place: place.optional(), game: z.string().optional(), player: z.int().optional(), playerName: z.string().optional(),
+    seconds: z.number().optional(), line: z.int().optional(),
     where: z.string().optional(), stack: z.string().optional(), build: z.string().optional(), stale: z.boolean().optional(),
     detail: z.record(z.string(), z.unknown()).optional(),
   })),

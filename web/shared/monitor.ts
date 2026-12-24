@@ -11,7 +11,7 @@ export type Place = { room: string; instance: string; match: number };
 export type Incident = {
   id: string; at: number; level: 'error' | 'warn'; event: string; message: string;
   where?: string; stack?: string; build?: string; stale?: boolean; detail?: Record<string, unknown>;
-  game?: string; place?: Place; player?: number; seconds?: number; line?: number;
+  game?: string; place?: Place; player?: number; playerName?: string; seconds?: number; line?: number;
 };
 /** Stacks travel only when opening a report. */
 export type IncidentSummary = Omit<Incident, 'stack'> & { hasStack?: true };

@@ -119,6 +119,8 @@ export class Monitor {
       const seen = this.state(room);
       item.place = seen.place(room);
       item.game = room.game?.info.id;
+      // A player can leave or change their name before an admin looks for the report.
+      if (item.player != null) item.playerName = room.players.find(p => p.id === item.player)?.name;
       if (room.match) {
         item.seconds ??= Math.round(room.seconds);
         if (item.event !== 'admin.mark') item.line = lengthOf(room) || undefined;

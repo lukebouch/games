@@ -15,10 +15,12 @@ const titles: Record<string, string> = {
 const title = (i: Incident) => titles[i.event] ?? i.event;
 const findRoom = (rooms: RoomSummary[], p?: Place) => rooms.find(r => r.instance === p?.instance);
 const related = (files: MatchSummary[], issue: Incident) => files.find(f => sameMatch(f.place, issue.place));
+const playerName = (i: Incident, room?: RoomSummary, file?: MatchSummary) =>
+  i.playerName ?? file?.players?.find(p => p.id === i.player)?.name ?? room?.players.find(p => p.id === i.player)?.name;
 
 function References({ item, room, file }: { item: Incident; room?: RoomSummary; file?: MatchSummary }) {
   const { place, player, game } = item;
-  const name = room?.players.find(p => p.id === player)?.name ?? file?.players?.find(p => p.id === player)?.name;
+  const name = playerName(item, room, file);
   return <span class="refs">
     {place && <RoomLink room={place} />}
     {game && <GameLink id={game} />}
@@ -48,7 +50,7 @@ export function Issues({ url, data, files }: Props) {
   const items = [...available].reverse().filter(i => {
     if (instance && i.place?.instance !== instance) return false;
     const place = i.place, room = findRoom(data.rooms, place);
-    const name = (room?.players ?? related(files, i)?.players)?.find(p => p.id === i.player)?.name;
+    const name = playerName(i, room, related(files, i));
     return (!level || level === i.level) && (!game || game === i.game) &&
       [title(i), i.event, i.message, i.where, i.game && gameName(i.game), place && roomName(place.room), name].join(' ').toLowerCase().includes(q.trim().toLowerCase());
   });

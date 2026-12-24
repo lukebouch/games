@@ -248,9 +248,10 @@ test('a stop and rematch between live samples both appear exactly once in room a
 });
 
 test('visits and reconnects between readings survive in activity and the saved roster', () => {
-  const { room, p, q, sample, view, kept } = setup();
+  const { room, p, q, sample, view, kept, monitor } = setup();
   sample();
   const visitor = room.join('Flash', 'short-visit', () => {}) as Player;
+  monitor.notice('error', 'client.error', { room: room.code, player: visitor.id, text: 'Could not load' });
   room.leave(visitor, true);
   room.tick();
   room.leave(q);
@@ -261,5 +262,7 @@ test('visits and reconnects between readings survive in activity and the saved r
   assert.deepEqual(events(visitor.id), ['Joined', 'Left']);
   assert.deepEqual(events(q.id), ['Joined', 'Disconnected', 'Reconnected']);
   assert.equal(kept[0].details.players.find(v => v.id === visitor.id)?.name, 'Flash');
+  assert.equal(kept[0].details.issues[0].playerName, 'Flash');
+  assert.equal(view().issues?.[0].playerName, 'Flash');
   assert.doesNotMatch(JSON.stringify(view()), /short-visit/);
 });

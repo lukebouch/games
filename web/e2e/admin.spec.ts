@@ -173,6 +173,11 @@ test('a phone opens the reported stack on demand and follows a departed playerâ€
   await event.tap();
   await expect(page.locator('#' + line)).toHaveAttribute('aria-expanded', 'true');
   await fits(page);
+  await page.locator('.bar nav').getByText('Issues').tap();
+  await page.getByRole('searchbox').fill(guest.name);
+  await expect(issue).toBeVisible();
+  await page.locator('.issue').filter({ hasText: 'Missing paint brush' }).getByRole('link', { name: guest.name }).tap();
+  await expect(page.locator('.j-filters select').last()).toHaveValue(String(guest.id));
 });
 
 test('a slow archive still opens while more matches finish and then catches up', async ({ page, visit }) => {

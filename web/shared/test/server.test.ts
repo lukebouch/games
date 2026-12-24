@@ -419,6 +419,7 @@ test('an interrupted game keeps its reports and Quick Play stays private across 
     assert.ok(issue.line);
     assert.equal(issue.stale, true);
     assert.equal(issue.stack, 'render.ts:123');
+    assert.equal(issue.playerName, 'Ann');
     assert.deepEqual(await (await fetch(url + reportPath, { headers })).json(), { issue: null });
     assert.deepEqual(await (await fetch(url + reportPath + '?match=' + personal.id, { headers })).json(), { issue });
     const raw = await (await fetch(url + '/journals/' + personal.id)).text();

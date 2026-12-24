@@ -24,7 +24,7 @@ function paper() {
 }
 export function finish({ gl, scene, cam }: Ctx) {
   const grain = paper(), map = { value: null as WebGLRenderTarget['texture'] | null }, one = { value: new Vector2() }, much = { value: 1 };
-  const material = (fast: boolean) => new ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { map, one, much, grain: { value: grain } }, defines: fast ? { FAST: 1 } : {},
+  const material = (defines: Record<string, number>) => new ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { map, one, much, grain: { value: grain } }, defines,
     vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `varying vec2 at; uniform sampler2D map, grain; uniform vec2 one; uniform float much;
 float lum(vec3 c) { return dot(c, vec3(.35, .5, .15)); }
@@ -38,24 +38,27 @@ void main() {
     vec3 near = .5 * (texture2D(map, at - way * .1667).rgb + texture2D(map, at + way * .1667).rgb), wide = near * .5 + .25 * (texture2D(map, at - way * .5).rgb + texture2D(map, at + way * .5).rgb); float l = lum(wide);
     c = l < lo || l > hi ? near : wide;
   }
-  gl_FragColor = vec4(c, 1.);
 #else
   vec3 c = texture2D(map, at).rgb;
-  c.r = texture2D(map, at + vec2(.55, -.35) * one * much).r;
-  float g = texture2D(grain, gl_FragCoord.xy / ${SIZE}.).r - .5;
-  gl_FragColor = vec4(c + g * .042 * much, 1.);
 #endif
+#ifdef PAPER
+  c.r += texture2D(map, at + vec2(.55, -.35) * one * much).r - texture2D(map, at).r;
+  float g = texture2D(grain, gl_FragCoord.xy / ${SIZE}.).r - .5;
+  c += g * .042 * much;
+#endif
+  gl_FragColor = vec4(c, 1.);
 }` });
-  const fine = new FullScreenQuad(material(false)), fast = new FullScreenQuad(material(true)), size = new Vector2();
+  // Medium has its edges smoothed afterwards as Low does, as more samples of them are half of what a frame costs without a good graphics card.
+  const fine = new FullScreenQuad(material({ PAPER: 1 })), middling = new FullScreenQuad(material({ FAST: 1, PAPER: 1 })), fast = new FullScreenQuad(material({ FAST: 1 })), size = new Vector2();
   let sheet: WebGLRenderTarget | null = null;
   return {
     show(f: Frame) {
       gl.getDrawingBufferSize(size);
-      const samples = f.low ? 0 : f.level === 'High' ? 4 : 2;
+      const high = !f.low && f.level === 'High', samples = high ? 4 : 0;
       if (!sheet || sheet.width !== size.x || sheet.height !== size.y || sheet.samples !== samples) { sheet?.dispose(); sheet = sheetOf(size.x, size.y, samples); map.value = sheet.texture; one.value.set(1 / size.x, 1 / size.y); }
       gl.setRenderTarget(sheet); gl.clear(true, true, false); gl.render(scene, cam); f.hands?.();
-      gl.setRenderTarget(null); (f.low ? fast : fine).render(gl);
+      gl.setRenderTarget(null); (f.low ? fast : high ? fine : middling).render(gl);
     },
-    dispose() { sheet?.dispose(); grain.dispose(); for (const q of [fine, fast]) { q.material.dispose(); q.dispose(); } },
+    dispose() { sheet?.dispose(); grain.dispose(); for (const q of [fine, middling, fast]) { q.material.dispose(); q.dispose(); } },
   };
 }

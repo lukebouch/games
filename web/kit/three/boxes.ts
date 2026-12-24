@@ -9,7 +9,7 @@ import { shapes } from './shapes-on.ts';
 export type Light = readonly [number, number, number, number] | Float32Array;
 
 /** How many steps each quarter turn is drawn in for what is big in the picture, for what is small and for what is hardly there, and how many times its own size off each of the first two still is. */
-const STEPS = [5, 3, 1] as const, OFF = [20, 90] as const;
+const STEPS = [5, 3, 1] as const, OFF = { High: [20, 90], Medium: [9, 45], Low: [0, 22] } as const;
 /** The smooth ones that are small in the picture, drawn with fewer corners. It hangs from the mesh of the rest, so that it goes where that goes. */
 class Few {
   readonly mesh: InstancedMesh; n = 0;
@@ -89,9 +89,9 @@ export class Boxes {
   add(m: Frame, w: number, h: number, d: number, c: string, kind = BOX, round = SOFT, taper = 1) {
     let n = this.n, a = this.matArr, k = this.colArr, l = this.lightArr;
     if (this.few) {
-      const { eye } = shapes, x = m[9] - eye.x, y = m[10] - eye.y, z = m[11] - eye.z, s = Math.max(w, h, d) * (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) ** 0.5;
+      const { eye } = shapes, off = OFF[shapes.level], x = m[9] - eye.x, y = m[10] - eye.y, z = m[11] - eye.z, s = Math.max(w, h, d) * (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) ** 0.5;
       let f = this.forms!.array as Float32Array;
-      const far = x * x + y * y + z * z, few = this.fine || far < (s * OFF[0]) ** 2 + 1 ? null : this.few[far < (s * OFF[1]) ** 2 ? 0 : 1];
+      const far = x * x + y * y + z * z, few = this.fine || far < (s * off[0]) ** 2 + (off[0] ? 1 : 0) ? null : this.few[far < (s * off[1]) ** 2 + 1 ? 0 : 1];
       if (few) { n = few.n; a = few.mat; k = few.col; l = few.light; f = few.form; }
       if (n >= this.max) return;
       f[n * 4] = kind; f[n * 4 + 1] = round; f[n * 4 + 2] = taper; f[n * 4 + 3] = this.rig.edge || this.edge;

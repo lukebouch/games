@@ -70,9 +70,9 @@ function seats(w: World): Sit[] {
 type Box = World['boxes'][number];
 /** Whatever of the island's own can be walked through, by the PATCH metres it is over. */
 const airy = new WeakMap<object, Map<number, Box[]>>(), PATCH = 8;
-/** Whether something is there that can be walked through but would be in their face, such as standing corn. */
+/** Whether something is there that can be walked through but would be in their face, such as standing corn. The room a `form` takes is not, being mostly air. */
 function grown(w: World, x: number, y: number, z: number, room: number): boolean {
-  const own = w.under ?? w, near = (b: Box) => b.x0 < x + room && b.x1 > x - room && b.z0 < z + room && b.z1 > z - room && b.y0 < y + 1.8 && b.y1 > y + 0.35;
+  const own = w.under ?? w, near = (b: Box) => !b.form && b.x0 < x + room && b.x1 > x - room && b.z0 < z + room && b.z1 > z - room && b.y0 < y + 1.8 && b.y1 > y + 0.35;
   let all = airy.get(own.terrain);
   if (!all) {
     airy.set(own.terrain, all = new Map());

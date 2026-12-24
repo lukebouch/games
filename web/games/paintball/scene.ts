@@ -1202,7 +1202,7 @@ void main() {
   }
   /** A frame of a game with a look of its own. */
   private drawThus(drawn: Drawn, dt: number, level: Level, low: boolean, calm: boolean, width: number, height: number, focus: number, showHands: boolean) {
-    const px = this.gl.domElement;
+    const px = this.gl.domElement; shapes.level = low ? 'Low' : level;
     const hands = showHands ? () => {
       this.handLight(dt, this.cam.position); this.nearCam.rotation.copy(this.cam.rotation);
       const eye = shapes.eye; shapes.eye = { x: 0, y: 0, z: 0 }; this.hands.end(); shapes.eye = eye;

@@ -87,7 +87,13 @@ export function shade({ gl, scene, cam, w, shades, sun: light }: Ctx) {
   /** The field's own map, which is only drawn once, with nothing left out because it happened to be behind them. */
   const whole = new OrthographicCamera(-0.01, 0.01, 0.01, -0.01, 0.1, 0.2), tiny = new WebGLRenderTarget(1, 1);
   whole.position.set(0, 5000, 0); whole.rotation.x = Math.PI / 2; whole.updateMatrixWorld();
-  function island() { alone(false); gl.setRenderTarget(tiny); gl.render(scene, whole); gl.setRenderTarget(null); back(); }
+  function island() {
+    alone(false); gl.setRenderTarget(tiny);
+    // The map is all that is wanted of it, so nothing is drawn for the picture itself, nor any programs made for that.
+    const draw = gl.renderBufferDirect; gl.renderBufferDirect = (by, ...rest) => { if (by !== whole) draw.call(gl, by, ...rest); };
+    try { gl.render(scene, whole); } finally { gl.renderBufferDirect = draw; }
+    gl.setRenderTarget(null); back();
+  }
   /** Everyone and whatever else moves, drawn again from the sun: whatever the field's light falls on that isn't see-through. */
   function gather() {
     for (const t of twins.values()) t.visible = false;

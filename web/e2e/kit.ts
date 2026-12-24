@@ -141,7 +141,7 @@ export async function endMatch(host: Guest) {
   await expect(async () => {
     // It only waits three seconds for the second click, which a browser that is busy drawing can miss.
     // Pressed without waiting for a moment when nothing on the page is moving, which such a browser may not have.
-    if (host.room!.phase === 'match') { await expect(b).toBeVisible(); await (process.env.CI ? pressTwice(b) : (async () => { await b.dispatchEvent('click'); await expect(b).toHaveText('End for everyone?', { timeout: 1000 }); await b.dispatchEvent('click'); })()); }
+    if (host.room!.phase === 'match') { await expect(b).toBeVisible(); await pressTwice(b); }
     expect(await b.isHidden() && host.room!.phase).toBe('setup');
   }).toPass({ timeout: process.env.CI ? 120_000 : 40_000, intervals: [400] });
 }

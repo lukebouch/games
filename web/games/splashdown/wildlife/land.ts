@@ -52,7 +52,7 @@ function patch(w: World, base: Land): Land {
   const rects: [x0: number, z0: number, x1: number, z1: number][] = [];
   for (let i = from; i < w.boxes.length; i++) {
     const o = w.boxes[i];
-    if (o.deco || o.hide) {
+    if ((o.deco || o.hide) && !o.form) {
       const x = Math.floor((o.x0 + o.x1 + W) / 2), z = Math.floor((o.z0 + o.z1 + D) / 2), c = z * W + x;
       if (x >= 0 && z >= 0 && x < W && z < D && o.y0 < h[c] + 1.2 && o.y1 > h[c] + 1.1) thick[c] = 1;
     }
@@ -124,7 +124,7 @@ function survey(w: World): Land {
   const W = w.w, D = w.d, n = W * D, { start, ids, b } = w.grid, { h, cap } = w.terrain;
   const y = new Float32Array(n), head = new Uint8Array(n), wide = new Uint8Array(n).fill(WIDEST), water = new Float32Array(n).fill(DRY), of = new Uint8Array(n), thick = new Uint8Array(n);
   for (const o of w.boxes) {
-    if (!o.deco && !o.hide) continue;
+    if (!o.deco && !o.hide || o.form) continue;
     const x = Math.floor((o.x0 + o.x1 + W) / 2), z = Math.floor((o.z0 + o.z1 + D) / 2), c = z * W + x;
     if (x >= 0 && z >= 0 && x < W && z < D && o.y0 < h[c] + 1.2 && o.y1 > h[c] + 1.1) thick[c] = 1;
   }

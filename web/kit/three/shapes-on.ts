@@ -4,4 +4,6 @@ export const shapes = {
   on: false,
   /** Where they are looked at from, which says how finely each is drawn. */
   eye: { x: 0, y: 0, z: 0 },
+  /** How well the machine draws, which has a say in that too. */
+  level: 'High' as 'High' | 'Medium' | 'Low',
 };

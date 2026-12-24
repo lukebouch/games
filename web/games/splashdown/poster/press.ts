@@ -89,6 +89,14 @@ vec3 asLight(vec3 c) { return mix(c / 12.92, pow((max(c, vec3(0.)) + .055) / 1.0
 int family(vec3 colour) { return int(texelFetch(inkFamilies, ivec3(clamp(seenAs(colour), 0., 1.) * ${CELLS - 1}. + .5), 0).r * 255. + .5); }
 vec3 inkA(int f) { return texelFetch(inkSheet, ivec2(f, 0), 0).rgb; }
 vec3 inkB(int f) { return texelFetch(inkSheet, ivec2(f, 1), 0).rgb; }`;
+/** Ends the vertex shader of what lies past everything else, given `p`, where it would be. */
+export const PAST_ALL = `
+#ifdef USE_REVERSED_DEPTH_BUFFER
+gl_Position = vec4(p.xy, 0., p.w);
+#else
+gl_Position = p.xyww;
+#endif
+`;
 /** For the fragment shader, after INK and NOISE. All in colours as seen; end with `asLight` where three's own steps follow. */
 export const PRINT = `
 uniform vec3 inkHaze, inkHot, inkPaper, inkPaperShade, inkMistInk, inkEye;

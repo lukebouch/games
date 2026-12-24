@@ -1,6 +1,6 @@
 // How the field is shaded with three.js: the materials for the map, water, sky and lamps, which share one set of uniforms (`seen`)
 // for the vision through scopes and binoculars, lamplight, sun and mist.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, type Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, type Camera, Color, DataTexture, DoubleSide, type Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4 } from 'three';
 import type { Reflection } from './reflection.ts';
 import type { World } from './world.ts';
 import { CLOUDS } from './weather.ts';
@@ -294,6 +294,8 @@ gl_FragColor.rgb = seaSeen(gl_FragColor.rgb, seaAt, seaIn);
 #endif`)
     .replace('#include <fog_fragment>', 'if (!seaIn) {\n#include <fog_fragment>').replace('#include <dithering_fragment>', '}\n#include <dithering_fragment>');
 }
+/** Has a camera measure depth the other way round, from 1 near by to 0 far off, as the renderer does that draws with it. Three only sees to that itself in the middle of the first frame, which is too late for whatever goes by its projection before. */
+export function reverse(cam: Camera, on: boolean) { (cam as unknown as { _reversedDepth: boolean })._reversedDepth = on; }
 /** For three's own see-through materials: they fade out with the water between. */
 export function sunk<T extends Material>(m: T) {
   const before = m.onBeforeCompile;

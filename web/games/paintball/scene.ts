@@ -21,7 +21,7 @@ import { Ripples, waterPatches } from './water.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 import { tuning } from '../../shared/client/probe.ts';
 import { patches, shape, type DayBake } from './patches.ts';
-import { contact, dayLowMat, dayStaticMat, EYES, type GroundUniforms, halos, lit, nightLowMat, nightStaticMat, SCOPE, seen, skyDome, sunk, THERMAL, type Vision, water } from './shading.ts';
+import { contact, dayLowMat, dayStaticMat, EYES, type GroundUniforms, halos, lit, nightLowMat, nightStaticMat, reverse, SCOPE, seen, skyDome, sunk, THERMAL, type Vision, water } from './shading.ts';
 import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
@@ -185,7 +185,10 @@ export class Field {
   constructor(canvas: HTMLCanvasElement, watery = false, look: Style | null = null) {
     this.look_ = style.now = look; shapes.on = !!look;
     this.watery = watery; this.paint = new Paintwork(watery);
-    this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
+    this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: !!look });
+    for (const c of [this.cam, this.nearCam]) reverse(c, this.gl.capabilities.reversedDepthBuffer);
+    // Depths are so much coarser without that far things flicker, and half as coarse from twice as far off. It is still nearer than anyone gets to a wall.
+    if (look && !this.cam.reversedDepth) this.cam.near = 0.12;
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
     const gpu = (() => { try { const g = this.gl.getContext(); return String(g.getParameter(g.RENDERER)).slice(0, 80); } catch { return ''; } })();
@@ -416,14 +419,16 @@ export class Field {
     const wheelSet = new Set(b.wheels);
     const moving = [...b.wheels, ...b.vista.moving];
     if (moving.length) {
-      const material = lit(new MeshLambertMaterial({ vertexColors: true }));
-      const rides = shows.length ? lit(new MeshLambertMaterial({ vertexColors: true, fog: false })) : material;
+      const look = this.look_, stepped = (m: MeshLambertMaterial) => { if (look) m.defines = { ...m.defines, STEPPED: 1 }; return lit(m); };
+      const material = stepped(new MeshLambertMaterial({ vertexColors: true }));
+      const rides = shows.length ? stepped(new MeshLambertMaterial({ vertexColors: true, fog: false })) : material;
       for (const part of moving) {
         const way = part.motion;
         const inArena = wheelSet.has(part);
         // By night a train beyond the fence is a ghost of itself, seen through the dark and gone at either end.
         const ghost = night && way.kind === 'freight' ? new MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }) : null;
         const g = shape(part);
+        if (look) g.setAttribute('up', new BufferAttribute(look.steps(part), 1));
         const m = new Mesh(g, ghost ?? ('lit' in way && way.lit ? rides : material));
         m.receiveShadow = true;
         const pose = animate(m, way);
@@ -835,7 +840,7 @@ void main() {
     }
     this.cam.updateMatrixWorld();
     this.projScreen.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);
-    this.frustum.setFromProjectionMatrix(this.projScreen);
+    this.frustum.setFromProjectionMatrix(this.projScreen, undefined, this.cam.reversedDepth);
     this.sea?.look(this.cam, this.time.value);
   }
   /** Whether a bounding sphere is inside the camera view and visible through night fog. */
@@ -1207,7 +1212,8 @@ void main() {
       this.handLight(dt, this.cam.position); this.nearCam.rotation.copy(this.cam.rotation);
       const eye = shapes.eye; shapes.eye = { x: 0, y: 0, z: 0 }; this.hands.end(); shapes.eye = eye;
       const ctx = this.gl.getContext();
-      ctx.depthRange(0, 0.05); this.gl.render(this.near, this.nearCam); ctx.depthRange(0, 1);
+      if (this.cam.reversedDepth) ctx.depthRange(0.95, 1); else ctx.depthRange(0, 0.05);
+      this.gl.render(this.near, this.nearCam); ctx.depthRange(0, 1);
     } : undefined;
     const f: StyleFrame = { dt, level, low, calm, hands, width: px.width || width, height: px.height || height, under: this.air.away, hidden: (x, y, z, r) => { this.testSphere.center.set(x, y, z); this.testSphere.radius = r; return !this.frustum.intersectsSphere(this.testSphere); } };
     this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end(); this.murk?.end();

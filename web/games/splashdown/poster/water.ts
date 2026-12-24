@@ -5,6 +5,7 @@ import { seen } from '../../paintball/shading.ts';
 import { LIFETIME, MAX_FISH, MAX_RINGS } from '../../paintball/water.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Make } from './layer.ts';
+import { STEP } from './level.ts';
 import { INK, NOISE, PRINT, uniforms } from './press.ts';
 import { pool, shoreOf, WATER, wet } from './water-ink.ts';
 import { Mirror } from './water-mirror.ts';
@@ -59,7 +60,9 @@ const make = (mirror: Mirror, u: object) => new ShaderMaterial({
   vertexShader: `attribute vec2 flow;
 varying vec3 at;
 flat varying vec2 vFlow;
-void main() { at = position; vFlow = flow; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+void main() { at = position; vFlow = flow; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+  // It gives way to whatever lies dead level with it, as the land does.
+  gl_Position.z -= projectionMatrix[3][2] * ${2 * STEP}; }`,
   fragmentShader: `varying vec3 at;
 flat varying vec2 vFlow;
 uniform sampler2D mirror;

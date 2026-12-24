@@ -2,7 +2,7 @@
 import type { Fog, Material, MeshLambertMaterial, Object3D, PerspectiveCamera, Scene, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
 import type { Boxes } from '../../kit/three/boxes.ts';
 import type { Level } from '../../kit/three/quality.ts';
-import type { Scene as Shot } from './bake.ts';
+import type { Baked, Scene as Shot } from './bake.ts';
 import type { Sky } from './heavens.ts';
 import type { Flow } from './sea.ts';
 import type { Ripples } from './water.ts';
@@ -50,6 +50,8 @@ export type Style = {
   key: string;
   /** Turns a material of the field that light falls on into this look's own. */
   lit(m: MeshLambertMaterial, s: WebGLProgramParametersWithUniforms): void;
+  /** Which face of a ride's moving part is drawn over which where two lie level, a number to each corner. It is the attribute `up`, for a material of `lit` with STEPPED defined. */
+  steps(part: Baked): Uint8Array;
   /** Has one of its materials know of deep water, where there is any (sea.ts). */
   sea(s: { uniforms: object; fragmentShader: string }): void;
   /** The line round whatever is added to a batch with an `edge`. */

@@ -85,9 +85,9 @@ const GROW: Record<Habitat, (p: Put, f: Roll, x: number, z: number) => void> = {
 /** What one patch of ground has: for each shape, ten numbers to a plant (its place, size, turn and inks). */
 const EACH = 7;
 type Patch = { of: Partial<Record<Shape, number[]>>; low: number; high: number; used: number; x: number; z: number };
-/** What takes a while to be ready to be seen is let in from below, so that nothing appears out of nowhere. */
+/** What takes a while to be ready to be seen grows from nothing, so that nothing appears out of nowhere. All of it, as a lily pad that only rose would lie level with the water for a while and flicker through it. */
 const COMES_UP = `
-{ float far = distance(instanceMatrix[3].xz, cameraPosition.xz); transformed.y *= 1. - smoothstep(growFar * .72, growFar, far); }
+{ float far = distance(instanceMatrix[3].xz, cameraPosition.xz); transformed *= 1. - smoothstep(growFar * .72, growFar, far); }
 vOwn = ink > 254.5 ? own.x : ink > 253.5 ? own.y : -1.;
 if (breeze > 0.) {
   float up = transformed.y * instanceMatrix[1].y, wave = dot(instanceMatrix[3].xz, vec2(.23, .11)) - drift * 1.8;

@@ -1,12 +1,13 @@
 // The last pass: the scene with clean edges, and then the paper it is printed on, which has a little grain and whose first ink lies a hair out of line.
 // Both stay where they are on the screen, as paper does, so nothing crawls.
-import { DataTexture, NearestFilter, RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector2, WebGLRenderTarget } from 'three';
+import { DataTexture, DepthTexture, FloatType, NearestFilter, RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector2, WebGLRenderTarget } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Ctx, Frame } from './layer.ts';
 
 /** Somewhere to draw to that keeps colours as they are seen on the screen, so that what is see-through mixes there as it does on the canvas, and with the same programs. */
-export function sheetOf(width: number, height: number, samples = 0) {
-  const t = new WebGLRenderTarget(width, height, { samples, colorSpace: SRGBColorSpace, generateMipmaps: false });
+export function sheetOf(width: number, height: number, samples = 0, reversed = false) {
+  // Reversed, depths have to be kept as floats: those are finest near nothing, which is then what is far, so two things a hair apart are told apart right across the island.
+  const t = new WebGLRenderTarget(width, height, { samples, colorSpace: SRGBColorSpace, generateMipmaps: false, resolveDepthBuffer: false, ...(reversed ? { depthTexture: new DepthTexture(width, height, FloatType) } : {}) });
   // Three only leaves colours as they are for a screen, and this is how it tells one.
   (t as { isXRRenderTarget?: boolean }).isXRRenderTarget = true;
   // The picture has to be kept just as the samples it is made from are.
@@ -55,7 +56,7 @@ void main() {
     show(f: Frame) {
       gl.getDrawingBufferSize(size);
       const high = !f.low && f.level === 'High', samples = high ? 4 : 0;
-      if (!sheet || sheet.width !== size.x || sheet.height !== size.y || sheet.samples !== samples) { sheet?.dispose(); sheet = sheetOf(size.x, size.y, samples); map.value = sheet.texture; one.value.set(1 / size.x, 1 / size.y); }
+      if (!sheet || sheet.width !== size.x || sheet.height !== size.y || sheet.samples !== samples) { sheet?.dispose(); sheet = sheetOf(size.x, size.y, samples, gl.capabilities.reversedDepthBuffer); map.value = sheet.texture; one.value.set(1 / size.x, 1 / size.y); }
       gl.setRenderTarget(sheet); gl.clear(true, true, false); gl.render(scene, cam); f.hands?.();
       gl.setRenderTarget(null); (f.low ? fast : high ? fine : middling).render(gl);
     },

@@ -1,10 +1,11 @@
 // Shadows with a clean edge. The field's own shadow map takes in the whole island and is far too coarse close to, so what stands still near the eye has a map
 // of its own, drawn again only once they have moved on a good way, and everyone and everything that moves has one that is drawn each frame.
-import { BackSide, type BufferGeometry, DepthTexture, type InstancedBufferAttribute, InstancedMesh, LessEqualCompare, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, RedFormat, Scene, ShaderChunk, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget } from 'three';
+import { BackSide, type BufferGeometry, DepthTexture, type InstancedBufferAttribute, GreaterEqualCompare, InstancedMesh, LessEqualCompare, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, RedFormat, Scene, ShaderChunk, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget } from 'three';
 import { SHAPED } from '../../../kit/three/shapes.ts';
-import { seen } from '../../paintball/shading.ts';
+import { reverse, seen } from '../../paintball/shading.ts';
 import { groundAt } from '../../paintball/world.ts';
 import type { Ctx, Frame } from './layer.ts';
+import { OVER } from './level.ts';
 import { INK, press } from './press.ts';
 
 /** How far to each side of the eye each map reaches, in metres, and how far it looks toward the sun for what throws them, and beyond. */
@@ -25,15 +26,27 @@ float inkTap(sampler2DShadow map, float size, vec3 p, float pixel) {
   float s = (texture(map, vec3(p.xy + o.xx, p.z)) + texture(map, vec3(p.xy + o.xy, p.z)) + texture(map, vec3(p.xy + o.yx, p.z)) + texture(map, vec3(p.xy + o.yy, p.z))) * .25, soft = clamp(pixel * size * .3, .03, .5);
   return smoothstep(.5 - soft, .5 + soft, s);
 }
+/** Whether it is no further from the sun than the map goes. */
+bool inkReached(float z) {
+#ifdef USE_REVERSED_DEPTH_BUFFER
+  return z > 0.;
+#else
+  return z < 1.;
+#endif
+}
 float getShadow(sampler2DShadow map, vec2 size, float strength, float bias, float radius, vec4 at) {
   vec3 far = at.xyz / at.w, face = inverseTransformDirection(vNormal, viewMatrix), lean = sign(dot(face, sun)) * face;
+#ifdef USE_REVERSED_DEPTH_BUFFER
+  far.z -= bias;
+#else
   far.z += bias;
+#endif
   vec3 near = (inkNearAt * vec4(vInkAt + lean * .045, 1.)).xyz, live = (inkLiveAt * vec4(vInkAt + lean * .03, 1.)).xyz;
   vec2 wide = fwidth(vInkAt.xz) + fwidth(vInkAt.y); float pixel = min(wide.x, wide.y), s = 1.;
   float in_ = inkCast.x * (1. - smoothstep(.44, .48, max(abs(near.x - .5), abs(near.y - .5)))), out_ = max(abs(live.x - .5), abs(live.y - .5));
   if (in_ < 1. && all(lessThan(abs(far - .5), vec3(.5)))) s = inkTap(map, size.x, far, pixel * inkCast.z);
-  if (in_ > 0. && near.z < 1.) s = mix(s, inkTap(inkNear, float(textureSize(inkNear, 0).x), near, pixel / ${(NEAR * 2).toFixed(1)}), in_);
-  if (inkCast.y > 0. && s > 0. && out_ < .5 && live.z < 1.) s *= max(inkTap(inkLive, float(textureSize(inkLive, 0).x), live, pixel / ${(LIVE * 2).toFixed(1)}), smoothstep(.46, .5, out_));
+  if (in_ > 0. && inkReached(near.z)) s = mix(s, inkTap(inkNear, float(textureSize(inkNear, 0).x), near, pixel / ${(NEAR * 2).toFixed(1)}), in_);
+  if (inkCast.y > 0. && s > 0. && out_ < .5 && inkReached(live.z)) s *= max(inkTap(inkLive, float(textureSize(inkLive, 0).x), live, pixel / ${(LIVE * 2).toFixed(1)}), smoothstep(.46, .5, out_));
   return inkShade = s;
 }
 #endif`;
@@ -42,12 +55,12 @@ float getShadow(sampler2DShadow map, vec2 size, float strength, float bias, floa
 class Sheet {
   readonly cam = new OrthographicCamera(); readonly at = new Matrix4(); private map: WebGLRenderTarget | null = null;
   private readonly half: number; private readonly to: { value: DepthTexture | null }; private readonly middle = new Vector3();
-  constructor(half: number, to: { value: DepthTexture | null }) { this.half = half; this.to = to; Object.assign(this.cam, { left: -half, right: half, top: half, bottom: -half, near: 1, far: TOWARD + BEYOND }); this.cam.updateProjectionMatrix(); this.cam.matrixAutoUpdate = false; }
+  constructor(half: number, to: { value: DepthTexture | null }, reversed: boolean) { this.half = half; this.to = to; reverse(this.cam, reversed); Object.assign(this.cam, { left: -half, right: half, top: half, bottom: -half, near: 1, far: TOWARD + BEYOND }); this.cam.updateProjectionMatrix(); this.cam.matrixAutoUpdate = false; }
   /** `size` pixels each way. Whether it had to be made for that. */
   fit(size: number) {
     if (this.map?.width === size) return false;
     this.dispose();
-    const d = new DepthTexture(size, size, UnsignedIntType); d.compareFunction = LessEqualCompare; d.minFilter = d.magFilter = LinearFilter;
+    const d = new DepthTexture(size, size, UnsignedIntType); d.compareFunction = this.cam.reversedDepth ? GreaterEqualCompare : LessEqualCompare; d.minFilter = d.magFilter = LinearFilter;
     this.map = new WebGLRenderTarget(size, size, { depthTexture: d, format: RedFormat, generateMipmaps: false });
     return true;
   }
@@ -57,7 +70,9 @@ class Sheet {
     cam.position.set(0, 0, 0); cam.updateMatrix(); cam.up.set(0, 1, 0); cam.lookAt(-sun.x, -sun.y, -sun.z);
     middle.copy(p).applyQuaternion(cam.quaternion.clone().invert()); middle.x = Math.round(middle.x / px) * px; middle.y = Math.round(middle.y / px) * px;
     cam.position.copy(middle.applyQuaternion(cam.quaternion)).addScaledVector(sun, TOWARD); cam.updateMatrix(); cam.updateMatrixWorld(true);
-    this.at.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    // From 0 to 1 already where depths are reversed.
+    const deep = cam.reversedDepth ? 1 : 0.5;
+    this.at.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, deep, 1 - deep, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
   }
   draw(gl: Ctx['gl'], scene: Scene) { gl.setRenderTarget(this.map); gl.clear(true, true, false); gl.render(scene, this.cam); gl.setRenderTarget(null); }
   dispose() { this.map?.dispose(); this.map?.depthTexture?.dispose(); if (this.to.value === this.map?.depthTexture) this.to.value = null; this.map = null; }
@@ -70,7 +85,7 @@ const shaped = () => new ShaderMaterial({ ...bias, vertexShader: `${SHAPED}\nvoi
 type Any = Mesh<BufferGeometry, Material>;
 
 export function shade({ gl, scene, cam, w, shades, sun: light }: Ctx) {
-  const plain = new MeshBasicMaterial(bias), inner = new MeshBasicMaterial({ ...bias, side: BackSide }), round = shaped(), near = new Sheet(NEAR, press.inkNear), live = new Sheet(LIVE, press.inkLive), movers = new Scene(), twins = new Map<Object3D, Any>(), sun = new Vector3(...w.sun).normalize();
+  const plain = new MeshBasicMaterial(bias), inner = new MeshBasicMaterial({ ...bias, side: BackSide }), round = shaped(), reversed = gl.capabilities.reversedDepthBuffer, near = new Sheet(NEAR, press.inkNear, reversed), live = new Sheet(LIVE, press.inkLive, reversed), movers = new Scene(), twins = new Map<Object3D, Any>(), sun = new Vector3(...w.sun).normalize();
   movers.matrixWorldAutoUpdate = false;
   const drawn = new Vector3(Infinity, 0, 0), at = new Vector3(), kept: [Object3D, boolean, Material | null][] = [];
   let stale = true, blobs = false;
@@ -112,12 +127,12 @@ export function shade({ gl, scene, cam, w, shades, sun: light }: Ctx) {
     for (const o of scene.children) { const m = o as Any; add(o, m); if ((m as unknown as InstancedMesh).isInstancedMesh && m.visible) for (const c of m.children) if ((c as Any).material?.userData.ultra) add(c, c as Any); }
   }
   // The dark spots under things, in one flat ink, and only where they throw no shadow of their own.
-  const blob = new ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { ...press },
+  const blob = new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...press },
     vertexShader: `varying vec2 foot; varying float much; uniform highp sampler2DShadow inkNear; uniform mat4 inkNearAt, inkLiveAt; uniform vec4 inkCast, inkAir;
 void main() {
   foot = position.xz * 2.; vec4 p = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec3 n = (inkNearAt * vec4(p.xyz + vec3(0., .1, 0.), 1.)).xyz, l = (inkLiveAt * p).xyz;
   much = inkCast.y > 0. && inkAir.y > .4 && max(abs(l.x - .5), abs(l.y - .5)) < .47 && textureLod(inkNear, n, 0.) > .5 ? 0. : 1.;
-  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); gl_Position.z += projectionMatrix[3][2] * ${OVER};
 }`,
     fragmentShader: `varying vec2 foot; varying float much; ${INK}
 void main() { float r = length(foot), a = fwidth(r); gl_FragColor = vec4(asLight(inkB(18)), .3 * much * (1. - smoothstep(-a, a, r - .82))); if (gl_FragColor.a < .01) discard;

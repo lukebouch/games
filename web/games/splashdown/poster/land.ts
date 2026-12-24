@@ -6,6 +6,7 @@ import { seaLevel } from '../../paintball/bake.ts';
 import type { World } from '../../paintball/world.ts';
 import { FAMILIES, familyNumber, type Family } from './families.ts';
 import type { Make } from './layer.ts';
+import { STEP } from './level.ts';
 import { print } from './print.ts';
 
 const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -124,6 +125,7 @@ function facets(w: World, h: Float64Array, S: number, far: boolean) {
   return out;
 }
 
+const SEAM = 0.004;
 /** One square of it. `cx` and `cz` say which. */
 function square(w: World, h: Float64Array, ground: Ground, cut: Uint8Array, S: number, far: boolean, cx: number, cz: number) {
   const { w: W, d: D } = w.terrain, BW = W / S, BD = D / S, s = new Sheet(), hw = W / 2, hd = D / 2, i0 = cx * CELL, k0 = cz * CELL, i1 = Math.min(W, i0 + CELL), k1 = Math.min(D, k0 + CELL), n = i1 - i0;
@@ -136,7 +138,8 @@ function square(w: World, h: Float64Array, ground: Ground, cut: Uint8Array, S: n
     while (x1 < i1 && free(x1, k, y)) x1++;
     grow: for (; z1 < k1; z1++) for (let x = i; x < x1; x++) if (!free(x, z1, y)) break grow;
     for (let z = k; z < z1; z++) done.fill(1, at(i, z), at(i, z) + x1 - i);
-    s.top(i - hw, k - hd, x1 - hw, z1 - hd, y, tops[k * W + i]);
+    // A hair wider than it is, as where the corner of one meets the side of another there would be pinholes between them.
+    s.top(i - hw - SEAM, k - hd - SEAM, x1 - hw + SEAM, z1 - hd + SEAM, y, tops[k * W + i]);
   }
   // Walls, in runs that are alike.
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -223,17 +226,18 @@ if (vN.y > .9) {
   }
   if (inkAir.z > 0.) { float s = step(.42, vN.y + (vn(vInkAt.xz * 1.7 + vInkAt.y) - .5) * .3 * near) * step(.5, inkAir.z); A = mix(A, inkPaper, s); B = mix(B, inkPaperShade, s); }
 }`;
+/** Floors and paving often lie dead level with the ground they are laid on, and would flicker through it, so the ground gives way. */
+const GIVES = `
+gl_Position.z -= projectionMatrix[3][2] * ${STEP};`;
 /** The far ones lie a little over or under the near ones, which are what the shadows are drawn from, so they look for those a little nearer the sun. */
 const LIFTED = `
 #ifdef USE_SHADOWMAP
 worldPosition.xyz += sunward * 3.;
-#endif`;
+#endif${GIVES}`;
 
 export const land: Make = c => {
   const { scene, w, cam } = c, { w: W, d: D } = w.terrain, map = { value: null as DataTexture | null }, mapSize = { value: new Vector2(W, D) }, made: Mesh[] = [], fragment = 'uniform sampler2D map; uniform vec2 mapSize;';
-  const mats = [print('land', { more: { key: 'ground', uniforms: { map, mapSize }, fragment, inks: GROUND } }), print('land', { more: { key: 'ground far', uniforms: { map, mapSize, sunward: seen.sun }, vertex: 'uniform vec3 sunward;', fragment, inks: GROUND, sent: LIFTED } })];
-  // Floors and paving often lie dead level with the ground they are laid on, and would flicker through it, so the ground gives way.
-  for (const m of mats) { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 4; }
+  const mats = [print('land', { more: { key: 'ground', uniforms: { map, mapSize }, fragment, inks: GROUND, sent: GIVES } }), print('land', { more: { key: 'ground far', uniforms: { map, mapSize, sunward: seen.sun }, vertex: 'uniform vec3 sunward;', fragment, inks: GROUND, sent: LIFTED } })];
   const squares: { near: Mesh | null; far: Mesh | null; box: Box3; close: boolean }[] = [];
   return {
     *build() {

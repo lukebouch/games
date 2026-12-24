@@ -1,9 +1,10 @@
 // The poster look: the island as a screen-printed national park poster, drawn as they play. A few flat inks to each day, two tones to a thing, and far things in fewer and paler ones.
 // This is how the engine gets at it (paintball/style.ts). The world itself is in stage.ts and the layers it lists.
 import { BackSide, type MeshLambertMaterial, ShaderChunk, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
-import { SHAPED } from '../../../kit/three/shapes.ts';
+import { LAYERED, SHAPED } from '../../../kit/three/shapes.ts';
 import { seen } from '../../paintball/shading.ts';
 import type { Style } from '../../paintball/style.ts';
+import { STEP, stepsOf } from './level.ts';
 import { INK, NOISE, press, PRINT, uniforms } from './press.ts';
 import { SHADE } from './shade.ts';
 import { ring } from './ring.ts';
@@ -16,6 +17,9 @@ function lit(m: MeshLambertMaterial, s: WebGLProgramParametersWithUniforms) {
   Object.assign(s.uniforms, uniforms(), { vision: seen.vision, grain: seen.grain, fieldEye: seen.eye, sun: seen.sun });
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 light;
+#ifdef STEPPED
+attribute float up;
+#endif
 uniform vec3 diffuse, inkEye;
 flat varying vec3 vA, vB;
 varying vec4 vLight;
@@ -50,6 +54,11 @@ vInkFar = distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xz, cameraPos
 #else
 vInkAt = (modelMatrix * vec4(transformed, 1.)).xyz;
 vInkFar = distance(vInkAt.xz, cameraPosition.xz);
+#endif
+#ifdef SHAPED${LAYERED}
+#endif
+#ifdef STEPPED
+gl_Position.z += projectionMatrix[3][2] * up * ${STEP};
 #endif`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 flat varying vec3 vA, vB;
@@ -120,4 +129,4 @@ void main() { gl_FragColor = vec4(asLight(inkPaper), 1.);
 }`,
   });
 }
-export const POSTER: Style = { key: 'poster', lit, sea: inWater, line, ring, world: stage };
+export const POSTER: Style = { key: 'poster', lit, steps: stepsOf, sea: inWater, line, ring, world: stage };

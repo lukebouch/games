@@ -1,5 +1,5 @@
 // Everything built, and whatever else stands on the ground out of boxes: each square of the map in one draw call, with the biggest boxes first, so that the small ones are left out as it gets further off.
-import { Box3, BoxGeometry, type BufferGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Sphere, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Sphere, Vector3 } from 'three';
 import { shape } from '../../paintball/patches.ts';
 import { animate, sweepRadius } from '../../paintball/scenery.ts';
 import { lit, seen } from '../../paintball/shading.ts';
@@ -10,6 +10,7 @@ import type { Box, World } from '../../paintball/world.ts';
 import { familyNumber } from './families.ts';
 import { isGrowth } from './growth-parts.ts';
 import type { Frame, Make } from './layer.ts';
+import { STEP, steps, stepsOf } from './level.ts';
 import { print } from './print.ts';
 import { sculpted } from './sculpt.ts';
 
@@ -45,7 +46,7 @@ function stone() {
 }
 const SHAPES: Record<'box' | 'rock' | 'post', () => BufferGeometry> = { box: () => { const g = new BoxGeometry(1, 1, 1); g.deleteAttribute('uv'); return g; }, rock: stone, post: () => { const g = new CylinderGeometry(0.55, 0.55, 1, 7); g.deleteAttribute('uv'); return g; } };
 
-/** `also` is the ink that lies on top of it plus one, or 0, then 1 for a lamp, 2 for what is laid on something else and 3 for the rock of a cave, and how far the wind moves its bottom and its top. */
+/** `also` is the ink that lies on top of it plus one, or 0, then 1 for a lamp, 2 for what is laid on something else and 3 for the rock of a cave, with 4 more for each step it is drawn up (level.ts), and how far the wind moves its bottom and its top. */
 const VERTEX = `
 attribute vec4 also;
 flat varying vec2 vAlso;
@@ -56,9 +57,9 @@ if (also.z + also.w > 0. && breeze > 0. && drift > 0.) {
   vec3 by = vec3(.115, 0., .047) * gust * mix(also.z, also.w, position.y + .5) * min(1., drift) * breeze;
   transformed += vec3(dot(instanceMatrix[0].xyz, by) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, by) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, by) / dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));
 }`, SENT = `
-vAlso = vec2(also.x * 255., also.y * 255.);
+float steps = floor(also.y * 255. / 4. + .1); vAlso = vec2(also.x * 255., also.y * 255. - steps * 4.);
 // Trims stand a centimetre proud of what they are on, which is too little to tell apart from across the island. So they are drawn a thousandth nearer than they are.
-if (vAlso.y > 1.5 && vAlso.y < 2.5) gl_Position.z += projectionMatrix[3][2] * .0007;`, INKS = `
+gl_Position.z += projectionMatrix[3][2] * (steps * ${STEP} + (vAlso.y > 1.5 && vAlso.y < 2.5 ? .0007 : 0.));`, INKS = `
 if (vAlso.y > .5 && vAlso.y < 1.5) { glows = 1.; A = mix(A, vec3(1., .85, .5), .55 * inkAir.w); B = A; lit = 0.; }
 else if (vAlso.y > 2.5) {
   // Rock that no sun gets to: hewn into facets, with a layer of another stone here and there, all of it in shade but no two pieces next to each other alike.
@@ -98,7 +99,7 @@ function hewn(b: Box, { w, d, h, lie }: World['terrain']) {
   if (b.deco) return Math.abs(Math.min(x, z) - 0.08) < 1e-4 && Math.abs(long - Math.round(long)) < 1e-4 && lie[c] - h[c] > 1;
   return !b.part && lie[c] - h[c] > 2.2 && b.y0 > h[c] + 1.7 && b.y0 < lie[c];
 }
-function* lots(boxes: readonly Box[], ground: World['terrain'], mat: MeshLambertMaterial): Generator<number, Lot[]> {
+function* lots(boxes: readonly Box[], ground: World['terrain'], mat: MeshLambertMaterial, up: ReadonlyMap<Box, number>): Generator<number, Lot[]> {
   const cells = new Map<string, [Kind, Box[][]]>(), out: Lot[] = [];
   for (const b of boxes) {
     if (!ours(b) || !b.form && buried(b, ground)) continue;
@@ -120,7 +121,7 @@ function* lots(boxes: readonly Box[], ground: World['terrain'], mat: MeshLambert
       else { const o = i * 16; a.fill(0, o, o + 16); a[o] = w; a[o + 5] = h; a[o + 10] = d; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); z0 = Math.min(z0, b.z0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); z1 = Math.max(z1, b.z1); }
       ink[i] = inkOf(b.c);
       const sway = b.breeze ?? 0, [low, high] = typeof sway === 'number' ? [sway, sway] : sway;
-      also[i * 4] = b.top ? inkOf(b.top) + 1 : 0; also[i * 4 + 1] = b.glow ? 1 : hewn(b, ground) ? 3 : b.deco && !b.ry && !b.rx && !b.rz ? 2 : 0; also[i * 4 + 2] = low * 255; also[i * 4 + 3] = high * 255;
+      also[i * 4] = b.top ? inkOf(b.top) + 1 : 0; also[i * 4 + 1] = (b.glow ? 1 : hewn(b, ground) ? 3 : b.deco && !b.ry && !b.rx && !b.rz ? 2 : 0) + 4 * (up.get(b) ?? 0); also[i * 4 + 2] = low * 255; also[i * 4 + 3] = high * 255;
     });
     if (!form) g.setAttribute('ink', new InstancedBufferAttribute(ink, 1)); g.setAttribute('also', new InstancedBufferAttribute(also, 4, true));
     mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
@@ -136,7 +137,13 @@ export const built: Make = c => {
   const { scene, w, cam, sun } = c, more = { key: 'built', uniforms: { drift: seen.drift, breeze: seen.breeze }, vertex: VERTEX, bend: BEND, sent: SENT, fragment: 'flat varying vec2 vAlso;', inks: INKS };
   const mat = print('each', { more }), all: Lot[] = [];
   /** What is here for this match alone, and what of it moves. */
-  let guests: Lot[] = [], from: World | null = null, moving: { mesh: Mesh; pose(t: number): void; r: number }[] = [], ride: MeshLambertMaterial | undefined;
+  let up: ReadonlyMap<Box, number> = new Map(), drawn: readonly Box[] = [], guests: Lot[] = [], from: World | null = null, moving: { mesh: Mesh; pose(t: number): void; r: number }[] = [], ride: MeshLambertMaterial | undefined;
+  /** What was here already and may touch what has come. */
+  const near = (come: readonly Box[]) => {
+    const cells = new Set<string>(), CELLS = 16;
+    for (const b of come) for (let i = Math.floor((b.x0 - 1) / CELLS); i <= (b.x1 + 1) / CELLS; i++) for (let k = Math.floor((b.z0 - 1) / CELLS); k <= (b.z1 + 1) / CELLS; k++) cells.add(`${i} ${k}`);
+    return drawn.filter(b => { for (let i = Math.floor(b.x0 / CELLS); i <= b.x1 / CELLS; i++) for (let k = Math.floor(b.z0 / CELLS); k <= b.z1 / CELLS; k++) if (cells.has(`${i} ${k}`)) return true; return false; });
+  };
   const add = (l: Lot[]) => { for (const { mesh } of l) scene.add(mesh); }, drop = (l: Lot[]) => { for (const { mesh } of l) { scene.remove(mesh); mesh.geometry.dispose(); mesh.dispose(); } };
   const still = () => { for (const { mesh } of moving) { scene.remove(mesh); mesh.geometry.dispose(); } moving = []; };
   function show(l: Lot, f: Frame, seen: readonly number[]) {
@@ -146,16 +153,21 @@ export const built: Make = c => {
     l.mesh.count = n; l.mesh.visible = n > 0 && !f.hidden(l.x, l.y, l.z, l.r);
   }
   return {
-    *build() { const it = lots([...w.boxes, ...poles(w.flags)], w.terrain, mat); let r = it.next(); while (!r.done) { yield r.value; r = it.next(); } all.push(...r.value); add(r.value); },
+    *build() { const of = w.boxes.filter(ours), laid = steps(of); let s = laid.next(); while (!s.done) { yield s.value * 0.1; s = laid.next(); } up = s.value; drawn = of;
+      const it = lots([...w.boxes, ...poles(w.flags)], w.terrain, mat, up); let r = it.next(); while (!r.done) { yield 0.1 + r.value * 0.9; r = it.next(); } all.push(...r.value); add(r.value); },
     guests(now, shots: readonly Shot[]) {
       if (now !== from) {
         from = now; drop(guests);
-        const it = lots(now.under ? [...now.boxes.slice(now.under.boxes.length), ...poles(now.flags.slice(now.under.flags.length))] : [], now.terrain, mat); let r = it.next(); while (!r.done) r = it.next();
+        const come = now.under ? now.boxes.slice(now.under.boxes.length) : [];
+        const about = near(come), known = new Map(about.map(b => [b, up.get(b) ?? 0])), order = steps([...about, ...come.filter(ours)], known); let s = order.next(); while (!s.done) s = order.next();
+        const laid = s.value, it = lots(now.under ? [...come, ...poles(now.flags.slice(now.under.flags.length))] : [], now.terrain, mat, laid); let r = it.next(); while (!r.done) r = it.next();
         add(guests = r.value); c.reshade();
       }
       still();
       for (const part of shots.flatMap(s => s.wheels)) {
-        const mesh = new Mesh(shape(part), ride ??= lit(new MeshLambertMaterial({ vertexColors: true }))), pose = animate(mesh, part.motion);
+        if (!ride) { ride = lit(new MeshLambertMaterial({ vertexColors: true })); ride.defines = { ...ride.defines, STEPPED: 1 }; }
+        const g = shape(part); g.setAttribute('up', new BufferAttribute(stepsOf(part), 1));
+        const mesh = new Mesh(g, ride), pose = animate(mesh, part.motion);
         mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh); pose(0); mesh.updateMatrix(); moving.push({ mesh, r: sweepRadius(mesh, part.motion), pose });
       }
     },

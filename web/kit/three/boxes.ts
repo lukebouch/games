@@ -2,7 +2,7 @@
 import { BoxGeometry, type BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Material } from 'three';
 import { rgb } from './color.ts';
 import { Rig, type Frame } from './rig.ts';
-import { BOX, shapeGeometry, SOFT } from './shapes.ts';
+import { BOX, LAYERS, shapeGeometry, SOFT } from './shapes.ts';
 import { shapes } from './shapes-on.ts';
 
 /** Four numbers for every box, which a material may read as the attribute `light`. Three's own materials ignore it. */
@@ -94,7 +94,7 @@ export class Boxes {
       const far = x * x + y * y + z * z, few = this.fine || far < (s * off[0]) ** 2 + (off[0] ? 1 : 0) ? null : this.few[far < (s * off[1]) ** 2 + 1 ? 0 : 1];
       if (few) { n = few.n; a = few.mat; k = few.col; l = few.light; f = few.form; }
       if (n >= this.max) return;
-      f[n * 4] = kind; f[n * 4 + 1] = round; f[n * 4 + 2] = taper; f[n * 4 + 3] = this.rig.edge || this.edge;
+      f[n * 4] = kind + this.rig.nth++ % LAYERS / LAYERS * 0.499; f[n * 4 + 1] = round; f[n * 4 + 2] = taper; f[n * 4 + 3] = this.rig.edge || this.edge;
       if (few) few.n++; else this.n++;
     } else { if (n >= this.max) return; this.n = n + 1; }
     const o = n * 16;

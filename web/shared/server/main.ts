@@ -10,12 +10,14 @@ import { RoomManager } from './rooms.ts';
 import { fullest } from './quick.ts';
 import { LIMITS, Window, visitor } from './limits.ts';
 import { read } from './messages.ts';
-import { buildOf, web } from './web.ts';
+import { DIST, web } from './web.ts';
+import { Site } from './site.ts';
 import { errorOf, logger, who } from './log.ts';
 import { Journals } from './journals.ts';
 import { signedInAs } from './admin.ts';
 import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { keepRooms, takeRooms } from './restart.ts';
 import { Relays } from './relay.ts';
 import { Traffic } from './traffic.ts';
@@ -26,21 +28,29 @@ for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.o
 
 const port = Number(process.env.PORT ?? 3000);
 const traffic = process.env.ADMIN_PASSWORD ? new Traffic() : undefined;
-const build = buildOf();
 let monitor: Monitor | undefined;
 const log = logger({ dir: process.env.LOG_DIR || undefined, pretty: !!process.stdout.isTTY, notice: (...args) => monitor?.notice(...args) });
+/** DIST_DIR is only for tests. */
+const site = new Site(process.env.DIST_DIR ? pathToFileURL(process.env.DIST_DIR + '/') : DIST, process.env.RELEASES_DIR, e => log('error', 'release.failed', errorOf(e)));
 /** Matches' journals go beside the logs, or with none only stay in memory for a while. */
 const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
 const keep: Keep = (game, text, room, reason) => journals.keep(game, text, monitor?.archive(room, reason));
 /** Where the rooms open when the server stops are kept for the next one, which opens them again. */
 const kept = process.env.LOG_DIR ? join(process.env.LOG_DIR, 'rooms.json') : undefined;
 const playable = () => games.filter(g => !OFF.includes(g.info.id));
-const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
+const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, () => site.build);
+// A new page goes live here, with every connection and match left as it is.
+setInterval(async () => {
+  const from = site.build;
+  if (!await site.look()) return;
+  log('info', 'release.live', { build: site.build, from });
+  void deploys.look();
+}, 1000);
 const rooms = new RoomManager({
   playable, log, keep, draining: () => deploys.draining,
   monitoring: traffic && { follow: room => monitor?.follow(room), close: room => traffic.close(room) },
 });
-monitor = traffic && new Monitor(rooms, traffic, build);
+monitor = traffic && new Monitor(rooms, traffic, () => ({ build: site.build, serverBuild: site.server }));
 if (monitor) setInterval(() => monitor.sample(), 1000);
 if (kept) rooms.restore(takeRooms(kept));
 // Without a key, voice calls only work between browsers that can reach each other.
@@ -53,7 +63,7 @@ if (TURN_KEY_ID && TURN_KEY_API_TOKEN) {
   Room.relay = () => relays.current;
   void relays.renew();
 }
-const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId, draining: deploys.draining || undefined }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
+const http = await web(site, () => ({ rooms: rooms.size, players: sockets.size, build: site.build, server: site.server, protocol: PROTOCOL, forceId: deploys.forceId, draining: deploys.draining || undefined }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
   // The admin page is there only with a password to sign in with.
   monitor && process.env.ADMIN_PASSWORD ? {
     apply: id => deploys.apply(id), password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
@@ -173,9 +183,9 @@ wss.on('connection', (ws, req) => {
     const cancel = rooms.wait(code, r => { unwait = undefined; const no = watch(r); if (no) fail(no); });
     if (typeof cancel === 'string') return fail(cancel);
     unwait = cancel;
-    deliver(JSON.stringify({ t: 'waiting', code, protocol: PROTOCOL, build } satisfies ServerMsg));
+    deliver(JSON.stringify({ t: 'waiting', code, protocol: PROTOCOL, build: site.build } satisfies ServerMsg));
   };
-  const idle = () => deliver(JSON.stringify({ t: 'tv', tv, protocol: PROTOCOL, build } satisfies ServerMsg));
+  const idle = () => deliver(JSON.stringify({ t: 'tv', tv, protocol: PROTOCOL, build: site.build } satisfies ServerMsg));
   /** Why they can't watch it, if they can't. */
   const watch = (found: Room): string | null => {
     // When the room closes, they wait on the same socket for the next one with its code. A TV goes back to showing its code.
@@ -184,7 +194,7 @@ wss.on('connection', (ws, req) => {
     if (no) return no;
     room = found; spectator = s;
     traffic?.join(ws, room);
-    deliver(JSON.stringify({ t: 'watching', code: found.code, protocol: PROTOCOL, build } satisfies ServerMsg));
+    deliver(JSON.stringify({ t: 'watching', code: found.code, protocol: PROTOCOL, build: site.build } satisfies ServerMsg));
     return null;
   };
   /** Moves a TV to another room, leaving the one it showed only once it is in. */
@@ -209,7 +219,7 @@ wss.on('connection', (ws, req) => {
       reported.clear();
       quick(next);
     });
-    deliver(JSON.stringify({ t: 'joined', id: p.id, code: QUICK, token, created: false, protocol: PROTOCOL, build } satisfies ServerMsg));
+    deliver(JSON.stringify({ t: 'joined', id: p.id, code: QUICK, token, created: false, protocol: PROTOCOL, build: site.build } satisfies ServerMsg));
   }
   const receive = (data: string) => {
     if (--budget < 0) { ws.close(4002, 'too many messages'); return; }
@@ -218,7 +228,7 @@ wss.on('connection', (ws, req) => {
     if (!m) return;
     if (ws.readyState !== ws.OPEN) return;
     if ((m.t === 'join' || m.t === 'quick' || m.t === 'watch' || m.t === 'tv') && !compatible(m.protocol)) {
-      send(JSON.stringify({ t: 'error', text: 'Bonus Room needs an update. Reload the page to reconnect.', protocol: PROTOCOL, build } satisfies ServerMsg));
+      send(JSON.stringify({ t: 'error', text: 'Bonus Room needs an update. Reload the page to reconnect.', protocol: PROTOCOL, build: site.build } satisfies ServerMsg));
       ws.close(4004, 'incompatible protocol');
       return;
     }
@@ -228,7 +238,7 @@ wss.on('connection', (ws, req) => {
       if (--reports < 0) return;
       const { what, where, text, stack, build: page, detail } = m;
       return log(what === 'voice' ? (detail?.outcome === 'connected' ? 'info' : 'warn') : 'error', what === 'voice' ? 'voice' : 'client.error',
-        { where, text, ...(me && { player: me.id }), ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
+        { where, text, ...(me && { player: me.id }), ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== site.build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
     }
     // Also how a browser knows it is still connected, so whoever is waiting for a room is answered too.
     if (m.t === 'sync' && (spectator || tv || unwait || (me && sockets.get(me) === ws))) send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
@@ -281,7 +291,7 @@ wss.on('connection', (ws, req) => {
       me = r; sockets.set(me, ws); me.admin = admin; me.ua = ua;
       traffic?.join(ws, room, me);
       old?.close(4001, 'opened in another tab');
-      send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, protocol: PROTOCOL, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
+      send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, protocol: PROTOCOL, build: site.build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
       if (created) rooms.ready(room);
     } else if (me && room && sockets.get(me) === ws) {
       if (room.playlist && m.t === 'flag') {
@@ -373,7 +383,7 @@ process.on('SIGTERM', () => {
 });
 
 http.listen(port, () => {
-  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null, admin: !!process.env.ADMIN_PASSWORD, relay: !!(TURN_KEY_ID && TURN_KEY_API_TOKEN), ...(rooms.size && { restored: rooms.size }) });
+  log('info', 'server.start', { port, build: site.build, server: site.server, logs: process.env.LOG_DIR ?? null, admin: !!process.env.ADMIN_PASSWORD, relay: !!(TURN_KEY_ID && TURN_KEY_API_TOKEN), ...(rooms.size && { restored: rooms.size }) });
   if (!process.stdout.isTTY) return;
   console.log(`Games: http://localhost:${port}`);
   for (const a of Object.values(networkInterfaces()).flat()) if (a?.family === 'IPv4' && !a.internal) console.log(`  on network: http://${a.address}:${port}`);

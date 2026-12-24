@@ -92,7 +92,8 @@ function warnings(p: Reading, before: Reading | undefined, warn: (event: string,
 export class Monitor {
   private rooms: Rooms;
   private traffic: Traffic;
-  private build: string;
+  /** Which page is served now, and which server this is. */
+  private version: () => { build: string; serverBuild?: string };
   private now: () => number;
   private seen = new WeakMap<Room, Seen>();
   private history: ServerPoint[] = [];
@@ -102,8 +103,8 @@ export class Monitor {
   private ticks = 0;
   private peak = 0;
   private incidents: Incident[] = [];
-  constructor(rooms: Rooms, traffic: Traffic, build: string, now: () => number = Date.now) {
-    this.rooms = rooms; this.traffic = traffic; this.build = build; this.now = now; this.last = now();
+  constructor(rooms: Rooms, traffic: Traffic, version: () => { build: string; serverBuild?: string }, now: () => number = Date.now) {
+    this.rooms = rooms; this.traffic = traffic; this.version = version; this.now = now; this.last = now();
   }
 
   private state(room: Room) {
@@ -265,7 +266,7 @@ export class Monitor {
       };
     }
     return {
-      profile, place: s.place(r), build: this.build, result: reason ?? r.match?.result ?? 'Match over', seconds: Math.round(r.seconds),
+      profile, place: s.place(r), ...this.version(), result: reason ?? r.match?.result ?? 'Match over', seconds: Math.round(r.seconds),
       players: [...s.names].map(([id, name]) => ({ id, name })),
       samples: s.samples.filter(p => p.match === r.matches),
       issues: s.issues.filter(i => i.place?.match === r.matches),
@@ -331,7 +332,7 @@ export class Monitor {
     const since = changed && !first ? this.incidents.findLastIndex(i => i.id === lastIssue) + 1 : 0;
     const history = first && r && this.state(r);
     return {
-      server, boot: this.boot, build: this.build, uptime: Math.floor(process.uptime()), saved, rooms: this.summaries(),
+      server, boot: this.boot, ...this.version(), uptime: Math.floor(process.uptime()), saved, rooms: this.summaries(),
       detail: r && this.detail(r, server.at),
       issues: changed ? this.incidents.slice(since).map(brief) : undefined,
       previous: first ? {

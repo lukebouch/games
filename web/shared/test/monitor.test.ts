@@ -10,7 +10,7 @@ import type { Diagnostics } from '../monitor.ts';
 function setup() {
   let time = 100_000;
   const now = () => time, rooms = new Map<string, Room>(), traffic = new Traffic(now);
-  const monitor = new Monitor(rooms, traffic, 'test-build', now);
+  const monitor = new Monitor(rooms, traffic, () => ({ build: 'test-build' }), now);
   const kept: { log: string; details: Diagnostics }[] = [];
   const room = new Room('ABC', [boomParty], now, monitor.notice, (_, log, r, reason) => {
     kept.push({ log, details: monitor.archive(r, reason) });

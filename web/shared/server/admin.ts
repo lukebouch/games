@@ -4,7 +4,6 @@
 // It goes with every request to the site, so that a game's connection knows an admin is playing (signedInAs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { readFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -69,14 +68,13 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const size = (n: number) => n < 1024 ? `${n} B` : n < 1 << 20 ? `${(n / 1024).toFixed(0)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
 const back = '<a href="/admin">All rooms</a>';
 
-function template(dist: URL) {
-  try { return readFileSync(new URL('admin.html', dist), 'utf8').replaceAll('="./assets/', '="/assets/'); }
-  catch { return '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><body><div id="panel"></div></body></html>'; }
+function template(html: string | null) {
+  return html?.replaceAll('="./assets/', '="/assets/')
+    ?? '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><body><div id="panel"></div></body></html>';
 }
 
-export function admin(app: FastifyInstance, a: Admin, dist: URL) {
-  const frame = template(dist);
-  const page = (content: string, panel = true) => frame.replace('<div id="panel"></div>', () => panel
+export function admin(app: FastifyInstance, a: Admin, site: { readonly admin: string | null }) {
+  const page = (content: string, panel = true) => template(site.admin).replace('<div id="panel"></div>', () => panel
     ? `<script type="application/json" id="games">${JSON.stringify(a.games).replaceAll('<', '\\u003c')}</script><div id="panel"><p class="loading">Opening Bonus Room…</p><noscript>${content}</noscript></div>`
     : content);
   const login = (error = '', next = '') => page(`<main class="signin"><form method="post" action="/admin/login">

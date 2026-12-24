@@ -76,7 +76,7 @@ export type RoomView = {
   /** Who last changed a setting: the host, or an admin. */
   setBy?: number;
 };
-/** `build` is the server's, or '' in development. Only protocol determines compatibility. */
+/** `build` is the page the server serves now, or '' in development. Only protocol determines compatibility. */
 export type ServerMsg =
   | { t: 'room'; room: RoomView }
   // 30 times a second while a match is on; only its game knows what is inside. `view` is everything, sent first and whenever
@@ -134,7 +134,7 @@ export type Deploy = {
   commit: string; subject: string; started: number; at: number;
   step?: string; done?: number; of?: number; rooms?: number; error?: string;
 };
-/** Each message at GET /deploy: the deploy there is to show, if any, and the server's own build. */
+/** Each message at GET /deploy: the deploy there is to show, if any, and the build of the page the server serves now. */
 export type DeployNews = { deploy: Deploy | null; build: string };
 /**
  * Something that went wrong in a browser, or how a voice connection went, for the server to write down. `where` says which part of the page,

@@ -47,13 +47,13 @@ export function shown(d: Deploy | null, now: number, up: number): Deploy | null 
 
 /** Everyone listening at GET /deploy. With no `file`, there is never a deploy to show, as in development. */
 export class DeployFeed {
-  private file?: string; private build: string; private now: () => number; private up: number;
+  private file?: string; private build: () => string; private now: () => number; private up: number;
   private listening = new Map<ServerResponse, string>();
   private per = new Map<string, number>();
   private read: Deploy | null = null; private mtime = 0;
   private sent = '';
   private timers: NodeJS.Timeout[] = [];
-  constructor(file: string | undefined, build: string, now: () => number = Date.now) {
+  constructor(file: string | undefined, build: () => string, now: () => number = Date.now) {
     this.file = file; this.build = build; this.now = now; this.up = now();
     this.sent = this.news();
     this.timers.push(setInterval(() => void this.look(), 1000), setInterval(() => this.all(': beat\n\n'), BEAT_MS));
@@ -80,7 +80,7 @@ export class DeployFeed {
     return true;
   }
   /** What a page is told. */
-  news() { return JSON.stringify({ deploy: shown(this.read, this.now(), this.up), build: this.build } satisfies DeployNews); }
+  news() { return JSON.stringify({ deploy: shown(this.read, this.now(), this.up), build: this.build() } satisfies DeployNews); }
   /** Reads the file again if it changed, and tells everyone if what is shown did. */
   async look() {
     if (this.file) try {

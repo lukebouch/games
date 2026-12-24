@@ -6,6 +6,7 @@ import { useArchive, useLive, type Status } from './data.ts';
 import { Issue, Issues } from './Issues.tsx';
 import { Games, Overview, Server } from './Overview.tsx';
 import { Room } from './Room.tsx';
+import { BUILD } from '../build.ts';
 import { roomName, useRoute } from './routes.ts';
 import { Empty, gameName, icons, timeOf } from './ui.tsx';
 import './style.css';
@@ -93,7 +94,7 @@ function Panel() {
     <main tabIndex={-1}>
       {data && status !== 'Live' && status !== 'Connecting' &&
         <p class="banner" role="status">Updates interrupted. Last seen at {timeOf(data.server.at)}. Trying to reconnect…</p>}
-      {data && data.build && data.build !== __BUILD__ && <p class="banner">A new version is available. <button onClick={() => location.reload()}>Reload app</button></p>}
+      {data && data.build && data.build !== BUILD && <p class="banner">A new version is available. <button onClick={() => location.reload()}>Reload app</button></p>}
       {archive && failed && <p class="banner" role="alert">Couldn’t update the match list. <button onClick={() => bump(n => n + 1)}>Retry</button></p>}
       <div key={url.pathname}>{page()}</div>
     </main>

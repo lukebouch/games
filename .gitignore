@@ -5,3 +5,5 @@ logs
 music/*/dl
 music/*/out
 *.pdx
+releases/*
+!releases/.gitkeep

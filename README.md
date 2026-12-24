@@ -15,11 +15,67 @@ Multiplayer browser games that friends play together in a room. The server runs 
 - Each Boom Party match plays one of the songs in `web/shared/songs.ts`, or a generated one, never the same twice in a row.
 - Gameplay uses a same-origin WebSocket at `/ws` (`wss` over HTTPS). In development, run `node shared/server/main.ts` and `npm run dev` in separate terminals in `web/` with the same `PORT` for Node and Vite’s proxy. Vite handles hot reload at `/`. In production, forward upgrades at `/ws` to the same Node server as HTTP. Keep forwarding upgrades at `/` while older pages may reconnect.
 - Docker: `docker compose up -d --build`. Set `HOST_BIND=0.0.0.0` to allow other computers (add `TRUST_PROXY=1` only if a proxy is the only way in), and `HOST_PORT` to change the port.
-- Deploy: `scripts/deploy.sh` pulls `main` into the main checkout, builds, swaps the container, and goes back to the previous version if the new one doesn't start. The commit it put live is in `.git/deployed`. It exits 0 when deployed, 1 when nothing changed on the server, 2 when the new version failed. By default it swaps immediately after building. With `--when-empty` it waits for all rooms to close and still lets people start new ones. To restart with rooms still open, sign in at `/admin`, return to the home page and confirm **Apply now** in the update banner. This ends active games and disconnects everyone. To find out yourself, ask from inside the container: `docker compose exec -T game wget -qO- http://127.0.0.1:3000/status` gives `{"rooms":N,"players":N}`, and anything outside the container gets a 404. A room stays open for a minute after its last player leaves.
-- Run `scripts/deploy.sh --drain` to build first, then pause new rooms and wait for all rooms to close. Unused codes and new Quick Play matches are paused. People can keep playing, join, watch and reconnect, and Quick Play still fills eligible rooms. The usual reconnect grace and admin **Apply now** override still apply. Press Ctrl-C while waiting to cancel. The script renews the pause every five seconds through the container’s loopback interface and releases it on exit. If it disappears, the pause expires within two minutes. The running server must already support draining, so use a normal or `--when-empty` deploy for the first rollout. Without confirmation the script stops before swapping.
+- Deploy: run `scripts/deploy.sh`. See [Deploying](#deploying).
 - Voice goes directly between browsers. For those that can't reach each other, as on some shared networks, set `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` in `.env` (Cloudflare dashboard, Realtime > TURN Server) and Cloudflare relays it, still encrypted. The `voice` log lines show `relay` in `via` when it did.
-- Logs: the server writes one JSON object per line to `logs/YYYY-MM-DD.jsonl` (UTC) in the main checkout, keeps 14 days, and prints the same to `docker compose logs game`. Each line has `t`, `level` and `event`: `server.start`, `crash`, `room.open`, `room.close`, `room.crash`, `match.start`, `match.end`, `message.failed`, `http.failed`, `refused`, `relay.ready`, `relay.failed`, `client.error` (from browsers) and `voice` (how each voice connection went, and microphones that failed). No names or addresses: `who` is a hash of the address that changes every restart. For example, `jq 'select(.level == "error")' logs/*.jsonl`. Over 60 of one event in a minute are only counted, in `dropped`.
+- Logs: the server writes one JSON object per line to `logs/YYYY-MM-DD.jsonl` (UTC) in the main checkout, keeps 14 days, and prints the same to `docker compose logs game`. Each line has `t`, `level` and `event`: `server.start`, `release.live` (a new page, on a server that carried on), `release.failed` (a page it wouldn't take), `crash`, `room.open`, `room.close`, `room.crash`, `match.start`, `match.end`, `message.failed`, `http.failed`, `refused`, `relay.ready`, `relay.failed`, `client.error` (from browsers) and `voice` (how each voice connection went, and microphones that failed). No names or addresses: `who` is a hash of the address that changes every restart. For example, `jq 'select(.level == "error")' logs/*.jsonl`. Over 60 of one event in a minute are only counted, in `dropped`.
 - Per-visitor connection and room limits are in `web/shared/server/limits.ts`.
+
+## Deploying
+
+`scripts/deploy.sh` pulls `main` into the main checkout, builds it in Docker and compares the build with what is running. It then does the least that is needed:
+
+| What changed | What happens |
+| --- | --- |
+| Only what browsers get | The new page goes live at once. Node, connections and matches carry on. Idle pages refresh themselves. Pages in a match offer Reload and refresh once it ends. |
+| Only the server | The container is swapped. The page keeps its build ID, so nobody reloads for the build. |
+| Both, `PROTOCOL`, or it can't be sure | The container is swapped, and brings its own page. |
+| Nothing that is live, such as this file | Nothing is swapped. |
+
+- Exit codes: 0 deployed, 1 nothing changed live, 2 the new version failed and the script tried to put the old one back.
+- A server swap happens straight after the build by default. It ends matches, and people come back into their rooms by themselves.
+- `--when-empty` waits for all rooms to close before a server swap, and still lets people start new ones. A room stays open for a minute after its last player leaves.
+- `--drain` also waits, but pauses unused codes and new Quick Play matches after the build. People can keep playing, join, watch and reconnect, and Quick Play still fills eligible rooms. The script renews the pause every five seconds and releases it on exit. If the script disappears, the pause expires within two minutes.
+- Neither flag holds up a page-only deploy, and `--drain` pauses nothing for one.
+- To swap while it waits, sign in at `/admin`, return to the home page and confirm **Apply now** in the update banner. This ends active games. Ctrl-C calls the deploy off.
+- `--full` replaces the server and page whatever changed.
+- `--status` shows what is live and changes nothing. From inside the container, `docker compose exec -T game wget -qO- http://127.0.0.1:3000/status` gives `rooms`, `players`, `build` (the page), `server` and `protocol`. Anything outside the container gets a 404.
+
+### How it tells
+
+The build writes `dist/release.json` (`web/release.ts`):
+
+- `build` names the page after the contents of every file browsers get.
+- `server` is made from every file Node loads to run the server, found by following its imports, with its production packages and the Dockerfile. If a server file loads something its imports don't name, every source file counts instead and every change replaces the server. `npm test` fails if that happens.
+
+Code that both use, such as a game's `rules.ts`, usually changes both. A comment in it changes only the server, as browsers get none. Settings in `compose.yaml` and `.env` are compared through Compose's own hash. The comparison is with the running container, not with a commit, so several commits, a rollback or a deploy by hand in between are all accounted for.
+
+### Where pages live
+
+`releases/` in the main checkout is mounted read-only in the container:
+
+- `releases/<build>-<server>/` is one built page. It never changes. Files that are the same as the last one's are hard links.
+- `releases/live/<server>` says which page that version of the server shows, and the one before it. The script replaces it with a rename, and the server looks every second.
+
+A server only follows the file with its own name, and refuses a page made for another server or protocol. Without one it shows the page in its image, as with a plain `docker compose up -d --build`. Hashed files of every kept page can still be fetched, so a page opened before an update can load its later parts. Pages that haven't been live for 14 days are removed at the next deploy, except the live one and the one to go back to.
+
+`.git/deployed` is the last commit deployed. `.git/deployed-page` and `.git/deployed-server` are the commits that last changed each.
+
+### First rollout
+
+1. Merge to `main` and run `scripts/deploy.sh` as usual, with `--when-empty` or `--drain` to spare people playing. This swap replaces the server, whichever version of the script runs it.
+2. Check `scripts/deploy.sh --status`. It should name a page and a server.
+3. From the next deploy on, page-only changes leave the server running.
+
+`releases/` comes with the pull, owned by whoever deploys. If Docker made it first, as root, the script stops and prints the `chown` to run.
+
+### Going back
+
+- `scripts/deploy.sh --rollback page` shows the page before, at once and without a restart. Only pages that this server has shown count.
+- `scripts/deploy.sh --rollback server` swaps in the server before, with the page it last showed. `--when-empty` and `--drain` work with it. Use this after a deploy that replaced both.
+- Running either again goes forward again. `main` and `.git/deployed` stay as they are, so revert or fix the change on `main`, or the next deploy brings it back.
+- A server that doesn't start is put back with its page by the script. So is a page that the server doesn't take within about 20 seconds.
+- If the script was killed or `releases/` is damaged: `rm releases/live/*` makes the server show the page in its image within a second or so. `scripts/deploy.sh --full` then starts afresh.
+- Never edit files in `releases/<build>-<server>/`. Browsers keep hashed files for a year.
 
 ## Updating browsers and servers
 
@@ -27,7 +83,7 @@ The build ID identifies the files to fetch. The WebSocket protocol decides wheth
 
 Ship version 1 on servers and pages before making a breaking change. Every join, Quick Play, watch and TV connection checks again on reconnect. Missing versions always mean 1, so the first rollout works in either order. A malformed or different version fails. Legacy servers ignore the field and may already have reserved a seat before the new page rejects their reply. Legacy pages retain their old reload behavior.
 
-For a later bump, wait for rooms to empty and switch the server and matching assets together. If staged, upgrade servers first, then immediately serve matching pages. Mixed versions cannot play together. Roll both back together. There is no negotiation or migration of active games. A forced restart still ends matches and restores rooms.
+For a later bump, deploy with `--when-empty` or `--drain`. A changed `PROTOCOL` always replaces the server and its page together, and a server never shows a page made for another protocol. Mixed versions cannot play together. Roll both back together with `--rollback server`. There is no negotiation or migration of active games. A forced restart still ends matches and restores rooms.
 
 Compatible build updates wait for a match to finish. Idle pages, lobbies, waiting screens and unpaired TVs refresh automatically. A mismatch stops play and offers Reload even if the build ID is missing or unchanged. Automatic reload requires session storage and a different known build. If the page stays incompatible, wait for the rollout to finish and reload manually.
 

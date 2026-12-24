@@ -56,7 +56,7 @@ const profile = z.object({
 const indexEntry = z.object({ ...fields, profile, issues: z.int() });
 const rates = { incoming: z.number(), outgoing: z.number() };
 const diagnostics = z.object({
-  ...fields, profile, build: z.string(),
+  ...fields, profile, build: z.string(), serverBuild: z.string().optional(),
   samples: z.array(z.object({
     ...rates, at: z.number(), match: z.int(), line: z.int().optional(), ticks: z.number(), peakMs: z.number(),
     players: z.array(z.object({ ...rates, id: z.int(), fps: z.number().optional(), rtt: z.number().optional() })),

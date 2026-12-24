@@ -37,7 +37,8 @@ const folders = () => readdirSync(tmpdir()).filter(f => f.startsWith('load-test-
 test('its server answers this computer only, says so when it dies, and leaves nothing behind', { timeout: 60_000 }, async () => {
   const s = await serve();
   try {
-    assert.deepEqual(await (await fetch(`http://127.0.0.1:${s.port}/status`)).json(), { rooms: 0, players: 0 });
+    const { rooms, players } = await (await fetch(`http://127.0.0.1:${s.port}/status`)).json();
+    assert.deepEqual({ rooms, players }, { rooms: 0, players: 0 });
     const other = Object.values(networkInterfaces()).flat().find(a => a?.family === 'IPv4' && !a.internal);
     if (other) await assert.rejects(fetch(`http://${other.address}:${s.port}/status`));
     process.kill(s.pid, 'SIGKILL');

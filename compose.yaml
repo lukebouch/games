@@ -11,6 +11,7 @@ services:
       HOST_BIND: "${HOST_BIND:-127.0.0.1}"
       TUNNEL_HOST: games.lukebouch.com
       LOG_DIR: /app/logs
+      RELEASES_DIR: /app/releases
       # The password for /admin, from .env beside this file. Without one there is no admin page.
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       # A Cloudflare TURN key (dashboard: Realtime > TURN Server), from .env too, for voice calls between people who can't
@@ -26,6 +27,9 @@ services:
     # A file of JSON lines for each day, kept for 14, in logs/ beside this file. Unlike Docker's own, they outlast a deploy.
     volumes:
       - ./logs:/app/logs
+      # Newer versions of the page than the one in the image, which scripts/deploy.sh puts there while the server runs.
+      # The whole folder, so that what is replaced in it shows inside.
+      - ./releases:/app/releases:ro
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     # Each big Paintball map's robot navigation keeps ~90 MB and needs ~200 MB while built, and several rooms can be on big maps at once.

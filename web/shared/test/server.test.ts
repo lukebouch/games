@@ -8,8 +8,10 @@ import WebSocket from 'ws';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Diagnostics, MatchSummary, Update } from '../monitor.ts';
-import { buildOf } from '../server/web.ts';
+import { DIST } from '../server/web.ts';
+import { releaseOf } from '../server/site.ts';
 import { Views } from '../client/views.ts';
 
 /** The real server, with rooms that can be made to break: BAD on every tick, BYE when someone leaves. */
@@ -64,7 +66,7 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
   const go = async (m: object) => { const r = await say(port, m); opened.push(r.ws); return r; };
   try {
     const safe = await go(join('Safe', 'AAA'));
-    const build = buildOf(); // whatever is in dist, if anything
+    const build = releaseOf(fileURLToPath(DIST)).build ?? ''; // whatever is in dist, if anything
     assert.equal(safe.reply.t, 'joined'); assert.equal(safe.reply.build, build);
     const hostile = { toString: 1, valueOf: 1 };
     assert.equal((await go(join(hostile, 'AAA'))).reply.text, 'Enter a name first.');
@@ -148,7 +150,7 @@ test('a TV keeps its code, and shows whichever room a player sends it', { timeou
   };
   const first = async (m: object, t: string) => { const r = await go(m); return { ...r, reply: await r.next(t, 0) }; };
   try {
-    const build = buildOf();
+    const build = releaseOf(fileURLToPath(DIST)).build ?? '';
     const tv = await first({ t: 'tv', key: 'k1', tv: '', code: '' }, 'tv');
     assert.match(tv.reply.tv, /^[A-HJ-NP-Z]{4}$/); assert.equal(tv.reply.build, build);
     const code = tv.reply.tv, none = code === 'ZZZZ' ? 'YYYY' : 'ZZZZ';
@@ -450,6 +452,7 @@ test('a deploy pauses creation while existing rooms remain available', { timeout
   const { child, port } = await serve();
   const url = `http://127.0.0.1:${port}/drain`;
   const control = (action: string) => fetch(url, { method: 'POST', body: action + ' abc1234-1234567890123' });
+  const counts = async () => { const { draining, rooms, players } = await (await control('renew')).json(); return { draining, rooms, players }; };
   const opened: WebSocket[] = [];
   const go = async (msg: object) => { const result = await say(port, msg); opened.push(result.ws); return result; };
   const quick = { t: 'quick', token: '' };
@@ -459,12 +462,12 @@ test('a deploy pauses creation while existing rooms remain available', { timeout
     assert.equal((await control('bogus')).status, 400);
     const browser = await fetch(url, { method: 'POST', headers: { Origin: 'https://example.org' }, body: 'renew abc1234-1234567890123' });
     assert.equal(browser.status, 404);
-    assert.deepEqual(await (await control('renew')).json(), { draining: true, rooms: 1, players: 1 });
+    assert.deepEqual(await counts(), { draining: true, rooms: 1, players: 1 });
     for (const msg of [join('B', ''), join('B', 'DEF'), quick]) {
       assert.match((await go(msg)).reply.text, /paused for an update/);
     }
     first.ws.close(); await first.closed;
-    assert.deepEqual(await (await control('renew')).json(), { draining: true, rooms: 1, players: 0 });
+    assert.deepEqual(await counts(), { draining: true, rooms: 1, players: 0 });
     const back = await go({ ...join('A', 'ABC'), back: true, token: first.reply.token });
     assert.equal(back.reply.id, first.reply.id);
     assert.equal((await go(join('B', 'ABC'))).reply.created, false);

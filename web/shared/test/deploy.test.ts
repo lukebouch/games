@@ -38,7 +38,8 @@ test('shows a deploy until it is old news', () => {
 
 test('streams what a deploy is doing to everyone listening', async () => {
   const top = mkdtempSync(join(tmpdir(), 'deploy-')), file = join(top, 'deploy.json');
-  const feed = new DeployFeed(file, 'b1'), http = await web(undefined, undefined, undefined, undefined, undefined, (req, res) => feed.listen(req, res));
+  let build = 'b1';
+  const feed = new DeployFeed(file, () => build), http = await web(undefined, undefined, undefined, undefined, undefined, (req, res) => feed.listen(req, res));
   http.listen(0); await once(http, 'listening');
   const { port } = http.address() as AddressInfo;
   const heard: unknown[] = [];
@@ -59,6 +60,9 @@ test('streams what a deploy is doing to everyone listening', async () => {
     await feed.look(); // nothing changed, so nothing is said
     rmSync(file); await feed.look(); await until(3);
     assert.deepEqual(heard.slice(2), [{ deploy: null, build: 'b1' }]);
+    // A new page while the server and this connection carry on.
+    build = 'b2'; await feed.look(); await until(4);
+    assert.deepEqual(heard[3], { deploy: null, build: 'b2' });
     assert.equal(feed.size, 1);
   } finally { res.destroy(); feed.stop(); http.close(); http.closeAllConnections(); rmSync(top, { recursive: true, force: true }); }
 });
@@ -66,7 +70,7 @@ test('streams what a deploy is doing to everyone listening', async () => {
 test('an override is specific to the waiting build and expires with the banner', async () => {
   const top = mkdtempSync(join(tmpdir(), 'deploy-')), file = join(top, 'deploy.json');
   let now = at;
-  const feed = new DeployFeed(file, 'b1', () => now);
+  const feed = new DeployFeed(file, () => 'b1', () => now);
   const id = `abc1234-${at}`;
   try {
     writeFileSync(file, JSON.stringify(d({ phase: 'waiting', rooms: 2 })));
@@ -82,7 +86,7 @@ test('an override is specific to the waiting build and expires with the banner',
 
 test('only the current deploy can cancel a drain, and abandoned drains expire', () => {
   let now = at;
-  const feed = new DeployFeed(undefined, '', () => now);
+  const feed = new DeployFeed(undefined, () => '', () => now);
   try {
     assert.equal(feed.draining, false);
     feed.drain('first', false);

@@ -2,7 +2,7 @@ FROM node:26.15.1-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY vite.config.ts tsconfig.json ./
+COPY vite.config.ts release.ts tsconfig.json Dockerfile ./
 COPY shared shared
 COPY kit kit
 COPY games games

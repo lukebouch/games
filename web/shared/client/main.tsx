@@ -180,6 +180,7 @@ function roster() {
 }
 followDeploys(build => {
   pendingBuild = build === BUILD ? '' : build;
+  if (build) s.build = build; // the page can change under a connection that stays
   if (!refresh(s, build)) put('update', <Update s={s} build={pendingBuild || s.build} />);
 });
 if (onTv()) {

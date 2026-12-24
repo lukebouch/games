@@ -9,12 +9,13 @@ import { Monitor } from '../server/monitor.ts';
 import { Traffic } from '../server/traffic.ts';
 import { Room, type Player } from '../server/room.ts';
 import type { Update } from '../monitor.ts';
+import { Site } from '../server/site.ts';
 import { web } from '../server/web.ts';
 
 const ID = '2026-12-05T10-20-30-paintball-0123456789abcdef0123';
 async function serve(apply: (id: string) => boolean = () => false, hosts: [string, number][] = [], extras: Partial<Admin> = {}) {
   const room: OpenRoom = { code: 'AB3', game: 'paintball', phase: 'setup', host: 1, spectators: 0, players: [{ id: 1, name: 'Ann', connected: true }, { id: 2, name: 'Bo<b>', connected: true }, { id: 3, name: 'Cy', connected: false }] };
-  const http = await web(new URL('file:///nowhere/'), undefined, () => {}, undefined, {
+  const http = await web(new Site(new URL('file:///nowhere/')), undefined, () => {}, undefined, {
     rooms: () => [room],
     makeHost: (code, id) => { hosts.push([code, id]); const ok = code === room.code && room.players.some(p => p.id === id && p.connected); if (ok) room.host = id; return ok; },
     apply, password: 'hunter2', games: [{ id: 'paintball', name: 'Paintball' }, { id: 'chess-club', name: 'Chess Club' }],
@@ -144,7 +145,7 @@ test('all monitoring data and posts require authentication, with no cached respo
 });
 
 test('the live connection sees new rooms, journal pages, authenticated marks and logout', { timeout: 10_000 }, async () => {
-  const rooms = new Map<string, Room>(), monitor = new Monitor(rooms, new Traffic(), 'build');
+  const rooms = new Map<string, Room>(), monitor = new Monitor(rooms, new Traffic(), () => ({ build: 'build' }));
   const { http, go, signIn } = await serve(undefined, [], { monitor, version: () => 3 });
   try {
     const cookie = (await signIn('hunter2')).headers.get('set-cookie')!.split(';')[0], headers = { cookie };

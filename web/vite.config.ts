@@ -1,10 +1,15 @@
-import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import * as zlib from 'node:zlib';
 import preact from '@preact/preset-vite';
 import { defineConfig, type Plugin, type Rolldown } from 'vite';
+import { filesIn, serverId, short } from './release.ts';
+import { PROTOCOL } from './shared/protocol.ts';
+import type { Release } from './shared/server/site.ts';
+
+const brotli = promisify<Buffer, Buffer>(zlib.brotliCompress), gzip = promisify<Buffer, zlib.ZlibOptions, Buffer>(zlib.gzip);
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -72,30 +77,31 @@ const chunkList: Plugin = {
 const precompress: Plugin = {
   name: 'precompress', apply: 'build',
   async writeBundle({ dir }) {
-    for (const f of await readdir(dir!, { recursive: true })) if (/\.(js|css|html|svg|json)$/.test(f)) {
+    await Promise.all((await readdir(dir!, { recursive: true })).filter(f => /\.(js|css|html|svg|json)$/.test(f) && f !== 'release.json').map(async f => {
       const at = join(dir!, f), raw = await readFile(at);
-      await Promise.all([writeFile(at + '.br', brotliCompressSync(raw)), writeFile(at + '.gz', gzipSync(raw, { level: 9 }))]);
-    }
+      await Promise.all([brotli(raw).then(b => writeFile(at + '.br', b)), gzip(raw, { level: 9 }).then(b => writeFile(at + '.gz', b))]);
+    }));
   },
 };
 
-/** The same for the same source, so that a rebuild or a restart without changes reloads nobody. */
-async function buildId() {
-  const all = await Promise.all(['shared', 'kit', 'games'].map(async d => (await readdir(join(root, d), { recursive: true, withFileTypes: true })).filter(f => f.isFile()).map(f => join(f.parentPath, f.name))));
-  const files = [...all.flat(), join(root, 'package-lock.json'), join(root, 'vite.config.ts')].filter(f => !/(\.test\.ts|\.md)$/.test(f)), hash = createHash('sha256');
-  for (const f of files.sort()) hash.update(relative(root, f) + '\0').update(createHash('sha256').update(await readFile(f)).digest());
-  return hash.digest('hex').slice(0, 12);
-}
-let id = '';
+const ID = '%BUILD_ID%';
 /**
- * Tells the page which build it is, and leaves the same where the server reads it (shared/server/web.ts). Nobody is served that file.
- * Also when it was built, which the lobby shows as when the games were last updated. Docker reuses a build whose files haven't changed, so a deploy without changes keeps its time.
- * BUILT_AT pins that time, so that two builds of the same files are the same to the byte (scripts/bytes.ts).
+ * Tells the page which build it is, and release.json beside it, which the server and scripts/deploy.sh read. Nobody is served that file.
+ * The build is named after what is in it: the same files are the same build, so a rebuild or a restart without changes reloads nobody.
+ * Also when it was built, which the lobby shows as when the games were last updated. BUILT_AT pins that time, so that two builds of the same files are the same to the byte (scripts/bytes.ts).
  */
-const build: Plugin = {
-  name: 'build-id',
-  async config(_config, { command }) { id = command === 'build' ? await buildId() : ''; return { define: { __BUILD__: JSON.stringify(id), __BUILT__: JSON.stringify(command === 'build' ? Number(process.env.BUILT_AT || Date.now()) : 0) } }; },
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'build.txt', source: id }); },
+const release: Plugin = {
+  name: 'release', apply: 'build', enforce: 'post',
+  transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'build', content: ID }, injectTo: 'head' }, { tag: 'meta', attrs: { name: 'built', content: process.env.BUILT_AT || String(Date.now()) }, injectTo: 'head' }],
+  async generateBundle(_o, bundle) {
+    const files = Object.entries(bundle).sort(([a], [b]) => a < b ? -1 : 1), pages = files.flatMap(([name, f]) => name.endsWith('.html') && f.type === 'asset' ? [f] : []);
+    if (pages.length !== 2) this.error('The pages must be made before they can be named.');
+    const all = files.flatMap(([name, f]) => [name, f.type === 'chunk' ? f.code : name.endsWith('.html') ? String(f.source).replace(/(name="built" content=")\d+/, '$1') : f.source]);
+    for (const f of await filesIn(join(root, 'shared/client/public'))) all.push(relative(root, f), await readFile(f));
+    const build = short(all);
+    for (const f of pages) f.source = String(f.source).replace(ID, build);
+    this.emitFile({ type: 'asset', fileName: 'release.json', source: JSON.stringify({ build, server: await serverId(), protocol: PROTOCOL } satisfies Release) });
+  },
 };
 
 /** In development, /privacy is the page the server would send for it (shared/server/web.ts). */
@@ -108,7 +114,7 @@ const server = `http://localhost:${process.env.PORT ?? 3000}`;
 export default defineConfig({
   root: join(root, 'shared/client'),
   base: './', // works wherever the page is served from
-  plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, build, privacy],
+  plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, release, privacy],
   build: {
     outDir: join(root, 'dist'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 800,
     // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS is still put in the page before the part runs.

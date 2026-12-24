@@ -112,7 +112,7 @@ export function Match({ data, files, id, refresh }: Props & { id: string; refres
       <summary>Performance &amp; issues <span>{count(report.issues.length, 'issue')} · {count(report.samples.length, 'sample')}</span></summary>
       {!!report.issues.length && <IssueList items={[...report.issues].reverse()} data={data} files={files} />}
       {!!report.samples.length && <Performance file={id} points={report.samples} players={report.players} />}
-      <p class="footnote">{report.result} · Server build {report.build || 'development'} · Visible only to admins</p>
+      <p class="footnote">{report.result} · Page {report.build || 'development'}{report.serverBuild && ` · Server ${report.serverBuild}`} · Visible only to admins</p>
     </details>}
     <LogReader path={'/admin/journals/' + encodeURIComponent(id)} refresh={refresh} />
   </>;

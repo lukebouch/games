@@ -75,9 +75,9 @@ export function Games({ data, files }: { data: Data; files: MatchSummary[] }) {
 }
 
 export function Server({ data, files }: { data: Data; files?: MatchSummary[] }) {
-  const { server, rooms, history, uptime, build } = data;
+  const { server, rooms, history, uptime, build, serverBuild } = data;
   return <>
-    <Title note={'Up for ' + clock(uptime) + ' · Build ' + (build || 'development')}>Server</Title>
+    <Title note={'Up for ' + clock(uptime) + (serverBuild ? ' · Server ' + serverBuild : '') + ' · Page ' + (build || 'development')}>Server</Title>
     <Facts items={{
       Rooms: <a href="/admin">{rooms.length}</a>, Players: people(rooms), Spectators: watching(rooms),
       Matches: <a href="/admin?phase=match">{playing(rooms)}</a>, 'Sent per second': bytes(server.outgoing), 'Received per second': bytes(server.incoming),

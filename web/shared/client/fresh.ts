@@ -1,11 +1,7 @@
 // Noticing that the server has been updated since this page was loaded.
 import { QUICK } from '../protocol.ts';
-declare const __BUILD__: string;
-/** This page's build, put there by the bundler. Nothing in development. */
-export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : '';
-declare const __BUILT__: number;
-/** When this page was built, which is when the games were last deployed. 0 in development. */
-export const BUILT = typeof __BUILT__ === 'number' ? __BUILT__ : 0;
+import { BUILT } from './build.ts';
+export { BUILD } from './build.ts';
 /** "Updated Dec 1, 2026, 3:42 PM", in the reader's own language and time zone. Nothing in development. */
 export const updated = (at = BUILT) => at ? `Updated ${new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '';
 

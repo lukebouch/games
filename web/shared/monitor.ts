@@ -58,11 +58,12 @@ export type MatchSummary = {
 /** Private companion to a journal. Never written into the journal itself. */
 export type Diagnostics = {
   profile?: import('./history.ts').Profile;
-  place: Place; players: Person[]; result: string; seconds: number; build: string;
+  /** `build` is the page served when it was saved, and `serverBuild` the server's own version. */
+  place: Place; players: Person[]; result: string; seconds: number; build: string; serverBuild?: string;
   samples: RoomPoint[]; issues: Incident[];
 };
 export type Update = {
-  server: ServerPoint; boot: string; build: string; uptime: number; rooms: RoomSummary[];
+  server: ServerPoint; boot: string; build: string; serverBuild?: string; uptime: number; rooms: RoomSummary[];
   detail?: RoomDetail; issues?: IncidentSummary[]; saved: number;
   // History travels once, on connection. Further updates carry a single sample.
   previous?: { server: ServerPoint[]; room: RoomPoint[]; issues: IncidentSummary[] };

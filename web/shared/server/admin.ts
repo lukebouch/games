@@ -1,12 +1,17 @@
-// The admin page, at /admin: each game's recent matches, and their journals to download, and the rooms open now, whose host it can change. There is one password, ADMIN_PASSWORD,
+// The admin page and its live readings. There is one password, ADMIN_PASSWORD,
 // and no accounts. Signing in leaves a cookie that the browser keeps for as long as it may and sends back for good. It is
 // worked out from the password, so changing the password signs everyone out, and nothing about it is kept on the server.
 // It goes with every request to the site, so that a game's connection knows an admin is playing (signedInAs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { Window } from './limits.ts';
-import type { Kept } from './journals.ts';
+import { ID, type Kept } from './journals.ts';
+import type { Diagnostics } from '../monitor.ts';
+import type { Monitor } from './monitor.ts';
+import { Live } from './live.ts';
 import { CODE, type Phase } from '../protocol.ts';
 
 /** A room open now, as the admin page lists it. */
@@ -19,19 +24,26 @@ export type Admin = {
   games: { id: string; name: string }[];
   list(): Promise<Kept[]>;
   read(id: string): Promise<string | null>;
+  monitor?: Pick<Monitor, 'update' | 'page' | 'mark'>;
+  version?(): number;
+  details?(id: string): Promise<Diagnostics | null>;
   /** The rooms open now, newest first. */
   rooms(): OpenRoom[];
   /** Makes that player the host of that room, if both are there and the player is connected. Whether it did. */
-  makeHost(code: string, id: number): boolean;
+  makeHost(code: string, id: number, instance?: string): boolean;
   /** Who is asking, so that wrong passwords can only be tried so often. */
   visitor(req: IncomingMessage): string;
 };
 
 const COOKIE = 'admin';
+const MARK = z.object({
+  instance: z.string().regex(/^[a-f0-9]{16}$/), match: z.int().positive(), player: z.int().positive().optional(),
+  line: z.int().nonnegative(), seconds: z.int().nonnegative(), note: z.string().max(180),
+});
 /** The longest a browser will keep a cookie (Chrome's limit). Each visit starts it again. */
 const KEEP_S = 400 * 24 * 3600;
 const GAME = /^[a-z-]{1,40}$/;
-const PHASE: Record<Phase, string> = { pick: 'Picking a game', setup: 'In the lobby', match: 'Playing', ended: 'Match over' };
+const ROOM = /^(?:[A-Z0-9]{3}|quick-[0-9a-f-]{36})$/;
 
 const tokenOf = (password: string) => createHmac('sha256', password).update('bonus-room admin').digest('base64url');
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -54,120 +66,153 @@ export const signedInAs = (password: string | undefined, req: IncomingMessage) =
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const size = (n: number) => n < 1024 ? `${n} B` : n < 1 << 20 ? `${(n / 1024).toFixed(0)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
-const when = (d: Date) => `<time datetime="${d.toISOString()}">${d.toISOString().slice(0, 16).replace('T', ' ')} UTC</time>`;
+const back = '<a href="/admin">All rooms</a>';
 
-function page(title: string, body: string, signedIn = false) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(title)} · Admin</title><style>
-:root{color-scheme:light dark;--fg:#1b1b1f;--dim:#6b6b76;--bg:#f6f5f2;--card:#fff;--line:#e4e2dc;--accent:#d2452c}
-@media(prefers-color-scheme:dark){:root{--fg:#ecebe8;--dim:#9a9aa3;--bg:#141416;--card:#1d1d21;--line:#2e2e34;--accent:#ff6a4d}}
-*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
-main{max-width:760px;margin:0 auto;padding:32px 20px 64px}header{display:flex;align-items:center;gap:12px;margin-bottom:24px}
-h1{font-size:22px;margin:0;flex:1}a{color:inherit}nav a{color:var(--dim);text-decoration:none}nav a:hover{color:var(--fg)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-table{width:100%;border-collapse:collapse}td,th{padding:10px 14px;text-align:left;border-top:1px solid var(--line)}
-tr:first-child td,tr:first-child th{border-top:0}th.n{text-align:right}th{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
-td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--dim)}tr.row:hover{background:color-mix(in srgb,var(--line) 40%,transparent)}
-.row a:not(.btn){text-decoration:none;display:block}.btn{padding:6px 14px;font-size:14px}.empty{padding:28px;text-align:center;color:var(--dim)}
-button,.btn{font:inherit;border:0;border-radius:8px;padding:9px 16px;background:var(--accent);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
-.ghost{background:none;color:var(--dim);padding:6px 10px}.ghost:hover{color:var(--fg)}
-form.login{max-width:320px;margin:96px auto 0;display:grid;gap:12px}
-input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
-.error{color:var(--accent);margin:0}h2{font-size:15px;margin:28px 0 10px}.tag{font-size:12px;color:var(--dim);margin-left:8px}
-.inline{display:inline;margin:0}
-</style></head><body><main>${signedIn ? `<header><h1>${esc(title)}</h1><form method="post" action="/admin/logout"><button class="ghost">Sign out</button></form></header>` : ''}${body}</main>
-<script>for(const t of document.querySelectorAll('time'))t.textContent=new Date(t.dateTime).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})</script></body></html>`;
+function template(dist: URL) {
+  try { return readFileSync(new URL('admin.html', dist), 'utf8').replaceAll('="./assets/', '="/assets/'); }
+  catch { return '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><body><div id="panel"></div></body></html>'; }
 }
 
-const login = (error = '') => page('Sign in', `<form class="login" method="post" action="/admin/login"><h1>Admin</h1>
-${error ? `<p class="error">${esc(error)}</p>` : ''}<input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
-<button>Sign in</button></form>`);
-
-export function admin(app: FastifyInstance, a: Admin) {
+export function admin(app: FastifyInstance, a: Admin, dist: URL) {
+  const frame = template(dist);
+  const page = (content: string, panel = true) => frame.replace('<div id="panel"></div>', () => panel
+    ? `<script type="application/json" id="games">${JSON.stringify(a.games).replaceAll('<', '\\u003c')}</script><div id="panel"><p class="loading">Opening Bonus Room…</p><noscript>${content}</noscript></div>`
+    : content);
+  const login = (error = '', next = '') => page(`<main class="signin"><form method="post" action="/admin/login">
+    <a class="brand" href="/">Bonus Room</a><h1>Admin</h1>
+    ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+    <input type="hidden" name="next" value="${esc(next)}">
+    <label for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" autofocus required>
+    <button class="primary">Sign in</button></form></main>`, false);
+  const live = a.monitor && new Live((code, first, issue) => a.monitor!.update(code, a.version?.() ?? 0, first, issue));
+  app.server.on('close', () => live?.close());
   const token = tokenOf(a.password), tries = new Window(10, 600_000);
   setInterval(() => tries.sweep(), 600_000).unref();
-  const html = (res: FastifyReply, code: number, body: string) => res.code(code).header('cache-control', 'no-store').type('text/html; charset=utf-8').send(body);
-  /** Whether they are signed in, keeping them so for another while if they are. */
-  const signedIn = (req: FastifyRequest, res: FastifyReply) => {
-    if (!same(cookieOf(req), token)) return false;
-    setCookie(req, res, token, KEEP_S);
-    return true;
+  const html = (res: FastifyReply, code: number, body: string) => res.code(code).header('cache-control', 'no-store')
+    .header('referrer-policy', 'no-referrer').header('x-frame-options', 'DENY').type('text/html; charset=utf-8').send(body);
+  // Renew on page navigation only. A late response to a background fetch mustn't sign a user back in after logout.
+  const signedIn = (req: FastifyRequest) => same(cookieOf(req), token);
+  const check = (req: FastifyRequest, res: FastifyReply) => {
+    res.header('cache-control', 'no-store');
+    if (signedIn(req)) return true;
+    res.code(401).send({ error: 'Sign in again.' });
+    return false;
   };
-  const nameOf = (id: string) => a.games.find(g => g.id === id)?.name ?? id;
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) => done(null, new URLSearchParams(body as string)));
 
   app.get('/admin/deploy', (req, res) =>
-    res.header('cache-control', 'no-store').send({ allowed: signedIn(req, res) }));
+    res.header('cache-control', 'no-store').send({ allowed: signedIn(req) }));
   app.post('/admin/deploy', (req, res) => {
-    if (!signedIn(req, res)) return res.code(403).send();
+    if (!signedIn(req)) return res.code(403).send();
     const id = req.headers['x-apply-deploy'];
     return res.code(typeof id === 'string' && a.apply(id) ? 202 : 409).send();
   });
 
-  app.get('/admin', async (req, res) => {
-    if (!signedIn(req, res)) return html(res, 200, login());
-    const kept = await a.list(), ids = [...a.games.map(g => g.id), ...new Set(kept.map(k => k.game))].filter((g, i, all) => all.indexOf(g) === i);
-    const rows = ids.map(id => {
-      const mine = kept.filter(k => k.game === id);
-      return `<tr class="row"><td><a href="/admin/games/${esc(id)}">${esc(nameOf(id))}</a></td><td class="n">${mine.length || '–'}</td><td class="n">${mine[0] ? when(mine[0].at) : '–'}</td></tr>`;
-    }).join('');
-    const open = a.rooms(), people = (r: OpenRoom) => r.players.filter(p => p.connected).length;
-    const rooms = open.length
-      ? `<div class="card"><table><tr><th>Room</th><th>Game</th><th>Host</th><th class="n">Players</th></tr>${open.map(r =>
-        `<tr class="row"><td><a href="/admin/rooms/${esc(r.code)}">${esc(r.code)}</a></td><td>${esc(r.game ? nameOf(r.game) : '–')}<span class="tag">${PHASE[r.phase]}</span></td><td>${esc(r.players.find(p => p.id === r.host)?.name ?? '–')}</td><td class="n">${people(r)}${r.spectators ? ` + ${r.spectators} watching` : ''}</td></tr>`).join('')}</table></div>`
-      : `<div class="card"><p class="empty">No rooms are open.</p></div>`;
-    return html(res, 200, page('Games', `<div class="card"><table><tr><th>Game</th><th class="n">Matches</th><th class="n">Latest</th></tr>${rows}</table></div><h2>Rooms</h2>${rooms}`, true));
+  app.get<{ Querystring: { room?: string } }>('/admin/api/live', { exposeHeadRoute: false }, (req, res) => {
+    if (!check(req, res)) return;
+    const code = req.query.room ?? '';
+    if (typeof code !== 'string' || (code && !ROOM.test(code))) return res.code(400).send();
+    if (!live) return res.code(503).send();
+    res.hijack();
+    live.open(res.raw, code);
+  });
+  app.get<{ Querystring: { room?: string } }>('/admin/api/snapshot', (req, res) => {
+    if (!check(req, res)) return;
+    const code = req.query.room ?? '';
+    if (typeof code !== 'string' || (code && !ROOM.test(code))) return res.code(400).send();
+    return a.monitor ? res.send(a.monitor.update(code, a.version?.() ?? 0, true)) : res.code(503).send();
+  });
+  app.get('/admin/api/matches', async (req, res) => {
+    if (!check(req, res)) return;
+    return res.send((await a.list()).map(k => ({ ...k, at: +k.at })));
+  });
+  app.get<{ Params: { id: string } }>('/admin/api/matches/:id', async (req, res) => {
+    if (!check(req, res)) return;
+    if (!ID.test(req.params.id)) return res.code(404).send();
+    return res.send({ details: await a.details?.(req.params.id) ?? null });
+  });
+  app.get<{ Params: { code: string }; Querystring: { instance?: string; match?: string; from?: string } }>('/admin/api/rooms/:code/log', (req, res) => {
+    if (!check(req, res)) return;
+    const { code } = req.params, { instance, match, from } = req.query;
+    if (!ROOM.test(code) || typeof instance !== 'string' || !/^[0-9a-f]{16}$/.test(instance) ||
+        typeof match !== 'string' || !/^\d{1,9}$/.test(match) || (from !== undefined && (typeof from !== 'string' || !/^\d{1,9}$/.test(from)))) return res.code(400).send();
+    const result = a.monitor?.page(code, instance, Number(match), from === undefined ? undefined : Number(from));
+    return result ? res.send(result) : res.code(404).send();
   });
 
-  app.get<{ Params: { code: string }; Querystring: { failed?: string } }>('/admin/rooms/:code', (req, res) => {
-    if (!signedIn(req, res)) return res.redirect('/admin');
-    const r = a.rooms().find(r => r.code === req.params.code);
-    if (!r) return html(res, 404, page('Not found', '<nav><a href="/admin">← Admin</a></nav><br><div class="card"><p class="empty">That room is closed.</p></div>', true));
-    const rows = r.players.map(p => `<tr class="row"><td>${esc(p.name)}${p.id === r.host ? '<span class="tag">Host</span>' : ''}${p.connected ? '' : '<span class="tag">Away</span>'}</td><td class="n">${
-      r.host && p.id !== r.host && p.connected ? `<form class="inline" method="post" action="/admin/rooms/${esc(r.code)}/host"><input type="hidden" name="id" value="${p.id}"><button class="btn">Make host</button></form>` : ''}</td></tr>`).join('');
-    const failed = req.query.failed !== undefined ? '<p class="error">They couldn’t be made host. They may have left.</p><br>' : '';
-    return html(res, 200, page(`Room ${r.code}`, `<nav><a href="/admin">← Admin</a></nav><br>${failed}<p>${esc(r.game ? nameOf(r.game) : 'No game picked')} · ${PHASE[r.phase]}${r.spectators ? ` · ${r.spectators} watching` : ''}</p>
-<div class="card">${rows ? `<table><tr><th>Player</th><th></th></tr>${rows}</table>` : '<p class="empty">Nobody is in it.</p>'}</div>`, true));
+  const marks = new Window(30, 60_000);
+  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/mark', (req, res) => {
+    if (!check(req, res)) return;
+    if (req.headers['x-admin-action'] !== 'mark') return res.code(403).send();
+    const parsed = MARK.safeParse(req.body);
+    if (!parsed.success || !ROOM.test(req.params.code)) return res.code(400).send();
+    if (!marks.take('admin')) return res.code(429).send();
+    const item = a.monitor?.mark(req.params.code, parsed.data);
+    return item ? res.send(item) : res.code(409).send();
+  });
+
+  // These links and forms also work without the client bundle. No match data is loaded just to open the dashboard.
+  const paths = ['/admin', '/admin/', '/admin/games', '/admin/games/:game', '/admin/rooms/:code', '/admin/rooms/:code/players/:player',
+    '/admin/rooms/:code/log', '/admin/matches', '/admin/matches/:id', '/admin/issues', '/admin/issues/:issue', '/admin/server'];
+  for (const path of paths) app.get<{ Params: { game?: string; code?: string; player?: string; id?: string; issue?: string } }>(path, async (req, res) => {
+    const home = path === '/admin' || path === '/admin/';
+    if (!signedIn(req)) return home || req.headers.accept?.includes('text/html')
+      ? html(res, 200, login('', req.url)) : res.redirect('/admin');
+    setCookie(req, res, token, KEEP_S);
+    const { code, game, player, id, issue } = req.params;
+    if ((game && !GAME.test(game)) || (code && !ROOM.test(code)) || (id && !ID.test(id)) ||
+        (player && !/^-?\d{1,9}$/.test(player)) || (issue && !/^[0-9a-f]{16}$/.test(issue))) return html(res, 404, page(back, false));
+    let content = back;
+    if (home || path === '/admin/games') {
+      content = a.rooms().map(r => `<p><a href="/admin/rooms/${esc(r.code)}">${esc(r.code)}</a></p>`).join('') +
+        a.games.map(g => `<p><a href="/admin/games/${esc(g.id)}">${esc(g.name)}</a></p>`).join('');
+    } else if (code) {
+      const room = a.rooms().find(r => r.code === code);
+      const instance = new URLSearchParams(req.url.split('?')[1]).get('instance');
+      if (instance && /^[a-f0-9]{16}$/.test(instance) && (!room || ('instance' in room && room.instance !== instance))) {
+        return html(res, 200, page(`${back}<p>That room is closed. Open the saved match logs for its history.</p>`));
+      }
+      if (!room) return html(res, 404, page(`${back}<p>That room is closed.</p>`));
+      for (const p of room.players) content += `<p>${esc(p.name)}${p.id === room.host ? ' · Host' : p.connected ? '' : ' · Away'}</p>` +
+        (room.host && p.connected && p.id !== room.host ? `<form method="post" action="/admin/rooms/${esc(room.code)}/host"><input type="hidden" name="id" value="${p.id}"><button>Make host</button></form>` : '');
+    } else if (game) {
+      for (const file of await a.list()) if (file.game === game) content += `<p><a href="/admin/journals/${esc(file.id)}">Download ${esc(file.at.toISOString())} · ${size(file.bytes)}</a></p>`;
+    }
+    return html(res, 200, page(content));
   });
 
   app.post<{ Params: { code: string } }>('/admin/rooms/:code/host', (req, res) => {
-    if (!signedIn(req, res)) return res.code(403).send();
+    if (!signedIn(req)) return res.code(403).send();
     const { code } = req.params, id = req.body instanceof URLSearchParams ? Number(req.body.get('id')) : NaN;
     if (!CODE.test(code)) return res.code(404).send();
-    const done = Number.isInteger(id) && a.makeHost(code, id);
+    const instance = req.body instanceof URLSearchParams ? req.body.get('instance') ?? undefined : undefined;
+    const done = Number.isInteger(id) && a.makeHost(code, id, instance);
+    if (req.headers.accept === 'application/json') return res.header('cache-control', 'no-store').code(done ? 200 : 409).send({ done });
     return res.code(303).header('location', `/admin/rooms/${code}${done ? '' : '?failed'}`).send();
   });
 
-  app.get<{ Params: { game: string } }>('/admin/games/:game', async (req, res) => {
-    if (!signedIn(req, res)) return res.redirect('/admin');
-    const { game } = req.params;
-    if (!GAME.test(game)) return html(res, 404, page('Not found', '<p class="empty">No such game.</p>', true));
-    const mine = (await a.list()).filter(k => k.game === game);
-    const body = mine.length
-      ? `<div class="card"><table><tr><th>Played</th><th class="n">Size</th><th></th></tr>${mine.map(k =>
-        `<tr class="row"><td>${when(k.at)}</td><td class="n">${size(k.bytes)}</td><td class="n"><a class="btn" href="/admin/journals/${k.id}" download="${k.id}.jsonl">Download</a></td></tr>`).join('')}</table></div>`
-      : `<div class="card"><p class="empty">No match files kept for ${esc(nameOf(game))}. Only games that write a journal keep them.</p></div>`;
-    return html(res, 200, page(nameOf(game), `<nav><a href="/admin">← All games</a></nav><br>${body}`, true));
-  });
-
   app.get<{ Params: { id: string } }>('/admin/journals/:id', async (req, res) => {
-    if (!signedIn(req, res)) return res.redirect('/admin');
-    const id = req.params.id.replace(/\.jsonl$/, ''), text = await a.read(id);
-    if (text === null) return html(res, 404, page('Not found', '<p class="empty">That match file is gone.</p>', true));
+    if (!signedIn(req)) return res.redirect('/admin');
+    const id = req.params.id.replace(/\.jsonl$/, ''), text = ID.test(id) ? await a.read(id) : null;
+    if (text === null) return html(res, 404, page(back + '<p>That match file is gone.</p>', false));
     return res.header('cache-control', 'no-store').header('content-disposition', `attachment; filename="${id}.jsonl"`).type('application/x-ndjson; charset=utf-8').send(text);
   });
 
   app.post('/admin/login', async (req, res) => {
     const who = a.visitor(req.raw);
+    const to = req.body instanceof URLSearchParams ? req.body.get('next') : null;
+    const safe = to && /^\/admin(?:[/?]|$)/.test(to) && !/[\\\p{C}]/u.test(to) ? new URL(to, 'http://localhost') : null;
+    const next = safe && /^\/admin(?:\/|$)/.test(safe.pathname) ? safe.pathname + safe.search + safe.hash : '/admin';
     if (tries.full(who)) return html(res, 429, login('Too many tries. Try again in a few minutes.'));
     const given = req.body instanceof URLSearchParams ? req.body.get('password') ?? '' : '';
-    if (!same(tokenOf(given), token)) { tries.take(who); return html(res, 401, login('That isn’t the password.')); }
+    if (!same(tokenOf(given), token)) { tries.take(who); return html(res, 401, login('That isn’t the password.', next)); }
     setCookie(req, res, token, KEEP_S);
-    return res.code(303).header('location', '/admin').send();
+    return res.code(303).header('cache-control', 'no-store').header('location', next).send();
   });
 
   app.post('/admin/logout', async (req, res) => {
+    if (same(cookieOf(req), token)) live?.close();
     setCookie(req, res, '', 0);
     return res.code(303).header('location', '/admin').send();
   });

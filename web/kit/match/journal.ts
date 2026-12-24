@@ -24,7 +24,7 @@ export class Journal {
       legend: {
         ...legend,
         end: legend.end ?? 'The result, and everyone\'s totals.',
-        stopped: 'The host ended the match before it finished.',
+        stopped: 'The match stopped before it finished.',
         full: 'The journal grew too long, and this many lines were left out.',
       },
       started: new Date().toISOString(),

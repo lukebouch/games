@@ -31,8 +31,10 @@ type Options = {
   /** For a person at a terminal rather than for jq. */
   pretty?: boolean;
   keep?: number;
+  /** A private admin feed sees only events that passed the flood limit. */
+  notice?: Log;
 };
-export function logger({ dir, now = Date.now, out = s => void process.stdout.write(s), pretty = false, keep = KEEP_DAYS }: Options = {}): Log {
+export function logger({ dir, now = Date.now, out = s => void process.stdout.write(s), pretty = false, keep = KEEP_DAYS, notice }: Options = {}): Log {
   let day = '', fd: number | null = null, broken = false;
   const counts = new Map<string, { minute: number; n: number; dropped: number }>();
   const fail = (e: unknown) => {
@@ -59,6 +61,7 @@ export function logger({ dir, now = Date.now, out = s => void process.stdout.wri
     let c = counts.get(event);
     if (!c || c.minute !== minute) counts.set(event, c = { minute, n: 0, dropped: c?.dropped ?? 0 });
     if (++c.n > PER_MINUTE) { c.dropped++; return; }
+    notice?.(level, event, fields);
     const t = new Date(at).toISOString(), extra = c.dropped ? { dropped: c.dropped } : {};
     c.dropped = 0;
     let line: string;
@@ -85,6 +88,3 @@ function readable(t: string, level: Level, event: string, fields: Fields) {
   const pairs = Object.entries(rest).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`);
   return `${t.slice(11, 19)} ${level.padEnd(5)} ${event} ${pairs.join(' ')}\n${typeof stack === 'string' ? stack + '\n' : ''}`;
 }
-
-/** The server's own, set up from the environment. */
-export const log = logger({ dir: process.env.LOG_DIR || undefined, pretty: !!process.stdout.isTTY });

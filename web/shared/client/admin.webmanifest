@@ -1,0 +1,11 @@
+{
+  "id": "/admin",
+  "name": "Bonus Room Admin",
+  "short_name": "Room Admin",
+  "display": "standalone",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "background_color": "#201f1c",
+  "theme_color": "#201f1c",
+  "icons": [{ "src": "./admin-v1.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

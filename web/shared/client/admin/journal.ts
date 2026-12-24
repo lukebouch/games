@@ -181,7 +181,7 @@ export function describeLine(line: Line, names: Map<number, string>): string {
         words(line.plan), line.role === 'escort' ? 'escort ' + who(line.with) : words(line.role), words(line.errand));
     }
     case 'end': return words(line.result) || (number(line.escaped) ? who(line.escaped) + ' escaped' : 'Match finished');
-    case 'stopped': return 'The host ended the match early';
+    case 'stopped': return 'The match ended early';
     case 'full': return number(line.dropped) ? `Log full · ${line.dropped.toLocaleString()} ${line.dropped === 1 ? 'line' : 'lines'} omitted` : 'Log full';
     case 'hit': return number(line.guard) ? `${by} hit guard #${line.guard}${weapon} · ${words(line.hp)} health left`
       : `${by} hit ${on}${weapon}` + (line.safe ? ' · didn’t count' : '');

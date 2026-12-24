@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
+import type { Diagnostics } from '../monitor.ts';
 import { ID, KEEP, Journals, about } from '../server/journals.ts';
 
 test('a journal can be read back by its id, and by nothing else', async () => {
@@ -15,22 +15,100 @@ test('a journal can be read back by its id, and by nothing else', async () => {
 test('journals are written to their directory, and only the newest are kept', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'journals-'));
   try {
-    const ids = Array.from({ length: KEEP + 5 }, (_, i) => new Journals(dir).keep('g', `${i}\n`));
-    for (let i = 0; i < 100 && readdirSync(dir).length !== KEEP; i++) await wait(20);
+    const db = new Journals(dir);
+    for (let i = 0; i < KEEP + 4; i++) {
+      const id = '2001-01-02T03-04-05-g-' + i.toString(16).padStart(20, '0');
+      writeFileSync(join(dir, id + '.jsonl'), String(i));
+      if (i === 0) writeFileSync(join(dir, id + '.admin'), 'discarded');
+    }
+    const id = db.keep('g', 'newest\n');
+    await db.flush();
     assert.equal(readdirSync(dir).length, KEEP);
     // A server started afresh still finds it on disk.
-    assert.equal(await new Journals(dir).read(ids.at(-1)!), `${KEEP + 4}\n`);
+    assert.equal(await new Journals(dir).read(id), 'newest\n');
   } finally { rmSync(dir, { recursive: true }); }
 });
 test('lists every kept journal, newest first, with its game, time and size', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'journals-'));
   try {
-    const first = new Journals(dir).keep('chess-club', 'abc'), j = new Journals(dir), second = j.keep('paintball', 'ab');
-    for (let i = 0; i < 100 && readdirSync(dir).length !== 2; i++) await wait(20);
+    const other = new Journals(dir), first = other.keep('chess-club', 'abc'), j = new Journals(dir), second = j.keep('paintball', 'ab');
+    await Promise.all([other.flush(), j.flush()]);
     const all = await j.list();
     assert.deepEqual(all.map(k => [k.game, k.bytes]).sort(), [['chess-club', 3], ['paintball', 2]]);
     assert.ok(all.every(k => k.at instanceof Date && Math.abs(Date.now() - +k.at) < 60_000));
     assert.ok(all.findIndex(k => k.id === second) <= all.findIndex(k => k.id === first));
     assert.equal(about('nonsense'), null);
   } finally { rmSync(dir, { recursive: true }); }
+});
+
+const report = (room: string): Diagnostics => {
+  const place = { room, instance: '0123456789abcdef', match: 1 };
+  return {
+    place, players: [{ id: 1, name: 'Ann' }], seconds: 45, result: 'Ann won', build: 'test',
+    samples: [{ at: 250, peakMs: 2.4, ticks: 60, match: 1, players: [{ id: 1, fps: 48, rtt: 53, incoming: 20, outgoing: 800 }], incoming: 80, outgoing: 3000 }],
+    issues: [{ id: '1123456789abcdef', at: 250, event: 'admin.mark', level: 'warn', message: 'Private note', place, seconds: 23, player: 1, line: 185 }],
+  };
+};
+test('private diagnostics survive a restart, separate from downloads, and Quick Play stays private without them', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'journals-'));
+  try {
+    const j = new Journals(dir), text = '{"k":"match"}\n', saved = report('AB3');
+    const id = j.keep('paintball', text, saved), quick = j.keep('paintball', text, report('quick-12'));
+    assert.equal(j.version, 2);
+    assert.equal(await j.read(id), text);
+    assert.equal(await j.read(quick), null);
+    assert.deepEqual(await j.details(id), saved);
+    assert.equal((await j.list()).length, 2);
+    await j.flush();
+    const back = new Journals(dir);
+    assert.equal(statSync(join(dir, id + '.admin')).mode & 0o777, 0o600);
+    assert.equal(await back.read(quick), null);
+    assert.equal(await back.read(quick, true), text);
+    assert.equal(await back.read(id), text);
+    assert.deepEqual(await back.details(id), saved);
+    const row = (await back.list()).find(f => f.id === id)!;
+    assert.equal(row.game, 'paintball');
+    assert.equal(row.issues, 1);
+    assert.equal(row.result, 'Ann won');
+    assert.equal(row.place?.room, 'AB3');
+    assert.doesNotMatch(JSON.stringify(row), /Private note/);
+    rmSync(join(dir, quick + '.admin'));
+    assert.equal(await back.read(quick), null);
+    rmSync(join(dir, id + '.jsonl'));
+    assert.equal(await back.details(id), null);
+    const final = back.keep('paintball', text);
+    await back.flush();
+    assert.ok(!readdirSync(dir).includes(id + '.admin'));
+    assert.equal(await back.read(final), text);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('legacy logs, missing results, long headers and corrupt private files are still readable', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'journals-'));
+  try {
+    const j = new Journals(dir), guard = { id: 1, name: 'Tony' }, friend = { id: 2, name: 'Kate' };
+    const first = j.keep('night-shift', JSON.stringify({ k: 'match', guard, raccoons: [friend] }) + '\n{"k":"stopped","t":70}\n');
+    const long = j.keep('paintball', JSON.stringify({ k: 'match', fps: 'x'.repeat(130_000) }) + '\n' +
+      JSON.stringify({ k: 'end', result: 'Red won', players: [guard], t: 10 }) + '\n{"k":"full","dropped":50}\n');
+    const bad = j.keep('boom-party', 'bad-line\n');
+    await j.flush();
+    writeFileSync(join(dir, first + '.admin'), '{"players":"invalid"}\n{}');
+    const back = new Journals(dir), files = await back.list();
+    assert.equal(await back.details(first), null);
+    assert.equal(files.length, 3);
+    assert.deepEqual(files.find(f => f.id === first)?.players, [guard, friend]);
+    assert.equal(files.find(f => f.id === first)?.result, 'Stopped early');
+    assert.equal(files.find(f => f.id === long)?.result, 'Red won');
+    assert.deepEqual(files.find(f => f.id === long)?.players, [guard]);
+    assert.equal(await back.read(bad), 'bad-line\n');
+  } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('with no directory the latest twenty records keep their diagnostics and older ones expire together', async () => {
+  const j = new Journals();
+  const ids = Array.from({ length: 21 }, () => j.keep('g', 'text', report('AB3')));
+  assert.equal((await j.list()).length, 20);
+  assert.equal(await j.read(ids[0]), null);
+  assert.equal(await j.details(ids[0]), null);
+  assert.ok(await j.details(ids[1]));
 });

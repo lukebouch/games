@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { boomParty } from '../../games/boom-party/match.ts';
+import { Monitor } from '../server/monitor.ts';
+import { Traffic } from '../server/traffic.ts';
+import { Room, type Player } from '../server/room.ts';
+import { merge } from '../client/admin/data.ts';
+import type { Diagnostics } from '../monitor.ts';
+
+function setup() {
+  let time = 100_000;
+  const now = () => time, rooms = new Map<string, Room>(), traffic = new Traffic(now);
+  const monitor = new Monitor(rooms, traffic, 'test-build', now);
+  const kept: { log: string; details: Diagnostics }[] = [];
+  const room = new Room('ABC', [boomParty], now, monitor.notice, (_, log, r, reason) => {
+    kept.push({ log, details: monitor.archive(r, reason) });
+    return 'file-' + kept.length;
+  });
+  rooms.set(room.code, room);
+  const p = room.join('Ann', 'private-token', () => {}) as Player, q = room.join('Bob', 'other-token', () => {}) as Player;
+  room.pick(p, boomParty.info.id);
+  room.start(p);
+  const ws = { OPEN: 1, readyState: 1, bufferedAmount: 0 } as const;
+  traffic.join(ws, room, p);
+  const sample = (ticks = 60) => {
+    for (let i = 0; i < ticks; i++) { monitor.step(2.51); monitor.roomStep(room, 1.48); }
+    time += 1000;
+    monitor.sample();
+  };
+  const view = () => monitor.update('ABC', kept.length, true);
+  return { room, rooms, p, q, kept, ws, monitor, traffic, view, sample, now };
+}
+
+test('read-only snapshots and subsequent events have bounded histories, server, room and player measurements', () => {
+  const { monitor, traffic, ws, p, room, view, sample } = setup();
+  assert.equal(view().rooms[0].phase, 'match');
+  traffic.sent(ws, '🐟', false);
+  traffic.received(ws, Buffer.from('hi'));
+  for (let i = 0; i < 60 * 5; i++) room.tick();
+  room.fps(p, 1, { avg: 55, min: 50, max: 60 });
+  sample();
+  const first = view(), detail = first.detail!;
+  assert.equal(first.server.outgoing, 4);
+  assert.equal(first.server.incoming, 2);
+  assert.equal(first.server.ticks, 60);
+  assert.equal(first.server.peakMs, 2.5);
+  assert.equal(detail.sample.peakMs, 1.5);
+  assert.equal(detail.sample.players[0].outgoing, 4);
+  assert.equal(detail.players[0].fps?.avg, 55);
+  assert.ok(detail.stats?.players?.some(o => o.name === 'Ann'));
+  assert.ok(detail.lines > 0);
+  assert.equal(monitor.page('ABC', detail.instance, 1, 0)?.total, detail.lines);
+  assert.doesNotMatch(JSON.stringify(first), /private-token|other-token/);
+  assert.equal(monitor.update('', 0, false).detail, undefined);
+  for (let i = 0; i < 121; i++) sample();
+  const last = view();
+  assert.equal(last.previous?.server.length, 119);
+  assert.equal(last.previous?.room.length, 119);
+  assert.equal(last.server.outgoing, 0);
+  assert.equal(first.server.outgoing, 4);
+  assert.equal(merge(undefined, last).samples.length, 120);
+  sample(32);
+  const next = monitor.update('ABC', 0, false);
+  assert.equal(next.previous, undefined);
+  assert.equal(next.issues?.at(-1)?.event, 'server.slow');
+  const merged = merge(merge(undefined, last), next);
+  assert.equal(merged.samples.length, 120);
+  assert.equal(merged.history.length, 120);
+  assert.equal(merged.history.at(-1)?.ticks, 32);
+  assert.equal(merge(merged, monitor.update('ABC', 0, false, merged.issues.at(-1)!.id)).samples.length, 120);
+});
+
+test('low frame reports consider battery saver and FPS limits, expire and start fresh on a rematch', () => {
+  const { room, p, q, view, sample } = setup();
+  const screen = { w: 375, h: 820, dpr: 2, saver: true };
+  const fps = { min: 12, avg: 20, max: 30 };
+  room.device(p, 1, screen);
+  room.device(q, 1, { ...screen, saver: false, cap: 30 });
+  room.fps(p, 1, fps); room.fps(q, 1, fps);
+  sample();
+  assert.equal(view().issues?.length, 0);
+  for (let i = 0; i < 300; i++) room.tick();
+  room.fps(q, 1, { ...fps, avg: 13 });
+  sample(); sample();
+  assert.deepEqual(view().issues?.map(i => [i.event, i.player]), [['frames.low', q.id]]);
+  for (let i = 0; i < 60 * 13; i++) room.tick();
+  sample();
+  assert.ok(view().detail?.players.every(player => !player.fps));
+  room.toSetup(p); room.start(p);
+  sample();
+  assert.equal(view().rooms[0].match, 2);
+  assert.equal(view().rooms[0].issues, 0);
+  assert.ok(view().detail?.players.every(player => !player.fps && !player.device));
+});
+
+test('only diagnostic fields reach admins, with bounded recent issues and incremental updates', () => {
+  const { monitor, room, ws, traffic, p, sample, view } = setup();
+  monitor.notice('warn', 'voice', { room: 'ABC', player: p.id, text: 'Voice failed', detail: { outcome: 'failed', address: 'secret' }, who: 'secret', token: 'secret' });
+  const first = view();
+  assert.doesNotMatch(JSON.stringify(first), /secret/);
+  assert.deepEqual(first.issues?.[0].detail, { outcome: 'failed' });
+  const after = first.issues![0].id;
+  assert.equal(monitor.update('ABC', 0, false, after).issues, undefined);
+  traffic.ping(ws);
+  sample();
+  traffic.pong(ws);
+  traffic.resync(ws); traffic.resync(ws); traffic.resync(ws);
+  traffic.blocked(ws);
+  sample();
+  traffic.leave(ws, true); room.leave(p);
+  sample();
+  const next = monitor.update('ABC', 0, false, after);
+  assert.deepEqual(next.issues?.map(i => i.event).sort(), ['connection.delay', 'connection.lost', 'connection.resync', 'connection.slow']);
+  assert.equal(merge(merge(undefined, first), next).issues.length, 5);
+  for (let i = 0; i < 210; i++) monitor.notice('error', 'client.error', { room: 'ABC', text: 'error ' + i });
+  assert.equal(view().issues?.length, 200);
+  assert.equal(view().issues?.[0].message, 'error 10');
+  assert.equal(monitor.archive(room).issues.length, 60);
+});
+
+test('marking a moment survives saving the journal but never leaks to players or attaches to a different match or room', () => {
+  const { monitor, room, rooms, p, kept, view, sample } = setup();
+  sample();
+  const { instance, lines } = view().detail!;
+  const mark = { instance, match: 1, player: p.id, line: lines, seconds: 0, note: '  Private note  ' };
+  assert.equal(monitor.mark('ABC', { ...mark, player: 100 }), null);
+  assert.equal(monitor.mark('ABC', { ...mark, line: lines + 1 }), null);
+  assert.equal(monitor.mark('ABC', { ...mark, seconds: 300 }), null);
+  for (let i = 0; i < 180; i++) room.tick();
+  const item = monitor.mark('ABC', mark)!;
+  assert.equal(item.message, 'Private note');
+  assert.equal(item.seconds, 0);
+  assert.equal(item.line, lines);
+  room.toSetup(p);
+  assert.equal(view().rooms[0].journal, 'file-1');
+  assert.equal(kept[0].details.seconds, 3);
+  assert.equal(kept[0].details.result, 'Stopped early');
+  assert.equal(kept[0].details.issues[0].id, item.id);
+  assert.doesNotMatch(kept[0].log, /Private note|admin.mark|private-token/);
+  assert.equal(monitor.mark('ABC', mark), null);
+  room.start(p);
+  assert.equal(monitor.page('ABC', instance, 1), null);
+  assert.equal(monitor.mark('ABC', mark), null);
+  assert.equal(monitor.archive(room).issues.length, 0);
+  assert.equal(monitor.archive(room).samples.length, 0);
+  const next = new Room('ABC', [boomParty]);
+  const newPlayer = next.join('New', 'new-token', () => {}) as Player;
+  next.join('Another', 'new-token-2', () => {});
+  next.pick(newPlayer, boomParty.info.id); next.start(newPlayer);
+  rooms.set('ABC', next);
+  assert.equal(next.matches, 1);
+  assert.notEqual(view().detail?.instance, instance);
+  assert.equal(monitor.mark('ABC', mark), null);
+  assert.equal(monitor.page('ABC', instance, 1), null);
+  assert.equal(view().rooms[0].issues, 0);
+});

@@ -5,12 +5,12 @@ import { QUICK, CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg 
 import { games } from '../../games/server.ts';
 import { OFF } from '../../games/shelf.ts';
 import { clock } from './music.ts';
-import { Room, type Player, type Spectator } from './room.ts';
+import { Room, type Keep, type Player, type Spectator } from './room.ts';
 import { fullest } from './quick.ts';
 import { LIMITS, Window, visitor } from './limits.ts';
 import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
-import { errorOf, log, who } from './log.ts';
+import { errorOf, logger, who } from './log.ts';
 import { Journals } from './journals.ts';
 import { signedInAs } from './admin.ts';
 import { DeployFeed } from './deploy.ts';
@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { keepRooms, takeRooms } from './restart.ts';
 import { Relays } from './relay.ts';
 import { Traffic } from './traffic.ts';
+import { Monitor } from './monitor.ts';
 
 // Written down before the process goes. Docker starts it again.
 for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
@@ -25,17 +26,18 @@ for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.o
 const port = Number(process.env.PORT ?? 3000);
 const rooms = new Map<string, Room>();
 const traffic = process.env.ADMIN_PASSWORD ? new Traffic() : undefined;
-if (traffic) setInterval(() => traffic.sample(rooms.values()), 1000);
-// A room stays open for a minute after its last player leaves, in case they come back.
+const build = buildOf();
+const monitor = traffic && new Monitor(rooms, traffic, build);
+if (monitor) setInterval(() => monitor.sample(), 1000);
+const log = logger({ dir: process.env.LOG_DIR || undefined, pretty: !!process.stdout.isTTY, notice: monitor?.notice });
 /** Matches' journals go beside the logs, or with none only stay in memory for a while. */
 const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
-const build = buildOf();
-/** What a deploy is doing, from what scripts/deploy.sh writes beside the logs. */
+const keep: Keep = (game, text, room, reason) => journals.keep(game, text, monitor?.archive(room, reason));
 /** Where the rooms open when the server stops are kept for the next one, which opens them again. */
 const kept = process.env.LOG_DIR ? join(process.env.LOG_DIR, 'rooms.json') : undefined;
 const playable = () => games.filter(g => !OFF.includes(g.info.id));
 if (kept) for (const saved of takeRooms(kept)) {
-  try { rooms.set(saved.code, Room.restore(saved, playable(), undefined, log, (game, text) => journals.keep(game, text))); }
+  try { rooms.set(saved.code, Room.restore(saved, playable(), undefined, log, keep)); }
   catch (e) { log('error', 'room.restore.failed', { room: saved.code, ...errorOf(e) }); }
 }
 // Without a key, voice calls only work between browsers that can reach each other.
@@ -51,16 +53,14 @@ if (TURN_KEY_ID && TURN_KEY_API_TOKEN) {
 const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
 const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
   // The admin page is there only with a password to sign in with.
-  process.env.ADMIN_PASSWORD ? {
+  monitor && process.env.ADMIN_PASSWORD ? {
     apply: id => deploys.apply(id), password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
-    list: () => journals.list(), read: id => journals.read(id), visitor,
-    rooms: () => [...rooms.values()].reverse().map(r => ({
-      code: r.code, game: r.game?.info.id ?? '', phase: r.phase, host: r.host, spectators: r.spectators.size,
-      players: r.players.map(({ id, name, connected }) => ({ id, name, connected })),
-    })),
-    makeHost: (code, id) => {
-      const r = rooms.get(code), done = !!r?.makeHost(id);
-      if (done) log('info', 'room.host', { ...r!.facts(), by: 'admin' });
+    monitor, rooms: () => monitor.summaries(), visitor,
+    list: () => journals.list(), version: () => journals.version,
+    read: id => journals.read(id, true), details: id => journals.details(id),
+    makeHost: (code, id, instance) => {
+      const r = rooms.get(code), done = !!r && (!instance || instance === monitor.instance(r)) && r.makeHost(id);
+      if (done) log('info', 'room.host', { ...r.facts(), by: 'admin' });
       return done;
     },
   } : undefined, (req, res) => deploys.listen(req, res),
@@ -95,6 +95,7 @@ function newTv(): string {
 /** Closes a room whose game broke, so the others carry on. */
 function shut(r: Room, why: unknown) {
   log('error', 'room.crash', { ...r.facts(), ...errorOf(why) });
+  if (monitor) r.abandoned('Room crashed');
   if (rooms.get(r.code) === r) rooms.delete(r.code);
   creator.delete(r);
   traffic?.close(r);
@@ -159,7 +160,7 @@ wss.on('connection', (ws, req) => {
       if (joined) traffic?.received(ws, data);
       receive(String(data));
       if (!joined) traffic?.received(ws, data);
-    } catch (e) { log('error', 'message.failed', { msg: doing, ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
+    } catch (e) { log('error', 'message.failed', { msg: doing, ...(me && { player: me.id }), ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
   });
   // A connection that stalls for a moment is sent no views until it drains (see Room), rather than dropped: the rest is
   // small. Only one that has been stuck for long, or holds more than anyone should, goes, as no browser is reading it.
@@ -231,7 +232,7 @@ wss.on('connection', (ws, req) => {
       if (--reports < 0) return;
       const { what, where, text, stack, build: page, detail } = m;
       return log(what === 'voice' ? (detail?.outcome === 'connected' ? 'info' : 'warn') : 'error', what === 'voice' ? 'voice' : 'client.error',
-        { where, text, ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
+        { where, text, ...(me && { player: me.id }), ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
     }
     // Also how a browser knows it is still connected, so whoever is waiting for a room is answered too.
     if (m.t === 'sync' && (spectator || tv || unwait || (me && sockets.get(me) === ws))) send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
@@ -268,7 +269,7 @@ wss.on('connection', (ws, req) => {
         if (rooms.size >= 200) return fail('The server is full. Try again soon.');
         if (!creates.take(ip)) return fail('Too many new matches. Try again in a few minutes.');
         // Outside the code alphabet, so no invitation, spectator or TV can address it.
-        target = Room.quick('quick-' + randomUUID(), game, log);
+        target = Room.quick('quick-' + randomUUID(), game, log, monitor ? keep : undefined);
         rooms.set(target.code, target);
       }
       quick(target);
@@ -286,7 +287,7 @@ wss.on('connection', (ws, req) => {
         if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
         code ||= newCode();
-        const made = new Room(code, playable(), undefined, log, (game, text) => journals.keep(game, text));
+        const made = new Room(code, playable(), undefined, log, keep);
         rooms.set(code, made); creator.set(made, ip);
         created = true;
         log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });
@@ -314,7 +315,7 @@ wss.on('connection', (ws, req) => {
         log('warn', 'quick.report', { ...room.facts(), by: me.id, player: player.id, reason: m.reason, who: who(ip) });
         return;
       }
-      if (room.playlist && m.t !== 'input' && m.t !== 'leave') return;
+      if (room.playlist && m.t !== 'input' && m.t !== 'leave' && !(monitor && (m.t === 'fps' || m.t === 'device'))) return;
       if (m.t === 'start') room.start(me);
       else if (m.t === 'pick') room.pick(me, m.game, m.settings);
       else if (m.t === 'set') room.configure(me, m.key, m.value);
@@ -342,12 +343,14 @@ wss.on('connection', (ws, req) => {
 });
 
 let last = performance.now(), owed = 0;
-setInterval(() => {
+const simulation = setInterval(() => {
   const now = performance.now();
   owed = Math.min(0.1, owed + (now - last) / 1000);
   last = now;
-  for (; owed >= TICK; owed -= TICK, traffic?.nextTick())
+  for (; owed >= TICK; owed -= TICK, traffic?.nextTick()) {
+    const started = monitor ? performance.now() : 0;
     for (const r of rooms.values()) {
+      const before = monitor ? performance.now() : 0;
       try {
         if (r.playlist) {
           for (const p of r.players) if (p.connected && r.idle(p)) {
@@ -365,8 +368,16 @@ setInterval(() => {
         }
         r.tick();
       } catch (e) { shut(r, e); continue; }
-      if (r.playlist ? !r.players.length : r.empty > 60) { rooms.delete(r.code); creator.delete(r); traffic?.close(r); for (const s of r.spectators) s.close(); log('info', 'room.close', { ...r.facts(), rooms: rooms.size }); }
+      monitor?.roomStep(r, performance.now() - before);
+      if (r.playlist ? !r.players.length : r.empty > 60) {
+        if (monitor) r.abandoned('Everyone left');
+        rooms.delete(r.code); creator.delete(r); traffic?.close(r);
+        for (const s of r.spectators) s.close();
+        log('info', 'room.close', { ...r.facts(), rooms: rooms.size });
+      }
     }
+    monitor?.step(performance.now() - started);
+  }
 }, 4);
 
 // Docker stops it this way, as when an update is applied. Its rooms are kept for the server that comes next, and every
@@ -375,6 +386,8 @@ let stopping = false;
 process.on('SIGTERM', () => {
   if (stopping) return;
   stopping = true;
+  clearInterval(simulation);
+  if (kept && monitor) for (const r of rooms.values()) r.abandoned('Server restart');
   if (kept) try {
     const open = [...rooms.values()].filter(r => !r.playlist).map(r => r.save()).filter(r => r.players.length);
     keepRooms(kept, open);
@@ -382,9 +395,10 @@ process.on('SIGTERM', () => {
   } catch (e) { log('error', 'rooms.keep.failed', errorOf(e)); }
   for (const ws of wss.clients) ws.close(1012, 'restarting');
   deploys.stop();
-  // A moment for the closes to go out.
-  setTimeout(() => process.exit(0), 500);
-  http.close(() => process.exit(0));
+  // Give sockets a moment to close, and finish any journal written during the restart.
+  const closed = new Promise<void>(resolve => { http.close(() => resolve()); setTimeout(resolve, 500); });
+  setTimeout(() => process.exit(1), 5000).unref();
+  void Promise.all([closed, journals.flush()]).then(() => process.exit(0));
 });
 
 http.listen(port, () => {

@@ -1,6 +1,10 @@
 // What the server and browsers agree on, whatever the game.
 import type { Cue } from './music.ts';
 
+/** Bump for incompatible wire or game changes (see README). Unversioned peers always mean v1. */
+export const PROTOCOL = 1;
+export const compatible = (version: unknown = 1) => version === PROTOCOL;
+
 export const TICK = 1 / 60;
 /** How many people a room holds. Each game seats only so many of them: see seatsFor. */
 export const MAX_PLAYERS = 24;
@@ -72,7 +76,7 @@ export type RoomView = {
   /** Who last changed a setting: the host, or an admin. */
   setBy?: number;
 };
-/** `build` is the server's, or '' in development. A page from another build is out of date. */
+/** `build` is the server's, or '' in development. Only protocol determines compatibility. */
 export type ServerMsg =
   | { t: 'room'; room: RoomView }
   // 30 times a second while a match is on; only its game knows what is inside. `view` is everything, sent first and whenever
@@ -81,15 +85,15 @@ export type ServerMsg =
   | { t: 'view'; n: number; view: unknown; own: unknown }
   | { t: 'v'; n: number; d?: unknown; o?: unknown }
   | { t: 'sync'; at: number; clock: number }
-  | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string; admin?: true } // `admin`: signed in to the admin page (shared/server/admin.ts), so may do all the host can
-  | { t: 'watching'; code: string; build?: string }
-  | { t: 'waiting'; code: string; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
-  | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room
+  | { t: 'joined'; id: number; code: string; token: string; created: boolean; protocol?: number; build?: string; admin?: true } // `admin`: signed in to the admin page (shared/server/admin.ts), so may do all the host can
+  | { t: 'watching'; code: string; protocol?: number; build?: string }
+  | { t: 'waiting'; code: string; protocol?: number; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
+  | { t: 'tv'; tv: string; protocol?: number; build?: string } // a TV's code, which it shows while it shows no room
   | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number; relay?: Relay } // they are in the voice call. Said again when there is a new `relay` login
   | { t: 'nocall'; refused: boolean; wait: number } // not let in: the host said no, or they asked again too soon. They can ask again in `wait` seconds
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
-  | { t: 'error'; text: string };
+  | { t: 'error'; text: string; protocol?: number; build?: string };
 /** A login to the server that passes sound on between browsers that can't reach each other (shared/server/relay.ts). */
 export type Relay = { urls: string[]; username: string; credential: string };
 export type FrameRates = { min: number; max: number; avg: number };
@@ -102,10 +106,10 @@ export type ClientMsg =
   | ({ t: 'fps'; match: number } & FrameRates & Drawing)
   | ({ t: 'device'; match: number } & Device) // once a match, as their FPS start to be counted
   | { t: 'flag'; match: number; id: number; reason: 'cheating' | 'disruption' }
-  | { t: 'quick'; token: string }
-  | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
-  | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
-  | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any
+  | { t: 'quick'; protocol?: number; token: string }
+  | { t: 'join'; protocol?: number; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
+  | { t: 'watch'; protocol?: number; code: string } // spectate a room, or wait for it to be created
+  | { t: 'tv'; protocol?: number; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any
   | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
   | { t: 'set'; key: string; value: number } // host

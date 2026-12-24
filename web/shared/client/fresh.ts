@@ -14,13 +14,19 @@ export function stale(mine: string, theirs: string, tried: string | null): '' | 
   if (!mine || !theirs || mine === theirs) return '';
   return tried !== null && tried !== theirs ? 'reload' : 'say';
 }
-const TRIED = 'reloaded', BACK = 'rejoin';
+const TRIED = 'reloaded', BACK = 'rejoin', LAST = 'reloadTime';
 /** The build last reloaded for, or null if that can't be remembered. */
 export function tried() { try { return sessionStorage.getItem(TRIED) ?? ''; } catch { return null; } }
 type Back = { code: string; spectating: boolean; name: string; restarted?: boolean; draft?: boolean };
 /** Reloads, and comes back into the same room. `restarted` is that the server restarted meanwhile, as for an update. */
 export function reload(to: Back, build: string, manual = false) {
-  try { sessionStorage.setItem(TRIED, build); sessionStorage.setItem(BACK, JSON.stringify(to)); } catch { if (!manual) return false; }
+  try {
+    // The deploy feed and socket can point at different builds during a rollout.
+    if (!manual && Date.now() - Number(sessionStorage.getItem(LAST)) < 30_000) return false;
+    sessionStorage.setItem(LAST, String(Date.now()));
+    sessionStorage.setItem(TRIED, build);
+    sessionStorage.setItem(BACK, JSON.stringify(to));
+  } catch { if (!manual) return false; }
   location.reload();
   return true;
 }

@@ -13,10 +13,10 @@ const fps = z.number().int().min(0).max(2000);
 const pixels = z.number().int().min(0).max(20_000);
 const KINDS = [
   kind('flag', { match: id, id, reason: z.enum(['cheating', 'disruption']) }),
-  kind('quick', { token: word.transform(s => s.slice(0, 64)) }),
-  kind('join', { name, code, token: word.transform(s => s.slice(0, 64)), back: flag }),
-  kind('watch', { code }),
-  kind('tv', { key: word.transform(s => s.slice(0, 64)), tv: code, code }),
+  kind('quick', { protocol: raw, token: word.transform(s => s.slice(0, 64)) }),
+  kind('join', { protocol: raw, name, code, token: word.transform(s => s.slice(0, 64)), back: flag }),
+  kind('watch', { protocol: raw, code }),
+  kind('tv', { protocol: raw, key: word.transform(s => s.slice(0, 64)), tv: code, code }),
   kind('cast', { tv: code }),
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('set', { key: raw, value: raw }),

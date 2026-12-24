@@ -1,3 +1,4 @@
+import { PROTOCOL } from '../protocol.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -86,14 +87,14 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
     assert.equal((await watch(hostile)).reply.text, 'Room codes are 3 letters or numbers.');
     assert.equal((await watch('??')).reply.text, 'Room codes are 3 letters or numbers.');
     const gone = await watch('new'), early = await watch('new');
-    assert.deepEqual(gone.reply, { t: 'waiting', code: 'NEW', build });
-    assert.deepEqual(early.reply, { t: 'waiting', code: 'NEW', build });
+    assert.deepEqual(gone.reply, { t: 'waiting', code: 'NEW', protocol: PROTOCOL, build });
+    assert.deepEqual(early.reply, { t: 'waiting', code: 'NEW', protocol: PROTOCOL, build });
     for (const m of [join('Sneak', 'NEW'), { t: 'watch', code: 'AAA' }]) early.ws.send(JSON.stringify(m)); // ignored while waiting
     gone.ws.send(JSON.stringify({ t: 'leave' })); await gone.closed;
     const heard = new Promise<any[]>(done => { const all: any[] = []; early.ws.on('message', d => { all.push(JSON.parse(String(d))); if (all.length === 2) done(all); }); });
     assert.equal((await go(join('Maker', 'new'))).reply.created, true);
     const [first, second] = await heard;
-    assert.deepEqual(first, { t: 'watching', code: 'NEW', build });
+    assert.deepEqual(first, { t: 'watching', code: 'NEW', protocol: PROTOCOL, build });
     assert.deepEqual([second.t, second.room.spectators, second.room.players.length], ['room', 1, 1]);
     // Spectators of a room that closes wait for the next one, without reconnecting.
     const again = await go(join('Bye', 'BYE')), fan = await watch('BYE');
@@ -105,7 +106,7 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
     assert.equal((await go(join('Bye', 'BYE'))).reply.created, true);
     await reopened;
     const eye = await watch('aaa');
-    assert.deepEqual(eye.reply, { t: 'watching', code: 'AAA', build });
+    assert.deepEqual(eye.reply, { t: 'watching', code: 'AAA', protocol: PROTOCOL, build });
     for (const m of [{ t: 'pick', game: 'boom-party' }, join('Sneak', 'AAA'), { t: 'start' }, { t: 'host', id: 1 }, { t: 'input', match: 0, data: 1 }]) eye.ws.send(JSON.stringify(m));
     const back = new Promise<any[]>(done => { const all: any[] = []; eye.ws.on('message', d => { const r = JSON.parse(String(d)); all.push(r); if (r.t === 'sync') done(all); }); });
     eye.ws.send(JSON.stringify({ t: 'sync', at: 1 }));
@@ -161,7 +162,7 @@ test('a TV keeps its code, and shows whichever room a player sends it', { timeou
     assert.equal(await cast(host, none), `No TV has the code ${none}. Open /tv on the TV to see its code.`);
     let watching = tv.next('watching');
     assert.equal(await cast(host, code.toLowerCase()), `The TV ${code} is showing this room.`);
-    assert.deepEqual(await watching, { t: 'watching', code: 'TVA', build });
+    assert.deepEqual(await watching, { t: 'watching', code: 'TVA', protocol: PROTOCOL, build });
 
     // To another room, leaving the first.
     const other = await first(join('Other', 'TVB'), 'joined');
@@ -481,4 +482,27 @@ test('a deploy pauses creation while existing rooms remain available', { timeout
     for (const ws of opened) ws.terminate();
     child.kill();
   }
+});
+
+test('all entry paths reject incompatible versions before admission, while legacy peers speak v1', async () => {
+  const { child, port } = await serve();
+  try {
+    for (const msg of [join('Ann', 'ABC'), { t: 'quick' }, { t: 'watch', code: 'ABC' }, { t: 'tv' }]) {
+      const { reply, closed } = await say(port, { ...msg, protocol: PROTOCOL + 1 });
+      assert.equal(reply.t, 'error');
+      assert.match(reply.text, /Reload/);
+      assert.equal(reply.protocol, PROTOCOL);
+      assert.equal(await closed, 4004);
+    }
+    for (const protocol of [null, '1', false, 0]) {
+      const { reply } = await say(port, { ...join('Ann', 'ABC'), protocol });
+      assert.equal(reply.t, 'error');
+    }
+    const legacy = await say(port, { t: 'watch', code: 'ABC' });
+    assert.equal(legacy.reply.t, 'waiting');
+    legacy.ws.close();
+    const current = await say(port, { ...join('Ann', 'ABC'), protocol: PROTOCOL });
+    assert.deepEqual([current.reply.t, current.reply.created, current.reply.protocol], ['joined', true, PROTOCOL]);
+    current.ws.close();
+  } finally { child.kill(); }
 });

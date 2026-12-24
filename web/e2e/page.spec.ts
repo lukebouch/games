@@ -71,7 +71,8 @@ const says = (g: Guest) => g.ctx.addInitScript(() => {
   Object.defineProperty(WebSocket.prototype, 'onmessage', { configurable: true, get: real.get, set(f) {
     real.set!.call(this, (e: MessageEvent) => {
       const build = localStorage.getItem('e2e-build'), m = JSON.parse(e.data);
-      f(build && ['joined', 'watching', 'waiting'].includes(m.t) ? { data: JSON.stringify({ ...m, build }) } : e);
+      if (localStorage.getItem('e2e-incompatible')) m.protocol = -1;
+      f(['joined', 'watching', 'waiting', 'tv'].includes(m.t) ? { data: JSON.stringify({ ...m, build: build || m.build }) } : e);
     });
   } });
   (window as any).loads = +(sessionStorage.getItem('e2e-loads') ?? 0) + 1;
@@ -94,7 +95,7 @@ test('a page older than the server reloads itself in the lobby, once, into the s
   await expect(g.page.locator('body')).toHaveAttribute('data-screen', 'lobby');
   expect([g.id, g.code]).toEqual([id, code]);
   // It is still the old page, and doesn't go round in circles.
-  await expect(bar(g)).toContainText('The game was updated. Reload to keep playing.');
+  await expect(bar(g)).toContainText('An update is available. You can keep playing.');
   await g.page.waitForTimeout(1500);
   expect(await loads(g)).toBe(was + 1);
   // Any time it is asked to.
@@ -134,20 +135,84 @@ test('a live build refreshes an idle tab once and keeps an unfinished join form'
   await expect(g.page.locator('#name')).toHaveValue('Guest');
   await expect(g.page.locator('#room')).toHaveValue('AB');
   await announce(g);
+  await g.page.evaluate(() => (window as any).feed.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({ build: 'another', deploy: null }),
+  })));
   await g.page.waitForTimeout(500);
   expect(await loads(g)).toBe(2);
 });
 
-test('a stale client reconnecting during a match reloads into its seat', async ({ visit }) => {
+test('a compatible build change during a match survives deploy news and reconnect without reloading', async ({ visit }) => {
   const g = await visit();
-  await says(g);
+  await says(g); await listen(g);
   await create(g); await pick(g, 'Boom Party'); await start(g); await play(g);
   const id = g.id, was = await loads(g);
+  await announce(g);
   await update(g, 'newer');
   await drop(g);
-  await expect.poll(() => loads(g)).toBe(was + 1);
+  await expect(bar(g)).toContainText('You can keep playing');
   await drawn(g);
+  expect(await loads(g)).toBe(was);
   expect(g.id).toBe(id);
+  await endMatch(g);
+  await expect.poll(() => loads(g)).toBe(was + 1);
+  await expect(g.page.locator('body')).toHaveAttribute('data-screen', 'lobby');
+});
+
+test('an explicit deployment restart can refresh a match on reconnect', async ({ visit }) => {
+  const g = await visit();
+  await says(g); await listen(g);
+  await create(g); await pick(g, 'Boom Party'); await start(g); await play(g);
+  await update(g, 'newer');
+  await g.page.evaluate(() => {
+    (window as any).feed.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ build: '', deploy: { phase: 'swapping', started: Date.now(), commit: 'next' } }),
+    }));
+    (window as any).dropAll();
+  });
+  await expect(g.page.locator('#restart')).toContainText('Bonus Room is updating');
+  await expect.poll(() => loads(g)).toBe(2);
+  await drawn(g);
+});
+
+test('an incompatible reconnect with the same build stops and offers a manual way back', async ({ visit }) => {
+  const g = await visit();
+  await says(g);
+  const code = await create(g), id = g.id;
+  await g.page.evaluate(() => { localStorage.setItem('e2e-incompatible', '1'); (window as any).dropAll(); });
+  const alert = g.page.locator('#restart');
+  await expect(alert).toContainText('Bonus Room needs an update');
+  expect(await loads(g)).toBe(1);
+  await g.page.evaluate(() => localStorage.removeItem('e2e-incompatible'));
+  await alert.getByRole('button', { name: 'Reload' }).click();
+  await expect.poll(() => loads(g)).toBe(2);
+  await expect(g.page.locator('#code')).toHaveText(code);
+  expect(g.id).toBe(id);
+});
+
+test('an incompatible build tries once and then waits for manual recovery', async ({ visit }) => {
+  const g = await visit();
+  await says(g);
+  await create(g);
+  await update(g, 'newer');
+  await g.page.evaluate(() => { localStorage.setItem('e2e-incompatible', '1'); (window as any).dropAll(); });
+  await expect.poll(() => loads(g)).toBe(2);
+  await expect(g.page.locator('#restart button')).toHaveText('Reload');
+  await g.page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await g.page.waitForTimeout(500);
+  expect(await loads(g)).toBe(2);
+});
+
+test('an idle TV refreshes once and keeps its pairing code', async ({ visit }) => {
+  const tv = await visit('TV');
+  await says(tv); await listen(tv);
+  await tv.page.goto('/tv');
+  const tiles = tv.page.locator('#paircode i');
+  await expect(tiles.first()).toHaveText(/[A-Z]/);
+  const code = await tiles.allTextContents();
+  await announce(tv);
+  await expect.poll(() => loads(tv)).toBe(2);
+  await expect(tiles).toHaveText(code);
 });
 
 test('after one automatic attempt, a key, a controller or a finger can still reload', async ({ visit }) => {
@@ -159,7 +224,7 @@ test('after one automatic attempt, a key, a controller or a finger can still rel
     await update(g, 'newer');
     const id = g.id, was = await loads(g);
     await drop(g);
-    await expect(bar(g)).toContainText('The game was updated');
+    await expect(bar(g)).toContainText('An update is available');
     await drawn(g);
     if (how === 'pad') { await pad(g, ['A'], 120); await pad(g, ['A'], 120); }
     expect(await loads(g)).toBe(was);

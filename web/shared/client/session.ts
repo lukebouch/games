@@ -1,5 +1,5 @@
 // This page's place in a room: getting in, staying connected, and what it has been told.
-import { QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView } from '../protocol.ts';
+import { PROTOCOL, compatible, QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
@@ -64,6 +64,8 @@ export class Session {
   isTv = false;
   /** The TV's code, once the server has given it one. */
   tv = '';
+  /** A reconnect first gets the TV code, then the room. Keep the destination for a reload between them. */
+  tvReturn = '';
   /** Joined, but nobody has created the room yet. */
   waiting = false;
   room: RoomView | null = null;
@@ -73,6 +75,7 @@ export class Session {
   status = '';
   /** What build of Bonus Room the server said it was. */
   build = '';
+  incompatible = false;
   /** How long, in seconds, the server lately takes to answer, or 0 before it first has. */
   ping = 0;
   /** It has been a while since the server last said anything. */
@@ -93,9 +96,9 @@ export class Session {
   constructor(ports: Ports, hooks: Hooks) {
     this.ports = ports; this.hooks = hooks;
     this.link = new Connection(ports.open, {
-      hello: () => (this.isTv ? { t: 'tv', key: ports.tv.key(), tv: this.tv || ports.tv.get(), code: this.code }
-        : this.quick ? { t: 'quick', token: this.token }
-        : this.spectating ? { t: 'watch', code: this.code } : { t: 'join', name: this.name, code: this.code, token: this.token, back: this.joined }),
+      hello: () => (this.isTv ? { t: 'tv', protocol: PROTOCOL, key: ports.tv.key(), tv: this.tv || ports.tv.get(), code: this.code }
+        : this.quick ? { t: 'quick', protocol: PROTOCOL, token: this.token }
+        : this.spectating ? { t: 'watch', protocol: PROTOCOL, code: this.code } : { t: 'join', protocol: PROTOCOL, name: this.name, code: this.code, token: this.token, back: this.joined }),
       lost: code => this.lost(code),
       alive: () => { this.asked = 0; if (this.weak) { this.weak = false; hooks.changed(); } },
       heard: {
@@ -110,16 +113,24 @@ export class Session {
           if (took >= 0) this.ping = this.ping ? this.ping * 0.75 + took * 0.25 : took;
           if (shown(this) !== was) hooks.changed(); // in steps of 50 ms, while it is shown
         },
-        error: m => { if (this.isTv) this.tell(m.text); else if (this.joined) this.exit(m.text); else this.complain(m.text); },
+        error: m => {
+          if (m.protocol !== undefined && !this.accept(m)) return;
+          if (this.isTv) this.tell(m.text); else if (this.joined) this.exit(m.text); else this.complain(m.text);
+        },
         joined: m => {
+          if (!this.accept(m)) return;
           const again = this.joined && !this.waiting && this.code === m.code && this.id === m.id && (!this.quick || this.token === m.token);
-          this.build = m.build ?? ''; this.id = m.id; this.token = m.token; this.admin = !!m.admin; ports.tokens.set(m.code, m.token);
+          this.id = m.id; this.token = m.token; this.admin = !!m.admin; ports.tokens.set(m.code, m.token);
           // `code` is still the one that was asked for, or none.
           this.entered(m.code, m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '', false, again);
         },
-        watching: m => { const again = this.joined && !this.waiting && this.code === m.code; this.build = m.build ?? ''; this.entered(m.code, '', false, again); },
-        waiting: m => { this.build = m.build ?? ''; this.entered(m.code, '', true); },
-        tv: m => { this.build = m.build ?? ''; this.tv = m.tv; ports.tv.set(m.tv); this.entered(''); },
+        watching: m => { if (!this.accept(m)) return; const again = this.joined && !this.waiting && this.code === m.code; this.entered(m.code, '', false, again); },
+        waiting: m => { if (this.accept(m)) this.entered(m.code, '', true); },
+        tv: m => {
+          if (!this.accept(m)) return;
+          this.tv = m.tv; ports.tv.set(m.tv); this.entered('');
+          this.tvReturn = '';
+        },
         cast: m => this.tell(m.text),
         room: m => this.update(m.room),
       },
@@ -171,6 +182,8 @@ export class Session {
   }
   /** A new connection, watched over for as long as it is the one. */
   private connect() {
+    if (this.incompatible) return;
+    if (this.isTv) this.tvReturn = this.code;
     this.link.connect();
     this.asked = this.pinged = this.ports.now();
     this.watch(this.link.mark());
@@ -195,6 +208,14 @@ export class Session {
     }, 500);
   }
 
+  /** Check before saving credentials or letting the next room or game frame through. */
+  private accept(m: { protocol?: number; build?: string }) {
+    this.build = m.build ?? '';
+    if (compatible(m.protocol)) return true;
+    this.incompatible = true;
+    this.exit('Bonus Room needs an update.');
+    return false;
+  }
   private seen(m: ViewMsg) {
     const s = this.views.take(m);
     if (s) this.hooks.view(s.view, s.own);

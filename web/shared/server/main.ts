@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { QUICK, CODE, MAX_SIGNAL, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
+import { PROTOCOL, compatible, QUICK, CODE, MAX_SIGNAL, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
 import { games } from '../../games/server.ts';
 import { OFF } from '../../games/shelf.ts';
 import { clock } from './music.ts';
@@ -173,9 +173,9 @@ wss.on('connection', (ws, req) => {
     const cancel = rooms.wait(code, r => { unwait = undefined; const no = watch(r); if (no) fail(no); });
     if (typeof cancel === 'string') return fail(cancel);
     unwait = cancel;
-    deliver(JSON.stringify({ t: 'waiting', code, build } satisfies ServerMsg));
+    deliver(JSON.stringify({ t: 'waiting', code, protocol: PROTOCOL, build } satisfies ServerMsg));
   };
-  const idle = () => deliver(JSON.stringify({ t: 'tv', tv, build } satisfies ServerMsg));
+  const idle = () => deliver(JSON.stringify({ t: 'tv', tv, protocol: PROTOCOL, build } satisfies ServerMsg));
   /** Why they can't watch it, if they can't. */
   const watch = (found: Room): string | null => {
     // When the room closes, they wait on the same socket for the next one with its code. A TV goes back to showing its code.
@@ -184,7 +184,7 @@ wss.on('connection', (ws, req) => {
     if (no) return no;
     room = found; spectator = s;
     traffic?.join(ws, room);
-    deliver(JSON.stringify({ t: 'watching', code: found.code, build } satisfies ServerMsg));
+    deliver(JSON.stringify({ t: 'watching', code: found.code, protocol: PROTOCOL, build } satisfies ServerMsg));
     return null;
   };
   /** Moves a TV to another room, leaving the one it showed only once it is in. */
@@ -209,13 +209,19 @@ wss.on('connection', (ws, req) => {
       reported.clear();
       quick(next);
     });
-    deliver(JSON.stringify({ t: 'joined', id: p.id, code: QUICK, token, created: false, build } satisfies ServerMsg));
+    deliver(JSON.stringify({ t: 'joined', id: p.id, code: QUICK, token, created: false, protocol: PROTOCOL, build } satisfies ServerMsg));
   }
   const receive = (data: string) => {
     if (--budget < 0) { ws.close(4002, 'too many messages'); return; }
     const m = read(data);
     if (data.length > MOST && m?.t !== 'signal') { ws.close(1009); return; }
     if (!m) return;
+    if (ws.readyState !== ws.OPEN) return;
+    if ((m.t === 'join' || m.t === 'quick' || m.t === 'watch' || m.t === 'tv') && !compatible(m.protocol)) {
+      send(JSON.stringify({ t: 'error', text: 'Bonus Room needs an update. Reload the page to reconnect.', protocol: PROTOCOL, build } satisfies ServerMsg));
+      ws.close(4004, 'incompatible protocol');
+      return;
+    }
     doing = m.t;
     if (m.t === 'leave') traffic?.leave(ws);
     if (m.t === 'report') {
@@ -275,7 +281,7 @@ wss.on('connection', (ws, req) => {
       me = r; sockets.set(me, ws); me.admin = admin; me.ua = ua;
       traffic?.join(ws, room, me);
       old?.close(4001, 'opened in another tab');
-      send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
+      send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, protocol: PROTOCOL, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
       if (created) rooms.ready(room);
     } else if (me && room && sockets.get(me) === ws) {
       if (room.playlist && m.t === 'flag') {

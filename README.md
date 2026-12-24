@@ -20,6 +20,16 @@ Multiplayer browser games that friends play together in a room. The server runs 
 - Logs: the server writes one JSON object per line to `logs/YYYY-MM-DD.jsonl` (UTC) in the main checkout, keeps 14 days, and prints the same to `docker compose logs game`. Each line has `t`, `level` and `event`: `server.start`, `crash`, `room.open`, `room.close`, `room.crash`, `match.start`, `match.end`, `message.failed`, `http.failed`, `refused`, `relay.ready`, `relay.failed`, `client.error` (from browsers) and `voice` (how each voice connection went, and microphones that failed). No names or addresses: `who` is a hash of the address that changes every restart. For example, `jq 'select(.level == "error")' logs/*.jsonl`. Over 60 of one event in a minute are only counted, in `dropped`.
 - Per-visitor connection and room limits are in `web/shared/server/limits.ts`.
 
+## Updating browsers and servers
+
+The build ID identifies the files to fetch. The WebSocket protocol decides whether they can play together. Bump `PROTOCOL` in `web/shared/protocol.ts` whenever an old page and new server (or the reverse) could disagree about messages, inputs, view deltas, game rules, settings, levels or available games. Optional fields with safe defaults and cosmetic changes can keep the version. Keep the entry messages and update error readable across versions.
+
+Ship version 1 on servers and pages before making a breaking change. Every join, Quick Play, watch and TV connection checks again on reconnect. Missing versions always mean 1, so the first rollout works in either order. A malformed or different version fails. Legacy servers ignore the field and may already have reserved a seat before the new page rejects their reply. Legacy pages retain their old reload behavior.
+
+For a later bump, wait for rooms to empty and switch the server and matching assets together. If staged, upgrade servers first, then immediately serve matching pages. Mixed versions cannot play together. Roll both back together. There is no negotiation or migration of active games. A forced restart still ends matches and restores rooms.
+
+Compatible build updates wait for a match to finish. Idle pages, lobbies, waiting screens and unpaired TVs refresh automatically. A mismatch stops play and offers Reload even if the build ID is missing or unchanged. Automatic reload requires session storage and a different known build. If the page stays incompatible, wait for the rollout to finish and reload manually.
+
 ## Watching a game as an admin
 
 Set `ADMIN_PASSWORD` on the game server and sign in at `/admin`. You can add this page to a phone's home screen. The top bar shows the last update and has a refresh button. The menu also has **Reload app** and **Sign out**. Without a password the server doesn't run the monitor or expose these routes.

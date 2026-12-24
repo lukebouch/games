@@ -9,7 +9,7 @@ import * as A from './audio.ts';
 import { Restarting, Update, refresh } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
 import { contain } from './contain.ts';
-import { comingBack, updated } from './fresh.ts';
+import { BUILD, comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
 import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
@@ -53,9 +53,9 @@ reportTo(() => s.connected, m => s.send(m));
 
 const blur = () => (document.activeElement as HTMLElement | null)?.blur();
 /** Back on a new connection, as the same player in the same room: until its first word, the game on screen may carry on. */
-let again = false;
+let again = false, pendingBuild = '';
 function entered(back: boolean, restarted: boolean) {
-  // Back after an update: a newer page comes back in instead of this one.
+  // For a room, wait for its first snapshot unless the server explicitly restarted.
   if (refresh(s, s.build, restarted)) return;
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
@@ -78,6 +78,7 @@ function entered(back: boolean, restarted: boolean) {
   blur();
 }
 function update(room: RoomView, was: RoomView | null) {
+  if (room.phase !== 'match' && (!was || was.phase === 'match') && refresh(s, pendingBuild || s.build)) return;
   if (was && room.players.some(p => !was.players.some(q => q.id === p.id))) A.effect(A.joinSound, room.clock);
   // Before the music, which isn't fetched where it is turned off.
   // The game's levels while it is played; the lobby's from its result screen on.
@@ -116,6 +117,8 @@ function update(room: RoomView, was: RoomView | null) {
   else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id))) play.open(g);
 }
 function left() {
+  if (s.incompatible) refresh(s, s.build);
+  else if (pendingBuild) refresh(s, pendingBuild);
   lastRoom.set(s.code); // the hour counts from leaving
   closeOptions(); useVolume(LOBBY);
   voice.leftRoom();
@@ -153,7 +156,7 @@ function draw() {
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);
   drawHeirs(s);
-  put('update', <Update s={s} />);
+  put('update', <Update s={s} build={pendingBuild || s.build} />);
   drawDeploy();
   if (!room) return;
   if (!s.quick) {
@@ -175,7 +178,10 @@ function roster() {
   listed = key;
   put('roster', <Roster s={s} v={voice} room={s.room} marks={play.marks} />);
 }
-followDeploys(build => refresh(s, build));
+followDeploys(build => {
+  pendingBuild = build === BUILD ? '' : build;
+  if (!refresh(s, build)) put('update', <Update s={s} build={pendingBuild || s.build} />);
+});
 if (onTv()) {
   document.body.dataset.tv = ''; document.body.dataset.screen = 'pair';
   pressToFill();

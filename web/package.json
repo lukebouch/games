@@ -16,6 +16,7 @@
     "verify": "npm ci && npm run check && npm run lint && npm test && npm run build && playwright install chromium && npm run e2e",
     "new": "node scripts/new-game.ts",
     "bytes": "node scripts/bytes.ts",
+    "load-test": "node scripts/load-test.ts",
     "daylight": "node scripts/paintball-light.ts",
     "pictures": "node scripts/paintball-pictures.ts",
     "playdate:songs": "node ../scripts/playdate-songs.ts",

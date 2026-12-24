@@ -4,7 +4,7 @@ import * as PB from '../../games/paintball/protocol.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
 import { RIFLE } from '../../games/paintball/rules.ts';
-import type { Headless, Script } from './client.ts';
+import type { Page, Script } from './client.ts';
 import type { Plan } from './room.ts';
 
 /** For the first match in the room, the only one a plan plays. */
@@ -13,7 +13,7 @@ const input = (data: unknown): ClientMsg => ({ t: 'input', match: 1, data });
 const s = (n: number) => Math.round(n * 60);
 
 /** A stick held one way for a while, then another: -1, 0 or 1 on each axis. */
-function wander(random: () => number, most = 1.5) {
+export function wander(random: () => number, most = 1.5) {
   let dx = 0, dy = 0, left = 0;
   return () => {
     if (left-- <= 0) { dx = Math.floor(random() * 3) - 1; dy = Math.floor(random() * 3) - 1; left = s(0.3 + random() * most); }
@@ -43,7 +43,7 @@ function paintballer(random: () => number): Script {
   let world: ReturnType<typeof worldOf> | null = null, yaw = 0, pitch = 0, burst = 0;
   return {
     view: (_c, v: PB.View, own: PB.Own) => { world ??= worldOf(v.map); ahead.snap(world, own, v.phase === 'play'); },
-    tick(c: Headless) {
+    tick(c: Page) {
       const v = c.view as PB.View | null;
       if (!v || !world) return null;
       const me = ahead.me, mine = v.players.find(p => p.id === c.id);

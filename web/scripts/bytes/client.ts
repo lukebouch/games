@@ -7,16 +7,18 @@ import { deflater, utf8 } from './wire.ts';
 export type Kind = 'view' | 'room' | 'other';
 /** Bytes and deflated bytes of every message of one kind, in order. */
 export type Tally = { raw: number[]; deflated: number[] };
+/** As much of a browser as a script looks at. The load test (scripts/load-test) has one of its own. */
+export type Page = { readonly view: any; readonly own: any; readonly id: number };
 /** What a browser does each tick and with each message. Null says nothing. */
 export type Script = {
   /** Called every TICK, as a page's own loop runs. */
-  tick?(c: Headless): ClientMsg | null;
+  tick?(c: Page): ClientMsg | null;
   /** False when what `tick` says is only counted, not given to the room: someone a robot plays for still has a browser sending. */
   deliver?: false;
   /** Also only counted: what a player would send that this one doesn't. */
-  fixture?(c: Headless): ClientMsg | null;
+  fixture?(c: Page): ClientMsg | null;
   /** Called with each view, after the client has it, made whole. */
-  view?(c: Headless, view: any, own: any): void;
+  view?(c: Page, view: any, own: any): void;
 };
 
 export class Headless {

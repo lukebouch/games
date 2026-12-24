@@ -6,6 +6,7 @@ import { cast, groundAt, type Lamp, type World } from '../../paintball/world.ts'
 import { DAYS } from '../skies/days.ts';
 import { parsed } from './families.ts';
 import type { Make } from './layer.ts';
+import { OVER } from './level.ts';
 import { INK, LAMPS, press, uniforms } from './press.ts';
 import { plantsOf } from './growth-parts.ts';
 import { dayOf, sheetsOf } from './today.ts';
@@ -73,9 +74,8 @@ void main() {
       if (floors.length) {
         const flat = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), tint = new Float32Array(floors.length * 3); floors.forEach(([l], i) => c.fromArray(parsed(l.halo ?? '#ffc072')).toArray(tint, i * 3)); flat.setAttribute('warm', new InstancedBufferAttribute(tint, 3));
         const pool = put(flat, `attribute vec3 warm; varying vec2 u; varying vec3 c; uniform float vision;
-void main() { u = position.xz; c = warm; gl_Position = vision > .5 ? vec4(0., 0., 2., 1.) : projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`, `varying vec2 u; varying vec3 c; ${INK}
-void main() { float r = length(u), a = fwidth(r); gl_FragColor = vec4(c, .2 * (1. - smoothstep(-a, a, r - .95)) + .24 * (1. - smoothstep(-a, a, r - .6))); if (gl_FragColor.a < .004) discard; ${END} }`, floors.length, 4), mat = pool.material as ShaderMaterial;
-        mat.polygonOffset = true; mat.polygonOffsetFactor = -4; mat.polygonOffsetUnits = -4;
+void main() { u = position.xz; c = warm; gl_Position = vision > .5 ? vec4(0., 0., 2., 1.) : projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); gl_Position.z += projectionMatrix[3][2] * ${OVER}; }`, `varying vec2 u; varying vec3 c; ${INK}
+void main() { float r = length(u), a = fwidth(r); gl_FragColor = vec4(c, .2 * (1. - smoothstep(-a, a, r - .95)) + .24 * (1. - smoothstep(-a, a, r - .6))); if (gl_FragColor.a < .004) discard; ${END} }`, floors.length, 4);
         floors.forEach(([l, f], i) => pool.setMatrixAt(i, m.makeScale(f!.r, 1, f!.r).setPosition(l.x, f!.y + 0.04, l.z)));
       }
     }

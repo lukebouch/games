@@ -3,7 +3,7 @@ import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry } from 'three';
 import { seen } from '../../paintball/shading.ts';
 import { parsed } from './families.ts';
 import type { Make } from './layer.ts';
-import { INK, NOISE, uniforms } from './press.ts';
+import { INK, PAST_ALL, NOISE, uniforms } from './press.ts';
 import { dayOf, sheetsOf } from './today.ts';
 
 /** How much more cloud than on a fine day it takes for more of it to come up over the island, and to close over it (skies/days.ts Look.cover). */
@@ -17,7 +17,7 @@ export const sky: Make = ({ scene, w, drift, ashore }) => {
   let wind = 1, before = drift.value;
   const mat = new ShaderMaterial({ side: BackSide, depthWrite: false, defines: ribbons ? { RIBBONS: 1 } : {},
     uniforms: { ...uniforms(), dir: seen.sun, vision: seen.vision, t: drift, goes, closed, ribbon: { value: ribbons?.map(ink) ?? [] } },
-    vertexShader: 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
+    vertexShader: `varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.);${PAST_ALL}}`,
     fragmentShader: `uniform vec3 inkSky[7], inkCloud[2]; uniform vec3 inkSun, dir; uniform vec4 inkHeaven, inkAir; uniform float vision, t, goes, closed; varying vec3 d;
 #ifdef RIBBONS
 uniform vec3 ribbon[3];

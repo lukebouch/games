@@ -60,4 +60,4 @@ async function draw({ from: [x, y, z], to, fov = 50, day, turned, tick = 0, ligh
     if (i % 20 < 2) await frame();
   }
 }
-Object.assign(globalThis, { drawView: draw, spent });
+Object.assign(globalThis, { drawView: draw, spent, shown: () => ({ f: ready, w: dressed }) });

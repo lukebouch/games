@@ -42,7 +42,7 @@ const WET_LIGHT = /* glsl */ `{
 #include <opaque_fragment>`;
 /** The same for a look of its own: the ground beneath a flat shade darker, cut out with a smooth edge that draws in as it dries. */
 const flatWet = (paint: Pick<Paintwork, 'elapsed'>) => new ShaderMaterial({
-  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: CustomBlending, blendSrc: DstColorFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: DstColorFactor,
+  blending: CustomBlending, blendSrc: DstColorFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: DstColorFactor,
   uniforms: { elapsed: paint.elapsed },
   vertexShader: `attribute vec3 local;
 attribute vec4 shape;
@@ -54,6 +54,8 @@ flat varying vec4 vShape;
 void main() {
   vAt = local.xy; vFleck = local.z; vShape = vec4(shape.x, elapsed - shape.y, shape.zw);
   vec4 at = viewMatrix * vec4(position, 1.); vFar = -at.z; gl_Position = projectionMatrix * at;
+  // A little nearer than it is, by a share of how far off it is, or it would flicker through what it lies on.
+  gl_Position.z += projectionMatrix[3][2] * .0024;
 }`,
   fragmentShader: `varying vec2 vAt;
 varying float vFar;

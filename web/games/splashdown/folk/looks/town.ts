@@ -55,7 +55,7 @@ export const ottoline: Look = {
     for (const s of [-1, 1]) { r.push().move(s * 0.13, 0.62, -0.23).rz(s * 0.3).ball(0.26, 0.2, 0.1, '#d8553f').pop(); if (!p.far) r.push().move(s * 0.05, 0.48, -0.23).rz(s * 0.2).box(0.07, 0.24, 0.03, '#b8432f').pop(); }
     r.soft(0.08, 0.1, 0.09, '#b8432f', 0, 0.62, -0.24, 0.8);
     if (p.far) return;
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const l = s < 0 ? LL : RL; r.push().move(s * 0.35, 0.6, 0).rz(s * p.j[l + 1]).rx(p.j[l]).can(0.185, 0.035, 0.185, BOB, 0, -0.02 - i * 0.075, 0).pop(); }
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const l = s < 0 ? LL : RL; r.push().move(s * 0.35, 0.6, 0).rz(s * p.j[l + 1]).rx(p.j[l]).can(0.2, 0.035, 0.2, BOB, 0, -0.02 - i * 0.075, 0).pop(); }
     for (const [c, x, y] of SPLOTS) { r.ball(0.1, 0.1, 0.05, c, x, y, -0.29 + (y + 0.2) * 0.13); }
     r.box(0.26, 0.2, 0.03, tint(LILAC, 0.85), 0, 0.12, -0.265).pill(0.025, 0.2, 0.025, WOOD, -0.05, 0.26, -0.27).pill(0.025, 0.24, 0.025, WOOD, 0.04, 0.28, -0.27).box(0.04, 0.06, 0.04, '#3f8fa8', 0.04, 0.41, -0.27);
   },
@@ -100,7 +100,7 @@ function tuba(r: Rig, p: Pose) {
   if (p.far > 1) { r.box(1, 1, 0.2, GILT, 0, 0, -0.1).pop(); return; }
   r.soft(0.3, 0.3, 0.24, BRASS, 0, 0, 0.1, 0.8);
   if (!p.far) disc(r, 0.56, 0.14, BRASS, 0, true);
-  disc(r, 0.84, 0.08, BRASS, -0.1, !p.far); disc(r, 1.12, 0.05, GILT, -0.17, !p.far); disc(r, 0.86, 0.02, tint(BRASS, 0.8), -0.195, !p.far); disc(r, 0.52, 0.02, tint(BRASS, 0.58), -0.202, !p.far); r.ball(0.24, 0.24, 0.02, '#4a3416', 0, 0, -0.208);
+  disc(r, 0.84, 0.08, BRASS, -0.1, !p.far); disc(r, 1.12, 0.05, GILT, -0.17, !p.far); disc(r, 0.86, 0.02, tint(BRASS, 0.8), -0.195, !p.far); disc(r, 0.52, 0.02, tint(BRASS, 0.58), -0.202, !p.far); r.ball(0.24, 0.24, 0.02, '#4a3416', 0, 0, -0.215);
   r.pop();
 }
 /** Round, or as good as, looking along z. */

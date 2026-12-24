@@ -1,6 +1,6 @@
 // The material of all that stands still. Meshes say which family of ink each corner or each instance is in, as a number, so the inks can change with the weather while the meshes stay.
 import { BufferAttribute, type BufferGeometry, DoubleSide, FrontSide, InstancedBufferAttribute, MeshLambertMaterial } from 'three';
-import { SHAPED } from '../../../kit/three/shapes.ts';
+import { LAYERED, SHAPED } from '../../../kit/three/shapes.ts';
 import { seaKey } from '../../paintball/sea.ts';
 import { inSea, seen } from '../../paintball/shading.ts';
 import { familyNumber } from './families.ts';
@@ -47,6 +47,8 @@ vInk = ink;
 vInkFar = distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xz, cameraPosition.xz); vN = normalize(mat3(instanceMatrix) * (objectNormal / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)))); vInkAt = (instanceMatrix * vec4(transformed, 1.)).xyz;
 #else
 vN = objectNormal; vInkAt = transformed;
+#endif
+#ifdef SHAPED${LAYERED}
 #endif
 ${more?.sent ?? ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>

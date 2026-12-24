@@ -13,6 +13,8 @@ Paintball, on the same engine, isn't, and must look exactly as it always has.
 - `finish.ts`: clean edges, then the paper: grain, and the red ink a hair out of line. Low has a cheap smoothing and no paper.
 - `sculpt.ts`, `sculpts/`: landmarks that are round though the boxes they are touched as aren't. A model asks for one by name with `sculpt` (`visitors/models/parts.ts`), round the lines that build its boxes.
 - `lamps.ts` also lights caves: the nearest lamps under ground throw flat pools on all that faces them (`inkLamplight` in `press.ts`), and `built.ts` hews the rock there into facets.
+- `level.ts`: which of two faces lies on top where they are dead level with each other, for all that is built and for the rides. The land and the water give way to whatever is level with them. What a `Rig` draws is told apart by the order it is added in, later over earlier (`LAYERED` in `kit/three/shapes.ts`).
+  Depths are measured in reverse, from 1 near by to 0 far off, where the browser can (`reverse` in `paintball/shading.ts`), so a shader that sets its own depth has to know both ways round (`USE_REVERSED_DEPTH_BUFFER`). `node scripts/splashdown-flicker.ts <folder>` looks for whatever still flickers, all over the island.
 - `ring.ts`: the wall round the ring in Elimination.
 - `stage.ts` and the layers it lists (`layer.ts`): `land`, `built`, `far`, `growth`, `water`, `sky`, `lamps`, then `finish`.
 - `today.ts`: which day it is and how far its weather has turned.

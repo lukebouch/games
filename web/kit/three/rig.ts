@@ -18,12 +18,14 @@ export class Rig {
   least = 0;
   /** Whether what is drawn is so far off that it does with a few big shapes, for a model to go by. */
   far = false;
+  /** How many have been added since `reset`, for whatever draws them to put one over another where they lie level. */
+  nth = 0;
   private stack = Array.from({ length: DEPTH }, () => new Float64Array(12));
   private n = 0;
   private t: Frame = new Float64Array(12);
   constructor(put: Put) { this.put = put; this.reset(); }
   reset() {
-    this.n = 0;
+    this.n = this.nth = 0;
     const m = this.m;
     m[0] = 1; m[1] = 0; m[2] = 0;
     m[3] = 0; m[4] = 1; m[5] = 0;

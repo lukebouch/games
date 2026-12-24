@@ -36,8 +36,13 @@ export function shapeGeometry(n: number) {
   return g;
 }
 
+/** How many of a model's shapes, in the order they are added, are told apart where two lie level with each other, and would flicker through each other. */
+export const LAYERS = 32;
+/** For the end of a vertex shader that has SHAPED: later ones lie over earlier ones, each drawn nearer the eye by a share of how far off it is that moves nothing in the picture. */
+export const LAYERED = `
+gl_Position.z += projectionMatrix[3][2] * fract(form.x) * .001;`;
 /** Vertex shader for them. `shaped` gives the place and the normal within the instance's own unit box, for three's usual steps to go on from.
- * `form` is the kind, how round, how wide the top is next to the bottom, and how thick a line goes round it. */
+ * `form` is the kind, with which of LAYERS it is as a fraction under a half, how round, how wide the top is next to the bottom, and how thick a line goes round it. */
 export const SHAPED = `
 attribute vec3 octant;
 attribute vec4 form;

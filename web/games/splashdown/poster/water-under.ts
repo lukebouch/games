@@ -3,7 +3,7 @@ import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferA
 import { ABOVE, BELOW, CROSSING, sea } from '../../paintball/sea.ts';
 import { pools } from '../../paintball/underwater.ts';
 import type { Ctx, Frame } from './layer.ts';
-import { INK, NOISE, PRINT, uniforms } from './press.ts';
+import { INK, NOISE, PAST_ALL, PRINT, uniforms } from './press.ts';
 import { WATER, wet } from './water-ink.ts';
 
 /** Shafts to a side of the square of them round the eye, metres from one to the next, and how many specks there are. */
@@ -13,7 +13,7 @@ const LIT = `${NOISE}\n${INK}\n${PRINT}\n${WATER}`, END = '\n#include <colorspac
 /** Past everything, as far as the eye can see in it. */
 const backdrop = () => new Mesh(new SphereGeometry(1, 24, 12), new ShaderMaterial({
   side: BackSide, depthWrite: false, uniforms: { ...uniforms(), ...wet() },
-  vertexShader: 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
+  vertexShader: `varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.);${PAST_ALL}}`,
   fragmentShader: `varying vec3 d;\n${LIT}\nvoid main() { if (!seaBelow()) discard; gl_FragColor = vec4(asLight(inkDeep(normalize(d))), 1.);${END}`,
 }));
 

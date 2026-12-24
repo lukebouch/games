@@ -1,6 +1,7 @@
 // What stands over one stretch of water, upside down: all there is drawn again, small and seldom, for the water to print in broad slices (water.ts).
-import { Matrix4, type Material, type Mesh, type Object3D, PerspectiveCamera, Plane, Vector3, Vector4 } from 'three';
+import { Matrix4, type Material, type Mesh, type Object3D, PerspectiveCamera, Plane, type Texture, Vector3, Vector4 } from 'three';
 import { ABOVE, sea } from '../../paintball/sea.ts';
+import { reverse } from '../../paintball/shading.ts';
 import { sees, type World } from '../../paintball/world.ts';
 import { sheetOf } from './finish.ts';
 import type { Ctx, Frame } from './layer.ts';
@@ -20,15 +21,15 @@ function stills(w: World) {
 
 export class Mirror {
   private readonly cam = new PerspectiveCamera();
-  private readonly target = sheetOf(1, 1);
+  private readonly target: ReturnType<typeof sheetOf>;
   private readonly plane = new Plane(); private readonly clip = new Vector4(); private readonly corner = new Vector4(); private readonly ahead = new Vector3();
   private readonly levels: ReturnType<typeof stills>; private readonly hidden: Object3D[] = [];
   private tick = 0; private level: number | null = null; private readonly was = new Matrix4();
-  readonly u = { mirror: { value: this.target.texture }, mirrorView: { value: new Matrix4() }, /** Of the water that shows it, or far below everything for none. */ mirrorLevel: { value: -1e9 } };
+  readonly u = { mirror: { value: null as Texture | null }, mirrorView: { value: new Matrix4() }, /** Of the water that shows it, or far below everything for none. */ mirrorLevel: { value: -1e9 } };
   private readonly c: Ctx;
   /** Set while the sea is on the move: only what lies inland shows anything then. */
   moved = false;
-  constructor(c: Ctx) { this.c = c; this.levels = stills(c.w); }
+  constructor(c: Ctx) { this.c = c; const reversed = c.gl.capabilities.reversedDepthBuffer; reverse(this.cam, reversed); this.target = sheetOf(1, 1, 0, reversed); this.u.mirror.value = this.target.texture; this.levels = stills(c.w); }
   /** Which level most of what is in sight belongs to. */
   private look() {
     const { cam, w } = this.c, e = cam.position, votes = this.levels.map(() => 0), at = this.ahead;
@@ -78,10 +79,11 @@ export class Mirror {
     plane.normal.set(0, 1, 0); plane.constant = -y; plane.applyMatrix4(cam.matrixWorldInverse);
     clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    corner.set(Math.sign(clip.x), Math.sign(clip.y), 1, 1).applyMatrix4(cam.projectionMatrixInverse);
+    // The far side is at 1, or at 0 where depths are reversed, and the near side at -1 or 1.
+    corner.set(Math.sign(clip.x), Math.sign(clip.y), cam.reversedDepth ? 0 : 1, 1).applyMatrix4(cam.projectionMatrixInverse);
     if (clip.dot(corner) <= 0.001) return;
-    clip.multiplyScalar(2 / clip.dot(corner));
-    e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w;
+    clip.multiplyScalar((cam.reversedDepth ? -1 : 2) / clip.dot(corner));
+    e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + (cam.reversedDepth ? -1 : 1); e[14] = clip.w;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     this.u.mirrorView.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const k = Math.min(f.level === 'High' ? 0.5 : 0.35, (f.level === 'High' ? 960 : 560) / f.width);

@@ -117,6 +117,10 @@ const SLOW = 16_384, MOST_BUFFERED = 1 << 20;
 /** How long a connection may stay slow before it is let go. The browser comes back in on a new one. */
 const STUCK_MS = 15_000;
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
+wss.shouldHandle = req => {
+  const path = req.url?.split('?')[0];
+  return path === '/ws' || path === '/'; // Pages loaded before the switch reconnect at /.
+};
 wss.on('connection', (ws, req) => {
   const ip = visitor(req), open = online.get(ip) ?? 0, admin = signedInAs(process.env.ADMIN_PASSWORD, req), ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
   const refuse = (text: string) => {

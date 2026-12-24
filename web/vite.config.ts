@@ -118,5 +118,5 @@ export default defineConfig({
   },
   // Pre-bundling gives three/webgpu and three/tsl a copy of three each, and WebGPU can't find its own lights in the other copy (games/paintball/ultra).
   optimizeDeps: { exclude: ['three'] },
-  server: { fs: { allow: [root] }, proxy: { '/assets/': { target: server }, '^/admin($|[/?])': { target: server }, '/quick': { target: server }, '/ws': { target: server, ws: true }, '/journals': { target: server }, '^/deploy($|[/?])': { target: server } } },
+  server: { fs: { allow: [root] }, proxy: { '/assets/': { target: server }, '^/admin($|[/?])': { target: server }, '/quick': { target: server }, '^/ws($|[?])': { target: server, ws: true }, '/journals': { target: server }, '^/deploy($|[/?])': { target: server } } },
 });

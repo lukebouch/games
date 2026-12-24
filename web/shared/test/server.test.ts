@@ -32,8 +32,8 @@ async function serve(logs = mkdtempSync(path(tmpdir(), 'logs-')), password = '')
   return { child, port, logged, logs };
 }
 /** Sends one message and returns the first thing that comes back and how to watch the socket. */
-async function say(port: number, msg: object) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+async function say(port: number, msg: object, endpoint = '/ws') {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
   const closed = once(ws, 'close').then(([code]) => code as number);
   const reply = new Promise<any>(done => { ws.once('message', d => done(JSON.parse(String(d)))); closed.then(code => done({ t: 'closed', code })); });
   await once(ws, 'open');
@@ -41,6 +41,21 @@ async function say(port: number, msg: object) {
   return { ws, closed, reply: await reply };
 }
 const join = (name: unknown, code: unknown) => ({ t: 'join', name, code, token: '' });
+
+test('gameplay uses /ws and older pages can still reconnect at /', { timeout: 10_000 }, async () => {
+  const { child, port } = await serve();
+  try {
+    const first = await say(port, join('Ada', 'AAA'));
+    assert.equal(first.reply.t, 'joined');
+    first.ws.close(); await first.closed;
+    const back = await say(port, { ...join('Ada', 'AAA'), back: true, token: first.reply.token }, '/');
+    assert.equal(back.reply.t, 'joined');
+    assert.equal(back.reply.id, first.reply.id);
+    back.ws.close(); await back.closed;
+    const other = new WebSocket(`ws://127.0.0.1:${port}/ws-extra`);
+    await assert.rejects(once(other, 'open'), /Unexpected server response: 400/);
+  } finally { child.kill(); }
+});
 
 test('bad messages and broken rooms never take the server down', { timeout: 20_000 }, async () => {
   const { child, port, logged } = await serve();
@@ -120,7 +135,7 @@ test('a TV keeps its code, and shows whichever room a player sends it', { timeou
   const opened: WebSocket[] = [];
   /** Opens a socket that keeps everything it hears, and says one thing. */
   const go = async (m: object) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), all: any[] = [];
     opened.push(ws);
     ws.on('message', d => all.push(JSON.parse(String(d))));
     await once(ws, 'open');
@@ -187,7 +202,7 @@ test('a player or spectator who lost track of the views asks, and is sent the ne
   const { child, port } = await serve();
   const opened: WebSocket[] = [];
   const go = async (m: object) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), all: any[] = [];
     opened.push(ws);
     ws.on('message', d => all.push(JSON.parse(String(d))));
     await once(ws, 'open');
@@ -219,7 +234,7 @@ test('a TV sent from one room to another and back on one socket is sent each roo
   const { child, port } = await serve();
   const opened: WebSocket[] = [];
   const go = async (m: object) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), all: any[] = [];
     opened.push(ws);
     ws.on('message', d => all.push(JSON.parse(String(d))));
     await once(ws, 'open');
@@ -260,7 +275,7 @@ test('someone the host has not let into the call is introduced to nobody, and no
   const { child, port } = await serve();
   const opened: WebSocket[] = [];
   const go = async (m: object) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), all: any[] = [];
     opened.push(ws);
     ws.on('message', d => all.push(JSON.parse(String(d))));
     await once(ws, 'open');

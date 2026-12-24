@@ -1,6 +1,13 @@
 import { GAMES } from './games.ts';
 import { card, create, drawn, endMatch, expect, hold, join, pad, pick, screen, settings, start, test, told, until, watch, type Guest } from './kit.ts';
 
+test('the room socket uses /ws on the page host', async ({ visit }) => {
+  const g = await visit();
+  const socket = g.page.waitForEvent('websocket');
+  await create(g);
+  expect((await socket).url()).toBe(`ws://${new URL(g.page.url()).host}/ws`);
+});
+
 test('every game on the shelf has a row here', async ({ visit }) => {
   const g = await visit();
   await create(g);

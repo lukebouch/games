@@ -74,6 +74,8 @@ export const robotsFor = (s: Settings, people: number, crowds: Crowds, most: num
 };
 /** Whether people all play on one side. */
 export const together = (s: Settings) => isTeams(s.mode) && s.together === 1;
+/** Whether a match that starts with this many people has too many for one side: over half of the `most` it seats, which leaves too little room for robots to play against. With no robots there is nobody to make room for. */
+export const crowded = (s: Settings, people: number, most: number) => together(s) && s.fill > 0 && people * 2 > most;
 /** Robots have ids from -1 down. */
 export const ROBOTS = ['Chalk', 'Pudding', 'Biscuit', 'Sprinkler', 'Deck Chair', 'Lemonade', 'Picnic', 'Wheelbarrow', 'Marmalade', 'Hammock', 'Crumpet', 'Kettle', 'Thimble', 'Gravel', 'Parsnip', 'Doormat', 'Trellis', 'Custard', 'Bobbin', 'Wicket', 'Turnip', 'Lantern', 'Pickle', 'Teapot'];
 

@@ -791,6 +791,44 @@ test('people can all play on one team, against robots, and newcomers join them',
   assert.deepEqual(count(), [4, 4]);
   full.join(); assert.deepEqual(count(), [4, 4]); assert.ok(f.seats.people.every(p => p.team === mine));
 });
+test('too many people for one team, over half of what the map seats, are split between both', () => {
+  const small = 0, large = G.LARGE[0], together = { mode: G.TEAM_BATTLE, together: 1 };
+  const start = (map: number, n: number, change = {}) => {
+    const t = testMatch(paintball, n, { ...together, map, ...change }, { seed: 3 }), { m } = t;
+    const count = (of: { team: number }[]) => [G.RED, G.BLUE].map(s => of.filter(p => p.team === s).length);
+    return { t, m, people: () => count(m.seats.people).sort((a, b) => b - a), sizes: () => count(m.players) };
+  };
+  for (const [map, seats] of [[small, G.MOST_TEAMS], [large, G.MOST_LARGE]]) {
+    const half = start(map, seats / 2); assert.deepEqual(half.people(), [seats / 2, 0]); assert.deepEqual(half.sizes(), [seats / 2, seats / 2]);
+    const over = start(map, seats / 2 + 1); assert.deepEqual(over.people(), [seats / 4 + 1, seats / 4]);
+    for (const mode of [G.TEAM_BATTLE, G.CAPTURE_HILL, G.CAPTURE_FLAG, G.ELIMINATION, G.ATTACK_DEFEND]) {
+      const full = start(map, seats, { mode }); assert.deepEqual(full.people(), [seats / 2, seats / 2]);
+      full.t.run(G.COUNTDOWN + 5); assert.equal(full.m.phase.name, 'play');
+    }
+  }
+  // Someone new or coming back keeps the teams even, however few are left.
+  const { t, m, people, sizes } = start(small, 9, { fill: 3 }), team = m.find(2)!.team;
+  t.run(G.COUNTDOWN + 1);
+  t.leave(2); t.join(2); assert.equal(m.find(2)!.team, team);
+  while (m.seats.people.length < 16) t.join();
+  assert.deepEqual(people(), [8, 8]); assert.deepEqual(sizes(), [8, 8]);
+  for (const p of m.seats.people.filter(p => p.team === team).slice(0, 7)) t.remove(p.id);
+  for (const p of m.seats.people.filter(p => p.team !== team).slice(0, 3)) t.remove(p.id);
+  assert.equal(m.find(t.join().id)!.team, team);
+  // With no robots they stay together.
+  assert.deepEqual(start(small, 16, { fill: 0 }).people(), [16, 0]);
+});
+test('Quick Play fills the seats people leave with robots, on even teams', () => {
+  const settings = paintball.playlist(() => 0.5).next().settings;
+  for (const n of [1, 5, 8]) {
+    const t = testMatch({ ...paintball, start: ctx => paintball.start({ ...ctx, capacity: 8 }) }, n, settings, { seed: 3 }), { m } = t;
+    const sizes = () => [G.RED, G.BLUE].map(s => m.players.filter(p => p.team === s).length);
+    assert.equal(m.seats.robots.length, 8 - n); assert.deepEqual(sizes(), [4, 4]);
+    t.run(G.COUNTDOWN + 1);
+    if (n > 1) { t.remove(1); assert.equal(m.seats.robots.length, 9 - n); assert.deepEqual(sizes(), [4, 4]); t.join(); }
+    assert.deepEqual(sizes(), [4, 4]); assert.equal(m.phase.name, 'play');
+  }
+});
 
 test('Canyon Coaster takes waiting players in separate cars, carries them a full lap and lets them jump off', () => {
   const w = worldOf(MAPS.findIndex(m => m.name === 'Adventure Island'));

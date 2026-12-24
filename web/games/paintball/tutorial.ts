@@ -439,7 +439,7 @@ export function tutorial(all: Settings): Tutorial {
   const modes: Step[] = [
     ...(team && (hills || flag || elim || rounds) ? [{ title: 'Red against blue', text: 'There are two even teams. Red wears a **square** and blue wears **two bars**, on vests, caps and flags. Your paint goes straight through your own team.', picture: teams }] : []),
     ...(!team && (hills || elim) ? [{ title: 'Everyone for themselves', text: 'You wear your own colour. Your paint is that colour too.', picture: everyone }] : []),
-    s.fill ? { title: 'Robots', text: `Robots fill the empty places. They are ${['slow and clumsy', 'fairly good', 'very good'][s.skill]}, and can only see and hear what a player could. One leaves whenever someone joins and there is no room.`, picture: everyone }
+    s.fill ? { title: 'Robots', text: `Robots fill the empty places. They are ${['slow and clumsy', 'fairly good', 'very good'][s.skill]}, and can only see and hear what a player could. One leaves whenever someone joins and there is no room.${G.together(s) ? ' If people would take **more than half the places** on the map, they are split between both teams.' : ''}`, picture: everyone }
       : { title: 'Practice', text: 'Alone with no robots, nobody is against you. Look around the field and shoot at things until time runs out.', picture: walk },
     ...(flag ? [
       { title: 'Win yours back', text: `Splat whoever has your flag and they drop it. It lies there for **${G.FLAG_HOME / 60} seconds**, then goes home. Until then the other team can pick it up again, so guard it. Markers show where both flags are.`, picture: flagBack },

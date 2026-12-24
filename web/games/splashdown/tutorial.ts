@@ -11,7 +11,7 @@ import { handsOn, craft } from './fleet/models.ts';
 import { gantry, trolley } from './rides/models.ts';
 import { TINTS, floating, plane, smock } from './models.ts';
 import { GLEAM, SOAKERS, WATER } from './arms/soakers.ts';
-import { SOLO, type Settings } from './rules.ts';
+import { SOLO, TOGETHER, type Settings } from './rules.ts';
 import { DRIPS } from './soak/rules.ts';
 import { NAMES, SLOTS, gunWith, type Kind } from './gear.ts';
 
@@ -215,7 +215,7 @@ export function tutorial(s: Settings): Tutorial {
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. It closes a stage at a time and holds still between, and your map shows **the next circle** as a dashed line. Outside the wall for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
     { title: 'Mind the great wave', text: 'Once in most matches a **great wave** comes in from the sea. Ranger Radio says which shore it is headed for, and you can see it from far off. Get **off the beach and up somewhere high**, or it carries you away. As the sea draws back before it, there is **treasure on the bare sand**.', picture: wave },
     solo ? { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE }
-      : { title: 'Be the last side in', text: `${SOAKS} Your side wins if anyone on it is still in at the end.`, picture: SIDE },
+      : { title: 'Be the last side in', text: `${SOAKS} Your side wins if anyone on it is still in at the end.${s.party === TOGETHER && s.fill ? ` With more than **${G.MOST_LARGE / 2} people**, friends are split into two sides.` : ''}`, picture: SIDE },
   ];
   const controls = by<Lessons['controls']>(
     [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Jump', '[Space]'], ['Take in hand', `[1] to [${SLOTS}], or the wheel`]],

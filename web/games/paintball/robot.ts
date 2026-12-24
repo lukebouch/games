@@ -111,6 +111,7 @@ export class Robot {
   private c: Crew;
   private hand: Hand;
   private life = -1;
+  private guard: (Spot & { yaw: number }) | null = null;
   // Noticing: how far along they are with each person in view, and the slowness of this encounter.
   private aware = new Map<number, { a: number; roll: number }>();
   /** Someone half noticed, to look at. */
@@ -229,6 +230,8 @@ export class Robot {
     // A new round also starts a life, without a splatter.
     const by = this.life >= 1 ? this.c.m.find(p.by) : undefined;
     if (this.life >= 1 && !(this.c.m.round && this.c.m.phase.is('ready'))) { this.mood.sore = 1; this.mood.by = p.by; }
+    const round = this.c.m.round;
+    this.guard = round && p.team !== round.attack ? { x: p.body.x, y: p.body.y, z: p.body.z, yaw: p.yaw } : null;
     this.life = p.life; this.hand.reset(p.yaw); this.role = null; this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
     this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = this.waits = this.gathered = this.scrap = 0;
@@ -526,6 +529,11 @@ export class Robot {
     if (!this.feet && c.guide) this.feet = new Feet(c.guide.nav);
     this.mood.tick(); this.mood.hot = Math.min(1, p.streak / 3);
     if (!m.exploring && (m.ticks + this.id * 5) % LOOK === 0) this.look(p);
+    if (this.guard && m.round && !!m.round.capture !== !!this.errand) {
+      const was = this.errand;
+      this.errand = m.round.capture ? { what: 'contest', to: m.world.zone } : null;
+      this.off(was);
+    }
     if (m.flags && (m.ticks + this.id * 5) % LOOK === 0) this.cast(p);
     if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring && c.guide) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); if (!this.errand && c.quest) { const to = c.quest(p); if (to) this.errand = { what: 'find', to }; } this.off(was); }
     const foe = this.foe ? m.find(this.foe) : undefined, was = h.yaw;
@@ -935,7 +943,7 @@ export class Robot {
   private whither(p: Player): number {
     const { c } = this, m = c.m;
     if (this.errand) { this.loiter = this.errand.what === 'wait' || this.errand.what === 'cover' ? G.ticks(1) : 0; return c.node(this.errand.to); }
-    if (this.rumour) return c.node(this.rumour);
+    if (this.rumour && !this.guard) return c.node(this.rumour);
     let pl = this.plan;
     // A sentry earned is worth a rethink, but not every moment when there is nowhere it is allowed. On the hill modes that is somewhere looking onto the hill (think()), and otherwise somewhere it watches the way the other side comes.
     if (p.sentries && !pl?.post && m.ticks > this.mull && m.onHill) { this.mull = m.ticks + G.ticks(10); if (pl && pl.spot < 0) pl = null; }
@@ -984,10 +992,13 @@ export class Robot {
     if (role) kind = role.kind === 'lead' ? 'raid' : role.kind === 'escort' ? 'mate' : 'guard';
     // A sentry on the hill modes is for covering the hill.
     if (p.sentries && m.onHill && m.ticks >= this.mull - G.ticks(10)) kind = 'watch';
-    // Defenders can cover the point without standing on it. Attackers need someone inside.
-    const defending = m.round && p.team !== m.round.attack;
-    if (defending) kind = 'watch';
-    else if (m.round && !taken.hill) kind = 'hill';
+    // Keep the assigned door or window covered. A generic hill overlook would
+    // send the whole garrison outside, looking back into an empty building.
+    if (this.guard) {
+      const spot = c.node(this.guard);
+      return { kind: 'watch', legs: [spot], spot, stay: G.ticks(6), face: this.guard.yaw, end: 0, mate: 0, to: this.guard, placed: false };
+    }
+    if (m.round && !taken.hill) kind = 'hill';
     const to = nest?.from && kind === 'flank' ? nest.from : this.front(p), pl: Plan = { kind, legs: [], spot: -1, stay: G.ticks(this.r(0.3, 1.5)), face: null, end: 0, mate: 0, to, placed: false };
     const hold = () => G.ticks(Math.min(HOLD, this.r(3, 9) * (0.5 + t.patient) * (sn ? 1.4 : 1)));
     if (kind === 'push') pl.legs = [c.node(to)];
@@ -998,14 +1009,7 @@ export class Robot {
       pl.legs = [pl.spot]; pl.stay = hold();
     }
     else if (kind === 'watch') {
-      // Prefer a nearby sightline so defenders don't cross the open hill to reach the far side.
-      let nearest = Infinity;
-      for (let i = 0; i < (defending ? 4 : 1); i++) {
-        const spot = overlook(c.guide!, p.sentries > 0 ? (x, z) => !c.crowded(p, x, z) : null, c.rnd);
-        if (spot < 0) continue;
-        const at = c.at(spot), distance = Math.hypot(at.x - b.x, at.z - b.z);
-        if (distance < nearest) { nearest = distance; pl.spot = spot; }
-      }
+      pl.spot = overlook(c.guide!, p.sentries > 0 ? (x, z) => !c.crowded(p, x, z) : null, c.rnd);
       if (pl.spot >= 0) { pl.legs = [pl.spot]; pl.stay = hold(); }
       else { pl.kind = 'hill'; pl.end = m.ticks + G.ticks(this.r(20, 45)); }
     }

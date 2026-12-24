@@ -19,6 +19,13 @@ export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
 /** Yaw that looks that way, or from one point to another. */
 export const yawOf = (s: Side) => ({ n: 0, w: Math.PI / 2, s: Math.PI, e: -Math.PI / 2 })[s];
 export const yawTo = (x0: number, z0: number, x1: number, z1: number) => Math.atan2(x0 - x1, z0 - z1);
+/** The four yellow lines marking the capture area. */
+export function outline({ x, y, z, w, d }: Zone): Box[] {
+  const line = (x: number, z: number, w: number, d: number): Box => ({
+    x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + 0.06, z0: z - d / 2, z1: z + d / 2, c: C.yellow, deco: true, outline: true,
+  });
+  return [-1, 1].flatMap(s => [line(x, z + s * d / 2, w, 0.2), line(x + s * w / 2, z, 0.2, d)]);
+}
 export const door = (at = 0, w = 1.7, h = 2.3): Opening => [at, w, 0, h];
 export const win = (at = 0, w = 1.5): Opening => [at, w, 1.1, 2.2];
 
@@ -643,7 +650,7 @@ export class Kit {
   /** The hill, with its yellow outline and flag. Its flag moves with `fx, fz`, from its middle. */
   zone(x: number, y: number, z: number, w: number, d: number, { h = 2.5, fx = 0, fz = 0 } = {}) {
     this.hill = { x, y, z, w, d, h };
-    for (const s of [-1, 1]) { this.deco(w, 0.06, 0.2, C.yellow, x, y, z + s * d / 2); this.deco(0.2, 0.06, d, C.yellow, x + s * w / 2, y, z); }
+    this.boxes.push(...outline(this.hill));
     this.flags.push({ x: x + fx, y, z: z + fz, c: C.cream, hill: true });
   }
   /** Side 0 red, 1 blue. Faces the middle of the map unless told otherwise. */

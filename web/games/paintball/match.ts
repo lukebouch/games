@@ -11,6 +11,7 @@ import { Crew } from './crew.ts';
 import { guideOf } from './nav.ts';
 import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Around, type Past } from './spawns.ts';
+import { GUARD, RAID } from './maps/defense.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, inZone, isLarge, murky, sees, waterOnFace, type Place, type World } from './world.ts';
 import { decoNear, gridOf } from './bake.ts';
@@ -215,7 +216,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }));
   }
 
-  accepting() { return this.phase.is('ready') || (this.phase.is('play') && !this.overtime && this.phase.left > G.ticks(30)); }
+  accepting() { return this.phase.is('ready', 'switch') || (this.phase.is('play') && !this.overtime && this.phase.left > G.ticks(30)); }
   join(id: number, color: number) {
     this.full = true;
     let p = this.find(id);
@@ -234,7 +235,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     p.away = false;
     // A second tab, or coming back in time, takes over as they are. Leaving while out doesn't bring anyone back sooner.
     if (p.alive) this.holders();
-    else if (!p.back && !p.fate && !this.phase.is('over')) this.spawn(p);
+    else if (!p.back && !p.fate && !this.phase.is('over', 'switch')) this.spawn(p);
   }
   /** Someone who comes in once the match is under way starts at the lowest rank on their side, or without teams the lowest anyone has, though without what that rank has earned. */
   private start(p: Player) {
@@ -293,7 +294,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       this.crew ??= new Crew(this, this.rnd);
       this.start(robot);
       if (this.defending(robot) && this.phase.is('play')) this.takeDefense(robot, p);
-      else this.spawn(robot);
+      else if (!this.phase.is('switch')) this.spawn(robot);
       this.full = true;
     }
     this.holders();
@@ -310,7 +311,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
 
   /** Where they come in. */
-  protected startAt(p: Player, around: Around): Place { return pickSpawn(this.world, p.team, around, this.rnd); }
+  protected startAt(p: Player, around: Around): Place {
+    const side = this.round ? this.defending(p) ? GUARD : RAID : p.team;
+    return pickSpawn(this.world, side, around, this.rnd);
+  }
   protected spawn(p: Player) {
     const on = this.players.filter(q => q.alive && q !== p), mate = (q: Player) => this.teams && q.team === p.team;
     const past = (l: (Past & { tick: number })[]) => l.map(o => ({ ...o, ago: (this.ticks - o.tick) * TICK })).filter(o => o.ago < MEMORY);
@@ -330,8 +334,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const shots: Flying[] = [];
     this.crew?.tick();
     for (const p of this.players) this.run(p, shots);
-    if (this.phase.is('ready')) { if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(G.playSeconds(this.settings))); }
+    if (this.phase.is('ready')) { if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(G.playSeconds(this.settings, this.map))); }
     else if (this.phase.is('play')) this.play(shots, up);
+    else if (this.phase.is('switch')) { if (up) this.nextRound(this.round!); }
     else if (up && !this.result) this.result = this.headline;
     this.diary?.tick();
   }
@@ -705,14 +710,29 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const taken = wiped || this.captureTicks >= G.ticks(G.CAPTURE_SECONDS);
     if (!taken && !up) return;
     const winner = taken ? attack : 1 - attack;
-    if (++this.tally[winner] === G.ROUNDS_TO_WIN) return this.finish();
+    round.result = { winner, reason: wiped ? 'wipe' : taken ? 'capture' : 'time' };
+    this.tally[winner]++;
+    this.diary?.round();
+    if (this.tally[winner] === G.ROUNDS_TO_WIN) return this.finish();
 
-    round.previous = winner;
-    round.number++;
-    round.attack = 1 - attack;
-    round.capture = this.captureTicks = 0;
-    this.hill = { by: attack, holders: [], state: 'empty' };
+    // Leave everyone where the round ended until the result has been shown.
+    this.phase.enter('switch', G.ticks(G.ROUND_BREAK));
+    for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
     this.balls = []; this.nades = [];
+  }
+
+  private nextRound(round: NonNullable<K.View['round']>) {
+    delete round.result;
+    round.number++;
+    round.attack = 1 - round.attack;
+    round.capture = this.captureTicks = 0;
+    this.hill = { by: 1 - round.attack, holders: [], state: 'empty' };
+    // A deployed sentry would now be inside the other side's spawn. Pack it back up.
+    for (const s of this.sentries) {
+      const owner = this.find(s.by);
+      if (owner) owner.sentries++;
+    }
+    this.sentries = [];
     this.outs = []; this.used = [];
     this.phase.enter('ready', G.ticks(G.COUNTDOWN));
     for (const p of this.players) {

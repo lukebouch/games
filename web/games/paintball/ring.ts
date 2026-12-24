@@ -1,5 +1,6 @@
 // Elimination's ring holds still, then closes at a walk. A level can suggest places for the final few metres.
 // The server and browsers work out the radius from the time left, so only the starting circle and duration are sent.
+import { defenseField } from './maps/defense.ts';
 import * as G from './rules.ts';
 import { clamp, lerp } from '../../kit/math.ts';
 import { groundAt, overlaps, type World } from './world.ts';
@@ -54,6 +55,7 @@ export const inRing = (q: Ring, left: number, x: number, z: number) => { const c
 const open = new WeakMap<World, World>();
 /** The map as a mode plays it: in Elimination and Explore its bases are ordinary ground, open to all. The same each time, so what is worked out from a map is kept. */
 export function fieldFor(w: World, mode: number): World {
+  if (mode === G.ATTACK_DEFEND) return defenseField(w);
   if ((!G.isElimination(mode) && mode !== G.EXPLORE) || !w.bases.length) return w;
   let f = open.get(w);
   if (!f) open.set(w, f = { ...w, bases: [] });

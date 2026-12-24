@@ -1,13 +1,14 @@
 // Optional daylight. The local materials stay usable while the file arrives.
 import { BufferAttribute, DataTexture, LinearFilter, type Mesh, RGBAFormat } from 'three';
 import { type Daylight, DENSITY, layout } from './daylight.ts';
+import { defenseAt } from './maps/defense.ts';
 import { FILES } from './maps/files.ts';
 import { MAP_NAMES } from './rules.ts';
 import { dayStaticMat, type GroundUniforms } from './shading.ts';
 import type { World } from './world.ts';
 
 const files = import.meta.glob<string>('./maps/light/*.json', { eager: true, import: 'default', query: '?url' });
-export const daylightUrl = (w: World) => files[`./maps/light/daylight-${FILES[MAP_NAMES.indexOf(w.name)]}.json`];
+export const daylightUrl = (w: World) => files[`./maps/light/daylight-${FILES[MAP_NAMES.indexOf(w.name)]}${defenseAt(w.name)?.point === w.zone ? '-defense' : ''}.json`];
 
 function bytes(data: string) {
   const fromBase64 = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;

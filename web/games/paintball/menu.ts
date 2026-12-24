@@ -31,6 +31,7 @@ const FLAG_CONTROLS = { keys: [['Drop or pick up gun', 'G']], pad: [['Drop or pi
 /** The server keeps playing behind both the first menu and a pause. */
 export function matchStatus(view: View | null, own: Own) {
   if (!view || view.mode === G.EXPLORE || view.phase === 'over') return '';
+  if (view.phase === 'switch' && view.round?.result) return `${G.TEAM_NAMES[view.round.result.winner]} won round ${view.round.number} · Switching sides`;
   if (view.phase === 'ready') return `Starts in ${Math.max(1, Math.ceil(view.left))}`;
   if (view.round && own.out) return 'Watching · You’re back next round';
   if (own.out === 'late') return 'Watching · You’ll play in the next match';

@@ -41,6 +41,7 @@ import type { Beam } from './beams.ts';
 import { bellNear } from './scenery.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
+import { defenseAt } from './maps/defense.ts';
 import { aheadOf, circleOf, fieldFor, isClosing } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, inZone, liftAt, murky, sees, type Box, type World } from './world.ts';
@@ -194,11 +195,17 @@ type BakeJob = { key: number; it: Generator<number, Scene>; progress: number };
 let activeBake: BakeJob | null = null;
 let prebakeToken = 0;
 
+// A relocated capture outline and flagpole need their own geometry, day and night.
+function bakeKey(map: number, night: boolean, mode: number) {
+  const moved = mode === G.ATTACK_DEFEND && defenseAt(G.MAP_NAMES[map])?.point;
+  return map + ((night ? 1 : 0) + (moved ? 2 : 0)) * G.MAP_NAMES.length;
+}
+
 /** Warms up a map in the lobby in tiny slices so the page stays smooth. */
-export async function prebake(map: number, night: boolean) {
+export async function prebake(map: number, night: boolean, mode = G.TEAM_BATTLE) {
   const token = ++prebakeToken;
   if (map < 0) return;
-  const key = map + (night ? G.MAP_NAMES.length : 0);
+  const key = bakeKey(map, night, mode);
   if (baked.has(key)) return;
   let level: Level;
   try { level = await levelOf(map); } catch { return; }
@@ -209,7 +216,7 @@ export async function prebake(map: number, night: boolean) {
     if (token !== prebakeToken || baked.has(key)) return;
     worlds.set(map, day = buildLevel(level));
   }
-  const w = night ? day : byDay(day);
+  const w = fieldFor(night ? day : byDay(day), mode);
   if (!activeBake || activeBake.key !== key) activeBake = { key, it: bake(w, true), progress: 0 };
   const job = activeBake;
   while (token === prebakeToken && activeBake === job && !baked.has(key)) {
@@ -348,7 +355,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   canvas.onclick = () => { if (playing() && !input.active) input.resume(); };
   /** Whether there is a gun to choose. */
-  const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
+  const pickable = () => !spectating && !!snap && snap.phase !== 'over' && snap.phase !== 'switch' && (!!own.pick || own.back !== undefined);
   /** Taking a gun from the cards catches the mouse again, to aim with it. */
   const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); input.asked = false; if (input.picking) input.resume(); cover(); };
   /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
@@ -517,7 +524,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         await nextPaint();
         if (cancelled()) return;
       }
-      const key = map + (night ? G.MAP_NAMES.length : 0) + (today ? 1000 * (1 + today.key) : 0), w = fieldFor(today ? dressed(key, day, today) : night ? day : byDay(day), settings.mode);
+      const key = bakeKey(map, night, settings.mode) + (today ? 1000 * (1 + today.key) : 0), w = fieldFor(today ? dressed(key, day, today) : night ? day : byDay(day), settings.mode);
       let b = baked.get(key);
       const fromCache = !!b;
       if (!b) {
@@ -591,7 +598,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (prompted && input.picking && document.hasFocus()) input.resume(); else input.closePick();
     } else if (input.active && opensItself(stage, { could: couldPick, alive: !!o.me, ready: v.phase === 'ready' })) { prompted = !!o.me; input.openPick(); reach('known'); }
     if (!input.picking) prompted = false;
-    couldPick = input.choosing; input.only = !o.me || v.phase === 'ready';
+    couldPick = input.choosing; input.only = !o.me || v.phase === 'ready' || v.phase === 'switch';
     if (more?.row()) stowed(v.phase === 'play');
     else if (o.me && !o.pick) input.own(o.me.gun);
     else if (first && o.gun !== undefined) input.own(o.gun);
@@ -1583,7 +1590,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       room = !lessons.has('sentry') && kit.sentries > 0 && typeof site(m, input.yaw) !== 'string';
     }
     return lessons.ask({ gun: m.gun, item: input.item, ammo: m.ammo, hopper: m.hopper, reload: m.reload, spare: m.spare, row: input.row, water: !!extra?.water, safe: !!baseAt(world!, m.x, m.y, m.z), choosing, grenades: kit.grenades, sentries: kit.sentries, room, near,
-      onHill: !!v.hill && inZone(world!.zone, m.x, m.y, m.z), contested: v.hill?.state === 'contested' }, device(), now);
+      onHill: !v.round && !!v.hill && inZone(world!.zone, m.x, m.y, m.z), contested: v.hill?.state === 'contested' }, device(), now);
   }
   /** What is in their slots, for the bar, looked up a few times a second and whenever they do something about it. */
   let bar: Slots | null = null, barNext = 0;
@@ -1634,7 +1641,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     hud.endTags();
     drawMap(now);
-    const seen = snap!.phase !== 'over' && !(spectating && !watching);
+    const seen = snap!.phase !== 'over' && (!snap!.round || snap!.phase === 'play') && !(spectating && !watching);
     /** A marker over a place, kept on the screen. */
     const mark = (i: number, px: number, py: number, pz: number, c: string, label = '') => {
       const on = project(px, py, pz, w, h, v3), pad = 46, top = 120;

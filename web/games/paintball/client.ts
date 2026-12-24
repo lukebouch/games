@@ -20,7 +20,7 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
 // So that is when the level of the map they name is fetched, along with the field, and pre-baked in tiny slices.
 function prepare(s: Settings) {
   prefetchLevel(s.map);
-  if (s.map >= 0) void field().then(a => a.prebake(s.map, isNight(played(s)))).catch(() => {});
+  if (s.map >= 0) void field().then(a => a.prebake(s.map, isNight(played(s)), s.mode)).catch(() => {});
   else if (field.now) void field.now.prebake(-1, false);
 }
 export const paintball = GAME.client({ art, tutorial: s => { prepare(s); return tutorial(s); }, open, wire });

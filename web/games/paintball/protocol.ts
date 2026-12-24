@@ -58,8 +58,8 @@ export type Vec = [x: number, y: number, z: number];
 /** Rounds for sending. Own state in `Own.me` is never rounded. */
 export const mm = (n: number) => Math.round(n * 1000) / 1000;
 
-/** ready: the countdown, frozen. play. over: final scores, frozen, for OVER seconds before the match has a result. */
-export type Phase = 'ready' | 'play' | 'over';
+/** ready: the countdown, frozen. switch: the completed round, before changing roles. over: final scores, frozen, for OVER seconds before the match has a result. */
+export type Phase = 'ready' | 'play' | 'switch' | 'over';
 
 /** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle, unless ROCKETING says it is the RPG. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. BRINGING is three more for a gun another game brings, counted from 1, or 0 for one of Paintball's own. */
 export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016, ROCKETING = 4194304, BRINGING = 58720256;
@@ -173,7 +173,7 @@ export type View = {
   /** On hill modes. */
   hill?: Hill;
   /** Attack & Defend. Capture time is in seconds. */
-  round?: { number: number; attack: number; capture: number; previous?: number };
+  round?: { number: number; attack: number; capture: number; result?: { winner: number; reason: 'capture' | 'wipe' | 'time' } };
   /** Red's flag and blue's, in Capture the Flag. */
   flags?: [FlagView, FlagView];
   /** Guns put down in Capture the Flag, each by its owner `by`. Left out if there are none. */

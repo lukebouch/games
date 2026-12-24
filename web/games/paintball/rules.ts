@@ -36,12 +36,15 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, take turns attacking and defending the hill, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
+  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, take turns storming and defending a stronghold, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
 };
 
 export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7, ATTACK_DEFEND = 8;
-export const ROUND_SECONDS = 90, CAPTURE_SECONDS = 5, ROUNDS_TO_WIN = 4;
-export const playSeconds = (s: Settings) => s.mode === ATTACK_DEFEND ? ROUND_SECONDS : s.minutes * 60;
+export const ROUND_SECONDS = 45, ROUND_BREAK = 4, CAPTURE_SECONDS = 5, ROUNDS_TO_WIN = 4;
+/** A longer approach across the water at the lodge and lighthouse. Use the actual map for Surprise me. */
+export const playSeconds = (s: Settings, map = s.map) => s.mode === ATTACK_DEFEND
+  ? ROUND_SECONDS + (MAP_NAMES[map] === 'Lakeside Camp' || MAP_NAMES[map] === 'Harbour Town' ? 10 : 0)
+  : s.minutes * 60;
 /** What each mode is called in play, in the order above. */
 export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing', 'Explore', 'Attack & Defend'];
 /** The mode played, from the mode chosen and whether there are teams. Capture the Flag and Attack & Defend always have them. */

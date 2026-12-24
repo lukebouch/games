@@ -407,7 +407,7 @@ function controls(s: G.Settings): { main: Controls; rest: Controls } {
 }
 
 export function tutorial(all: Settings): Tutorial {
-  const s = G.played(all as G.Settings), team = G.isTeams(s.mode), hills = G.isHill(s.mode), flag = G.isFlag(s.mode), elim = G.isElimination(s.mode), rounds = s.mode === G.ATTACK_DEFEND, side = team ? 'your team' : 'you', base = team && !elim;
+  const s = G.played(all as G.Settings), team = G.isTeams(s.mode), hills = G.isHill(s.mode), flag = G.isFlag(s.mode), elim = G.isElimination(s.mode), rounds = s.mode === G.ATTACK_DEFEND, side = team ? 'your team' : 'you', base = team && !elim && !rounds;
   const { main, rest } = controls(s), light = by('Press [T]', 'Press [Up]', 'Tap **Light**'), fire = by('click', 'press [RT]', 'tap a crosshair button');
   const move = by('Walk with [W] [A] [S] [D] and look with the mouse. Press [Esc] to get your mouse back.', 'Walk with the left stick and look with the right.', 'Drag on the left to walk, and on the right to look.');
   const after: Step[] = [
@@ -427,10 +427,10 @@ export function tutorial(all: Settings): Tutorial {
     tips: [],
     more: { about: G.isNight(s) ? 'Other controls, night and elevators' : 'Other controls and elevators', controls: rest, chapters: [{ title: 'At night', steps: G.isNight(s) ? after.slice(0, 2) : [] }], tips: ['Jump in an elevator to go up. Crouch to go down.'] },
   };
-  const splatted: Step = rounds ? { title: 'One hit splats you', text: `Attackers come back in their base after **${G.RESPAWN} seconds**. Defenders have **one life**, and wait for the next round.`, picture: out('base', true, G.RESPAWN) }
+  const splatted: Step = rounds ? { title: 'One hit splats you', text: `Attackers come back outside after **${G.RESPAWN} seconds**. Defenders have **one life**, and wait for the next round.`, picture: out('away', true, G.RESPAWN) }
     : elim ? { title: 'One hit and you’re out', text: `You have **one life**. After that you watch ${team ? 'your team' : 'the others'} play on until the match ends.`, picture: out('last', team, G.RESPAWN) }
     : { title: 'One hit splats you', text: `You come back **${G.RESPAWN} seconds** later, ${team ? 'safe in your own base' : 'somewhere away from everyone'}.`, picture: out(team ? 'base' : 'away', team, G.RESPAWN) };
-  const objective: Step = rounds ? { title: 'Take the hill, or guard it', text: 'Follow the marker to the hill. Attackers have to hold it **alone**: if a defender steps inside or all attackers leave, the capture starts over. Teams switch roles after each round.', picture: hill(true) }
+  const objective: Step = rounds ? { title: 'Storm the stronghold or defend it', text: 'Defenders start inside. Attackers approach from several directions. Follow the marker to the yellow outline. A defender stepping in or the last attacker leaving resets the capture. Switch roles after each round.', picture: hill(true) }
     : elim ? { title: 'Stay inside the ring', text: `Near the end, a pink wall closes in until nothing is left. Outside it for **${G.RING_OUT / 60} seconds**, you are out. Step back in to start the count again.`, picture: ring }
     : flag ? { title: 'Capture their flag', text: 'Walk into the other team’s flag to take it, then carry it to your own stand. It only counts while **your own flag is there**.', picture: flags }
     : hills ? { title: 'Hold the hill', text: `Follow the marker and stand inside the yellow outline. Every second ${side} hold it **alone** is a point. If anyone else is inside it too, nobody scores.`, picture: hill(team) }
@@ -447,7 +447,7 @@ export function tutorial(all: Settings): Tutorial {
     ] : []),
   ];
   return {
-    goal: rounds ? `First to ${G.ROUNDS_TO_WIN} rounds wins. Attackers must hold the hill alone for ${G.CAPTURE_SECONDS} seconds or splat every defender. Defenders win if they hold out for ${G.ROUND_SECONDS} seconds.` : elim ? `Be the last ${team ? 'team with anyone' : 'one'} still in. You have one life, and the ring closes to nothing after ${s.minutes} minutes. If the last ${team ? 'players' : 'two'} go out together, they share the win.` : flag ? `Carry the other team’s flag to your own stand. The team with the most captures after ${s.minutes} minutes wins.` : hills ? `Hold the hill for as many seconds as you can. The ${team ? 'team' : 'player'} with the most points after ${s.minutes} minutes wins.` : `Splat ${team ? 'the other team' : 'everyone'} with paintballs. The ${team ? 'team' : 'player'} with the most splats after ${s.minutes} minutes wins.`,
+    goal: rounds ? `First to ${G.ROUNDS_TO_WIN} rounds wins. Attackers must hold the point alone for ${G.CAPTURE_SECONDS} seconds or splat every defender. Defenders win if they hold out ${s.map < 0 ? 'until time runs out' : `for ${G.playSeconds(s)} seconds`}.` : elim ? `Be the last ${team ? 'team with anyone' : 'one'} still in. You have one life, and the ring closes to nothing after ${s.minutes} minutes. If the last ${team ? 'players' : 'two'} go out together, they share the win.` : flag ? `Carry the other team’s flag to your own stand. The team with the most captures after ${s.minutes} minutes wins.` : hills ? `Hold the hill for as many seconds as you can. The ${team ? 'team' : 'player'} with the most points after ${s.minutes} minutes wins.` : `Splat ${team ? 'the other team' : 'everyone'} with paintballs. The ${team ? 'team' : 'player'} with the most splats after ${s.minutes} minutes wins.`,
     controls: main,
     chapters: [{ title: 'The basics', steps: [
       { title: 'Move and look', text: move, picture: walk },
@@ -460,7 +460,7 @@ export function tutorial(all: Settings): Tutorial {
       controls: rest,
       chapters: [
         { title: 'Guns and gear', steps: [
-          { title: 'Choose a gun', text: `${by('Click a card, or press [1] to [5]', 'Press [LB] for the next one', 'Tap a card')}. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. The **RPG** fires from the map: ${fire} to open it, choose a spot up to ${G.ROCKET_REACH} m away, and ${fire} again. Its rocket splats everyone near where it lands, even behind walls. You choose ${elim ? 'before the match starts' : `while you wait to come back, and can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
+          { title: 'Choose a gun', text: `${by('Click a card, or press [1] to [5]', 'Press [LB] for the next one', 'Tap a card')}. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. The **RPG** fires from the map: ${fire} to open it, choose a spot up to ${G.ROCKET_REACH} m away, and ${fire} again. Its rocket splats everyone near where it lands, even behind walls. You choose ${rounds ? 'during the countdown or while waiting to come back' : elim ? 'before the match starts' : `while you wait to come back, and can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
           { title: 'Watch your hopper', text: `It holds your paintballs, and shows how many are left. ${by('Press [R]', 'Press [X]', 'Tap the circling arrow')} to fill it, best behind cover.`, picture: reload },
           { title: 'Steady your aim', text: 'Your crosshair shows how far a shot can miss. **Stand still** to aim best. Moving makes it worse, and jumping worst of all.', picture: steady },
           { title: 'Zoom in and snipe', text: `${by('Hold the right mouse button, or press [F]', 'Hold [LT]', 'Tap [Zoom]')} to zoom in. The **sniper** zooms in furthest, and its paint flies straight and far.`, picture: snipe },
@@ -476,8 +476,8 @@ export function tutorial(all: Settings): Tutorial {
         { title: flag ? 'Flags and teams' : 'Other players', steps: modes },
       ],
       tips: [
-        ...(base ? ['Only your team can go into your base, and no paint gets in or out.'] : elim && team ? ['Bases are open to everyone, and paint goes in and out of them.'] : []),
-        `${base ? 'After you leave your base' : elim ? 'At first' : 'When you come back'}, nothing can hurt you for ${team ? G.SHIELD : G.SOLO_SHIELD} seconds. This ends early if you shoot, throw a grenade or place a sentry${flag ? ', or take a flag' : ''}.`,
+        ...(base ? ['Only your team can go into your base, and no paint gets in or out.'] : (elim || rounds) && team ? ['Bases are open to everyone, and paint goes in and out of them.'] : []),
+        `${base ? 'After you leave your base' : elim || rounds ? 'At first' : 'When you come back'}, nothing can hurt you for ${team ? G.SHIELD : G.SOLO_SHIELD} seconds. This ends early if you shoot, throw a grenade or place a sentry${flag ? ', or take a flag' : ''}.`,
         ...(elim || rounds ? [`If you join after the ${rounds ? 'round' : 'match'} has begun${rounds ? ' as a defender' : ''}, you watch until the next one.`] : []),
         ...(elim ? [`The ring’s middle is somewhere different each match.${by(' The map shows where it is.', ' The map shows where it is.', '')}`] : []),
         ...(flag ? ['You can’t hide a flag in a base. Carry it into one and it goes straight home.'] : []),

@@ -18,6 +18,7 @@ const LEGEND = {
   match: 'This line: the map, mode and settings, and who played on which team. Team 0 is Red, 1 is Blue, and -1 means no teams.',
   at: 'Every half second: everyone, alive or not. fired is shots since the last such line. In Elimination, ring is its radius now; on the hill modes, hill is who holds it; score is the teams\' scores.',
   mind: 'A robot changed what it is about. doing: flinch (just hit by paint from nowhere), use (a grenade or sentry), fight (on its foe), wreck (breaking a sentry of the other side, `sentry`), wander (between fights, following its plan). plan: push, flank, hold, mate, roam, hill, watch, raid or guard, with where it is going and whether it is holding a spot there. errand: urgent flag or ring business. role, in Capture the Flag: lead (going for the flag or bringing it home), escort (going with whoever that is, `with`, to keep them alive) or guard (staying at home); none means doing as it likes. feel is its mood (0 to 1) and what it thinks it knows: who it is chasing and how sure, a rumour of someone, foes in sight. The first such line for a robot has its temper, which says what sort of player it is.',
+  round: 'An Attack & Defend round ended. Play time in seconds excludes the countdown and the pause between rounds.',
   back: 'Someone came in or back, at a spawn.',
   hit: 'Paint hit someone. safe: it didn\'t count (a shield, a base or a teammate).',
   out: 'Someone went out: who splatted whom with what, from how far, how long the one splatted had been in, and what each robot of the two was about just then. In Elimination, or overtime, out is for good.',
@@ -55,7 +56,7 @@ export class Journal {
     this.m = m; this.robot = robot;
     const s = m.settings, w = m.world;
     this.lines = new Lines(LEGEND, () => m.ticks, {
-      map: MAPS[m.map]?.name ?? m.map, mode: G.MODE_NAMES[s.mode], teams: m.teams, night: m.night, minutes: m.exploring ? null : s.minutes,
+      map: MAPS[m.map]?.name ?? m.map, mode: G.MODE_NAMES[s.mode], teams: m.teams, night: m.night, ...(m.round ? { roundSeconds: G.playSeconds(s, m.map) } : { minutes: m.exploring ? null : s.minutes }),
       skill: ['Easy', 'Normal', 'Hard'][s.skill], robots: ['None', 'Few', 'Normal', 'Lots'][s.fill], size: [w.w, w.d],
       ...(m.onHill && { hill: { at: at(w.zone), w: w.zone.w, d: w.zone.d } }),
       ...(m.flags && { flags: m.flags.list.map(f => ({ team: f.team, at: at(f) })) }),
@@ -101,6 +102,11 @@ export class Journal {
   }
   /** Seconds this life of theirs lasted. */
   private lasted(p: Player) { return r1((this.m.ticks - (this.born.get(p.id) ?? 0)) * TICK); }
+
+  round() {
+    const m = this.m, round = m.round!;
+    this.write('round', { number: round.number, attack: round.attack, ...round.result, seconds: r2(m.phase.t * TICK), score: m.teamScores });
+  }
 
   /** Once a match tick, after everything in it. */
   tick() {

@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from './rules.ts';
+import { MAPS, worldOf } from './maps/index.ts';
+import { GUARD, RAID, defenseAt } from './maps/defense.ts';
+import { fieldFor } from './ring.ts';
+import { exposed } from './spawns.ts';
+import { cast } from './world.ts';
+import { fits } from './physics.ts';
+import { buildNav, flood, nodeAt } from './nav.ts';
+import { PaintballMatch, paintball } from './match.ts';
+import { testMatch } from '../../kit/testing/match.ts';
+
+for (const [map, { name }] of MAPS.entries()) test(`${name} has covered approaches and guard posts for both rounds`, () => {
+  const base = worldOf(map), w = fieldFor(base, G.ATTACK_DEFEND), zone = w.zone;
+  assert.ok(defenseAt(name));
+  assert.equal(fieldFor(base, G.CAPTURE_HILL), base);
+  assert.equal(fieldFor(base, G.ATTACK_DEFEND), w);
+  assert.notEqual(w.spawns, base.spawns);
+  assert.equal(w.bases.length, 0);
+  const flag = w.flags.find(f => f.hill)!;
+  assert.deepEqual([flag.x, flag.y, flag.z], [zone.x, zone.y, zone.z]);
+  const nav = buildNav(w), point = nodeAt(nav, zone.x, zone.y, zone.z);
+  assert.ok(point >= 0);
+  const reaches = flood(nav, [point], { back: true });
+  const guards = w.spawns.filter(s => s.side === GUARD);
+  for (const s of w.spawns) {
+    const { x, y, z } = s, where = JSON.stringify(s);
+    assert.ok(fits(w, x, y, z) && !fits(w, x, y - 0.02, z), where);
+    assert.ok(!cast(w, x, y + G.EYE, z, -Math.sin(s.yaw), 0, -Math.cos(s.yaw), 2), 'facing a wall at ' + where);
+    assert.ok(reaches[nodeAt(nav, x, y, z, 0.75)], where);
+    const distance = Math.hypot(x - zone.x, z - zone.z);
+    assert.ok(s.side === GUARD ? distance < 18 : distance > 35, where);
+    if (s.side === RAID) for (const guard of guards) {
+      assert.ok(!exposed(w, s, { ...guard, crouch: false }) && !exposed(w, guard, { ...s, crouch: false }), where);
+    }
+  }
+
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }) },
+    G.SEATS[map], { map, mode: G.ATTACK_DEFEND, fill: 0 });
+  const m = t.m;
+  for (const attack of [G.RED, G.BLUE]) {
+    assert.equal(m.round!.attack, attack);
+    const starts = new Set();
+    for (const p of m.players) {
+      const { x, y, z } = p.body;
+      const spawn = w.spawns.find(s => s.x === x && s.y === y && s.z === z);
+      assert.equal(spawn?.side, p.team === attack ? RAID : GUARD);
+      assert.ok(!starts.has(spawn), 'two players at ' + JSON.stringify(spawn));
+      starts.add(spawn);
+    }
+    t.run(G.COUNTDOWN);
+    assert.equal(m.view().left, G.playSeconds(m.settings, map));
+    m.phase.enter('play', 1);
+    t.tick(1 + G.ticks(G.ROUND_BREAK));
+  }
+});

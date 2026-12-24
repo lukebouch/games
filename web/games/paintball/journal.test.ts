@@ -34,3 +34,15 @@ test('a match’s journal says what each line means, who played, where everyone 
     assert.ok(all.every((l, i) => i === 0 || l.t >= all[i - 1].t));
   } finally { delete (performance as { now?: unknown }).now; }
 });
+
+test('round results record the attacking side and exclude the break and countdown', () => {
+  const t = testMatch(paintball, 2, { map: 6, mode: G.ATTACK_DEFEND, fill: 0 });
+  const m = t.m as PaintballMatch;
+  t.run(2 * (G.COUNTDOWN + 55) + G.ROUND_BREAK);
+  const log = lines(m);
+  assert.equal(log[0].roundSeconds, 55);
+  assert.deepEqual(log.filter(l => l.k === 'round').map(l => [l.number, l.attack, l.winner, l.reason, l.seconds, l.score]), [
+    [1, G.RED, G.BLUE, 'time', 55, [0, 1]],
+    [2, G.BLUE, G.RED, 'time', 55, [1, 1]],
+  ]);
+});

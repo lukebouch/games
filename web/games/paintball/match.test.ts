@@ -822,7 +822,7 @@ test('Canyon Coaster takes waiting players in separate cars, carries them a full
 test('Attack & Defend needs five continuous seconds and switches roles after capture', () => {
   const { m, put, go } = setup(2, { mode: G.ATTACK_DEFEND, teams: 0 });
   const [a] = ids(m, G.RED), [d] = ids(m, G.BLUE);
-  assert.equal(m.view().left, 90);
+  assert.equal(m.view().left, G.ROUND_SECONDS);
   put(a, 0, 20);
   go({}, 299);
   assert.deepEqual(m.teamScores, [0, 0]);
@@ -834,7 +834,17 @@ test('Attack & Defend needs five continuous seconds and switches roles after cap
   assert.equal(m.phase.name, 'play');
   go();
   assert.deepEqual(m.teamScores, [1, 0]);
-  assert.deepEqual(m.view().round, { number: 2, attack: G.BLUE, previous: G.RED, capture: 0 });
+  assert.equal(m.phase.name, 'switch');
+  assert.deepEqual(m.view().round?.result, { winner: G.RED, reason: 'capture' });
+  const life = m.find(a)!.life;
+  go({ [a]: { fwd: 1, b: K.FIRE } }, G.ticks(G.ROUND_BREAK) - 1);
+  assert.equal(m.find(a)!.life, life);
+  assert.equal(m.find(a)!.body.z, 20);
+  assert.equal(m.balls.length, 0);
+  go();
+  assert.equal(m.find(a)!.life, life + 1);
+  assert.deepEqual(m.view().round, { number: 2, attack: G.BLUE, capture: 0 });
+  assert.equal(m.view().left, G.COUNTDOWN);
   assert.equal(m.phase.name, 'ready');
 });
 
@@ -851,29 +861,34 @@ test('Attackers return after five seconds, defenders sit out until the next roun
   assert.deepEqual(m.teamScores, [0, 0]);
   splat(a, other);
   assert.deepEqual(m.teamScores, [1, 0]);
+  assert.deepEqual(m.view().round?.result, { winner: G.RED, reason: 'wipe' });
+  go({}, m.phase.left);
   assert.ok(m.players.every(p => p.alive && !p.fate && !p.back));
 });
 
-test('A new round keeps everything earned, and sentries where they stand', () => {
+test('Switching sides packs up sentries and keeps everything earned', () => {
   const { m, go } = setup(2, { mode: G.ATTACK_DEFEND });
   const p = m.players[0], had = { points: 250, rank: 3, grenades: 4, sentries: 1 };
   Object.assign(p, had);
   m.sentries.push({ id: 900, by: p.id, x: -20, y: 0, z: 20, yaw: 0, aim: 0, pitch: 0, cool: 0, hp: G.SENTRY_HP });
   m.phase.enter('play', 1); go();
-  assert.equal(m.round!.number, 2);
+  assert.deepEqual(m.view().round?.result, { winner: G.BLUE, reason: 'time' });
   // Someone who joins between rounds comes in at their side's rank, as at any other time.
   for (const id of [7, 8]) m.join(id, id);
   const q = m.players.find(q => q !== p && q.team === p.team)!;
   assert.deepEqual([q.rank, q.points, q.grenades, q.sentries], [3, G.rankStart(3), G.START_NADES, 0]);
-  go({}, G.ticks(G.COUNTDOWN) + 5);
-  assert.ok(m.phase.is('play') && p.alive);
-  assert.deepEqual([p.points, p.rank, p.grenades, p.sentries, m.sentries.length], [...Object.values(had), 1]);
+  assert.ok(!q.alive);
+  go({}, G.ticks(G.ROUND_BREAK + G.COUNTDOWN) + 5);
+  assert.equal(m.round!.number, 2);
+  assert.ok(m.phase.is('play') && p.alive && q.alive);
+  assert.deepEqual([p.points, p.rank, p.grenades, p.sentries, m.sentries.length], [had.points, had.rank, had.grenades, had.sentries + 1, 0]);
 });
 
 test('Defenders win on time, first to four wins even after seven rounds', () => {
   const { m, go } = setup(2, { mode: G.ATTACK_DEFEND });
   for (let i = 0; i < 7; i++) {
-    if (i) go({}, G.ticks(G.COUNTDOWN));
+    if (i) go({}, G.ticks(G.ROUND_BREAK + G.COUNTDOWN));
+    assert.ok(m.phase.is('play'));
     m.phase.enter('play', 1);
     go();
     assert.equal(m.overtime, false);
@@ -893,5 +908,6 @@ test('A late defender waits for the next round and reconnecting cannot restore a
   assert.equal(m.viewFor(late).out, 'late');
   m.phase.enter('play', 1);
   go();
+  go({}, G.ticks(G.ROUND_BREAK));
   assert.ok(m.viewFor(late).me);
 });

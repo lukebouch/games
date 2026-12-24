@@ -1,6 +1,7 @@
 // What is written over the field. What moves or changes every frame is plain elements; the rest only draws when it has changed.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
+import { defenseAt } from './maps/defense.ts';
 import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
@@ -35,6 +36,22 @@ type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; 
 type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
+type Round = NonNullable<K.View['round']>;
+type Recap = { number: number; result: NonNullable<Round['result']>; scores: [number, number]; next: string; site: string };
+const siteOf = (map: number) => defenseAt(G.MAP_NAMES[map])?.site ?? 'point';
+const orderFor = (attack: number, team: number | undefined, site: string) => team === undefined
+  ? `${G.TEAM_NAMES[attack]} attacks the ${site}`
+  : `${team === attack ? 'Attack' : 'Defend'} the ${site}`;
+const reasonFor = ({ reason }: Recap['result'], site: string) => reason === 'time' ? 'Time ran out' : reason === 'wipe' ? 'All defenders splatted' : `The ${site} was captured`;
+const Recap = ({ number, result, scores, next, site }: Recap) =>
+  h('section', { style: { '--winner': G.TEAM_COLORS[result.winner] } },
+    h('small', null, `Round ${number} complete`),
+    h('h2', null, `${G.TEAM_NAMES[result.winner]} wins`),
+    h('p', null, reasonFor(result, site)),
+    h('div', { class: 'tally' }, scores.map((score, team) =>
+      h('span', { key: team, style: { background: G.TEAM_COLORS[team] } }, h(Badge, { team }), G.TEAM_NAMES[team], h('b', null, score)))),
+    h('footer', null, h('small', null, `Round ${number + 1} · Switch sides`), next));
+
 type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
 /** Their match rank, and the match points they have toward the one after. */
 type Rank = { n: number; points: number };
@@ -215,7 +232,7 @@ export class Hud {
   private signal: AbortSignal;
   private myId: number;
   /** In the order they are drawn over each other. */
-  private picks; private top; private status; private feed; private bar; private meters; private radio; private big; private sub; private note; private board; private ask; private watch; private end;
+  private picks; private top; private status; private feed; private bar; private meters; private radio; private big; private sub; private note; private board; private ask; private watch; private recap; private end;
   /** `use` is told which item, or the light, was tapped in the bar, and `turn` which way to change who is watched. */
   constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1 | 0) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
@@ -249,6 +266,8 @@ export class Hud {
       more && h(Button, { key: 'r', label: 'Watch the next one', act: () => turn(1), children: '›' }),
       turns && h(Button, { key: 't', label: turns, act: () => turn(0), children: h('small', null, turns, device() !== 'touch' && h('br', null), forDevice({ keys: 'Space', pad: 'A', touch: '' })) }),
     ]);
+    this.recap = this.part<Recap>('pb-recap', m => h(Recap, m));
+    this.recap.root.role = 'status';
     this.end = this.part<End>('pb-end', m => h(End, { m, keep: this.keep }));
     this.status.root.role = this.radio.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
@@ -348,11 +367,16 @@ export class Hud {
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
+    const round = v.round, site = siteOf(v.map);
+    this.recap.show(v.phase === 'switch' && round?.result && v.teams ? {
+      number: round.number, result: round.result, scores: v.teams, site,
+      next: orderFor(1 - round.attack, s.spectating ? undefined : me?.team, site),
+    } : null);
     // Scores, yours on the left.
     const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = teams ? [] : ranked(v.players, p => p.score), first = me ?? solo[0];
     const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
-    this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
+    this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings, v.map)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= (v.round ? 10 : 30), extra: v.phase === 'play' && !!v.overtime });
     this.status.show((s.status ?? this.line(s, me)) || null);
     this.ask.show((mine || s.soul && v.phase === 'play') && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
@@ -365,9 +389,7 @@ export class Hud {
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
     if (v.phase === 'ready') {
       big = String(Math.max(1, Math.ceil(v.left)));
-      if (v.round) sub.words = !me ? `${G.TEAM_NAMES[v.round.attack]} attacks` : me.team === v.round.attack
-        ? `Attack · Hold the hill for ${G.CAPTURE_SECONDS}s or ${this.said.all} all defenders`
-        : 'Defend the hill · One life';
+      if (round) sub.words = orderFor(round.attack, s.spectating ? undefined : me?.team, site);
       else sub.words = explore ? this.said.none : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves';
     } else if (gone && v.round) {
       big = gone === 'late' ? 'Watching' : 'Out';
@@ -379,7 +401,7 @@ export class Hud {
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: this.said.own } : { words: this.said.by, by: this.who(v, own.by!) };
-    } else if (v.left > G.playSeconds(s.settings) - 0.9) big = 'Go!';
+    } else if (v.left > G.playSeconds(s.settings, v.map) - 0.9) big = 'Go!';
     // Whoever is something else by now has long since heard.
     if (s.soul && v.phase === 'play') { big = ''; sub.words = ''; }
     this.big.show(big || null);
@@ -393,10 +415,11 @@ export class Hud {
   private line(s: State, me: K.PlayerView | undefined): string {
     const { v } = s;
     if (v.round && v.phase !== 'over') {
-      const { number, attack, capture, previous } = v.round;
+      const { number, attack, capture } = v.round;
+      if (v.phase === 'switch') return '';
       if (v.phase === 'ready') {
-        const last = previous === undefined ? '' : `${G.TEAM_NAMES[previous]} won · `;
-        return `${last}Round ${number} · First to ${G.ROUNDS_TO_WIN}`;
+        const rule = !me ? `First to ${G.ROUNDS_TO_WIN}` : me.team === attack ? `Hold for ${G.CAPTURE_SECONDS}s or splat all defenders` : 'One life · Run out the clock';
+        return `Round ${number} · ${rule}`;
       }
       const role = !me ? `${G.TEAM_NAMES[attack]} attacks` : me.team === attack ? 'Attack' : 'Defend';
       const left = v.players.filter(p => p.team !== attack && p.f & K.ALIVE).length;
@@ -453,7 +476,7 @@ export class Hud {
     return {
       headline: verdict(won), color, tally: teams ? v.teams ?? [0, 0] : null,
       you: mine === null ? null : !won.includes(mine) ? 'lost' : won.length > 1 ? 'tied' : 'won',
-      about: title ?? `${G.MODE_NAMES[v.mode]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
+      about: v.round?.result ? `Round ${v.round.number} · ${reasonFor(v.round.result, siteOf(v.map))}` : title ?? `${G.MODE_NAMES[v.mode]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
       players: order.map(p => ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), outfit: G.outfitOf(p.rank ?? 1), place: placeOf(order, p, ...keys), points: points(p), short: G.isHill(v.mode) ? `${p.score}s` : String(G.isFlag(v.mode) ? p.score : p.splats), me: p.id === myId, away: !!(p.f & K.AWAY) })),
     };
   }

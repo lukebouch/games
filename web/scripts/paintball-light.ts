@@ -7,6 +7,7 @@ import { bake, rgb } from '../games/paintball/bake.ts';
 import { type Daylight, DENSITY, fieldParts, layout } from '../games/paintball/daylight.ts';
 import { groundColour } from '../games/paintball/land.ts';
 import { FILES } from '../games/paintball/maps/files.ts';
+import { defenseAt, defenseField } from '../games/paintball/maps/defense.ts';
 import { worldOf } from '../games/paintball/maps/index.ts';
 import { byDay } from '../games/paintball/night.ts';
 import type { World } from '../games/paintball/world.ts';
@@ -339,10 +340,16 @@ for (const name of targets) {
 const pool = new WorkerPool(Math.max(1, availableParallelism()));
 try {
   for (const name of targets) {
-    console.time(name);
-    const data = await trace(byDay(worldOf(FILES.indexOf(name))), pool);
-    writeFileSync(new URL(`../games/paintball/maps/light/daylight-${name}.json`, import.meta.url), JSON.stringify(data) + '\n');
-    console.timeEnd(name);
+    const w = worldOf(FILES.indexOf(name));
+    const fields = [w];
+    if (defenseAt(w.name)?.point) fields.push(defenseField(w));
+    for (const field of fields) {
+      const file = field === w ? name : name + '-defense';
+      console.time(file);
+      const data = await trace(byDay(field), pool);
+      writeFileSync(new URL(`../games/paintball/maps/light/daylight-${file}.json`, import.meta.url), JSON.stringify(data) + '\n');
+      console.timeEnd(file);
+    }
   }
 } finally {
   await pool.close();

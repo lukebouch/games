@@ -24,6 +24,13 @@ test('the game weighs little until the last two minutes, and the last is intense
     was = n;
   }
 });
+test('short attack rounds build to the same finish', () => {
+  for (const total of [45, 55]) {
+    assert.equal(gameWeight(total, total), 0);
+    assert.equal(gameWeight(0, total), 1);
+    for (let t = 1; t <= total; t++) assert.ok(gameWeight(t, total) <= gameWeight(t - 1, total));
+  }
+});
 test('a streak and enemies each raise it, but not to the finale before its time', () => {
   assert.equal(intensity(0, 0, 0), CALM);
   assert.ok(streakWeight(3) > 0.5 && streakWeight(9) > streakWeight(3));

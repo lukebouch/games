@@ -1,0 +1,136 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { MAX_SPECTATORS } from '../protocol.ts';
+import { LIMITS, Window } from './limits.ts';
+import { errorOf, who, type Log } from './log.ts';
+import type { ServerGame } from './match.ts';
+import { fullest } from './quick.ts';
+import { Room, type Keep, type SavedRoom } from './room.ts';
+
+const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
+const capacity = 200;
+const paused = 'New rooms are paused for an update. Join an existing room or try again shortly.';
+type Ready = (room: Room) => void;
+type Options = {
+  draining: () => boolean;
+  playable: () => ServerGame[];
+  log: Log;
+  keep: Keep;
+  monitoring?: { follow: (room: Room) => void; close: (room: Room) => void };
+};
+
+export class RoomManager {
+  private options: Options;
+  private rooms = new Map<string, Room>();
+  private creator = new Map<Room, string>();
+  private creates = new Window(LIMITS.createsPer10Min, 600_000);
+  private waiting = new Map<string, Set<Ready>>();
+
+  constructor(options: Options) { this.options = options; }
+  get size() { return this.rooms.size; }
+  get(code: string) { return this.rooms.get(code); }
+  values() { return this.rooms.values(); }
+  sweep() { this.creates.sweep(); }
+
+  private newCode() {
+    for (;;) {
+      const code = Array.from({ length: 3 }, () => letters[randomInt(letters.length)]).join('');
+      if (!this.rooms.has(code)) return code;
+    }
+  }
+
+  private register(room: Room) {
+    this.rooms.set(room.code, room);
+    this.options.monitoring?.follow(room);
+    return room;
+  }
+
+  private creationRefusal() {
+    if (this.options.draining()) return paused;
+    if (this.size >= capacity) return 'The server is full. Try again soon.';
+  }
+
+  joinOrCreate(code: string, ip: string, back = false) {
+    const existing = this.get(code);
+    if (existing) return { room: existing, created: false };
+    if (back) return 'That room has closed.';
+    const refusal = this.creationRefusal();
+    if (refusal) return refusal;
+    if ([...this.creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return 'Your network has too many open rooms. Close one, or wait a minute.';
+    if (!this.creates.take(ip)) return 'Too many new rooms. Try again in a few minutes.';
+    const { playable, log, keep } = this.options;
+    const room = this.register(new Room(code || this.newCode(), playable(), undefined, log, keep));
+    this.creator.set(room, ip);
+    log('info', 'room.open', { room: room.code, who: who(ip), rooms: this.size });
+    return { room, created: true };
+  }
+
+  quick(ip: string, token: string) {
+    const { playable, log, keep, monitoring } = this.options;
+    const game = playable().find(g => g.info.id === 'paintball' && g.playlist);
+    if (!game) return 'Quick Play is unavailable right now.';
+    const back = token && [...this.values()].find(r => r.playlist && r.players.some(p => p.token === token && p.gone !== Infinity));
+    if (back) return { room: back, token };
+    const target = fullest(this.values(), game.info.id);
+    if (target) return { room: target };
+    const refusal = this.creationRefusal();
+    if (refusal) return refusal;
+    if (!this.creates.take(ip)) return 'Too many new matches. Try again in a few minutes.';
+    // Outside the code alphabet, so no invitation, spectator or TV can address it.
+    return { room: this.register(Room.quick('quick-' + randomUUID(), game, log, monitoring ? keep : undefined)) };
+  }
+
+  get quickPlayers() {
+    let n = 0;
+    for (const r of this.values()) if (r.playlist) n += r.population;
+    return n;
+  }
+
+  wait(code: string, ready: Ready) {
+    const queue = this.waiting.get(code) ?? new Set<Ready>();
+    if (queue.size >= MAX_SPECTATORS) return 'That room has too many spectators.';
+    this.waiting.set(code, queue.add(ready));
+    return () => {
+      queue.delete(ready);
+      if (!queue.size && this.waiting.get(code) === queue) this.waiting.delete(code);
+    };
+  }
+
+  /** Only after the first player has joined and been told their code. */
+  ready(room: Room) {
+    const queue = this.waiting.get(room.code);
+    this.waiting.delete(room.code);
+    for (const notify of queue ?? []) notify(room);
+  }
+
+  private close(room: Room, reason: string) {
+    if (this.options.monitoring) room.abandoned(reason);
+    if (this.get(room.code) === room) this.rooms.delete(room.code);
+    this.creator.delete(room);
+    this.options.monitoring?.close(room);
+    for (const s of room.spectators) s.close();
+  }
+
+  closeIfEmpty(room: Room) {
+    if (room.playlist ? room.players.length : room.empty <= 60) return;
+    this.close(room, 'Everyone left');
+    this.options.log('info', 'room.close', { ...room.facts(), rooms: this.size });
+  }
+
+  crash(room: Room, why: unknown) {
+    this.options.log('error', 'room.crash', { ...room.facts(), ...errorOf(why) });
+    this.close(room, 'Room crashed');
+  }
+
+  restore(saved: SavedRoom[]) {
+    const { playable, log, keep } = this.options;
+    for (const s of saved) {
+      try { this.register(Room.restore(s, playable(), undefined, log, keep)); }
+      catch (e) { log('error', 'room.restore.failed', { room: s.code, ...errorOf(e) }); }
+    }
+  }
+
+  save() {
+    if (this.options.monitoring) for (const r of this.values()) r.abandoned('Server restart');
+    return [...this.values()].filter(r => !r.playlist).map(r => r.save()).filter(r => r.players.length);
+  }
+}

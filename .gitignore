@@ -4,3 +4,4 @@ logs
 .env
 music/*/dl
 music/*/out
+*.pdx

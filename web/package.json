@@ -1,0 +1,50 @@
+{
+  "name": "games",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "start": "npm run build && node shared/server/main.ts",
+    "check": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives shared kit games e2e scripts playwright.config.ts vite.config.ts",
+    "test": "node --test shared/test/*.test.ts kit/*.test.ts kit/*/*.test.ts scripts/*.test.ts games/*/*.test.ts games/*/*/*.test.ts",
+    "e2e": "playwright test",
+    "verify": "npm ci && npm run check && npm run lint && npm test && npm run build && playwright install chromium && npm run e2e",
+    "new": "node scripts/new-game.ts",
+    "bytes": "node scripts/bytes.ts",
+    "load-test": "node scripts/load-test.ts",
+    "daylight": "node scripts/paintball-light.ts",
+    "pictures": "node scripts/paintball-pictures.ts",
+    "playdate:songs": "node ../scripts/playdate-songs.ts",
+    "playdate": "npm run playdate:songs && \"${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}/bin/pdc\" ../playdate/boom-party/source ../playdate/boom-party/BoomParty.pdx"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.8",
+    "preact": "^11.2.0",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/bagel-fat-one": "^5.3.0",
+    "@fontsource/bricolage-grotesque": "^5.3.0",
+    "@fontsource/courier-prime": "^5.3.0",
+    "@fontsource/stardos-stencil": "^5.3.0",
+    "@playwright/test": "^1.65.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "oxlint": "^1.94.0",
+    "three": "^0.187.0",
+    "three-gpu-pathtracer": "^0.0.26",
+    "three-mesh-bvh": "^0.10.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

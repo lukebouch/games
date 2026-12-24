@@ -1,0 +1,26 @@
+/* The sketch somebody holds. Small, it lies in the corner at the bottom left, over the water in hand, and goes beside the map when that is open. */
+.hunt-sketch{--w:clamp(150px,19cqw,290px);left:1.6%;bottom:calc(3.3% + 8.6cqh);width:var(--w);aspect-ratio:880/640;rotate:-2.5deg;transform-origin:0 100%;filter:drop-shadow(0 .25em .2em #10172870);z-index:2}
+.hunt-sketch>i{position:absolute;inset:3.5% 3%;background:radial-gradient(circle at 30% 20%,#0000 55%,#8a6a3355),#e6d2a0}
+.hunt-sketch.inked>i{opacity:0;transition:opacity .2s 1s}
+.hunt-sketch canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.hunt-sketch.inked canvas{opacity:1}
+/* Nothing can be made out on this one. */
+.hunt-sketch.run>i{background:radial-gradient(ellipse at 35% 45%,#3d4a63cc 0 9%,#5a688066 17%,#0000 30%),radial-gradient(ellipse at 62% 55%,#33405acc 0 6%,#59667f77 15%,#0000 33%),radial-gradient(ellipse at 55% 80%,#4a5870aa 0 4%,#0000 22%),radial-gradient(circle at 30% 20%,#0000 55%,#8a6a3355),#dcc797}
+.hunt-sketch kbd{position:absolute;right:4%;top:-7%;min-width:1.7em;box-sizing:border-box;padding:.1em .45em;border:3px solid var(--ink);background:#fff6e0;color:var(--ink);font:400 clamp(.8rem,2.2cqh,1.1rem)/1.3 var(--display);text-align:center;rotate:4deg;opacity:0;transition:opacity .4s}
+.hunt-sketch.new kbd{opacity:1}
+/* Large, where the map leaves room for it, a little of the way onto the sea. A controller has no button for the map, and has it beside the scores. */
+:is(.pb-map:not([hidden],.aiming),.pad .pb-board:not([hidden]))~.hunt-sketch{--w:min(31cqw,58cqh);left:auto;right:1.2%;bottom:2.5%;rotate:2deg;transform-origin:100% 100%;z-index:3}
+:is(.pb-map:not([hidden],.aiming),.pad .pb-board:not([hidden]))~.hunt-sketch kbd{opacity:0}
+.pb-hud.cam .hunt-sketch{display:none}
+.touch:not(.pad) .hunt-sketch{--w:clamp(104px,17cqw,150px);left:auto;right:max(18px,env(safe-area-inset-right));top:64px;bottom:auto;pointer-events:auto;transform-origin:100% 0;rotate:2deg;
+  &.large{--w:min(74cqw,112cqh);right:50%;top:50%;translate:50% -50%;transform-origin:50% 50%;z-index:6}
+  & kbd{font-size:.72rem;border-width:2px}&.large kbd{opacity:0}
+  transition:opacity .3s;
+}
+@media(prefers-reduced-motion:no-preference){
+  .hunt-sketch{animation:hunt-got .42s cubic-bezier(.2,1.4,.5,1)}
+  @keyframes hunt-got{from{translate:-20% 60%;rotate:-24deg;scale:.4;opacity:0}}
+  /* The ink goes on from one side to the other. */
+  .hunt-sketch.inked canvas{-webkit-mask:linear-gradient(100deg,#000 40%,#0000 60%) 0/260% 100%;mask:linear-gradient(100deg,#000 40%,#0000 60%) 0/260% 100%;animation:hunt-ink 1.15s ease-out}
+  @keyframes hunt-ink{from{-webkit-mask-position:100% 0;mask-position:100% 0}}
+}

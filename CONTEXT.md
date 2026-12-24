@@ -36,10 +36,18 @@ _Avoid_: Bot, AI, computer, NPC
 The pieces games are made of, between the room and each game's own rules and art. It knows no game.
 _Avoid_: Engine, framework, library
 
+**Option**:
+One of a player's own settings, kept on their device, such as their volume or look speed. Each game can add its own. Unlike a room's settings, nobody else sees them.
+_Avoid_: Preference
+
 **Host**:
 The one player in a room who chooses the game and its settings, starts or ends each match, and lets people into the voice call. Between matches, in the lobby, they can make anyone else in the room the host instead.
-_Avoid_: Admin, owner
+_Avoid_: Owner
+
+**Admin**:
+Someone signed in to the admin page. In any room they play in they can do all the host can, without being the host; nobody is told they are one. Quick Play has no host, so there they are like anyone else.
+_Avoid_: Moderator, superuser
 
 **Voice call**:
-The room's call, which lasts from match to match. The host is in it as soon as they join; anyone else asks to join, and is in only once the host lets them in. Someone let in stays let in for as long as they stay in the room.
+The room's call, which lasts from match to match. The host is in it as soon as they join, as is an admin; anyone else asks to join, and is in only once the host lets them in. Someone let in stays let in for as long as they stay in the room.
 _Avoid_: Voice chat, channel

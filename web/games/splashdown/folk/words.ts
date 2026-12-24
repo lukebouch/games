@@ -1,0 +1,26 @@
+// Puts what the island's people say into words: which line it is, with the whereabouts and names in it filled in.
+import { PLACES } from '../places.ts';
+import { nearest } from '../finale/trip.ts';
+import { FAVOURS } from './favours.ts';
+import * as L from './lines.ts';
+import { FOLK } from './people.ts';
+
+/** What one of them would like done, or would swap, as told (server.ts Told.wares): which it is, of what kind, where in metres, which toy, person or place it is about, and who has it. */
+export type Ware = { f: number; kind: number; x: number; y: number; z: number; on: number; has: number };
+/** Whereabouts something is, to somebody standing at `from`. */
+export function whereabouts(x: number, z: number, from: { x: number; z: number }): string {
+  const there = nearest(x, z);
+  return there === nearest(from.x, from.z) ? 'just over there' : `by ${there}`;
+}
+/** A place's name in the middle of a sentence. */
+export const placeOf = (i: number) => (PLACES[i]?.name ?? 'the beach').replace(/^The /, 'the ');
+const named = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** What person `p` of FOLK says for a line as told: a cue times 64 and which it is. `who` is each of those about, by number in FOLK, and `toy` the name of a toy by its number. */
+export function saying(p: number, line: number, ware: Ware, at: { x: number; z: number }, who: readonly number[], toy: (i: number) => string): string {
+  const cue = Math.floor(line / 64), n = line % 64, v = FAVOURS[n];
+  if (cue === L.THANKS) return v?.thanks ?? '';
+  const raw = cue === L.ASK ? v?.ask : L.linesOf(p, cue)[n];
+  if (!raw) return '';
+  return named(raw.replace('{at}', () => whereabouts(ware.x, ware.z, at)).replace('{to}', () => FOLK[who[ware.on]]?.short ?? 'a friend').replace('{toy}', () => toy(ware.on)).replace('{place}', () => placeOf(ware.on)));
+}

@@ -1,7 +1,7 @@
 name: games
 services:
   game:
-    build: .
+    build: web
     init: true # so stop and restart take effect immediately
     restart: unless-stopped
     environment:
@@ -13,6 +13,12 @@ services:
       LOG_DIR: /app/logs
       # The password for /admin, from .env beside this file. Without one there is no admin page.
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      # A Cloudflare TURN key (dashboard: Realtime > TURN Server), from .env too, for voice calls between people who can't
+      # connect directly, as on the same guest Wi-Fi. Without one, those calls don't connect.
+      TURN_KEY_ID: "${TURN_KEY_ID:-}"
+      TURN_KEY_API_TOKEN: "${TURN_KEY_API_TOKEN:-}"
+      # Under mem_limit, leaving room for memory outside the JavaScript heap, so Node reports running out before Docker kills it.
+      NODE_OPTIONS: --max-old-space-size=1024
     ports:
       # Local only by default. HOST_BIND=0.0.0.0 opens it to the network.
       - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"
@@ -22,7 +28,8 @@ services:
       - ./logs:/app/logs
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 512m
+    # Each big Paintball map's robot navigation keeps ~90 MB and needs ~200 MB while built, and several rooms can be on big maps at once.
+    mem_limit: 1536m
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 30s

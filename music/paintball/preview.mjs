@@ -2,17 +2,17 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Tension } from '../../games/paintball/tension.ts';
-import { layersFor, SONGS } from '../../games/paintball/music.ts';
-import { SOLO } from '../../games/paintball/rules.ts';
-import { loudness } from '../../shared/client/stems.ts';
+import { Tension } from '../../web/games/paintball/tension.ts';
+import { layersFor, SONGS } from '../../web/games/paintball/music.ts';
+import { SOLO } from '../../web/games/paintball/rules.ts';
+import { loudness } from '../../web/shared/client/stems.ts';
 
 const name = process.argv[2] ?? 'above-the-clouds';
 const song = SONGS.find(s => s.name === name);
 if (!song) throw Error('Choose a song from ' + [...new Set(SONGS.map(s => s.name))].join(', '));
 const dir = join(import.meta.dirname, 'out');
 mkdirSync(dir, { recursive: true });
-const file = part => join(import.meta.dirname, '../../games/paintball/songs', name + '-' + part + '.mp3');
+const file = part => join(import.meta.dirname, '../../web/games/paintball/songs', name + '-' + part + '.mp3');
 const rate = 44100, fps = 30, seconds = 180, frames = seconds * fps;
 const loop = Math.round(song.loop * rate), pad = rate * .2;
 const tension = new Tension({ minutes: seconds / 60 }, 1);

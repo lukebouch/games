@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { Incident, MatchSummary, Place, RoomSummary } from '../../monitor.ts';
+
+export const gamePath = (id: string) => '/admin/games/' + encodeURIComponent(id);
+export const matchPath = (id: string, player?: number) => '/admin/matches/' + encodeURIComponent(id) + (player != null ? '?player=' + player : '');
+export const issuePath = ({ id, place }: Incident, file?: MatchSummary) => '/admin/issues/' + id +
+  (file ? '?match=' + file.id : place ? '?room=' + place.room + '&instance=' + place.instance + '&round=' + place.match : '');
+export const roomPath = (r: Pick<RoomSummary, 'code' | 'instance'> | Place, sub = '') =>
+  '/admin/rooms/' + encodeURIComponent('code' in r ? r.code : r.room) + sub + '?instance=' + r.instance;
+export const playerPath = (r: Pick<RoomSummary, 'code' | 'instance'> | Place, id: number) => roomPath(r, '/players/' + id);
+export const logPath = (r: RoomSummary | Place, line?: number) => roomPath(r, '/log') + '&match=' + r.match +
+  (line ? '&from=' + Math.max(0, line - 100) + '#line-' + line : '');
+export const sameMatch = (a?: Place, b?: Place) => !!a && a.instance === b?.instance && a.match === b.match;
+export const roomName = (code: string) => code.startsWith('quick-') ? 'Quick Play · ' + code.slice(6, 10).toUpperCase() : code;
+
+/** Keep filters in the link, including when coming back from a record. */
+export function filter(key: string, value: string) {
+  const url = new URL(location.href);
+  if (key === 'from') url.hash = '';
+  if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+  history.replaceState(history.state, '', url);
+  dispatchEvent(new Event('filter'));
+}
+
+/** The visible back link also works in an installed app without a browser toolbar. */
+export function returnTo(href: string) {
+  const source = history.state?.source;
+  if (typeof source !== 'string') return href;
+  const previous = new URL(source, location.href), target = new URL(href, location.href);
+  if (previous.origin !== location.origin || previous.pathname !== target.pathname) return href;
+  for (const [k, v] of target.searchParams) if (previous.searchParams.get(k) !== v) return href;
+  return source;
+}
+
+export function useRoute() {
+  const [url, set] = useState(() => new URL(location.href));
+  useEffect(() => {
+    const changed = () => set(new URL(location.href));
+    const open = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const a = e.target instanceof Element && e.target.closest('a');
+      if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin || !/^\/admin(?:\/|$)/.test(a.pathname)) return;
+      if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
+      e.preventDefault();
+      const samePage = a.pathname === location.pathname;
+      const back = a.classList.contains('back') && a.getAttribute('href') === history.state?.source;
+      const top = back ? history.state.top : 0;
+      if (location.href !== a.href) history.pushState({ source: location.pathname + location.search + location.hash, top: scrollY }, '', a.href);
+      changed();
+      window.scrollTo(0, 0);
+      if (samePage) dispatchEvent(new Event('admin-route'));
+      if (top) requestAnimationFrame(() => window.scrollTo(0, top));
+      if (!a.hash) requestAnimationFrame(() => document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true }));
+    };
+    addEventListener('click', open); addEventListener('popstate', changed); addEventListener('filter', changed);
+    return () => { removeEventListener('click', open); removeEventListener('popstate', changed); removeEventListener('filter', changed); };
+  }, []);
+  return url;
+}

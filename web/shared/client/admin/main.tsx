@@ -57,7 +57,7 @@ function Panel() {
   const related = tab === 'issues' ? url.searchParams.get('room') : null;
   const room = related && /^(?:[A-Z0-9]{3}|quick-[0-9a-f-]{36})$/.test(related) ? related : '';
   const { data, status } = useLive(tab === 'rooms' ? id ?? '' : room, refresh);
-  const archive = tab !== 'server' && (tab !== 'rooms' || !!id);
+  const archive = tab !== 'rooms' || !!id;
   const { files, failed } = useArchive(archive && data ? [data.boot, data.saved, refresh].join('-') : undefined);
   const props = { url, files: files ?? [], refresh };
   useEffect(() => {
@@ -82,7 +82,7 @@ function Panel() {
   const page = () => {
     if (!data) return <Empty>{status === 'Connecting' ? 'Opening Bonus Room…' : 'Waiting for the server…'}<button onClick={() => bump(n => n + 1)}>Try again</button></Empty>;
     if (tab === 'rooms') return id ? <Room {...props} data={data} code={id} /> : <Overview {...props} data={data} />;
-    if (tab === 'server') return <Server data={data} />;
+    if (tab === 'server') return <Server data={data} files={files} />;
     if (tab === 'issues') return id ? <Issue {...props} data={data} id={id} pending={!files && !failed} /> : <Issues {...props} data={data} />;
     if (tab === 'matches' && id) return <Match {...props} data={data} id={id} />;
     if (tab === 'games' && !id) return <Games {...props} data={data} />;

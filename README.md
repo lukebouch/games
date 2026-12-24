@@ -31,6 +31,15 @@ Set `ADMIN_PASSWORD` on the game server and sign in at `/admin`. You can add thi
 
 With `LOG_DIR`, the latest 300 match files live in its `journals/` directory. A private `.admin` file beside each new log keeps performance samples, issues and notes. The original player download excludes this information. Quick Play logs are admin-only. Existing logs remain readable with the fields they originally captured. Without a directory the last 20 matches stay in memory until restart. Keep the directory outside the web root.
 
+### Saved room performance
+
+Open **Admin → Server → Room performance by game**. Dates are local save times. The comparison includes early stops and pools retained matches across builds. Missing readings stay blank (—). Older private files supply at most their final 120 samples when the companion fits within 512 KiB. Journals alone can supply duration. New private summaries cover the match with counters, a fixed histogram and one row per observed connected player count.
+
+- Outbound is server WebSocket payload bytes per second per room, including TVs and spectators, excluding voice, assets and protocol overhead. KB means 1024 bytes. Mean and peak use approximately one-second readings, weighted equally. The first interval can include lobby traffic and the final partial interval can be absent. Player count is taken at sample end and includes connected people waiting for a seat. Typical size is the median of per-match mean counts. Duration is median recorded game time.
+- Expand a game to compare traffic by player count. A match can contribute to multiple counts. Estimated extra bandwidth subtracts the previous count’s mean when both positive counts have at least two matches each. This is an observed difference, sensitive to audience, settings and match mix. It can be negative.
+- Simulation measures elapsed time inside the game tick. Room time includes simulation, room maintenance and broadcasts. The ending tick can save before room timing completes. Means pool individual timings. Room p99 uses the upper edge of the bucket containing the nearest-rank 99th percentile, four buckets per doubling from about 1 µs through 1024 ms, then overflow. All rooms share the server’s 16.7 ms tick budget. These readings cannot establish simultaneous server load or a safe room limit.
+- Connection percentages count measured matches with at least one player socket replacement (including refreshes) or at least one blocked view on any room socket (including spectators). Each uses the increase since match start. Older warnings are rate-limited and excluded.
+
 ## Layout
 
 Terms are defined in [CONTEXT.md](CONTEXT.md).

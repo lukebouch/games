@@ -51,11 +51,13 @@ export type JournalPage = {
   formerGuard?: Person & { through: number };
 };
 export type MatchSummary = {
+  profile?: import('./history.ts').Profile;
   id: string; game: string; at: number; bytes: number; place?: Place; players?: Person[];
   result?: string; seconds?: number; issues?: number; temporary?: boolean;
 };
 /** Private companion to a journal. Never written into the journal itself. */
 export type Diagnostics = {
+  profile?: import('./history.ts').Profile;
   place: Place; players: Person[]; result: string; seconds: number; build: string;
   samples: RoomPoint[]; issues: Incident[];
 };

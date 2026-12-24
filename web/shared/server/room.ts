@@ -73,6 +73,8 @@ export class Room {
   /** The relay for voice calls, if there is one now: the same for every room. */
   static relay: () => Relay | undefined = () => undefined;
   players: Player[] = [];
+  onMatchStart?: () => void;
+  onSimulation?: (ms: number) => void;
   /** A visit can begin and end between samples. Names stay out of the daily server logs. */
   onPresence?: (player: Player, event: 'join' | 'return' | 'disconnect' | 'leave') => void;
   playlist?: Playlist;
@@ -279,6 +281,7 @@ export class Room {
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
     this.rates = []; this.lastReport.clear(); this.devices.clear();
     this.dirty = true;
+    this.onMatchStart?.();
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
   }
 
@@ -425,7 +428,9 @@ export class Room {
     // Waiting to start, the game may get ready for the match its settings make.
     if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected)) this.game!.prepare?.(this.next?.settings ?? this.settings);
     if (this.phase === 'match') {
+      const before = this.onSimulation ? performance.now() : 0;
       this.match!.tick();
+      this.onSimulation?.(performance.now() - before);
       if (this.match!.result) {
         this.finished = this.ticks; this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts());
         if (this.playlist) { this.next = this.playlist.next(); this.countdown = 12 / TICK; }

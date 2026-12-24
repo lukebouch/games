@@ -1,6 +1,7 @@
 // A short memory of what just happened, even if nobody had the admin page open yet.
 // No game views or connection objects go over this interface.
 import { randomBytes } from 'node:crypto';
+import { edges, observe, type Band } from '../history.ts';
 import type { Change, Diagnostics, Incident, IncidentSummary, Mark, Person, Place, Reading, RoomDetail, RoomPoint, RoomSummary, ServerPoint, Update } from '../monitor.ts';
 import { highLatency, slowFrames } from '../monitor.ts';
 import type { Log } from './log.ts';
@@ -33,7 +34,13 @@ function brief(item: Incident): IncidentSummary {
   return stack ? { ...rest, hasStack: true } : rest;
 }
 
+function startProfile(net: { reconnections: number; blockedViews: number }) {
+  return { bands: [] as Band[], net, simulationMs: 0, simulations: 0, roomMs: 0,
+    histogram: Array<number>(edges.length + 1).fill(0) };
+}
+
 class Seen {
+  profile?: ReturnType<typeof startProfile>;
   readonly instance = key();
   readonly samples: RoomPoint[] = [];
   readonly changes: Change[] = [];
@@ -108,6 +115,11 @@ export class Monitor {
   follow(room: Room) {
     const s = this.state(room);
     for (const p of room.players) s.change(room, this.now(), p.connected ? 'Joined' : 'Away', p);
+    // The logger can drop match.start during a burst. Always take a fresh baseline.
+    room.onMatchStart = () => { s.profile = startProfile(this.traffic.room(room)); };
+    room.onSimulation = ms => {
+      if (s.profile) { s.profile.simulationMs += ms; s.profile.simulations++; }
+    };
     room.onPresence = (p, event) => {
       const text = { join: 'Joined', return: 'Reconnected', disconnect: 'Disconnected', leave: 'Left' };
       s.change(room, this.now(), text[event], p);
@@ -171,7 +183,14 @@ export class Monitor {
 
   /** Timings around real simulation ticks, including the cost of broadcasting. */
   step(ms: number) { this.ticks++; this.peak = Math.max(this.peak, ms); }
-  roomStep(room: Room, ms: number) { const s = this.state(room); s.peak = Math.max(s.peak, ms); }
+  roomStep(room: Room, ms: number) {
+    const s = this.state(room);
+    s.peak = Math.max(s.peak, ms);
+    if (room.phase !== 'match' || !s.profile) return;
+    s.profile.roomMs += ms;
+    const bucket = Math.ceil(4 * (Math.log2(ms) + 10));
+    s.profile.histogram[Math.max(0, Math.min(edges.length, bucket))]++;
+  }
 
   private players(r: Room): Reading[] {
     return r.players.map(p => ({
@@ -213,11 +232,13 @@ export class Monitor {
       for (const [name, time] of s.warningAt) if (at - time >= 15_000) s.warningAt.delete(name);
       s.players = players; s.host = r.host;
       const net = rates(this.traffic.room(r));
+      const connected = players.filter(p => p.connected);
+      if (s.profile && r.phase === 'match') observe(s.profile.bands, connected.length, net.outgoing);
       current.incoming += net.incoming; current.outgoing += net.outgoing;
       trim(s.samples, {
         at, ...net, ticks: current.ticks, peakMs: Math.round(s.peak * 10) / 10, match: r.phase === 'match' ? r.matches : 0,
         line: r.phase === 'match' ? lengthOf(r) || undefined : undefined,
-        players: players.filter(p => p.connected).map(({ id, net, fps }) => ({ id, ...rates(net), fps: fps?.avg, rtt: net.rttMs ?? undefined })),
+        players: connected.map(({ id, net, fps }) => ({ id, ...rates(net), fps: fps?.avg, rtt: net.rttMs ?? undefined })),
       });
       s.peak = 0;
     }
@@ -231,8 +252,20 @@ export class Monitor {
   archive(r: Room, reason?: string): Diagnostics {
     const s = this.state(r);
     s.remember(r);
+    let profile;
+    if (s.profile) {
+      const { bands, net, ...work } = s.profile, end = this.traffic.room(r);
+      profile = {
+        bands: bands.map(b => ({ ...b })),
+        work: {
+          ...work, histogram: [...work.histogram],
+          reconnects: end.reconnections - net.reconnections,
+          blocked: end.blockedViews - net.blockedViews,
+        },
+      };
+    }
     return {
-      place: s.place(r), build: this.build, result: reason ?? r.match?.result ?? 'Match over', seconds: Math.round(r.seconds),
+      profile, place: s.place(r), build: this.build, result: reason ?? r.match?.result ?? 'Match over', seconds: Math.round(r.seconds),
       players: [...s.names].map(([id, name]) => ({ id, name })),
       samples: s.samples.filter(p => p.match === r.matches),
       issues: s.issues.filter(i => i.place?.match === r.matches),

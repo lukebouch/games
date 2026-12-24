@@ -248,3 +248,12 @@ dd{margin-top:3px;font-weight:790;font-size:1rem;overflow-wrap:anywhere;line-hei
   .roster-row{grid-template-columns:repeat(4,minmax(0,1fr)) 8px}
   .roster-row>span:not(:first-child),.roster-row small{font-size:.7rem}
 }
+
+.comparison{overflow-x:auto;margin-top:12px}
+.comparison table{width:100%;border-collapse:collapse;text-align:right;font-size:.88rem;white-space:nowrap}
+.comparison :is(th,td){padding:12px 14px;border-bottom:1px solid var(--line)}
+.comparison th:first-child{text-align:left;position:sticky;left:0;background:var(--paper)}
+.comparison thead th{background:var(--tint)}
+.comparison tbody tr:last-child :is(th,td){border:0}
+.breakdown{margin-top:10px;padding:12px 16px}
+.breakdown summary{cursor:pointer;color:var(--good);font-weight:750}

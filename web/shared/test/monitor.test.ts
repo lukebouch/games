@@ -266,3 +266,27 @@ test('visits and reconnects between readings survive in activity and the saved r
   assert.equal(view().issues?.[0].playerName, 'Flash');
   assert.doesNotMatch(JSON.stringify(view()), /short-visit/);
 });
+
+test('match profiles span the live window and reset room counters even across fast rematches', () => {
+  const { room, p, traffic, ws, kept, sample } = setup();
+  traffic.sent(ws, '1234', false);
+  traffic.blocked(ws);
+  traffic.join(ws, room, p);
+  room.tick();
+  for (let i = 0; i < 121; i++) sample();
+  room.toSetup(p);
+  traffic.join(ws, room, p);
+  room.start(p);
+  sample();
+  room.toSetup(p);
+  const first = kept[0].details.profile!, second = kept[1].details.profile!;
+  assert.deepEqual(first.bands, [{ players: 2, samples: 121, sum: 4, peak: 4 }]);
+  assert.equal(first.work!.simulations, 1);
+  assert.equal(first.work!.histogram.reduce((a, b) => a + b), 121 * 60);
+  assert.equal(first.work!.reconnects, 1);
+  assert.equal(first.work!.blocked, 1);
+  assert.equal(second.work!.blocked, 0);
+  assert.equal(second.work!.reconnects, 0);
+  assert.equal(second.bands[0].samples, 1);
+  assert.doesNotMatch(kept[0].log, /histogram|simulationMs|reconnects/);
+});

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { edges } from '../history.ts';
 import type { Diagnostics } from '../monitor.ts';
 import { ID, KEEP, Journals, about } from '../server/journals.ts';
 
@@ -129,5 +130,27 @@ test('failure to save private diagnostics keeps notes readable and signals that 
     assert.equal(await afterRestart.read(id), 'player log');
     assert.equal((await afterRestart.list())[0].issues, undefined);
     assert.equal(await afterRestart.details(id), null);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('old companion tails and new full profiles survive cold indexing without changing player logs', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'journals-'));
+  try {
+    const db = new Journals(dir), details = report('ABC');
+    const old = db.keep('game', 'old', details);
+    const profile = {
+      bands: [{ players: 2, samples: 300, sum: 900, peak: 10 }],
+      work: { simulations: 60, simulationMs: 10, roomMs: 20, histogram: Array<number>(edges.length + 1).fill(0), reconnects: 1, blocked: 2 },
+    };
+    profile.work.histogram[40] = 60;
+    const current = db.keep('game', 'current', { ...details, profile });
+    await db.flush();
+    const { place, players, seconds, result } = details;
+    writeFileSync(join(dir, old + '.admin'), JSON.stringify({ place, players, seconds, result, issues: 1 }) + '\n' + JSON.stringify(details));
+    const back = new Journals(dir), rows = await back.list();
+    assert.deepEqual(rows.find(f => f.id === old)?.profile?.bands, [{ players: 1, samples: 1, sum: 3000, peak: 3000 }]);
+    assert.deepEqual(rows.find(f => f.id === current)?.profile, profile);
+    assert.deepEqual((await back.details(current))?.profile, profile);
+    assert.equal(await back.read(current), 'current');
   } finally { rmSync(dir, { recursive: true }); }
 });

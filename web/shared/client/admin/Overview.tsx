@@ -1,3 +1,4 @@
+import { History } from './History.tsx';
 import type { MatchSummary, RoomSummary } from '../../monitor.ts';
 import { Bandwidth, Chart, Charts, Ticks } from './Chart.tsx';
 import type { Data } from './data.ts';
@@ -73,7 +74,7 @@ export function Games({ data, files }: { data: Data; files: MatchSummary[] }) {
   </>;
 }
 
-export function Server({ data }: { data: Data }) {
+export function Server({ data, files }: { data: Data; files?: MatchSummary[] }) {
   const { server, rooms, history, uptime, build } = data;
   return <>
     <Title note={'Up for ' + clock(uptime) + ' · Build ' + (build || 'development')}>Server</Title>
@@ -91,6 +92,7 @@ export function Server({ data }: { data: Data }) {
       </Charts>
       <p class="footnote">The server aims for 60 ticks per second, about 16.7 ms per tick. CPU is measured per core and can exceed 100%. Traffic counts WebSocket payloads in open rooms, including spectators and TVs. It excludes voice audio, page downloads and network overhead.</p>
     </Section>
+    {files && <History files={files} />}
     <Section title="Busiest rooms" link={<a href="/admin">All rooms →</a>}>
       {rooms.length ? <RoomList rooms={[...rooms].sort((a, b) => (b.incoming + b.outgoing) - (a.incoming + a.outgoing)).slice(0, 8)} /> : <Empty>No rooms are open.</Empty>}
     </Section>

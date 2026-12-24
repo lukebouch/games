@@ -83,6 +83,7 @@ test('a phone follows a new room, inspects a player and opens the same incident 
   const contents = await journal.text();
   expect(contents).toContain('"fps"');
   expect(contents).not.toContain(note);
+  expect(contents).not.toMatch(/simulationMs|histogram|reconnects/);
   await page.locator('.j-name a').filter({ hasText: friend.name }).tap();
   await expect(page).toHaveURL(new RegExp('player=' + friend.id));
   // A chart in the same log can point outside the player's filter.
@@ -104,6 +105,11 @@ test('a phone follows a new room, inspects a player and opens the same incident 
   await page.getByLabel('With issues').check();
   await expect(page.locator('.match-list')).toContainText(friend.name);
   await page.setViewportSize({ width: 320, height: 690 });
+  await fits(page);
+  await page.locator('.bar nav').getByText('Server').tap();
+  await expect(page.getByRole('table', { name: 'Saved match performance' })).toContainText('Boom Party');
+  await page.locator('.breakdown summary').filter({ hasText: 'Boom Party' }).tap();
+  await expect(page.getByRole('table', { name: 'Boom Party outbound traffic' })).toContainText('/s');
   await fits(page);
 });
 

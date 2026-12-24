@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { edges, legacy } from '../history.ts';
 import type { Diagnostics, MatchSummary } from '../monitor.ts';
 
 export const KEEP = 300;
@@ -35,17 +36,27 @@ export function about(id: string): { game: string; at: Date } | null {
   return Number.isFinite(+at) ? { game, at } : null;
 }
 
-const summary = ({ place, players, result, seconds, issues }: Diagnostics): Summary => ({ place, players, result, seconds, issues: issues.length });
+const summary = ({ place, players, result, seconds, issues, profile, samples }: Diagnostics): Summary => ({
+  profile: profile ?? legacy(samples, place.match), place, players, result, seconds, issues: issues.length,
+});
 
 // Treat damaged files like old matches without diagnostics. The raw journal stays available.
 const place = z.object({ room: z.string(), instance: z.string(), match: z.int() });
 const fields = {
   place, players: z.array(z.object({ id: z.int(), name: z.string() })), result: z.string(), seconds: z.number(),
 };
-const indexEntry = z.object({ ...fields, issues: z.int() });
+const total = z.int().nonnegative();
+const profile = z.object({
+  bands: z.array(z.object({ players: total, samples: z.int().positive(), sum: total, peak: total })),
+  work: z.object({
+    simulations: total, simulationMs: z.number().nonnegative(), roomMs: z.number().nonnegative(),
+    histogram: z.array(total).length(edges.length + 1), reconnects: total, blocked: total,
+  }).optional(),
+}).optional().catch(undefined);
+const indexEntry = z.object({ ...fields, profile, issues: z.int() });
 const rates = { incoming: z.number(), outgoing: z.number() };
 const diagnostics = z.object({
-  ...fields, build: z.string(),
+  ...fields, profile, build: z.string(),
   samples: z.array(z.object({
     ...rates, at: z.number(), match: z.int(), line: z.int().optional(), ticks: z.number(), peakMs: z.number(),
     players: z.array(z.object({ ...rates, id: z.int(), fps: z.number().optional(), rtt: z.number().optional() })),
@@ -75,7 +86,15 @@ async function excerpt(path: string, from: number, bytes: number) {
 }
 async function describe(path: string, bytes: number, companion: boolean): Promise<Summary> {
   if (companion) try {
-    return indexEntry.parse(JSON.parse((await excerpt(path + '.admin', 0, 16_384)).split('\n', 1)[0]));
+    const file = path + '.admin';
+    const entry = indexEntry.parse(JSON.parse((await excerpt(file, 0, 16_384)).split('\n', 1)[0]));
+    // Pre-profile companions have only a short sample tail. Index it once, with a hard read limit.
+    if (!entry.profile) try {
+      const text = await excerpt(file, 0, 512 * 1024);
+      const old = diagnostics.parse(JSON.parse(text.slice(text.indexOf('\n') + 1)));
+      entry.profile = legacy(old.samples, entry.place.match);
+    } catch { /* keep the valid index */ }
+    return entry;
   } catch { /* fall back to the journal */ }
   const info: Summary = {}, n = Math.min(65_536, bytes);
   const first = await excerpt(path + '.jsonl', 0, n);

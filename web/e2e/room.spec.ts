@@ -353,3 +353,41 @@ test('someone who did nothing for 20 minutes is out of the room and told why, an
   await expect(screen(a)).toHaveAttribute('data-screen', 'join');
   await expect(a.page.locator('#error')).toHaveText('You left the room after 20 minutes of inactivity.');
 });
+
+test('room settings hold from game to game and into the next room, and only the host changes them', async ({ visit }) => {
+  const host = await visit('Host'), guest = await visit('Guest');
+  await join(guest, await create(host));
+  const open = async (g: typeof host) => { await g.page.locator('#openroom').click(); return g.page.locator('#roomsettings'); };
+  const box = await open(host);
+  await expect(box.locator('select')).toHaveCount(3);
+  await box.getByLabel('Voices carry').selectOption({ label: 'Far' });
+  const theirs = await open(guest);
+  await expect(theirs).toContainText('Only Host can change them.');
+  await expect(theirs.getByLabel('Voices carry')).toHaveValue('50');
+  await expect(theirs.getByLabel('Voices carry')).toBeDisabled();
+  await box.getByLabel('Proximity chat').selectOption({ label: 'Off' });
+  // What only matters with it on goes, on both screens.
+  for (const b of [box, theirs]) await expect(b.locator('select')).toHaveCount(1);
+  await box.getByRole('button', { name: 'Done' }).click();
+  await pick(host, 'Paintball');
+  await expect.poll(() => guest.room!.roomSettings).toEqual({ proximity: 0, carry: 50, radio: 1 });
+  await host.page.locator('#leave').click();
+  await create(host);
+  await expect.poll(() => host.room!.roomSettings).toEqual({ proximity: 0, carry: 50, radio: 1 });
+});
+
+test('Paintball asks for the mode first, and shows only the settings that apply to it', async ({ visit }) => {
+  const g = await visit('Host');
+  await create(g); await pick(g, 'Paintball'); await settings(g);
+  const mode = (name: string) => g.page.locator('#first').getByRole('button', { name }), names = g.page.locator('#settings select');
+  const shown = (...labels: string[]) => expect.poll(() => names.evaluateAll(all => all.map(e => e.closest('label')!.firstChild!.textContent))).toEqual(labels);
+  await expect(mode('Splat Battle')).toHaveAttribute('aria-pressed', 'true');
+  await shown('Teams', 'People', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Elytra');
+  await g.page.locator('#settings').getByLabel(/^Teams/).selectOption({ label: 'Off' });
+  await shown('Teams', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Elytra');
+  await mode('Attack & Defend').click();
+  await shown('People', 'Time of day', 'Robots', 'Robots are', 'Elytra');
+  await mode('Explore').click();
+  await expect(mode('Explore')).toHaveAttribute('aria-pressed', 'true');
+  await shown('Time of day', 'Robots', 'Elytra');
+});

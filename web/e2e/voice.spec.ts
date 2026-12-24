@@ -1,5 +1,5 @@
 // The voice call, between real browsers with a pretend microphone that beeps.
-import { create, drawn, endMatch, expect, join, pad, pick, settings, start, test, told, type Guest } from './kit.ts';
+import { create, drawn, endMatch, expect, join, pad, pick, start, test, told, type Guest } from './kit.ts';
 
 const hearing = (g: Guest) => g.page.evaluate(async () => {
   const w = window as any;
@@ -165,16 +165,13 @@ test('in Paintball, the other team out of earshot is silent until the host turns
   await hears(a, 1);
   await pick(a, 'Paintball');
   const choose = (g: Guest, where: string, label: string, to: string) => g.page.locator(`${where} label`, { hasText: label }).locator('select').selectOption({ label: to });
-  // How far voices carry is only set in a match.
-  await settings(a);
-  await expect(a.page.locator('#settings label', { hasText: 'Voices carry' })).toHaveCount(0);
   await start(a, [a, b]);
-  await b.page.locator('#openoptions').click(); await expect(b.page.locator('#live')).toHaveCount(0); await b.page.keyboard.press('Escape');
+  await b.page.locator('#openoptions').click(); await expect(b.page.locator('#roomoptions')).toHaveCount(0); await b.page.keyboard.press('Escape');
   await a.page.locator('#openoptions').click();
-  await expect(a.page.locator('#live select')).toHaveCount(3);
-  await choose(a, '#live', 'Voices carry', 'Not far');
+  await expect(a.page.locator('#roomoptions select')).toHaveCount(3);
+  await choose(a, '#roomoptions', 'Voices carry', 'Not far');
   await expect.poll(async () => { const o = await output(a); return o.muted.length === 1 && o.muted[0] && o.loudest < 0.001; }, { timeout: 30_000 }).toBe(true);
-  await choose(a, '#live', 'Proximity chat', 'Off');
+  await choose(a, '#roomoptions', 'Proximity chat', 'Off');
   await expect(b.page.locator('#feed')).toContainText('Ann set Proximity chat to Off');
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(0.001);
   await a.page.locator('#closeoptions').click();

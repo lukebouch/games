@@ -1,5 +1,4 @@
 import { defineGame } from '../../kit/game.ts';
-import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import * as G from '../paintball/rules.ts';
 import type { Input } from './wardrobe/wish.ts';
@@ -18,9 +17,6 @@ export const SETTINGS = {
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
   sky: { label: 'Season and weather', value: ANY, options: [[ANY, 'Different each match'], ...SKIES.map((d, i): [number, string] => [i, d.name])] },
   twist: { label: 'Surprise', value: ANY, options: [[ANY, 'A different one each match'], ...DAYS.map((d, i): [number, string] => [i, i ? d.name : 'None'])] },
-  ...PROXIMITY,
-  carry: { ...PROXIMITY.carry, liveOnly: true },
-  radio: { ...TEAM_RADIO.radio, label: 'Team radio, on teams' },
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;

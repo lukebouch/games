@@ -5,7 +5,7 @@ import { COLORS, type Person } from '../protocol.ts';
 import { PHONE } from './call.tsx';
 import { runs } from './facts.ts';
 import { Icon } from './icon.tsx';
-import { outside } from './lobby.tsx';
+import { outside } from './settings.tsx';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
 

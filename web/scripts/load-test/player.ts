@@ -67,6 +67,7 @@ export class Player {
       later: (run, ms) => { const t = setTimeout(() => { this.timers.delete(t); if (!this.done) run(); }, ms); this.timers.add(t); },
       tokens: { get: () => token, set: (_code, t) => { token = t; } },
       tv: { key: () => '', get: () => '', set: () => {} },
+      roomSettings: () => ({}),
       clock: { reset: () => {}, sample: at => tally.take(tally.sync, now() - at * 1000) },
     }, {
       changed: () => { const { error, joined } = this.session; if (error && !joined && !this.done && !this.refused) { this.refused = true; tally.error(error); } },

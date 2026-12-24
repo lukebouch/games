@@ -2,7 +2,7 @@
 import type { Cue } from './music.ts';
 
 /** Bump for incompatible wire or game changes (see README). Unversioned peers always mean v1. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const compatible = (version: unknown = 1) => version === PROTOCOL;
 
 export const TICK = 1 / 60;
@@ -25,10 +25,11 @@ export const COLORS = ['#e2402b', '#3fa7e0', '#f2c230', '#b06be0', '#ff8ab5', '#
 
 /**
  * One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than that many.
- * A `live` one the host can also change partway through a match, so it may never have an option with `most`. A `liveOnly` one
- * is left out of the settings before a match, so it is only changed during one.
+ * A `live` one the host can also change partway through a match, so it may never have an option with `most`.
+ * One with `when` applies only while each setting it names has one of the values listed, as when only some modes have teams:
+ * see `applies`. It is plain data, as the shelf is given it as JSON.
  */
-export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][]; live?: true; liveOnly?: true };
+export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][]; live?: true; when?: Record<string, number[]> };
 export type Settings = Record<string, number>;
 export type GameInfo = {
   id: string; name: string; tagline: string; about: string;
@@ -38,14 +39,32 @@ export type GameInfo = {
 export const defaultsOf = (s: Record<string, Setting>): Settings => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.value]));
 export const allowed = (s: Record<string, Setting>, key: unknown, value: unknown): key is string =>
   typeof key === 'string' && Object.hasOwn(s, key) && s[key].options.some(o => o[0] === value);
+/**
+ * Whether a setting matters with the others as they are. One that doesn't is left out of the settings, and keeps its value for
+ * when it does. A setting named in its `when` that doesn't apply itself rules nothing out.
+ */
+export const applies = (all: Record<string, Setting>, s: Settings, key: string): boolean =>
+  Object.entries(all[key].when ?? {}).every(([k, values]) => !applies(all, s, k) || values.includes(s[k]));
 /** Those the host can change partway through a match. */
 export const liveOf = (s: Record<string, Setting>) => Object.entries(s).filter(([, v]) => v.live);
 /** How many a match with these settings seats: the game's most, or fewer if a chosen option says so. */
 export const seatsFor = (g: GameInfo, s: Settings) =>
-  Math.min(g.players[1], ...Object.entries(g.settings).map(([k, v]) => v.options.find(o => o[0] === s[k])?.[2] ?? Infinity));
+  Math.min(g.players[1], ...Object.entries(g.settings).filter(([k]) => applies(g.settings, s, k)).map(([k, v]) => v.options.find(o => o[0] === s[k])?.[2] ?? Infinity));
 /** Only the valid entries of something untrusted. */
 export const cleanSettings = (s: Record<string, Setting>, raw: unknown): Settings =>
   Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => allowed(s, k, v)));
+
+/**
+ * What the host sets for the room itself, whatever it plays. They hold from game to game, can be changed at any time, and are
+ * the platform's to act on: no game is given them. What only one game would use belongs in its own settings.
+ */
+export const ROOM_SETTINGS = {
+  /** See kit/proximity.ts. `carry` is in metres. */
+  proximity: { label: 'Proximity chat', value: 1, options: [[1, 'On'], [0, 'Off']] },
+  carry: { label: 'Voices carry', value: 30, options: [[15, 'Not far'], [30, 'Some way'], [50, 'Far']], when: { proximity: [1] } },
+  radio: { label: 'Team radio', value: 1, options: [[1, 'On'], [0, 'Off']], when: { proximity: [1] } },
+} satisfies Record<string, Setting>;
+export type RoomSettings = Record<keyof typeof ROOM_SETTINGS, number>;
 
 /**
  * For a game whose views go over the wire in another shape than its match makes them, to cost less: the room sends
@@ -70,7 +89,7 @@ export const INACTIVE = 4003;
 export const MAX_SIGNAL = 12_000;
 /** Sent whenever anything in it changes. `matches` counts those started. */
 export type RoomView = {
-  phase: Phase; game: string; settings: Settings; host: number; players: Person[];
+  phase: Phase; game: string; settings: Settings; roomSettings: RoomSettings; host: number; players: Person[];
   spectators: number; matches: number; result: string | null; music: Cue[]; clock: number;
   /** Who has a seat in the match, while there is one. Anyone else in the room only watches it. */
   seated?: number[];
@@ -160,8 +179,9 @@ export type ClientMsg =
   | { t: 'tv'; protocol?: number; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any
   | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
-  | { t: 'set'; key: string; value: number } // host
-  | { t: 'reset' } // host: default settings
+  | { t: 'set'; key: string; value: number } // host: one of the game's settings
+  | { t: 'setroom'; key: string; value: number } // host: one of ROOM_SETTINGS, at any time
+  | { t: 'reset' } // host: the game's default settings
   | { t: 'start' } // host: begin, or rematch
   | { t: 'setup' } // host: back to settings, ending any match in progress
   | { t: 'host'; id: number } // host: make someone else the host, outside a match

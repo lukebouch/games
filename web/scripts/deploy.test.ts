@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { PROTOCOL } from '../shared/protocol.ts';
 
 const web = fileURLToPath(new URL('..', import.meta.url)), missing = ['jq', 'git', 'curl'].filter(c => spawnSync('which', [c]).status !== 0);
 const id = (s: string) => s.repeat(12).slice(0, 12);
@@ -100,7 +101,7 @@ async function setUp() {
   let n = 0;
   /** A new commit on origin's main. */
   const push = ({ compose = 'a', ...src }: Src) => {
-    writeFileSync(join(dev, 'src.json'), JSON.stringify({ protocol: 1, ...src })); writeFileSync(join(dev, 'compose.yaml'), compose);
+    writeFileSync(join(dev, 'src.json'), JSON.stringify({ protocol: PROTOCOL, ...src })); writeFileSync(join(dev, 'compose.yaml'), compose);
     git(dev, 'add', '-A'); git(dev, 'commit', '--allow-empty', '-m', `Change ${++n}`); git(dev, 'push', 'origin', 'main');
     return git(dev, 'rev-parse', 'HEAD');
   };
@@ -123,7 +124,7 @@ async function setUp() {
     ws.on('message', d => { const m = JSON.parse(String(d)); if (m.t === 'room') p.room = m.room; else if (m.t === 'view' || m.t === 'v') p.views++; });
     ws.on('close', c => { p.closed = c; }); ws.on('error', () => {});
     await once(ws, 'open');
-    ws.send(JSON.stringify({ t: 'join', name: 'Ann', code: 'DEP', token: '' })); await until(() => p.room);
+    ws.send(JSON.stringify({ t: 'join', protocol: PROTOCOL, name: 'Ann', code: 'DEP', token: '' })); await until(() => p.room);
     ws.send(JSON.stringify({ t: 'pick', game: 'boom-party' })); await until(() => p.room.phase === 'setup');
     ws.send(JSON.stringify({ t: 'start' })); await until(() => p.views > 5);
     return p;
@@ -227,12 +228,12 @@ test('it replaces both when it cannot be sure, and starts from a server from bef
     assert.equal(await t.code(`/assets/part-${A}.js`), 200, 'pages from before keep their parts');
     await deploy({ build: C, server: S }, /Only the page changed/, false);
     await deploy({ build: C, server: S, compose: 'b' }, /settings changed. The page stays/, true);
-    await deploy({ build: A, server: S, protocol: 2, compose: 'b' }, /can't play together/, true);
+    await deploy({ build: A, server: S, protocol: PROTOCOL + 1, compose: 'b' }, /can't play together/, true);
     const r = await t.deploy('--full'); assert.match(r.out, /asked to/); assert.notEqual(t.running()!.pid, pid);
     // Pages nobody has had for two weeks go, but never the live one or the way back.
     const long = new Date(Date.now() - 20 * 864e5);
     for (const d of t.kept()) utimesSync(join(t.repo, 'releases', d), long, long);
-    t.push({ build: id('d'), server: S, protocol: 1, compose: 'b' }); assert.equal((await t.deploy()).code, 0);
+    t.push({ build: id('d'), server: S, protocol: PROTOCOL, compose: 'b' }); assert.equal((await t.deploy()).code, 0);
     assert.ok(t.kept().includes(`${id('d')}-${S}`)); assert.ok(!t.kept().includes(`old-${A}`)); assert.ok(t.kept().length < 4, String(t.kept()));
   } finally { t.end(); }
 });

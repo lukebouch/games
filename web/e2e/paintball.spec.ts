@@ -71,7 +71,7 @@ test('Elimination returns to the live ring and explains a late join before play'
   await create(g);
   await pick(g, 'Paintball');
   await settings(g);
-  await g.page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption({ label: 'Elimination' });
+  await g.page.locator('#first').getByRole('button', { name: 'Elimination' }).click();
   await start(g);
   await told(g, () => g.last?.view.ring && g.last.view.phase === 'play', 'the ring is sent', 60_000);
   // No safe base in Elimination. With no input, the title shot must still
@@ -260,7 +260,7 @@ test('paintball shows the basics for the device in use, and keeps the rest under
   // Settings change what the page says, and Explore has far less to say.
   const mode = async (name: string, says: string) => {
     await settings(g);
-    await g.page.locator('#settings').getByLabel('Mode').selectOption(name);
+    await g.page.locator('#first').getByRole('button', { name }).click();
     await g.page.locator('#closerules').click();
     await expect(page.locator('ol').first()).toContainText(says);
     await expect(more).toHaveAttribute('open');

@@ -1,8 +1,9 @@
 import type { Bench, GameInfo, Person, Settings, Tune, Wire } from '../protocol.ts';
+import type { Ears } from '../../kit/proximity.ts';
 import type { Tutorial } from './tutorial.ts';
 
 /**
- * How someone in the voice call sounds to this player, as the game would have it. A number is only `gain`.
+ * How someone in the voice call sounds to this player. A number is only `gain`.
  * `gain` is 0 (not heard) to 1 (as loud as the listener set them). `pan` is -1 (left) to 1 (right). `muffle` is 0 to 1, as
  * through ever more walls. `radio` makes them sound as over a walkie-talkie.
  */
@@ -57,10 +58,11 @@ export type GameContext = {
   /** Marks players in the list, e.g. as out, with an optional note after their name. */
   marks: (marks: ReadonlyMap<number, { out?: boolean; note?: string }>) => void;
   /**
-   * Shapes the voice call while the game is on screen, as by who is near whom. `of` is asked about each other person in the
-   * call several times a second, so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
+   * Says where everyone's head is while the game is on screen, so that the voice call can be heard from there. Whether it is, and
+   * how far voices carry, is the room's to say (ROOM_SETTINGS). Asked about each other person in the call several times a second,
+   * so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
    */
-  hearing: (of: ((id: number) => Hearing) | null) => void;
+  hearing: (ears: Ears | null) => void;
   /** For an admin only: sets render switches for someone in the match, or {} to clear them (see shared/client/probe.ts). */
   tune?: (id: number, o: Tune) => void;
   /** Sends a benchmark flythrough's results, for the match's journal. Only from someone playing. */
@@ -103,7 +105,12 @@ export type Manifest = {
   /** Who made it, shown on its cover, if not us. */
   author?: string;
   /**
-   * One setting shown in pictures across the top of the settings, a choice at a time, with arrows to the next, in place of its list.
+   * The setting that is asked first, as buttons at the top of the settings, as it decides which others there are (Setting.when).
+   * `ask` is the question, and `about` a line for each choice's value.
+   */
+  first?: { setting: string; ask: string; about: Record<number, string> };
+  /**
+   * One setting shown in pictures above the others, a choice at a time, with arrows to the next, in place of its list.
    * By the choice's value: a picture's address and a line about it. A choice without a picture, such as one to be surprised, is shown as four of the others.
    */
   showcase?: { setting: string; choices: Record<number, { picture?: string; about: string }> };

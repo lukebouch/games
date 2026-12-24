@@ -306,6 +306,7 @@ wss.on('connection', (ws, req) => {
       if (m.t === 'start') room.start(me);
       else if (m.t === 'pick') room.pick(me, m.game, m.settings);
       else if (m.t === 'set') room.configure(me, m.key, m.value);
+      else if (m.t === 'setroom') room.configureRoom(me, m.key, m.value);
       else if (m.t === 'reset') room.reset(me);
       else if (m.t === 'setup') room.toSetup(me);
       else if (m.t === 'host') room.handOver(me, m.id);

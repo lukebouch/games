@@ -1,5 +1,5 @@
 // What this browser remembers between visits.
-import { CODE, TV_CODE, cleanSettings, type GameInfo, type Settings } from '../protocol.ts';
+import { CODE, ROOM_SETTINGS, TV_CODE, cleanSettings, type GameInfo, type Settings } from '../protocol.ts';
 import { preference } from '../../kit/input/store.ts';
 
 const load = (k: string) => { try { return sessionStorage.getItem(k) ?? ''; } catch { return ''; } };
@@ -42,10 +42,12 @@ export function recentCall(code: string, name: string) {
 
 const kept = new Map<string, ReturnType<typeof preference<Settings>>>();
 /** Settings this player picked as host. They carry over to the next room they host. */
-export function picks(g: GameInfo) {
+export function picks(g: Pick<GameInfo, 'id' | 'settings'>) {
   if (!kept.has(g.id)) kept.set(g.id, preference<Settings>('settings:' + g.id, {}, v => cleanSettings(g.settings, v)));
   return kept.get(g.id)!;
 }
+/** The same for the room's own settings, kept as if they were a game's. */
+export const roomPicks = picks({ id: 'room', settings: ROOM_SETTINGS });
 
 const tvCode = (v: unknown) => (typeof v === 'string' && TV_CODE.test(v) ? v : undefined);
 const key = preference('tv:key', '', v => (typeof v === 'string' && /^[0-9a-f]{32}$/.test(v) ? v : undefined));

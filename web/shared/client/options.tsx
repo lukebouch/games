@@ -1,16 +1,15 @@
 // The settings dialog: everything this player sets for themselves, in one place. The volume and the voice call, the game's
-// own settings while it is on screen, the match's for the host partway through one, and this device's.
+// own settings while it is on screen, the match's and the room's for the host partway through one, and this device's.
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { CAPS, capped, saving, save, setCap } from '../../kit/canvas/battery.ts';
-import { liveOf } from '../protocol.ts';
 import { click, startAudio } from './audio.ts';
 import { TalkMark } from './call.tsx';
 import { inGame, runs } from './facts.ts';
 import { fpsShown, onFps, toggleFps } from './fps.ts';
 import type { Option } from './game.ts';
 import { gameOf } from './games.ts';
-import { Choices, outside } from './lobby.tsx';
+import { LiveFields, RoomFields, liveSettings, outside } from './settings.tsx';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
 import type { Voice } from './voice.ts';
@@ -36,11 +35,8 @@ export function gameOptions(name: string, list: readonly Option[], signal: Abort
   signal.addEventListener('abort', () => { if (own === mine) { own = null; if (dialog.open) draw(); } }, { once: true });
   if (dialog.open) draw();
 }
-/** Whether this player can change any setting of the match on now. */
-export function canTweak(s: Session) {
-  const { room } = s, g = room && gameOf(room.game);
-  return !!g && !s.spectating && runs({ room, id: s.id, admin: s.admin }) && inGame(room) && liveOf(g.info.settings).length > 0;
-}
+/** Whether this player sets things for everyone in the match on now. In the lobby they do that in settings.tsx. */
+const running = (s: Session) => !!s.room && !s.spectating && inGame(s.room) && runs({ room: s.room, id: s.id, admin: s.admin });
 /** What the button that opens it says besides, so that M and N can be seen to work. Empty while both are on. */
 export function muteLabel() {
   const music = !volume('music'), effects = !volume('effects');
@@ -120,7 +116,7 @@ function ReportPlayer({ s }: { s: Session }) {
 }
 
 function draw() {
-  const s = session, room = s?.room, tweak = !!s && canTweak(s) && gameOf(room!.game);
+  const s = session, room = s?.room, runner = !!s && running(s), live = runner && gameOf(room!.game);
   const mine = own?.list.filter(o => !o.hidden?.()) ?? [];
   render(<>
     <h2 id="optionshead">Settings</h2>
@@ -138,10 +134,15 @@ function draw() {
         <h3 id="gameoptionshead">{own.name}</h3>
         {mine.map(o => <Row key={o.label} o={o} />)}
       </section>}
-      {tweak && <section key="live" id="live" aria-labelledby="livehead">
+      {live && Object.keys(liveSettings(live)).length > 0 && <section key="live" id="live" aria-labelledby="livehead">
         <h3 id="livehead">Match</h3>
         <p>Changes take effect right away, for everyone.</p>
-        <Choices s={s!} room={room!} g={tweak} live />
+        <LiveFields s={s!} room={room!} g={live} />
+      </section>}
+      {runner && <section key="room" id="roomoptions" aria-labelledby="roomhead">
+        <h3 id="roomhead">Room</h3>
+        <p>Changes take effect right away, for everyone.</p>
+        <RoomFields s={s!} room={room!} />
       </section>}
       {s?.quick && room && <ReportPlayer key={room.matches} s={s} />}
       <section key="device" id="deviceoptions" aria-labelledby="devicehead">

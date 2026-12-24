@@ -1,4 +1,4 @@
-import { IDLE_MINUTES, MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Bench, type Device, type Drawing, type FrameDetail, type FrameRates, type Person, type Phase, type Relay, type ServerMsg, type Settings, type Tune, type Wire } from '../protocol.ts';
+import { IDLE_MINUTES, MAX_PLAYERS, MAX_SPECTATORS, ROOM_SETTINGS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Bench, type Device, type Drawing, type FrameDetail, type FrameRates, type Person, type Phase, type Relay, type RoomSettings, type ServerMsg, type Settings, type Tune, type Wire } from '../protocol.ts';
 import type { FrameSample, Screen } from '../monitor.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
@@ -79,7 +79,7 @@ const BENCH_LEGEND = 'Benchmark flythroughs a player ran: the camera flies a fix
 
 /** What a room keeps through a restart of the server: who is in it, the host, and the game and settings chosen. Never a match. */
 export type SavedRoom = {
-  code: string; host: number; nextId: number; game: string; settings: Record<string, Settings>;
+  code: string; host: number; nextId: number; game: string; settings: Record<string, Settings>; roomSettings?: Settings;
   players: { id: number; name: string; color: number; token: string; trusted?: boolean }[];
 };
 /** Seconds a restored room waits for its players to come back, which is longer than a refresh: the swap itself takes a while. */
@@ -131,6 +131,8 @@ export class Room {
   readonly code: string;
   private games: ServerGame[];
   private saved = new Map<string, Settings>(); // per game, so switching games and back loses nothing
+  /** The room's own, which hold whatever it plays. */
+  readonly roomSettings = defaultsOf(ROOM_SETTINGS) as RoomSettings;
   private nextId = 1;
   private calls = 0;
   private ticks = 0;
@@ -166,7 +168,7 @@ export class Room {
   /** What it keeps through a restart. A match on now is lost: the room comes back to the game's setup. */
   save(): SavedRoom {
     return {
-      code: this.code, host: this.host, nextId: this.nextId, game: this.game?.info.id ?? '', settings: Object.fromEntries(this.saved),
+      code: this.code, host: this.host, nextId: this.nextId, game: this.game?.info.id ?? '', settings: Object.fromEntries(this.saved), roomSettings: this.roomSettings,
       players: this.players.filter(p => p.gone !== Infinity).map(({ id, name, color, token, trusted }) => ({ id, name, color, token, ...(trusted && { trusted }) })),
     };
   }
@@ -177,6 +179,7 @@ export class Room {
       const g = games.find(g => g.info.id === id);
       if (g) r.saved.set(id, { ...defaultsOf(g.info.settings), ...cleanSettings(g.info.settings, picks) });
     }
+    Object.assign(r.roomSettings, cleanSettings(ROOM_SETTINGS, saved.roomSettings));
     r.game = games.find(g => g.info.id === saved.game) ?? null;
     if (r.game && !r.saved.has(r.game.info.id)) r.saved.set(r.game.info.id, defaultsOf(r.game.info.settings));
     r.phase = r.game ? 'setup' : 'pick';
@@ -288,6 +291,16 @@ export class Room {
       this.log('info', 'match.configure', { ...this.facts(), player: p.id, key, value: value as number });
     }
   }
+  /** One of the room's own settings, at any time. No game is told. */
+  configureRoom(p: Player, key: unknown, value: unknown) {
+    if (!this.runs(p) || !allowed(ROOM_SETTINGS, key, value)) return;
+    const k = key as keyof RoomSettings;
+    if (this.roomSettings[k] === value) return;
+    this.roomSettings[k] = value as number; this.setBy = p.id;
+    this.dirty = true;
+    this.log('info', 'room.configure', { ...this.facts(), player: p.id, key: k, value: value as number });
+  }
+  /** Only the game's. */
   reset(p: Player) {
     if (!this.runs(p) || this.phase !== 'setup') return;
     Object.assign(this.settings, defaultsOf(this.game!.info.settings));
@@ -548,7 +561,7 @@ export class Room {
     if (this.dirty || this.music.dirty) {
       const msg = JSON.stringify({
         t: 'room', room: {
-          spectators: this.spectators.size, phase: this.phase, game: this.game?.info.id ?? '', settings: this.settings, host: this.host, matches: this.matches, ...(this.setBy && { setBy: this.setBy }),
+          spectators: this.spectators.size, phase: this.phase, game: this.game?.info.id ?? '', settings: this.settings, roomSettings: this.roomSettings, host: this.host, matches: this.matches, ...(this.setBy && { setBy: this.setBy }),
           result: this.match?.result ?? null, music: this.music.cues, clock: this.music.now(),
           players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({ id, name, color, connected, ...(voice && { voice, muted }), ...(asking && { asking }) })),
           ...(this.match && { seated: [...this.seated] }),

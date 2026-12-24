@@ -1,5 +1,5 @@
 // This page's place in a room: getting in, staying connected, and what it has been told.
-import { IDLE_MINUTES, INACTIVE, PROTOCOL, compatible, QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView, type Tune } from '../protocol.ts';
+import { IDLE_MINUTES, INACTIVE, PROTOCOL, compatible, QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView, type Settings, type Tune } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
@@ -12,6 +12,8 @@ export type Ports = {
   tokens: { get: (code: string) => string; set: (code: string, token: string) => void };
   /** What a TV remembers: the key that keeps its code its own, and the code. */
   tv: { key: () => string; get: () => string; set: (code: string) => void };
+  /** The room settings this player picked as host before, which a room they start begins with. */
+  roomSettings: () => Settings;
   clock: { reset: () => void; sample: (sent: number, server: number) => void };
   /** An update is being applied now, so a connection lost is the server restarting. */
   updating?: () => boolean;
@@ -131,6 +133,7 @@ export class Session {
           this.id = m.id; this.token = m.token; this.admin = !!m.admin; ports.tokens.set(m.code, m.token);
           // `code` is still the one that was asked for, or none.
           this.entered(m.code, m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '', false, again);
+          if (m.created && !this.quick) for (const [key, value] of Object.entries(ports.roomSettings())) this.send({ t: 'setroom', key, value });
           this.tellIdle(); // a reconnect or a restarted server doesn't make them any less idle
         },
         watching: m => { if (!this.accept(m)) return; const again = this.joined && !this.waiting && this.code === m.code; this.entered(m.code, '', false, again); },

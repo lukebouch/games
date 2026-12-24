@@ -2,7 +2,6 @@ import { defineGame } from '../../kit/game.ts';
 import type { Own, View } from './protocol.ts';
 import type { Input } from './wire.ts';
 import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
-import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
 export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Pirate Cove', 'Adventure Island', 'Lantern Express', 'Gold Rush Gulch'];
@@ -12,24 +11,26 @@ export const LARGE = [3, 4, 5, 6, 8, 9];
 export const MOST = 8, MOST_TEAMS = 16, MOST_LARGE = 24;
 /** How many each map seats with teams, in the order of MAP_NAMES. */
 export const SEATS = MAP_NAMES.map((_, i) => LARGE.includes(i) ? MOST_LARGE : MOST_TEAMS);
+/** The modes, as played: see modeOf. Those chosen in the settings are the ones SETTINGS lists. */
+export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7, ATTACK_DEFEND = 8;
+/** The modes chosen that can be played without teams too. */
+const EITHER = [TEAM_BATTLE, CAPTURE_HILL, ELIMINATION];
+/** The mode comes first, and says which of the others apply (`when`). */
 export const SETTINGS = {
   /** Explore uses individual colours. Other modes except Capture the Flag and Attack & Defend have a solo variant. */
-  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination'], [8, 'Attack & Defend'], [7, 'Explore', MOST]] },
-  teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]] },
+  mode: { label: 'Mode', value: 0, options: [[TEAM_BATTLE, 'Splat Battle'], [CAPTURE_HILL, 'King of the Hill'], [CAPTURE_FLAG, 'Capture the Flag'], [ELIMINATION, 'Elimination'], [ATTACK_DEFEND, 'Attack & Defend'], [EXPLORE, 'Explore', MOST]] },
+  teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]], when: { mode: EITHER } },
   /** With teams, people all on one side, against robots. */
-  together: { label: 'People', value: 0, options: [[0, 'Split between teams'], [1, 'All on one team']] },
+  together: { label: 'People', value: 0, options: [[0, 'Split between teams'], [1, 'All on one team']], when: { mode: [...EITHER, CAPTURE_FLAG, ATTACK_DEFEND], teams: [1] } },
   map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => SEATS[i] < MOST_LARGE ? [i, n, SEATS[i]] : [i, n])] },
   time: { label: 'Time of day', value: 0, options: [[0, 'Day'], [1, 'Night']] },
-  minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
+  /** Rounds have their own clock, and Explore has none. */
+  minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']], when: { mode: [...EITHER, CAPTURE_FLAG] } },
   /** How full robots make the map, as each map says in its level's `robots`. Not `robots`, so that numbers kept from before it was this are forgotten. */
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
-  skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
+  skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], when: { mode: [...EITHER, CAPTURE_FLAG, ATTACK_DEFEND], fill: [1, 2, 3] } },
   /** Whether everyone, robots too, has the elytra. */
   elytra: { label: 'Elytra', value: 0, options: [[0, 'Off'], [1, 'On']] },
-  ...PROXIMITY,
-  /** Changed only in a match, from its settings. */
-  carry: { ...PROXIMITY.carry, liveOnly: true },
-  radio: { ...TEAM_RADIO.radio, label: 'Team radio, on teams' },
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
@@ -39,7 +40,6 @@ export const INFO: GameInfo = {
   about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, take turns storming and defending a stronghold, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
 };
 
-export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7, ATTACK_DEFEND = 8;
 export const ROUND_SECONDS = 45, ROUND_BREAK = 4, CAPTURE_SECONDS = 5, ROUNDS_TO_WIN = 4;
 /** A longer approach across the water at the lodge and lighthouse. Use the actual map for Surprise me. */
 export const playSeconds = (s: Settings, map = s.map) => s.mode === ATTACK_DEFEND

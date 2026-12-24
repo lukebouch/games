@@ -17,7 +17,7 @@ function fake(): Fake {
   return f;
 }
 const person = (id: number, connected = true) => ({ id, name: `P${id}`, color: id, connected });
-const room = (o: Partial<RoomView> = {}): RoomView => ({ phase: 'pick', game: '', settings: {}, host: 1, players: [person(1), person(2)], spectators: 0, matches: 0, result: null, music: [], clock: 0, ...o });
+const room = (o: Partial<RoomView> = {}): RoomView => ({ phase: 'pick', game: '', settings: {}, roomSettings: { proximity: 1, carry: 30, radio: 1 }, host: 1, players: [person(1), person(2)], spectators: 0, matches: 0, result: null, music: [], clock: 0, ...o });
 function page() {
   const socks: Fake[] = [], log: string[] = [], kept = new Map<string, string>();
   let due: [() => void, number][] = [], clock = 5;
@@ -26,6 +26,7 @@ function page() {
     now: () => clock, later: (run, ms) => { due.push([run, ms]); },
     tokens: { get: c => kept.get(c) ?? '', set: (c, t) => { kept.set(c, t); } },
     tv: { key: () => 'k', get: () => kept.get('tv') ?? '', set: c => { kept.set('tv', c); } },
+    roomSettings: () => JSON.parse(kept.get('room') ?? '{}'),
     clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
   }, {
     changed: () => log.push('changed'), entered: (again, restarted) => log.push((again ? 'entered again' : 'entered') + (restarted ? ' restarted' : '')), room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
@@ -39,10 +40,20 @@ function page() {
 function inRoom(code = 'ABC') {
   const p = page();
   p.s.enter({ code, spectating: false, name: 'Ann' });
-  p.sock().opens(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); p.sock().hears({ t: 'room', room: room() });
+  p.sock().opens(); p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false }); p.sock().hears({ t: 'room', room: room() });
   p.take();
   return p;
 }
+
+test('a room they start begins with the room settings they picked before, and one they join keeps its own', () => {
+  for (const created of [true, false]) {
+    const p = page();
+    p.kept.set('room', '{"proximity":0}');
+    p.s.enter({ code: 'ABC', spectating: false, name: 'Ann' });
+    p.sock().opens(); p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created });
+    assert.deepEqual(p.sock().said.filter(m => m.t === 'setroom'), created ? [{ t: 'setroom', key: 'proximity', value: 0 }] : []);
+  }
+});
 
 test('getting in: who is asking, where, and with the key from last time', () => {
   const p = page();
@@ -50,7 +61,7 @@ test('getting in: who is asking, where, and with the key from last time', () => 
   p.s.enter({ code: 'ABC', spectating: false, name: 'Ann' });
   p.sock().opens();
   assert.deepEqual(p.sock().said, [{ t: 'join', protocol: PROTOCOL, name: 'Ann', code: 'ABC', token: 'old', back: false }]);
-  p.sock().hears({ t: 'joined', id: 7, code: 'ABC', token: 'key', created: true });
+  p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 7, code: 'ABC', token: 'key', created: true });
   assert.deepEqual([p.s.id, p.s.joined, p.kept.get('ABC'), p.s.notice], [7, true, 'key', 'No one was using ABC, so you started a new room with it.']);
   assert.deepEqual(p.take(), ['changed', 'reset', 'entered', 'changed']);
   p.sock().hears({ t: 'room', room: room() });
@@ -61,15 +72,15 @@ test('getting in: who is asking, where, and with the key from last time', () => 
 test('the build the server is on is kept, whichever way in', () => {
   const p = page(), as = (m: object) => { p.sock().hears(m as ServerMsg); return p.s.build; };
   p.s.enter({ code: 'ABC', spectating: false, name: 'Ann' }); p.sock().opens();
-  assert.equal(as({ t: 'joined', id: 1, code: 'ABC', token: 'k', created: false, build: 'a1' }), 'a1');
-  assert.equal(as({ t: 'waiting', code: 'ABC', build: 'b2' }), 'b2');
-  assert.equal(as({ t: 'watching', code: 'ABC', build: 'c3' }), 'c3');
-  assert.equal(as({ t: 'watching', code: 'ABC' }), '', 'an older server does not say');
+  assert.equal(as({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'k', created: false, build: 'a1' }), 'a1');
+  assert.equal(as({ t: 'waiting', protocol: PROTOCOL, code: 'ABC', build: 'b2' }), 'b2');
+  assert.equal(as({ t: 'watching', protocol: PROTOCOL, code: 'ABC', build: 'c3' }), 'c3');
+  assert.equal(as({ t: 'watching', protocol: PROTOCOL, code: 'ABC' }), '', 'an older server does not say');
 });
 test('a room whose code was made up is not news', () => {
   const p = page();
   p.s.enter({ code: '', spectating: false, name: 'Ann' });
-  p.sock().opens(); p.sock().hears({ t: 'joined', id: 1, code: 'QQQ', token: 'key', created: true });
+  p.sock().opens(); p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'QQQ', token: 'key', created: true });
   assert.deepEqual([p.s.code, p.s.notice], ['QQQ', '']);
 });
 test('a spectator waits, gets in, and waits again when it closes', () => {
@@ -77,11 +88,11 @@ test('a spectator waits, gets in, and waits again when it closes', () => {
   p.s.enter({ code: 'ABC', spectating: true });
   p.sock().opens();
   assert.deepEqual(p.sock().said, [{ t: 'watch', protocol: PROTOCOL, code: 'ABC' }]);
-  p.sock().hears({ t: 'waiting', code: 'ABC' });
+  p.sock().hears({ t: 'waiting', protocol: PROTOCOL, code: 'ABC' });
   assert.deepEqual([p.s.waiting, p.s.id, p.s.status.slice(0, 6)], [true, SPECTATOR, 'Nobody']);
-  p.sock().hears({ t: 'watching', code: 'ABC' }); p.sock().hears({ t: 'room', room: room() });
+  p.sock().hears({ t: 'watching', protocol: PROTOCOL, code: 'ABC' }); p.sock().hears({ t: 'room', room: room() });
   assert.deepEqual([p.s.waiting, p.s.room?.phase, p.s.status], [false, 'pick', '']);
-  p.sock().hears({ t: 'waiting', code: 'ABC' });
+  p.sock().hears({ t: 'waiting', protocol: PROTOCOL, code: 'ABC' });
   assert.deepEqual([p.s.waiting, p.s.room], [true, null]);
 });
 test('a lost connection is tried again, and comes back as the same player', () => {
@@ -92,7 +103,7 @@ test('a lost connection is tried again, and comes back as the same player', () =
   assert.equal(p.socks.length, 2);
   p.sock().opens();
   assert.deepEqual(p.sock().said, [{ t: 'join', protocol: PROTOCOL, name: 'Ann', code: 'ABC', token: 'key', back: true }]);
-  p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false });
+  p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
   assert.deepEqual([p.s.notice, p.s.room, p.take()], ['', null, ['reset', 'entered again', 'changed']]);
   first.hears({ t: 'view', n: 0, view: 'late', own: null }); first.dies();
   assert.deepEqual(p.take(), []);
@@ -107,13 +118,13 @@ test('the first try is at once, as most drops are a moment\'s; the rest a second
   assert.equal(p.socks.length, 3);
 });
 test('back in the same room as the same player is again; anywhere else, or as someone else, is not', () => {
-  const p = inRoom(), back = (m: Partial<Extract<ServerMsg, { t: 'joined' }>> = {}) => { p.sock().dies(); p.wait(); p.sock().opens(); p.take(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false, ...m }); return p.take().filter(l => l.startsWith('entered')); };
+  const p = inRoom(), back = (m: Partial<Extract<ServerMsg, { t: 'joined' }>> = {}) => { p.sock().dies(); p.wait(); p.sock().opens(); p.take(); p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false, ...m }); return p.take().filter(l => l.startsWith('entered')); };
   assert.deepEqual(back(), ['entered again']);
   assert.deepEqual(back({ id: 2 }), ['entered']); // forgotten meanwhile
   assert.deepEqual(back({ code: 'XYZ' }), ['entered']);
   const q = page();
-  q.s.enter({ code: 'ABC', spectating: true }); q.sock().opens(); q.sock().hears({ t: 'watching', code: 'ABC' });
-  q.sock().dies(); q.wait(); q.sock().opens(); q.take(); q.sock().hears({ t: 'watching', code: 'ABC' });
+  q.s.enter({ code: 'ABC', spectating: true }); q.sock().opens(); q.sock().hears({ t: 'watching', protocol: PROTOCOL, code: 'ABC' });
+  q.sock().dies(); q.wait(); q.sock().opens(); q.take(); q.sock().hears({ t: 'watching', protocol: PROTOCOL, code: 'ABC' });
   assert.ok(q.take().includes('entered again'));
 });
 test('a connection the server has gone quiet on is shown as weak, and then given up for another', () => {
@@ -151,7 +162,7 @@ test('a nudge tries a lost connection at once, and asks an open one if it is sti
 });
 test('inputs say which match their screen was opened for, and go nowhere but over its connection', () => {
   const p = inRoom(), sent = () => p.sock().said.filter(m => m.t === 'input');
-  const back = (matches: number) => { p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); p.sock().hears({ t: 'room', room: room({ phase: 'match', matches }) }); };
+  const back = (matches: number) => { p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false }); p.sock().hears({ t: 'room', room: room({ phase: 'match', matches }) }); };
   back(3);
   const first = p.s.sender();
   first('a');
@@ -171,7 +182,7 @@ test('it gives up after twelve tries, counted afresh once one works', () => {
   const fail = (n: number) => { for (let i = 0; i < n; i++) { p.sock().dies(); p.wait(); } };
   fail(12);
   assert.ok(p.s.joined);
-  p.sock().opens(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false });
+  p.sock().opens(); p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
   fail(12);
   assert.ok(p.s.joined);
   p.sock().dies();
@@ -189,7 +200,7 @@ test('the server restarting is waited out, every 2 seconds, for longer than a lo
   for (let i = 0; i < 40; i++) { p.wait(); p.sock().dies(); } // still down, and nothing says why
   assert.deepEqual([p.s.joined, p.s.restarting], [true, true]);
   p.wait(); p.take();
-  p.sock().opens(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false, build: 'new' });
+  p.sock().opens(); p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false, build: 'new' });
   assert.deepEqual([p.s.restarting, p.take().includes('entered again restarted')], [false, true]);
 });
 test('a server that never comes back from restarting is given up on in the end', () => {
@@ -243,7 +254,7 @@ test('changes are made whole; out of step, nothing is shown and everything is as
   sock.hears({ t: 'view', n: 4, view: 5, own: 'b' }); sock.hears({ t: 'v', n: 5, d: 6 });
   assert.deepEqual([p.take(), resyncs()], [['view 5 b', 'view 6 b'], 2]);
   // In again: what came before is no base.
-  sock.hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); p.take();
+  sock.hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false }); p.take();
   sock.hears({ t: 'v', n: 6, d: 7 });
   assert.deepEqual([p.take(), resyncs()], [[], 3]);
 });
@@ -276,9 +287,9 @@ test('a TV asks for its old code, shows rooms it is sent, and never gives up on 
   p.s.showTv();
   p.sock().opens();
   assert.deepEqual(p.sock().said, [{ t: 'tv', protocol: PROTOCOL, key: 'k', tv: 'WXYZ', code: '' }]);
-  p.sock().hears({ t: 'tv', tv: 'ABCD' });
+  p.sock().hears({ t: 'tv', protocol: PROTOCOL, tv: 'ABCD' });
   assert.deepEqual([p.s.tv, p.kept.get('tv'), p.s.code, p.s.joined, p.s.spectating, p.s.id], ['ABCD', 'ABCD', '', true, true, SPECTATOR]);
-  p.sock().hears({ t: 'watching', code: 'ROO' });
+  p.sock().hears({ t: 'watching', protocol: PROTOCOL, code: 'ROO' });
   assert.equal(p.s.code, 'ROO');
   // Whatever goes wrong, it stays a TV.
   p.sock().hears({ t: 'error', text: 'That room has too many spectators.' });
@@ -333,7 +344,7 @@ test('Quick Play and TVs check the protocol even with no build, and a rejected T
 
 test('the server is told how long they have been idle: on joining, again as they do things, and no fresher after a reconnect', () => {
   const p = page(), idle = () => p.sock().said.filter(m => m.t === 'idle').map(m => m.seconds);
-  const joins = () => { p.sock().opens(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); };
+  const joins = () => { p.sock().opens(); p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false }); };
   p.s.enter({ code: 'ABC', spectating: false, name: 'Ann' }); joins();
   p.at(10); p.s.touched(); p.s.sync();
   assert.deepEqual(idle(), [0], 'not again so soon');

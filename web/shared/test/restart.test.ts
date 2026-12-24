@@ -19,10 +19,11 @@ const run = (r: Room, s: number) => { for (let i = 0; i < s / TICK; i++) r.tick(
 test('a room comes back with its host, players, seats, game and settings, everyone away, and a match on ends', () => {
   const r = new Room('ABC', games);
   const ann = r.join('Ann', 'a', () => {}) as Player, bob = r.join('Bob', 'b', () => {}) as Player;
-  r.pick(ann, 'two'); r.configure(ann, 'size', 2); r.handOver(ann, bob.id); r.call(bob, true, false);
+  r.pick(ann, 'two'); r.configure(ann, 'size', 2); r.configureRoom(ann, 'radio', 0); r.handOver(ann, bob.id); r.call(bob, true, false);
   r.start(bob);
   const back = Room.restore(r.save(), games);
   assert.deepEqual([back.code, back.host, back.game?.info.id, back.phase, back.settings], ['ABC', bob.id, 'two', 'setup', { size: 2 }]);
+  assert.deepEqual(back.roomSettings, { proximity: 1, carry: 30, radio: 0 });
   assert.deepEqual(back.players.map(p => [p.id, p.name, p.color, p.connected, !!p.trusted]), [[ann.id, 'Ann', ann.color, false, false], [bob.id, 'Bob', bob.color, false, true]]);
   // The same key is the same seat, and the host stays host.
   const again = back.join('Bob', 'b', () => {}, undefined, true) as Player;

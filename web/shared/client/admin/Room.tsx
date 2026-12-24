@@ -158,7 +158,7 @@ function RoomOverview({ room, detail, data, files, refresh }: Props & { refresh:
         </div>;
       })}</div>
     </Section>}
-    {!!Object.keys(detail.settings).length && <details class="fold"><summary>Room settings</summary><Facts items={detail.settings} /></details>}
+    {!!Object.keys(detail.settings).length && <details class="fold"><summary>Settings</summary><Facts items={detail.settings} /></details>}
     {!!logs.length && <Section id="matches" title="Match logs"><Matches files={logs} /></Section>}
   </>;
 }

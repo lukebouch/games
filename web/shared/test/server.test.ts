@@ -43,7 +43,7 @@ async function say(port: number, msg: object, endpoint = '/ws') {
   ws.send(JSON.stringify(msg));
   return { ws, closed, reply: await reply };
 }
-const join = (name: unknown, code: unknown) => ({ t: 'join', name, code, token: '' });
+const join = (name: unknown, code: unknown) => ({ t: 'join', protocol: PROTOCOL, name, code, token: '' });
 
 test('gameplay uses /ws and older pages can still reconnect at /', { timeout: 10_000 }, async () => {
   const { child, port } = await serve();
@@ -85,13 +85,13 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
     assert.equal(child.exitCode, null);
     assert.equal((await go(join('Friend', 'AAA'))).reply.created, false);
 
-    const watch = (code: unknown) => go({ t: 'watch', code });
+    const watch = (code: unknown) => go({ t: 'watch', protocol: PROTOCOL, code });
     assert.equal((await watch(hostile)).reply.text, 'Room codes are 3 letters or numbers.');
     assert.equal((await watch('??')).reply.text, 'Room codes are 3 letters or numbers.');
     const gone = await watch('new'), early = await watch('new');
     assert.deepEqual(gone.reply, { t: 'waiting', code: 'NEW', protocol: PROTOCOL, build });
     assert.deepEqual(early.reply, { t: 'waiting', code: 'NEW', protocol: PROTOCOL, build });
-    for (const m of [join('Sneak', 'NEW'), { t: 'watch', code: 'AAA' }]) early.ws.send(JSON.stringify(m)); // ignored while waiting
+    for (const m of [join('Sneak', 'NEW'), { t: 'watch', protocol: PROTOCOL, code: 'AAA' }]) early.ws.send(JSON.stringify(m)); // ignored while waiting
     gone.ws.send(JSON.stringify({ t: 'leave' })); await gone.closed;
     const heard = new Promise<any[]>(done => { const all: any[] = []; early.ws.on('message', d => { all.push(JSON.parse(String(d))); if (all.length === 2) done(all); }); });
     assert.equal((await go(join('Maker', 'new'))).reply.created, true);
@@ -151,12 +151,12 @@ test('a TV keeps its code, and shows whichever room a player sends it', { timeou
   const first = async (m: object, t: string) => { const r = await go(m); return { ...r, reply: await r.next(t, 0) }; };
   try {
     const build = releaseOf(fileURLToPath(DIST)).build ?? '';
-    const tv = await first({ t: 'tv', key: 'k1', tv: '', code: '' }, 'tv');
+    const tv = await first({ t: 'tv', protocol: PROTOCOL, key: 'k1', tv: '', code: '' }, 'tv');
     assert.match(tv.reply.tv, /^[A-HJ-NP-Z]{4}$/); assert.equal(tv.reply.build, build);
     const code = tv.reply.tv, none = code === 'ZZZZ' ? 'YYYY' : 'ZZZZ';
     // Someone else can't take its code.
-    assert.notEqual((await first({ t: 'tv', key: 'k2', tv: code, code: '' }, 'tv')).reply.tv, code);
-    assert.notEqual((await first({ t: 'tv', key: '', tv: code, code: '' }, 'tv')).reply.tv, code);
+    assert.notEqual((await first({ t: 'tv', protocol: PROTOCOL, key: 'k2', tv: code, code: '' }, 'tv')).reply.tv, code);
+    assert.notEqual((await first({ t: 'tv', protocol: PROTOCOL, key: '', tv: code, code: '' }, 'tv')).reply.tv, code);
 
     const host = await first(join('Host', 'TVA'), 'joined');
     const cast = (p: typeof host, tv: unknown) => { const r = p.next('cast'); p.ws.send(JSON.stringify({ t: 'cast', tv })); return r.then(m => m.text); };
@@ -175,7 +175,7 @@ test('a TV keeps its code, and shows whichever room a player sends it', { timeou
     assert.equal(host.all.filter(m => m.t === 'room').at(-1).room.spectators, 0);
 
     // A TV only listens. Told to stop, it shows its code again, on the same socket.
-    for (const m of [join('Sneak', 'TVB'), { t: 'start' }, { t: 'cast', tv: code }, { t: 'watch', code: 'TVA' }]) tv.ws.send(JSON.stringify(m));
+    for (const m of [join('Sneak', 'TVB'), { t: 'start' }, { t: 'cast', tv: code }, { t: 'watch', protocol: PROTOCOL, code: 'TVA' }]) tv.ws.send(JSON.stringify(m));
     const idle = tv.next('tv');
     tv.ws.send(JSON.stringify({ t: 'leave' }));
     assert.equal((await idle).tv, code);
@@ -184,7 +184,7 @@ test('a TV keeps its code, and shows whichever room a player sends it', { timeou
     // Reconnecting, it has its code back and the room it showed.
     tv.ws.terminate();
     await new Promise(r => setTimeout(r, 100));
-    const again = await first({ t: 'tv', key: 'k1', tv: code, code: 'TVB' }, 'tv');
+    const again = await first({ t: 'tv', protocol: PROTOCOL, key: 'k1', tv: code, code: 'TVB' }, 'tv');
     assert.equal(again.reply.tv, code);
     assert.equal((await again.next('watching', 0)).code, 'TVB');
     // When the room closes, it goes back to its code. BYE breaks when someone leaves.
@@ -218,7 +218,7 @@ test('a player or spectator who lost track of the views asks, and is sent the ne
     const host = await go(join('Host', 'RSY'));
     await host.next('room');
     for (const m of [{ t: 'pick', game: 'boom-party' }, { t: 'start' }]) host.ws.send(JSON.stringify(m));
-    const fan = await go({ t: 'watch', code: 'RSY' });
+    const fan = await go({ t: 'watch', protocol: PROTOCOL, code: 'RSY' });
     for (const p of [host, fan]) {
       await p.next('view', 0); // the first is whole
       await p.next('v'); // and then come changes
@@ -246,7 +246,7 @@ test('a TV sent from one room to another and back on one socket is sent each roo
     return { ws, all, next };
   };
   try {
-    const tv = await go({ t: 'tv', key: 'k1', tv: '', code: '' }), code = (await tv.next('tv', 0)).tv;
+    const tv = await go({ t: 'tv', protocol: PROTOCOL, key: 'k1', tv: '', code: '' }), code = (await tv.next('tv', 0)).tv;
     const rooms = await Promise.all([['A', 'TVX', 'boom-party'], ['B', 'TVY', 'hung-out-to-dry']].map(async ([name, room, game]) => {
       const p = await go(join(name, room));
       await p.next('joined', 0);
@@ -356,16 +356,16 @@ test('Quick Play accepts only the public playlist and counts people separately f
   const go = async (msg: object) => { const result = await say(port, msg); opened.push(result.ws); return result; };
   try {
     const friends = await go(join('Private', 'AAA'));
-    const a = await go({ t: 'quick', name: 'Private', game: 'boom-party', code: 'AAA', token: friends.reply.token });
+    const a = await go({ t: 'quick', protocol: PROTOCOL, name: 'Private', game: 'boom-party', code: 'AAA', token: friends.reply.token });
     assert.notEqual(a.reply.token, friends.reply.token);
     assert.equal(a.reply.code, 'quick');
-    assert.equal((await go({ t: 'watch', code: a.reply.code })).reply.t, 'error');
+    assert.equal((await go({ t: 'watch', protocol: PROTOCOL, code: a.reply.code })).reply.t, 'error');
     const state = new Promise<any>(done => a.ws.on('message', data => {
       const m = JSON.parse(String(data));
       if (m.t === 'room' && m.room.players.length === 2) done(m.room);
     }));
     for (const msg of [{ t: 'setup' }, { t: 'pick', game: 'boom-party' }, { t: 'call', on: true }, { t: 'host', id: 1 }, { t: 'set', key: 'minutes', value: 12 }]) a.ws.send(JSON.stringify(msg));
-    const b = await go({ t: 'quick', token: '' });
+    const b = await go({ t: 'quick', protocol: PROTOCOL, token: '' });
     const room = await state;
     assert.equal(room.host, 0);
     assert.equal(room.phase, 'match');
@@ -396,7 +396,7 @@ test('an interrupted game keeps its reports and Quick Play stays private across 
     const session = await fetch(base(first.port) + '/admin/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ password: 'test' }) });
     const headers = { cookie: session.headers.get('set-cookie')!.split(';')[0] };
     const ann = await say(first.port, join('Ann', 'ABC'));
-    const quick = await say(first.port, { t: 'quick', token: '', name: 'Do not share' });
+    const quick = await say(first.port, { t: 'quick', protocol: PROTOCOL, token: '', name: 'Do not share' });
     const synced = new Promise<void>(resolve => ann.ws.on('message', data => { if (JSON.parse(String(data)).t === 'sync') resolve(); }));
     for (const m of [{ t: 'pick', game: 'boom-party' }, { t: 'start' }, { t: 'fps', match: 1, min: 55, avg: 58, max: 60 },
       { t: 'report', what: 'error', where: 'draw', text: 'Bad render', stack: 'render.ts:123', build: 'old' }, { t: 'sync', at: 1 }]) ann.ws.send(JSON.stringify(m));
@@ -455,7 +455,7 @@ test('a deploy pauses creation while existing rooms remain available', { timeout
   const counts = async () => { const { draining, rooms, players } = await (await control('renew')).json(); return { draining, rooms, players }; };
   const opened: WebSocket[] = [];
   const go = async (msg: object) => { const result = await say(port, msg); opened.push(result.ws); return result; };
-  const quick = { t: 'quick', token: '' };
+  const quick = { t: 'quick', protocol: PROTOCOL, token: '' };
   try {
     const first = await go(join('A', 'ABC'));
     assert.equal((await fetch(url)).status, 404);
@@ -471,7 +471,7 @@ test('a deploy pauses creation while existing rooms remain available', { timeout
     const back = await go({ ...join('A', 'ABC'), back: true, token: first.reply.token });
     assert.equal(back.reply.id, first.reply.id);
     assert.equal((await go(join('B', 'ABC'))).reply.created, false);
-    assert.equal((await go({ t: 'watch', code: 'ABC' })).reply.t, 'watching');
+    assert.equal((await go({ t: 'watch', protocol: PROTOCOL, code: 'ABC' })).reply.t, 'watching');
     await control('cancel');
     const match = await go(quick);
     assert.equal(match.reply.code, 'quick');
@@ -487,10 +487,10 @@ test('a deploy pauses creation while existing rooms remain available', { timeout
   }
 });
 
-test('all entry paths reject incompatible versions before admission, while legacy peers speak v1', async () => {
+test('all entry paths reject incompatible versions before admission, and peers that name none speak v1', async () => {
   const { child, port } = await serve();
   try {
-    for (const msg of [join('Ann', 'ABC'), { t: 'quick' }, { t: 'watch', code: 'ABC' }, { t: 'tv' }]) {
+    for (const msg of [join('Ann', 'ABC'), { t: 'quick', protocol: PROTOCOL }, { t: 'watch', protocol: PROTOCOL, code: 'ABC' }, { t: 'tv', protocol: PROTOCOL }]) {
       const { reply, closed } = await say(port, { ...msg, protocol: PROTOCOL + 1 });
       assert.equal(reply.t, 'error');
       assert.match(reply.text, /Reload/);
@@ -501,9 +501,9 @@ test('all entry paths reject incompatible versions before admission, while legac
       const { reply } = await say(port, { ...join('Ann', 'ABC'), protocol });
       assert.equal(reply.t, 'error');
     }
+    // A page from before versions, which means v1.
     const legacy = await say(port, { t: 'watch', code: 'ABC' });
-    assert.equal(legacy.reply.t, 'waiting');
-    legacy.ws.close();
+    assert.equal(legacy.reply.t, 'error');
     const current = await say(port, { ...join('Ann', 'ABC'), protocol: PROTOCOL });
     assert.deepEqual([current.reply.t, current.reply.created, current.reply.protocol], ['joined', true, PROTOCOL]);
     current.ws.close();
@@ -513,7 +513,7 @@ test('all entry paths reject incompatible versions before admission, while legac
 test('someone idle too long is taken out of their room, which closes only for them', { timeout: 20_000 }, async () => {
   const { child, port } = await serve();
   try {
-    const ann = await say(port, join('Ann', 'AAA')), bob = await say(port, join('Bob', 'AAA')), eye = await say(port, { t: 'watch', code: 'AAA' });
+    const ann = await say(port, join('Ann', 'AAA')), bob = await say(port, join('Bob', 'AAA')), eye = await say(port, { t: 'watch', protocol: PROTOCOL, code: 'AAA' });
     const alone = new Promise<any>(done => bob.ws.on('message', d => { const m = JSON.parse(String(d)); if (m.t === 'room' && m.room.players.length === 1) done(m.room); }));
     bob.ws.send(JSON.stringify({ t: 'idle', seconds: 60 }));
     eye.ws.send(JSON.stringify({ t: 'idle', seconds: 20 * 60 }));

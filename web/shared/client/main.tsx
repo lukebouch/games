@@ -4,7 +4,7 @@ import './touch.ts'; // says whether a finger is used, before any game has loade
 import { render, type ComponentChild } from 'preact';
 import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
-import { TICK, liveOf, type RoomView } from '../protocol.ts';
+import { ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Restarting, Update, refresh } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
@@ -18,12 +18,13 @@ import { joinScreen, showCode } from './join.ts';
 import { inviteLink, watchLink } from './links.ts';
 import { Party, Pick, Setup } from './lobby.tsx';
 import { End, Roster } from './match.tsx';
-import { lastRoom, names, tokens, tvMemory } from './memory.ts';
+import { lastRoom, names, roomPicks, tokens, tvMemory } from './memory.ts';
 import { menu, onView } from './menu.ts';
 import { onPad } from './pad.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
 import { Session } from './session.ts';
+import { drawRoomSettings } from './settings.tsx';
 import { MUTE_KEY } from './call.tsx';
 import { ANSWER_KEY, askers, drawAsks, howToAnswer, openAsks } from './asks.tsx';
 import { MUTES, closeOptions, drawOptions, gameOptions, openOptions } from './options.tsx';
@@ -45,7 +46,7 @@ catchAll();
 const now = () => performance.now() / 1000;
 const s = new Session({
   open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
-  now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
+  now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory, roomSettings: roomPicks.get,
   clock: { reset: A.resetClock, sample: A.clockSample }, updating: swapping,
 }, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: (c, relay) => voice.joined(c, relay), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), tune: (match, o) => probe.setTune(`${s.code}/${match}`, o), adrift: () => play.banner('Reconnecting…'), left });
 const play = new Play(s, roster, draw, of => voice.hearing(of), { give: gameOptions, open: openOptions });
@@ -108,11 +109,15 @@ function update(room: RoomView, was: RoomView | null) {
   }
   const back = again;
   again = false;
-  if (playing && was && inGame(was) && was.matches === room.matches) for (const [k, { label, options }] of liveOf(g.info.settings)) {
-    if (was.settings[k] === room.settings[k]) continue;
-    const words = options.find(o => o[0] === room.settings[k])?.[1];
-    const by = room.setBy ?? room.host;
-    if (words) play.feed(`${by === s.id ? 'You' : room.players.find(p => p.id === by)?.name ?? hostName(room)} set ${label} to ${words}`);
+  if (playing && was && inGame(was) && was.matches === room.matches) {
+    const changed = (settings: [string, Setting][], before: Settings, after: Settings) => {
+      for (const [k, { label, options }] of settings) {
+        const words = before[k] !== after[k] && options.find(o => o[0] === after[k])?.[1], by = room.setBy ?? room.host;
+        if (words) play.feed(`${by === s.id ? 'You' : room.players.find(p => p.id === by)?.name ?? hostName(room)} set ${label} to ${words}`);
+      }
+    };
+    changed(liveOf(g.info.settings), was.settings, room.settings);
+    changed(Object.entries(ROOM_SETTINGS), was.roomSettings, room.roomSettings);
   }
   play.saw(room);
   if (!playing) play.close();
@@ -155,7 +160,7 @@ function draw() {
   // Back from a reconnect, what was there stays until the first word of the room.
   if (s.joined && !s.waiting && !room) return;
   document.title = pageName(s);
-  drawOptions(s, voice); drawAsks(s);
+  drawOptions(s, voice); drawAsks(s); drawRoomSettings(s);
   put('title', <Title s={s} place={play.place} />);
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);

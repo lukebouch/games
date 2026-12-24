@@ -37,8 +37,20 @@ The pieces games are made of, between the room and each game's own rules and art
 _Avoid_: Engine, framework, library
 
 **Option**:
-One of a player's own settings, kept on their device, such as their volume or look speed. Each game can add its own. Unlike a room's settings, nobody else sees them.
+One of a player's own settings, kept on their device, such as their volume or look speed. Each game can add its own. Unlike room and game settings, nobody else sees them.
 _Avoid_: Preference
+
+**Room settings**:
+What the host sets for the room itself, such as proximity chat. They hold whichever game is played, and can be changed at any time.
+_Avoid_: Global settings, shared settings
+
+**Game settings**:
+What the host sets for the matches of one game, such as its map. Each game has its own, and some apply only to some modes.
+_Avoid_: Match settings, options
+
+**Mode**:
+A way of playing one game, such as Capture the Flag in Paintball. It is chosen before the other game settings, and decides which of them apply.
+_Avoid_: Game type
 
 **Host**:
 The one player in a room who chooses the game and its settings, starts or ends each match, and lets people into the voice call. Between matches, in the lobby, they can make anyone else in the room the host instead.

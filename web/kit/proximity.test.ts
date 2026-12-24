@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultsOf } from '../shared/protocol.ts';
-import { PROXIMITY, TEAM_RADIO, hear, type Body, type Ear } from './proximity.ts';
+import { ROOM_SETTINGS, defaultsOf, type RoomSettings } from '../shared/protocol.ts';
+import { hear, type Body, type Ear } from './proximity.ts';
 
-const on = defaultsOf({ ...PROXIMITY, ...TEAM_RADIO });
+const on = defaultsOf(ROOM_SETTINGS) as RoomSettings;
 const ear = (o: Partial<Ear> = {}): Ear => ({ x: 0, y: 0, z: 0, yaw: 0, team: 0, ...o });
 const at = (x: number, z: number, o: Partial<Body> = {}): Body => ({ x, y: 0, z, team: 1, ...o });
 const gain = (h: ReturnType<typeof hear>) => (typeof h === 'number' ? h : h.gain);

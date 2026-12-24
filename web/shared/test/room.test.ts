@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, type FrameDetail, type RoomView, type ServerMsg } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, ROOM_SETTINGS, SEATS, SPECTATOR, allowed, applies, seatsFor, type FrameDetail, type RoomView, type ServerMsg, type Setting } from '../protocol.ts';
 import { IDLE, pack } from '../../games/paintball/protocol.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
 import { Room, type Player } from '../server/room.ts';
@@ -85,6 +85,39 @@ test('only live settings change partway through a match, and the match is told',
   match().result = 'done'; room.tick();
   room.configure(a, 'loud', 1); room.configure(a, 'size', 0);
   assert.deepEqual(room.settings, { size: 1, loud: 1 });
+});
+
+test('the room’s own settings hold from game to game, a match included, and only take listed values from the host', () => {
+  const { room, ps: [a, b], match } = setup(2);
+  room.configureRoom(b, 'radio', 0); room.configureRoom(a, 'proximity', 0);
+  assert.deepEqual(room.roomSettings, { proximity: 0, carry: 30, radio: 1 });
+  for (const [k, v] of [['carry', 9], ['carry', '15'], ['__proto__', 1], ['size', 2], [null, 0]]) room.configureRoom(a, k, v);
+  room.pick(a, 'one'); room.reset(a); room.start(a);
+  room.configureRoom(a, 'carry', 50);
+  assert.deepEqual(match().calls, [], 'no game is told');
+  room.toSetup(a); room.pick(a, 'duo');
+  assert.deepEqual(room.roomSettings, { proximity: 0, carry: 50, radio: 1 });
+});
+
+test('a setting applies by what those it goes by are set to, and one that doesn’t apply never limits how many fit', () => {
+  const all: Record<string, Setting> = {
+    mode: { label: 'Mode', value: 0, options: [[0, 'Either'], [1, 'Teams'], [2, 'Roam']] },
+    teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', 2]], when: { mode: [0] } },
+    split: { label: 'Split', value: 0, options: [[0, 'Yes'], [1, 'No']], when: { mode: [0, 1], teams: [1] } },
+  };
+  const info = { id: 'x', name: 'X', tagline: '', about: '', players: [1, 8] as [number, number], settings: all };
+  const shown = (mode: number, teams: number) => Object.keys(all).filter(k => applies(all, { mode, teams, split: 0 }, k));
+  assert.deepEqual(shown(0, 1), ['mode', 'teams', 'split']);
+  assert.deepEqual(shown(0, 0), ['mode', 'teams']);
+  assert.deepEqual(shown(1, 0), ['mode', 'split'], 'teams off no longer matters');
+  assert.deepEqual(shown(2, 1), ['mode']);
+  assert.deepEqual([seatsFor(info, { mode: 0, teams: 0, split: 0 }), seatsFor(info, { mode: 1, teams: 0, split: 0 })], [2, 8]);
+});
+
+test('every setting goes by others there are, with values they take', () => {
+  for (const all of [ROOM_SETTINGS as Record<string, Setting>, ...games.map(g => g.info.settings)]) for (const [k, s] of Object.entries(all)) for (const [other, values] of Object.entries(s.when ?? {})) {
+    assert.ok(other !== k && values.length && values.every(v => allowed(all, other, v)), `${k} by ${other}`);
+  }
 });
 
 test('no live setting can seat fewer', () => {

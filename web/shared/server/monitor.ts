@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { edges, observe, type Band } from '../history.ts';
 import type { Change, Diagnostics, Incident, IncidentSummary, Mark, Person, Place, Reading, RoomDetail, RoomPoint, RoomSummary, ServerPoint, Update } from '../monitor.ts';
 import { highLatency, slowFrames } from '../monitor.ts';
+import { ROOM_SETTINGS, applies, type Setting, type Settings } from '../protocol.ts';
 import type { Log } from './log.ts';
 import type { Room } from './room.ts';
 import type { Traffic } from './traffic.ts';
@@ -28,6 +29,8 @@ function scoreboard(r: Room) {
   try { return r.match?.monitor?.(); }
   catch { return undefined; }
 }
+/** What a room can have set: of the game it chose, or `own` for its own. */
+const settingsOf = (r: Room, own = false): Record<string, Setting> => (own ? ROOM_SETTINGS : r.game?.info.settings ?? {});
 const person = ({ id, name }: Person) => ({ id, name });
 function brief(item: Incident): IncidentSummary {
   const { stack, ...rest } = item;
@@ -166,8 +169,8 @@ export class Monitor {
       seen.remember(r);
       seen.transition(r, this.now(), fields.early === true);
     }
-    if (r && event === 'match.configure' && typeof fields.key === 'string') {
-      const info = r.game?.info.settings[fields.key], value = info?.options.find(o => o[0] === fields.value)?.[1] ?? fields.value;
+    if (r && (event === 'match.configure' || event === 'room.configure') && typeof fields.key === 'string') {
+      const info = settingsOf(r, event === 'room.configure')[fields.key], value = info?.options.find(o => o[0] === fields.value)?.[1] ?? fields.value;
       this.state(r).change(r, this.now(), `${info?.label ?? fields.key} changed to ${value}`, r.players.find(p => p.id === fields.player));
     }
     if (level === 'info') return;
@@ -312,9 +315,9 @@ export class Monitor {
 
   private detail(r: Room, at: number): RoomDetail {
     const s = this.state(r), settings: Record<string, string> = {};
-    for (const [key, value] of Object.entries(r.settings)) {
-      const setting = r.game?.info.settings[key];
-      settings[setting?.label ?? key] = setting?.options.find(o => o[0] === value)?.[1] ?? String(value);
+    for (const own of [false, true]) {
+      const all = settingsOf(r, own), now: Settings = own ? r.roomSettings : r.settings;
+      for (const [key, { label, options }] of Object.entries(all)) if (applies(all, now, key)) settings[label] = options.find(o => o[0] === now[key])?.[1] ?? String(now[key]);
     }
     return {
       code: r.code, instance: s.instance, players: this.players(r), settings, stats: scoreboard(r),

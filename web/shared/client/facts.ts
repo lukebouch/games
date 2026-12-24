@@ -1,5 +1,5 @@
 // What follows from what the server says about a room.
-import type { GameInfo, RoomView } from '../protocol.ts';
+import { applies, type GameInfo, type RoomView } from '../protocol.ts';
 
 type In = { room: RoomView; id: number; admin: boolean };
 /** Whether they may do what the host can: the host, and any admin playing. Nobody runs Quick Play, which has no host. */
@@ -14,6 +14,7 @@ export function blocked(r: RoomView, g: GameInfo | undefined) {
   if (n > max) return `Only fits ${max} players`;
   if (r.game !== g.id) return '';
   for (const [k, { options }] of Object.entries(g.settings)) {
+    if (!applies(g.settings, r.settings, k)) continue;
     const [, words, most] = options.find(o => o[0] === r.settings[k]) ?? [];
     if (most !== undefined && n > most) return `${words} only fits ${most} players`;
   }

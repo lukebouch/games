@@ -1,5 +1,6 @@
 // Puts a game on screen.
 import { el, text } from '../../kit/ui/dom.ts';
+import { hear } from '../../kit/proximity.ts';
 import { contain } from './contain.ts';
 import type { ClientGame, GameScreen, Manifest, Option } from './game.ts';
 import type { RoomView, Settings, Tune, Wire } from '../protocol.ts';
@@ -124,7 +125,10 @@ export class Play {
         marks: m => { this.marks = m; this.marked(); },
         ...(!spectating && s.admin && { tune: (id: number, o: Tune) => s.send({ t: 'tune', id, o }) }),
         bench: (map, parts) => { if (!spectating && !signal.aborted) s.send({ t: 'bench', match: s.room!.matches, map, parts }); },
-        hearing: of => { if (!signal.aborted) this.hear(of); },
+        hearing: ears => {
+          if (signal.aborted) return;
+          this.hear(ears && (id => (s.room ? hear(s.room.roomSettings, ears.ear(), ears.mouth(id), ears.walls) : 1)));
+        },
         options: list => this.options.give(g.info.name, list, signal),
         openOptions: () => { if (!signal.aborted) this.options.open(); },
       });

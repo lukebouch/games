@@ -128,14 +128,15 @@ export function shade({ gl, scene, cam, w, shades, sun: light }: Ctx) {
   }
   // The dark spots under things, in one flat ink, and only where they throw no shadow of their own.
   const blob = new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...press },
-    vertexShader: `varying vec2 foot; varying float much; uniform highp sampler2DShadow inkNear; uniform mat4 inkNearAt, inkLiveAt; uniform vec4 inkCast, inkAir;
+    vertexShader: `varying vec2 foot; flat varying vec3 near; flat varying float live; uniform mat4 inkNearAt, inkLiveAt; uniform vec4 inkCast, inkAir;
 void main() {
-  foot = position.xz * 2.; vec4 p = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec3 n = (inkNearAt * vec4(p.xyz + vec3(0., .1, 0.), 1.)).xyz, l = (inkLiveAt * p).xyz;
-  much = inkCast.y > 0. && inkAir.y > .4 && max(abs(l.x - .5), abs(l.y - .5)) < .47 && textureLod(inkNear, n, 0.) > .5 ? 0. : 1.;
+  foot = position.xz * 2.; vec4 p = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); near = (inkNearAt * vec4(p.xyz + vec3(0., .1, 0.), 1.)).xyz; vec3 l = (inkLiveAt * p).xyz;
+  live = inkCast.y > 0. && inkAir.y > .4 && max(abs(l.x - .5), abs(l.y - .5)) < .47 ? 1. : 0.;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); gl_Position.z += projectionMatrix[3][2] * ${OVER};
 }`,
-    fragmentShader: `varying vec2 foot; varying float much; ${INK}
-void main() { float r = length(foot), a = fwidth(r); gl_FragColor = vec4(asLight(inkB(18)), .3 * much * (1. - smoothstep(-a, a, r - .82))); if (gl_FragColor.a < .01) discard;
+    // The shadow is looked up here and not in the vertex shader, where Direct3D can't.
+    fragmentShader: `varying vec2 foot; flat varying vec3 near; flat varying float live; uniform highp sampler2DShadow inkNear; ${INK}
+void main() { float much = live > .5 && textureLod(inkNear, near, 0.) > .5 ? 0. : 1., r = length(foot), a = fwidth(r); gl_FragColor = vec4(asLight(inkB(18)), .3 * much * (1. - smoothstep(-a, a, r - .82))); if (gl_FragColor.a < .01) discard;
 #include <colorspace_fragment>
 }` });
   return {

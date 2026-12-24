@@ -70,6 +70,8 @@ type Mover = {
 /** How far off things are lost on a clear day, and on one so thick that nothing past the shore shows, in metres. */
 const FINE = 1050, THICK = 560;
 
+/** How many times the graphics card has stopped since the page loaded. */
+let losses = 0;
 export class Field {
   readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
   /** Everything that moves. */
@@ -177,6 +179,8 @@ export class Field {
   private ratio = 1;
   private w = 0; private h = 0;
   lost = false;
+  /** Thrown away, which takes its context too: nothing went wrong. */
+  private gone = false;
 
   private readonly watery: boolean;
   /** A look of its own, for a game that has one, and the world as it draws it. */
@@ -185,6 +189,8 @@ export class Field {
   constructor(canvas: HTMLCanvasElement, watery = false, look: Style | null = null) {
     this.look_ = style.now = look; shapes.on = !!look;
     this.watery = watery; this.paint = new Paintwork(watery);
+    // Why the browser won't give a context, which three only writes in the console.
+    canvas.addEventListener('webglcontextcreationerror', e => report('error', 'paintball webgl', `No WebGL context: ${(e as WebGLContextEvent).statusMessage || 'no reason given'}`));
     this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: !!look });
     for (const c of [this.cam, this.nearCam]) reverse(c, this.gl.capabilities.reversedDepthBuffer);
     // Depths are so much coarser without that far things flicker, and half as coarse from twice as far off. It is still nearer than anyone gets to a wall.
@@ -192,7 +198,11 @@ export class Field {
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
     const gpu = (() => { try { const g = this.gl.getContext(); return String(g.getParameter(g.RENDERER)).slice(0, 80); } catch { return ''; } })();
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; report('error', 'paintball webgl', 'WebGL context lost', { detail: { gpu } }); });
+    canvas.addEventListener('webglcontextlost', e => {
+      if (this.gone) return;
+      // Numbered, as the same report is only sent once.
+      e.preventDefault(); this.lost = true; report('error', 'paintball webgl', 'WebGL context lost', { detail: { gpu, time: ++losses } });
+    });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.sunlight(); });
     const s = this.sun;
     s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0002; s.shadow.radius = 0.6;
@@ -1343,6 +1353,7 @@ void main() {
   }
   private canvasUltra() { return this.ultra?.canvas.style.display === 'block'; }
   dispose() {
+    this.gone = true;
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
     this.wildlife.dispose(); this.smoke.dispose();

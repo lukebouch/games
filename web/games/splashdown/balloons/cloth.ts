@@ -18,11 +18,14 @@ const inks = () => {
     key: 'balloon', uniforms: own, vertex: 'varying vec3 vCloth;', sent: 'vCloth = position;',
     fragment: 'varying vec3 vCloth;\nuniform vec4 bagTorn[32];\nuniform int bagHoles;\nuniform float bagGlow;',
     // A hole is a hole, with a splash of paint about it. The flame lights as much of the cloth from its mouth up as there is of it.
-    inks: `for (int i = 0; i < bagHoles; i++) {
+    // It is only cut once the loop is done: Direct3D's compiler breaks on a `discard` in a loop as long as a uniform says, and Chrome on Windows then drops the whole canvas.
+    inks: `bool torn = false;
+for (int i = 0; i < bagHoles; i++) {
   float d = distance(vCloth, bagTorn[i].xyz) + .5 * (vn(vCloth.xy * 1.9 + vCloth.z * 1.3 + float(i) * 7.) - .5);
-  if (d < ${HOLE}) discard;
+  if (d < ${HOLE}) torn = true;
   if (d < ${SPLAT}) { ink = int(bagTorn[i].w + .5); A = inkA(ink); B = inkB(ink); }
 }
+if (torn) discard;
 glows = step(vCloth.y + 5.4, bagGlow * 12.);
 A = mix(A, inkHot, .16 * glows);`,
   } });

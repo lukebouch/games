@@ -233,7 +233,6 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       this.start(p);
       this.diary?.note('join', p, seat);
       if (late) this.eliminate(p, 'late');
-      else if (this.defending(p) && this.phase.is('play')) this.takeDefense(p, seat);
     } else if (p.away) this.diary?.note('join', p);
     p.inbox.reset();
     p.away = false;
@@ -297,8 +296,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       robot.bot = names[Math.floor(this.rnd() * names.length)];
       this.crew ??= new Crew(this, this.rnd);
       this.start(robot);
-      if (this.defending(robot) && this.phase.is('play')) this.takeDefense(robot, p);
-      else if (!this.phase.is('switch')) this.spawn(robot);
+      if (!this.phase.is('switch')) this.spawn(robot);
       this.full = true;
     }
     this.holders();
@@ -338,7 +336,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const shots: Flying[] = [];
     this.crew?.tick();
     for (const p of this.players) this.run(p, shots);
-    if (this.phase.is('ready')) { if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(G.playSeconds(this.settings, this.map))); }
+    if (this.phase.is('ready')) { if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(G.playSeconds(this.settings))); }
     else if (this.phase.is('play')) this.play(shots, up);
     else if (this.phase.is('switch')) { if (up) this.nextRound(this.round!); }
     else if (up && !this.result) this.result = this.headline;
@@ -418,7 +416,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (p.back && !--p.back && !p.away) this.spawn(p);
       if (!p.alive) continue;
       // Gone too long: this life is over, though nobody splatted them.
-      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; if (this.ring || this.overtime || this.defending(p)) this.eliminate(p, 'away'); else p.back = G.ticks(G.RESPAWN); continue; }
+      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; if (this.ring || this.overtime) this.eliminate(p, 'away'); else p.back = this.wait(p); continue; }
       if (this.ring && !p.away) p.grace = Math.min(G.ONE_LIFE_GRACE, p.grace + G.GRACE_BACK);
       if (this.ring && this.outside(p)) continue;
       if (p.body.waiting && !p.away && !isRobot(p.id) && atGate(this.world, p.body)) {
@@ -634,7 +632,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     p.alive = false; p.outs++; p.streak = 0; p.by = by;
     const helped = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
     p.near.clear();
-    if (this.ring || this.overtime || this.defending(p)) this.eliminate(p, 'splat'); else p.back = G.ticks(G.RESPAWN);
+    if (this.ring || this.overtime) this.eliminate(p, 'splat'); else p.back = this.wait(p);
     this.flags?.drop(p);
     this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
     this.feed.push({ by, on: p.id }); this.newFeed++;
@@ -692,15 +690,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     return on;
   }
   private defending(p: Player) { return !!this.round && p.team !== this.round.attack; }
-
-  // Replacing a defender transfers the life in progress, including position and protection.
-  // A new seat or an already splatted defender must wait until the next round.
-  private takeDefense(p: Player, seat?: Player) {
-    if (!seat?.alive || seat.team !== p.team) return this.eliminate(p, 'late');
-    p.alive = true; p.life++; p.grace = G.GRACE;
-    p.body = seat.body; p.weapon = seat.weapon; p.yaw = seat.yaw; p.pitch = seat.pitch;
-    p.shield = seat.shield; p.trail = seat.trail;
-  }
+  /** Ticks until they come back. */
+  private wait(p: Player) { return G.ticks(this.defending(p) ? G.DEFENSE_RESPAWN : G.RESPAWN); }
 
   private playRound(round: NonNullable<K.View['round']>, up: boolean) {
     this.holders();
@@ -709,12 +700,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.captureTicks = capturing ? this.captureTicks + 1 : 0;
     round.capture = this.captureTicks * TICK;
     h.by = capturing ? attack : 1 - attack;
-    // A capture or last splat on the buzzer counts. An empty practice side isn't a wipe.
-    const wiped = this.players.some(p => this.defending(p)) && !this.players.some(p => this.defending(p) && p.alive);
-    const taken = wiped || this.captureTicks >= G.ticks(G.CAPTURE_SECONDS);
+    // A capture on the buzzer counts.
+    const taken = this.captureTicks >= G.ticks(G.CAPTURE_SECONDS);
     if (!taken && !up) return;
     const winner = taken ? attack : 1 - attack;
-    round.result = { winner, reason: wiped ? 'wipe' : taken ? 'capture' : 'time' };
+    round.result = { winner, reason: taken ? 'capture' : 'time' };
     this.tally[winner]++;
     this.diary?.round();
     if (this.tally[winner] === G.ROUNDS_TO_WIN) return this.finish();
@@ -744,7 +734,6 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
     for (const p of this.players) {
       if (!p.away) this.spawn(p);
-      else if (this.defending(p)) this.eliminate(p, 'away');
     }
   }
 

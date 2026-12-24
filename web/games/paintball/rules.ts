@@ -40,11 +40,9 @@ export const INFO: GameInfo = {
   about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, take turns storming and defending a stronghold, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
 };
 
-export const ROUND_SECONDS = 45, ROUND_BREAK = 4, CAPTURE_SECONDS = 5, ROUNDS_TO_WIN = 4;
-/** A longer approach across the water at the lodge and lighthouse. Use the actual map for Surprise me. */
-export const playSeconds = (s: Settings, map = s.map) => s.mode === ATTACK_DEFEND
-  ? ROUND_SECONDS + (MAP_NAMES[map] === 'Lakeside Camp' || MAP_NAMES[map] === 'Harbour Town' ? 10 : 0)
-  : s.minutes * 60;
+export const ROUND_SECONDS = 180, ROUND_BREAK = 4, CAPTURE_SECONDS = 7, ROUNDS_TO_WIN = 3;
+/** Attack & Defend plays rounds of its own length. */
+export const playSeconds = (s: Settings) => s.mode === ATTACK_DEFEND ? ROUND_SECONDS : s.minutes * 60;
 /** What each mode is called in play, in the order above. */
 export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing', 'Explore', 'Attack & Defend'];
 /** The mode played, from the mode chosen and whether there are teams. Capture the Flag and Attack & Defend always have them. */
@@ -91,6 +89,8 @@ export const outfitOf = (rank: number) => Math.min(Math.max(rank, 1), OUTFIT_NAM
 export const ticks = (seconds: number) => Math.round(seconds / TICK);
 /** Seconds out after a splat. Paint goes through the splatter's own team. */
 export const RESPAWN = 5;
+/** The same for defenders in Attack & Defend, who come back right at the point, so that splatting them opens it for a while. */
+export const DEFENSE_RESPAWN = 15;
 export const COUNTDOWN = 3, SHIELD = 2, OVER = 6;
 /** Without teams they come in out in the open, so the shield lasts longer. */
 export const SOLO_SHIELD = 5;

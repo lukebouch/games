@@ -857,18 +857,18 @@ test('Canyon Coaster takes waiting players in separate cars, carries them a full
   assert.ok(b.ride);
 });
 
-test('Attack & Defend needs five continuous seconds and switches roles after capture', () => {
+test('Attack & Defend needs an unbroken hold and switches roles after capture', () => {
   const { m, put, go } = setup(2, { mode: G.ATTACK_DEFEND, teams: 0 });
   const [a] = ids(m, G.RED), [d] = ids(m, G.BLUE);
   assert.equal(m.view().left, G.ROUND_SECONDS);
   put(a, 0, 20);
-  go({}, 299);
+  go({}, G.ticks(G.CAPTURE_SECONDS) - 1);
   assert.deepEqual(m.teamScores, [0, 0]);
   put(d, 1, 20);
   go();
   assert.equal(m.view().round?.capture, 0);
   put(d, 12, 0);
-  go({}, 299);
+  go({}, G.ticks(G.CAPTURE_SECONDS) - 1);
   assert.equal(m.phase.name, 'play');
   go();
   assert.deepEqual(m.teamScores, [1, 0]);
@@ -886,22 +886,19 @@ test('Attack & Defend needs five continuous seconds and switches roles after cap
   assert.equal(m.phase.name, 'ready');
 });
 
-test('Attackers return after five seconds, defenders sit out until the next round', () => {
+test('Defenders come back at the point after fifteen seconds, and splatting them all wins nothing', () => {
   const { m, splat, go } = setup(4, { mode: G.ATTACK_DEFEND });
   const [a] = ids(m, G.RED), [d, other] = ids(m, G.BLUE);
   splat(d, a);
-  assert.ok(m.find(a)!.back > 280);
+  assert.ok(m.find(a)!.back > G.ticks(G.RESPAWN) - 20 && m.find(a)!.back <= G.ticks(G.RESPAWN));
   go({}, m.find(a)!.back);
   assert.ok(m.find(a)!.alive);
-  splat(a, d);
-  go({}, 301);
-  assert.equal(m.viewFor(d).out, 'splat');
+  splat(a, d); splat(a, other);
+  assert.ok(m.find(other)!.back > G.ticks(G.DEFENSE_RESPAWN) - 20);
   assert.deepEqual(m.teamScores, [0, 0]);
-  splat(a, other);
-  assert.deepEqual(m.teamScores, [1, 0]);
-  assert.deepEqual(m.view().round?.result, { winner: G.RED, reason: 'wipe' });
-  go({}, m.phase.left);
-  assert.ok(m.players.every(p => p.alive && !p.fate && !p.back));
+  assert.equal(m.phase.name, 'play');
+  go({}, m.find(other)!.back);
+  assert.ok(m.find(d)!.alive && m.find(other)!.alive);
 });
 
 test('Switching sides packs up sentries and keeps everything earned', () => {
@@ -922,30 +919,25 @@ test('Switching sides packs up sentries and keeps everything earned', () => {
   assert.deepEqual([p.points, p.rank, p.grenades, p.sentries, m.sentries.length], [had.points, had.rank, had.grenades, had.sentries + 1, 0]);
 });
 
-test('Defenders win on time, first to four wins even after seven rounds', () => {
+test('Defenders win on time, and the first to three wins, after five rounds at most', () => {
   const { m, go } = setup(2, { mode: G.ATTACK_DEFEND });
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 5; i++) {
     if (i) go({}, G.ticks(G.ROUND_BREAK + G.COUNTDOWN));
     assert.ok(m.phase.is('play'));
     m.phase.enter('play', 1);
     go();
     assert.equal(m.overtime, false);
   }
-  assert.deepEqual(m.teamScores, [3, 4]);
+  assert.deepEqual(m.teamScores, [2, 3]);
   assert.deepEqual(m.view().won, ['Blue']);
 });
 
-test('A late defender waits for the next round and reconnecting cannot restore a life', () => {
-  const { m, join, leave, splat, go } = setup(4, { mode: G.ATTACK_DEFEND });
+test('A late defender plays at once, and reconnecting does not bring a splatted one back sooner', () => {
+  const { m, join, leave, splat } = setup(4, { mode: G.ATTACK_DEFEND });
   const [a] = ids(m, G.RED), [d] = ids(m, G.BLUE);
   splat(a, d);
   leave(d); join(d);
-  assert.equal(m.viewFor(d).out, 'splat');
+  assert.ok(!m.find(d)!.alive && m.find(d)!.back > G.ticks(G.DEFENSE_RESPAWN) - 60);
   join(5); join(6);
-  const late = ids(m, G.BLUE).find(id => id > 4)!;
-  assert.equal(m.viewFor(late).out, 'late');
-  m.phase.enter('play', 1);
-  go();
-  go({}, G.ticks(G.ROUND_BREAK));
-  assert.ok(m.viewFor(late).me);
+  assert.ok(m.find(ids(m, G.BLUE).find(id => id > 4)!)!.alive);
 });

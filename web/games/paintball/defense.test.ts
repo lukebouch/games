@@ -50,7 +50,7 @@ for (const [map, { name }] of MAPS.entries()) test(`${name} has covered approach
       starts.add(spawn);
     }
     t.run(G.COUNTDOWN);
-    assert.equal(m.view().left, G.playSeconds(m.settings, map));
+    assert.equal(m.view().left, G.playSeconds(m.settings));
     m.phase.enter('play', 1);
     t.tick(1 + G.ticks(G.ROUND_BREAK));
   }

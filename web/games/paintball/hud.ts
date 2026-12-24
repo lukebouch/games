@@ -42,7 +42,7 @@ const siteOf = (map: number) => defenseAt(G.MAP_NAMES[map])?.site ?? 'point';
 const orderFor = (attack: number, team: number | undefined, site: string) => team === undefined
   ? `${G.TEAM_NAMES[attack]} attacks the ${site}`
   : `${team === attack ? 'Attack' : 'Defend'} the ${site}`;
-const reasonFor = ({ reason }: Recap['result'], site: string) => reason === 'time' ? 'Time ran out' : reason === 'wipe' ? 'All defenders splatted' : `The ${site} was captured`;
+const reasonFor = ({ reason }: Recap['result'], site: string) => reason === 'time' ? 'Time ran out' : `The ${site} was captured`;
 const Recap = ({ number, result, scores, next, site }: Recap) =>
   h('section', { style: { '--winner': G.TEAM_COLORS[result.winner] } },
     h('small', null, `Round ${number} complete`),
@@ -400,7 +400,7 @@ export class Hud {
     const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = teams ? [] : ranked(v.players, p => p.score), first = me ?? solo[0];
     const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
-    this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings, v.map)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= (v.round ? 10 : 30), extra: v.phase === 'play' && !!v.overtime });
+    this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show((s.status ?? this.line(s, me)) || null);
     this.ask.show((mine || s.soul && v.phase === 'play') && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
@@ -417,9 +417,6 @@ export class Hud {
       else sub.words = explore ? this.said.none : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves';
       // The host chose one team for all of them, and there were too many (rules.ts `crowded`).
       if (me && teams && s.settings.together === 1 && (!round || round.number === 1) && v.players.some(p => !p.bot && p.team !== me.team)) sub.words += '. Too many for one team, so you’re split in two';
-    } else if (gone && v.round) {
-      big = gone === 'late' ? 'Watching' : 'Out';
-      sub.words = 'You’re back next round';
     } else if (gone) {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'sea' ? { words: 'You ran out of breath' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: this.said.own } : { words: this.said.by, by: this.who(v, own.by!) };
@@ -427,7 +424,7 @@ export class Hud {
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: this.said.own } : { words: this.said.by, by: this.who(v, own.by!) };
-    } else if (v.left > G.playSeconds(s.settings, v.map) - 0.9) big = 'Go!';
+    } else if (v.left > G.playSeconds(s.settings) - 0.9) big = 'Go!';
     // Whoever is something else by now has long since heard.
     if (s.soul && v.phase === 'play') { big = ''; sub.words = ''; }
     this.big.show(big || null);
@@ -444,12 +441,12 @@ export class Hud {
       const { number, attack, capture } = v.round;
       if (v.phase === 'switch') return '';
       if (v.phase === 'ready') {
-        const rule = !me ? `First to ${G.ROUNDS_TO_WIN}` : me.team === attack ? `Hold for ${G.CAPTURE_SECONDS}s or splat all defenders` : 'One life · Run out the clock';
+        const rule = !me ? `First to ${G.ROUNDS_TO_WIN}` : me.team === attack ? `Hold the ${siteOf(v.map)} for ${G.CAPTURE_SECONDS}s` : 'Keep them off until time runs out';
         return `Round ${number} · ${rule}`;
       }
       const role = !me ? `${G.TEAM_NAMES[attack]} attacks` : me.team === attack ? 'Attack' : 'Defend';
       const left = v.players.filter(p => p.team !== attack && p.f & K.ALIVE).length;
-      const status = capture ? `Capture in ${Math.ceil(G.CAPTURE_SECONDS - capture)}s` : v.hill?.state === 'contested' ? 'Contested' : `${left} defender${left === 1 ? '' : 's'} left`;
+      const status = capture ? `Capture in ${Math.ceil(G.CAPTURE_SECONDS - capture)}s` : v.hill?.state === 'contested' ? 'Contested' : `${left} defender${left === 1 ? '' : 's'} in`;
       return `Round ${number} · ${role} · ${status}`;
     }
     if (v.phase === 'ready') return G.MODE_NAMES[v.mode];

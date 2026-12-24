@@ -302,7 +302,7 @@ wss.on('connection', (ws, req) => {
         log('warn', 'quick.report', { ...room.facts(), by: me.id, player: player.id, reason: m.reason, who: who(ip) });
         return;
       }
-      if (room.playlist && m.t !== 'input' && m.t !== 'leave' && !(monitor && (m.t === 'fps' || m.t === 'device'))) return;
+      if (room.playlist && m.t !== 'input' && m.t !== 'leave' && !(monitor && (m.t === 'fps' || m.t === 'device' || m.t === 'bench'))) return;
       if (m.t === 'start') room.start(me);
       else if (m.t === 'pick') room.pick(me, m.game, m.settings);
       else if (m.t === 'set') room.configure(me, m.key, m.value);
@@ -315,6 +315,8 @@ wss.on('connection', (ws, req) => {
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
       else if (m.t === 'fps') room.fps(me, m.match, m);
       else if (m.t === 'device') room.device(me, m.match, m);
+      else if (m.t === 'tune') room.tune(me, m.id, m.o);
+      else if (m.t === 'bench') room.bench(me, m.match, m.map, m.parts);
       else if (m.t === 'input') { traffic?.input(ws); room.input(me, m.match, m.data); }
       else if (m.t === 'cast') {
         const say = (text: string) => send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));

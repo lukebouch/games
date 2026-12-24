@@ -62,7 +62,7 @@ export class Headless {
       view, v: view,
       room: m => { kind = 'room'; this.room = m.room; },
       sync: () => {}, joined: m => { this.id = m.id; this.views.forget(); }, watching: () => this.views.forget(), waiting: () => this.views.forget(), tv: () => this.views.forget(),
-      cast: () => {}, call: () => {}, nocall: () => {}, signal: () => {}, error: () => {},
+      cast: () => {}, call: () => {}, nocall: () => {}, signal: () => {}, error: () => {}, tune: () => {},
     });
     const t = this.down[kind];
     if (this.counting) { t.raw.push(raw); t.deflated.push(deflated); }

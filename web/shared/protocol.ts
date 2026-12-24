@@ -91,6 +91,7 @@ export type ServerMsg =
   | { t: 'tv'; tv: string; protocol?: number; build?: string } // a TV's code, which it shows while it shows no room
   | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number; relay?: Relay } // they are in the voice call. Said again when there is a new `relay` login
+  | { t: 'tune'; match: number; o: Tune } // an admin set render switches for them in that match
   | { t: 'nocall'; refused: boolean; wait: number } // not let in: the host said no, or they asked again too soon. They can ask again in `wait` seconds
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string; protocol?: number; build?: string };
@@ -99,12 +100,55 @@ export type Relay = { urls: string[]; username: string; credential: string };
 export type FrameRates = { min: number; max: number; avg: number };
 /** How a 3D game was drawing when FPS were sampled: its lighting level and pixels per CSS pixel, which it lowers to keep up. */
 export type Drawing = { level?: 'Low' | 'Medium' | 'High' | 'Ultra'; ratio?: number };
-/** The screen a player plays on, so their FPS can be told apart from someone else's. `gpu` is what WebGL calls the graphics card. */
-export type Device = { w: number; h: number; dpr: number; saver: boolean; cap?: number; gpu?: string };
+/**
+ * Render switches an admin can set for one player during a match, to see which changes their frame rate (see `tune`).
+ * Each left out is as normal. `ratio` caps the pixels drawn per CSS pixel; `far` how far the camera sees, in metres.
+ */
+export type Tune = { noShadows?: true; ratio?: number; noWater?: true; far?: number; noRobots?: true };
+/** What each frame since the last report went on. Times are ms per frame. Anything may be left out, as by a game that doesn't say. */
+export type FrameDetail = {
+  /** 50th, 95th and 99th percentile of the time between frames. */
+  p?: [number, number, number];
+  /** Frames that took over 50 ms. */
+  slow?: number;
+  /** Main-thread CPU, average per frame: [simulation and updates, render submission]. */
+  cpu?: [number, number];
+  /** The graphics card's time per frame, averaged over the frames it could be timed for. Left out when it can't be. */
+  gpu?: number;
+  /** Long tasks since the last report: [how many, total ms]. */
+  lt?: [number, number];
+  /** The renderer, on the last frame: [draw calls, triangles, programs, geometries, textures]. */
+  r?: [number, number, number, number, number];
+  /** Where they are and look: x, y, z, yaw, pitch. */
+  at?: [number, number, number, number, number];
+  /** Switches set for them by an admin, if any are. */
+  o?: Tune;
+};
+/**
+ * One stretch of a benchmark flythrough, compact to travel: average FPS, p95 frame ms, frames over 50 ms, CPU ms per frame
+ * [simulation, render], GPU ms per frame (-1 when it can't be timed), draw calls and triangles at most, and the camera's x and z halfway.
+ */
+export type Bench = [fps: number, p95: number, slow: number, sim: number, render: number, gpu: number, calls: number, triangles: number, x: number, z: number];
+/** Stretches a benchmark is split into at most. */
+export const BENCH_PARTS = 10;
+/** What a 3D game draws on, and what is behind it. Known only once it has drawn for a while. */
+export type Canvas = {
+  /** WebGL 1 or 2, its largest texture, and whether the GPU's time can be measured. */
+  gl: number; tex: number; timer: boolean;
+  cores?: number; memory?: number; charging?: boolean;
+  /** Drawing buffer, CSS screen size, and an estimate of the refresh rate from the fastest frames seen: 0 if it can't be guessed. */
+  buffer: [number, number]; screen: [number, number]; hz: number;
+  /** The lighting they chose. */
+  lighting: string;
+};
+/** The screen a player plays on, so their FPS can be told apart from someone else's. `gpu` is what WebGL calls the graphics card. Fingerprint-ish, so never in the server's log. */
+export type Device = { w: number; h: number; dpr: number; saver: boolean; cap?: number; gpu?: string } & Partial<Canvas>;
 
 export type ClientMsg =
-  | ({ t: 'fps'; match: number } & FrameRates & Drawing)
-  | ({ t: 'device'; match: number } & Device) // once a match, as their FPS start to be counted
+  | ({ t: 'fps'; match: number } & FrameRates & Drawing & FrameDetail)
+  | ({ t: 'device'; match: number } & Device) // as their FPS start to be counted, and again with what a 3D game draws on
+  | { t: 'tune'; id: number; o: Tune } // admin: render switches for someone in the match, replacing any set before
+  | { t: 'bench'; match: number; map: string; parts: Bench[] } // a benchmark flythrough's results, for the match's journal
   | { t: 'flag'; match: number; id: number; reason: 'cheating' | 'disruption' }
   | { t: 'quick'; protocol?: number; token: string }
   | { t: 'join'; protocol?: number; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call

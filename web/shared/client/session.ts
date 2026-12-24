@@ -1,5 +1,5 @@
 // This page's place in a room: getting in, staying connected, and what it has been told.
-import { PROTOCOL, compatible, QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView } from '../protocol.ts';
+import { PROTOCOL, compatible, QUICK, SPECTATOR, type ClientMsg, type Relay, type RoomView, type Tune } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
@@ -32,6 +32,8 @@ export type Hooks = {
   /** It didn't: see ServerMsg. */
   nocall: (refused: boolean, wait: number) => void;
   signal: (from: number, call: number, data: string) => void;
+  /** An admin set render switches for this player, for match `match` of this room. */
+  tune: (match: number, o: Tune) => void;
   /** The connection went, and is about to be tried again. */
   adrift: () => void;
   left: () => void;
@@ -107,6 +109,7 @@ export class Session {
         call: m => hooks.call(m.call, m.relay),
         nocall: m => hooks.nocall(m.refused, m.wait),
         signal: m => hooks.signal(m.from, m.call, m.data),
+        tune: m => hooks.tune(m.match, m.o),
         sync: m => {
           ports.clock.sample(m.at, m.clock);
           const took = ports.now() - m.at, shown = (s: Session) => s.sluggish ? Math.round(s.ping * 20) : 0, was = shown(this);

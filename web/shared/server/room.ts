@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Device, type Drawing, type FrameRates, type Person, type Phase, type Relay, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Bench, type Device, type Drawing, type FrameDetail, type FrameRates, type Person, type Phase, type Relay, type ServerMsg, type Settings, type Tune, type Wire } from '../protocol.ts';
 import type { FrameSample, Screen } from '../monitor.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
@@ -59,6 +59,23 @@ class Sent {
     return r.at !== this.count - 1;
   }
 }
+
+// How to read what the room adds to a journal's header.
+const FPS_LEGEND = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. '
+  + 'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up. '
+  + 'p: [p50, p95, p99] ms between frames. slow: frames over 50 ms. cpu: main-thread ms per frame [simulation and updates, render submission]; their sum against 1000/avg says how much of each frame the CPU is busy. '
+  + 'gpu: GPU ms per frame from EXT_disjoint_timer_query, left out when the browser cannot time it (see devices.timer), every reading was disjoint, or Ultra drew with WebGPU. '
+  + 'lt: long tasks (50 ms or more of main-thread work) since the last sample [count, total ms]. r: renderer on the last frame [draw calls, triangles, shader programs, geometries, textures]. '
+  + 'at: [x, y, z, yaw, pitch] of the player, or of the camera while out, in metres and radians. '
+  + 'o: render switches an admin had set for them: noShadows, ratio (most pixels drawn per CSS pixel), noWater, far (draw distance cap in metres), noRobots.';
+const DEVICES_LEGEND = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
+  + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, '
+  + 'and gpu the graphics card WebGL names. '
+  + 'Once a 3D game had drawn for a while: gl is the WebGL version, tex its largest texture, timer whether GPU time can be measured, cores navigator.hardwareConcurrency, '
+  + 'memory navigator.deviceMemory in GB (rounded down by the browser), charging whether it is plugged in, buffer the drawing buffer in pixels, screen in CSS pixels, '
+  + 'hz the refresh rate guessed from the fastest frames seen, low if every frame is slow and 0 if unknown, and lighting the lighting chosen in settings.';
+const BENCH_LEGEND = 'Benchmark flythroughs a player ran: the camera flies a fixed path over the map, in equal stretches of time. Each part: fps, p95 frame ms, slow frames over 50 ms, '
+  + 'sim and render CPU ms per frame, gpu ms per frame (left out when it cannot be timed), calls and triangles at most, and x, z of the camera halfway through it.';
 
 /** What a room keeps through a restart of the server: who is in it, the host, and the game and settings chosen. Never a match. */
 export type SavedRoom = {
@@ -123,7 +140,13 @@ export class Room {
   private rates: FrameSample[] = [];
   /** What each player whose FPS were counted plays on: their browser, and their screen if it said. */
   private devices = new Map<number, Screen>();
+  /** The part of those that says what a 3D game draws on. */
+  private canvases = new Map<number, Partial<Device>>();
   private lastReport = new Map<number, FrameSample>();
+  /** Render switches an admin set for each player this match (see `tune`). */
+  private tunes = new Map<number, Tune>();
+  /** Benchmark flythroughs run this match. */
+  private benches: { t: number; id: number; map: string; parts: Record<string, number>[] }[] = [];
   private finished = 0;
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
@@ -201,6 +224,9 @@ export class Room {
     if (this.playlist && !this.match) this.begin();
     else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
     else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    // Back on a new page, the switches an admin set for them still hold.
+    const o = this.phase === 'match' && this.tunes.get(p.id);
+    if (o) this.say(p, { t: 'tune', match: this.matches, o });
     this.onPresence?.(p, back ? 'return' : 'join');
     this.dirty = true;
     return p;
@@ -279,7 +305,7 @@ export class Room {
       ...(this.playlist && { capacity: this.playlist.capacity, active: (id: number) => this.activity.set(id, this.ticks) }),
       admin: id => !!this.players.find(q => q.id === id)?.admin });
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
-    this.rates = []; this.lastReport.clear(); this.devices.clear();
+    this.rates = []; this.lastReport.clear(); this.devices.clear(); this.canvases.clear(); this.tunes.clear(); this.benches = [];
     this.dirty = true;
     this.onMatchStart?.();
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
@@ -374,22 +400,46 @@ export class Room {
     if (q && q !== p && mine && p.voice === mine && call && q.voice === call) q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
-  fps(p: Player, match: number, { min, max, avg, level, ratio }: FrameRates & Drawing) {
+  fps(p: Player, match: number, { min, max, avg, level, ratio, p: spread, slow, cpu, gpu, lt, r, at, o }: FrameRates & Drawing & FrameDetail) {
     if (!this.counting(p, match) || min > avg || avg > max) return;
     // Allow for network jitter, but bound both the report rate and memory for long matches.
-    const t = Math.round((this.ticks - this.began) * TICK * 100) / 100;
+    const t = this.since;
     if (t - (this.lastReport.get(p.id)?.t ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
-    const sample = { t, id: p.id, min, max, avg, ...(level && { level }), ...(ratio && { ratio: Math.round(ratio * 100) / 100 }) };
+    const sample = { t, id: p.id, min, max, avg, ...(level && { level }), ...(ratio && { ratio: Math.round(ratio * 100) / 100 }),
+      ...(spread && { p: spread }), ...(slow !== undefined && { slow }), ...(cpu && { cpu }), ...(gpu !== undefined && { gpu }),
+      ...(lt && { lt }), ...(r && { r }), ...(at && { at }), ...(o && Object.keys(o).length && { o }) };
     this.lastReport.set(p.id, sample);
     this.rates.push(sample);
     if (!this.devices.has(p.id)) this.devices.set(p.id, { ...(p.ua && { ua: p.ua }) });
   }
 
-  /** Said again as their FPS start to be counted afresh, so the last is kept. */
-  device(p: Player, match: number, { w, h, dpr, saver, cap, gpu }: Device) {
+  /** Said again as their FPS start to be counted afresh, so the last is kept. What the game draws on comes later, and holds until it is said again. */
+  device(p: Player, match: number, { w, h, dpr, saver, cap, gpu, gl, tex, timer, cores, memory, charging, buffer, screen, hz, lighting }: Device) {
     if (!this.counting(p, match)) return;
-    this.devices.set(p.id, { ...(p.ua && { ua: p.ua }), w, h, dpr: Math.round(dpr * 100) / 100, saver, ...(cap && { cap }), ...(gpu && { gpu }) });
+    const canvas = Object.entries({ gl, tex, timer, cores, memory, charging, buffer, screen, hz, lighting }).filter(([, v]) => v !== undefined);
+    const last = this.canvases.get(p.id), drawn = canvas.length ? Object.fromEntries(canvas) as Partial<Device> : last;
+    if (drawn) this.canvases.set(p.id, drawn);
+    this.devices.set(p.id, { ...(p.ua && { ua: p.ua }), w, h, dpr: Math.round(dpr * 100) / 100, saver, ...(cap && { cap }), ...(gpu && { gpu }), ...drawn });
   }
+
+  /** An admin sets render switches for someone in the match, as {} to clear them. They hold until the match ends. */
+  tune(p: Player, id: number, o: Tune) {
+    const q = this.players.find(q => q.id === id);
+    if (!p.admin || this.playlist || this.phase !== 'match' || !q || !this.seated.has(id)) return;
+    if (Object.keys(o).length) this.tunes.set(id, o); else this.tunes.delete(id);
+    this.say(q, { t: 'tune', match: this.matches, o });
+    this.log('info', 'match.tune', { ...this.facts(), id, o });
+  }
+
+  /** A benchmark flythrough's results. A few a match at most. */
+  bench(p: Player, match: number, map: string, parts: Bench[]) {
+    if (!this.counting(p, match) || this.benches.filter(b => b.id === p.id).length >= 5 || this.benches.length >= 50) return;
+    this.benches.push({ t: this.since, id: p.id, map, parts: parts.map(([fps, p95, slow, sim, render, gpu, calls, triangles, x, z]) =>
+      ({ fps, p95, slow, sim, render, ...(gpu >= 0 && { gpu }), calls, triangles, x, z })) });
+  }
+
+  /** Seconds since the match began, to the hundredth. */
+  private get since() { return Math.round((this.ticks - this.began) * TICK * 100) / 100; }
 
   private counting(p: Player, match: number) { return this.phase === 'match' && match === this.matches && this.seated.has(p.id); }
 
@@ -440,20 +490,15 @@ export class Room {
     if (++this.ticks % 2 === 0) this.broadcast();
   }
 
+  private get reported() { return !!(this.rates.length || this.devices.size || this.benches.length); }
   /** Saved files and on-demand snapshots carry exactly the same browser reports. */
   private withReports(line: string) {
-    if (!this.rates.length && !this.devices.size) return line;
+    if (!this.reported) return line;
     const header = JSON.parse(line);
     header.legend ??= {};
-    if (this.rates.length) {
-      header.fps = this.rates;
-      header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. '
-        + 'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up.';
-    }
-    header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
-    header.legend.devices = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
-      + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, '
-      + 'and gpu the graphics card WebGL names.';
+    if (this.rates.length) { header.fps = this.rates; header.legend.fps = FPS_LEGEND; }
+    if (this.devices.size) { header.devices = [...this.devices].map(([id, d]) => ({ id, ...d })); header.legend.devices = DEVICES_LEGEND; }
+    if (this.benches.length) { header.bench = this.benches; header.legend.bench = BENCH_LEGEND; }
     return JSON.stringify(header);
   }
 
@@ -483,7 +528,7 @@ export class Room {
     try {
       let text = this.match?.journal?.();
       if (!text) return;
-      if (this.rates.length || this.devices.size) {
+      if (this.reported) {
         const end = text.indexOf('\n');
         text = this.withReports(text.slice(0, end)) + text.slice(end);
       }

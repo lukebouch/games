@@ -45,7 +45,8 @@ import { defenseAt } from './maps/defense.ts';
 import { aheadOf, circleOf, fieldFor, isClosing } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, inZone, liftAt, murky, sees, type Box, type World } from './world.ts';
-import { TICK } from '../../shared/protocol.ts';
+import { BENCH_PARTS, TICK, type Bench, type Tune } from '../../shared/protocol.ts';
+import * as probe from '../../shared/client/probe.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
 import { Outdated } from '../../shared/client/load.ts';
@@ -178,6 +179,8 @@ const CHEST = 1.25;
 const SOUND: Partial<Record<G.Gun, S.Sound>> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle, [G.RPG]: S.launch };
 /** What they have learned by playing, so that it is never asked again. */
 const learned = preference<Lesson[]>('paintball:learned', [], lessonsIn);
+/** Seconds a benchmark settles for before it measures, and that each of its stretches takes. */
+const BENCH_SETTLE = 1, BENCH_PART = 4;
 /** How far off the binoculars feel someone's warmth just out of view. */
 const HEAT_FAR = 90;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */
@@ -282,6 +285,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     ...(drops || extra ? { drop: zone('drop', extra ? 'Take' : 'Drop your gun', extra ? 'Take' : 'Drop') } : {}),
     ...(extra ? { gadget: zone('gadget', 'Use', 'Use') } : {}),
   };
+  // For the match's journal: what this browser draws on and how it copes, where.
+  signal.addEventListener('abort', probe.attach({
+    gl: field.context, webgl: () => field.webgl, lighting: () => field.lighting,
+    stats: out => { const s = field.stats(); out[0] = s.calls; out[1] = s.triangles; out[2] = s.programs; out[3] = s.geometries; out[4] = s.textures; },
+    at: () => { const p = !spectating && !dead && ahead.me ? me : cam; return [p.x, p.y, p.z, cam.yaw, cam.pitch]; },
+  }));
   const box = el('div', 'pb-box', canvas);
   ctx.stage.append(box);
   let boxW = 0, boxH = 0;
@@ -307,9 +316,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
     ...(extra ? { name: extra.name } : {}), quick: ctx.quick,
     night, exploring, drops, play, ease: () => ease(), keep: () => keepLighting(), choose: g => choose(g), options: () => ctx.openOptions(),
-    rank: (id, n) => ctx.send({ a: 'rank', id, n }),
+    rank: (id, n) => ctx.send({ a: 'rank', id, n }), tune: (id, o) => { tunes.set(id, o); ctx.tune?.(id, o); cover(); },
   }), { cls: 'pb-menu' });
   menu.root.hidden = true;
+  /** The render switches this admin has set for each player this match. */
+  const tunes = new Map<number, Tune>();
   // ---- a lighting that is too much for their device ----
   // Watching, there may be nobody to ask, as on a TV, so there the picture blurs to keep up.
   field.asks = !spectating;
@@ -335,7 +346,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     });
     cover();
   }
-  const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world;
+  const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world && !flight;
   const input = new Input(canvas, zones, playing, () => cover(), signal);
   // There it hides what they play with, so it is never up before they ask for it.
   if (device() === 'touch') input.prefs.map = false;
@@ -386,6 +397,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight'
       + (extra ? ' and reflections. Ultra adds volumetric clouds, rolling mist and windblown grass.' : ', reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.'), locked: () => saving() && 'Battery saver uses low lighting',
       get: () => (saving() ? 'Low' : field.lighting), set: l => light(l as Lighting) },
+    { kind: 'action', label: 'Benchmark', does: 'Run', title: 'Flies the camera over this map for 40 seconds and sends how smoothly each part drew. Your player stands still meanwhile', hidden: () => !!extra || spectating, act: () => startBench() },
   ]);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
@@ -415,7 +427,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     menu.show(on ? { slow: offered && !begun && !visit ? { now: field.lighting, to: offered } : null, fresh: stage === 'new', status: matchStatus(snap, own), watching: !!own.out,
       arrival: visit ? { name: world!.name, mode: G.MODE_NAMES[settings.mode], light: visit.light } : null,
       device: device(), waiting: input.waiting, people: all.length - robots, robots, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
-      ranks: ctx.admin && !extra ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null } : null);
+      ranks: ctx.admin && !extra ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null,
+      tunes: ctx.tune && !extra ? all.filter(p => !isRobot(p.id)).map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), o: tunes.get(p.id) ?? {} })) : null } : null);
     if (opened) input.stand();
     if ((opened || refocus) && device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true });
     show(gear, !on && playing()); show(viewer, !on && playing());
@@ -958,6 +971,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     move(now, dt);
     discover();
     camera(now, dt);
+    if (flight) flyBench();
     audio.follow();
     // Battery saver spares these, as it spares every other sound: it saves on drawing.
     ambience?.tick(dt, cam, night, field.clock, voice);
@@ -974,7 +988,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       field.updateFrustum(w, h);
       field.things.begin(); field.streaks.begin(); field.shades.begin(); field.ghosts.begin();
       field.ring(null);
+      probe.beginRender();
       field.render(settling ? 0 : dt, false, w, h, coasterTime, false, shot.focus);
+      probe.endRender();
     } else {
       field.updateFrustum(w, h);
       if (night) darkness();
@@ -984,13 +1000,82 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       paintThings(now, dt, blur);
       const ring = snap.ring;
       field.ring(ring && snap.phase !== 'over' ? { ...circleOf(ring, ringLeft()), closing: isClosing(ring, ringLeft()) } : null);
-      field.render(settling ? 0 : dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime, scoped() || peers());
-      overlay(now, w, h);
+      probe.beginRender();
+      field.render(settling ? 0 : dt, !spectating && !!ahead.me && !outside() && !flight, w, h, coasterTime, scoped() || peers());
+      probe.endRender();
+      if (!flight) overlay(now, w, h);
     }
     if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (settling) settle(now, dt); else if (lostShown) say(null);
     lostShown = field.lost;
   }
   let lostShown = false;
+
+  // ---- benchmark ----
+  /**
+   * A fixed flight over the map, the same for everyone, for comparing what it costs where: a second to settle, then BENCH_PARTS
+   * stretches of BENCH_PART seconds, the first 6 circling the map high up looking in at its middle, the rest a low pass across it,
+   * 6 m over whatever is below. Each stretch's frame times go to the match's journal.
+   */
+  let flight: { start: number; part: number; parts: Bench[]; r: number; ground: Float32Array } | null = null;
+  const flightSays = el('span', ''), flightBar = el('i', ''), flightStop = button('', () => endBench('Benchmark stopped'), 'Stop');
+  const flightCard = el('div', 'pb-flight', flightSays, flightStop, flightBar);
+  flightCard.setAttribute('role', 'status');
+  flightCard.hidden = true;
+  ctx.stage.append(flightCard);
+  addEventListener('keydown', e => { if (flight && e.code === 'Escape') endBench('Benchmark stopped'); }, { signal });
+  function startBench() {
+    const w = world;
+    if (!w || spectating || flight || snap?.phase === 'over') return;
+    const r = Math.max(w.w, w.d) * 0.4, ground = new Float32Array(65), top = w.ceiling + 5;
+    for (let i = 0; i < ground.length; i++) { const hit = cast(w, -r + 2 * r * i / 64, top, 0, 0, -1, 0, top + 40); ground[i] = hit ? top - hit.dist : 0; }
+    input.openMenu(); input.stand();
+    flight = { start: performance.now() / 1000, part: -1, parts: [], r, ground };
+    cover();
+    hud.root.hidden = true; show(flightCard, true); show(flightStop, true); show(flightBar, true);
+  }
+  /** Back to the menu, saying how it went. */
+  function endBench(words: string) {
+    if (!flight) return;
+    probe.benchEnd(); flight = null;
+    hud.root.hidden = false;
+    cover();
+    flightSays.textContent = words; show(flightStop, false); show(flightBar, false);
+    setTimeout(() => { if (!flight) show(flightCard, false); }, 4000);
+  }
+  /** Where the flight is at `u`, 0 to 1 of the way. */
+  const flightSpot = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  function flightAt(u: number) {
+    const f = flight!, at = flightSpot;
+    if (u < 0.6) {
+      const a = u / 0.6 * Math.PI * 2;
+      at.x = Math.sin(a) * f.r; at.z = Math.cos(a) * f.r; at.y = 30;
+      at.yaw = Math.atan2(at.x, at.z); at.pitch = -Math.atan2(at.y - 2, f.r);
+    } else {
+      const v = (u - 0.6) / 0.4, g = v * 64, i = Math.min(63, Math.floor(g));
+      at.x = -f.r + 2 * f.r * v; at.z = 0; at.y = mix(f.ground[i], f.ground[i + 1], g - i) + 6;
+      at.yaw = -Math.PI / 2; at.pitch = -0.1;
+    }
+    return at;
+  }
+  function flyBench() {
+    const f = flight!, all = BENCH_PARTS * BENCH_PART, t = performance.now() / 1000 - f.start - BENCH_SETTLE, u = Math.max(0, t) / all, part = t < 0 ? -1 : Math.floor(u * BENCH_PARTS);
+    if (snap!.phase === 'over') return endBench('The match ended before the benchmark did');
+    if (part !== f.part) {
+      if (f.part >= 0) { const mid = flightAt((f.part + 0.5) / BENCH_PARTS), b = probe.benchTake(mid.x, mid.z); if (b) f.parts.push(b); }
+      f.part = part;
+      if (part >= BENCH_PARTS) {
+        if (f.parts.length) ctx.bench(world!.name.slice(0, 40), f.parts);
+        return endBench(f.parts.length ? 'Benchmark sent. Thanks!' : 'The benchmark drew nothing to send');
+      }
+      if (part >= 0) probe.benchPart();
+    }
+    const says = `Benchmark · ${Math.ceil(all - Math.max(0, t))} s left`;
+    if (flightSays.textContent !== says) { flightSays.textContent = says; flightBar.style.setProperty('--at', String(u)); }
+    const at = flightAt(Math.min(1, u));
+    cam.x = at.x; cam.y = at.y; cam.z = at.z; cam.yaw = at.yaw; cam.pitch = at.pitch;
+    field.cam.position.set(at.x, at.y, at.z); field.cam.rotation.set(at.pitch, at.yaw, 0); field.cam.fov = 74;
+  }
+  signal.addEventListener('abort', () => { if (flight) probe.benchEnd(); flight = null; });
   /** Whether the field is drawn behind the loading card still. Its first frames send all of it to the graphics card and make ready what this match adds, which would freeze the game just as it appears. */
   let settling = false;
   /** When the card goes even if frames are still slow, as they always are on some devices. 0 until one has been drawn, and never until all that is new in the field is ready. */
@@ -1300,10 +1385,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const warm = night && peers();
     t.begin(); field.streaks.begin(); field.shades.begin(); field.ghosts.begin();
     let turnLight = 0;
+    const hideRobots = !!probe.tuning.now.noRobots;
     for (const p of snap!.players) {
       const d = body(p.id);
       if (!d.shown && d.out < 0 || fallen && p.id === chased && d.out >= 0) continue;
-      if (!field.inView(d.x, d.y + 1, d.z, 2.2) || d.out < 0 && more?.hides(p.id)) continue;
+      if (hideRobots && isRobot(p.id) || !field.inView(d.x, d.y + 1, d.z, 2.2) || d.out < 0 && more?.hides(p.id)) continue;
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;
       const f = d.out >= 0 ? 0 : d.f;

@@ -1,4 +1,4 @@
-import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
+import type { Bench, GameInfo, Person, Settings, Tune, Wire } from '../protocol.ts';
 import type { Tutorial } from './tutorial.ts';
 
 /**
@@ -26,6 +26,8 @@ export type Option = {
   | { kind: 'range'; min: number; max: number; step: number; get(): number; set(n: number): void; /** What it shows beside the slider. */ shown?(n: number): string }
   | { kind: 'switch'; get(): boolean; set(on: boolean): void }
   | { kind: 'choice'; choices: readonly string[]; get(): string; set(choice: string): void }
+  /** Something to do, not to keep: a button saying `does`, which closes the dialog first. */
+  | { kind: 'action'; does: string; act(): void }
 );
 
 /** What the platform gives a game while it is on screen. */
@@ -59,6 +61,10 @@ export type GameContext = {
    * call several times a second, so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
    */
   hearing: (of: ((id: number) => Hearing) | null) => void;
+  /** For an admin only: sets render switches for someone in the match, or {} to clear them (see shared/client/probe.ts). */
+  tune?: (id: number, o: Tune) => void;
+  /** Sends a benchmark flythrough's results, for the match's journal. Only from someone playing. */
+  bench: (map: string, parts: Bench[]) => void;
   /** Puts the game's own settings in the settings dialog, in place of any it gave before, until it leaves the screen. */
   options: (list: readonly Option[]) => void;
   /** Opens the settings dialog, as for a Settings button in the game's own menu. */

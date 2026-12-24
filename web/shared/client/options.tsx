@@ -87,6 +87,8 @@ function Row({ o }: { o: Option }) {
         <select value={o.get()} disabled={disabled} onChange={e => set(e.currentTarget.value)}>{o.choices.map(c => <option key={c} value={c}>{c}</option>)}</select>
       </label>;
     }
+    case 'action':
+      return <div class="action" title={title}>{name}<button type="button" disabled={disabled} aria-label={`${o.does} ${o.label.toLowerCase()}`} onClick={() => { closeOptions(); o.act(); }}>{o.does}</button></div>;
   }
 }
 /** Shown for every game: battery saver, the FPS cap and the FPS counter hold on this device wherever it goes. */

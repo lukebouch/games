@@ -19,6 +19,7 @@ import { lighting } from './lighting.ts';
 import { Quality, type Level } from '../../kit/three/quality.ts';
 import { Ripples, waterPatches } from './water.ts';
 import { saving } from '../../kit/canvas/battery.ts';
+import { tuning } from '../../shared/client/probe.ts';
 import { patches, shape, type DayBake } from './patches.ts';
 import { contact, dayLowMat, dayStaticMat, EYES, type GroundUniforms, halos, lit, nightLowMat, nightStaticMat, SCOPE, seen, skyDome, sunk, THERMAL, type Vision, water } from './shading.ts';
 import { type Beam, Beams } from './beams.ts';
@@ -299,7 +300,7 @@ export class Field {
     const far = w.backdrop.land?.far;
     if (far) { this.dayFogNear = far.clear * 0.06; this.dayFogFar = seen.clear.value = far.clear; }
     seen.moon.value = night || !!w.heavens?.moon;
-    this.cam.far = far ? FAR_EYE : 1600; this.lastFov = 0;
+    this.sight = far ? FAR_EYE : 1600; this.reach();
     this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : new Fog(p.fog, this.dayFogNear, this.dayFogFar);
     seen.air.value = this.scene.fog.color;
     this.sun.color.set(p.sun); this.sky.color.set(p.hemiSky); this.sky.groundColor.set(p.hemiGround);
@@ -983,7 +984,7 @@ void main() {
     this.appliedLevel = level;
     const skyNoise = this.polar || !this.night && !low;
     seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
-    seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : 2;
+    this.shade();
     seen.breeze.value = low ? 0 : seen.weather.value.w ** 0.65;
     if (!low) this.fitShadowMap(level);
     this.clothe(low, traced);
@@ -1005,7 +1006,8 @@ void main() {
     if (this.lost || !this.world || !width || !height) return;
     const q = this.quality, saver = saving();
     q.above = this.lighting === 'Ultra' ? 'Ultra' : undefined;
-    q.frame(dt, this.lighting === 'Ultra' ? 'High' : this.lighting, saver, devicePixelRatio || 1);
+    this.tune();
+    q.frame(dt, this.lighting === 'Ultra' ? 'High' : this.lighting, saver, Math.min(devicePixelRatio || 1, tuning.now.ratio ?? Infinity));
     if (this.ratio !== q.ratio) { this.ratio = q.ratio; this.w = 0; }
     // Auto turns to Low once that can be drawn at once.
     const wait = q.level === 'Low' && !saver && !!this.appliedLevel && this.appliedLevel !== 'Low' && !(this.low?.w === this.world && this.low.ready);
@@ -1087,6 +1089,7 @@ void main() {
         for (const m of this.waterMeshes) m.visible = m.geometry.boundingBox!.distanceToPoint(pos) <= fogFar;
       }
     }
+    if (tuning.now.noWater) this.drain(true);
     // Detail meshes never cast shadows, so cull them even on the initial shadow-bake frame.
     const nearMax = Math.min(fogFar, low ? 0 : level === 'Medium' ? 35 : 55);
     for (const m of this.detailNear) {
@@ -1138,7 +1141,7 @@ void main() {
       try {
         let reflected = 0;
         for (const plane of this.waterPlanes) {
-          if (reflected >= 2) { plane.reflection.enabled.value = false; continue; }
+          if (reflected >= 2 || tuning.now.noWater) { plane.reflection.enabled.value = false; continue; }
           plane.reflection.draw(this.gl, this.scene, this.cam, this.frustum, this.world, plane, this.waterMeshes, this.reflectionSkip);
           if (plane.reflection.enabled.value) reflected++;
         }
@@ -1161,6 +1164,25 @@ void main() {
     ctx.depthRange(0.0, 0.05);
     this.gl.render(this.near, this.nearCam);
     ctx.depthRange(0.0, 1.0);
+  }
+  /** How far the camera sees on this map, in metres, unless an admin caps it. */
+  private sight = 1600;
+  private reach() { this.cam.far = Math.min(this.sight, tuning.now.far ?? Infinity); this.lastFov = 0; }
+  /** How the sun's and lamps' shadows are sampled: not at all on Low, or where an admin turned them off. Ultra keeps its own. */
+  private shade() {
+    const level = this.appliedLevel;
+    seen.shadowMode.value = tuning.now.noShadows || !level || level === 'Low' || saving() ? 0 : level === 'Medium' ? 1 : 2;
+  }
+  private drain(dry: boolean) {
+    for (const m of this.waterMeshes) m.visible = !dry;
+    if (this.farSea) this.farSea.mesh.visible = !dry;
+  }
+  /** Takes up the render switches an admin set for this player, when they change: see shared/client/probe.ts. */
+  private tuned = 0;
+  private tune() {
+    if (this.tuned === tuning.version) return;
+    this.tuned = tuning.version;
+    this.reach(); this.shade(); this.drain(!!tuning.now.noWater);
   }
   /** A material for dry land, whose twin knows of the sea if there is one. */
   private twofold<T extends Material>(make: (sea: boolean) => T): T {
@@ -1254,9 +1276,12 @@ void main() {
   get clock() { return seen.drift.value; }
   /** The map pictures push the fog back to see the whole field. */
   get stage() { return this.scene; }
+  /** For shared/client/probe.ts: its context, and whether that is what draws now, and not Ultra's. */
+  get context() { return this.gl.getContext(); }
+  get webgl() { return !this.canvasUltra(); }
   stats() {
-    if (this.ultra?.ready && this.canvasUltra()) return { ...this.ultra.stats(), ratio: this.ratio, lighting: `Ultra (${this.ultra.backend})` };
-    return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.quality.level };
+    if (this.ultra?.ready && this.canvasUltra()) return { programs: 0, ...this.ultra.stats(), ratio: this.ratio, lighting: `Ultra (${this.ultra.backend})` };
+    return { programs: this.gl.info.programs?.length ?? 0, calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.quality.level };
   }
   private canvasUltra() { return this.ultra?.canvas.style.display === 'block'; }
   dispose() {

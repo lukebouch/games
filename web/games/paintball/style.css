@@ -158,7 +158,39 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 .pb-map{inset:0;background:#161c29d9;padding:clamp(3.5rem,13cqh,7rem) 4% 4%;z-index:1}.pb-map canvas{display:block;width:100%;height:100%}
 /* No keys to turn it off or change it with, and no room beside the thumbs yet. Splashdown has a button for it, and makes room (../splashdown/style.css). */
 [data-game=paintball].touch:not(.pad) .pb-map:not(.aiming){display:none}
-.pb-cols section.pb-admin{gap:.45rem;flex-grow:1}.pb-rank{display:flex;align-items:center;gap:.3rem}.pb-rank span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;border-left:.5rem solid var(--c);padding-left:.4rem}.pb-rank button{width:2.1rem;height:2.1rem;padding:0;border:3px solid #20283a;border-radius:0;background:#e3d8bb;color:#20283a;font:800 1rem var(--body);cursor:pointer}.pb-rank button.on{background:#ffcf3f}
+/* An admin's pages of the menu. They have the whole width, and scroll without the tabs. */
+.pb-paged{--ink:#20283a;--paper:#f4ecd6;--sun:#ffcf3f;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.pb-paged .pb-index{gap:.3rem;padding:.6rem 1.8rem 0}.pb-paged .pb-index button{flex:none;border-radius:0;padding:.55em 1.3em;font-size:1rem;cursor:pointer}
+.pb-paged .pb-page{padding:1.2rem 1.8rem}.pb-paged .pb-page:has(>.pb-cols){display:grid;padding:0}
+.pb-admin{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));align-content:start}.pb-paged .pb-page .pb-admin{gap:.6rem 2.5rem}
+/* One height for every page, so the tabs stay where they are. */
+.pb-menu:has(>.pb-paged){height:min(42rem,92%)}
+.pb-rank{display:flex;align-items:center;gap:.3rem}.pb-rank span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;border-left:.5rem solid var(--c);padding-left:.5rem}.pb-rank button{width:2.1rem;height:2.1rem;padding:0;border:3px solid #20283a;border-radius:0;background:#e3d8bb;color:#20283a;font:800 1rem var(--body);cursor:pointer}.pb-rank button.on{background:#ffcf3f}
+.pb-tunes{container-type:inline-size;font:600 1rem/1.35 var(--body)}
+.pb-tunes p{margin:0 0 1rem;max-width:60ch;text-wrap:pretty}
+.pb-tunes table{width:100%;border-collapse:collapse}
+.pb-tunes thead th{padding:0 .4rem .5rem;font:700 .85rem var(--body);text-align:left;white-space:nowrap}.pb-tunes thead th:first-child{padding-left:0}
+.pb-tunes tbody tr{border-top:2px solid #20283a2e}.pb-tunes tbody th{width:99%;max-width:0;padding:.5rem .8rem .5rem 0;text-align:left}
+.pb-tunes tbody th span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:.5rem solid var(--c);padding-left:.5rem;font-weight:800}
+.pb-tunes tbody td{padding:.5rem .4rem}.pb-tunes tbody td:last-child{padding-right:0}
+.pb-tunes :is(button,select){box-sizing:border-box;width:100%;min-width:4.4rem;height:2.4rem;min-height:0;margin:0;padding:0 .6rem;border:3px solid #20283a;border-radius:0;background-color:#fff9eb;color:#20283a;font:700 .95rem var(--body);cursor:pointer}
+.pb-tunes select{min-width:6rem;padding-right:1.6rem}
+.pb-tunes :is(button,select).set{background-color:#ffcf3f}.pb-tunes :is(button,select):not(:disabled):hover{border-color:#2f7de0}
+.pb-tunes .pb-reset button{border-color:#0000;background:none;text-decoration:underline;text-underline-offset:.2em}.pb-tunes .pb-reset button:disabled{visibility:hidden}
+@container(max-width:44rem){
+  .pb-tunes thead{display:none}.pb-tunes :is(table,tbody){display:block}
+  .pb-tunes tbody tr{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5rem .4rem;padding:.8rem 0}
+  .pb-tunes tbody th{grid-column:1/-1;width:auto;max-width:none;padding:0 5rem 0 0}
+  .pb-tunes tbody td{grid-column:span 2;padding:0}.pb-tunes tbody td:has(select){grid-column:span 3}
+  .pb-tunes tbody td::before{content:attr(data-of);display:block;margin-bottom:.15rem;font-size:.8rem}
+  .pb-tunes :is(button,select){min-width:0}
+  .pb-tunes tbody .pb-reset{position:absolute;right:0;top:.45rem;width:4.4rem}.pb-tunes .pb-reset::before{content:none}.pb-tunes .pb-reset button{height:2rem;padding:0}
+}
+@media(max-width:760px){.pb-paged .pb-index{padding:.4rem .8rem 0}.pb-paged .pb-index button{flex:1;padding:.55em .3em}.pb-paged .pb-page{padding:.8rem 1.1rem}}
+/* While the camera flies the benchmark, and for a moment after. */
+.pb-flight{position:absolute;z-index:5;left:50%;top:1.2rem;translate:-50% 0;display:flex;align-items:center;gap:1rem;max-width:94%;box-sizing:border-box;padding:.6rem .7rem .6rem 1rem;background:#20283a;color:#f4ecd6;font:700 1.05rem/1.3 var(--body);font-variant-numeric:tabular-nums;overflow:hidden}.pb-flight[hidden],.pb-flight [hidden]{display:none}
+.pb-flight button{height:2.2rem;padding:0 1rem;border:0;border-radius:0;background:#ffcf3f;color:#20283a;font:800 1rem var(--body);cursor:pointer}
+.pb-flight i{position:absolute;inset:auto 0 0;height:4px;background:#ffcf3f;transform-origin:0 0;transform:scaleX(var(--at,0))}
 
 /* Says that their device can't keep up with the lighting they chose: in the first menu, and in a dialog of its own during play. */
 .pb-heavy{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;border-left:.5rem solid #ffcf3f;padding-left:.8rem}.pb-heavy p{flex:1 1 18rem;margin:0;font:600 1em/1.3 var(--body)}.pb-heavy b{font-weight:800}

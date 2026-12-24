@@ -2,7 +2,7 @@
 import { el, text } from '../../kit/ui/dom.ts';
 import { contain } from './contain.ts';
 import type { ClientGame, GameScreen, Manifest, Option } from './game.ts';
-import type { RoomView, Settings, Wire } from '../protocol.ts';
+import type { RoomView, Settings, Tune, Wire } from '../protocol.ts';
 import type { Hearing } from './game.ts';
 import { partOf } from './games.ts';
 import { showLoading, trouble } from './load.ts';
@@ -122,6 +122,8 @@ export class Play {
         banner: t => this.banner(t),
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },
+        ...(!spectating && s.admin && { tune: (id: number, o: Tune) => s.send({ t: 'tune', id, o }) }),
+        bench: (map, parts) => { if (!spectating && !signal.aborted) s.send({ t: 'bench', match: s.room!.matches, map, parts }); },
         hearing: of => { if (!signal.aborted) this.hear(of); },
         options: list => this.options.give(g.info.name, list, signal),
         openOptions: () => { if (!signal.aborted) this.options.open(); },

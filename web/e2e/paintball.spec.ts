@@ -281,3 +281,39 @@ test('paintball shows the basics for the device in use, and keeps the rest under
   await g.page.keyboard.press('Shift');
   await expect(keys).toContainText('Move the mouse');
 });
+
+test('an admin turns things off on one player’s screen from the menu, and a player runs a benchmark from the settings', async ({ visit }) => {
+  const admin = await visit('Admin'), g = await visit('Player'), sent: { t: string }[] = [], heard: { t: string; o?: unknown }[] = [];
+  g.page.on('websocket', ws => {
+    ws.on('framesent', f => sent.push(JSON.parse(String(f.payload))));
+    ws.on('framereceived', f => heard.push(JSON.parse(String(f.payload))));
+  });
+  const switches = () => heard.filter(m => m.t === 'tune').at(-1)?.o;
+  await admin.ctx.request.post('/admin/login', { form: { password: 'e2e' } });
+  await join(g, await create(admin));
+  await pick(admin, 'Paintball');
+  await start(admin, [admin, g]);
+  const menu = admin.page.locator('.pb-menu'), theirs = g.page.locator('.pb-menu');
+  await menu.getByRole('button', { name: 'Performance', exact: true }).click({ timeout: 30_000 });
+  const water = menu.getByRole('switch', { name: 'Water for Player' });
+  await expect(water).toBeChecked();
+  await water.click();
+  await expect(water).not.toBeChecked();
+  await menu.getByLabel('View distance for Player').selectOption('100');
+  await expect.poll(switches).toEqual({ noWater: true, far: 100 });
+  await menu.getByRole('button', { name: 'Reset Player' }).click();
+  await expect(water).toBeChecked();
+  await expect.poll(switches).toEqual({});
+
+  await expect(theirs.locator('.go')).toBeVisible({ timeout: 30_000 });
+  await expect(theirs.getByRole('button', { name: 'Performance', exact: true })).toHaveCount(0);
+  await theirs.getByRole('button', { name: 'Settings', exact: true }).click();
+  await g.page.getByRole('button', { name: 'Run benchmark' }).click();
+  const flight = g.page.locator('.pb-flight');
+  await expect(flight).toContainText('s left');
+  await expect(theirs).toBeHidden();
+  await flight.getByRole('button', { name: 'Stop' }).click();
+  await expect(flight).toContainText('Benchmark stopped');
+  await expect(theirs).toBeVisible();
+  expect(sent.some(m => m.t === 'bench')).toBe(false);
+});

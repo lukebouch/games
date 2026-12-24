@@ -77,7 +77,7 @@ export class Player {
       },
       room: (is, was) => { if (is.matches !== was?.matches || is.phase !== was.phase) this.fresh(); },
       view: (view, own) => this.look(view, own),
-      news: () => {}, call: () => {}, nocall: () => {}, signal: () => {},
+      news: () => {}, call: () => {}, nocall: () => {}, signal: () => {}, tune: () => {},
       adrift: () => { if (!this.dropped) { this.dropped = true; tally.error('Connection lost'); } this.fresh(); },
       left: () => this.fresh(),
     });

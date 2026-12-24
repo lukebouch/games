@@ -1,5 +1,5 @@
 // Only the signed-in admin panel gets these. Nothing here goes in a game view or a player's download.
-import type { Device, Drawing, FrameRates, Phase } from './protocol.ts';
+import type { Device, Drawing, FrameDetail, FrameRates, Phase } from './protocol.ts';
 import type { PlayerTraffic, RoomTraffic } from './server/traffic.ts';
 import type { MatchStats } from './server/match.ts';
 
@@ -17,7 +17,7 @@ export type Incident = {
 export type IncidentSummary = Omit<Incident, 'stack'> & { hasStack?: true };
 
 export type Mark = { instance: string; match: number; player?: number; line: number; seconds: number; note: string };
-export type FrameSample = FrameRates & Drawing & { t: number; id: number };
+export type FrameSample = FrameRates & Drawing & FrameDetail & { t: number; id: number };
 export type Screen = Partial<Device> & { ua?: string };
 /** Rates are per second. In and out are always from the server's point of view. */
 export type Rates = { incoming: number; outgoing: number };

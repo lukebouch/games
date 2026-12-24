@@ -35,6 +35,7 @@ import { catchAll, flush, reportTo } from './report.ts';
 import { capped, saving } from '../../kit/canvas/battery.ts';
 import { FrameCounter } from './frameRates.ts';
 import { device } from './device.ts';
+import * as probe from './probe.ts';
 import { drawing } from '../../kit/three/quality.ts';
 import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 
@@ -45,7 +46,7 @@ const s = new Session({
   open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
   now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
   clock: { reset: A.resetClock, sample: A.clockSample }, updating: swapping,
-}, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: (c, relay) => voice.joined(c, relay), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
+}, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: (c, relay) => voice.joined(c, relay), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), tune: (match, o) => probe.setTune(`${s.code}/${match}`, o), adrift: () => play.banner('Reconnecting…'), left });
 const play = new Play(s, roster, draw, of => voice.hearing(of), { give: gameOptions, open: openOptions });
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
@@ -79,6 +80,8 @@ function entered(back: boolean, restarted: boolean) {
 }
 function update(room: RoomView, was: RoomView | null) {
   if (room.phase !== 'match' && (!was || was.phase === 'match') && refresh(s, pendingBuild || s.build)) return;
+  // An admin's render switches hold for the match they were set in.
+  probe.inMatch(room.phase === 'match' ? `${s.code}/${room.matches}` : '');
   if (was && room.players.some(p => !was.players.some(q => q.id === p.id))) A.effect(A.joinSound, room.clock);
   // Before the music, which isn't fetched where it is turned off.
   // The game's levels while it is played; the lobby's from its result screen on.
@@ -195,7 +198,8 @@ if (onTv()) {
   joinScreen(s);
 }
 
-let counter: { code: string; match: number; frames?: FrameCounter } | undefined;
+/** `drawn` is whether what the game draws on was sent this match; `reports` how many FPS reports went before. */
+let counter: { code: string; match: number; frames?: FrameCounter; drawn?: boolean; reports: number } | undefined;
 document.addEventListener('visibilitychange', () => { counter = undefined; });
 function reportFrames(ms: number) {
   const room = s.room;
@@ -205,14 +209,18 @@ function reportFrames(ms: number) {
   }
   const match = room.matches;
   if (!counter || counter.code !== s.code || counter.match !== match) {
-    counter = { code: s.code, match };
+    counter = { code: s.code, match, reports: 0 };
     s.send({ t: 'device', match, ...device() });
   }
   // A loading card stutters, and nobody is playing yet.
   if (play.loading) { counter.frames = undefined; return; }
-  if (!counter.frames) { counter.frames = new FrameCounter(ms); return; }
+  if (!counter.frames) { counter.frames = new FrameCounter(ms); probe.restart(); return; }
   const rates = counter.frames.frame(ms);
-  if (rates) s.send({ t: 'fps', match, ...rates, ...drawing(ms) });
+  if (!rates) return;
+  s.send({ t: 'fps', match, ...rates, ...drawing(ms), ...probe.detail() });
+  // Said again with what the game draws on, once the refresh rate can be guessed, or after half a minute without.
+  const more = !counter.drawn && probe.canvas();
+  if (more && (more.hz || ++counter.reports >= 6)) { counter.drawn = true; s.send({ t: 'device', match, ...device(), ...more }); }
 }
 
 /** Every refresh of the screen is drawn, however fast it is, up to the player's FPS cap. The battery saver draws about 30 a second. */
@@ -231,7 +239,7 @@ function frame(ms: number) {
   if (saving() && ms - last < SAVING && ms >= last) return;
   const cap = capped();
   if (cap && !due(ms, cap)) return;
-  const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
+  const interval = Math.max(0, ms - last), dt = Math.min(0.1, interval / 1000), busy = performance.now();
   last = ms; owed += dt;
   countFrame(ms);
   reportFrames(ms);
@@ -240,6 +248,7 @@ function frame(ms: number) {
   // Also while it reconnects, so that you can still look around, and move for as long as that can be guessed at.
   for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.joined) play.tick();
   play.frame(now(), dt, owed / TICK);
+  probe.frame(interval, performance.now() - busy);
 }
 requestAnimationFrame(frame);
 setInterval(() => s.sync(), 2000);

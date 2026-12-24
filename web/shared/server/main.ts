@@ -1,11 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { QUICK, CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
+import { QUICK, CODE, MAX_SIGNAL, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
 import { games } from '../../games/server.ts';
 import { OFF } from '../../games/shelf.ts';
 import { clock } from './music.ts';
 import { Room, type Keep, type Player, type Spectator } from './room.ts';
+import { RoomManager } from './rooms.ts';
 import { fullest } from './quick.ts';
 import { LIMITS, Window, visitor } from './limits.ts';
 import { read } from './messages.ts';
@@ -24,26 +25,24 @@ import { Monitor } from './monitor.ts';
 for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
 
 const port = Number(process.env.PORT ?? 3000);
-const rooms = new Map<string, Room>();
 const traffic = process.env.ADMIN_PASSWORD ? new Traffic() : undefined;
 const build = buildOf();
-const monitor = traffic && new Monitor(rooms, traffic, build);
-if (monitor) setInterval(() => monitor.sample(), 1000);
-const log = logger({ dir: process.env.LOG_DIR || undefined, pretty: !!process.stdout.isTTY, notice: monitor?.notice });
+let monitor: Monitor | undefined;
+const log = logger({ dir: process.env.LOG_DIR || undefined, pretty: !!process.stdout.isTTY, notice: (...args) => monitor?.notice(...args) });
 /** Matches' journals go beside the logs, or with none only stay in memory for a while. */
 const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
 const keep: Keep = (game, text, room, reason) => journals.keep(game, text, monitor?.archive(room, reason));
 /** Where the rooms open when the server stops are kept for the next one, which opens them again. */
 const kept = process.env.LOG_DIR ? join(process.env.LOG_DIR, 'rooms.json') : undefined;
 const playable = () => games.filter(g => !OFF.includes(g.info.id));
-function register(room: Room) {
-  rooms.set(room.code, room);
-  monitor?.follow(room);
-}
-if (kept) for (const saved of takeRooms(kept)) {
-  try { register(Room.restore(saved, playable(), undefined, log, keep)); }
-  catch (e) { log('error', 'room.restore.failed', { room: saved.code, ...errorOf(e) }); }
-}
+const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
+const rooms = new RoomManager({
+  playable, log, keep, draining: () => deploys.draining,
+  monitoring: traffic && { follow: room => monitor?.follow(room), close: room => traffic.close(room) },
+});
+monitor = traffic && new Monitor(rooms, traffic, build);
+if (monitor) setInterval(() => monitor.sample(), 1000);
+if (kept) rooms.restore(takeRooms(kept));
 // Without a key, voice calls only work between browsers that can reach each other.
 const { TURN_KEY_ID, TURN_KEY_API_TOKEN } = process.env;
 if (TURN_KEY_ID && TURN_KEY_API_TOKEN) {
@@ -54,8 +53,6 @@ if (TURN_KEY_ID && TURN_KEY_API_TOKEN) {
   Room.relay = () => relays.current;
   void relays.renew();
 }
-const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
-const paused = 'New rooms are paused for an update. Join an existing room or try again shortly.';
 const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId, draining: deploys.draining || undefined }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
   // The admin page is there only with a password to sign in with.
   monitor && process.env.ADMIN_PASSWORD ? {
@@ -69,43 +66,28 @@ const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.s
       return done;
     },
   } : undefined, (req, res) => deploys.listen(req, res),
-  () => [...rooms.values()].reduce((n, r) => n + (r.playlist ? r.population : 0), 0),
+  () => rooms.quickPlayers,
   (id, cancel) => deploys.drain(id, cancel));
 
-const creator = new Map<Room, string>();
 const online = new Map<string, number>();
 const connects = new Window(LIMITS.connectsPerMin, 60_000);
-const creates = new Window(LIMITS.createsPer10Min, 600_000);
 const badCodes = new Window(LIMITS.badCodesPerMin, 60_000);
-setInterval(() => { connects.sweep(); creates.sweep(); badCodes.sweep(); }, 60_000);
+setInterval(() => { connects.sweep(); rooms.sweep(); badCodes.sweep(); }, 60_000);
 const sockets = new Map<Player, WebSocket>();
 const transfers = new WeakMap<Player, (target: Room) => void>();
-/** Would-be spectators of rooms nobody has created yet, by code. Each is called once its room is. */
-const waiting = new Map<string, Set<(r: Room) => void>>();
-const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
-function newCode(): string {
-  for (;;) {
-    const c = Array.from({ length: 3 }, () => letters[randomInt(letters.length)]).join('');
-    if (!rooms.has(c)) return c;
-  }
-}
 /** TVs that are connected, by their code. Whoever has the `key` a code was given with can have it back. `show` puts a room on it. */
 const screens = new Map<string, { key: string; ws: WebSocket; show: (r: Room) => string | null }>();
 function newTv(): string {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   for (;;) {
-    const c = Array.from({ length: 4 }, () => letters[randomInt(24)]).join(''); // letters only
+    const c = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join(''); // letters only
     if (!screens.has(c)) return c;
   }
 }
 
 /** Closes a room whose game broke, so the others carry on. */
 function shut(r: Room, why: unknown) {
-  log('error', 'room.crash', { ...r.facts(), ...errorOf(why) });
-  if (monitor) r.abandoned('Room crashed');
-  if (rooms.get(r.code) === r) rooms.delete(r.code);
-  creator.delete(r);
-  traffic?.close(r);
-  for (const s of r.spectators) s.close();
+  rooms.crash(r, why);
   for (const p of r.players) {
     const ws = sockets.get(p);
     sockets.delete(p); // first, so closing doesn't call back into the broken room
@@ -188,11 +170,9 @@ wss.on('connection', (ws, req) => {
     send(s, queued);
   };
   const wait = (code: string) => {
-    const queue = waiting.get(code) ?? new Set();
-    if (queue.size >= MAX_SPECTATORS) return fail('That room has too many spectators.');
-    const ready = (r: Room) => { unwait = undefined; const no = watch(r); if (no) fail(no); };
-    unwait = () => { queue.delete(ready); if (!queue.size && waiting.get(code) === queue) waiting.delete(code); };
-    waiting.set(code, queue.add(ready));
+    const cancel = rooms.wait(code, r => { unwait = undefined; const no = watch(r); if (no) fail(no); });
+    if (typeof cancel === 'string') return fail(cancel);
+    unwait = cancel;
     deliver(JSON.stringify({ t: 'waiting', code, build } satisfies ServerMsg));
   };
   const idle = () => deliver(JSON.stringify({ t: 'tv', tv, build } satisfies ServerMsg));
@@ -270,41 +250,24 @@ wss.on('connection', (ws, req) => {
       badCodes.take(ip); // waiting also tells them nobody is using it
       wait(code);
     } else if (m.t === 'quick' && !me) {
-      const game = playable().find(g => g.info.id === 'paintball' && g.playlist);
-      if (!game) return fail('Quick Play is unavailable right now.');
-      const back = m.token && [...rooms.values()].find(r => r.playlist && r.players.some(p => p.token === m.token && p.gone !== Infinity));
-      if (back) return quick(back, m.token);
-      let target = fullest(rooms.values(), game.info.id);
-      if (!target) {
-        if (deploys.draining) return fail(paused);
-        if (rooms.size >= 200) return fail('The server is full. Try again soon.');
-        if (!creates.take(ip)) return fail('Too many new matches. Try again in a few minutes.');
-        // Outside the code alphabet, so no invitation, spectator or TV can address it.
-        target = Room.quick('quick-' + randomUUID(), game, log, monitor ? keep : undefined);
-        register(target);
-      }
-      quick(target);
+      const target = rooms.quick(ip, m.token);
+      if (typeof target === 'string') return fail(target);
+      quick(target.room, target.token);
     } else if (m.t === 'join' && !me) {
       const { name } = m;
-      let { code } = m, created = false;
       if (!name) return fail('Enter a name first.');
-      if (code && !CODE.test(code)) return fail('Room codes are 3 letters or numbers.');
+      if (m.code && !CODE.test(m.code)) return fail('Room codes are 3 letters or numbers.');
       if (badCodes.full(ip)) return fail('Too many tries. Try again in a minute.');
       // An unused code starts a new room, so refused ones count as guesses at other people's codes.
-      if (!rooms.has(code)) {
-        const no = (text: string) => { if (code) badCodes.take(ip); fail(text); log('warn', 'refused', { why: text, who: who(ip) }); };
-        if (m.back) return no('That room has closed.');
-        if (deploys.draining) return no(paused);
-        if (rooms.size >= 200) return no('The server is full. Try again soon.');
-        if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
-        if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
-        code ||= newCode();
-        const made = new Room(code, playable(), undefined, log, keep);
-        register(made); creator.set(made, ip);
-        created = true;
-        log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });
+      const result = rooms.joinOrCreate(m.code, ip, m.back);
+      if (typeof result === 'string') {
+        if (m.code) badCodes.take(ip);
+        fail(result);
+        log('warn', 'refused', { why: result, who: who(ip) });
+        return;
       }
-      room = rooms.get(code)!;
+      room = result.room;
+      const { created } = result, { code } = room;
       const token = m.token || randomUUID();
       const r = room.join(name, token, deliver, slow, m.back === true);
       if (typeof r === 'string') return fail(r);
@@ -313,11 +276,7 @@ wss.on('connection', (ws, req) => {
       traffic?.join(ws, room, me);
       old?.close(4001, 'opened in another tab');
       send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
-      if (created) {
-        const queue = waiting.get(code);
-        waiting.delete(code);
-        for (const ready of queue ?? []) ready(room);
-      }
+      if (created) rooms.ready(room);
     } else if (me && room && sockets.get(me) === ws) {
       if (room.playlist && m.t === 'flag') {
         if (m.match !== room.matches || me.id === m.id || reported.has(m.id) || reported.size >= 10) return;
@@ -381,12 +340,7 @@ const simulation = setInterval(() => {
         r.tick();
       } catch (e) { shut(r, e); continue; }
       monitor?.roomStep(r, performance.now() - before);
-      if (r.playlist ? !r.players.length : r.empty > 60) {
-        if (monitor) r.abandoned('Everyone left');
-        rooms.delete(r.code); creator.delete(r); traffic?.close(r);
-        for (const s of r.spectators) s.close();
-        log('info', 'room.close', { ...r.facts(), rooms: rooms.size });
-      }
+      rooms.closeIfEmpty(r);
     }
     monitor?.step(performance.now() - started);
   }
@@ -399,9 +353,8 @@ process.on('SIGTERM', () => {
   if (stopping) return;
   stopping = true;
   clearInterval(simulation);
-  if (kept && monitor) for (const r of rooms.values()) r.abandoned('Server restart');
   if (kept) try {
-    const open = [...rooms.values()].filter(r => !r.playlist).map(r => r.save()).filter(r => r.players.length);
+    const open = rooms.save();
     keepRooms(kept, open);
     log('info', 'rooms.kept', { rooms: open.length });
   } catch (e) { log('error', 'rooms.keep.failed', errorOf(e)); }

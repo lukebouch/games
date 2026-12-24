@@ -7,6 +7,8 @@ import type { Log } from './log.ts';
 import type { Room } from './room.ts';
 import type { Traffic } from './traffic.ts';
 
+type Rooms = Pick<ReadonlyMap<string, Room>, 'get' | 'size' | 'values'>;
+
 const HISTORY = 120, ISSUES = 200;
 const key = () => randomBytes(8).toString('hex');
 const trim = <T>(list: T[], item: T, limit = HISTORY) => {
@@ -81,7 +83,7 @@ function warnings(p: Reading, before: Reading | undefined, warn: (event: string,
 }
 
 export class Monitor {
-  private rooms: Map<string, Room>;
+  private rooms: Rooms;
   private traffic: Traffic;
   private build: string;
   private now: () => number;
@@ -93,7 +95,7 @@ export class Monitor {
   private ticks = 0;
   private peak = 0;
   private incidents: Incident[] = [];
-  constructor(rooms: Map<string, Room>, traffic: Traffic, build: string, now: () => number = Date.now) {
+  constructor(rooms: Rooms, traffic: Traffic, build: string, now: () => number = Date.now) {
     this.rooms = rooms; this.traffic = traffic; this.build = build; this.now = now; this.last = now();
   }
 

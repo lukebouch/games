@@ -20,6 +20,7 @@ import { TICK, seatsFor } from '../../shared/protocol.ts';
 import { Walker, guideOf, nodeAt } from '../paintball/nav.ts';
 import { groundAt, type World } from '../paintball/world.ts';
 import { bare } from './bare.ts';
+import { testMatch } from '../../kit/testing/match.ts';
 
 const seeded = (n: number) => () => { n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; };
 function setup(settings: Partial<R.Settings> = {}, people = 1, seed = 5, /** With everything the dice put there. */ whole = false) {
@@ -333,4 +334,41 @@ test('each place has what it is known for, every match', () => {
       assert.ok(has >= n, `${name} has ${has}`);
     }
   }
+});
+/** How many people and robots each side has, the side with more people first. */
+const sidesOf = (m: Splashdown) => [G.RED, G.BLUE].map(t => [m.seats.people.filter(p => p.team === t).length, m.seats.robots.filter(p => p.team === t).length]).sort((a, b) => b[0] - a[0]);
+test('a full room on the default settings is split into two sides, and plays on', { timeout: 120_000 }, () => {
+  const { m, go } = setup({}, 24);
+  assert.deepEqual(sidesOf(m), [[12, 0], [12, 0]]);
+  assert.equal(m.monitor().facts.Mode, 'Friends split in two');
+  go(G.COUNTDOWN + 10);
+  assert.equal(m.phase.name, 'play'); assert.equal(m.result, null);
+});
+test('up to half the seats are friends on one side against as many robots, and one more splits them, with robots as asked for', () => {
+  const half = setup({}, 12).m;
+  assert.deepEqual(sidesOf(half), [[12, 0], [0, 12]]); assert.equal(half.monitor().facts.Mode, 'Friends on one side');
+  for (const [fill, each] of [[1, [[7, 0], [6, 0]]], [2, [[7, 2], [6, 3]]], [3, [[7, 5], [6, 6]]]] as const) {
+    const { m } = setup({ fill }, 13);
+    assert.deepEqual(sidesOf(m), each); assert.equal(m.monitor().facts.Mode, 'Friends split in two');
+  }
+});
+test('with no robots friends stay on one side however many they are', () => {
+  for (const people of [2, 13, 24]) assert.deepEqual(sidesOf(setup({ fill: 0 }, people).m), [[people, 0], [0, 0]]);
+});
+test('whoever joins or comes back to a split match keeps the sides even, and it stays split when people go', () => {
+  const settings = { ...R.defaults(), twist: NONE }, t = testMatch(splashdown, 13, settings, { seed: 5 }), { m } = t;
+  const sizes = () => [G.RED, G.BLUE].map(s => m.players.filter(p => p.team === s).length);
+  const team = m.find(3)!.team;
+  t.leave(3); t.join(3); assert.equal(m.find(3)!.team, team, 'back on their own side');
+  for (let i = 0; i < 11; i++) t.join();
+  assert.equal(m.seats.people.length, 24); assert.deepEqual(sizes(), [12, 12]);
+  // Fewer than would be split at the start, and a newcomer still goes to the smaller side.
+  for (const p of m.seats.people.filter(p => p.team === team).slice(0, 11)) t.remove(p.id);
+  for (const p of m.seats.people.filter(p => p.team !== team).slice(0, 3)) t.remove(p.id);
+  assert.equal(m.seats.people.length, 10);
+  assert.equal(m.find(t.join().id)!.team, team);
+  assert.equal(m.monitor().facts.Mode, 'Friends split in two');
+  t.run(G.COUNTDOWN + 1); const late = t.join();
+  assert.equal(m.find(late.id)!.team, team, 'once it is under way, too'); assert.equal(m.phase.name, 'play');
+  assert.equal(settings.party, R.TOGETHER, 'and the host’s setting is as it was');
 });

@@ -99,6 +99,7 @@ export type Venue = { name: string; map: number; world: World; crowds: G.Crowds;
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
+  /** As played, which isn't always as the host chose: `mode` is the one played, and `together` is off if there are too many people for one side. */
   readonly settings: G.Settings;
   readonly map: number;
   private readonly name: string;
@@ -166,7 +167,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => this.say({ e: 'flag', ...h })) : null;
     this.seats = new Seats(ctx, make, [], this.teams ? undefined : this.most);
     this.seats.addPeople();
-    const who = this.seats.people, order = shuffle([...who.keys()], rnd);
+    const who = this.seats.people;
+    // Settled here for the whole match, whoever comes and goes.
+    if (G.crowded(this.settings, who.length, this.most)) this.settings.together = 0;
+    const order = shuffle([...who.keys()], rnd);
     const first = rnd() < 0.5 ? 0 : 1;
     const robots = ctx.capacity ? ctx.capacity - who.length : G.robotsFor(this.settings, who.length, venue?.crowds ?? MAPS[this.map]?.level.robots ?? G.CROWDS, this.most);
     this.roam = who.length === 1 && !robots;

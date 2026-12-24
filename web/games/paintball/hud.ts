@@ -415,6 +415,8 @@ export class Hud {
       big = String(Math.max(1, Math.ceil(v.left)));
       if (round) sub.words = orderFor(round.attack, s.spectating ? undefined : me?.team, site);
       else sub.words = explore ? this.said.none : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves';
+      // The host chose one team for all of them, and there were too many (rules.ts `crowded`).
+      if (me && teams && s.settings.together === 1 && (!round || round.number === 1) && v.players.some(p => !p.bot && p.team !== me.team)) sub.words += '. Too many for one team, so you’re split in two';
     } else if (gone && v.round) {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub.words = 'You’re back next round';

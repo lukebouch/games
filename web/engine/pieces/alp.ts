@@ -1,11 +1,11 @@
 // Alpine Pass: the herd going up to the alp and what lives on the crag, old snow, meadows, larches, and the marks along
 // the trail.
-import { type Kit, hash } from '../kit.ts';
-import { BRASS, DARK, INK, IRON, both } from './parts.ts';
+import { type Flags, hash, type Kit } from '../kit.ts';
+import { beam, both, BRASS, DARK, INK, IRON } from './parts.ts';
 import { choice, colour, num, piece, yes } from './piece.ts';
 import type { TrackPoint } from '../world.ts';
 
-type Flags = NonNullable<Parameters<Kit['deco']>[7]>;
+export { beam } from './parts.ts';
 export const LARCH = '#b8784d';
 export const LARCH_D = '#7a5236';
 export const WEATHERED = '#8c6a4c';
@@ -17,7 +17,7 @@ export const GERANIUM = '#e23d3d';
 export const GENTIAN = '#3f63d8';
 export const ALPENROSE = '#e0527a';
 export const ARNICA = '#f3c93c';
-export const EDELWEISS = '#fbfbf0';
+const EDELWEISS = '#fbfbf0';
 export const SHUTTER = '#3d7a55';
 export const SIGN = '#f6c51f';
 export const BLAZE = '#d8342c';
@@ -27,29 +27,6 @@ export const HAY = '#d9b75a';
 // Chance here is `hash`, never `k.rnd()`, so a piece comes out the same wherever it is and whatever was built before
 // it.
 
-/**
- * A deco stick from a to b: along an axis, or leaning in one upright plane, so that it still fits when its piece is
- * turned.
- */
-export function beam(
-  k: Kit,
-  [x0, y0, z0]: TrackPoint,
-  [x1, y1, z1]: TrackPoint,
-  t: number,
-  c: string,
-  f: Flags = {},
-  w = t,
-) {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const dz = z1 - z0;
-  const l = Math.hypot(dx, dy, dz) + t / 2;
-  const x = (x0 + x1) / 2;
-  const y = (y0 + y1 - t) / 2;
-  const z = (z0 + z1) / 2;
-  if (Math.abs(dx) < 1e-6) k.deco(w, t, l, c, x, y, z, { rx: Math.atan2(-dy, dz), ...f });
-  else k.deco(l, t, w, c, x, y, z, { ...(dy ? { rz: Math.atan2(dy, dx) } : { ry: Math.atan2(-dz, dx) }), ...f });
-}
 /**
  * Whole-metre cells from -w/2, -d/2, each with how far it is from the middle (1 at the edge of an oval that fills the
  * rectangle) roughened by `rough`.

@@ -1,11 +1,10 @@
 // Castle Creek's Duck Fair: the golden duck's ducklings and her nest, the mascot parade, the tourney, the maypole and
 // the minstrels.
-import type { Axis, Kit } from '../kit.ts';
-import { BOARD, DARK, INK, IRON, TIMBER, WHITE, both } from './parts.ts';
+import type { Axis, Flags, Kit } from '../kit.ts';
+import { BOARD, both, DARK, glow, INK, IRON, rod, TIMBER, WHITE } from './parts.ts';
 import { choice, colour, piece } from './piece.ts';
-import type { TrackPoint } from '../world.ts';
 
-type Flags = NonNullable<Parameters<Kit['deco']>[7]>;
+export { glow as lit, rod } from './parts.ts';
 /** The castle's livery, and the two villages'. */
 export const GREEN = '#2f6b46';
 export const GILT = '#ffca29';
@@ -16,35 +15,13 @@ export const STEEL = '#b9c2cc';
 export const STONE = '#c8c1b0';
 export const STONE2 = '#a9a296';
 export const FLOWERS = ['#ff8fb0', WHITE, '#fff06b', '#8ac4ff', '#ff6f61'];
-export const YOLK = '#ffd84a';
-export const DOWN = '#ffe58a';
-export const WING = '#f2bd2c';
+const YOLK = '#ffd84a';
+const DOWN = '#ffe58a';
+const WING = '#f2bd2c';
 export const BILL = '#f78226';
 export const LIP = '#e0651c';
-export const BLUSH = '#ff9f9a';
+const BLUSH = '#ff9f9a';
 export const STRAW = ['#e3c46a', '#d4ab4e', '#efd68a'];
-export const lit = { glow: true };
-
-/** A thin box from a to b, along an axis or leaning in one upright plane, so it still fits when its piece is turned. */
-export function rod(
-  k: Kit,
-  [x0, y0, z0]: TrackPoint,
-  [x1, y1, z1]: TrackPoint,
-  t: number,
-  c: string,
-  f: Flags = {},
-  w = t,
-) {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const dz = z1 - z0;
-  const l = Math.hypot(dx, dy, dz);
-  const x = (x0 + x1) / 2;
-  const y = (y0 + y1 - t) / 2;
-  const z = (z0 + z1) / 2;
-  if (Math.abs(dx) < 1e-6) k.deco(w, t, l, c, x, y, z, { rx: Math.atan2(-dy, dz), ...f });
-  else k.deco(l, t, w, c, x, y, z, { rz: Math.atan2(dy, dx), ...f });
-}
 
 // ---- Ducks
 
@@ -94,7 +71,7 @@ const hat =
   (l, h, w, c, u, y, v, f) =>
     p(l, h, w, c, u, y - 0.02, v, f);
 type Look = 'plain' | 'crown' | 'helmet' | 'miner' | 'baker' | 'garland' | 'sailor';
-export const HATS: Record<Look, (p: Part, scarf: string) => void> = {
+const HATS: Record<Look, (p: Part, scarf: string) => void> = {
   // A tuft of down sticking up.
   plain: p => {
     p(0.02, 0.06, 0.02, DOWN, 0.07, 0.35);
@@ -123,7 +100,7 @@ export const HATS: Record<Look, (p: Part, scarf: string) => void> = {
     p(0.19, 0.015, 0.19, '#a8682f', 0.09, 0.33);
     p(0.14, 0.06, 0.14, '#c9853a', 0.08, 0.345);
     p(0.03, 0.05, 0.06, INK, 0.155, 0.35);
-    p(0.012, 0.035, 0.045, '#fff3b0', 0.172, 0.357, 0, lit);
+    p(0.012, 0.035, 0.045, '#fff3b0', 0.172, 0.357, 0, glow);
   },
   // A tall white cap, a floury bill, and the bun it was taking somewhere.
   baker: p => {
@@ -202,54 +179,70 @@ piece(
   },
 );
 
+/** The grandstand's deck: how high it is, how far it comes to the front and the back, and to where its stairs begin. */
+const STAND = { y: 2, front: 2.1, back: -2.5, end: 4.7 };
+const STAND_POSTS = [-5.85, -4, -2, 0, 2, 4, 5.85];
 /**
  * A timber stand for watching the tourney, 12 by 5, its front to the south. Its deck is at 2 with two rows of benches,
  * its front rail 1.1 high is cover to anyone crouching, and stairs come up at each front corner. Under it you crawl
  * among posts. A striped `c` canopy over it on posts.
  */
 piece('Landmarks', 'ground', 'Grandstand', { c: colour(RED) }, (k, { c }) => {
-  const Y = 2;
-  const FRONT = 2.1;
-  const BACK = -2.5;
-  const END = 4.7;
-  // The deck: full width behind, between the stairs in front. Its timbers come down to 1.6, so underneath is for
-  // crouching.
-  k.box(12.32, 0.4, 2.6, BOARD, 0, Y - 0.4, -1.2);
-  k.box(END * 2, 0.4, FRONT - 0.1, BOARD, 0, Y - 0.4, (FRONT + 0.1) / 2);
+  standDeck(k);
+  standRails(k);
+  standCrest(k);
+  // Swags along the deck's edge below, green and gold by turns.
+  for (let x = -4.2, i = 0; x < 4.3; x += 1.2, i++) {
+    k.deco(1.1, 0.24, 0.04, i % 2 ? GILT : GREEN, x, STAND.y - 0.36, STAND.front + 0.02);
+    k.deco(0.6, 0.12, 0.04, i % 2 ? GILT : GREEN, x, STAND.y - 0.48, STAND.front + 0.02);
+  }
+  benches(k, c);
+  canopy(k, c);
+});
+/** Full width behind, between the stairs in front. Its timbers come down to 1.6, so underneath is for crouching. */
+function standDeck(k: Kit) {
+  const { y, front, back, end } = STAND;
+  k.box(12.32, 0.4, 2.6, BOARD, 0, y - 0.4, -1.2);
+  k.box(end * 2, 0.4, front - 0.1, BOARD, 0, y - 0.4, (front + 0.1) / 2);
   for (let x = -5.5; x <= 5.6; x += 0.5) {
-    const edge = Math.abs(x) < END ? FRONT : 0.1;
-    k.deco(0.04, 0.012, edge - BACK, DARK, x, Y, (edge + BACK) / 2);
+    const edge = Math.abs(x) < end ? front : 0.1;
+    k.deco(0.04, 0.012, edge - back, DARK, x, y, (edge + back) / 2);
   }
   for (const s of both) k.stairs(s * 5.35, 0, 2.2, 1.3, 4, 'n', BOARD);
-  const posts = [-5.85, -4, -2, 0, 2, 4, 5.85];
-  for (const x of posts) {
-    for (const z of [BACK + 0.15, -0.1, FRONT - 0.15]) {
-      if (Math.abs(x) < 4.7 || z < 0) k.off(0.24, Y - 0.4, 0.24, TIMBER, x, 0, z);
+  for (const x of STAND_POSTS) {
+    for (const z of [back + 0.15, -0.1, front - 0.15]) {
+      if (Math.abs(x) < 4.7 || z < 0) k.off(0.24, y - 0.4, 0.24, TIMBER, x, 0, z);
     }
   }
-  // Braces between the posts front and back, leaning alternately.
-  for (const z of [BACK + 0.15, FRONT - 0.15]) {
+  // Braces between the STAND_POSTS front and back, leaning alternately.
+  for (const z of [back + 0.15, front - 0.15]) {
     for (let i = 0; i < 6; i++) {
-      const a = posts[i] + 0.12;
-      const b = posts[i + 1] - 0.12;
+      const a = STAND_POSTS[i] + 0.12;
+      const b = STAND_POSTS[i + 1] - 0.12;
       if (z > 0 && (i === 0 || i === 5)) continue;
       rod(k, [i % 2 ? b : a, 0.3, z], [i % 2 ? a : b, 1.45, z], 0.1, DARK);
     }
   }
-  // Rails: boarded, green with a gold cap in front, plain at the back and sides. Gaps only where the stairs come up.
-  k.off(END * 2, 1.1, 0.16, GREEN, 0, Y, FRONT - 0.08);
-  k.off(12.32, 1.1, 0.16, TIMBER, 0, Y, BACK + 0.08);
+}
+/** Boarded, green with a gold cap in front, plain at the back and sides. Gaps only where the stairs come up. */
+function standRails(k: Kit) {
+  const { y, front, back, end } = STAND;
+  k.off(end * 2, 1.1, 0.16, GREEN, 0, y, front - 0.08);
+  k.off(12.32, 1.1, 0.16, TIMBER, 0, y, back + 0.08);
   for (const s of both) {
-    k.off(0.16, 1.1, 2.2, TIMBER, s * 6.08, Y, -1.3);
-    k.off(0.16, 1.1, 1.3, TIMBER, s * (END - 0.08), Y, 1.4);
+    k.off(0.16, 1.1, 2.2, TIMBER, s * 6.08, y, -1.3);
+    k.off(0.16, 1.1, 1.3, TIMBER, s * (end - 0.08), y, 1.4);
   }
-  k.deco(END * 2 + 0.1, 0.1, 0.28, GILT, 0, Y + 1.1, FRONT - 0.08);
+  k.deco(end * 2 + 0.1, 0.1, 0.28, GILT, 0, y + 1.1, front - 0.08);
   for (let x = -4.2; x < 4.3; x += 0.7) {
-    if (Math.abs(x) > 0.9) k.deco(0.06, 0.9, 0.04, '#24573a', x, Y + 0.1, FRONT + 0.01);
+    if (Math.abs(x) > 0.9) k.deco(0.06, 0.9, 0.04, '#24573a', x, y + 0.1, front + 0.01);
   }
-  k.deco(END * 2, 0.08, 0.04, GILT, 0, Y + 0.18, FRONT + 0.01);
-  // The gold duck in the middle of the front, in profile.
-  const duck = facing(k, 'x', 0, Y + 0.25, FRONT + 0.05, 1.4);
+  k.deco(end * 2, 0.08, 0.04, GILT, 0, y + 0.18, front + 0.01);
+}
+/** The gold duck in the middle of the front, in profile. */
+function standCrest(k: Kit) {
+  const { y, front } = STAND;
+  const duck = facing(k, 'x', 0, y + 0.25, front + 0.05, 1.4);
   duck(0.5, 0.26, 0.02, GILT, -0.02, 0);
   duck(0.12, 0.1, 0.02, GILT, -0.3, 0.18, 0, { rz: -0.5 });
   duck(0.16, 0.2, 0.02, GILT, 0.17, 0.22);
@@ -257,41 +250,42 @@ piece('Landmarks', 'ground', 'Grandstand', { c: colour(RED) }, (k, { c }) => {
   duck(0.14, 0.06, 0.02, BILL, 0.37, 0.42);
   duck(0.04, 0.04, 0.02, INK, 0.26, 0.46, 0.012);
   duck(0.28, 0.1, 0.02, '#e3a92f', -0.05, 0.1, 0.012);
-  // Swags along the deck's edge below, green and gold by turns.
-  for (let x = -4.2, i = 0; x < 4.3; x += 1.2, i++) {
-    k.deco(1.1, 0.24, 0.04, i % 2 ? GILT : GREEN, x, Y - 0.36, FRONT + 0.02);
-    k.deco(0.6, 0.12, 0.04, i % 2 ? GILT : GREEN, x, Y - 0.48, FRONT + 0.02);
-  }
-  // Benches in two rows, the back one higher up the stand's back.
+}
+/** Two rows, the back one higher up the stand's back. */
+function benches(k: Kit, c: string) {
+  const { y } = STAND;
   for (const [z, l] of [
     [-0.6, 8.4],
     [-1.85, 10.6],
   ] as const) {
-    k.off(l, 0.45, 0.4, BOARD, 0, Y, z);
-    k.deco(l, 0.06, 0.46, TIMBER, 0, Y + 0.45, z);
-    for (let x = -l / 2 + 0.5; x < l / 2 - 0.3; x += 1.6) k.deco(0.42, 0.04, 0.38, c, x, Y + 0.51, z);
+    k.off(l, 0.45, 0.4, BOARD, 0, y, z);
+    k.deco(l, 0.06, 0.46, TIMBER, 0, y + 0.45, z);
+    for (let x = -l / 2 + 0.5; x < l / 2 - 0.3; x += 1.6) k.deco(0.42, 0.04, 0.38, c, x, y + 0.51, z);
   }
-  // The canopy: posts, and stripes sloping down from the back to the front, with a scalloped edge and pennants.
+}
+/** Posts, and stripes sloping down from the back to the front, with a scalloped edge and pennants. */
+function canopy(k: Kit, c: string) {
+  const { y, front, back } = STAND;
   for (const [x, z] of [
-    [-5.85, BACK + 0.15],
-    [0, BACK + 0.15],
-    [5.85, BACK + 0.15],
-    [-4.55, FRONT - 0.16],
-    [4.55, FRONT - 0.16],
+    [-5.85, back + 0.15],
+    [0, back + 0.15],
+    [5.85, back + 0.15],
+    [-4.55, front - 0.16],
+    [4.55, front - 0.16],
   ])
-    k.off(0.18, z < 0 ? 3 : 2.5, 0.18, TIMBER, x, Y, z);
+    k.off(0.18, z < 0 ? 3 : 2.5, 0.18, TIMBER, x, y, z);
   const slope = 0.5 / 5.1;
   for (let x = -5.7, i = 0; x < 6; x += 0.6, i++)
-    k.deco(0.6, 0.05, 5.15, i % 2 ? CANVAS : c, x, Y + 2.75, -0.15, { rx: slope });
+    k.deco(0.6, 0.05, 5.15, i % 2 ? CANVAS : c, x, y + 2.75, -0.15, { rx: slope });
   for (let x = -5.7, i = 0; x < 6; x += 0.6, i++) {
-    k.deco(0.6, 0.18, 0.04, i % 2 ? CANVAS : c, x, Y + 2.33, 2.42);
-    k.deco(0.3, 0.08, 0.04, i % 2 ? CANVAS : c, x, Y + 2.25, 2.42);
+    k.deco(0.6, 0.18, 0.04, i % 2 ? CANVAS : c, x, y + 2.33, 2.42);
+    k.deco(0.3, 0.08, 0.04, i % 2 ? CANVAS : c, x, y + 2.25, 2.42);
   }
-  k.deco(12.1, 0.1, 0.12, GILT, 0, Y + 2.52, 2.44);
-  k.deco(12.1, 0.16, 0.2, TIMBER, 0, Y + 2.98, BACK);
+  k.deco(12.1, 0.1, 0.12, GILT, 0, y + 2.52, 2.44);
+  k.deco(12.1, 0.16, 0.2, TIMBER, 0, y + 2.98, back);
   for (const s of both) {
-    k.deco(0.05, 0.8, 0.05, DARK, s * 4.55, Y + 2.5, FRONT - 0.16);
-    k.deco(0.5, 0.24, 0.03, GREEN, s * 4.55 + 0.27, Y + 2.95, FRONT - 0.16, { breeze: 0.7 });
-    k.deco(0.3, 0.1, 0.03, GILT, s * 4.55 + 0.65, Y + 3.02, FRONT - 0.16, { breeze: 1 });
+    k.deco(0.05, 0.8, 0.05, DARK, s * 4.55, y + 2.5, front - 0.16);
+    k.deco(0.5, 0.24, 0.03, GREEN, s * 4.55 + 0.27, y + 2.95, front - 0.16, { breeze: 0.7 });
+    k.deco(0.3, 0.1, 0.03, GILT, s * 4.55 + 0.65, y + 3.02, front - 0.16, { breeze: 1 });
   }
-});
+}

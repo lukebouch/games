@@ -6,7 +6,7 @@ import { choice, colour, gaps, num, openings, piece, upstairs, yes } from './pie
 export const SAND = '#f2d9a8';
 export const SKY = '#a9d2e8';
 export const PEACH = '#f0b8a0';
-export const MINT = '#cfe3b4';
+const MINT = '#cfe3b4';
 type Of = {
   w?: number;
   d?: number;
@@ -88,12 +88,28 @@ export function build(k: Kit, v: House) {
   if (v.ceiling && v.roof === 'gable') k.deco(v.w - 0.8, 0.05, v.d - 0.8, C.cream, 0, h - 0.04, 0);
   if (v.lamp && v.roof !== 'none') {
     for (let f = 0; f < v.storeys; f++) {
-      const slab = f < v.storeys - 1 ? 0.2 : v.roof === 'flat' ? 0.3 : v.ceiling ? 0.04 : 0;
-      k.lamp(0, (f + 1) * FLOOR - slab - 0.2, 0, 5);
+      k.lamp(0, (f + 1) * FLOOR - thicknessOver(v, f) - 0.2, 0, 5);
     }
   }
   return h;
 }
+/** How far whatever is over storey `f` hangs down into it. */
+function thicknessOver(v: House, f: number) {
+  if (f < v.storeys - 1) return 0.2;
+  if (v.roof === 'flat') return 0.3;
+  return v.ceiling ? 0.04 : 0;
+}
+
+/** One storey of one side of a house, seen from outside. */
+type Face = {
+  openings: Opening[];
+  /** What the openings cut out of it. */
+  holes: Rect[];
+  /** How far it goes either side of the middle, inside its corner posts. */
+  edge: number;
+  /** Puts a box against it, `at` along it and y up it. */
+  trim(at: number, y: number, w: number, h: number, c: string, depth?: number, inside?: boolean): void;
+};
 /** Thin facade details, cut around the actual doors and windows on each floor. */
 function facade(k: Kit, v: House, up: Partial<Record<Side, Opening[]>>) {
   for (const side of ['n', 's', 'e', 'w'] as const) {
@@ -101,49 +117,54 @@ function facade(k: Kit, v: House, up: Partial<Record<Side, Opening[]>>) {
     const sign = side === 'n' || side === 'w' ? -1 : 1;
     const edge = (along ? v.w : v.d) / 2 - 0.2;
     const face = (sign * (along ? v.d : v.w)) / 2;
-    const trim = (at: number, y: number, w: number, h: number, c: string, depth = 0.08, inside = false) => {
-      const out = face + sign * (inside ? -0.4 - depth / 2 : depth / 2);
-      if (along) k.deco(w, h, depth, c, at, y, out);
-      else k.deco(depth, h, w, c, out, y, at);
-    };
     const base = v[side === 'w' ? 'west' : side];
     for (let f = 0; f < v.storeys; f++) {
       const openings = f ? (up[side] ?? base.map(o => win(o[0]))) : base;
-      const y = f * FLOOR;
       const holes: Rect[] = openings.map(([at, w, lo, hi]) => [at - w / 2, lo, at + w / 2, hi]);
-      // A low stone footing outside and a skirting board inside, interrupted at doors.
-      for (const [a, lo, b, hi] of cut([-edge + 0.2, 0, edge - 0.2, 0.24], holes)) {
-        if (!f) trim((a + b) / 2, lo, b - a, hi - lo, v.finish === 'logs' ? C.trunk : '#bea78d', 0.065);
-        trim((a + b) / 2, y + lo, b - a, hi - lo, C.trunk, 0.045, true);
-      }
-      if (v.finish === 'plain') continue;
-      if (v.finish === 'shutters') {
-        for (const [at, w, lo, hi] of openings) {
-          if (lo > 0) {
-            for (const s of [-1, 1]) {
-              const x = at + s * (w / 2 + 0.24);
-              if (Math.abs(x) + 0.2 > edge || openings.some(o => Math.abs(x - o[0]) < o[1] / 2 + 0.2)) continue;
-              trim(x, y + lo, 0.4, hi - lo, '#226b75');
-              for (const dy of [lo + 0.12, hi - 0.19]) trim(x, y + dy, 0.36, 0.07, '#77bda8', 0.1);
-            }
-          }
-        }
-      } else if (v.finish === 'logs') {
-        for (let j = 0; j < 8; j++) {
-          const bottom = 0.12 + j * 0.36;
-          for (const [a, lo, b, hi] of cut([-edge, bottom, edge, bottom + 0.05], holes)) {
-            trim((a + b) / 2, y + lo, b - a, hi - lo, '#774528', 0.04);
-          }
-        }
-      } else {
-        trim(0, y + 2.69, edge * 2, 0.18, C.cream);
-        for (const [at, w, lo, hi] of openings) {
-          for (const s of [-1, 1]) trim(at + s * (w / 2 + 0.08), y + lo, 0.16, hi - lo, C.cream);
-        }
-      }
+      const trim: Face['trim'] = (at, y, w, h, c, depth = 0.08, inside = false) => {
+        const out = face + sign * (inside ? -0.4 - depth / 2 : depth / 2);
+        if (along) k.deco(w, h, depth, c, at, f * FLOOR + y, out);
+        else k.deco(depth, h, w, c, out, f * FLOOR + y, at);
+      };
+      const drawn = { openings, holes, edge, trim };
+      skirting(drawn, f ? undefined : v.finish === 'logs' ? C.trunk : '#bea78d');
+      if (v.finish !== 'plain') FINISHES[v.finish](drawn);
     }
   }
 }
+/** A skirting board inside, and a low footing outside in the colour `stone` if it stands on the ground. */
+function skirting({ holes, edge, trim }: Face, stone?: string) {
+  for (const [a, lo, b, hi] of cut([-edge + 0.2, 0, edge - 0.2, 0.24], holes)) {
+    if (stone) trim((a + b) / 2, lo, b - a, hi - lo, stone, 0.065);
+    trim((a + b) / 2, lo, b - a, hi - lo, C.trunk, 0.045, true);
+  }
+}
+const FINISHES = {
+  shutters({ openings, edge, trim }: Face) {
+    for (const [at, w, lo, hi] of openings) {
+      if (lo <= 0) continue;
+      for (const s of [-1, 1]) {
+        const x = at + s * (w / 2 + 0.24);
+        if (Math.abs(x) + 0.2 > edge || openings.some(o => Math.abs(x - o[0]) < o[1] / 2 + 0.2)) continue;
+        trim(x, lo, 0.4, hi - lo, '#226b75');
+        for (const y of [lo + 0.12, hi - 0.19]) trim(x, y, 0.36, 0.07, '#77bda8', 0.1);
+      }
+    }
+  },
+  logs({ holes, edge, trim }: Face) {
+    for (let j = 0; j < 8; j++) {
+      const bottom = 0.12 + j * 0.36;
+      for (const [a, lo, b, hi] of cut([-edge, bottom, edge, bottom + 0.05], holes))
+        trim((a + b) / 2, lo, b - a, hi - lo, '#774528', 0.04);
+    }
+  },
+  barn({ openings, edge, trim }: Face) {
+    trim(0, 2.69, edge * 2, 0.18, C.cream);
+    for (const [at, w, lo, hi] of openings) {
+      for (const s of [-1, 1]) trim(at + s * (w / 2 + 0.08), lo, 0.16, hi - lo, C.cream);
+    }
+  },
+};
 piece('Buildings', 'ground', 'Cottage', house({ walls: MINT, top: C.dark, n: [], e: [door()] }), build);
 piece('Buildings', 'ground', 'Roofless house', house({ w: 8, d: 7, roof: 'none', walls: SAND }), build);
 piece('Buildings', 'ground', 'Treehouse', { gaps: gaps() }, (k, v) => k.treehouse(0, 0, 's', v.gaps));

@@ -1,5 +1,5 @@
 // Shapes that several pieces share.
-import { C, OUT, type Axis, type Kit, type Rect, type Side } from '../kit.ts';
+import { type Axis, C, type Flags, type Kit, OUT, type Rect, type Side } from '../kit.ts';
 
 export const K1 = '#d98c5a';
 export const K2 = '#c97a4b';
@@ -17,7 +17,8 @@ export const INK = '#4a3628';
 export const WHITE = '#f7f1e3';
 /** Either side of the middle. */
 export const both = [-1, 1];
-type Flags = NonNullable<Parameters<Kit['deco']>[7]>;
+export const TAU = Math.PI * 2;
+export const glow = { glow: true };
 // Three by five lettering. Each row is a three-bit mask.
 export const letters: Record<string, string> = {
   A: '25755',
@@ -129,6 +130,38 @@ export const bar = (
   v: number,
   off = false,
 ) => (ax === 'x' ? k[off ? 'off' : 'deco'](l, h, t, c, u, y, v) : k[off ? 'off' : 'deco'](t, h, l, c, v, y, u));
+type Point = readonly number[];
+/** How long it is from a to b, and the middle of a timber `h` thick that spans them. */
+function between([x0, y0, z0]: Point, [x1, y1, z1]: Point, h: number) {
+  const [dx, dy, dz] = [x1 - x0, y1 - y0, z1 - z0];
+  return { dx, dy, dz, l: Math.hypot(dx, dy, dz), x: (x0 + x1) / 2, y: (y0 + y1 - h) / 2, z: (z0 + z1) / 2 };
+}
+/**
+ * A timber from a to b, `t` thick and `w` across: along an axis, or leaning in one upright plane, so that it still fits
+ * when its piece is turned. It runs on a little past both, to meet the next.
+ */
+export function beam(k: Kit, a: Point, b: Point, t: number, c: string, f: Flags = {}, w = t) {
+  const { dx, dy, dz, l, x, y, z } = between(a, b, t);
+  if (Math.abs(dx) < 1e-6) k.deco(w, t, l + t / 2, c, x, y, z, { rx: Math.atan2(-dy, dz), ...f });
+  else {
+    const lean = dy ? { rz: Math.atan2(dy, dx) } : { ry: Math.atan2(-dz, dx) };
+    k.deco(l + t / 2, t, w, c, x, y, z, { ...lean, ...f });
+  }
+}
+/** The same, ending exactly at a and b. */
+export function rod(k: Kit, a: Point, b: Point, t: number, c: string, f: Flags = {}, w = t) {
+  const { dx, dy, dz, l, x, y, z } = between(a, b, t);
+  if (Math.abs(dx) < 1e-6) k.deco(w, t, l, c, x, y, z, { rx: Math.atan2(-dy, dz), ...f });
+  else k.deco(l, t, w, c, x, y, z, { rz: Math.atan2(dy, dx), ...f });
+}
+/** A timber from a to b any way at all, `w` across and `h` thick. */
+export function link(k: Kit, a: Point, b: Point, w: number, h: number, c: string, f: Flags = {}) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  const lean = { ry: Math.atan2(-dz, dx), rz: Math.atan2(dy, Math.hypot(dx, dz)) };
+  k.deco(Math.hypot(dx, dy, dz), h, w, c, a[0] + dx / 2, a[1] + dy / 2 - h / 2, a[2] + dz / 2, { ...lean, ...f });
+}
 /** Layered rock to stand on. Sides named in `flush` rise straight, for ladders and bridges. */
 export function butte(k: Kit, x0: number, z0: number, x1: number, z1: number, h: number, flush = '') {
   for (let i = 0, y = 0; y < h; i++, y += 2) {

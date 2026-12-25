@@ -1,7 +1,10 @@
 // Lantern Express. A mountain station at golden hour on the eve of the fox lantern festival: ink-blue tiled roofs with
 // lifted corners, vermilion timber, warm plaster and paper lanterns.
-import type { Kit } from '../kit.ts';
+import { link } from './parts.ts';
 import { piece } from './piece.ts';
+import type { TrackPoint } from '../world.ts';
+
+export { glow, link } from './parts.ts';
 
 export const paper = '#ffc46b';
 export const paperRib = '#e48a3c';
@@ -10,22 +13,9 @@ export const stone = '#c2b8a6';
 export const stoneDark = '#9d927f';
 export const white = '#fbf6ea';
 export const both = [-1, 1] as const;
-export const glow = { glow: true };
 export const Q = Math.PI / 4;
 export type Look = { glow?: boolean; breeze?: number; rx?: number; ry?: number; rz?: number };
-export type P3 = [number, number, number];
-
-/** Decoration from one point to another, `w` across and `h` thick. */
-export function link(k: Kit, a: P3, b: P3, w: number, h: number, c: string, f: Look = {}) {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  k.deco(Math.hypot(dx, dy, dz), h, w, c, a[0] + dx / 2, a[1] + dy / 2 - h / 2, a[2] + dz / 2, {
-    ry: Math.atan2(-dz, dx),
-    rz: Math.atan2(dy, Math.hypot(dx, dz)),
-    ...f,
-  });
-}
+export type P3 = TrackPoint;
 
 piece('Nature and rock', 'ground', 'Sakura', {}, k => {
   const bark = '#5b3a33';

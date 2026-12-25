@@ -41,9 +41,9 @@ piece('Nature and rock', 'ground', 'Coconut palm', { h: num(6, 4, 10) }, (k, { h
 
 export const timber = '#703834';
 export const oak = '#a45730';
-export const pitch = '#332336';
+const pitch = '#332336';
 export const ivory = '#fff0bc';
-export const red = '#e44236';
+const red = '#e44236';
 piece('Cover and props', 'ground', 'Treasure chest', {}, k => {
   k.off(1.7, 0.85, 1, oak, 0, 0, 0);
   k.deco(1.78, 0.14, 1.06, pitch, 0, 0.72, 0);
@@ -233,14 +233,31 @@ function stern(k: Kit) {
   k.deco(0.51, 0.51, 0.12, '#2cb69a', 0, 1.9, -13.136, { rz: Math.PI / 4 });
 }
 
+/** The hull from stern to bow: how wide and how long each length of it is, and its middle. */
+const HULL = [
+  [12, 23, -1.5],
+  [10, 2, 11],
+  [7, 2, 13],
+  [4, 2, 15],
+];
 /** Stands on the seabed, deck 3.8 m above it. Broken rails leave ways aboard on both sides. */
 piece('Landmarks', 'ground', 'Pirate wreck', {}, k => {
-  for (const [w, d, z] of [
-    [12, 23, -1.5],
-    [10, 2, 11],
-    [7, 2, 13],
-    [4, 2, 15],
-  ]) {
+  hull(k);
+  for (const s of [-1, 1]) broadside(k, s);
+  k.off(0.82, 13.45, 0.82, timber, 0, 3.8, -5.5);
+  mainsail(k, -5.5);
+  foremast(k);
+  bow(k);
+  k.box(12, 1.5, 4, oak, 0, 3.8, -11);
+  // The two paths round the mainmast lead straight up to the quarterdeck.
+  for (const s of [-1, 1]) k.stairs(s * 1.9, 3.8, -7.5, 2.2, 3, 'n', C.wood);
+  k.off(12, 1, 0.35, timber, 0, 5.3, -12.82);
+  for (const s of [-1, 1]) k.post(s * 5.5, -12.8, 'n', 6.3);
+  figurehead(k);
+  stern(k);
+});
+function hull(k: Kit) {
+  for (const [w, d, z] of HULL) {
     k.box(w, 3.5, d, timber, 0, 0, z);
     k.box(w, 0.3, d, '#ce8c4d', 0, 3.5, z);
     for (const [y, c] of [
@@ -250,35 +267,41 @@ piece('Landmarks', 'ground', 'Pirate wreck', {}, k => {
     ] as const)
       k.deco(w + 0.08, 0.2, d + 0.04, c, 0, y, z);
   }
-  for (let z = -12; z < 16; z++) k.deco(z < 10 ? 12 : z < 12 ? 10 : z < 14 ? 7 : 4, 0.02, 0.05, oak, 0, 3.79, z);
-  for (const s of [-1, 1]) {
-    for (const z of [-8, 8]) k.ladder(s * 6, z, 0, 3.8, s < 0 ? 'w' : 'e');
-    for (const z of [-4.6, 4.6]) {
-      k.off(0.38, 1.1, 4.6, timber, s * 5.81, 3.8, z);
-      k.deco(0.45, 0.13, 4.7, GOLD, s * 5.81, 4.8, z);
-      k.post(s * 5.8, z, s < 0 ? 'w' : 'e', 4.9);
-    }
-    for (const z of [-11, -5, -2.5, 2.5, 5]) {
-      // Brass gun ports, kept close to the hull between the two ladders.
-      k.deco(0.104, 1.13, 1.29, '#ce7937', s * 6, 1.55, z);
-      k.deco(0.11, 0.94, 1.1, pitch, s * 6.034, 1.65, z);
-      k.deco(0.115, 0.58, 0.58, '#667080', s * 6.077, 1.836, z);
-      k.deco(0.096, 0.4, 0.4, '#26243a', s * 6.109, 1.928, z);
-      k.deco(0.15, 0.156, 1.36, GOLD, s * 6.059, 2.625, z);
-    }
-    k.crate(s < 0 ? -4 : 3.5, s * 5, 1.35, 3.8);
-    k.deco(0.12, 10.9, 0.12, C.cream, s * 2.9, 3.99, -5.5, { rz: s * 0.566 });
+  for (let z = -12; z < 16; z++) {
+    const [width] = HULL.find(([, d, middle]) => z < middle + d / 2)!;
+    k.deco(width, 0.02, 0.05, oak, 0, 3.79, z);
   }
-  k.off(0.82, 13.45, 0.82, timber, 0, 3.8, -5.5);
-  mainsail(k, -5.5);
-  // A splintered foremast with a few strips of the striped sail left on its spar.
+}
+/** One side of the ship: its ladders, rail, lanterns, guns and shrouds. */
+function broadside(k: Kit, s: number) {
+  for (const z of [-8, 8]) k.ladder(s * 6, z, 0, 3.8, s < 0 ? 'w' : 'e');
+  for (const z of [-4.6, 4.6]) {
+    k.off(0.38, 1.1, 4.6, timber, s * 5.81, 3.8, z);
+    k.deco(0.45, 0.13, 4.7, GOLD, s * 5.81, 4.8, z);
+    k.post(s * 5.8, z, s < 0 ? 'w' : 'e', 4.9);
+  }
+  for (const z of [-11, -5, -2.5, 2.5, 5]) {
+    // Brass gun ports, kept close to the hull between the two ladders.
+    k.deco(0.104, 1.13, 1.29, '#ce7937', s * 6, 1.55, z);
+    k.deco(0.11, 0.94, 1.1, pitch, s * 6.034, 1.65, z);
+    k.deco(0.115, 0.58, 0.58, '#667080', s * 6.077, 1.836, z);
+    k.deco(0.096, 0.4, 0.4, '#26243a', s * 6.109, 1.928, z);
+    k.deco(0.15, 0.156, 1.36, GOLD, s * 6.059, 2.625, z);
+  }
+  k.crate(s < 0 ? -4 : 3.5, s * 5, 1.35, 3.8);
+  k.deco(0.12, 10.9, 0.12, C.cream, s * 2.9, 3.99, -5.5, { rz: s * 0.566 });
+}
+/** Splintered, with a few strips of the striped sail left on its spar. */
+function foremast(k: Kit) {
   k.off(0.68, 6.6, 0.68, timber, 0, 3.8, 8.5);
   k.deco(9, 0.3, 0.3, oak, 0, 9.7, 8.5, { rz: -0.12 });
   for (let i = -4; i <= 4; i++) {
     const h = [2, 1.4, 0.5, 1.3, 2.1, 1.4, 0.9, 1.6, 2.3][i + 4];
     k.deco(1, h, 0.2, i % 2 ? red : ivory, i, 9.75 - i * 0.12 - h, 8.6, { breeze: 0.35 });
   }
-  // A broken railing and the capstan at the bow.
+}
+/** A broken railing, and the capstan. */
+function bow(k: Kit) {
   for (const s of [-1, 1]) {
     for (const [x, z] of [
       [4.8, 11],
@@ -294,11 +317,4 @@ piece('Landmarks', 'ground', 'Pirate wreck', {}, k => {
   for (let i = 0; i < 4; i++) k.deco(1.28, 0.12, 1.28, '#edae67', 0, 4 + i * 0.15, 12.5);
   k.deco(1.55, 0.2, 1.55, pitch, 0, 4.85, 12.5);
   k.deco(2.8, 0.17, 0.23, oak, 0, 4.64, 12.5);
-  k.box(12, 1.5, 4, oak, 0, 3.8, -11);
-  // The two paths round the mainmast lead straight up to the quarterdeck.
-  for (const s of [-1, 1]) k.stairs(s * 1.9, 3.8, -7.5, 2.2, 3, 'n', C.wood);
-  k.off(12, 1, 0.35, timber, 0, 5.3, -12.82);
-  for (const s of [-1, 1]) k.post(s * 5.5, -12.8, 'n', 6.3);
-  figurehead(k);
-  stern(k);
-});
+}

@@ -1,41 +1,21 @@
 // A harbour: its basin of shallow water behind stone quays, jetties out into it, boats tied up along them, and the
 // lighthouse.
-import { type Axis, C, type Kit, door, win } from '../kit.ts';
-import { GOLD, IRON, both, word } from './parts.ts';
+import { type Axis, C, door, type Flags, type Kit, win } from '../kit.ts';
+import { both, GOLD, IRON, link, word } from './parts.ts';
 import { colour, num, piece, yes } from './piece.ts';
 
 export const QUAY = '#a9a49a';
 export const BED = '#b9a77d';
-export const HULL = '#f4ecd6';
+const HULL = '#f4ecd6';
 export const CLOTH = '#f6efe0';
-export const ICE = '#e4f3f6';
-export const SILVER = '#c3ccd6';
+const ICE = '#e4f3f6';
+const SILVER = '#c3ccd6';
 export const TIMBER = '#7a5a3c';
-export const RING = '#f26a2e';
+const RING = '#f26a2e';
 export const TERRACOTTA = '#c8673e';
-export const SLATE = '#3c4a52';
+const SLATE = '#3c4a52';
 const FLAGS = ['#e2433a', '#f6c544', '#2f6fb0', CLOTH, '#2e9a6a'];
-type Flags = Parameters<Kit['deco']>[7];
 
-/** Decoration from one point to another, `w` across and `h` thick. */
-function link(
-  k: Kit,
-  a: [number, number, number],
-  b: [number, number, number],
-  w: number,
-  h: number,
-  c: string,
-  f: Flags = {},
-) {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  k.deco(Math.hypot(dx, dy, dz), h, w, c, a[0] + dx / 2, a[1] + dy / 2 - h / 2, a[2] + dz / 2, {
-    ry: Math.atan2(-dz, dx),
-    rz: Math.atan2(dy, Math.hypot(dx, dz)),
-    ...f,
-  });
-}
 /** A life ring in eight pieces, banded, its middle at x, y, z and facing along an axis. */
 export function lifeRing(k: Kit, ax: Axis, x: number, y: number, z: number, r = 0.34) {
   const l = 2 * r * Math.tan(Math.PI / 8) + 0.05;

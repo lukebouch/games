@@ -1,13 +1,14 @@
 // Castle Creek's countryside: fields and walls, the flock, the windmill farm, and what grows and fishes along the
 // creek.
-import { C, type Kit, door, hash, win } from '../kit.ts';
-import { DARK, TIMBER, both } from './parts.ts';
+import { C, door, type Flags, hash, type Kit, win } from '../kit.ts';
+import { both, DARK, glow, rod, TAU, TIMBER } from './parts.ts';
 import { choice, colour, num, piece, yes } from './piece.ts';
+import type { TrackPoint } from '../world.ts';
 
-type Flags = Parameters<Kit['deco']>[7];
-export const STONE = '#9d9384';
-export const STONE2 = '#867c6f';
-export const STONE3 = '#b4aa99';
+export { rod as beam } from './parts.ts';
+const STONE = '#9d9384';
+const STONE2 = '#867c6f';
+const STONE3 = '#b4aa99';
 export const MOSS = '#6f9a3c';
 export const MOSS2 = '#7f9154';
 const WOOL = '#f3ecdb';
@@ -24,14 +25,12 @@ const STUBBLE = '#cdab62';
 const EARTH = '#b9955b';
 const SOIL = '#7b5634';
 const SOIL2 = '#8f6640';
-export const POPPY = '#e0402e';
-export const SACK = '#d2bb8e';
-export const TIN = '#8d97a8';
+const POPPY = '#e0402e';
+const SACK = '#d2bb8e';
+const TIN = '#8d97a8';
 export const BOARD = '#b98352';
-export const GOLD = '#ffca29';
-export const GREEN = '#2f6b46';
-const glow = { glow: true };
-const TAU = Math.PI * 2;
+const GOLD = '#ffca29';
+const GREEN = '#2f6b46';
 // Chance here is `hash`, never `k.rnd()`: these pieces have twins.
 
 /**
@@ -63,28 +62,6 @@ function low(k: Kit, w: number, d: number) {
       y = Math.min(y, k.surface(Math.min(x, w / 2 - 0.01), Math.min(z, d / 2 - 0.01)));
   }
   return Math.max(-1.5, y) - 0.1;
-}
-/**
- * A timber from one point to another in an upright plane across x or z, so that it still fits when its piece is turned.
- */
-export function beam(
-  k: Kit,
-  [x0, y0, z0]: number[],
-  [x1, y1, z1]: number[],
-  t: number,
-  c: string,
-  f: Flags = {},
-  w = t,
-) {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const dz = z1 - z0;
-  const l = Math.hypot(dx, dy, dz);
-  const x = (x0 + x1) / 2;
-  const y = (y0 + y1 - t) / 2;
-  const z = (z0 + z1) / 2;
-  if (Math.abs(dx) < 1e-6) k.deco(w, t, l, c, x, y, z, { rx: Math.atan2(-dy, dz), ...f });
-  else k.deco(l, t, w, c, x, y, z, { rz: Math.atan2(dy, dx), ...f });
 }
 
 /**
@@ -192,7 +169,7 @@ piece('Cover and props', 'ground', 'Haystack', { look: choice('stack', 'stack', 
     k.deco(w, 0.03, 0.3, HAY2, x, k.surface(x, z), z, { ry: z });
   for (const i of both) k.deco(0.5, 0.16, 0.3, STRAW, i * 0.85, 1.25, i * 0.5, { breeze: 0.3 });
   // The pitchfork, stuck in at a slant.
-  beam(k, [0.9, 1.0, 0.3], [1.65, 2.5, 0.3], 0.07, '#9a6b3e');
+  rod(k, [0.9, 1.0, 0.3], [1.65, 2.5, 0.3], 0.07, '#9a6b3e');
   for (const z of [0.22, 0.3, 0.38]) k.deco(0.05, 0.3, 0.03, C.steel, 0.92, 0.78, z, { rz: -0.46 });
   k.deco(0.05, 0.05, 0.22, C.steel, 1.0, 1.06, 0.3);
 });
@@ -291,7 +268,7 @@ piece(
   (k, { k: s, fruit }) => {
     k.off(0.5 * s, 2 * s + 0.5, 0.5 * s, '#7a5232', 0, -0.5, 0);
     k.deco(0.54 * s, 0.5 * s + 0.5, 0.54 * s, '#ece6d6', 0, -0.5, 0);
-    for (const i of both) beam(k, [0, 1.2 * s, 0], [i * 0.9 * s, 2 * s, 0], 0.24 * s, '#7a5232');
+    for (const i of both) rod(k, [0, 1.2 * s, 0], [i * 0.9 * s, 2 * s, 0], 0.24 * s, '#7a5232');
     // Low, but not so low as to stop anyone walking under it.
     k.off(3.4 * s, 0.95 * s, 3.4 * s, '#459a4e', 0, 1.95 * s, 0, { breeze: 0.16 });
     k.deco(4 * s, 0.8 * s, 2.4 * s, '#4c9a48', 0, 1.85 * s, 0, { breeze: 0.16 });
@@ -400,7 +377,7 @@ piece(
     for (const x of [-1.2, -0.2, 0.9]) k.deco(0.12, 0.06, 0.12, '#f08a2a', x, 0.13, 0.1);
     for (const x of [-1.35, -0.45]) k.deco(0.44, 0.2, 0.44, '#a6d26a', x, 0.12, 0.85);
     // Runner beans up a wigwam of canes, in leaf and flowering red.
-    for (const s of both) beam(k, [0.9 + s * 0.45, 0.1, 0.85], [0.9, 1.7, 0.85], 0.05, '#c9a468');
+    for (const s of both) rod(k, [0.9 + s * 0.45, 0.1, 0.85], [0.9, 1.7, 0.85], 0.05, '#c9a468');
     for (const [x, y, c] of [
       [0.62, 0.35, '#4c9a48'],
       [1.16, 0.6, '#5fa84a'],
@@ -416,16 +393,25 @@ piece(
   },
 );
 
+const FRAME = '#7a5232';
+/** Where the middle of the windmill's sails is, and how long they are. */
+const HUB = { y: 10.4, z: -4.15 };
+const SAIL = 7.2;
 /**
  * A tower mill you can go into: sacks on the ground floor and a ladder up to a lookout over its front. Its sails turn
  * at the back, well over everyone's head.
  */
 piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('#3d3430') }, (k, { walls, cap }) => {
-  const H = 10.4;
-  const R = 7.2;
-  const Z = -4.15;
-  const FRAME = '#7a5232';
-  // A stone footing, deep enough to hide a slope of up to a metre and a half under it.
+  millFoot(k, walls);
+  millStore(k);
+  millstones(k, walls);
+  millHoist(k);
+  millTop(k, walls, cap);
+  fantail(k);
+  sails(k);
+});
+/** The tower's lower half on its stone footing, which is deep enough to hide a slope of up to a metre and a half. */
+function millFoot(k: Kit, walls: string) {
   k.box(6.8, 1.8, 6.8, STONE2, 0, -1.5, 0);
   k.deco(5.2, 0.03, 5.2, '#c9a477', 0, 0.3, 0);
   k.wall('x', 0, 2.8, 6, 3.6, [door(-0.8, 1.4)], walls, 0.3, 0.4, FRAME);
@@ -453,7 +439,9 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
     k.deco(x1 - x0, 0.6, 0.1, STONE, (x0 + x1) / 2, 0.3, -3.02);
   for (const s of both) k.deco(0.1, 0.6, 6.1, STONE, s * 3.02, 0.3, 0);
   k.bracket(0.5, 2.6, 3, 's');
-  // Ground floor: sacks of grain and flour, a hoist chain, and a barrel.
+}
+/** The ground floor: sacks of grain and flour, a hoist chain, and a barrel. */
+function millStore(k: Kit) {
   for (const [x, z, y] of [
     [-2.1, -2.1, 0.3],
     [-1.45, -2.1, 0.3],
@@ -469,14 +457,18 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
   k.deco(0.14, 0.18, 0.06, '#4a4a52', -0.4, 1.15, -0.6);
   k.deco(1.4, 0.02, 1, '#f1ece0', -0.9, 0.31, -1.1);
   k.lamp(-0.9, 3.5, 0.9, 6);
-  // The floor above, with a hole for its ladder by the east wall.
+}
+/**
+ * The floor above, with a hole for its ladder by the east wall: a wide window over the front, small ones each side and
+ * towards the sails, and the millstones.
+ */
+function millstones(k: Kit, walls: string) {
   k.slab([-2.6, -2.6, 2.6, 2.6], 3.9, C.wood, [[1.2, -0.8, 2.3, 0.8]]);
   k.ladder(1.2, 0, 0.3, 3.9, 'e');
   for (const s of both) {
     k.deco(6.1, 0.18, 0.2, FRAME, 0, 3.8, s * 2.95);
     k.deco(0.2, 0.18, 5.7, FRAME, s * 2.95, 3.8, 0);
   }
-  // Upstairs: a wide window over the front, small ones each side and towards the sails, and the millstones.
   k.wall('x', 0, 2.5, 5.4, 3.6, [[0, 1.8, 0.9, 2.1]], walls, 3.9, 0.4, FRAME);
   k.wall('x', 0, -2.5, 5.4, 3.6, [[-1, 0.8, 1.1, 1.9]], walls, 3.9, 0.4, FRAME);
   for (const s of both) k.wall('z', s * 2.5, 0, 4.6, 3.6, [win(-0.4 * s, 0.9)], walls, 3.9, 0.4, FRAME);
@@ -486,7 +478,9 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
   k.deco(0.5, 0.3, 0.5, BOARD, -1.4, 4.75, -1.4);
   for (const s of both) k.deco(0.08, 0.65, 0.08, DARK, -1.4 + s * 0.4, 4.4, -1.4);
   k.off(0.6, 0.7, 0.55, SACK, 1.7, 3.9, -1.8);
-  // Geraniums in a box under the lookout, and a hoist beam out over the east side with a sack on its rope.
+}
+/** Geraniums in a box under the lookout, and a hoist beam out over the east side with a sack on its rope. */
+function millHoist(k: Kit) {
   k.deco(1.9, 0.24, 0.3, GREEN, 0, 4.54, 2.85);
   for (let i = 0; i < 5; i++) k.deco(0.26, 0.18, 0.22, i % 2 ? '#4c9a48' : '#e0402e', -0.72 + i * 0.36, 4.78, 2.85);
   k.deco(1.4, 0.24, 0.24, FRAME, 3.2, 6.8, 0.9);
@@ -494,9 +488,11 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
   k.deco(0.03, 2.9, 0.03, '#c9a468', 3.7, 3.7, 0.9);
   k.deco(0.44, 0.6, 0.36, SACK, 3.7, 3.1, 0.9);
   k.deco(0.16, 0.1, 0.16, '#a88f62', 3.7, 3.7, 0.9);
+}
+/** The top of the tower, the curb the cap turns on, and the cap. */
+function millTop(k: Kit, walls: string, cap: string) {
   k.deco(4.6, 0.12, 4.6, C.wood, 0, 7.38, 0);
   k.lamp(0.6, 7.18, -0.6, 6);
-  // The top of the tower, the curb the cap turns on, and the cap.
   k.deco(5.5, 0.16, 5.5, FRAME, 0, 7.45, 0);
   k.off(4.8, 1.6, 4.8, walls, 0, 7.5, 0);
   k.deco(5.2, 0.26, 5.2, FRAME, 0, 9.1, 0);
@@ -507,9 +503,11 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
     [1.6, 3],
   ].forEach(([w, d], i) => k.off(w, i === 3 ? 0.41 : 0.48, d, cap, 0, 9.36 + i * 0.48, -0.3));
   k.deco(0.3, 0.3, 0.3, GOLD, 0, 11.2, -0.3);
-  k.deco(0.5, 0.5, 1.6, C.trunk, 0, H - 0.25, Z + 1);
-  // A fantail behind the cap, to turn it into the wind.
-  for (const s of both) beam(k, [s * 0.3, 9.5, 2.2], [s * 0.3, 10.5, 3.6], 0.1, FRAME);
+  k.deco(0.5, 0.5, 1.6, C.trunk, 0, HUB.y - 0.25, HUB.z + 1);
+}
+/** Behind the cap, to turn it into the wind. */
+function fantail(k: Kit) {
+  for (const s of both) rod(k, [s * 0.3, 9.5, 2.2], [s * 0.3, 10.5, 3.6], 0.1, FRAME);
   k.moving({ kind: 'wheel', x: 0, y: 10.6, z: 3.65, yaw: 0, r: 0.9 }, () => {
     for (let i = 0; i < 6; i++) {
       const b = (i * TAU) / 6;
@@ -526,26 +524,29 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
     }
     k.deco(0.76, 0.32, 0.32, DARK, 0, 10.44, 3.65);
   });
-  // Four lattice sails, two spread with canvas and two furled.
-  k.moving({ kind: 'wheel', x: 0, y: H, z: Z, yaw: -Math.PI / 2, r: R }, () => {
+}
+/** Four lattice sails, two spread with canvas and two furled. */
+function sails(k: Kit) {
+  const { y: H, z: Z } = HUB;
+  k.moving({ kind: 'wheel', x: 0, y: H, z: Z, yaw: -Math.PI / 2, r: SAIL }, () => {
     k.deco(0.8, 0.8, 0.5, DARK, 0, H - 0.4, Z + 0.1);
     for (let i = 0; i < 4; i++) {
       const a = Math.PI / 4 + (i * Math.PI) / 2;
       const c = Math.cos(a);
       const s = Math.sin(a);
-      const at = (u: number, v: number, z = Z): number[] => [u * c - v * s, H + u * s + v * c, z];
-      beam(k, at(-0.3, 0), at(R, 0), 0.24, '#6b4a2f', {}, 0.24);
-      beam(k, at(1.3, 1.55, Z - 0.08), at(R, 1.55, Z - 0.08), 0.1, FRAME);
-      beam(k, at(1.3, -0.3, Z - 0.08), at(R, -0.3, Z - 0.08), 0.1, FRAME);
+      const at = (u: number, v: number, z = Z): TrackPoint => [u * c - v * s, H + u * s + v * c, z];
+      rod(k, at(-0.3, 0), at(SAIL, 0), 0.24, '#6b4a2f', {}, 0.24);
+      rod(k, at(1.3, 1.55, Z - 0.08), at(SAIL, 1.55, Z - 0.08), 0.1, FRAME);
+      rod(k, at(1.3, -0.3, Z - 0.08), at(SAIL, -0.3, Z - 0.08), 0.1, FRAME);
       for (let j = 0; j < 8; j++) {
-        const u = 1.35 + (j * (R - 1.45)) / 7;
-        beam(k, at(u, -0.3, Z - 0.1), at(u, 1.6, Z - 0.1), 0.08, FRAME);
+        const u = 1.35 + (j * (SAIL - 1.45)) / 7;
+        rod(k, at(u, -0.3, Z - 0.1), at(u, 1.6, Z - 0.1), 0.08, FRAME);
       }
-      if (i % 2) beam(k, at(1.4, 0.3, Z - 0.1), at(R - 0.2, 0.3, Z - 0.1), 0.2, WOOL, {}, 0.2);
-      else beam(k, at(1.35, 0.8, Z + 0.02), at(R - 0.08, 0.8, Z + 0.02), 1.5, WOOL, {}, 0.04);
+      if (i % 2) rod(k, at(1.4, 0.3, Z - 0.1), at(SAIL - 0.2, 0.3, Z - 0.1), 0.2, WOOL, {}, 0.2);
+      else rod(k, at(1.35, 0.8, Z + 0.02), at(SAIL - 0.08, 0.8, Z + 0.02), 1.5, WOOL, {}, 0.04);
     }
   });
-});
+}
 
 /**
  * A plank stage at the creek's edge, its front over the water: a rod in a forked stick with its float bobbing, a bucket
@@ -566,8 +567,8 @@ piece('Cover and props', 'ground', 'Fishing spot', {}, k => {
   // The rod, resting in a fork at the front edge, its line out to a float.
   k.deco(0.05, 0.7, 0.05, TIMBER, -0.2, 0.3, 1.05);
   for (const s of both) k.deco(0.04, 0.22, 0.04, TIMBER, -0.2 + s * 0.05, 0.98, 1.05, { rz: -s * 0.4 });
-  beam(k, [-0.2, 0.34, -0.4], [-0.2, 1.1, 1.05], 0.06, '#9a6b3e');
-  beam(k, [-0.2, 1.1, 1.05], [-0.2, 2, 4.1], 0.04, '#9a6b3e');
+  rod(k, [-0.2, 0.34, -0.4], [-0.2, 1.1, 1.05], 0.06, '#9a6b3e');
+  rod(k, [-0.2, 1.1, 1.05], [-0.2, 2, 4.1], 0.04, '#9a6b3e');
   k.deco(0.12, 0.08, 0.1, C.ink, -0.2, 0.38, -0.25);
   k.deco(0.015, 2.5, 0.015, '#e8e8e8', -0.2, -0.5, 4.1);
   k.moving({ kind: 'rock', x: -0.2, y: -0.6, z: 4.1, yaw: 0, axis: 'lift', swing: 0.07, rate: 2.3 }, () => {
@@ -599,10 +600,10 @@ piece(
       const z = s * 0.72;
       const at = (a: number, r = 0.52) => [-0.3 + r * Math.cos(a), 0.56 + r * Math.sin(a), z];
       for (let j = 0; j < 8; j++)
-        beam(k, at((j * TAU) / 8 + TAU / 16), at(((j + 1) * TAU) / 8 + TAU / 16), 0.1, '#6b4a2f', {}, 0.1);
-      for (const a of [0, Math.PI / 2]) beam(k, at(a), at(a + Math.PI), 0.06, BOARD, {}, 0.06);
+        rod(k, at((j * TAU) / 8 + TAU / 16), at(((j + 1) * TAU) / 8 + TAU / 16), 0.1, '#6b4a2f', {}, 0.1);
+      for (const a of [0, Math.PI / 2]) rod(k, at(a), at(a + Math.PI), 0.06, BOARD, {}, 0.06);
       k.deco(0.22, 0.22, 0.14, DARK, -0.3, 0.45, s * 0.74);
-      beam(k, [0.4, 0.55, s * 0.45], [1.25, 0.04, s * 0.45], 0.1, TIMBER);
+      rod(k, [0.4, 0.55, s * 0.45], [1.25, 0.04, s * 0.45], 0.1, TIMBER);
     }
     k.deco(0.08, 0.08, 0.98, TIMBER, 1.1, 0.06, 0);
     if (load === 'apples') {

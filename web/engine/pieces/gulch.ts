@@ -1,14 +1,33 @@
 // Gold Rush Gulch: the red-rock ravine, the landmarks at its two ends and on its bridge, and what lives along it.
 import type { Axis, Kit } from '../kit.ts';
-import { BOARD, BRASS, DARK, GOLD, INK, IRON, K1, K2, K3, SEAM, TIMBER, WHITE, both, write } from './parts.ts';
+import {
+  beam,
+  BOARD,
+  both,
+  BRASS,
+  DARK,
+  glow,
+  GOLD,
+  INK,
+  IRON,
+  K1,
+  K2,
+  K3,
+  SEAM,
+  TAU,
+  TIMBER,
+  WHITE,
+  write,
+} from './parts.ts';
 import { choice, colour, num, piece } from './piece.ts';
 import type { TrackPoint } from '../world.ts';
 
-export type Flags = Parameters<Kit['deco']>[7];
-export const ROCK = '#c9683c';
+export type { Flags } from '../kit.ts';
+export { beam, glow as lit, TAU } from './parts.ts';
+const ROCK = '#c9683c';
 export const SAGE = '#9fb08a';
 export const FERN = '#7cc267';
-export const CANVAS = '#efe3c2';
+const CANVAS = '#efe3c2';
 export const TRIM = '#cbb98e';
 export const SNAG = '#8a7a68';
 export const WATER = '#52dfe0';
@@ -19,32 +38,8 @@ export const DIRT = '#a8603c';
 export const TIN = '#d5dae0';
 export const STRATA = [K1, '#a8553a', K3, K2, '#f0bd8c', SEAM, ROCK];
 export const BEDS = STRATA.length;
-export const TAU = Math.PI * 2;
-export const lit = { glow: true };
 // Chance here is `hash`, never `k.rnd()`: these pieces have twins.
 
-/**
- * A timber from a to b: along an axis, or leaning in one upright plane, so that it still fits when its piece is turned.
- */
-export function beam(
-  k: Kit,
-  [x0, y0, z0]: TrackPoint,
-  [x1, y1, z1]: TrackPoint,
-  t: number,
-  c: string,
-  f: Flags = {},
-  w = t,
-) {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const dz = z1 - z0;
-  const l = Math.hypot(dx, dy, dz) + t / 2;
-  const x = (x0 + x1) / 2;
-  const y = (y0 + y1 - t) / 2;
-  const z = (z0 + z1) / 2;
-  if (Math.abs(dx) < 1e-6) k.deco(w, t, l, c, x, y, z, { rx: Math.atan2(-dy, dz), ...f });
-  else k.deco(l, t, w, c, x, y, z, { ...(dy ? { rz: Math.atan2(dy, dx) } : { ry: Math.atan2(-dz, dx) }), ...f });
-}
 /** A rim of `n` timbers with spokes, standing across the axis its axle lies along. */
 export function hoop(
   k: Kit,
@@ -190,113 +185,123 @@ piece(
   'ground',
   'Wagon',
   { load: choice('canvas', 'canvas', 'coach', 'hay', 'open', 'ore') },
-  (k, { load }) => {
-    const coach = load === 'coach';
-    const body = coach ? '#2f7f78' : BOARD;
-    const gear = coach ? '#f2c14a' : TIMBER;
-    k.off(3.4, 1.5, 1.7, '#3d2c22', 0, 0, 0);
-    for (const s of both) {
-      k.deco(3.5, 0.72, 0.08, body, 0, 0.8, s * 0.86);
-      k.deco(0.08, 0.72, 1.8, body, s * 1.72, 0.8, 0);
-      k.deco(3.56, 0.1, 0.12, coach ? BRASS : DARK, 0, 1.46, s * 0.88);
-      for (const [x, r] of [
-        [1.15, 0.56],
-        [-1.05, 0.74],
-      ]) {
-        hoop(k, 'z', x, r, s, r, 8, 0.12, gear, 4, 0.1);
-        k.deco(0.24, 0.24, 0.2, DARK, x, r - 0.12, s);
-        k.deco(0.15, 0.15, 0.07, GOLD, x, r - 0.075, s * 1.11, { rz: Math.PI / 4 });
-      }
-      beam(k, [1.7, 0.75, s * 0.3], [3.9, 0.3, s * 0.3], 0.09, gear);
-    }
-    k.deco(0.1, 0.1, 1.3, gear, 3.5, 0.34, 0);
-    if (load === 'open' || load === 'ore') {
-      k.deco(3.3, 0.06, 1.6, DARK, 0, 1.5, 0);
-      k.deco(0.5, 0.1, 1.5, BOARD, 1.4, 1.75, 0);
-      for (const s of both) k.deco(0.34, 0.19, 0.1, TIMBER, 1.4, 1.56, s * 0.6);
-      if (load === 'open') {
-        k.deco(0.8, 0.5, 0.7, '#e2d3ae', -1, 1.56, 0.2);
-        k.deco(0.6, 0.6, 0.6, '#b07a44', 0, 1.56, -0.3);
-        k.deco(0.7, 0.4, 0.6, '#e2d3ae', -0.3, 1.56, 0.4);
-      } else {
-        for (let i = 0; i < 7; i++) {
-          const x = -1.2 + i * 0.36;
-          const z = ((i % 3) - 1) * 0.3;
-          const h = 0.3 + (i % 2) * 0.2 + (i % 3 === 1 ? 0.2 : 0);
-          k.deco(0.9 - (i % 3) * 0.2, h, 0.8, STRATA[i % 5], x, 1.56, z);
-          if (i % 2) k.deco(0.16, 0.14, 0.16, GOLD, x, 1.56 + h, z, lit);
-        }
-      }
-      return;
-    }
-    const top = load === 'canvas' ? CANVAS : coach ? body : '#e3b94a';
-    k.off(3, 1.3, 1.6, top, 0, 1.5, 0);
-    if (load === 'canvas') {
-      // A prairie schooner: hoops under a bonnet, puckered round a dark opening at each end.
-      k.deco(3.1, 0.26, 1.1, CANVAS, 0, 2.8, 0);
-      for (let x = -1.4; x < 1.5; x += 0.7) {
-        k.deco(0.1, 1.34, 1.66, TRIM, x, 1.5, 0);
-        k.deco(0.1, 0.3, 1.16, TRIM, x, 2.8, 0);
-      }
-      // An enamel sunset over two mesas, the mark of the stage line.
-      for (const s of both) {
-        const blue = '#226474';
-        k.deco(3.01, 0.16, 0.079, BARN, 0, 1.62, s * 0.816);
-        k.deco(2.19, 0.89, 0.07, blue, 0, 1.84, s * 0.834);
-        k.deco(2.05, 0.74, 0.06, '#ffbe42', 0, 1.915, s * 0.86);
-        k.deco(0.44, 0.44, 0.05, '#fff6cf', s * 0.375, 2.146, s * 0.887, { rz: Math.PI / 4 });
-        k.deco(2.08, 0.2, 0.052, BARN, 0, 1.89, s * 0.91);
-        k.deco(0.87, 0.23, 0.051, BARN, s * -0.31, 2.071, s * 0.918);
-        k.deco(0.49, 0.22, 0.048, BARN, s * -0.37, 2.258, s * 0.923);
-        k.deco(0.19, 0.37, 0.05, BARN, s * 0.72, 2.057, s * 0.924);
-      }
-      for (const s of both) {
-        k.deco(0.05, 0.95, 1, INK, s * 1.5, 1.6, 0);
-        k.deco(0.12, 0.36, 0.5, CANVAS, s * 1.56, 2.4, 0, { breeze: 0.4 });
-      }
-      k.deco(0.5, 0.1, 1.5, BOARD, 1.75, 1.55, 0);
-    } else if (coach) {
-      // A stagecoach: doors and windows, the driver's box, trunks on the roof and a lamp each side.
-      k.deco(3.2, 0.12, 1.8, BRASS, 0, 2.8, 0);
-      for (const s of both) {
-        for (const x of [-0.95, 0, 0.95]) {
-          k.deco(0.6, 0.5, 0.05, x ? '#fffaf0' : BRASS, x, 2.05, s * 0.8);
-          k.deco(0.46, 0.38, 0.06, INK, x, 2.11, s * 0.81);
-        }
-        k.deco(0.8, 1.4, 0.04, BARN, 0, 0.9, s * 0.9);
-        k.lantern(1.3, 2.3, s * 0.95, 3);
-        k.deco(3.2, 0.2, 0.06, DARK, 0, 3, s * 0.85);
-      }
-      k.deco(0.7, 0.5, 1.5, DARK, 1.85, 1.5, 0);
-      k.deco(0.5, 0.12, 1.4, BARN, 1.9, 2, 0);
-      k.deco(0.6, 0.9, 1.5, DARK, -1.95, 0.9, 0);
-      k.deco(1, 0.45, 0.7, '#8a5a36', -0.6, 2.92, 0.2);
-      k.deco(0.7, 0.35, 0.6, BARN, 0.5, 2.92, -0.25);
-      k.deco(0.5, 0.3, 0.5, TRIM, -0.5, 3.37, 0.1);
-    } else {
-      // Bundles of straw, held by two turns of twine per bale.
-      k.deco(3.035, 0.064, 1.64, '#ba7b2a', 0, 2.055, 0);
-      k.deco(0.048, 1.2, 1.62, '#ba7b2a', 0, 1.51, 0);
-      for (const side of both) {
-        for (const x of [0.38, 1.1]) k.deco(0.064, 1.31, 1.67, '#936132', x * side, 1.5, 0);
-        for (let i = 0; i < 12; i++) {
-          const x = (((i * 7) % 12) - 5.5) * 0.242;
-          const y = 1.62 + 0.22 * (i % 5);
-          k.deco(0.13 + 0.073 * (i % 3), 0.058, 0.039, i % 3 ? '#ffdd71' : '#ce9034', x, y, side * 0.804);
-        }
-      }
-      for (let i = 0; i < 6; i++)
-        k.deco(1.1, 0.3, 1.7 - (i % 2) * 0.3, i % 2 ? '#f0cf6a' : '#d9a93e', -1.2 + i * 0.5, 2.7 + (i % 3) * 0.12, 0, {
-          breeze: 0.15,
-        });
-      for (const x of both) {
-        for (const z of both) k.deco(0.1, 1.5, 0.1, DARK, x * 1.5, 1.5, z * 0.82);
-      }
-      beam(k, [0.4, 2.6, 0], [0.9, 3.9, 0], 0.06, BOARD);
-      k.deco(0.06, 0.3, 0.4, IRON, 0.36, 2.5, 0, { rz: -0.37 });
-    }
-  },
+  (k, { load }) => wagon(k, load),
 );
+type Load = 'canvas' | 'coach' | 'hay' | 'open' | 'ore';
+function wagon(k: Kit, load: Load) {
+  const coach = load === 'coach';
+  const body = coach ? '#2f7f78' : BOARD;
+  const gear = coach ? '#f2c14a' : TIMBER;
+  k.off(3.4, 1.5, 1.7, '#3d2c22', 0, 0, 0);
+  for (const s of both) {
+    k.deco(3.5, 0.72, 0.08, body, 0, 0.8, s * 0.86);
+    k.deco(0.08, 0.72, 1.8, body, s * 1.72, 0.8, 0);
+    k.deco(3.56, 0.1, 0.12, coach ? BRASS : DARK, 0, 1.46, s * 0.88);
+    for (const [x, r] of [
+      [1.15, 0.56],
+      [-1.05, 0.74],
+    ]) {
+      hoop(k, 'z', x, r, s, r, 8, 0.12, gear, 4, 0.1);
+      k.deco(0.24, 0.24, 0.2, DARK, x, r - 0.12, s);
+      k.deco(0.15, 0.15, 0.07, GOLD, x, r - 0.075, s * 1.11, { rz: Math.PI / 4 });
+    }
+    beam(k, [1.7, 0.75, s * 0.3], [3.9, 0.3, s * 0.3], 0.09, gear);
+  }
+  k.deco(0.1, 0.1, 1.3, gear, 3.5, 0.34, 0);
+  if (load === 'open' || load === 'ore') {
+    openWagon(k, load);
+    return;
+  }
+  const top = load === 'canvas' ? CANVAS : coach ? body : '#e3b94a';
+  k.off(3, 1.3, 1.6, top, 0, 1.5, 0);
+  if (load === 'canvas') bonnet(k);
+  else if (coach) stagecoach(k);
+  else haystack(k);
+}
+function openWagon(k: Kit, load: 'open' | 'ore') {
+  k.deco(3.3, 0.06, 1.6, DARK, 0, 1.5, 0);
+  k.deco(0.5, 0.1, 1.5, BOARD, 1.4, 1.75, 0);
+  for (const s of both) k.deco(0.34, 0.19, 0.1, TIMBER, 1.4, 1.56, s * 0.6);
+  if (load === 'open') {
+    k.deco(0.8, 0.5, 0.7, '#e2d3ae', -1, 1.56, 0.2);
+    k.deco(0.6, 0.6, 0.6, '#b07a44', 0, 1.56, -0.3);
+    k.deco(0.7, 0.4, 0.6, '#e2d3ae', -0.3, 1.56, 0.4);
+    return;
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = -1.2 + i * 0.36;
+    const z = ((i % 3) - 1) * 0.3;
+    const h = 0.3 + (i % 2) * 0.2 + (i % 3 === 1 ? 0.2 : 0);
+    k.deco(0.9 - (i % 3) * 0.2, h, 0.8, STRATA[i % 5], x, 1.56, z);
+    if (i % 2) k.deco(0.16, 0.14, 0.16, GOLD, x, 1.56 + h, z, glow);
+  }
+}
+/** A prairie schooner: hoops under a bonnet, puckered round a dark opening at each end. */
+function bonnet(k: Kit) {
+  k.deco(3.1, 0.26, 1.1, CANVAS, 0, 2.8, 0);
+  for (let x = -1.4; x < 1.5; x += 0.7) {
+    k.deco(0.1, 1.34, 1.66, TRIM, x, 1.5, 0);
+    k.deco(0.1, 0.3, 1.16, TRIM, x, 2.8, 0);
+  }
+  // An enamel sunset over two mesas, the mark of the stage line.
+  for (const s of both) {
+    const blue = '#226474';
+    k.deco(3.01, 0.16, 0.079, BARN, 0, 1.62, s * 0.816);
+    k.deco(2.19, 0.89, 0.07, blue, 0, 1.84, s * 0.834);
+    k.deco(2.05, 0.74, 0.06, '#ffbe42', 0, 1.915, s * 0.86);
+    k.deco(0.44, 0.44, 0.05, '#fff6cf', s * 0.375, 2.146, s * 0.887, { rz: Math.PI / 4 });
+    k.deco(2.08, 0.2, 0.052, BARN, 0, 1.89, s * 0.91);
+    k.deco(0.87, 0.23, 0.051, BARN, s * -0.31, 2.071, s * 0.918);
+    k.deco(0.49, 0.22, 0.048, BARN, s * -0.37, 2.258, s * 0.923);
+    k.deco(0.19, 0.37, 0.05, BARN, s * 0.72, 2.057, s * 0.924);
+  }
+  for (const s of both) {
+    k.deco(0.05, 0.95, 1, INK, s * 1.5, 1.6, 0);
+    k.deco(0.12, 0.36, 0.5, CANVAS, s * 1.56, 2.4, 0, { breeze: 0.4 });
+  }
+  k.deco(0.5, 0.1, 1.5, BOARD, 1.75, 1.55, 0);
+}
+/** A stagecoach: doors and windows, the driver's box, trunks on the roof and a lamp each side. */
+function stagecoach(k: Kit) {
+  k.deco(3.2, 0.12, 1.8, BRASS, 0, 2.8, 0);
+  for (const s of both) {
+    for (const x of [-0.95, 0, 0.95]) {
+      k.deco(0.6, 0.5, 0.05, x ? '#fffaf0' : BRASS, x, 2.05, s * 0.8);
+      k.deco(0.46, 0.38, 0.06, INK, x, 2.11, s * 0.81);
+    }
+    k.deco(0.8, 1.4, 0.04, BARN, 0, 0.9, s * 0.9);
+    k.lantern(1.3, 2.3, s * 0.95, 3);
+    k.deco(3.2, 0.2, 0.06, DARK, 0, 3, s * 0.85);
+  }
+  k.deco(0.7, 0.5, 1.5, DARK, 1.85, 1.5, 0);
+  k.deco(0.5, 0.12, 1.4, BARN, 1.9, 2, 0);
+  k.deco(0.6, 0.9, 1.5, DARK, -1.95, 0.9, 0);
+  k.deco(1, 0.45, 0.7, '#8a5a36', -0.6, 2.92, 0.2);
+  k.deco(0.7, 0.35, 0.6, BARN, 0.5, 2.92, -0.25);
+  k.deco(0.5, 0.3, 0.5, TRIM, -0.5, 3.37, 0.1);
+}
+/** Bundles of straw, held by two turns of twine per bale. */
+function haystack(k: Kit) {
+  k.deco(3.035, 0.064, 1.64, '#ba7b2a', 0, 2.055, 0);
+  k.deco(0.048, 1.2, 1.62, '#ba7b2a', 0, 1.51, 0);
+  for (const side of both) {
+    for (const x of [0.38, 1.1]) k.deco(0.064, 1.31, 1.67, '#936132', x * side, 1.5, 0);
+    for (let i = 0; i < 12; i++) {
+      const x = (((i * 7) % 12) - 5.5) * 0.242;
+      const y = 1.62 + 0.22 * (i % 5);
+      k.deco(0.13 + 0.073 * (i % 3), 0.058, 0.039, i % 3 ? '#ffdd71' : '#ce9034', x, y, side * 0.804);
+    }
+  }
+  for (let i = 0; i < 6; i++)
+    k.deco(1.1, 0.3, 1.7 - (i % 2) * 0.3, i % 2 ? '#f0cf6a' : '#d9a93e', -1.2 + i * 0.5, 2.7 + (i % 3) * 0.12, 0, {
+      breeze: 0.15,
+    });
+  for (const x of both) {
+    for (const z of both) k.deco(0.1, 1.5, 0.1, DARK, x * 1.5, 1.5, z * 0.82);
+  }
+  beam(k, [0.4, 2.6, 0], [0.9, 3.9, 0], 0.06, BOARD);
+  k.deco(0.06, 0.3, 0.4, IRON, 0.36, 2.5, 0, { rz: -0.37 });
+}
 
 /** Canvas over a ridge pole, open at both ends: walk through it from south to north. A lantern hangs inside. */
 piece('Buildings', 'ground', 'Prospector tent', { c: colour(CANVAS) }, (k, { c }) => {
@@ -329,12 +334,12 @@ piece('Cover and props', 'ground', 'Sluice box', {}, k => {
   k.deco(3.9, 0.05, 0.76, WATER, 0, 0.82, 0);
   for (let x = -1.6; x < 1.9; x += 0.5) {
     k.deco(0.07, 0.1, 0.78, DARK, x, 0.8, 0);
-    if ((x * 4) % 3) k.deco(0.07, 0.05, 0.07, GOLD, x + 0.12, 0.84, x % 0.3, lit);
+    if ((x * 4) % 3) k.deco(0.07, 0.05, 0.07, GOLD, x + 0.12, 0.84, x % 0.3, glow);
   }
   k.deco(0.9, 0.3, 0.8, '#b9a48e', 2.5, 0, 0.1);
   k.deco(0.5, 0.2, 0.5, '#9a8a78', 2.6, 0.3, 0);
   k.deco(0.5, 0.08, 0.5, IRON, -2.5, 0, 0.3);
-  k.deco(0.24, 0.05, 0.24, GOLD, -2.5, 0.08, 0.3, lit);
+  k.deco(0.24, 0.05, 0.24, GOLD, -2.5, 0.08, 0.3, glow);
 });
 
 piece('Furniture', 'ground', 'Bedroll', {}, k => {

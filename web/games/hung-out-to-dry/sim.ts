@@ -10,94 +10,99 @@ const how = process.argv[4] ?? '1';
 const mixed = how === 'mixed';
 const teams = how === 'teams';
 const skill = mixed || teams ? 1 : +how;
-const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
-let slowest = 0;
-let ms = 0;
-let ticks = 0;
-let bytes = 0;
-let views = 0;
-let draws = 0;
+/** Ticks before the slowest is looked for, as the first are slow while the code warms up. */
+const WARM = 500;
+const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
+const average = (numbers: number[]) => sum(numbers) / Math.max(1, numbers.length);
+
+/** What the server had to do. */
+const work = { ms: 0, slowest: 0, ticks: 0, bytes: 0, views: 0 };
 const tally: Record<string, number> = {};
-const spread: string[] = [];
-const most: number[] = [];
-const carried: number[] = [];
+/** Pieces lost at each cut, and carried by everyone each second. */
 const cuts: number[] = [];
+const carried: number[] = [];
+/** A match each: how it ended, what the winner delivered, how far ahead of the second, and red of blue. */
+const scores: string[] = [];
+const winners: number[] = [];
 const gaps: number[] = [];
-/** By skill, for a mixed sky: how many flew, what they delivered, and what they won. */
-const seats = [0, 0, 0];
-const got = [0, 0, 0];
-const wins = [0, 0, 0];
-const red: number[] = [];
-for (let seed = 1; seed <= runs; seed++) {
-  const t = testMatch(hungOutToDry, 1, { ...rules.defaults(), robots, skill, mode: +teams }, { seed });
-  t.leave(1);
-  t.remove(1);
-  if (mixed)
-    t.m.seats.list.forEach((s, i) => {
-      s.brain.level = (i + seed) % 3;
+const redAhead: number[] = [];
+/** For a mixed sky, by skill: how many flew, what they delivered, and what they won. */
+const bySkill = ['easy', 'normal', 'hard'].map(name => ({ name, flew: 0, delivered: 0, wins: 0 }));
+
+type Game = ReturnType<typeof start>;
+function start(seed: number) {
+  const game = testMatch(hungOutToDry, 1, { ...rules.defaults(), robots, skill, mode: +teams }, { seed });
+  game.leave(1);
+  game.remove(1);
+  if (mixed) {
+    game.m.seats.list.forEach((seat, i) => {
+      seat.brain.level = (i + seed) % 3;
     });
-  while (!t.over) {
-    const a = performance.now();
-    t.tick();
-    const d = performance.now() - a;
-    ms += d;
-    ticks++;
-    if (ticks > 500) slowest = Math.max(slowest, d);
-    if (t.ticks % 2 === 0) {
-      const v = t.view();
-      bytes += JSON.stringify({ v, o: t.own(1) }).length;
-      views++;
-      for (const e of v.events) {
-        if (e.e === 'cut') cuts.push(e.n);
-      }
-    }
-    if (t.ticks % 60 === 0) {
-      for (const s of t.m.seats.list) carried.push(s.kinds.length);
+  }
+  return game;
+}
+function tick(game: Game) {
+  const began = performance.now();
+  game.tick();
+  const took = performance.now() - began;
+  work.ms += took;
+  work.ticks++;
+  if (work.ticks > WARM) work.slowest = Math.max(work.slowest, took);
+  if (game.ticks % 2 === 0) {
+    const view = game.view();
+    work.bytes += JSON.stringify({ v: view, o: game.own(1) }).length;
+    work.views++;
+    for (const e of view.events) {
+      if (e.e === 'cut') cuts.push(e.n);
     }
   }
-  const list = [...t.m.seats.list].sort((a, b) => b.score - a.score);
-  const s = list.map(s => s.score);
-  for (const q of list) {
-    const l = q.brain.level ?? skill;
-    seats[l]++;
-    got[l] += q.score;
-    if (q.score === s[0]) wins[l] += 1 / list.filter(o => o.score === s[0]).length;
+  if (game.ticks % 60 === 0) {
+    for (const seat of game.m.seats.list) carried.push(seat.kinds.length);
+  }
+}
+function countUp({ m: match }: Game) {
+  const seats = [...match.seats.list].sort((a, b) => b.score - a.score);
+  const [best, second = 0] = seats.map(s => s.score);
+  const won = seats.filter(s => s.score === best).length;
+  for (const seat of seats) {
+    const of = bySkill[seat.brain.level ?? skill];
+    of.flew++;
+    of.delivered += seat.score;
+    if (seat.score === best) of.wins += 1 / won;
+  }
+  if (teams) redAhead.push(match.won[0] - match.won[1]);
+  scores.push(teams ? match.won.join('-') : seats.map(s => s.score).join('/'));
+  winners.push(best);
+  gaps.push(best - second);
+  for (const [what, n] of Object.entries(match.tally)) tally[what] = (tally[what] ?? 0) + n;
+}
+function* report() {
+  yield `${runs} matches of ${robots + (robots ? 1 : 0)} planes or so, ${how}`;
+  yield `  scores    ${scores.slice(0, 12).join('  ')}`;
+  yield `  winner    ${average(winners).toFixed(1)} delivered, ${average(gaps).toFixed(1)} ahead of second`;
+  if (mixed) {
+    for (const { name, flew, delivered, wins } of bySkill) {
+      const share = ((wins / flew) * 100).toFixed(0);
+      yield `  ${name.padEnd(9)} ${(delivered / flew).toFixed(1)} delivered, wins ${share}% of matches it flies in`;
+    }
   }
   if (teams) {
-    red.push(t.m.won[0] - t.m.won[1]);
-    if (t.m.won[0] === t.m.won[1]) draws++;
+    const apart = average(redAhead.map(Math.abs)).toFixed(1);
+    const drawn = redAhead.filter(n => !n).length;
+    yield `  teams     ${apart} apart, red ahead by ${average(redAhead).toFixed(1)}, ${drawn} drawn`;
   }
-  spread.push(teams ? t.m.won.join('-') : s.join('/'));
-  most.push(s[0]);
-  gaps.push(s[0] - (s[1] ?? 0));
-  for (const [k, n] of Object.entries(t.m.tally)) tally[k] = (tally[k] ?? 0) + n;
+  const each = Object.entries(tally).map(([what, n]) => `${what} ${(n / runs).toFixed(1)}`);
+  yield `  a match   ${each.join(', ')}`;
+  yield `  a cut     ${average(cuts).toFixed(1)} pieces; carried on average ${average(carried).toFixed(1)}`;
+  const { ms, slowest, ticks, bytes, views } = work;
+  const size = `${Math.round(bytes / views)} bytes a view`;
+  const circle = `turning circle ${(physics.CRUISE / physics.TURN).toFixed(0)} m`;
+  yield `  server    ${(ms / ticks).toFixed(3)} ms a tick, slowest ${slowest.toFixed(1)}; ${size}; ${circle}`;
 }
-const per = (n: number) => (n / runs).toFixed(1);
-console.log(
-  `${runs} matches of ${robots + (robots ? 1 : 0)} planes or so, ${how}\n  scores    ${spread.slice(0, 12).join('  ')}`,
-);
-console.log(`  winner    ${(sum(most) / runs).toFixed(1)} delivered, ${(sum(gaps) / runs).toFixed(1)} ahead of second`);
-if (mixed)
-  console.log(
-    ['easy', 'normal', 'hard']
-      .map(
-        (n, i) =>
-          `  ${n.padEnd(9)} ${(got[i] / seats[i]).toFixed(1)} delivered, wins ${((wins[i] / seats[i]) * 100).toFixed(0)}% of matches it flies in`,
-      )
-      .join('\n'),
-  );
-if (teams)
-  console.log(
-    `  teams     ${(sum(red.map(Math.abs)) / runs).toFixed(1)} apart, red ahead by ${(sum(red) / runs).toFixed(1)}, ${draws} drawn`,
-  );
-console.log(
-  `  a match   ${Object.entries(tally)
-    .map(([k, n]) => `${k} ${per(n)}`)
-    .join(', ')}`,
-);
-console.log(
-  `  a cut     ${(sum(cuts) / Math.max(1, cuts.length)).toFixed(1)} pieces; carried on average ${(sum(carried) / carried.length).toFixed(1)}`,
-);
-console.log(
-  `  server    ${(ms / ticks).toFixed(3)} ms a tick, slowest ${slowest.toFixed(1)}; ${Math.round(bytes / views)} bytes a view; turning circle ${(physics.CRUISE / physics.TURN).toFixed(0)} m`,
-);
+
+for (let seed = 1; seed <= runs; seed++) {
+  const game = start(seed);
+  while (!game.over) tick(game);
+  countUp(game);
+}
+for (const line of report()) console.log(line);

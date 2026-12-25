@@ -14,19 +14,26 @@ const KEPT = Math.ceil((LEAD + GAP * FULL) / STEP) + 6;
  * How far the line has sagged below the way it came, and blown out to the right of it, which is where its owner can see
  * it without it being in the way.
  */
-const sag = (s: number) => 1.7 * (1 - Math.exp(-s / 10));
-const aside = (s: number) => 8 * (1 - Math.exp(-s / 9));
+const sag = (along: number) => 1.7 * (1 - Math.exp(-along / 10));
+const aside = (along: number) => 8 * (1 - Math.exp(-along / 9));
 /** Half of the length of the way that each piece hangs from the middle of. */
 const SOFT = 3.5;
-const PLACES = 128;
-const way = new Float64Array(PLACES * 7);
-const A = new Float64Array(3);
-const B = new Float64Array(3);
-const C = new Float64Array(3);
-const D = new Float64Array(3);
-const E = new Float64Array(3);
+/**
+ * The way behind the plane being worked on, written over each time. Each mark on it has how far along it is, where, and
+ * the sum of all of the way up to it as x, y, z, so that the middle of any length of it is at hand.
+ */
+const MARKS = 128;
+const PER_MARK = 7;
+const way = new Float64Array(MARKS * PER_MARK);
+/** The sum of the way up to where a piece hangs from, and up to one and two halves of its length before and after. */
+const sumBefore2 = new Float64Array(3);
+const sumBefore = new Float64Array(3);
+const sumHere = new Float64Array(3);
+const sumAfter = new Float64Array(3);
+const sumAfter2 = new Float64Array(3);
 /** `Math.hypot` leaves something to clear away each time, and this is asked hundreds of times a frame. */
-const far = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+const part = (t: number) => Math.max(0, Math.min(1, t));
+const far = (dx: number, dy: number, dz: number) => Math.sqrt(dx * dx + dy * dy + dz * dz);
 export const lengthOf = (n: number) => (n ? LEAD + (n - 1) * GAP : 0);
 
 export class Trail {
@@ -37,90 +44,99 @@ export class Trail {
   }
   push(x: number, y: number, z: number) {
     const last = this.pts[0];
-    const d = last ? far(x - last.x, y - last.y, z - last.z) : Infinity;
-    if (d > 40) this.reset();
-    if (d < STEP) return;
+    const gap = last ? far(x - last.x, y - last.y, z - last.z) : Infinity;
+    if (gap > 40) this.reset();
+    if (gap < STEP) return;
     // The oldest is written over, as this goes on in every frame.
-    const p = this.pts.length >= KEPT ? this.pts.pop()! : { x, y, z };
-    p.x = x;
-    p.y = y;
-    p.z = z;
-    this.pts.unshift(p);
+    const point = this.pts.length >= KEPT ? this.pts.pop()! : { x, y, z };
+    point.x = x;
+    point.y = y;
+    point.z = z;
+    this.pts.unshift(point);
   }
   /**
    * Where the tail is and then each of `n` pieces, as x, y, z. Until there is enough way behind it, the rest hang at
    * its end.
    */
   hang(x: number, y: number, z: number, n: number, out: number[]) {
-    const { pts } = this;
-    const most = LEAD + (n - 1) * GAP + SOFT * 2;
     out[0] = x;
     out[1] = y;
     out[2] = z;
     out.length = 3 + n * 3;
     if (!n) return out;
-    // How far along each place on the way is, and the sum of all of the way up to it, so that the middle of any length
-    // of it is at hand.
-    let m = 0;
+    const marks = this.measure(x, y, z, LEAD + (n - 1) * GAP + SOFT * 2);
+    let from = 0;
+    let rightX = 0;
+    let rightZ = 0;
+    for (let piece = 0; piece < n; piece++) {
+      // Each hangs from the middle of a length of the way, and which way is right goes by twice as much of it. A line
+      // that took every corner sharply, as at a barrel roll, would shake all along.
+      const along = LEAD + piece * GAP;
+      const half = Math.min(SOFT, along / 2);
+      while (from < marks && way[(from + 1) * PER_MARK] <= along - 2 * half) from++;
+      sum(from, marks, along - 2 * half, sumBefore2);
+      sum(from, marks, along - half, sumBefore);
+      sum(from, marks, along, sumHere);
+      sum(from, marks, along + half, sumAfter);
+      sum(from, marks, along + 2 * half, sumAfter2);
+      const dx = sumAfter2[0] - 2 * sumHere[0] + sumBefore2[0];
+      const dz = sumAfter2[2] - 2 * sumHere[2] + sumBefore2[2];
+      const length = Math.hypot(dx, dz);
+      if (length > 1e-6) {
+        rightX = dz / length;
+        rightZ = -dx / length;
+      }
+      const at = 3 + piece * 3;
+      const blown = aside(along);
+      out[at] = (sumAfter[0] - sumBefore[0]) / (2 * half) + rightX * blown;
+      out[at + 1] = (sumAfter[1] - sumBefore[1]) / (2 * half) - sag(along);
+      out[at + 2] = (sumAfter[2] - sumBefore[2]) / (2 * half) + rightZ * blown;
+    }
+    return out;
+  }
+  /** Marks out the way back from where the plane is, for `most` metres. Gives back the last mark. */
+  private measure(x: number, y: number, z: number, most: number) {
+    const { pts } = this;
+    let marks = 0;
     way[0] = 0;
     way[1] = x;
     way[2] = y;
     way[3] = z;
     way[4] = way[5] = way[6] = 0;
-    for (let i = 0; i < pts.length && m < PLACES - 1 && way[m * 7] < most; i++) {
-      const p = pts[i];
-      const a = m * 7;
-      const l = far(p.x - way[a + 1], p.y - way[a + 2], p.z - way[a + 3]);
-      if (l < 1e-6) continue;
-      const b = ++m * 7;
-      way[b] = way[a] + l;
-      way[b + 1] = p.x;
-      way[b + 2] = p.y;
-      way[b + 3] = p.z;
-      for (let j = 1; j < 4; j++) way[b + 3 + j] = way[a + 3 + j] + ((way[a + j] + way[b + j]) / 2) * l;
+    for (let i = 0; i < pts.length && marks < MARKS - 1 && way[marks * PER_MARK] < most; i++) {
+      const point = pts[i];
+      const last = marks * PER_MARK;
+      const length = far(point.x - way[last + 1], point.y - way[last + 2], point.z - way[last + 3]);
+      if (length < 1e-6) continue;
+      const mark = ++marks * PER_MARK;
+      way[mark] = way[last] + length;
+      way[mark + 1] = point.x;
+      way[mark + 2] = point.y;
+      way[mark + 3] = point.z;
+      for (let j = 1; j < 4; j++)
+        way[mark + 3 + j] = way[last + 3 + j] + ((way[last + j] + way[mark + j]) / 2) * length;
     }
-    let from = 0;
-    let rx = 0;
-    let rz = 0;
-    for (let k = 0; k < n; k++) {
-      // Each hangs from the middle of a length of the way, and which way is right goes by twice as much of it. A line
-      // that took every corner sharply, as at a barrel roll, would shake all along.
-      const want = LEAD + k * GAP;
-      const r = Math.min(SOFT, want / 2);
-      const o = aside(want);
-      const q = 3 + k * 3;
-      while (from < m && way[(from + 1) * 7] <= want - 2 * r) from++;
-      sum(from, m, want - 2 * r, A);
-      sum(from, m, want - r, B);
-      sum(from, m, want, C);
-      sum(from, m, want + r, D);
-      sum(from, m, want + 2 * r, E);
-      const dx = E[0] - 2 * C[0] + A[0];
-      const dz = E[2] - 2 * C[2] + A[2];
-      const d = Math.hypot(dx, dz);
-      if (d > 1e-6) {
-        rx = dz / d;
-        rz = -dx / d;
-      }
-      out[q] = (D[0] - B[0]) / (2 * r) + rx * o;
-      out[q + 1] = (D[1] - B[1]) / (2 * r) - sag(want);
-      out[q + 2] = (D[2] - B[2]) / (2 * r) + rz * o;
-    }
-    return out;
+    return marks;
   }
 }
 /**
- * The sum of the way up to `s` along it, into `to`. Past its end it stays there. `i` is a place before that, of `m`.
+ * The sum of the way up to `along` it, into `to`. Past its end it stays there. `mark` is one before that, of `marks`.
  */
-function sum(i: number, m: number, s: number, to: Float64Array) {
-  while (i < m && way[(i + 1) * 7] <= s) i++;
-  const a = i * 7;
-  const d = s - way[a];
-  const l = i < m ? way[a + 7] - way[a] : 1;
-  for (let j = 0; j < 3; j++)
-    to[j] = way[a + 4 + j] + way[a + 1 + j] * d + (i < m ? ((way[a + 8 + j] - way[a + 1 + j]) * d * d) / (2 * l) : 0);
+function sum(mark: number, marks: number, along: number, to: Float64Array) {
+  while (mark < marks && way[(mark + 1) * PER_MARK] <= along) mark++;
+  const at = mark * PER_MARK;
+  const next = at + PER_MARK;
+  const over = along - way[at];
+  for (let j = 0; j < 3; j++) {
+    const here = way[at + 1 + j];
+    const curve = mark < marks ? ((way[next + 1 + j] - here) * over * over) / (2 * (way[next] - way[at])) : 0;
+    to[j] = way[at + 4 + j] + here * over + curve;
+  }
 }
-/** How near two lengths come to each other, squared. */
+/**
+ * How near two lengths come to each other, squared: from a to b, and from c to d. Numbers rather than points, as every
+ * piece of every line is asked about for every wing and pin.
+ */
 function nearest(
   ax: number,
   ay: number,
@@ -135,6 +151,7 @@ function nearest(
   dy: number,
   dz: number,
 ) {
+  // Along each of them, and from the start of the second to that of the first.
   const ux = bx - ax;
   const uy = by - ay;
   const uz = bz - az;
@@ -144,31 +161,31 @@ function nearest(
   const rx = ax - cx;
   const ry = ay - cy;
   const rz = az - cz;
-  const a = ux * ux + uy * uy + uz * uz;
-  const e = vx * vx + vy * vy + vz * vz;
-  const f = vx * rx + vy * ry + vz * rz;
-  const c = ux * rx + uy * ry + uz * rz;
-  const b = ux * vx + uy * vy + uz * vz;
-  const den = a * e - b * b;
-  const lim = (t: number) => Math.max(0, Math.min(1, t));
-  let s = den > 1e-9 ? lim((b * f - c * e) / den) : 0;
-  let t = e > 1e-9 ? (b * s + f) / e : 0;
+  const uu = ux * ux + uy * uy + uz * uz;
+  const vv = vx * vx + vy * vy + vz * vz;
+  const vr = vx * rx + vy * ry + vz * rz;
+  const ur = ux * rx + uy * ry + uz * rz;
+  const uv = ux * vx + uy * vy + uz * vz;
+  const apart = uu * vv - uv * uv;
+  // How far along each is nearest to the other, 0 to 1.
+  let s = apart > 1e-9 ? part((uv * vr - ur * vv) / apart) : 0;
+  let t = vv > 1e-9 ? (uv * s + vr) / vv : 0;
   if (t < 0) {
     t = 0;
-    s = a > 1e-9 ? lim(-c / a) : 0;
+    s = uu > 1e-9 ? part(-ur / uu) : 0;
   } else if (t > 1) {
     t = 1;
-    s = a > 1e-9 ? lim((b - c) / a) : 0;
+    s = uu > 1e-9 ? part((uv - ur) / uu) : 0;
   }
   const x = rx + ux * s - vx * t;
   const y = ry + uy * s - vy * t;
   const z = rz + uz * s - vz * t;
   return x * x + y * y + z * z;
 }
-/** The first piece of the `n` on a line that comes this `near` to the way from one place to another, or -1. */
+/** The first of the `pieces` on a line that comes this `near` to the way from one place to another, or -1. */
 export function struck(
-  l: readonly number[],
-  n: number,
+  line: readonly number[],
+  pieces: number,
   near: number,
   ax: number,
   ay: number,
@@ -177,61 +194,65 @@ export function struck(
   by: number,
   bz: number,
 ) {
-  for (let i = 0, m = Math.min(n, l.length / 3 - 1); i < m; i++) {
+  for (let i = 0, m = Math.min(pieces, line.length / 3 - 1); i < m; i++) {
     const j = i * 3;
-    if (nearest(ax, ay, az, bx, by, bz, l[j], l[j + 1], l[j + 2], l[j + 3], l[j + 4], l[j + 5]) < near * near) return i;
+    if (
+      nearest(ax, ay, az, bx, by, bz, line[j], line[j + 1], line[j + 2], line[j + 3], line[j + 4], line[j + 5]) <
+      near * near
+    )
+      return i;
   }
   return -1;
 }
 /** The first piece of it that someone's wings go through, or -1. */
-export function clipped(l: readonly number[], n: number, b: Body) {
-  const a = lean(b);
-  const h = SPAN / 2;
-  const x = Math.cos(b.yaw) * Math.cos(a) * h;
-  const y = Math.sin(a) * h;
-  const z = -Math.sin(b.yaw) * Math.cos(a) * h;
-  return struck(l, n, CUT, b.x - x, b.y - y, b.z - z, b.x + x, b.y + y, b.z + z);
+export function clipped(line: readonly number[], pieces: number, body: Body) {
+  const tilt = lean(body);
+  const half = SPAN / 2;
+  const x = Math.cos(body.yaw) * Math.cos(tilt) * half;
+  const y = Math.sin(tilt) * half;
+  const z = -Math.sin(body.yaw) * Math.cos(tilt) * half;
+  return struck(line, pieces, CUT, body.x - x, body.y - y, body.z - z, body.x + x, body.y + y, body.z + z);
 }
 /**
  * How a clothespin fired from `b` flies. There is a little help: it goes for the nearest of these lines that it is
  * nearly pointed at.
  */
 export function aim(
-  b: Pick<Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>,
+  from: Pick<Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>,
   lines: { hang: number[]; yaw: number; v: number }[],
 ): Vec {
-  const c = Math.cos(b.pitch);
-  let d = [-Math.sin(b.yaw) * c, Math.sin(b.pitch), -Math.cos(b.yaw) * c];
+  const level = Math.cos(from.pitch);
+  let way = [-Math.sin(from.yaw) * level, Math.sin(from.pitch), -Math.cos(from.yaw) * level];
   let best = Math.cos(PIN_CONE);
-  for (const { hang: h, yaw, v } of lines) {
-    for (let i = 3; i < h.length; i += 3) {
-      const x = h[i] - b.x;
-      const y = h[i + 1] - b.y;
-      const z = h[i + 2] - b.z;
-      const r = far(x, y, z);
-      const t = r / PIN_SPEED;
-      if (r > 75 || r < 1) continue;
+  for (const { hang, yaw, v } of lines) {
+    for (let i = 3; i < hang.length; i += 3) {
+      const x = hang[i] - from.x;
+      const y = hang[i + 1] - from.y;
+      const z = hang[i + 2] - from.z;
+      const away = far(x, y, z);
+      const t = away / PIN_SPEED;
+      if (away > 75 || away < 1) continue;
       // Where that piece will be, as the line goes the way the plane went.
       const ax = x - Math.sin(yaw) * v * t * 0.6;
       const az = z - Math.cos(yaw) * v * t * 0.6;
-      const l = far(ax, y, az);
-      const dot = (ax * d[0] + y * d[1] + az * d[2]) / l;
+      const length = far(ax, y, az);
+      const dot = (ax * way[0] + y * way[1] + az * way[2]) / length;
       if (dot > best) {
         best = dot;
-        d = [ax / l, y / l, az / l];
+        way = [ax / length, y / length, az / length];
       }
     }
   }
-  return [d[0] * PIN_SPEED, d[1] * PIN_SPEED, d[2] * PIN_SPEED];
+  return [way[0] * PIN_SPEED, way[1] * PIN_SPEED, way[2] * PIN_SPEED];
 }
 /** Where something that came loose is, and whether it has come to rest. */
-export function falling(l: Loose, time: number, out = { x: 0, y: 0, z: 0, down: false }) {
-  const t = Math.max(0, time - l.t);
+export function falling(piece: Loose, time: number, out = { x: 0, y: 0, z: 0, down: false }) {
+  const t = Math.max(0, time - piece.t);
   const drift = (1 - Math.exp(-1.3 * t)) / 1.3;
   const sway = Math.min(1, t) * 1.3;
-  const x = l.x + l.vx * drift + Math.sin(t * 1.9 + l.id) * sway;
-  const z = l.z + l.vz * drift + Math.cos(t * 1.6 + l.id * 2) * sway;
-  const y = l.y - FALL * Math.max(0, t - 0.3 * (1 - Math.exp(-3 * t)));
+  const x = piece.x + piece.vx * drift + Math.sin(t * 1.9 + piece.id) * sway;
+  const z = piece.z + piece.vz * drift + Math.cos(t * 1.6 + piece.id * 2) * sway;
+  const y = piece.y - FALL * Math.max(0, t - 0.3 * (1 - Math.exp(-3 * t)));
   const floor = surface(x, z) + 0.7;
   out.x = x;
   out.y = Math.max(floor, y);

@@ -25,75 +25,79 @@ const at = (i: number, j: number) => dice[((i & 255) << 8) | (j & 255)];
 function noise(x: number, z: number) {
   const i = Math.floor(x);
   const j = Math.floor(z);
-  let f = x - i;
-  let g = z - j;
-  f = f * f * (3 - 2 * f);
-  g = g * g * (3 - 2 * g);
-  return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+  let u = x - i;
+  let v = z - j;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
 }
 /** Soft lumps, about 0 to 1. */
 export function lumps(x: number, z: number) {
-  let a = 0.5;
-  let t = 0;
+  let height = 0.5;
+  let sum = 0;
   for (let i = 0; i < 6; i++) {
-    t += a * noise(x, z);
-    const q = x * 1.6 - z * 1.2;
+    sum += height * noise(x, z);
+    const turned = x * 1.6 - z * 1.2;
     z = x * 1.2 + z * 1.6;
-    x = q;
-    a *= 0.5;
+    x = turned;
+    height *= 0.5;
   }
-  return t;
+  return sum;
 }
 function ridges(x: number, z: number) {
-  let a = 0.55;
-  let t = 0;
-  let w = 1;
+  let height = 0.55;
+  let sum = 0;
+  let weight = 1;
   for (let i = 0; i < 6; i++) {
-    let v = 1 - Math.abs(2 * noise(x, z) - 1);
-    v *= v * w;
-    w = Math.min(1, v * 1.8);
-    t += a * v;
-    const q = x * 1.6 - z * 1.2;
+    let ridge = 1 - Math.abs(2 * noise(x, z) - 1);
+    ridge *= ridge * weight;
+    weight = Math.min(1, ridge * 1.8);
+    sum += height * ridge;
+    const turned = x * 1.6 - z * 1.2;
     z = x * 1.2 + z * 1.6;
-    x = q;
-    a *= 0.5;
+    x = turned;
+    height *= 0.5;
   }
-  return t;
+  return sum;
 }
 export const smooth = (a: number, b: number, x: number) => {
   x = clamp((x - a) / (b - a), 0, 1);
   return x * x * (3 - 2 * x);
 };
-const hill = (x: number, z: number, a: number, b: number, w: number) =>
-  Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (w * w));
+const hill = (x: number, z: number, atX: number, atZ: number, wide: number) =>
+  Math.exp(-((x - atX) ** 2 + (z - atZ) ** 2) / (wide * wide));
 
 // ---- ground ----
 /** The middle of the fjord at this z. */
 export const fjord = (z: number) => 45 * Math.sin((z - 560) * 0.0075 + 0.6) + 10;
 function shape(x: number, z: number) {
-  const w = lumps(x * 0.012, (z - 560) * 0.012) - 0.5;
-  const r = Math.hypot(x / 1.25, z) + w * 190;
-  const n = z - 560;
-  let h = DEEP + 29 * smooth(470, 400, r);
-  if (h > 0) {
-    const m =
-      210 * hill(x, n, -250, -560, 125) +
-      150 * hill(x, n, -250, -310, 90) +
-      300 * hill(x, n, 230, -690, 150) +
-      120 * hill(x, n, 285, -370, 105) +
-      190 * hill(x, n, -80, -880, 130);
-    h += m * (0.35 + 0.95 * ridges(x * 0.011 + 3, n * 0.011)) + (lumps(x * 0.04, n * 0.04) - 0.4) * 16;
+  const wobble = lumps(x * 0.012, (z - 560) * 0.012) - 0.5;
+  const out = Math.hypot(x / 1.25, z) + wobble * 190;
+  const north = z - 560;
+  let height = DEEP + 29 * smooth(470, 400, out);
+  if (height > 0) {
+    const mountains =
+      210 * hill(x, north, -250, -560, 125) +
+      150 * hill(x, north, -250, -310, 90) +
+      300 * hill(x, north, 230, -690, 150) +
+      120 * hill(x, north, 285, -370, 105) +
+      190 * hill(x, north, -80, -880, 130);
+    height +=
+      mountains * (0.35 + 0.95 * ridges(x * 0.011 + 3, north * 0.011)) + (lumps(x * 0.04, north * 0.04) - 0.4) * 16;
   }
-  return h - Math.max(0, h - DEEP - 2) * smooth(82, 42, Math.abs(x - fjord(z)) + w * 30) * smooth(-240, -130, z);
+  return (
+    height -
+    Math.max(0, height - DEEP - 2) * smooth(82, 42, Math.abs(x - fjord(z)) + wobble * 30) * smooth(-240, -130, z)
+  );
 }
 const ROW = CELLS + 1;
 const grid = new Float32Array(ROW * ROW).fill(NaN);
 /** The ground at a corner of the squares. Worked out when first asked for, so nobody has to wait for all of it. */
 export function corner(i: number, j: number) {
-  const n = j * ROW + i;
-  const h = grid[n];
+  const at = j * ROW + i;
+  const height = grid[at];
   // NaN is the only thing that isn't itself.
-  return h === h ? h : (grid[n] = shape(i * STEP - HALF, j * STEP - HALF));
+  return height === height ? height : (grid[at] = shape(i * STEP - HALF, j * STEP - HALF));
 }
 /** How high the ground is, or how deep the sea. */
 export function ground(x: number, z: number) {
@@ -120,12 +124,12 @@ export function highest(x: number, z: number, dx: number, dz: number, far: numbe
 
 /** Whether the land is between a place and the sun. */
 export function shaded(x: number, y: number, z: number, [sx, sy, sz]: readonly [number, number, number]) {
-  const f = Math.hypot(sx, sz);
-  const rise = sy / f;
+  const flat = Math.hypot(sx, sz);
+  const rise = sy / flat;
   for (let t = 8; t < 500; t *= 1.3) {
     const up = y + 1 + t * rise;
     if (up > 345) return false;
-    if (ground(x + (sx / f) * t, z + (sz / f) * t) > up) return true;
+    if (ground(x + (sx / flat) * t, z + (sz / flat) * t) > up) return true;
   }
   return false;
 }
@@ -137,28 +141,30 @@ const HOUSE_H = 8.5;
 let village: House[] | null = null;
 export function houses(): House[] {
   if (village) return village;
-  const r = rng(31);
+  const random = rng(31);
   const all: House[] = [];
-  for (let i = 0; i < 1200 && all.length < 85; i++) {
-    const z = 410 - r() * 480;
-    const d = r() < 0.5 ? -1 : 1;
-    const x = fjord(z) + d * (62 + r() * 65);
-    const yaw = r() * 0.7 + d * 1.4;
+  for (let tries = 0; tries < 1200 && all.length < 85; tries++) {
+    const z = 410 - random() * 480;
+    const side = random() < 0.5 ? -1 : 1;
+    const x = fjord(z) + side * (62 + random() * 65);
+    const yaw = random() * 0.7 + side * 1.4;
     const y = ground(x, z);
     if (y < 3 || y > 26 || Math.abs(ground(x + 4, z) - y) > 2.5 || all.some(h => Math.hypot(h.x - x, h.z - z) < 10))
       continue;
     // On a slope it is built up, or its windows and doors would be in the hill behind it.
-    const s = Math.sin(yaw);
-    const c = Math.cos(yaw);
-    const high = Math.max(...[-3, 3].flatMap(u => [-4, 4].map(v => ground(x + u * c + v * s, z - u * s + v * c))));
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    const high = Math.max(
+      ...[-3, 3].flatMap(u => [-4, 4].map(v => ground(x + u * cos + v * sin, z - u * sin + v * cos))),
+    );
     all.push({ x, y: Math.max(y - 1, high - 2.9), z, yaw, kind: all.length });
   }
   // Not where a pole for the washing stands, nor a pier of the bridge.
   const posts = [
-    ...strung().flatMap(s => [s.a, s.b].map(([x, , z]) => ({ x, z, r: 5 }))),
-    ...[-1, 1].map(s => ({ x: BRIDGE.x + s * (BRIDGE.reach - 3), z: BRIDGE.z, r: 9 })),
+    ...strung().flatMap(line => [line.a, line.b].map(([x, , z]) => ({ x, z, r: 5 }))),
+    ...[-1, 1].map(side => ({ x: BRIDGE.x + side * (BRIDGE.reach - 3), z: BRIDGE.z, r: 9 })),
   ];
-  return (village = all.filter(h => posts.every(p => Math.hypot(h.x - p.x, h.z - p.z) > p.r)));
+  return (village = all.filter(h => posts.every(post => Math.hypot(h.x - post.x, h.z - post.z) > post.r)));
 }
 /** Other buildings there are to fly into: round, `r` across and `h` high, from `y` up. */
 type Stout = { x: number; y: number; z: number; r: number; h: number };
@@ -173,38 +179,38 @@ type Quay = { x: number; y: number; z: number; yaw: number; far: number };
 let harbour: Quay[] | null = null;
 export function quays(): Quay[] {
   if (harbour) return harbour;
-  const r = rng(12);
+  const random = rng(12);
   const all: Quay[] = [];
   for (let z = 392; z > -90; z -= 8) {
-    for (const d of [-1, 1]) {
-      const w = z + r() * 9;
-      const m = fjord(w);
-      let f = 40;
-      while (f < 90 && ground(m + d * f, w) < 0.5) f += 0.5;
-      const x = m + d * f;
-      const gx = ground(x + 4, w) - ground(x - 4, w);
-      const gz = ground(x, w + 4) - ground(x, w - 4);
-      const l = Math.hypot(gx, gz) || 1;
-      const yaw = Math.atan2(-gx / l, -gz / l);
-      const s = Math.sin(yaw);
-      const c = Math.cos(yaw);
-      const hx = x - s * 1.5;
-      const hz = w - c * 1.5;
-      const y = ground(hx, hz);
+    for (const side of [-1, 1]) {
+      const beach = z + random() * 9;
+      const middle = fjord(beach);
+      let out = 40;
+      while (out < 90 && ground(middle + side * out, beach) < 0.5) out += 0.5;
+      const x = middle + side * out;
+      const slopeX = ground(x + 4, beach) - ground(x - 4, beach);
+      const slopeZ = ground(x, beach + 4) - ground(x, beach - 4);
+      const steep = Math.hypot(slopeX, slopeZ) || 1;
+      const yaw = Math.atan2(-slopeX / steep, -slopeZ / steep);
+      const sin = Math.sin(yaw);
+      const cos = Math.cos(yaw);
+      const backX = x - sin * 1.5;
+      const backZ = beach - cos * 1.5;
+      const y = ground(backX, backZ);
       // Only where the beach is gentle, the water beyond it is deep, and nobody lives or hangs washing already.
       if (
-        f > 88 ||
-        ground(x - s * 5, w - c * 5) > 5.5 ||
-        ground(x + s * 16, w + c * 16) > -4 ||
-        Math.abs(w - BRIDGE.z) < 14
+        out > 88 ||
+        ground(x - sin * 5, beach - cos * 5) > 5.5 ||
+        ground(x + sin * 16, beach + cos * 16) > -4 ||
+        Math.abs(beach - BRIDGE.z) < 14
       )
         continue;
       if (
-        houses().some(h => Math.hypot(h.x - hx, h.z - hz) < 8.6) ||
-        all.some(q => Math.hypot(q.x - hx, q.z - hz) < 27)
+        houses().some(h => Math.hypot(h.x - backX, h.z - backZ) < 8.6) ||
+        all.some(q => Math.hypot(q.x - backX, q.z - backZ) < 27)
       )
         continue;
-      all.push({ x: hx, y: Math.max(0.2, y) - 0.3, z: hz, yaw, far: 12 + r() * 6 });
+      all.push({ x: backX, y: Math.max(0.2, y) - 0.3, z: backZ, yaw, far: 12 + random() * 6 });
     }
   }
   return (harbour = all);
@@ -287,13 +293,13 @@ const LINES: readonly (readonly [x: number, z: number, way: number, up: number])
 ];
 let hung: Strung[] | null = null;
 export function strung(): Strung[] {
-  return (hung ??= LINES.map(([x, z, way, up], n) => {
-    const c = Math.cos(way);
-    const s = Math.sin(way);
-    const r = 24;
-    const end = (k: number): [number, number] => [x + c * r * k, z + s * r * k];
+  return (hung ??= LINES.map(([x, z, way, up], line) => {
+    const cos = Math.cos(way);
+    const sin = Math.sin(way);
+    const half = 24;
+    const end = (part: number): [number, number] => [x + cos * half * part, z + sin * half * part];
     let top = 0;
-    for (let k = -1.2; k <= 1.2; k += 0.2) top = Math.max(top, ground(...end(k)));
+    for (let part = -1.2; part <= 1.2; part += 0.2) top = Math.max(top, ground(...end(part)));
     const y = top + up;
     const [ax, az] = end(-1);
     const [bx, bz] = end(1);
@@ -303,13 +309,13 @@ export function strung(): Strung[] {
       foot: up > 40 ? [y - 14, y - 14] : [Math.max(-3, ground(ax, az)), Math.max(-3, ground(bx, bz))],
       yaw: -way,
       pegs: Array.from({ length: PEGS }, (_, i) => {
-        const k = ((i - (PEGS - 1) / 2) / (PEGS - 1)) * 1.6;
+        const part = ((i - (PEGS - 1) / 2) / (PEGS - 1)) * 1.6;
         return {
-          id: n * PEGS + i,
-          x: x + c * r * k,
-          y: y + 1.6 - 1.4 * (1 - k * k),
-          z: z + s * r * k,
-          kind: (n * 7 + i * 3) % KINDS,
+          id: line * PEGS + i,
+          x: x + cos * half * part,
+          y: y + 1.6 - 1.4 * (1 - part * part),
+          z: z + sin * half * part,
+          kind: (line * 7 + i * 3) % KINDS,
         };
       }),
     };

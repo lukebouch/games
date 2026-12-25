@@ -50,11 +50,11 @@ type Totals = {
   crashes: number;
   crashed: number;
 };
-const vec = (p: readonly number[]) => p.map(r1);
+const rounded = (p: readonly number[]) => p.map(r1);
 
 export class Diary {
-  private j: Journal;
-  private m: HungOutToDryMatch;
+  private journal: Journal;
+  private match: HungOutToDryMatch;
   /** Pins fired and rolls begun since the last `at` line, and how far through its roll each plane was a tick ago. */
   private pins = new Map<number, number>();
   private rolls = new Map<number, number>();
@@ -74,43 +74,43 @@ export class Diary {
   }));
   private skill: number;
 
-  constructor(m: HungOutToDryMatch, s: rules.Settings) {
-    this.m = m;
-    this.skill = s.skill;
-    this.j = journalOf(LEGEND, m, {
-      mode: s.mode ? 'Two teams' : 'Everyone for themselves',
-      minutes: s.minutes,
-      robots: rules.SETTINGS.robots.options.find(o => o[0] === s.robots)?.[1] ?? s.robots,
-      skill: ['Easy', 'Normal', 'Hard'][s.skill],
-      ...(m.teams && { west: m.west }),
-      lines: land.strung().map(l => [vec(l.a), vec(l.b)]),
-      spots: land.spots().map(p => vec([p.x, p.y, p.z])),
-      hoop: { at: m.hoop.at, next: m.hoop.next },
-      players: m.seats.list.map(p => this.who(p)),
+  constructor(match: HungOutToDryMatch, settings: rules.Settings) {
+    this.match = match;
+    this.skill = settings.skill;
+    this.journal = journalOf(LEGEND, match, {
+      mode: settings.mode ? 'Two teams' : 'Everyone for themselves',
+      minutes: settings.minutes,
+      robots: rules.SETTINGS.robots.options.find(o => o[0] === settings.robots)?.[1] ?? settings.robots,
+      skill: ['Easy', 'Normal', 'Hard'][settings.skill],
+      ...(match.teams && { west: match.west }),
+      lines: land.strung().map(l => [rounded(l.a), rounded(l.b)]),
+      spots: land.spots().map(p => rounded([p.x, p.y, p.z])),
+      hoop: { at: match.hoop.at, next: match.hoop.next },
+      players: match.seats.list.map(p => this.who(p)),
     });
   }
 
   private who(p: Seat) {
-    return who(p.id, this.m.seats.name(p.id), { team: p.team });
+    return who(p.id, this.match.seats.name(p.id), { team: p.team });
   }
   /** What a plane is after, if a robot flies it. */
   private goal(id: number) {
-    const s = this.m.seats.find(id);
-    return s && this.flown(s) ? this.mind(s).goal : undefined;
+    const seat = this.match.seats.find(id);
+    return seat && this.flown(seat) ? this.mind(seat).goal : undefined;
   }
-  private flown(s: Seat) {
-    return this.m.flown(s);
+  private flown(seat: Seat) {
+    return this.match.flown(seat);
   }
-  private mind(s: Seat) {
-    const b = s.brain;
-    const t = b.target;
+  private mind(seat: Seat) {
+    const brain = seat.brain;
+    const target = brain.target;
     return {
-      goal: b.goal,
-      ...(b.goal === 'pick' && { line: Math.floor(t / land.PEGS), peg: t }),
-      ...(b.goal === 'catch' && { loose: t }),
-      ...(b.goal === 'chase' && { prey: t }),
-      carrying: s.kinds.length,
-      want: b.want,
+      goal: brain.goal,
+      ...(brain.goal === 'pick' && { line: Math.floor(target / land.PEGS), peg: target }),
+      ...(brain.goal === 'catch' && { loose: target }),
+      ...(brain.goal === 'chase' && { prey: target }),
+      carrying: seat.kinds.length,
+      want: brain.want,
     };
   }
 
@@ -119,10 +119,10 @@ export class Diary {
     switch (e.e) {
       case 'take':
         this.totals.of(e.id).taken++;
-        return this.j.write('take', { id: e.id, peg: this.peg(e.p) });
+        return this.journal.write('take', { id: e.id, peg: this.peg(e.p) });
       case 'catch':
         this.totals.of(e.id).caught++;
-        return this.j.write('catch', { id: e.id, at: vec(e.p), ...(from !== undefined && { from }) });
+        return this.journal.write('catch', { id: e.id, at: rounded(e.p), ...(from !== undefined && { from }) });
       case 'cut': {
         this.totals.of(e.by).cuts++;
         const on = this.totals.of(e.on);
@@ -130,47 +130,47 @@ export class Diary {
         on.spilt += e.n;
         const by = this.goal(e.by);
         const was = this.goal(e.on);
-        return this.j.write('cut', {
+        return this.journal.write('cut', {
           by: e.by,
           on: e.on,
           n: e.n,
-          left: this.m.seats.find(e.on)?.kinds.length ?? 0,
-          at: vec(e.p),
+          left: this.match.seats.find(e.on)?.kinds.length ?? 0,
+          at: rounded(e.p),
           ...(e.pin && { pin: true }),
           ...(by && { byGoal: by }),
           ...(was && { onGoal: was }),
         });
       }
       case 'crash': {
-        const t = this.totals.of(e.id);
-        const g = this.goal(e.id);
-        t.crashes++;
-        t.crashed += e.n;
-        return this.j.write('crash', { id: e.id, n: e.n, at: vec(e.p), ...(g && { goal: g }) });
+        const totals = this.totals.of(e.id);
+        const goal = this.goal(e.id);
+        totals.crashes++;
+        totals.crashed += e.n;
+        return this.journal.write('crash', { id: e.id, n: e.n, at: rounded(e.p), ...(goal && { goal }) });
       }
       case 'bank':
         this.totals.of(e.id).banks++;
-        return this.j.write('bank', { id: e.id, n: e.n, score: this.m.seats.find(e.id)?.score ?? 0 });
+        return this.journal.write('bank', { id: e.id, n: e.n, score: this.match.seats.find(e.id)?.score ?? 0 });
       case 'pin':
         this.pins.set(e.id, (this.pins.get(e.id) ?? 0) + 1);
         return;
       case 'scrape':
       case 'splash':
-        return this.j.write('touch', { id: e.id, on: e.e, at: vec(e.p) });
+        return this.journal.write('touch', { id: e.id, on: e.e, at: rounded(e.p) });
       case 'warn':
-        return this.j.write('warn', { next: this.m.hoop.next });
+        return this.journal.write('warn', { next: this.match.hoop.next });
       case 'move':
-        return this.j.write('hoop', { at: this.m.hoop.at, next: this.m.hoop.next });
+        return this.journal.write('hoop', { at: this.match.hoop.at, next: this.match.hoop.next });
     }
   }
   /** The peg nearest where something was taken: events only say where. */
   private peg([x, y, z]: rules.Vec) {
     let best = -1;
-    let d = Infinity;
-    for (const p of this.m.pegs) {
-      const e = Math.hypot(p.peg.x - x, p.peg.y - y, p.peg.z - z);
-      if (e < d) {
-        d = e;
+    let least = Infinity;
+    for (const p of this.match.pegs) {
+      const away = Math.hypot(p.peg.x - x, p.peg.y - y, p.peg.z - z);
+      if (away < least) {
+        least = away;
         best = p.peg.id;
       }
     }
@@ -178,51 +178,51 @@ export class Diary {
   }
 
   phase(name: rules.Phase) {
-    this.j.write('phase', { name });
+    this.journal.write('phase', { name });
   }
 
   /** Once a match tick in play, after everything in it. */
   tick() {
-    const m = this.m;
-    for (const s of m.seats.list) {
-      if (s.b.roll > (this.rolled.get(s.id) ?? 0)) this.rolls.set(s.id, (this.rolls.get(s.id) ?? 0) + 1);
-      this.rolled.set(s.id, s.b.roll);
+    const match = this.match;
+    for (const seat of match.seats.list) {
+      if (seat.b.roll > (this.rolled.get(seat.id) ?? 0)) this.rolls.set(seat.id, (this.rolls.get(seat.id) ?? 0) + 1);
+      this.rolled.set(seat.id, seat.b.roll);
       // One that has only just taken over hasn't looked for anything yet.
-      if (!s.out && this.flown(s) && (s.brain.goal !== 'pick' || s.brain.target >= 0)) this.think(s);
+      if (!seat.out && this.flown(seat) && (seat.brain.goal !== 'pick' || seat.brain.target >= 0)) this.think(seat);
     }
-    if (Math.round(m.time / TICK) % EVERY === 0) this.where();
+    if (Math.round(match.time / TICK) % EVERY === 0) this.where();
   }
-  private think(s: Seat) {
-    const mind = this.mind(s);
+  private think(seat: Seat) {
+    const mind = this.mind(seat);
     const { carrying: _, want: __, ...about } = mind;
     const key = JSON.stringify({ ...about, peg: undefined });
-    if (!this.minds.changed(s.id, key)) return;
-    const first = !this.known.has(s.id);
-    this.known.add(s.id);
-    this.j.write('mind', { id: s.id, ...mind, ...(first && { skill: s.brain.level ?? this.skill }) });
+    if (!this.minds.changed(seat.id, key)) return;
+    const first = !this.known.has(seat.id);
+    this.known.add(seat.id);
+    this.journal.write('mind', { id: seat.id, ...mind, ...(first && { skill: seat.brain.level ?? this.skill }) });
   }
   private where() {
-    const m = this.m;
-    const h = m.hoop;
-    const players = m.seats.list.map(s => {
-      const b = s.b;
-      const fired = this.pins.get(s.id) ?? 0;
-      const rolls = this.rolls.get(s.id) ?? 0;
-      const flown = !isRobot(s.id) && this.flown(s);
-      if (s.out) return { id: s.id, out: r1(s.out), score: s.score, ...(flown && { flown: true }) };
+    const match = this.match;
+    const hoop = match.hoop;
+    const players = match.seats.list.map(seat => {
+      const body = seat.b;
+      const fired = this.pins.get(seat.id) ?? 0;
+      const rolls = this.rolls.get(seat.id) ?? 0;
+      const flown = !isRobot(seat.id) && this.flown(seat);
+      if (seat.out) return { id: seat.id, out: r1(seat.out), score: seat.score, ...(flown && { flown: true }) };
       return {
-        id: s.id,
-        at: vec([b.x, b.y, b.z]),
-        yaw: r2(b.yaw),
-        pitch: r2(b.pitch),
-        speed: r1(b.v),
-        fuel: r2(b.fuel),
-        carrying: s.kinds.length,
-        pins: s.pins,
-        score: s.score,
-        ...(s.safe && { safe: true }),
-        ...(physics.boosting(b, s.controls) && { boost: true }),
-        ...(physics.rolling(b) && { roll: true }),
+        id: seat.id,
+        at: rounded([body.x, body.y, body.z]),
+        yaw: r2(body.yaw),
+        pitch: r2(body.pitch),
+        speed: r1(body.v),
+        fuel: r2(body.fuel),
+        carrying: seat.kinds.length,
+        pins: seat.pins,
+        score: seat.score,
+        ...(seat.safe && { safe: true }),
+        ...(physics.boosting(body, seat.controls) && { boost: true }),
+        ...(physics.rolling(body) && { roll: true }),
         ...(fired && { fired }),
         ...(rolls && { rolls }),
         ...(flown && { flown: true }),
@@ -230,40 +230,43 @@ export class Diary {
     });
     this.pins.clear();
     this.rolls.clear();
-    this.j.write('at', {
-      left: r1(m.phase.left),
+    this.journal.write('at', {
+      left: r1(match.phase.left),
       players,
-      hoop: { at: h.at, left: r1(h.left), next: h.next },
-      pegs: m.pegs.filter(p => !p.wait).length,
-      loose: m.loose.length,
-      lost: m.tally.lost,
-      ...(m.teams && { teams: [...m.won] }),
+      hoop: { at: hoop.at, left: r1(hoop.left), next: hoop.next },
+      pegs: match.pegs.filter(p => !p.wait).length,
+      loose: match.loose.length,
+      lost: match.tally.lost,
+      ...(match.teams && { teams: [...match.won] }),
     });
   }
 
   /** Someone came, went or came back, or a robot came or went. */
-  note(k: 'join' | 'leave' | 'remove' | 'robot' | 'gone', s: Seat, other?: number) {
-    if (k === 'join' && other !== undefined) {
-      this.totals.set(s.id, this.totals.of(other));
+  note(what: 'join' | 'leave' | 'remove' | 'robot' | 'gone', seat: Seat, other?: number) {
+    if (what === 'join' && other !== undefined) {
+      this.totals.set(seat.id, this.totals.of(other));
       this.totals.delete(other);
     }
-    this.j.write(k, { ...this.who(s), ...(other !== undefined && { [k === 'join' ? 'took' : 'robot']: other }) });
+    this.journal.write(what, {
+      ...this.who(seat),
+      ...(other !== undefined && { [what === 'join' ? 'took' : 'robot']: other }),
+    });
   }
 
   end(result: string) {
-    const m = this.m;
+    const match = this.match;
     this.where();
-    this.j.end({
+    this.journal.end({
       result,
-      ...(m.teams && { teams: [...m.won] }),
-      players: m.seats.list.map(s => ({ ...this.who(s), score: s.score, ...this.totals.of(s.id) })),
+      ...(match.teams && { teams: [...match.won] }),
+      players: match.seats.list.map(seat => ({ ...this.who(seat), score: seat.score, ...this.totals.of(seat.id) })),
     });
   }
 
   text() {
-    return this.j.text();
+    return this.journal.text();
   }
   page(from?: number) {
-    return this.j.page(from);
+    return this.journal.page(from);
   }
 }

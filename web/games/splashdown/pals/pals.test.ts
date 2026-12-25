@@ -14,8 +14,10 @@ import type { Host, Part } from '../parts.ts';
 import type { Own } from '../protocol.ts';
 import { NONE } from '../twists/days.ts';
 import { cellAt, landOf } from '../wildlife/land.ts';
-import { SHOULDER, follows, go, lies, newLead, newPal, put, tread, type Pal } from './go.ts';
+import { follows, go } from './go.ts';
+import { tread } from './ground.ts';
 import { CRAB, DOG, DUCK, FOX, KID, KINDS, PARROT, PIGLET, RACCOON, isOdd, lookOf } from './kinds.ts';
+import { SHOULDER, lies, newLead, newMoment, newPal, put, type Lead, type Pal, type Spot } from './pal.ts';
 import { deal } from './place.ts';
 import { pals } from './server.ts';
 import { CARS, SIDE, ahead, insides, into, outOf, trainAt } from '../railway/cars.ts';
@@ -23,7 +25,7 @@ import { CROSSES, LENGTH, inTheWay, newOn, on } from '../railway/line.ts';
 import { Plan, newNow } from '../railway/plan.ts';
 import { lay, railsOf } from '../railway/step.ts';
 import { carNo, caught, lineBy, placeIn, placesIn } from './train.ts';
-import { AWAY, BUTT, EACH, GLAD, HEEL, POINT, RIDE, ROOT, SHOT, STAY, WAIT, WAY } from './told.ts';
+import { AWAY, BUTT, EACH, GLAD, HEEL, POINT, RIDE, ROOT, SHOT, STAY, WAIT, WAY, type Act } from './told.ts';
 
 const FARM = [8, -21] as const;
 type Box = World['boxes'][number];
@@ -63,6 +65,11 @@ const green = (boxes: readonly Partial<Box>[] = [], up: (x: number, z: number) =
 const flat = green();
 
 // ---- How one goes along with somebody, by itself
+/** One step of one, two ticks long, with somebody who stands at `me`, facing north. */
+function goesAlong(w: World, p: Pal, lead: Lead, act: Act, me: Spot, tick: number) {
+  follows(lead, w, p.kind, { ...me, yaw: 0, crouch: false }, TICK * 2);
+  go(p, { ...newMoment(w, [p]), tick, dt: TICK * 2, act, lead });
+}
 /**
  * One of a kind, a metre behind somebody who then goes wherever `at` says, second by second. `each` is told everything
  * after every step.
@@ -88,8 +95,7 @@ function along(
   for (let i = 0; i * TICK * 2 < seconds; i++) {
     const t = i * TICK * 2;
     const me = on(t);
-    follows(l, w, p.kind, me.x, me.y, me.z, 0, false, TICK * 2);
-    go(w, p, act, 0, l, TICK * 2, i * 2, [p], null, null, null);
+    goesAlong(w, p, l, act, me, i * 2);
     each(p, me, t);
   }
   return p;
@@ -338,7 +344,7 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
   };
   go(G.COUNTDOWN + 0.2);
   const ones = kinds.map((k, i) => {
-    const o = part.all.find(q => q.s.kind === k)!;
+    const o = part.all.find(q => q.dealt.kind === k)!;
     if (dealt) return o;
     assert.ok(o, `${KINDS[k].name} is in the match`);
     Object.assign(o.home, { x: FARM[0] + i * 14, y: 4, z: FARM[1], yaw: 0 });
@@ -402,29 +408,29 @@ test('every one that waits comes down from where it waits and goes along, whatev
     true,
   );
   for (const o of s.part.all) {
-    const a = o.s.yaw;
+    const a = o.dealt.yaw;
     const b = s.body();
     let done = false;
     for (let i = 0; i < 8 && !done; i++) {
       const x = o.home.x - Math.sin(a + i) * 1.7;
       const z = o.home.z - Math.cos(a + i) * 1.7;
       const y = groundAt(w, x, z);
-      if (Math.abs(y - o.s.y) > 0.7) continue;
+      if (Math.abs(y - o.dealt.y) > 0.7) continue;
       Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true });
       delete b.aboard;
       delete b.air;
       done = true;
     }
     s.go(0.3);
-    assert.equal(s.own(), o.n + 1, `${KINDS[o.s.kind].name} can be got at`);
+    assert.equal(s.own(), o.n + 1, `${KINDS[o.dealt.kind].name} can be got at`);
     s.tap();
     assert.equal(o.by, 1);
     s.go(1.5);
-    s.go(3, { 1: { fwd: 1, yaw: s.yawTo(1, o.s.x * 2 - o.s.x, o.s.z) + Math.PI } });
+    s.go(3, { 1: { fwd: 1, yaw: s.yawTo(1, o.dealt.x * 2 - o.dealt.x, o.dealt.z) + Math.PI } });
     s.go(2);
     assert.ok(
       o.act[0] !== WAIT && (!o.pal.here || Math.hypot(o.pal.x - b.x, o.pal.z - b.z) < 7),
-      `${KINDS[o.s.kind].name} was left behind, ${Math.hypot(o.pal.x - b.x, o.pal.z - b.z)} m`,
+      `${KINDS[o.dealt.kind].name} was left behind, ${Math.hypot(o.pal.x - b.x, o.pal.z - b.z)} m`,
     );
   }
 });
@@ -655,8 +661,7 @@ test('it waits for the train to go by when its person has run over the line in f
               const b = at(-5.2);
               put(p, b.x, groundAt(w, b.x, b.z), b.z, 0);
             }
-            follows(l, w, p.kind, x, y, z, 0, false, TICK * 2);
-            go(w, p, act, 0, l, TICK * 2, tick, [p], null, null, null);
+            goesAlong(w, p, l, act, { x, y, z }, tick);
             assert.ok(
               !under(w, p, tick),
               `${KINDS[kind].name} is under the train at ${c.at}, ${t} s after its person set off, ${secs} s ahead of it`,
@@ -689,8 +694,7 @@ test('one that has sat down on the line is off it before the train comes, or gon
       put(p, o.x, y, o.z, 0);
       let hid = false;
       for (let i = 0; i < 720 && !hid; i++) {
-        follows(l, w, p.kind, o.x, y, o.z, 0, false, TICK * 2);
-        go(w, p, act, 0, l, TICK * 2, from + i * 2, [p], null, null, null);
+        goesAlong(w, p, l, act, { x: o.x, y, z: o.z }, from + i * 2);
         if (p.place === 0 && !p.leap && caught(w, p, from + i * 2)) hid = true;
         else assert.ok(!under(w, p, from + i * 2), `under it at ${s}`);
       }

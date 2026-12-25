@@ -4,7 +4,7 @@
 import { angle } from '../../../kit/math.ts';
 import { clamp01, mix, nowAndThen as every } from '../wildlife/bones.ts';
 import { BEG, DIG, GREET, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, STRETCH } from './kinds.ts';
-import { ABOARD, GLADLY, GOING, MOPES, POINTS, ROOTS, SHAKES, SHOULDER, lies, type Pal } from './go.ts';
+import { ABOARD, GLADLY, GOING, MOPES, POINTS, ROOTS, SHAKES, SHOULDER, lies, type Pal } from './pal.ts';
 
 /**
  * One foot, from where the animal is drawn from, in metres: where it is, and where it was picked up while it is off the

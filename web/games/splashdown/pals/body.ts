@@ -3,8 +3,8 @@
 // each kind and coat is made of is in coats.ts.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
-import type { Pal } from './go.ts';
-import { ABOARD } from './go.ts';
+import type { Pal } from './pal.ts';
+import { ABOARD } from './pal.ts';
 import { frame, framed, type Moves } from './moves.ts';
 
 /** The rest of what there is to know as one is drawn. One is filled in over and over. */

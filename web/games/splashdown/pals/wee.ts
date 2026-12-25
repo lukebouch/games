@@ -5,7 +5,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
 import { bird, chickOf, duckOf, macawOf, type Bird } from '../wildlife/fowl.ts';
 import type { Look } from './body.ts';
-import { ABOARD, GLADLY, MOPES, SHAKES, SHOULDER, type Pal } from './go.ts';
+import { ABOARD, GLADLY, MOPES, SHAKES, SHOULDER, type Pal } from './pal.ts';
 import { DUCK, HOP, KINDS, LIE, LOOK, PARROT, SIT, SLEEP, SNIFF, SPIN } from './kinds.ts';
 import type { About } from './moves.ts';
 

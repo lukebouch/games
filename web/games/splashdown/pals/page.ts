@@ -17,7 +17,7 @@ import { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import { BEG, DIG, GREET, KINDS, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, STRETCH, lookOf } from './kinds.ts';
-import { GLADLY, GOING, MOPES, POINTS, SHAKES, newPal, put, type Pal } from './go.ts';
+import { GLADLY, GOING, MOPES, POINTS, SHAKES, newPal, put, type Pal } from './pal.ts';
 import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import type { About } from './moves.ts';
 import { scene as set } from './scenes.ts';

@@ -3,7 +3,7 @@ import type { Put, Rig } from '../../../kit/three/rig.ts';
 import { GLINT } from '../wildlife/bones.ts';
 import { body, type Look } from './body.ts';
 import { BUILDS, TRIMS } from './coats.ts';
-import type { Pal } from './go.ts';
+import type { Pal } from './pal.ts';
 import { coatOf, trimOf } from './kinds.ts';
 import { moves, newMoves, type About, type Moves } from './moves.ts';
 import { fusses, newWee, wee, type Wee } from './wee.ts';

@@ -59,33 +59,7 @@ export function farShape(b: Far) {
   return g;
 }
 
-/**
- * For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how
- * open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead, and `boxes` whether it is
- * for those.
- */
-export function farMat(sky: Color, boxes = false) {
-  const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
-  Object.assign(
-    uniforms,
-    {
-      sun: seen.sun,
-      day: seen.day,
-      drift: seen.drift,
-      airColour: seen.air,
-      weatherMap: seen.weatherMap,
-      skyTop: { value: sky },
-      clear: seen.clear,
-      ...SKIES,
-    },
-    sea.on ? sea.uniforms : {},
-  );
-  const m = new ShaderMaterial({
-    lights: true,
-    fog: true,
-    uniforms,
-    defines: sea.on ? { SEA: '' } : {},
-    vertexShader: `#include <common>
+const VERTEX = `#include <common>
 #include <lights_pars_begin>
 attribute vec4 light;
 #ifndef USE_INSTANCING
@@ -116,8 +90,8 @@ void main() {
   vBeam = directionalLights[0].color * (facing * RECIPROCAL_PI * sunlit) * vec3(1.3, 1.22, 1.07);
   if (vKind == 6.) vBeam = vBeam.g * vec3(1., 1.07, 1.16);
   gl_Position = projectionMatrix * viewMatrix * at;
-}`,
-    fragmentShader: `#include <common>
+}`;
+const FRAGMENT = `#include <common>
 uniform vec3 airColour, skyTop, sun, ridge;
 uniform float clear, fogNear, fogFar;
 uniform bool day;
@@ -195,7 +169,36 @@ void main() {
   col = mix(col, day ? blue : airColour, haze);
   gl_FragColor = vec4(col, 1.);
   #include <colorspace_fragment>
-}`,
+}`;
+
+/**
+ * For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how
+ * open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead, and `boxes` whether it is
+ * for those.
+ */
+export function farMat(sky: Color, boxes = false) {
+  const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
+  Object.assign(
+    uniforms,
+    {
+      sun: seen.sun,
+      day: seen.day,
+      drift: seen.drift,
+      airColour: seen.air,
+      weatherMap: seen.weatherMap,
+      skyTop: { value: sky },
+      clear: seen.clear,
+      ...SKIES,
+    },
+    sea.on ? sea.uniforms : {},
+  );
+  const m = new ShaderMaterial({
+    lights: true,
+    fog: true,
+    uniforms,
+    defines: sea.on ? { SEA: '' } : {},
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
   });
   m.userData.ultra = { kind: 'far', sky, boxes };
   return m;

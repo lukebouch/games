@@ -3,7 +3,8 @@
 import { hash } from '../kit.ts';
 import { fbm, noise } from '../land.ts';
 import type { Sight } from '../surroundings.ts';
-import { ease, grow } from './isles.ts';
+import { ease } from './isles.ts';
+import { grow } from './plants.ts';
 import { GLASS, GLOW, PLAIN, pick, type Sheet } from './sheet.ts';
 
 type Of<K extends Sight['kind']> = Sight & { kind: K };
@@ -100,10 +101,12 @@ export function statue(s: Sheet, f: Of<'statue'>) {
 
 const WALL = ['#eee3cb', '#e4d3b4', '#d9c7ab', '#f3ead6'];
 const SLATE = ['#55708c', '#4b637e', '#617d98'];
+type Ground = ReturnType<Sheet['land']>;
+/** How much further out the abbey's rock goes at an angle. */
+const turns = (a: number) => 1 + 0.12 * noise(sin(a) * 2 + 5, cos(a) * 2 + 5, 211);
 /** An abbey that has grown up a rock, and the causeway out to it. */
 export function abbey(s: Sheet, f: Of<'abbey'>) {
   const r = s.rig;
-  const turns = (a: number) => 1 + 0.12 * noise(sin(a) * 2 + 5, cos(a) * 2 + 5, 211);
   r.push().scale(f.k);
   const q = (x: number, z: number) => hypot(x, z) / (96 * turns(Math.atan2(x, z)));
   const ground = s.land({
@@ -124,7 +127,15 @@ export function abbey(s: Sheet, f: Of<'abbey'>) {
           : pick(x, z, 2, '#5da353', '#4d9349', '#6fb25c'),
     side: (x, z, y) => pick(x + z, y, 3, '#a39b8d', '#8f887e', '#b3ab9b', '#7f7a74'),
   });
-  // Its walls, towers and all, and the houses crowding up behind them.
+  abbeyWalls(s);
+  abbeyHouses(s, ground);
+  church(s);
+  causeway(s);
+  r.pop();
+}
+/** Towers and all. */
+function abbeyWalls(s: Sheet) {
+  const r = s.rig;
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * 6.283;
     const d = 87 * turns(a);
@@ -139,6 +150,10 @@ export function abbey(s: Sheet, f: Of<'abbey'>) {
     else r.up(22, 16, 5, '#c4b89f').up(4, 3, 5, '#d5cab3', -6, 16).up(4, 3, 5, '#d5cab3', 6, 16);
     r.pop();
   }
+}
+/** Three rings of houses, crowding up behind the walls. */
+function abbeyHouses(s: Sheet, ground: Ground) {
+  const r = s.rig;
   for (let ring = 0; ring < 3; ring++) {
     for (let i = 0; i < 17 - ring * 4; i++) {
       const a = ((i + ring * 0.5) / (17 - ring * 4)) * 6.283;
@@ -164,7 +179,10 @@ export function abbey(s: Sheet, f: Of<'abbey'>) {
       r.pop();
     }
   }
-  // The church on top of it all.
+}
+/** On top of it all. */
+function church(s: Sheet) {
+  const r = s.rig;
   r.push().move(0, 46, -4).ry(0.5);
   r.up(66, 12, 44, '#b8ad97')
     .up(56, 25, 20, '#efe5cf', 0, 12)
@@ -193,7 +211,10 @@ export function abbey(s: Sheet, f: Of<'abbey'>) {
   r.up(3, 9, 3, '#ffd23c', -8, 138).up(8, 2, 2.4, '#ffd23c', -8, 143);
   s.kind = PLAIN;
   r.pop();
-  // The causeway, off to a gatehouse on an islet of its own.
+}
+/** Off to a gatehouse on an islet of its own. */
+function causeway(s: Sheet) {
+  const r = s.rig;
   const from = 88;
   const to = 392;
   const y = 9;
@@ -230,14 +251,13 @@ export function abbey(s: Sheet, f: Of<'abbey'>) {
     const g = isle(x, z);
     if (g > 5) grow(s, i % 2 ? 'pine' : 'leafy', x, g - 1, z, 17);
   }
-  r.pop().pop();
+  r.pop();
 }
 
 const STONE = ['#c9d2da', '#aebccb', '#d9d3c6', '#8fa3b8', '#b7c7cf', '#d3b9a0', '#93b3b4', '#e4e6e4'];
 /** A whole city beyond the horizon's edge, tallest in its middle, `l` along the shore. */
 export function city(s: Sheet, f: Of<'city'>) {
-  const { l, tall } = f;
-  const r = s.rig;
+  const { l } = f;
   const d = l * 0.3;
   const ground = s.land({
     w: l * 1.3,
@@ -251,30 +271,35 @@ export function city(s: Sheet, f: Of<'city'>) {
     top: (x, z, y) => (y < 9 ? '#c9c4b8' : pick(x, z, 1, '#7fae6a', '#a9ada6', '#b8bab2')),
     side: () => '#a7a9a8',
   });
-  const tower = (
-    x: number,
-    z: number,
-    w: number,
-    e: number,
-    h: number,
-    c: string,
-    tiers: number,
-    y = ground(x, z) - 3,
-  ) => {
-    let b = y;
-    let k = 1;
-    for (let i = 0; i < tiers; i++) {
-      const t = i === tiers - 1 ? h - (b - y) : h * (i ? 0.24 : 0.56);
-      s.kind = GLASS;
-      r.up(w * k, t, e * k, c, x, b, z);
-      s.kind = PLAIN;
-      b += t;
-      r.up(w * k * 0.92, 5, e * k * 0.92, '#8b96a3', x, b, z);
-      k *= 0.72;
-    }
-    return b;
-  };
   const lot = l / 17;
+  skyline(s, ground, f, lot);
+  landmarks(s, ground, f, lot);
+  townBridge(s, l, lot);
+}
+type Tower = { x: number; z: number; w: number; d: number; h: number; c: string; tiers: number };
+/** Glass in tiers, each narrower than the one under it. Says how high its roof is. */
+function tower(s: Sheet, ground: Ground, { x, z, w, d, h, c, tiers }: Tower) {
+  const foot = ground(x, z) - 3;
+  let y = foot;
+  let k = 1;
+  for (let i = 0; i < tiers; i++) {
+    const tier = i === tiers - 1 ? h - (y - foot) : h * (i ? 0.24 : 0.56);
+    s.kind = GLASS;
+    s.rig.up(w * k, tier, d * k, c, x, y, z);
+    s.kind = PLAIN;
+    y += tier;
+    s.rig.up(w * k * 0.92, 5, d * k * 0.92, '#8b96a3', x, y, z);
+    k *= 0.72;
+  }
+  return y;
+}
+/** How many tiers a tower has that is so much of the height of the tallest. */
+function tiers(share: number) {
+  if (share > 0.4) return 3;
+  return share > 0.22 ? 2 : 1;
+}
+/** Five streets of ordinary towers, tallest in two places. */
+function skyline(s: Sheet, ground: Ground, { l, tall }: Of<'city'>, lot: number) {
   for (let j = -2; j <= 2; j++) {
     for (let i = -8; i <= 8; i++) {
       const n = i * 7 + j * 131;
@@ -284,19 +309,24 @@ export function city(s: Sheet, f: Of<'city'>) {
       const mid =
         Math.exp(-(((x - l * 0.04) / (l * 0.2)) ** 2)) * 0.8 + Math.exp(-(((x + l * 0.33) / (l * 0.09)) ** 2)) * 0.36;
       const h = tall * (0.09 + mid * (0.34 + 0.5 * hash(n, 4, 222) ** 1.4)) * (1 - 0.1 * Math.abs(j));
-      tower(
-        x,
-        z,
-        lot * (0.5 + 0.22 * hash(n, 5, 222)),
-        lot * (0.5 + 0.22 * hash(n, 6, 222)),
-        h,
-        pick(n, 7, 2, ...STONE),
-        h > tall * 0.4 ? 3 : h > tall * 0.22 ? 2 : 1,
-      );
+      const w = lot * (0.5 + 0.22 * hash(n, 5, 222));
+      const d = lot * (0.5 + 0.22 * hash(n, 6, 222));
+      tower(s, ground, { x, z, w, d, h, c: pick(n, 7, 2, ...STONE), tiers: tiers(h / tall) });
     }
   }
-  // The ones you would know it by: a spire, a pair joined by a bridge, a needle with a room at the top, and a sail.
-  const spire = tower(l * 0.05, lot * 0.7, lot * 0.82, lot * 0.82, tall * 0.84, '#9fc0d6', 4);
+}
+/** The ones you would know it by: a spire, a pair joined by a bridge, a needle with a room at the top, and a sail. */
+function landmarks(s: Sheet, ground: Ground, { l, tall }: Of<'city'>, lot: number) {
+  const r = s.rig;
+  const spire = tower(s, ground, {
+    x: l * 0.05,
+    z: lot * 0.7,
+    w: lot * 0.82,
+    d: lot * 0.82,
+    h: tall * 0.84,
+    c: '#9fc0d6',
+    tiers: 4,
+  });
   r.up(7, tall * 0.1, 7, '#dfe6ec', l * 0.05, spire + 4, lot * 0.7).up(
     3.4,
     tall * 0.1,
@@ -307,7 +337,15 @@ export function city(s: Sheet, f: Of<'city'>) {
     lot * 0.7,
   );
   for (const i of [-1, 1])
-    tower(-l * 0.14 + i * lot * 0.42, lot * 1.1, lot * 0.44, lot * 0.5, tall * 0.62, '#e2d9c2', 1);
+    tower(s, ground, {
+      x: -l * 0.14 + i * lot * 0.42,
+      z: lot * 1.1,
+      w: lot * 0.44,
+      d: lot * 0.5,
+      h: tall * 0.62,
+      c: '#e2d9c2',
+      tiers: 1,
+    });
   r.up(lot * 0.5, 13, 16, '#e9e2cf', -l * 0.14, tall * 0.4, lot * 1.1);
   const nx = l * 0.27;
   const nz = lot * 1.5;
@@ -331,7 +369,17 @@ export function city(s: Sheet, f: Of<'city'>) {
       lot * 1.2 - i * i * lot * 0.0085,
     );
   s.kind = PLAIN;
-  // A bridge on out of town, hung from two towers.
+}
+/** How high the cable is, so far along a bridge hung from two towers. */
+function cableAt(t: number) {
+  if (t < 0.24) return 88 - 56 * (1 - t / 0.24);
+  if (t > 0.76) return 88 - 56 * ((t - 0.76) / 0.24);
+  const u = Math.abs(t - 0.5) / 0.26;
+  return 34 + 54 * u * u;
+}
+/** On out of town, hung from two towers. */
+function townBridge(s: Sheet, l: number, lot: number) {
+  const r = s.rig;
   r.push()
     .move(l * 0.56, 0, lot * 0.6)
     .ry(-0.32);
@@ -341,8 +389,7 @@ export function city(s: Sheet, f: Of<'city'>) {
     r.up(9, 96, 16, '#d1614f', span * t - 20, -4).up(9, 7, 24, '#d1614f', span * t - 20, 84);
   for (let i = 0; i < 26; i++) {
     const t = (i + 0.5) / 26;
-    const u = t < 0.24 ? 1 - t / 0.24 : t > 0.76 ? (t - 0.76) / 0.24 : Math.abs(t - 0.5) / 0.26;
-    const y = t < 0.24 || t > 0.76 ? 88 - 56 * u : 34 + 54 * u * u;
+    const y = cableAt(t);
     r.up(span / 26 + 1, 5, 5, '#d1614f', span * t - 20, y, 0);
     if (i % 2) r.up(1.8, y - 30, 1.8, '#d98a7a', span * t - 20, 31, 0);
   }
@@ -419,7 +466,9 @@ export function stack(s: Sheet, f: Of<'stack'>) {
     high: (x, z) => {
       const q = (hypot(x, z * 1.15) / 19) * (0.85 + 0.34 * noise(x / 8, z / 8, 241));
       const t = hypot(x + 27, z - 6) / 9;
-      return q < 1 ? h * (1 - 0.22 * q ** 4) : t < 1 ? h * 0.52 * (1 - 0.3 * t * t) : q < 1.3 || t < 1.5 ? 2.4 : 0;
+      if (q < 1) return h * (1 - 0.22 * q ** 4);
+      if (t < 1) return h * 0.52 * (1 - 0.3 * t * t);
+      return q < 1.3 || t < 1.5 ? 2.4 : 0;
     },
     top: (x, z, y) => (y > h * 0.4 ? pick(x, z, 1, '#6fb25c', '#5da353') : '#7b7770'),
     side: (x, z, y) =>

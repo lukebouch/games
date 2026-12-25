@@ -4,18 +4,12 @@
 import { rgb } from '../../kit/three/color.ts';
 import { Rig, type Frame } from '../../kit/three/rig.ts';
 import { hash } from '../kit.ts';
+import { PLAIN } from './finish.ts';
+import { drawLand } from './ground.ts';
+import { type Lie, Relief } from './relief.ts';
 
-/**
- * What a face is made of, for its finish (look.ts): stone and leaves, windows, falling water, what shines by itself,
- * running lava, steam or cloud, and snow and ice, which stay cold in the warmest sun.
- */
-export const PLAIN = 0;
-export const GLASS = 1;
-export const FALL = 2;
-export const GLOW = 3;
-export const LAVA = 4;
-export const SOFT = 5;
-export const ICE = 6;
+export { FALL, GLASS, GLOW, ICE, LAVA, PLAIN } from './finish.ts';
+
 /**
  * Four corners to a face, with no index, as every four are alike. `tint` is the root of the colour, and `light` the
  * finish, how open it is and how much sun gets there.
@@ -27,31 +21,6 @@ export type Far = { pos: Float32Array; nor: Int8Array; tint: Uint8Array; light: 
  * far under it as the eye is over it.
  */
 const EYE = { x: 720, z: 680, y: 430 };
-
-/**
- * Land cut into blocks `s` across, whose edges lie on whole multiples of it, on a rectangle `w` by `d` about the
- * middle.
- */
-export type Lie = {
-  w: number;
-  d: number;
-  s: number;
-  /** What heights are rounded to. */
-  step?: number;
-  /** How high it stands above the sea. 0 or less is open sea. */
-  high(x: number, z: number): number;
-  /** Where it ends below, for what hangs in the air or has a hole through it. */
-  low?(x: number, z: number): number;
-  /** The colour on top. `drop` is how far down the lowest of its neighbours is. */
-  top(x: number, z: number, y: number, drop: number): string;
-  /** The colour of a cliff at `y`, and how high each band of colour is, if it has any. */
-  side(x: number, z: number, y: number, drop: number): string;
-  band?: number;
-  /** What its top is made of, if not of what the rest is. */
-  kind?(x: number, z: number, y: number): number;
-  /** Without the white water round its foot. */
-  dry?: boolean;
-};
 
 export class Sheet {
   private n = 0;
@@ -184,82 +153,14 @@ export class Sheet {
     at(e, b, a, -1, 0.84, 1);
   }
   /** Lays land down where the rig is, and says how high it came out anywhere on it. */
-  land(l: Lie) {
-    const { s, step = s / 2 } = l;
-    const nx = 2 * Math.ceil(l.w / s / 2);
-    const nz = 2 * Math.ceil(l.d / s / 2);
-    const W = nx + 2;
-    const top = new Float32Array(W * (nz + 2));
-    const low = new Float32Array(W * (nz + 2));
+  land(lie: Lie) {
     const m = this.rig.m.slice();
-    const X = (i: number) => (i - nx / 2) * s;
-    const Z = (k: number) => (k - nz / 2) * s;
-    const cell = (i: number, k: number) => (k + 1) * W + i + 1;
-    let most = 0;
-    for (let k = 0; k < nz; k++) {
-      for (let i = 0; i < nx; i++) {
-        const x = X(i + 0.5);
-        const z = Z(k + 0.5);
-        const y = Math.max(0, Math.round(l.high(x, z) / step) * step);
-        const u = y > 0 && l.low ? Math.max(0, Math.round(l.low(x, z) / step) * step) : 0;
-        top[cell(i, k)] = y > u ? y : 0;
-        low[cell(i, k)] = y > u ? u : 0;
-        most = Math.max(most, y);
-      }
-    }
-    const height = (x: number, z: number) => {
-      const i = Math.floor(x / s + nx / 2);
-      const k = Math.floor(z / s + nz / 2);
-      return i < 0 || k < 0 || i >= nx || k >= nz ? 0 : top[cell(i, k)];
-    };
     // Towards the sun, as the land itself lies.
-    const g = Math.hypot(m[0], m[1], m[2]) || 1;
-    const sx = (this.sun[0] * m[0] + this.sun[2] * m[2]) / g;
-    const sz = (this.sun[0] * m[6] + this.sun[2] * m[8]) / g;
-    const sy = this.sun[1];
-    const flat = Math.hypot(sx, sz) || 1;
-    const shade = new Float32Array(W * (nz + 2)).fill(1);
-    for (let k = 0; k < nz; k++) {
-      for (let i = 0; i < nx; i++) {
-        const y = top[cell(i, k)];
-        if (!y) continue;
-        let open = 1;
-        for (let t = 1.4; t < 40 && open; t += t < 8 ? 1 : 2.5) {
-          const up = y + (t * s * sy) / flat;
-          if (up > most) break;
-          if (height(X(i + 0.5) + (sx / flat) * t * s, Z(k + 0.5) + (sz / flat) * t * s) > up + step) open = 0;
-        }
-        shade[cell(i, k)] = open ? 1 : 0.18;
-      }
-    }
-    // Blocks only ever face five ways, so the lie of the slope they are on is painted into them, in six steps: ribs and
-    // gullies show from as far off as the mountain does.
-    const lean = new Float32Array(W * (nz + 2)).fill(1);
-    const away = 2;
-    for (let k = 0; k < nz; k++) {
-      for (let i = 0; i < nx; i++) {
-        const c = cell(i, k);
-        const y = top[c];
-        if (!y) continue;
-        const h = (a: number, b: number) =>
-          top[cell(Math.max(0, Math.min(nx - 1, a)), Math.max(0, Math.min(nz - 1, b)))] || y * 0.6;
-        const u = (h(i - away, k) - h(i + away, k)) / (2 * away * s);
-        const v = (h(i, k - away) - h(i, k + away)) / (2 * away * s);
-        lean[c] = Math.round(Math.max(0.35, Math.min(1.35, (u * sx + sy + v * sz) / sy / Math.hypot(1, u, v))) * 5) / 5;
-      }
-    }
-    const face = (
-      x: number,
-      y: number,
-      z: number,
-      u: readonly number[],
-      v: readonly number[],
-      c: string,
-      kind: number,
-      lo: number,
-      hi: number,
-      sun: number,
-    ) =>
+    const scale = Math.hypot(m[0], m[1], m[2]) || 1;
+    const sx = (this.sun[0] * m[0] + this.sun[2] * m[2]) / scale;
+    const sz = (this.sun[0] * m[6] + this.sun[2] * m[8]) / scale;
+    const land = new Relief(lie, [sx, this.sun[1], sz], this.kind);
+    drawLand(land, this.kind, (x, y, z, u, v, c, kind, lo, hi, sun) =>
       this.face(
         m[9] + m[0] * x + m[3] * y + m[6] * z,
         m[10] + m[1] * x + m[4] * y + m[7] * z,
@@ -275,158 +176,9 @@ export class Sheet {
         lo,
         hi,
         sun,
-      );
-    const open = (slope: number) => 0.62 + 0.38 * Math.min(1, slope);
-    // Tops, as few and as large as they can be.
-    const dropOf = (i: number, k: number) => {
-      const c = cell(i, k);
-      return top[c] - Math.min(top[c - 1], top[c + 1], top[c - W], top[c + W]);
-    };
-    const col: string[] = [];
-    const what = new Uint8Array(nx * nz);
-    const done = new Uint8Array(nx * nz);
-    for (let k = 0; k < nz; k++) {
-      for (let i = 0; i < nx; i++) {
-        const y = top[cell(i, k)];
-        if (!y) continue;
-        col[k * nx + i] = l.top(X(i + 0.5), Z(k + 0.5), y, dropOf(i, k));
-        what[k * nx + i] = l.kind?.(X(i + 0.5), Z(k + 0.5), y) ?? this.kind;
-      }
-    }
-    const same = (i: number, k: number, j: number, n: number) =>
-      !done[n * nx + j] &&
-      top[cell(j, n)] === top[cell(i, k)] &&
-      shade[cell(j, n)] === shade[cell(i, k)] &&
-      lean[cell(j, n)] === lean[cell(i, k)] &&
-      col[n * nx + j] === col[k * nx + i] &&
-      what[n * nx + j] === what[k * nx + i];
-    for (let k = 0; k < nz; k++) {
-      for (let i = 0; i < nx; i++) {
-        const y = top[cell(i, k)];
-        if (!y || done[k * nx + i]) continue;
-        let i1 = i + 1;
-        let k1 = k + 1;
-        while (i1 < nx && same(i, k, i1, k)) i1++;
-        out: while (k1 < nz) {
-          for (let j = i; j < i1; j++) {
-            if (!same(i, k, j, k1)) break out;
-          }
-          k1++;
-        }
-        for (let n = k; n < k1; n++) {
-          for (let j = i; j < i1; j++) done[n * nx + j] = 1;
-        }
-        face(
-          X(i),
-          y,
-          Z(k),
-          [0, 0, (k1 - k) * s],
-          [(i1 - i) * s, 0, 0],
-          col[k * nx + i],
-          what[k * nx + i],
-          open(lean[cell(i, k)]),
-          open(lean[cell(i, k)]),
-          shade[cell(i, k)] * Math.min(1, lean[cell(i, k)]),
-        );
-      }
-    }
-    // Undersides.
-    if (l.low) {
-      for (let k = 0; k < nz; k++) {
-        for (let i = 0; i < nx; i++) {
-          const u = low[cell(i, k)];
-          if (u > 0)
-            face(X(i), u, Z(k), [s, 0, 0], [0, 0, s], l.side(X(i + 0.5), Z(k + 0.5), u, 99), this.kind, 0.8, 0.8, 0);
-        }
-      }
-    }
-    // Sides, along each edge in runs. Bands of colour cut them across.
-    const wall = (i: number, k: number, di: number, dk: number, len: number, y0: number, y1: number, lit: number) => {
-      const c0 = cell(i, k);
-      const drop = top[c0] - top[cell(i + di, k + dk)];
-      const x = X(i + 0.5);
-      const z = Z(k + 0.5);
-      const band = l.band ?? 1e9;
-      const hot = what[k * nx + i] === LAVA;
-      const u = dk ? [len * s * dk, 0, 0] : [0, 0, -len * s * di];
-      const x0 = di ? X(i + (di > 0 ? 1 : 0)) : X(dk > 0 ? i : i + len);
-      const z0 = dk ? Z(k + (dk > 0 ? 1 : 0)) : Z(di > 0 ? k + len : k);
-      const bit = (a: number, b: number, c: string, kind: number) => {
-        const o = (y: number) =>
-          open(lean[c0]) * (0.8 + 0.2 * Math.min(1, (y - y0) / Math.max(1, Math.min(y1 - y0, s * 3))));
-        face(x0, a, z0, u, [0, b - a, 0], c, kind, o(a), o(b), lit);
-      };
-      let a = y0;
-      if (!l.dry && y0 === 0) {
-        a = Math.min(y1, s * 0.14);
-        bit(0, a, '#eef8f8', PLAIN);
-      }
-      while (a < y1 - 1e-6) {
-        const b = Math.min(y1, (Math.floor(a / band + 1e-6) + 1) * band);
-        bit(a, b, hot ? col[k * nx + i] : l.side(x, z, (a + b) / 2, drop), hot ? LAVA : this.kind);
-        a = b;
-      }
-    };
-    for (const [di, dk] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      const outer = dk ? nz : nx;
-      const inner = dk ? nx : nz;
-      const I = (p: number, q: number) => (dk ? q : p);
-      const K = (p: number, q: number) => (dk ? p : q);
-      for (let p = 0; p < outer; p++) {
-        for (const upper of l.low ? [true, false] : [true]) {
-          let from = -1;
-          let y0 = 0;
-          let y1 = 0;
-          let lit = 0;
-          let slope = 0;
-          let tag = '';
-          const end = (q: number) => {
-            if (from >= 0) wall(I(p, from), K(p, from), di, dk, q - from, y0, y1, lit);
-            from = -1;
-          };
-          for (let q = 0; q < inner; q++) {
-            const i = I(p, q);
-            const k = K(p, q);
-            const c = cell(i, k);
-            const n = cell(i + di, k + dk);
-            // What of this side the next block along doesn't hide: above it, and below it.
-            const a = upper ? Math.max(low[c], top[n]) : low[c];
-            const b = upper ? top[c] : Math.min(top[c], low[n]);
-            if (b <= a || (!upper && low[n] <= 0)) {
-              end(q);
-              continue;
-            }
-            const t =
-              l.side(I(p, q) * s - (nx * s) / 2 + s / 2, K(p, q) * s - (nz * s) / 2 + s / 2, (a + b) / 2, b - a) +
-              what[k * nx + i];
-            if (
-              from < 0 ||
-              a !== y0 ||
-              b !== y1 ||
-              shade[c] !== lit ||
-              lean[c] !== slope ||
-              t !== tag ||
-              q - from > 5
-            ) {
-              end(q);
-              from = q;
-              y0 = a;
-              y1 = b;
-              lit = shade[c];
-              slope = lean[c];
-              tag = t;
-            }
-          }
-          end(inner);
-        }
-      }
-    }
-    return height;
+      ),
+    );
+    return land.height;
   }
   done(): Far {
     const n = this.n;

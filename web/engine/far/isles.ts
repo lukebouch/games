@@ -3,6 +3,7 @@
 import { hash } from '../kit.ts';
 import { fbm, lerp, noise, ridged } from '../land.ts';
 import type { Sight } from '../surroundings.ts';
+import { JUNGLE, MEADOW, wood } from './plants.ts';
 import { FALL, GLOW, ICE, LAVA, PLAIN, pick, type Sheet } from './sheet.ts';
 
 type Of<K extends Sight['kind']> = Sight & { kind: K };
@@ -12,69 +13,7 @@ export const ease = (a: number, b: number, v: number) => {
   const t = max(0, min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const JUNGLE = ['#2f7d43', '#3a8f4a', '#27703f', '#4ba053'];
-const MEADOW = ['#5fb552', '#6cc05a', '#54a74e'];
 const CLIFF = ['#8f8a86', '#7e7a7c', '#a19a90', '#6f6c74'];
-
-/** A tree as it looks from kilometres off, `k` metres high: a crown, and on a palm or a pine more than one. */
-export function grow(s: Sheet, kind: 'pine' | 'palm' | 'leafy', x: number, y: number, z: number, k: number, n = 0) {
-  const r = s.rig;
-  if (kind === 'pine') {
-    const c = pick(x, z, n, '#2c6a46', '#357a4d', '#26603f');
-    r.up(k * 0.52, k * 0.5, k * 0.52, c, x, y + k * 0.12, z).up(k * 0.3, k * 0.42, k * 0.3, c, x, y + k * 0.62, z);
-  } else if (kind === 'leafy') {
-    r.up(k * 0.9, k * 0.62, k * 0.84, pick(x, z, n, ...JUNGLE), x, y + k * 0.2, z).up(
-      k * 0.5,
-      k * 0.24,
-      k * 0.5,
-      pick(x, z, n + 1, ...MEADOW),
-      x,
-      y + k * 0.82,
-      z,
-    );
-  } else {
-    const lean = (hash(Math.round(x * 3), Math.round(z * 3), n) - 0.5) * k * 0.5;
-    r.limb(x, y, z, x + lean, y + k * 0.8, z, k * 0.075, '#a5794c');
-    for (const [a, b] of [
-      [1, 0.12],
-      [0.08, 1],
-    ])
-      r.up(k * a * 0.95, k * 0.09, k * b * 0.95, '#3f9a4e', x + lean, y + k * 0.8, z);
-    for (const [a, b] of [
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ])
-      r.up(k * 0.24, k * 0.16, k * 0.24, '#57b257', x + lean + a * k * 0.24, y + k * 0.7, z + b * k * 0.24);
-    r.up(k * 0.3, k * 0.12, k * 0.3, '#6cc860', x + lean, y + k * 0.86, z);
-  }
-}
-/** Trees over whatever land takes them. */
-function wood(
-  s: Sheet,
-  w: number,
-  d: number,
-  step: number,
-  thick: number,
-  seed: number,
-  ground: (x: number, z: number) => number,
-  takes: (x: number, z: number, y: number) => boolean,
-  kind: Parameters<typeof grow>[1],
-  k: number,
-) {
-  for (let z = -d / 2; z < d / 2; z += step) {
-    for (let x = -w / 2; x < w / 2; x += step) {
-      const i = Math.round(x / step);
-      const j = Math.round(z / step);
-      if (hash(i, j, seed) > thick) continue;
-      const X = x + hash(i, j, seed + 1) * step * 0.7;
-      const Z = z + hash(i, j, seed + 2) * step * 0.7;
-      const y = ground(X, Z);
-      if (y > 0 && takes(X, Z, y)) grow(s, kind, X, y - k * 0.06, Z, k * (0.7 + 0.6 * hash(i, j, seed + 3)), seed);
-    }
-  }
-}
 
 /**
  * Where the volcano's lava runs: how far round from facing you, however it is turned, at `q` of the way from its middle
@@ -125,18 +64,15 @@ export function volcano(s: Sheet, f: Of<'volcano'>) {
     const { q, off, wide } = lie(x, z);
     return q < MOUTH * 0.93 || (off < wide && q > MOUTH * 0.4);
   };
+  /** The colour of bare rock, or nothing where it is overgrown. */
   const rock = (x: number, z: number, y: number) => {
     const { q, off, wide } = lie(x, z);
     const t = y / h + (fbm(x / 90, z / 90, 13, 3) - 0.5) * 0.34;
     if (q < MOUTH * 1.05) return pick(x, y, 4, '#e8743a', '#d95a30', '#b84a30');
     if (off < wide + 34) return pick(x, z, 5, '#4a3a44', '#574450', '#3e323c');
-    return t > 0.72
-      ? pick(x, z, 6, '#a3604c', '#b46d52', '#8e5347')
-      : t > 0.34
-        ? pick(x, z, 7, '#7a6468', '#8a7272', '#6b585f')
-        : t > 0.25
-          ? pick(x, z, 8, '#7f8a58', '#6c7d4c')
-          : '';
+    if (t > 0.72) return pick(x, z, 6, '#a3604c', '#b46d52', '#8e5347');
+    if (t > 0.34) return pick(x, z, 7, '#7a6468', '#8a7272', '#6b585f');
+    return t > 0.25 ? pick(x, z, 8, '#7f8a58', '#6c7d4c') : '';
   };
   s.land({
     w: r * 2.1,
@@ -228,25 +164,40 @@ export function jungle(s: Sheet, f: Of<'jungle'>) {
     s: cell,
     high,
     band: 9,
-    top: (x, z, y, drop) =>
-      y < 6
-        ? '#ecd9a4'
-        : y > h * 0.72 + 30 * noise(x / 30, z / 30, 67)
-          ? pick(x, z, 1, '#7f8a6a', '#8d9474')
-          : drop > 34
-            ? pick(x, z, 2, '#6f8a58', '#5f8a50')
-            : pick(x, z, 3, ...JUNGLE, ...MEADOW.slice(0, 1)),
-    side: (x, z, y, drop) =>
-      y < 6 && drop < 8
-        ? '#dcc58e'
-        : drop > 15
-          ? noise(x / 21, y / 13, 68) > 0.66
-            ? '#4d8a4c'
-            : stone(x, y)
-          : pick(x, z, 4, '#2f7540', '#296a3a'),
+    top: (x, z, y, drop) => {
+      if (y < 6) return '#ecd9a4';
+      if (y > h * 0.72 + 30 * noise(x / 30, z / 30, 67)) return pick(x, z, 1, '#7f8a6a', '#8d9474');
+      if (drop > 34) return pick(x, z, 2, '#6f8a58', '#5f8a50');
+      return pick(x, z, 3, ...JUNGLE, ...MEADOW.slice(0, 1));
+    },
+    side: (x, z, y, drop) => {
+      if (y < 6 && drop < 8) return '#dcc58e';
+      if (drop <= 15) return pick(x, z, 4, '#2f7540', '#296a3a');
+      return noise(x / 21, y / 13, 68) > 0.66 ? '#4d8a4c' : stone(x, y);
+    },
   });
-  wood(s, l * 1.1, w, 15, 0.42, 71, ground, (_, __, y) => y > 8 && y < h * 0.7, 'leafy', 17);
-  wood(s, l * 1.1, w, 19, 0.5, 75, ground, (_, __, y) => y < 6, 'palm', 17);
+  wood(s, {
+    kind: 'leafy',
+    k: 17,
+    w: l * 1.1,
+    d: w,
+    step: 15,
+    thick: 0.42,
+    seed: 71,
+    ground,
+    takes: (_, __, y) => y > 8 && y < h * 0.7,
+  });
+  wood(s, {
+    kind: 'palm',
+    k: 17,
+    w: l * 1.1,
+    d: w,
+    step: 19,
+    thick: 0.5,
+    seed: 75,
+    ground,
+    takes: (_, __, y) => y < 6,
+  });
   // Each river over the first high edge it meets on its way in from the sea.
   for (const u of rivers) {
     for (let z = w * 0.65; z > 0; z -= cell) {
@@ -298,7 +249,17 @@ export function karst(s: Sheet, f: Of<'karst'>) {
           ? '#4a8f50'
           : ['#ecdcb8', '#dcc8a2', '#cbb795', '#f2e6c8'][Math.floor(y / (h / 11) + noise(x / 30, z / 30, 86) * 2) & 3],
   });
-  wood(s, r * 2.8, r * 2, r / 22, 0.55, 87, ground, (_, __, y) => y > h * 0.2, 'leafy', r / 13);
+  wood(s, {
+    kind: 'leafy',
+    k: r / 13,
+    w: r * 2.8,
+    d: r * 2,
+    step: r / 22,
+    thick: 0.55,
+    seed: 87,
+    ground,
+    takes: (_, __, y) => y > h * 0.2,
+  });
 }
 
 /** A piece of country that hangs in the air, with a river that never reaches the sea. */
@@ -337,18 +298,17 @@ export function floating(s: Sheet, f: Of<'floating'>) {
           ? '#b0774c'
           : ['#b89c84', '#a58a74', '#c9ae94'][Math.floor(a / (r / 7) + noise(x / 20, z / 20, 94) * 2) % 3],
   });
-  wood(
-    s,
-    r * 2,
-    r * 2,
-    r / 9,
-    0.5,
-    95,
+  wood(s, {
+    kind: 'leafy',
+    k: r / 6,
+    w: r * 2,
+    d: r * 2,
+    step: r / 9,
+    thick: 0.5,
+    seed: 95,
     ground,
-    (x, z, a) => a < y + r * 0.26 && !(x > r * 0.05 && x < r * 0.6 && z > 0),
-    'leafy',
-    r / 6,
-  );
+    takes: (x, z, a) => a < y + r * 0.26 && !(x > r * 0.05 && x < r * 0.6 && z > 0),
+  });
   // The river, and the edge it goes over.
   const x = (Math.floor((r * 0.36) / cell) + 0.5) * cell;
   let z = r * 1.1;
@@ -566,18 +526,17 @@ export function desert(s: Sheet, f: Of<'desert'>) {
           .up(3.4 * k, 4 * k, 3.4 * k, '#e9cb92', x, y + (28 - j * 4) * k, z);
     }
   }
-  wood(
-    s,
-    l * 0.36,
-    w * 0.8,
-    24,
-    0.5,
-    127,
-    (x, z) => (x > -l * 0.02 || x < -l * 0.1 ? 0 : dune(x, z)),
-    (_, z, y) => z > 0 && y > 3,
-    'palm',
-    24,
-  );
+  wood(s, {
+    kind: 'palm',
+    k: 24,
+    w: l * 0.36,
+    d: w * 0.8,
+    step: 24,
+    thick: 0.5,
+    seed: 127,
+    ground: (x, z) => (x > -l * 0.02 || x < -l * 0.1 ? 0 : dune(x, z)),
+    takes: (_, z, y) => z > 0 && y > 3,
+  });
 }
 
 /** A ring of sand and palms round water as clear as a bath. */
@@ -606,7 +565,17 @@ export function atoll(s: Sheet, f: Of<'atoll'>) {
           : pick(x, z, 2, '#f7e8bd', '#f3dfab'),
     side: () => '#ecd59d',
   });
-  wood(s, r * 2, r * 2, 9.5, 0.72, 133, ground, (_, __, y) => y > 2, 'palm', 17);
+  wood(s, {
+    kind: 'palm',
+    k: 17,
+    w: r * 2,
+    d: r * 2,
+    step: 9.5,
+    thick: 0.72,
+    seed: 133,
+    ground,
+    takes: (_, __, y) => y > 2,
+  });
   // Huts on stilts, in the lagoon's shallows.
   for (let i = 0; i < 4; i++) {
     const a = -0.7 + i * 0.33;
@@ -646,7 +615,17 @@ export function isle(s: Sheet, f: Of<'isle'>) {
     side: (x, z, y, drop) =>
       y < 4 ? '#dcc58e' : drop > r / 9 ? pick(x, y, 3, ...CLIFF) : pick(x, z, 4, '#357a45', '#2f6f3f'),
   });
-  wood(s, r * 2.8, r * 2, r / 5.6, 0.7, 97, ground, (_, __, y) => y > (tree === 'palm' ? 2 : 4), tree, max(11, r / 5));
+  wood(s, {
+    kind: tree,
+    k: max(11, r / 5),
+    w: r * 2.8,
+    d: r * 2,
+    step: r / 5.6,
+    thick: 0.7,
+    seed: 97,
+    ground,
+    takes: (_, __, y) => y > (tree === 'palm' ? 2 : 4),
+  });
 }
 /** Mountains so far off that they are only a shape. */
 export function range(s: Sheet, f: Of<'range'>) {
@@ -720,8 +699,14 @@ export function giant(s: Sheet, f: Of<'giant'>) {
     const [a, b] = [line[i - 1], line[i]];
     return lerp(a[1], b[1], max(0, min(1, (u - a[0]) / (b[0] - a[0]))));
   };
-  const wide = (u: number) =>
-    u < 0.07 ? 0.05 : u < 0.4 ? 0.075 : u < 0.73 ? 0.115 : u < 0.765 ? 0.04 : u > 0.832 && u < 0.866 ? 0.022 : 0.075;
+  /** How far the body goes either side of its middle: thin at the feet, the neck and the nose. */
+  const wide = (u: number) => {
+    if (u < 0.07) return 0.05;
+    if (u < 0.4) return 0.075;
+    if (u < 0.73) return 0.115;
+    if (u < 0.765) return 0.04;
+    return u > 0.832 && u < 0.866 ? 0.022 : 0.075;
+  };
   const inside = (x: number, z: number) =>
     1 - hypot(x / (l * 0.57), z / (l * 0.2)) + (fbm(x / (l * 0.12), z / (l * 0.12), 141, 3) - 0.5) * 0.3;
   s.land({

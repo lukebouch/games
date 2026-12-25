@@ -8,7 +8,9 @@ import type { Jumper, Way } from '../jumper.ts';
 import type { Tide } from '../sea/surface.ts';
 import { SPEC, isBoat, type Spec } from './craft.ts';
 import { EACH_NEAR, meet, seatAt, type Near } from './solid.ts';
-import { afloat, dive, wheel } from './moves.ts';
+import { afloat } from './afloat.ts';
+import { dive } from './dive.ts';
+import { wheel } from './wheels.ts';
 import { sway } from '../tempest/sway.ts';
 
 /** Everything there is to drive, in the order the view numbers them. */
@@ -85,9 +87,10 @@ export const parked = (id: number, kind: Craft, x: number, y: number, z: number,
 export function moveOn(w: World, at: Drive, k: K.Control, tide?: Tide, near?: Near, manned = true): Drive {
   const q = { ...at };
   q.on = manned && k.b & K.GADGET ? HORN : 0;
-  if (q.kind === 'sub') dive(w, q, k, tide, near, manned);
-  else if (isBoat(q.kind)) afloat(w, q, k, tide, near, manned);
-  else wheel(w, q, k, tide, near, manned);
+  const going = { w, q, from: at, k, tide, near, manned };
+  if (q.kind === 'sub') dive(going);
+  else if (isBoat(q.kind)) afloat(going);
+  else wheel(going);
   return q;
 }
 /** One tick for a craft with nobody at the wheel: it rolls or drifts to a stop, or goes where the water takes it. */

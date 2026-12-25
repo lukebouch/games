@@ -4,7 +4,7 @@
 // if they were slopes.
 import type { World } from '../../../engine/world.ts';
 import { BULK, CRAFT, type Drive } from '../fleet/drive.ts';
-import { EACH_NEAR, meet, under, type Near } from '../fleet/solid.ts';
+import { EACH_NEAR, EDGE, full, meet, under, type Near } from '../fleet/solid.ts';
 import { fieldOf, strewn } from '../toys/toy.ts';
 import { KINDS, RAIL, SPEC, type Name } from './kinds.ts';
 
@@ -33,73 +33,22 @@ const lowOf = (kind: number) => (KINDS[kind] === 'dolphin' ? -0.35 : 0);
  */
 const leaves = new WeakMap<object, Uint8Array>();
 export function leavesOf(w: World): Uint8Array {
-  let l = leaves.get(w.boxes);
-  if (!l) {
-    const { boxes, under } = w;
-    leaves.set(boxes, (l = new Uint8Array(boxes.length)));
-    // What a match puts up comes after what the island has already, which is the same for all of them.
-    let i = 0;
-    if (under && under.boxes !== boxes && under.boxes.length <= boxes.length) {
-      l.set(leavesOf(under));
-      i = under.boxes.length;
-    }
-    for (; i < boxes.length; i++) {
-      const b = boxes[i];
-      if (b.off && b.breeze !== undefined) l[i] = 1;
-    }
+  const known = leaves.get(w.boxes);
+  if (known) return known;
+  const { boxes, under } = w;
+  const leafy = new Uint8Array(boxes.length);
+  leaves.set(boxes, leafy);
+  // What a match puts up comes after what the island has already, which is the same for all of them.
+  let i = 0;
+  if (under && under.boxes !== boxes && under.boxes.length <= boxes.length) {
+    leafy.set(leavesOf(under));
+    i = under.boxes.length;
   }
-  return l;
-}
-/** Whether anything but leaves reaches into a box, which starts higher over the ground than over what is built. */
-function full(
-  w: World,
-  x0: number,
-  z0: number,
-  x1: number,
-  z1: number,
-  earth: number,
-  built: number,
-  top: number,
-): boolean {
-  const { start, ids, b } = w.grid;
-  const hw = w.w / 2;
-  const hd = w.d / 2;
-  const h = w.terrain.h;
-  const leafy = leavesOf(w);
-  for (let k = Math.max(0, Math.floor(z0 + hd)); k <= Math.min(w.d - 1, Math.floor(z1 + hd)); k++) {
-    for (let i = Math.max(0, Math.floor(x0 + hw)); i <= Math.min(w.w - 1, Math.floor(x1 + hw)); i++) {
-      const c = k * w.w + i;
-      if (earth < h[c]) return true;
-      for (let j = start[c]; j < start[c + 1]; j++) {
-        const o = ids[j] * 6;
-        if (
-          x0 < b[o + 3] &&
-          x1 > b[o] &&
-          built < b[o + 4] &&
-          top > b[o + 1] &&
-          z0 < b[o + 5] &&
-          z1 > b[o + 2] &&
-          !leafy[ids[j]]
-        )
-          return true;
-      }
-    }
+  for (; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (b.off && b.breeze !== undefined) leafy[i] = 1;
   }
-  return false;
-}
-/** Whether anyone's head or shoulders are in some leaves there. */
-export function rustles(w: World, x: number, y: number, z: number): boolean {
-  const { start, ids, b } = w.grid;
-  const i = Math.floor(x + w.w / 2);
-  const k = Math.floor(z + w.d / 2);
-  const leafy = leavesOf(w);
-  if (i < 0 || k < 0 || i >= w.w || k >= w.d) return false;
-  for (let c = k * w.w + i, j = start[c]; j < start[c + 1]; j++) {
-    const o = ids[j] * 6;
-    if (leafy[ids[j]] && x > b[o] && x < b[o + 3] && y > b[o + 1] && y < b[o + 4] && z > b[o + 2] && z < b[o + 5])
-      return true;
-  }
-  return false;
+  return leafy;
 }
 /**
  * Whether it has room there: its posts, each over whatever it stands on and could climb, and `rider` metres over the
@@ -117,50 +66,56 @@ export function room(
   climb: number,
   rider: number,
 ): boolean {
-  const s = SPEC[kind];
-  const r = s.post;
+  const { posts, post: r, high, seat } = SPEC[kind];
+  const ground = w.terrain.h;
+  const leafy = leavesOf(w);
   const fx = -Math.sin(yaw);
   const fz = -Math.cos(yaw);
-  const ex = w.w / 2 - 1.5;
-  const ez = w.d / 2 - 1.5;
-  const body = Math.min(s.high, s.seat[1] + 0.1);
-  for (const a of s.posts) {
+  const ex = w.w / 2 - EDGE;
+  const ez = w.d / 2 - EDGE;
+  const body = Math.min(high, seat[1] + 0.1);
+  for (const a of posts) {
     const px = x + fx * a;
     const pz = z + fz * a;
     const at = y + rise * a;
     if (Math.abs(px) > ex || Math.abs(pz) > ez) return false;
-    const from = Math.max(at, under(w, px, pz, at, climb)) + 0.02;
-    if (full(w, px - r, pz - r, px + r, pz + r, from + climb, from + climb, Math.max(from + climb + 0.3, at + body)))
+    const from = Math.max(at, under(w, px, pz, at, climb)) + 0.02 + climb;
+    if (full(w, ground, leafy, px - r, pz - r, px + r, pz + r, from, from, Math.max(from + 0.3, at + body)))
       return false;
   }
   if (!rider) return true;
-  const px = x - fx * s.seat[2];
-  const pz = z - fz * s.seat[2];
-  const up = y + s.seat[1] - rise * s.seat[2];
-  return !full(w, px - RIDER, pz - RIDER, px + RIDER, pz + RIDER, up, up, up + rider);
+  const px = x - fx * seat[2];
+  const pz = z - fz * seat[2];
+  const up = y + seat[1] - rise * seat[2];
+  return !full(w, ground, leafy, px - RIDER, pz - RIDER, px + RIDER, pz + RIDER, up, up, up + rider);
 }
 /** Whether a swimmer's middle has room there, clear of everything, with whoever is on it. */
 export function clear(w: World, kind: Name, x: number, y: number, z: number, yaw: number, rider: number): boolean {
-  const s = SPEC[kind];
-  const r = s.post;
+  const { posts, post: r, seat } = SPEC[kind];
+  const ground = w.terrain.h;
+  const leafy = leavesOf(w);
   const fx = -Math.sin(yaw);
   const fz = -Math.cos(yaw);
-  const ex = w.w / 2 - 1.5;
-  const ez = w.d / 2 - 1.5;
-  for (const a of s.posts) {
+  const ex = w.w / 2 - EDGE;
+  const ez = w.d / 2 - EDGE;
+  const low = y - 0.32;
+  for (const a of posts) {
     const px = x + fx * a;
     const pz = z + fz * a;
-    if (Math.abs(px) > ex || Math.abs(pz) > ez || full(w, px - r, pz - r, px + r, pz + r, y - 0.32, y - 0.32, y + 0.34))
-      return false;
+    if (Math.abs(px) > ex || Math.abs(pz) > ez) return false;
+    if (full(w, ground, leafy, px - r, pz - r, px + r, pz + r, low, low, y + 0.34)) return false;
   }
-  const px = x - fx * s.seat[2];
-  const pz = z - fz * s.seat[2];
-  return !rider || !full(w, px - RIDER, pz - RIDER, px + RIDER, pz + RIDER, y + 0.3, y + 0.3, y + s.seat[1] + rider);
+  if (!rider) return true;
+  const px = x - fx * seat[2];
+  const pz = z - fz * seat[2];
+  const top = y + seat[1] + rider;
+  return !full(w, ground, leafy, px - RIDER, pz - RIDER, px + RIDER, pz + RIDER, y + 0.3, y + 0.3, top);
 }
 
-const n = { x: 0, z: 0 };
+const way = { x: 0, z: 0 };
 /** What it would be into worst, there: which way out, and how fast that goes. */
 export const met = {
+  /** How far into it. 0 is clear. */ deep: 0,
   x: 0,
   z: 0,
   vx: 0,
@@ -168,6 +123,16 @@ export const met = {
   /** How heavy that is, or Infinity for what never moves. */ mass: 0,
   /** Something small and round, that it can go round. */ round: false,
 };
+function meets(deep: number, x: number, z: number, vx: number, vz: number, mass: number, round: boolean) {
+  if (deep <= met.deep) return;
+  met.deep = deep;
+  met.x = x;
+  met.z = z;
+  met.vx = vx;
+  met.vz = vz;
+  met.mass = mass;
+  met.round = round;
+}
 /** How far it would be into the worst of what stands about it there: other steeds, craft, toys, tents. 0 is clear. */
 export function against(
   w: World,
@@ -179,74 +144,66 @@ export function against(
   herd: Herd | undefined,
   craft: Near | undefined,
 ): number {
-  const s = SPEC[kind];
+  met.deep = 0;
   const low = y + (kind === 'dolphin' ? -0.3 : 0);
-  const high = low + s.high;
-  let worst = 0;
-  const seen = (deep: number, ox: number, oz: number, vx: number, vz: number, mass: number, round = false) => {
-    if (deep > worst) {
-      worst = deep;
-      met.x = ox;
-      met.z = oz;
-      met.vx = vx;
-      met.vz = vz;
-      met.mass = mass;
-      met.round = round;
-    }
-  };
-  if (herd) {
-    for (let i = 0; i < herd.length; i += HERD) {
-      const k = herd[i + 1];
-      const o = shapeOf(k);
-      const by = herd[i + 3] + lowOf(k);
-      const far = s.long + s.wide + o.long + o.wide;
-      if (Math.abs(herd[i + 2] - x) > far || Math.abs(herd[i + 4] - z) > far || low >= by + o.high || high <= by)
-        continue;
-      const deep = meet(x, z, yaw, s.wide, s.long, herd[i + 2], herd[i + 4], herd[i + 5], o.wide, o.long, n);
-      if (deep) seen(deep, n.x, n.z, herd[i + 6], herd[i + 7], k < KINDS.length ? SPEC[KINDS[k]].mass : Infinity);
-    }
+  const high = low + SPEC[kind].high;
+  if (herd) meetHerd(kind, x, z, yaw, low, high, herd);
+  if (craft) meetCraft(kind, x, z, yaw, low, high, craft);
+  meetStrewn(w, kind, x, y, z, yaw, high);
+  return met.deep;
+}
+function meetHerd(kind: Name, x: number, z: number, yaw: number, low: number, high: number, herd: Herd) {
+  const { wide, long } = SPEC[kind];
+  for (let i = 0; i < herd.length; i += HERD) {
+    const k = herd[i + 1];
+    const other = shapeOf(k);
+    const bottom = herd[i + 3] + lowOf(k);
+    const far = long + wide + other.long + other.wide;
+    if (Math.abs(herd[i + 2] - x) > far || Math.abs(herd[i + 4] - z) > far) continue;
+    if (low >= bottom + other.high || high <= bottom) continue;
+    const deep = meet(x, z, yaw, wide, long, herd[i + 2], herd[i + 4], herd[i + 5], other.wide, other.long, way);
+    const mass = k < KINDS.length ? SPEC[KINDS[k]].mass : Infinity;
+    meets(deep, way.x, way.z, herd[i + 6], herd[i + 7], mass, false);
   }
-  if (craft) {
-    for (let i = 0; i < craft.length; i += EACH_NEAR) {
-      const o = BULK[craft[i]];
-      const by = craft[i + 2];
-      const far = s.long + s.wide + o.long + o.wide;
-      if (
-        Math.abs(craft[i + 1] - x) > far ||
-        Math.abs(craft[i + 3] - z) > far ||
-        low >= by + Math.min(2, o.high) ||
-        high <= by + o.low
-      )
-        continue;
-      const deep = meet(x, z, yaw, s.wide, s.long, craft[i + 1], craft[i + 3], craft[i + 4], o.wide, o.long, n);
-      if (deep) seen(deep, n.x, n.z, craft[i + 5], craft[i + 6], o.mass * 4);
-    }
+}
+function meetCraft(kind: Name, x: number, z: number, yaw: number, low: number, high: number, craft: Near) {
+  const { wide, long } = SPEC[kind];
+  for (let i = 0; i < craft.length; i += EACH_NEAR) {
+    const other = BULK[craft[i]];
+    const bottom = craft[i + 2];
+    const far = long + wide + other.long + other.wide;
+    if (Math.abs(craft[i + 1] - x) > far || Math.abs(craft[i + 3] - z) > far) continue;
+    if (low >= bottom + Math.min(2, other.high) || high <= bottom + other.low) continue;
+    const deep = meet(x, z, yaw, wide, long, craft[i + 1], craft[i + 3], craft[i + 4], other.wide, other.long, way);
+    meets(deep, way.x, way.z, craft[i + 5], craft[i + 6], other.mass * 4, false);
   }
-  // Toys, and whatever else somebody has set out for the match, are all as good as round.
+}
+/** Toys, and whatever else somebody has set out for the match, are all as good as round. */
+function meetStrewn(w: World, kind: Name, x: number, y: number, z: number, yaw: number, high: number) {
   const field = fieldOf(w);
   const about = strewn(w);
+  const { posts, post } = SPEC[kind];
   const fx = -Math.sin(yaw);
   const fz = -Math.cos(yaw);
-  for (const a of s.posts) {
+  for (const a of posts) {
     const px = x + fx * a;
     const pz = z + fz * a;
     const round = (tx: number, tz: number, r: number, foot: number, top: number) => {
       const dx = px - tx;
       const dz = pz - tz;
-      const reach = r + s.post;
+      const reach = r + post;
       const d2 = dx * dx + dz * dz;
       if (d2 >= reach * reach || y + STEP >= top || high <= foot) return;
       const d = Math.sqrt(d2) || 0.01;
-      seen(reach - d, dx / d, dz / d, 0, 0, Infinity, true);
+      meets(reach - d, dx / d, dz / d, 0, 0, Infinity, true);
     };
-    for (const t of field?.near(px, pz) ?? []) {
-      for (const [tx, tz, r, tall] of t.rounds) round(tx, tz, r, t.y, t.y + tall);
+    for (const toy of field?.near(px, pz) ?? []) {
+      for (const [tx, tz, r, tall] of toy.rounds) round(tx, tz, r, toy.y, toy.y + tall);
     }
     for (const o of about) {
       if (Math.abs(o.x - px) < 2.5 && Math.abs(o.z - pz) < 2.5) round(o.x, o.z, o.r, o.y0, o.y1);
     }
   }
-  return worst;
 }
 /** Craft as Near has them. */
 export const listed = (all: readonly Drive[], x: number, y: number, z: number, far: number): number[] =>

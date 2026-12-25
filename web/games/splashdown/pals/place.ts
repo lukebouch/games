@@ -28,6 +28,9 @@ const FAR = 24;
 /** Metres kept, besides its own room, from anything to pick up, and from rides and the like. */
 const LOOSE = 0.7;
 const MARK = 2.6;
+const STAND = 2.2;
+/** And from the edge of the island. */
+const EDGE = 8;
 /** Somebody on foot. */
 const FEET: Needs = { wide: 0, tall: 19, step: 0.62, wade: 0.4 };
 /**
@@ -58,103 +61,108 @@ function shore(l: Land, x: number, y: number, z: number, yaw: number, most: numb
   return Infinity;
 }
 /** Which way it would face there, or null if it won't do. */
-function suits(w: World, l: Land, kind: number, k: Kind, x: number, z: number, rnd: () => number): number | null {
-  const c = cellAt(l, x, z);
+function suits(w: World, l: Land, kind: number, x: number, z: number, rnd: () => number): number | null {
+  const cell = cellAt(l, x, z);
+  if (cell < 0 || !isItsGround(l, kind, cell) || inTheWay(x, l.y[cell], z, ROOM[kind] + 1)) return null;
+  const y = l.y[cell];
+  if (!isLevel(w, l, kind, x, y, z)) return null;
+  if (BY_WATER[kind] !== undefined) return toWater(l, kind, x, y, z);
+  return EIGHT[Math.floor(rnd() * 8)] + (rnd() - 0.5) * 0.5;
+}
+/** Dry, with nothing low over it, and made of what its kind likes, or of anything but sand if that is all one to it. */
+function isItsGround(l: Land, kind: number, cell: number): boolean {
+  const { on } = KINDS[kind];
+  const open = l.head[cell] >= (kind === KID ? 60 : 36);
+  return open && !depthAt(l, cell) && (on.length ? on.includes(l.of[cell]) : l.of[cell] !== SAND);
+}
+/** Level and dry all round, with nothing growing in it. */
+function isLevel(w: World, l: Land, kind: number, x: number, y: number, z: number): boolean {
   const room = ROOM[kind];
-  if (
-    c < 0 ||
-    depthAt(l, c) ||
-    l.head[c] < (kind === KID ? 60 : 36) ||
-    (k.on.length && !k.on.includes(l.of[c])) ||
-    (!k.on.length && l.of[c] === SAND) ||
-    inTheWay(x, l.y[c], z, room + 1)
-  )
-    return null;
-  // Level and dry all round, with nothing growing in it.
-  const y = l.y[c];
   const r = Math.ceil(room - 0.6);
   for (let a = -r; a <= r; a++) {
     for (let b = -r; b <= r; b++) {
       if (a * a + b * b > room * room) continue;
-      const o = cellAt(l, x + a, z + b);
-      if (
-        o < 0 ||
-        Math.abs(l.y[o] - y) > 0.02 ||
-        l.thick[o] ||
-        l.head[o] < 24 ||
-        (depthAt(l, o) && kind !== DUCK) ||
-        isRoad(w, x + a, z + b)
-      )
-        return null;
+      const cell = cellAt(l, x + a, z + b);
+      if (cell < 0 || Math.abs(l.y[cell] - y) > 0.02 || l.thick[cell] || l.head[cell] < 24) return false;
+      if ((depthAt(l, cell) && kind !== DUCK) || isRoad(w, x + a, z + b)) return false;
     }
   }
-  if (kind === DOG || kind === DUCK || kind === CRAB) {
-    const most = kind === DUCK ? 3.2 : kind === DOG ? 11 : 26;
-    let best: number | null = null;
-    let near = Infinity;
-    for (const yaw of EIGHT) {
-      const d = shore(l, x, y, z, yaw, most);
-      if (d < near) {
-        near = d;
-        best = yaw;
-      }
+  return true;
+}
+/** Those that wait by the water, facing it, and how far off it may be, in metres. */
+const BY_WATER: Partial<Record<number, number>> = { [DOG]: 11, [DUCK]: 3.2, [CRAB]: 26 };
+/** The way to the nearest water, unless there is none or it is too near. */
+function toWater(l: Land, kind: number, x: number, y: number, z: number): number | null {
+  let best: number | null = null;
+  let near = Infinity;
+  for (const yaw of EIGHT) {
+    const d = shore(l, x, y, z, yaw, BY_WATER[kind]!);
+    if (d < near) {
+      near = d;
+      best = yaw;
     }
-    // Its row of ducklings goes along the shore, and a boat isn't left where the tide has it.
-    return best !== null && (kind === DUCK ? near > 0.9 : near > room + 0.5) ? best : null;
   }
-  return EIGHT[Math.floor(rnd() * 8)] + (rnd() - 0.5) * 0.5;
+  // Its row of ducklings goes along the shore, and a boat isn't left where the tide has it.
+  return near > (kind === DUCK ? 0.9 : ROOM[kind] + 0.5) ? best : null;
+}
+
+/** Everything there is no room beside: what else has been put about, and whatever is there to pick up or to ride. */
+const takenBy = (w: World, taken: readonly Taken[]): Taken[] => [
+  ...taken,
+  ...strewn(w).map(({ x, z, r }) => ({ x, z, room: r })),
+  ...(w.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })),
+  ...standsOf(w).flatMap(s => (s ? [{ x: s.x, z: s.z, room: STAND }] : [])),
+  ...(w.marks ?? []).map(({ x, z }) => ({ x, z, room: MARK })),
+  ...LOOT.map(([x, , z]) => ({ x, z, room: LOOSE })),
+];
+/** Where people go that has somewhere for that kind near it: by the places it likes, or on the ground it does. */
+function spotsFor(l: Land, { near, on }: Kind) {
+  const places = near && PLACES.filter(p => near.includes(p.name));
+  return [...LOOT, ...CLEARINGS].filter(([x, , z]) =>
+    places
+      ? places.some(p => Math.hypot(p.x - x, p.z - z) < p.r)
+      : ABOUT.some(([a, b]) => on.includes(l.of[cellAt(l, x + a, z + b)])),
+  );
 }
 /** `taken` is whatever else is about, and `only` the kinds there may be, for tests and for looking at one. */
 export function deal(w: World, rnd: () => number, taken: readonly Taken[] = [], only?: readonly number[]): Dealt[] {
   const l = landOf(w);
-  const out: Dealt[] = [];
+  const all: Dealt[] = [];
   const kinds = shuffle(only ?? KINDS.map((_, i) => i), rnd);
-  const from = [...LOOT, ...CLEARINGS];
-  const busy: Taken[] = [
-    ...taken,
-    ...strewn(w).map(({ x, z, r }) => ({ x, z, room: r })),
-    ...(w.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })),
-    ...standsOf(w).flatMap(s => (s ? [{ x: s.x, z: s.z, room: 2.2 }] : [])),
-    ...(w.marks ?? []).map(({ x, z }) => ({ x, z, room: MARK })),
-    ...LOOT.map(([x, , z]) => ({ x, z, room: LOOSE })),
-  ];
+  const busy = takenBy(w, taken);
+  /** Somewhere near one of those spots, if that will do. */
+  const tries = (kind: number, [spotX, spotY, spotZ]: Point): Dealt | null => {
+    const a = rnd() * 6.283;
+    const d = NEAR + rnd() * (FAR - NEAR);
+    const x = Math.floor(spotX + Math.sin(a) * d) + 0.5;
+    const z = Math.floor(spotZ + Math.cos(a) * d) + 0.5;
+    const cell = cellAt(l, x, z);
+    if (cell < 0 || Math.abs(l.y[cell] - spotY) > 6) return null;
+    if (Math.abs(x) > w.w / 2 - EDGE || Math.abs(z) > w.d / 2 - EDGE) return null;
+    if (kind === RACCOON ? l.wide[cell] < 1 : l.of[cell] === OTHER) return null;
+    const yaw = suits(w, l, kind, x, z, rnd);
+    if (
+      yaw === null ||
+      busy.some(b => Math.abs(b.x - x) < b.room + ROOM[kind] && Math.abs(b.z - z) < b.room + ROOM[kind]) ||
+      all.some(o => Math.hypot(o.x - x, o.z - z) < APART) ||
+      !route(l, FEET, spotX, spotZ, x, z)
+    )
+      return null;
+    const { coats, trims, names } = KINDS[kind];
+    const coat = rnd() < ODD ? coats - 1 : Math.floor(rnd() * (coats - 1));
+    const look = lookOf(kind, coat, Math.floor(rnd() * trims), Math.floor(rnd() * names.length));
+    return { kind, look, x, y: l.y[cell], z, yaw };
+  };
   for (const kind of kinds) {
-    if (out.length >= MANY) break;
-    const k = KINDS[kind];
-    const round = k.near ? PLACES.filter(p => k.near!.includes(p.name)) : null;
-    const spots = from.filter(([x, , z]) =>
-      round
-        ? round.some(p => Math.hypot(p.x - x, p.z - z) < p.r)
-        : ABOUT.some(([a, b]) => k.on.includes(l.of[cellAt(l, x + a, z + b)])),
-    );
+    if (all.length >= MANY) break;
+    const spots = spotsFor(l, KINDS[kind]);
     for (let i = 0; i < TRIES && spots.length; i++) {
-      const [sx, sy, sz] = spots[Math.floor(rnd() * spots.length)];
-      const a = rnd() * 6.283;
-      const d = NEAR + rnd() * (FAR - NEAR);
-      const x = Math.floor(sx + Math.sin(a) * d) + 0.5;
-      const z = Math.floor(sz + Math.cos(a) * d) + 0.5;
-      const c = cellAt(l, x, z);
-      if (c < 0 || Math.abs(l.y[c] - sy) > 6 || Math.abs(x) > w.w / 2 - 8 || Math.abs(z) > w.d / 2 - 8) continue;
-      if (kind === RACCOON ? l.wide[c] < 1 : l.of[c] === OTHER) continue;
-      const yaw = suits(w, l, kind, k, x, z, rnd);
-      if (
-        yaw === null ||
-        busy.some(b => Math.abs(b.x - x) < b.room + ROOM[kind] && Math.abs(b.z - z) < b.room + ROOM[kind]) ||
-        out.some(o => Math.hypot(o.x - x, o.z - z) < APART) ||
-        !route(l, FEET, sx, sz, x, z)
-      )
-        continue;
-      const coat = rnd() < ODD ? k.coats - 1 : Math.floor(rnd() * (k.coats - 1));
-      out.push({
-        kind,
-        look: lookOf(kind, coat, Math.floor(rnd() * k.trims), Math.floor(rnd() * k.names.length)),
-        x,
-        y: l.y[c],
-        z,
-        yaw,
-      });
+      const found = tries(kind, spots[Math.floor(rnd() * spots.length)]);
+      if (!found) continue;
+      all.push(found);
       break;
     }
   }
-  return out;
+  return all;
 }
+type Point = readonly [x: number, y: number, z: number];

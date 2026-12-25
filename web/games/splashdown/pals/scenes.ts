@@ -6,7 +6,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import type { Post } from '../../../engine/world.ts';
 import { TRIMS } from './coats.ts';
 import { CRAB, DOG, DUCK, FOX, KID, PARROT, PIGLET, RACCOON } from './kinds.ts';
-import { cup } from './wee.ts';
+import { cup } from './crab.ts';
 
 type Spot = readonly [x: number, y: number, z: number, yaw: number];
 /** Where in its scene each waits, by kind, to the right, up and behind, and which way it faces there. */

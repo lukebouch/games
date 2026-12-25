@@ -1,7 +1,7 @@
 // Views travel with every plane's place in one list: what a browser unpacks is exactly what the match made.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from './rules.ts';
+import * as rules from './rules.ts';
 import { hungOutToDry } from './match.ts';
 import { wire, type WireView } from './wire.ts';
 import { testMatch } from '../../kit/testing/match.ts';
@@ -16,7 +16,7 @@ function freeze<T>(v: T): T {
 const json = (v: unknown) => JSON.stringify(v);
 
 /** Checks one view, and says what it was packed as. */
-function roundTrip(v: G.View): WireView {
+function roundTrip(v: rules.View): WireView {
   const was = json(v);
   freeze(v);
   const w = wire.pack(v) as WireView;
@@ -48,14 +48,14 @@ test('every view of a robot match unpacks to what the match made, from the start
     joined: 0,
   };
   let last: WireView | null = null;
-  const check = (v: G.View) => {
+  const check = (v: rules.View) => {
     const w = roundTrip(v);
     seen.views++;
     if (v.phase === 'ready') seen.ready++;
     if (v.phase === 'over') seen.over++;
-    if (v.players.some(p => p.f & G.IS_OUT)) seen.out++;
-    if (v.players.some(p => p.f & G.SAFE)) seen.safe++;
-    if (v.players.some(p => p.f & G.BOOSTING)) seen.boosting++;
+    if (v.players.some(p => p.f & rules.IS_OUT)) seen.out++;
+    if (v.players.some(p => p.f & rules.SAFE)) seen.safe++;
+    if (v.players.some(p => p.f & rules.BOOSTING)) seen.boosting++;
     if (v.loose) seen.loose++;
     else seen.noLoose++;
     if (v.trails) seen.trails++;
@@ -100,7 +100,7 @@ test('every view of a robot match unpacks to what the match made, from the start
 
 test('a view in which some plane has no place, or one that is not seven whole centimetres and the rest, travels as it is', () => {
   const t = testMatch(hungOutToDry, 2, { robots: 0 });
-  const v = t.view() as G.View;
+  const v = t.view() as rules.View;
   const a = v.players[0];
   const [x, ...rest] = a.p;
   const { p: _, ...bare } = a;
@@ -111,7 +111,7 @@ test('a view in which some plane has no place, or one that is not seven whole ce
     { ...a, p: [x + 0.001, ...rest] },
     { ...a, p: [NaN, ...rest] },
     { ...a, p: null },
-  ] as G.Plane[]) {
+  ] as rules.Plane[]) {
     const w = freeze({ ...v, players: [v.players[1], odd] });
     assert.equal(wire.pack(w), w);
     assert.equal(json(wire.unpack(JSON.parse(json(w)))), json(w));
@@ -120,6 +120,6 @@ test('a view in which some plane has no place, or one that is not seven whole ce
   for (const w of [
     { ...v, players: [] },
     { ...v, players: [{ ...a, p: [-0, -1e6, 1234567.89, -3.141, 0.001, -0.01, 0.07] }] },
-  ] as G.View[])
+  ] as rules.View[])
     roundTrip(w);
 });

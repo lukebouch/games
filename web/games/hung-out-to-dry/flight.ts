@@ -1,22 +1,22 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
-import * as G from './rules.ts';
+import * as rules from './rules.ts';
 import * as L from './land.ts';
-import * as P from './physics.ts';
-import * as S from './sounds.ts';
-import { Aloft } from './aloft.ts';
-import { Eye } from './camera.ts';
-import { Colors } from './colors.ts';
-import { Director, reaching } from './director.ts';
-import type { Drawn } from './drawn.ts';
-import { Ears } from './ears.ts';
-import { Engine } from './engine.ts';
-import { panels } from './hud.ts';
-import { build, type Built } from './island.ts';
-import { aim } from './line.ts';
-import { Moments } from './moments.ts';
-import { HOLD, Parade } from './parade.ts';
-import { World } from './scene.ts';
-import { steering } from './steer.ts';
+import * as physics from './physics.ts';
+import * as sounds from './sound/sounds.ts';
+import { Aloft } from './flying/aloft.ts';
+import { Eye } from './watching/camera.ts';
+import { Colors } from './line/colors.ts';
+import { Director, reaching } from './watching/director.ts';
+import type { Drawn } from './flying/drawn.ts';
+import { Ears } from './sound/ears.ts';
+import { Engine } from './sound/engine.ts';
+import { panels } from './hud/hud.ts';
+import { build, type Built } from './scene/island.ts';
+import { aim } from './line/line.ts';
+import { Moments } from './scene/moments.ts';
+import { HOLD, Parade } from './watching/parade.ts';
+import { World } from './scene/scene.ts';
+import { steering } from './flying/steer.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { effect, type Kit } from '../../shared/client/audio.ts';
 import { padReader } from '../../shared/client/pad.ts';
@@ -39,10 +39,10 @@ type Shot = {
   x: number;
   y: number;
   z: number;
-  v: G.Vec;
+  v: rules.Vec;
   t: number;
   said: boolean;
-  off: G.Vec;
+  off: rules.Vec;
   guess: boolean;
 };
 /**
@@ -52,7 +52,7 @@ type Shot = {
 type Flying = {
   n: number;
   wait: number;
-  p: G.Vec;
+  p: rules.Vec;
   kind: number;
   seed: number;
   t: number;
@@ -60,18 +60,18 @@ type Flying = {
   by: number | null;
 };
 /** On its way from where it hung, or fell, to piece `i` of someone's line. */
-type Whisk = { id: number; i: number; p: G.Vec; t: number };
+type Whisk = { id: number; i: number; p: rules.Vec; t: number };
 const WHISK = 0.42;
 const POUR = 0.55;
 /** How far ahead of the plane it goes, and how wide round it. */ const ON = 17;
 const ROUND = 7.5;
 /** The lap of honor, and until it starts, how everyone flies on. */
-type Lap = { t: number; parade: Parade; bodies: Map<number, P.Body>; on: boolean };
+type Lap = { t: number; parade: Parade; bodies: Map<number, physics.Body>; on: boolean };
 
 export async function flight(
-  ctx: Context<G.Settings, G.Input>,
+  ctx: Context<rules.Settings, rules.Input>,
   say: (words: string | null, part?: number) => void,
-): Promise<Screen<G.View, G.Own> | null> {
+): Promise<Screen<rules.View, rules.Own> | null> {
   const { myId, signal, spectating } = ctx;
   // ---- the world, a slice at a time, so the page stays alive ----
   const canvas = document.createElement('canvas');
@@ -80,7 +80,7 @@ export async function flight(
   const world = new World(canvas, on => say(on ? 'The graphics stopped. Waiting for them to come back…' : null));
   signal.addEventListener('abort', () => world.dispose());
   say('Hanging out the washing…');
-  S.rehearse();
+  sounds.rehearse();
   const it = build();
   let land: Built | null = null;
   for (let t = performance.now(); !land;) {
@@ -106,8 +106,8 @@ export async function flight(
   const director = new Director();
   const pegs = L.pegs();
   const colors = new Colors();
-  let snap: G.View | null = null;
-  let own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 };
+  let snap: rules.View | null = null;
+  let own: rules.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 };
   let lap: Lap | null = null;
   const shots: Shot[] = [];
   const flying: Flying[] = [];
@@ -121,7 +121,7 @@ export async function flight(
   let wasBoost = false;
   let wasRoll = 0;
   let wasDry = false;
-  let wasPins = G.PINS;
+  let wasPins = rules.PINS;
   let wasSafe = false;
   let wrecked = false;
   let pinAt = 0;
@@ -146,7 +146,7 @@ export async function flight(
   const { all, ahead } = sky;
   const who = (id: number) =>
     isRobot(id)
-      ? robotName(G.NAMES, id)
+      ? robotName(rules.NAMES, id)
       : (ctx.players().find(p => p.id === id)?.name ?? (snap?.deeds?.find(d => d.id === id)?.name || 'Someone'));
   const you = (id: number) => (id === myId ? 'You' : who(id));
   const plane = (id: number) => snap?.players.find(p => p.id === id);
@@ -178,14 +178,14 @@ export async function flight(
   }
   const tell = (s: (k: Kit) => void) => effect(s, snap!.clock - 0.2);
   world.wreck.landed = (wheel, sea, hard, at) =>
-    sound(v => S.clatter(sea ? 'sea' : wheel ? 'wheel' : 'stick', hard, v), at, 160);
+    sound(v => sounds.clatter(sea ? 'sea' : wheel ? 'wheel' : 'stick', hard, v), at, 160);
 
   /** It is larger than whatever else the page says there (style.css). */
   const go = (on: boolean) => {
     ctx.banner(on ? 'Go!' : '');
     ctx.stage.toggleAttribute('data-go', on);
   };
-  function view(v: G.View, o: G.Own) {
+  function view(v: rules.View, o: rules.Own) {
     const was = snap;
     const going = v.phase === 'play';
     const { life } = ahead;
@@ -195,12 +195,12 @@ export async function flight(
     if (o.life !== life && o.me) {
       unsaid = 0;
       eye.cut();
-      if (life) tell(S.back);
+      if (life) tell(sounds.back);
     }
     colors.settle(v.players, sky.loose);
     settled();
     const left = Math.ceil(v.left);
-    if (((going && left <= 10) || v.phase === 'ready') && left !== lastTick) tell(S.tick);
+    if (((going && left <= 10) || v.phase === 'ready') && left !== lastTick) tell(sounds.tick);
     lastTick = left;
     if (was?.phase === 'ready' && going) go(true);
     else if (!going || v.left < ctx.settings.minutes * 60 - 1) go(false);
@@ -217,13 +217,13 @@ export async function flight(
     }
   }
   /** The one place everything that happens is answered: what is heard, what is said, what is seen and what is felt. */
-  function happen(e: G.Event, was: G.View | null, held: number) {
+  function happen(e: rules.Event, was: rules.View | null, held: number) {
     // What nobody saw would all be seen at once by whoever looks again.
     const show = !replaying() && !document.hidden;
     const d = 'id' in e ? all.get(e.id) : undefined;
     if (e.e === 'take' || e.e === 'catch') {
       const n = plane(e.id)?.kinds.length ?? 1;
-      const what = e.e === 'take' ? S.take : S.grab;
+      const what = e.e === 'take' ? sounds.take : sounds.grab;
       colors.took(e.id, e.p, e.e === 'catch', snap!.time);
       if (e.id === myId) tell(what(n));
       else sound(v => what(n, v * 0.5), e.p, 120);
@@ -233,8 +233,8 @@ export async function flight(
       }
     } else if (e.e === 'cut') {
       colors.lost(e.on, e.n, sky.loose, held);
-      if (e.on === myId || e.by === myId) tell(S.cut(e.on === myId));
-      else sound(v => S.cut(false, v), e.p);
+      if (e.on === myId || e.by === myId) tell(sounds.cut(e.on === myId));
+      else sound(v => sounds.cut(false, v), e.p);
       if (show) {
         moments.cut(e.p, e.n, all.get(e.by));
       }
@@ -249,15 +249,15 @@ export async function flight(
       director.happened(e.by);
     } else if (e.e === 'crash') {
       colors.lost(e.id, e.n, sky.loose, held);
-      if (e.id !== myId) sound(S.crash, e.p, 340);
+      if (e.id !== myId) sound(sounds.crash, e.p, 340);
       if (e.id !== myId || !wrecked) wreck(e.id, e.p, e.n, show);
     } else if (e.e === 'bank') {
       if (e.id === myId) {
-        tell(S.bank(e.n));
+        tell(sounds.bank(e.n));
         hud.gain(e.n);
         eye.knock(0.4);
       } else {
-        sound(v => S.bank(e.n, v), e.p, 400);
+        sound(v => sounds.bank(e.n, v), e.p, 400);
       }
       if (show) {
         const p = plane(e.id);
@@ -290,39 +290,39 @@ export async function flight(
       else if (e.id === myId && unsaid) {
         unsaid--;
       } else {
-        if (e.id === myId) tell(S.pin());
-        else sound(S.pin, e.p);
+        if (e.id === myId) tell(sounds.pin());
+        else sound(sounds.pin, e.p);
         if (show) shoot(e.id, e.p, e.v, false);
       }
-    } else if (e.e === 'warn') tell(S.warn);
+    } else if (e.e === 'warn') tell(sounds.warn);
     else if (e.e === 'move') {
-      tell(S.move);
+      tell(sounds.move);
       if (show && was) moments.move(L.spots()[was.hoop.at], L.spots()[snap!.hoop.at]);
     } else if (e.e === 'scrape') {
       if (e.id === myId) {
-        tell(S.scrape());
+        tell(sounds.scrape());
         eye.knock(0.45);
       } else {
-        sound(S.scrape, e.p, 140);
+        sound(sounds.scrape, e.p, 140);
       }
       if (show) moments.scrape(e.p, d);
     } else if (e.e === 'splash') {
-      if (e.id === myId) tell(S.splash());
-      else sound(S.splash, e.p, 160);
+      if (e.id === myId) tell(sounds.splash());
+      else sound(sounds.splash, e.p, 160);
       if (show) moments.splash(e.p, d);
     }
   }
 
   /** Our own is seen as soon as it happens here, as the server always says the same a moment later. */
-  function wreck(id: number, at: G.Vec, n: number, show: boolean) {
+  function wreck(id: number, at: rules.Vec, n: number, show: boolean) {
     const p = plane(id);
     if (id === myId) {
-      tell(S.crash());
+      tell(sounds.crash());
       eye.knock(1);
     }
-    if (show) moments.crash(at, id, n, all.get(id), p?.color ?? 0, p?.team ?? G.SOLO);
+    if (show) moments.crash(at, id, n, all.get(id), p?.color ?? 0, p?.team ?? rules.SOLO);
   }
-  function shoot(by: number, p: G.Vec, v: G.Vec, guess: boolean) {
+  function shoot(by: number, p: rules.Vec, v: rules.Vec, guess: boolean) {
     moments.pin(p, v);
     shots.push({ by, x: p[0], y: p[1], z: p[2], v, t: 0, said: false, off: [0, 0, 0], guess });
   }
@@ -331,14 +331,14 @@ export async function flight(
     const mine = plane(myId);
     return mine
       ? snap!.players
-          .filter(p => G.rivals(mine, p) && !(p.f & G.SAFE) && p.kinds && sky.drawn(p.id).on)
+          .filter(p => rules.rivals(mine, p) && !(p.f & rules.SAFE) && p.kinds && sky.drawn(p.id).on)
           .map(p => sky.drawn(p.id))
       : [];
   };
   /** The way our own pin really goes, by where the server had the line it goes for. */
-  function aimed(s: Shot, p: G.Vec, v: G.Vec) {
-    const now: G.Vec = [s.x, s.y, s.z];
-    s.off = now.map((q, i) => q + s.v[i] * s.t - p[i] - v[i] * s.t) as G.Vec;
+  function aimed(s: Shot, p: rules.Vec, v: rules.Vec) {
+    const now: rules.Vec = [s.x, s.y, s.z];
+    s.off = now.map((q, i) => q + s.v[i] * s.t - p[i] - v[i] * s.t) as rules.Vec;
     [s.x, s.y, s.z] = p.map((q, i) => q + s.off[i]);
     s.v = v;
     s.guess = false;
@@ -346,7 +346,7 @@ export async function flight(
   const round = (v: number) => Math.round(v * 64) / 64;
   function tick() {
     const { k, fired } = steer.controls();
-    if (fired && !own.pins && own.me) tell(S.empty);
+    if (fired && !own.pins && own.me) tell(sounds.empty);
     if (spectating) {
       const pad = pads();
       if (pad?.hit('right', 'RB')) cycle(1)();
@@ -372,17 +372,17 @@ export async function flight(
     // Our own pins leave at once.
     pinAt = Math.max(0, pinAt - TICK);
     if (k.fire && !pinAt && !ahead.crashed && own.pins > shots.filter(s => s.guess).length) {
-      pinAt = G.PIN_REST;
-      tell(S.pin());
+      pinAt = rules.PIN_REST;
+      tell(sounds.pin());
       shoot(myId, [me.x, me.y, me.z], aim(me, foes()), true);
     }
-    const on = P.boosting(me, k);
-    if (on && !wasBoost) tell(S.boost);
-    if (me.roll > wasRoll + 0.5) tell(S.roll);
-    if (me.dry && !wasDry) tell(S.spent);
-    if (own.pins > wasPins) tell(S.reload);
-    const safe = !!((plane(myId)?.f ?? 0) & G.SAFE);
-    if (wasSafe && !safe) tell(S.bare);
+    const on = physics.boosting(me, k);
+    if (on && !wasBoost) tell(sounds.boost);
+    if (me.roll > wasRoll + 0.5) tell(sounds.roll);
+    if (me.dry && !wasDry) tell(sounds.spent);
+    if (own.pins > wasPins) tell(sounds.reload);
+    const safe = !!((plane(myId)?.f ?? 0) & rules.SAFE);
+    if (wasSafe && !safe) tell(sounds.bare);
     wasBoost = on;
     wasRoll = me.roll;
     wasDry = me.dry;
@@ -402,7 +402,7 @@ export async function flight(
       for (const [id, d] of all) {
         if (d.on)
           lap.bodies.set(id, {
-            ...P.newBody(d.x, d.y, d.z, d.yaw),
+            ...physics.newBody(d.x, d.y, d.z, d.yaw),
             pitch: d.pitch,
             w: d.w,
             v: d.v,
@@ -417,7 +417,7 @@ export async function flight(
     const t = lap.t - HOLD;
     if (start) {
       lap.on = true;
-      tell(S.honor);
+      tell(sounds.honor);
       world.hoops.hide();
       const p = lap.parade.at(lap.parade.lead, 1.5);
       if (!replaying()) {
@@ -429,7 +429,7 @@ export async function flight(
       const b = lap.bodies.get(p.id);
       d.f = 0;
       if (!lap.on) {
-        if (b && !P.step(b, P.IDLE, Math.min(dt, 0.05)))
+        if (b && !physics.step(b, physics.IDLE, Math.min(dt, 0.05)))
           Object.assign(d, { x: b.x, y: b.y, z: b.z, yaw: b.yaw, pitch: b.pitch, w: b.w, roll: b.roll });
         d.on &&= !!b;
       } else {
@@ -441,7 +441,7 @@ export async function flight(
           }
           d.life = -2;
         }
-        Object.assign(d, lap.parade.at(p.id, t), { roll: 0, v: P.CRUISE, on: true });
+        Object.assign(d, lap.parade.at(p.id, t), { roll: 0, v: physics.CRUISE, on: true });
       }
       if (!d.on) continue;
       d.trail.push(d.x, d.y, d.z);
@@ -506,10 +506,10 @@ export async function flight(
       const d = sky.drawn(p.id);
       if (!d.on) continue;
       const own = p.id === watched && !over;
-      const fast = !!(d.f & G.BOOSTING) || (own && !spectating && wasBoost);
+      const fast = !!(d.f & rules.BOOSTING) || (own && !spectating && wasBoost);
       const kinds = over ? lap!.parade.line(p.id) : p.kinds;
       world.wreck.gone(p.id);
-      world.planes.put(p, d, P.lean(d), fast, dt);
+      world.planes.put(p, d, physics.lean(d), fast, dt);
       moments.fly(p.id, d, dt, fast, own && chased());
       washing.trail(p.id, d, kinds, own || over ? HIDE : null, fast, dt, dress);
       for (const w of whisks) {
@@ -545,7 +545,7 @@ export async function flight(
     }
     const { hoop, pegs: bits } = snap!;
     for (let i = 0; i < pegs.length; i++) {
-      if (G.hung(bits, i)) washing.peg(i, now, dt);
+      if (rules.hung(bits, i)) washing.peg(i, now, dt);
     }
     if (!over) {
       for (const l of sky.loose) washing.drop(l, sky.fall(l), colors.dropped(l));
@@ -584,9 +584,9 @@ export async function flight(
         });
     }
     for (const s of shots) {
-      if (s.guess && s.t + dt >= G.PIN_LIFE) unsaid++;
+      if (s.guess && s.t + dt >= rules.PIN_LIFE) unsaid++;
     }
-    aged(shots, dt, G.PIN_LIFE);
+    aged(shots, dt, rules.PIN_LIFE);
     for (const s of shots) {
       const j = 1 - Math.exp(-dt * 12);
       s.x -= s.off[0] * j;
@@ -613,9 +613,9 @@ export async function flight(
       const me = plane(watched);
       const n = me?.kinds.length ?? 0;
       const at = L.spots()[hoop.at];
-      const going = hoop.left < G.WARN;
+      const going = hoop.left < rules.WARN;
       world.hoops.put(at, going ? L.spots()[hoop.next] : null, hoop.left, n > 0, now, dt);
-      if (!replaying()) moments.lather(at, going ? 5 + (G.WARN - hoop.left) * 1.6 : n ? 5 : 0, dt);
+      if (!replaying()) moments.lather(at, going ? 5 + (rules.WARN - hoop.left) * 1.6 : n ? 5 : 0, dt);
     }
     moments.update(dt);
   }
@@ -643,7 +643,7 @@ export async function flight(
       eye.look(dt, {
         who: watched,
         d,
-        fast: watched === myId && !spectating ? wasBoost : !!((d?.f ?? 0) & G.BOOSTING),
+        fast: watched === myId && !spectating ? wasBoost : !!((d?.f ?? 0) & rules.BOOSTING),
         hoop,
         shot: spectating ? director.shot : 'chase',
         others: spectating ? all : nobody,
@@ -679,11 +679,11 @@ export async function flight(
     const idle = snap.phase === 'ready';
     if (idle && !started && !spectating && left < 2.75) {
       started = true;
-      tell(S.start);
+      tell(sounds.start);
     }
     engine.set(
-      d?.on && !director.hoop && (snap.phase === 'play' || (idle && left < 1.35)) ? d.v / P.CRUISE : 0,
-      wasBoost || !!((d?.f ?? 0) & G.BOOSTING),
+      d?.on && !director.hoop && (snap.phase === 'play' || (idle && left < 1.35)) ? d.v / physics.CRUISE : 0,
+      wasBoost || !!((d?.f ?? 0) & rules.BOOSTING),
       plane(watched)?.kinds.length ?? 0,
       idle,
     );
@@ -699,7 +699,7 @@ export async function flight(
       const was = gaps.get(p.id);
       if (was && was.far < 42 && far > was.far && !was.said) {
         was.said = true;
-        sound(v => S.pass(Math.min(1, v * 1.3)), [o.x, o.y, o.z], 70);
+        sound(v => sounds.pass(Math.min(1, v * 1.3)), [o.x, o.y, o.z], 70);
       }
       gaps.set(p.id, { far, said: !!was?.said && far < 80 });
     }
@@ -711,7 +711,7 @@ export async function flight(
         const z = q.z + q.v[2] * k;
         if (Math.hypot(x - cam.x, y - cam.y, z - cam.z) < 22) {
           q.said = true;
-          sound(S.whizz, [x, y, z], 60);
+          sound(sounds.whizz, [x, y, z], 60);
         }
       }
     }

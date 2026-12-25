@@ -1,7 +1,7 @@
 // How a plane flies. Browsers run their own ahead of the server, so it must come out the same on both: no luck, no
 // clock, and nothing
 // that isn't in a Body, a Control or the land.
-import { blocked, ground, surface } from './land.ts';
+import { blocked, ground } from './land.ts';
 import { clamp, toward, turn } from '../../kit/math.ts';
 
 /** `x` is right, and `y` up. */
@@ -28,20 +28,20 @@ export type Body = {
 
 // ---- flight feel ----
 export const CRUISE = 46;
-export const BOOST = 1.62;
-export const PICKUP = 34;
-export const EASE = 22;
+const BOOST = 1.62;
+const PICKUP = 34;
+const EASE = 22;
 /** Radians a second of turn, and how quickly the stick gets there and lets go. */
 export const TURN = 1.32;
 export const TURN_IN = 7.5;
-export const TURN_OUT = 5.5;
+const TURN_OUT = 5.5;
 export const PITCH = 0.92;
 export const PITCH_IN = 3.1;
-export const LEVEL = 2.0;
+const LEVEL = 2.0;
 /** What diving gains and climbing costs. */
-export const DIVE = 0.26;
+const DIVE = 0.26;
 /** What each piece of laundry costs in speed and in turning. */
-export const HEAVY = 0.011;
+const HEAVY = 0.011;
 export const WIDE = 0.017;
 /** Seconds of boost, and to fill it again. Run dry, it waits until DRY of it is back. */
 export const FUEL = 2.8;
@@ -51,10 +51,10 @@ export const ROLL = 0.62;
 export const ROLL_REST = 1.5;
 export const SLIP = 17;
 /** Pins pass a plane by for this much of a roll. */
-export const DODGE = 0.55;
+const DODGE = 0.55;
 /** How near the ground the plane's middle may come, and how steep a bump it slides along instead of crashing. */
 export const CLEAR = 1.5;
-export const SCRAPE = 0.5;
+const SCRAPE = 0.5;
 export const SKIM = 2.4;
 /** The world's edge starts turning planes round here, and has its way by EDGE + SOFT. */
 export const EDGE = 640;
@@ -139,5 +139,3 @@ export function step(b: Body, k: Control, dt: number): boolean {
   b.v = Math.max(CRUISE * 0.6, b.v - 30 * dt);
   return false;
 }
-/** How far above what is under it. */
-export const height = (b: { x: number; y: number; z: number }) => b.y - surface(b.x, b.z);

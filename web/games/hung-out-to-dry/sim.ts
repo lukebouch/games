@@ -1,7 +1,7 @@
 // Plays whole matches of robots, to tune the numbers in rules.ts, physics.ts and robot.ts: node
 // games/hung-out-to-dry/sim.ts [matches] [robots] [skill, or "mixed", or "teams"]
-import * as G from './rules.ts';
-import * as P from './physics.ts';
+import * as rules from './rules.ts';
+import * as physics from './physics.ts';
 import { hungOutToDry } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -29,7 +29,7 @@ const got = [0, 0, 0];
 const wins = [0, 0, 0];
 const red: number[] = [];
 for (let seed = 1; seed <= runs; seed++) {
-  const t = testMatch(hungOutToDry, 1, { ...G.defaults(), robots, skill, mode: +teams }, { seed });
+  const t = testMatch(hungOutToDry, 1, { ...rules.defaults(), robots, skill, mode: +teams }, { seed });
   t.leave(1);
   t.remove(1);
   if (mixed)
@@ -99,5 +99,5 @@ console.log(
   `  a cut     ${(sum(cuts) / Math.max(1, cuts.length)).toFixed(1)} pieces; carried on average ${(sum(carried) / carried.length).toFixed(1)}`,
 );
 console.log(
-  `  server    ${(ms / ticks).toFixed(3)} ms a tick, slowest ${slowest.toFixed(1)}; ${Math.round(bytes / views)} bytes a view; turning circle ${(P.CRUISE / P.TURN).toFixed(0)} m`,
+  `  server    ${(ms / ticks).toFixed(3)} ms a tick, slowest ${slowest.toFixed(1)}; ${Math.round(bytes / views)} bytes a view; turning circle ${(physics.CRUISE / physics.TURN).toFixed(0)} m`,
 );

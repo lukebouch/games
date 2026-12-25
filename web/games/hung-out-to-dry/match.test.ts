@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from './rules.ts';
-import * as L from './land.ts';
-import * as P from './physics.ts';
+import * as rules from './rules.ts';
+import * as land from './land.ts';
+import * as physics from './physics.ts';
 import { hungOutToDry } from './match.ts';
-import { newBrain, think } from './robot.ts';
+import { newBrain, think } from './flying/robot.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
-function setup(n: number, settings: Partial<G.Settings> = {}) {
+function setup(n: number, settings: Partial<rules.Settings> = {}) {
   const t = testMatch(hungOutToDry, n, { robots: 0, ...settings });
   const { m } = t;
   t.until(m => m.phase.is('play'));
@@ -21,16 +21,16 @@ function setup(n: number, settings: Partial<G.Settings> = {}) {
     put(id: number, x: number, y: number, z: number, yaw: number, n = 0) {
       const s = at(id);
       m.tally.hung -= s.kinds.length;
-      s.b = P.newBody(x, y, z, yaw);
-      s.kinds = Array.from({ length: n }, (_, i) => i % L.KINDS);
+      s.b = physics.newBody(x, y, z, yaw);
+      s.kinds = Array.from({ length: n }, (_, i) => i % land.KINDS);
       s.b.n = n;
       s.trail.reset();
       m.tally.hung += n;
       for (let d = 90; d >= 0; d--) s.trail.push(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d);
       s.trail.hang(x, y, z, n, s.hang);
     },
-    keys(id: number, k: Partial<P.Control>) {
-      t.input(id, { seq: ++seq, ...P.IDLE, ...k });
+    keys(id: number, k: Partial<physics.Control>) {
+      t.input(id, { seq: ++seq, ...physics.IDLE, ...k });
     },
   };
 }
@@ -41,7 +41,7 @@ const all = (m: ReturnType<typeof setup>['m']) =>
   m.loose.length +
   m.tally.delivered +
   m.tally.lost;
-type Got = Extract<G.Event, { e: 'cut' }>;
+type Got = Extract<rules.Event, { e: 'cut' }>;
 
 test('laundry is never made or lost but as the rules say', () => {
   for (const [robots, skill] of [
@@ -63,21 +63,21 @@ test('laundry is never made or lost but as the rules say', () => {
 });
 test('flying along a line takes everything on it', () => {
   const { m, at, put, t } = setup(1);
-  const s = L.strung()[10];
+  const s = land.strung()[10];
   const a = s.pegs[0];
   const yaw = Math.atan2(-(s.b[0] - s.a[0]), -(s.b[2] - s.a[2]));
   put(1, a.x + Math.sin(yaw) * 12, a.y, a.z + Math.cos(yaw) * 12, yaw);
   t.run(1.4);
-  assert.equal(at(1).kinds.length, L.PEGS);
+  assert.equal(at(1).kinds.length, land.PEGS);
   assert.deepEqual(
     at(1).kinds,
     s.pegs.map(p => p.kind),
   );
   assert.ok(s.pegs.every(p => m.pegs[p.id].wait > 0));
-  const view = t.view() as G.View;
+  const view = t.view() as rules.View;
   assert.equal(view.pegs[10], '0');
   assert.equal(view.players[0].kinds, at(1).kinds.join(''));
-  t.run(G.REHANG + 1);
+  t.run(rules.REHANG + 1);
   assert.ok(m.pegs[s.pegs[0].id].wait === 0, 'and it is hung again');
 });
 test('a wing through a line drops everything behind the cut', () => {
@@ -87,7 +87,7 @@ test('a wing through a line drops everything behind the cut', () => {
   put(1, -20, HIGH - 2, 480 + 6 + 2.2 * 5 - 18, -Math.PI / 2);
   const was = at(2).kinds.slice();
   t.run(0.8);
-  const cut = (t.view() as G.View).events.find(e => e.e === 'cut') as Got;
+  const cut = (t.view() as rules.View).events.find(e => e.e === 'cut') as Got;
   assert.deepEqual([cut.by, cut.on, cut.pin], [1, 2, false]);
   assert.ok(cut.n > 0 && cut.n < 10);
   assert.deepEqual(at(2).kinds, was.slice(0, 10 - cut.n));
@@ -99,13 +99,13 @@ test('whoever sees others late cuts a line where they saw it', () => {
   const cut = (late: number) => {
     const { t, m, at, put } = setup(2);
     for (let i = 1; i < 90; i++) {
-      t.input(1, { seq: i, ...P.IDLE, at: (m.time - 0.12 - late) * 100 });
+      t.input(1, { seq: i, ...physics.IDLE, at: (m.time - 0.12 - late) * 100 });
       t.tick();
     }
     put(2, 0, HIGH, 480, 0, 10);
     put(1, -20, HIGH - 2, 480 + 6 + 2.7 * 9 - 13, -Math.PI / 2);
     for (let i = 90; i < 140; i++) {
-      t.input(1, { seq: i, ...P.IDLE, at: (m.time - 0.12 - late) * 100 });
+      t.input(1, { seq: i, ...physics.IDLE, at: (m.time - 0.12 - late) * 100 });
       t.tick();
     }
     return at(2).kinds.length;
@@ -129,14 +129,14 @@ test('a pin cuts, unless they are rolling, and runs out', () => {
     put(2, 0, HIGH, 440, 0, 12);
     put(1, 0, HIGH - 1, 515, 0);
     t.tick();
-    if (roll) at(2).b.roll = P.ROLL_REST;
+    if (roll) at(2).b.roll = physics.ROLL_REST;
     keys(1, { fire: true });
     t.run(0.5);
     return { n: at(2).kinds.length, pins: at(1).pins };
   };
   const hit = fire(false);
   assert.ok(hit.n < 12);
-  assert.ok(hit.pins < G.PINS);
+  assert.ok(hit.pins < rules.PINS);
   assert.equal(fire(true).n, 12);
   const { t, at, put, keys } = setup(1);
   put(1, 0, HIGH, 500, 0);
@@ -145,7 +145,7 @@ test('a pin cuts, unless they are rolling, and runs out', () => {
     t.tick();
   }
   assert.equal(at(1).pins, 0);
-  t.run(G.REPIN + 0.6);
+  t.run(rules.REPIN + 0.6);
   assert.ok(at(1).pins >= 1);
 });
 test('anyone can catch what falls, though whoever lost it has to wait', () => {
@@ -169,38 +169,38 @@ test('what nobody catches is gone once it has lain a while', () => {
   m.loose.push({ id: 900, kind: 2, x: 0, y: 20, z: 560, vx: 0, vz: 0, t: m.time, by: 0, rest: 0 });
   t.run(4);
   assert.equal(m.loose.length, 1);
-  t.run(G.LIE + 2);
+  t.run(rules.LIE + 2);
   assert.equal(m.loose.length, 0);
   assert.equal(m.tally.lost, 1);
 });
 test('the hoop counts everything on the line once, and an empty line counts for nothing', () => {
   const { t, at, put, m } = setup(1);
-  const s = L.spots()[m.hoop.at];
+  const s = land.spots()[m.hoop.at];
   put(1, s.x, s.y, s.z + 20, 0, 7);
   t.run(1);
   assert.deepEqual([at(1).score, at(1).kinds.length, m.tally.banks], [7, 0, 1]);
-  assert.ok((t.view() as G.View).events.some(e => e.e === 'bank' && e.n === 7));
+  assert.ok((t.view() as rules.View).events.some(e => e.e === 'bank' && e.n === 7));
 });
 test('the hoop goes where it said it would', () => {
   const { t, m } = setup(1);
   const { next } = m.hoop;
-  const v = t.view() as G.View;
+  const v = t.view() as rules.View;
   assert.equal(v.hoop.next, next);
   assert.notEqual(next, m.hoop.at);
-  t.run(G.STAY + 0.1);
+  t.run(rules.STAY + 0.1);
   assert.equal(m.hoop.at, next);
-  assert.ok((t.view() as G.View).events.some(e => e.e === 'move'));
+  assert.ok((t.view() as rules.View).events.some(e => e.e === 'move'));
 });
 test('a crash drops the line, then they are back with a shield and a new life', () => {
   const { t, m, at, put } = setup(1);
-  put(1, L.BRIDGE.x, L.BRIDGE.deck, L.BRIDGE.z + 12, 0, 6);
+  put(1, land.BRIDGE.x, land.BRIDGE.deck, land.BRIDGE.z + 12, 0, 6);
   t.run(0.5);
   assert.ok(at(1).out > 0);
   assert.equal(m.loose.length, 6);
   assert.equal(at(1).kinds.length, 0);
   assert.equal(t.own(1).me, null);
-  assert.ok((t.view() as G.View).players[0].f & G.IS_OUT);
-  t.run(G.OUT);
+  assert.ok((t.view() as rules.View).players[0].f & rules.IS_OUT);
+  t.run(rules.OUT);
   assert.equal(at(1).out, 0);
   assert.ok(at(1).safe > 2);
   assert.equal(at(1).life, 2);
@@ -219,7 +219,7 @@ test('a match ends, and says who won or who tied', () => {
       s.kinds = [];
     });
     m.phase.left = 0.1;
-    t.run(G.OVER + 1);
+    t.run(rules.OVER + 1);
     return m.result;
   };
   assert.equal(end(4, 1), 'p1 wins!');
@@ -228,8 +228,8 @@ test('a match ends, and says who won or who tied', () => {
 });
 test('once it is over everyone is told what each did, counted all along', () => {
   const { t, put, m } = setup(2, { minutes: 2 });
-  const hoop = () => L.spots()[m.hoop.at];
-  assert.equal((t.view() as G.View).deeds, null);
+  const hoop = () => land.spots()[m.hoop.at];
+  assert.equal((t.view() as rules.View).deeds, null);
   for (const n of [7, 3]) {
     const s = hoop();
     put(1, s.x, s.y, s.z + 20, 0, n);
@@ -242,7 +242,7 @@ test('once it is over everyone is told what each did, counted all along', () => 
   assert.ok(cuts);
   m.phase.left = 0.1;
   t.run(1);
-  assert.deepEqual((t.view() as G.View).deeds, [
+  assert.deepEqual((t.view() as rules.View).deeds, [
     { id: 1, name: 'p1', best: 7, cuts },
     { id: 2, name: 'p2', best: 0, cuts: 0 },
   ]);
@@ -253,13 +253,13 @@ test('a result stays as it was, whoever comes and goes', () => {
     at(1).score = 90;
     m.phase.left = 0.1;
     t.run(1);
-    const rows = () => (t.view() as G.View).players.map(p => [p.id, p.color, p.score]);
+    const rows = () => (t.view() as rules.View).players.map(p => [p.id, p.color, p.score]);
     const was = rows();
     t.remove(1);
     t.join();
     assert.deepEqual(rows(), was);
-    assert.equal((t.view() as G.View).deeds!.find(d => d.id === 1)!.name, 'p1');
-    t.run(G.OVER);
+    assert.equal((t.view() as rules.View).deeds!.find(d => d.id === 1)!.name, 'p1');
+    t.run(rules.OVER);
     assert.equal(m.result, 'p1 wins!');
     t.remove(2);
     t.join();
@@ -277,15 +277,15 @@ test('someone alone gets robots, who fly, deliver and rarely crash', () => {
 });
 test('a hard robot boosts to laundry falling far off, and not to what is near', () => {
   const boosts = (far: number) => {
-    const b = P.newBody(0, HIGH, 480, 0);
-    const [spot, nextSpot] = L.spots();
+    const b = physics.newBody(0, HIGH, 480, 0);
+    const [spot, nextSpot] = land.spots();
     return think(
       -1,
       {
         time: 1,
         left: 60,
-        planes: [{ id: -1, team: G.SOLO, out: false, safe: false, b, hang: [] }],
-        pegs: L.pegs().map(peg => ({ peg, up: true })),
+        planes: [{ id: -1, team: rules.SOLO, out: false, safe: false, b, hang: [] }],
+        pegs: land.pegs().map(peg => ({ peg, up: true })),
         loose: [{ id: 3, x: 0, y: HIGH, z: 480 - far }],
         spot,
         nextSpot,
@@ -303,7 +303,7 @@ test('someone who drops out is flown by a robot, and who leaves gives their seat
   t.run(20);
   assert.ok(at(1).kinds.length + at(1).score + m.tally.delivered > 0);
   t.join(1);
-  t.input(1, { seq: 1, ...P.IDLE });
+  t.input(1, { seq: 1, ...physics.IDLE });
   t.tick();
   assert.equal(t.own(1).ack, 1);
   const n = all(m);
@@ -328,7 +328,7 @@ test('controls are brought within bounds, rubbish is dropped, and spectators are
   const seen = t.watch();
   assert.equal(seen.own.me, null);
   assert.ok(seen.view.trails && seen.view.loose, 'everything, for someone new');
-  assert.equal((t.view() as G.View).trails, null);
+  assert.equal((t.view() as rules.View).trails, null);
 });
 test('views stay small', () => {
   const t = testMatch(hungOutToDry, 1, { robots: 7 }, { seed: 3 });
@@ -361,7 +361,7 @@ test('teams are even, come in apart, and can’t cut their own', () => {
     const t = testMatch(hungOutToDry, n, { mode: 1, robots }, { seed: n });
     const of = (k: number) => t.m.seats.list.filter(s => s.team === k);
     assert.equal(of(0).length, of(1).length, `${n} and ${robots}`);
-    assert.ok(t.m.seats.list.length <= G.MOST);
+    assert.ok(t.m.seats.list.length <= rules.MOST);
     const { west } = t.m;
     assert.ok(
       Math.max(...of(west).map(s => s.b.x)) < Math.min(...of(1 - west).map(s => s.b.x)),
@@ -369,7 +369,7 @@ test('teams are even, come in apart, and can’t cut their own', () => {
     );
   }
   const { t, at, put, keys } = setup(2, { mode: 1 });
-  at(1).team = at(2).team = G.RED;
+  at(1).team = at(2).team = rules.RED;
   put(2, 0, HIGH, 480, 0, 10);
   put(1, -20, HIGH - 2, 480 + 6 + 2.2 * 5 - 18, -Math.PI / 2);
   t.run(0.8);
@@ -380,7 +380,7 @@ test('teams are even, come in apart, and can’t cut their own', () => {
   keys(1, { fire: true });
   t.run(0.5);
   assert.equal(at(2).kinds.length, 12);
-  at(1).team = G.BLUE;
+  at(1).team = rules.BLUE;
   put(2, 0, HIGH, 480, 0, 10);
   put(1, -20, HIGH - 2, 480 + 6 + 2.2 * 5 - 18, -Math.PI / 2);
   t.run(0.8);
@@ -391,7 +391,7 @@ test('a team keeps what it delivered when whoever did it leaves, and wins by it'
     const { t, m } = setup(2, { mode: 1 });
     m.won = [r, b];
     m.phase.left = 0.1;
-    t.run(G.OVER + 1);
+    t.run(rules.OVER + 1);
     return m.result;
   };
   assert.deepEqual(
@@ -399,14 +399,14 @@ test('a team keeps what it delivered when whoever did it leaves, and wins by it'
     ['Red team wins!', 'Blue team wins!', 'Red and Blue tie!', 'Nobody delivered anything!'],
   );
   const { t, m, at, put } = setup(3, { mode: 1 });
-  const s = L.spots()[m.hoop.at];
+  const s = land.spots()[m.hoop.at];
   const { team } = at(1);
   put(1, s.x, s.y, s.z + 20, 0, 7);
   t.run(1);
   const pilot = m.monitor().players.find(p => p.id === 1)!;
   assert.deepEqual(
     [pilot.stats.Team, pilot.stats.Delivered, pilot.stats.Carrying, pilot.stats['Best delivery']],
-    [G.TEAM_NAMES[team], 7, 0, 7],
+    [rules.TEAM_NAMES[team], 7, 0, 7],
   );
   assert.equal(m.won[team], 7);
   t.remove(1);
@@ -414,8 +414,8 @@ test('a team keeps what it delivered when whoever did it leaves, and wins by it'
   const { facts } = m.monitor();
   assert.ok('Red' in facts);
   assert.deepEqual([facts.Red, facts.Blue], m.won);
-  assert.deepEqual((t.view() as G.View).teams, m.won);
-  assert.deepEqual((testMatch(hungOutToDry, 2).view() as G.View).teams, []);
+  assert.deepEqual((t.view() as rules.View).teams, m.won);
+  assert.deepEqual((testMatch(hungOutToDry, 2).view() as rules.View).teams, []);
 });
 test('a robot evens up two teams, whoever comes and goes, and goes when it isn’t needed', () => {
   for (let seed = 1; seed <= 12; seed++) {
@@ -424,7 +424,7 @@ test('a robot evens up two teams, whoever comes and goes, and goes when it isn�
       const of = (k: number) => t.m.seats.list.filter(s => s.team === k).length;
       const even = (why: string) => {
         assert.equal(of(0), of(1), `${why}, ${robots} robots, seed ${seed}`);
-        assert.ok(t.m.seats.list.length <= G.MOST);
+        assert.ok(t.m.seats.list.length <= rules.MOST);
       };
       t.until(m => m.phase.is('play'));
       even('3 people');
@@ -481,7 +481,7 @@ test('robots play for their team', () => {
   while (!t.over) {
     t.tick();
     if (t.ticks % 2) continue;
-    const v = t.view() as G.View;
+    const v = t.view() as rules.View;
     for (const e of v.events) {
       if (e.e === 'cut')
         assert.notEqual(v.players.find(p => p.id === e.by)!.team, v.players.find(p => p.id === e.on)!.team);
@@ -495,13 +495,13 @@ test('someone who drops out and is back has what they had, in the air or on the 
   put(1, 0, HIGH, 480, 0, 9);
   at(1).score = 5;
   t.leave(1);
-  assert.ok((t.view() as G.View).players.some(p => p.id === 1));
+  assert.ok((t.view() as rules.View).players.some(p => p.id === 1));
   t.tick();
   t.join(1);
   assert.deepEqual([at(1).kinds.length, at(1).score, t.own(1).me.n], [9, 5, 9]);
-  const v = t.view() as G.View;
+  const v = t.view() as rules.View;
   assert.ok(v.trails!.find(q => q.id === 1)!.pts.length > 20, 'and is told the way its line goes');
-  put(1, L.BRIDGE.x, L.BRIDGE.deck, L.BRIDGE.z + 12, 0, 4);
+  put(1, land.BRIDGE.x, land.BRIDGE.deck, land.BRIDGE.z + 12, 0, 4);
   t.run(0.5);
   assert.ok(at(1).out > 0);
   t.leave(1);
@@ -509,7 +509,7 @@ test('someone who drops out and is back has what they had, in the air or on the 
   t.join(1);
   assert.equal(t.own(1).me, null);
   assert.ok(t.own(1).out > 0);
-  t.run(G.OUT);
+  t.run(rules.OUT);
   assert.ok(t.own(1).me);
   assert.equal(all(m), m.tally.hung);
 });
@@ -521,14 +521,14 @@ test('a robot flies for whoever is still loading, or has gone quiet, until their
   assert.equal(m.flown(s()), false);
   t.run(3);
   assert.equal(m.flown(s()), true, 'a page in the background says nothing');
-  t.input(1, { seq: 99, ...P.IDLE, x: 1 });
+  t.input(1, { seq: 99, ...physics.IDLE, x: 1 });
   t.tick();
   assert.equal(m.flown(s()), false);
   assert.equal(s().k.x, 1);
   t.leave(1);
   t.join(1);
   assert.equal(m.flown(s()), true, 'back, but not up yet');
-  t.input(1, { seq: 1, ...P.IDLE });
+  t.input(1, { seq: 1, ...physics.IDLE });
   t.tick();
   assert.equal(m.flown(s()), false);
   assert.equal(t.own(1).ack, 1);
@@ -570,10 +570,10 @@ test('everyone can leave, and the match plays on and ends', () => {
 });
 test('the hoop says when it is about to move, and the ground and sea say when they are touched', () => {
   const { t, m, put } = setup(1);
-  t.run(G.STAY - G.WARN + 0.1);
-  assert.ok((t.view() as G.View).events.some(e => e.e === 'warn'));
-  put(1, 0, P.SKIM, 560, 0);
+  t.run(rules.STAY - rules.WARN + 0.1);
+  assert.ok((t.view() as rules.View).events.some(e => e.e === 'warn'));
+  put(1, 0, physics.SKIM, 560, 0);
   m.seats.find(1)!.b.pitch = -0.2;
   t.run(0.1);
-  assert.ok((t.view() as G.View).events.some(e => e.e === 'splash'));
+  assert.ok((t.view() as rules.View).events.some(e => e.e === 'splash'));
 });

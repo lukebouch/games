@@ -1,13 +1,13 @@
 // The island itself, with three.js, is fetched once this has loaded, so that the tutorial doesn't wait for it.
 import './style.css';
-import './recordings.ts';
+import './sound/recordings.ts';
 import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import { reportError } from '../../shared/client/report.ts';
-import * as G from './rules.ts';
-import { Piece, Rope } from './ink.ts';
-import { LEARNING, RULE, flown } from './lesson.ts';
-import { tutorial } from './tutorial.ts';
+import * as rules from './rules.ts';
+import { Piece, Rope } from './hud/ink.ts';
+import { LEARNING, RULE, flown } from './hud/lesson.ts';
+import { tutorial } from './hud/tutorial.ts';
 import { wire } from './wire.ts';
 import art from './art.svg';
 import type { Context, Screen } from '../../kit/game.ts';
@@ -18,7 +18,7 @@ type Flight = typeof import('./flight.ts');
 const flight = part('games/hung-out-to-dry/flight.ts', (): Promise<Flight> => import('./flight.ts'));
 flight.prefetch(); // this game has been picked, so it will be wanted soon
 
-function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
+function open(ctx: Context<rules.Settings, rules.Input>): Screen<rules.View, rules.Own> {
   // A piece is hung on the line for each part of it that is ready.
   // It hangs from one edge of the screen to the other, however wide.
   const ROPE = 'M-1200-737Q200 831 1600-737';
@@ -47,8 +47,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     { cls: 'hd-load' },
   );
   card.root.role = 'status';
-  let screen: Screen<G.View, G.Own> | null = null;
-  let waiting: [G.View, G.Own][] = [];
+  let screen: Screen<rules.View, rules.Own> | null = null;
+  let waiting: [rules.View, rules.Own][] = [];
   let gone = false;
   ctx.signal.addEventListener('abort', () => {
     gone = true;
@@ -121,4 +121,4 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   };
 }
 
-export const hungOutToDry = G.GAME.client({ art, tutorial, open, wire });
+export const hungOutToDry = rules.GAME.client({ art, tutorial, open, wire });

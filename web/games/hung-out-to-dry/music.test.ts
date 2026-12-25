@@ -7,7 +7,7 @@ import { testMatch } from '../../kit/testing/match.ts';
 import { hungOutToDry } from './match.ts';
 import { BEAT, SONGS } from './music.ts';
 import { HURRY, OVER, READY } from './rules.ts';
-import { CALM, LAYERS, OPENING, Tension, intensity, tailing, type Flyer } from './tension.ts';
+import { CALM, LAYERS, OPENING, Tension, intensity, tailing, type Flyer } from './sound/tension.ts';
 
 test('every song has all its files, and a chord for every bar of its loop', () => {
   for (const s of SONGS) {

@@ -47,7 +47,7 @@ export const SETTINGS = {
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
-export const INFO: GameInfo = {
+const INFO: GameInfo = {
   id: 'hung-out-to-dry',
   name: 'Hung Out to Dry',
   players: [1, 8],

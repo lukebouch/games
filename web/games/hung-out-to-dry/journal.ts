@@ -1,9 +1,9 @@
 // Everything that happens in a match, written down as it goes, to work out afterwards how it went and above all how
 // robots flew.
 // One JSON object a line; kit/match/journal.ts says how lines go. The first says what each kind and field means.
-import * as G from './rules.ts';
-import * as L from './land.ts';
-import * as P from './physics.ts';
+import * as rules from './rules.ts';
+import * as land from './land.ts';
+import * as physics from './physics.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { r1, r2, type Journal } from '../../kit/match/journal.ts';
 import { Latest, Tallies, journalOf, who } from '../../kit/match/diary.ts';
@@ -74,17 +74,17 @@ export class Diary {
   }));
   private skill: number;
 
-  constructor(m: HungOutToDryMatch, s: G.Settings) {
+  constructor(m: HungOutToDryMatch, s: rules.Settings) {
     this.m = m;
     this.skill = s.skill;
     this.j = journalOf(LEGEND, m, {
       mode: s.mode ? 'Two teams' : 'Everyone for themselves',
       minutes: s.minutes,
-      robots: G.SETTINGS.robots.options.find(o => o[0] === s.robots)?.[1] ?? s.robots,
+      robots: rules.SETTINGS.robots.options.find(o => o[0] === s.robots)?.[1] ?? s.robots,
       skill: ['Easy', 'Normal', 'Hard'][s.skill],
       ...(m.teams && { west: m.west }),
-      lines: L.strung().map(l => [vec(l.a), vec(l.b)]),
-      spots: L.spots().map(p => vec([p.x, p.y, p.z])),
+      lines: land.strung().map(l => [vec(l.a), vec(l.b)]),
+      spots: land.spots().map(p => vec([p.x, p.y, p.z])),
       hoop: { at: m.hoop.at, next: m.hoop.next },
       players: m.seats.list.map(p => this.who(p)),
     });
@@ -106,7 +106,7 @@ export class Diary {
     const t = b.target;
     return {
       goal: b.goal,
-      ...(b.goal === 'pick' && { line: Math.floor(t / L.PEGS), peg: t }),
+      ...(b.goal === 'pick' && { line: Math.floor(t / land.PEGS), peg: t }),
       ...(b.goal === 'catch' && { loose: t }),
       ...(b.goal === 'chase' && { prey: t }),
       carrying: s.kinds.length,
@@ -115,7 +115,7 @@ export class Diary {
   }
 
   /** Something the match told everyone. `from` is whose line a caught piece fell from. */
-  event(e: G.Event, from?: number) {
+  event(e: rules.Event, from?: number) {
     switch (e.e) {
       case 'take':
         this.totals.of(e.id).taken++;
@@ -164,7 +164,7 @@ export class Diary {
     }
   }
   /** The peg nearest where something was taken: events only say where. */
-  private peg([x, y, z]: G.Vec) {
+  private peg([x, y, z]: rules.Vec) {
     let best = -1;
     let d = Infinity;
     for (const p of this.m.pegs) {
@@ -177,7 +177,7 @@ export class Diary {
     return best;
   }
 
-  phase(name: G.Phase) {
+  phase(name: rules.Phase) {
     this.j.write('phase', { name });
   }
 
@@ -221,8 +221,8 @@ export class Diary {
         pins: s.pins,
         score: s.score,
         ...(s.safe && { safe: true }),
-        ...(P.boosting(b, s.k) && { boost: true }),
-        ...(P.rolling(b) && { roll: true }),
+        ...(physics.boosting(b, s.k) && { boost: true }),
+        ...(physics.rolling(b) && { roll: true }),
         ...(fired && { fired }),
         ...(rolls && { rolls }),
         ...(flown && { flown: true }),

@@ -132,8 +132,8 @@ export function shaded(x: number, y: number, z: number, [sx, sy, sz]: readonly [
 
 // ---- what people built ----
 export type House = { x: number; y: number; z: number; yaw: number; kind: number };
-export const HOUSE_R = 4.6;
-export const HOUSE_H = 8.5;
+const HOUSE_R = 4.6;
+const HOUSE_H = 8.5;
 let village: House[] | null = null;
 export function houses(): House[] {
   if (village) return village;

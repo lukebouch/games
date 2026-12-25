@@ -21,7 +21,8 @@ if (vOwn >= 0. && breeze > 0.) {
   mat3 im = mat3(instanceMatrix);
   vec3 foot = instanceMatrix[3].xyz, over = im * transformed;
   float wave = dot(foot.xz + over.xz * .6, vec2(.23, .11)) - drift * 1.6;
-  vec3 blow = vec3(.15, 0., .062) * (sin(wave) + .36 * sin(wave * 1.65 + over.y * .5 - drift)) * over.y / (over.y + 3.) * min(1., drift) * breeze;
+  // Box pieces are centred, so their lower vertices have negative heights. Keep the bend bounded on both sides.
+  vec3 blow = vec3(.15, 0., .062) * (sin(wave) + .36 * sin(wave * 1.65 + over.y * .5 - drift)) * over.y / (abs(over.y) + 3.) * min(1., drift) * breeze;
   transformed += vec3(dot(im[0], blow) / dot(im[0], im[0]), dot(im[1], blow) / dot(im[1], im[1]), dot(im[2], blow) / dot(im[2], im[2]));
 }`,
   fragment: 'flat varying float vOwn;',

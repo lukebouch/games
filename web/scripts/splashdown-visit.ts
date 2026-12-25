@@ -126,12 +126,10 @@ try {
   if (process.env.LIGHTING) await page.addInitScript(v => localStorage.setItem('paintball:lighting', v), JSON.stringify(process.env.LIGHTING));
   if (process.env.PIECES) await page.route(/\/island[^/]*\.json/, r => r.fulfill({ contentType: 'application/json', body: text }));
   for (let i = 0; i < 100; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
-  await page.goto(`http://localhost:${port}/`); await page.waitForLoadState('networkidle');
+  await page.goto(`http://localhost:${port}/`);
   await page.locator('#name').fill('Ada');
   await page.locator('#create').click();
   await page.locator('#shelf button').filter({ has: page.getByText('Splashdown', { exact: true }) }).click({ timeout: 10_000 });
-  await page.locator('#options, [aria-label="Options"], #settings').first().waitFor({ timeout: 2000 }).catch(() => {});
-  await page.waitForTimeout(800);
   await page.locator('#start').click();
   const go = page.locator('#stage').getByRole('button', { name: /to play$/ });
   await go.waitFor({ timeout: 60_000 }); void (by === 'touch' ? go.tap({ timeout: 4000 }) : go.click()).catch(() => {}); /* A tap may wait for ever on a page this busy, though it has been felt. */ await go.waitFor({ state: 'hidden', timeout: 30_000 }); await page.waitForTimeout(1500);

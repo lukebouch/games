@@ -239,11 +239,14 @@ function passBridge(body: physics.Body, off: number, pitch: number) {
 function buildingAhead(body: physics.Body) {
   const dx = -Math.sin(body.yaw);
   const dz = -Math.cos(body.yaw);
+  let ahead = false;
+  // All three are asked about every time: the ground a building stands on is a hair higher when first worked out than
+  // ever after, so whoever asks less often would see to it that every plane flies a hair differently.
   for (const d of [20, 40, 60]) {
     const y = body.y + Math.sin(body.pitch) * d;
-    if (y < 40 && land.blocked(body.x + dx * d, y, body.z + dz * d, 5)) return true;
+    if (y < 40 && land.blocked(body.x + dx * d, y, body.z + dz * d, 5)) ahead = true;
   }
-  return false;
+  return ahead;
 }
 /** Steers toward a place, keeping clear of the ground. */
 function steer(body: physics.Body, to: Place, brain: Brain, time: number, skill: Skill, low = 5): physics.Control {

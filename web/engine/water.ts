@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Sphere } from 'three';
 import { isSea, lightAt, seaLevel } from './bake.ts';
 import { groundAt, type Water, type World } from './world.ts';
 
@@ -8,6 +8,9 @@ export const waves = [
   [0.026, 0.65, -1.64, 4.15],
   [0.016, 2.58, 1.14, 5.26],
 ];
+/** Bends crossing wave fronts so the low sun breaks up into little flecks. */
+export const bent = (x: number, z: number) =>
+  [x + 0.67 * Math.sin(z * 0.52 + x * 0.17), z + 0.67 * Math.sin(x * 0.43 - z * 0.21)] as const;
 export const SWELL = `uniform float time;
 float swell(vec2 p) {
   // Bend crossing wave fronts so the low sun breaks up into little flecks.
@@ -20,38 +23,69 @@ float swell(vec2 p) {
  * fixed.
  */
 export function pool(w: World, picture = false) {
-  const pos: number[] = [];
-  const idx: number[] = [];
-  const light: number[] = [];
-  const channel: number[] = [];
-  const depth: number[] = [];
-  const count: number[] = [];
+  const corners = halfMetres(w, !picture);
+  const { pos, light, channel, depth, count, idx } = corners;
+  const shallows = new Float32Array(count.length);
+  for (let i = 0; i < count.length; i++) {
+    const n = count[i];
+    const o = i * 4;
+    const x = pos[i * 3];
+    const z = pos[i * 3 + 2];
+    for (let c = 0; c < 4; c++) {
+      light[o + c] /= n * (c === 3 ? 1 : 2);
+      channel[o + c] /= n;
+    }
+    // Dry neighbours count as zero depth. Smaller waves in the shallows and in narrow running water.
+    const neighbours = (Number.isInteger(x) ? 2 : 1) * (Number.isInteger(z) ? 2 : 1);
+    const open = Math.min(1, depth[i] / (neighbours * OPEN));
+    shallows[i] = 1 - open;
+    const amplitude = n < neighbours ? 0 : open * (1 - 0.48 * channel[o + 2]);
+    channel[o + 3] = amplitude;
+    if (picture) {
+      const [u, v] = bent(x, z);
+      for (const [h, a, b] of waves) pos[i * 3 + 1] += amplitude * h * Math.sin(u * a + v * b);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setIndex(idx);
+  g.setAttribute('shallows', new BufferAttribute(shallows, 1));
+  g.setAttribute('channel', new BufferAttribute(new Float32Array(channel), 4));
+  g.setAttribute('light', new BufferAttribute(new Float32Array(light), 4));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Adds up what each metre of water gives the nine corners of its quarters. */
+function halfMetres(w: World, lit: boolean): Corners {
+  const corners = newCorners();
+  const { light, channel, depth, count, idx } = corners;
   const cells = new Set<string>();
-  const at = new Map<string, number>();
+  const numbers = new Map<string, number>();
   const l = [0, 0, 0, 0];
+  const cornerAt = (x: number, y: number, z: number) => {
+    const key = `${x},${z},${y}`;
+    let n = numbers.get(key);
+    if (n === undefined) {
+      numbers.set(key, (n = count.length));
+      addCorner(corners, x, y, z);
+    }
+    return n;
+  };
   for (const q of w.water) {
     for (let z = q.z0; z < q.z1; z++) {
       for (let x = q.x0; x < q.x1; x++) {
         const key = `${x},${z},${q.y}`;
         if (cells.has(key)) continue;
         cells.add(key);
-        if (!picture) lightAt(w, x + 0.5, q.y + 0.25, z + 0.5, l);
+        if (lit) lightAt(w, x + 0.5, q.y + 0.25, z + 0.5, l);
         const d = Math.max(0, q.y - groundAt(w, x + 0.5, z + 0.5));
         const v: number[] = [];
         for (let j = 0; j <= 2; j++) {
           for (let i = 0; i <= 2; i++) {
             const a = x + i / 2;
             const b = z + j / 2;
-            const k = `${a},${b},${q.y}`;
-            let n = at.get(k);
-            if (n === undefined) {
-              at.set(k, (n = pos.length / 3));
-              pos.push(a, q.y, b);
-              light.push(0, 0, 0, 0);
-              channel.push(0, 0, 0, 0);
-              depth.push(0);
-              count.push(0);
-            }
+            const n = cornerAt(a, q.y, b);
             v.push(n);
             const o = n * 4;
             count[n]++;
@@ -69,36 +103,7 @@ export function pool(w: World, picture = false) {
       }
     }
   }
-  const shallows = new Float32Array(count.length);
-  for (let i = 0; i < count.length; i++) {
-    const n = count[i];
-    const o = i * 4;
-    const x = pos[i * 3];
-    const z = pos[i * 3 + 2];
-    for (let c = 0; c < 4; c++) {
-      light[o + c] /= n * (c === 3 ? 1 : 2);
-      channel[o + c] /= n;
-    }
-    // Dry neighbours count as zero depth. Smaller waves in the shallows and in narrow running water.
-    const neighbours = (Number.isInteger(x) ? 2 : 1) * (Number.isInteger(z) ? 2 : 1);
-    const open = Math.min(1, depth[i] / (neighbours * 0.7));
-    shallows[i] = 1 - open;
-    const amplitude = n < neighbours ? 0 : open * (1 - 0.48 * channel[o + 2]);
-    channel[o + 3] = amplitude;
-    if (picture) {
-      const u = x + 0.67 * Math.sin(z * 0.52 + x * 0.17);
-      const v = z + 0.67 * Math.sin(x * 0.43 - z * 0.21);
-      for (const [h, a, b] of waves) pos[i * 3 + 1] += amplitude * h * Math.sin(u * a + v * b);
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setIndex(idx);
-  g.setAttribute('shallows', new BufferAttribute(shallows, 1));
-  g.setAttribute('channel', new BufferAttribute(new Float32Array(channel), 4));
-  g.setAttribute('light', new BufferAttribute(new Float32Array(light), 4));
-  g.computeVertexNormals();
-  return g;
+  return corners;
 }
 
 /** A patch must lie on one mirror plane, even where a millrace meets a creek. */
@@ -112,73 +117,110 @@ export function waterPatches(w: World, step = 48) {
   return Array.from(planes, ([y, strips]) => ({ y, patches: planePatches(w, strips, step) }));
 }
 
-/** One-metre grid for play, with shared vertices along the joins between strips. */
-function planePatches(w: World, strips: Water[], step: number): BufferGeometry[] {
-  const pos: number[] = [];
-  const idx: number[] = [];
-  const light: number[] = [];
-  const channel: number[] = [];
-  const depth: number[] = [];
-  const count: number[] = [];
-  const l = [0, 0, 0, 0];
-  const sea = isSea(seaLevel(w), strips[0]);
-  // Grids over all of it, as a sea has hundreds of thousands of corners: which metres are in, the number each corner
-  // has plus one, and the light every 2 m, which cuts water raycasts 4x.
-  let gx0 = Infinity;
-  let gz0 = Infinity;
-  let gx1 = -Infinity;
-  let gz1 = -Infinity;
+/** More than the swell ever rises or falls, in metres. */
+const SWELL_ROOM = 0.12;
+/** How deep water is where its waves are at their full height, in metres. */
+const OPEN = 0.7;
+
+/**
+ * The corners of a grid over some water, by number. While they are gathered, light, channel and depth are the sums over
+ * the metres that meet there, of which there are `count`.
+ */
+type Corners = {
+  pos: number[];
+  light: number[];
+  channel: number[];
+  depth: number[];
+  count: number[];
+  /** Triangles. */
+  idx: number[];
+};
+
+const newCorners = (): Corners => ({ pos: [], light: [], channel: [], depth: [], count: [], idx: [] });
+
+function addCorner(c: Corners, x: number, y: number, z: number) {
+  c.pos.push(x, y, z);
+  c.light.push(0, 0, 0, 0);
+  c.channel.push(0, 0, 0, 0);
+  c.depth.push(0);
+  c.count.push(0);
+}
+
+/** The whole metres that strips of water lie in. */
+function boundsOf(strips: readonly Water[]) {
+  let x0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let z1 = -Infinity;
   for (const q of strips) {
-    gx0 = Math.min(gx0, Math.round(q.x0));
-    gz0 = Math.min(gz0, Math.round(q.z0));
-    gx1 = Math.max(gx1, Math.round(q.x1) + 1);
-    gz1 = Math.max(gz1, Math.round(q.z1) + 1);
+    x0 = Math.min(x0, Math.round(q.x0));
+    z0 = Math.min(z0, Math.round(q.z0));
+    x1 = Math.max(x1, Math.round(q.x1) + 1);
+    z1 = Math.max(z1, Math.round(q.z1) + 1);
   }
-  const gw = gx1 - gx0 + 1;
-  const cells = new Uint8Array(gw * (gz1 - gz0 + 1));
-  const at = new Int32Array(cells.length);
-  const lx0 = gx0 >> 1;
-  const lz0 = gz0 >> 1;
-  const lw = (gx1 >> 1) - lx0 + 1;
-  const lit = new Uint8Array(lw * ((gz1 >> 1) - lz0 + 1));
-  const lights = new Float64Array(lit.length * 4);
+  return { x0, z0, x1, z1 };
+}
+
+/** Daylight and lamplight over the water every 2 m, which cuts its raycasts 4x. Worked out as it is asked for. */
+function lightGrid(w: World, { x0, z0, x1, z1 }: ReturnType<typeof boundsOf>) {
+  const left = x0 >> 1;
+  const top = z0 >> 1;
+  const wide = (x1 >> 1) - left + 1;
+  const known = new Uint8Array(wide * ((z1 >> 1) - top + 1));
+  const lights = new Float64Array(known.length * 4);
+  const l = [0, 0, 0, 0];
+  /** Where in `lights` the light at a metre begins. */
+  const at = (x: number, y: number, z: number) => {
+    const k = ((z >> 1) - top) * wide + (x >> 1) - left;
+    const o = k * 4;
+    if (!known[k]) {
+      known[k] = 1;
+      lightAt(w, (x & ~1) + 1, y + 0.25, (z & ~1) + 1, l);
+      for (let c = 0; c < 4; c++) lights[o + c] = l[c];
+    }
+    return o;
+  };
+  return { lights, at };
+}
+
+/**
+ * Adds up what each metre of water gives its four corners. In grids over all of it, as a sea has hundreds of thousands
+ * of corners, and with nothing made for each.
+ */
+function gather(w: World, strips: readonly Water[]): Corners {
+  const corners = newCorners();
+  const { light, channel, depth, count, idx } = corners;
+  const bounds = boundsOf(strips);
+  const { x0: left, z0: top } = bounds;
+  const wide = bounds.x1 - left + 1;
+  /** Which metres are in, and the number each corner has plus one. */
+  const cells = new Uint8Array(wide * (bounds.z1 - top + 1));
+  const numbers = new Int32Array(cells.length);
+  const grid = lightGrid(w, bounds);
+  const { lights } = grid;
   const v = [0, 0, 0, 0];
   for (const q of strips) {
-    const flow = q.flow;
+    const { flow } = q;
     const cx = (q.x0 + q.x1) * 0.5;
     const cz = (q.z0 + q.z1) * 0.5;
     for (let z = q.z0; z < q.z1; z++) {
       const rz = Math.round(z);
-      const row = (rz - gz0) * gw - gx0;
-      const lightRow = ((rz >> 1) - lz0) * lw - lx0;
+      const row = (rz - top) * wide - left;
       for (let x = q.x0; x < q.x1; x++) {
         const rx = Math.round(x);
         if (cells[row + rx]) continue;
         cells[row + rx] = 1;
-        const lk = lightRow + (rx >> 1);
-        const lo = lk * 4;
-        if (!lit[lk]) {
-          lit[lk] = 1;
-          lightAt(w, (rx & ~1) + 1, q.y + 0.25, (rz & ~1) + 1, l);
-          lights[lo] = l[0];
-          lights[lo + 1] = l[1];
-          lights[lo + 2] = l[2];
-          lights[lo + 3] = l[3];
-        }
+        const lo = grid.at(rx, q.y, rz);
         const d = Math.max(0, q.y - groundAt(w, x + 0.5, z + 0.5));
         for (let j = 0; j <= 1; j++) {
           for (let i = 0; i <= 1; i++) {
             const a = x + i;
             const b = z + j;
-            const k = (Math.round(b) - gz0) * gw + Math.round(a) - gx0;
-            let n = at[k] - 1;
+            const k = (Math.round(b) - top) * wide + Math.round(a) - left;
+            let n = numbers[k] - 1;
             if (n < 0) {
-              at[k] = (n = count.length) + 1;
-              pos.push(a, q.y, b);
-              light.push(0, 0, 0, 0);
-              channel.push(0, 0, 0, 0);
-              depth.push(0);
-              count.push(0);
+              numbers[k] = (n = count.length) + 1;
+              addCorner(corners, a, q.y, b);
             }
             v[j * 2 + i] = n;
             const o = n * 4;
@@ -200,105 +242,100 @@ function planePatches(w: World, strips: Water[], step: number): BufferGeometry[]
       }
     }
   }
-  const totalV = count.length;
-  const shallows = new Float32Array(totalV);
-  for (let i = 0; i < totalV; i++) {
+  return corners;
+}
+
+/**
+ * Turns the sums into averages. Returns how shallow it is at each corner, and leaves how high its waves are in
+ * `channel`.
+ */
+function settle({ light, channel, depth, count }: Corners, sea: boolean) {
+  const shallows = new Float32Array(count.length);
+  for (let i = 0; i < count.length; i++) {
     const n = count[i];
-    const invN = 1 / n;
-    const inv2N = 0.5 * invN;
+    const share = 1 / n;
+    const half = 0.5 * share;
     const o = i * 4;
-    light[o] *= inv2N;
-    light[o + 1] *= inv2N;
-    light[o + 2] *= inv2N;
-    light[o + 3] *= invN;
-    channel[o] *= invN;
-    channel[o + 1] *= invN;
-    channel[o + 2] *= invN;
-    const open = Math.min(1, depth[i] / (4 * 0.7));
-    // Below nothing in the sea, by how deep it is: depth is (1 - shallows) * 0.7.
-    shallows[i] = sea ? 1 - depth[i] / (4 * 0.7) : 1 - open;
+    light[o] *= half;
+    light[o + 1] *= half;
+    light[o + 2] *= half;
+    light[o + 3] *= share;
+    channel[o] *= share;
+    channel[o + 1] *= share;
+    channel[o + 2] *= share;
+    const open = Math.min(1, depth[i] / (4 * OPEN));
+    // Below nothing in the sea, by how deep it is: depth is (1 - shallows) * OPEN.
+    shallows[i] = sea ? 1 - depth[i] / (4 * OPEN) : 1 - open;
     channel[o + 3] = n < 4 ? 0 : open * (1 - 0.48 * channel[o + 2]);
   }
+  return shallows;
+}
+
+/** The triangles in each square of `step` metres. */
+function squares({ pos, idx }: Corners, step: number) {
   const lists = new Map<number, number[]>();
-  const invStep = 1 / step;
+  const perStep = 1 / step;
   for (let i = 0; i < idx.length; i += 3) {
-    const vi = idx[i] * 3;
-    const k = Math.floor(pos[vi] * invStep) * 1024 + Math.floor(pos[vi + 2] * invStep);
+    const at = idx[i] * 3;
+    const k = Math.floor(pos[at] * perStep) * 1024 + Math.floor(pos[at + 2] * perStep);
     let list = lists.get(k);
     if (!list) lists.set(k, (list = []));
     list.push(idx[i], idx[i + 1], idx[i + 2]);
   }
-  const remap = new Int32Array(totalV).fill(-1);
-  const out: BufferGeometry[] = [];
-  for (const list of lists.values()) {
-    const uniq: number[] = [];
-    const outIdx = new Uint32Array(list.length);
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      let d = remap[s];
-      if (d < 0) {
-        d = uniq.length;
-        remap[s] = d;
-        uniq.push(s);
-      }
-      outIdx[i] = d;
-    }
-    const n = uniq.length;
-    const pArr = new Float32Array(n * 3);
-    const nArr = new Int8Array(n * 4);
-    const sArr = new Float32Array(n);
-    const cArr = new Float32Array(n * 4);
-    const lArr = new Float32Array(n * 4);
-    let minX = Infinity;
-    let minY = Infinity;
-    let minZ = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let maxZ = -Infinity;
-    for (let i = 0; i < n; i++) {
-      const s = uniq[i];
-      const s3 = s * 3;
-      const d3 = i * 3;
-      const s4 = s * 4;
-      const d4 = i * 4;
-      remap[s] = -1;
-      const px = pos[s3];
-      const py = pos[s3 + 1];
-      const pz = pos[s3 + 2];
-      pArr[d3] = px;
-      pArr[d3 + 1] = py;
-      pArr[d3 + 2] = pz;
-      nArr[d4 + 1] = 127;
-      sArr[i] = shallows[s];
-      cArr[d4] = channel[s4];
-      cArr[d4 + 1] = channel[s4 + 1];
-      cArr[d4 + 2] = channel[s4 + 2];
-      cArr[d4 + 3] = channel[s4 + 3];
-      lArr[d4] = light[s4];
-      lArr[d4 + 1] = light[s4 + 1];
-      lArr[d4 + 2] = light[s4 + 2];
-      lArr[d4 + 3] = light[s4 + 3];
-      if (px < minX) minX = px;
-      if (px > maxX) maxX = px;
-      if (py < minY) minY = py;
-      if (py > maxY) maxY = py;
-      if (pz < minZ) minZ = pz;
-      if (pz > maxZ) maxZ = pz;
-    }
-    // Pad Y slightly for wave swell height so frustum culling stays conservative.
-    const box = new Box3(new Vector3(minX, minY - 0.12, minZ), new Vector3(maxX, maxY + 0.12, maxZ));
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(pArr, 3));
-    g.setAttribute('normal', new BufferAttribute(nArr, 4, true));
-    g.setAttribute('shallows', new BufferAttribute(sArr, 1));
-    g.setAttribute('channel', new BufferAttribute(cArr, 4));
-    g.setAttribute('light', new BufferAttribute(lArr, 4));
-    g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(outIdx) : outIdx, 1));
-    g.boundingBox = box;
-    g.boundingSphere = box.getBoundingSphere(new Sphere());
-    out.push(g);
+  return lists.values();
+}
+
+/** `size` numbers a corner, for these corners only. */
+function taken(from: ArrayLike<number>, size: number, which: readonly number[]) {
+  const out = new Float32Array(which.length * size);
+  for (let i = 0; i < which.length; i++) {
+    for (let c = 0; c < size; c++) out[i * size + c] = from[which[i] * size + c];
   }
   return out;
+}
+
+/** One-metre grid for play, with shared vertices along the joins between strips. */
+function planePatches(w: World, strips: Water[], step: number): BufferGeometry[] {
+  const corners = gather(w, strips);
+  const shallows = settle(corners, isSea(seaLevel(w), strips[0]));
+  /** The number each corner has in the patch being made, or -1. */
+  const own = new Int32Array(corners.count.length).fill(-1);
+  return Array.from(squares(corners, step), list => {
+    const used: number[] = [];
+    const idx = new Uint32Array(list.length);
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      if (own[n] < 0) own[n] = used.push(n) - 1;
+      idx[i] = own[n];
+    }
+    for (const n of used) own[n] = -1;
+    const count = used.length;
+    const normal = new Int8Array(count * 4);
+    for (let i = 0; i < count; i++) normal[i * 4 + 1] = 127;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(taken(corners.pos, 3, used), 3));
+    g.setAttribute('normal', new BufferAttribute(normal, 4, true));
+    g.setAttribute('shallows', new BufferAttribute(taken(shallows, 1, used), 1));
+    g.setAttribute('channel', new BufferAttribute(taken(corners.channel, 4, used), 4));
+    g.setAttribute('light', new BufferAttribute(taken(corners.light, 4, used), 4));
+    g.setIndex(new BufferAttribute(count <= 65535 ? new Uint16Array(idx) : idx, 1));
+    g.boundingBox = swellBox(corners.pos, used);
+    g.boundingSphere = g.boundingBox.getBoundingSphere(new Sphere());
+    return g;
+  });
+}
+
+/** Room for these corners, with a little over for the height of the swell, so that none is ever culled by mistake. */
+function swellBox(pos: readonly number[], which: readonly number[]) {
+  const box = new Box3();
+  for (const n of which) {
+    const i = n * 3;
+    box.min.set(Math.min(box.min.x, pos[i]), Math.min(box.min.y, pos[i + 1]), Math.min(box.min.z, pos[i + 2]));
+    box.max.set(Math.max(box.max.x, pos[i]), Math.max(box.max.y, pos[i + 1]), Math.max(box.max.z, pos[i + 2]));
+  }
+  box.min.y -= SWELL_ROOM;
+  box.max.y += SWELL_ROOM;
+  return box;
 }
 
 export const MAX_RINGS = 12;

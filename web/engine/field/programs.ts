@@ -119,8 +119,8 @@ export class Programs {
 
   /**
    * Whatever comes into the field during a match, such as a twister's dust, is left out for the moment it takes to get
-   * ready rather than stopping everything. `low` is drawn straight to the canvas. `both` gets it ready for the other way
-   * too, once it is shown.
+   * ready rather than stopping everything. `low` is drawn straight to the canvas. `both` gets it ready for the other
+   * way too, once it is shown.
    */
   greet(low: boolean, both: () => boolean) {
     const cold = this.cold();

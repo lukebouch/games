@@ -1,15 +1,13 @@
 // What there is to see in the water itself, for whoever is in it: shafts of light, motes drifting by, the line of the
-// surface across the
-// lens, and the pools in the floors of dry rooms. How light goes through it is in sea.ts.
+// surface across the lens, and the pools in the floors of dry rooms. How light goes through it is in sea.ts.
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, PlaneGeometry, Points, ShaderMaterial } from 'three';
 import { ABOVE, apart, BELOW, CROSSING, sea, SEA, SEA_WHERE } from './sea.ts';
 import { airy, segment, waterAt, type World } from './world.ts';
 
 /**
  * For the reduced pass of contact-shading.ts, after `SEA` and the shadow map: how much sunlight the water sends back
- * along `ray` from the eye.
- * `from` and `along` are the same ray in the shadow map. The beams stand where the swell lets them in, so the ones that
- * reach the bed light it.
+ * along `ray` from the eye. `from` and `along` are the same ray in the shadow map. The beams stand where the swell lets
+ * them in, so the ones that reach the bed light it.
  */
 export const SHAFTS = `
 float seaShafts(vec3 ray, float far, vec3 from, vec3 along, float phase) {

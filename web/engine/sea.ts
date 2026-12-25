@@ -1,7 +1,6 @@
 // Deep water: where its surface is, whether the camera is under it, and how light goes through it, for every material
-// on the field.
-// Only a world with deep water turns any of this on. All it needs of where the surface is comes from `sea.level` and
-// the swell (water.ts).
+// on the field. Only a world with deep water turns any of this on. All it needs of where the surface is comes from
+// `sea.level` and the swell (water.ts).
 import { isSea } from './bake.ts';
 import type { Bounds, World } from './world.ts';
 import {
@@ -21,7 +20,7 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import { waves } from './water.ts';
+import { bent, waves } from './water.ts';
 
 /**
  * The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must
@@ -84,8 +83,7 @@ export const seaKey = () => (sea.on ? '+sea' : '');
 
 /** How high the swell stands over open water, as `swell` in water.ts. */
 function swellAt(x: number, z: number, t: number) {
-  const u = x + 0.67 * Math.sin(z * 0.52 + x * 0.17);
-  const v = z + 0.67 * Math.sin(x * 0.43 - z * 0.21);
+  const [u, v] = bent(x, z);
   let y = 0;
   for (const [h, a, b, speed] of waves) y += h * Math.sin(u * a + v * b - t * speed);
   return y;
@@ -97,9 +95,8 @@ export const surfaceAt = (x: number, z: number) => uniforms.seaLevel.value + swe
 export const FOOT = 2.5;
 /**
  * The ring's wall over a sea, a metre across and as tall as it is. Seen through from the air an even tint is only a sea
- * of another colour, so it hangs in folds,
- * and has a bright foot along the water. Above where anyone stands it thins out to nothing, or it would colour half the
- * sky.
+ * of another colour, so it hangs in folds, and has a bright foot along the water. Above where anyone stands it thins
+ * out to nothing, or it would colour half the sky.
  */
 export function curtain(level: number, lo: number, hi: number) {
   const top = level + 34;
@@ -276,9 +273,8 @@ export function apart(airs: readonly Bounds[]): Bounds[] {
 
 /**
  * The sea while it is on the move, for a game that moves it. For the graphics card, a picture of four numbers over the
- * ground from `x`, `z`, `w` by `d` metres:
- * whether water covers it, how far above the sea's level at rest it stands, how damp it is where water has been and
- * gone, and how high up from that level.
+ * ground from `x`, `z`, `w` by `d` metres: whether water covers it, how far above the sea's level at rest it stands,
+ * how damp it is where water has been and gone, and how high up from that level.
  */
 export type Flow = {
   map: Texture;
@@ -370,12 +366,14 @@ export class Sea {
     const { x, y, z } = cam.position;
     u.seaTime.value = time;
     u.seaEye.value.copy(cam.position);
-    const top = this.moving ? this.moving.top(x, z) : this.covers(x, z) ? this.level : null;
+    const still = this.covers(x, z) ? this.level : null;
+    const top = this.moving ? this.moving.top(x, z) : still;
     const over = top === null ? Infinity : y - top - swellAt(x, z, time);
     const dry = this.airs.some(a => x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1 && z > a.z0 && z < a.z1);
     this.under = over < 0 && !dry;
     this.dry = over < 0 && dry;
-    u.seaMode.value = !dry && Math.abs(over) < NEAR ? CROSSING : over < 0 ? BELOW : ABOVE;
+    const side = over < 0 ? BELOW : ABOVE;
+    u.seaMode.value = !dry && Math.abs(over) < NEAR ? CROSSING : side;
     if (u.seaMode.value === ABOVE) return;
     this.rooms(cam);
   }

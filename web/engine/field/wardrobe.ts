@@ -37,8 +37,8 @@ export class Wardrobe {
   private readonly sea?: number;
 
   /**
-   * `highLights` is whether light shows reach high over the field, `sky` the colour of the top of the sky, and `sea` how
-   * high that is, on a map with one.
+   * `highLights` is whether light shows reach high over the field, `sky` the colour of the top of the sky, and `sea`
+   * how high that is, on a map with one.
    */
   constructor(o: { night?: boolean; highLights?: boolean; sky: Color; sea?: number }) {
     this.night = !!o.night;

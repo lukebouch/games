@@ -265,8 +265,8 @@ void main() {
 
 /**
  * Small-scale occlusion for the feet of props, wall seams and moving objects, plus sun scatter. Runs SSAO, sun scatter
- * and encoded depth in one reduced-resolution pass, then upsamples onto the full frame. Draw hands separately afterwards
- * so the gun cannot darken the field.
+ * and encoded depth in one reduced-resolution pass, then upsamples onto the full frame. Draw hands separately
+ * afterwards so the gun cannot darken the field.
  */
 export class ContactShading {
   private target = new WebGLRenderTarget(1, 1, {

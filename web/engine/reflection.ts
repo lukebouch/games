@@ -19,8 +19,10 @@ import { sees, type World } from './world.ts';
 export type WaterPlane = { y: number; meshes: Mesh[] };
 const cell = new Sphere();
 
-/** Only mirror a plane if a patch is in view and the eye can see some water.
- * Test nearby cells individually, sampling larger, distant patches more sparsely. */
+/**
+ * Only mirror a plane if a patch is in view and the eye can see some water. Test nearby cells individually, sampling
+ * larger, distant patches more sparsely.
+ */
 export function visibleWater(w: World, eye: PerspectiveCamera, frustum: Frustum, plane: WaterPlane) {
   const { x, y, z } = eye.position;
   const height = y - plane.y;
@@ -67,6 +69,7 @@ export class Reflection {
    */
   skip: Object3D[] = [];
 
+  /** Mirrors what is over a plane, if any of it is in view. */
   draw(
     gl: WebGLRenderer,
     scene: Scene,
@@ -82,6 +85,7 @@ export class Reflection {
     if (!visibleWater(w, eye, frustum, plane)) return;
     this.drawPlane(gl, scene, eye, plane.y, water, actors, 384);
   }
+  /** Mirrors the scene in a plane `y` high, without `water` and `actors`, at most `limit` pixels across. */
   drawPlane(
     gl: WebGLRenderer,
     scene: Scene,
@@ -92,7 +96,43 @@ export class Reflection {
     limit: number,
   ) {
     this.enabled.value = false;
-    if (eye.position.y <= y + 0.05) return;
+    if (eye.position.y <= y + 0.05 || !this.aim(eye, y)) return;
+    const { width, height } = gl.domElement;
+    const scale = Math.min(0.3, limit / width);
+    this.target.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+    // Keep opponents and their shadows out of reflections, including those behind the viewer.
+    for (const group of [water, actors]) {
+      for (const m of group) {
+        if (m.visible) {
+          m.visible = false;
+          this.hidden.push(m);
+        }
+      }
+    }
+    const previous = gl.getRenderTarget();
+    const plain = [seen.shadowMode, seen.detail, seen.finish];
+    const were = plain.map(u => u.value);
+    const mode = sea.mode.value;
+    try {
+      sea.mode.value = ABOVE;
+      for (const u of plain) u.value = 0;
+      gl.setRenderTarget(this.target);
+      gl.clear();
+      gl.render(scene, this.camera);
+      this.enabled.value = true;
+    } finally {
+      sea.mode.value = mode;
+      plain.forEach((u, i) => {
+        u.value = were[i];
+      });
+      gl.setRenderTarget(previous);
+      for (const m of this.hidden) m.visible = true;
+      this.hidden.length = 0;
+    }
+  }
+
+  /** Puts the camera where the eye is in the mirror, seeing nothing under the plane. False if that can't be done. */
+  private aim(eye: PerspectiveCamera, y: number) {
     const cam = this.camera;
     cam.position.copy(eye.position);
     cam.position.y = 2 * y - eye.position.y;
@@ -108,60 +148,26 @@ export class Reflection {
     const e = cam.projectionMatrix.elements;
     e[8] = -e[8];
     // Oblique near-plane projection. Keep the far corner opposite the water on the far plane.
-    const p = this.plane;
-    p.normal.set(0, 1, 0);
-    p.constant = -y;
-    p.applyMatrix4(cam.matrixWorldInverse);
-    const c = this.clip.set(p.normal.x, p.normal.y, p.normal.z, p.constant);
+    const { plane } = this;
+    plane.normal.set(0, 1, 0);
+    plane.constant = -y;
+    plane.applyMatrix4(cam.matrixWorldInverse);
+    const clip = this.clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
     // Flip X on both sides of the eye's inverse to unproject the mirrored corner.
-    const q = this.corner.set(-Math.sign(c.x), Math.sign(c.y), 1, 1).applyMatrix4(eye.projectionMatrixInverse);
-    q.x = -q.x;
-    if (c.dot(q) <= 0.001) return;
-    c.multiplyScalar(2 / c.dot(q));
-    e[2] = c.x;
-    e[6] = c.y;
-    e[10] = c.z + 1;
-    e[14] = c.w;
+    const corner = this.corner.set(-Math.sign(clip.x), Math.sign(clip.y), 1, 1);
+    corner.applyMatrix4(eye.projectionMatrixInverse);
+    corner.x = -corner.x;
+    if (clip.dot(corner) <= 0.001) return false;
+    clip.multiplyScalar(2 / clip.dot(corner));
+    e[2] = clip.x;
+    e[6] = clip.y;
+    e[10] = clip.z + 1;
+    e[14] = clip.w;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     this.projection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const scale = Math.min(0.3, limit / gl.domElement.width);
-    this.target.setSize(
-      Math.max(1, Math.round(gl.domElement.width * scale)),
-      Math.max(1, Math.round(gl.domElement.height * scale)),
-    );
-    // Keep opponents and their shadows out of reflections, including those behind the viewer.
-    for (const group of [water, actors]) {
-      for (const m of group) {
-        if (m.visible) {
-          m.visible = false;
-          this.hidden.push(m);
-        }
-      }
-    }
-    const previous = gl.getRenderTarget();
-    const prevShadow = seen.shadowMode.value;
-    const prevDetail = seen.detail.value;
-    const prevFinish = seen.finish.value;
-    const prevSea = sea.mode.value;
-    try {
-      sea.mode.value = ABOVE;
-      seen.shadowMode.value = 0;
-      seen.detail.value = 0;
-      seen.finish.value = 0;
-      gl.setRenderTarget(this.target);
-      gl.clear();
-      gl.render(scene, cam);
-      this.enabled.value = true;
-    } finally {
-      sea.mode.value = prevSea;
-      seen.shadowMode.value = prevShadow;
-      seen.detail.value = prevDetail;
-      seen.finish.value = prevFinish;
-      gl.setRenderTarget(previous);
-      for (const m of this.hidden) m.visible = true;
-      this.hidden.length = 0;
-    }
+    return true;
   }
+
   dispose() {
     this.enabled.value = false;
     this.target.dispose();

@@ -80,28 +80,36 @@ export function wgsl(v: Veil, steps: number): { all: string; rest: string } {
   const pictures = Object.keys(v.pictures);
   const taken = pictures.map(p => `${p}: ${solid(v, p) ? 'texture_3d' : 'texture_2d'}<f32>, ${p}_by: sampler`);
   const given = pictures.map(p => `${p}, ${p}_by`).join(', ');
-  let s = v.code.replace(/\/\/.*$/gm, '');
-  const own = [...s.matchAll(new RegExp(`^(?:${type}) (\\w+)\\(`, 'gm'))].map(m => m[1]);
+  let code = v.code.replace(/\/\/.*$/gm, '');
+  const own = [...code.matchAll(new RegExp(`^(?:${type}) (\\w+)\\(`, 'gm'))].map(m => m[1]);
   // Pictures can't be reached from everywhere, as numbers can, so every function hands them on to the next.
-  if (own.length) s = s.replace(new RegExp(`\\b(${own.join('|')})\\(`, 'g'), (_, f: string) => `${f}(${given}, `);
-  s = s.replace(new RegExp(`^(${type}) (\\w+)\\(([^)]*)\\) \\{`, 'gm'), (_, back: string, f: string, list: string) => {
+  if (own.length) {
+    const calls = new RegExp(`\\b(${own.join('|')})\\(`, 'g');
+    code = code.replace(calls, (_, f: string) => `${f}(${given}, `);
+  }
+  /** The first line of a function. What it takes can't be written to in WGSL, so it is copied. */
+  const head = (_: string, back: string, f: string, list: string) => {
     const args = list
       .slice(given.length + 2)
       .split(',')
       .map(a => a.trim().split(' '));
-    return `fn ${f}(${[...taken, ...args.map(([t, a]) => `${a}_: ${WORDS[t]}`)].join(', ')}) -> ${WORDS[back]} {\n${args.map(([, a]) => `  var ${a} = ${a}_;`).join('\n')}`;
-  });
-  s = s
+    const takes = [...taken, ...args.map(([t, a]) => `${a}_: ${WORDS[t]}`)].join(', ');
+    const copies = args.map(([, a]) => `  var ${a} = ${a}_;`).join('\n');
+    return `fn ${f}(${takes}) -> ${WORDS[back]} {\n${copies}`;
+  };
+  code = code
+    .replace(new RegExp(`^(${type}) (\\w+)\\(([^)]*)\\) \\{`, 'gm'), head)
     .replace(new RegExp(`\\bconst (${type}) (\\w+) =`, 'g'), (_, t: string, n: string) => `const ${n}: ${WORDS[t]} =`)
     .replace(new RegExp(`\\b(${type}) (\\w+) =`, 'g'), (_, t: string, n: string) => `var ${n}: ${WORDS[t]} =`)
     .replace(/\b(vec[234]|float|int)\(/g, (_, t: string) => `${WORDS[t]}(`)
     .replace(/\btextureLod\((\w+),/g, 'textureSampleLevel($1, $1_by,');
   const rest = `${numbers.map(n => `var<private> ${n}: vec4f;`).join('\n')}
 const STEPS: i32 = ${steps};
-${s}`;
+${code}`;
+  const extras = [...numbers.map(n => `${n}_: vec4f`), ...taken].join(', ');
   return {
     rest,
-    all: `fn veiled(from_: vec3f, way_: vec3f, far_: f32, dither_: f32, ${[...numbers.map(n => `${n}_: vec4f`), ...taken].join(', ')}) -> vec4f {
+    all: `fn veiled(from_: vec3f, way_: vec3f, far_: f32, dither_: f32, ${extras}) -> vec4f {
 ${numbers.map(n => `  ${n} = ${n}_;`).join('\n')}
   return veil(${given}, from_, way_, far_, dither_);
 }`,
@@ -138,8 +146,8 @@ void main() {
 }`;
 
 /**
- * The four taps are each in the middle of four pixels, and so take in the whole square, but for whatever is much nearer or
- * farther.
+ * The four taps are each in the middle of four pixels, and so take in the whole square, but for whatever is much nearer
+ * or farther.
  */
 const EVEN = `
 in vec2 coord;

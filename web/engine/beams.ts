@@ -74,7 +74,9 @@ const moved = (now: Aim, then: Aim) =>
   Math.abs(now.angle - then.angle) > 0.005 ||
   Math.abs(now.far - then.far) > 0.1;
 
-/** How wide the flare of a light looks, in metres: blinding when it points at you, and only a lit lens from the side. */
+/**
+ * How wide the flare of a light looks, in metres: blinding when it points at you, and only a lit lens from the side.
+ */
 function flareSize({ beam, away }: Other, towards: number) {
   if (towards <= -0.2) return 0;
   const glare = Math.max(0, towards) ** ((6 * BEAM) / beam.angle);

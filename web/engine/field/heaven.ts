@@ -55,7 +55,9 @@ function addCloudBanks(w: World, parts: Parts, horizon: Color, mist: number) {
   }
 }
 
-/** `sky` is the colour of the top of the sky. A sky that changes shares it, and the air's, so that both change at once. */
+/**
+ * `sky` is the colour of the top of the sky. A sky that changes shares it, and the air's, so that both change at once.
+ */
 export function addHeaven(w: World, parts: Parts, wardrobe: Wardrobe, sky: Color, outlook: Outlook) {
   const { night, moonlit } = outlook;
   const p = w.palette;

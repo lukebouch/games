@@ -97,6 +97,19 @@ export const LEAVES = new Set([
   '#5aa850',
 ]);
 const leafy = new WeakMap<World, Uint8Array>();
+/** Which of a world's boxes are leaves, 1 or 0 for each. */
+function leavesOf(w: World) {
+  let l = leafy.get(w);
+  if (!l) leafy.set(w, (l = Uint8Array.from(w.boxes, q => +LEAVES.has(q.c.toLowerCase()))));
+  return l;
+}
+/** How far along an axis it is from `p` out of a box, going `v` a metre. */
+function wayOut(lo: number, hi: number, p: number, v: number) {
+  if (v > 0) return (hi - p) / v;
+  return v < 0 ? (lo - p) / v : Infinity;
+}
+/** Leaves one after another that anything is seen through at the most. */
+const THROUGH = 8;
 /** Whether nothing but leaves stands between two points, so the binoculars see someone's warmth through them. */
 export function throughLeaves(
   w: World,
@@ -107,8 +120,7 @@ export function throughLeaves(
   by: number,
   bz: number,
 ): boolean {
-  let l = leafy.get(w);
-  if (!l) leafy.set(w, (l = Uint8Array.from(w.boxes, q => +LEAVES.has(q.c.toLowerCase()))));
+  const leaves = leavesOf(w);
   const d = Math.hypot(bx - ax, by - ay, bz - az);
   const dx = (bx - ax) / d;
   const dy = (by - ay) / d;
@@ -118,16 +130,15 @@ export function throughLeaves(
   let y = ay;
   let z = az;
   let left = d;
-  for (let i = 0; i < 8 && left > 0; i++) {
-    const h = cast(w, x, y, z, dx, dy, dz, left);
-    if (!h) return true;
-    if (h.box < 0 || !l[h.box]) return false;
+  for (let i = 0; i < THROUGH && left > 0; i++) {
+    const hit = cast(w, x, y, z, dx, dy, dz, left);
+    if (!hit) return true;
+    if (hit.box < 0 || !leaves[hit.box]) return false;
     // On past the far side of those leaves.
-    const o = h.box * 6;
-    const out = (lo: number, hi: number, p: number, v: number) =>
-      v > 0 ? (hi - p) / v : v < 0 ? (lo - p) / v : Infinity;
+    const o = hit.box * 6;
     const t =
-      Math.min(out(b[o], b[o + 3], x, dx), out(b[o + 1], b[o + 4], y, dy), out(b[o + 2], b[o + 5], z, dz)) + 0.01;
+      Math.min(wayOut(b[o], b[o + 3], x, dx), wayOut(b[o + 1], b[o + 4], y, dy), wayOut(b[o + 2], b[o + 5], z, dz)) +
+      0.01;
     x += dx * t;
     y += dy * t;
     z += dz * t;

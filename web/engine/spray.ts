@@ -39,6 +39,9 @@ type Puff = {
 /** Paint of one colour, or water, whose drops take these in turn. */
 type Tint = string | readonly string[];
 const pick = (c: Tint, i: number) => (typeof c === 'string' ? c : c[i % c.length]);
+/** Drops in the air at the most, and puffs in the water. The oldest go first. */
+const DROPS = 260;
+const PUFFS = 180;
 /** Nothing further down than this stirs the surface. */
 const STIRS = 0.8;
 
@@ -115,13 +118,14 @@ export class Spray {
         stain: stain && !calm && s > 0.075,
       });
     }
-    if (this.list.length > 260) this.list.splice(0, this.list.length - 260);
+    if (this.list.length > DROPS) this.list.splice(0, this.list.length - DROPS);
   }
   /** Paint let go in the water: it puffs out from the hit, slows at once and hangs there, thinning. */
   private cloud(at: readonly number[], n: readonly number[], c: Tint, count: number, wide: number) {
     const calm = still();
     const size = Math.min(2.6, 0.75 + count / 60);
-    const many = Math.ceil(Math.min(34, 5 + count * 0.55) * (calm ? 0.4 : saving() ? 0.6 : 1));
+    const thrift = saving() ? 0.6 : 1;
+    const many = Math.ceil(Math.min(34, 5 + count * 0.55) * (calm ? 0.4 : thrift));
     const phase = Math.random() * Math.PI * 2;
     for (let i = 0; i < many; i++) {
       // Evenly all round, so that it is a ball of paint and not a line.
@@ -143,7 +147,7 @@ export class Spray {
         c: pick(c, i),
       });
     }
-    if (this.puffs.length > 180) this.puffs.splice(0, this.puffs.length - 180);
+    if (this.puffs.length > PUFFS) this.puffs.splice(0, this.puffs.length - PUFFS);
   }
   private drift(dt: number) {
     const boxes = this.field.murk;
@@ -201,7 +205,7 @@ export class Spray {
         stain: false,
       });
     }
-    if (this.list.length > 260) this.list.splice(0, this.list.length - 260);
+    if (this.list.length > DROPS) this.list.splice(0, this.list.length - DROPS);
   }
   /** Moves them on, and draws those still in the air with `r`. */
   draw(w: World, dt: number, r: Rig) {

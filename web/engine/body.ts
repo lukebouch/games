@@ -3,7 +3,18 @@ import { atGate, carry } from './coaster.ts';
 import * as G from './numbers.ts';
 import * as K from './control.ts';
 import { TICK } from '../shared/protocol.ts';
-import { groundAt, ladderAt, liftAt, overlaps, slide, stopNear, wadeDepth, type World } from './world.ts';
+import {
+  groundAt,
+  ladderAt,
+  liftAt,
+  overlaps,
+  slide,
+  stopNear,
+  wadeDepth,
+  type Ladder,
+  type Lift,
+  type World,
+} from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = {
@@ -66,51 +77,58 @@ function kept(w: World, b: Body, axis: 0 | 2, d: number, h: number) {
   }
   return d;
 }
-/** Slides along x or z. Climbers can step up onto a landing. Walkers can also step down. */
-function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: false | 'up' | 'both') {
+/** Climbers can step up onto a landing. Walkers can also step down. */
+type Steps = false | 'up' | 'both';
+/** Tries a stride of `d` again from a step up, having got only `got` along the floor. Whether that got them further. */
+function stepUp(w: World, b: Body, axis: 0 | 2, from: number, d: number, got: number, h: number): boolean {
+  const key = axis === 0 ? 'x' : 'z';
+  const at = b[key];
+  const y = b.y;
+  const up = move(w, b, 1, G.STEP_UP, h);
+  b[key] = from;
+  b.y += up;
+  const far = move(w, b, axis, d, h);
+  if (up > 0.01 && Math.abs(far) > Math.abs(got) + 1e-9) {
+    b[key] += far;
+    const down = move(w, b, 1, -up, h);
+    b.y += down;
+    // Only onto something: never over nothing, which is for jumping.
+    if (b.y > y + 1e-4 && down > -up - 1e-9) {
+      b.vy = Math.min(0, b.vy);
+      if (Math.abs(d - far) > 1e-9) b[axis === 0 ? 'vx' : 'vz'] = 0;
+      return true;
+    }
+  }
+  b[key] = at;
+  b.y = y;
+  return false;
+}
+/**
+ * At a stairwell lip the heels can clear a tread just as the head reaches the ceiling. Steps onto the next tread and
+ * finishes the stride under it, if that finishes it.
+ */
+function stepDown(w: World, b: Body, axis: 0 | 2, rest: number, h: number): boolean {
+  const y = b.y;
+  const down = move(w, b, 1, -G.STEP_UP - 0.01, h);
+  if (down >= -1e-6 || down < -G.STEP_UP - 1e-6) return false;
+  b.y += down;
+  if (move(w, b, axis, rest, h) === rest) {
+    b[axis === 0 ? 'x' : 'z'] += rest;
+    return true;
+  }
+  b.y = y;
+  return false;
+}
+/** Slides along x or z, over a step if that is all that is in the way. */
+function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, steps: Steps) {
   const got = move(w, b, axis, d, h);
   const key = axis === 0 ? 'x' : 'z';
-  const was = b[key];
+  const from = b[key];
   b[key] += got;
   // Landing exactly against the next riser can shorten a stride by roundoff.
   if (Math.abs(d - got) < 1e-9) return;
-  if (step) {
-    const x = b.x;
-    const y = b.y;
-    const z = b.z;
-    const up = move(w, b, 1, G.STEP_UP, h);
-    b[key] = was;
-    b.y += up;
-    const far = move(w, b, axis, d, h);
-    if (up > 0.01 && Math.abs(far) > Math.abs(got) + 1e-9) {
-      b[key] += far;
-      const down = move(w, b, 1, -up, h);
-      b.y += down;
-      // Only onto something: never over nothing, which is for jumping.
-      if (b.y > y + 1e-4 && down > -up - 1e-9) {
-        b.vy = Math.min(0, b.vy);
-        if (Math.abs(d - far) > 1e-9) b[axis === 0 ? 'vx' : 'vz'] = 0;
-        return;
-      }
-    }
-    b.x = x;
-    b.y = y;
-    b.z = z;
-    // At a stairwell lip the heels can clear a tread just as the head reaches
-    // the ceiling. Step onto the next tread and finish the stride under it.
-    if (step === 'both' && got) {
-      const drop = move(w, b, 1, -G.STEP_UP - 0.01, h);
-      if (drop < -1e-6 && drop >= -G.STEP_UP - 1e-6) {
-        b.y += drop;
-        const rest = d - got;
-        if (move(w, b, axis, rest, h) === rest) {
-          b[key] += rest;
-          return;
-        }
-        b.y = y;
-      }
-    }
-  }
+  if (steps && stepUp(w, b, axis, from, d, got, h)) return;
+  if (steps === 'both' && got && stepDown(w, b, axis, d - got, h)) return;
   b[axis === 0 ? 'vx' : 'vz'] = 0;
 }
 
@@ -119,30 +137,10 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: false 
  * forward is, and nothing depends on other players.
  */
 export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, tick?: number): void {
-  const press = !!(k.b & K.JUMP) && !b.jumping;
-  if (k.b & K.JUMP) b.jumping = true;
-  else delete b.jumping;
-  const twice = press && !!b.tap;
-  if (b.tap && !--b.tap) delete b.tap;
-  if (press) {
-    if (twice) delete b.tap;
-    else b.tap = G.DOUBLE_TAP;
-  }
-  if (b.ride) {
-    const p = carry(w, b, b.ride.car, tick ?? b.ride.tick + 1);
-    if (!(k.b & K.JUMP)) return;
-    // Carry running speed into the jump so the rider clears the track supports.
-    b.vx = -Math.sin(p.yaw) * G.RUN;
-    b.vz = -Math.cos(p.yaw) * G.RUN;
-    delete b.ride;
-  }
-  if (w.coaster) {
-    if (k.b & K.JUMP || !atGate(w, b)) delete b.waiting;
-    else if (b.ground && k.b & K.CROUCH) b.waiting = true;
-  }
-  const crouch = !!(k.b & K.CROUCH);
-  if (crouch) b.crouch = true;
-  else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
+  const twice = tappedTwice(b, k);
+  if (b.ride && !leavesRide(w, b, b.ride, k, tick)) return;
+  if (w.coaster) waitAtGate(w, b, k);
+  stoop(w, b, k);
   const h = heightOf(b);
   if (!fits(w, b.x, b.y, b.z, h)) unstick(w, b);
 
@@ -154,87 +152,140 @@ export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, t
   }
   const s = Math.sin(k.yaw);
   const c = Math.cos(k.yaw);
+  const lift = liftAt(w, b.x, b.y, b.z);
   const dx = c * side - s * fwd;
   const dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
-  const lift = liftAt(w, b.x, b.y, b.z);
   const held = b.ground || b.climb || !!lift;
   // With the elytra, a double tap of jump ending in the air flies where they look rather than walks, until they land.
   if (!wings || held || b.wade) delete b.glide;
   else if (twice) b.glide = true;
-  const flying = !!b.glide;
-  const speed = (b.crouch ? (held ? G.CROUCH : G.TUCK) : G.RUN) * (b.wade ? G.WADE : 1) * (b.pace ?? pace);
-  const wx = dx * speed;
-  const wz = dz * speed;
-  if (!flying && (held || len)) {
-    const a = (held ? G.GROUND_ACCEL * (b.slick ?? 1) : G.AIR_ACCEL) * TICK;
-    const ex = wx - b.vx;
-    const ez = wz - b.vz;
-    const e = Math.sqrt(ex * ex + ez * ez);
-    if (e <= a) {
-      b.vx = wx;
-      b.vz = wz;
-    } else {
-      b.vx += (ex / e) * a;
-      b.vz += (ez / e) * a;
-    }
-  }
+  if (!b.glide && (held || len)) speedUp(b, dx, dz, held, b.pace ?? pace);
 
-  const l = lift ? null : ladderAt(w, b.x, b.y, b.z, R);
-  const into = l ? -(dx * l.nx + dz * l.nz) : 0;
-  const was = b.ground;
-  let jumped = false;
-  b.climb = false;
-  if (lift) {
-    // Carried up or down, or else to the nearest floor, and no faster than the elevator goes.
-    const to = k.b & K.JUMP ? lift.stops[lift.stops.length - 1] : crouch ? lift.stops[0] : stopNear(lift, b.y);
-    b.vy = Math.max(-G.LIFT, Math.min(G.LIFT, (to - b.y) / TICK));
-  } else if (l && into > 0.3) {
-    b.climb = true;
-    b.vy = G.CLIMB;
-  } else if (l && !was && (into > -0.3 || crouch)) {
-    b.climb = true;
-    if (k.b & K.JUMP) {
-      b.climb = false;
-      b.vx = l.nx * 4;
-      b.vz = l.nz * 4;
-      b.vy = G.JUMP * 0.6;
-    } else {
-      b.vy = crouch ? -G.CLIMB : 0;
-    }
-  } else if (was && k.b & K.JUMP) {
-    b.vy = G.JUMP;
-    jumped = true;
-  }
-  if (flying && !b.climb) fly(b, k);
+  const ladder = lift ? null : ladderAt(w, b.x, b.y, b.z, R);
+  const walking = !rise(b, k, dx, dz, lift, ladder) && b.ground;
+  if (b.glide && !b.climb) fly(b, k);
   else if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
 
-  const steps = b.climb || lift ? 'up' : was && !jumped ? 'both' : false;
+  let steps: Steps = false;
+  if (b.climb || lift) steps = 'up';
+  else if (walking) steps = 'both';
   walk(w, b, 0, b.vx * TICK, h, steps);
   walk(w, b, 2, b.vz * TICK, h, steps);
   hem(w, b);
-
-  // Probe the solid face after sliding, so neither the map limit nor a base's invisible boundary gives a foothold.
-  if (!w.sheer && !lift && !l && !b.crouch && k.b & K.JUMP && fwd > 0.3) {
-    const againstX = -s * dx > 0.15 && !fits(w, b.x + Math.sign(dx) * 0.001, b.y, b.z, h);
-    const againstZ = -c * dz > 0.15 && !fits(w, b.x, b.y, b.z + Math.sign(dz) * 0.001, h);
-    if (againstX || againstZ) {
-      b.climb = true;
-      b.vy = G.CLIMB;
-    }
+  if (!w.sheer && !lift && !ladder && !b.crouch && k.b & K.JUMP && fwd > 0.3 && facesWall(w, b, dx, dz, k.yaw, h)) {
+    b.climb = true;
+    b.vy = G.CLIMB;
   }
+  settle(w, b, h, lift, walking);
+  if (b.y < -30) {
+    b.y = groundAt(w, b.x, b.z);
+    b.vy = 0;
+  }
+}
 
-  const dy = b.vy * TICK;
-  const got = move(w, b, 1, dy, h);
-  b.y += got;
-  b.ground = dy < 0 && got !== dy;
-  if (got !== dy) b.vy = 0;
-  if (was && !jumped && !b.ground && !b.climb && !lift) {
+/** Keeps track of presses of jump, and says whether this tick's is the second of a double tap. */
+function tappedTwice(b: Body, k: K.Control): boolean {
+  const press = !!(k.b & K.JUMP) && !b.jumping;
+  if (k.b & K.JUMP) b.jumping = true;
+  else delete b.jumping;
+  const twice = press && !!b.tap;
+  if (b.tap && !--b.tap) delete b.tap;
+  if (press) {
+    if (twice) delete b.tap;
+    else b.tap = G.DOUBLE_TAP;
+  }
+  return twice;
+}
+
+/** Carries them along with the car they are in, unless they jump out of it. */
+function leavesRide(w: World, b: Body, ride: NonNullable<Body['ride']>, k: K.Control, tick = ride.tick + 1): boolean {
+  const seat = carry(w, b, ride.car, tick);
+  if (!(k.b & K.JUMP)) return false;
+  // Carry running speed into the jump so the rider clears the track supports.
+  b.vx = -Math.sin(seat.yaw) * G.RUN;
+  b.vz = -Math.cos(seat.yaw) * G.RUN;
+  delete b.ride;
+  return true;
+}
+/** Crouching at the coaster's gate waits for its train. */
+function waitAtGate(w: World, b: Body, k: K.Control) {
+  if (k.b & K.JUMP || !atGate(w, b)) delete b.waiting;
+  else if (b.ground && k.b & K.CROUCH) b.waiting = true;
+}
+/** Down as soon as they ask, but up only where there is headroom. */
+function stoop(w: World, b: Body, k: K.Control) {
+  if (k.b & K.CROUCH) b.crouch = true;
+  else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
+}
+
+function speedUp(b: Body, dx: number, dz: number, held: boolean, pace: number) {
+  let run = G.RUN;
+  if (b.crouch) run = held ? G.CROUCH : G.TUCK;
+  const speed = run * (b.wade ? G.WADE : 1) * pace;
+  const wx = dx * speed;
+  const wz = dz * speed;
+  const most = (held ? G.GROUND_ACCEL * (b.slick ?? 1) : G.AIR_ACCEL) * TICK;
+  const ex = wx - b.vx;
+  const ez = wz - b.vz;
+  const e = Math.sqrt(ex * ex + ez * ez);
+  if (e <= most) {
+    b.vx = wx;
+    b.vz = wz;
+  } else {
+    b.vx += (ex / e) * most;
+    b.vz += (ez / e) * most;
+  }
+}
+
+/** Up and down by elevator or ladder, and off the ground by jumping, which is all it says. */
+function rise(b: Body, k: K.Control, dx: number, dz: number, lift: Lift | null, ladder: Ladder | null): boolean {
+  const jump = !!(k.b & K.JUMP);
+  const crouch = !!(k.b & K.CROUCH);
+  const into = ladder ? -(dx * ladder.nx + dz * ladder.nz) : 0;
+  b.climb = false;
+  if (lift) {
+    // Carried up or down, or else to the nearest floor, and no faster than the elevator goes.
+    let to = stopNear(lift, b.y);
+    if (jump) to = lift.stops[lift.stops.length - 1];
+    else if (crouch) to = lift.stops[0];
+    b.vy = Math.max(-G.LIFT, Math.min(G.LIFT, (to - b.y) / TICK));
+  } else if (ladder && into > 0.3) {
+    b.climb = true;
+    b.vy = G.CLIMB;
+  } else if (ladder && !b.ground && (into > -0.3 || crouch)) {
+    if (jump) {
+      b.vx = ladder.nx * 4;
+      b.vz = ladder.nz * 4;
+      b.vy = G.JUMP * 0.6;
+    } else {
+      b.climb = true;
+      b.vy = crouch ? -G.CLIMB : 0;
+    }
+  } else if (b.ground && jump) {
+    b.vy = G.JUMP;
+    return true;
+  }
+  return false;
+}
+
+/** Whether what they push against is solid, so that neither the map's edge nor a base's invisible wall is a foothold. */
+function facesWall(w: World, b: Body, dx: number, dz: number, yaw: number, h: number) {
+  return (
+    (-Math.sin(yaw) * dx > 0.15 && !fits(w, b.x + Math.sign(dx) * 0.001, b.y, b.z, h)) ||
+    (-Math.cos(yaw) * dz > 0.15 && !fits(w, b.x, b.y, b.z + Math.sign(dz) * 0.001, h))
+  );
+}
+
+/** Moves them up or down, and finds what is under them. `walking` if they were on the ground and didn't jump. */
+function settle(w: World, b: Body, h: number, lift: Lift | null, walking: boolean) {
+  fall(w, b, h);
+  if (walking && !b.ground && !b.climb && !lift) {
     // Keep to the floor going down stairs.
     const reach = -G.STEP_UP - 0.01;
-    const d = move(w, b, 1, reach, h);
-    if (d !== reach) {
-      b.y += d;
+    const down = move(w, b, 1, reach, h);
+    if (down !== reach) {
+      b.y += down;
       b.vy = 0;
       b.ground = true;
     }
@@ -247,10 +298,14 @@ export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, t
     b.vy = 0;
     b.ground = true;
   }
-  if (b.y < -30) {
-    b.y = groundAt(w, b.x, b.z);
-    b.vy = 0;
-  }
+}
+/** As far as their speed takes them, or until they meet something. */
+function fall(w: World, b: Body, h: number) {
+  const dy = b.vy * TICK;
+  const got = move(w, b, 1, dy, h);
+  b.y += got;
+  b.ground = dy < 0 && got !== dy;
+  if (got !== dy) b.vy = 0;
 }
 
 /**
@@ -263,11 +318,7 @@ export function carried(w: World, b: Body): void {
   walk(w, b, 0, b.vx * TICK, G.TALL, false);
   walk(w, b, 2, b.vz * TICK, G.TALL, false);
   hem(w, b);
-  const dy = b.vy * TICK;
-  const got = move(w, b, 1, dy, G.TALL);
-  b.y += got;
-  b.ground = dy < 0 && got !== dy;
-  if (got !== dy) b.vy = 0;
+  fall(w, b, G.TALL);
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
 }
 /** Keeps them on the map. */

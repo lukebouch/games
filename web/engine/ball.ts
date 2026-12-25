@@ -3,20 +3,21 @@ import { heightOf } from './body.ts';
 import { mm } from './control.ts';
 import { BALL_R, HALF } from './numbers.ts';
 import { TICK } from '../shared/protocol.ts';
-import { crosses, segment, sunk, type World } from './world.ts';
+import { crosses, segment, sunk, type Hit, type World } from './world.ts';
 
 /** What a ball does besides fly straight, fall and stop where it lands. */
 export type Flight = {
-  /** Several at once, at most `wide` off where they were aimed, as a share of how far they have gone. */ fan?: {
-    n: number;
-    wide: number;
-  };
-  /** How many times it bounces, and how much of its speed it keeps each time. */ hops?: { n: number; keep: number };
-  /** It loses this share of its speed each tick until it only goes as `to` says, in metres a second: carried off by the wind. */ drift?: {
-    by: number;
-    to: readonly [x: number, y: number, z: number];
-  };
-  /** How big it is, as the distance from its middle at which it touches someone. */ size?: number;
+  /** Several at once, at most `wide` off where they were aimed, as a share of how far they have gone. */
+  fan?: { n: number; wide: number };
+  /** How many times it bounces, and how much of its speed it keeps each time. */
+  hops?: { n: number; keep: number };
+  /**
+   * It loses this share of its speed each tick until it only goes as `to` says, in metres a second: carried off by the
+   * wind.
+   */
+  drift?: { by: number; to: readonly [x: number, y: number, z: number] };
+  /** How big it is, as the distance from its middle at which it touches someone. */
+  size?: number;
 };
 /**
  * `t` is ticks left to fly, and `g` how hard it is pulled down. One that does anything but fly and stop goes `as` its
@@ -103,23 +104,10 @@ export type Impact = {
  * never whoever fired it.
  */
 export function stepBall(w: World, b: Ball, targets: Iterable<Target> = []): Impact | 'gone' | null {
-  if (w.deeps) soak(w, b);
   const ox = b.x;
   const oy = b.y;
   const oz = b.z;
-  const drift = b.as?.drift;
-  const size = b.as?.size;
-  b.vy -= b.g * TICK;
-  w.gale?.(b);
-  if (drift) {
-    const { by, to } = drift;
-    b.vx += (to[0] - b.vx) * by;
-    b.vy += (to[1] - b.vy) * by;
-    b.vz += (to[2] - b.vz) * by;
-  }
-  b.x += b.vx * TICK;
-  b.y += b.vy * TICK;
-  b.z += b.vz * TICK;
+  fly(w, b);
   const dx = b.x - ox;
   const dy = b.y - oy;
   const dz = b.z - oz;
@@ -128,38 +116,26 @@ export function stepBall(w: World, b: Ball, targets: Iterable<Target> = []): Imp
   const edge = crosses(w, ox, oy, oz, dx, dy, dz);
   const wall = hit ? hit.dist / l : 1;
   const popped = edge < wall || (edge === 1 && !hit);
+  const open = !hit && !popped;
   let best = popped ? edge : wall;
   let on: number | null = null;
   for (const t of targets) {
-    const f = meets(ox, oy, oz, dx, dy, dz, t, size);
-    if (f !== null && (f < best || (on === null && !hit && !popped && f <= best))) {
-      best = f;
+    const at = meets(b, ox, oy, oz, t);
+    if (at === null || at > best) continue;
+    // With nothing else in the way, they may be right at the end of it.
+    if (at < best || (on === null && open)) {
+      best = at;
       on = t.id;
     }
   }
-  if (on !== null) {
+  if (on !== null || popped) {
     b.x = ox + dx * best;
     b.y = oy + dy * best;
     b.z = oz + dz * best;
-    return { x: b.x, y: b.y, z: b.z, nx: -dx / l, ny: -dy / l, nz: -dz / l, on, box: -1 };
-  }
-  if (popped) {
-    b.x = ox + dx * edge;
-    b.y = oy + dy * edge;
-    b.z = oz + dz * edge;
-    return 'gone';
+    return on === null ? 'gone' : { x: b.x, y: b.y, z: b.z, nx: -dx / l, ny: -dy / l, nz: -dz / l, on, box: -1 };
   }
   if (hit && b.hops && --b.t > 0) {
-    // Off that face, and clear of it.
-    const into = 2 * (b.vx * hit.nx + b.vy * hit.ny + b.vz * hit.nz);
-    const { keep } = b.as!.hops!;
-    b.hops--;
-    b.vx = (b.vx - into * hit.nx) * keep;
-    b.vy = (b.vy - into * hit.ny) * keep;
-    b.vz = (b.vz - into * hit.nz) * keep;
-    b.x = hit.x + hit.nx * 0.02;
-    b.y = hit.y + hit.ny * 0.02;
-    b.z = hit.z + hit.nz * 0.02;
+    bounce(b, hit);
     return null;
   }
   if (hit) {
@@ -169,6 +145,35 @@ export function stepBall(w: World, b: Ball, targets: Iterable<Target> = []): Imp
     return { x: hit.x, y: hit.y, z: hit.z, nx: hit.nx, ny: hit.ny, nz: hit.nz, on: null, box: hit.box };
   }
   return --b.t <= 0 ? 'gone' : null;
+}
+
+/** Moves it one tick through the air or the water, whatever is in the way. */
+function fly(w: World, b: Ball) {
+  if (w.deeps) soak(w, b);
+  b.vy -= b.g * TICK;
+  w.gale?.(b);
+  const drift = b.as?.drift;
+  if (drift) {
+    const { by, to } = drift;
+    b.vx += (to[0] - b.vx) * by;
+    b.vy += (to[1] - b.vy) * by;
+    b.vz += (to[2] - b.vz) * by;
+  }
+  b.x += b.vx * TICK;
+  b.y += b.vy * TICK;
+  b.z += b.vz * TICK;
+}
+/** Off the face it hit, and clear of it. */
+function bounce(b: Ball, hit: Hit) {
+  const into = 2 * (b.vx * hit.nx + b.vy * hit.ny + b.vz * hit.nz);
+  const { keep } = b.as!.hops!;
+  b.hops!--;
+  b.vx = (b.vx - into * hit.nx) * keep;
+  b.vy = (b.vy - into * hit.ny) * keep;
+  b.vz = (b.vz - into * hit.nz) * keep;
+  b.x = hit.x + hit.nx * 0.02;
+  b.y = hit.y + hit.ny * 0.02;
+  b.z = hit.z + hit.nz * 0.02;
 }
 /**
  * Deep water takes a ball's speed the faster it goes, so that any reaches about 15 m, and it sinks a little and is
@@ -186,35 +191,26 @@ function soak(w: World, b: Ball) {
 const WATER_DRAG = 0.2;
 const WATER_SINK = 9;
 const SPENT = 4;
-/** How far along the way, 0 to 1, it meets a player's box. */
-function meets(
-  ox: number,
-  oy: number,
-  oz: number,
-  dx: number,
-  dy: number,
-  dz: number,
-  t: Target,
-  size = BALL_R,
-): number | null {
+/** How far along its way from the last tick's place, 0 to 1, a ball meets a player's box. */
+function meets(b: Ball, ox: number, oy: number, oz: number, t: Target): number | null {
+  const size = b.as?.size ?? BALL_R;
   const r = HALF + size;
-  const h = heightOf(t);
-  let a = 0;
-  let e = 1;
-  for (const [o, d, lo, hi] of [
-    [ox, dx, t.x - r, t.x + r],
-    [oy, dy, t.y - size, t.y + h + size],
-    [oz, dz, t.z - r, t.z + r],
+  let enter = 0;
+  let leave = 1;
+  for (const [from, d, lo, hi] of [
+    [ox, b.x - ox, t.x - r, t.x + r],
+    [oy, b.y - oy, t.y - size, t.y + heightOf(t) + size],
+    [oz, b.z - oz, t.z - r, t.z + r],
   ]) {
     if (Math.abs(d) < 1e-12) {
-      if (o < lo || o > hi) return null;
+      if (from < lo || from > hi) return null;
       continue;
     }
-    const p = (lo - o) / d;
-    const q = (hi - o) / d;
-    a = Math.max(a, Math.min(p, q));
-    e = Math.min(e, Math.max(p, q));
-    if (a > e) return null;
+    const p = (lo - from) / d;
+    const q = (hi - from) / d;
+    enter = Math.max(enter, Math.min(p, q));
+    leave = Math.min(leave, Math.max(p, q));
+    if (enter > leave) return null;
   }
-  return a;
+  return enter;
 }

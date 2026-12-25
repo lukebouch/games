@@ -18,12 +18,22 @@ const GONE = 180;
 /** How often it is asked whether they are always late, or always early, in ticks. */
 const LOOK = 60;
 /** As it goes on while nothing new is known. Nothing is pressed twice. */
-const held = (k: physics.Control): physics.Control => (k.fire || k.roll ? { ...k, fire: false, roll: false } : k);
+const held = (controls: physics.Control): physics.Control =>
+  controls.fire || controls.roll ? { ...controls, fire: false, roll: false } : controls;
+
+/** `now`, along with whatever was pressed just `before` it. */
+const pressed = (now: physics.Control, before: physics.Control): physics.Control => ({
+  ...now,
+  fire: now.fire || before.fire,
+  roll: now.roll || before.roll,
+});
+/** What was pressed, in time or late, and whether it crashed. */
+type Flown = { controls: physics.Control; crashed: boolean };
 
 export class Controls {
   /** The last of theirs that was used. */
   ack = 0;
-  private queue: { seq: number; k: physics.Control }[] = [];
+  private queue: { seq: number; controls: physics.Control }[] = [];
   private last = physics.IDLE;
   /** The plane, how it was after the last control of theirs, and how many ticks have been stood in for since. */
   private body: physics.Body | null = null;
@@ -43,17 +53,17 @@ export class Controls {
   private guess = physics.newBody(0, 0, 0, 0);
   private before = physics.newBody(0, 0, 0, 0);
   /**
-   * How many were waiting, or if below 0 owed, at the least and at the most, in the `n` ticks since that was last
+   * How many were waiting, or if below 0 owed, at the least and at the most, in the `ticks` since that was last
    * asked.
    */
   private least = Infinity;
   private most = -Infinity;
-  private n = 0;
+  private ticks = 0;
 
-  /** `seq` is untrusted, but `k` must be tidy already. */
-  push(seq: unknown, k: physics.Control) {
+  /** `seq` is untrusted, but `controls` must be tidy already. */
+  push(seq: unknown, controls: physics.Control) {
     if (!Number.isSafeInteger(seq) || (seq as number) <= (this.queue.at(-1)?.seq ?? this.ack)) return;
-    this.queue.push({ seq: seq as number, k });
+    this.queue.push({ seq: seq as number, controls });
     this.quiet = 0;
     if (this.queue.length > LATE + MANY) this.skip();
   }
@@ -68,98 +78,102 @@ export class Controls {
   /** A tick without a plane, so that nothing old is waiting when there is one. */
   idle() {
     this.quiet++;
-    const q = this.queue.shift();
-    if (q) {
-      this.ack = q.seq;
-      this.last = q.k;
+    const next = this.queue.shift();
+    if (next) {
+      this.ack = next.seq;
+      this.last = next.controls;
     }
   }
-  /**
-   * A tick of flying `b`, in place, by these controls or by `robot`: what was pressed, in time or late, and whether it
-   * crashed.
-   */
-  fly(b: physics.Body, robot?: physics.Control): { k: physics.Control; crashed: boolean } {
+  /** A tick of flying `body`, in place, by these controls or by `robot`. */
+  fly(body: physics.Body, robot?: physics.Control): Flown {
     const { off, before, guess } = this;
     this.quiet++;
-    Object.assign(before, b);
-    this.seen = b;
-    if (b !== this.body) {
-      this.body = b;
+    Object.assign(before, body);
+    this.seen = body;
+    if (body !== this.body) {
+      this.body = body;
       this.settle();
       off.clear();
     }
-    const did = robot ? { k: robot, crashed: physics.step(b, robot, TICK) } : this.follow(b);
+    const did = robot ? { controls: robot, crashed: physics.step(body, robot, TICK) } : this.follow(body);
     if (!did.crashed) soften(off, before, this.seen);
     off.fade(TICK);
     if (this.seen === guess) {
-      const v = pace(guess);
-      const w = pace(b);
-      off.shift(0, guess.x - b.x, v[0] - w[0]);
-      off.shift(1, guess.y - b.y, v[1] - w[1]);
-      off.shift(2, guess.z - b.z, v[2] - w[2]);
-      off.shift(3, turn(guess.yaw - b.yaw), guess.w - b.w);
-      off.shift(4, guess.pitch - b.pitch, 0);
+      const shown = pace(guess);
+      const real = pace(body);
+      off.shift(0, guess.x - body.x, shown[0] - real[0]);
+      off.shift(1, guess.y - body.y, shown[1] - real[1]);
+      off.shift(2, guess.z - body.z, shown[2] - real[2]);
+      off.shift(3, turn(guess.yaw - body.yaw), guess.w - body.w);
+      off.shift(4, guess.pitch - body.pitch, 0);
     }
     return did;
   }
-  private follow(b: physics.Body): { k: physics.Control; crashed: boolean } {
-    const { sure, queue, guess, before } = this;
-    const late = this.owed;
+  private follow(body: physics.Body): Flown {
+    const { sure, queue } = this;
+    const late = this.owed > 0;
     // Whatever else has been done to it counts too.
-    if (!this.owed) Object.assign(sure, b);
-    else sure.n = b.n;
+    if (late) sure.n = body.n;
+    else Object.assign(sure, body);
     if (queue.length - this.owed > MANY) {
       while (queue.length > 1) this.skip();
     }
-    if (this.away && !queue.length) return { k: physics.IDLE, crashed: physics.step(b, physics.IDLE, TICK) };
+    if (this.away && !queue.length) return { controls: physics.IDLE, crashed: physics.step(body, physics.IDLE, TICK) };
     this.away = false;
     this.owed++;
-    let k = held(this.last);
+    const did = queue.length ? this.catchUp(body, late) : this.standIn(body);
+    this.keepTime();
+    return did;
+  }
+  /** Nothing has come for this tick, so the last controls do for it. */
+  private standIn(body: physics.Body): Flown {
+    const controls = held(this.last);
+    // Nobody crashes only because their controls are late, unless they never come.
+    const hit = physics.step(body, controls, TICK);
+    // Until then it waits in front of whatever it would hit, and isn't seen to go on into the hill.
+    if (hit) Object.assign(body, this.before);
+    if (this.owed <= LATE) return { controls, crashed: false };
+    this.away = true;
+    this.last = physics.IDLE;
+    this.settle();
+    return { controls, crashed: hit };
+  }
+  /** Flies it again from where it was last sure by what has come, and stands in for whatever is still owed. */
+  private catchUp(body: physics.Body, late: boolean): Flown {
+    const { sure, queue, guess } = this;
+    let controls = held(this.last);
     let crashed = false;
-    if (!queue.length) {
-      // Nobody crashes only because their controls are late, unless they never come.
-      const hit = physics.step(b, k, TICK);
-      // Until then it waits in front of whatever it would hit, and isn't seen to go on into the hill.
-      if (hit) Object.assign(b, before);
-      if (this.owed > LATE) {
-        crashed = hit;
-        this.away = true;
-        this.last = physics.IDLE;
-        this.settle();
-      }
-    } else {
-      if (late) {
-        Object.assign(guess, b);
-        physics.step(guess, k, TICK);
-        this.seen = guess;
-      }
-      while (this.owed && queue.length && !crashed) {
-        const q = queue.shift()!;
-        this.ack = q.seq;
-        this.last = q.k;
-        this.owed--;
-        k = { ...q.k, fire: k.fire || q.k.fire, roll: k.roll || q.k.roll };
-        crashed = physics.step(sure, q.k, TICK);
-      }
-      Object.assign(b, sure);
-      for (let i = 0; i < this.owed && !crashed; i++) {
-        if (physics.step(b, held(this.last), TICK)) break;
-      }
+    if (late) {
+      Object.assign(guess, body);
+      physics.step(guess, controls, TICK);
+      this.seen = guess;
     }
-    this.look();
-    return { k, crashed };
+    while (this.owed && queue.length && !crashed) {
+      const next = queue.shift()!;
+      this.ack = next.seq;
+      this.last = next.controls;
+      this.owed--;
+      controls = pressed(next.controls, controls);
+      crashed = physics.step(sure, next.controls, TICK);
+    }
+    Object.assign(body, sure);
+    for (let i = 0; i < this.owed && !crashed; i++) {
+      if (physics.step(body, held(this.last), TICK)) break;
+    }
+    return { controls, crashed };
   }
   /** The plane as of the last control of theirs that was used, which their browser goes on from. */
-  known(b: physics.Body): physics.Body {
-    if (!this.owed || b !== this.body) return b;
-    this.sure.n = b.n;
+  known(body: physics.Body): physics.Body {
+    if (!this.owed || body !== this.body) return body;
+    this.sure.n = body.n;
     return this.sure;
   }
-  private look() {
-    const by = this.queue.length - this.owed;
-    this.least = Math.min(this.least, by);
-    this.most = Math.max(this.most, by);
-    if (++this.n < LOOK) return;
+  /** Asks now and then whether their controls are always early or always late, and moves with them if so. */
+  private keepTime() {
+    const waiting = this.queue.length - this.owed;
+    this.least = Math.min(this.least, waiting);
+    this.most = Math.max(this.most, waiting);
+    if (++this.ticks < LOOK) return;
     // Something that always waits is only delay. And if they have been late every time, it isn't lateness: their clock
     // is behind.
     for (let i = this.least; i > 0; i--) this.skip();
@@ -169,17 +183,17 @@ export class Controls {
     }
     this.least = Infinity;
     this.most = -Infinity;
-    this.n = 0;
+    this.ticks = 0;
   }
   /** The oldest goes, into the one after it. */
   private skip() {
-    const [p, next] = this.queue;
+    const [oldest, next] = this.queue;
     if (!next) return;
     this.queue.shift();
-    next.k = { ...next.k, roll: next.k.roll || p.k.roll, fire: next.k.fire || p.k.fire };
+    next.controls = pressed(next.controls, oldest.controls);
   }
   private settle() {
-    this.owed = this.n = 0;
+    this.owed = this.ticks = 0;
     this.least = Infinity;
     this.most = -Infinity;
   }

@@ -6,8 +6,8 @@ import { turn } from '../../../kit/math.ts';
 export const AXES = ['x', 'y', 'z', 'yaw', 'pitch', 'w'] as const;
 type Axis = (typeof AXES)[number];
 /** How much further along `a` is than `b`, or for the way it faces, round, the shorter way. */
-export const apart = (k: Axis, a: Record<Axis, number>, b: Record<Axis, number>) =>
-  k === 'yaw' ? turn(a.yaw - b.yaw) : a[k] - b[k];
+export const apart = (axis: Axis, a: Record<Axis, number>, b: Record<Axis, number>) =>
+  axis === 'yaw' ? turn(a.yaw - b.yaw) : a[axis] - b[axis];
 /** Further than this and something isn't put right but somewhere else. */
 export const JUMP = 24;
 
@@ -17,66 +17,66 @@ export const JUMP = 24;
  */
 export class Ease {
   private off: Float64Array;
-  private v: Float64Array;
+  private speed: Float64Array;
   readonly rate: number;
   /** For so many numbers. Two thirds of a correction are gone after 2 / `rate` seconds. */
   constructor(n: number, rate: number) {
     this.off = new Float64Array(n);
-    this.v = new Float64Array(n);
+    this.speed = new Float64Array(n);
     this.rate = rate;
   }
   get(i: number) {
     return this.off[i];
   }
-  /** Number `i` was drawn `d` more than it now is, and was growing `v` a second faster than it now does. */
-  shift(i: number, d: number, v: number) {
-    this.off[i] += d;
-    this.v[i] += v;
+  /** Number `i` was drawn `more` than it now is, and was growing `faster` a second than it now does. */
+  shift(i: number, more: number, faster: number) {
+    this.off[i] += more;
+    this.speed[i] += faster;
   }
   clear() {
     this.off.fill(0);
-    this.v.fill(0);
+    this.speed.fill(0);
   }
   fade(dt: number) {
-    const { off, v, rate: k } = this;
-    const e = Math.exp(-k * dt);
+    const { off, speed, rate } = this;
+    const shrink = Math.exp(-rate * dt);
     for (let i = 0; i < off.length; i++) {
-      const c = v[i] + k * off[i];
-      v[i] = (v[i] - k * c * dt) * e;
-      off[i] = (off[i] + c * dt) * e;
+      const push = speed[i] + rate * off[i];
+      speed[i] = (speed[i] - rate * push * dt) * shrink;
+      off[i] = (off[i] + push * dt) * shrink;
     }
   }
 }
 
 /** How far below where it is a plane may be shown, in the ground's way, while it comes up. */
 const LOW = 1;
-const climb = (b: physics.Body) => Math.sin(b.pitch) * b.v * TICK;
-const slip = (b: physics.Body) => (physics.rolling(b) ? b.side * physics.SLIP : 0);
+const climb = (body: physics.Body) => Math.sin(body.pitch) * body.v * TICK;
+const slip = (body: physics.Body) => (physics.rolling(body) ? body.side * physics.SLIP : 0);
 /** How fast it goes east, up and south. */
-export const pace = (b: physics.Body) => {
-  const c = Math.cos(b.pitch) * b.v;
-  const s = slip(b);
-  const x = Math.sin(b.yaw);
-  const z = Math.cos(b.yaw);
-  return [z * s - x * c, Math.sin(b.pitch) * b.v, -z * c - x * s];
+export const pace = (body: physics.Body) => {
+  const ahead = Math.cos(body.pitch) * body.v;
+  const aside = slip(body);
+  const x = Math.sin(body.yaw);
+  const z = Math.cos(body.yaw);
+  return [z * aside - x * ahead, Math.sin(body.pitch) * body.v, -z * ahead - x * aside];
 };
-/** How far the ground or the sea put `b` from where it was going, a tick after it was at `y`. */
-export const bumped = (b: physics.Body, y: number) => b.y - y - climb(b);
+/** How far the ground or the sea put `body` from where it was going, a tick after it was at `y`. */
+export const bumped = (body: physics.Body, y: number) => body.y - y - climb(body);
 /**
  * Some of what happens to a plane happens all at once. The ground and the sea put it somewhere else, nose and all, and
  * a roll slips to the side from one tick to the next. In `off`, which is x, y, z, yaw and pitch, that takes a moment.
- * `was` is how `b` was a tick before.
+ * `was` is how `body` was a tick before.
  */
-export function soften(off: Ease, was: physics.Body, b: physics.Body) {
-  const up = bumped(b, was.y);
-  const aside = slip(was) - slip(b);
+export function soften(off: Ease, was: physics.Body, body: physics.Body) {
+  const up = bumped(body, was.y);
+  const aside = slip(was) - slip(body);
   if (Math.abs(up) > 1e-3) {
     off.shift(1, -Math.min(up, Math.max(0, LOW + off.get(1))), 0);
-    off.shift(1, 0, Math.max((climb(was) - climb(b)) / TICK, -(LOW + off.get(1)) * off.rate * Math.E));
-    off.shift(4, was.pitch - b.pitch, 0);
+    off.shift(1, 0, Math.max((climb(was) - climb(body)) / TICK, -(LOW + off.get(1)) * off.rate * Math.E));
+    off.shift(4, was.pitch - body.pitch, 0);
   }
   if (aside) {
-    off.shift(0, 0, Math.cos(b.yaw) * aside);
-    off.shift(2, 0, -Math.sin(b.yaw) * aside);
+    off.shift(0, 0, Math.cos(body.yaw) * aside);
+    off.shift(2, 0, -Math.sin(body.yaw) * aside);
   }
 }

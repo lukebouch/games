@@ -21,7 +21,7 @@ test('the camera never jumps as a plane goes through the hoop, or just past it',
           if (physics.step(b, physics.IDLE, 1 / 60)) break;
           eye.look(1 / 60, {
             who: 1,
-            d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] },
+            d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
             fast: false,
             hoop,
             shot: 'chase',
@@ -53,7 +53,7 @@ test('on a phone held upright your plane stays in the picture as the camera goes
         for (let i = 0; i < 180 && !physics.step(b, physics.IDLE, 1 / 60); i++) {
           eye.look(1 / 60, {
             who: 1,
-            d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] },
+            d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
             fast: false,
             hoop,
             shot: 'chase',
@@ -89,7 +89,7 @@ test('whoever looks on sees them all the way through the hoop, and the hoop too,
           b.z -= Math.cos(yaw);
           eye.look(1 / 60, {
             who: 1,
-            d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] },
+            d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
             fast: false,
             hoop,
             shot: 'hoop',
@@ -125,7 +125,17 @@ test('all who won fly in view beside the result', () => {
       for (let i = 0; i < 900; i++) {
         eye.look(1 / 30, {
           who: lap.lead,
-          d: { ...lap.at(lap.lead, i / 30), v: 30, roll: 0, side: 1, f: 0, on: true, life: 1, trail: null!, hang: [] },
+          d: {
+            ...lap.at(lap.lead, i / 30),
+            v: 30,
+            roll: 0,
+            side: 1,
+            flags: 0,
+            on: true,
+            life: 1,
+            trail: null!,
+            hang: [],
+          },
           fast: false,
           hoop: land.spots()[0],
           shot: 'chase',
@@ -159,7 +169,11 @@ test('a pilot who crashes under the bridge is seen coming down', () => {
           const b = physics.newBody(x + from, deck - up, z, (way * Math.PI) / 2 + slant);
           const was = `from ${from} m along it, ${up} m under it, ${slant} to the side`;
           for (let i = 0; i < 400 && !physics.step(b, physics.IDLE, 1 / 60); i++)
-            eye.look(1 / 60, { ...still, d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] }, fallen: null });
+            eye.look(1 / 60, {
+              ...still,
+              d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
+              fallen: null,
+            });
           if (Math.abs(b.x - x) > reach + 4 || Math.abs(b.z - z) > 6 || Math.abs(b.x - x) < tower - 4) continue;
           wreck.crash(1, b.x, b.y, b.z, b.yaw, '#ff0000', '#ffffff');
           let hidden = 0;
@@ -205,7 +219,7 @@ test('the camera is not thrown by a sharp rock that goes by between it and the p
               down = physics.step(b, { ...physics.IDLE, x: turn }, 1 / 60);
               eye.look(1 / 60, {
                 who: 1,
-                d: { ...b, f: 0, on: true, life: 1, trail: null!, hang: [] },
+                d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
                 fast: false,
                 hoop: land.spots()[0],
                 shot: 'chase',

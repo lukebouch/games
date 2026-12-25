@@ -76,66 +76,67 @@ export const newBody = (x: number, y: number, z: number, yaw: number): Body => (
   side: 1,
   n: 0,
 });
-export const rolling = (b: Pick<Body, 'roll'>) => b.roll > ROLL_REST - ROLL;
-export const dodging = (b: Pick<Body, 'roll'>) => b.roll > ROLL_REST - DODGE;
+export const rolling = (body: Pick<Body, 'roll'>) => body.roll > ROLL_REST - ROLL;
+export const dodging = (body: Pick<Body, 'roll'>) => body.roll > ROLL_REST - DODGE;
 /** How far over it leans: the turn it is in, and the roll. */
-export const lean = (b: Pick<Body, 'w' | 'roll' | 'side'>) => {
-  const f = rolling(b) ? 1 - (b.roll - (ROLL_REST - ROLL)) / ROLL : 0;
-  return (b.w / TURN) * 0.95 - b.side * f * f * (3 - 2 * f) * Math.PI * 2;
+export const lean = (body: Pick<Body, 'w' | 'roll' | 'side'>) => {
+  const left = rolling(body) ? 1 - (body.roll - (ROLL_REST - ROLL)) / ROLL : 0;
+  return (body.w / TURN) * 0.95 - body.side * left * left * (3 - 2 * left) * Math.PI * 2;
 };
-export const boosting = (b: Pick<Body, 'dry' | 'fuel'>, k: Control) => k.boost && !b.dry && b.fuel > 0;
+export const boosting = (body: Pick<Body, 'dry' | 'fuel'>, controls: Control) =>
+  controls.boost && !body.dry && body.fuel > 0;
 
 /** One tick, in place. True if it crashed. */
-export function step(b: Body, k: Control, dt: number): boolean {
+export function step(body: Body, controls: Control, dt: number): boolean {
   // Over the edge and over the top, the controls are eased out of the player's hands.
-  const far = Math.hypot(b.x, b.z);
+  const far = Math.hypot(body.x, body.z);
   const edge = clamp((far - EDGE) / SOFT, 0, 1);
-  const high = clamp((b.y - CEILING) / 40, 0, 1);
-  let x = k.x;
-  let y = k.y;
-  if (edge) x += (clamp(-turn(Math.atan2(b.x, b.z) - b.yaw) * 2, -1, 1) - x) * edge;
-  if (high) y += (-0.5 - y) * high;
-  if (b.roll > 0) b.roll = Math.max(0, b.roll - dt);
-  else if (k.roll) {
-    b.roll = ROLL_REST;
-    b.side = k.x < -0.1 ? -1 : k.x > 0.1 ? 1 : b.side;
+  const high = clamp((body.y - CEILING) / 40, 0, 1);
+  let stickX = controls.x;
+  let stickY = controls.y;
+  if (edge) stickX += (clamp(-turn(Math.atan2(body.x, body.z) - body.yaw) * 2, -1, 1) - stickX) * edge;
+  if (high) stickY += (-0.5 - stickY) * high;
+  if (body.roll > 0) body.roll = Math.max(0, body.roll - dt);
+  else if (controls.roll) {
+    body.roll = ROLL_REST;
+    body.side = controls.x < -0.1 ? -1 : controls.x > 0.1 ? 1 : body.side;
   }
-  const on = boosting(b, k);
-  if (on) {
-    b.fuel = Math.max(0, b.fuel - dt / FUEL);
-    if (!b.fuel) b.dry = true;
+  const boosts = boosting(body, controls);
+  if (boosts) {
+    body.fuel = Math.max(0, body.fuel - dt / FUEL);
+    if (!body.fuel) body.dry = true;
   } else {
-    b.fuel = Math.min(1, b.fuel + dt / REFUEL);
-    if (b.fuel >= DRY) b.dry = false;
+    body.fuel = Math.min(1, body.fuel + dt / REFUEL);
+    if (body.fuel >= DRY) body.dry = false;
   }
-  const w = (-x * TURN) / (1 + b.n * WIDE);
-  b.w += (w - b.w) * (1 - Math.exp(-dt * (Math.abs(x) > 0.05 ? TURN_IN : TURN_OUT)));
-  b.yaw = turn(b.yaw + b.w * dt);
+  const turning = (-stickX * TURN) / (1 + body.n * WIDE);
+  body.w += (turning - body.w) * (1 - Math.exp(-dt * (Math.abs(stickX) > 0.05 ? TURN_IN : TURN_OUT)));
+  body.yaw = turn(body.yaw + body.w * dt);
   // Eases into a climb or dive, and levels out when let go.
-  b.pitch += (y * PITCH - b.pitch) * (1 - Math.exp(-dt * (Math.abs(y) > 0.05 ? PITCH_IN : LEVEL)));
-  const top = (CRUISE / (1 + b.n * HEAVY)) * (on ? BOOST : 1) * (1 - DIVE * Math.sin(b.pitch));
-  b.v = toward(b.v, top, (top > b.v ? PICKUP : EASE) * dt);
-  const c = Math.cos(b.pitch);
-  const sx = -Math.sin(b.yaw);
-  const sz = -Math.cos(b.yaw);
-  const slip = rolling(b) ? b.side * SLIP : 0;
-  b.x += (sx * c * b.v - sz * slip) * dt;
-  b.z += (sz * c * b.v + sx * slip) * dt;
-  b.y += Math.sin(b.pitch) * b.v * dt;
-  if (b.y > 45 + 60 && b.y > ground(b.x, b.z) + 20) return false;
-  if (blocked(b.x, b.y, b.z, 1.6)) return true;
+  body.pitch += (stickY * PITCH - body.pitch) * (1 - Math.exp(-dt * (Math.abs(stickY) > 0.05 ? PITCH_IN : LEVEL)));
+  const speed = (CRUISE / (1 + body.n * HEAVY)) * (boosts ? BOOST : 1) * (1 - DIVE * Math.sin(body.pitch));
+  body.v = toward(body.v, speed, (speed > body.v ? PICKUP : EASE) * dt);
+  const level = Math.cos(body.pitch);
+  const noseX = -Math.sin(body.yaw);
+  const noseZ = -Math.cos(body.yaw);
+  const slip = rolling(body) ? body.side * SLIP : 0;
+  body.x += (noseX * level * body.v - noseZ * slip) * dt;
+  body.z += (noseZ * level * body.v + noseX * slip) * dt;
+  body.y += Math.sin(body.pitch) * body.v * dt;
+  if (body.y > 45 + 60 && body.y > ground(body.x, body.z) + 20) return false;
+  if (blocked(body.x, body.y, body.z, 1.6)) return true;
   // The sea is kind: it only pushes up.
-  const g = ground(b.x, b.z);
-  if (g < 0.2 && b.y < SKIM) {
-    b.y = SKIM;
-    b.pitch = Math.max(b.pitch, 0.06);
+  const floor = ground(body.x, body.z);
+  if (floor < 0.2 && body.y < SKIM) {
+    body.y = SKIM;
+    body.pitch = Math.max(body.pitch, 0.06);
     return false;
   }
-  if (b.y >= g + CLEAR) return false;
-  const rise = (ground(b.x + sx * 5, b.z + sz * 5) - g) / 5;
-  if (Math.atan(rise) - b.pitch > SCRAPE || g + CLEAR - b.y > 4) return true;
-  b.y = Math.max(g, 0) + CLEAR;
-  b.pitch = Math.max(b.pitch, Math.atan(rise) + 0.04);
-  b.v = Math.max(CRUISE * 0.6, b.v - 30 * dt);
+  if (body.y >= floor + CLEAR) return false;
+  const rise = (ground(body.x + noseX * 5, body.z + noseZ * 5) - floor) / 5;
+  if (Math.atan(rise) - body.pitch > SCRAPE || floor + CLEAR - body.y > 4) return true;
+  body.y = Math.max(floor, 0) + CLEAR;
+  body.pitch = Math.max(body.pitch, Math.atan(rise) + 0.04);
+  body.v = Math.max(CRUISE * 0.6, body.v - 30 * dt);
   return false;
 }

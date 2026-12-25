@@ -427,7 +427,7 @@ export async function flight(
     for (const p of players) {
       const d = sky.drawn(p.id);
       const b = lap.bodies.get(p.id);
-      d.f = 0;
+      d.flags = 0;
       if (!lap.on) {
         if (b && !physics.step(b, physics.IDLE, Math.min(dt, 0.05)))
           Object.assign(d, { x: b.x, y: b.y, z: b.z, yaw: b.yaw, pitch: b.pitch, w: b.w, roll: b.roll });
@@ -506,7 +506,7 @@ export async function flight(
       const d = sky.drawn(p.id);
       if (!d.on) continue;
       const own = p.id === watched && !over;
-      const fast = !!(d.f & rules.BOOSTING) || (own && !spectating && wasBoost);
+      const fast = !!(d.flags & rules.BOOSTING) || (own && !spectating && wasBoost);
       const kinds = over ? lap!.parade.line(p.id) : p.kinds;
       world.wreck.gone(p.id);
       world.planes.put(p, d, physics.lean(d), fast, dt);
@@ -643,7 +643,7 @@ export async function flight(
       eye.look(dt, {
         who: watched,
         d,
-        fast: watched === myId && !spectating ? wasBoost : !!((d?.f ?? 0) & rules.BOOSTING),
+        fast: watched === myId && !spectating ? wasBoost : !!((d?.flags ?? 0) & rules.BOOSTING),
         hoop,
         shot: spectating ? director.shot : 'chase',
         others: spectating ? all : nobody,
@@ -683,7 +683,7 @@ export async function flight(
     }
     engine.set(
       d?.on && !director.hoop && (snap.phase === 'play' || (idle && left < 1.35)) ? d.v / physics.CRUISE : 0,
-      wasBoost || !!((d?.f ?? 0) & rules.BOOSTING),
+      wasBoost || !!((d?.flags ?? 0) & rules.BOOSTING),
       plane(watched)?.kinds.length ?? 0,
       idle,
     );

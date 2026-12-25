@@ -527,7 +527,7 @@ export class Moments {
     const sy = Math.sin(d.yaw);
     const cy = Math.cos(d.yaw);
     const far = Math.hypot(d.x - w.x, d.y - w.y, d.z - w.z);
-    const safe = !!(d.f & rules.SAFE);
+    const safe = !!(d.flags & rules.SAFE);
     if (w.life !== d.life || far > 40) {
       w.n = w.seas = 0;
       w.life = d.life;

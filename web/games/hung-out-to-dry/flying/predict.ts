@@ -18,10 +18,10 @@ export class Ahead {
   private waiting = false;
   private keys = new Predictor<physics.Control>();
   private off = new Ease(AXES.length, 10);
-  private drawn = physics.newBody(0, 0, 0, 0);
+  private shown = physics.newBody(0, 0, 0, 0);
   private before = physics.newBody(0, 0, 0, 0);
   /** How much of this tick has been drawn. */
-  private f = 1;
+  private part = 1;
   /** How far it was drawn, less the ticks since. */
   private gone = -Infinity;
 
@@ -38,7 +38,7 @@ export class Ahead {
     }
     const me = (this.me = { ...own.me });
     this.was = null;
-    this.keys.snap(own.ack, going ? k => this.run(k) : null);
+    this.keys.snap(own.ack, going ? controls => this.run(controls) : null);
     if (fresh) {
       this.off.clear();
       this.was = { ...me };
@@ -48,20 +48,20 @@ export class Ahead {
     // With nothing to run again, it is taken to be going as it was.
     if (!this.was) {
       this.was = { ...me };
-      for (const a of AXES) this.was[a] += apart(a, older!, old);
+      for (const axis of AXES) this.was[axis] += apart(axis, older!, old);
     }
-    for (const [i, a] of AXES.entries()) {
-      const v = apart(a, old, older!) - apart(a, me, this.was);
-      this.off.shift(i, apart(a, old, me) - v * (1 - this.f), v / TICK);
+    for (const [i, axis] of AXES.entries()) {
+      const faster = apart(axis, old, older!) - apart(axis, me, this.was);
+      this.off.shift(i, apart(axis, old, me) - faster * (1 - this.part), faster / TICK);
     }
     if (Math.hypot(this.off.get(0), this.off.get(1), this.off.get(2)) > JUMP) this.off.clear();
   }
-  private run(k: physics.Control) {
+  private run(controls: physics.Control) {
     const { me } = this;
     if (!me) return;
     const was = this.was ? Object.assign(this.was, me) : (this.was = { ...me });
     if (this.crashed) return;
-    if (physics.step(me, k, TICK)) {
+    if (physics.step(me, controls, TICK)) {
       this.crashed = true;
       return;
     }
@@ -73,22 +73,22 @@ export class Ahead {
     }
   }
   /** One tick of our own controls. Gives back what to send. */
-  tick(k: physics.Control) {
+  tick(controls: physics.Control) {
     const full = this.keys.full || this.waiting;
-    const sent = this.keys.send(k);
+    const sent = this.keys.send(controls);
     const { me, was: older } = this;
     this.fade(1);
-    this.f = 0;
+    this.part = 0;
     this.gone--;
     if (!full) {
       if (me) Object.assign(this.before, me);
-      this.run(k);
+      this.run(controls);
       if (me && !this.crashed) soften(this.off, this.before, me);
     } else if (me) {
       this.was = { ...me };
       // Too long without a word from the server and it comes to rest.
       if (older) {
-        for (const a of AXES) me[a] += apart(a, me, older) * SLOWER;
+        for (const axis of AXES) me[axis] += apart(axis, me, older) * SLOWER;
       }
     }
     return sent;
@@ -96,9 +96,9 @@ export class Ahead {
   /**
    * Corrections go as far through the tick as it is drawn, or what a tick changes would show a little early or late.
    */
-  private fade(f: number) {
-    this.off.fade((f < this.f ? 1 + f - this.f : f - this.f) * TICK);
-    this.f = f;
+  private fade(part: number) {
+    this.off.fade((part < this.part ? 1 + part - this.part : part - this.part) * TICK);
+    this.part = part;
   }
   /** Draws it just where it is, as after nobody has looked for a while. */
   settle() {
@@ -111,26 +111,26 @@ export class Ahead {
     this.waiting = true;
   }
   /**
-   * How to draw it, `f` of the way through this tick and `dt` seconds after the last time. It is the same one every
+   * How to draw it, `part` of the way through this tick and `dt` seconds after the last time. It is the same one every
    * time, written over.
    */
-  at(f: number, dt: number) {
-    const { me, was, off, drawn: d } = this;
-    const missed = Math.round(this.gone + dt / TICK - f);
-    this.fade(f);
-    this.gone = f;
+  at(part: number, dt: number) {
+    const { me, was, off, shown: body } = this;
+    const missed = Math.round(this.gone + dt / TICK - part);
+    this.fade(part);
+    this.gone = part;
     if (!me || !was) return null;
     // Ticks have gone by without us, as one may while a new connection is made. It flies on and is put right, or it
     // would stand still for a frame.
     if (missed > 0) {
       for (let i = 0; i < AXES.length; i++) off.shift(i, apart(AXES[i], me, was) * missed, 0);
     }
-    Object.assign(d, me);
+    Object.assign(body, me);
     for (let i = 0; i < AXES.length; i++) {
-      const a = AXES[i];
-      d[a] = was[a] + apart(a, me, was) * f + off.get(i);
+      const axis = AXES[i];
+      body[axis] = was[axis] + apart(axis, me, was) * part + off.get(i);
     }
-    if (Math.abs(me.roll - was.roll) <= 0.5) d.roll = was.roll + (me.roll - was.roll) * f;
-    return d;
+    if (Math.abs(me.roll - was.roll) <= 0.5) body.roll = was.roll + (me.roll - was.roll) * part;
+    return body;
   }
 }

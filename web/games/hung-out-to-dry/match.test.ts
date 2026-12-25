@@ -321,7 +321,7 @@ test('controls are brought within bounds, rubbish is dropped, and spectators are
   const { t, at } = setup(1);
   t.input(1, { seq: 1, x: 99, y: 'x', boost: 1 });
   t.tick();
-  assert.deepEqual(at(1).k, { x: 1, y: 0, boost: false, fire: false, roll: false });
+  assert.deepEqual(at(1).controls, { x: 1, y: 0, boost: false, fire: false, roll: false });
   for (const bad of [null, 7, 'x', [], {}, { seq: 'x' }, { seq: NaN }]) t.input(1, bad);
   t.tick();
   assert.equal(t.own(1).ack, 1);
@@ -524,7 +524,7 @@ test('a robot flies for whoever is still loading, or has gone quiet, until their
   t.input(1, { seq: 99, ...physics.IDLE, x: 1 });
   t.tick();
   assert.equal(m.flown(s()), false);
-  assert.equal(s().k.x, 1);
+  assert.equal(s().controls.x, 1);
   t.leave(1);
   t.join(1);
   assert.equal(m.flown(s()), true, 'back, but not up yet');

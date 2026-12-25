@@ -203,7 +203,7 @@ export class Ears {
       v.was = d;
       // Nobody's is quite like anybody else's.
       const on = id === after ? most : 0;
-      const hard = Math.max(o.f & BOOSTING ? 0.75 : 0.2 + 0.5 * clamp(o.pitch, 0, 1), 0.95 * on);
+      const hard = Math.max(o.flags & BOOSTING ? 0.75 : 0.2 + 0.5 * clamp(o.pitch, 0, 1), 0.95 * on);
       const each = 0.88 + ((((id * 7) % 11) + 11) % 11) * 0.026;
       v.m.set(
         each * (0.94 + 0.08 * hard - (phase === 'ready' ? 0.32 : 0)) * doppler(v.closing),

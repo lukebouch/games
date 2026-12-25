@@ -221,7 +221,7 @@ export class Diary {
         pins: s.pins,
         score: s.score,
         ...(s.safe && { safe: true }),
-        ...(physics.boosting(b, s.k) && { boost: true }),
+        ...(physics.boosting(b, s.controls) && { boost: true }),
         ...(physics.rolling(b) && { roll: true }),
         ...(fired && { fired }),
         ...(rolls && { rolls }),

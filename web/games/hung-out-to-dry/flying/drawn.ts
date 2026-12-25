@@ -10,7 +10,7 @@ export type Drawn = {
   roll: number;
   side: number;
   v: number;
-  f: number;
+  flags: number;
   on: boolean;
   life: number;
   trail: Trail;

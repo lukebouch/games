@@ -265,7 +265,7 @@ export class Aloft {
           !last ||
           last.life !== p.life ||
           v.players.some(q => q.id === id) ||
-          Math.hypot(last.p[0] - p.p[0], last.p[1] - p.p[1], last.p[2] - p.p[2]) > 12
+          Math.hypot(last.numbers[0] - p.p[0], last.numbers[1] - p.p[1], last.numbers[2] - p.p[2]) > 12
         )
           continue;
         this.all.delete(id);
@@ -394,7 +394,7 @@ export class Aloft {
         d.roll = m.roll;
         d.side = m.side;
         d.v = m.v;
-        d.f = p.f;
+        d.flags = p.f;
       } else {
         d.on = !!this.tracks.get(p.id)?.draw(moment, dt, s);
         if (!d.on) continue;

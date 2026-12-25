@@ -24,8 +24,8 @@ const OUT = 0.06;
 const HASTE = 0.4;
 const LOST = 0.7;
 /** When views are late, the others fly on as they were for this long, and then slow down and stop. */
-const ON = 0.3;
-const STOP = 0.2;
+const FLY_ON = 0.3;
+const SLOW_DOWN = 0.2;
 /** How many views are kept of each. */
 const KEEP = 12;
 
@@ -46,11 +46,11 @@ export class Clock {
     return this.time - this.behind;
   }
   heard(time: number, now: number) {
-    const o = now - time;
+    const later = now - time;
     const { lately } = this;
-    lately.push(o);
+    lately.push(later);
     if (lately.length > LATELY) lately.shift();
-    this.off = Math.min(this.off + 0.00005, o);
+    this.off = Math.min(this.off + 0.00005, later);
     if (lately.length === LATELY) {
       const least = Math.min(...lately);
       if (least > this.off + SLIPPED) {
@@ -58,7 +58,7 @@ export class Clock {
         this.late = 0;
       }
     }
-    this.late = Math.max(0, this.late + (o - this.off > this.late ? 0.004 : -0.0002));
+    this.late = Math.max(0, this.late + (later - this.off > this.late ? 0.004 : -0.0002));
   }
   run(now: number, dt: number) {
     const to = now - this.off;
@@ -68,124 +68,154 @@ export class Clock {
     this.behind += clamp(clamp(this.late + 0.045, BEHIND, FURTHEST) - this.behind, -SLEW * dt, SLEW * dt);
   }
 }
-/** One plane in one view. `p` is as in the view, but `yaw` goes on past half a turn. */
-type Seen = { t: number; life: number; f: number; p: number[] };
+/** One plane in one view. `numbers` are its `p` there, but `yaw` goes on past half a turn. */
+type Seen = { time: number; life: number; flags: number; numbers: number[] };
 type Place = Omit<Drawn, 'v' | 'on' | 'trail' | 'hang'>;
-export const place = (): Place => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, f: 0, life: 0 });
-/** Which number of `p` is which. The first are the AXES. */
+export const place = (): Place => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, flags: 0, life: 0 });
+/** Which of a plane's `numbers` is which. The first are the AXES. */
+const X = 0;
+const Y = 1;
+const Z = 2;
 const YAW = 3;
-const W = 5;
+const PITCH = 4;
+const TURNING = 5;
 const ROLL = 6;
+const isOut = (seen: Seen) => (seen.flags & rules.IS_OUT) !== 0;
+const sideOf = (seen: Seen) => (seen.flags & rules.LEFT ? -1 : 1);
 /** The way someone else has flown, as a smooth curve through where the views had them. */
 export class Track {
   private seen: Seen[] = [];
   private off = new Ease(AXES.length, 10);
   private life = 0;
-  private a = place();
-  private b = place();
-  private c = place();
-  private d = place();
+  /** Where they were drawn before another view came, now and a tick ago, and where they are after it. */
+  private before = place();
+  private beforeThat = place();
+  private after = place();
+  private afterThat = place();
   get newest() {
     return this.seen.at(-1);
   }
   /**
-   * Another view of them. What is drawn at `t` doesn't jump, though this may show that they weren't quite where we
+   * Another view of them. What is drawn at `moment` doesn't jump, though this may show that they weren't quite where we
    * thought.
    */
-  add(time: number, { p, f, life }: rules.Plane, t: number) {
-    if (time <= (this.newest?.t ?? -Infinity)) return;
-    const { seen, a, b, c, d } = this;
-    const last = seen.at(-1);
-    const was = !!last && last.life === life && this.at(t, a) && this.at(t - TICK, b);
-    // How they got here while nothing was heard isn't known.
-    if (last && time - last.t > ON + STOP) seen.length = 0;
-    // Told twice of the same moment, the last word counts, as nothing can be worked out from no time at all.
-    if (last?.t === time) seen.pop();
-    const way: number[] = [...p];
-    if (last) way[YAW] = last.p[YAW] + turn(p[YAW] - last.p[YAW]);
-    seen.push({ t: time, life, f, p: way });
-    if (seen.length > KEEP) seen.shift();
-    if (!was || !this.at(t, c) || !this.at(t - TICK, d) || Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > JUMP) return;
+  add(time: number, plane: rules.Plane, moment: number) {
+    if (time <= (this.newest?.time ?? -Infinity)) return;
+    const { before, beforeThat, after, afterThat } = this;
+    const drawn = this.newest?.life === plane.life && this.at(moment, before) && this.at(moment - TICK, beforeThat);
+    this.keep(time, plane);
+    if (!drawn || !this.at(moment, after) || !this.at(moment - TICK, afterThat)) return;
+    if (Math.hypot(before.x - after.x, before.y - after.y, before.z - after.z) > JUMP) return;
     for (let i = 0; i < AXES.length; i++) {
-      const k = AXES[i];
-      this.off.shift(i, a[k] - c[k], (a[k] - b[k] - c[k] + d[k]) / TICK);
+      const axis = AXES[i];
+      const faster = (before[axis] - beforeThat[axis] - after[axis] + afterThat[axis]) / TICK;
+      this.off.shift(i, before[axis] - after[axis], faster);
     }
+  }
+  private keep(time: number, { p, f, life }: rules.Plane) {
+    const { seen } = this;
+    const last = seen.at(-1);
+    // How they got here while nothing was heard isn't known.
+    if (last && time - last.time > FLY_ON + SLOW_DOWN) seen.length = 0;
+    // Told twice of the same moment, the last word counts, as nothing can be worked out from no time at all.
+    if (last?.time === time) seen.pop();
+    const numbers: number[] = [...p];
+    if (last) numbers[YAW] = last.numbers[YAW] + turn(p[YAW] - last.numbers[YAW]);
+    seen.push({ time, life, flags: f, numbers });
+    if (seen.length > KEEP) seen.shift();
   }
   /**
-   * How fast number `j` was changing at view `i`, from the views on either side, or if it is the last, as it was coming
-   * to.
+   * How fast number `which` was changing at view `i`, from the views on either side, or if it is the last, as it was
+   * coming to.
    */
-  private pace(i: number, j: number): number {
+  private pace(i: number, which: number): number {
     const { seen } = this;
-    const s = seen[i];
-    const a = seen[i - 1];
-    const b = seen[i + 1];
-    const before = a && a.life === s.life && !(a.f & rules.IS_OUT);
-    const after = b && b.life === s.life;
-    if (j === YAW) return s.p[W];
-    if (before && after) return (b.p[j] - a.p[j]) / (b.t - a.t);
-    if (after) return (b.p[j] - s.p[j]) / (b.t - s.t);
-    if (!before) return 0;
-    const v = (s.p[j] - a.p[j]) / (s.t - a.t);
-    const q = seen[i - 2];
-    return q && q.life === s.life && !(q.f & rules.IS_OUT) ? 2 * v - (s.p[j] - q.p[j]) / (s.t - q.t) : v;
+    const here = seen[i];
+    if (which === YAW) return here.numbers[TURNING];
+    const last = seen[i - 1];
+    const next = seen[i + 1];
+    const follows = last && last.life === here.life && !isOut(last);
+    const goesOn = next && next.life === here.life;
+    if (follows && goesOn) return speed(last, next, which);
+    if (goesOn) return speed(here, next, which);
+    if (!follows) return 0;
+    const lately = speed(last, here, which);
+    const earlier = seen[i - 2];
+    return earlier && earlier.life === here.life && !isOut(earlier) ? 2 * lately - speed(earlier, here, which) : lately;
   }
-  /** Where they were at `t` as far as the views say, into `o`. False if they weren't flying. */
-  at(t: number, o: Place): boolean {
+  /** Where they were at `moment` as far as the views say, into `out`. False if they weren't flying. */
+  at(moment: number, out: Place): boolean {
     const { seen } = this;
     let i = seen.length - 1;
-    while (i > 0 && seen[i].t > t) i--;
-    const a = seen[i];
-    const b = seen[i + 1];
-    if (!a) return false;
-    o.f = a.f;
-    o.life = a.life;
-    if (a.f & rules.IS_OUT) return false;
-    t -= a.t;
-    const rolled = b && b.p[ROLL] > a.p[ROLL] ? b.p[ROLL] + b.t - a.t - t : Infinity;
-    if (rolled <= physics.ROLL_REST) {
-      o.roll = rolled;
-      o.side = b.f & rules.LEFT ? -1 : 1;
-    } else {
-      o.roll = clamp(a.p[ROLL] - t, 0, physics.ROLL_REST);
-      o.side = a.f & rules.LEFT ? -1 : 1;
-    }
-    if (b && b.life === a.life && t >= 0) {
-      const h = b.t - a.t;
-      const u = t / h;
-      const v = 1 - u;
-      for (let j = 0; j < AXES.length; j++)
-        o[AXES[j]] =
-          (1 + 2 * u) * v * v * a.p[j] +
-          u * v * v * h * this.pace(i, j) +
-          u * u * (3 - 2 * u) * b.p[j] -
-          u * u * v * h * this.pace(i + 1, j);
-      return true;
-    }
-    // Nothing after it, or before: round the turn they were in.
-    if (t > ON) t = ON + STOP * (1 - Math.exp((ON - t) / STOP));
-    const w = a.p[W];
-    const vx = this.pace(i, 0);
-    const vz = this.pace(i, 2);
-    const s = Math.abs(w) > 1e-3 ? Math.sin(w * t) / w : t;
-    const c = Math.abs(w) > 1e-3 ? (1 - Math.cos(w * t)) / w : 0;
-    o.x = a.p[0] + vx * s + vz * c;
-    o.y = a.p[1] + this.pace(i, 1) * t;
-    o.z = a.p[2] + vz * s - vx * c;
-    o.yaw = a.p[YAW] + w * t;
-    o.pitch = a.p[4];
-    o.w = w;
+    while (i > 0 && seen[i].time > moment) i--;
+    const from = seen[i];
+    const to = seen[i + 1];
+    if (!from) return false;
+    out.flags = from.flags;
+    out.life = from.life;
+    if (isOut(from)) return false;
+    const since = moment - from.time;
+    rollAt(from, to, since, out);
+    if (to && to.life === from.life && since >= 0) this.between(i, since, out);
+    else this.beyond(i, since, out);
     return true;
   }
-  /** Where to draw them at `t`. */
-  draw(t: number, dt: number, o: Place) {
+  /** `since` seconds after view `i`, on a smooth curve from it to the next. */
+  private between(i: number, since: number, out: Place) {
+    const from = this.seen[i];
+    const to = this.seen[i + 1];
+    const span = to.time - from.time;
+    const u = since / span;
+    const v = 1 - u;
+    for (let j = 0; j < AXES.length; j++)
+      out[AXES[j]] =
+        (1 + 2 * u) * v * v * from.numbers[j] +
+        u * v * v * span * this.pace(i, j) +
+        u * u * (3 - 2 * u) * to.numbers[j] -
+        u * u * v * span * this.pace(i + 1, j);
+  }
+  /** With nothing after view `i`, or before it: round the turn they were in. */
+  private beyond(i: number, since: number, out: Place) {
+    const { numbers } = this.seen[i];
+    const t = since > FLY_ON ? FLY_ON + SLOW_DOWN * (1 - Math.exp((FLY_ON - since) / SLOW_DOWN)) : since;
+    const turning = numbers[TURNING];
+    const vx = this.pace(i, X);
+    const vz = this.pace(i, Z);
+    const turns = Math.abs(turning) > 1e-3;
+    const along = turns ? Math.sin(turning * t) / turning : t;
+    const across = turns ? (1 - Math.cos(turning * t)) / turning : 0;
+    out.x = numbers[X] + vx * along + vz * across;
+    out.y = numbers[Y] + this.pace(i, Y) * t;
+    out.z = numbers[Z] + vz * along - vx * across;
+    out.yaw = numbers[YAW] + turning * t;
+    out.pitch = numbers[PITCH];
+    out.w = turning;
+  }
+  /** Where to draw them at `moment`. */
+  draw(moment: number, dt: number, out: Place) {
     const { off } = this;
     off.fade(dt);
-    const up = this.at(t, o);
-    if (!up || o.life !== this.life) off.clear();
-    this.life = o.life;
-    if (!up) return false;
-    for (let i = 0; i < AXES.length; i++) o[AXES[i]] += off.get(i);
+    const flying = this.at(moment, out);
+    if (!flying || out.life !== this.life) off.clear();
+    this.life = out.life;
+    if (!flying) return false;
+    for (let i = 0; i < AXES.length; i++) out[AXES[i]] += off.get(i);
     return true;
+  }
+}
+/** How fast one of a plane's numbers changed from one view of it to another. */
+const speed = (from: Seen, to: Seen, which: number) =>
+  (to.numbers[which] - from.numbers[which]) / (to.time - from.time);
+/** How much is left of a roll `since` seconds after the view `from`, and which way it goes. */
+function rollAt(from: Seen, to: Seen | undefined, since: number, out: Place) {
+  const begun = to && to.numbers[ROLL] > from.numbers[ROLL];
+  // It rolled between the two, and is known to have been so far through by the second.
+  const left = begun ? to.numbers[ROLL] + to.time - from.time - since : Infinity;
+  if (begun && left <= physics.ROLL_REST) {
+    out.roll = left;
+    out.side = sideOf(to);
+  } else {
+    out.roll = clamp(from.numbers[ROLL] - since, 0, physics.ROLL_REST);
+    out.side = sideOf(from);
   }
 }

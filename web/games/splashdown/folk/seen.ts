@@ -9,7 +9,7 @@ import { CASTS } from './ground.ts';
 import type { Place } from './homes.ts';
 import { LOOKS } from './looks.ts';
 import { FOLK, NELL, OTTOLINE, type Person } from './people.ts';
-import type { Setting } from './props.ts';
+import type { Setting } from './props/setting.ts';
 import { EXITS, NONE, WHO, type Told } from './told.ts';
 import type { Ware } from './words.ts';
 

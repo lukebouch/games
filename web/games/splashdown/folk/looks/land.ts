@@ -1,6 +1,7 @@
 // Those who dig: the prospector and the farmer.
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { tint } from '../../../../engine/look.ts';
+import { HABIT, WORK } from '../act.ts';
 import {
   HEAD,
   LB,
@@ -16,18 +17,15 @@ import {
   SWAY,
   TIP,
   TURN,
-  beat,
   face,
   lantern,
   type Look,
   type Pose,
 } from '../doll.ts';
-import { brim, full, leg, upright } from './park.ts';
+import { BRASS, INK, IRON, STEEL } from '../things.ts';
+import { beat } from '../stances.ts';
+import { brim, full, leg, upright } from './dress.ts';
 
-const INK = '#2d2a33';
-const BRASS = '#d8a63c';
-const STEEL = '#9aa3ae';
-const IRON = '#5d6470';
 const WOOD = '#8a5a34';
 
 // ---- Gus Nugget
@@ -113,7 +111,7 @@ export const gus: Look = {
       return;
     }
     if (full(p)) return;
-    if (p.act === 2 && p.rest >= 0) {
+    if (p.act === HABIT && p.rest >= 0) {
       upright(r, p, 1)
         .move(-0.3, 0.02, -0.14)
         .rz(Math.sin(p.t * 7) * 0.16)
@@ -128,7 +126,7 @@ export const gus: Look = {
       return;
     }
     // The pick comes down with his arms, and rides on his shoulder on the way.
-    if (p.act === 1 && p.rest >= 0) r.rx(-1.35);
+    if (p.act === WORK && p.rest >= 0) r.rx(-1.35);
     else upright(r, p, 1).rx(1.0);
     r.limb(0, -0.25, 0, 0, 0.72, 0, 0.055, WOOD)
       .box(0.09, 0.09, 0.3, IRON, 0, 0.7, 0)
@@ -298,7 +296,7 @@ export const hetty: Look = {
         .box(0.04, 0.04, 0.04, BRASS, 0.17, 0.53, -0.26);
   },
   hold(r, p, s) {
-    const works = p.act === 1 && p.rest >= 0;
+    const works = p.act === WORK && p.rest >= 0;
     if (s < 0) {
       if (full(p)) return;
       if (works) {

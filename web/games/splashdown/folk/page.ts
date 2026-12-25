@@ -18,10 +18,16 @@ import {
 import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import { CROSS, DANCE, DUCK, HABIT, HAIL, IDLE, NAP, OFF, SAIL, SULK, WORK } from './act.ts';
-import { doll, newPose, settle, strike, type Pose } from './doll.ts';
+import { doll, newPose, settle, type Pose } from './doll.ts';
+import { strike } from './stances.ts';
 import { LOOKS } from './looks.ts';
 import { FOLK, OTTOLINE } from './people.ts';
-import { balloon, bed, boat, bunch, camp, easel, hatch, lie, onEasel, props, snores, type Setting } from './props.ts';
+import { bed, lie, snores } from './props/beds.ts';
+import { camp } from './props/camps.ts';
+import { easel, onEasel } from './props/easel.ts';
+import type { Setting } from './props/setting.ts';
+import { balloon, boat, bunch, hatch } from './props/ways-out.ts';
+import { props } from './props/work.ts';
 import { crate, sign, suitcase, thing } from './things.ts';
 import { stain } from './told.ts';
 import { Canvas } from './canvas.ts';

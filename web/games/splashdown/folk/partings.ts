@@ -5,7 +5,7 @@ import { PITCHED } from './belongings.ts';
 import { detail, type Drawing } from './drawing.ts';
 import type { Place } from './homes.ts';
 import { NELL, WICK } from './people.ts';
-import { balloon, boat, bunch, hatch } from './props.ts';
+import { balloon, boat, bunch, hatch } from './props/ways-out.ts';
 import type { One } from './seen.ts';
 
 /** How far off one of them up in the air is drawn, in metres. */

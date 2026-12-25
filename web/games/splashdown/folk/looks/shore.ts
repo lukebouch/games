@@ -1,31 +1,10 @@
 // Those who live by the water: the lighthouse keeper and the fisherwoman.
 import { tint } from '../../../../engine/look.ts';
-import { SAIL } from '../act.ts';
-import {
-  HEAD,
-  LB,
-  LEAN,
-  LL,
-  LO,
-  NOD,
-  RB,
-  RL,
-  RO,
-  SIT,
-  SWAY,
-  TIP,
-  TURN,
-  beat,
-  face,
-  lantern,
-  swing,
-  type Look,
-} from '../doll.ts';
-import { full, leg, upright } from './park.ts';
-
-const INK = '#2d2a33';
-const BRASS = '#d8a63c';
-const STEEL = '#9aa3ae';
+import { HABIT, SAIL, WORK } from '../act.ts';
+import { HEAD, LB, LEAN, LL, LO, NOD, RB, RL, RO, SIT, SWAY, TIP, TURN, face, lantern, type Look } from '../doll.ts';
+import { BRASS, INK, STEEL } from '../things.ts';
+import { beat, swing } from '../stances.ts';
+import { full, leg, upright } from './dress.ts';
 
 // ---- Old Wick
 const NAVY = '#2f3f5e';
@@ -90,7 +69,7 @@ export const wick: Look = {
     if (full(p)) return;
     // The lamp goes wherever he does.
     if (s < 0) {
-      if (p.act === 1 && p.rest >= 0) return;
+      if (p.act === WORK && p.rest >= 0) return;
       upright(r, p, -1)
         .limb(0, -0.9, 0, 0, 1.05, 0, 0.05, '#7a5a3c')
         .box(0.05, 0.05, 0.34, INK, 0, 1.05, -0.14)
@@ -99,7 +78,7 @@ export const wick: Look = {
       hung(r, p);
       return;
     }
-    if (p.act === 2 && p.rest >= 0)
+    if (p.act === HABIT && p.rest >= 0)
       upright(r, p, 1)
         .box(0.13, 0.13, 0.04, BRASS, 0, 0.02, -0.06)
         .box(0.1, 0.1, 0.045, '#f4f1ea', 0, 0.02, -0.06)
@@ -252,11 +231,11 @@ export const nell: Look = {
       if (p.dark && !full(p) && p.act !== SAIL) lantern(r, p);
       return;
     }
-    if (full(p) || p.act === SAIL || (p.act === 2 && p.rest >= 0)) return;
+    if (full(p) || p.act === SAIL || (p.act === HABIT && p.rest >= 0)) return;
     // Over her shoulder on the way, and out over the water once she is there. Its line is drawn with the float
-    // (props.ts).
+    // (props/).
     upright(r, p, 1);
-    if (p.act === 1 && p.rest >= 0) r.rx(-0.95 + Math.sin(p.t * 0.9) * 0.05);
+    if (p.act === WORK && p.rest >= 0) r.rx(-0.95 + Math.sin(p.t * 0.9) * 0.05);
     else r.rx(0.7);
     r.limb(0, -0.28, 0, 0, 0.9, 0, 0.045, '#8a5a34')
       .limb(0, 0.9, 0, 0, 2.1, 0, 0.026, '#a9793f')

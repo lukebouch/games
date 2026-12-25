@@ -254,7 +254,7 @@ class FolkShow implements Shown {
     }
     drawing.lights(o.light);
   }
-  /** How what is theirs is to be drawn (props.ts Setting). */
+  /** How what is theirs is to be drawn (props/setting.ts). */
   private setsOut(o: One) {
     const { drawing } = this;
     const { setting, at, work } = o;

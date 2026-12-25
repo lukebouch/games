@@ -10,7 +10,7 @@ import { EXITS, WHO } from './told.ts';
  */
 type Lump = readonly [right: number, back: number, r: number, tall: number];
 /**
- * By where they work, as props.ts has it standing there, and what they have pitched (props.ts camp). Whatever is thin
+ * By where they work, as props/work.ts has it standing there, and what they have pitched (props/camps.ts). Whatever is thin
  * or low is left out.
  */
 const AT_WORK: Readonly<Record<number, readonly Lump[]>> = {

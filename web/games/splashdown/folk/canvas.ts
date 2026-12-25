@@ -2,7 +2,7 @@
 // about as much detail as she can be bothered with.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { cast, waterAt, type World } from '../../../engine/world.ts';
-import { EASEL } from './props.ts';
+import { EASEL } from './props/easel.ts';
 
 /**
  * Dabs across and down, and how much of what is in front of her fits on it: the tangent of half of it, side to side.
@@ -108,7 +108,7 @@ export class Canvas {
       this.dabs[i] = paint;
     }
   }
-  /** On its easel, with the rig at its middle (props.ts onEasel). `n` dabs become one from a way off. */
+  /** On its easel, with the rig at its middle (props/easel.ts). `n` dabs become one from a way off. */
   draw(r: Rig, n: number) {
     const { w, h } = EASEL;
     const a = w / ACROSS;

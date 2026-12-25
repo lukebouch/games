@@ -1,7 +1,7 @@
 // Those who are at it for the good of others: the baker, the painter and the one-man band.
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { tint } from '../../../../engine/look.ts';
-import { DANCE } from '../act.ts';
+import { DANCE, GIVE, HABIT, WORK } from '../act.ts';
 import {
   HEAD,
   LB,
@@ -17,18 +17,13 @@ import {
   SWAY,
   TIP,
   TURN,
-  beat,
   face,
-  swing,
   type Look,
   type Pose,
 } from '../doll.ts';
-import { full, leg, upright } from './park.ts';
-
-const INK = '#2d2a33';
-const BRASS = '#d8a63c';
-const GILT = '#e6bd5a';
-const WOOD = '#a9793f';
+import { BRASS, GILT, INK, WOOD } from '../things.ts';
+import { beat, swing } from '../stances.ts';
+import { full, leg, upright } from './dress.ts';
 
 // ---- Dolly Crumb
 const CANDY = '#cf7f8c';
@@ -121,7 +116,7 @@ export const dolly: Look = {
   },
   hold(r, p, s) {
     if (full(p)) return;
-    if (p.act === 2 && p.rest >= 0) {
+    if (p.act === HABIT && p.rest >= 0) {
       if (s > 0 && p.far < 2) {
         const u = (p.t % 1.5) / 1.5;
         const h = Math.sin(u * Math.PI) * 0.75;
@@ -134,7 +129,7 @@ export const dolly: Look = {
       }
       return;
     }
-    if (s > 0 && p.act !== 9)
+    if (s > 0 && p.act !== GIVE)
       upright(r, p, 1)
         .rz(0.5)
         .rx(-0.4)
@@ -293,7 +288,7 @@ export const ottoline: Look = {
     }
     if (p.less === 'brush') return;
     // Longer than it need be, for the look of it.
-    if (p.act === 1 && p.rest >= 0) r.rx(-1.5);
+    if (p.act === WORK && p.rest >= 0) r.rx(-1.5);
     else upright(r, p, 1);
     r.limb(0, -0.16, 0, 0, 0.4, 0, 0.032, WOOD)
       .box(0.045, 0.06, 0.045, '#b9c0c8', 0, 0.42, 0)
@@ -336,7 +331,7 @@ const FACE = '#d99e7c';
 const WAX = '#3a2a24';
 /** Round and round, over his shoulder, and out over his head. */
 function tuba(r: Rig, p: Pose) {
-  const puff = (p.act === 1 && p.rest >= 0) || p.act === DANCE ? Math.max(0, Math.sin(p.t * 7.4)) * 0.06 : 0;
+  const puff = (p.act === WORK && p.rest >= 0) || p.act === DANCE ? Math.max(0, Math.sin(p.t * 7.4)) * 0.06 : 0;
   // The coil he stands in, from his left hip over his right shoulder.
   r.push().move(0.02, 0.4, 0).rz(-0.62);
   for (let i = 0; i < 8; i++) {
@@ -383,7 +378,7 @@ function disc(r: Rig, w: number, d: number, c: string, z: number, fine: boolean)
 /** Behind him, worked by a string to one heel. */
 function drum(r: Rig, p: Pose) {
   const hit =
-    (p.act === 1 && p.rest >= 0) || p.act === DANCE
+    (p.act === WORK && p.rest >= 0) || p.act === DANCE
       ? Math.max(0, Math.sin(p.t * 7.4 + Math.PI))
       : p.pace * Math.max(0, Math.sin(p.step));
   r.push().move(0, 0.34, 0.52);
@@ -461,7 +456,7 @@ export const oompah: Look = {
   head(r, p) {
     r.up(0.5, 0.46, 0.46, FACE, 0, 0.02, 0);
     if (p.far < 2) r.up(0.54, 0.26, 0.3, WAX, 0, 0.14, 0.11);
-    const blows = p.act === 1 && p.rest >= 0;
+    const blows = p.act === WORK && p.rest >= 0;
     const puff = blows ? 0.06 + Math.max(0, Math.sin(p.t * 7.4)) * 0.07 : 0;
     face(r, p, {
       skin: FACE,

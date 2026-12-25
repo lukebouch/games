@@ -52,17 +52,23 @@ const Cover = ({ g, note }: { g: Manifest; note: string }) => <>
   {g.author && <i class="author">by <em>{g.author}</em></i>}
   <div class="caption"><b>{g.info.name}</b><span>{g.info.tagline}</span><small>{note}</small></div>
 </>;
+/** Games by somebody else (Manifest.author) are folded away under a button, below ours. */
 export function Pick({ s, room }: In) {
-  const host = runs(at({ s, room }));
+  const [open, setOpen] = useState(false), host = runs(at({ s, room })), others = games.filter(g => g.author);
   const pick = (g: Manifest) => { void partOf(g)().catch(() => {}); s.send({ t: 'pick', game: g.info.id, settings: picks(g.info).get() }); };
+  const cover = (g: Manifest) => {
+    const why = blocked(room, g.info);
+    // One that doesn't fit still opens, to read how to play and set it up.
+    return <button key={g.info.id} class={why ? 'cover unfit' : 'cover'} disabled={!host} onClick={() => pick(g)}><Cover g={g} note={why || range(g.info.players)} /></button>;
+  };
   return <>
     <h2 id="pickhead">{host ? 'Choose a game' : `${hostName(room)} is choosing a game`}</h2>
     <div id="shelf">
-      {games.map(g => {
-        const why = blocked(room, g.info);
-        // One that doesn't fit still opens, to read how to play and set it up.
-        return <button key={g.info.id} class={why ? 'cover unfit' : 'cover'} disabled={!host} onClick={() => pick(g)}><Cover g={g} note={why || range(g.info.players)} /></button>;
-      })}
+      <div class="covers">{games.filter(g => !g.author).map(cover)}</div>
+      {others.length > 0 && <>
+        <button id="othersfold" aria-expanded={open} aria-controls="others" onClick={() => setOpen(!open)}>Games by others<span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
+        <div id="others" class="covers" hidden={!open}>{others.map(cover)}</div>
+      </>}
     </div>
   </>;
 }

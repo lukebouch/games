@@ -102,7 +102,7 @@ export type ClientGame = {
 /** What the lobby needs of a game before anyone picks it. */
 export type Manifest = {
   info: GameInfo; art: string; load: () => Promise<ClientGame>;
-  /** Who made it, shown on its cover, if not us. */
+  /** Who made it, shown on its cover, if not us. The lobby folds these away under "Games by others". */
   author?: string;
   /**
    * The setting that is asked first, as buttons at the top of the settings, as it decides which others there are (Setting.when).

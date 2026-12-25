@@ -16,6 +16,17 @@ test('every game on the shelf has a row here', async ({ visit }) => {
   for (const r of GAMES) await expect(card(g, r.name)).toBeEnabled();
 });
 
+test('games by others are folded away until asked for', async ({ visit }) => {
+  const g = await visit();
+  await create(g);
+  await expect(card(g, 'Boom Party')).toBeVisible();
+  await expect(card(g, 'JailBreak')).toBeHidden();
+  await g.page.locator('#othersfold').click();
+  await expect(card(g, 'JailBreak')).toBeVisible();
+  await g.page.locator('#othersfold').click();
+  await expect(card(g, 'JailBreak')).toBeHidden();
+});
+
 test('settings reach everyone, only the host sets them, and they come back in the next room', async ({ visit }) => {
   const host = await visit('Host'), guest = await visit('Guest');
   await join(guest, await create(host));

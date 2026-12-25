@@ -108,6 +108,8 @@ export async function watch(g: Guest, code: string) {
 }
 export const card = (g: Guest, title: string) => g.page.locator('#shelf button').filter({ has: g.page.getByText(title, { exact: true }) });
 export async function pick(g: Guest, title: string) {
+  const fold = g.page.locator('#othersfold');
+  if (await card(g, title).isHidden() && await fold.getAttribute('aria-expanded') === 'false') await hit(g, fold);
   await hit(g, card(g, title));
   await expect(screen(g)).toHaveAttribute('data-phase', 'setup');
 }

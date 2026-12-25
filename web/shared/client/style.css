@@ -161,7 +161,10 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 #pick,#setup{padding-top:.8rem}
 body:not([data-phase=pick]) #pick,body:not([data-phase=setup]) #setup{display:none!important}
 #pick h2{margin-bottom:1.3rem;font-size:clamp(1.8rem,3.5vw,3rem);font-weight:800;letter-spacing:-.06em}
-#shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:clamp(1rem,1.8vw,1.65rem)}
+.covers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:clamp(1rem,1.8vw,1.65rem)}.covers[hidden]{display:none}
+/* Unlike ours, a lone one here keeps to the size of a cover. */
+#others{grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))}
+#othersfold{display:flex;justify-content:space-between;align-items:center;width:100%;margin-block:clamp(1.6rem,3vw,2.4rem) 1rem}#othersfold:hover{background:var(--soft);color:var(--text);filter:none}
 .cover,#chosen{background:var(--card);border:1px solid var(--line);border-radius:1.25rem;box-shadow:var(--shadow);overflow:hidden}
 .cover{position:relative;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:0 0 1.15rem;line-height:1.35}
 .cover .art{width:100%;aspect-ratio:5/2;overflow:hidden;margin-bottom:1rem}

@@ -5,7 +5,7 @@ import * as L from './lines.ts';
 import { FOLK } from './people.ts';
 import { saying, type Ware } from './words.ts';
 
-const ware = (f: number, on = 0): Ware => ({ f, kind: 0, x: 180, y: 0, z: 170, on, has: 0 });
+const ware = (f: number, on = 0): Ware => ({ favour: f, kind: 0, x: 180, y: 0, z: 170, on, has: 0 });
 const HERE = { x: 0, z: 0 };
 const toy = () => 'gnome';
 

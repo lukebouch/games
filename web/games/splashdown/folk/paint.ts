@@ -4,7 +4,8 @@ import { sees } from '../../../engine/world.ts';
 import type { Player } from '../fight/players.ts';
 import type { Spot } from '../parts.ts';
 import { strewn } from '../toys/toy.ts';
-import { CROSS, DOWN, DUCK, GONE, HOVER, NAP, RUN, type At } from './act.ts';
+import { CROSS, DUCK, GONE, HOVER, RUN } from './act.ts';
+import { meets, met } from './hits.ts';
 import { DUCKS, HIT } from './lines.ts';
 import { strikes } from './lumps.ts';
 import { stain } from './told.ts';
@@ -23,7 +24,7 @@ const NEAR = 4.5;
 
 export class Paint {
   private readonly village: Village;
-  /** Whom the last ball asked after met, and which of those with them, counted from 1. */
+  /** Whom the last ball asked after met, and which of those together, 0 being whoever leads. */
   private met: { f: Folk; n: number } | null = null;
   constructor(village: Village) {
     this.village = village;
@@ -31,23 +32,9 @@ export class Paint {
 
   /** How far along a ball's way it first meets any of them or what is theirs, or null. */
   blocks(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {
-    let near = strikes(strewn(this.village.world), BALL_R, ox, oy, oz, dx, dy, dz);
-    this.met = null;
-    for (const f of this.village.all) {
-      const isDown = f.act[0] === GONE || (f.act[0] === DOWN && f.at.rest > 2);
-      if (isDown || Math.abs(f.at.x - ox) > 12 || Math.abs(f.at.z - oz) > 12) continue;
-      const { person } = f;
-      const wide = person.wide + BALL_R;
-      const tall = person.tall * stoop(f);
-      for (let n = 0; n <= f.crew.length; n++) {
-        const at = n ? f.crew[n - 1] : f.at;
-        const far = meets(at, wide, n && !person.beside ? tall * 0.75 : tall, ox, oy, oz, dx, dy, dz);
-        if (far !== null && (near === null || far < near)) {
-          near = far;
-          this.met = { f, n };
-        }
-      }
-    }
+    const { world, all } = this.village;
+    const near = meets(all, strikes(strewn(world), BALL_R, ox, oy, oz, dx, dy, dz), ox, oy, oz, dx, dy, dz);
+    this.met = met.i < 0 ? null : { f: all[met.i], n: met.n };
     return near;
   }
   /** That ball was somebody's, and hit there. */
@@ -99,44 +86,12 @@ export function dries(village: Village, f: Folk) {
   f.dries = village.after(village.day().rain > 0.2 ? RAINS : DRIES);
 }
 
-/** How much of how tall they are is left as they are now. */
-function stoop(f: Folk): number {
-  if (f.act[0] === NAP) return 0.5;
-  return f.act[0] === DUCK && f.at.rest >= 0 ? 0.62 : 1;
-}
 function stainOf(f: Folk, n: number, at: readonly [x: number, y: number, z: number], color: number): number {
   const o = n ? f.crew[n - 1] : f.at;
   const side = Math.round((Math.atan2(at[0] - o.x, at[2] - o.z) - o.yaw + Math.PI * 9) / (Math.PI / 4)) & 7;
   const up = Math.max(0, Math.min(15, Math.round(((at[1] - o.y) / f.person.tall) * 15)));
   return stain(color, n, side, up);
 }
-/** How far along a ball's way it meets something upright and as good as round, or null. */
-function meets(
-  at: At,
-  r: number,
-  tall: number,
-  ox: number,
-  oy: number,
-  oz: number,
-  dx: number,
-  dy: number,
-  dz: number,
-): number | null {
-  const x = ox - at.x;
-  const z = oz - at.z;
-  const a = dx * dx + dz * dz;
-  const c = x * x + z * z - r * r;
-  const m = x * dx + z * dz;
-  let far = 0;
-  if (c > 0) {
-    const s = m * m - a * c;
-    if (m >= 0 || s < 0) return null;
-    far = (-m - Math.sqrt(s)) / a;
-  }
-  const y = oy + dy * far - at.y;
-  return far <= 1 && y > -BALL_R && y < tall + BALL_R ? far : null;
-}
-
 /**
  * Out of the way of paint at (x, z): down where they are the first time, and the next, off to somewhere whoever fired
  * it can't see them.

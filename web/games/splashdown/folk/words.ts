@@ -9,7 +9,7 @@ import { FOLK } from './people.ts';
  * What one of them would like done, or would swap, as told (server.ts Told.wares): which it is, of what kind, where in
  * metres, which toy, person or place it is about, and who has it.
  */
-export type Ware = { f: number; kind: number; x: number; y: number; z: number; on: number; has: number };
+export type Ware = { favour: number; kind: number; x: number; y: number; z: number; on: number; has: number };
 /** Whereabouts something is, to somebody standing at `from`. */
 export function whereabouts(x: number, z: number, from: { x: number; z: number }): string {
   const there = nearest(x, z);

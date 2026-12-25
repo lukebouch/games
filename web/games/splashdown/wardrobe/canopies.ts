@@ -1,7 +1,7 @@
 // The canopies, each with a pattern of its own and some with a tail of their own. Most of every one is in the colour of whoever is under it, darker or paler in places, as that is what says whose side is coming down.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../paintball/look.ts';
-import { tint as shade } from '../../paintball/models.ts';
+import { C } from '../../../engine/look.ts';
+import { tint as shade } from '../../../engine/look.ts';
 import { shapes } from '../../../kit/three/shapes-on.ts';
 import { PLAIN, type Cloth } from '../chute.ts';
 

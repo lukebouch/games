@@ -1,6 +1,6 @@
 // The balloon meet: a teapot about to go up from its tower, another lying on its side to walk through, and one that is up already with a sheep in it.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { CREAM, DARK, GAY, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, ball, both, columns, glow, off, pennants, picnic, rod, wheel, type Visitor } from './parts.ts';
 

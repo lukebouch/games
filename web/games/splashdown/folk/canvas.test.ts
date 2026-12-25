@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { indexWorld } from '../../paintball/world.ts';
+import { indexWorld } from '../../../engine/world.ts';
 import { ACROSS, Canvas, DOWN } from './canvas.ts';
 
 const x = 0, y = 0, z = 8, at = { x, y, z, yaw: 0 }, wall = { x0: 6, y0: 0, z0: -20, x1: 14, y1: 6, z1: -16, c: '#c0503e' };

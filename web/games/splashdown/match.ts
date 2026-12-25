@@ -1,22 +1,33 @@
-import type { ServerContext } from '../../kit/game.ts';
-import { clamp, lerp, shuffle } from '../../kit/math.ts';
+// A match of Splashdown on the server: who is in it, the water in the air and what it does to whom, and the ring. What else is on the island is one part each (parts.ts), run from here.
+import type { GameMatch, ServerContext } from '../../kit/game.ts';
+import { mmss } from '../../kit/format.ts';
+import { Events } from '../../kit/match/events.ts';
+import { endMusic } from '../../kit/match/music.ts';
+import { Phases } from '../../kit/match/phase.ts';
+import { Seats } from '../../kit/match/seats.ts';
+import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
+import { clamp, lerp, shuffle, toward } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
-import { TICK } from '../../shared/protocol.ts';
+import { SPECTATOR, TICK } from '../../shared/protocol.ts';
 import { fixed } from '../../shared/delta.ts';
-import { PaintballMatch, type Player, type Seen } from '../paintball/match.ts';
-import type { Step } from '../paintball/inbox.ts';
-import { guideOf } from '../paintball/nav.ts';
-import { fieldFor, inRing } from '../paintball/ring.ts';
-import * as P from '../paintball/physics.ts';
-import * as K from '../paintball/protocol.ts';
-import * as G from '../paintball/rules.ts';
-import { lieAt, sees, type World, AFLOAT, sunk } from '../paintball/world.ts';
+import type { MatchStats } from '../../shared/server/match.ts';
+import { atGate, carAt, carry } from '../../engine/coaster.ts';
+import type { Step } from '../../engine/inbox.ts';
+import { guideOf } from '../../engine/nav.ts';
+import { murky, sees, type World } from '../../engine/world.ts';
+import { inRing, type Ring } from './fight/ring.ts';
+import { Marks } from './fight/marks.ts';
+import * as Gear from './fight/thrown.ts';
+import * as P from './fight/guns.ts';
+import * as K from './fight/messages.ts';
+import * as G from './fight/numbers.ts';
+import { FOLLOW, MOST_REWIND, REWIND, ago, newPlayer, type Bait, type Flying, type Player, type Seen } from './fight/players.ts';
 import './sound/music.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import { arms } from './arms/arms.ts';
+import type { Odd } from './arms/guns.ts';
 import { soaking, type Soaking } from './soak/server.ts';
-import { suits } from './arms/guns.ts';
-import { POCKET_KINDS, hasRoom, kindsOf, manyOf, pocket, settle, taken } from './arms/pocket.ts';
+import { settle } from './arms/pocket.ts';
 import { chests } from './chests/chests.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
 import { ashoreIn } from './sea/ashore.ts';
@@ -34,17 +45,15 @@ import { tempest } from './tempest/tempest.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
 import { band } from './band/server.ts';
-import { plainly, type Host, type Part } from './parts.ts';
+import { jumper, plainly, type Host, type Part, type Spot } from './parts.ts';
 import { pick as pickSky, skies } from './skies/skies.ts';
 import { leavesOf } from './steeds/ground.ts';
 import { steeds } from './steeds/steeds.ts';
-import { steer } from './pilot.ts';
-import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
-import { GUN_OF, KINDS, LOAD, POCKET, ROBOT, SLOTS, WORN, deal, gunWith, inAll, isGold, isPocketed, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind, type Pocketed, hideKeys } from './gear.ts';
+import { STANDS, flightOver, ticksOf, type Flight } from './flight.ts';
+import { KINDS, WORN, deal, gunWith, hideKeys } from './gear.ts';
 import { island, isIsland } from './island.ts';
-import { LOOT, PLACES } from './places.ts';
+import { LOOT } from './places.ts';
 import { closingRing } from './closing.ts';
-import { Roam } from './roam.ts';
 import { stock } from './stock.ts';
 import { drops } from './drops/server.ts';
 import { parklife } from './parklife/server.ts';
@@ -64,110 +73,131 @@ import { gulls } from './gull/server.ts';
 import { folk } from './folk/server.ts';
 import { wardrobe, type Wardrobe } from './wardrobe/server.ts';
 import { read, type Input } from './wardrobe/wish.ts';
+import { Finds } from './finds.ts';
+import { Journal } from './journal.ts';
+import { Crew } from './robots/crew.ts';
+import { Jumps } from './robots/jump.ts';
 import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import * as R from './rules.ts';
-import { kindIn } from './slots.ts';
 
-/** The most dropped things kept, oldest gone first. */
-const LITTER = 120;
-/** How far off robots notice finds, in metres, how far with no paint left, and how far from the plane's line they pick somewhere to land. */
-const NOTICE = 80, DRY = 160, STRAY = 190;
-/** Ticks for which a robot thinks no more of something it could not get to. */
-const FORGET = 90 / TICK;
-/** A number for where something lies, never 0. */
-const markOf = ([x, , z]: readonly [number, number, number]) => 1 + Math.round((x + 500) * 10) * 10000 + Math.round((z + 500) * 10);
-/** Far enough from the other side's robots to land, in metres. */
-const SPREAD = 110;
-/** Static 2D spatial index over LOOT so proximity lookups don't scan all 318 spots. */
-const LOOT_CELL = 16;
-const LOOT_GRID = (() => {
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const [x, , z] of LOOT) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-  const nx = Math.max(1, Math.floor((x1 - x0) / LOOT_CELL) + 1), nz = Math.max(1, Math.floor((z1 - z0) / LOOT_CELL) + 1);
-  const cells: (number[] | undefined)[] = new Array(nx * nz);
-  for (let i = 0; i < LOOT.length; i++) {
-    const cx = Math.floor((LOOT[i][0] - x0) / LOOT_CELL), cz = Math.floor((LOOT[i][2] - z0) / LOOT_CELL), c = cz * nx + cx;
-    const a = cells[c]; if (a) a.push(i); else cells[c] = [i];
-  }
-  return { x0, z0, nx, nz, cells };
-})();
-type Spot = { x: number; y: number; z: number };
-type Aim = { to: Spot; /** Ticks aloft at which they leave the plane. */ at: number };
-
-/** The same settings in Paintball's words, whatever the host changes on the way. */
-const translated = (ctx: ServerContext<R.Settings>): ServerContext<G.Settings> => Object.create(ctx, { settings: { get: () => R.asPaintball(ctx.settings) } });
+/** How many play, robots included, for each Robots setting. */
+const CROWDS = [0, 8, 18, 24] as const;
+type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
+/** What soaks someone: a ball, or something going off, for which `gun` is what threw it, or undefined for a water balloon. */
+type Blow = { b: number; by: number; team: number; rewind?: number; /** A sentry's of theirs fired it. */ sentry?: boolean; gun?: G.Gun; /** Where it came from, for robots to turn to. */ from: Spot & { sentry?: boolean } };
+/** How far what a gun fires reaches when it goes off, and how many ways it flings water, or nothing if it doesn't. */
+const blastOf = (g: G.Gun) => G.specOf(g).blast;
+const vec = (x: number, y: number, z: number): K.Vec => [K.mm(x), K.mm(y), K.mm(z)];
 
 /** A world that is this match's alone, for what stands about in it only this time. */
 const ownOf = (w: World): World => (w.under ? w : { ...w, under: w });
+type Asked = { [H in keyof Part]?: readonly Part[] };
 
-export class Splashdown extends PaintballMatch {
-  readonly flight: Flight;
-  /** What is different today: one of DAYS. */
-  readonly day: number;
-  readonly loot: number[];
-  dropped: Find[] = [];
-  /** Canopies on the ground, where each came down. They stay all match. */
-  readonly chutes: Chute[] = [];
-  readonly smocks = new Set<number>();
-  /** Which of STANDS each person started from. */
-  private readonly stands = new Map<number, number>();
-  private readonly roams = new Roam();
-  /** Where each robot means to come down. */
-  private aims = new Map<number, Aim>();
-  /** What each robot is set on picking up, by markOf, until when it tries, and what it has given up on, with when it may think of it again. */
-  private readonly minds = new Map<number, { at: number; idx: number; till: number; not: Map<number, number> }>();
+export class Splashdown implements GameMatch<View, Own, Input> {
+  readonly seats: Seats<Player>;
+  readonly settings: Readonly<R.Settings>;
+  readonly world: World;
   /** The island with this match's own things standing about on it, for whatever keeps people out of them. */
   private readonly land: World;
+  /** Two sides, or everyone alone, and whether people are all on one of the two. */
+  readonly teams: boolean; private readonly together: boolean;
+  readonly ring: Ring;
+  readonly flight: Flight;
+  /** How long that takes, in ticks. */
   private readonly long: number;
-  private finds = 0;
-  /** The last thing each person picked up. */
-  private got = new Map<number, NonNullable<Own['got']>>();
+  /** What is different today: one of DAYS. */
+  readonly day: number;
+  /** Which of SKIES it is, who is visiting and what is different about the places, for the log. */
+  readonly sky: number; readonly today: { visitors: string[]; places: string[] };
+  /** Its `left` is in ticks. */
+  readonly phase = new Phases<K.Phase>('ready', G.ticks(G.COUNTDOWN));
+  ticks = 0;
+  balls: Flying[] = [];
+  nades: Gear.Nade[] = [];
+  sentries: Gear.Sentry[] = [];
+  readonly finds: Finds;
+  /** Canopies on the ground, where each came down. They stay all match. */
+  readonly chutes: Chute[] = [];
+  result: string | null = null;
+  readonly rnd: () => number;
+  /** Null without robots. */
+  readonly crew: Crew | null;
+  /** Asked in this order whenever only one of them can answer. */
+  readonly parts: readonly Part[] = [];
+  private readonly ctx: ServerContext<R.Settings>;
+  /** It started with someone alone and no robots, so there is nobody to be the last one left of. */
+  private readonly alone: boolean;
+  private readonly song: number;
+  private headline = '';
+  private won: string[] = [];
+  private events = new Events<K.GameEvent>();
+  private eventId = 0; private ballId = 0; private gearId = 0;
+  private feed: K.Splat[] = []; private newFeed = 0;
+  private seen = 0;
+  private full = true;
+  private readonly marks: Marks;
+  readonly diary: Journal;
+  private readonly jumps = new Jumps(this);
+  /** Which of STANDS each person started from. */
+  private readonly stands = new Map<number, number>();
   /** What a press of G would go to for each person, as `Own.use` tells them, looked into every few ticks. */
   private readonly meant = new Map<number, string>();
-  /** Set once everything here is, as Paintball's own constructor places everyone first. */
-  private aloft = 0;
-  private since = 0;
-  private readonly ready: boolean;
-  /** Asked in this order whenever only one of them can answer. */
-  readonly parts: readonly Part[];
+  /** Ticks since the plane set off, and which one it did at. */
+  private aloft = 0; private since = 0;
   private readonly town: ReturnType<typeof visitors>;
   private readonly dressed: ReturnType<typeof dress>;
   private readonly clothes: Wardrobe;
   private readonly soak: Soaking;
-  /** Whichever of them a ball last met. */
+  /** Whichever part a ball last met. */
   private met: Part | null = null;
-  /** Snapshot of `loot` for view() so unchanged views share the same array reference. */
-  private lootView: number[] | null = null;
-  /** Cached sight() for the current tick, and pre-filtered part hooks (re-synced if `parts` is spliced, e.g. by bare()). */
-  private seenSight = 1;
-  private partsLen = -1;
-  private tickParts: Part[] = [];
-  private movedParts: Part[] = [];
-  private blocksParts: Part[] = [];
-  private veilsParts: Part[] = [];
-  private hidesParts: Part[] = [];
-  private reachParts: Part[] = [];
-  private liesParts: Part[] = [];
-  private stepsParts: Part[] = [];
-  private ownParts: Part[] = [];
-  private sightParts: Part[] = [];
-  private safeParts: Part[] = [];
-  private questParts: Part[] = [];
-  private heedParts: Part[] = [];
+  /** How far off anyone can be made out this tick, as a share of how far on a clear day. */
+  private sight = 1;
+  /** The parts with each hook, for as long as there are `known` parts. */
+  private asked: Asked = {}; private known = 0;
 
   /** Visitors only come to the island itself. */
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, field: World = island(), town = isIsland(field) ? dealTown(rnd) : [], how?: number) {
+    this.ctx = ctx; this.rnd = rnd;
+    const s = this.settings = { ...ctx.settings }, whole = s.minutes * 60;
     // Which sky it is comes first, as what the places are like goes by the season.
-    const today = pickSky(ctx.settings.sky, rnd, ctx.music), states = how ?? (isIsland(field) ? dealDress(rnd, SKIES[today]) : 0);
-    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world: ownOf(withTown(withDress(fieldFor(field, G.ELIMINATION), states), town)), crowds: R.CROWDS, seats: G.MOST_LARGE, music: ['island', 'islandEnd'], ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
+    this.sky = pickSky(s.sky, rnd, ctx.music);
+    const states = how ?? (isIsland(field) ? dealDress(rnd, SKIES[this.sky]) : 0);
+    this.today = { visitors: parties(town).map(p => p.visitor.id), places: statesOf(states).map(s => s.id) };
+    this.world = ownOf(withTown(withDress(field, states), town));
+    this.ring = closingRing(this.world, whole * (1 - R.QUIET), rnd);
+
+    this.teams = s.party !== R.SOLO;
+    this.seats = new Seats(ctx, newPlayer, [], this.teams ? undefined : G.MOST);
+    this.seats.addPeople();
+    const who = this.seats.people;
+    // Settled here for the whole match, whoever comes and goes: friends only make one side if as many robots as that find room on the other.
+    this.together = s.party === R.TOGETHER && !(s.fill > 0 && who.length * 2 > G.MOST);
+    const order = shuffle([...who.keys()], rnd), first = rnd() < 0.5 ? 0 : 1;
+    if (this.teams) who.forEach((p, i) => { p.team = this.together ? first : (order.indexOf(i) + first) % 2; });
+    const robots = this.robotsFor(who.length), names = [...G.ROBOTS];
+    this.alone = who.length === 1 && !robots;
+    for (let i = 0; i < robots; i++) {
+      const team = this.teams ? this.smaller() : G.SOLO, p = this.seats.addRobot();
+      p.team = team;
+      p.bot = names.splice(Math.floor(rnd() * names.length), 1)[0];
+    }
+    this.crew = robots ? new Crew(this, rnd, {
+      gunFor: p => this.finds.pick(p),
+      quest: p => this.having('heed').reduce<Spot | null>((to, q) => q.heed(p, to), this.finds.quest(p)),
+      keen: () => this.sight * lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)),
+    }) : null;
+    for (const p of this.seats.robots) order.push(this.players.indexOf(p));
+    for (const i of order) this.enter(this.players[i]);
+    this.song = ctx.music.cue('island').seed;
+
     this.land = { ...this.world };
     this.flight = flightOver(field.w, field.d, rnd);
     this.long = ticksOf(this.flight);
-    this.day = dayFor(ctx.settings.twist, rnd);
+    this.day = dayFor(s.twist, rnd);
     const { swap } = DAYS[this.day];
-    this.loot = hideKeys(stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n), marksOf(this.world, 'chest').filter(isGilded).length, rnd);
+    this.finds = new Finds(this, hideKeys(stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n), marksOf(this.world, 'chest').filter(isGilded).length, rnd));
     const host = this.host();
-    const sky = skies(host, today, ctx.settings.minutes * 60, ctx.music);
+    const sky = skies(host, this.sky, whole, ctx.music);
     if (sky.wind) this.flight.wind = sky.wind;
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
@@ -179,7 +209,7 @@ export class Splashdown extends PaintballMatch {
     const about = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
     let wild: ReturnType<typeof wildlife>;
     let herd: ReturnType<typeof steeds>, plants: ReturnType<typeof forage>;
-    const parts = [locals, railway(host, DAYS[this.day]), herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), this.dressed = dress(host, states), awards(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), this.soak = soaking(host, this.smocks), tunes];
+    const parts = [locals, railway(host, DAYS[this.day]), herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), this.dressed = dress(host, states), awards(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), this.soak = soaking(host, this.finds.smocks), tunes];
     // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
     const up = balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 })), ...tunes.posts.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground);
     const kept = [...about, ...statesOf(states).flatMap(s => s.finds.map(([x, , z]) => ({ x, z, room: 0 }))), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1 })), ...wild.herds.herds.flatMap(({ den: d }) => (d ? [{ x: d.x, z: d.z, room: 3 }] : [])), ...tunes.posts.map(({ x, z }) => ({ x, z, room: 1.5 })), ...up.balloons.map(({ at: { x, z } }) => ({ x, z, room: 4 }))];
@@ -187,415 +217,544 @@ export class Splashdown extends PaintballMatch {
     this.parts = [up, ...parts, dug];
     // The small animals that take to people find room among everything else, and are the last that G is for.
     this.parts = [...this.parts, pals(host, [...kept, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2.5 })), ...dug.caches.map(({ view: { cross: { x, z } } }) => ({ x, z, room: 1.5 })), ...dug.clues.map(({ x, z }) => ({ x, z, room: 1 }))], wild.herds)];
-    // What paint lands on, now rather than when the first ball does, which would stop the match for everyone.
-    this.primed();
-    this.ready = true;
-    const all = shuffle([...this.players], rnd);
-    for (const p of all) this.takeOff(p);
-    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => { this.syncParts(); return this.heedParts.reduce<Spot | null>((to, q) => q.heed!(p, to), this.quest(p)); }; this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.sight() * lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
-    this.syncParts();
-    this.updateSight();
+    this.marks = new Marks(this.world);
+    for (const p of shuffle([...this.players], rnd)) this.takeOff(p);
+    this.look();
+    this.diary = new Journal(this);
   }
-  override input(id: number, i: Input) { if (i.a !== 'wear') return super.input(id, i); const p = this.find(id); if (p) this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 }); }
+
+  // ---- who is in it ----
+  /** In the order they came. */
+  get players() { return this.seats.list; }
+  find(id: number) { return this.seats.find(id); }
+  /** What they are called. */
+  nameOf(p: Player) { return p.bot || this.seats.name(p.id); }
+  /** How many robots to start with. With people all on one side there are as many on the other, as far as there is room. */
+  private robotsFor(people: number) {
+    if (!this.settings.fill) return 0;
+    const want = Math.max(0, CROWDS[this.settings.fill] - people);
+    return this.together ? Math.max(want, Math.min(people, G.MOST - people)) : want;
+  }
+  private smaller() {
+    const n = (t: number, on: (p: Player) => boolean) => this.players.filter(p => p.team === t && on(p)).length, soaked = (t: number) => this.players.reduce((n, p) => n + (p.team === t ? p.splats : 0), 0);
+    const d = n(0, () => true) - n(1, () => true) || n(0, p => !p.away) - n(1, p => !p.away) || soaked(0) - soaked(1);
+    return d < 0 ? G.RED : d > 0 ? G.BLUE : Math.floor(this.rnd() * 2);
+  }
+  accepting() { return this.phase.is('ready') || this.phase.is('play') && this.phase.left > G.ticks(30); }
+  join(id: number, color: number) {
+    this.full = true;
+    let p = this.find(id);
+    if (!p) {
+      // In the countdown a robot goes, and the newcomer starts afresh on its side. After it they only watch until the next match.
+      const late = !this.phase.is('ready'), ours = this.ours(), seat = late ? undefined : this.seat(ours), team = ours ?? (seat ? seat.team : this.teams ? this.smaller() : G.SOLO);
+      if (seat) this.drop(seat);
+      p = this.seats.newcomer(id, color);
+      p.team = team;
+      this.diary.note('join', p, seat);
+      if (late) this.eliminate(p, 'late');
+    } else if (p.away) this.diary.note('join', p);
+    p.inbox.reset();
+    p.away = false;
+    // A second tab, or coming back in time, takes over as they are.
+    if (!p.alive && !p.fate && !this.phase.is('over')) { this.enter(p); this.takeOff(p); }
+  }
+  /** The side people all play on, when they do: that of whoever is there already, or the smaller. */
+  private ours() { return this.together ? this.seats.people.find(p => p.team >= 0)?.team ?? this.smaller() : undefined; }
+  /**
+   * The robot a newcomer takes over from, if there is no room for them otherwise or they would make the sides uneven.
+   * With people together on side `ours`, one of ours if there is one, so the robots' side stays as it is.
+   */
+  private seat(ours?: number): Player | undefined {
+    const n = (t: number, of = this.players) => of.filter(p => p.team === t).length, room = this.players.length < G.MOST;
+    const { people, robots } = this.seats;
+    if (ours !== undefined) {
+      const mine = robots.filter(p => p.team === ours);
+      if (room && (n(ours) < n(1 - ours) || !mine.length)) return;
+      return ranked(mine.length ? mine : robots, p => -p.splats)[0];
+    }
+    if (room && !(this.teams && n(0) === n(1))) return;
+    return ranked(robots, ...(this.teams ? [(p: Player) => n(p.team), (p: Player) => -n(p.team, people)] : []), p => -p.splats)[0];
+  }
+  private drop(p: Player) {
+    this.seats.drop(p);
+    this.sentries = this.sentries.filter(s => s.by !== p.id);
+    this.nades = this.nades.filter(n => n.by !== p.id);
+  }
+  leave(id: number) {
+    const p = this.find(id);
+    if (!p) return;
+    // Their body stands where it is for a while, so leaving is no way out of trouble.
+    p.away = true; p.inbox.reset();
+    this.diary.note('leave', p);
+  }
+  remove(id: number) {
+    const p = this.find(id);
+    if (!p) return;
+    this.diary.note('remove', p);
+    this.drop(p);
+    if (this.phase.is('over')) return;
+    const foes = (this.teams ? new Set(this.players.map(q => q.team)).size : this.players.length) > 1;
+    if (!this.seats.people.length || !foes && !this.alone) this.finish();
+  }
+  watch() { this.full = true; }
+  input(id: number, i: Input) {
+    const p = this.find(id);
+    if (!p) return;
+    if (i.a === 'wear') this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 });
+    else if (!p.away) p.inbox.push(i.k, i.t);
+  }
+
+  // ---- into the plane, and out of it ----
+  private enter(p: Player) {
+    p.alive = true; p.life++; p.grace = G.GRACE;
+    p.body = P.newBody(0, 0, 0, p.team); p.body.ground = true;
+    this.say({ e: 'back', on: p.id, at: [0, 0, 0] });
+  }
+  /** Into the first free stand, with only a pistol, not much water, and whatever the day gives everyone. */
+  private takeOff(p: Player) {
+    const taken = new Set(this.players.filter(q => q !== p && jumper(q).aboard).map(q => this.stands.get(q.id))), n = Math.max(0, STANDS.findIndex((_, i) => !taken.has(i))), b = jumper(p), h = gunWith(G.PISTOL);
+    p.weapon = P.newWeapon(G.PISTOL); p.weapon.spare = h.spare; p.weapon.bag = [h];
+    this.stands.set(p.id, n);
+    p.yaw = board(b, this.flight, n);
+    const { worn = [], grenades = 0 } = DAYS[this.day];
+    for (const k of worn) b[k] = true;
+    p.grenades = grenades; p.sentries = 0;
+    delete b.slots; settle(p);
+    if (isRobot(p.id)) this.jumps.pick(p);
+  }
+  /** Where they last came down, as a cannon or a geyser has them do it again. */
+  private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: vec(x, y, z), yaw: K.mm(yaw) }; }
+
+  // ---- the parts ----
+  /** Those with a hook of that name, in their order. */
+  having<H extends keyof Part>(hook: H): readonly (Part & Required<Pick<Part, H>>)[] {
+    if (this.known !== this.parts.length) { this.known = this.parts.length; this.asked = {}; }
+    return (this.asked[hook] ??= this.parts.filter(q => q[hook])) as readonly (Part & Required<Pick<Part, H>>)[];
+  }
+  private look() { this.sight = this.having('sight').reduce((far, q) => far * q.sight(), 1); }
   private host(): Host {
-    // Inside its getters `this` is the host itself.
-    const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!, over = () => this.phase.is('over'), sight = () => this.sight(), guide = () => this.crew?.guide ?? null;
+    const m = (() => this)(); // Inside the getters `this` is the host itself.
     return {
-      world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
-      get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); }, get sight() { return sight(); }, get guide() { return guide(); },
-      inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, nature: to => { Object.assign(this.world, to); Object.assign(this.land, to); }, drown: p => this.lose(p, 'sea'), hid: (p, from, o) => this.hides(o, p) || this.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z), finds: () => this.lying(),
-      sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
-      reached: p => [...this.parts.flatMap(q => q.reach?.(p) ?? []), ...[...this.takes(p, true)].map(({ p: [x, y, z] }) => ({ x, y, z }))],
+      world: this.land, teams: this.teams, ring: this.ring, rnd: this.rnd, find: id => this.find(id),
+      get players() { return m.players; }, get ticks() { return m.ticks; }, get played() { return m.phase.is('play') ? m.phase.t * TICK : 0; }, get left() { return m.phase.left * TICK; }, get lying() { return m.finds.dropped; }, get over() { return m.phase.is('over'); }, get sight() { return m.sight; }, get guide() { return m.crew?.guide ?? null; },
+      inside: (x, z, seconds) => inRing(this.ring, this.phase.left * TICK - seconds, x, z),
+      lay: (kind, at, n) => this.finds.lay(kind, at, n), wants: (p, f) => this.finds.wants(p, { kind: f.kind, n: f.n ?? this.finds.loaded(f.kind) }), disarm: p => this.finds.disarm(p),
+      wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.having('soaked')) q.soaked(rough); },
+      surge: top => { this.world.surge = this.land.surge = top; }, nature: to => { Object.assign(this.world, to); Object.assign(this.land, to); },
+      drown: p => this.lose(p, 'sea'),
+      hid: (p, from, o) => this.hides(o, p) || this.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z),
+      finds: () => this.finds.lying(),
+      sweep: covered => [...this.finds.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
+      reached: p => [...this.having('reach').flatMap(q => q.reach(p) ?? []), ...[...this.finds.takes(p, true)].map(({ p: [x, y, z] }) => ({ x, y, z }))],
       loud: (p, far) => { this.crew?.hear(p, far); },
-      did: (p, what, which) => { for (const o of this.parts) o.did?.(p, what, which); },
+      did: (p, what, which) => { this.diary.did(p, what, which); for (const o of this.having('did')) o.did(p, what, which); },
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };
-  }
-  private syncParts() {
-    if (this.partsLen === this.parts.length) return;
-    this.partsLen = this.parts.length;
-    this.tickParts = this.parts.filter(q => q.tick);
-    this.movedParts = this.parts.filter(q => q.moved);
-    this.blocksParts = this.parts.filter(q => q.blocks);
-    this.veilsParts = this.parts.filter(q => q.veils);
-    this.hidesParts = this.parts.filter(q => q.hides);
-    this.reachParts = this.parts.filter(q => q.reach);
-    this.liesParts = this.parts.filter(q => q.lies);
-    this.stepsParts = this.parts.filter(q => q.steps);
-    this.ownParts = this.parts.filter(q => q.own);
-    this.sightParts = this.parts.filter(q => q.sight);
-    this.safeParts = this.parts.filter(q => q.safe);
-    this.questParts = this.parts.filter(q => q.quest);
-    this.heedParts = this.parts.filter(q => q.heed);
-  }
-  private updateSight() {
-    let far = 1;
-    for (const q of this.sightParts) far *= q.sight!();
-    this.seenSight = far;
-  }
-  private sight() { return this.seenSight; }
-  /** With only a pistol, and not much paint. */
-  private arm(p: Player) { const h = gunWith(G.PISTOL); p.weapon = P.newWeapon(G.PISTOL); p.weapon.spare = h.spare; p.weapon.bag = [h]; }
-  /** Into the first free stand. */
-  private takeOff(p: Player) {
-    const taken = new Set(this.players.filter(q => q !== p && (q.body as Jumper).aboard).map(q => this.stands.get(q.id))), n = Math.max(0, STANDS.findIndex((_, i) => !taken.has(i)));
-    this.arm(p); p.grenades = p.sentries = 0; p.shield = 0;
-    this.stands.set(p.id, n);
-    p.yaw = board(p.body, this.flight, n);
-    const { worn = [], grenades = 0 } = DAYS[this.day];
-    for (const k of worn) (p.body as Jumper)[k] = true;
-    p.grenades = grenades;
-    delete (p.body as Jumper).slots; settle(p);
-    if (isRobot(p.id)) this.aims.set(p.id, this.aim(p));
-  }
-  /** Only until they are put in the plane. */
-  protected override startAt() { return { x: 0, y: 0, z: 0, yaw: 0 }; }
-  protected override spawn(p: Player) {
-    super.spawn(p);
-    if (this.ready && this.phase.is('ready')) this.takeOff(p);
-    else if (this.ready) this.arm(p);
-  }
-  protected override choosing() { return false; }
-  /** There are no ranks: what anyone has, they found. */
-  protected override earn() {}
-  protected override rankAs() {}
-  override monitor() {
-    const party = !this.teams ? R.SOLO : G.together(this.settings) ? R.TOGETHER : R.SIDES;
-    return this.scoreboard({ Mode: R.SETTINGS.party.options[party][1], Surprise: DAYS[this.day].name }, p => {
-      const b = p.body as Jumper;
-      return {
-        Status: p.away ? 'Away' : !p.alive ? 'Out' : b.aboard ? 'Aboard' : b.air ? 'Parachuting' : 'In play',
-        Soaked: p.splats, ...(p.alive && { Wetness: `${Math.round(this.soak.of(p.id) * 100)}%` }),
-      };
-    });
-  }
-  override viewFor(id: number): Own { this.syncParts(); const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); const use = this.meant.get(id); return Object.assign({ ...own, ...(got ? { got } : {}), ...(use === undefined ? {} : { use }) }, ...this.ownParts.map(q => q.own!(id))); }
-
-  // ---- coming down ----
-  protected override move(p: Player, k: K.Control): boolean {
-    const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
-    if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
-    if (!up && k.b & K.DROP && !this.parts.some(q => !q.reach && q.press?.(p))) for (const q of this.uses(p, k)) if (q ? q.press!(p) : this.take(p, k)) break;
-    for (const q of this.movedParts) q.moved!(p, k);
-    return ball;
   }
   /** Everything a press of G could go to, for them, the plainest first: a part, or null for what lies at their feet. */
   private uses(p: Player, k?: K.Control): (Part | null)[] {
     const all: [number, Part | null][] = [];
-    for (const q of this.reachParts) { const at = q.reach!(p); if (at) all.push([plainly(p, at), q]); }
-    const [find] = this.swaps(p, k);
+    for (const q of this.having('reach')) { const at = q.reach(p); if (at) all.push([plainly(p, at), q]); }
+    const [find] = this.finds.swaps(p, k);
     if (find) all.push([plainly(p, { x: find.p[0], z: find.p[2] }), null]);
     return all.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   }
-  /** Where they last came down, as a cannon or a geyser has them do it again. */
-  private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }; }
-  protected override after(p: Player, k: K.Control) { for (const q of this.parts) q.after?.(p, k); }
-  /** Nobody is splatted on the way down. */
-  protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || this.ready && this.safeParts.some(q => q.safe!(p)) || super.safe(p, rewind); }
-  protected override blocks(...way: [number, number, number, number, number, number]) {
-    let near: number | null = null;
-    for (const q of this.blocksParts) { const at = q.blocks!(...way); if (at !== null && (near === null || at < near)) { near = at; this.met = q; } }
-    return near;
-  }
-  protected override asShown(by: number, p: Player, at: Seen, back: number) { return broughtOn(this.land, this.find(by)?.body, p.body, at, this.ticks, back); }
-  protected override struck(p: Player, at: K.Vec) { this.met?.hit?.(p, at); }
-  protected override painted(by: number, at: K.Vec, n: K.Vec) { for (const q of this.parts) q.painted?.(by, at, n); }
-  protected override boomed(p: Player, at: K.Vec, reach: number) { for (const q of this.parts) q.boom?.(p, at, reach); }
-  override veils(...way: [number, number, number, number, number, number]) { return this.ready && this.veilsParts.some(q => q.veils!(...way)); }
-  override hides(o: Player, p: Player) { return this.ready && this.hidesParts.some(q => q.hides!(o, p)); }
-  override baits(p: Player) { return this.ready ? this.parts.flatMap(q => q.baits?.(p) ?? []) : []; }
-  protected override outside(p: Player) { return !(p.body as Jumper).aboard && super.outside(p); }
-  protected override robotSteps(p: Player): Step[] {
-    const b = p.body as Jumper;
-    if (!b.aboard && !b.air) { for (const q of this.stepsParts) { const steps = q.steps!(p); if (steps) return steps; } return super.robotSteps(p); }
-    const { to, at } = this.aims.get(p.id)!, hold = K.holding(p.weapon.gun);
-    if (b.aboard) {
-      // The way back is clear from every stand.
-      const go = b.aboard.t >= at - (LIP - b.aboard.at.z) / G.RUN / TICK;
-      return [{ seq: 1, k: K.tidy({ ...K.IDLE, b: hold, ...(go ? { fwd: 1, yaw: headingOf(this.flight) + Math.PI } : { yaw: p.yaw }) }) }];
-    }
-    return [{ seq: 1, k: K.tidy({ ...K.IDLE, ...steer(b, b.air!, to), b: hold }) }];
-  }
-  /** Somewhere with something to find, near enough the plane's way and as far as can be from where the other side's robots are coming down, and when to leave for it. */
-  private aim(p: Player): Aim {
-    const f = this.flight, h = headingOf(f), dx = -Math.sin(h), dz = -Math.cos(h);
-    const foes = this.players.filter(q => q !== p && (!this.teams || q.team !== p.team)).flatMap(q => this.aims.get(q.id)?.to ?? []);
-    let to: Spot = { x: 0, y: 0, z: 0 }, along = BEYOND, best = -Infinity;
-    for (let i = 0; i < 40; i++) {
-      const { x, z } = PLACES[Math.floor(this.rnd() * PLACES.length)], near = LOOT[Math.floor(this.rnd() * LOOT.length)];
-      const at = near ? { x: near[0], y: near[1], z: near[2] } : { x, y: lieAt(this.world, x, z), z };
-      const clear = Math.min(SPREAD, ...foes.map(o => Math.hypot(o.x - at.x, o.z - at.z))), aside = Math.abs((at.x - f.x0) * dz - (at.z - f.z0) * dx);
-      const score = clear - Math.max(0, aside - STRAY) * 2;
-      if (score <= best) continue;
-      best = score; to = at; along = (at.x - f.x0) * dx + (at.z - f.z0) * dz;
-      if (score >= SPREAD) break;
-    }
-    return { to, at: clamp((along + LIP + (this.rnd() - 0.6) * 90) / PACE / TICK, 0, this.long) };
-  }
+  /** Whether something lies where robots can't get to it, or shouldn't, for what stands about there. */
+  beyond(at: readonly [number, number, number]) { return this.town.beyond(at) || this.dressed.beyond(at); }
+  /** Whether something of a part's, such as smoke, hides one spot from another. */
+  veils(...way: [ax: number, ay: number, az: number, bx: number, by: number, bz: number]) { return this.having('veils').some(q => q.veils(...way)); }
+  /** Whether `p` can't make someone out, though nothing stands between them. */
+  hides(o: Player, p: Player) { return this.having('hides').some(q => q.hides(o, p)); }
+  /** What a robot would break, as it would a sentry. Their ids are below 0, so that none is a sentry's. */
+  baits(p: Player): readonly Bait[] { return this.having('baits').flatMap(q => q.baits(p)); }
+  /** Nobody is splatted on the way down, nor where a part keeps them safe. */
+  private safe(p: Player) { const b = jumper(p); return !!b.aboard || !!b.air || this.having('safe').some(q => q.safe(p)); }
 
-  // ---- finds ----
-  /** How many balls a gun nobody has had yet comes with, or how many there are of what is thrown or set down. */
-  private loaded(kind: Kind) { const gun = GUN_OF[kind]; return gun === undefined ? isPocketed(kind) ? POCKET[kind].n : 0 : roundsOf(gun, isGold(kind)); }
-  private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; far?: true; take(): void }> {
-    for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: this.loaded(kind), p: LOOT[i], take: () => { this.loot[i] = 0; this.lootView = null; } }; }
-    for (const f of this.dropped) yield { kind: f.kind, n: f.n ?? this.loaded(f.kind), p: f.p, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
-    for (const q of this.liesParts) for (const f of q.lies!()) yield { ...f, n: this.loaded(f.kind) };
+  // ---- a tick ----
+  tick() {
+    this.look();
+    this.ticks++;
+    const up = this.phase.tick(1), shots: Flying[] = [];
+    this.crew?.tick();
+    for (const p of this.players) this.run(p, shots);
+    if (this.phase.is('ready')) { if (up) this.phase.enter('play', G.ticks(this.settings.minutes * 60)); }
+    else if (this.phase.is('play')) this.play(shots);
+    else if (up) this.result ??= this.headline;
+    if (this.phase.is('play')) this.stir();
+    this.diary.tick();
   }
-  /**
-   * Whether they'd have it without being asked: a gun there is room for, paint a gun of theirs has room for, and any gear they lack.
-   * Robots fill up only once they run low, carry no more than they find a use for, and leave what they can't use: the RPG, which is aimed on the map, bounce pads, and what is only for getting about or finding people.
-   */
-  private wants(p: Player, { kind, n, far }: { kind: Kind; n: number; far?: true }) {
-    const bot = isRobot(p.id), b = p.body as Jumper, bag = P.bagOf(p.weapon), gun = GUN_OF[kind];
-    if (bot && far) return false;
-    if (gun !== undefined) {
-      const h = bag.find(h => h.gun === gun);
-      if (!n || bot && gun === G.RPG) return false;
-      return !h ? taken(p) < SLOTS && !(bot && bag.length >= ROBOT.guns) : isGold(kind) && !h.gold || h.spare < (bot ? LOAD[gun] : most(gun));
-    }
-    if (kind === 'paint') return bag.some(h => bot ? h.spare < LOAD[h.gun] : h.spare <= most(h.gun) - LOAD[h.gun]);
-    if (isPocketed(kind)) return hasRoom(p, kind) && !(bot && (kind === 'pad' || !manyOf(p, kind) && kindsOf(p).length >= ROBOT.kinds));
-    if (kind === 'smock') return !this.smocks.has(p.id);
-    return !bot && isWorn(kind) && !b[kind];
-  }
-  /** What they have in hand, a gun or a kind of thing, by the last they did or by `k`. */
-  private hand(p: Player, k: K.Control = p.inbox.held): Pocketed | null { const kind = kindIn(K.itemOf(k)); return kind && manyOf(p, kind) ? kind : null; }
-  /**
-   * What is at their feet that they'd have: when `asked`, a gun or a kind of thing they lack, in place of what is in hand if there is no room, else whatever they want.
-   * Their only gun never goes for something that can't be fired, so nobody is left without one.
-   */
-  private *takes(p: Player, asked: boolean, k?: K.Control) {
-    const b = p.body, bx = b.x, by = b.y, bz = b.z;
-    const bag = P.bagOf(p.weapon), stuck = asked && taken(p) >= SLOTS && bag.length < 2 && !this.hand(p, k);
-    const fits = (kind: Kind, n: number, far?: true) => {
-      const gun = GUN_OF[kind];
-      return asked ? !(gun === undefined ? stuck || !isPocketed(kind) || manyOf(p, kind) > 0 : bag.some(h => h.gun === gun)) : this.wants(p, { kind, n, far });
-    };
-    const { x0, z0, nx, nz, cells } = LOOT_GRID;
-    const cx0 = Math.max(0, Math.floor((bx - R.REACH - x0) / LOOT_CELL)), cx1 = Math.min(nx - 1, Math.floor((bx + R.REACH - x0) / LOOT_CELL));
-    const cz0 = Math.max(0, Math.floor((bz - R.REACH - z0) / LOOT_CELL)), cz1 = Math.min(nz - 1, Math.floor((bz + R.REACH - z0) / LOOT_CELL));
-    for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) {
-      const bin = cells[cz * nx + cx];
-      if (!bin) continue;
-      for (let j = 0; j < bin.length; j++) {
-        const i = bin[j], code = this.loot[i];
-        if (!code) continue;
-        const pos = LOOT[i];
-        if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
-        const kind = KINDS[code - 1], n = this.loaded(kind);
-        if (!fits(kind, n)) continue;
-        yield { kind, n, p: pos, take: () => { this.loot[i] = 0; this.lootView = null; } };
-      }
-    }
-    for (const f of this.dropped) {
-      const pos = f.p;
-      if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
-      const n = f.n ?? this.loaded(f.kind);
-      if (!fits(f.kind, n)) continue;
-      yield { kind: f.kind, n, p: pos, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
-    }
-    for (const q of this.liesParts) for (const f of q.lies!(bx, by, bz, R.REACH)) {
-      const pos = f.p;
-      if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
-      const n = this.loaded(f.kind);
-      if (!fits(f.kind, n, f.far)) continue;
-      yield { ...f, n };
+  private run(p: Player, shots: Flying[]) {
+    const steps: Step[] = isRobot(p.id) ? this.robotSteps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
+    if (!steps.length && p.alive && p.body.ride && this.phase.is('play')) carry(this.world, p.body, p.body.ride.car, this.ticks);
+    for (const { seq, k, t } of steps) {
+      if (this.ctx.active && seq && !p.bot && (k.side || k.fwd || k.b & (K.FIRE | K.JUMP | K.USE) || k.yaw !== p.yaw || k.pitch !== p.pitch)) this.ctx.active(p.id);
+      if (seq) { p.yaw = k.yaw; p.pitch = k.pitch; }
+      if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
+      if (!this.phase.is('play')) continue;
+      if (p.fate) for (const q of this.having('after')) q.after(p, k);
+      if (!p.alive) continue;
+      const loading = p.weapon.reload > 0;
+      if (this.move(p, k)) shots.push(...this.shoot(p, k, seq));
+      if (p.busy) p.busy--;
+      if (k.b & K.USE) this.use(p, k);
+      if (!loading && p.weapon.reload > 0) this.say({ e: 'reload', by: p.id });
     }
   }
-  /** What at their feet they would only take if asked, the plainest first. */
-  private swaps(p: Player, k?: K.Control) { return [...this.takes(p, true, k)].sort((a, b) => plainly(p, { x: a.p[0], z: a.p[2] }) - plainly(p, { x: b.p[0], z: b.p[2] })); }
-  /** Picks up the first of those, or of what they want. `k` is their control, when they asked. Whether there was anything. */
-  private take(p: Player, k?: K.Control): boolean {
-    const b = p.body as Jumper;
-    for (const f of k ? this.swaps(p, k) : this.takes(p, false)) {
-      const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun);
-      const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
-      f.take();
-      // What they lack takes the place of what is in hand, once every slot is full.
-      const swap = !!k && taken(p) >= SLOTS, thing = swap ? this.hand(p, k) : null;
-      if (thing) { this.lay(thing, f.p, manyOf(p, thing)); pocket(p, thing, 0); }
-      if (gun !== undefined) this.takeGun(p, gun, isGold(kind), f.n, f.p, !!thing);
-      else if (kind === 'paint') this.fill(p, P.bagOf(p.weapon).map(h => ({ ...h, spare: Math.min(most(h.gun), h.spare + LOAD[h.gun]) })));
-      else if (kind === 'smock') this.smocks.add(p.id);
-      else if (isPocketed(kind)) {
-        const out = swap && !thing ? this.disarm(p) : null;
-        if (out) this.lay(out.kind, f.p, out.n);
-        pocket(p, kind, Math.min(POCKET[kind].most, f.n + manyOf(p, kind)));
-      }
-      else if (isWorn(kind)) b[kind] = true;
-      if (!isRobot(p.id)) this.got.set(p.id, { n: (this.got.get(p.id)?.n ?? 0) + 1, kind, ...(more ? { more: 1 as const } : {}) });
-      return true;
-    }
-    return false;
+  /** What a robot does this tick. */
+  private robotSteps(p: Player): Step[] {
+    const b = jumper(p);
+    if (b.aboard || b.air) return this.jumps.steps(p);
+    for (const q of this.having('steps')) { const steps = q.steps(p); if (steps) return steps; }
+    return this.crew!.steps(p);
   }
-  /** `draws` has it in hand at once, for what was. */
-  private takeGun(p: Player, gun: G.Gun, gold: boolean, n: number, at: readonly [number, number, number], draws: boolean) {
-    const m = p.weapon, bag = P.bagOf(m), old = bag.find(h => h.gun === gun);
-    if (old) {
-      // Gold takes over from the plain one, and its paint. Otherwise it is only paint for the one they have.
-      const now = gold && !old.gold ? gunWith(gun, true, n + inAll(old)) : { ...old, spare: Math.min(most(gun), old.spare + n) }, next = bag.map(h => h === old ? now : h);
-      if (gold && !old.gold && m.gun === gun) P.draw(m, next, gun); else this.fill(p, next);
-    } else if (draws) P.draw(m, [...bag, gunWith(gun, gold, n)], gun);
-    else if (taken(p) < SLOTS) this.fill(p, [...bag, gunWith(gun, gold, n)]);
-    else {
-      const out = P.inHand(m);
-      P.draw(m, bag.map(h => h.gun === m.gun ? gunWith(gun, gold, n) : h), gun);
-      this.lay(kindOf(out), at, inAll(out));
-    }
+  /** One control of theirs, in play. True if a ball leaves their gun. */
+  protected move(p: Player, k: K.Control): boolean {
+    const b = jumper(p), up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks);
+    if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid); }
+    if (!up && k.b & K.DROP && !this.having('press').some(q => !q.reach && q.press(p))) for (const q of this.uses(p, k)) if (q ? q.press!(p) : this.finds.take(p, k)) break;
+    for (const q of this.having('moved')) q.moved(p, k);
+    return ball;
   }
-  /** The gun in their hands is gone from them, unless it is all they have. What it was and how many balls it had, or null. */
-  private disarm(p: Player): { kind: Kind; n: number } | null {
-    const m = p.weapon, out = P.inHand(m), left = P.bagOf(m).filter(h => h.gun !== m.gun);
-    if (!left.length) return null;
-    P.draw(m, left, left.reduce((a, h) => inAll(h) > inAll(a) ? h : a).gun);
-    return { kind: kindOf(out), n: inAll(out) };
-  }
-  /** What they carry now, with the gun in hand still in it. */
-  private fill(p: Player, bag: readonly P.Held[]) { const m = p.weapon; m.bag = bag; m.spare = bag.find(h => h.gun === m.gun)!.spare; }
-  /** The gun a robot would rather have in hand: gold, else the first it found, with any paint left, and one of the odd ones when what it is good for comes up. */
-  private pick(p: Player): G.Gun {
-    const foe = this.find(this.crew!.robot(p).foe), d = foe?.alive ? Math.hypot(foe.body.x - p.body.x, foe.body.z - p.body.z) : null;
-    // It keeps to the one in hand unless another is clearly better, as changing takes a moment.
-    const worth = (h: P.Held) => (inAll(h) ? 4 : 0) + (h.gun === G.PISTOL ? 0 : 2) + (h.gold ? 1 : 0) + suits(h.gun, d) + (h.gun === p.weapon.gun ? 0.4 : 0);
-    return P.bagOf(p.weapon).filter(h => h.gun !== G.RPG).reduce<P.Held | null>((a, h) => !a || worth(h) > worth(a) ? h : a, null)?.gun ?? p.weapon.gun;
-  }
-  private lay(kind: Kind, p: readonly [number, number, number], n?: number): number {
-    this.dropped = [...this.dropped, { id: ++this.finds, kind, p: [K.mm(p[0]), K.mm(p[1]), K.mm(p[2])] as [number, number, number], ...(n === undefined ? {} : { n }) }].slice(-LITTER);
-    return this.finds;
-  }
-  /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. What a swimmer had sinks to the bed right under them. */
-  private spill(p: Player) {
-    const b = p.body as Jumper, w = this.world, y = b.swim || b.mount || b.rail ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
-    for (const kind of kindsOf(p)) things.push([kind, manyOf(p, kind)]);
-    for (const kind of WORN) if (b[kind] && !DAYS[this.day].worn?.includes(kind)) things.push([kind]);
-    things.forEach(([kind, n], i) => {
-      const a = i * 2.4, d = i ? 1.1 + i * 0.12 : 0, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
-      const clear = P.fits(w, x, y + 0.02, z) && !P.fits(w, x, y - 0.3, z, 0.4) && sees(w, b.x, y + 1, b.z, x, y + 1, z);
-      this.lay(kind, clear ? [x, y, z] : [b.x, y, b.z], n);
-    });
-  }
-  /** The nearest thing a robot wants, if the ring leaves it time and it needn't dive. */
-  private quest(p: Player): Spot | null {
-    const mind = this.minds.get(p.id) ?? { at: 0, idx: -1, till: 0, not: new Map<number, number>() }, now = this.ticks, b = p.body;
-    this.minds.set(p.id, mind);
-    // What they have not got to by now they leave be for a while: it may be on a roof, or behind a wall.
-    if (mind.at && now > mind.till) { mind.not.set(mind.at, now + FORGET); mind.at = 0; mind.idx = -1; }
-    let best: Spot | null = null, near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY, at = 0, atIdx = -1;
-    const bx = b.x, by = b.y, bz = b.z, leftRing = this.phase.left * TICK - 20, ring = this.ring!;
-    const consider = (kind: Kind, n: number, pos: readonly [number, number, number], idx: number, far?: true): boolean => {
-      const dx = pos[0] - bx, dz = pos[2] - bz, dy = Math.abs(pos[1] - by);
-      // Fast Manhattan lower-bound before hypot.
-      if (!mind.at && (Math.abs(dx) >= near || Math.abs(dz) >= near || 3 * dy >= near)) return false;
-      const d = Math.hypot(dx, dz) + 3 * dy;
-      if (d >= near && !mind.at) return false;
-      const k = markOf(pos), set = k === mind.at;
-      if ((set || d < near && (mind.not.get(k) ?? 0) < now) && this.wants(p, { kind, n, far }) && !this.town.beyond(pos) && !this.dressed.beyond(pos) && inRing(ring, leftRing, pos[0], pos[2]) && !sunk(this.world, pos[0], pos[1] + AFLOAT, pos[2])) {
-        near = d; best = { x: pos[0], y: pos[1], z: pos[2] }; at = k; atIdx = idx;
-        return set;
-      }
-      return false;
-    };
-    let done = false;
-    // Fast path: if still pursuing a known LOOT index, check it first in O(1).
-    if (mind.at && mind.idx >= 0) {
-      const code = this.loot[mind.idx];
-      if (code) {
-        const kind = KINDS[code - 1];
-        if (consider(kind, this.loaded(kind), LOOT[mind.idx], mind.idx)) done = true;
-      }
-    }
-    if (!done) {
-      if (mind.at) {
-        for (let i = 0; i < this.loot.length; i++) {
-          const code = this.loot[i];
-          if (!code) continue;
-          const kind = KINDS[code - 1];
-          if (consider(kind, this.loaded(kind), LOOT[i], i)) { done = true; break; }
-        }
-      } else {
-        // Expand outward in 16m cell rings around the robot and stop once the ring's min distance >= near.
-        const { x0, z0, nx, nz, cells } = LOOT_GRID;
-        const cx = Math.floor((bx - x0) / LOOT_CELL), cz = Math.floor((bz - z0) / LOOT_CELL);
-        const maxR = Math.ceil(near / LOOT_CELL) + 1;
-        for (let rad = 0; rad <= maxR; rad++) {
-          if (rad > 1 && (rad - 1) * LOOT_CELL >= near) break;
-          const xMin = Math.max(0, cx - rad), xMax = Math.min(nx - 1, cx + rad);
-          const zMin = Math.max(0, cz - rad), zMax = Math.min(nz - 1, cz + rad);
-          for (let iz = zMin; iz <= zMax; iz++) {
-            const onEdgeZ = iz === cz - rad || iz === cz + rad;
-            const row = iz * nx;
-            for (let ix = xMin; ix <= xMax; ix++) {
-              if (!onEdgeZ && ix !== cx - rad && ix !== cx + rad) continue;
-              const bin = cells[row + ix];
-              if (!bin) continue;
-              for (let j = 0; j < bin.length; j++) {
-                const i = bin[j], code = this.loot[i];
-                if (!code) continue;
-                const kind = KINDS[code - 1];
-                consider(kind, this.loaded(kind), LOOT[i], i);
-              }
-            }
-          }
-        }
-      }
-    }
-    if (!done) for (const f of this.dropped) if (consider(f.kind, f.n ?? this.loaded(f.kind), f.p, -1)) { done = true; break; }
-    if (!done) for (const q of this.liesParts) {
-      const iter = mind.at ? q.lies!() : q.lies!(bx, by, bz, near);
-      for (const f of iter) if (consider(f.kind, this.loaded(f.kind), f.p, -1, f.far)) { done = true; break; }
-      if (done) break;
-    }
-    // Once set on something they stay with it, or the way round to one thing takes them nearer another and they go to and fro between the two.
-    if (at !== mind.at) { mind.at = at; mind.idx = atIdx; mind.till = now + (8 + near / 3) / TICK; }
-    if (best) return best;
-    for (const q of this.questParts) { const to = q.quest!(p); if (to) return to; }
-    return this.roams.next(p, this.players, ring, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
-  }
-  protected override spared(p: Player) {
-    if (!this.parts.some(q => q.spared?.(p))) return false;
-    p.shield = R.SAVED;
-    return true;
-  }
-  protected override withstood(p: Player, gun: G.Gun | undefined) { const only = this.soak.douse(p, gun); if (only) for (const q of this.parts) q.doused?.(p); return only; }
-  /** What they had is left where they fell. */
-  protected override eliminate(p: Player, fate: K.Fate) {
-    super.eliminate(p, fate);
-    this.smocks.delete(p.id);
-    if (!this.ready || fate === 'late') return;
-    const b = p.body as Jumper;
-    if ((b.ground || b.swim) && !b.aboard) this.spill(p);
-    if (b.air) this.layChute(p, [b.x, b.y - heightOver(this.world, b) + 0.1, b.z, b.air.head]);
-    for (const q of this.parts) q.out?.(p);
-    delete b.aboard; delete b.air; for (const kind of WORN) delete b[kind];
-  }
-
-  override tick() {
-    this.syncParts();
-    this.updateSight();
-    super.tick();
-    if (!this.phase.is('play')) return;
+  /** Everything that happens but for what people do and the water in the air. */
+  private stir() {
     if (!this.aloft++) this.since = this.ticks - 1;
-    if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && (p.body.ground || (p.body as Jumper).swim) && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
-    for (const p of this.players) { let pack = this.smocks.has(p.id) ? weightOf('smock') : 0; for (let i = 0; i < POCKET_KINDS.length; i++) { const kind = POCKET_KINDS[i], n = manyOf(p, kind); if (n) pack += weightOf(kind) * n; } (p.body as Jumper).pack = pack; }
-    for (const q of this.tickParts) q.tick!();
+    if (this.ticks % 6 === 0) for (const p of this.players) { const b = jumper(p); if (p.alive && (b.ground || b.swim) && !b.aboard) { this.finds.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.finds.pick(p); } }
+    for (const p of this.players) jumper(p).pack = this.finds.packOf(p);
+    for (const q of this.having('tick')) q.tick();
     for (const p of this.players) if (p.alive) settle(p);
     // Once everything has moved, so that it is what a press would do now.
-    for (const p of this.players) if (!isRobot(p.id) && (this.ticks + p.id) % 3 === 0) { const b = p.body as Jumper, [to] = p.alive && !b.aboard && !b.air ? this.uses(p) : []; if (to === undefined) this.meant.delete(p.id); else this.meant.set(p.id, to ? to.is ?? USE_ELSE : USE_FIND); }
+    for (const p of this.players) if (!isRobot(p.id) && (this.ticks + p.id) % 3 === 0) { const b = jumper(p), [to] = p.alive && !b.aboard && !b.air ? this.uses(p) : []; if (to === undefined) this.meant.delete(p.id); else this.meant.set(p.id, to ? to.is ?? USE_ELSE : USE_FIND); }
     // With only robots left in, the rest goes by fast.
     const { people } = this.seats;
     if (people.length && people.every(p => p.fate)) this.phase.left = Math.max(0, this.phase.left - (R.HURRY - 1));
   }
-  override view(): View {
+  private play(shots: Flying[]) {
+    for (const p of this.players) {
+      if (!p.alive) continue;
+      // Gone too long: it is over for them, though nobody splatted them.
+      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; this.eliminate(p, 'away'); continue; }
+      if (!p.away) p.grace = Math.min(G.GRACE, p.grace + G.GRACE_BACK);
+      if (this.outside(p)) continue;
+      if (p.body.waiting && !p.away && !isRobot(p.id) && atGate(this.world, p.body)) this.seatIn(p);
+      p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, shield: p.shield > 0 });
+      if (p.trail.length > MOST_REWIND + 1) p.trail.shift();
+    }
+    this.fly();
+    this.blow();
+    this.guard(shots);
+    this.balls.push(...shots);
+    for (const p of this.players) if (p.shield) p.shield--;
+    // Time running out only closes the ring, and whoever is left is soon out of it.
+    const { size } = new Set(this.players.filter(p => !p.fate).map(p => this.sideOf(p)));
+    if (!size || size === 1 && !this.alone) this.finish();
+  }
+  /** Into the coaster's car that is at its gate, if that is free. */
+  private seatIn(p: Player) {
+    const cars = this.world.coaster!, gate = cars[0];
+    const car = cars.findIndex((c, i) => { const at = carAt(c, this.ticks * TICK); return Math.abs(at.x - gate.x) < 1 && Math.abs(at.z - gate.z) < 1 && !this.players.some(q => q.alive && q.body.ride?.car === i); });
+    if (car >= 0) { delete p.body.waiting; carry(this.world, p.body, car, this.ticks); }
+  }
+
+  // ---- who is out ----
+  /** Counts down someone outside the ring, and takes them out when it runs out. True if it did. */
+  private outside(p: Player) {
+    if (jumper(p).aboard) return false;
+    if (inRing(this.ring, this.phase.left * TICK, p.body.x, p.body.z)) { p.outside = 0; return false; }
+    if (++p.outside < G.RING_OUT) return false;
+    this.lose(p, 'ring');
+    return true;
+  }
+  /** Out with nobody to thank for it. */
+  private lose(p: Player, fate: 'ring' | 'sea') {
+    p.alive = false; p.streak = 0; p.by = 0;
+    const out: K.Splat = { by: p.id, on: p.id, ...(fate === 'ring' ? { ring: 1 } : { sea: 1 }) };
+    this.tellOut(out);
+    this.eliminate(p, fate);
+  }
+  private tellOut(out: K.Splat) {
+    this.feed.push(out); this.newFeed++;
+    if (this.feed.length > G.FEED_KEPT) this.feed.shift();
+    this.say({ e: 'out', ...out });
+  }
+  /** Out for the rest of the match, leaving what they had where they fell. */
+  private eliminate(p: Player, fate: K.Fate) {
+    p.fate = fate; p.lasted = this.ticks; p.outside = 0;
+    this.finds.smocks.delete(p.id);
+    if (fate === 'late') return;
+    this.diary.gone(p);
+    const b = jumper(p);
+    if ((b.ground || b.swim) && !b.aboard) this.finds.spill(p);
+    if (b.air) this.layChute(p, [b.x, b.y - heightOver(this.world, b) + 0.1, b.z, b.air.head]);
+    for (const q of this.having('out')) q.out(p);
+    delete b.aboard; delete b.air; for (const kind of WORN) delete b[kind];
+  }
+  /** Whose side they are on: a team's, or without teams their own. */
+  private sideOf(p: Player) { return this.teams ? p.team : p.id; }
+  /** How many each side has still in, with sides. */
+  get left(): [red: number, blue: number] { const n = (t: number) => this.players.filter(p => p.team === t && !p.fate).length; return [n(G.RED), n(G.BLUE)]; }
+  private finish() {
+    this.phase.enter('over', G.ticks(G.OVER));
+    for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
+    this.balls = []; this.nades = []; this.sentries = [];
+    this.won = this.winners();
+    this.headline = outcome(this.won, { win: a => `${a} wins at Splashdown!`, pair: (a, b) => `${a} and ${b} share the win at Splashdown!`, none: 'Nobody is left.' });
+    this.diary.end(this.headline, this.won);
+    endMusic(this.ctx, 'islandEnd', { seed: this.song, fanfare: G.OVER });
+  }
+  /** Whichever side, or person, lasted longest. */
+  private winners(): string[] {
+    const on = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
+    const last = (side: number) => Math.max(...on.filter(p => this.sideOf(p) === side).map(p => p.fate ? p.lasted : Infinity));
+    return leaders([...new Set(on.map(p => this.sideOf(p)))], last).map(s => this.teams ? G.TEAM_NAMES[s] : this.nameOf(this.find(s)!));
+  }
+
+  // ---- water in the air ----
+  private say(e: Fresh<K.GameEvent>) { const made = { ...e, id: ++this.eventId } as K.GameEvent; this.events.must(made); this.diary?.event(made); }
+  /** Throws or places what is in hand. */
+  private use(p: Player, k: K.Control) {
+    const item = K.itemOf(k);
+    if (p.busy) return;
+    if (item === G.GRENADE && p.grenades) {
+      const n = Gear.toss(p.body, k, ++this.gearId, p.id);
+      this.nades.push(n); p.grenades--;
+      this.say({ e: 'toss', by: p.id, at: vec(n.x, n.y, n.z) });
+    } else if (item === G.SENTRY && p.sentries) {
+      const s = Gear.placeFor(this.world, p.body, k.yaw);
+      if (!s || Gear.crowded(s.x, s.z, this.sentries.filter(o => o.by === p.id || this.teams && this.find(o.by)!.team === p.team))) return;
+      const mine = this.sentries.filter(o => o.by === p.id);
+      if (mine.length >= G.SENTRY_MOST) this.sentries = this.sentries.filter(o => o !== mine[0]);
+      this.sentries.push({ id: ++this.gearId, by: p.id, ...s, yaw: k.yaw, aim: k.yaw, pitch: 0, cool: G.SENTRY_FIRE, hp: G.SENTRY_HP });
+      p.sentries--;
+      this.say({ e: 'placed', by: p.id, at: vec(s.x, s.y, s.z) });
+    } else return;
+    p.shield = 0; p.busy = G.USE_TICKS;
+  }
+  private shoot(p: Player, k: K.Control, seq: number): Flying[] {
+    const b = P.fire(p.body, p.weapon, k, p.id, seq), quiet = !!b.as?.quiet;
+    p.shield = 0; p.fired ||= !quiet;
+    const balls = this.fired(p, b, seq, p.weapon.gun);
+    if (!quiet) this.crew?.hear(p);
+    return balls;
+  }
+  /** Tells everyone of a ball, and gives it with any that fan out with it, whose ids follow on from its own. */
+  private fired(p: Player, b: P.Ball, seq: number, gun: G.Gun, sentry = false): Flying[] {
+    const all = P.fanned(b, seq), view: K.BallView = { b: this.ballId + 1, by: p.id, seq, tick: this.ticks, at: vec(b.x, b.y, b.z), v: vec(b.vx, b.vy, b.vz), gun, ...(sentry ? { sentry: 1 as const } : {}) };
+    this.say({ e: 'shot', ...view });
+    return all.map(one => ({ ...one, view: { ...view, b: ++this.ballId }, team: p.team, c: this.colourOf(p), rewind: sentry ? REWIND : Math.round(p.rewind) }));
+  }
+  private colourOf(p: Player) { return this.teams ? p.team : p.color; }
+  /** Where someone was `back` ticks ago as `by` was shown them. What carries them is drawn nearer to now than people on foot. */
+  private shown(by: number, p: Player, back: number): Seen { return broughtOn(this.land, this.find(by)?.body, p.body, ago(p, back)!, this.ticks, back); }
+  /** The first part that a ball meets on its way this tick, 0 to 1 of it, or null. */
+  private blocks(...way: [ox: number, oy: number, oz: number, dx: number, dy: number, dz: number]) {
+    let near: number | null = null;
+    for (const q of this.having('blocks')) { const at = q.blocks(...way); if (at !== null && (near === null || at < near)) { near = at; this.met = q; } }
+    return near;
+  }
+  private fly() {
+    const still: Flying[] = [];
+    for (const b of this.balls) {
+      const ox = b.x, oy = b.y, oz = b.z, { by: whose, gun, sentry } = b.view, by = this.find(whose), bursts = blastOf(gun);
+      const from = { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!sentry };
+      // On teams, water goes through its own side, so no teammate soaks up a shot.
+      const hit = P.stepBall(this.world, b, this.players.filter(p => p.alive && p.id !== whose && !(this.teams && p.team === b.team)).map(p => P.targetOf(p.id, this.shown(whose, p, b.rewind))));
+      const dx = b.x - ox, dy = b.y - oy, dz = b.z - oz, along = this.blocks(ox, oy, oz, dx, dy, dz);
+      if (along !== null && !(hit && hit !== 'gone' && hit.on !== null)) {
+        const x = ox + dx * along, y = oy + dy * along, z = oz + dz * along, l = Math.hypot(b.vx, b.vy, b.vz) || 1;
+        if (bursts) this.rocket(b, x, y, z);
+        else {
+          this.say({ e: 'ding', b: b.view.b, by: whose, at: vec(x, y, z), n: vec(-b.vx / l, -b.vy / l, -b.vz / l) });
+          if (by) this.met?.hit?.(by, vec(x, y, z));
+        }
+        continue;
+      }
+      // A sentry of the other side in the way this tick, before whatever else it met, takes the hit.
+      if (by && this.sentries.length) {
+        let near = Infinity, on: Gear.Sentry | null = null;
+        for (const s of this.sentries) { const f = this.against(by, s) ? Gear.strikes(s, ox, oy, oz, dx, dy, dz) : null; if (f !== null && f < near) { near = f; on = s; } }
+        if (on) {
+          const x = ox + dx * near, y = oy + dy * near, z = oz + dz * near, l = Math.hypot(dx, dy, dz) || 1;
+          if (bursts) { this.rocket(b, x, y, z); continue; }
+          this.say({ e: 'ding', b: b.view.b, by: whose, at: vec(x, y, z), n: vec(-dx / l, -dy / l, -dz / l) });
+          this.dent(on, whose, 1);
+          continue;
+        }
+      }
+      // Robots feel water going past their head, as people do, though it lands far off.
+      const end = hit && hit !== 'gone' ? hit : b;
+      if (by && !sentry) this.press(by, ox, oy, oz, end);
+      this.crew?.pass({ x: ox, y: oy, z: oz }, end, by, from, b.felt ??= []);
+      if (!hit) { still.push(b); continue; }
+      const blow = (n: number): Blow => ({ b: n, rewind: b.rewind, by: whose, team: b.team, gun, from });
+      // What bursts does so on whatever it meets, or at the end of its flight.
+      if (bursts && (hit !== 'gone' || b.t <= 0)) {
+        const on = hit !== 'gone' && hit.on !== null ? hit.on : undefined;
+        if (hit !== 'gone' && on !== undefined) this.strike(blow(b.view.b), this.find(on)!, vec(hit.x, hit.y, hit.z), vec(hit.nx, hit.ny, hit.nz));
+        this.rocket(b, b.x, b.y, b.z, on);
+        continue;
+      }
+      if (hit === 'gone') { this.say({ e: 'gone', b: b.view.b }); continue; }
+      const at = vec(hit.x, hit.y, hit.z), n = vec(hit.nx, hit.ny, hit.nz);
+      if (hit.on === null) {
+        this.mark({ b: b.view.b, by: whose, c: b.c, at, n, ...(b.as?.leaves ? { gun: gun as Odd } : {}) });
+        // Robots notice water landing close by, as people do.
+        this.crew?.paint(at, by, from, b.felt);
+      } else this.strike({ ...blow(b.view.b), sentry: !!sentry }, this.find(hit.on)!, at, n);
+    }
+    this.balls = still;
+  }
+  private mark(paint: K.Paint, quiet = false) {
+    for (const q of this.having('painted')) q.painted(paint.by, paint.at, paint.n);
+    this.marks.add(paint);
+    this.say({ e: 'paint', ...paint, ...(quiet ? { quiet: 1 as const } : {}) });
+  }
+  /** Water has got to the marks where `wet` says, which come off, and to the sentries where `rough` does, which break. */
+  private wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean) {
+    this.marks.wash(wet);
+    for (const s of [...this.sentries]) if (rough(s.x, s.y, s.z)) this.dent(s, s.by, s.hp);
+  }
+  /** Water of `q`'s going from `a` to `e` this tick: whoever on another side it hit or passed close by remembers it for a while. */
+  private press(q: Player, ax: number, ay: number, az: number, e: Spot) {
+    const dx = e.x - ax, dy = e.y - ay, dz = e.z - az, l = dx * dx + dy * dy + dz * dz || 1;
+    for (const p of this.players) {
+      if (!p.alive || p === q || this.teams && p.team === q.team) continue;
+      const b = p.body, y = b.y + P.heightOf(b) / 2, f = clamp(((b.x - ax) * dx + (y - ay) * dy + (b.z - az) * dz) / l, 0, 1);
+      if (Math.hypot(ax + dx * f - b.x, ay + dy * f - y, az + dz * f - b.z) < G.PRESSED_NEAR + G.HALF) p.near.set(q.id, this.ticks);
+    }
+  }
+  private strike(b: Blow, p: Player, at: K.Vec, n: K.Vec) {
+    const { rewind = REWIND, by } = b, mate = this.teams && b.team === p.team;
+    // A shield that only lag shows still counts, as it looked to whoever fired. What saves them is asked last, as that may use it up.
+    const safe = p.shield > 0 || rewind > REWIND && ago(p, rewind)!.shield || this.safe(p) || mate || this.spared(p), wet = !safe && this.soak.douse(p, b.gun);
+    if (wet) for (const q of this.having('doused')) q.doused(p);
+    this.say({ e: 'hit', b: b.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : wet ? { wet: 1 as const } : {}) });
+    // Robots feel water that a shield stops too, as people do.
+    if (safe || wet) { this.crew?.paint(at, this.find(by), b.from); return; }
+    p.alive = false; p.streak = 0; p.by = by;
+    p.near.clear();
+    this.eliminate(p, 'splat');
+    this.tellOut({ by, on: p.id });
+    const q = this.find(by);
+    if (!q) return;
+    q.splats++;
+    // Neither a sentry's nor one that lands while they are out or away is part of a streak.
+    if (!b.sentry && q.alive && !q.away) q.streak++;
+  }
+  /** Whether something of a part's saves them. */
+  private spared(p: Player) {
+    if (!this.having('spared').some(q => q.spared(p))) return false;
+    p.shield = R.SAVED;
+    return true;
+  }
+
+  // ---- sentries, and what goes off ----
+  /** Whether water of `p`'s does a sentry harm: anyone's but its owner's side's. */
+  private against(p: Player, s: Gear.Sentry) { return s.by !== p.id && !(this.teams && this.find(s.by)?.team === p.team); }
+  /** A sentry takes `n` hits from `by`, and breaks once it has had all it can take. */
+  private dent(s: Gear.Sentry, by: number, n: number) {
+    s.hp -= n;
+    if (s.hp > 0) return;
+    this.sentries = this.sentries.filter(o => o !== s);
+    this.say({ e: 'wreck', of: s.by, by, at: vec(s.x, s.y, s.z) });
+  }
+  private guard(shots: Flying[]) {
+    for (const s of this.sentries) {
+      const p = this.find(s.by)!, eye = s.y + Gear.SENTRY_EYE;
+      const foes = this.players.filter(o => o.alive && o !== p && !(this.teams && o.team === p.team) && !o.shield && !this.safe(o) && !murky(this.world, s.x, eye, s.z, o.body.x, P.eyeOf(o.body), o.body.z) && !this.hides(o, p) && !this.veils(s.x, eye, s.z, o.body.x, o.body.y + 1, o.body.z));
+      if (Gear.stepSentry(this.world, s, foes.map(o => o.body))) shots.push(...this.fired(p, P.shot(s.x, eye, s.z, s.aim, s.pitch, s.id, this.ticks, G.RIFLE, G.SENTRY_SPREAD), 0, G.RIFLE, true));
+    }
+  }
+  private blow() {
+    const off = this.nades.filter(n => Gear.stepNade(this.world, n));
+    this.nades = this.nades.filter(n => !off.includes(n));
+    for (const n of off) this.burst(this.find(n.by)!, n, G.BLAST, REWIND);
+  }
+  /** Something of `p`'s going off at `n`, `reach` metres across, on everyone as they were `rewind` ticks ago. It does `p` no harm, nor `spared`, whom what burst itself already met. */
+  private burst(p: Player, n: Spot, reach: number, rewind: number, spared?: number, gun?: G.Gun) {
+    const at = vec(n.x, n.y, n.z);
+    this.say({ e: 'boom', by: p.id, at, ...(gun === G.RPG ? { rocket: 1 as const } : G.isOdd(gun) ? { gun } : {}) });
+    for (const h of Gear.sprayed(this.world, n, reach, gun === undefined ? undefined : blastOf(gun)!.marks)) this.mark({ b: ++this.ballId, by: p.id, c: this.colourOf(p), at: vec(h.x, h.y, h.z), n: vec(h.nx, h.ny, h.nz) }, true);
+    // Water balloons are drawn as far behind as everyone else, so lag makes no difference, and what is fired goes off on them as whoever fired it saw them.
+    for (const o of this.players) {
+      if (o === p || o.id === spared || !o.alive || !o.trail.length) continue;
+      const s = this.shown(p.id, o, rewind);
+      if (Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, rewind, gun, from: n }, o, vec(s.x, s.y + 1, s.z), [0, 1, 0]);
+    }
+    for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < reach && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
+    for (const q of this.having('boom')) q.boom(p, at, reach);
+  }
+  /** What bursts where it lands doing so, a little back along its way so that it isn't inside what it hit. */
+  private rocket(b: Flying, x: number, y: number, z: number, spared?: number) {
+    const p = this.find(b.view.by), l = Math.hypot(b.vx, b.vy, b.vz) || 1;
+    this.say({ e: 'gone', b: b.view.b });
+    if (p) this.burst(p, { x: x - b.vx / l * 0.15, y: y - b.vy / l * 0.15, z: z - b.vz / l * 0.15 }, blastOf(b.view.gun)!.reach, b.rewind, spared, b.view.gun);
+  }
+
+  // ---- what everyone is told ----
+  view(): View {
     const aboard: number[] = [], air: number[] = [], gliding: number[] = [], r = (n: number) => Math.round(n * 100) / 100;
     for (const p of this.players) if (p.alive) {
-      const b = p.body as Jumper, a = b.air;
+      const b = jumper(p), a = b.air;
       if (b.aboard) { const { at } = b.aboard; aboard.push(p.id, r(at.x), r(at.y), r(at.z)); }
       else if (a) air.push(p.id, r(a.open), r(a.head), r(a.nose), r(a.bank), r(a.left), r(a.right));
       else if (b.glide) gliding.push(p.id);
     }
-    return Object.assign({ ...super.view(), flight: fixed(this.flight), aloft: Math.min(this.aloft, this.long + 1200), since: this.since, aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: this.lootView ??= fixed([...this.loot]), dropped: this.dropped }, ...this.parts.map(q => q.view())) as View;
+    const players = this.players.map((p): K.PlayerView => {
+      const b = p.body;
+      let f = p.away ? K.AWAY : 0;
+      if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.weapon.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.weapon.gun);
+      const style = p.bot ? this.crew!.style(p) : undefined;
+      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(style ? { style } : {}) } : {}), color: p.color, team: p.team, splats: p.splats, ...(p.fate === 'splat' ? { out: 1 as const } : {}), f, life: p.life, ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+    });
+    const { ring } = this;
+    const fight: K.View = {
+      tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), players, events: [],
+      ...(this.teams ? { teams: this.left } : {}), ring: { x: K.mm(ring.x), z: K.mm(ring.z), r: K.mm(ring.r), s: K.mm(ring.s), stages: ring.stages },
+      ...(this.phase.is('over') ? { won: this.won } : {}),
+      ...(this.nades.length ? { nades: this.nades.map(n => ({ id: n.id, by: n.by, p: vec(n.x, n.y, n.z) })) } : {}),
+      ...(this.sentries.length ? { sentries: this.sentries.map(s => ({ id: s.id, by: s.by, p: vec(s.x, s.y, s.z), yaw: K.mm(s.yaw), aim: K.mm(s.aim), pitch: K.mm(s.pitch), ...(s.hp <= G.SENTRY_WORN ? { end: 1 as const } : {}) })) } : {}),
+      // As it was before this view's events, which everyone gets anyway.
+      ...(this.full ? { full: {
+        last: this.eventId - this.events.size, paint: this.marks.told(),
+        balls: this.balls.filter(b => b.view.tick <= this.seen && !b.as?.fan).map(b => b.view),
+        feed: this.feed.slice(0, Math.max(0, this.feed.length - this.newFeed)),
+      } } : {}),
+    };
+    for (const p of this.players) p.fired = false;
+    fight.events = this.events.take(); this.full = false; this.newFeed = 0; this.marks.tell(); this.seen = this.ticks;
+    return Object.assign({ ...fight, flight: fixed(this.flight), aloft: Math.min(this.aloft, this.long + 1200), since: this.since, aboard, air, chutes: this.chutes, gliding, ...this.finds.view() }, ...this.parts.map(q => q.view())) as View;
   }
+  viewFor(id: number): Own {
+    const p = id === SPECTATOR ? undefined : this.find(id), use = this.meant.get(id);
+    const fight: K.Own = !p ? { ack: 0 } : {
+      ack: p.inbox.ack, kit: { streak: p.streak, grenades: p.grenades, sentries: p.sentries },
+      ...(p.alive ? { me: { ...p.body, ...p.weapon }, life: p.life, shield: p.shield, ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) } : p.fate ? { out: p.fate, by: p.by } : {}),
+    };
+    return Object.assign({ ...fight, ...this.finds.gotBy(id), ...(use === undefined ? {} : { use }) }, ...this.having('own').map(q => q.own(id)));
+  }
+
+  // ---- for whoever runs the server ----
+  journal() { return this.diary.text(); }
+  journalPage(from?: number) { return this.diary.page(from); }
+  monitor(): MatchStats {
+    const [red, blue] = this.left;
+    return {
+      facts: {
+        Map: this.world.name, Sides: R.SETTINGS.party.options[!this.teams ? R.SOLO : this.together ? R.TOGETHER : R.SIDES][1], Surprise: DAYS[this.day].name, Weather: SKIES[this.sky].name,
+        Phase: this.phase.name, 'Time left': mmss(this.phase.left * TICK), ...(this.teams && { 'Red still in': red, 'Blue still in': blue }),
+        'Still in': this.players.filter(p => !p.fate).length, Robots: this.seats.robots.length,
+      },
+      players: this.players.map(p => {
+        const b = jumper(p);
+        return { id: p.id, name: this.nameOf(p), stats: {
+          ...(this.teams && { Team: G.TEAM_NAMES[p.team] }), Status: p.away ? 'Away' : !p.alive ? 'Out' : b.aboard ? 'Aboard' : b.air ? 'Parachuting' : 'In play',
+          Soaked: p.splats, ...(p.alive && { Wetness: `${Math.round(this.soak.of(p.id) * 100)}%` }),
+        } };
+      }),
+    };
+  }
+  /** How wet they are, 0 to 1. */
+  wetness(p: Player) { return this.soak.of(p.id); }
 }
 
 export const splashdown = R.GAME.server({
@@ -603,7 +762,7 @@ export const splashdown = R.GAME.server({
   prepare: s => {
     const w = island();
     scoutShore(w); leavesOf(w); scoutToys(w, 1.5); scoutHunt(w, 1.5);
-    if (s.fill) { const field = fieldFor(w, G.ELIMINATION); if (guideOf(field, 2)) ashoreIn(field); }
+    if (s.fill && guideOf(w, 2)) ashoreIn(w);
   },
 });
 export type { Input };

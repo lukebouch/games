@@ -4,10 +4,10 @@
 // down to the lake and dry behind it, where the runoff of the hot springs has cut a red canyon to the sea.
 // Writes a draft, island.json and places.json, to node_modules/.cache/splashdown/draft/. x runs east and z south, in metres from the middle.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { buildLevel } from '../../games/paintball/level.ts';
-import { Kit, spin } from '../../games/paintball/kit.ts';
-import { pieceOf } from '../../games/paintball/pieces/index.ts';
-import { pack } from '../../games/paintball/pieces/country.ts';
+import { buildLevel } from '../../games/splashdown/level.ts';
+import { Kit, spin } from '../../engine/kit.ts';
+import { pieceOf } from '../../games/splashdown/pieces/index.ts';
+import { pack } from '../../games/splashdown/pieces/country.ts';
 import { horizon } from './horizon.mjs';
 import { ISLETS, bedCover, seaBed } from './sea.mjs';
 import { LOOSE as LIGHT } from '../../games/splashdown/visitors/grounds.ts';
@@ -450,7 +450,7 @@ console.log('hollows raised', fillHollows()); for (let t = 0; t < 12; t++) { con
 // ---- What the ground is covered with, by height and water, running into one another over tens of metres
 const COLOURS = { bed: '#d8c08a', sand: '#f0d9a0', sand2: '#e6cb8e', dune: '#b9c572', meadow: '#8fcb57', lush: '#74b54c', wood: '#6fa24c', wood2: '#628f48', heath: '#97b565', scree: '#9a9ea8', scree2: '#8e929c', rock: '#787d89', rock2: '#6c717c', snow: '#f4f8fc', snow2: '#dfe9f3', gravel: '#b9b4a8', dirt: '#c9a468', dirt2: '#bd9759', asphalt: '#666b76', line: '#f0c94a', earth: '#a77a4c', corn: '#c9b24a', granite: '#c6c4be', granite2: '#b4b2ae', pale: '#d6d3cb', pave: '#d9d2c4', pave2: '#c9c1b2', floor: '#efcb98', redrock: '#bd6038', redrock2: '#cb7246', redsand: '#e2a86a', sage: '#b9b56c', straw: '#cdbd72', duff: '#8f6b45', sinter: '#ece6d8', ring1: '#c8562c', ring2: '#e88f2e', ring3: '#f2cc45', ring4: '#6fbf6a', blue: '#1f8fd0', plank: '#c08d58', plank2: '#b27f4c', ballast: '#8b8580', lakebed: '#a8a67c', mud: '#6d6244', moss: '#7d9a4a',
   sand3: '#cdbb8a', deepsand: '#b0a585', ooze: '#8f9484', abyss: '#5d6872', abyss2: '#6b7780', searock: '#7f8790', searock2: '#6d7480', coralsand: '#f1e4bd', weed: '#7f9a62', street: '#c3bfa9', street2: '#aeab98', cross: '#b8322a' };
-/** What comes up on each of them, as in games/paintball/undergrowth.ts. Nothing does on the rest. */
+/** What comes up on each of them, as in engine/undergrowth.ts. Nothing does on the rest. */
 const GROWS = { meadow: ['meadow'], lush: ['lush'], woods: ['wood', 'wood2', 'moss'], needles: ['duff'], heath: ['heath'], dune: ['dune'], sand: ['sand', 'sand2'], dry: ['straw', 'sage'], desert: ['redsand', 'floor', 'redrock', 'redrock2'], stones: ['scree', 'scree2', 'rock', 'gravel'], snow: ['snow', 'snow2'], path: ['dirt', 'dirt2'], pads: ['lakebed'] };
 const NAMES = Object.keys(COLOURS), id = Object.fromEntries(NAMES.map((n, i) => [n, i + 1])), cover = new Uint8Array(N), wood = new Float32Array(N);
 const near8 = new Float32Array(N).fill(99); // How far off the crags are.

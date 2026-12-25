@@ -1,7 +1,7 @@
 // What one state of a place is: the lagoon town on washing day, the lake frozen over. Everything is in the island's own metres, as each is made for the one place it is at.
-import type { Kit } from '../../paintball/kit.ts';
-import { groundAt, type Bounds, type Box, type World } from '../../paintball/world.ts';
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Kit } from '../../../engine/kit.ts';
+import { groundAt, type Bounds, type Box, type World } from '../../../engine/world.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Day } from '../skies/days.ts';
 import type { Kind } from '../gear.ts';

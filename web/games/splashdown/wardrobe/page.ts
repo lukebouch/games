@@ -1,10 +1,11 @@
 // Pictures of the wardrobe for models-page.ts.
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
-import { TEAM_COLORS } from '../../paintball/rules.ts';
-import { POSE, fighter, type Pose } from '../../paintball/models.ts';
+import { TEAM_COLORS } from '../fight/numbers.ts';
+import { POSE, type Pose } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { canopy, heap, hung, lying } from '../chute.ts';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { CLOTHS, clothOf } from './canopies.ts';
 import { BACKS, FACES, FRONTS, HAIRS, TOPS, dressed, type Look, type State } from './clothes.ts';
 import { lookOf } from './deal.ts';

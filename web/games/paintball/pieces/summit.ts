@@ -1,8 +1,8 @@
 // The mountain hospice and its outer fort share carved larch beams, a
 // painted edelweiss and mantles of snow. All dimensions follow the original
 // stonework, including the shooting slits and the open walks on its roof.
-import { cut, type Kit, type Opening, type Rect } from '../kit.ts';
-import { both } from './parts.ts';
+import { type Kit, type Opening, type Rect, cut } from '../../../engine/kit.ts';
+import { both } from '../../../engine/pieces/parts.ts';
 
 export const LIME = '#f5dfb8', LARCH = '#86492f', FIR = '#226159', GILT = '#ffbd3e', ICING = '#f8fbff';
 

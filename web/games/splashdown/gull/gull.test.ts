@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../../paintball/protocol.ts';
-import { groundAt, lieAt, sunk } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import { groundAt, lieAt, sunk } from '../../../engine/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';

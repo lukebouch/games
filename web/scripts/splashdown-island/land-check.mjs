@@ -1,16 +1,17 @@
 // node --expose-gc scripts/splashdown-island/land-check.mjs
 // How the draft land.mjs wrote plays: what it weighs, whether anyone can be stuck, and whether every place can be walked to and from.
 import { readFileSync } from 'node:fs';
-import { faults } from '../../games/paintball/faults.ts';
-import { buildLevel } from '../../games/paintball/level.ts';
-import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { groundAt, lieAt, overlaps, waterAt } from '../../games/paintball/world.ts';
+import { faults } from '../../engine/faults.ts';
+import { catalogue } from '../../games/splashdown/pieces/index.ts';
+import { buildLevel } from '../../games/splashdown/level.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { groundAt, lieAt, overlaps, waterAt } from '../../engine/world.ts';
 import { FAR, setOff, tour } from './drives.ts';
 import { Swum, breath, footing, missed, shores, snags } from './reach.ts';
 
 const dir = new URL('../../node_modules/.cache/splashdown/draft/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
 const level = read('island.json'), { places, stops, roads } = read('places.json'), t0 = performance.now(), w = buildLevel(level), t1 = performance.now(), used = () => { globalThis.gc?.(); const m = process.memoryUsage(); return m.heapUsed + m.arrayBuffers; };
-console.log('faults', faults(level));
+console.log('faults', faults(level, catalogue));
 const before = used(), t2 = performance.now(), n = buildNav(w, 0.5), t3 = performance.now(), len = n.x.length;
 console.log({ build: Math.round(t1 - t0), nav: Math.round(t3 - t2), navMB: Math.round((used() - before) / 1e6), nodes: len, edges: n.to.length, boxes: w.boxes.length, solid: w.boxes.filter(b => !b.deco).length, water: w.water.length });
 const at = p => nodeAt(n, p.x + 0.3, p.y ?? groundAt(w, p.x + 0.3, p.z + 0.3), p.z + 0.3), start = at(places.find(p => p.name === 'Boardwalk Park')), brinks = shores(w, n), rides = w.marks.filter(m => m.to).map(m => footing(n, { x: m.to[0], y: m.to[1], z: m.to[2] })).filter(i => i >= 0), to = flood(n, [start, ...brinks, ...rides]), from = flood(n, [start, ...brinks], { back: true });

@@ -2,11 +2,11 @@
 import { mod } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { fits } from '../../paintball/physics.ts';
-import { sees, type Post } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { fits } from '../../../engine/body.ts';
+import { sees, type Post } from '../../../engine/world.ts';
 import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import { whirling } from '../tempest/whirled.ts';
 import { strew } from '../toys/toy.ts';

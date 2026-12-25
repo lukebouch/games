@@ -2,9 +2,10 @@
 import { AmbientLight, BoxGeometry, BufferAttribute, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { booth, face, figures } from '../poster/booth.ts';
 import { sheetsOf } from '../poster/today.ts';
-import { lit } from '../../paintball/shading.ts';
+import { lit } from '../../../engine/shading.ts';
 import { COLORS } from '../../../shared/protocol.ts';
-import { POSE, fighter } from '../../paintball/models.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { KINDS, LEADER, PLAIN, YOUNG, type Kind, type Name } from './kinds.ts';
 import { newDrawn, pose, settle } from './drawn.ts';
 import { animal, den } from './models.ts';
@@ -14,7 +15,7 @@ import { rail, steed, type Look } from '../steeds/models.ts';
 import { SPEC, type Name as Steed } from '../steeds/kinds.ts';
 import { LENGTH, Shoals, type FishKind } from '../sea/life-fish.ts';
 import * as L from '../sea/life-models.ts';
-import { bird } from '../../paintball/roost.ts';
+import { bird } from '../../../engine/roost.ts';
 import { bandana, drip, fries, mess } from '../gull/models.ts';
 import { EDGE } from './bones.ts';
 import { BALL, BOLT, CALM, CHARGE, DRINK, FLY, GO, HURL, LOOK, PERCH, SLEEP, SOAR, SPOUT, STAMP, WARN, YIELD, newAt, paceOf, where } from './way.ts';
@@ -109,7 +110,7 @@ function steeds(horses = true) {
   }
   rail(boxes.rig.reset().move(-3, 0, -2.6), 0); man(horses ? 3 : 8, -2, Math.PI); look([0, 3.6, horses ? -9.5 : -11.5], [0, 0.9, 0.6], 50, 10);
 }
-/** The gull people turn into, in the air and down, from above and below, with its bandana, and what it eats and drops; and the other birds Paintball lends. */
+/** The gull people turn into, in the air and down, from above and below, with its bandana, and what it eats and drops; and the engine's other birds. */
 function gulls() {
   boxes.begin();
   const r = boxes.rig, at = (x: number, y: number, z: number, yaw: number) => r.reset().move(x, y, z).ry(yaw).scale(1.5);

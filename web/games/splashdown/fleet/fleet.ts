@@ -2,12 +2,12 @@
 import { isRobot } from '../../../kit/robots.ts';
 import { angle } from '../../../kit/math.ts';
 import { fixed } from '../../../shared/delta.ts';
-import type { Player } from '../../paintball/match.ts';
-import { REWIND } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { block } from '../../paintball/nav.ts';
-import { AFLOAT, cast, segment, type World } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import { REWIND } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { block } from '../../../engine/nav.ts';
+import { AFLOAT, cast, segment, type World } from '../../../engine/world.ts';
 import { AGAINST, jumper, type Host, type Part } from '../parts.ts';
 import { shunted } from '../railway/shunt.ts';
 import type { Jumper } from '../jumper.ts';

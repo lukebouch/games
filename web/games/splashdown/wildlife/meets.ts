@@ -1,5 +1,5 @@
 // Whether a ball has met an animal. The server goes by it, and browsers to stop a ball of yours without waiting for word.
-import { BALL_R } from '../../paintball/rules.ts';
+import { BALL_R } from '../../../engine/numbers.ts';
 import type { Kind } from './kinds.ts';
 import type { At } from './way.ts';
 

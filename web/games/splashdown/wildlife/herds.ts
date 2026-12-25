@@ -1,7 +1,7 @@
 // The server's side of the animals: who is about this match, and what each of them does about whoever comes near. Browsers are told only what each is doing (way.ts), never where it has got to.
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
+import type { Player } from '../fight/players.ts';
 import { jumper, type Host } from '../parts.ts';
 import type { Kind as Find } from '../gear.ts';
 import { dreadOf } from '../tempest/great.ts';

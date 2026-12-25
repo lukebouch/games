@@ -1,12 +1,12 @@
 // The server's side of the animals people ride: which are out, who is on what, what those left alone get up to, and how each takes paint, a bang, or somebody it won't have.
 import { angle, clamp } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
-import type { Player } from '../../paintball/match.ts';
-import { REWIND } from '../../paintball/match.ts';
-import { block } from '../../paintball/nav.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { AFLOAT as FLOATS, cast, segment } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import { REWIND } from '../fight/players.ts';
+import { block } from '../../../engine/nav.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { AFLOAT as FLOATS, cast, segment } from '../../../engine/world.ts';
 import { craftOf } from '../fleet/fleet.ts';
 import { meet, waterAt } from '../fleet/solid.ts';
 import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';

@@ -1,9 +1,9 @@
 // The server's side of the great wave: when it comes and from where, and what it does to whoever and whatever is in its way.
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import type { Player } from '../../paintball/match.ts';
-import { groundAt, type World } from '../../paintball/world.ts';
+import * as P from '../fight/guns.ts';
+import type { Player } from '../fight/players.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import { GUN_OF, KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import type { Player } from '../../paintball/match.ts';
-import { overlaps } from '../../paintball/world.ts';
-import type { Ring } from '../../paintball/ring.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import type { Player } from '../fight/players.ts';
+import { overlaps } from '../../../engine/world.ts';
+import type { Ring } from '../fight/ring.ts';
 import { deal, make, sits } from '../band/places.ts';
 import { codeOf } from '../dress/deal.ts';
 import { PLACES as DRESSED } from '../dress/places.ts';
@@ -30,7 +30,7 @@ const at = newOn(), spot = { x: 0, y: 0, z: 0 };
 const beside = (s: number, off: number, up = 0) => { on(s, at); return [at.x - at.dz * off, at.y + up, at.z + at.dx * off] as const; };
 const someone = (x: number, y: number, z: number, more: Partial<Jumper> = {}): Jumper => ({ ...P.newBody(x, y, z), ...more });
 /** One control, the way the match does it. */
-const go = (b: Jumper, k: K.Control, tick: number) => { onTime(world, b, tick); if (trained(world, b, P.newWeapon(), k, tick) === null) P.step(world, b, k, null); };
+const go = (b: Jumper, k: K.Control, tick: number) => { onTime(world, b, tick); if (trained(world, b, P.newWeapon(), k, tick) === null) P.step(world, b, k); };
 const local = (b: Jumper, c: number, tick: number) => into(trainAt(plan, tick).cars[c], b.x, b.y, b.z, { x: 0, y: 0, z: 0 });
 /** In a car from the start of the match on. */
 const standing = (c: number, x: number, y: number, z: number, tick: number) => { const p = outOf(trainAt(plan, tick).cars[c], x, y, z, { ...spot }); return someone(p.x, p.y, p.z, { ground: true }); };
@@ -67,7 +67,7 @@ test('nothing that the island deals out lies or stands where the train goes', ()
 });
 
 test('there is floor all along the line, and somewhere to stand aside on every bridge and in every tunnel', () => {
-  for (let s = 0; s < LENGTH; s += 1) { const [x, y, z] = beside(s, 0.2, 0.6), b = someone(x, y, z); for (let t = 0; t < 40; t++) P.step(world, b, still, null); assert.ok(b.ground && Math.abs(b.y - y + 0.6) < 0.35, `they stand ${(b.y - y + 0.6).toFixed(2)} m off the bed at ${s}`); }
+  for (let s = 0; s < LENGTH; s += 1) { const [x, y, z] = beside(s, 0.2, 0.6), b = someone(x, y, z); for (let t = 0; t < 40; t++) P.step(world, b, still); assert.ok(b.ground && Math.abs(b.y - y + 0.6) < 0.35, `they stand ${(b.y - y + 0.6).toFixed(2)} m off the bed at ${s}`); }
   for (const [s, side] of REFUGES) { const room = [-0.5, 0, 0.5].flatMap(a => [2.1, 2.4, 2.7].map(o => beside(s + a, side * o, 0.3))).filter(([x, y, z]) => P.fits(world, x, y, z)); assert.ok(room.length > 2, `no room in the refuge at ${s}`); }
 });
 
@@ -147,7 +147,7 @@ test('they walk on from a platform, and off onto the next one', () => {
 });
 
 test('robots get off a train that has stopped for good, wherever they are on it', () => {
-  const shut: Ring = { x: 0, z: 0, r: 0, s: 1 }, left: string[] = [];
+  const shut: Ring = { x: 0, z: 0, r: 0, s: 1, stages: [{ x: 0, z: 0, r: 0, from: 1, to: 1 }] }, left: string[] = [];
   for (let i = 0; i < STATIONS.length; i++) {
     const w = { ...island() }, stood = new Plan(0, 60 * 480, i, shut), all = lay(w, stood), t = trainAt(stood, 1000); assert.equal(t.now.at, i); assert.equal(t.now.leaves, Infinity);
     for (let c = 0; c < CARS.length; c++) for (let z = -4.2; z < 4.3; z += 0.7) for (const x of [-1, -0.5, 0, 0.5, 1]) {
@@ -157,7 +157,7 @@ test('robots get off a train that has stopped for good, wherever they are on it'
         const q = outOf(t.cars[c], x, y + 0.01, z, { ...spot }); if (!P.fits(w, q.x, q.y, q.z)) continue;
         const b = someone(q.x, q.y, q.z, { ground: true, train: { t: 1000, on: { c, at: { ...P.newBody(x, y + 0.01, z), ground: true } } } }), p = { id: -3 - i, team: -1, alive: true, yaw: 0, pitch: 0, body: b, weapon: P.newWeapon() } as unknown as Player;
         const host = { world: w, players: [p], ticks: 1000, rnd: () => 0.9, inside: () => true, hid: () => false, find: () => p, guide: null }, who = passengers(host as unknown as Host, () => stood, () => all);
-        while (b.train?.on && host.ticks < 1000 + 60 * 12) { host.ticks++; who.tick(); onTime(w, b, host.ticks); const k = who.steps(p)?.[0].k ?? still; p.yaw = k.yaw; if (trained(w, b, p.weapon, k) === null) P.step(w, b, k, null); }
+        while (b.train?.on && host.ticks < 1000 + 60 * 12) { host.ticks++; who.tick(); onTime(w, b, host.ticks); const k = who.steps(p)?.[0].k ?? still; p.yaw = k.yaw; if (trained(w, b, p.weapon, k) === null) P.step(w, b, k); }
         if (b.train?.on) { const { c: n, at } = b.train.on; left.push(`${STATIONS[i].name}: from ${CARS[c].kind} ${x}, ${y.toFixed(1)}, ${z.toFixed(1)} to ${CARS[n].kind} ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}`); }
       }
     }

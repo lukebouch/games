@@ -1,10 +1,11 @@
 // What people wear under their hats, out of smooth shapes: the same tops, legs, packs and faces as wardrobe/clothes.ts has out of boxes, in the same order, on the body in body.ts.
 // Shades of someone's own colour would be printed in another ink than it, so there is one flat colour of theirs, and trims are cream, ink, leather or yellow.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C, GOLD } from '../../paintball/look.ts';
-import { badge, type Sleeve } from '../../paintball/models.ts';
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
+import { badge, type Sleeve } from '../screen/models.ts';
 import type { Look, State } from '../wardrobe/clothes.ts';
-import { DEEP, STEEL, boot, broad, collar, crop, eyes, front, hips, kerchief, leg, round_ as round, rucksack, shades, shin, skull, smile, sock, straps, thigh, trainer, trunk } from './body.ts';
+import { DEEP, STEEL, boot, broad, collar, crop, eyes, front, hips, kerchief, leg, round_ as round, rucksack, shades, shin, skull, smile, sock, straps, thigh, trainer, trunk } from './build.ts';
 
 const { ink, cream, yellow, lens } = C;
 const TEAL = '#12b5b0', ORANGE = '#ff8a1f', PINK = '#ff8ab5', HIDE = '#7a4526', TAN = '#b98a52', KHAKI = '#c9ad76', POCKET = '#a5834a', WHITE = '#fffaf0', FUR = '#a8703f', WICKER = '#c99a55', LEAF = '#4fae52', MANE = '#2b2430';

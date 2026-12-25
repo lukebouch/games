@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { groundAt, lieAt, sunk, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { groundAt, lieAt, sunk, type World } from '../../../engine/world.ts';
 import { step, type Jumper } from '../drop.ts';
 import { PROP } from '../arms/rules.ts';
 import { itemOf } from '../slots.ts';
@@ -48,7 +48,7 @@ test('someone caught on the beach is rolled along and loses the gun in their han
   for (const s of m.ring!.stages!) Object.assign(s, { x: body.x, z: body.z });
   go(LASTS);
   assert.equal(body.tide, undefined); assert.equal(m.view().wave.length, 0);
-  assert.ok(m.dropped.some(d => d.kind === 'rifle' && groundAt(m.world, d.p[0], d.p[2]) > -1.2), 'it is left lying where they can wade to it');
+  assert.ok(m.finds.dropped.some(d => d.kind === 'rifle' && groundAt(m.world, d.p[0], d.p[2]) > -1.2), 'it is left lying where they can wade to it');
 });
 test('no gun fires while the water has them off their feet', () => {
   const { go, me, body, wave } = at(150, 235);
@@ -118,10 +118,10 @@ test('on the bared bed people can be seen, and heard, and shot at, as nobody und
 });
 test('it carries off what lies about, and all of it comes to lie somewhere else, but for what is out of reach', () => {
   const { m, go, wave, body } = at(164, 215); Object.assign(body, { y: 10.5 });
-  m.loot.fill(0); m.dropped = [[150, 1, 235, 'wings'], [165, 1, 240, 'radar'], [164, 10.5, 217.5, 'boots']].map(([x, y, z, kind], i) => ({ id: 900 + i, kind, p: [x, y, z] })) as typeof m.dropped;
+  m.finds.loot.fill(0); m.finds.dropped = [[150, 1, 235, 'wings'], [165, 1, 240, 'radar'], [164, 10.5, 217.5, 'boots']].map(([x, y, z, kind], i) => ({ id: 900 + i, kind, p: [x, y, z] })) as typeof m.finds.dropped;
   wave.send(NORTH, 1); go(60);
   assert.ok(m.view().adrift.length > 0); go(LASTS - 58);
-  const of = (kind: string) => m.dropped.filter(d => d.kind === kind);
+  const of = (kind: string) => m.finds.dropped.filter(d => d.kind === kind);
   assert.equal(m.view().adrift.length, 0);
   for (const [kind, x, z] of [['wings', 150, 235], ['radar', 165, 240]] as const) { assert.ok(of(kind).length >= 1); assert.ok(of(kind).every(d => Math.hypot(d.p[0] - x, d.p[2] - z) > 3)); }
   assert.ok(of('boots').some(d => d.p[0] === 164 && d.p[1] === 10.5 && d.p[2] === 217.5));
@@ -132,7 +132,7 @@ test('paint it covers is washed off, and sentries it catches break', () => {
   mark(9001, 150, lieAt(m.world, 150, 235), 235); mark(9002, 120, 7.5, 173);
   m.sentries.push({ id: 77, by: 1, x: 150, y: lieAt(m.world, 150, 232), z: 232, yaw: 0, aim: 0, pitch: 0, cool: 0, hp: G.SENTRY_HP } as never);
   wave.send(NORTH, 1); go(60);
-  assert.deepEqual((m as unknown as { paint: K.Paint[] }).paint.map(p => p.b), [9002]); assert.equal(m.sentries.length, 0);
+  assert.deepEqual((m as unknown as { marks: { all: K.Paint[] } }).marks.all.map(p => p.b), [9002]); assert.equal(m.sentries.length, 0);
 });
 test('it carries off whatever else is set down where it is rough, and leaves what is out of its reach', () => {
   const { m, go, wave, body, me } = at(164, 215), stands = (z: number, y = lieAt(m.world, body.x, z)) => {

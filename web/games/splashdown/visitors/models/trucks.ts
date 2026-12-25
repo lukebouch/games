@@ -1,6 +1,6 @@
 // Six food trucks round a ring of tables under strings of lights, each with what it sells on its roof, big enough to be seen from the plane. One of them sells salad.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { BULB, CREAM, DARK, GOLD, INK, IRON, PINK, PLANK, RED, SKY, STEEL, TEAL, TIMBER, WHITE, ball, both, bulbs, columns, disc, glow, picnic, rod, turned, wheel, type Visitor } from './parts.ts';
 

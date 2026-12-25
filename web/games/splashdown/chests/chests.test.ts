@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import level from '../levels/island.json' with { type: 'json' };
-import { Kit } from '../../paintball/kit.ts';
-import { buildLevel, type Level } from '../../paintball/level.ts';
-import { pieceOf } from '../../paintball/pieces/index.ts';
-import { fits } from '../../paintball/physics.ts';
-import { cast, groundAt, wadeDepth, type World } from '../../paintball/world.ts';
-import * as K from '../../paintball/protocol.ts';
+import { Kit } from '../../../engine/kit.ts';
+import { buildLevel } from '../level.ts';
+import { type Level } from '../../../engine/level.ts';
+import { pieceOf } from '../pieces/index.ts';
+import { fits } from '../../../engine/body.ts';
+import { cast, groundAt, wadeDepth, type World } from '../../../engine/world.ts';
+import * as K from '../fight/messages.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { GUN_OF, KINDS, isGold, type Kind } from '../gear.ts';
@@ -81,37 +82,37 @@ function landed(people = 2, seed = 3, twist = NONE) {
   for (let i = 0; i < 400 && all.some(p => body(p.id).aboard || body(p.id).air); i++) go(0.5, { pitch: -1 });
   const stand = (id: number, x: number, z: number) => Object.assign(body(id), { x, z, y: groundAt(world, x, z), vx: 0, vy: 0, vz: 0 });
   stand(1, 0, -8); if (people > 1) stand(2, 2, -4);
-  m.loot.fill(0); m.dropped = [];
+  m.finds.loot.fill(0); m.finds.dropped = [];
   return { m, go, body, stand };
 }
 test('walking up to a chest opens it, once and for everyone, and what was in it can be picked up when it has landed', () => {
   // What the shows leave lying elsewhere on the island is no part of this.
-  const { m, go, body, stand } = landed(), by = () => m.dropped.filter(d => Math.hypot(d.p[0] - 8, d.p[2] + 8) < 12).length;
+  const { m, go, body, stand } = landed(), by = () => m.finds.dropped.filter(d => Math.hypot(d.p[0] - 8, d.p[2] + 8) < 12).length;
   stand(1, 8, -4.5); go(0.2); assert.equal(m.view().chests[wooden], 0);
   go(1, { fwd: 1, yaw: 0 }); assert.ok(body(1).z > -7.4, 'it is solid'); assert.equal(m.view().chests[wooden], 1);
   stand(1, 0, -4);
   const v = m.view(), out = v.hops.length / HOP; assert.ok(out >= 2 && v.hops.every(Number.isFinite)); assert.equal(by(), 0, 'not while it is in the air');
   go(EMPTIED); assert.equal(m.view().hops.length, 0); assert.equal(by(), out);
-  m.dropped = []; stand(2, 8, -7.2); go(1); assert.equal(by() + m.view().hops.length, 0, 'it is empty for the next');
+  m.finds.dropped = []; stand(2, 8, -7.2); go(1); assert.equal(by() + m.view().hops.length, 0, 'it is empty for the next');
 });
 test('a gilded chest stays shut without a key, keeps the key that opens it, and gives a golden gun', () => {
   const { m, go, body, stand } = landed();
   stand(1, 12, -7.2); go(1, { b: K.DROP }); assert.equal(m.view().chests[gilded], 0);
   body(1).key = true; stand(1, 12, -7.2); go(0.2);
   assert.equal(m.view().chests[gilded], 1); assert.ok(!body(1).key);
-  stand(1, 0, -4); go(EMPTIED + 0.1); const by = m.dropped.filter(d => Math.hypot(d.p[0] - 12, d.p[2] + 8) < 12); assert.equal(by.length, 3); assert.ok(by.some(d => isGold(d.kind)));
+  stand(1, 0, -4); go(EMPTIED + 0.1); const by = m.finds.dropped.filter(d => Math.hypot(d.p[0] - 12, d.p[2] + 8) < 12); assert.equal(by.length, 3); assert.ok(by.some(d => isGold(d.kind)));
 });
 test('G opens a chest from a step away, and does not swap a gun lying behind them', () => {
   const { m, go, body, stand } = landed(), p = m.find(1)!;
   stand(1, 8, -6.2); go(0.2); assert.equal(m.view().chests[wooden], 0);
-  p.weapon.bag = undefined; m.dropped = [{ id: 1, kind: 'rpg', p: [body(1).x, body(1).y, body(1).z + 1] }]; const gun = p.weapon.gun; stand(1, 8, -6.2);
+  p.weapon.bag = undefined; m.finds.dropped = [{ id: 1, kind: 'rpg', p: [body(1).x, body(1).y, body(1).z + 1] }]; const gun = p.weapon.gun; stand(1, 8, -6.2);
   go(TICK, { b: K.DROP }); assert.equal(m.view().chests[wooden], 1); assert.equal(p.weapon.gun, gun);
 });
 test('a find of the sea bed is taken like any other, but no robot goes after one', () => {
   const { m, go, body, stand } = landed(1), i = marksOf(world, 'loot').findIndex(c => c.x === 4 && c.z === -8);
   const lie = () => m.parts.flatMap(q => (q.lies ? [...q.lies()] : [])).find(f => f.p[0] === 4 && f.p[2] === -8)!;
   assert.ok(m.view().sunk[i] > 0); assert.ok(lie().far);
-  const wants = m as unknown as { wants(p: unknown, f: unknown): boolean }, bot = { ...m.find(1)!, id: -5 };
+  const wants = m.finds as unknown as { wants(p: unknown, f: unknown): boolean }, bot = { ...m.find(1)!, id: -5 };
   assert.ok(isRobot(bot.id)); assert.equal(wants.wants(bot, { kind: 'smock', n: 0, far: true }), false); assert.equal(wants.wants(bot, { kind: 'smock', n: 0 }), true);
   stand(1, 4, -8); go(0.3);
   assert.equal(m.view().sunk[i], 0); assert.ok(body(1).ground);
@@ -120,14 +121,14 @@ test('there is a key for each gilded chest, and none in the place of what somewh
   const keys = (l: number[]) => l.filter(n => KINDS[n - 1] === 'key').length, want = marksOf(world, 'chest').filter(c => c.is === 'gilded').length;
   for (const [seed, twist] of [[1, NONE], [2, NONE], [3, NONE], ...DAYS.map((_, i) => [4, i])]) {
     const ctx = { settings: { ...R.defaults(), fill: 0, twist }, players: () => [{ id: 1, name: 'P', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, m = new Splashdown(ctx, seeded(seed), world);
-    assert.equal(keys(m.loot), want);
-    if (twist === NONE) for (const { n, kinds } of Object.values(KNOWN)) assert.ok(m.loot.filter(k => k && kinds.includes(KINDS[k - 1])).length >= n);
+    assert.equal(keys(m.finds.loot), want);
+    if (twist === NONE) for (const { n, kinds } of Object.values(KNOWN)) assert.ok(m.finds.loot.filter(k => k && kinds.includes(KINDS[k - 1])).length >= n);
   }
 });
 test('on a day when every gun is a sniper or a pistol, so are those in chests and on the sea bed', () => {
   const { m, go, body, stand } = landed(1, 3, DAYS.findIndex(d => d.name === 'Sharpshooters’ Day')), seen: Kind[] = m.parts.flatMap(q => (q.lies ? [...q.lies()] : [])).map(f => f.kind);
-  body(1).key = true; stand(1, 12, -7.2); go(0.2); stand(1, 0, -4); go(EMPTIED + 0.1); seen.push(...m.dropped.map(d => d.kind));
-  assert.equal(m.dropped.length, 3); assert.ok(seen.every(k => GUN_OF[k] === undefined || /sniper|pistol/i.test(k)), seen.join());
+  body(1).key = true; stand(1, 12, -7.2); go(0.2); stand(1, 0, -4); go(EMPTIED + 0.1); seen.push(...m.finds.dropped.map(d => d.kind));
+  assert.equal(m.finds.dropped.length, 3); assert.ok(seen.every(k => GUN_OF[k] === undefined || /sniper|pistol/i.test(k)), seen.join());
 });
 test('a diver opens a chest on the sea bed, swimming at it or along the bottom, and takes what was in it and what lies there', () => {
   const sunken = marksOf(world, 'chest').findIndex(c => c.x === 200 && c.z === 67), c = marksOf(world, 'chest')[sunken], lying = marksOf(world, 'loot').findIndex(q => q.x === 190 && q.z === 67);

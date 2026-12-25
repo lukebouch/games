@@ -1,5 +1,5 @@
 // Every kit piece in one place, for tests. Not in the game.
-import { C, Kit, door, win } from '../kit.ts';
+import { C, Kit, door, win } from '../../../engine/kit.ts';
 
 export function testYard() {
   const k = new Kit({ name: 'Test Yard', w: 64, d: 60 });

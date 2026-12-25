@@ -1,5 +1,5 @@
 // The island and the seabed round it as a wave meets them: how high the ground is on a coarse grid, and how much it holds the water back.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { CELL } from './water.ts';
 
 /** How far past the map's edge the grid goes on each side, in metres: room for a wave to bend round the island and for what the shore throws back to get clear. */

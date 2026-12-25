@@ -2,9 +2,9 @@
 import { BoxGeometry, BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial } from 'three';
 import { rgb } from '../../../kit/three/color.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { hash } from '../../paintball/kit.ts';
-import { lit } from '../../paintball/shading.ts';
-import type { World } from '../../paintball/world.ts';
+import { hash } from '../../../engine/kit.ts';
+import { lit } from '../../../engine/shading.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Break } from '../wave/look.ts';
 import { CELL } from './flow.ts';
 import { CRACK, SIDE, type Slide, type Still } from './slide.ts';

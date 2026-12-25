@@ -3,14 +3,16 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, ShaderMaterial, WebGLRenderer, type Fog } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GradientEquirectTexture, PhysicalCamera, ShapedAreaLight, WebGLPathTracer } from 'three-gpu-pathtracer';
-import { bake, type Baked } from '../bake.ts';
-import { HIGHLIGHTS } from '../exposure.ts';
-import { byDay } from '../night.ts';
-import { daylightUrl } from '../ultra.ts';
-import { Field } from '../scene.ts';
-import { pool } from '../water.ts';
-import { indexWorld, type World } from '../world.ts';
+import { bake, type Baked } from '../../../engine/bake.ts';
+import { HIGHLIGHTS } from '../../../engine/exposure.ts';
+import { byDay } from '../../../engine/lamps.ts';
+import { daylightUrl } from './daylight.ts';
+import { Field } from '../../../engine/scene.ts';
+import { pool } from '../../../engine/water.ts';
+import { indexWorld, type World } from '../../../engine/world.ts';
 import { worldOf } from './index.ts';
+import { HAND_BOXES } from '../guns.ts';
+import { TEAM_COLORS } from '../rules.ts';
 
 const FOV = 50;
 /** Samples of each pixel. Fewer is grainy, more is slow. */
@@ -41,7 +43,7 @@ const sheet = () => { const c = document.body.appendChild(document.createElement
 
 let field: { f: Field; canvas: HTMLCanvasElement } | null = null;
 async function drawn(w: World, day: World, b: ReturnType<typeof baked>, eye: Eye) {
-  if (!field) { const canvas = sheet(); field = { f: new Field(canvas), canvas }; }
+  if (!field) { const canvas = sheet(); field = { f: new Field(canvas, { name: 'paintball', hands: HAND_BOXES, sides: TEAM_COLORS, daylight: daylightUrl }), canvas }; }
   const { f, canvas } = field;
   shown(canvas);
   f.setWorld(day, b);

@@ -1,10 +1,10 @@
 // Robots at the wheel: one bound for somewhere far off takes a cart or a buggy that stands by its way, drives as near as it gets, and walks the rest.
 import { angle, mod } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
-import type { Step } from '../../paintball/inbox.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import { sees } from '../../paintball/world.ts';
+import type { Step } from '../../../engine/inbox.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import { sees } from '../../../engine/world.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 import { moveOn, type Drive } from './drive.ts';
 import { waterAt } from './solid.ts';

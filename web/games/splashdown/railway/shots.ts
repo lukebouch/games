@@ -1,7 +1,8 @@
 // The train for scripts/splashdown-models.ts: each livery and load, close to and all together.
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
-import { POSE, fighter } from '../../paintball/models.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { CARS, FLOOR, LOADS, ROOF } from './cars.ts';
 import { LIVERY, car, engineLive, gate, lodger, wheels } from './models.ts';
 
@@ -14,7 +15,7 @@ function one(b: Boxes, i: number, x: number, z: number, yaw: number, livery: num
   car(b, i, livery, load, 7 + livery * 11); b.rig.reset(); if (kind === 'engine') engineLive(b, LIVERY[livery], 0.7, 0.3, 1, 0.8, near); else wheels(b, kind, 0.7, near); if (kind === 'wagon') lodger(b, LOADS[load].is, 2, 0, near);
   b.rig.reset(); b.add = put;
 }
-const on = (b: Boxes, x: number, y: number, z: number, yaw: number, i: number, more = {}) => fighter(b.rig.reset().move(x, y, z).ry(yaw), { ...POSE, c: COLORS[i % COLORS.length], outfit: i % 3, team: -1, ...more });
+const on = (b: Boxes, x: number, y: number, z: number, yaw: number, i: number, more = {}) => fighter(b.rig.reset().move(x, y, z).ry(yaw), { ...POSE, c: COLORS[i % COLORS.length], team: -1, ...more });
 const rails = (b: Boxes, l: number) => { const r = b.rig.reset(); for (const s of [-1, 1]) r.box(0.12, 0.16, l, '#8a909c', s * 0.75, 0.23, 0); for (let i = 0; i < l / 0.7; i++) r.box(2.3, 0.14, 0.3, '#7a5138', 0, 0.08, (i + 0.5) * 0.7 - l / 2); };
 const single = (i: number, livery: number, load: number, eye: At, to: At, more: (b: Boxes) => void = () => {}, fov = 42) => ({ eye, to, fov, size: 16, ground: 0, draw: (b: Boxes) => { rails(b, 14); one(b, i, 0, 0, 0, livery, load); more(b); } });
 const whole = (livery: number, load: number, eye: At, to: At, fov: number, near = true) => ({ eye, to, fov, size: 46, ground: 0, draw: (b: Boxes) => { rails(b, 60); CARS.forEach((c, i) => one(b, i, 0, -c.ahead, 0, livery, load, near)); on(b, 0.4, ROOF, 8, -0.6, 2); on(b, 0.8, FLOOR, 18.3, 2.6, 1); on(b, 0.9, 1.25, -18, 0.8, 0); } });

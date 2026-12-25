@@ -22,7 +22,7 @@ const out = resolve(folder), port = String(21000 + process.pid % 9000), [width, 
 mkdirSync(out, { recursive: true });
 const file = join(root, 'games/splashdown/levels/island.json'), level = JSON.parse(readFileSync(file, 'utf8'));
 if (process.env.PIECES) level.pieces.push(...JSON.parse(readFileSync(process.env.PIECES, 'utf8')));
-const text = JSON.stringify(level), here = (f: string) => JSON.stringify(new URL(`../games/${f}`, import.meta.url).href);
+const text = JSON.stringify(level), here = (f: string) => JSON.stringify(new URL(`../${f}`, import.meta.url).href);
 /** Only in this script's own server: another island, no long wait at the start, and an ear for what the plan wants done. */
 const PATCH = 'data:text/javascript,' + encodeURIComponent(`
   import { registerHooks } from 'node:module';
@@ -33,9 +33,9 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
     const l = JSON.parse(readFileSync(new URL(url), 'utf8')); l.pieces.push(...JSON.parse(readFileSync(changed, 'utf8')));
     return { format: 'json', source: JSON.stringify(l), shortCircuit: true };
   } });
-  const { Splashdown, splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), { pocket } = await import(${here('splashdown/arms/pocket.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
-  const { SETTINGS } = await import(${here('splashdown/rules.ts')}); SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)}; SETTINGS.sky.value = ${Number(process.env.SKY ?? 3)}; if (${robots}) SETTINGS.fill.value = ${robots};
-  const { named } = await import(${here('splashdown/dress/deal.ts')}), town = ${JSON.stringify(process.env.TOWN ? process.env.TOWN.split(',').map(Number) : null)}, dress = ${JSON.stringify(process.env.DRESS?.split(',') ?? null)};
+  const { Splashdown, splashdown } = await import(${here('games/splashdown/match.ts')}), gear = await import(${here('games/splashdown/gear.ts')}), { pocket } = await import(${here('games/splashdown/arms/pocket.ts')}), world = await import(${here('engine/world.ts')}), P = await import(${here('games/splashdown/fight/guns.ts')});
+  const { SETTINGS } = await import(${here('games/splashdown/rules.ts')}); SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)}; SETTINGS.sky.value = ${Number(process.env.SKY ?? 3)}; if (${robots}) SETTINGS.fill.value = ${robots};
+  const { named } = await import(${here('games/splashdown/dress/deal.ts')}), town = ${JSON.stringify(process.env.TOWN ? process.env.TOWN.split(',').map(Number) : null)}, dress = ${JSON.stringify(process.env.DRESS?.split(',') ?? null)};
   if (town || dress) splashdown.start = ctx => new Splashdown(ctx, undefined, undefined, town ?? undefined, dress ? named(dress) : undefined);
   let match = null; const todo = [], tick = Splashdown.prototype.tick, Async = (async () => {}).constructor;
   Splashdown.prototype.tick = function () {
@@ -76,7 +76,7 @@ function visit(page: Page) {
       await wait(500);
     },
     async give(...kinds: string[]) {
-      await ask(`for (const kind of ${JSON.stringify(kinds)}) { const gun = gear.GUN_OF[kind]; if (gun !== undefined) p.weapon.bag = [...P.bagOf(p.weapon).filter(h => h.gun !== gun), gear.gunWith(gun, gear.isGold(kind))].slice(-gear.SLOTS); else if (gear.isPocketed(kind)) pocket(p, kind, gear.POCKET[kind].most); else if (kind === 'smock') m.smocks.add(p.id); else b[kind] = true; }`);
+      await ask(`for (const kind of ${JSON.stringify(kinds)}) { const gun = gear.GUN_OF[kind]; if (gun !== undefined) p.weapon.bag = [...P.bagOf(p.weapon).filter(h => h.gun !== gun), gear.gunWith(gun, gear.isGold(kind))].slice(-gear.SLOTS); else if (gear.isPocketed(kind)) pocket(p, kind, gear.POCKET[kind].most); else if (kind === 'smock') m.finds.smocks.add(p.id); else b[kind] = true; }`);
       await wait(300);
     },
     /** By the server's word for where they look now, so it is right whatever has turned them since. */

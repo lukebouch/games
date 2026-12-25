@@ -1,4 +1,4 @@
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** One long call that breaks at the top, then a few short ones going down: kyow, kyow-kyow-kyow. */

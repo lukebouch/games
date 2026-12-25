@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
-import { buildLevel } from '../../games/paintball/level.ts';
-import { groundAt } from '../../games/paintball/world.ts';
+import { buildLevel } from '../../games/splashdown/level.ts';
+import { groundAt } from '../../engine/world.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), dir = process.env.DRAFT ?? join(root, 'node_modules/.cache/splashdown/draft'), only = process.argv.slice(2);
 const level = JSON.parse(readFileSync(join(dir, 'island.json'), 'utf8')), { places, stops } = JSON.parse(readFileSync(join(dir, 'places.json'), 'utf8'));

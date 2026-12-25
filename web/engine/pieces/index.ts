@@ -1,0 +1,21 @@
+// Every piece that any game's levels may use. A game adds its own in a catalogue on top of these.
+import './buildings.ts';
+import './outdoors.ts';
+import './forest.ts';
+import './underground.ts';
+import './harbour.ts';
+import './islands.ts';
+import './park.ts';
+import './rides.ts';
+import './frontier.ts';
+import './gulch.ts';
+import './express.ts';
+import './court.ts';
+import './fair.ts';
+import './farmland.ts';
+import './alpine.ts';
+import './alp.ts';
+import './pass.ts';
+import './old-town.ts';
+import './camp.ts';
+export { COMMON } from './piece.ts';

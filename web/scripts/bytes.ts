@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Views, type Seen } from '../shared/client/views.ts';
 import { TICK, type ServerMsg } from '../shared/protocol.ts';
 import { worldOf, MAPS } from '../games/paintball/maps/index.ts';
-import { guideOf } from '../games/paintball/nav.ts';
+import { guideOf } from '../engine/nav.ts';
 import type { Headless, Kind } from './bytes/client.ts';
 import { firstLoad } from './bytes/load.ts';
 import { FILES } from '../games/paintball/maps/files.ts';

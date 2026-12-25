@@ -1,5 +1,5 @@
 // How high the sea stands and which way it runs: the one place that swimmers and boats ask, so that whatever moves the sea has only to answer here.
-import { groundAt, watersAt, type World } from '../../paintball/world.ts';
+import { groundAt, watersAt, type World } from '../../../engine/world.ts';
 import { tideAt } from '../wave/tide.ts';
 
 /** The great wave as it is for someone just now: which one, where from, how big, and ticks since it set off. In their body only while there is one, and replaced, never changed. */

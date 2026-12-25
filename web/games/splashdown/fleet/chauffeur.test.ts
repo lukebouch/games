@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { robotId } from '../../../kit/robots.ts';
-import type { Player } from '../../paintball/match.ts';
-import { groundAt, sees } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import { groundAt, sees } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import type { Host } from '../parts.ts';
 import { chauffeur } from './chauffeur.ts';

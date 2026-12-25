@@ -1,8 +1,8 @@
 // The server's side of the places that are different today: puts out what there is to find at each, tells everyone what has just been soaked there that answers, and gets robots down off what they don't climb on.
 import { pick } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../../paintball/protocol.ts';
-import type { World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
 import { wayDown } from '../visitors/server.ts';
 import { statesOf } from './deal.ts';

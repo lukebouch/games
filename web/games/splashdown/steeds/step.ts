@@ -1,7 +1,7 @@
 // Riding an animal, a tick at a time: how it goes for whoever is on it, asking to get on and off, and being pushed aside by one on foot. The server and browsers both run it.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { slide, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { meet, out, waterAt } from '../fleet/solid.ts';

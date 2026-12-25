@@ -1,7 +1,7 @@
 // Stops play to say that their device can't keep up with the lighting they chose, and lowers it if they like. A dialog has the mouse, and a controller, to itself.
 import { button, el } from '../../kit/ui/dom.ts';
-import { LOSES } from './easier.ts';
-import { LIGHTING, type Lighting } from './lighting.ts';
+import { LOSES } from '../../engine/easier.ts';
+import { LIGHTING, type Lighting } from '../../engine/lighting.ts';
 
 export class SlowDialog {
   private dialog = el('dialog', 'pb-slow');

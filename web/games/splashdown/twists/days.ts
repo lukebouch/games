@@ -1,5 +1,5 @@
 // What is different about today. Nearly every match has one surprise, settled as it starts: something everyone has, something about what lies around, or something that comes out of the sky.
-import { PISTOL, RPG, SNIPER } from '../../paintball/rules.ts';
+import { PISTOL, RPG, SNIPER } from '../fight/numbers.ts';
 import { GUN_OF, KINDS, isGold, type Kind, type Worn } from '../gear.ts';
 
 export type Day = {

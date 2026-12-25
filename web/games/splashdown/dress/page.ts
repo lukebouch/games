@@ -1,9 +1,10 @@
 // The island with some of its places in one state or another, drawn as the game draws it, for scripts/splashdown-dress.ts. Nothing in the game imports it.
 import type { Fog, Mesh } from 'three';
-import { bake } from '../../paintball/bake.ts';
-import { buildLevel, type Level } from '../../paintball/level.ts';
-import { Field } from '../../paintball/scene.ts';
-import { groundAt, type World } from '../../paintball/world.ts';
+import { bake } from '../../../engine/bake.ts';
+import { buildLevel } from '../level.ts';
+import { type Level } from '../../../engine/level.ts';
+import { Field } from '../../../engine/scene.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import { find } from '../models.ts';
 import type { Shown } from '../parts.ts';
 import { POSTER } from '../poster/style.ts';
@@ -20,7 +21,7 @@ export type View = { ids: string[]; day: number; from: [x: number, y: number, z:
 let field: Field | null = null, plain: World | null = null, was = '', here: World | null = null, sky: Shown | null = null;
 const told = { sky: [0, 0], phase: 'play', left: 0, tick: 0, flight: { x0: 0, z0: 0, x1: 1, z1: 0, y: 230 } }, frame = () => new Promise(r => requestAnimationFrame(r));
 function open({ ids, day, near }: View) {
-  if (!field) { const canvas = document.body.appendChild(document.createElement('canvas')); canvas.style.cssText = 'display:block;width:100vw;height:100vh'; field = new Field(canvas, false, POSTER); }
+  if (!field) { const canvas = document.body.appendChild(document.createElement('canvas')); canvas.style.cssText = 'display:block;width:100vw;height:100vh'; field = new Field(canvas, { name: 'splashdown', look: POSTER }); }
   const code = named(ids), key = `${code} ${day} ${near}`;
   if (was === key) return field;
   was = key; plain ??= buildLevel(cleared(level as unknown as Level));

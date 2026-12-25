@@ -1,5 +1,5 @@
-// Paintball's messages, and what this game adds to them.
-import type * as K from '../paintball/protocol.ts';
+// Everything the match tells browsers: the fight's messages, and what each part of the island adds to them.
+import type * as K from './fight/messages.ts';
 import type { Find, Kind } from './gear.ts';
 import type { Told as Soaks } from './soak/server.ts';
 import type { Told as Arms } from './arms/arms.ts';

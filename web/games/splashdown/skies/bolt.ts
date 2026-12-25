@@ -1,6 +1,6 @@
 // Lightning, by the match's clock: everyone sees the same bolt come down in the same place at the same moment. It is only to look at, and hurts nobody. Without three.js, which the server does not have: lightning.ts draws it.
-import { hash } from '../../paintball/kit.ts';
-import { ticks } from '../../paintball/rules.ts';
+import { hash } from '../../../engine/kit.ts';
+import { ticks } from '../../../engine/numbers.ts';
 
 /** There is a chance of a bolt once in each this many ticks, somewhere in the first part of them. */
 const EVERY = ticks(5.5);

@@ -4,9 +4,9 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { Splashdown } from '../games/splashdown/match.ts';
 import * as R from '../games/splashdown/rules.ts';
-import * as G from '../games/paintball/rules.ts';
-import { bagOf } from '../games/paintball/physics.ts';
-import { lieAt } from '../games/paintball/world.ts';
+import * as G from '../games/splashdown/fight/numbers.ts';
+import { bagOf } from '../games/splashdown/fight/guns.ts';
+import { lieAt } from '../engine/world.ts';
 import { TICK } from '../shared/protocol.ts';
 import { Tracker } from '../shared/delta.ts';
 

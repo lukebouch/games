@@ -1,8 +1,8 @@
 // What an avalanche does to whoever is in its way, a tick at a time: it takes them off their feet and along with it, sunk in it to the chest, and sets round them where it stops, until they have dug themselves out. The server and browsers both run it.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { groundAt, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { push } from '../wave/swept.ts';

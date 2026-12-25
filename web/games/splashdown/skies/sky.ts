@@ -1,6 +1,6 @@
 // A day's sky as numbers to draw with, and how it goes from one weather to the next.
 import { Color, Vector4 } from 'three';
-import { skyBy, type Sky } from '../../paintball/heavens.ts';
+import { skyBy, type Sky } from '../../../engine/heavens.ts';
 import type { Day, Look } from './days.ts';
 
 export const blank = (): Sky => ({ high: new Color(), air: new Color(), warm: new Vector4(), dusk: new Vector4(), ridge: new Color(), shade: new Color(), cream: new Color(), weather: new Vector4(0, 1, 1, 1), bank: new Vector4(0, 0, 1, 0), near: 110, far: 1050 });

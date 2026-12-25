@@ -1,8 +1,8 @@
 // What stands over one stretch of water, upside down: all there is drawn again, small and seldom, for the water to print in broad slices (water.ts).
 import { Matrix4, type Material, type Mesh, type Object3D, PerspectiveCamera, Plane, type Texture, Vector3, Vector4 } from 'three';
-import { ABOVE, sea } from '../../paintball/sea.ts';
-import { reverse } from '../../paintball/shading.ts';
-import { sees, type World } from '../../paintball/world.ts';
+import { ABOVE, sea } from '../../../engine/sea.ts';
+import { reverse } from '../../../engine/shading.ts';
+import { sees, type World } from '../../../engine/world.ts';
 import { sheetOf } from './finish.ts';
 import type { Ctx, Frame } from './layer.ts';
 

@@ -3,14 +3,14 @@
 import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
-import { bake, rgb } from '../games/paintball/bake.ts';
-import { type Daylight, DENSITY, fieldParts, layout } from '../games/paintball/daylight.ts';
-import { groundColour } from '../games/paintball/land.ts';
+import { bake, rgb } from '../engine/bake.ts';
+import { type Daylight, DENSITY, fieldParts, layout } from '../engine/daylight.ts';
+import { groundColour } from '../engine/land.ts';
 import { FILES } from '../games/paintball/maps/files.ts';
 import { defenseAt, defenseField } from '../games/paintball/maps/defense.ts';
 import { worldOf } from '../games/paintball/maps/index.ts';
-import { byDay } from '../games/paintball/night.ts';
-import type { World } from '../games/paintball/world.ts';
+import { byDay } from '../engine/lamps.ts';
+import type { World } from '../engine/world.ts';
 import type { TraceJob } from './paintball-light-worker.ts';
 
 const WORKER_URL = new URL('./paintball-light-worker.ts', import.meta.url);

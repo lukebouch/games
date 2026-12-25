@@ -1,5 +1,5 @@
 // What carries over kilometres of sea: a volcano, and a ship's horn. Dull and long, as the air takes the edge off.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** A mountain going up, some way off: a thud you feel, then a rumble that rolls round and dies away. */

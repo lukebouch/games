@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../shared/protocol.ts';
 import { isRobot } from '../../kit/robots.ts';
-import * as G from '../paintball/rules.ts';
-import * as K from '../paintball/protocol.ts';
-import * as P from '../paintball/physics.ts';
-import { Predictor } from '../paintball/predict.ts';
-import { groundAt } from '../paintball/world.ts';
+import * as G from './fight/numbers.ts';
+import * as K from './fight/messages.ts';
+import * as P from './fight/guns.ts';
+import { Predictor } from './screen/predict.ts';
+import { groundAt } from '../../engine/world.ts';
 import { kindsOf, manyOf, pocket, settle } from './arms/pocket.ts';
 import { bare } from './bare.ts';
-import { step, type Jumper } from './drop.ts';
+import { type Jumper } from './drop.ts';
 import { POCKET, ROBOT, SLOTS, gunWith, type Kind, type Pocketed } from './gear.ts';
 import { Splashdown } from './match.ts';
 import { likesIn, liking } from './order.ts';
@@ -28,14 +28,14 @@ function alone(settings: Partial<R.Settings> = {}, whole = false) {
   /** With `b` pressed, whatever is in hand held out. */
   const go = (seconds: number, b = 0) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { send({ b: K.holding(hand) | b }); m.tick(); } };
   go(G.COUNTDOWN + 0.2);
-  if (!whole) m.loot.fill(0);
+  if (!whole) m.finds.loot.fill(0);
   const b = me.body as Jumper, x = 120, z = 100;
   delete b.aboard; delete b.air; Object.assign(b, { x, z, y: groundAt(m.world, x, z) + 0.02, vx: 0, vy: 0, vz: 0, ground: true, wade: false });
-  const lay = (...kinds: Kind[]) => { m.dropped = kinds.map((kind, i) => ({ id: 900 + i, kind, p: [b.x, b.y, b.z] as [number, number, number] })); };
+  const lay = (...kinds: Kind[]) => { m.finds.dropped = kinds.map((kind, i) => ({ id: 900 + i, kind, p: [b.x, b.y, b.z] as [number, number, number] })); };
   const give = (...kinds: Pocketed[]) => { for (const k of kinds) { pocket(me, k, 1); settle(me); } };
   const guns = (...g: G.Gun[]) => { for (const gun of g) { me.weapon.bag = [...P.bagOf(me.weapon), gunWith(gun)]; settle(me); } };
   go(0.3);
-  return { m, me, b, go, send, lay, give, guns, hold: (i: G.Item) => { hand = i; }, take: (i: G.Item) => { hand = i; go(0.6); }, lies: () => m.dropped.map(d => d.kind).sort(), bag: () => P.bagOf(me.weapon).map(h => h.gun) };
+  return { m, me, b, go, send, lay, give, guns, hold: (i: G.Item) => { hand = i; }, take: (i: G.Item) => { hand = i; go(0.6); }, lies: () => m.finds.dropped.map(d => d.kind).sort(), bag: () => P.bagOf(me.weapon).map(h => h.gun) };
 }
 const DUCK = itemOf('duck'), SMOKE = itemOf('smoke'), TENT = itemOf('tent'), PAD = itemOf('pad'), RAIN = itemOf('sprinkler');
 
@@ -83,7 +83,7 @@ test('with every slot full, G swaps what is in hand for what lies there, whichev
   lay('sniper'); take(G.RIFLE); go(TICK, K.DROP); assert.deepEqual(b.slots, [G.PISTOL, G.SNIPER, DUCK, TENT, G.GRENADE, SMOKE]); assert.deepEqual(lies(), ['rifle']); assert.equal(me.weapon.gun, G.SNIPER);
   lay('machine'); take(TENT); go(TICK, K.DROP); assert.deepEqual(b.slots, [G.PISTOL, G.SNIPER, DUCK, G.MACHINE, G.GRENADE, SMOKE]); assert.deepEqual(lies(), ['tent']); assert.equal(me.weapon.gun, G.MACHINE);
   hold(G.MACHINE); go(0.3); lay('pad'); go(TICK, K.DROP); assert.deepEqual(b.slots, [G.PISTOL, G.SNIPER, DUCK, PAD, G.GRENADE, SMOKE]); assert.deepEqual(lies(), ['machine']); assert.ok(bag().includes(me.weapon.gun)); assert.equal(bag().length, 2);
-  lay('sprinkler'); take(G.GRENADE); go(TICK, K.DROP); assert.deepEqual(b.slots, [G.PISTOL, G.SNIPER, DUCK, PAD, RAIN, SMOKE]); assert.deepEqual(it.m.dropped.map(d => [d.kind, d.n]), [['grenades', 1]]); assert.equal(me.grenades, 0);
+  lay('sprinkler'); take(G.GRENADE); go(TICK, K.DROP); assert.deepEqual(b.slots, [G.PISTOL, G.SNIPER, DUCK, PAD, RAIN, SMOKE]); assert.deepEqual(it.m.finds.dropped.map(d => [d.kind, d.n]), [['grenades', 1]]); assert.equal(me.grenades, 0);
 });
 test('nobody is ever left without a gun', () => {
   const it = alone(), { b, go, lay, take, lies, bag } = it;
@@ -115,7 +115,7 @@ test('however much they carry nobody crawls, and it never makes them quicker', (
 test('a browser two hundred milliseconds behind has what it chose and moved at once, and it never flickers back', () => {
   const { m: match, me, b, give, guns, go } = alone();
   guns(G.RIFLE, G.SNIPER); give('duck', 'tent'); go(0.3);
-  const ahead = new Predictor(false, false, step), LAG = 6, up: { at: number; run: K.Run }[] = [], down: { at: number; own: K.Own }[] = [];
+  const ahead = new Predictor(), LAG = 6, up: { at: number; run: K.Run }[] = [], down: { at: number; own: K.Own }[] = [];
   // Its controls count from one, as on a new connection.
   me.inbox.reset();
   const shown = () => (ahead.me as Jumper).slots!.join(); let row: Row = b.slots!, wrong = 0, guess = 0, swaps = 0;

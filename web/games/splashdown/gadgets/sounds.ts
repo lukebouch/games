@@ -1,5 +1,5 @@
 // The jetpack's roar, and the hook thrown, caught, wound in and let go.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 /** Seconds that one piece of the roar lasts, and one of the winding in. The next starts halfway, and the two fade into each other. */

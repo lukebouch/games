@@ -2,9 +2,10 @@
 import { AmbientLight, BoxGeometry, BufferAttribute, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { booth, face, figures } from '../poster/booth.ts';
 import { sheetsOf } from '../poster/today.ts';
-import { lit } from '../../paintball/shading.ts';
+import { lit } from '../../../engine/shading.ts';
 import { COLORS } from '../../../shared/protocol.ts';
-import { POSE, fighter } from '../../paintball/models.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { BEG, DIG, GREET, KINDS, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, STRETCH, lookOf } from './kinds.ts';
 import { GLADLY, GOING, MOPES, POINTS, SHAKES, newPal, put, type Pal } from './go.ts';
 import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';

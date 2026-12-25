@@ -1,17 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
-import { buildLevel, type Level } from './level.ts';
-import { faults } from './faults.ts';
+import { buildLevel } from './level.ts';
+import { type Level } from '../../engine/level.ts';
+import { faults as find } from '../../engine/faults.ts';
+import { catalogue } from './pieces/index.ts';
 import { judge, type Check } from './judge.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { FILES } from './maps/files.ts';
-import { fits, newBody, step } from './physics.ts';
-import { IDLE, tidy } from './protocol.ts';
-import { baseAt, isLarge, sees, wadeDepth } from './world.ts';
+import { fits } from '../../engine/body.ts';
+import { newBody, step } from './physics.ts';
+import { IDLE, tidy } from '../../engine/control.ts';
+import { baseAt, isLarge, sees, wadeDepth } from '../../engine/world.ts';
 import { readFileSync } from 'node:fs';
+
+const faults = (l: Parameters<typeof find>[0]) => find(l, catalogue);
 
 const bare = (...pieces: Level['pieces']): Level => ({ name: 't', w: 40, d: 40, pieces: [{ piece: 'hill-zone', x: 15, z: 15 }, ...pieces] });
 

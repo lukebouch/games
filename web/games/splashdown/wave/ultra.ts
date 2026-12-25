@@ -1,8 +1,8 @@
 // The wave's water for Ultra: what the shaders in sea.ts do, in three's shading language, over Ultra's own water. Only fetched when Ultra draws.
 import { abs, attribute, clamp, Discard, dot, float, floor, Fn, fract, If, length, max, min, mix, positionGeometry, select, sin, smoothstep, step, texture, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import type { DataTexture, Node, TextureNode } from 'three/webgpu';
-import type { Place } from '../../paintball/ultra/context.ts';
-import type { Moved } from '../../paintball/ultra/water.ts';
+import type { Place } from '../../../engine/ultra/context.ts';
+import type { Moved } from '../../../engine/ultra/water.ts';
 import { EDGE, JOIN, LACE, type Uniforms } from './sea.ts';
 import { CELL } from './water.ts';
 import { BACK, LONG } from './wave.ts';

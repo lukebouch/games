@@ -1,5 +1,5 @@
 // What the train is made of: how long each car is, where it goes in the train, and what of it is solid. Each is a little world of its own, x to its right and -z the way the engine faces, with the rails' bed at 0, so that people walk about in it just as they do on the ground.
-import { indexWorld, type Box, type Ladder, type World, type WorldData } from '../../paintball/world.ts';
+import { indexWorld, type Box, type Ladder, type World, type WorldData } from '../../../engine/world.ts';
 import { LENGTH, newOn, on, wrap, type On } from './line.ts';
 import { newNow, type Now, type Plan } from './plan.ts';
 

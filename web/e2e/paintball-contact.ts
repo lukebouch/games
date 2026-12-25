@@ -1,6 +1,6 @@
 // A narrow post in front of a wall. Only the contact pass can shade the wall.
 import { DirectionalLight, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
-import { ContactShading } from '../games/paintball/contact-shading.ts';
+import { ContactShading } from '../engine/contact-shading.ts';
 
 const gl = new WebGLRenderer();
 gl.setSize(512, 256);

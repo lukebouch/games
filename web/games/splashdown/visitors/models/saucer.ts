@@ -1,6 +1,6 @@
 // A flying saucer that has broken down: up on a jack at the side of the road, so to speak, with a warning triangle out, a tow truck come for it, and its family having a picnic while they wait.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { BULB, CREAM, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, TEAL, WHITE, both, columns, disc, glow, off, picnic, rod, wheel, type Visitor } from './parts.ts';
 

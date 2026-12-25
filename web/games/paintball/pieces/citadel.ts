@@ -1,4 +1,4 @@
-import { C, door, win, type Kit, type Rect } from '../kit.ts';
+import { C, type Kit, door, win, type Rect } from '../../../engine/kit.ts';
 import { piece } from './piece.ts';
 
 const STONE = '#d4c6ad', ASH = '#847c83', TRIM = '#fff1d1', GOLD = '#ffbf37', INDIGO = '#29458a';

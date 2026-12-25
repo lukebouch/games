@@ -1,7 +1,7 @@
 // Where the island's people can walk: the floors as they really are, jetties, decks and doorsteps among them, a metre at a time and only as far as somebody asks.
 // The server finds the ways, and browsers stand feet on the same floors.
-import { cast, wadeDepth, type Post, type World } from '../../paintball/world.ts';
-import { fits } from '../../paintball/physics.ts';
+import { cast, wadeDepth, type Post, type World } from '../../../engine/world.ts';
+import { fits } from '../../../engine/body.ts';
 import type { Spot } from '../parts.ts';
 import { inTheWay } from '../railway/line.ts';
 import { clear, fieldOf, strewn } from '../toys/toy.ts';

@@ -1,5 +1,5 @@
 // Shapes the visitors share. Everything is built round 0, 0 on level ground at 0, WIDE metres wide at most, with its front to the south.
-import type { Kit } from '../../../paintball/kit.ts';
+import type { Kit } from '../../../../engine/kit.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import type { Kind } from '../../gear.ts';
 

@@ -1,7 +1,7 @@
 // The island's animals and its legend: the server's side as a part of the match. What they do is in herds.ts and legend.ts.
-import * as K from '../../paintball/protocol.ts';
+import * as K from '../fight/messages.ts';
 import { fixed } from '../../../shared/delta.ts';
-import { specOf } from '../../paintball/rules.ts';
+import { specOf } from '../fight/numbers.ts';
 import type { Host, Part } from '../parts.ts';
 import { KINDS as FINDS } from '../gear.ts';
 import { fieldOf } from '../toys/toy.ts';

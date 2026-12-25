@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from 'three';
 import { Rig } from '../../kit/three/rig.ts';
-import { FlyingFish } from './fish.ts';
+import { FlyingFish } from '../../engine/fish.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { Ripples } from './water.ts';
-import { groundAt, waterAt } from './world.ts';
+import { Ripples } from '../../engine/water.ts';
+import { groundAt, waterAt } from '../../engine/world.ts';
 
 const map = (name: string) => worldOf(MAPS.findIndex(m => m.name === name));
 

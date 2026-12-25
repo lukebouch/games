@@ -1,6 +1,6 @@
 // Those who dig: the prospector and the farmer.
 import type { Rig } from '../../../../kit/three/rig.ts';
-import { tint } from '../../../paintball/models.ts';
+import { tint } from '../../../../engine/look.ts';
 import { HEAD, LB, LEAN, LIFT, LL, LO, NOD, RB, RL, RO, SIT, SWAY, TIP, TURN, beat, face, lantern, type Look, type Pose } from '../doll.ts';
 import { brim, full, leg, upright } from './park.ts';
 

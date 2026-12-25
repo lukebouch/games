@@ -1,8 +1,9 @@
 // The server's side of being a seagull: whoever is out for good can be one until the match is over. A gull can do nobody any harm. It eats fries, and it poops on people's heads.
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { FIRE, GADGET, JUMP, type Vec } from '../../paintball/protocol.ts';
-import { cast, segment, waterAt } from '../../paintball/world.ts';
+import { FIRE, GADGET } from '../fight/messages.ts';
+import { JUMP, type Vec } from '../../../engine/control.ts';
+import { cast, segment, waterAt } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
 import { DIZZY, fly, hatch, type Gull } from './fly.ts';
 

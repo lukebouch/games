@@ -1,6 +1,6 @@
 // Where to come in: out of sight, not on top of anyone, and not so far off that there is nobody to find.
-import { eyeOf } from './physics.ts';
-import { sees, type Place, type World } from './world.ts';
+import { eyeOf } from '../../engine/body.ts';
+import { sees, type Place, type World } from '../../engine/world.ts';
 
 export type Other = { x: number; y: number; z: number; crouch: boolean };
 /** Something that happened there `ago` seconds back. */

@@ -1,6 +1,6 @@
 // The sketch somebody holds, on their screen: small in a corner, and large beside the map. It is drawn once, a sliver a frame, on the island as it stands, and comes in as if it were being drawn.
 import { onDevice } from '../../../kit/input/device.ts';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { sketch, type Aim, type Picture } from './pen.ts';
 
 /** Milliseconds of every frame it may have, and dots across it on a computer and on a phone. */

@@ -1,5 +1,5 @@
 // What the legends say, and the noise they make about it. Their calls are heard from right across the island, which is how anybody knows there is something there.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { between, call, mouth } from './sounds.ts';
 
 /** Something under the lake, a long way down. */

@@ -2,7 +2,7 @@
 //
 // The flame heats the air at the mouth, and that takes a moment to mix with the rest, so it goes on rising for a while after the burner stops. What lifts it is how much hotter it is than it needs to be to hang there,
 // which is more with more people in it and more the higher it is. The air slows it as it goes faster, so it never drops: a cold one comes down as a big sheet would.
-import { slide, type World } from '../../paintball/world.ts';
+import { slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { waterAt } from '../fleet/solid.ts';
 import type { Tide } from '../sea/surface.ts';

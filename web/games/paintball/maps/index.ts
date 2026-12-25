@@ -1,5 +1,6 @@
-import type { World } from '../world.ts';
-import { buildLevel, type Level } from '../level.ts';
+import type { World } from '../../../engine/world.ts';
+import { buildLevel } from '../level.ts';
+import { type Level } from '../../../engine/level.ts';
 import oldTown from '../levels/old-town.json' with { type: 'json' };
 import fortPaintball from '../levels/fort-paintball.json' with { type: 'json' };
 import millCreek from '../levels/mill-creek.json' with { type: 'json' };

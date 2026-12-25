@@ -1,9 +1,9 @@
 // A bare page that draws one visitor on a level field as the game draws it, for scripts/splashdown-visitors.ts. Nothing in the game imports it.
 import type { Fog } from 'three';
-import { bake } from '../../paintball/bake.ts';
-import { Kit } from '../../paintball/kit.ts';
-import { byDay } from '../../paintball/night.ts';
-import { Field } from '../../paintball/scene.ts';
+import { bake } from '../../../engine/bake.ts';
+import { Kit } from '../../../engine/kit.ts';
+import { byDay } from '../../../engine/lamps.ts';
+import { Field } from '../../../engine/scene.ts';
 import { find } from '../models.ts';
 import { POSTER } from '../poster/style.ts';
 import { VISITORS } from './visitors.ts';
@@ -23,7 +23,7 @@ function open(id: string) {
   document.title = `${id}: ${w.boxes.length} boxes, ${w.boxes.filter(b => !b.deco).length} solid, ${new Set(w.boxes.map(b => b.axle)).size - 1} moving`;
   field?.dispose(); document.querySelector('canvas')?.remove();
   const canvas = document.body.appendChild(document.createElement('canvas')); canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  field = new Field(canvas, false, POSTER); field.lighting = 'High';
+  field = new Field(canvas, { name: 'splashdown', look: POSTER }); field.lighting = 'High';
   const it = bake(w, true); let r = it.next(); while (!r.done) r = it.next();
   field.setWorld(w, r.value); was = id;
   return v;

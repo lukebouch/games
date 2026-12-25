@@ -1,5 +1,5 @@
 // What grows wild on the island to be eaten: where each likes to be, when it is ripe, and what it does to whoever eats it. Both sides go by this table.
-import { ticks } from '../../paintball/rules.ts';
+import { ticks } from '../../../engine/numbers.ts';
 import type { Season } from '../skies/days.ts';
 
 /** What someone has eaten can be doing to them. The numbers are sent. */

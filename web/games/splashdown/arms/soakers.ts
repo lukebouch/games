@@ -1,12 +1,13 @@
-// The water guns that Paintball's own five are here, in the hands, lying about and in the pickers. Built like Paintball's (guns.ts), to the same reach and for the same grip, but out of bright plastic: a see-through tank whose water goes down as it is fired, a body in the player's colour and an orange tip.
-import { C, GOLD } from '../../paintball/look.ts';
-import { HELD, type Model, type Skin } from '../../paintball/guns.ts';
-import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../../paintball/rules.ts';
+// The five plain water guns, in the hands, lying about and in the slots: bright plastic, with a see-through tank whose water goes down as it is fired. The odd ones are in models.ts.
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
+import { HELD, type Model } from './held.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../fight/numbers.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { GUNS, balloon } from '../poster/body-arms.ts';
 
 const { ink, lens } = C;
-/** Water, water where the light catches it, and the empty part of whatever it is in. The second is Paintball's lens blue, which gun-finish.ts polishes. */
+/** Water, water where the light catches it, and the empty part of whatever it is in. The second is the engine's lens blue, which hand-finish.ts polishes. */
 export const WATER = '#38b6f2', GLEAM = lens, CLEAR = '#e4f7fb';
 const TIP = '#ff8a1f', LIME = '#c6ee3a', WHITE = '#f7fbff', DEEP = '#26365e';
 
@@ -54,10 +55,11 @@ export function waterBalloon(r: Rig, c: string, size: number) {
     .box(s * 0.25, s * 0.16, s * 0.1, WHITE, -s * 0.2, s * 0.3, -s * 0.36).box(s * 0.12, s * 0.02, s * 0.2, WHITE, -s * 0.18, s * 0.5, -s * 0.1);
 }
 
-const BOXES: Skin = {
-  filling: WATER,
-  /** As big as Paintball's, its knot on top, with a band round it that shows better than its colour does in flight. */
-  grenade(r, c) { waterBalloon(r.push().rx(-Math.PI / 2), c, 0.24); r.pop(); if (r.smooth) return; r.box(0.06, 0.02, 0.05, WHITE, -0.05, 0.128, 0.04).box(0.245, 0.035, 0.175, GLEAM).box(0.175, 0.035, 0.245, GLEAM); },
+/** One in the hand or in the air: its knot on top, with a band round it that shows better than its colour does in flight. */
+export function thrownBalloon(r: Rig, c: string) { waterBalloon(r.push().rx(-Math.PI / 2), c, 0.24); r.pop(); if (r.smooth) return; r.box(0.06, 0.02, 0.05, WHITE, -0.05, 0.128, 0.04).box(0.245, 0.035, 0.175, GLEAM).box(0.175, 0.035, 0.245, GLEAM); }
+
+type Plain = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
+const BOXES: Record<Plain, Model> = {
   /** The Soaker: a pump, and a bottle on top. */
   [RIFLE](r, c, fill, _left, kick) {
     const p = plastic(c);
@@ -100,5 +102,6 @@ const BOXES: Skin = {
     r.box(0.27, 0.27, 0.1, p.tip, 0, 0.03, 0.5 + kick * 0.03);
   },
 };
+const either = (g: Plain): Model => (r, c, ...how) => (r.smooth ? GUNS : BOXES)[g]!(r, c, ...how);
 /** Each as round as its poster has it wherever smooth shapes are drawn, and out of boxes everywhere else. */
-export const SOAKERS: Skin = { ...BOXES, ...Object.fromEntries(([RIFLE, SNIPER, PISTOL, MACHINE, RPG] as const).map(g => [g, ((r, c, ...how) => (r.smooth ? GUNS : BOXES)[g]!(r, c, ...how)) satisfies Model])) };
+export const SOAKERS: Record<Plain, Model> = { [RIFLE]: either(RIFLE), [SNIPER]: either(SNIPER), [PISTOL]: either(PISTOL), [MACHINE]: either(MACHINE), [RPG]: either(RPG) };

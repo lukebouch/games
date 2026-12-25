@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
-import { lieAt } from '../../paintball/world.ts';
+import { lieAt } from '../../../engine/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import { PLACES } from '../places.ts';

@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dice } from '../../../kit/testing/match.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Placed } from '../../paintball/level.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../paintball/world.ts';
+import type { Placed } from '../../../engine/level.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { step } from '../drop.ts';
 import type { Kind as Find } from '../gear.ts';
 import { island } from '../island.ts';
@@ -227,7 +227,7 @@ test('matches have answers of their own', () => {
   for (const what of ['tune', 'totems', 'buried'] as const) assert.ok(new Set(answers.map(a => a[what])).size >= 10, what);
 });
 
-const run = (w: World, b: Jumper, m: P.Weapon, yaw: number, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, b, m, K.tidy({ ...K.IDLE, fwd: 1, yaw }), false, i, false); };
+const run = (w: World, b: Jumper, m: P.Weapon, yaw: number, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, b, m, K.tidy({ ...K.IDLE, fwd: 1, yaw }), false, i); };
 test('nobody walks through the solid ones, gets inside one or is stuck on it, and a browser has them where the server does', () => {
   for (const k of KINDS.filter(k => k.solid)) {
     const world = flat(), twin = { ...world }, { all, part } = yard([{ k }], { world }), theirs = new Field(), { toys: l } = part.view();

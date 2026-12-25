@@ -1,6 +1,6 @@
 // What the cloth of each balloon looks like. Each is a solid thing, told by what colour it is at a spot in it: metres to its right, up and back from the middle of its cloth, so that its face is toward -z.
 // Only its skin is kept, smooth, with the edges of its colours cut clean across it (sewn.ts), so from the basket you look up into it.
-import { hash } from '../../paintball/kit.ts';
+import { hash } from '../../../engine/kit.ts';
 import type { Design } from './designs.ts';
 
 export type Skin = (x: number, y: number, z: number) => string | null;

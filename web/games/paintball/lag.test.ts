@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { FOLLOW, MOST_REWIND, PaintballMatch, REWIND, paintball } from './match.ts';
 import { Predictor } from './predict.ts';
 import { TICK } from '../../shared/protocol.ts';

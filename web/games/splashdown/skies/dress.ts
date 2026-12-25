@@ -1,10 +1,10 @@
 // The island as it looks on its day: what grows, what lies on the ground and the roofs, which windows are lit and where the sun stands.
 // Everything that can be touched stays exactly where it is. Boxes keep their places and only change colour, so the world the browser draws still plays as the server's does.
-import { hash } from '../../paintball/kit.ts';
-import { LEAVES } from '../../paintball/night.ts';
-import { lumps } from '../../paintball/undergrowth.ts';
-import type { Heavens } from '../../paintball/heavens.ts';
-import type { Box, World } from '../../paintball/world.ts';
+import { hash } from '../../../engine/kit.ts';
+import { LEAVES } from '../../../engine/lamps.ts';
+import { lumps } from '../../../engine/undergrowth.ts';
+import type { Heavens } from '../../../engine/heavens.ts';
+import type { Box, World } from '../../../engine/world.ts';
 import { dressedFor } from '../poster/today.ts';
 import { DAYS, type Day } from './days.ts';
 import { trim } from './trim.ts';

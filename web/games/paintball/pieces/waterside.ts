@@ -1,6 +1,7 @@
-import { C, door, win, type Kit } from '../kit.ts';
-import { both } from './parts.ts';
-import { num, piece } from './piece.ts';
+import { C, type Kit, door, win } from '../../../engine/kit.ts';
+import { both } from '../../../engine/pieces/parts.ts';
+import { num } from '../../../engine/pieces/piece.ts';
+import { piece } from './piece.ts';
 
 const IVORY = '#fff3d5', INK = '#143955', ORANGE = '#f65a2a', GOLD = '#ffbf36';
 const JADE = '#15716e';

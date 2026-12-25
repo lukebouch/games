@@ -1,9 +1,9 @@
 import * as G from './rules.ts';
-import { C } from './look.ts';
+import { C } from '../../engine/look.ts';
 import { POSE, cloth, fighter, grenade, hands, sentry, banner, type Hold, type Pose } from './models.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { ROLE, drawGun } from './hud.ts';
-import { WOODS } from './guns.ts';
+import { WOODS } from '../../engine/look.ts';
 import { chance } from './chance.ts';
 import { ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
 import { device, forDevice } from '../../kit/input/device.ts';

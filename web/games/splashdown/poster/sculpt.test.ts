@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Kit } from '../../paintball/kit.ts';
-import type { Box } from '../../paintball/world.ts';
+import { Kit } from '../../../engine/kit.ts';
+import type { Box } from '../../../engine/world.ts';
 import { PLACES } from '../dress/places.ts';
 import { partsOf } from '../dress/world.ts';
 import { island } from '../island.ts';

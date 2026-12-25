@@ -1,10 +1,11 @@
 // The server's side of getting wet: how soaked everyone is, what raincoats still keep off, and tanks filling up from whatever water their owner stands in.
-import * as P from '../../paintball/physics.ts';
+import * as P from '../fight/guns.ts';
 import { fixed } from '../../../shared/delta.ts';
-import { waterAt } from '../../paintball/world.ts';
-import { ticks, type Gun } from '../../paintball/rules.ts';
-import { FIRE } from '../../paintball/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
+import { waterAt } from '../../../engine/world.ts';
+import { ticks } from '../../../engine/numbers.ts';
+import { type Gun } from '../fight/numbers.ts';
+import { FIRE } from '../fight/messages.ts';
+import type { Player } from '../fight/players.ts';
 import { LOAD } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { COAT, DRIES, DRIPS, FILLS, TOPS, hitOf } from './rules.ts';

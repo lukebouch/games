@@ -1,8 +1,8 @@
 // The model railway over the station doors. The full-size coaches down the street
 // are walkable cover and stay at their platforms.
-import type { Kit } from '../kit.ts';
-import type { Car, Track, TrackPoint } from '../world.ts';
-import { both } from './parts.ts';
+import type { Kit } from '../../../engine/kit.ts';
+import { both } from '../../../engine/pieces/parts.ts';
+import type { Car, Track, TrackPoint } from '../../../engine/world.ts';
 
 const INK = '#182842', RED = '#e03c24', GOLD = '#ffc03b', CREAM = '#fff1d1', JADE = '#148772';
 const Y = 5.33, X = 8.25, Z = 5.25, R = 8 / Math.PI, STEP = 0.25;

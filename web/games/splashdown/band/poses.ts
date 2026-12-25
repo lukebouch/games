@@ -1,6 +1,6 @@
-// How somebody holds themselves at each instrument, and in each sort of seat, and what is in their hands as they do. The arena draws them so (paintball/arena.ts Hang).
+// How somebody holds themselves at each instrument, and in each sort of seat, and what is in their hands as they do. The arena draws them so (screen/given.ts Hang).
 import type { Rig } from '../../../kit/three/rig.ts';
-import type { Hang } from '../../paintball/arena.ts';
+import type { Hang } from '../screen/given.ts';
 import { CREAM, RED, TAU, both, clamp } from '../toys/craft.ts';
 import type { PoseName } from './company.ts';
 import type { Kind } from './kinds.ts';
@@ -12,7 +12,7 @@ export type Posed = Hang & { hands: [Three, Three]; legs: [[number, number], [nu
 export const newPosed = (): Posed => ({ yaw: 0, pitch: 0, roll: 0, up: CHEST, hands: [[0, 0, 0], [0, 0, 0]], legs: [[0, 0], [0, 0]], nod: 0, turn: 0, ahead: 0, rise: 0 });
 /** From their feet to where they turn about when they lean (arena.ts), and to the joint of their hips, at the size they are drawn. */
 const CHEST = 1.25, HIP = 0.677;
-/** The size they are drawn at, and how high the middle of their hips is before that (paintball/models.ts). */
+/** The size they are drawn at, and how high the middle of their hips is before that (screen/models.ts). */
 const SIZE = 0.94, MIDDLE = 0.67;
 /** How far their hips are over what they sit on, and how long a shin is with the foot on it, and a thigh. */
 export const OVER = 0.1; const SHIN = 0.376, THIGH = 0.3;

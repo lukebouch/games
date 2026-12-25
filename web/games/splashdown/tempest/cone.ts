@@ -1,6 +1,6 @@
 // The funnel in the poster look: one twisted paper cone from the ground to the cloud, in two tones with darker ribbons wound round it. Up close the ribbons come apart, so that whoever is taken up in it can see out.
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, Vector4 } from 'three';
-import { seen } from '../../paintball/shading.ts';
+import { seen } from '../../../engine/shading.ts';
 import { INK, NOISE, PRINT, press, uniforms } from '../poster/press.ts';
 import { CLOUD, type Foot } from './wind.ts';
 

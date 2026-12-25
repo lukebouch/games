@@ -1,6 +1,6 @@
 // The lumberjack contest: two tall poles with a bell each, a heap of logs to climb, a hollow one to run through, a cabin, and a beaver who has won everything.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { axle } from '../../round.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { CREAM, GOLD, INK, NAVY, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, both, columns, disc, off, pennants, rod, turned, type Visitor } from './parts.ts';

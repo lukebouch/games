@@ -4,8 +4,8 @@
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { MAPS } from './maps/index.ts';
-import { circleOf } from './ring.ts';
-import { baseAt } from './world.ts';
+import { radiusOf } from './ring.ts';
+import { baseAt } from '../../engine/world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { Journal as Lines, r1, r2 } from '../../kit/match/journal.ts';
 import type { PaintballMatch, Player } from './match.ts';
@@ -93,7 +93,7 @@ export class Journal {
   }
   private out(e: Extract<K.GameEvent, { e: 'out' }>) {
     const m = this.m, on = m.find(e.on), by = m.find(e.by);
-    if (e.ring || e.sea || !on) return this.write('out', { by: e.by, on: e.on, with: e.sea ? 'sea' : 'ring', ...(on && { at: at(on.body), lasted: this.lasted(on) }) });
+    if (e.ring || !on) return this.write('out', { by: e.by, on: e.on, with: 'ring', ...(on && { at: at(on.body), lasted: this.lasted(on) }) });
     this.write('out', {
       by: e.by, on: e.on, with: this.hits.get(e.on) ?? '', at: at(on.body), lasted: this.lasted(on), crouched: on.body.crouch, gun: this.gun(on),
       ...(by && by !== on && { from: at(by.body), far: r1(Math.hypot(by.body.x - on.body.x, by.body.y - on.body.y, by.body.z - on.body.z)), byGun: this.gun(by), byAlive: by.alive }),
@@ -141,7 +141,7 @@ export class Journal {
     this.write('at', {
       phase: m.phase.name, players,
       ...(m.teams && { score: m.teamScores }),
-      ...(m.ring && { ring: r1(circleOf(m.ring, m.phase.is('play') ? m.phase.left * TICK : Infinity).r) }),
+      ...(m.ring && { ring: r1(radiusOf(m.ring, m.phase.is('play') ? m.phase.left * TICK : Infinity)) }),
       ...(m.onHill && { hill: { ...m.hill } }),
       ...(m.flags && { flags: m.flags.list.map(f => ({ state: f.state, at: at(f), ...(f.by && { by: f.by }) })) }),
       ...(m.nades.length && { nades: m.nades.map(n => ({ by: n.by, at: at(n) })) }),

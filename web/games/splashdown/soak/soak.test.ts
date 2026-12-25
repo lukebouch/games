@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as G from '../../paintball/rules.ts';
-import { bagOf } from '../../paintball/physics.ts';
-import { groundAt, waterAt } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as G from '../fight/numbers.ts';
+import { bagOf } from '../fight/guns.ts';
+import { groundAt, waterAt } from '../../../engine/world.ts';
 import { bare } from '../bare.ts';
 import type { Jumper } from '../drop.ts';
 import { LOAD, gunWith } from '../gear.ts';
@@ -18,7 +18,7 @@ function pair() {
   const all = [1, 2].map(id => ({ id, name: `P${id}`, color: id, connected: true })), seq = new Map<number, number>();
   const m = bare(new Splashdown({ settings: { ...R.defaults(), twist: NONE, fill: 0, party: R.SOLO }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice()));
   const go = (ticks: number, k: Partial<K.Control> = {}) => { for (let i = 0; i < ticks; i++) { for (const { id } of all) { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, b: K.holding(m.find(id)!.weapon.gun), ...(id === 1 ? k : {}) }))] } as never); } m.tick(); } };
-  go(G.ticks(G.COUNTDOWN) + 2); m.loot.fill(0);
+  go(G.ticks(G.COUNTDOWN) + 2); m.finds.loot.fill(0);
   const put = (id: number, x: number, z: number, y = groundAt(m.world, x, z)) => { const b = m.find(id)!.body as Jumper; for (const k of ['aboard', 'air', 'laid', 'swim'] as const) delete b[k]; Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0 }); };
   put(1, 200, 130); put(2, 204, 130); go(2);
   const [me, foe] = [m.find(1)!, m.find(2)!];
@@ -47,11 +47,11 @@ test('they stay as wet as they are for a moment, then dry off, and another hit h
   go(30); assert.ok(wet() < more); go(Math.ceil(1 / DRIES)); assert.equal(wet(), 0);
 });
 test('a raincoat takes the first of it, and comes off once it has had all it can', () => {
-  const { m, foe, hit, wet } = pair(); m.smocks.add(2);
-  hit(G.RIFLE); assert.ok(m.smocks.has(2)); assert.equal(wet(), 0);
-  hit(G.SNIPER); assert.ok(!m.smocks.has(2)); assert.ok(foe.alive);
+  const { m, foe, hit, wet } = pair(); m.finds.smocks.add(2);
+  hit(G.RIFLE); assert.ok(m.finds.smocks.has(2)); assert.equal(wet(), 0);
+  hit(G.SNIPER); assert.ok(!m.finds.smocks.has(2)); assert.ok(foe.alive);
   assert.equal(wet(), Math.round((hitOf(G.RIFLE) + hitOf(G.SNIPER) - COAT) * 100));
-  m.smocks.add(2); hit(G.RIFLE); assert.ok(m.smocks.has(2), 'the next is a whole one');
+  m.finds.smocks.add(2); hit(G.RIFLE); assert.ok(m.finds.smocks.has(2), 'the next is a whole one');
 });
 test('standing in water fills their tank, and a jug’s worth to spare, but not while they fire', () => {
   const { m, go, put, me } = pair();

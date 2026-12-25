@@ -1,6 +1,6 @@
 // Those who are out for the day, one way or another: the ranger, the Finches, the lost tourist and the Otter Patrol.
 import type { Rig } from '../../../../kit/three/rig.ts';
-import { tint } from '../../../paintball/models.ts';
+import { tint } from '../../../../engine/look.ts';
 import { HAIL, HOVER, NAP, OFF, PACK, RISE } from '../act.ts';
 import { HEAD, LB, LEAN, LIFT, LL, LO, NOD, RB, RL, RO, SIT, SWAY, TIP, TURN, beat, face, lantern, swing, type Look, type Pose } from '../doll.ts';
 

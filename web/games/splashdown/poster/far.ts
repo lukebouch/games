@@ -1,8 +1,8 @@
 // The country beyond the edge of the map: islands, cities and mountains kilometres off, as sheets of paper that pale one behind another. What sails and flies about them is drawn by horizon/, with `movers`.
 import { BufferAttribute, BufferGeometry, Color, Mesh, type MeshLambertMaterial } from 'three';
-import type { Baked } from '../../paintball/bake.ts';
-import { farShape } from '../../paintball/far/look.ts';
-import { GLASS, GLOW, LAVA } from '../../paintball/far/sheet.ts';
+import type { Baked } from '../../../engine/bake.ts';
+import { farShape } from '../../../engine/far/look.ts';
+import { GLASS, GLOW, LAVA } from '../../../engine/far/sheet.ts';
 import { FAMILIES, familyOf } from './families.ts';
 import type { Make } from './layer.ts';
 import { INK } from './press.ts';
@@ -13,7 +13,7 @@ const known = new Map<number, number>();
 /** The number of the family that prints a colour, given as seen and in 255ths. */
 function inkOf(r: number, g: number, b: number) { const k = r << 16 | g << 8 | b; let n = known.get(k); if (n === undefined) known.set(k, n = FAMILIES.indexOf(familyOf(r / 255, g / 255, b / 255))); return n; }
 
-/** `made` is what it is made of (paintball/far/sheet.ts) and how much sun gets there. */
+/** `made` is what it is made of (engine/far/sheet.ts) and how much sun gets there. */
 const INKS = `
 int kind = int(vMade.x + .5);
 lit *= vMade.y; on = inkOn(lit, vN);

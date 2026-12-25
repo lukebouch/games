@@ -1,6 +1,6 @@
 // What the train does to whatever is too big to be brushed aside: carts and the like, and the animals people ride. It never runs through them, and it never stops for them either.
 // The server and browsers both run it for whoever is in the saddle.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { meet } from '../fleet/solid.ts';
 import { STEP, room } from '../steeds/ground.ts';
 import { SPEC } from '../steeds/kinds.ts';

@@ -1,10 +1,10 @@
 // The coats an animal hardly ever has. A few are dealt each match by its own numbers, so that everyone in it sees the same, and the browser dyes them as it draws them.
 import type { Light } from '../../../kit/three/boxes.ts';
 import type { Put, Rig } from '../../../kit/three/rig.ts';
-import { hash } from '../../paintball/kit.ts';
+import { hash } from '../../../engine/kit.ts';
 import { rgb } from '../../../kit/three/color.ts';
 import { COLORS } from '../../../shared/protocol.ts';
-import { TEAM_COLORS } from '../../paintball/rules.ts';
+import { TEAM_COLORS } from '../fight/numbers.ts';
 import { INK, GLINT } from './bones.ts';
 import { YOUNG, kindOf, type Name } from './kinds.ts';
 

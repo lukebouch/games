@@ -1,6 +1,6 @@
-// What the animals say. Paintball has a quack, a bleat, a marmot's whistle, an eagle's cry and wings already (paintball/sounds.ts).
-import * as S from '../../paintball/sounds.ts';
-import type { Sound } from '../../paintball/sounds.ts';
+// What the animals say. The engine has a quack, a bleat, a marmot's whistle, an eagle's cry and wings already (engine/sounds.ts).
+import * as S from '../screen/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 export type Kit = Parameters<Sound>[0];
 export const between = (low: number, high: number) => low + Math.random() * (high - low);

@@ -1,6 +1,6 @@
 // Draws a treasure sketch: the island itself from somewhere on it, in ink and pencil on old paper, with a red cross on the ground.
 // It draws from the world's own boxes and ground without the graphics card, a sliver at a time so that no frame waits for it, and comes out the same on every device. It knows nothing of hunts, and runs in Node as well.
-import { groundAt, type Box, type World } from '../../paintball/world.ts';
+import { groundAt, type Box, type World } from '../../../engine/world.ts';
 
 /** Where a sketch is drawn from: an eye, the way it looks, how much it takes in (the tangent of half its height), and where the cross goes on the ground. */
 export type Aim = { x: number; y: number; z: number; yaw: number; pitch: number; wide: number; cross: { x: number; y: number; z: number }; /** Which paper, and how the hand shook. */ seed: number };

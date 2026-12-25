@@ -1,77 +1,44 @@
 // What the match and the browser say to each other. Positions are metres, y up, `y` of a player is their feet.
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
+export * from '../../engine/control.ts';
+import type { Packed, Vec } from '../../engine/control.ts';
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Weapon } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { BROUGHT, LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Brought, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
-/** USE throws or places what is in hand, once for each control that has it, and DROP likewise puts down or picks up their gun, in Capture the Flag. ITEM is what that is, three bits of it and then two more for what another game on this engine brings: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
-export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 12583024, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576, GADGET = 2097152, MOVE = 1056964608, BUTTONS = 1073741823;
-export const holding = (item: Item) => (item & 7) << 4 | item >> 3 << 22;
-export const itemOf = (k: { b: number }) => (k.b >> 4 & 7 | (k.b >> 22 & 3) << 3) as Item;
-/** In a game where what they carry has places they choose themselves: what is in one of them changes places with what is in another, once for each control that has it, both counted from 0, below 8. The same one twice moves nothing. */
-export const moving = (from: number, to: number) => from << 24 | to << 27;
-export const moveOf = (k: { b: number }): readonly [from: number, to: number] | null => { const from = k.b >> 24 & 7, to = k.b >> 27 & 7; return from === to ? null : [from, to]; };
+/** USE throws or places what is in hand, once for each control that has it, and DROP likewise puts down or picks up their gun, in Capture the Flag. ITEM is what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
+export const FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576;
+export const holding = (item: Item) => item << 4;
+export const itemOf = (k: { b: number }) => (k.b >> 4 & 7) as Item;
 export const bright = (level: number) => level << 13 & BRIGHT;
 export const gunBright = (level: number) => level << 17 & GUN_BRIGHT;
 /** Untrusted: past the brightest is the brightest. */
 export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT) >> 13);
 export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
-/** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
-export type Control = {
-  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP | GADGET | MOVE. */
-  b: number;
-  /** -1 to 1: right of, and ahead of, where they look. */
-  side: number; fwd: number;
-  yaw: number; pitch: number;
-};
-export const IDLE: Control = { b: 0, side: 0, fwd: 0, yaw: 0, pitch: 0 };
-export const MAX_PITCH = 1.55;
-/** Rounds and limits a control. The browser does this before predicting with it. */
-export function tidy(k: Control): Control {
-  const r = (n: number) => Math.round(Math.max(-1, Math.min(1, n)) * 100) / 100, a = (n: number) => Math.round(n * 1e4) / 1e4;
-  return { b: k.b & BUTTONS, side: r(k.side), fwd: r(k.fwd), yaw: a(Math.atan2(Math.sin(k.yaw), Math.cos(k.yaw))), pitch: a(Math.max(-MAX_PITCH, Math.min(MAX_PITCH, k.pitch))) };
-}
-/** [seq, buttons, side * 100, fwd * 100, yaw * 1e4, pitch * 1e4], all whole numbers. */
-export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
 export type Input = Run | SetRank;
 /** An admin puts player `id` at rank `n` (from 1 to rules.ts SET_RANKS). Anyone else's is ignored. */
 export type SetRank = { a: 'rank'; id: number; n: number };
-export const MAX_BATCH = 12;
-/** `k` must be tidy. */
-export const pack = (seq: number, k: Control): Packed => [seq, k.b, Math.round(k.side * 100), Math.round(k.fwd * 100), Math.round(k.yaw * 1e4), Math.round(k.pitch * 1e4)];
-/** Reads one untrusted packed control, or null if it is nonsense. Gives back exactly what was packed. */
-export function unpack(p: unknown): { seq: number; k: Control } | null {
-  if (!Array.isArray(p) || p.length !== 6 || !p.every(n => Number.isSafeInteger(n)) || p[0] < 1) return null;
-  const [seq, b, side, fwd, yaw, pitch] = p as Packed;
-  if (b < 0 || b > BUTTONS || Math.abs(side) > 100 || Math.abs(fwd) > 100 || Math.abs(yaw) > 31416 || Math.abs(pitch) > MAX_PITCH * 1e4) return null;
-  return { seq, k: { b, side: side / 100, fwd: fwd / 100, yaw: yaw / 1e4, pitch: pitch / 1e4 } };
-}
-
 // ---- Server to browser, 30 times a second. Everything here is filled by the match.
-
-export type Vec = [x: number, y: number, z: number];
-/** Rounds for sending. Own state in `Own.me` is never rounded. */
-export const mm = (n: number) => Math.round(n * 1000) / 1000;
 
 /** ready: the countdown, frozen. switch: the completed round, before changing roles. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'switch' | 'over';
 
 /** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle, unless ROCKETING says it is the RPG. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. BRINGING is three more for a gun another game brings, counted from 1, or 0 for one of Paintball's own. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016, ROCKETING = 4194304, BRINGING = 58720256;
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016, ROCKETING = 4194304;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => level << 16 & GLARE;
 export const glareOf = (f: number) => Math.min(LEVELS - 1, (f & GLARE) >> 16);
 export const gunGlare = (level: number) => level << 19 & GUN_GLARE;
 export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
-export const GUN_BITS = SNIPING | PISTOLING | ROCKETING | BRINGING;
-export const gunBits = (g: Gun) => g >= BROUGHT ? g - BROUGHT + 1 << 23 : g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : g === RPG ? ROCKETING : 0;
-export const gunOf = (f: number): Gun => f & BRINGING ? ((f & BRINGING) >> 23) + BROUGHT - 1 as Gun : f & ROCKETING ? RPG : (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
+export const GUN_BITS = SNIPING | PISTOLING | ROCKETING;
+export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : g === RPG ? ROCKETING : 0;
+export const gunOf = (f: number): Gun => f & ROCKETING ? RPG : (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
 export type PlayerView = {
   car?: number;
   /** Below 0 for a robot, which also has its name here. */
@@ -96,10 +63,10 @@ export type PlayerView = {
 /** A paintball in flight. `at` and `v` are as fired, at the end of server tick `tick`. It flies exactly as physics.ts stepBall does. */
 export type BallView = { b: number; by: number; seq: number; tick: number; at: Vec; v: Vec; gun: Gun; /** A sentry's of theirs fired it, so no control of theirs did. */ sentry?: 1 };
 /** A mark left on the world. `by` gives the colour, and `c` is that colour's index: team in team modes, else room colour, so it outlives a player who left. */
-export type Paint = { b: number; by: number; c: number; at: Vec; n: Vec; /** From a gun that leaves a mark of its own (rules.ts GunSpec `leaves`). */ gun?: Brought };
-export type Splat = { by: number; on: number; /** Caught outside Elimination's ring, so `by` is themselves. */ ring?: 1; /** Ran out of breath under water, likewise. */ sea?: 1 };
-/** How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, out of breath under water, away too long, or they came after it began. */
-export type Fate = 'splat' | 'ring' | 'sea' | 'away' | 'late';
+export type Paint = { b: number; by: number; c: number; at: Vec; n: Vec };
+export type Splat = { by: number; on: number; /** Caught outside Elimination's ring, so `by` is themselves. */ ring?: 1; };
+/** How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, away too long, or they came after it began. */
+export type Fate = 'splat' | 'ring' | 'away' | 'late';
 
 /** Each has an `id` one higher than the one before, over the whole match. Ignore any id not above the highest seen. */
 export type GameEvent = { id: number } & (
@@ -108,11 +75,11 @@ export type GameEvent = { id: number } & (
   /** Ball `b` hit the world. Water splashes instead of keeping paint. `n` is the face's normal. Draw it here even if your own copy of the ball hit something else. */
   | ({ e: 'paint'; /** Part of a blast, which makes its own noise. */ quiet?: 1 } & Paint)
   | { e: 'toss'; by: number; at: Vec }
-  /** A grenade went off, or with `rocket` an RPG's rocket, whose blast is smaller, or what `gun` fires. What it painted and hit have events of their own. */
-  | { e: 'boom'; by: number; at: Vec; rocket?: 1; gun?: Brought }
+  /** A grenade went off, or with `rocket` an RPG's rocket. What it painted and hit have events of their own. */
+  | { e: 'boom'; by: number; at: Vec; rocket?: 1 }
   | { e: 'placed'; by: number; at: Vec }
   /** Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base or friendly fire rules stopped it counting. */
-  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1; /** It got them wetter, but not out. */ wet?: 1 }
+  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }
   /** Ball `b` of `by`'s hit a sentry of the other side. `n` faces back along its flight. */
   | { e: 'ding'; b: number; by: number; at: Vec; n: Vec }
   /** A sentry of `of`'s was broken by `by`. */

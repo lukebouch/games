@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { Kit } from './kit.ts';
-import type { World } from './world.ts';
+import { Kit } from '../../engine/kit.ts';
+import type { World } from '../../engine/world.ts';
 import { testYard } from './maps/test-yard.ts';
 
 const make = (f: (k: Kit) => void): World => { const k = new Kit({ name: 't', w: 20, d: 20 }); k.zone(0, 0, 0, 2, 2); f(k); return k.done(); };

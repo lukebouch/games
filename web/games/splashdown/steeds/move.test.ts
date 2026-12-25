@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as K from '../../paintball/protocol.ts';
-import { groundAt, indexWorld, type Box, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import { groundAt, indexWorld, type Box, type World } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import { waterAt } from '../fleet/solid.ts';
 import { strew } from '../toys/toy.ts';

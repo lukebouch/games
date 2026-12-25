@@ -1,5 +1,5 @@
 // How the pieces of a noise that goes on are laid over each other.
-import type { Sound } from '../paintball/sounds.ts';
+import type { Sound } from '../../engine/sounds.ts';
 
 const STEPS = 8;
 /** What to play one piece, `len` seconds long, through. It swells to `vol` and fades, so that pieces that each start halfway through the last are as loud all through. */

@@ -1,12 +1,12 @@
 // Everything that moves out past the edge of play, in blocks: big, plain ones, as it is all seen from half a kilometre and more. Each faces -z with the sea at 0.
 // Nothing is laid flat over anything else, as from that far off the two would flicker.
 import type { Boxes } from '../../../kit/three/boxes.ts';
-import { hash } from '../../paintball/kit.ts';
+import { hash } from '../../../engine/kit.ts';
 import { DESIGNS } from '../balloons/designs.ts';
 import { CLOTHS } from '../balloons/looks.ts';
 import type { At } from './routes.ts';
 
-/** What a block is made of, for the far scenery's own finish (paintball/far/sheet.ts), then how open it is and how much sun it gets. */
+/** What a block is made of, for the far scenery's own finish (engine/far/sheet.ts), then how open it is and how much sun it gets. */
 const finish = (kind: number) => [kind, 1, 1, 1] as const;
 export const SOLID = finish(0), GLASS = finish(1), SPRAY = finish(2), GLOW = finish(3), LAVA = finish(4), SOFT = finish(5);
 const { abs, cos, max, min, sin, PI } = Math;

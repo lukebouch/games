@@ -1,9 +1,9 @@
 // What a robot is about between fights, where it goes to do it, and the sums a person does by eye: which way a spot looks out, and how hard to lob a grenade.
 // Who a robot is decides what it likes doing; the moment decides what it does now, so one keeps rushing and another keeps to the roofs, but not always.
 import * as G from './rules.ts';
-import { cast, inZone, lieAt, sees, segment, type World } from './world.ts';
+import { cast, inZone, lieAt, sees, segment, type World } from '../../engine/world.ts';
 import { newBody, type Body } from './physics.ts';
-import { nodeAt, type Guide } from './nav.ts';
+import { nodeAt, type Guide } from '../../engine/nav.ts';
 import { placeFor } from './gear.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
 import type { Mood, Temper } from './temper.ts';

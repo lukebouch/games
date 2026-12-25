@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import * as G from '../../paintball/rules.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import type { Player } from '../../paintball/match.ts';
-import { groundAt, overlaps, type World } from '../../paintball/world.ts';
+import * as G from '../fight/numbers.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import type { Player } from '../fight/players.ts';
+import { groundAt, overlaps, type World } from '../../../engine/world.ts';
 import { survey } from '../balloons/place.ts';
 import { resting } from '../balloons/fly.ts';
 import { BASKET } from '../balloons/shape.ts';

@@ -1,5 +1,5 @@
-// Which of a world's boxes grow, and what each plant they make up is to be drawn as. The boxes say which piece they are of (`part`, paintball/level.ts), and a day has given them its colours (skies/dress.ts).
-import type { Box, Part, World } from '../../paintball/world.ts';
+// Which of a world's boxes grow, and what each plant they make up is to be drawn as. The boxes say which piece they are of (`part`, engine/level.ts), and a day has given them its colours (skies/dress.ts).
+import type { Box, Part, World } from '../../../engine/world.ts';
 import { DAYS } from '../skies/days.ts';
 import { FAMILIES, type Family, familyNumber, inkOf, parsed } from './families.ts';
 import type { Prim } from './growth-shapes.ts';

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as G from '../../paintball/rules.ts';
-import { cast, groundAt, indexWorld, overlaps, type World } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import * as G from '../fight/numbers.ts';
+import { cast, groundAt, indexWorld, overlaps, type World } from '../../../engine/world.ts';
 import { bare } from '../bare.ts';
 import type { Jumper } from '../drop.ts';
 import { island } from '../island.ts';

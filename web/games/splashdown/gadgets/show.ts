@@ -1,9 +1,9 @@
 // What the browser draws and says of the jetpack and the hook: flames, smoke, the rope, how people are held by them, and what they wear.
-import { BACK } from '../../paintball/models.ts';
-import { ALIVE } from '../../paintball/protocol.ts';
+import { BACK } from '../screen/models.ts';
+import { ALIVE } from '../fight/messages.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
-import type { Hang } from '../../paintball/arena.ts';
+import type { Hang } from '../screen/given.ts';
 import type { Frame, Rig } from '../../../kit/three/rig.ts';
 import { bubbler } from '../sea/bubbles.ts';
 import { seaAt } from '../sea/surface.ts';

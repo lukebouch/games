@@ -1,6 +1,6 @@
 // A tea party at the middle of The Maze. The pot stands on a heap of books over the hedges, where everybody can see it, and pours into the fountain. The guests came in fancy dress some time ago, and jellies in the dead ends throw whoever steps on one over the hedges.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { BONE, BULB, CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, SKY, TEAL, TIMBER, WHITE, both, bulbs, pennants, rod, turned, type P3 } from '../../visitors/models/parts.ts';
 import { chance, type State } from '../state.ts';
 import { chime, snore } from '../sounds.ts';

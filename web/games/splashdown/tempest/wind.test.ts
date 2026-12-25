@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import { groundAt } from '../../paintball/world.ts';
+import { groundAt } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import type { Cable } from '../rides/lines.ts';
 import { EASES, gone, halt, halted } from './halts.ts';

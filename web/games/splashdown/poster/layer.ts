@@ -1,5 +1,5 @@
 // What the look is put together from. Each layer has a file of its own and minds one part of the picture.
-import type { Drawn, Frame, Set } from '../../paintball/style.ts';
+import type { Drawn, Frame, Set } from '../../../engine/style.ts';
 import type { DirectionalLight } from 'three';
 
 export type { Frame, Set };

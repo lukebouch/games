@@ -1,6 +1,6 @@
 // Where what lives in the sea can go: rounds to swim, each tried against the whole world once when it is chosen, so that nothing needs asking while it swims.
-import { airy, groundAt, overlaps, type World } from '../../paintball/world.ts';
-import { hash } from '../../paintball/kit.ts';
+import { airy, groundAt, overlaps, type World } from '../../../engine/world.ts';
+import { hash } from '../../../engine/kit.ts';
 
 /** How many places a round is kept as, evenly along it. Five numbers for each: x, y, z, how far anything can stray to a side there, and how far up or down. */
 export const STEPS = 64, WIDE = 5;

@@ -1,7 +1,7 @@
 // The great wave's own water in the poster look, on the shapes that wave/sea.ts gives it: the same sheets as the still sea, a face cut in bands that pale towards the lip, and foam in paper lace.
 import { DoubleSide, ShaderMaterial, type IUniform } from 'three';
-import { seen } from '../../paintball/shading.ts';
-import type { Ripples } from '../../paintball/water.ts';
+import { seen } from '../../../engine/shading.ts';
+import type { Ripples } from '../../../engine/water.ts';
 import { FAMILIES } from './families.ts';
 import { INK, NOISE, PRINT, uniforms } from './press.ts';
 import { WATER, wet } from './water-ink.ts';

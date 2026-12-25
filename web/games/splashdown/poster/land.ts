@@ -1,9 +1,9 @@
 // The ground. Near by it is just as it is walked on, metre by metre, but for cliffs too steep to stand on, which are cut into facets. Further off
 // all of it is cut into bigger ones, so that a hillside is a few flat sheets from the air and not a thousand little steps. Either way colours meet in curves.
 import { Box3, BufferAttribute, BufferGeometry, DataTexture, Mesh, NearestFilter, Vector2 } from 'three';
-import { seen } from '../../paintball/shading.ts';
-import { seaLevel } from '../../paintball/bake.ts';
-import type { World } from '../../paintball/world.ts';
+import { seen } from '../../../engine/shading.ts';
+import { seaLevel } from '../../../engine/bake.ts';
+import type { World } from '../../../engine/world.ts';
 import { FAMILIES, familyNumber, type Family } from './families.ts';
 import type { Make } from './layer.ts';
 import { STEP } from './level.ts';

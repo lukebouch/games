@@ -1,7 +1,7 @@
 // Capture the Flag. Each side's flag starts on its stand. Touch the other side's to carry it off, and bring it to your own stand, with your own flag on it, to score.
 // A dropped flag lies where it fell until it goes home by itself: its own side can't send it back sooner, only stand over it.
 import * as G from './rules.ts';
-import { baseAt, cast, type World } from './world.ts';
+import { baseAt, cast, type World } from '../../engine/world.ts';
 import type { FlagDid, FlagState } from './protocol.ts';
 import type { Player } from './match.ts';
 

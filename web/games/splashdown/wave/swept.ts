@@ -1,8 +1,8 @@
 // What moving water does to whoever is in it, a tick at a time: it slows them, pushes them along, and if it is deep and fast enough takes them off their feet. The server and browsers both run it.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { airy, slide, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { airy, slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt, type Surface } from '../sea/surface.ts';

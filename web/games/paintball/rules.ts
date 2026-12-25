@@ -1,6 +1,10 @@
 import { defineGame } from '../../kit/game.ts';
+import type { Crowds } from '../../engine/level.ts';
 import type { Own, View } from './protocol.ts';
 import type { Input } from './wire.ts';
+export type { Crowds };
+export * from '../../engine/numbers.ts';
+import { ticks } from '../../engine/numbers.ts';
 import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 
 /** In the order of MAPS in maps/index.ts. */
@@ -59,8 +63,6 @@ export const isFlag = (mode: number) => mode === CAPTURE_FLAG;
 export const mostFor = (seats: number, mode: number) => (isTeams(mode) ? seats : MOST);
 /** The `fill` options after None, as a level names them. */
 export const FILLS = ['few', 'normal', 'lots'] as const;
-/** How many players, robots included, a map wants for each `fill`. */
-export type Crowds = Record<(typeof FILLS)[number], number>;
 /** For a level that doesn't say. */
 export const CROWDS: Crowds = { few: 2, normal: 6, lots: MOST };
 /** How many robots play when a match starts with this many people, on a map that wants these crowds, where `most` may play in all. */
@@ -85,8 +87,6 @@ export const TEAM_NAMES = ['Red', 'Blue'];
 export const OUTFIT_NAMES = ['Rookie', 'Pro', 'Trooper'];
 export const outfitOf = (rank: number) => Math.min(Math.max(rank, 1), OUTFIT_NAMES.length) - 1;
 
-/** Player ticks are TICK (1/60 s). Countdowns kept in ticks end at 0. */
-export const ticks = (seconds: number) => Math.round(seconds / TICK);
 /** Seconds out after a splat. Paint goes through the splatter's own team. */
 export const RESPAWN = 5;
 /** The same for defenders in Attack & Defend, who come back right at the point, so that splatting them opens it for a while. */
@@ -112,40 +112,15 @@ export const BEHIND = 0.1;
  */
 export const GUESS_AHEAD = 0.1;
 
-// The player, in metres and seconds. `y` is always the feet.
-export const HALF = 0.3, TALL = 1.8, LOW = 1.2, EYE = 1.65, EYE_LOW = 1.05;
-/** TUCK is crouching off the ground, which a jump up into a crawl space needs. */
-export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
-/** How fast an elevator carries you, in metres a second. */
-export const LIFT = 4;
-export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
-/**
- * The elytra, which everyone has when the match's `elytra` setting is on, flies from a double tap of jump, the second within DOUBLE_TAP ticks and in the air, until they land.
- * Its wing pushes back GLIDE_GRIP of their speed across it for each metre a second they go, keeping GLIDE_KEEP of what
- * that takes as speed ahead, or when going backward pushes back GLIDE_STALL of it, while the air takes GLIDE_DRAG
- * likewise, and they go no faster than GLIDE_TOP metres a second. Each shot in flight kicks them SHOT_KICK metres a
- * second opposite to where they fire, scaled by the gun's `lift`, though rising no faster than MAX_RISE. Shots do not
- * kick them until they are flying.
- */
-export const DOUBLE_TAP = ticks(0.5);
-export const GLIDE_GRIP = 0.5, GLIDE_KEEP = 0.9, GLIDE_DRAG = 0.006, GLIDE_STALL = 0.1, GLIDE_TOP = 30, SHOT_KICK = 4, MAX_RISE = 5 * Math.SQRT2;
-export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
-/** How close a player's middle may come to the edge of the world. */
-export const EDGE = 0.5;
-/** How high the sky goes over a map's ground, as far as the ring's wall reaches. */
-export const CEILING = 48;
-
 // The rifle and its balls.
 export const HOPPER = 30, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
-export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
+export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2);
 /** How far to either side a ball may stray, in radians, by whether whoever fires it is still, moving or in the air. Crouching makes no difference. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
 export const LOOSE = { still: 0.0119, move: 0.01764, air: 0.0602 }, STEADY = 0.15;
 /** Slower than this is standing still, in metres a second. */
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
-/** And with calm hands (physics.ts Body), which only Splashdown gives anyone. */
-export const CALM = 0.55;
 /**
  * The RPG is fired from the map: its rocket is lobbed high to come down on a spot chosen there, at most ROCKET_REACH metres off on the level,
  * which is as far as its speed carries it at 45 degrees. It never leaves lower than ROCKET_PITCH, so it can't be fired straight at anyone.
@@ -160,38 +135,15 @@ export const GUNS = [
   { name: 'RPG', lift: 3, hopper: 1, fire: ticks(0.9), reload: ticks(3.2), speed: ROCKET_SPEED, gravity: ROCKET_SPEED ** 2 / ROCKET_REACH, life: ticks(6), zoom: 1, tight: 0.3, pace: 0.8, sway: 1, shake: 0.03, rise: 0, settle: 0, recover: 4 },
 ] as const;
 export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3, RPG = 4;
-type Stock = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
-/** Guns that another game on this engine brings, which nobody in Paintball can have. They are numbered from BROUGHT, past everything else in the hotbar. */
-export const BROUGHT = 8;
-export type Brought = 8 | 9 | 10 | 11 | 12 | 13 | 14;
-export type Gun = Stock | Brought;
-export const isBrought = (g: Gun | undefined): g is Brought => g !== undefined && g >= BROUGHT;
-/** What a gun is like. All but the numbers of GUNS are only for guns that are brought. */
-export type GunSpec = { [K in Exclude<keyof (typeof GUNS)[number], 'name'>]: number } & {
-  name: string;
-  /** Several balls at once, at most `wide` off where it points, as a share of how far they have gone. */ fan?: { n: number; wide: number };
-  /** How many times its balls bounce, and how much of their speed they keep each time. */ hops?: { n: number; keep: number };
-  /** Its balls lose this share of their speed each tick until they only go as `to` says, in metres a second: carried off by the wind. */ drift?: { by: number; to: readonly [x: number, y: number, z: number] };
-  /** How big its balls are, as the distance from their middle at which they touch someone. */ size?: number;
-  /** They go off where they stop, painting everyone within `reach` metres that they can see, and fling paint `marks` ways. */ blast?: { reach: number; marks: number };
-  /** Nobody hears it but whoever is right beside it, and firing gives nobody away. */ quiet?: true;
-  /** How far off it is best fired from, in metres, for robots. */ best: number;
-  /** What it leaves where a ball lands, in place of a splash: square flecks, each so far across the surface and up it, and so big. */ leaves?(seed: number): readonly (readonly [u: number, v: number, size: number])[];
-};
-const SPECS: (GunSpec | undefined)[] = GUNS.map(g => ({ ...g, best: 0 }));
-/** Tells the engine what a gun it is brought is like. */
-export const bring = (g: Brought, spec: GunSpec) => { SPECS[g] = spec; };
-export const specOf = (g: Gun) => SPECS[g]!;
+export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
+export type GunSpec = { [K in Exclude<keyof (typeof GUNS)[number], 'name'>]: number } & { name: string };
+export const specOf = (g: Gun): GunSpec => GUNS[g];
 /** How far a gun's balls carry, in metres, before they are gone. */
-export const reachOf = (g: Gun) => { if (g === RPG) return ROCKET_REACH; const { speed, life, best, drift, gravity } = specOf(g), far = speed * life * TICK; return drift ? best * 1.6 : g >= BROUGHT ? Math.min(far, speed * speed / gravity) : far; };
+export const reachOf = (g: Gun) => { if (g === RPG) return ROCKET_REACH; const { speed, life } = specOf(g); return speed * life * TICK; };
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
 export const GRENADE = 5, SENTRY = 6, THERMAL = 7;
-/** What another game brings to throw or set down, each kind a number of its own from here to 31. */
-export const THING = 16;
-export type Bring = typeof THING | 17 | 18 | 19 | 20 | 21 | 22 | 23;
-export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL | Bring;
-export const isBring = (i: Item): i is Bring => i >= THING;
+export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
 export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'RPG', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
 export const slotOf = (i: Item) => (i < GRENADE ? 1 : i - GRENADE + 2);
@@ -248,15 +200,11 @@ export const BARE_PACE = 2, GUN_REACH = 1.5;
 
 // At night. Everyone has a flashlight and thermal binoculars, the rifle lights up when they look down it, and the sniper's scope sees in the dark.
 export const isNight = (s: { time: number }) => s.time === 1;
-/** Half of how wide a flashlight shines, in radians, and how far, at the middle brightness. */
-export const BEAM = 0.8, BEAM_FAR = 32;
 /** How many brightnesses a light has, dim and broad to bright and narrow, and which it starts at. */
 export const LEVELS = 5, LEVEL = 2;
-/** How near to a lamp someone has to be to show, and how near to you with no light at all. */
-export const LAMP_NEAR = 4.5, DARK_NEAR = 6;
 /** How many times nearer the binoculars bring things. Their view is narrow, and the sniper's narrower still. */
 export const THERMAL_ZOOM = 2.4;
 
-/** How many old paint marks the server remembers for newcomers, and about how many a browser keeps on the walls. */
-export const PAINT_KEPT = 5000, FEED_KEPT = 5;
+/** How many of the latest splats the feed shows. */
+export const FEED_KEPT = 5;
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

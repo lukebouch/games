@@ -1,6 +1,6 @@
 // Bubbles off whoever swims, falls in or burns a jetpack under water: as soft and light as those that come up from the vents.
 import { clamp } from '../../../kit/math.ts';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Stage } from '../parts.ts';
 import { Motes } from './life-motes.ts';
 

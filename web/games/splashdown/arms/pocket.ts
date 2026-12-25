@@ -1,7 +1,7 @@
-// What somebody carries to throw or set down, any number of kinds of it, and the slot that each of those and each gun of theirs is in. Grenades and sentries are counted where Paintball counts them, and the rest on the body, so that their browser has it too.
-import type { Player } from '../../paintball/match.ts';
-import { isGun, type Held } from '../../paintball/physics.ts';
-import { GRENADE, SENTRY, type Item } from '../../paintball/rules.ts';
+// What somebody carries to throw or set down, any number of kinds of it, and the slot that each of those and each gun of theirs is in. Grenades and sentries are counted on whoever carries them (players.ts), and the rest on the body, so that their browser has it too.
+import type { Player } from '../fight/players.ts';
+import { isGun, type Held } from '../fight/guns.ts';
+import { GRENADE, SENTRY, type Item } from '../fight/numbers.ts';
 import { POCKET, SLOTS, type Pocketed, type Thing } from '../gear.ts';
 import type { Jumper } from '../jumper.ts';
 import { NONE, itemOf, thingIn } from '../slots.ts';

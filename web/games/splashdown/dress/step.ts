@@ -1,5 +1,5 @@
 // How a floor laid for the day is to walk on: ice gives little to push against. Run by the server and by whoever is on it.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Jumper } from '../jumper.ts';
 
 /** Whether they stand on something slippery, and how much of their usual grip that leaves them. */

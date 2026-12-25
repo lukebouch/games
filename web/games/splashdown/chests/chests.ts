@@ -1,12 +1,12 @@
 // The server's side of treasure: chests to open, and what lies where only a swimmer or a climber gets to.
 import { isRobot } from '../../../kit/robots.ts';
 import { fixed } from '../../../shared/delta.ts';
-import { ticks } from '../../paintball/rules.ts';
-import * as K from '../../paintball/protocol.ts';
+import { ticks } from '../../../engine/numbers.ts';
+import * as K from '../fight/messages.ts';
 import { GUN_OF, KINDS } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { hoard, isAt, isGilded, isUnder, marksOf, sink, spotsFor } from './hoard.ts';
-import type { Player } from '../../paintball/match.ts';
+import type { Player } from '../fight/players.ts';
 import type { Kind } from '../gear.ts';
 import type { Day } from '../twists/days.ts';
 import type { Spot } from '../parts.ts';

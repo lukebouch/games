@@ -1,14 +1,14 @@
 // What the browser draws, plays and says of chests, and of what lies under water.
 import { still } from '../../../kit/canvas/motion.ts';
 import { clamp, lerp } from '../../../kit/math.ts';
-import { C } from '../../paintball/look.ts';
+import { C } from '../../../engine/look.ts';
 import { KINDS, type Kind } from '../gear.ts';
 import { floating, find } from '../models.ts';
 import { Glow } from './glow.ts';
 import { CHEST, HOP, isAt, isGilded, isUnder, marksOf } from './hoard.ts';
 import { chest, key } from './model.ts';
 import { HUM, creak, fanfare, hop, hum, land, locked, unlock } from './sounds.ts';
-import type { Mark, World } from '../../paintball/world.ts';
+import type { Mark, World } from '../../../engine/world.ts';
 import type { Show } from '../parts.ts';
 
 /** How far off chests are drawn at all, and with their small parts, in metres. */

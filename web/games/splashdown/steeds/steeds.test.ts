@@ -4,11 +4,11 @@ import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import { step, type Jumper } from '../drop.ts';
 import { island } from '../island.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as G from '../../paintball/rules.ts';
-import * as P from '../../paintball/physics.ts';
-import type { Player } from '../../paintball/match.ts';
-import { groundAt, indexWorld, overlaps, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as G from '../fight/numbers.ts';
+import * as P from '../fight/guns.ts';
+import type { Player } from '../fight/players.ts';
+import { groundAt, indexWorld, overlaps, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { bare } from '../bare.ts';
 import { NONE } from '../twists/days.ts';
@@ -79,7 +79,7 @@ test('between a horse and a cart, or with a gun at their feet, the button goes t
   s = setup([['horse', x + 3, z]]); { const c = s.m.view().fleet; s.put(1, c[1] + 1, c[3]); } s.go(0.1); s.tap(1, K.DROP, { yaw: east }); assert.ok(s.body().mount && !s.body().drive, 'against the cart');
   const guns = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false));
   for (const [yaw, rides] of [[east, true], [-east, false]] as const) {
-    s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns; for (const k of ['duck', 'tent', 'smoke'] as const) pocket(p, k, 1); (s.m as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);
+    s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns; for (const k of ['duck', 'tent', 'smoke'] as const) pocket(p, k, 1); (s.m.finds as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);
     s.go(0.1, { 1: { yaw: -yaw } }); assert.equal(s.m.viewFor(1).steed, rides ? 0 : undefined, 'which is what they are told'); s.tap(1, K.DROP, { yaw: -yaw }); assert.equal(!!s.body().mount, rides); assert.equal(P.bagOf(p.weapon).some(h => h.gun === G.RPG), !rides);
   }
 });

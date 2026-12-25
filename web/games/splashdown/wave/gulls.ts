@@ -1,6 +1,6 @@
 // The gulls that sit about the shore get up all at once and go inland over everyone's heads, well before there is anything else to see. Only for looks: each browser makes them up from the wave's own number.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { bird } from '../../paintball/roost.ts';
+import { bird } from '../../../engine/roost.ts';
 
 type Gull = { x: number; z: number; /** Seconds after the first that it gets up, and how fast and which way it goes. */ at: number; speed: number; dx: number; dz: number; up: number; beat: number };
 /** How many there are, for how many seconds they sit there first, and how long it is until the last is out of sight. */

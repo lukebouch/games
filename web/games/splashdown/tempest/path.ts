@@ -1,5 +1,5 @@
 // The way an avalanche will come down, as a picture to lay over the map.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Ahead } from './ahead.ts';
 import { CELL } from './flow.ts';
 import { SIDE } from './slide.ts';

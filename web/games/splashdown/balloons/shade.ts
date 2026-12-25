@@ -1,7 +1,7 @@
 // The shadows of the balloons: round ones with a hard edge, laid over the land as it rises and falls.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, MeshBasicMaterial } from 'three';
-import { groundAt } from '../../paintball/world.ts';
-import { sunk } from '../../paintball/shading.ts';
+import { groundAt } from '../../../engine/world.ts';
+import { sunk } from '../../../engine/shading.ts';
 
 type World = Parameters<typeof groundAt>[0];
 /** The most of them, the points round each of its rings, and how far out those are. */

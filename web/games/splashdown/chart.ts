@@ -1,6 +1,6 @@
 // The island as the park's own map of it: printed in the day's inks, two tones to the land by how it slopes, the sea in sheets by how far out it is, a round blob for every tree, and roofs with their shadows.
-import type { Chart } from '../paintball/minimap.ts';
-import type { World } from '../paintball/world.ts';
+import type { Chart } from './screen/minimap.ts';
+import type { World } from '../../engine/world.ts';
 import { inkOf, type Family } from './poster/families.ts';
 import { dayOf, sheetsOf } from './poster/today.ts';
 

@@ -1,9 +1,10 @@
 // The island drawn as the game draws it, for the previews scripts/splashdown-picture.ts takes. Nothing in the game imports it.
 import type { Fog, Mesh } from 'three';
-import { bake } from '../paintball/bake.ts';
-import { buildLevel, type Level } from '../paintball/level.ts';
-import { Field } from '../paintball/scene.ts';
-import { groundAt, type World } from '../paintball/world.ts';
+import { bake } from '../../engine/bake.ts';
+import { buildLevel } from './level.ts';
+import { type Level } from '../../engine/level.ts';
+import { Field } from '../../engine/scene.ts';
+import { groundAt, type World } from '../../engine/world.ts';
 import { POSTER } from './poster/style.ts';
 import { DAYS } from './skies/days.ts';
 import { dress } from './skies/dress.ts';
@@ -25,7 +26,7 @@ function field(day?: number) {
   if (!ready) {
     const canvas = document.body.appendChild(document.createElement('canvas'));
     canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-    ready = new Field(canvas, true, POSTER); ready.lighting = 'Auto';
+    ready = new Field(canvas, { name: 'splashdown', watery: true, look: POSTER }); ready.lighting = 'Auto';
   }
   if (on === day) return ready;
   on = day; plain ??= buildLevel(cleared(level as unknown as Level));

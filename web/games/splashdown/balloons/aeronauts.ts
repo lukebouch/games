@@ -1,8 +1,8 @@
 // Robots in balloons: now and then one bound for somewhere far off climbs into a balloon that stands by its way, if the wind goes there at any height, flies it to somewhere near, lands and gets out. Several of a side go together, and whoever is in one shoots from it as on foot.
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Bait, Player } from '../../paintball/match.ts';
-import { nodeAt } from '../../paintball/nav.ts';
+import type { Bait, Player } from '../fight/players.ts';
+import { nodeAt } from '../../../engine/nav.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 import { ASHORE } from '../places.ts';
 import { nowOf } from '../tempest/sway.ts';

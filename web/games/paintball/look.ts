@@ -2,7 +2,6 @@
 import { COLORS } from '../../shared/protocol.ts';
 import { TEAM_COLORS, isTeams } from './rules.ts';
 
-export const C = { ink: '#2d3142', cream: '#f4ecd6', yellow: '#ffcf3f', skin: '#eab98d', pants: '#3b465c', shoe: '#252c3b', lens: '#9fe6ff', navy: '#20283a' };
 /** What a golden gun is painted. */
 export const GOLD = '#ffc21a';
 /** The colour of a Paint.c: a team's, or a room colour. */

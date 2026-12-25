@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decoNear } from './bake.ts';
-import { Kit, spin } from './kit.ts';
+import { decoNear } from '../../engine/bake.ts';
+import { Kit, spin } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
-import { alreadyDrawn, CELL, form, maskSplash, merge, plane, snap, splash, squares, vary, type Tile } from './splat.ts';
-import { segment } from './world.ts';
+import { alreadyDrawn, CELL, form, maskSplash, merge, plane, snap, splash, squares, vary, type Tile } from '../../engine/splat.ts';
+import { segment } from '../../engine/world.ts';
 
 test('paint confirmations only skip a matching mark drawn by local prediction', () => {
   assert.ok(!alreadyDrawn(undefined, [3, 2, 1]));

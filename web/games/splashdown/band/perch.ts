@@ -1,6 +1,6 @@
 // Being somewhere for a while: at an instrument, or sat down. The server puts them there when they press G, and from then on both sides run this for every control, so that whoever has had enough is off and away in the very tick they mean to go, with nothing to press.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { WAYS } from './kinds.ts';
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { waterAt } from './world.ts';
+import { waterAt } from '../../engine/world.ts';
 
 const town = () => worldOf(MAPS.findIndex(m => m.name === 'Harbour Town'));
 

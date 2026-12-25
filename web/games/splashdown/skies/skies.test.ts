@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as P from '../../paintball/physics.ts';
+import * as P from '../fight/guns.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { fly, opening } from '../canopy.ts';
 import { island } from '../island.ts';

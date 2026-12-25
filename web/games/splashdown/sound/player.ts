@@ -22,7 +22,7 @@ const LOST = 0.12, BEND = 0.006;
 const KEEP = 20;
 /** How far off a district's instruments are fetched, in metres. */
 const NEAR = 150;
-/** How much louder the band is played than it comes, which leaves the calm of it about where Paintball's songs are at their calmest and no moment louder than those at their height. */
+/** How much louder the band is played than it comes, which leaves the calm of it about where the music of the other games is at its calmest and no moment louder than that at its height. */
 const LOUD = 1.6;
 /** How much of it is taken off by the thick of a fight, by the radio talking, and by somebody playing beside them. */
 const FIGHT = 0.35, TALK = 0.3, GUEST = 0.3;

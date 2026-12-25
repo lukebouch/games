@@ -1,8 +1,8 @@
 // Clouds of paper: round puffs, each in one flat tone and its shade, for what a twister throws up, the cloud it hangs from, and the powder that comes down with an avalanche.
 import { type Color, MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
-import { hash } from '../../paintball/kit.ts';
-import { lit } from '../../paintball/shading.ts';
+import { hash } from '../../../engine/kit.ts';
+import { lit } from '../../../engine/shading.ts';
 import { CLOUD, type Foot } from './wind.ts';
 
 const MOST = 900;

@@ -2,7 +2,7 @@
 import * as G from './rules.ts';
 import type * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { baseAt, cast, crosses, overlaps, sees, segment, type World } from './world.ts';
+import { baseAt, cast, crosses, overlaps, sees, segment, type World } from '../../engine/world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
 

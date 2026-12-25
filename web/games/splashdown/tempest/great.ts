@@ -1,6 +1,6 @@
 // So that there is never more than one great event of nature at once, of any kind: whichever is on has the island, and the rest wait or stay away. The server's.
 // And what there is to run from now, for whatever on the island would: the animals know before anybody.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 
 /** Which has it, or is about to. */
 const has = new WeakMap<World, object>();

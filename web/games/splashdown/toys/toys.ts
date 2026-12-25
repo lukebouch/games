@@ -1,10 +1,10 @@
 // The server's side of the toys: where they stand this match, what each does when it is splatted, and what comes out of it.
 import { TICK } from '../../../shared/protocol.ts';
 import { fixed } from '../../../shared/delta.ts';
-import type { Player } from '../../paintball/match.ts';
-import { fits } from '../../paintball/physics.ts';
-import type { Placed } from '../../paintball/level.ts';
-import { groundAt, sees, type World } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import { fits } from '../../../engine/body.ts';
+import type { Placed } from '../../../engine/level.ts';
+import { groundAt, sees, type World } from '../../../engine/world.ts';
 import level from '../levels/island.json' with { type: 'json' };
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { placeAll, scout } from './place.ts';

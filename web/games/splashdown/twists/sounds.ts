@@ -1,4 +1,4 @@
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** A star comes down: a long falling whistle with a roar under it. */

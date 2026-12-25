@@ -1,8 +1,8 @@
 // Finds places on the island worth a treasure sketch: somewhere to dig, and somewhere near it to have drawn it from, with something in the picture that whoever has it will know when they see it.
 // Looking takes a while, so an island is looked over once, a little at a time while people are choosing what to play, and matches pick among what was found. It comes out the same every time.
 import { seeded } from '../../../kit/math.ts';
-import type { Placed } from '../../paintball/level.ts';
-import { groundAt, segment, type World } from '../../paintball/world.ts';
+import type { Placed } from '../../../engine/level.ts';
+import { groundAt, segment, type World } from '../../../engine/world.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import { GROUNDS, WIDE } from '../visitors/grounds.ts';
 import { DESERT, GRASS, SAND, SNOW, WOODS, can, cellAt, depthAt, landOf, type Land, type Needs } from '../wildlife/land.ts';

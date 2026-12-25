@@ -1,10 +1,10 @@
 // Supply drops: a crate comes down by parachute where everyone can see it, with better things in it than lie about. The server and browsers both work out how high it is from the tick alone.
 import { TICK } from '../../../shared/protocol.ts';
 import { pick } from '../../../kit/math.ts';
-import * as G from '../../paintball/rules.ts';
-import type { Circle, Stage } from '../../paintball/ring.ts';
-import * as P from '../../paintball/physics.ts';
-import { cast, type World } from '../../paintball/world.ts';
+import * as G from '../fight/numbers.ts';
+import type { Circle, Stage } from '../fight/ring.ts';
+import * as P from '../fight/guns.ts';
+import { cast, type World } from '../../../engine/world.ts';
 import type { Kind } from '../gear.ts';
 import { CLEARINGS } from '../places.ts';
 import { inTheWay } from '../railway/line.ts';

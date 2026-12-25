@@ -1,6 +1,6 @@
 // Whether what waits on Splashdown's island to be driven gets away from where it waits, and how far along the roads: driven with the game's own wheels and hulls. For the scripts that lay the island out and the test that guards it.
-import * as K from '../../games/paintball/protocol.ts';
-import { groundAt, type Mark, type World } from '../../games/paintball/world.ts';
+import * as K from '../../games/splashdown/fight/messages.ts';
+import { groundAt, type Mark, type World } from '../../engine/world.ts';
 import { coast, moveOn, parked, type Craft, type Drive } from '../../games/splashdown/fleet/drive.ts';
 import { room, waterAt } from '../../games/splashdown/fleet/solid.ts';
 import { BACK, along, type Ramp } from './lanes.ts';

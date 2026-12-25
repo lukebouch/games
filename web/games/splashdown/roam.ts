@@ -1,8 +1,8 @@
 // Where robots go about the island with nothing more pressing to do: from one place with something to find to another, as people do, inside the circle the ring closes to next, and not all to the same one.
 import { isRobot } from '../../kit/robots.ts';
 import { TICK } from '../../shared/protocol.ts';
-import type { Player } from '../paintball/match.ts';
-import { aheadOf, circleOf, type Ring } from '../paintball/ring.ts';
+import type { Player } from './fight/players.ts';
+import { aheadOf, circleOf, type Ring } from './fight/ring.ts';
 import { LOOT } from './places.ts';
 
 type Spot = { x: number; y: number; z: number };

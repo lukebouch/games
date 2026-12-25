@@ -1,10 +1,9 @@
-// Every piece a level can use.
+// Every piece that Paintball's levels can use.
 import './buildings.ts';
 import './citadel.ts';
 import './outdoors.ts';
 import './forest.ts';
 import './underground.ts';
-import './city.ts';
 import './harbour.ts';
 import './islands.ts';
 import './park.ts';
@@ -22,23 +21,8 @@ import './alp.ts';
 import './pass.ts';
 import './old-town.ts';
 import './camp.ts';
-import './country.ts';
-import './parks.ts';
-import './boardwalk.ts';
-import './lodge.ts';
-import './wilds.ts';
-import './outposts.ts';
-import './roadside.ts';
-import './finds.ts';
-import './caves.ts';
-import './railway.ts';
-import './marks.ts';
-import './sunken.ts';
-import './wrecks.ts';
-import './sea-lab.ts';
-import './reef.ts';
-import './seabed.ts';
-import './moorings.ts';
-import './thrills.ts';
-import './hoards.ts';
-export { PIECES, pieceOf, type Field, type Layer, type Piece } from './piece.ts';
+import { PIECES as all } from './piece.ts';
+
+export const PIECES = all.all;
+export const pieceOf = (id: string) => all.of(id);
+export { all as catalogue };

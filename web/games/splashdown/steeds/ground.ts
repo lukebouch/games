@@ -1,6 +1,6 @@
 // What a steed meets: walls, roofs too low for whoever is on it, things standing about, craft and other steeds. Everything here only looks, and gives the same answer to the server and to browsers.
 // How the ground feels under it is as a wheel feels it (fleet/solid.ts under), so that it goes up the island's steps as if they were slopes.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { BULK, CRAFT, type Drive } from '../fleet/drive.ts';
 import { EACH_NEAR, meet, under, type Near } from '../fleet/solid.ts';
 import { fieldOf, strewn } from '../toys/toy.ts';

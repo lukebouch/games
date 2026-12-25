@@ -1,14 +1,16 @@
-// The plane everyone comes in on, what lies about to be found, and the raincoat, out of boxes like the rest of Paintball.
+// The plane everyone comes in on, what lies about to be found, and the raincoat, out of boxes like everything else.
 import { GUN_OF, isGold, isPocketed, type Kind } from './gear.ts';
 import { BENCH, FREIGHT, HOLD_H, HOLD_L, HOLD_W, RAMP } from './flight.ts';
-import { C, GOLD } from '../paintball/look.ts';
-import { STEEL, gunModel } from '../paintball/guns.ts';
-import { grenade, sentry } from '../paintball/models.ts';
-import { MACHINE, PISTOL, RIFLE, RPG, SNIPER } from '../paintball/rules.ts';
+import { C } from '../../engine/look.ts';
+import { GOLD } from './screen/look.ts';
+import { STEEL } from '../../engine/look.ts';
+import { gunModel } from './screen/guns.ts';
+import { sentry } from './poster/body-things.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER } from './fight/numbers.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
 import { lying as thing } from './arms/things.ts';
 import './arms/models.ts';
-import { CLEAR, GLEAM, WATER } from './arms/soakers.ts';
+import { CLEAR, GLEAM, WATER, thrownBalloon } from './arms/soakers.ts';
 import { key } from './chests/model.ts';
 import { hookAndLine, jetpack } from './gadgets/models.ts';
 import { fin, tank } from './sea/models.ts';
@@ -208,7 +210,7 @@ export function afloat(r: Rig, kind: Kind, t: number) {
     if (isGold(kind)) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = 0.05 + 0.05 * Math.max(0, Math.sin(t * 5 + i * 1.7)); r.ball(s, s, s, '#fff3b8', Math.cos(a) * 0.55, 0.28 * Math.sin(t * 1.7 + i * 2), Math.sin(a) * 0.55); }
     r.rx(0.12).scale(k).move(0, 0, z); gunModel(r, gun, c);
   } else if (kind === 'grenades') {
-    for (const s of [-1, 1]) { r.push().move(s * 0.27, -0.08 + s * 0.08, 0).rz(-s * 0.22).scale(1.75); grenade(r, c); r.pop(); }
+    for (const s of [-1, 1]) { r.push().move(s * 0.27, -0.08 + s * 0.08, 0).rz(-s * 0.22).scale(1.75); thrownBalloon(r, c); r.pop(); }
   } else if (kind === 'sentry') {
     r.move(0, -0.5, 0).scale(0.95); sentry(r, c, 0, 0, 0);
   } else if (kind === 'paint') jug(r.move(0, -0.3, 0).rz(0.12));

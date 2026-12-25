@@ -1,6 +1,6 @@
 // Where there is to get to on Splashdown's island other than on foot, and whether the way is clear: swimming, under water or on top of it, and along its rides. For the scripts that lay it out and the test that guards it.
-import { type Nav, nodeAt } from '../../games/paintball/nav.ts';
-import { AFLOAT, airy, groundAt, overlaps, waterAt, type Mark, type World } from '../../games/paintball/world.ts';
+import { type Nav, nodeAt } from '../../engine/nav.ts';
+import { AFLOAT, airy, groundAt, overlaps, waterAt, type Mark, type World } from '../../engine/world.ts';
 import { ridesOf } from '../../games/splashdown/rides/lines.ts';
 
 export type Spot = { x: number; y: number; z: number };

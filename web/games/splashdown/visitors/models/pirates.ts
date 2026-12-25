@@ -1,6 +1,6 @@
 // Pirates have landed: the front half of a ship for a house, with a crow's nest, a cannon, buried treasure that somebody is still looking for, and a shark in a paddling pool.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { BONE, CREAM, DARK, EARTH, GOLD, INK, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, ball, both, columns, disc, glow, pennants, rod, sculpt, turned, unseen, wheel, type Visitor } from './parts.ts';
 
 const HULL = '#7a4a2c', HULL2 = '#8f5a36', TRIM = '#e0b23f';

@@ -41,7 +41,7 @@ export const outdoors = (a: Around) => (a.cave ? 0.22 : 1) * (1 - 0.94 * a.under
 /** These are heard where the ears are, not out of doors. */
 export const INSIDE: ReadonlySet<Loop> = new Set(['drips', 'below']);
 
-/** What is heard now and then. `synth` ones are drawn by Paintball's own sounds, or ambience.ts's, so that they are in tune with the music. */
+/** What is heard now and then. `synth` ones are drawn by the engine's own sounds, or ambience.ts's, so that they are in tune with the music. */
 export type Synth = 'eagle' | 'owl' | 'coyote' | 'creak' | 'bell' | 'foghorn' | 'calliope';
 type Habit = {
   /** Seconds from one to the next at its liveliest. */ every: readonly [number, number];

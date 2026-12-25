@@ -1,7 +1,7 @@
 // What there is to see in the water itself, for whoever is in it: the water behind everything in flat bands, shafts of light cut from paper, specks that drift by, the line of the surface across the lens, and the pools in the floors of dry rooms.
 import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Points, ShaderMaterial, SphereGeometry } from 'three';
-import { ABOVE, BELOW, CROSSING, sea } from '../../paintball/sea.ts';
-import { pools } from '../../paintball/underwater.ts';
+import { ABOVE, BELOW, CROSSING, sea } from '../../../engine/sea.ts';
+import { pools } from '../../../engine/underwater.ts';
 import type { Ctx, Frame } from './layer.ts';
 import { INK, NOISE, PAST_ALL, PRINT, uniforms } from './press.ts';
 import { WATER, wet } from './water-ink.ts';

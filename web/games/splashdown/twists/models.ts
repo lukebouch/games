@@ -1,6 +1,7 @@
 // The day's surprises, out of boxes: falling stars, the runaway parade's balloons, and the crown of whoever is wanted.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C, GOLD } from '../../paintball/look.ts';
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
 import type { Balloon } from './sky.ts';
 
 const { ink, cream, yellow } = C;

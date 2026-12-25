@@ -2,7 +2,7 @@
 import { ConeGeometry, type InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Matrix4 } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { shapes } from '../../../kit/three/shapes-on.ts';
-import { lit } from '../../paintball/shading.ts';
+import { lit } from '../../../engine/shading.ts';
 import type { Stage } from '../parts.ts';
 import { CARS, FLOOR, ROOF, today, type Frame } from './cars.ts';
 import { HEADLAMP, car } from './models.ts';

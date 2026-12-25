@@ -1,7 +1,8 @@
 // Lantern Express's outer districts: a mountain shrine pagoda, an inn, a freight shed, a torii and tea terraces.
-import { cut, door, win, type Kit, type Rect } from '../kit.ts';
-import { GOLD } from './parts.ts';
-import { colour, piece } from './piece.ts';
+import { type Kit, type Rect, cut, door, win } from '../../../engine/kit.ts';
+import { GOLD } from '../../../engine/pieces/parts.ts';
+import { colour } from '../../../engine/pieces/piece.ts';
+import { piece } from './piece.ts';
 
 const TILE = '#29344f', TILE2 = '#34405f', EAVE = '#1c2337', VERM = '#d9432b', VERM2 = '#a8321f', PLASTER = '#f1dfbd', WOOD = '#a06b3c', DARK = '#5a3826', BEAM = '#3f281d';
 const STONE = '#a9a397', STONE2 = '#c7c0af', PAPER = '#fff1d2', RED = '#ee5631', CREAM = '#ffd98e', TASSEL = '#b81f2c', WHITE = '#f6f2e6', INK = '#1d1a22', JADE = '#2f6a5d';

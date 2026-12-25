@@ -1,5 +1,5 @@
 // The great wave as it is heard: the lighthouse's siren and the gulls first, a rumble that is felt before it is seen, the roar as it breaks, and the hiss of it draining off the beach.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 /** Seconds that one piece of a noise that goes on lasts. The next starts halfway, and the two fade into each other. */

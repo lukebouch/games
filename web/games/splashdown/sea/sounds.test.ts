@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as L from './life-sounds.ts';
 import * as S from './sounds.ts';
 import * as T from '../gadgets/sounds.ts';
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 /** How long a sound goes on and how loud its loudest part is, checking that a browser would take every number in it. */
 function measure(s: Sound) {

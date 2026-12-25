@@ -1,5 +1,5 @@
 // For tests only: a match with nothing about that the dice put there, so that whatever a test sets out is all there is in anybody's way.
-import type { World } from '../paintball/world.ts';
+import type { World } from '../../engine/world.ts';
 import type { Splashdown } from './match.ts';
 import type { Part } from './parts.ts';
 import { bulky } from './fleet/fleet.ts';

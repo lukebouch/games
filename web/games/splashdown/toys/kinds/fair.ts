@@ -1,5 +1,5 @@
 // Toys that belong at a fair, by a road or out at sea: what pops, bursts, blows up and turns over.
-import { letters } from '../../../paintball/pieces/parts.ts';
+import { letters } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import * as S from '../sounds.ts';
 import { GONE, type Kind } from '../toy.ts';

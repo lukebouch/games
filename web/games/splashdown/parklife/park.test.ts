@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as G from '../../paintball/rules.ts';
-import * as P from '../../paintball/physics.ts';
+import * as K from '../fight/messages.ts';
+import * as G from '../fight/numbers.ts';
+import * as P from '../fight/guns.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
-import type { Player } from '../../paintball/match.ts';
-import type { World } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Host } from '../parts.ts';
 import { parklife } from './server.ts';
 import { CATCHES, bite } from './fish.ts';
@@ -67,16 +67,16 @@ test('a float thrown in dips, and pressed in time it brings up a catch, which le
   assert.ok(it.until(S.BITE)); it.go(0.2); it.press();
   assert.equal(it.doing()?.what, S.REEL); assert.ok(CATCHES[it.doing()!.fish]);
   it.go(S.REELING * TICK + 0.1); assert.equal(it.doing()?.what, S.HOLD);
-  const before = it.m.viewFor(1).got?.n ?? 0, lying = it.m.dropped.length;
+  const before = it.m.viewFor(1).got?.n ?? 0, lying = it.m.finds.dropped.length;
   it.go(S.HOLDING * TICK);
-  assert.ok((it.m.viewFor(1).got?.n ?? 0) > before || it.m.dropped.length > lying || it.m.viewFor(1).charts, 'a find, or a map');
+  assert.ok((it.m.viewFor(1).got?.n ?? 0) > before || it.m.finds.dropped.length > lying || it.m.viewFor(1).charts, 'a find, or a map');
   assert.equal(it.doing()?.what, S.WAIT, 'and the line is out again');
 });
 test('left too long it gets away, and pressed too early there is nothing on it', () => {
   const it = setup(); it.at('rod'); it.press();
-  const lay = it.m.dropped.length;
+  const lay = it.m.finds.dropped.length;
   assert.ok(it.until(S.BITE)); it.go(S.DIP * TICK + 0.1); assert.equal(it.doing()?.what, S.WAIT);
-  it.press(); assert.equal(it.doing(), null); assert.equal(it.m.dropped.length, lay);
+  it.press(); assert.equal(it.doing(), null); assert.equal(it.m.finds.dropped.length, lay);
 });
 test('nobody fishes where a wave has drawn the sea off, until it is back', () => {
   const { part, bot, host, stands } = alone(4), n = part.view().park!.find(n => stands[n]!.float?.water === 'sea')!, s = stands[n]!, w = host.world as World;
@@ -120,7 +120,7 @@ test('after a soak the next paint to hit them slides off, and only that', () => 
   it.go(S.SOAKING * TICK + 0.2); assert.deepEqual(it.m.view().clean, [1]);
   const hit = () => (it.m as unknown as { strike(...a: unknown[]): void }).strike({ b: 1, by: 2, team: -1, from: { x: 0, y: 0, z: 0 } }, it.me, [0, 0, 0], [0, 1, 0]);
   // Whatever they came by on the way there is no part of this.
-  it.m.smocks.clear(); it.me.shield = 0; hit(); assert.ok(it.me.alive); assert.deepEqual(it.m.view().clean, []);
+  it.m.finds.smocks.clear(); it.me.shield = 0; hit(); assert.ok(it.me.alive); assert.deepEqual(it.m.view().clean, []);
   it.me.shield = 0; hit(); assert.equal(it.m.view().soaks[0], 1, 'and the one after that wets them');
 });
 test('lemonade makes them quicker for a while, and a jug runs out', () => {

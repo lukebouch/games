@@ -2,7 +2,7 @@
 import { still } from '../../../kit/canvas/motion.ts';
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { GOLD } from '../../paintball/look.ts';
+import { GOLD } from '../screen/look.ts';
 import { canopy, hung } from '../chute.ts';
 import { crate } from '../drops/models.ts';
 import type { Show } from '../parts.ts';

@@ -1,9 +1,9 @@
 // The track the twister leaves: turf torn up in a wandering line right across the island, for the rest of the match. It is the same for everyone, however late they come, as it follows from the way the foot went.
 import { BufferAttribute, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Vector3 } from 'three';
 import { rgb } from '../../../kit/three/color.ts';
-import { hash } from '../../paintball/kit.ts';
-import { lit } from '../../paintball/shading.ts';
-import type { World } from '../../paintball/world.ts';
+import { hash } from '../../../engine/kit.ts';
+import { lit } from '../../../engine/shading.ts';
+import type { World } from '../../../engine/world.ts';
 import { newFoot, type Twister } from './wind.ts';
 
 /** The most patches of it there can be, how far to each side of the foot it reaches, in metres, and how high it lies on the ground. */

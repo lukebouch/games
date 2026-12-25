@@ -1,6 +1,6 @@
 // Somebody has tipped a box of washing powder down a geyser at Geyser Basin. There is foam to walk into and be lost in all over the basin, bubbles going up from it that show from right across the island, and a bear in the big pool, who was in there already.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, SKY, TEAL, TIMBER, WHITE, both, disc } from '../../visitors/models/parts.ts';
 import { chance, type Ground, type State } from '../state.ts';
 import { gurgle, growl, squeak } from '../sounds.ts';

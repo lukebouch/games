@@ -19,11 +19,11 @@ function boxes(draw: (r: Rig) => void) {
 const ways: Drawn[] = [0, 1, 2].flatMap(busy => Array.from({ length: 24 }, (_, i) => ({ look: i & 3, beat: i * 0.37 + busy, busy, flash: i % 5 ? 0 : 0.8, far: false })));
 /** How far a hand is from its shoulder, on a body whose arms are about 0.67 long. */
 const arm = (p: Posed, s: 0 | 1) => { const [x, y, z] = p.hands[s]; return Math.hypot(x - (s ? 0.4 : -0.4), y - 0.58, z); };
-/** Somebody as the arena stands them (paintball/arena.ts), at the size they are drawn, for whoever is at the rig. */
+/** Somebody as the arena stands them (screen/arena.ts), at the size they are drawn, for whoever is at the rig. */
 function stand(r: Rig, p: Posed) { const at = { x: 0, y: 0, z: 0 }; rest(p, at, 0, 0, 0, 0); return r.reset().move(at.x, at.y + p.up, at.z).ry(p.yaw).rx(p.pitch).rz(-p.roll).move(0, -1.25, 0); }
 const spot = (r: Rig): Three => [r.m[9], r.m[10], r.m[11]], still = new Rig(() => {});
 const palm = (p: Posed, s: 0 | 1) => spot(stand(still, p).scale(0.94).move(0, 0.67, 0).move(p.hands[s][0], p.hands[s][1], p.hands[s][2]));
-/** The front of their face where their lips are (paintball/models.ts OUTFITS). */
+/** The front of their face where their lips are (screen/models.ts OUTFITS). */
 const lips = (p: Posed) => spot(stand(still, p).scale(0.94).move(0, 1.34, 0).ry(p.turn).rx(-p.nod).move(0, 0.1, -0.27));
 const whole = (p: Posed) => assert.ok([p.yaw, p.pitch, p.roll, p.up, p.nod, p.turn, p.ahead, p.rise, ...p.hands.flat(), ...p.legs.flat()].every(Number.isFinite));
 

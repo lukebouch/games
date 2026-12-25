@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Data3DTexture } from 'three';
-import { wgsl, type Veil } from '../../paintball/veil.ts';
+import { wgsl, type Veil } from '../../../engine/veil.ts';
 import { Powder } from './powder.ts';
 
 test('the cloud of powder keeps to the words that both languages have', () => {

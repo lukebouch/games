@@ -1,6 +1,6 @@
 // The cloth of a balloon as it is drawn: one mesh (sewn.ts) that stays as it is while the whole of it leans, turns and comes down. The holes in it, the paint round them and the light of its flame are up to its shader.
 import { DynamicDrawUsage, InstancedMesh, Matrix4, type MeshLambertMaterial, type Object3D, Vector4 } from 'three';
-import { hash } from '../../paintball/kit.ts';
+import { hash } from '../../../engine/kit.ts';
 import { familyNumber } from '../poster/families.ts';
 import { print } from '../poster/print.ts';
 import type { Design } from './designs.ts';

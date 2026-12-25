@@ -1,9 +1,9 @@
 // Somebody and some animals on the island, by themselves and not in a match, for the tests here to try them out with.
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as G from '../../paintball/rules.ts';
-import type { Ring } from '../../paintball/ring.ts';
+import type { Player } from '../fight/players.ts';
+import * as G from '../fight/numbers.ts';
+import type { Ring } from '../fight/ring.ts';
 import type { Kind as Find } from '../gear.ts';
 import { island } from '../island.ts';
 import type { Host } from '../parts.ts';

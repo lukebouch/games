@@ -5,9 +5,9 @@ import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as Gear from './gear.ts';
 import { PaintballMatch, paintball } from './match.ts';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { testMatch } from '../../kit/testing/match.ts';
-import type { World } from './world.ts';
+import type { World } from '../../engine/world.ts';
 
 const E = -Math.PI / 2;
 const yard = (f: (k: Kit) => void = () => {}): World => {

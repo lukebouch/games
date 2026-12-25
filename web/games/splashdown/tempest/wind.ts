@@ -1,6 +1,6 @@
 // The twister: where its foot is at any tick, how it leans, and which way and how hard the wind blows anywhere round it. Everything goes by this: people, whatever flies, paint, what is carried off, and how it is drawn.
 // It all follows from one number and the lie of the land, with nothing in it but + - * / and Math.sqrt, so the server and every browser have the very same wind.
-import { groundAt, type World } from '../../paintball/world.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { seaOf } from '../wave/bed.ts';
 import { bareOf } from './great.ts';

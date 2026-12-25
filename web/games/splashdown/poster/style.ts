@@ -1,9 +1,9 @@
 // The poster look: the island as a screen-printed national park poster, drawn as they play. A few flat inks to each day, two tones to a thing, and far things in fewer and paler ones.
-// This is how the engine gets at it (paintball/style.ts). The world itself is in stage.ts and the layers it lists.
+// This is how the engine gets at it (engine/style.ts). The world itself is in stage.ts and the layers it lists.
 import { BackSide, type MeshLambertMaterial, ShaderChunk, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
 import { LAYERED, SHAPED } from '../../../kit/three/shapes.ts';
-import { seen } from '../../paintball/shading.ts';
-import type { Style } from '../../paintball/style.ts';
+import { seen } from '../../../engine/shading.ts';
+import type { Style } from '../../../engine/style.ts';
 import { STEP, stepsOf } from './level.ts';
 import { INK, NOISE, press, PRINT, uniforms } from './press.ts';
 import { SHADE } from './shade.ts';

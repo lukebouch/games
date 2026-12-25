@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { dice } from '../../../kit/testing/match.ts';
 import { Rig } from '../../../kit/three/rig.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { groundAt, segment, waterAt } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { groundAt, segment, waterAt } from '../../../engine/world.ts';
 import { codeOf, named } from '../dress/deal.ts';
 import { PLACES } from '../dress/places.ts';
 import { withDress } from '../dress/world.ts';
@@ -212,7 +212,7 @@ test('in a real match, somebody who picks one up and goes where it is drawn digs
   const v = m.view(), i = easy(m); assert.ok(i >= 0); const [, how, x, y, z, yaw] = v.clues.slice(i, i + CLUE), a = how === PINNED ? yaw / 100 : 0; put(x + (how === PINNED ? Math.sin(a) * 0.7 : 0), how === PINNED ? y - 1.45 : y - 0.6, z + (how === PINNED ? Math.cos(a) * 0.7 : 0));
   const { sketch: l } = m.viewFor(1); assert.ok(l?.length); const at = crossOf(l!); put(at.x, at.y + 0.02, at.z); assert.ok(m.viewFor(1).patch);
   for (let n = 0; n < DIGS; n++) { go(TICK, { b: K.DROP }); go(STROKE * TICK); }
-  assert.equal(m.view().holes[4], DIGS); const lay = m.dropped.length; go(EMPTIED + 0.2); assert.ok(m.dropped.length > lay || m.view().dropped.length > 0 || (p.weapon.bag?.length ?? 0) > 1);
+  assert.equal(m.view().holes[4], DIGS); const lay = m.finds.dropped.length; go(EMPTIED + 0.2); assert.ok(m.finds.dropped.length > lay || m.view().dropped.length > 0 || (p.weapon.bag?.length ?? 0) > 1);
 });
 test('everything there is to come by, dig with or dig up can be drawn at any moment, out of not too many boxes, and comes to rest', () => {
   let n = 0, all = ''; const r = new Rig((m, w, h, d, c) => { n++; assert.ok(m.every(Number.isFinite) && w >= 0 && h >= 0 && d >= 0 && /^#[0-9a-f]{3,6}$/.test(c), `${w} ${h} ${d} ${c}`); all += `${m[9].toFixed(2)} ${m[10].toFixed(2)} ${m[11].toFixed(2)};`; });

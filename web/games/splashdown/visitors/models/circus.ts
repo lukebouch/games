@@ -1,6 +1,6 @@
 // The circus: a striped big top with a ring, a high wire and two swings, a cannon, a strong man's bell and a very fierce lion.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { CREAM, DARK, GAY, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, around, ball, both, bulbs, columns, fling, glow, off, pennants, rod, sculpt, slice, unseen, wheel, type Visitor } from './parts.ts';
 
 // All that is round, canvas or a cat is drawn in one piece (poster/sculpts/circus.ts); what is `unseen` here is what of it can be touched.

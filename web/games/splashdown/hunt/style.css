@@ -9,9 +9,9 @@
 .hunt-sketch kbd{position:absolute;right:4%;top:-7%;min-width:1.7em;box-sizing:border-box;padding:.1em .45em;border:3px solid var(--ink);background:#fff6e0;color:var(--ink);font:400 clamp(.8rem,2.2cqh,1.1rem)/1.3 var(--display);text-align:center;rotate:4deg;opacity:0;transition:opacity .4s}
 .hunt-sketch.new kbd{opacity:1}
 /* Large, where the map leaves room for it, a little of the way onto the sea. A controller has no button for the map, and has it beside the scores. */
-:is(.pb-map:not([hidden],.aiming),.pad .pb-board:not([hidden]))~.hunt-sketch{--w:min(31cqw,58cqh);left:auto;right:1.2%;bottom:2.5%;rotate:2deg;transform-origin:100% 100%;z-index:3}
-:is(.pb-map:not([hidden],.aiming),.pad .pb-board:not([hidden]))~.hunt-sketch kbd{opacity:0}
-.pb-hud.cam .hunt-sketch{display:none}
+:is(.sd-map:not([hidden],.aiming),.pad .sd-board:not([hidden]))~.hunt-sketch{--w:min(31cqw,58cqh);left:auto;right:1.2%;bottom:2.5%;rotate:2deg;transform-origin:100% 100%;z-index:3}
+:is(.sd-map:not([hidden],.aiming),.pad .sd-board:not([hidden]))~.hunt-sketch kbd{opacity:0}
+.sd-hud.cam .hunt-sketch{display:none}
 .touch:not(.pad) .hunt-sketch{--w:clamp(104px,17cqw,150px);left:auto;right:max(18px,env(safe-area-inset-right));top:64px;bottom:auto;pointer-events:auto;transform-origin:100% 0;rotate:2deg;
   &.large{--w:min(74cqw,112cqh);right:50%;top:50%;translate:50% -50%;transform-origin:50% 50%;z-index:6}
   & kbd{font-size:.72rem;border-width:2px}&.large kbd{opacity:0}

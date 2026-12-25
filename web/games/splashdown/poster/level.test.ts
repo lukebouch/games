@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Baked } from '../../paintball/bake.ts';
-import type { Box } from '../../paintball/world.ts';
+import type { Baked } from '../../../engine/bake.ts';
+import type { Box } from '../../../engine/world.ts';
 import { steps, stepsOf } from './level.ts';
 
 const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, more: Partial<Box> = {}): Box => ({ x0, y0, z0, x1, y1, z1, c: '#fff', ...more });

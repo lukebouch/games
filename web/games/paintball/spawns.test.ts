@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { exposed, pickSpawn, type Around } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt, type Spawn, type World } from './world.ts';
-import { buildNav, flood, nodeAt } from './nav.ts';
-import { fits } from './physics.ts';
+import { baseAt, type Spawn, type World } from '../../engine/world.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { fits } from '../../engine/body.ts';
 
 const make = (f: (k: Kit) => void): World => { const k = new Kit({ name: 't', w: 64, d: 56 }); k.zone(0, 0, 0, 2, 2); f(k); return k.done(); };
 const none: Around = { enemies: [], friends: [], outs: [], used: [] };

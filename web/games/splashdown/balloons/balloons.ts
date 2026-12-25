@@ -1,10 +1,10 @@
 // The server's side of the balloons: where each one is and who is in it, getting in and out, paint and lightning and geysers and everything else that happens to one, those that drift about by themselves, and robots that take one.
 import { isRobot } from '../../../kit/robots.ts';
-import type { Player } from '../../paintball/match.ts';
-import { REWIND } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import { block } from '../../paintball/nav.ts';
-import { cast, groundAt, type World } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import { REWIND } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import { block } from '../../../engine/nav.ts';
+import { cast, groundAt, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { bulky } from '../fleet/fleet.ts';
 import { BASKET_AT } from '../fleet/drive.ts';

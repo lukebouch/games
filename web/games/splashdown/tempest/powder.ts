@@ -1,7 +1,7 @@
-// The cloud of powder an avalanche throws up: snow in air, heavy enough to run down the hill ahead of the rest and spread out at the bottom, and light enough to boil up as it goes and hang there afterwards. How it goes is worked out here on a coarse grid, for looks only, so nobody has to agree about it. How it looks is a veil (paintball/veil.ts).
+// The cloud of powder an avalanche throws up: snow in air, heavy enough to run down the hill ahead of the rest and spread out at the bottom, and light enough to boil up as it goes and hang there afterwards. How it goes is worked out here on a coarse grid, for looks only, so nobody has to agree about it. How it looks is a veil (engine/veil.ts).
 import { ClampToEdgeWrapping, type Data3DTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector4 } from 'three';
-import { seen } from '../../paintball/shading.ts';
-import type { Veil } from '../../paintball/veil.ts';
+import { seen } from '../../../engine/shading.ts';
+import type { Veil } from '../../../engine/veil.ts';
 import { CELL } from './flow.ts';
 import type { Puffs } from './puffs.ts';
 import { SIDE, type Slide, type Still } from './slide.ts';

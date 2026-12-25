@@ -1,8 +1,8 @@
-// Someone in Splashdown: Paintball's body, and every other way there is to get about here. It goes to its own browser as it is, which carries on from it,
+// Someone in Splashdown: a body as the engine moves it, and every other way there is to get about here. It goes to its own browser as it is, which carries on from it,
 // so it is plain numbers and flags, and whatever is an object in it is replaced, never changed.
-import type * as K from '../paintball/protocol.ts';
-import type * as P from '../paintball/physics.ts';
-import type { World } from '../paintball/world.ts';
+import type * as K from './fight/messages.ts';
+import type * as P from './fight/guns.ts';
+import type { World } from '../../engine/world.ts';
 import type { Aboard } from './drop.ts';
 import type { Air } from './canopy.ts';
 import type { Drive, Seat } from './fleet/drive.ts';

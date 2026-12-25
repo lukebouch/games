@@ -1,5 +1,5 @@
 // Looks ahead at one great wave, before it comes: how high it will stand everywhere it gets to and when it gets there, and which of the sea bed it lays bare first. For the map, for robots, and for what is left lying out there.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { bedOf, type Bed } from './bed.ts';
 import { CELL, FILM } from './water.ts';
 import { Surge } from './wave.ts';

@@ -1,0 +1,60 @@
+// A level file describes the playing field and the scenery beyond its fence.
+import { Kit, SUNNY, type KitOptions } from './kit.ts';
+import type { Catalogue, Piece } from './pieces/piece.ts';
+import type { Surroundings } from './surroundings.ts';
+import type { Palette, Part, World } from './world.ts';
+
+/** How many players, robots included, a map wants for each robots setting. */
+export type Crowds = Record<'few' | 'normal' | 'lots', number>;
+export type Placed = {
+  piece: string; x: number; z: number;
+  /** How far above the ground under its middle it stands, or hangs: the piece's own height if left out, which for most is on the ground. Below 0 is sunk into it, as whatever stands underground is. The land moving carries it along. */
+  y?: number;
+  /** Quarter turns clockwise, as seen from above. */
+  turn?: number;
+  /** Fields that aren't as the piece has them. */
+  set?: Record<string, unknown>;
+};
+export type Level = {
+  name: string; w: number; d: number;
+  ground?: string[]; soil?: string; lining?: string;
+  /** The colour of the top of the ground's sides in the open, the soil showing only below it. Soil all the way up if left out. */
+  turf?: string;
+  palette?: Partial<Palette>;
+  /** What lies beyond the fence, for looks only. A flat meadow if left out. */
+  surroundings?: Surroundings;
+  /** How many players, robots included, the map wants for each robots setting. Robots fill up to it, and give their places to people. */
+  robots?: Crowds;
+  /** Where Elimination's ring may finish besides somewhere random: half the matches pick one of these, each as likely, and the rest finish as on any map. Each needs room to stand. */
+  ringEnds?: { x: number; z: number }[];
+  /** Walls can't be climbed by jumping at them, only ladders. */
+  sheer?: boolean;
+  /** What grows on the ground, by its colour, with '' for the map's own grass: one of the habitats in undergrowth.ts. For looks only. */
+  undergrowth?: Record<string, string>;
+  /** Its sea goes down to its bed, to swim and dive in, where on every other map water is only ever waded. */
+  deep?: boolean;
+  pieces: Placed[];
+};
+
+/** A level's own settings, as its Kit takes them. */
+export function kitOptions({ name, w, d, ground, soil, turf, lining, palette, surroundings: land, undergrowth, deep }: Level): KitOptions {
+  return { name, w, d, ground: ground as [string, string] | undefined, soil, ...(turf ? { turf } : {}), lining, land, ...(undergrowth ? { undergrowth } : {}), ...(deep ? { deep } : {}), palette: { ...SUNNY, ...palette } };
+}
+/** How high a piece stands as it is put down: `y` above the ground under its middle, as the ground is by then. Landforms make that ground, so they are at 0. Rounded, so 1.6 above 1.3 is 2.9. */
+export const standing = (k: Kit, p: Placed, q: Piece) => (q.phase === 0 ? 0 : Math.round((k.surface(p.x, p.z) + (p.y ?? q.y)) * 1e6) / 1e6);
+/** Builds a level out of a game's own pieces. */
+export function buildLevel(l: Level, pieces: Catalogue): World {
+  const k = new Kit(kitOptions(l));
+  const all = l.pieces.map(p => ({ p, q: pieces.of(p.piece) })).sort((a, b) => a.q.phase - b.q.phase);
+  for (const { p, q } of all) {
+    const y = standing(k, p, q), from = k.boxes.length;
+    k.placed(p.x, y, p.z, p.turn ?? 0, () => q.build(k, p.set));
+    if (q.group !== 'Nature and rock' && q.id !== 'treehouse' || k.boxes.length === from) continue;
+    const part: Part = { piece: p.piece, x: p.x, y, z: p.z, turn: ((p.turn ?? 0) % 4 + 4) % 4, set: { ...Object.fromEntries(Object.entries(q.fields).map(([n, f]) => [n, f.is])), ...p.set } };
+    for (let i = from; i < k.boxes.length; i++) k.boxes[i].part = part;
+  }
+  const w = k.done();
+  if (l.ringEnds?.length) w.ringEnds = l.ringEnds.map(({ x, z }) => ({ x, z }));
+  if (l.sheer) w.sheer = true;
+  return w;
+}

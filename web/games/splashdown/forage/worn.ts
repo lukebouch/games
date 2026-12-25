@@ -1,6 +1,6 @@
 // What eating something does to the look of whoever did, from outside: what grows on their head, what becomes of their boots and gloves, and what they have about them. It goes on over whatever clothes they wear.
 import type { Rig } from '../../../kit/three/rig.ts';
-import type { Outfit } from '../../paintball/models.ts';
+import type { Outfit } from '../screen/models.ts';
 import { TAU, ball, both, disc, hash } from '../toys/craft.ts';
 import { FROG, FROST, GLOW, HEAD, HICCUP, HONK, HOP, HOT, ITCH, LIGHT, LUNGS, RAINBOW, REEK, SLIP, STUCK, type Effect } from './plants.ts';
 

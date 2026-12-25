@@ -2,10 +2,10 @@
 import { seeded, shuffle } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Placed } from '../../paintball/level.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import { cast, groundAt, waterAt, type World } from '../../paintball/world.ts';
+import type { Placed } from '../../../engine/level.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import { cast, groundAt, waterAt, type World } from '../../../engine/world.ts';
 import { spotsFor } from '../chests/hoard.ts';
 import { GONE, OFF } from '../folk/act.ts';
 import { WHO, type Told as Folk } from '../folk/told.ts';

@@ -1,6 +1,6 @@
 // The server's side of supply drops: when each sets off, where it lands and what is in it.
 import type { Host, Part } from '../parts.ts';
-import { aheadOf, circleOf, type Circle } from '../../paintball/ring.ts';
+import { aheadOf, circleOf, type Circle } from '../fight/ring.ts';
 import type { Find, Kind } from '../gear.ts';
 import type { Day } from '../twists/days.ts';
 import { CRATES, FALL, contents, dueAt, landing, layout, type Crate } from './supply.ts';

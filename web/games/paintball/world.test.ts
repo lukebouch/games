@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Kit, cut, type KitOptions } from './kit.ts';
-import { cast, groundAt, inZone, overlaps, sees, segment, slide, type World } from './world.ts';
+import { Kit, cut, type KitOptions } from '../../engine/kit.ts';
+import { cast, groundAt, inZone, overlaps, sees, segment, slide, type World } from '../../engine/world.ts';
 import { testYard } from './maps/test-yard.ts';
 
 const make = (f: (k: Kit) => void, o: Partial<KitOptions> = {}): World => { const k = new Kit({ name: 't', w: 20, d: 20, ...o }); k.zone(0, 0, 0, 2, 2); f(k); return k.done(); };

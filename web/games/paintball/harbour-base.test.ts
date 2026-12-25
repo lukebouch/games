@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
-import { baseAt } from './world.ts';
+import { baseAt } from '../../engine/world.ts';
 
 const yard = (harbour: boolean, turn = 0) => {
   const k = new Kit({ name: 't', w: 64, d: 56 }), base = pieceOf('spawn-base');

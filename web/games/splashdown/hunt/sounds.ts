@@ -1,5 +1,5 @@
 // What treasure hunts sound like: paper, a pencil, a spade going in, and everything that comes up. All made here, out of what the toys and animals are made of.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 import { boing, chirp, clunk, crash, creak, deluge, fanfare, fizz, grind, grumble, gush, knock, note, patter, poof, pop, rumble, rustle, stone, thud, tin, winding, wood } from '../toys/sounds.ts';
 import { between, call, roar } from '../wildlife/sounds.ts';

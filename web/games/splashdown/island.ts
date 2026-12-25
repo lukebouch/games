@@ -1,6 +1,7 @@
 // The island, built once on the server.
-import { buildLevel, type Level } from '../paintball/level.ts';
-import { lieAt, type World } from '../paintball/world.ts';
+import { buildLevel } from './level.ts';
+import { type Level } from '../../engine/level.ts';
+import { lieAt, type World } from '../../engine/world.ts';
 import { ASHORE, LOOT } from './places.ts';
 import { cleared } from './visitors/grounds.ts';
 import level from './levels/island.json' with { type: 'json' };

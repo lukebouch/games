@@ -2,10 +2,10 @@
 import { still } from '../../../kit/canvas/motion.ts';
 import { forDevice } from '../../../kit/input/device.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Meter } from '../../paintball/hud.ts';
-import type { Outfit } from '../../paintball/models.ts';
-import { ALIVE, GROUNDED } from '../../paintball/protocol.ts';
-import type { World } from '../../paintball/world.ts';
+import type { Meter } from '../screen/hud.ts';
+import type { Outfit } from '../screen/models.ts';
+import { ALIVE, GROUNDED } from '../fight/messages.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
 import { cloudAt, clouds, type Prop } from '../arms/rules.ts';
 import { haze, smoke } from '../arms/things.ts';

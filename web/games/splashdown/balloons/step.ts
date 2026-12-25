@@ -1,8 +1,8 @@
 // Standing in a balloon's basket, a tick at a time: working the burner, walking about in it a little, and shooting over the side. The server and browsers both run it.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import type { World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import type { World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { BURNS, VENTS, fly, type Balloon } from './fly.ts';

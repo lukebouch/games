@@ -1,13 +1,14 @@
 // The browser's side of what is thrown or set down, and of whoever is a bush.
 import { still } from '../../../kit/canvas/motion.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { quack, toss } from '../../paintball/sounds.ts';
-import { GRENADE, SENTRY } from '../../paintball/rules.ts';
-import type { Pocket } from '../../paintball/arena.ts';
-import type { Nade } from '../../paintball/gear.ts';
-import type { World } from '../../paintball/world.ts';
+import { quack } from '../../../engine/sounds.ts';
+import { toss } from '../screen/sounds.ts';
+import { GRENADE, SENTRY } from '../fight/numbers.ts';
+import type { Pocket } from '../screen/given.ts';
+import type { Nade } from '../fight/thrown.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
-import { CROUCHED } from '../../paintball/protocol.ts';
+import { CROUCHED } from '../fight/messages.ts';
 import { NAMES, type Thing } from '../gear.ts';
 import { itemOf, thingIn } from '../slots.ts';
 import type { Show } from '../parts.ts';

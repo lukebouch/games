@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Kit } from '../kit.ts';
+import { Kit } from '../../../engine/kit.ts';
 import { pieceOf } from './index.ts';
 
 const build = (id: string, set: Record<string, unknown> = {}) => { const k = new Kit({ name: id, w: 100, d: 100 }); pieceOf(id).build(k, set); return k; };

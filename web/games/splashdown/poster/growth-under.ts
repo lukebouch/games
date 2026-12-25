@@ -1,11 +1,11 @@
-// What grows underfoot: tufts, flowers, ferns and what lies about, cut from paper. What grows where is as the engine has it (paintball/undergrowth.ts), as high and as thick, so it hides nobody any better.
+// What grows underfoot: tufts, flowers, ferns and what lies about, cut from paper. What grows where is as the engine has it (engine/undergrowth.ts), as high and as thick, so it hides nobody any better.
 // Planted a patch at a time near the eye, and it comes up out of the ground as you come near.
 import { type BufferGeometry, ConeGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, OctahedronGeometry, SphereGeometry } from 'three';
-import { inside } from '../../paintball/bake.ts';
-import { hash } from '../../paintball/kit.ts';
-import { seen } from '../../paintball/shading.ts';
-import { type Habitat, lumps } from '../../paintball/undergrowth.ts';
-import { groundAt, waterAt, type World } from '../../paintball/world.ts';
+import { inside } from '../../../engine/bake.ts';
+import { hash } from '../../../engine/kit.ts';
+import { seen } from '../../../engine/shading.ts';
+import { type Habitat, lumps } from '../../../engine/undergrowth.ts';
+import { groundAt, waterAt, type World } from '../../../engine/world.ts';
 import { familyNumber } from './families.ts';
 import { Cut, LEAF, rnd, SPOT } from './growth-shapes.ts';
 import type { Ctx, Frame } from './layer.ts';
@@ -58,7 +58,7 @@ const DRIFTS: readonly ((p: Put, f: Roll) => void)[] = [
 const drift = (p: Put, f: Roll, u: number) => DRIFTS[Math.floor(u * 1.6 * DRIFTS.length) % DRIFTS.length](p, f);
 const tuft = (p: Put, f: Roll, h: number, a: string, b: string, wide = 1) => p('tuft', h * (0.85 + 0.35 * f()), wide * (0.85 + 0.4 * f()), a, b);
 const TURNED = ['#e8842e', '#f0b43c', '#d9512a', '#c98a3a'], GREY = ['#a3a7ae', '#8c909a', '#b8b9bb'], WARM = ['#d9854f', '#e6ab78', '#c8663c'];
-/** Something for the metre of ground at x, z, or nothing, as thick and as high as GROW in paintball/undergrowth.ts. `f` rolls the same numbers there every time. */
+/** Something for the metre of ground at x, z, or nothing, as thick and as high as GROW in engine/undergrowth.ts. `f` rolls the same numbers there every time. */
 const GROW: Record<Habitat, (p: Put, f: Roll, x: number, z: number) => void> = {
   meadow(p, f, x, z) { const thick = lumps(x, z, 7, 201), d = lumps(x, z, 11, 203), r = f(); if (d > 0.6 && r < (d - 0.52) * 2.6) drift(p, f, lumps(x, z, 46, 205)); else if (r < 0.35 + 0.65 * thick) tuft(p, f, 0.22 + 0.27 * thick, MIDDLE, LIGHT, 0.8 + 0.4 * thick); else if (r > 0.95) p('clover', 1, 1, MIDDLE, LIGHT); },
   lush(p, f, x, z) { const thick = lumps(x, z, 6, 207), r = f(); if (r < 0.09) drift(p, f, lumps(x, z, 30, 209)); else if (r < 0.2) p('clover', 1, 1, MIDDLE, LIGHT); else if (r < 0.6 + 0.4 * thick) tuft(p, f, 0.28 + 0.25 * thick, MIDDLE, LIGHT, 1.1); else if (r > 0.95) p('fern', 0.75, 0.6, MIDDLE, LIGHT); },

@@ -1,10 +1,10 @@
 // Finds somewhere for every toy at the start of a match, on the server: near the places its kind belongs at, on clear, level, dry ground that can be walked to, and somewhere else each time.
 // Looking takes a while, so an island is surveyed once and matches choose among what was found.
 import { seeded, shuffle } from '../../../kit/math.ts';
-import { fits } from '../../paintball/physics.ts';
-import { spin } from '../../paintball/kit.ts';
-import { cast, groundAt, overlaps, waterAt, type World } from '../../paintball/world.ts';
-import type { Placed } from '../../paintball/level.ts';
+import { fits } from '../../../engine/body.ts';
+import { spin } from '../../../engine/kit.ts';
+import { cast, groundAt, overlaps, waterAt, type World } from '../../../engine/world.ts';
+import type { Placed } from '../../../engine/level.ts';
 import { LOOT, PLACES } from '../places.ts';
 import { inTheWay } from '../railway/line.ts';
 import { newToy, type Kind, type Toy, type Where } from './toy.ts';

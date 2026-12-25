@@ -1,8 +1,8 @@
-// Walking about in the plane, going out of the back of it and coming down by parachute, changing guns, what boots and wings do, and whose turn it is among every other way to get about. The server and browsers both run this for every control, around Paintball's own step.
-import * as K from '../paintball/protocol.ts';
-import * as P from '../paintball/physics.ts';
-import * as G from '../paintball/rules.ts';
-import { cast, type World } from '../paintball/world.ts';
+// Walking about in the plane, going out of the back of it and coming down by parachute, changing guns, what boots and wings do, and whose turn it is among every other way to get about. The server and browsers both run this for every control, around the engine's own step.
+import * as K from './fight/messages.ts';
+import * as P from './fight/guns.ts';
+import * as G from './fight/numbers.ts';
+import { cast, type World } from '../../engine/world.ts';
 import { clamp } from '../../kit/math.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { opening } from './canopy.ts';
@@ -33,7 +33,7 @@ export type { Jumper };
 
 /** How far off the ground wings open, in metres, so that a hop doesn't waste them. */
 const HIGH = 3;
-/** How fast they run with nothing on them, as a share of Paintball's own. */
+/** How fast they run with nothing on them, as a share of the engine's own pace. */
 const BARE = 1.2;
 /** The most of it that what they carry takes off them, as with every slot full and everything on they would crawl. */
 const LADEN = 0.2;
@@ -76,8 +76,8 @@ function carry(b: Jumper, a: Aboard) {
 /** How far it is down to something, as far as `most`. */
 export const heightOver = (w: World, b: P.Body, most = 400) => cast(w, b.x, b.y + 0.1, b.z, 0, -1, 0, most)?.dist ?? most;
 
-/** Like physics.ts stepAndTrigger, which it calls once nobody is in the air. */
-export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops) => {
+/** Like fight/guns.ts stepAndTrigger, which it calls once nobody is in the air. */
+export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
   const b = body as Jumper, item = K.itemOf(k), move = K.moveOf(k);
   if (move && b.slots) b.slots = swapped(b.slots, ...move);
   // The gun they hold out is the one they want in hand, if they carry it.
@@ -87,7 +87,7 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
     // With a tide, the sea isn't where it was.
-    const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick, drops), ball = b.ate ? fed(w, b, k, go) : go(k);
+    const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick), ball = b.ate ? fed(w, b, k, go) : go(k);
     if (b.tide) b.wade ||= wading(w, b);
     keepOut(w, b);
     return ball;
@@ -96,7 +96,7 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   if (b.aboard) {
     const a = { ...b.aboard, t: b.aboard.t + 1, at: { ...b.aboard.at } }, out = over(a);
     a.at.pace = out ? HURRIED : b.pace;
-    P.step(holdAt(a.t * TICK), a.at, out ? { ...K.IDLE, fwd: 1, yaw: Math.PI } : { ...k, yaw: k.yaw - headingOf(a.f) }, null);
+    P.step(holdAt(a.t * TICK), a.at, out ? { ...K.IDLE, fwd: 1, yaw: Math.PI } : { ...k, yaw: k.yaw - headingOf(a.f) });
     carry(b, a);
     if (a.at.z > LIP || a.at.y < -0.3) leap(w, b, a, k);
     return false;
@@ -110,10 +110,10 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   return false;
 };
 /** With their feet on the ground, or flying on wings they found, which are gone once they land. */
-function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, tick?: number, drops?: boolean) {
+function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, tick?: number) {
   const stood = b.ground, flew = !!b.glide;
   if (b.wings && !flew && k.b & K.JUMP && !b.jumping && !stood && !b.climb && !b.ride && !b.wade && !cast(w, b.x, b.y, b.z, 0, -1, 0, HIGH)) b.glide = true;
-  const ball = P.stepAndTrigger(w, b, m, k, wings || !!b.wings && !!b.glide, tick, drops);
+  const ball = P.stepAndTrigger(w, b, m, k, wings || !!b.wings && !!b.glide, tick);
   if (flew && !b.glide) delete b.wings;
   if (b.boots && stood && !b.ground && k.b & K.JUMP && b.vy > G.JUMP - 1) b.vy += SPRING;
   if (b.pads) sprung(b, b.pads);

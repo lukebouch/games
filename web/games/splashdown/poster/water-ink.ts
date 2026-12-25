@@ -1,7 +1,7 @@
 // What all water in the poster look goes by: its flat sheets, the haze over them, and how whatever is in it or seen through it is printed.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RedFormat, Vector2 } from 'three';
-import { sea, SEA_FLAT, SEA_LENS, SEA_RUN } from '../../paintball/sea.ts';
-import type { World } from '../../paintball/world.ts';
+import { sea, SEA_FLAT, SEA_LENS, SEA_RUN } from '../../../engine/sea.ts';
+import type { World } from '../../../engine/world.ts';
 import { press } from './press.ts';
 
 /** How far from the shore each metre of water is, 0 to 24 m, on a map that goes `BRIM` metres past the fence, and the seconds that water has drifted, which stand still for whoever wants less motion. */

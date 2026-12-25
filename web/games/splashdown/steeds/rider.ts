@@ -1,6 +1,6 @@
 // How whoever is on one sits: a leg down either side, up and down with it, leaning a little less than it does, turned from the hips toward whatever they look at.
 import { angle, clamp } from '../../../kit/math.ts';
-import type { Hang } from '../../paintball/arena.ts';
+import type { Hang } from '../screen/given.ts';
 import { out } from '../fleet/solid.ts';
 import { rock, rocking, strideOf } from '../wildlife/bones.ts';
 import { SPEC, type Name } from './kinds.ts';

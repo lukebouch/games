@@ -1,6 +1,6 @@
 // Who lives in the sea and what each does, drawn afresh every frame from the clock and a number of its own. None of them is told to anybody else, and none of them touches anybody.
-import { cast, groundAt, overlaps, type World } from '../../paintball/world.ts';
-import { hash } from '../../paintball/kit.ts';
+import { cast, groundAt, overlaps, type World } from '../../../engine/world.ts';
+import { hash } from '../../../engine/kit.ts';
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { LENGTH, type FishKind, type Shoals } from './life-fish.ts';
 import type { Motes } from './life-motes.ts';

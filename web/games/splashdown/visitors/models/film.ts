@@ -1,6 +1,6 @@
 // The film crew: a street out west that is all front and no back, a star's trailer, a camera on a crane, and the foot of the monster that this turns out to be about.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { BULB, CREAM, DARK, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, both, columns, glow, rod, sculpt, unseen, wheel, type Visitor } from './parts.ts';
 
 const FZ = -4.6, WALK = 3;

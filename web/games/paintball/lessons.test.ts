@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { LESSONS, Lessons, climbable, lessonsIn, words, type Lesson, type Now } from './lessons.ts';
 
 const NOW: Now = { gun: G.RIFLE, item: G.RIFLE, ammo: 30, hopper: 30, reload: 0, safe: false, choosing: false, grenades: 0, sentries: 0, room: true, near: null, onHill: false, contested: false };
@@ -99,7 +99,6 @@ test('every device has its own words, which change once the thing is in hand', (
   for (const l of LESSONS) if (l !== 'hill') assert.equal(new Set((['keys', 'pad', 'touch'] as const).map(d => words(l, NOW, d))).size, 3, l);
   assert.equal(words('grenade', NOW, 'keys'), 'Press 2, then click to throw your grenade');
   assert.equal(words('grenade', { ...NOW, item: G.GRENADE }, 'keys'), 'Click to throw your grenade');
-  assert.equal(words('grenade', { ...NOW, item: G.GRENADE, water: true }, 'keys'), 'Click to throw your water balloon');
 });
 
 test('what was stored is only believed where it makes sense', () => {

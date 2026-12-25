@@ -1,5 +1,5 @@
 // What can be heard at the places that are different today, and what answers water there with.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);

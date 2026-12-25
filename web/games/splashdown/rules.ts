@@ -1,14 +1,12 @@
 import { defineGame } from '../../kit/game.ts';
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
-import * as G from '../paintball/rules.ts';
+import * as G from './fight/numbers.ts';
 import type { Input } from './wardrobe/wish.ts';
 import type { Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 
 export const NAME = 'Splashdown Island';
-/** The island, in place of one of Paintball's maps. */
-export const MAP = 100;
 export const TOGETHER = 0, SIDES = 1, SOLO = 2;
 export const SETTINGS = {
   party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Every man standing']] },
@@ -20,10 +18,6 @@ export const SETTINGS = {
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
-/** The same in Paintball's words, which its engine goes by: one life each inside a closing ring. */
-export const asPaintball = (s: Settings): G.Settings => ({ ...G.defaults(), ...s, map: 0, time: 0, elytra: 0, mode: G.ELIMINATION, teams: s.party === SOLO ? 0 : 1, together: s.party === TOGETHER ? 1 : 0 });
-/** How many play, robots included, for each Robots setting. */
-export const CROWDS: G.Crowds = { few: 8, normal: 18, lots: 24 };
 
 /** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
 export const QUIET = 0.3;
@@ -39,7 +33,7 @@ export const LANDED = G.ticks(2), SAVED = G.ticks(0.6);
 export const HURRY = 8;
 
 export const INFO: GameInfo = {
-  id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
+  id: 'splashdown', name: 'Splashdown', players: [1, G.MOST], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
   about: 'Fly over a big island of national parks, jump out of the plane when you like and steer your parachute down. It is a water fight: every hit soaks you a bit more, you dry off when you are left alone for a few seconds, and once you are soaked through you are out. A raincoat takes the first of it. You land with a Squirter and little water, so look for more: carry up to three water guns, fill them by standing in any water or from a jug anywhere else, and find golden guns, wings, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };

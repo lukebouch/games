@@ -1,5 +1,5 @@
 // Finding each kind somewhere to be: pasture, shallows, ledges, perches, burrows and the ways out of caves. Worked out from the island as it is when a match starts, so nothing here has to change when the island does.
-import { overlaps, type World } from '../../paintball/world.ts';
+import { overlaps, type World } from '../../../engine/world.ts';
 import { can, cellAt, depthAt, floorAt, walks, type Land, type Needs } from './land.ts';
 import type { Home, Kind } from './kinds.ts';
 

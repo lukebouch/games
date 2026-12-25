@@ -5,6 +5,7 @@ RUN npm ci
 COPY vite.config.ts release.ts tsconfig.json Dockerfile ./
 COPY shared shared
 COPY kit kit
+COPY engine engine
 COPY games games
 RUN npm run build
 
@@ -14,6 +15,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY shared shared
 COPY kit kit
+COPY engine engine
 COPY games games
 COPY --from=build /app/dist dist
 USER node

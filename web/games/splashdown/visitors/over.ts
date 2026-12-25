@@ -1,5 +1,5 @@
 // More on a map for one match, without building the map again or changing it: the same ground and boxes, and some more boxes after them.
-import type { Box, Flag, Ladder, Lamp, World } from '../../paintball/world.ts';
+import type { Box, Flag, Ladder, Lamp, World } from '../../../engine/world.ts';
 
 export type More = { boxes: Box[]; ladders: Ladder[]; flags: Flag[]; lamps: Lamp[] };
 

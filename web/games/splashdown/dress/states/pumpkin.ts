@@ -1,6 +1,6 @@
 // The biggest pumpkin in the world, in the middle of the corn at Harvest Farm. It has been hollowed out: in at its mouth or its back door, up a ladder to look out over the corn from its lid, and there is a candle in it that shows for miles after dark.
-import { cut, type Kit, type Rect } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import { cut, type Kit, type Rect } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { CREAM, GOLD, INK, NAVY, PLANK, RED, SKY, TIMBER, WHITE, both, fling, rod, sculpt } from '../../visitors/models/parts.ts';
 import { chance, type State } from '../state.ts';
 import { cackle } from '../sounds.ts';

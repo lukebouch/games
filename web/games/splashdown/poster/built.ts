@@ -1,12 +1,12 @@
 // Everything built, and whatever else stands on the ground out of boxes: each square of the map in one draw call, with the biggest boxes first, so that the small ones are left out as it gets further off.
 import { Box3, BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Sphere, Vector3 } from 'three';
-import { shape } from '../../paintball/patches.ts';
-import { animate, sweepRadius } from '../../paintball/scenery.ts';
-import { lit, seen } from '../../paintball/shading.ts';
-import type { Scene as Shot } from '../../paintball/bake.ts';
-import { C } from '../../paintball/look.ts';
-import { POLE } from '../../paintball/models.ts';
-import type { Box, World } from '../../paintball/world.ts';
+import { shape } from '../../../engine/patches.ts';
+import { animate, sweepRadius } from '../../../engine/scenery.ts';
+import { lit, seen } from '../../../engine/shading.ts';
+import type { Scene as Shot } from '../../../engine/bake.ts';
+import { C } from '../../../engine/look.ts';
+import { POLE } from '../../../engine/look.ts';
+import type { Box, World } from '../../../engine/world.ts';
 import { familyNumber } from './families.ts';
 import { isGrowth } from './growth-parts.ts';
 import type { Frame, Make } from './layer.ts';
@@ -52,7 +52,7 @@ attribute vec4 also;
 flat varying vec2 vAlso;
 uniform float drift, breeze;`, BEND = `
 if (also.z + also.w > 0. && breeze > 0. && drift > 0.) {
-  // As the wind in paintball/shading.ts goes, turned back into the box's own unit cube.
+  // As the wind in engine/shading.ts goes, turned back into the box's own unit cube.
   vec3 o = instanceMatrix[3].xyz; float wave = dot(o.xz, vec2(.23, .11)) - drift * 1.8, gust = sin(wave) + .36 * sin(wave * 1.65 + o.y * .8 - drift);
   vec3 by = vec3(.115, 0., .047) * gust * mix(also.z, also.w, position.y + .5) * min(1., drift) * breeze;
   transformed += vec3(dot(instanceMatrix[0].xyz, by) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, by) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, by) / dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));
@@ -94,7 +94,7 @@ function buried(b: Box, { w, d, h }: World['terrain']) {
 function hewn(b: Box, { w, d, h, lie }: World['terrain']) {
   if (b.glow || b.rx || b.ry || b.rz || !lie) return false;
   const c = Math.floor((b.z0 + b.z1) / 2 + d / 2) * w + Math.floor((b.x0 + b.x1) / 2 + w / 2);
-  // Its walls are eight centimetres thick and whole metres long (paintball/pieces/caves.ts).
+  // Its walls are eight centimetres thick and whole metres long (pieces/caves.ts).
   const x = b.x1 - b.x0, z = b.z1 - b.z0, long = Math.max(x, z);
   if (b.deco) return Math.abs(Math.min(x, z) - 0.08) < 1e-4 && Math.abs(long - Math.round(long)) < 1e-4 && lie[c] - h[c] > 1;
   return !b.part && lie[c] - h[c] > 2.2 && b.y0 > h[c] + 1.7 && b.y0 < lie[c];

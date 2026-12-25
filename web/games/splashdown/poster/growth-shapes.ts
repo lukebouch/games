@@ -1,5 +1,5 @@
 // What grows, cut from paper: every kind of tree and bush as a mesh, three ways, from near to far. Each is drawn in metres about its foot, in the size its piece has as
-// the level's builders made it (paintball/pieces/), and fills the same space as its boxes, as those are what stops people and water.
+// the level's builders made it (engine/pieces/ and ../pieces/), and fills the same space as its boxes, as those are what stops people and water.
 import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Euler, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three';
 import { FAMILIES, type Family } from './families.ts';
 

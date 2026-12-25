@@ -1,8 +1,9 @@
 // What is in a chest and where it comes to lie, and where the world's treasure is. The server and browsers both use it.
 import { GUN_OF, KINDS, type Kind } from '../gear.ts';
-import { AFLOAT, cast, segment, wadeDepth, type Mark, type World } from '../../paintball/world.ts';
-import { fits, type Body } from '../../paintball/physics.ts';
-import { HALF } from '../../paintball/rules.ts';
+import { AFLOAT, cast, segment, wadeDepth, type Mark, type World } from '../../../engine/world.ts';
+import { fits } from '../../../engine/body.ts';
+import { type Body } from '../fight/guns.ts';
+import { HALF } from '../../../engine/numbers.ts';
 import type { Spot } from '../parts.ts';
 
 const marks = new WeakMap<World, Map<string, readonly Mark[]>>(), NONE: readonly Mark[] = [];

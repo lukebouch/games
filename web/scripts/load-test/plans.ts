@@ -1,8 +1,8 @@
 // What a load test's players do in each game, and the settings of each of its rooms.
 import type { ClientMsg, GameInfo, Settings } from '../../shared/protocol.ts';
 import { defaultsOf, seatsFor } from '../../shared/protocol.ts';
-import * as K from '../../games/paintball/protocol.ts';
-import { PISTOL } from '../../games/paintball/rules.ts';
+import * as K from '../../games/splashdown/fight/messages.ts';
+import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import type { Page, Script } from '../bytes/client.ts';
 import { PLANS, wander } from '../bytes/plans.ts';
 

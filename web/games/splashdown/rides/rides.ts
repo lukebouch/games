@@ -1,6 +1,6 @@
 // The server's side of the rides: whose turn it is, who is on what, and what stops a ball. Everything else follows from the world and the match's ticks.
-import * as K from '../../paintball/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
+import * as K from '../fight/messages.ts';
+import type { Player } from '../fight/players.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { ridesOf, stretchAt } from './lines.ts';

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { groundAt, wadeDepth, type World } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { groundAt, wadeDepth, type World } from '../../../engine/world.ts';
 import { step, type Jumper } from '../drop.ts';
 import { under } from '../fleet/solid.ts';
 import { Splashdown } from '../match.ts';

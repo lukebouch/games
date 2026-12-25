@@ -1,5 +1,5 @@
 // What the fleet sounds like: a motor each, a horn each, tyres, and hulls on the water.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 import type { Craft } from './drive.ts';
 

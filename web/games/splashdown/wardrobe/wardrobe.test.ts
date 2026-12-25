@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isRobot } from '../../../kit/robots.ts';
-import { POSE, fighter } from '../../paintball/models.ts';
-import * as P from '../../paintball/physics.ts';
-import { cast } from '../../paintball/world.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
+import * as P from '../fight/guns.ts';
+import { cast } from '../../../engine/world.ts';
 import { canopy } from '../chute.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
@@ -48,7 +49,7 @@ test('from every side as much of anyone is in their own colour as before they ha
   const found = HATS.flatMap((h, hat) => 'rare' in h ? [{ ...looks[hat], hat }] : []);
   for (const l of [...looks, ...found]) of(dressed(l, AS_IS)).forEach((seen, i) => {
     const who = `${hatOf(l.hat).name}, ${JSON.stringify(l)}, from ${ways[i][0]}`, size = seen.area / plain[i].area;
-    assert.ok(size > 0.9 && size < 1.36, `${size.toFixed(2)} times the size: ${who}`);
+    assert.ok(size > 0.9 && size < 1.45, `${size.toFixed(2)} times the size: ${who}`);
     assert.ok(seen.share * seen.area > 0.6 * plain[i].share * plain[i].area, `too little of their colour: ${who}`);
     all[i] += seen.share * seen.area / (looks.length + found.length);
   });

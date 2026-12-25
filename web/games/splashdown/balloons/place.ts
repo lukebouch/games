@@ -1,5 +1,5 @@
 // Where balloons are tied down for a match: open, level, dry ground with nothing over it, that can be walked to. The island is looked over once, and each match picks among what was found.
-import { groundAt, overlaps, waterAt, type World } from '../../paintball/world.ts';
+import { groundAt, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { PLACES } from '../places.ts';
 import { inTheWay } from '../railway/line.ts';
 import { strungOver } from '../rides/lines.ts';

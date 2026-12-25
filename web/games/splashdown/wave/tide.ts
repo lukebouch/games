@@ -1,5 +1,5 @@
 // How a great wave stands at any tick, for whoever asks: the match, each browser guessing ahead, and whatever draws it. Each wave is worked out once, a little ahead of whoever is furthest on.
-import { groundAt, type World } from '../../paintball/world.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import type { Surface, Tide } from '../sea/surface.ts';
 import { bedOf, type Bed } from './bed.ts';
 import { CELL, FILM } from './water.ts';

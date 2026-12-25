@@ -1,23 +1,15 @@
-// Lantern Express. A mountain station at golden hour on the eve of the fox lantern festival: ink-blue tiled roofs with lifted corners, vermilion timber, warm plaster and paper lanterns.
-import { OUT, cut, type Axis, type Kit, type Rect, type Side } from '../kit.ts';
-import { GOLD, word } from './parts.ts';
-import { choice, colour, num, piece, yes } from './piece.ts';
+// What only Paintball's maps have, besides what engine/pieces/express.ts has for any.
+import { type Axis, type Kit, OUT, type Rect, type Side, cut } from '../../../engine/kit.ts';
+import { type Look, type P3, Q, both, glow, link, paper, paperRib, stone, stoneDark, tassel, white } from '../../../engine/pieces/express.ts';
+import { GOLD, word } from '../../../engine/pieces/parts.ts';
+import { choice, colour, num, yes } from '../../../engine/pieces/piece.ts';
+import { piece } from './piece.ts';
 import { stationRailway } from './station-railway.ts';
 
 const ink = '#2b3a5f', ink2 = '#33456d', inkDark = '#1c2640', tileEnd = '#6079a8';
 const verm = '#d8452b', vermDark = '#a8331f', plaster = '#f3e2c2', gold = GOLD, goldPale = '#ffe08a';
 const jade = '#2e9a7e', jadeDark = '#1f6f5c', cream = '#fbf0d4', lacquer = '#2a1f24', timber = '#7a4a2e', timberDark = '#4c2c1e';
-const paper = '#ffc46b', paperRib = '#e48a3c', tassel = '#d83a2a', stone = '#c2b8a6', stoneDark = '#9d927f', white = '#fbf6ea';
 const fox = '#e8742a', soot = '#2e2220';
-const both = [-1, 1] as const, glow = { glow: true }, Q = Math.PI / 4;
-type Look = { glow?: boolean; breeze?: number; rx?: number; ry?: number; rz?: number };
-type P3 = [number, number, number];
-
-/** Decoration from one point to another, `w` across and `h` thick. */
-function link(k: Kit, a: P3, b: P3, w: number, h: number, c: string, f: Look = {}) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-  k.deco(Math.hypot(dx, dy, dz), h, w, c, a[0] + dx / 2, a[1] + dy / 2 - h / 2, a[2] + dz / 2, { ry: Math.atan2(-dz, dx), rz: Math.atan2(dy, Math.hypot(dx, dz)), ...f });
-}
 /** A round plate in rows, facing along an axis, its middle at x, y, z. */
 function disc(k: Kit, ax: Axis, x: number, y: number, z: number, r: number, t: number, c: string, f: Look = {}, n = 5) {
   for (let i = 0; i < n; i++) {
@@ -733,36 +725,6 @@ piece('Buildings', 'ground', 'Festival shop', { kind: choice('tea', 'tea', 'mask
   else if (kind === 'mask') { k.deco(0.3, 0.3, 0.14, white, 0, 3.13, 2.05); for (const s of both) { k.deco(0.08, 0.12, 0.14, white, s * 0.1, 3.4, 2.05); k.deco(0.09, 0.03, 0.15, verm, s * 0.07, 3.33, 2.05); } }
   else { k.deco(0.5, 0.26, 0.14, '#d6b36a', 0, 3.18, 2.05); for (const a of [-0.13, 0.13]) k.deco(0.04, 0.27, 0.15, '#a37b3a', a, 3.17, 2.05); }
   wares(k, kind);
-});
-
-piece('Nature and rock', 'ground', 'Sakura', {}, k => {
-  const bark = '#5b3a33', pinks = ['#f6b3c6', '#f9c8d6', '#ee93b0', '#fde4ec'];
-  k.footing(0.6, 2.7, 0.6, bark);
-  k.deco(0.72, 0.3, 0.72, '#4a2e28', 0, 0, 0);
-  for (const y of [0.7, 1.5, 2.2]) k.deco(0.64, 0.05, 0.64, '#6e4a40', 0, y, 0);
-  const ends: P3[] = [];
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.05 + 0.3, r = i % 2 ? 2.1 : 2.6, y = 3.6 + (i % 3) * 0.35;
-    const mid: P3 = [Math.sin(a) * r * 0.45, 2.9 + (i % 2) * 0.2, Math.cos(a) * r * 0.45], end: P3 = [Math.sin(a) * r, y, Math.cos(a) * r];
-    link(k, [0, 2.4, 0], mid, 0.3, 0.3, bark);
-    link(k, mid, end, 0.2, 0.2, bark);
-    ends.push(end);
-  }
-  ends.push([0, 4.9, 0]);
-  link(k, [0, 2.6, 0], [0.2, 4.5, -0.1], 0.32, 0.32, bark);
-  ends.forEach(([x, y, z], i) => {
-    k.off(1.7, 1.0, 1.7, pinks[i % 2], x, y - 0.35, z, { breeze: 0.12, emit: i === 6 ? 'petals' : 'blossom' });
-    for (let j = 0; j < 3; j++) {
-      const a = i * 2.1 + j * 2.1, d = k.rnd(0.6, 1.0);
-      k.deco(k.rnd(0.7, 1.1), k.rnd(0.5, 0.8), k.rnd(0.7, 1.1), pinks[(i + j) % 4], x + Math.sin(a) * d, y - 0.3 + k.rnd(-0.1, 0.55), z + Math.cos(a) * d, { breeze: 0.3 + j * 0.1 });
-    }
-    k.deco(0.5, 0.4, 0.5, white, x + 0.2, y + 0.45, z - 0.15, { breeze: 0.4 });
-    k.deco(0.18, 0.66, 0.18, pinks[2], x + 0.6, y - 0.95, z + 0.4, { breeze: 0.8 });
-  });
-  for (let i = 0; i < 6; i++) {
-    const a = (i + k.rnd(0.15, 0.85)) * Math.PI / 3, d = k.rnd(0.6, 2.2), x = Math.sin(a) * d, z = Math.cos(a) * d;
-    k.deco(0.12, 0.015, 0.09, pinks[i % 4], x, k.surface(x, z, 'point') + 0.005, z, { ry: a });
-  }
 });
 
 piece('Lights', 'ground', 'Paper lamp', {}, k => {

@@ -21,8 +21,8 @@ test('every file Node loads to run the server is among its files, and what only 
   assert.ok(loaded.length > 50, `only ${loaded.length} loaded`);
   assert.deepEqual(loaded.filter(f => !traced.includes(f)), []);
   const has = (f: string) => traced.includes(join(root, f));
-  for (const f of ['shared/protocol.ts', 'games/boom-party/rules.ts', 'games/paintball/physics.ts', 'games/paintball/levels/old-town.json']) assert.ok(has(f), f);
-  for (const f of ['shared/client/main.tsx', 'games/boom-party/client.ts', 'games/paintball/scene.ts', 'shared/client/style.css']) assert.ok(!has(f), f);
+  for (const f of ['shared/protocol.ts', 'games/boom-party/rules.ts', 'games/paintball/physics.ts', 'engine/world.ts', 'games/paintball/levels/old-town.json']) assert.ok(has(f), f);
+  for (const f of ['shared/client/main.tsx', 'games/boom-party/client.ts', 'engine/scene.ts', 'shared/client/style.css']) assert.ok(!has(f), f);
 });
 
 test('only packages the server installs count as its own', () => {

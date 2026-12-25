@@ -1,6 +1,6 @@
 // The show grounds: level clearings in the woods and on the beach, where visitors set up. The island as it is drawn has nowhere level and open enough, so they are cut out of it as it is loaded, by the server and browsers alike.
-import { pack, unpack } from '../../paintball/pieces/country.ts';
-import type { Level, Placed } from '../../paintball/level.ts';
+import { pack, unpack } from '../pieces/country.ts';
+import type { Level, Placed } from '../../../engine/level.ts';
 
 /** Its middle, how high it is levelled to, how far beyond its edge the land is eased up or down to it to the north, east, south and west, in metres, whether it is sand, and the pieces cleared off it, by where they stand. */
 export type Ground = { name: string; x: number; z: number; y: number; rim: readonly [n: number, e: number, s: number, w: number]; bare?: string; cleared: readonly (readonly [x: number, z: number])[] };

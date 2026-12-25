@@ -1,8 +1,8 @@
 // The server's side of the day's surprise, where something goes on by itself.
 import { lerp, pick } from '../../../kit/math.ts';
-import { mm } from '../../paintball/protocol.ts';
-import { aheadOf, circleOf } from '../../paintball/ring.ts';
-import type { Player } from '../../paintball/match.ts';
+import { mm } from '../../../engine/control.ts';
+import { aheadOf, circleOf } from '../fight/ring.ts';
+import type { Player } from '../fight/players.ts';
 import { CLEARINGS } from '../places.ts';
 import { isClear, landing, layout } from '../drops/supply.ts';
 import type { Kind } from '../gear.ts';

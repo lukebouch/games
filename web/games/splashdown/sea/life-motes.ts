@@ -1,6 +1,6 @@
 // The smallest things in the sea: bubbles going up, and what drifts in the water and glows where it is dark.
 import { DynamicDrawUsage, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, type BufferGeometry, type Object3D } from 'three';
-import { lit } from '../../paintball/shading.ts';
+import { lit } from '../../../engine/shading.ts';
 import { send } from './life-fish.ts';
 
 export class Motes {

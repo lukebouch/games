@@ -1,7 +1,7 @@
 // Where a match's clues are to be come by, and which of the places worth a sketch (views.ts) each leads to.
-import type { Placed } from '../../paintball/level.ts';
-import { fits } from '../../paintball/physics.ts';
-import { cast, groundAt, type World } from '../../paintball/world.ts';
+import type { Placed } from '../../../engine/level.ts';
+import { fits } from '../../../engine/body.ts';
+import { cast, groundAt, type World } from '../../../engine/world.ts';
 import { SAND, cellAt, depthAt, type Land } from '../wildlife/land.ts';
 import { dressed, type View } from './views.ts';
 

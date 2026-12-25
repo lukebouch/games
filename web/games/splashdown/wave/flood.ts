@@ -1,5 +1,5 @@
 // The shore a great wave will reach, as a picture to lay over the map.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Scout } from './scout.ts';
 import { CELL } from './water.ts';
 

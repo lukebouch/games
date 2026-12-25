@@ -1,5 +1,5 @@
 // What a craft meets: the ground as wheels feel it, walls, water, and other craft. Everything here only looks, and gives the same answer to the server and to browsers.
-import { groundAt, overlaps, watersAt, type World } from '../../paintball/world.ts';
+import { groundAt, overlaps, watersAt, type World } from '../../../engine/world.ts';
 import { seaAt, type Surface, type Tide } from '../sea/surface.ts';
 import { SPEC, type Part, type Point } from './craft.ts';
 import { BULK, type Craft } from './drive.ts';

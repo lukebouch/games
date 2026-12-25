@@ -1,8 +1,10 @@
 // What people wear under their hats, out of boxes: tops, legs, what is on their backs and round their necks, and faces and hair of their own. Most of anyone is always in their own colour, as that says whose side they are on.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C, GOLD } from '../../paintball/look.ts';
-import { STEEL } from '../../paintball/guns.ts';
-import { badge, tint, type Outfit, type Sleeve } from '../../paintball/models.ts';
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
+import { STEEL } from '../../../engine/look.ts';
+import { badge, type Outfit, type Sleeve } from '../screen/models.ts';
+import { tint } from '../../../engine/look.ts';
 import { shapes } from '../../../kit/three/shapes-on.ts';
 import { roundly, sleeveOf } from '../poster/body-clothes.ts';
 import { hatOf } from './hats.ts';

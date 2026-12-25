@@ -1,11 +1,12 @@
-// The sunken pieces, swum into as the game really swims: paintball/pieces/sunken.test.ts has the rest about them, but knows nothing of swimming.
+// The sunken pieces, swum into as the game really swims: pieces/sunken.test.ts has the rest about them, but knows nothing of swimming.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Kit } from '../../paintball/kit.ts';
-import { eyeOf, newBody, newWeapon, step } from '../../paintball/physics.ts';
-import { pieceOf } from '../../paintball/pieces/index.ts';
-import { CROUCH, IDLE, tidy } from '../../paintball/protocol.ts';
-import { airy, type World } from '../../paintball/world.ts';
+import { Kit } from '../../../engine/kit.ts';
+import { eyeOf } from '../../../engine/body.ts';
+import { newBody, newWeapon, step } from '../fight/guns.ts';
+import { pieceOf } from '../pieces/index.ts';
+import { CROUCH, IDLE, tidy } from '../../../engine/control.ts';
+import { airy, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper } from '../jumper.ts';
 import { swim } from './swim.ts';
@@ -28,7 +29,7 @@ function goes(w: World, way: readonly At[], dry: boolean, fins = false) {
       const k = tidy({ ...IDLE, fwd: 1, yaw: Math.atan2(b.x - x, b.z - z), pitch: Math.atan2(y - b.y, Math.max(0.3, off())),
         // Jumping in brings them up again unless they swim down.
         b: b.swim?.rise && !up ? CROUCH : 0 });
-      if (swim(w, b, gun, k) === null) step(w, b, k, null);
+      if (swim(w, b, gun, k) === null) step(w, b, k);
     }
   }
   assert.equal(airy(w, b.x, eyeOf(b), b.z), dry, `${dry ? 'under water' : 'dry'} at the end, at ${[b.x, b.y, b.z].map(v => v.toFixed(2)).join(', ')}`); if (dry) assert.ok(b.ground && !b.swim, 'not on their feet');

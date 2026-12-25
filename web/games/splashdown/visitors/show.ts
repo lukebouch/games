@@ -1,8 +1,8 @@
 // The browser's side of the day's visitors: puts them on the island as they are first heard of, draws what moves, and says who is in town.
 import { still } from '../../../kit/canvas/motion.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { bake, type Baked, type Scene } from '../../paintball/bake.ts';
-import type { World } from '../../paintball/world.ts';
+import { bake, type Baked, type Scene } from '../../../engine/bake.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { answerOf } from './server.ts';

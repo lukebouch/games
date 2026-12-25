@@ -1,7 +1,7 @@
 // A page to hear the island's music and ambience on, without playing: scripts/splashdown-sound.ts opens it. It goes through all the game goes through, but for the game itself.
 import { clockSample, effect, setCues, startAudio } from '../../../shared/client/audio.ts';
-import { arenaAudio } from '../../paintball/spatial.ts';
-import { groundAt } from '../../paintball/world.ts';
+import { arenaAudio } from '../../../engine/spatial.ts';
+import { groundAt } from '../../../engine/world.ts';
 import { el } from '../../../kit/ui/dom.ts';
 import { island } from '../island.ts';
 import type { Stage } from '../parts.ts';

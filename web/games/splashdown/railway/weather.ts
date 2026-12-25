@@ -1,6 +1,6 @@
 // What the train does about a twister and an avalanche. It stands still where the one won't come by, short of the other until that has set, and then puts its cowcatcher to what lies on the line.
 import { TICK } from '../../../shared/protocol.ts';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { dreadOf } from '../tempest/great.ts';
 import { LASTS as SETTLES } from '../tempest/slide.ts';
 import { nowOf } from '../tempest/sway.ts';

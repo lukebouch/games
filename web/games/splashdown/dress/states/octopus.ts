@@ -1,5 +1,5 @@
 // A giant octopus has climbed up on the wreck in Smugglers' Cove and gone to sleep there, in a nightcap. Three of its arms lie over the side and make ways up that there weren't, and the others have hold of whatever they went to sleep with.
-import type { Kit } from '../../../paintball/kit.ts';
+import type { Kit } from '../../../../engine/kit.ts';
 import { BULB, CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, TEAL, TIMBER, WHITE, both, fling, rod, type P3 } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';
 import { grumble, snore } from '../sounds.ts';

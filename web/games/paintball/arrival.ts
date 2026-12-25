@@ -1,7 +1,7 @@
 // The first play menu looks into the real field. Move the eye, not the player.
 import type { PerspectiveCamera } from 'three';
 import type { Own, Phase } from './protocol.ts';
-import { ticks } from './rules.ts';
+import { ticks } from '../../engine/numbers.ts';
 
 /** The server keeps playing under the first menu. Give the player their view
  * and warnings back at least a second before their shield runs down. */

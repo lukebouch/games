@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLevel } from '../../paintball/level.ts';
-import * as K from '../../paintball/protocol.ts';
-import { groundAt, type World } from '../../paintball/world.ts';
+import { buildLevel } from '../level.ts';
+import * as K from '../fight/messages.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import { coast, moveOn, parked, type Craft, type Drive } from './drive.ts';
 import { room, waterAt } from './solid.ts';
 

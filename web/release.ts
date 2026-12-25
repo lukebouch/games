@@ -44,7 +44,7 @@ export function installed(lock: { packages: Record<string, { dev?: boolean }> })
 export async function serverId() {
   const files = await serverFiles().catch(async e => {
     console.warn(`Every change will need a new server: ${e.message}.`);
-    return (await Promise.all(['shared', 'kit', 'games'].map(d => filesIn(join(root, d))))).flat();
+    return (await Promise.all(['shared', 'kit', 'engine', 'games'].map(d => filesIn(join(root, d))))).flat();
   });
   const { dependencies, type } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   const packages = installed(JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8')));

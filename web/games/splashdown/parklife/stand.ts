@@ -1,6 +1,6 @@
 // Everything there is to do in the park: where each thing stands, what someone is doing at it, and how long that takes. The server and browsers both go by this.
-import type { World } from '../../paintball/world.ts';
-import * as G from '../../paintball/rules.ts';
+import type { World } from '../../../engine/world.ts';
+import * as G from '../fight/numbers.ts';
 import { castable, floats, level, lookout, type Float } from './ground.ts';
 import { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } from './stands.ts';
 

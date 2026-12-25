@@ -1,5 +1,5 @@
 // What is heard of the island's people: a voice each, made up out of tones and never a word in it, the Professor's one tune, and what they get up to.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import type { Voice } from './people.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);

@@ -1,6 +1,6 @@
 // When the train is where, all match long. It follows from the tick the match began, how long it is, its ring, one number dealt at the start and any time it stands still for something in its way, so it is worked out in every browser and never sent.
 import { TICK } from '../../../shared/protocol.ts';
-import { circleOf, type Ring } from '../../paintball/ring.ts';
+import { circleOf, type Ring } from '../fight/ring.ts';
 import { STANDS, along, legFrom, newOn, on, type Leg } from './line.ts';
 
 /** Ticks it stands at a station, and before it first sets off. */

@@ -1,7 +1,7 @@
 // Whether there is room on the island for a rod, a camp or a pool, and which water is which. The script that writes stands.ts asks this, and so do the server and browsers as a match starts, so that nothing stands in the way of what has been built there since.
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { cast, groundAt, sees, waterAt, type World } from '../../paintball/world.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { cast, groundAt, sees, waterAt, type World } from '../../../engine/world.ts';
 import { PLACES } from '../places.ts';
 
 /** What fish there are goes by which of these it is: off the beaches and piers, out where it is deep, among Stilt Town's posts, up at Mirror Lake, down the rivers, in the mill pond, and in the hot pools. */

@@ -1,9 +1,9 @@
 // The server's side of the wardrobe: the hats on their stands and on the ground, who has put on which, and what people asked to come in. It is all for looks: nothing here changes how anyone moves, is hit or is seen.
 import { isRobot } from '../../../kit/robots.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import type { Player } from '../../paintball/match.ts';
-import { cast, sees } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import type { Player } from '../fight/players.ts';
+import { cast, sees } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { LAID, REACH, lookOf } from './deal.ts';

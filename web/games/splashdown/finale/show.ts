@@ -2,7 +2,7 @@
 import { mmss } from '../../../kit/format.ts';
 import { button, el } from '../../../kit/ui/dom.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { TEAM_NAMES } from '../../paintball/rules.ts';
+import { TEAM_NAMES } from '../fight/numbers.ts';
 import { isGold } from '../gear.ts';
 import type { Mine, Show } from '../parts.ts';
 import type { Own, View } from '../protocol.ts';
@@ -37,7 +37,10 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'splashdown-postcard.png'; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }), 'Save postcard');
-    return el('div', 'sd-keep', el('figure', '', card, el('div', 'sd-keep-do', save)), list);
+    const all = el('div', 'sd-keep', el('figure', '', card, el('div', 'sd-keep-do', save)), list);
+    // The controller can get to its button.
+    all.dataset.press = '';
+    return all;
   }
   return {
     view(next, o) {

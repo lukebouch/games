@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decoNear } from './bake.ts';
-import { spin } from './kit.ts';
+import { decoNear } from '../../engine/bake.ts';
+import { spin } from '../../engine/kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { fits, newBody, step } from './physics.ts';
-import { IDLE } from './protocol.ts';
-import { HALF, TALL } from './rules.ts';
-import { groundAt, inZone } from './world.ts';
+import { fits } from '../../engine/body.ts';
+import { newBody, step } from './physics.ts';
+import { IDLE } from '../../engine/control.ts';
+import { HALF, TALL } from '../../engine/numbers.ts';
+import { groundAt, inZone } from '../../engine/world.ts';
 
 test('the fox trail goes under the hill and all the way up to the shrine without a jump', () => {
   const i = MAPS.findIndex(m => m.name === 'Lantern Express'), w = worldOf(i);

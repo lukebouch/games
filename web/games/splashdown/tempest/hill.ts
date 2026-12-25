@@ -1,5 +1,5 @@
 // The mountains as a slide of snow meets them, and the faces on them that hold fresh snow which could come down. All of it follows from how the island lies, so the server and browsers find the same.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { CELL } from './flow.ts';
 import { bareOf } from './great.ts';
 

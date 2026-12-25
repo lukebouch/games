@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { groundAt, lieAt, wadeDepth, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { groundAt, lieAt, wadeDepth, type World } from '../../../engine/world.ts';
 import { bare } from '../bare.ts';
 import { step, type Jumper } from '../drop.ts';
 import { island } from '../island.ts';
@@ -101,20 +101,20 @@ for (const which of ['strike', 'crack'] as const) test(`a browser that runs the 
   assert.ok(had);
 });
 test('it takes up what lies about and lets every bit of it fall somewhere else, strips paint, and breaks what is set down', () => {
-  const it = setup({}, 5, 'strike'), { m, go, wind } = it, f = overLand(m.world), y = groundAt(m.world, f.x, f.z), far = { x: 0, z: 0 }, near = () => m.dropped.filter(d => Math.hypot(d.p[0] - f.x, d.p[2] - f.z) < 5).length;
+  const it = setup({}, 5, 'strike'), { m, go, wind } = it, f = overLand(m.world), y = groundAt(m.world, f.x, f.z), far = { x: 0, z: 0 }, near = () => m.finds.dropped.filter(d => Math.hypot(d.p[0] - f.x, d.p[2] - f.z) < 5).length;
   for (let d = 60; !dry(m.world, far.x, far.z) || d === 60; d++) Object.assign(far, { x: f.x + (f.x > 0 ? -d : d), z: f.z });
-  stand(it, 200, 200); m.loot.fill(0);
-  m.dropped = ['rifle', 'smock', 'wings'].map((kind, i) => ({ id: 900 + i, kind, p: [f.x + i, y, f.z] })) as typeof m.dropped;
+  stand(it, 200, 200); m.finds.loot.fill(0);
+  m.finds.dropped = ['rifle', 'smock', 'wings'].map((kind, i) => ({ id: 900 + i, kind, p: [f.x + i, y, f.z] })) as typeof m.finds.dropped;
   const mark = (b: number, x: number, z: number) => (m as unknown as { mark(p: K.Paint): void }).mark({ b, by: 1, c: 0, at: [x, lieAt(m.world, x, z), z], n: [0, 1, 0] });
   mark(9001, f.x + 2, f.z); mark(9002, far.x, far.z);
   m.sentries.push({ id: 77, by: 1, x: f.x, y, z: f.z, yaw: 0, aim: 0, pitch: 0, cool: 0, hp: G.SENTRY_HP } as never);
   wind.strike(f.id, Math.round((f.s - 0.5) / TICK)); go(1.5);
   assert.equal(near(), 0); assert.equal(m.view().windblown.length, 3 * ALOFT);
-  assert.deepEqual((m as unknown as { paint: K.Paint[] }).paint.map(p => p.b), [9002]); assert.equal(m.sentries.length, 0);
+  assert.deepEqual((m as unknown as { marks: { all: K.Paint[] } }).marks.all.map(p => p.b), [9002]); assert.equal(m.sentries.length, 0);
   // It may well take something up again that it has only just let fall.
-  for (let i = 0; i < 12; i++) { go(1); assert.equal(m.dropped.length + m.view().windblown.length / ALOFT, 3, `${i} s`); }
-  assert.ok(m.dropped.length > 0);
-  for (const d of m.dropped) assert.ok(P.fits(m.world, d.p[0], d.p[1] + 0.02, d.p[2]) && d.p[1] > 0);
+  for (let i = 0; i < 12; i++) { go(1); assert.equal(m.finds.dropped.length + m.view().windblown.length / ALOFT, 3, `${i} s`); }
+  assert.ok(m.finds.dropped.length > 0);
+  for (const d of m.finds.dropped) assert.ok(P.fits(m.world, d.p[0], d.p[1] + 0.02, d.p[2]) && d.p[1] > 0);
 });
 
 /** Where the first face's snow goes through soon after it cracks, and how many seconds after, the nearest to it first. */

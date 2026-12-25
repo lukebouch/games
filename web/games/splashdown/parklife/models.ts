@@ -1,7 +1,7 @@
 // What stands about the park to be used, out of boxes. Each is drawn at its feet, facing the way whoever uses it does, which is -z.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../paintball/look.ts';
-import { STEEL } from '../../paintball/guns.ts';
+import { C } from '../../../engine/look.ts';
+import { STEEL } from '../../../engine/look.ts';
 import { DOWNWIND } from '../skies/today.ts';
 
 const { ink, cream, yellow } = C;

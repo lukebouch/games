@@ -1,11 +1,11 @@
 // How what is thrown or set down looks, out of boxes like everything else: in the hand, lying about and doing what it does. Each stands with its foot at the rig, looking along -z.
-import { STEEL } from '../../paintball/guns.ts';
-import { C } from '../../paintball/look.ts';
-import { tint } from '../../paintball/models.ts';
-import type { World } from '../../paintball/world.ts';
+import { STEEL } from '../../../engine/look.ts';
+import { C } from '../../../engine/look.ts';
+import { tint } from '../../../engine/look.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Thing } from '../gear.ts';
-import { roll } from '../../paintball/splat.ts';
+import { roll } from '../../../engine/splat.ts';
 import { CLOUD, PAD, SPRINKLER, TENT } from './rules.ts';
 import { GLEAM, WATER } from './soakers.ts';
 import * as Round from '../poster/body-things.ts';

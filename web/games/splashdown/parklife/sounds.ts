@@ -1,5 +1,5 @@
 // What things to do in the park sound like.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** The rod whips over and the line runs off the reel, then the float lands. */

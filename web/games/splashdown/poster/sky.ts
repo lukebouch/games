@@ -1,6 +1,6 @@
 // The sky in flat bands, with the sun or the moon, rays, paper clouds, stars and northern lights. All of it is worked out by the pixel on one big ball, so that it has no seam anywhere.
 import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry } from 'three';
-import { seen } from '../../paintball/shading.ts';
+import { seen } from '../../../engine/shading.ts';
 import { parsed } from './families.ts';
 import type { Make } from './layer.ts';
 import { INK, PAST_ALL, NOISE, uniforms } from './press.ts';

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { afoot, footing, missed, shores, snags, Swum } from '../../../scripts/splashdown-island/reach.ts';
-import { buildNav, flood, nodeAt } from '../../paintball/nav.ts';
-import { fits } from '../../paintball/physics.ts';
-import { groundAt, overlaps, waterAt, type Mark, type World } from '../../paintball/world.ts';
+import { buildNav, flood, nodeAt } from '../../../engine/nav.ts';
+import { fits } from '../../../engine/body.ts';
+import { groundAt, overlaps, waterAt, type Mark, type World } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';

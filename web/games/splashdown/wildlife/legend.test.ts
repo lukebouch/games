@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
-import { cast } from '../../paintball/world.ts';
+import { cast } from '../../../engine/world.ts';
 import { isGold } from '../gear.ts';
 import type { Stage } from '../parts.ts';
 import { unask, wanted } from '../sound/moments.ts';

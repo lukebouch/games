@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, Frustum, Matrix4, Mesh, PerspectiveCamera, Raycaster, Sphere, Vector3 } from 'three';
-import { bake, rgb, type Baked, type Moving } from './bake.ts';
-import { Kit, spin } from './kit.ts';
-import { freight, vistaOf } from './land.ts';
+import { bake, rgb, type Baked, type Moving } from '../../engine/bake.ts';
+import { Kit, spin } from '../../engine/kit.ts';
+import { freight, vistaOf } from '../../engine/land.ts';
 import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { shape } from './patches.ts';
-import { POLE } from './models.ts';
-import { animate, bellNear, meteors, Outdoors, sweepRadius } from './scenery.ts';
+import { shape } from '../../engine/patches.ts';
+import { POLE } from '../../engine/look.ts';
+import { animate, bellNear, meteors, Outdoors, sweepRadius } from '../../engine/scenery.ts';
 import { pieceOf } from './pieces/index.ts';
 import { Rig } from '../../kit/three/rig.ts';
-import { groundAt } from './world.ts';
+import { groundAt } from '../../engine/world.ts';
 
 function finish<T>(it: Generator<number, T>) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }

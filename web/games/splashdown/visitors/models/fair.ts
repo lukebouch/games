@@ -1,6 +1,6 @@
 // The medieval fair: a castle of planks painted to look like stone, a list where two knights ride at each other on broomsticks, a catapult, and a sword in a stone that has been sold.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { CREAM, DARK, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, ball, both, disc, off, pennants, rod, turned, wheel, type P3, type Visitor } from './parts.ts';
 

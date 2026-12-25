@@ -1,8 +1,7 @@
 // What the small animals that go along with people have to say. Most of what a parrot says somebody else said first.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import * as A from '../arms/sounds.ts';
-import { WATER } from '../water.ts';
-import type { Gun } from '../../paintball/rules.ts';
+import type { Gun } from '../fight/numbers.ts';
 import { creak } from '../chests/sounds.ts';
 import * as W from '../wildlife/sounds.ts';
 import { BOOM, CREAK, SHOT, VOICE, VOICES } from './told.ts';
@@ -59,7 +58,7 @@ const mimics = (s: Sound): Sound => k => {
   const m = mouth(k, 0.14, [[0.01, 1], [1.1, 1], [1.5, 0]], 'bandpass', 1750, 1.3), c = m.out.context, g = c.createGain(); g.gain.value = 1.5; g.connect(m.out); s({ ...m, out: g });
 };
 export function says(what: number): Sound {
-  if (what >= SHOT) return mimics(WATER.sounds[what - SHOT as Gun] ?? A.squirt);
+  if (what >= SHOT) return mimics(A.SHOTS[what - SHOT as Gun] ?? A.squirt);
   if (what === BOOM) return mimics(A.blast);
   if (what === CREAK) return mimics(creak);
   if (what >= VOICE) return mimics(OF[VOICES[what - VOICE]] ?? W.squawk);

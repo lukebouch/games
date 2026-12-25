@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from 'three';
 import { Rig, type Frame } from '../../kit/three/rig.ts';
-import { sunny } from './bake.ts';
-import { beds, butterflies } from './butterflies.ts';
-import { Kit } from './kit.ts';
+import { sunny } from '../../engine/bake.ts';
+import { butterflies } from '../../engine/butterflies.ts';
+import { DECOR } from './maps/decor.ts';
+import { Kit } from '../../engine/kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { pieceOf } from './pieces/index.ts';
-import { Roost } from './roost.ts';
-import { Outdoors, WILDLIFE, type SceneryCue } from './scenery.ts';
-import { Windup } from './windup.ts';
-import { overlaps, segment, type World } from './world.ts';
+import { Roost } from '../../engine/roost.ts';
+import { Outdoors, WILDLIFE, type SceneryCue } from '../../engine/scenery.ts';
+import { Windup } from '../../engine/windup.ts';
+import { overlaps, segment, type World } from '../../engine/world.ts';
 
+/** Butterflies' flowers, by map. */
+const beds = Object.fromEntries(Object.entries(DECOR).flatMap(([name, d]) => d.flowers ? [[name, d.flowers]] : []));
 const map = (name: string) => worldOf(MAPS.findIndex(m => m.name === name));
 const smoke = new Rig(() => {});
 
@@ -206,7 +209,7 @@ test('a butterfly visits both flower heads in sunshine, stays low and clears the
       });
       for (let i = 0; i < 240; i++) {
         boxes = 0;
-        butterflies(name, rig, eye, i * .05);
+        butterflies(pairs, rig, eye, i * .05);
         assert.ok(boxes > 0 && boxes <= 24, spot);
       }
       assert.ok(first > 20 && second > 20 && high > .3 && high < .6, spot);
@@ -218,7 +221,7 @@ test('the butterfly fades at both ends of viewing distance and rests at night', 
   const w = map('Old Town'), out = new Outdoors(w, []), [from, , [fore]] = beds[w.name][0];
   const body = new Vector3(), eye = new Vector3(...from);
   eye.x += 4;
-  butterflies(w.name, new Rig(m => { if (!body.lengthSq()) body.set(m[9], m[10], m[11]); }), eye, 1);
+  butterflies(beds[w.name], new Rig(m => { if (!body.lengthSq()) body.set(m[9], m[10], m[11]); }), eye, 1);
   const width = (dx: number, night = false) => {
     let size = 0;
     const rig = new Rig((m, a, _h, _d, c) => {

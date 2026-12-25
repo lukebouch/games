@@ -1,6 +1,6 @@
 // What kind of country each part of the island is, worked out once from the world itself, so that whatever is built there sounds of what it is without a list to keep: how far the sea, still water and running water are, what grows, and where the things that make a noise stand.
 import { clamp } from '../../../kit/math.ts';
-import { cast, groundAt, lieAt, type Car, type World } from '../../paintball/world.ts';
+import { cast, groundAt, lieAt, type Car, type World } from '../../../engine/world.ts';
 
 /** Metres to a square of the map. */
 export const CELL = 8;

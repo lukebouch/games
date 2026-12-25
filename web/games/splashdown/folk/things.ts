@@ -1,6 +1,6 @@
 // What the island's people lose, carry and sit by: hats, hens and boots to be brought back, and what stands about where each of them works.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { tint } from '../../paintball/models.ts';
+import { tint } from '../../../engine/look.ts';
 import type { Thing } from './favours.ts';
 import { DOLLY, OOMPAH, WICK } from './people.ts';
 

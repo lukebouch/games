@@ -1,8 +1,8 @@
 // Which way a robot in deep water swims to get out of it soonest: onto a beach, up onto a dock or a rock, or to a ladder. Worked out once for a map, over every metre of its sea.
-import { fits } from '../../paintball/physics.ts';
-import { HALF } from '../../paintball/rules.ts';
-import { AFLOAT, type World } from '../../paintball/world.ts';
-import { guideOf, nodeAt, type Guide } from '../../paintball/nav.ts';
+import { fits } from '../../../engine/body.ts';
+import { HALF } from '../../../engine/numbers.ts';
+import { AFLOAT, type World } from '../../../engine/world.ts';
+import { guideOf, nodeAt, type Guide } from '../../../engine/nav.ts';
 import { SPEC, isBoat } from '../fleet/craft.ts';
 import type { Craft } from '../fleet/drive.ts';
 import { REACH } from './swim.ts';

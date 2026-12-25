@@ -1,11 +1,11 @@
 // node scripts/splashdown-island/land-hoard.mjs
 // Hides treasure about the draft land.mjs wrote, once everything else stands: chests, finds nobody can walk to, and marks for the secrets. Adds them to island.json, and writes secrets.json here.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { buildLevel } from '../../games/paintball/level.ts';
-import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { unpack } from '../../games/paintball/pieces/country.ts';
-import { fits } from '../../games/paintball/physics.ts';
-import { airy, cast, groundAt, overlaps, waterAt } from '../../games/paintball/world.ts';
+import { buildLevel } from '../../games/splashdown/level.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { unpack } from '../../games/splashdown/pieces/country.ts';
+import { fits } from '../../engine/body.ts';
+import { airy, cast, groundAt, overlaps, waterAt } from '../../engine/world.ts';
 import { CHESTS, ROOFS, SECRETS } from './hoard.mjs';
 import { onGreen } from './greens.ts';
 import { Swum, afoot, shores } from './reach.ts';

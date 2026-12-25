@@ -3,10 +3,10 @@ import { EDGE } from '../wildlife/bones.ts';
 import { POSTER } from '../poster/style.ts';
 import { MeshLambertMaterial, type Fog } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
-import { hash } from '../../paintball/kit.ts';
-import { HOMES, type Home } from '../../paintball/pieces/homes.ts';
-import { lit } from '../../paintball/shading.ts';
-import { groundAt, type World } from '../../paintball/world.ts';
+import { hash } from '../../../engine/kit.ts';
+import { HOMES, type Home } from '../pieces/homes.ts';
+import { lit } from '../../../engine/shading.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import type { Show, Stage } from '../parts.ts';
 import { cloud, eels, glider, jellies, lamplit, lurker, paddler, scuttler, shoal, steeds, worrier, type Dweller, type Now, type Try } from './life-dwellers.ts';
 import { Shoals } from './life-fish.ts';
@@ -63,7 +63,7 @@ export function about(w: World, q: Place, id: number): Try[] {
   else if (q.kind === 'cave') { all.push(shoal({ ...at, kind: 'lantern', n: 16, speed: 0.5, long: 3, tight: 0.7, r: r * 0.7, low: 0.6, high: 2.6, wide: 0.4, tall: 0.3 }), jellies({ ...at, r: r * 0.7, n: 3, size: 0.5, low: 1.6 })); if (id % 2) all.push(lamplit({ ...at, speed: 0.4, r: r * 0.6, low: 0.7, high: 2.2, wide: 0.45, tall: 0.45 })); }
   return all;
 }
-/** Where the pieces say something lives (paintball/pieces/homes.ts). */
+/** Where the pieces say something lives (pieces/homes.ts). */
 export function homesIn(w: World): Place[] {
   const kinds = new Map(Object.entries(HOMES).map(([k, c]) => [c as string, k as Home]));
   return w.boxes.flatMap(b => { const kind = b.hide ? kinds.get(b.c) : undefined; return kind ? [{ kind, x: (b.x0 + b.x1) / 2, y: b.y0, z: (b.z0 + b.z1) / 2, r: max(b.x1 - b.x0, b.z1 - b.z0) / 2, h: b.y1 - b.y0 }] : []; });

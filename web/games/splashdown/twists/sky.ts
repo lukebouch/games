@@ -1,8 +1,8 @@
 // Where what comes out of the sky is, worked out from the tick alone: falling stars, and the balloons of the runaway parade with their prizes. The server and browsers both go by it. None of it moves anyone's own body, so it needn't come out the same to the last bit.
 import { TICK } from '../../../shared/protocol.ts';
 import { lerp } from '../../../kit/math.ts';
-import * as G from '../../paintball/rules.ts';
-import { lieAt, type World } from '../../paintball/world.ts';
+import * as G from '../fight/numbers.ts';
+import { lieAt, type World } from '../../../engine/world.ts';
 import { strungOver } from '../rides/lines.ts';
 
 type Vec = [x: number, y: number, z: number];

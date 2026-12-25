@@ -1,8 +1,8 @@
 // How a small animal gets about: led by its chest, its hips coming after as a trailer does, so that it turns as an animal turns. And how one goes along with somebody: beside them where there is room, along their own tracks where there isn't, a jump up or down where they made one, and about its own affairs while they stand still.
 // The server and every browser run this for themselves from where its person is, and never tell each other how it came out. None of it matters to the inch: nothing collides with one, and water goes through it, though not without wetting it.
 import { TICK } from '../../../shared/protocol.ts';
-import { cast, type World } from '../../paintball/world.ts';
-import { hash } from '../../paintball/kit.ts';
+import { cast, type World } from '../../../engine/world.ts';
+import { hash } from '../../../engine/kit.ts';
 import { seaAt, type Tide } from '../sea/surface.ts';
 import { cellAt, landOf } from '../wildlife/land.ts';
 import { BEG, DIG, GREET, HOP, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, SPIN, STRETCH, type Doing, type Kind } from './kinds.ts';

@@ -1,8 +1,8 @@
 // Light in the air, all of it in flat sheets: round lamps after dark and on the ground under them, from the lighthouse, and slanting down between the trees early and late.
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, type Object3D, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
-import { hash } from '../../paintball/kit.ts';
-import { seen } from '../../paintball/shading.ts';
-import { cast, groundAt, type Lamp, type World } from '../../paintball/world.ts';
+import { hash } from '../../../engine/kit.ts';
+import { seen } from '../../../engine/shading.ts';
+import { cast, groundAt, type Lamp, type World } from '../../../engine/world.ts';
 import { DAYS } from '../skies/days.ts';
 import { parsed } from './families.ts';
 import type { Make } from './layer.ts';

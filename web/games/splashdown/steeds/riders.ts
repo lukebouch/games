@@ -1,10 +1,10 @@
 // Robots in the saddle: one bound for somewhere far off gets on an animal that stands by its way, rides as near as it gets, and walks the rest. It gets off to fight.
 import { angle, mod } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
-import type { Step } from '../../paintball/inbox.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import { sees } from '../../paintball/world.ts';
+import type { Step } from '../../../engine/inbox.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import { sees } from '../../../engine/world.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 import { dreadOf } from '../tempest/great.ts';
 import { can, cellAt, route, walks, type Land, type Needs } from '../wildlife/land.ts';

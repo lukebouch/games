@@ -1,9 +1,10 @@
 // The draft island drawn as the game draws it, for land-picture.mjs. Nothing in the game imports it.
 import type { Fog, Mesh } from 'three';
-import { bake } from '../../games/paintball/bake.ts';
-import { buildLevel, type Level } from '../../games/paintball/level.ts';
-import { byDay } from '../../games/paintball/night.ts';
-import { Field } from '../../games/paintball/scene.ts';
+import { bake } from '../../engine/bake.ts';
+import { buildLevel } from '../../games/splashdown/level.ts';
+import { type Level } from '../../engine/level.ts';
+import { byDay } from '../../engine/lamps.ts';
+import { Field } from '../../engine/scene.ts';
 
 type View = { from: [number, number, number]; to: [number, number, number]; fov?: number; seconds?: number };
 const frame = () => new Promise(r => requestAnimationFrame(r));
@@ -14,7 +15,7 @@ async function open(level: Level, lighting = 'Auto', night = false) {
   const lit = buildLevel(level), w = night ? lit : byDay(lit), t = performance.now(), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
-  field = new Field(canvas); await field.loadWorld(w, r.value, night, false); field.lighting = lighting as typeof field.lighting;
+  field = new Field(canvas, { name: 'splashdown' }); await field.loadWorld(w, r.value, night, false); field.lighting = lighting as typeof field.lighting;
   for (let i = 0; i < 3; i++) { field.updateFrustum(innerWidth, innerHeight); field.render(1 / 60, false, innerWidth, innerHeight); await frame(); }
   if (lighting !== 'Low') await field.prepareDaylight();
   return Math.round(performance.now() - t);

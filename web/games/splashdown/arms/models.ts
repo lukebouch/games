@@ -1,7 +1,8 @@
-// How Splashdown's own guns look, in the hands, lying about and flying, built like Paintball's (guns.ts): the bore runs along -z, 3 cm above the middle of the receiver, and each fits in a pair of hands.
-import { C } from '../../paintball/look.ts';
-import { IRON, STEEL, bringModel, type Model } from '../../paintball/guns.ts';
-import { tint } from '../../paintball/models.ts';
+// How the odd guns look, in the hands, lying about and flying, built like the plain ones (soakers.ts).
+import { C } from '../../../engine/look.ts';
+import { IRON, STEEL } from '../../../engine/look.ts';
+import type { Model } from './held.ts';
+import { tint } from '../../../engine/look.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './guns.ts';
 import { CLEAR, GLEAM, WATER } from './soakers.ts';
@@ -112,10 +113,7 @@ function balloon(r: Rig, c: string) {
 
 /** Round wherever smooth shapes are drawn. */
 const either = (g: OddGun, boxes: Model): Model => (r, ...how) => (r.smooth ? ODD[g] : boxes)(r, ...how);
-bringModel(BLUNDERBUSS, { barrel: 0.76, grip: [0, -0.16, 0.17], fore: [0, -0.13, -0.26], stock: 0.6, top: 0.27 }, either(BLUNDERBUSS, blunderbuss));
-bringModel(BOUNCER, { barrel: 0.86, grip: [0, -0.2, 0.17], fore: [0, -0.17, -0.28], stock: 0.46, top: 0.33 }, either(BOUNCER, bouncer));
-bringModel(BUBBLES, { barrel: 0.5, grip: [0, -0.2, 0.13], fore: [0, -0.27, -0.12], stock: 0.2, top: 0.24 }, either(BUBBLES, bubbles));
-bringModel(SLINGSHOT, { barrel: 0.5, grip: [0, -0.02, 0.24], fore: [0, -0.26, -0.42], stock: 0.3, top: 0.22 }, either(SLINGSHOT, slingshot));
+export const ODD_MODELS: Record<OddGun, Model> = { [BLUNDERBUSS]: either(BLUNDERBUSS, blunderbuss), [BOUNCER]: either(BOUNCER, bouncer), [BUBBLES]: either(BUBBLES, bubbles), [SLINGSHOT]: either(SLINGSHOT, slingshot) };
 
 /** One of each gun's in the air, from its middle, with -z the way it is going. `age` is in seconds. */
 export const FLYING: Record<OddGun, (r: Rig, c: string, age: number, seed: number, film: Rig) => void> = {

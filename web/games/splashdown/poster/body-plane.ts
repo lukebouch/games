@@ -1,6 +1,6 @@
 // The outside of the plane everyone jumps from, as round as an old flying boat. The hold itself is models.ts's own, as people walk about in it.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../paintball/look.ts';
+import { C } from '../../../engine/look.ts';
 import { HOLD_H, HOLD_L, HOLD_W, RAMP } from '../flight.ts';
 import { disc } from './body-clothes.ts';
 

@@ -1,9 +1,9 @@
 // The server's side of the twister: whether this match has one and when, which way it had best wander, and what it does to whoever and whatever is under it.
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import type { Player } from '../../paintball/match.ts';
-import { groundAt } from '../../paintball/world.ts';
+import * as P from '../fight/guns.ts';
+import type { Player } from '../fight/players.ts';
+import { groundAt } from '../../../engine/world.ts';
 import { GUN_OF, KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';

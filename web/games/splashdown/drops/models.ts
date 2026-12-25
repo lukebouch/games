@@ -1,6 +1,6 @@
 // A supply crate and the smoke that shows where it lands.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../paintball/look.ts';
+import { C } from '../../../engine/look.ts';
 
 const { cream } = C;
 const RED = '#f0503c', HIDE = '#7a4526', Q = Math.PI / 4;

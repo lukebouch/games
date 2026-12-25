@@ -1,6 +1,6 @@
 // What lies about the island to be found, and how much water guns come with and take. The server deals it out; browsers draw it.
-import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from '../paintball/rules.ts';
-import type { Held } from '../paintball/physics.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from './fight/numbers.ts';
+import type { Held } from './fight/guns.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
 
 /**

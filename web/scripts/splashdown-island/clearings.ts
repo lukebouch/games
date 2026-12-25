@@ -4,8 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { island } from '../../games/splashdown/island.ts';
 import { isClear, layout, type Crate } from '../../games/splashdown/drops/supply.ts';
 import { PLACES } from '../../games/splashdown/places.ts';
-import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { cast, lieAt, waterAt } from '../../games/paintball/world.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { cast, lieAt, waterAt } from '../../engine/world.ts';
 import { rideAt } from './reach.ts';
 
 /** Metres between places tried, and between those kept. */

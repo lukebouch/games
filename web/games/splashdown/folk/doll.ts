@@ -2,7 +2,7 @@
 // It looks along -z with its feet at the rig, its right to +x.
 import { clamp } from '../../../kit/math.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-import { tint } from '../../paintball/models.ts';
+import { tint } from '../../../engine/look.ts';
 import { CROSS, DANCE, DOWN, DUCK, GIVE, HABIT, HAIL, HOVER, IDLE, NAP, OFF, PACK, POINT, RISE, SAIL, SULK, WATCH, WORK } from './act.ts';
 /** Seconds from one hop of somebody who dances to the next, when there is no tune to go by. */
 export const HOP = 0.85;

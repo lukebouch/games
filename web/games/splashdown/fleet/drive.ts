@@ -1,7 +1,7 @@
 // How boats, cars and the rest move, a tick at a time. The server runs it for whoever drives, and so does their own browser.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { slide, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import type { Tide } from '../sea/surface.ts';

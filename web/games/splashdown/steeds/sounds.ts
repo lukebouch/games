@@ -1,5 +1,5 @@
 // What the animals people ride sound like: their feet, by what those come down on, what each has to say, and the water going by.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 import { between, blow, call, moo, mouth, snort, type Kit } from '../wildlife/sounds.ts';
 import type { Name } from './kinds.ts';

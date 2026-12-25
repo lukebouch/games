@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildLevel } from '../../paintball/level.ts';
+import { buildLevel } from '../level.ts';
 import { DAYS } from '../skies/days.ts';
 import { dress } from '../skies/dress.ts';
 import { cleared } from '../visitors/grounds.ts';

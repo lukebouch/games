@@ -2,8 +2,8 @@
 // of its own, drawn again only once they have moved on a good way, and everyone and everything that moves has one that is drawn each frame.
 import { BackSide, type BufferGeometry, DepthTexture, type InstancedBufferAttribute, GreaterEqualCompare, InstancedMesh, LessEqualCompare, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, RedFormat, Scene, ShaderChunk, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget } from 'three';
 import { SHAPED } from '../../../kit/three/shapes.ts';
-import { reverse, seen } from '../../paintball/shading.ts';
-import { groundAt } from '../../paintball/world.ts';
+import { reverse, seen } from '../../../engine/shading.ts';
+import { groundAt } from '../../../engine/world.ts';
 import type { Ctx, Frame } from './layer.ts';
 import { OVER } from './level.ts';
 import { INK, press } from './press.ts';

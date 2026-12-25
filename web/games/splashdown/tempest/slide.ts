@@ -1,5 +1,5 @@
 // How an avalanche stands at any tick, for whoever asks: the match, each browser guessing ahead, and whatever draws it. Each is worked out once, a little ahead of whoever is furthest on, and what it leaves lies there until the match is over.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { CELL, FILM, Flow, STEP } from './flow.ts';
 import { bareOf } from './great.ts';

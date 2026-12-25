@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bake } from './bake.ts';
-import { Kit } from './kit.ts';
+import { bake } from '../../engine/bake.ts';
+import { Kit } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
-import { pool, Ripples } from './water.ts';
+import { pool, Ripples } from '../../engine/water.ts';
 
 const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 

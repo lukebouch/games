@@ -1,15 +1,21 @@
-// What Splashdown draws into Paintball's field and says over it: the plane, the way down, the finds and the ring here, and then each part's own (parts.ts).
-import type { Extra, Hang } from '../paintball/arena.ts';
+// What is drawn into the field and said over it that a level hasn't: the plane, the way down, the finds and the ring here, and then each part's own (parts.ts).
+import type { Aloft, Given, Hang } from './screen/given.ts';
+import type { Solid } from '../../engine/behind.ts';
+import type { Light } from '../../kit/three/boxes.ts';
+import type { Rig } from '../../kit/three/rig.ts';
+import type { World } from '../../engine/world.ts';
+import type { Control, Vec } from '../../engine/control.ts';
+import type { Item } from './fight/numbers.ts';
 import { showSoak } from './soak/show.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { forDevice } from '../../kit/input/device.ts';
-import { aheadOf, circleOf, isClosing } from '../paintball/ring.ts';
+import { aheadOf, circleOf, isClosing } from './fight/ring.ts';
 import { mmss } from '../../kit/format.ts';
 import { clamp, lerp, angle as turn } from '../../kit/math.ts';
-import { ALIVE } from '../paintball/protocol.ts';
-import { bagOf } from '../paintball/physics.ts';
-import { colorOf } from '../paintball/look.ts';
+import { ALIVE } from './fight/messages.ts';
+import { bagOf } from './fight/guns.ts';
+import { colorOf } from './screen/look.ts';
 import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
 import { canJump, heightOver, over } from './drop.ts';
 import { showArms } from './arms/show.ts';
@@ -34,7 +40,7 @@ import { showWave } from './wave/show.ts';
 import { showAvalanche } from './tempest/avalanche-show.ts';
 import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
-import { plainly, type Mine, type Shown, type Stage } from './parts.ts';
+import { plainly, type Mine, type Seat, type Shown, type Spot, type Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
 import { GUN_OF, KINDS, NAMES, ODD_GUNS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
 import { around } from './hold.ts';
@@ -92,7 +98,7 @@ const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'rada
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
 const shows = [showBalloons, showFolk, showRailway, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showDress, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showSoak, showBand, showHunt, showPals, showCompass, showInk];
 
-export const ride: Extra['open'] = given => {
+export function ride(given: Given) {
   const { field, me, myId, world, left, tell, say, yaw, holding } = given;
   let v: View | null = null, t = 0, time = 0;
   const riders = new Map<number, Rider>(), flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
@@ -173,24 +179,24 @@ export const ride: Extra['open'] = given => {
     for (const p of parts) p.lies?.(f);
   };
   return {
-    world: (w, next) => parts.reduce((a, p) => p.world?.(a, next as View) ?? a, w),
-    view(next, o) {
-      v = next as View;
+    world: (w: World, next: View) => parts.reduce((a, p) => p.world?.(a, next) ?? a, w),
+    view(next: View, o: Own) {
+      v = next;
       for (const p of v.players) colours.set(p.id, colorOf(p));
-      const last = (o as Own).got, n = last?.n ?? 0;
+      const last = o.got, n = last?.n ?? 0;
       if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More water for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
-      got = n; use = (o as Own).use;
-      for (const p of parts) p.view?.(v, o as Own);
+      got = n; use = o.use;
+      for (const p of parts) p.view?.(v, o);
     },
     worn() {
       const m = mine();
       return !m ? [] : [v?.smocks.includes(myId) && 'Raincoat', m.wings && 'Wings', m.boots && 'Boots', m.radar && 'Radar', m.key && 'Golden key', ...parts.flatMap(p => p.worn?.() ?? [])].filter(s => typeof s === 'string');
     },
-    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()) || parts.some(p => p.finds?.(x, z)); },
-    soft: at => parts.some(p => p.soft?.(at)),
+    finds(x: number, z: number) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()) || parts.some(p => p.finds?.(x, z)); },
+    soft: (at: Vec) => parts.some(p => p.soft?.(at)),
     wings,
-    dress(id) { const o = first(p => p.dress?.(id)); return first(p => p.alter?.(id, o)) ?? o; },
-    frame(dt, tick, part) {
+    dress(id: number) { const o = first(p => p.dress?.(id)); return first(p => p.alter?.(id, o)) ?? o; },
+    frame(dt: number, tick: number, part: number) {
       if (!v) return;
       time += dt;
       const m = mine(), a = m?.aboard;
@@ -215,27 +221,27 @@ export const ride: Extra['open'] = given => {
       for (const p of parts) p.frame?.(dt, tick, part);
       if (air.tick(dt) && air.on && v.phase === 'play') tell(voice(air.on), 0, 0.5);
     },
-    seat(id) {
+    seat(id: number): Seat | null {
       const q = riders.get(id);
       if (!v || !q || q.seen < time) return first(p => p.seat?.(id));
       const h = headingOf(v.flight), s = Math.sin(h), c = Math.cos(h);
       return { ...fromHold(v.flight, t, q.x, q.y, q.z), vx: q.vx * c + q.vz * s, vz: -q.vx * s + q.vz * c };
     },
-    around() { return v && (v.phase === 'ready' || mine()?.aboard) ? around(v.flight, t) : first(p => p.around?.()); },
-    hang(id) {
+    around(): Solid | null { return v && (v.phase === 'ready' || mine()?.aboard) ? around(v.flight, t) : first(p => p.around?.()); },
+    hang(id: number): Hang | null {
       const f = flyers.get(id);
       if (!f || f.seen < time) return first(p => p.hang?.(id));
       // Flat on their front, arms out, until the canopy pulls them upright.
       const flat = 1 - clamp(f.open * 2.2, 0, 1), reach = (s: -1 | 1, pulled: number) => [s * lerp(0.36, 0.72, flat), lerp(1.12 - 0.72 * pulled, 0.72, flat), lerp(-0.12, -0.2, flat)] as const;
       return { yaw: f.head, pitch: f.nose - 1.35 * flat, roll: f.bank, hands: [reach(-1, f.left), reach(1, f.right)] } satisfies Hang;
     },
-    air() {
+    air(): Aloft | null {
       const f = flyers.get(myId);
       if (!mine()?.air || !f) return first(p => p.air?.());
       return { yaw: round, roll: f.bank, up: lerp(CLOSE.up, WIDE.up, f.open), back: lerp(CLOSE.back, WIDE.back, f.open) };
     },
-    wear(id, r) { if (v?.smocks.includes(id)) smock(r); for (const p of parts) p.wear?.(id, r); },
-    draw(now, light, at) {
+    wear(id: number, r: Rig) { if (v?.smocks.includes(id)) smock(r); for (const p of parts) p.wear?.(id, r); },
+    draw(now: number, light: Light, at: (id: number) => Spot | undefined) {
       if (!v) return;
       const things = field.things, r = things.rig, c = field.cam.position;
       things.light = light;
@@ -257,7 +263,7 @@ export const ride: Extra['open'] = given => {
       for (const p of parts) { things.light = light; p.draw?.(now, light, at); }
       things.light = light;
     },
-    ask() {
+    ask(): string | null {
       const m = mine();
       if (!v || v.phase === 'over') return null;
       if (!m) return first(p => p.ask?.());
@@ -294,16 +300,17 @@ export const ride: Extra['open'] = given => {
     gadget: () => first(p => p.gadget?.()),
     lens: () => first(p => p.lens?.()),
     things,
-    row: () => mine()?.slots ?? null,
+    row: (): readonly (Item | null)[] | null => mine()?.slots ?? null,
     likes, like,
     used() { for (const p of parts) p.used?.(); },
-    veils: (...way) => parts.some(p => p.veils?.(...way)),
-    hides: id => parts.some(p => p.hides?.(id)),
+    veils: (...way: Parameters<NonNullable<Shown['veils']>>) => parts.some(p => p.veils?.(...way)),
+    hides: (id: number) => parts.some(p => p.hides?.(id)),
     dots: () => parts.flatMap(p => p.dots?.() ?? []),
-    after: (k, seq) => parts.some(p => p.after?.(k, seq)),
-    soul: dt => first(p => p.soul?.(dt)),
+    after: (k: Control, seq: number) => parts.some(p => p.after?.(k, seq)),
+    soul: (dt: number) => first(p => p.soul?.(dt)),
     turns: parts.find(p => p.turns)?.turns ?? null,
     keepsake: () => first(p => p.keepsake?.()),
-    blocks: (...way) => { let near: number | null = null; for (const p of solid) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
+    blocks: (...way: Parameters<NonNullable<Shown['blocks']>>) => { let near: number | null = null; for (const p of solid) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
   };
-};
+
+}

@@ -1,5 +1,5 @@
 // Rain, wind and thunder.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { PIECE } from '../sounds.ts';
 import { swell } from '../swell.ts';
 

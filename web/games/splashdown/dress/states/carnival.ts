@@ -1,6 +1,6 @@
 // Carnival at Boardwalk Park. The dragon is out: twenty metres of silk and paper, held up on poles over whoever wants to walk through it, with lanterns strung over the midway and paper in the air.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { BULB, CREAM, GAY, GOLD, INK, NAVY, PINK, PLANK, RED, SKY, TEAL, WHITE, both, bulbs, disc, pennants, fling, rod, turned, type P3 } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';
 import { shade } from '../shapes.ts';

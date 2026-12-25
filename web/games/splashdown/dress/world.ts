@@ -1,6 +1,6 @@
 // The island with some of its places not as they usually are. The server and browsers each make it of the one number that says which (deal.ts).
-import { Kit } from '../../paintball/kit.ts';
-import { veilsOf, type Mark, type World } from '../../paintball/world.ts';
+import { Kit } from '../../../engine/kit.ts';
+import { veilsOf, type Mark, type World } from '../../../engine/world.ts';
 import { over, type More } from '../visitors/over.ts';
 import { statesOf } from './deal.ts';
 import { groundOf, type State } from './state.ts';

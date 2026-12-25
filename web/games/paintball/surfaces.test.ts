@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Frustum, Scene, SpotLight, type WebGLRenderer, WebGLRenderTarget } from 'three';
-import { Beams } from './beams.ts';
+import { Beams } from '../../engine/beams.ts';
 import { lampOf } from './night.ts';
-import { EYES } from './shading.ts';
-import { ContactShading } from './contact-shading.ts';
-import { weatherGround } from './weather.ts';
-import { Kit } from './kit.ts';
-import { bake } from './bake.ts';
-import { fieldParts } from './daylight.ts';
-import { lamplight } from './lamplight.ts';
-import { canopy } from './rain.ts';
+import { EYES } from '../../engine/shading.ts';
+import { ContactShading } from '../../engine/contact-shading.ts';
+import { weatherGround } from '../../engine/weather.ts';
+import { Kit } from '../../engine/kit.ts';
+import { bake } from '../../engine/bake.ts';
+import { fieldParts } from '../../engine/daylight.ts';
+import { lamplight } from '../../engine/lamplight.ts';
+import { canopy } from '../../engine/rain.ts';
 
 function yard() {
   const kit = new Kit({ name: 'yard', w: 20, d: 20 });

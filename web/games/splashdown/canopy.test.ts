@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fly, opening, windAt, type Air } from './canopy.ts';
-import { newBody } from '../paintball/physics.ts';
+import { newBody } from './fight/guns.ts';
 import { TICK } from '../../shared/protocol.ts';
 
 /** Someone 300 m up under an open canopy, heading along -z as it flies left alone, unless told otherwise. */

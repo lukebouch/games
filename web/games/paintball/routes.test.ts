@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Kit, yawTo } from './kit.ts';
+import { Kit, yawTo } from '../../engine/kit.ts';
 import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { fits, newBody, step } from './physics.ts';
-import { IDLE, tidy } from './protocol.ts';
-import { HALF, STEP_UP } from './rules.ts';
-import { groundAt, slide, type Box, type World } from './world.ts';
+import { fits } from '../../engine/body.ts';
+import { newBody, step } from './physics.ts';
+import { IDLE, tidy } from '../../engine/control.ts';
+import { HALF, STEP_UP } from '../../engine/numbers.ts';
+import { groundAt, slide, type Box, type World } from '../../engine/world.ts';
 
 const field = (name: string) => worldOf(MAPS.findIndex(m => m.name === name));
 type Point = [x: number, z: number];

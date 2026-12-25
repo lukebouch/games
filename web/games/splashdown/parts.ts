@@ -1,20 +1,20 @@
 // What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
-import type { Step } from '../paintball/inbox.ts';
-import type { Extra, Hang, Lens, Pocket, Soul } from '../paintball/arena.ts';
-import type { Solid } from '../paintball/behind.ts';
-import type { Meter } from '../paintball/hud.ts';
-import type { Dot, Pin } from '../paintball/minimap.ts';
-import type { Bait, Player } from '../paintball/match.ts';
-import type { Gun } from '../paintball/rules.ts';
-import type { Weapon } from '../paintball/physics.ts';
-import type { Control, Vec } from '../paintball/protocol.ts';
-import type { Guide } from '../paintball/nav.ts';
-import type { World } from '../paintball/world.ts';
+import type { Step } from '../../engine/inbox.ts';
+import type { Aloft, Given, Hang, Lens, Pocket, Soul } from './screen/given.ts';
+import type { Solid } from '../../engine/behind.ts';
+import type { Meter } from './screen/hud.ts';
+import type { Dot, Pin } from './screen/minimap.ts';
+import type { Bait, Player } from './fight/players.ts';
+import type { Gun } from './fight/numbers.ts';
+import type { Weapon } from './fight/guns.ts';
+import type { Control, Vec } from '../../engine/control.ts';
+import type { Guide } from '../../engine/nav.ts';
+import type { World } from '../../engine/world.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Light } from '../../kit/three/boxes.ts';
-import type { Outfit } from '../paintball/models.ts';
+import type { Outfit } from './screen/models.ts';
 import type { Cloth } from './chute.ts';
-import type { Ring } from '../paintball/ring.ts';
+import type { Ring } from './fight/ring.ts';
 import type { Find, Kind } from './gear.ts';
 import type { Jumper } from './jumper.ts';
 import type { Own, View } from './protocol.ts';
@@ -92,9 +92,11 @@ export type Part = {
 };
 
 // ---- In the browser
+/** Where something carries someone, and how fast they walk about in it, along the field's axes, if they can. */
+export type Seat = Spot & { vx?: number; vz?: number };
 export type Mine = Jumper & Weapon;
-/** What a part has to draw and speak with: all that Paintball's arena gives, and the latest there is. */
-export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
+/** What a part has to draw and speak with: all that the field gives (screen/given.ts), and the latest there is. */
+export type Stage = Omit<Given, 'me'> & {
   /** The latest view, null until there is one. */ view(): View | null;
   /** You, as predicted, or null while you are out or only watching. */ me(): Mine | null;
   /** The colour someone wears. */ colour(id: number): string;
@@ -105,44 +107,44 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** Whether smoke, or something of the kind, hides one spot from another when nothing of the island does. */ veiled(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
-/** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
+/** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. */
 export type Shown = {
   /** The part's name (Part), if G is for anything in it. */ is?: string;
-  world?(w: World, v: View): World;
+  /** The field as this match has it, with whatever it alone has put on it, or `w` as it is. The same world each time it is asked in one match. */ world?(w: World, v: View): World;
   view?(v: View, o: Own): void;
-  frame?(dt: number, tick: number, part: number): void;
-  seat?(id: number): Spot | null;
-  hang?(id: number): Hang | null;
-  air?(): { yaw: number; roll: number; up: number; back: number; pitch?: number; only?: boolean } | null;
-  around?(): Solid | null;
-  wear?(id: number, r: Rig): void;
+  /** Before anyone is placed, each frame. `tick` is the one others are drawn at, and `part` how far into this tick it is. */ frame?(dt: number, tick: number, part: number): void;
+  /** Where someone being carried is, you among them, or null if nothing carries them or your own controls already say. */ seat?(id: number): Seat | null;
+  /** How someone in the air is held, or null if they are on their feet. */ hang?(id: number): Hang | null;
+  /** The camera while you are in the air or in something, or null. */ air?(): Aloft | null;
+  /** What keeps the camera in while something you can walk about in carries you, or null for the field itself. */ around?(): Solid | null;
+  /** What else they wear, drawn from where they stand. */ wear?(id: number, r: Rig): void;
   /** The clothes they have on, and what their canopy is sewn from. */ dress?(id: number): Outfit | null;
   /** Those same clothes with something of this part's done to them, or null for as they are. */ alter?(id: number, o: Outfit | null): Outfit | null;
   cloth?(id: number): Cloth | null;
   /** Whether something of this part's is on their back. */ back?(id: number): boolean;
-  draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;
-  ask?(): string | null;
+  /** Whatever else is about, into field.things. `at` is where someone is drawn. */ draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;
+  /** What there is to do here, in words. */ ask?(): string | null;
   /** What can't wait, such as a wave that is coming: it is said ahead of whatever G is for. */ warn?(): string | null;
-  worn?(): string[];
-  meters?(): Meter[];
-  pins?(): Pin[];
-  flood?(): CanvasImageSource | null;
+  /** What else they carry, to list by the slots. */ worn?(): string[];
+  /** What of theirs runs down, such as breath. */ meters?(): Meter[];
+  /** What to put on the map. */ pins?(): Pin[];
+  /** A picture of the ground that water will come over, laid over the whole map, or null. */ flood?(): CanvasImageSource | null;
   heave?(x: number, z: number): number | null;
-  gadget?(): string | null;
-  lens?(): Lens | null;
+  /** What E would do now, in a word or two for the button on a touch screen, or null for nothing. */ gadget?(): string | null;
+  /** What they look through that is fixed to the ground, or null: they see out of it with their own eyes. */ lens?(): Lens | null;
   /** Everything this part has lying about, for ride.ts to draw with the rest. */ lies?(f: (kind: Kind, x: number, y: number, z: number) => void): void;
-  blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */ finds?(x: number, z: number): boolean;
   /** Whether what a ball met there makes a noise of its own, and needn't clang as well. */ soft?(at: Vec): boolean;
   /** Something of theirs to show with the final scores, the same each time it is asked. */ keepsake?(): HTMLElement | null;
   /** Something other than a gun has their hands. */ idle?(): boolean;
-  veils?(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
-  hides?(id: number): boolean;
-  dots?(): Dot[];
+  /** Whether something of this part's hides one spot from another, such as smoke. */ veils?(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
+  /** Whether someone looks like something else for now, drawn by `draw`, and so is neither shown nor named. */ hides?(id: number): boolean;
+  /** Whatever shows on the map as a person and isn't one. */ dots?(): Dot[];
   /** Every kind of thing they have to throw or set down. */ things?(): readonly Pocket[];
-  used?(): void;
-  after?(k: Control, seq: number): boolean;
-  soul?(dt: number): Soul | null;
+  /** What to do about using the thing in hand where that can't be done. */ used?(): void;
+  /** Each control once you are out for good: whether it was for this, rather than for choosing whom to watch. */ after?(k: Control, seq: number): boolean;
+  /** The camera while someone who is out is something else, or null. */ soul?(dt: number): Soul | null;
   /** What someone who is out can turn into. */ turns?: string;
 };
 export type Show = (s: Stage) => Shown;

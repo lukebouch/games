@@ -1,8 +1,8 @@
 // Light that can be seen, cut out of paper: rays that widen as they rise, and round pools and flares with rays about them. Two draw calls while there is any, and none when there isn't.
 import { DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, type Scene } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
-import { sunk } from '../../paintball/shading.ts';
-import type { Field } from '../../paintball/scene.ts';
+import { sunk } from '../../../engine/shading.ts';
+import type { Field } from '../../../engine/scene.ts';
 
 /** Shapes its boxes by how solid each part of their faces is, from `f` of how far along and up it is, 0 to 1. Each spot is the mean of four, so that a cut edge is clean from close by. */
 function shaped(n: number, f: (u: number, v: number) => number, opacity: number) {

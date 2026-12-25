@@ -1,6 +1,6 @@
 // Somebody has lit the Lost Temple: a lamp on every edge of it, lanterns on lines from its top to the trees, and paper ones that go up over it all night long. It can be seen from anywhere, and so can whoever climbs it.
 import { tube } from '../../round.ts';
-import type { Kit } from '../../../paintball/kit.ts';
+import type { Kit } from '../../../../engine/kit.ts';
 import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, TEAL, TIMBER, WHITE, both, rod, sagging, type P3 } from '../../visitors/models/parts.ts';
 import { chance, type Ground, type State } from '../state.ts';
 import { gong } from '../sounds.ts';

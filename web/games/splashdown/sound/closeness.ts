@@ -1,6 +1,6 @@
 // How close the ring is to catching somebody, as the music goes by it.
 import { clamp } from '../../../kit/math.ts';
-import { circleOf, isClosing, type Ring } from '../../paintball/ring.ts';
+import { circleOf, isClosing, type Ring } from '../fight/ring.ts';
 
 /** How near its edge is felt while it closes, in metres. */
 const EDGE = 45;

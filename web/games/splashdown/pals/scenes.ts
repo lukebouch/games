@@ -1,6 +1,6 @@
 // The little scene each kind of pal waits in until somebody comes along: a boat with nobody in it, a pond, a signpost with something on top, a scarf on a stick in the snow, a bin that rattles, a gate, a rock too high to jump off, and a picnic somebody has left. Each stands as its kind likes it, facing north, and is a little different once its animal has gone off with somebody.
 import type { Rig } from '../../../kit/three/rig.ts';
-import type { Post } from '../../paintball/world.ts';
+import type { Post } from '../../../engine/world.ts';
 import { TRIMS } from './coats.ts';
 import { CRAB, DOG, DUCK, FOX, KID, PARROT, PIGLET, RACCOON } from './kinds.ts';
 import { cup } from './wee.ts';

@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { judge } from './judge.ts';
-import { guideOf } from './nav.ts';
+import { guideOf } from '../../engine/nav.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { testMatch } from '../../kit/testing/match.ts';
-import type { World } from './world.ts';
+import type { World } from '../../engine/world.ts';
 
 mock.method(performance, 'now', () => 0);
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647;

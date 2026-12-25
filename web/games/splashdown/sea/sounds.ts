@@ -1,5 +1,5 @@
-// Going in, coming up, swimming and breathing. Under water everything is dulled on its way out (paintball/spatial.ts), so what is heard there is loud and low.
-import type { Sound } from '../../paintball/sounds.ts';
+// Going in, coming up, swimming and breathing. Under water everything is dulled on its way out (engine/spatial.ts), so what is heard there is loud and low.
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);

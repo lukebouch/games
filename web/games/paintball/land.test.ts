@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bake, rgb, sunny } from './bake.ts';
-import { C, Kit, spin } from './kit.ts';
-import { countryOf, vistaOf } from './land.ts';
-import { buildLevel, type Level } from './level.ts';
-import { faults } from './faults.ts';
-import type { Surroundings } from './surroundings.ts';
+import { bake, rgb, sunny } from '../../engine/bake.ts';
+import { C, Kit, spin } from '../../engine/kit.ts';
+import { countryOf, vistaOf } from '../../engine/land.ts';
+import { buildLevel } from './level.ts';
+import { type Level } from '../../engine/level.ts';
+import { faults as find } from '../../engine/faults.ts';
+import { catalogue } from './pieces/index.ts';
+import type { Surroundings } from '../../engine/surroundings.ts';
 import { MAPS } from './maps/index.ts';
+
+const faults = (l: Parameters<typeof find>[0]) => find(l, catalogue);
 
 const bare = (surroundings: Surroundings | undefined, w = 126, d = 110): Level => ({ name: 't', w, d, surroundings, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
 const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };

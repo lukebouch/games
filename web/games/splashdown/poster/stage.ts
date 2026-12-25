@@ -1,6 +1,6 @@
 // The world in the poster look, layer by layer.
 import { DirectionalLight, type Object3D } from 'three';
-import type { Drawn, Set } from '../../paintball/style.ts';
+import type { Drawn, Set } from '../../../engine/style.ts';
 import { built } from './built.ts';
 import { far } from './far.ts';
 import { finish } from './finish.ts';

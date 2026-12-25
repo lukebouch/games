@@ -1,5 +1,5 @@
 // What the train is to a small animal that goes along with somebody: something to keep off the line for, and to ride in when its person does. The server and every browser run it, from the match's ticks.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { CARS, NOSE, TAIL, ahead, outOf, trainAt, type Frame } from '../railway/cars.ts';
 import { beside, newOn, on } from '../railway/line.ts';
 import { railsOf } from '../railway/step.ts';

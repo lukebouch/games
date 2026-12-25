@@ -1,5 +1,5 @@
 // Washing day at Stilt Town. All of the town's washing is out at once: sheets across the walks to go from one to the next behind, and lines from every roof to the mast in the middle, which can be climbed, and one of them ridden down to the beach.
-import type { Kit } from '../../../paintball/kit.ts';
+import type { Kit } from '../../../../engine/kit.ts';
 import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, SKY, TEAL, TIMBER, WHITE, both, rod, type P3 } from '../../visitors/models/parts.ts';
 import { chance, LINEN, type State } from '../state.ts';
 import { froth, hanging, shade, strung, type Hung } from '../shapes.ts';

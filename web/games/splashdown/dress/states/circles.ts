@@ -1,8 +1,8 @@
 // Something came down in the corn at Harvest Farm. The maze has grown shut but for a pattern that is only plain from the air, with a disc left behind in the middle that throws things up. Whoever really did it has left their planks out.
-import type { Kit } from '../../../paintball/kit.ts';
-import { labyrinth, stalks } from '../../../paintball/pieces/wilds.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
-import type { Box } from '../../../paintball/world.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { labyrinth, stalks } from '../../pieces/wilds.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
+import type { Box } from '../../../../engine/world.ts';
 import { BONE, CREAM, DARK, GOLD, INK, NAVY, PINK, PLANK, RED, STEEL, TEAL, TIMBER, WHITE, both, columns, disc, rod } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';
 import { hum, moo } from '../sounds.ts';
@@ -19,7 +19,7 @@ function lies(x: number, z: number): readonly [number, number] | null {
   if (a < 1 || a > 7 && b < 1) return [0, 0];
   return d > 7 && a < 10.9 && Math.abs(b - a * 0.633) < 1.1 ? [0, 0] : null;
 }
-/** Where corn stands in the maze as it usually is (paintball/pieces/wilds.ts). */
+/** Where corn stands in the maze as it usually is (pieces/wilds.ts). */
 function usual(): Set<string> {
   const nx = 7, nz = 5, P = 4, { v, h } = labyrinth(nx, nz, 3, 0.12), all = new Set<string>(), door = [2, 4], side = [2, 1];
   for (let x = 0.5; x < 2 * W; x++) for (let z = 0.5; z < 2 * D; z++) {

@@ -1,6 +1,6 @@
 // A castle of snow round the igloo on Thunder Peaks, turned out of buckets by somebody who had been told to stay indoors. It has walls to walk along, snowmen to guard it, and a line down off the tallest tower but one.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { CREAM, GOLD, GAY, INK, PINK, PLANK, RED, SKY, TEAL, TIMBER, WHITE, both, disc, pennants, rod, turned, type P3 } from '../../visitors/models/parts.ts';
 import type { Ground, State } from '../state.ts';
 import { clank, flump } from '../sounds.ts';

@@ -329,8 +329,8 @@ test('on a phone, every button fits beside a match', async ({ visit }) => {
   await join(other, await create(g));
   for (const r of GAMES.filter(r => (r.needs ?? 1) <= 2)) {
     await pick(g, r.name); await start(g);
-    // Paintball, and Splashdown which is built on it, keep the match bar behind their menu on touch screens.
-    if (r.id === 'paintball' || r.id === 'splashdown') await g.page.locator('.pb-gear:not(.pb-view)').tap({ timeout: 60_000 }); // Its first frames can take long without a graphics card.
+    // Paintball and Splashdown keep the match bar behind their menu on touch screens.
+    if (r.id === 'paintball' || r.id === 'splashdown') await g.page.locator(':is(.pb-gear:not(.pb-view),.sd-gear:not(.sd-view))').tap({ timeout: 60_000 }); // Its first frames can take long without a graphics card.
     await expect(g.page.locator('#leave')).toBeInViewport({ ratio: 0.99 });
     await expect(g.page.locator('#endmatch')).toBeInViewport({ ratio: 0.99 });
     await endMatch(g);

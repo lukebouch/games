@@ -1,15 +1,15 @@
 // What the browser draws, plays and says of the fleet: each one gliding between what the server tells, yours as you drive it, the camera behind it, its noises, wakes and dust, and the paint on it.
-import { SOAKED } from '../../paintball/streams.ts';
+import { SOAKED } from '../screen/streams.ts';
 import { MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Hang } from '../../paintball/arena.ts';
-import { WET_FOR } from '../../paintball/paintwork.ts';
-import { lit } from '../../paintball/shading.ts';
-import { cast } from '../../paintball/world.ts';
+import type { Hang } from '../screen/given.ts';
+import { WET_FOR } from '../../../engine/paintwork.ts';
+import { lit } from '../../../engine/shading.ts';
+import { cast } from '../../../engine/world.ts';
 import { nearby, type Show, type Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { SPEC, WHEELS, isBoat } from './craft.ts';

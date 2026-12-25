@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Ambience, type Heard } from './ambience.ts';
-import { Kit } from './kit.ts';
-import { freight } from './land.ts';
+import { Ambience, type Heard } from '../../engine/ambience.ts';
+import { Kit } from '../../engine/kit.ts';
+import { freight } from '../../engine/land.ts';
 import { buildLevel } from './level.ts';
 import { MAPS } from './maps/index.ts';
 import { random } from '../../shared/music.ts';

@@ -6,16 +6,17 @@ import { pathToFileURL } from 'node:url';
 import { FAR, leap, setOff } from '../../scripts/splashdown-island/drives.ts';
 import { inLane } from '../../scripts/splashdown-island/lanes.ts';
 import { breath, footing, missed, rideAt, shores, snags, Swum } from '../../scripts/splashdown-island/reach.ts';
-import { buildLevel, type Level } from '../paintball/level.ts';
-import { buildNav, flood, nodeAt } from '../paintball/nav.ts';
-import { unpack } from '../paintball/pieces/country.ts';
-import { pieceOf } from '../paintball/pieces/index.ts';
-import { fits } from '../paintball/physics.ts';
+import { buildLevel } from './level.ts';
+import { type Level } from '../../engine/level.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { unpack } from './pieces/country.ts';
+import { pieceOf } from './pieces/index.ts';
+import { fits } from '../../engine/body.ts';
 import { isClear, layout, type Crate } from './drops/supply.ts';
 import { ridesOf } from './rides/lines.ts';
 import { cleared, GROUNDS, LOOSE, WIDE } from './visitors/grounds.ts';
-import { HALF } from '../paintball/rules.ts';
-import { groundAt, overlaps, waterAt, type Mark } from '../paintball/world.ts';
+import { HALF } from '../../engine/numbers.ts';
+import { groundAt, overlaps, waterAt, type Mark } from '../../engine/world.ts';
 
 /** The island in the game, or a draft of it: ISLAND names a folder with an island.json and a places.ts. */
 const draft = process.env.ISLAND, from = (file: string, live: string) => draft ? pathToFileURL(resolve(draft, file)) : new URL(live, import.meta.url);

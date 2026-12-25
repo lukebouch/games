@@ -4,7 +4,7 @@ import { clamp } from '../../../kit/math.ts';
 import { orient } from '../../../kit/three/sound.ts';
 import { bed, type Bed } from '../../../shared/client/audio.ts';
 import { volume } from '../../../shared/client/volume.ts';
-import { throughLeaves } from '../../paintball/night.ts';
+import { throughLeaves } from '../../../engine/lamps.ts';
 import type { Stage } from '../parts.ts';
 import { LAP } from '../sound/band.ts';
 import { RATE } from '../sound/bank.ts';

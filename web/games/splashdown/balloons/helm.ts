@@ -1,5 +1,5 @@
 // Flying a balloon somewhere without anybody's hands: what a robot at the burner does, and what keeps one up that drifts about with nobody in it. It goes up or down to whichever wind goes nearest to where it is bound, and comes down as that brings it there.
-import { groundAt, waterAt, type World } from '../../paintball/world.ts';
+import { groundAt, waterAt, type World } from '../../../engine/world.ts';
 import { BURNS, CEILING, VENTS, heatFor, needs, type Balloon } from './fly.ts';
 import { EACH, LAYERS, blowOver, type Blow } from './wind.ts';
 

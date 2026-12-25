@@ -1,8 +1,8 @@
 // What comes down out of the sky, and what blows about: rain, snow, leaves and petals. Each is a crowd of paper flecks in the air round whoever looks,
 // moved along by the clock and the wind and put back in on the far side as they go by. Roofs keep them off, so it is dry indoors.
 import { BoxGeometry, BufferAttribute, type BufferGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, type Scene, Shape, ShapeGeometry, type Vector3 } from 'three';
-import { lit } from '../../paintball/shading.ts';
-import type { World } from '../../paintball/world.ts';
+import { lit } from '../../../engine/shading.ts';
+import type { World } from '../../../engine/world.ts';
 import { roofs } from './dress.ts';
 import { DOWNWIND } from './today.ts';
 

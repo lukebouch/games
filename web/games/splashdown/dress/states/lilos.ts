@@ -1,6 +1,6 @@
 // Everything that ever blew off the beach has fetched up on the Blue Hole: a flamingo as big as a boat, a crocodile to walk along, rings to be thrown up by, and a gull in charge of all of it. There is somewhere to stand and fight out there, for once.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { CREAM, GOLD, INK, LIME, NAVY, PINK, RED, SKY, TEAL, WHITE, both, columns, disc, rod, sculpt, type P3 } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';
 import { shade } from '../shapes.ts';

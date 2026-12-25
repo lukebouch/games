@@ -1,8 +1,8 @@
 // What a player hears of the island: tells the music (player.ts) and what is heard outdoors (ambience.ts) where their ears are and what is going on. It all goes by the camera, so whoever watches someone hears what is round them.
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { ALIVE } from '../../paintball/protocol.ts';
-import { TEAM_NAMES, isTeams } from '../../paintball/rules.ts';
+import { ALIVE } from '../fight/messages.ts';
+import { TEAM_NAMES } from '../fight/numbers.ts';
 import { planeAt } from '../flight.ts';
 import type { Show } from '../parts.ts';
 import { ABOARD, AIR, type View } from '../protocol.ts';
@@ -45,7 +45,7 @@ export const showSound: Show = s => {
       first = false;
       // Out: only once they have been in, so that nobody who comes late is told they lost.
       if (o.me) played = true; else if (played && v.phase === 'play') { played = false; mourning = MOURN; }
-      if (v.phase === 'over' && v.won) { const mine = v.players.find(p => p.id === myId); ears.won = !mine || (isTeams(v.mode) ? v.won.includes(TEAM_NAMES[mine.team]) : !!(mine.f & ALIVE)); }
+      if (v.phase === 'over' && v.won) { const mine = v.players.find(p => p.id === myId); ears.won = !mine || (v.teams ? v.won.includes(TEAM_NAMES[mine.team]) : !!(mine.f & ALIVE)); }
     },
     frame(dt, tick) {
       const v = view();

@@ -1,9 +1,9 @@
 // What a toy is: something about the island that answers to paint. Each kind is one entry in table.ts, which says where it goes, what it looks like, what it does and how it sounds.
 // The server decides what becomes of them (toys.ts) and browsers show it (show.ts). Both use this file to know what a ball meets and whom a toy keeps out.
-import { fits } from '../../paintball/physics.ts';
-import type { Player } from '../../paintball/match.ts';
-import type { Sound } from '../../paintball/sounds.ts';
-import type { Post, World } from '../../paintball/world.ts';
+import { fits } from '../../../engine/body.ts';
+import type { Player } from '../fight/players.ts';
+import type { Sound } from '../../../engine/sounds.ts';
+import type { Post, World } from '../../../engine/world.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Jumper } from '../jumper.ts';
 import type { Host, Spot } from '../parts.ts';

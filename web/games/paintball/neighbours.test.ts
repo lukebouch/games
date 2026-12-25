@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Frustum, Scene, Vector3 } from 'three';
 import { Rig } from '../../kit/three/rig.ts';
-import { countryOf, vistaOf } from './land.ts';
+import { countryOf, vistaOf } from '../../engine/land.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { Neighbours } from './neighbours.ts';
-import type { World } from './world.ts';
+import { Neighbours } from '../../engine/neighbours.ts';
+import type { World } from '../../engine/world.ts';
 
 // Rasterise top faces of the actual gameplay vista, including trees, houses
 // and the changing terrain resolution. Check each wheel against what is drawn.

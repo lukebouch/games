@@ -2,7 +2,7 @@
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { baseAt, sees, type World } from './world.ts';
+import { baseAt, sees, type World } from '../../engine/world.ts';
 import type { Device } from '../../kit/input/device.ts';
 
 /** In the order they are asked. The first three only come up when they matter, so they go ahead of the basics. */
@@ -15,15 +15,11 @@ export const lessonsIn = (v: unknown): Lesson[] | undefined => (Array.isArray(v)
 /** How things are for someone who is playing and could do as they are told. */
 export type Now = {
   gun: G.Gun; item: G.Item; ammo: number; hopper: number; reload: number;
-  /** Balls left to reload from, where they run out, and what is in each slot, where they put them in order themselves. */
-  spare?: number; row?: readonly (G.Item | null)[] | null;
   /** In a base, which no paint leaves. */
   safe: boolean;
   /** They are being told how to change their gun, which only moving is worth interrupting. */
   choosing: boolean;
   grenades: number; sentries: number;
-  /** It is played with water, so grenades are balloons of it. */
-  water?: boolean;
   /** A sentry would stand where they are looking. */
   room: boolean;
   /** What they could climb right in front of them. */
@@ -40,13 +36,11 @@ const TURN = 12, READ = 6, REST = 0.8;
 export class Lessons {
   private done: Set<Lesson>;
   private save: (done: Lesson[]) => void;
-  private readonly most: number;
   private shown = new Map<Lesson, number>();
   private up: Lesson | null = null;
   private at = 0; private rest = 0; private cleared = false;
   private moved = 0; private climbed = 0;
-  /** `most` is how many turns each gets, for a game with plenty else to say. */
-  constructor(done: Iterable<Lesson>, save: (done: Lesson[]) => void, most = Infinity) { this.done = new Set(done); this.save = save; this.most = most; }
+  constructor(done: Iterable<Lesson>, save: (done: Lesson[]) => void) { this.done = new Set(done); this.save = save; }
 
   has(l: Lesson) { return this.done.has(l); }
   /** They have done it, whether or not they were asked. */
@@ -74,7 +68,7 @@ export class Lessons {
       case 'grenade': return s.grenades > 0 && !s.safe;
       case 'move': return true;
       case 'fire': return armed && s.ammo > 0 && !s.safe;
-      case 'reload': return armed && s.ammo < s.hopper && s.spare !== 0;
+      case 'reload': return armed && s.ammo < s.hopper;
       case 'zoom': return armed && s.gun !== G.RPG;
       case 'climb': return !!s.near;
     }
@@ -90,7 +84,7 @@ export class Lessons {
     const read = this.shown.get('hill') ?? 0;
     if (read >= READ || read && s.onHill && !s.contested) { this.did('hill'); this.cleared = false; }
     if (time < this.rest) return null;
-    let turns = this.most;
+    let turns = Infinity;
     for (const l of LESSONS) {
       if (this.done.has(l) || !this.applies(l, s)) continue;
       const n = Math.floor((this.shown.get(l) ?? 0) / TURN);
@@ -102,13 +96,13 @@ export class Lessons {
 
 /** What to press for each, by the names the controls have in the menu and on the screen. */
 export function words(l: Lesson, s: Now, d: Device): string {
-  const by = (keys: string, pad: string, touch: string) => ({ keys, pad, touch })[d], wet = s.water, key = (i: G.Item) => (s.row ? s.row.indexOf(i) + 1 : G.slotOf(i));
+  const by = (keys: string, pad: string, touch: string) => ({ keys, pad, touch })[d], key = (i: G.Item) => G.slotOf(i);
   switch (l) {
-    case 'hill': return `Hill contested! ${wet ? 'Soak' : 'Splat'} them to claim it`;
+    case 'hill': return `Hill contested! Splat them to claim it`;
     case 'sentry': return s.item === G.SENTRY ? by('Click to place your sentry', 'Press RT to place your sentry', 'Tap Place to put down your sentry')
       : by(`Press ${key(G.SENTRY)}, then click to place your sentry`, 'LB to your sentry, then RT to place it', 'Tap Sentry, then Place');
-    case 'grenade': { const it = wet ? 'water balloon' : 'grenade'; return s.item === G.GRENADE ? by(`Click to throw your ${it}`, `Press RT to throw your ${it}`, `Tap Throw to throw your ${it}`)
-      : by(`Press ${key(G.GRENADE)}, then click to throw your ${it}`, `LB to your ${it}, then RT to throw it`, `Tap ${wet ? 'Water balloons' : 'Grenade'}, then Throw`); }
+    case 'grenade': return s.item === G.GRENADE ? by(`Click to throw your grenade`, `Press RT to throw your grenade`, `Tap Throw to throw your grenade`)
+      : by(`Press ${key(G.GRENADE)}, then click to throw your grenade`, `LB to your grenade, then RT to throw it`, `Tap Grenade, then Throw`);
     case 'move': return by('W A S D to move, mouse to look', 'Left stick to move, right stick to look', 'Drag on the left to move, right to look');
     case 'fire': return s.gun === G.RPG ? by('Click for the map, aim, then click to fire', 'RT for the map, aim, then RT to fire', 'Tap Map, drag to aim, then fire')
       : by('Click to fire', 'Press RT to fire', 'Tap a crosshair button to fire');

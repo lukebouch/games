@@ -1,7 +1,7 @@
 // The secrets: each is noticed first and worked out second, and all there is to go on is in the world itself. Where they are, their order and their answers are dealt as a match starts.
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { TICK } from '../../../../shared/protocol.ts';
-import type { Player } from '../../../paintball/match.ts';
+import type { Player } from '../../fight/players.ts';
 import type { Kind as Find } from '../../gear.ts';
 import * as S from '../sounds.ts';
 import { GONE, type Hold, type Kind, type Toy, type Works } from '../toy.ts';

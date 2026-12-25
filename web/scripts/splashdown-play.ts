@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
   const { Splashdown } = await import(${JSON.stringify(new URL('../games/splashdown/match.ts', import.meta.url).href)});
   const { LOOT } = await import(${JSON.stringify(new URL('../games/splashdown/places.ts', import.meta.url).href)});
-  const { groundAt } = await import(${JSON.stringify(new URL('../games/paintball/world.ts', import.meta.url).href)});
+  const { groundAt } = await import(${JSON.stringify(new URL('../engine/world.ts', import.meta.url).href)});
   if (${process.env.DAY ?? -1} >= 0) (await import(${JSON.stringify(new URL('../games/splashdown/rules.ts', import.meta.url).href)})).SETTINGS.sky.value = ${process.env.DAY ?? -1};
   globalThis.stop = { n: 0 };
   process.on('message', m => { globalThis.stop = m; });
@@ -35,8 +35,8 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
     if (put.has(this)) return;
     put.add(this);
     const [x, y, z] = LOOT[${process.env.SPOT ?? 9}];
-    ['rifle', 'paint', 'goldSniper', 'radar', 'sentry'].forEach((kind, i) => this.lay(kind, [x + (i - 2) * 1.7, y, z - 1.5]));
-    for (const kind of ['machine', 'wings', 'boots']) this.lay(kind, [x, y, z + 3]);
+    ['rifle', 'paint', 'goldSniper', 'radar', 'sentry'].forEach((kind, i) => this.finds.lay(kind, [x + (i - 2) * 1.7, y, z - 1.5]));
+    for (const kind of ['machine', 'wings', 'boots']) this.finds.lay(kind, [x, y, z + 3]);
     b.x = x; b.y = y; b.z = z + 3; b.vx = b.vz = 0;
   };`);
 const TOUR: [name: string, x: number, z: number, y?: number][] = [['peaks', -150, -150], ['valley', -153, -80], ['grove', -205, 25], ['lake', -20, 5], ['springs', -90, 75], ['canyon', -30, 125], ['town', 120, 100], ['park', 170, 165], ['wheel', 215, 140], ['lighthouse', 270, 0], ['fort', 28, -190], ['gorge', 80, -128], ['mill', 178, -132], ['temple', -270, -120], ['cove', -154, -205], ['farm', 0, -20], ['gulch', 20, 187], ['stilts', -95, 200], ['maze', -186, 214], ['ice cave', -226, -155]];
@@ -44,7 +44,7 @@ const server = spawn(process.execPath, ['--import', BESIDE, 'shared/server/main.
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), t0 = performance.now();
-  if (process.env.LOW) await page.addInitScript(() => localStorage.setItem('paintball:lighting', '"Low"'));
+  if (process.env.LOW) await page.addInitScript(() => localStorage.setItem('splashdown:lighting', '"Low"'));
   const say = (s: string) => console.log(`${((performance.now() - t0) / 1000).toFixed(1)}s ${s}`);
   page.on('pageerror', e => say('PAGE ERROR ' + e.stack)); page.on('console', m => { if (m.type() === 'error') say('console: ' + m.text()); });
   page.on('response', r => { if (r.status() >= 400) say(`${r.status()} ${r.url()}`); });
@@ -65,17 +65,17 @@ try {
   await go.click();
   await page.waitForTimeout(1200); await shot('2-plane');
   await page.waitForTimeout(2200); await press('KeyA', 500); await shot('3-walked'); await page.keyboard.press('KeyV'); await page.waitForTimeout(500); await shot('3-third-person'); await page.keyboard.press('KeyV'); await page.keyboard.press('KeyV'); await press('KeyD', 300);
-  await page.waitForFunction(() => /off the ramp/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await shot('3-ramp-down');
+  await page.waitForFunction(() => /off the ramp/.test(document.querySelector('.sd-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await shot('3-ramp-down');
   await page.keyboard.down('KeyW'); await page.waitForTimeout(1100); await shot('4-running');
-  await page.waitForFunction(() => /m up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await page.keyboard.up('KeyW'); await shot('4-out');
+  await page.waitForFunction(() => /m up/.test(document.querySelector('.sd-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await page.keyboard.up('KeyW'); await shot('4-out');
   await page.waitForTimeout(400); await shot('5-opening'); await look(1430, 0); await shot('5-plane-behind'); await look(-1430, 0); await page.waitForTimeout(2500); await shot('6-canopy');
   await page.keyboard.down('KeyD'); await page.waitForTimeout(1600); await shot('6-bank-right'); await page.keyboard.up('KeyD');
   await page.keyboard.down('KeyA'); await page.waitForTimeout(2200); await shot('6-bank-left'); await page.keyboard.up('KeyA');
   await page.keyboard.press('KeyV'); await page.waitForTimeout(900); await shot('6-own-eyes'); await look(0, -500); await shot('6-look-up'); await look(0, 500); await page.keyboard.press('KeyV');
   await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await shot('7-nose-down'); await page.keyboard.up('KeyW');
   await page.keyboard.down('KeyS'); await page.waitForTimeout(1500); await shot('7-nose-up'); await page.keyboard.up('KeyS');
-  await page.waitForFunction(() => /to nose up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => say('came down before nosing up')); await shot('7-low');
-  await page.keyboard.down('KeyS'); await page.waitForFunction(() => !document.querySelector('.pb-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.keyboard.up('KeyS');
+  await page.waitForFunction(() => /to nose up/.test(document.querySelector('.sd-hud')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => say('came down before nosing up')); await shot('7-low');
+  await page.keyboard.down('KeyS'); await page.waitForFunction(() => !document.querySelector('.sd-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.keyboard.up('KeyS');
   await page.waitForTimeout(500); await shot('8-landed'); await page.waitForTimeout(700); await shot('8-settling'); await page.waitForTimeout(1500); await shot('8-chute'); await look(700, 200); await shot('8-round'); await look(-700, -200); await page.waitForTimeout(4000);
   if (process.env.TOUR) {
     let n = 0;

@@ -1,7 +1,7 @@
 // The menu over the game: the gun, settings, and the controls.
 import * as G from './rules.ts';
 import type { Own, View } from './protocol.ts';
-import type { Lighting } from './lighting.ts';
+import type { Lighting } from '../../engine/lighting.ts';
 import { mmss } from '../../kit/format.ts';
 import { TICK, type Tune } from '../../shared/protocol.ts';
 import { Guns } from './hud.ts';
@@ -22,9 +22,6 @@ const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, ro
 /** What the night adds to them. */
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
-/** Where several guns and things are found lying about, and carried in slots of their own. */
-const FOUND: Record<Device, string[][]> = { keys: [['Take in hand', '1 to 6, or the wheel'], ['Put in order', 'Hold Tab and drag'], ['Swap, ride, open or use', 'G']], pad: [['Put in order', 'Hold Y, then Left or Right'], ['Swap, ride, open or use', 'Left']], touch: [['Put in order', 'Hold one, then drag'], ['Swap, ride, open or use', 'Take']] };
-
 /** What Capture the Flag adds to them. */
 const FLAG_CONTROLS = { keys: [['Drop or pick up gun', 'G']], pad: [['Drop or pick up gun', 'Left']], touch: [['Drop or pick up gun', 'Drop']] };
 
@@ -41,7 +38,7 @@ export function matchStatus(view: View | null, own: Own) {
 }
 
 /** What the menu does. `options` opens the settings dialog. For an admin, `rank` sets a player's rank and `tune` their render switches. */
-type Actions = { /** Lowers the lighting to what is offered, or keeps it as it is. */ ease(): void; keep(): void; /** Another game on this engine, where guns are found. */ name?: string; quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; tune: (id: number, o: Tune) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
+type Actions = { /** Lowers the lighting to what is offered, or keeps it as it is. */ ease(): void; keep(): void; quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; tune: (id: number, o: Tune) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
 /** `ranks` is everyone in the match and their rank, for an admin to change, and `tunes` every person in it and what an admin turned off for them. */
 export type Menu = { /** Before they first play: it runs slowly with the lighting they chose, and what there is instead. After that a dialog says so (slow.ts). */ slow: { now: Lighting; to: Lighting } | null; /** New, so no gun need be chosen yet. */ fresh: boolean; status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null; tunes: Tuned[] | null };
 type Tuned = { id: number; name: string; c: string; o: Tune };
@@ -85,7 +82,7 @@ function Performance({ tunes, tune }: { tunes: readonly Tuned[]; tune: Actions['
 }
 
 /** The first menu introduces the location. Pausing later keeps the player's own view. */
-export const pauseMenu = ({ name, quick, night, exploring, drops, rank, tune, play, choose, options, ease, keep }: Actions) => ({ slow, fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks, tunes }: Menu) => {
+export const pauseMenu = ({ quick, night, exploring, drops, rank, tune, play, choose, options, ease, keep }: Actions) => ({ slow, fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks, tunes }: Menu) => {
   const note = quick ? `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`
     : exploring ? 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.'
     : people === 1 ? robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone. Look around and shoot anything.'
@@ -97,7 +94,7 @@ export const pauseMenu = ({ name, quick, night, exploring, drops, rank, tune, pl
   const guns = pick !== null && h(Guns, { on: pick, c, choose });
   const controls = h('div', { class: 'pb-keys' },
     !arrival && h('h3', null, 'Controls'),
-    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d).filter(([a]) => name ? a !== 'Change gun' && (d !== 'keys' || a !== 'Hotbar') : d !== 'touch' || a !== 'Map'), ...(name ? forDevice(FOUND, d) : []), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
+    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d).filter(([a]) => d !== 'touch' || a !== 'Map'), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
   const admin = ranks && h('section', { class: 'pb-admin' },
     ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
       h('span', { style: { '--c': r.c } }, r.name),
@@ -119,7 +116,7 @@ export const pauseMenu = ({ name, quick, night, exploring, drops, rank, tune, pl
     guns && h('section', null, h('h3', null, 'Gun'), guns),
     h('section', null, controls));
   return [
-    h('header', null, h('h2', null, name ?? 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info, heavy),
+    h('header', null, h('h2', null, 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info, heavy),
     admin || performance ? h('div', { class: 'pb-paged' }, h(Paged, { first: 'Match', pages: [['Match', playing], ['Ranks', admin], ['Performance', performance]] })) : playing,
     footer,
   ];

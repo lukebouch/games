@@ -5,8 +5,8 @@ import { inTheWay } from '../../games/splashdown/railway/line.ts';
 import { writeFileSync } from 'node:fs';
 import { island } from '../../games/splashdown/island.ts';
 import { CLEARINGS, LOOT, PLACES } from '../../games/splashdown/places.ts';
-import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { cast, groundAt, lieAt, sees } from '../../games/paintball/world.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { cast, groundAt, lieAt, sees } from '../../engine/world.ts';
 import { castable, floats, level, lookout, type Water } from '../../games/splashdown/parklife/ground.ts';
 import { HULL } from '../../games/splashdown/parklife/stand.ts';
 

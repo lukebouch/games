@@ -1,8 +1,9 @@
 // The jetpack, the grappling hook and the golden key, out of boxes: lying about, and on whoever has them.
 import { key } from '../chests/model.ts';
-import { STEEL } from '../../paintball/guns.ts';
-import { tint } from '../../paintball/models.ts';
-import { C, GOLD } from '../../paintball/look.ts';
+import { STEEL } from '../../../engine/look.ts';
+import { tint } from '../../../engine/look.ts';
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
 import * as Round from '../poster/body-things.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 
@@ -30,7 +31,7 @@ export function jetpack(r: Rig, tanked = false) {
   if (tanked) { r.box(0.6, 0.06, 0.06, STEEL, 0, 0.16, 0.12); return; }
   r.box(0.2, 0.3, 0.16, ink, 0, 0.03, -0.02).box(0.14, 0.14, 0.03, cream, 0, 0.08, 0.075).push().move(0, 0.08, 0.095).rz(0.7).box(0.025, 0.09, 0.01, JETS).pop().box(0.32, 0.05, 0.06, STEEL, 0, -0.14, 0.02);
 }
-/** On their back, with the straps round them. The rig is at the middle of their back (paintball/models.ts BACK). */
+/** On their back, with the straps round them. The rig is at the middle of their back (screen/models.ts BACK). */
 export function wornJets(r: Rig, tanked: boolean) {
   jetpack(r.push().move(0, 0, 0.13), tanked); r.pop();
   if (r.smooth) { Round.harness(r, ink, yellow, !tanked); return; }

@@ -2,8 +2,8 @@
 // and once it has had enough it gives up and goes home, leaving something worth a fight. Browsers are told what it is doing, as for every animal (way.ts), and work out the rest.
 import { clamp, pick } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import { cast, sees } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import { cast, sees } from '../../../engine/world.ts';
 import { isClear, layout } from '../drops/supply.ts';
 import type { Kind as Find } from '../gear.ts';
 import type { Host, Spot } from '../parts.ts';

@@ -1,8 +1,8 @@
 // The jetpack and the grappling hook, a tick at a time. The server and browsers both run it.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { cast, sunk, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { cast, sunk, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { ACROSS, ALONG, UPWARD, drift, edgeAt, heading, mount, room, type Edge } from './ledge.ts';

@@ -1,7 +1,7 @@
-import * as G from '../paintball/rules.ts';
-import { C } from '../paintball/look.ts';
-import { skin } from '../paintball/guns.ts';
-import { POSE, fighter, type Pose } from '../paintball/models.ts';
+import * as G from './fight/numbers.ts';
+import { C } from '../../engine/look.ts';
+import { POSE, type Pose } from './screen/models.ts';
+import { fighter } from './poster/body.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { along, ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
@@ -12,7 +12,7 @@ import { gantry, trolley } from './rides/models.ts';
 import { inPaper } from './paper.ts';
 import { SHEETS } from './poster/sheets.ts';
 import { TINTS, floating, plane, smock } from './models.ts';
-import { GLEAM, SOAKERS, WATER } from './arms/soakers.ts';
+import { GLEAM, WATER } from './arms/soakers.ts';
 import { SOLO, TOGETHER, type Settings } from './rules.ts';
 import { DRIPS } from './soak/rules.ts';
 import { NAMES, SLOTS, gunWith, type Kind } from './gear.ts';
@@ -35,12 +35,10 @@ const pic = (loop: number, still: number, draw: (k: Kit, s: Sketch, t: number) =
   const { g } = k;
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
   sky(k);
-  // The page how to play is on may show Paintball's too, so the water guns are out only while this is drawn.
-  const was = skin(SOAKERS);
-  try { inPaper(() => draw(k, new Sketch(g, W, H), t)); } finally { skin(was); }
+  inPaper(() => draw(k, new Sketch(g, W, H), t));
   g.restore();
 } });
-const man = (s: Sketch, x: number, y: number, z: number, yaw: number, p: Partial<Pose>, tip = 0) => { s.sticker(p.sit ? 0 : EDGE).rig.reset().move(x, y, z).ry(yaw).rx(tip); fighter(s.rig, { ...POSE, outfit: 1, ...p }); s.sticker(0); };
+const man = (s: Sketch, x: number, y: number, z: number, yaw: number, p: Partial<Pose>, tip = 0) => { s.sticker(p.sit ? 0 : EDGE).rig.reset().move(x, y, z).ry(yaw).rx(tip); fighter(s.rig, { ...POSE, ...p }); s.sticker(0); };
 const tree = (s: Sketch, x: number, y: number, z: number, k = 1) => { s.rig.reset().can(0.55 * k, 2.6 * k, 0.55 * k, '#7d4a3c', x, y + 1.3 * k, z, 0.7).ball(3.1 * k, 2.3 * k, 3.1 * k, LEAF[0], x, y + 3 * k, z).ball(2.3 * k, 1.9 * k, 2.3 * k, LEAF[1], x + 0.1 * k, y + 4.3 * k, z + 0.1 * k); };
 const hut = (s: Sketch, x: number, y: number, z: number, c: string) => { s.rig.reset().up(4, 2.6, 3.4, C.cream, x, y, z).up(4.6, 0.7, 4, c, x, y + 2.6, z).up(3, 0.7, 2.6, c, x, y + 3.3, z); s.layer = 2; s.rig.reset().up(0.9, 1.7, 0.1, '#8c5a35', x, y, z + 1.71); s.layer = 1; };
 const lawn = (s: Sketch) => {
@@ -65,7 +63,7 @@ const island = (k: Kit, s: Sketch, by: number) => {
 const jumper = (s: Sketch, x: number, y: number, z: number, a: Shape, c: string, t: number) => {
   const flat = 1 - Math.min(1, a.open * 2.2), hand = (e: -1 | 1, pulled: number) => [e * lerp(0.36, 0.72, flat), lerp(1.12 - 0.72 * pulled, 0.72, flat), -0.15] as const;
   if (a.open) { s.sticker(EDGE); canopy(hung(s.rig, x, y, z, a), a, c, t); s.paint(); }
-  s.sticker(EDGE); fighter(hung(s.rig, x, y, z, { ...a, nose: a.nose - 1.35 * flat }).move(0, -1.25, 0), { ...POSE, outfit: 1, c, team: -1, air: true, hands: [hand(-1, a.left), hand(1, a.right)] });
+  s.sticker(EDGE); fighter(hung(s.rig, x, y, z, { ...a, nose: a.nose - 1.35 * flat }).move(0, -1.25, 0), { ...POSE, c, team: -1, air: true, hands: [hand(-1, a.left), hand(1, a.right)] });
   s.paint();
 };
 const CREW = ['#f0503c', '#8f5be8', '#12b5b0', '#ff8a1f', '#ffcf3f', '#2f7de0'];
@@ -76,7 +74,7 @@ const jump = pic(6, 3, (k, s, t) => {
   s.look(-3, 9.6, -13, 1, 6.6, 6, 54);
   island(k, s, 0);
   plane(s.rig.reset().move(px, 6.6, pz).ry(yaw), t, 1); s.paint();
-  const run = (n: number, x: number, z: number, away: number) => { const [i, j] = at(x, z); man(s, i, 6.6, j, yaw + away, { c: CREW[n], outfit: n % 3, team: -1, stride: t * 9, pace: away ? 0.9 : 0 }); };
+  const run = (n: number, x: number, z: number, away: number) => { const [i, j] = at(x, z); man(s, i, 6.6, j, yaw + away, { c: CREW[n], team: -1, stride: t * 9, pace: away ? 0.9 : 0 }); };
   for (const [n, x, z] of [[1, -1.9, 3], [2, 1.9, 5], [3, -1.7, 7.5]] as const) run(n, x, z, 0);
   if (u < 0) run(0, 0.2, lerp(3, LIP, t / go), Math.PI);
   s.paint();
@@ -132,7 +130,7 @@ const wall = (k: Kit, s: Sketch, cx: number, cz: number, r: number, a: number, b
 const ring = pic(6, 2.6, (k, s, t) => {
   const r = lerp(17, 7.5, ramp(t, 0.6, 5)), run = ramp(t, 1.3, 4), x = lerp(12.6, 3, run), z = lerp(6, 1.2, run), late = Math.hypot(x, z) > r;
   // Larger than life, as they are seen from so high up.
-  const big = (x: number, z: number, yaw: number, p: Partial<Pose>) => { s.sticker(EDGE).rig.reset().move(x, 0, z).ry(yaw).scale(1.7); fighter(s.rig, { ...POSE, outfit: 1, ...p }); s.sticker(0); };
+  const big = (x: number, z: number, yaw: number, p: Partial<Pose>) => { s.sticker(EDGE).rig.reset().move(x, 0, z).ry(yaw).scale(1.7); fighter(s.rig, { ...POSE, ...p }); s.sticker(0); };
   s.look(0, 19, 25, 0, 0, 1.2, 46);
   s.layer = 0; s.flat(-200, -200, 200, 24, -1, NOON.sea[3]); s.paint();
   for (const [i, out] of [5, 2.6, 1].entries()) isle(k, s, NOON.sea[2 - i], 0, -1.5, 21 + out, 13.5 + out, -0.5);
@@ -208,11 +206,11 @@ const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   lawn(s); s.paint();
   plane(s.rig.reset().move(52 - t * 3, 17, -90).ry(1.2), t, 1); s.paint();
   hut(s, -8.5, 0, -10, ROOF[2]); tree(s, -14, 0, -13, 1.4); s.paint();
-  if (t < 2.4) man(s, 3, 0, -3.4, 0.7, { c: RED, team: -1, outfit: 2, ...(hit ? { out: t - 1, paint: BLUE } : {}) });
+  if (t < 2.4) man(s, 3, 0, -3.4, 0.7, { c: RED, team: -1, ...(hit ? { out: t - 1, paint: BLUE } : {}) });
   if (t > 0.75 && !hit) { const u = (t - 0.75) / 0.25; for (let i = 0; i < 6; i++) { const q = u - i * 0.07; if (q > 0) s.rig.reset().box(0.15, 0.13, 0.15, i % 3 ? WATER : GLEAM, lerp(-0.6, 2.9, q), 1.2, lerp(-0.4, -3.2, q)); } }
   s.paint();
   const won = t > 1.6;
-  for (const [i, x, z, outfit] of alone ? [[0, -0.8, 0.2, 1]] as const : [[2, -2.9, -1.2, 0], [1, 1, -1.4, 2], [0, -0.9, 0.2, 1]] as const) man(s, x, up(i), z, won ? Math.PI + 0.25 : -0.85, { c: BLUE, team: -1, outfit, bare: won, kick: i ? 0 : t > 0.75 && t < 0.9 ? 1 : 0 });
+  for (const [i, x, z] of alone ? [[0, -0.8, 0.2]] as const : [[2, -2.9, -1.2], [1, 1, -1.4], [0, -0.9, 0.2]] as const) man(s, x, up(i), z, won ? Math.PI + 0.25 : -0.85, { c: BLUE, team: -1, bare: won, kick: i ? 0 : t > 0.75 && t < 0.9 ? 1 : 0 });
   s.paint();
   if (won) for (let i = 0; i < 26; i++) { const u = (t - 1.6 + i * 0.13) % 1.8; const { g } = k; g.save(); g.translate((i * 137) % W, u * 340 - 30); g.rotate(i + t * 2); g.fillStyle = [NOON.red[0], NOON.yellow[0], NOON.blue[0], NOON.cream[0], NOON.orange[0]][i % 5]; g.beginPath(); g.roundRect(-9, -5, 18, 10, 3); g.fill(); g.restore(); }
   if (won) k.tag(alone ? 'Last one in!' : 'Last side in!', 400, 70, { size: 6, color: C.yellow });
@@ -233,7 +231,7 @@ export function tutorial(s: Settings): Tutorial {
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. It closes a stage at a time and holds still between, and your map shows **the next circle** as a dashed line. Outside the wall for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
     { title: 'Mind the great wave', text: 'Once in most matches a **great wave** comes in from the sea. Ranger Radio says which shore it is headed for, and you can see it from far off. Get **off the beach and up somewhere high**, or it carries you away. As the sea draws back before it, there is **treasure on the bare sand**.', picture: wave },
     solo ? { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE }
-      : { title: 'Be the last side in', text: `${SOAKS} Your side wins if anyone on it is still in at the end.${s.party === TOGETHER && s.fill ? ` With more than **${G.MOST_LARGE / 2} people**, friends are split into two sides.` : ''}`, picture: SIDE },
+      : { title: 'Be the last side in', text: `${SOAKS} Your side wins if anyone on it is still in at the end.${s.party === TOGETHER && s.fill ? ` With more than **${G.MOST / 2} people**, friends are split into two sides.` : ''}`, picture: SIDE },
   ];
   const controls = by<Lessons['controls']>(
     [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Jump', '[Space]'], ['Take in hand', `[1] to [${SLOTS}], or the wheel`]],

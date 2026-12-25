@@ -3,8 +3,8 @@ import test from 'node:test';
 import { Frustum, Matrix4, Mesh, Object3D, PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
 import { FILES } from './maps/files.ts';
 import { worldOf } from './maps/index.ts';
-import { Reflection, visibleWater } from './reflection.ts';
-import { waterPatches } from './water.ts';
+import { Reflection, visibleWater } from '../../engine/reflection.ts';
+import { waterPatches } from '../../engine/water.ts';
 
 for (const file of ['mill-creek', 'castle-creek', 'alpine-pass']) test(file + ' shares a mirror only between patches at the same height', () => {
   const w = worldOf(FILES.indexOf(file)), planes = waterPatches(w);

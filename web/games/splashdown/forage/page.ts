@@ -1,6 +1,7 @@
 // A bare page that draws every plant for scripts/splashdown-forage.ts, unripe, ripe and picked, to scale beside somebody, to be judged. Lit much as on the island.
 import { AmbientLight, Color, DirectionalLight, HemisphereLight, type MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { POSE, fighter } from '../../paintball/models.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { booth, face, figures, floor } from '../poster/booth.ts';
 import { GREEN, PICKED, RIPE, plant, type State } from './models.ts';
 import { PLANTS } from './plants.ts';
@@ -27,7 +28,7 @@ function one(kind: number, x: number, y: number, w: number, h: number, when: num
   const put = (px: number, pz: number, n: number, state: State, yaw = 0) => plant(boxes.rig.reset().move(px, 0, pz).ry(yaw), kind, { n, state, far, when, white, shine });
   if (p.haunt === 'trunk') boxes.rig.reset().up(1.2, 6, 1.2, '#6d4a34', -1.6, 0, -0.6).up(1.2, 6, 1.2, '#6d4a34', 0, 0, -0.6).up(1.2, 6, 1.2, '#6d4a34', 1.6, 0, -0.6);
   put(-1.6, 0, 1, GREEN, 0); put(0, 0, 16, RIPE, 0); put(1.6, 0, 3, PICKED, 0);
-  if (!close) { if (p.haunt !== 'trunk') for (let i = 0; i < 5; i++) put((i - 2) * 1.3, -2.2 - (i % 2) * 0.8, 4 + i, i === 1 ? GREEN : RIPE, i); fighter(boxes.rig.reset().move(3.1, 0, -0.6).ry(2.6), { ...POSE, team: -1, outfit: 1 }); }
+  if (!close) { if (p.haunt !== 'trunk') for (let i = 0; i < 5; i++) put((i - 2) * 1.3, -2.2 - (i % 2) * 0.8, 4 + i, i === 1 ? GREEN : RIPE, i); fighter(boxes.rig.reset().move(3.1, 0, -0.6).ry(2.6), { ...POSE, team: -1 }); }
   boxes.end();
   gl.setViewport(x, y, w - 3, h - 3); gl.setScissor(x, y, w - 3, h - 3); gl.setScissorTest(true); gl.render(scene, cam);
 }

@@ -1,11 +1,11 @@
 // The sea while a great wave is about, in place of the still one: the water round and over the island from the simulation, and the open sea out to the horizon with the same wave coming in over it.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RepeatWrapping, RGBAFormat, Vector2, Vector4, type Color, type Material, type Vector3 } from 'three';
-import { intoSky } from '../../paintball/far/look.ts';
-import { water } from '../../paintball/shading.ts';
-import { style } from '../../paintball/style.ts';
-import type { Place } from '../../paintball/ultra/context.ts';
-import type { Reflection } from '../../paintball/reflection.ts';
-import type { Ripples } from '../../paintball/water.ts';
+import { intoSky } from '../../../engine/far/look.ts';
+import { water } from '../../../engine/shading.ts';
+import { style } from '../../../engine/style.ts';
+import type { Place } from '../../../engine/ultra/context.ts';
+import type { Reflection } from '../../../engine/reflection.ts';
+import type { Ripples } from '../../../engine/water.ts';
 import { waveInk } from '../poster/water-wave.ts';
 import type { Bed } from './bed.ts';
 import { CELL } from './water.ts';

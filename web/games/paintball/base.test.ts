@@ -4,11 +4,11 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as Gear from './gear.ts';
-import { Kit } from './kit.ts';
-import * as N from './nav.ts';
+import { Kit } from '../../engine/kit.ts';
+import * as N from '../../engine/nav.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt } from './world.ts';
+import { baseAt } from '../../engine/world.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 const E = -Math.PI / 2;

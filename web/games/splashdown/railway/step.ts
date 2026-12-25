@@ -1,8 +1,8 @@
 // Getting on the train, walking about in it while it goes, getting off, and getting out of its way, a tick at a time. The server and browsers both run it.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { cast, groundAt, ladderAt, slide, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { cast, groundAt, ladderAt, slide, type World } from '../../../engine/world.ts';
 import { SPRING } from '../gear.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { whirling } from '../tempest/whirled.ts';
@@ -47,7 +47,7 @@ function ride(w: World, all: Rails, t: Train, b: Jumper, m: P.Weapon, k: K.Contr
   let { c } = b.train!.on!, f = t.cars[c]; const was = b.train!.on!.at, at: P.Body = { ...was, pace: b.pace };
   // They duck by themselves for a tunnel, or whatever else is too low for them on the roof.
   outOf(f, at.x, at.y, at.z, p); const far = f.v * DUCK, low = !P.fits(w, p.x, p.y, p.z) || !P.fits(w, p.x + f.fx * far, p.y + f.up * far, p.z + f.fz * far);
-  P.step(all.in[c], at, K.tidy({ ...k, b: low ? k.b | K.CROUCH : k.b, yaw: k.yaw - headOf(f) }), null);
+  P.step(all.in[c], at, K.tidy({ ...k, b: low ? k.b | K.CROUCH : k.b, yaw: k.yaw - headOf(f) }));
   if (b.boots && was.ground && !at.ground && k.b & K.JUMP && at.vy > G.JUMP - 1) at.vy += SPRING;
   // From one car into the next, which on a bend faces another way.
   const n = at.z < -reach[c].fore && c > 0 ? c - 1 : at.z > reach[c].aft && c < CARS.length - 1 ? c + 1 : c;

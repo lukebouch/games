@@ -7,13 +7,13 @@ import { HOLD, SKILLS, easeOn } from './robot.ts';
 import { plain } from './sight.ts';
 import type { Crew } from './crew.ts';
 import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from './temper.ts';
-import { guideOf } from './nav.ts';
+import { guideOf } from '../../engine/nav.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { lieAt } from './world.ts';
+import { lieAt } from '../../engine/world.ts';
 import { newBody } from './physics.ts';
 import { testYard } from './maps/test-yard.ts';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { camp, past, perch, type Kind } from './plan.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 

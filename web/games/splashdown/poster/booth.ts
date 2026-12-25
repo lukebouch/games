@@ -2,8 +2,8 @@
 import { BoxGeometry, BufferAttribute, type DirectionalLight, Mesh, MeshLambertMaterial, type Scene } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { shapes } from '../../../kit/three/shapes-on.ts';
-import { lit, seen } from '../../paintball/shading.ts';
-import { style } from '../../paintball/style.ts';
+import { lit, seen } from '../../../engine/shading.ts';
+import { style } from '../../../engine/style.ts';
 import { inkUp } from './press.ts';
 import { POSTER } from './style.ts';
 import { sheetsOf } from './today.ts';

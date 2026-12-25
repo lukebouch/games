@@ -1,8 +1,9 @@
-// The water guns and all else that is held or thrown, as the posters have them: round toys with a see-through tank strapped on by yellow rings. Each is as long as its box model, with its grips, its muzzle and what moves in the same places (paintball/guns.ts HELD).
+// The water guns and all else that is held or thrown, as the posters have them: round toys with a see-through tank strapped on by yellow rings. Each is as long as its box model, with its grips, its muzzle and what moves in the same places (screen/guns.ts HELD).
 import type { Rig } from '../../../kit/three/rig.ts';
-import { HELD } from '../../paintball/guns.ts';
-import { C, GOLD } from '../../paintball/look.ts';
-import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../../paintball/rules.ts';
+import { HELD } from '../arms/held.ts';
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../fight/numbers.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from '../arms/guns.ts';
 
 const { ink, cream, yellow, lens } = C, DOWN = -Math.PI / 2;
@@ -26,7 +27,7 @@ export function tank(r: Rig, w: number, d: number, y: number, z: number, fill: n
   pipe(r, w * 0.5, z + d / 2 - w * 0.12, z + d / 2 + w * 0.16, trim, y, x, 1, 0.6);
 }
 /** A dark barrel back to `back` with a yellow nozzle on its end. */
-function barrel(r: Rig, gun: number, d: number, back: number, p: Plastic, x = 0) {
+function barrel(r: Rig, gun: Gun, d: number, back: number, p: Plastic, x = 0) {
   const end = -HELD[gun].barrel;
   pipe(r, d, end + 0.05, back, p.dark, 0.03, x); pipe(r, d * 1.42, end, end + 0.1, p.trim, 0.03, x, 1.22, 0.3);
   if (!r.far) pipe(r, d * 0.95, end - 0.004, end + 0.02, p.dark, 0.03, x);

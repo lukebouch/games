@@ -1,7 +1,7 @@
 // How steeds go, a tick at a time: over the ground, through water and, for the dolphin, out of it. The server runs it for every one of them, and whoever is on one runs it for theirs in their own browser.
 // They go the way whoever rides them means to, as on foot: the stick is by where they look, and the steed comes round to it as fast as it can turn. So they can look, and shoot, anywhere while it runs.
-import * as K from '../../paintball/protocol.ts';
-import { groundAt, airy, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import { groundAt, airy, type World } from '../../../engine/world.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { under, waterAt, type Near } from '../fleet/solid.ts';

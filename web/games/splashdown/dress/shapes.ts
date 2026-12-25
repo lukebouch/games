@@ -1,5 +1,5 @@
 // Shapes that more than one of the states is made of.
-import type { Kit } from '../../paintball/kit.ts';
+import type { Kit } from '../../../engine/kit.ts';
 import { sagging, rod, type Flags, type P3 } from '../visitors/models/parts.ts';
 
 /** Two shades either side of a colour, for folds and grain. */

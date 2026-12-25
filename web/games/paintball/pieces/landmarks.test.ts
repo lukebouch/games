@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BoxGeometry, Mesh, Vector3 } from 'three';
-import { Kit, FLOOR, door, win } from '../kit.ts';
+import { Kit, FLOOR, door, win } from '../../../engine/kit.ts';
 import { MAPS, worldOf } from '../maps/index.ts';
-import { TALL } from '../rules.ts';
-import { animate } from '../scenery.ts';
-import { groundAt } from '../world.ts';
+import { TALL } from '../../../engine/numbers.ts';
+import { animate } from '../../../engine/scenery.ts';
+import { groundAt } from '../../../engine/world.ts';
 import { pieceOf } from './index.ts';
 
 function build(id: string, set?: Record<string, unknown>) {

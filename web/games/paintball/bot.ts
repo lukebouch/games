@@ -1,9 +1,9 @@
 // Players for tests and trying things out. Never part of a real match.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { eyeOf } from './physics.ts';
-import { sees } from './world.ts';
-import { nodeAt, Walker, type Nav } from './nav.ts';
+import { eyeOf } from '../../engine/body.ts';
+import { sees } from '../../engine/world.ts';
+import { nodeAt, Walker, type Nav } from '../../engine/nav.ts';
 import type { PaintballMatch, Player } from './match.ts';
 
 /** Call tick() once before each tick of the match. */

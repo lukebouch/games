@@ -1,5 +1,5 @@
 // What a balloon sounds like: its burner, its wicker, its ropes, paint on its cloth, and how quiet it is up there.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 /** Seconds that one piece of whatever goes on lasts. The next starts halfway through, and the two fade into each other. */

@@ -1,7 +1,7 @@
 // How each kind of craft goes: on wheels, on the water and under it. Each changes the Drive it is given, which is a copy, by one tick.
 // The server and browsers both run it, so it goes only by the world, the craft and the control.
-import * as K from '../../paintball/protocol.ts';
-import { airy, groundAt, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import { airy, groundAt, type World } from '../../../engine/world.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Tide } from '../sea/surface.ts';

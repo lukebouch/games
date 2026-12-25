@@ -1,9 +1,9 @@
 // Where people can sit and where the instruments were left, worked out from the island as it stands when a match starts, so that whatever is built or moved on it brings its own places along. Only the server asks, and what it finds is tried against the world first: whatever isn't as expected is left out.
 import { angle, shuffle } from '../../../kit/math.ts';
-import { cast, lieAt, overlaps, sees, waterAt, type World } from '../../paintball/world.ts';
-import { fits } from '../../paintball/physics.ts';
-import { spin } from '../../paintball/kit.ts';
-import type { Placed } from '../../paintball/level.ts';
+import { cast, lieAt, overlaps, sees, waterAt, type World } from '../../../engine/world.ts';
+import { fits } from '../../../engine/body.ts';
+import { spin } from '../../../engine/kit.ts';
+import type { Placed } from '../../../engine/level.ts';
 import level from '../levels/island.json' with { type: 'json' };
 import { level as flat } from '../parklife/ground.ts';
 import { LOOT } from '../places.ts';

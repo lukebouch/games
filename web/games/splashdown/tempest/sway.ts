@@ -1,5 +1,5 @@
 // What the twister and an avalanche do to whatever there is to drive, with someone at the wheel or without: carts, boats and the balloon are pushed about by the wind, the light ones go up in it, and snow takes along what it meets.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { SPEC } from '../fleet/craft.ts';
 import type { Drive } from '../fleet/drive.ts';

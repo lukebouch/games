@@ -8,7 +8,7 @@ import { HOLD_H, HOLD_L, HOLD_W, planeAt } from '../flight.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { PIECE } from '../sounds.ts';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { gloom } from '../tempest/gloom.ts';
 import { asLinear, press } from '../poster/press.ts';
 import { now } from '../poster/today.ts';

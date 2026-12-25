@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groundAt } from '../../paintball/world.ts';
+import { groundAt } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import { Ahead } from './ahead.ts';
 import { CELL, Flow } from './flow.ts';

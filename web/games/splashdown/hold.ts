@@ -1,6 +1,6 @@
 // The inside of the plane as a little world of its own, so that people walk, jump and crouch in it just as they do on the ground, while it carries them along. x is across it and z along it, with the way it goes along -z.
-import type { Box, World, WorldData } from '../paintball/world.ts';
-import { cast, indexWorld, overlaps } from '../paintball/world.ts';
+import type { Box, World, WorldData } from '../../engine/world.ts';
+import { cast, indexWorld, overlaps } from '../../engine/world.ts';
 import type { Solid } from '../../kit/three/camera.ts';
 import { BENCH, FREIGHT, HOLD_H, HOLD_L, HOLD_W, LIP, RAMP, planeAt, rampAt, type Flight } from './flight.ts';
 

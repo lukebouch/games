@@ -1,9 +1,9 @@
 // The water in flat sheets, deeper ones further out, with foam breathing along the shore, paper dashes that glide over it, and what stands over it in broad slices.
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, type Object3D, ShaderMaterial } from 'three';
-import { sea } from '../../paintball/sea.ts';
-import { seen } from '../../paintball/shading.ts';
-import { LIFETIME, MAX_FISH, MAX_RINGS } from '../../paintball/water.ts';
-import type { World } from '../../paintball/world.ts';
+import { sea } from '../../../engine/sea.ts';
+import { seen } from '../../../engine/shading.ts';
+import { LIFETIME, MAX_FISH, MAX_RINGS } from '../../../engine/water.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Make } from './layer.ts';
 import { STEP } from './level.ts';
 import { INK, NOISE, PRINT, uniforms } from './press.ts';

@@ -1,5 +1,5 @@
 // What toys are made of and how they move: round things, words, and the ways a thing that has been hit comes to rest. All of it is at rest once enough time has gone by, which is how those who asked for less motion see it.
-import { letters } from '../../paintball/pieces/parts.ts';
+import { letters } from '../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { tube } from '../round.ts';
 

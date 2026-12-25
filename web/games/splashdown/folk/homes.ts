@@ -1,6 +1,6 @@
 // Finds each of the island's people somewhere to be this match: where they stand at what they do, a crate beside them with what they have to give, a bed, and a way to leave by.
 import { shuffle } from '../../../kit/math.ts';
-import { cast, groundAt, waterAt, type World } from '../../paintball/world.ts';
+import { cast, groundAt, waterAt, type World } from '../../../engine/world.ts';
 import { castable, floats, level } from '../parklife/ground.ts';
 import type { Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';

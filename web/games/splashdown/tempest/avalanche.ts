@@ -1,10 +1,10 @@
 // The server's side of the avalanche: which face is loaded, what brings it down, and what it does to whoever and whatever is in its way. What it leaves lies there until the match is over, and is ground.
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { specOf } from '../../paintball/rules.ts';
-import type { Player } from '../../paintball/match.ts';
-import { groundAt } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { specOf } from '../fight/numbers.ts';
+import type { Player } from '../fight/players.ts';
+import { groundAt } from '../../../engine/world.ts';
 import { GUN_OF, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';

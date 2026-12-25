@@ -1,6 +1,8 @@
-import { C, RUN } from '../kit.ts';
-import { BRICK, IRON, bar, barrel, ore } from './parts.ts';
-import { choice, colour, num, piece, yes } from './piece.ts';
+// What only Paintball's maps have, besides what engine/pieces/underground.ts has for any.
+import { C, RUN } from '../../../engine/kit.ts';
+import { BRICK, IRON, bar, ore } from '../../../engine/pieces/parts.ts';
+import { choice, colour, num, yes } from '../../../engine/pieces/piece.ts';
+import { piece } from './piece.ts';
 
 const STONE = C.stone2, MUD = '#b98a58', SEWER = '#8f8c88', WET = '#77756f';
 const look = { depth: num(3, 3, 6, 0.5), floor: colour(C.dirt), lining: colour('#9c7647') };
@@ -14,9 +16,6 @@ piece('Underground', 'underground', 'Cistern', { r: num(6, 4, 10, 1) }, (k, { r 
 piece('Underground', 'underground', 'Sewer stream', { l: num(12, 2, 40, 2) }, (k, v) => { k.sink(-v.l / 2, -1, v.l / 2, 1, -3.35, WET); k.water(-v.l / 2, -1, v.l / 2, 1, -3.15, [1, 0, 0]); });
 /** Its bars are to the south, with a way in beside them. */
 piece('Underground', 'underground', 'Jail cell', {}, k => { k.room(-2, -2, 2, 2, { c: SEWER, lining: STONE }); for (let x = -1.8; x < 0.2; x += 0.3) k.deco(0.09, 2.65, 0.09, C.ink, x, -3, 2); k.deco(2.1, 0.12, 0.12, C.ink, -0.85, -1.9, 2); k.barrier(2.1, 2.65, 0.12, -0.85, -3, 2); k.off(0.8, 0.45, 1.9, C.wood, -1.5, -3, -0.8); k.deco(0.8, 0.14, 0.5, C.cream, -1.5, -2.55, -1.4); });
-
-// Everything from here on joins what is dug already to the ground above it.
-piece('Connectors', 'both', 'Roof opening', { w: num(4, 2, 12, 2), d: num(4, 2, 12, 2) }, (k, v) => k.unroof(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2));
 /** Its bottom is at 0, 0, and it comes up to the south, two metres for each one of depth. */
 piece('Connectors', 'both', 'Ramp', { w: num(4, 2, 8, 2), ...look }, (k, v) => k.tunnel('z', 0, 0, v.depth * 2, { w: v.w, depth: v.depth, ends: [0, 1], c: v.floor, lining: v.lining, beams: false, lamps: false }));
 piece('Connectors', 'both', 'Stairwell', { c: colour(STONE) }, (k, v) => {
@@ -43,17 +42,9 @@ piece('Mine and sewer dressing', 'underground', 'Mine frame', { w: num(4, 2, 12)
 piece('Mine and sewer dressing', 'underground', 'Stone rib', { w: num(4, 2, 12) }, (k, v) => { for (const s of [-1, 1]) k.deco(0.3, 2.65, 0.5, BRICK, s * (v.w / 2 - 0.15), 0, 0); k.deco(v.w - 0.6, 0.3, 0.5, BRICK, 0, 2.35, 0); });
 piece('Mine and sewer dressing', 'underground', 'Ore seam', { l: num(6, 1, 20) }, (k, v) => { k.deco(v.l, 2.65, 0.1, MUD, 0, 0, -0.05); ore(k, 'x', 0, -v.l / 2, v.l / 2, 0); });
 piece('Mine and sewer dressing', 'underground', 'Rails', { l: num(8, 2, 40) }, (k, v) => { for (let u = -v.l / 2 + 0.3; u <= v.l / 2 - 0.2; u += 1.2) bar(k, 'x', 0.35, 0.08, 1.7, C.dark, u, 0, 0); for (const s of [-0.6, 0.6]) bar(k, 'x', v.l, 0.12, 0.12, IRON, 0, 0.06, s); });
-piece('Mine and sewer dressing', 'underground', 'Buffer stop', {}, k => { k.off(0.4, 0.8, 1.7, C.dark, 0, 0, 0); k.deco(0.1, 0.25, 1.5, C.yellow, 0.22, 0.45, 0); });
 piece('Mine and sewer dressing', 'underground', 'Wall pipe', { l: num(5, 1, 20) }, (k, v) => k.deco(v.l, 0.18, 0.18, '#7f9a6a', 0, 0, 0), 1.9);
 piece('Mine and sewer dressing', 'underground', 'Brick patch', { l: num(6, 1, 20) }, (k, v) => { k.deco(v.l, 2.65, 0.1, STONE, 0, 0, -0.05); for (let u = -v.l / 2 + 0.5; u < v.l / 2 - 0.4; u += k.rnd(0.9, 2)) k.deco(0.55, 0.24, 0.06, k.rnd() < 0.5 ? '#8f8a80' : '#b6b0a4', u, 0.3 + Math.floor(k.rnd(0, 7)) * 0.28, 0.02); });
 piece('Mine and sewer dressing', 'underground', 'Stone facing', { l: num(6, 1, 20) }, (k, v) => k.deco(v.l, 2.65, 0.06, STONE, 0, 0, 0));
-piece('Mine and sewer dressing', 'underground', 'Cell bars', { l: num(2.4, 1, 8) }, (k, v) => { for (let x = -v.l / 2; x <= v.l / 2 + 0.01; x += 0.3) k.deco(0.09, 2.65, 0.09, C.ink, x, 0, 0); k.deco(v.l, 0.12, 0.12, C.ink, 0, 1.1, 0); k.barrier(v.l, 2.65, 0.12, 0, 0, 0); });
 piece('Mine and sewer dressing', 'underground', 'Timber prop', { h: num(2.65, 1, 5) }, (k, v) => { k.off(0.5, v.h, 0.5, C.dark, 0, 0, 0); k.deco(1.6, 0.3, 0.55, C.wood, 0, v.h - 0.3, 0); });
-piece('Mine and sewer dressing', 'underground', 'Barrel store', {}, k => { barrel(k, -0.5, 0, 0); barrel(k, 0.5, 0.1, 0); barrel(k, 0, -0.9, 0); barrel(k, 0, -0.1, 1.1); });
-
-piece('Gameplay markers', 'marker', 'Hill zone', { w: num(5, 3, 12), d: num(5, 3, 12) }, (k, v) => k.zone(0, 0, 0, v.w, v.d));
 piece('Gameplay markers', 'marker', 'Flag stand', { team: choice<'red' | 'blue'>('red', 'red', 'blue') }, (k, v) => k.stand(v.team === 'red' ? 0 : 1, 0, 0));
-piece('Gameplay markers', 'marker', 'Team spawn', { team: choice<'red' | 'blue'>('red', 'red', 'blue'), facing: num(0, -180, 180, 5) }, (k, v) => k.spawn(v.team === 'red' ? 0 : 1, 0, 0, v.facing * Math.PI / 180));
-piece('Gameplay markers', 'marker', 'Free for all spawn', {}, k => k.scatter([[0, 0, 's']]));
 piece('Gameplay markers', 'marker', 'Flag', { c: colour(C.blue) }, (k, v) => k.flag(0, 0, 0, v.c));
-piece('Gameplay markers', 'marker', 'Invisible barrier', { w: num(3, 0.2, 20), h: num(2, 0.5, 8), d: num(0.2, 0.2, 20) }, (k, v) => k.barrier(v.w, v.h, v.d, 0, 0, 0));

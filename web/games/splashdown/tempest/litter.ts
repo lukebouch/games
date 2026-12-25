@@ -2,8 +2,8 @@
 import { MeshLambertMaterial, type Vector3 } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-import { lit } from '../../paintball/shading.ts';
-import { groundAt, type World } from '../../paintball/world.ts';
+import { lit } from '../../../engine/shading.ts';
+import { groundAt, type World } from '../../../engine/world.ts';
 import { cow } from '../wildlife/beasts.ts';
 import type { Pose } from '../wildlife/bones.ts';
 import { CORE, CLOUD, WIDENS, leanAt, newWind, numbers, windAt, type Foot } from './wind.ts';

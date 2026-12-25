@@ -1,8 +1,9 @@
 // Every hat on the island, out of boxes. Each is drawn from the brow, where a cap sits, looking along -z, and has something on it in the colour of whoever wears it.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C, GOLD } from '../../paintball/look.ts';
-import { STEEL } from '../../paintball/guns.ts';
-import { tint } from '../../paintball/models.ts';
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
+import { STEEL } from '../../../engine/look.ts';
+import { tint } from '../../../engine/look.ts';
 import { ROUND } from '../poster/body-hats.ts';
 
 const { ink, cream, yellow, lens } = C;

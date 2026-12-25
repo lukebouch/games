@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
 import { seeded } from '../../../kit/math.ts';
 import { bare } from '../bare.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
-import { lieAt, type World } from '../../paintball/world.ts';
+import { lieAt, type World } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
 import * as R from '../rules.ts';
 import { DAYS } from '../skies/days.ts';

@@ -1,7 +1,8 @@
 // Every hat of wardrobe/hats.ts out of smooth shapes, by name. Each is drawn from the brow of the skull in body.ts, looking along -z, and has something on it in the colour of whoever wears it.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C, GOLD } from '../../paintball/look.ts';
-import { STEEL } from './body.ts';
+import { C } from '../../../engine/look.ts';
+import { GOLD } from '../screen/look.ts';
+import { STEEL } from './build.ts';
 import { bloom, disc, hoop } from './body-clothes.ts';
 
 const { ink, cream, yellow, lens } = C;

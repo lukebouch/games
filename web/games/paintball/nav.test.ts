@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as N from './nav.ts';
+import * as N from '../../engine/nav.ts';
 import * as P from './physics.ts';
 import * as K from './protocol.ts';
-import { Kit, win } from './kit.ts';
+import { Kit, win } from '../../engine/kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { testYard } from './maps/test-yard.ts';
 import * as G from './rules.ts';
 import { MAP_NAMES } from './rules.ts';
-import type { World } from './world.ts';
+import type { World } from '../../engine/world.ts';
 
 const make = (f: (k: Kit) => void): World => { const k = new Kit({ name: 't', w: 24, d: 24 }); k.zone(0, 0, 0, 2, 2); k.spawn(0, -10, -10); f(k); return k.done(); };
 

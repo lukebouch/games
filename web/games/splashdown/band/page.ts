@@ -1,9 +1,10 @@
 // A bare page that draws the band for scripts/splashdown-band-looks.ts, to be judged: every instrument as it was left and as it is played, and every way there is to sit. Lit much as on the island.
 import { AmbientLight, Color, DirectionalLight, HemisphereLight, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { booth, face, figures, floor } from '../poster/booth.ts';
-import { Kit } from '../../paintball/kit.ts';
-import { POSE, fighter } from '../../paintball/models.ts';
-import { pieceOf } from '../../paintball/pieces/index.ts';
+import { Kit } from '../../../engine/kit.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
+import { pieceOf } from '../pieces/index.ts';
 import { POSES, type PoseName } from './company.ts';
 import { KINDS } from './kinds.ts';
 import { left, rocker, seesaw, stands, throne, type Drawn } from './models.ts';
@@ -23,7 +24,7 @@ const p = newPosed(), at = { x: 0, y: 0, z: 0 }, COATS = ['#f0503c', '#2f7de0', 
 function body(n: number, x: number, y: number, z: number, yaw: number, wear?: () => void) {
   rest(p, at, x, y, z, yaw);
   const stand = () => r.reset().move(at.x, at.y + p.up, at.z).ry(p.yaw).rx(p.pitch).rz(-p.roll).move(0, -1.25, 0);
-  fighter(stand(), { ...POSE, team: -1, c: COATS[n % 5], outfit: n % 3, hands: p.hands, legs: p.legs, nod: p.nod, turn: p.turn });
+  fighter(stand(), { ...POSE, team: -1, c: COATS[n % 5], hands: p.hands, legs: p.legs, nod: p.nod, turn: p.turn });
   stand(); wear?.();
 }
 /** The alphorn that is part of the island, as whoever plays it has it before them (places.ts deal). */

@@ -1,12 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rig } from '../../../kit/three/rig.ts';
-import { OUTFITS, POSE, fighter } from '../../paintball/models.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { Bed } from './bed.ts';
 import { Bits, SORTS, type SortId } from './bits.ts';
 import { GREEN, PICKED, RIPE, plant, type State } from './models.ts';
 import type { Grown } from './place.ts';
 import { EFFECTS, PLANTS, numberOf, type Effect } from './plants.ts';
+import { dressed } from '../wardrobe/clothes.ts';
+import { lookOf } from '../wardrobe/deal.ts';
 import { altered, type Worn } from './worn.ts';
 
 /** Every box something draws, as numbers and a colour. */
@@ -22,7 +25,8 @@ test('a plant that is ready to pick looks unlike one that isn’t, and one someb
 });
 
 test('whatever someone ate shows on them for as long as it lasts, and not after', () => {
-  for (const o of OUTFITS) {
+  for (const id of [1, 2, 3, 4]) {
+    const o = dressed(lookOf(7919, id), { t: 0, bare: false, laden: false, covered: false });
     const plain = boxes(r => fighter(r, { ...POSE, wear: o }));
     for (const e of Object.keys(EFFECTS).map(Number) as Effect[]) {
       const q: Worn = { k: e, id: 1, on: 1, t: 2.3, air: false, jolt: 0, shine: () => {} }, wear = altered(o, q);

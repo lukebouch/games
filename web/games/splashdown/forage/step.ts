@@ -1,9 +1,9 @@
 // What something eaten does to how they get about, a tick at a time. The server and browsers both run it, so it goes by nothing but the world, their body and their controls.
-// It is all done round Paintball's own step: what they ask for is changed before it, and what came of it after. None of it takes anyone higher than spring boots would, up a wall, or past the edge of the island.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { groundAt, slide, type World } from '../../paintball/world.ts';
+// It is all done round the step on foot: what they ask for is changed before it, and what came of it after. None of it takes anyone higher than spring boots would, up a wall, or past the edge of the island.
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { groundAt, slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { heading, room } from '../gadgets/ledge.ts';
 import type { Jumper } from '../jumper.ts';
@@ -66,7 +66,7 @@ function against(w: World, b: Jumper, k: K.Control): boolean {
   return l > 0.3 && (touch(0, x) || touch(2, z));
 }
 
-/** What Paintball's step does with their controls, given what they have eaten. `go` is that step. */
+/** What the step on foot does with their controls, given what they have eaten. `go` is that step. */
 export function fed(w: World, b: Jumper, k: K.Control, go: (k: K.Control) => boolean): boolean {
   const a = b.ate!, was = b.ground, y0 = b.y, press = !!(k.b & K.JUMP) && !b.jumping, [dx, dz, len] = heading(k);
   if (b.ride || b.glide || b.line) return go(k);
@@ -123,7 +123,7 @@ export function fed(w: World, b: Jumper, k: K.Control, go: (k: K.Control) => boo
   b.ate = { k: a.k, t: a.t, of: a.of, p: a.p, n, ...(up ? { up } : {}) };
   return ball;
 }
-/** On ice, or as good as: they get going slowly, and go on going. What is asked of Paintball's step is just what comes of that. */
+/** On ice, or as good as: they get going slowly, and go on going. What is asked of the step on foot is just what comes of that. */
 function skid(w: World, b: Jumper, k: K.Control, dx: number, dz: number, len: number): K.Control {
   const top = G.RUN * (b.pace ?? 1) * FASTER, wx = dx * top, wz = dz * top, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez), a = (len > 0.05 ? SHOVE : SKID) * TICK, f = e > a ? a / e : 1;
   const vx = b.vx + ex * f, vz = b.vz + ez * f, v = Math.sqrt(vx * vx + vz * vz), s = Math.sin(k.yaw), c = Math.cos(k.yaw), low = !!(k.b & K.CROUCH) || b.crouch && !P.fits(w, b.x, b.y, b.z);

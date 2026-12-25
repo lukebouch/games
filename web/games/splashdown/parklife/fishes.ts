@@ -1,8 +1,8 @@
 // Everything that comes up on a line, out of boxes: each lies along z with its head toward -z and its middle at the rig, about a metre long before it is scaled.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../paintball/look.ts';
-import { gunModel } from '../../paintball/guns.ts';
-import { RIFLE } from '../../paintball/rules.ts';
+import { C } from '../../../engine/look.ts';
+import { gunModel } from '../screen/guns.ts';
+import { RIFLE } from '../fight/numbers.ts';
 import { CATCHES } from './fish.ts';
 
 const { ink, cream, yellow } = C;

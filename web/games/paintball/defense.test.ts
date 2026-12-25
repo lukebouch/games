@@ -5,9 +5,9 @@ import { MAPS, worldOf } from './maps/index.ts';
 import { GUARD, RAID, defenseAt } from './maps/defense.ts';
 import { fieldFor } from './ring.ts';
 import { exposed } from './spawns.ts';
-import { cast } from './world.ts';
-import { fits } from './physics.ts';
-import { buildNav, flood, nodeAt } from './nav.ts';
+import { cast } from '../../engine/world.ts';
+import { fits } from '../../engine/body.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 

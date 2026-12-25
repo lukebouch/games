@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
 import { MAX_PLAYERS, MAX_SPECTATORS, ROOM_SETTINGS, SEATS, SPECTATOR, allowed, applies, seatsFor, type FrameDetail, type RoomView, type ServerMsg, type Setting } from '../protocol.ts';
-import { IDLE, pack } from '../../games/paintball/protocol.ts';
+import { IDLE, pack } from '../../engine/control.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
 import { Room, type Player } from '../server/room.ts';
 import { Views, type Seen } from '../client/views.ts';

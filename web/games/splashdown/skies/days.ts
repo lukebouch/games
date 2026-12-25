@@ -5,7 +5,7 @@ export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Hour = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
 export type Weather = 'clear' | 'cloud' | 'fog' | 'rain' | 'storm' | 'snow';
 
-/** The sky, the air and what falls through it, all of which can change in a match. Colours are as painted, `#rrggbb`. What is left out is as Paintball has it with the sun as high as this. */
+/** The sky, the air and what falls through it, all of which can change in a match. Colours are as painted, `#rrggbb`. What is left out is as the engine has it with the sun as high as this. */
 export type Look = {
   /** The top of the sky, and the air that everything far off fades into. */
   high: string; air: string;

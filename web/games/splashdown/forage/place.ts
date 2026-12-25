@@ -1,7 +1,7 @@
 // Where things grow this match. The server looks the land over once, then picks somewhere for each patch from the match's own seed. Browsers are sent only the patches, and work out from those where each plant stands.
 import { rgb } from '../../../kit/three/color.ts';
-import { hash } from '../../paintball/kit.ts';
-import { overlaps, type World } from '../../paintball/world.ts';
+import { hash } from '../../../engine/kit.ts';
+import { overlaps, type World } from '../../../engine/world.ts';
 import type { Season } from '../skies/days.ts';
 import { LOOT, PLACES } from '../places.ts';
 import { inTheWay } from '../railway/line.ts';

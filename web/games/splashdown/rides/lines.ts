@@ -1,5 +1,5 @@
 // Where the island's rides go and when, worked out once from the marks in its world. The server and browsers both do it and must agree to the last digit, so there is nothing here but + - * / and square roots.
-import { cast, waterAt, type Mark, type Post, type World } from '../../paintball/world.ts';
+import { cast, waterAt, type Mark, type Post, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { gone as lost } from '../tempest/halts.ts';
 

@@ -1,8 +1,8 @@
 // Swimming and diving, a tick at a time. The server and browsers both run it.
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import * as G from '../../paintball/rules.ts';
-import { AFLOAT, airy, cast, ladderAt, slide, type World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import * as G from '../fight/numbers.ts';
+import { AFLOAT, airy, cast, ladderAt, slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { ACROSS, ALONG, drift, edgeAt, heading, mount, room, type Edge } from '../gadgets/ledge.ts';
 import { burn, hook, refuel } from '../gadgets/step.ts';

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, Mesh, Raycaster, Vector3 } from 'three';
 import { Rig } from '../../../kit/three/rig.ts';
-import { bake } from '../bake.ts';
-import { carAt } from '../coaster.ts';
-import { Kit } from '../kit.ts';
-import { shape } from '../patches.ts';
-import { animate, Outdoors, sweepRadius } from '../scenery.ts';
+import { bake } from '../../../engine/bake.ts';
+import { carAt } from '../../../engine/coaster.ts';
+import { Kit } from '../../../engine/kit.ts';
+import { shape } from '../../../engine/patches.ts';
+import { animate, Outdoors, sweepRadius } from '../../../engine/scenery.ts';
 import { pieceOf } from './index.ts';
 
 function station(turn: number) {

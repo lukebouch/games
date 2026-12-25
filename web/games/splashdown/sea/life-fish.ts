@@ -1,6 +1,6 @@
 // The small fish, hundreds at a time: each kind is one mesh of a few round shapes, drawn in one call, and beats its tail in the shader.
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type Object3D } from 'three';
-import { lit } from '../../paintball/shading.ts';
+import { lit } from '../../../engine/shading.ts';
 
 type Bit = [w: number, h: number, d: number, c: string, x?: number, y?: number, z?: number, rx?: number, ry?: number, rz?: number];
 /** `l` long, `h` high and `w` thick, its nose toward -Z. */

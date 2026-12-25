@@ -1,6 +1,6 @@
 // What treasure hunts are made of: the ways a clue is come by, a sketch rolled up on somebody's back, a spade and how it is swung, and the earth it leaves. All face +z, and none needs a browser. What comes up is in rising.ts.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { tint } from '../../paintball/models.ts';
+import { tint } from '../../../engine/look.ts';
 import { crab } from '../wildlife/small.ts';
 import type { Pose } from '../wildlife/bones.ts';
 import { BRASS, IRON, RED, STEEL, TAU, WHITE, ball, both, clamp, drum, ease, hash } from '../toys/craft.ts';

@@ -8,10 +8,10 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { guideOf } from './nav.ts';
+import { guideOf } from '../../engine/nav.ts';
 import { plain } from './sight.ts';
 import type { Crew } from './crew.ts';
-import { baseAt, inZone, isLarge } from './world.ts';
+import { baseAt, inZone, isLarge } from '../../engine/world.ts';
 import { dice, testMatch } from '../../kit/testing/match.ts';
 
 const arg = (i: number) => (process.argv[2 + i] ?? '-') === '-' ? undefined : process.argv[2 + i]!.toLowerCase();

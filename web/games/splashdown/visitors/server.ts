@@ -1,8 +1,8 @@
 // The server's side of the day's visitors: puts out what there is to find at each, and tells everyone what has just been painted there that answers.
 import { pick } from '../../../kit/math.ts';
-import * as K from '../../paintball/protocol.ts';
-import { fits } from '../../paintball/physics.ts';
-import type { World } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import { fits } from '../../../engine/body.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
 import { WIDE } from './grounds.ts';
 import { findsOf, parties, placed, type Town } from './town.ts';

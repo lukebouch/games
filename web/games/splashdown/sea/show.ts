@@ -1,12 +1,12 @@
 // What the browser draws and says of swimmers: how they are held, their bubbles and splashes, their breath and what they wear for it.
-import { gunModel } from '../../paintball/guns.ts';
-import { BACK, FEET } from '../../paintball/models.ts';
-import { ALIVE, FIRING, RELOADING, gunOf, type PlayerView } from '../../paintball/protocol.ts';
-import { sunk } from '../../paintball/world.ts';
+import { gunModel } from '../screen/guns.ts';
+import { BACK, FEET } from '../screen/models.ts';
+import { ALIVE, FIRING, RELOADING, gunOf, type PlayerView } from '../fight/messages.ts';
+import { sunk } from '../../../engine/world.ts';
 import { clamp, lerp } from '../../../kit/math.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { forDevice } from '../../../kit/input/device.ts';
-import type { Hang } from '../../paintball/arena.ts';
+import type { Hang } from '../screen/given.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';

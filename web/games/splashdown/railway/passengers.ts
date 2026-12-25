@@ -1,11 +1,11 @@
 // What robots make of the railway: they wait for the train to go by, get off the line when it comes, and catch it from a station now and then, a stop or two further on.
 import { isRobot } from '../../../kit/robots.ts';
-import type { Step } from '../../paintball/inbox.ts';
-import type { Player } from '../../paintball/match.ts';
-import { block } from '../../paintball/nav.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { groundAt, overlaps, sees } from '../../paintball/world.ts';
+import type { Step } from '../../../engine/inbox.ts';
+import type { Player } from '../fight/players.ts';
+import { block } from '../../../engine/nav.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { groundAt, overlaps, sees } from '../../../engine/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 import { SPEC } from '../steeds/kinds.ts';

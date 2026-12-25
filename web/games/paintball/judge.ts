@@ -1,10 +1,12 @@
 // Whether a level plays properly, as problems a map maker can act on and where they are. The tests judge every map with it. It never throws.
 import * as G from './rules.ts';
-import * as N from './nav.ts';
+import * as N from '../../engine/nav.ts';
 import * as P from './physics.ts';
-import { buildLevel, type Level } from './level.ts';
-import { faults, pieceFaults } from './faults.ts';
-import { groundAt, isLarge, lieAt, overlaps, sees, type Spawn, type World } from './world.ts';
+import { buildLevel } from './level.ts';
+import { type Level } from '../../engine/level.ts';
+import { faults, pieceFaults } from '../../engine/faults.ts';
+import { catalogue } from './pieces/index.ts';
+import { groundAt, isLarge, lieAt, overlaps, sees, type Spawn, type World } from '../../engine/world.ts';
 
 /** Which check found a problem, in the order they run. */
 export type Check = 'written' | 'builds' | 'spawns' | 'sight' | 'reach' | 'trap' | 'ladder' | 'hill' | 'flags' | 'storeys' | 'walker';
@@ -32,9 +34,9 @@ export function* judgeSteps(l: Level): Generator<Progress, Problem[]> {
   try {
     yield { doing, done: 0 };
     // Faults of each piece come first, then those of the whole level.
-    const each = l.pieces.flatMap(p => pieceFaults(l, p).map(text => ({ text, at: { x: p.x, y: p.y ?? 0, z: p.z } })));
+    const each = l.pieces.flatMap(p => pieceFaults(l, p, catalogue).map(text => ({ text, at: { x: p.x, y: p.y ?? 0, z: p.z } })));
     for (const f of each) say('written', `${f.text}.`, f.at);
-    for (const f of faults(l).slice(each.length)) say('written', `${f}.`);
+    for (const f of faults(l, catalogue).slice(each.length)) say('written', `${f}.`);
     if (out.length) return out;
 
     doing = 'builds';

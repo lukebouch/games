@@ -1,6 +1,6 @@
 // Those who are at it for the good of others: the baker, the painter and the one-man band.
 import type { Rig } from '../../../../kit/three/rig.ts';
-import { tint } from '../../../paintball/models.ts';
+import { tint } from '../../../../engine/look.ts';
 import { DANCE } from '../act.ts';
 import { HEAD, LB, LEAN, LIFT, LL, LO, NOD, RB, RL, RO, SIT, SWAY, TIP, TURN, beat, face, swing, type Look, type Pose } from '../doll.ts';
 import { full, leg, upright } from './park.ts';

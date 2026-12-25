@@ -1,8 +1,9 @@
 // A bare page that draws the island's people for scripts/splashdown-folk.ts, each at everything they do, side by side and to scale, to be judged. Lit much as on the island.
-import { SOAKED } from '../../paintball/streams.ts';
+import { SOAKED } from '../screen/streams.ts';
 import { AmbientLight, Color, DirectionalLight, HemisphereLight, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { COLORS } from '../../../shared/protocol.ts';
-import { POSE, fighter } from '../../paintball/models.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { CROSS, DANCE, DUCK, HABIT, HAIL, IDLE, NAP, OFF, SAIL, SULK, WORK } from './act.ts';
 import { booth, face, figures, floor } from '../poster/booth.ts';
 import { doll, newPose, settle, strike, type Pose } from './doll.ts';

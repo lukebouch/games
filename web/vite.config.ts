@@ -122,7 +122,7 @@ export default defineConfig({
     // Named after the game it is for.
     rolldownOptions: { input: { index: join(root, 'shared/client/index.html'), admin: join(root, 'shared/client/admin.html') }, output: { chunkFileNames: c => `assets/${c.name === 'client' ? c.facadeModuleId?.split('/').at(-2) ?? c.name : c.name}-[hash].js` } },
   },
-  // Pre-bundling gives three/webgpu and three/tsl a copy of three each, and WebGPU can't find its own lights in the other copy (games/paintball/ultra).
+  // Pre-bundling gives three/webgpu and three/tsl a copy of three each, and WebGPU can't find its own lights in the other copy (engine/ultra).
   optimizeDeps: { exclude: ['three'] },
   server: { fs: { allow: [root] }, proxy: { '/assets/': { target: server }, '^/admin($|[/?])': { target: server }, '/quick': { target: server }, '^/ws($|[?])': { target: server, ws: true }, '/journals': { target: server }, '^/deploy($|[/?])': { target: server } } },
 });

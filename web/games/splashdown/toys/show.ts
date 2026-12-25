@@ -2,7 +2,7 @@
 import { TICK } from '../../../shared/protocol.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import type { Show, Spot } from '../parts.ts';
 import { KINDS } from './table.ts';
 import { DONE, Field, STANDS, furnish, newToy, out, settle, type Effects, type Kind, type Look, type Toy } from './toy.ts';

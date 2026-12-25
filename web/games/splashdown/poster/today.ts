@@ -1,5 +1,5 @@
 // Which day the look is to be printed for, and how far its weather has turned. The sky says so as it goes (skies/show.ts); the world itself carries which day it was dressed for.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { SHEETS, type Sheet } from './sheets.ts';
 
 const days = new WeakMap<object, number>();

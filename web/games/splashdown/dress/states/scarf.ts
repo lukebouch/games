@@ -1,5 +1,5 @@
 // The keeper of Lighthouse Point has had a lot of long evenings, and the lighthouse has a hat and scarf. One end of the scarf hangs down to the grass, and can be climbed.
-import type { Kit } from '../../../paintball/kit.ts';
+import type { Kit } from '../../../../engine/kit.ts';
 import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, TEAL, TIMBER, WHITE, both, columns, rod, sagging, type P3 } from '../../visitors/models/parts.ts';
 import { shade } from '../shapes.ts';
 import type { State } from '../state.ts';

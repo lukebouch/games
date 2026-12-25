@@ -2,10 +2,10 @@
 import type { Rig } from '../../kit/three/rig.ts';
 import { shapes } from '../../kit/three/shapes-on.ts';
 import { clamp, lerp } from '../../kit/math.ts';
-import { C } from '../paintball/look.ts';
-import { tint } from '../paintball/models.ts';
-import type { World } from '../paintball/world.ts';
-import { cast, overlaps, wadeDepth } from '../paintball/world.ts';
+import { C } from '../../engine/look.ts';
+import { tint } from '../../engine/look.ts';
+import type { World } from '../../engine/world.ts';
+import { cast, overlaps, wadeDepth } from '../../engine/world.ts';
 import type { Air } from './canopy.ts';
 import type { Chute } from './protocol.ts';
 

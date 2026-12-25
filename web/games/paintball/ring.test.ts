@@ -4,7 +4,7 @@ import * as G from './rules.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { buildLevel } from './level.ts';
 import { fieldFor, inRing, radiusOf, ringFor } from './ring.ts';
-import { groundAt, overlaps } from './world.ts';
+import { groundAt, overlaps } from '../../engine/world.ts';
 
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647;
 

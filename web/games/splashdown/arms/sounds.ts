@@ -1,5 +1,6 @@
 // What the odd guns and everything thrown or set down sound like.
-import type { Sound } from '../../paintball/sounds.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../fight/numbers.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 
@@ -155,3 +156,6 @@ export const tsk: Sound = ({ t, out, tone, hiss, noise }) => {
 };
 /** Leaves pushed through. */
 export const rustle: Sound = ({ t, out, hiss, noise }) => { for (let i = 0; i < 6; i++) hiss(noise, t + i * 0.05 + between(0, 0.03), 0.07, 0.17 * (1 - i / 8), out, ['bandpass', between(2200, 4200), 1500]); };
+
+/** What each plain gun sounds like as it fires. */
+export const SHOTS: Partial<Record<Gun, Sound>> = { [RIFLE]: squirt, [SNIPER]: jet, [PISTOL]: squish, [MACHINE]: patter, [RPG]: lob };

@@ -1,8 +1,8 @@
 // The server's side of what grows wild: who eats what, which puffballs have gone off, and which robots and animals help themselves.
 import { isRobot } from '../../../kit/robots.ts';
 import { fixed } from '../../../shared/delta.ts';
-import type { Player } from '../../paintball/match.ts';
-import { ticks } from '../../paintball/rules.ts';
+import type { Player } from '../fight/players.ts';
+import { ticks } from '../../../engine/numbers.ts';
 import { CLOUD, clouds, type Prop } from '../arms/rules.ts';
 import { HULL, REACH as BY, standsOf } from '../parklife/stand.ts';
 import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';

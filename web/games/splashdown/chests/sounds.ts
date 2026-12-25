@@ -1,5 +1,5 @@
 // A chest: how it hums, creaks open and what it plays then, and what hops out coming down.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);

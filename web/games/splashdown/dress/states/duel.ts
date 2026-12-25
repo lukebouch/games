@@ -1,6 +1,6 @@
 // High noon at Dry Gulch. Two clockwork gunslingers have been wound up in the yard behind the saloon and are waiting for the clock, with half the town in the stand to see it.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, TEAL, TIMBER, WHITE, both, disc, pennants, rod, sculpt, turned, unseen, type P3 } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';

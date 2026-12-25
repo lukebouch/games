@@ -2,11 +2,12 @@
 // Picks the show grounds, where visitors set up, and writes them into games/splashdown/visitors/grounds.ts as GROUNDS. Run it after changing the island, then clearings.ts.
 // Each is on a slope gentle enough to level, with nothing on it but what grows and lies about, and well away from every road, path, building, water and find. Whoever wants to can walk to it and away again.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Kit } from '../../games/paintball/kit.ts';
-import { buildLevel, kitOptions, standing, type Level } from '../../games/paintball/level.ts';
-import { pieceOf } from '../../games/paintball/pieces/index.ts';
-import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { lieAt } from '../../games/paintball/world.ts';
+import { Kit } from '../../engine/kit.ts';
+import { buildLevel } from '../../games/splashdown/level.ts';
+import { kitOptions, standing, type Level } from '../../engine/level.ts';
+import { pieceOf } from '../../games/splashdown/pieces/index.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { lieAt } from '../../engine/world.ts';
 import { LOOT, PLACES } from '../../games/splashdown/places.ts';
 import { GREENS } from './greens.ts';
 import { hanging } from './reach.ts';

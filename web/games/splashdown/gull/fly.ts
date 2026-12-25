@@ -1,8 +1,8 @@
 // How someone who is out flies about the island as a seagull. The server flies everyone's, and each browser flies its own ahead of it, so neither may use anything of its own.
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { CROUCH, JUMP, type Control } from '../../paintball/protocol.ts';
-import { cast, groundAt, slide, sunk, waterAt, type World } from '../../paintball/world.ts';
+import { CROUCH, JUMP, type Control } from '../../../engine/control.ts';
+import { cast, groundAt, slide, sunk, waterAt, type World } from '../../../engine/world.ts';
 
 /** `s` is how fast it goes the way it faces, and `x`, `y`, `z` its feet. */
 export type Gull = {

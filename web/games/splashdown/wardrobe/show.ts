@@ -2,9 +2,9 @@
 import { still } from '../../../kit/canvas/motion.ts';
 import { clamp, lerp } from '../../../kit/math.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-import { GOLD } from '../../paintball/look.ts';
-import { ALIVE } from '../../paintball/protocol.ts';
-import type { Outfit } from '../../paintball/models.ts';
+import { GOLD } from '../screen/look.ts';
+import { ALIVE } from '../fight/messages.ts';
+import type { Outfit } from '../screen/models.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { clothOf } from './canopies.ts';

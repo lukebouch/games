@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COLORS } from '../../shared/protocol.ts';
-import { TEAM_COLORS } from '../paintball/rules.ts';
+import { TEAM_COLORS } from './fight/numbers.ts';
 import { SHEETS } from './poster/sheets.ts';
 
 const light = (c: string) => { const n = parseInt(c.slice(1), 16), [r, g, b] = [n >> 16, n >> 8 & 255, n & 255].map(v => { const u = v / 255; return u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

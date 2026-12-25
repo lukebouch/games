@@ -1,7 +1,7 @@
 // Finds what flickers for scripts/splashdown-flicker.ts. Nothing in the game imports it.
 // The same frame is drawn with the eye's nearest distance a hair different, and the eye itself a hundredth of a millimetre to one side, which moves nothing in the picture and only rounds depths otherwise. So whatever changes is two surfaces in one place.
 import { Euler, Matrix4, type PerspectiveCamera, Ray, Vector3 } from 'three';
-import type { Box, World } from '../paintball/world.ts';
+import type { Box, World } from '../../engine/world.ts';
 import type { View } from './picture.ts';
 
 type Shown = { f: { cam: PerspectiveCamera; render(dt: number, hands: boolean, w: number, h: number): void; gl: { getContext(): WebGL2RenderingContext } }; w: World };

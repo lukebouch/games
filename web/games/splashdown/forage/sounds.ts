@@ -1,5 +1,5 @@
 // What eating wild things sounds like, and what they sound like once they are at work. All made here, but for the goose.
-import { splash as slosh, type Sound } from '../../paintball/sounds.ts';
+import { splash as slosh, type Sound } from '../../../engine/sounds.ts';
 import { note } from '../toys/sounds.ts';
 import { between, call, honk, mouth } from '../wildlife/sounds.ts';
 

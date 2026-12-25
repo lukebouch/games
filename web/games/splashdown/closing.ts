@@ -1,8 +1,8 @@
 // How the ring comes in: it closes onto a smaller circle, holds still a while, and closes again, each circle somewhere inside the last.
 import { clamp } from '../../kit/math.ts';
-import * as G from '../paintball/rules.ts';
-import { groundAt, overlaps, type World } from '../paintball/world.ts';
-import type { Circle, Ring, Stage } from '../paintball/ring.ts';
+import * as G from './fight/numbers.ts';
+import { groundAt, overlaps, type World } from '../../engine/world.ts';
+import type { Circle, Ring, Stage } from './fight/ring.ts';
 
 /** How wide each circle is, in metres out from its middle, and the shares of the time it takes to close to it and then holds still. The last closes to nothing as the match runs out. */
 const CIRCLES: readonly (readonly [r: number, closing: number, still: number])[] = [[210, 0.36, 0.09], [105, 0.15, 0.08], [45, 0.1, 0.06], [0, 0.16, 0]];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FLOOR, Kit } from '../kit.ts';
-import { EYE, TALL } from '../rules.ts';
+import { FLOOR, Kit } from '../../../engine/kit.ts';
+import { EYE, TALL } from '../../../engine/numbers.ts';
 import { pieceOf } from './index.ts';
 
 function build(id: string, set?: Record<string, unknown>) {

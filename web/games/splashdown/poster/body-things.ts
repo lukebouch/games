@@ -1,10 +1,10 @@
 // What is found, thrown, set down and worn on top, out of smooth shapes. Each stands in the same place, is as big and moves by the same numbers as the one out of boxes that it is drawn instead of.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../paintball/look.ts';
-import { BACK, HEAD, round } from '../../paintball/models.ts';
-import { roll } from '../../paintball/splat.ts';
+import { C } from '../../../engine/look.ts';
+import { BACK, HEAD } from '../screen/models.ts';
+import { roll } from '../../../engine/splat.ts';
 import { PAD, SPRINKLER } from '../arms/rules.ts';
-import { DEEP, STEEL, broad, collar, front, round_ as band, trunk } from './body.ts';
+import { DEEP, STEEL, broad, collar, front, round_ as band, trunk } from './build.ts';
 import { pipe } from './body-arms.ts';
 import { bloom, disc, hoop } from './body-clothes.ts';
 
@@ -88,16 +88,14 @@ export function grapnel(r: Rig) {
 }
 export function coil(r: Rig, wide: number) { for (const x of [-0.035, 0.035]) r.push().move(x, 0, 0).rz(up).ring(wide * 2 + 0.08, 0.075, wide * 2 + 0.08, ROPE).pop(); for (const s of both) r.ball(0.16, 0.1, 0.09, HOOK, 0, s * wide, 0); }
 
-// ---- Paintball's own that Splashdown uses too
+// ---- What anyone may carry or put down from the start
 
-export function binoculars(r: Rig, c: string) { for (const s of both) { pipe(r, 0.13, -0.15, 0.11, ink, 0.005, s * 0.085, 1.15); pipe(r, 0.165, -0.17, -0.13, c, 0.005, s * 0.085); pipe(r, 0.125, -0.178, -0.165, lens, 0.005, s * 0.085); pipe(r, 0.1, 0.1, 0.155, cream, 0.005, s * 0.085); } r.soft(0.12, 0.08, 0.14, STEEL, 0, 0.01, 0, 0.8).ball(0.05, 0.05, 0.05, yellow, 0, 0.06, 0.02); }
 export function sentry(r: Rig, c: string, yaw: number, aim: number, pitch: number) {
   r.push().ry(yaw); for (const [x, z] of [[0, -0.42], [-0.36, 0.3], [0.36, 0.3]]) r.bone(0, 0.6, 0, x, 0.05, z, 0.085, 0.065, STEEL).ball(0.16, 0.06, 0.16, ink, x, 0.03, z); r.can(0.19, 0.15, 0.19, ink, 0, 0.63, 0).pop();
   r.push().move(0, 0.85, 0).ry(aim).can(0.4, 0.05, 0.2, ink, 0, -0.15, 0.02); for (const s of both) r.bone(s * 0.18, -0.15, 0.02, s * 0.18, 0.02, 0.02, 0.06, 0.06, ink); r.rx(pitch);
   pipe(r, 0.085, -0.72, -0.15, ink, 0); pipe(r, 0.13, -0.75, -0.66, yellow, 0, 0, 1.2); r.fill(0.3, 0.27, 0.54, c, 0, 0, 0, 1); hoop(r, 0.31, 0.04, cream, 0, 0, 0.1, 0.28); disc(r, 0.08, 0.03, lens, 0.09, 0.07, -0.225);
   r.fill(0.2, 0.2, 0.32, CLEAR, 0, 0.2, 0.04, 1).fill(0.204, 0.204, 0.325, WATER, 0, 0.2, 0.04, 0.2).ball(0.14, 0.14, 0.09, yellow, 0, 0.0, 0.27).pop();
 }
-export function torch(r: Rig) { pipe(r, 0.075, -0.1, 0.11, ink, 0); pipe(r, 0.1, -0.15, -0.08, STEEL, 0, 0, 1.15); return r; }
 
 // ---- To be found (models.ts)
 
@@ -130,4 +128,3 @@ export function smock(r: Rig) {
   r.push(); r.m.set(BACK); r.move(0, -0.36, -0.165); trunk(r, yellow, 0.075, 0.1); r.can(0.64, 0.36, 0.44, yellow, 0, 0.04, 0, 0.86, 0.3).can(0.65, 0.03, 0.45, cream, 0, -0.11, 0, 0.99, 0.3); collar(r, yellow); r.ball(0.36, 0.2, 0.24, yellow, 0, 0.66, 0.13);
   if (!r.far) toggles(r, y => -Math.max(DEEP * (broad(y) + 0.085) / 2, y < 0.22 ? 0.44 / 2 - y * 0.06 : 0) - 0.004); r.pop();
 }
-Object.assign(round, { sentry, binoculars, torch });

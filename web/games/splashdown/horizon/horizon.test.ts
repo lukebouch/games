@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readdirSync, readFileSync } from 'node:fs';
-import { farOf } from '../../paintball/far/far.ts';
-import type { Level } from '../../paintball/level.ts';
-import { surroundings, type Surroundings } from '../../paintball/surroundings.ts';
+import { farOf } from '../../../engine/far/far.ts';
+import { surroundings, type Surroundings } from '../../../engine/surroundings.ts';
 import { PACE, rampAt } from '../flight.ts';
 import { FIRST, bang } from './eruption.ts';
 import { LANES, WHALES, along } from './routes.ts';
@@ -51,8 +49,6 @@ test('the volcano goes up as the ramp comes down, for everyone to see, and has d
   for (let t = 0; t < 400; t += 0.5) { const e = bang(t); if (e === 0) { times++; assert.equal(last, -1); } last = e ?? -1; }
   assert.ok(times >= 3);
 });
-test('it is cheap enough to have there all match long, and costs Paintball nothing', () => {
+test('it is cheap enough to have there all match long', () => {
   assert.ok(faces.length < 125_000, `${faces.length} faces`);
-  const levels = new URL('../../paintball/levels/', import.meta.url);
-  for (const f of readdirSync(levels).filter(f => f.endsWith('.json'))) assert.equal((JSON.parse(readFileSync(new URL(f, levels), 'utf8')) as Level).surroundings?.far, undefined);
 });

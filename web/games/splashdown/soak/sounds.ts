@@ -1,4 +1,4 @@
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 
 /** A faceful of cold water, and more of it running off the wetter they are, from 0 to 1. */
 export const drenched = (wet: number): Sound => ({ t, out, tone, hiss, noise, crunch }) => {

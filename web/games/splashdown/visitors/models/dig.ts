@@ -1,6 +1,6 @@
 // The dinosaur dig: a giant half out of the ground, to walk up from its tail to its nose, with trenches along it, tents, and a dog who has had enough of being told to put it down.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { BONE, BULB, CREAM, DARK, EARTH, GOLD, INK, IRON, PLANK, RED, SKY, STEEL, STRAW, TIMBER, WHITE, both, columns, glow, pennants, rod, sculpt, wheel, type P3, type Visitor } from './parts.ts';
 
 const SHADE = '#dccfa8', OLD = '#c9b98c', LOW = '#8d6238', MID = '#a87a4c', HIGH = '#bd9060';

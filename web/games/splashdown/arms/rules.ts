@@ -1,9 +1,11 @@
 // What is thrown or set down: how big each is, how long it lasts, and what it does to sight, paint and feet. The server and browsers both go by this, so neither has to tell the other.
 import { TICK } from '../../../shared/protocol.ts';
-import { EDGE, NADE_GRAVITY, ticks } from '../../paintball/rules.ts';
-import { eyeOf, type Body } from '../../paintball/physics.ts';
-import { stepNade, type Nade } from '../../paintball/gear.ts';
-import { cast, overlaps, sees, waterAt, type World } from '../../paintball/world.ts';
+import { EDGE, ticks } from '../../../engine/numbers.ts';
+import { NADE_GRAVITY } from '../fight/numbers.ts';
+import { eyeOf } from '../../../engine/body.ts';
+import { type Body } from '../fight/guns.ts';
+import { stepNade, type Nade } from '../fight/thrown.ts';
+import { cast, overlaps, sees, waterAt, type World } from '../../../engine/world.ts';
 import { SET_DOWN, THROWN, type Thing } from '../gear.ts';
 import { clear } from '../toys/toy.ts';
 import { BREEZE } from './guns.ts';

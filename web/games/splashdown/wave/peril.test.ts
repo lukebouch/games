@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color } from 'three';
 import { TICK } from '../../../shared/protocol.ts';
-import { lieAt } from '../../paintball/world.ts';
+import { lieAt } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import type { Stage } from '../parts.ts';
 import { unask, want, wanted } from '../sound/moments.ts';

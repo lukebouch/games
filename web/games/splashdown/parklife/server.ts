@@ -2,10 +2,10 @@
 import { shuffle } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { sees } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { sees } from '../../../engine/world.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { DOWNWIND } from '../skies/today.ts';
 import { CATCHES, bite } from './fish.ts';

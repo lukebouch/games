@@ -1,8 +1,8 @@
 // The server's side of the sea: who is in it, who has run out of breath, and robots, who only ever want to get out of it.
-import * as K from '../../paintball/protocol.ts';
-import { fits } from '../../paintball/physics.ts';
-import type { Step } from '../../paintball/inbox.ts';
-import type { Player } from '../../paintball/match.ts';
+import * as K from '../fight/messages.ts';
+import { fits } from '../../../engine/body.ts';
+import type { Step } from '../../../engine/inbox.ts';
+import type { Player } from '../fight/players.ts';
 import { clamp } from '../../../kit/math.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { BELOW, ashoreIn, covered, stranded, towards } from './ashore.ts';

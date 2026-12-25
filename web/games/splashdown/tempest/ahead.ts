@@ -1,5 +1,5 @@
 // Where an avalanche will get to and when, looked at ahead of it a few steps at a time: for robots and whoever else has to get out of its way, for the map, and for the music.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { CELL } from './flow.ts';
 import { CRACK, EVERY, SIDE, Slide } from './slide.ts';

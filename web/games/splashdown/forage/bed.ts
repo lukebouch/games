@@ -1,7 +1,7 @@
 // Draws everything that grows near the eye in one call, and its shadows in another. It is planted again only when something comes near, goes out of sight or is picked, and the wind moves it in between.
 import { InstancedBufferAttribute, type InstancedMesh, DynamicDrawUsage, MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
-import { contact, lit, seen } from '../../paintball/shading.ts';
+import { contact, lit, seen } from '../../../engine/shading.ts';
 import { GREEN, PICKED, RIPE, plant, type State } from './models.ts';
 import type { Grown } from './place.ts';
 import { PLANTS, type Haunt, type Id } from './plants.ts';

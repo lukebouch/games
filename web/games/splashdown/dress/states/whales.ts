@@ -1,6 +1,6 @@
 // The children who are staying at Lighthouse Point have been let loose on the lighthouse with every tin of paint there was. There are whales all round it, the scaffold is still up, and that is a new way to the roof.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { CREAM, GOLD, INK, LIME, NAVY, PINK, PLANK, RED, SKY, TEAL, TIMBER, WHITE, both, rod, turned, type P3 } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';

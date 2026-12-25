@@ -1,6 +1,6 @@
 // Mirror Lake frozen over, on a winter's day. It can be crossed on foot, though not stopped on in a hurry, and there is a rink swept in the middle of it, with music, penguins and somewhere to have a cocoa.
-import type { Kit, Rect } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit, Rect } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import { BULB, CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, SKY, TEAL, TIMBER, WHITE, both, bulbs, disc, rod, turned, type P3 } from '../../visitors/models/parts.ts';
 import { chance, type Ground, type State } from '../state.ts';

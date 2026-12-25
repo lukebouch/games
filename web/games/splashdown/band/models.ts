@@ -1,8 +1,8 @@
 // The instruments left about the island, and what has been brought for people to sit on, out of the same boxes as everything else.
-// Whatever is played stands where whoever plays it would: they are at the rig, on their own two feet, and look along -z with their right to +x. What they take in their hands is drawn from the middle of their hips instead (`lap`), as their hands are (paintball/models.ts Pose.hands), so that the two always meet.
+// Whatever is played stands where whoever plays it would: they are at the rig, on their own two feet, and look along -z with their right to +x. What they take in their hands is drawn from the middle of their hips instead (`lap`), as their hands are (screen/models.ts Pose.hands), so that the two always meet.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { tube } from '../round.ts';
-import { tint } from '../../paintball/models.ts';
+import { tint } from '../../../engine/look.ts';
 import { BRASS, CREAM, DARK, GOLD, INK, IRON, RED, STEEL, TAU, WHITE, WOOD, ball, both, disc, drum, hash } from '../toys/craft.ts';
 import { PLANK } from './company.ts';
 import type { Kind } from './kinds.ts';

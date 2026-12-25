@@ -1,9 +1,9 @@
 // The server's side of the small animals that take to people: who is with whom, what each has made up its mind to do, and the one thing that each is good at. Where one goes from there every browser works out for itself, and so does this (go.ts).
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import { ticks } from '../../paintball/rules.ts';
-import { sees } from '../../paintball/world.ts';
+import type { Player } from '../fight/players.ts';
+import { ticks } from '../../../engine/numbers.ts';
+import { sees } from '../../../engine/world.ts';
 import { marksOf } from '../chests/hoard.ts';
 import { inTheWay } from '../railway/line.ts';
 import { CRAFT, type Drive } from '../fleet/drive.ts';

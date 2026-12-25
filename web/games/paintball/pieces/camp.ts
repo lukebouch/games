@@ -1,17 +1,15 @@
-// Lakeside's summer regatta. Paint, cloth and timber fit against the
-// existing pieces. The docks, ladder landings and canoe hulls play as before.
-import type { Kit } from '../kit.ts';
-import { both, word } from './parts.ts';
-import { choice, colour, piece, pieceOf, yes } from './piece.ts';
-
-const INK = '#153957', CREAM = '#fff1ce', LAKE = '#11827b', SEA = '#36c9bb';
-const GOLD = '#ffbd29', POPPY = '#f05029', HONEY = '#d49750', OAK = '#914e30';
+// What only Paintball's maps have, besides what engine/pieces/camp.ts has for any.
+import type { Kit } from '../../../engine/kit.ts';
+import { CREAM, GOLD, HONEY, INK, LAKE, OAK, POPPY, SEA } from '../../../engine/pieces/camp.ts';
+import { both, word } from '../../../engine/pieces/parts.ts';
+import { choice, colour, yes } from '../../../engine/pieces/piece.ts';
+import { PIECES, piece } from './piece.ts';
 
 /** Cleats and collars wrap the four existing posts. No verticals along
  * either approach, including the ladders on the little swimming floats. */
 piece('Getting about', 'ground', 'Regatta dock', { raft: yes(false), c: colour(POPPY) }, (k, { raft, c }) => {
   const w = raft ? 3 : 10, d = raft ? 3 : 2.6;
-  pieceOf('platform').build(k, { w, d, h: 1.6, c: raft ? '#f4ecd6' : '#c98d4d' });
+  PIECES.of('platform').build(k, { w, d, h: 1.6, c: raft ? '#f4ecd6' : '#c98d4d' });
   for (const s of both) {
     const z = s * d / 2;
     k.deco(w, .34, .14, INK, 0, 1.265, z);
@@ -53,7 +51,7 @@ piece('Getting about', 'ground', 'Regatta dock', { raft: yes(false), c: colour(P
 /** The teams launch two abreast. A spare paddle lies on the seats, and the
  * upturned boats have a raised keel and a pair of canvas straps. */
 piece('Cover and props', 'ground', 'Racing canoe', { c: colour(POPPY), upturned: yes(false) }, (k, v) => {
-  pieceOf('canoe').build(k, v);
+  PIECES.of('canoe').build(k, v);
   const accent = v.c === '#ffcf3f' ? POPPY : GOLD;
   for (const side of both) {
     k.deco(3.4, .093, .06, CREAM, 0, .314, side * .45);
@@ -86,7 +84,7 @@ function flag(k: Kit, x: number, y: number, z: number, c: string, size: number) 
 }
 
 piece('Buildings', 'ground', 'Camp lookout', { roof: colour('#2f7de0') }, (k, { roof }) => {
-  pieceOf('lookout-tower').build(k, { h: 6, roof });
+  PIECES.of('lookout-tower').build(k, { h: 6, roof });
   for (const s of both) {
     k.deco(4.27, .163, .106, CREAM, 0, 8.49, s * 2.094);
     k.deco(.102, .163, 4.11, CREAM, s * 2.094, 8.49, 0);
@@ -116,7 +114,7 @@ function ring(k: Kit, x: number, y: number, z: number, r: number, c: string) {
 }
 
 piece('Getting about', 'ground', 'Regatta bridge', {}, k => {
-  pieceOf('bridge').build(k, { l: 30, w: 3, finish: 'regatta' });
+  PIECES.of('bridge').build(k, { l: 30, w: 3, finish: 'regatta' });
   for (const s of both) {
     k.deco(30, .19, .105, LAKE, 0, -.28, s * 1.51);
     k.deco(30, .084, .108, CREAM, 0, -.092, s * 1.515);
@@ -271,19 +269,6 @@ piece('Building parts', 'ground', 'Canoe mural', { c: colour(POPPY) }, (k, { c }
       paint(.339, 1.978, c, t * 5.645, .764, .339);
       paint(.151, 1.54, CREAM, t * 5.253, .974, .339);
     }
-  }
-});
-
-/** Orange straps and brass latches turn a few blocks into ice chests. */
-piece('Cover and props', 'ground', 'Camp cooler', {}, k => {
-  pieceOf('cover-block').build(k, { c: '#ffcf3f' });
-  for (const s of both) {
-    k.deco(.18, 1.255, .862, POPPY, s * 1.03, .024, 0);
-    for (const t of both) {
-      k.deco(.233, .249, .09, INK, s * 1.03, 1.107, t * .427);
-      k.deco(.143, .084, .072, GOLD, s * 1.03, 1.17, t * .464);
-    }
-    k.deco(.127, .195, .488, INK, s * 1.493, .84, 0);
   }
 });
 

@@ -3,8 +3,9 @@ import test from 'node:test';
 import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three';
 import { arrival, safeToVisit, visitFor, VISITS } from './arrival.ts';
 import { worldOf } from './maps/index.ts';
-import { MAP_NAMES, ticks } from './rules.ts';
-import { groundAt } from './world.ts';
+import { MAP_NAMES } from './rules.ts';
+import { ticks } from '../../engine/numbers.ts';
+import { groundAt } from '../../engine/world.ts';
 
 test('the opening shot yields to threats, urgent warnings and spectating', () => {
   const bare = { ack: 1 }, shielded = { ...bare, shield: ticks(2) };

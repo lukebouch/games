@@ -1,9 +1,9 @@
 // Every ride where it stands on the island, ridden by the way the server and browsers ride it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as K from '../../paintball/protocol.ts';
-import * as P from '../../paintball/physics.ts';
-import { overlaps } from '../../paintball/world.ts';
+import * as K from '../fight/messages.ts';
+import * as P from '../fight/guns.ts';
+import { overlaps } from '../../../engine/world.ts';
 import { step, type Jumper } from '../drop.ts';
 import { island } from '../island.ts';
 import { seaAt } from '../sea/surface.ts';

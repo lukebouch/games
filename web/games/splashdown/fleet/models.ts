@@ -1,7 +1,7 @@
 // What there is to drive, out of a few big round shapes: carts, buggies, boats and a submarine. Each is drawn about its middle on the ground or the waterline, looking along -z.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { STEEL } from '../../paintball/guns.ts';
-import { C } from '../../paintball/look.ts';
+import { STEEL } from '../../../engine/look.ts';
+import { C } from '../../../engine/look.ts';
 import { WHEELS } from './craft.ts';
 import { axle, hoop, snout, tube } from '../round.ts';
 import { AGROUND, BOOST, HORN, type Craft } from './drive.ts';

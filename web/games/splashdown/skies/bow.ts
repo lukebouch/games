@@ -1,6 +1,6 @@
 // A rainbow: six flat stripes of ink, straight across from the sun as a real one is, so that it is never any nearer.
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Scene } from 'three';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 
 const BANDS = ['#8d7cba', '#5b9ac6', '#7dc6a4', '#f6de8a', '#f4aa68', '#e9705e'];
 /** How far off it is drawn, in metres, how wide it opens from its middle, in radians, how wide it is, and how many pieces it is built of. */

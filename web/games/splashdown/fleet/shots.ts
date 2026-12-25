@@ -1,7 +1,8 @@
 // The fleet for scripts/splashdown-models.ts: each with someone in every seat, from before and behind.
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
-import { POSE, fighter } from '../../paintball/models.ts';
+import { POSE } from '../screen/models.ts';
+import { fighter } from '../poster/body.ts';
 import { SPEC } from './craft.ts';
 import { BOOST, CRAFT, type Craft } from './drive.ts';
 import { craft, handsOn, type Look } from './models.ts';
@@ -14,7 +15,7 @@ function full(b: Boxes, kind: Craft, x: number, z: number, yaw: number, l: Parti
   craft(b.rig.reset().move(x, 0, z).ry(yaw), kind, look);
   s.seats.slice(0, riders).forEach((seat, i) => {
     const at = seatAt(p, seat), hands = i ? null : handsOn(kind, look.steer);
-    fighter(b.rig.reset().move(at.x, at.y, at.z).ry(yaw), { ...POSE, c: COLORS[(i * 3 + 1) % COLORS.length], outfit: i % 3, team: -1, sit: true, ...(hands ? { hands } : {}) });
+    fighter(b.rig.reset().move(at.x, at.y, at.z).ry(yaw), { ...POSE, c: COLORS[(i * 3 + 1) % COLORS.length], team: -1, sit: true, ...(hands ? { hands } : {}) });
   });
 }
 const pair = (kind: Craft, far: number, up: number, fov = 40) => ({ eye: [far * 0.35, up, -far] as [number, number, number], to: [0, 0.9, 0] as [number, number, number], fov, size: 14, ground: kind === 'cart' || kind === 'buggy' ? 0 : -1.4, draw: (b: Boxes) => {

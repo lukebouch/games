@@ -5,7 +5,7 @@
 // is banked, and its drag. Nothing sets its speed, sink or turn: they come of that and of gravity. So a turn banks, swings
 // the jumper out, trades height for speed and carries on a little once let go, and noses up it climbs on what speed it has
 // and slows as it does.
-import type * as P from '../paintball/physics.ts';
+import type * as P from './fight/guns.ts';
 import { clamp, angle as turn } from '../../kit/math.ts';
 import { TICK } from '../../shared/protocol.ts';
 

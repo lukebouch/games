@@ -5,10 +5,10 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Pin } from '../../paintball/minimap.ts';
-import { lit } from '../../paintball/shading.ts';
-import type { Sound } from '../../paintball/sounds.ts';
-import { cast, groundAt, overlaps, type World } from '../../paintball/world.ts';
+import type { Pin } from '../screen/minimap.ts';
+import { lit } from '../../../engine/shading.ts';
+import type { Sound } from '../../../engine/sounds.ts';
+import { cast, groundAt, overlaps, type World } from '../../../engine/world.ts';
 import { KINDS } from '../gear.ts';
 import { today as dayOf } from '../skies/today.ts';
 import type { Show, Spot } from '../parts.ts';
@@ -40,7 +40,7 @@ const EARS = 28, PLACED = 46;
 const EASE = 0.35, SET = 45;
 /** The most wet marks on it, how many seconds one takes to dry and after how many it begins to, and how long a line about it stays up. */
 const MARKS = 70, DRY = 20, DRIES = 8, SAID = 5;
-const SMOKE = ['#e9e4db', '#f2eee6', '#dcd6cc', '#f7f4ee'], STEAM = ['#ffffff', '#f3f6f7'], /** As a wall is when it is wet (paintball/paintwork.ts). */ WET = '#26597c', GLINT = '#eafaff', SNOW = ['#f6f9fd', '#dbe7f3'];
+const SMOKE = ['#e9e4db', '#f2eee6', '#dcd6cc', '#f7f4ee'], STEAM = ['#ffffff', '#f3f6f7'], /** As a wall is when it is wet (engine/paintwork.ts). */ WET = '#26597c', GLINT = '#eafaff', SNOW = ['#f6f9fd', '#dbe7f3'];
 
 type Rider = { c: number; x: number; y: number; z: number; /** How fast they walk about, by the car. */ vx: number; vz: number; on: boolean; /** Since when they have been on, or off, by `time`. */ since: number; /** What is left of the step between where they were drawn and where they are. */ ox: number; oy: number; oz: number; at: Spot & { vx: number; vz: number }; seen: number };
 type Mark = Spot & { car: number; nx: number; ny: number; nz: number; s: number; b: number; /** Since when it has been there, by `time`. */ at: number };

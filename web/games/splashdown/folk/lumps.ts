@@ -1,5 +1,5 @@
 // What of theirs is in the way: huts, barrows, beds and crates, each as good as round, for people to go round and paint to stop at. The server and browsers both work it out from what browsers are told (told.ts).
-import type { Post } from '../../paintball/world.ts';
+import type { Post } from '../../../engine/world.ts';
 import { DOLLY, FINCHES, FOLK, GUS, HETTY, NELL, NORMAN, OOMPAH, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
 import { EXITS, WHO } from './told.ts';
 

@@ -2,10 +2,10 @@
 import { MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { SOAKED } from '../../paintball/streams.ts';
-import { contact, lit } from '../../paintball/shading.ts';
-import { BALL_R } from '../../paintball/rules.ts';
-import type { Sound } from '../../paintball/sounds.ts';
+import { SOAKED } from '../screen/streams.ts';
+import { contact, lit } from '../../../engine/shading.ts';
+import { BALL_R } from '../../../engine/numbers.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { KINDS as FINDS } from '../gear.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';

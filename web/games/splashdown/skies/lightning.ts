@@ -1,6 +1,6 @@
 // What a bolt of lightning looks like. When and where one strikes is in bolt.ts.
 import { BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type Scene } from 'three';
-import { hash } from '../../paintball/kit.ts';
+import { hash } from '../../../engine/kit.ts';
 import type { Bolt } from './bolt.ts';
 import type { Shelter } from './falling.ts';
 

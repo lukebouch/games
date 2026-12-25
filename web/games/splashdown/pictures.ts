@@ -1,7 +1,8 @@
 // A small picture of each gun and thing, for the slots: the game's own models, cut out of paper like a sticker, on a plain canvas.
-import { HELD, gunModel } from '../paintball/guns.ts';
-import { isGun } from '../paintball/physics.ts';
-import { specOf, THING, type Item } from '../paintball/rules.ts';
+import { gunModel } from './screen/guns.ts';
+import { HELD } from './arms/held.ts';
+import { isGun } from './fight/guns.ts';
+import { specOf, THING, type Item } from './fight/numbers.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { gunWith, kindOf } from './gear.ts';
 import { TINTS, afloat } from './models.ts';

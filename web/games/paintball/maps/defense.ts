@@ -1,7 +1,7 @@
 // Attack & Defend uses the same buildings every round. Spawn sides here mean roles,
 // regardless of which colour is attacking. All coordinates are in world metres.
-import { outline, yawOf, yawTo, type Side } from '../kit.ts';
-import { groundAt, type Spawn, type World, type Zone } from '../world.ts';
+import { outline, yawOf, yawTo, type Side } from '../../../engine/kit.ts';
+import { groundAt, type Spawn, type World, type Zone } from '../../../engine/world.ts';
 
 export const RAID = 0, GUARD = 1;
 type Post = [x: number, z: number, face: Side, y?: number];

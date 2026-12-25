@@ -1,5 +1,5 @@
 // How a robot flies its parachute: glides toward where it wants to be, circles or dives off what height it has over, and noses up to land.
-import type * as P from '../paintball/physics.ts';
+import type * as P from './fight/guns.ts';
 import { clamp, angle as turn } from '../../kit/math.ts';
 import type { Air } from './canopy.ts';
 

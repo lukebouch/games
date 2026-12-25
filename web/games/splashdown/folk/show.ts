@@ -5,13 +5,13 @@ import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import { Boxes, type Light } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { SOAKED } from '../../paintball/streams.ts';
-import type { Pin } from '../../paintball/minimap.ts';
-import { ALIVE } from '../../paintball/protocol.ts';
-import { BALL_R } from '../../paintball/rules.ts';
-import { contact, lit } from '../../paintball/shading.ts';
-import type { Sound } from '../../paintball/sounds.ts';
-import { groundAt, waterAt, type Post, type World } from '../../paintball/world.ts';
+import { SOAKED } from '../screen/streams.ts';
+import type { Pin } from '../screen/minimap.ts';
+import { ALIVE } from '../fight/messages.ts';
+import { BALL_R } from '../../../engine/numbers.ts';
+import { contact, lit } from '../../../engine/shading.ts';
+import type { Sound } from '../../../engine/sounds.ts';
+import { groundAt, waterAt, type Post, type World } from '../../../engine/world.ts';
 import { KINDS, NAMES, kindOf } from '../gear.ts';
 import { find } from '../models.ts';
 import type { Mine, Show, Spot } from '../parts.ts';
@@ -39,7 +39,7 @@ import { DONE, EXITS, NONE, OVER, SWAPS, TODO, WARE, WHO } from './told.ts';
 import { placeOf, saying, type Ware } from './words.ts';
 import './style.css';
 
-/** How thick the line round them is, as round anybody else (paintball/arena.ts). */
+/** How thick the line round them is, as round anybody else (screen/arena.ts). */
 const EDGE = 0.018;
 /** The most boxes there are for them all, and shadows under them. */
 const MOST = 5200, SHADES = 64;
@@ -87,7 +87,7 @@ export const showFolk: Show = s => {
   bubble.className = 'sd-said'; bubble.append(by, words); s.hud.append(bubble);
   let speaker: One | null = null, wide = 0, tall = 0, across = 1, down = 1, roof = 0, looked = 0;
   /** How far down what is always said at the top of the screen comes. The radio is only there while it is on. */
-  const above = () => { looked = time; roof = down * 0.13; for (const e of s.hud.querySelectorAll<HTMLElement>('.pb-radio')) if (e.offsetHeight) roof = Math.max(roof, e.offsetTop + e.offsetHeight + 8); };
+  const above = () => { looked = time; roof = down * 0.13; for (const e of s.hud.querySelectorAll<HTMLElement>('.sd-radio')) if (e.offsetHeight) roof = Math.max(roof, e.offsetTop + e.offsetHeight + 8); };
   function show(o: One | null) {
     if (o === speaker && (!o || words.textContent === o.words)) return;
     speaker = o; bubble.classList.toggle('on', !!o);
@@ -364,7 +364,7 @@ export const showFolk: Show = s => {
       told(own.errand ?? null); talk = own.talk;
       // Paint that flies near you and isn't yours is no time for reading.
       for (const e of next.events) {
-        if (e.e === 'reload' || e.e === 'back' || e.e === 'gone' || e.e === 'flag' || e.e === 'hill') continue;
+        if (e.e === 'reload' || e.e === 'back' || e.e === 'gone') continue;
         const at = 'at' in e ? e.at : null;
         if ('on' in e && (e.on === s.myId || 'by' in e && e.by === s.myId) || m && at && 'by' in e && e.by !== s.myId && Math.hypot(at[0] - m.x, at[2] - m.z) < FIGHT) loud = time;
       }

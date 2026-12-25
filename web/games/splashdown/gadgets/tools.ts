@@ -1,5 +1,5 @@
 // The server's side of the jetpack and the hook: who is using one and what they wear, for everyone else to see.
-import { mm } from '../../paintball/protocol.ts';
+import { mm } from '../../../engine/control.ts';
 import type { Jumper } from '../jumper.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { endOf, pulled } from './step.ts';

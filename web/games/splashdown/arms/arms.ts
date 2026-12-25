@@ -1,11 +1,13 @@
 // The server's side of what is thrown or set down, and of whoever is a bush: where each thing is, what it does to people, paint and sight, and when robots reach for one.
-import { GADGET, FIRE, JUMP, USE, itemOf, mm, IDLE, type Control } from '../../paintball/protocol.ts';
-import { USE_TICKS, ticks } from '../../paintball/rules.ts';
-import { toss, type Nade } from '../../paintball/gear.ts';
-import { eyeOf } from '../../paintball/physics.ts';
-import { sees } from '../../paintball/world.ts';
+import { GADGET, FIRE, USE, itemOf } from '../fight/messages.ts';
+import { JUMP, mm, IDLE, type Control } from '../../../engine/control.ts';
+import { USE_TICKS } from '../fight/numbers.ts';
+import { ticks } from '../../../engine/numbers.ts';
+import { toss, type Nade } from '../fight/thrown.ts';
+import { eyeOf } from '../../../engine/body.ts';
+import { sees } from '../../../engine/world.ts';
 import { isRobot } from '../../../kit/robots.ts';
-import type { Player } from '../../paintball/match.ts';
+import type { Player } from '../fight/players.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import type { Thing } from '../gear.ts';
 import { thingIn } from '../slots.ts';

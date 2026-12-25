@@ -1,6 +1,6 @@
 // Where hats are to be found: on a stand each, somewhere you would expect one like it. Which of the stands there are is different every match, and the rare ones are high up or hard to get to.
-import * as P from '../../paintball/physics.ts';
-import { cast, sees, type World } from '../../paintball/world.ts';
+import * as P from '../fight/guns.ts';
+import { cast, sees, type World } from '../../../engine/world.ts';
 import { LOOT } from '../places.ts';
 import { hatNamed, hatOf, type HatName } from './hats.ts';
 

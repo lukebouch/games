@@ -1,6 +1,6 @@
 // What the wave leaves along the line it got to: driftwood, weed, shells, and fish that flap about for a while. It stays for the rest of the match. Only for looks: each browser lays it out from the wave's own number.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { groundAt, overlaps, type World } from '../../paintball/world.ts';
+import { groundAt, overlaps, type World } from '../../../engine/world.ts';
 import type { Scout } from './scout.ts';
 import { CELL } from './water.ts';
 

@@ -3,12 +3,12 @@
 import { seeded, shuffle } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
-import type { Vec } from '../../paintball/protocol.ts';
-import { BALL_R } from '../../paintball/rules.ts';
+import type { Player } from '../fight/players.ts';
+import type { Vec } from '../../../engine/control.ts';
+import { BALL_R } from '../../../engine/numbers.ts';
 import { roundsOf, GUN_OF, KINDS, type Kind } from '../gear.ts';
 import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
-import { cast, sees, type Post } from '../../paintball/world.ts';
+import { cast, sees, type Post } from '../../../engine/world.ts';
 import { ROOM, standsOf } from '../parklife/stand.ts';
 import { CLEARINGS, LOOT, PLACES } from '../places.ts';
 import { dayAt } from '../skies/today.ts';

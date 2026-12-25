@@ -1,7 +1,7 @@
 // What each of the island's people is doing, as a short list of numbers the server sends once, when it changes: what, since which tick, at what pace, which way they face once there, and the way they go.
 // From that both sides work out where they are at any tick: the server for what paint hits and who is near, and browsers for what they draw.
 import { TICK } from '../../../shared/protocol.ts';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Spot } from '../parts.ts';
 import { DOWNWIND } from '../skies/today.ts';
 import { onto } from '../tempest/slide.ts';

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Euler, Matrix4, Quaternion, Scene, Vector3 } from 'three';
-import { Kit } from '../../paintball/kit.ts';
-import { MAPS } from '../../paintball/maps/index.ts';
-import { pieceOf } from '../../paintball/pieces/index.ts';
-import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../paintball/world.ts';
+import { Kit } from '../../../engine/kit.ts';
+import { pieceOf } from '../pieces/index.ts';
+import type { Surroundings } from '../../../engine/surroundings.ts';
+import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import { glider, type Dweller, type Now } from './life-dwellers.ts';
 import { LENGTH, partsOf, type FishKind } from './life-fish.ts';
@@ -12,7 +12,8 @@ import { STEPS, WIDE, along, depthAt, free, roofed, round } from './life-paths.t
 import { about, homesIn, patch, showLife } from './life.ts';
 import { seaAt } from './surface.ts';
 
-const SEA = -0.6, COAST = MAPS.find(m => m.level.surroundings)!.level.surroundings!;
+const SEA = -0.6, COAST: Omit<Surroundings, 'water'> = { base: 'coast', floor: '#83a85e', grass: ['#7dc05a', '#6fb257'], shore: '#f0dca6', rock: '#b3a68f', rock2: '#9c907c', wild: 'leafy', thick: 0.09, seed: 8, features: [],
+  fence: { post: 1.2, thick: 0.1, rails: [0.5, 0.95], c: '#f4ecd6', wood: '#a5794c' } };
 /** A bay 12 m deep with one of everything on its bed. */
 function bay(): World {
   const k = new Kit({ name: 'Bay', w: 160, d: 160, deep: true, ground: ['#eeeeee', '#dddddd'], land: { ...COAST, water: SEA } });

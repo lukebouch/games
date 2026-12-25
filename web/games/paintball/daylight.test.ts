@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { bake } from './bake.ts';
-import { type Daylight, DENSITY, fieldParts, layout } from './daylight.ts';
+import { bake } from '../../engine/bake.ts';
+import { type Daylight, DENSITY, fieldParts, layout } from '../../engine/daylight.ts';
 import { defenseAt, defenseField } from './maps/defense.ts';
 import { FILES } from './maps/files.ts';
 import { worldOf } from './maps/index.ts';
-import { byDay } from './night.ts';
+import { byDay } from '../../engine/lamps.ts';
 
 for (const [id, name] of FILES.entries()) {
   const base = worldOf(id);

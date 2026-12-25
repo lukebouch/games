@@ -1,5 +1,5 @@
 // What the rides sound like. Those that go on are made in pieces, PIECE seconds long, each laid half over the last.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 /** How long each piece of a noise that goes on is. The next starts halfway through it. */

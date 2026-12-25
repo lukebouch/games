@@ -1,12 +1,15 @@
 // Dev only: draws a paintball map with the game's own Field, for comparing renderers.
-import { bake } from '../../games/paintball/bake.ts';
-import { byDay } from '../../games/paintball/night.ts';
+import { bake } from '../../engine/bake.ts';
+import { byDay } from '../../engine/lamps.ts';
+import { HAND_BOXES } from '../../games/paintball/guns.ts';
+import { daylightUrl } from '../../games/paintball/maps/daylight.ts';
+import { TEAM_COLORS } from '../../games/paintball/rules.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
-import { Field } from '../../games/paintball/scene.ts';
+import { Field } from '../../engine/scene.ts';
 
 const canvas = document.body.appendChild(document.createElement('canvas'));
 canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-const field = new Field(canvas);
+const field = new Field(canvas, { name: 'paintball', hands: HAND_BOXES, sides: TEAM_COLORS, daylight: daylightUrl });
 let loaded = '';
 
 async function look(id: number, night: boolean, lighting: string, eye: { x: number; y: number; z: number; yaw: number; pitch: number }, frames = 40) {

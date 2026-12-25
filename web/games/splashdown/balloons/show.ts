@@ -1,13 +1,13 @@
 // What the browser draws, plays and says of the balloons: each gliding between what the server tells, yours as you fly it, the light in its cloth and the holes, its shadow going over the land, how it sounds, and whatever shows the wind.
-import { SOAKED } from '../../paintball/streams.ts';
+import { SOAKED } from '../screen/streams.ts';
 import { MeshLambertMaterial } from 'three';
 import { still } from '../../../kit/canvas/motion.ts';
 import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { lit, seen } from '../../paintball/shading.ts';
-import { groundAt } from '../../paintball/world.ts';
+import { lit, seen } from '../../../engine/shading.ts';
+import { groundAt } from '../../../engine/world.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { today, type Hour } from '../skies/today.ts';

@@ -1,7 +1,7 @@
 // Which of two boxes lies on top where a face of one is dead level with a face of the other, as there is no telling by how deep they are, and they would flicker through each other.
 import { Euler, Matrix4, Vector3 } from 'three';
-import type { Baked } from '../../paintball/bake.ts';
-import type { Box } from '../../paintball/world.ts';
+import type { Baked } from '../../../engine/bake.ts';
+import type { Box } from '../../../engine/world.ts';
 
 /** How much nearer the eye than it is each step up is drawn, as a share of how far off it is, for a vertex shader to add `STEP` times `projectionMatrix[3][2]` to `gl_Position.z`. It moves nothing in the picture. */
 export const STEP = 0.00007;

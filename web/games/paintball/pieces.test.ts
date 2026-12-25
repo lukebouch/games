@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Kit } from './kit.ts';
+import { Kit } from '../../engine/kit.ts';
 import { PIECES, pieceOf } from './pieces/index.ts';
 import { MAPS } from './maps/index.ts';
-import { GROUPS } from './pieces/groups.ts';
 
 for (const p of PIECES) test(`${p.name} builds, at every end of every number and with every choice`, () => {
   const build = (v?: Record<string, unknown>) => { const k = new Kit({ name: p.name, w: 100, d: 100 }); p.build(k, v); if (p.id !== 'hill-zone') k.zone(40, 0, 40, 3, 3); return k.done(); };
@@ -18,7 +17,6 @@ for (const p of PIECES) test(`${p.name} builds, at every end of every number and
     }
   }
 });
-test('every group has pieces', () => { for (const g of GROUPS) assert.ok(PIECES.some(p => p.group === g), g); });
 
 // Where a map stands a piece opposite itself, turned half round about the middle, and only its looks or colours differ, each team meets the
 // same cover and the same lamplight: what a lamp lights, robots and players see at night. Found from the maps, so a new pair is held to it too.

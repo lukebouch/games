@@ -1,7 +1,7 @@
 // What stands about where each of the island's people is: what they work at, what they have pitched beside it, the bed they get into at night, and what they leave in.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { axle } from '../round.ts';
-import { tint } from '../../paintball/models.ts';
+import { tint } from '../../../engine/look.ts';
 import { DOLLY, FINCHES, GUS, HETTY, NELL, NORMAN, OOMPAH, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
 import { BRASS, CREAM, DEAL, GILT, HENS, INK, IRON, STEEL, WOOD, hen } from './things.ts';
 

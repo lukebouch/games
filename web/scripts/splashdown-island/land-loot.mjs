@@ -1,12 +1,12 @@
 // node scripts/splashdown-island/land-loot.mjs
 // Works out places.ts for the draft land.mjs wrote: the named places, and where loot can lie. Writes it beside the draft, as places.ts.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { buildLevel } from '../../games/paintball/level.ts';
-import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { unpack } from '../../games/paintball/pieces/country.ts';
-import { fits } from '../../games/paintball/physics.ts';
+import { buildLevel } from '../../games/splashdown/level.ts';
+import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { unpack } from '../../games/splashdown/pieces/country.ts';
+import { fits } from '../../engine/body.ts';
 import { onGreen } from './greens.ts';
-import { groundAt, lieAt, overlaps, waterAt } from '../../games/paintball/world.ts';
+import { groundAt, lieAt, overlaps, waterAt } from '../../engine/world.ts';
 
 const dir = new URL('../../node_modules/.cache/splashdown/draft/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
 const level = read('island.json'), drawn = level.pieces[0].set, heights = unpack(drawn.heights, drawn.w), land = (x, z) => Math.max(...[-0.3, 0.3].flatMap(a => [-0.3, 0.3].map(b => heights[Math.floor(z + b + level.d / 2) * drawn.w + Math.floor(x + a + drawn.w / 2)]))) / 2;

@@ -1,5 +1,5 @@
 // The postcard someone takes home from a match, drawn on a canvas: the island with the way they went on it, and what they have to say.
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { CHART } from '../chart.ts';
 import { dayOf, sheetsOf } from '../poster/today.ts';
 import type { Trip } from './trip.ts';

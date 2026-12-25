@@ -1,6 +1,8 @@
 // For each game: how its seats are filled for a measured match, and what its browsers send.
 import type { ClientMsg } from '../../shared/protocol.ts';
 import * as PB from '../../games/paintball/protocol.ts';
+import * as SD from '../../games/splashdown/fight/messages.ts';
+import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
 import { RIFLE } from '../../games/paintball/rules.ts';
@@ -81,7 +83,7 @@ export const PLANS: Plan[] = [
   {
     game: 'splashdown', settings: { fill: 3 }, people: 4,
     how: '4 people with scripted browsers (run about the plane until they are hurried out of it, then about the island) and 20 robots: all 24 seats, friends on one side.',
-    script: r => { const m = wander(r, 2); return every(phase('play'), seq => { const { dx, dy } = m(); return { a: 'run', k: [PB.pack(seq, PB.tidy({ b: PB.holding(RIFLE) | (seq % 1200 > 1190 ? PB.JUMP : 0), side: dx, fwd: dy, yaw: seq / 300, pitch: -0.2 }))] }; }); },
+    script: r => { const m = wander(r, 2); return every(phase('play'), seq => { const { dx, dy } = m(); return { a: 'run', k: [SD.pack(seq, SD.tidy({ b: SD.holding(PISTOL) | (seq % 1200 > 1190 ? SD.JUMP : 0), side: dx, fwd: dy, yaw: seq / 300, pitch: -0.2 }))] }; }); },
   },
   {
     game: 'night-shift', settings: {}, people: 8,

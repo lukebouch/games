@@ -4,19 +4,19 @@ import * as G from './rules.ts';
 import { seatsFor } from '../../shared/protocol.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
-import { BURST, Inbox, SLACK } from './inbox.ts';
-import { PaintballMatch, REWIND, paintball } from './match.ts';
+import { BURST, Inbox, SLACK } from '../../engine/inbox.ts';
+import { HELD, PaintballMatch, REWIND, paintball } from './match.ts';
 import { Bot } from './bot.ts';
-import { Kit } from './kit.ts';
-import { buildNav } from './nav.ts';
+import { Kit } from '../../engine/kit.ts';
+import { buildNav } from '../../engine/nav.ts';
 import { testYard } from './maps/test-yard.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { SPECTATOR } from '../../shared/protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
-import type { World } from './world.ts';
-import { decoNear } from './bake.ts';
-import { Cover } from './cover.ts';
-import { splash } from './splat.ts';
+import type { World } from '../../engine/world.ts';
+import { decoNear } from '../../engine/bake.ts';
+import { Cover } from '../../engine/cover.ts';
+import { splash } from '../../engine/splat.ts';
 
 const field = (f: (k: Kit) => void = () => {}): World => {
   const k = new Kit({ name: 't', w: 64, d: 56 });
@@ -63,7 +63,7 @@ test('what someone wears goes by their rank: Rookie, then Pro, then Trooper from
 test('a steady player gets one step a tick, and jitter neither starves nor speeds them up', () => {
   const rnd = seeded(9);
   for (const jitter of [0, 2, 6, 10]) {
-    const box = new Inbox(), due: number[][] = Array.from({ length: 4000 }, () => []);
+    const box = new Inbox(HELD), due: number[][] = Array.from({ length: 4000 }, () => []);
     let last = 0, run = 0, made = 0, lost = 0, ack = 0, late = 0;
     for (let t = 0; t < 3600; t++) { last = Math.max(last, t + Math.floor(rnd() * (jitter + 1))); due[last].push(t + 1); }
     for (let t = 0; t < 3600; t++) {
@@ -81,7 +81,7 @@ test('a steady player gets one step a tick, and jitter neither starves nor speed
 
 test('a fast clock, extra ticks and floods give no extra speed', () => {
   for (const per of [1.002, 1.2, 2, 100]) {
-    const box = new Inbox();
+    const box = new Inbox(HELD);
     let seq = 0, owed = 0, run = 0;
     for (let t = 0; t < 1200; t++) {
       for (owed += per; owed >= 1; owed--) box.push([packed(++seq)]);
@@ -93,7 +93,7 @@ test('a fast clock, extra ticks and floods give no extra speed', () => {
 });
 
 test('a lag spike: a little is made up for, the rest is dropped, and nothing is held on to', () => {
-  const box = new Inbox();
+  const box = new Inbox(HELD);
   for (let s = 1; s <= 60; s++) { box.push([packed(s, { b: K.FIRE | K.JUMP | K.CROUCH, fwd: 1 })]); box.next(); }
   let made = 0;
   for (let t = 0; t < 60; t++) for (const s of box.next()) { made++; assert.equal(s.seq, 0); assert.deepEqual([s.k.b, s.k.fwd], [K.CROUCH, 0]); }
@@ -629,7 +629,7 @@ test('bots: three meet soon, eight fight without trouble, and views stay small',
 
 test('whispering one control every dozen ticks does not slow the world down', () => {
   for (const every of [12, 13]) {
-    const box = new Inbox(); let seq = 0, ran = 0;
+    const box = new Inbox(HELD); let seq = 0, ran = 0;
     for (let t = 0; t < 1200; t++) { if (t % every === 0) box.push([packed(++seq, { b: K.JUMP | K.FIRE })]); const s = box.next(); ran += s.length; assert.ok(s.every(q => q.seq || !(q.k.b & (K.JUMP | K.FIRE)))); }
     assert.ok(ran >= 1150 && ran <= 1210, `${every}: ${ran}`);
   }

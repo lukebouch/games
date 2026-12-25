@@ -1,5 +1,6 @@
 // How wet anyone gets. Nobody is out at the first hit here: each one soaks them some more, they dry off once left alone, and at 1 they are soaked through and out.
-import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, ticks, type Gun } from '../../paintball/rules.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../fight/numbers.ts';
+import { ticks } from '../../../engine/numbers.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, DROPS, SLINGSHOT } from '../arms/guns.ts';
 
 /** How much of the way to soaked one hit of each gun's takes someone. A balloon or a grenade does the same to everyone in its reach. */

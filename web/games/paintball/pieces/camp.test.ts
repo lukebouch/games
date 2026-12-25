@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FLOOR, Kit, STAIR_L, STAIR_W } from '../kit.ts';
-import { TALL } from '../rules.ts';
+import { FLOOR, Kit, STAIR_L, STAIR_W } from '../../../engine/kit.ts';
+import { TALL } from '../../../engine/numbers.ts';
 import { pieceOf } from './index.ts';
 
 function build(name: string, set?: Record<string, unknown>) {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FASTEST, closingRing } from './closing.ts';
 import { island } from './island.ts';
-import { FORETOLD, aheadOf, circleOf, inRing, isClosing, radiusOf } from '../paintball/ring.ts';
+import { FORETOLD, aheadOf, circleOf, inRing, isClosing, radiusOf } from './fight/ring.ts';
 
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647, w = island();
 const rings = [336, 504, 672].flatMap(s => Array.from({ length: 40 }, (_, i) => closingRing(w, s, seeded(i * 7 + s))));

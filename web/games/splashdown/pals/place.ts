@@ -1,6 +1,6 @@
 // Finds a scene for some of the small animals at the start of a match, on the server: a few kinds of the eight, each in the sort of place it belongs, clear of everything else, and somewhere people come by.
 import { shuffle } from '../../../kit/math.ts';
-import type { World } from '../../paintball/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { standsOf } from '../parklife/stand.ts';
 import { CLEARINGS, LOOT, PLACES } from '../places.ts';
 import { inTheWay } from '../railway/line.ts';

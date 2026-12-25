@@ -2,8 +2,8 @@
 import { TICK } from '../../../shared/protocol.ts';
 import { fixed } from '../../../shared/delta.ts';
 import { pick } from '../../../kit/math.ts';
-import * as K from '../../paintball/protocol.ts';
-import type { Player } from '../../paintball/match.ts';
+import * as K from '../fight/messages.ts';
+import type { Player } from '../fight/players.ts';
 import { balloonsOf } from '../balloons/balloons.ts';
 import { BASKET } from '../balloons/shape.ts';
 import { KINDS, type Kind } from '../gear.ts';

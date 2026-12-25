@@ -1,5 +1,5 @@
 // What of all this stands in people's way. Both sides work it out from what everyone is told, so that they agree on it.
-import type { Post } from '../../paintball/world.ts';
+import type { Post } from '../../../engine/world.ts';
 import { MADE, MAKES, PLANK, SET } from './company.ts';
 import { KINDS, type Kind } from './kinds.ts';
 

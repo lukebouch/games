@@ -1,6 +1,6 @@
 // A giant game of chess, part played: two of the castles have an inside and a way up, one of the pawns is a duck, and the black king falls over in a huff.
-import type { Kit } from '../../../paintball/kit.ts';
-import { word } from '../../../paintball/pieces/parts.ts';
+import type { Kit } from '../../../../engine/kit.ts';
+import { word } from '../../../../engine/pieces/parts.ts';
 import { BULB, CREAM, DARK, GOLD, INK, IRON, PINK, PLANK, RED, TIMBER, WHITE, ball, both, disc, glow, pennants, picnic, rod, turned, type Visitor } from './parts.ts';
 
 const S = 2, IVORY = '#f3e6c8', IVORY2 = '#dcc9a0', EBONY = '#3a3550', EBONY2 = '#55507a', BASE = 0.25;

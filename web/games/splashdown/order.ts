@@ -1,5 +1,5 @@
 // Where somebody likes each gun and kind of thing to go, remembered from the last time they moved it, on this device. Whatever they pick up goes there if there is nothing there yet.
-import type { Item } from '../paintball/rules.ts';
+import type { Item } from './fight/numbers.ts';
 import { preference } from '../../kit/input/store.ts';
 import { SLOTS } from './gear.ts';
 

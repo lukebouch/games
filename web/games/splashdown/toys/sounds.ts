@@ -1,5 +1,5 @@
 // What the toys sound like. All made here, and whatever has a pitch keeps to one scale in the key of the song Splashdown plays, so that bells, chimes and a piano going off together still sound like music.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { keynote } from '../sound/music.ts';
 
 type Kit = Parameters<Sound>[0];

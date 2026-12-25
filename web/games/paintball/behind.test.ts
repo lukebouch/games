@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEHIND, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from './behind.ts';
+import { BEHIND, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from '../../engine/behind.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { EYE } from './rules.ts';
-import { overlaps } from './world.ts';
+import { EYE } from '../../engine/numbers.ts';
+import { overlaps } from '../../engine/world.ts';
 
 test('the camera is never in a wall, wherever someone comes in and whichever way they look', () => {
   for (let m = 0; m < MAPS.length; m++) {

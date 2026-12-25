@@ -1,5 +1,5 @@
 // What the railway sounds like: an engine at work, its whistle and its bell, wheels over the joints, brakes, a crossing's warning, and whatever the wagon carries when it is hit.
-import type { Sound } from '../../paintball/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 /** Seconds that one piece of a noise that goes on lasts. The next starts halfway through, and the two fade into each other. */

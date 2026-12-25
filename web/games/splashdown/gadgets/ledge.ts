@@ -1,9 +1,9 @@
 // Moving someone who isn't on their feet, and getting them up onto an edge. The server and browsers both run it.
-import type { World } from '../../paintball/world.ts';
-import { slide } from '../../paintball/world.ts';
-import { fits, heightOf } from '../../paintball/physics.ts';
-import type { Control } from '../../paintball/protocol.ts';
-import * as G from '../../paintball/rules.ts';
+import type { World } from '../../../engine/world.ts';
+import { slide } from '../../../engine/world.ts';
+import { fits, heightOf } from '../../../engine/body.ts';
+import type { Control } from '../../../engine/control.ts';
+import * as G from '../fight/numbers.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { clamp } from '../../../kit/math.ts';
 import type { Jumper } from '../jumper.ts';

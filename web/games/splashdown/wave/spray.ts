@@ -1,8 +1,8 @@
 // What the wave throws into the air: lumps of foam off the lip as it comes down and off the front as it runs, and sheets of it wherever it meets something it can't climb.
 import { MeshLambertMaterial, type Vector3 } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
-import { lit } from '../../paintball/shading.ts';
-import { style } from '../../paintball/style.ts';
+import { lit } from '../../../engine/shading.ts';
+import { style } from '../../../engine/style.ts';
 import type { Break } from './look.ts';
 
 /** How many lumps there may be at once, how many new ones a second at the very most, and how far from the eye any are worth having, in metres. */

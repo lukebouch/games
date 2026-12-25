@@ -1,8 +1,8 @@
 // Trees, bushes and all else that grows, drawn anew in paper (growth-shapes.ts) in the place of its boxes, and what grows underfoot (growth-under.ts).
 import { BackSide, type BufferGeometry, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Sphere, Vector3 } from 'three';
-import { inside } from '../../paintball/bake.ts';
-import { seen } from '../../paintball/shading.ts';
-import type { Box } from '../../paintball/world.ts';
+import { inside } from '../../../engine/bake.ts';
+import { seen } from '../../../engine/shading.ts';
+import type { Box } from '../../../engine/world.ts';
 import { cutOut, type Fine, type Prim, PRIMS } from './growth-shapes.ts';
 import { capped, plantsOf, primOf, type Plant } from './growth-parts.ts';
 import { under } from './growth-under.ts';

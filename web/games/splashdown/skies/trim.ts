@@ -1,6 +1,6 @@
 // What a season puts about the island by hand or by weather: icicles along the eaves and pumpkins under the lanterns. All of it is small, only drawn, and out of the way of where paint matters.
-import { hash } from '../../paintball/kit.ts';
-import type { Box, World } from '../../paintball/world.ts';
+import { hash } from '../../../engine/kit.ts';
+import type { Box, World } from '../../../engine/world.ts';
 import type { Day } from './days.ts';
 
 /** The most of each. */

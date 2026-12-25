@@ -53,25 +53,10 @@ import { Ripples, waterPatches } from './water.ts';
 import { saving } from '../kit/canvas/battery.ts';
 import { tuning } from '../shared/client/probe.ts';
 import { patches, shape, type DayBake } from './patches.ts';
-import {
-  contact,
-  dayLowMat,
-  dayStaticMat,
-  EYES,
-  type GroundUniforms,
-  halos,
-  lit,
-  nightLowMat,
-  nightStaticMat,
-  reverse,
-  SCOPE,
-  seen,
-  skyDome,
-  sunk,
-  THERMAL,
-  type Vision,
-  water,
-} from './shading.ts';
+import { contact, EYES, type GroundUniforms, lit, SCOPE, seen, sunk, THERMAL, type Vision, water } from './shading.ts';
+import { dayLowMat, dayStaticMat } from './shading/day.ts';
+import { nightLowMat, nightStaticMat } from './shading/night.ts';
+import { halos, skyDome, stars } from './shading/sky.ts';
 import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { loadDaylight } from './daylight-file.ts';
@@ -324,7 +309,6 @@ export class Field {
       powerPreference: 'high-performance',
       reversedDepthBuffer: !!look,
     });
-    for (const c of [this.cam, this.nearCam]) reverse(c, this.gl.capabilities.reversedDepthBuffer);
     // Depths are so much coarser without that far things flicker, and half as coarse from twice as far off. It is still
     // nearer than anyone gets to a wall.
     if (look && !this.cam.reversedDepth) this.cam.near = 0.12;
@@ -946,15 +930,15 @@ export class Field {
     const own = night ? undefined : w.heavens;
     const horizon = own ? seen.air.value : new Color(night ? '#192648' : p.fog);
     const dome = (wet: boolean) =>
-      skyDome(
-        night ? NIGHT.sky : own ? this.bg : p.sky,
+      skyDome({
+        high: night ? NIGHT.sky : own ? this.bg : p.sky,
         horizon,
         night,
-        p.disc,
-        own ? own.polar : this.polar,
-        night || own?.moon,
+        disc: p.disc,
+        polar: own ? own.polar : this.polar,
+        moon: night || own?.moon,
         wet,
-      );
+      });
     const sky = dome(false);
     if (this.sea) {
       const wet = dome(true);
@@ -962,10 +946,10 @@ export class Field {
       this.pair(sky.material as Material, wet.material as Material);
     }
     this.distant.push(sky);
-    if (own?.moon) this.distant.push(this.stars());
+    if (own?.moon) this.distant.push(stars(this.polar, this.world?.palette.disc ?? 1));
     if (w.backdrop.land?.far) sky.scale.setScalar(FAR_SKY);
     if (night) {
-      this.distant.push(this.stars());
+      this.distant.push(stars(this.polar, this.world?.palette.disc ?? 1));
       for (const box of w.boxes) {
         if (box.emit === 'meteors') {
           const sky = meteors(box);
@@ -1392,59 +1376,6 @@ export class Field {
   private night = false;
   private watching = false;
   private vision: Vision = EYES;
-  /** Stars, at the same places every night. */
-  private stars() {
-    const at: number[] = [];
-    const count = this.polar ? 1360 : 450;
-    for (let i = 0; i < count; i++) {
-      const a = i * 2.39996;
-      const y = 0.06 + ((((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1) * 0.92;
-      const r = Math.sqrt(1 - y * y);
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      // Leave a gap for the moon.
-      if (
-        x * seen.sun.value.x + y * seen.sun.value.y + z * seen.sun.value.z <
-        1 - 0.003 * (this.world?.palette.disc ?? 1) ** 2
-      )
-        at.push(x * 1400, y * 1400, z * 1400);
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
-    // A few bright guiding stars, many quiet pinpricks. Use the shared
-    // clock so the sky rests along with the world in reduced motion.
-    const stars = new Points(
-      g,
-      new ShaderMaterial({
-        userData: { ultra: { kind: 'stars' } },
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        uniforms: { time: seen.drift },
-        vertexShader: `
-uniform float time;
-varying vec3 tint;
-void main() {
-  float key = fract(dot(position, vec3(.00251, .00473, .00811)));
-  float sparkle = .86 + .14 * sin(time * (1. + key) + position.x);
-  float warmth = fract(key * 123.7);
-  tint = mix(vec3(.53, .66, 1.), vec3(1., .86, .64), warmth);
-  tint *= (.047 + .73 * pow(key, 5.)) * sparkle;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-  gl_PointSize = 1. + step(.82, key) + step(.981, key);
-}`,
-        fragmentShader: `
-varying vec3 tint;
-void main() {
-  vec2 d = gl_PointCoord - .5;
-  gl_FragColor = vec4(tint * exp(-8. * dot(d, d)), .86);
-  #include <colorspace_fragment>
-}`,
-      }),
-    );
-    stars.renderOrder = 3;
-    return stars;
-  }
   /**
    * What the water at that height is made of, for a game that draws its own there for a while, whether everything is
    * drawn the plain way just now, and how light it is out there, about 1.4 being a fine noon.

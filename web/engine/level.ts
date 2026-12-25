@@ -89,24 +89,30 @@ export function kitOptions({
  * How high a piece stands as it is put down: `y` above the ground under its middle, as the ground is by then. Landforms
  * make that ground, so they are at 0. Rounded, so 1.6 above 1.3 is 2.9.
  */
-export const standing = (k: Kit, p: Placed, q: Piece) =>
-  q.phase === 0 ? 0 : Math.round((k.surface(p.x, p.z) + (p.y ?? q.y)) * 1e6) / 1e6;
+export const standing = (k: Kit, placed: Placed, piece: Piece) =>
+  piece.phase === 0 ? 0 : Math.round((k.surface(placed.x, placed.z) + (placed.y ?? piece.y)) * 1e6) / 1e6;
+/** Whether a look that draws nature another way is told which boxes a piece is made of. */
+const isNature = (piece: Piece) => piece.group === 'Nature and rock' || piece.id === 'treehouse';
 /** Builds a level out of a game's own pieces. */
 export function buildLevel(l: Level, pieces: Catalogue): World {
   const k = new Kit(kitOptions(l));
-  const all = l.pieces.map(p => ({ p, q: pieces.of(p.piece) })).sort((a, b) => a.q.phase - b.q.phase);
-  for (const { p, q } of all) {
-    const y = standing(k, p, q);
+  const inOrder = l.pieces
+    .map(placed => ({ placed, piece: pieces.of(placed.piece) }))
+    .sort((a, b) => a.piece.phase - b.piece.phase);
+  for (const { placed, piece } of inOrder) {
+    const { x, z, turn = 0, set } = placed;
+    const y = standing(k, placed, piece);
     const from = k.boxes.length;
-    k.placed(p.x, y, p.z, p.turn ?? 0, () => q.build(k, p.set));
-    if ((q.group !== 'Nature and rock' && q.id !== 'treehouse') || k.boxes.length === from) continue;
+    k.placed(x, y, z, turn, () => piece.build(k, set));
+    if (!isNature(piece) || k.boxes.length === from) continue;
+    const usual = Object.entries(piece.fields).map(([name, field]) => [name, field.is]);
     const part: Part = {
-      piece: p.piece,
-      x: p.x,
+      piece: placed.piece,
+      x,
       y,
-      z: p.z,
-      turn: (((p.turn ?? 0) % 4) + 4) % 4,
-      set: { ...Object.fromEntries(Object.entries(q.fields).map(([n, f]) => [n, f.is])), ...p.set },
+      z,
+      turn: ((turn % 4) + 4) % 4,
+      set: { ...Object.fromEntries(usual), ...set },
     };
     for (let i = from; i < k.boxes.length; i++) k.boxes[i].part = part;
   }

@@ -25,20 +25,13 @@ const tints = new Map<string, string>();
 /** Darker below 1, and nearer to white above it. */
 export function tint(c: string, k: number) {
   const key = c + k;
-  let t = tints.get(key);
-  if (!t)
-    tints.set(
-      key,
-      (t =
-        '#' +
-        [1, 3, 5]
-          .map(i => {
-            const n = parseInt(c.slice(i, i + 2), 16);
-            return Math.round(k < 1 ? n * k : n + (255 - n) * (k - 1))
-              .toString(16)
-              .padStart(2, '0');
-          })
-          .join('')),
-    );
-  return t;
+  const known = tints.get(key);
+  if (known) return known;
+  const channels = [1, 3, 5].map(i => {
+    const n = parseInt(c.slice(i, i + 2), 16);
+    return Math.round(k < 1 ? n * k : n + (255 - n) * (k - 1));
+  });
+  const tinted = `#${channels.map(n => n.toString(16).padStart(2, '0')).join('')}`;
+  tints.set(key, tinted);
+  return tinted;
 }

@@ -39,11 +39,15 @@ export type Set = {
 export type Frame = {
   dt: number;
   level: Level;
-  /** Low, or saving power. */ low: boolean;
-  /** They asked for less motion. */ calm: boolean;
-  /** The canvas in real pixels. */ width: number;
+  /** Low, or saving power. */
+  low: boolean;
+  /** They asked for less motion. */
+  calm: boolean;
+  /** The canvas in real pixels. */
+  width: number;
   height: number;
-  /** Whether the eye is under water. */ under: boolean;
+  /** Whether the eye is under water. */
+  under: boolean;
   /** Draws their own hands and gun over whatever has been drawn, if there are any to see. */
   hands?(): void;
   /** Whether a round thing is wholly out of the picture. */

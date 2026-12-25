@@ -36,24 +36,21 @@ export type Lie = {
   w: number;
   d: number;
   s: number;
-  /** What heights are rounded to. */ step?: number;
-  /** How high it stands above the sea. 0 or less is open sea. */ high(x: number, z: number): number;
-  /** Where it ends below, for what hangs in the air or has a hole through it. */ low?(x: number, z: number): number;
-  /** The colour on top. `drop` is how far down the lowest of its neighbours is. */ top(
-    x: number,
-    z: number,
-    y: number,
-    drop: number,
-  ): string;
-  /** The colour of a cliff at `y`, and how high each band of colour is, if it has any. */ side(
-    x: number,
-    z: number,
-    y: number,
-    drop: number,
-  ): string;
+  /** What heights are rounded to. */
+  step?: number;
+  /** How high it stands above the sea. 0 or less is open sea. */
+  high(x: number, z: number): number;
+  /** Where it ends below, for what hangs in the air or has a hole through it. */
+  low?(x: number, z: number): number;
+  /** The colour on top. `drop` is how far down the lowest of its neighbours is. */
+  top(x: number, z: number, y: number, drop: number): string;
+  /** The colour of a cliff at `y`, and how high each band of colour is, if it has any. */
+  side(x: number, z: number, y: number, drop: number): string;
   band?: number;
-  /** What its top is made of, if not of what the rest is. */ kind?(x: number, z: number, y: number): number;
-  /** Without the white water round its foot. */ dry?: boolean;
+  /** What its top is made of, if not of what the rest is. */
+  kind?(x: number, z: number, y: number): number;
+  /** Without the white water round its foot. */
+  dry?: boolean;
 };
 
 export class Sheet {

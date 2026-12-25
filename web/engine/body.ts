@@ -19,12 +19,17 @@ import {
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = {
   waiting?: true;
-  /** How much of the usual grip the floor under them gives, where that isn't all of it. */ slick?: number;
-  /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true;
-  /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true;
-  /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number;
+  /** How much of the usual grip the floor under them gives, where that isn't all of it. */
+  slick?: number;
+  /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */
+  glide?: true;
+  /** Jump was down last tick, so holding it from the ground doesn't start a glide. */
+  jumping?: true;
+  /** Ticks left for another press of jump to count as the second of a double tap. */
+  tap?: number;
   ride?: { car: number; tick: number };
-  /** How fast they run, as a share of RUN, whatever they carry. Without it, that goes by what they carry. */ pace?: number;
+  /** How fast they run, as a share of RUN, whatever they carry. Without it, that goes by what they carry. */
+  pace?: number;
   x: number;
   y: number;
   z: number;
@@ -35,7 +40,8 @@ export type Body = {
   ground: boolean;
   climb: boolean;
   wade: boolean;
-  /** Whose bases they may go into, or -1 for any. */ side: number;
+  /** Whose bases they may go into, or -1 for any. */
+  side: number;
 };
 export const newBody = (x: number, y: number, z: number, side = -1): Body => ({
   x,
@@ -269,7 +275,9 @@ function rise(b: Body, k: K.Control, dx: number, dz: number, lift: Lift | null, 
   return false;
 }
 
-/** Whether what they push against is solid, so that neither the map's edge nor a base's invisible wall is a foothold. */
+/**
+ * Whether what they push against is solid, so that neither the map's edge nor a base's invisible wall is a foothold.
+ */
 function facesWall(w: World, b: Body, dx: number, dz: number, yaw: number, h: number) {
   return (
     (-Math.sin(yaw) * dx > 0.15 && !fits(w, b.x + Math.sign(dx) * 0.001, b.y, b.z, h)) ||

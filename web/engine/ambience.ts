@@ -12,7 +12,8 @@ export type Heard = {
   z: number;
   loud: number;
   side?: number;
-  /** For a voice with a pitch: the note of the map's scale, up from its root. */ note?: number;
+  /** For a voice with a pitch: the note of the map's scale, up from its root. */
+  note?: number;
 };
 type Ear = { x: number; y: number; z: number; yaw: number };
 

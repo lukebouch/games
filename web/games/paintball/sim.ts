@@ -186,7 +186,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
   );
   level.robots = was;
   const m = sim.m as PaintballMatch;
-  const events = m['events'] as { take(): K.GameEvent[] };
+  const { telling } = m;
   const lives = new Map<number, Life>();
   const balls = new Map<number, Ball>();
   const points = new Map<number, number>();
@@ -238,7 +238,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
     }
     t.ticks++;
     const playing = m.phase.is('play');
-    for (const e of events.take()) {
+    for (const e of telling.take(m.ticks)) {
       if (e.e === 'shot' && !e.sentry) t.shots++;
       if (e.e === 'hit' && !e.safe) {
         const q = balls.get(e.b);

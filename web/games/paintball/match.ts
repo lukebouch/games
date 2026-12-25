@@ -1,184 +1,49 @@
-import * as G from './rules.ts';
-import * as K from './protocol.ts';
-import * as P from './physics.ts';
-import { atGate, carAt, carry } from '../../engine/coaster.ts';
-import * as Gear from './gear.ts';
-import { Flags } from './flags.ts';
-import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
-import { Inbox, type Step } from '../../engine/inbox.ts';
-import { peering, shineOf } from './night.ts';
-import { Crew } from './crew.ts';
+// A match on the server: who is in it, their controls, their lives, and how it goes from the countdown to the end.
+// What flies about is in barrage.ts, points and winning in score.ts, and the hill in hill.ts.
+import { carry } from '../../engine/coaster.ts';
+import type { Step } from '../../engine/inbox.ts';
+import type { Blow } from '../../engine/match/barrage.ts';
+import { board } from '../../engine/match/boarding.ts';
+import { ago, isStirring, leaveTrail, look, stepsOf } from '../../engine/match/fighters.ts';
+import { dealSides, placeNewcomer, seatRobots, smallerSide, type Sides } from '../../engine/match/sides.ts';
+import { Telling, type Fresh } from '../../engine/match/telling.ts';
 import { guideOf } from '../../engine/nav.ts';
-import { Journal } from './journal.ts';
-import { MEMORY, pickSpawn, type Past } from './spawns.ts';
-import { GUARD, RAID, REINFORCEMENT } from './maps/defense.ts';
-import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt, inZone, isLarge, murky, sees, waterOnFace, type World } from '../../engine/world.ts';
-import { decoNear } from '../../engine/bake.ts';
-import { Cover, type Entry } from '../../engine/cover.ts';
-import { splash } from '../../engine/splat.ts';
-import { SPECTATOR, TICK } from '../../shared/protocol.ts';
-import type { MatchStats } from '../../shared/server/match.ts';
-import './music.ts';
-import { read, type Input } from './wire.ts';
-import { mmss } from '../../kit/format.ts';
+import { baseAt, type World } from '../../engine/world.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
-import { Events } from '../../kit/match/events.ts';
 import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
-import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
-import { clamp, shuffle, toward } from '../../kit/math.ts';
+import { outcome } from '../../kit/match/standings.ts';
 import { isRobot } from '../../kit/robots.ts';
+import { SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { Barrage, type Flying } from './barrage.ts';
+import { Crew } from './crew.ts';
+import { Flags } from './flags.ts';
+import { Hill, type Round } from './hill.ts';
+import { Journal } from './journal.ts';
+import { MAPS, worldOf } from './maps/index.ts';
+import './music.ts';
+import { peering, shineOf } from './night.ts';
+import { fire, isGun, newBody, newWeapon, stepAndTrigger } from './physics.ts';
+import { newPlayer, REWIND, type Player } from './players.ts';
+import { playlist, surprise } from './playlist.ts';
+import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
+import * as K from './protocol.ts';
+import * as G from './rules.ts';
+import { Score } from './score.ts';
+import { Spawner } from './spawner.ts';
+import { ownOf, statsOf, viewOf } from './view.ts';
+import { read, type Input } from './wire.ts';
+
+export { FOLLOW, MOST_REWIND, type Seen } from '../../engine/match/fighters.ts';
+export type { Flying } from './barrage.ts';
+export { HELD, REWIND, type Player } from './players.ts';
+export { surprise } from './playlist.ts';
 
 /** Milliseconds a tick that a room waiting to start may spend on learning its map. */
 const PREPARE = 2;
-
-/**
- * Ticks that others are drawn behind with no lag, so balls are tested against where everyone was at least that long
- * ago.
- */
-export const REWIND = G.ticks(G.BEHIND);
-/** Ticks that anyone's lag can make that. */
-export const MOST_REWIND = G.ticks(0.25);
-/**
- * How far one control can move a player's rewind, in ticks. They say what it should be, so it only follows slowly: what
- * they say with a shot hardly counts for that shot, and one late control doesn't throw the rest out. From least to most
- * takes 3 seconds, as long as the countdown.
- */
-export const FOLLOW = 0.05;
-
-export type Seen = { x: number; y: number; z: number; crouch: boolean; shield: boolean };
-const ago = <T>(trail: readonly T[], ticks: number): T | undefined => trail[Math.max(0, trail.length - 1 - ticks)];
-export type Player = {
-  id: number;
-  color: number;
-  /** A robot's name, or ''. */ bot: string;
-  team: number;
-  splats: number;
-  outs: number;
-  /** Ticks held on the hill modes. */
-  held: number;
-  /** Flags brought home. */
-  caps: number;
-  alive: boolean;
-  away: boolean;
-  life: number;
-  shield: number;
-  back: number;
-  by: number;
-  body: P.Body;
-  weapon: P.Weapon;
-  inbox: Inbox;
-  yaw: number;
-  pitch: number;
-  /** Where they were at the end of the last few ticks of this life, latest last. */
-  trail: Seen[];
-  /**
-   * Ticks between when they saw what they shoot at and when the server gets their controls. Between REWIND, as robots'
-   * always is, and MOST_REWIND.
-   */
-  rewind: number;
-  fired: boolean;
-  /** Has fired in this life, which ends the opening choice of gun in Elimination. */
-  shot: boolean;
-  /** A light of theirs is on, and they are holding up their binoculars. Only at night. */
-  peers: boolean;
-  /** What their light shows of it in PlayerView.f, and 0 while it is off. */
-  shine: number;
-  /**
-   * Splats since they were last out, which only music and robots go by, and what they carry. Being out costs only the
-   * streak.
-   */
-  streak: number;
-  grenades: number;
-  sentries: number;
-  /** Match points, and the rank they have reached (rules.ts rankOf). Being out costs neither. */
-  points: number;
-  rank: number;
-  /**
-   * Who else's paint hit or went close by them lately, by id, and on which tick: an assist if they are splatted soon
-   * after.
-   */
-  near: Map<number, number>;
-  /** Ticks until they can throw or place again. */
-  busy: number;
-  /** Ticks that this life can still go on without them. Coming back doesn't put any back. */
-  grace: number;
-  /**
-   * In Elimination: ticks they have been outside the ring, and how they went out for the rest of the match and on which
-   * tick, or `''` and -1 while they are still in.
-   */
-  outside: number;
-  fate: K.Fate | '';
-  lasted: number;
-};
-export type Flying = P.Ball & {
-  view: K.BallView;
-  team: number;
-  c: number;
-  /** Its owner's when it was fired, all the way. */ rewind: number;
-  /** Robots it has gone past close enough to feel. */ felt?: number[];
-};
-/**
- * What of their buttons goes on in a tick made up for them, and what stays when their browser starts counting again.
- */
-export const HELD = {
-  held: K.CROUCH | K.ITEM | K.ZOOM | K.LIGHT | K.BRIGHT | K.GUN_LIGHT | K.GUN_BRIGHT,
-  kept: K.ITEM,
-};
-type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
-
-const make = (id: number, color: number): Player => ({
-  id,
-  color,
-  bot: '',
-  team: G.SOLO,
-  splats: 0,
-  outs: 0,
-  held: 0,
-  caps: 0,
-  alive: false,
-  away: false,
-  life: 0,
-  shield: 0,
-  back: 0,
-  by: 0,
-  body: P.newBody(0, 0, 0),
-  weapon: P.newWeapon(),
-  inbox: new Inbox(HELD),
-  yaw: 0,
-  pitch: 0,
-  trail: [],
-  rewind: REWIND,
-  fired: false,
-  shot: false,
-  peers: false,
-  shine: 0,
-  streak: 0,
-  grenades: G.START_NADES,
-  sentries: 0,
-  points: 0,
-  rank: 1,
-  near: new Map(),
-  busy: 0,
-  grace: 0,
-  outside: 0,
-  fate: '',
-  lasted: -1,
-});
-
-/**
- * A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would
- * be empty.
- */
-export function surprise(s: G.Settings, people: number, rnd: () => number): number {
-  const fits = MAPS.map((m, i) => ({ i, large: isLarge(m.level) })).filter(
-    m => people <= G.mostFor(G.SEATS[m.i], s.mode),
-  );
-  const some = s.fill ? fits : fits.filter(m => !m.large).length ? fits.filter(m => !m.large) : fits;
-  return some[Math.floor(rnd() * some.length)].i;
-}
+/** The buttons that say someone is there. */
+const ACTIVE = K.FIRE | K.JUMP | K.USE;
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
@@ -188,98 +53,72 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
    */
   readonly settings: G.Settings;
   readonly map: number;
-  private readonly song: number;
   readonly world: World;
   readonly teams: boolean;
   readonly onHill: boolean;
   readonly night: boolean;
+  readonly exploring: boolean;
   /** In Capture the Flag. */
   readonly flags: Flags | null;
   /** In Elimination, the ring closing in. */
   readonly ring: Ring | null;
+  /** It started with someone alone and no robots, so there is nothing to forfeit. */
+  readonly roam: boolean;
   /** Its `left` is in ticks. */
   readonly phase = new Phases<K.Phase>('ready', G.ticks(G.COUNTDOWN));
   ticks = 0;
-  balls: Flying[] = [];
-  nades: Gear.Nade[] = [];
-  sentries: Gear.Sentry[] = [];
+  /** The clock has run out and the match goes on, for OVERTIME at most, until its outcome is settled. */
+  overtime = false;
   /** Splats, or ticks held, or captures, by team. They outlast whoever earned them. */
   tally: [number, number] = [0, 0];
-  hill: K.Hill = { by: null, state: 'empty', holders: [] };
-  readonly round?: NonNullable<K.View['round']>;
-  private captureTicks = 0;
   result: string | null = null;
-  /** The clock has run out and the match goes on, for OVERTIME at most, until `open` says its outcome is settled. */
-  overtime = false;
-  /** It started with someone alone and no robots, so there is nothing to forfeit. */
-  readonly roam: boolean;
-  readonly exploring: boolean;
-  private crew: Crew | null = null;
+  won: string[] = [];
+  readonly barrage: Barrage;
+  readonly score = new Score(this);
+  /** Null until there are robots. */
+  crew: Crew | null = null;
+  private readonly hillFight: Hill;
+  private readonly spawner: Spawner;
   /** Everything that happens, for working out afterwards how robots played. */
   private diary: Journal | null = null;
+  readonly telling = new Telling<K.GameEvent, K.Splat>(G.FEED_KEPT);
   private headline = '';
-  private won: string[] = [];
-  private events = new Events<K.GameEvent>();
-  private eventId = 0;
-  private ballId = 0;
-  private gearId = 0;
-  private paint: K.Paint[] = [];
-  private feed: K.Splat[] = [];
-  /** Which kept paint still shows, so a joiner isn't sent paint hidden under newer paint. */
-  private cover = new Cover<K.Paint>(false);
-  private covers = new Map<K.Paint, Entry<K.Paint>>();
-  private deco?: ReturnType<typeof decoNear>;
-  private newPaint = 0;
-  private newFeed = 0;
-  private seen = 0;
-  private full = true;
-  private outs: (Past & { tick: number })[] = [];
-  private used: (Past & { tick: number })[] = [];
-  private ctx: ServerContext<G.Settings>;
-  private rnd: () => number;
-  /** The most it seats, in the mode played. */
-  private readonly most: number;
+  private readonly song: number;
+  private readonly sides: Sides;
+  private readonly ctx: ServerContext<G.Settings>;
+  private readonly rnd: () => number;
 
   constructor(ctx: ServerContext<G.Settings>, world?: World, rnd: () => number = Math.random) {
     this.ctx = ctx;
     this.rnd = rnd;
-    this.settings = G.played(ctx.settings);
+    const settings = (this.settings = G.played(ctx.settings));
+    const { mode } = settings;
     const crowd = ctx.players().filter(p => p.connected).length;
-    this.map = this.settings.map >= 0 ? this.settings.map : surprise(this.settings, crowd, rnd);
-    this.world = fieldFor(world ?? worldOf(this.map), this.settings.mode);
-    this.most = G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode);
-    this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
-    this.exploring = this.settings.mode === G.EXPLORE;
-    this.teams = G.isTeams(this.settings.mode);
-    if (this.settings.mode === G.ATTACK_DEFEND) {
-      this.round = { number: 1, attack: G.RED, capture: 0 };
-      this.hill.by = G.BLUE;
-    }
-    this.onHill = G.isHill(this.settings.mode) || !!this.round;
-    this.night = G.isNight(this.settings);
-    this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => this.say({ e: 'flag', ...h })) : null;
-    this.seats = new Seats(ctx, make, [], this.teams ? undefined : this.most);
+    this.map = settings.map >= 0 ? settings.map : surprise(settings, crowd, rnd);
+    this.world = fieldFor(world ?? worldOf(this.map), mode);
+    this.ring = G.isElimination(mode) ? ringFor(this.world, settings.minutes, rnd) : null;
+    this.exploring = mode === G.EXPLORE;
+    this.teams = G.isTeams(mode);
+    this.hillFight = new Hill(this, mode === G.ATTACK_DEFEND);
+    this.onHill = G.isHill(mode) || !!this.round;
+    this.night = G.isNight(settings);
+    this.flags = G.isFlag(mode) ? new Flags(this.world, h => this.say({ e: 'flag', ...h })) : null;
+    this.barrage = new Barrage(this);
+    this.spawner = new Spawner(this, rnd);
+
+    const most = G.mostFor(G.SEATS[this.map] ?? G.MOST, mode);
+    this.seats = new Seats(ctx, newPlayer, [], this.teams ? undefined : most);
     this.seats.addPeople();
-    const who = this.seats.people;
+    const { people } = this.seats;
     // Settled here for the whole match, whoever comes and goes.
-    if (G.crowded(this.settings, who.length, this.most)) this.settings.together = 0;
-    const order = shuffle([...who.keys()], rnd);
-    const first = rnd() < 0.5 ? 0 : 1;
+    if (G.crowded(settings, people.length, most)) settings.together = 0;
+    this.sides = { teams: this.teams, together: G.together(settings), most };
+    const order = dealSides(people, this.sides, rnd);
     const robots = ctx.capacity
-      ? ctx.capacity - who.length
-      : G.robotsFor(this.settings, who.length, MAPS[this.map]?.level.robots ?? G.CROWDS, this.most);
-    this.roam = who.length === 1 && !robots;
-    if (this.teams)
-      who.forEach((p, i) => {
-        p.team = G.together(this.settings) ? first : (order.indexOf(i) + first) % 2;
-      });
-    const names = [...G.ROBOTS];
-    for (let i = 0; i < robots; i++) {
-      const team = this.teams ? this.smaller() : G.SOLO;
-      const p = this.seats.addRobot();
-      p.team = team;
-      p.bot = names.splice(Math.floor(rnd() * names.length), 1)[0];
-    }
+      ? ctx.capacity - people.length
+      : G.robotsFor(settings, people.length, MAPS[this.map]?.level.robots ?? G.CROWDS, most);
+    this.roam = people.length === 1 && !robots;
+    seatRobots(this.seats, robots, { names: G.ROBOTS, sideOf: () => (this.teams ? this.smaller() : G.SOLO), rnd });
     if (robots) this.crew = new Crew(this, rnd);
     this.diary = new Journal(this, p => this.crew?.about(p));
     for (const p of this.seats.robots) order.push(this.players.indexOf(p));
@@ -287,6 +126,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.song = ctx.music.cue('skirmish', undefined, this.map).seed;
   }
 
+  // ---- What there is to see of it
   /** In the order they came. */
   get players() {
     return this.seats.list;
@@ -294,121 +134,89 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   find(id: number) {
     return this.seats.find(id);
   }
-  private say(e: Fresh<K.GameEvent>) {
-    const made = { ...e, id: ++this.eventId } as K.GameEvent;
-    this.events.must(made);
-    this.diary?.event(made);
+  /** What they are called. */
+  nameOf(p: Player) {
+    return p.bot || this.seats.name(p.id);
   }
-  journal() {
-    return this.diary?.text() ?? null;
+  get balls() {
+    return this.barrage.balls;
   }
-  journalPage(from?: number) {
-    return this.diary?.page(from) ?? null;
+  get nades() {
+    return this.barrage.nades;
+  }
+  get sentries() {
+    return this.barrage.sentries.list;
+  }
+  get hill() {
+    return this.hillFight.state;
+  }
+  get round() {
+    return this.hillFight.round;
+  }
+  scoreOf(p: Player) {
+    return this.score.of(p);
+  }
+  get teamScores() {
+    return this.score.ofTeams;
+  }
+  /** A side: a team, or without teams a player. */
+  sideOf(p: Player) {
+    return this.teams ? p.team : p.id;
+  }
+  defending(p: Player) {
+    return !!this.round && p.team !== this.round.attack;
+  }
+  /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
+  safe(p: Player, rewind = REWIND) {
+    const was = ago(p, rewind);
+    return this.inBase(p.body) || (!!was && this.inBase(was));
+  }
+  private inBase({ x, y, z }: { x: number; y: number; z: number }) {
+    return !!baseAt(this.world, x, y, z);
+  }
+  say(e: Fresh<K.GameEvent>) {
+    this.diary?.event(this.telling.say(e));
   }
 
-  /** For admins. */
-  monitor(): MatchStats {
-    const [red, blue] = this.teamScores;
-    return {
-      facts: {
-        Map: this.world.name,
-        Mode: G.MODE_NAMES[this.settings.mode],
-        ...(this.round && { Round: this.round.number, Attacking: G.TEAM_NAMES[this.round.attack] }),
-        Phase: this.overtime && this.phase.is('play') ? 'overtime' : this.phase.name,
-        'Time left': this.exploring && this.phase.is('play') ? 'No limit' : mmss(this.phase.left * TICK),
-        ...(this.teams && { Red: red, Blue: blue }),
-        ...(this.ring && { 'Still in': this.players.filter(p => !p.fate).length }),
-        Robots: this.seats.robots.length,
-      },
-      players: this.players.map(p => ({
-        id: p.id,
-        name: p.bot || this.seats.name(p.id),
-        stats: {
-          ...(this.teams && { Team: G.TEAM_NAMES[p.team] }),
-          Status: p.away ? 'Away' : p.alive ? 'Alive' : p.back ? 'Respawning' : 'Out',
-          ...(this.flags && { Captures: p.caps }),
-          ...(G.isHill(this.settings.mode) && { 'Hill seconds': this.scoreOf(p) }),
-          ...(this.exploring ? { Gun: G.specOf(p.weapon.gun).name } : { Splats: p.splats, Outs: p.outs, Rank: p.rank }),
-        },
-      })),
-    };
-  }
-
+  // ---- Who is in it
   accepting() {
-    return (
-      this.phase.is('ready', 'switch') || (this.phase.is('play') && !this.overtime && this.phase.left > G.ticks(30))
-    );
+    if (this.phase.is('ready', 'switch')) return true;
+    return this.phase.is('play') && !this.overtime && this.phase.left > G.ticks(30);
   }
   join(id: number, color: number) {
-    this.full = true;
+    this.watch();
     let p = this.find(id);
-    if (!p) {
-      // The robot goes, and the newcomer starts afresh on its side. Once Elimination is under way, or in overtime,
-      // there is no starting afresh: they watch until the next match.
-      const late = (!!this.ring && !this.phase.is('ready')) || this.overtime;
-      const ours = this.ours();
-      const seat = late ? undefined : this.seat(ours);
-      const team = ours ?? (seat ? seat.team : this.teams ? this.smaller() : G.SOLO);
-      if (seat) this.drop(seat);
-      p = this.seats.newcomer(id, color);
-      p.team = team;
-      this.start(p);
-      this.diary?.note('join', p, seat);
-      if (late) this.eliminate(p, 'late');
-    } else if (p.away) this.diary?.note('join', p);
+    if (!p) p = this.welcome(id, color);
+    else if (p.away) this.diary?.note('join', p);
     p.inbox.reset();
     p.away = false;
     // A second tab, or coming back in time, takes over as they are. Leaving while out doesn't bring anyone back sooner.
-    if (p.alive) this.holders();
+    if (p.alive) this.hillFight.look();
     else if (!p.back && !p.fate && !this.phase.is('over', 'switch')) this.spawn(p);
   }
   /**
-   * Someone who comes in once the match is under way starts at the lowest rank on their side, or without teams the
-   * lowest anyone has, though without what that rank has earned.
+   * The robot goes, and the newcomer starts afresh on its side. Once Elimination is under way, or in overtime, there is
+   * no starting afresh: they watch until the next match.
    */
-  private start(p: Player) {
-    const rank = Math.min(...this.players.filter(q => q !== p && (!this.teams || q.team === p.team)).map(q => q.rank));
-    if (rank > 1 && rank !== Infinity) {
-      p.rank = rank;
-      p.points = G.rankStart(rank);
-    }
+  private welcome(id: number, color: number): Player {
+    const late = (!!this.ring && !this.phase.is('ready')) || this.overtime;
+    const { team, seat } = placeNewcomer(this.seats, this.sides, { late, smaller: () => this.smaller() });
+    if (seat) this.drop(seat);
+    const p = this.seats.newcomer(id, color);
+    p.team = team;
+    this.score.start(p);
+    this.diary?.note('join', p, seat);
+    if (late) this.eliminate(p, 'late');
+    return p;
   }
-  /** The side people all play on, when they do: that of whoever is there already, or the smaller. */
-  private ours() {
-    return G.together(this.settings) ? (this.seats.people.find(p => p.team >= 0)?.team ?? this.smaller()) : undefined;
-  }
-  /**
-   * The robot a newcomer takes over from, if there is no room for them otherwise or they would make the teams uneven.
-   * With people together on side `ours`, one of ours if there is one, so the robots' side stays as it is.
-   */
-  private seat(ours?: number): Player | undefined {
-    const n = (t: number, of = this.players) => of.filter(p => p.team === t).length;
-    const room = this.players.length < this.most;
-    const { people, robots } = this.seats;
-    if (ours !== undefined) {
-      const mine = robots.filter(p => p.team === ours);
-      if (room && (n(ours) < n(1 - ours) || !mine.length)) return;
-      return ranked(mine.length ? mine : robots, p => -p.splats)[0];
-    }
-    if (room && !(this.teams && n(0) === n(1))) return;
-    return ranked(
-      robots,
-      ...(this.teams ? [(p: Player) => n(p.team), (p: Player) => -n(p.team, people)] : []),
-      p => -p.splats,
-    )[0];
+  private smaller() {
+    return smallerSide(this.players, team => this.tally[team], this.rnd);
   }
   private drop(p: Player) {
     this.flags?.drop(p);
     this.seats.drop(p);
-    this.sentries = this.sentries.filter(s => s.by !== p.id);
-    this.nades = this.nades.filter(n => n.by !== p.id);
-    if (!this.teams && this.hill.by === p.id) this.hill.by = null;
-  }
-  private smaller() {
-    const n = (t: number, on: (p: Player) => boolean) => this.players.filter(p => p.team === t && on(p)).length;
-    const d =
-      n(0, () => true) - n(1, () => true) || n(0, p => !p.away) - n(1, p => !p.away) || this.tally[0] - this.tally[1];
-    return d < 0 ? G.RED : d > 0 ? G.BLUE : Math.floor(this.rnd() * 2);
+    this.barrage.drop(p.id);
+    if (!this.teams) this.hillFight.forsake(p.id);
   }
   leave(id: number) {
     const p = this.find(id);
@@ -418,7 +226,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.diary?.note('leave', p);
     this.flags?.drop(p);
     // Their body stands where it is for a while, so leaving is no way out of trouble.
-    if (!this.phase.is('over')) this.holders();
+    if (!this.phase.is('over')) this.hillFight.look();
   }
   remove(id: number) {
     const p = this.find(id);
@@ -426,75 +234,56 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.diary?.note('remove', p);
     this.drop(p);
     if (this.phase.is('over')) return;
-    if (this.ctx.capacity && !this.overtime && this.seats.people.length) {
-      const names = G.ROBOTS.filter(name => !this.players.some(q => q.bot === name));
-      const robot = this.seats.addRobot();
-      robot.team = p.team;
-      robot.bot = names[Math.floor(this.rnd() * names.length)];
-      this.crew ??= new Crew(this, this.rnd);
-      this.start(robot);
-      if (!this.phase.is('switch')) this.spawn(robot);
-      this.full = true;
-    }
-    this.holders();
     const { people } = this.seats;
-    const foes = this.teams ? new Set(this.players.map(q => q.team)).size > 1 : this.players.length > 1;
-    if (!people.length || (!foes && !this.roam && !this.exploring)) this.finish();
+    if (this.ctx.capacity && !this.overtime && people.length) this.replace(p);
+    this.hillFight.look();
+    const hasFoes = new Set(this.players.map(q => this.sideOf(q))).size > 1;
+    if (!people.length || (!hasFoes && !this.roam && !this.exploring)) this.finish();
+  }
+  /** A robot comes in for someone who has gone. */
+  private replace(p: Player) {
+    const names = G.ROBOTS.filter(name => !this.players.some(q => q.bot === name));
+    const robot = this.seats.addRobot();
+    robot.team = p.team;
+    robot.bot = names[Math.floor(this.rnd() * names.length)];
+    this.crew ??= new Crew(this, this.rnd);
+    this.score.start(robot);
+    if (!this.phase.is('switch')) this.spawn(robot);
+    this.watch();
   }
   watch() {
-    this.full = true;
+    this.telling.full = true;
   }
-
   input(id: number, i: Input) {
     const p = this.find(id);
     if (!p || p.away) return;
-    if (i.a === 'order') this.crew?.orders.issue(this.crew, p, i.order);
-    else if (i.a === 'rank') {
-      if (this.ctx.admin?.(id)) this.rankAs(i.id, i.n, id);
-    } else {
-      p.inbox.push(i.k, i.t);
+    if (i.a === 'run') p.inbox.push(i.k, i.t);
+    else if (i.a === 'order') this.crew?.orders.issue(this.crew, p, i.order);
+    else if (this.ctx.admin?.(id)) {
+      const who = this.find(i.id);
+      if (who && this.score.rankAs(who, i.n)) this.diary?.ranked(who, i.n, id);
     }
   }
 
   private spawn(p: Player) {
-    const on = this.players.filter(q => q.alive && q !== p);
-    const mate = (q: Player) => this.teams && q.team === p.team;
-    const past = (l: (Past & { tick: number })[]) =>
-      l.map(o => ({ ...o, ago: (this.ticks - o.tick) * TICK })).filter(o => o.ago < MEMORY);
-    this.outs = past(this.outs);
-    this.used = past(this.used);
-    const defender = this.defending(p);
-    let side = p.team;
-    if (this.round) side = defender ? GUARD : RAID;
-    if (defender && this.phase.is('play')) side = REINFORCEMENT;
-    const s = pickSpawn(
-      this.world,
-      side,
-      {
-        enemies: on.filter(q => !mate(q) && !this.safe(q)).map(q => q.body),
-        friends: on.filter(q => mate(q) || this.safe(q)).map(q => q.body),
-        outs: this.outs,
-        used: this.used,
-      },
-      this.rnd,
-    );
-    this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
+    const { x, y, z, yaw } = this.spawner.place(p);
     p.alive = true;
     p.life++;
     p.back = 0;
-    p.shield = this.exploring || defender ? 0 : G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
-    p.body = P.newBody(s.x, s.y, s.z, p.team);
+    p.shield = this.exploring || this.defending(p) ? 0 : G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
+    p.body = newBody(x, y, z, p.team);
     p.body.ground = true;
-    p.weapon = P.newWeapon(p.weapon.gun);
+    p.weapon = newWeapon(p.weapon.gun);
     p.shot = false;
     p.trail = [];
     p.grace = this.ring ? G.ONE_LIFE_GRACE : G.GRACE;
     p.near.clear();
-    p.yaw = s.yaw;
+    p.yaw = yaw;
     p.pitch = 0;
-    this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
+    this.say({ e: 'back', on: p.id, at: [x, y, z] });
   }
 
+  // ---- A tick
   tick() {
     this.ticks++;
     const up = this.phase.tick(1);
@@ -510,36 +299,29 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.diary?.tick();
   }
   private run(p: Player, shots: Flying[]) {
-    const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
+    const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : stepsOf(p);
     if (!steps.length && p.alive && p.body.ride && this.phase.is('play'))
       carry(this.world, p.body, p.body.ride.car, this.ticks);
-    for (const { seq, k, t } of steps) {
-      if (
-        this.ctx.active &&
-        seq &&
-        !p.bot &&
-        (k.side || k.fwd || k.b & (K.FIRE | K.JUMP | K.USE) || k.yaw !== p.yaw || k.pitch !== p.pitch)
-      )
-        this.ctx.active(p.id);
-      if (seq) {
-        p.yaw = k.yaw;
-        p.pitch = k.pitch;
-      }
-      if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
-      const item = K.itemOf(k);
-      if (seq && P.isGun(item) && p.weapon.gun !== item && this.choosing(p)) p.weapon = P.newWeapon(item);
-      if (this.night) {
-        p.shine = shineOf(k.b);
-        p.peers = peering(k.b);
-      }
-      if (!this.phase.is('play') || !p.alive) continue;
-      const loading = p.weapon.reload > 0;
-      if (P.stepAndTrigger(this.world, p.body, p.weapon, k, this.settings.elytra === 1, this.ticks, !!this.flags))
-        shots.push(this.shoot(p, k, seq));
-      if (p.busy) p.busy--;
-      if (k.b & K.USE) this.use(p, k);
-      if (!loading && p.weapon.reload > 0) this.say({ e: 'reload', by: p.id });
+    for (const step of steps) this.step(p, step, shots);
+  }
+  /** One control of theirs. What it fires goes in `shots`. */
+  private step(p: Player, step: Step, shots: Flying[]) {
+    const { seq, k } = step;
+    if (this.ctx.active && seq && !p.bot && isStirring(p, step, ACTIVE)) this.ctx.active(p.id);
+    look(p, step, this.ticks, REWIND);
+    const item = K.itemOf(k);
+    if (seq && isGun(item) && p.weapon.gun !== item && this.isChoosing(p)) p.weapon = newWeapon(item);
+    if (this.night) {
+      p.shine = shineOf(k.b);
+      p.peers = peering(k.b);
     }
+    if (!this.phase.is('play') || !p.alive) return;
+    const wasLoading = p.weapon.reload > 0;
+    if (stepAndTrigger(this.world, p.body, p.weapon, k, this.settings.elytra === 1, this.ticks, !!this.flags))
+      shots.push(...this.shoot(p, k, seq));
+    if (p.busy) p.busy--;
+    if (k.b & K.USE) this.use(p, k);
+    if (!wasLoading && p.weapon.reload > 0) this.say({ e: 'reload', by: p.id });
   }
   /**
    * Whether they may choose a gun: in the countdown, while out, and in their own base. Without teams, which have no
@@ -547,644 +329,177 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
    * until they fire. In Explore, in either base. Never while their gun lies where they put it down, which their own
    * base ends.
    */
-  private choosing(p: Player) {
+  private isChoosing(p: Player) {
     if (p.alive && p.weapon.down) return false;
-    if (this.exploring)
-      return (
-        this.phase.is('ready') ||
-        (this.phase.is('play') && (!p.alive || !!baseAt(this.world, p.body.x, p.body.y, p.body.z)))
-      );
-    return (
-      this.phase.is('ready') ||
-      (this.phase.is('play') &&
-        (!p.alive ||
-          this.home(p) ||
-          (!this.teams && p.shield > 0) ||
-          (!!this.ring && !p.shot && this.phase.t < G.ticks(G.OPENING_CHOICE))))
-    );
-  }
-  /** Standing in their own side's base. */
-  private home(p: Player) {
+    if (this.phase.is('ready')) return true;
+    if (!this.phase.is('play')) return false;
+    if (!p.alive) return true;
     const { x, y, z } = p.body;
-    return this.teams && baseAt(this.world, x, y, z)?.side === p.team;
-  }
-  /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
-  private safe(p: Player, rewind = REWIND) {
-    const { x, y, z } = p.body;
-    const t = ago(p.trail, rewind);
-    return !!baseAt(this.world, x, y, z) || (!!t && !!baseAt(this.world, t.x, t.y, t.z));
+    const base = baseAt(this.world, x, y, z);
+    if (this.exploring) return !!base;
+    if (this.teams ? base?.side === p.team : p.shield > 0) return true;
+    return !!this.ring && !p.shot && this.phase.t < G.ticks(G.OPENING_CHOICE);
   }
   /** Throws or places what is in hand. */
   private use(p: Player, k: K.Control) {
-    const item = K.itemOf(k);
-    const at = (o: { x: number; y: number; z: number }): K.Vec => [K.mm(o.x), K.mm(o.y), K.mm(o.z)];
     if (p.busy) return;
-    if (item === G.GRENADE && p.grenades) {
-      const n = Gear.toss(p.body, k, ++this.gearId, p.id);
-      this.nades.push(n);
-      p.grenades--;
-      p.shield = 0;
-      p.busy = G.USE_TICKS;
-      this.say({ e: 'toss', by: p.id, at: at(n) });
-    } else if (item === G.SENTRY && p.sentries) {
-      const s = Gear.placeFor(this.world, p.body, k.yaw);
-      if (
-        !s ||
-        Gear.crowded(
-          this.world,
-          p.team,
-          s.x,
-          s.z,
-          this.sentries.filter(o => o.by === p.id || (this.teams && this.find(o.by)!.team === p.team)),
-        )
-      )
-        return;
-      const mine = this.sentries.filter(o => o.by === p.id);
-      if (mine.length >= G.SENTRY_MOST) this.sentries = this.sentries.filter(o => o !== mine[0]);
-      this.sentries.push({
-        id: ++this.gearId,
-        by: p.id,
-        ...s,
-        yaw: k.yaw,
-        aim: k.yaw,
-        pitch: 0,
-        cool: G.SENTRY_FIRE,
-        hp: G.SENTRY_HP,
-      });
-      p.sentries--;
-      p.shield = 0;
-      p.busy = G.USE_TICKS;
-      this.say({ e: 'placed', by: p.id, at: at(s) });
-    }
+    const item = K.itemOf(k);
+    if (item === G.GRENADE && p.grenades) this.barrage.throwNade(p, k);
+    else if (item === G.SENTRY && p.sentries) this.barrage.putSentry(p, k);
   }
-  private shoot(p: Player, k: K.Control, seq: number): Flying {
-    const b = P.fire(p.body, p.weapon, k, p.id, seq);
-    if (!baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield = 0;
+  private shoot(p: Player, k: K.Control, seq: number): Flying[] {
+    const ball = fire(p.body, p.weapon, k, p.id, seq);
+    if (!this.inBase(p.body)) p.shield = 0;
     p.shot = p.fired = true;
-    const ball = this.fired(p, b, seq, p.weapon.gun);
+    const balls = this.barrage.fired(p, ball, seq, p.weapon.gun);
     this.crew?.hear(p);
-    return ball;
-  }
-  /** Tells everyone of a ball, and gives it. */
-  private fired(p: Player, b: P.Ball, seq: number, gun: G.Gun, sentry = false): Flying {
-    const view: K.BallView = {
-      b: ++this.ballId,
-      by: p.id,
-      seq,
-      tick: this.ticks,
-      at: [K.mm(b.x), K.mm(b.y), K.mm(b.z)],
-      v: [K.mm(b.vx), K.mm(b.vy), K.mm(b.vz)],
-      gun,
-      ...(sentry ? { sentry: 1 as const } : {}),
-    };
-    this.say({ e: 'shot', ...view });
-    return {
-      ...b,
-      view,
-      team: p.team,
-      c: this.teams ? p.team : p.color,
-      rewind: sentry ? REWIND : Math.round(p.rewind),
-    };
+    return balls;
   }
 
   private play(shots: Flying[], up: boolean) {
-    for (const p of this.players) {
-      if (p.back && !--p.back && !p.away) this.spawn(p);
-      if (!p.alive) continue;
-      // Gone too long: this life is over, though nobody splatted them.
-      if (p.away && --p.grace < 0) {
-        p.alive = false;
-        p.streak = 0;
-        p.by = 0;
-        if (this.ring || this.overtime) this.eliminate(p, 'away');
-        else p.back = this.wait(p);
-        continue;
-      }
-      if (this.ring && !p.away) p.grace = Math.min(G.ONE_LIFE_GRACE, p.grace + G.GRACE_BACK);
-      if (this.ring && this.outside(p)) continue;
-      if (p.body.waiting && !p.away && !isRobot(p.id) && atGate(this.world, p.body)) {
-        const cars = this.world.coaster!;
-        const gate = cars[0];
-        const car = cars.findIndex((c, i) => {
-          const at = carAt(c, this.ticks * TICK);
-          return (
-            Math.abs(at.x - gate.x) < 1 &&
-            Math.abs(at.z - gate.z) < 1 &&
-            !this.players.some(q => q.alive && q.body.ride?.car === i)
-          );
-        });
-        if (car >= 0) {
-          delete p.body.waiting;
-          carry(this.world, p.body, car, this.ticks);
-        }
-      }
-      p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, shield: p.shield > 0 });
-      if (p.trail.length > MOST_REWIND + 1) p.trail.shift();
-    }
-    this.fly();
-    this.blow();
-    this.guard(shots);
-    this.balls.push(...shots);
+    for (const p of this.players) this.live(p);
+    this.barrage.tick(shots);
     // Explore is a match with no splats and nothing to win: everyone is on everyone's side.
     if (this.exploring) return;
     for (const p of this.players) {
-      if (p.shield && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
+      if (p.shield && !this.inBase(p.body)) p.shield--;
     }
-    if (this.round) return this.playRound(this.round, up);
-    if (this.onHill) this.hold();
+    if (this.round) {
+      this.playRound(this.round, up);
+      return;
+    }
+    if (this.onHill) this.hillFight.hold();
     for (const p of this.flags?.tick(this.players) ?? []) {
       p.caps++;
       this.tally[p.team]++;
-      this.earn(p, G.POINTS.cap);
+      this.score.earn(p, G.POINTS.cap);
     }
+    this.checkEnd(up);
+  }
+  private checkEnd(up: boolean) {
     // In Elimination time running out only closes the ring, and whoever is left is soon out of it.
     if (this.ring) {
-      if (this.decided()) this.finish();
-    } else if ((up && this.overtime) || ((up || this.overtime) && !this.open())) this.finish();
+      if (this.score.isDecided) this.finish();
+      return;
+    }
+    if (!up && !this.overtime) return;
+    if ((up && this.overtime) || !this.score.isOpen) this.finish();
     else if (up) {
       this.overtime = true;
       this.phase.enter('play', G.ticks(G.OVERTIME));
     }
   }
-  /**
-   * Whether the outcome is still in play once the clock has run out: a flag off its stand, the hill contested or held
-   * by a side that isn't ahead and has time to be, or the lead shared with more than one side left to break it.
-   */
-  private open(): boolean {
-    if (this.flags) return this.flags.list.some(f => f.state !== 'home');
-    if (!this.onHill) {
-      const top = this.tops();
-      const best = Math.max(...top);
-      return top.filter(n => n === best).length > 1 && this.standing().size > 1;
+  /** A tick of someone's life, or of waiting for the next. */
+  private live(p: Player) {
+    if (p.back && !--p.back && !p.away) this.spawn(p);
+    if (!p.alive) return;
+    // Gone too long: this life is over, though nobody splatted them.
+    if (p.away && --p.grace < 0) {
+      p.by = 0;
+      this.end(p, 'away');
+      return;
     }
-    const h = this.hill;
-    const by = h.holders[0];
-    const left = this.overtime ? this.phase.left : G.ticks(G.OVERTIME);
-    if (h.state !== 'held') return h.state === 'contested';
-    const rest = Math.max(
-      0,
-      ...(this.teams ? [this.teamScores[1 - by]] : this.players.filter(p => p.id !== by).map(p => this.scoreOf(p))),
-    );
-    const mine = this.teams ? this.tally[by] : this.find(by)!.held;
-    return Math.floor(mine * TICK + 1e-6) <= rest && Math.floor((mine + left) * TICK + 1e-6) >= rest;
+    if (this.ring) {
+      if (!p.away) p.grace = Math.min(G.ONE_LIFE_GRACE, p.grace + G.GRACE_BACK);
+      if (this.isLost(p, this.ring)) return;
+    }
+    board(this.world, p, this.players, this.ticks);
+    leaveTrail(p);
   }
-  /** Counts down someone outside the ring, and takes them out when it runs out. True if it did. */
-  private outside(p: Player) {
-    if (inRing(this.ring!, this.phase.left * TICK, p.body.x, p.body.z)) {
-      p.outside = 0;
-      return false;
-    }
-    if (++p.outside < G.RING_OUT) return false;
+
+  // ---- Who is out
+  /** This life of theirs is over, and in Elimination or overtime their match. */
+  private end(p: Player, fate: K.Fate) {
     p.alive = false;
     p.streak = 0;
-    p.by = 0;
-    this.flags?.drop(p);
-    this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
-    const out: K.Splat = { by: p.id, on: p.id, ring: 1 };
-    this.feed.push(out);
-    this.newFeed++;
-    if (this.feed.length > G.FEED_KEPT) this.feed.shift();
-    this.say({ e: 'out', ...out });
-    this.eliminate(p, 'ring');
-    return true;
+    if (this.ring || this.overtime) this.eliminate(p, fate);
+    else p.back = G.ticks(this.defending(p) ? G.DEFENSE_RESPAWN : G.RESPAWN);
   }
-  /** Out for the rest of the match, in Elimination or in overtime. */
   private eliminate(p: Player, fate: K.Fate) {
     p.fate = fate;
     p.lasted = this.ticks;
     p.back = 0;
     p.outside = 0;
   }
-  /** A side: a team, or without teams a player. */
-  private sideOf(p: Player) {
-    return this.teams ? p.team : p.id;
+  /** They go down where they are, and everyone hears of it. */
+  private fall(p: Player, out: K.Splat) {
+    this.flags?.drop(p);
+    this.spawner.out(p.body);
+    this.telling.list(out);
+    this.say({ e: 'out', ...out });
   }
-  /** Sides with anyone still in. */
-  private standing() {
-    return new Set(this.players.filter(p => !p.fate).map(p => this.sideOf(p)));
-  }
-  /** Elimination is over when one side is left, or none, or with nobody to play against, when they are out too. */
-  private decided() {
-    const n = this.standing().size;
-    return n === 0 || (n === 1 && !this.roam);
-  }
-
-  /** Whether paint of `p`'s does a sentry harm: anyone's but its owner's side's. */
-  private against(p: Player, s: Gear.Sentry) {
-    const o = this.find(s.by);
-    return !this.exploring && s.by !== p.id && !(this.teams && o && o.team === p.team);
-  }
-  /** A sentry takes `n` hits from `by`, and breaks once it has had all it can take. */
-  private dent(s: Gear.Sentry, by: number, n: number) {
-    s.hp -= n;
-    if (s.hp > 0) return;
-    this.sentries = this.sentries.filter(o => o !== s);
-    this.say({ e: 'wreck', of: s.by, by, at: [K.mm(s.x), K.mm(s.y), K.mm(s.z)] });
-  }
-  private foes(p: Player, o: Player) {
-    return !this.exploring && o.alive && o !== p && !(this.teams && o.team === p.team);
-  }
-  private guard(shots: Flying[]) {
-    for (const s of this.sentries) {
-      const p = this.find(s.by)!;
-      if (
-        !Gear.stepSentry(
-          this.world,
-          s,
-          this.players
-            .filter(
-              o =>
-                this.foes(p, o) &&
-                !o.shield &&
-                !this.safe(o) &&
-                !murky(this.world, s.x, s.y + Gear.SENTRY_EYE, s.z, o.body.x, P.eyeOf(o.body), o.body.z),
-            )
-            .map(o => o.body),
-        )
-      )
-        continue;
-      shots.push(
-        this.fired(
-          p,
-          P.shot(s.x, s.y + Gear.SENTRY_EYE, s.z, s.aim, s.pitch, s.id, this.ticks, G.RIFLE, G.SENTRY_SPREAD),
-          0,
-          G.RIFLE,
-          true,
-        ),
-      );
+  /** Counts down someone outside the ring, and takes them out when it runs out. True if it did. */
+  private isLost(p: Player, ring: Ring) {
+    if (inRing(ring, this.phase.left * TICK, p.body.x, p.body.z)) {
+      p.outside = 0;
+      return false;
     }
+    if (++p.outside < G.RING_OUT) return false;
+    p.by = 0;
+    this.end(p, 'ring');
+    this.fall(p, { by: p.id, on: p.id, ring: 1 });
+    return true;
   }
-  private blow() {
-    const off = this.nades.filter(n => Gear.stepNade(this.world, n));
-    this.nades = this.nades.filter(n => !off.includes(n));
-    for (const n of off) this.burst(this.find(n.by)!, n, G.BLAST, REWIND);
-  }
-  /**
-   * A grenade or rocket of `p`'s going off at `n`, `reach` metres across, on everyone as they were `rewind` ticks ago.
-   * It does `p` no harm, nor `spared`, whom the rocket itself already met.
-   */
-  private burst(
-    p: Player,
-    n: { x: number; y: number; z: number },
-    reach: number,
-    rewind: number,
-    spared?: number,
-    gun?: G.Gun,
-  ) {
-    const at: K.Vec = [K.mm(n.x), K.mm(n.y), K.mm(n.z)];
-    this.say({ e: 'boom', by: p.id, at, ...(gun === G.RPG ? { rocket: 1 as const } : {}) });
-    for (const h of Gear.sprayed(this.world, n, reach, gun === G.RPG ? G.ROCKET_MARKS : undefined))
-      this.mark(
-        {
-          b: ++this.ballId,
-          by: p.id,
-          c: this.teams ? p.team : p.color,
-          at: [K.mm(h.x), K.mm(h.y), K.mm(h.z)],
-          n: [K.mm(h.nx), K.mm(h.ny), K.mm(h.nz)],
-        },
-        true,
-      );
-    // Grenades are drawn as far behind as everyone else, so lag makes no difference, and a rocket goes off on them as
-    // whoever fired it saw them.
-    for (const o of this.players) {
-      const s = ago(o.trail, rewind);
-      if (
-        s &&
-        o !== p &&
-        o.id !== spared &&
-        o.alive &&
-        !baseAt(this.world, n.x, n.y, n.z) &&
-        Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)
-      )
-        this.strike(
-          { b: ++this.ballId, by: p.id, team: p.team, rewind, gun, from: n },
-          o,
-          [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)],
-          [0, 1, 0],
-        );
-    }
-    for (const s of this.sentries) {
-      if (
-        this.against(p, s) &&
-        Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < reach &&
-        sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)
-      )
-        this.dent(s, p.id, G.SENTRY_BLAST);
-    }
-  }
-  /** A rocket going off where it stopped, a little back along its way so that it isn't inside what it hit. */
-  private rocket(b: Flying, x: number, y: number, z: number, spared?: number) {
-    const p = this.find(b.view.by);
-    this.say({ e: 'gone', b: b.view.b });
-    if (!p) return;
-    const l = Math.hypot(b.vx, b.vy, b.vz) || 1;
-    this.burst(
-      p,
-      { x: x - (b.vx / l) * 0.15, y: y - (b.vy / l) * 0.15, z: z - (b.vz / l) * 0.15 },
-      G.ROCKET_BLAST,
-      b.rewind,
-      spared,
-      b.view.gun,
-    );
-  }
-  private unmark(marks: readonly K.Paint[]) {
-    if (!marks.length) return;
-    const gone = new Set(marks);
-    const fresh = this.paint.length - this.newPaint;
-    this.newPaint -= this.paint.slice(fresh).filter(p => gone.has(p)).length;
-    this.paint = this.paint.filter(p => !gone.has(p));
-    for (const p of marks) {
-      const entry = this.covers.get(p);
-      if (entry) this.cover.drop(entry);
-      this.covers.delete(p);
-    }
-  }
-  private mark(paint: K.Paint, quiet = false) {
-    // A water hit still reaches everyone now, but has no mark for someone joining later.
-    if (waterOnFace(this.world, paint.at, paint.n) === undefined) {
-      this.paint.push(paint);
-      this.newPaint++;
-      // Flecks are too small to hide anything, and stay until their turn to go.
-      const { tiles, drips } = splash(this.world, (this.deco ??= decoNear(this.world)), paint.b, paint.at, paint.n);
-      const { entry, buried } = this.cover.add(paint, { tiles, at: paint.at, n: paint.n, seed: paint.b, drips });
-      this.covers.set(paint, entry);
-      this.unmark(buried);
-      if (this.paint.length > G.PAINT_KEPT) {
-        const p = this.paint.shift()!;
-        const entry = this.covers.get(p);
-        if (entry) this.cover.drop(entry);
-        this.covers.delete(p);
-      }
-    }
-    this.say({ e: 'paint', ...paint, ...(quiet ? { quiet: 1 as const } : {}) });
-  }
-  private fly() {
-    const still: Flying[] = [];
-    for (const b of this.balls) {
-      // A trail is only of this life, so there is nowhere earlier to be hit. On teams, paint goes through its own side,
-      // so no teammate soaks up a shot.
-      const targets = this.players
-        .filter(p => p.alive && p.id !== b.view.by && !(this.teams && p.team === b.team))
-        .map(p => P.targetOf(p.id, ago(p.trail, b.rewind)!));
-      const ox = b.x;
-      const oy = b.y;
-      const oz = b.z;
-      const hit = P.stepBall(this.world, b, targets);
-      // A sentry of the other side in the way this tick, before whatever else it met, takes the hit.
-      if (this.sentries.length) {
-        const by = this.find(b.view.by);
-        const dx = b.x - ox;
-        const dy = b.y - oy;
-        const dz = b.z - oz;
-        let near = Infinity;
-        let on: Gear.Sentry | null = null;
-        for (const s of this.sentries) {
-          const f = by && this.against(by, s) ? Gear.strikes(s, ox, oy, oz, dx, dy, dz) : null;
-          if (f !== null && f < near) {
-            near = f;
-            on = s;
-          }
-        }
-        if (on) {
-          const l = Math.hypot(dx, dy, dz) || 1;
-          const at: K.Vec = [K.mm(ox + dx * near), K.mm(oy + dy * near), K.mm(oz + dz * near)];
-          if (b.view.gun === G.RPG) {
-            this.rocket(b, ox + dx * near, oy + dy * near, oz + dz * near);
-            continue;
-          }
-          this.say({ e: 'ding', b: b.view.b, by: b.view.by, at, n: [K.mm(-dx / l), K.mm(-dy / l), K.mm(-dz / l)] });
-          this.dent(on, b.view.by, 1);
-          continue;
-        }
-      }
-      // Robots feel paint going past their head, as people do, though it lands far off.
-      const end = hit && hit !== 'gone' ? hit : b;
-      if (!b.view.sentry) this.press(b.view.by, ox, oy, oz, end);
-      if (this.crew) {
-        const from = b.view.at;
-        this.crew.pass(
-          { x: ox, y: oy, z: oz },
-          end,
-          this.find(b.view.by),
-          { x: from[0], y: from[1], z: from[2], sentry: !!b.view.sentry },
-          (b.felt ??= []),
-        );
-      }
-      if (!hit) {
-        still.push(b);
-        continue;
-      }
-      // A rocket goes off on whatever it meets, or at the end of its flight, though not at the edge of a base.
-      if (b.view.gun === G.RPG && (hit !== 'gone' || b.t <= 0)) {
-        if (hit !== 'gone' && hit.on !== null)
-          this.strike(
-            {
-              b: b.view.b,
-              rewind: b.rewind,
-              by: b.view.by,
-              team: b.team,
-              gun: b.view.gun,
-              from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2] },
-            },
-            this.find(hit.on)!,
-            [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)],
-            [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)],
-          );
-        this.rocket(b, b.x, b.y, b.z, hit !== 'gone' && hit.on !== null ? hit.on : undefined);
-        continue;
-      }
-      if (hit === 'gone') {
-        this.say({ e: 'gone', b: b.view.b });
-        continue;
-      }
-      const at: K.Vec = [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)];
-      const n: K.Vec = [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)];
-      if (hit.on === null) {
-        const paint: K.Paint = { b: b.view.b, by: b.view.by, c: b.c, at, n };
-        this.mark(paint);
-        // Robots notice paint landing close by, as people do.
-        this.crew?.paint(
-          at,
-          this.find(b.view.by),
-          { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry },
-          b.felt,
-        );
-      } else {
-        this.strike(
-          {
-            b: b.view.b,
-            rewind: b.rewind,
-            by: b.view.by,
-            team: b.team,
-            gun: b.view.gun,
-            sentry: !!b.view.sentry,
-            from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry },
-          },
-          this.find(hit.on)!,
-          at,
-          n,
-        );
-      }
-    }
-    this.balls = still;
-  }
-  private strike(
-    b: {
-      b: number;
-      by: number;
-      team: number;
-      rewind?: number;
-      sentry?: boolean;
-      gun?: G.Gun;
-      /** Where it came from, for robots to turn to. */ from: { x: number; y: number; z: number; sentry?: boolean };
-    },
-    p: Player,
-    at: K.Vec,
-    n: K.Vec,
-  ) {
-    const { rewind = REWIND } = b;
+  /** Paint of someone's has hit `p`. */
+  strike(blow: Blow<G.Gun>, p: Player, at: K.Vec, n: K.Vec) {
+    const { rewind = REWIND, by } = blow;
+    const isFriendly = this.exploring || (this.teams && blow.team === p.team);
     // A shield that only lag shows still counts, as it looked to whoever fired.
-    const mate = this.exploring || (this.teams && b.team === p.team);
-    const safe = p.shield > 0 || (rewind > REWIND && ago(p.trail, rewind)!.shield) || this.safe(p, rewind) || mate;
-    const { by } = b;
-    this.say({ e: 'hit', b: b.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}) });
+    const isShielded = p.shield > 0 || (rewind > REWIND && ago(p, rewind)!.shield);
+    const safe = isShielded || isFriendly || this.safe(p, rewind);
+    this.say({ e: 'hit', b: blow.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}) });
     // Robots feel paint that a shield stops too, as people do.
     if (safe) {
-      this.crew?.paint(at, this.find(by), b.from);
+      this.crew?.paint(at, this.find(by), blow.from);
       return;
     }
-    p.alive = false;
     p.outs++;
-    p.streak = 0;
     p.by = by;
-    const helped = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
+    const helpers = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
     p.near.clear();
-    if (this.ring || this.overtime) this.eliminate(p, 'splat');
-    else p.back = this.wait(p);
-    this.flags?.drop(p);
-    this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
-    this.feed.push({ by, on: p.id });
-    this.newFeed++;
-    if (this.feed.length > G.FEED_KEPT) this.feed.shift();
-    this.say({ e: 'out', by, on: p.id });
-    if (!mate) {
-      const q = this.find(by);
-      if (q) q.splats++;
-      // A sentry's splats only score, or sentries would earn more sentries. None that lands while they are out or away
-      // is part of a streak.
-      if (q && !b.sentry) {
-        if (q.alive && !q.away) q.streak++;
-        this.earn(q, G.POINTS.splat);
-      }
-      for (const id of helped) {
-        const o = this.find(id);
-        if (o && !(this.teams && o.team === p.team)) this.earn(o, G.POINTS.assist);
-      }
-      if (this.teams && !this.onHill && !this.flags) this.tally[b.team]++;
-    }
+    this.end(p, 'splat');
+    this.fall(p, { by, on: p.id });
+    this.credit(blow, helpers);
   }
-
-  /** Match points for what someone did, faster for those behind, and what they earn. */
-  private earn(p: Player, n: number) {
-    if (this.phase.is('over')) return;
-    const was = p.points;
-    p.points += n * (this.behind(p) ? G.CATCH_UP : 1);
-    p.rank = G.rankOf(p.points);
-    const got = G.rewards(was, p.points);
-    p.grenades += got.grenades;
-    p.sentries += got.sentries;
-  }
-  /** An admin, `by`, puts someone at rank `n`, at the points it starts at, which earns them nothing. */
-  private rankAs(id: number, n: number, by: number) {
-    const p = this.find(id);
-    if (!p || (p.rank === n && p.points === G.rankStart(n))) return;
-    p.rank = n;
-    p.points = G.rankStart(n);
-    this.diary?.ranked(p, n, by);
-  }
-  /** On teams, their side is behind on score. Without, they have less than half the leader's points. */
-  private behind(p: Player) {
-    if (this.teams) {
-      const s = this.teamScores;
-      return s[p.team] < s[1 - p.team];
-    }
-    return p.points * 2 < Math.max(...this.players.map(o => o.points));
-  }
-  /**
-   * Paint of `by`'s going from `a` to `e` this tick: whoever on another side it hit or passed close by remembers it,
-   * for an assist.
-   */
-  private press(by: number, ax: number, ay: number, az: number, e: { x: number; y: number; z: number }) {
+  /** Points for whoever splatted someone, and for those who `helped`. */
+  private credit({ by, team, sentry }: Blow<G.Gun>, helped: readonly number[]) {
     const q = this.find(by);
-    if (!q) return;
-    const dx = e.x - ax;
-    const dy = e.y - ay;
-    const dz = e.z - az;
-    const l = dx * dx + dy * dy + dz * dz || 1;
-    for (const p of this.players) {
-      if (!p.alive || p === q || (this.teams && p.team === q.team)) continue;
-      const b = p.body;
-      const y = b.y + P.heightOf(b) / 2;
-      const f = clamp(((b.x - ax) * dx + (y - ay) * dy + (b.z - az) * dz) / l, 0, 1);
-      if (Math.hypot(ax + dx * f - b.x, ay + dy * f - y, az + dz * f - b.z) < G.ASSIST_NEAR + G.HALF)
-        p.near.set(by, this.ticks);
+    if (q) q.splats++;
+    // A sentry's splats only score, or sentries would earn more sentries. None that lands while they are out or away
+    // is part of a streak.
+    if (q && !sentry) {
+      if (q.alive && !q.away) q.streak++;
+      this.score.earn(q, G.POINTS.splat);
     }
+    for (const id of helped) {
+      const helper = this.find(id);
+      if (helper && !(this.teams && helper.team !== team)) this.score.earn(helper, G.POINTS.assist);
+    }
+    if (this.teams && !this.onHill && !this.flags) this.tally[team]++;
   }
 
-  /** Who is on the hill now. */
-  private holders() {
-    if (!this.onHill) return;
-    const on = this.players.filter(p => p.alive && !p.away && inZone(this.world.zone, p.body.x, p.body.y, p.body.z));
-    this.hill.holders = [...new Set(on.map(p => (this.teams ? p.team : p.id)))].sort((a, b) => a - b);
-    this.hill.state = !this.hill.holders.length ? 'empty' : this.hill.holders.length > 1 ? 'contested' : 'held';
-    return on;
-  }
-  private defending(p: Player) {
-    return !!this.round && p.team !== this.round.attack;
-  }
-  /** Ticks until they come back. */
-  private wait(p: Player) {
-    return G.ticks(this.defending(p) ? G.DEFENSE_RESPAWN : G.RESPAWN);
-  }
-
-  private playRound(round: NonNullable<K.View['round']>, up: boolean) {
-    this.holders();
-    const h = this.hill;
-    const attack = round.attack;
-    const capturing = h.state === 'held' && h.holders[0] === attack;
-    this.captureTicks = capturing ? this.captureTicks + 1 : 0;
-    round.capture = this.captureTicks * TICK;
-    h.by = capturing ? attack : 1 - attack;
-    // A capture on the buzzer counts.
-    const taken = this.captureTicks >= G.ticks(G.CAPTURE_SECONDS);
-    if (!taken && !up) return;
-    const winner = taken ? attack : 1 - attack;
-    round.result = { winner, reason: taken ? 'capture' : 'time' };
-    this.tally[winner]++;
+  // ---- Rounds, and the end
+  private playRound(round: Round, up: boolean) {
+    const winner = this.hillFight.fight(round, up);
+    if (winner === null) return;
     this.diary?.round();
-    if (this.tally[winner] === G.ROUNDS_TO_WIN) return this.finish();
-
+    if (this.hillFight.isWon(winner)) {
+      this.finish();
+      return;
+    }
     // Leave everyone where the round ended until the result has been shown.
     this.phase.enter('switch', G.ticks(G.ROUND_BREAK));
-    for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
-    this.balls = [];
-    this.nades = [];
+    this.barrage.clear();
   }
-
-  private nextRound(round: NonNullable<K.View['round']>) {
-    delete round.result;
-    round.number++;
-    round.attack = 1 - round.attack;
-    round.capture = this.captureTicks = 0;
-    this.hill = { by: 1 - round.attack, holders: [], state: 'empty' };
+  private nextRound(round: Round) {
+    this.hillFight.turn(round);
     // A deployed sentry would now be inside the other side's spawn. Pack it back up.
     for (const s of this.sentries) {
       const owner = this.find(s.by);
       if (owner) owner.sentries++;
     }
-    this.sentries = [];
-    this.outs = [];
-    this.used = [];
+    this.barrage.sentries.list = [];
+    this.spawner.forget();
     this.phase.enter('ready', G.ticks(G.COUNTDOWN));
     for (const p of this.players) {
       p.alive = false;
@@ -1196,186 +511,45 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (!p.away) this.spawn(p);
     }
   }
-
-  private hold() {
-    const on = this.holders()!;
-    const h = this.hill;
-    if (h.state !== 'held') return;
-    if (h.by !== h.holders[0]) {
-      h.by = h.holders[0];
-      this.say({ e: 'hill', by: h.by });
-    }
-    for (const p of on) {
-      p.held++;
-      this.earn(p, G.POINTS.held * TICK);
-    }
-    if (this.teams) this.tally[h.by]++;
-  }
-
-  scoreOf(p: Player) {
-    return this.onHill && !this.round ? Math.floor(p.held * TICK + 1e-6) : this.flags ? p.caps : p.splats;
-  }
-  get teamScores(): [number, number] {
-    // In Elimination, how many each side has still in.
-    if (this.ring)
-      return [G.RED, G.BLUE].map(t => this.players.filter(p => p.team === t && !p.fate).length) as [number, number];
-    return this.onHill && !this.round
-      ? (this.tally.map(n => Math.floor(n * TICK + 1e-6)) as [number, number])
-      : [...this.tally];
-  }
-  private tops() {
-    return this.teams ? this.teamScores : this.players.map(p => this.scoreOf(p));
-  }
   private finish() {
     this.phase.enter('over', G.ticks(G.OVER));
-    for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
-    this.balls = [];
-    this.nades = [];
-    this.sentries = [];
-    const won = (this.won = this.exploring ? [] : this.winners());
-    this.headline = outcome(won, {
+    this.barrage.clear();
+    this.barrage.sentries.list = [];
+    this.won = this.exploring ? [] : this.score.winners();
+    this.headline = outcome(this.won, {
       win: a => `${a} wins at ${G.INFO.name}!`,
       pair: (a, b) => `${a} and ${b} share the win at ${G.INFO.name}!`,
       none: 'Nobody is left.',
     });
-    this.diary?.end(this.headline, won);
+    this.diary?.end(this.headline, this.won);
     endMusic(this.ctx, 'skirmishEnd', { seed: this.song, fanfare: G.OVER });
   }
-  /** By score, unless only one side is still here. In Elimination, whoever lasted longest. */
-  private winners(): string[] {
-    const on = this.players.filter(p => isRobot(p.id) || this.seats.person(p.id));
-    const score = this.teamScores;
-    if (this.ring) {
-      const on = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
-      const last = (side: number) =>
-        Math.max(...on.filter(p => this.sideOf(p) === side).map(p => (p.fate ? p.lasted : Infinity)));
-      const sides = leaders([...new Set(on.map(p => this.sideOf(p)))], last);
-      return sides.map(s => (this.teams ? G.TEAM_NAMES[s] : (p => p.bot || this.seats.name(p.id))(this.find(s)!)));
-    }
-    return this.teams
-      ? leaders(
-          [G.RED, G.BLUE].filter(t => on.some(p => p.team === t)),
-          t => score[t],
-        ).map(t => G.TEAM_NAMES[t])
-      : leaders(on, p => this.scoreOf(p)).map(p => p.bot || this.seats.name(p.id));
-  }
 
+  // ---- What is told of it
   view(): K.View {
-    const players = this.players.map((p): K.PlayerView => {
-      const b = p.body;
-      let f = p.away ? K.AWAY : 0;
-      if (p.back) f |= K.RESPAWNING;
-      if (p.alive)
-        f |=
-          K.ALIVE |
-          (b.crouch ? K.CROUCHED : 0) |
-          (p.weapon.reload ? K.RELOADING : 0) |
-          (p.shield ? K.SHIELDED : 0) |
-          (b.ground ? K.GROUNDED : 0) |
-          (b.climb ? K.CLIMBING : 0) |
-          (p.fired ? K.FIRING : 0) |
-          (b.wade ? K.WADING : 0) |
-          K.gunBits(p.weapon.gun) |
-          (p.weapon.down ? K.UNARMED : 0) |
-          p.shine |
-          (p.peers ? K.PEERING : 0);
-      return {
-        id: p.id,
-        ...(p.bot
-          ? {
-              bot: this.ctx.capacity ? p.bot + ' (robot)' : p.bot,
-              ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}),
-            }
-          : {}),
-        color: p.color,
-        team: p.team,
-        score: this.scoreOf(p),
-        splats: p.splats,
-        outs: p.outs,
-        f,
-        life: p.life,
-        ...(p.rank > 1 ? { rank: p.rank } : {}),
-        ...(p.alive && b.ride ? { car: b.ride.car } : {}),
-        ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}),
-      };
-    });
-    const view: K.View = {
-      tick: this.ticks,
-      clock: this.ctx.music.now(),
-      phase: this.phase.name,
-      left: K.mm(this.phase.left * TICK),
-      map: this.map,
-      mode: this.settings.mode,
-      players,
-      events: [],
-    };
-    if (this.teams) view.teams = this.teamScores;
-    if (this.overtime && this.phase.is('play')) view.overtime = 1;
-    if (this.ring)
-      view.ring = { x: K.mm(this.ring.x), z: K.mm(this.ring.z), r: K.mm(this.ring.r), s: K.mm(this.ring.s) };
-    if (this.phase.is('over')) view.won = this.won;
-    if (this.nades.length)
-      view.nades = this.nades.map(n => ({ id: n.id, by: n.by, p: [K.mm(n.x), K.mm(n.y), K.mm(n.z)] }));
-    if (this.sentries.length)
-      view.sentries = this.sentries.map(s => ({
-        id: s.id,
-        by: s.by,
-        p: [K.mm(s.x), K.mm(s.y), K.mm(s.z)],
-        yaw: K.mm(s.yaw),
-        aim: K.mm(s.aim),
-        pitch: K.mm(s.pitch),
-        ...(s.hp <= G.SENTRY_WORN ? { end: 1 as const } : {}),
-      }));
-    if (this.round) view.round = { ...this.round };
-    if (this.onHill) view.hill = { ...this.hill };
-    if (this.flags)
-      view.flags = this.flags.list.map(f => ({
-        state: f.state,
-        p: [K.mm(f.x), K.mm(f.y), K.mm(f.z)],
-        ...(f.by ? { by: f.by } : {}),
-        ...(f.state === 'dropped' ? { left: K.mm(f.left * TICK) } : {}),
-      })) as K.View['flags'];
-    // A gun lies where it was put down only while its owner is in.
-    const guns = this.flags
-      ? this.players
-          .filter(p => p.alive && p.weapon.down)
-          .map(p => ({ by: p.id, gun: p.weapon.gun, p: p.weapon.down!.map(K.mm) as K.Vec }))
-      : [];
-    if (guns.length) view.guns = guns;
-    // As it was before this view's events, which everyone gets anyway.
-    if (this.full)
-      view.full = {
-        last: this.eventId - this.events.size,
-        paint: this.paint.slice(0, Math.max(0, this.paint.length - this.newPaint)),
-        balls: this.balls.filter(b => b.view.tick <= this.seen).map(b => b.view),
-        feed: this.feed.slice(0, Math.max(0, this.feed.length - this.newFeed)),
-      };
+    const { telling, barrage } = this;
+    const view = viewOf(this, this.ctx.music.now(), this.ctx.capacity ? ' (robot)' : '');
+    if (telling.full) view.full = telling.before(barrage.marks, barrage.balls);
     for (const p of this.players) p.fired = false;
-    view.events = this.events.take();
-    this.full = false;
-    this.newPaint = this.newFeed = 0;
-    this.seen = this.ticks;
+    view.events = telling.take(this.ticks);
+    barrage.marks.tell();
     return view;
   }
   viewFor(id: number): K.Own {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
-    const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries };
-    const rank = { n: p.rank, points: Math.floor(p.points + 1e-6) };
-    if (p.alive)
-      return {
-        reply: this.crew?.orders.reply(p, this.ticks),
-        ack: p.inbox.ack,
-        kit,
-        rank,
-        me: { ...p.body, ...p.weapon },
-        life: p.life,
-        shield: p.shield,
-        ...(this.choosing(p) ? { pick: 1 as const } : {}),
-        ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}),
-      };
-    if (p.fate) return { ack: p.inbox.ack, kit, rank, out: p.fate, by: p.by };
-    return { ack: p.inbox.ack, kit, rank, ...(p.back ? { back: p.back, by: p.by, gun: p.weapon.gun } : {}) };
+    const own = ownOf(p, p.alive && this.isChoosing(p));
+    return p.alive ? { reply: this.crew?.orders.reply(p, this.ticks), ...own } : own;
+  }
+  journal() {
+    return this.diary?.text() ?? null;
+  }
+  journalPage(from?: number) {
+    return this.diary?.page(from) ?? null;
+  }
+  /** For admins. */
+  monitor() {
+    return statsOf(this);
   }
 }
 
@@ -1384,47 +558,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
  * does. A surprise map isn't known yet.
  */
 const prepare = (s: G.Settings) => {
-  const t = G.played(s);
-  if (t.map >= 0 && t.fill > 0) guideOf(fieldFor(worldOf(t.map), t.mode), PREPARE);
+  const { map, mode, fill } = G.played(s);
+  if (map >= 0 && fill > 0) guideOf(fieldFor(worldOf(map), mode), PREPARE);
 };
-// Draw every option once before reshuffling, without repeating at the boundary.
-function rotation(choices: number[], rnd: () => number) {
-  let deck: number[] = [];
-  let last: number;
-  return () => {
-    if (!deck.length) {
-      deck = shuffle(choices, rnd);
-      if (deck.at(-1) === last) deck.unshift(deck.pop()!);
-    }
-    return (last = deck.pop()!);
-  };
-}
-
 export const paintball = {
   ...G.GAME.server({ input: read, start: ctx => new PaintballMatch(ctx), wire: K.wire, prepare }),
-  playlist(rnd = Math.random) {
-    const map = rotation(
-      G.MAP_NAMES.map((_, i) => i).filter(i => !G.LARGE.includes(i)),
-      rnd,
-    );
-    const mode = rotation([G.TEAM_BATTLE, G.CAPTURE_HILL, G.CAPTURE_FLAG], rnd);
-    return {
-      capacity: 8,
-      next() {
-        const settings = {
-          ...G.defaults(),
-          map: map(),
-          mode: mode(),
-          teams: 1,
-          together: 0,
-          minutes: 5,
-          time: 0,
-          skill: 1,
-          elytra: 0,
-        };
-        const label = G.SETTINGS.mode.options.find(([value]) => value === settings.mode)![1];
-        return { settings, label: `${label} · ${G.MAP_NAMES[settings.map]}` };
-      },
-    };
-  },
+  playlist,
 };

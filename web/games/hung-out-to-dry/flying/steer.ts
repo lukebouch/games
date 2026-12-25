@@ -1,13 +1,13 @@
 // How you fly it: the keys, a controller, a finger or the mouse, and what each player has set about them.
-import type * as G from '../rules.ts';
+import type * as rules from '../rules.ts';
 import type { Control } from '../physics.ts';
+import { Mouse } from './mouse.ts';
 import type { Context, Option } from '../../../kit/game.ts';
 import { actions, aim, button, stick } from '../../../kit/input/actions.ts';
-import { capture } from '../../../kit/input/capture.ts';
 import { device } from '../../../kit/input/device.ts';
 import { preference } from '../../../kit/input/store.ts';
 import { clamp } from '../../../kit/math.ts';
-import { changed as changedOn } from '../../../kit/ui/dom.ts';
+import { changed } from '../../../kit/ui/dom.ts';
 
 /**
  * `pull` is whether S and the down arrow climb. `invert` is for everything but keys.
@@ -20,93 +20,21 @@ export const kept = preference<Prefs>('hung-out-to-dry:prefs', { invert: false, 
   const now = p.version === 2;
   return { invert: now && p.invert === true, mouse: p.mouse === true, pull: now && p.pull === true };
 });
-export type Steer = ReturnType<typeof steering>;
-/**
- * `flying` is whether there is a plane to steer or soon will be, and `changed` is told what a player has just set with
- * a key, in words.
- */
-export function steering(
-  ctx: Context<G.Settings, G.Input>,
-  canvas: HTMLCanvasElement,
-  box: HTMLElement,
-  flying: () => boolean,
-  changed: (words: string) => void,
-) {
-  const { signal } = ctx;
-  let prefs = { ...kept.get() };
-  const set = (p: Partial<Prefs>) => {
-    prefs = { ...prefs, ...p };
-    kept.set({ ...prefs, version: 2 } as Prefs);
-  };
-  /** By a key, which says what it did. */
-  const pull = () => {
-    set({ pull: !prefs.pull });
-    changed(prefs.pull ? 'S goes up, W goes down' : 'W goes up, S goes down');
-  };
-  const invert = () => {
-    set({ invert: !prefs.invert });
-    changed(prefs.invert ? 'Up and down are swapped' : 'Up and down are the usual way');
-  };
-  const mouse = () => {
-    set({ mouse: !prefs.mouse });
-    changed(prefs.mouse ? 'The mouse steers' : 'Keys steer');
-    grab();
-  };
-  // ---- the mouse, held while it steers ----
-  /** Where the crosshair is, -1 to 1 each way from the middle, where the plane flies straight. */
-  const point = { x: 0, y: 0 };
-  const center = () => {
-    point.x = point.y = 0;
-  };
-  /** How far from the middle the crosshair goes, on the page. */
-  const reach = () => Math.max(1, Math.min(box.clientWidth, box.clientHeight) * 0.42);
-  const wanted = () => prefs.mouse && flying();
-  const push = (x: number, y: number) => {
-    point.x = clamp(x, -1, 1);
-    point.y = clamp(y, -1, 1);
-  };
-  const held = capture(
-    canvas,
-    {
-      moved: (x, y) => push(point.x + x / reach(), point.y + y / reach()),
-      changed: () => {
-        center();
-        if (!held.locked) return;
-        if (wanted()) canvas.focus({ preventScroll: true });
-        else held.free();
-      },
-    },
-    signal,
-  );
-  const pointing = () => wanted() && device() === 'keys' && (held.locked || held.loose);
-  /** Takes the mouse if it is to steer, and otherwise lets it go. Call from a click or a key. */
-  const grab = () => {
-    if (!wanted()) held.free();
-    else if (device() === 'keys') {
-      canvas.focus({ preventScroll: true });
-      held.take();
-    }
-  };
-  // The click that takes the mouse isn't one to fire with.
-  const toTake = () => wanted() && device() === 'keys' && !held.locked && !held.loose && !held.asking;
-  canvas.addEventListener(
-    'mousedown',
-    e => {
-      if (e.button === 0 && toTake()) {
-        e.stopImmediatePropagation();
-        e.preventDefault();
-      }
-    },
-    { signal, capture: true },
-  );
-  canvas.addEventListener(
-    'click',
-    () => {
-      if (toTake()) grab();
-    },
-    { signal },
-  );
-  const input = actions(
+type Ctx = Context<rules.Settings, rules.Input>;
+type Flying = {
+  /** Whether there is a plane to steer or soon will be. */
+  flying: () => boolean;
+  /** Told what a player has just set with a key, in words. */
+  changed: (words: string) => void;
+};
+/** Near enough the middle the mouse is straight on. */
+const STILL = 0.06;
+const eased = (v: number) => (Math.sign(v) * Math.max(0, Math.abs(v) - STILL)) / (1 - STILL);
+const onKeys = () => device() === 'keys';
+
+/** Which key, button or finger does what. */
+const bind = (ctx: Ctx, canvas: HTMLCanvasElement, keys: { invert: () => void; mouse: () => void }) =>
+  actions(
     ctx,
     {
       way: stick({ touch: { label: 'Steer' } }),
@@ -128,29 +56,22 @@ export function steering(
         pad: ['LB', 'RB', 'B'],
         touch: { label: 'Barrel roll', text: 'Roll', in: 'hd-pads', cls: 'hd-pad hd-roll' },
       }),
-      invert: button({
-        keys: ['KeyI'],
-        pad: ['menu'],
-        run: () => (device() === 'keys' && !prefs.mouse ? pull() : invert()),
-      }),
-      mouse: button({ keys: ['KeyT'], run: mouse }),
+      invert: button({ keys: ['KeyI'], pad: ['menu'], run: keys.invert }),
+      mouse: button({ keys: ['KeyT'], run: keys.mouse }),
     },
     { surface: canvas },
   );
-  // Tab is right beside Q, and a button in the bar that has the focus keeps every key, so whoever flies on takes them
-  // back.
+/**
+ * Tab is right beside Q, and a button in the bar that has the focus keeps every key, so whoever flies on takes them
+ * back.
+ */
+function takeKeysBack(canvas: HTMLCanvasElement, signal: AbortSignal, flying: () => boolean) {
   addEventListener(
     'keydown',
     e => {
-      if (
-        !flying() ||
-        !/^(Key[WASDQE]|Arrow.*)$/.test(e.code) ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.altKey ||
-        !(e.target instanceof Element && e.target.closest('#tools button'))
-      )
-        return;
+      const steers = /^(Key[WASDQE]|Arrow.*)$/.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const inBar = e.target instanceof Element && e.target.closest('#tools button');
+      if (!flying() || !steers || !inBar) return;
       e.stopImmediatePropagation();
       e.preventDefault();
       canvas.focus({ preventScroll: true });
@@ -158,103 +79,130 @@ export function steering(
     },
     { signal, capture: true },
   );
+}
 
-  // In the settings dialog, under the game's name.
-  if (!ctx.spectating) {
-    const toggle = (
-      key: keyof Prefs,
-      label: string,
-      hidden: () => boolean,
-      name: () => string | undefined,
-      title?: string,
-    ): Option => ({
-      kind: 'switch',
-      label,
-      title,
-      hidden,
-      get keys() {
-        return name();
-      },
-      get: () => prefs[key],
-      set(on) {
-        set({ [key]: on });
-        if (key === 'mouse' && !on) held.free();
-      },
+export class Steer {
+  prefs: Prefs = { ...kept.get() };
+  private changed: (words: string) => void;
+  private mouse: Mouse;
+  private input: ReturnType<typeof bind>;
+  constructor(ctx: Ctx, canvas: HTMLCanvasElement, box: HTMLElement, { flying, changed }: Flying) {
+    this.changed = changed;
+    this.mouse = new Mouse(canvas, box, ctx.signal, () => this.prefs.mouse && flying());
+    this.input = bind(ctx, canvas, {
+      invert: () => (onKeys() && !this.prefs.mouse ? this.swapKeys() : this.swapRest()),
+      mouse: () => this.swapMouse(),
     });
-    const swap = () => input.name('invert', 'keys');
-    ctx.options([
-      toggle(
-        'mouse',
-        'Mouse steers',
-        () => device() !== 'keys',
-        () => input.name('mouse', 'keys'),
-        'Click the game to have it hold the mouse. Esc lets go',
-      ),
-      toggle(
-        'pull',
-        'S goes up, W goes down',
-        () => device() !== 'keys',
-        () => (prefs.mouse ? undefined : swap()),
-      ),
-      toggle('invert', 'Swap up and down on the mouse', () => device() !== 'keys' || !prefs.mouse, swap),
-      toggle(
-        'invert',
-        'Swap up and down',
-        () => device() === 'keys',
-        () => undefined,
-      ),
-    ]);
+    takeKeysBack(canvas, ctx.signal, flying);
+    if (!ctx.spectating) ctx.options(this.options());
+  }
+  private set(prefs: Partial<Prefs>) {
+    this.prefs = { ...this.prefs, ...prefs };
+    kept.set({ ...this.prefs, version: 2 } as Prefs);
+  }
+  // ---- each by a key, which says what it did ----
+  private swapKeys() {
+    this.set({ pull: !this.prefs.pull });
+    this.changed(this.prefs.pull ? 'S goes up, W goes down' : 'W goes up, S goes down');
+  }
+  private swapRest() {
+    this.set({ invert: !this.prefs.invert });
+    this.changed(this.prefs.invert ? 'Up and down are swapped' : 'Up and down are the usual way');
+  }
+  private swapMouse() {
+    this.set({ mouse: !this.prefs.mouse });
+    this.changed(this.prefs.mouse ? 'The mouse steers' : 'Keys steer');
+    this.mouse.grab();
+  }
+  /** What there is in the settings dialog, under the game's name. */
+  private options(): Option[] {
+    const swap = () => this.input.name('invert', 'keys');
+    return [
+      this.toggle('mouse', {
+        label: 'Mouse steers',
+        title: 'Click the game to have it hold the mouse. Esc lets go',
+        hidden: () => !onKeys(),
+        key: () => this.input.name('mouse', 'keys'),
+      }),
+      this.toggle('pull', {
+        label: 'S goes up, W goes down',
+        hidden: () => !onKeys(),
+        key: () => (this.prefs.mouse ? undefined : swap()),
+      }),
+      this.toggle('invert', {
+        label: 'Swap up and down on the mouse',
+        hidden: () => !onKeys() || !this.prefs.mouse,
+        key: swap,
+      }),
+      this.toggle('invert', { label: 'Swap up and down', hidden: onKeys }),
+    ];
+  }
+  /** `key` is what does the same in the game, whatever that is now. */
+  private toggle(
+    pref: keyof Prefs,
+    { key, ...option }: { label: string; title?: string; hidden: () => boolean; key?: () => string | undefined },
+  ): Option {
+    return {
+      kind: 'switch',
+      ...option,
+      get keys() {
+        return key?.();
+      },
+      get: () => this.prefs[pref],
+      set: on => {
+        this.set({ [pref]: on });
+        if (pref === 'mouse' && !on) this.mouse.free();
+      },
+    };
   }
 
-  /** The controls as they are this tick. */
-  function controls(): { k: Control; /** Fire was pressed just now. */ fired: boolean } {
-    const { way, aim: at, boost, fire, roll } = input.read();
+  /** The controls as they are this tick. `fired` is whether fire was pressed just now. */
+  read(): { controls: Control; fired: boolean } {
+    const { mouse, prefs } = this;
+    const { way, aim, boost, fire, roll } = this.input.read();
     // Up goes up on everything, unless the keys are set to pull back to climb.
     let x = way.x;
     let y = way.from === 'keys' && prefs.pull ? way.y : -way.y;
-    // Over the settings it is for them.
-    if (held.loose && document.querySelector('dialog:modal')) center();
-    else if (held.loose && at.cursor) {
-      const r = canvas.getBoundingClientRect();
-      push((at.cursor.x - r.left - r.width / 2) / reach(), (at.cursor.y - r.top - r.height / 2) / reach());
-    }
-    // Near enough the middle is straight on.
-    if (pointing() && !way.x && !way.y) {
-      const ease = (v: number) => (Math.sign(v) * Math.max(0, Math.abs(v) - 0.06)) / 0.94;
-      x = ease(point.x);
-      y = -ease(point.y);
+    mouse.follow(aim.cursor);
+    if (mouse.steers && !way.x && !way.y) {
+      x = eased(mouse.point.x);
+      y = -eased(mouse.point.y);
     }
     if (prefs.invert && way.from !== 'keys') y = -y;
     return {
       fired: fire.hit,
-      k: { x: clamp(x, -1, 1), y: clamp(y, -1, 1), boost: boost.on, fire: fire.on, roll: roll.on },
+      controls: { x: clamp(x, -1, 1), y: clamp(y, -1, 1), boost: boost.on, fire: fire.on, roll: roll.on },
     };
   }
-  return {
-    controls,
-    pointing,
-    toTake,
-    center,
-    /** What to call a control on a controller, a keyboard or a screen. */
-    name: input.name,
-    /** Shows on a button under a thumb how much is left of what it does, and whether it is `spent`. */
-    mark(of: 'boost' | 'fire' | 'roll', left: number, spent: boolean) {
-      const e = input.zone(of);
-      const now = `${left} ${spent}`;
-      if (e && changedOn(e, now)) {
-        e.style.setProperty('--f', String(left));
-        e.classList.toggle('spent', spent);
-      }
-    },
-    get prefs() {
-      return prefs;
-    },
-    /** Where the crosshair is from the middle, in pixels. */
-    at: () => ({ x: point.x * reach(), y: point.y * reach() }),
-    /** Shows the buttons on a touch screen, and lets the mouse go once there is nothing to steer. */
-    show(going: boolean) {
-      input.show(going);
-      if (!wanted()) held.free();
-    },
-  };
+  /** What to call a control on a controller, a keyboard or a screen. */
+  name(of: 'boost' | 'fire', on: 'pad') {
+    return this.input.name(of, on);
+  }
+  /** Shows on a button under a thumb how much is left of what it does, and whether it is `spent`. */
+  mark(of: 'boost' | 'fire' | 'roll', left: number, spent: boolean) {
+    const zone = this.input.zone(of);
+    if (!zone || !changed(zone, `${left} ${spent}`)) return;
+    zone.style.setProperty('--f', String(left));
+    zone.classList.toggle('spent', spent);
+  }
+  /** The mouse steers now, and where the crosshair is then, in pixels from the middle. */
+  get byMouse() {
+    return this.mouse.steers;
+  }
+  get crosshair() {
+    return this.mouse.pixels;
+  }
+  /** It would, once the game is clicked. */
+  get wantsMouse() {
+    return this.mouse.toTake;
+  }
+  /** Straight on, whatever the mouse did last. */
+  center() {
+    this.mouse.center();
+  }
+  /** Shows the buttons on a touch screen, and lets the mouse go once there is nothing to steer. */
+  show(going: boolean) {
+    this.input.show(going);
+    this.mouse.freeUnlessWanted();
+  }
 }

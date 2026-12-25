@@ -198,8 +198,8 @@ export class Wreck {
   private kinds: InstancedBufferAttribute;
   private folk: InstancedMesh;
   private puffs: Puffs;
-  /** Told of a piece as it lands, how fast it came down, and whether that was into the sea. */
-  landed: ((wheel: boolean, sea: boolean, hard: number, at: readonly number[]) => void) | null = null;
+  /** Told of a piece as it lands, or falls into the sea, how fast it came down and where. */
+  landed: ((piece: 'wheel' | 'stick' | 'sea', hard: number, at: readonly number[]) => void) | null = null;
   private pieces: Piece[] = [];
   private pilots: Pilot[] = [];
   private d = new Object3D();
@@ -308,7 +308,7 @@ export class Wreck {
       const g = land.ground(p.x, p.z);
       const floor = Math.max(0, g) + 0.5;
       if (p.y < floor && p.vy < 0) {
-        if (p.vy < -5) this.landed?.(p.kind === WHEEL, g < 0, -p.vy, [p.x, p.y, p.z]);
+        if (p.vy < -5) this.landed?.(g < 0 ? 'sea' : p.kind === WHEEL ? 'wheel' : 'stick', -p.vy, [p.x, p.y, p.z]);
         if (g < 0) {
           for (let k = 0; k < puffs.some(7); k++)
             puffs.bit(

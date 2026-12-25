@@ -9,139 +9,156 @@ import { el } from '../../../kit/ui/dom.ts';
 import { mount } from '../../../kit/ui/mount.ts';
 import { h, type ComponentChild } from '../../../kit/ui/parts.ts';
 
-/**
- * `span` is how wide, in ems of 16, and `on` how much further the rope goes, to the other edge of a narrow screen,
- * instead of up out of the top. `lost` is what has just gone, and `how` where it went. `turn` tells one change from the
- * next, and `dyes` is which color each piece is, of what has gone too.
- */
 type Line = {
   kinds: string;
+  /** Which color each piece is, of what has gone too. */
   dyes: number[];
+  /**
+   * How wide it is, in ems of 16, and how much further the rope goes, to the other edge of a narrow screen, instead of up
+   * out of the top.
+   */
   span: number;
   on: number;
+  /** What has just gone, and where. */
   lost: string;
   how: 'gone' | 'home';
+  /** Tells one change from the next. */
   turn: number;
 };
+/** What to show of whoever's line it is. */
+type Told = {
+  /** Which color piece `i` is. */
+  dye: (i: number) => number;
+  span: number;
+  on: number;
+  /** What left it was delivered. */
+  home: boolean;
+  /** It is your own, and not that of somebody you watch. */
+  mine: boolean;
+};
+const EM = 16;
+/** Where the pieces start, how much is kept free at the other end, and the least and most from one to the next. */
+const FROM = 76;
+const END = 36;
+const TIGHT = 7;
+const LOOSE = 27;
+
+function lineOf({ kinds, dyes, span, on, lost, how, turn }: Line) {
+  const n = kinds.length;
+  const width = span * EM;
+  const all = width + on * EM;
+  const rope = (x: number) => {
+    const t = x / all;
+    return on ? 12 + 40 * t * (1 - t) : 13 - 13 * t + 52 * t * (1 - t);
+  };
+  const between = width - FROM - END;
+  // More than there is room for are only counted.
+  const room = Math.floor(between / TIGHT) + 1;
+  const place = (i: number, of: number) => {
+    const x = FROM + 12 + i * Math.min(LOOSE, between / Math.max(1, Math.min(of, room) - 1));
+    return { transform: `translate(${x.toFixed(1)}px,${rope(x).toFixed(1)}px)` };
+  };
+  const piece = (kind: string, i: number) => h(Piece, { kind: +kind, seed: dyes[i] });
+  const along = Array.from({ length: 17 }, (_, i) => `${(i * all) / 16} ${rope((i * all) / 16).toFixed(1)}`);
+  return h(
+    'svg',
+    { viewBox: `0 0 ${width} 76`, style: { width: `${span}em` }, 'aria-hidden': 'true' },
+    h(Rope, { d: `M-120 -4L${along.join('L')}L${all + 120} ${on ? -4 : -50}` }),
+    // The nearest to the plane is drawn over the next, as it is out there.
+    [...kinds.slice(0, room)]
+      .map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, piece(k, i))))
+      .reverse(),
+    [...lost.slice(0, room)].map(
+      (k, i) =>
+        i >= n &&
+        h(
+          'g',
+          { key: `${turn} ${i}`, style: place(i, lost.length) },
+          h('g', { class: `hd-hung ${how}`, style: { '--i': i - n } }, piece(k, i)),
+        ),
+    ),
+  );
+}
+/** How many are on it. An empty line says so itself. */
+function count({ kinds, lost, turn }: Line) {
+  const n = kinds.length;
+  const changed = lost ? ' less' : ' more';
+  return (
+    n > 0 &&
+    h(
+      'b',
+      { key: `n${turn}`, class: `hd-cloth hd-count${turn ? changed : ''}` },
+      n,
+      n >= rules.FULL && h('small', null, 'Full'),
+    )
+  );
+}
 /** Your line, or that of whoever is watched, in the corner. */
 export function lineBox(into: HTMLElement, signal: AbortSignal) {
-  // Where the pieces start.
-  const FROM = 76;
-  const box = mount<Line>(
-    into,
-    signal,
-    m => {
-      const n = m.kinds.length;
-      const w = m.span * 16;
-      const all = w + m.on * 16;
-      const rope = (x: number) => {
-        const t = x / all;
-        return m.on ? 12 + 40 * t * (1 - t) : 13 - 13 * t + 52 * t * (1 - t);
-      };
-      // More than there is room for are only counted.
-      const room = Math.floor((w - FROM - 36) / 7) + 1;
-      const place = (i: number, of: number) => {
-        const x = FROM + 12 + i * Math.min(27, (w - FROM - 36) / Math.max(1, Math.min(of, room) - 1));
-        return { transform: `translate(${x.toFixed(1)}px,${rope(x).toFixed(1)}px)` };
-      };
-      const piece = (kind: string, i: number) => h(Piece, { kind: +kind, seed: m.dyes[i] });
-      return [
-        h(
-          'svg',
-          { viewBox: `0 0 ${w} 76`, style: { width: `${m.span}em` }, 'aria-hidden': 'true' },
-          h(Rope, {
-            d: `M-120 -4L${Array.from({ length: 17 }, (_, i) => `${(i * all) / 16} ${rope((i * all) / 16).toFixed(1)}`).join('L')}L${all + 120} ${m.on ? -4 : -50}`,
-          }),
-          // The nearest to the plane is drawn over the next, as it is out there.
-          [...m.kinds.slice(0, room)]
-            .map((k, i) => h('g', { key: i, style: place(i, n) }, h('g', { class: 'hd-hung' }, piece(k, i))))
-            .reverse(),
-          [...m.lost.slice(0, room)].map(
-            (k, i) =>
-              i >= n &&
-              h(
-                'g',
-                { key: `${m.turn} ${i}`, style: place(i, m.lost.length) },
-                h('g', { class: `hd-hung ${m.how}`, style: { '--i': i - n } }, piece(k, i)),
-              ),
-          ),
-        ),
-        // An empty line says so itself.
-        n > 0 &&
-          h(
-            'b',
-            { key: `n${m.turn}`, class: `hd-cloth hd-count${m.turn ? (m.lost ? ' less' : ' more') : ''}` },
-            n,
-            n >= rules.FULL && h('small', null, 'Full'),
-          ),
-      ];
-    },
-    { cls: 'hd-line' },
-  );
+  const box = mount<Line>(into, signal, line => [lineOf(line), count(line)], { cls: 'hd-line' });
   box.root.setAttribute('role', 'img');
   let was: { id: number; kinds: string; dyes: number[] } | null = null;
   let turn = 0;
   let lost = '';
   let how: Line['how'] = 'gone';
   return {
-    /** `home` is whether what left it was delivered. `mine` is false for someone looking on. */
-    show(
-      who: { id: number; kinds: string } | null,
-      dye: (i: number) => number,
-      span: number,
-      on: number,
-      home: boolean,
-      mine: boolean,
-    ) {
+    show(who: { id: number; kinds: string } | null, { dye, span, on, home, mine }: Told) {
       if (!who) {
         was = null;
         box.show(null);
         return;
       }
-      if (was?.id !== who.id) {
+      const { id, kinds } = who;
+      if (was?.id !== id) {
         lost = '';
         turn = 0;
-      } else if (was.kinds !== who.kinds) {
+      } else if (was.kinds !== kinds) {
         turn++;
         how = home ? 'home' : 'gone';
-        lost = who.kinds.length < was.kinds.length ? was.kinds : '';
+        lost = kinds.length < was.kinds.length ? was.kinds : '';
       }
-      const dyes = Array.from(who.kinds, (_, i) => dye(i));
+      const dyes = Array.from(kinds, (_, i) => dye(i));
       if (lost) dyes.push(...was!.dyes.slice(dyes.length));
-      was = { id: who.id, kinds: who.kinds, dyes };
-      if (box.show({ kinds: who.kinds, dyes, span, on, lost, how, turn }))
-        box.root.ariaLabel = `${who.kinds.length} on ${mine ? 'your' : 'their'} line${who.kinds.length < rules.FULL ? '' : ', which is full'}`;
+      was = { id, kinds, dyes };
+      if (!box.show({ kinds, dyes, span, on, lost, how, turn })) return;
+      const full = kinds.length < rules.FULL ? '' : ', which is full';
+      box.root.ariaLabel = `${kinds.length} on ${mine ? 'your' : 'their'} line${full}`;
     },
   };
 }
 
+/** The windsock is this many parts, each so long. */
 const PARTS = 5;
 const LONG = 17;
+/** The windsock's cloth. The first part holds all the rest, each turning on the one before. */
+function cloth() {
+  const half = (i: number) => 11.5 - i * 1.25;
+  let part: ComponentChild = null;
+  for (let i = PARTS - 1; i >= 0; i--) {
+    const near = half(i);
+    const far = half(i + 1);
+    const color = i % 2 ? 'pale' : 'red';
+    part = h(
+      'g',
+      { class: 'hd-part', transform: i ? `translate(${LONG} 0)` : 'translate(25 25)' },
+      h(
+        'g',
+        null,
+        part,
+        i ? h('circle', { r: near - 0.4, class: color }) : null,
+        h('path', { d: `M0 ${-near}L${LONG} ${-far}V${far}L0 ${near}Z`, class: color }),
+      ),
+    );
+  }
+  return part;
+}
 /** The windsock and the pins. What is left of the boost flies straight out, and the rest hangs. */
 export function gauges(into: HTMLElement, signal: AbortSignal) {
   const root = el('div', 'hd-fuel');
   root.hidden = true;
   into.append(root);
-  const sock = mount<{ dry: boolean }>(root, signal, m => {
-    const half = (i: number) => 11.5 - i * 1.25;
-    let part: ComponentChild = null;
-    for (let i = PARTS - 1; i >= 0; i--) {
-      const a = half(i);
-      const b = half(i + 1);
-      const d = `M0 ${-a}L${LONG} ${-b}V${b}L0 ${a}Z`;
-      part = h(
-        'g',
-        { class: 'hd-part', transform: i ? `translate(${LONG} 0)` : 'translate(25 25)' },
-        h(
-          'g',
-          null,
-          part,
-          i ? h('circle', { r: a - 0.4, class: i % 2 ? 'pale' : 'red' }) : null,
-          h('path', { d, class: i % 2 ? 'pale' : 'red' }),
-        ),
-      );
-    }
-    return h(
+  const sock = mount<{ dry: boolean }>(root, signal, m =>
+    h(
       'svg',
       { viewBox: '0 0 168 136', class: m.dry ? 'dry' : '', 'aria-hidden': 'true' },
       h('path', { class: 'hd-edge', d: 'M13 15V150M152 92V150' }),
@@ -150,9 +167,9 @@ export function gauges(into: HTMLElement, signal: AbortSignal) {
       h('circle', { class: 'hd-knob', cx: 152, cy: 89, r: 4.5 }),
       h('path', { class: 'hd-thread', d: 'M15 17 25 14M15 33 25 36' }),
       h(Rope, { d: 'M15 88Q84 104 150 95' }),
-      part,
-    );
-  });
+      cloth(),
+    ),
+  );
   sock.show({ dry: false });
   sock.root.setAttribute('role', 'meter');
   sock.root.ariaLabel = 'Boost';
@@ -171,7 +188,6 @@ export function gauges(into: HTMLElement, signal: AbortSignal) {
       ),
     ),
   );
-  // The first holds all the rest, each part turning on the one before.
   const parts = [...sock.root.querySelectorAll<SVGGElement>('.hd-part>g')];
   let drawnAt = -1;
   let flying = 0;

@@ -34,82 +34,94 @@ function shown(all: rules.Plane[], myId: number, most: number) {
 }
 /** `at` is its place from the top, from 0. */
 type Row = { id: number; me: boolean; name: string; score: number; color: number; team: number; at: number };
+type Board = {
+  clock: string;
+  hurry: boolean;
+  rows: Row[];
+  /** Somebody's name is a long one. */
+  long: boolean;
+  /** What you have only just delivered. */
+  gain: number;
+};
+const clockOf = ({ clock, hurry }: Board) =>
+  h(
+    'b',
+    {
+      class: hurry ? 'hd-clock hurry' : 'hd-clock',
+      key: hurry ? clock : 'clock',
+      role: 'timer',
+      'aria-label': 'Time left',
+    },
+    clock,
+  );
+/** Always in the same order on the page, and moved to their places, so that they slide past each other. */
+const rowsOf = ({ rows, gain }: Board) =>
+  h(
+    'div',
+    { class: 'hd-rows', style: { '--n': rows.length } },
+    rows.map(row =>
+      h(
+        'p',
+        { key: row.id, class: row.me ? 'me' : '', style: { '--at': row.at } },
+        h(Mark, row),
+        h('span', null, row.name),
+        h('b', { key: row.score }, row.score),
+        row.me && gain > 0 && h('em', { key: `+${row.score}`, 'aria-hidden': 'true' }, `+${gain}`),
+      ),
+    ),
+  );
+
 export function board(into: HTMLElement, ctx: Context<rules.Settings, rules.Input>, who: Who) {
   const { myId, signal } = ctx;
-  const box = mount<{ clock: string; hurry: boolean; rows: Row[]; long: boolean; gain: number }>(
+  const box = mount<Board>(
     into,
     signal,
-    m => [
+    shown => [
       h(Hung, { w: 25 }),
-      h(
-        'div',
-        { class: m.long ? 'hd-cloth long' : 'hd-cloth' },
-        h(
-          'b',
-          {
-            class: m.hurry ? 'hd-clock hurry' : 'hd-clock',
-            key: m.hurry ? m.clock : 'clock',
-            role: 'timer',
-            'aria-label': 'Time left',
-          },
-          m.clock,
-        ),
-        // Always in the same order on the page, and moved to their places, so that they slide past each other.
-        h(
-          'div',
-          { class: 'hd-rows', style: { '--n': m.rows.length } },
-          m.rows.map(r =>
-            h(
-              'p',
-              { key: r.id, class: r.me ? 'me' : '', style: { '--at': r.at } },
-              h(Mark, r),
-              h('span', null, r.name),
-              h('b', { key: r.score }, r.score),
-              r.me && m.gain > 0 && h('em', { key: `+${r.score}`, 'aria-hidden': 'true' }, `+${m.gain}`),
-            ),
-          ),
-        ),
-      ),
+      h('div', { class: shown.long ? 'hd-cloth long' : 'hd-cloth' }, clockOf(shown), rowsOf(shown)),
     ],
     { cls: 'hd-board' },
   );
+  const byTeam = ({ teams, players }: rules.View): Row[] => {
+    const mine = players.find(p => p.id === myId);
+    const scores = teams.map((score, team) => ({ score, team }));
+    return ranked(scores, t => t.score).map(({ score, team }, at) => ({
+      score,
+      team,
+      id: team,
+      me: team === mine?.team,
+      name: rules.TEAM_NAMES[team],
+      color: 0,
+      at,
+    }));
+  };
+  const byPlayer = ({ players }: rules.View, most: number): Row[] =>
+    shown(players, myId, most).map(({ id, score, color }, at) => ({
+      id,
+      me: id === myId,
+      name: id === myId ? 'You' : who(id),
+      score,
+      color,
+      team: rules.SOLO,
+      at,
+    }));
   return {
     /** `most` is how many rows there is room for, and `gain` what you have only just delivered. */
-    show(v: rules.View, most: number, gain: number) {
-      const going = v.phase === 'play';
-      const mine = v.players.find(p => p.id === myId);
-      const rows: Row[] = v.teams.length
-        ? ranked(
-            v.teams.map((score, team) => ({ score, team })),
-            t => t.score,
-          ).map((t, at) => ({
-            ...t,
-            id: t.team,
-            me: t.team === mine?.team,
-            name: rules.TEAM_NAMES[t.team],
-            color: 0,
-            at,
-          }))
-        : shown(v.players, myId, most).map((p, at) => ({
-            id: p.id,
-            me: p.id === myId,
-            name: p.id === myId ? 'You' : who(p.id),
-            score: p.score,
-            color: p.color,
-            team: rules.SOLO,
-            at,
-          }));
-      box.show(
-        v.phase === 'over'
-          ? null
-          : {
-              clock: mmss(going ? v.left : ctx.settings.minutes * 60),
-              hurry: going && v.left <= rules.HURRY,
-              gain,
-              rows: rows.sort((a, b) => a.id - b.id),
-              long: !v.teams.length && v.players.some(p => who(p.id).length > 10),
-            },
-      );
+    show(view: rules.View, most: number, gain: number) {
+      if (view.phase === 'over') {
+        box.show(null);
+        return;
+      }
+      const going = view.phase === 'play';
+      const inTeams = view.teams.length > 0;
+      const rows = inTeams ? byTeam(view) : byPlayer(view, most);
+      box.show({
+        clock: mmss(going ? view.left : ctx.settings.minutes * 60),
+        hurry: going && view.left <= rules.HURRY,
+        gain,
+        rows: rows.sort((a, b) => a.id - b.id),
+        long: !inTeams && view.players.some(p => who(p.id).length > 10),
+      });
     },
   };
 }
@@ -124,19 +136,70 @@ type Final = {
   best: number;
   cuts: number;
 };
-/**
- * The result, on one cloth with the room's own buttons (#end) once they come: it leaves room for them at its foot and
- * says how far down
- * that is, in --at and --end, and style.css puts them there.
- */
-export function result(ctx: Context<rules.Settings, rules.Input>, who: Who) {
-  const { myId, signal, stage } = ctx;
-  const end = document.getElementById('end');
-  const over = stage.parentElement!;
-  const sheet = mount<{ head: string; teams: { n: number; team: number }[]; rows: Final[]; deeds: boolean }>(
+type Sheet = {
+  head: string;
+  teams: { n: number; team: number }[];
+  rows: Final[];
+  /** There is more to tell of everyone than their score. */
+  deeds: boolean;
+};
+const teamsOf = ({ teams }: Sheet) => {
+  const least = Math.min(...teams.map(t => t.n));
+  return h(
+    'div',
+    { class: 'hd-teams' },
+    teams.map(({ team, n }) =>
+      h(
+        'p',
+        { key: team, class: n > least ? 'won' : '' },
+        h(Mark, { team, color: 0 }),
+        rules.TEAM_NAMES[team],
+        h('b', null, n),
+      ),
+    ),
+  );
+};
+/** What there is to say of each of them. */
+function columns({ teams, rows, deeds }: Sheet): Column<Final>[] {
+  const places = !teams.length && rows.length > 1 && rows.some(r => r.score);
+  const all: Column<Final>[] = [
+    { cls: 'place', cell: r => (places ? nth(r.place) : null) },
+    { name: true, cell: r => [h(Mark, r), h('span', null, r.name)] },
+  ];
+  // Alone there is nobody to cut.
+  if (deeds && rows.length > 1) all.push({ head: 'Cuts', cell: r => r.cuts || '–' });
+  if (deeds) all.push({ head: 'Best trip', cls: 'best', cell: r => r.best || '–' });
+  all.push({ head: deeds ? 'Delivered' : undefined, cls: 'score', cell: r => r.score });
+  return all;
+}
+/** Everyone, whoever won first. */
+function finals({ players, teams, deeds }: rules.View, who: Who): Final[] {
+  const all = teams.length
+    ? ranked(
+        players,
+        p => teams[p.team],
+        p => -p.team,
+        p => p.score,
+      )
+    : ranked(players, p => p.score);
+  return all.map((p): Final => ({
+    id: p.id,
+    color: p.color,
+    score: p.score,
+    team: p.team,
+    name: who(p.id),
+    place: placeOf(players, p, q => q.score),
+    best: 0,
+    cuts: 0,
+    ...deeds?.find(d => d.id === p.id),
+  }));
+}
+/** The result, on one cloth with the room's own buttons (#end) once they come. */
+export function result({ myId, signal, stage }: Context<rules.Settings, rules.Input>, who: Who) {
+  const sheet = mount<Sheet>(
     stage,
     signal,
-    m => [
+    shown => [
       h(Hung, { w: 42 }),
       h(
         'div',
@@ -144,44 +207,12 @@ export function result(ctx: Context<rules.Settings, rules.Input>, who: Who) {
         h(
           'div',
           { class: 'hd-sum' },
-          h('h2', null, m.head),
-          m.teams.length > 0 &&
-            h(
-              'div',
-              { class: 'hd-teams' },
-              m.teams.map(t =>
-                h(
-                  'p',
-                  { key: t.team, class: t.n > Math.min(...m.teams.map(o => o.n)) ? 'won' : '' },
-                  h(Mark, { team: t.team, color: 0 }),
-                  rules.TEAM_NAMES[t.team],
-                  h('b', null, t.n),
-                ),
-              ),
-            ),
+          h('h2', null, shown.head),
+          shown.teams.length > 0 && teamsOf(shown),
           h(
             'div',
             { class: 'hd-table' },
-            Scores({
-              rows: m.rows,
-              id: r => r.id,
-              me: r => r.id === myId,
-              columns: [
-                {
-                  cls: 'place',
-                  cell: r => (m.teams.length || m.rows.length < 2 || !m.rows.some(q => q.score) ? null : nth(r.place)),
-                },
-                { name: true, cell: r => [h(Mark, r), h('span', null, r.name)] },
-                // Alone there is nobody to cut.
-                ...(m.deeds && m.rows.length > 1
-                  ? ([{ head: 'Cuts', cell: r => r.cuts || '–' }] satisfies Column<Final>[])
-                  : []),
-                ...(m.deeds
-                  ? ([{ head: 'Best trip', cls: 'best', cell: r => r.best || '–' }] satisfies Column<Final>[])
-                  : []),
-                { head: m.deeds ? 'Delivered' : undefined, cls: 'score', cell: r => r.score },
-              ],
-            }),
+            Scores({ rows: shown.rows, id: r => r.id, me: r => r.id === myId, columns: columns(shown) }),
           ),
         ),
       ),
@@ -189,59 +220,47 @@ export function result(ctx: Context<rules.Settings, rules.Input>, who: Who) {
     { cls: 'hd-result' },
   );
   sheet.root.hidden = true;
+  const fit = roomForButtons(sheet.root, stage.parentElement!, signal);
+  return {
+    show(view: rules.View) {
+      if (view.phase !== 'over') {
+        sheet.show(null);
+        return;
+      }
+      const { teams, players, deeds } = view;
+      const changed = sheet.show({
+        head: rules.headline(teams, players, id => (id === myId ? 'You' : who(id))),
+        teams: ranked(
+          teams.map((n, team) => ({ n, team })),
+          t => t.n,
+        ),
+        deeds: !!deeds && players.some(p => p.score),
+        rows: finals(view, who),
+      });
+      if (changed) fit();
+    },
+  };
+}
+/**
+ * The result leaves room for the buttons at its foot and says how far down that is, in --at and --end, and style.css
+ * puts them there.
+ */
+function roomForButtons(sheet: HTMLElement, over: HTMLElement, signal: AbortSignal) {
+  const end = document.getElementById('end');
   const fit = () => {
-    const sum = sheet.root.querySelector<HTMLElement>('.hd-sum');
-    if (!sum || sheet.root.hidden || !end) return;
+    const sum = sheet.querySelector<HTMLElement>('.hd-sum');
+    if (!sum || sheet.hidden || !end) return;
     // The room for it first, as that is what decides how tall the table may be.
     over.style.setProperty('--end', `${end.offsetHeight}px`);
     over.style.setProperty('--at', `${sum.parentElement!.offsetTop + sum.offsetTop + sum.offsetHeight}px`);
   };
-  const eye = new ResizeObserver(fit);
-  eye.observe(sheet.root);
-  eye.observe(over);
-  if (end) eye.observe(end);
+  const watch = new ResizeObserver(fit);
+  watch.observe(sheet);
+  watch.observe(over);
+  if (end) watch.observe(end);
   signal.addEventListener('abort', () => {
-    eye.disconnect();
-    for (const k of ['--at', '--end']) over.style.removeProperty(k);
+    watch.disconnect();
+    for (const name of ['--at', '--end']) over.style.removeProperty(name);
   });
-  return {
-    show(v: rules.View) {
-      if (v.phase !== 'over') {
-        sheet.show(null);
-        return;
-      }
-      const teams = ranked(
-        v.teams.map((n, team) => ({ n, team })),
-        t => t.n,
-      );
-      const all = teams.length
-        ? ranked(
-            v.players,
-            p => v.teams[p.team],
-            p => -p.team,
-            p => p.score,
-          )
-        : ranked(v.players, p => p.score);
-      const rows = all.map((p): Final => ({
-        id: p.id,
-        color: p.color,
-        score: p.score,
-        team: p.team,
-        name: who(p.id),
-        place: placeOf(v.players, p, q => q.score),
-        best: 0,
-        cuts: 0,
-        ...v.deeds?.find(d => d.id === p.id),
-      }));
-      if (
-        sheet.show({
-          head: rules.headline(v.teams, v.players, id => (id === myId ? 'You' : who(id))),
-          teams,
-          deeds: !!v.deeds && all.some(p => p.score),
-          rows,
-        })
-      )
-        fit();
-    },
-  };
+  return fit;
 }

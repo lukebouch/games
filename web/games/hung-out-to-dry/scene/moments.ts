@@ -5,6 +5,7 @@ import * as land from '../land.ts';
 import * as physics from '../physics.ts';
 import { handOver } from '../line/colors.ts';
 import type { Drawn } from '../flying/drawn.ts';
+import type { Pin } from '../line/pins.ts';
 import { paintOf } from './look.ts';
 import { DROP, FEATHER, LEAF, PEG, SPLINTER, THREAD, type Puffs } from './puffs.ts';
 import type { World } from './scene.ts';
@@ -336,11 +337,13 @@ export class Moments {
       );
   }
   /**
-   * A pin in the air, `t` seconds after it left: the band it was on springs back, and the air closes behind it. It
-   * leaves from over the wing, where it can be seen, though it counts from the plane's middle.
+   * A pin in the air: the band it was on springs back, and the air closes behind it. It leaves from over the wing of
+   * whoever fired it, `d`, where it can be seen, though it counts from the plane's middle.
    */
-  twang(s: { x: number; y: number; z: number; v: rules.Vec }, t: number, out: number, d: Drawn | undefined) {
+  twang(s: Pin, d: Drawn | undefined) {
     if (still()) return;
+    const t = s.age;
+    const out = Math.min(1, t * 12);
     const { strokes } = this.world;
     const [vx, vy, vz] = s.v;
     const x = s.x + vx * t;

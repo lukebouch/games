@@ -100,6 +100,11 @@ export class Aloft {
   get moment() {
     return this.clock.moment;
   }
+  /** Seconds until the match starts, evenly, however views come. */
+  get untilStart() {
+    const { shown } = this;
+    return shown?.phase === 'ready' ? Math.max(0, shown.time + shown.left - this.time) : 0;
+  }
   /** Nobody is looking, as in a tab in the background. */
   private asleep(now: number) {
     return now - this.framed > ASLEEP;

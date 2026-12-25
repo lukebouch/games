@@ -21,7 +21,7 @@ test('the camera never jumps as a plane goes through the hoop, or just past it',
           if (physics.step(b, physics.IDLE, 1 / 60)) break;
           eye.look(1 / 60, {
             who: 1,
-            d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
+            plane: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
             fast: false,
             hoop,
             shot: 'chase',
@@ -53,7 +53,7 @@ test('on a phone held upright your plane stays in the picture as the camera goes
         for (let i = 0; i < 180 && !physics.step(b, physics.IDLE, 1 / 60); i++) {
           eye.look(1 / 60, {
             who: 1,
-            d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
+            plane: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
             fast: false,
             hoop,
             shot: 'chase',
@@ -89,7 +89,7 @@ test('whoever looks on sees them all the way through the hoop, and the hoop too,
           b.z -= Math.cos(yaw);
           eye.look(1 / 60, {
             who: 1,
-            d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
+            plane: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
             fast: false,
             hoop,
             shot: 'hoop',
@@ -125,7 +125,7 @@ test('all who won fly in view beside the result', () => {
       for (let i = 0; i < 900; i++) {
         eye.look(1 / 30, {
           who: lap.lead,
-          d: {
+          plane: {
             ...lap.at(lap.lead, i / 30),
             v: 30,
             roll: 0,
@@ -171,7 +171,7 @@ test('a pilot who crashes under the bridge is seen coming down', () => {
           for (let i = 0; i < 400 && !physics.step(b, physics.IDLE, 1 / 60); i++)
             eye.look(1 / 60, {
               ...still,
-              d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
+              plane: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
               fallen: null,
             });
           if (Math.abs(b.x - x) > reach + 4 || Math.abs(b.z - z) > 6 || Math.abs(b.x - x) < tower - 4) continue;
@@ -181,7 +181,7 @@ test('a pilot who crashes under the bridge is seen coming down', () => {
             wreck.update(1 / 60);
             const p = wreck.pilot(1)!;
             const { at } = eye;
-            eye.look(1 / 60, { ...still, d: undefined, fallen: p });
+            eye.look(1 / 60, { ...still, plane: undefined, fallen: p });
             if (
               i > 40 &&
               Array.from({ length: 24 }, (_, k) => k / 24).some(f =>
@@ -219,7 +219,7 @@ test('the camera is not thrown by a sharp rock that goes by between it and the p
               down = physics.step(b, { ...physics.IDLE, x: turn }, 1 / 60);
               eye.look(1 / 60, {
                 who: 1,
-                d: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
+                plane: { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] },
                 fast: false,
                 hoop: land.spots()[0],
                 shot: 'chase',

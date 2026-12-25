@@ -13,6 +13,9 @@ test('a match’s log says what each line means, who played, how everyone came d
     const t = testMatch(splashdown, 1, { ...R.defaults(), party: R.SOLO, minutes: 8, fill: 3 }), m = t.m as Splashdown;
     t.run(5);
     assert.equal(lines(m).at(-1)!.k, 'stopped');
+    // Keep a person in until the first ring closes so the log includes the fight.
+    m.find(1)!.shield = Infinity;
+    t.run(160);
     t.m.leave(1);
     t.until(() => false, 900);
     assert.ok(m.result);

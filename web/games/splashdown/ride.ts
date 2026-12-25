@@ -284,9 +284,10 @@ export function ride(given: Given) {
       if (v.phase === 'ready') return `${SKIES[v.sky[0]].name} · ${v.day ? `Today: ${DAYS[v.day]?.name}` : 'Pick a place to land'}`;
       const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
       const m = mine(), w = world(), high = (m?.air || m?.rail?.on === 'balloon' && !m.rail.q.down) && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
-      // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
-      const go = m && next?.r ? Math.ceil(Math.hypot(m.x - next.x, m.z - next.z) - next.r) : 0;
-      return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in ${WAYS[bearing(m!, next!.x, next!.z)][0]}` : ''}`;
+      const final = !next && sec <= ring.s, target = final ? circleOf(ring, sec) : next;
+      const go = m && target ? Math.ceil(Math.hypot(m.x - target.x, m.z - target.z) - target.r) : 0;
+      const status = v.left === 0 ? 'Overtime' : final ? 'Final circle' : isClosing(ring, sec) ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`;
+      return `${high}${alive} left · ${status}${go > 0 ? ` · Get ${go} m further in ${WAYS[bearing(m!, target!.x, target!.z)][0]}` : ''}`;
     },
     way() { const m = mine(), ring = v?.ring, to = ring && (aheadOf(ring, left()) ?? circleOf(ring, left())); return m && to ? `It is ${WAYS[bearing(m, to.x, to.z)][1]}` : ''; },
     idle() { const m = mine(); return !!m && (!!(m.aboard || m.air) || parts.some(p => p.idle?.())); },

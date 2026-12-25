@@ -270,7 +270,7 @@ export class Hud {
     const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = teams ? [] : ranked(v.players, p => p.splats), first = me ?? solo[0];
     const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams![t], team: t, color: G.TEAM_COLORS[t] }))
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.splats, team: -1, color: colorOf(p) } : null);
-    this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.total) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30 });
+    this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.total) : v.phase === 'over' ? '0:00' : v.left === 0 ? 'OT' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30 });
     this.status.show(s.status || null);
     this.ask.show((mine || s.soul && v.phase === 'play') && s.ask ? s.ask : mine && s.lesson ? s.lesson : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     this.meters.show(mine && s.meters.length ? s.meters : null);

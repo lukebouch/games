@@ -294,7 +294,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.drop(p);
     if (this.phase.is('over')) return;
     const foes = (this.teams ? new Set(this.players.map(q => q.team)).size : this.players.length) > 1;
-    if (!this.seats.people.length || !foes && !this.alone) this.finish();
+    if (this.seats.people.every(p => p.fate) || !foes && !this.alone) this.finish();
   }
   watch() { this.full = true; }
   input(id: number, i: Input) {
@@ -424,9 +424,6 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     for (const p of this.players) if (p.alive) settle(p);
     // Once everything has moved, so that it is what a press would do now.
     for (const p of this.players) if (!isRobot(p.id) && (this.ticks + p.id) % 3 === 0) { const b = jumper(p), [to] = p.alive && !b.aboard && !b.air ? this.uses(p) : []; if (to === undefined) this.meant.delete(p.id); else this.meant.set(p.id, to ? to.is ?? USE_ELSE : USE_FIND); }
-    // With only robots left in, the rest goes by fast.
-    const { people } = this.seats;
-    if (people.length && people.every(p => p.fate)) this.phase.left = Math.max(0, this.phase.left - (R.HURRY - 1));
   }
   private play(shots: Flying[]) {
     for (const p of this.players) {
@@ -444,9 +441,10 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.guard(shots);
     this.balls.push(...shots);
     for (const p of this.players) if (p.shield) p.shield--;
-    // Time running out only closes the ring, and whoever is left is soon out of it.
-    const { size } = new Set(this.players.filter(p => !p.fate).map(p => this.sideOf(p)));
-    if (!size || size === 1 && !this.alone) this.finish();
+    const remaining = this.players.filter(p => !p.fate);
+    // The clock stays at zero in overtime. Only solo practice ends on time.
+    const decided = this.alone ? !this.phase.left : new Set(remaining.map(p => this.sideOf(p))).size <= 1;
+    if (decided || remaining.every(p => isRobot(p.id))) this.finish();
   }
   /** Into the coaster's car that is at its gate, if that is free. */
   private seatIn(p: Player) {

@@ -65,11 +65,12 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
   m.join(2, 20);
   assert.equal(m.players.length, 24); assert.equal(m.find(2)!.color, 20); assert.equal(new Set(m.players.map(p => p.color)).size, 24);
 });
-test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
-  const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 8 }, 1, 9);
-  go(G.COUNTDOWN + 6 * 60 + 60);
-  assert.match(m.result ?? m.phase.name, /at Splashdown!$/);
-  assert.equal(m.view().won?.length, 1);
+test('every man standing ends with one winner when one person remains', () => {
+  const { m, go } = setup({ party: R.SOLO, fill: 0 }, 2);
+  go(G.COUNTDOWN + 1);
+  m.leave(2);
+  go(G.GRACE * TICK + 1);
+  assert.deepEqual(m.view().won, ['P1']);
 });
 test('they walk about in the plane, which carries them along, and its walls and shut ramp keep them in', () => {
   const it = setup({ fill: 0 }), { go, body } = it, h = headingOf(it.m.flight);
@@ -278,6 +279,45 @@ test('a sentry is rare, one is carried at a time, and it stands where it is set 
   go(0.5); assert.equal(me.sentries, 1); assert.equal(m.finds.dropped.length, 1); m.finds.dropped = [];
   go(0.2, { b: K.holding(G.SENTRY), pitch: -0.4 }); go(0.2, { b: K.holding(G.SENTRY) | K.USE, pitch: -0.4 });
   assert.equal(me.sentries, 0); assert.equal(m.sentries.length, 1);
+});
+
+test('play ends as soon as the last person is out with robots still fighting', () => {
+  const { m, go, me } = setup({ party: R.SOLO, fill: 3 }, 2);
+  go(G.COUNTDOWN + 1);
+  m.leave(1); me.grace = 0;
+  m.tick();
+  assert.equal(m.phase.name, 'play');
+  m.leave(2); m.find(2)!.grace = 0;
+  m.tick();
+  assert.ok(m.players.filter(p => isRobot(p.id) && p.alive).length > 1);
+  assert.equal(m.phase.name, 'over');
+});
+
+test('the final circle stays open in overtime until one player wins', () => {
+  const { m, go } = setup({ party: R.SOLO, fill: 0 }, 2);
+  go(G.COUNTDOWN + 1);
+  for (const p of m.players) {
+    delete (p.body as Jumper).aboard;
+    Object.assign(p.body, { x: m.ring.x, z: m.ring.z });
+  }
+  m.phase.left = 1;
+  m.tick();
+  go(1);
+  assert.equal(m.phase.name, 'play');
+  assert.equal(m.phase.left, 0);
+  assert.ok(m.players.every(p => !p.fate && !p.outside));
+  m.leave(2); m.find(2)!.grace = 0;
+  m.tick();
+  assert.equal(m.phase.name, 'over');
+  assert.deepEqual(m.view().won, ['P1']);
+});
+
+test('solo practice ends on time without an opponent', () => {
+  const { m, go } = setup({ fill: 0 });
+  go(G.COUNTDOWN + 1);
+  m.phase.left = 1;
+  m.tick();
+  assert.equal(m.phase.name, 'over');
 });
 
 test('the ring always leaves time to land and look around', () => {

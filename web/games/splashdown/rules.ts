@@ -29,8 +29,6 @@ export const REACH = 1.4;
 export const RADAR = 80;
 /** Ticks of safety on landing, and once a hit has been kept off somebody altogether. */
 export const LANDED = G.ticks(2), SAVED = G.ticks(0.6);
-/** How many times faster the clock runs once no people are left in, so nobody waits long for the robots to finish. */
-export const HURRY = 8;
 
 export const INFO: GameInfo = {
   id: 'splashdown', name: 'Splashdown', players: [1, G.MOST], settings: SETTINGS,

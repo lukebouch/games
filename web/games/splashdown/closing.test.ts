@@ -7,7 +7,7 @@ import { FORETOLD, aheadOf, circleOf, inRing, isClosing, radiusOf } from './figh
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647, w = island();
 const rings = [336, 504, 672].flatMap(s => Array.from({ length: 40 }, (_, i) => closingRing(w, s, seeded(i * 7 + s))));
 
-test('it takes in the whole island, then each circle lies inside the last, down to nothing as time runs out', () => {
+test('it takes in the whole island, then each circle lies inside the last', () => {
   for (const q of rings) {
     for (const x of [-1, 1]) for (const z of [-1, 1]) assert.ok(inRing(q, q.s, x * (w.w / 2 - 0.01), z * (w.d / 2 - 0.01)));
     const all = q.stages!;
@@ -18,13 +18,17 @@ test('it takes in the whole island, then each circle lies inside the last, down 
       assert.ok(b.from <= a.to && b.to < b.from);
       const { x, z, r } = circleOf(q, b.to); assert.deepEqual({ x, z, r }, { x: b.x, z: b.z, r: b.r });
     }
-    assert.ok(Math.abs(all.at(-1)!.to) < 1e-9); assert.equal(circleOf(q, 0).r, 0); assert.ok(!inRing(q, 0, q.x, q.z));
+    const penultimate = all.at(-2)!, final = all.at(-1)!;
+    assert.equal(penultimate.r, 40); assert.ok(penultimate.to - final.from >= 30);
+    assert.equal(final.r, 15); assert.ok(final.to >= 25);
+    assert.equal(circleOf(q, 0).r, 15); assert.ok(inRing(q, 0, q.x, q.z));
+    assert.equal(aheadOf(q, 0), null); assert.ok(!isClosing(q, 0));
   }
 });
 test('no part of its edge is faster than FASTEST, and nowhere once outside is inside again', () => {
   for (const q of rings) for (let t = q.s; t > 0; t -= 0.5) {
     const a = circleOf(q, t), b = circleOf(q, t - 0.5), moved = Math.hypot(a.x - b.x, a.z - b.z);
-    assert.ok(a.r - b.r + moved <= FASTEST * 0.5 + 1e-6);
+    assert.ok(a.r - b.r + moved <= (a.r <= 105 ? 1.5 : FASTEST) * 0.5 + 1e-6);
     assert.ok(moved + b.r <= a.r + 1e-6);
   }
 });

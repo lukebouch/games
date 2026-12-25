@@ -64,6 +64,13 @@ export const pals = (
     else if (mine) offered.set(p.id, -mine.n - 1);
     else offered.delete(p.id);
   }
+  /** What one does for its person whatever else it is about. */
+  function performs(o: One) {
+    const { kind } = o.dealt;
+    // Whatever it last heard, it says, wherever it is.
+    if (kind === PARROT && h.ticks > o.next && o.pal.here) talents.repeats(o);
+    if (kind === CRAB && h.ticks % 2 && o.pal.place !== GROUND) breathes(h.find(o.by));
+  }
 
   return {
     is: 'pal',
@@ -96,9 +103,7 @@ export const pals = (
       }
       for (const o of all) {
         if ((now + o.n) % 2 === 0) minds.step(o);
-        // Whatever it last heard, it says, wherever it is.
-        if (o.dealt.kind === PARROT && o.by && now > o.next && o.pal.here) talents.repeats(o);
-        if (o.dealt.kind === CRAB && o.by && now % 2 && o.pal.place !== GROUND) breathes(h.find(o.by));
+        if (o.by) performs(o);
       }
       // On the same tick as what G is for is worked out, and after they have moved.
       if (playing) {
@@ -108,7 +113,7 @@ export const pals = (
       }
       if (wild && now % 45 === 0) {
         for (const o of all) {
-          if (o.dealt.kind === PARROT && o.by) talents.overhears(o, wild);
+          if (o.by && o.dealt.kind === PARROT) talents.overhears(o, wild);
         }
       }
       pack.settle();

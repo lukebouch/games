@@ -94,13 +94,15 @@ export const offGround = (p: Pal): boolean => !!p.leap || p.swims || p.place !==
 export function steps(m: Moves, p: Pal, about: About, dt: number, hip: number, out: number) {
   m.gait = gaitOf(m.gait, p);
   const off = offGround(p);
+  pace.hip = hip;
+  pace.about = about;
   let fast = 0;
   let down = 0;
   for (let i = 0; i < 4; i++) {
     const f = m.feet[i];
-    hangs(f, i, m, p, dt, hip, out);
+    hangs(f, i, m, p, dt, out);
     fast = Math.max(fast, Math.hypot(f.vx, f.vz));
-    if (m.fresh || off || (about.far && p.speed < 0.1)) sets(f, i, m, p, about, off);
+    if (m.fresh || off || (about.far && p.speed < 0.1)) sets(f, i, m, p, off);
     if (f.u < 0) down++;
   }
   if (off) return;
@@ -110,8 +112,6 @@ export function steps(m: Moves, p: Pal, about: About, dt: number, hip: number, o
   pace.gait = gait;
   pace.fast = fast;
   pace.long = long;
-  pace.hip = hip;
-  pace.about = about;
   const moving = p.speed > 0.12 || fast > 0.5;
   m.go += ((moving ? clamp01(p.speed / (p.kind.walk * 0.6)) : 0) - m.go) * Math.min(1, dt * 12);
   if (moving) m.round = (m.round + (fast * dt) / long) % 1;
@@ -142,7 +142,8 @@ function gaitOf(gait: number, { speed, kind }: Pal): number {
   return speed < (gait > 1 ? trots * 0.85 : trots) ? 1 : 2;
 }
 /** Where the hip over foot `i` is now, a little ahead of that sitting or lying down, and how fast that goes. */
-function hangs(f: Foot, i: number, m: Moves, p: Pal, dt: number, hip: number, out: number) {
+function hangs(f: Foot, i: number, m: Moves, p: Pal, dt: number, out: number) {
+  const { hip } = pace;
   const hind = i > 1;
   const side = i & 1 ? out : -out;
   const ahead = hind
@@ -164,11 +165,11 @@ function hangs(f: Foot, i: number, m: Moves, p: Pal, dt: number, hip: number, ou
   f.hipZ = z;
 }
 /** Puts foot `i` right under its hip, without a step. */
-function sets(f: Foot, i: number, m: Moves, p: Pal, about: About, off: boolean) {
+function sets(f: Foot, i: number, m: Moves, p: Pal, off: boolean) {
   const y = i > 1 ? p.hy : p.y;
   f.x = f.hipX;
   f.z = f.hipZ;
-  f.y = m.fresh && !off ? about.floor(f.hipX, f.hipZ, y) : y;
+  f.y = m.fresh && !off ? pace.about.floor(f.hipX, f.hipZ, y) : y;
   f.up = 0;
   f.u = -1;
 }

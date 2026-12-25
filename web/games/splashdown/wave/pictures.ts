@@ -3,9 +3,7 @@ import { bake } from '../../../engine/bake.ts';
 import { buildLevel } from '../level.ts';
 import { type Level } from '../../../engine/level.ts';
 import { Field } from '../../../engine/scene.ts';
-import { POSTER } from '../poster/style.ts';
-import { DAYS } from '../skies/days.ts';
-import { dress } from '../skies/dress.ts';
+import { byDay } from '../../../engine/lamps.ts';
 import type { View } from '../protocol.ts';
 import type { Shown, Stage } from '../parts.ts';
 import level from '../levels/island.json';
@@ -15,13 +13,13 @@ import { showWave } from './show.ts';
 export type Shot = { at: number; from: [number, number, number]; to: [number, number, number]; fov?: number };
 let field: Field, shown: Shown, tick = 0;
 const wave = [1, 0, 8, 1], frame = () => new Promise(r => requestAnimationFrame(r));
-async function open(from: number, size: number, lighting = 'Auto', day = 3) {
+async function open(from: number, size: number, lighting = 'Auto') {
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  const w = dress(buildLevel(level as unknown as Level), DAYS[day]), it = bake(w, true);
+  const w = byDay(buildLevel(level as unknown as Level)), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
-  field = new Field(canvas, { name: 'splashdown', watery: true, look: POSTER }); await field.loadWorld(w, r.value, false, false); field.lighting = lighting as typeof field.lighting;
+  field = new Field(canvas, { name: 'splashdown', watery: true }); await field.loadWorld(w, r.value, false, false); field.lighting = lighting as typeof field.lighting;
   wave[2] = from; wave[3] = size;
   const nothing = () => {};
   shown = showWave({ field, myId: 1, name: () => '', me: () => null, world: () => w, left: () => 300, tell: nothing, say: nothing, news: nothing, radio: () => null, hud: document.body, holding: () => 0, yaw: () => 0, signal: new AbortController().signal, laden: () => false, heave: () => 0, sound: nothing, splash: nothing, burst: nothing, view: () => ({ wave, tick, players: [] }) as unknown as View, colour: () => '#fff', veiled: () => false, now: () => tick / 60 } satisfies Stage);

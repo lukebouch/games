@@ -1,10 +1,10 @@
 // A rainbow: six flat stripes of ink, straight across from the sun as a real one is, so that it is never any nearer.
-import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Scene } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Scene } from 'three';
 import type { World } from '../../../engine/world.ts';
 
-const BANDS = ['#8d7cba', '#5b9ac6', '#7dc6a4', '#f6de8a', '#f4aa68', '#e9705e'];
-/** How far off it is drawn, in metres, how wide it opens from its middle, in radians, how wide it is, and how many pieces it is built of. */
-const FAR = 900, OPEN = 0.7, WIDE = 0.085, BLOCKS = 128;
+const BANDS = ['#8a4fff', '#4a6cff', '#35b8ff', '#3fe08a', '#f4ee5a', '#ff9d3c', '#ff4b4b'];
+/** How far off it is drawn, in metres, how wide it opens from its middle, in radians, how wide it is, and how many blocks it is built of. */
+const FAR = 900, OPEN = 0.7, WIDE = 0.075, BLOCKS = 72;
 const AHEAD = new Vector3(0, 0, -1);
 
 export class Bow {
@@ -18,7 +18,7 @@ export class Bow {
       idx.push(from, from + 1, from + 2, from, from + 2, from + 3);
     }
     const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    this.mesh = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: 2 }));
+    this.mesh = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: 2 }));
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
     scene.add(this.mesh);
   }
@@ -26,7 +26,7 @@ export class Bow {
   show(eye: Vector3, sun: World['sun'], bright: number) {
     this.mesh.visible = bright > 0.01;
     if (!this.mesh.visible) return;
-    this.mesh.material.opacity = Math.min(1, bright * 1.35);
+    this.mesh.material.opacity = bright * 0.55;
     this.mesh.position.copy(eye);
     this.mesh.quaternion.copy(this.q.setFromUnitVectors(AHEAD, this.way.set(-sun[0], -sun[1], -sun[2])));
   }

@@ -3,9 +3,8 @@ import * as G from '../fight/numbers.ts';
 import * as K from '../fight/messages.ts';
 import { maskSplash } from '../../../engine/splat.ts';
 import { colorOf } from './look.ts';
-import { POSE } from './models.ts';
-import { fighter } from '../poster/body.ts';
-import { NAMES, kindOf } from '../gear.ts';
+import { POSE, fighter } from './models.ts';
+import { WATER } from '../arms/soakers.ts';
 import { NAME } from '../rules.ts';
 import { Hotbar, type Slots } from './hotbar.ts';
 import { Sketch } from '../../../kit/three/sketch.ts';
@@ -41,13 +40,6 @@ const Table = ({ groups }: Board) => h('table', null, groups.map((g, i) => h('tb
   g.rows.map(p => h('tr', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}` },
     h('th', null, p.team >= 0 ? h(Badge, { team: p.team }) : h('i', { class: 'dot', style: { background: p.color } }), p.name, p.style && h('small', null, p.style)),
     p.nums.map(n => h('td', null, n)))))));
-/** The tank of the gun in hand as a drop of water, as full as it is, with what is left in it and what it is called. */
-class Drop {
-  readonly body = el('div', 'sd-tank');
-  private n = el('b', ''); private name = el('span', '');
-  constructor() { this.body.innerHTML = '<svg viewBox="0 0 58 74" aria-hidden="true"><clipPath id="sd-drop"><path d="M29 6C40 22 50 32 50 46a21 21 0 0 1-42 0C8 32 18 22 29 6z"/></clipPath><path class="in" d="M29 6C40 22 50 32 50 46a21 21 0 0 1-42 0C8 32 18 22 29 6z"/><g clip-path="url(#sd-drop)"><path d="M0 11q14.5-7 29 0t29 0v80H0z"/><path class="top" d="M0 11q14.5-7 29 0t29 0v5q-14.5 7-29 0t-29 0z"/></g><path class="rim" d="M29 6C40 22 50 32 50 46a21 21 0 0 1-42 0C8 32 18 22 29 6z"/></svg>'; this.body.append(el('p', '', this.n, this.name)); }
-  show(full: number, words: string, name: string) { css(this.body, '--n', Math.max(0, Math.min(1, full)).toFixed(2)); text(this.n, words); text(this.name, name); }
-}
 export type State = {
   v: K.View; own: K.Own; now: number; myId: number; spectating: boolean;
   /** Seconds a match is played for, and whether its friends asked to be on one side. */
@@ -88,7 +80,7 @@ function portrait(e: HTMLCanvasElement | null, c: string, team: number) {
   e.dataset.drawn = key;
   g.clearRect(0, 0, e.width, e.height);
   const s = new Sketch(g, e.width, e.height);
-  s.sticker(4).look(1.3, 1.5, -2.6, 0, 0.95, 0, 34);
+  s.look(1.3, 1.5, -2.6, 0, 0.95, 0, 34);
   fighter(s.rig.reset(), { ...POSE, c, team, pitch: -0.1 });
   s.paint();
 }
@@ -127,8 +119,9 @@ export class Hud {
   readonly root = el('div', 'sd-hud');
   private cross = el('div', 'sd-cross', el('i', ''));
   private wide = 0;
-  private drop = new Drop();
-  private ammo = el('div', 'sd-ammo', this.drop.body);
+  private cells = Array.from({ length: 20 }, () => el('i', ''));
+  private count = el('span', '');
+  private ammo = el('div', 'sd-ammo', el('div', '', ...this.cells), this.count);
   private scope = el('div', 'sd-scope');
   private tags = new Map<number, { el: HTMLElement; key: string; hidden: boolean; faint: boolean; tx: number; ty: number }>();
   private tagBox = el('div', 'sd-tags');
@@ -163,7 +156,7 @@ export class Hud {
     this.top = this.part<{ left: Score | null; right: Score | null; time: string; hurry: boolean }>('sd-top', m => [
       h(Score, { cls: 'l', side: m.left }), h('b', { class: m.hurry ? 'hurry' : '' }, m.time), h(Score, { cls: 'r', side: m.right }),
     ]);
-    this.status = this.part<string>('sd-status', s => s.split(/(\d+:\d\d)/).map((t, i) => i & 1 ? h('em', null, t) : t));
+    this.status = this.part<string>('sd-status', s => s);
     this.feed = this.part<Line[]>('sd-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.sea ? ' ran out of breath' : l.on ? [' soaked ', h(Who, l.on)] : ' soaked themselves')));
     this.radio = this.part<string>('sd-radio', s => [h('i', null), h('span', { key: s }, s)]);
     this.meters = this.part<Meter[]>('sd-meters', l => l.map(m => h('div', { key: m.label, class: m.low ? 'low' : '', style: { '--n': m.n, '--m': m.c } }, h('span', null, m.label), h('i', { role: 'progressbar', 'aria-label': m.label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.n * 100) }))));
@@ -215,17 +208,21 @@ export class Hud {
   say(s: string, now: number, seconds = 1.6) { this.note.show(s); this.noteUntil = now + seconds; this.noteShown = true; }
   /** Something is being said in passing. */
   get saying() { return this.noteShown; }
-  /** Water all over your mask, in round drops of flat colour that run together, with a pale edge and a glint on some. */
+  /** A translucent splash of water on the mask. */
   mask(seed: number) {
-    const cv = this.splash, W = 20, H = Math.max(8, Math.min(40, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16)))), k = 32, g = cv.getContext('2d')!, fill = maskSplash(seed, W, H);
-    if (cv.width !== W * k || cv.height !== H * k) { cv.width = W * k; cv.height = H * k; }
-    g.clearRect(0, 0, cv.width, cv.height);
-    const blobs = (c: string, size: number, kind: (f: number) => boolean, dx = 0, dy = 0) => {
-      g.fillStyle = c; g.beginPath();
-      fill.forEach((f, i) => { if (!kind(f)) return; const x = (i % W + 0.5 + dx) * k, y = (Math.floor(i / W) + 0.5 + dy) * k, r = size * k * (0.86 + (i * 7919 % 13) / 46); g.moveTo(x + r, y); g.arc(x, y, r, 0, 7); });
-      g.fill();
-    };
-    blobs('#eafaf4', 0.9, f => f > 0); blobs('#2f97a2', 0.78, f => f > 0); blobs('#5cc4cf', 0.74, f => f === 1 || f === 3, -0.08, -0.08); blobs('#eafaf4', 0.24, f => f === 3, -0.15, -0.2);
+    const cv = this.splash, W = 20, H = Math.max(8, Math.min(20, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
+    const g = cv.getContext('2d', { willReadFrequently: true })!, off = cv.hidden || cv.classList.contains('off') || cv.width !== W || cv.height !== H;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    // Another hit while the last is still on paints over it.
+    const img = off ? g.createImageData(W, H) : g.getImageData(0, 0, W, H), n = parseInt(WATER.slice(1), 16), fill = maskSplash(seed, W, H);
+    const shade = [0, 1, 0.64, 0], rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
+    for (let i = 0; i < W * H; i++) {
+      const f = fill[i];
+      if (!f) continue;
+      for (let k = 0; k < 3; k++) img.data[i * 4 + k] = f === 3 ? rgb[k] + (255 - rgb[k]) * 0.9 : rgb[k] * shade[f];
+      img.data[i * 4 + 3] = f !== 3 ? 150 : 255;
+    }
+    g.putImageData(img, 0, 0);
     cv.className = 'sd-splash'; show(cv, true); void cv.offsetWidth;
     cv.classList.add('full');
   }
@@ -257,7 +254,12 @@ export class Hud {
       const ak = `${s.gun}|${s.ammo}|${s.spare}|${s.reload}|${s.hopper}`;
       if (ak !== this.lastAmmoKey) {
         this.lastAmmoKey = ak;
-        this.drop.show(s.reload > 0 ? 1 - s.reload / s.refill : s.ammo / s.hopper, s.reload > 0 ? '…' : tank(s.ammo, s.hopper), `${NAMES[kindOf({ gun: s.gun })]}${s.spare ? ` · +${Math.ceil(s.spare / s.hopper)}` : ''}`);
+        css(this.ammo, '--c', WATER);
+        // A large tank uses the full row of cells.
+        const k = Math.min(s.hopper, this.cells.length);
+        const n = s.reload > 0 ? Math.floor((1 - s.reload / s.refill) * k) : Math.ceil(s.ammo / s.hopper * k);
+        this.cells.forEach((e, i) => { show(e, i < k); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
+        text(this.count, s.reload > 0 ? '…' : tank(s.ammo, s.hopper, s.spare));
         this.ammo.classList.toggle('low', s.ammo <= s.hopper / 5 || s.reload > 0);
       }
     }

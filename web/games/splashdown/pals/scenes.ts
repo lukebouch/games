@@ -39,29 +39,29 @@ SCENES[DOG] = (r, n, _, far) => {
   r.box(0.92, 0.05, 0.24, PALE, 0, 0.38, 0.35); if (far < 2) r.box(0.8, 0.05, 0.22, PALE, 0, 0.38, -0.35);
   if (far < 2) {
     // One oar across it and one on the sand, a cap left on the seat, and a rope that goes nowhere.
-    r.push().move(0.15, 0.55, 0.05).ry(1.25).rz(0.05).bone(0, 0, 0.85, 0, 0, -0.8, 0.055, 0.055, PALE).ball(0.19, 0.045, 0.5, WHITE, 0, 0, -0.95).pop();
+    r.push().move(0.15, 0.55, 0.05).ry(1.25).rz(0.05).box(0.05, 0.05, 1.7, PALE).box(0.17, 0.035, 0.42, WHITE, 0, 0, -0.95).pop();
     if (!far) r.box(0.2, 0.05, 0.2, '#2f3c66', 0.1, 0.43, 0.35).box(0.17, 0.08, 0.17, '#2f3c66', 0.1, 0.48, 0.37).box(0.18, 0.02, 0.09, '#1c2440', 0.1, 0.42, 0.22).box(0.05, 0.04, 0.02, '#ffc93f', 0.1, 0.47, 0.28);
   }
   r.pop();
   if (far > 1) return;
-  r.push().move(0.75, 0.03, 1.05).ry(0.7).bone(0, 0, 0.8, 0, 0, -0.75, 0.05, 0.05, PALE).ball(0.19, 0.04, 0.5, WHITE, 0, 0, -0.9).pop();
-  if (!far) for (let i = 0; i < 6; i++) r.push().move(1.3 - i * 0.12 + 0.1 * Math.sin(i * 1.7), 0.02, -1.35 - i * 0.2).ry(0.5 * Math.cos(i * 1.7)).pill(0.055, 0.04, 0.28, '#e9d9b0').pop();
+  r.push().move(0.75, 0.03, 1.05).ry(0.7).box(0.05, 0.04, 1.6, PALE).box(0.17, 0.03, 0.42, WHITE, 0, 0, -0.9).pop();
+  if (!far) for (let i = 0; i < 6; i++) r.push().move(1.3 - i * 0.12 + 0.1 * Math.sin(i * 1.7), 0.02, -1.35 - i * 0.2).ry(0.5 * Math.cos(i * 1.7)).box(0.05, 0.035, 0.24, '#e9d9b0').pop();
   // Boots went down to the water, and none came back.
-  if (!far) for (let i = 0; i < 7; i++) r.push().move(0.35 + (i & 1 ? 0.12 : -0.12), 0.006, 0.9 - i * 0.48).ry(0.08 * Math.sin(i * 3)).ball(0.13, 0.014, 0.32, '#d3b779').pop();
+  if (!far) for (let i = 0; i < 7; i++) r.push().move(0.35 + (i & 1 ? 0.12 : -0.12), 0.006, 0.9 - i * 0.48).ry(0.08 * Math.sin(i * 3)).box(0.12, 0.012, 0.28, '#d3b779').pop();
 };
 /** At the water's edge, with a sign to say who has the right of way. */
 SCENES[DUCK] = (r, n, _, far) => {
-  r.can(0.09, 1.25, 0.09, WOOD, 1.5, 0.625, 0.35).push().move(1.5, 1.42, 0.3).rz(Math.PI / 4).box(0.52, 0.52, 0.05, '#ffd23f').box(0.45, 0.45, 0.055, '#ffe27a').pop();
+  r.up(0.09, 1.25, 0.09, WOOD, 1.5, 0, 0.35).push().move(1.5, 1.42, 0.3).rz(Math.PI / 4).box(0.52, 0.52, 0.05, '#ffd23f').box(0.45, 0.45, 0.055, '#ffe27a').pop();
   if (far > 1) return;
   // The duck on it, and three more after.
   r.push().move(1.5, 1.42, 0.265); r.box(0.17, 0.09, 0.02, '#2b2c38', 0.06, 0, 0).box(0.07, 0.09, 0.02, '#2b2c38', 0.14, 0.08, 0).box(0.05, 0.03, 0.02, '#e8483c', 0.19, 0.07, 0); for (let i = 0; i < 3; i++) r.box(0.05, 0.045, 0.02, '#2b2c38', -0.07 - i * 0.075, -0.02, 0).box(0.025, 0.03, 0.02, '#2b2c38', -0.05 - i * 0.075, 0.015, 0); r.pop();
-  for (let i = 0; i < 7; i++) { const x = -1.5 + some(n, i) * 0.8, z = -0.5 + some(n, i + 9) * 1.4, h = 0.9 + some(n, i + 20) * 0.5; r.push().move(x, 0, z).rz((some(n, i + 30) - 0.5) * 0.25).can(0.03, h, 0.03, '#6f9a45', 0, (h) / 2, 0); if (i % 2) r.can(0.075, 0.2, 0.075, '#7a4a2c', 0, h - 0.08 + 0.1, 0); else if (!far) r.push().rz(0.5).up(0.05, h * 0.6, 0.02, '#83b356').pop(); r.pop(); }
+  for (let i = 0; i < 7; i++) { const x = -1.5 + some(n, i) * 0.8, z = -0.5 + some(n, i + 9) * 1.4, h = 0.9 + some(n, i + 20) * 0.5; r.push().move(x, 0, z).rz((some(n, i + 30) - 0.5) * 0.25).up(0.03, h, 0.03, '#6f9a45'); if (i % 2) r.up(0.075, 0.2, 0.075, '#7a4a2c', 0, h - 0.08, 0); else if (!far) r.push().rz(0.5).up(0.05, h * 0.6, 0.02, '#83b356').pop(); r.pop(); }
   // Somebody's sandwich.
   if (!far) { r.push().move(0.55, 0.02, 0.75).ry(0.6).box(0.24, 0.05, 0.22, '#f0cf96', 0, 0.02, 0).box(0.25, 0.025, 0.23, '#8dc958', 0, 0.055, 0).box(0.24, 0.05, 0.22, '#f0cf96', 0.02, 0.09, 0.01).pop(); for (let i = 0; i < 6; i++) r.box(0.035, 0.02, 0.035, '#f7e2b4', 0.2 + some(n, i + 50) * 0.7, 0.012, 0.35 + some(n, i + 60) * 0.7); }
 };
 /** It points everywhere, which is no help. */
 SCENES[PARROT] = (r, n, _, far) => {
-  r.can(0.14, 2.26, 0.14, WOOD, 0, 1.13, 0).can(0.2, 0.06, 0.2, DARK, 0, 2.27, 0); if (far < 2) r.can(0.3, 0.1, 0.3, IRON, 0, 0.05, 0).can(0.22, 0.16, 0.22, SHADE, 0, 0.08, 0);
+  r.up(0.14, 2.26, 0.14, WOOD).up(0.2, 0.06, 0.2, DARK, 0, 2.24, 0); if (far < 2) r.up(0.3, 0.1, 0.3, IRON).up(0.22, 0.16, 0.22, SHADE);
   for (let i = 0; i < 4; i++) {
     const c = [RED, '#2f8fd8', '#ffc22e', '#3fb06a'][(i + n) % 4], l = 0.72 + some(n, i) * 0.2;
     r.push().move(0, 2.05 - i * 0.27, 0).ry(some(n, i + 5) * 6.28).rz((some(n, i + 11) - 0.5) * 0.16).box(l, 0.2, 0.05, c, l / 2 - 0.12, 0, -0.08).push().move(l - 0.14, 0, -0.08).rz(Math.PI / 4).box(0.142, 0.142, 0.05, c).pop();
@@ -74,41 +74,41 @@ SCENES[PARROT] = (r, n, _, far) => {
 /** A hollow in the snow, and a scarf on a stick, which the fox has once somebody has given it that. */
 SCENES[FOX] = (r, n, done, far, t) => {
   const c = TRIMS[n % 6], SNOW = '#ffffff', BLUE = '#dfeaf5';
-  for (let i = 0; i < 9; i++) { const a = 0.75 + i * 0.6, w = 0.36 + some(n, i) * 0.2; r.push().move(Math.sin(a) * 0.82, 0.04, Math.cos(a) * 0.74).ry(a).ball(w * 1.2, 0.2 + some(n, i + 9) * 0.16, 0.4, i % 3 ? SNOW : BLUE).pop(); }
-  r.ball(1.4, 0.07, 1.25, '#e8f0f8', 0, 0.03, 0.05);
-  r.push().move(0.95, 0, 0.42).rz(-0.08).can(0.055, 1.55, 0.055, DARK, 0, 0.775, 0); if (far < 2) r.push().move(0, 0.95, 0).rz(0.9).can(0.035, 0.32, 0.035, DARK, 0, 0.16, 0).pop();
-  if (!done) { r.ball(0.15, 0.15, 0.15, c, 0, 1.4, 0).move(0, 1.42, 0).ry(-0.7); for (let i = 0; i < 4; i++) { r.ry(0.2 * Math.sin(t * 3.1 - i * 0.9)).rx(i ? 0.02 : -0.28); r.box(0.03, 0.17, 0.2, c, 0, 0, 0.12); if (far < 2) r.box(0.034, 0.174, 0.045, WHITE, 0, 0, 0.12); r.move(0, 0, 0.18); } }
+  for (let i = 0; i < 9; i++) { const a = 0.75 + i * 0.6, w = 0.36 + some(n, i) * 0.2; r.push().move(Math.sin(a) * 0.82, 0.04, Math.cos(a) * 0.74).ry(a).box(w, 0.16 + some(n, i + 9) * 0.14, 0.3, i % 3 ? SNOW : BLUE).pop(); }
+  r.box(1.15, 0.05, 1, '#e8f0f8', 0, 0.03, 0.05);
+  r.push().move(0.95, 0, 0.42).rz(-0.08).up(0.055, 1.55, 0.055, DARK); if (far < 2) r.push().move(0, 0.95, 0).rz(0.9).up(0.035, 0.32, 0.035, DARK).pop();
+  if (!done) { r.box(0.13, 0.13, 0.13, c, 0, 1.4, 0).move(0, 1.42, 0).ry(-0.7); for (let i = 0; i < 4; i++) { r.ry(0.2 * Math.sin(t * 3.1 - i * 0.9)).rx(i ? 0.02 : -0.28); r.box(0.03, 0.17, 0.2, c, 0, 0, 0.12); if (far < 2) r.box(0.034, 0.174, 0.045, WHITE, 0, 0, 0.12); r.move(0, 0, 0.18); } }
   r.pop();
   if (far) return;
-  for (let i = 0; i < 9; i++) r.ball(0.085, 0.012, 0.1, '#cfdfee', -0.5 - i * 0.16 + (i & 1 ? 0.05 : -0.05), 0.006, -0.75 - i * 0.2);
+  for (let i = 0; i < 9; i++) r.box(0.075, 0.01, 0.085, '#cfdfee', -0.5 - i * 0.16 + (i & 1 ? 0.05 : -0.05), 0.006, -0.75 - i * 0.2);
 };
 /** It rattles, and the lid goes up and down. */
 SCENES[RACCOON] = (r, n, done, far, t) => {
-  const c = ['#8b94a5', '#6f9a6b', '#7f93b8'][n % 3], lid = (r: Rig) => { r.can(0.76, 0.07, 0.76, c); if (far < 2) r.can(0.56, 0.06, 0.56, SHADE, 0, 0.045, 0).pill(0.22, 0.05, 0.05, '#4a5160', 0, 0.11, 0); };
+  const c = ['#8b94a5', '#6f9a6b', '#7f93b8'][n % 3], lid = (r: Rig) => { r.box(0.74, 0.06, 0.6, c).box(0.6, 0.06, 0.74, c); if (far < 2) r.box(0.5, 0.05, 0.5, SHADE, 0, 0.045, 0).box(0.2, 0.035, 0.05, '#4a5160', 0, 0.12, 0).box(0.035, 0.07, 0.05, '#4a5160', -0.09, 0.09, 0).box(0.035, 0.07, 0.05, '#4a5160', 0.09, 0.09, 0); };
   r.push();
   if (done) r.move(0.1, 0.32, 0.1).ry(0.5).rx(-Math.PI / 2 + 0.05).move(0, -0.4, 0);
   // Round, near enough, with nothing in the middle.
-  r.can(0.65, 0.72, 0.65, c, 0, 0.38, 0, 1.08).can(0.67, 0.05, 0.67, SHADE, 0, 0.58, 0).can(0.655, 0.05, 0.655, SHADE, 0, 0.2, 0).can(0.72, 0.06, 0.72, '#aab3c3', 0, 0.735, 0);
-  r.can(0.6, 0.012, 0.6, '#3a3f4b', 0, 0.765, 0); if (far < 2) for (const s of [-1, 1]) r.box(0.04, 0.05, 0.2, '#4a5160', s * 0.36, 0.55, 0);
+  for (let i = 0; i < 8; i++) r.push().ry(i * Math.PI / 4).move(0, 0.38, 0.3).box(0.27, 0.72, 0.04, i & 1 ? c : '#9aa3b4').box(0.28, 0.045, 0.055, SHADE, 0, 0.2, 0).box(0.28, 0.045, 0.055, SHADE, 0, -0.18, 0).box(0.285, 0.05, 0.06, '#aab3c3', 0, 0.355, 0).pop();
+  r.box(0.54, 0.05, 0.54, '#3a3f4b', 0, 0.04, 0); if (far < 2) for (const s of [-1, 1]) r.box(0.04, 0.05, 0.2, '#4a5160', s * 0.36, 0.55, 0);
   r.pop();
   if (done) { r.push().move(-0.75, 0.05, -0.25).rx(0.08).rz(-0.1); lid(r); r.pop(); }
   else { const up = Math.max(0, Math.sin(t * 2.3)) * 0.14 + 0.02 * Math.abs(Math.sin(t * 21)) * (Math.sin(t * 2.3) < -0.4 ? 1 : 0); r.push().move(0, 0.99 + up, 0.06).rx(-0.2 - up).rz(0.12 * Math.sin(t * 1.3)); lid(r); r.pop(); }
   if (far > 1) return;
   // Everything it didn't want.
-  r.push().move(0.72, 0.14, 0.3).rz(0.2).ball(0.48, 0.38, 0.46, '#3d4350').can(0.18, 0.14, 0.18, '#3d4350', 0.02, 0.2, 0, 1.3).pop(); if (far) return;
+  r.push().move(0.72, 0.14, 0.3).rz(0.2).box(0.42, 0.3, 0.4, '#3d4350').box(0.2, 0.1, 0.2, '#3d4350', 0.02, 0.19, 0).pop(); if (far) return;
   r.push().move(-0.62, 0.03, 0.45).ry(0.6).box(0.36, 0.05, 0.36, '#e9dcc0').rx(-0.9).move(0, 0.16, -0.24).box(0.36, 0.36, 0.03, '#e9dcc0').box(0.2, 0.2, 0.035, RED).pop();
   r.push().move(0.35, 0.03, -0.62).ry(1.1).box(0.22, 0.025, 0.025, WHITE); for (let i = 0; i < 3; i++) r.box(0.02, 0.025, 0.1, WHITE, -0.06 + i * 0.05, 0, 0); r.box(0.06, 0.03, 0.08, WHITE, 0.13, 0, 0).box(0.03, 0.03, 0.12, WHITE, -0.12, 0, 0).pop();
   r.push().move(-0.35, 0.07, -0.6).ry(0.4).rz(1.5).box(0.12, 0.17, 0.12, '#5fb56b').box(0.125, 0.06, 0.125, WHITE).pop().push().move(-0.9, 0.03, 0.05).ry(2).box(0.08, 0.04, 0.2, '#ffd23f').rx(0.5).box(0.06, 0.03, 0.14, '#ffe79a', 0, 0.02, 0.1).pop();
 };
 /** A gate, with not much fence, a great deal of mud, and four small boots outside it. */
 SCENES[PIGLET] = (r, n, done, far, t) => {
-  for (const [x, h] of [[-0.8, 1.15], [1, 1.15], [-1.4, 0.9], [1.6, 0.9]]) r.can(0.13, h, 0.13, WOOD, x, (h) / 2, 0).can(0.17, 0.05, 0.17, PALE, x, h + 0.025, 0);
+  for (const [x, h] of [[-0.8, 1.15], [1, 1.15], [-1.4, 0.9], [1.6, 0.9]]) r.up(0.13, h, 0.13, WOOD, x, 0, 0).up(0.17, 0.05, 0.17, PALE, x, h, 0);
   for (const s of [-1.1, 1.3]) for (const y of [0.32, 0.66]) r.push().move(s, y, 0).rz(s < 0 ? 0.05 : -0.06).box(0.6, 0.1, 0.05, PALE).pop();
   r.push().move(-0.72, 0, 0).ry(1.75 * done + (done ? 0.03 * Math.sin(t * 1.1) : 0)); for (const y of [0.22, 0.46, 0.7, 0.94]) r.box(1.58, 0.085, 0.045, WHITE, 0.8, y, 0); r.box(0.09, 0.86, 0.055, WHITE, 0.06, 0.58, 0).box(0.09, 0.86, 0.055, WHITE, 1.54, 0.58, 0);
   if (far < 2) r.push().move(0.8, 0.58, -0.01).rz(0.45).box(1.62, 0.075, 0.05, WHITE).pop().box(0.1, 0.05, 0.12, IRON, 1.55, 0.78, 0); r.pop();
-  const MUD = '#7a5338', WET = '#8f6646'; r.can(1.6, 0.02, 1.35, MUD, 0.12, 0.012, 1.05).can(0.95, 0.02, 0.75, WET, 0.1, 0.018, 1.05); if (far) return;
-  for (let i = 0; i < 6; i++) r.push().move(-0.7 + some(n, i) * 1.7, 0.03, 0.55 + some(n, i + 7) * 1.1).ry(some(n, i + 14) * 3).ball(0.17, 0.08, 0.15, MUD).pop();
-  if (!done) for (let i = 0; i < 4; i++) { const c = TRIMS[n % 6], x = -0.5 + i * 0.2, z = -0.42 - 0.05 * (i & 1); r.push().move(x, 0, z).ry((some(n, i + 30) - 0.5) * 0.8); if (i === 2) r.rz(1.45).move(0.06, -0.06, 0); r.can(0.125, 0.15, 0.125, c, 0, 0.075, 0).up(0.13, 0.045, 0.19, c, 0, 0, -0.035).can(0.132, 0.022, 0.132, WHITE, 0, 0.151, 0).can(0.09, 0.006, 0.09, '#2b2c38', 0, 0.163, 0).pop(); }
+  const MUD = '#7a5338', WET = '#8f6646'; r.box(1.5, 0.02, 0.9, MUD, 0.1, 0.012, 1.05).box(1, 0.02, 1.35, MUD, 0.15, 0.013, 1.05).box(0.8, 0.02, 0.6, WET, 0.1, 0.018, 1.05); if (far) return;
+  for (let i = 0; i < 6; i++) r.push().move(-0.7 + some(n, i) * 1.7, 0.03, 0.55 + some(n, i + 7) * 1.1).ry(some(n, i + 14) * 3).box(0.14, 0.06, 0.12, MUD).pop();
+  if (!done) for (let i = 0; i < 4; i++) { const c = TRIMS[n % 6], x = -0.5 + i * 0.2, z = -0.42 - 0.05 * (i & 1); r.push().move(x, 0, z).ry((some(n, i + 30) - 0.5) * 0.8); if (i === 2) r.rz(1.45).move(0.06, -0.06, 0); r.up(0.125, 0.15, 0.125, c).up(0.13, 0.045, 0.19, c, 0, 0, -0.035).up(0.132, 0.022, 0.132, WHITE, 0, 0.14, 0).up(0.09, 0.006, 0.09, '#2b2c38', 0, 0.16, 0).pop(); }
 };
 /** Easy enough to get up. */
 SCENES[KID] = (r, n, _, far) => {
@@ -118,7 +118,7 @@ SCENES[KID] = (r, n, _, far) => {
   r.box(0.5, 0.05, 0.4, MOSS, 0.42, 1.34, -0.35).box(0.42, 0.05, 0.3, MOSS, -0.45, 0.74, 0.5).push().move(-0.3, 1.02, -0.57).rz(0.35).box(0.5, 0.05, 0.02, B).pop().push().move(0.3, 0.42, -0.63).rz(-0.2).box(0.62, 0.05, 0.02, '#6c717c').pop();
   // It has eaten everything there was up there.
   if (!far) for (let i = 0; i < 5; i++) r.push().move((some(n, i) - 0.5) * 0.7, 1.72, 0.08 + (some(n, i + 5) - 0.5) * 0.6).rz((some(n, i + 9) - 0.5) * 0.5).up(0.022, 0.06 + some(n, i + 3) * 0.06, 0.022, '#6fa24c').pop();
-  if (!far) for (let i = 0; i < 4; i++) { const x = -1 + i * 0.62, z = -0.95 + 0.3 * Math.sin(i * 2.4); r.can(0.02, 0.15, 0.02, '#6fa24c', x, 0.075, z).can(0.09, 0.035, 0.09, WHITE, x, 0.1675, z).can(0.04, 0.045, 0.04, '#ffc93f', x, 0.1725, z); }
+  if (!far) for (let i = 0; i < 4; i++) { const x = -1 + i * 0.62, z = -0.95 + 0.3 * Math.sin(i * 2.4); r.up(0.02, 0.15, 0.02, '#6fa24c', x, 0, z).up(0.09, 0.035, 0.09, WHITE, x, 0.15, z).up(0.04, 0.045, 0.04, '#ffc93f', x, 0.15, z); }
   r.pop();
 };
 /** Tea for two, and a cup that somebody lives in. */
@@ -127,15 +127,15 @@ SCENES[CRAB] = (r, n, _, far, t) => {
   for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) if (far < 2) r.box(0.36, 0.014, 0.36, i + j & 1 ? a : WHITE, (i - 2) * 0.36, 0.012 + (i + j & 1) * 0.002, (j - 1.5) * 0.36);
   if (far > 1) r.box(1.8, 0.016, 1.44, a, 0, 0.012, 0);
   // To be seen from along the beach.
-  r.push().move(-0.95, 0, 0.75).rz(-0.1).rx(0.09 + 0.012 * Math.sin(t * 1.4)).can(0.045, 1.95, 0.045, WHITE, 0, 0.975, 0).move(0, 1.86, 0); for (let i = 0; i < 8; i++) r.push().ry(i * Math.PI / 4).rx(0.42).box(0.72, 0.028, 0.92, i & 1 ? a : WHITE, 0, 0.1 + (i & 1) * 0.004, -0.46).pop(); r.can(0.07, 0.14, 0.07, a, 0, 0.17, 0).pop();
+  r.push().move(-0.95, 0, 0.75).rz(-0.1).rx(0.09 + 0.012 * Math.sin(t * 1.4)).up(0.045, 1.95, 0.045, WHITE).move(0, 1.86, 0); for (let i = 0; i < 8; i++) r.push().ry(i * Math.PI / 4).rx(0.42).box(0.72, 0.028, 0.92, i & 1 ? a : WHITE, 0, 0.1 + (i & 1) * 0.004, -0.46).pop(); r.up(0.07, 0.14, 0.07, a, 0, 0.1, 0).pop();
   if (far > 1) { r.pop(); return; }
   // A basket, a pot of tea and a cake with a slice gone.
   r.push().move(-0.48, 0, 0.36).ry(0.3).up(0.46, 0.25, 0.32, '#c98f4f').up(0.48, 0.045, 0.34, '#a9764a', 0, 0.23, 0); if (!far) r.box(0.03, 0.26, 0.03, '#a9764a', -0.2, 0.36, 0).box(0.03, 0.26, 0.03, '#a9764a', 0.2, 0.36, 0).box(0.42, 0.03, 0.03, '#a9764a', 0, 0.48, 0).box(0.3, 0.03, 0.2, a, 0.02, 0.27, 0).box(0.07, 0.2, 0.07, '#5fb56b', 0.12, 0.36, 0.02); r.pop();
-  r.push().move(-0.12, 0.02, 0).ry(-0.7).up(0.24, 0.18, 0.18, WHITE).up(0.18, 0.18, 0.24, WHITE).can(0.15, 0.03, 0.15, a, 0, 0.195, 0).can(0.04, 0.04, 0.04, a, 0, 0.23, 0); if (!far) r.push().move(0.15, 0.1, 0).rz(-0.7).box(0.05, 0.16, 0.05, WHITE).pop().box(0.03, 0.12, 0.03, WHITE, -0.17, 0.1, 0).box(0.06, 0.03, 0.03, WHITE, -0.14, 0.16, 0).box(0.06, 0.03, 0.03, WHITE, -0.14, 0.04, 0); r.pop();
-  if (!far) r.push().move(0.15, 0.02, 0.42).can(0.36, 0.02, 0.36, WHITE, 0, 0.01, 0).up(0.26, 0.12, 0.13, '#ffd9b0', 0, 0.02, 0.065).can(0.13, 0.12, 0.13, '#ffd9b0', -0.065, 0.08, -0.065).up(0.262, 0.04, 0.132, '#f7a8c0', 0, 0.12, 0.065).can(0.132, 0.04, 0.132, '#f7a8c0', -0.065, 0.14, -0.065).can(0.045, 0.05, 0.045, RED, -0.06, 0.185, 0.06).pop();
-  r.can(0.3, 0.02, 0.3, WHITE, 0.32, 0.03, -0.2); if (!far) r.can(0.2, 0.012, 0.2, a, 0.32, 0.042, -0.2);
+  r.push().move(-0.12, 0.02, 0).ry(-0.7).up(0.24, 0.18, 0.18, WHITE).up(0.18, 0.18, 0.24, WHITE).up(0.15, 0.03, 0.15, a, 0, 0.18, 0).up(0.04, 0.04, 0.04, a, 0, 0.21, 0); if (!far) r.push().move(0.15, 0.1, 0).rz(-0.7).box(0.05, 0.16, 0.05, WHITE).pop().box(0.03, 0.12, 0.03, WHITE, -0.17, 0.1, 0).box(0.06, 0.03, 0.03, WHITE, -0.14, 0.16, 0).box(0.06, 0.03, 0.03, WHITE, -0.14, 0.04, 0); r.pop();
+  if (!far) r.push().move(0.15, 0.02, 0.42).up(0.36, 0.02, 0.36, WHITE).up(0.26, 0.12, 0.13, '#ffd9b0', 0, 0.02, 0.065).up(0.13, 0.12, 0.13, '#ffd9b0', -0.065, 0.02, -0.065).up(0.262, 0.04, 0.132, '#f7a8c0', 0, 0.12, 0.065).up(0.132, 0.04, 0.132, '#f7a8c0', -0.065, 0.12, -0.065).up(0.045, 0.05, 0.045, RED, -0.06, 0.16, 0.06).pop();
+  r.up(0.3, 0.02, 0.3, WHITE, 0.32, 0.02, -0.2); if (!far) r.up(0.2, 0.012, 0.2, a, 0.32, 0.036, -0.2);
   // Its own cup, and one with some tea still in it.
-  if (!far) { r.push().move(0.66, 0.02, 0.2).can(0.28, 0.02, 0.28, WHITE, 0, 0.01, 0).move(0, 0.02, 0).ry(0.8).scale(0.8); cup(r, 0, far); r.pop(); r.push().move(0.52, 0.03, -0.05).ry(0.5).box(0.02, 0.012, 0.16, IRON).box(0.045, 0.014, 0.055, IRON, 0, 0, -0.1).pop(); }
+  if (!far) { r.push().move(0.66, 0.02, 0.2).up(0.28, 0.02, 0.28, WHITE).move(0, 0.02, 0).ry(0.8).scale(0.8); cup(r, 0, far); r.pop(); r.push().move(0.52, 0.03, -0.05).ry(0.5).box(0.02, 0.012, 0.16, IRON).box(0.045, 0.014, 0.055, IRON, 0, 0, -0.1).pop(); }
   r.pop();
 };
 /** Draws the scene of one of the kinds. `n` is what makes it a little unlike another of its sort, `done` goes from 0 to 1 once its animal has been taken along, and `t` is seconds. */

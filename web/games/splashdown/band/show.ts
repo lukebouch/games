@@ -16,6 +16,7 @@ import type { View } from '../protocol.ts';
 import { today } from '../skies/today.ts';
 import { beatNow } from '../sound/player.ts';
 import { dark } from '../sound/wilds.ts';
+import { ball } from '../toys/craft.ts';
 import { creak } from '../toys/sounds.ts';
 import { strew, strewn } from '../toys/toy.ts';
 import { MADE, MAKES, PLANK, PLAYS, POSES, SET, SITS, bands, turnOf, type One } from './company.ts';
@@ -177,7 +178,7 @@ export const showBand: Show = s => {
     for (let i = 0; i < many; i++) {
       const f = (beat / 4 + i / many) % 1, n = Math.floor(beat / 4 + i / many) * 7 + i * 3 + p.id, side = Math.sin(n * 2.4), k = Math.min(1, f * 7, (1 - f) * 3) * (0.8 + d * 0.012);
       r.reset().move(p.at.x + side * (0.35 + f * 0.6), p.y + 1.85 + f * 1.35, p.at.z + Math.cos(n * 1.7) * 0.4).ry(c2).rz(0.16 * Math.sin(f * 9 + n)).scale(k);
-      r.ball(0.16, 0.12, 0.05, c, 0, 0, 0).pill(0.034, 0.28, 0.034, c, 0.062, 0.12, 0); if (n % 3) r.pill(0.11, 0.06, 0.034, c, 0.1, 0.23, 0); else r.ball(0.16, 0.12, 0.05, c, 0.22, 0.02, 0).pill(0.034, 0.28, 0.034, c, 0.282, 0.14, 0).pill(0.25, 0.055, 0.034, c, 0.17, 0.26, 0);
+      r.box(0.13, 0.09, 0.03, c, 0, 0, 0).box(0.024, 0.26, 0.024, c, 0.055, 0.12, 0); if (n % 3) r.box(0.09, 0.05, 0.024, c, 0.1, 0.23, 0); else r.box(0.13, 0.09, 0.03, c, 0.22, 0.02, 0).box(0.024, 0.26, 0.024, c, 0.275, 0.14, 0).box(0.24, 0.045, 0.024, c, 0.165, 0.26, 0);
     }
   }
   /** Fireflies, which come to anybody who plays after dark, the more the merrier. */
@@ -189,7 +190,7 @@ export const showBand: Show = s => {
     boxes.light = LIT;
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + t * (0.13 + (i % 5) * 0.035) * (i & 1 ? 1 : -1), far = 1.4 + (i % 7) * 0.55 + 0.5 * Math.sin(t * 0.7 + i), on = Math.sin(t * (1.1 + (i % 4) * 0.3) + i * 1.9);
-      if (on > -0.2) { const k = 0.028 + 0.034 * on; r.reset().move(x + Math.sin(a) * far, y + 0.7 + (i % 6) * 0.38 + 0.25 * Math.sin(t * 0.9 + i * 1.3), z + Math.cos(a) * far).ball(k * 1.3, k * 1.3, k * 1.3, GLIMMER); }
+      if (on > -0.2) { const k = 0.028 + 0.034 * on; r.reset().move(x + Math.sin(a) * far, y + 0.7 + (i % 6) * 0.38 + 0.25 * Math.sin(t * 0.9 + i * 1.3), z + Math.cos(a) * far).box(k, k, k, GLIMMER); }
     }
   }
   /** What goes up over an occasion, to be seen from a long way off: balloons by day, and paper lanterns once it is dark. */
@@ -200,8 +201,8 @@ export const showBand: Show = s => {
       const age = calm() ? (n % 10) * 1.4 : t - n * RISES; if (age < 0 || age > UPFOR) continue;
       const f = age / UPFOR, a = n * 2.4, wide = 1.2 + f * 5, x = q.x + Math.sin(a + f) * wide + (calm() ? 0 : Math.sin(time * 0.6 + n) * 0.4), y = q.y + 2.1 + HIGH * f * (0.55 + 0.45 * f), z = q.z + Math.cos(a + f) * wide, k = Math.min(1, age * 1.5, (UPFOR - age) * 1.2) * 1.5;
       r.reset().move(x, y, z).ry(a + (calm() ? 0 : time * 0.2)).rz(calm() ? 0 : 0.1 * Math.sin(time * 0.9 + n)).scale(k);
-      if (night) { boxes.light = LIT; r.soft(0.6, 0.68, 0.6, PAPER[n % 3], 0, 0.02, 0, 0.8, 0.85).can(0.46, 0.07, 0.46, '#b9562f', 0, -0.33, 0); }
-      else { boxes.light = field.things.light; const c = HUES[n % HUES.length]; r.ball(0.7, 0.84, 0.7, c, 0, -0.03, 0).can(0.12, 0.09, 0.12, c, 0, -0.47, 0, 0.3).pill(0.018, 0.9, 0.018, '#f4ecd6', 0, -0.95, 0).ball(0.1, 0.18, 0.06, '#ffffff', -0.18, 0.14, -0.28); }
+      if (night) { boxes.light = LIT; r.box(0.5, 0.62, 0.5, PAPER[n % 3]).box(0.42, 0.72, 0.42, '#ffe9b0').box(0.54, 0.05, 0.54, '#b9562f', 0, -0.32, 0); }
+      else { boxes.light = field.things.light; const c = HUES[n % HUES.length]; ball(r, 0.36, c, 0, 0, 0); r.box(0.52, 0.2, 0.5, c, 0, -0.24, 0).box(0.09, 0.08, 0.09, c, 0, -0.42, 0).box(0.018, 0.9, 0.018, '#f4ecd6', 0, -0.9, 0).box(0.08, 0.16, 0.02, '#ffffff', -0.2, 0.16, -0.3); }
     }
   }
   /** An offer to do whatever G does here. */

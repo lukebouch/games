@@ -7,7 +7,7 @@ import * as G from '../fight/numbers.ts';
 import * as P from '../fight/guns.ts';
 import { Kit } from '../../../engine/kit.ts';
 import { HAND_BOXES } from '../screen/guns.ts';
-import { hands } from '../poster/body.ts';
+import { hands } from '../screen/models.ts';
 import { groundAt, type World } from '../../../engine/world.ts';
 import type { Player } from '../fight/players.ts';
 import { Rig } from '../../../kit/three/rig.ts';

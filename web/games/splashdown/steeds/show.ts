@@ -1,6 +1,4 @@
 // What the browser draws, plays and says of the animals people ride: each gliding between what the server tells, yours as you ride it, their legs keeping time with the ground they cover, the camera behind you, and whoever is on one climbing up and sitting there.
-import { POSTER } from '../poster/style.ts';
-import { EDGE } from '../wildlife/bones.ts';
 import { MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { still } from '../../../kit/canvas/motion.ts';
@@ -57,7 +55,7 @@ type Swing = { t: number; x: number; y: number; z: number };
 export const showSteeds: Show = stage => {
   const { field, me, myId, world, tell, sound, now } = stage, all: Beast[] = [], hist: { tick: number; f: number[] }[] = [], poses: [Beast, number, boolean][] = [];
   const boxes = new Boxes(1500, lit(new MeshLambertMaterial())), hitch = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: 0, has: false };
-  boxes.mesh.receiveShadow = true; field.adopt(boxes); if (boxes.smooth) boxes.outline(POSTER.line(false));
+  boxes.mesh.receiveShadow = true; field.adopt(boxes);
   let v: View | null = null, time = 0, turned = 0, chat = 3, step = 0;
   /** Which one G would get you on, or -1. */
   let given = -1;
@@ -325,7 +323,7 @@ export const showSteeds: Show = stage => {
         const d = Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z) * zoom, s = SPEC[b.kind];
         if (d > SEEN || !field.inView(b.x, b.y + s.high / 2, b.z, s.long * 1.5 + 0.6)) continue;
         boxes.light = b.light; b.far = d < FULL ? 0 : d < PART ? 1 : 2;
-        boxes.edge = b.far > 1 ? 0 : EDGE; steed(r.reset().move(b.x, b.y, b.z).ry(b.yaw), b.kind, pose(b)); boxes.edge = 0;
+        steed(r.reset().move(b.x, b.y, b.z).ry(b.yaw), b.kind, pose(b));
         foam(b, d);
         if (d > PART || b.kind === 'dolphin' || b.on & AFLOAT) continue;
         const y = b.on & ALOFT ? under(w, b.x, b.z, b.y, 0) : b.y, small = 1 - clamp((b.y - y) / 5, 0, 0.7);

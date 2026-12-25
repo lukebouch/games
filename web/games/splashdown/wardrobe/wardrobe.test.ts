@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isRobot } from '../../../kit/robots.ts';
-import { POSE } from '../screen/models.ts';
-import { fighter } from '../poster/body.ts';
+import { POSE, fighter } from '../screen/models.ts';
 import * as P from '../fight/guns.ts';
 import { cast } from '../../../engine/world.ts';
 import { canopy } from '../chute.ts';
@@ -113,7 +112,7 @@ test('a hat somebody found stays on when they change their canopy or come back, 
 
 test('the hat left on a stand is not in the eyes of whoever has just put on the one that was there', () => {
   let boxes = 0;
-  const rig: object = new Proxy({}, { get: (_, k) => k !== 'smooth' && (() => { if (k === 'box' || k === 'up') boxes++; return rig; }) }), eye = { x: 0, y: 1.6, z: 0 };
+  const rig: object = new Proxy({}, { get: (_, k) => () => { if (k === 'box' || k === 'up') boxes++; return rig; } }), eye = { x: 0, y: 1.6, z: 0 };
   const show = showWardrobe({ field: { things: { rig }, cam: { position: eye }, inView: () => true }, myId: 1, me: () => null, now: () => 0 } as never);
   show.view!({ outfits: 1, hats: [], cloths: [], strewn: [], stands: [5, 0, 5], racks: [hatNamed('Top hat')], players: [], phase: 'play', smocks: [] } as never, null as never);
   const seen = (far: number) => { boxes = 0; Object.assign(eye, { x: 5 + far * 0.6, z: 5 + far * 0.8 }); show.draw!(0, null as never, () => undefined); return boxes > 0; };

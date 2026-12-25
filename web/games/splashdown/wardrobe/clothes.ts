@@ -1,12 +1,8 @@
 // What people wear under their hats, out of boxes: tops, legs, what is on their backs and round their necks, and faces and hair of their own. Most of anyone is always in their own colour, as that says whose side they are on.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../../engine/look.ts';
+import { C, STEEL, tint } from '../../../engine/look.ts';
 import { GOLD } from '../screen/look.ts';
-import { STEEL } from '../../../engine/look.ts';
 import { badge, type Outfit, type Sleeve } from '../screen/models.ts';
-import { tint } from '../../../engine/look.ts';
-import { shapes } from '../../../kit/three/shapes-on.ts';
-import { roundly, sleeveOf } from '../poster/body-clothes.ts';
 import { hatOf } from './hats.ts';
 
 const { ink, cream, yellow, lens } = C;
@@ -310,12 +306,10 @@ export function dressed(l: Look, s: State): Outfit {
   let was = '', on = l;
   /** The look as it is in their colour. */
   const tinted = (c: string) => { if (shade && c !== was) { was = c; on = { ...l, cloth: tint(c, 0.6) }; } return on; };
-  const smooth = roundly(l, s, top.legs ?? l.legs, hat);
   return {
-    eyes: 0.245, chest: shapes.on ? -0.17 : -top.front - 0.02, face: shapes.on ? -0.215 : -0.28,
-    thigh: (r, c, e) => (r.smooth ? smooth.thigh(r, c, e) : legs.thigh(r, c, tinted(c), e)), shin: (r, c) => (r.smooth ? smooth.shin(r, c) : legs.shin(r, c, tinted(c))), foot: (r, c) => (r.smooth ? smooth.foot(r, c) : legs.foot(r, c, l)),
+    eyes: 0.25, chest: -top.front - 0.02, face: -0.28,
+    thigh: (r, c, e) => legs.thigh(r, c, tinted(c), e), shin: (r, c) => legs.shin(r, c, tinted(c)), foot: (r, c) => legs.foot(r, c, l),
     torso(r, c, team) {
-      if (r.smooth) { smooth.torso(r, c, team); return; }
       top.draw(r, c, tinted(c));
       badge(r, team, 0.17, 0, top.badge ?? 0.48, 0.005 - top.front);
       if (s.laden) badge(r, team, 0.2, 0, 0.48, top.rear - 0.005);
@@ -326,9 +320,8 @@ export function dressed(l: Look, s: State): Outfit {
       }
       if (!s.covered) { r.push().move(0, 0, -top.front); front.draw(r, c, deep); r.pop(); }
     },
-    sleeve: c => (shapes.on ? sleeveOf(l.top, c, l.skin) : top.sleeve(c, l.skin)),
+    sleeve: c => top.sleeve(c, l.skin),
     head(r, c) {
-      if (r.smooth) { smooth.head(r, c); return; }
       r.up(0.2, 0.1, 0.2, l.skin, 0, -0.05, 0).up(0.42, 0.4, 0.42, l.skin, 0, 0.03, 0);
       face(r, c, l);
       const open = s.bare || hat.open;

@@ -1,7 +1,6 @@
 // What toys are made of and how they move: round things, words, and the ways a thing that has been hit comes to rest. All of it is at rest once enough time has gone by, which is how those who asked for less motion see it.
 import { letters } from '../../../engine/pieces/parts.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-import { tube } from '../round.ts';
 
 export const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', ORANGE = '#ff8a1f', PURPLE = '#8f5be8', YELLOW = '#ffcf3f', PINK = '#ff5fa2', GREEN = '#4fbf4a', WET = '#8fe2ff';
 export const INK = '#2d3142', CREAM = '#f4ecd6', WHITE = '#fffaf0', STEEL = '#c3ccd6', IRON = '#5b6478', GOLD = '#ffc21a', BRASS = '#e0a93c', BRONZE = '#b9722f';
@@ -12,13 +11,24 @@ export const both = [-1, 1] as const;
 export const TAU = Math.PI * 2;
 
 // ---- Shapes
-/** How wide a can is that takes up what eight sides with their corners `radius` from the middle did. */
-const WIDE = 1.93;
-/** A can standing on end, from its foot at y. */
-export function drum(r: Rig, radius: number, h: number, c: string, y = 0, x = 0, z = 0): Rig { return r.can(radius * WIDE, h, radius * WIDE, c, x, y + h / 2, z); }
+const Q = Math.PI / 4, LONG = 1.848, SHORT = 0.765;
+/** Eight sides standing on end, `r` from the middle to each corner, from its foot at y. */
+export function drum(r: Rig, radius: number, h: number, c: string, y = 0, x = 0, z = 0): Rig {
+  r.push().move(x, y + h / 2, z);
+  for (let i = 0; i < 4; i++) { r.box(radius * LONG, h, radius * SHORT, c); r.ry(Q); }
+  return r.pop();
+}
 /** The same facing the front, `d` thick, by its middle. */
-export function disc(r: Rig, radius: number, d: number, c: string, x = 0, y = 0, z = 0): Rig { return tube(r, radius * WIDE, d, c, x, y, z); }
-export function ball(r: Rig, radius: number, c: string, x = 0, y = 0, z = 0): Rig { const w = radius * WIDE; return r.ball(w, w, w, c, x, y, z); }
+export function disc(r: Rig, radius: number, d: number, c: string, x = 0, y = 0, z = 0): Rig {
+  r.push().move(x, y, z);
+  for (let i = 0; i < 4; i++) { r.box(radius * LONG, radius * SHORT, d + i * 0.002, c); r.rz(Q); }
+  return r.pop();
+}
+/** As good as round: three boxes across each other, by its middle. */
+export function ball(r: Rig, radius: number, c: string, x = 0, y = 0, z = 0): Rig {
+  const a = radius * 1.92, b = radius * 1.36;
+  return r.box(a, b, b, c, x, y, z).box(b, a, b, c, x, y, z).box(b, b, a, c, x, y, z);
+}
 /** The boxes of each row of a letter: middle and width, in dots. */
 const RUNS: readonly (readonly (readonly [number, number])[])[] = [[], [[1, 1]], [[0, 1]], [[0.5, 2]], [[-1, 1]], [[-1, 1], [1, 1]], [[-0.5, 2]], [[0, 3]]];
 const MARKS: Record<string, string> = { '!': '22202', '?': '71202', '.': '00002', '-': '00700', X: '55255', Q: '25573', '/': '11244', /** An N that can't be taken for an M. */ n: '65555' };

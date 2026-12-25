@@ -5,7 +5,6 @@ import { Kit } from '../../../engine/kit.ts';
 import { byDay } from '../../../engine/lamps.ts';
 import { Field } from '../../../engine/scene.ts';
 import { find } from '../models.ts';
-import { POSTER } from '../poster/style.ts';
 import { VISITORS } from './visitors.ts';
 
 type Point = [x: number, y: number, z: number];
@@ -23,7 +22,7 @@ function open(id: string) {
   document.title = `${id}: ${w.boxes.length} boxes, ${w.boxes.filter(b => !b.deco).length} solid, ${new Set(w.boxes.map(b => b.axle)).size - 1} moving`;
   field?.dispose(); document.querySelector('canvas')?.remove();
   const canvas = document.body.appendChild(document.createElement('canvas')); canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  field = new Field(canvas, { name: 'splashdown', look: POSTER }); field.lighting = 'High';
+  field = new Field(canvas, { name: 'splashdown', watery: true }); field.lighting = 'High';
   const it = bake(w, true); let r = it.next(); while (!r.done) r = it.next();
   field.setWorld(w, r.value); was = id;
   return v;

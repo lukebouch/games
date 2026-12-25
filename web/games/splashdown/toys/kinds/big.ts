@@ -31,7 +31,7 @@ function duckAt(i: number, clock: number): readonly [x: number, y: number, z: nu
 }
 /** A tin one with a target on it, going the way `w` says and knocked as far over as `tip` says. */
 function duck(r: Rig, c: string, w: number, tip: number) {
-  r.push().rx(-tip * 1.5).box(0.42, 0.2, 0.06, c, 0, 0.12, 0).box(0.3, 0.1, 0.07, c, -w * 0.02, 0.24, 0).ball(0.18, 0.18, 0.07, c, w * 0.16, 0.32, 0).box(0.12, 0.05, 0.06, ORANGE, w * 0.3, 0.3, 0).box(0.03, 0.04, 0.08, INK, w * 0.18, 0.35, 0).soft(0.1, 0.12, 0.06, c, -w * 0.24, 0.24, 0, 0.8); disc(r, 0.075, 0.09, WHITE, -w * 0.04, 0.14, 0); disc(r, 0.04, 0.1, RED, -w * 0.04, 0.14, 0); r.pop();
+  r.push().rx(-tip * 1.5).box(0.42, 0.2, 0.06, c, 0, 0.12, 0).box(0.3, 0.1, 0.07, c, -w * 0.02, 0.24, 0).box(0.18, 0.18, 0.07, c, w * 0.16, 0.32, 0).box(0.12, 0.05, 0.06, ORANGE, w * 0.3, 0.3, 0).box(0.03, 0.04, 0.08, INK, w * 0.18, 0.35, 0).box(0.1, 0.12, 0.06, c, -w * 0.24, 0.24, 0); disc(r, 0.075, 0.09, WHITE, -w * 0.04, 0.14, 0); disc(r, 0.04, 0.1, RED, -w * 0.04, 0.14, 0); r.pop();
 }
 export const gallery: Kind = {
   name: 'shooting gallery', big: true, where: [{ n: 1, at: ['Boardwalk Park'], room: 2.75, tall: 5 }],
@@ -50,7 +50,7 @@ export const gallery: Kind = {
   turn(t, w) { if (t.n && w.host.ticks > t.mind[0]) { const won = t.n === SHOT; t.n = 0; t.on = won ? 30 : 31; t.t = w.host.ticks; w.tell(t); } },
   look(r, s) {
     const all = s.n === SHOT, party = all && s.age < 8;
-    r.up(5, 0.12, 2.3, WOOD, 0, 0, -0.1).up(5, 3.3, 0.1, '#2f8fc9', 0, 0.1, -1.18).up(4.9, 0.5, 0.12, '#5fb4e0', 0, 0.9, -1.14); for (const x of both) r.up(0.12, 3.3, 2.1, '#2a6fa8', x * 2.44, 0.1, -0.15).can(0.2, 3.5, 0.2, WHITE, x * 2.4, 1.75, 0.92);
+    r.up(5, 0.12, 2.3, WOOD, 0, 0, -0.1).up(5, 3.3, 0.1, '#2f8fc9', 0, 0.1, -1.18).up(4.9, 0.5, 0.12, '#5fb4e0', 0, 0.9, -1.14); for (const x of both) r.up(0.12, 3.3, 2.1, '#2a6fa8', x * 2.44, 0.1, -0.15).up(0.2, 3.5, 0.2, WHITE, x * 2.4, 0, 0.92);
     // The counter, in stripes, with a bucket of balls on it.
     for (let i = 0; i < 8; i++) r.up(0.6, 0.94, 0.1, i & 1 ? WHITE : RED, (i - 3.5) * 0.6, 0.06, 0.92); r.up(4.9, 0.09, 0.56, BOARD, 0, 1, 0.74); drum(r, 0.16, 0.2, STEEL, 1.09, 1.8, 0.74); for (let i = 0; i < 5; i++) ball(r, 0.06, PARTY[i], 1.8 + Math.cos(i * 1.3) * 0.08, 1.3, 0.74 + Math.sin(i * 1.3) * 0.08);
     // Painted sun, clouds and hills behind.
@@ -59,14 +59,14 @@ export const gallery: Kind = {
     for (let row = 0; row < 3; row++) for (let i = 0; i < 10; i++) { const y = 1.3 + row * 0.5, z = 0.03 - row * 0.32, up = Math.sin(s.now * 2 + i * 1.1 + row) * 0.025; r.box(0.47, 0.16, 0.05, ['#3f9fd8', '#2f86c4', '#2570ab'][row], (i - 4.5) * 0.47, y + up, z).box(0.2, 0.06, 0.052, WHITE, (i - 4.5) * 0.47, y + 0.08 + up, z); }
     for (let i = 0; i < DUCKS; i++) { const [x, y, z] = duckAt(i, s.clock), row = Math.floor(i / 3), down = s.n >> i & 1, tip = down ? Math.min(1, s.since(i) * 7) : s.on >= 30 ? 1 - ease(s.age, 0.3, i * 0.05) : 0; if (tip < 1) r.push().move(x, y, z), duck(r, [YELLOW, PINK, '#7fd45a'][row], row === 1 ? -1 : 1, tip), r.pop(); }
     // How many they have, and how long is left to get the rest.
-    r.up(5.2, 0.62, 0.16, RED, 0, 3.3, 0.96); for (const x of both) r.can(0.14, 0.9, 0.14, WOOD, x * 1.2, 4.25, 0.6); r.up(3.3, 0.86, 0.12, YELLOW, 0, 4.2, 0.72).up(3.1, 0.68, 0.14, RED, 0, 4.29, 0.73); word(r, party && s.age * 3 % 1 < 0.5 ? 'WINNER!' : 'DUCKS', 0, 4.63, 0.82, party ? 0.095 : 0.12, WHITE);
+    r.up(5.2, 0.62, 0.16, RED, 0, 3.3, 0.96); for (const x of both) r.up(0.14, 0.9, 0.14, WOOD, x * 1.2, 3.8, 0.6); r.up(3.3, 0.86, 0.12, YELLOW, 0, 4.2, 0.72).up(3.1, 0.68, 0.14, RED, 0, 4.29, 0.73); word(r, party && s.age * 3 % 1 < 0.5 ? 'WINNER!' : 'DUCKS', 0, 4.63, 0.82, party ? 0.095 : 0.12, WHITE);
     let first = 0; for (let i = 0; i < DUCKS; i++) if (s.n >> i & 1) first = Math.max(first, s.since(i));
-    for (let i = 0; i < DUCKS; i++) { const on = s.n >> i & 1; s.lit(!!on); r.ball(0.16, 0.16, 0.1, on ? GOLD : '#7a5a2a', (i - 4) * 0.26, 3.14, 0.98); } s.lit(false);
+    for (let i = 0; i < DUCKS; i++) { const on = s.n >> i & 1; s.lit(!!on); r.box(0.16, 0.16, 0.1, on ? GOLD : '#7a5a2a', (i - 4) * 0.26, 3.14, 0.98); } s.lit(false);
     if (s.n && !all) { const k = clamp(1 - first / TIME); s.lit(true).box(4.4 * k, 0.05, 0.06, k < 0.3 && s.now * 4 % 1 < 0.5 ? RED : GREEN, 0, 2.98, 1); s.lit(false); }
     // An awning, scalloped, and bulbs that chase round it.
     for (let i = 0; i < 9; i++) { const c = i & 1 ? WHITE : RED; r.push().move((i - 4) * 0.58, 3.95, -0.1).rx(0.12).box(0.58, 0.08, 2.7, c).box(0.58, 0.22, 0.06, c, 0, -0.12, 1.36).box(0.34, 0.1, 0.06, c, 0, -0.27, 1.36).pop(); }
-    for (let i = 0; i < 18; i++) { const on = party ? (Math.floor(s.age * 12 + i) & 1) === 1 : Math.floor(s.now * 4 + i) % 3 === 0; s.lit(on).ball(0.09, 0.09, 0.07, on ? '#fff3b0' : '#c9a860', (i - 8.5) * 0.29, 3.93 - (i & 1) * 0.02, 1.34); } s.lit(false);
-    for (const x of both) { r.push().move(x * 2.02, 2.35, 0.6); ball(r, 0.17, [PURPLE, TEAL][x > 0 ? 1 : 0], 0, 0, 0); ball(r, 0.13, [PURPLE, TEAL][x > 0 ? 1 : 0], 0, 0.24, 0); r.soft(0.1, 0.08, 0.06, CREAM, 0, 0.21, 0.13, 0.8); for (const e of both) r.ball(0.08, 0.08, 0.05, [PURPLE, TEAL][x > 0 ? 1 : 0], e * 0.1, 0.37, 0).ball(0.03, 0.03, 0.02, INK, e * 0.05, 0.27, 0.14).can(0.08, 0.14, 0.08, [PURPLE, TEAL][x > 0 ? 1 : 0], e * 0.14, -0.16, 0.06); r.pop(); }
+    for (let i = 0; i < 18; i++) { const on = party ? (Math.floor(s.age * 12 + i) & 1) === 1 : Math.floor(s.now * 4 + i) % 3 === 0; s.lit(on).box(0.09, 0.09, 0.07, on ? '#fff3b0' : '#c9a860', (i - 8.5) * 0.29, 3.93 - (i & 1) * 0.02, 1.34); } s.lit(false);
+    for (const x of both) { r.push().move(x * 2.02, 2.35, 0.6); ball(r, 0.17, [PURPLE, TEAL][x > 0 ? 1 : 0], 0, 0, 0); ball(r, 0.13, [PURPLE, TEAL][x > 0 ? 1 : 0], 0, 0.24, 0); r.box(0.1, 0.08, 0.06, CREAM, 0, 0.21, 0.13); for (const e of both) r.box(0.08, 0.08, 0.05, [PURPLE, TEAL][x > 0 ? 1 : 0], e * 0.1, 0.37, 0).box(0.03, 0.03, 0.02, INK, e * 0.05, 0.27, 0.14).box(0.08, 0.14, 0.08, [PURPLE, TEAL][x > 0 ? 1 : 0], e * 0.14, -0.16, 0.06); r.pop(); }
   },
   hear(s, fx) {
     if (s.n === SHOT) { fx.play(S.after([0, S.tin], [0.1, S.fanfare(true)], [0.4, S.bell(7)]), 1.6, 160); for (let i = 0; i < 6; i++) fx.burst((i - 2.5) * 0.8, 3.2, 1.2, PARTY[i], 10, 1.8); } else if (s.on === 31) fx.play(S.after([0, S.sorry], [0.7, S.winding(0.5)]), 0.8, 60); else if (s.on === 30) fx.play(S.winding(0.5), 0.8, 50);
@@ -90,16 +90,16 @@ export const striker: Kind = {
   },
   look(r, s) {
     const up = s.age < 2.4 ? s.on / 10 * (s.age < 0.5 ? 1 - (1 - s.age / 0.5) ** 2 : 1 - ((s.age - 0.5) / 1.4) ** 2) : 0, h = Math.max(0, up), rang = s.on === 10 && s.age > 0.45 && s.age < 4;
-    r.up(1.5, 0.2, 2.3, WOOD, 0, 0, 0.15).up(1.56, 0.08, 2.36, YELLOW, 0, 0.14, 0.15); r.up(0.86, TALL + 0.9, 0.2, RED, 0, 0.2, -0.45).up(0.62, TALL + 0.5, 0.06, CREAM, 0, 0.5, -0.33).up(0.1, TALL, 0.06, INK, 0, 0.6, -0.29); for (const x of both) r.push().move(x * 0.42, 0.2, -0.7).rx(-0.12).can(0.12, 3.4, 0.12, '#a83226', 0, 1.7).pop();
+    r.up(1.5, 0.2, 2.3, WOOD, 0, 0, 0.15).up(1.56, 0.08, 2.36, YELLOW, 0, 0.14, 0.15); r.up(0.86, TALL + 0.9, 0.2, RED, 0, 0.2, -0.45).up(0.62, TALL + 0.5, 0.06, CREAM, 0, 0.5, -0.33).up(0.1, TALL, 0.06, INK, 0, 0.6, -0.29); for (const x of both) r.push().move(x * 0.42, 0.2, -0.7).rx(-0.12).up(0.12, 3.4, 0.12, '#a83226').pop();
     // What it calls you on the way up.
     const names = ['MOUSE', 'DUCK', 'BEAR', 'MOOSE', 'HERO']; names.forEach((n, i) => { const y = 0.7 + (i + 0.6) * TALL / 5; r.box(0.8, 0.02, 0.03, INK, 0, y - TALL / 10 - 0.08, -0.29); word(r, n, 0, y, -0.28, n.length > 4 ? 0.026 : 0.032, [BLUE, GREEN, ORANGE, PURPLE, RED][i]); });
     // The light going up and down either side, that says when.
-    const at = lightAt(s.clock); for (let i = 0; i < 12; i++) { const y = 0.75 + i * (TALL - 0.1) / 11, on = rang ? Math.floor(s.age * 14 + i) & 1 : at * 11 >= i - 0.5; s.lit(!!on); for (const x of both) r.ball(0.11, 0.11, 0.08, on ? i > 9 ? '#ff5a4a' : '#fff0a0' : '#8a5a3a', x * 0.37, y, -0.31); } s.lit(false);
+    const at = lightAt(s.clock); for (let i = 0; i < 12; i++) { const y = 0.75 + i * (TALL - 0.1) / 11, on = rang ? Math.floor(s.age * 14 + i) & 1 : at * 11 >= i - 0.5; s.lit(!!on); for (const x of both) r.box(0.11, 0.11, 0.08, on ? i > 9 ? '#ff5a4a' : '#fff0a0' : '#8a5a3a', x * 0.37, y, -0.31); } s.lit(false);
     r.box(0.34, 0.16, 0.12, INK, 0, 0.72 + h * (TALL - 0.35), -0.24).box(0.36, 0.05, 0.13, GOLD, 0, 0.72 + h * (TALL - 0.35), -0.24);
     r.push().move(0, TALL + 1.1, -0.35).rz(rang ? Math.sin(s.age * 40) * 0.2 / (1 + s.age * 2) : 0); disc(r, 0.42, 0.16, GOLD); disc(r, 0.27, 0.2, BRASS); disc(r, 0.1, 0.24, INK); r.pop(); for (let i = 0; i < 5; i++) r.push().move(0, TALL + 1.1, -0.5).rz(i * TAU / 5).box(0.22, 1.5, 0.04, i & 1 ? YELLOW : ORANGE).pop();
     // The pad to splat, with a target on it.
     const down = s.age < 0.3 ? 0.1 * (1 - s.age / 0.3) : 0; r.push().move(0, 0.24, 0.72); drum(r, 0.5, 0.16, INK); drum(r, 0.44, 0.24, STEEL, -down); drum(r, 0.4, 0.05, WHITE, 0.24 - down); drum(r, 0.28, 0.06, RED, 0.24 - down); drum(r, 0.12, 0.07, WHITE, 0.24 - down); r.pop();
-    r.push().move(0.95, 0.2, 0.5).rz(-0.5).can(0.07, 1.1, 0.07, BOARD, 0, 0.55).box(0.5, 0.26, 0.26, WOOD, 0, 1.1, 0).box(0.06, 0.28, 0.28, IRON, -0.17, 1.1, 0).box(0.06, 0.28, 0.28, IRON, 0.17, 1.1, 0).pop();
+    r.push().move(0.95, 0.2, 0.5).rz(-0.5).up(0.07, 1.1, 0.07, BOARD).box(0.5, 0.26, 0.26, WOOD, 0, 1.1, 0).box(0.06, 0.28, 0.28, IRON, -0.17, 1.1, 0).box(0.06, 0.28, 0.28, IRON, 0.17, 1.1, 0).pop();
   },
   hear(s, fx) { fx.play(S.after([0, S.thud], [0.02, S.whoosh], ...(s.on === 10 ? [[0.5, S.bell(6)], [0.55, S.fanfare(true)]] as const : [[1.9, S.tin], ...(s.on < 5 ? [[0.8, S.sorry]] as const : [])] as const)), s.on === 10 ? 1.7 : 1, s.on === 10 ? 200 : 70); if (s.on === 10) for (let i = 0; i < 4; i++) fx.burst(0, TALL + 1, 0, PARTY[i], 10, 2); },
 };
@@ -117,13 +117,13 @@ export const fireworks: Kind = {
   does(t, _, __, w) { if (t.n) { t.t = t.mind[0]; return; } t.n = 1; t.mind[0] = t.t; w.later(SHOW - 4, () => w.pay(t, ...(w.host.rnd() < 0.4 ? ['rpg' as const] : ['grenades' as const, 'grenades' as const]), 'grenades')); },
   look(r, s) {
     const lit = s.age < FUSE, gone = s.n ? s.age < SHOW ? s.age : SHOW : 0;
-    r.up(1.8, 0.75, 1.2, BOARD, 0, 0.08, 0).up(1.9, 0.1, 1.3, WOOD).up(1.86, 0.08, 1.26, WOOD, 0, 0.8, 0); for (const x of both) for (const z of both) r.can(0.12, 0.9, 0.12, WOOD, x * 0.9, 0.45, z * 0.6); r.box(0.9, 0.3, 0.03, RED, 0, 0.46, 0.62); word(r, 'BANG!', 0, 0.46, 0.64, 0.035, WHITE);
+    r.up(1.8, 0.75, 1.2, BOARD, 0, 0.08, 0).up(1.9, 0.1, 1.3, WOOD).up(1.86, 0.08, 1.26, WOOD, 0, 0.8, 0); for (const x of both) for (const z of both) r.up(0.12, 0.9, 0.12, WOOD, x * 0.9, 0, z * 0.6); r.box(0.9, 0.3, 0.03, RED, 0, 0.46, 0.62); word(r, 'BANG!', 0, 0.46, 0.64, 0.035, WHITE);
     // Rockets stood in the box, fewer as they go up.
-    for (let i = 0; i < 9; i++) if (gone < FUSE + i * EVERY * 4) { const x = (i % 3 - 1) * 0.5, z = (Math.floor(i / 3) - 1) * 0.36, c = PARTY[i % 8], h = 0.55 + (i * 5 % 3) * 0.14; r.push().move(x, 0.86, z).rz((hash(i, 9) - 0.5) * 0.14).can(0.03, h, 0.03, CREAM, 0.08, h / 2).can(0.17, 0.42, 0.17, c, 0, h - 0.22 + 0.21).can(0.18, 0.08, 0.18, WHITE, 0, h - 0.08 + 0.04).can(0.13, 0.08, 0.13, YELLOW, 0, h + 0.2 + 0.04).can(0.07, 0.08, 0.07, YELLOW, 0, h + 0.28 + 0.04).pop(); }
+    for (let i = 0; i < 9; i++) if (gone < FUSE + i * EVERY * 4) { const x = (i % 3 - 1) * 0.5, z = (Math.floor(i / 3) - 1) * 0.36, c = PARTY[i % 8], h = 0.55 + (i * 5 % 3) * 0.14; r.push().move(x, 0.86, z).rz((hash(i, 9) - 0.5) * 0.14).up(0.03, h, 0.03, CREAM, 0.08, 0, 0).up(0.17, 0.42, 0.17, c, 0, h - 0.22, 0).up(0.18, 0.08, 0.18, WHITE, 0, h - 0.08, 0).up(0.13, 0.08, 0.13, YELLOW, 0, h + 0.2, 0).up(0.07, 0.08, 0.07, YELLOW, 0, h + 0.28, 0).pop(); }
     // The fuse box on its post, its door on one hinge, with a flame painted on it.
-    r.can(0.12, 0.75, 0.12, IRON, 1.15, 0.375, 0.3).up(0.52, 0.62, 0.24, RED, 1.15, 0.62, 0.3).up(0.58, 0.05, 0.32, INK, 1.15, 1.24, 0.3); r.push().move(0.9, 0.93, 0.43).ry(s.n ? -2 : -0.15).box(0.48, 0.52, 0.03, '#d8372a', 0.24, 0, 0).box(0.16, 0.2, 0.02, YELLOW, 0.24, -0.02, 0.025).box(0.1, 0.12, 0.02, ORANGE, 0.24, -0.05, 0.035).box(0.08, 0.1, 0.02, YELLOW, 0.27, 0.11, 0.025).pop();
-    r.push().move(1.1, 0.12, 0.62).ry(0.5).pill(0.05, 0.05, 0.6, s.n ? INK : CREAM, -0.08, 0, 0).pop().pill(0.6, 0.05, 0.05, s.n ? INK : CREAM, 0.7, 0.12, 0.78);
-    if (lit) { s.lit(true); const k = s.age / FUSE, x = 1.15 - k * 1.3, y = k < 0.3 ? 0.7 - k * 2 : 0.14 + Math.max(0, k - 0.7) * 2.4; for (let i = 0; i < 9; i++) { const f = hash(i, Math.floor(s.age * 24)), a = f * TAU, q = 0.05 + hash(i, 3) * 0.05; r.ball(q, q, q, i % 3 ? '#ffe36a' : WHITE, x + Math.cos(a) * 0.2 * f, y + hash(i, Math.floor(s.age * 20)) * 0.3, 0.74 + Math.sin(a) * 0.2); } s.lit(false); }
+    r.up(0.12, 0.75, 0.12, IRON, 1.15, 0, 0.3).up(0.52, 0.62, 0.24, RED, 1.15, 0.62, 0.3).up(0.58, 0.05, 0.32, INK, 1.15, 1.24, 0.3); r.push().move(0.9, 0.93, 0.43).ry(s.n ? -2 : -0.15).box(0.48, 0.52, 0.03, '#d8372a', 0.24, 0, 0).box(0.16, 0.2, 0.02, YELLOW, 0.24, -0.02, 0.025).box(0.1, 0.12, 0.02, ORANGE, 0.24, -0.05, 0.035).box(0.08, 0.1, 0.02, YELLOW, 0.27, 0.11, 0.025).pop();
+    r.push().move(1.1, 0.12, 0.62).ry(0.5).box(0.05, 0.05, 0.6, s.n ? INK : CREAM, -0.08, 0, 0).pop().box(0.6, 0.05, 0.05, s.n ? INK : CREAM, 0.7, 0.12, 0.78);
+    if (lit) { s.lit(true); const k = s.age / FUSE, x = 1.15 - k * 1.3, y = k < 0.3 ? 0.7 - k * 2 : 0.14 + Math.max(0, k - 0.7) * 2.4; for (let i = 0; i < 9; i++) { const f = hash(i, Math.floor(s.age * 24)), a = f * TAU, q = 0.05 + hash(i, 3) * 0.05; r.box(q, q, q, i % 3 ? '#ffe36a' : WHITE, x + Math.cos(a) * 0.2 * f, y + hash(i, Math.floor(s.age * 20)) * 0.3, 0.74 + Math.sin(a) * 0.2); } s.lit(false); }
   },
   hear(_, fx) { fx.play(S.after([0, S.clunk], [0.1, S.fizz(FUSE)]), 1.2, 90); },
   runs(s, fx, dt) {
@@ -135,14 +135,14 @@ export const fireworks: Kind = {
       for (let i = 0; i < ROCKETS; i++) {
         const q = rocket(i, s.i), t = s.age - q.at; if (t < 0 || t > q.climb + 2.6) continue;
         const c = i % 3 ? PARTY[(i * 5 + s.i) % 8] : s.c, c2 = PARTY[(i * 3 + 2) % 8];
-        if (t < q.climb) { const k = t / q.climb, y = q.up * (1 - (1 - k) ** 2); for (let j = 0; j < 6; j++) r.can(1.1 - j * 0.16, 2.2, 1.1 - j * 0.16, j ? j & 1 ? ORANGE : YELLOW : '#fff2b0', q.x + Math.sin(t * 9 + i) * 0.4, y - j * 2.3, q.z); continue; }
+        if (t < q.climb) { const k = t / q.climb, y = q.up * (1 - (1 - k) ** 2); for (let j = 0; j < 6; j++) r.box(1.1 - j * 0.16, 2.2, 1.1 - j * 0.16, j ? j & 1 ? ORANGE : YELLOW : '#fff2b0', q.x + Math.sin(t * 9 + i) * 0.4, y - j * 2.3, q.z); continue; }
         const a = t - q.climb, open = 1 - Math.exp(-a * 3.2), fade = 1 - ease(a, 1.5, 1.1), n = 60, big = 21 * q.size;
-        if (a < 0.16) { const z = 9 * q.size * (1 - a / 0.2); r.push().move(q.x, q.up, q.z).ry(i).ball(z, z, z, '#ffffff').rx(0.8).rz(0.8).ball(z, z, z, '#fff6c8').pop(); }
+        if (a < 0.16) { const z = 9 * q.size * (1 - a / 0.2); r.push().move(q.x, q.up, q.z).ry(i).box(z, z, z, '#ffffff').rx(0.8).rz(0.8).box(z, z, z, '#fff6c8').pop(); }
         for (let j = 0; j < n; j++) {
           // Evenly over a ball, or a ring, a palm or a burst within a burst.
           const v = 1 - 2 * (j + 0.5) / n, h = Math.sqrt(1 - v * v), th = j * 2.39996, ring = q.how === 1, inner = q.how === 2 && j % 3 === 0 ? 0.45 : 1;
           const x = (ring ? Math.cos(j / n * TAU) : Math.cos(th) * h) * inner, y = (ring ? Math.sin(j / n * TAU) * 0.35 : q.how === 3 ? Math.abs(v) * 0.9 : v) * inner, z = (ring ? Math.sin(j / n * TAU) : Math.sin(th) * h) * inner, d = big * open, drop = a * a * (q.how === 3 ? 3.4 : 1.7), z2 = (2.3 - 0.8 * open) * fade * (0.6 + q.size * 0.5) * (q.how === 3 && a > 0.8 && hash(j, Math.floor(a * 12)) < 0.4 ? 0.3 : 1);
-          r.can(z2, z2 * 1.5, z2, a < 0.12 ? WHITE : inner < 1 ? c2 : c, q.x + x * d, q.up + y * d - drop, q.z + z * d);
+          r.box(z2, z2 * 1.5, z2, a < 0.12 ? WHITE : inner < 1 ? c2 : c, q.x + x * d, q.up + y * d - drop, q.z + z * d);
         }
       }
     },
@@ -163,14 +163,14 @@ export const dish: Kind = {
   does(t, by, _, w) { t.n++; w.reveal(by, SWEEP); },
   look(r, s) {
     const on = s.age < SWEEP, ready = s.age > WARMS || !s.n, turn = on ? s.age * 1.6 : Math.sin(s.now * 0.15) * 0.5;
-    r.pill(1.7, 0.14, 0.14, IRON, -0.8, 0, 0).can(0.14, 0.5, 0.14, IRON, -1.6, 0.25); r.push().move(-1.6, 0.55, 0).ry(-Math.PI / 2 + turn).rx(-0.4); drum(r, 0.2, 0.3, IRON, -0.32);
+    r.box(1.7, 0.14, 0.14, IRON, -0.8, 0, 0).up(0.14, 0.5, 0.14, IRON, -1.6, 0, 0); r.push().move(-1.6, 0.55, 0).ry(-Math.PI / 2 + turn).rx(-0.4); drum(r, 0.2, 0.3, IRON, -0.32);
     BOWL.forEach(([q, z, long, tilt, wide], k) => { for (let i = 0; i < PANELS; i++) r.push().rz(i * TAU / PANELS).move(0, q, z).rx(tilt).box(wide, long, 0.05, PLATE[k]).pop(); });
-    for (let i = 0; i < 3; i++) r.push().rz(i * TAU / 3).move(0, 0.67, 0.8).rx(0.97).pill(0.05, 0.05, 1.42, IRON).pop(); r.soft(0.26, 0.26, 0.3, RED, 0, 0, 1.22, 0.8); s.lit(on || ready).ball(0.14, 0.14, 0.1, on ? WHITE : ready ? '#5aff7a' : '#6b3030', 0, 0, 1.4); s.lit(false).pop();
+    for (let i = 0; i < 3; i++) r.push().rz(i * TAU / 3).move(0, 0.67, 0.8).rx(0.97).box(0.05, 0.05, 1.42, IRON).pop(); r.box(0.26, 0.26, 0.3, RED, 0, 0, 1.22); s.lit(on || ready).box(0.14, 0.14, 0.1, on ? WHITE : ready ? '#5aff7a' : '#6b3030', 0, 0, 1.4); s.lit(false).pop();
     // A light at its elbow, green when it is ready to be set going again.
-    s.lit(on || ready).ball(0.3, 0.3, 0.3, on ? Math.floor(s.age * 4) & 1 ? '#fff' : '#ff4a3c' : ready ? '#5aff7a' : '#5b3030', -0.35, 0.2, 0); s.lit(false);
+    s.lit(on || ready).box(0.3, 0.3, 0.3, on ? Math.floor(s.age * 4) & 1 ? '#fff' : '#ff4a3c' : ready ? '#5aff7a' : '#5b3030', -0.35, 0.2, 0); s.lit(false);
   },
   hear(_, fx) { fx.play(S.after([0, S.clunk], [0.25, S.ping], [3.9, S.ping]), 1.5, 240); },
-  sky: { long: SWEEP, look(r, s) { for (let i = 0; i < 3; i++) { const f = (s.age / 2.4 + i / 3) % 1, q = 2 + f * 60, z = 0.5 * (1 - f); for (let j = 0; j < 30; j++) { const a = j * TAU / 30; r.push().move(Math.cos(a) * q, f * 3, Math.sin(a) * q).ry(-a).pill(z * 0.6, z * 0.6, q * 0.13, s.c).pop(); } } } },
+  sky: { long: SWEEP, look(r, s) { for (let i = 0; i < 3; i++) { const f = (s.age / 2.4 + i / 3) % 1, q = 2 + f * 60, z = 0.5 * (1 - f); for (let j = 0; j < 30; j++) { const a = j * TAU / 30; r.push().move(Math.cos(a) * q, f * 3, Math.sin(a) * q).ry(-a).box(z * 0.6, z * 0.6, q * 0.13, s.c).pop(); } } } },
 };
 
 // ---- The lighthouse lens
@@ -195,7 +195,7 @@ export const lens: Kind = {
   hear(_, fx) { fx.play(S.after([0, S.clunk], [0.3, S.foghorn], [6, S.foghorn]), 1.7, 420); },
   sky: {
     long: BEAM,
-    look(_, s) { const k = Math.min(1, s.age * 2, BEAM - s.age), a = beamAt(s.age), m = s.mist(); for (const x of both) for (const [wide, long] of [[0.9, 60], [1.7, 130], [2.8, 210]]) m.push().ry(a + (x > 0 ? 0 : Math.PI)).move(0, 0, 1).rx(0.05).pill(wide * k, wide * k, long, '#fff6c8', 0, 0, long / 2).pop(); },
+    look(_, s) { const k = Math.min(1, s.age * 2, BEAM - s.age), a = beamAt(s.age), m = s.mist(); for (const x of both) for (const [wide, long] of [[0.9, 60], [1.7, 130], [2.8, 210]]) m.push().ry(a + (x > 0 ? 0 : Math.PI)).move(0, 0, 1).rx(0.05).box(wide * k, wide * k, long, '#fff6c8', 0, 0, long / 2).pop(); },
   },
 };
 
@@ -223,11 +223,11 @@ export const tower: Kind = {
     }
     s.lit(true);
     // A leak for each splat, and then the bottom drops out of it.
-    const leaks = dry ? s.age < 0.7 ? 3 : 0 : s.n; for (let i = 0; i < leaks; i++) { const a = i * 2.1 + 0.6; for (let j = 0; j < 12; j++) { const f = (j / 12 + s.now * 1.5) % 1, d = 1.6 + f * 1.3, q = 0.13 + f * 0.05; r.can(q, q * 1.5, q, j % 3 ? '#a8e6f8' : WHITE, Math.sin(a) * d, 1.1 - f * f * (1.1 + h), Math.cos(a) * d); } }
-    if (dry && during(s.age, 0.35, POURS + 0.6)) { const k = Math.min(1, (s.age - 0.35) * 4) * (1 - ease(s.age, 1.2, POURS - 0.6)); for (let i = 0; i < 40; i++) { const f = (hash(i) + s.age * 1.7) % 1, a = i * 2.4, d = hash(i, 1) * 1.1 + f * f * 0.5, q = (0.35 + hash(i, 2) * 0.4) * k; r.can(q, q * 2.2, q, i % 4 ? '#8fdcf6' : WHITE, Math.cos(a) * d, -f * f * h, Math.sin(a) * d); }
-      for (let i = 0; i < 34; i++) { const f = (hash(i, 5) + s.age * 1.1) % 1, a = i * 2.4 + 0.3, d = 1 + f * 4, q = 0.34 * (1 - f * 0.6) * k; r.ball(q, q, q, i % 3 ? '#a8e6f8' : WHITE, Math.cos(a) * d, 0.05 - h + Math.sin(f * Math.PI) * 1.1, Math.sin(a) * d); } }
+    const leaks = dry ? s.age < 0.7 ? 3 : 0 : s.n; for (let i = 0; i < leaks; i++) { const a = i * 2.1 + 0.6; for (let j = 0; j < 12; j++) { const f = (j / 12 + s.now * 1.5) % 1, d = 1.6 + f * 1.3, q = 0.13 + f * 0.05; r.box(q, q * 1.5, q, j % 3 ? '#a8e6f8' : WHITE, Math.sin(a) * d, 1.1 - f * f * (1.1 + h), Math.cos(a) * d); } }
+    if (dry && during(s.age, 0.35, POURS + 0.6)) { const k = Math.min(1, (s.age - 0.35) * 4) * (1 - ease(s.age, 1.2, POURS - 0.6)); for (let i = 0; i < 40; i++) { const f = (hash(i) + s.age * 1.7) % 1, a = i * 2.4, d = hash(i, 1) * 1.1 + f * f * 0.5, q = (0.35 + hash(i, 2) * 0.4) * k; r.box(q, q * 2.2, q, i % 4 ? '#8fdcf6' : WHITE, Math.cos(a) * d, -f * f * h, Math.sin(a) * d); }
+      for (let i = 0; i < 34; i++) { const f = (hash(i, 5) + s.age * 1.1) % 1, a = i * 2.4 + 0.3, d = 1 + f * 4, q = 0.34 * (1 - f * 0.6) * k; r.box(q, q, q, i % 3 ? '#a8e6f8' : WHITE, Math.cos(a) * d, 0.05 - h + Math.sin(f * Math.PI) * 1.1, Math.sin(a) * d); } }
     s.lit(false);
-    if (dry && s.age > 0.6 && s.age < 26) { const q = 4.6 * Math.min(1, s.age - 0.6) * (1 - ease(s.age, 14, 11)); for (let i = 0; i < 9; i++) { const a = i * TAU / 8, d = i === 8 ? 0 : q * 0.6; r.can(q * 0.8, 0.014, q * 0.8, '#7fcde6', Math.cos(a) * d, 0.02 - h + i * 0.001, Math.sin(a) * d); } }
+    if (dry && s.age > 0.6 && s.age < 26) { const q = 4.6 * Math.min(1, s.age - 0.6) * (1 - ease(s.age, 14, 11)); for (let i = 0; i < 9; i++) { const a = i * TAU / 8, d = i === 8 ? 0 : q * 0.6; r.box(q * 0.8, 0.014, q * 0.8, '#7fcde6', Math.cos(a) * d, 0.02 - h + i * 0.001, Math.sin(a) * d); } }
     const flap = dry ? Math.min(1.7, spring(s.age, 1.6, 2, 0.3) * 1.5) * (1 - ease(s.age, 2, REFILL - 3)) : 0; r.push().move(-0.7, -0.14, 0).rz(-flap).box(1.4, 0.08, 1.4, IRON, 0.7, 0, 0).pop().pop();
   },
   hear(s, fx) { if (s.n >= BURSTS) fx.play(S.after([0, S.creak], [0.35, S.deluge]), 1.7, 160); else fx.play(S.after([0, S.tin], [0.05, S.gush(1.2, 0.5)]), 1, 70); },
@@ -244,15 +244,15 @@ export const rockfall: Kind = {
     const down = !!s.n, a = s.age;
     // The shelf, on two brackets and one prop with a red target on it.
     const drop = down ? Math.min(1.45, spring(a, 1.3, 2.2) * 1.45) : 0; r.push().move(0, SHELF, -1.3).rx(drop); for (let i = 0; i < 5; i++) r.box(0.54, 0.1, 1.5, i & 1 ? WOOD : BOARD, (i - 2) * 0.56, 0, 0.75); r.box(2.8, 0.16, 0.12, DARK, 0, -0.02, 1.48).pop(); r.box(2.9, 0.2, 0.14, DARK, 0, SHELF - 0.1, -1.3);
-    if (!down || a < 1.6) { r.push().move(0, SHELF - 1.9 - (down ? a * a * 5 : 0), -1.2 + (down ? a * 2.6 : 0)).rx(down ? a * 7 : 0.62).can(0.16, 2.3, 0.16, WOOD, 0, 1.15).push().move(0, 1.15, 0.12); disc(r, 0.36, 0.06, WHITE); disc(r, 0.26, 0.08, RED); disc(r, 0.15, 0.1, WHITE); disc(r, 0.07, 0.12, RED); r.pop().pop(); }
-    r.push().move(-1.75, SHELF - 2.6, -1.22).rz(0.785).box(0.66, 0.66, 0.04, INK).box(0.6, 0.6, 0.05, YELLOW).pop(); for (const [x, y, q] of [[-1.85, -0.12, 0.2], [-1.66, -0.02, 0.16], [-1.72, 0.18, 0.12]]) r.pill(q, q, 0.03, INK, x, SHELF - 2.6 + y, -1.18);
+    if (!down || a < 1.6) { r.push().move(0, SHELF - 1.9 - (down ? a * a * 5 : 0), -1.2 + (down ? a * 2.6 : 0)).rx(down ? a * 7 : 0.62).up(0.16, 2.3, 0.16, WOOD).push().move(0, 1.15, 0.12); disc(r, 0.36, 0.06, WHITE); disc(r, 0.26, 0.08, RED); disc(r, 0.15, 0.1, WHITE); disc(r, 0.07, 0.12, RED); r.pop().pop(); }
+    r.push().move(-1.75, SHELF - 2.6, -1.22).rz(0.785).box(0.66, 0.66, 0.04, INK).box(0.6, 0.6, 0.05, YELLOW).pop(); for (const [x, y, q] of [[-1.85, -0.12, 0.2], [-1.66, -0.02, 0.16], [-1.72, 0.18, 0.12]]) r.box(q, q, 0.03, INK, x, SHELF - 2.6 + y, -1.18);
     ROCKS.forEach(([x, z, q], i) => {
       // Off the shelf, a bounce, and then they lie where they stopped.
       let y = SHELF + 0.08 + q * 0.75 + (i > 2 ? 0.75 : 0), X = x, Z = -0.62 + z, turn = i;
       if (down) { const t = Math.max(0, a - 0.1 - i * 0.07), g = q * 0.6, fall = Math.sqrt(2 * (y - g) / 14), far = [1.3, 1.6, 1.5, 2.6, 3][i]; if (t < fall) { y -= 7 * t * t; Z += t / fall * far * 0.6; turn += t * 5; } else { const b = hop(t - fall, 0.7, 2, 0.35), k = Math.min(1, (t - fall) / 1.1); y = g + (b ?? 0); Z += far * (0.6 + 0.4 * k); X += (hash(i) - 0.5) * 0.9 * k; turn += fall * 5 + k * 2.4; } }
-      r.push().move(X, y, Z).ry(i * 1.3).rx(turn * 0.7).rz(i * 0.4); ball(r, q * 0.95, i & 1 ? '#b85732' : '#c8663c'); r.can(q * 1.1, q * 0.5, q * 1.1, '#a34a2a', 0.05, -q * 0.3, 0).pop();
+      r.push().move(X, y, Z).ry(i * 1.3).rx(turn * 0.7).rz(i * 0.4); ball(r, q * 0.95, i & 1 ? '#b85732' : '#c8663c'); r.box(q * 1.1, q * 0.5, q * 1.1, '#a34a2a', 0.05, -q * 0.3, 0).pop();
     });
-    if (down) for (let i = 0; i < 12; i++) { const q = 0.1 + hash(i, 3) * 0.16; if (a > LANDS || a > 1e4) r.ball(q, q, q, i & 1 ? '#c8663c' : '#a34a2a', (hash(i) - 0.5) * 4, q / 2, 0.2 + hash(i, 1) * 3.2); if (during(a, LANDS - 0.1, LANDS + 1.6)) { const t = a - LANDS + 0.1, z = (0.3 + t * 0.5) * (1 - t / 1.7); r.ball(z, z, z, '#e0a47c', (hash(i, 4) - 0.5) * (2.5 + t * 3), 0.3 + t * hash(i, 5) * 1.6, 0.6 + (hash(i, 6) - 0.3) * (1.5 + t * 2)); } }
+    if (down) for (let i = 0; i < 12; i++) { const q = 0.1 + hash(i, 3) * 0.16; if (a > LANDS || a > 1e4) r.box(q, q, q, i & 1 ? '#c8663c' : '#a34a2a', (hash(i) - 0.5) * 4, q / 2, 0.2 + hash(i, 1) * 3.2); if (during(a, LANDS - 0.1, LANDS + 1.6)) { const t = a - LANDS + 0.1, z = (0.3 + t * 0.5) * (1 - t / 1.7); r.box(z, z, z, '#e0a47c', (hash(i, 4) - 0.5) * (2.5 + t * 3), 0.3 + t * hash(i, 5) * 1.6, 0.6 + (hash(i, 6) - 0.3) * (1.5 + t * 2)); } }
   },
   hear(_, fx) { fx.play(S.after([0, S.wood], [0.05, S.creak], [0.5, S.rumble(2)], [LANDS - 0.1, S.crash], [LANDS + 0.35, S.stone]), 1.7, 190); fx.burst(0, SHELF, 0, '#c8663c', 14, 1.6); },
 };
@@ -274,8 +274,8 @@ export const skittles: Kind = {
     r.up(2.9, 0.05, 2.5, BOARD, 0, 0, 0.2); for (let i = 0; i < 6; i++) r.up(0.03, 0.055, 2.5, WOOD, (i - 2.5) * 0.48, 0, 0.2); for (const x of both) r.up(0.12, 0.14, 2.5, RED, x * 1.45, 0, 0.2);
     PINS.forEach(([x, z], i) => {
       const down = s.n >> i & 1, a = s.since(i), fell = down ? Math.min(1, a * 3.4) ** 2 : 0, back = s.on === 21 ? 1 - ease(s.age, 0.5, i * 0.06) : 0, h = s.on === 21 && back > 0 ? back * 1.6 : 0, turn = (hash(i, 2) - 0.5) * 1.6;
-      r.push().move(x, 0.05 + (down ? Math.sin(Math.min(1, a * 1.4) * Math.PI) * 0.25 : h), z).ry(turn).rx(-fell * 1.5); r.soft(0.38, 0.76, 0.38, WHITE, 0, 0.36, 0, 1, 0.62).can(0.2, 0.36, 0.2, WHITE, 0, 0.76, 0); drum(r, 0.105, 0.06, RED, 0.7); drum(r, 0.105, 0.05, RED, 0.8); r.ball(0.29, 0.4, 0.29, WHITE, 0, 0.99, 0);
-      for (const e of both) r.box(0.035, 0.05, 0.02, INK, e * 0.05, 1.02, 0.13); r.pill(0.07, 0.02, 0.02, INK, 0, 0.94, 0.13).pop();
+      r.push().move(x, 0.05 + (down ? Math.sin(Math.min(1, a * 1.4) * Math.PI) * 0.25 : h), z).ry(turn).rx(-fell * 1.5); drum(r, 0.13, 0.12, WHITE); drum(r, 0.19, 0.4, WHITE, 0.12); drum(r, 0.15, 0.14, WHITE, 0.52); drum(r, 0.1, 0.2, WHITE, 0.66); drum(r, 0.105, 0.06, RED, 0.7); drum(r, 0.105, 0.05, RED, 0.8); drum(r, 0.14, 0.26, WHITE, 0.86); drum(r, 0.09, 0.07, WHITE, 1.12);
+      for (const e of both) r.box(0.035, 0.05, 0.02, INK, e * 0.05, 1.02, 0.13); r.box(0.07, 0.02, 0.02, INK, 0, 0.94, 0.13).pop();
     });
   },
   hear(s, fx) { if (s.on === 20) { fx.play(S.after([0, S.crash], [0.35, S.fanfare(true)]), 1.5, 140); for (let i = 0; i < 6; i++) fx.burst(0, 0.8, 0, PARTY[i], 9, 1.8); } else if (s.on === 21) fx.play(S.winding(0.5), 0.6, 40); else fx.play(S.after([0, S.wood], [0.22, S.wood], [0.3, S.tick]), 0.9, 60); },

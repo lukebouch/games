@@ -35,9 +35,6 @@ const lim = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : 
 /** From 0 to 1 between two times, starting and stopping gently. */
 export const ease = (v: number, from: number, to: number) => { const u = lim((v - from) / (to - from), 0, 1); return u * u * (3 - 2 * u); };
 
-/** How far the cloud has gathered by then, 0 to 1: it is there well before the funnel, and goes after it. */
-export const grown = (s: number) => ease(s, 0, REACHES + 1) * (1 - ease(s, TOUCHES + 96, TOUCHES + 107));
-
 export type Foot = { x: number; /** The ground or the sea under it. */ y: number; z: number; /** How far ahead its top is. */ lx: number; lz: number; /** How far down the funnel has come, 0 to 1, how hard it blows, 0 to 1, and how thick it is, as a share of its best. */ down: number; force: number; wide: number; /** Whether its foot is in the sea. */ wet: boolean };
 export type Wind = { x: number; y: number; z: number; /** All of it together, in metres a second. */ v: number };
 

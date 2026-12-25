@@ -1,10 +1,7 @@
 // Every hat on the island, out of boxes. Each is drawn from the brow, where a cap sits, looking along -z, and has something on it in the colour of whoever wears it.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { C } from '../../../engine/look.ts';
+import { C, STEEL, tint } from '../../../engine/look.ts';
 import { GOLD } from '../screen/look.ts';
-import { STEEL } from '../../../engine/look.ts';
-import { tint } from '../../../engine/look.ts';
-import { ROUND } from '../poster/body-hats.ts';
 
 const { ink, cream, yellow, lens } = C;
 const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', ORANGE = '#ff8a1f', PINK = '#ff8ab5', HIDE = '#7a4526', FELT = '#a9713f', STRAW = '#ecc865', WHITE = '#fffaf0', FUR = '#8a5a34', LEAF = '#4fae52';
@@ -254,9 +251,7 @@ export const HATS = [
   } },
 ] as const satisfies readonly Hat[];
 
-/** Each as it is worn: round wherever smooth shapes are drawn (poster/body-hats.ts). */
-const WORN: readonly Hat[] = HATS.map((h: Hat) => { const round = ROUND[h.name]; return round ? { ...h, draw: (r, c, t) => (r.smooth ? round : h.draw)(r, c, t) } : h; });
-export const hatOf = (n: number): Hat => WORN[n] ?? WORN[0];
+export const hatOf = (n: number): Hat => HATS[n] ?? HATS[0];
 export type HatName = (typeof HATS)[number]['name'];
 export const hatNamed = (name: HatName) => HATS.findIndex(h => h.name === name);
 /** Those anyone may start in, by their place in HATS. */

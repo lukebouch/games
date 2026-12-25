@@ -1,7 +1,6 @@
 import * as G from './fight/numbers.ts';
 import { C } from '../../engine/look.ts';
-import { POSE, type Pose } from './screen/models.ts';
-import { fighter } from './poster/body.ts';
+import { POSE, type Pose, fighter } from './screen/models.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { along, ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
@@ -9,61 +8,46 @@ import { LIP } from './flight.ts';
 import { canopy, hung, type Shape } from './chute.ts';
 import { handsOn, craft } from './fleet/models.ts';
 import { gantry, trolley } from './rides/models.ts';
-import { inPaper } from './paper.ts';
-import { SHEETS } from './poster/sheets.ts';
 import { TINTS, floating, plane, smock } from './models.ts';
 import { GLEAM, WATER } from './arms/soakers.ts';
 import { SOLO, TOGETHER, type Settings } from './rules.ts';
 import { DRIPS } from './soak/rules.ts';
 import { NAMES, SLOTS, gunWith, type Kind } from './gear.ts';
 
-const W = 1000, H = 562.5, [RED, BLUE] = G.TEAM_COLORS, PINK = '#d61f62', SEA = '#1f86a4', SAND = '#f7dfa6', GRASS = ['#93ab55', '#a5b85c'], LEAF = ['#2f7552', '#4f9a55'], NOON = SHEETS[3].from, ROOF = [NOON.red[0], NOON.blue[0], NOON.yellow[0]];
-/** How wide the pale edge is that people and things are cut out with, in the picture's own units. */
-const EDGE = 3;
+const W = 1000, H = 562.5, [RED, BLUE] = G.TEAM_COLORS, PINK = '#ff3d7f', SEA = '#3aa3dc', SAND = '#ecd9a0', GRASS = ['#78bd4e', '#83c957'];
 const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
-/** Flat bands of the noon sky, the darkest at the top, and a couple of paper clouds. */
-const sky = (k: Kit) => {
-  const { g } = k, all = NOON.sky.slice(1, 6).reverse(), cloud = (x: number, y: number, n: number, c: string) => { g.beginPath(); for (const [i, j, w] of [[-n, 0, 2 * n], [-0.55 * n, -20, n], [-0.1 * n, 20, 1.5 * n]] as const) g.roundRect(x + i, y + j, w, 21, 10.5); g.fillStyle = c; g.fill(); };
-  k.box(0, 0, W, H, NOON.sky[1]); all.forEach((c, i) => { const y = [0, 60, 120, 180, 235][i]; g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(W * 0.5, y - 26 * +(i > 0), W, y + 14 * +(i > 0)); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fillStyle = c; g.fill(); });
-  cloud(150, 84, 92, NOON.cloud[0]); cloud(860, 120, 74, NOON.cloud[0]); cloud(560, 40, 54, NOON.cloud[1]);
-};
-/** A flat shape through places on the ground or up from it, straight onto the picture. */
-const sheet = (k: Kit, s: Sketch, c: string, l: readonly (readonly [x: number, y: number, z: number])[]) => { k.g.beginPath(); for (const p of l) { const q = s.at(...p); k.g.lineTo(q.x, q.y); } k.g.closePath(); k.g.fillStyle = c; k.g.fill(); };
-/** An island's outline, a little uneven. */
-const isle = (k: Kit, s: Sketch, c: string, x: number, z: number, w: number, d: number, y: number) => sheet(k, s, c, Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24, r = 1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 5); return [x + Math.sin(a) * w * r, y, z + Math.cos(a) * d * r] as const; }));
 const pic = (loop: number, still: number, draw: (k: Kit, s: Sketch, t: number) => void): Picture => ({ view: [0, 0, W], loop, still, draw(k, t) {
   const { g } = k;
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
-  sky(k);
-  inPaper(() => draw(k, new Sketch(g, W, H), t));
+  k.box(0, 0, W, H, '#7fd0f2');
+  // The page how to play is on may show Paintball's too, so the water guns are out only while this is drawn.
+  draw(k, new Sketch(g, W, H), t);
   g.restore();
 } });
-const man = (s: Sketch, x: number, y: number, z: number, yaw: number, p: Partial<Pose>, tip = 0) => { s.sticker(p.sit ? 0 : EDGE).rig.reset().move(x, y, z).ry(yaw).rx(tip); fighter(s.rig, { ...POSE, ...p }); s.sticker(0); };
-const tree = (s: Sketch, x: number, y: number, z: number, k = 1) => { s.rig.reset().can(0.55 * k, 2.6 * k, 0.55 * k, '#7d4a3c', x, y + 1.3 * k, z, 0.7).ball(3.1 * k, 2.3 * k, 3.1 * k, LEAF[0], x, y + 3 * k, z).ball(2.3 * k, 1.9 * k, 2.3 * k, LEAF[1], x + 0.1 * k, y + 4.3 * k, z + 0.1 * k); };
+const man = (s: Sketch, x: number, y: number, z: number, yaw: number, p: Partial<Pose>, tip = 0) => { s.rig.reset().move(x, y, z).ry(yaw).rx(tip); fighter(s.rig, { ...POSE, ...p }); };
+const tree = (s: Sketch, x: number, y: number, z: number, k = 1) => { s.rig.reset().up(0.7 * k, 2.4 * k, 0.7 * k, '#8c5a35', x, y, z).up(3 * k, 1.6 * k, 3 * k, '#3f9148', x, y + 2 * k, z).up(2.1 * k, 1.3 * k, 2.1 * k, '#4faa52', x, y + 3.5 * k, z).up(k, 0.8 * k, k, '#66bd5c', x, y + 4.8 * k, z); };
 const hut = (s: Sketch, x: number, y: number, z: number, c: string) => { s.rig.reset().up(4, 2.6, 3.4, C.cream, x, y, z).up(4.6, 0.7, 4, c, x, y + 2.6, z).up(3, 0.7, 2.6, c, x, y + 3.3, z); s.layer = 2; s.rig.reset().up(0.9, 1.7, 0.1, '#8c5a35', x, y, z + 1.71); s.layer = 1; };
 const lawn = (s: Sketch) => {
   s.layer = 0; s.flat(-60, -60, 60, 14, 0, GRASS[0]); s.paint();
-  // Mown in stripes.
-  s.layer = 0; for (let z = -36; z < 9; z += 6) s.flat(-60, z, 60, z + 3, 0, GRASS[1]); s.paint();
+  s.layer = 0; for (let x = -18; x < 18; x += 3) for (let z = -18; z < 12; z += 3) if ((x + z) / 3 & 1) s.flat(x, z, x + 3, z + 3, 0, GRASS[1]); s.paint();
 };
 /** A button to press on the device in use, low on the left. */
 const press = (k: Kit, keys: string, pad: string, touch: string, down: boolean) => k.key({ keys, pad, touch }[device()], 130, 495, down);
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
 
 /** The island from high up, `by` metres further on, with its houses and trees. */
-const island = (k: Kit, s: Sketch, by: number) => {
-  s.layer = 0; s.flat(-900, -30, 900, 900, -70, NOON.sea[3]); s.paint();
-  for (const [i, out] of [34, 18, 7].entries()) isle(k, s, NOON.sea[2 - i], -15, 128 + by, 96 + out, 66 + out, -70);
-  isle(k, s, SAND, -15, 128 + by, 96, 66, -69); isle(k, s, GRASS[0], -15, 128 + by, 86, 57, -68); isle(k, s, GRASS[1], -4, 118 + by, 48, 26, -68);
-  for (const [x, z, c] of [[-50, 100, ROOF[0]], [-15, 92, ROOF[1]], [30, 105, ROOF[2]]] as const) { s.rig.reset().up(14, 9, 11, C.cream, x, -68, z + by).up(17, 5, 14, c, x, -59, z + by); }
+const island = (s: Sketch, by: number) => {
+  s.layer = 0; s.flat(-900, -30, 900, 900, -70, SEA); s.paint();
+  s.layer = 0; s.flat(-105, 60 + by, 75, 190 + by, -69, SAND); s.paint(); s.layer = 0; s.flat(-95, 70 + by, 65, 180 + by, -68, GRASS[0]); s.paint();
+  for (const [x, z, c] of [[-50, 100, RED], [-15, 92, BLUE], [30, 105, C.yellow]] as const) { s.rig.reset().up(14, 9, 11, C.cream, x, -68, z + by).up(17, 5, 14, c, x, -59, z + by); }
   for (const [x, z] of [[-75, 90], [-34, 84], [8, 82], [48, 88], [-62, 130], [10, 140]]) tree(s, x, -68, z + by, 3);
   s.paint();
 };
 /** Someone under their canopy, or falling on their front while it is still packed. */
 const jumper = (s: Sketch, x: number, y: number, z: number, a: Shape, c: string, t: number) => {
   const flat = 1 - Math.min(1, a.open * 2.2), hand = (e: -1 | 1, pulled: number) => [e * lerp(0.36, 0.72, flat), lerp(1.12 - 0.72 * pulled, 0.72, flat), -0.15] as const;
-  if (a.open) { s.sticker(EDGE); canopy(hung(s.rig, x, y, z, a), a, c, t); s.paint(); }
-  s.sticker(EDGE); fighter(hung(s.rig, x, y, z, { ...a, nose: a.nose - 1.35 * flat }).move(0, -1.25, 0), { ...POSE, c, team: -1, air: true, hands: [hand(-1, a.left), hand(1, a.right)] });
+  if (a.open) { canopy(hung(s.rig, x, y, z, a), a, c, t); s.paint(); }
+  fighter(hung(s.rig, x, y, z, { ...a, nose: a.nose - 1.35 * flat }).move(0, -1.25, 0), { ...POSE, c, team: -1, air: true, hands: [hand(-1, a.left), hand(1, a.right)] });
   s.paint();
 };
 const CREW = ['#f0503c', '#8f5be8', '#12b5b0', '#ff8a1f', '#ffcf3f', '#2f7de0'];
@@ -72,7 +56,7 @@ const jump = pic(6, 3, (k, s, t) => {
   const go = 1.6, u = t - go, on = Math.max(0, u), yaw = Math.PI + 0.5, c = Math.cos(yaw), d = Math.sin(yaw), px = 9.5 + on * 3.2, pz = 24 + on * 6;
   const at = (x: number, z: number) => [px + x * c + z * d, pz - x * d + z * c] as const;
   s.look(-3, 9.6, -13, 1, 6.6, 6, 54);
-  island(k, s, 0);
+  island(s, 0);
   plane(s.rig.reset().move(px, 6.6, pz).ry(yaw), t, 1); s.paint();
   const run = (n: number, x: number, z: number, away: number) => { const [i, j] = at(x, z); man(s, i, 6.6, j, yaw + away, { c: CREW[n], team: -1, stride: t * 9, pace: away ? 0.9 : 0 }); };
   for (const [n, x, z] of [[1, -1.9, 3], [2, 1.9, 5], [3, -1.7, 7.5]] as const) run(n, x, z, 0);
@@ -85,25 +69,25 @@ const jump = pic(6, 3, (k, s, t) => {
 const steer = pic(8, 1, (k, s, t) => {
   const turns = t < 4, w = turns ? t * Math.PI / 2 : 0, pull = Math.sin(w), bank = 0.7 * Math.sin(w) ** 3, tip = turns ? 0 : t < 6 ? -ramp(t, 4, 4.7) * (1 - ramp(t, 5.7, 6)) : ramp(t, 6, 6.7) * (1 - ramp(t, 7.5, 8));
   s.look(0, 9.5, -14, 0, 5.6, 0, 58);
-  island(k, s, 0);
+  island(s, 0);
   jumper(s, turns ? -(1 - Math.cos(w)) * 1.6 : 0, 4 + Math.abs(bank) * -0.5 + tip * 1.3, 0, { open: 1, head: Math.PI - bank * 0.5, nose: -0.15 + tip * 0.6, bank, left: Math.max(0, -pull), right: Math.max(0, pull) }, RED, t);
   const left = pull < -0.25, right = pull > 0.25, down = tip < -0.25, up = tip > 0.25;
   if (device() === 'keys') { k.key('W', 170, 420, down); k.key('A', 92, 495, left); k.key('S', 170, 495, up); k.key('D', 248, 495, right); } else k.key(left ? '←' : right ? '→' : down ? '↑' : up ? '↓' : '→', 130, 495, left || right || down || up);
 });
 /** A find on its pad, which is flat shapes here, as its boxes run through each other. */
 const lying = (k: Kit, s: Sketch, x: number, z: number, kind: Kind, t: number) => {
-  for (const [r, y, c] of [[0.7, 0, NOON.cream[1]], [0.7, 0.1, NOON.cream[0]], [0.57, 0.1, NOON.ink[0]], [0.57, 0.22, TINTS[kind]]] as const) {
-    k.g.beginPath(); for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, p = s.at(x + Math.sin(a) * r, y, z + Math.cos(a) * r); k.g.lineTo(p.x, p.y); }
+  for (const [r, y, c] of [[0.7, 0, '#cfc6a8'], [0.7, 0.1, C.cream], [0.57, 0.1, '#20283a'], [0.57, 0.22, TINTS[kind]]] as const) {
+    k.g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4, p = s.at(x + Math.sin(a) * r, y, z + Math.cos(a) * r); k.g.lineTo(p.x, p.y); }
     k.g.closePath(); k.g.fillStyle = c; k.g.fill();
   }
-  s.sticker(EDGE); floating(s.rig.reset().move(x, 0, z), kind, t); s.paint();
+  floating(s.rig.reset().move(x, 0, z), kind, t); s.paint();
 };
 /** Someone walking along a row of finds, one every so often, and what each is called as it is picked up. */
 const TIMES = [1.7, 3.4, 5.2] as const, SPOTS = [-1.7, 1.4, 4.4] as const;
 const gather = (s: Sketch, k: Kit, t: number, kinds: readonly [Kind, string][], wear: (got: readonly boolean[]) => { pose: Partial<Pose>; smock?: boolean }) => {
   const p = along(t, [0, -5.4, 1.4], [1.7, -1.7, 0.2], [2, -1.7, 0.2], [3.4, 1.4, 0.2], [3.7, 1.4, 0.2], [4.9, 4.2, 0.2]), got = TIMES.map(at => t > at);
   s.look(0.5, 3.1, 8.4, 0.4, 0.95, -0.4, 44);
-  lawn(s); hut(s, -6, 0, -9, ROOF[0]); tree(s, 6.5, 0, -9, 1.3); tree(s, -13, 0, -12, 1.6); s.paint();
+  lawn(s); hut(s, -6, 0, -9, RED); tree(s, 6.5, 0, -9, 1.3); tree(s, -13, 0, -12, 1.6); s.paint();
   kinds.forEach(([kind], i) => { if (!got[i]) lying(k, s, SPOTS[i], -0.6, kind, t + 2); });
   const yaw = -Math.PI / 2 + (p.moving ? 0 : -0.5), { pose, smock: worn } = wear(got);
   man(s, p.x, 0, p.y + 0.4, yaw, { c: BLUE, team: -1, stride: t * 9, pace: p.moving ? 0.8 : 0, ...pose });
@@ -123,22 +107,22 @@ const rare = pic(6.2, 1.15, (k, s, t) => gather(s, k, t, [['smock', NAMES.smock]
 const wall = (k: Kit, s: Sketch, cx: number, cz: number, r: number, a: number, b: number) => {
   const { g } = k, top: { x: number; y: number }[] = [], foot: { x: number; y: number }[] = [], n = 48;
   for (let i = 0; i <= n; i++) { const q = lerp(a, b, i / n), x = cx + Math.sin(q) * r, z = cz + Math.cos(q) * r; top.push(s.at(x, 5, z)); foot.push(s.at(x, 0, z)); }
-  g.beginPath(); for (const p of [...top, ...[...foot].reverse()]) g.lineTo(p.x, p.y); g.closePath(); g.fillStyle = '#ffa3b880'; g.fill();
+  g.beginPath(); for (const p of [...top, ...[...foot].reverse()]) g.lineTo(p.x, p.y); g.closePath(); g.fillStyle = PINK + '48'; g.fill();
   g.beginPath(); for (const p of foot) g.lineTo(p.x, p.y); g.strokeStyle = PINK; g.lineWidth = 5; g.stroke();
 };
 /** The whole island from the air as the ring draws in, with someone running to stay in it. */
 const ring = pic(6, 2.6, (k, s, t) => {
   const r = lerp(17, 7.5, ramp(t, 0.6, 5)), run = ramp(t, 1.3, 4), x = lerp(12.6, 3, run), z = lerp(6, 1.2, run), late = Math.hypot(x, z) > r;
   // Larger than life, as they are seen from so high up.
-  const big = (x: number, z: number, yaw: number, p: Partial<Pose>) => { s.sticker(EDGE).rig.reset().move(x, 0, z).ry(yaw).scale(1.7); fighter(s.rig, { ...POSE, ...p }); s.sticker(0); };
+  const big = (x: number, z: number, yaw: number, p: Partial<Pose>) => { s.rig.reset().move(x, 0, z).ry(yaw).scale(1.7); fighter(s.rig, { ...POSE, ...p }); };
   s.look(0, 19, 25, 0, 0, 1.2, 46);
-  s.layer = 0; s.flat(-200, -200, 200, 24, -1, NOON.sea[3]); s.paint();
-  for (const [i, out] of [5, 2.6, 1].entries()) isle(k, s, NOON.sea[2 - i], 0, -1.5, 21 + out, 13.5 + out, -0.5);
-  isle(k, s, SAND, 0, -1.5, 21, 13.5, -0.5); isle(k, s, GRASS[0], 0, -1.5, 19.2, 11.9, 0); isle(k, s, GRASS[1], 1, -2.4, 11, 6, 0);
+  s.layer = 0; s.flat(-200, -200, 200, 24, -1, SEA); s.paint();
+  s.layer = 0; s.flat(-21, -15, 21, 12, -0.5, SAND); s.paint(); s.layer = 0; s.flat(-19.5, -13.5, 19.5, 10.5, 0, GRASS[0]); s.paint();
+  s.layer = 0; for (let i = -18; i < 18; i += 3) for (let j = -12; j < 9; j += 3) if ((i + j) / 3 & 1) s.flat(i, j, i + 3, j + 3, 0, GRASS[1]); s.paint();
   wall(k, s, 0, 0, r, Math.PI / 2, Math.PI * 1.5);
   // The circle it is closing to.
-  { const { g } = k; g.save(); g.beginPath(); for (let i = 0; i < 48; i++) { const q = i * Math.PI / 24, p = s.at(Math.sin(q) * 7.5, 0, Math.cos(q) * 7.5); g.lineTo(p.x, p.y); } g.closePath(); g.lineWidth = 9; g.strokeStyle = NOON.ink[0]; g.stroke(); g.setLineDash([16, 12]); g.lineWidth = 5; g.strokeStyle = '#fff3d8'; g.stroke(); g.restore(); }
-  hut(s, -5, 0, -5, ROOF[0]); hut(s, 5.5, 0, -7.5, ROOF[2]); hut(s, -14, 0, 3, ROOF[1]); tree(s, 13, 0, -6); tree(s, -13, 0, -8, 0.9); tree(s, -3, 0, 5.5, 0.8); tree(s, 16.5, 0, 2, 0.9);
+  { const { g } = k; g.save(); g.beginPath(); for (let i = 0; i < 48; i++) { const q = i * Math.PI / 24, p = s.at(Math.sin(q) * 7.5, 0, Math.cos(q) * 7.5); g.lineTo(p.x, p.y); } g.closePath(); g.setLineDash([16, 12]); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.restore(); }
+  hut(s, -5, 0, -5, RED); hut(s, 5.5, 0, -7.5, C.yellow); hut(s, -14, 0, 3, BLUE); tree(s, 13, 0, -6); tree(s, -13, 0, -8, 0.9); tree(s, -3, 0, 5.5, 0.8); tree(s, 16.5, 0, 2, 0.9);
   big(-1.5, 0.6, -2.1, { c: BLUE, team: -1 });
   big(x, z, Math.atan2(9.6, 4.8), { c: RED, team: -1, stride: t * 10, pace: run > 0 && run < 1 ? 1 : 0 });
   s.paint();
@@ -150,19 +134,18 @@ const wave = pic(7, 3.1, (k, s, t) => {
   // How far in it is, along z, how high it stands, and how far up the beach the water is after it has broken.
   const u = ramp(t, 0, 4), z = lerp(-60, -5, u), tall = lerp(2.6, 6.4, u) * (1 - ramp(t, 3.8, 4.8)), up = ramp(t, 3.7, 4.9) * (1 - ramp(t, 5.6, 7)), shore = lerp(-7.5, 3.4, up), run = ramp(t, 1, 3.6);
   s.look(-8.5, 4.4, 12.5, 0.9, 2.1, -4, 47);
-  s.layer = 0; s.flat(-200, -260, 200, z, 0, NOON.sea[3]); s.paint();
+  s.layer = 0; s.flat(-200, -260, 200, z, 0, '#2f8fcb'); s.paint();
   s.layer = 0; s.flat(-80, Math.max(z, -16), 80, 40, -0.02, SAND); s.paint();
   // The sea draws back before it.
   s.layer = 0; s.flat(-200, z, 200, Math.max(shore - 4 * ramp(t, 1, 3) * (1 - up), z), 0, SEA); s.paint();
-  // The wave itself in sheets, the darkest at the back, with a crest of foam that curls over the one behind.
-  if (tall > 0.1) {
-    const crest = (x: number, by: number, y: number) => tall * y * (1 + 0.07 * Math.sin(x * 0.42 + t * 2 + by) + 0.05 * Math.sin(x * 0.93 - t * 1.3 + by)), row = Array.from({ length: 85 }, (_, i) => (i - 42) * 1.5);
-    const strip = (c: string, y: number, on: number, by: number, foot = 0) => sheet(k, s, c, [...row.map(x => [x, crest(x, by, y), z + on] as const), ...[...row].reverse().map(x => [x, foot ? crest(x, by, y) - foot * (0.7 + 0.45 * Math.abs(Math.sin(x * 0.8 + t * 1.5))) : 0, z + on] as const)]);
-    strip(NOON.foam, 1.06, 0, 0); strip(NOON.sea[3], 1, 0, 0); strip(NOON.sea[2], 0.76, 1.2, 1); strip(NOON.sea[1], 0.5, 2.2, 2.2); strip(NOON.sea[0], 0.26, 3, 3.1); strip(NOON.foam, 1.06, 0.3, 0, 0.25 + 0.55 * u); strip(NOON.foam, 0.13 + 0.06 * u, 3.4 + u, 4);
+  if (tall > 0.1) for (let i = -9; i < 9; i++) {
+    const h = tall * (0.9 + 0.1 * Math.sin(i * 1.7 + t * 2)), x = i * 7 + 3.5;
+    s.rig.reset().move(x, 0, z).up(7, h, 3.4, i & 1 ? '#2b86c4' : '#3195d2').up(7, h * 0.72, 3, '#56bde2', 0, 0, 1.6).up(7, 0.5 + 0.4 * u, 1.5, '#fffaf0', 0, h - 0.2, 0.9 + u).up(7, 0.35 + 0.3 * u, 1.3, '#fffaf0', 0, 0, 3 + u);
   }
-  if (up > 0.05) { const l = Array.from({ length: 61 }, (_, i) => (i - 30) * 1), at = (x: number) => shore + 0.5 * Math.sin(x * 0.7 + t * 2) + 0.25 * Math.sin(x * 1.9); sheet(k, s, NOON.foam, [...l.map(x => [x, 0, at(x) + 0.5] as const), ...l.reverse().map(x => [x, 0, at(x) - 0.4] as const)]); }
+  s.paint();
+  if (up > 0.05) { for (let i = -20; i < 20; i++) s.rig.reset().up(3, 0.16, 0.8, '#fffaf0', i * 3, 0, shore + 0.5 * Math.sin(i * 2.1 + t * 2)); s.paint(); }
   // A hill by the beach, with somewhere to stand on it.
-  for (const [i, [w, y]] of ([[11.6, 0], [9, 1], [6.6, 2]] as const).entries()) { s.rig.reset().can(w, 1, w * 0.86, GRASS[i & 1], 5.4, y + 0.5, -1, 0.96, 0.05); s.paint(); }
+  for (const [i, [w, y]] of ([[11, 0], [8.4, 1], [6, 2]] as const).entries()) { s.layer = i + 1; s.rig.reset().up(w, 1, w * 0.86, GRASS[i & 1], 5.4, y, -1); s.paint(); }
   tree(s, 3.6, 3, -3, 0.8); s.paint();
   const x = lerp(-3.4, 4.2, run), y = x < -0.1 ? 0 : x < 1.2 ? 1 : x < 2.4 ? 2 : 3, going = run > 0 && run < 1;
   man(s, x, y, 0.9, going ? -Math.PI / 2 : 0.6, { c: RED, team: -1, stride: t * 10, pace: going ? 1 : 0 }); s.paint();
@@ -171,20 +154,19 @@ const wave = pic(7, 3.1, (k, s, t) => {
 /** A speedboat crosses a bay, a buggy goes along the beach, and someone comes down a zip line over them both. */
 const about = pic(6, 2.6, (k, s, t) => {
   s.look(-1, 5.6, 14.5, 0.4, 2.1, -6, 50);
-  s.layer = 0; s.flat(-200, -260, 200, 3, 0, NOON.sea[2]); s.paint();
-  s.layer = 0; s.flat(-200, -260, 200, -9, 0, NOON.sea[3]); s.paint(); s.layer = 0; s.flat(-200, -0.5, 200, 3, 0, NOON.sea[1]); s.paint(); s.layer = 0; s.flat(-200, 2, 200, 3.4, 0, NOON.foam); s.paint();
+  s.layer = 0; s.flat(-200, -260, 200, 3, 0, SEA); s.paint();
   // The far shore, with a hill at one end that the line comes down from and a beach at the other.
   s.layer = 0; s.flat(-90, -60, 90, -17, 0.02, GRASS[0]); s.paint(); s.layer = 0; s.flat(-90, -17, 90, -15, 0.02, SAND); s.paint();
-  for (const [i, [w, y]] of ([[15, 0], [12, 1.6], [9, 3.2]] as const).entries()) { s.layer = i; s.rig.reset().can(w * 1.08, 1.6, w * 0.6, GRASS[i & 1], 15.5, y + 0.8, -21, 0.94, 0.05); }
+  for (const [i, [w, y]] of ([[15, 0], [12, 1.6], [9, 3.2]] as const).entries()) { s.layer = i; s.rig.reset().up(w, 1.6, w * 0.5, GRASS[i & 1], 15.5, y, -21); }
   s.paint();
-  hut(s, -4, 0, -22, ROOF[2]); hut(s, -19, 0, -24, ROOF[0]); for (const [x, z, q] of [[-11, -21, 1.3], [2, -24, 1.5], [6, -21, 1.1], [-25, -21, 1.4]] as const) tree(s, x, 0, z, q); s.paint();
+  hut(s, -4, 0, -22, C.yellow); hut(s, -19, 0, -24, RED); for (const [x, z, q] of [[-11, -21, 1.3], [2, -24, 1.5], [6, -21, 1.1], [-25, -21, 1.4]] as const) tree(s, x, 0, z, q); s.paint();
   const from = [13, 9, -20], to = [-13, 3.4, -9], on = (u: number) => [lerp(from[0], to[0], u), lerp(from[1], to[1], u) - 3.2 * u * (1 - u), lerp(from[2], to[2], u)] as const, way = Math.atan2(from[0] - to[0], from[2] - to[2]);
   gantry(s.rig.reset().move(13.4, 4.8, -20.2).ry(way)); s.paint();
   s.layer = 0; s.rig.reset().up(6, 0.5, 6, SAND, -14.6, 0, -8.6); s.layer = 1; s.rig.reset().up(0.5, 3.6, 0.5, '#9a6238', -13.3, 0.4, -8.9); s.paint();
   for (let i = 0; i < 16; i++) { const a = on(i / 16), b = on((i + 1) / 16); s.rig.reset().limb(...a, ...b, 0.12, '#2b2f40'); } s.paint();
   // The boat, with its wake behind it.
   const x = lerp(-17, 17, ramp(t, 0.2, 5.6)), y = 0.35 + Math.sin(t * 5) * 0.06;
-  for (let i = 0; i < 9; i++) for (const e of [-1, 1]) s.rig.reset().up(1.3, 0.05, 0.3, NOON.foam, x - 3 - i * 1.3, 0.03, -4 + e * (0.5 + i * 0.26)); s.paint();
+  for (let i = 0; i < 9; i++) for (const e of [-1, 1]) s.rig.reset().up(1.3, 0.05, 0.3, '#eafaff', x - 3 - i * 1.3, 0.03, -4 + e * (0.5 + i * 0.26)); s.paint();
   const look = { gas: 1, speed: 14, on: 1, t, spin: t * 30, drop: [0, 0, 0, 0], far: 0, manned: true } as const;
   man(s, x + 0.2, y + 0.5, -4, -Math.PI / 2, { c: BLUE, team: -1, sit: true, hands: handsOn('speedboat', 0)! });
   craft(s.rig.reset().move(x, y, -4).ry(-Math.PI / 2).rx(0.09), 'speedboat', { ...look, steer: 0, n: 0 }); s.paint();
@@ -205,14 +187,14 @@ const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   s.look(-1, 2.2, 7, 0.4, 1.75, -1, 48);
   lawn(s); s.paint();
   plane(s.rig.reset().move(52 - t * 3, 17, -90).ry(1.2), t, 1); s.paint();
-  hut(s, -8.5, 0, -10, ROOF[2]); tree(s, -14, 0, -13, 1.4); s.paint();
-  if (t < 2.4) man(s, 3, 0, -3.4, 0.7, { c: RED, team: -1, ...(hit ? { out: t - 1, paint: BLUE } : {}) });
+  hut(s, -8.5, 0, -10, C.yellow); tree(s, -14, 0, -13, 1.4); s.paint();
+  if (t < 2.4) man(s, 3, 0, -3.4, 0.7, { c: RED, team: -1, ...(hit ? { out: t - 1 } : {}) });
   if (t > 0.75 && !hit) { const u = (t - 0.75) / 0.25; for (let i = 0; i < 6; i++) { const q = u - i * 0.07; if (q > 0) s.rig.reset().box(0.15, 0.13, 0.15, i % 3 ? WATER : GLEAM, lerp(-0.6, 2.9, q), 1.2, lerp(-0.4, -3.2, q)); } }
   s.paint();
   const won = t > 1.6;
   for (const [i, x, z] of alone ? [[0, -0.8, 0.2]] as const : [[2, -2.9, -1.2], [1, 1, -1.4], [0, -0.9, 0.2]] as const) man(s, x, up(i), z, won ? Math.PI + 0.25 : -0.85, { c: BLUE, team: -1, bare: won, kick: i ? 0 : t > 0.75 && t < 0.9 ? 1 : 0 });
   s.paint();
-  if (won) for (let i = 0; i < 26; i++) { const u = (t - 1.6 + i * 0.13) % 1.8; const { g } = k; g.save(); g.translate((i * 137) % W, u * 340 - 30); g.rotate(i + t * 2); g.fillStyle = [NOON.red[0], NOON.yellow[0], NOON.blue[0], NOON.cream[0], NOON.orange[0]][i % 5]; g.beginPath(); g.roundRect(-9, -5, 18, 10, 3); g.fill(); g.restore(); }
+  if (won) for (let i = 0; i < 26; i++) { const u = (t - 1.6 + i * 0.13) % 1.8; k.box((i * 137) % W, u * 340 - 30, 13, 13, [RED, C.yellow, BLUE, '#12b5b0', '#ff8a1f'][i % 5]); }
   if (won) k.tag(alone ? 'Last one in!' : 'Last side in!', 400, 70, { size: 6, color: C.yellow });
 });
 const SOLE = last(true), SIDE = last(false);

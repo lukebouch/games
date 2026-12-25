@@ -1,14 +1,11 @@
 // How what is thrown or set down looks, out of boxes like everything else: in the hand, lying about and doing what it does. Each stands with its foot at the rig, looking along -z.
-import { STEEL } from '../../../engine/look.ts';
-import { C } from '../../../engine/look.ts';
-import { tint } from '../../../engine/look.ts';
+import { STEEL, C, tint } from '../../../engine/look.ts';
 import type { World } from '../../../engine/world.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Thing } from '../gear.ts';
 import { roll } from '../../../engine/splat.ts';
 import { CLOUD, PAD, SPRINKLER, TENT } from './rules.ts';
 import { GLEAM, WATER } from './soakers.ts';
-import * as Round from '../poster/body-things.ts';
 
 const { ink, cream, yellow } = C;
 const RED = '#f0503c', PINK = '#ff5fa2', HIDE = '#7a4526', WOOD = '#b0764a';
@@ -19,7 +16,6 @@ const post = (r: Rig, w: number, h: number, c: string, y: number) => { for (let 
 
 /** A squat pot with a wick, about 0.4 high. `lit` is seconds since the wick caught, or null. */
 export function pot(r: Rig, c: string, lit: number | null) {
-  if (r.smooth) { Round.pot(r, c, lit); return; }
   post(r, 0.25, 0.05, ink, 0); post(r, 0.3, 0.2, c, 0.04); post(r, 0.315, 0.06, cream, 0.11); post(r, 0.25, 0.05, tint(c, 0.75), 0.24); post(r, 0.16, 0.05, ink, 0.28);
   // A puff of a cloud on its front, so that it says what is in it.
   r.box(0.1, 0.07, 0.02, '#fff', 0, 0.15, -0.165).box(0.05, 0.05, 0.022, '#fff', -0.05, 0.135, -0.165).box(0.06, 0.05, 0.022, '#fff', 0.05, 0.135, -0.165);
@@ -29,7 +25,6 @@ export function pot(r: Rig, c: string, lit: number | null) {
 
 /** A rubber duck, a head shorter than a person, with a cap in their colour. `air` is how full of it it is, 0 to 1, `flap` how far its wings are out, and `bill` how far its bill is open. */
 export function duck(r: Rig, c: string, air = 1, flap = 0, bill = 0) {
-  if (r.smooth) { Round.duck(r, c, air, flap, bill); return; }
   const body = '#ffcf2e', shade = '#f2b21c', beak = '#ff7f27';
   r.push().scale(Math.max(0.05, 0.35 + 0.65 * air));
   r.up(0.78, 0.14, 0.95, shade, 0, 0, 0.02).up(0.98, 0.4, 1.16, body, 0, 0.1, 0.02).up(0.84, 0.16, 0.98, body, 0, 0.5, 0.05).up(0.6, 0.12, 0.26, body, 0, 0.62, 0.42);
@@ -48,7 +43,6 @@ export function duck(r: Rig, c: string, air = 1, flap = 0, bill = 0) {
 
 /** A little trampoline. `press` is how far down its mat is pushed, below 0 for up, and `worn` how worn out it is, 0 to 1. */
 export function pad(r: Rig, c: string, press = 0, worn = 0) {
-  if (r.smooth) { Round.pad(r, c, press, worn); return; }
   const w = PAD.half, top = 0.24, y = top - 0.02 - press * 0.13;
   for (let i = 0; i < 8; i++) {
     r.push().ry(i * Q);
@@ -67,7 +61,7 @@ export function tent(r: Rig, c: string, up = 1, lean = 0, hits = 0, t = 0) {
   const { w, d, door, high } = TENT, wall = TENT.wall * up, top = TENT.top * up, t2 = 0.06, n = 5, s = d / n, a = Math.atan2(top - wall, w / 2), l = Math.hypot(top - wall, w / 2) + 0.12;
   const cloth = (i: number) => (i & 1 ? cream : c);
   r.push().rz(lean);
-  r.up(w - 0.1, 0.03, d - 0.1, r.smooth ? ink : tint(c, 0.6), 0, 0.01, 0);
+  r.up(w - 0.1, 0.03, d - 0.1, tint(c, 0.6), 0, 0.01, 0);
   for (let i = 0; i < n; i++) {
     const z = (i + 0.5) * s - d / 2;
     for (const e of [-1, 1]) {
@@ -76,7 +70,7 @@ export function tent(r: Rig, c: string, up = 1, lean = 0, hits = 0, t = 0) {
     }
   }
   // The gable in steps that keep inside the roof, all of it at the back and round the doorway in front.
-  const steps = 7, back = r.smooth ? c : tint(c, 0.86);
+  const steps = 7, back = tint(c, 0.86);
   for (const [z, open] of [[-d / 2 + t2 / 2, false], [d / 2 - t2 / 2, true]] as const) {
     if (!open) r.up(w - 0.08, wall, t2, back, 0, 0, z); else for (const e of [-1, 1]) r.up((w - door) / 2, wall, t2, cream, e * (door + (w - door) / 2) / 2, 0, z);
     for (let i = 0; i < steps - 1; i++) {
@@ -93,20 +87,18 @@ export function tent(r: Rig, c: string, up = 1, lean = 0, hits = 0, t = 0) {
   // Its flaps, tied back, a window with a patch, the ridge pole, and a flag.
   if (up > 0.5) for (const e of [-1, 1]) r.push().move(e * door / 2, 0, d / 2 + 0.05).ry(e * 0.5).up(0.12, wall * 1.1, 0.16, c, 0, 0.02, 0).box(0.16, 0.06, 0.2, yellow, 0, wall * 0.62, 0).pop();
   r.box(0.07, 0.07, d + 0.4, WOOD, 0, top + 0.02, 0).box(0.09, 0.09, 0.09, yellow, 0, top + 0.02, -d / 2 - 0.2).box(0.09, 0.09, 0.09, yellow, 0, top + 0.02, d / 2 + 0.2);
-  if (up > 0.5) r.up(0.03, 0.42, 0.03, (r.smooth ? Round.PIPE : STEEL), 0, top, d / 2 + 0.12).push().move(0, top + 0.33, d / 2 + 0.12).ry(Math.sin(t * 3) * 0.2 + 0.4).box(0.26, 0.17, 0.02, c, 0.14, 0, 0).pop();
+  if (up > 0.5) r.up(0.03, 0.42, 0.03, STEEL, 0, top, d / 2 + 0.12).push().move(0, top + 0.33, d / 2 + 0.12).ry(Math.sin(t * 3) * 0.2 + 0.4).box(0.26, 0.17, 0.02, c, 0.14, 0, 0).pop();
   for (const e of [-1, 1]) for (const f of [-1, 1]) if (up > 0.5) r.limb(e * w / 2, wall, f * (d / 2 - 0.1), e * (w / 2 + 0.55), 0.03, f * (d / 2 + 0.35), 0.022, cream).up(0.06, 0.12, 0.06, ink, e * (w / 2 + 0.55), 0, f * (d / 2 + 0.35));
   // What has hit it, more and more of it, mostly on the back.
   for (let i = 0; i < hits; i++) {
-    const k = r.smooth ? (i % 3 ? WATER : GLEAM) : [tint(WATER, 0.7), WATER, GLEAM][i % 3], q = 0.2 + 0.16 * roll(i, 2), u = roll(i, 7) - 0.5, v = roll(i, 9);
-    if (i % 4 && r.smooth) r.ball(q * 1.2, q * 1.2, 0.04, k, u * (w - 0.7), 0.2 + v * (top * 0.62), -d / 2 - 0.032 - i * 0.002).ball(q * 0.4, q * 1.5, 0.036, k, u * (w - 0.7) + q * 0.2, 0.1 + v * (top * 0.62), -d / 2 - 0.031 - i * 0.002);
-    else if (i % 4) r.box(q, q, 0.02, k, u * (w - 0.7), 0.2 + v * (top * 0.62), -d / 2 - 0.032 - i * 0.002).box(q * 0.4, q * 1.5, 0.016, k, u * (w - 0.7) + q * 0.2, 0.1 + v * (top * 0.62), -d / 2 - 0.031 - i * 0.002);
+    const k = [tint(WATER, 0.7), WATER, GLEAM][i % 3], q = 0.2 + 0.16 * roll(i, 2), u = roll(i, 7) - 0.5, v = roll(i, 9);
+    if (i % 4) r.box(q, q, 0.02, k, u * (w - 0.7), 0.2 + v * (top * 0.62), -d / 2 - 0.032 - i * 0.002).box(q * 0.4, q * 1.5, 0.016, k, u * (w - 0.7) + q * 0.2, 0.1 + v * (top * 0.62), -d / 2 - 0.031 - i * 0.002);
     else { const e = i % 2 ? 1 : -1; r.push().move(0, top, u * (d - 0.4)).rz(-e * a).box(q * 1.2, 0.02, q * 1.2, k, e * (0.35 + v * (l - 0.7)), 0.012, 0).pop(); }
   }
   r.pop();
 }
 /** The same rolled up in its bag, about its middle. */
 function bag(r: Rig, c: string) {
-  if (r.smooth) { Round.bag(r, c); return; }
   for (let i = 0; i < 2; i++) r.push().rx(i * Q).box(0.78, 0.25, 0.25, c).box(0.8, 0.19, 0.19, cream).pop();
   for (const x of [-0.2, 0.2]) for (let i = 0; i < 2; i++) r.push().rx(i * Q).box(0.06, 0.27, 0.27, HIDE, x, 0, 0).pop();
   r.limb(-0.2, 0.13, 0, 0.2, 0.13, 0, 0.03, HIDE).box(0.24, 0.05, 0.05, HIDE, 0, 0.2, 0).limb(-0.2, 0.13, 0, -0.1, 0.2, 0, 0.03, HIDE).limb(0.2, 0.13, 0, 0.1, 0.2, 0, 0.03, HIDE);
@@ -115,7 +107,6 @@ function bag(r: Rig, c: string) {
 
 /** A tub of water on three legs under a pair of spinning arms, turned to `aim`. `hits` is how battered it is, 0 to 1. */
 export function sprinkler(r: Rig, c: string, aim = 0, hits = 0, spray = false) {
-  if (r.smooth) { Round.sprinkler(r, c, aim, hits, spray); return; }
   const { out, up } = SPRINKLER, y = up - 0.02;
   r.push().rz(hits * 0.22).rx(hits * 0.1);
   for (let i = 0; i < 3; i++) r.push().ry(i * Math.PI * 2 / 3).limb(0, 0.42, 0, 0, 0.03, -0.42, 0.07, STEEL).box(0.13, 0.04, 0.17, ink, 0, 0.02, -0.43).pop();
@@ -130,7 +121,6 @@ export function sprinkler(r: Rig, c: string, aim = 0, hits = 0, spray = false) {
 
 /** Whoever is a bush, from their feet: leaves, berries and a flower or two. `peek` is how wide open the eyes in it are, 0 for shut. */
 export function bush(r: Rig, seed: number, t: number, low = 0, peek = 1) {
-  if (r.smooth) { Round.bush(r, seed, t, low, peek); return; }
   const sway = Math.sin(t * 1.4 + seed) * 0.03, k = 1 - low * 0.28;
   r.push().scale(k);
   r.up(1.5, 0.85, 1.3, LEAF[0], 0, 0, 0.05).up(1.15, 0.72, 1.55, LEAF[0], 0.06, 0.05, 0.02).push().move(sway, 0, sway);
@@ -151,7 +141,6 @@ export function bush(r: Rig, seed: number, t: number, low = 0, peek = 1) {
 }
 /** What whoever wears one has on while they go about: leaves on their head, shoulders and back. */
 export function sprigs(r: Rig) {
-  if (r.smooth) { Round.sprigs(r); return; }
   r.up(0.62, 0.13, 0.6, LEAF[0], 0, 1.76, 0).up(0.44, 0.15, 0.42, LEAF[1], 0.03, 1.86, 0.03);
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; r.push().move(Math.cos(a) * 0.31, 1.82, Math.sin(a) * 0.3).ry(-a).rz(-0.5).box(0.2, 0.05, 0.13, LEAF[i % 3]).pop(); }
   for (const s of [-1, 1]) r.push().move(s * 0.36, 1.35, 0.02).rz(-s * 0.35).box(0.3, 0.14, 0.38, LEAF[0]).box(0.2, 0.12, 0.26, LEAF[2], s * 0.05, 0.1, 0.02).box(0.08, 0.08, 0.08, RED, s * 0.12, 0.13, -0.13).pop();
@@ -170,7 +159,7 @@ const PUFFS = (() => {
   return out;
 })();
 /** From the foot of a cloud to its top, as shares of the way to white. Then darker, as it is nearly all lit by `haze`. */
-const FLAT = '#fffaf0', RISE = [1.14, 1.26, 1.38, 1.5, 1.62].map(k => (c: string) => tint(tint(c, k), 0.36)), rise = (y: number) => RISE[Math.max(0, Math.min(4, Math.round((y + 0.5) * 3)))];
+const RISE = [1.14, 1.26, 1.38, 1.5, 1.62].map(k => (c: string) => tint(tint(c, k), 0.36)), rise = (y: number) => RISE[Math.max(0, Math.min(4, Math.round((y + 0.5) * 3)))];
 /** The sheets a cloud is solid with: how far each is from its middle towards whoever looks, and its share of the cloud's size. */
 const SHEETS = [[0, 0.95], [0.45, 0.85], [0.78, 0.58]] as const;
 /** How far ahead anything can be made out from inside. */
@@ -187,9 +176,8 @@ export function smoke(r: Rig, film: Rig, c: string, k: number, t: number, ex: nu
     const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), W = wide * ARM * 1.15 / 6, H = high * ARM * 1.15 / 4;
     for (let i = -6; i <= 6; i++) for (let j = -4; j <= 4; j++) {
       const x = i * W, y = j * H, up = y * cp + ARM * sp, back = y * sp - ARM * cp;
-      if (within(ex + x * cy + back * sy, ey + up, ez - x * sy + back * cy)) r.box(W * 1.04, H * 1.04, 0.02, r.smooth ? FLAT : RISE[2](c), x, y, -ARM);
+      if (within(ex + x * cy + back * sy, ey + up, ez - x * sy + back * cy)) r.box(W * 1.04, H * 1.04, 0.02, RISE[2](c), x, y, -ARM);
     }
-    if (r.smooth) return;
     for (let i = 0; i < 26; i++) {
       const y = 1 - (i + 0.5) / 13, q = Math.sqrt(1 - y * y), a = i * 2.39996 + t * 0.12, d = 0.75 + 0.6 * roll(i, 7);
       film.push().move(ex + Math.cos(a) * q * d, ey + y * d, ez + Math.sin(a) * q * d).ry(Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI).rx(-Math.asin(y)).rz(Math.sin(t * 0.4 + i) * 0.09).box(d * 1.3, d * 1.05, 0.02, RISE[i % 5](c)).pop();
@@ -200,7 +188,7 @@ export function smoke(r: Rig, film: Rig, c: string, k: number, t: number, ex: nu
   for (const [f, size] of SHEETS) {
     r.push().move(x * deep * f, y * deep * f, z * deep * f).ry(turn).rx(-lean);
     // As round as steps can be.
-    for (let i = 0; i < 5; i++) { const a = 0.22 + i * 0.28; r.box(2 * w * size * Math.cos(a), 2 * tall * size * Math.sin(a), 0.02, r.smooth ? FLAT : RISE[2](c), 0, 0, i * 0.004); }
+    for (let i = 0; i < 5; i++) { const a = 0.22 + i * 0.28; r.box(2 * w * size * Math.cos(a), 2 * tall * size * Math.sin(a), 0.02, RISE[2](c), 0, 0, i * 0.004); }
     r.pop();
   }
   // All of them near enough upright, as the clouds in the sky are.
@@ -208,8 +196,6 @@ export function smoke(r: Rig, film: Rig, c: string, k: number, t: number, ex: nu
     // None is seen on its far side.
     if (p.x * x + p.y * y + p.z * z < -0.25) continue;
     const s = p.s * (0.35 + 0.65 * k);
-    // Printed flat it is a heap of round puffs, with some of whoever threw it low down.
-    if (r.smooth) { r.ball(s, s * 0.85, s, p.y < 0.35 && p.a < 0.7 ? c : FLAT, p.x * w * 0.96 + Math.sin(t * 0.7 + p.a) * 0.18, p.y * h * 0.96 + Math.sin(t * 0.9 + p.a * 2) * 0.14, p.z * w * 0.96 + Math.cos(t * 0.6 + p.a) * 0.18); continue; }
     film.push().move(p.x * w + Math.sin(t * 0.7 + p.a) * 0.18, p.y * h + Math.sin(t * 0.9 + p.a * 2) * 0.14, p.z * w + Math.cos(t * 0.6 + p.a) * 0.18).ry(turn + Math.PI).rx(lean).rz(Math.sin(t * 0.5 + p.a) * 0.09).box(s, s * 0.8, 0.02, rise(p.y)(c)).pop();
   }
 }

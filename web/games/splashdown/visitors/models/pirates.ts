@@ -1,7 +1,7 @@
 // Pirates have landed: the front half of a ship for a house, with a crow's nest, a cannon, buried treasure that somebody is still looking for, and a shark in a paddling pool.
 import type { Kit } from '../../../../engine/kit.ts';
 import { word } from '../../../../engine/pieces/parts.ts';
-import { BONE, CREAM, DARK, EARTH, GOLD, INK, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, ball, both, columns, disc, glow, pennants, rod, sculpt, turned, unseen, wheel, type Visitor } from './parts.ts';
+import { BONE, CREAM, DARK, EARTH, GOLD, INK, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, ball, both, columns, disc, glow, pennants, rod, turned, wheel, type Visitor } from './parts.ts';
 
 const HULL = '#7a4a2c', HULL2 = '#8f5a36', TRIM = '#e0b23f';
 /** The ship: its middle line, where it is sawn off, how far its bow is from there, its deck, and the nest. */
@@ -26,7 +26,7 @@ function ship(k: Kit) {
   // Ports, with nothing in them but a cat's bowl and curtains.
   for (const x of [-7.6, -4.4, 1.4, 3]) for (const s of both) { const b = beam(x) - 0.08; k.deco(0.8, 0.7, 0.1, INK, x, 1.3, Z + s * (b + 0.07)); k.deco(0.86, 0.12, 0.2, TRIM, x, 2.02, Z + s * (b + 0.1)); k.deco(0.3, 0.6, 0.06, PINK, x - 0.24, 1.38, Z + s * (b + 0.13)); }
   // Down below: hammocks, barrels, and lamps.
-   for (const [x, c] of [[-8.6, RED], [2.4, SKY]] as const) { k.deco(0.7, 0.1, 2.6, c, x, 1.1, Z); for (const s of both) rod(k, [x, 1.15, Z + s * 1.25], [x, 2.1, Z + s * 1.75], 0.05, CREAM); } for (const x of [-7.4, 0.8]) { k.deco(0.05, 0.4, 0.05, INK, x, 2.1, Z);  }
+  k.deco(12, 0.03, 4, '#6b4630', -3.4, 0, Z); for (const [x, c] of [[-8.6, RED], [2.4, SKY]] as const) { k.deco(0.7, 0.1, 2.6, c, x, 1.1, Z); for (const s of both) rod(k, [x, 1.15, Z + s * 1.25], [x, 2.1, Z + s * 1.75], 0.05, CREAM); } for (const x of [-7.4, 0.8]) { k.deco(0.05, 0.4, 0.05, INK, x, 2.1, Z); k.deco(0.26, 0.3, 0.26, '#ffcf6a', x, 1.85, Z, glow); }
 }
 /** The mast, its sail with a patch on, and a barrel at the top that sees the whole meadow. */
 function mast(k: Kit) {
@@ -48,7 +48,7 @@ function gun(k: Kit) {
 /** The pool. It is the paddling sort, and so is he. */
 const PX = 1.8, PZ = 5.6;
 function pool(k: Kit) {
-  unseen(k, () => columns(k, 2.6, 0.4, (x, z) => { const q = Math.hypot(x, z); return q > 2.4 ? null : q > 1.9 ? [Math.floor((Math.atan2(z, x) / Math.PI + 1) * 6) % 2 ? RED : WHITE, 0, 0.5] : ['#58c4e8', 0, 0.3]; }, {}, PX, PZ));
+  columns(k, 2.6, 0.4, (x, z) => { const q = Math.hypot(x, z); return q > 2.4 ? null : q > 1.9 ? [Math.floor((Math.atan2(z, x) / Math.PI + 1) * 6) % 2 ? RED : WHITE, 0, 0.5] : ['#58c4e8', 0, 0.3]; }, {}, PX, PZ);
   k.box(0.7, 0.14, 4.4, PLANK, PX, 1.7, PZ - 2.8); k.off(0.5, 1.7, 0.5, TIMBER, PX, 0, PZ - 4.4); k.box(1.3, 0.55, 0.9, PLANK, PX, 0, PZ - 5.6, {}); k.box(1.3, 1.1, 0.6, PLANK, PX, 0, PZ - 5);
   k.deco(1.3, 0.8, 0.08, CREAM, PX + 2.6, 0.9, PZ + 2); k.off(0.1, 1, 0.1, TIMBER, PX + 2.6, 0, PZ + 2); word(k, 'NO', PX + 2.6, 1.46, PZ + 2.06, 0.06, RED); word(k, 'DIVING', PX + 2.6, 1.1, PZ + 2.06, 0.045, INK);
 }
@@ -56,33 +56,27 @@ function pool(k: Kit) {
 export const pirates: Visitor = {
   id: 'pirates', name: 'Pirate Camp', c: '#2d3142',
   build(k) {
-    // All of it is one shape in poster/sculpts/pirates.ts, but for ropes, signs and what is square.
-    sculpt(k, 'pirates', 24, 11, 24, 0, 0, 0, () => { ship(k); mast(k); gun(k); }); pool(k);
+    ship(k); mast(k); gun(k); pool(k);
     // The hole, the heap out of it, the box they were after, and the seven other holes.
-    unseen(k, () => {
     columns(k, 2, 0.4, (x, z) => { const q = Math.hypot(x, z); return q > 1.9 || q < 0.9 ? null : [(Math.floor(x * 2) + Math.floor(z * 2)) & 1 ? '#d9b878' : '#cfab68', 0, Math.round((0.65 - Math.abs(q - 1.35)) * 5) / 10]; }, {}, -7.2, 5.6); disc(k, -7.2, 0, 5.6, 0.95, 0.03, EARTH, { deco: true });
     k.off(1.1, 0.55, 0.75, TIMBER, -7.2, 0.02, 5.4); k.deco(1.14, 0.1, 0.8, GOLD, -7.2, 0.3, 5.4); k.deco(1.1, 0.5, 0.2, TIMBER, -7.2, 0.6, 5, { rx: -0.4 }); for (let i = 0; i < 7; i++) k.deco(0.2, 0.08, 0.2, GOLD, -7.6 + i * 0.13, 0.56 + (i % 3) * 0.05, 5.4 + (i % 2) * 0.15, { ry: i }); rod(k, [-6, 0.4, 6.8], [-5.5, 1.7, 7], 0.08, PLANK); k.deco(0.36, 0.44, 0.08, STEEL, -6.05, 0.06, 6.78, { rz: -0.3 });
-    for (const [x, z] of [[-9.8, 8.8], [-3.8, 8.9], [-4.4, 1.6], [9.6, 9.4], [5.6, 9.8]]) { disc(k, x, 0, z, 0.6, 0.02, EARTH, { deco: true }); k.deco(0.7, 0.24, 0.4, '#d9b878', x + 0.8, 0, z, { ry: 0.4 }); }
-    }); for (const a of [0.785, -0.785]) k.deco(1.5, 0.03, 0.26, RED, -1.4, 0, 9.4, { ry: a });
+    for (const [x, z] of [[-9.8, 8.8], [-3.8, 8.9], [-4.4, 1.6], [9.6, 9.4], [5.6, 9.8]]) { disc(k, x, 0, z, 0.6, 0.02, EARTH, { deco: true }); k.deco(0.7, 0.24, 0.4, '#d9b878', x + 0.8, 0, z, { ry: 0.4 }); } for (const a of [0.785, -0.785]) k.deco(1.5, 0.03, 0.26, RED, -1.4, 0, 9.4, { ry: a });
     // The fire, with a pot on, seats round it, and Bones, who has been waiting a while for his soup.
-    const fx = -2.6, fz = 5; unseen(k, () => { for (let i = 0; i < 8; i++) { const a = i * 0.785; k.deco(0.3, 0.22, 0.3, '#8f8a80', fx + Math.cos(a) * 0.8, 0, fz + Math.sin(a) * 0.8, { ry: a }); } for (const a of [0.4, 1.5, 2.6]) k.deco(1.1, 0.16, 0.18, DARK, fx, 0.05, fz, { ry: a }); for (const s of both) rod(k, [fx + s * 1, 0, fz], [fx, 1.9, fz], 0.08, TIMBER); k.deco(0.04, 0.6, 0.04, INK, fx, 1.3, fz); disc(k, fx, 0.75, fz, 0.42, 0.55, INK, { deco: true }); k.off(1.2, 0.9, 1.2, INK, fx, 0, fz, { hide: true, see: true }); });
-    unseen(k, () => k.box(0.6, 0.44, 1.7, TIMBER, fx - 1.9, 0, fz)); { const x = fx + 1.9, z = fz + 0.5; k.off(0.7, 0.6, 0.7, PLANK, x, 0, z); unseen(k, () => { for (const s of both) { k.deco(0.1, 0.1, 0.6, BONE, x - 0.3, 0.6, z + s * 0.14, { ry: 1.57 }); k.deco(0.1, 0.6, 0.1, BONE, x - 0.62, 0, z + s * 0.14); k.deco(0.09, 0.6, 0.09, BONE, x - 0.12, 0.85, z + s * 0.3, { rx: s * 0.2 }); } k.deco(0.1, 0.8, 0.1, BONE, x, 0.6, z); for (let i = 0; i < 4; i++) k.deco(0.26, 0.07, 0.46 - i * 0.04, BONE, x, 1.2 - i * 0.14, z); k.deco(0.42, 0.4, 0.42, BONE, x, 1.4, z); for (const s of both) k.deco(0.04, 0.12, 0.11, INK, x - 0.21, 1.56, z + s * 0.1); k.deco(0.5, 0.14, 0.5, RED, x, 1.76, z); k.deco(0.08, 0.05, 0.3, INK, x - 0.22, 1.44, z); k.deco(0.12, 0.3, 0.05, INK, x - 0.22, 1.55, z + 0.1); }); }
+    const fx = -2.6, fz = 5; for (let i = 0; i < 8; i++) { const a = i * 0.785; k.deco(0.3, 0.22, 0.3, '#8f8a80', fx + Math.cos(a) * 0.8, 0, fz + Math.sin(a) * 0.8, { ry: a }); } for (const a of [0.4, 1.5, 2.6]) k.deco(1.1, 0.16, 0.18, DARK, fx, 0.05, fz, { ry: a }); for (const s of both) rod(k, [fx + s * 1, 0, fz], [fx, 1.9, fz], 0.08, TIMBER); k.deco(0.04, 0.6, 0.04, INK, fx, 1.3, fz); disc(k, fx, 0.75, fz, 0.42, 0.55, INK, { deco: true }); k.off(1.2, 0.9, 1.2, INK, fx, 0, fz, { hide: true, see: true });
+    k.box(0.6, 0.44, 1.7, TIMBER, fx - 1.9, 0, fz); { const x = fx + 1.9, z = fz + 0.5; k.off(0.7, 0.6, 0.7, PLANK, x, 0, z); for (const s of both) { k.deco(0.1, 0.1, 0.6, BONE, x - 0.3, 0.6, z + s * 0.14, { ry: 1.57 }); k.deco(0.1, 0.6, 0.1, BONE, x - 0.62, 0, z + s * 0.14); k.deco(0.09, 0.6, 0.09, BONE, x - 0.12, 0.85, z + s * 0.3, { rx: s * 0.2 }); } k.deco(0.1, 0.8, 0.1, BONE, x, 0.6, z); for (let i = 0; i < 4; i++) k.deco(0.26, 0.07, 0.46 - i * 0.04, BONE, x, 1.2 - i * 0.14, z); k.deco(0.42, 0.4, 0.42, BONE, x, 1.4, z); for (const s of both) k.deco(0.04, 0.12, 0.11, INK, x - 0.21, 1.56, z + s * 0.1); k.deco(0.5, 0.14, 0.5, RED, x, 1.76, z); k.deco(0.08, 0.05, 0.3, INK, x - 0.22, 1.44, z); k.deco(0.12, 0.3, 0.05, INK, x - 0.22, 1.55, z + 0.1); }
     // Barrels, and palms in pots, brought from home.
-    unseen(k, () => { for (const [x, z, y] of [[5.4, 0.2, 0], [6.3, 0.4, 0], [5.8, -0.5, 0], [5.85, 0.1, 0.95]]) { turned(k, x, y, z, [[0.36, 0.2], [0.42, 0.55, '#a96f38'], [0.36, 0.2]], '#96602e'); } for (const [x, z] of [[9.8, -8.6], [-10, 1.4]]) { k.off(0.7, 0.6, 0.7, TEAL, x, 0, z); for (let i = 0; i < 5; i++) k.off(0.3, 0.7, 0.3, i % 2 ? '#a8794a' : '#96683c', x + i * 0.08, 0.6 + i * 0.7, z); for (let i = 0; i < 6; i++) { const a = i * 1.047; rod(k, [x + 0.4, 4.05, z], [x + 0.4 + Math.cos(a) * 1.5, 3.5, z + Math.sin(a) * 1.5], 0.1, i % 2 ? '#4fa552' : '#5fb95c', {}, 0.5); } for (const s of both) k.deco(0.24, 0.24, 0.24, DARK, x + 0.4 + s * 0.2, 3.75, z + s * 0.15); } });
-    sculpt(k, 'pirates-lamps', 16, 2.2, 10, 0, 0, 0, () => {}, glow);
+    for (const [x, z, y] of [[5.4, 0.2, 0], [6.3, 0.4, 0], [5.8, -0.5, 0], [5.85, 0.1, 0.95]]) { turned(k, x, y, z, [[0.36, 0.2], [0.42, 0.55, '#a96f38'], [0.36, 0.2]], '#96602e'); } for (const [x, z] of [[9.8, -8.6], [-10, 1.4]]) { k.off(0.7, 0.6, 0.7, TEAL, x, 0, z); for (let i = 0; i < 5; i++) k.off(0.3, 0.7, 0.3, i % 2 ? '#a8794a' : '#96683c', x + i * 0.08, 0.6 + i * 0.7, z); for (let i = 0; i < 6; i++) { const a = i * 1.047; rod(k, [x + 0.4, 4.05, z], [x + 0.4 + Math.cos(a) * 1.5, 3.5, z + Math.sin(a) * 1.5], 0.1, i % 2 ? '#4fa552' : '#5fb95c', {}, 0.5); } for (const s of both) k.deco(0.24, 0.24, 0.24, DARK, x + 0.4 + s * 0.2, 3.75, z + s * 0.15); }
     pennants(k, [MX, NEST - 0.4, Z], [BOW + 3, 5.2, Z], 0.5, 0.9, [INK, WHITE]); k.off(3, 1, 0.14, INK, 3.6, 1, 10.2); for (const s of both) k.off(0.16, 2.3, 0.16, TIMBER, 3.6 + s * 1.3, 0, 10.18); word(k, 'AHOY', 3.6, 1.5, 10.3, 0.13, BONE);
   },
   finds: [[MX - 0.4, NEST, Z + 0.7, ['goldSniper', 'goldRifle']], [-0.6, 0.03, Z - 0.4, ['smock', 'boots']], [4, DECK, Z, ['machine', 'jets']], [-7.4, 0.03, 8.4, ['paint', 'grenades']]],
   answers: [{ at: [GX + 0.4, 1.2, GZ], r: 1.9, sound: 'boom' }, { at: [PX, 0.6, PZ], r: 2, sound: 'squeak' }],
   draw(r, t, since) {
     // He goes round, and up when he is hit.
-    const q = since(1), up = q < 1 ? Math.sin(q * Math.PI) * 0.8 : 0, a = t * 0.9; r.push().move(PX + Math.cos(a) * 1.1, 0.4 + up, PZ + Math.sin(a) * 1.1).ry(Math.PI - a);
-    r.ball(0.5, 0.44, 1.3, '#7d8fa6', 0, 0.02).ball(0.42, 0.34, 1.1, WHITE, 0, -0.06, -0.06).bone(0, 0.02, 0.4, 0, 0.06, 0.78, 0.26, 0.1, '#7d8fa6').bone(0, 0.16, 0.08, 0, 0.5, 0.26, 0.34, 0.07, '#6c7e95', 0.4).bone(0, 0.06, 0.74, 0, 0.42, 0.96, 0.17, 0.06, '#6c7e95').bone(0, 0.06, 0.74, 0, -0.1, 0.92, 0.14, 0.06, '#6c7e95');
-    for (const s of both) r.bone(s * 0.16, -0.04, -0.1, s * 0.46, -0.12, 0.14, 0.17, 0.06, '#6c7e95').ball(0.11, 0.13, 0.11, WHITE, s * 0.17, 0.14, -0.38).ball(0.07, 0.09, 0.07, INK, s * 0.2, 0.14, -0.42); r.bone(-0.1, -0.07, -0.56, 0.1, -0.07, -0.56, 0.05, 0.05, INK); r.pop();
+    const q = since(1), up = q < 1 ? Math.sin(q * Math.PI) * 0.8 : 0, a = t * 0.9; r.push().move(PX + Math.cos(a) * 1.1, 0.34 + up, PZ + Math.sin(a) * 1.1).ry(-a); r.box(0.42, 0.34, 1.2, '#7d8fa6', 0, 0.02).box(0.36, 0.14, 1, WHITE, 0, -0.12).box(0.08, 0.4, 0.34, '#6c7e95', 0, 0.36, 0).box(0.07, 0.5, 0.24, '#6c7e95', 0, 0.2, 0.68).box(0.3, 0.05, 0.08, INK, 0, -0.03, -0.6); for (const s of both) r.box(0.07, 0.07, 0.07, INK, s * 0.22, 0.12, -0.4); r.pop();
     // Fire, and what the cannon had in it: fish.
-    for (let i = 0; i < 5; i++) { const u = (t * 1.3 + i * 0.2) % 1; r.push().move(-2.6 + Math.sin(i * 2.4) * 0.25, 0.2 + u * 0.7, 5 + Math.cos(i * 2.4) * 0.25).ry(i + t).ball(0.34 * (1.1 - u), 0.34 * (1.1 - u), 0.34 * (1.1 - u), i % 2 ? '#ffd34a' : '#ff7a2a').pop(); }
-    const s = since(0); if (s < 3) for (let i = 0; i < 9; i++) { const v = 7 + (i % 3) * 1.3, x = s * v, y = 1.6 + s * (5 + (i % 4)) - 4.9 * s * s; if (y > 0) r.push().move(GX + 1.6 + x, y, GZ + (i - 4) * 0.35 * s).rz(s * 5 + i).ball(0.5, 0.26, 0.14, i % 2 ? '#8fb3d9' : '#f0a04a').bone(-0.2, 0, 0, -0.36, 0.12, 0, 0.08, 0.06, i % 2 ? '#6f95be' : '#d9862f').bone(-0.2, 0, 0, -0.36, -0.12, 0, 0.08, 0.06, i % 2 ? '#6f95be' : '#d9862f').ball(0.05, 0.05, 0.16, INK, 0.14, 0.04).pop(); }
+    for (let i = 0; i < 5; i++) { const u = (t * 1.3 + i * 0.2) % 1; r.push().move(-2.6 + Math.sin(i * 2.4) * 0.25, 0.2 + u * 0.7, 5 + Math.cos(i * 2.4) * 0.25).ry(i + t).box(0.34 * (1.1 - u), 0.34 * (1.1 - u), 0.34 * (1.1 - u), i % 2 ? '#ffd34a' : '#ff7a2a').pop(); }
+    const s = since(0); if (s < 3) for (let i = 0; i < 9; i++) { const v = 7 + (i % 3) * 1.3, x = s * v, y = 1.6 + s * (5 + (i % 4)) - 4.9 * s * s; if (y > 0) r.push().move(GX + 1.6 + x, y, GZ + (i - 4) * 0.35 * s).rz(s * 5 + i).box(0.5, 0.22, 0.1, i % 2 ? '#8fb3d9' : '#f0a04a').box(0.14, 0.3, 0.08, i % 2 ? '#6f95be' : '#d9862f', -0.3).pop(); }
     // A parrot on the rail who has seen it all before.
-    r.push().move(1, 3.66, Z + 3.0).ry(Math.sin(t * 0.8) * 0.8 + Math.PI); r.soft(0.22, 0.36, 0.24, RED, 0, 0.18, 0, 0.8).can(0.24, 0.22, 0.24, RED, 0, 0.43).soft(0.08, 0.12, 0.12, INK, 0, 0.4, -0.16, 0.8).ball(0.06, 0.06, 0.02, WHITE, 0.08, 0.46, -0.13).ball(0.06, 0.06, 0.02, WHITE, -0.08, 0.46, -0.13).ball(0.09, 0.3, 0.2, SKY, 0.13, 0.2, 0.02).ball(0.09, 0.3, 0.2, GOLD, -0.13, 0.2, 0.02).box(0.12, 0.34, 0.06, SKY, 0, 0.04, 0.16); r.pop();
+    r.push().move(1, 3.66, Z + 3.0).ry(Math.sin(t * 0.8) * 0.8 + Math.PI); r.up(0.22, 0.36, 0.24, RED).up(0.24, 0.22, 0.24, RED, 0, 0.32).box(0.08, 0.12, 0.12, INK, 0, 0.4, -0.16).box(0.06, 0.06, 0.02, WHITE, 0.08, 0.46, -0.13).box(0.06, 0.06, 0.02, WHITE, -0.08, 0.46, -0.13).box(0.06, 0.26, 0.2, SKY, 0.13, 0.2, 0.02).box(0.06, 0.26, 0.2, GOLD, -0.13, 0.2, 0.02).box(0.12, 0.34, 0.06, SKY, 0, 0.04, 0.16); r.pop();
   },
 };

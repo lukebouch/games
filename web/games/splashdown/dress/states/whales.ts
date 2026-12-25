@@ -76,9 +76,9 @@ function build(k: Kit) {
 /** One of them, feet at the rig and looking along -z, in a smock that was white. `reach` is how high the arm with the brush is. */
 function child(r: Rig, skin: string, hair: string, smock: string, reach: number, brush: string, jump: number) {
   r.push().move(0, jump, 0); for (const s of both) r.up(0.13, 0.32, 0.14, NAVY, s * 0.1, 0, 0).up(0.15, 0.08, 0.22, RED, s * 0.1, 0, -0.03);
-  r.soft(0.46, 0.5, 0.32, smock, 0, 0.55, 0, 0.8).up(0.1, 0.12, 0.03, brush, 0.08, 0.5, -0.17).up(0.12, 0.1, 0.03, GOLD, -0.1, 0.4, -0.17).soft(0.32, 0.32, 0.3, skin, 0, 0.96, 0, 0.8).up(0.36, 0.14, 0.34, hair, 0, 1.04, 0.01).up(0.36, 0.26, 0.1, hair, 0, 0.84, 0.14);
+  r.up(0.46, 0.5, 0.32, smock, 0, 0.3, 0).up(0.1, 0.12, 0.03, brush, 0.08, 0.5, -0.17).up(0.12, 0.1, 0.03, GOLD, -0.1, 0.4, -0.17).up(0.32, 0.32, 0.3, skin, 0, 0.8, 0).up(0.36, 0.14, 0.34, hair, 0, 1.04, 0.01).up(0.36, 0.26, 0.1, hair, 0, 0.84, 0.14);
   for (const s of both) r.up(0.05, 0.06, 0.03, INK, s * 0.08, 0.94, -0.15); r.up(0.1, 0.05, 0.03, brush, 0.1, 0.87, -0.155);
-  r.push().move(0.25, 0.74, 0).rx(reach).pill(0.11, 0.11, 0.42, skin, 0, 0, -0.2).pill(0.05, 0.05, 0.36, PLANK, 0, 0, -0.52).soft(0.13, 0.13, 0.14, brush, 0, 0, -0.74, 0.8).pop(); r.push().move(-0.25, 0.74, 0).rx(-0.9).pill(0.11, 0.11, 0.36, skin, 0, 0, -0.18).pop(); r.pop();
+  r.push().move(0.25, 0.74, 0).rx(reach).box(0.11, 0.11, 0.42, skin, 0, 0, -0.2).box(0.05, 0.05, 0.36, PLANK, 0, 0, -0.52).box(0.13, 0.13, 0.14, brush, 0, 0, -0.74).pop(); r.push().move(-0.25, 0.74, 0).rx(-0.9).box(0.11, 0.11, 0.36, skin, 0, 0, -0.18).pop(); r.pop();
 }
 const WHO: readonly (readonly [at: P3, yaw: number, skin: string, hair: string, smock: string, brush: string])[] = [[[X - R - 1.05, G + 3, Z + 2.5], -1.57, '#e8b48c', '#5a3a24', WHITE, SKY], [[X - R - 1.05, G + 6, Z - 1.3], -1.57, '#8a5a3c', INK, '#fff6d8', PINK], [[X - R - 1.05, G + 9.2, Z + 1.3], -1.57, '#f3c9a4', '#d98a3a', WHITE, '#3f86dc'], [[X + 1.7, G, Z + R + 0.95], 0, '#c98d63', '#3a2a20', '#e8f3ff', RED]];
 export const whales: State = {
@@ -89,6 +89,6 @@ export const whales: State = {
   draw(r, t, since) {
     WHO.forEach(([[x, y, z], yaw, skin, hair, smock, brush], i) => { const q = t * (1.6 + i * 0.3) + i * 1.7, hop = Math.max(0, Math.sin(q * 0.4) - 0.7) * Math.abs(Math.sin(t * 9)) * 0.7; r.push().move(x, y, z).ry(yaw); child(r, skin, hair, smock, 0.35 + Math.sin(q * 2) * 0.45, brush, hop); r.pop(); });
     // Straight up out of the tin, and back into most of it.
-    [[280.4, 1.75, 16.6, SKY], [295.9, 1.6, 24.6, TEAL]].forEach(([x, h, z, c], n) => { const s = since(n); if (s < 1) for (let i = 0; i < 12; i++) { const a = i * 2.4, v = 0.5 + (i % 4) * 0.3, y = G + (h as number) + s * (6 + (i % 3)) - 9 * s * s; if (y > G) r.push().move((x as number) + Math.cos(a) * v * s * 1.6, y, (z as number) + Math.sin(a) * v * s * 1.6).ry(a).can(0.24, 0.3, 0.24, c as string).pop(); } });
+    [[280.4, 1.75, 16.6, SKY], [295.9, 1.6, 24.6, TEAL]].forEach(([x, h, z, c], n) => { const s = since(n); if (s < 1) for (let i = 0; i < 12; i++) { const a = i * 2.4, v = 0.5 + (i % 4) * 0.3, y = G + (h as number) + s * (6 + (i % 3)) - 9 * s * s; if (y > G) r.push().move((x as number) + Math.cos(a) * v * s * 1.6, y, (z as number) + Math.sin(a) * v * s * 1.6).ry(a).box(0.24, 0.3, 0.24, c as string).pop(); } });
   },
 };

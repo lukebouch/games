@@ -89,11 +89,11 @@ export const chess: Visitor = {
     // The king topples when he is splatted, and gets up again once nobody is looking.
     const s = since(0), fall = s < 0.6 ? (s / 0.6) ** 2 : s < 4 ? 1 : s < 5.5 ? 1 - (s - 4) / 1.5 : 0, [x, z] = KING;
     r.push().move(x, BASE, z + 0.6 * fall).rx(fall * 1.45); let y = 0;
-    for (const [q, h, c] of [[0.82, 0.26, EBONY], [0.88, 0.1, EBONY2], [0.7, 0.2, EBONY], [0.46, 0.7, EBONY], [0.36, 1.5, EBONY], [0.7, 0.16, EBONY2], [0.44, 0.14, EBONY], [0.54, 0.3, EBONY], [0.66, 0.3, EBONY], [0.4, 0.2, EBONY2]] as const) { r.can(q * 2, h, q * 2, c, 0, y + h / 2); y += h; }
-    r.can(0.18, 0.8, 0.18, GOLD, 0, y + 0.4).pill(0.56, 0.18, 0.18, GOLD, 0, y + 0.45).pop();
+    for (const [q, h, c] of [[0.82, 0.26, EBONY], [0.88, 0.1, EBONY2], [0.7, 0.2, EBONY], [0.46, 0.7, EBONY], [0.36, 1.5, EBONY], [0.7, 0.16, EBONY2], [0.44, 0.14, EBONY], [0.54, 0.3, EBONY], [0.66, 0.3, EBONY], [0.4, 0.2, EBONY2]] as const) { r.box(q * 1.5, h, q * 1.5, c, 0, y + h / 2).box(q * 2, h, q * 0.84, c, 0, y + h / 2).box(q * 0.84, h, q * 2, c, 0, y + h / 2); y += h; }
+    r.box(0.18, 0.8, 0.18, GOLD, 0, y + 0.4).box(0.56, 0.18, 0.18, GOLD, 0, y + 0.45).pop();
     // Two faces, and only one of them going. A splat changes which.
     const on = since(2) < 6 ? 1 : -1;
     for (const e of both) for (const [l, w] of [[0.62, e === on ? t * 1.2 : 0.7], [0.4, e === on ? t * 0.1 : 2]]) r.push().move(CX - 0.66, 1.25, CZ + e * 1.1).rx(w).box(0.05, l, 0.09, INK, 0, l / 2 - 0.05).pop();
-    for (const e of both) r.can(0.36, 0.2, 0.36, GOLD, CX, e === on ? 2.84 : 2.96, CZ + e * 1.1);
+    for (const e of both) r.box(0.36, 0.2, 0.36, GOLD, CX, e === on ? 2.84 : 2.96, CZ + e * 1.1);
   },
 };

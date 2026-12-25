@@ -1,7 +1,6 @@
-// What comes down out of the sky, and what blows about: rain, snow, leaves and petals. Each is a crowd of paper flecks in the air round whoever looks,
+// What comes down out of the sky, and what blows about: rain, snow, leaves and petals. Each is a crowd of small boxes in the air round whoever looks,
 // moved along by the clock and the wind and put back in on the far side as they go by. Roofs keep them off, so it is dry indoors.
-import { BoxGeometry, BufferAttribute, type BufferGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, type Scene, Shape, ShapeGeometry, type Vector3 } from 'three';
-import { lit } from '../../../engine/shading.ts';
+import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, type Scene, type Vector3 } from 'three';
 import type { World } from '../../../engine/world.ts';
 import { roofs } from './dress.ts';
 import { DOWNWIND } from './today.ts';
@@ -15,10 +14,10 @@ type Sort = {
   size: readonly [number, number, number]; colours: readonly string[] | null; opacity: number;
 };
 const SORTS: Readonly<Record<Kind, Sort>> = {
-  rain: { most: 1100, reach: 17, up: 9, down: 9, fall: 17, blown: 1.6, size: [0.014, 0.8, 0.014], colours: null, opacity: 0.62 },
-  snow: { most: 1500, reach: 19, up: 10, down: 9, fall: 1.5, blown: 2.1, size: [0.036, 0.05, 0.036], colours: null, opacity: 1 },
-  leaves: { most: 170, reach: 24, up: 9, down: 9, fall: 1.1, blown: 2.3, size: [0.2, 1, 0.13], colours: ['#ee8a30', '#f3bb42', '#c8703a', '#f0a02c', '#f3bb42', '#ee8a30'], opacity: 1 },
-  petals: { most: 240, reach: 20, up: 8, down: 8, fall: 0.8, blown: 1.7, size: [0.085, 1, 0.07], colours: ['#f7a8c4', '#fbc4d6', '#fff0f4', '#f7a8c4'], opacity: 1 },
+  rain: { most: 1100, reach: 17, up: 9, down: 9, fall: 17, blown: 1.6, size: [0.012, 0.56, 0.012], colours: null, opacity: 0.4 },
+  snow: { most: 1500, reach: 19, up: 10, down: 9, fall: 1.5, blown: 2.1, size: [0.05, 0.05, 0.05], colours: null, opacity: 0.95 },
+  leaves: { most: 170, reach: 24, up: 9, down: 9, fall: 1.1, blown: 2.3, size: [0.17, 0.025, 0.12], colours: ['#d9512a', '#ee8a30', '#f3bb42', '#c23a26', '#cdbf4c', '#e56d2b'], opacity: 1 },
+  petals: { most: 240, reach: 20, up: 8, down: 8, fall: 0.8, blown: 1.7, size: [0.075, 0.015, 0.06], colours: ['#f7a8c4', '#fbc4d6', '#ffdde8', '#fff0f4'], opacity: 1 },
 };
 /** Nothing is drawn nearer than this, in metres. */
 const NEAR = 1.7;
@@ -36,18 +35,6 @@ export class Shelter {
   }
 }
 
-/** Rain is a stroke, snow a cut gem, and a leaf is pointed at both ends where a petal is round at one and has a nick in it. */
-function cut(kind: Kind, [w, h, d]: Sort['size']): BufferGeometry {
-  if (kind === 'rain') return new BoxGeometry(w, h, d);
-  if (kind === 'snow') return new OctahedronGeometry(1).scale(w, h, d);
-  const s = new Shape(); s.moveTo(-0.5, 0);
-  if (kind === 'leaves') { s.quadraticCurveTo(-0.1, 0.55, 0.5, 0); s.quadraticCurveTo(-0.1, -0.55, -0.5, 0); }
-  else { s.bezierCurveTo(-0.2, 0.5, 0.3, 0.6, 0.5, 0.18); s.lineTo(0.36, 0); s.lineTo(0.5, -0.18); s.bezierCurveTo(0.3, -0.6, -0.2, -0.5, -0.5, 0); }
-  const g = new ShapeGeometry(s, 3).rotateX(-Math.PI / 2).scale(w, 1, d);
-  g.setAttribute('light', new BufferAttribute(new Float32Array(g.getAttribute('position').count * 4).fill(1), 4));
-  return g;
-}
-
 export class Falling {
   readonly mesh: InstancedMesh;
   private readonly sort: Sort; private readonly kind: Kind;
@@ -58,7 +45,7 @@ export class Falling {
     const s = this.sort = SORTS[kind], m = s.most;
     this.kind = kind;
     const how = { transparent: s.opacity < 1, opacity: s.opacity, depthWrite: s.opacity === 1 };
-    this.mesh = new InstancedMesh(cut(kind, s.size), s.colours ? lit(new MeshLambertMaterial({ side: DoubleSide })) : new MeshBasicMaterial({ ...how, fog: false }), m);
+    this.mesh = new InstancedMesh(new BoxGeometry(...s.size), s.colours ? new MeshLambertMaterial(how) : new MeshBasicMaterial(how), m);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.visible = false; this.mesh.renderOrder = 3;
     this.at = new Float32Array(m * 3); this.hit = new Float32Array(m).fill(-1); this.own = new Float32Array(m);
@@ -70,7 +57,7 @@ export class Falling {
     }
     scene.add(this.mesh);
   }
-  /** Rain and snow are printed in the palest ink of the day. */
+  /** Rain and snow are lit by the whole sky, so they take their colour from it. */
   tint(c: Color) { (this.mesh.material as MeshBasicMaterial).color.copy(c); }
   /** `much` of them, 0 to 1, round `eye`, in a wind that blows `wind` times as hard as a breeze. `dry` is a place they stay out of. */
   step(dt: number, much: number, eye: Vector3, wind: number, roof: Shelter, dry: ((x: number, y: number, z: number) => boolean) | null) {

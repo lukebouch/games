@@ -1,17 +1,16 @@
 // The track the twister leaves: turf torn up in a wandering line right across the island, for the rest of the match. It is the same for everyone, however late they come, as it follows from the way the foot went.
-import { BufferAttribute, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial } from 'three';
 import { rgb } from '../../../kit/three/color.ts';
 import { hash } from '../../../engine/kit.ts';
 import { lit } from '../../../engine/shading.ts';
 import type { World } from '../../../engine/world.ts';
 import { newFoot, type Twister } from './wind.ts';
 
-/** The most patches of it there can be, how far to each side of the foot it reaches, in metres, and how high it lies on the ground. */
+/** The most squares of it there can be, how far to each side of the foot it reaches, in metres, and how high it lies on the ground. */
 const MOST = 5200, REACH = 5.2, LIES = 0.035;
 /** Ticks between the places along the way that are looked at. */
 const EACH = 12;
 const EARTH = rgb('#7d5d3e');
-const size = new Vector3();
 const green = new Map<string, boolean>();
 /** Whether something grows on ground of that colour: green is most of what there is to it. */
 export function grows(cap: string) {
@@ -21,7 +20,7 @@ export function grows(cap: string) {
 }
 
 export class Track {
-  readonly mesh = new InstancedMesh(new CylinderGeometry(0.5, 0.5, 1, 7), lit(new MeshLambertMaterial()), MOST);
+  readonly mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), lit(new MeshLambertMaterial()), MOST);
   private readonly done = new Set<number>(); private readonly m = new Matrix4(); private readonly foot = newFoot();
   private n = 0; private t = 0;
   constructor() {
@@ -43,17 +42,16 @@ export class Track {
         // Only what grows is torn up, all of it in the middle and less and less to the sides.
         if (!grows(cap[o]) || hash(i, k, 907) > 1.25 - d * 1.15) { if (d < 0.5) this.done.add(o); continue; }
         this.done.add(o);
-        // Wider than the metre they are on, all in one ink, so that they run together into one torn edge.
-        const s = 1.2 + 0.5 * hash(i, k, 908);
-        this.m.makeRotationY(hash(i, k, 909) * 6.28).scale(size.set(s, LIES, s * 0.9)).setPosition(x + 0.5, h[o] + LIES / 2, z + 0.5);
+        const s = 0.86 + 0.14 * hash(i, k, 908), dark = 0.72 + 0.4 * hash(i, k, 909);
+        this.m.makeScale(s, LIES, s).setPosition(x + 0.5, h[o] + LIES / 2, z + 0.5);
         this.mesh.setMatrixAt(this.n, this.m);
-        for (let q = 0; q < 3; q++) a[this.n * 3 + q] = EARTH[q];
+        for (let q = 0; q < 3; q++) a[this.n * 3 + q] = EARTH[q] * dark;
         this.n++;
       }
     }
     if (this.n === from) return;
     this.mesh.count = this.n;
-    for (const [b, each] of [[this.mesh.instanceMatrix, 16], [c, 3]] as const) { b.clearUpdateRanges(); b.addUpdateRange(from * each, (this.n - from) * each); b.needsUpdate = true; }
+    for (const [b, size] of [[this.mesh.instanceMatrix, 16], [c, 3]] as const) { b.clearUpdateRanges(); b.addUpdateRange(from * size, (this.n - from) * size); b.needsUpdate = true; }
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshLambertMaterial).dispose(); this.mesh.dispose(); }
 }

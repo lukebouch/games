@@ -1,4 +1,4 @@
-// A supply crate and the smoke that shows where it lands.
+// A supply crate and the smoke that shows where it lands, out of boxes.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { C } from '../../../engine/look.ts';
 
@@ -16,17 +16,17 @@ export function crate(r: Rig, open: boolean) {
     return;
   }
   r.up(1.5, 1.4, 1.5, HIDE);
-  for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) r.pill(0.24, 1.54, 0.24, ORANGE, i * 0.7, 0.71, j * 0.7);
-  for (const y of [0.05, 1.39]) for (const s of [-1, 1]) r.pill(1.62, 0.2, 0.22, ORANGE, 0, y, s * 0.7).pill(0.22, 0.2, 1.62, ORANGE, s * 0.7, y, 0);
-  for (let i = 0; i < 4; i++) r.push().ry(i * Math.PI / 2).soft(0.72, 0.24, 0.05, cream, 0, 0.72, -0.77, 0.6).soft(0.24, 0.72, 0.05, cream, 0, 0.72, -0.772, 0.6).pop();
+  for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) r.up(0.2, 1.5, 0.2, ORANGE, i * 0.7, -0.04, j * 0.7);
+  for (const y of [-0.04, 1.3]) for (const s of [-1, 1]) r.up(1.6, 0.18, 0.2, ORANGE, 0, y, s * 0.7).up(0.2, 0.18, 1.6, ORANGE, s * 0.7, y, 0);
+  for (let i = 0; i < 4; i++) r.push().ry(i * Math.PI / 2).box(0.7, 0.22, 0.04, cream, 0, 0.72, -0.77).box(0.22, 0.7, 0.04, cream, 0, 0.72, -0.775).pop();
 }
-/** Orange smoke from a flare at the rig, leaning on a wind that blows `wind` times as hard as a breeze, in big flat puffs, to see from right across the island. */
-const PUFFS = 14, TALL = 46;
+/** Orange smoke from a flare at the rig, leaning on a wind that blows `wind` times as hard as a breeze, to see from right across the island. */
+const PUFFS = 16, TALL = 46;
 export function smoke(r: Rig, t: number, wind = 1) {
   const lean = 0.34 * wind ** 0.7;
-  r.push().move(0, 0.12, 0).rz(Math.PI / 2).can(0.14, 0.4, 0.14, RED).pop();
+  r.push().move(0, 0.12, 0).rz(Math.PI / 2).box(0.12, 0.4, 0.12, RED).pop();
   for (let i = 0; i < PUFFS; i++) {
-    const u = (i / PUFFS + t * 0.045) % 1, up = u * TALL, k = (1.3 + 4.6 * u) * Math.min(1, (1 - u) * 3);
-    r.push().move(up * lean + Math.sin(i * 2.4) * u * 1.6, 0.3 + up, Math.cos(i * 1.7) * u * 1.8).ry(i * 1.3 + t * 0.2).ball(k * 1.35, k * 1.1, k * 1.35, i & 1 ? '#ff9d42' : '#ffb268').ball(k * 0.8, k * 0.75, k * 0.8, i & 1 ? '#ff9d42' : '#ffb268', k * 0.62, k * 0.2, 0).pop();
+    const u = (i / PUFFS + t * 0.045) % 1, up = u * TALL, k = (1.3 + 4.6 * u) * Math.min(1, (1 - u) * 5);
+    r.push().move(up * lean + Math.sin(i * 2.4) * u * 1.6, 0.3 + up, Math.cos(i * 1.7) * u * 1.8).ry(i * 1.3 + t * 0.2).rx(i).box(k, k * 0.85, k, i & 1 ? '#ff9d42' : '#ffb268').pop();
   }
 }

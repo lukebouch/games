@@ -41,21 +41,21 @@ export function dye(coat: Coat, c: string): string {
 
 // ---- Drawing in one
 let plain: Put | null = null, coat: Coat = 'bison/white';
-const through: Put = (m, w, h, d, c, kind, round, taper) => plain!(m, w, h, d, dye(coat, c), kind, round, taper);
+const through: Put = (m, w, h, d, c) => plain!(m, w, h, d, dye(coat, c));
 /** Everything drawn from here to `bare` is in that coat. */
 export function wear(r: Rig, which: Coat) { plain = r.put; coat = which; r.put = through; }
 export function bare(r: Rig) { if (plain) r.put = plain; plain = null; }
 
-/** What eyes are after dark, for whoever is looked at by them. They are the only dark shapes so thin: noses are wider. */
+/** What eyes are after dark, for whoever is looked at by them. They are the only dark boxes so thin: noses are wider. */
 export const SHINE = '#d8ff9a';
 const EYE = 0.05;
 /** The light that is put on them, which needs none from anywhere else, and whose it is to put. */
 const LIT = [0.9, 0.9, 0.9, 0] as const;
 let lamp: { light: Light } | null = null;
-const shining: Put = (m, w, h, d, c, kind, round, taper) => {
-  if (c !== INK || w >= EYE) { plain!(m, w, h, d, c, kind, round, taper); return; }
+const shining: Put = (m, w, h, d, c) => {
+  if (c !== INK || w >= EYE) { plain!(m, w, h, d, c); return; }
   const was = lamp?.light; if (lamp) lamp.light = LIT;
-  plain!(m, w, h, d, SHINE, kind, round, taper); if (lamp) lamp.light = was!;
+  plain!(m, w, h, d, SHINE); if (lamp) lamp.light = was!;
 };
 /** Everything drawn from here to `dull` has its eyes alight. */
 export function shine(r: Rig, by: { light: Light } | null = null) { plain = r.put; lamp = by; r.put = shining; }

@@ -14,11 +14,9 @@ import { CRAFT } from '../fleet/drive.ts';
 import { drawnFleet } from '../fleet/show.ts';
 import { standsOf } from '../parklife/stand.ts';
 import type { Show, Spot } from '../parts.ts';
-import { POSTER } from '../poster/style.ts';
 import { drawnTrain } from '../railway/show.ts';
 import type { View } from '../protocol.ts';
 import { strew, strewn } from '../toys/toy.ts';
-import { EDGE } from '../wildlife/bones.ts';
 import { bundle, drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import { ABOARD, GLADLY, GOING, GROUND, MOPES, POINTS, ROOTS, SHAKES, SHOULDER, follows, go, newLead, newPal, put, type Lead, type Pal } from './go.ts';
 import { BEG, CRAB, DIG, DOG, DUCK, FOX, GREET, HOP, KID, KINDS, LOOK, PARROT, PIGLET, RACCOON, ROLL, SIT, SLEEP, SNIFF, SPIN, kindOf, nameOf } from './kinds.ts';
@@ -45,7 +43,7 @@ type One = {
 
 export const showPals: Show = s => {
   const { field, myId, burst } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
-  boxes.mesh.receiveShadow = true; if (boxes.smooth) boxes.outline(POSTER.line(false)); field.adopt(boxes); field.adopt(shades);
+  boxes.mesh.receiveShadow = true; field.adopt(boxes); field.adopt(shades);
   let v: View | null = null, all: One[] = [], movers: Pal[] = [], posts: Post[] = [], who: readonly number[] | null = null, tick = 0, time = 0, since = 0, turn = 0, offered = 0, pats = 0, world: World | null = null, looked = 0;
   const eye = { x: 0, y: 0, z: 0 }, off = (x: number, y: number, z: number) => Math.hypot(x - eye.x, y - eye.y, z - eye.z);
 
@@ -157,7 +155,7 @@ export const showPals: Show = s => {
     if (o.lit < 0 || (o.n + turn) % 10 === 0) { o.lit = time; field.light(pal.x, pal.y + 0.4, pal.z, o.light); }
     boxes.light = o.light;
     r.reset().move(pal.x, pal.y, pal.z);
-    boxes.edge = seen < PART ? EDGE * 0.7 : 0; drawPal(r, o.d, pal, o.about, o.look, seen < FULL ? 0 : seen < PART ? 1 : 2, o.about.t, o.hark, o.kind === RACCOON && o.sign ? bundle : null, o.act[0] === WAIT && !o.met); boxes.edge = 0;
+    drawPal(r, o.d, pal, o.about, o.look, seen < FULL ? 0 : seen < PART ? 1 : 2, o.about.t, o.hark, o.kind === RACCOON && o.sign ? bundle : null, o.act[0] === WAIT && !o.met);
     const y = pal.place === GROUND && !pal.leap && !pal.swims;
     if (y && seen < 45) shades.rig.reset().move((pal.x + pal.hx) / 2, Math.min(pal.y, pal.hy) + 0.02, (pal.z + pal.hz) / 2).ry(Math.atan2(pal.hx - pal.x, pal.hz - pal.z)).box(size[1] * 1.3, 0.004, size[0] * 0.95, '#000');
   }

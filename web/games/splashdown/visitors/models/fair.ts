@@ -64,11 +64,11 @@ function catapult(k: Kit) {
 /** One of two knights, on a horse that is a broom with a sock on. */
 function knight(r: Rig, c: string, d: string, bob: number) {
   r.push().move(0, bob, 0);
-  for (const s of both) r.up(0.22, 0.75, 0.26, STEEL, s * 0.17, 0, s * 0.12); r.soft(0.62, 0.72, 0.4, c, 0, 1.08, 0, 0.8).box(0.64, 0.14, 0.42, GOLD, 0, 0.78).box(0.2, 0.3, 0.03, d, 0, 1.12, -0.21);
+  for (const s of both) r.up(0.22, 0.75, 0.26, STEEL, s * 0.17, 0, s * 0.12); r.box(0.62, 0.72, 0.4, c, 0, 1.08).box(0.64, 0.14, 0.42, GOLD, 0, 0.78).box(0.2, 0.3, 0.03, d, 0, 1.12, -0.21);
   r.box(0.46, 0.46, 0.46, STEEL, 0, 1.7).box(0.48, 0.09, 0.1, INK, 0, 1.72, -0.21).box(0.12, 0.5, 0.3, d, 0, 2.1, 0.08); r.box(0.2, 0.55, 0.22, STEEL, -0.42, 1.12, -0.05).box(0.2, 0.22, 0.5, STEEL, 0.42, 1.2, -0.2);
   // His lance is a very long feather duster, his shield a tray.
-  r.limb(0.45, 1.15, 0.5, 0.1, 1.35, -2.6, 0.08, PLANK); r.soft(0.34, 0.34, 0.5, PINK, 0.1, 1.36, -2.7, 0.8); r.box(0.06, 0.7, 0.56, d, -0.56, 1.1, -0.2).box(0.08, 0.3, 0.22, GOLD, -0.57, 1.1, -0.2);
-  r.limb(0, 0.7, 1, 0, 0.95, -0.9, 0.08, PLANK); r.soft(0.26, 0.5, 0.3, d, 0, 1.12, -0.95, 0.8).soft(0.22, 0.24, 0.42, d, 0, 1.22, -1.2, 0.8).soft(0.06, 0.1, 0.1, WHITE, 0.13, 1.3, -1.02, 0.8).soft(0.06, 0.1, 0.1, WHITE, -0.13, 1.3, -1.02, 0.8).can(0.1, 0.5, 0.1, INK, 0, 1.15, -0.78); r.soft(0.3, 0.3, 0.5, STRAW, 0, 0.66, 1.2, 0.8);
+  r.limb(0.45, 1.15, 0.5, 0.1, 1.35, -2.6, 0.08, PLANK); r.box(0.34, 0.34, 0.5, PINK, 0.1, 1.36, -2.7); r.box(0.06, 0.7, 0.56, d, -0.56, 1.1, -0.2).box(0.08, 0.3, 0.22, GOLD, -0.57, 1.1, -0.2);
+  r.limb(0, 0.7, 1, 0, 0.95, -0.9, 0.08, PLANK); r.box(0.26, 0.5, 0.3, d, 0, 1.12, -0.95).box(0.22, 0.24, 0.42, d, 0, 1.22, -1.2).box(0.06, 0.1, 0.1, WHITE, 0.13, 1.3, -1.02).box(0.06, 0.1, 0.1, WHITE, -0.13, 1.3, -1.02).box(0.1, 0.5, 0.1, INK, 0, 1.15, -0.78); r.box(0.3, 0.3, 0.5, STRAW, 0, 0.66, 1.2);
   r.pop();
 }
 const SWORD: P3 = [8.6, 0, -1.2];
@@ -92,7 +92,7 @@ export const fair: Visitor = {
     r.push().move(x, 0, LZ + 0.95).ry(back ? -Math.PI / 2 : Math.PI / 2); knight(r, NAVY, CREAM, u < 0.62 ? Math.abs(Math.cos(t * 9)) * 0.16 : 0); r.pop();
     // Up goes the arm, and away goes a cheese.
     const s = since(0), up = s < 0.16 ? s / 0.16 : s < 1 ? 1 : s < 3 ? 1 - (s - 1) / 2 : 0;
-    r.push().move(CX - 0.2, 2.72, CZ).rz(-0.42 + up * 1.7); r.box(4.2, 0.24, 0.26, PLANK, 0.9).box(0.8, 0.2, 0.9, IRON, 2.9, 0.1).box(0.7, 0.8, 0.8, STEEL, -1.1, -0.2); if (s > 3) r.can(0.6, 0.34, 0.6, '#ffd23f', 2.9, 0.36); r.pop();
+    r.push().move(CX - 0.2, 2.72, CZ).rz(-0.42 + up * 1.7); r.box(4.2, 0.24, 0.26, PLANK, 0.9).box(0.8, 0.2, 0.9, IRON, 2.9, 0.1).box(0.7, 0.8, 0.8, STEEL, -1.1, -0.2); if (s > 3) r.box(0.6, 0.34, 0.6, '#ffd23f', 2.9, 0.36); r.pop();
     if (s > 0.12 && s < 3) { const v = s - 0.12; r.push().move(CX - 1.5 - v * 15, 6.4 + v * 9 - 5 * v * v, CZ).rz(v * 9).box(0.84, 0.36, 0.84, '#ffd23f').pop(); }
   },
 };

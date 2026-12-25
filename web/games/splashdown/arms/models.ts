@@ -1,12 +1,9 @@
 // How the odd guns look, in the hands, lying about and flying, built like the plain ones (soakers.ts).
-import { C } from '../../../engine/look.ts';
-import { IRON, STEEL } from '../../../engine/look.ts';
+import { C, IRON, STEEL, tint } from '../../../engine/look.ts';
 import type { Model } from './held.ts';
-import { tint } from '../../../engine/look.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './guns.ts';
 import { CLEAR, GLEAM, WATER } from './soakers.ts';
-import { ODD, balloon as roundBalloon } from '../poster/body-arms.ts';
 
 const { ink, cream, yellow } = C;
 const wood = '#b0764a', dark = '#7a5232', brass = '#d9a441', glint = '#f3cf7a', rubber = '#e2483d', bark = '#8a5a34', cut = '#e3c08d', mint = '#8fe0cf', pink = '#ffa9c9', sky = '#a9ddff';
@@ -107,18 +104,15 @@ function slingshot(r: Rig, c: string, _fill: number, left: number, kick: number)
 }
 /** A water balloon, its knot behind. */
 function balloon(r: Rig, c: string) {
-  if (r.smooth) { roundBalloon(r, c, 0.18); return r; }
   return r.box(0.15, 0.15, 0.15, c).box(0.18, 0.1, 0.1, c).box(0.1, 0.18, 0.1, c).box(0.1, 0.1, 0.19, c).box(0.04, 0.04, 0.05, tint(c, 0.7), 0, 0, 0.11).box(0.05, 0.03, 0.02, '#fff', -0.04, 0.06, -0.08);
 }
 
-/** Round wherever smooth shapes are drawn. */
-const either = (g: OddGun, boxes: Model): Model => (r, ...how) => (r.smooth ? ODD[g] : boxes)(r, ...how);
-export const ODD_MODELS: Record<OddGun, Model> = { [BLUNDERBUSS]: either(BLUNDERBUSS, blunderbuss), [BOUNCER]: either(BOUNCER, bouncer), [BUBBLES]: either(BUBBLES, bubbles), [SLINGSHOT]: either(SLINGSHOT, slingshot) };
+export const ODD_MODELS: Record<OddGun, Model> = { [BLUNDERBUSS]: blunderbuss, [BOUNCER]: bouncer, [BUBBLES]: bubbles, [SLINGSHOT]: slingshot };
 
 /** One of each gun's in the air, from its middle, with -z the way it is going. `age` is in seconds. */
 export const FLYING: Record<OddGun, (r: Rig, c: string, age: number, seed: number, film: Rig) => void> = {
-  [BLUNDERBUSS]: (r, _c, _age, seed) => { const s = 0.075 + seed % 4 * 0.012; r.pill(s, s, s * 2.2, seed % 3 ? WATER : GLEAM); },
-  [BOUNCER]: (r, c, age, seed) => { r.rx(-age * 13).rz(seed); if (r.smooth) { r.ball(0.22, 0.22, 0.22, WATER).ring(0.24, 0.045, 0.24, c); return; } r.box(0.2, 0.14, 0.14, WATER).box(0.14, 0.2, 0.14, WATER).box(0.14, 0.14, 0.2, WATER).box(0.215, 0.05, 0.05, c).box(0.05, 0.215, 0.05, c).box(0.05, 0.05, 0.215, c); },
+  [BLUNDERBUSS]: (r, _c, _age, seed) => { const s = 0.075 + seed % 4 * 0.012; r.box(s, s, s * 2.2, seed % 3 ? WATER : GLEAM); },
+  [BOUNCER]: (r, c, age, seed) => { r.rx(-age * 13).rz(seed).box(0.2, 0.14, 0.14, WATER).box(0.14, 0.2, 0.14, WATER).box(0.14, 0.14, 0.2, WATER).box(0.215, 0.05, 0.05, c).box(0.05, 0.215, 0.05, c).box(0.05, 0.05, 0.215, c); },
   [BUBBLES]: bubble,
   [SLINGSHOT]: (r, c, age) => { const w = Math.sin(age * 26) * 0.1; r.rx(-age * 2); balloon(r.push().scale(1.35 + w * 0.3), c).pop(); },
 };

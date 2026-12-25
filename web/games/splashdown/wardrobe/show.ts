@@ -21,19 +21,13 @@ const FRESH = ['#f0503c', '#12b5b0', '#ffcf3f', '#2f7de0', '#ff8ab5', '#ff8a1f',
 const POST = '#8c5a35', KNOB = '#c99a63';
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
-/** What twinkles about a rare one. */
-const glints = (r: Rig, rare: boolean | undefined, t: number) => { if (rare) for (let i = 0; i < 5; i++) { const a = i * 1.257 + t * 0.5, k = 0.03 + 0.05 * Math.max(0, Math.sin(t * 4 + i * 1.7)); r.ball(k, k, k, '#fff3b8', Math.cos(a) * 0.62, 0.45 + 0.3 * Math.sin(t * 1.3 + i * 2), Math.sin(a) * 0.62); } };
 /** A turned post with a wooden head on it, its foot at the rig. A rare hat's is gilded. */
 export function stand(r: Rig, hat: number, c: string, t: number) {
-  const { draw, rare, perched } = hatOf(hat), foot = rare ? GOLD : POST, knob = rare ? GOLD : KNOB;
-  if (r.smooth) {
-    r.can(0.62, 0.07, 0.62, foot, 0, 0.035, 0, 0.9, 0.7).can(0.34, 0.1, 0.34, foot, 0, 0.1, 0, 0.5, 0.6).can(0.11, 0.98, 0.11, POST, 0, 0.56, 0).ball(0.18, 0.09, 0.18, knob, 0, 0.53, 0).can(0.22, 0.06, 0.22, knob, 0, 0.98, 0, 1, 0.8).push().move(0, 1, 0).ry(t * 0.7 + hat).ball(0.42, 0.44, 0.42, KNOB, 0, 0.22, 0);
-    glints(r, rare, t); r.move(0, 0.24 + Math.sin(t * 1.8 + hat) * 0.02, 0).scale(SHOWN); draw(r, c, t); r.pop(); return;
-  }
+  const { draw, rare, perched } = hatOf(hat), foot = rare ? GOLD : POST;
   for (let i = 0; i < 2; i++) r.push().ry(i * Math.PI / 2 + Math.PI / 4).up(0.72, 0.07, 0.13, foot).up(0.36, 0.13, 0.12, foot).pop();
   r.up(0.11, 1.02, 0.11, POST, 0, 0.05, 0).up(0.17, 0.06, 0.17, rare ? GOLD : KNOB, 0, 0.5, 0).up(0.2, 0.06, 0.2, rare ? GOLD : KNOB, 0, 0.94, 0);
   r.push().move(0, 1, 0).ry(t * 0.7 + hat).up(0.42, 0.42, 0.42, KNOB);
-  glints(r, rare, t);
+  if (rare) for (let i = 0; i < 5; i++) { const a = i * 1.257 + t * 0.5, k = 0.03 + 0.05 * Math.max(0, Math.sin(t * 4 + i * 1.7)); r.box(k, k, k, '#fff3b8', Math.cos(a) * 0.62, 0.45 + 0.3 * Math.sin(t * 1.3 + i * 2), Math.sin(a) * 0.62); }
   r.move(0, (perched ? 0.27 : 0.34) + Math.sin(t * 1.8 + hat) * 0.02, 0).scale(SHOWN); draw(r, c, t); r.pop();
 }
 

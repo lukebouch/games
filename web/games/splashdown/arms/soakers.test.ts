@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Rig } from '../../../kit/three/rig.ts';
 import { HAND_BOXES, gunModel } from '../screen/guns.ts';
 import { HELD } from '../arms/held.ts';
-import { hands } from '../poster/body.ts';
+import { hands } from '../screen/models.ts';
 import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf } from '../fight/numbers.ts';
 
 const FIVE = [RIFLE, SNIPER, PISTOL, MACHINE, RPG] as const, HOLD = { c: '#ffffff', tall: false, kick: 0.5, bobX: 0, bobY: 0, lagX: 0, lagY: 0, draw: 0, aim: 0, torch: true };

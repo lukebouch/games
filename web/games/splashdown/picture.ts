@@ -1,11 +1,11 @@
 // The island drawn as the game draws it, for the previews scripts/splashdown-picture.ts takes. Nothing in the game imports it.
 import type { Fog, Mesh } from 'three';
+import { byDay } from '../../engine/lamps.ts';
 import { bake } from '../../engine/bake.ts';
 import { buildLevel } from './level.ts';
 import { type Level } from '../../engine/level.ts';
 import { Field } from '../../engine/scene.ts';
 import { groundAt, type World } from '../../engine/world.ts';
-import { POSTER } from './poster/style.ts';
 import { DAYS } from './skies/days.ts';
 import { dress } from './skies/dress.ts';
 import { showSkies } from './skies/show.ts';
@@ -26,11 +26,11 @@ function field(day?: number) {
   if (!ready) {
     const canvas = document.body.appendChild(document.createElement('canvas'));
     canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-    ready = new Field(canvas, { name: 'splashdown', watery: true, look: POSTER }); ready.lighting = 'Auto';
+    ready = new Field(canvas, { name: 'splashdown', watery: true }); ready.lighting = 'Auto';
   }
   if (on === day) return ready;
   on = day; plain ??= buildLevel(cleared(level as unknown as Level));
-  const t = performance.now(), w = dressed = day === undefined ? dress(plain, DAYS[3]) : dress(plain, DAYS[day]), begun = performance.now(), it = bake(w, true, true);
+  const t = performance.now(), w = dressed = day === undefined ? byDay(plain) : dress(plain, DAYS[day]), begun = performance.now(), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
   Object.assign(spent, { dress: begun - t, bake: performance.now() - begun });

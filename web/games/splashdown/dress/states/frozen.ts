@@ -160,8 +160,8 @@ function build(k: Kit, ground: Ground) {
 const lap = (u: number, r: number): [number, number, number] => { const a = u * Math.PI * 2, x = Math.cos(a) * RX * r, z = Math.sin(a) * RZ * r; return [X + x, Z + z, Math.atan2(Math.sin(a) * RX, -Math.cos(a) * RZ)]; };
 /** A penguin, feet at the rig, looking along -z. `flat` is 1 once it has given up on its feet, and `flap` how far its wings are out. */
 function penguin(r: Rig, flat: number, flap: number, lean: number, scarf: string, near: boolean) {
-  r.push().move(0, 0.05 + flat * 0.12, flat * 0.35).rx(-flat * 1.45).rz(lean).soft(0.46, 0.72, 0.42, INK, 0, 0.41, 0, 0.8).up(0.34, 0.6, 0.1, WHITE, 0, 0.08, -0.19).can(0.36, 0.3, 0.36, INK, 0, 0.91).up(0.12, 0.08, 0.2, '#ff9a2e', 0, 0.84, -0.24).can(0.42, 0.12, 0.42, scarf, 0, 0.76);
-  if (near) { for (const s of both) r.soft(0.07, 0.08, 0.04, WHITE, s * 0.1, 0.97, -0.18, 0.8).up(0.04, 0.05, 0.045, INK, s * 0.1, 0.94, -0.185); r.up(0.12, 0.34, 0.05, scarf, 0.14, 0.42, 0.22); }
+  r.push().move(0, 0.05 + flat * 0.12, flat * 0.35).rx(-flat * 1.45).rz(lean).up(0.46, 0.72, 0.42, INK, 0, 0.05, 0).up(0.34, 0.6, 0.1, WHITE, 0, 0.08, -0.19).up(0.36, 0.3, 0.36, INK, 0, 0.76, 0).up(0.12, 0.08, 0.2, '#ff9a2e', 0, 0.84, -0.24).up(0.42, 0.12, 0.42, scarf, 0, 0.7, 0);
+  if (near) { for (const s of both) r.up(0.07, 0.08, 0.04, WHITE, s * 0.1, 0.93, -0.18).up(0.04, 0.05, 0.045, INK, s * 0.1, 0.94, -0.185); r.up(0.12, 0.34, 0.05, scarf, 0.14, 0.42, 0.22); }
   for (const s of both) r.push().move(s * 0.23, 0.66, 0).rz(s * (0.25 + flap)).up(0.07, 0.46, 0.22, INK, 0, -0.44, 0).pop().up(0.17, 0.08, 0.3, '#ff9a2e', s * 0.12, -0.03, -0.06).up(0.04, 0.06, 0.36, '#c9ced6', s * 0.12, -0.08, -0.06);
   r.pop();
 }
@@ -184,7 +184,7 @@ export const frozen: State = {
     // One in the middle that can really do it, till the music stops.
     r.push().move(X - 1.8, I + 0.08, Z).ry(hush ? 1 : t * 7); penguin(r, hush ? 1 : 0, hush ? 1.2 : 1.9, 0, GOLD, near); r.pop();
     // Whoever is in the pool comes up to see, and goes down again.
-    const up = Math.max(0, Math.min(1, Math.sin(t * 0.7) * 3 + 1)); r.push().move(POOL[0] - 0.4, I - 0.5 - 1.05 * (1 - up), POOL[1]).ry(Math.sin(t * 0.45) * 1.2).can(0.62, 0.8, 0.62, '#8b909c', 0, 0.4).can(0.5, 0.42, 0.5, '#9aa0ac', 0, 0.96, -0.06).soft(0.34, 0.2, 0.24, '#c9ced6', 0, 0.88, -0.34, 0.8).soft(0.12, 0.09, 0.06, INK, 0, 0.965, -0.47, 0.8).up(0.68, 0.12, 0.6, PINK, 0, 1.1, -0.04).ball(0.1, 0.1, 0.05, INK, -0.14, 1.05, -0.32).ball(0.1, 0.1, 0.05, INK, 0.14, 1.05, -0.32).pop();
+    const up = Math.max(0, Math.min(1, Math.sin(t * 0.7) * 3 + 1)); r.push().move(POOL[0] - 0.4, I - 0.5 - 1.05 * (1 - up), POOL[1]).ry(Math.sin(t * 0.45) * 1.2).up(0.62, 0.8, 0.62, '#8b909c', 0, 0, 0).up(0.5, 0.42, 0.5, '#9aa0ac', 0, 0.75, -0.06).up(0.34, 0.2, 0.24, '#c9ced6', 0, 0.78, -0.34).up(0.12, 0.09, 0.06, INK, 0, 0.92, -0.47).up(0.68, 0.12, 0.6, PINK, 0, 1.1, -0.04).up(0.1, 0.1, 0.05, INK, -0.14, 1.0, -0.32).up(0.1, 0.1, 0.05, INK, 0.14, 1.0, -0.32).pop();
     // The record goes round.
     r.push().move(BAND[0], BAND[1] + 1.2, BAND[2]).ry(hush ? 0 : t * 5).box(0.5, 0.02, 0.06, '#5a5f70', 0, 0.02, 0).pop();
   },

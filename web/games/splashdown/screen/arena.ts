@@ -19,10 +19,7 @@ import { Easier, lower } from '../../../engine/easier.ts';
 import { LIGHTING, type Lighting } from '../../../engine/lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { beside } from '../../../engine/watching.ts';
-import { OUT_FOR, POSE, muzzle, type Hold, type Pose } from './models.ts';
-import { fighter, hands } from '../poster/body.ts';
-import { sentry } from '../poster/body-things.ts';
-import { POSTER } from '../poster/style.ts';
+import { OUT_FOR, POSE, muzzle, type Hold, type Pose, fighter, hands, sentry } from './models.ts';
 import { Tension } from './tension.ts';
 import { HAND_BOXES } from './guns.ts';
 import { Minimap, type Dot } from './minimap.ts';
@@ -60,7 +57,6 @@ import { effect, setIntensity } from '../../../shared/client/audio.ts';
 import { ARMS } from '../arms/arsenal.ts';
 import { waterBalloon } from '../arms/soakers.ts';
 import { SHOTS, squirt } from '../arms/sounds.ts';
-import { CHART } from '../chart.ts';
 import { withDress } from '../dress/world.ts';
 import { NAMES, kindOf } from '../gear.ts';
 import { island } from '../island-file.ts';
@@ -81,8 +77,7 @@ import { LEARNED, LIGHT } from './saved.ts';
 
 /** What the island's coaster is called. */
 const COASTER = 'Comet';
-/** How thick the line round people is (style.ts). */
-const EDGE = 0.018;
+
 /** How high their chest is over their feet. */
 const CHEST = 1.25;
 const lighting = preference<Lighting>(LIGHT, 'Auto', oneOf(...LIGHTING));
@@ -95,7 +90,7 @@ let dressed: { key: number; w: World; at: number; baking: Generator<number, Scen
 /** The island as it looks on the day a match is played on, with everything that can be touched where it was. */
 function dressFor(w: World, { sky: [n], dress: how = 0 }: View) {
   const key = how * DAYS.length + n;
-  if (dressed?.key !== key) { const day = heard(dress(withDress(w, how), DAYS[n]), w); dressed = { key, w: day, at: 0, baking: bake(day, true, true) }; }
+  if (dressed?.key !== key) { const day = heard(dress(withDress(w, how), DAYS[n]), w); dressed = { key, w: day, at: 0, baking: bake(day, true) }; }
   return dressed;
 }
 /** Builds the island while the lobby is quiet, so that a match has only to light it, and works out what can be told from it before it is known which day it is. One that can't be fetched is tried again by the match. */
@@ -127,7 +122,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   const { myId, signal, spectating } = ctx, total = ctx.settings.minutes * 60;
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
-  const field = new Field(canvas, { name: 'splashdown', lighting: lighting.get(), sides: G.TEAM_COLORS, watery: true, look: POSTER, hands: HAND_BOXES });
+  const field = new Field(canvas, { name: 'splashdown', lighting: lighting.get(), sides: G.TEAM_COLORS, watery: true, hands: HAND_BOXES });
   const zone = (cls: string, label: string, face: Node | string = label) => {
     const e = el('div', 'sd-touch ' + cls, face);
     e.ariaLabel = label;
@@ -158,7 +153,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   ro.observe(box);
   signal.addEventListener('abort', () => ro.disconnect());
   const hud = new Hud(ctx.stage, signal, ctx.players, myId, by => { if (by) switchTo(by); else turned = true; });
-  const minimap = new Minimap(hud.root, CHART);
+  const minimap = new Minimap(hud.root);
   const gear = button('sd-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
   const viewer = button('sd-gear sd-view', () => input.turnView(), 'View');
@@ -1053,7 +1048,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
       pose.hands = hang?.hands; pose.sit = hang?.sit; pose.twist = hang?.twist; pose.swim = swim; pose.grip = hang?.grip; pose.legs = hang?.legs; pose.nod = hang?.nod; pose.turn = hang?.turn; if (hang) pose.pace = 0; if (hang?.legs) pose.crouch = 0;
       // They look and aim where they did, however they lie.
       if (swim || hang?.aims) pose.pitch = d.pitch - tilt * Math.cos(hang?.twist ?? 0);
-      field.things.edge = EDGE; fighter(stand(), pose); field.things.edge = 0;
+      fighter(stand(), pose);
       if (d.out < 0) isle.wear(p.id, hang?.twist ? stand().ry(hang.twist) : stand(0.45 * d.crouch));
       if (d.out < 0) {
         if (Math.abs(d.x - d.shX) + Math.abs(d.y - d.shY) + Math.abs(d.z - d.shZ) > 0.02) {
@@ -1068,7 +1063,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
       const d = fallen;
       field.light(d.x, d.y + 1, d.z, scratch); t.light = scratch;
       pose.c = d.c; pose.team = d.team; pose.wear = isle.dress(chased); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.gun = G.RIFLE; pose.bare = false; pose.hands = undefined; pose.swim = undefined; pose.sit = pose.twist = undefined; pose.legs = undefined; pose.nod = pose.turn = undefined;
-      field.things.edge = EDGE; fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose); field.things.edge = 0;
+      fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
     }
     const k = between.part;
     t.light = AIR;
@@ -1119,7 +1114,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
     h.begin();
     if (!m || spectating) return;
     if (now > camNext) { camNext = now + 0.1; field.light(cam.x, cam.y, cam.z, scratch); for (let i = 0; i < 4; i++) camLight[i] += (scratch[i] - camLight[i]) * 0.55; }
-    h.light = camLight; h.edge = EDGE / 2;
+    h.light = camLight;
     const tx = input.turned.x, ty = input.turned.y, go = dt ? 1 - Math.exp(-dt * 12) : 0;
     input.turned.x = input.turned.y = 0;
     lagX += (clamp(tx * 0.5, -0.05, 0.05) - lagX) * go; lagY += (clamp(ty * 0.4, -0.04, 0.04) - lagY) * go;

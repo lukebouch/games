@@ -1,8 +1,7 @@
 // The fleet for scripts/splashdown-models.ts: each with someone in every seat, from before and behind.
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
-import { POSE } from '../screen/models.ts';
-import { fighter } from '../poster/body.ts';
+import { POSE, fighter } from '../screen/models.ts';
 import { SPEC } from './craft.ts';
 import { BOOST, CRAFT, type Craft } from './drive.ts';
 import { craft, handsOn, type Look } from './models.ts';

@@ -2,8 +2,7 @@
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
 import { TEAM_COLORS } from '../fight/numbers.ts';
-import { POSE, type Pose } from '../screen/models.ts';
-import { fighter } from '../poster/body.ts';
+import { POSE, type Pose, fighter } from '../screen/models.ts';
 import { canopy, heap, hung, lying } from '../chute.ts';
 import type { World } from '../../../engine/world.ts';
 import { CLOTHS, clothOf } from './canopies.ts';

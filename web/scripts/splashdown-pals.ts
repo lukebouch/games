@@ -1,12 +1,12 @@
 // node scripts/splashdown-pals.ts, or node scripts/splashdown-pals.ts dog acts-fox gaits parade scenes for only those pictures
-// Draws the small animals that go along with people, in every coat and at everything they do, and the scenes they wait in, with games/splashdown/pals/page.ts, to look at after changing one. The pictures go in node_modules/.cache/splashdown, or a folder in it with to=animals. day=14 has them in the inks of that day (skies/days.ts).
+// Draws the small animals that go along with people, in every coat and at everything they do, and the scenes they wait in, with games/splashdown/pals/page.ts, to look at after changing one. The pictures go in node_modules/.cache/splashdown, or a folder in it with to=animals.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
-const root = fileURLToPath(new URL('..', import.meta.url)), said = (what: string) => process.argv.find(a => a.startsWith(what + '='))?.slice(what.length + 1), day = said('day'), out = join(root, 'node_modules/.cache/splashdown', said('to') ?? '');
+const root = fileURLToPath(new URL('..', import.meta.url)), said = (what: string) => process.argv.find(a => a.startsWith(what + '='))?.slice(what.length + 1), out = join(root, 'node_modules/.cache/splashdown', said('to') ?? '');
 mkdirSync(out, { recursive: true });
 const vite = await createServer({ configFile: join(root, 'vite.config.ts'), server: { port: 0, watch: null, hmr: false }, logLevel: 'warn' });
 await vite.listen();
@@ -16,13 +16,13 @@ try {
   page.on('pageerror', e => console.error(e));
   // Shaders that don't compile only say so here.
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('WebSocket')) console.error(m.text().slice(0, 2000)); });
-  const url = vite.resolvedUrls!.local[0] + 'splashdown-pals' + (day ? `?day=${day}` : '');
+  const url = vite.resolvedUrls!.local[0] + 'splashdown-pals';
   await page.route(url, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'games/splashdown/pals/page.ts')}"></script>` }));
   await page.goto(url);
   await page.waitForFunction('!!window.pals', null, { timeout: 60_000 });
   console.log('Boxes near, a way off and far:', (await page.evaluate(() => window.pals!.counts())).join(', '));
   const only = process.argv.slice(2).filter(a => !a.includes('=')), names = ['dog', 'duck', 'parrot', 'fox', 'raccoon', 'piglet', 'kid', 'crab'];
-  const save = async (name: string) => { const path = join(out, `${day ? `day${day}-` : ''}pals-${name}.png`); await page.locator('canvas').screenshot({ path }); console.log(path); }, asked = (...of: string[]) => !only.length || of.some(o => only.includes(o));
+  const save = async (name: string) => { const path = join(out, `pals-${name}.png`); await page.locator('canvas').screenshot({ path }); console.log(path); }, asked = (...of: string[]) => !only.length || of.some(o => only.includes(o));
   for (const [i, name] of names.entries()) {
     if (asked(name, 'coats')) { await page.evaluate(i => window.pals!.coats(i), i); await save(name); }
     if (asked(`acts-${name}`, 'acts')) { await page.evaluate(i => window.pals!.acts(i), i); await save(`acts-${name}`); }

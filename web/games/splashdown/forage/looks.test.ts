@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rig } from '../../../kit/three/rig.ts';
-import { POSE } from '../screen/models.ts';
-import { fighter } from '../poster/body.ts';
+import { POSE, fighter } from '../screen/models.ts';
 import { Bed } from './bed.ts';
 import { Bits, SORTS, type SortId } from './bits.ts';
 import { GREEN, PICKED, RIPE, plant, type State } from './models.ts';

@@ -1,14 +1,13 @@
 // The dinosaur dig: a giant half out of the ground, to walk up from its tail to its nose, with trenches along it, tents, and a dog who has had enough of being told to put it down.
 import type { Kit } from '../../../../engine/kit.ts';
 import { word } from '../../../../engine/pieces/parts.ts';
-import { BONE, BULB, CREAM, DARK, EARTH, GOLD, INK, IRON, PLANK, RED, SKY, STEEL, STRAW, TIMBER, WHITE, both, columns, glow, pennants, rod, sculpt, wheel, type P3, type Visitor } from './parts.ts';
+import { BONE, BULB, CREAM, DARK, EARTH, GOLD, INK, IRON, PLANK, RED, SKY, STEEL, STRAW, TIMBER, WHITE, both, columns, glow, pennants, rod, wheel, type P3, type Visitor } from './parts.ts';
 
 const SHADE = '#dccfa8', OLD = '#c9b98c', LOW = '#8d6238', MID = '#a87a4c', HIGH = '#bd9060';
 /** The line of its back, from the tip of its tail to where its neck meets its head: each a step up or down at the most. */
-export const BACK: readonly P3[] = [[-10.4, 0.45, 1.3], [-9.6, 0.9, 0.9], [-8.8, 1.35, 0.5], [-8, 1.8, 0.2], [-7.2, 2.25, 0], [-6.4, 2.7, -0.1], [-5.6, 3.15, -0.15], [-4.8, 3.6, -0.2], [-4, 4, -0.2], [-3.2, 4.35, -0.2], [-2.4, 4.65, -0.2], [-1.6, 4.85, -0.2], [-0.8, 4.95, -0.2], [0, 4.95, -0.2], [0.8, 4.9, -0.2], [1.6, 4.9, -0.15], [2.4, 5.05, -0.1], [3.2, 5.3, 0], [4, 5.6, 0.1], [4.8, 5.9, 0.2]];
+const BACK: readonly P3[] = [[-10.4, 0.45, 1.3], [-9.6, 0.9, 0.9], [-8.8, 1.35, 0.5], [-8, 1.8, 0.2], [-7.2, 2.25, 0], [-6.4, 2.7, -0.1], [-5.6, 3.15, -0.15], [-4.8, 3.6, -0.2], [-4, 4, -0.2], [-3.2, 4.35, -0.2], [-2.4, 4.65, -0.2], [-1.6, 4.85, -0.2], [-0.8, 4.95, -0.2], [0, 4.95, -0.2], [0.8, 4.9, -0.2], [1.6, 4.9, -0.15], [2.4, 5.05, -0.1], [3.2, 5.3, 0], [4, 5.6, 0.1], [4.8, 5.9, 0.2]];
 /** Where its head hangs, and how much bigger that is than it was drawn. */
-export const SKULL: P3 = [7.2, 4, 0.3], K = 1.22;
-const STAGE = 2.9;
+const SKULL: P3 = [7.2, 4, 0.3], K = 1.22, STAGE = 2.9;
 
 function bones(k: Kit) {
   BACK.forEach(([x, y, z], i) => {
@@ -40,7 +39,7 @@ function bones(k: Kit) {
   k.deco(0.6, 1.5, 2, SHADE, 2.6, 3.3, -0.1, { rz: -0.2 });
 }
 /** Its head, held up by a post. The top jaw is a place to stand, and so is the inside of its mouth. */
-function head(k: Kit) {
+function skull(k: Kit) {
   const [x, y, z] = SKULL, part = (f: 'box' | 'deco', w: number, h: number, d: number, c: string, a: number, b: number, e: number, o = {}) => k[f](w * K, h * K, d * K, c, x + a * K, y + b * K, z + e * K, o);
   part('box', 1.5, 1.5, 2, BONE, -1.5, 0, 0); part('box', 2.8, 0.7, 1.7, BONE, 0.65, 0.8, 0); part('box', 1, 0.55, 1.3, SHADE, 2.2, 0.75, 0);
   part('deco', 1.7, 0.2, 2.2, SHADE, -1.4, 1.4, 0); part('deco', 2.4, 0.12, 0.5, SHADE, 0.6, 1.48, 0); part('deco', 0.5, 0.3, 1.1, BONE, 2.1, 1.28, 0);
@@ -48,17 +47,10 @@ function head(k: Kit) {
   // Teeth, some of them missing.
   for (let i = 0; i < 9; i++) for (const s of both) if ((i * 5 + s) % 7) { const l = 0.34 + (i % 3) * 0.12; part('deco', 0.2, l, 0.16, WHITE, -0.55 + i * 0.36, 0.82 - l, s * (i > 6 ? 0.55 : 0.74)); part('deco', 0.1, 0.14, 0.1, WHITE, -0.55 + i * 0.36, 0.7 - l, s * (i > 6 ? 0.55 : 0.74)); }
   for (const j of [-0.36, 0, 0.36]) part('deco', 0.16, 0.4, 0.2, WHITE, 2.62, 0.4, j);
-}
-/** The platform under it, on props, with a ladder. */
-function stage(k: Kit) {
-  const [x, , z] = SKULL;
+  // The platform under it, on props, with a ladder.
   k.box(4.2, 0.2, 3.6, PLANK, x + 1.4, STAGE - 0.2, z); for (let i = 0; i < 7; i++) k.deco(0.05, 0.02, 3.6, DARK, x - 0.4 + i * 0.6, STAGE, z); k.railing([x - 0.7, z - 1.8, x + 3.5, z + 1.8], STAGE, [['n', 0.4, 1.3]], 0.7, TIMBER);
   for (const i of [-0.4, 3.2]) for (const s of both) { k.off(0.2, STAGE - 0.2, 0.2, TIMBER, x + i, 0, z + s * 1.6); rod(k, [x + i, 0.3, z + s * 1.6], [x + i + (i < 0 ? 1.6 : -1.6), STAGE - 0.3, z + s * 1.6], 0.1, STRAW); }
   k.ladder(x + 1.8, z - 1.8, 0, STAGE, 'n', GOLD);
-}
-/** Something with a frill, and shells, in the wall. */
-function fossils(k: Kit) {
-  k.deco(1.2, 0.8, 0.12, BONE, -4.6, 0.5, -6.56); k.deco(0.6, 0.4, 0.14, SHADE, -3.8, 0.45, -6.54); for (const [x, y, r] of [[-6.6, 0.7, 0.5], [0.3, 0.6, 0.6], [2, 0.95, 0.36]]) for (let i = 0; i < 3; i++) k.deco(r * (1 - i * 0.3), r * (1 - i * 0.3), 0.08 + i * 0.03, i % 2 ? OLD : BONE, x, y + r * i * 0.15, -6.56, { rz: i * 0.5 });
 }
 /** Earth cut in steps on two sides, so that there are trenches to run along, shored up with planks. */
 function earth(k: Kit) {
@@ -70,25 +62,27 @@ function earth(k: Kit) {
   for (const [x0, x1, z, h] of [[-8.6, 3.4, -6.5, 1.5], [-7.2, -0.6, -4.68, 1], [1.6, 4.2, -4.68, 1]]) for (let x = x0; x < x1; x += 1.5) { k.deco(0.18, h + 0.25, 0.12, TIMBER, x, 0, z + (h > 1 ? 0.03 : 0)); if (x + 1.5 < x1) for (const y of [0.25, h - 0.35]) k.deco(1.5, 0.2, 0.07, PLANK, x + 0.75, y, z); }
   // The near side is low.
   bank(-8.6, 3.6, -2.2, 4.8, 0.5); bank(-0.6, 3.6, 4.4, 4.8, 0.5);
+  // Something with a frill, and shells, in the wall.
+  k.deco(1.2, 0.8, 0.12, BONE, -4.6, 0.5, -6.56); k.deco(0.6, 0.4, 0.14, SHADE, -3.8, 0.45, -6.54); for (const [x, y, r] of [[-6.6, 0.7, 0.5], [0.3, 0.6, 0.6], [2, 0.95, 0.36]]) for (let i = 0; i < 3; i++) k.deco(r * (1 - i * 0.3), r * (1 - i * 0.3), 0.08 + i * 0.03, i % 2 ? OLD : BONE, x, y + r * i * 0.15, -6.56, { rz: i * 0.5 });
   // String on pegs, in squares.
   for (let i = 0; i < 5; i++) { const x = -8 + i * 4; for (const z of [2.9, -2.9]) { k.deco(0.09, 0.5, 0.09, RED, x, 0, z); } rod(k, [x, 0.42, -2.9], [x, 0.42, 2.9], 0.025, WHITE); } for (const z of [2.9, -2.9]) rod(k, [-8, 0.42, z], [8, 0.42, z], 0.025, WHITE);
 }
 /** A ridge tent to walk through, `l` long, its middle at x, z. */
-function tent(k: Kit, name: string, x: number, z: number, l: number, turn: number, c: string, trim: string) {
-  k.placed(x, 0, z, turn, () => sculpt(k, name, 5.8, 3.4, l + 1.4, 0, 0, 0, () => {
+function tent(k: Kit, x: number, z: number, l: number, turn: number, c: string, trim: string) {
+  k.placed(x, 0, z, turn, () => {
     for (const s of both) for (let i = 0; i < 6; i++) k.off(0.5, 0.48, l, i % 3 === 2 ? trim : c, s * (1.88 - i * 0.33), 0.95 + i * 0.32, 0);
     for (const s of both) k.off(0.14, 1.1, l, c, s * 2.05, 0, 0);
     k.deco(0.5, 0.2, l + 0.3, trim, 0, 2.85, 0); for (const e of both) { k.deco(0.12, 2.8, 0.12, TIMBER, 0, 0, e * (l / 2 - 0.1)); for (const s of both) { rod(k, [s * 2, 1, e * l / 2], [s * 2.7, 0.02, e * (l / 2 + 0.5)], 0.04, WHITE); k.deco(0.5, 1.6, 0.08, trim, s * 1.7, 0, e * (l / 2 - 0.05), { rz: s * 0.2 }); } }
-  }));
-  k.placed(x, 0, z, turn, () => k.deco(3.8, 0.03, l - 0.2, '#b58955', 0, 0, 0));
+    k.deco(3.8, 0.03, l - 0.2, '#b58955', 0, 0, 0);
+  });
 }
 const DOG: P3 = [6.6, 0, 7.4];
 
 export const dig: Visitor = {
   id: 'dig', name: 'Dinosaur Dig', c: '#efe6cd',
   build(k) {
-    earth(k); sculpt(k, 'dig', 22, 6.6, 14, 0, 0, 0, () => { fossils(k); bones(k); head(k); }); stage(k);
-    tent(k, 'dig-tent', -7.6, 7.8, 4.6, 1, '#e9dcae', '#c8b67c'); tent(k, 'dig-tent-green', 8.7, -7.6, 4.2, 0, '#6fae8e', '#4d8c6e');
+    earth(k); bones(k); skull(k);
+    tent(k, -7.6, 7.8, 4.6, 1, '#e9dcae', '#c8b67c'); tent(k, 8.7, -7.6, 4.2, 0, '#6fae8e', '#4d8c6e');
     // What they have found, on tables under the first: a tray of toes, a skull, and a boot.
     k.off(2, 0.8, 0.8, PLANK, -7.6, 0, 6.6); for (let i = 0; i < 5; i++) k.deco(0.12 + i * 0.03, 0.14, 0.3, BONE, -8.3 + i * 0.3, 0.8, 6.6, { ry: i * 0.3 }); k.deco(0.34, 0.3, 0.3, SHADE, -6.8, 0.8, 6.6);
     // The site's board.
@@ -98,7 +92,7 @@ export const dig: Visitor = {
     k.crate(4.3, 7.6, 1.5); k.crate(4.4, 9.3, 1.1); k.crate(4.2, 7.7, 1, 1.5); word(k, 'LEGS', 4.3, 0.75, 8.42, 0.08, INK); word(k, 'GOLD', 4.4, 0.55, 9.9, 0.055, INK);
     k.placed(-3.4, 0, 6.6, 0, () => { k.off(1.1, 0.5, 0.9, SKY, 0, 0.4, 0); k.deco(0.9, 0.3, 0.7, EARTH, 0, 0.8, 0); k.deco(0.5, 0.2, 0.4, BONE, 0.1, 1.05, 0); wheel(k, 0.8, 0, 0, 0.28, INK, STEEL, 'z', 0.12); for (const s of both) rod(k, [-0.4, 0.55, s * 0.4], [-1.4, 0.75, s * 0.4], 0.08, PLANK); });
     for (const [x, z] of [[-9.8, 4.6], [9.9, 4.6]]) { k.off(0.14, 3, 0.14, IRON, x, 0, z); k.deco(0.7, 0.4, 0.4, INK, x, 3, z); k.deco(0.56, 0.28, 0.1, BULB, x, 3.06, z - 0.22, glow); }
-    sculpt(k, 'dig-heap', 3.4, 1.4, 3.4, 8.7, 0, 7.6, () => columns(k, 1.4, 0.4, (x, z) => { const h = 1 - Math.hypot(x, z) * 0.85; return h < 0.1 ? null : [x * z > 0 ? MID : LOW, 0, Math.round(h * 5) / 5]; }, { off: true }, 8.7, 7.6));
+    columns(k, 1.4, 0.4, (x, z) => { const h = 1 - Math.hypot(x, z) * 0.85; return h < 0.1 ? null : [x * z > 0 ? MID : LOW, 0, Math.round(h * 5) / 5]; }, { off: true }, 8.7, 7.6);
     rod(k, [8.4, 0.5, 7.4], [8.9, 1.9, 7], 0.08, PLANK); k.deco(0.4, 0.1, 0.12, STEEL, 8.92, 1.88, 6.98);
     // The hole she has dug for it.
     k.deco(1.2, 0.04, 1, LOW, DOG[0] - 1, 0, DOG[2] + 1.4);
@@ -108,18 +102,17 @@ export const dig: Visitor = {
   draw(r, t, since) {
     // Its jaw, which shuts with a snap and creaks open again.
     const s = since(0), shut = s < 0.1 ? s / 0.1 : s < 0.7 ? 1 : s < 2.2 ? 1 - (s - 0.7) / 1.5 : 0, [x, y, z] = SKULL;
-    r.push().move(x - 1.4 * K, y + 0.35 * K, z).rz(-0.3 + shut * 0.36).scale(K);
-    for (const e of both) { r.bone(0.1, 0, e * 0.8, 2.2, -0.24, e * 0.74, 0.44, 0.34, SHADE).bone(2.2, -0.24, e * 0.74, 3.8, -0.16, e * 0.42, 0.34, 0.4, SHADE).soft(0.7, 0.8, 0.26, BONE, 0.2, 0.12, e * 0.8, 1); for (let i = 0; i < 7; i++) if ((i * 3 + e) % 5) r.can(0.2, 0.42, 0.18, WHITE, 1 + i * 0.42, 0.1, e * (i < 3 ? 0.72 : 0.72 - (i - 2) * 0.075), 0); }
-    r.pill(0.46, 0.4, 1.1, BONE, 3.8, -0.16, 0).pill(0.4, 0.4, 1.7, BONE, 0.2, 0, 0);
+    r.push().move(x - 1.4 * K, y + 0.35 * K, z).rz(-0.3 + shut * 0.36).scale(K); r.box(3.9, 0.32, 0.3, SHADE, 2, -0.2, 0.72).box(3.9, 0.32, 0.3, SHADE, 2, -0.2, -0.72).box(0.5, 0.36, 1.5, BONE, 3.8, -0.2, 0).box(0.5, 0.7, 1.8, BONE, 0.2, 0, 0);
+    for (let i = 0; i < 7; i++) for (const e of both) if ((i * 3 + e) % 5) r.box(0.18, 0.34, 0.14, WHITE, 1 + i * 0.42, 0.1, e * 0.7);
     r.pop();
     // The dog, with the best bone of all. She digs, and stops to look when she is splatted near.
     const q = since(1), up = q < 2 ? 1 : 0, dig = up ? 0 : Math.max(0, Math.sin(t * 0.7)) * Math.sin(t * 13), wag = Math.sin(t * (up ? 16 : 9)) * 0.5, C = '#e8a552', E = '#8a5a34';
     r.push().move(DOG[0], 0, DOG[2] + (up ? Math.abs(Math.sin(q * 9)) * -0 : 0)).ry(2.6).move(0, up * Math.abs(Math.sin(q * 8)) * 0.18, 0);
-    r.push().move(0, 0.52, 0).rx(up ? 0 : -0.16).soft(0.42, 0.4, 0.86, C, 0, 0, 0, 0.8).soft(0.44, 0.24, 0.3, WHITE, 0, -0.1, -0.24, 0.8).pop();
-    for (const a of both) { r.can(0.14, 0.42, 0.15, C, a * 0.14, 0.21, 0.32); r.can(0.14, 0.4, 0.15, WHITE, a * 0.14, 0.2, -0.32 - Math.max(0, dig * a) * 0.18); }
-    r.push().move(0, 0.72, 0.42).rx(0.7).ry(wag).can(0.1, 0.4, 0.1, C, 0, 0.18, 0).pop();
-    r.push().move(0, up ? 0.92 : 0.78, -0.5).rx(up ? 0.15 : -0.2).soft(0.36, 0.34, 0.34, C, 0, 0, 0, 0.8).soft(0.2, 0.17, 0.24, WHITE, 0, -0.06, -0.26, 0.8).soft(0.09, 0.08, 0.06, INK, 0, 0, -0.39, 0.8).soft(0.1, 0.26, 0.17, E, 0.2, 0, 0.02, 1).soft(0.1, 0.26, 0.17, E, -0.2, 0, 0.02, 1).box(0.06, 0.07, 0.02, INK, 0.1, 0.06, -0.18).box(0.06, 0.07, 0.02, INK, -0.1, 0.06, -0.18);
-    r.pill(1.5, 0.13, 0.13, BONE, 0, -0.14, -0.3); for (const a of both) r.ball(0.17, 0.17, 0.17, BONE, a * 0.75, -0.08, -0.3).ball(0.17, 0.17, 0.17, BONE, a * 0.75, -0.2, -0.3);
+    r.push().move(0, 0.52, 0).rx(up ? 0 : -0.16).box(0.42, 0.4, 0.86, C).box(0.44, 0.24, 0.3, WHITE, 0, -0.1, -0.24).pop();
+    for (const a of both) { r.up(0.13, 0.42, 0.15, C, a * 0.14, 0, 0.32); r.up(0.13, 0.4, 0.15, WHITE, a * 0.14, 0, -0.32 - Math.max(0, dig * a) * 0.18); }
+    r.push().move(0, 0.72, 0.42).rx(0.7).ry(wag).box(0.1, 0.4, 0.1, C, 0, 0.18, 0).pop();
+    r.push().move(0, up ? 0.92 : 0.78, -0.5).rx(up ? 0.15 : -0.2).box(0.36, 0.34, 0.34, C).box(0.2, 0.17, 0.24, WHITE, 0, -0.06, -0.26).box(0.09, 0.08, 0.06, INK, 0, 0, -0.39).box(0.1, 0.24, 0.16, E, 0.22, 0, 0.02).box(0.1, 0.24, 0.16, E, -0.22, 0, 0.02).box(0.06, 0.07, 0.02, INK, 0.1, 0.06, -0.18).box(0.06, 0.07, 0.02, INK, -0.1, 0.06, -0.18);
+    r.box(1.5, 0.13, 0.13, BONE, 0, -0.14, -0.3); for (const a of both) r.box(0.17, 0.17, 0.17, BONE, a * 0.75, -0.08, -0.3).box(0.17, 0.17, 0.17, BONE, a * 0.75, -0.2, -0.3);
     r.pop(); r.pop();
   },
 };

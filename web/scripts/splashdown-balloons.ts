@@ -1,4 +1,4 @@
-// node scripts/splashdown-balloons.ts, or DAY=8 node scripts/splashdown-balloons.ts front holes for only those pictures, in the inks of that day
+// node scripts/splashdown-balloons.ts, or node scripts/splashdown-balloons.ts front holes for only those pictures
 // Draws Splashdown's hot-air balloons with games/splashdown/balloons/page.ts, to look at after changing one. The pictures go in node_modules/.cache/splashdown, or OUT.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 820 } }), url = vite.resolvedUrls!.local[0] + 'splashdown-balloons';
   page.on('pageerror', e => console.error(e)); page.on('console', m => { if (m.type() === 'error') console.error(m.text().slice(0, 2000)); });
   await page.route(u => u.pathname.endsWith('splashdown-balloons'), r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'games/splashdown/balloons/page.ts')}"></script>` }));
-  await page.goto(`${url}?day=${process.env.DAY ?? 3}`); await page.waitForFunction('!!window.balloons', null, { timeout: 60_000 });
+  await page.goto(url); await page.waitForFunction('!!window.balloons', null, { timeout: 60_000 });
   const save = async (name: string, from: number, n: number, how: object = {}) => {
     if (only.length && !only.includes(name.split('-')[0])) return;
     const tris = await page.evaluate(([f, n, h]) => window.balloons!.show(f, n, h), [from, n, how] as const), path = join(out, `balloons-${name}.png`); await page.locator('canvas').screenshot({ path }); console.log(path, tris.join(' '));

@@ -10,11 +10,10 @@ import type { View } from '../protocol.ts';
 import { PIECE } from '../sounds.ts';
 import type { World } from '../../../engine/world.ts';
 import { gloom } from '../tempest/gloom.ts';
-import { asLinear, press } from '../poster/press.ts';
-import { now } from '../poster/today.ts';
 import { DAYS } from './days.ts';
 import { Falling, Shelter, type Kind } from './falling.ts';
 import { Bow } from './bow.ts';
+import { Deck } from './deck.ts';
 import { boltAt, flash, type Bolt } from './bolt.ts';
 import { Rod } from './lightning.ts';
 import { Skyline } from './sky.ts';
@@ -25,16 +24,20 @@ import { turned } from './today.ts';
 const SOUND = 340, LATEST = 3;
 /** From how high up the air is clearer, as they look down through less of it, and how high it is as clear as it gets. */
 const LOW = 25, HIGH = 180;
+/** How much more cloud than on a fine day it takes for it to close over, and to cover the sky (days.ts Look). */
+const THIN = 0.1, THICK = 0.24;
 /** The sky that gathers for a twister (tempest/) on a day with no storm of its own, how far it goes toward that, and how far at the horizon, which stays lighter. */
 const SQUALL = DAYS.find(d => d.turns?.look.bolts)!, GATHERS = 0.88, EDGE = 0.62;
+/** Wind like this on a day without snow may bring one. */
+const BLOWY = 1.3;
 /** Seconds of the hardest rain that it takes to wash the paint pale. */
 const WASH = 12;
-const LIT = new Color('#dfe3ff');
+const LIT = new Color('#dfe3ff'), WHITE = new Color('#ffffff');
 
 export const showSkies: Show = ({ field, world, view, left, tell, news, me }) => {
   let on: World | null = null, day = -1, line: Skyline | null = null, roof: Shelter | null = null;
   const falls = new Map<Kind, Falling>(), c = new Color(), squall = new Skyline(SQUALL).at(1);
-  let rod: Rod | null = null, bow: Bow | null = null, last: Bolt | null = null, heard: Bolt | null = null, due: { at: number; near: number; side: number }[] = [];
+  let rod: Rod | null = null, bow: Bow | null = null, deck: Deck | null = null, last: Bolt | null = null, heard: Bolt | null = null, due: { at: number; near: number; side: number }[] = [];
   /** Seconds until the next piece of the rain's and the wind's sound. */
   let patter = 0, gale = 0, time = 0;
   /** How far the rain has washed the paint out by now. It takes it a while, and what is gone is gone. */
@@ -49,6 +52,7 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
     if (any('drift')) { const kind = season === 'spring' ? 'petals' : 'leaves'; falls.set(kind, new Falling(kind, field.stage)); }
     if (any('bolts')) rod ??= new Rod(field.stage);
     if (any('bow')) bow ??= new Bow(field.stage);
+    if (Math.max(look.cover ?? 0, turns?.look.cover ?? 0) > THIN || (look.wind ?? 1) >= BLOWY && !DAYS[day].white) deck ??= new Deck(field.stage);
   }
   /** How hard something blows about now, as it goes from one weather to the next. */
   const much = (k: 'rain' | 'snow' | 'drift' | 'bolts' | 'bow' | 'wind', u: number) => { const { look, turns } = DAYS[day], from = look[k] ?? (k === 'wind' ? 1 : 0); return lerp(from, turns?.look[k] ?? from, u); };
@@ -106,13 +110,14 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
         for (const k of ['high', 'air'] as const) s[k].lerp(s.shade, 0.36 * g);
       }
       if (v.phase === 'play') soaked = Math.min(1, soaked + rain * dt / WASH);
-      now.turned = u; now.gloom = more; now.flash = f;
       field.skies(s, soaked);
+      deck?.show(eye, clamp((s.weather.x - THIN) / (THICK - THIN), 0, 1), s.shade, s.cream, field.clock);
       bow?.show(eye, w.sun, much('bow', u));
       const few = (saving() ? 0.5 : 1) * (still() ? 0.45 : 1), inside = aboard(v);
+      c.copy(s.air).lerp(WHITE, 0.35);
       for (const [kind, it] of falls) {
         const n = kind === 'rain' ? rain : kind === 'snow' ? snow : still() ? 0 : much('drift', u);
-        if (kind === 'rain' || kind === 'snow') it.tint(asLinear(kind === 'rain' ? press.inkFoam.value : press.inkPaper.value, c));
+        if (kind === 'rain' || kind === 'snow') it.tint(c);
         it.step(Math.min(dt, 0.05), n * few, eye, wind, roof!, inside ? within : null);
       }
       patter -= dt; gale -= dt;

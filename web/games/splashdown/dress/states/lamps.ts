@@ -1,5 +1,4 @@
 // Somebody has lit the Lost Temple: a lamp on every edge of it, lanterns on lines from its top to the trees, and paper ones that go up over it all night long. It can be seen from anywhere, and so can whoever climbs it.
-import { tube } from '../../round.ts';
 import type { Kit } from '../../../../engine/kit.ts';
 import { CREAM, GOLD, INK, NAVY, PINK, PLANK, RED, TEAL, TIMBER, WHITE, both, rod, sagging, type P3 } from '../../visitors/models/parts.ts';
 import { chance, type Ground, type State } from '../state.ts';
@@ -61,16 +60,16 @@ export const lamps: State = {
     const rung = since(0), near = Math.hypot(ex - X, ez - Z) < 60;
     // The gong itself, which swings for a while after.
     r.push().move(GONG[0], GONG[1] + 2.85, GONG[2]).rx(rung < 5 ? Math.sin(rung * 5) * 0.35 * (1 - rung / 5) : Math.sin(t * 0.8) * 0.02);
-    for (const s of both) r.pill(0.05, 0.4, 0.05, CREAM, s * 0.45, -0.1, 0); tube(r, 2.2, 0.12, '#c8892e', 0, -1.15); tube(r, 1.3, 0.18, '#e0a63e', 0, -1.15); r.ball(0.6, 0.6, 0.34, GOLD, 0, -1.15, 0).pop();
+    for (const s of both) r.box(0.05, 0.4, 0.05, CREAM, s * 0.45, -0.1, 0); r.box(1.7, 1.7, 0.12, '#c8892e', 0, -1.15, 0).box(2.1, 1.1, 0.11, '#c8892e', 0, -1.15, 0).box(1.1, 2.1, 0.11, '#c8892e', 0, -1.15, 0).box(1.2, 1.2, 0.18, '#e0a63e', 0, -1.15, 0).box(0.56, 0.56, 0.3, GOLD, 0, -1.15, 0).pop();
     // Up they go, a few more of them whenever it is struck, and away over the sea.
     shine(true);
     for (let i = 0; i < 34; i++) {
       const u = (t * (0.016 + 0.008 * ((i * 0.618) % 1)) + i * 0.0797) % 1, a = i * 2.4, w = 2 + u * 17, s = (0.9 + 0.5 * ((i * 0.37) % 1)) * Math.min(1, u * 14, (1 - u) * 6);
       if (s < 0.05) continue; const x = X + Math.cos(a) * w * 0.7 - u * 20 + Math.sin(t * 0.4 + i) * 0.8, y = 23 + u * 52, z = Z + Math.sin(a) * w + u * 9;
-      r.push().move(x, y, z).ry(a).scale(s).box(0.95, 1.15, 0.95, PAPER[i % 5], 0, 0, 0).box(0.72, 0.24, 0.72, '#ffe9b8', 0, 0.66, 0).can(0.6, 0.16, 0.6, HOT, 0, -0.6, 0); r.pop();
+      r.push().move(x, y, z).ry(a).scale(s).box(0.95, 1.15, 0.95, PAPER[i % 5], 0, 0, 0).box(0.72, 0.24, 0.72, '#ffe9b8', 0, 0.66, 0).box(0.6, 0.16, 0.6, HOT, 0, -0.6, 0); r.pop();
     }
     // Every wick near enough to be seen to flicker.
-    if (near) for (let i = 0; i < 26; i++) { const [y, q] = TIERS[i % 3], a = Math.floor(t * 5 + i * 1.7) * 2.4 + i, u = Math.max(-1, Math.min(1, Math.sin(a) * 1.3)) * (q - 0.4), side = i % 4, x = side < 2 ? X + u : X + (side === 2 ? 1 : -1) * (q - 0.32), z = side < 2 ? Z + (side ? 1 : -1) * (q - 0.32) : Z + u; r.push().move(x, y + 0.55 + ((t * 0.9 + i * 0.3) % 1) * 0.9, z).ball(0.05, 0.05, 0.05, AMBER).pop(); }
+    if (near) for (let i = 0; i < 26; i++) { const [y, q] = TIERS[i % 3], a = Math.floor(t * 5 + i * 1.7) * 2.4 + i, u = Math.max(-1, Math.min(1, Math.sin(a) * 1.3)) * (q - 0.4), side = i % 4, x = side < 2 ? X + u : X + (side === 2 ? 1 : -1) * (q - 0.32), z = side < 2 ? Z + (side ? 1 : -1) * (q - 0.32) : Z + u; r.push().move(x, y + 0.55 + ((t * 0.9 + i * 0.3) % 1) * 0.9, z).box(0.05, 0.05, 0.05, AMBER).pop(); }
     shine(false);
   },
 };

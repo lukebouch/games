@@ -7,7 +7,7 @@ export class Motes {
   readonly mesh: InstancedMesh;
   private n = 0;
   private light: InstancedBufferAttribute;
-  constructor(scene: Object3D, max: number, opacity: number, geo: BufferGeometry = new IcosahedronGeometry(0.5, 2)) {
+  constructor(scene: Object3D, max: number, opacity: number, geo: BufferGeometry = new IcosahedronGeometry(0.5, 1)) {
     const m = lit(new MeshLambertMaterial({ transparent: true, opacity, depthWrite: false }));
     this.mesh = new InstancedMesh(geo, m, max); this.light = new InstancedBufferAttribute(new Float32Array(max * 4), 4); geo.setAttribute('light', this.light);
     this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(max * 3), 3); this.mesh.frustumCulled = false;

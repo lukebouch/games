@@ -11,8 +11,6 @@ import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { today } from '../skies/today.ts';
 import { honks, lifted } from '../forage/beasts.ts';
-import { POSTER } from '../poster/style.ts';
-import { EDGE } from './bones.ts';
 import { newDrawn, pose, settle, type Drawn } from './drawn.ts';
 import { legendShow } from './legend-show.ts';
 import { KINDS, LEADER, YOUNG, kindOf, type Kind, type Name } from './kinds.ts';
@@ -43,7 +41,7 @@ type Beast = { k: Kind; look: number; act: Act; at: At; d: Drawn; light: Float32
 export const showWildlife: Show = s => {
   const { field } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
   const legend = legendShow(s, boxes, shades);
-  boxes.mesh.receiveShadow = true; if (boxes.smooth) boxes.outline(POSTER.line(false));
+  boxes.mesh.receiveShadow = true;
   field.adopt(boxes); field.adopt(shades);
   let v: View | null = null, all: Beast[] = [], kinds: readonly number[] | null = null, land: Land | null = null, now = 0, tick = 0, chat = 2, turn = 0, since = 0;
   /** When each herd was last heard going, by the first of them, so that a flock makes one noise. */
@@ -95,7 +93,7 @@ export const showWildlife: Show = s => {
     pose.far = seen < 22 + 9 * long ? 0 : seen < 62 + 16 * long ? 1 : 2; pose.coat = b.coat; pose.load = b.load ? FINDS[b.load - 1] : null; pose.paint = paint;
     r.reset().move(d.x, d.y, d.z).ry(d.yaw);
     if (air && seen > SMALL_FROM) r.scale(Math.min(LARGER, 1 + (seen - SMALL_FROM) / 130));
-    boxes.edge = pose.far > 1 ? 0 : EDGE * Math.min(1, 0.6 + k.size[2] * 0.5); dressed(boxes, k.name as Name, pose, tick); boxes.edge = 0;
+    dressed(boxes, k.name as Name, pose, tick);
     if (seen < 60 && !at.off && !pose.wet && at.rest < 1e6 && b.act[0] !== HIDE && k.life !== 'cave') { const w = k.size[1] * b.size * 1.5, l = k.size[0] * b.size * 1.25; shades.rig.reset().move(d.x, floorAt(land!, d.x, d.z) + 0.02, d.z).ry(d.yaw).box(w, 0.004, l, '#000'); }
   }
   return {

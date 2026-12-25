@@ -16,7 +16,6 @@ import { KINDS, NAMES, kindOf } from '../gear.ts';
 import { find } from '../models.ts';
 import type { Mine, Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
-import { POSTER } from '../poster/style.ts';
 import { today } from '../skies/today.ts';
 import { beatNow } from '../sound/player.ts';
 import { creak } from '../toys/sounds.ts';
@@ -39,8 +38,6 @@ import { DONE, EXITS, NONE, OVER, SWAPS, TODO, WARE, WHO } from './told.ts';
 import { placeOf, saying, type Ware } from './words.ts';
 import './style.css';
 
-/** How thick the line round them is, as round anybody else (screen/arena.ts). */
-const EDGE = 0.018;
 /** The most boxes there are for them all, and shadows under them. */
 const MOST = 5200, SHADES = 64;
 /** Ticks ahead of the last word from the server that they are drawn at. What it decides starts later than that (server.ts REACT), so nobody is ever seen to change their mind. */
@@ -69,7 +66,7 @@ type One = {
 
 export const showFolk: Show = s => {
   const { field } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
-  boxes.mesh.receiveShadow = true; if (boxes.smooth) boxes.outline(POSTER.line(false));
+  boxes.mesh.receiveShadow = true;
   field.adopt(boxes); field.adopt(shades);
   let v: View | null = null, all: One[] = [], who: readonly number[] | null = null, wares: readonly number[] | null = null, says: readonly number[] | null = null, tick = 0, time = 0, since = 0, turn = 0, hour = 'day', rain = 0, cold = false;
   let errand: readonly [number, number] | null = null, talk: number | undefined, loud = -CALM, bar = 0, over = false;
@@ -78,8 +75,6 @@ export const showFolk: Show = s => {
   const LOST = new Float32Array(4), paint = () => SOAKED, sitters: Sitter[] = [], point = new Vector3();
   /** The light on whatever is being drawn now, for when it stops shining. */
   let lamp: Light = MARK;
-  /** Somebody, with the pale line round them that everyone has who is near enough. */
-  const figure = (k: Look, p: Pose) => { boxes.edge = p.far > 1 ? 0 : EDGE; doll(r, k, p); boxes.edge = 0; };
   const glow = (on: boolean) => { boxes.light = on ? GLOW : lamp; };
 
   // ---- What is said, over whoever says it
@@ -251,8 +246,8 @@ export const showFolk: Show = s => {
       if (away <= 0.02) continue;
       r.reset().move(b.x, b.y - sunk + (what === SAIL ? s.heave(b.x, b.z) + 0.02 : 0), b.z).ry(b.yaw);
       if (away < 1) r.scale(away);
-      if (what === NAP && at.rest >= 0) { r.reset().move(o.bed.x, o.bed.y, o.bed.z).ry(o.bed.yaw); lie(r, n); figure(b.look, p); if (p.far < 2) snores(r.reset().move(o.bed.x, o.bed.y, o.bed.z).ry(o.bed.yaw).move(n ? 0.86 : 0, 1.25, 0.8), t, o.p * 0.37 + n * 0.21); continue; }
-      figure(b.look, p);
+      if (what === NAP && at.rest >= 0) { r.reset().move(o.bed.x, o.bed.y, o.bed.z).ry(o.bed.yaw); lie(r, n); doll(r, b.look, p); if (p.far < 2) snores(r.reset().move(o.bed.x, o.bed.y, o.bed.z).ry(o.bed.yaw).move(n ? 0.86 : 0, 1.25, 0.8), t, o.p * 0.37 + n * 0.21); continue; }
+      doll(r, b.look, p);
       if (n && !o.k.beside) { if (p.far < 2 && !at.up) shade(b.x, b.y, b.z, b.yaw, 0.55, 0.5); continue; }
       if (what === OFF && !n) { r.reset().move(b.x, b.y, b.z).ry(b.yaw).move(o.k.wide + 0.12, 0.66 + Math.abs(Math.cos(p.step)) * 0.04, -0.02).rx(Math.sin(p.step) * 0.12); suitcase(r, CASES[o.p] ?? '#b98a4e'); }
       if (what === PACK && !n) { r.reset().move(b.x, b.y, b.z).ry(b.yaw).move(0, 0, -0.85); suitcase(r, CASES[o.p] ?? '#b98a4e', true); }

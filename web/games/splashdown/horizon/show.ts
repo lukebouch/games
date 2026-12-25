@@ -45,8 +45,7 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
     const made = (o: Mesh) => (o.material as Material | undefined)?.userData?.ultra as { kind: string; sky: Color } | undefined;
     land = (field.stage.children as Mesh[]).filter(o => made(o)?.kind === 'far');
     if (!land.length) { drawn = null; return; }
-    const own = (land[0].material as Material).userData.movers as (() => Material) | undefined;
-    boxes = new Boxes(1100, own ? own() : farMat(made(land[0])!.sky, true)); boxes.mesh.renderOrder = 1; field.stage.add(boxes.mesh);
+    boxes = new Boxes(1100, farMat(made(land[0])!.sky, true)); boxes.mesh.renderOrder = 1; field.stage.add(boxes.mesh);
   }
   /** Heard in your own ears, from the way it lies and as long after as it takes to get here. `then` is when it happened. Only told of the once. */
   function hear(s: typeof eruption, x: number, z: number, then: number, loud: number) {
@@ -93,7 +92,7 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
       const big = i > 7, a = e - 6 - (big ? LEAP * 0.86 : 0.1) - (i % 4) * 0.05, up = (big ? 15 : 9) * (0.5 + 0.7 * hash(i, 1, 404)), life = up / 4.9;
       if (a < 0 || a > life) continue;
       const way = i * 2.4, out = (big ? 3 + 5.5 * a : 2 + 2 * a) * (0.6 + 0.6 * hash(i, 2, 404)), s = (big ? 4.6 : 2.6) * (1 - a / life * 0.7), f = big ? -9 : 9;
-      r.reset().move(p.x - sin(yaw) * f + sin(way) * out, sea - 1 + up * a - 4.9 * a * a, p.z - cos(yaw) * f + cos(way) * out).ry(way).ball(s, s, s, i % 3 ? '#f3fbfd' : '#c8ebf4');
+      r.reset().move(p.x - sin(yaw) * f + sin(way) * out, sea - 1 + up * a - 4.9 * a * a, p.z - cos(yaw) * f + cos(way) * out).ry(way).box(s, s, s, i % 3 ? '#f3fbfd' : '#c8ebf4');
     }
     // Its tail last, straight up and then gone.
     const w = (e - 11) / 4;
@@ -108,13 +107,13 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
     b.light = SOFT;
     for (let i = 0; i < 26; i++) {
       const a = mod(t / 88 + i / 26, 1), s = mouth * (0.42 + 1.15 * sqrt(a)) * min(1, (1 - a) * 3.4) * (0.75 + 0.5 * hash(i, 1, 405)), wide = mouth * (0.3 + a * 0.9);
-      r.reset().move(f.x + a * 88 * wind * 0.94 * (0.4 + a) + sin(i * 2.4) * wide, top + 300 * a ** 0.7, f.z + a * 88 * wind * 0.33 * (0.4 + a) + cos(i * 2.4) * wide).ry(i).ball(s, s * 0.8, s, shade(SMOKE, a * 1.5));
+      r.reset().move(f.x + a * 88 * wind * 0.94 * (0.4 + a) + sin(i * 2.4) * wide, top + 300 * a ** 0.7, f.z + a * 88 * wind * 0.33 * (0.4 + a) + cos(i * 2.4) * wide).ry(i).box(s, s * 0.8, s, shade(SMOKE, a * 1.5));
     }
     // Steam where the lava meets the sea.
     const o = outfall(f), g = facing(f), ox = f.x + o.x * cos(g) + o.z * sin(g), oz = f.z - o.x * sin(g) + o.z * cos(g);
     for (let i = 0; i < 18; i++) {
       const a = mod(t / 19 + i / 18, 1), s = (13 + 34 * a) * min(1, (1 - a) * 3);
-      r.reset().move(ox + sin(i * 2.4) * (34 + 30 * a) + a * 70, sea + 4 + 120 * a, oz + cos(i * 2.4) * (34 + 30 * a)).ry(i).ball(s, s * 0.8, s, i % 4 ? '#f6fafc' : '#dfe8ee');
+      r.reset().move(ox + sin(i * 2.4) * (34 + 30 * a) + a * 70, sea + 4 + 120 * a, oz + cos(i * 2.4) * (34 + 30 * a)).ry(i).box(s, s * 0.8, s, i % 4 ? '#f6fafc' : '#dfe8ee');
     }
     if (e === null) return;
     // And now and then it goes up: red hot stones, and a column of ash that spreads out at the top.
@@ -132,7 +131,7 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
       const high = 1 - exp(-a / 6.5), y = (240 + 190 * (1 - i / 44)) * high, cap = max(0, y / 430 - 0.45), wide = mouth * (0.35 + 0.5 * high + 3.4 * cap), s = mouth * (0.45 + 0.8 * high + 0.7 * cap) * (0.7 + 0.6 * hash(i, 7, 408)) * min(1, (life - a) / 14);
       // It comes out alight, and is soot before it is halfway up. No two puffs side by side are quite one grey, or they would run together into a slab.
       const lit = a < 2.6; b.light = lit ? GLOW : SOFT;
-      r.reset().move(f.x + sin(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.94, top + y - a * 0.7, f.z + cos(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.33).ry(i * 1.7 + a * 0.05).ball(s, s * 0.86, s, lit ? (a < 1.2 ? '#ffa02e' : '#f0601c') : shade(ASH, (a - 2.6) / 34 + hash(i, 8, 408) * 0.42));
+      r.reset().move(f.x + sin(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.94, top + y - a * 0.7, f.z + cos(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.33).ry(i * 1.7 + a * 0.05).box(s, s * 0.86, s, lit ? (a < 1.2 ? '#ffa02e' : '#f0601c') : shade(ASH, (a - 2.6) / 34 + hash(i, 8, 408) * 0.42));
     }
   }
 
@@ -143,7 +142,7 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
     for (let i = 0; i < 8; i++) { const x = s - i * WAGON; if (x < -far || x > far) continue; on(f, f.h).move(x * way, 0, 0).ry(way * -PI / 2); if (i) wagon(b, i); else engine(b); }
     b.light = SOFT;
     // Puffs are left where they were let out.
-    for (let i = 0; i < 12; i++) { const a = (i + mod(t, 1)) * 0.75, x = s + 5 - a * run / 44; if (x < -far || x > far) continue; const k = 3 + a * 1.5, z = k * min(1, (9.5 - a) / 3); on(f, f.h + 15 + a * 2.6).move(x * way, 0, 0).ball(z, z, z, '#f6f8fa'); }
+    for (let i = 0; i < 12; i++) { const a = (i + mod(t, 1)) * 0.75, x = s + 5 - a * run / 44; if (x < -far || x > far) continue; const k = 3 + a * 1.5, z = k * min(1, (9.5 - a) / 3); on(f, f.h + 15 + a * 2.6).move(x * way, 0, 0).box(z, z, z, '#f6f8fa'); }
   }
   /** Gulls that go round and round something high. */
   function gulls(f: Sight, y: number, r0: number, n: number, k: number) {
@@ -185,7 +184,7 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
           if (!field.inView(f.x, sea + 25, f.z, 45)) return;
           on(f, 2).move(2.5, 0.4, 3); castaway(b, t);
           // A fire to be seen by.
-          b.light = SOFT; for (let i = 0; i < 9; i++) { const a = mod(t / 13 + i / 9, 1), s = (0.8 + 4 * a) * min(1, (1 - a) * 3); on(f, 3 + a * 42).move(-7 + a * a * 15, 0, 0).ry(i).ball(s, s, s, i % 3 ? '#8f8a8c' : '#a8a3a5'); }
+          b.light = SOFT; for (let i = 0; i < 9; i++) { const a = mod(t / 13 + i / 9, 1), s = (0.8 + 4 * a) * min(1, (1 - a) * 3); on(f, 3 + a * 42).move(-7 + a * a * 15, 0, 0).ry(i).box(s, s, s, i % 3 ? '#8f8a8c' : '#a8a3a5'); }
         });
         each('giant', f => { if (field.inView(f.x + f.l * 0.3, sea + f.h * 1.5, f.z, f.l * 0.4)) for (let i = 0; i < 3; i++) { const a = mod(t / 15 + i / 3, 1); on(f, f.h * (0.8 + a * 0.95)).move(f.l * (0.32 + a * 0.1), 0, 0).rz(sin(a * 9 + i) * 0.16); snore(b, f.h * (0.16 + 0.26 * a) * min(1, a * 8, (1 - a) * 6)); } });
       }

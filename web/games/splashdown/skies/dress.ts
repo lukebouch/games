@@ -5,8 +5,7 @@ import { LEAVES } from '../../../engine/lamps.ts';
 import { lumps } from '../../../engine/undergrowth.ts';
 import type { Heavens } from '../../../engine/heavens.ts';
 import type { Box, World } from '../../../engine/world.ts';
-import { dressedFor } from '../poster/today.ts';
-import { DAYS, type Day } from './days.ts';
+import type { Day } from './days.ts';
 import { trim } from './trim.ts';
 
 type Rgb = readonly [number, number, number];
@@ -35,7 +34,7 @@ const CHERRY = new Set(['#f6b3c6', '#f9c8d6', '#fde4ec', '#ee93b0']);
 const CLOTH = new Set(['#3fa7a0', '#7fb069', '#e4572e', '#e44236', '#3f63d8', '#fbf6ea', '#e6a13e', '#a4d4ee', '#28263e', '#604671', '#905292', '#c9a23f', '#fff06b', '#e9fbff', '#e8f8ff', '#9a7ed6', '#f4fdff']);
 
 /** Autumn from its reddest to its greenest. */
-const TURNED = ['#a84a2a', '#c4532a', '#d9512a', '#e56d2b', '#ee8a30', '#f3a437', '#f3bb42', '#eccb4e', '#cdbf4c', '#a9b04a'];
+const TURNED = ['#a82a26', '#c23a26', '#d9512a', '#e56d2b', '#ee8a30', '#f3a437', '#f3bb42', '#eccb4e', '#cdbf4c', '#a9b04a'];
 const ramp = (l: readonly string[], t: number) => { const x = Math.min(0.9999, Math.max(0, t)) * (l.length - 1), i = Math.floor(x); return blend(l[i], l[i + 1], x - i); };
 /** Colours made up here for leaves have the finish of leaves: a glow from behind and a soft edge. In steps, as each is kept for good. */
 const leaf = (c: string) => { const [r, g, b] = rgb(c), s = (v: number) => Math.round(v * 24) / 24, q = hex(s(r), s(g), s(b)); LEAVES.add(q); return q; };
@@ -67,8 +66,6 @@ export function roofs(w: World) {
   }
   return top;
 }
-/** Whether it is in a cave, whose walls are sheets as thin and as blue as any window. */
-function inCave({ terrain: { w, d, h, lie } }: World, b: Box) { const c = Math.floor((b.z0 + b.z1) / 2 + d / 2) * w + Math.floor((b.x0 + b.x1) / 2 + w / 2); return !!lie && lie[c] - h[c] > 1 && b.y1 < lie[c] + 0.6; }
 /** Glass: a thin upright sheet of pale or dark blue. */
 function glass(b: Box) {
   const x = b.x1 - b.x0, y = b.y1 - b.y0, z = b.z1 - b.z0;
@@ -136,8 +133,9 @@ function plants(day: Day) {
 }
 
 /** The island as it is on `day`. `w` is left as it was. */
-export const dress = (w: World, day: Day): World => dressedFor(dressAs(w, day), DAYS.indexOf(day));
-function dressAs(w: World, day: Day): World {
+/** Whether it is in a cave, whose walls are sheets as thin and as blue as any window. */
+function inCave({ terrain: { w, d, h, lie } }: World, b: Box) { const c = Math.floor((b.z0 + b.z1) / 2 + d / 2) * w + Math.floor((b.x0 + b.x1) / 2 + w / 2); return !!lie && lie[c] - h[c] > 1 && b.y1 < lie[c] + 0.6; }
+export function dress(w: World, day: Day): World {
   const { season, white = 0 } = day, winter = season === 'winter', night = day.hour === 'night', plant = plants(day), changed = season !== 'summer' || !!day.parched, W = w.w, D = w.d;
   const roof = winter || season === 'autumn' ? roofs(w) : null, lit = day.windows ?? 0;
   const dark = night || day.hour === 'dusk' ? roof ?? roofs(w) : null;
@@ -176,7 +174,7 @@ function dressAs(w: World, day: Day): World {
         // Only on treetops and roofs that nobody can stand on, so it hides no paint.
         if (b.off && !b.rx && !b.ry && !b.rz && Math.min(wide, deep) > (tree ? 0.7 : 1.2)) {
           const out = tree ? 0.13 : 0.07, thick = (tree ? 0.12 : 0.1) + 0.1 * white, sway = typeof b.breeze === 'object' ? b.breeze[1] : b.breeze;
-          heaped.push({ x0: b.x0 - out, x1: b.x1 + out, z0: b.z0 - out, z1: b.z1 + out, y0: b.y1 - 0.05, y1: b.y1 + thick, c: q.top!, deco: true, ...(sway ? { breeze: sway } : {}), ...(b.part ? { part: b.part } : {}) });
+          heaped.push({ x0: b.x0 - out, x1: b.x1 + out, z0: b.z0 - out, z1: b.z1 + out, y0: b.y1 - 0.05, y1: b.y1 + thick, c: q.top!, deco: true, ...(sway ? { breeze: sway } : {}) });
         }
       }
     }

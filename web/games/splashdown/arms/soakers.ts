@@ -4,7 +4,6 @@ import { GOLD } from '../screen/look.ts';
 import { HELD, type Model } from './held.ts';
 import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../fight/numbers.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-import { GUNS, balloon } from '../poster/body-arms.ts';
 
 const { ink, lens } = C;
 /** Water, water where the light catches it, and the empty part of whatever it is in. The second is the engine's lens blue, which hand-finish.ts polishes. */
@@ -49,17 +48,15 @@ function pump(r: Rig, z: number, d: number, kick: number, c: string, p: Plastic)
 
 /** A water balloon `size` across, about its middle, its knot behind it at +z. */
 export function waterBalloon(r: Rig, c: string, size: number) {
-  if (r.smooth) { balloon(r, c, size); return; }
   const s = size;
   r.box(s, s * 0.7, s * 0.7, c).box(s * 0.7, s, s * 0.7, c).box(s * 0.7, s * 0.7, s * 1.1, c).box(s * 0.2, s * 0.2, s * 0.25, DEEP, 0, 0, s * 0.62)
     .box(s * 0.25, s * 0.16, s * 0.1, WHITE, -s * 0.2, s * 0.3, -s * 0.36).box(s * 0.12, s * 0.02, s * 0.2, WHITE, -s * 0.18, s * 0.5, -s * 0.1);
 }
 
-/** One in the hand or in the air: its knot on top, with a band round it that shows better than its colour does in flight. */
-export function thrownBalloon(r: Rig, c: string) { waterBalloon(r.push().rx(-Math.PI / 2), c, 0.24); r.pop(); if (r.smooth) return; r.box(0.06, 0.02, 0.05, WHITE, -0.05, 0.128, 0.04).box(0.245, 0.035, 0.175, GLEAM).box(0.175, 0.035, 0.245, GLEAM); }
+export function thrownBalloon(r: Rig, c: string) { waterBalloon(r.push().rx(-Math.PI / 2), c, 0.24); r.pop(); r.box(0.06, 0.02, 0.05, WHITE, -0.05, 0.128, 0.04).box(0.245, 0.035, 0.175, GLEAM).box(0.175, 0.035, 0.245, GLEAM); }
 
 type Plain = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
-const BOXES: Record<Plain, Model> = {
+export const SOAKERS: Record<Plain, Model> = {
   /** The Soaker: a pump, and a bottle on top. */
   [RIFLE](r, c, fill, _left, kick) {
     const p = plastic(c);
@@ -102,6 +99,3 @@ const BOXES: Record<Plain, Model> = {
     r.box(0.27, 0.27, 0.1, p.tip, 0, 0.03, 0.5 + kick * 0.03);
   },
 };
-const either = (g: Plain): Model => (r, c, ...how) => (r.smooth ? GUNS : BOXES)[g]!(r, c, ...how);
-/** Each as round as its poster has it wherever smooth shapes are drawn, and out of boxes everywhere else. */
-export const SOAKERS: Record<Plain, Model> = { [RIFLE]: either(RIFLE), [SNIPER]: either(SNIPER), [PISTOL]: either(PISTOL), [MACHINE]: either(MACHINE), [RPG]: either(RPG) };

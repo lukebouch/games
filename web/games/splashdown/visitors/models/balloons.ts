@@ -48,11 +48,11 @@ function lying(k: Kit) {
 /** The small one that is up: a proper striped balloon, with a sheep. */
 function aloft(r: Rig, t: number, puffed: boolean) {
   const layers = [[0.9, 0.6], [1.5, 0.6], [1.95, 0.7], [2.15, 0.9], [2.1, 0.8], [1.75, 0.6], [1.2, 0.5], [0.5, 0.3]]; let y = 2.5;
-  layers.forEach(([q, h], i) => { const c = i % 2 ? GOLD : '#7a5bc0', d = i % 2 ? '#7a5bc0' : GOLD; r.can(q * 2, h, q * 2, i % 3 ? c : d, 0, y + h / 2); y += h; });
+  layers.forEach(([q, h], i) => { const c = i % 2 ? GOLD : '#7a5bc0', d = i % 2 ? '#7a5bc0' : GOLD; r.box(q * 1.5, h, q * 1.5, c, 0, y + h / 2).box(q * 2, h, q * 0.84, d, 0, y + h / 2).box(q * 0.84, h, q * 2, d, 0, y + h / 2); y += h; });
   for (const i of both) for (const j of both) r.limb(i * 0.45, 0.9, j * 0.45, i * 0.7, 2.6, j * 0.7, 0.05, INK);
-  r.box(1.1, 0.8, 1.1, WICKER, 0, 0.45).box(1.2, 0.1, 1.2, WICKER2, 0, 0.86); if (puffed || Math.sin(t * 0.9) > 0.86) r.can(0.3, 0.8, 0.3, '#ffb03a', 0, 2.2).can(0.16, 1, 0.16, '#fff0a0', 0, 2.3);
+  r.box(1.1, 0.8, 1.1, WICKER, 0, 0.45).box(1.2, 0.1, 1.2, WICKER2, 0, 0.86); if (puffed || Math.sin(t * 0.9) > 0.86) r.box(0.3, 0.8, 0.3, '#ffb03a', 0, 2.2).box(0.16, 1, 0.16, '#fff0a0', 0, 2.3);
   // She is looking down at you.
-  r.push().move(0, 1.12, 0.1).ry(Math.sin(t * 0.4) * 0.9); r.soft(0.62, 0.5, 0.6, WHITE, 0, 0, 0, 0.8).soft(0.34, 0.4, 0.3, INK, 0, 0.12, -0.4, 0.8).box(0.36, 0.14, 0.2, WHITE, 0, 0.36, -0.36).box(0.07, 0.08, 0.03, WHITE, 0.09, 0.18, -0.56).box(0.07, 0.08, 0.03, WHITE, -0.09, 0.18, -0.56).soft(0.16, 0.08, 0.1, INK, 0.25, 0.2, -0.36, 0.8).soft(0.16, 0.08, 0.1, INK, -0.25, 0.2, -0.36, 0.8); r.pop();
+  r.push().move(0, 1.12, 0.1).ry(Math.sin(t * 0.4) * 0.9); r.box(0.62, 0.5, 0.6, WHITE).box(0.34, 0.4, 0.3, INK, 0, 0.12, -0.4).box(0.36, 0.14, 0.2, WHITE, 0, 0.36, -0.36).box(0.07, 0.08, 0.03, WHITE, 0.09, 0.18, -0.56).box(0.07, 0.08, 0.03, WHITE, -0.09, 0.18, -0.56).box(0.16, 0.08, 0.1, INK, 0.25, 0.2, -0.36).box(0.16, 0.08, 0.1, INK, -0.25, 0.2, -0.36); r.pop();
 }
 
 export const balloons: Visitor = {
@@ -74,7 +74,7 @@ export const balloons: Visitor = {
   answers: [{ at: [PX, POT, PZ], r: 4.6, sound: 'whoosh' }, { at: [BX, 1.6, BZ], r: 4.4, sound: 'squeak' }],
   draw(r, t, since) {
     const s = since(0), on = s < 1.6 || Math.sin(t * 0.6) > 0.8, h = on ? 1.1 + Math.sin(t * 31) * 0.2 : 0.25;
-    r.can(0.5, h, 0.5, '#ff8a3c', PX, DECK + 2.9 + h / 2, PZ).can(0.26, h * 1.25, 0.26, '#fff0a0', PX, DECK + 2.9 + h * 0.62, PZ);
+    r.box(0.5, h, 0.5, '#ff8a3c', PX, DECK + 2.9 + h / 2, PZ).box(0.26, h * 1.25, 0.26, '#fff0a0', PX, DECK + 2.9 + h * 0.62, PZ);
     // Up on its rope, over the crate.
     const x = 7.4 + Math.sin(t * 0.31) * 0.7, y = 8.2 + Math.sin(t * 0.47) * 0.45, z = -6.6 + Math.cos(t * 0.27) * 0.6;
     r.limb(7.4, 1.1, -6.6, x, y, z, 0.06, CREAM); r.push().move(x, y, z).rz(Math.sin(t * 0.31) * 0.05); aloft(r, t, s < 1.6); r.pop();

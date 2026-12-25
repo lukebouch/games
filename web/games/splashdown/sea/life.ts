@@ -1,6 +1,4 @@
 // What lives in the sea. Only for looks: the browser makes it all up from the clock, and none of it touches anybody. Who lives where is settled a place at a time as you come near, and only what is near is drawn.
-import { EDGE } from '../wildlife/bones.ts';
-import { POSTER } from '../poster/style.ts';
 import { MeshLambertMaterial, type Fog } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { hash } from '../../../engine/kit.ts';
@@ -95,7 +93,7 @@ class Sea {
   constructor(w: World, s: Stage) {
     this.w = w; this.s = s; this.homes = homesIn(w).filter(q => q.kind !== 'smoke' || depthAt(w, q.x, q.z) > 1); this.smokes = this.homes.filter(q => q.kind === 'smoke'); this.deep = w.water.filter(q => q.deep);
     const top = { y: 0 }; for (const m of w.marks ?? []) if (m.kind === 'vent' && depthAt(w, m.x, m.z, top) > 1) this.vents.push({ x: m.x, y: m.y, z: m.z, top: top.y });
-    const { field } = s, scene = field.stage; this.solid.mesh.receiveShadow = true; if (this.solid.smooth) this.solid.outline(POSTER.line(false)); this.soft.mesh.renderOrder = 2; scene.add(this.solid.mesh, this.soft.mesh); this.bubbles = new Motes(scene, 700, 0.72); this.bubbles.mesh.renderOrder = 2;
+    const { field } = s, scene = field.stage; this.solid.mesh.receiveShadow = true; this.soft.mesh.renderOrder = 2; scene.add(this.solid.mesh, this.soft.mesh); this.bubbles = new Motes(scene, 700, 0.72); this.bubbles.mesh.renderOrder = 2;
     this.n = { t: 0, dt: 0, x: 0, y: 0, z: 0, who: new Float32Array(24 * 3), many: 0, fish: new Shoals(scene), solid: this.solid, soft: this.soft, motes: this.bubbles, light: (x, y, z, out) => field.light(x, y, z, out), inView: (x, y, z, r) => field.inView(x, y, z, r), clear: (x, y, z, r, h) => free(w, x, y, z, r, h), inked: (x, y, z) => s.sound(ink, x, y, z, 0.8) };
   }
   /** Whoever lives within reach is asked where they would like to be, nearest first, and those far behind are let go. */
@@ -131,7 +129,7 @@ class Sea {
   }
   draw(time: number, at: (id: number) => { x: number; y: number; z: number } | undefined) {
     const { n, s } = this, { field } = s, eye = field.cam.position, fish = n.fish;
-    fish.begin(); this.solid.begin(); this.solid.edge = EDGE; this.soft.begin(); this.bubbles.begin();
+    fish.begin(); this.solid.begin(); this.soft.begin(); this.bubbles.begin();
     n.t = time; n.x = eye.x; n.y = eye.y; n.z = eye.z;
     if (this.near) {
       const { under } = this;
@@ -165,7 +163,7 @@ class Sea {
   private smoke(q: Place, t: number) {
     const { n, soft } = this; if (hypot(q.x - n.x, q.y - n.y, q.z - n.z) > 44 || !n.inView(q.x, q.y + 2.5, q.z, 4)) return;
     const high = min(5, -0.8 - q.y); this.lit4.set([0, 0, 0, 1]); soft.light = this.lit4;
-    for (let i = 0; i < 20; i++) { const u = (t * 0.2 + i / 20 + abs(q.x) * 0.37) % 1, a = i * 2.4 + t * 0.3, s = (0.45 + 1.6 * u) * q.r * 2.2 * min(1, u * 8) * (1 - u) ** 0.6; soft.rig.reset().move(q.x + 0.5 * u * sin(t * 0.5 + i * 2.4) + 1.1 * u * u, q.y + u * high, q.z + 0.5 * u * cos(t * 0.4 + i * 2.4)).ry(a).rx(a * 0.6).ball(s * 1.2, s * 1.2, s * 1.2, i % 3 ? '#17141d' : '#2b2633'); }
+    for (let i = 0; i < 20; i++) { const u = (t * 0.2 + i / 20 + abs(q.x) * 0.37) % 1, a = i * 2.4 + t * 0.3, s = (0.45 + 1.6 * u) * q.r * 2.2 * min(1, u * 8) * (1 - u) ** 0.6; soft.rig.reset().move(q.x + 0.5 * u * sin(t * 0.5 + i * 2.4) + 1.1 * u * u, q.y + u * high, q.z + 0.5 * u * cos(t * 0.4 + i * 2.4)).ry(a).rx(a * 0.6).box(s, s, s, i % 3 ? '#17141d' : '#2b2633'); }
   }
   /** Specks all about you. By day they only show how you move, and where it is dark they shine. */
   private drift(t: number) {

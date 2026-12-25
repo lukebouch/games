@@ -78,7 +78,7 @@ export const showChests: Show = s => {
     const t = s.field.things, r = t.rig;
     for (let i = 0; i < n; i++) {
       const u = (now * (0.22 + 0.05 * (i % 3)) + i * 0.618) % 1, a = i * 2.4 + now * 0.3, size = 0.07 * Math.sin(u * Math.PI);
-      r.reset().move(x + Math.cos(a) * wide, y + u * high, z + Math.sin(a) * wide).ball(size * 1.3, size * 1.3, size * 1.3, c);
+      r.reset().move(x + Math.cos(a) * wide, y + u * high, z + Math.sin(a) * wide).ry(a * 3).rz(a).box(size, size, size, c);
     }
   }
   function drawChest(c: Box, d: number, now: number) {

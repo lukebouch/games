@@ -1,7 +1,7 @@
 // The film crew: a street out west that is all front and no back, a star's trailer, a camera on a crane, and the foot of the monster that this turns out to be about.
 import type { Kit } from '../../../../engine/kit.ts';
 import { word } from '../../../../engine/pieces/parts.ts';
-import { BULB, CREAM, DARK, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, both, columns, glow, rod, sculpt, unseen, wheel, type Visitor } from './parts.ts';
+import { BULB, CREAM, DARK, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, ball, both, columns, glow, rod, wheel, type Visitor } from './parts.ts';
 
 const FZ = -4.6, WALK = 3;
 /** One front of the street, `w` wide and `h` high from `x`, with whatever its look calls for. */
@@ -32,7 +32,7 @@ function street(k: Kit) {
   for (let i = 0; i < 6; i++) {
     const x = -10.2 + i * 2.76;
     k.off(0.16, WALK - 0.2, 0.16, TIMBER, x, 0, FZ - 1.9); rod(k, [x, 5.8, FZ - 0.2], [x, 0.1, FZ - 3.4], 0.14, STRAW); k.deco(0.16, 6, 0.14, STRAW, x, 0, FZ - 0.24);
-    unseen(k, () => { if (i % 2) { k.off(0.9, 0.3, 0.5, '#c9b385', x, 0, FZ - 3.5); k.deco(0.7, 0.24, 0.4, '#b8a274', x, 0.3, FZ - 3.5); } else k.deco(0.6, 0.3, 0.5, '#c9b385', x, 0, FZ - 3.4); });
+    if (i % 2) { k.off(0.9, 0.3, 0.5, '#c9b385', x, 0, FZ - 3.5); k.deco(0.7, 0.24, 0.4, '#b8a274', x, 0.3, FZ - 3.5); } else k.deco(0.6, 0.3, 0.5, '#c9b385', x, 0, FZ - 3.4);
   }
   for (const y of [1.4, 5]) k.deco(14.2, 0.14, 0.08, STRAW, -3.3, y, FZ - 0.2);
   for (let i = 0; i < 5; i++) rod(k, [-10.2 + i * 2.76, 0.4, FZ - 1.9], [-7.44 + i * 2.76, 2.7, FZ - 1.9], 0.08, STRAW);
@@ -44,16 +44,14 @@ function street(k: Kit) {
 const MX = -6.4, MZ = 3.6, GREEN = '#5fae4d', DEEP = '#468a3c', BELLY = '#cfd98a';
 function foot(k: Kit) {
   const skin = (x: number, z: number) => (Math.floor(x * 1.7) * 7 + Math.floor(z * 1.7) * 13) % 5 === 0 ? DEEP : GREEN;
-  // Drawn as one shape in poster/sculpts/film.ts, with the set's other round things. The sole and instep, then the leg as far as they built it.
-  unseen(k, () => {
+  // The sole and instep, then the leg as far as they built it.
   columns(k, 3, 0.5, (x, z) => { const f = Math.hypot(x / 1.75, (z - 0.2) / 2.1); return f > 1 ? null : [skin(x, z), 0, z > 1 ? 1 : z > 0.3 ? 1.5 : 2]; }, { off: true }, MX, MZ);
   for (const [y, r, dz] of [[2, 1.5, -0.5], [3, 1.35, -0.6], [4, 1.5, -0.6], [5, 1.7, -0.6]] as const) columns(k, 2, 0.5, (x, z) => { const d = Math.hypot(x, z); return d > r ? null : d < r - 0.75 && y === 5 ? ['#f2e2a0', y, y + 0.7] : [skin(x + y, z - y), y, y + 1]; }, { off: true }, MX, MZ + dz);
   for (let y = 1.5; y < 5.4; y += 0.62) k.deco(1.2 - (y > 3 && y < 4.4 ? 0.2 : 0), 0.44, 0.16, BELLY, MX, y, MZ + (y < 2 ? 1.02 : y < 3 ? 0.95 : y < 4 ? 0.9 : 1.02));
   // Three toes with claws, and a spur.
   for (const [i, dx] of [[-1, -1.35], [0, 0], [1, 1.35]]) { const z = MZ + 2.7 - Math.abs(i) * 0.5, x = MX + dx; k.off(1.2, 1.05, 2, GREEN, x, 0, z); k.off(1.06, 0.4, 1.2, DEEP, x, 1.05, z - 0.3); k.deco(1.24, 0.12, 0.3, DEEP, x, 0.7, z + 0.3); k.deco(1.24, 0.12, 0.3, DEEP, x, 0.7, z - 0.4); k.deco(0.86, 0.66, 0.6, CREAM, x, 0.06, z + 1.2); k.deco(0.62, 0.46, 0.5, WHITE, x, 0.03, z + 1.65); k.deco(0.34, 0.26, 0.4, WHITE, x, 0, z + 2); }
-  });
   // What is left of a wagon.
-  k.deco(3.4, 0.16, 0.9, TIMBER, MX + 1.9, 0.05, MZ + 0.4, { ry: 0.3 }); k.deco(0.12, 0.9, 0.7, PLANK, MX + 2.5, 0, MZ - 0.6, { rz: 0.5, ry: 0.4 }); unseen(k, () => wheel(k, MX + 2.7, 0, MZ + 1.5, 0.5, DARK, PLANK, 'x', 0.12)); k.deco(1.2, 0.08, 0.12, PLANK, MX + 2.4, 0.18, MZ + 0.9, { ry: -0.7 });
+  k.deco(3.4, 0.16, 0.9, TIMBER, MX + 1.9, 0.05, MZ + 0.4, { ry: 0.3 }); k.deco(0.12, 0.9, 0.7, PLANK, MX + 2.5, 0, MZ - 0.6, { rz: 0.5, ry: 0.4 }); wheel(k, MX + 2.7, 0, MZ + 1.5, 0.5, DARK, PLANK, 'x', 0.12); k.deco(1.2, 0.08, 0.12, PLANK, MX + 2.4, 0.18, MZ + 0.9, { ry: -0.7 });
   // The tower that holds it.
   const X = -10, Z = 7.6;
   k.box(1.9, 0.5, 1.9, IRON, X, 0, Z); for (const s of both) k.deco(1.7, 0.4, 0.5, STEEL, X, 0.5, Z + s * 0.5);
@@ -73,40 +71,37 @@ function trailer(k: Kit) {
   for (const s of both) k.wall('x', TX, TZ + s * 3.42, 2.7, h, s > 0 ? [[0, 1.2, 0.9, 1.8]] : [], silver, f, 0.16, PINK);
   for (const s of both) { k.deco(0.04, 0.22, 7.02, PINK, TX + s * 1.5, f + 0.35, TZ); k.deco(0.05, 0.1, 7.02, GOLD, TX + s * 1.5, f + 0.2, TZ); }
   k.deco(3.3, 0.16, 7.3, PINK, TX, f + h + 0.04, TZ); k.rail('z', TX + 1.5, f + h + 0.2, TZ, 7, [], 0.5, GOLD, 0.08);
-  unseen(k, () => {
   for (const s of both) { wheel(k, TX + s * 1.5, 0, TZ - 0.9, 0.42, INK, STEEL, 'x', 0.16); wheel(k, TX + s * 1.5, 0, TZ - 1.9, 0.42, INK, STEEL, 'x', 0.16); }
   // The star by the door, in lights, and a red carpet.
   for (const a of [0, 0.628, 1.257, 1.885, 2.513]) k.deco(0.06, 1.15, 0.24, GOLD, TX - 1.51, f + 0.95, TZ + 2.65, { rx: a });
   k.deco(0.06, 0.44, 0.44, BULB, TX - 1.55, f + 1.3, TZ + 2.65, { ...glow, rx: 0.4 });
-  });
   k.box(0.6, 0.24, 1.7, RED, TX - 1.85, 0, TZ + 0.9); k.deco(3.2, 0.03, 1.1, RED, TX - 3.6, 0, TZ + 0.9);
-  unseen(k, () => { for (const z of [0.1, 1.7]) for (const x of [-2.6, -4.6]) { k.deco(0.1, 0.9, 0.1, GOLD, TX + x, 0, TZ + z); k.deco(0.18, 0.12, 0.18, GOLD, TX + x, 0.9, TZ + z); }
-  for (const z of [0.1, 1.7]) rod(k, [TX - 2.6, 0.72, TZ + z], [TX - 4.6, 0.72, TZ + z], 0.08, '#b23a48'); });
+  for (const z of [0.1, 1.7]) for (const x of [-2.6, -4.6]) { k.deco(0.1, 0.9, 0.1, GOLD, TX + x, 0, TZ + z); k.deco(0.18, 0.12, 0.18, GOLD, TX + x, 0.9, TZ + z); }
+  for (const z of [0.1, 1.7]) rod(k, [TX - 2.6, 0.72, TZ + z], [TX - 4.6, 0.72, TZ + z], 0.08, '#b23a48');
   // Inside: a mirror in lights, a couch, and far too many flowers.
   k.deco(2.6, 0.03, 6.6, '#e6a5bd', TX, f, TZ); k.off(0.5, 0.75, 1.9, WHITE, TX + 1.05, f, TZ + 0.4); k.deco(0.06, 1, 1.7, '#bfe4f2', TX + 1.28, f + 0.85, TZ + 0.4);
-  unseen(k, () => { for (let i = 0; i < 5; i++) k.deco(0.1, 0.14, 0.14, BULB, TX + 1.24, f + 1.92, TZ - 0.3 + i * 0.35, glow); });
-  k.box(1, 0.45, 2.1, RED, TX + 0.7, f, TZ - 2.2); k.deco(0.25, 0.9, 2.1, '#b23a48', TX + 1.2, f, TZ - 2.2); unseen(k, () => { for (const [x, z, c] of [[1, 2.9, PINK], [0.6, 3.05, GOLD], [0.2, 3, WHITE], [1.1, 2.4, RED]] as const) { k.deco(0.24, 0.3, 0.24, TEAL, TX + x, f, TZ + z); k.deco(0.34, 0.3, 0.34, c, TX + x, f + 0.42, TZ + z); k.deco(0.06, 0.2, 0.06, '#3f9148', TX + x, f + 0.28, TZ + z); } });
+  for (let i = 0; i < 5; i++) k.deco(0.1, 0.14, 0.14, BULB, TX + 1.24, f + 1.92, TZ - 0.3 + i * 0.35, glow);
+  k.box(1, 0.45, 2.1, RED, TX + 0.7, f, TZ - 2.2); k.deco(0.25, 0.9, 2.1, '#b23a48', TX + 1.2, f, TZ - 2.2); for (const [x, z, c] of [[1, 2.9, PINK], [0.6, 3.05, GOLD], [0.2, 3, WHITE], [1.1, 2.4, RED]] as const) { k.deco(0.24, 0.3, 0.24, TEAL, TX + x, f, TZ + z); k.deco(0.34, 0.3, 0.34, c, TX + x, f + 0.42, TZ + z); k.deco(0.06, 0.2, 0.06, '#3f9148', TX + x, f + 0.28, TZ + z); }
   k.ladder(TX, TZ - 3.6, 0, f + h + 0.2, 'n', GOLD);
 }
 /** The crane the camera is on, its rails, the lights, and the chairs. */
 function crew(k: Kit) {
   const X = 4.2, Z = 5.6;
   for (const s of both) k.deco(11, 0.1, 0.12, STEEL, 3.6, 0.06, Z + s * 0.6); for (let i = 0; i < 12; i++) k.deco(0.2, 0.06, 1.7, TIMBER, -1.6 + i * 0.95, 0, Z);
-  k.box(1.8, 0.35, 1.5, INK, X, 0.2, Z); unseen(k, () => { for (const s of both) for (const e of both) k.deco(0.4, 0.32, 0.14, STEEL, X + s * 0.6, 0.05, Z + e * 0.62);
-  k.off(0.5, 1.7, 0.5, IRON, X, 0.55, Z); k.deco(0.8, 0.3, 0.8, RED, X, 2.1, Z); });
+  k.box(1.8, 0.35, 1.5, INK, X, 0.2, Z); for (const s of both) for (const e of both) k.deco(0.4, 0.32, 0.14, STEEL, X + s * 0.6, 0.05, Z + e * 0.62);
+  k.off(0.5, 1.7, 0.5, IRON, X, 0.55, Z); k.deco(0.8, 0.3, 0.8, RED, X, 2.1, Z);
   // Up and down goes the arm, the camera and whoever should be in the seat.
   k.moving({ kind: 'rock', axis: 'up', swing: 0.35, rate: 0.35, x: X, y: 2.5, z: Z, yaw: 0 }, () => {
     rod(k, [X + 1.7, 1.75, Z + 1.6], [X - 3, 4.5, Z - 2.9], 0.3, NAVY); rod(k, [X + 1.7, 2.15, Z + 1.6], [X - 3, 4.9, Z - 2.9], 0.1, GOLD);
     k.deco(0.9, 0.8, 0.9, IRON, X + 1.8, 1.3, Z + 1.7, { ry: 0.76 });
     k.deco(1.1, 0.14, 1.1, INK, X - 3.2, 4.5, Z - 3.1, { ry: 0.76 }); k.deco(0.7, 0.7, 1.1, INK, X - 3.2, 4.7, Z - 3.3); k.deco(0.44, 0.44, 0.4, STEEL, X - 3.2, 4.82, Z - 3.95); k.deco(0.34, 0.34, 0.06, SKY, X - 3.2, 4.87, Z - 4.16);
-    // Its reels, one behind the other, round as crossed boards make them.
-    for (const z of [-0.36, 0.36]) { for (let i = 0; i < 6; i++) k.deco(0.18, 0.66, 0.177, INK, X - 3.2, 5.38, Z - 3.3 + z, { rx: i * Math.PI / 6 }); for (let i = 0; i < 3; i++) k.deco(0.22, 0.24, 0.139, STEEL, X - 3.2, 5.59, Z - 3.3 + z, { rx: i * Math.PI / 3 }); }
+    for (const z of [-0.3, 0.32]) ball(k, X - 3.2, 5.72, Z - 3.3 + z, 0.34, 0.17, () => INK, { deco: true });
     k.deco(0.5, 0.1, 0.5, RED, X - 2.7, 4.64, Z - 2.5); k.deco(0.5, 0.6, 0.1, RED, X - 2.7, 4.7, Z - 2.25);
   });
   // Lights on stands, with doors to them.
   for (const [x, z, ry] of [[-1.6, 8.6, 0.5], [7.7, 3, -0.7]]) {
-    unseen(k, () => { k.off(0.12, 3.2, 0.12, IRON, x, 0, z); for (const a of [0, 2.09, 4.19]) rod(k, [x, 0.8, z], [x + Math.cos(a) * 0.8, 0.03, z + Math.sin(a) * 0.8], 0.07, IRON);
-    k.deco(1.1, 1, 0.7, INK, x, 3.1, z, { ry }); k.deco(0.9, 0.8, 0.1, '#fff6d8', x - Math.sin(ry) * 0.36, 3.2, z - Math.cos(ry) * 0.36, { ry, ...glow }); });
+    k.off(0.12, 3.2, 0.12, IRON, x, 0, z); for (const a of [0, 2.09, 4.19]) rod(k, [x, 0.8, z], [x + Math.cos(a) * 0.8, 0.03, z + Math.sin(a) * 0.8], 0.07, IRON);
+    k.deco(1.1, 1, 0.7, INK, x, 3.1, z, { ry }); k.deco(0.9, 0.8, 0.1, '#fff6d8', x - Math.sin(ry) * 0.36, 3.2, z - Math.cos(ry) * 0.36, { ry, ...glow });
     for (const s of both) k.deco(0.06, 0.9, 0.6, IRON, x + Math.cos(ry) * s * 0.66 - Math.sin(ry) * 0.55, 3.15, z - Math.sin(ry) * s * 0.66 - Math.cos(ry) * 0.55, { ry: ry + s * 0.5 });
   }
   // Three chairs. One is a good deal bigger than the rest.
@@ -125,27 +120,23 @@ function crew(k: Kit) {
 function horse(k: Kit) {
   const B = '#a86b3c', M = '#5a3a26', x = 1.3, z = -0.9;
   k.rail('x', x + 0.2, 0, z - 1.1, 2.4, [], 0.95, TIMBER, 0.14); k.deco(2.6, 0.14, 0.2, PLANK, x + 0.2, 0.95, z - 1.1);
-  unseen(k, () => {
   k.off(0.9, 0.75, 0.7, B, x, 1, z); k.deco(0.12, 0.6, 0.55, CREAM, x + 0.46, 1.07, z); for (const s of both) { k.deco(0.24, 1, 0.24, B, x - 0.2, 0.1, z + s * 0.2); k.deco(0.42, 0.14, 0.24, RED, x - 0.28, 0, z + s * 0.2); }
   k.deco(0.5, 0.9, 0.45, B, x - 0.5, 1.45, z, { rz: 0.4 }); k.deco(0.8, 0.45, 0.42, B, x - 0.95, 2.1, z); k.deco(0.22, 0.36, 0.44, CREAM, x - 1.3, 2.12, z); for (const s of both) { k.deco(0.12, 0.28, 0.1, M, x - 0.68, 2.55, z + s * 0.14); k.deco(0.12, 0.14, 0.04, WHITE, x - 0.95, 2.32, z + s * 0.22); k.deco(0.06, 0.09, 0.05, INK, x - 0.97, 2.33, z + s * 0.225); }
   k.deco(0.16, 0.9, 0.2, M, x - 0.32, 1.7, z, { rz: 0.4 });
-  });
   // And the rest of it, on a crate with a cup of tea.
   const q = 3.6;
-  k.off(0.8, 0.5, 0.8, PLANK, q, 0, z); unseen(k, () => {
-  k.deco(0.8, 0.75, 0.7, B, q, 0.5, z); k.deco(0.12, 0.6, 0.55, CREAM, q - 0.4, 0.58, z); for (const s of both) { k.deco(0.7, 0.24, 0.24, B, q - 0.5, 0.42, z + s * 0.2); k.deco(0.24, 0.5, 0.24, B, q - 0.8, 0.1, z + s * 0.2); k.deco(0.42, 0.13, 0.24, RED, q - 0.9, 0, z + s * 0.2); }
+  k.off(0.8, 0.5, 0.8, PLANK, q, 0, z); k.deco(0.8, 0.75, 0.7, B, q, 0.5, z); k.deco(0.12, 0.6, 0.55, CREAM, q - 0.4, 0.58, z); for (const s of both) { k.deco(0.7, 0.24, 0.24, B, q - 0.5, 0.42, z + s * 0.2); k.deco(0.24, 0.5, 0.24, B, q - 0.8, 0.1, z + s * 0.2); k.deco(0.42, 0.13, 0.24, RED, q - 0.9, 0, z + s * 0.2); }
   k.deco(0.12, 0.8, 0.12, M, q + 0.46, 0.4, z, { rz: 0.3 }); k.deco(0.2, 0.2, 0.2, WHITE, q - 0.6, 0.66, z + 0.45); k.deco(0.12, 0.03, 0.12, '#8a5a34', q - 0.6, 0.86, z + 0.45);
-  });
 }
 
 export const film: Visitor = {
   id: 'film', name: 'Film Set', c: '#5fae4d',
   build(k) {
     k.deco(14.6, 0.03, 5.6, '#cfa468', -3.4, 0, -0.9); for (let i = 0; i < 2; i++) k.deco(14.6, 0.035, 0.16, '#b98d54', -3.4, 0, -1.6 + i * 1.3);
-    street(k); foot(k); trailer(k); crew(k); horse(k); sculpt(k, 'film', 23, 7, 23, 0, 0, 0); sculpt(k, 'film-lamps', 23, 5, 23, 0, 0, 0, () => {}, glow);
+    street(k); foot(k); trailer(k); crew(k); horse(k);
     // A cactus of plywood, propped, and a barrel that is real.
-    unseen(k, () => { k.deco(0.6, 2.6, 0.1, '#4e9a58', -10.2, 0, -1.6); k.deco(1.5, 0.4, 0.1, '#4e9a58', -10.2, 1.1, -1.6); for (const s of both) k.deco(0.36, 0.8, 0.1, '#4e9a58', -10.2 + s * 0.6, 1.3 + s * 0.2, -1.6); }); rod(k, [-10.2, 1.8, -1.7], [-10.2, 0, -2.6], 0.08, STRAW);
-    unseen(k, () => { for (const [x, z] of [[-5.4, -2.2], [4.7, -2.3]]) { k.off(0.7, 1, 0.7, '#a96f38', x, 0, z); for (const y of [0.14, 0.76]) k.deco(0.76, 0.1, 0.76, IRON, x, y, z); } });
+    k.deco(0.6, 2.6, 0.1, '#4e9a58', -10.2, 0, -1.6); k.deco(1.5, 0.4, 0.1, '#4e9a58', -10.2, 1.1, -1.6); for (const s of both) k.deco(0.36, 0.8, 0.1, '#4e9a58', -10.2 + s * 0.6, 1.3 + s * 0.2, -1.6); rod(k, [-10.2, 1.8, -1.7], [-10.2, 0, -2.6], 0.08, STRAW);
+    for (const [x, z] of [[-5.4, -2.2], [4.7, -2.3]]) { k.off(0.7, 1, 0.7, '#a96f38', x, 0, z); for (const y of [0.14, 0.76]) k.deco(0.76, 0.1, 0.76, IRON, x, y, z); }
   },
   finds: [[-1.4, WALK, FZ - 1.1, ['goldRifle', 'goldSniper', 'goldPistol']], [TX - 0.2, 0.45, TZ - 0.9, ['smock', 'radar']], [-8.2, 0, FZ - 1, ['paint', 'machine']], [6.2, 0, 6.6, ['grenades', 'sentry']]],
   answers: [{ at: [MX, 2.4, MZ + 0.6], r: 3.6, sound: 'squeak' }, { at: [4.9, 1.6, 10.4], r: 1.8, sound: 'clang' }],
@@ -155,9 +146,9 @@ export const film: Visitor = {
     r.push().move(3.24, 2.72, 10.4).rz(0.42 * (1 - shut)); for (let i = 0; i < 6; i++) r.box(0.56, 0.28, 0.2, i % 2 ? WHITE : INK, 0.26 + i * 0.567, 0.15, 0); r.pop();
     // Its toes curl, when it is tickled.
     const q = since(0), curl = q < 1.4 ? Math.sin(q * 18) * (1 - q / 1.4) : 0;
-    if (curl) for (const i of [-1, 0, 1]) { const up = Math.abs(curl) * 0.55; r.push().move(MX + i * 1.35, 0.78, MZ + 2.7 - Math.abs(i) * 0.5).bone(0, 0, -0.9, 0, up, -0.15, 1.2, 1.26, GREEN).bone(0, up, -0.15, 0, -0.1, 0.7, 1.26, 1.12, GREEN).ball(1.36, 1.36, 0.16, DEEP, 0, up - 0.02, -0.15).pop(); }
+    if (curl) for (const [i, dx] of [[-1, -1.35], [0, 0], [1, 1.35]]) r.push().move(MX + dx, 0.95, MZ + 2.2 - Math.abs(i) * 0.5).rx(-0.35 - curl * 0.35).box(1.22, 0.7, 1.9, GREEN, 0, 0.1, 0.5).box(0.7, 0.5, 0.6, CREAM, 0, 0, 1.6).pop();
     // Tumbleweed on a wire, there and back.
     const x = -3.2 + 6.6 * Math.sin(t * 0.32), a = -6.6 * Math.sin(t * 0.32) / 0.42;
-    r.push().move(x, 0.45, 0.4).rz(a); for (let i = 0; i < 5; i++) r.push().rz(i * 0.63).rx(i * 1.1).ring(0.86, 0.06, 0.8, i & 1 ? '#c9a45c' : '#b08a48').pop(); r.pop();
+    r.push().move(x, 0.45, 0.4).rz(a); for (let i = 0; i < 5; i++) r.push().rz(i * 0.63).ry(i * 1.1).box(0.8, 0.09, 0.5, i & 1 ? '#c9a45c' : '#b08a48').pop(); r.pop();
   },
 };

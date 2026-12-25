@@ -5,9 +5,9 @@ import type { Bolt } from './bolt.ts';
 import type { Shelter } from './falling.ts';
 
 const UP = new Vector3(0, 1, 0), PARTS = 34, TOP = 330;
-/** The bolt itself: a bold zigzag of straight strokes, like one cut out of card, from the cloud to whatever stands tallest where it strikes, with two branches that come to nothing. */
+/** The bolt itself: a jagged line of square rods from the cloud to whatever stands tallest where it strikes, with two branches that come to nothing. */
 export class Rod {
-  private readonly mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: '#fff6d8', fog: false, transparent: true }), PARTS);
+  private readonly mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: '#f4f0ff', fog: false, transparent: true }), PARTS);
   private drawn = -1; private n = 0;
   private readonly a = new Vector3(); private readonly b = new Vector3(); private readonly way = new Vector3(); private readonly q = new Quaternion(); private readonly m = new Matrix4(); private readonly size = new Vector3();
   constructor(scene: Scene) { this.mesh.frustumCulled = false; this.mesh.visible = false; scene.add(this.mesh); }
@@ -35,8 +35,8 @@ export class Rod {
     if (this.drawn === bolt.n) return;
     this.drawn = bolt.n; this.n = 0;
     const { n, x, z } = bolt, foot = roof.at(x, z), sx = x + (hash(n, 5, 505) - 0.5) * 90, sz = z + (hash(n, 6, 506) - 0.5) * 90;
-    this.line(n, sx, TOP, sz, foot, 8, 3, 21, { x, z });
-    for (const k of [1, 2]) { const u = 0.25 + 0.3 * k * hash(n, k, 507), y = TOP + (foot - TOP) * u; this.line(n * 7 + k, sx + (x - sx) * u, y, sz + (z - sz) * u, y - 70 - 50 * hash(n, k, 508), 4, 1.7, 15, null); }
+    this.line(n, sx, TOP, sz, foot, 14, 1.5, 13, { x, z });
+    for (const k of [1, 2]) { const u = 0.25 + 0.3 * k * hash(n, k, 507), y = TOP + (foot - TOP) * u; this.line(n * 7 + k, sx + (x - sx) * u, y, sz + (z - sz) * u, y - 70 - 50 * hash(n, k, 508), 7, 0.8, 9, null); }
     this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

@@ -2,11 +2,9 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RepeatWrapping, RGBAFormat, Vector2, Vector4, type Color, type Material, type Vector3 } from 'three';
 import { intoSky } from '../../../engine/far/look.ts';
 import { water } from '../../../engine/shading.ts';
-import { style } from '../../../engine/style.ts';
 import type { Place } from '../../../engine/ultra/context.ts';
 import type { Reflection } from '../../../engine/reflection.ts';
 import type { Ripples } from '../../../engine/water.ts';
-import { waveInk } from '../poster/water-wave.ts';
 import type { Bed } from './bed.ts';
 import { CELL } from './water.ts';
 import type { Frame } from './look.ts';
@@ -167,19 +165,8 @@ const COVER = `
 }
 `.replaceAll('LACE', `${LACE}.`);
 
-/** Where each corner of the open sea goes, and of a patch, and what the open sea leaves to the patches. */
-const SPREAD = 'vec2 still = way * (position.x + crest) + vec2(-way.y, way.x) * position.z;\nvec3 transformed = tide(still, 9.);';
-const PATCHED = `vec3 transformed = tide(position.xz + spot.xy, spot.z);\ntransformed.y += position.y * mod(floor(spot.w / (position.x <= 0. ? 1. : position.x >= ${EDGE}. ? 2. : position.z <= 0. ? 4. : 8.)), 2.);`;
-const BEYOND = `
-vec2 inside = abs(AT.xz - grid.xy - .5 * grid.zw) - .5 * grid.zw + 6.;
-if (max(inside.x, inside.y) < 0.) discard;`;
-
 /** The still sea's own material, taught where the wave has put the water and what foam lies on it. */
-function skin(stuff: Stuff, u: Uniforms, fast: boolean, open: boolean): Material {
-  if (style.now) return waveInk({
-    head: `${open ? '' : 'attribute vec4 spot;'}${PARS}${SETUP}`, place: open ? SPREAD : PATCHED, aside: open ? BEYOND.replace('AT', 'at') : '',
-    own: { ...u }, time: stuff.time, ripples: stuff.ripples, plain: fast, lace: LACE,
-  });
+function skin(stuff: Stuff, u: Uniforms, fast: boolean, open: boolean) {
   const m = water(stuff.time, stuff.ripples, stuff.sky, fast, fast ? undefined : stuff.reflection, stuff.clear ? open ? 'far' : 'clear' : undefined), before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.side = DoubleSide;
   m.customProgramCacheKey = () => `${key}-wave${open ? '-open' : ''}`;
@@ -190,9 +177,11 @@ function skin(stuff: Stuff, u: Uniforms, fast: boolean, open: boolean): Material
     Object.assign(s.uniforms, u, { time: stuff.time });
     s.vertexShader = s.vertexShader.replace('attribute float shallows;', 'float shallows;').replace('attribute vec4 channel;', 'vec4 channel;').replace('attribute vec4 light;', 'const vec4 light = vec4(0., 0., 0., 1.);')
       .replace('void main() {', `${s.vertexShader.includes('uniform float time') ? '' : 'uniform float time;'}\nattribute vec4 spot;${PARS}${SETUP}\nvoid main() {`)
-      .replace('#include <begin_vertex>', open ? SPREAD : PATCHED)
+      .replace('#include <begin_vertex>', open ? 'vec2 still = way * (position.x + crest) + vec2(-way.y, way.x) * position.z;\nvec3 transformed = tide(still, 9.);' : `vec3 transformed = tide(position.xz + spot.xy, spot.z);\ntransformed.y += position.y * mod(floor(spot.w / (position.x <= 0. ? 1. : position.x >= ${EDGE}. ? 2. : position.z <= 0. ? 4. : 8.)), 2.);`)
       .replace('swell(position.xz)', 'swell(transformed.xz)');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D lace;\nuniform vec4 grid;\nvarying vec4 vFoam, vRun;\nvoid main() {${open ? BEYOND.replace('AT', 'vWater') : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D lace;\nuniform vec4 grid;\nvarying vec4 vFoam, vRun;\nvoid main() {${open ? `
+vec2 inside = abs(vWater.xz - grid.xy - .5 * grid.zw) - .5 * grid.zw + 6.;
+if (max(inside.x, inside.y) < 0.) discard;` : ''}`)
       .replace('#include <normal_fragment_maps>', `${fast ? 'float foam = 0.;\nvec3 up = normalize(cross(dFdx(vWater.xyz), dFdy(vWater.xyz)));\nif (up.y < 0.) up = -up;' : ''}\nfloat solid = 0.;${COVER}\n#include <normal_fragment_maps>`)
       .replace('float solid = mix(', 'float hidden = solid;\nsolid = mix(').replace('diffuseColor.a = solid;', 'diffuseColor.a = max(solid, hidden);')
       .replace('outgoingLight = seaBeyond(outgoingLight, vWater.xyz, g2);', 'outgoingLight = mix(seaBeyond(outgoingLight, vWater.xyz, g2), outgoingLight, solid);');

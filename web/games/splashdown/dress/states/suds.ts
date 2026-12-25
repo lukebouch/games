@@ -55,11 +55,11 @@ export const suds: State = {
     const near = Math.hypot(ex + 100, ez - 59) < 70;
     for (let i = 0; i < (near ? 72 : 40); i++) {
       const [x, z, R, tall] = BANKS[i % (i % 3 ? 3 : BANKS.length)], up = 0.055 + 0.03 * ((i * 0.618) % 1), u = (t * up + i * 0.137) % 1, a = i * 2.4, big = 0.24 + 0.62 * ((i * 0.37) % 1), s = big * Math.min(1, u * 9) * (u > 0.96 ? (1 - u) * 25 : 1);
-      r.push().move(x + Math.cos(a) * R * 0.6 + u * 11 + Math.sin(t * 0.9 + i) * 0.5, G + tall * 0.7 + u * 17, z + Math.sin(a) * R * 0.6 + u * 4 + Math.cos(t * 0.7 + i) * 0.5).ry(a + t * 0.6).rx(0.6 + t * 0.4).ball(s, s, s, ['#dff3ff', '#ffe3f1', '#e6fff2', '#f1e9ff'][i % 4]);
-      if (near) r.pill(s * 0.24, s * 0.24, s * 1.03, '#ffffff', s * 0.2, s * 0.22, 0); r.pop();
+      r.push().move(x + Math.cos(a) * R * 0.6 + u * 11 + Math.sin(t * 0.9 + i) * 0.5, G + tall * 0.7 + u * 17, z + Math.sin(a) * R * 0.6 + u * 4 + Math.cos(t * 0.7 + i) * 0.5).ry(a + t * 0.6).rx(0.6 + t * 0.4).box(s, s, s, ['#dff3ff', '#ffe3f1', '#e6fff2', '#f1e9ff'][i % 4]);
+      if (near) r.box(s * 0.24, s * 0.24, s * 1.03, '#ffffff', s * 0.2, s * 0.22, 0); r.pop();
     }
     // The bear does its back, or stops and looks at whoever did that.
     const [bx, by, bz] = BEAR, cross = since(0) < 1.8, scrub = cross ? 0 : Math.sin(t * 5) * 0.28;
-    r.push().move(bx - 0.95, by + 1.35, bz).rz(cross ? 1.1 : -0.5 + scrub * 0.4).rx(-0.4 + scrub).box(0.46, 0.5, 0.95, '#7a5136', 0, 0.1, -0.2).pill(0.09, 0.09, 1.9, PLANK, 0, 0.5, -0.55).box(0.34, 0.2, 0.5, WHITE, 0, 0.5, -1.5).box(0.36, 0.1, 0.52, SKY, 0, 0.62, -1.5).pop();
+    r.push().move(bx - 0.95, by + 1.35, bz).rz(cross ? 1.1 : -0.5 + scrub * 0.4).rx(-0.4 + scrub).box(0.46, 0.5, 0.95, '#7a5136', 0, 0.1, -0.2).box(0.09, 0.09, 1.9, PLANK, 0, 0.5, -0.55).box(0.34, 0.2, 0.5, WHITE, 0, 0.5, -1.5).box(0.36, 0.1, 0.52, SKY, 0, 0.62, -1.5).pop();
   },
 };

@@ -1,7 +1,7 @@
 // Everything that ever blew off the beach has fetched up on the Blue Hole: a flamingo as big as a boat, a crocodile to walk along, rings to be thrown up by, and a gull in charge of all of it. There is somewhere to stand and fight out there, for once.
 import type { Kit } from '../../../../engine/kit.ts';
 import { word } from '../../../../engine/pieces/parts.ts';
-import { CREAM, GOLD, INK, LIME, NAVY, PINK, RED, SKY, TEAL, WHITE, both, columns, disc, rod, sculpt, type P3 } from '../../visitors/models/parts.ts';
+import { CREAM, GOLD, INK, LIME, NAVY, PINK, RED, SKY, TEAL, WHITE, both, columns, disc, rod, type P3 } from '../../visitors/models/parts.ts';
 import type { State } from '../state.ts';
 import { shade } from '../shapes.ts';
 import { peep, squeak } from '../sounds.ts';
@@ -38,22 +38,17 @@ function isle(k: Kit) {
   // A drink, with the paper umbrella that the size of everything else would lead you to expect.
   k.off(0.6, 0.9, 0.6, '#ffb84d', x + 1.15, y + 0.47, z + 0.8); k.deco(0.62, 0.4, 0.62, '#ff6f61', x + 1.15, y + 0.47, z + 0.8); k.deco(0.72, 0.07, 0.72, WHITE, x + 1.15, y + 1.36, z + 0.8); rod(k, [x + 1.05, y + 1, z + 0.75], [x + 0.75, y + 2.5, z + 0.5], 0.06, CREAM); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.deco(0.85, 0.05, 0.75, i % 2 ? PINK : TEAL, x + 0.74 + Math.cos(a) * 0.42, y + 2.38, z + 0.5 + Math.sin(a) * 0.42, { ry: -a, rz: -0.42 }); }
 }
-/** A flip-flop, for scale. */
-function flop(k: Kit) { k.deco(1, 0.12, 0.42, TEAL, 296.4, S - 0.02, -242.3, { ry: 0.7 }); k.deco(0.5, 0.1, 0.1, GOLD, 296.5, S + 0.12, -242.35, { ry: 0.3 }); }
-/** A lilo that has gone down. */
-function lilo(k: Kit) { for (let i = 0; i < 5; i++) k.deco(0.4, 0.12, 2.4, i % 2 ? CREAM : NAVY, 274.6 + i * 0.38, S - 0.06 - (i === 3 ? 0.05 : 0), -246, { ry: 0.12 * (i - 2), rx: 0.03 * i }); }
 function build(k: Kit) {
-  sculpt(k, 'lilos-flamingo', 13.4, 8, 13.6, FLAMINGO[0], S - 0.5, FLAMINGO[2], () => { flamingo(k); flop(k); });
-  sculpt(k, 'lilos', 15, 6, 21.6, 279, S - 0.5, -237, () => { croc(k); isle(k); lilo(k); });
+  flamingo(k); croc(k); isle(k);
   for (const [x, z] of RINGS) { k.box(2.3, 0.62, 2.3, RED, x, S - 0.05, z, { hide: true }); k.mark('bounce', x, S + 0.57, z, { n: 8, is: 'ring' }); }
   // A banana, end to end between two of the rings, and a ball.
-  sculpt(k, 'lilos-banana', 8.6, 4.4, 9, 279.6, S - 0.5, -239.6, () => {
-    for (let i = 0; i < 9; i++) { const u = (i - 4) / 4, t = 0.95 - 0.35 * u * u; k.box(0.75, t, t, i === 0 || i === 8 ? '#6b4a1e' : i % 2 ? '#ffdb3a' : '#ffd21f', 280.6 + u * 2.7, S - 0.35 + u * u * 0.6, -237.4 - u * 0.9 + u * u * 0.8); } k.deco(1.2, 0.04, 0.2, WHITE, 280.6, S + 0.6, -237.35, { ry: 0.3 });
-    const [bx, by, bz] = BALL; for (const [y, r, h] of [[-0.35, 1.1, 0.5], [0.15, 1.5, 0.5], [0.65, 1.65, 0.75], [1.4, 1.5, 0.5], [1.9, 1.1, 0.45], [2.35, 0.55, 0.2]] as const) columns(k, r, 0.5, (a, b) => a * a + b * b < r * r + 0.1 ? [[RED, WHITE, GOLD, WHITE, SKY, WHITE][Math.floor((Math.atan2(b, a) / 6.2832 + 1) * 6) % 6], by + y, by + y + h] : null, { off: true, panel: { x0: bx - 1.7, y0: by - 0.4, z0: bz - 1.7, x1: bx + 1.7, y1: by + 2.6, z1: bz + 1.7 } }, bx, bz);
-  });
+  for (let i = 0; i < 9; i++) { const u = (i - 4) / 4, t = 0.95 - 0.35 * u * u; k.box(0.75, t, t, i === 0 || i === 8 ? '#6b4a1e' : i % 2 ? '#ffdb3a' : '#ffd21f', 280.6 + u * 2.7, S - 0.35 + u * u * 0.6, -237.4 - u * 0.9 + u * u * 0.8); } k.deco(1.2, 0.04, 0.2, WHITE, 280.6, S + 0.6, -237.35, { ry: 0.3 });
+  const [bx, by, bz] = BALL; for (const [y, r, h] of [[-0.35, 1.1, 0.5], [0.15, 1.5, 0.5], [0.65, 1.65, 0.75], [1.4, 1.5, 0.5], [1.9, 1.1, 0.45], [2.35, 0.55, 0.2]] as const) columns(k, r, 0.5, (a, b) => a * a + b * b < r * r + 0.1 ? [[RED, WHITE, GOLD, WHITE, SKY, WHITE][Math.floor((Math.atan2(b, a) / 6.2832 + 1) * 6) % 6], by + y, by + y + h] : null, { off: true, panel: { x0: bx - 1.7, y0: by - 0.4, z0: bz - 1.7, x1: bx + 1.7, y1: by + 2.6, z1: bz + 1.7 } }, bx, bz);
   // The chair the lot of them are watched from, on legs down to the reef. It has a better view than the mat.
   const [cx, cy, cz] = CHAIR; for (const s of both) for (const t of both) k.off(0.16, 5.2, 0.16, WHITE, cx + s * 0.75, cy, cz + t * 0.75); for (const y of [2.2, 3.6]) for (const s of both) { k.off(1.6, 0.12, 0.1, WHITE, cx, cy + y, cz + s * 0.75); k.off(0.1, 0.12, 1.6, WHITE, cx + s * 0.75, cy + y, cz); }
   k.box(1.9, 0.14, 1.9, RED, cx, cy + 5.1, cz); for (const s of both) { k.off(1.9, 0.1, 0.1, WHITE, cx, cy + 6, cz + s * 0.9); k.off(0.1, 0.75, 0.1, WHITE, cx - 0.88, cy + 5.24, cz + s * 0.9); k.off(0.1, 0.75, 0.1, WHITE, cx + 0.88, cy + 5.24, cz + s * 0.9); } k.ladder(cx, cz + 1.0, cy + 0.9, cy + 5.24, 's', WHITE); k.deco(1.75, 0.7, 0.07, WHITE, cx - 0.98, cy + 3.9, cz, { ry: Math.PI / 2 }); k.placed(cx - 1.03, cy + 3.9, cz, 1, () => word(k, 'NO WAVES', 0, 0.44, 0, 0.05, RED)); k.off(0.09, 2.7, 0.09, WHITE, cx + 0.85, cy + 5.24, cz - 0.85); k.flag(cx + 0.85, cy + 7.9, cz - 0.85, RED);
+  // A flip-flop for scale, a pump, and a lilo that has gone down.
+  k.deco(1, 0.12, 0.42, TEAL, 296.4, S - 0.02, -242.3, { ry: 0.7 }); k.deco(0.5, 0.1, 0.1, GOLD, 296.5, S + 0.12, -242.35, { ry: 0.3 }); for (let i = 0; i < 5; i++) k.deco(0.4, 0.12, 2.4, i % 2 ? CREAM : NAVY, 274.6 + i * 0.38, S - 0.06 - (i === 3 ? 0.05 : 0), -246, { ry: 0.12 * (i - 2), rx: 0.03 * i });
 }
 export const lilos: State = {
   id: 'lilos', on: d => (d.season === 'winter' ? 0.2 : d.weather === 'storm' ? 0.5 : 1),
@@ -64,7 +59,7 @@ export const lilos: State = {
   draw(r, t, since) {
     // The gull, with a cap and a whistle, looking from one of them to the next.
     const cross = since(0) < 1.4, [x, y, z] = CHAIR; r.push().move(x, y + 5.98, z - 0.9).ry(cross ? Math.sin(t * 22) * 0.15 + 2.6 : 2.6 + Math.sin(t * 0.5) * 0.9);
-    r.soft(0.36, 0.34, 0.62, WHITE, 0, 0.31, 0, 0.8).up(0.4, 0.2, 0.5, '#aeb6c4', 0, 0.36, 0.1).can(0.28, 0.42, 0.28, WHITE, 0, 0.61, -0.22).pill(0.1, 0.1, 0.24, GOLD, 0, 0.65, -0.44).can(0.32, 0.12, 0.32, RED, 0, 0.86, -0.22).up(0.3, 0.05, 0.2, RED, 0, 0.8, -0.44).pill(0.09, 0.09, 0.12, '#c9ced6', 0.1, 0.545, -0.48); for (const s of both) { r.up(0.05, 0.06, 0.05, INK, s * 0.13, 0.7, -0.32).can(0.06, 0.16, 0.06, GOLD, s * 0.1, 0.08); r.push().move(s * 0.2, 0.46, 0).rz(s * (cross ? 1.2 + Math.sin(t * 30) * 0.5 : 0.1)).up(0.06, 0.1, 0.5, '#8f98a8', s * 0.03, -0.06, 0.12); if (cross) r.box(0.5, 0.05, 0.34, '#aeb6c4', s * 0.25, 0, 0.05); r.pop(); } r.pop();
+    r.up(0.36, 0.34, 0.62, WHITE, 0, 0.14, 0).up(0.4, 0.2, 0.5, '#aeb6c4', 0, 0.36, 0.1).up(0.28, 0.42, 0.28, WHITE, 0, 0.4, -0.22).up(0.1, 0.1, 0.24, GOLD, 0, 0.6, -0.44).up(0.32, 0.12, 0.32, RED, 0, 0.8, -0.22).up(0.3, 0.05, 0.2, RED, 0, 0.8, -0.44).up(0.09, 0.09, 0.12, '#c9ced6', 0.1, 0.5, -0.48); for (const s of both) { r.up(0.05, 0.06, 0.05, INK, s * 0.13, 0.7, -0.32).up(0.06, 0.16, 0.06, GOLD, s * 0.1, 0, 0); r.push().move(s * 0.2, 0.46, 0).rz(s * (cross ? 1.2 + Math.sin(t * 30) * 0.5 : 0.1)).up(0.06, 0.1, 0.5, '#8f98a8', s * 0.03, -0.06, 0.12); if (cross) r.box(0.5, 0.05, 0.34, '#aeb6c4', s * 0.25, 0, 0.05); r.pop(); } r.pop();
     // Rings go out over the water from whatever rocks on it.
     for (let i = 0; i < 6; i++) { const u = (t * 0.22 + i * 0.29) % 1, [a, b] = i < 5 ? RINGS[i] : [BALL[0], BALL[2]], q = 2 + u * 1.6, l = q * 0.83, w = 0.07 * (1 - u); if (w > 0.005) for (let j = 0; j < 8; j++) { const c = j * Math.PI / 4; r.push().move(a, S + 0.03, b).ry(c).box(l, 0.02, w, '#e6fbff', 0, 0, q).pop(); } }
   },

@@ -9,7 +9,6 @@ import './folk/style.css';
 import './hunt/style.css';
 import './forage/style.css';
 import './parklife/style.css';
-import { paper } from '../../kit/three/sketch.ts';
 import { el, button, drawn } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { h } from '../../kit/ui/parts.ts';
@@ -26,12 +25,9 @@ import { type Level } from '../../engine/level.ts';
 import './arms/arsenal.ts';
 import art from './art.svg';
 import icon from './icon.svg';
-import { CHART } from './chart.ts';
 import { showCompass } from './compass.ts';
 import { postcard } from './finale/postcard.ts';
-import { inkOn } from './ink.ts';
 import level from './levels/island.json';
-import { PAPER } from './paper.ts';
 import { picture } from './pictures.ts';
 import { defaults, SOLO } from './rules.ts';
 import { DAYS } from './skies/days.ts';
@@ -48,9 +44,9 @@ const world = (day: number) => dress(plain ??= buildLevel(cleared(level as unkno
 async function put(s: Scene) {
   stop?.abort(); stop = new AbortController();
   const { signal } = stop, day = s.day ?? 3, body = document.body, ended = !!s.end;
-  paper.now = PAPER;
+
   body.className = s.touch ? 'touch' : ''; body.dataset.screen = 'game'; body.dataset.game = 'splashdown'; body.dataset.phase = ended ? 'ended' : 'match'; body.style.background = '';
-  body.style.setProperty('--day', inkOn(day, 0)); CHART.ink = inkOn(day, 0);
+
   body.innerHTML = `<header id="bar"><div id="title"><b id="mark">Splashdown</b><span id="place">Room ABC</span></div><div id="clock"></div><div id="tools"><button id="endmatch">End match</button><button id="openoptions">Settings</button><button id="share">Code <b>ABC</b></button><button id="leave">Leave</button></div></header><main id="game"><div id="stagewrap"><div id="stage"></div><section id="end"><div id="endbtns"><button class="go">Play again</button><button>Change game</button></div></section></div><aside></aside><p id="hint"></p></main><dialog id="options"><h2>Settings</h2><div class="cols"><section><h3>Sound</h3><label class="range">Music<input type="range"><output>50%</output></label><label class="tick"><input type="checkbox" checked>Battery saver</label></section><section><h3>Graphics</h3><label class="choice"><span>Lighting</span><select><option>Auto</option></select></label></section></div><button id="closeoptions" class="go">Done</button></dialog>`;
   const stage = document.getElementById('stage')!, box = el('div', 'sd-box');
   if (s.bg) box.style.background = `url(${s.bg}) center/cover`;
@@ -87,7 +83,7 @@ async function put(s: Scene) {
     menu.show({ slow: s.slow ? { now: 'Ultra', to: 'High' } : null, status: 'Live · 7:46', watching: false, device: s.touch ? 'touch' : 'keys', waiting: false, people: 1, robots: 17 });
   }
   if (s.map) {
-    const map = new Minimap(hud.root, CHART), w = world(day);
+    const map = new Minimap(hud.root), w = world(day);
     const spot = (x: number, z: number, c: string, kind = 'spot', name?: string) => ({ x, z, c, kind, name }) as never;
     const f = { names: NAMED, flood: null, dots: [{ x: -40, z: 20, yaw: 0.6, c: '#f0503c', kind: 'me' }, { x: -60, z: 40, yaw: 2, c: '#f0503c', kind: 'mate', name: 'Turnip' }, { x: 20, z: -10, yaw: 1, c: '#2f7de0', kind: 'foe' }] as never, pins: [spot(60, 40, '#ffcf3f', 'spot', 'Buggy'), spot(-10, 90, '#c0ff3f', 'cross'), spot(-120, 20, '#ff8a1f', 'crate')], ring: { x: 0, z: 0, r: 190 }, next: { x: -30, z: 20, r: 95 }, ...(s.aim ? { aim: { x: -20, z: 0, from: { x: -40, z: 20 }, reach: 60, blast: 4, ok: true, ready: true, say: 'Move the mouse to aim · Click to fire' } } : {}) };
     const t = performance.now(); map.draw(w, f); console.log('map', Math.round(performance.now() - t)); await new Promise(r => setTimeout(r, 60)); map.draw(w, f);

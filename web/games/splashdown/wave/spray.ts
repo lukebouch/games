@@ -2,13 +2,10 @@
 import { MeshLambertMaterial, type Vector3 } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { lit } from '../../../engine/shading.ts';
-import { style } from '../../../engine/style.ts';
 import type { Break } from './look.ts';
 
 /** How many lumps there may be at once, how many new ones a second at the very most, and how far from the eye any are worth having, in metres. */
 const MOST = 2200, NEW = 2000, FAR = 150;
-/** In the poster look foam is paper, most of it the palest. */
-const PAPER = ['#fffdf4', '#fffdf4', '#cfe0e4', '#fffdf4'];
 const WHITES = ['#ffffff', '#eefaff', '#dff4fb', '#c9ecf6'];
 /** Numbers kept for each: where it is, how it goes, its size, its age and how long it has. */
 const OF = 9;
@@ -51,7 +48,7 @@ export class Lumps {
       if (at[o + 4] < 0) { const l = level(x, z); if (l !== null && y < l - size) continue; }
       if (sees(x, y, z, size)) {
         const s = size * Math.min(1, age * 9 + 0.3) * Math.min(1, (life - age) * 3.5), a = at[o] * 0.7 + age * 2.1;
-        if (style.now) boxes.rig.reset().move(x, y, z).ball(s * 1.25, s * 1.25, s * 1.25, PAPER[i & 3]); else boxes.rig.reset().move(x, y, z).ry(a).rx(a * 0.6).box(s, s, s, WHITES[i & 3]);
+        boxes.rig.reset().move(x, y, z).ry(a).rx(a * 0.6).box(s, s, s, WHITES[i & 3]);
       }
       if (n !== i) at.copyWithin(n * OF, o, o + OF);
       n++;

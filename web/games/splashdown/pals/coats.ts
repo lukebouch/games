@@ -1,15 +1,14 @@
 // What every four-legged pal is made of, in each of its coats: eight dogs, six foxes, five raccoons, six piglets and
 // six little goats. The last of each is the one hardly anybody ever sees.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { INK, SIDES, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
+import { INK, SIDES, type Block } from '../wildlife/bones.ts';
 import { eyes, floppy, mouth, pricked, wags, type Build, type Look } from './body.ts';
-import type { Moves } from './moves.ts';
+import { sometimes, type Moves } from './moves.ts';
 
 const CREAM = '#fff4e0';
 const SNOW = '#fbfaf6';
 const ROSE = '#f3a7a0';
 const GOLD = '#ffc93f';
-const tick = (q: Look, each: number, long: number, k = 0) => nowAndThen(q as unknown as Pose, each, long, k);
 /** A band round its neck, with something hung from it. */
 const band =
   (w: number, h: number, at: number, hangs: (r: Rig, q: Look, m: Moves) => void) =>
@@ -115,7 +114,7 @@ function dogOf(d: Dog): Build {
       if (!q.far) {
         for (const s of SIDES)
           r.push()
-            .move(s * 0.078, 0.158 + 0.014 * tick(q, 5.3, 1.2, s) + m.cock * s * 0.03, -0.167)
+            .move(s * 0.078, 0.158 + 0.014 * sometimes(q, 5.3, 1.2, s) + m.cock * s * 0.03, -0.167)
             .rz(-s * (0.12 + 0.35 * m.sad))
             .box(0.07, 0.024, 0.02, d.brow ?? d.face)
             .pop();
@@ -659,7 +658,7 @@ const pigOf = (k: Pig): Build => ({
     for (const s of SIDES) {
       r.push()
         .move(s * 0.095, 0.135, -0.03)
-        .rz(-s * (0.35 + m.flap * 0.4 + 0.3 * tick(q, 2.9 + s * 0.6, 0.3, s)))
+        .rz(-s * (0.35 + m.flap * 0.4 + 0.3 * sometimes(q, 2.9 + s * 0.6, 0.3, s)))
         .up(0.115, 0.09, 0.045, k.ear ?? k.c)
         .move(0, 0.09, -0.005)
         .rx(-0.95 - m.flap * 0.5 + 0.55 * Math.max(0, m.prick))
@@ -825,7 +824,7 @@ const kidOf = (k: Kid): Build => ({
       // Held out to the sides, and flapping.
       r.push()
         .move(s * 0.08, 0.075, 0)
-        .rz(s * (0.25 * m.prick - 0.25 - m.flap * 0.5 - 0.4 * tick(q, 2.6 + s * 0.5, 0.35, s)))
+        .rz(s * (0.25 * m.prick - 0.25 - m.flap * 0.5 - 0.4 * sometimes(q, 2.6 + s * 0.5, 0.35, s)))
         .ry(s * 0.35)
         .box(0.15, 0.03, 0.075, k.ear, s * 0.075, 0, 0);
       if (!q.far) r.box(0.1, 0.012, 0.045, ROSE, s * 0.075, -0.013, -0.015);
@@ -834,7 +833,7 @@ const kidOf = (k: Kid): Build => ({
   },
   tail(r, m, q) {
     r.rx(0.95 + 0.3 * m.tail - 1.2 * m.sad)
-      .ry(wags(m, 0.8) + 0.5 * tick(q, 2.3, 0.4) * Math.sin(q.t * 30))
+      .ry(wags(m, 0.8) + 0.5 * sometimes(q, 2.3, 0.4) * Math.sin(q.t * 30))
       .box(0.07, 0.045, 0.12, k.rump ?? k.c, 0, 0, 0.05);
     if (q.far < 2) r.box(0.05, 0.02, 0.1, k.under, 0, -0.024, 0.05);
   },

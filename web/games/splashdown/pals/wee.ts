@@ -183,14 +183,14 @@ export function fusses(d: Wee, p: Pal, about: About, dt: number) {
   ) => {
     d[of] += (v - d[of]) * ease(rate);
   };
-  const still = p.v < 0.2 && !p.leap;
+  const still = p.speed < 0.2 && !p.leap;
   const up = p.place === SHOULDER;
   const flies = !!p.leap && kind.flies;
-  const runs = p.v > kind.trot * 1.5 && !p.leap && kind === KINDS[DUCK];
+  const runs = p.speed > kind.trot * 1.5 && !p.leap && kind === KINDS[DUCK];
   const bobs = Math.sin(about.t * 1.9 + p.n);
-  d.v += (p.v - d.v) * ease(12);
-  d.s += p.v * dt;
-  to('go', still || p.leap ? 0 : clamp01(p.v / (kind.walk * 0.6)), 12);
+  d.v += (p.speed - d.v) * ease(12);
+  d.s += p.speed * dt;
+  to('go', still || p.leap ? 0 : clamp01(p.speed / (kind.walk * 0.6)), 12);
   to(
     'spread',
     flies || (p.leap && kind !== KINDS[7])
@@ -268,7 +268,7 @@ function follows(d: Wee, p: Pal, about: About, dt: number) {
       l = gap;
     }
     // While she sits they have a look about, never far.
-    const roams = p.still > 2 && p.v < 0.1 ? 0.3 : 0;
+    const roams = p.still > 2 && p.speed < 0.1 ? 0.3 : 0;
     const wx = x + roams * Math.sin(about.t * 0.5 + i * 2.1);
     const wz = z + roams * Math.cos(about.t * 0.43 + i * 1.7);
     if (roams) {
@@ -315,7 +315,7 @@ export function wee(r: Rig, d: Wee, p: Pal, q: Look, about: About, look: number)
   POSE.v = d.v;
   POSE.s = d.s;
   POSE.go = d.go;
-  POSE.gait = p.v > p.kind.trot ? 1 : 0;
+  POSE.gait = p.speed > p.kind.trot ? 1 : 0;
   POSE.off = p.leap ? 1 : 0;
   POSE.spread = d.spread;
   POSE.down = d.down;

@@ -8,8 +8,8 @@ import { coatOf, trimOf } from './kinds.ts';
 import { moves, newMoves, type About, type Moves } from './moves.ts';
 import { fusses, newWee, wee, type Wee } from './wee.ts';
 
-export type Drawn = { m: Moves; w: Wee };
-export const newDrawn = (): Drawn => ({ m: newMoves(), w: newWee() });
+export type Drawn = { moves: Moves; wee: Wee };
+export const newDrawn = (): Drawn => ({ moves: newMoves(), wee: newWee() });
 const buildOf = (look: number) => {
   const all = BUILDS[look & 7];
   return all ? all[Math.min(coatOf(look), all.length - 1)] : null;
@@ -17,8 +17,8 @@ const buildOf = (look: number) => {
 /** Eases it toward whatever it is doing, `dt` seconds on. */
 export function settlePal(d: Drawn, p: Pal, about: About, dt: number, look: number) {
   const b = buildOf(look);
-  if (b) moves(d.m, p, about, dt, b.hip, b.out);
-  else fusses(d.w, p, about, dt);
+  if (b) moves(d.moves, p, about, dt, b.hip, b.out);
+  else fusses(d.wee, p, about, dt);
 }
 /** Every colour there is on one, a little wet and more so, worked out once each. */
 const DAMP = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>()];
@@ -41,39 +41,24 @@ function soggy(c: string, how: number): string {
   }
   return to;
 }
+/** How the rig puts a box, while it is made to do so in colours that are wet through. */
 let put: Put;
 const WET: readonly Put[] = [0, 1, 2].map(how => (m, w, h, d, c) => put(m, w, h, d, soggy(c, how)));
-const LOOK: Look = { n: 0, t: 0, far: 0, damp: 0, trim: '#fff', hark: null };
 /**
- * Draws it with the rig where its chest is, on the ground, facing north. `hark` is the way its ears are turned, from
- * that way, and `brings` draws what is in its mouth. `bare` is before anybody has given it what it wears.
+ * Draws it with the rig where its chest is, on the ground, facing north. `code` is how it looks (kinds.ts lookOf), and
+ * the rest of `look` is filled in by whoever draws it.
  */
-export function drawPal(
-  r: Rig,
-  d: Drawn,
-  p: Pal,
-  about: About,
-  look: number,
-  far: number,
-  t: number,
-  hark: number | null,
-  brings: ((r: Rig) => void) | null,
-  bare = false,
-) {
-  const b = buildOf(look);
+export function drawPal(r: Rig, d: Drawn, p: Pal, about: About, code: number, look: Look) {
+  const build = buildOf(code);
   const how = Math.ceil(p.damp * 3 - 0.15) - 1;
-  LOOK.n = p.n;
-  LOOK.t = t;
-  LOOK.far = far;
-  LOOK.damp = p.damp;
-  LOOK.trim = TRIMS[trimOf(look) % TRIMS.length];
-  LOOK.hark = hark;
-  LOOK.brings = brings ?? undefined;
-  LOOK.bare = bare;
+  look.n = p.n;
+  look.t = about.t;
+  look.damp = p.damp;
+  look.trim = TRIMS[trimOf(code) % TRIMS.length];
   put = r.put;
   if (how >= 0) r.put = WET[Math.min(2, how)];
-  if (b) body(r, d.m, p, LOOK, b);
-  else wee(r, d.w, p, LOOK, about, coatOf(look));
+  if (build) body(r, d.moves, p, look, build);
+  else wee(r, d.wee, p, look, about, coatOf(code));
   r.put = put;
 }
 /**

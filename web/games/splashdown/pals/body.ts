@@ -2,10 +2,11 @@
 // other with a belly between, legs that end where its feet are, a neck, a head that looks at things and a tail. What
 // each kind and coat is made of is in coats.ts.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
+import { GLINT, INK, SIDES, blocks, clamp01, mix, type Block } from '../wildlife/bones.ts';
 import type { Pal } from './pal.ts';
 import { ABOARD } from './pal.ts';
-import { frame, framed, type Moves } from './moves.ts';
+import { frame, framed } from './feet.ts';
+import { sometimes, type Moves } from './moves.ts';
 
 /** The rest of what there is to know as one is drawn. One is filled in over and over. */
 export type Look = {
@@ -24,6 +25,7 @@ export type Look = {
   /** Nobody has given it anything to wear yet. */
   bare?: boolean;
 };
+export const newLook = (): Look => ({ n: 0, t: 0, far: 0, damp: 0, trim: '#fff', hark: null });
 export type Build = {
   /** How long its legs are, how far out they stand, how thick they are above and below, and its paws: high and long. */
   hip: number;
@@ -222,7 +224,7 @@ export function body(r: Rig, m: Moves, p: Pal, q: Look, b: Build) {
     };
     if (p.place === ABOARD) to(1, s * b.out * (hind ? 1.3 : 1), b.paw[0] * 0.5, hind ? rz - hip * 0.5 : cz);
     if (m.swim > 0.02) {
-      const u = t * (5 + p.v * 2) + (i === 0 || i === 3 ? 0 : Math.PI);
+      const u = t * (5 + p.speed * 2) + (i === 0 || i === 3 ? 0 : Math.PI);
       to(m.swim, jx, jy - hip * (0.62 - 0.2 * Math.sin(u)), jz - hip * 0.36 * Math.cos(u));
     }
     if (m.air > 0.02 && p.leap) {
@@ -360,7 +362,7 @@ export function body(r: Rig, m: Moves, p: Pal, q: Look, b: Build) {
 /** Eyes at the corners of a face `w` wide, seen from in front and from the side, that blink, and look sorry. */
 export function eyes(r: Rig, m: Moves, q: Look, w: number, y: number, z: number, k: number, c = INK) {
   if (q.far > 1) return;
-  const shut = m.shut > 0.5 || nowAndThen(q as unknown as Pose, 3.9, 0.14) > 0;
+  const shut = m.shut > 0.5 || sometimes(q, 3.9, 0.14) > 0;
   for (const s of SIDES) {
     const x = s * (w / 2 - k * 0.42);
     if (shut) {
@@ -400,7 +402,7 @@ export function mouth(r: Rig, m: Moves, q: Look, w: number, l: number, y: number
 /** Which way each ear is turned: to the sides, unless there is something it hears. */
 export const listens = (m: Moves, q: Look, s: number) =>
   q.hark === null
-    ? -s * 0.35 * nowAndThen(q as unknown as Pose, 3.1 + s * 0.7, 0.5, s)
+    ? -s * 0.35 * sometimes(q, 3.1 + s * 0.7, 0.5, s)
     : Math.max(-1.7, Math.min(1.7, Math.atan2(Math.sin(q.hark - m.turn), Math.cos(q.hark - m.turn))));
 /** A pricked ear, `s` which side. Laid back as it runs, or is sorry. */
 export function pricked(

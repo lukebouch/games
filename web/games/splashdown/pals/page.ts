@@ -18,6 +18,7 @@ import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import { BEG, DIG, GREET, KINDS, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, STRETCH, lookOf } from './kinds.ts';
 import { GLADLY, GOING, MOPES, POINTS, SHAKES, newPal, put, type Pal } from './pal.ts';
+import { newLook } from './body.ts';
 import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import type { About } from './moves.ts';
 import { scene as set } from './scenes.ts';
@@ -74,14 +75,14 @@ function play(kind: number, coat: number, q: Do, n: number): [Pal, Drawn] {
   p.damp = q.damp ?? 0;
   for (let s = 0; s < q.at; s += 1 / 60) {
     p.since = q.v ? 0 : s;
-    p.v = q.v ?? 0;
+    p.speed = q.v ?? 0;
     p.still = q.v ? 0 : s;
     about.t = 20 + n * 3.1 + s;
     about.look = q.look ?? null;
     if (q.v) {
       p.yaw += (q.turns ?? 0) / 60;
-      p.x -= (Math.sin(p.yaw) * p.v) / 60;
-      p.z -= (Math.cos(p.yaw) * p.v) / 60;
+      p.x -= (Math.sin(p.yaw) * p.speed) / 60;
+      p.z -= (Math.cos(p.yaw) * p.speed) / 60;
       const dx = p.hx - p.x;
       const dz = p.hz - p.z;
       const l = Math.hypot(dx, dz);
@@ -93,7 +94,7 @@ function play(kind: number, coat: number, q: Do, n: number): [Pal, Drawn] {
     if (q.leap !== undefined) {
       p.leap = { t: 0.5 * q.leap, long: 0.5, up: 0.3, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: -2, to: 0 };
       p.y = p.hy = 4 * 0.4 * q.leap * (1 - q.leap);
-      p.v = 4;
+      p.speed = 4;
     }
     settlePal(d, p, about, 1 / 60, lookOf(kind, coat, n % 6, 0));
   }
@@ -113,7 +114,7 @@ function one(kind: number, coat: number, q: Do, n: number, x: number, z: number,
     }
   }
   boxes.rig.move(0, p.y, 0);
-  drawPal(boxes.rig, d, p, about, lookOf(kind, coat, n % 6, 0), detail, about.t, null, null);
+  drawPal(boxes.rig, d, p, about, lookOf(kind, coat, n % 6, 0), { ...newLook(), far: detail });
   return boxes.count - from;
 }
 function look(eye: readonly number[], to: readonly number[], fov: number, size: number) {

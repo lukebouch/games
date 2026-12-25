@@ -1,7 +1,7 @@
 // What the server tells of the fleet, and what both sides work out from it in the same way.
 import { SPEC } from './craft.ts';
 import type { Craft } from './drive.ts';
-import { into, struck, type Pose } from './solid.ts';
+import { asideOf, into, struck, type Pose } from './solid.ts';
 
 /** How many numbers each has in Told.fleet, and the most who ever fit in one. */
 export const EACH = 14;
@@ -24,15 +24,8 @@ export const REACH = 1.8;
 
 /** How far a point is from the side of one, on the level: 0 inside it. */
 export function besideOf(q: Pose & { kind: Craft }, x: number, z: number): number {
-  const s = SPEC[q.kind];
-  const sn = Math.sin(q.yaw);
-  const cs = Math.cos(q.yaw);
-  const dx = x - q.x;
-  const dz = z - q.z;
-  return Math.hypot(
-    Math.max(0, Math.abs(dx * cs - dz * sn) - s.wide),
-    Math.max(0, Math.abs(dx * sn + dz * cs) - s.long),
-  );
+  const { wide, long } = SPEC[q.kind];
+  return asideOf(wide, long, q.x, q.z, q.yaw, x, z);
 }
 /** Whether feet at `y` are level enough with it to climb in. */
 export const levelWith = (q: { kind: Craft; y: number }, y: number) =>

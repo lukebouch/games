@@ -2,10 +2,12 @@
 // aside by one on foot. The server and browsers both run it.
 import * as K from '../fight/messages.ts';
 import * as P from '../fight/guns.ts';
-import { slide, type World } from '../../../engine/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
-import { meet, out, waterAt } from '../fleet/solid.ts';
+import { pushOut } from '../fleet/aside.ts';
+import { asideOf, meet, out, waterAt } from '../fleet/solid.ts';
+import type { Surface } from '../sea/surface.ts';
 import { breathe } from '../sea/swim.ts';
 import { struck } from '../railway/shunt.ts';
 import { HERD, LOW, TALL, shapeOf, type Herd } from './ground.ts';
@@ -62,15 +64,8 @@ export function sit(b: Jumper, q: Steed, low = false) {
 }
 /** How far a point is from the side of one, on the level: 0 inside it. */
 export function besideOf(kind: number, qx: number, qz: number, yaw: number, x: number, z: number): number {
-  const s = shapeOf(kind);
-  const sn = Math.sin(yaw);
-  const cs = Math.cos(yaw);
-  const dx = x - qx;
-  const dz = z - qz;
-  return Math.hypot(
-    Math.max(0, Math.abs(dx * cs - dz * sn) - s.wide),
-    Math.max(0, Math.abs(dx * sn + dz * cs) - s.long),
-  );
+  const { wide, long } = shapeOf(kind);
+  return asideOf(wide, long, qx, qz, yaw, x, z);
 }
 /** Whether they are where they could get on at all, whatever they stand on, hang from or fly with. */
 export const free = (b: Jumper) =>
@@ -93,52 +88,46 @@ export function within(b: Jumper, herd: Herd | undefined): number {
   return best;
 }
 
-/** The most they are pushed out of one in a tick, and how far they slip along its side as they walk into it. */
+/** The most they are pushed out of one in a tick, in metres, and how fast it must go to throw them. */
 const SHOVE = 0.15;
-const SLIP = 0.035;
+const THROWS = 4;
 /** Ticks of breath whoever is on a dolphin has left when it takes them up. */
 const SHORT = 150;
-const n = { x: 0, z: 0 };
+const way = { x: 0, z: 0 };
 /** On foot nobody walks through one, and one that is heavy and going fast throws them. It never splats anyone. */
 function clearOf(w: World, b: Jumper, herd: Herd) {
   const h = P.heightOf(b);
   for (let i = 0; i < herd.length; i += HERD) {
-    const kind = herd[i + 1];
-    const s = shapeOf(kind);
+    const name = KINDS[herd[i + 1]];
+    const { wide, long, high } = shapeOf(herd[i + 1]);
+    const spec = name && SPEC[name];
     const x = herd[i + 2];
     const y = herd[i + 3];
     const z = herd[i + 4];
     const vx = herd[i + 6];
     const vz = herd[i + 7];
-    const toss = kind < KINDS.length ? SPEC[KINDS[kind]].toss : 0;
     // Over its back there is room, and to one side of its head.
-    if (
-      b.y >= y + (kind < KINDS.length ? Math.min(s.high, SPEC[KINDS[kind]].seat[1]) : s.high) - 0.1 ||
-      b.y + h <= y ||
-      KINDS[kind] === 'dolphin'
-    )
-      continue;
-    const deep = meet(b.x, b.z, 0, 0.26, 0.26, x, z, herd[i + 5], s.wide, s.long, n);
+    const top = spec ? Math.min(high, spec.seat[1]) : high;
+    if (name === 'dolphin' || b.y >= y + top - 0.1 || b.y + h <= y) continue;
+    const deep = meet(b.x, b.z, 0, 0.26, 0.26, x, z, herd[i + 5], wide, long, way);
     if (!deep) continue;
-    const comes = vx * n.x + vz * n.z;
-    const hit = comes - b.vx * n.x - b.vz * n.z;
-    const go = Math.min(deep, SHOVE + Math.max(0, hit) * TICK);
-    const past = b.vz * n.x - b.vx * n.z;
-    const side = Math.abs(past) > 0.5 ? past : n.x * (b.z - z) - n.z * (b.x - x);
-    const slip = b.vx * n.x + b.vz * n.z < -1 ? (side < 0 ? -SLIP : SLIP) : 0;
-    b.x += slide(w, 0, n.x * go - n.z * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
-    b.z += slide(w, 2, n.z * go + n.x * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
+    pushOut(w, b, deep, way, x, z, vx, vz, SHOVE);
     const fast = Math.hypot(vx, vz);
-    if (toss && fast > 4 && b.ground && !b.swim) {
-      const k = toss * Math.min(1, fast / 9);
-      b.vx = vx * 0.55 + n.x * k * 0.75;
-      b.vz = vz * 0.55 + n.z * k * 0.75;
-      b.vy = k * 0.62 + 1;
-      b.ground = false;
-    }
+    if (!spec?.toss || fast <= THROWS || !b.ground || b.swim) continue;
+    const toss = spec.toss * Math.min(1, fast / 9);
+    b.vx = vx * 0.55 + way.x * toss * 0.75;
+    b.vz = vz * 0.55 + way.z * toss * 0.75;
+    b.vy = toss * 0.62 + 1;
+    b.ground = false;
   }
 }
 
+/** Whether something has flung them off: a bull that charged, a legend, or the great wave. */
+const flung = (b: Jumper, q: Steed, sea: Surface | null) =>
+  b.vy - q.vy > HARD ||
+  Math.hypot(b.vx - q.vx, b.vz - q.vz) > HARD + 1 ||
+  (!!sea && sea.y - q.y > DEEP && Math.hypot(sea.vx, sea.vz) > RUNS);
+/** In the saddle, or on foot among them. */
 export const mounted: Way = (w, b, m, k) => {
   if (!b.mount) {
     if (b.herd && free(b)) clearOf(w, b, b.herd);
@@ -146,12 +135,7 @@ export const mounted: Way = (w, b, m, k) => {
   }
   const q = b.mount;
   const sea = q.kind === 'dolphin' ? null : waterAt(w, b.x, b.z, b.tide);
-  // Something has flung them off: a bull that charged, a legend, or the great wave.
-  if (
-    b.vy - q.vy > HARD ||
-    Math.hypot(b.vx - q.vx, b.vz - q.vz) > HARD + 1 ||
-    (sea && sea.y - q.y > DEEP && Math.hypot(sea.vx, sea.vz) > RUNS)
-  ) {
+  if (flung(b, q, sea)) {
     delete b.mount;
     b.ground = false;
     if (!P.fits(w, b.x, b.y, b.z)) P.unstick(w, b);

@@ -2,12 +2,13 @@
 // browser.
 import * as K from '../fight/messages.ts';
 import * as P from '../fight/guns.ts';
-import { slide, type World } from '../../../engine/world.ts';
+import type { World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import type { Tide } from '../sea/surface.ts';
 import { SPEC, isBoat, type Spec } from './craft.ts';
 import { EACH_NEAR, meet, seatAt, type Near } from './solid.ts';
+import { pushOut } from './aside.ts';
 import { afloat } from './afloat.ts';
 import { dive } from './dive.ts';
 import { wheel } from './wheels.ts';
@@ -118,43 +119,31 @@ export function sit(b: Jumper, q: Drive, n: number) {
   b.ground = true;
   b.crouch = b.climb = b.wade = false;
 }
-/**
- * The most they are pushed out of one in a tick, and how far they slip along its side as they walk into it, so that
- * whoever only means to go on gets round it.
- */
+/** The most they are pushed out of one in a tick, in metres, and how fast it must come at them to knock them aside. */
 const PUSH = 0.16;
-const SLIP = 0.035;
+const KNOCKS = 2.5;
+const way = { x: 0, z: 0 };
 /** On foot, nobody walks through one: they are pushed out of its side, and knocked aside by one going fast. */
 function clearOf(w: World, b: Jumper, near: Near) {
   const h = P.heightOf(b);
-  const n = { x: 0, z: 0 };
   for (let i = 0; i < near.length; i += EACH_NEAR) {
-    const s = BULK[near[i]];
+    const { wide, long, low, high } = BULK[near[i]];
     const x = near[i + 1];
     const y = near[i + 2];
     const z = near[i + 3];
     const vx = near[i + 5];
     const vz = near[i + 6];
-    if (b.y >= y + Math.min(s.high, 2) - 0.1 || b.y + h <= y + s.low) continue;
-    const deep = meet(b.x, b.z, 0, 0.3, 0.3, x, z, near[i + 4], s.wide, s.long, n);
+    if (b.y >= y + Math.min(high, 2) - 0.1 || b.y + h <= y + low) continue;
+    const deep = meet(b.x, b.z, 0, 0.3, 0.3, x, z, near[i + 4], wide, long, way);
     if (!deep) continue;
-    const comes = vx * n.x + vz * n.z;
-    const hit = comes - b.vx * n.x - b.vz * n.z;
-    const go = Math.min(deep, PUSH + Math.max(0, hit) * TICK);
-    // The way they are already going along it, or else to its nearer end.
-    const along = b.vz * n.x - b.vx * n.z;
-    const side = Math.abs(along) > 0.5 ? along : n.x * (b.z - z) - n.z * (b.x - x);
-    const slip = b.vx * n.x + b.vz * n.z < -1 ? (side < 0 ? -SLIP : SLIP) : 0;
-    b.x += slide(w, 0, n.x * go - n.z * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
-    b.z += slide(w, 2, n.z * go + n.x * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
+    const hit = pushOut(w, b, deep, way, x, z, vx, vz, PUSH);
     // It is the craft that has to be going: whoever runs into one that stands there only stops.
-    if (Math.min(comes, hit) > 2.5) {
-      b.vx = vx * 0.8 + n.x * 4;
-      b.vz = vz * 0.8 + n.z * 4;
-      if (b.ground) {
-        b.vy = Math.min(5, 2.5 + hit * 0.15);
-        b.ground = false;
-      }
+    if (Math.min(vx * way.x + vz * way.z, hit) <= KNOCKS) continue;
+    b.vx = vx * 0.8 + way.x * 4;
+    b.vz = vz * 0.8 + way.z * 4;
+    if (b.ground) {
+      b.vy = Math.min(5, 2.5 + hit * 0.15);
+      b.ground = false;
     }
   }
 }

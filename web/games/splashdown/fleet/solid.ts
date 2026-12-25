@@ -234,6 +234,14 @@ export function clear(w: World, kind: Craft, x: number, y: number, z: number, ya
   }
   return true;
 }
+/** How far a point is from the side of a box turned on the level, `wide` and `long` being half of what it is: 0 inside. */
+export function asideOf(wide: number, long: number, bx: number, bz: number, yaw: number, x: number, z: number): number {
+  const sn = Math.sin(yaw);
+  const cs = Math.cos(yaw);
+  const dx = x - bx;
+  const dz = z - bz;
+  return Math.hypot(Math.max(0, Math.abs(dx * cs - dz * sn) - wide), Math.max(0, Math.abs(dx * sn + dz * cs) - long));
+}
 type Out = { x: number; z: number };
 /** Puts into `n` the way along an axis, or back along it if `off` is behind. */
 function facing(n: Out, off: number, x: number, z: number) {

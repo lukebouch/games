@@ -255,6 +255,7 @@ function shot(deep: boolean, y: number, frames = 20) {
   }
   return { s, rings, sounds, drawn };
 }
+
 test('paint that hits something deep in the sea hangs there as a cloud, and does nothing to the surface', () => {
   const { s, rings, sounds, drawn } = shot(true, -9);
   assert.equal(rings.length + sounds.length, 0);
@@ -262,6 +263,7 @@ test('paint that hits something deep in the sea hangs there as a cloud, and does
   for (const p of s.puffs) assert.ok(Math.hypot(p.x - 6, p.y + 9, p.z - 5) < 1.5);
   assert.equal(shot(true, -9, 120).s.puffs.length, 0);
 });
+
 test('paint that hits the water itself, or anything in a pond, still splashes', () => {
   for (const [deep, y] of [
     [true, -0.7],
@@ -274,6 +276,7 @@ test('paint that hits the water itself, or anything in a pond, still splashes', 
     assert.deepEqual(sounds, [-0.6]);
   }
 });
+
 test('the ring over a sea is as solid as on any map wherever anyone stands, with a foot along the water that stands out, and leaves the sky its colour', () => {
   const g = curtain(-0.6, -40, 140);
   const pos = g.getAttribute('position');
@@ -294,6 +297,7 @@ test('the ring over a sea is as solid as on any map wherever anyone stands, with
   // The scene is as solid as the material says times FOOT, so nothing here may be more than whole.
   for (let i = 0; i < tint.count; i++) assert.ok(tint.getW(i) <= 1);
 });
+
 test('the shaders declare each of the numbers they use of the sea, once', () => {
   for (const code of [SEA_WHERE, SEA, SEA + CEILING]) {
     for (const name of Object.keys(sea.uniforms)) {

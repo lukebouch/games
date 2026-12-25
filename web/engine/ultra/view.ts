@@ -1,8 +1,7 @@
 // Ultra draws with three's WebGPU renderer, on a canvas of its own laid over the field's. Falls back to WebGL 2 where
-// there is no WebGPU.
-// Each frame it swaps the field's materials for twins written in three's shading language (TSL), and puts them back
-// after.
-// The field keeps drawing with WebGL whenever Ultra can't: the presets below it, and the night scope and binoculars.
+// there is no WebGPU. Each frame it swaps the field's materials for twins written in three's shading language (TSL),
+// and puts them back after. The field keeps drawing with WebGL whenever Ultra can't: the presets below it, and the
+// night scope and binoculars.
 import {
   Color,
   HalfFloatType,
@@ -29,7 +28,7 @@ import { syncUniforms, state } from './uniforms.ts';
 import { twinOf } from './twins.ts';
 import { prepare as prepareNight, relight } from './night.ts';
 import { prepare as prepareOutdoors, regrow } from './outdoors.ts';
-import { warmMirror } from './water.ts';
+import { warmMirror } from './mirror.ts';
 import { MOVERS, prepare as prepareMovers } from './movers.ts';
 
 /** A camera that keeps the field's own view offset (the arrival shot) under the jitter TRAA adds. */
@@ -321,7 +320,7 @@ export class UltraView {
     if (place?.objects.length && place.objects[0].parent !== f.scene) f.scene.add(...place.objects);
     this.dress(f.scene);
     try {
-      this.pipeline!.render();
+      this.pipeline.render();
     } finally {
       this.undress();
       if (place) {

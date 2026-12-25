@@ -1,4 +1,4 @@
-// Ultra's sky: the same gradient, sun and moon as shading.ts `skyDome`, with volumetric clouds by day.
+// Ultra's sky: the same gradient, sun and moon as shading/sky.ts `skyDome`, with volumetric clouds by day.
 import {
   cameraPosition,
   float,
@@ -18,15 +18,14 @@ import {
   vec4,
 } from 'three/tsl';
 import { BackSide, MeshBasicNodeMaterial, type Color, type Node, type Vector3 } from 'three/webgpu';
-import { weatherUV } from './common.ts';
+import { CLOUD_BASE, hashCell, weatherUV } from './common.ts';
 import { u } from './uniforms.ts';
 import type { Ctx } from './context.ts';
 
 type V3 = Node<'vec3'>;
-const CLOUD_BASE = 96;
 const STEPS = 24;
 
-/** The exact same sky as the dome at the far clip (shading.ts GRADIENT). */
+/** The exact same sky as the dome at the far clip (shading/sky.ts GRADIENT). */
 export function gradient(dir: V3, sun: V3, horizon: V3, high: V3, night: boolean) {
   const up = dir.y.max(0);
   const sky = mix(horizon, high, smoothstep(0, 0.52, up))
@@ -90,12 +89,7 @@ function cloudSky(sky: V3, dir: V3, sun: V3, sunlight: V3, own: boolean) {
       .sub(start)
       .div(STEPS);
     // Break up horizon bands without a repeating screen-space pattern.
-    const hash = vec3(screenCoordinate.x, screenCoordinate.y, screenCoordinate.x)
-      .mul(vec3(0.1031, 0.103, 0.0973))
-      .fract()
-      .toVar();
-    hash.addAssign(hash.dot(hash.yzx.add(33.33)));
-    const phase = hash.x.add(hash.y).mul(hash.z).fract().mul(0.28).add(0.36);
+    const phase = hashCell(screenCoordinate).mul(0.28).add(0.36);
     const halo = dir.dot(sun).max(0).pow(8);
     const sunset = smoothstep(0.28, 0.7, sun.y).oneMinus();
     const underside = own ? u.shade.mul(0.8) : mix(vec3(0.34, 0.48, 0.69), vec3(0.43, 0.31, 0.53), sunset);

@@ -1,5 +1,5 @@
 // Ultra's materials for the field and everything three lights with a Lambert material: the same light as
-// the GLSL in shading.ts, with shadows from Ultra's own copies of the lights (light.ts).
+// the GLSL in engine/shading/, with shadows from Ultra's own copies of the lights (light.ts).
 import {
   attribute,
   cameraPosition,
@@ -28,7 +28,8 @@ import {
 } from 'three/tsl';
 import { DoubleSide, MeshBasicNodeMaterial, type DataTexture, type Node, type Vector2 } from 'three/webgpu';
 import { DAY_HDR } from '../patches.ts';
-import { cloudLight, faceOf, finishSurface, highlights, inWind } from './common.ts';
+import { cloudLight, highlights, inWind } from './common.ts';
+import { faceOf, finishSurface } from './finish.ts';
 import { lit, skyLight, spotAt, SPOTS, type Lights } from './light.ts';
 import type { Ctx, Place } from './context.ts';
 import { u } from './uniforms.ts';
@@ -36,7 +37,7 @@ import { u } from './uniforms.ts';
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
 
-/** How much of the sunlight baked as thrown back off what is near shows (shading.ts BOUNCE). */
+/** How much of the sunlight baked as thrown back off what is near shows (shading/surface.ts BOUNCE). */
 const BOUNCE = 0.85;
 const SKY_DIR = vec3(0, 0.87621591, -0.48191875);
 
@@ -55,7 +56,7 @@ function base(side?: typeof DoubleSide) {
   return m;
 }
 
-/** The field's air: haze between rows of cover, fog to the sky, and valley mist (shading.ts). */
+/** The field's air: haze between rows of cover, fog to the sky, and valley mist (shading/surface.ts). */
 function airAround(col: V3, wp: V3, viewDepth: F, field: boolean) {
   const out = vec3(col).toVar();
   const toEye = cameraPosition.sub(wp);
@@ -81,7 +82,7 @@ function airAround(col: V3, wp: V3, viewDepth: F, field: boolean) {
   return out;
 }
 
-/** The ground's own colour and light, a metre a texel (shading.ts GROUND_TEX). */
+/** The ground's own colour and light, a metre a texel (shading/day.ts GROUND_TEX). */
 function groundAt(g: Ground, xz: Node<'vec2'>, traced: boolean) {
   const half = reference('value', 'vec2', g.halfSize);
   const size = reference('value', 'vec2', g.size);
@@ -99,13 +100,13 @@ const ambientLight = (sky: F) =>
     .min(1)
     .mul(smoothstep(0.15, 0.75, sky).mul(0.25).add(0.75));
 
-/** Static daylight, baked into the map or traced offline (shading.ts `dayStaticMat`). */
+/** Static daylight, baked into the map or traced offline (shading/day.ts `dayStaticMat`). */
 export function dayStatic(
   c: Ctx,
   opts: { traced?: boolean; bounce: boolean; shadows: boolean; field?: boolean; ground?: Ground },
 ) {
   const l = c.lights;
-  const x: Partial<Place> = c.place ?? {};
+  const place: Partial<Place> = c.place ?? {};
   const m = base(opts.field ? DoubleSide : undefined);
   const hdr = DAY_HDR;
   const ground = opts.ground;
@@ -128,7 +129,7 @@ export function dayStatic(
       if (opts.shadows)
         If(u.mainView.and(sunUp), () => {
           sh.assign(l.sunShadow);
-          if (x.movingShade) sh.mulAssign(x.movingShade(wp));
+          if (place.movingShade) sh.mulAssign(place.movingShade(wp));
         });
       const hemi = mix(lit.ground, lit.sky, SKY_DIR.y.mul(0.5).add(0.5)).div(PI);
       const indirect = opts.traced
@@ -144,7 +145,7 @@ export function dayStatic(
       const dir = varying(dirBaked);
       If(u.mainView.and(dir.r.add(dir.g).add(dir.b).greaterThan(0)).and(dir.a.greaterThan(0.5)), () => {
         sh.assign(l.sunShadow);
-        if (x.movingShade) sh.mulAssign(x.movingShade(wp));
+        if (place.movingShade) sh.mulAssign(place.movingShade(wp));
       });
       fill = fill0!;
       beam = dir.rgb.mul(hdr).mul(sh);
@@ -163,7 +164,7 @@ export function dayStatic(
       const f = fill.mul(u.weather.z).mul(opts.traced ? vec3(0.86, 0.94, 1.09) : vec3(0.8, 0.9, 1.09));
       col.assign(f.add(b));
       If(u.mainView, () => {
-        col.assign(finishSurface(col, wp, b, u.sun, true, face, x));
+        col.assign(finishSurface({ col, at: wp, direct: b, key: u.sun, daytime: true, face, place }));
       });
     } else {
       col.assign(highlights(fill.mul(u.weather.z).add(beam.mul(u.weather.y))));
@@ -173,13 +174,13 @@ export function dayStatic(
   return m;
 }
 
-/** Static moonlight, lamplight and torches (shading.ts `nightStaticMat`). */
+/** Static moonlight, lamplight and torches (shading/night.ts `nightStaticMat`). */
 export function nightStatic(
   c: Ctx,
   opts: { highLights?: boolean; shadows: boolean; field?: boolean; ground?: Ground },
 ) {
   const l = c.lights;
-  const x: Partial<Place> = c.place ?? {};
+  const place: Partial<Place> = c.place ?? {};
   const m = base(opts.field ? DoubleSide : undefined);
   const ground = opts.ground;
   const face = opts.field && !ground ? faceOf() : null;
@@ -211,7 +212,7 @@ export function nightStatic(
     if (opts.shadows)
       If(u.mainView.and(direct.r.add(direct.g).add(direct.b).greaterThan(0)), () => {
         direct.mulAssign(l.sunShadow);
-        if (x.movingShade) direct.mulAssign(x.movingShade(wp));
+        if (place.movingShade) direct.mulAssign(place.movingShade(wp));
       });
     If(u.mainView.and(lit.spots), () => {
       const spot = vec3(0).toVar();
@@ -228,7 +229,7 @@ export function nightStatic(
     const col = diff.mul(indirect.add(direct)).toVar();
     if (opts.field)
       If(u.mainView, () => {
-        col.assign(finishSurface(col, wp, direct, u.sun, false, face, x));
+        col.assign(finishSurface({ col, at: wp, direct, key: u.sun, daytime: false, face, place }));
       });
     // Only the bulbs high above the park shine past the normal night visibility limit.
     const range = opts.highLights
@@ -239,8 +240,8 @@ export function nightStatic(
   return m;
 }
 
-/** What three lights with a Lambert material, plus lamplight, baked daylight and bounce (shading.ts `lit`). */
-export type LitOptions = {
+/** What three lights with a Lambert material, plus lamplight, baked daylight and bounce (shading/lit.ts `lit`). */
+type LitOptions = {
   bounce?: boolean;
   fog?: boolean;
   transparent?: boolean;
@@ -262,7 +263,7 @@ export function shadeLit(
   clouds?: Node<'float'>,
 ): Shade {
   const world = u.eye.add(positionWorld.sub(cameraPosition));
-  // Three divides the sky's light by π; the lamps and bounce are added after, as they are (shading.ts \`lit\`).
+  // Three divides the sky's light by π; the lamps and bounce are added after, as they are (shading/lit.ts `lit`).
   const indirect = skyLight(n)
     .mul(light.a)
     .mul(u.weather.z)
@@ -294,7 +295,7 @@ export function shadeLit(
   return { diffuse, n, world, light, direct: direct.div(PI), indirect };
 }
 
-/** Three's fog for a Lambert surface, then the extra haze and mist the field adds (shading.ts `lit`). */
+/** Three's fog for a Lambert surface, then the extra haze and mist the field adds (shading/lit.ts `lit`). */
 export function litFog(col: V3, world: V3) {
   const out = vec3(col).toVar();
   const viewDist = positionView.length();

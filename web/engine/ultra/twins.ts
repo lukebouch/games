@@ -1,6 +1,5 @@
 // Ultra's twin of each of the field's materials, made the first time it is drawn. The WebGL materials say what they are
-// in
-// `userData.ultra` (a recipe), so the WebGL presets never load any of this.
+// in `userData.ultra` (a recipe), so the WebGL presets never load any of this.
 import { Material, type MeshLambertMaterial, type NodeMaterial } from 'three/webgpu';
 import type { Ctx, Maker, Recipe } from './context.ts';
 import { dayStatic, litMaterial, nightStatic } from './field.ts';

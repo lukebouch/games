@@ -30,7 +30,7 @@ const OVER_HAZE = 8;
 export type GroundTextures = GroundUniforms & { dispose(): void };
 
 /** The colour of the ground for each metre, and its light for each corner of one. */
-export function groundTextures(g: GroundTex): GroundTextures {
+function groundTextures(g: GroundTex): GroundTextures {
   const map = new DataTexture(g.data, g.w, g.d, RGBAFormat);
   map.minFilter = map.magFilter = NearestFilter;
   map.colorSpace = SRGBColorSpace;

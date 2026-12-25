@@ -1,7 +1,8 @@
 // What Ultra's materials and passes can reach while they are made and drawn: the lights, and the map being played.
-import type { Material, NodeMaterial, Object3D, PerspectiveCamera, Scene, TextureNode } from 'three/webgpu';
+import type { Material, Node, NodeMaterial, Object3D, PerspectiveCamera, Scene, TextureNode } from 'three/webgpu';
 import type { Veil } from '../veil.ts';
 import type { World } from '../world.ts';
+import type { LampGrid } from './common.ts';
 import type { Lights } from './light.ts';
 
 /** The field as Ultra draws it this frame. */
@@ -19,14 +20,13 @@ export type Frame = {
 export type Place = {
   w: World;
   night: boolean;
-  /** Arena movers that cast moving shadows by day (scene.ts `cast`). */
+  /** Arena movers that cast moving shadows by day (field/parts.ts `casters`). */
   casters: Object3D[];
   /** Drawn only by Ultra: attached until WebGL takes over or the map closes. */
   objects: Object3D[];
   /**
    * Drawn by Ultra over the finished, anti-aliased field and added to it, so thin moving lines (rain) keep their
-   * strength.
-   * Nothing hides them but what they test themselves against `Ctx.depth`.
+   * strength. Nothing hides them but what they test themselves against `Ctx.depth`.
    */
   overlays: Object3D[];
   /** Called before each frame Ultra draws, and after it. */
@@ -39,20 +39,21 @@ export type Place = {
   /** Anything a module keeps for the map, by its own key. */
   keep: Map<string, unknown>;
   /** Lamplight on the field's finish by night (night.ts). */
-  lamps?: import('./common.ts').LampGrid;
+  lamps?: LampGrid;
   /** Shade from the arena's moving parts by day, 1 in sunlight (movers.ts). Fragment stage, world space. */
-  movingShade?: (p: import('three/webgpu').Node<'vec3'>) => import('three/webgpu').Node<'float'>;
-  /** Northern lights over Alpine Pass by night (night.ts), added to the sky for a view direction. */
-  aurora?: (dir: import('three/webgpu').Node<'vec3'>) => import('three/webgpu').Node<'vec3'>;
-  /** Wet streets on a rainy night (night.ts): the field's finish calls it with the colour so far. */
-  rain?: (
-    col: import('three/webgpu').Node<'vec3'>,
-    p: import('three/webgpu').Node<'vec3'>,
-    uv: import('three/webgpu').Node<'vec2'>,
-    n: import('three/webgpu').Node<'vec3'>,
-    rim: import('three/webgpu').Node<'float'>,
-    nearField: import('three/webgpu').Node<'float'>,
-  ) => import('three/webgpu').Node<'vec3'>;
+  movingShade?: (p: Node<'vec3'>) => Node<'float'>;
+  /** Northern lights over Alpine Pass by night (aurora.ts), added to the sky for a view direction. */
+  aurora?: (dir: Node<'vec3'>) => Node<'vec3'>;
+  /** Wet streets on a rainy night (rain.ts): the field's finish calls it with the colour so far. */
+  rain?: (wet: {
+    col: Node<'vec3'>;
+    at: Node<'vec3'>;
+    /** Along the face, in metres. */
+    uv: Node<'vec2'>;
+    n: Node<'vec3'>;
+    rim: Node<'float'>;
+    nearField: Node<'float'>;
+  }) => Node<'vec3'>;
 };
 
 export type Ctx = {

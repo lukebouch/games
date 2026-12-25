@@ -16,7 +16,7 @@ import { ABOVE, sea } from './sea.ts';
 import { seen } from './shading.ts';
 import { sees, type World } from './world.ts';
 
-export type WaterPlane = { y: number; meshes: Mesh[] };
+type WaterPlane = { y: number; meshes: Mesh[] };
 const cell = new Sphere();
 
 /**
@@ -64,7 +64,7 @@ export class Reflection {
   readonly map = { value: this.target.texture };
   readonly enabled = { value: false };
   /**
-   * What the mirror leaves out besides the water, for Ultra, which draws its own mirrors (ultra/water.ts) without
+   * What the mirror leaves out besides the water, for Ultra, which draws its own mirrors (ultra/mirror.ts) without
    * `draw`.
    */
   skip: Object3D[] = [];

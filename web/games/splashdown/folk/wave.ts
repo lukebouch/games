@@ -2,7 +2,8 @@
 import type { Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import { HOVER, IDLE, RUN, WATCH, lasts, newAt, there, where, type Act } from './act.ts';
-import { lieOf, open, same, way } from './ground.ts';
+import { lieOf, open, same } from './ground.ts';
+import { way } from './way.ts';
 import { WAVE } from './lines.ts';
 import { REACT, THINK, apart, type Folk, type Village } from './village.ts';
 

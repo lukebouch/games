@@ -27,7 +27,8 @@ import {
   type Act,
   type At,
 } from './act.ts';
-import { straight, way, type Lie } from './ground.ts';
+import { straight, type Lie } from './ground.ts';
+import { way } from './way.ts';
 import type { Busy, Site } from './homes.ts';
 import { linesOf, type Cue } from './lines.ts';
 import { lumpsOf } from './lumps.ts';

@@ -18,7 +18,8 @@ import { KINDS as TOYS } from '../toys/table.ts';
 import { NONE } from '../twists/days.ts';
 import { CROSS, DANCE, DOWN, DUCK, GONE, HOVER, NAP, RISE, SAIL, SULK, WATCH } from './act.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
-import { stand, way } from './ground.ts';
+import { stand } from './ground.ts';
+import { way } from './way.ts';
 import { overgrown } from './homes.ts';
 import { linesOf } from './lines.ts';
 import { APART, DOLLY, FOLK, GUS, HETTY, MANY, NELL, NORMAN, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
@@ -27,6 +28,19 @@ import { BEATEN, DONE, OVER, SWAPS, TODO, WARE } from './told.ts';
 
 const NOON = 3;
 const NIGHT = DAYS.findIndex(d => d.hour === 'night');
+/** A match for whoever is in the room, with nothing in it left to chance but what `seed` says. */
+const match = (seed: number, players: readonly object[] = [], settings: object = {}) =>
+  new Splashdown(
+    {
+      settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, ...settings },
+      players: () => players,
+      music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
+    } as never,
+    seeded(seed),
+    undefined,
+    undefined,
+    0,
+  );
 /** A match with only these people living in it, and `people` in play, well away from any of them. */
 function setup(
   who: readonly number[],
@@ -39,20 +53,7 @@ function setup(
   }: { people?: number; sky?: number; seed?: number; keep?: 'toys'; host?: (h: Host) => Host } = {},
 ) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
-  const m = bare(
-    new Splashdown(
-      {
-        settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, sky },
-        players: () => all,
-        music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
-      } as never,
-      seeded(seed),
-      undefined,
-      undefined,
-      0,
-    ),
-    keep,
-  );
+  const m = bare(match(seed, all, { sky }), keep);
   const h = (m as unknown as { host(): Host }).host();
   const part = folk(change ? change(h) : h, [sky, 0], [{ x: seed, z: 0, r: 0 }], who);
   const seq = new Map<number, number>();
@@ -116,19 +117,7 @@ const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 test('a few different people live on the island each match, well apart, on ground they can stand on', () => {
   const met = new Set<number>();
   for (let seed = 1; seed <= 8; seed++) {
-    const { m } = {
-      m: new Splashdown(
-        {
-          settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE },
-          players: () => [],
-          music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
-        } as never,
-        seeded(seed),
-        undefined,
-        undefined,
-        0,
-      ),
-    };
+    const m = match(seed);
     const { folk: all } = m.parts.find(p => 'folk' in p) as ReturnType<typeof folk>;
     assert.ok(all.length >= MANY[0] && all.length <= MANY[1], `${all.length} of them`);
     for (const f of all) {

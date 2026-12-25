@@ -34,6 +34,8 @@ export type Site = {
 const YARD = 15;
 const LEAST = 70;
 const TRIES = 5;
+/** How much room they take up at their work. */
+const AT_WORK = 0.9;
 const EIGHT = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 const SIXTEEN = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 const off = (a: { x: number; z: number }, b: { x: number; z: number }) =>
@@ -99,100 +101,131 @@ function mooring(w: World, p: Spot): Place | null {
   return null;
 }
 
-/** Somewhere for one of them in one of their homes, or null if there is none that is clear of everything else. */
-export function settle(w: World, k: Person, [hx, hz, hr]: Home, busy: readonly Busy[], rnd: () => number): Site | null {
-  const from = shuffle(
-    [...LOOT, ...CLEARINGS].filter(([x, , z]) => (x - hx) ** 2 + (z - hz) ** 2 < hr * hr),
-    rnd,
-  ).slice(0, k.water ? TRIES * 2 : TRIES);
+/** Whether there is room for that much round a spot, without anything else there. */
+type Free = (p: Spot, r: number) => boolean;
+/** What is free of a home, for whatever else is about. */
+function roomIn(w: World, [hx, hz, hr]: Home, busy: readonly Busy[]): Free {
   // Only what is anywhere near is asked after, as this is asked of thousands of spots while the server stands still.
   const far = hr + YARD * 2 + 12;
   const about = busy.filter(b => Math.abs(b.x - hx) < far + b.r && Math.abs(b.z - hz) < far + b.r);
   const loot = LOOT.filter(l => Math.abs(l[0] - hx) < far && Math.abs(l[2] - hz) < far);
-  const free = (p: Spot, r: number) =>
+  return (p, r) =>
     about.every(b => off(b, p) > b.r + r) &&
     loot.every(l => Math.abs(l[1] - p.y) > 2 || Math.abs(l[0] - p.x) > r + 0.5 || Math.abs(l[2] - p.z) > r + 0.5) &&
     !isRoad(w, p.x, p.z) &&
     !overgrown(w, p, r);
-  for (const [x, y, z] of from) {
-    const near = patch(w, { x, y, z }, YARD + 6);
-    if (near.length < LEAST) continue;
-    let work: Place | null = null;
-    if (k.water) {
-      for (const p of shuffle([...near], rnd)) {
-        if (!free(p, 1.2) || !open(w, p, 14, 0.6)) continue;
-        const yaw = EIGHT.find(a => {
-          const c = { ...p, yaw: a, out: CASTS };
-          return floats(w, c) && castable(w, c);
-        });
-        if (yaw !== undefined) {
-          work = { ...p, yaw };
-          break;
-        }
-      }
-    } else {
-      for (const p of shuffle([...near], rnd).slice(0, 160)) {
-        if (free(p, 2) && level(w, p, 1.9) && open(w, p, 30)) {
-          work = { ...p, yaw: view(w, p) };
-          break;
-        }
-      }
-    }
-    if (!work) continue;
-    const at: Place = work;
-    const yard = patch(w, at, YARD);
-    const taken: Busy[] = [{ x: at.x, z: at.z, r: 0.9 }];
-    const face = (p: Spot) => Math.atan2(p.x - at.x, p.z - at.z);
-    if (yard.length < LEAST) continue;
-    const clear = (p: Spot, r: number) => free(p, r * 0.6) && taken.every(t => off(t, p) > t.r + r);
-    /** The first of those that will do, nearest first. */
-    const find = (r: number, least: number, more: (p: Spot) => boolean = () => true): Spot | null => {
-      for (const p of yard) {
-        if (off(p, at) >= least && clear(p, r) && level(w, p, r) && more(p)) {
-          taken.push({ x: p.x, z: p.z, r });
-          return p;
-        }
-      }
-      return null;
-    };
-    // Beside them or behind, never between them and what they look at, or whoever comes that way to look at them.
-    const past = (p: Spot) => -Math.sin(at.yaw) * (p.x - at.x) - Math.cos(at.yaw) * (p.z - at.z) < 0.6;
-    const high = (p: Spot) => open(w, p, 45, 2.6);
-    const crate = find(0.7, 1.5, past);
-    if (!crate) continue;
-    let how = k.leaves;
-    let out: Place | null = null;
-    let quay: Spot | null = null;
-    if (how === 'boat') {
-      for (const p of yard) {
-        if (off(p, at) > 3.5 && clear(p, 0.6) && (out = mooring(w, p))) {
-          quay = p;
-          taken.push({ x: p.x, z: p.z, r: 1 });
-          break;
-        }
-      }
-    }
-    if (!out) {
-      // Without water there is always the sky, and without sky there is always down.
-      const up = how === 'cellar' ? null : (find(1.3, 4.5, p => past(p) && high(p)) ?? find(1.3, 4.5, high));
-      const spot = up ?? find(1.1, 4, past) ?? find(1.1, 4);
-      if (!spot) continue;
-      how = up ? 'balloon' : 'cellar';
-      out = { ...spot, yaw: face(spot) };
-      quay = spot;
-    }
-    const bed = find(1.25, 2.6, past) ?? find(1.25, 2.6);
-    if (!bed) continue;
-    // All of it faces the way they do, so that from in front it is all to be seen.
-    return {
-      work: at,
-      crate: { ...crate, yaw: at.yaw },
-      bed: { ...bed, yaw: at.yaw },
-      how,
-      out,
-      quay: quay!,
-      yard: yard.filter(p => stand(w, p.x, p.z, p.y) !== null && taken.every(t => t.r === 0.9 || off(t, p) > t.r)),
-    };
+}
+/** Somewhere to stand at what they do, out of all that is `near`, and the way to face. */
+function workIn(w: World, k: Person, near: readonly Spot[], free: Free, rnd: () => number): Place | null {
+  const spots = shuffle([...near], rnd);
+  if (!k.water) {
+    const p = spots.slice(0, 160).find(p => free(p, 2) && level(w, p, 1.9) && open(w, p, 30));
+    return p ? { ...p, yaw: view(w, p) } : null;
+  }
+  for (const p of spots) {
+    if (!free(p, 1.2) || !open(w, p, 14, 0.6)) continue;
+    const yaw = EIGHT.find(a => {
+      const rod = { ...p, yaw: a, out: CASTS };
+      return floats(w, rod) && castable(w, rod);
+    });
+    if (yaw !== undefined) return { ...p, yaw };
   }
   return null;
+}
+
+/** Sets out what is theirs about where they work, each thing where there is room for it. */
+class Pitch {
+  private readonly w: World;
+  private readonly work: Place;
+  private readonly yard: readonly Spot[];
+  private readonly free: Free;
+  private readonly taken: Busy[];
+  constructor(w: World, work: Place, yard: readonly Spot[], free: Free) {
+    this.w = w;
+    this.work = work;
+    this.yard = yard;
+    this.free = free;
+    this.taken = [{ x: work.x, z: work.z, r: AT_WORK }];
+  }
+  private isClear(p: Spot, r: number): boolean {
+    return this.free(p, r * 0.6) && this.taken.every(t => off(t, p) > t.r + r);
+  }
+  /** Beside them or behind, never between them and what they look at, or whoever comes that way to look at them. */
+  private readonly isPast = (p: Spot) => {
+    const { x, z, yaw } = this.work;
+    return -Math.sin(yaw) * (p.x - x) - Math.cos(yaw) * (p.z - z) < 0.6;
+  };
+  /** The first spot in the yard that will do, nearest first, `least` metres from them or more. */
+  private find(r: number, least: number, isRight: (p: Spot) => boolean = () => true): Spot | null {
+    const p = this.yard.find(
+      p => off(p, this.work) >= least && this.isClear(p, r) && level(this.w, p, r) && isRight(p),
+    );
+    if (p) this.taken.push({ x: p.x, z: p.z, r });
+    return p ?? null;
+  }
+  crate(): Spot | null {
+    return this.find(0.7, 1.5, this.isPast);
+  }
+  bed(): Spot | null {
+    return this.find(1.25, 2.6, this.isPast) ?? this.find(1.25, 2.6);
+  }
+  /** Without water there is always the sky, and without sky there is always down. */
+  wayOut(leaves: Exit): Pick<Site, 'how' | 'out' | 'quay'> | null {
+    const boat = leaves === 'boat' ? this.boat() : null;
+    if (boat) return { how: 'boat', ...boat };
+    const isOpen = (p: Spot) => open(this.w, p, 45, 2.6);
+    const up =
+      leaves === 'cellar'
+        ? null
+        : (this.find(1.3, 4.5, p => this.isPast(p) && isOpen(p)) ?? this.find(1.3, 4.5, isOpen));
+    const spot = up ?? this.find(1.1, 4, this.isPast) ?? this.find(1.1, 4);
+    if (!spot) return null;
+    const yaw = Math.atan2(spot.x - this.work.x, spot.z - this.work.z);
+    return { how: up ? 'balloon' : 'cellar', out: { ...spot, yaw }, quay: spot };
+  }
+  private boat(): Pick<Site, 'out' | 'quay'> | null {
+    for (const quay of this.yard) {
+      if (off(quay, this.work) <= 3.5 || !this.isClear(quay, 0.6)) continue;
+      const out = mooring(this.w, quay);
+      if (!out) continue;
+      this.taken.push({ x: quay.x, z: quay.z, r: 1 });
+      return { out, quay };
+    }
+    return null;
+  }
+  /** What is left of the yard to walk about on. They may always come up to where they work. */
+  left(): Spot[] {
+    return this.yard.filter(
+      p => stand(this.w, p.x, p.z, p.y) !== null && this.taken.every(t => t.r === AT_WORK || off(t, p) > t.r),
+    );
+  }
+}
+
+/** Somewhere for one of them in one of their homes, or null if there is none that is clear of everything else. */
+export function settle(w: World, k: Person, home: Home, busy: readonly Busy[], rnd: () => number): Site | null {
+  const [hx, hz, hr] = home;
+  const from = shuffle(
+    [...LOOT, ...CLEARINGS].filter(([x, , z]) => (x - hx) ** 2 + (z - hz) ** 2 < hr * hr),
+    rnd,
+  ).slice(0, k.water ? TRIES * 2 : TRIES);
+  const free = roomIn(w, home, busy);
+  for (const [x, y, z] of from) {
+    const near = patch(w, { x, y, z }, YARD + 6);
+    const work = near.length < LEAST ? null : workIn(w, k, near, free, rnd);
+    const site = work && pitchBy(w, k, work, free);
+    if (site) return site;
+  }
+  return null;
+}
+function pitchBy(w: World, k: Person, work: Place, free: Free): Site | null {
+  const yard = patch(w, work, YARD);
+  if (yard.length < LEAST) return null;
+  const pitch = new Pitch(w, work, yard, free);
+  const crate = pitch.crate();
+  const way = crate && pitch.wayOut(k.leaves);
+  const bed = way && pitch.bed();
+  if (!bed) return null;
+  // All of it faces the way they do, so that from in front it is all to be seen.
+  const { yaw } = work;
+  return { work, crate: { ...crate, yaw }, bed: { ...bed, yaw }, ...way, yard: pitch.left() };
 }

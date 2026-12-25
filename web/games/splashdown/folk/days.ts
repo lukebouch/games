@@ -148,11 +148,10 @@ function minds(village: Village, f: Folk): boolean {
   if (!p) return false;
   const isCross = (f.cross.get(p.id) ?? 0) > now;
   if (isBusy(f) || village.asleep(f) || now - f.shy <= ticks(isCross ? 2 : 5)) return false;
-  const what = f.act[0];
   const yaw = yawTo(f.at, p.body);
   if (isCross) {
     if (far >= 7) return false;
-    if (what !== SULK || now > f.until - 30) village.stop(f, SULK, yaw + Math.PI, 5);
+    if (f.act[0] !== SULK || now > f.until - 30) village.stop(f, SULK, yaw + Math.PI, 5);
     return true;
   }
   if (now - f.called > ticks(CALLS) && isInSight(village, f, p)) {
@@ -162,13 +161,17 @@ function minds(village: Village, f: Folk): boolean {
     return true;
   }
   if (far >= CLOSE || village.errands.has(p.id) || now - f.called >= ticks(CALLS - 5)) return false;
-  // They turn to them, and wait a while for an answer.
-  if (what !== IDLE || Math.cos(yaw - f.at.yaw) <= 0.9) {
-    if (what !== HAIL || now > f.until) village.stop(f, IDLE, yaw, 3);
+  awaits(village, f, yaw);
+  return true;
+}
+/** They turn to whoever they called to, and wait a while for an answer. */
+function awaits(village: Village, f: Folk, yaw: number) {
+  const now = village.host.ticks;
+  if (f.act[0] !== IDLE || Math.cos(yaw - f.at.yaw) <= 0.9) {
+    if (f.act[0] !== HAIL || now > f.until) village.stop(f, IDLE, yaw, 3);
   } else if (now - f.called < ticks(18)) {
     f.until = Math.max(f.until, now + 60);
   }
-  return true;
 }
 const isInSight = ({ world }: Village, { at }: Folk, { body }: Player) =>
   sees(world, at.x, at.y + 1.6, at.z, body.x, body.y + 1.4, body.z);

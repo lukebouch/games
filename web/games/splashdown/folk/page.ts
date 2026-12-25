@@ -17,11 +17,11 @@ import {
 } from 'three';
 import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../screen/models.ts';
-import { CROSS, DANCE, DUCK, HABIT, HAIL, IDLE, NAP, OFF, SAIL, SULK, WORK } from './act.ts';
+import { CROSS, DANCE, DUCK, HABIT, HAIL, HOVER, IDLE, NAP, OFF, SAIL, SULK, WORK } from './act.ts';
 import { doll, newPose, settle, type Pose } from './doll.ts';
 import { strike } from './stances.ts';
 import { LOOKS } from './looks.ts';
-import { FOLK, OTTOLINE } from './people.ts';
+import { FINCHES, FOLK, GUS, NELL, OTTERS, OTTOLINE, WICK } from './people.ts';
 import { bed, lie, snores } from './props/beds.ts';
 import { camp } from './props/camps.ts';
 import { easel, onEasel } from './props/easel.ts';
@@ -78,7 +78,10 @@ const DOINGS: readonly Doing[] = [
   { act: IDLE, t: 1.6, wet: true, dark: true },
   { act: OFF, rest: -1, pace: 0.9, step: 2, t: 1 },
 ];
-const one = (who: number, n: number, q: Doing, x: number, z: number, yaw: number, far = 0) => {
+/** Which of FOLK, which of those together, and how much there is of them (doll.ts Pose). */
+type Who = { who: number; n?: number; far?: number };
+/** Draws one of them, and says how many boxes that took. */
+const one = ({ who, n = 0, far = 0 }: Who, q: Doing, x: number, z: number, yaw: number) => {
   const k = LOOKS[who][n];
   const p: Pose = Object.assign(newPose(), { n, far, paint: () => SOAKED, rest: 3 }, q);
   const to = p.j.slice();
@@ -117,7 +120,7 @@ function sheet(who: number, n = 0, far = 0) {
   const l = 2.1;
   DOINGS.forEach((q, i) => {
     const row = i < half ? 0 : 1;
-    one(who, n, q, ((half - 1) / 2 - (row ? i - half : i)) * l, row ? -3.2 : 0, 0.45 - (i % 2) * 0.7, far);
+    one({ who, n, far }, q, ((half - 1) / 2 - (row ? i - half : i)) * l, row ? -3.2 : 0, 0.45 - (i % 2) * 0.7);
   });
   look([0, 3.1, -13.4], [0, 0.95, -1.5], 31, 9);
 }
@@ -127,8 +130,8 @@ function parade(off = 0, far = 0) {
   let x = -12;
   LOOKS.forEach((all, who) => {
     all.forEach((_, n) => {
-      one(who, n, { act: IDLE, t: 1 + who }, x, n > 0 && who === 8 ? 0.5 : 0, 0.25, far);
-      x += who === 8 && n ? 0.95 : 1.65;
+      one({ who, n, far }, { act: IDLE, t: 1 + who }, x, n > 0 && who === OTTERS ? 0.5 : 0, 0.25);
+      x += who === OTTERS && n ? 0.95 : 1.65;
     });
   });
   man(x, 0, 0.25);
@@ -139,7 +142,7 @@ function parade(off = 0, far = 0) {
 /** Closer: only one of them, from the front, the side and behind. */
 function close(who: number, n = 0, act = WORK, t = 3.2) {
   boxes.begin();
-  [0.3, -1.1, 2.6].forEach((yaw, i) => one(who, n, { act, t, rest: 4 }, 2.6 - i * 2.6, 0, yaw));
+  [0.3, -1.1, 2.6].forEach((yaw, i) => one({ who, n }, { act, t, rest: 4 }, 2.6 - i * 2.6, 0, yaw));
   look([0, 1.9, -7.6], [0, 1.12, 0], 32, 6);
 }
 const setting = (far: number, dark = false): Setting => ({
@@ -158,13 +161,11 @@ function home(who: number, eye: readonly number[] = [-3.6, 3.4, -7.4], dark = fa
   boxes.begin();
   LOOKS[who].forEach((_, n) =>
     one(
-      who,
-      n,
+      { who, n, far },
       { act: WORK, t: 3.2, rest: 4, dark },
-      n && who === 3 ? 1 : 0,
-      n && who === 8 ? 0.3 + n * 0.95 : 0,
+      n && who === FINCHES ? 1 : 0,
+      n && who === OTTERS ? 0.3 + n * 0.95 : 0,
       0,
-      far,
     ),
   );
   props(r.reset(), who, o);
@@ -174,7 +175,7 @@ function home(who: number, eye: readonly number[] = [-3.6, 3.4, -7.4], dark = fa
     r.pop();
   }
   if (dark) {
-    bed(r.reset().move(3.4, 0, 0.6), who, o, false, who === 3);
+    bed(r.reset().move(3.4, 0, 0.6), who, o, false, who === FINCHES);
   } else {
     camp(r.reset().move(3.4, 0, 0.6), who, o);
   }
@@ -193,14 +194,14 @@ function ways() {
   hatch(r.reset().move(-0.6, 0, 0), 1, 0, o);
   hatch(r.reset().move(-3, 0, -2), 0, 0, o);
   boat(r.reset().move(2.4, 0.2, 0).ry(0.6), '#3f86a8', 0.8, o);
-  one(5, 0, { act: SAIL, t: 1, rest: 3 }, 2.4, 0, 0.6 + Math.PI);
+  one({ who: NELL }, { act: SAIL, t: 1, rest: 3 }, 2.4, 0, 0.6 + Math.PI);
   bed(r.reset().move(6, 0, 1.5).ry(0.5), 3, o, true, true);
   snores(r.reset().move(6, 1.4, 2), 1.2, 0);
-  one(6, 0, { act: OFF, rest: -1, pace: 0.6, step: 1 }, 5, -2.4, 0.7);
+  one({ who: GUS }, { act: OFF, rest: -1, pace: 0.6, step: 1 }, 5, -2.4, 0.7);
   suitcase(r.reset().move(4.3, 0.66, -2.2).ry(0.7), '#7a5638');
   suitcase(r.reset().move(3, 0, -3), '#c0503e', true);
   bunch(r.reset().move(9.4, 0, 2), 1, 1, 0);
-  one(1, 0, { act: 14, t: 1 }, 9.4, 2, 0.4);
+  one({ who: WICK }, { act: HOVER, t: 1 }, 9.4, 2, 0.4);
   for (const [i, k] of THINGS.entries())
     thing(
       r
@@ -216,7 +217,7 @@ function ways() {
 const lying = (who: number) => {
   boxes.begin();
   const r = boxes.rig;
-  bed(r.reset(), who, setting(0, true), true, who === 3);
+  bed(r.reset(), who, setting(0, true), true, who === FINCHES);
   LOOKS[who].forEach((k, n) => {
     const p = Object.assign(newPose(), { act: NAP, rest: 2, shut: true, n, less: 'hat' });
     strike(k, p, p.j);
@@ -232,7 +233,7 @@ const counts = () =>
           [0, 1, 2]
             .map(f => {
               boxes.begin();
-              return one(who, n, { act: WORK, t: 1 }, 0, 0, 0, f);
+              return one({ who, n, far: f }, { act: WORK, t: 1 }, 0, 0, 0);
             })
             .join('/'),
         )

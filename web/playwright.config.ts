@@ -29,8 +29,9 @@ export default defineConfig({
   },
   // Tests tagged @software are about drawing without a graphics card, or need it.
   projects: metal ? [
+    // One at a time, as two starve each other, and first, so that the quick ones run beside them.
+    { name: 'software', grep: /@software/, workers: 1 },
     { name: 'metal', grepInvert: /@software/, use: { launchOptions: { args: [...args, '--ignore-gpu-blocklist', '--use-angle=metal'] } } },
-    { name: 'software', grep: /@software/ },
   ] : [{ name: 'software' }],
   webServer: {
     command: 'npm run start',

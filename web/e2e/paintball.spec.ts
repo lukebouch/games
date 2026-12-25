@@ -154,7 +154,7 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   expect(bakes).toHaveLength(1);
 });
 
-test('a lighting they chose that is too slow is lowered a step at a time, only when they say so, and never blurs', async ({ visit }) => {
+test('a lighting they chose that is too slow is lowered a step at a time, only when they say so, and never blurs', { tag: '@software' }, async ({ visit }) => {
   // Drawn without a graphics card this is slow whatever the machine.
   const g = await visit('Host', { deviceScaleFactor: 1.5, viewport: { width: 1000, height: 640 } }), slowly = { timeout: 120_000 };
   await create(g);
@@ -187,7 +187,8 @@ test('a lighting they chose that is too slow is lowered a step at a time, only w
   expect(await chosen()).toBe('"Medium"');
 });
 
-test('saved Ultra renders Lantern Express at night without fetching daylight', async ({ visit }) => {
+// On a Mac's graphics card, headless Chromium has WebGPU, and refuses one of Ultra's shaders there.
+test('saved Ultra renders Lantern Express at night without fetching daylight', { tag: '@software' }, async ({ visit }) => {
   const g = await visit('Host', { viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];
   g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });

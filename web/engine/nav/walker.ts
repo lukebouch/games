@@ -14,6 +14,12 @@ const PATIENCE = 60;
 
 const flatFar = (to: Way, b: Body) => Math.hypot(to.x - b.x, to.z - b.z);
 
+/** How hard to make for the next way: hardest on a ladder or in the air, and softest where there is an edge near. */
+function eagerness(b: Body, next: Way, careful: boolean) {
+  if (next.ladder || (next.by === 'jump' && !b.ground)) return 10;
+  return careful ? 2.5 : 8;
+}
+
 /** Pass a yaw to look somewhere else on the way, and add buttons and pitch as you please. */
 export class Walker {
   readonly nav: Nav;
@@ -68,16 +74,14 @@ export class Walker {
     // That may have found them another way.
     const after = this.ways[1];
     const careful = next.by !== 'walk' || after?.by !== 'walk';
-    if (next.low || (after?.low && far < 0.6)) this.buttons |= HOLD_CROUCH;
-    if (next.by === 'jump' && b.ground && far < 1.2) this.buttons |= HOLD_JUMP;
+    this.press(b, next, after, far);
 
     let wx = this.aimX - b.x;
     let wz = this.aimZ - b.z;
     if (careful || rung || this.back > 0 || far < STRAIGHT) {
       // Harder while crouched, which is slow, or an edge is never quite stepped off.
       const push = this.buttons & HOLD_CROUCH && b.ground ? TUCK / CROUCH : 1;
-      const eager = next.ladder || (next.by === 'jump' && !b.ground);
-      const hard = eager ? 10 : careful ? 2.5 : 8;
+      const hard = eagerness(b, next, careful);
       // Each axis by itself, so being a hair out of line with a gap is soon put right.
       wx = pull(wx, hard, push);
       wz = pull(wz, hard, push);
@@ -96,6 +100,12 @@ export class Walker {
     const s = Math.sin(look);
     const c = Math.cos(look);
     return tidy({ b: this.buttons, side: wx * c - wz * s, fwd: -wx * s - wz * c, yaw: look, pitch: 0 });
+  }
+
+  /** Ducks for what is low and jumps for a jump, a little before getting there. */
+  private press(b: Body, next: Way, after: Way | undefined, far: number) {
+    if (next.low || (after?.low && far < 0.6)) this.buttons |= HOLD_CROUCH;
+    if (next.by === 'jump' && b.ground && far < 1.2) this.buttons |= HOLD_JUMP;
   }
 
   /** Lets go of the ways they have got to: through corners a little early, but exactly onto the far side of a jump. */

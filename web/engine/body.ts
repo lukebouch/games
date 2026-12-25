@@ -163,9 +163,7 @@ export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, t
   const dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
   const held = b.ground || b.climb || !!lift;
-  // With the elytra, a double tap of jump ending in the air flies where they look rather than walks, until they land.
-  if (!wings || held || b.wade) delete b.glide;
-  else if (twice) b.glide = true;
+  spreadWings(b, wings && !held && !b.wade, twice);
   if (!b.glide && (held || len)) speedUp(b, dx, dz, held, b.pace ?? pace);
 
   const ladder = lift ? null : ladderAt(w, b.x, b.y, b.z, R);
@@ -173,21 +171,32 @@ export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, t
   if (b.glide && !b.climb) fly(b, k);
   else if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
 
-  let steps: Steps = false;
-  if (b.climb || lift) steps = 'up';
-  else if (walking) steps = 'both';
+  const steps = stepsNow(b, lift, walking);
   walk(w, b, 0, b.vx * TICK, h, steps);
   walk(w, b, 2, b.vz * TICK, h, steps);
   hem(w, b);
-  if (!w.sheer && !lift && !ladder && !b.crouch && k.b & K.JUMP && fwd > 0.3 && facesWall(w, b, dx, dz, k.yaw, h)) {
+  const free = !w.sheer && !lift && !ladder && !b.crouch;
+  if (free && k.b & K.JUMP && fwd > 0.3 && facesWall(w, b, dx, dz, k.yaw, h)) {
     b.climb = true;
     b.vy = G.CLIMB;
   }
   settle(w, b, h, lift, walking);
-  if (b.y < -30) {
+  if (b.y < LOST) {
     b.y = groundAt(w, b.x, b.z);
     b.vy = 0;
   }
+}
+/** Anyone this far down has fallen out of the world, and is put back on the ground. */
+const LOST = -30;
+
+/** With the elytra, a double tap of jump ending in the air flies where they look rather than walks, until they land. */
+function spreadWings(b: Body, may: boolean, twice: boolean) {
+  if (!may) delete b.glide;
+  else if (twice) b.glide = true;
+}
+function stepsNow(b: Body, lift: Lift | null, walking: boolean): Steps {
+  if (b.climb || lift) return 'up';
+  return walking ? 'both' : false;
 }
 
 /** Keeps track of presses of jump, and says whether this tick's is the second of a double tap. */

@@ -45,7 +45,7 @@ const SKIES = {
   moon: seen.moon,
 };
 
-export function farShape(b: Far) {
+function farShape(b: Far) {
   const g = new BufferGeometry();
   const n = b.pos.length / 12;
   const idx = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6);

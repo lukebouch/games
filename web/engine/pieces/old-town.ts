@@ -3,7 +3,7 @@ import { both } from './parts.ts';
 import { num, piece } from './piece.ts';
 
 export const LEMON = '#ffdc35';
-export const PINE = '#195f50';
+const PINE = '#195f50';
 export const OAK = '#8a4929';
 
 // Tall spires along the lanes. Keep the trunks bare at eye level and the lines tied

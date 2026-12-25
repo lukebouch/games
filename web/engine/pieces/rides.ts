@@ -1,7 +1,10 @@
 // The rails and the vehicles use the same curve. Only the foundations, piers and stations are solid.
+import { glow, TAU } from './parts.ts';
 import type { Kit } from '../kit.ts';
 import { piece } from './piece.ts';
 import type { TrackPoint } from '../world.ts';
+
+export { glow } from './parts.ts';
 
 export const ivory = '#fff0ce';
 export const cherry = '#e42b47';
@@ -9,8 +12,6 @@ export const navy = '#263859';
 export const gold = '#ffbd22';
 export const mint = '#19cbb9';
 export const colours = [cherry, '#ff7634', gold, '#8dce37', mint, '#2488ed', '#9252d7', '#f04a96'];
-export const tau = 2 * Math.PI;
-export const glow = { glow: true };
 
 export function beam(k: Kit, a: TrackPoint, b: TrackPoint, w: number, h: number, c: string, lit = false, lap = 0.05) {
   const dx = b[0] - a[0];
@@ -125,8 +126,8 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
   );
   k.moving({ kind: 'ferris', x: 0, y, z: 0, yaw: 0, lit: true }, () => {
     const point = (i: number, radius: number, z: number): TrackPoint => [
-      radius * Math.cos((i * tau) / n),
-      y + radius * Math.sin((i * tau) / n),
+      radius * Math.cos((i * TAU) / n),
+      y + radius * Math.sin((i * TAU) / n),
       z,
     ];
     for (let i = 0; i < n; i++) {
@@ -160,7 +161,7 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
     }
   });
   for (let i = 0; i < n; i++) {
-    const angle = (i * tau) / n;
+    const angle = (i * TAU) / n;
     const x = r * Math.cos(angle);
     const h = y + r * Math.sin(angle);
     const c = colours[i % 8];
@@ -190,7 +191,7 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
   for (const bob of [0, 1, -1])
     k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob, lit: true }, () => {
       for (let i = 0; i < n; i++) {
-        const a = (tau * i) / n;
+        const a = (TAU * i) / n;
         const c = i % 2 ? cherry : ivory;
         const box = (w: number, h: number, d: number, colour: string, radius: number, y: number, x = 0, lit = false) =>
           k.deco(w, h, d, colour, Math.sin(a) * radius + Math.cos(a) * x, y, Math.cos(a) * radius - Math.sin(a) * x, {

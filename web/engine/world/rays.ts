@@ -8,6 +8,8 @@ const GROUND = -1;
 const NOTHING = -2;
 const clampIndex = (n: number, last: number) => (n < 0 ? 0 : n > last ? last : n);
 
+// `cast` and `enter` are kept whole, as every ball and every look a robot takes goes through them.
+
 /** The first thing that stops balls and sight along a ray, whose direction must be of length 1. */
 export function cast(
   w: World,
@@ -93,16 +95,11 @@ export function cast(
   }
   if (box === NOTHING) return null;
   if (box >= 0) axis = faceOf(b, box * 6, ox, oy, oz, dx, dy, dz, ix, iy, iz);
-  return {
-    x: ox + dx * best,
-    y: oy + dy * best,
-    z: oz + dz * best,
-    nx: axis === 0 ? facing(dx) : 0,
-    ny: axis === 1 ? (box === GROUND ? 1 : facing(dy)) : 0,
-    nz: axis === 2 ? facing(dz) : 0,
-    dist: best,
-    box,
-  };
+  const hit = { x: ox + dx * best, y: oy + dy * best, z: oz + dz * best, nx: 0, ny: 0, nz: 0, dist: best, box };
+  if (axis === 0) hit.nx = facing(dx);
+  else if (axis === 2) hit.nz = facing(dz);
+  else hit.ny = box === GROUND ? 1 : facing(dy);
+  return hit;
 }
 const facing = (d: number) => (d > 0 ? -1 : 1);
 /** How far along it goes off the map along an axis, or -1 if it is never on it. */

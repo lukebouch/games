@@ -1,15 +1,15 @@
 // Adventure Island. Walkable architecture and scenery at street level.
 import { type Kit, RISE, RUN, STAIR_L, STAIR_W, door, win } from '../kit.ts';
-import { letters } from './parts.ts';
+import { letters, glow, both } from './parts.ts';
 import { choice, colour, num, piece } from './piece.ts';
+
+export { glow, both } from './parts.ts';
 
 export const cream = '#fff2ce';
 export const navy = '#263859';
-export const cherry = '#e42b47';
+const cherry = '#e42b47';
 export const gold = '#ffbd22';
 export const teal = '#109eaa';
-export const glow = { glow: true };
-export const both = [-1, 1];
 export const candy = [cherry, gold, '#38d4c3', '#ff72aa', '#7663e6'];
 
 export function marquee(k: Kit, text: string, y: number, z: number, size: number, c: string, depth = 0.5) {

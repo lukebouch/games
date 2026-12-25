@@ -1,7 +1,7 @@
 // Alpine Pass: the herd going up to the alp and what lives on the crag, old snow, meadows, larches, and the marks along
 // the trail.
 import { type Flags, hash, type Kit } from '../kit.ts';
-import { beam, both, BRASS, DARK, INK, IRON } from './parts.ts';
+import { beam, both, BRASS, DARK, INK, IRON, TAU } from './parts.ts';
 import { choice, colour, num, piece, yes } from './piece.ts';
 import type { TrackPoint } from '../world.ts';
 
@@ -261,7 +261,6 @@ const ALP: [keyof typeof FLOWERS, number][] = [
 ];
 const MEADOW = ['#8fca5e', '#9fd36c'];
 const TUFT = '#4f8f3e';
-const TAU = Math.PI * 2;
 /** Which flower blooms in a clump: neighbouring clumps mostly agree, so colours lie in drifts. */
 function flowerAt(x: number, z: number, seed: number, kinds: [keyof typeof FLOWERS, number][]) {
   let f = (Math.sin(x * 0.29 + seed * 1.7) + Math.sin(z * 0.33 + x * 0.12 - seed * 0.9) + 2) * 0.62 + seed * 0.37;

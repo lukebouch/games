@@ -2,7 +2,7 @@
 import { hash } from '../kit.ts';
 import { num, piece } from './piece.ts';
 
-export const WATER = '#52dfe0';
+const WATER = '#52dfe0';
 export const POUR = '#9eeaf5';
 export const FOAM = '#f2ffff';
 export const SPRAY = '#f4fdff';

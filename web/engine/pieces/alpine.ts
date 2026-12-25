@@ -2,8 +2,10 @@
 // A `look` changes only decoration: what is solid and what is lit is the same in every look, so the two villages play
 // alike.
 import { type Axis, type Kit, type Opening, type Rect, cut } from '../kit.ts';
-import { both } from './parts.ts';
+import { both, glow } from './parts.ts';
 import { colour, num, piece } from './piece.ts';
+
+export { glow } from './parts.ts';
 
 export const LARCH = '#b8784d';
 export const LARCH2 = '#7a5236';
@@ -14,7 +16,7 @@ export const SLATE = '#6c717c';
 export const PLASTER = '#f2ead8';
 export const SNOW = '#f4f8fc';
 export const SNOW2 = '#d5e3f0';
-export const ICE = '#a9d8ee';
+const ICE = '#a9d8ee';
 export const GRANITE = '#8e929c';
 export const GRANITE2 = '#787d89';
 export const GRANITE3 = '#a3a7b0';
@@ -34,7 +36,6 @@ export const LIT = '#ffd98a';
 export const EMBER = '#ff8a3c';
 export const INK = '#2d3142';
 export const FUR = '#6b4528';
-export const glow = { glow: true };
 export type Flags = NonNullable<Parameters<Kit['deco']>[7]>;
 
 /** A box by its corners, with u across `ax` and v along it. */

@@ -127,15 +127,16 @@ export class Places {
       }
     }
     // In an elevator, every stop is somewhere to stand.
-    if (lifted) {
-      for (const l of lifts) {
-        if (within(l, x, z)) for (const stop of l.stops) this.addTop(stop, 0);
-      }
-    }
+    if (lifted) this.addStops(lifts, x, z);
     this.sortTops();
     for (let t = 0; t < this.topCount; t++) this.tryTop(x, z, t, highest);
   }
 
+  private addStops(lifts: readonly Lift[], x: number, z: number) {
+    for (const l of lifts) {
+      if (within(l, x, z)) for (const stop of l.stops) this.addTop(stop, 0);
+    }
+  }
   private gatherBoxes(c: number, x: number, z: number, standable: boolean) {
     const { start, ids, b } = this.w.grid;
     for (let j = start[c]; j < start[c + 1]; j++) {

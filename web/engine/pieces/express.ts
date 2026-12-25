@@ -4,7 +4,7 @@ import { link } from './parts.ts';
 import { piece } from './piece.ts';
 import type { TrackPoint } from '../world.ts';
 
-export { glow, link } from './parts.ts';
+export { glow, link, both } from './parts.ts';
 
 export const paper = '#ffc46b';
 export const paperRib = '#e48a3c';
@@ -12,7 +12,6 @@ export const tassel = '#d83a2a';
 export const stone = '#c2b8a6';
 export const stoneDark = '#9d927f';
 export const white = '#fbf6ea';
-export const both = [-1, 1] as const;
 export const Q = Math.PI / 4;
 export type Look = { glow?: boolean; breeze?: number; rx?: number; ry?: number; rz?: number };
 export type P3 = TrackPoint;

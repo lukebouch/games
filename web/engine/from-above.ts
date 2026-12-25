@@ -10,7 +10,7 @@ const RUNGS = '#f4ecd6';
 
 const mixes = new Map<string, string>();
 /** Between two colours, `t` of the way to the second. */
-export function mix(a: string, b: string, t: number): string {
+function mix(a: string, b: string, t: number): string {
   const key = a + b + t.toFixed(2);
   const known = mixes.get(key);
   if (known) return known;

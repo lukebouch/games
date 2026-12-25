@@ -97,11 +97,7 @@ export class Buildings extends Props {
       this.lanterns(plan, ops, y);
       const holes: Rect[] = [];
       if (!last || (flat && !o.noHatch)) {
-        stairs = (!f && o.stair) || stairSide(plan, ops, stairs);
-        if (!stairs || !hasRoomForStairs(plan, ops, stairs))
-          throw new Error(
-            `No wall for stairs in the house at ${x}, ${z}: it must be at least ${STAIR_L + 2.4} long, with no door`,
-          );
+        stairs = stairSide(plan, ops, f ? undefined : o.stair, stairs);
         holes.push(this.flight(stairs, inside, y));
       }
       if (f === 0 && inner && Math.min(w, d) > 5) {
@@ -243,9 +239,14 @@ function hasRoomForStairs({ inside: [x0, z0, x1, z1] }: Plan, ops: Openings, s: 
   const length = s === 'e' || s === 'w' ? z1 - z0 : x1 - x0;
   return length >= STAIR_L + 1.6 && !ops[s].some(o => o[2] < 0.6);
 }
-/** The wall for the next stairs. Never the side the last flight came up on, whose hole is there. */
-function stairSide(plan: Plan, ops: Openings, was: Side | undefined): Side | undefined {
+/** The wall for the next stairs, which is `asked` if that is given. Never the side the last flight came up on, whose hole is there. */
+function stairSide(plan: Plan, ops: Openings, asked: Side | undefined, was: Side | undefined): Side {
   const sides: Side[] = ['w', 'e', 'n', 's'];
   if (was) sides.unshift(FACING[was]);
-  return sides.find(s => s !== was && hasRoomForStairs(plan, ops, s));
+  const side = asked ?? sides.find(s => s !== was && hasRoomForStairs(plan, ops, s));
+  if (side && hasRoomForStairs(plan, ops, side)) return side;
+  const { x, z } = plan;
+  throw new Error(
+    `No wall for stairs in the house at ${x}, ${z}: it must be at least ${STAIR_L + 2.4} long, with no door`,
+  );
 }

@@ -3,6 +3,8 @@ import { type Axis, cut, type Flags, type Kit, type Opening, type Rect, spin, tu
 import type { Mechanism } from '../../world.ts';
 import { bar, both, INK, word } from '../parts.ts';
 
+export { glow } from '../parts.ts';
+
 export const SACK = '#e2d3ae';
 export const RED = '#c8402f';
 export const IVORY = '#fff1c6';
@@ -12,7 +14,6 @@ export const FLAME = '#fff0b0';
 export const GLASS = '#bfe6ee';
 export const SKY = '#a4d4ee';
 export const CANDY = ['#e4572e', TEAL, '#f2c14a', '#7fb069', SKY];
-export const glow = { glow: true };
 // Signboards and porches share a pot of paint. Keep these dark enough to
 // carry the big cream letters even on the bank that catches the rising sun.
 const ENAMEL: Record<string, string> = {

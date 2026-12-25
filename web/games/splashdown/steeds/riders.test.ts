@@ -35,16 +35,15 @@ function offFor(id: number, foe: { x: number; y: number; z: number }) {
     hid: () => false,
   } as unknown as Host;
   let left = 0;
-  const r = riders(
-    host,
-    () => landOf(w),
-    () => ({ wide: 1, tall: 2.4, step: 0.56, wade: 0.7 }),
-    () => [q],
-    () => true,
-    () => {
+  const r = riders(host, {
+    land: () => landOf(w),
+    needs: () => ({ wide: 1, tall: 2.4, step: 0.56, wade: 0.7 }),
+    ones: () => [q],
+    free: () => true,
+    leave: () => {
       left++;
     },
-  );
+  });
   assert.equal(r.heed(p, to), q);
   r.set(p);
   (p.body as unknown as { mount: Steed }).mount = q;

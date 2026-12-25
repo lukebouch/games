@@ -34,15 +34,14 @@ function outFor(id: number, foe: { x: number; y: number; z: number }) {
     hid: () => false,
   } as unknown as Host;
   let left = 0;
-  const c = chauffeur(
-    host,
-    () => 1,
-    () => at,
-    () => q,
-    () => {
+  const c = chauffeur(host, {
+    count: () => 1,
+    beside: () => at,
+    free: () => q,
+    leave: () => {
       left++;
     },
-  );
+  });
   assert.equal(c.heed(p, { x: X + 100, y: Y, z: Z }), at);
   c.set(p);
   (p.body as unknown as { drive: Drive }).drive = q;

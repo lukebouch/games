@@ -1,234 +1,176 @@
-// Robots in the saddle: one bound for somewhere far off gets on an animal that stands by its way, rides as near as it
-// gets, and walks the rest. It gets off to fight.
-import { angle, mod } from '../../../kit/math.ts';
+// Robots in the saddle: they get on an animal that stands by their way, and look out a way round for it as they go. They
+// get off to fight.
+import { angle } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import type { Step } from '../../../engine/inbox.ts';
 import type { Player } from '../fight/players.ts';
 import * as K from '../fight/messages.ts';
-import { sees } from '../../../engine/world.ts';
+import { Trips, apart, onFoot, type Trip } from '../fleet/trips.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 import { dreadOf } from '../tempest/great.ts';
 import { can, cellAt, route, walks, type Land, type Needs } from '../wildlife/land.ts';
 import type { Name } from './kinds.ts';
 import type { Steed } from './move.ts';
 
-/**
- * How far off a place must be to be worth riding to, how far they go out of their way to an animal, how much longer
- * that may make it, and how often they think of it.
- */
-const FAR = 60;
+const HABITS = { far: 60, longer: 1.25, fancy: 0.6, lasts: 45, slow: 4, rests: 35 };
+/** How far they go out of their way to an animal, on the level and up or down, in metres. */
 const NEAR = 30;
-const LONGER = 1.25;
-const FANCY = 0.6;
-/**
- * Seconds they try to get to one, ride at the most, may go without getting any nearer, and leave them all alone after.
- */
-const WALK = 14;
-const RIDE = 45;
-const SLOW = 4;
-const ENOUGH = 35;
-/** How near to where they are going they get off, and how near one of the other side in sight makes them. */
-const THERE = 9;
-const FOE = 26;
+const LEVEL = 4;
+/** Ticks they take to pull up, at the most. */
+const PULLS_UP = 80;
 /** How far ahead they plan their way, in metres, how often, in ticks, and how near a corner is as good as there. */
 const PLANS = 46;
 const AGAIN = 75;
 const CORNER = 3;
+/** How far about somewhere that can't be walked on they look for somewhere that can. */
+const ABOUT = [
+  [0, 0],
+  [4, 0],
+  [-4, 0],
+  [0, 4],
+  [0, -4],
+  [8, 8],
+  [-8, -8],
+] as const;
 /** Which way they try when there is no way round to be found, off the straight one, in radians. */
 const FAN = [0, 0.4, -0.4, 0.9, -0.9, 1.5, -1.5, 2.3, -2.3];
-/** What they'd ride: none of those that are slow, or only at sea. */
-export const rides = (kind: Name) => kind !== 'tortoise' && kind !== 'dolphin';
+/** The furthest they turn their eyes in a tick, in radians. */
+const TURNS = 0.09;
+/** Whether they'd ride one: none of those that are slow, or only at sea. */
+const rides = (kind: Name) => kind !== 'tortoise' && kind !== 'dolphin';
 
-type Trip = {
-  to: Spot;
-  /** Which one they are after or on. */ id: number;
-  till: number;
-  on: boolean;
-  /** The nearest they have been, and when. */ best: number;
-  at: number;
-  way: number[];
+type Rides = Trip & {
+  /** Corners of the way they go, x and z of each, and when they next plan it. */ way: number[];
   plan: number;
 };
+export type Choice = {
+  land(): Land;
+  /** What each kind needs of the ground with somebody on its back. */ needs(kind: Name): Needs;
+  ones(): readonly Steed[];
+  /** Whether that one would have them. */ free(id: number): boolean;
+  /** Gets them off. */ leave(p: Player): void;
+};
 
-/** `ones` are those there are, `free` whether one would have them, and `leave` gets them off. */
-export function riders(
-  host: Host,
-  land: () => Land,
-  needs: (kind: Name) => Needs,
-  ones: () => readonly Steed[],
-  free: (id: number) => boolean,
-  leave: (p: Player) => void,
-) {
-  const w = host.world;
-  const trips = new Map<number, Trip>();
-  const tired = new Map<number, number>();
-  const asked = new Map<number, Spot>();
-  const fled = new Set<number>();
-  const after = (seconds: number) => host.ticks + seconds * 60;
-  const off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-  const done = (p: Player) => {
-    trips.delete(p.id);
-    tired.set(p.id, after(ENOUGH));
-  };
-  /** Corners of a way there, or as far toward it as they look, or null. */
-  function plan(q: Steed, to: Spot): number[] {
-    const l = land();
-    const n = needs(q.kind);
-    const far = off(q, to);
-    const way = Math.atan2(q.x - to.x, q.z - to.z);
-    for (const by of far > PLANS ? [PLANS, PLANS * 0.6] : [far]) {
-      const x = q.x - Math.sin(way) * by;
-      const z = q.z - Math.cos(way) * by;
-      const end = [
-        [0, 0],
-        [4, 0],
-        [-4, 0],
-        [0, 4],
-        [0, -4],
-        [8, 8],
-        [-8, -8],
-      ]
-        .map(([a, b]) => [x + a, z + b] as const)
-        .find(([a, b]) => can(l, n, cellAt(l, a, b)));
-      const r = end && route(l, n, q.x, q.z, end[0], end[1]);
-      if (r) return r;
-    }
-    // Nothing planned: whichever way is open for longest, and least out of their way.
-    let best = way;
-    let most = -1;
-    for (const a of FAN) {
-      const s = walks(l, n, q.x, q.z, q.x - Math.sin(way + a) * 22, q.z - Math.cos(way + a) * 22) * (1.2 + Math.cos(a));
-      if (s > most) {
-        most = s;
-        best = way + a;
-      }
-    }
-    return [q.x - Math.sin(best) * 16, q.z - Math.cos(best) * 16];
+/** Corners of a way there, or as far toward it as they look. */
+function plan(land: Land, needs: Needs, q: Steed, to: Spot): number[] {
+  const far = apart(q, to);
+  const way = Math.atan2(q.x - to.x, q.z - to.z);
+  for (const by of far > PLANS ? [PLANS, PLANS * 0.6] : [far]) {
+    const x = q.x - Math.sin(way) * by;
+    const z = q.z - Math.cos(way) * by;
+    const end = ABOUT.find(([a, b]) => can(land, needs, cellAt(land, x + a, z + b)));
+    const corners = end && route(land, needs, q.x, q.z, x + end[0], z + end[1]);
+    if (corners) return corners;
   }
+  // Nothing planned: whichever way is open for longest, and least out of their way.
+  let best = way;
+  let most = -1;
+  for (const a of FAN) {
+    const open = walks(land, needs, q.x, q.z, q.x - Math.sin(way + a) * 22, q.z - Math.cos(way + a) * 22);
+    const good = open * (1.2 + Math.cos(a));
+    if (good > most) {
+      most = good;
+      best = way + a;
+    }
+  }
+  return [q.x - Math.sin(best) * 16, q.z - Math.cos(best) * 16];
+}
+
+export function riders(host: Host, stable: Choice) {
+  const trips = new Trips<Rides>(host, HABITS);
+  /** Those who are riding away from a twister or an avalanche. */
+  const fled = new Set<number>();
+  /** The nearest that stands by their way, or null. */
+  function byTheWay(p: Player, to: Spot): Steed | null {
+    const b = jumper(p);
+    let best: Steed | null = null;
+    let near = NEAR;
+    for (const q of stable.ones()) {
+      const d = apart(b, q);
+      if (!rides(q.kind) || d > near || Math.abs(q.y - b.y) > LEVEL || !trips.onTheWay(b, q, to)) continue;
+      if (!stable.free(q.id) || trips.claimed(q.id)) continue;
+      near = d;
+      best = q;
+    }
+    return best;
+  }
+  const atCorner = (q: Steed, [x, z]: readonly number[]) => Math.hypot(x - q.x, z - q.z) < CORNER;
+  /** Brings `trip.way` up to date: nobody rides into a twister, or on down before an avalanche. */
+  function lookOut(p: Player, q: Steed, trip: Rides) {
+    const planTo = (to: Spot) => {
+      trip.way = plan(stable.land(), stable.needs(q.kind), q, to);
+      trip.plan = host.ticks + AGAIN;
+    };
+    const dread = dreadOf(host.world);
+    const near = dread ? Math.max(0.1, apart(q, dread)) : 1;
+    if (dread && near < dread.r * 1.3) {
+      trip.at = host.ticks;
+      if (host.ticks > trip.plan || !fled.has(p.id)) {
+        planTo({ x: q.x + ((q.x - dread.x) / near) * PLANS, y: q.y, z: q.z + ((q.z - dread.z) / near) * PLANS });
+        fled.add(p.id);
+      }
+    } else {
+      fled.delete(p.id);
+    }
+    while (trip.way.length > 2 && atCorner(q, trip.way)) trip.way.splice(0, 2);
+    if (!trip.way.length || host.ticks > trip.plan || atCorner(q, trip.way)) planTo(trip.to);
+  }
+
   return {
     /** Off to the saddle first, if one stands by the way to where they were going. */
     heed(p: Player, to: Spot | null): Spot | null {
+      if (!to || !onFoot(p)) return to;
       const b = jumper(p);
-      const t = trips.get(p.id);
-      if (!to || !isRobot(p.id) || b.drive || b.seat || b.rail || b.swim) return to;
+      const trip = trips.of(p);
       if (b.mount) {
-        if (t) t.to = to;
+        if (trip) trip.to = to;
         return to;
       }
-      const all = ones();
-      if (t && !t.on) {
-        if (free(t.id) && host.ticks < t.till && off(all[t.id], b) < NEAR * 1.5) {
-          t.to = to;
-          return all[t.id];
+      if (trip && !trip.aboard) {
+        const q = stable.ones()[trip.id];
+        if (stable.free(trip.id) && host.ticks < trip.till && apart(q, b) < NEAR * 1.5) {
+          trip.to = to;
+          return q;
         }
-        done(p);
+        trips.done(p);
       }
-      const far = off(b, to);
-      const was = asked.get(p.id);
-      if (far < FAR || b.tide || host.ticks < (tired.get(p.id) ?? 0) || (was && off(was, to) < 1)) return to;
-      // Once for each place they set out for, so that not everyone always does.
-      asked.set(p.id, to);
-      if (host.rnd() > FANCY) return to;
-      let best: Steed | null = null;
-      let near = NEAR;
-      for (const q of all) {
-        const d = rides(q.kind) ? off(b, q) : 99;
-        if (
-          d > near ||
-          Math.abs(q.y - b.y) > 4 ||
-          d + off(q, to) > far * LONGER ||
-          !free(q.id) ||
-          [...trips.values()].some(o => o.id === q.id)
-        )
-          continue;
-        near = d;
-        best = q;
-      }
+      const best = trips.tempted(p, to) ? byTheWay(p, to) : null;
       if (!best) return to;
-      trips.set(p.id, { to, id: best.id, till: after(WALK), on: false, best: 1e9, at: 0, way: [], plan: 0 });
+      trips.start(p, to, best.id, { way: [], plan: 0 });
       return best;
     },
-    /** Whether they mean to get on that one. */
-    wants: (p: Player) => {
-      const t = trips.get(p.id);
-      return t && !t.on ? t.id : -1;
-    },
-    set(p: Player) {
-      const t = trips.get(p.id);
-      if (t) {
-        t.on = true;
-        t.till = after(RIDE);
-        t.best = 1e9;
-        t.at = host.ticks;
-      }
-    },
+    /** Which one they mean to get on, or -1. */
+    wants: (p: Player) => trips.wants(p),
+    set: (p: Player) => trips.board(p),
     out(p: Player) {
-      trips.delete(p.id);
+      trips.forget(p);
       fled.delete(p.id);
     },
     /** What a robot in the saddle does this tick, or null for one that isn't. */
     steps(p: Player): Step[] | null {
       const b = jumper(p);
       const q = b.mount;
-      const t = trips.get(p.id);
       if (!q || !isRobot(p.id)) return null;
-      const far = t ? off(q, t.to) : 0;
-      if (t && far < t.best - 1.5) {
-        t.best = far;
-        t.at = host.ticks;
-      }
-      const foe =
-        host.ticks % 10 === mod(p.id, 10) &&
-        host.players.some(
-          o =>
-            o.alive &&
-            o !== p &&
-            !(host.teams && o.team === p.team) &&
-            off(o.body, b) < FOE &&
-            !jumper(o).aboard &&
-            !host.hid(p, { x: b.x, y: b.y + 1.6, z: b.z }, o) &&
-            sees(w, b.x, b.y + 1.6, b.z, o.body.x, o.body.y + 1.2, o.body.z),
-        );
-      if (!t || foe || far < THERE || host.ticks > t.till || host.ticks - t.at > SLOW * 60) {
+      const trip = trips.of(p);
+      const far = trip ? apart(q, trip.to) : 0;
+      if (trip) trips.follow(trip, far);
+      const foe = trips.foeInSight(p, b);
+      const keeps = K.holding(p.weapon.gun);
+      if (!trip || foe || trips.over(trip, far)) {
         // It pulls up first, unless there is somebody to see to.
-        if (!foe && t && Math.hypot(q.vx, q.vz) > 3) {
-          t.till = Math.min(t.till, host.ticks);
-          if (host.ticks - t.till < 80)
-            return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw: q.yaw, pitch: 0, b: K.holding(p.weapon.gun) }) }];
-        }
-        leave(p);
-        done(p);
+        if (!foe && trip && Math.hypot(q.vx, q.vz) > 3 && trips.stopping(trip, PULLS_UP))
+          return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw: q.yaw, pitch: 0, b: keeps }) }];
+        stable.leave(p);
+        trips.done(p);
         return null;
       }
-      // Nobody rides into a twister, or on down before an avalanche.
-      const d = dreadOf(w);
-      const near = d ? Math.max(0.1, off(q, d)) : 1;
-      if (d && near < d.r * 1.3) {
-        t.at = host.ticks;
-        if (host.ticks > t.plan || !fled.has(p.id)) {
-          t.way = plan(q, { x: q.x + ((q.x - d.x) / near) * PLANS, y: q.y, z: q.z + ((q.z - d.z) / near) * PLANS });
-          t.plan = host.ticks + AGAIN;
-          fled.add(p.id);
-        }
-      } else {
-        fled.delete(p.id);
-      }
-      while (t.way.length > 2 && Math.hypot(t.way[0] - q.x, t.way[1] - q.z) < CORNER) t.way.splice(0, 2);
-      if (!t.way.length || host.ticks > t.plan || Math.hypot(t.way[0] - q.x, t.way[1] - q.z) < CORNER) {
-        t.way = plan(q, t.to);
-        t.plan = host.ticks + AGAIN;
-      }
-      const way = Math.atan2(q.x - t.way[0], q.z - t.way[1]);
-      const turn = angle(way - p.yaw);
+      lookOut(p, q, trip);
+      const way = Math.atan2(q.x - trip.way[0], q.z - trip.way[1]);
       // They look where they are going, and bring their eyes round no faster than anyone would.
-      const yaw = p.yaw + Math.max(-0.09, Math.min(0.09, turn));
-      const a = way - yaw;
-      return [
-        {
-          seq: 1,
-          k: K.tidy({ ...K.IDLE, yaw, pitch: -0.03, fwd: Math.cos(a), side: -Math.sin(a), b: K.holding(p.weapon.gun) }),
-        },
-      ];
+      const yaw = p.yaw + Math.max(-TURNS, Math.min(TURNS, angle(way - p.yaw)));
+      const off = way - yaw;
+      const k = K.tidy({ ...K.IDLE, yaw, pitch: -0.03, fwd: Math.cos(off), side: -Math.sin(off), b: keeps });
+      return [{ seq: 1, k }];
     },
   };
 }

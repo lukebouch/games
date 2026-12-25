@@ -1,6 +1,6 @@
 // How much light reaches a point on a surface: from the sky, from lamps, and thrown back by what is near.
 import { rgb } from '../../kit/three/color.ts';
-import { groundColour } from '../land.ts';
+import { groundColour } from '../land/ground-colour.ts';
 import { TURF, type Box, type World } from '../world.ts';
 import { castAny, castNearest, hit, Ray } from './casts.ts';
 import { cellOf, gridOf, insideGrid, type BakeGrid } from './grid.ts';

@@ -1,6 +1,6 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
 import { C, POLE } from '../look.ts';
-import { vistaOf, type Vista } from '../land.ts';
+import { vistaOf, type Vista } from '../land/vista.ts';
 import { rgb } from '../../kit/three/color.ts';
 import { indexWorld, type World } from '../world.ts';
 import { Boxes } from './boxes.ts';

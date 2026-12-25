@@ -1,5 +1,5 @@
 // All that goes into baking one map.
-import { countryOf } from '../land.ts';
+import { countryOf } from '../land/country.ts';
 import type { World } from '../world.ts';
 import { Faces } from './faces.ts';
 import { gridOf } from './grid.ts';

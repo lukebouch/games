@@ -1,6 +1,6 @@
 // Draws the sides of boxes and of the ground into meshes: only what shows, in pieces small enough for their light.
 import { cut } from '../kit.ts';
-import { groundColour } from '../land.ts';
+import { groundColour } from '../land/ground-colour.ts';
 import type { Bounds, World } from '../world.ts';
 import { FaceGrid } from './face-grid.ts';
 import type { MeshOut } from './mesh-out.ts';

@@ -1,5 +1,5 @@
 // What a bake makes of a map: meshes ready for the graphics card.
-import type { Vista } from '../land.ts';
+import type { Vista } from '../land/vista.ts';
 import type { Mechanism } from '../world.ts';
 
 /** World-space pivot and local axis of a moving decoration. */

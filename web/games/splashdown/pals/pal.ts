@@ -57,7 +57,7 @@ export const ROOTS = -5;
 export const SHAKES = -6;
 
 /** A jump from a place to another, `long` seconds of it and `up` high, and where it is (GROUND and so on) after that. */
-export type Leap = Spot & { t: number; long: number; up: number; tx: number; ty: number; tz: number; to: number };
+type Leap = Spot & { t: number; long: number; up: number; tx: number; ty: number; tz: number; to: number };
 /** How many of its person's tracks are kept. */
 export const TRACKS = 128;
 

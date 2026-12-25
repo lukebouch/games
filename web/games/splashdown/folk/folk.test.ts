@@ -96,7 +96,7 @@ function setup(
   const errand = (id = 1) => m.viewFor(id).errand;
   /** Has them ask for that, whatever they were dealt. */
   const ask = (n: number, at: { x: number; y: number; z: number }, on = -1, q = f) => {
-    q.offer = { f: n, kind: 'smock', at, on, has: 0 };
+    q.offer = { favour: n, kind: 'smock', at, on, has: 0 };
   };
   return { m, h, part, f, w, go, put, meet, press, errand, ask, me: m.find(1)!, body: m.find(1)!.body as Jumper };
 }
@@ -132,16 +132,16 @@ test('a few different people live on the island each match, well apart, on groun
     const { folk: all } = m.parts.find(p => 'folk' in p) as ReturnType<typeof folk>;
     assert.ok(all.length >= MANY[0] && all.length <= MANY[1], `${all.length} of them`);
     for (const f of all) {
-      met.add(f.p);
+      met.add(f.who);
       for (const p of [f.home.work, f.home.crate, f.home.bed, f.home.quay])
         assert.ok(
           Math.abs((stand(m.world, p.x, p.z, p.y) ?? 99) - p.y) < 0.01,
-          `${f.k.name} at ${p.x}, ${p.y}, ${p.z}`,
+          `${f.person.name} at ${p.x}, ${p.y}, ${p.z}`,
         );
       for (const p of [f.home.work, f.home.crate, f.home.bed])
-        assert.ok(!overgrown(m.world, p, 0.4), `${f.k.name} is lost in the corn at ${p.x}, ${p.z}`);
+        assert.ok(!overgrown(m.world, p, 0.4), `${f.person.name} is lost in the corn at ${p.x}, ${p.z}`);
       for (const o of all) {
-        if (o !== f) assert.ok(near(o.home.work, f.home.work) > APART - 25, `${f.k.name} and ${o.k.name}`);
+        if (o !== f) assert.ok(near(o.home.work, f.home.work) > APART - 25, `${f.person.name} and ${o.person.name}`);
       }
     }
   }
@@ -167,11 +167,11 @@ for (const [who, seed] of [
         for (const f of part.folk)
           assert.ok(
             firm(w, f.at),
-            `${f.k.name}, doing ${f.act[0]}, at ${f.at.x.toFixed(2)}, ${f.at.y.toFixed(2)}, ${f.at.z.toFixed(2)}`,
+            `${f.person.name}, doing ${f.act[0]}, at ${f.at.x.toFixed(2)}, ${f.at.y.toFixed(2)}, ${f.at.z.toFixed(2)}`,
           );
       }
     }
-    for (const f of part.folk) assert.ok(f.act[1] > 600, `${f.k.name} has not stirred`);
+    for (const f of part.folk) assert.ok(f.act[1] > 600, `${f.person.name} has not stirred`);
   });
 }
 
@@ -191,7 +191,7 @@ test('they are gone before the ring gets there, whichever way they leave', () =>
   }
   assert.ok(ways.has(RISE) && ways.has(DOWN) && ways.has(SAIL));
   for (const f of part.folk)
-    assert.ok(f.act[0] === GONE || f.at.up > 20 || f.act[0] === SAIL, `${f.k.name} is still doing ${f.act[0]}`);
+    assert.ok(f.act[0] === GONE || f.at.up > 20 || f.act[0] === SAIL, `${f.person.name} is still doing ${f.act[0]}`);
   go(30);
   for (const f of part.folk) assert.equal(f.act[0], GONE);
   assert.equal(
@@ -209,11 +209,14 @@ test('those on low ground are well above the great wave while it lasts, and home
   const low = part.folk.filter(f => f.home.work.y < 9);
   assert.ok(low.length);
   go(45);
-  for (const f of low) assert.ok(f.at.y >= 8.9, `${f.k.name} is at ${f.at.y}`);
+  for (const f of low) assert.ok(f.at.y >= 8.9, `${f.person.name} is at ${f.at.y}`);
   h.surge(undefined);
   go(60);
   for (const f of low)
-    assert.ok(f.at.up === 0 && near(f.at, f.home.work) < 40 && f.act[0] !== HOVER, `${f.k.name} is doing ${f.act[0]}`);
+    assert.ok(
+      f.at.up === 0 && near(f.at, f.home.work) < 40 && f.act[0] !== HOVER,
+      `${f.person.name} is doing ${f.act[0]}`,
+    );
 });
 
 test('they begin on finding ways up from the great wave before they run, and run just as they would have without', () => {
@@ -239,7 +242,7 @@ test('from a twister they get under a roof or down a hatch, and are up and about
     const { part, f, go, h } = setup([who, HETTY]);
     const w = h.world;
     const hid = (q = f) => (q.act[0] === DOWN && q.at.rest > 2.6) || q.act[0] === DUCK;
-    const does = () => `${f.k.name} does ${f.act[0]} for ${f.at.rest} s`;
+    const does = () => `${f.person.name} does ${f.act[0]} for ${f.at.rest} s`;
     go(2);
     dread(w, { x: f.at.x + 40, z: f.at.z, r: 75 });
     go(5);
@@ -281,7 +284,7 @@ test('from an avalanche they get off to one side of it if there is time, or else
         assert.ok(f.at.x >= x + wide - 0.1);
       } else {
         dug++;
-        assert.ok(f.act[0] === DOWN && f.at.rest > 2.6, `${f.k.name} does ${f.act[0]}`);
+        assert.ok(f.act[0] === DOWN && f.at.rest > 2.6, `${f.person.name} does ${f.act[0]}`);
       }
       h.nature({ high: w.terrain.h.map(g => g + 1) });
       go(2);
@@ -290,7 +293,7 @@ test('from an avalanche they get off to one side of it if there is time, or else
       const now = f.act.at(0);
       assert.ok(now !== DOWN && now !== GONE);
       if (wide === 400 && Math.abs(y - lieAt({ ...w, high: undefined }, x, f.at.z)) < 0.1)
-        assert.ok(f.at.y > y + 0.4, `${f.k.name} is up at ${f.at.y}, from ${y}`);
+        assert.ok(f.at.y > y + 0.4, `${f.person.name} is up at ${f.at.y}, from ${y}`);
     }
   }
   assert.ok(ran > 0 && dug > 3, `${ran} ran and ${dug} went down`);
@@ -549,7 +552,7 @@ test('the painter wants them to keep still, in front', () => {
 
 test('a swap is one gun for what is on the crate, which is that gun from then on, and nobody is left with none', () => {
   const { f, m, go, meet, press, me } = setup([GUS]);
-  f.offer = { f: SWAPS, kind: 'boots', at: f.home.work, on: -1, has: 0 };
+  f.offer = { favour: SWAPS, kind: 'boots', at: f.home.work, on: -1, has: 0 };
   go(1);
   meet();
   press();
@@ -780,7 +783,7 @@ test('they go round what stands about, their own things and the toys', () => {
           near(l, f.at) > l.r ||
             near(l, goal) < l.r + 0.3 ||
             near(l, { x: f.act[4] / 10, z: f.act[6] / 10 }) < l.r + 0.3,
-          `${f.k.name} walked through something at ${l.x}, ${l.z}`,
+          `${f.person.name} walked through something at ${l.x}, ${l.z}`,
         );
     }
   }
@@ -791,7 +794,7 @@ test('what they ask for is dealt before play begins, when the ring has yet to be
   let asked = 0;
   for (let seed = 1; seed <= 6; seed++) {
     const { part } = setup([PLUM, DOLLY, NORMAN, GUS, HETTY], { seed });
-    const n = part.folk.filter(f => f.offer && f.offer.f !== SWAPS).length;
+    const n = part.folk.filter(f => f.offer && f.offer.favour !== SWAPS).length;
     assert.ok(n > 0, `nobody wants anything done with seed ${seed}`);
     asked += n;
   }

@@ -1,0 +1,49 @@
+// Who lives on the island this match, and where each of them has settled.
+import { shuffle } from '../../../kit/math.ts';
+import { ROOM, standsOf } from '../parklife/stand.ts';
+import type { Spot } from '../parts.ts';
+import { dm } from './act.ts';
+import { taken } from './ground.ts';
+import { settle, type Busy, type Site } from './homes.ts';
+import { APART, FOLK, MANY } from './people.ts';
+import { EXITS } from './told.ts';
+import type { Village } from './village.ts';
+
+/** `only` is whoever is to be there, if that isn't up to chance. */
+export function settleIn(village: Village, room: readonly Busy[], only?: readonly number[]) {
+  const { world, rnd, all } = village;
+  const stands = standsOf(world).flatMap(s => (s ? [{ x: s.x, z: s.z, r: ROOM[s.kind] }] : []));
+  const busy: Busy[] = [...room, ...stands, ...(world.marks ?? []).map(m => ({ x: m.x, z: m.z, r: 3.4 }))];
+  const many = only?.length ?? MANY[0] + Math.floor(rnd() * (MANY[1] - MANY[0] + 1));
+  const anyone = () =>
+    shuffle(
+      FOLK.map((_, i) => i),
+      rnd,
+    );
+  for (const who of only ?? anyone()) {
+    if (all.length >= many) break;
+    const home = homeFor(village, who, busy);
+    if (!home) continue;
+    village.moveIn(who, home);
+    busy.push({ x: home.work.x, z: home.work.z, r: 8 });
+  }
+  village.who = all.flatMap(f => [f.who, ...toldOf(f.home)]);
+  village.litter();
+  for (const { home } of all) home.yard = home.yard.filter(q => !taken(world, q.x, q.y, q.z));
+}
+/** The first of their homes, in no order, that is far enough from everybody else's and has room. */
+function homeFor({ world, rnd, all }: Village, who: number, busy: readonly Busy[]): Site | null {
+  const person = FOLK[who];
+  for (const home of shuffle([...person.homes], rnd)) {
+    const [x, z] = home;
+    if (all.some(f => (f.home.work.x - x) ** 2 + (f.home.work.z - z) ** 2 < APART ** 2)) continue;
+    const site = settle(world, person, home, busy, rnd);
+    if (site) return site;
+  }
+  return null;
+}
+/** What browsers are told of a home (told.ts). */
+function toldOf({ work, crate, bed, how, out }: Site): number[] {
+  const place = (p: Spot & { yaw: number }) => [dm(p.x), dm(p.y), dm(p.z), Math.round(p.yaw * 100)];
+  return [...place(work), ...place(crate), ...place(bed), EXITS.indexOf(how), ...place(out)];
+}

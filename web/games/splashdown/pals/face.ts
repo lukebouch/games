@@ -33,7 +33,7 @@ export function eyes(r: Rig, m: Moves, q: Look, { w, y, z, size: k, c = INK }: E
 }
 
 /** A lower jaw, `w` wide and `long`, from the back of its mouth, and the tongue on it. */
-export type Mouth = { w: number; long: number; y: number; z: number; c: string };
+type Mouth = { w: number; long: number; y: number; z: number; c: string };
 const TONGUE = '#f0808c';
 export function mouth(r: Rig, m: Moves, q: Look, { w, long: l, y, z, c }: Mouth) {
   if (q.far > 1) return;
@@ -55,7 +55,7 @@ export function mouth(r: Rig, m: Moves, q: Look, { w, long: l, y, z, c }: Mouth)
 /** An ear: where it joins on, `x` to either side, how big it is, and its colour. */
 type Ear = { x: number; y: number; z: number; w: number; h: number; d: number; c: string };
 /** One that stands up: the colour inside it and of its tip, and how far out it leans, in radians. */
-export type Pricked = Ear & { inner?: string; tip?: string; out?: number };
+type Pricked = Ear & { inner?: string; tip?: string; out?: number };
 /** Which way each ear is turned: to the sides, unless there is something it hears. */
 const listens = (m: Moves, q: Look, s: number) =>
   q.hark === null ? -s * 0.35 * sometimes(q, 3.1 + s * 0.7, 0.5, s) : clamp(angle(q.hark - m.turn), -1.7, 1.7);
@@ -76,7 +76,7 @@ export function pricked(r: Rig, m: Moves, q: Look, { x, y, z, w, h, d, c, inner,
   }
 }
 /** One that hangs, and flies about, and the colour of the end of it. */
-export type Floppy = Ear & { end?: string };
+type Floppy = Ear & { end?: string };
 export function floppy(r: Rig, m: Moves, q: Look, { x, y, z, w, h, d, c, end = c }: Floppy) {
   if (q.far > 1) return;
   for (const s of SIDES) {

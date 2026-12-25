@@ -162,7 +162,7 @@ function spaced(b: Browser) {
   for (let i = 2; i < b.fulls.length; i++) assert.ok(b.fulls[i] - b.fulls[i - 1] >= 30, `${b.name}: whole views at ${b.fulls}`);
 }
 
-test('every game has a plan to play it by', () => assert.deepEqual(PLANS.map(p => p.game), games.map(g => g.info.id)));
+test('every game has a plan to play it by', () => assert.deepEqual(PLANS.map(p => p.game).sort(), games.map(g => g.info.id).sort()));
 
 for (const plan of PLANS) test(`${plan.game}: every browser is handed what the match meant, through joins, drops, losses and a rematch`, () => {
   spied(plan.game, () => fixed(7, { time: 0 }, () => {

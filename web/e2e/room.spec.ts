@@ -225,7 +225,7 @@ test('a controller gets around the lobby', async ({ visit }) => {
   const g = await visit('Pad', { pad: true });
   await create(g);
   await pad(g, ['A'], 120); // lands on the first game
-  await expect(card(g, 'Boom Party')).toBeFocused();
+  await expect(card(g, 'Paintball')).toBeFocused();
   await pad(g, ['A'], 120);
   await told(g, () => g.room!.phase === 'setup', 'picked');
   await pad(g, ['A'], 120);

@@ -46,8 +46,8 @@ export type State = {
   total: number; together: boolean;
   /** How far from the middle of the screen the next ball may go, in pixels. */
   gap: number;
-  /** Where that is from the middle, in pixels, or null if it can't be seen. */
-  aim: { x: number; y: number } | null;
+  /** Crosshair offset from the middle of the screen, in pixels. */
+  aim: { x: number; y: number };
   gun: G.Gun; item: G.Item; scoped: boolean;
   /** The scope is the Soaker's, which shows more around it. */
   wide: boolean;
@@ -117,7 +117,7 @@ const End = ({ m, keep }: { m: End; keep: (() => HTMLElement | null) | null }) =
 
 export class Hud {
   readonly root = el('div', 'sd-hud');
-  private cross = el('div', 'sd-cross', el('i', ''));
+  private cross = el('div', 'sd-cross', el('s', ''), el('s', ''), el('s', ''), el('s', ''), el('i', ''));
   private wide = 0;
   private cells = Array.from({ length: 20 }, () => el('i', ''));
   private count = el('span', '');
@@ -236,15 +236,12 @@ export class Hud {
     // Your own per-frame elements.
     const mine = !s.spectating && s.alive && v.phase !== 'over';
     // It stays with them whatever has their hands, and as whatever else they come back as.
-    show(this.cross, (mine || s.soul && v.phase !== 'over') && !!s.aim);
-    if (s.aim) {
-      const tr = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
-      if (tr !== this.lastCross) { this.lastCross = tr; this.cross.style.transform = tr; }
-    }
+    show(this.cross, mine || s.soul && v.phase !== 'over');
+    const tr = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
+    if (tr !== this.lastCross) { this.lastCross = tr; this.cross.style.transform = tr; }
     const dWide = s.gap - this.wide;
     this.wide = Math.abs(dWide) < 0.05 ? s.gap : this.wide + dWide * 0.4;
-    // Through the scope, its own lines are enough while the aim is true.
-    css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);
+    css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`);
     this.root.classList.toggle('idle', s.idle);
     show(this.ammo, mine);
     show(this.scope, mine && s.scoped); this.scope.classList.toggle('wide', s.wide); this.root.classList.toggle('scoped', mine && s.scoped);

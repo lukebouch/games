@@ -94,7 +94,8 @@ test('Splashdown opens its map on a phone held either way, and never takes the c
   await start(g);
   await expect(g.page.getByLabel('Open the map')).toBeVisible({ timeout: 60_000 });
   // In the plane there is no gun in hand, though there is still somewhere to look.
-  await expect($('.sd-hud.idle')).toBeVisible(); await expect($('.sd-cross')).toBeVisible();
+  await expect($('.sd-hud.idle')).toBeVisible(); await expect($('.sd-cross s')).toHaveCount(4);
+  for (const arm of await $('.sd-cross s').all()) await expect(arm).toBeVisible();
   for (const [width, height] of [[667, 375], [390, 780]]) {
     await g.page.setViewportSize({ width, height });
     await g.page.getByLabel('Open the map').tap();

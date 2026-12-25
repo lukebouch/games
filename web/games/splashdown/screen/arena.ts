@@ -1234,12 +1234,13 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   }
   function overlay(now: number, w: number, h: number) {
     const m = ahead.me, mine = me0(snap!), alive = !!m;
-    // From outside, the crosshair goes where a ball would. Facing yourself there is nothing to aim at.
-    let aim: { x: number; y: number } | null = { x: 0, y: 0 };
-    if (m && !spectating && back > 0) {
+    // Follow the shot from behind. Keep the crosshair centred when facing yourself or looking past the target.
+    const aim = { x: 0, y: 0 };
+    if (m && !spectating && back > 0 && cam.yaw === eye.yaw) {
       const at = aimedAt(world!, eye, targets());
-      aim = project(at.x, at.y, at.z, w, h, v3) ? { x: v3.x - w / 2, y: v3.y - h / 2 } : aim;
-      if (cam.yaw !== eye.yaw) aim = null;
+      if (project(at.x, at.y, at.z, w, h, v3) && v3.x >= 0 && v3.x <= w && v3.y >= 0 && v3.y <= h) {
+        aim.x = v3.x - w / 2; aim.y = v3.y - h / 2;
+      }
     }
     hud.startTags();
     const check = now - lastLabels > 0.06;

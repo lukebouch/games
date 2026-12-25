@@ -31,9 +31,15 @@
 .sd-feed .sd-badge{margin-right:.3em}
 @keyframes sd-in{from{translate:1.5rem 0;opacity:0}}
 .sd-cross{--s:18px;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s)/-2)}
+.sd-cross s{--c:#fff;position:absolute;left:50%;top:50%;width:4px;height:7px;margin:-3.5px -2px;box-sizing:border-box;background:var(--c);border:1px solid #20283a;transform:rotate(var(--a)) translateY(calc(-3.5px - var(--g,2px)))}
+.sd-cross s:nth-child(1){--a:0deg}
+.sd-cross s:nth-child(2){--a:90deg}
+.sd-cross s:nth-child(3){--a:180deg}
+.sd-cross s:nth-child(4){--a:270deg}
 .sd-cross i{position:absolute;inset:-8px;opacity:0;--c:#fff;background:conic-gradient(from 45deg,#0000 0) ,linear-gradient(45deg,#0000 47%,var(--c) 47% 53%,#0000 53%),linear-gradient(-45deg,#0000 47%,var(--c) 47% 53%,#0000 53%);-webkit-mask:radial-gradient(circle,#0000 12px,#000 13px);mask:radial-gradient(circle,#0000 12px,#000 13px)}
-.sd-cross.out i{animation:sd-hit .3s}
-.sd-cross.out i{--c:#ffcf3f;inset:-12px;animation-duration:.55s}
+.sd-cross.safe s{animation:sd-safe .8s}
+@keyframes sd-safe{0%,50%{background:#b9b4a8}}
+.sd-cross.out i{--c:#ffcf3f;inset:-12px;animation:sd-hit .55s}
 .sd-cross.wet i{--c:#7fdcff;inset:-6px;animation:sd-hit .18s;filter:drop-shadow(0 0 1px #20283a) drop-shadow(0 0 1px #20283a)}
 @keyframes sd-hit{0%{opacity:1;scale:1.25}60%{opacity:1;scale:1}to{opacity:0}}
 .sd-ammo{left:1.5%;bottom:2.5%;display:flex;align-items:end;gap:.45rem;font-size:clamp(.9rem,2.6cqh,1.5rem);opacity:.9}
@@ -241,7 +247,6 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch,.sd-gear){display:none}
   & .sd-feed{top:6px;font-size:.72rem}
   /* Leave one line below the score for what is said of the ring. */
   & .sd-status{line-height:1.2}
-  & .sd-hud:has(.sd-big.ready:not([hidden])) .sd-cross{display:none}
   @container (max-width:540px){
     & .sd-loadout{bottom:234px;max-width:96%}
     & .sd-note{top:auto;bottom:322px}

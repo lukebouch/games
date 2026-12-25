@@ -232,7 +232,10 @@ export class Robot {
     const by = this.life >= 1 ? this.c.m.find(p.by) : undefined;
     if (this.life >= 1 && !(this.c.m.round && this.c.m.phase.is('ready'))) { this.mood.sore = 1; this.mood.by = p.by; }
     const round = this.c.m.round;
-    this.guard = round && p.team !== round.attack ? { x: p.body.x, y: p.body.y, z: p.body.z, yaw: p.yaw } : null;
+    // Keep the opening post across lives. Reinforcements enter away from the point.
+    if (!round || p.team === round.attack) this.guard = null;
+    else if (this.c.m.phase.is('ready')) this.guard = { x: p.body.x, y: p.body.y, z: p.body.z, yaw: p.yaw };
+    else this.guard ??= { ...this.c.m.world.zone, yaw: p.yaw };
     this.life = p.life; this.hand.reset(p.yaw); this.role = null; this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
     this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = this.waits = this.gathered = this.scrap = 0;

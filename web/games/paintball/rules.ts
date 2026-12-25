@@ -44,7 +44,7 @@ export const INFO: GameInfo = {
   about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, take turns storming and defending a stronghold, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
 };
 
-export const ROUND_SECONDS = 180, ROUND_BREAK = 4, CAPTURE_SECONDS = 7, ROUNDS_TO_WIN = 3;
+export const ROUND_SECONDS = 120, ROUND_BREAK = 4, CAPTURE_SECONDS = 7, ROUNDS_TO_WIN = 3;
 /** Attack & Defend plays rounds of its own length. */
 export const playSeconds = (s: Settings) => s.mode === ATTACK_DEFEND ? ROUND_SECONDS : s.minutes * 60;
 /** What each mode is called in play, in the order above. */

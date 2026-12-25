@@ -32,6 +32,23 @@ function setup(n: number, change: Partial<G.Settings> = {}, w = yard, seed = 3) 
   return { m, go, gone: t.remove, come, robots };
 }
 
+test('defenders walk back to their opening post after respawning outside', async () => {
+  const w = worldOf(0);
+  await learn(fieldFor(w, G.ATTACK_DEFEND));
+  const { m, robots, go } = setup(1, { mode: G.ATTACK_DEFEND, fill: 2 }, w);
+  const defender = robots().find(p => p.team !== m.round!.attack)!;
+  const { x, y, z } = defender.body;
+  for (const p of m.players) p.alive = false;
+  defender.back = 1;
+  go(1);
+  const distance = () => Math.hypot(defender.body.x - x, defender.body.y - y, defender.body.z - z);
+  assert.ok(distance() > 10);
+  go(G.ticks(1));
+  assert.deepEqual(crewOf(m).robot(defender).facts().mind.to, [x, y, z]);
+  go(G.ticks(14));
+  assert.ok(distance() < 2);
+});
+
 test('how many robots play', () => {
   const s = G.defaults();
   assert.equal(paintball.info.players[0], 1);

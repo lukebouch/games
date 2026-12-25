@@ -121,6 +121,66 @@ uniform vec4 unproj;
 uniform vec2 shift;
 float away(vec2 at) { return unproj.w / (unproj.z + 2. * textureLod(depths, at, 0.).x - 1.); }`;
 
+/** Goes along every line of sight through the veil. */
+const through = (veil: Veil) => `
+in vec2 coord;
+layout(location = 0) out vec4 seen;
+uniform mat4 toWorld;
+${VIEW}
+${GLSL(veil)}
+void main() {
+  vec3 ray = vec3((coord * 2. - 1. + shift) * unproj.xy, -1.);
+  float along = length(ray);
+  // Sixteen different starts in every square of four by four, which are then evened out.
+  ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+  int a = at.x ^ at.y, order = ((a & 1) << 3) | ((at.y & 1) << 2) | (a & 2) | (at.y >> 1);
+  seen = veil(toWorld[3].xyz, mat3(toWorld) * (ray / along), away(coord) * along, (float(order) + .5) / 16.);
+}`;
+
+/**
+ * The four taps are each in the middle of four pixels, and so take in the whole square, but for whatever is much nearer or
+ * farther.
+ */
+const EVEN = `
+in vec2 coord;
+layout(location = 0) out vec4 seen;
+uniform sampler2D small;
+uniform vec2 size;
+${VIEW}
+void main() {
+  float near = 1. / (1. + away(coord) * .12), weight = .0001;
+  vec4 sum = vec4(0.);
+  for (int i = 0; i < 4; i++) {
+    vec2 at = coord + (vec2(i & 1, i >> 1) * 2. - .5) / size;
+    float off = (1. / (1. + away(at) * .12) - near) * 60., w = 1. / (1. + off * off);
+    sum += texture(small, at) * w; weight += w;
+  }
+  seen = sum / weight;
+}`;
+
+/** Lays it over the canvas at full size, without spilling over the edges of what is in front. */
+const OVER = `
+in vec2 coord;
+layout(location = 0) out vec4 pc_fragColor;
+#define gl_FragColor pc_fragColor
+uniform sampler2D small;
+uniform vec2 size;
+${VIEW}
+void main() {
+  float near = 1. / (1. + away(coord) * .12), weight = .0001;
+  vec4 sum = vec4(0.);
+  for (int i = 0; i < 4; i++) {
+    vec2 at = coord + (vec2(i & 1, i >> 1) * 2. - 1.) * .5 / size;
+    float off = (1. / (1. + away((floor(at * size) + .5) / size) * .12) - near) * 60., w = 1. / (1. + off * off);
+    sum += texture(small, at) * w; weight += w;
+  }
+  sum /= weight;
+  if (sum.a < .003) discard;
+  gl_FragColor = vec4(sum.rgb / sum.a, 1.);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * sum.a, sum.a);
+}`;
+
 const small = () =>
   new WebGLRenderTarget(1, 1, {
     depthBuffer: false,
@@ -157,20 +217,7 @@ export class VeilPass {
       defines: { STEPS: FINE.High.steps },
       uniforms: { ...this.shared, ...veil.numbers, ...veil.pictures },
       vertexShader: VERT,
-      fragmentShader: `
-in vec2 coord;
-layout(location = 0) out vec4 seen;
-uniform mat4 toWorld;
-${VIEW}
-${GLSL(veil)}
-void main() {
-  vec3 ray = vec3((coord * 2. - 1. + shift) * unproj.xy, -1.);
-  float along = length(ray);
-  // Sixteen different starts in every square of four by four, which are then evened out.
-  ivec2 at = ivec2(gl_FragCoord.xy) & 3;
-  int a = at.x ^ at.y, order = ((a & 1) << 3) | ((at.y & 1) << 2) | (a & 2) | (at.y >> 1);
-  seen = veil(toWorld[3].xyz, mat3(toWorld) * (ray / along), away(coord) * along, (float(order) + .5) / 16.);
-}`,
+      fragmentShader: through(veil),
     });
     this.even = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -178,24 +225,7 @@ void main() {
       depthWrite: false,
       uniforms: { ...this.shared, small: { value: this.small.texture } },
       vertexShader: VERT,
-      // The four taps are each in the middle of four pixels, and so take in the whole square, but for whatever is much
-      // nearer or farther.
-      fragmentShader: `
-in vec2 coord;
-layout(location = 0) out vec4 seen;
-uniform sampler2D small;
-uniform vec2 size;
-${VIEW}
-void main() {
-  float near = 1. / (1. + away(coord) * .12), weight = .0001;
-  vec4 sum = vec4(0.);
-  for (int i = 0; i < 4; i++) {
-    vec2 at = coord + (vec2(i & 1, i >> 1) * 2. - .5) / size;
-    float off = (1. / (1. + away(at) * .12) - near) * 60., w = 1. / (1. + off * off);
-    sum += texture(small, at) * w; weight += w;
-  }
-  seen = sum / weight;
-}`,
+      fragmentShader: EVEN,
     });
     this.over = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -211,27 +241,7 @@ void main() {
       blendDst: OneMinusSrcAlphaFactor,
       blendSrcAlpha: ZeroFactor,
       blendDstAlpha: OneFactor,
-      fragmentShader: `
-in vec2 coord;
-layout(location = 0) out vec4 pc_fragColor;
-#define gl_FragColor pc_fragColor
-uniform sampler2D small;
-uniform vec2 size;
-${VIEW}
-void main() {
-  float near = 1. / (1. + away(coord) * .12), weight = .0001;
-  vec4 sum = vec4(0.);
-  for (int i = 0; i < 4; i++) {
-    vec2 at = coord + (vec2(i & 1, i >> 1) * 2. - 1.) * .5 / size;
-    float off = (1. / (1. + away((floor(at * size) + .5) / size) * .12) - near) * 60., w = 1. / (1. + off * off);
-    sum += texture(small, at) * w; weight += w;
-  }
-  sum /= weight;
-  if (sum.a < .003) discard;
-  gl_FragColor = vec4(sum.rgb / sum.a, 1.);
-  #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * sum.a, sum.a);
-}`,
+      fragmentShader: OVER,
     });
     this.throughQuad = new FullScreenQuad(this.through);
     this.evenQuad = new FullScreenQuad(this.even);

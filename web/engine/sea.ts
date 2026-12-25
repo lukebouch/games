@@ -21,7 +21,6 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import { style } from './style.ts';
 import { waves } from './water.ts';
 
 /**
@@ -84,9 +83,7 @@ export const sea = {
 export const seaKey = () => (sea.on ? '+sea' : '');
 
 /** How high the swell stands over open water, as `swell` in water.ts. */
-export function swellAt(x: number, z: number, t: number) {
-  // A look of its own draws it as flat sheets (SEA_FLAT).
-  if (style.now) return 0;
+function swellAt(x: number, z: number, t: number) {
   const u = x + 0.67 * Math.sin(z * 0.52 + x * 0.17);
   const v = z + 0.67 * Math.sin(x * 0.43 - z * 0.21);
   let y = 0;
@@ -169,7 +166,7 @@ function wetMap(w: World, level: number) {
  * The net of bright lines the swell throws on the bed: light let down through rippled water, and counted where it
  * lands. It repeats.
  */
-export function causticNet(size = 256) {
+function causticNet(size = 256) {
   const n = size * 2;
   const turn = Float32Array.from({ length: 4096 }, (_, i) => Math.sin((i / 4096) * Math.PI * 2));
   const sum = new Float32Array(size * size);
@@ -477,7 +474,7 @@ const DIMS = vec(0.052, 0.026, 0.017);
 const HIDES = vec(0.46, 0.105, 0.08);
 
 /** Where the water is, for either shader. */
-const where = (top: string) => `
+export const SEA_WHERE = `
 uniform highp float seaLevel, seaHigh, seaTime, seaOpen, seaDay, seaNight;
 uniform highp int seaMode, seaRooms;
 uniform highp vec3 seaEye, seaSun;
@@ -489,7 +486,8 @@ uniform sampler2D seaWet, seaNet;
 vec4 seaOver(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.); }
 bool seaMoves() { return seaHigh > seaLevel; }
 float seaTop(vec2 p) {
-${top}
+  p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
+  return seaLevel + ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - seaTime * ${speed})`).join(' + ')};
 }
 bool seaCovers(vec2 p) { return seaOver(p).r > .5; }
 // The same, wherever a game has put the water.
@@ -499,12 +497,8 @@ bool seaInRoom(vec3 p) {
   return false;
 }
 `;
-export const SEA_WHERE = where(`  p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
-  return seaLevel + ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - seaTime * ${speed})`).join(' + ')};`);
-/** The same with no swell, for a look of its own. */
-export const SEA_FLAT = where('  return seaLevel;');
-/** Whether a pixel looks out from under water, for a fragment shader, after either of the two above. */
-export const SEA_LENS = `uniform highp mat3 seaLens;
+/** Whether a pixel looks out from under water, for a fragment shader, after `SEA_WHERE`. */
+const SEA_LENS = `uniform highp mat3 seaLens;
 bool seaBelow() {
   if (seaMode != ${CROSSING}) return seaMode == ${BELOW};
   vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);
@@ -513,7 +507,7 @@ bool seaBelow() {
   return p.y < top;
 }`;
 /** How much of the way to a point is water, not rooms of air. */
-export const SEA_RUN = `float seaRun(vec3 ray, float far) {
+const SEA_RUN = `float seaRun(vec3 ray, float far) {
   float run = far;
   vec3 per = 1. / (ray + vec3(equal(ray, vec3(0.))) * 1e-6);
   for (int i = 0; i < seaRooms; i++) {

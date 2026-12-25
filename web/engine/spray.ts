@@ -1,5 +1,4 @@
 // Paint and water thrown up where something lands: drops that fly out, fall, and leave flecks of paint where they hit.
-import { style } from './style.ts';
 import * as S from './sounds.ts';
 import { isSea, seaLevel } from './bake.ts';
 import { segment, waterAt, waterOnFace, type World } from './world.ts';
@@ -170,7 +169,7 @@ export class Spray {
           .move(p.x, p.y, p.z)
           .ry(p.turn + p.at * 0.5)
           .rx(p.turn * 1.7)
-          [r.smooth ? 'ball' : 'box'](s, s, s, p.c);
+          .box(s, s, s, p.c);
       this.puffs[n++] = p;
     }
     this.puffs.length = n;
@@ -198,7 +197,7 @@ export class Spray {
         s,
         at: 0,
         life: vy / 6,
-        c: i % 3 ? '#d6faff' : style.now ? '#8fd9d2' : '#74d8f8',
+        c: i % 3 ? '#d6faff' : '#74d8f8',
         stain: false,
       });
     }
@@ -231,7 +230,7 @@ export class Spray {
           .move(d.x, d.y, d.z)
           .ry(Math.atan2(-d.vx, -d.vz))
           .rx(Math.atan2(d.vy, Math.hypot(d.vx, d.vz)))
-          [r.smooth ? 'pill' : 'box'](s, s, length, d.c);
+          .box(s, s, length, d.c);
       }
       this.list[n++] = d;
     }

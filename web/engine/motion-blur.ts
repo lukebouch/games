@@ -12,36 +12,18 @@ import {
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { angle } from '../kit/math.ts';
 import { lit } from './shading.ts';
-import { style } from './style.ts';
 
 const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quadGeo = new PlaneGeometry(2, 2);
 
-/**
- * The turn blur's reach this frame, in the units of `TurnBlur.radius` before the aspect is applied. Ultra draws its own
- * blur from it.
- */
-export const turning = new Vector2();
-
-/** The field has already been drawn, with or without lighting effects. Sample that
- * one frame along the turn, before the gun and HUD. Never blend in an old frame. */
-export class TurnBlur {
-  private yaw = 0;
-  private pitch = 0;
-  private tracking = false;
-  private radius = new Vector2();
-  private frame = new FramebufferTexture(1, 1);
-  private material = new ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    uniforms: { frame: { value: this.frame }, radius: { value: this.radius } },
-    vertexShader: `
+const VERTEX = `
 varying vec2 coord;
 void main() {
   coord = uv;
   gl_Position = vec4(position.xy, 0., 1.);
-}`,
-    fragmentShader: `
+}`;
+
+const FRAGMENT = `
 varying vec2 coord;
 uniform sampler2D frame;
 uniform vec2 radius;
@@ -54,7 +36,30 @@ void main() {
     col += (4. - float(i)) * (texture2D(frame, coord + offset).rgb + texture2D(frame, coord - offset).rgb);
   }
   gl_FragColor = vec4(col / 16., 1.);
-}`,
+}`;
+
+/**
+ * The turn blur's reach this frame, in the units of `TurnBlur.radius` before the aspect is applied. Ultra draws its own
+ * blur from it.
+ */
+export const turning = new Vector2();
+
+/**
+ * The field has already been drawn, with or without lighting effects. Sample that one frame along the turn, before the
+ * gun and HUD. Never blend in an old frame.
+ */
+export class TurnBlur {
+  private yaw = 0;
+  private pitch = 0;
+  private tracking = false;
+  private radius = new Vector2();
+  private frame = new FramebufferTexture(1, 1);
+  private material = new ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { frame: { value: this.frame }, radius: { value: this.radius } },
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
   });
   private quad = new FullScreenQuad(this.material);
 
@@ -102,9 +107,7 @@ void main() {
 
 /** The ball flies along local -Z. Fade and taper a translucent box behind it. */
 export function streakMaterial() {
-  const m = lit(new MeshLambertMaterial({ transparent: true, depthWrite: false, opacity: style.now ? 0.6 : 0.46 }));
-  // Another look's are flat paper all along, in shapes of their own.
-  if (style.now) return m;
+  const m = lit(new MeshLambertMaterial({ transparent: true, depthWrite: false, opacity: 0.46 }));
   const before = m.onBeforeCompile;
   m.userData.ultra = { kind: 'streak' };
   m.onBeforeCompile = (s, gl) => {

@@ -644,8 +644,8 @@ export class Field {
     if (!focus) this.paint.flush();
   }
 
-  private readyHands(dt: number) {
-    this.lights.onHands(dt, this.cam.position);
+  private readyHands(dt: number, shown: boolean) {
+    if (shown) this.lights.onHands(dt, this.cam.position);
     this.nearCam.rotation.copy(this.cam.rotation);
     this.hands.end();
   }
@@ -662,9 +662,7 @@ export class Field {
     }
     this.sendMoved(focus);
     ultra.resize(width, height, this.ratio);
-    if (showHands) lights.onHands(dt, cam.position);
-    this.hands.end();
-    this.nearCam.rotation.copy(cam.rotation);
+    this.readyHands(dt, showHands);
     const drawn = ultra.draw({
       scene: this.scene,
       cam,
@@ -702,7 +700,7 @@ export class Field {
     this.turnBlur.draw(gl);
     if (!focus) this.paint.sent();
     if (!showHands) return;
-    this.readyHands(dt);
+    this.readyHands(dt, true);
     // Map hands into [0, 0.05] depth instead of calling clearDepth(), avoiding a mid-frame TBDR tile flush while
     // beating all world geometry (> 6.3 cm).
     const ctx = gl.getContext();

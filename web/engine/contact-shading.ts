@@ -40,55 +40,8 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-/** Small-scale occlusion for the feet of props, wall seams and moving objects, plus sun scatter.
- * Runs SSAO, sun scatter and encoded depth in one reduced-resolution pass, then upsamples onto the full frame.
- * Draw hands separately afterwards so the gun cannot darken the field. */
-export class ContactShading {
-  private target = new WebGLRenderTarget(1, 1, {
-    stencilBuffer: false,
-    colorSpace: SRGBColorSpace,
-    depthTexture: new DepthTexture(1, 1),
-  });
-  private half: WebGLRenderTarget;
-  private halfPixel = new Vector2();
-  private unproj = new Vector4();
-  private shift = new Vector2();
-  private toSun = new Matrix4();
-  private sunDir = new Vector3();
-  private toWorld = new Matrix4();
-
-  private aoMaterial: ShaderMaterial;
-  private compositeMaterial: ShaderMaterial;
-  private aoQuad: FullScreenQuad;
-  private screen: FullScreenQuad;
-
-  /**
-   * `bank` is fog lying low (heavens.ts), for a world that has some. `wet` is for one with deep water, where the shafts
-   * of light are the sea's while the eye is under it.
-   */
-  constructor(night: boolean, bank = false, wet = false) {
-    this.half = new WebGLRenderTarget(1, 1, {
-      depthBuffer: false,
-      stencilBuffer: false,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-    });
-    this.aoMaterial = new ShaderMaterial({
-      glslVersion: GLSL3,
-      depthTest: false,
-      depthWrite: false,
-      uniforms: {
-        frame: { value: this.target.texture },
-        depths: { value: this.target.depthTexture },
-        shift: { value: this.shift },
-        shadow: { value: null },
-        toSun: { value: this.toSun },
-        sunDir: { value: this.sunDir },
-        halfPixel: { value: this.halfPixel },
-        unproj: { value: this.unproj },
-      },
-      vertexShader: FULLSCREEN_VERT_GLSL3,
-      fragmentShader: `
+/** Occlusion, light scattered on its way (or lamplight at night), and how far off it is, in one small picture. */
+const OCCLUSION = `
 in vec2 coord;
 layout(location = 0) out vec4 outAO;
 uniform sampler2D depths, frame;
@@ -198,33 +151,10 @@ void main() {
     }
     outAO = vec4(ao, glow, 0., code);
   #endif
-}`,
-    });
+}`;
 
-    this.compositeMaterial = new ShaderMaterial({
-      depthTest: false,
-      depthWrite: false,
-      uniforms: {
-        frame: { value: this.target.texture },
-        aoMap: { value: this.half.textures[0] },
-        focus: { value: 0 },
-        shaft: seen.shaft,
-        depths: { value: this.target.depthTexture },
-        halfPixel: { value: this.halfPixel },
-        unproj: { value: this.unproj },
-        ...(bank
-          ? {
-              shift: { value: this.shift },
-              toWorld: { value: this.toWorld },
-              bank: seen.bank,
-              air: seen.air,
-              weatherMap: seen.weatherMap,
-              drift: seen.drift,
-            }
-          : {}),
-      },
-      vertexShader: FULLSCREEN_VERT,
-      fragmentShader: `
+/** The finished picture: the field with what `OCCLUSION` found laid over it. */
+const COMPOSITE = `
 varying vec2 coord;
 uniform sampler2D frame, aoMap;
 uniform float focus;
@@ -331,23 +261,92 @@ void main() {
   col *= 1.0 - 0.42 * dot(edge, edge);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
-}`,
+}`;
+
+/**
+ * Small-scale occlusion for the feet of props, wall seams and moving objects, plus sun scatter. Runs SSAO, sun scatter
+ * and encoded depth in one reduced-resolution pass, then upsamples onto the full frame. Draw hands separately afterwards
+ * so the gun cannot darken the field.
+ */
+export class ContactShading {
+  private target = new WebGLRenderTarget(1, 1, {
+    stencilBuffer: false,
+    colorSpace: SRGBColorSpace,
+    depthTexture: new DepthTexture(1, 1),
+  });
+  private half: WebGLRenderTarget;
+  private halfPixel = new Vector2();
+  private unproj = new Vector4();
+  private shift = new Vector2();
+  private toSun = new Matrix4();
+  private sunDir = new Vector3();
+  private toWorld = new Matrix4();
+
+  private aoMaterial: ShaderMaterial;
+  private compositeMaterial: ShaderMaterial;
+  private aoQuad: FullScreenQuad;
+  private screen: FullScreenQuad;
+
+  /**
+   * `bank` is fog lying low (heavens.ts), for a world that has some. `wet` is for one with deep water, where the shafts
+   * of light are the sea's while the eye is under it.
+   */
+  constructor(night: boolean, bank = false, wet = false) {
+    this.half = new WebGLRenderTarget(1, 1, {
+      depthBuffer: false,
+      stencilBuffer: false,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+    });
+    this.aoMaterial = new ShaderMaterial({
+      glslVersion: GLSL3,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        frame: { value: this.target.texture },
+        depths: { value: this.target.depthTexture },
+        shift: { value: this.shift },
+        shadow: { value: null },
+        toSun: { value: this.toSun },
+        sunDir: { value: this.sunDir },
+        halfPixel: { value: this.halfPixel },
+        unproj: { value: this.unproj },
+        ...(wet && { ...sea.uniforms, toWorld: { value: this.toWorld } }),
+      },
+      defines: { ...(night && { NIGHT: 1 }), ...(wet && { SEA: 1 }) },
+      vertexShader: FULLSCREEN_VERT_GLSL3,
+      fragmentShader: OCCLUSION,
+    });
+
+    this.compositeMaterial = new ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        frame: { value: this.target.texture },
+        aoMap: { value: this.half.textures[0] },
+        focus: { value: 0 },
+        shaft: seen.shaft,
+        depths: { value: this.target.depthTexture },
+        halfPixel: { value: this.halfPixel },
+        unproj: { value: this.unproj },
+        ...(bank && {
+          shift: { value: this.shift },
+          toWorld: { value: this.toWorld },
+          bank: seen.bank,
+          air: seen.air,
+          weatherMap: seen.weatherMap,
+          drift: seen.drift,
+        }),
+        ...(wet && sea.uniforms),
+      },
+      defines: { ...(night && { NIGHT: 1 }), ...(bank && { BANK: 1 }), ...(wet && { SEA: 1 }) },
+      vertexShader: FULLSCREEN_VERT,
+      fragmentShader: COMPOSITE,
     });
 
     this.aoQuad = new FullScreenQuad(this.aoMaterial);
     this.screen = new FullScreenQuad(this.compositeMaterial);
 
-    if (night) {
-      for (const m of [this.aoMaterial, this.compositeMaterial]) m.defines.NIGHT = 1;
-    }
-    if (bank) this.compositeMaterial.defines.BANK = 1;
-    if (wet) {
-      for (const m of [this.aoMaterial, this.compositeMaterial]) {
-        m.defines.SEA = 1;
-        Object.assign(m.uniforms, sea.uniforms);
-      }
-    }
-    if (wet) this.aoMaterial.uniforms.toWorld = { value: this.toWorld };
     this.target.texture.minFilter = LinearFilter;
     this.target.texture.magFilter = LinearFilter;
   }
@@ -388,8 +387,10 @@ void main() {
     gl.clear(true, true, false);
     this.screen.render(gl);
   }
-  /** Three chooses a linear output program for every offscreen pass. Borrow the
-   * small target only while submitting the programs, never across an await. */
+  /**
+   * Three chooses a linear output program for every offscreen pass. Borrow the small target only while submitting the
+   * programs, never across an await.
+   */
   compileOffscreen<T>(gl: WebGLRenderer, start: () => T) {
     const previous = gl.getRenderTarget();
     try {

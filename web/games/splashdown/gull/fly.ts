@@ -14,10 +14,14 @@ export type Gull = {
   vy: number;
   vz: number;
   s: number;
-  /** On its feet, or afloat. */ down: boolean;
-  /** Swimming beneath the surface. */ under: boolean;
-  /** Flapping rather than gliding. */ flap: boolean;
-  /** Ticks more of falling head over heels, after paint hit it, and ticks until it can land again after taking off. */ dizzy: number;
+  /** On its feet, or afloat. */
+  down: boolean;
+  /** Swimming beneath the surface. */
+  under: boolean;
+  /** Flapping rather than gliding. */
+  flap: boolean;
+  /** Ticks more of falling head over heels, after paint hit it, and ticks until it can land again after taking off. */
+  dizzy: number;
   up: number;
 };
 /** Half as wide, and as high, as it is for bumping into things. */

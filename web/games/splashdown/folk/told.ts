@@ -11,11 +11,23 @@ export const SWAPS = -1;
 export const NONE = -2;
 export type Told = {
   folk?: {
-    /** WHO numbers each, which never change: their place in FOLK, then where they work, where their crate stands and where their bed does, x, y and z in tenths of a metre and yaw in hundredths, which of EXITS they leave by, and where that is. */ who: number[];
+    /**
+     * WHO numbers each, which never change: their place in FOLK, then where they work, where their crate stands and
+     * where their bed does, x, y and z in tenths of a metre and yaw in hundredths, which of EXITS they leave by, and
+     * where that is.
+     */
+    who: number[];
     acts: Act[];
-    /** The paint on each: its colour, where it is and on whom, in one number (stain). */ coats: (readonly number[])[];
-    /** WARE numbers each: which of FAVOURS they would like done, or SWAPS or NONE; which of KINDS is on their crate, or -1; where whatever it is about is, in tenths of a metre; which toy, person or place that is; and who has what is to be brought back. */ wares: number[];
-    /** What each said last, as cue * 64 + which, and the tick they said it. */ says: number[];
+    /** The paint on each: its colour, where it is and on whom, in one number (stain). */
+    coats: (readonly number[])[];
+    /**
+     * WARE numbers each: which of FAVOURS they would like done, or SWAPS or NONE; which of KINDS is on their crate, or
+     * -1; where whatever it is about is, in tenths of a metre; which toy, person or place that is; and who has what is
+     * to be brought back.
+     */
+    wares: number[];
+    /** What each said last, as cue * 64 + which, and the tick they said it. */
+    says: number[];
   };
 };
 /**

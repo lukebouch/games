@@ -13,19 +13,30 @@ export type Exit = 'boat' | 'balloon' | 'cellar';
  */
 export type Voice = { hz: number; sing: number; quick: number; reed: OscillatorType; breath: number };
 export type Person = {
-  /** `short` is what the others call them. */ name: string;
+  /** `short` is what the others call them. */
+  name: string;
   short: string;
-  /** Who they are, for whoever wants to write them down. */ about: string;
+  /** Who they are, for whoever wants to write them down. */
+  about: string;
   homes: readonly Home[];
   pace: Paces;
-  /** At night they are in the bed they have brought, or about with a lantern. */ night: 'bed' | 'lantern';
-  /** How they leave, if there is water, or sky, to do it by. Otherwise it is down into their cellar. */ leaves: Exit;
-  /** What they may have to give away. */ gives: readonly Kind[];
-  /** What a ball meets, in metres, of each of them: how far out from the middle, and how tall. */ wide: number;
+  /** At night they are in the bed they have brought, or about with a lantern. */
+  night: 'bed' | 'lantern';
+  /** How they leave, if there is water, or sky, to do it by. Otherwise it is down into their cellar. */
+  leaves: Exit;
+  /** What they may have to give away. */
+  gives: readonly Kind[];
+  /** What a ball meets, in metres, of each of them: how far out from the middle, and how tall. */
+  wide: number;
   tall: number;
-  /** Who else there is with them, by how many metres behind each comes along, and whether they stand side by side once there. */ with?: readonly number[];
+  /**
+   * Who else there is with them, by how many metres behind each comes along, and whether they stand side by side once
+   * there.
+   */
+  with?: readonly number[];
   beside?: true;
-  /** They want to be at the water's edge. */ water?: true;
+  /** They want to be at the water's edge. */
+  water?: true;
   voice: Voice;
 };
 

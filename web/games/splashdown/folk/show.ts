@@ -172,7 +172,8 @@ type One = {
   trail: Trail;
   coat: readonly number[];
   ware: Ware;
-  /** The tick they last spoke at, what they said, when, and for how long it stays up. */ tick: number;
+  /** The tick they last spoke at, what they said, when, and for how long it stays up. */
+  tick: number;
   words: string;
   spoke: number;
   stays: number;

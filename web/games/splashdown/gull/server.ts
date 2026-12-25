@@ -23,19 +23,27 @@ export const UNDER = 8;
 /** Poop on its way down, from where it was at the end of tick `t`. */
 export type Poop = { id: number; by: number; t: number; p: Vec; v: Vec };
 export type Told = {
-  /** Everyone who is a gull, GULL numbers each. */ gulls?: number[];
-  /** What gulls have let go of. */ poops?: Poop[];
-  /** Where it has landed, MESS numbers each: its id, the tick it landed, where, and the way what it is on faces, all 0 for water. */ messes?: number[];
-  /** Who has some on their head, POOPED numbers each: their id, whose it is, and the tick it landed. */ pooped?: number[];
-  /** Where there are fries left out, three numbers each. */ fries?: number[];
+  /** Everyone who is a gull, GULL numbers each. */
+  gulls?: number[];
+  /** What gulls have let go of. */
+  poops?: Poop[];
+  /**
+   * Where it has landed, MESS numbers each: its id, the tick it landed, where, and the way what it is on faces, all 0
+   * for water.
+   */
+  messes?: number[];
+  /** Who has some on their head, POOPED numbers each: their id, whose it is, and the tick it landed. */
+  pooped?: number[];
+  /** Where there are fries left out, three numbers each. */
+  fries?: number[];
 };
 export type Mine = {
-  /** The camera is still showing who got them, or no controls have arrived yet. */ gullWait?: 1;
-  /** How many helpings they have eaten as a gull, and how many heads they have hit. */ gull?: [
-    eaten: number,
-    hit: number,
-  ];
-  /** Fries collected by all gulls this match, including those now watching. */ flock?: number;
+  /** The camera is still showing who got them, or no controls have arrived yet. */
+  gullWait?: 1;
+  /** How many helpings they have eaten as a gull, and how many heads they have hit. */
+  gull?: [eaten: number, hit: number];
+  /** Fries collected by all gulls this match, including those now watching. */
+  flock?: number;
 };
 
 /** Ticks after going out before they can be one, so that whoever was jumping when hit still sees who did it. */

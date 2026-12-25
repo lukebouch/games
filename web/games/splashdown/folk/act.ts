@@ -196,7 +196,8 @@ export function where(w: World | null, p: Paces, a: Act, tick: number, o: At): A
 /** Where somebody has been, so that whoever comes along behind them goes the same way. */
 export class Trail {
   private pts: Spot[] = [];
-  /** Metres to look back over. */ private long: number;
+  /** Metres to look back over. */
+  private long: number;
   constructor(long: number) {
     this.long = long;
   }

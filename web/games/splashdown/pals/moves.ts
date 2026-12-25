@@ -22,7 +22,8 @@ type Foot = {
   up: number;
   u: number;
   long: number;
-  /** Where its hip was last, over the ground, and how fast that goes. */ jx: number;
+  /** Where its hip was last, over the ground, and how fast that goes. */
+  jx: number;
   jz: number;
   vx: number;
   vz: number;
@@ -33,7 +34,8 @@ export type Moves = {
   round: number;
   gait: number;
   fresh: boolean;
-  /** The ground under its chest and under its hips, as it feels it. */ front: number;
+  /** The ground under its chest and under its hips, as it feels it. */
+  front: number;
   back: number;
   sit: number;
   lie: number;
@@ -47,23 +49,28 @@ export type Moves = {
   down: number;
   point: number;
   butt: number;
-  /** Off the ground, afloat, and how much of a stride it takes. */ air: number;
+  /** Off the ground, afloat, and how much of a stride it takes. */
+  air: number;
   swim: number;
   go: number;
-  /** How far round and up it looks, in radians, from the way its chest faces and from level. */ turn: number;
+  /** How far round and up it looks, in radians, from the way its chest faces and from level. */
+  turn: number;
   tilt: number;
   cock: number;
-  /** Its tail: how much it wags, how high it is held, how far it hangs to one side, and where in a wag it is. */ wag: number;
+  /** Its tail: how much it wags, how high it is held, how far it hangs to one side, and where in a wag it is. */
+  wag: number;
   tail: number;
   drag: number;
   beat: number;
-  /** Its ears: pricked, or laid back below 0, how they flap as it runs, in radians, and how fast they do. */ prick: number;
+  /** Its ears: pricked, or laid back below 0, how they flap as it runs, in radians, and how fast they do. */
+  prick: number;
   flap: number;
   flying: number;
   mouth: number;
   shut: number;
   sad: number;
-  /** How far it leans into a turn, in radians, and its nose up as it jumps. */ lean: number;
+  /** How far it leans into a turn, in radians, and its nose up as it jumps. */
+  lean: number;
   climb: number;
   yaw: number;
   vy: number;
@@ -130,15 +137,20 @@ export const newMoves = (): Moves => ({
 });
 /** What else there is to know of one just now, from whoever draws it. */
 export type About = {
-  /** Seconds, for whatever only has to go on moving. */ t: number;
-  /** What it looks at, or null for nothing in particular: from where it is, in metres. */ look: {
+  /** Seconds, for whatever only has to go on moving. */
+  t: number;
+  /** What it looks at, or null for nothing in particular: from where it is, in metres. */
+  look: {
     x: number;
     y: number;
     z: number;
   } | null;
-  /** How pleased it is, 0 to 1. */ joy: number;
-  /** How high the floor is there, in the world, from about `y`. */ floor(x: number, z: number, y: number): number;
-  /** Too far off for anybody to see its feet. */ far: boolean;
+  /** How pleased it is, 0 to 1. */
+  joy: number;
+  /** How high the floor is there, in the world, from about `y`. */
+  floor(x: number, z: number, y: number): number;
+  /** Too far off for anybody to see its feet. */
+  far: boolean;
 };
 
 // ---- What it does, as a body

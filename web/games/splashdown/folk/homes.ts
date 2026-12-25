@@ -17,10 +17,15 @@ export type Site = {
   work: Place;
   crate: Place;
   bed: Place;
-  /** How they leave, and where from: where the balloon stands, the cellar's door is, or the boat lies on the water, facing out. `quay` is where they stand to get in. */ how: Exit;
+  /**
+   * How they leave, and where from: where the balloon stands, the cellar's door is, or the boat lies on the water,
+   * facing out. `quay` is where they stand to get in.
+   */
+  how: Exit;
   out: Place;
   quay: Spot;
-  /** Every metre they may walk about on at home, nearest their work first. */ yard: Spot[];
+  /** Every metre they may walk about on at home, nearest their work first. */
+  yard: Spot[];
 };
 /**
  * How far round where they work they go, how much of it there has to be, in metres, and how many places are tried in

@@ -9,37 +9,41 @@ import { frame, framed, type Moves } from './moves.ts';
 
 /** The rest of what there is to know as one is drawn. One is filled in over and over. */
 export type Look = {
-  /** Its number, and seconds, for whatever only has to go on moving. */ n: number;
+  /** Its number, and seconds, for whatever only has to go on moving. */
+  n: number;
   t: number;
-  /** 0 near by, 1 a way off, 2 far away. */ far: number;
-  /** How wet it is, 0 to 1: its coat goes flat. */ damp: number;
-  /** The colour of what it wears, and what it has in its mouth. */ trim: string;
+  /** 0 near by, 1 a way off, 2 far away. */
+  far: number;
+  /** How wet it is, 0 to 1: its coat goes flat. */
+  damp: number;
+  /** The colour of what it wears, and what it has in its mouth. */
+  trim: string;
   brings?(r: Rig): void;
-  /** Its ears are turned that way, in radians from ahead. */ hark: number | null;
-  /** Nobody has given it anything to wear yet. */ bare?: boolean;
+  /** Its ears are turned that way, in radians from ahead. */
+  hark: number | null;
+  /** Nobody has given it anything to wear yet. */
+  bare?: boolean;
 };
 export type Build = {
-  /** How long its legs are, how far out they stand, how thick they are above and below, and its paws: high and long. */ hip: number;
+  /** How long its legs are, how far out they stand, how thick they are above and below, and its paws: high and long. */
+  hip: number;
   out: number;
   thick: number;
   thin: number;
   paw: readonly [h: number, d: number];
-  /** The colours of its front legs above and below, and of its paws, and the same behind. */ fore: readonly [
-    string,
-    string,
-    string,
-  ];
+  /** The colours of its front legs above and below, and of its paws, and the same behind. */
+  fore: readonly [string, string, string];
   hind: readonly [string, string, string];
-  /** Blocks about its shoulders, and about its hips. */ chest: readonly Block[];
+  /** Blocks about its shoulders, and about its hips. */
+  chest: readonly Block[];
   rump: readonly Block[];
-  /** Between those two: wide and high, how far up from its hips, and its colour, above and below. */ belly: readonly [
-    w: number,
-    h: number,
-    y: number,
-    c: string,
-    under: string,
-  ];
-  /** Where its neck leaves its shoulders, how long it is and how steeply it holds it, and how thick and what colour it is. */ neck: {
+  /** Between those two: wide and high, how far up from its hips, and its colour, above and below. */
+  belly: readonly [w: number, h: number, y: number, c: string, under: string];
+  /**
+   * Where its neck leaves its shoulders, how long it is and how steeply it holds it, and how thick and what colour it
+   * is.
+   */
+  neck: {
     y: number;
     z: number;
     long: number;
@@ -49,17 +53,15 @@ export type Build = {
     c: string;
   };
   head(r: Rig, m: Moves, q: Look): void;
-  /** From where it joins on, at the back of its rump. */ tail(r: Rig, m: Moves, q: Look): void;
+  /** From where it joins on, at the back of its rump. */
+  tail(r: Rig, m: Moves, q: Look): void;
   tailAt: readonly [y: number, z: number];
-  /** What it wears about its neck, `long` ahead of the rig, on its back between its hips, and on each foot. */ collar?(
-    r: Rig,
-    long: number,
-    m: Moves,
-    q: Look,
-  ): void;
+  /** What it wears about its neck, `long` ahead of the rig, on its back between its hips, and on each foot. */
+  collar?(r: Rig, long: number, m: Moves, q: Look): void;
   tack?(r: Rig, m: Moves, q: Look): void;
   boot?(r: Rig, q: Look): void;
-  /** What is on its skin besides, only seen from near. */ marks?: {
+  /** What is on its skin besides, only seen from near. */
+  marks?: {
     chest?: readonly Block[];
     rump?: readonly Block[];
   };

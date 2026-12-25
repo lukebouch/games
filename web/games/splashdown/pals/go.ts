@@ -76,24 +76,32 @@ const APART = 0.55;
 export type Pal = {
   kind: Kind;
   n: number;
-  /** Its chest, on the ground, and its hips. */ x: number;
+  /** Its chest, on the ground, and its hips. */
+  x: number;
   y: number;
   z: number;
   hx: number;
   hy: number;
   hz: number;
-  /** The way its chest faces, how fast it goes, and how much water it stands in. */ yaw: number;
+  /** The way its chest faces, how fast it goes, and how much water it stands in. */
+  yaw: number;
   v: number;
   wet: number;
   swims: boolean;
   place: number;
   leap: Leap | null;
   doing: Doing;
-  /** Seconds it has been at that, once there. */ since: number;
-  /** Seconds its person has stood still. */ still: number;
+  /** Seconds it has been at that, once there. */
+  since: number;
+  /** Seconds its person has stood still. */
+  still: number;
   epoch: number;
   mate: number;
-  /** Where it is off to, whether it has that in sight, whom it turns to face there, and until when it leaves off thinking of it again. */ gx: number;
+  /**
+   * Where it is off to, whether it has that in sight, whom it turns to face there, and until when it leaves off
+   * thinking of it again.
+   */
+  gx: number;
   gz: number;
   direct: boolean;
   fx: number;
@@ -101,18 +109,23 @@ export type Pal = {
   faces: boolean;
   turning: boolean;
   think: number;
-  /** Its person's tracks, round and round, how many there have been, and which it is at. */ track: Float32Array;
+  /** Its person's tracks, round and round, how many there have been, and which it is at. */
+  track: Float32Array;
   made: number;
   at: number;
   stuck: number;
-  /** It has lost them. */ lost: boolean;
-  /** How wet it is, 0 to 1, how long until it is done shaking, or 0, and when it was last soaked. */ damp: number;
+  /** It has lost them. */
+  lost: boolean;
+  /** How wet it is, 0 to 1, how long until it is done shaking, or 0, and when it was last soaked. */
+  damp: number;
   due: number;
   soaked: number;
   act: Act;
   leg: number;
-  /** It is somewhere, rather than nowhere at all. */ here: boolean;
-  /** Seconds it has gone about. */ t: number;
+  /** It is somewhere, rather than nowhere at all. */
+  here: boolean;
+  /** Seconds it has gone about. */
+  t: number;
 };
 export const newPal = (kind: Kind, n: number): Pal => ({
   kind,

@@ -31,12 +31,21 @@ export type Act = readonly number[];
 export const EACH = 5;
 export type Told = {
   pals?: {
-    /** These never change. */ who: number[];
-    /** Whom each is with, by id, or 0. */ with: number[];
+    /** These never change. */
+    who: number[];
+    /** Whom each is with, by id, or 0. */
+    with: number[];
     acts: Act[];
-    /** Two numbers each: something it shows, by kind, and the tick it began to. What a parrot says, below, which way a fox's ears are turned, in sixteenths from 1, which of its things a raccoon carries, from 1, or 1 for a goat that has just sent somebody flying. */ signs: number[];
-    /** The tick each was last soaked at, or 0. */ wets: number[];
-    /** 1 for each that somebody has been kind to this match, whose scene shows it. */ met: number[];
+    /**
+     * Two numbers each: something it shows, by kind, and the tick it began to. What a parrot says, below, which way a
+     * fox's ears are turned, in sixteenths from 1, which of its things a raccoon carries, from 1, or 1 for a goat that
+     * has just sent somebody flying.
+     */
+    signs: number[];
+    /** The tick each was last soaked at, or 0. */
+    wets: number[];
+    /** 1 for each that somebody has been kind to this match, whose scene shows it. */
+    met: number[];
   };
 };
 /**

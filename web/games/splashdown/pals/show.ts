@@ -94,7 +94,8 @@ type One = {
   about: About;
   light: Float32Array;
   lit: number;
-  /** Where its scene is, and how much of that is over, eased. */ x: number;
+  /** Where its scene is, and how much of that is over, eased. */
+  x: number;
   y: number;
   z: number;
   yaw: number;
@@ -102,13 +103,15 @@ type One = {
   done: number;
   home: { x: number; y: number; z: number; yaw: number };
   shine: Float32Array;
-  /** When it next has something to say, how long it says it, and which way its ears are turned. */ chat: number;
+  /** When it next has something to say, how long it says it, and which way its ears are turned. */
+  chat: number;
   talks: number;
   hark: number | null;
   was: number;
   gone: number;
   drops: number;
-  /** Its person is playing something. */ sings: boolean;
+  /** Its person is playing something. */
+  sings: boolean;
 };
 
 export const showPals: Show = s => {

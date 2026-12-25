@@ -27,7 +27,8 @@ export type Wee = {
   y: number;
   vy: number;
   fresh: boolean;
-  /** How much it is saying something, or snapping. */ says: number;
+  /** How much it is saying something, or snapping. */
+  says: number;
   brood: Chick[];
 };
 export const newWee = (): Wee => ({

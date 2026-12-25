@@ -115,7 +115,8 @@ const yawTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math
 type Offer = {
   f: number;
   kind: Kind;
-  /** The balls in it, if somebody handed it over. */ n?: number;
+  /** The balls in it, if somebody handed it over. */
+  n?: number;
   at: Spot;
   on: number;
   has: number;
@@ -130,31 +131,41 @@ type Folk = {
   act: Act;
   was: Act;
   at: At;
-  /** Done with what they are at, by then. */ until: number;
+  /** Done with what they are at, by then. */
+  until: number;
   trail: Trail;
   crew: At[];
   coat: readonly number[];
   dries: number;
   cross: Map<number, number>;
   angry: number;
-  /** When paint last came near, and how many times it has lately. */ shy: number;
+  /** When paint last came near, and how many times it has lately. */
+  shy: number;
   scares: number;
   offer: Offer | null;
   next: number;
   said: number;
   line: readonly [number, number];
   called: number;
-  /** How far they have got with going: 0 not at all, 1 packing, 2 on the way, 3 off. */ going: number;
-  /** They have run from the wave, or know of it by then. */ fled: boolean;
+  /** How far they have got with going: 0 not at all, 1 packing, 2 on the way, 3 off. */
+  going: number;
+  /** They have run from the wave, or know of it by then. */
+  fled: boolean;
   heed: number;
-  /** Ways up from the wave found before they need them, in the order they would be tried, for as long as they go on with `act`. */ ways?: {
+  /**
+   * Ways up from the wave found before they need them, in the order they would be tried, for as long as they go on with
+   * `act`.
+   */
+  ways?: {
     act: Act;
     done: boolean;
     all: { from: Spot; to: Spot; corners: Spot[] | null; lie: Lie }[];
   };
-  /** Not in bed until then. */ up: number;
+  /** Not in bed until then. */
+  up: number;
   dodged: number;
-  /** What they are handing over, to whom, and when they let go of it. */ gift: {
+  /** What they are handing over, to whom, and when they let go of it. */
+  gift: {
     to: number;
     at: number;
     o: Offer;

@@ -24,34 +24,43 @@ export type Doing = number;
 export type Scene = 'boat' | 'pond' | 'signpost' | 'snow' | 'bin' | 'gate' | 'rock' | 'picnic';
 export type Kind = {
   name: string;
-  /** How far its chest is from its hips and how high those are, in metres, and how long, wide and high it is to paint. */ long: number;
+  /**
+   * How far its chest is from its hips and how high those are, in metres, and how long, wide and high it is to paint.
+   */
+  long: number;
   hip: number;
   size: readonly [l: number, w: number, h: number];
-  /** Metres a second at a walk, at a trot, and flat out. */ walk: number;
+  /** Metres a second at a walk, at a trot, and flat out. */
+  walk: number;
   trot: number;
   run: number;
-  /** How much of it is under water when it swims, in metres. Left out for one that won't. */ float?: number;
-  /** It rides on a shoulder, that side of their neck, for as long as they are going anywhere, and flies or scuttles about when they aren't. */ shoulder?:
-    | -1
-    | 1;
+  /** How much of it is under water when it swims, in metres. Left out for one that won't. */
+  float?: number;
+  /**
+   * It rides on a shoulder, that side of their neck, for as long as they are going anywhere, and flies or scuttles
+   * about when they aren't.
+   */
+  shoulder?: -1 | 1;
   flies?: true;
-  /** It would sooner be up on something. */ climbs?: true;
-  /** Where it goes along beside whoever it is with, in metres to the side and ahead of them, and how far it strays from that. */ heel: readonly [
-    side: number,
-    ahead: number,
-    strays: number,
-  ];
-  /** What it does with itself, each as often as the number after it says. */ idles: readonly (readonly [
-    Doing,
-    number,
-  ])[];
-  /** How many coats it comes in, the last of them hardly ever, and how many colours of collar, scarf or cup. */ coats: number;
+  /** It would sooner be up on something. */
+  climbs?: true;
+  /**
+   * Where it goes along beside whoever it is with, in metres to the side and ahead of them, and how far it strays from
+   * that.
+   */
+  heel: readonly [side: number, ahead: number, strays: number];
+  /** What it does with itself, each as often as the number after it says. */
+  idles: readonly (readonly [Doing, number])[];
+  /** How many coats it comes in, the last of them hardly ever, and how many colours of collar, scarf or cup. */
+  coats: number;
   trims: number;
   names: readonly string[];
-  /** What G says of one that is waiting, and of patting your own. */ kind: string;
+  /** What G says of one that is waiting, and of patting your own. */
+  kind: string;
   pat: string;
   scene: Scene;
-  /** The ground its scene is on, and round which places, by name, or anywhere. */ on: readonly number[];
+  /** The ground its scene is on, and round which places, by name, or anywhere. */
+  on: readonly number[];
   near?: readonly string[];
 };
 export const DOG = 0;

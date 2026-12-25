@@ -27,7 +27,8 @@ export type Line = {
   nx: number;
   nz: number;
   keeps: number;
-  /** Metres until the train is there, below 0 if it is. */ gap: number;
+  /** Metres until the train is there, below 0 if it is. */
+  gap: number;
   v: number;
 };
 const line: Line = { out: 0, nx: 0, nz: 0, keeps: 0, gap: 0, v: 0 };

@@ -121,12 +121,15 @@ type One = {
   s: Dealt;
   pal: Pal;
   home: { x: number; y: number; z: number; yaw: number };
-  /** Whom it is with, or 0. */ by: number;
+  /** Whom it is with, or 0. */
+  by: number;
   act: Act;
   wet: number;
   sign: readonly [number, number];
-  /** Somebody has been kind to it, this match. */ met: boolean;
-  /** When it does whatever is next, and when it last had them. */ till: number;
+  /** Somebody has been kind to it, this match. */
+  met: boolean;
+  /** When it does whatever is next, and when it last had them. */
+  till: number;
   next: number;
   gone: number;
   sniffed: Map<number, number>;

@@ -31,11 +31,14 @@ export const POINT = 4;
 export type Favour = {
   who: number;
   sort: typeof FETCH | typeof SPLAT | typeof POSE | typeof CARRY | typeof POINT;
-  /** What they ask, `{at}` being whereabouts it is and `{to}` whom it is for, and what they say once it is done. */ ask: string;
+  /** What they ask, `{at}` being whereabouts it is and `{to}` whom it is for, and what they say once it is done. */
+  ask: string;
   thanks: string;
   thing?: Thing;
-  /** Any of these toys, by name. */ toys?: readonly string[];
-  /** Who it may be for. */ to?: readonly number[];
+  /** Any of these toys, by name. */
+  toys?: readonly string[];
+  /** Who it may be for. */
+  to?: readonly number[];
 };
 /** Browsers are told which of these it is by its place here. */
 export const FAVOURS: readonly Favour[] = [

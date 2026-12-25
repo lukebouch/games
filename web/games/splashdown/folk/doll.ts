@@ -50,24 +50,33 @@ export const JOINTS = 14;
 export type Joints = Float32Array;
 export type Pose = {
   j: Joints;
-  /** 0 near by, 1 a way off and 2 far away: how much of them to draw. */ far: number;
-  /** Which of those together this is, 0 being whoever leads. */ n: number;
-  /** Seconds, which stand still for those who asked for less motion. */ t: number;
-  /** How far on in a stride they are, in radians, and how much of one they take, 0 to 1. */ step: number;
+  /** 0 near by, 1 a way off and 2 far away: how much of them to draw. */
+  far: number;
+  /** Which of those together this is, 0 being whoever leads. */
+  n: number;
+  /** Seconds, which stand still for those who asked for less motion. */
+  t: number;
+  /** How far on in a stride they are, in radians, and how much of one they take, 0 to 1. */
+  step: number;
   pace: number;
   act: number;
-  /** Seconds since they got there, below 0 on the way. */ rest: number;
-  /** Seconds since they last said something, and what of their words is out, 0 to 1. */ talk: number;
+  /** Seconds since they got there, below 0 on the way. */
+  rest: number;
+  /** Seconds since they last said something, and what of their words is out, 0 to 1. */
+  talk: number;
   cross: boolean;
   shut: boolean;
   wet: boolean;
   cold: boolean;
   dark: boolean;
-  /** Something of theirs is missing, and has been asked for. */ less: string;
+  /** Something of theirs is missing, and has been asked for. */
+  less: string;
   coat: readonly number[];
   paint(c: number): string;
-  /** What is drawn from now on shines, or doesn't. */ glow(on: boolean): void;
-  /** Where the tip of whatever they fish with was last drawn, in the world. */ tip: Float64Array;
+  /** What is drawn from now on shines, or doesn't. */
+  glow(on: boolean): void;
+  /** Where the tip of whatever they fish with was last drawn, in the world. */
+  tip: Float64Array;
 };
 export const newPose = (): Pose => ({
   j: new Float32Array(JOINTS),
@@ -92,29 +101,37 @@ export const newPose = (): Pose => ({
 });
 
 export type Look = {
-  /** How large they are drawn, how high their hips are over the ground, and their shoulders and neck over those, in metres. */ big?: number;
+  /**
+   * How large they are drawn, how high their hips are over the ground, and their shoulders and neck over those, in
+   * metres.
+   */
+  big?: number;
   hip: number;
   chest: number;
   neck: number;
-  /** How far out their shoulders are, their feet, and how far they stick out in front, for paint to land on. */ wide: number;
+  /** How far out their shoulders are, their feet, and how far they stick out in front, for paint to land on. */
+  wide: number;
   apart: number;
   deep: number;
   sleeve: string;
   cuff?: string;
   hand: string;
-  /** How thick an arm is, and how long. */ thick?: number;
+  /** How thick an arm is, and how long. */
+  thick?: number;
   arm?: number;
-  /** From the hip down. `s` is -1 for the left. */ leg(r: Rig, p: Pose, s: number, hip: number): void;
-  /** From the hips up. */ trunk(r: Rig, p: Pose): void;
-  /** From the neck up. */ head(r: Rig, p: Pose): void;
-  /** In the hand on that side: the forearm goes down, and the palm looks ahead. */ hold?(
-    r: Rig,
-    p: Pose,
-    s: number,
-  ): void;
-  /** What they do all day, and what else. `j` has them standing. */ work(j: Joints, p: Pose): void;
+  /** From the hip down. `s` is -1 for the left. */
+  leg(r: Rig, p: Pose, s: number, hip: number): void;
+  /** From the hips up. */
+  trunk(r: Rig, p: Pose): void;
+  /** From the neck up. */
+  head(r: Rig, p: Pose): void;
+  /** In the hand on that side: the forearm goes down, and the palm looks ahead. */
+  hold?(r: Rig, p: Pose, s: number): void;
+  /** What they do all day, and what else. `j` has them standing. */
+  work(j: Joints, p: Pose): void;
   habit(j: Joints, p: Pose): void;
-  /** What they wear round their neck in the snow, and hold up in the rain, unless they don't mind it. */ scarf: string;
+  /** What they wear round their neck in the snow, and hold up in the rain, unless they don't mind it. */
+  scarf: string;
   brolly?: string;
 };
 
@@ -325,14 +342,17 @@ export function doll(r: Rig, k: Look, p: Pose) {
 
 export type Face = {
   skin: string;
-  /** How high their eyes are over the neck, how far apart, and how far forward their face is. */ at: number;
+  /** How high their eyes are over the neck, how far apart, and how far forward their face is. */
+  at: number;
   apart?: number;
   front: number;
   brow: string;
-  /** What colour their nose is, how big. */ nose?: string;
+  /** What colour their nose is, how big. */
+  nose?: string;
   snout?: number;
   cheeks?: string;
-  /** Half shut, from one thing and another. */ tired?: boolean;
+  /** Half shut, from one thing and another. */
+  tired?: boolean;
   mouth?: number | null;
 };
 /** Eyes that shut, brows that show what they think, a nose, and a mouth that goes while they speak. */

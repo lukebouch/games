@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { PaintballMatch, paintball } from './match.ts';
-import { HOLD, SKILLS, easeOn } from './robot.ts';
+import { HOLD, SKILLS, easeOn, type Robot } from './robot.ts';
 import { plain } from './sight.ts';
 import type { Crew } from './crew.ts';
-import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from './temper.ts';
+import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from '../../engine/robots/temper.ts';
 import { guideOf } from '../../engine/nav.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { MAPS, worldOf } from './maps/index.ts';
@@ -14,7 +14,8 @@ import { lieAt } from '../../engine/world.ts';
 import { newBody } from './physics.ts';
 import { testYard } from './maps/test-yard.ts';
 import { Kit } from '../../engine/kit.ts';
-import { camp, past, perch, type Kind } from './plan.ts';
+import { perch } from '../../engine/robots/places.ts';
+import { camp, past, trespass, type Kind } from './plan.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 // They look for a way for a millisecond a tick, so by the real clock no two matches would go alike, even from one seed.
@@ -222,6 +223,13 @@ test('skill makes them quicker and steadier', () => {
 });
 
 const crewOf = (m: PaintballMatch) => (m as unknown as { crew: Crew }).crew;
+type Seen = { x: number; z: number };
+type Inside = {
+  hand: { yaw: number };
+  memory: { trace: { at: number; felt?: boolean } | null; watch: unknown; rumour: unknown; intel: Seen[] };
+};
+/** What only the robot itself knows. */
+const inside = (robot: Robot) => robot as unknown as Inside;
 const yawOf = (k: { yaw: number }, from: { x: number; z: number }, to: { x: number; z: number }) =>
   Math.abs(
     Math.atan2(
@@ -412,24 +420,24 @@ test('paint going past their head from behind is felt though it lands far off; p
     const me = m.find(1)!;
     const r = t.robots()[0];
     const crew = crewOf(m);
-    const R = crew.robot(r) as unknown as { trace: { felt?: boolean } | null; hand: { yaw: number } };
+    const { hand, memory } = inside(crew.robot(r));
     t.go(30);
     let seq = 0;
     // Facing away, along the open middle, with me well behind them and out of sight.
     const hold = () => {
       Object.assign(r.body, { x: 0, y: 0, z: -10, vx: 0, vz: 0 });
-      R.hand.yaw = 0;
+      hand.yaw = 0;
       Object.assign(me.body, { x: 0, y: 0, z: 14, vx: 0, vz: 0, crouch: false });
       me.shield = r.shield = 100;
     };
     hold();
     const yaw = Math.atan2(-wide, 24);
     m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, b: K.FIRE, yaw, pitch: 0 }))] });
-    for (let i = 0; i < 40 && !R.trace?.felt; i++) {
+    for (let i = 0; i < 40 && !memory.trace?.felt; i++) {
       hold();
       t.go(1);
     }
-    return !!R.trace?.felt;
+    return !!memory.trace?.felt;
   };
   assert.equal(felt(1), true, 'a near miss went unfelt');
   assert.equal(felt(6), false);
@@ -442,12 +450,12 @@ test('a gun going off out of sight 35 m away is heard, and they look that way ra
   const me = m.find(1)!;
   const r = t.robots()[0];
   const crew = crewOf(m);
-  const R = crew.robot(r) as unknown as { intel: { x: number; z: number }[]; rumour: unknown; hand: { yaw: number } };
+  const { hand, memory } = inside(crew.robot(r));
   t.go(30);
   // Facing away, with me far behind them, firing into the air.
   const hold = () => {
     Object.assign(r.body, { x: 0, y: 0, z: -14, vx: 0, vz: 0 });
-    R.hand.yaw = 0;
+    hand.yaw = 0;
     Object.assign(me.body, { x: 0, y: 0, z: 21, vx: 0, vz: 0 });
     me.shield = r.shield = 100;
   };
@@ -456,10 +464,10 @@ test('a gun going off out of sight 35 m away is heard, and they look that way ra
   hold();
   t.go(1);
   assert.ok(
-    R.intel.some(s => Math.hypot(s.x - me.body.x, s.z - me.body.z) < 5),
+    memory.intel.some(s => Math.hypot(s.x - me.body.x, s.z - me.body.z) < 5),
     'never heard',
   );
-  assert.equal(R.rumour, null);
+  assert.equal(memory.rumour, null);
 });
 
 test('robots in one match play differently, and between fights look about rather than straight ahead', async () => {
@@ -524,7 +532,7 @@ test('three minutes of robots on every map: never stuck, never firing at someone
       m as unknown as {
         crew: {
           steps(p: unknown): { k: K.Control }[];
-          robots: Map<number, { foe: number; waiting: boolean; doing: string; skill: { turn: number } }>;
+          robots: Map<number, Robot>;
         };
       }
     ).crew;
@@ -538,7 +546,7 @@ test('three minutes of robots on every map: never stuck, never firing at someone
       if (m.phase.is('play') && p.alive) {
         // Paint kept going for a moment where someone was just seen going out of sight is fine; firing at nobody at all
         // isn't.
-        const tr = (crew.robots.get(p.id) as unknown as { trace: { at: number; felt?: boolean } | null }).trace;
+        const tr = inside(crew.robots.get(p.id)!).memory.trace;
         const fresh = !!tr && !tr.felt && m.ticks - tr.at < G.ticks(2);
         // So is paint on a sentry of the other side, and paint fired down to climb in flight.
         if (k.b & K.FIRE && !fresh && !['wreck', 'fly'].includes(crew.robots.get(p.id)!.doing))
@@ -613,8 +621,9 @@ test('in a battle between sides, spots to hold are on their own side of the midd
         const sn = i % 3 === 0;
         const front = { x: away.x * 0.6, y: 0, z: away.z * 0.6 };
         const b = newBody(home.x * 0.8, 0, home.z * 0.8);
-        const was = perch(g, b, front, t, sn, [], rnd);
-        const now = perch(g, b, front, t, sn, [], rnd, sides);
+        const want = { front, temper: t, scoped: sn, avoid: [] };
+        const was = perch(g, b, want, rnd);
+        const now = perch(g, b, { ...want, worse: trespass(sides) }, rnd);
         const at = (j: number) => [g.nav.x[j], g.nav.z[j]] as const;
         if (past(sides, ...at(was)) > 0) past0++;
         if (past(sides, ...at(now)) > 0) past1++;
@@ -757,7 +766,7 @@ test('a robot with a grenade lobs it after someone who ducks out of sight, near 
     const bot = crewOf(m).robot(r);
     r.grenades = 1;
     bot.temper.grenades = 1;
-    (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    inside(bot).hand.yaw = -Math.PI / 2;
     const at = (x: number, z: number, vx = 0, vz = 0) => Object.assign(me.body, { x, y: 0, z, vx, vz });
     // In the open in front of them until they are on it, then round behind the wall.
     for (let i = 0; i < 300 && !bot.foe; i++) {
@@ -813,7 +822,7 @@ test('a robot with a grenade that loses someone too far off to throw at goes aft
     r.grenades = 1;
     r.weapon.gun = G.RIFLE;
     Object.assign(bot.temper, { grenades: 1, bold: 1, patient: 0 });
-    (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    inside(bot).hand.yaw = -Math.PI / 2;
     const at = (z: number) => {
       me.shield = 100;
       Object.assign(me.body, { x: 16, y: 0, z, vx: 0, vz: 0 });
@@ -849,7 +858,7 @@ test('someone out of sight behind a wall for a moment is still the one they are 
     const r = t.robots()[0];
     const bot = crewOf(m).robot(r);
     r.grenades = 0;
-    (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    inside(bot).hand.yaw = -Math.PI / 2;
     // In the open at (20, -2), or behind the wall from them at (20, 4).
     const at = (z: number) => {
       me.shield = 100;
@@ -925,7 +934,7 @@ test('who they go after: whoever splatted them last, over someone a little neare
       bot.mood.sore = 1;
     }
     (bot.skill as { notice: number }).notice = 0.01;
-    const yaw = (bot as unknown as { hand: { yaw: number } }).hand.yaw;
+    const yaw = inside(bot).hand.yaw;
     for (let i = 0; i < 12 && !bot.foe; i++) {
       Object.assign(r.body, { x: 12, y: 0, z: -24, vx: 0, vz: 0 });
       for (const [p, d, s] of [
@@ -1008,11 +1017,11 @@ test('someone running close behind them is heard; someone creeping, crouched, is
     const me = m.find(1)!;
     const r = t.robots()[0];
     const bot = crewOf(m).robot(r);
-    const hid = bot as unknown as { watch: unknown; hand: { yaw: number } };
+    const { hand, memory } = inside(bot);
     t.go(30);
-    hid.watch = null;
+    memory.watch = null;
     for (let i = 0; i < 60; i++) {
-      const yaw = hid.hand.yaw;
+      const { yaw } = hand;
       Object.assign(r.body, { x: 12, y: 0, z: -22, vx: 0, vz: 0 });
       Object.assign(me.body, {
         x: 12 + Math.sin(yaw) * 5,
@@ -1027,7 +1036,7 @@ test('someone running close behind them is heard; someone creeping, crouched, is
       t.go(1);
       if (bot.foe) return false;
     }
-    return !!hid.watch;
+    return !!memory.watch;
   };
   assert.equal(heard(false), true);
   assert.equal(heard(true), false);
@@ -1049,15 +1058,14 @@ test('a robot that spots someone shouts it, and a teammate who canâ€™t see them 
     Object.assign(b.body, { x: -12, y: 0, z: -14, vx: 0, vz: 0 });
     Object.assign(me.body, { x: 10, y: 0, z: 0, vx: 0, vz: 0 });
     me.shield = 100;
-    (A as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    inside(A).hand.yaw = -Math.PI / 2;
   };
   for (let i = 0; i < 120 && A.foe !== me.id; i++) {
     hold();
     t.go(1);
   }
   assert.equal(A.foe, me.id, 'never saw them');
-  const knows = () =>
-    (B as unknown as { intel: { x: number; z: number }[] }).intel.some(s => Math.hypot(s.x - 10, s.z) < 3);
+  const knows = () => inside(B).memory.intel.some(s => Math.hypot(s.x - 10, s.z) < 3);
   assert.ok(!knows());
   for (let i = 0; i < 120 && !knows(); i++) {
     hold();
@@ -1078,7 +1086,7 @@ test('a robot shoots past a teammate between it and someone, as paint goes throu
   const R = crew.robot(rear);
   for (const p of [front, rear]) {
     (crew.robot(p).skill as { notice: number }).notice = 0.01;
-    (crew.robot(p) as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    inside(crew.robot(p)).hand.yaw = -Math.PI / 2;
     p.weapon.gun = G.RIFLE;
   }
   let fired = 0;
@@ -1119,7 +1127,7 @@ test('a Sniper going off is seen from further than they can see someone standing
       Object.assign(r.body, { x: -28, y: 0, z: -20, vx: 0, vz: 0 });
       Object.assign(me.body, { x: 28, y: 0, z: 20, vx: 0, vz: 0 });
       me.shield = 100;
-      (bot as unknown as { hand: { yaw: number } }).hand.yaw = Math.atan2(-56, -40);
+      inside(bot).hand.yaw = Math.atan2(-56, -40);
       me.weapon.cool = firing ? 30 : 0;
       t.go(1);
     }
@@ -1140,8 +1148,7 @@ test('a Sniper going off is seen from further than they can see someone standing
   a.alive = false;
   a.by = me.id;
   a.back = 600;
-  const knows = () =>
-    (B as unknown as { intel: { x: number; z: number }[] }).intel.some(s => Math.hypot(s.x - 25, s.z - 20) < 3);
+  const knows = () => inside(B).memory.intel.some(s => Math.hypot(s.x - 25, s.z - 20) < 3);
   for (let i = 0; i < 120 && !knows(); i++) {
     Object.assign(me.body, { x: 25, y: 0, z: 20, vx: 0, vz: 0 });
     me.shield = 100;
@@ -1186,7 +1193,7 @@ test('elimination: robots can start play while the navigation guide is still loa
   const r = m.find(-1)!;
   assert.ok(m.ring && m.phase.is('play'));
   for (let i = 0; i < 12; i++) {
-    crew.guide = null;
+    crew.ground = null;
     m.ticks++;
     assert.doesNotThrow(() => crew.steps(r));
   }
@@ -1332,7 +1339,7 @@ test('a robot that sees a sentry of the other side breaks it from where it canâ€
     Object.assign(r.body, { x: -22, y: 0, z: 0, vx: 0, vz: 0 });
     r.shield = 0;
     r.weapon.gun = G.RIFLE;
-    (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    inside(bot).hand.yaw = -Math.PI / 2;
     let by = 0;
     for (let i = 0; i < G.ticks(30) && !by; i++) {
       benched(m);

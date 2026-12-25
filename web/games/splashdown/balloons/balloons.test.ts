@@ -276,13 +276,15 @@ test('a robot bound for somewhere far off takes one there, gets out where it can
   let flown = 0;
   // Some think of somewhere nearer before they get in, and then walk, so as many matches as it takes for two to have gone up.
   for (let seed = 1; seed <= 12 && flown < 2; seed++) {
-    const w = island(), m = new Splashdown({ settings: { ...R.defaults(), twist: NONE, party: R.TOGETHER, fill: 1 }, players: () => [], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice(seed));
-    const part = m.parts.find(p => 'balloons' in p) as Part & { balloons: One[] }, c = part.balloons.find(c => c.at.tied)!, p = m.players[0], b = p.body as Jumper;
-    while (!m.phase.is('play') || m.ticks < 60 * 40) m.tick();
+    const w = island(), m = new Splashdown({ settings: { ...R.defaults(), twist: NONE, party: R.TOGETHER, fill: 1 }, players: () => [{ id: 1, name: 'P1', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice(seed));
+    const part = m.parts.find(p => 'balloons' in p) as Part & { balloons: One[] }, c = part.balloons.find(c => c.at.tied)!, p = m.players.find(p => isRobot(p.id))!, b = p.body as Jumper;
+    // A match with only robots left in is over, so a person stays in it, out of harm's way.
+    m.find(1)!.shield = Infinity;
+    while (!m.phase.is('play') || m.ticks < 60 * 40) { assert.ok(!m.phase.is('over'), `match ${seed} ended early`); m.tick(); }
     const x = c.at.x + 2, { z } = c.at; delete b.aboard; delete b.air; Object.assign(b, { x, y: c.at.y, z, vx: 0, vy: 0, vz: 0, ground: true });
     for (let i = 0; i < 400 && part.heed!(p, { x: x + Math.sin(i) * 160, y: 0, z: z + Math.cos(i) * 160 }) !== c.at; i++);
     let on = 0, up = 0, far = 0;
-    for (let i = 0; i < 60 * (on ? 300 : 10) && (b.rail?.on === 'balloon' || !on); i++) { m.players.forEach(o => { o.shield = 100; }); if (!on) Object.assign(b, { x, z }); m.tick(); if (b.rail?.on === 'balloon') { on++; if (!c.at.down) up++; far = Math.max(far, Math.hypot(b.x - x, b.z - z)); } }
+    for (let i = 0; i < 60 * (on ? 300 : 10) && (b.rail?.on === 'balloon' || !on); i++) { m.players.forEach(o => { o.shield = Infinity; }); if (!on) Object.assign(b, { x, z }); m.tick(); if (b.rail?.on === 'balloon') { on++; if (!c.at.down) up++; far = Math.max(far, Math.hypot(b.x - x, b.z - z)); } }
     if (!on) continue;
     flown++;
     assert.ok(isRobot(p.id) && on < 60 * 280 && up > on / 2, `match ${seed}: in it for ${on} ticks, and off the ground for ${up}`);

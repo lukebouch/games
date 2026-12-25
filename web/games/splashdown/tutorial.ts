@@ -20,7 +20,7 @@ const pic = (loop: number, still: number, draw: (k: Kit, s: Sketch, t: number) =
   const { g } = k;
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
   k.box(0, 0, W, H, '#7fd0f2');
-  // The page how to play is on may show Paintball's too, so the water guns are out only while this is drawn.
+  // The page how to play is on may show another game's too, so the water guns are out only while this is drawn.
   draw(k, new Sketch(g, W, H), t);
   g.restore();
 } });

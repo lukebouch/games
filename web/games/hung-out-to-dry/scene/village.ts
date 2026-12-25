@@ -14,7 +14,7 @@ import {
 import * as look from './look.ts';
 import * as land from '../land.ts';
 import { painted } from './paint.ts';
-import { Parts, V } from '../plane/craft.ts';
+import { Parts, V } from '../plane/parts.ts';
 import { Creatures } from './creatures.ts';
 import { Fleet } from './fleet.ts';
 import { FIELDS, inField } from './grounds.ts';

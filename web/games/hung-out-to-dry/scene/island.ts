@@ -23,7 +23,7 @@ import {
 import * as look from './look.ts';
 import * as L from '../land.ts';
 import { CLOUDS, HEAVEN, TONE, UNDER, painted, weather } from './paint.ts';
-import { V } from '../plane/craft.ts';
+import { V } from '../plane/parts.ts';
 import { FIELDS, Marks } from './grounds.ts';
 
 /** The land is drawn in squares of so many cells, coarser further off. */

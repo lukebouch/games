@@ -10,7 +10,7 @@ import {
   type Vector3,
 } from 'three';
 import * as L from '../land.ts';
-import { Parts, V } from '../plane/craft.ts';
+import { Parts, V } from '../plane/parts.ts';
 import { Crowd, DYED } from './crowd.ts';
 import { FIELDS, inField } from './grounds.ts';
 import { angle } from '../../../kit/math.ts';

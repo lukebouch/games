@@ -7,7 +7,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
-import { swatch } from '../plane/craft.ts';
+import { swatch } from './shapes.ts';
 import { live, liveEach, send } from '../scene/many.ts';
 import { LAUNDRY, nth } from './cloth.ts';
 import { clothPaint } from './clothpaint.ts';
@@ -94,8 +94,8 @@ export class Pieces {
   constructor(scene: Scene, cam: { x: number; y: number; z: number }, at: Object3D) {
     this.cam = cam;
     this.at = at;
-    this.near = this.batch(scene, swatch(10, 11, true), NEAR);
-    this.far = this.batch(scene, swatch(5, 6, false), FAR);
+    this.near = this.batch(scene, swatch(10, 11, false), NEAR);
+    this.far = this.batch(scene, swatch(5, 6, true), FAR);
   }
   private batch(scene: Scene, shape: BufferGeometry, most: number): Batch {
     const mesh = new InstancedMesh(shape, this.cloth.paint, most);

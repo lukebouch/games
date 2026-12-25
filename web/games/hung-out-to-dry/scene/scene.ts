@@ -14,7 +14,7 @@ import {
 } from 'three';
 import * as look from './look.ts';
 import { FAR, NEAR, Painting, grain, painted, weather } from './paint.ts';
-import { V } from '../plane/craft.ts';
+import { V } from '../plane/parts.ts';
 import { Hangar } from '../plane/hangar.ts';
 import { Heavens } from './heavens.ts';
 import { Hoops } from './hoop.ts';

@@ -9,7 +9,8 @@ import {
   type Scene,
   type Vector3,
 } from 'three';
-import { Parts, V, pin } from '../plane/craft.ts';
+import { pin } from '../line/shapes.ts';
+import { Parts, V } from '../plane/parts.ts';
 import { ONLY, several } from '../plane/several.ts';
 import { liveEach, many } from '../scene/many.ts';
 import { painted } from '../scene/paint.ts';

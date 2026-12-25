@@ -3,7 +3,7 @@
 // how far into a flap it is.
 import { InstancedMesh, Object3D, type BufferGeometry, type Material, type Scene, type Vector3 } from 'three';
 import * as land from '../land.ts';
-import { knot, pin } from '../plane/craft.ts';
+import { knot, pin } from './shapes.ts';
 import { live, send } from '../scene/many.ts';
 import { handOver } from './colors.ts';
 import type { Drawn } from '../flying/drawn.ts';

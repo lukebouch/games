@@ -111,7 +111,8 @@ export class Moments {
     const built = land.blocked(x, y, z, 5);
     const home = built && land.ground(x, z) > 0.5 && y < 40;
     const wet = land.ground(x, z) < 0.2;
-    this.world.wreck.crash(id, x, y, z, plane?.yaw ?? 0, team < 0 ? body : rules.TEAM_COLORS[team], wings);
+    const own = team < 0 ? body : rules.TEAM_COLORS[team];
+    this.world.wreck.crash(id, { x, y, z, yaw: plane?.yaw ?? 0, body: own, wings });
     this.blows.ray({ x, y: y + 1, z, n: 11, from: 3, to: 12, wide: 0.5, life: 0.32, color: SUN });
     let dust = '#d8b07c';
     if (built) dust = '#e7b9a0';

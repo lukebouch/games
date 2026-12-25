@@ -175,7 +175,7 @@ test('a pilot who crashes under the bridge is seen coming down', () => {
               fallen: null,
             });
           if (Math.abs(b.x - x) > reach + 4 || Math.abs(b.z - z) > 6 || Math.abs(b.x - x) < tower - 4) continue;
-          wreck.crash(1, b.x, b.y, b.z, b.yaw, '#ff0000', '#ffffff');
+          wreck.crash(1, { x: b.x, y: b.y, z: b.z, yaw: b.yaw, body: '#ff0000', wings: '#ffffff' });
           let hidden = 0;
           for (let i = 0; i < 132; i++) {
             wreck.update(1 / 60);

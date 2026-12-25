@@ -17,7 +17,8 @@ import {
 import * as land from '../land.ts';
 import { painted } from './paint.ts';
 import { ROPE } from './look.ts';
-import { Parts, pin } from '../plane/craft.ts';
+import { pin } from '../line/shapes.ts';
+import { Parts } from '../plane/parts.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { clamp } from '../../../kit/math.ts';
 

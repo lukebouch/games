@@ -16,7 +16,7 @@ import {
 import * as look from './look.ts';
 import * as land from '../land.ts';
 import { painted } from './paint.ts';
-import { Parts, V } from '../plane/craft.ts';
+import { Parts, V } from '../plane/parts.ts';
 import { Crowd, DYED } from './crowd.ts';
 
 /** Half as wide as it is there, `t` from the stern to the bow, and how high its side is. */

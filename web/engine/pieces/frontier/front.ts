@@ -43,8 +43,8 @@ type Lot = {
   gaps: [Side, number, number][];
 };
 /**
- * The face a lot shows the street: clapboards, corner boards, and over the roof deck a false front, braced from behind, with a cornice and the lot's word. Returns
- * the panel's width.
+ * The face a lot shows the street: clapboards, corner boards, and over the roof deck a false front, braced from behind,
+ * with a cornice and the lot's word. Returns the panel's width.
  */
 export function front(k: Kit, { w, d, top, c, trim, text, floors, gaps }: Lot) {
   const z = d / 2;

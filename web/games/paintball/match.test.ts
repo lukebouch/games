@@ -886,7 +886,7 @@ test('Attack & Defend needs an unbroken hold and switches roles after capture', 
   assert.equal(m.phase.name, 'ready');
 });
 
-test('Defenders come back at the point after fifteen seconds, and splatting them all wins nothing', () => {
+test('Defenders come back without shields after fifteen seconds, and splatting them all wins nothing', () => {
   const { m, splat, go } = setup(4, { mode: G.ATTACK_DEFEND });
   const [a] = ids(m, G.RED), [d, other] = ids(m, G.BLUE);
   splat(d, a);
@@ -899,6 +899,7 @@ test('Defenders come back at the point after fifteen seconds, and splatting them
   assert.equal(m.phase.name, 'play');
   go({}, m.find(other)!.back);
   assert.ok(m.find(d)!.alive && m.find(other)!.alive);
+  assert.equal(m.find(other)!.shield, 0);
 });
 
 test('Switching sides packs up sentries and keeps everything earned', () => {

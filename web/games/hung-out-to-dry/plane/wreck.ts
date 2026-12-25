@@ -17,7 +17,10 @@ import * as land from '../land.ts';
 import { painted } from '../scene/paint.ts';
 import { Parts, V } from './craft.ts';
 import { WOOD } from '../scene/look.ts';
-import { DROP, ONLY, several, tint, type Puffs } from '../scene/puffs.ts';
+import type { Puffs } from '../marks/puffs.ts';
+import { DROP } from '../marks/scraps.ts';
+import { tint } from '../marks/tint.ts';
+import { ONLY, several } from './several.ts';
 import { clamp } from '../../../kit/math.ts';
 
 /** Whether the deck of the bridge is over a place, and near enough for a pilot to be thrown up into it. */
@@ -311,18 +314,10 @@ export class Wreck {
         if (p.vy < -5) this.landed?.(g < 0 ? 'sea' : p.kind === WHEEL ? 'wheel' : 'stick', -p.vy, [p.x, p.y, p.z]);
         if (g < 0) {
           for (let k = 0; k < puffs.some(7); k++)
-            puffs.bit(
-              DROP,
-              p.x,
-              0.4,
-              p.z,
-              (Math.random() - 0.5) * 7,
-              7 + Math.random() * 7,
-              (Math.random() - 0.5) * 7,
-              0.7 + Math.random() * 0.6,
-              0.9,
-              '#e9fbf8',
-            );
+            puffs
+              .from(p.x, 0.4, p.z)
+              .going((Math.random() - 0.5) * 7, 7 + Math.random() * 7, (Math.random() - 0.5) * 7)
+              .bit(DROP, 0.7 + Math.random() * 0.6, 0.9, '#e9fbf8');
           this.pieces.splice(i, 1);
           continue;
         }
@@ -330,7 +325,7 @@ export class Wreck {
         const k = BOUNCE[p.kind];
         const sx = (land.ground(p.x + 1.5, p.z) - land.ground(p.x - 1.5, p.z)) / 3;
         const sz = (land.ground(p.x, p.z + 1.5) - land.ground(p.x, p.z - 1.5)) / 3;
-        if (p.vy < -8) puffs.puff(p.x, floor, p.z, 0, 2, 0, 1.1, 0.5, '#e6cfa8');
+        if (p.vy < -8) puffs.from(p.x, floor, p.z).going(0, 2, 0).puff(1.1, 0.5, '#e6cfa8');
         p.y = floor;
         p.vy = -p.vy * k;
         p.vx = p.vx * 0.75 - sx * 7;

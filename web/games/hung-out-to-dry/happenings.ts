@@ -7,7 +7,7 @@ import type { Hud } from './hud/hud.ts';
 import type { Pour, Whisks } from './line/airborne.ts';
 import type { Colors } from './line/colors.ts';
 import type { Pins } from './line/pins.ts';
-import type { Moments } from './scene/moments.ts';
+import type { Moments } from './marks/moments.ts';
 import * as sounds from './sound/sounds.ts';
 import type { Speaker } from './sound/speaker.ts';
 import type { Viewer } from './watching/viewer.ts';
@@ -80,7 +80,8 @@ export class Happenings {
     if (e.id === me) speaker.tell(sound(n));
     else speaker.from(e.p, vol => sound(n, vol * 0.5), 120);
     if (!show) return;
-    moments.take(e.p, caught);
+    if (caught) moments.caught(e.p);
+    else moments.take(e.p);
     whisks.add(e.id, e.p);
   }
   private cut(e: Of<'cut'>, held: number, show: boolean) {
@@ -113,7 +114,8 @@ export class Happenings {
       speaker.tell(sounds.crash());
       viewer.eye.knock(1);
     }
-    if (show) moments.crash(at, id, n, sky.all.get(id), plane?.color ?? 0, plane?.team ?? rules.SOLO);
+    const { color, team } = plane ?? { color: 0, team: rules.SOLO };
+    if (show) moments.crash(at, id, n, sky.all.get(id), { color, team });
   }
   private bank(e: Of<'bank'>, was: rules.View | null, held: number, show: boolean) {
     const { me, feed, hud, sky, viewer, speaker, colors, moments, pour } = this.to;

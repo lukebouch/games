@@ -3,7 +3,7 @@ import * as physics from '../physics.ts';
 import type { Plane, View } from '../rules.ts';
 import type { Aloft } from '../flying/aloft.ts';
 import type { Drawn } from '../flying/drawn.ts';
-import type { Moments } from '../scene/moments.ts';
+import type { Moments } from '../marks/moments.ts';
 import type { World } from '../scene/scene.ts';
 import * as sounds from '../sound/sounds.ts';
 import type { Speaker } from '../sound/speaker.ts';

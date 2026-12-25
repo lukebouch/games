@@ -5,7 +5,7 @@ import { Eye } from './camera.ts';
 import * as land from '../land.ts';
 import { Parade } from './parade.ts';
 import * as physics from '../physics.ts';
-import { Puffs } from '../scene/puffs.ts';
+import { Puffs } from '../marks/puffs.ts';
 import { Wreck } from '../plane/wreck.ts';
 
 test('the camera never jumps as a plane goes through the hoop, or just past it', () => {

@@ -1,7 +1,7 @@
 // Clothespins in the air, as they are seen and heard. Our own leave at once, before the server has said where they go.
 import { PIN_LIFE, type Vec } from '../rules.ts';
 import type { Drawn } from '../flying/drawn.ts';
-import type { Moments } from '../scene/moments.ts';
+import type { Moments } from '../marks/moments.ts';
 import * as sounds from '../sound/sounds.ts';
 import type { Speaker } from '../sound/speaker.ts';
 import { age } from './airborne.ts';

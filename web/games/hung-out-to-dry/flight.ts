@@ -12,7 +12,7 @@ import { HIDE, Pour, Whisks } from './line/airborne.ts';
 import { Colors } from './line/colors.ts';
 import { Pins } from './line/pins.ts';
 import { build, type Built } from './scene/island.ts';
-import { Moments } from './scene/moments.ts';
+import { Moments } from './marks/moments.ts';
 import { World } from './scene/scene.ts';
 import { Ears } from './sound/ears.ts';
 import { Engine } from './sound/engine.ts';

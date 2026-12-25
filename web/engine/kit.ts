@@ -49,6 +49,7 @@ export {
   cut,
   door,
   FACING,
+  type Flags,
   FLOOR,
   GRASS,
   hash,

@@ -17,7 +17,7 @@ import {
   type Scene,
 } from 'three';
 import * as look from '../scene/look.ts';
-import { live } from '../scene/many.ts';
+import { live, send } from '../scene/many.ts';
 import { tint } from './tint.ts';
 import { clamp } from '../../../kit/math.ts';
 
@@ -92,12 +92,8 @@ class Paper {
     const { shape, n } = this;
     this.mesh.visible = n > 0;
     shape.setDrawRange(0, Math.max(3, n));
-    if (!n) return;
     for (const name of ['position', 'tone'] as const) {
-      const numbers = shape.attributes[name] as BufferAttribute;
-      numbers.clearUpdateRanges();
-      numbers.addUpdateRange(0, n * numbers.itemSize);
-      numbers.needsUpdate = true;
+      send(shape.attributes[name] as BufferAttribute, n);
     }
   }
 }

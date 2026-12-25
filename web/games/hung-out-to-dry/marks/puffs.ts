@@ -1,6 +1,6 @@
 // What flies off things: smoke that curls away, soap bubbles that pop, and small bits of whatever was hit. It keeps its
 // own time, so whoever makes some can forget about them.
-import type { Material, Scene, Vector3 } from 'three';
+import { Object3D, type Material, type Scene, type Vector3 } from 'three';
 import { Scraps } from './scraps.ts';
 import { Smoke } from './smoke.ts';
 import { Soap } from './soap.ts';
@@ -14,8 +14,10 @@ export class Puffs {
   private soap: Soap;
   private start: Start = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   constructor(scene: Scene, time: { value: number }) {
-    this.smoke = new Smoke(scene);
-    this.scraps = new Scraps(scene);
+    // One does for both. It also keeps the order that scraps last turned in, which smoke then turns in too.
+    const put = new Object3D();
+    this.smoke = new Smoke(scene, put);
+    this.scraps = new Scraps(scene, put);
     this.soap = new Soap(scene, time);
   }
   /** Fewer for whoever has asked for less motion. */

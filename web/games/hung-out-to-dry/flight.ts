@@ -318,7 +318,8 @@ class Flight implements Screen<rules.View, rules.Own> {
     world.wreck.gone(p.id);
     world.planes.put(p, plane, physics.lean(plane), fast, dt);
     this.moments.fly(p.id, plane, dt, fast, ours && viewer.chased);
-    world.washing.trail(p.id, plane, kinds, ours || parade ? HIDE : null, fast, dt, whisks.dress);
+    const hide = ours || parade ? HIDE : null;
+    world.washing.trail(p.id, plane, kinds, { hide, fast, worn: whisks.dress }, dt);
     whisks.draw(p.id, plane, kinds, spin);
   }
   private paintHoop({ hoop }: rules.View, now: number, dt: number) {

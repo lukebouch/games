@@ -95,7 +95,6 @@ export class Whisks {
       size: lerp(2.6, 1.5, u) * shows,
       seed: this.colors.worn(id, i, kind),
       blow: -1.6 * (1 - u) - 0.5,
-      held: true,
     });
   }
 }
@@ -194,7 +193,7 @@ export class Pour {
       roll: u * 5 * spin,
       size: (1.5 + Math.sin(u * Math.PI) * 0.7) * (1 - u ** 4) * shows,
       seed,
-      blow: 0.6,
+      blow: null,
     });
   }
 }

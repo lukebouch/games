@@ -18,6 +18,13 @@ export const live = <T extends BufferAttribute>(numbers: T) => {
 /** `size` of them for each of so many. */
 export const liveEach = (many: number, size: number) =>
   live(new InstancedBufferAttribute(new Float32Array(many * size), size));
+/** Has the first `n` of them go to the graphics card. */
+export function send(numbers: BufferAttribute, n: number) {
+  if (!n) return;
+  numbers.clearUpdateRanges();
+  numbers.addUpdateRange(0, n * numbers.itemSize);
+  numbers.needsUpdate = true;
+}
 /** Up to `most` of a shape, each of a color of its own. None is shown until it is counted. */
 export function many(scene: Scene, shape: BufferGeometry, paint: Material, most: number) {
   const mesh = new InstancedMesh(shape, paint, most);

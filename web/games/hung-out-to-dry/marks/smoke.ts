@@ -2,10 +2,10 @@
 import {
   DoubleSide,
   IcosahedronGeometry,
-  Object3D,
   Vector3,
   type InstancedBufferAttribute,
   type InstancedMesh,
+  type Object3D,
   type Scene,
 } from 'three';
 import { rng } from '../land.ts';
@@ -67,8 +67,10 @@ export class Smoke {
   readonly pool = new Pool(MOST);
   readonly mesh: InstancedMesh;
   private gone: InstancedBufferAttribute;
-  private put = new Object3D();
-  constructor(scene: Scene) {
+  private put: Object3D;
+  /** `put` is for working out where each goes. */
+  constructor(scene: Scene, put: Object3D) {
+    this.put = put;
     this.mesh = many(scene, lump(), paint(), MOST);
     this.gone = liveEach(MOST, 2);
     this.mesh.geometry.setAttribute('gone', this.gone);

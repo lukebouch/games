@@ -3,9 +3,9 @@ import {
   BufferAttribute,
   BufferGeometry,
   DoubleSide,
-  Object3D,
   type InstancedBufferAttribute,
   type InstancedMesh,
+  type Object3D,
   type Scene,
   type Vector3,
 } from 'three';
@@ -85,8 +85,10 @@ export class Scraps {
   readonly pool = new Pool(MOST);
   readonly mesh: InstancedMesh;
   private kinds: InstancedBufferAttribute;
-  private put = new Object3D();
-  constructor(scene: Scene) {
+  private put: Object3D;
+  /** `put` is for working out where each goes. */
+  constructor(scene: Scene, put: Object3D) {
+    this.put = put;
     this.mesh = many(scene, shapes(), painted({ craft: true, vertexColors: true, side: DoubleSide, ...ONLY }), MOST);
     this.kinds = liveEach(MOST, 1);
     this.mesh.geometry.setAttribute('kind', this.kinds);

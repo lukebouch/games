@@ -5,14 +5,14 @@ import { tint } from '../../../engine/look.ts';
 import type { Thing } from './favours.ts';
 import { DOLLY, OOMPAH, WICK } from './people.ts';
 
-const INK = '#2d2a33';
-const BRASS = '#d8a63c';
-const GILT = '#e6bd5a';
-const STEEL = '#9aa3ae';
-const WOOD = '#a9793f';
-const DEAL = '#c79a5e';
-const IRON = '#5d6470';
-const CREAM = '#f4ecd6';
+export const INK = '#2d2a33';
+export const BRASS = '#d8a63c';
+export const GILT = '#e6bd5a';
+export const STEEL = '#9aa3ae';
+export const WOOD = '#a9793f';
+export const DEAL = '#c79a5e';
+export const IRON = '#5d6470';
+export const CREAM = '#f4ecd6';
 
 /** A hen, from its feet, and `t` is its own time: pecking, looking round, or off. */
 export function hen(r: Rig, t: number, c: string, far = 0) {
@@ -46,119 +46,124 @@ export function hen(r: Rig, t: number, c: string, far = 0) {
 }
 export const HENS = ['#b8683a', '#f1ead8', '#6d4a3a', '#d6a05c'] as const;
 
-/**
- * Something somebody wants back, about its feet: lying there, or on the head of whoever is bringing it. `who` is whose
- * it is.
- */
-export function thing(r: Rig, k: Thing, who: number, t: number) {
-  switch (k) {
-    case 'hat':
-      if (who === DOLLY)
-        r.up(0.5, 0.16, 0.46, '#f6f1e6')
-          .up(0.56, 0.24, 0.52, '#f6f1e6', 0, 0.14, 0)
-          .up(0.68, 0.2, 0.64, '#f6f1e6', 0, 0.34, 0)
-          .up(0.56, 0.1, 0.52, '#f6f1e6', 0.03, 0.5, 0.02);
-      else if (who === OOMPAH)
-        r.up(0.52, 0.08, 0.5, INK)
-          .up(0.3, 0.03, 0.18, INK, 0, 0, -0.32)
-          .up(0.5, 0.42, 0.48, '#9c3a44', 0, 0.08, 0)
-          .up(0.56, 0.08, 0.54, GILT, 0, 0.46, 0)
-          .box(0.17, 0.17, 0.03, GILT, 0, 0.3, -0.25)
-          .up(0.12, 0.34, 0.12, '#f6f1e6', 0, 0.5, -0.2);
-      else if (who === WICK)
-        r.up(0.52, 0.1, 0.48, INK)
-          .up(0.62, 0.13, 0.58, '#f4f1ea', 0, 0.08, 0)
-          .up(0.4, 0.04, 0.2, INK, 0, 0, -0.32)
-          .box(0.14, 0.11, 0.03, BRASS, 0, 0.08, -0.255);
-      else
-        r.up(0.58, 0.14, 0.54, '#dcb848')
-          .up(0.48, 0.12, 0.46, '#dcb848', 0, 0.14, 0)
-          .up(0.3, 0.06, 0.3, '#dcb848', 0, 0.25, 0)
-          .box(0.72, 0.05, 0.46, '#dcb848', 0, 0.02, 0.4)
-          .box(0.6, 0.05, 0.56, '#bf9a35', 0, 0.04, 0);
-      break;
-    case 'hen':
-      hen(r, t, HENS[0]);
-      break;
-    case 'scout': // Sitting down, being brave.
-      r.scale(0.62)
-        .up(0.52, 0.2, 0.36, '#6b5a3c')
-        .box(0.17, 0.16, 0.46, '#f3cfae', 0.13, 0.1, -0.34)
-        .box(0.17, 0.16, 0.46, '#f3cfae', -0.13, 0.1, -0.34)
-        .box(0.2, 0.24, 0.13, '#4b3527', 0.13, 0.13, -0.6)
-        .box(0.2, 0.24, 0.13, '#4b3527', -0.13, 0.13, -0.6)
-        .up(0.54, 0.54, 0.36, '#4b7a58', 0, 0.16, 0)
-        .box(0.42, 0.1, 0.4, '#e8c547', 0, 0.7, 0);
-      r.push()
-        .move(0, 0.72, 0)
-        .ry(Math.sin(t * 0.9) * 0.5)
-        .up(0.58, 0.54, 0.54, '#f3cfae')
-        .up(0.62, 0.36, 0.34, '#e0bb62', 0, 0.2, 0.13)
-        .up(0.64, 0.12, 0.6, '#7b5237', 0, 0.5, 0)
-        .up(0.5, 0.12, 0.46, '#7b5237', 0, 0.6, 0)
-        .up(0.09, 0.14, 0.09, WOOD, 0, 0.7, 0);
-      for (const s of [-1, 1])
-        r.box(0.13, 0.13, 0.03, '#ffffff', s * 0.14, 0.28, -0.275).box(0.07, 0.09, 0.03, INK, s * 0.13, 0.28, -0.285);
-      r.box(0.11, 0.022, 0.02, '#8a4742', 0, 0.12, -0.275).pop();
-      break;
-    case 'boot':
-      r.up(0.2, 0.42, 0.22, '#3f5a45', 0, 0, 0.06)
-        .up(0.21, 0.15, 0.4, '#3f5a45', 0, 0, -0.06)
-        .up(0.23, 0.04, 0.42, '#2a332d', 0, 0, -0.06)
-        .box(0.23, 0.05, 0.25, '#2f4636', 0, 0.41, 0.06)
-        .box(0.16, 0.02, 0.18, INK, 0, 0.43, 0.06);
-      break;
-    case 'loaf':
-      r.up(0.62, 0.2, 0.3, '#c98a45').up(0.54, 0.09, 0.24, '#dba45c', 0, 0.18, 0);
-      for (const x of [-0.18, 0, 0.18]) r.push().move(x, 0.27, 0).ry(0.5).box(0.05, 0.03, 0.24, '#f0d9a8').pop();
-      break;
-    case 'brush':
-      r.rz(0.08)
-        .box(0.75, 0.045, 0.045, WOOD, -0.05, 0.05, 0)
-        .box(0.1, 0.07, 0.07, '#b9c0c8', 0.36, 0.05, 0)
-        .box(0.16, 0.08, 0.08, '#d8553f', 0.48, 0.05, 0);
-      break;
-    case 'broom':
-      r.box(1.2, 0.05, 0.05, WOOD, -0.2, 0.07, 0)
-        .box(0.12, 0.13, 0.22, '#8a4a78', 0.42, 0.08, 0)
-        .box(0.26, 0.15, 0.4, '#d9b45e', 0.6, 0.08, 0);
-      break;
-    case 'flask':
-      r.up(0.2, 0.4, 0.2, STEEL)
-        .up(0.205, 0.12, 0.205, '#4c6b4a', 0, 0.12, 0)
-        .up(0.16, 0.11, 0.16, '#c0503e', 0, 0.4, 0)
-        .box(0.05, 0.2, 0.08, INK, 0.13, 0.22, 0);
-      break;
-    case 'tooth': // Not very big. It makes up for it.
-      r.up(0.36, 0.22, 0.3, '#ffc93a', 0, 0.16, 0)
-        .up(0.13, 0.2, 0.2, '#ffc93a', 0.1, 0, 0)
-        .up(0.13, 0.2, 0.2, '#ffc93a', -0.1, 0, 0)
-        .box(0.1, 0.1, 0.02, '#fff3c0', -0.08, 0.3, -0.155);
-      break;
-    case 'drumstick':
-      r.box(0.7, 0.055, 0.055, WOOD, 0, 0.09, 0).box(0.19, 0.19, 0.19, '#f6f1e6', 0.36, 0.1, 0);
-      break;
-    case 'postcard':
-      r.push()
-        .move(0, 0.2, 0)
-        .rx(-0.3)
-        .box(0.52, 0.36, 0.02, CREAM)
-        .box(0.46, 0.16, 0.025, '#9fdcf4', 0, 0.07, 0)
-        .box(0.46, 0.1, 0.025, '#e6cb8e', 0, -0.06, 0)
-        .box(0.05, 0.16, 0.03, '#7a5a3c', 0.1, 0.02, 0)
-        .box(0.2, 0.05, 0.03, '#5f9a55', 0.1, 0.11, 0)
-        .pop();
-      break;
-    case 'lunch':
-      r.up(0.5, 0.26, 0.3, '#c0503e')
-        .up(0.52, 0.06, 0.32, '#f4ecd6', 0, 0.12, 0)
-        .box(0.05, 0.12, 0.05, WOOD, -0.12, 0.3, 0)
-        .box(0.05, 0.12, 0.05, WOOD, 0.12, 0.3, 0)
-        .box(0.3, 0.05, 0.05, WOOD, 0, 0.36, 0);
-      break;
-  }
+/** Whose hat is not of straw. */
+const HATS: Readonly<Record<number, (r: Rig) => void>> = {
+  [DOLLY](r) {
+    r.up(0.5, 0.16, 0.46, '#f6f1e6')
+      .up(0.56, 0.24, 0.52, '#f6f1e6', 0, 0.14, 0)
+      .up(0.68, 0.2, 0.64, '#f6f1e6', 0, 0.34, 0)
+      .up(0.56, 0.1, 0.52, '#f6f1e6', 0.03, 0.5, 0.02);
+  },
+  [OOMPAH](r) {
+    r.up(0.52, 0.08, 0.5, INK)
+      .up(0.3, 0.03, 0.18, INK, 0, 0, -0.32)
+      .up(0.5, 0.42, 0.48, '#9c3a44', 0, 0.08, 0)
+      .up(0.56, 0.08, 0.54, GILT, 0, 0.46, 0)
+      .box(0.17, 0.17, 0.03, GILT, 0, 0.3, -0.25)
+      .up(0.12, 0.34, 0.12, '#f6f1e6', 0, 0.5, -0.2);
+  },
+  [WICK](r) {
+    r.up(0.52, 0.1, 0.48, INK)
+      .up(0.62, 0.13, 0.58, '#f4f1ea', 0, 0.08, 0)
+      .up(0.4, 0.04, 0.2, INK, 0, 0, -0.32)
+      .box(0.14, 0.11, 0.03, BRASS, 0, 0.08, -0.255);
+  },
+};
+function straw(r: Rig) {
+  r.up(0.58, 0.14, 0.54, '#dcb848')
+    .up(0.48, 0.12, 0.46, '#dcb848', 0, 0.14, 0)
+    .up(0.3, 0.06, 0.3, '#dcb848', 0, 0.25, 0)
+    .box(0.72, 0.05, 0.46, '#dcb848', 0, 0.02, 0.4)
+    .box(0.6, 0.05, 0.56, '#bf9a35', 0, 0.04, 0);
 }
-/** How far over whoever carries it the middle of their head is. */
+/** Each of what gets lost, about its feet. `who` is whose it is. */
+const DRAWN: Readonly<Record<Thing, (r: Rig, who: number, t: number) => void>> = {
+  hat: (r, who) => (HATS[who] ?? straw)(r),
+  hen(r, _who, t) {
+    hen(r, t, HENS[0]);
+  },
+  /** Sitting down, being brave. */
+  scout(r, _who, t) {
+    r.scale(0.62)
+      .up(0.52, 0.2, 0.36, '#6b5a3c')
+      .box(0.17, 0.16, 0.46, '#f3cfae', 0.13, 0.1, -0.34)
+      .box(0.17, 0.16, 0.46, '#f3cfae', -0.13, 0.1, -0.34)
+      .box(0.2, 0.24, 0.13, '#4b3527', 0.13, 0.13, -0.6)
+      .box(0.2, 0.24, 0.13, '#4b3527', -0.13, 0.13, -0.6)
+      .up(0.54, 0.54, 0.36, '#4b7a58', 0, 0.16, 0)
+      .box(0.42, 0.1, 0.4, '#e8c547', 0, 0.7, 0);
+    r.push()
+      .move(0, 0.72, 0)
+      .ry(Math.sin(t * 0.9) * 0.5)
+      .up(0.58, 0.54, 0.54, '#f3cfae')
+      .up(0.62, 0.36, 0.34, '#e0bb62', 0, 0.2, 0.13)
+      .up(0.64, 0.12, 0.6, '#7b5237', 0, 0.5, 0)
+      .up(0.5, 0.12, 0.46, '#7b5237', 0, 0.6, 0)
+      .up(0.09, 0.14, 0.09, WOOD, 0, 0.7, 0);
+    for (const s of [-1, 1])
+      r.box(0.13, 0.13, 0.03, '#ffffff', s * 0.14, 0.28, -0.275).box(0.07, 0.09, 0.03, INK, s * 0.13, 0.28, -0.285);
+    r.box(0.11, 0.022, 0.02, '#8a4742', 0, 0.12, -0.275).pop();
+  },
+  boot(r) {
+    r.up(0.2, 0.42, 0.22, '#3f5a45', 0, 0, 0.06)
+      .up(0.21, 0.15, 0.4, '#3f5a45', 0, 0, -0.06)
+      .up(0.23, 0.04, 0.42, '#2a332d', 0, 0, -0.06)
+      .box(0.23, 0.05, 0.25, '#2f4636', 0, 0.41, 0.06)
+      .box(0.16, 0.02, 0.18, INK, 0, 0.43, 0.06);
+  },
+  loaf(r) {
+    r.up(0.62, 0.2, 0.3, '#c98a45').up(0.54, 0.09, 0.24, '#dba45c', 0, 0.18, 0);
+    for (const x of [-0.18, 0, 0.18]) r.push().move(x, 0.27, 0).ry(0.5).box(0.05, 0.03, 0.24, '#f0d9a8').pop();
+  },
+  brush(r) {
+    r.rz(0.08)
+      .box(0.75, 0.045, 0.045, WOOD, -0.05, 0.05, 0)
+      .box(0.1, 0.07, 0.07, '#b9c0c8', 0.36, 0.05, 0)
+      .box(0.16, 0.08, 0.08, '#d8553f', 0.48, 0.05, 0);
+  },
+  broom(r) {
+    r.box(1.2, 0.05, 0.05, WOOD, -0.2, 0.07, 0)
+      .box(0.12, 0.13, 0.22, '#8a4a78', 0.42, 0.08, 0)
+      .box(0.26, 0.15, 0.4, '#d9b45e', 0.6, 0.08, 0);
+  },
+  flask(r) {
+    r.up(0.2, 0.4, 0.2, STEEL)
+      .up(0.205, 0.12, 0.205, '#4c6b4a', 0, 0.12, 0)
+      .up(0.16, 0.11, 0.16, '#c0503e', 0, 0.4, 0)
+      .box(0.05, 0.2, 0.08, INK, 0.13, 0.22, 0);
+  },
+  /** Not very big. It makes up for it. */
+  tooth(r) {
+    r.up(0.36, 0.22, 0.3, '#ffc93a', 0, 0.16, 0)
+      .up(0.13, 0.2, 0.2, '#ffc93a', 0.1, 0, 0)
+      .up(0.13, 0.2, 0.2, '#ffc93a', -0.1, 0, 0)
+      .box(0.1, 0.1, 0.02, '#fff3c0', -0.08, 0.3, -0.155);
+  },
+  drumstick(r) {
+    r.box(0.7, 0.055, 0.055, WOOD, 0, 0.09, 0).box(0.19, 0.19, 0.19, '#f6f1e6', 0.36, 0.1, 0);
+  },
+  postcard(r) {
+    r.push()
+      .move(0, 0.2, 0)
+      .rx(-0.3)
+      .box(0.52, 0.36, 0.02, CREAM)
+      .box(0.46, 0.16, 0.025, '#9fdcf4', 0, 0.07, 0)
+      .box(0.46, 0.1, 0.025, '#e6cb8e', 0, -0.06, 0)
+      .box(0.05, 0.16, 0.03, '#7a5a3c', 0.1, 0.02, 0)
+      .box(0.2, 0.05, 0.03, '#5f9a55', 0.1, 0.11, 0)
+      .pop();
+  },
+  lunch(r) {
+    r.up(0.5, 0.26, 0.3, '#c0503e')
+      .up(0.52, 0.06, 0.32, '#f4ecd6', 0, 0.12, 0)
+      .box(0.05, 0.12, 0.05, WOOD, -0.12, 0.3, 0)
+      .box(0.05, 0.12, 0.05, WOOD, 0.12, 0.3, 0)
+      .box(0.3, 0.05, 0.05, WOOD, 0, 0.36, 0);
+  },
+};
+/** Something somebody wants back: lying there, or on the head of whoever is bringing it. */
+export const thing = (r: Rig, k: Thing, who: number, t: number) => DRAWN[k](r, who, t);
+/** Whether it goes on the head of whoever brings it, and not over their shoulder. */
 export const isWorn = (k: Thing) => k !== 'broom' && k !== 'brush' && k !== 'drumstick';
 
 /** What they have to give stands on this: an upturned crate with a cloth over it, and a card propped on the front. */
@@ -230,4 +235,3 @@ export function sign(r: Rig, t: number, c: string, swaps: boolean) {
     r.box(0.12, 0.34, 0.12, c, 0, 0.09, 0).box(0.12, 0.11, 0.12, c, 0, -0.2, 0);
   }
 }
-export { BRASS, CREAM, DEAL, GILT, INK, IRON, STEEL, WOOD };

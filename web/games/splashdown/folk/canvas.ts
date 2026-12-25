@@ -2,6 +2,7 @@
 // about as much detail as she can be bothered with.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { cast, waterAt, type World } from '../../../engine/world.ts';
+import type { Place } from './homes.ts';
 import { EASEL } from './props/easel.ts';
 
 /**
@@ -12,6 +13,8 @@ export const DOWN = 16;
 const WIDE = 0.68;
 const HIGH = (WIDE * DOWN) / ACROSS;
 const FAR = 130;
+/** How high her eyes are, in metres. */
+const EYE = 1.62;
 const BARE = '#f4eddc';
 const SKIN = '#f0c9a0';
 /** How dark each side of a thing is painted: its top, then those that face east or west, then north or south. */
@@ -41,22 +44,67 @@ function mix(c: string, shade: number, air: string, far: number) {
   return out;
 }
 
+/** The way one dab looks, across and up from straight ahead, how long that makes it, and how far there is to be seen. */
+const glance = { u: 0, v: 0, l: 1, far: FAR };
+type Hit = NonNullable<ReturnType<typeof cast>>;
+const skyAt = ({ palette: { sky, fog } }: World, light: number, v: number) =>
+  mix(sky, light, fog, 1 - Math.min(1, Math.max(0, v / HIGH) * 1.3));
+/** What of the island is there, no two dabs of it quite the same. */
+function landscape(w: World, hit: Hit, light: number, i: number): string {
+  const { fog, shallow } = w.palette;
+  const isWet = waterAt(w, hit.x, hit.y + 0.02, hit.z) !== undefined;
+  const shade = isWet ? TOP : shadeOf(hit);
+  const color = isWet ? shallow : colorOf(w, hit);
+  return mix(color, light * shade * (1 + (((i * 31) % 7) - 3) * 0.022), fog, Math.min(0.75, hit.dist / FAR));
+}
+function shadeOf({ nx, ny }: Hit): number {
+  if (ny) return TOP;
+  return nx ? EAST : NORTH;
+}
+function colorOf(w: World, hit: Hit): string {
+  const row = Math.max(0, Math.min(w.d - 1, Math.floor(hit.z + w.d / 2 - hit.nz * 0.1)));
+  const col = Math.max(0, Math.min(w.w - 1, Math.floor(hit.x + w.w / 2 - hit.nx * 0.1)));
+  const ground = w.terrain.cap[row * w.w + col];
+  return (hit.box >= 0 ? (w.boxes[hit.box]?.c ?? ground) : ground) ?? '#8fcb57';
+}
+/** The nearest of those in front of her who is there, if anybody is. */
+function portrait(w: World, at: Place, sitters: readonly Sitter[], light: number): string | null {
+  const { u, v, l, far } = glance;
+  const s = Math.sin(at.yaw);
+  const c = Math.cos(at.yaw);
+  let near = far;
+  let paint: string | null = null;
+  for (const p of sitters) {
+    const x = p.x - at.x;
+    const z = p.z - at.z;
+    const d = -s * x - c * z;
+    const side = c * x - s * z;
+    if (d < 1 || d > near * (1 / l) + 0.5) continue;
+    // Never thinner than a dab, or she would miss them out.
+    const across = Math.abs(side / d - u) * d;
+    const y = at.y + EYE + v * d - p.y;
+    const thin = Math.max(0.36, (WIDE / ACROSS) * d * 1.05);
+    if (across > thin || y < -0.05 || y > Math.max(2.05, (WIDE / ACROSS) * d * 3)) continue;
+    near = d * l;
+    paint = mix(wears(p, y), light * (side / d > u ? 1 : 0.9), w.palette.fog, Math.min(0.4, d / FAR));
+  }
+  return paint;
+}
+/** What colour somebody is, that high up. */
+function wears({ c }: Sitter, y: number): string {
+  if (y > 1.72) return c;
+  if (y > 1.42) return SKIN;
+  return y > 0.7 ? c : '#3a4256';
+}
+
 export class Canvas {
   readonly dabs: string[] = Array.from({ length: ALL }, () => BARE);
   private next = 0;
   /** `n` more dabs, `light` being how light a day it is. */
-  paint(
-    w: World,
-    at: { x: number; y: number; z: number; yaw: number },
-    sitters: readonly Sitter[],
-    light: number,
-    n: number,
-  ) {
+  paint(w: World, at: Place, sitters: readonly Sitter[], light: number, n: number) {
     const s = Math.sin(at.yaw);
     const c = Math.cos(at.yaw);
-    const ey = at.y + 1.62;
-    const { sky, fog, shallow } = w.palette;
-    for (let q = 0; q < n; q++) {
+    for (let k = 0; k < n; k++) {
       const i = (this.next = (this.next + STEP) % ALL);
       const col = i % ACROSS;
       const row = Math.floor(i / ACROSS);
@@ -64,48 +112,13 @@ export class Canvas {
       const v = (1 - ((row + 0.5) / DOWN) * 2) * HIGH - 0.06;
       const l = Math.sqrt(1 + u * u + v * v);
       // Ahead is (-sin, -cos), and to her right (cos, -sin).
-      const dx = (-s + c * u) / l;
-      const dy = v / l;
-      const dz = (-c - s * u) / l;
-      const h = cast(w, at.x, ey, at.z, dx, dy, dz, FAR);
-      let far = h ? h.dist : FAR;
-      let paint: string;
-      if (!h) {
-        paint = mix(sky, light, fog, 1 - Math.min(1, Math.max(0, v / HIGH) * 1.3));
-      } else {
-        const wet = waterAt(w, h.x, h.y + 0.02, h.z);
-        const cap =
-          w.terrain.cap[
-            Math.max(0, Math.min(w.d - 1, Math.floor(h.z + w.d / 2 - h.nz * 0.1))) * w.w +
-              Math.max(0, Math.min(w.w - 1, Math.floor(h.x + w.w / 2 - h.nx * 0.1)))
-          ];
-        paint = mix(
-          wet !== undefined ? shallow : h.box >= 0 ? (w.boxes[h.box]?.c ?? cap) : (cap ?? '#8fcb57'),
-          light * (wet !== undefined || h.ny ? TOP : h.nx ? EAST : NORTH) * (1 + (((i * 31) % 7) - 3) * 0.022),
-          fog,
-          Math.min(0.75, h.dist / FAR),
-        );
-      }
-      for (const p of sitters) {
-        const x = p.x - at.x;
-        const z = p.z - at.z;
-        const d = -s * x - c * z;
-        const side = c * x - s * z;
-        if (d < 1 || d > far * (1 / l) + 0.5) continue;
-        // Never thinner than a dab, or she would miss them out.
-        const across = Math.abs(side / d - u) * d;
-        const y = ey + v * d - p.y;
-        const thin = Math.max(0.36, (WIDE / ACROSS) * d * 1.05);
-        if (across > thin || y < -0.05 || y > Math.max(2.05, (WIDE / ACROSS) * d * 3)) continue;
-        far = d * l;
-        paint = mix(
-          y > 1.72 ? p.c : y > 1.42 ? SKIN : y > 0.7 ? p.c : '#3a4256',
-          light * (side / d > u ? 1 : 0.9),
-          fog,
-          Math.min(0.4, d / FAR),
-        );
-      }
-      this.dabs[i] = paint;
+      const hit = cast(w, at.x, at.y + EYE, at.z, (-s + c * u) / l, v / l, (-c - s * u) / l, FAR);
+      const behind = hit ? landscape(w, hit, light, i) : skyAt(w, light, v);
+      glance.u = u;
+      glance.v = v;
+      glance.l = l;
+      glance.far = hit ? hit.dist : FAR;
+      this.dabs[i] = portrait(w, at, sitters, light) ?? behind;
     }
   }
   /** On its easel, with the rig at its middle (props/easel.ts). `n` dabs become one from a way off. */

@@ -191,52 +191,49 @@ export type Face = {
 };
 /** Eyes that shut, brows that show what they think, a nose, and a mouth that goes while they speak. */
 export function face(r: Rig, p: Pose, f: Face) {
-  const { at, front: z, apart = 0.12 } = f;
-  const open = p.shut ? 0.02 : f.tired ? 0.07 : 0.12;
+  const { at, front } = f;
   if (p.far > 1) return;
   for (const s of [-1, 1]) {
-    if (p.shut) {
-      r.box(0.12, 0.022, 0.03, tint(f.skin, 0.55), s * apart, at - 0.03, -z);
-    } else {
-      r.box(0.125, open, 0.03, '#ffffff', s * apart, at - (0.12 - open) / 2, -z).box(
-        0.06,
-        Math.min(open, 0.085),
-        0.02,
-        '#26222b',
-        s * apart - s * 0.015,
-        at - (0.12 - open) / 2,
-        -z - 0.016,
-      );
-      if (f.tired && !p.far)
-        r.box(0.14, 0.05, 0.045, tint(f.skin, 0.9), s * apart, at + 0.035, -z).box(
-          0.1,
-          0.018,
-          0.03,
-          tint(f.skin, 0.78),
-          s * apart,
-          at - 0.085,
-          -z,
-        );
-    }
-    if (p.far) continue;
-    r.push()
-      .move(s * apart, at + (p.cross ? 0.085 : 0.115), -z - 0.012)
-      .rz(s * (p.cross ? -0.45 : f.tired ? 0.22 : 0.08))
-      .box(0.15, 0.04, 0.035, f.brow)
-      .pop();
-    if (f.cheeks) r.box(0.08, 0.05, 0.02, f.cheeks, s * (apart + 0.05), at - 0.11, -z);
+    if (p.shut) r.box(0.12, 0.022, 0.03, tint(f.skin, 0.55), s * (f.apart ?? APART), at - 0.03, -front);
+    else eye(r, f, s, !!f.tired && !p.far);
+    if (!p.far) brow(r, p, f, s);
   }
   const n = f.snout ?? 0.09;
-  r.box(n, n, n * 1.1, f.nose ?? tint(f.skin, 0.9), 0, at - 0.065, -z - n * 0.4);
-  if (f.mouth === null || p.far) return;
-  const m = f.mouth ?? at - 0.17;
-  const say = p.talk < 1.6 ? Math.abs(Math.sin(p.talk * 19)) * 0.07 : 0;
-  if (say > 0.015) r.box(0.1, 0.02 + say, 0.02, '#6b2b30', 0, m, -z);
-  else if (p.cross) r.box(0.13, 0.025, 0.02, '#7c3a3a', 0, m, -z);
+  r.box(n, n, n * 1.1, f.nose ?? tint(f.skin, 0.9), 0, at - 0.065, -front - n * 0.4);
+  if (f.mouth !== null && !p.far) mouth(r, p, f.mouth ?? at - 0.17, -front);
+}
+/** How far their eyes are from the middle, for most of them. */
+const APART = 0.12;
+/** An open one, on that side, with `bags` under it. */
+function eye(r: Rig, { skin, at, front, tired, apart = APART }: Face, s: number, bags: boolean) {
+  const open = tired ? 0.07 : 0.12;
+  const y = at - (0.12 - open) / 2;
+  r.box(0.125, open, 0.03, '#ffffff', s * apart, y, -front);
+  r.box(0.06, Math.min(open, 0.085), 0.02, '#26222b', s * apart - s * 0.015, y, -front - 0.016);
+  if (!bags) return;
+  r.box(0.14, 0.05, 0.045, tint(skin, 0.9), s * apart, at + 0.035, -front);
+  r.box(0.1, 0.018, 0.03, tint(skin, 0.78), s * apart, at - 0.085, -front);
+}
+/** And the cheek under it. */
+function brow(r: Rig, { cross }: Pose, f: Face, s: number) {
+  const { at, front, apart = APART } = f;
+  const calm = f.tired ? 0.22 : 0.08;
+  r.push()
+    .move(s * apart, at + (cross ? 0.085 : 0.115), -front - 0.012)
+    .rz(s * (cross ? -0.45 : calm))
+    .box(0.15, 0.04, 0.035, f.brow)
+    .pop();
+  if (f.cheeks) r.box(0.08, 0.05, 0.02, f.cheeks, s * (apart + 0.05), at - 0.11, -front);
+}
+/** Open as they speak, and otherwise straight, or a smile. */
+function mouth(r: Rig, { talk, cross }: Pose, y: number, z: number) {
+  const say = talk < 1.6 ? Math.abs(Math.sin(talk * 19)) * 0.07 : 0;
+  if (say > 0.015) r.box(0.1, 0.02 + say, 0.02, '#6b2b30', 0, y, z);
+  else if (cross) r.box(0.13, 0.025, 0.02, '#7c3a3a', 0, y, z);
   else
-    r.box(0.11, 0.022, 0.02, '#8a4742', 0, m, -z)
-      .box(0.03, 0.03, 0.02, '#8a4742', 0.06, m + 0.012, -z)
-      .box(0.03, 0.03, 0.02, '#8a4742', -0.06, m + 0.012, -z);
+    r.box(0.11, 0.022, 0.02, '#8a4742', 0, y, z)
+      .box(0.03, 0.03, 0.02, '#8a4742', 0.06, y + 0.012, z)
+      .box(0.03, 0.03, 0.02, '#8a4742', -0.06, y + 0.012, z);
 }
 
 /** Round the neck, with an end that hangs down and stirs. */

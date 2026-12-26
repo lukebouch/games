@@ -6,7 +6,6 @@ import {
   drawDots,
   drawRing,
   outline,
-  type Aim,
   type Circle,
   type Dot,
   type Plan,
@@ -26,7 +25,6 @@ export type Frame = {
   pins: Pin[];
   /** Elimination's ring, as it is now. */
   ring?: Circle;
-  aim?: Aim;
 };
 
 export class Minimap extends FieldMap<Frame> {

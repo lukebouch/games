@@ -220,7 +220,7 @@ test('the Machine Gun walks slower, fires faster', () => {
   const st = burst(G.RIFLE, 60);
   assert.ok(mg.shots >= st.shots * 2, `${mg.shots} against ${st.shots}`);
   assert.ok(G.GUNS[G.MACHINE].hopper >= 2 * G.HOPPER);
-  for (const g of [G.RIFLE, G.SNIPER, G.PISTOL, G.MACHINE, G.RPG] as const)
+  for (const g of [G.RIFLE, G.SNIPER, G.PISTOL, G.MACHINE] as const)
     assert.equal(K.gunOf(K.gunBits(g) | K.ALIVE | K.GUN_GLARE | K.GLARE), g);
 });
 

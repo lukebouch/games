@@ -353,7 +353,7 @@ test('robots in one match play differently, and between fights look about rather
 test('over a match each has a way of playing of its own, which changes, and teammates don’t all do one thing', async () => {
   const w = worldOf(1);
   await learn(w);
-  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, 8);
+  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, 9);
   const crew = crewOf(m);
   const time = new Map<number, Partial<Record<Kind, number>>>();
   let same = 0;

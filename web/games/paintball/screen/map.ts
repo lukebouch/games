@@ -21,19 +21,17 @@ export class MatchMap {
     return !this.minimap.root.hidden;
   }
   draw(now: number) {
-    const { match, input, strike } = this.play;
+    const { match, input } = this.play;
     const v = match.view;
-    if (match.spectating || !(input.prefs.map || strike.aiming) || v.phase === 'over' || !input.active) {
+    if (match.spectating || !input.prefs.map || v.phase === 'over' || !input.active) {
       this.minimap.hide();
       return;
     }
     const { ring } = v;
-    const aim = strike.onMap();
     this.minimap.draw(match.world, {
       dots: this.dots(v, now),
       pins: this.pins(v),
       ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, match.ringLeft()) } } : {}),
-      ...(aim ? { aim } : {}),
     });
   }
   private dots(v: View, now: number) {

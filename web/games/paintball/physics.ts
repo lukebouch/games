@@ -6,8 +6,6 @@ import {
   GUN_REACH,
   LOOSE,
   RIFLE,
-  ROCKET_PITCH,
-  RPG,
   SNIPER,
   STEADY,
   STILL,
@@ -22,7 +20,6 @@ import { eyeOf, newBody as body, step as walk, type Body as Moving } from '../..
 import type { Ball as Flying } from '../../engine/ball.ts';
 import {
   hold,
-  lobTo,
   pull,
   recoil,
   strayOf,
@@ -128,14 +125,7 @@ export function shot(
   spread = 0,
 ): Ball {
   const { speed } = specOf(gun);
-  // A rocket is only ever lobbed.
-  const way = strayed(yaw, gun === RPG ? Math.max(pitch, ROCKET_PITCH) : pitch, id, seq, spread);
+  const way = strayed(yaw, pitch, id, seq, spread);
   const flat = Math.cos(way.pitch) * speed;
   return ballOf(gun, x, y, z, -Math.sin(way.yaw) * flat, Math.sin(way.pitch) * speed, -Math.cos(way.yaw) * flat);
 }
-const LOBBED = { speed: specOf(RPG).speed, gravity: specOf(RPG).gravity, least: ROCKET_PITCH };
-/**
- * Which way to look to lob a rocket from an eye `dx`, `dy`, `dz` short of where it should come down, on the high arc,
- * or null if it can't reach.
- */
-export const lob = (dx: number, dy: number, dz: number) => lobTo(LOBBED, dx, dy, dz);

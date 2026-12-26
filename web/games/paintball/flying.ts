@@ -10,7 +10,7 @@ import { apart, spotOf, toward, type Spot } from '../../engine/robots/spots.ts';
 import { lieAt, sees, type World } from '../../engine/world.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import { FIRE } from './protocol.ts';
-import { RPG, SNIPER } from './rules.ts';
+import { SNIPER } from './rules.ts';
 
 /**
  * They fly only somewhere at least FLY m off, firing down to climb to CRUISE m up whenever they are below LOW and
@@ -59,8 +59,8 @@ export class Wings {
   takesOff({ body: b, weapon }: Player, to: Spot): boolean {
     const { m, dice } = this;
     if (m.settings.elytra !== 1 || !b.ground || b.wade || b.ride || b.crouch || m.ticks < this.next) return false;
-    // The Sniper and the RPG fire too seldom to climb on.
-    if (weapon.gun === SNIPER || weapon.gun === RPG || weapon.reload || weapon.ammo < weapon.hopper / 3) return false;
+    // The Sniper fires too seldom to climb on.
+    if (weapon.gun === SNIPER || weapon.reload || weapon.ammo < weapon.hopper / 3) return false;
     this.next = m.ticks + dice.ticks(1, 3);
     const up = Math.max(b.y, to.y) + CRUISE;
     if (apart(to, b) < FLY || up + 2 > m.world.ceiling || !isOpen(m.world, b, to, up)) return false;

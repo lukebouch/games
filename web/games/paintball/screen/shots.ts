@@ -8,18 +8,13 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import { paintColor } from '../look.ts';
 import { ballOf, type Ball } from '../physics.ts';
 import type { BallView, Paint, Vec } from '../protocol.ts';
-import { RPG, SNIPER, type Gun } from '../rules.ts';
+import { SNIPER, type Gun } from '../rules.ts';
 import type { Play } from './play.ts';
 
 type Shot = Flown<Ball, Gun>;
 type Hit = { at: Vec; n: Vec };
 /** How a mark is drawn: long ago, and without a noise of its own. */
 type How = { restored?: boolean; quiet?: boolean };
-/** Seconds of a rocket's flight between the puffs of smoke behind it, how many there are, and how big. */
-const PUFF = 0.022;
-const PUFFS = 6;
-const SMALLEST = 0.13;
-const BIGGER = 0.035;
 
 export class Shots extends Flying<Ball, Gun> {
   declare protected readonly play: Play;
@@ -47,8 +42,7 @@ export class Shots extends Flying<Ball, Gun> {
     if (!restored) this.passes(s);
     if (!hit) return;
     this.ends(s, hit, restored, s.c);
-    // A rocket's blast is the server's to say.
-    if (hit === 'gone' || hit.on !== null || !s.mine || s.gun === RPG) return;
+    if (hit === 'gone' || hit.on !== null || !s.mine) return;
     s.prediction = [hit.x, hit.y, hit.z];
     this.impact(s.b || s.seq * 7 + 3, { at: s.prediction, n: [hit.nx, hit.ny, hit.nz] }, s.c, { restored });
   }
@@ -96,8 +90,7 @@ export class Shots extends Flying<Ball, Gun> {
       const sniper = s.gun === SNIPER;
       if (this.blur && s.age > dt) this.streak(s, light, sniper ? 0.1 : 0.14, sniper ? 0.4 : 0, s.c);
       things.light = light;
-      if (s.gun === RPG) this.drawRocket(things.rig, s);
-      else this.drawBall(things.rig, s, sniper);
+      this.drawBall(things.rig, s, sniper);
     }
   }
   private drawBall(r: Rig, { ball: { vx, vy, vz }, age, seed, c }: Shot, sniper: boolean) {
@@ -112,27 +105,5 @@ export class Shots extends Flying<Ball, Gun> {
       r.ry(seed * 1.7 + age * 9)
         .rx(age * 7)
         .box(0.14, 0.14, 0.14, c);
-  }
-  /** A rocket points along its way, with smoke drawn out behind it. */
-  private drawRocket(r: Rig, { ball: { vx, vy, vz }, seed, c }: Shot) {
-    const { x, y, z } = this.at;
-    const speed = Math.hypot(vx, vy, vz) || 1;
-    r.reset()
-      .move(x, y, z)
-      .ry(Math.atan2(-vx, -vz))
-      .rx(Math.atan2(vy, Math.hypot(vx, vz)))
-      .box(0.16, 0.16, 0.5, c)
-      .box(0.1, 0.1, 0.12, '#f4ecd6', 0, 0, -0.3)
-      .box(0.34, 0.03, 0.1, '#20283a', 0, 0, 0.2)
-      .box(0.03, 0.34, 0.1, '#20283a', 0, 0, 0.2);
-    for (let i = 1; i <= PUFFS; i++) {
-      const k = PUFF * i;
-      const q = SMALLEST + BIGGER * i;
-      r.reset()
-        .move(x - (vx / speed) * 0.3 - vx * k, y - (vy / speed) * 0.3 - vy * k, z - (vz / speed) * 0.3 - vz * k)
-        .ry(seed + i)
-        .rx(i)
-        .box(q, q, q, i < 2 ? '#ffcf3f' : '#d8d4cc');
-    }
   }
 }

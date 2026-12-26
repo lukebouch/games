@@ -4,7 +4,7 @@ import type { Sound } from '../../../engine/screen/gun-sounds.ts';
 import { replaying } from '../../../shared/client/replay.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { gunOf, type FlagDid, type GameEvent, type Vec, type View } from '../protocol.ts';
-import { BLAST, MACHINE, PISTOL, RIFLE, ROCKET_BLAST, RPG, SNIPER, TEAM_NAMES, specOf, type Gun } from '../rules.ts';
+import { BLAST, MACHINE, PISTOL, RIFLE, SNIPER, TEAM_NAMES, specOf, type Gun } from '../rules.ts';
 import type { Play } from './play.ts';
 
 type Of<Kind extends GameEvent['e']> = Extract<GameEvent, { e: Kind }>;
@@ -14,7 +14,6 @@ const SHOTS: Partial<Record<Gun, Sound>> = {
   [SNIPER]: sounds.snipe,
   [PISTOL]: sounds.pop,
   [MACHINE]: sounds.rattle,
-  [RPG]: sounds.launch,
 };
 export const soundOf = (g: Gun) => SHOTS[g] ?? sounds.shot;
 const UP: Vec = [0, 1, 0];
@@ -72,8 +71,8 @@ export class Events {
   }
   private boom(e: Of<'boom'>) {
     const { ears, spray, colour } = this.play;
-    ears.sound(sounds.boom, ...e.at, e.rocket ? 1.5 : 1.2);
-    spray.burst(e.at, UP, colour(e.by), e.rocket ? 140 : 90, (e.rocket ? ROCKET_BLAST : BLAST) * 0.8);
+    ears.sound(sounds.boom, ...e.at, 1.2);
+    spray.burst(e.at, UP, colour(e.by), 90, BLAST * 0.8);
   }
   private ding(e: Of<'ding'>) {
     const { shots, ears, spray, match, colour } = this.play;

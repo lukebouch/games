@@ -1,13 +1,12 @@
 // The chapters below the basics: guns and gear, the field, and the dark.
 import type { Step } from '../../../shared/client/tutorial.ts';
-import { ROCKET_REACH, SENTRY_HP, SENTRY_MOST, START_NADES } from '../rules.ts';
+import { SENTRY_HP, SENTRY_MOST, START_NADES } from '../rules.ts';
 import { climb, duck, under } from './basics.ts';
 import { guard, guns, reload, snipe, steady, throwing } from './gear.ts';
 import { aimDark, dark, heat } from './night.ts';
 import { by, say, type Facts } from './words.ts';
 
 function chooseGun({ goal, base }: Facts): Step {
-  const fire = by('click', 'press [RT]', 'tap a crosshair button');
   const until = base ? 'whenever you are in your base' : 'until your protection runs out';
   let when = `while you wait to come back, and can change ${until}`;
   if (goal === 'rounds') when = 'during the countdown or while waiting to come back';
@@ -15,11 +14,9 @@ function chooseGun({ goal, base }: Facts): Step {
   return {
     title: 'Choose a gun',
     text: say(
-      `${by('Click a card, or press [1] to [5]', 'Press [LB] for the next one', 'Tap a card')}.`,
+      `${by('Click a card, or press [1] to [4]', 'Press [LB] for the next one', 'Tap a card')}.`,
       'The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly.',
       'With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly.',
-      `The **RPG** fires from the map: ${fire} to open it, choose a spot up to ${ROCKET_REACH} m away, and ${fire} again.`,
-      'Its rocket splats everyone near where it lands, even behind walls.',
       `You choose ${when}.`,
     ),
     picture: guns,

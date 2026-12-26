@@ -5,7 +5,7 @@ import type * as Match from '../../engine/match/events.ts';
 import { wireOf, type Packed as PackedView } from '../../engine/match/wire.ts';
 import type { Body, Weapon } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 export * from '../../engine/control.ts';
 export { ALIVE, AWAY, CROUCHED, SHIELDED } from '../../engine/match/states.ts';
@@ -50,7 +50,7 @@ export type Phase = 'ready' | 'play' | 'switch' | 'over';
 
 /**
  * Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the
- * Rifle, unless ROCKETING says it is the RPG. SHINING is their flashlight being on, GUNLIT the light on the gun they
+ * Rifle. SHINING is their flashlight being on, GUNLIT the light on the gun they
  * look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE
  * and GUN_GLARE are three bits each for how bright those lights are. The rest are the engine's
  * (engine/match/states.ts).
@@ -64,24 +64,21 @@ const PISTOLING = 16384;
 export const GUNLIT = 32768;
 export const GLARE = 458752;
 export const GUN_GLARE = 3670016;
-const ROCKETING = 4194304;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => (level << 16) & GLARE;
 export const glareOf = (f: number) => Math.min(LEVELS - 1, (f & GLARE) >> 16);
 export const gunGlare = (level: number) => (level << 19) & GUN_GLARE;
 export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
-export const GUN_BITS = SNIPING | PISTOLING | ROCKETING;
+export const GUN_BITS = SNIPING | PISTOLING;
 const CARRYING: Record<Gun, number> = {
   [RIFLE]: 0,
   [SNIPER]: SNIPING,
   [PISTOL]: PISTOLING,
   [MACHINE]: SNIPING | PISTOLING,
-  [RPG]: ROCKETING,
 };
 export const gunBits = (gun: Gun) => CARRYING[gun];
 export function gunOf(f: number): Gun {
-  if (f & ROCKETING) return RPG;
   if (f & SNIPING) return f & PISTOLING ? MACHINE : SNIPER;
   return f & PISTOLING ? PISTOL : RIFLE;
 }

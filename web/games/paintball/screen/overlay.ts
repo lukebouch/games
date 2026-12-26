@@ -8,12 +8,12 @@ import { clamp } from '../../../kit/math.ts';
 import { colorOf } from '../look.ts';
 import { isGun, reaches, spreadOf, type Body, type Weapon } from '../physics.ts';
 import type { FlagView, Vec } from '../protocol.ts';
-import { GRENADE, GUNS, RIFLE, RPG, SENTRY, TEAM_COLORS, type Item } from '../rules.ts';
+import { GRENADE, GUNS, RIFLE, SENTRY, TEAM_COLORS, type Item } from '../rules.ts';
 import type { Play } from './play.ts';
 
 const COASTER = 'Canyon Coaster';
 /** What the button that zooms does with something else in hand. */
-const ZOOMS: Partial<Record<Item, string>> = { [GRENADE]: 'Throw', [SENTRY]: 'Place', [RPG]: 'Map' };
+const ZOOMS: Partial<Record<Item, string>> = { [GRENADE]: 'Throw', [SENTRY]: 'Place' };
 /** How far inside the screen's edges a marker is kept, in pixels: at the sides, and at the top at most. */
 const PAD = 46;
 const TOP = 120;

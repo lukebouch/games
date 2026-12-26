@@ -1,4 +1,4 @@
-// The paintballs, rockets, grenades and sentries of a match. How they fly and what they hit is the engine's
+// The paintballs, grenades and sentries of a match. How they fly and what they hit is the engine's
 // (engine/match/barrage.ts); this is what only holds here.
 import { Barrage as AnyBarrage, type Flying as AnyFlying } from '../../engine/match/barrage.ts';
 import type { Sentry } from '../../engine/thrown.ts';
@@ -9,9 +9,6 @@ import { REWIND, type Player } from './players.ts';
 import {
   ASSIST_NEAR,
   RIFLE,
-  ROCKET_BLAST,
-  ROCKET_MARKS,
-  RPG,
   SENTRY_BLAST,
   SENTRY_HP,
   SENTRY_MOST,
@@ -22,7 +19,6 @@ import {
 } from './rules.ts';
 
 export type Flying = AnyFlying<Gun>;
-const ROCKET = { reach: ROCKET_BLAST, marks: ROCKET_MARKS };
 const RULES = {
   rewind: REWIND,
   near: ASSIST_NEAR,
@@ -43,11 +39,12 @@ export class Barrage extends AnyBarrage<Player, Gun> {
   constructor(m: PaintballMatch) {
     super(m, RULES);
   }
-  protected blastOf(gun: Gun) {
-    return gun === RPG ? ROCKET : undefined;
+  /** Only grenades go off. */
+  protected blastOf() {
+    return undefined;
   }
-  protected calledAs(gun: Gun) {
-    return gun === RPG ? { rocket: 1 as const } : {};
+  protected calledAs() {
+    return {};
   }
   protected sentryBall({ aim, pitch, id }: Sentry, { x, y, z }: { x: number; y: number; z: number }) {
     return { ball: shot(x, y, z, aim, pitch, id, this.m.ticks, RIFLE, SENTRY_SPREAD), gun: RIFLE } as const;

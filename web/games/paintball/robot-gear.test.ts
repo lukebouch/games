@@ -63,8 +63,6 @@ test('on every map some lives are played with the Sniper, fought from further of
     splats[G.SNIPER] >= lives[G.SNIPER].size / 3,
     `${splats[G.SNIPER]} Sniper splats in ${lives[G.SNIPER].size} lives`,
   );
-  // Now and then one takes the RPG, and lobs it to some effect.
-  assert.ok(lives[G.RPG].size >= 2 && splats[G.RPG] >= 1, `${splats[G.RPG]} RPG splats in ${lives[G.RPG].size} lives`);
 });
 
 test('a robot with a grenade lobs it after someone who ducks out of sight, near enough to catch them, and never on itself', async () => {

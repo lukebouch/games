@@ -51,8 +51,6 @@ test('what can’t be done now is passed over', () => {
   assert.equal(up(['move', 'fire']), 'zoom');
   assert.equal(up(['move', 'fire'], { ammo: 29 }), 'reload');
   assert.equal(up(['move', 'fire'], { ammo: 0, reload: 60 }), null);
-  assert.equal(up(['move', 'fire'], { gun: G.RPG, item: G.RPG, ammo: 1, hopper: 1 }), null);
-  assert.equal(up(['move', 'fire'], { gun: G.RPG, item: G.RPG, ammo: 1, hopper: 1, near: 'wall' }), 'climb');
   assert.equal(up(['move', 'fire', 'reload', 'zoom']), null);
   assert.equal(up(['move'], { safe: true }), 'zoom');
   assert.equal(up(['move'], { item: G.THERMAL }), null);

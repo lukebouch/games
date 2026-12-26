@@ -21,7 +21,6 @@ import { Settling } from '../../../engine/screen/settling.ts';
 import { Shoulder } from '../../../engine/screen/shoulder.ts';
 import { Spectator } from '../../../engine/screen/spectator.ts';
 import { Board, Box, attachProbe, newCanvas, touchZone, touchZones } from '../../../engine/screen/stage.ts';
-import { Strike } from '../../../engine/screen/strike.ts';
 import { Struggle } from '../../../engine/screen/struggle.ts';
 import { hearVoices } from '../../../engine/screen/voices.ts';
 import type { World } from '../../../engine/world.ts';
@@ -38,24 +37,11 @@ import { lighting } from '../lighting.ts';
 import { colorOf } from '../look.ts';
 import { daylightUrl } from '../maps/daylight.ts';
 import { songOf } from '../music.ts';
-import { lob } from '../physics.ts';
 import { Predictor } from '../predict.ts';
 import { GLARE, GUN_BITS, GUN_GLARE, LIT, RESPAWNING, UNARMED, gunBits, gunOf } from '../protocol.ts';
 import type { Own, PlayerView, View } from '../protocol.ts';
 import { radiusOf } from '../ring.ts';
-import {
-  BEHIND,
-  EXPLORE,
-  GUESS_AHEAD,
-  ROCKET_BLAST,
-  ROCKET_REACH,
-  TEAM_COLORS,
-  isFlag,
-  isNight,
-  played,
-  specOf,
-  type Settings,
-} from '../rules.ts';
+import { BEHIND, EXPLORE, GUESS_AHEAD, TEAM_COLORS, isFlag, isNight, played, specOf, type Settings } from '../rules.ts';
 import type { Input as Sent } from '../wire.ts';
 import { Benchmark } from './benchmark.ts';
 import { toldOf } from './broadcast.ts';
@@ -132,7 +118,6 @@ export class Play {
   readonly shots: Shots;
   readonly countdown: Countdown;
   readonly teacher: Teacher;
-  readonly strike: Strike;
 
   // Where it is seen from, and what is seen.
   readonly shoulder: Shoulder;
@@ -222,7 +207,6 @@ export class Play {
       (...sound) => this.ears.sound(...sound),
     );
     this.shots = new Shots(this);
-    this.strike = new Strike(this, { name: 'RPG', reach: ROCKET_REACH, blast: ROCKET_BLAST, lob });
     this.shoulder = new Shoulder(this);
     this.spectator = new Spectator(this, this.canvas, () => this.input.prefs, toldOf(this));
     this.camera = new Camera(this);

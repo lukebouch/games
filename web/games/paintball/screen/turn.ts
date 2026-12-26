@@ -20,7 +20,7 @@ export class Turn {
     this.play = play;
   }
   tick() {
-    const { match, between, feel, shots, spectator, strike, input, onlooker } = this.play;
+    const { match, between, feel, shots, spectator, input, onlooker } = this.play;
     if (!match.on) return;
     between.tick();
     feel.climb.tick(0);
@@ -31,7 +31,6 @@ export class Turn {
       if (k.go) spectator.soar();
       return;
     }
-    strike.steer(k);
     if (input.active && (k.dx || k.go)) onlooker.switchTo(k.dx < 0 ? -1 : 1);
     this.move(tidy(k));
   }

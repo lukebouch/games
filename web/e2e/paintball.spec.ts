@@ -38,7 +38,7 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   // Someone new starts at the controls, with the guns a tab away.
   await expect(menu.getByText('Move', { exact: true })).toBeVisible({ timeout: 30_000 });
   await menu.getByRole('button', { name: 'Guns', exact: true }).click();
-  await expect(menu.getByRole('button', { name: /^RPG, advanced:/ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /^Machine Gun:/ })).toBeVisible();
   await expect(menu.locator('h2')).toHaveText(MAP_NAMES[g.last!.view.map]);
   await expect(g.page.locator('.pb-hud')).toBeHidden();
   await expect(menu.locator('.pb-live')).toHaveText(/^(Starts in \d|Live · \d+:\d\d)$/);

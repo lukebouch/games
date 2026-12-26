@@ -396,19 +396,6 @@
   margin-top: 0.25em;
   color: #fff;
 }
-.pb-guns em {
-  display: inline-block;
-  vertical-align: middle;
-  margin-left: 0.7em;
-  background: #ffcf3f;
-  color: #20283a;
-  padding: 0.15em 0.5em;
-  font: 700 0.55em/1.2 var(--body);
-}
-.pb-guns .on em {
-  background: #20283a;
-  color: #fff;
-}
 .pb-guns .on,
 .pb-guns .on:hover {
   border-color: #ffcf3f;
@@ -1512,11 +1499,6 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   & .pb-pick :is(canvas, small) {
     display: none !important;
   }
-  & .pb-pick em {
-    display: block;
-    margin: 2px 0 0;
-    font-size: 9px;
-  }
   @container (max-height:440px) {
     & .pb-hud:has(.pb-pick:not([hidden])) {
       & .pb-big {
@@ -1651,7 +1633,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   height: 100%;
 }
 /* No keys to turn it off or change it with, and no room beside the thumbs yet. */
-[data-game='paintball'].touch:not(.pad) .pb-map:not(.aiming) {
+[data-game='paintball'].touch:not(.pad) .pb-map {
   display: none;
 }
 /* An admin's pages of the menu. They have the whole width, and scroll without the tabs. */

@@ -4,10 +4,10 @@ import { Rig } from '../../kit/three/rig.ts';
 import { hands, muzzle } from './models.ts';
 import { handFov } from '../../engine/look.ts';
 import { HAND_BOXES } from './guns.ts';
-import { GUNS, MACHINE, PISTOL, RIFLE, RPG, SNIPER } from './rules.ts';
+import { GUNS, MACHINE, PISTOL, RIFLE, SNIPER } from './rules.ts';
 
 test('first-person shots line up with the barrel even looking straight down in flight', () => {
-  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER, RPG] as const) {
+  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER] as const) {
     for (const pitch of [-1.5, 0, 1.4]) {
       for (const tall of [false, true]) {
         const hold = {
@@ -54,7 +54,7 @@ test('first-person shots line up with the barrel even looking straight down in f
 });
 
 test('a full hopper and reload fit the first-person mesh for every gun', () => {
-  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER, RPG] as const) {
+  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER] as const) {
     let n = 0;
     const r = new Rig(() => n++);
     const hold = {

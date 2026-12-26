@@ -3,15 +3,9 @@ import { Sketch } from '../../kit/three/sketch.ts';
 import { h } from '../../kit/ui/parts.ts';
 import { WOODS } from '../../engine/look.ts';
 import { HELD, gunModel } from './guns.ts';
-import { GUNS, RPG, specOf, type Gun } from './rules.ts';
+import { GUNS, specOf, type Gun } from './rules.ts';
 
-export const ROLE = [
-  'All-rounder',
-  'Long scope, sees in dark',
-  'Run faster',
-  'Fastest, but slows you',
-  'Rockets, aimed on the map',
-] as const;
+export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
 
 /** A gun from above its left side, filling `w` by `h` from the canvas's origin, whatever its length. */
 export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: Gun, c: string) {
@@ -53,11 +47,11 @@ export const Guns = ({ on, c, choose, keys = false }: Choice) =>
           type: 'button',
           class: i === on ? 'on' : '',
           'aria-pressed': i === on,
-          'aria-label': `${g.name}${i === RPG ? ', advanced' : ''}: ${ROLE[i]}, holds ${g.hopper}`,
+          'aria-label': `${g.name}: ${ROLE[i]}, holds ${g.hopper}`,
           onClick: () => choose(i as Gun),
         },
         keys && h('kbd', null, i + 1),
-        h('b', null, g.name, i === RPG && h('em', null, 'Advanced')),
+        h('b', null, g.name),
         h('canvas', {
           width: 480,
           height: 200,

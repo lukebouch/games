@@ -57,7 +57,7 @@ const AIM_ROOM = 1.12;
 const RING = '#ff3d7f';
 const PALE = '#f4ecd6';
 
-export abstract class FieldMap<Frame extends { aim?: Aim }> {
+export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
   readonly root: HTMLDivElement;
   private canvas = document.createElement('canvas');
   protected g = this.canvas.getContext('2d')!;

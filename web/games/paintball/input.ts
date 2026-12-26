@@ -13,7 +13,6 @@ import {
   LEVEL,
   LEVELS,
   RIFLE,
-  RPG,
   SENTRY,
   SNIPER,
   THERMAL,
@@ -54,7 +53,7 @@ export class Input extends Controls<Item, Gun, Prefs> {
   item: Item = RIFLE;
   gun: Gun = RIFLE;
   /** How many of each item there are. Guns never run out. */
-  private stock = [1, 1, 1, 1, 1, 0, 0, 0];
+  private stock = [1, 1, 1, 1, 0, 0, 0];
   /** The flashlight is on. */
   light = false;
   /** LIGHT, BRIGHT, GUN_LIGHT and GUN_BRIGHT as last sent: which lights of theirs are on, and how bright. */
@@ -196,7 +195,6 @@ export class Input extends Controls<Item, Gun, Prefs> {
 
   protected isGun = isGun;
   protected useOf(i: Item): Use {
-    if (i === RPG) return 'mapped';
     if (i === THERMAL) return 'glass';
     return isGun(i) ? 'gun' : 'thing';
   }

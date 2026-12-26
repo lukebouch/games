@@ -2,7 +2,7 @@
 // here, so it can be tested.
 import { basicWords, byDevice, Lessons as Teacher, type Climbable } from '../../engine/screen/lessons.ts';
 import type { Device } from '../../kit/input/device.ts';
-import { GRENADE, RPG, SENTRY, slotOf, type Gun, type Item } from './rules.ts';
+import { GRENADE, SENTRY, slotOf, type Gun, type Item } from './rules.ts';
 import { itemOf, type Control } from './protocol.ts';
 import { isGun, type Body, type Weapon } from './physics.ts';
 
@@ -44,7 +44,7 @@ export class Lessons extends Teacher<Lesson, Now> {
 
   /** Looks at one tick of play, after it, given whether a ball left their gun and they were already reloading. */
   watch(k: Control, m: Body & Weapon, fired: boolean, loading: boolean) {
-    this.practise(k, m, { fired, loading, sights: isGun(itemOf(k)) && m.gun !== RPG && !m.down });
+    this.practise(k, m, { fired, loading, sights: isGun(itemOf(k)) && !m.down });
   }
   /** There is nothing to press for the hill: it is done once they have won it back, or had time to read it. */
   protected look(now: Now) {
@@ -68,7 +68,7 @@ export class Lessons extends Teacher<Lesson, Now> {
       case 'reload':
         return armed && now.ammo < now.hopper;
       case 'zoom':
-        return armed && now.gun !== RPG;
+        return armed;
       case 'climb':
         return !!now.near;
     }
@@ -109,6 +109,6 @@ export function words(l: Lesson, now: Now, d: Device): string {
             'Tap Grenade, then Throw',
           );
     default:
-      return basicWords(l, d, now.gun === RPG, now.near);
+      return basicWords(l, d, false, now.near);
   }
 }

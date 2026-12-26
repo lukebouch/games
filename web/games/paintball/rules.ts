@@ -316,15 +316,6 @@ export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
 /**
- * The RPG is fired from the map: its rocket is lobbed high to come down on a spot chosen there, at most ROCKET_REACH
- * metres off on the level,
- * which is as far as its speed carries it at 45 degrees. It never leaves lower than ROCKET_PITCH, so it can't be fired
- * straight at anyone.
- */
-const ROCKET_SPEED = 28;
-export const ROCKET_REACH = 60;
-export const ROCKET_PITCH = 0.6;
-/**
  * One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a
  * little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra
  * stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `rise` how
@@ -404,46 +395,26 @@ export const GUNS = [
     settle: 0.5,
     recover: 6,
   },
-  {
-    name: 'RPG',
-    lift: 3,
-    hopper: 1,
-    fire: ticks(0.9),
-    reload: ticks(3.2),
-    speed: ROCKET_SPEED,
-    gravity: ROCKET_SPEED ** 2 / ROCKET_REACH,
-    life: ticks(6),
-    zoom: 1,
-    tight: 0.3,
-    pace: 0.8,
-    sway: 1,
-    shake: 0.03,
-    rise: 0,
-    settle: 0,
-    recover: 4,
-  },
 ] as const;
 export const RIFLE = 0;
 export const SNIPER = 1;
 export const PISTOL = 2;
 export const MACHINE = 3;
-export const RPG = 4;
-export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
+export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE;
 export type GunSpec = { [K in Exclude<keyof (typeof GUNS)[number], 'name'>]: number } & { name: string };
 export const specOf = (g: Gun): GunSpec => GUNS[g];
 /** How far a gun's balls carry, in metres, before they are gone. */
 export const reachOf = (g: Gun) => {
-  if (g === RPG) return ROCKET_REACH;
   const { speed, life } = specOf(g);
   return speed * life * TICK;
 };
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
-export const GRENADE = 5;
-export const SENTRY = 6;
-export const THERMAL = 7;
+export const GRENADE = 4;
+export const SENTRY = 5;
+export const THERMAL = 6;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
-export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'RPG', 'Grenade', 'Sentry', 'Thermal'] as const;
+export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
 export const slotOf = (i: Item) => (i < GRENADE ? 1 : i - GRENADE + 2);
 
@@ -490,13 +461,6 @@ export const TOSS = 17;
 export const NADE_GRAVITY = 16;
 export const FUSE = ticks(1.6);
 export const BLAST = 12;
-/**
- * The RPG's rocket bursts where it lands, on whoever it meets, or at the end of its flight, painting everyone within
- * ROCKET_BLAST metres that it can see, as a grenade does, and further. Like a grenade it does whoever fired it no harm.
- * ROCKET_MARKS is how many ways it flings paint, where a grenade flings it 14.
- */
-export const ROCKET_BLAST = 14;
-export const ROCKET_MARKS = 150;
 /** How far a sentry sees, how far it turns to either side (so 40 degrees in all), and how fast. */
 export const SENTRY_RANGE = 20;
 export const SENTRY_ARC = (20 * Math.PI) / 180;

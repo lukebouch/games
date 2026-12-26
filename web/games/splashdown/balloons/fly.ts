@@ -8,6 +8,7 @@
 // drops: a cold one comes down as a big sheet would.
 import { slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
+import { limit } from '../exact.ts';
 import { waterAt } from '../fleet/solid.ts';
 import type { Tide } from '../sea/surface.ts';
 import { snowAt, type Slip } from '../tempest/slide.ts';
@@ -30,7 +31,11 @@ export type Balloon = {
   /** Which way round it is, as the cosine and sine of its yaw, and how fast it turns, in radians a second. */ c: number;
   s: number;
   turn: number;
-  /** How far its top leans over toward +x and +z for each metre up, and how fast that changes. The basket hangs under it and leans with it. */ ax: number;
+  /**
+   * How far its top leans over toward +x and +z for each metre up, and how fast that changes. The basket hangs under it
+   * and leans with it.
+   */
+  ax: number;
   az: number;
   wx: number;
   wz: number;
@@ -41,9 +46,16 @@ export type Balloon = {
   load: number;
   /** Still tied down. */ tied: boolean;
   /** It rests on something. */ down: boolean;
-  /** Ticks for which something has been in its way, and ticks for which it still draws off the other way from under what it was caught by. */ jam: number;
+  /**
+   * Ticks for which something has been in its way, and ticks for which it still draws off the other way from under what
+   * it was caught by.
+   */
+  jam: number;
   off: number;
-  /** Ticks for which a twister has had it going round, and below nothing, ticks for which that still throws it off. */ reel: number;
+  /**
+   * Ticks for which a twister has had it going round, and below nothing, ticks for which that still throws it off.
+   */
+  reel: number;
   /** BURNS and VENTS. */ on: number;
   /** Ticks since the match began, by which it feels the gusts. */ t: number;
   winds: Winds;
@@ -160,7 +172,6 @@ export const resting = (id: number, x: number, y: number, z: number, winds: Wind
   t: 0,
   winds,
 });
-const lim = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 /** How hot it must be to stay at the height it is. */
 export const needs = (q: Balloon) => {
   const h = q.y > 0 ? q.y / THIN : 0;
@@ -181,49 +192,40 @@ const gust = newWind();
 /** How far it can go along an axis: basket, burner and cloth. */
 function goes(w: World, q: Balloon, axis: 0 | 1 | 2, d: number): number {
   if (!d) return 0;
-  const free = q.jam > FREE;
   const r = BASKET.half;
-  const half = q.jam > GIVES ? Math.max(r, BAG.half - (q.jam - GIVES) * 0.012) : BAG.half;
-  if (free) {
+  if (q.jam > FREE) {
     // Only the ground is left.
     if (axis === 1) return d;
-    return slide({ ...w, grid: NONE(w) } as World, axis, d, q.x - r, q.y, q.z - r, q.x + r, q.y + BASKET.high, q.z + r);
+    const bare = { ...w, grid: emptyGrid(w) } as World;
+    return slide(bare, axis, d, q.x - r, q.y, q.z - r, q.x + r, q.y + BASKET.high, q.z + r);
   }
   const by = slide(w, axis, d, q.x - r, q.y, q.z - r, q.x + r, q.y + BASKET.tall, q.z + r);
-  return (
-    by &&
-    slide(
-      w,
-      axis,
-      by,
-      q.x + q.ax * 8 - half,
-      q.y + BAG.low,
-      q.z + q.az * 8 - half,
-      q.x + q.ax * 8 + half,
-      q.y + BAG.high,
-      q.z + q.az * 8 + half,
-    )
-  );
+  if (!by) return by;
+  const half = q.jam > GIVES ? Math.max(r, BAG.half - (q.jam - GIVES) * 0.012) : BAG.half;
+  const x = q.x + q.ax * 8;
+  const z = q.z + q.az * 8;
+  return slide(w, axis, by, x - half, q.y + BAG.low, z - half, x + half, q.y + BAG.high, z + half);
 }
-const none = new WeakMap<object, World['grid']>();
-/** A field with nothing on it. */
-function NONE(w: World): World['grid'] {
-  let g = none.get(w.terrain);
-  if (!g)
-    none.set(
-      w.terrain,
-      (g = {
-        start: new Int32Array(w.w * w.d + 1),
-        ids: new Int32Array(0),
-        b: new Float64Array(0),
-        see: new Uint8Array(0),
-      }),
-    );
-  return g;
+const empty = new WeakMap<object, World['grid']>();
+/** That of a field with nothing on it. */
+function emptyGrid(w: World): World['grid'] {
+  let grid = empty.get(w.terrain);
+  if (!grid) {
+    const start = new Int32Array(w.w * w.d + 1);
+    grid = { start, ids: new Int32Array(0), b: new Float64Array(0), see: new Uint8Array(0) };
+    empty.set(w.terrain, grid);
+  }
+  return grid;
 }
 
 /** What else goes about on the island that has to do with it: the great wave, a twister and an avalanche. */
 export type About = { tide?: Tide; gale?: Gale; slip?: Slip };
+/** Counts the ticks round a twister, and those it is thrown off for after that, in a wind of `v`. */
+function reeled(reel: number, v: number) {
+  if (v > REELS) return reel + 1 > ROUND ? -THROWN : reel + 1;
+  if (reel > 0) return reel - 1;
+  return reel < 0 ? reel + 1 : reel;
+}
 /**
  * The twister's wind where its cloth is, added to `air`, and how much of a hold it has on it, 0 to 1. It draws a
  * balloon round it, a good way out, and after a turn or two throws it off.
@@ -232,19 +234,17 @@ function reels(w: World, q: Balloon, gale: Gale): number {
   const f = twisterOf(w, gale.id).at(gale.t, foot);
   const y = q.y + 8;
   const { v } = windAt(f, q.x, y, q.z, gust);
-  if (v > REELS) q.reel = q.reel < 0 ? q.reel + 1 : q.reel + 1 > ROUND ? -THROWN : q.reel + 1;
-  else if (q.reel > 0) q.reel--;
-  else if (q.reel < 0) q.reel++;
+  q.reel = reeled(q.reel, v);
   if (v < 1) return 0;
-  const k = leanAt(y > f.y ? y - f.y : 0);
-  const dx = q.x - f.x - f.lx * k;
-  const dz = q.z - f.z - f.lz * k;
+  const lean = leanAt(y > f.y ? y - f.y : 0);
+  const dx = q.x - f.x - f.lx * lean;
+  const dz = q.z - f.z - f.lz * lean;
   const r = Math.sqrt(dx * dx + dz * dz) || 0.001;
   const x = dx / r;
   const z = dz / r;
-  const in_ = gust.x * x + gust.z * z;
+  const outward = gust.x * x + gust.z * z;
   // Out past where it blows hardest, and once it has had its turn no longer inward at all.
-  const out = (v > KEEPS ? (v - KEEPS) * SHIES : 0) + (q.reel < 0 ? OFF - (in_ < 0 ? in_ : 0) : 0);
+  const out = (v > KEEPS ? (v - KEEPS) * SHIES : 0) + (q.reel < 0 ? OFF - (outward < 0 ? outward : 0) : 0);
   air.x += gust.x + x * out;
   air.z += gust.z + z * out;
   return v > 12 ? 1 : v / 12;
@@ -255,10 +255,45 @@ export function fly(w: World, was: Balloon, burn: boolean, vent: boolean, { tide
   const q = { ...was };
   const need = needs(q);
   const sea = waterAt(w, q.x, q.z, tide, true);
+  /** How high its basket floats, if there is water under it. */
   const top = sea ? sea.y - DRAFT : -Infinity;
   q.on = 0;
   q.t++;
-  // ---- Heat
+  heat(q, need, burn, vent);
+  blowOver(q.winds, q.x, q.y + 1, q.z, w.w / 2, w.d / 2, air);
+  const has = gale ? reels(w, q, gale) : 0;
+  const swept = has > 0 && gust.v > REELS;
+  const hold = HOLD + (SWEPT - HOLD) * has;
+  const snow = slip ? slides(w, q, slip) : null;
+  if (!gale) q.reel = 0;
+  if (w.high && q.down) digOut(w, q);
+  if (q.tied && !snow && !swept && staysTied(q, need, top)) {
+    sways(q, air.x * hold * 0.5, air.z * hold * 0.5);
+    return q;
+  }
+  q.tied = false;
+  const over = q.heat - need;
+  const afloat = q.y < top + 0.03 ? sea : null;
+  lift(q, over, swept);
+  if (q.off) drawOff(q);
+  const pullX = (air.x - q.vx) * hold;
+  const pullZ = (air.z - q.vz) * hold;
+  q.vx += pullX * TICK;
+  q.vz += pullZ * TICK;
+  if (afloat) carry(q, afloat, 2.2 * TICK);
+  else if (q.down) grip(q, over);
+  if (snow) carry(q, snow, 5 * TICK * (snow.deep < 1 ? snow.deep : 1));
+  const stuckSideways = goAlong(w, q);
+  const stuckUnder = goUp(w, q, top);
+  // Only while it would go on if it could.
+  if ((stuckSideways || stuckUnder) && (!q.down || over > -0.03)) q.jam++;
+  else if (!q.off) q.jam = Math.max(0, q.jam - 6);
+  sways(q, pullX, pullZ);
+  turns(q, has);
+  return q;
+}
+/** What the burner puts into it, and what it loses. */
+function heat(q: Balloon, need: number, burn: boolean, vent: boolean) {
   if (burn && q.gas > 0) {
     q.flame += BURNER * TICK;
     q.gas = Math.max(0, q.gas - TICK / GAS);
@@ -274,132 +309,122 @@ export function fly(w: World, was: Balloon, burn: boolean, vent: boolean, { tide
   if (q.heat > 1) q.heat = 1;
   // Standing somewhere with nobody in it, its pilot light keeps it from going cold.
   if (q.down && !q.load && q.gas > 0 && !vent && q.heat < need - IDLE) q.heat = need - IDLE;
-  blowOver(q.winds, q.x, q.y + 1, q.z, w.w / 2, w.d / 2, air);
-  const has = gale ? reels(w, q, gale) : 0;
-  const hold = HOLD + (SWEPT - HOLD) * has;
-  const snow = slip && snowAt(w, q.x, q.z, slip);
-  const moves =
-    snow && snow.deep > DEEP && q.y < snow.y - 0.1 && snow.vx * snow.vx + snow.vz * snow.vz > 0.4 ? snow : null;
-  if (!gale) q.reel = 0;
-  if (w.high && q.down) {
-    const h = under(w, q);
-    if (q.y < h) {
-      const up = h - q.y;
-      q.y += up < FREES * TICK ? up : FREES * TICK;
-    }
-  }
-  if (q.tied && !moves && !(has && gust.v > REELS)) {
-    // Somebody sees to it that it stands there ready, till someone gets in. It pulls at its ropes, and they are let go
-    // of as it has the heat to go, or as the sea takes it.
-    if (!q.load && q.heat < need - WARM) q.heat = need - WARM;
-    if (q.heat < need + 0.012 && top < q.y + 0.25) {
-      sways(q, air.x * hold * 0.5, air.z * hold * 0.5);
-      return q;
-    }
-  }
-  q.tied = false;
-  // ---- Up and down
-  const over = q.heat - need;
-  const afloat = q.y < top + 0.03;
-  q.vy +=
-    (lim(over, -DOWN, UP) * LIFT -
-      q.vy * Math.abs(q.vy) * DRAG +
-      (q.down ? 0 : q.winds[GUSTY] * (wave(q.t, 193) + wave(q.t, 311)) * 0.55)) *
-    TICK;
-  if (has && gust.v > REELS) {
+}
+/** The avalanche under it, if that is deep enough to take it along and still goes, or null. */
+function slides(w: World, q: Balloon, slip: Slip) {
+  const snow = snowAt(w, q.x, q.z, slip);
+  if (!snow || snow.deep <= DEEP || q.y >= snow.y - 0.1) return null;
+  return snow.vx * snow.vx + snow.vz * snow.vz > 0.4 ? snow : null;
+}
+/** Up out of what has set round it. */
+function digOut(w: World, q: Balloon) {
+  const up = under(w, q) - q.y;
+  if (up > 0) q.y += up < FREES * TICK ? up : FREES * TICK;
+}
+/**
+ * Somebody sees to it that it stands there ready, till someone gets in. It pulls at its ropes, and they are let go of
+ * as it has the heat to go, or as the sea takes it.
+ */
+function staysTied(q: Balloon, need: number, top: number) {
+  if (!q.load && q.heat < need - WARM) q.heat = need - WARM;
+  return q.heat < need + 0.012 && top < q.y + 0.25;
+}
+/** How much faster it goes up, or slower: `over` is how much hotter it is than it needs to be. */
+function lift(q: Balloon, over: number, swept: boolean) {
+  const gusts = q.down ? 0 : q.winds[GUSTY] * (wave(q.t, 193) + wave(q.t, 311)) * 0.55;
+  q.vy += (limit(over, -DOWN, UP) * LIFT - q.vy * Math.abs(q.vy) * DRAG + gusts) * TICK;
+  if (swept) {
     const up = gust.y * RAISED;
     q.vy += (up > RAISES ? RAISES : up) * TICK;
   }
   // Something in its way, with the wind still in it: up and over.
   if (q.jam > RIDES && q.vy < 1.4) q.vy += 2.4 * TICK;
-  // ---- Along
-  if (q.off) {
-    q.off--;
-    const v = Math.sqrt(air.x * air.x + air.z * air.z) || 1;
-    air.x *= -BACK / v;
-    air.z *= -BACK / v;
-  }
-  const px = (air.x - q.vx) * hold;
-  const pz = (air.z - q.vz) * hold;
-  q.vx += px * TICK;
-  q.vz += pz * TICK;
-  if (q.down && !afloat) {
-    // How hard it sits on the ground says how hard that holds it.
-    const v = Math.sqrt(q.vx * q.vx + q.vz * q.vz);
-    const g = GRIP * lim(-over / 0.16 + 0.15, 0, 1) * TICK;
-    const k = v > g ? (v - g) / v : 0;
-    q.vx *= k;
-    q.vz *= k;
-  } else if (afloat && sea) {
-    q.vx += (sea.vx - q.vx) * 2.2 * TICK;
-    q.vz += (sea.vz - q.vz) * 2.2 * TICK;
-  }
-  if (moves) {
-    const e = 5 * TICK * (moves.deep < 1 ? moves.deep : 1);
-    q.vx += (moves.vx - q.vx) * e;
-    q.vz += (moves.vz - q.vz) * e;
-  }
-  // ---- What is in its way
-  const ex = w.w / 2 - EDGE;
-  const ez = w.d / 2 - EDGE;
-  const mx = lim(q.x + q.vx * TICK, -ex, ex) - q.x;
-  const mz = lim(q.z + q.vz * TICK, -ez, ez) - q.z;
-  let stuck = false;
-  const dx = goes(w, q, 0, mx);
-  if (dx - mx > 1e-6 || dx - mx < -1e-6) {
-    stuck = true;
-    q.vx *= -0.2;
-  }
-  q.x += dx;
-  const dz = goes(w, q, 2, mz);
-  if (dz - mz > 1e-6 || dz - mz < -1e-6) {
-    stuck = true;
-    q.vz *= -0.2;
-  }
-  q.z += dz;
-  let my = q.vy * TICK;
+}
+/** Has the wind blow the other way for it, and not too hard. */
+function drawOff(q: Balloon) {
+  q.off--;
+  const v = Math.sqrt(air.x * air.x + air.z * air.z) || 1;
+  air.x *= -BACK / v;
+  air.z *= -BACK / v;
+}
+/** How hard it sits on the ground says how hard that holds it. */
+function grip(q: Balloon, over: number) {
+  const v = Math.sqrt(q.vx * q.vx + q.vz * q.vz);
+  const holds = GRIP * limit(-over / 0.16 + 0.15, 0, 1) * TICK;
+  const left = v > holds ? (v - holds) / v : 0;
+  q.vx *= left;
+  q.vz *= left;
+}
+function carry(q: Balloon, flow: { vx: number; vz: number }, share: number) {
+  q.vx += (flow.vx - q.vx) * share;
+  q.vz += (flow.vz - q.vz) * share;
+}
+/** Whether it got less far than it meant to. */
+const stopped = (went: number, meant: number) => went - meant > 1e-6 || went - meant < -1e-6;
+/** Goes as far as it can along x and z, no further than the edge of the field, and whether something stopped it. */
+function goAlong(w: World, q: Balloon) {
+  const edgeX = w.w / 2 - EDGE;
+  const edgeZ = w.d / 2 - EDGE;
+  const byX = limit(q.x + q.vx * TICK, -edgeX, edgeX) - q.x;
+  const byZ = limit(q.z + q.vz * TICK, -edgeZ, edgeZ) - q.z;
+  const wentX = goes(w, q, 0, byX);
+  const stuckX = stopped(wentX, byX);
+  if (stuckX) q.vx *= -0.2;
+  q.x += wentX;
+  const wentZ = goes(w, q, 2, byZ);
+  const stuckZ = stopped(wentZ, byZ);
+  if (stuckZ) q.vz *= -0.2;
+  q.z += wentZ;
+  return stuckX || stuckZ;
+}
+/** Goes up or down as far as it can, and whether something over it stopped it. */
+function goUp(w: World, q: Balloon, top: number) {
+  let by = q.vy * TICK;
   // Water comes up under it.
-  if (q.y + my < top) my = Math.min(top - q.y, 12 * TICK);
-  let dy = goes(w, q, 1, my);
-  const lands = (my < 0 && dy > my + 1e-7) || q.y + dy <= top + 0.02;
+  if (q.y + by < top) by = Math.min(top - q.y, 12 * TICK);
+  let went = goes(w, q, 1, by);
+  const lands = (by < 0 && went > by + 1e-7) || q.y + went <= top + 0.02;
   if (q.jam > FREE) {
-    const h = under(w, q);
-    if (q.y + dy < h) dy = h - q.y;
+    const ground = under(w, q);
+    if (q.y + went < ground) went = ground - q.y;
   }
-  q.y += dy;
+  q.y += went;
   if (lands) {
-    if (!q.down && q.vy < -HARD) {
-      q.vy *= -BOUNCE;
-      // The basket stops and the rest goes on: over it leans.
-      q.wx += q.vx * 0.1;
-      q.wz += q.vz * 0.1;
-      q.vx *= 0.72;
-      q.vz *= 0.72;
-    } else {
-      q.vy = 0;
-      q.down = true;
-    }
-  } else {
-    if (my > 0 && dy < my - 1e-7) {
-      stuck = true;
-      q.vy = 0;
-      if (q.jam > RIDES && !q.off) q.off = DRAWS;
-    }
-    q.down = q.down && dy < 0.002 && q.vy < 0.12;
+    land(q);
+    return false;
   }
-  // Only while it would go on if it could.
-  q.jam = stuck && (!q.down || over > -0.03) ? q.jam + 1 : q.off ? q.jam : Math.max(0, q.jam - 6);
-  sways(q, px, pz);
-  // ---- Round
+  const caught = by > 0 && went < by - 1e-7;
+  if (caught) {
+    q.vy = 0;
+    if (q.jam > RIDES && !q.off) q.off = DRAWS;
+  }
+  q.down = q.down && went < 0.002 && q.vy < 0.12;
+  return caught;
+}
+/** Down for good, or up again if it came down hard. */
+function land(q: Balloon) {
+  if (q.down || q.vy >= -HARD) {
+    q.vy = 0;
+    q.down = true;
+    return;
+  }
+  q.vy *= -BOUNCE;
+  // The basket stops and the rest goes on: over it leans.
+  q.wx += q.vx * 0.1;
+  q.wz += q.vz * 0.1;
+  q.vx *= 0.72;
+  q.vz *= 0.72;
+}
+/** Slowly round one way and the other, or fast in a twister. */
+function turns(q: Balloon, has: number) {
   const spin = q.down ? 0 : 0.075 * wave(q.t + q.id * 997, 2903) + SPINS * has * has;
   q.turn += (spin - q.turn) * 0.5 * TICK;
-  const e = q.turn * TICK;
-  const c = q.c - q.s * e;
-  const s = q.s + q.c * e;
+  const by = q.turn * TICK;
+  const c = q.c - q.s * by;
+  const s = q.s + q.c * by;
   const l = Math.sqrt(c * c + s * s);
   q.c = c / l;
   q.s = s / l;
-  return q;
 }
 /** The highest ground under its basket. */
 function under(w: World, q: Balloon): number {
@@ -428,11 +453,11 @@ function sways(q: Balloon, px: number, pz: number) {
   q.ax += q.wx * TICK;
   q.az += q.wz * TICK;
   if (q.ax > LEAN || q.ax < -LEAN) {
-    q.ax = lim(q.ax, -LEAN, LEAN);
+    q.ax = limit(q.ax, -LEAN, LEAN);
     q.wx = 0;
   }
   if (q.az > LEAN || q.az < -LEAN) {
-    q.az = lim(q.az, -LEAN, LEAN);
+    q.az = limit(q.az, -LEAN, LEAN);
     q.wz = 0;
   }
 }

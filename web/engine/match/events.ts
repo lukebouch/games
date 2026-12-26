@@ -1,5 +1,8 @@
-// What browsers are told of guns, grenades and sentries, which every game of ours with them says alike.
+// What browsers are told of a match with guns, grenades and sentries, 30 times a second. Each game adds its own.
+// Positions are metres, y up, `y` of a player is their feet. Yaw 0 looks along -z and grows to the left, pitch grows
+// upward, like a three.js camera with rotation order YXZ.
 import type { Vec } from '../control.ts';
+import type { Stance } from './wire.ts';
 
 /** A ball in flight. `at` and `v` are as fired, at the end of server tick `tick`. It flies exactly as ball.ts stepBall does. */
 export type BallView<Gun extends number = number> = {
@@ -44,6 +47,14 @@ export type FightEvent<Gun extends number = number, Odd extends number = never> 
   /** Ball `b` vanished without hitting anything. */
   | { e: 'gone'; b: number };
 
+/** The rest of what every match tells of. */
+export type LifeEvent<Splat> =
+  /** For the splat feed. */
+  | ({ e: 'out' } & Splat)
+  /** Someone came in, or back. */
+  | { e: 'back'; on: number; at: Vec }
+  | { e: 'reload'; by: number };
+
 export type NadeView = { id: number; by: number; p: Vec };
 /** `yaw` is the middle of its arc, `aim` and `pitch` are where it points, and `end` is there once it is nearly broken. */
 export type SentryView = NadeView & { yaw: number; aim: number; pitch: number; end?: 1 };
@@ -59,4 +70,67 @@ export type Full<Mark, Ball, Splat> = {
   paint: Mark[];
   balls: Ball[];
   feed: Splat[];
+};
+
+export type PlayerView = {
+  /** The coaster car they are in. */
+  car?: number;
+  /** Below 0 for a robot, which also has its name here. */
+  id: number;
+  bot?: string;
+  /** The sort of player a robot is, such as Rusher or Marksman. */
+  style?: string;
+  /** Their room colour, an index into COLORS. Teams wear TEAM_COLORS instead. */
+  color: number;
+  /** RED, BLUE, or SOLO (-1). */
+  team: number;
+  splats: number;
+  /** states.ts, and the game's own bits. */
+  f: number;
+  /** Left out when not ALIVE. AWAY players are ALIVE for a while. */
+  p?: Stance;
+  /** Goes up each time they come in, so nobody is interpolated from where they last were. */
+  life: number;
+};
+export type MatchView<Phase, Player, Event, Before> = {
+  /** Counts server ticks from 0. One view is usually 2 after the last. */
+  tick: number;
+  /** The music clock. */
+  clock: number;
+  phase: Phase;
+  /** Seconds left in this phase. */
+  left: number;
+  /** In join order. */
+  players: Player[];
+  /** Grenades in the air. Left out if there are none. */
+  nades?: NadeView[];
+  /** Left out if there are none. */
+  sentries?: SentryView[];
+  /** Since the last view, in order. */
+  events: Event[];
+  full?: Before;
+  /** Who won, decided once, in the "over" phase. Several is a tie. */
+  won?: string[];
+};
+/** What only one player is told, from viewFor(). For SPECTATOR `ack` is 0 and the rest is left out. */
+export type OwnView<Me, Fate> = {
+  /** The last control the server has used. Replay those after it on top of `me`. */
+  ack: number;
+  /**
+   * Exact, unrounded state to carry on predicting from. Left out while out. It is only stepped in the `play` phase: in
+   * others show it as it is, free to look around.
+   */
+  me?: Me;
+  /** Matches PlayerView.life. When it changes, take `me` as it is and forget any smoothing. */
+  life?: number;
+  /** Splats since they last came in, and what they carry. */
+  kit?: { streak: number; grenades: number; sentries: number };
+  /** Ticks of protection left. */
+  shield?: number;
+  /** Who splatted them, or 0 if nobody did. Only while out. */
+  by?: number;
+  /** Ticks left to get back inside the ring, while outside it. */
+  outside?: number;
+  /** How they went out, for the rest of the match. */
+  out?: Fate;
 };

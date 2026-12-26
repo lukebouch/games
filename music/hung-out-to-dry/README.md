@@ -8,7 +8,7 @@ Makes `web/games/hung-out-to-dry/songs`. Not part of the game or its build.
 
 Each song is a file that says its tune, its chords and who plays what. `band.py` is how a note, a phrase and a hit are played, on top of `../paintball/eng.py`.
 
-- **`<name>-1` to `-4`** loop together, for 80 seconds: the evening, light feet, the tune, all sail. How much is heard goes by `tension.ts`.
+- **`<name>-1` to `-4`** loop together, for 80 seconds: the evening, light feet, the tune, all sail. How much is heard goes by `sound/tension.ts`.
 - **`-ready`** is the three-second countdown, a chord a second.
 - **`-lap`** is the last 20 seconds: the tune once more, a step up and quicker, in eighteen bars. It lands on the downbeat of
 - **`-home`**, when somebody has won, or **`-sigh`**, when nobody has.

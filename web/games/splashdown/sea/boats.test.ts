@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
-import * as K from '../fight/messages.ts';
-import * as G from '../fight/numbers.ts';
-import * as P from '../fight/guns.ts';
+import { defaults } from '../rules.ts';
+import { CROUCH, DROP, GADGET, IDLE, JUMP, pack, tidy, type Control } from '../fight/messages.ts';
+import { COUNTDOWN } from '../fight/numbers.ts';
+import { eyeOf } from '../fight/guns.ts';
 import { indexWorld, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { EACH } from '../fleet/told.ts';
@@ -42,20 +42,20 @@ function setup(is: Craft) {
   let seq = 0;
   const m = new Splashdown(
     {
-      settings: { ...R.defaults(), fill: 0 },
+      settings: { ...defaults(), fill: 0 },
       players: () => all,
       music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
     } as never,
     () => (r = (r * 16807) % 2147483647) / 2147483647,
     world,
   );
-  const go = (seconds: number, k: Partial<K.Control> = {}) => {
+  const go = (seconds: number, k: Partial<Control> = {}) => {
     for (let i = 0; i < Math.round(seconds / TICK); i++) {
-      m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] } as never);
+      m.input(1, { a: 'run', k: [pack(++seq, tidy({ ...IDLE, ...k }))] } as never);
       m.tick();
     }
   };
-  go(G.COUNTDOWN + 0.2);
+  go(COUNTDOWN + 0.2);
   const b = m.find(1)!.body as Jumper;
   delete b.aboard;
   delete b.air;
@@ -65,7 +65,7 @@ function setup(is: Craft) {
     b: () => m.find(1)!.body as Jumper,
     go,
     tap: () => {
-      go(TICK, { b: K.DROP });
+      go(TICK, { b: DROP });
       go(0.1);
     },
     seats: () => m.view().fleet.slice(10, EACH),
@@ -82,7 +82,7 @@ test('a swimmer climbs into every boat with G, and out again into the water, whe
     assert.ok(b().drive && !b().swim, `${is}: in from the water`);
     assert.equal(seats()[0], 1);
     assert.deepEqual(m.view().swimmers, []);
-    go(2, { fwd: 1, b: is === 'sub' ? 0 : K.JUMP });
+    go(2, { fwd: 1, b: is === 'sub' ? 0 : JUMP });
     tap();
     assert.ok(!b().drive, `${is}: out`);
     let low = 9;
@@ -90,7 +90,7 @@ test('a swimmer climbs into every boat with G, and out again into the water, whe
       go(0.1);
       low = Math.min(low, b().y);
     }
-    assert.ok(b().swim && !b().swim!.under && P.eyeOf(b()) > SEA, `${is}: swims at ${b().y}`);
+    assert.ok(b().swim && !b().swim!.under && eyeOf(b()) > SEA, `${is}: swims at ${b().y}`);
     assert.ok(low > SEA - 3.2, `${is}: went down to ${low}`);
   }
 });
@@ -103,7 +103,7 @@ test('the submarine is dry inside, however deep, and lets them out to float up',
   assert.equal(b().breath, undefined);
   let deep = 0;
   for (let i = 0; i < 80; i++) {
-    go(0.1, { fwd: 1, b: K.CROUCH });
+    go(0.1, { fwd: 1, b: CROUCH });
     deep = Math.min(deep, b().y);
     assert.equal(b().breath, undefined);
     assert.ok(!b().swim);
@@ -117,7 +117,7 @@ test('the submarine is dry inside, however deep, and lets them out to float up',
   assert.ok(b().breath! < BREATH);
   assert.ok(b().vy > 1, 'on their way up');
   go(6);
-  assert.ok(b().swim && !b().swim!.under && P.eyeOf(b()) > SEA);
+  assert.ok(b().swim && !b().swim!.under && eyeOf(b()) > SEA);
   assert.equal(b().breath, undefined);
 });
 test('everyone is told whose jetpack burns, where hooks are and who has what, and taking the wheel puts both away', () => {
@@ -127,13 +127,13 @@ test('everyone is told whose jetpack burns, where hooks are and who has what, an
   b().jets = b().hook = b().key = true;
   go(TICK);
   assert.deepEqual(m.view().kit, [1, JETS_ON + HOOK_ON + KEY_ON]);
-  go(0.3, { b: K.JUMP });
+  go(0.3, { b: JUMP });
   assert.deepEqual(m.view().jetting, [1]);
   go(3);
   assert.deepEqual(m.view().jetting, []);
   Object.assign(b(), { x: X - 2, y: SEA - 1.3, z: Z, vx: 0, vz: 0 });
   go(0.5);
-  go(TICK, { b: K.GADGET, pitch: 1 });
+  go(TICK, { b: GADGET, pitch: 1 });
   go(0.1, { pitch: 1 });
   const l = m.view().lines;
   assert.equal(l.length, LINE);

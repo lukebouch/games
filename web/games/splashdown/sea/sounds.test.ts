@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as L from './life-sounds.ts';
-import * as S from './sounds.ts';
-import * as T from '../gadgets/sounds.ts';
+import * as life from './life-sounds.ts';
+import * as sea from './sounds.ts';
+import * as gadgets from '../gadgets/sounds.ts';
 import type { Sound } from '../../../engine/sounds.ts';
 
 /** How long a sound goes on and how loud its loudest part is, checking that a browser would take every number in it. */
@@ -44,26 +44,26 @@ function measure(s: Sound) {
 }
 test('every sound of the sea and of the gadgets can be played, and none goes on for long or drowns the rest out', () => {
   for (const [name, s] of Object.entries({
-    step: S.plunge(0.15),
-    dive: S.plunge(1),
-    surface: S.surface,
-    gasp: S.gasp,
-    top: S.stroke(false),
-    under: S.stroke(true),
-    bubbles: S.bubbles,
-    regulator: S.regulator,
-    heart: S.heart(0),
-    last: S.heart(1),
-    deep: S.deep,
-    ignite: T.ignite,
-    full: T.roar(1),
-    empty: T.roar(0),
-    splutter: T.splutter,
-    boil: T.boil,
-    thrown: T.thrown,
-    caught: T.caught,
-    wind: T.wind,
-    loosed: T.loosed,
+    step: sea.plunge(0.15),
+    dive: sea.plunge(1),
+    surface: sea.surface,
+    gasp: sea.gasp,
+    top: sea.stroke(false),
+    under: sea.stroke(true),
+    bubbles: sea.bubbles,
+    regulator: sea.regulator,
+    heart: sea.heart(0),
+    last: sea.heart(1),
+    deep: sea.deep,
+    ignite: gadgets.ignite,
+    full: gadgets.roar(1),
+    empty: gadgets.roar(0),
+    splutter: gadgets.splutter,
+    boil: gadgets.boil,
+    thrown: gadgets.thrown,
+    caught: gadgets.caught,
+    wind: gadgets.wind,
+    loosed: gadgets.loosed,
   })) {
     const { ends, loudest } = measure(s);
     assert.ok(ends < 4.1 && ends > 0.1, `${name} ${ends}`);
@@ -72,11 +72,11 @@ test('every sound of the sea and of the gadgets can be played, and none goes on 
 });
 test('everything that lives in the sea can be heard down there, where little above 620 Hz is', () => {
   for (const [name, s] of Object.entries({
-    vents: L.bubbling,
-    shrimps: L.snaps,
-    dolphins: L.clicks,
-    whale: L.song,
-    octopus: L.ink,
+    vents: life.bubbling,
+    shrimps: life.snaps,
+    dolphins: life.clicks,
+    whale: life.song,
+    octopus: life.ink,
   })) {
     let loudest = 0;
     const node = { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect: () => node };

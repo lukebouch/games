@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
-import * as K from '../fight/messages.ts';
-import * as G from '../fight/numbers.ts';
-import * as P from '../fight/guns.ts';
+import { SOLO, defaults, type Settings } from '../rules.ts';
+import { CROUCH, IDLE, pack, tidy, type Control } from '../fight/messages.ts';
+import { COUNTDOWN, EYE_LOW, PISTOL, RIFLE, SNIPER } from '../fight/numbers.ts';
+import { fits, shot, stepBall } from '../fight/guns.ts';
 import { guideOf } from '../../../engine/nav.ts';
 import { plain } from '../robots/sight.ts';
 import { cast, groundAt, HIDDEN } from '../../../engine/world.ts';
@@ -18,10 +18,10 @@ import { BREATH, LAST } from './swim.ts';
 const SEA = -0.6;
 const BAY = { x: 175, z: 10 };
 /** A match under way, with nobody left in the plane. */
-function setup(settings: Partial<R.Settings> = {}, people = 1) {
+function setup(settings: Partial<Settings> = {}, people = 1) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   const ctx = {
-    settings: { ...R.defaults(), ...settings },
+    settings: { ...defaults(), ...settings },
     players: () => all,
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;
@@ -34,18 +34,18 @@ function setup(settings: Partial<R.Settings> = {}, people = 1) {
     0,
   );
   const seq = new Map<number, number>();
-  const press = (id: number, k: Partial<K.Control> = {}) => {
+  const press = (id: number, k: Partial<Control> = {}) => {
     const n = (seq.get(id) ?? 0) + 1;
     seq.set(id, n);
-    m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never);
+    m.input(id, { a: 'run', k: [pack(n, tidy({ ...IDLE, ...k }))] } as never);
   };
-  const go = (seconds: number, k: Partial<K.Control> = {}) => {
+  const go = (seconds: number, k: Partial<Control> = {}) => {
     for (let i = 0; i < Math.round(seconds / TICK); i++) {
       for (const p of all) press(p.id, k);
       m.tick();
     }
   };
-  go(G.COUNTDOWN + 0.1);
+  go(COUNTDOWN + 0.1);
   for (const [i, p] of m.players.entries()) put(p, 8 + i * 1.5, 40, -21);
   return { m, go, me: m.find(1)!, you: m.find(2)! };
 }
@@ -72,7 +72,7 @@ test('everyone is told who is swimming and who is under', () => {
   assert.ok(body(me).y < SEA - 4);
 });
 test('whoever has no way up drowns, and is out for good, and nobody else does', () => {
-  const { go, me, you } = setup({ fill: 0, party: R.SOLO }, 2);
+  const { go, me, you } = setup({ fill: 0, party: SOLO }, 2);
   put(me, BAY.x, -8, BAY.z, { ...UNDER, breath: 60 - LAST });
   put(you, BAY.x + 5, -8, BAY.z, { ...UNDER, breath: 60 });
   // As if there were a roof over them for the last of it.
@@ -85,7 +85,7 @@ test('whoever has no way up drowns, and is out for good, and nobody else does', 
   assert.ok(you.alive && (body(you).breath ?? BREATH) > 0);
 });
 test('what a swimmer had sinks to the bed under them, where another can dive for it', () => {
-  const { m, go, me, you } = setup({ fill: 0, party: R.SOLO }, 3);
+  const { m, go, me, you } = setup({ fill: 0, party: SOLO }, 3);
   put(me, BAY.x, -4, BAY.z, UNDER);
   body(me).fins = true;
   put(you, BAY.x + 20, SEA - 1.3, BAY.z);
@@ -96,33 +96,33 @@ test('what a swimmer had sinks to the bed under them, where another can dive for
   assert.ok(f);
   assert.ok(Math.abs(f.p[1] - cast(m.world, f.p[0], -2, f.p[2], 0, -1, 0, 40)!.y) < 0.02, `lies at ${f.p[1]}`);
   put(you, f.p[0], f.p[1] + 0.5, f.p[2], UNDER);
-  go(0.4, { b: K.CROUCH });
+  go(0.4, { b: CROUCH });
   assert.ok(body(you).fins);
 });
 test('paint reaches about 15 m through the water from any gun, sinks, and is gone', () => {
   const { m } = setup({ fill: 0 });
-  for (const gun of [G.PISTOL, G.RIFLE, G.SNIPER] as const) {
+  for (const gun of [PISTOL, RIFLE, SNIPER] as const) {
     for (const pitch of [0, 0.3]) {
-      const b = P.shot(BAY.x - 20, -5, BAY.z, -Math.PI / 2, pitch, 1, 1, gun);
+      const b = shot(BAY.x - 20, -5, BAY.z, -Math.PI / 2, pitch, 1, 1, gun);
       let n = 0;
-      while (!P.stepBall(m.world, b) && n < 2000) n++;
+      while (!stepBall(m.world, b) && n < 2000) n++;
       const far = Math.hypot(b.x - BAY.x + 20, b.y + 5);
       assert.ok(far > 9 && far < 21, `gun ${gun}: ${far.toFixed(1)} m`);
       assert.ok(n * TICK < 3.5, `${n} ticks`);
     }
   }
-  const b = P.shot(BAY.x, 8, BAY.z, 0, -1.2, 1, 1, G.RIFLE);
+  const b = shot(BAY.x, 8, BAY.z, 0, -1.2, 1, 1, RIFLE);
   let n = 0;
-  while (!P.stepBall(m.world, b) && n < 2000) n++;
+  while (!stepBall(m.world, b) && n < 2000) n++;
   assert.ok(b.y < -4 && b.y > -13.1, `from above, down to ${b.y}`);
 });
 test('someone well under is hidden from anyone above, and seen by whoever is down there and near', () => {
-  const { m, me, you } = setup({ fill: 0, party: R.SOLO }, 2);
+  const { m, me, you } = setup({ fill: 0, party: SOLO }, 2);
   const sees = () => plain(m, me, you);
   put(me, BAY.x, SEA - 1.3, BAY.z);
   put(you, BAY.x + 6, SEA - 1.3, BAY.z);
   assert.ok(sees());
-  put(you, BAY.x + 6, SEA - HIDDEN - G.EYE_LOW - 0.5, BAY.z, UNDER);
+  put(you, BAY.x + 6, SEA - HIDDEN - EYE_LOW - 0.5, BAY.z, UNDER);
   assert.ok(!sees());
   put(me, BAY.x, -7, BAY.z, UNDER);
   assert.ok(sees());
@@ -150,7 +150,7 @@ test(
         x = (rnd() - 0.5) * (w.w - 30);
         z = (rnd() - 0.5) * (w.d - 30);
         near = groundAt(w, x, z) < -3 ? towards(w, a, x, z) : null;
-      } while (!near || !P.fits(w, x, -2, z));
+      } while (!near || !fits(w, x, -2, z));
       put(p, x, i % 2 ? 12 : -4, z, i % 2 ? {} : UNDER);
       (p as { shield: number }).shield = 1e6;
     }
@@ -247,11 +247,7 @@ for (const [how, breath] of [
         const [X, Z] = docks[i % docks.length];
         let x = X;
         let z = Z;
-        for (
-          let k = 0;
-          k < 90 && (groundAt(w, x, z) > -3 || P.fits(w, x, -1.8, z) || !P.fits(w, x, -2.4, z, 1.2));
-          k++
-        ) {
+        for (let k = 0; k < 90 && (groundAt(w, x, z) > -3 || fits(w, x, -1.8, z) || !fits(w, x, -2.4, z, 1.2)); k++) {
           const a = i * 2.4 + k * 0.7;
           const d = (i * 3.1 + k * 2.3) % 12;
           x = X + Math.cos(a) * d;
@@ -262,7 +258,7 @@ for (const [how, breath] of [
         // Some with their heads up in what air there is beneath the boards.
         if (i % 4 === 3) Object.assign(p.body, { y: -2.04, swim: { t: 0 } });
         (p as { shield: number }).shield = 1e6;
-        return { x, z, beneath: !P.fits(w, x, -1.8, z) };
+        return { x, z, beneath: !fits(w, x, -1.8, z) };
       });
       const out = new Set<number>();
       assert.ok(from.filter(f => f.beneath).length > bots.length / 2, 'most of them have a dock over them');

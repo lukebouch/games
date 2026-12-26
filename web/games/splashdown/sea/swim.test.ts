@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import { CROUCH, FIRE, GADGET, IDLE, JUMP, holding, tidy, type Control } from '../fight/messages.ts';
+import { eyeOf, fits, heightOf, newBody, newWeapon } from '../fight/guns.ts';
+import { LOOSE } from '../fight/numbers.ts';
 import { Kit } from '../../../engine/kit.ts';
 import { indexWorld, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
@@ -27,18 +27,18 @@ const sea = (f: (k: Kit) => void = () => {}): World => {
   const w = k.done();
   return indexWorld({ ...w, water: w.water.map(q => ({ ...q, deep: true as const })) });
 };
-const put = (x: number, y: number, z = 0, more: Partial<Jumper> = {}): Jumper => ({ ...P.newBody(x, y, z), ...more });
+const put = (x: number, y: number, z = 0, more: Partial<Jumper> = {}): Jumper => ({ ...newBody(x, y, z), ...more });
 /** Runs them for that many seconds on the same keys, and `each` after every tick. */
-function go(w: World, b: Jumper, seconds: number, k: Partial<K.Control> = {}, each?: () => void, m = P.newWeapon()) {
-  const c = K.tidy({ ...K.IDLE, ...k });
+function go(w: World, b: Jumper, seconds: number, k: Partial<Control> = {}, each?: () => void, m = newWeapon()) {
+  const c = tidy({ ...IDLE, ...k });
   for (let i = 0; i < Math.round(seconds / TICK); i++) {
     step(w, b, m, c, false);
     each?.();
-    assert.ok(P.fits(w, b.x, b.y, b.z, P.heightOf(b)), `inside something at ${b.x}, ${b.y}, ${b.z}`);
+    assert.ok(fits(w, b.x, b.y, b.z, heightOf(b)), `inside something at ${b.x}, ${b.y}, ${b.z}`);
   }
   return b;
 }
-const eye = (b: Jumper) => P.eyeOf(b);
+const eye = (b: Jumper) => eyeOf(b);
 const near = (a: number, b: number, e: number, what = '') => assert.ok(Math.abs(a - b) < e, `${what} ${a} is not ${b}`);
 
 test('in deep water they float with their heads out, bobbing, and swim about at the surface', () => {
@@ -66,7 +66,7 @@ test('they go under by looking down and swimming, or with C, and come up by look
       { fwd: 1, pitch: -1 },
       { fwd: 1, pitch: 1 },
     ],
-    [{ b: K.CROUCH }, { b: K.JUMP }],
+    [{ b: CROUCH }, { b: JUMP }],
   ] as const) {
     const b = put(12, SEA - 1.3);
     go(w, b, 1);
@@ -141,13 +141,13 @@ test('they climb out onto a dock, a rock or the side of a boat up to a metre ove
   const thin = sea(k => k.box(12, 0.2, 4, '#a86', 18, SEA + 0.8, 0));
   const under = put(8, SEA - 1.3);
   let up = false;
-  go(thin, under, 4, { fwd: 1, yaw: E, b: K.JUMP }, () => {
+  go(thin, under, 4, { fwd: 1, yaw: E, b: JUMP }, () => {
     up ||= under.ground && Math.abs(under.y - SEA - 1) < 0.01;
   });
   assert.ok(up, 'onto a thin one, with Jump');
   const w = sea();
   const b = put(20, SEA - 1.3);
-  for (const jump of [0, K.JUMP]) {
+  for (const jump of [0, JUMP]) {
     go(w, b, 4, { fwd: 1, yaw: E, b: jump });
     assert.ok(b.swim && !b.swim.under && b.x < 24, 'a quay needs a ladder');
   }
@@ -193,9 +193,9 @@ test('holes and hatches of 1.6 m are easy to get through, even a little off the 
     [-0.8, 0.1],
   ]) {
     const b = put(12 + dx, -4, dz, { swim: { under: true, t: 0 }, crouch: true });
-    go(floor, b, 3, { b: K.CROUCH });
+    go(floor, b, 3, { b: CROUCH });
     assert.ok(b.y < -8.2, `down ${b.y}`);
-    go(floor, b, 4, { b: K.JUMP });
+    go(floor, b, 4, { b: JUMP });
     assert.ok(b.y > -4, `up ${b.y}`);
   }
 });
@@ -206,7 +206,7 @@ test('breath lasts 30 s, comes back quickly at the surface, and the last of it d
   assert.equal(b.breath, BREATH - 600);
   go(w, b, 19.8);
   assert.ok(b.breath! < 20 && b.y < -8, `${b.y}`);
-  go(w, b, 2.5, { b: K.CROUCH });
+  go(w, b, 2.5, { b: CROUCH });
   assert.equal(b.breath, 0);
   assert.ok(b.y > -6, 'up they go, whatever they press');
   go(w, b, 5);
@@ -250,7 +250,7 @@ test('a room of air has a dry floor to come out onto and walk about on, and brea
     k.air(6.8, -9, -6, 17.2, -5, 6);
   });
   const b = put(12, -12, 0, { swim: { under: true, t: 0 }, crouch: true, breath: 400 });
-  go(w, b, 3, { b: K.JUMP });
+  go(w, b, 3, { b: JUMP });
   go(w, b, 1);
   assert.ok(b.swim && !b.swim.under, 'afloat in the pool');
   near(eye(b), -9 + 0.35, 0.15, 'eyes over it');
@@ -273,11 +273,11 @@ test('they stop swimming wherever there is no sea over them', () => {
 test('they shoot as steadily as on foot from the surface', () => {
   const w = sea();
   const b = put(12, SEA - 1.3);
-  const m = P.newWeapon();
+  const m = newWeapon();
   go(w, b, 2, {}, undefined, m);
-  near(m.loose, G.LOOSE.still, 0.002, 'loose');
+  near(m.loose, LOOSE.still, 0.002, 'loose');
   let shots = 0;
-  const c = K.tidy({ ...K.IDLE, b: K.FIRE | K.holding(m.gun) });
+  const c = tidy({ ...IDLE, b: FIRE | holding(m.gun) });
   for (let i = 0; i < 60; i++) {
     if (step(w, b, m, c, false)) shots++;
   }
@@ -288,23 +288,23 @@ test('the same controls come out the same from any view of it, as a browser carr
     k.box(4, 0.4, 4, '#a86', 14, SEA, 4);
     k.box(8, 0.5, 8, '#777', 10, -5, -8);
   });
-  const m = P.newWeapon();
+  const m = newWeapon();
   let r = 7;
   const rnd = () => ((r = (Math.imul(r ^ (r >>> 13), 0x5bd1e995) + 12345) | 0) >>> 0) / 2 ** 32;
   for (const extra of [{}, { fins: true }, { scuba: true }] as Partial<Jumper>[]) {
     let b = put(8, 3, 0, extra);
     let a = structuredClone(b);
     let n = structuredClone(m);
-    let k = K.tidy(K.IDLE);
+    let k = tidy(IDLE);
     for (let i = 0; i < 3000; i++) {
       if (i % 20 === 0)
-        k = K.tidy({
-          ...K.IDLE,
+        k = tidy({
+          ...IDLE,
           fwd: rnd() < 0.7 ? 1 : 0,
           side: rnd() < 0.3 ? 1 : 0,
           yaw: rnd() * 6 - 3,
           pitch: rnd() * 2.4 - 1.2,
-          b: (rnd() < 0.3 ? K.JUMP : 0) | (rnd() < 0.2 ? K.CROUCH : 0) | (rnd() < 0.2 ? K.GADGET : 0),
+          b: (rnd() < 0.3 ? JUMP : 0) | (rnd() < 0.2 ? CROUCH : 0) | (rnd() < 0.2 ? GADGET : 0),
         });
       if (i % 2 === 0) {
         a = JSON.parse(JSON.stringify(b));

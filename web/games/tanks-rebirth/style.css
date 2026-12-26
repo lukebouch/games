@@ -1,0 +1,100 @@
+.tr-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #261c14;
+}
+
+.tr-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.tr-hud {
+  position: absolute;
+  top: 0.65rem;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+  max-width: calc(100% - 1.5rem);
+}
+
+.tr-hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.tr-pill {
+  background: rgba(38, 28, 20, 0.84);
+  color: #f9eedc;
+  border: 1px solid rgba(224, 186, 130, 0.35);
+  border-radius: 999px;
+  padding: 0.28rem 0.78rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+
+.tr-pill.tr-title {
+  background: rgba(107, 71, 40, 0.92);
+  color: #fff5e1;
+}
+
+.tr-pill.tr-ammo {
+  color: #ffe28a;
+}
+
+.tr-pill.tr-out {
+  background: rgba(168, 42, 42, 0.9);
+  color: #fff;
+}
+
+.tr-banner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.tr-load {
+  --card: #38281c;
+  --card-ink: #f9eedc;
+  --edge: #8a6239;
+}
+
+.tr-thumb.tr-move {
+  left: 1rem;
+  bottom: 1rem;
+}
+
+.tr-thumb.tr-aim {
+  right: 1rem;
+  bottom: 1rem;
+}
+
+.tr-btn.tr-fire {
+  right: 7.4rem;
+  bottom: 1.2rem;
+}
+
+.tr-btn.tr-mine {
+  right: 7.4rem;
+  bottom: 5.2rem;
+}
+
+@media (max-width: 640px) {
+  .tr-pill {
+    font-size: 0.76rem;
+    padding: 0.22rem 0.56rem;
+  }
+}

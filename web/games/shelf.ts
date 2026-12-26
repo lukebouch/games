@@ -1,5 +1,5 @@
 /** The order of the games on the shelf, by folder. A new one that isn't here comes last. */
-export const SHELF = ['paintball', 'splashdown', 'boom-party', 'hung-out-to-dry', 'night-shift', 'jailbreak', 'doodle-dash'];
+export const SHELF = ['paintball', 'splashdown', 'boom-party', 'hung-out-to-dry', 'night-shift', 'jailbreak', 'doodle-dash', 'tanks-rebirth'];
 /** Games kept in the code, and tested, but off the shelf: nobody can pick them. */
 export const OFF: string[] = [];
 /** Sorts what is found in game folders, by path, leaving out those that are off. */

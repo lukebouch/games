@@ -16,7 +16,7 @@ export type Coverage = {
 };
 const shows: Record<string, string> = {
   paintball: 'Fieldside', splashdown: 'Surf report', 'hung-out-to-dry': 'The Air Show',
-  jailbreak: 'Breakout', 'night-shift': 'Museum watch', 'boom-party': 'Tank league',
+  jailbreak: 'Breakout', 'night-shift': 'Museum watch', 'boom-party': 'Tank league', 'tanks-rebirth': 'Tabletop Live',
 };
 const ink = (p: Entry) => typeof p.color === 'string' ? p.color : COLORS[p.color];
 

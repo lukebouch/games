@@ -246,3 +246,15 @@ Blocky inmates work their way out of prison: farm, mine and smelt for money, buy
 - It draws with three.js. Only `prison.ts`, `scene.ts` and `models.ts` may import it, and only `client.ts` may load `prison.ts`.
 - Trades and inventory moves are a one-off number in the controls (`deal`), used only when a control is new: a repeated one must not trade again.
 - Prices, yields and times are in `items.ts`; the map, the crosshair's ray (`aim`) and pathfinding in `level.ts`. Each browser moves inmates ahead of the server (`predict.ts`), so anything that moves one belongs in `physics.ts`.
+
+## Tanks Rebirth
+
+<img src="web/games/tanks-rebirth/icon.svg" width="64" height="64" alt="">
+
+A 3D tabletop tank shooter ported from [TanksRebirth](https://github.com/RighteousRyan1/TanksRebirth) (Wii Play Tanks). Play **Campaign** (10 escalating co-op missions against all 9 classic enemy tank tiers) or **Versus** (free-for-all tabletop battles across 5 arenas). Up to 8 players.
+
+- WASD or arrows drive, the mouse aims (with a dotted ricochet guide), left-click or F fires, and Space or right-click lays a mine.
+- Controller: left stick drives, right stick aims, RT/RB fires, A/X lays a mine. Touch: left thumb drives, right thumb aims and fires on release, with Fire and Mine buttons.
+- The board is the classic 22×17 tabletop grid with solid wooden blocks, destructible cork walls, holes (impassable to tanks, shells fly over), and paired teleporters.
+- Player shells bounce once (up to 5 in flight) and destroy enemy shells on mid-air impact. Mines detonate on a timer, on enemy proximity, when shot, or in chain reactions, shattering nearby cork blocks.
+- It draws with three.js. Only `arena.ts` and `scene.ts` import it, and only `client.ts` loads `arena.ts` via `kit/three/later.ts`.

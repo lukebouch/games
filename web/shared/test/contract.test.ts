@@ -54,6 +54,11 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     ],
     watching: own => assert.deepEqual(own, { ack: 0, word: null, choices: null, close: 0, closeWord: '' }),
   },
+  'tanks-rebirth': {
+    play: 'play', roster: players, ack, robots: { robots: 3 }, colors: true,
+    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), aim: (seq % 12) * 0.5, fire: seq % 45 === 5, mine: seq % 120 === 10 }],
+    watching: own => assert.deepEqual(own, { ack: 0 }),
+  },
 };
 /** Known to be broken. Un-todo each when it is mended. */
 const TODO: Record<string, string[]> = {

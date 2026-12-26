@@ -45,7 +45,9 @@ export const INFO: GameInfo = {
   settings: SETTINGS,
   tagline: 'Farm it. Mine it. Buy your way out.',
   about:
-    'Blocky inmates work their way out of prison. Farm wheat and sell it, buy pickaxes, mine coal and iron, smelt it, and buy keycards to get further in. Then cross the red line, fight past the guards, beat the Warden for the escape key, and get through town to the getaway car.',
+    'Blocky inmates work their way out of prison. Farm wheat and sell it, buy pickaxes, mine coal and iron, ' +
+    'smelt it, and buy keycards to get further in. Then cross the red line, fight past the guards, beat the ' +
+    'Warden for the escape key, and get through town to the getaway car.',
 };
 /** Inmates in a match, people and robots together. */
 export const MOST = 8;
@@ -76,7 +78,7 @@ export type Phase = 'ready' | 'play' | 'over';
  */
 export type Inmate = Body &
   Control & { color: number; hp: number; held: number; armor: number; wait: number; kills: number };
-export type GuardState = 'post' | 'chase' | 'down';
+type GuardState = 'post' | 'chase' | 'down';
 /** `wind` is how far through winding up a swing, 0 to 1. */
 export type Guard = {
   id: number;
@@ -92,18 +94,26 @@ export type Guard = {
 };
 /** A police officer in town, walking a round or chasing someone. */
 export type Cop = { id: number; x: number; y: number; face: number; state: 'patrol' | 'chase'; moving: boolean };
-export type Event =
-  | { e: 'swing'; id: number; x: number; y: number; armed: boolean }
-  | { e: 'hit'; id: number; x: number; y: number; n: number }
-  | { e: 'hurt'; id: number; x: number; y: number; n: number }
-  | { e: 'fell' | 'slam'; id: number; x: number; y: number; warden: boolean }
-  | { e: 'dead' | 'back'; id: number; x: number; y: number }
-  | { e: 'harvest' | 'mined' | 'smelted'; id: number; x: number; y: number; text: string }
+type Place = { id: number; x: number; y: number };
+/** `id` is the inmate it is about, or for `hit`, `fell` and `slam` the guard. */
+export type GameEvent =
+  | ({ e: 'swing'; armed: boolean } & Place)
+  | ({ e: 'hit'; n: number } & Place)
+  | ({ e: 'hurt'; n: number } & Place)
+  | ({ e: 'fell'; warden: boolean } & Place)
+  | ({ e: 'slam'; warden: boolean } & Place)
+  | ({ e: 'dead' } & Place)
+  | ({ e: 'back' } & Place)
+  | ({ e: 'harvest'; text: string } & Place)
+  | ({ e: 'mined'; text: string } & Place)
+  | ({ e: 'smelted'; text: string } & Place)
   | { e: 'deal'; id: number; text: string; ok: boolean }
   | { e: 'boss'; x: number; y: number }
   | { e: 'key'; id: number }
-  | { e: 'won' | 'drive'; id: number }
-  | { e: 'spotted' | 'busted'; id: number; x: number; y: number }
+  | { e: 'won'; id: number }
+  | { e: 'drive'; id: number }
+  | ({ e: 'spotted' } & Place)
+  | ({ e: 'busted' } & Place)
   | { e: 'lost'; x: number; y: number };
 /**
  * Sent to everybody 60 times a second, spectators included, so nothing secret goes in here. `clock` is the music's
@@ -123,7 +133,7 @@ export type View = {
   players: Inmate[];
   guards: Guard[];
   cops: Cop[];
-  events: Event[];
+  events: GameEvent[];
 };
 /**
  * For one player: the last of their controls that has been used, their inventory and money, and what they are smelting

@@ -2,13 +2,11 @@
 // clock, and nothing that isn't in a Body, a Control or the prison.
 import { H, TOP, W, blocks, type Box, type Spot } from './level.ts';
 
-export type { Spot };
 /**
  * `look` and `pitch` are where the camera looks (null faces the way they walk). `slot` is the hotbar slot in hand, 0 to
- * 8.
+ * 8. `alt` is the other button: right click, which puts on armor.
  * `deal` is a trade or an inventory move asked for this tick, or 0: see `readDeal` in items.ts.
  */
-/** `alt` is the other button: right click, which puts on armor. */
 export type Control = {
   dx: number;
   dy: number;
@@ -45,12 +43,14 @@ export type Hit = { e: 'swing' | 'strike'; id: number; x: number; y: number };
 export const RADIUS = 0.4;
 export const SPEED = 5.2;
 /** A jump clears beds, couches and tables, but nothing taller. */
-export const JUMP = 6.3;
-export const GRAVITY = 20;
+const JUMP = 6.3;
+const GRAVITY = 20;
 /** A swing lasts SWING seconds and lands STRIKE into it. */
 export const SWING = 0.3;
-export const STRIKE = 0.12;
-export const restOf = (b: Body) => (b.armed ? 0.5 : 0.36);
+const STRIKE = 0.12;
+/** Seconds from one swing to the next, with bare hands or a tool, and with the sword. */
+const REST = 0.36;
+const SWORD_REST = 0.5;
 export const IDLE: Control = {
   dx: 0,
   dy: 0,
@@ -100,56 +100,72 @@ export function step(bodies: readonly Body[], control: (id: number) => Control, 
   for (const b of bodies) {
     if (b.dead) continue;
     const k = control(b.id);
-    const n = Math.hypot(k.dx, k.dy);
-    if (b.swing > 0) {
-      const was = b.swing;
-      b.swing = Math.max(0, b.swing - dt);
-      if (was > SWING - STRIKE && b.swing <= SWING - STRIKE) hits.push({ e: 'strike', id: b.id, x: b.x, y: b.y });
-    }
-    b.rest = Math.max(0, b.rest - dt);
-    if (k.hit && b.rest === 0) {
-      b.swing = SWING;
-      b.rest = restOf(b);
-      hits.push({ e: 'swing', id: b.id, x: b.x, y: b.y });
-    }
+    swinging(b, k, dt, hits);
     if (k.look !== null) b.face = k.look;
-    else if (n > 0.1) b.face = Math.atan2(k.dx, k.dy);
-    if (k.jump && b.z === 0) b.vz = JUMP;
-    if (b.z > 0 || b.vz > 0) {
-      b.vz -= GRAVITY * dt;
-      b.z += b.vz * dt;
-      if (b.z <= 0) {
-        b.z = 0;
-        b.vz = 0;
-      }
-    }
-    const go = n > 0 ? (SPEED * (b.swing > 0 ? 0.7 : 1)) / Math.max(1, n) : 0;
-    b.x += (k.dx * go + b.kx) * dt;
-    b.y += (k.dy * go + b.ky) * dt;
-    const fade = Math.max(0, 1 - 9 * dt);
-    b.kx *= fade;
-    b.ky *= fade;
-    if (Math.abs(b.kx) < 0.01) b.kx = 0;
-    if (Math.abs(b.ky) < 0.01) b.ky = 0;
-    // Doors open for whoever has the keycard. Anything lower than the feet is jumped over.
-    const boxes = blocks(b.level);
-    push(b, RADIUS, b.z > 0 ? boxes.filter(q => q.h > b.z) : boxes);
+    else if (Math.hypot(k.dx, k.dy) > 0.1) b.face = Math.atan2(k.dx, k.dy);
+    jumping(b, k, dt);
+    walking(b, k, dt);
   }
-  for (let i = 0; i < bodies.length; i++) {
-    for (let j = i + 1; j < bodies.length; j++) {
-      const a = bodies[i];
-      const c = bodies[j];
-      if (a.dead || c.dead) continue;
-      const d = apart(a, c);
-      if (d >= RADIUS * 2) continue;
-      const nx = d ? (c.x - a.x) / d : 1;
-      const ny = d ? (c.y - a.y) / d : 0;
-      const by = RADIUS - d / 2;
-      a.x -= nx * by;
-      a.y -= ny * by;
-      c.x += nx * by;
-      c.y += ny * by;
-    }
-  }
+  separate(bodies);
   return hits;
+}
+function swinging(b: Body, k: Control, dt: number, hits: Hit[]) {
+  if (b.swing > 0) {
+    const was = b.swing;
+    b.swing = Math.max(0, b.swing - dt);
+    if (was > SWING - STRIKE && b.swing <= SWING - STRIKE) hits.push({ e: 'strike', id: b.id, x: b.x, y: b.y });
+  }
+  b.rest = Math.max(0, b.rest - dt);
+  if (k.hit && b.rest === 0) {
+    b.swing = SWING;
+    b.rest = b.armed ? SWORD_REST : REST;
+    hits.push({ e: 'swing', id: b.id, x: b.x, y: b.y });
+  }
+}
+function jumping(b: Body, k: Control, dt: number) {
+  if (k.jump && b.z === 0) b.vz = JUMP;
+  if (b.z <= 0 && b.vz <= 0) return;
+  b.vz -= GRAVITY * dt;
+  b.z += b.vz * dt;
+  if (b.z <= 0) {
+    b.z = 0;
+    b.vz = 0;
+  }
+}
+/** Where they walk and a knock take them, stopped by walls. */
+function walking(b: Body, k: Control, dt: number) {
+  const n = Math.hypot(k.dx, k.dy);
+  const go = n > 0 ? (SPEED * (b.swing > 0 ? 0.7 : 1)) / Math.max(1, n) : 0;
+  b.x += (k.dx * go + b.kx) * dt;
+  b.y += (k.dy * go + b.ky) * dt;
+  const fade = Math.max(0, 1 - 9 * dt);
+  b.kx *= fade;
+  b.ky *= fade;
+  if (Math.abs(b.kx) < 0.01) b.kx = 0;
+  if (Math.abs(b.ky) < 0.01) b.ky = 0;
+  // Doors open for whoever has the keycard. Anything lower than the feet is jumped over.
+  const boxes = blocks(b.level);
+  push(b, RADIUS, b.z > 0 ? boxes.filter(q => q.h > b.z) : boxes);
+}
+/** Inmates standing in each other each give way by half. */
+function separate(bodies: readonly Body[]) {
+  for (let i = 0; i < bodies.length; i++) {
+    const a = bodies[i];
+    for (let j = i + 1; j < bodies.length; j++) {
+      const b = bodies[j];
+      if (!a.dead && !b.dead) giveWay(a, b, RADIUS * 2);
+    }
+  }
+}
+/** Moves two spots apart, each by half, if they are nearer than `least`. */
+export function giveWay(a: Spot, b: Spot, least: number) {
+  const d = apart(a, b);
+  if (d >= least) return;
+  const nx = d ? (b.x - a.x) / d : 1;
+  const ny = d ? (b.y - a.y) / d : 0;
+  const by = least / 2 - d / 2;
+  a.x -= nx * by;
+  a.y -= ny * by;
+  b.x += nx * by;
+  b.y += ny * by;
 }

@@ -14,13 +14,6 @@ export const hit =
 export const ouch = ({ t, out, tone }: Kit) => {
   tone({ wave: 'p25', from: 180, to: 70, t, len: 0.14, vol: 0.2, out });
 };
-export const shot = ({ t, out, tone, hiss, noise }: Kit) => {
-  tone({ wave: 'sine', from: 900, to: 380, t, len: 0.08, vol: 0.12, out });
-  hiss(noise, t, 0.04, 0.08, out, ['highpass', 2500]);
-};
-export const splat = ({ t, out, hiss, noise }: Kit) => {
-  hiss(noise, t, 0.1, 0.12, out, ['lowpass', 900]);
-};
 export const fell = ({ t, out, tone, hiss, noise }: Kit) => {
   tone({ wave: 'triangle', from: 320, to: 60, t, len: 0.35, vol: 0.28, out });
   hiss(noise, t + 0.25, 0.12, 0.16, out, ['lowpass', 500]);
@@ -52,7 +45,4 @@ export const open = ({ t, out, tone, hiss, noise }: Kit) => {
 export const call = ({ t, out, tone }: Kit) => {
   for (let i = 0; i < 3; i++)
     tone({ wave: 'sawtooth', from: 440, to: 330, t: t + i * 0.28, len: 0.24, vol: 0.12, out });
-};
-export const tick = ({ t, out, tone }: Kit) => {
-  tone({ wave: 'p50', from: 880, t, len: 0.05, vol: 0.07, out });
 };

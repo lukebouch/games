@@ -1,5 +1,5 @@
-import * as G from './rules.ts';
-import * as I from './items.ts';
+import type { Settings } from './rules.ts';
+import { HARVEST } from './items.ts';
 import { along, type Kit, type Picture, type Tutorial } from '../../shared/client/tutorial.ts';
 
 // Seen from above, on the farm and in the mine.
@@ -44,7 +44,7 @@ const farm: Picture = {
     }
     const at = along(Math.min(t / 4, 1), [0, 2, 4.1], [1, 13, 4.1]);
     inmate(k, at.x, at.y + 1.2);
-    if (cut > 0) k.say(`+${I.HARVEST.wheat} wheat`, at.x, at.y - 0.4, { color: '#8ef06a', size: 5 });
+    if (cut > 0) k.say(`+${HARVEST.wheat} wheat`, at.x, at.y - 0.4, { color: '#8ef06a', size: 5 });
     k.key('Click', 3, 8.2, (t * 2) % 1 < 0.3);
   },
 };
@@ -97,16 +97,20 @@ const line: Picture = {
   },
 };
 
-export const tutorial = (s: G.Settings): Tutorial => ({
-  goal: 'Make money, buy your way through the keycard doors, fight past the guards, beat the Warden for the escape key, then get through town to the getaway car.',
+export const tutorial = (s: Settings): Tutorial => ({
+  goal:
+    'Make money, buy your way through the keycard doors, fight past the guards, beat the Warden for the ' +
+    'escape key, then get through town to the getaway car.',
   controls: [
     [
       'Keyboard and mouse',
-      '[W] [A] [S] [D] to move, the mouse to look, click to use what you hold, [1]–[9] or the wheel to pick, [E] for your inventory, [Space] to jump, [V] to change the view',
+      '[W] [A] [S] [D] to move, the mouse to look, click to use what you hold, [1]–[9] or the wheel to ' +
+        'pick, [E] for your inventory, [Space] to jump, [V] to change the view',
     ],
     [
       'Controller',
-      'Left stick to move, right stick to look, [RT] to use, [LT] to wear or eat, [LB] [RB] to pick, [Y] for your inventory, [A] to jump. In a menu the stick moves, [A] chooses and [B] closes',
+      'Left stick to move, right stick to look, [RT] to use, [LT] to wear or eat, [LB] [RB] to pick, [Y] ' +
+        'for your inventory, [A] to jump. In a menu the stick moves, [A] chooses and [B] closes',
     ],
     ['Touch', 'Drag on the left to move and on the right to look. Tap a slot to hold it, then Use, Wear, Jump or Bag'],
   ],
@@ -116,12 +120,16 @@ export const tutorial = (s: G.Settings): Tutorial => ({
       steps: [
         {
           title: 'Farm',
-          text: `You start with a **hoe**. Click ripe (gold) wheat in the Farm to harvest it. The **Trader** in the hall pays $1 for 16 wheat and $1 for 32 seeds${s.pay > 1 ? ` (×${s.pay} in this match)` : ''}.`,
+          text:
+            'You start with a **hoe**. Click ripe (gold) wheat in the Farm to harvest it. The **Trader** in the ' +
+            `hall pays $1 for 16 wheat and $1 for 32 seeds${s.pay > 1 ? ` (×${s.pay} in this match)` : ''}.`,
           picture: farm,
         },
         {
           title: 'Mine and smelt',
-          text: 'Buy a **wooden pickaxe** ($100) for coal ($2), then a **stone pickaxe** ($200) for iron ore ($4). Click a **furnace** in the Smelter room holding iron ore: each one becomes an iron ingot ($8).',
+          text:
+            'Buy a **wooden pickaxe** ($100) for coal ($2), then a **stone pickaxe** ($200) for iron ore ($4). ' +
+            'Click a **furnace** in the Smelter room holding iron ore: each one becomes an iron ingot ($8).',
           picture: mine,
         },
       ],
@@ -131,17 +139,25 @@ export const tutorial = (s: G.Settings): Tutorial => ({
       steps: [
         {
           title: 'Keycards and the red line',
-          text: '**Keycard 1** ($50, Chill room) opens the No Guards room, which sells **Keycard 2** ($300). Next door is **Keycard 3** ($500), for the No Escape Zone. Past its **red line**, the guards attack.',
+          text:
+            '**Keycard 1** ($50, Chill room) opens the No Guards room, which sells **Keycard 2** ($300). Next ' +
+            'door is **Keycard 3** ($500), for the No Escape Zone. Past its **red line**, the guards attack.',
           picture: line,
         },
         {
           title: 'The Warden',
-          text: 'The **Angry Man** in the Chill room trades iron ingots for the **aggressive sword** (10) and armor (5 a piece). The sword knocks out a guard in 4 hits. Beat the Warden, who fights without his guards, for the **escape key**, and go out his door into town.',
+          text:
+            'The **Angry Man** in the Chill room trades iron ingots for the **aggressive sword** (10) and armor ' +
+            '(5 a piece). The sword knocks out a guard in 4 hits. Beat the Warden, who fights without his guards, ' +
+            'for the **escape key**, and go out his door into town.',
           picture: farm,
         },
         {
           title: 'Town',
-          text: 'In town the **police** chase anyone in a jumpsuit back to the Hall. Buy a **disguise** ($75) and right click to put it on. **Mechanic Mo** sells car keys ($150) and gas ($50): click the **getaway car** with both to drive away and win.',
+          text:
+            'In town the **police** chase anyone in a jumpsuit back to the Hall. Buy a **disguise** ($75) and ' +
+            'right click to put it on. **Mechanic Mo** sells car keys ($150) and gas ($50): click the **getaway ' +
+            'car** with both to drive away and win.',
           picture: line,
         },
       ],

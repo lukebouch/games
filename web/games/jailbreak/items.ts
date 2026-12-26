@@ -78,8 +78,12 @@ export function take(inv: Slot[], id: ItemId, n: number) {
   return true;
 }
 /** The best keycard someone has: 0 to 3, and 4 with the escape key. */
-export const level = (inv: readonly Slot[]) =>
-  has(inv, 'escape') ? 4 : has(inv, 'kc3') ? 3 : has(inv, 'kc2') ? 2 : has(inv, 'kc1') ? 1 : 0;
+export function bestCard(inv: readonly Slot[]) {
+  if (has(inv, 'escape')) return 4;
+  if (has(inv, 'kc3')) return 3;
+  if (has(inv, 'kc2')) return 2;
+  return has(inv, 'kc1') ? 1 : 0;
+}
 
 // ---- trading ----
 /**
@@ -132,20 +136,31 @@ export const SHOPS: Record<NpcId, { hello: string; offers: Offer[] }> = {
 
 // ---- tools ----
 /** Seconds to mine a block with each pickaxe, or 0 when it can't. */
-export const MINE: Record<'wood_pick' | 'stone_pick', { coal: number; iron: number }> = {
+const MINE: Record<Pickaxe, { coal: number; iron: number }> = {
   wood_pick: { coal: 3, iron: 0 },
   stone_pick: { coal: 1.2, iron: 2.5 },
 };
+type Pickaxe = 'wood_pick' | 'stone_pick';
+export const isPickaxe = (held: ItemId | null): held is Pickaxe => held === 'wood_pick' || held === 'stone_pick';
+export const mineTime = (pick: Pickaxe, ore: { iron: boolean }) => MINE[pick][ore.iron ? 'iron' : 'coal'];
 /** What a harvest gives, seconds for a crop to grow back, for an ore to come back, and to smelt one ingot. */
 export const HARVEST = { wheat: 8, seeds: 8 };
 export const GROW = 15;
 export const REGROW = 30;
 export const SMELT = 4;
-/** Damage of a punch, of anything else held, and of the sword. Armor pieces each take away this much of every hit. */
-export const FIST = 1;
-export const TOOL = 1;
+/** Damage of a punch, of anything else held, and of the sword. */
+const FIST = 1;
+const TOOL = 1;
 export const SWORD = 5;
-export const ARMOR = { chest: 0.3, legs: 0.2, boots: 0.1 };
+export function damage(held: ItemId | null) {
+  if (held === 'sword') return SWORD;
+  return held ? TOOL : FIST;
+}
+/** Armor pieces each take away this much of every hit. */
+const ARMOR = { chest: 0.3, legs: 0.2, boots: 0.1 };
+/** How much of every hit what is worn takes away. */
+export const soaked = (worn: number) =>
+  (worn & 1 ? ARMOR.chest : 0) + (worn & 2 ? ARMOR.legs : 0) + (worn & 4 ? ARMOR.boots : 0);
 
 // ---- asking for a deal, as a number in the controls ----
 /** Buying or selling offer `offer` of the shop at NPCS[shop]. */
@@ -154,18 +169,20 @@ export const shopDeal = (shop: number, offer: number) => 1 + shop * 20 + offer;
 export const swapDeal = (a: number, b: number) => 1000 + a * 100 + b;
 /** Taking off the armor piece worn as bit 1, 2 or 4. */
 export const unequipDeal = (bit: number) => 9000 + bit;
+/** The bit the disguise is worn as. It hides the armor, and keeps the police away. */
+export const DISGUISE = 8;
 /** Armor pieces, by the bit they are worn as. */
 export const PIECES: readonly [number, ItemId][] = [
   [1, 'chest'],
   [2, 'legs'],
   [4, 'boots'],
-  [8, 'disguise'],
+  [DISGUISE, 'disguise'],
 ];
 /** Health a burger gives back. */
 export const BURGER = 8;
-export function readDeal(
-  n: number,
-): { shop: number; offer: number } | { swap: [number, number] } | { unequip: number } | null {
+/** What a number in the controls asks for: a trade, a swap, or taking off the piece worn as bit `unequip`. */
+type Deal = { shop: number; offer: number } | { swap: [number, number] } | { unequip: number };
+export function readDeal(n: number): Deal | null {
   if (!Number.isInteger(n) || n <= 0) return null;
   if (n >= 9000) return PIECES.some(([b]) => b === n - 9000) ? { unequip: n - 9000 } : null;
   if (n >= 1000) {
@@ -173,5 +190,5 @@ export function readDeal(
     const b = (n - 1000) % 100;
     return a < SLOTS && b < SLOTS && a !== b ? { swap: [a, b] } : null;
   }
-  return n < 1000 ? { shop: Math.floor((n - 1) / 20), offer: (n - 1) % 20 } : null;
+  return { shop: Math.floor((n - 1) / 20), offer: (n - 1) % 20 };
 }

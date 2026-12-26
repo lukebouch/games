@@ -1,70 +1,68 @@
-import * as I from './items.ts';
-import * as L from './level.ts';
-import * as P from './physics.ts';
+import { EYES } from './aim.ts';
+import { HOTBAR, SHOPS, count, item, shopDeal, type ItemId, type Slot } from './items.ts';
+import { CROPS, NPCS, type Spot } from './level.ts';
+import { IDLE, apart, type Control } from './physics.ts';
 import type { Inmate } from './rules.ts';
 
-export type Sight = { inv: readonly I.Slot[]; crops: readonly number[]; way: (from: L.Spot, to: L.Spot) => L.Spot };
-const TRADER = L.NPCS.findIndex(n => n.id === 'trader');
-const { offers: OFFERS } = I.SHOPS.trader;
+/** What a robot goes by: what it carries, how grown the crops are, and the way round the walls to a spot. */
+type Knows = { inv: readonly Slot[]; crops: readonly number[]; way: (to: Spot) => Spot };
+
+const TRADER = NPCS.findIndex(n => n.id === 'trader');
+/** Where robots wait at the farm for wheat to ripen. */
+const WAIT = { x: 30, y: 42 };
+/** Robots go and sell once they have this much of either. */
+const LOTS = { wheat: 48, seeds: 64 };
+
+/**
+ * What a robot is about: selling to the Trader once it has a lot, harvesting the nearest ripe crop, or waiting for one
+ * to ripen.
+ */
+type Plan = { doing: 'sell' } | { doing: 'harvest'; crop: number } | { doing: 'wait' };
+export function plan(me: Spot, { inv, crops }: Pick<Knows, 'inv' | 'crops'>): Plan {
+  if (count(inv, 'wheat') >= LOTS.wheat || count(inv, 'seeds') >= LOTS.seeds) return { doing: 'sell' };
+  let best = -1;
+  crops.forEach((grown, i) => {
+    if (grown >= 1 && (best < 0 || apart(me, CROPS[i]) < apart(me, CROPS[best]))) best = i;
+  });
+  return best < 0 ? { doing: 'wait' } : { doing: 'harvest', crop: best };
+}
 
 /**
  * What a robot inmate does this tick. Also plays for anyone whose connection is down.
  * Robots farm wheat with the hoe, and sell it to the Trader when they have a lot.
  */
-export function think(me: Inmate, s: Sight): P.Control {
-  if (me.dead) return P.IDLE;
-  const hoe = s.inv.findIndex(x => x && x[0] === I.item('hoe'));
-  const slot = hoe >= 0 && hoe < I.HOTBAR ? hoe : 0;
-  const go = (to: L.Spot): P.Control => {
-    const w = s.way(me, to);
-    const d = P.apart(me, w);
-    return { ...P.IDLE, slot, dx: d > 0.05 ? (w.x - me.x) / d : 0, dy: d > 0.05 ? (w.y - me.y) / d : 0 };
+export function think(me: Inmate, knows: Knows): Control {
+  if (me.dead) return IDLE;
+  const hoe = knows.inv.findIndex(x => x && x[0] === item('hoe'));
+  const idle = { ...IDLE, slot: hoe >= 0 && hoe < HOTBAR ? hoe : 0 };
+  const go = (to: Spot): Control => {
+    const next = knows.way(to);
+    const d = apart(me, next);
+    return d > 0.05 ? { ...idle, dx: (next.x - me.x) / d, dy: (next.y - me.y) / d } : idle;
   };
-  const look = (at: L.Spot, h: number) => {
-    const d = Math.max(0.1, P.apart(me, at));
-    return { look: Math.atan2(at.x - me.x, at.y - me.y), pitch: Math.atan2(1.62 - h, d) };
-  };
-  const p = plan(me, s);
+  const p = plan(me, knows);
+  if (p.doing === 'wait') return apart(me, WAIT) > 2 ? go(WAIT) : idle;
   if (p.doing === 'sell') {
-    const npc = L.NPCS[TRADER];
-    if (P.apart(me, npc) > 2.5) return go(npc);
-    return {
-      ...P.IDLE,
-      slot,
-      ...look(npc, 1.2),
-      deal: I.shopDeal(
-        TRADER,
-        OFFERS.findIndex(o => o.give[0] === (I.count(s.inv, 'wheat') >= 16 ? 'wheat' : 'seeds')),
-      ),
-    };
+    const trader = NPCS[TRADER];
+    if (apart(me, trader) > 2.5) return go(trader);
+    return { ...idle, ...lookAt(me, trader, 1.2), deal: sale(count(knows.inv, 'wheat') >= 16 ? 'wheat' : 'seeds') };
   }
-  if (p.doing === 'wait') return P.apart(me, WAIT) > 2 ? go(WAIT) : { ...P.IDLE, slot };
-  const crop = L.CROPS[p.crop];
-  const d = P.apart(me, crop);
+  const crop = CROPS[p.crop];
+  const d = apart(me, crop);
   if (d > 1.8) return go(crop);
+  const harvest = { ...idle, ...lookAt(me, crop, 0.2), hit: true };
+  if (d >= 0.8) return harvest;
   // Back off a little if standing right on it, so the crosshair finds its top.
-  return {
-    ...P.IDLE,
-    slot,
-    ...look(crop, 0.2),
-    hit: true,
-    dx: d < 0.8 ? ((me.x - crop.x) / Math.max(d, 0.01)) * 0.3 : 0,
-    dy: d < 0.8 ? ((me.y - crop.y) / Math.max(d, 0.01)) * 0.3 : 0,
-  };
+  const away = Math.max(d, 0.01);
+  return { ...harvest, dx: ((me.x - crop.x) / away) * 0.3, dy: ((me.y - crop.y) / away) * 0.3 };
 }
-
-/** Where robots wait at the farm for wheat to ripen. */
-const WAIT = { x: 30, y: 42 };
-/**
- * What a robot is about: selling to the Trader once it has a lot, harvesting the nearest ripe crop, or waiting for one
- * to ripen.
- */
-export type Plan = { doing: 'sell' } | { doing: 'harvest'; crop: number } | { doing: 'wait' };
-export function plan(me: L.Spot, s: Pick<Sight, 'inv' | 'crops'>): Plan {
-  if (I.count(s.inv, 'wheat') >= 48 || I.count(s.inv, 'seeds') >= 64) return { doing: 'sell' };
-  let best = -1;
-  s.crops.forEach((c, i) => {
-    if (c >= 1 && (best < 0 || P.apart(me, L.CROPS[i]) < P.apart(me, L.CROPS[best]))) best = i;
-  });
-  return best < 0 ? { doing: 'wait' } : { doing: 'harvest', crop: best };
-}
+/** Looks at something `h` metres up. */
+const lookAt = (me: Spot, at: Spot, h: number) => ({
+  look: Math.atan2(at.x - me.x, at.y - me.y),
+  pitch: Math.atan2(EYES - h, Math.max(0.1, apart(me, at))),
+});
+const sale = (what: ItemId) =>
+  shopDeal(
+    TRADER,
+    SHOPS.trader.offers.findIndex(o => o.give[0] === what),
+  );

@@ -39,6 +39,10 @@ export const STAMP = 15;
 export const HURL = 16;
 export const SPOUT = 17;
 export const YIELD = 18;
+/** Metres, seconds and the way to face over so far, as acts have them. */
+export const dm = (metres: number) => Math.round(metres * 10);
+export const ticks = (seconds: number) => Math.round(seconds / TICK);
+export const yawTo = (dx: number, dz: number) => Math.round(Math.atan2(-dx, -dz) * 100);
 /** It stands where it is, facing some way. */
 const stands = (act: number) => act === LOOK || act === WARN || act === BALL || act >= STAMP;
 export type Act = readonly number[];

@@ -6,7 +6,9 @@ import type { Home, Kind } from './kinds.ts';
 
 export type Place = { x: number; z: number };
 export type Perch = Place & { y: number; yaw: number };
-const middle = (l: Land, c: number): Place => ({
+/** How far it is from one place to another over the ground. */
+export const gap = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
+export const middle = (l: Land, c: number): Place => ({
   x: (c % l.w) + 0.5 - l.w / 2,
   z: Math.floor(c / l.w) + 0.5 - l.d / 2,
 });

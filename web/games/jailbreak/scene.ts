@@ -30,7 +30,7 @@ const BEHIND = 3.4;
 const CLEAR = 0.25;
 
 /** Where someone looks from and which way: `yaw` as `face`, `pitch` down from level. `y` is how high a jump has them. */
-export type Gaze = { x: number; y: number; z: number; yaw: number; pitch: number };
+type Gaze = { x: number; y: number; z: number; yaw: number; pitch: number };
 const ahead = ({ yaw, pitch }: Gaze) => ({
   x: Math.sin(yaw) * Math.cos(pitch),
   y: -Math.sin(pitch),

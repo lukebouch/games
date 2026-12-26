@@ -55,7 +55,8 @@ function controls(s: Settings): Tutorial['controls'] {
   rows.push(
     [
       'Controller',
-      `The left stick moves you. [A] steals, rescues or grabs. [X] poses${s.lights ? ' or turns on the lights' : ''}.${s.decoys ? ' [Y] leaves a decoy or swaps a fake.' : ''} ` +
+      `The left stick moves you. [A] steals, rescues or grabs. [X] poses${s.lights ? ' or turns on the lights' : ''}.` +
+        `${s.decoys ? ' [Y] leaves a decoy or swaps a fake.' : ''} ` +
         `The guard aims with the right stick.${s.lights ? ' [Y] at the post checks CCTV.' : ''}`,
     ],
     [

@@ -81,7 +81,8 @@ const shooting = (s: Settings): Step => ({
   title: 'Shots bounce',
   text:
     `A shot can bounce off walls up to ${SHOT_BOUNCES} times. It blows up any tank it touches. After you ` +
-    `shoot, you wait ${SHOT_RELOAD} seconds before you can shoot again. Shots don’t break bricks.${s.friendly ? ' Your own shot can bounce back and hit you.' : ''}`,
+    `shoot, you wait ${SHOT_RELOAD} seconds before you can shoot again. Shots don’t break bricks.` +
+    `${s.friendly ? ' Your own shot can bounce back and hit you.' : ''}`,
   picture: pictures.shoot(s),
 });
 

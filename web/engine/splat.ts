@@ -584,8 +584,7 @@ vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips) {
     float len = drips[k] * g;
     if (len <= 0.0) continue;
     uint u = uint(k);
-    float stem = R * (0.17 + 0.08 * roll(seed, 42u + u));
-    float x = (k == 0 ? -1.0 : 1.0) * R * (0.1 + 0.45 * roll(seed, 40u + u)), top = -R * 0.5;
+    float stem = R * (0.17 + 0.08 * roll(seed, 42u + u)), x = (k == 0 ? -1.0 : 1.0) * R * (0.1 + 0.45 * roll(seed, 40u + u)), top = -R * 0.5;
     vec2 end = vec2(x, top - len);
     d = smin(d, smin(capsule(p, vec2(x, top), end, stem), box(p - end) - stem * 1.5, BLEND), BLEND);
   }

@@ -67,11 +67,9 @@ flat varying vec4 vShape;
 ${SHAPE}
 void main() {
   float age = vShape.y, edge = vFleck > 0. ? fleckAt(vAt, vFleck, age).x : shapeAt(vAt, uint(vShape.x + .5), age, vShape.zw).x;
-  // A little wider than the rest of the game has it, which goes by whole squares, so that nothing of an older one
-  // shows round it.
+  // A little wider than the rest of the game has it, which goes by whole squares, so that nothing of an older one shows round it.
   if (edge >= ${(PX * 0.4).toFixed(4)} - .34 * smoothstep(${(WET_FOR * 0.45).toFixed(1)}, ${WET_FOR.toFixed(1)}, age)) discard;
-  vec3 dark = age < ${(WET_FOR * 0.6).toFixed(1)} ? vec3(.68, .75, .82) : vec3(.82, .87, .91);
-  gl_FragColor = vec4(mix(dark, vec3(1.), floor(smoothstep(60., 200., vFar) * 3. + .5) / 3.), 1.);
+  gl_FragColor = vec4(mix(age < ${(WET_FOR * 0.6).toFixed(1)} ? vec3(.68, .75, .82) : vec3(.82, .87, .91), vec3(1.), floor(smoothstep(60., 200., vFar) * 3. + .5) / 3.), 1.);
 }`,
   });
 
@@ -104,19 +102,14 @@ float gloss = 1. - smoothstep(.5, 6., age);
 if (found.x >= 0.0) discard;
 // Flecks are too small for an edge.
 if (vFleck == 0.0 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
-else if (!wet && found.y < 0.0)
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));
+else if (!wet && found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));
 if (wash > 0.0) {
   // It pales as the rain runs over it, in streaks down a wall and all over on the flat.
-  float run = step(0.55, fract(sin(floor(vAt.x / PX) * 12.9898 + mod(vShape.x, 97.0)) * 43758.5453));
-  float streak = abs((normal * mat3(viewMatrix)).y) > 0.5 ? 0.7 : 0.25 + 0.75 * run;
-  float open = smoothstep(0.3, 0.7, vLight.a) * smoothstep(1.5, 30.0, age);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.9), 0.55 * wash * streak * open);
+  float streak = abs((normal * mat3(viewMatrix)).y) > 0.5 ? 0.7 : 0.25 + 0.75 * step(0.55, fract(sin(floor(vAt.x / PX) * 12.9898 + mod(vShape.x, 97.0)) * 43758.5453));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.9), 0.55 * wash * streak * smoothstep(0.3, 0.7, vLight.a) * smoothstep(1.5, 30.0, age));
 }`;
 /** Its light, and in the wet a raised gloss. */
-const PAINT_LIGHT = /* glsl */ `outgoingLight = day
-  ? mix(outgoingLight, diffuseColor.rgb, 0.85)
-  : max(outgoingLight, diffuseColor.rgb * 0.1);
+const PAINT_LIGHT = /* glsl */ `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
 if (wet) {
   // A raised meniscus around each splat. The glint follows the eye and fades as paint dries.
   vec3 eye = normalize(vViewPosition);

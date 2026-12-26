@@ -56,7 +56,7 @@ export class Lessons {
     if (fired) this.did('fire');
     // An empty hopper refills by itself, which teaches nothing.
     if (k.b & K.RELOAD && m.reload && !loading && !fired) this.did('reload');
-    if (k.b & K.ZOOM && P.isGun(K.itemOf(k)) && m.gun !== G.RPG && !m.reload && !m.down) this.did('zoom');
+    if (k.b & K.ZOOM && P.isGun(K.itemOf(k)) && !m.reload && !m.down) this.did('zoom');
     if (m.climb && m.vy > 0) { if (++this.climbed >= CLIMBED) this.did('climb'); } else if (m.ground) this.climbed = 0;
   }
   private applies(l: Lesson, s: Now): boolean {
@@ -69,7 +69,7 @@ export class Lessons {
       case 'move': return true;
       case 'fire': return armed && s.ammo > 0 && !s.safe;
       case 'reload': return armed && s.ammo < s.hopper;
-      case 'zoom': return armed && s.gun !== G.RPG;
+      case 'zoom': return armed;
       case 'climb': return !!s.near;
     }
   }
@@ -104,8 +104,7 @@ export function words(l: Lesson, s: Now, d: Device): string {
     case 'grenade': return s.item === G.GRENADE ? by(`Click to throw your grenade`, `Press RT to throw your grenade`, `Tap Throw to throw your grenade`)
       : by(`Press ${key(G.GRENADE)}, then click to throw your grenade`, `LB to your grenade, then RT to throw it`, `Tap Grenade, then Throw`);
     case 'move': return by('W A S D to move, mouse to look', 'Left stick to move, right stick to look', 'Drag on the left to move, right to look');
-    case 'fire': return s.gun === G.RPG ? by('Click for the map, aim, then click to fire', 'RT for the map, aim, then RT to fire', 'Tap Map, drag to aim, then fire')
-      : by('Click to fire', 'Press RT to fire', 'Tap a crosshair button to fire');
+    case 'fire': return by('Click to fire', 'Press RT to fire', 'Tap a crosshair button to fire');
     case 'reload': return by('Press R to reload', 'Press X to reload', 'Tap the round arrow to reload');
     case 'zoom': return by('Hold right click to zoom in', 'Hold LT to zoom in', 'Tap Zoom to zoom in');
     case 'climb': return s.near === 'ladder' ? by('Hold W to climb the ladder', 'Push forward to climb the ladder', 'Drag up to climb the ladder')

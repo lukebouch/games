@@ -5,7 +5,7 @@ import type { Packed, Vec } from '../../engine/control.ts';
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Weapon } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
@@ -31,17 +31,17 @@ export type SetRank = { a: 'rank'; id: number; n: number };
 /** ready: the countdown, frozen. switch: the completed round, before changing roles. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'switch' | 'over';
 
-/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle, unless ROCKETING says it is the RPG. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. BRINGING is three more for a gun another game brings, counted from 1, or 0 for one of Paintball's own. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016, ROCKETING = 4194304;
+/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. BRINGING is three more for a gun another game brings, counted from 1, or 0 for one of Paintball's own. */
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => level << 16 & GLARE;
 export const glareOf = (f: number) => Math.min(LEVELS - 1, (f & GLARE) >> 16);
 export const gunGlare = (level: number) => level << 19 & GUN_GLARE;
 export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
-export const GUN_BITS = SNIPING | PISTOLING | ROCKETING;
-export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : g === RPG ? ROCKETING : 0;
-export const gunOf = (f: number): Gun => f & ROCKETING ? RPG : (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
+export const GUN_BITS = SNIPING | PISTOLING;
+export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : 0;
+export const gunOf = (f: number): Gun => (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
 export type PlayerView = {
   car?: number;
   /** Below 0 for a robot, which also has its name here. */
@@ -78,8 +78,8 @@ export type GameEvent = { id: number } & (
   /** Ball `b` hit the world. Water splashes instead of keeping paint. `n` is the face's normal. Draw it here even if your own copy of the ball hit something else. */
   | ({ e: 'paint'; /** Part of a blast, which makes its own noise. */ quiet?: 1 } & Paint)
   | { e: 'toss'; by: number; at: Vec }
-  /** A grenade went off, or with `rocket` an RPG's rocket. What it painted and hit have events of their own. */
-  | { e: 'boom'; by: number; at: Vec; rocket?: 1 }
+  /** A grenade went off. What it painted and hit have events of their own. */
+  | { e: 'boom'; by: number; at: Vec }
   | { e: 'placed'; by: number; at: Vec }
   /** Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base or friendly fire rules stopped it counting. */
   | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }

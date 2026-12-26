@@ -72,7 +72,7 @@ import { effect, setIntensity } from '../../shared/client/audio.ts';
 /** How thick the line round people is, in a look that draws one (style.ts). */
 const EDGE = 0.018;
 /** What each gun sounds like. */
-const SOUND: Partial<Record<G.Gun, S.Sound>> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle, [G.RPG]: S.launch };
+const SOUND: Partial<Record<G.Gun, S.Sound>> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle };
 /** What they have learned by playing, so that it is never asked again. */
 const learned = preference<Lesson[]>('paintball:learned', [], lessonsIn);
 /** Seconds a benchmark settles for before it measures, and that each of its stretches takes. */
@@ -578,7 +578,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'toss': if (e.by === myId) lessons.did('grenade'); sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'placed': if (e.by === myId) lessons.did('sentry'); sound(S.placed, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'boom':
-        sound(S.boom, e.at[0], e.at[1], e.at[2], e.rocket ? 1.5 : 1.2); spray.burst(e.at, [0, 1, 0], ballColor(e.by), e.rocket ? 140 : 90, (e.rocket ? G.ROCKET_BLAST : G.BLAST) * 0.8); break;
+        sound(S.boom, e.at[0], e.at[1], e.at[2], 1.2); spray.burst(e.at, [0, 1, 0], ballColor(e.by), 90, G.BLAST * 0.8); break;
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'ding': {
         balls = balls.filter(b => b.b !== e.b);
@@ -662,8 +662,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (!hit) return;
     b.spent = true;
     if (!restored && hit === 'gone' && b.ball.t > 0) spray.burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], b.c, 4, 1, false);
-    // A rocket's blast is the server's to say.
-    if (hit === 'gone' || hit.on !== null || !b.mine || b.gun === G.RPG) return;
+    if (hit === 'gone' || hit.on !== null || !b.mine) return;
     b.prediction = [hit.x, hit.y, hit.z];
     impact(b.b || b.seq * 7 + 3, b.prediction, [hit.nx, hit.ny, hit.nz], b.c, restored);
   }
@@ -676,31 +675,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     return marks;
   }
   const spray = new Spray(field, cam, () => world!, sound);
-
-  // ---- the RPG, fired from the map ----
-  /** Where on the map a rocket of ours would come down, while it is up. Kept for the life, so it opens where it was. */
-  let strike: { x: number; z: number } | null = null, strikeLife = -1;
-  /** The way to look to lob a rocket from `m` onto the top of whatever is at the spot, or null if it can't reach. */
-  function strikeAim(m: P.Body, at: { x: number; z: number }) {
-    const top = cast(world!, at.x, world!.ceiling, at.z, 0, -1, 0, world!.ceiling + 50), eye = P.eyeOf(m);
-    return P.lob(at.x - m.x, (top ? top.y : 0) - eye, at.z - m.z);
-  }
-  /** Moves the spot by what the mouse, stick or finger did, and turns a launch into firing at it for this one control. */
-  function aimStrike(k: K.Control) {
-    const m = ahead.me, w = world!;
-    if (!m || !input.targeting) { input.nudge.x = input.nudge.y = 0; if (!m) strike = null; return; }
-    if (!strike || strikeLife !== ahead.life) { const f = 25; strike = { x: m.x - Math.sin(input.yaw) * f, z: m.z - Math.cos(input.yaw) * f }; strikeLife = ahead.life; }
-    const step = 0.1;
-    strike.x = clamp(strike.x + input.nudge.x * step, -w.w / 2, w.w / 2); strike.z = clamp(strike.z + input.nudge.y * step, -w.d / 2, w.d / 2);
-    input.nudge.x = input.nudge.y = 0;
-    // No further than just past its reach, so it stays on the map as it is shown.
-    { const dx = strike.x - m.x, dz = strike.z - m.z, d = Math.hypot(dx, dz), most = G.ROCKET_REACH * 1.08; if (d > most) { strike.x = m.x + dx / d * most; strike.z = m.z + dz / d * most; } }
-    if (!input.launch || snap!.phase !== 'play') return;
-    const at = strikeAim(m, strike);
-    if (!at) { hud.say(`Too far for the RPG`, performance.now() / 1000); tell(S.empty, 0.16); return; }
-    if (m.down || m.reload || m.cool || !m.ammo) { tell(S.empty, 0.16); return; }
-    k.yaw = at.yaw; k.pitch = at.pitch; k.b |= K.FIRE;
-  }
 
   /** Until when something rare is being named, which a common find doesn't talk over. */
 
@@ -731,7 +705,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
     if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
-    aimStrike(k);
     if (turned) { turned = false; k.b |= K.JUMP; k.go = true; }
     if (input.active && (k.dx || k.go)) switchTo(k.dx < 0 ? -1 : 1);
     const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0, wasDown = !!m?.down;
@@ -1262,14 +1235,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         field.streaks.rig.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz)))
           .box(size, size, length, b.c, 0, 0, length / 2 + (sniper ? 0.4 : 0));
       }
-      // A rocket points along its way, with smoke drawn out behind it.
-      if (b.gun === G.RPG) {
-        const sp = Math.hypot(vx, vy, vz) || 1;
-        r.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz)))
-          .box(0.16, 0.16, 0.5, b.c).box(0.1, 0.1, 0.12, '#f4ecd6', 0, 0, -0.3).box(0.34, 0.03, 0.1, '#20283a', 0, 0, 0.2).box(0.03, 0.34, 0.1, '#20283a', 0, 0, 0.2);
-        for (let i = 1; i <= 6; i++) { const k = 0.022 * i, q = 0.13 + 0.035 * i; r.reset().move(x - vx / sp * 0.3 - vx * k, y - vy / sp * 0.3 - vy * k, z - vz / sp * 0.3 - vz * k).ry(b.seed + i).rx(i).box(q, q, q, i < 2 ? '#ffcf3f' : '#d8d4cc'); }
-        continue;
-      }
       // The sniper's is drawn out along its way, or it would be gone before it was seen.
       if (sniper) r.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz))).box(0.1, 0.1, 0.8, b.c);
       else r.reset().move(x, y, z).ry(b.seed * 1.7 + b.age * 9).rx(b.age * 7).box(0.14, 0.14, 0.14, b.c);
@@ -1429,9 +1394,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** When each of the other side was last in plain sight. */
   const sighted = new Map<number, number>();
   function drawMap(now: number) {
-    const v = snap!, p = input.prefs, m = ahead.me, mine = me0(v);
-    const aiming = input.targeting && !!m && !spectating;
-    if (spectating || !(p.map || aiming) || v.phase === 'over' || !input.active) { minimap.hide(); return; }
+    const v = snap!, m = ahead.me, mine = me0(v);
+    if (spectating || !input.prefs.map || v.phase === 'over' || !input.active) { minimap.hide(); return; }
     const dots: Dot[] = [], pins: Pin[] = [];
     for (const q of v.players) {
       const d = bodies.get(q.id);
@@ -1446,9 +1410,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
     v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
     const ring = v.ring;
-    const at = aiming && strike ? strike : null;
-    const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;
-    minimap.draw(world!, { dots, pins, ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()) } } : {}), ...(aim ? { aim } : {}) });
+    minimap.draw(world!, { dots, pins, ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()) } } : {}) });
   }
   /** What is in front of them, looked up a few times a second. */
   let near: Climbable | null = null, room = false, nextLook = 0;
@@ -1539,7 +1501,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom);
     if (zones.drop && drops) { const say = m?.down ? 'Pick up' : 'Drop'; if (zones.drop.textContent !== say) { zones.drop.textContent = say; zones.drop.ariaLabel = m?.down ? 'Pick up your gun' : 'Drop your gun'; } }
-    const act = input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : input.item === G.RPG ? 'Map' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }
+    const act = input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }
   }
   // On touch there is no Tab, so the scores at the top open the rest.
   hud.scores.addEventListener('click', () => { boardOn = !boardOn; }, { signal });

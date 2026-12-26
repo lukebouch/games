@@ -408,7 +408,7 @@ function controls(s: G.Settings): { main: Controls; rest: Controls } {
 
 export function tutorial(all: Settings): Tutorial {
   const s = G.played(all as G.Settings), team = G.isTeams(s.mode), hills = G.isHill(s.mode), flag = G.isFlag(s.mode), elim = G.isElimination(s.mode), rounds = s.mode === G.ATTACK_DEFEND, side = team ? 'your team' : 'you', base = team && !elim && !rounds;
-  const { main, rest } = controls(s), light = by('Press [T]', 'Press [Up]', 'Tap **Light**'), fire = by('click', 'press [RT]', 'tap a crosshair button');
+  const { main, rest } = controls(s), light = by('Press [T]', 'Press [Up]', 'Tap **Light**');
   const move = by('Walk with [W] [A] [S] [D] and look with the mouse. Press [Esc] to get your mouse back.', 'Walk with the left stick and look with the right.', 'Drag on the left to walk, and on the right to look.');
   const after: Step[] = [
     { title: 'Find your way', text: `Lanterns and lamps give only a little light. ${light} for your **flashlight**. Everyone can see its beam, and who is holding it.`, picture: dark },
@@ -460,7 +460,7 @@ export function tutorial(all: Settings): Tutorial {
       controls: rest,
       chapters: [
         { title: 'Guns and gear', steps: [
-          { title: 'Choose a gun', text: `${by('Click a card, or press [1] to [5]', 'Press [LB] for the next one', 'Tap a card')}. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. The **RPG** fires from the map: ${fire} to open it, choose a spot up to ${G.ROCKET_REACH} m away, and ${fire} again. Its rocket splats everyone near where it lands, even behind walls. You choose ${rounds ? 'during the countdown or while waiting to come back' : elim ? 'before the match starts' : `while you wait to come back, and can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
+          { title: 'Choose a gun', text: `${by('Click a card, or press [1] to [4]', 'Press [LB] for the next one', 'Tap a card')}. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. You choose ${rounds ? 'during the countdown or while waiting to come back' : elim ? 'before the match starts' : `while you wait to come back, and can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
           { title: 'Watch your hopper', text: `It holds your paintballs, and shows how many are left. ${by('Press [R]', 'Press [X]', 'Tap the circling arrow')} to fill it, best behind cover.`, picture: reload },
           { title: 'Steady your aim', text: 'Your crosshair shows how far a shot can miss. **Stand still** to aim best. Moving makes it worse, and jumping worst of all.', picture: steady },
           { title: 'Zoom in and snipe', text: `${by('Hold the right mouse button, or press [F]', 'Hold [LT]', 'Tap [Zoom]')} to zoom in. The **sniper** zooms in furthest, and its paint flies straight and far.`, picture: snipe },

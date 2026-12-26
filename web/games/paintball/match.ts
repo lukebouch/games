@@ -626,8 +626,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     return on;
   }
   private defending(p: Player) { return !!this.round && p.team !== this.round.attack; }
-  /** Ticks until they come back. */
-  private wait(p: Player) { return G.ticks(this.defending(p) ? G.DEFENSE_RESPAWN : G.RESPAWN); }
+  /** Count the whole defending side, including teammates already waiting to come back. */
+  private wait(p: Player) {
+    if (!this.defending(p)) return G.ticks(G.RESPAWN);
+    return G.ticks(G.defenseRespawn(this.players.filter(q => q.team === p.team).length));
+  }
 
   private playRound(round: NonNullable<K.View['round']>, up: boolean) {
     this.holders();

@@ -427,7 +427,7 @@ export function tutorial(all: Settings): Tutorial {
     tips: [],
     more: { about: G.isNight(s) ? 'Other controls, night and elevators' : 'Other controls and elevators', controls: rest, chapters: [{ title: 'At night', steps: G.isNight(s) ? after.slice(0, 2) : [] }], tips: ['Jump in an elevator to go up. Crouch to go down.'] },
   };
-  const splatted: Step = rounds ? { title: 'One hit splats you', text: `Attackers come back outside after **${G.RESPAWN} seconds**. Defenders return outside the stronghold after **${G.DEFENSE_RESPAWN} seconds** and have to run back to the point.`, picture: out('away', true, G.RESPAWN) }
+  const splatted: Step = rounds ? { title: 'One hit splats you', text: `Attackers return after **${G.RESPAWN} seconds**. Defenders wait **${G.defenseRespawn(1)} to ${G.defenseRespawn(G.MOST_LARGE / 2)} seconds**, longer on bigger teams. They return outside the stronghold without a shield.`, picture: out('away', true, G.RESPAWN) }
     : elim ? { title: 'One hit and you’re out', text: `You have **one life**. After that you watch ${team ? 'your team' : 'the others'} play on until the match ends.`, picture: out('last', team, G.RESPAWN) }
     : { title: 'One hit splats you', text: `You come back **${G.RESPAWN} seconds** later, ${team ? 'safe in your own base' : 'somewhere away from everyone'}.`, picture: out(team ? 'base' : 'away', team, G.RESPAWN) };
   const objective: Step = rounds ? { title: 'Storm the stronghold or defend it', text: 'Defenders start inside. Attackers approach from several directions. Follow the marker to the yellow outline. A defender stepping in or the last attacker leaving resets the capture. Switch roles after each round.', picture: hill(true) }

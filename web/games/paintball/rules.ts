@@ -89,8 +89,8 @@ export const outfitOf = (rank: number) => Math.min(Math.max(rank, 1), OUTFIT_NAM
 
 /** Seconds out after a splat. Paint goes through the splatter's own team. */
 export const RESPAWN = 5;
-/** The same for defenders in Attack & Defend, who return closer to the point than attackers. */
-export const DEFENSE_RESPAWN = 15;
+/** Small teams need time to run back. On crowded points, staggered returns can otherwise reset every capture. */
+export const defenseRespawn = (defenders: number) => Math.max(3, Math.min(15, Math.round(1.5 * defenders - 1)));
 export const COUNTDOWN = 3, SHIELD = 2, OVER = 6;
 /** Without teams they come in out in the open, so the shield lasts longer. */
 export const SOLO_SHIELD = 5;

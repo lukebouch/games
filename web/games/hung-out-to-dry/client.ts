@@ -18,94 +18,127 @@ type Flight = typeof import('./flight.ts');
 const flight = part('games/hung-out-to-dry/flight.ts', (): Promise<Flight> => import('./flight.ts'));
 flight.prefetch(); // this game has been picked, so it will be wanted soon
 
-function open(ctx: Context<rules.Settings, rules.Input>): Screen<rules.View, rules.Own> {
-  // A piece is hung on the line for each part of it that is ready.
-  // It hangs from one edge of the screen to the other, however wide.
-  const ROPE = 'M-1200-737Q200 831 1600-737';
-  const at = (x: number) => 47 - (x - 200) ** 2 / 2500;
-  const card = mount<{ words: string; hung: number; rule: boolean; retry?: boolean }>(
-    ctx.stage,
-    ctx.signal,
-    m => [
-      // Where it stays until the start (hud.ts), so that there is time to read it.
-      m.rule && Intro({ name: RULE.name, tip: ctx.spectating ? '' : RULE.tip }),
+type Card = {
+  words: string;
+  /** How many pieces hang on the line: one for each part of it that is ready. */
+  hung: number;
+  /** Whether it says how to play. */
+  rule: boolean;
+  /** There is a button to try again. */
+  retry?: boolean;
+};
+const PIECES = 8;
+/** The line hangs from one edge of the screen to the other, however wide. */
+const LINE = 'M-1200-737Q200 831 1600-737';
+function hung(kind: number) {
+  const x = 53 + kind * 42;
+  const y = 47 - (x - 200) ** 2 / 2500;
+  return h(
+    'g',
+    { key: kind, transform: `translate(${x} ${y.toFixed(1)})` },
+    h('g', { class: 'hd-hung' }, h(Piece, { kind, seed: 0 })),
+  );
+}
+/** What is shown until the game is up. */
+function loadingCard({ stage, signal, spectating }: Context<rules.Settings, rules.Input>, again: () => void) {
+  const card = mount<Card>(
+    stage,
+    signal,
+    ({ words, hung: many, rule, retry }) => [
+      // Where it stays until the start (hud/hud.ts), so that there is time to read it.
+      rule && Intro({ name: RULE.name, tip: spectating ? '' : RULE.tip }),
       h(
         'svg',
         { viewBox: '0 0 400 84', 'aria-hidden': 'true' },
-        h(Rope, { d: ROPE }),
-        Array.from({ length: m.hung }, (_, i) =>
-          h(
-            'g',
-            { key: i, transform: `translate(${53 + i * 42} ${at(53 + i * 42).toFixed(1)})` },
-            h('g', { class: 'hd-hung' }, h(Piece, { kind: i, seed: 0 })),
-          ),
-        ),
+        h(Rope, { d: LINE }),
+        Array.from({ length: many }, (_, i) => hung(i)),
       ),
-      h('p', null, m.words),
-      m.retry && h(Button, { cls: 'go', act: () => void start(), children: 'Try again' }),
+      h('p', null, words),
+      retry && h(Button, { cls: 'go', act: again, children: 'Try again' }),
     ],
     { cls: 'hd-load' },
   );
   card.root.role = 'status';
+  return card;
+}
+/** Why it couldn't be fetched, and why it couldn't start once it was. */
+const notLoaded = (e: unknown): Card =>
+  e instanceof Outdated
+    ? { words: 'The game didn’t load. Reload the page to try again.', hung: 0, rule: false }
+    : { words: 'The game didn’t load. Check your connection.', hung: 0, rule: false, retry: true };
+function notStarted(): Card {
+  const able = !!document.createElement('canvas').getContext('webgl2');
+  const words = able
+    ? 'The game didn’t start. Reload the page to try again.'
+    : 'This game needs WebGL 2, which your browser has turned off or doesn’t have. ' +
+      'Try turning on hardware acceleration, or another browser.';
+  return { words, hung: 0, rule: false };
+}
+function failed(what: 'load' | 'start', e: unknown) {
+  console.error(e);
+  reportError(`Hung Out to Dry ${what}`, e);
+}
+/** What comes from the server before there is a screen to show it. */
+class Waiting {
+  private views: [rules.View, rules.Own][] = [];
+  add(view: rules.View, own: rules.Own) {
+    this.views.push([view, own]);
+    if (this.views.length <= 600) return;
+    // Only the newest matter, but what is falling is only sent when it changes.
+    const old = this.views.splice(0, 300);
+    const loose = old.findLast(([v]) => v.loose)?.[0].loose;
+    const [first] = this.views;
+    if (loose) first[0] = { ...first[0], loose: first[0].loose ?? loose };
+  }
+  clear() {
+    this.views = [];
+  }
+  show(screen: Screen<rules.View, rules.Own>) {
+    replay(this.views, ([view, own]) => screen.view(view, own));
+    this.clear();
+  }
+}
+
+function open(ctx: Context<rules.Settings, rules.Input>): Screen<rules.View, rules.Own> {
+  const card = loadingCard(ctx, () => void start());
+  const waiting = new Waiting();
   let screen: Screen<rules.View, rules.Own> | null = null;
-  let waiting: [rules.View, rules.Own][] = [];
   let gone = false;
   ctx.signal.addEventListener('abort', () => {
     gone = true;
-    waiting = [];
+    waiting.clear();
   });
-  const show = (words: string | null, part = 0) =>
-    card.show(
-      words === null ? null : { words, hung: Math.floor(part * 8), rule: ctx.spectating || flown.get() < LEARNING },
-    );
+  /** `part` is how much of it is ready, from 0 to 1. */
+  const show = (words: string | null, part = 0) => {
+    const rule = ctx.spectating || flown.get() < LEARNING;
+    card.show(words === null ? null : { words, hung: Math.floor(part * PIECES), rule });
+  };
   async function start() {
     show('Warming the engines…');
     let it: Flight;
     try {
       it = await flight();
     } catch (e) {
-      console.error(e);
-      reportError('Hung Out to Dry load', e);
-      if (!gone)
-        card.show(
-          e instanceof Outdated
-            ? { words: 'The game didn’t load. Reload the page to try again.', hung: 0, rule: false }
-            : { words: 'The game didn’t load. Check your connection.', hung: 0, rule: false, retry: true },
-        );
+      failed('load', e);
+      if (!gone) card.show(notLoaded(e));
       return;
     }
     if (gone) return;
     try {
-      const s = await it.flight(ctx, show);
-      if (gone || !s) return;
-      replay(waiting, ([v, o]) => s.view(v, o));
-      waiting = [];
-      screen = s;
+      const ready = await it.flight(ctx, show);
+      if (gone || !ready) return;
+      waiting.show(ready);
+      screen = ready;
     } catch (e) {
-      console.error(e);
-      reportError('Hung Out to Dry start', e);
-      const able = !!document.createElement('canvas').getContext('webgl2');
-      if (!gone)
-        card.show({
-          words: able
-            ? 'The game didn’t start. Reload the page to try again.'
-            : 'This game needs WebGL 2, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.',
-          hung: 0,
-          rule: false,
-        });
+      failed('start', e);
+      if (!gone) card.show(notStarted());
     }
   }
   void start();
   return {
-    view(v, o) {
-      if (screen) return screen.view(v, o);
-      waiting.push([v, o]);
-      // Only the newest matter, but what is falling is only sent when it changes.
-      if (waiting.length > 600) {
-        const keep = waiting.splice(0, 300);
-        const l = keep.findLast(([v]) => v.loose)?.[0].loose;
-        if (l) waiting[0][0] = { ...waiting[0][0], loose: waiting[0][0].loose ?? l };
-      }
+    view(view, own) {
+      if (screen) return screen.view(view, own);
+      waiting.add(view, own);
     },
     tick() {
       screen?.tick?.();
@@ -113,7 +146,7 @@ function open(ctx: Context<rules.Settings, rules.Input>): Screen<rules.View, rul
     // Before the island is up there is nothing to keep: what was waiting is stale, and the next view is whole.
     rejoined() {
       if (screen) screen.rejoined?.();
-      else waiting = [];
+      else waiting.clear();
     },
     frame(now, dt, part) {
       screen?.frame?.(now, dt, part);

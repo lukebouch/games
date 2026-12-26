@@ -1,29 +1,12 @@
 // Everything with wings: farmyard, pond, shore, treetop and cave.
 import type { Rig } from '../../../kit/three/rig.ts';
-import {
-  GLINT,
-  INK,
-  SIDES,
-  blocks,
-  clamp01,
-  coat,
-  mix,
-  nowAndThen,
-  shanks,
-  wings,
-  type Block,
-  type Pose,
-  type Wing,
-} from './bones.ts';
+import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from './bones.ts';
+import { coat } from './splats.ts';
+import { shanks, wings, type Shanks, type Wing } from './wings.ts';
 import { LEADER, YOUNG } from './kinds.ts';
 
 /** What tells one bird from another. */
-export type Bird = {
-  /** How high its hips are, how far apart its feet, how thick its shanks, how big its feet and what colour they are. */ hip: number;
-  out: number;
-  shank: number;
-  foot: number;
-  leg: string;
+export type Bird = Shanks & {
   /** Its body from over the hips, and the size a ball knows it by. */ skin: readonly Block[];
   trim?: readonly Block[];
   size: readonly [number, number, number];
@@ -48,7 +31,7 @@ export function bird(r: Rig, p: Pose, b: Bird) {
   const air = p.spread;
   const peck = p.down * (0.75 + 0.25 * Math.sin(p.t * 7 + p.n));
   const y = swims ? 0.02 : b.hip * (1 - p.lie * 0.75) - air * b.hip * 0.3;
-  if (!swims) shanks(r, p, b.hip, b.out, b.shank, b.leg, b.foot, y);
+  if (!swims) shanks(r, p, b, y);
   // Now and then a duck has its tail in the air and its head under water.
   const dabble = swims && p.go < 0.1 ? clamp01(nowAndThen(p, 9, 2.2) * 2.4) : 0;
   r.push()
@@ -475,28 +458,30 @@ export const roadrunner = (r: Rig, p: Pose) => {
 
 // ---- Eagle and condor
 /** One that is only ever seen from below or far off, wings out. */
-function glider(
-  r: Rig,
-  p: Pose,
-  body: string,
-  breast: string,
-  under: string,
-  w: Wing,
-  head: (r: Rig) => void,
-  tail: string,
-  wedge: number,
-) {
+type Glider = {
+  wing: Wing;
+  /** What of it is painted by a ball. */
+  skin: readonly Block[];
+  under: string;
+  tail: string;
+  /** How far each feather of its tail is turned from the next, in radians. */
+  wedge: number;
+  head(r: Rig, p: Pose): void;
+};
+const gliderSkin = (body: string, breast: string): Block[] => [
+  [0.3, 0.26, 0.6, body, 0, 0, 0],
+  [0.24, 0.2, 0.16, breast, 0, 0.01, -0.34],
+];
+const SPLAYED = [-1, 0, 1];
+const WHOLE = [0];
+function glider(r: Rig, p: Pose, { wing, skin, under, tail, wedge, head }: Glider) {
   r.push().rz(p.lean).rx(p.climb);
-  const skin: Block[] = [
-    [0.3, 0.26, 0.6, body, 0, 0, 0],
-    [0.24, 0.2, 0.16, breast, 0, 0.01, -0.34],
-  ];
   blocks(r, skin, p.far);
   if (p.far < 2) r.box(0.24, 0.05, 0.5, under, 0, -0.13, 0.02);
   if (p.coat.length) coat(r, p, skin, 0.3, [1, 0.6, 0.6]);
-  wings(r, p, w);
+  wings(r, p, wing);
   r.push().move(0, 0, 0.32).rx(0.05);
-  for (const i of p.far ? [0] : [-1, 0, 1])
+  for (const i of p.far ? WHOLE : SPLAYED)
     r.push()
       .ry(i * wedge)
       .box(p.far ? 0.34 : 0.17, 0.045, 0.34, tail, 0, i ? -0.004 : 0, 0.17)
@@ -506,66 +491,58 @@ function glider(
     .move(0, 0.04, -0.44)
     .ry(Math.sin(p.t * 0.6 + p.n) * 0.5)
     .rx(-0.25);
-  head(r);
+  head(r, p);
   r.pop().pop();
 }
-const EAGLE_W: Wing = {
-  at: [0.14, 0.05, -0.06],
-  inner: 0.72,
-  outer: 0.7,
-  broad: 0.46,
-  tip: 0.36,
-  c: ['#5e4030', '#4a3226'],
-  beat: 1.1,
-  glide: 0.82,
-  edge: '#3a2820',
-  fingers: '#3a2820',
+const EAGLE: Glider = {
+  wing: {
+    at: [0.14, 0.05, -0.06],
+    inner: 0.72,
+    outer: 0.7,
+    broad: 0.46,
+    tip: 0.36,
+    c: ['#5e4030', '#4a3226'],
+    beat: 1.1,
+    glide: 0.82,
+    edge: '#3a2820',
+    fingers: '#3a2820',
+  },
+  skin: gliderSkin('#5e4030', '#6d4b38'),
+  under: '#4a3226',
+  tail: '#fffdf6',
+  wedge: 0.32,
+  head(r, p) {
+    r.box(0.22, 0.2, 0.26, '#fffdf6', 0, 0, -0.04).box(0.1, 0.09, 0.13, '#ffc02e', 0, -0.01, -0.22);
+    if (p.far < 2) r.box(0.08, 0.07, 0.05, '#f0a020', 0, -0.06, -0.26);
+    eye(r, p, 0.22, 0.03, -0.1, 0.045);
+  },
 };
-export const eagle = (r: Rig, p: Pose) =>
-  glider(
-    r.scale(1.25),
-    p,
-    '#5e4030',
-    '#6d4b38',
-    '#4a3226',
-    EAGLE_W,
-    r => {
-      r.box(0.22, 0.2, 0.26, '#fffdf6', 0, 0, -0.04).box(0.1, 0.09, 0.13, '#ffc02e', 0, -0.01, -0.22);
-      if (p.far < 2) r.box(0.08, 0.07, 0.05, '#f0a020', 0, -0.06, -0.26);
-      eye(r, p, 0.22, 0.03, -0.1, 0.045);
-    },
-    '#fffdf6',
-    0.32,
-  );
-const CONDOR_W: Wing = {
-  at: [0.15, 0.06, -0.06],
-  inner: 0.95,
-  outer: 0.9,
-  broad: 0.54,
-  tip: 0.44,
-  c: ['#2e2b36', '#25222c'],
-  beat: 0.7,
-  glide: 0.94,
-  edge: '#f1ece2',
-  fingers: '#1c1a22',
+const CONDOR: Glider = {
+  wing: {
+    at: [0.15, 0.06, -0.06],
+    inner: 0.95,
+    outer: 0.9,
+    broad: 0.54,
+    tip: 0.44,
+    c: ['#2e2b36', '#25222c'],
+    beat: 0.7,
+    glide: 0.94,
+    edge: '#f1ece2',
+    fingers: '#1c1a22',
+  },
+  skin: gliderSkin('#2e2b36', '#3a3642'),
+  under: '#25222c',
+  tail: '#25222c',
+  wedge: 0.24,
+  head(r, p) {
+    r.box(0.26, 0.18, 0.12, '#fbf5e8', 0, -0.02, 0.06)
+      .box(0.16, 0.16, 0.24, '#f08a72', 0, 0, -0.1)
+      .box(0.07, 0.08, 0.13, '#f6e3c4', 0, -0.02, -0.27);
+    eye(r, p, 0.16, 0.03, -0.14, 0.04);
+  },
 };
-export const condor = (r: Rig, p: Pose) =>
-  glider(
-    r.scale(1.3),
-    p,
-    '#2e2b36',
-    '#3a3642',
-    '#25222c',
-    CONDOR_W,
-    r => {
-      r.box(0.26, 0.18, 0.12, '#fbf5e8', 0, -0.02, 0.06)
-        .box(0.16, 0.16, 0.24, '#f08a72', 0, 0, -0.1)
-        .box(0.07, 0.08, 0.13, '#f6e3c4', 0, -0.02, -0.27);
-      eye(r, p, 0.16, 0.03, -0.14, 0.04);
-    },
-    '#25222c',
-    0.24,
-  );
+export const eagle = (r: Rig, p: Pose) => glider(r.scale(1.25), p, EAGLE);
+export const condor = (r: Rig, p: Pose) => glider(r.scale(1.3), p, CONDOR);
 
 // ---- Bat
 const FUR = '#5b4666';

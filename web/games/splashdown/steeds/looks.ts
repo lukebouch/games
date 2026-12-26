@@ -2,7 +2,7 @@
 import type { World } from '../../../engine/world.ts';
 import { under } from '../fleet/solid.ts';
 import { SOAKED } from '../screen/streams.ts';
-import { strideOf } from '../wildlife/bones.ts';
+import { strideOf } from '../wildlife/gaits.ts';
 import type { Beast } from './beasts.ts';
 import { SPEC, type Name } from './kinds.ts';
 import { SIZE, type Look } from './models.ts';

@@ -6,7 +6,7 @@ import { hash } from '../../../engine/kit.ts';
 import { rgb } from '../../../kit/three/color.ts';
 import { COLORS } from '../../../shared/protocol.ts';
 import { TEAM_COLORS } from '../fight/numbers.ts';
-import { INK, GLINT } from './bones.ts';
+import { GLINT, INK } from './bones.ts';
 import { YOUNG, kindOf, type Name } from './kinds.ts';
 
 /**

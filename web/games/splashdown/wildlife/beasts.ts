@@ -1,7 +1,9 @@
 // The big animals and everything with hooves. Their bodies, heads and tails; how they walk is in bones.ts.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { tint } from '../../../engine/look.ts';
-import { INK, SIDES, beast, ears, eyes, mix, nowAndThen, type Block, type Bones, type Pose } from './bones.ts';
+import { INK, SIDES, mix, nowAndThen, type Block, type Pose } from './bones.ts';
+import { ears, eyes, type Ears } from './faces.ts';
+import { beast, type Bones } from './fourlegs.ts';
 import { LEADER, YOUNG } from './kinds.ts';
 import { DRINK } from './way.ts';
 
@@ -17,6 +19,7 @@ const SHAG = '#4b2f23';
 const WOOL = '#7a4b2c';
 const FLANK = '#b27a48';
 const RUMP = '#bd8752';
+const BISON_EARS: Ears = { at: [0.36, 0.06, 0.06], size: [0.12, 0.26, 0.08], c: '#5b3827', out: 1.75 };
 const BISON: Bones = {
   hip: 0.92,
   fore: 0.72,
@@ -62,7 +65,7 @@ const BISON: Bones = {
         r.box(0.1, 0.26, 0.11, HORN, s * 0.51, 0.33, -0.12).box(0.12, 0.1, 0.09, '#4b4038', s * 0.46, 0.47, -0.13);
     }
     eyes(r, p, 0.67, 0.02, -0.34, 0.1, true);
-    ears(r, p, 0.36, 0.06, 0.06, 0.12, 0.26, 0.08, '#5b3827', null, 1.75);
+    ears(r, p, BISON_EARS);
   },
   tail(r, p) {
     r.move(0, 0.56, 1.3)
@@ -74,6 +77,7 @@ const BISON: Bones = {
 };
 const RED = (c: string) => (c === SHAG || c === WOOL ? '#c47a42' : c === '#3d271c' ? '#a9622f' : '#d48d52');
 /** Calves are the colour of a new penny, with no hump and no beard. */
+const CALF_EARS: Ears = { at: [0.3, 0.14, 0.02], size: [0.13, 0.28, 0.08], c: '#c47a42', inner: '#f0c49a', out: 1.6 };
 const CALF: Bones = {
   ...BISON,
   hip: 1.05,
@@ -94,7 +98,7 @@ const CALF: Bones = {
     if (p.far < 2) r.box(0.3, 0.14, 0.06, '#4b3330', 0, -0.03, -0.68);
     for (const s of SIDES) r.box(0.1, 0.1, 0.1, '#7d6a55', s * 0.26, 0.34, -0.1);
     eyes(r, p, 0.57, 0.08, -0.26, 0.12);
-    ears(r, p, 0.3, 0.14, 0.02, 0.13, 0.28, 0.08, '#c47a42', '#f0c49a', 1.6);
+    ears(r, p, CALF_EARS);
   },
   tail(r, p) {
     r.move(0, 0.56, 1.1)
@@ -111,6 +115,7 @@ const BARK = '#5d4133';
 const DARK = '#45302a';
 const PALE = '#b3a08c';
 const PALM = '#d9b883';
+const MOOSE_EARS: Ears = { at: [0.2, 0.22, 0.04], size: [0.13, 0.32, 0.08], c: BARK, inner: '#a58a74', out: 1.05 };
 const MOOSE: Bones = {
   hip: 1.36,
   fore: 0.68,
@@ -167,7 +172,7 @@ const MOOSE: Bones = {
         .box(0.11, 0.42, 0.13, DARK, 0, -0.18, 0)
         .pop();
     eyes(r, p, 0.43, 0.12, -0.24, 0.085);
-    ears(r, p, 0.2, 0.22, 0.04, 0.13, 0.32, 0.08, BARK, '#a58a74', 1.05);
+    ears(r, p, MOOSE_EARS);
     if (p.look !== LEADER) return;
     // Two great hands of bone.
     for (const s of SIDES) {
@@ -198,75 +203,87 @@ const MOOSE: Bones = {
 export const moose = (r: Rig, p: Pose) => beast(r.scale(p.look === LEADER ? 1.06 : 0.96), p, MOOSE);
 
 // ---- Bears, in three colours
-const bearOf = (fur: string, back: string, dark: string, snout: string): Bones => ({
-  hip: 0.7,
-  fore: 0.6,
-  hind: 0.62,
-  out: 0.29,
-  thick: 0.31,
-  thin: 0.25,
-  hoof: [0.14, 0.36],
-  legs: [dark, dark, tint(dark, 0.72)],
-  neck: { y: 0.38, z: -0.78, long: 0.3, up: 0.12, w: 0.6, h: 0.6, c: fur },
-  low: 0.66,
-  rears: true,
-  size: [2.3, 1.1, 1.5],
-  skin: [
-    [0.86, 0.8, 0.74, fur, 0, 0.3, -0.46],
-    [0.96, 0.78, 0.66, tint(fur, 0.94), 0, 0.22, 0.2],
-    [1, 0.84, 0.62, fur, 0, 0.27, 0.6],
-    [0.7, 0.26, 0.66, back, 0, 0.76, -0.44],
-    [0.46, 0.12, 0.4, tint(back, 1.12), 0, 0.93, -0.42],
-    [0.78, 0.6, 0.2, dark, 0, 0.2, 0.94],
-  ],
-  trim: [
-    [0.8, 0.12, 0.66, back, 0, 0.72, 0.5, 1],
-    [0.76, 0.1, 0.4, back, 0, 0.62, 0.08, 0],
-    [0.8, 0.16, 1.1, dark, 0, -0.18, 0.1, 1],
-    [0.7, 0.62, 0.14, dark, 0, 0.18, -0.82, 1],
-  ],
-  head(r, p) {
-    r.box(0.62, 0.56, 0.46, fur, 0, 0.04, -0.14).box(0.34, 0.28, 0.32, snout, 0, -0.08, -0.48);
-    if (p.far > 1) return;
-    r.box(0.16, 0.12, 0.08, INK, 0, 0.01, -0.65).box(0.7, 0.34, 0.24, fur, 0, -0.08, 0);
-    if (!p.far) {
-      r.box(0.22, 0.03, 0.02, INK, 0, -0.16, -0.645);
-      if (p.warn > 0.3)
-        r.box(0.24, 0.1, 0.24, '#7a2f35', 0, -0.26, -0.46)
-          .box(0.05, 0.08, 0.04, CREAM, -0.09, -0.21, -0.6)
-          .box(0.05, 0.08, 0.04, CREAM, 0.09, -0.21, -0.6);
-    }
-    // Eyes on the front of a face as broad as this.
-    const shut = (p.lie > 0.8 && p.act === 6) || nowAndThen(p, 4.3, 0.13) > 0;
-    for (const s of SIDES) {
-      r.box(0.085, shut ? 0.025 : 0.09, 0.03, INK, s * 0.17, 0.09, -0.375);
-      if (!shut && !p.far) r.box(0.03, 0.03, 0.035, '#fff', s * 0.17 + 0.02, 0.115, -0.378);
-      if (p.warn > 0.4)
-        r.push()
-          .move(s * 0.17, 0.17, -0.38)
-          .rz(s * 0.45)
-          .box(0.18, 0.045, 0.03, INK)
-          .pop();
-    }
-    ears(r, p, 0.24, 0.27, -0.04, 0.2, 0.18, 0.11, dark, snout, 0.35);
-  },
-  tail(r) {
-    r.box(0.18, 0.18, 0.12, dark, 0, 0.44, 1.02);
-  },
-});
+const bearOf = (fur: string, back: string, dark: string, snout: string): Bones => {
+  const lugs: Ears = { at: [0.24, 0.27, -0.04], size: [0.2, 0.18, 0.11], c: dark, inner: snout, out: 0.35 };
+  return {
+    hip: 0.7,
+    fore: 0.6,
+    hind: 0.62,
+    out: 0.29,
+    thick: 0.31,
+    thin: 0.25,
+    hoof: [0.14, 0.36],
+    legs: [dark, dark, tint(dark, 0.72)],
+    neck: { y: 0.38, z: -0.78, long: 0.3, up: 0.12, w: 0.6, h: 0.6, c: fur },
+    low: 0.66,
+    rears: true,
+    size: [2.3, 1.1, 1.5],
+    skin: [
+      [0.86, 0.8, 0.74, fur, 0, 0.3, -0.46],
+      [0.96, 0.78, 0.66, tint(fur, 0.94), 0, 0.22, 0.2],
+      [1, 0.84, 0.62, fur, 0, 0.27, 0.6],
+      [0.7, 0.26, 0.66, back, 0, 0.76, -0.44],
+      [0.46, 0.12, 0.4, tint(back, 1.12), 0, 0.93, -0.42],
+      [0.78, 0.6, 0.2, dark, 0, 0.2, 0.94],
+    ],
+    trim: [
+      [0.8, 0.12, 0.66, back, 0, 0.72, 0.5, 1],
+      [0.76, 0.1, 0.4, back, 0, 0.62, 0.08, 0],
+      [0.8, 0.16, 1.1, dark, 0, -0.18, 0.1, 1],
+      [0.7, 0.62, 0.14, dark, 0, 0.18, -0.82, 1],
+    ],
+    head(r, p) {
+      r.box(0.62, 0.56, 0.46, fur, 0, 0.04, -0.14).box(0.34, 0.28, 0.32, snout, 0, -0.08, -0.48);
+      if (p.far > 1) return;
+      r.box(0.16, 0.12, 0.08, INK, 0, 0.01, -0.65).box(0.7, 0.34, 0.24, fur, 0, -0.08, 0);
+      if (!p.far) {
+        r.box(0.22, 0.03, 0.02, INK, 0, -0.16, -0.645);
+        if (p.warn > 0.3)
+          r.box(0.24, 0.1, 0.24, '#7a2f35', 0, -0.26, -0.46)
+            .box(0.05, 0.08, 0.04, CREAM, -0.09, -0.21, -0.6)
+            .box(0.05, 0.08, 0.04, CREAM, 0.09, -0.21, -0.6);
+      }
+      // Eyes on the front of a face as broad as this.
+      const shut = (p.lie > 0.8 && p.act === 6) || nowAndThen(p, 4.3, 0.13) > 0;
+      for (const s of SIDES) {
+        r.box(0.085, shut ? 0.025 : 0.09, 0.03, INK, s * 0.17, 0.09, -0.375);
+        if (!shut && !p.far) r.box(0.03, 0.03, 0.035, '#fff', s * 0.17 + 0.02, 0.115, -0.378);
+        if (p.warn > 0.4)
+          r.push()
+            .move(s * 0.17, 0.17, -0.38)
+            .rz(s * 0.45)
+            .box(0.18, 0.045, 0.03, INK)
+            .pop();
+      }
+      ears(r, p, lugs);
+    },
+    tail(r) {
+      r.box(0.18, 0.18, 0.12, dark, 0, 0.44, 1.02);
+    },
+  };
+};
 const BEARS = [
   bearOf('#91603a', '#b98a58', '#6d4529', '#d9b382'),
   bearOf('#a96d3a', '#c98d52', '#83502a', '#ecc798'),
   bearOf('#3d3640', '#4f4752', '#2b2630', '#b98d62'),
 ];
+/** Cubs hold their heads up. */
+const CUBS = BEARS.map(b => ({ ...b, neck: { ...b.neck, up: 0.35 } }));
 export const bear = (r: Rig, p: Pose) => {
-  const b = BEARS[((p.n * 7) >> 2) % 3];
-  beast(r.scale(p.look === YOUNG ? 0.95 : 1), p, p.look === YOUNG ? { ...b, neck: { ...b.neck, up: 0.35 } } : b);
+  const cub = p.look === YOUNG;
+  beast(r.scale(cub ? 0.95 : 1), p, (cub ? CUBS : BEARS)[((p.n * 7) >> 2) % 3]);
 };
 
 // ---- Elk and deer
-/** Antlers: a beam up, back and out, with points forward along it. `k` is how big, `n` how many points. */
-function antlers(r: Rig, p: Pose, x: number, y: number, z: number, k: number, n: number, c: string) {
+/** Antlers: a beam up, back and out, with points forward along it. */
+type Antlers = {
+  /** Where the right one grows from, how big they are, how many points each has, and their colour. */
+  at: readonly [x: number, y: number, z: number];
+  big: number;
+  points: number;
+  c: string;
+};
+function antlers(r: Rig, p: Pose, { at: [x, y, z], big: k, points: n, c }: Antlers) {
   if (p.far > 1) {
     for (const s of SIDES)
       r.push()
@@ -304,106 +321,114 @@ function antlers(r: Rig, p: Pose, x: number, y: number, z: number, k: number, n:
 }
 const TAN = '#cf9f68';
 const MANE = '#6a4632';
-const elkOf = (led: boolean): Bones => ({
-  hip: 1.16,
-  fore: 0.6,
-  hind: 0.64,
-  out: 0.2,
-  thick: 0.18,
-  thin: 0.1,
-  hoof: [0.11, 0.16],
-  legs: ['#8a5f42', MANE, HOOF],
-  neck: { y: 0.42, z: -0.76, long: 0.66, up: 0.82, w: 0.34, h: 0.42, c: MANE },
-  low: 0.72,
-  size: [2.2, 0.8, 2],
-  skin: [
-    [0.6, 0.76, 0.6, TAN, 0, 0.22, -0.46],
-    [0.54, 0.58, 0.5, '#d8ab74', 0, 0.3, 0.06],
-    [0.6, 0.66, 0.54, TAN, 0, 0.27, 0.54],
-    [0.5, 0.5, 0.18, '#f6e6c0', 0, 0.32, 0.87],
-  ],
-  trim: [
-    [0.46, 0.12, 1.1, '#9c6d44', 0, -0.03, 0.05, 1],
-    [0.4, 0.1, 1.4, '#b07d4a', 0, 0.61, 0.06, 1],
-    [0.46, 0.56, 0.3, MANE, 0, 0.18, -0.8, 1],
-    [0.36, 0.2, 0.3, MANE, 0, -0.14, -0.66, 0],
-    [0.4, 0.14, 0.36, '#b07d4a', 0, 0.64, -0.5, 0],
-  ],
-  head(r, p) {
-    r.box(0.29, 0.32, 0.38, '#8a5f42', 0, 0.02, -0.1).box(0.2, 0.22, 0.36, '#9c7050', 0, -0.05, -0.42);
-    if (p.far < 2) r.box(0.14, 0.12, 0.05, INK, 0, 0, -0.61).box(0.36, 0.36, 0.2, MANE, 0, -0.14, 0.12);
-    eyes(r, p, 0.3, 0.07, -0.16, 0.08);
-    ears(r, p, 0.14, 0.16, 0.04, 0.1, 0.28, 0.06, '#8a5f42', '#e6c79a', 1.15);
-    if (led) antlers(r, p, 0.09, 0.18, 0, 1.28, 4, '#a07a50');
-  },
-  tail(r, p) {
-    r.move(0, 0.5, 0.96)
-      .rx(-0.2 - p.alert * 0.5)
-      .box(0.13, 0.2, 0.07, '#f3dfb4', 0, -0.08, 0);
-  },
-});
+const ELK_ANTLERS: Antlers = { at: [0.09, 0.18, 0], big: 1.28, points: 4, c: '#a07a50' };
+const elkOf = (led: boolean): Bones => {
+  const lugs: Ears = { at: [0.14, 0.16, 0.04], size: [0.1, 0.28, 0.06], c: '#8a5f42', inner: '#e6c79a', out: 1.15 };
+  return {
+    hip: 1.16,
+    fore: 0.6,
+    hind: 0.64,
+    out: 0.2,
+    thick: 0.18,
+    thin: 0.1,
+    hoof: [0.11, 0.16],
+    legs: ['#8a5f42', MANE, HOOF],
+    neck: { y: 0.42, z: -0.76, long: 0.66, up: 0.82, w: 0.34, h: 0.42, c: MANE },
+    low: 0.72,
+    size: [2.2, 0.8, 2],
+    skin: [
+      [0.6, 0.76, 0.6, TAN, 0, 0.22, -0.46],
+      [0.54, 0.58, 0.5, '#d8ab74', 0, 0.3, 0.06],
+      [0.6, 0.66, 0.54, TAN, 0, 0.27, 0.54],
+      [0.5, 0.5, 0.18, '#f6e6c0', 0, 0.32, 0.87],
+    ],
+    trim: [
+      [0.46, 0.12, 1.1, '#9c6d44', 0, -0.03, 0.05, 1],
+      [0.4, 0.1, 1.4, '#b07d4a', 0, 0.61, 0.06, 1],
+      [0.46, 0.56, 0.3, MANE, 0, 0.18, -0.8, 1],
+      [0.36, 0.2, 0.3, MANE, 0, -0.14, -0.66, 0],
+      [0.4, 0.14, 0.36, '#b07d4a', 0, 0.64, -0.5, 0],
+    ],
+    head(r, p) {
+      r.box(0.29, 0.32, 0.38, '#8a5f42', 0, 0.02, -0.1).box(0.2, 0.22, 0.36, '#9c7050', 0, -0.05, -0.42);
+      if (p.far < 2) r.box(0.14, 0.12, 0.05, INK, 0, 0, -0.61).box(0.36, 0.36, 0.2, MANE, 0, -0.14, 0.12);
+      eyes(r, p, 0.3, 0.07, -0.16, 0.08);
+      ears(r, p, lugs);
+      if (led) antlers(r, p, ELK_ANTLERS);
+    },
+    tail(r, p) {
+      r.move(0, 0.5, 0.96)
+        .rx(-0.2 - p.alert * 0.5)
+        .box(0.13, 0.2, 0.07, '#f3dfb4', 0, -0.08, 0);
+    },
+  };
+};
 const ELK = elkOf(false);
 const BULL = elkOf(true);
 export const elk = (r: Rig, p: Pose) => beast(r, p, p.look === LEADER ? BULL : ELK);
 
 const DOE = '#cc8850';
 const FLASH = '#fffaf0';
-const deerOf = (led: boolean, spots: boolean): Bones => ({
-  hip: 0.86,
-  fore: 0.42,
-  hind: 0.44,
-  out: 0.14,
-  thick: 0.13,
-  thin: 0.075,
-  hoof: [0.08, 0.12],
-  legs: [DOE, '#9c6238', HOOF],
-  bound: 0.42,
-  neck: { y: 0.3, z: -0.52, long: 0.5, up: 0.95, w: 0.2, h: 0.26, c: DOE },
-  low: 0.72,
-  size: [1.6, 0.6, 1.5],
-  skin: [
-    [0.38, 0.5, 0.42, DOE, 0, 0.14, -0.33],
-    [0.35, 0.4, 0.4, '#d59560', 0, 0.19, 0.04],
-    [0.42, 0.46, 0.42, DOE, 0, 0.17, 0.38],
-  ],
-  trim: [
-    [0.3, 0.1, 0.86, CREAM, 0, -0.03, 0.06, 1],
-    [0.24, 0.07, 1.04, '#b06d3b', 0, 0.41, 0.04, 1],
-    [0.24, 0.3, 0.08, CREAM, 0, 0.06, -0.55, 0],
-    [0.32, 0.36, 0.05, FLASH, 0, 0.16, 0.6, 1],
-    ...(spots
-      ? [-0.34, -0.1, 0.16, 0.4].flatMap((z, i): Block[] =>
-          SIDES.map(s => [
-            0.02,
-            0.07,
-            0.08,
-            CREAM,
-            s * (z > 0.2 || z < -0.2 ? 0.205 : 0.18),
-            0.3 - (i % 2) * 0.13,
-            z,
-            0,
-          ]),
-        )
-      : []),
-  ],
-  head(r, p) {
-    r.box(0.22, 0.23, 0.28, DOE, 0, 0.02, -0.08).box(0.14, 0.14, 0.22, '#dba06c', 0, -0.03, -0.31);
-    if (p.far < 2) r.box(0.1, 0.08, 0.05, INK, 0, 0.01, -0.43);
-    if (!p.far) r.box(0.12, 0.05, 0.16, CREAM, 0, -0.1, -0.31);
-    eyes(r, p, 0.225, 0.05, -0.13, 0.085, true);
-    ears(r, p, 0.1, 0.12, 0.02, 0.11, 0.26, 0.05, DOE, CREAM, 0.95, p.gait > 1 ? 0.7 : 0);
-    if (led) antlers(r, p, 0.06, 0.13, 0, 0.72, 3, '#a8855a');
-  },
-  // Up like a flag when they run, which is what is seen of them from far off.
-  tail(r, p) {
-    const up = Math.max(p.alert * 0.4, p.gait ? p.go : 0);
-    r.move(0, 0.34, 0.58)
-      .rx(mix(-0.25, -2.5, up))
-      .rz(up * Math.sin(p.t * 9) * 0.25)
-      .box(0.13 + up * 0.08, 0.26 + up * 0.08, 0.05, DOE, 0, -0.12, 0.02)
-      .box(0.12 + up * 0.1, 0.26 + up * 0.1, 0.05, FLASH, 0, -0.12, -0.02);
-  },
-});
+const BUCK_ANTLERS: Antlers = { at: [0.06, 0.13, 0], big: 0.72, points: 3, c: '#a8855a' };
+const deerOf = (led: boolean, spots: boolean): Bones => {
+  const lugs: Ears = { at: [0.1, 0.12, 0.02], size: [0.11, 0.26, 0.05], c: DOE, inner: CREAM, out: 0.95 };
+  return {
+    hip: 0.86,
+    fore: 0.42,
+    hind: 0.44,
+    out: 0.14,
+    thick: 0.13,
+    thin: 0.075,
+    hoof: [0.08, 0.12],
+    legs: [DOE, '#9c6238', HOOF],
+    bound: 0.42,
+    neck: { y: 0.3, z: -0.52, long: 0.5, up: 0.95, w: 0.2, h: 0.26, c: DOE },
+    low: 0.72,
+    size: [1.6, 0.6, 1.5],
+    skin: [
+      [0.38, 0.5, 0.42, DOE, 0, 0.14, -0.33],
+      [0.35, 0.4, 0.4, '#d59560', 0, 0.19, 0.04],
+      [0.42, 0.46, 0.42, DOE, 0, 0.17, 0.38],
+    ],
+    trim: [
+      [0.3, 0.1, 0.86, CREAM, 0, -0.03, 0.06, 1],
+      [0.24, 0.07, 1.04, '#b06d3b', 0, 0.41, 0.04, 1],
+      [0.24, 0.3, 0.08, CREAM, 0, 0.06, -0.55, 0],
+      [0.32, 0.36, 0.05, FLASH, 0, 0.16, 0.6, 1],
+      ...(spots
+        ? [-0.34, -0.1, 0.16, 0.4].flatMap((z, i): Block[] =>
+            SIDES.map(s => [
+              0.02,
+              0.07,
+              0.08,
+              CREAM,
+              s * (z > 0.2 || z < -0.2 ? 0.205 : 0.18),
+              0.3 - (i % 2) * 0.13,
+              z,
+              0,
+            ]),
+          )
+        : []),
+    ],
+    head(r, p) {
+      r.box(0.22, 0.23, 0.28, DOE, 0, 0.02, -0.08).box(0.14, 0.14, 0.22, '#dba06c', 0, -0.03, -0.31);
+      if (p.far < 2) r.box(0.1, 0.08, 0.05, INK, 0, 0.01, -0.43);
+      if (!p.far) r.box(0.12, 0.05, 0.16, CREAM, 0, -0.1, -0.31);
+      eyes(r, p, 0.225, 0.05, -0.13, 0.085, true);
+      ears(r, p, lugs, p.gait > 1 ? 0.7 : 0);
+      if (led) antlers(r, p, BUCK_ANTLERS);
+    },
+    // Up like a flag when they run, which is what is seen of them from far off.
+    tail(r, p) {
+      const up = Math.max(p.alert * 0.4, p.gait ? p.go : 0);
+      r.move(0, 0.34, 0.58)
+        .rx(mix(-0.25, -2.5, up))
+        .rz(up * Math.sin(p.t * 9) * 0.25)
+        .box(0.13 + up * 0.08, 0.26 + up * 0.08, 0.05, DOE, 0, -0.12, 0.02)
+        .box(0.12 + up * 0.1, 0.26 + up * 0.1, 0.05, FLASH, 0, -0.12, -0.02);
+    },
+  };
+};
 const DEER = deerOf(false, false);
 const BUCK = deerOf(true, false);
 const FAWN = deerOf(false, true);
@@ -412,6 +437,7 @@ export const deer = (r: Rig, p: Pose) => beast(r, p, p.look === LEADER ? BUCK : 
 // ---- Mountain goat
 const FLEECE = '#f8f4e8';
 const FOLD = '#dcd6c6';
+const GOAT_EARS: Ears = { at: [0.14, 0.1, 0.02], size: [0.08, 0.2, 0.05], c: FLEECE, inner: '#e8bfae', out: 1.5 };
 const GOAT: Bones = {
   hip: 0.72,
   fore: 0.4,
@@ -449,7 +475,7 @@ const GOAT: Bones = {
         .up(0.045, 0.16, 0.05, INK)
         .pop();
     eyes(r, p, 0.285, 0.07, -0.18, 0.07);
-    ears(r, p, 0.14, 0.1, 0.02, 0.08, 0.2, 0.05, FLEECE, '#e8bfae', 1.5);
+    ears(r, p, GOAT_EARS);
   },
   tail(r) {
     r.box(0.12, 0.12, 0.16, FLEECE, 0, 0.42, 0.72);
@@ -458,68 +484,72 @@ const GOAT: Bones = {
 export const goat = (r: Rig, p: Pose) => beast(r, p, GOAT);
 
 // ---- Cow
-const cowOf = (hide: string, patch: string, legs: string): Bones => ({
-  hip: 0.86,
-  fore: 0.7,
-  hind: 0.72,
-  out: 0.28,
-  thick: 0.22,
-  thin: 0.15,
-  hoof: [0.12, 0.19],
-  legs: [hide, legs, HOOF],
-  neck: { y: 0.4, z: -0.88, long: 0.42, up: 0.3, w: 0.38, h: 0.46, c: hide },
-  low: 0.7,
-  size: [2.4, 1, 1.6],
-  skin: [
-    [0.84, 0.78, 0.92, hide, 0, 0.24, -0.46],
-    [0.88, 0.8, 0.96, hide, 0, 0.23, 0.46],
-  ],
-  trim: [
-    [0.86, 0.4, 0.5, patch, 0, 0.42, -0.42],
-    [0.9, 0.46, 0.42, patch, 0, 0.2, 0.42],
-    [0.6, 0.06, 0.5, patch, 0, 0.62, 0.3, 1],
-    [0.9, 0.2, 0.26, patch, 0, -0.02, -0.16, 1],
-    [0.4, 0.2, 0.36, '#f5a9a4', 0, -0.24, 0.5, 1],
-    [0.05, 0.1, 0.05, '#e98d8a', -0.1, -0.36, 0.42, 0],
-    [0.05, 0.1, 0.05, '#e98d8a', 0.1, -0.36, 0.42, 0],
-    [0.05, 0.1, 0.05, '#e98d8a', -0.1, -0.36, 0.58, 0],
-    [0.05, 0.1, 0.05, '#e98d8a', 0.1, -0.36, 0.58, 0],
-  ],
-  head(r, p) {
-    r.box(0.42, 0.42, 0.44, hide, 0, 0.03, -0.12)
-      .box(0.2, 0.43, 0.32, patch === '#fbf5e6' ? patch : hide, 0, 0.032, -0.2)
-      .box(0.4, 0.28, 0.2, '#f5b3aa', 0, -0.09, -0.42);
-    if (p.far < 2) {
-      for (const s of SIDES)
-        r.box(0.08, 0.07, 0.02, '#b8635f', s * 0.1, -0.04, -0.525)
-          .push()
-          .move(s * 0.18, 0.22, -0.02)
-          .rz(-s * 0.5)
-          .up(0.08, 0.2, 0.08, HORN)
+const cowOf = (hide: string, patch: string, legs: string): Bones => {
+  const lugs: Ears = { at: [0.22, 0.12, 0], size: [0.13, 0.26, 0.07], c: hide, inner: '#f5b3aa', out: 1.75 };
+  return {
+    hip: 0.86,
+    fore: 0.7,
+    hind: 0.72,
+    out: 0.28,
+    thick: 0.22,
+    thin: 0.15,
+    hoof: [0.12, 0.19],
+    legs: [hide, legs, HOOF],
+    neck: { y: 0.4, z: -0.88, long: 0.42, up: 0.3, w: 0.38, h: 0.46, c: hide },
+    low: 0.7,
+    size: [2.4, 1, 1.6],
+    skin: [
+      [0.84, 0.78, 0.92, hide, 0, 0.24, -0.46],
+      [0.88, 0.8, 0.96, hide, 0, 0.23, 0.46],
+    ],
+    trim: [
+      [0.86, 0.4, 0.5, patch, 0, 0.42, -0.42],
+      [0.9, 0.46, 0.42, patch, 0, 0.2, 0.42],
+      [0.6, 0.06, 0.5, patch, 0, 0.62, 0.3, 1],
+      [0.9, 0.2, 0.26, patch, 0, -0.02, -0.16, 1],
+      [0.4, 0.2, 0.36, '#f5a9a4', 0, -0.24, 0.5, 1],
+      [0.05, 0.1, 0.05, '#e98d8a', -0.1, -0.36, 0.42, 0],
+      [0.05, 0.1, 0.05, '#e98d8a', 0.1, -0.36, 0.42, 0],
+      [0.05, 0.1, 0.05, '#e98d8a', -0.1, -0.36, 0.58, 0],
+      [0.05, 0.1, 0.05, '#e98d8a', 0.1, -0.36, 0.58, 0],
+    ],
+    head(r, p) {
+      r.box(0.42, 0.42, 0.44, hide, 0, 0.03, -0.12)
+        .box(0.2, 0.43, 0.32, patch === '#fbf5e6' ? patch : hide, 0, 0.032, -0.2)
+        .box(0.4, 0.28, 0.2, '#f5b3aa', 0, -0.09, -0.42);
+      if (p.far < 2) {
+        for (const s of SIDES)
+          r.box(0.08, 0.07, 0.02, '#b8635f', s * 0.1, -0.04, -0.525)
+            .push()
+            .move(s * 0.18, 0.22, -0.02)
+            .rz(-s * 0.5)
+            .up(0.08, 0.2, 0.08, HORN)
+            .pop();
+        r.box(0.46, 0.09, 0.5, '#d9503c', 0, -0.2, 0.12);
+      }
+      if (!p.far) {
+        const swing = Math.sin(p.t * 2.2 + p.n) * 0.12 + Math.sin(p.s * 4) * 0.2 * p.go;
+        r.push()
+          .move(0, -0.26, 0.02)
+          .rz(swing)
+          .box(0.2, 0.2, 0.16, '#ffcf3f', 0, -0.12, 0)
+          .box(0.07, 0.07, 0.07, INK, 0, -0.24, 0)
           .pop();
-      r.box(0.46, 0.09, 0.5, '#d9503c', 0, -0.2, 0.12);
-    }
-    if (!p.far) {
-      const swing = Math.sin(p.t * 2.2 + p.n) * 0.12 + Math.sin(p.s * 4) * 0.2 * p.go;
-      r.push()
-        .move(0, -0.26, 0.02)
-        .rz(swing)
-        .box(0.2, 0.2, 0.16, '#ffcf3f', 0, -0.12, 0)
-        .box(0.07, 0.07, 0.07, INK, 0, -0.24, 0)
-        .pop();
-      if (p.down > 0.6 || p.lie > 0.5) r.box(0.24, 0.05, 0.12, '#7fc04a', 0.08, -0.2 + Math.sin(p.t * 5) * 0.02, -0.52);
-    }
-    eyes(r, p, 0.43, 0.1, -0.2, 0.1, true);
-    ears(r, p, 0.22, 0.12, 0, 0.13, 0.26, 0.07, hide, '#f5b3aa', 1.75);
-  },
-  tail(r, p) {
-    r.move(0, 0.56, 0.96)
-      .rx(-0.12)
-      .rz(Math.sin(p.t * 1.6 + p.n * 2) * 0.35 + nowAndThen(p, 5, 0.6) * 0.8)
-      .box(0.06, 0.6, 0.06, hide, 0, -0.3, 0);
-    if (p.far < 2) r.box(0.13, 0.22, 0.13, patch, 0, -0.66, 0);
-  },
-});
+        if (p.down > 0.6 || p.lie > 0.5)
+          r.box(0.24, 0.05, 0.12, '#7fc04a', 0.08, -0.2 + Math.sin(p.t * 5) * 0.02, -0.52);
+      }
+      eyes(r, p, 0.43, 0.1, -0.2, 0.1, true);
+      ears(r, p, lugs);
+    },
+    tail(r, p) {
+      r.move(0, 0.56, 0.96)
+        .rx(-0.12)
+        .rz(Math.sin(p.t * 1.6 + p.n * 2) * 0.35 + nowAndThen(p, 5, 0.6) * 0.8)
+        .box(0.06, 0.6, 0.06, hide, 0, -0.3, 0);
+      if (p.far < 2) r.box(0.13, 0.22, 0.13, patch, 0, -0.66, 0);
+    },
+  };
+};
 const COWS = [
   cowOf('#fbf5e6', '#33303a', '#fbf5e6'),
   cowOf('#b8683c', '#fbf5e6', '#fbf5e6'),

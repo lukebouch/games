@@ -1,22 +1,10 @@
 // The small ones on the ground and by the water: rabbits, marmots, raccoons, beavers, armadillos, crabs and seals.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { floating } from '../models.ts';
-import {
-  GLINT,
-  INK,
-  SIDES,
-  beast,
-  clamp01,
-  coat,
-  blocks,
-  ears,
-  eyes,
-  mix,
-  nowAndThen,
-  type Block,
-  type Bones,
-  type Pose,
-} from './bones.ts';
+import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from './bones.ts';
+import { ears, eyes, type Ears } from './faces.ts';
+import { beast, type Bones } from './fourlegs.ts';
+import { coat } from './splats.ts';
 import { YOUNG } from './kinds.ts';
 import { BALL, BOLT, HIDE, SLEEP } from './way.ts';
 
@@ -85,6 +73,7 @@ export const rabbit = (r: Rig, p: Pose) => {
 // ---- Marmot
 const MARMOT_C = '#a87a48';
 const GRIZZLE = '#d6bd92';
+const MARMOT_EARS: Ears = { at: [0.1, 0.12, -0.01], size: [0.08, 0.06, 0.05], c: '#6d4c33', out: 0.3 };
 const MARMOT: Bones = {
   hip: 0.17,
   fore: 0.2,
@@ -108,7 +97,7 @@ const MARMOT: Bones = {
     if (p.far < 2) r.box(0.06, 0.05, 0.03, INK, 0, 0.03, -0.25);
     if (!p.far) r.box(0.05, 0.05, 0.02, CREAM, 0, -0.07, -0.225);
     eyes(r, p, 0.24, 0.07, -0.1, 0.05);
-    ears(r, p, 0.1, 0.12, -0.01, 0.08, 0.06, 0.05, '#6d4c33', null, 0.3);
+    ears(r, p, MARMOT_EARS);
   },
   tail(r, p) {
     r.move(0, 0.1, 0.32)
@@ -144,6 +133,7 @@ export const marmot = (r: Rig, p: Pose) => {
 const COON = '#8b8791';
 const RING = '#3a3742';
 const FACE = '#efeaf0';
+const RACCOON_EARS: Ears = { at: [0.12, 0.14, -0.03], size: [0.1, 0.1, 0.05], c: RING, inner: FACE, out: 0.3 };
 const RACCOON: Bones = {
   hip: 0.27,
   fore: 0.2,
@@ -173,7 +163,7 @@ const RACCOON: Bones = {
       r.box(0.05, 0.05, 0.02, GLINT, s * 0.085, 0.05, -0.195).box(0.03, 0.035, 0.025, INK, s * 0.085, 0.045, -0.198);
       if (!p.far) r.box(0.08, 0.08, 0.06, FACE, s * 0.13, -0.05, -0.15);
     }
-    ears(r, p, 0.12, 0.14, -0.03, 0.1, 0.1, 0.05, RING, FACE, 0.3);
+    ears(r, p, RACCOON_EARS);
   },
   tail(r, p) {
     r.move(0, 0.12, 0.32)
@@ -230,6 +220,7 @@ export const raccoon = (r: Rig, p: Pose) => {
 // ---- Beaver
 const PELT = '#85552f';
 const UNDER = '#b98352';
+const BEAVER_EARS: Ears = { at: [0.12, 0.13, 0.02], size: [0.08, 0.06, 0.05], c: '#5e3c25', out: 0.5 };
 const BEAVER: Bones = {
   hip: 0.2,
   fore: 0.24,
@@ -259,7 +250,7 @@ const BEAVER: Bones = {
       .box(0.05, 0.1, 0.03, '#ffb04d', -0.028, -0.125, -0.27)
       .box(0.05, 0.1, 0.03, '#ffa63d', 0.028, -0.125, -0.27);
     eyes(r, p, 0.285, 0.09, -0.12, 0.055);
-    ears(r, p, 0.12, 0.13, 0.02, 0.08, 0.06, 0.05, '#5e3c25', null, 0.5);
+    ears(r, p, BEAVER_EARS);
   },
   // A slap of it on the water says somebody is coming.
   tail(r, p) {
@@ -441,15 +432,19 @@ const sealOf = (c: string, belly: string): Block[] => [
   [0.5, 0.08, 0.8, c, 0, 0.55, 0, 1],
   [0.64, 0.14, 1.06, belly, 0, 0.08, -0.12, 1],
 ];
-const SEALS = [
+/** The colours of a seal: its back, its belly, and its flippers and folds. */
+type Hide = readonly [c: string, belly: string, dark: string];
+const SEALS: readonly Hide[] = [
   ['#8d97a8', '#c8d0dc', '#5c6577'],
   ['#6d6a74', '#a8a4ae', '#46434d'],
   ['#b79f86', '#e6d6c0', '#86705c'],
-] as const;
-const SEAL = SEALS.map(([c, b]) => sealOf(c, b));
+];
+const SEAL = SEALS.map(([c, belly]) => sealOf(c, belly));
+const WHITECOAT: Hide = ['#f7f5f0', '#ffffff', '#d8d4cc'];
+const PUP = sealOf(WHITECOAT[0], WHITECOAT[1]);
 export const seal = (r: Rig, p: Pose) => {
   const pup = p.look === YOUNG;
-  const [c, belly, dark] = pup ? (['#f7f5f0', '#ffffff', '#d8d4cc'] as const) : SEALS[p.n % 3];
+  const hide = pup ? WHITECOAT : SEALS[p.n % 3];
   const skin = pup ? PUP : SEAL[p.n % 3];
   const swims = p.wet > 0.3;
   // On its belly, a heave at a time, or on its back in the sun.
@@ -461,25 +456,30 @@ export const seal = (r: Rig, p: Pose) => {
   if (p.coat.length) coat(r, p, skin, 0, [1.8, 0.8, 0.8]);
   if (!p.far) {
     for (let i = 0; i < 6; i++)
-      r.box(0.64 + (i & 1) * 0.05, 0.07, 0.09, dark, 0, 0.36 - (i % 3) * 0.09, -0.5 + i * 0.17);
+      r.box(0.64 + (i & 1) * 0.05, 0.07, 0.09, hide[2], 0, 0.36 - (i % 3) * 0.09, -0.5 + i * 0.17);
   }
   for (const s of SIDES) {
-    const wave = back ? 0.5 * nowAndThen(p, 5, 1.2, s) : 0;
-    if (p.far < 2)
+    if (p.far < 2) {
+      const wave = back ? 0.5 * nowAndThen(p, 5, 1.2, s) : 0;
       r.push()
         .move(s * 0.3, 0.12, -0.3)
         .rz(-s * (0.35 - hump * 0.6 - wave))
         .ry(-s * (swims ? 0.9 + Math.sin(p.t * 5) * 0.4 * p.go : 0.35))
-        .box(0.36, 0.07, 0.2, dark, s * 0.16, 0, 0.02)
+        .box(0.36, 0.07, 0.2, hide[2], s * 0.16, 0, 0.02)
         .pop();
+    }
     r.push()
       .move(s * 0.1, 0.16, 0.74)
       .ry(s * (0.25 + 0.12 * Math.sin(p.t * 2.4 + p.n)))
       .rx(swims ? Math.sin(p.t * 6) * 0.35 * p.go : 0.15)
-      .box(0.17, 0.06, 0.34, dark, 0, 0, 0.14)
+      .box(0.17, 0.06, 0.34, hide[2], 0, 0, 0.14)
       .pop();
   }
   const up = back ? 0 : mix(0.28, 0.8, Math.max(p.alert, swims ? 0.4 : 0)) * (1 - p.lie * 0.9);
+  sealHead(r, p, hide, up);
+};
+/** Its neck and head, held `up` in radians. */
+function sealHead(r: Rig, p: Pose, [c, belly, dark]: Hide, up: number) {
   const bark = p.alert > 0.5 ? Math.max(0, Math.sin(p.t * 5 + p.n)) : 0;
   r.push()
     .move(0, 0.34, -0.62)
@@ -503,5 +503,4 @@ export const seal = (r: Rig, p: Pose) => {
     if (bark > 0.4) r.box(0.16, 0.08, 0.12, '#c65a62', 0, -0.14, -0.24);
   }
   r.pop();
-};
-const PUP = sealOf('#f7f5f0', '#ffffff');
+}

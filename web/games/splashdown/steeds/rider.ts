@@ -3,7 +3,7 @@
 import { angle, clamp } from '../../../kit/math.ts';
 import type { Hang } from '../screen/given.ts';
 import { out } from '../fleet/solid.ts';
-import { rock, rocking, strideOf } from '../wildlife/bones.ts';
+import { rock, rocking, strideOf } from '../wildlife/gaits.ts';
 import { SPEC, type Name } from './kinds.ts';
 import { SIZE, type Look } from './models.ts';
 

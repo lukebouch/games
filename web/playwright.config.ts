@@ -5,6 +5,9 @@ const port = (process.env.E2E_PORT ??= String(20_000 + Math.floor(Math.random() 
 
 // A CI machine has two cores and no graphics card, so it draws one page at a time, and games that use WebGL take a second or more a frame.
 const ci = !!process.env.CI;
+// Chromium draws without the graphics card unless told otherwise, which made Splashdown's tests ten times slower on a Mac.
+const metal = process.platform === 'darwin' && !ci;
+const args = ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 
 export default defineConfig({
   testDir: 'e2e',
@@ -22,8 +25,14 @@ export default defineConfig({
     actionTimeout: ci ? 60_000 : 20_000,
     // Screenshots would have it draw still more.
     trace: ci ? { mode: 'retain-on-failure', screenshots: false, snapshots: true } : 'off',
-    launchOptions: { args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+    launchOptions: { args },
   },
+  // Tests tagged @software are about drawing without a graphics card, or need it.
+  projects: metal ? [
+    // One at a time, as two starve each other, and first, so that the quick ones run beside them.
+    { name: 'software', grep: /@software/, workers: 1 },
+    { name: 'metal', grepInvert: /@software/, use: { launchOptions: { args: [...args, '--ignore-gpu-blocklist', '--use-angle=metal'] } } },
+  ] : [{ name: 'software' }],
   webServer: {
     command: 'npm run start',
     url: `http://localhost:${port}/`,

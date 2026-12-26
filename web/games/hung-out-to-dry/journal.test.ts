@@ -3,12 +3,26 @@ import assert from 'node:assert/strict';
 import { hungOutToDry, type HungOutToDryMatch } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
+/** What this looks at in a line. Which of it a line has depends on its kind, `k`. */
+type Line = {
+  t: number;
+  k: string;
+  id: number;
+  n: number;
+  skill: number;
+  mode: string;
+  minutes: number;
+  legend: Record<string, string>;
+  players: { id: number; score: number }[];
+  result: unknown;
+  teams: unknown;
+};
 const lines = (m: HungOutToDryMatch) =>
   m
     .journal()!
     .trim()
     .split('\n')
-    .map(l => JSON.parse(l) as { t: number; k: string } & Record<string, any>);
+    .map(l => JSON.parse(l) as Line);
 
 test('a match’s journal says what each line means, who flew, where everyone was, what robots were after and how it ended', () => {
   const t = testMatch(hungOutToDry, 2, { mode: 1, robots: 3, skill: 2, minutes: 2 }, { seed: 3 });

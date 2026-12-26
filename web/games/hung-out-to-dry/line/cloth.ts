@@ -11,7 +11,7 @@ export type Sheet = { left: Pt[]; right: Pt[]; cols: number };
  * `hole` is cut out.
  */
 export type Mark = { how: 'trim' | 'seam' | 'hole'; pts: Pt[]; wide?: number };
-export const PLAIN = 0;
+const PLAIN = 0;
 export const ACROSS = 1;
 export const DOWN = 2;
 export const DOTS = 3;

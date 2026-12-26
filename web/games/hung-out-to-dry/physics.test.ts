@@ -5,6 +5,7 @@ import * as physics from './physics.ts';
 import { GAP, Trail, falling, struck } from './line/line.ts';
 import { Ahead } from './flying/predict.ts';
 import { hungOutToDry } from './match.ts';
+import type { Own, View } from './rules.ts';
 import { lagged } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -143,7 +144,7 @@ test('a browser running ahead agrees with the server in the end', () => {
     t,
     {
       1: {
-        view(v: any, own: any) {
+        view(v: View, own: Own) {
           me.snap(own, v.phase === 'play');
         },
         tick() {

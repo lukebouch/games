@@ -243,7 +243,7 @@ test('what others do to each other is seen once they are seen to be there, and w
       if (!cut && t0.time > 6) {
         cut = true;
         at = t0.m.time;
-        (t0.m as any).cut(s, t0.m.seats.find(2)!, 4, [s.b.x, s.b.y, s.b.z], false);
+        t0.m['cut'](s, t0.m.seats.find(2)!, 4, [s.b.x, s.b.y, s.b.z], false);
       }
       const n = (d.hang.length - 3) / 3;
       if (was.n > n) {
@@ -276,7 +276,7 @@ test('a new player takes over a plane where it was, line and all', () => {
     now += TICK;
     t.tick();
     if (i === 180) {
-      (t.m as any).ctx.settings.robots = 3;
+      t.m['ctx'].settings.robots = 3;
       t.remove(3);
     }
     if (i % 2) {
@@ -515,7 +515,7 @@ test('what is cut off you isn’t yours to catch at once', () => {
       const s = m.seats.find(1)!;
       const d = sky.all.get(1)!;
       if (now > 2 && s.kinds.length === 3) {
-        (m as any).cut(s, m.seats.find(2)!, 1, [s.b.x, s.b.y, s.b.z], false);
+        m['cut'](s, m.seats.find(2)!, 1, [s.b.x, s.b.y, s.b.z], false);
         for (const l of m.loose) Object.assign(l, { x: s.b.x, y: s.b.y + 3, z: s.b.z - 26, vx: 0, vz: 0 });
       }
       for (const l of sky.loose) {
@@ -558,12 +558,12 @@ test('what is cut off you falls from where it hung, though something the server 
           by: 2,
           rest: 0,
         });
-        (m as any).changed = true;
+        m['changed'] = true;
       }
       if (!cut && sky.shown!.players[0].kinds.length === 7) {
         cut = true;
         assert.equal(s.kinds.length, 6);
-        (m as any).cut(s, m.seats.find(2)!, 4, [s.b.x, s.b.y, s.b.z], false);
+        m['cut'](s, m.seats.find(2)!, 4, [s.b.x, s.b.y, s.b.z], false);
       }
       if (fell.length && worst < 0) {
         for (const [j, l] of fell.entries()) {

@@ -6,7 +6,7 @@ import { RATE, TAU, Tape, swell, type Shape } from './tape.ts';
 // ---- what goes on and on
 /** Firings a second as recorded, and how many go into the loop: eight times round seven cylinders. */
 export const FIRING = 23;
-export const ROUND = 56;
+const ROUND = 56;
 /**
  * The engine twice over, beat for beat: easy, and working hard. Seven cylinders, no two alike, one of them lazy, and
  * never quite on time.
@@ -126,19 +126,19 @@ export const handbell = make(1.6, 0.2, t => {
 });
 
 /** A clothespin lets go: its two jaws, and the cloth coming away. */
-export const peg = make(0.22, 0.2, t => {
+const peg = make(0.22, 0.2, t => {
   t.wood(0, t.some(1080, 1350), 1);
   t.wood(t.some(0.014, 0.024), t.some(1400, 1700), 0.5);
   t.cloth(0.012, 0.15, 0.5, t.some(0.9, 1.2));
 });
-export const caught = make(0.42, 0.2, t => {
+const caught = make(0.42, 0.2, t => {
   t.cloth(0, 0.2, 1, 0.8);
   t.hush(0.02, 0.18, { from: 240, to: 130, q: 1.2, vol: 1.2, shape: swell(0.15) });
   t.wicker(0.06, 0.09, 0.16);
   t.cloth(0.13, 0.16, 0.45, 1.2);
 });
 /** Your line goes: a crack, the rope gone slack, the pegs flying, and the washing away behind. */
-export const lost = make(1.25, 0.3, t => {
+const lost = make(1.25, 0.3, t => {
   t.hush(0, 0.014, { from: 3600, to: 2200, q: 0.7, vol: 2.6, shape: u => (1 - u) ** 2 });
   t.wood(0, 640, 1.5);
   t.wood(0.005, 1500, 1.1);
@@ -151,7 +151,7 @@ export const lost = make(1.25, 0.3, t => {
   t.flutter(0.12, 1.02, 11, 2.4, 0.95);
 });
 /** What you cut: one stroke of a blade, the rope parting at the end of it, and lashing away. */
-export const snipped = make(0.95, 0.27, t => {
+const snipped = make(0.95, 0.27, t => {
   t.hush(0, 0.085, { from: 1900, to: 6200, q: 1.7, vol: 1.1, shape: swell(0.78, 1) });
   for (const [f, d] of [
     [2950, 0.024],
@@ -166,14 +166,14 @@ export const snipped = make(0.95, 0.27, t => {
   t.flutter(0.2, 0.72, 13, 1.4, 1.05);
 });
 /** Somebody else's, somewhere else. */
-export const parted = make(0.8, 0.2, t => {
+const parted = make(0.8, 0.2, t => {
   t.wood(0, 700, 1.2);
   t.string(0.003, 220, 0.6, { vol: 3, bright: 0.6, hold: 0.9, slack: 0.6, quick: 0.12 });
   t.lash(0.01, 1.3);
   t.flutter(0.08, 0.69, 11, 1.5);
 });
 /** A clothespin sprung off your fingers, and away. */
-export const sprung = make(0.3, 0.22, t => {
+const sprung = make(0.3, 0.22, t => {
   t.wood(0, t.some(760, 860), 1.3);
   t.wood(0.017, 1320, 0.8);
   t.hush(0.012, 0.25, { from: 900, to: 3000, q: 1.3, vol: 1, shape: swell(0.2, 2.4) });
@@ -189,7 +189,7 @@ export const band = make(0.42, 0.2, t => {
   t.hush(0, 0.006, { from: 2600, to: 1800, q: 0.7, vol: 0.8, shape: u => 1 - u });
 });
 /** One goes by your ear, end over end. */
-export const spun = make(0.36, 0.2, t => {
+const spun = make(0.36, 0.2, t => {
   t.hush(0, 0.36, {
     from: 2700,
     to: 950,
@@ -199,24 +199,24 @@ export const spun = make(0.36, 0.2, t => {
   });
   t.hush(0, 0.36, { from: 700, to: 380, q: 1.2, vol: 0.5, shape: swell(0.45) });
 });
-export const none = make(0.2, 0.16, t => {
+const none = make(0.2, 0.16, t => {
   t.wood(0, 330, 1, 0.8);
   t.wood(0.075, 295, 0.7, 0.8);
   t.wicker(0.01, 0.05, 0.1);
 });
-export const clipped = make(0.13, 0.16, t => {
+const clipped = make(0.13, 0.16, t => {
   t.wood(0, 1500, 0.6, 1.2);
   t.wood(0.03, 1150, 1);
 });
 /** It lights, and pushes. */
-export const shove = make(0.95, 0.24, t => {
+const shove = make(0.95, 0.24, t => {
   t.slide(0, 0.3, { from: 130, to: 62, vol: 0.5, shape: swell(0.08, 1.7) });
   t.hush(0, 0.95, { from: 280, to: 1050, q: 0.9, vol: 1.7, shape: swell(0.24, 1.8) });
   t.hush(0.05, 0.8, { from: 900, to: 2300, q: 0.8, vol: 0.4, shape: swell(0.35, 2) });
   for (let i = 0; i < 5; i++) t.puff(0.02 + i * 0.031, 0.6 - i * 0.06, 1);
 });
 /** It runs dry: a cough, two more, and air going by. */
-export const cough = make(0.8, 0.22, t => {
+const cough = make(0.8, 0.22, t => {
   for (const [at, v] of [
     [0, 1],
     [0.105, 0.62],
@@ -228,7 +228,7 @@ export const cough = make(0.8, 0.22, t => {
   t.hush(0, 0.75, { from: 900, to: 260, q: 0.8, vol: 0.55, shape: swell(0.05, 1.7) });
 });
 /** Right over: canvas and wires, up one side and down the other. */
-export const over = make(0.95, 0.22, t => {
+const over = make(0.95, 0.22, t => {
   t.hush(0, 0.52, { from: 330, to: 1500, q: 0.9, vol: 1, shape: swell(0.72, 1.3) });
   t.hush(0.36, 0.58, { from: 1500, to: 300, q: 0.9, vol: 1, shape: swell(0.16, 1.8) });
   t.hush(0.05, 0.75, { from: 900, to: 1250, q: 14, vol: 0.13, shape: swell(0.5) });
@@ -237,7 +237,7 @@ export const over = make(0.95, 0.22, t => {
   for (let i = 0; i < 4; i++) t.wood(0.24 + i * 0.035, 420 + i * 30, 0.1);
 });
 /** Wheels through heather. */
-export const rasp = make(0.55, 0.22, t => {
+const rasp = make(0.55, 0.22, t => {
   t.slide(0, 0.14, { from: 130, to: 70, vol: 0.5, shape: swell(0.1) });
   t.wood(0, 230, 0.6);
   t.hush(0, 0.5, {
@@ -250,7 +250,7 @@ export const rasp = make(0.55, 0.22, t => {
   for (let i = 0; i < 9; i++) t.wood(t.some(0.01, 0.34), t.some(500, 1700), t.some(0.1, 0.4), 1.4);
 });
 /** Into the top of the sea, and the drops coming down after. */
-export const splashed = make(1.2, 0.22, t => {
+const splashed = make(1.2, 0.22, t => {
   t.slide(0, 0.12, { from: 200, to: 95, vol: 0.4, shape: swell(0.1) });
   t.hush(0, 0.42, { from: 700, to: 1900, q: 0.7, vol: 1.1, shape: swell(0.08, 2) });
   t.hush(0.06, 0.95, { from: 2600, to: 4200, q: 0.7, vol: 0.42, shape: swell(0.12, 2.2) });
@@ -258,7 +258,7 @@ export const splashed = make(1.2, 0.22, t => {
     t.bubble(0.1 + t.some(0, 0.8) ** 1.4, t.some(480, 1500), t.some(0.12, 0.4) * (1 - i / 22));
 });
 /** A thump, sticks and wicker, and canvas coming down on top. What bounces off is heard as it lands. */
-export const wreck = make(1.25, 0.32, t => {
+const wreck = make(1.25, 0.32, t => {
   t.slide(0, 0.36, { from: 140, to: 46, vol: 1.1, shape: swell(0.03, 1.8) });
   t.hush(0, 0.24, { from: 800, to: 240, q: 0.7, vol: 2.4, shape: swell(0.04, 2) });
   for (let i = 0; i < 16; i++) t.wood(t.some(0, 0.42) ** 1.3, t.some(240, 1100), t.some(0.7, 1.7) * (1 - i / 22), 0.8);
@@ -267,33 +267,33 @@ export const wreck = make(1.25, 0.32, t => {
   t.flutter(0.3, 0.8, 9, 1.8, 0.8);
 });
 /** The pilot, out of the smoke like a cork. */
-export const cork = make(0.24, 0.22, t => {
+const cork = make(0.24, 0.22, t => {
   t.slide(0, 0.075, { from: 290, to: 860, vol: 1, shape: u => Math.min(1, u * 16) * Math.exp(-u * 2.6) * (1 - u) });
   t.ring(0, 430, 0.014, 0.6);
   t.hush(0, 0.03, { from: 1500, to: 900, q: 0.8, vol: 0.7, shape: u => (1 - u) ** 2 });
 });
 /** A bed sheet fills with air, a quarter of a second after it is let go, and holds. */
-export const sheet = make(1.5, 0.2, t => {
+const sheet = make(1.5, 0.2, t => {
   t.hush(0, 0.3, { from: 420, to: 1500, q: 0.9, vol: 0.8, shape: swell(0.8, 1) });
   t.slide(0.25, 0.18, { from: 130, to: 74, vol: 0.7, shape: swell(0.12, 1.8) });
   t.cloth(0.24, 0.34, 2.2, 0.55);
   t.flutter(0.5, 0.95, 8, 0.9, 0.7);
 });
 /** What comes off a plane, as it lands: a wheel, on its tire, and sticks with canvas on them. */
-export const tire = make(0.3, 0.2, t => {
+const tire = make(0.3, 0.2, t => {
   t.slide(0, 0.16, { from: 205, to: 128, vol: 1, shape: u => Math.min(1, u * 14) * Math.exp(-u * 3) * (1 - u) });
   t.ring(0, 510, 0.034, 0.34);
   t.ring(0, 1260, 0.018, 0.2);
   t.hush(0, 0.03, { from: 700, to: 400, q: 0.8, vol: 0.5, shape: u => 1 - u });
 });
-export const stick = make(0.3, 0.2, t => {
+const stick = make(0.3, 0.2, t => {
   t.wood(0, t.some(430, 560), 1, 0.9);
   t.wood(t.some(0.03, 0.05), t.some(620, 800), 0.6);
   t.wood(t.some(0.075, 0.1), t.some(500, 700), 0.3);
   t.cloth(0.004, 0.12, 0.5, 0.8);
 });
 /** Bound for the basket: everything on the line through the hoop at once. */
-export const home = make(1.2, 0.22, t => {
+const home = make(1.2, 0.22, t => {
   t.hush(0, 0.8, { from: 320, to: 1500, q: 0.8, vol: 1, shape: swell(0.38, 1.8) });
   t.flutter(0.02, 0.7, 17, 0.7, 1.05);
   t.hush(0.52, 0.26, { from: 230, to: 110, q: 1, vol: 1.5, shape: swell(0.1) });
@@ -313,7 +313,7 @@ export const rim = make(2.2, 0.2, t => {
   t.wicker(0.01, 0.12, 0.3);
 });
 /** The hoop spinning itself small, quicker and quicker. */
-export const whirl = make(0.75, 0.18, t => {
+const whirl = make(0.75, 0.18, t => {
   t.hush(0, 0.72, {
     from: 380,
     to: 1500,
@@ -323,7 +323,7 @@ export const whirl = make(0.75, 0.18, t => {
   });
 });
 /** An engine on a cold evening: the propeller swung once, a cough, another, and it catches, slow at first. */
-export const catching = make(1.75, 0.2, t => {
+const catching = make(1.75, 0.2, t => {
   t.hush(0, 0.24, { from: 320, to: 760, q: 0.9, vol: 0.7, shape: swell(0.6, 1.4) });
   t.wood(0.02, 300, 0.3);
   t.puff(0.3, 0.8, 0.9, 1.2);
@@ -339,21 +339,21 @@ export const catching = make(1.75, 0.2, t => {
   }
 });
 /** Another plane, just gone. */
-export const gust = make(0.9, 0.2, t => {
+const gust = make(0.9, 0.2, t => {
   t.hush(0, 0.9, { from: 1100, to: 260, q: 0.8, vol: 1, shape: swell(0.24, 2) });
   t.hush(0, 0.7, { from: 330, to: 150, q: 1, vol: 0.9, shape: swell(0.3, 2) });
   t.flutter(0.1, 0.5, 14, 0.25, 0.8);
 });
-export const popped = make(0.16, 0.16, t => {
+const popped = make(0.16, 0.16, t => {
   t.bubble(0, 760, 1);
   t.hush(0, 0.008, { from: 4200, to: 3000, q: 0.7, vol: 0.6, shape: u => 1 - u });
   t.bubble(0.028, 1500, 0.35);
 });
-export const suds = make(0.7, 0.13, t => {
+const suds = make(0.7, 0.13, t => {
   for (let i = 0; i < 9; i++) t.bubble(i * 0.06 + t.some(0, 0.05), t.some(480, 1700), t.some(0.3, 1));
 });
 /** Rope through a block. */
-export const pulley = make(0.75, 0.16, t => {
+const pulley = make(0.75, 0.16, t => {
   for (let i = 0, at = 0; i < 9; i++, at += t.some(0.05, 0.085)) {
     t.wood(at, t.some(520, 700), 0.6 + 0.4 * Math.sin(i));
     t.hush(at, 0.06, { from: 900, to: 1200, q: 6, vol: 0.4, shape: swell(0.3) });
@@ -393,7 +393,7 @@ const vowel = (hz: number, small: number) =>
     return much / (i + 1) ** 0.35;
   });
 /** Gulls, a long way off: a few cries, falling. */
-export const gulls = make(3.2, 0.16, t => {
+const gulls = make(3.2, 0.16, t => {
   let at = 0.02;
   // Up quickly, and then falling.
   const bend: Shape = u =>
@@ -414,7 +414,7 @@ export const gulls = make(3.2, 0.16, t => {
   }
 });
 /** Gulls that somebody has just flown through: all of them at once, and cross about it. */
-export const mobbed = make(1.9, 0.18, t => {
+const mobbed = make(1.9, 0.18, t => {
   for (let i = 0; i < 9; i++) {
     const at = 0.02 + i * 0.14 + t.some(0, 0.1);
     const len = t.some(0.1, 0.2);
@@ -430,12 +430,12 @@ export const mobbed = make(1.9, 0.18, t => {
   t.flutter(0, 1.2, 15, 0.22, 1.5);
 });
 /** The bells some of the sheep wear, as they graze. */
-export const grazing = make(3.4, 0.14, t => {
+const grazing = make(3.4, 0.14, t => {
   const each = [1, 1.19, 0.84].map(m => m * t.some(0.97, 1.03));
   for (let i = 0; i < 10; i++) jingle(t, t.some(0, 2.8), 760 * each[Math.floor(t.luck() * 3)], t.some(0.25, 1));
 });
 /** The same sheep with a plane coming: they say so, a big one and then a small one, and run with their bells going. */
-export const bleat = make(2.1, 0.17, t => {
+const bleat = make(2.1, 0.17, t => {
   const baa = (at: number, len: number, f: number, vol: number) => {
     const shake = t.some(8.5, 10.5) * len * Math.PI;
     const bend = t.some(0.05, 0.12);

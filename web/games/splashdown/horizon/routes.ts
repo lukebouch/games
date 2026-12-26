@@ -3,7 +3,7 @@
 
 /** Where along a way round something is, and the way it heads there as a yaw. */
 export type At = { x: number; z: number; yaw: number };
-export type Route = {
+type Route = {
   x: Float32Array;
   z: Float32Array;
   /** How far it is to each, from the first. */ s: Float32Array;
@@ -14,7 +14,7 @@ const FINE = 16;
  * Past each of these and back to the first, by its bearing from the middle of the island in degrees and how far off it
  * is.
  */
-export function route(...by: readonly (readonly [bearing: number, away: number])[]): Route {
+function route(...by: readonly (readonly [bearing: number, away: number])[]): Route {
   const p = by.map(([b, d]) => [Math.sin((b * Math.PI) / 180) * d, -Math.cos((b * Math.PI) / 180) * d]);
   const n = p.length;
   const N = n * FINE;

@@ -13,8 +13,7 @@ import type { At } from './routes.ts';
  */
 const finish = (kind: number) => [kind, 1, 1, 1] as const;
 export const SOLID = finish(0);
-export const GLASS = finish(1);
-export const SPRAY = finish(2);
+const GLASS = finish(1);
 export const GLOW = finish(3);
 export const LAVA = finish(4);
 export const SOFT = finish(5);
@@ -42,7 +41,7 @@ export function liner(b: Boxes, t: number) {
   }
   r.up(1.6, 26, 1.6, '#dfe6ea', 0, 35, -52).up(1.6, 20, 1.6, '#dfe6ea', 0, 15, 82).up(7, 4, 0.8, '#e4573d', 4, 48, -52);
   wake(b, 13, 98, 150);
-  smoke(b, 0, 56, 32, t, 5, 9, 11, 60, '#c9ccd2');
+  smoke(b, t, { y: 56, z: 32, n: 5, size: 9, life: 11, back: 60, colour: '#c9ccd2' });
 }
 export function cargo(b: Boxes, t: number) {
   const r = b.rig;
@@ -65,7 +64,7 @@ export function cargo(b: Boxes, t: number) {
   b.light = SOLID;
   r.up(18, 3, 10, '#f4f1e8', 0, 43, 60).up(8, 16, 7, '#2c5f8a', 0, 34, 71).up(1.5, 16, 1.5, '#f4f1e8', 0, 12, -84);
   wake(b, 14, 82, 110);
-  smoke(b, 0, 52, 71, t, 4, 8, 10, 46, '#a9adb5');
+  smoke(b, t, { y: 52, z: 71, n: 4, size: 8, life: 10, back: 46, colour: '#a9adb5' });
 }
 /** What a hull leaves behind it. */
 function wake(b: Boxes, w: number, z: number, long: number) {
@@ -78,24 +77,14 @@ function wake(b: Boxes, w: number, z: number, long: number) {
   r.up(w * 1.6, 1.2, long * 0.3, '#f3fbfd', 0, -0.2, z + long * 0.13);
   b.light = SOLID;
 }
-/** A trail of it out of a funnel, `n` puffs over `life` seconds, up and away behind. */
-function smoke(
-  b: Boxes,
-  x: number,
-  y: number,
-  z: number,
-  t: number,
-  n: number,
-  size: number,
-  life: number,
-  back: number,
-  c: string,
-) {
+/** Smoke out of a funnel: `n` puffs of it over `life` seconds, up and away for `back` metres behind. */
+type Trail = { y: number; z: number; n: number; size: number; life: number; back: number; colour: string };
+function smoke(b: Boxes, t: number, { y, z, n, size, life, back, colour }: Trail) {
   b.light = SOFT;
   for (let i = 0; i < n; i++) {
     const a = (t / life + i / n) % 1;
     const k = size * (0.5 + a) * min(1, (1 - a) * 4);
-    b.rig.up(k, k * 0.8, k, c, x + sin(i * 2.4) * a * 5, y + a * 18, z + a * back);
+    b.rig.up(k, k * 0.8, k, colour, sin(i * 2.4) * a * 5, y + a * 18, z + a * back);
   }
   b.light = SOLID;
 }
@@ -158,8 +147,10 @@ export function sail(b: Boxes, i: number) {
   b.light = SOLID;
 }
 
-/** Only its back shows, going over and under, behind a head that looks about. */
-/** `spine` is where its way goes, so many metres behind its head. */
+/**
+ * Only its back shows, going over and under, behind a head that looks about. `spine` is where its way goes, so many
+ * metres behind its head.
+ */
 export function serpent(b: Boxes, t: number, spine: (s: number) => At, sea: number) {
   const r = b.rig;
   const y = (s: number) => 5.4 * sin(s / 4.6 - t * 0.9) - 1.4;
@@ -262,43 +253,47 @@ export function bird(b: Boxes, k: number, flap: number, c: string) {
       .box(1.5 * k, 0.16 * k, 0.62 * k, c, s * 0.78 * k)
       .pop();
 }
-/** A whale at `y` over the sea, `nose` up. */
-export function whale(b: Boxes, x: number, y: number, z: number, yaw: number, nose: number, roll: number) {
+/** Where a whale is, and which way: `nose` is how far up that is. */
+type Swims = { x: number; y: number; z: number; yaw: number; nose: number; roll: number };
+export function whale(b: Boxes, { x, y, z, yaw, nose, roll }: Swims) {
   const r = b.rig;
-  const A = '#3f5570';
-  const B = '#e9eef0';
+  const back = '#3f5570';
+  const belly = '#e9eef0';
   b.light = SOLID;
   r.reset().move(x, y, z).ry(yaw).rx(nose).rz(roll);
-  r.box(6.4, 5, 9, A, 0, 0.6, -3)
-    .box(5.4, 4.4, 5, A, 0, 0.4, -9.6)
-    .box(5, 1.6, 12, B, 0, -2.6, -5)
-    .box(5, 4, 6, A, 0, 0.4, 4)
-    .box(3.2, 2.8, 5, A, 0, 0.3, 9)
-    .box(1.7, 1.7, 4, A, 0, 0.4, 13)
-    .box(1.2, 2, 2, A, 0, 3.6, 2);
+  r.box(6.4, 5, 9, back, 0, 0.6, -3)
+    .box(5.4, 4.4, 5, back, 0, 0.4, -9.6)
+    .box(5, 1.6, 12, belly, 0, -2.6, -5)
+    .box(5, 4, 6, back, 0, 0.4, 4)
+    .box(3.2, 2.8, 5, back, 0, 0.3, 9)
+    .box(1.7, 1.7, 4, back, 0, 0.4, 13)
+    .box(1.2, 2, 2, back, 0, 3.6, 2);
   for (const s of SIDES)
     r.push()
       .move(s * 3.2, -1.6, -4)
       .ry(s * 0.5)
       .rz(s * -0.7)
-      .box(7, 0.9, 2.6, B, s * 3.4)
+      .box(7, 0.9, 2.6, belly, s * 3.4)
       .pop()
-      .box(4, 0.8, 2.6, A, s * 2.1, 0.6, 16)
+      .box(4, 0.8, 2.6, back, s * 2.1, 0.6, 16)
       .box(0.6, 0.6, 0.6, '#f7fafb', s * 3.3, 0, -8);
 }
 /** A thing of great and unexplained size, for the bath. */
 export function duck(b: Boxes, t: number) {
   const r = b.rig;
-  const Y = '#ffd22e';
-  const D = '#f0b81e';
+  const yellow = '#ffd22e';
+  const shade = '#f0b81e';
   b.light = SOLID;
   r.move(0, sin(t * 0.8) * 0.5, 0)
     .ry(sin(t * 0.05) * 1.4)
     .rz(sin(t * 0.9) * 0.05);
-  r.up(12, 7, 17, Y, 0, -2, 1).up(9, 2.4, 13, Y, 0, 5, 1.6).up(8, 4, 5, Y, 0, 5, 9).up(5, 3, 3, D, 0, 8.4, 11);
-  for (const s of SIDES) r.up(2.2, 4, 9, D, s * 6.6, 1.2, 2.4);
-  r.up(8.4, 8, 8.4, Y, 0, 7, -4.6)
-    .up(6.4, 1.6, 6.4, Y, 0, 15, -4.6)
+  r.up(12, 7, 17, yellow, 0, -2, 1)
+    .up(9, 2.4, 13, yellow, 0, 5, 1.6)
+    .up(8, 4, 5, yellow, 0, 5, 9)
+    .up(5, 3, 3, shade, 0, 8.4, 11);
+  for (const s of SIDES) r.up(2.2, 4, 9, shade, s * 6.6, 1.2, 2.4);
+  r.up(8.4, 8, 8.4, yellow, 0, 7, -4.6)
+    .up(6.4, 1.6, 6.4, yellow, 0, 15, -4.6)
     .up(5.4, 1.6, 4, '#ff7d2a', 0, 9.6, -10.6)
     .up(4.2, 1, 3, '#e4622a', 0, 8.6, -10);
   for (const s of SIDES) r.up(1, 2.4, 1.8, '#22252c', s * 4.4, 11, -7.2);

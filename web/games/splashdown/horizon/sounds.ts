@@ -1,7 +1,6 @@
 // What carries over kilometres of sea: a volcano, and a ship's horn. Dull and long, as the air takes the edge off.
-import type { Sound } from '../../../engine/sounds.ts';
+import { between, type Sound } from '../../../engine/sounds.ts';
 
-const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** A mountain going up, some way off: a thud you feel, then a rumble that rolls round and dies away. */
 export const eruption: Sound = ({ t, out, tone, hiss, crunch }) => {
   tone({ wave: 'sine', from: 74, to: 26, t, len: 1.5, vol: 0.75, out });

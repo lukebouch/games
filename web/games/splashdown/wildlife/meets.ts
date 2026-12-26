@@ -2,6 +2,7 @@
 // word.
 import { BALL_R } from '../../../engine/numbers.ts';
 import type { Kind } from './kinds.ts';
+import type { Legend } from './legends.ts';
 import type { At } from './way.ts';
 
 /** How far along a ball's way, 0 to 1, it meets an animal's body, turned as it faces, or null. */
@@ -71,4 +72,22 @@ export function through(
     if (a > e) return null;
   }
   return a;
+}
+/** How far along a ball's way it meets any part of a legend, standing or going as `at` has it. */
+export function meetsAny(
+  at: At,
+  { bulk }: Legend,
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+): number | null {
+  let near: number | null = null;
+  for (const [l, w, h, ahead, side, up] of bulk) {
+    const f = through(at, l, w, h, ahead, side, up, ox, oy, oz, dx, dy, dz);
+    if (f !== null && (near === null || f < near)) near = f;
+  }
+  return near;
 }

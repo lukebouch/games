@@ -15,7 +15,8 @@ import { warning } from '../twists/models.ts';
 import { clamp01, mix } from './bones.ts';
 import { giant, hut, log, print, snowball, snowman, type Big } from './giants.ts';
 import * as H from './howls.ts';
-import { met, type Told } from './legend.ts';
+import type { Told } from './legend.ts';
+import { meetsAny } from './meets.ts';
 import { BLOWS, JET, LEGENDS, LETS, PRIZE, RING, RINGS, SPLAT, STRUCK, THROWN, WIND } from './legends.ts';
 import { cellAt, depthAt, floorAt, restAt, type Land } from './land.ts';
 import { BOLT, CALM, CHARGE, GO, HIDE, HURL, LOOK, SPOUT, STAMP, WARN, YIELD, newAt, paceOf, where } from './way.ts';
@@ -674,7 +675,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
       }
     },
     blocks(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {
-      return told && act.length && act[0] !== HIDE ? met(LEGENDS[told.kind], at, ox, oy, oz, dx, dy, dz) : null;
+      return told && act.length && act[0] !== HIDE ? meetsAny(at, LEGENDS[told.kind], ox, oy, oz, dx, dy, dz) : null;
     },
     pins(): Pin[] {
       const q = told?.prize;

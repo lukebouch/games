@@ -8,7 +8,7 @@ import { KINDS as FINDS } from '../gear.ts';
 import { fieldOf } from '../toys/toy.ts';
 import { numberOf, type Name } from './kinds.ts';
 import { Herds } from './herds.ts';
-import { around } from './land.ts';
+import { around, type Land } from './land.ts';
 import { Fable, type Told as Legend } from './legend.ts';
 
 export type Told = {
@@ -36,10 +36,7 @@ export const wildlife = (
   /** Whether the legend was what a ball last met, rather than one of the animals. */
   let big = false;
   let settled = false;
-  let actsView: (readonly number[])[] = w.all.map(a => w.told(a));
-  let coatsView: number[][] = [...w.coat];
-  let loadsView: number[] = [];
-  let wildView: Told['wild'] = fixed({ kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens });
+  const tell = teller(w, kinds);
   return {
     herds: w,
     legend: l,
@@ -47,12 +44,7 @@ export const wildlife = (
       // Bells, gongs and the like are set out after the animals are.
       if (!settled) {
         settled = true;
-        w.land = l.land = around(
-          w.land,
-          (fieldOf(host.world)?.toys ?? []).flatMap(t => t.rounds),
-          (x, z) => w.all.some(a => Math.hypot(a.at.x - x, a.at.z - z) < 4),
-        );
-        for (const a of w.all) a.placed = undefined;
+        l.land = roundToys(host, w);
       }
       w.tick();
       l.tick();
@@ -102,40 +94,41 @@ export const wildlife = (
       w.boom(by, at, reach);
       l.boom(by, at, reach);
     },
-    view() {
-      let dirty = false;
-      const all = w.all;
-      for (let i = 0; i < all.length; i++) {
-        if (actsView[i] !== w.told(all[i])) {
-          actsView = all.map(a => w.told(a));
-          dirty = true;
-          break;
-        }
-      }
-      for (let i = 0; i < w.coat.length; i++) {
-        if (coatsView[i] !== w.coat[i]) {
-          coatsView = [...w.coat];
-          dirty = true;
-          break;
-        }
-      }
-      let loadCount = 0;
-      for (let i = 0; i < all.length; i++) {
-        if (all[i].load) loadCount += 2;
-      }
-      if (loadCount !== loadsView.length || loadCount > 0) {
-        const next: number[] = [];
-        for (let i = 0; i < all.length; i++) {
-          const ld = all[i].load;
-          if (ld) next.push(all[i].i, 1 + FINDS.indexOf(ld.kind));
-        }
-        if (next.length !== loadsView.length || next.some((v, i) => v !== loadsView[i])) {
-          loadsView = next;
-          dirty = true;
-        }
-      }
-      if (dirty) wildView = fixed({ kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens });
-      return { wild: wildView, legend: l.told() };
-    },
+    view: () => ({ wild: tell(), legend: l.told() }),
   };
 };
+
+/** Has the animals go round the toys, but for any that one of them already stands by, and gives the land with those on it. */
+function roundToys(host: Host, w: Herds): Land {
+  const things = (fieldOf(host.world)?.toys ?? []).flatMap(t => t.rounds);
+  w.land = around(w.land, things, (x, z) => w.all.some(a => Math.hypot(a.at.x - x, a.at.z - z) < 4));
+  for (const a of w.all) a.placed = undefined;
+  return w.land;
+}
+
+/** What browsers are told of the animals, which is the very same object for as long as none of it changes. */
+function teller(w: Herds, kinds: number[]): () => Told['wild'] {
+  const { all, dens } = w;
+  let acts = all.map(a => w.told(a));
+  let coats = [...w.coat];
+  let loads: number[] = [];
+  let told = fixed({ kinds, acts, coats, loads, dens });
+  return () => {
+    const moved = all.some((a, i) => acts[i] !== w.told(a));
+    const painted = w.coat.some((c, i) => coats[i] !== c);
+    const carried = loadsOf(w);
+    const loaded = carried.length !== loads.length || carried.some((v, i) => v !== loads[i]);
+    if (!moved && !painted && !loaded) return told;
+    if (moved) acts = all.map(a => w.told(a));
+    if (painted) coats = [...w.coat];
+    if (loaded) loads = carried;
+    told = fixed({ kinds, acts, coats, loads, dens });
+    return told;
+  };
+}
+const NOTHING: number[] = [];
+/** Which of them carry something, and what. */
+function loadsOf({ all }: Herds): number[] {
+  if (!all.some(a => a.load)) return NOTHING;
+  return all.flatMap(a => (a.load ? [a.i, 1 + FINDS.indexOf(a.load.kind)] : []));
+}

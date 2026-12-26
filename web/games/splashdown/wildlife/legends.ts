@@ -1,10 +1,9 @@
 // The legends, one of which is about in each match: what each is, where it lives, what it does to those who bother it,
 // and what is said of it. How it goes about that is in legend.ts.
-import { TICK } from '../../../shared/protocol.ts';
 import type { Kind as Find } from '../gear.ts';
 import type { Home } from './kinds.ts';
 import { DESERT, GRASS, OTHER, ROCK, SAND, SNOW, WOODS, type Needs } from './land.ts';
-import type { Paces } from './way.ts';
+import { ticks, type Paces } from './way.ts';
 
 /**
  * `stamp` sends a ring out over the ground, to be jumped; `hurl` throws something big at where somebody stands; `spout`
@@ -209,7 +208,6 @@ export const LEGENDS: readonly Legend[] = MADE.map(k => ({
   size: k.size.map(n => n * k.big) as unknown as Legend['size'],
 }));
 
-const ticks = (s: number) => Math.round(s / TICK);
 /** Seconds from the start of each to when it happens: long enough to see it coming and be somewhere else. */
 export const WIND = { stamp: 1.15, spout: 1.3, rush: 1.25, hurl: 0.95, bolts: 1.7 } as const;
 /** How fast a ring goes out over the ground and how far, in metres, and how thick it is. */

@@ -43,3 +43,10 @@ test('versus mode spawns at least 2 tanks and awards round win to survivor', () 
   assert.equal(t.view().phase, 'clear');
   assert.equal(m.seats.list[0].wins, 1);
 });
+
+test('master mode upgrades enemy tiers and armored modifier grants 3 armor HP', () => {
+  const t = testMatch(tanksRebirth, 1, { ...G.defaults(), mode: 0, master: 1, modifier: 1 }, { seed: 9 });
+  const v = t.view();
+  assert.equal(v.enemies[0].tier, 'bronze', 'Brown tank should upgrade to Bronze in Master Mode');
+  assert.equal(v.enemies[0].armor, 3, 'Armored modifier should grant 3 armor points');
+});

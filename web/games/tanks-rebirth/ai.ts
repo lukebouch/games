@@ -12,7 +12,7 @@ import {
   type ShellBody,
 } from './physics.ts';
 
-export type TankTarget = { id: number; x: number; y: number; alive: boolean; friendly: boolean };
+export type TankTarget = { id: number; x: number; y: number; vx: number; vy: number; alive: boolean; friendly: boolean };
 export type MineHazard = { id: number; x: number; y: number; timer: number; owner: number };
 
 export type EnemyAIState = {
@@ -35,7 +35,6 @@ export function newEnemyAI(rng: () => number): EnemyAIState {
   };
 }
 
-/** Checks if a step in direction `angle` at distance `dist` hits a wall or solid block. */
 function blockedAhead(x: number, y: number, angle: number, dist: number, grid: GridMap): boolean {
   const nx = x + Math.cos(angle) * dist;
   const ny = y + Math.sin(angle) * dist;
@@ -45,13 +44,32 @@ function blockedAhead(x: number, y: number, angle: number, dist: number, grid: G
   return !!b && isSolidToTank(b.t);
 }
 
-/** Finds a danger vector pointing away from the closest threatening shell or mine. */
+function incomingThreatShell(x: number, y: number, range: number, shells: ShellBody[], selfId: number): ShellBody | null {
+  let best: ShellBody | null = null;
+  let bestD = range;
+  for (const s of shells) {
+    if (!s.alive || s.owner === selfId) continue;
+    const dx = x - s.x, dy = y - s.y;
+    const d = Math.hypot(dx, dy);
+    if (d >= bestD || d < 0.2) continue;
+    const sp = Math.hypot(s.vx, s.vy);
+    if (sp < 0.1) continue;
+    const dot = (dx * s.vx + dy * s.vy) / (d * sp);
+    if (dot > 0.72) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
 function dangerAway(
   x: number,
   y: number,
   dodgeDist: number,
   shells: ShellBody[],
   mines: MineHazard[],
+  mineBlastR: number,
 ): [number, number] | null {
   if (dodgeDist <= 0) return null;
   let bestD = dodgeDist;
@@ -64,12 +82,10 @@ function dangerAway(
     const dx = x - s.x, dy = y - s.y;
     const d = Math.hypot(dx, dy);
     if (d >= bestD || d < 0.05) continue;
-    // Check if shell is actually moving toward us
     const sp = Math.hypot(s.vx, s.vy);
     if (sp < 0.1) continue;
     const dot = (dx * s.vx + dy * s.vy) / (d * sp);
     if (dot < 0.35) continue;
-    // Sidestep perpendicular to shell velocity
     const px = -s.vy / sp, py = s.vx / sp;
     const side = dx * px + dy * py >= 0 ? 1 : -1;
     bestD = d;
@@ -81,7 +97,7 @@ function dangerAway(
   for (const m of mines) {
     const dx = x - m.x, dy = y - m.y;
     const d = Math.hypot(dx, dy);
-    const radius = Math.max(dodgeDist, MINE_BLAST_R + 0.5);
+    const radius = Math.max(dodgeDist, mineBlastR + 0.5);
     if (d < radius && d > 0.05 && (!found || d < bestD)) {
       bestD = d;
       awayX = dx / d;
@@ -95,7 +111,6 @@ function dangerAway(
   return [awayX / len, awayY / len];
 }
 
-/** Tests whether a shot along `angle` passes near any target (and not a friendly first). */
 function shotHitsTarget(
   x: number,
   y: number,
@@ -129,7 +144,15 @@ function shotHitsTarget(
   return null;
 }
 
-/** Computes AI control for an enemy tank of the given tier. */
+export type AIModifierFlags = {
+  deflect: boolean;
+  stationary: boolean;
+  mineBlastR: number;
+  ricochetMult: number;
+  machineGuns: boolean;
+};
+
+/** Computes AI control for any of the 18 Vanilla & Master Mod enemy tank tiers. */
 export function thinkEnemy(
   self: { id: number; x: number; y: number; turret: number; tier: TankTier; shellCd: number; mineCd: number; activeShells: number; activeMines: number },
   ai: EnemyAIState,
@@ -138,21 +161,21 @@ export function thinkEnemy(
   mines: MineHazard[],
   grid: GridMap,
   dt: number,
-  difficulty: number,
+  mods: AIModifierFlags,
   rng: () => number,
 ): Control {
   const spec = TIERS[self.tier];
-  const diffScale = difficulty === 2 ? 1.3 : difficulty === 1 ? 1.15 : 1.0;
+  const shellLimit = mods.machineGuns ? 16 : spec.shellLimit;
+  const ricochets = spec.ricochets * mods.ricochetMult;
 
   ai.moveTimer -= dt;
-  ai.shootTimer -= dt * diffScale;
+  ai.shootTimer -= dt;
   ai.mineTimer -= dt;
   ai.aimTimer -= dt;
 
   const hostiles = targets.filter(t => t.alive && !t.friendly);
   if (!hostiles.length) return { dx: 0, dy: 0, aim: self.turret, fire: false, mine: false };
 
-  // Pick nearest hostile target
   let target = hostiles[0];
   let bestDist = Math.hypot(target.x - self.x, target.y - self.y);
   for (let i = 1; i < hostiles.length; i++) {
@@ -163,15 +186,14 @@ export function thinkEnemy(
   // Movement
   let dx = 0, dy = 0;
   let fleeing = false;
-  if (!spec.stationary) {
-    const away = dangerAway(self.x, self.y, spec.dodgeDist, shells, mines);
+  if (!spec.stationary && !mods.stationary) {
+    const away = dangerAway(self.x, self.y, spec.dodgeDist, shells, mines, mods.mineBlastR);
     if (away) {
       dx = away[0]; dy = away[1];
       fleeing = true;
     } else {
       if (ai.moveTimer <= 0 || blockedAhead(self.x, self.y, ai.moveAngle, 0.95, grid)) {
         ai.moveTimer = 0.8 + rng() * 1.6;
-        // Blend between moving somewhat toward/flanking target and random patrol
         const toTarget = Math.atan2(target.y - self.y, target.x - self.x);
         let picked = ai.moveAngle;
         for (let tries = 0; tries < 8; tries++) {
@@ -190,19 +212,35 @@ export function thinkEnemy(
     }
   }
 
-  // Turret aiming
-  const directAngle = Math.atan2(target.y - self.y, target.x - self.x);
+  // Bullet Blocking / Deflection (VanillaAISystem DoDeflection)
+  if ((spec.deflects || mods.deflect) && self.shellCd <= 0 && self.activeShells < shellLimit) {
+    const threat = incomingThreatShell(self.x, self.y, 5.2, shells, self.id);
+    if (threat) {
+      const ang = Math.atan2(threat.y - self.y, threat.x - self.x);
+      return { dx, dy, aim: ang, fire: true, mine: false };
+    }
+  }
+
+  // Predictive aiming for high-tier tanks
+  let aimX = target.x;
+  let aimY = target.y;
+  if (spec.predicts) {
+    const leadT = Math.min(0.65, bestDist / Math.max(4, spec.shellSpeed));
+    aimX += target.vx * leadT;
+    aimY += target.vy * leadT;
+  }
+
+  const directAngle = Math.atan2(aimY - self.y, aimX - self.x);
   const directLOS = hasLineOfSight(self.x, self.y, target.x, target.y, grid);
   if (ai.aimTimer <= 0) {
-    ai.aimTimer = 0.22 + rng() * 0.25;
+    ai.aimTimer = 0.2 + rng() * 0.24;
     if (directLOS) {
       ai.aimAngle = turn(directAngle + (rng() - 0.5) * spec.aimError * 2);
-    } else if (spec.smartRicochet || difficulty >= 1) {
-      // Probe candidate ricochet angles to find a bank shot
+    } else if (spec.smartRicochet) {
       let foundBank: number | null = null;
-      for (let i = 0; i < 12; i++) {
-        const probe = turn(directAngle + ((i % 2 ? 1 : -1) * Math.ceil((i + 1) / 2)) * 0.28);
-        if (shotHitsTarget(self.x, self.y, probe, Math.max(1, spec.ricochets), grid, targets, self.id) === 'hostile') {
+      for (let i = 0; i < 14; i++) {
+        const probe = turn(directAngle + ((i % 2 ? 1 : -1) * Math.ceil((i + 1) / 2)) * 0.25);
+        if (shotHitsTarget(self.x, self.y, probe, Math.max(1, ricochets), grid, targets, self.id) === 'hostile') {
           foundBank = probe;
           break;
         }
@@ -213,27 +251,24 @@ export function thinkEnemy(
     }
   }
 
-  // Smoothly turn turret toward aimAngle
   const tDiff = turn(ai.aimAngle - self.turret);
-  const nextTurret = turn(self.turret + clamp(tDiff, -spec.turretSpeed * diffScale * dt, spec.turretSpeed * diffScale * dt));
+  const nextTurret = turn(self.turret + clamp(tDiff, -spec.turretSpeed * dt, spec.turretSpeed * dt));
 
-  // Firing decision
   let fire = false;
-  const canFire = self.shellCd <= 0 && self.activeShells < spec.shellLimit && ai.shootTimer <= 0 && (!fleeing || self.tier === 'white');
+  const canFire = self.shellCd <= 0 && self.activeShells < shellLimit && (mods.machineGuns || ai.shootTimer <= 0) && (!fleeing || spec.invisible);
   if (canFire && Math.abs(tDiff) < 0.22) {
-    const hit = shotHitsTarget(self.x, self.y, nextTurret, spec.ricochets, grid, targets, self.id);
+    const hit = shotHitsTarget(self.x, self.y, nextTurret, ricochets, grid, targets, self.id);
     if (hit === 'hostile') {
       fire = true;
-      ai.shootTimer = spec.shellCooldown * (0.75 + rng() * 0.5);
+      ai.shootTimer = mods.machineGuns ? 0.14 : spec.shellCooldown * (0.75 + rng() * 0.5);
     }
   }
 
-  // Mine laying decision
   let mine = false;
   if (spec.mineLimit > 0 && self.mineCd <= 0 && self.activeMines < spec.mineLimit && ai.mineTimer <= 0) {
     ai.mineTimer = 2.0 + rng() * 2.5;
-    const nearCork = corksInBlast(self.x, self.y, MINE_BLAST_R * 0.85, grid).length > 0;
-    const nearFriend = targets.some(t => t.alive && t.friendly && t.id !== self.id && Math.hypot(t.x - self.x, t.y - self.y) < MINE_BLAST_R + 0.5);
+    const nearCork = corksInBlast(self.x, self.y, mods.mineBlastR * 0.85, grid).length > 0;
+    const nearFriend = targets.some(t => t.alive && t.friendly && t.id !== self.id && Math.hypot(t.x - self.x, t.y - self.y) < mods.mineBlastR + 0.5);
     const nearHostile = bestDist < 3.6;
     if (!nearFriend && (nearCork || nearHostile) && rng() < spec.mineChance) {
       mine = true;
@@ -270,7 +305,7 @@ export function thinkPlayerRobot(
   }
 
   let dx = 0, dy = 0;
-  const away = dangerAway(self.x, self.y, 3.4, shells, mines);
+  const away = dangerAway(self.x, self.y, 3.4, shells, mines, MINE_BLAST_R);
   if (away) {
     dx = away[0]; dy = away[1];
   } else {
@@ -320,7 +355,6 @@ export function thinkPlayerRobot(
   if (self.mineCd <= 0 && self.activeMines < 2 && ai.mineTimer <= 0) {
     ai.mineTimer = 3.0 + rng() * 2.5;
     if (corksInBlast(self.x, self.y, MINE_BLAST_R * 0.8, grid).length > 0 && rng() < 0.35) {
-      // Ensure we can escape the blast
       if (!blockedAhead(self.x, self.y, turn(ai.moveAngle + Math.PI), BARREL_LEN + 0.4, grid)) mine = true;
     }
   }

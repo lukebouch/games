@@ -56,3 +56,12 @@ test('corksInBlast finds destructible cork blocks within mine radius', () => {
   assert.equal(hit.length, 1);
   assert.equal(hit[0].c, 10);
 });
+
+test('homing shells steer toward target tank', () => {
+  const sh: P.ShellBody = {
+    id: 1, x: 5, y: 5, vx: 6, vy: 0, kind: 'standard', bounces: 1, homing: true, owner: 99, age: 0.5, alive: true,
+  };
+  const targets = [{ id: 1, x: 8, y: 8, alive: true }];
+  for (let i = 0; i < 10; i++) P.steerHomingShell(sh, targets, 1 / 60);
+  assert.ok(sh.vy > 0.2, 'homing shell should curve downward toward target');
+});

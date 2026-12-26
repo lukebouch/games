@@ -61,7 +61,6 @@ export function moveTank(
       const speed = Math.min(1, mag) * maxSpeed;
       let diff = turn(want - t.body);
       let dir = 1;
-      // Like Wii Play Tanks, reverse smoothly instead of spinning 180 deg in place
       if (Math.abs(diff) > Math.PI * 0.54) {
         diff = turn(want + Math.PI - t.body);
         dir = -1;
@@ -113,7 +112,6 @@ export function resolveTankWalls(t: TankBody, grid: GridMap) {
         t.x += (ox / d) * push;
         t.y += (oy / d) * push;
       } else {
-        // Center is inside block; push out along nearest edge
         const left = t.x - c, right = c + 1 - t.x, top = t.y - r, bot = r + 1 - t.y;
         const m = Math.min(left, right, top, bot);
         if (m === left) t.x = c - TANK_R;
@@ -176,10 +174,38 @@ export type ShellBody = {
   vy: number;
   kind: ShellKind;
   bounces: number;
+  homing?: boolean;
   owner: number;
   age: number;
   alive: boolean;
 };
+
+/** Curves a homing shell toward the nearest target within seeking range. */
+export function steerHomingShell(
+  s: ShellBody,
+  targets: { id: number; x: number; y: number; alive: boolean }[],
+  dt: number,
+  radius = 8.5,
+  turnRate = 2.6,
+) {
+  if (!s.homing || !s.alive || s.age < 0.12) return;
+  let best: { x: number; y: number } | null = null;
+  let bestD = radius;
+  for (const t of targets) {
+    if (!t.alive || t.id === s.owner) continue;
+    const d = Math.hypot(t.x - s.x, t.y - s.y);
+    if (d < bestD) { bestD = d; best = t; }
+  }
+  if (!best) return;
+  const speed = Math.hypot(s.vx, s.vy);
+  if (speed < 0.1) return;
+  const cur = Math.atan2(s.vy, s.vx);
+  const want = Math.atan2(best.y - s.y, best.x - s.x);
+  const diff = turn(want - cur);
+  const next = cur + clamp(diff, -turnRate * dt, turnRate * dt);
+  s.vx = Math.cos(next) * speed;
+  s.vy = Math.sin(next) * speed;
+}
 
 /**
  * Advances a shell by dt with sub-stepping so fast rockets never tunnel through walls.

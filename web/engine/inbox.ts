@@ -12,8 +12,8 @@ export const BURST = 4;
 /** A seq further ahead than this is nonsense. */
 const LEAP = 3600, SPAN = 60;
 
-/** What a game's own bits of Control.b need: those still held in a tick made up without its player, those kept when the browser starts counting again, and those that say something is moved, which must not be lost. */
-export type Bits = { held: number; kept: number; moves?: number };
+/** What a game's own bits of Control.b need: those still held in a tick made up without its player, and those kept when the browser starts counting again. */
+export type Bits = { held: number; kept: number };
 
 export class Inbox {
   private readonly bits: Bits;
@@ -39,11 +39,8 @@ export class Inbox {
     // After a long gap only the newest can still be run in time.
     if (this.queue.length > 2 * SLACK) this.skip(this.queue.length - SLACK);
   }
-  /** Lets go of the oldest few. Where something of theirs was moved to still counts, as their browser has it there from then on. */
-  private skip(n: number) {
-    const { moves = 0 } = this.bits;
-    for (const { k: { b } } of this.queue.splice(0, n)) if (b & moves) { const next = this.queue.find(s => !(s.k.b & moves)); if (next) next.k = { ...next.k, b: next.k.b | b & moves }; }
-  }
+  /** Lets go of the oldest few. */
+  private skip(n: number) { this.queue.splice(0, n); }
   /** What to run this tick: usually one, none in a short gap, a few just after it. Never more than one a tick on the whole. */
   next(): Step[] {
     this.owed = Math.min(SLACK, this.owed + 1);

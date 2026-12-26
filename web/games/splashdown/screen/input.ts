@@ -2,7 +2,7 @@
 // Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that decides what
 // firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used where they fit.
 import { CROUCH, JUMP, MAX_PITCH, type Control } from '../../../engine/control.ts';
-import { DROP, FIRE, GADGET, RELOAD, USE, ZOOM, holding, moving } from '../fight/messages.ts';
+import { DROP, FIRE, GADGET, RELOAD, TOSS, USE, ZOOM, holding } from '../fight/messages.ts';
 import { PISTOL, RPG, type Gun, type Item } from '../fight/numbers.ts';
 import { isGun } from '../fight/guns.ts';
 import { VIEWS } from '../../../engine/behind.ts';
@@ -44,10 +44,10 @@ export class Input {
   gun: Gun = PISTOL;
   /** What is in each of their slots: a gun, something else, or null for nothing. Any of it can be taken in hand at any time. */
   row: readonly (Item | null)[] = [];
-  /** Which are to change places, one pair for each tick, by messages.ts `moving`. */
-  private moves: number[] = [];
-  /** Has the mouse while they put them in order, as it is captured and there is nothing to see of it: how far it went, and its button going down or up. And is told by a controller of two that are to change places. */
-  sorter: { nudge(dx: number, dy: number): void; press(down: boolean): void; shift(from: number, to: number): void } | null = null;
+  /** What Take is for on a touch screen just now is what lies at their feet, and not something to ride, open or use. */
+  finding = false;
+  /** They held one in the bar to put it down. */
+  private dropping = false;
   /** When the wheel last changed what is in hand, as a trackpad's scrolling comes in a stream. */
   private rolled = 0;
   /** With the balloon launcher in hand, the map is up to choose where its balloon comes down, and moving the mouse, the right stick or a finger moves that spot rather than the view. */
@@ -95,15 +95,14 @@ export class Input {
     document.addEventListener('pointerlockerror', () => this.refused?.(), { signal });
     document.addEventListener('mousemove', e => {
       if (!this.locked && !this.mousing) return;
-      if (this.sorting) { if (this.locked) this.sorter!.nudge(e.movementX, e.movementY); return; }
       // Some browsers send a wild jump after capturing the mouse, and now and then later. Real flicks build up.
       const now = performance.now(), n = Math.hypot(e.movementX, e.movementY), most = Math.min(3000, 500 + 3 * (now - this.movedAt < 120 ? this.moved : 0));
       if (now - this.at < 60 || !Number.isFinite(n)) return;
       this.moved = Math.min(n, most); this.movedAt = now;
       if (n <= most) this.turn(e.movementX, e.movementY);
     }, { signal });
-    document.addEventListener('mousedown', e => { if (this.sorting) { if (this.locked && e.button === 0) { this.sorter!.press(true); e.preventDefault(); } } else if (e.button === 0 && (this.locked || this.mousing && e.target === canvas)) { this.mouse = this.clicked = true; if (this.locked) e.preventDefault(); } else if (e.button === 2 && (this.locked || this.mousing && e.target === canvas)) { this.sighting = this.sighted = true; e.preventDefault(); } }, { signal });
-    document.addEventListener('mouseup', e => { if (e.button === 0) { this.mouse = false; this.sorter?.press(false); } else if (e.button === 2) this.sighting = false; }, { signal });
+    document.addEventListener('mousedown', e => { if (e.button === 0 && (this.locked || this.mousing && e.target === canvas)) { this.mouse = this.clicked = true; if (this.locked) e.preventDefault(); } else if (e.button === 2 && (this.locked || this.mousing && e.target === canvas)) { this.sighting = this.sighted = true; e.preventDefault(); } }, { signal });
+    document.addEventListener('mouseup', e => { if (e.button === 0) this.mouse = false; else if (e.button === 2) this.sighting = false; }, { signal });
     canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
     // The wheel goes through what they carry: a notch a step, or a good push on a trackpad.
     document.addEventListener('wheel', e => {
@@ -145,8 +144,6 @@ export class Input {
   /** Whether what you do reaches the game. */
   get active() { return !this.menu && !this.asleep && this.on() && (this.locked || this.loose || device() !== 'keys'); }
   set(p: Partial<Prefs>) { Object.assign(this.prefs, p); kept.set(this.prefs); this.changed(); }
-  /** They are looking at what they have, with the scores up, and the mouse is for putting it in order. */
-  get sorting() { return !!this.row.length && !!this.sorter && this.scores && this.active && device() === 'keys'; }
   release() { this.keys.clear(); this.lower(); this.scores = this.ducked = false; this.tapped.clear(); this.mouse = this.clicked = false; }
   unlock() { this.release(); if (this.locked) document.exitPointerLock(); }
   /** Has the view button while it returns true, in place of changing how they see themselves on foot. */
@@ -202,13 +199,12 @@ export class Input {
     let side = +has('r') - +has('l'), fwd = +has('u') - +has('d'), b = (has('jump') ? JUMP : 0) | (has('crouch') ? CROUCH : 0) | (has('reload') ? RELOAD : 0) | (this.mouse || this.clicked ? FIRE : 0);
     let go = this.tapped.has('jump') || this.clicked, dx = +this.tapped.has('r') - +this.tapped.has('l');
     this.scores = down.has('scores');
-    let press = this.tapped.has('zoom'), drop = this.tapped.has('drop'), gadget = has('gadget');
+    let press = this.tapped.has('zoom'), drop = this.tapped.has('drop'), toss = this.tapped.has('toss') || this.dropping, gadget = has('gadget');
     if (this.active && this.tapped.has('view')) this.turnView();
     if (this.active && this.tapped.has('map')) this.turnMap();
-    if (this.tapped.has('swap')) this.swap();
     this.row.forEach((i, n) => { if (i !== null && this.tapped.has(`slot${n + 1}`)) this.pick(i); });
     let sight = this.sighting || this.sighted;
-    this.sighted = false;
+    this.sighted = this.dropping = false;
     this.tapped.clear(); this.clicked = false;
     if (pad) {
       if (pad.left.x || pad.left.y) { side = pad.left.x; fwd = -pad.left.y; }
@@ -222,8 +218,7 @@ export class Input {
       gadget ||= pad.held('RB');
       if (pad.held('Y')) this.scores = true;
       if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) this.swap(); if (pad.hit('down')) this.turnView(); if (pad.hit('view')) this.turnMap(); if (pad.hit('menu')) this.openMenu();
-        // With the scores up it moves what is in hand along the slots, to put them in order.
-        if (pad.held('Y')) this.shift(+pad.hit('right') - +pad.hit('left')); else drop ||= pad.hit('left'); }
+        drop ||= pad.hit('left'); toss ||= pad.hit('right'); }
       go ||= pad.hit('A'); dx ||= +pad.hit('right', 'RB') - +pad.hit('left', 'LB');
     }
     const ts = this.stick(), t = { fire: this.buttons.fire() || this.buttons.shoot(), jump: this.buttons.jump(), duck: this.buttons.duck(), reload: this.buttons.reload(), zoom: this.buttons.zoom() };
@@ -236,7 +231,7 @@ export class Input {
       this.touchedZoom = t.zoom;
       if (t.jump && this.ducked) this.ducked = false;
       const dropping = this.buttons.drop();
-      if (dropping && !this.touchedDrop) drop = true;
+      if (dropping && !this.touchedDrop) { if (this.finding) toss = true; else drop = true; }
       this.touchedDrop = dropping;
       gadget ||= this.buttons.gadget();
     }
@@ -264,12 +259,15 @@ export class Input {
     this.zoom = this.active && isGun(this.item) && this.item !== RPG && !this.spent && (this.zoomed || sight);
     // Once for each press, like USE.
     if (drop && this.active) b |= DROP;
+    if (toss && this.active) b |= TOSS;
     if (gadget && this.gadget && this.active) b |= GADGET;
-    b |= holding(this.item) | (this.zoom ? ZOOM : 0) | (this.moves.shift() ?? 0);
+    b |= holding(this.item) | (this.zoom ? ZOOM : 0);
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }
   /** Selects something, if they have it. The sights come down. */
   pick(i: Item) { if (isGun(i) && !this.row.includes(i)) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
+  /** Puts something down, or swaps it for what lies there. */
+  drop(i: Item) { this.pick(i); this.dropping = this.item === i; }
   /** The next thing they have, or the one before. */
   private swap(by: 1 | -1 = 1) {
     const l = this.row.filter((i): i is Item => i !== null && this.has(i)), at = l.indexOf(this.item);
@@ -278,24 +276,15 @@ export class Input {
   private has(i: Item) { return this.row.includes(i) && (isGun(i) || !this.only); }
   /** The gun they have, whatever they chose. */
   own(g: Gun) { if (isGun(this.item) && this.item !== g) { this.item = g; this.zoomed = false; } this.gun = g; }
-  /** What is in each of their slots now, with `on` the gun drawn last. What they chose stays chosen while they have it, wherever it is; what has taken its place is in hand in place of it, or else their gun. */
+  /** What is in each of their slots now, with `on` the gun drawn last. What they chose stays chosen while they have it, wherever it goes. Once it is gone, what they swapped it for is in hand, or else their gun. */
   stow(row: readonly (Item | null)[], on: Gun) {
-    const at = this.row.indexOf(this.item);
+    const was = this.row;
     this.row = row;
     if (!row.includes(this.gun)) this.gun = on;
     if (row.includes(this.item)) return;
     this.zoomed = false; this.item = this.gun;
-    const now = row[at];
-    if (now !== undefined && now !== null) this.pick(now);
-  }
-  /** Has what is in two of their slots change places. */
-  move(from: number, to: number) { if (this.row[from] !== this.row[to]) this.moves.push(moving(from, to)); }
-  /** Nothing can be moved for now. */
-  settle() { this.moves.length = 0; }
-  /** Moves what is in hand along by one. */
-  private shift(by: number) {
-    const at = this.row.indexOf(this.item);
-    if (by && at >= 0 && at + by >= 0 && at + by < this.row.length) this.sorter?.shift(at, at + by);
+    const got = row.find(i => i !== null && !was.includes(i));
+    if (was.length && got !== undefined && got !== null) this.pick(got);
   }
   lower() { this.zoomed = this.sighting = this.sighted = this.zoom = false; }
   private touchedDuck = false; private touchedDrop = false;

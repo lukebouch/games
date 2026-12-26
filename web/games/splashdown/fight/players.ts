@@ -11,8 +11,8 @@ export const MOST_REWIND = G.ticks(0.25);
 /** How far one control can move a player's rewind, in ticks. They say what it should be, so it only follows slowly: what they say with a shot hardly counts for that shot, and one late control doesn't throw the rest out. From least to most takes 3 seconds, as long as the countdown. */
 export const FOLLOW = 0.05;
 
-/** What of a control goes on when a tick is made up without its player, what is kept when their browser starts counting again, and what says that something changed slots. */
-const BITS = { held: K.CROUCH | K.ITEM | K.ZOOM, kept: K.ITEM, moves: K.MOVE };
+/** What of a control goes on when a tick is made up without its player and what is kept when their browser starts counting again. */
+const BITS = { held: K.CROUCH | K.ITEM | K.ZOOM, kept: K.ITEM };
 
 export type Seen = { x: number; y: number; z: number; crouch: boolean; shield: boolean };
 export type Player = {

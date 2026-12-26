@@ -10,13 +10,10 @@ import { MACHINE, ODD, PISTOL, RIFLE, RPG, SNIPER, type Gun, type Item } from '.
 
 // ---- Browser to server
 
-/** USE throws or places what is in hand, once for each control that has it. DROP is a press of G and GADGET of E, for whatever each is for just then. ITEM is what is in hand, three bits of it and then two more: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun. */
-export const FIRE = 4, RELOAD = 8, ITEM = 12583024, USE = 128, ZOOM = 256, DROP = 1048576, GADGET = 2097152, MOVE = 1056964608;
+/** USE throws or places what is in hand, once for each control that has it. DROP is a press of G and GADGET of E, for whatever each is for just then. TOSS is a press of Q: what is in hand is swapped for what lies there, or else put down. ITEM is what is in hand, three bits of it and then two more: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun. */
+export const FIRE = 4, RELOAD = 8, ITEM = 12583024, USE = 128, ZOOM = 256, DROP = 1048576, GADGET = 2097152, TOSS = 16777216;
 export const holding = (item: Item) => (item & 7) << 4 | item >> 3 << 22;
 export const itemOf = (k: { b: number }) => (k.b >> 4 & 7 | (k.b >> 22 & 3) << 3) as Item;
-/** What is in one of their slots changes places with what is in another, once for each control that has it, both counted from 0, below 8. The same one twice moves nothing. */
-export const moving = (from: number, to: number) => from << 24 | to << 27;
-export const moveOf = (k: { b: number }): readonly [from: number, to: number] | null => { const from = k.b >> 24 & 7, to = k.b >> 27 & 7; return from === to ? null : [from, to]; };
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
 // ---- Server to browser, 30 times a second. Everything here is filled by the match.

@@ -195,20 +195,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   const input = new Input(canvas, zones, playing, () => cover(), signal);
   // There it hides what they play with, so it is never up before they ask for it.
   if (device() === 'touch') input.prefs.map = false;
-  {
-    /** Has two of their slots change places, if anything can be moved now. */
-    const swap = (from: number, to: number) => {
-      const { row } = input, a = row[from], b = row[to];
-      if (!ahead.me || snap?.phase !== 'play') return false;
-      input.move(from, to);
-      if (a !== null && a !== undefined) isle.like(a, to);
-      if (b !== null && b !== undefined) isle.like(b, from);
-      return true;
-    };
-    const bar = new Hotbar({ use: i => input.pick(i), swap, picture }, signal);
-    hud.sorts(bar);
-    input.sorter = { nudge: (x, y) => bar.nudge(x, y), press: down => bar.press(down), shift: (from, to) => { if (swap(from, to)) bar.sorted(); } };
-  }
+  hud.sorts(new Hotbar({ use: i => input.pick(i), drop: i => input.drop(i), picture }, signal));
   canvas.onclick = () => { if (playing() && !input.active) input.resume(); };
   // In the settings dialog, under Splashdown. Battery saver is there for every game.
   const toggle = (label: string, key: 'invert' | 'raw', o: Partial<Option> = {}): Option => ({ kind: 'switch', label, get: () => input.prefs[key], set: on => input.set({ [key]: on }), ...o } as Option);
@@ -385,6 +372,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
     for (const b of balls) if (!b.b && b.seq <= o.ack) b.spent = true;
     if (ahead.me) { const { gun } = ahead.me; if (held !== null && held !== gun) { draw = 1; kick = 0; tell(S.swap, 0.16); } held = gun; } else held = null;
     input.only = !o.me || v.phase === 'ready';
+    input.finding = isle.finding();
     if (isle.row()) stowed(v.phase === 'play'); else if (o.me) input.own(o.me.gun);
     if (fresh && o.me) arrive(v, first);
     if (!o.me && !dead && ahead.life < 0) { dead = true; diedAt = now; killer = o.by ?? 0; chased = 0; fallen = null; input.stand(); input.pick(input.gun); }
@@ -397,20 +385,16 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   }
   /** What was in each of their slots when last looked at in play. */
   let had: readonly (G.Item | null)[] | null = null;
-  /** Tells the controls what is in which slot, and finds a place for whatever is new. */
+  /** Tells the controls what is in which slot, and takes in hand a gun they find. */
   function stowed(play: boolean) {
     const row = isle.row()!, was = had, count = (r: typeof row) => r.reduce<number>((n, i) => n + +(i !== null), 0);
     input.stow(row, ahead.me!.gun);
-    if (!play) { input.settle(); return; }
+    if (!play) return;
     had = row;
     if (was === row) return;
     // Whatever they find is better than the pistol they came with, though not one they had to put a gun down for, which is in hand already.
     const found = was && input.item === G.PISTOL && count(row) > count(was) ? row.find(i => i !== null && P.isGun(i) && !was.includes(i)) : null;
     if (found !== null && found !== undefined) input.pick(found);
-    row.forEach((i, n) => {
-      const to = i === null || was?.includes(i) ? null : isle.likes(i);
-      if (to !== null && to !== n && row[to] === null) input.move(n, to);
-    });
   }
   let held: G.Gun | null = null;
   /** What they have to throw and set down. */
@@ -1238,12 +1222,12 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   /** What is in their slots, for the bar, looked up a few times a second and whenever they do something about it. */
   let bar: Slots | null = null, barNext = 0;
   function carried(now: number): Slots | null {
-    const m = ahead.me, row = isle.row(), sort = input.sorting ? input.locked ? 'point' as const : 'free' as const : device() === 'pad' ? input.scores ? 'pad' as const : null : input.menu || boardOn ? 'free' as const : null;
+    const m = ahead.me, row = isle.row();
     if (!m || !row) return null;
-    if (bar && now < barNext && bar.on === input.item && bar.sort === sort && bar.slots.every((s, i) => (s?.item ?? null) === row[i])) return bar;
+    if (bar && now < barNext && bar.on === input.item && bar.slots.every((s, i) => (s?.item ?? null) === row[i])) return bar;
     barNext = now + 0.07;
     const guns = P.bagOf(m), things = isle.things();
-    return bar = { on: input.item, sort, worn: isle.worn(), slots: row.map(item => {
+    return bar = { on: input.item, worn: isle.worn(), slots: row.map(item => {
       if (item === null) return null;
       const g = guns.find(h => h.gun === item), t = things.find(t => t.item === item);
       if (!g) return t ? { item, name: t.name, gold: false, full: null, left: '', spare: `×${t.n}` } : null;

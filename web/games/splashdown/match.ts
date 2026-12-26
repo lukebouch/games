@@ -140,7 +140,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private readonly jumps = new Jumps(this);
   /** Which of STANDS each person started from. */
   private readonly stands = new Map<number, number>();
-  /** What a press of G would go to for each person, as `Own.use` tells them, looked into every few ticks. */
+  /** What is plainest to press G or Q for, for each person, as `Own.use` tells them, looked into every few ticks. */
   private readonly meant = new Map<number, string>();
   /** Ticks since the plane set off, and which one it did at. */
   private aloft = 0; private since = 0;
@@ -351,11 +351,11 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };
   }
-  /** Everything a press of G could go to, for them, the plainest first: a part, or null for what lies at their feet. */
-  private uses(p: Player, k?: K.Control): (Part | null)[] {
+  /** Everything there is for them to press G for, the plainest first: a part, or null for what lies at their feet, which is for Q. */
+  private uses(p: Player): (Part | null)[] {
     const all: [number, Part | null][] = [];
     for (const q of this.having('reach')) { const at = q.reach(p); if (at) all.push([plainly(p, at), q]); }
-    const [find] = this.finds.swaps(p, k);
+    const [find] = this.finds.swaps(p);
     if (find) all.push([plainly(p, { x: find.p[0], z: find.p[2] }), null]);
     return all.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   }
@@ -411,7 +411,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   protected move(p: Player, k: K.Control): boolean {
     const b = jumper(p), up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks);
     if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid); }
-    if (!up && k.b & K.DROP && !this.having('press').some(q => !q.reach && q.press(p))) for (const q of this.uses(p, k)) if (q ? q.press!(p) : this.finds.take(p, k)) break;
+    if (!up && k.b & K.DROP && !this.having('press').some(q => !q.reach && q.press(p))) for (const q of this.uses(p)) if (q?.press!(p)) break;
+    if (!up && k.b & K.TOSS && !(b.drive || b.seat || b.rail || b.mount || b.line || b.glide || b.tumble || b.whirl || b.snow) && !this.finds.take(p, k)) this.finds.toss(p, k);
     for (const q of this.having('moved')) q.moved(p, k);
     return ball;
   }

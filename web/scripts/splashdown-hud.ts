@@ -10,14 +10,14 @@ const root = fileURLToPath(new URL('..', import.meta.url)), [dir, ...only] = pro
 if (!dir) throw new Error('Say which folder to draw into');
 type Scene = Record<string, unknown> & { size?: [number, number] };
 const WIDE: [number, number] = [1600, 900], LAPTOP: [number, number] = [1024, 600], LAND: [number, number] = [844, 390], TALL: [number, number] = [390, 780];
-const play = { feed: true, tags: true, say: 'Golden key found', state: { meters: [{ label: 'Breath', n: 0.6, c: '#49bccb' }, { label: 'Soaked', n: 0.2, c: '#ff8a1f', low: true }], radio: 'Ranger Radio: a great wave is coming in from the west. Get off the beach.', lesson: 'Press G to swap your Drencher for the Long Shot' }, worn: ['Wings', 'Spring boots'] };
+const play = { feed: true, tags: true, say: 'Golden key found', state: { meters: [{ label: 'Breath', n: 0.6, c: '#49bccb' }, { label: 'Soaked', n: 0.2, c: '#ff8a1f', low: true }], radio: 'Ranger Radio: a great wave is coming in from the west. Get off the beach.', lesson: 'Press Q to swap your Drencher for the Long Shot' }, worn: ['Wings', 'Spring boots'] };
 const SCENES: Record<string, Scene> = {
   play, 'play-5': { ...play, day: 5 }, 'play-8': { ...play, day: 8 }, 'play-14': { ...play, day: 14 }, 'play-big': { ...play, size: [2560, 1440] }, 'play-laptop': { ...play, size: LAPTOP },
   plain: { tags: true }, solo: { solo: true, tags: true }, drop: { state: { idle: true, status: '109 m up · 18 left · The ring closes in 3:08' } }, hit: { hit: 'out' }, wet: { hit: 'wet', state: { gap: 26 } },
   ready: { v: { phase: 'ready', left: 3 }, state: { status: 'Clear noon · Pick a place to land' } }, warn: { own: { outside: 420 }, state: { way: 'It is behind you' }, day: 5 },
   out: { own: { out: 'splat', by: -2, back: undefined }, state: { alive: false, cam: true, watch: { id: -2, more: true, turns: 'Be a seagull' } }, feed: true }, mask: { mask: true, own: { out: 'splat', by: -2 }, state: { alive: false } },
   scope: { state: { scoped: true } }, spyglass: { state: { scoped: true, wide: true } },
-  scores: { state: { scores: true }, sort: 'point' }, 'scores-solo': { solo: true, state: { scores: true } }, said: { said: true, sketch: true },
+  scores: { state: { scores: true } }, 'scores-solo': { solo: true, state: { scores: true } }, said: { said: true, sketch: true },
   menu: { menu: true }, 'menu-slow': { menu: true, slow: true, day: 8 }, options: { menu: true, options: true, day: 5 }, load: { load: true }, 'load-8': { load: true, day: 8 },
   map: { map: true }, 'map-5': { map: true, day: 5 }, 'map-8': { map: true, day: 8 }, 'map-14': { map: true, day: 14 }, aim: { map: true, aim: true },
   end: { end: true, v: { phase: 'over' } }, 'end-solo': { end: true, solo: true, v: { phase: 'over' }, day: 8 }, 'end-robots': { end: true, solo: true, robots: true, v: { phase: 'over' }, own: { out: 'splat', by: -2 } }, 'end-robots-big': { end: true, solo: true, robots: true, v: { phase: 'over' }, own: { out: 'splat', by: -2 }, size: [2560, 1440] }, 'end-robots-laptop': { end: true, solo: true, robots: true, v: { phase: 'over' }, own: { out: 'splat', by: -2 }, size: LAPTOP }, 'end-lost': { end: true, v: { phase: 'over', won: ['Blue'] }, size: LAPTOP },

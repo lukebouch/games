@@ -23,14 +23,14 @@ float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a *
 
 export class Heavens {
   private dome: Mesh;
-  private tex: WebGLRenderTarget;
+  private strip: WebGLRenderTarget;
   private paint: ShaderMaterial;
   private gl: WebGLRenderer;
   constructor(gl: WebGLRenderer, scene: Scene, strong: boolean) {
     this.gl = gl;
-    this.tex = new WebGLRenderTarget(strong ? 2048 : 1024, strong ? 768 : 384, { depthBuffer: false });
-    this.tex.texture.wrapS = RepeatWrapping;
-    weather.sky.value = this.tex.texture;
+    this.strip = new WebGLRenderTarget(strong ? 2048 : 1024, strong ? 768 : 384, { depthBuffer: false });
+    this.strip.texture.wrapS = RepeatWrapping;
+    weather.sky.value = this.strip.texture;
     const u = {
       sun: { value: V(...look.SUN).normalize() },
       sc: { value: new Color(look.LIGHT.sun) },
@@ -67,7 +67,7 @@ void main() {
     const mat = new ShaderMaterial({
       side: BackSide,
       depthWrite: false,
-      uniforms: { t: { value: this.tex.texture } },
+      uniforms: { t: { value: this.strip.texture } },
       vertexShader:
         'varying vec3 d; void main() { d = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }',
       fragmentShader:
@@ -81,15 +81,15 @@ void main() {
   }
   /** Again when the graphics card has lost it. */
   repaint() {
-    const g = new PlaneGeometry(2, 2);
-    const q = new Mesh(g, this.paint);
-    const s = new Scene();
-    q.frustumCulled = false;
-    s.add(q);
-    this.gl.setRenderTarget(this.tex);
-    this.gl.render(s, new OrthographicCamera());
+    const all = new PlaneGeometry(2, 2);
+    const quad = new Mesh(all, this.paint);
+    const scene = new Scene();
+    quad.frustumCulled = false;
+    scene.add(quad);
+    this.gl.setRenderTarget(this.strip);
+    this.gl.render(scene, new OrthographicCamera());
     this.gl.setRenderTarget(null);
-    g.dispose();
+    all.dispose();
   }
   /** It goes wherever the camera does. */
   update(cam: Vector3) {
@@ -99,6 +99,6 @@ void main() {
     this.paint.dispose();
     (this.dome.material as ShaderMaterial).dispose();
     this.dome.geometry.dispose();
-    this.tex.dispose();
+    this.strip.dispose();
   }
 }

@@ -110,13 +110,13 @@ export function scenery(pen: Pen) {
   const things = [...trees(pen), ...houses(pen), ...bridge(pen)].sort((a, b) => b.far - a.far);
   const high: number[] = Array(FINE + 1).fill(level);
   let next = 0;
-  let back = rowAt(pen, 0);
   for (let i = 0; i < ROWS; i++) {
+    // Not kept from the strip before: the ground is rounded a little once it has been asked for.
+    const back = rowAt(pen, i);
     const front = rowAt(pen, i + 1);
     strip(pen, back, front);
     ridge(pen, front, high);
     for (; next < things.length && things[next].far > front.far; next++) things[next].draw();
-    back = front;
   }
 }
 

@@ -1,11 +1,11 @@
 // How laundry is drawn. Each piece is the same square of cloth, bent, cut out and dyed on the graphics card.
 import { CanvasTexture, DoubleSide, type Material } from 'three';
 import { painted, weather } from '../scene/paint.ts';
-import { ACROSS_, LAUNDRY, TALL } from './cloth.ts';
+import { WIDEST, LAUNDRY, TALL } from './cloth.ts';
 
 /** Pixels to a unit in the picture of seams and trim, and how much of it each kind has. */
 const FINE = 196;
-const CELL = [ACROSS_ * 2, TALL + 0.1] as const;
+const CELL = [WIDEST * 2, TALL + 0.1] as const;
 /** The kinds are laid out so many to a row. */
 const WIDE = 5;
 const HIGH = Math.ceil(LAUNDRY.length / WIDE);

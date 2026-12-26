@@ -326,7 +326,7 @@ class Flight implements Screen<rules.View, rules.Own> {
     const at = land.spots()[hoop.at];
     const leaving = hoop.left < rules.WARN;
     const wanted = (this.plane(this.viewer.watched)?.kinds.length ?? 0) > 0;
-    this.world.hoops.put(at, leaving ? land.spots()[hoop.next] : null, hoop.left, wanted, now, dt);
+    this.world.hoops.put({ at, next: leaving ? land.spots()[hoop.next] : null, left: hoop.left, wanted }, now, dt);
     if (replaying()) return;
     const idle = wanted ? 5 : 0;
     this.moments.lather(at, leaving ? 5 + (rules.WARN - hoop.left) * 1.6 : idle, dt);
@@ -343,12 +343,12 @@ class Flight implements Screen<rules.View, rules.Own> {
       this.speaker.tell(sounds.start);
     }
     const runs = shown.phase === 'play' || (idle && sky.untilStart < RUNS);
-    engine.set(
-      plane?.on && !atHoop && runs ? plane.v / physics.CRUISE : 0,
-      pilot.boosting || !!((plane?.flags ?? 0) & rules.BOOSTING),
-      this.plane(watched)?.kinds.length ?? 0,
+    engine.set({
+      v: plane?.on && !atHoop && runs ? plane.v / physics.CRUISE : 0,
+      boost: pilot.boosting || !!((plane?.flags ?? 0) & rules.BOOSTING),
+      many: this.plane(watched)?.kinds.length ?? 0,
       idle,
-    );
+    });
     this.ears.frame(dt, cam, shown, sky.all, atHoop || shown.phase === 'over' ? 0 : watched, watched);
     this.passing.frame(cam, shown.players, sky.all, watched);
     this.pins.whizz(cam, ctx.myId);

@@ -20,11 +20,9 @@ const WEIGHTS = { line: 0.5, tail: 0.36, chase: 0.2, home: 0.2, late: 0.24 };
  * from there.
  */
 export const OPENING = 0.75;
-/**
- * A line this long is a full one as far as the music goes. Someone this near, in metres, is felt. Homeward is this near
- * the hoop.
- */
+/** A line this long is a full one as far as the music goes. */
 const LONG = 16;
+/** Someone this near, in metres, is felt, and homeward is this near the hoop. */
 const NEAR = 130;
 const HOME = 260;
 /** Seconds to come most of the way to what it should be, louder and quieter. */
@@ -38,16 +36,16 @@ export function tailing(me: Omit<Flyer, 'n'>, them: Omit<Flyer, 'n'>) {
   const dx = them.x - me.x;
   const dy = them.y - me.y;
   const dz = them.z - me.z;
-  const d = Math.hypot(dx, dy, dz);
-  if (d > NEAR || d < 1) return 0;
-  const behind = (dx * Math.sin(me.yaw) + dz * Math.cos(me.yaw)) / d;
-  const aimed = (dx * Math.sin(them.yaw) + dz * Math.cos(them.yaw)) / d;
-  return clamp(behind + 0.35, 0, 1) * clamp(aimed * 1.6 - 0.4, 0, 1) * Math.min(1, 1.5 * (1 - d / NEAR));
+  const far = Math.hypot(dx, dy, dz);
+  if (far > NEAR || far < 1) return 0;
+  const behind = (dx * Math.sin(me.yaw) + dz * Math.cos(me.yaw)) / far;
+  const aimed = (dx * Math.sin(them.yaw) + dz * Math.cos(them.yaw)) / far;
+  return clamp(behind + 0.35, 0, 1) * clamp(aimed * 1.6 - 0.4, 0, 1) * Math.min(1, 1.5 * (1 - far / NEAR));
 }
 /** 0 to 1. `left` is how many seconds of the match there are. */
 export function intensity(me: Flyer, others: readonly Flyer[], hoop: { x: number; z: number }, left: number) {
   const line = 1 - Math.exp((-me.n / LONG) * 2);
-  const most = (f: (o: Flyer) => number) => others.reduce((m, o) => Math.max(m, f(o)), 0);
+  const most = (worth: (other: Flyer) => number) => others.reduce((m, other) => Math.max(m, worth(other)), 0);
   // An empty line has nothing to lose, but whoever is near is still company. Someone with a line, ahead, is a chase.
   const tail = most(o => tailing(me, o)) * (0.35 + 0.65 * line);
   const chase = most(o => tailing(o, me) * Math.min(1, o.n / 6));

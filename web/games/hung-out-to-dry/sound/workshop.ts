@@ -20,13 +20,11 @@ const give = (name: string, seed: number, made: Float32Array | Float32Array[]) =
 here.onmessage = ({ data: order }) => {
   // What goes on all the time, then one of everything, then the rest.
   for (const [name, make] of Object.entries(foley.LOOPS)) give(name, 0, make());
-  for (let seed = 1, more = true; more; seed++) {
-    more = false;
-    for (const name of Object.keys(order) as (keyof Order)[]) {
-      if (seed <= order[name]) {
-        more = true;
-        give(name, seed, foley.ALL[name](seed));
-      }
+  const names = Object.keys(order) as (keyof Order)[];
+  const most = Math.max(...Object.values(order));
+  for (let seed = 1; seed <= most; seed++) {
+    for (const name of names) {
+      if (seed <= order[name]) give(name, seed, foley.ALL[name](seed));
     }
   }
   here.postMessage(null);

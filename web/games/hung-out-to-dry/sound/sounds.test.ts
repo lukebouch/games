@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as foley from './foley.ts';
 import { FAR, Handful, Run, carried, doppler, gap, side } from './hearing.ts';
+import { RATE } from './tape.ts';
 import { scaleTone, type Cue } from '../../../shared/music.ts';
 import '../music.ts';
 
@@ -15,7 +16,7 @@ const has = (d: Float32Array, hz: number) => {
   let a = 0;
   let b = 0;
   for (let i = 0; i < d.length; i++) {
-    const p = (2 * Math.PI * hz * i) / foley.RATE;
+    const p = (2 * Math.PI * hz * i) / RATE;
     a += d[i] * Math.cos(p);
     b += d[i] * Math.sin(p);
   }

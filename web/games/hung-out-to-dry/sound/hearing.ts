@@ -6,12 +6,12 @@ import { clamp } from '../../../kit/math.ts';
 export const FAR = 230;
 const SOUND = 340;
 /** How much of an engine is left at a distance. */
-export const carried = (d: number) => Math.max(0, 1 / (1 + (d / 24) ** 2) - 1 / (1 + (FAR / 24) ** 2));
+export const carried = (far: number) => Math.max(0, 1 / (1 + (far / 24) ** 2) - 1 / (1 + (FAR / 24) ** 2));
 /** How much higher or lower something sounds that comes nearer at `closing` metres a second. */
 export const doppler = (closing: number) => clamp(SOUND / (SOUND - clamp(closing, -160, 120)), 0.68, 1.5);
-/** How far to the right of straight ahead something `d` off is, -1 to 1. */
-export const side = (cam: { x: number; z: number; yaw: number }, x: number, z: number, d: number) =>
-  ((x - cam.x) * Math.cos(cam.yaw) - (z - cam.z) * Math.sin(cam.yaw)) / Math.max(8, d);
+/** How far to the right of straight ahead something `far` off is, -1 to 1. */
+export const side = (cam: { x: number; z: number; yaw: number }, x: number, z: number, far: number) =>
+  ((x - cam.x) * Math.cos(cam.yaw) - (z - cam.z) * Math.sin(cam.yaw)) / Math.max(8, far);
 
 /**
  * A run of things taken: each is the next note up the scale, until it is broken off, or gets too high and goes round

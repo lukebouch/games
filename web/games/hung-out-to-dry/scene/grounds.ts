@@ -54,6 +54,31 @@ export const streams = () =>
     { pts: stream(-204, 256), wide: 0.45 },
   ]);
 
+type Door = { x: number; z: number };
+/** Further than this from every other, a door has no path. */
+const FURTHEST = 95;
+/** Every door on one side of the fjord, and the end of every quay. */
+const doors = (side: number): Door[] =>
+  [
+    ...land.houses(),
+    ...land.quays().map(q => ({ x: q.x - Math.sin(q.yaw) * 4, z: q.z - Math.cos(q.yaw) * 4 })),
+    land.CHURCH,
+    land.LIGHT,
+  ].filter(p => (p.x - land.fjord(p.z)) * side > 0);
+/** From one to the other, wandering a little on the way. */
+function path(a: Door, b: Door): Pts {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 4);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const f = i / steps;
+    const loose = Math.sin(f * Math.PI) * 7;
+    const x = a.x + (b.x - a.x) * f;
+    const z = a.z + (b.z - a.z) * f;
+    return [
+      x + (land.lumps(x * 0.05, z * 0.05) - 0.48) * loose * 2,
+      z + (land.lumps(z * 0.05 + 9, x * 0.05) - 0.48) * loose * 2,
+    ];
+  });
+}
 /**
  * From every door to the nearest one already reached, which leaves each side of the fjord joined up with no way round
  * twice.
@@ -61,128 +86,105 @@ export const streams = () =>
 function paths(): Pts[] {
   const all: Pts[] = [];
   for (const side of [-1, 1]) {
-    const left = [
-      ...land.houses(),
-      ...land.quays().map(q => ({ x: q.x - Math.sin(q.yaw) * 4, z: q.z - Math.cos(q.yaw) * 4 })),
-      ...[land.CHURCH, land.LIGHT].map(p => ({ x: p.x, z: p.z })),
-    ]
-      .filter(p => (p.x - land.fjord(p.z)) * side > 0)
-      .map(p => ({ x: p.x, z: p.z, d: Infinity, to: null as { x: number; z: number } | null }));
-    let at = left.shift();
-    while (at) {
-      let best = -1;
-      left.forEach((p, i) => {
-        const d =
-          Math.hypot(p.x - at!.x, p.z - at!.z) + 2 * Math.abs(land.ground(p.x, p.z) - land.ground(at!.x, at!.z));
-        if (d < p.d) {
-          p.d = d;
-          p.to = at!;
-        }
-        if (best < 0 || p.d < left[best].d) best = i;
-      });
-      const next = best < 0 ? undefined : left.splice(best, 1)[0];
-      if (next?.to && next.d < 95) {
-        const a = next.to;
-        const n = Math.ceil(Math.hypot(next.x - a.x, next.z - a.z) / 4);
-        const pts: Pts = [];
-        for (let i = 0; i <= n; i++) {
-          const f = i / n;
-          const k = Math.sin(f * Math.PI) * 7;
-          const x = a.x + (next.x - a.x) * f;
-          const z = a.z + (next.z - a.z) * f;
-          pts.push([
-            x + (land.lumps(x * 0.05, z * 0.05) - 0.48) * k * 2,
-            z + (land.lumps(z * 0.05 + 9, x * 0.05) - 0.48) * k * 2,
-          ]);
-        }
-        all.push(pts);
+    const [first, ...rest] = doors(side);
+    const left = rest.map(({ x, z }) => ({ x, z, far: Infinity, from: first }));
+    let last = first;
+    while (left.length) {
+      let next = left[0];
+      for (const door of left) {
+        const climb = Math.abs(land.ground(door.x, door.z) - land.ground(last.x, last.z));
+        const far = Math.hypot(door.x - last.x, door.z - last.z) + 2 * climb;
+        if (far < door.far) Object.assign(door, { far, from: last });
+        if (door.far < next.far) next = door;
       }
-      at = next;
+      left.splice(left.indexOf(next), 1);
+      if (next.far < FURTHEST) all.push(path(next.from, next));
+      last = next;
     }
   }
   return all;
 }
 
 const ACROSS = 640;
+const UNIT = land.SIZE / ACROSS;
 const REACH = 8;
+/** What each of the four numbers of a pixel says: how near a path, how near a stream, which field, and if any. */
+const [PATH, STREAM, FIELD, ANY_FIELD] = [0, 1, 2, 3];
+const cell = (at: number) => clamp(Math.floor(at), 0, ACROSS - 1);
+/** Where a place is in a field, from its middle: along its rows and across them. */
+function within({ x, z, yaw }: Field, px: number, pz: number) {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  return { along: (px - x) * c - (pz - z) * s, across: (px - x) * s + (pz - z) * c };
+}
 /**
  * How near each place is to a path (red) and to a stream (green), from 0 at REACH metres off to 1 on it, and which
- * field it is in (blue) and how far across that (alpha).
+ * field it is in (blue) and whether it is in any (alpha).
  */
 export class Marks {
   readonly tex: DataTexture;
-  private d = new Uint8Array(ACROSS * ACROSS * 4);
+  private pixels = new Uint8Array(ACROSS * ACROSS * 4);
   constructor() {
-    const { d } = this;
-    const unit = land.SIZE / ACROSS;
-    const cells = (x0: number, x1: number, z0: number, z1: number, f: (x: number, z: number, o: number) => void) => {
-      const i0 = clamp(Math.floor((x0 + land.HALF) / unit), 0, ACROSS - 1);
-      const i1 = clamp(Math.ceil((x1 + land.HALF) / unit), 0, ACROSS - 1);
-      const j0 = clamp(Math.floor((z0 + land.HALF) / unit), 0, ACROSS - 1);
-      const j1 = clamp(Math.ceil((z1 + land.HALF) / unit), 0, ACROSS - 1);
-      for (let j = j0; j <= j1; j++) {
-        for (let i = i0; i <= i1; i++)
-          f((i + 0.5) * unit - land.HALF, (j + 0.5) * unit - land.HALF, (j * ACROSS + i) * 4);
-      }
-    };
-    const line = (pts: Pts, chan: number, most: (k: number) => number) => {
-      for (let k = 1; k < pts.length; k++) {
-        const [ax, az] = pts[k - 1];
-        const [bx, bz] = pts[k];
-        const ux = bx - ax;
-        const uz = bz - az;
-        const l = ux * ux + uz * uz || 1;
-        const far = REACH * most(k / pts.length);
-        cells(
-          Math.min(ax, bx) - far,
-          Math.max(ax, bx) + far,
-          Math.min(az, bz) - far,
-          Math.max(az, bz) + far,
-          (x, z, o) => {
-            const f = clamp(((x - ax) * ux + (z - az) * uz) / l, 0, 1);
-            const n = 255 * (1 - Math.hypot(x - ax - ux * f, z - az - uz * f) / far);
-            if (n > d[o + chan]) d[o + chan] = n;
-          },
-        );
-      }
-    };
-    for (const p of paths()) line(p, 0, () => 1);
-    for (const s of streams()) line(s.pts, 1, f => Math.max(0.5, s.wide * (0.4 + 1.2 * Math.sqrt(f))));
-    FIELDS.forEach((f, n) => {
-      const c = Math.cos(f.yaw);
-      const s = Math.sin(f.yaw);
-      const r = Math.hypot(f.long, f.wide);
-      cells(f.x - r, f.x + r, f.z - r, f.z + r, (x, z, o) => {
-        const u = (x - f.x) * c - (z - f.z) * s;
-        const v = (x - f.x) * s + (z - f.z) * c;
-        if (Math.abs(u) < f.long && Math.abs(v) < f.wide) {
-          d[o + 2] = 60 * (n + 1);
-          d[o + 3] = 255;
-        }
-      });
-    });
-    const tex = (this.tex = new DataTexture(d, ACROSS, ACROSS, RGBAFormat));
-    tex.minFilter = tex.magFilter = LinearFilter;
-    tex.needsUpdate = true;
+    for (const p of paths()) this.line(p, PATH, () => 1);
+    for (const { pts, wide } of streams())
+      this.line(pts, STREAM, f => Math.max(0.5, wide * (0.4 + 1.2 * Math.sqrt(f))));
+    FIELDS.forEach((field, i) => this.field(field, i));
+    this.tex = new DataTexture(this.pixels, ACROSS, ACROSS, RGBAFormat);
+    this.tex.minFilter = this.tex.magFilter = LinearFilter;
+    this.tex.needsUpdate = true;
   }
-  /** Whether nothing should grow there. */
+  /** Every pixel between two corners, with where the middle of it is and where its numbers are. */
+  private each(x0: number, x1: number, z0: number, z1: number, mark: (x: number, z: number, o: number) => void) {
+    const left = cell((x0 + land.HALF) / UNIT);
+    const right = clamp(Math.ceil((x1 + land.HALF) / UNIT), 0, ACROSS - 1);
+    const top = cell((z0 + land.HALF) / UNIT);
+    const bottom = clamp(Math.ceil((z1 + land.HALF) / UNIT), 0, ACROSS - 1);
+    for (let j = top; j <= bottom; j++) {
+      for (let i = left; i <= right; i++)
+        mark((i + 0.5) * UNIT - land.HALF, (j + 0.5) * UNIT - land.HALF, (j * ACROSS + i) * 4);
+    }
+  }
+  /** `wide` is how wide it is so far along, from 0 to 1. */
+  private line(pts: Pts, channel: number, wide: (f: number) => number) {
+    const { pixels } = this;
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, az] = pts[k - 1];
+      const [bx, bz] = pts[k];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const long = dx * dx + dz * dz || 1;
+      const reach = REACH * wide(k / pts.length);
+      this.each(
+        Math.min(ax, bx) - reach,
+        Math.max(ax, bx) + reach,
+        Math.min(az, bz) - reach,
+        Math.max(az, bz) + reach,
+        (x, z, o) => {
+          const f = clamp(((x - ax) * dx + (z - az) * dz) / long, 0, 1);
+          const near = 255 * (1 - Math.hypot(x - ax - dx * f, z - az - dz * f) / reach);
+          if (near > pixels[o + channel]) pixels[o + channel] = near;
+        },
+      );
+    }
+  }
+  private field(field: Field, i: number) {
+    const { x: fx, z: fz, long, wide } = field;
+    const reach = Math.hypot(long, wide);
+    this.each(fx - reach, fx + reach, fz - reach, fz + reach, (x, z, o) => {
+      const { along, across } = within(field, x, z);
+      if (Math.abs(along) >= long || Math.abs(across) >= wide) return;
+      this.pixels[o + FIELD] = 60 * (i + 1);
+      this.pixels[o + ANY_FIELD] = 255;
+    });
+  }
+  /** Whether nothing should grow there: on a path, in a stream, or within reach of a fence. */
   bare(x: number, z: number) {
     const o =
-      (clamp(Math.floor(((z + land.HALF) / land.SIZE) * ACROSS), 0, ACROSS - 1) * ACROSS +
-        clamp(Math.floor(((x + land.HALF) / land.SIZE) * ACROSS), 0, ACROSS - 1)) *
-      4;
-    const { d } = this;
-    // Nor within reach of a fence.
-    return (
-      d[o] > 175 ||
-      d[o + 1] > 40 ||
-      FIELDS.some(f => {
-        const c = Math.cos(f.yaw);
-        const s = Math.sin(f.yaw);
-        const a = x - f.x;
-        const b = z - f.z;
-        return Math.abs(a * c - b * s) < f.long + 3 && Math.abs(a * s + b * c) < f.wide + 3;
-      })
-    );
+      (cell(((z + land.HALF) / land.SIZE) * ACROSS) * ACROSS + cell(((x + land.HALF) / land.SIZE) * ACROSS)) * 4;
+    if (this.pixels[o + PATH] > 175 || this.pixels[o + STREAM] > 40) return true;
+    return FIELDS.some(field => {
+      const { along, across } = within(field, x, z);
+      return Math.abs(along) < field.long + 3 && Math.abs(across) < field.wide + 3;
+    });
   }
 }

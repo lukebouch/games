@@ -7,7 +7,7 @@ import { reportError } from '../../shared/client/report.ts';
 import * as rules from './rules.ts';
 import { Piece, Rope } from './hud/ink.ts';
 import { LEARNING, RULE, flown } from './hud/lesson.ts';
-import { tutorial } from './hud/tutorial.ts';
+import { tutorial } from './tutorial/tutorial.ts';
 import { wire } from './wire.ts';
 import art from './art.svg';
 import type { Context, Screen } from '../../kit/game.ts';

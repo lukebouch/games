@@ -10,7 +10,7 @@ export type Sheet = { left: Pt[]; right: Pt[]; cols: number };
  * Something sewn or knitted on: a line or a filled shape. `trim` is in the other color, `seam` is a shade darker, and
  * `hole` is cut out.
  */
-type Mark = { how: 'trim' | 'seam' | 'hole'; pts: Pt[]; wide?: number };
+export type Mark = { how: 'trim' | 'seam' | 'hole'; pts: Pt[]; wide?: number };
 export const PLAIN = 0;
 export const ACROSS = 1;
 export const DOWN = 2;

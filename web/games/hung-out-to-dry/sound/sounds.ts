@@ -61,25 +61,25 @@ export const rehearse = () => stock(HOW_MANY);
 
 /** One, at a time after the sound begins. */
 function play(k: Kit, out: AudioNode, what: keyof Order, vol: number, at = 0, rate = 1) {
-  const b = one(what);
-  if (!b) return;
-  const g = out.context.createGain();
-  g.gain.value = vol;
-  g.connect(out);
-  k.sample(b, k.t + Math.max(0, at), g, rate);
+  const sound = one(what);
+  if (!sound) return;
+  const gain = out.context.createGain();
+  gain.gain.value = vol;
+  gain.connect(out);
+  k.sample(sound, k.t + Math.max(0, at), gain, rate);
 }
 /** A tuned one, at a pitch in hertz. */
 const note = (k: Kit, out: AudioNode, what: keyof Order, hz: number, vol: number, at = 0) =>
   play(k, out, what, vol, at, hz / TUNED);
 /** Somewhere else: as loud as `vol`, and duller the quieter, as distance does. */
 function away(k: Kit, vol: number) {
-  const f = k.out.context.createBiquadFilter();
-  const g = k.out.context.createGain();
-  f.frequency.value = 500 + 11000 * vol ** 1.4;
-  f.Q.value = 0;
-  g.gain.value = vol;
-  f.connect(g).connect(k.out);
-  return f;
+  const dull = k.out.context.createBiquadFilter();
+  const gain = k.out.context.createGain();
+  dull.frequency.value = 500 + 11000 * vol ** 1.4;
+  dull.Q.value = 0;
+  gain.gain.value = vol;
+  dull.connect(gain).connect(k.out);
+  return dull;
 }
 const from = (k: Kit, vol: number | undefined) => (vol === undefined ? k.out : away(k, vol));
 
@@ -89,9 +89,9 @@ const up = (k: Kit, i: number) => k.step(i) * 4;
 const near = (k: Kit, hz: number) => {
   let best = 0;
   for (let i = 0; i < 3; i++) {
-    const f = k.n(i);
-    const o = f * 2 ** Math.round(Math.log2(hz / f));
-    if (Math.abs(Math.log2(o / hz)) < Math.abs(Math.log2(best / hz))) best = o;
+    const note = k.n(i);
+    const octave = note * 2 ** Math.round(Math.log2(hz / note));
+    if (Math.abs(Math.log2(octave / hz)) < Math.abs(Math.log2(best / hz))) best = octave;
   }
   return best;
 };
@@ -120,20 +120,20 @@ export const grab =
   (n: number, vol?: number): Sound =>
   k => {
     const out = from(k, vol);
-    const i = [0, 2, 4][n % 3];
-    const one = (vol === undefined ? yours : theirs).next(k.t);
-    if (!one || (vol !== undefined && one.i)) return;
-    if (one.i) {
-      play(k, out, 'caught', 0.2, one.wait, some(1.05, 1.25));
-      note(k, out, 'harp', up(k, 2 + one.i * 2), 0.32, one.wait + 0.08);
+    const mine = vol === undefined;
+    const turn = (mine ? yours : theirs).next(k.t);
+    if (!turn || (!mine && turn.i)) return;
+    if (turn.i) {
+      play(k, out, 'caught', 0.2, turn.wait, some(1.05, 1.25));
+      note(k, out, 'harp', up(k, 2 + turn.i * 2), 0.32, turn.wait + 0.08);
       return;
     }
     play(k, out, 'caught', 0.62, 0, some(0.92, 1.08));
-    if (vol === undefined) {
-      note(k, out, 'harp', up(k, i), 0.36, 0.03);
-      note(k, out, 'harp', up(k, i + 2), 0.4, 0.1);
-      note(k, out, 'bar', up(k, i + 2), 0.18, 0.1);
-    }
+    if (!mine) return;
+    const step = [0, 2, 4][n % 3];
+    note(k, out, 'harp', up(k, step), 0.36, 0.03);
+    note(k, out, 'harp', up(k, step + 2), 0.4, 0.1);
+    note(k, out, 'bar', up(k, step + 2), 0.18, 0.1);
   };
 /** A line letting go. Yours is the one to hear over anything. Without `vol` and not yours, it was you that cut it. */
 export const cut =
@@ -218,21 +218,17 @@ export const crash =
       k.duck();
     }
   };
+const LANDS = { wheel: 'tire', stick: 'stick', sea: 'splashed' } as const;
 /**
  * A piece of a plane as it lands: a wheel, or else sticks, or into the sea, which is a small splash. `hard` is how fast
  * it came down.
  */
 export const clatter =
-  (what: 'wheel' | 'stick' | 'sea', hard: number, vol: number): Sound =>
-  k =>
-    play(
-      k,
-      away(k, vol),
-      what === 'wheel' ? 'tire' : what === 'stick' ? 'stick' : 'splashed',
-      Math.min(0.6, hard * 0.035),
-      0,
-      what === 'sea' ? some(1.3, 1.6) : some(0.9, 1.15),
-    );
+  (what: keyof typeof LANDS, hard: number, vol: number): Sound =>
+  k => {
+    const rate = what === 'sea' ? some(1.3, 1.6) : some(0.9, 1.15);
+    play(k, away(k, vol), LANDS[what], Math.min(0.6, hard * 0.035), 0, rate);
+  };
 export const roll: Sound = k => play(k, k.out, 'over', 0.62, 0, some(0.96, 1.06));
 export const boost: Sound = k => play(k, k.out, 'shove', 0.6, 0, some(0.96, 1.05));
 /** The boost has run out. */
@@ -313,8 +309,8 @@ export const toll =
   (vol: number): Sound =>
   k => {
     const out = away(k, vol);
-    const n = Math.random() < 0.5 ? 2 : 3;
-    for (let i = 0; i < n; i++) note(k, out, 'bell', k.n(0) * 4, 0.9 - i * 0.12, i * 1.7);
+    const strokes = Math.random() < 0.5 ? 2 : 3;
+    for (let i = 0; i < strokes; i++) note(k, out, 'bell', k.n(0) * 4, 0.9 - i * 0.12, i * 1.7);
   };
 /** The lap of honor begins: the village rings for whoever won, and there are bubbles. */
 export const honor: Sound = k => {

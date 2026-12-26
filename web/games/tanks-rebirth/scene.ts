@@ -96,7 +96,7 @@ const SHADOW_GEO = new PlaneGeometry(0.95, 0.95);
 const MARK_PLANE_GEO = new PlaneGeometry(0.9, 0.9);
 const MARK_BAR_GEO = new BoxGeometry(0.76, 0.025, 0.14);
 
-const FBX_TANK_SCALE = 1 / 35; // 35 FBX units = 1 cell (1.0m)
+const FBX_TANK_SCALE = 1 / 25; // Chassis is ~20x8x24 FBX units -> ~0.80x0.32x0.96m per 1.0m cell
 
 export class ArenaScene {
   private display: Display;
@@ -377,10 +377,11 @@ export class ArenaScene {
       opacity: 1,
     });
     const shadowMat = new MeshBasicMaterial({
-      color: '#000000',
+      color: '#ffffff',
       map: this.shadowTex ?? undefined,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.55,
+      depthWrite: false,
     });
 
     // Clear fallback children from hull & turret
@@ -388,8 +389,9 @@ export class ArenaScene {
     while (rig.turret.children.length) rig.turret.remove(rig.turret.children[0]);
     rig.turret.position.set(0, 0, 0);
 
-    const clone = tmpl.clone(true);
-    // Align TanksRebirth FBX forward (+Z in model) to +X in our rig
+    // Align TanksRebirth FBX forward (+Z in model) to +X in our rig.
+    // Use plain Mesh(m.geometry, mat) instead of cloning SkinnedMesh, because the FBX
+    // rig's bone root has a 100x scale that would otherwise blow up the tank 100x.
     const align = new Group();
     align.scale.setScalar(FBX_TANK_SCALE);
     align.rotation.y = Math.PI / 2;
@@ -399,23 +401,24 @@ export class ArenaScene {
     turretAlign.rotation.y = Math.PI / 2;
 
     const meshes: Mesh[] = [];
-    clone.traverse(o => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
+    tmpl.traverse(o => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
 
     let cannonObj: Object3D = turretAlign;
     for (const m of meshes) {
-      const copy = m.clone();
-      copy.castShadow = m.name !== 'Shadow';
-      copy.receiveShadow = m.name !== 'Shadow';
       if (m.name === 'Shadow') {
-        copy.material = shadowMat;
-        copy.position.y += 0.3;
+        const copy = new Mesh(m.geometry, shadowMat);
+        copy.position.y = 0.2;
         align.add(copy);
       } else if (m.name === 'Cannon') {
-        copy.material = fbxMat;
+        const copy = new Mesh(m.geometry, fbxMat);
+        copy.castShadow = true;
+        copy.receiveShadow = true;
         turretAlign.add(copy);
         cannonObj = copy;
       } else {
-        copy.material = fbxMat;
+        const copy = new Mesh(m.geometry, fbxMat);
+        copy.castShadow = true;
+        copy.receiveShadow = true;
         align.add(copy);
       }
     }
@@ -428,12 +431,20 @@ export class ArenaScene {
     // Attach real armor.fbx plate if loaded
     const armorTmpl = this.templates.get('armor.fbx');
     if (armorTmpl) {
-      const a = armorTmpl.clone(true);
-      a.scale.setScalar(FBX_TANK_SCALE * 1.1);
-      a.position.set(0, 0.25, 0);
-      a.visible = false;
-      rig.hull.add(a);
-      rig.armorMesh = a;
+      const armorGrp = new Group();
+      armorGrp.scale.setScalar(FBX_TANK_SCALE * 1.05);
+      armorGrp.rotation.y = Math.PI / 2;
+      const armorMat = new MeshLambertMaterial({ color: '#d0d8e0' });
+      armorTmpl.traverse(o => {
+        if ((o as Mesh).isMesh) {
+          const copy = new Mesh((o as Mesh).geometry, armorMat);
+          copy.castShadow = true;
+          armorGrp.add(copy);
+        }
+      });
+      armorGrp.visible = false;
+      rig.hull.add(armorGrp);
+      rig.armorMesh = armorGrp;
     } else {
       const a = new Mesh(UNIT_BOX, new MeshLambertMaterial({ color: '#d0d8e0' }));
       a.scale.set(0.84, 0.16, 0.66);
@@ -633,7 +644,8 @@ export class ArenaScene {
       rig.root.position.set(x, 0, y);
       rig.hull.rotation.y = -body;
       rig.turret.rotation.y = -turret;
-      if (!rig.fbxLoaded) rig.cannon.position.x = 0.36 - recoil * 0.14;
+      if (rig.fbxLoaded) rig.cannon.position.z = -recoil * 3.2;
+      else rig.cannon.position.x = 0.36 - recoil * 0.14;
       rig.armorMesh.visible = armor > 0;
       for (const m of rig.mats) m.opacity = opacity;
     };
@@ -665,9 +677,15 @@ export class ArenaScene {
         const col = sh.homing ? '#ff44cc' : sh.kind === 'rocket' ? '#ff5524' : sh.kind === 'trailed' ? '#4cff72' : '#f2d98d';
         const mat = new MeshLambertMaterial({ color: col, emissive: sh.kind === 'rocket' ? '#7a1f00' : '#3d300c' });
         if (bulletTmpl) {
-          const g = bulletTmpl.clone(true);
-          g.scale.setScalar(0.00045);
-          g.traverse(o => { if ((o as Mesh).isMesh) { (o as Mesh).material = mat; (o as Mesh).castShadow = true; } });
+          const g = new Group();
+          g.scale.setScalar(0.045);
+          bulletTmpl.traverse(o => {
+            if ((o as Mesh).isMesh) {
+              const copy = new Mesh((o as Mesh).geometry, mat);
+              copy.castShadow = true;
+              g.add(copy);
+            }
+          });
           m = g;
         } else {
           const mesh = new Mesh(SHELL_GEO, mat);
@@ -702,13 +720,15 @@ export class ArenaScene {
         const root = new Group();
         const ledMat = new MeshBasicMaterial({ color: '#ebe449' });
         if (mineTmpl) {
-          const g = mineTmpl.clone(true);
-          g.scale.setScalar(0.022);
-          g.traverse(o => {
+          const g = new Group();
+          g.scale.setScalar(0.03);
+          const mMat = new MeshLambertMaterial({ color: '#8f887d' });
+          const sMat = new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false });
+          mineTmpl.traverse(o => {
             if ((o as Mesh).isMesh) {
-              (o as Mesh).material = o.name === 'shadow'
-                ? new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3 })
-                : new MeshLambertMaterial({ color: '#8f887d' });
+              const copy = new Mesh((o as Mesh).geometry, o.name === 'shadow' ? sMat : mMat);
+              copy.castShadow = o.name !== 'shadow';
+              g.add(copy);
             }
           });
           root.add(g);

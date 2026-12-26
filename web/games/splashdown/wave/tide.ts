@@ -10,7 +10,7 @@ import { EVERY, LONG, STEPS, Surge } from './wave.ts';
  * How many steps back it can still be asked about, as a browser goes back to what the server last said and on from
  * there.
  */
-export const KEPT = 20;
+const KEPT = 20;
 /** The water after one step: how high it stands in each cell, or DRY, and which way it runs in the middle of it. */
 export type Still = {
   n: number;

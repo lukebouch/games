@@ -1,11 +1,10 @@
 // The great wave as it is heard: the lighthouse's siren and the gulls first, a rumble that is felt before it is seen,
 // the roar as it breaks, and the hiss of it draining off the beach.
-import type { Sound } from '../../../engine/sounds.ts';
+import { between, type Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 /** Seconds that one piece of a noise that goes on lasts. The next starts halfway, and the two fade into each other. */
 export const PIECE = 1.6;
-const between = (low: number, high: number) => low + Math.random() * (high - low);
 type Kit = Parameters<Sound>[0];
 function dull({ out }: Kit, hz: number) {
   const f = out.context.createBiquadFilter();

@@ -1,11 +1,10 @@
 // The twister and an avalanche as they are heard: from far off a long low note that wasn't there before, and close by
 // nothing else.
-import type { Sound } from '../../../engine/sounds.ts';
+import { between, type Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
 /** Seconds that one piece of a noise that goes on lasts. The next starts halfway, and the two fade into each other. */
 export const PIECE = 1.8;
-const between = (low: number, high: number) => low + Math.random() * (high - low);
 
 // ---- The twister
 /** The cloud beginning to turn: air going round something enormous, heard more in the chest than in the ears. */

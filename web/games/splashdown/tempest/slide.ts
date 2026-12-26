@@ -25,7 +25,7 @@ const BELOW = 44;
  * How many steps back it can still be asked about, as a browser goes back to what the server last said and on from
  * there.
  */
-export const KEPT = 20;
+const KEPT = 20;
 /**
  * Slower than this, in metres a second, it has as good as set, and can be stood on. Less of it than this, in metres, is
  * only a dusting.

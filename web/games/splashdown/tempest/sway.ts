@@ -8,7 +8,7 @@ import { snowAt, type Slip } from './slide.ts';
 import { CORE, WIDENS, leanAt, newFoot, newWind, twisterOf, windAt, type Gale } from './wind.ts';
 
 /** What is on now in a match, for what nobody is in: the server's. */
-export type Now = { gale?: Gale; slip?: Slip };
+type Now = { gale?: Gale; slip?: Slip };
 const nows = new WeakMap<World, Now>();
 export const nowOf = (w: World): Now | undefined => nows.get(w);
 export function setNow(w: World, n: Now) {

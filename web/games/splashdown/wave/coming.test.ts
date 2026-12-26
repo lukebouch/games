@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { seeded } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import * as messages from '../fight/messages.ts';
+import * as guns from '../fight/guns.ts';
+import * as numbers from '../fight/numbers.ts';
 import { groundAt, lieAt, sunk, type World } from '../../../engine/world.ts';
 import { step, type Jumper } from '../drop.ts';
 import { PROP } from '../arms/rules.ts';
@@ -11,33 +12,27 @@ import { itemOf } from '../slots.ts';
 import { pocket } from '../arms/pocket.ts';
 import { gunWith } from '../gear.ts';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
+import * as rules from '../rules.ts';
 import { seaAt } from '../sea/surface.ts';
 import type { coming } from './coming.ts';
 import { LASTS } from './wave.ts';
 const DUCK = itemOf('duck');
 
 const NORTH = 8;
-const seeded = (n: number) => () => {
-  n = (n + 0x6d2b79f5) | 0;
-  let t = Math.imul(n ^ (n >>> 15), n | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-};
-function setup(settings: Partial<R.Settings> = {}, seed = 5) {
+function setup(settings: Partial<rules.Settings> = {}, seed = 5) {
   const all = [{ id: 1, name: 'P', color: 0, connected: true }];
   const m = new Splashdown(
     {
-      settings: { ...R.defaults(), ...settings },
+      settings: { ...rules.defaults(), ...settings },
       players: () => all,
       music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
     } as never,
     seeded(seed),
   );
   let seq = 0;
-  const go = (seconds: number, k: Partial<K.Control> = {}) => {
+  const go = (seconds: number, k: Partial<messages.Control> = {}) => {
     for (let i = 0; i < seconds / TICK; i++) {
-      m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] } as never);
+      m.input(1, { a: 'run', k: [messages.pack(++seq, messages.tidy({ ...messages.IDLE, ...k }))] } as never);
       m.tick();
     }
   };
@@ -51,7 +46,7 @@ function at(x: number, z: number) {
   const it = setup({ fill: 0 });
   for (let i = 0; i < 400 && (it.body.aboard || it.body.air); i++) it.go(0.5, { pitch: -1 });
   Object.assign(it.body, { x, z, y: lieAt(it.m.world, x, z), vx: 0, vy: 0, vz: 0 });
-  P.draw(it.me.weapon, [...it.me.weapon.bag!, gunWith(G.RIFLE)], G.RIFLE);
+  guns.draw(it.me.weapon, [...it.me.weapon.bag!, gunWith(numbers.RIFLE)], numbers.RIFLE);
   return it;
 }
 
@@ -77,8 +72,8 @@ test('someone caught on the beach is rolled along and loses the gun in their han
   assert.ok(least > 0 && least < Infinity, 'it costs them breath, and not all of it');
   assert.ok(me.alive);
   assert.deepEqual(
-    P.bagOf(me.weapon).map(h => h.gun),
-    [G.PISTOL],
+    guns.bagOf(me.weapon).map(h => h.gun),
+    [numbers.PISTOL],
   );
   // Wherever the ring closes on, it is not what this is about.
   for (const s of m.ring!.stages!) Object.assign(s, { x: body.x, z: body.z });
@@ -99,7 +94,7 @@ test('no gun fires while the water has them off their feet', () => {
     const rolling = (body.tumble?.t ?? -1) >= 1;
     ammo = me.weapon.ammo;
     const gun = me.weapon.gun;
-    go(TICK, { b: K.FIRE | K.holding(gun) });
+    go(TICK, { b: messages.FIRE | messages.holding(gun) });
     if (rolling && (body.tumble?.t ?? -1) >= 1 && me.weapon.gun === gun) assert.ok(me.weapon.ammo >= ammo);
   }
 });
@@ -115,7 +110,7 @@ test('nor can they throw or set down what is in their pocket', () => {
       pocket(me, tried & 1 ? 'duck' : 'grenades', 1);
       tried++;
     }
-    go(TICK, { b: K.holding(tried & 1 ? G.GRENADE : DUCK) | (rolling ? K.USE : 0) });
+    go(TICK, { b: messages.holding(tried & 1 ? numbers.GRENADE : DUCK) | (rolling ? messages.USE : 0) });
     // The tick that has them back on their feet, they may.
     if (rolling && (body.tumble?.t ?? -1) >= 0) {
       assert.ok(me.grenades || body.things);
@@ -133,7 +128,7 @@ test('nothing happens to anyone who got up out of its way', () => {
   wave.send(NORTH, 1);
   go(80);
   assert.ok(Math.hypot(body.x - from.x, body.y - from.y, body.z - from.z) < 0.01);
-  assert.equal(me.weapon.gun, G.RIFLE);
+  assert.equal(me.weapon.gun, numbers.RIFLE);
   assert.equal(body.breath, undefined);
 });
 test('a browser that runs the same controls has them end up in the very same place', () => {
@@ -145,9 +140,9 @@ test('a browser that runs the same controls has them end up in the very same pla
   const gun = structuredClone(me.weapon);
   let rolled = false;
   for (let i = 0; i < 20 / TICK; i++) {
-    const k = K.tidy({
-      ...K.IDLE,
-      b: K.holding(me.weapon.gun) | (i % 70 < 3 ? K.JUMP : 0),
+    const k = messages.tidy({
+      ...messages.IDLE,
+      b: messages.holding(me.weapon.gun) | (i % 70 < 3 ? messages.JUMP : 0),
       side: Math.sin(i / 50),
       fwd: Math.cos(i / 80),
       yaw: i / 300,
@@ -155,7 +150,11 @@ test('a browser that runs the same controls has them end up in the very same pla
     step(land, copy, gun, k, false);
     go(TICK, k);
     // Only the server tears a gun away or picks one up, and says so, along with how fast that leaves them.
-    if (gun.gun !== me.weapon.gun || P.bagOf(gun).length !== P.bagOf(me.weapon).length || copy.pack !== body.pack) {
+    if (
+      gun.gun !== me.weapon.gun ||
+      guns.bagOf(gun).length !== guns.bagOf(me.weapon).length ||
+      copy.pack !== body.pack
+    ) {
       Object.assign(gun, structuredClone(me.weapon));
       copy.slots = body.slots;
       copy.pace = body.pace;
@@ -249,7 +248,7 @@ test('paint it covers is washed off, and sentries it catches break', () => {
   const { m, go, wave, body } = at(164, 215);
   Object.assign(body, { y: 10.5 });
   const mark = (b: number, x: number, y: number, z: number) =>
-    (m as unknown as { mark(p: K.Paint): void }).mark({ b, by: 1, c: 0, at: [x, y, z], n: [0, 1, 0] });
+    (m as unknown as { mark(p: messages.Paint): void }).mark({ b, by: 1, c: 0, at: [x, y, z], n: [0, 1, 0] });
   mark(9001, 150, lieAt(m.world, 150, 235), 235);
   mark(9002, 120, 7.5, 173);
   m.sentries.push({
@@ -262,12 +261,12 @@ test('paint it covers is washed off, and sentries it catches break', () => {
     aim: 0,
     pitch: 0,
     cool: 0,
-    hp: G.SENTRY_HP,
+    hp: numbers.SENTRY_HP,
   } as never);
   wave.send(NORTH, 1);
   go(60);
   assert.deepEqual(
-    (m as unknown as { marks: { all: K.Paint[] } }).marks.all.map(p => p.b),
+    (m as unknown as { marks: { all: messages.Paint[] } }).marks.all.map(p => p.b),
     [9002],
   );
   assert.equal(m.sentries.length, 0);
@@ -276,9 +275,9 @@ test('it carries off whatever else is set down where it is rough, and leaves wha
   const { m, go, wave, body, me } = at(164, 215);
   const stands = (z: number, y = lieAt(m.world, body.x, z)) => {
     Object.assign(body, { z, y, ground: true });
-    go(0.8, { b: K.holding(DUCK) });
+    go(0.8, { b: messages.holding(DUCK) });
     pocket(me, 'duck', 1);
-    go(TICK, { b: K.holding(DUCK) | K.USE, pitch: -1.4 });
+    go(TICK, { b: messages.holding(DUCK) | messages.USE, pitch: -1.4 });
     go(1.5);
   };
   // They last 45 seconds by themselves.

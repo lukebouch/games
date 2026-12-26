@@ -41,7 +41,7 @@ export const STEPS = Math.round(LASTS / STEP);
  * past it where it ends.
  */
 export const BACK = 1500;
-export const ON = 700;
+const ON = 700;
 export const LONG = (BACK + ON) / CELL;
 /** How deep the sea is far out, and between which distances from the middle it shoals to FLOOR. */
 const ABYSS = 42;

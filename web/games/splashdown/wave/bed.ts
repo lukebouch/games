@@ -7,7 +7,7 @@ import { CELL } from './water.ts';
  * How far past the map's edge the grid goes on each side, in metres: room for a wave to bend round the island and for
  * what the shore throws back to get clear.
  */
-export const ROOM = 80;
+const ROOM = 80;
 /** How far down the open sea's bed is there, in metres. */
 export const FLOOR = -13.6;
 /** How rough the seabed and bare sand are, and land with grass, trees and houses on it. */

@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../fight/players.ts';
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
+import * as messages from '../fight/messages.ts';
+import * as guns from '../fight/guns.ts';
 import { groundAt, wadeDepth, type World } from '../../../engine/world.ts';
 import { step, type Jumper } from '../drop.ts';
 import { under } from '../fleet/solid.ts';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
+import * as rules from '../rules.ts';
 import { DAYS } from '../skies/days.ts';
 import { SPEC, type Name } from '../steeds/kinds.ts';
 import { ALOFT } from '../steeds/move.ts';
@@ -24,7 +24,7 @@ import { FAILS, TOUCHES, newFoot, twisterOf } from './wind.ts';
 /** Works out every control again as their browser would, from the same body, and checks that it comes to the same. */
 class Watched extends Splashdown {
   checked = 0;
-  protected override move(p: Player, k: K.Control) {
+  protected override move(p: Player, k: messages.Control) {
     const b = structuredClone(p.body) as Jumper;
     const m = structuredClone(p.weapon);
     const ball = super.move(p, k);
@@ -43,15 +43,21 @@ function setup(day: string) {
   let seq = 0;
   const m = new Watched(
     {
-      settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, sky: DAYS.findIndex(d => d.name === day) },
+      settings: {
+        ...rules.defaults(),
+        fill: 0,
+        party: rules.SOLO,
+        twist: NONE,
+        sky: DAYS.findIndex(d => d.name === day),
+      },
       players: () => all,
       music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
     } as never,
     () => (r = (r * 16807) % 2147483647) / 2147483647,
   );
-  const go = (seconds: number, k: Partial<K.Control> = {}) => {
+  const go = (seconds: number, k: Partial<messages.Control> = {}) => {
     for (let i = 0; i < Math.round(seconds / TICK); i++) {
-      m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] } as never);
+      m.input(1, { a: 'run', k: [messages.pack(++seq, messages.tidy({ ...messages.IDLE, ...k }))] } as never);
       m.tick();
     }
   };
@@ -67,10 +73,10 @@ function setup(day: string) {
     const side =
       [-1, 1]
         .map(s => x + s * (SPEC[kind].wide + 0.8))
-        .find(x => P.fits(m.world, x, groundAt(m.world, x, z) + 0.05, z)) ?? x;
+        .find(x => guns.fits(m.world, x, groundAt(m.world, x, z) + 0.05, z)) ?? x;
     Object.assign(body, { x: side, z, y: groundAt(m.world, side, z) + 0.05, vx: 0, vy: 0, vz: 0, ground: true });
     go(4 * TICK);
-    go(TICK, { b: K.DROP });
+    go(TICK, { b: messages.DROP });
     go(3 * TICK);
     assert.equal(body.mount?.kind, kind);
   };
@@ -110,7 +116,7 @@ test('a twister has whoever rides out of the saddle and round with it, and what 
           [-2, 0, 2].every(
             e =>
               Math.abs(groundAt(w, x + d, z + e) - y) < 0.4 &&
-              P.fits(w, x + d, groundAt(w, x + d, z + e) + 0.05, z + e),
+              guns.fits(w, x + d, groundAt(w, x + d, z + e) + 0.05, z + e),
           ),
         )
       )
@@ -156,7 +162,7 @@ test(
         if (
           !wadeDepth(w, x, y, z) &&
           [-2, 0, 2].every(d => [-2, 0, 2].every(e => Math.abs(groundAt(w, x + d, z + e) - y) < 1.1)) &&
-          [-1.4, 1.4].some(d => P.fits(w, x + d, groundAt(w, x + d, z) + 0.05, z))
+          [-1.4, 1.4].some(d => guns.fits(w, x + d, groundAt(w, x + d, z) + 0.05, z))
         )
           at = { x, z };
       }

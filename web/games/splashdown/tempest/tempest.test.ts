@@ -1,15 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { seeded } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import * as messages from '../fight/messages.ts';
+import * as guns from '../fight/guns.ts';
+import * as numbers from '../fight/numbers.ts';
 import { groundAt, lieAt, wadeDepth, type World } from '../../../engine/world.ts';
 import { bare } from '../bare.ts';
 import { step, type Jumper } from '../drop.ts';
 import { island } from '../island.ts';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
+import * as rules from '../rules.ts';
 import { DAYS } from '../skies/days.ts';
 import { NONE } from '../twists/days.ts';
 import { Ahead } from './ahead.ts';
@@ -31,17 +32,11 @@ const named = (name: string) => {
 const NOON = named('Clear noon');
 const STORM = named('Thunder at dusk');
 const SNOW = named('Fresh powder');
-const seeded = (n: number) => () => {
-  n = (n + 0x6d2b79f5) | 0;
-  let t = Math.imul(n ^ (n >>> 15), n | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-};
-function setup(settings: Partial<R.Settings> = {}, seed = 5, keep: 'strike' | 'crack' | null = null) {
+function setup(settings: Partial<rules.Settings> = {}, seed = 5, keep: 'strike' | 'crack' | null = null) {
   const all = [{ id: 1, name: 'P', color: 0, connected: true }];
   const m = new Splashdown(
     {
-      settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, sky: NOON, ...settings },
+      settings: { ...rules.defaults(), fill: 0, party: rules.SOLO, twist: NONE, sky: NOON, ...settings },
       players: () => all,
       music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
     } as never,
@@ -49,9 +44,12 @@ function setup(settings: Partial<R.Settings> = {}, seed = 5, keep: 'strike' | 'c
   );
   if (keep) bare(m, keep);
   let seq = 0;
-  const go = (seconds: number, k: Partial<K.Control> = {}) => {
+  const go = (seconds: number, k: Partial<messages.Control> = {}) => {
     for (let i = 0; i < Math.round(seconds / TICK); i++) {
-      m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, b: K.holding(me.weapon.gun), ...k }))] } as never);
+      m.input(1, {
+        a: 'run',
+        k: [messages.pack(++seq, messages.tidy({ ...messages.IDLE, b: messages.holding(me.weapon.gun), ...k }))],
+      } as never);
       m.tick();
     }
   };
@@ -78,7 +76,7 @@ function stand({ m, body, go }: Match, x: number, z: number) {
 /** Whether there is dry ground there to stand on. */
 const dry = (w: World, x: number, z: number) => {
   const y = lieAt(w, x, z);
-  return y > 1 && P.fits(w, x, y + 0.05, z) && !wadeDepth(w, x, y, z);
+  return y > 1 && guns.fits(w, x, y + 0.05, z) && !wadeDepth(w, x, y, z);
 };
 /** A twister whose foot is over dry ground out in the open some way in, when, and where that is. */
 function overLand(w: World) {
@@ -90,7 +88,7 @@ function overLand(w: World) {
         Math.abs(f.x) < 150 &&
         Math.abs(f.z) < 150 &&
         dry(w, f.x, f.z) &&
-        P.fits(w, f.x, groundAt(w, f.x, f.z) + 9, f.z)
+        guns.fits(w, f.x, groundAt(w, f.x, f.z) + 9, f.z)
       )
         return { id, s, ...f };
     }
@@ -121,7 +119,7 @@ test('whoever is under it is carried round and up, let go high over the ground, 
   assert.ok(up > 25, `they go up ${up} m`);
   assert.ok(opened > 60);
   assert.ok(me.alive);
-  assert.ok(P.fits(m.world, body.x, body.y, body.z));
+  assert.ok(guns.fits(m.world, body.x, body.y, body.z));
 });
 test('nobody can be splatted while it has them, nor shoot', () => {
   const it = setup({}, 5, 'strike');
@@ -133,7 +131,7 @@ test('nobody can be splatted while it has them, nor shoot', () => {
   go(0.5);
   const { ammo } = me.weapon;
   for (let i = 0; i < 60; i++) {
-    go(TICK, { b: K.FIRE | K.holding(me.weapon.gun) });
+    go(TICK, { b: messages.FIRE | messages.holding(me.weapon.gun) });
     if (whirling(body)) assert.ok(me.weapon.ammo >= ammo);
   }
   assert.ok(whirling(body));
@@ -179,16 +177,16 @@ for (const which of ['strike', 'crack'] as const)
     const gun = structuredClone(me.weapon);
     let had = false;
     for (let i = 0; i < 14 / TICK; i++) {
-      const k = K.tidy({
-        ...K.IDLE,
-        b: K.holding(me.weapon.gun) | (i % 70 < 3 ? K.JUMP : 0),
+      const k = messages.tidy({
+        ...messages.IDLE,
+        b: messages.holding(me.weapon.gun) | (i % 70 < 3 ? messages.JUMP : 0),
         side: Math.sin(i / 50),
         fwd: Math.cos(i / 80),
         yaw: i / 300,
       });
       step(land, copy, gun, k, false);
       go(TICK, k);
-      if (gun.gun !== me.weapon.gun || P.bagOf(gun).length !== P.bagOf(me.weapon).length) {
+      if (gun.gun !== me.weapon.gun || guns.bagOf(gun).length !== guns.bagOf(me.weapon).length) {
         Object.assign(gun, structuredClone(me.weapon));
         copy.slots = body.slots;
       }
@@ -219,7 +217,7 @@ test('it takes up what lies about and lets every bit of it fall somewhere else, 
     p: [f.x + i, y, f.z],
   })) as typeof m.finds.dropped;
   const mark = (b: number, x: number, z: number) =>
-    (m as unknown as { mark(p: K.Paint): void }).mark({
+    (m as unknown as { mark(p: messages.Paint): void }).mark({
       b,
       by: 1,
       c: 0,
@@ -228,13 +226,24 @@ test('it takes up what lies about and lets every bit of it fall somewhere else, 
     });
   mark(9001, f.x + 2, f.z);
   mark(9002, far.x, far.z);
-  m.sentries.push({ id: 77, by: 1, x: f.x, y, z: f.z, yaw: 0, aim: 0, pitch: 0, cool: 0, hp: G.SENTRY_HP } as never);
+  m.sentries.push({
+    id: 77,
+    by: 1,
+    x: f.x,
+    y,
+    z: f.z,
+    yaw: 0,
+    aim: 0,
+    pitch: 0,
+    cool: 0,
+    hp: numbers.SENTRY_HP,
+  } as never);
   wind.strike(f.id, Math.round((f.s - 0.5) / TICK));
   go(1.5);
   assert.equal(near(), 0);
   assert.equal(m.view().windblown.length, 3 * ALOFT);
   assert.deepEqual(
-    (m as unknown as { marks: { all: K.Paint[] } }).marks.all.map(p => p.b),
+    (m as unknown as { marks: { all: messages.Paint[] } }).marks.all.map(p => p.b),
     [9002],
   );
   assert.equal(m.sentries.length, 0);
@@ -244,7 +253,7 @@ test('it takes up what lies about and lets every bit of it fall somewhere else, 
     assert.equal(m.finds.dropped.length + m.view().windblown.length / ALOFT, 3, `${i} s`);
   }
   assert.ok(m.finds.dropped.length > 0);
-  for (const d of m.finds.dropped) assert.ok(P.fits(m.world, d.p[0], d.p[1] + 0.02, d.p[2]) && d.p[1] > 0);
+  for (const d of m.finds.dropped) assert.ok(guns.fits(m.world, d.p[0], d.p[1] + 0.02, d.p[2]) && d.p[1] > 0);
 });
 
 /**
@@ -291,7 +300,7 @@ test(
       if (swept > 1 / TICK && Math.hypot(body.x - s.x, body.z - s.z) > 8) taken++;
       assert.ok(me.alive && !sliding(body));
       if (!buried(body)) {
-        assert.ok(P.fits(m.world, body.x, body.y, body.z));
+        assert.ok(guns.fits(m.world, body.x, body.y, body.z));
         continue;
       }
       stuck++;
@@ -301,13 +310,13 @@ test(
       const { x, z } = body;
       let kicks = 0;
       while (buried(body) && kicks < 30) {
-        go(0.15, { b: K.JUMP | K.holding(me.weapon.gun) });
+        go(0.15, { b: messages.JUMP | messages.holding(me.weapon.gun) });
         go(0.1);
         kicks++;
       }
       assert.ok(kicks > 1 && kicks < 14, `${kicks} kicks`);
       go(1);
-      assert.ok(me.alive && P.fits(m.world, body.x, body.y, body.z) && Math.hypot(body.x - x, body.z - z) < 4);
+      assert.ok(me.alive && guns.fits(m.world, body.x, body.y, body.z) && Math.hypot(body.x - x, body.z - z) < 4);
     }
     assert.ok(taken > 4, `${taken} of 8 were taken along`);
     assert.ok(stuck > 1, `${stuck} of 8 were stuck`);
@@ -325,7 +334,7 @@ test('it leaves whoever stands off to one side of it alone', () => {
   for (let o = 20; o < 90 && !at; o += 2) {
     const px = x + dx * 40 - dz * o;
     const pz = z + dz * 40 + dx * o;
-    if (a.reaches(px, pz, 2) === Infinity && P.fits(m.world, px, lieAt(m.world, px, pz) + 0.02, pz))
+    if (a.reaches(px, pz, 2) === Infinity && guns.fits(m.world, px, lieAt(m.world, px, pz) + 0.02, pz))
       at = { x: px, z: pz };
   }
   stand(it, at!.x, at!.z);
@@ -366,7 +375,7 @@ test(
   'robots in its way get off to one side, most of them, and none ends up inside anything',
   { timeout: 90_000 },
   () => {
-    const it = setup({ sky: SNOW, fill: 2, party: R.SOLO }, 9);
+    const it = setup({ sky: SNOW, fill: 2, party: rules.SOLO }, 9);
     const { m, go, snow } = it;
     const [s] = inTheWay(m.world);
     const robots = () => m.players.filter(p => p.alive && p.id !== 1);
@@ -395,7 +404,7 @@ test(
     for (const p of own) {
       if (p.alive) {
         const b = p.body as Jumper;
-        assert.ok(P.fits(m.world, b.x, b.y, b.z), `${p.id} is in something`);
+        assert.ok(guns.fits(m.world, b.x, b.y, b.z), `${p.id} is in something`);
         assert.ok(!buried(b), `${p.id} is still stuck`);
       }
     }

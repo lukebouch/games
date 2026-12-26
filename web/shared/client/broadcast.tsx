@@ -1,4 +1,6 @@
+// The strip beside a match on a TV, with who is playing, how they stand and a map from above.
 import { render } from 'preact';
+import { clamp } from '../../kit/math.ts';
 import { COLORS } from '../protocol.ts';
 
 type Entry = {
@@ -84,14 +86,25 @@ function Radar({ rows, focus, field }: Coverage) {
   );
 }
 
+/** Milliseconds between two looks at the match, that the line-up is shown for, and that each name in it is in front. */
+const EVERY = 120;
+const LINEUP = 4200;
+const EACH = 1400;
+/** How the end is played again: this many of the last pictures of a board, this wide, each up for so many milliseconds. */
+const FILM = 24;
+const FILM_SIZE = 320;
+const FILM_EACH = 140;
+/** Fewer pictures than this show nothing, and after a gap this long the ones before it are of something else. */
+const TOO_FEW = 5;
+const GAP = 1000;
+
+/** What a TV shows beside a match: who plays, how they stand, and at the end the last of it again. */
 export function broadcast(id: string, signal: AbortSignal) {
   const rail = document.createElement('section');
   rail.id = 'broadcast';
   rail.dataset.show = id;
   document.querySelector('#game aside')!.prepend(rail);
-  // Sample only the board, never the page or a private player view. A short buffer
-  // keeps the finish in memory without reading back a 3D scene or encoding video.
-  const film: HTMLCanvasElement[] = [];
+  const film = new Film();
   let due = 0;
   let end = 0;
   let start = 0;
@@ -99,94 +112,108 @@ export function broadcast(id: string, signal: AbortSignal) {
   signal.addEventListener('abort', () => {
     render(null, rail);
     rail.remove();
-    film.length = 0;
+    film.clear();
   });
   return (v: Coverage) => {
     const now = performance.now();
     const over = v.phase === 'over';
-    if (signal.aborted || (now < due && (!over || end))) return;
-    if (now - previous > 1000 && !end) film.length = 0;
+    const finishing = over && !end;
+    if (signal.aborted || (now < due && !finishing)) return;
+    if (now - previous > GAP && !end) film.clear();
     previous = now;
-    due = now + 120;
-    if (!start) start = now;
-    if (over && !end) end = now;
-    const intro = !over && now - start < 4200;
-    // During introductions rotate the featured name without moving the game camera.
-    const front = intro ? v.rows[Math.floor((now - start) / 1400)] : v.rows.find(p => p.id === v.focus);
-    const rows = front ? [front, ...v.rows.filter(p => p !== front)] : v.rows;
-    const page = Math.floor((now - start) / 4200);
-    const radar = v.field && !over;
-    const count = Math.max(
-      2,
-      Math.min(7, Math.floor((innerHeight - 160 - (radar ? innerWidth * 0.12 : 0)) / Math.max(60, innerWidth * 0.05))),
-    );
-    const rest = rows.slice(1);
-    const offset = (page * (count - 1)) % Math.max(1, rest.length);
-    const shown =
-      rows.length <= count
-        ? rows
-        : [
-            rows[0],
-            ...rest
-              .slice(offset)
-              .concat(rest)
-              .slice(0, count - 1),
-          ];
-    const replay = over && film.length > 5 && now - end < film.length * 140;
-    render(
-      <>
-        <header>
-          <small>{over ? 'Final' : intro ? 'Lineup' : 'Live'}</small>
-          {shows[id]}
-        </header>
-        <h3>{intro ? 'Meet the players' : v.title}</h3>
-        {v.teams?.length === 2 && (
-          <div class="tally">
-            <b>Red {v.teams[0]}</b>
-            <b>{v.teams[1]} Blue</b>
-          </div>
-        )}
-        {replay ? (
-          <div class="finish">
-            Final play · Replay
-            <canvas />
-          </div>
-        ) : (
-          !over && <Radar {...v} />
-        )}
-        {shown.map(p => (
-          <div class={p === front ? 'subject' : ''} key={p.id} style={{ borderColor: ink(p) }}>
-            <strong>{p.name}</strong>
-            <small>
-              {p.stat}
-              {p.out && ' · Out'}
-            </small>
-          </div>
-        ))}
-      </>,
-      rail,
-    );
-    if (replay) {
-      const c = rail.querySelector('canvas')!;
-      const f = film[Math.floor((now - end) / 140)];
-      if (c.width !== f.width || c.height !== f.height) {
-        c.width = f.width;
-        c.height = f.height;
-      }
-      c.getContext('2d')?.drawImage(f, 0, 0);
-    } else if (v.phase === 'play' && v.board?.width && v.board.height) {
-      const c = film.length < 24 ? document.createElement('canvas') : film.shift()!;
-      const scale = 320 / Math.max(v.board.width, v.board.height);
-      const w = Math.max(1, Math.round(v.board.width * scale));
-      const h = Math.max(1, Math.round(v.board.height * scale));
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-      }
-      const context = c.getContext('2d');
-      context?.clearRect(0, 0, w, h);
-      context?.drawImage(v.board, 0, 0, w, h);
-      film.push(c);
-    }
+    due = now + EVERY;
+    start ||= now;
+    if (finishing) end = now;
+    const replaying = over && film.runs(now - end);
+    render(<Rail show={shows[id]} v={v} age={now - start} replaying={replaying} />, rail);
+    if (replaying) film.play(rail.querySelector('canvas')!, now - end);
+    else if (v.phase === 'play' && v.board?.width && v.board.height) film.take(v.board);
   };
+}
+
+/**
+ * The last pictures of the board: never of the page or of a player's own view. So few of them are kept in memory that no
+ * 3D scene is read back and no video encoded.
+ */
+class Film {
+  private readonly pictures: HTMLCanvasElement[] = [];
+  clear() {
+    this.pictures.length = 0;
+  }
+  take(board: HTMLCanvasElement) {
+    const c = this.pictures.length < FILM ? document.createElement('canvas') : this.pictures.shift()!;
+    const scale = FILM_SIZE / Math.max(board.width, board.height);
+    const w = Math.max(1, Math.round(board.width * scale));
+    const h = Math.max(1, Math.round(board.height * scale));
+    resize(c, w, h);
+    const g = c.getContext('2d');
+    g?.clearRect(0, 0, w, h);
+    g?.drawImage(board, 0, 0, w, h);
+    this.pictures.push(c);
+  }
+  /** Whether there is more to show `ms` after it began. */
+  runs(ms: number) {
+    return this.pictures.length > TOO_FEW && ms < this.pictures.length * FILM_EACH;
+  }
+  play(on: HTMLCanvasElement, ms: number) {
+    const picture = this.pictures[Math.floor(ms / FILM_EACH)];
+    resize(on, picture.width, picture.height);
+    on.getContext('2d')?.drawImage(picture, 0, 0);
+  }
+}
+/** Setting a size wipes a canvas, even one that already has it. */
+function resize(c: HTMLCanvasElement, w: number, h: number) {
+  if (c.width === w && c.height === h) return;
+  c.width = w;
+  c.height = h;
+}
+
+type RailProps = { show: string; v: Coverage; /** Milliseconds since it began. */ age: number; replaying: boolean };
+function Rail({ show, v, age, replaying }: RailProps) {
+  const over = v.phase === 'over';
+  const lineup = !over && age < LINEUP;
+  // In the line-up each name takes a turn in front, without moving the game's camera.
+  const front = lineup ? v.rows[Math.floor(age / EACH)] : v.rows.find(p => p.id === v.focus);
+  const state = lineup ? 'Lineup' : 'Live';
+  return (
+    <>
+      <header>
+        <small>{over ? 'Final' : state}</small>
+        {show}
+      </header>
+      <h3>{lineup ? 'Meet the players' : v.title}</h3>
+      {v.teams?.length === 2 && (
+        <div class="tally">
+          <b>Red {v.teams[0]}</b>
+          <b>{v.teams[1]} Blue</b>
+        </div>
+      )}
+      {replaying && (
+        <div class="finish">
+          Final play · Replay
+          <canvas />
+        </div>
+      )}
+      {!over && <Radar {...v} />}
+      {pageOf(v, front, age).map(p => (
+        <div class={p === front ? 'subject' : ''} key={p.id} style={{ borderColor: ink(p) }}>
+          <strong>{p.name}</strong>
+          <small>
+            {p.stat}
+            {p.out && ' · Out'}
+          </small>
+        </div>
+      ))}
+    </>
+  );
+}
+/** As many players as there is room for: whoever is in `front` stays, and the rest take turns. */
+function pageOf(v: Coverage, front: Entry | undefined, age: number) {
+  const rows = front ? [front, ...v.rows.filter(p => p !== front)] : v.rows;
+  const radar = v.field && v.phase !== 'over' ? innerWidth * 0.12 : 0;
+  const count = clamp(Math.floor((innerHeight - 160 - radar) / Math.max(60, innerWidth * 0.05)), 2, 7);
+  if (rows.length <= count) return rows;
+  const [first, ...rest] = rows;
+  const offset = (Math.floor(age / LINEUP) * (count - 1)) % rest.length;
+  return [first, ...[...rest.slice(offset), ...rest].slice(0, count - 1)];
 }

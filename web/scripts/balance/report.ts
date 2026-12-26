@@ -1,200 +1,150 @@
+// Puts what was measured into words: each kind of match by itself, and against the same matches of an earlier run.
 import type { Row } from './analyze.ts';
+import { page, plot, type Section } from './page.ts';
+import { groupBy, mean, meanText, wilson } from './statistics.ts';
 
-function groupBy<T>(items: T[], label: (item: T) => string) {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const name = label(item);
-    const list = groups.get(name);
-    if (list) list.push(item);
-    else groups.set(name, [item]);
-  }
-  return groups;
-}
+/** Characters across the longest bar. */
+const BAR = 24;
+const RANGES = ['<5   ', '5–<15', '15–<30', '30+  '];
+const INTRO =
+  'Robot trials only. Human balance may differ. Wilson intervals use matches. ' +
+  'SE is the standard error across matches or pairs. Jailbreak includes capped runs.';
 
-export function wilson(wins: number, n: number) {
-  const z = 1.96;
-  const p = wins / n;
-  const mid = p + (z * z) / (2 * n);
-  const margin = z * Math.sqrt((p * (1 - p) + (z * z) / (4 * n)) / n);
-  return [mid - margin, mid + margin].map(x => Math.round((100 * x) / (1 + (z * z) / n)));
-}
+/** What the numbers of a game don't say for themselves. */
+const CAVEATS: Record<string, string> = {
+  jailbreak: 'Robots farm and trade only. Card stalls reflect their policy.',
+  splashdown: 'Exposure groups overlap. Surviving longer gives more chances to collect gear.',
+};
 
-const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
-// Each observation here represents one match (or one matched pair).
-function estimateMean(values: number[], unit = '') {
-  const n = values.length;
-  const average = mean(values);
-  const spread = values.reduce((sum, value) => sum + (value - average) ** 2, 0);
-  const error = n > 1 ? ', SE ' + Math.sqrt(spread / (n * (n - 1))).toFixed(2) : ', SE unavailable';
-  return average.toFixed(2) + unit + ' (n=' + n + error + ')';
-}
-
-function paired(changes: number[], rate: boolean, unit = '') {
-  if (!changes.length) return '';
-  return '   paired Δ ' + estimateMean(rate ? changes.map(x => 100 * x) : changes, rate ? ' pp' : unit);
-}
-const group = (r: Row) => JSON.stringify([r.game, r.players, r.seconds, Object.entries(r.settings).sort()]);
-const key = (r: Row) => JSON.stringify([group(r), r.seed, r.map, r.conditions ?? []]);
-const usable = (r: Row) => r.status === 'complete' || (r.game === 'jailbreak' && r.status !== 'truncated');
-const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-function plot(r: Row) {
-  const cells = Object.entries(r.heat).map(([k, n]) => ({ xy: k.split(',').map(Number), n }));
-  if (!cells.length) return '';
-  const peak = Math.max(...cells.map(c => c.n));
-  const bounds = [0, 1].map(i => {
-    const v = cells.map(c => c.xy[i]);
-    return [Math.min(...v) - 1, Math.max(...v) - Math.min(...v) + 3];
-  });
-  const box = [bounds[0][0], bounds[1][0], bounds[0][1], bounds[1][1]].join(' ');
-  const svg = (body: string) => '<svg width="340" height="250" viewBox="' + box + '">' + body + '</svg>';
-  const heat = cells
-    .map(
-      ({ xy: [x, y], n }) =>
-        '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="#ffb142" opacity="' + Math.sqrt(n / peak) + '"/>',
-    )
-    .join('');
-  const paths = Object.values(r.trails)
-    .map(
-      (path, i) =>
-        '<polyline fill="none" stroke="hsl(' +
-        i * 137 +
-        ' 80% 70%)" stroke-width=".16" points="' +
-        path.map(([x, y]) => [x / r.cell, y / r.cell].join(',')).join(' ') +
-        '"/>',
-    )
-    .join('');
-  const caption =
-    'Seed ' +
-    r.seed +
-    ' · occupancy (peak ' +
-    peak +
-    ' observations per ' +
-    r.cell +
-    ' unit cell) and first 120 positions per robot';
-  return '<p>' + escape(caption) + '</p>' + svg(heat) + svg(paths);
-}
+/** Matches that can be told together were set up the same, and those that can be compared went by the same dice too. */
+const setupOf = (r: Row) => JSON.stringify([r.game, r.players, r.seconds, Object.entries(r.settings).sort()]);
+const scenarioOf = (r: Row) => JSON.stringify([setupOf(r), r.seed, r.map, r.conditions ?? []]);
+const isComplete = (r: Row) => r.status === 'complete';
+const isUsable = (r: Row) => isComplete(r) || (r.game === 'jailbreak' && r.status !== 'truncated');
 
 export function report(rows: Row[], baseline?: Row[], title = '') {
-  const previous = new Map(baseline?.map(r => [key(r), r]));
-  if (previous.size !== (baseline?.length ?? 0)) throw Error('Duplicate baseline scenarios');
-  let matched = 0;
-  const sections = [];
-  for (const batch of groupBy(rows, group).values()) {
-    const r = batch[0];
-    const complete = batch.filter(x => x.status === 'complete');
-    const used = batch.filter(usable);
-    const maps = [...new Set(batch.map(x => x.map).filter(Boolean))];
-    const lines = [
-      r.game + ' · ' + r.players + ' players ' + maps.join(', '),
-      JSON.stringify(r.settings),
-      complete.length + '/' + batch.length + ' complete',
-    ];
-    if (r.game === 'jailbreak') lines.push('Robots farm and trade only. Card stalls reflect their policy.');
-    if (r.game === 'splashdown')
-      lines.push('Exposure groups overlap. Surviving longer gives more chances to collect gear.');
-    for (const x of batch) {
-      if (x.status !== 'complete') lines.push('seed ' + x.seed + ' ' + x.status + ' at ' + x.secondsPlayed + 's');
-      for (const a of x.stuck) lines.push('seed ' + x.seed + ' robot ' + a.id + ' stationary? ' + a.t + 's at ' + a.at);
-    }
-    const pairs = batch.filter(x => previous.has(key(x)));
-    matched += pairs.length;
-    if (baseline)
-      lines.push(
-        pairs.length +
-          ' matched scenarios, completion change ' +
-          pairs.reduce(
-            (n, x) => n + Number(x.status === 'complete') - Number(previous.get(key(x))!.status === 'complete'),
-            0,
-          ),
-      );
-    const observations = used.map(x => ({ ...x.rates, ...x.metrics, seconds: x.secondsPlayed }));
-    for (const name of new Set(observations.flatMap(o => Object.keys(o)))) {
-      const values: number[] = [];
-      const changes: number[] = [];
-      for (const x of used) {
-        const value = (row: Row) => (name === 'seconds' ? row.secondsPlayed : (row.rates[name] ?? row.metrics[name]));
-        const v = value(x);
-        if (v === undefined) continue;
-        values.push(+v);
-        const old = previous.get(key(x));
-        if (old && usable(old) && value(old) !== undefined) changes.push(+v - +value(old));
-      }
-      const rate = used.some(x => name in x.rates);
-      const wins = values.filter(Boolean).length;
-      const estimate = rate
-        ? wins +
-          '/' +
-          values.length +
-          ' (' +
-          Math.round(mean(values) * 100) +
-          '%, 95% CI ' +
-          wilson(wins, values.length).join('–') +
-          '%)'
-        : estimateMean(values);
-      lines.push(name + '  ' + estimate + paired(changes, rate));
-    }
-    const samples = groupBy(
-      used.flatMap(x => x.samples),
-      a => a.label,
-    );
-    const sampleChanges = new Map<string, number[]>();
-    // Compare within-match means only where both matches contain the exposure.
-    for (const x of used) {
-      const old = previous.get(key(x));
-      if (!old || !usable(old)) continue;
-      const before = groupBy(old.samples, a => a.label);
-      for (const [label, after] of groupBy(x.samples, a => a.label)) {
-        const prior = before.get(label);
-        if (!prior) continue;
-        const changes = sampleChanges.get(label) ?? [];
-        changes.push(mean(after.map(a => a.value)) - mean(prior.map(a => a.value)));
-        sampleChanges.set(label, changes);
-      }
-    }
-    if (samples.size)
-      lines.push(
-        r.game === 'boom-party' ? 'Wins per starting square' : 'Mean observed survival in seconds by robot exposure',
-      );
-    for (const [label, list] of [...samples].sort((a, b) => b[1].length - a[1].length)) {
-      const values = list.map(a => a.value);
-      const changes = sampleChanges.get(label);
-      const boom = r.game === 'boom-party';
-      const wins = values.filter(Boolean).length;
-      const estimate = boom
-        ? wins + '/' + values.length + ' (95% CI ' + wilson(wins, values.length).join('–') + '%)'
-        : mean(values).toFixed(1) + ' (n=' + list.length + ')';
-      lines.push(label + '  ' + estimate + paired(changes ?? [], boom, ' s'));
-    }
-    const counts = r.distances.map((_, i) => used.reduce((n, x) => n + x.distances[i], 0));
-    const peak = Math.max(...counts);
-    if (peak) {
-      lines.push('Elimination distance in metres');
-      counts.forEach((n, i) =>
-        lines.push(['<5   ', '5–<15', '15–<30', '30+  '][i] + ' ' + '▇'.repeat(Math.round((24 * n) / peak)) + ' ' + n),
-      );
-    }
-    sections.push({ text: lines.join('\n'), chart: plot(r) });
-  }
+  const before = new Map(baseline?.map(r => [scenarioOf(r), r]));
+  if (before.size !== (baseline?.length ?? 0)) throw Error('Duplicate baseline scenarios');
+  const matched = rows.filter(r => before.has(scenarioOf(r))).length;
   if (baseline && !matched) throw Error('No matched scenarios');
-  const intro =
-    (title ? title + '\n' : '') +
-    'Robot trials only. Human balance may differ. Wilson intervals use matches. SE is the standard error across matches or pairs. Jailbreak includes capped runs.' +
-    (baseline
-      ? '\nMatched ' +
-        matched +
-        '/' +
-        rows.length +
-        ' current, ' +
-        (baseline.length - matched) +
-        ' baseline only. Δ = current minus baseline.'
-      : '');
-  return {
-    text: [intro, ...sections.map(s => s.text)].join('\n\n'),
-    html:
-      '<!doctype html><meta charset="utf-8"><title>Bonus Room · Balance</title><style>body{background:#112230;color:#f1f6ff;max-width:900px;margin:3em auto;font:16px system-ui}pre{white-space:pre-wrap;line-height:1.65}section{border-top:1px solid #567;padding:1em 0}svg{background:#091622;margin-right:1em;max-width:100%}</style><h1>Bonus Room · Balance</h1><pre>' +
-      escape(intro) +
-      '</pre>' +
-      sections.map(s => '<section>' + s.chart + '<pre>' + escape(s.text) + '</pre></section>').join(''),
-  };
+  const sections: Section[] = [...groupBy(rows, setupOf).values()].map(batch => ({
+    text: linesOf(batch, baseline && before).join('\n'),
+    chart: plot(batch[0]),
+  }));
+  const intro = [title, INTRO];
+  if (baseline) {
+    const alone = baseline.length - matched;
+    intro.push(`Matched ${matched}/${rows.length} current, ${alone} baseline only. Δ = current minus baseline.`);
+  }
+  const words = intro.filter(Boolean).join('\n');
+  return { text: [words, ...sections.map(s => s.text)].join('\n\n'), html: page(words, sections) };
+}
+
+type Before = Map<string, Row>;
+
+function linesOf(batch: Row[], before?: Before) {
+  const [{ game, players, settings }] = batch;
+  const used = batch.filter(isUsable);
+  const maps = [...new Set(batch.map(r => r.map).filter(Boolean))];
+  return [
+    `${game} · ${players} players ${maps.join(', ')}`,
+    JSON.stringify(settings),
+    `${batch.filter(isComplete).length}/${batch.length} complete`,
+    ...(CAVEATS[game] ? [CAVEATS[game]] : []),
+    ...batch.flatMap(oddities),
+    ...(before ? [completions(batch, before)] : []),
+    ...measures(used, before),
+    ...exposures(used, before),
+    ...ranges(used),
+  ];
+}
+
+function oddities({ seed, status, secondsPlayed, stuck }: Row) {
+  const lines = stuck.map(({ id, t, at }) => `seed ${seed} robot ${id} stationary? ${t}s at ${at}`);
+  return status === 'complete' ? lines : [`seed ${seed} ${status} at ${secondsPlayed}s`, ...lines];
+}
+function completions(batch: Row[], before: Before) {
+  const pairs = batch.flatMap(r => {
+    const old = before.get(scenarioOf(r));
+    return old ? [+isComplete(r) - +isComplete(old)] : [];
+  });
+  return `${pairs.length} matched scenarios, completion change ${pairs.reduce((a, b) => a + b, 0)}`;
+}
+
+/** The same match of the earlier run, if both can be used. */
+function pairOf(r: Row, before?: Before) {
+  const old = before?.get(scenarioOf(r));
+  return old && isUsable(old) ? old : undefined;
+}
+/** Every rate and metric, and how much each changed. */
+function measures(used: Row[], before?: Before) {
+  const names = new Set(used.flatMap(r => [...Object.keys(r.rates), ...Object.keys(r.metrics), 'seconds']));
+  return [...names].map(name => {
+    const valueOf = (r: Row) => (name === 'seconds' ? r.secondsPlayed : (r.rates[name] ?? r.metrics[name]));
+    const values: number[] = [];
+    const changes: number[] = [];
+    for (const r of used) {
+      const value = valueOf(r);
+      if (value === undefined) continue;
+      values.push(+value);
+      const old = pairOf(r, before);
+      const was = old && valueOf(old);
+      if (was !== undefined) changes.push(+value - +was);
+    }
+    const isRate = used.some(r => name in r.rates);
+    const words = isRate ? rateText(values, `${Math.round(mean(values) * 100)}%, `) : meanText(values);
+    return `${name}  ${words}${changeText(changes, isRate)}`;
+  });
+}
+function rateText(values: number[], percent = '') {
+  const wins = values.filter(Boolean).length;
+  return `${wins}/${values.length} (${percent}95% CI ${wilson(wins, values.length).join('–')}%)`;
+}
+function changeText(changes: number[], isRate: boolean, unit = '') {
+  if (!changes.length) return '';
+  return `   paired Δ ${isRate ? meanText(percents(changes), ' pp') : meanText(changes, unit)}`;
+}
+const percents = (parts: number[]) => parts.map(x => 100 * x);
+
+/** What became of the robots that something happened to, commonest first. */
+function exposures(used: Row[], before?: Before) {
+  const samples = groupBy(
+    used.flatMap(r => r.samples),
+    a => a.label,
+  );
+  if (!samples.size) return [];
+  const isRate = used[0].game === 'boom-party';
+  const changes = exposureChanges(used, before);
+  const lines = [...samples]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([label, list]) => {
+      const values = list.map(a => a.value);
+      const words = isRate ? rateText(values) : `${mean(values).toFixed(1)} (n=${list.length})`;
+      return `${label}  ${words}${changeText(changes.get(label) ?? [], isRate, ' s')}`;
+    });
+  return [isRate ? 'Wins per starting square' : 'Mean observed survival in seconds by robot exposure', ...lines];
+}
+/** Compares means within a match, only where it happened to somebody in both matches. */
+function exposureChanges(used: Row[], before?: Before) {
+  const changes = new Map<string, number[]>();
+  const meansOf = (r: Row) =>
+    [...groupBy(r.samples, a => a.label)].map(([label, list]) => [label, mean(list.map(a => a.value))] as const);
+  for (const r of used) {
+    const old = pairOf(r, before);
+    if (!old) continue;
+    const was = new Map(meansOf(old));
+    for (const [label, now] of meansOf(r)) {
+      const then = was.get(label);
+      if (then !== undefined) changes.set(label, [...(changes.get(label) ?? []), now - then]);
+    }
+  }
+  return changes;
+}
+
+function ranges(used: Row[]) {
+  const counts = RANGES.map((_, i) => used.reduce((n, r) => n + r.distances[i], 0));
+  const peak = Math.max(...counts);
+  if (!peak) return [];
+  const bars = counts.map((n, i) => `${RANGES[i]} ${'▇'.repeat(Math.round((BAR * n) / peak))} ${n}`);
+  return ['Elimination distance in metres', ...bars];
 }

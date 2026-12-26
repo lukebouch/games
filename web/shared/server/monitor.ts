@@ -19,7 +19,7 @@ import type {
 } from '../monitor.ts';
 import { highLatency, slowFrames } from '../monitor.ts';
 import { ROOM_SETTINGS, applies, type Setting, type Settings } from '../protocol.ts';
-import type { Log } from './log.ts';
+import type { Fields, Log } from './log.ts';
 import type { Room } from './room.ts';
 import type { Traffic } from './traffic.ts';
 
@@ -27,6 +27,13 @@ type Rooms = Pick<ReadonlyMap<string, Room>, 'get' | 'size' | 'values'>;
 
 const HISTORY = 120;
 const ISSUES = 200;
+/** Characters kept of what went wrong, and of where. */
+const MESSAGE = 600;
+const STACK = 3000;
+/** What is kept of a call that failed. */
+const VOICE = ['outcome', 'after', 'mine', 'theirs', 'state', 'retried', 'via'];
+const only = (from: object, keys: string[]) =>
+  Object.fromEntries(Object.entries(from).filter(([k]) => keys.includes(k)));
 const key = () => randomBytes(8).toString('hex');
 const trim = <T>(list: T[], item: T, limit = HISTORY) => {
   list.push(item);
@@ -244,24 +251,10 @@ export class Monitor {
    */
   notice: Log = (level, event, fields = {}) => {
     const r = typeof fields.room === 'string' ? this.rooms.get(fields.room) : undefined;
-    if (r && (event === 'match.start' || event === 'match.end')) {
-      const seen = this.state(r);
-      seen.remember(r);
-      seen.transition(r, this.now(), fields.early === true);
-    }
-    if (r && (event === 'match.configure' || event === 'room.configure') && typeof fields.key === 'string') {
-      const info = settingsOf(r, event === 'room.configure')[fields.key];
-      const value = info?.options.find(o => o[0] === fields.value)?.[1] ?? fields.value;
-      this.state(r).change(
-        r,
-        this.now(),
-        `${info?.label ?? fields.key} changed to ${value}`,
-        r.players.find(p => p.id === fields.player),
-      );
-    }
+    if (r) this.keepUp(r, event, fields);
     if (level === 'info') return;
     const { error, text, why, reason, where, stack, page, stale, player, detail } = fields;
-    const message = String(error || text || why || reason || event).slice(0, 600);
+    const message = String(error || text || why || reason || event).slice(0, MESSAGE);
     this.issue(
       {
         event,
@@ -269,22 +262,29 @@ export class Monitor {
         message,
         ...(typeof player === 'number' && { player }),
         ...(typeof where === 'string' && { where }),
-        ...(typeof stack === 'string' && { stack: stack.slice(0, 3000) }),
+        ...(typeof stack === 'string' && { stack: stack.slice(0, STACK) }),
         ...(typeof page === 'string' && { build: page }),
         ...(stale === true && { stale }),
-        ...(event === 'voice' && detail && typeof detail === 'object'
-          ? {
-              detail: Object.fromEntries(
-                Object.entries(detail).filter(([k]) =>
-                  ['outcome', 'after', 'mine', 'theirs', 'state', 'retried', 'via'].includes(k),
-                ),
-              ),
-            }
-          : {}),
+        ...(event === 'voice' && detail && typeof detail === 'object' && { detail: only(detail, VOICE) }),
       },
       r,
     );
   };
+
+  /** Keeps up with what a room does: its matches, and the settings that are changed. */
+  private keepUp(r: Room, event: string, fields: Fields) {
+    if (event === 'match.start' || event === 'match.end') {
+      const seen = this.state(r);
+      seen.remember(r);
+      seen.transition(r, this.now(), fields.early === true);
+      return;
+    }
+    if ((event !== 'match.configure' && event !== 'room.configure') || typeof fields.key !== 'string') return;
+    const info = settingsOf(r, event === 'room.configure')[fields.key];
+    const value = info?.options.find(o => o[0] === fields.value)?.[1] ?? fields.value;
+    const by = r.players.find(p => p.id === fields.player);
+    this.state(r).change(r, this.now(), `${info?.label ?? fields.key} changed to ${value}`, by);
+  }
 
   /** Timings around real simulation ticks, including the cost of broadcasting. */
   step(ms: number) {

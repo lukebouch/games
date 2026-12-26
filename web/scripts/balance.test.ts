@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyze } from './balance/analyze.ts';
 import { play } from './balance/play.ts';
-import { report, wilson } from './balance/report.ts';
+import { report } from './balance/report.ts';
 import { readResults } from './balance/results.ts';
+import { wilson } from './balance/statistics.ts';
 
 const scenario = { game: 'boom-party', seed: 13, players: 4, seconds: 200, set: {} };
 const players = [

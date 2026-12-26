@@ -48,24 +48,26 @@ const hills = new WeakMap<World['terrain'], Hill>();
 export function hillOf(at: World): Hill {
   const w = bareOf(at);
   let h = hills.get(w.terrain);
-  if (!h) hills.set(w.terrain, (h = make(w)));
+  if (!h) hills.set(w.terrain, (h = survey(w)));
   return h;
 }
-function make(w: World): Hill {
-  const {
-    terrain: { h },
-    grid: { start, ids, b },
-  } = w;
+function survey(w: World): Hill {
   const nx = Math.floor(w.w / CELL);
   const nz = Math.floor(w.d / CELL);
-  const n = nx * nz;
-  const bed = new Float64Array(n);
-  const built = new Uint8Array(n);
-  const fresh = new Float64Array(n);
-  const even = new Float64Array(n);
-  const gx = new Float64Array(n);
-  const gz = new Float64Array(n);
-  const steep = new Float64Array(n);
+  const { bed, built } = bedOf(w, nx, nz);
+  const slopes = slopesOf(bed, nx, nz);
+  const fresh = new Float64Array(nx * nz);
+  for (let c = 0; c < fresh.length; c++) {
+    if (slopes.steep[c] > 0.25 && slopes.even[c] > 8 && !built[c]) fresh[c] = LIES;
+  }
+  const grid: Grid = { ...slopes, nx, nz, x0: -w.w / 2, z0: -w.d / 2, bed, built };
+  return { nx, nz, x0: grid.x0, z0: grid.z0, bed, fresh, built, faces: facesOf(grid) };
+}
+
+/** How high each cell is, with whatever is built in it, and in which there is something. */
+function bedOf(w: World, nx: number, nz: number) {
+  const bed = new Float64Array(nx * nz);
+  const built = new Uint8Array(nx * nz);
   for (let k = 0; k < nz; k++) {
     for (let i = 0; i < nx; i++) {
       let ground = 0;
@@ -73,14 +75,8 @@ function make(w: World): Hill {
       let on = 0;
       for (let a = 0; a < CELL * CELL; a++) {
         const c = (k * CELL + Math.floor(a / CELL)) * w.w + i * CELL + (a % CELL);
-        const g = h[c];
-        let top = g;
-        // What stands on the ground and is no mere post is in the way. What is overhead isn't.
-        for (let j = start[c]; j < start[c + 1]; j++) {
-          const o = ids[j] * 6;
-          if (b[o + 1] < g + 1.2 && b[o + 4] > top && b[o + 3] - b[o] > 0.9 && b[o + 5] - b[o + 2] > 0.9)
-            top = b[o + 4];
-        }
+        const g = w.terrain.h[c];
+        const top = topOver(w, c);
         ground += g;
         if (top > g + 1) {
           on++;
@@ -92,6 +88,29 @@ function make(w: World): Hill {
       built[c] = on >= 2 ? 1 : 0;
     }
   }
+  return { bed, built };
+}
+/** The top of what stands on one square metre of ground and is no mere post. What is overhead isn't in the way. */
+function topOver({ terrain: { h }, grid: { start, ids, b } }: World, c: number) {
+  const ground = h[c];
+  let top = ground;
+  for (let j = start[c]; j < start[c + 1]; j++) {
+    const o = ids[j] * 6;
+    const stands = b[o + 1] < ground + 1.2;
+    if (stands && b[o + 4] > top && b[o + 3] - b[o] > 0.9 && b[o + 5] - b[o + 2] > 0.9) top = b[o + 4];
+  }
+  return top;
+}
+
+/**
+ * The hill with its bumps evened out, how fast it rises to the east and to the south, and how steep that is, except
+ * right at the edge of the field, where that is all 0.
+ */
+function slopesOf(bed: Float64Array, nx: number, nz: number) {
+  const even = new Float64Array(bed.length);
+  const east = new Float64Array(bed.length);
+  const south = new Float64Array(bed.length);
+  const steep = new Float64Array(bed.length);
   for (let k = 1; k < nz - 1; k++) {
     for (let i = 1; i < nx - 1; i++) {
       let s = 0;
@@ -104,76 +123,92 @@ function make(w: World): Hill {
   for (let k = 3; k < nz - 3; k++) {
     for (let i = 3; i < nx - 3; i++) {
       const c = k * nx + i;
-      const x = (gx[c] = (even[c + 2] - even[c - 2]) / (4 * CELL));
-      const z = (gz[c] = (even[c + 2 * nx] - even[c - 2 * nx]) / (4 * CELL));
+      const x = (east[c] = (even[c + 2] - even[c - 2]) / (4 * CELL));
+      const z = (south[c] = (even[c + 2 * nx] - even[c - 2 * nx]) / (4 * CELL));
       steep[c] = Math.sqrt(x * x + z * z);
-      if (steep[c] > 0.25 && even[c] > 8 && !built[c]) fresh[c] = LIES;
     }
   }
-  const holds = (c: number) => steep[c] > LOW && steep[c] < HIGH && even[c] > UP && !built[c];
+  return { even, east, south, steep };
+}
+
+type Grid = Pick<Hill, 'nx' | 'nz' | 'x0' | 'z0' | 'bed' | 'built'> & ReturnType<typeof slopesOf>;
+
+/** The faces most worth watching, best first. */
+function facesOf(g: Grid): Face[] {
   const found: (Face & { worth: number })[] = [];
-  const X = (c: number) => ((c % nx) + 0.5) * CELL - w.w / 2;
-  const Z = (c: number) => (Math.floor(c / nx) + 0.5) * CELL - w.d / 2;
-  for (let k = 8; k < nz - 8; k += 4) {
-    for (let i = 8; i < nx - 8; i += 4) {
-      const s = k * nx + i;
-      if (!holds(s)) continue;
-      // Whatever is joined to it and looks the same way, nearest first.
-      const ax = gx[s] / steep[s];
-      const az = gz[s] / steep[s];
-      const cells = [s];
-      const has = new Set(cells);
-      for (let j = 0; j < cells.length && cells.length < MANY; j++) {
-        for (const o of [cells[j] - nx, cells[j] - 1, cells[j] + 1, cells[j] + nx]) {
-          if (cells.length < MANY && !has.has(o) && holds(o) && gx[o] * ax + gz[o] * az > ALIKE * steep[o]) {
-            has.add(o);
-            cells.push(o);
-          }
-        }
-      }
+  for (let k = 8; k < g.nz - 8; k += 4) {
+    for (let i = 8; i < g.nx - 8; i += 4) {
+      const c = k * g.nx + i;
+      if (!holds(g, c)) continue;
+      const cells = joinedTo(g, c);
       if (cells.length < FEW) continue;
-      let x = 0;
-      let y = 0;
-      let z = 0;
-      let dx = 0;
-      let dz = 0;
-      for (const c of cells) {
-        x += X(c);
-        y += bed[c];
-        z += Z(c);
-        dx -= gx[c];
-        dz -= gz[c];
-      }
-      const m = cells.length;
-      const l = Math.sqrt(dx * dx + dz * dz) || 1;
-      x /= m;
-      y /= m;
-      z /= m;
-      dx /= l;
-      dz /= l;
-      // Straight down from its middle: how far that goes before it levels, and whether it ends on land.
-      let low = y;
-      let end = 0;
-      for (let j = 1; j <= ALONG; j++) {
-        const p = Math.floor((x + dx * j * CELL + w.w / 2) / CELL);
-        const q = Math.floor((z + dz * j * CELL + w.d / 2) / CELL);
-        if (p < 3 || q < 3 || p >= nx - 3 || q >= nz - 3) break;
-        const g = even[q * nx + p];
-        if (g > low + 3) break;
-        if (g < low - 0.5) {
-          low = g;
-          end = j;
-        }
-      }
-      if (y - low < FALL || low < 0.6) continue;
-      found.push({ cells, x, y, z, dx, dz, worth: (y - low) * Math.sqrt(m) * Math.sqrt(end) });
+      const face = faceOf(g, cells);
+      const { low, end } = runOut(g, face);
+      if (face.y - low < FALL || low < 0.6) continue;
+      found.push({ ...face, worth: (face.y - low) * Math.sqrt(cells.length) * Math.sqrt(end) });
     }
   }
   found.sort((p, q) => q.worth - p.worth || p.cells[0] - q.cells[0]);
   const faces: Face[] = [];
   for (const { worth: _, ...f } of found) {
-    if (faces.length < MOST && !faces.some(o => (o.x - f.x) * (o.x - f.x) + (o.z - f.z) * (o.z - f.z) < APART * APART))
-      faces.push(f);
+    const near = (o: Face) => (o.x - f.x) * (o.x - f.x) + (o.z - f.z) * (o.z - f.z) < APART * APART;
+    if (faces.length < MOST && !faces.some(near)) faces.push(f);
   }
-  return { nx, nz, x0: -w.w / 2, z0: -w.d / 2, bed, fresh, built, faces };
+  return faces;
+}
+/** Whether it is steep enough there to shed its snow and still hold any. */
+const holds = (g: Grid, c: number) => g.steep[c] > LOW && g.steep[c] < HIGH && g.even[c] > UP && !g.built[c];
+
+/** Whatever is joined to a cell and looks the same way, nearest first. */
+function joinedTo(g: Grid, c: number) {
+  const { nx, east, south, steep } = g;
+  const x = east[c] / steep[c];
+  const z = south[c] / steep[c];
+  const cells = [c];
+  const has = new Set(cells);
+  for (let j = 0; j < cells.length && cells.length < MANY; j++) {
+    for (const o of [cells[j] - nx, cells[j] - 1, cells[j] + 1, cells[j] + nx]) {
+      if (cells.length < MANY && !has.has(o) && holds(g, o) && east[o] * x + south[o] * z > ALIKE * steep[o]) {
+        has.add(o);
+        cells.push(o);
+      }
+    }
+  }
+  return cells;
+}
+
+function faceOf({ nx, x0, z0, bed, east, south }: Grid, cells: readonly number[]): Face {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  let dx = 0;
+  let dz = 0;
+  for (const c of cells) {
+    x += ((c % nx) + 0.5) * CELL + x0;
+    y += bed[c];
+    z += (Math.floor(c / nx) + 0.5) * CELL + z0;
+    dx -= east[c];
+    dz -= south[c];
+  }
+  const n = cells.length;
+  const long = Math.sqrt(dx * dx + dz * dz) || 1;
+  return { cells, x: x / n, y: y / n, z: z / n, dx: dx / long, dz: dz / long };
+}
+
+/** Straight down from its middle: how low that gets before it levels, and after how many cells. */
+function runOut({ nx, nz, x0, z0, even }: Grid, { x, y, z, dx, dz }: Face) {
+  let low = y;
+  let end = 0;
+  for (let j = 1; j <= ALONG; j++) {
+    const p = Math.floor((x + dx * j * CELL - x0) / CELL);
+    const q = Math.floor((z + dz * j * CELL - z0) / CELL);
+    if (p < 3 || q < 3 || p >= nx - 3 || q >= nz - 3) break;
+    const ground = even[q * nx + p];
+    if (ground > low + 3) break;
+    if (ground < low - 0.5) {
+      low = ground;
+      end = j;
+    }
+  }
+  return { low, end };
 }

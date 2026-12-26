@@ -58,6 +58,7 @@ const WATER: readonly Thing[] = [
       .box(0.26, 0.5, 0.1, n % 2 ? '#d86d22' : '#3f7cb4', 0.55, 0, 0)
       .box(0.07, 0.09, 0.22, '#1d2430', -0.33, 0.06, 0),
 ];
+const bigThing = (wet: boolean, n: number) => (wet ? WATER[n % 7 === 0 ? 1 : 0] : LAND[n % LAND.length]);
 /** Seconds the cow takes to get as high as it goes, and how high that is, over the foot, in metres. */
 const HOISTED = 9;
 const HIGH = 15;
@@ -76,6 +77,10 @@ const OWN: Own[] = Array.from({ length: MOST }, (_, n) => ({
   spin: 1.5 + own() * 4,
   n: Math.floor(own() * 997),
 }));
+
+/** How a twister is just now: seconds since the cloud began to turn, its foot, and seconds since it found the cow. */
+export type Storm = { s: number; foot: Foot; sinceCow: number };
+type Sees = (x: number, y: number, z: number, r: number) => boolean;
 
 export class Litter {
   private readonly stuff = lit(new MeshLambertMaterial());
@@ -117,7 +122,7 @@ export class Litter {
       paint: () => '#fff',
       load: null,
       far: 0,
-    } as unknown as Pose;
+    };
   }
   /**
    * Where the cow is and which way round, `s` seconds after it was taken, or null once it isn't up there. The same
@@ -136,39 +141,33 @@ export class Litter {
     o.a = a;
     return o;
   }
-  /** `s` is seconds since the cloud began to turn, and `much` is 1, or less for those who asked for less. */
-  draw(
-    dt: number,
-    s: number,
-    foot: Foot,
-    eye: Vector3,
-    w: World,
-    since: number,
-    much: number,
-    sees: (x: number, y: number, z: number, r: number) => boolean,
-  ) {
-    const {
-      boxes,
-      boxes: { rig },
-    } = this;
-    boxes.begin();
+  /** `much` is 1, or less for those who asked for less. */
+  draw(w: World, storm: Storm, dt: number, much: number, eye: Vector3, sees: Sees) {
+    this.boxes.begin();
+    this.drawRound(storm, much, eye, sees);
+    this.drawCow(storm, eye, sees);
+    this.drawPast(w, storm.foot, dt, much, eye);
+    this.boxes.end();
+  }
+  /** What goes round in it. */
+  private drawRound({ s, foot }: Storm, much: number, eye: Vector3, sees: Sees) {
+    const { rig } = this.boxes;
     const count = Math.floor(MOST * Math.min(1, foot.force * 1.3) * much);
-    const things = foot.wet ? WATER : LAND;
     for (let i = 0; i < count; i++) {
       const o = OWN[i];
-      const big = i % MOST < BIG;
+      const big = i < BIG;
       const life = s / o.long + o.late;
       const u = life - Math.floor(life);
       // Up quickly, outward all the while, and back down.
       const top = big ? 6 + o.h * o.h * 46 : 4 + o.h * 62;
       const h = 0.4 + top * 4 * u * (1 - u) * (1.5 - u);
-      const k = leanAt(h);
+      const lean = leanAt(h);
       const r = ((CORE * 0.8 + WIDENS * h) * (0.8 + o.r * 1.1) + u * u * (4 + 15 * o.r)) * foot.wide;
-      const about = CORE * foot.wide + 0.11 * h;
-      const q = r / about;
-      const a = o.a + ((s * (10.5 / about) * 2) / (1 + q * q)) * (0.8 + 0.3 * o.late);
-      const x = foot.x + foot.lx * k + Math.cos(a) * r;
-      const z = foot.z + foot.lz * k + Math.sin(a) * r;
+      const core = CORE * foot.wide + 0.11 * h;
+      const q = r / core;
+      const a = o.a + ((s * (10.5 / core) * 2) / (1 + q * q)) * (0.8 + 0.3 * o.late);
+      const x = foot.x + foot.lx * lean + Math.cos(a) * r;
+      const z = foot.z + foot.lz * lean + Math.sin(a) * r;
       const y = foot.y + h;
       const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
       if (d > (big ? FAR : NEAR) || h > CLOUD * 0.6 || !sees(x, y, z, 1.5)) continue;
@@ -179,33 +178,31 @@ export class Litter {
         .rx(s * o.spin)
         .rz(o.a + s * o.spin * 0.4)
         .scale(Math.min(1, u * 9, (1 - u) * 7) * (big ? 1 : 0.55));
-      if (big) things[things === WATER ? (o.n % 7 === 0 ? 1 : 0) : o.n % LAND.length](rig, o.n);
-      else if (things === WATER) rig.box(0.4, 0.4, 0.4, '#eaf7fd');
+      if (big) bigThing(foot.wet, o.n)(rig, o.n);
+      else if (foot.wet) rig.box(0.4, 0.4, 0.4, '#eaf7fd');
       else rig.box(0.5, 0.05, 0.34, LEAF[o.n % 5]);
     }
-    const c = this.cow(foot, since, at);
-    if (c && sees(c.x, c.y, c.z, 3)) {
-      const p = this.pose as { t: number; s: number; far: number };
-      p.t = s;
-      p.s = s * 5;
-      p.far = Math.hypot(c.x - eye.x, c.z - eye.z) > 60 ? 1 : 0;
-      rig
-        .reset()
-        .move(c.x, c.y, c.z)
-        .ry(-c.a)
-        .rz(0.5 * Math.sin(s * 1.3))
-        .rx(0.7 * Math.sin(s * 0.8))
-        .ry(s * 0.9);
-      cow(rig, this.pose);
-    }
-    this.past(dt, foot, eye, w, much);
-    boxes.end();
+  }
+  private drawCow({ s, foot, sinceCow }: Storm, eye: Vector3, sees: Sees) {
+    const c = this.cow(foot, sinceCow, at);
+    if (!c || !sees(c.x, c.y, c.z, 3)) return;
+    this.pose.t = s;
+    this.pose.s = s * 5;
+    this.pose.far = Math.hypot(c.x - eye.x, c.z - eye.z) > 60 ? 1 : 0;
+    this.boxes.rig
+      .reset()
+      .move(c.x, c.y, c.z)
+      .ry(-c.a)
+      .rz(0.5 * Math.sin(s * 1.3))
+      .rx(0.7 * Math.sin(s * 0.8))
+      .ry(s * 0.9);
+    cow(this.boxes.rig, this.pose);
   }
   /**
    * Leaves, straw and bits of paper going by, which is how to tell where it is and which way it draws before it is
    * anywhere near.
    */
-  private past(dt: number, foot: Foot, eye: Vector3, w: World, much: number) {
+  private drawPast(w: World, foot: Foot, dt: number, much: number, eye: Vector3) {
     const {
       near,
       wind,

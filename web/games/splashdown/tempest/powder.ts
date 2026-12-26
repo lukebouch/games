@@ -14,7 +14,7 @@ import {
 import { seen } from '../../../engine/shading.ts';
 import type { Veil } from '../../../engine/veil.ts';
 import { CELL } from './flow.ts';
-import type { Puffs } from './puffs.ts';
+import { white, type Puffs } from './puffs.ts';
 import { SIDE, type Slide, type Still } from './slide.ts';
 
 /** Cells each way, and how wide each is, in metres. The snow itself has two to each of these. */
@@ -169,6 +169,16 @@ const picture = () => {
   t.needsUpdate = true;
   return t;
 };
+/**
+ * What there is of it over each cell: how much, how high it stands, which way it goes, in metres a second east and
+ * south, and how much haze it has left behind.
+ */
+type Air = { much: Float32Array; tall: Float32Array; u: Float32Array; v: Float32Array; hung: Float32Array };
+const cells = () => new Float32Array(N * N);
+const air = (): Air => ({ much: cells(), tall: cells(), u: cells(), v: cells(), hung: cells() });
+/** What there is in the four cells beside one, on the whole. */
+const round = (l: Float32Array, c: number) => (l[c - 1] + l[c + 1] + l[c - N] + l[c + N]) / 4;
+
 export class Powder implements Veil {
   readonly code = CODE;
   on = false;
@@ -177,14 +187,16 @@ export class Powder implements Veil {
     { value: Vector4 }
   >;
   readonly pictures: { noise: { value: Data3DTexture }; puff: { value: DataTexture }; drift: { value: DataTexture } };
-  /** The ground under each cell, and what is over it: how much there is, how high it stands, and which way it goes. */
+  /** The ground under each cell, what is over it now, and what will be after the next step. */
   private readonly bed = new Float32Array(N * N);
-  private much = new Float32Array(N * N);
-  private tall = new Float32Array(N * N);
-  private u = new Float32Array(N * N);
-  private v = new Float32Array(N * N);
-  private hung = new Float32Array(N * N);
-  private spare = [0, 1, 2, 3, 4].map(() => new Float32Array(N * N));
+  private now = air();
+  private next = air();
+  /** Where `read` reads: the first of four cells, and how much of each of them. */
+  private from = 0;
+  private nw = 0;
+  private ne = 0;
+  private sw = 0;
+  private se = 0;
   private owed = 0;
   private time = 0;
   private x0 = 0;
@@ -202,7 +214,7 @@ export class Powder implements Veil {
     this.owed = this.time = 0;
     this.alive = false;
     this.on = false;
-    for (const l of [this.much, this.tall, this.u, this.v, this.hung]) l.fill(0);
+    for (const l of Object.values(this.now)) l.fill(0);
     for (let k = 0; k < N; k++) {
       for (let i = 0; i < N; i++) {
         const c = k * 2 * SIDE + i * 2;
@@ -223,128 +235,121 @@ export class Powder implements Veil {
     if (done) this.tell();
   }
   private step(a: Still | null) {
-    const {
-      bed,
-      much,
-      tall,
-      u,
-      v,
-      hung,
-      spare: [m2, t2, u2, v2, h2],
-    } = this;
-    if (a) {
-      for (let k = 1; k < N - 1; k++) {
-        for (let i = 1; i < N - 1; i++) {
-          const c = k * N + i;
-          let flux = 0;
-          let vx = 0;
-          let vz = 0;
-          for (let j = 0; j < 4; j++) {
-            const o = (k * 2 + (j >> 1)) * SIDE + i * 2 + (j & 1);
-            const d = Math.min(1.4, a.deep[o]);
-            const s = Math.sqrt(a.vx[o] ** 2 + a.vz[o] ** 2);
-            const f = d > 0.1 ? d * Math.max(0, s - 3.2) : 0;
-            flux += f;
-            vx += a.vx[o] * f;
-            vz += a.vz[o] * f;
-          }
-          if (flux <= 0) continue;
-          vx /= flux;
-          vz /= flux;
-          const e = Math.min(1, GRIPS * STEP * Math.min(1, flux / 5));
-          // The faster it goes, the more it tears off.
-          much[c] = Math.min(1.5, much[c] + flux * 0.2 * STEP);
-          tall[c] = Math.max(tall[c], Math.min(5, 1.5 + flux * 0.16));
-          u[c] += (vx * 1.22 - u[c]) * e;
-          v[c] += (vz * 1.22 - v[c]) * e;
-        }
-      }
-    }
+    if (a) this.stirUp(a);
     // Carried along by itself: each cell gets what was a step's way upwind of it.
     let any = 0;
     let hangs = 0;
     for (let k = 1; k < N - 1; k++) {
       for (let i = 1; i < N - 1; i++) {
-        const c = k * N + i;
-        const p = Math.min(N - 1.01, Math.max(0, i - (u[c] * STEP) / WIDE));
-        const q = Math.min(N - 1.01, Math.max(0, k - (v[c] * STEP) / WIDE));
-        const pi = Math.floor(p);
-        const qi = Math.floor(q);
-        const x = p - pi;
-        const y = q - qi;
-        const o = qi * N + pi;
-        const w0 = (1 - x) * (1 - y);
-        const w1 = x * (1 - y);
-        const w2 = (1 - x) * y;
-        const w3 = x * y;
-        const of = (l: Float32Array) => l[o] * w0 + l[o + 1] * w1 + l[o + N] * w2 + l[o + N + 1] * w3;
-        const round = (l: Float32Array) => (l[c - 1] + l[c + 1] + l[c - N] + l[c + N]) / 4;
-        let m = of(much);
-        let t = of(tall);
-        let a0 = of(u);
-        let b0 = of(v);
-        const s = Math.sqrt(a0 * a0 + b0 * b0);
-        const near = round(much);
-        // It spreads into the still air beside it, all the more where it is thick, and hauls that along.
-        m += (near - m) * 0.055;
-        a0 += (round(u) - a0) * 0.07;
-        b0 += (round(v) - b0) * 0.07;
-        if (near > 0.02) t += (Math.max(t, round(tall)) - t) * 0.06;
-        if (m > 0.004) {
-          const heavy = Math.min(1, m * 2);
-          a0 += ((bed[c - 1] - bed[c + 1]) / (2 * WIDE)) * FALLS * heavy * STEP * 2;
-          b0 += ((bed[c - N] - bed[c + N]) / (2 * WIDE)) * FALLS * heavy * STEP * 2;
-          const slow = 1 / (1 + DRAGS * STEP * (1 + s * 0.06));
-          a0 *= slow;
-          b0 *= slow;
-          // How much less there is a little way on than here: all of it at the front, and none behind that.
-          const pi2 = Math.max(0, Math.min(N - 1, Math.round(i + (a0 / (s + 0.1)) * 2.4)));
-          const qi2 = Math.max(0, Math.min(N - 1, Math.round(k + (b0 / (s + 0.1)) * 2.4)));
-          const head = Math.max(0, Math.min(1, 1 - (much[qi2 * N + pi2] / m) * 1.6));
-          t = Math.min(HIGHEST, t + s * BOILS * (1 + HEADS * head) * STEP * Math.min(1, m * 5) * (1 - t / HIGHEST));
-          m /= 1 + STEP / (s > 4 ? HANGS : SETTLES);
-          if (s < 3) t += (Math.max(2, t * 0.7) - t) * 0.12 * STEP;
-          any += m;
-        } else {
-          m = 0;
-          t *= 0.97;
-          a0 *= 0.9;
-          b0 *= 0.9;
-        }
-        h2[c] = Math.min(1, (hung[c] + (round(hung) - hung[c]) * 0.05 + m * LEAVES * STEP) / (1 + STEP / LINGERS));
-        hangs += h2[c];
-        m2[c] = m;
-        t2[c] = t;
-        u2[c] = a0;
-        v2[c] = b0;
+        any += this.carry(i, k);
+        hangs += this.next.hung[k * N + i];
       }
     }
-    this.spare = [much, tall, u, v, hung];
-    this.much = m2;
-    this.tall = t2;
-    this.u = u2;
-    this.v = v2;
-    this.hung = h2;
+    const was = this.now;
+    this.now = this.next;
+    this.next = was;
     this.alive = any > 0.25 || hangs > 6;
   }
+  /** What the running snow under it throws up, and drags along with it. */
+  private stirUp(a: Still) {
+    const { much, tall, u, v } = this.now;
+    for (let k = 1; k < N - 1; k++) {
+      for (let i = 1; i < N - 1; i++) {
+        let flux = 0;
+        let vx = 0;
+        let vz = 0;
+        for (let j = 0; j < 4; j++) {
+          const o = (k * 2 + (j >> 1)) * SIDE + i * 2 + (j & 1);
+          const d = Math.min(1.4, a.deep[o]);
+          const s = Math.sqrt(a.vx[o] ** 2 + a.vz[o] ** 2);
+          const f = d > 0.1 ? d * Math.max(0, s - 3.2) : 0;
+          flux += f;
+          vx += a.vx[o] * f;
+          vz += a.vz[o] * f;
+        }
+        if (flux <= 0) continue;
+        const c = k * N + i;
+        const e = Math.min(1, GRIPS * STEP * Math.min(1, flux / 5));
+        // The faster it goes, the more it tears off.
+        much[c] = Math.min(1.5, much[c] + flux * 0.2 * STEP);
+        tall[c] = Math.max(tall[c], Math.min(5, 1.5 + flux * 0.16));
+        u[c] += ((vx / flux) * 1.22 - u[c]) * e;
+        v[c] += ((vz / flux) * 1.22 - v[c]) * e;
+      }
+    }
+  }
+  /** Works out one cell of `next`. How much there is in it. */
+  private carry(i: number, k: number) {
+    const { bed, now, next } = this;
+    const { much, tall, u, v, hung } = now;
+    const c = k * N + i;
+    this.upwind(i - (u[c] * STEP) / WIDE, k - (v[c] * STEP) / WIDE);
+    let m = this.read(much);
+    let t = this.read(tall);
+    let vx = this.read(u);
+    let vz = this.read(v);
+    const s = Math.sqrt(vx * vx + vz * vz);
+    const near = round(much, c);
+    // It spreads into the still air beside it, all the more where it is thick, and hauls that along.
+    m += (near - m) * 0.055;
+    vx += (round(u, c) - vx) * 0.07;
+    vz += (round(v, c) - vz) * 0.07;
+    if (near > 0.02) t += (Math.max(t, round(tall, c)) - t) * 0.06;
+    if (m > 0.004) {
+      const heavy = Math.min(1, m * 2);
+      vx += ((bed[c - 1] - bed[c + 1]) / (2 * WIDE)) * FALLS * heavy * STEP * 2;
+      vz += ((bed[c - N] - bed[c + N]) / (2 * WIDE)) * FALLS * heavy * STEP * 2;
+      const slow = 1 / (1 + DRAGS * STEP * (1 + s * 0.06));
+      vx *= slow;
+      vz *= slow;
+      // How much less there is a little way on than here: all of it at the front, and none behind that.
+      const onI = Math.max(0, Math.min(N - 1, Math.round(i + (vx / (s + 0.1)) * 2.4)));
+      const onK = Math.max(0, Math.min(N - 1, Math.round(k + (vz / (s + 0.1)) * 2.4)));
+      const head = Math.max(0, Math.min(1, 1 - (much[onK * N + onI] / m) * 1.6));
+      t = Math.min(HIGHEST, t + s * BOILS * (1 + HEADS * head) * STEP * Math.min(1, m * 5) * (1 - t / HIGHEST));
+      m /= 1 + STEP / (s > 4 ? HANGS : SETTLES);
+      if (s < 3) t += (Math.max(2, t * 0.7) - t) * 0.12 * STEP;
+    } else {
+      m = 0;
+      t *= 0.97;
+      vx *= 0.9;
+      vz *= 0.9;
+    }
+    next.hung[c] = Math.min(
+      1,
+      (hung[c] + (round(hung, c) - hung[c]) * 0.05 + m * LEAVES * STEP) / (1 + STEP / LINGERS),
+    );
+    next.much[c] = m;
+    next.tall[c] = t;
+    next.u[c] = vx;
+    next.v[c] = vz;
+    return m;
+  }
+  /** Has `read` go by the four cells round a place, in cells across and down, and how near it is to each. */
+  private upwind(across: number, down: number) {
+    const p = Math.min(N - 1.01, Math.max(0, across));
+    const q = Math.min(N - 1.01, Math.max(0, down));
+    const i = Math.floor(p);
+    const k = Math.floor(q);
+    const x = p - i;
+    const y = q - k;
+    this.from = k * N + i;
+    this.nw = (1 - x) * (1 - y);
+    this.ne = x * (1 - y);
+    this.sw = (1 - x) * y;
+    this.se = x * y;
+  }
+  private read(l: Float32Array) {
+    const o = this.from;
+    return l[o] * this.nw + l[o + 1] * this.ne + l[o + N] * this.sw + l[o + N + 1] * this.se;
+  }
+
+  /** Puts it into the pictures it is drawn from, and works out the box that all of it is in. */
   private tell() {
-    const {
-      bed,
-      much,
-      tall,
-      u,
-      v,
-      hung,
-      x0,
-      z0,
-      pictures: {
-        puff: { value: puff },
-        drift: { value: drift },
-      },
-      numbers,
-    } = this;
-    const p = puff.image.data as Uint16Array;
-    const d = drift.image.data as Uint16Array;
+    const { much, tall, u, v, hung } = this.now;
+    const { bed, pictures } = this;
+    const puff = pictures.puff.value.image.data as Uint16Array;
+    const drift = pictures.drift.value.image.data as Uint16Array;
     const half = DataUtils.toHalfFloat;
     let i0 = N;
     let i1 = 0;
@@ -353,13 +358,13 @@ export class Powder implements Veil {
     let low = Infinity;
     let high = -Infinity;
     for (let c = 0, o = 0; c < N * N; c++, o += 4) {
-      p[o] = half(bed[c]);
-      p[o + 1] = half(tall[c]);
-      p[o + 2] = half(Math.min(1, much[c]));
-      p[o + 3] = half(hung[c] < 0.02 ? 0 : hung[c]);
-      d[o] = half(u[c]);
-      d[o + 1] = half(v[c]);
-      d[o + 2] = half(Math.sqrt(u[c] * u[c] + v[c] * v[c]) * 0.35);
+      puff[o] = half(bed[c]);
+      puff[o + 1] = half(tall[c]);
+      puff[o + 2] = half(Math.min(1, much[c]));
+      puff[o + 3] = half(hung[c] < 0.02 ? 0 : hung[c]);
+      drift[o] = half(u[c]);
+      drift[o + 1] = half(v[c]);
+      drift[o + 2] = half(Math.sqrt(u[c] * u[c] + v[c] * v[c]) * 0.35);
       if (much[c] < 0.01 && hung[c] < 0.02) continue;
       const i = c % N;
       const k = (c - i) / N;
@@ -371,25 +376,19 @@ export class Powder implements Veil {
       const top = bed[c] + Math.max(13, much[c] < 0.01 ? 0 : tall[c] * 1.5);
       if (top > high) high = top;
     }
-    puff.needsUpdate = drift.needsUpdate = true;
+    pictures.puff.value.needsUpdate = pictures.drift.value.needsUpdate = true;
     this.on = this.alive && high > low;
-    if (this.on) {
-      // With room for its shadow, on the side away from the sun.
-      const { x, y, z } = seen.sun.value;
-      const long = 26 / Math.max(0.35, y);
-      numbers.low.value.set(
-        x0 + (i0 - 1) * WIDE - Math.max(0, x) * long,
-        low - 9,
-        z0 + (k0 - 1) * WIDE - Math.max(0, z) * long,
-        0,
-      );
-      numbers.high.value.set(
-        x0 + (i1 + 2) * WIDE + Math.max(0, -x) * long,
-        high + 1,
-        z0 + (k1 + 2) * WIDE + Math.max(0, -z) * long,
-        0,
-      );
-    }
+    if (!this.on) return;
+    const x0 = this.x0 + (i0 - 1) * WIDE;
+    const x1 = this.x0 + (i1 + 2) * WIDE;
+    const z0 = this.z0 + (k0 - 1) * WIDE;
+    const z1 = this.z0 + (k1 + 2) * WIDE;
+    // With room for its shadow, on the side away from the sun.
+    const { x, y, z } = seen.sun.value;
+    const long = 26 / Math.max(0.35, y);
+    const { low: from, high: to } = this.numbers;
+    from.value.set(x0 - Math.max(0, x) * long, low - 9, z0 - Math.max(0, z) * long, 0);
+    to.value.set(x1 + Math.max(0, -x) * long, high + 1, z1 + Math.max(0, -z) * long, 0);
   }
   /**
    * In the light there is, seen as far as anyone can see. Ultra (`rich`) has a longer way from light to dark, and would
@@ -412,34 +411,24 @@ export class Powder implements Veil {
     n.air.value.set(air.value.r, air.value.g, air.value.b, 0);
     n.haze.value.set(near, Math.max(60, far - near) * 1.4, 0.7, 0);
   }
-  /** How thick it is round a spot, 0 to 1. */
-  at(x: number, y: number, z: number) {
-    const i = Math.floor((x - this.x0) / WIDE);
-    const k = Math.floor((z - this.z0) / WIDE);
-    if (i < 0 || k < 0 || i >= N || k >= N) return 0;
-    const c = k * N + i;
-    const h = y - this.bed[c];
-    return h > this.tall[c] || h < -8 ? 0 : Math.min(1, this.much[c] * 1.5);
-  }
   /** The same in blocks, for screens that can't have a veil. */
   puff(puffs: Puffs, sees: (x: number, y: number, z: number, r: number) => boolean) {
+    const { much, tall } = this.now;
     puffs.begin();
     for (let k = 0; k < N; k++) {
       for (let i = 0; i < N; i++) {
         const c = k * N + i;
-        const m = this.much[c];
+        if (much[c] <= 0.06) continue;
         // Two to each patch of it: a big one low down, and a small one over that.
-        if (m > 0.06) {
-          for (let j = 0; j < 2; j++) {
-            const seed = i * 7.3 + k * 3.1 + j * 2.2;
-            const a = this.time * (0.8 + j * 0.5) + seed;
-            const size = Math.min(3.6, 0.8 + this.tall[c] * 0.26) * Math.min(1, m * 3) * (1 - j * 0.4);
-            const y = this.bed[c] + this.tall[c] * (0.25 + j * 0.3 + 0.25 * Math.sin(seed));
-            const x = this.x0 + (i + 0.5 + 0.5 * Math.sin(a)) * WIDE;
-            const z = this.z0 + (k + 0.5 + 0.5 * Math.cos(a)) * WIDE;
-            if (sees(x, y, z, size))
-              puffs.add(x, y, z, size, a * 0.5, 0.35 + j * 0.3 + 0.3 * Math.sin(seed * 1.7), true);
-          }
+        for (let j = 0; j < 2; j++) {
+          const seed = i * 7.3 + k * 3.1 + j * 2.2;
+          const a = this.time * (0.8 + j * 0.5) + seed;
+          const size = Math.min(3.6, 0.8 + tall[c] * 0.26) * Math.min(1, much[c] * 3) * (1 - j * 0.4);
+          const y = this.bed[c] + tall[c] * (0.25 + j * 0.3 + 0.25 * Math.sin(seed));
+          const x = this.x0 + (i + 0.5 + 0.5 * Math.sin(a)) * WIDE;
+          const z = this.z0 + (k + 0.5 + 0.5 * Math.cos(a)) * WIDE;
+          const light = 0.35 + j * 0.3 + 0.3 * Math.sin(seed * 1.7);
+          if (sees(x, y, z, size)) puffs.add(x, y, z, size, a * 0.5, white(light));
         }
       }
     }

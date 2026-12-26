@@ -10,7 +10,7 @@ import { CLOUD, REACHES, TOUCHES, ease, type Foot } from './wind.ts';
  * How far out the cloud goes, in metres, and radians a second that the funnel and the cloud turn as drawn. The wind in
  * it is faster than that, but nobody could make out what turns so fast.
  */
-export const SPREADS = 215;
+const SPREADS = 215;
 const SPINS = 2.3;
 const TURNS = 0.085;
 /** Metres a second that what is in the funnel seems to go up it. */
@@ -184,38 +184,25 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
   return vec4(sum, 1. - left);
 }`;
 
+const NUMBERS = ['foot', 'lean', 'clock', 'cloud', 'shade', 'cream', 'air', 'dust', 'sun', 'flash', 'haze'] as const;
+/** Lightning inside the cloud: where, and how bright. */
+export type Flash = { x: number; y: number; z: number; w: number };
 /** Three numbers of a colour, and one more. */
 const put = (v: Vector4, c: Color, w: number) => v.set(c.r, c.g, c.b, w);
 
 export class Funnel implements Veil {
   readonly code = CODE;
   on = false;
-  readonly numbers = Object.fromEntries(
-    ['foot', 'lean', 'clock', 'cloud', 'shade', 'cream', 'air', 'dust', 'sun', 'flash', 'haze'].map(k => [
-      k,
-      { value: new Vector4() },
-    ]),
-  ) as Record<
-    'foot' | 'lean' | 'clock' | 'cloud' | 'shade' | 'cream' | 'air' | 'dust' | 'sun' | 'flash' | 'haze',
+  readonly numbers = Object.fromEntries(NUMBERS.map(k => [k, { value: new Vector4() }])) as Record<
+    (typeof NUMBERS)[number],
     { value: Vector4 }
   >;
   readonly pictures: { noise: { value: Data3DTexture } };
   constructor(noise: Data3DTexture) {
     this.pictures = { noise: { value: noise } };
   }
-  /**
-   * As it is `s` seconds in. `skirt` is the colour of what it throws up and how much of that there is, `far` how far
-   * one can see.
-   */
-  show(
-    s: number,
-    foot: Foot,
-    skirt: Color,
-    much: number,
-    flash: { x: number; y: number; z: number; w: number },
-    near: number,
-    far: number,
-  ) {
+  /** As it is `s` seconds in. `skirt` is the colour of what it throws up, and `fog` how far one can see. */
+  show(s: number, foot: Foot, skirt: Color, flash: Flash, fog: { near: number; far: number }) {
     const n = this.numbers;
     this.on = true;
     n.foot.value.set(foot.x, foot.y, foot.z, foot.down);
@@ -230,13 +217,13 @@ export class Funnel implements Veil {
     put(n.shade.value, seen.shade.value, 1);
     put(n.cream.value, seen.cream.value, 1);
     put(n.air.value, seen.air.value, 1);
-    put(n.dust.value, skirt, much);
+    put(n.dust.value, skirt, foot.force * Math.min(1, foot.wide));
     const [x, y, z] = seen.sun.value.toArray();
     const l = Math.hypot(x, z) || 1;
     n.sun.value.set(x / l, y, z / l, 0);
     n.flash.value.set(flash.x, flash.y, flash.z, flash.w);
     // It is made out from further off than anything else, though never quite as if it were close.
-    n.haze.value.set(near, Math.max(60, far - near) * 1.5, 0.72, 0);
+    n.haze.value.set(fog.near, Math.max(60, fog.far - fog.near) * 1.5, 0.72, 0);
   }
 }
 /** How far the cloud has gathered by then, 0 to 1: it is there well before the funnel, and goes after it. */

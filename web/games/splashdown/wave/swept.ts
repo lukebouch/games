@@ -1,13 +1,14 @@
 // What moving water does to whoever is in it, a tick at a time: it slows them, pushes them along, and if it is deep and
 // fast enough takes them off their feet. The server and browsers both run it.
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import type { Control } from '../fight/messages.ts';
+import { carried, eyeOf, heightOf, trigger, type Weapon } from '../fight/guns.ts';
+import { GRAVITY, HALF, TALL, ticks } from '../fight/numbers.ts';
 import { airy, slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt, type Surface } from '../sea/surface.ts';
 import { breathe } from '../sea/swim.ts';
+import { heldJump, struggle, unarmed } from '../tempest/caught.ts';
 import { LASTS } from './wave.ts';
 
 /**
@@ -27,12 +28,12 @@ const UNDER_IT = 1.6;
 /**
  * Ticks they are held under, the least they tumble for, the most, and for how long after that they can keep their feet.
  */
-const HELD = G.ticks(1.1);
-const LEAST = G.ticks(1.3);
-const MOST = G.ticks(2.6);
-const STEADY = G.ticks(2);
+const HELD = ticks(1.1);
+const LEAST = ticks(1.3);
+const MOST = ticks(2.6);
+const STEADY = ticks(2);
 /** Ticks of tumbling after which it has torn the gun out of their hands. */
-export const TORN = G.ticks(0.5);
+export const TORN = ticks(0.5);
 /** Ticks of breath that each tick held under costs. */
 const GULP = 3;
 /**
@@ -63,8 +64,9 @@ export function drained(w: World): World {
   if (!d) dry.set(w, (d = { ...w, water: w.water.filter(q => !q.deep) }));
   return d;
 }
+type Round = { s: Surface; deep: number };
 /** The water round their feet and how deep it is there. */
-function round(w: World, b: Jumper): { s: Surface; deep: number } | null {
+function round(w: World, b: Jumper): Round | null {
   const s = seaAt(w, b.x, b.z, b.tide);
   return !s || b.y >= s.y || airy(w, b.x, b.y + 0.5, b.z) ? null : { s, deep: s.y - b.y };
 }
@@ -75,80 +77,71 @@ export const swept: Way = (w, b, m, k) => {
     delete b.tumble;
     return null;
   }
-  const in_ = round(w, b);
-  const u = b.tumble;
-  if (u && u.t < 0) {
-    if (u.t === -1) delete b.tumble;
-    else b.tumble = { t: u.t + 1 };
+  const water = round(w, b);
+  const had = b.tumble;
+  if (had && had.t < 0) {
+    if (had.t === -1) delete b.tumble;
+    else b.tumble = { t: had.t + 1 };
   }
-  if (!in_) {
-    if (u && u.t >= 0) b.tumble = { t: -STEADY };
+  const tumbling = !!had && had.t >= 0;
+  if (!water) {
+    if (tumbling) b.tumble = { t: -STEADY };
     return null;
   }
-  const { s, deep } = in_;
+  const { s, deep } = water;
+  const force = forceOn(b, s, deep);
+  if (tumbling) return tumbles(w, b, m, k, water, force, had.t);
+  if (!had && !b.climb && deep > DEEP && deep < TALL + UNDER_IT && force > KNOCKS) {
+    delete b.swim;
+    delete b.glide;
+    delete b.line;
+    return tumbles(w, b, m, k, water, force, 0);
+  }
+  // Swimmers and those in only to the ankles go on as they do. Waders go slower, and are carried along.
+  if (b.swim || deep < 0.1) return null;
+  const f = Math.min(1, deep / 1.1);
+  b.pace = (b.pace ?? 1) * (1 - SLOWS * f);
+  push(w, b, s.vx * f * TAKES * TICK, s.vz * f * TAKES * TICK);
+  return null;
+};
+/** How hard water pulls at them: how deep it is, up to the chest, by how fast it goes, and goes past them. */
+function forceOn(b: Jumper, s: Surface, deep: number) {
   const speed = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
   const rx = s.vx - b.vx;
   const rz = s.vz - b.vz;
   const past = Math.sqrt(rx * rx + rz * rz);
-  let t = u ? u.t : -1;
-  if (
-    !u &&
-    !b.climb &&
-    deep > DEEP &&
-    deep < G.TALL + UNDER_IT &&
-    Math.min(deep, 1.5) * Math.min(speed, past) > KNOCKS
-  ) {
-    t = 0;
-    delete b.swim;
-    delete b.glide;
-    delete b.line;
-  }
-  if (t < 0) {
-    // Swimmers and those in only to the ankles go on as they do. Waders go slower, and are carried along.
-    if (b.swim || deep < 0.1) return null;
-    const f = Math.min(1, deep / 1.1);
-    b.pace = (b.pace ?? 1) * (1 - SLOWS * f);
-    push(w, b, s.vx * f * TAKES * TICK, s.vz * f * TAKES * TICK);
-    return null;
-  }
-  // Rolled over and over and taken along, with their arms about their head.
-  if (k.b & K.JUMP) b.jumping = true;
-  else delete b.jumping;
-  const sin = Math.sin(k.yaw);
-  const cos = Math.cos(k.yaw);
-  const l = Math.max(1, Math.sqrt(k.side * k.side + k.fwd * k.fwd));
-  const dx = (cos * k.side - sin * k.fwd) / l;
-  const dz = (-sin * k.side - cos * k.fwd) / l;
+  return Math.min(deep, 1.5) * Math.min(speed, past);
+}
+/** Rolled over and over and taken along, `t` ticks into it, with their arms about their head. */
+function tumbles(w: World, b: Jumper, m: Weapon, k: Control, { s, deep }: Round, force: number, t: number) {
+  heldJump(b, k);
+  const way = struggle(k);
   const r = 1 + DRAG * TICK;
-  const wx = s.vx + dx * STRUGGLE;
-  const wz = s.vz + dz * STRUGGLE;
+  const wx = s.vx + way.x * STRUGGLE;
+  const wz = s.vz + way.z * STRUGGLE;
   b.vx = wx + (b.vx - wx) / r;
   b.vz = wz + (b.vz - wz) / r;
   const rest = s.y - (t < HELD ? SUNK : AFLOAT);
-  b.vy += Math.max(-G.GRAVITY, Math.min(16, (rest - b.y) * 14 - b.vy * 6)) * TICK;
-  P.carried(w, b);
+  b.vy += Math.max(-GRAVITY, Math.min(16, (rest - b.y) * 14 - b.vy * 6)) * TICK;
+  carried(w, b);
   // Held under, or as good as.
   if (t < HELD) {
     for (let i = 0; i < GULP; i++) breathe(b, true);
   } else {
-    breathe(b, P.eyeOf(b) < s.y);
+    breathe(b, eyeOf(b) < s.y);
   }
-  P.trigger(m, { ...k, b: k.b & ~(K.FIRE | K.USE | K.ZOOM) }, b);
-  t++;
+  trigger(m, unarmed(k), b);
   // Washed up against something they are left there, rather than rolled about for as long as it lasts.
-  b.tumble =
-    t >= MOST ||
-    (t >= LEAST &&
-      (deep < DEEP || b.vx * b.vx + b.vz * b.vz < 1 || Math.min(deep, 1.5) * Math.min(speed, past) < KNOCKS * 0.5))
-      ? { t: -STEADY }
-      : { t };
+  const left = deep < DEEP || b.vx * b.vx + b.vz * b.vz < 1 || force < KNOCKS * 0.5;
+  const done = t + 1 >= MOST || (t + 1 >= LEAST && left);
+  b.tumble = { t: done ? -STEADY : t + 1 };
   return false;
-};
+}
 /** Moves them along, as far as there is room. */
 export function push(w: World, b: Jumper, x: number, z: number) {
-  const h = P.heightOf(b);
+  const h = heightOf(b);
   const y = b.y + 0.02;
-  const r = G.HALF;
+  const r = HALF;
   if (x) b.x += slide(w, 0, x, b.x - r, y, b.z - r, b.x + r, y + h - 0.04, b.z + r);
   if (z) b.z += slide(w, 2, z, b.x - r, y, b.z - r, b.x + r, y + h - 0.04, b.z + r);
 }

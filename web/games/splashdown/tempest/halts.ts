@@ -9,26 +9,25 @@ const halts = new WeakMap<Cable, readonly number[]>();
 export const halt = (c: Cable, all: readonly number[]) => {
   halts.set(c, all);
 };
+/** Those of one line of cable out of what a match tells of all of them (twister.ts Told). */
+export const haltsOf = (told: readonly number[], line: number): number[] =>
+  told.flatMap((n, i) => (i % 3 === 0 && n === line ? [told[i + 1], told[i + 2]] : []));
+
 /** How many ticks its cars have stood still by a tick, which may be a fraction. */
 export function gone(c: Cable, tick: number): number {
   const all = halts.get(c);
   if (!all) return 0;
   let n = 0;
-  for (let i = 0; i < all.length; i += 2) {
-    const t = tick - all[i];
-    const long = all[i + 1] - all[i];
-    const s = t - long + EASES;
-    if (t <= 0) break;
-    n +=
-      t < EASES
-        ? (t * t) / (2 * EASES)
-        : s <= 0
-          ? t - EASES / 2
-          : s < EASES
-            ? long - 1.5 * EASES + s - (s * s) / (2 * EASES)
-            : long - EASES;
-  }
+  for (let i = 0; i < all.length && tick > all[i]; i += 2) n += stood(tick - all[i], all[i + 1] - all[i]);
   return n;
+}
+/** The same for one stop `long` ticks long, `t` ticks after it began. */
+function stood(t: number, long: number) {
+  if (t < EASES) return (t * t) / (2 * EASES);
+  const off = t - long + EASES;
+  if (off <= 0) return t - EASES / 2;
+  if (off < EASES) return long - 1.5 * EASES + off - (off * off) / (2 * EASES);
+  return long - EASES;
 }
 /** Whether they stand still then, or are coming to it. */
 export function halted(c: Cable, tick: number) {

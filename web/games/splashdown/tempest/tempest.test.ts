@@ -18,8 +18,9 @@ import { claim, isFirst, release, taken } from './great.ts';
 import { hillOf } from './hill.ts';
 import { LASTS as RUNS, STEPS } from './slide.ts';
 import { buried, sliding } from './snowed.ts';
-import { ALOFT, type twister } from './twister.ts';
+import type { twister } from './twister.ts';
 import { whirling } from './whirled.ts';
+import { ALOFT } from './windblown.ts';
 import { FAILS, TOUCHES, newFoot, twisterOf } from './wind.ts';
 
 const named = (name: string) => {

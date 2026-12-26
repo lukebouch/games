@@ -1,5 +1,5 @@
 // What a robot can make out: who is in plain sight, by day or by whatever light falls on them at night.
-import * as G from './rules.ts';
+import { BEAM_FAR } from './rules.ts';
 import { gunBits } from './protocol.ts';
 import { eyeOf } from '../../engine/body.ts';
 import { clouded, shows } from '../../engine/robots/spots.ts';
@@ -41,6 +41,6 @@ export function visible(m: PaintballMatch, p: Player, o: Player, far: number): n
 function isLitBy(m: PaintballMatch, q: Player, x: number, y: number, z: number) {
   const from = { x: q.body.x, y: eyeOf(q.body), z: q.body.z, yaw: q.yaw, pitch: q.pitch };
   return lampsIn(q.shine | gunBits(q.weapon.gun)).some(lamp =>
-    falls(m.world, { ...from, ...lamp }, x, y, z, (TORCH * lamp.far) / G.BEAM_FAR),
+    falls(m.world, { ...from, ...lamp }, x, y, z, (TORCH * lamp.far) / BEAM_FAR),
   );
 }

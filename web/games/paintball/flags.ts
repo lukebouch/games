@@ -2,7 +2,7 @@
 // own stand, with your own flag on it, to score.
 // A dropped flag lies where it fell until it goes home by itself: its own side can't send it back sooner, only stand
 // over it.
-import * as G from './rules.ts';
+import { FLAG_HOME, FLAG_REACH, TEAM_NAMES } from './rules.ts';
 import { baseAt, cast, type World } from '../../engine/world.ts';
 import type { FlagDid, FlagState } from './protocol.ts';
 import type { Player } from './match.ts';
@@ -16,20 +16,19 @@ export type Flag = Spot & { team: 0 | 1; state: FlagState; by: number; left: num
 /** Something that happened to the flag of team `of`, at the hands of player `by`, or 0 if it went home by itself. */
 export type Happened = { of: 0 | 1; by: number; did: FlagDid };
 
-export const touches = (p: Spot, f: Spot) =>
-  Math.hypot(p.x - f.x, p.z - f.z) < G.FLAG_REACH && Math.abs(p.y - f.y) < 1.5;
+export const touches = (p: Spot, f: Spot) => Math.hypot(p.x - f.x, p.z - f.z) < FLAG_REACH && Math.abs(p.y - f.y) < 1.5;
 
 export class Flags {
   readonly stands: readonly [Spot, Spot];
   readonly list: readonly [Flag, Flag];
-  private world: World;
-  private say: (h: Happened) => void;
+  private readonly world: World;
+  private readonly say: (h: Happened) => void;
   constructor(world: World, say: (h: Happened) => void) {
     this.world = world;
     this.say = say;
     const stand = (side: 0 | 1): Spot => {
       const s = world.stands.find(q => q.side === side);
-      if (!s) throw new Error(`${world.name} has no ${G.TEAM_NAMES[side]} flag stand`);
+      if (!s) throw new Error(`${world.name} has no ${TEAM_NAMES[side]} flag stand`);
       return { x: s.x, y: s.y, z: s.z };
     };
     this.stands = [stand(0), stand(1)];
@@ -51,7 +50,7 @@ export class Flags {
     if (floor) f.y = floor.y;
     f.state = 'dropped';
     f.by = 0;
-    f.left = G.FLAG_HOME;
+    f.left = FLAG_HOME;
     this.say({ of: f.team, by: p.id, did: 'drop' });
   }
   /** One tick. Gives back whoever scored in it. */

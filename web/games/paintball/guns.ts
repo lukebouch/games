@@ -41,7 +41,7 @@ function stock(r: Rig, from: number, to: number) {
     .box(0.13, 0.22, 0.05, dark, 0, -0.065, to - 0.025);
 }
 /** A glass tank whose paint goes down as it is fired, under a wooden lid with a hole to pour more in. */
-function tank(r: Rig, w: number, h: number, d: number, y: number, z: number, c: string, fill: number) {
+function tank(r: Rig, [w, h, d]: Point, y: number, z: number, c: string, fill: number) {
   const paint = h * Math.min(1, fill);
   r.up(w + 0.03, 0.035, d + 0.03, dark, 0, y, z);
   if (paint > 0) r.up(w, paint, d, c, 0, y + 0.035, z);
@@ -54,7 +54,7 @@ function rifle(r: Rig, c: string, fill: number, kick: number) {
   r.box(0.13, 0.12, 0.3, wood, 0, 0, -0.37);
   grip(r);
   r.box(0.15, 0.17, 0.46, IRON, 0, 0, 0.01).box(0.05, 0.05, 0.05, ink, 0, 0.05, 0.255 + kick * 0.03);
-  tank(r, 0.2, 0.17, 0.26, 0.09, -0.03, c, fill);
+  tank(r, [0.2, 0.17, 0.26], 0.09, -0.03, c, fill);
   stock(r, 0.24, HELD[RIFLE].stock);
 }
 
@@ -78,7 +78,7 @@ function pistol(r: Rig, c: string, fill: number, kick: number) {
   barrel(r, PISTOL, 0.06, -0.18, c);
   grip(r);
   r.box(0.11, 0.07, 0.38, wood, 0, -0.045, 0).box(0.12, 0.09, 0.4, IRON, 0, 0.035, kick * 0.04);
-  tank(r, 0.13, 0.1, 0.18, 0.08, -0.03, c, fill);
+  tank(r, [0.13, 0.1, 0.18], 0.08, -0.03, c, fill);
 }
 
 /** The widest barrel and the biggest tank. */
@@ -88,7 +88,7 @@ function machine(r: Rig, c: string, fill: number, kick: number) {
   r.box(0.1, 0.24, 0.1, dark, 0, -0.17, z).box(0.17, 0.16, 0.3, wood, 0, 0, -0.43);
   grip(r);
   r.box(0.2, 0.19, 0.58, IRON, 0, 0, 0.01).box(0.07, 0.07, 0.05, ink, 0, 0.04, 0.315 + kick * 0.03);
-  tank(r, 0.29, 0.21, 0.38, 0.1, -0.04, c, fill);
+  tank(r, [0.29, 0.21, 0.38], 0.1, -0.04, c, fill);
   stock(r, 0.3, HELD[MACHINE].stock);
 }
 

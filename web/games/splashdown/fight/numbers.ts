@@ -64,8 +64,7 @@ export const BEHIND = 0.1;
 /**
  * Seconds that others carry on as they were going once the views run out, rather than stop dead. Drawing them further
  * behind instead would let fewer views run out, but would put what is seen past the server's rewind (players.ts
- * MOST_REWIND), so
- * that good aim misses.
+ * MOST_REWIND), so that good aim misses.
  */
 export const GUESS_AHEAD = 0.1;
 
@@ -83,9 +82,8 @@ export const ZOOM_STEADY = 0.8;
 export const CALM_HANDS = 0.55;
 /**
  * The balloon launcher is fired from the map: its balloon is lobbed high to come down on a spot chosen there, at most
- * ROCKET_REACH metres off on the level,
- * which is as far as its speed carries it at 45 degrees. It never leaves lower than ROCKET_PITCH, so it can't be fired
- * straight at anyone.
+ * ROCKET_REACH metres off on the level, which is as far as its speed carries it at 45 degrees. It never leaves lower
+ * than ROCKET_PITCH, so it can't be fired straight at anyone.
  */
 export const ROCKET_SPEED = 28;
 export const ROCKET_REACH = 60;
@@ -102,29 +100,44 @@ export const isOdd = (g: Gun | undefined): g is Odd => g !== undefined && g >= O
 /** What a gun is like, called after the plain guns they work like: gear.ts NAMES says what everyone calls them. */
 export type GunSpec = Flight & {
   name: string;
-  /** How hard firing it on wings lifts them. */ lift: number;
-  /** Balls it holds, ticks between two, and ticks to fill it again. */ hopper: number;
+  /** How hard firing it on wings lifts them. */
+  lift: number;
+  /** Balls it holds, ticks between two, and ticks to fill it again. */
+  hopper: number;
   fire: number;
   reload: number;
-  /** How fast its balls leave, how hard they fall, and the ticks they last. */ speed: number;
+  /** How fast its balls leave, how hard they fall, and the ticks they last. */
+  speed: number;
   gravity: number;
   life: number;
-  /** How many times nearer it brings things, which steadies the aim a little. */ zoom: number;
-  /** How far its balls stray, as a share, and how much of the extra stray from moving or being in the air it keeps. */ tight: number;
+  /** How many times nearer it brings things, which steadies the aim a little. */
+  zoom: number;
+  /** How far its balls stray, as a share, and how much of the extra stray from moving or being in the air it keeps. */
+  tight: number;
   sway: number;
-  /** How hard firing it jolts the view, and how far each shot lifts the aim, in radians. */ shake: number;
+  /** How hard firing it jolts the view, and how far each shot lifts the aim, in radians. */
+  shake: number;
   rise: number;
-  /** How much of that lift the aim falls back by, and how quickly, a second. */ settle: number;
+  /** How much of that lift the aim falls back by, and how quickly, a second. */
+  settle: number;
   recover: number;
-  /** Its balls go off where they stop, soaking everyone within `reach` metres that they can see, and fling water `marks` ways. */ blast?: {
+  /**
+   * Its balls go off where they stop, soaking everyone within `reach` metres that they can see, and fling water `marks`
+   * ways.
+   */
+  blast?: {
     reach: number;
     marks: number;
   };
-  /** Nobody hears it but whoever is right beside it, and firing gives nobody away. */ quiet?: true;
-  /** How far off it is best fired from, in metres, for robots, or 0 for as they like. */ best: number;
-  /** What it leaves where a ball lands, in place of a splash: square flecks, each so far across the surface and up it, and so big. */ leaves?(
-    seed: number,
-  ): readonly (readonly [u: number, v: number, size: number])[];
+  /** Nobody hears it but whoever is right beside it, and firing gives nobody away. */
+  quiet?: true;
+  /** How far off it is best fired from, in metres, for robots, or 0 for as they like. */
+  best: number;
+  /**
+   * What it leaves where a ball lands, in place of a splash: square flecks, each so far across the surface and up it,
+   * and so big.
+   */
+  leaves?(seed: number): readonly (readonly [u: number, v: number, size: number])[];
 };
 const BALL_SPEED = 58.5;
 const BALL_GRAVITY = 6;
@@ -233,8 +246,9 @@ export const specOf = (g: Gun): GunSpec => (isOdd(g) ? ODD_SPECS[g] : GUNS[g]);
 export const reachOf = (g: Gun) => {
   if (g === RPG) return ROCKET_REACH;
   const { speed, life, best, drift, gravity } = specOf(g);
+  if (drift) return best * 1.6;
   const far = speed * life * TICK;
-  return drift ? best * 1.6 : isOdd(g) ? Math.min(far, (speed * speed) / gravity) : far;
+  return isOdd(g) ? Math.min(far, (speed * speed) / gravity) : far;
 };
 
 /**

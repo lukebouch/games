@@ -11,7 +11,8 @@ export type Ring = {
   z: number;
   r: number;
   s: number;
-  /** The circle it starts as, then each it closes to, all of them round `x`, `z`. */ stages: Stage[];
+  /** The circle it starts as, then each it closes to, all of them round `x`, `z`. */
+  stages: Stage[];
 };
 export type Circle = { x: number; z: number; r: number };
 /** It closes to this circle between `from` and `to` seconds left, and holds still until the next one's `from`. */

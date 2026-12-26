@@ -183,7 +183,6 @@ export class Play {
     if (!spectating) ctx.stage.append(...Object.values(this.zones), corner.gear, corner.viewer);
     const cover = () => this.cover.update();
     this.input = new Input(this.canvas, this.zones, () => this.playing, cover, signal);
-    this.orders = new Orders(this);
     // There it hides what they play with, so it is never up before they ask for it.
     if (device() === 'touch') this.input.prefs.map = false;
     this.input.night = this.night;
@@ -192,6 +191,7 @@ export class Play {
     };
     this.cover = new Cover(this, corner);
     this.struggle = new Struggle(this, 'pb-slow', { kept: lighting, resume: () => this.cover.resume(), cover });
+    this.orders = new Orders(this);
     this.visit = new Visit(this);
     this.teacher = new Teacher(this);
     this.views = new Views(this);

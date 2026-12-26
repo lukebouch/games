@@ -91,12 +91,16 @@ function robotToReplace<P extends Fighter>(seats: Seats<P>, { teams, most }: Sid
   )[0];
 }
 
-/** Whichever sides lasted longest, of those who were in it from the start. `sideOf` is someone's side. */
+/**
+ * Whichever sides lasted longest, of those who were in it from the start. `sideOf` is someone's side, and `more` says
+ * which is ahead of sides that lasted as long.
+ */
 export function lastSides<P extends Fighter & { fate: string; lasted: number }>(
   players: readonly P[],
   sideOf: (p: P) => number,
+  more: (side: number) => number = () => 0,
 ): number[] {
   const lasted = (side: number) =>
     Math.max(...players.filter(p => sideOf(p) === side).map(p => (p.fate ? p.lasted : Infinity)));
-  return leaders([...new Set(players.map(sideOf))], lasted);
+  return leaders([...new Set(players.map(sideOf))], lasted, more);
 }

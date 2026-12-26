@@ -15,12 +15,19 @@ type Row = Who & {
 };
 export type Board = { heads: string[]; groups: { label: string; color?: string; rows: Row[] }[] };
 
-/** Someone at the end, best first. `points` says what they scored, in words, and `short` in a few letters. */
+/**
+ * Someone at the end, best first. `points` says what they scored, in words, and `short` in a few letters, for a list
+ * without room for words.
+ */
 export type Finisher = Who & {
   id: number;
   place: number;
+  /** In place of a place, for robots nobody was left to beat. */
+  stillIn?: boolean;
+  /** Which block of the podium they stand on, 1 the tallest, if not simply by their order. */
+  step?: number;
   points: string;
-  short: string | number;
+  short?: string | number;
   me: boolean;
   away: boolean;
   /** Which of the game's looks they have, if there are several. */
@@ -30,6 +37,8 @@ export type End = {
   headline: string;
   /** How it went for whoever is looking, unless they only watched. */
   you: 'won' | 'tied' | 'lost' | null;
+  /** The same in words, if there is more to say. */
+  how?: string;
   /** The winner's colour, which fills the screen. */
   color: string;
   /** Each side's score and colour, where there are sides. */
@@ -49,10 +58,11 @@ export const outcome = (won: string[], mine: string | null): End['you'] => {
   return won.length > 1 ? 'tied' : 'won';
 };
 const ENDINGS = ['th', 'st', 'nd', 'rd'];
-const ordinal = (n: number) => {
+export const ordinal = (n: number) => {
   const teens = n % 100 >= 11 && n % 100 <= 13;
   return n + (teens ? 'th' : (ENDINGS[n % 10] ?? 'th'));
 };
+const placeInWords = (p: Finisher) => (p.stillIn ? 'Still in' : ordinal(p.place));
 const classes = (p: { me: boolean; away: boolean }) => `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}`;
 
 /** `cls` starts the names of a game's classes, and `portrait` draws someone as they stand on the podium. */
@@ -108,7 +118,7 @@ export function scoreParts(cls: string, portrait: (e: HTMLCanvasElement | null, 
   const Step = ({ p, rank }: { p: Finisher; rank: number }) =>
     h(
       'div',
-      { class: `step s${rank}${p.me ? ' me' : ''}${p.away ? ' away' : ''}` },
+      { class: `step s${p.step ?? rank}${p.me ? ' me' : ''}${p.away ? ' away' : ''}` },
       h('canvas', {
         width: 160,
         height: 200,
@@ -118,7 +128,7 @@ export function scoreParts(cls: string, portrait: (e: HTMLCanvasElement | null, 
       h(
         'div',
         { style: { background: p.color, color: readableOn(p.color) } },
-        h('b', null, ordinal(p.place)),
+        h('b', { class: p.stillIn ? 'in' : '' }, placeInWords(p)),
         h('span', null, h(Badge, { team: p.team }), p.name),
         h('small', null, p.points),
       ),
@@ -137,7 +147,7 @@ export function scoreParts(cls: string, portrait: (e: HTMLCanvasElement | null, 
       h(
         'header',
         null,
-        m.you && h('p', { class: `you ${m.you}` }, `You ${m.you}`),
+        m.you && h('p', { class: `you ${m.you}` }, m.how ?? `You ${m.you}`),
         h('h2', null, m.headline),
         m.tally &&
           h(
@@ -163,10 +173,10 @@ export function scoreParts(cls: string, portrait: (e: HTMLCanvasElement | null, 
             h(
               'li',
               { key: p.id, class: classes(p), style: { '--c': p.color } },
-              h('i', null, p.place),
+              h('i', null, p.short === undefined ? placeInWords(p) : p.place),
               h(Badge, { team: p.team }),
               p.name,
-              h('b', null, p.short),
+              h('b', null, p.short ?? p.points),
             ),
           ),
         ),

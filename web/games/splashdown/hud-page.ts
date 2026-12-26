@@ -109,6 +109,7 @@ async function put(s: Scene) {
     return;
   }
   const players = everyone(!!s.solo);
+  if (s.end && s.solo) finish(players, !!s.robots);
   const v = viewOf(s, players);
   const own = { ack: 0, ...(s.own as object) } as K.Own;
   const hud = new Hud(stage, signal, () => [{ id: 1, name: 'Luke' }] as never, 1, none);
@@ -154,8 +155,19 @@ const everyone = (solo: boolean) =>
     f: i > 12 ? 0 : K.ALIVE,
     life: 1,
   })) as unknown as K.PlayerView[];
+/** Who lasted longest: Luke, or with `robots` four of them, and Luke next. */
+function finish(players: K.PlayerView[], robots: boolean) {
+  players.forEach((p, i) => {
+    const four = i > 0 && i < 5;
+    p.place = i + 1;
+    if (robots && i < 5) p.place = four ? 1 : 5;
+    p.splats = [0, 2, 1, 0, 2, 3, 2, 1][i] ?? 0;
+    p.f = (robots ? four : !i) ? K.ALIVE : 0;
+  });
+}
 function viewOf(s: Scene, players: K.PlayerView[]) {
   const solo = !!s.solo;
+  const winners = s.robots ? NAMES.slice(1, 5) : ['Luke'];
   return {
     tick: 0,
     phase: 'play',
@@ -163,7 +175,7 @@ function viewOf(s: Scene, players: K.PlayerView[]) {
     teams: solo ? undefined : [6, 5],
     players,
     ring: { x: 0, z: 0, r: 190, s: 414, stages: [] },
-    won: solo ? ['Luke'] : ['Red'],
+    won: solo ? winners : ['Red'],
     ...(s.v as object),
   } as unknown as K.View;
 }

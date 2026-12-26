@@ -15,7 +15,7 @@ import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
-import { outcome } from '../../kit/match/standings.ts';
+import { outcome, placeOf } from '../../kit/match/standings.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
@@ -638,18 +638,36 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.barrage.clear();
     this.barrage.sentries.list = [];
     this.won = this.winners();
-    this.headline = outcome(this.won, {
-      win: a => `${a} wins at Splashdown!`,
-      pair: (a, b) => `${a} and ${b} share the win at Splashdown!`,
-      none: 'Nobody is left.',
-    });
+    this.headline = this.robotsWon()
+      ? 'The robots win at Splashdown!'
+      : outcome(this.won, {
+          win: a => `${a} wins at Splashdown!`,
+          pair: (a, b) => `${a} and ${b} share the win at Splashdown!`,
+          none: 'Nobody is left.',
+        });
     this.diary.end(this.headline, this.won);
     endMusic(this.ctx, 'islandEnd', { seed: this.song, fanfare: G.OVER });
   }
-  /** Whichever side, or person, lasted longest. */
+  /** Without sides, several were still in when the last person went out. */
+  private robotsWon() {
+    return !this.teams && this.won.length > 1 && this.players.some(p => !p.fate);
+  }
+  /** Where they came by how long they lasted, from 1. Whoever came too late to play is behind all who did. */
+  placeOf(p: Player) {
+    const stood = ({ fate, lasted }: Player) => {
+      if (!fate) return Infinity;
+      return fate === 'late' ? -1 : lasted;
+    };
+    return placeOf(this.players, p, stood);
+  }
+  /**
+   * Whichever side, or person, lasted longest. With both sides still in, as when only robots are left, the one with
+   * more.
+   */
   private winners(): string[] {
     const here = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
-    return lastSides(here, p => this.sideOf(p)).map(side =>
+    const left = (side: number) => (this.teams ? here.filter(p => p.team === side && !p.fate).length : 0);
+    return lastSides(here, p => this.sideOf(p), left).map(side =>
       this.teams ? G.TEAM_NAMES[side] : this.nameOf(this.find(side)!),
     );
   }

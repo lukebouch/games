@@ -77,6 +77,11 @@ export function gunOf(f: number): Gun {
 export type PlayerView = Match.PlayerView & {
   /** Somebody soaked them through, rather than the ring or the sea having them. */
   out?: 1;
+  /**
+   * Where they came by how long they lasted, from 1, in the "over" phase without sides. Those level, such as robots
+   * still in, share a place.
+   */
+  place?: number;
 };
 export type BallView = Match.BallView<Gun>;
 /** `gun` is one that leaves a mark of its own (numbers.ts GunSpec `leaves`). */

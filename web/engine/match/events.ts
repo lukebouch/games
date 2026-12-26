@@ -109,7 +109,10 @@ export type MatchView<Phase, Player, Event, Before> = {
   /** Since the last view, in order. */
   events: Event[];
   full?: Before;
-  /** Who won, decided once, in the "over" phase. Several is a tie. */
+  /**
+   * Who won, decided once, in the "over" phase. Several is a tie, or in Splashdown without sides, the robots still in
+   * when the last person went out.
+   */
   won?: string[];
 };
 /** What only one player is told, from viewFor(). For SPECTATOR `ack` is 0 and the rest is left out. */

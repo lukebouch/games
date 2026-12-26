@@ -27,6 +27,7 @@ function playerView(m: Splashdown, p: Player): PlayerView {
     team: p.team,
     splats: p.splats,
     ...(p.fate === 'splat' ? { out: 1 as const } : {}),
+    ...(m.phase.is('over') && !m.teams ? { place: m.placeOf(p) } : {}),
     f: (p.away ? AWAY : 0) | (p.alive ? stateOf(p) | gunBits(p.weapon.gun) : 0),
     life: p.life,
     ...(p.alive && body.ride ? { car: body.ride.car } : {}),

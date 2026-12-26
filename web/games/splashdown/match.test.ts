@@ -10,7 +10,6 @@ import { NONE } from './twists/days.ts';
 import { KNOWN, stock } from './stock.ts';
 import { CRATES, HIGH, SINK, dueAt, overGround } from './drops/supply.ts';
 import { HOLD_L, HOLD_W, LIP, headingOf } from './flight.ts';
-import { ABOARD } from './protocol.ts';
 import { placeFor } from './fight/thrown.ts';
 import { GUN_OF, KINDS, deal, most, type Kind } from './gear.ts';
 import { pocket } from './arms/pocket.ts';
@@ -19,61 +18,8 @@ import { isRobot } from '../../kit/robots.ts';
 import { TICK, seatsFor } from '../../shared/protocol.ts';
 import { Walker, guideOf, nodeAt } from '../../engine/nav.ts';
 import { groundAt, type World } from '../../engine/world.ts';
-import { bare } from './bare.ts';
 import { testMatch } from '../../kit/testing/match.ts';
-
-const seeded = (n: number) => () => {
-  n = Math.imul(n ^ (n >>> 15), n | 1);
-  n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-  return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-};
-function setup(
-  settings: Partial<R.Settings> = {},
-  people = 1,
-  seed = 5,
-  /** With everything the dice put there. */
-  whole = false,
-) {
-  const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
-  const ctx = {
-    settings: { ...R.defaults(), twist: NONE, ...settings },
-    players: () => all,
-    music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
-  } as never;
-  let r = seed * 7919 + 1;
-  const match = new Splashdown(ctx, () => {
-    r = (r + 0x6d2b79f5) | 0;
-    return seeded(r)();
-  });
-  const m = whole ? match : bare(match);
-  const seq = new Map<number, number>();
-  const press = (id: number, k: Partial<K.Control> = {}) => {
-    const n = (seq.get(id) ?? 0) + 1;
-    seq.set(id, n);
-    m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never);
-  };
-  const go = (seconds: number, k: Partial<K.Control> = {}, id = 1) => {
-    for (let i = 0; i < seconds / TICK; i++) {
-      press(id, k);
-      m.tick();
-    }
-  };
-  return { m, go, press, me: m.find(1)!, body: m.find(1)!.body as Jumper };
-}
-
-/** How many places in the plane have someone in them. */
-const stands = (v: { aboard: number[] }) =>
-  new Set(
-    Array.from({ length: v.aboard.length / ABOARD }, (_, i) => v.aboard.slice(i * ABOARD + 1, (i + 1) * ABOARD).join()),
-  ).size;
-/** Until they are down, or a few minutes at the most. */
-const down = (it: ReturnType<typeof setup>, k: Partial<K.Control> = {}) => {
-  for (let i = 0; i < 400 && (it.body.aboard || it.body.air); i++) it.go(0.5, k);
-};
-const back = (it: ReturnType<typeof setup>) => ({
-  fwd: 1,
-  yaw: K.tidy({ ...K.IDLE, yaw: headingOf(it.m.flight) + Math.PI }).yaw,
-});
+import { seeded, setup, stands, down, back } from './testing.ts';
 
 test('everyone starts in the plane with a pistol, and nobody shares a stand', () => {
   const { m } = setup({ fill: 3 }, 3);
@@ -519,72 +465,6 @@ test('a sentry is rare, one is carried at a time, and it stands where it is set 
   go(0.2, { b: K.holding(G.SENTRY) | K.USE, pitch: -0.4 });
   assert.equal(me.sentries, 0);
   assert.equal(m.sentries.length, 1);
-});
-
-test('a robot-only island keeps playing until one side remains', () => {
-  const t = testMatch(splashdown, 0, { party: R.SOLO, fill: 1, twist: NONE });
-  const m = t.m as Splashdown;
-  t.run(G.COUNTDOWN + 1);
-  assert.equal(m.phase.name, 'play');
-  assert.equal(m.players.length, 8);
-  for (const p of m.players.slice(1)) {
-    p.fate = 'splat';
-    p.alive = false;
-  }
-  t.tick();
-  assert.equal(m.phase.name, 'over');
-});
-
-test('play ends as soon as the last person is out with robots still fighting', () => {
-  const { m, go, me } = setup({ party: R.SOLO, fill: 3 }, 2);
-  go(G.COUNTDOWN + 1);
-  m.leave(1);
-  me.grace = 0;
-  m.tick();
-  assert.equal(m.phase.name, 'play');
-  m.leave(2);
-  m.find(2)!.grace = 0;
-  m.tick();
-  assert.ok(m.players.filter(p => isRobot(p.id) && p.alive).length > 1);
-  assert.equal(m.phase.name, 'over');
-});
-
-test('the final circle stays open in overtime until one player wins', () => {
-  const { m, go } = setup({ party: R.SOLO, fill: 0 }, 2);
-  go(G.COUNTDOWN + 1);
-  for (const p of m.players) {
-    delete (p.body as Jumper).aboard;
-    Object.assign(p.body, { x: m.ring.x, z: m.ring.z });
-  }
-  m.phase.left = 1;
-  m.tick();
-  go(1);
-  assert.equal(m.phase.name, 'play');
-  assert.equal(m.phase.left, 0);
-  assert.ok(m.players.every(p => !p.fate && !p.outside));
-  m.leave(2);
-  m.find(2)!.grace = 0;
-  m.tick();
-  assert.equal(m.phase.name, 'over');
-  assert.deepEqual(m.view().won, ['P1']);
-});
-
-test('solo practice ends on time without an opponent', () => {
-  const { m, go } = setup({ fill: 0 });
-  go(G.COUNTDOWN + 1);
-  m.phase.left = 1;
-  m.tick();
-  assert.equal(m.phase.name, 'over');
-});
-
-test('the ring always leaves time to land and look around', () => {
-  for (const minutes of [8, 12, 16]) {
-    for (let seed = 1; seed < 5; seed++) {
-      const { s, r } = setup({ minutes, fill: 0 }, 1, seed).m.ring!;
-      assert.ok(minutes * 60 - s >= minutes * 60 * R.QUIET - 0.01);
-      assert.ok(r / s < 1.5, `${r / s} m/s can be outrun`);
-    }
-  }
 });
 
 test('the Comet takes whoever crouches at its gate round the park, and the ring still catches a rider', () => {

@@ -29,6 +29,13 @@ const play = {
   },
   worn: ['Wings', 'Spring boots'],
 };
+const robotsWin: Scene = {
+  end: true,
+  solo: true,
+  robots: true,
+  v: { phase: 'over' },
+  own: { out: 'splat', by: -2 },
+};
 const SCENES: Record<string, Scene> = {
   play,
   'play-5': { ...play, day: 5 },
@@ -66,6 +73,9 @@ const SCENES: Record<string, Scene> = {
   aim: { map: true, aim: true },
   end: { end: true, v: { phase: 'over' } },
   'end-solo': { end: true, solo: true, v: { phase: 'over' }, day: 8 },
+  'end-robots': robotsWin,
+  'end-robots-big': { ...robotsWin, size: [2560, 1440] },
+  'end-robots-laptop': { ...robotsWin, size: LAPTOP },
   'end-lost': { end: true, v: { phase: 'over', won: ['Blue'] }, size: LAPTOP },
   ...Object.fromEntries(
     (
@@ -78,6 +88,7 @@ const SCENES: Record<string, Scene> = {
       [`${n}-map`, { map: true, touch: true, size }],
       [`${n}-menu`, { menu: true, touch: true, size }],
       [`${n}-end`, { end: true, v: { phase: 'over' }, touch: true, size }],
+      [`${n}-end-robots`, { ...robotsWin, touch: true, size }],
       [
         `${n}-out`,
         {

@@ -1,8 +1,8 @@
 // The scores: the two at the top, everyone's, and how it ended.
 import { mmss } from '../../../kit/format.ts';
 import { placeOf, ranked } from '../../../kit/match/standings.ts';
-import { outcome, verdict, type Board, type End, type Score } from '../../../engine/screen/hud/scores.ts';
-import { AWAY, type PlayerView, type View } from '../fight/messages.ts';
+import { ordinal, outcome, verdict, type Board, type End, type Score } from '../../../engine/screen/hud/scores.ts';
+import { ALIVE, AWAY, type PlayerView, type View } from '../fight/messages.ts';
 import { BLUE, RED, TEAM_COLORS, TEAM_NAMES } from '../fight/numbers.ts';
 import { NAME } from '../rules.ts';
 import type { Looking } from './hud-words.ts';
@@ -16,6 +16,7 @@ const NOBODY = '#3b4660';
 /** How many times they have been out. */
 const outs = (p: PlayerView) => p.out ?? 0;
 const soaked = (p: PlayerView) => p.splats;
+const lasted = (p: PlayerView) => -(p.place ?? 0);
 const fewestOuts = (p: PlayerView) => -outs(p);
 
 export type Top = { left: Score | null; right: Score | null; time: string; hurry: boolean };
@@ -71,32 +72,40 @@ export function boardOf({ v, myId, name }: Looking): Board {
 }
 
 export function endOf(s: Looking): End {
-  const { v, myId, me, name } = s;
+  const { v, own, myId, name } = s;
   const won = v.won ?? [];
-  // On their own it is won by lasting, however many they soaked, so whoever did comes first.
-  const lasted = (p: PlayerView) => (!v.teams && won.includes(name(p.id)) ? 1 : 0);
-  const keys = [lasted, soaked, fewestOuts];
-  const order = ranked(v.players, ...keys);
-  const mine = me && !s.spectating ? (v.teams ? TEAM_NAMES[me.team] : name(me.id)) : null;
+  // On their own it is won by lasting, however many they soaked. With sides, whoever soaked most comes first.
+  const keys = v.teams ? [soaked, fewestOuts] : [lasted];
+  const order = ranked(v.players, ...keys, soaked);
+  const me = s.spectating || own.out === 'late' ? undefined : s.me;
+  const you = outcome(won, me ? sideName(s, me) : null);
+  const stillIn = (p: PlayerView) => !!(p.f & ALIVE);
+  const robotsWon = !v.teams && won.length > 1 && v.players.some(stillIn);
   return {
-    headline: verdict(won),
+    headline: robotsWon ? 'The robots win!' : verdict(won),
     color: winnerColor(s, order, won),
     tally: v.teams?.map((score, t) => ({ score, color: TEAM_COLORS[t] })) ?? null,
-    you: outcome(won, mine),
+    you,
+    ...(you === 'lost' && me?.place ? { how: `You came ${ordinal(me.place)}` } : {}),
     about: NAME,
-    players: order.map(p => ({
-      id: p.id,
-      name: name(p.id),
-      team: p.team,
-      color: colorOf(p),
-      place: placeOf(order, p, ...keys),
-      points: `${p.splats} soaked`,
-      short: p.splats,
-      me: p.id === myId,
-      away: !!(p.f & AWAY),
-    })),
+    players: order.map(p => {
+      const place = placeOf(order, p, ...keys);
+      return {
+        id: p.id,
+        name: name(p.id),
+        team: p.team,
+        color: colorOf(p),
+        place,
+        stillIn: robotsWon && stillIn(p),
+        step: Math.min(place, 3),
+        points: `${p.splats} soaked`,
+        me: p.id === myId,
+        away: !!(p.f & AWAY),
+      };
+    }),
   };
 }
+const sideName = ({ v, name }: Looking, p: PlayerView) => (v.teams ? TEAM_NAMES[p.team] : name(p.id));
 function winnerColor({ v, name }: Looking, order: PlayerView[], won: string[]) {
   if (won.length !== 1) return NOBODY;
   if (v.teams) return TEAM_COLORS[TEAM_NAMES.indexOf(won[0])] ?? NOBODY;

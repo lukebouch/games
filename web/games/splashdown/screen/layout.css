@@ -871,6 +871,10 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
   font-size: clamp(1.6rem, 6cqh, 3.4rem);
   line-height: 1;
 }
+.sd-end .step b.in {
+  font-size: clamp(1.2rem, 4cqh, 2.2rem);
+  white-space: nowrap;
+}
 .sd-end .step span {
   font: 800 1.05rem var(--body);
   overflow: hidden;

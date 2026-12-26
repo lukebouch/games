@@ -60,6 +60,8 @@ export function paintClip(
   const color = ctx.players().find(q => q.id === v.guard.id)?.color ?? 6;
   paintBadger(g, { x, y }, { aim, color, walk: still() ? 0 : at * 2, stunned: false, now: 0 });
   stage.pixels();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
   const where = m.galleries[m.galleryAt(p)][0];
   caption(stage, `REPLAY   ·   ${mmss(clip.left)} left   ·   ${where}`, 0.08, '#fff');
   caption(stage, isRevealed ? `That was ${nameOf(ctx, clip.id)}!` : 'Just a statue…', 0.92, GOLD);
@@ -81,8 +83,6 @@ function guardAt({ path }: Clip, at: number) {
 }
 
 function caption({ g, w, h, dpr }: Stage, text: string, down: number, color: string) {
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
   g.font = `bold ${Math.min(w / 18, h / 15)}px ${BODY}`;
   g.strokeStyle = '#0c0d1c';
   g.lineWidth = 6 * dpr;

@@ -81,13 +81,21 @@ export class Desk {
   input(ch: Channel) {
     return this.strips[ch].input;
   }
-  /** Follows the player's volumes. */
-  turn() {
-    for (const ch of CHANNELS) {
-      const { gain } = this.strips[ch].gate;
-      gain.cancelScheduledValues(this.ctx.currentTime);
-      gain.setTargetAtTime(gainOf(volume(ch)), this.ctx.currentTime, 0.04);
-    }
+  turnEffects() {
+    this.turn('effects', volume('effects'));
+  }
+  turnMusic(level: number) {
+    this.turn('music', level);
+  }
+  /** Turns the music at `t`, quickly, after whatever `turnMusic` was last told. */
+  turnMusicAt(level: number, t: number) {
+    this.strips.music.gate.gain.setTargetAtTime(gainOf(level), Math.max(this.ctx.currentTime, t), 0.008);
+  }
+  private turn(ch: Channel, level: number) {
+    const { gain } = this.strips[ch].gate;
+    const { currentTime } = this.ctx;
+    gain.cancelScheduledValues(currentTime);
+    gain.setTargetAtTime(gainOf(level), currentTime, 0.04);
   }
   /** Pulls the music back for a moment, for a sound at `t`. */
   duck(t: number) {

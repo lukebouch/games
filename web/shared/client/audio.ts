@@ -6,7 +6,7 @@ import { play } from './audio/instruments.ts';
 import { hz, type Synth } from './audio/synth.ts';
 import { replaying } from './replay.ts';
 import { Stems, performerOf, recordingOf, type Performer } from './stems.ts';
-import { onVolume, volume } from './volume.ts';
+import { musicVolume, onVolume } from './volume.ts';
 
 export { clockSample, resetClock, serverTime } from './audio/clock.ts';
 
@@ -34,7 +34,11 @@ for (const e of ['pointerdown', 'pointerup', 'keydown'])
     if (desk && desk.ctx.state !== 'running') void desk.ctx.resume();
   });
 document.addEventListener('visibilitychange', () => pump());
-onVolume(() => desk?.turn());
+onVolume(() => {
+  if (!desk) return;
+  desk.turnEffects();
+  pump(); // sees to the music
+});
 
 /**
  * Somewhere for a game to keep sounds that never stop, such as engines. Silent while the page is hidden, since nothing
@@ -97,6 +101,26 @@ function stopBuses({ currentTime }: AudioContext, which: (key: string) => boolea
     buses.delete(k);
   }
 }
+/** The level the music is on its way to, and what that was last worked out from. */
+let heading = -1;
+let gated = '';
+/**
+ * Sets how loud the music is for the cue now playing, and turns it as the next one starts, so that nothing of either is
+ * heard at the other's level.
+ */
+function gateMusic(d: Desk, now: number, horizon: number) {
+  const next = cues.find(c => c.start > now && c.start <= horizon);
+  const level = musicVolume(M.cueAt(cues, now)?.mode);
+  const then = next ? musicVolume(next.mode) : level;
+  const turns = next && then !== level;
+  const id = turns ? `${level},${then},${next.start}` : `${level}`;
+  if (id === gated) return;
+  gated = id;
+  if (!turns && level === heading) return;
+  d.turnMusic(level);
+  if (turns) d.turnMusicAt(then, audioTime(next.start)! - 0.03);
+  heading = then;
+}
 /** Keeps the music queued a little way ahead. */
 function pump() {
   const d = running();
@@ -109,6 +133,7 @@ function pump() {
   const now = serverNow();
   const live = new Set<string>();
   const horizon = now + (document.hidden ? HIDDEN_AHEAD : AHEAD) + (d.ctx.outputLatency || 0);
+  gateMusic(d, now, horizon);
   cues.forEach((cue, i) => {
     const end = cues[i + 1]?.start ?? Infinity;
     if (cue.start > horizon || end <= now) return;
@@ -145,7 +170,7 @@ function perform(bus: Bus, ctx: AudioContext) {
   const recording = bus.stems ? undefined : recordingOf(cue);
   if (recording) bus.stems = new Stems(ctx, recording, gain, intensity);
   bus.stems ??= performerOf(cue)?.(cue, ctx, gain);
-  bus.stems?.keep(audioTime(cue.start)!, intensity, volume('music') > 0);
+  bus.stems?.keep(audioTime(cue.start)!, intensity, musicVolume(cue.mode) > 0);
   return !!bus.stems;
 }
 /** Queues the notes that begin before server time `until`. */

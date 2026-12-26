@@ -2,26 +2,26 @@
 // what bounces, and water going up.
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
-import { CAR } from './lines.ts';
+import { CAR } from './cable.ts';
 import { GATE, LONG, WIDE } from './hull.ts';
 
 export const CREAM = '#fbf3df';
 export const SUN = '#ffc933';
-export const CORAL = '#ee4f3a';
-export const TEAL = '#1fae9f';
+const CORAL = '#ee4f3a';
+const TEAL = '#1fae9f';
 export const INK = '#2b2f40';
-export const STEEL = '#8d97a8';
-export const STEEL2 = '#5f6878';
-export const GILT = '#e8b23c';
-export const NAVY = '#2a3f8f';
+const STEEL = '#8d97a8';
+const STEEL2 = '#5f6878';
+const GILT = '#e8b23c';
 /** The flags along a line, in turn. */
 export const FLAGS = [CORAL, SUN, TEAL, CREAM, '#2f7de0'];
 /** What gives its own light. */
 export const GLOW: Light = [0.6, 0.6, 0.6, 1];
+const PLANK = '#9a6238';
 const both = [-1, 1];
 
-/** A round thing lying flat, `r` from its middle to its edge and `h` thick, its middle at y. */
-export function round(r: Rig, R: number, h: number, c: string, y = 0, n = 4) {
+/** A round thing lying flat, `R` from its middle to its edge and `h` thick, its middle at y. */
+function round(r: Rig, R: number, h: number, c: string, y = 0, n = 4) {
   const l = 2 * R * Math.cos(Math.PI / 2 / n);
   const w = 2 * R * Math.sin(Math.PI / 2 / n);
   for (let i = 0; i < n; i++) {
@@ -76,118 +76,126 @@ export function gantry(r: Rig) {
       .up(0.24, 5.4, 0.24, CREAM, s * 1.8, 0, 0)
       .up(0.36, 0.36, 0.36, GILT, s * 1.8, 5.4, 0);
     for (let i = 0; i < 6; i++) r.up(0.27, 0.34, 0.27, CORAL, s * 1.8, 0.4 + i * 0.85, 0);
-    r.limb(s * 1.8, 2.8, 0, s * 1.8, 0, 1.5, 0.13, '#9a6238').limb(s * 1.8, 2.2, 0, s * 1, 2.95, 0, 0.13, '#9a6238');
+    r.limb(s * 1.8, 2.8, 0, s * 1.8, 0, 1.5, 0.13, PLANK).limb(s * 1.8, 2.2, 0, s * 1, 2.95, 0, 0.13, PLANK);
     for (let i = 0; i < 3; i++)
       r.box(0.6, 0.75 - i * 0.2, 0.05, i % 2 ? CREAM : s > 0 ? SUN : CORAL, s * (2.25 + i * 0.58), 4.8, 0);
   }
-  r.box(4, 0.32, 0.32, '#9a6238', 0, 3.1, 0).box(0.16, 0.44, 0.4, STEEL2, 0, 2.8, 0.1);
+  r.box(4, 0.32, 0.32, PLANK, 0, 3.1, 0).box(0.16, 0.44, 0.4, STEEL2, 0, 2.8, 0.1);
 }
 
-/**
- * A cable car, the middle of its floor at the rig, ahead along -z. `open` is how far back its gates are, `spin` how far
- * its wheels have turned, and `bell` how far its bell has swung.
- */
-export function gondola(r: Rig, n: number, open: number, spin: number, bell: number, near: boolean) {
-  const c = n ? TEAL : CORAL;
-  const c2 = n ? '#178277' : '#c93b28';
-  const L = LONG;
-  const W = WIDE;
-  const S = CAR.side;
-  const R = CAR.roof;
-  // The floor, on a frame, and its two ends, rounded off.
+/** A cable car as it is drawn. */
+export type Gondola = {
+  /** Which of the two, by their colours. */ n: number;
+  /** How far back its gates are, 0 to 1. */ open: number;
+  /** How far its wheels have turned, and its bell has swung. */ spin: number;
+  bell: number;
+  /** Whether it is close enough for its small parts to show. */ near: boolean;
+};
+type Paint = { c: string; dark: string };
+/** Half how long and wide it is, and how high its sides and its roof are. */
+const L = LONG;
+const W = WIDE;
+const S = CAR.side;
+const R = CAR.roof;
+/** A cable car, the middle of its floor at the rig, ahead along -z. */
+export function gondola(r: Rig, { n, open, spin, bell, near }: Gondola) {
+  const paint = n ? { c: TEAL, dark: '#178277' } : { c: CORAL, dark: '#c93b28' };
+  floor(r, paint, near);
+  for (const s of both) {
+    end(r, paint, s);
+    for (const q of both) sidePanel(r, paint, s, q, open, near);
+  }
+  poles(r, near);
+  roof(r, paint, near);
+  hanger(r, spin, near);
+  if (near) frontBell(r, bell);
+}
+/** The floor, on a frame. */
+function floor(r: Rig, { dark }: Paint, near: boolean) {
   r.box(2 * W, 0.14, 2 * L, '#b98148', 0, -0.07, 0)
-    .box(2 * W + 0.08, 0.2, 2 * L + 0.08, c2, 0, -0.2, 0)
+    .box(2 * W + 0.08, 0.2, 2 * L + 0.08, dark, 0, -0.2, 0)
     .box(2 * W - 0.4, 0.16, 2 * L - 0.5, INK, 0, -0.36, 0);
   if (near) {
     for (let i = -4; i <= 4; i++) r.box(2 * W - 0.2, 0.012, 0.03, '#8f6033', 0, 0.004, i * 0.37);
   }
-  for (const s of both) {
-    // Ends: a panel with a stripe, a lamp and a number.
-    r.box(2 * W, S, 0.1, c, 0, S / 2, s * (L - 0.05))
-      .box(2 * W + 0.05, 0.12, 0.17, CREAM, 0, S - 0.02, s * (L - 0.05))
-      .box(2 * W - 0.3, 0.14, 0.13, CREAM, 0, 0.36, s * (L - 0.04))
-      .box(1.7, S - 0.2, 0.1, c2, 0, S / 2 - 0.06, s * (L + 0.03));
-    r.box(0.34, 0.34, 0.12, GILT, 0, 0.58, s * (L + 0.1));
-    r.box(0.24, 0.24, 0.14, '#fff6d8', 0, 0.58, s * (L + 0.11));
-    for (const q of both) {
-      // Panels either side of the gates, posts, and the roof's brackets.
-      const l = L - GATE;
-      r.box(0.1, S, l, c, s * (W - 0.05), S / 2, q * (GATE + l / 2))
-        .box(0.16, 0.12, l, CREAM, s * (W - 0.05), S - 0.02, q * (GATE + l / 2))
-        .box(0.13, 0.14, l - 0.06, CREAM, s * (W - 0.04), 0.36, q * (GATE + l / 2));
-      r.box(0.13, R, 0.13, CREAM, s * (W - 0.07), R / 2, q * (L - 0.07)).box(
-        0.08,
-        R - S,
-        0.08,
-        GILT,
-        s * (W - 0.06),
-        (R + S) / 2,
-        q * GATE,
-      );
-      if (near) r.limb(s * (W - 0.07), R - 0.35, q * (L - 0.1), s * (W - 0.07), R - 0.02, q * (L - 0.5), 0.07, c);
-      // The gates fold back against them.
-      const g = GATE * (1 - open * 0.86);
-      r.box(0.06, S - 0.12, g, c2, s * (W - 0.02), S / 2, q * (GATE - g / 2)).box(
-        0.09,
-        0.07,
-        g,
-        GILT,
-        s * (W - 0.02),
-        S - 0.08,
-        q * (GATE - g / 2),
-      );
-      if (near && open < 0.5) r.box(0.08, S - 0.3, 0.05, GILT, s * (W - 0.02), S / 2, q * (GATE - g / 2));
-    }
-  }
-  // Poles to hold on to, and a lantern between them.
+}
+/** The front or the back: a panel with a stripe, and a lamp. */
+function end(r: Rig, { c, dark }: Paint, s: number) {
+  r.box(2 * W, S, 0.1, c, 0, S / 2, s * (L - 0.05))
+    .box(2 * W + 0.05, 0.12, 0.17, CREAM, 0, S - 0.02, s * (L - 0.05))
+    .box(2 * W - 0.3, 0.14, 0.13, CREAM, 0, 0.36, s * (L - 0.04))
+    .box(1.7, S - 0.2, 0.1, dark, 0, S / 2 - 0.06, s * (L + 0.03))
+    .box(0.34, 0.34, 0.12, GILT, 0, 0.58, s * (L + 0.1))
+    .box(0.24, 0.24, 0.14, '#fff6d8', 0, 0.58, s * (L + 0.11));
+}
+/** The panel ahead of or behind a gate, with the posts and the roof's brackets, and the half of the gate that folds back against it. */
+function sidePanel(r: Rig, { c, dark }: Paint, s: number, q: number, open: number, near: boolean) {
+  const l = L - GATE;
+  const middle = q * (GATE + l / 2);
+  r.box(0.1, S, l, c, s * (W - 0.05), S / 2, middle)
+    .box(0.16, 0.12, l, CREAM, s * (W - 0.05), S - 0.02, middle)
+    .box(0.13, 0.14, l - 0.06, CREAM, s * (W - 0.04), 0.36, middle)
+    .box(0.13, R, 0.13, CREAM, s * (W - 0.07), R / 2, q * (L - 0.07))
+    .box(0.08, R - S, 0.08, GILT, s * (W - 0.06), (R + S) / 2, q * GATE);
+  if (near) r.limb(s * (W - 0.07), R - 0.35, q * (L - 0.1), s * (W - 0.07), R - 0.02, q * (L - 0.5), 0.07, c);
+  const g = GATE * (1 - open * 0.86);
+  const x = s * (W - 0.02);
+  const z = q * (GATE - g / 2);
+  r.box(0.06, S - 0.12, g, dark, x, S / 2, z).box(0.09, 0.07, g, GILT, x, S - 0.08, z);
+  if (near && open < 0.5) r.box(0.08, S - 0.3, 0.05, GILT, x, S / 2, z);
+}
+/** Poles to hold on to, and a lantern between them. */
+function poles(r: Rig, near: boolean) {
   for (const s of both) r.box(0.05, R, 0.05, GILT, 0, R / 2, s * 0.62);
   if (near)
     r.box(0.05, 0.05, 2 * L - 0.3, GILT, 0, R - 0.22, 0)
       .box(0.2, 0.26, 0.2, INK, 0, R - 0.4, 0)
       .box(0.14, 0.18, 0.22, '#fff0b0', 0, R - 0.4, 0);
-  // Its roof, with scallops round it, and the arm up to the rope.
+}
+/** The roof, with scallops round it. */
+function roof(r: Rig, { c, dark }: Paint, near: boolean) {
   r.box(2 * W + 0.34, 0.14, 2 * L + 0.34, CREAM, 0, R + 0.06, 0)
     .box(2 * W + 0.1, 0.16, 2 * L + 0.1, c, 0, R + 0.2, 0)
-    .box(2 * W - 0.4, 0.14, 2 * L - 0.5, c2, 0, R + 0.34, 0);
-  if (near) {
-    for (const s of both) {
-      for (let i = 0; i < 8; i++)
-        r.box(0.03, 0.17, 0.45, i % 2 ? CREAM : c, s * (W + 0.15), R - 0.06, (i - 3.5) * 0.45);
-      for (let i = 0; i < 6; i++)
-        r.box(0.43, 0.17, 0.03, i % 2 ? c : CREAM, (i - 2.5) * 0.43, R - 0.06, s * (L + 0.15));
-    }
+    .box(2 * W - 0.4, 0.14, 2 * L - 0.5, dark, 0, R + 0.34, 0);
+  if (!near) return;
+  for (const s of both) {
+    for (let i = 0; i < 8; i++) r.box(0.03, 0.17, 0.45, i % 2 ? CREAM : c, s * (W + 0.15), R - 0.06, (i - 3.5) * 0.45);
+    for (let i = 0; i < 6; i++) r.box(0.43, 0.17, 0.03, i % 2 ? c : CREAM, (i - 2.5) * 0.43, R - 0.06, s * (L + 0.15));
   }
+}
+/** The arm up to the rope, and the wheels that run on it. */
+function hanger(r: Rig, spin: number, near: boolean) {
   r.box(0.5, 0.16, 0.9, STEEL2, 0, R + 0.46, 0);
   for (const s of both) r.limb(0, R + 0.44, s * 0.42, 0, CAR.rope - 0.12, s * 0.14, 0.12, STEEL);
   r.box(0.2, 0.24, 1.3, SUN, 0, CAR.rope - 0.08, 0);
-  for (const s of [-0.45, -0.15, 0.15, 0.45]) {
+  for (const z of [-0.45, -0.15, 0.15, 0.45]) {
     r.push()
-      .move(0, CAR.rope + 0.12, s)
+      .move(0, CAR.rope + 0.12, z)
       .rx(spin);
     wheel(r, 0.14, 0.12, INK, near ? 3 : 2);
     if (near) r.box(0.14, 0.06, 0.06, SUN);
     r.pop();
   }
-  // A bell on the front, to say it is off.
-  if (near) {
-    r.push()
-      .move(0.75, R - 0.1, -L - 0.2)
-      .rx(bell)
-      .box(0.03, 0.12, 0.03, INK, 0, -0.05, 0)
-      .box(0.16, 0.14, 0.16, GILT, 0, -0.17, 0)
-      .box(0.22, 0.05, 0.22, GILT, 0, -0.25, 0);
-    r.pop();
-  }
+}
+/** A bell on the front, to say it is off. */
+function frontBell(r: Rig, swung: number) {
+  r.push()
+    .move(0.75, R - 0.1, -L - 0.2)
+    .rx(swung)
+    .box(0.03, 0.12, 0.03, INK, 0, -0.05, 0)
+    .box(0.16, 0.14, 0.16, GILT, 0, -0.17, 0)
+    .box(0.22, 0.05, 0.22, GILT, 0, -0.25, 0)
+    .pop();
 }
 /** The big wheel over a station that its rope goes round, its middle at the rig. */
-export function bullwheel(r: Rig, a: number, R: number) {
-  r.push().ry(a);
+export function bullwheel(r: Rig, turned: number, radius: number) {
+  r.push().ry(turned);
   const n = 14;
-  const l = 2 * R * Math.sin(Math.PI / n) + 0.06;
+  const l = 2 * radius * Math.sin(Math.PI / n) + 0.06;
   for (let i = 0; i < n; i++) {
     r.push()
       .ry((i * 2 * Math.PI) / n)
-      .move(0, 0, R - 0.13);
+      .move(0, 0, radius - 0.13);
     r.box(l, 0.2, 0.26, i % 2 ? CORAL : CREAM)
       .box(l, 0.07, 0.34, STEEL2, 0, 0.12, 0)
       .box(l, 0.07, 0.34, STEEL2, 0, -0.12, 0);
@@ -196,7 +204,7 @@ export function bullwheel(r: Rig, a: number, R: number) {
   for (let i = 0; i < 3; i++)
     r.push()
       .ry((i * Math.PI) / 3)
-      .box(0.18, 0.12, 2 * R - 0.3, SUN)
+      .box(0.18, 0.12, 2 * radius - 0.3, SUN)
       .pop();
   r.box(0.6, 0.36, 0.6, GILT);
   r.pop();
@@ -228,74 +236,70 @@ export function pylon(r: Rig, h: number, lane: number, near: boolean) {
   }
 }
 
+const RED = '#e2382f';
+const DARK_RED = '#c02b26';
+/** Where the back and the mouth of a cannon's barrel are, ahead of its pivot. */
+const BACK = -1.3;
+const MOUTH = 2.55;
+/** A ring of staves round the barrel, `t` thick and `len` long. */
+function staves(r: Rig, radius: number, t: number, len: number, z: number, [a, b]: readonly [string, string]) {
+  const n = 8;
+  const w = 2 * (radius + t / 2) * Math.tan(Math.PI / n) + 0.02;
+  for (let i = 0; i < n; i++)
+    r.push()
+      .rz((i * 2 * Math.PI) / n)
+      .move(0, radius, z)
+      .box(w, t, len, i % 2 ? b : a)
+      .pop();
+}
 /**
  * A cannon's barrel, from the pivot at the rig along -z. `fat` is how far it swells, `kick` how far it has jumped back,
  * and `fuse` how much of its fuse is left.
  */
 export function barrel(r: Rig, fat: number, kick: number, fuse: number) {
-  const RED = '#e2382f';
-  const RED2 = '#c02b26';
-  const from = -1.3;
-  const to = 2.55;
-  const l = to - from;
-  const n = 8;
-  r.push().move(0, 0, kick);
+  const l = MOUTH - BACK;
   const k = 1 + fat * 0.24;
-  const tube = (R: number, len: number, z: number, t: number, a: string, b: string, swell = k) => {
-    const q = R * swell;
-    const w = 2 * (q + t / 2) * Math.tan(Math.PI / n) + 0.02;
-    for (let i = 0; i < n; i++) {
-      r.push()
-        .rz((i * 2 * Math.PI) / n)
-        .move(0, q, z)
-        .box(w, t, len, i % 2 ? b : a);
-      r.pop();
-    }
-  };
+  const red = [RED, DARK_RED] as const;
+  const gold = [SUN, GILT] as const;
+  r.push().move(0, 0, kick);
   // Staves, so that there is an inside to look up, held by gold hoops.
-  tube(0.62, l * 0.5, -(from + l * 0.25), 0.14, RED, RED2);
-  tube(0.6, l * 0.5 + 0.02, -(from + l * 0.75), 0.14, RED, RED2, 1 + fat * 0.5);
-  for (const [z, R, t] of [
-    [from + 0.12, 0.66, 0.24],
+  staves(r, 0.62 * k, 0.14, l * 0.5, -(BACK + l * 0.25), red);
+  staves(r, 0.6 * (1 + fat * 0.5), 0.14, l * 0.5 + 0.02, -(BACK + l * 0.75), red);
+  for (const [z, radius, len] of [
+    [BACK + 0.12, 0.66, 0.24],
     [0, 0.65, 0.3],
     [1.25, 0.64, 0.2],
   ] as const)
-    tube(R, t, -z, 0.16, SUN, GILT);
-  tube(0.66, 0.34, -(to - 0.12), 0.24, SUN, GILT, 1 + fat * 0.7);
-  tube(0.63, 0.1, -(to - 0.42), 0.18, CREAM, CREAM, 1 + fat * 0.6);
-  for (const s of both) {
-    for (const [z, S] of [
-      [0.62, 0.3],
-      [1.85, 0.24],
-      [-0.62, 0.22],
-    ] as const) {
-      for (let i = 0; i < 3; i++) {
-        r.push()
-          .move(s * 0.72 * k, 0, -z)
-          .rx((i * Math.PI) / 3 + 0.5)
-          .box(0.05, 0.6 * S, 1.9 * S, CREAM);
-        r.pop();
-      }
-    }
-  }
-  // The fuse curls out of the top at the back.
-  r.box(0.2, 0.14, 0.2, INK, 0, 0.78 * k, 0.86);
-  const f = Math.max(0, fuse);
-  if (f > 0) {
-    for (let i = 0; i < 4; i++) {
-      if (f > i / 4)
-        r.box(
-          0.06,
-          0.2 * Math.min(1, f * 4 - i),
-          0.06,
-          i % 2 ? CREAM : '#b08a5a',
-          0.05 * i * (i % 2 ? 1 : -1),
-          0.92 * k + i * 0.17,
-          0.86 + i * 0.07,
-        );
-    }
-  }
+    staves(r, radius * k, 0.16, len, -z, gold);
+  staves(r, 0.66 * (1 + fat * 0.7), 0.24, 0.34, -(MOUTH - 0.12), gold);
+  staves(r, 0.63 * (1 + fat * 0.6), 0.18, 0.1, -(MOUTH - 0.42), [CREAM, CREAM]);
+  for (const s of both) stars(r, s * 0.72 * k);
+  fuseOf(r, 0.78 * k, 0.92 * k, Math.max(0, fuse));
   r.pop();
+}
+/** Three down its side. */
+function stars(r: Rig, x: number) {
+  for (const [z, size] of [
+    [0.62, 0.3],
+    [1.85, 0.24],
+    [-0.62, 0.22],
+  ] as const) {
+    for (let i = 0; i < 3; i++)
+      r.push()
+        .move(x, 0, -z)
+        .rx((i * Math.PI) / 3 + 0.5)
+        .box(0.05, 0.6 * size, 1.9 * size, CREAM)
+        .pop();
+  }
+}
+/** What is left of the fuse curls out of the top at the back, from a cap at `y`. */
+function fuseOf(r: Rig, y: number, low: number, left: number) {
+  r.box(0.2, 0.14, 0.2, INK, 0, y, 0.86);
+  for (let i = 0; i < 4; i++) {
+    if (left <= i / 4) continue;
+    const long = 0.2 * Math.min(1, left * 4 - i);
+    r.box(0.06, long, 0.06, i % 2 ? CREAM : '#b08a5a', 0.05 * i * (i % 2 ? 1 : -1), low + i * 0.17, 0.86 + i * 0.07);
+  }
 }
 /** Where the end of the fuse is, from the pivot along the barrel, as barrel draws it. */
 export const FUSE = { up: 0.95, back: 0.88 };
@@ -343,27 +347,28 @@ export function cap(r: Rig, is: string, q: number, lean: number, turn: number, n
   }
   r.pop();
 }
-/** A rubber raft, its floor at the rig. */
+const ORANGE = '#ff7a29';
+const DARK_ORANGE = '#e4631a';
+const DECK = '#31404f';
+/** A rubber raft, its floor at the rig. `q` is how far it is pressed down. */
 export function raft(r: Rig, q: number) {
-  const O = '#ff7a29';
-  const O2 = '#e4631a';
   const n = 10;
-  const R = 1.86 * (1 + 0.06 * q);
-  const l = 2 * R * Math.tan(Math.PI / n) + 0.1;
+  const out = 1.86 * (1 + 0.06 * q);
+  const l = 2 * out * Math.tan(Math.PI / n) + 0.1;
   r.push().move(0, -0.6, 0);
   for (let i = 0; i < n; i++) {
     r.push()
       .ry((i * 2 * Math.PI) / n)
-      .move(0, 0, R);
-    r.box(l, 0.42, 0.5, i % 2 ? O : O2, 0, 0.24, 0)
-      .box(l - 0.1, 0.36, 0.4, i % 2 ? CREAM : O, 0, 0.56 - 0.1 * q, 0)
+      .move(0, 0, out);
+    r.box(l, 0.42, 0.5, i % 2 ? ORANGE : DARK_ORANGE, 0, 0.24, 0)
+      .box(l - 0.1, 0.36, 0.4, i % 2 ? CREAM : ORANGE, 0, 0.56 - 0.1 * q, 0)
       .box(0.08, 0.1, 0.56, INK, 0, 0.44, 0);
     r.pop();
   }
   r.push().move(0, 0.44 - 0.3 * q, 0);
-  round(r, 1.7, 0.1, '#31404f');
+  round(r, 1.7, 0.1, DECK);
   round(r, 1.15, 0.12, SUN, 0.01);
-  round(r, 0.7, 0.14, '#31404f', 0.01);
+  round(r, 0.7, 0.14, DECK, 0.01);
   r.pop();
   r.pop();
 }

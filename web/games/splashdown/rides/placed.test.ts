@@ -9,7 +9,8 @@ import { island } from '../island.ts';
 import { seaAt } from '../sea/surface.ts';
 import { balloonAt, routeOver } from '../twists/sky.ts';
 import { LASTS } from '../wave/wave.ts';
-import { BANG, CAR, ENDS, HANG, MAST, cableAt, carAt, gushAt, hangAt, newCar, ridesOf, type Zip } from './lines.ts';
+import { CAR, MAST, carAt, newCar } from './cable.ts';
+import { BANG, ENDS, HANG, cableAt, gushAt, hangAt, ridesOf, type Zip } from './lines.ts';
 
 const w = island();
 const all = ridesOf(w);

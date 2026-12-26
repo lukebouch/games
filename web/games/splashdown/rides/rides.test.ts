@@ -11,7 +11,8 @@ import type { Host } from '../parts.ts';
 import type { Player } from '../fight/players.ts';
 import { robotId } from '../../../kit/robots.ts';
 import { hitCar } from './hull.ts';
-import { BANG, CAR, cableAt, carAt, gushAt, newCar, ridesOf } from './lines.ts';
+import { CAR, carAt, newCar } from './cable.ts';
+import { BANG, cableAt, gushAt, ridesOf } from './lines.ts';
 import { rides } from './rides.ts';
 import type { Rail } from './step.ts';
 
@@ -270,12 +271,14 @@ test('a cable car stops paint with its floor and sides, though not over them', (
   const [line] = all.cables;
   const t = line.runs[0] / 2 + 540;
   const a = carAt(line, 0, t, newCar());
-  const across = (y: number) => hitCar(all, t, a.x - a.dz * -6, a.y + y, a.z + a.dx * -6, -a.dz * 12, 0, a.dx * 12);
+  const shot = (x: number, y: number, z: number, dx: number, dy: number, dz: number) =>
+    hitCar(all.cables, t, { x, y, z, dx, dy, dz });
+  const across = (y: number) => shot(a.x - a.dz * -6, a.y + y, a.z + a.dx * -6, -a.dz * 12, 0, a.dx * 12);
   assert.ok(a.at < 0);
   assert.ok(across(0.5) !== null);
   assert.equal(across(1.6), null);
   assert.equal(across(4), null);
-  assert.ok(hitCar(all, t, a.x, a.y - 3, a.z, 0, 6, 0) !== null, 'from below');
+  assert.ok(shot(a.x, a.y - 3, a.z, 0, 6, 0) !== null, 'from below');
 });
 
 /** Just what the server's side of the rides needs of a match, with these people in it. */

@@ -106,7 +106,8 @@ test('whoever looks on sees them all the way through the hoop, and the hoop too,
             const at = new Vector3(q.x, q.y, q.z).project(cam);
             assert.ok(
               at.z < 1 && Math.abs(at.x) < 0.9 && Math.abs(at.y) < 0.9,
-              `${what} is out of sight ${150 - i} m from the hoop at ${Math.round(hoop.x)}, ${Math.round(hoop.z)}, from ${from.toFixed(1)}, ${aspect} wide`,
+              `${what} is out of sight ${150 - i} m from the hoop at ${Math.round(hoop.x)}, ${Math.round(hoop.z)}, ` +
+                `from ${from.toFixed(1)}, ${aspect} wide`,
             );
           }
         }

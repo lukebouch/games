@@ -1,4 +1,4 @@
-// Plays whole matches of robots, to tune the numbers in rules.ts, physics.ts and robot.ts: node
+// Plays whole matches of robots, to tune the numbers in rules.ts, physics.ts and flying/robot.ts: node
 // games/hung-out-to-dry/sim.ts [matches] [robots] [skill, or "mixed", or "teams"]
 import * as rules from './rules.ts';
 import * as physics from './physics.ts';

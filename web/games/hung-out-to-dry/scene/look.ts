@@ -26,7 +26,7 @@ const CREAM = '#fff0d2';
 export const INK = '#2b1a30';
 /**
  * By the number of a player's color: the body, then the wings and what is painted on them. Each has a pattern of its
- * own in livery.ts, and as many wings are dark as pale, so nobody has to tell them apart by color.
+ * own in plane/livery.ts, and as many wings are dark as pale, so nobody has to tell them apart by color.
  */
 const PAINTS: [body: string, wings: string, pattern: string][] = [
   ['#c93a2a', CREAM, '#c93a2a'],

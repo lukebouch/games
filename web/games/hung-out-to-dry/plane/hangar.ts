@@ -42,21 +42,29 @@ mat3 rz(float a) { float s = sin(a), c = cos(a); return mat3(c, s, 0., -s, c, 0.
 // Where the middle of a scarf's end is, by how far along. It streams back, and each flap runs down it and grows.
 vec3 streams(float s, float end, float len) {
   float a = wind.x - s * 6.2 + end * 1.9, b = wind.x * 1.31 - s * 9.5 + end * 4.1, free = s * s * (1.6 - .6 * s);
-  return vec3((sin(a) * .2 + sin(b) * .08) * wind.y * s + wind.z * free + (end - .5) * .22 * s, (cos(a * .83 + 1.) * .13 + sin(b * 1.2) * .06) * wind.y * s - wind.w * free + .1 * s, s * len * (1. - .1 * wind.y * s));
+  return vec3((sin(a) * .2 + sin(b) * .08) * wind.y * s + wind.z * free + (end - .5) * .22 * s, \
+(cos(a * .83 + 1.) * .13 + sin(b * 1.2) * .06) * wind.y * s - wind.w * free + .1 * s, s * len * (1. - .1 * wind.y * s));
 }`;
 const POSE = `
-int part = int(joint.w + .001); mat3 turned = mat3(1.), sat = ry(pilot.y * .2) * rz(pilot.x); vec3 about = joint.xyz; const vec3 HIP = vec3(0., .36, .5);
-if (part == 1) turned = rx(stick.x); else if (part == 2) turned = rx(-stick.x); else if (part == 3) turned = rx(stick.y); else if (part == 4) turned = ry(stick.z);
-else if (part == 5) turned = sat; else if (part == 6) turned = sat * ry(pilot.y * .8) * rx(pilot.z); else if (part == 8) turned = sat * rz(pilot.w * -.14) * rx(pilot.w);
+int part = int(joint.w + .001); mat3 turned = mat3(1.), sat = ry(pilot.y * .2) * rz(pilot.x); vec3 about = joint.xyz; \
+const vec3 HIP = vec3(0., .36, .5);
+if (part == 1) turned = rx(stick.x); else if (part == 2) turned = rx(-stick.x); \
+else if (part == 3) turned = rx(stick.y); else if (part == 4) turned = ry(stick.z);
+else if (part == 5) turned = sat; else if (part == 6) turned = sat * ry(pilot.y * .8) * rx(pilot.z); \
+else if (part == 8) turned = sat * rz(pilot.w * -.14) * rx(pilot.w);
 vec3 cloth = vec3(0.);
 if (part == 7) {
-  float s = (joint.w - 7.) / .98, twist = sin(wind.x * .6 - s * 4.5 + joint.x * 2.) * .9 * s + .5; vec3 a = streams(s, joint.x, joint.z), d = normalize(streams(s + .04, joint.x, joint.z) - a), edge = normalize(cross(d, vec3(sin(twist), cos(twist), 0.)));
+  float s = (joint.w - 7.) / .98, twist = sin(wind.x * .6 - s * 4.5 + joint.x * 2.) * .9 * s + .5; \
+vec3 a = streams(s, joint.x, joint.z), d = normalize(streams(s + .04, joint.x, joint.z) - a), \
+edge = normalize(cross(d, vec3(sin(twist), cos(twist), 0.)));
   cloth = a + edge * joint.y * (.07 + .035 * s); objectNormal = normalize(cross(edge, d));
 } else objectNormal = turned * objectNormal;`;
 const PUT = `
 if (part == 7) transformed = HIP + sat * (transformed - HIP) + cloth;
-else if (part == 6 || part == 8) transformed = HIP + sat * (about - HIP) + turned * (transformed - about) * (part == 8 ? 1. + pilot.w * .32 : 1.);
-else if (part == 9) transformed += normal * max(0., length((modelViewMatrix * vec4(position, 1.)).xyz) / projectionMatrix[1][1] * .0017 - .02);
+else if (part == 6 || part == 8) transformed = HIP + sat * (about - HIP) + turned * (transformed - about) * (part == \
+8 ? 1. + pilot.w * .32 : 1.);
+else if (part == 9) transformed += normal * max(0., length((modelViewMatrix * vec4(position, \
+1.)).xyz) / projectionMatrix[1][1] * .0017 - .02);
 else if (part > 0) transformed = about + turned * (transformed - about);
 transformed.y += stick.w * transformed.x * transformed.x * .0494;`;
 
@@ -84,12 +92,13 @@ const blades = (time: { value: number }) =>
     depthWrite: false,
     side: DoubleSide,
     uniforms: { time, toSun: weather.toSun },
-    vertexShader:
-      'varying vec2 p, sun; uniform vec3 toSun; void main() { p = position.xy; sun = (vec4(toSun, 0.) * instanceMatrix).xy; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }',
+    vertexShader: `varying vec2 p, sun; uniform vec3 toSun; void main() { p = position.xy; \
+sun = (vec4(toSun, 0.) * instanceMatrix).xy; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec2 p, sun; uniform float time;
 void main() {
   float r = length(p), f = fwidth(r); if (r > 1.) discard;
-  float a = atan(p.y, p.x), blade = pow(abs(cos(a + time * 21.)), 7.) * .34 + pow(abs(cos(a - time * 9. + 1.)), 16.) * .12, tip = smoothstep(.86, .9, r) * (1. - smoothstep(1. - f * 1.5, 1., r));
+  float a = atan(p.y, p.x), blade = pow(abs(cos(a + time * 21.)), 7.) * .34 + pow(abs(cos(a - time * 9. + 1.)), \
+16.) * .12, tip = smoothstep(.86, .9, r) * (1. - smoothstep(1. - f * 1.5, 1., r));
   float glint = pow(abs(dot(p / max(r, .01), normalize(sun))), 26.) * smoothstep(.12, .5, r) * (1. - smoothstep(.8, .96, r));
   vec3 c = mix(vec3(.55, .36, .26), vec3(1., .86, .5), tip * .85); c = mix(c, vec3(1., .97, .86), glint);
   gl_FragColor = vec4(c, smoothstep(.1, .25, r) * (.09 + blade * (.55 + .45 * r)) + tip * .34 + glint * .5);

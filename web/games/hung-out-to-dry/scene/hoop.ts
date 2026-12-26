@@ -141,10 +141,11 @@ function wicker(glow: { value: number }, time: { value: number }) {
     side: DoubleSide,
     uniforms: { glow, time },
     head: 'varying vec2 vRim;', // From afar its withies close up, or the gaps between them would be a crawl of black specks.
-    vertex:
-      'vRim = position.xy; float off = length((modelViewMatrix * vec4(position, 1.)).xyz) / projectionMatrix[1][1]; transformed += normal * max(0., max(off * .003, min(off * .0054, .34)) - .23);',
+    vertex: `vRim = position.xy; float off = length((modelViewMatrix * vec4(position, 1.)).xyz) / projectionMatrix[1][1]; \
+transformed += normal * max(0., max(off * .003, min(off * .0054, .34)) - .23);`,
     pixel: 'varying vec2 vRim; uniform float glow, time;',
-    tint: 'float gleam = .5 + .5 * sin(atan(vRim.y, vRim.x) * 2. - time * 4.); diffuseColor.rgb *= 1. + glow * (.18 + .75 * gleam * gleam * gleam);',
+    tint: `float gleam = .5 + .5 * sin(atan(vRim.y, vRim.x) * 2. - time * 4.); \
+diffuseColor.rgb *= 1. + glow * (.18 + .75 * gleam * gleam * gleam);`,
   });
 }
 /** A shaft of light over it, to be seen from anywhere but near by. */
@@ -155,10 +156,11 @@ function shaft(bright: { value: number }) {
     depthWrite: false,
     side: DoubleSide,
     uniforms: { bright },
-    vertexShader:
-      'varying float y; varying vec3 n, v; void main() { y = position.y / 420.; vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }',
-    fragmentShader:
-      'varying float y; varying vec3 n, v; uniform float bright; void main() { gl_FragColor = vec4(1., .9, .5, bright * pow(abs(dot(normalize(n), normalize(v))), 1.5) * smoothstep(.5, .0, y) * smoothstep(60., 260., length(v))); }',
+    vertexShader: `varying float y; varying vec3 n, v; void main() { y = position.y / 420.; \
+vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `varying float y; varying vec3 n, v; uniform float bright; void main() { \
+gl_FragColor = vec4(1., .9, .5, bright * pow(abs(dot(normalize(n), normalize(v))), 1.5) * smoothstep(.5, .0, \
+y) * smoothstep(60., 260., length(v))); }`,
   });
   const mesh = new Mesh(shape, light);
   mesh.visible = false;

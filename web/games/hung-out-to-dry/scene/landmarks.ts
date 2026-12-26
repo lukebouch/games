@@ -141,10 +141,13 @@ export function flash(time: { value: number }) {
       depthWrite: false,
       uniforms: { time },
       vertexShader: `uniform float time; varying vec2 p; varying float on; void main() {
-  p = position.xy; vec3 to = cameraPosition - modelMatrix[3].xyz; float a = atan(to.x, to.z) - time * .8, far = length(to); on = pow(abs(cos(a)), 30.);
-  vec4 at = viewMatrix * vec4(modelMatrix[3].xyz + to / far * 2.6, 1.); at.xy += p * on * max(4.5, far * .05); gl_Position = projectionMatrix * at; }`,
-      fragmentShader:
-        'varying vec2 p; varying float on; void main() { vec2 q = abs(p); float r = length(p), star = max(r * 2.6, (q.x + q.y) * .55 + sqrt(q.x * q.y) * 3.4); if (star > 1. && r > .3) discard; gl_FragColor = vec4(mix(vec3(1., .97, .84), vec3(1., .78, .4), smoothstep(.12, .75, r)), .7); }',
+  p = position.xy; vec3 to = cameraPosition - modelMatrix[3].xyz; \
+float a = atan(to.x, to.z) - time * .8, far = length(to); on = pow(abs(cos(a)), 30.);
+  vec4 at = viewMatrix * vec4(modelMatrix[3].xyz + to / far * 2.6, 1.); at.xy += p * on * max(4.5, far * .05); \
+gl_Position = projectionMatrix * at; }`,
+      fragmentShader: `varying vec2 p; varying float on; void main() { vec2 q = abs(p); \
+float r = length(p), star = max(r * 2.6, (q.x + q.y) * .55 + sqrt(q.x * q.y) * 3.4); \
+if (star > 1. && r > .3) discard; gl_FragColor = vec4(mix(vec3(1., .97, .84), vec3(1., .78, .4), smoothstep(.12, .75, r)), .7); }`,
     }),
   );
   m.renderOrder = 1;

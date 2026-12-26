@@ -60,7 +60,9 @@ const paint = () =>
     head: 'attribute vec2 gone; varying vec3 vP; varying vec2 vGone;',
     vertex: 'vP = position; vGone = gone;',
     pixel: 'varying vec3 vP; varying vec2 vGone;',
-    tint: 'if (vGone.x > 0. && distance(vP, vec3(.5, .62, .6) * (2.05 - vGone.x * 1.3)) < .82 + vGone.x * 1.16 + .09 * sin(vP.x * 9. + vGone.y) * sin(vP.y * 8. - vGone.y) * sin(vP.z * 9.)) discard; if (!gl_FrontFacing) diffuseColor.rgb *= vec3(.72, .62, .78);',
+    tint: `if (vGone.x > 0. && distance(vP, vec3(.5, .62, .6) * (2.05 - vGone.x * 1.3)) < .82 + vGone.x * 1.16 + .09 \
+* sin(vP.x * 9. + vGone.y) * sin(vP.y * 8. - vGone.y) * sin(vP.z * 9.)) discard; \
+if (!gl_FrontFacing) diffuseColor.rgb *= vec3(.72, .62, .78);`,
   });
 
 export class Smoke {

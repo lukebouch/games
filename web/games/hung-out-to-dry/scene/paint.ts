@@ -12,7 +12,8 @@ import { LIGHT, SUN } from './look.ts';
 import { SIZE } from '../land.ts';
 
 /** From light to what is seen. Everything does it as it is drawn, so what the brush works on is eight bits a color. */
-export const TONE = `vec3 toned(vec3 x) { x *= ${LIGHT.exposure.toFixed(2)}; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return pow(clamp(x, 0., 1.), vec3(1. / 2.2)); }`;
+export const TONE = `vec3 toned(vec3 x) { x *= ${LIGHT.exposure.toFixed(2)}; \
+x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return pow(clamp(x, 0., 1.), vec3(1. / 2.2)); }`;
 /** Shared by the scenery and the water: the noise the clouds are cut from, and how far they have drifted. */
 export const weather = {
   cloudNoise: { value: null as Texture | null },
@@ -28,8 +29,8 @@ export const weather = {
  * What the sky looks like that way, as seen. The sea is given its colors at the horizon and in the water, so nobody can
  * say where one ends.
  */
-export const HEAVEN =
-  'uniform sampler2D sky; vec3 heaven(vec3 v) { return textureLod(sky, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb; }';
+export const HEAVEN = `uniform sampler2D sky; vec3 heaven(vec3 v) { return textureLod(sky, vec2(atan(v.x, -v.z) / 6.28318 + .5, \
+clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb; }`;
 /**
  * How much of the sun a passing cloud keeps off a place, 0 to 1. Projected along the sunlight, so the shadow climbs the
  * slopes facing it.
@@ -55,7 +56,8 @@ export const UNDER = `float under(vec3 at, float rough) {
     float up = gusts[i].y - at.y; vec2 o = at.xz - gusts[i].xz + toSun.xz / toSun.y * up;
     if (up < 0. || dot(o, o) > 42.) continue;
     float along = dot(o, noses[i]), across = abs(dot(o, vec2(-noses[i].y, noses[i].x)));
-    float wings = max(across - 4.6, abs(along - .8) - 1.), body = max(across - .5, abs(along) - 3.1), tail = max(across - 1.6, abs(along + 2.8) - .6), soft = .25 + up * .02;
+    float wings = max(across - 4.6, abs(along - .8) - 1.), body = max(across - .5, abs(along) - 3.1), \
+tail = max(across - 1.6, abs(along + 2.8) - .6), soft = .25 + up * .02;
     most = max(most, smoothstep(soft, -soft, min(min(wings, body), tail) + rough) * smoothstep(55., 15., up) * gusts[i].w);
   }
   return most;
@@ -87,7 +89,8 @@ vec4 at4 = vec4(transformed, 1.);
 at4 = instanceMatrix * at4;
 #endif
 vAt = (modelMatrix * at4).xyz;`;
-const SHADED = `reflectedLight.directDiffuse *= smoothstep(.12, .88, texture2D(shade, vAt.xz / ${SIZE.toFixed(1)} + .5).r) * (1.06 - .5 * clouded(vAt));`;
+const SHADED = `reflectedLight.directDiffuse *= smoothstep(.12, .88, texture2D(shade, vAt.xz / ${SIZE.toFixed(1)} + \
+.5).r) * (1.06 - .5 * clouded(vAt));`;
 const HAZED = `#ifdef USE_FOG
 float far = length(vViewPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, aerial(far) + valleyMist(vAt, far));
 #endif`;

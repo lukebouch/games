@@ -52,9 +52,10 @@ function draw(kind: number, seed: number) {
     all(35, (s, i) => {
       const y = 0.24 + Math.floor(i / 7) * 0.32;
       const x = ((i % 7) - 3 + (Math.floor(i / 7) % 2) / 2) * 0.36;
-      return y < s.left.at(-1)![1] - r && x - r > edge(s.left, y) && x + r < edge(s.right, y)
-        ? `M${at(x - r, y)}a${n1(r * SIZE)} ${n1(r * SIZE)} 0 1 0 ${n1(r * 2 * SIZE)} 0a${n1(r * SIZE)} ${n1(r * SIZE)} 0 1 0 ${n1(-r * 2 * SIZE)} 0`
-        : '';
+      const fits = y < s.left.at(-1)![1] - r && x - r > edge(s.left, y) && x + r < edge(s.right, y);
+      if (!fits) return '';
+      const half = `a${n1(r * SIZE)} ${n1(r * SIZE)} 0 1 0`;
+      return `M${at(x - r, y)}${half} ${n1(r * 2 * SIZE)} 0${half} ${n1(-r * 2 * SIZE)} 0`;
     });
   const made: Record<number, () => string[]> = {
     [ACROSS]: () => [across(0.32)],

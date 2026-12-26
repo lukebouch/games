@@ -4,8 +4,8 @@ import { WOOD, paintOf } from '../scene/look.ts';
 import { LONG, inLight, sun, type Pen, type V } from './pen.ts';
 
 /**
- * By the number of a color, what is painted across the wings, as in plane/livery.ts, only simpler: from where to where along each, from how far back to
- * how far, and how much it leans.
+ * By the number of a color, what is painted across the wings, as in plane/livery.ts, only simpler: from where to where
+ * along each, from how far back to how far, and how much it leans.
  */
 const BANDS: readonly (readonly (readonly number[])[])[] = [
   [[0.66, 0.78]],

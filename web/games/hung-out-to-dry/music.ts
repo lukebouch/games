@@ -1,5 +1,5 @@
-// The music, on both sides. It is recorded (recordings.ts, and how in /music/hung-out-to-dry), so there are no notes,
-// only the key and the chords for sounds to be in tune with.
+// The music, on both sides. It is recorded (sound/recordings.ts, and how in /music/hung-out-to-dry), so there are no
+// notes, only the key and the chords for sounds to be in tune with.
 import { BAR, register, type Style } from '../../shared/music.ts';
 import { HURRY } from './rules.ts';
 

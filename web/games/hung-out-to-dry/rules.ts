@@ -54,7 +54,8 @@ export const INFO: GameInfo = {
   settings: SETTINGS,
   tagline: 'Biplanes fight over the laundry.',
   about:
-    'Your biplane trails a clothesline. Fill it with laundry and fly it through the hoop. Cut other people’s lines with your wing, and catch what falls. Whoever delivers the most wins.',
+    'Your biplane trails a clothesline. Fill it with laundry and fly it through the hoop. ' +
+    'Cut other people’s lines with your wing, and catch what falls. Whoever delivers the most wins.',
 };
 export const MOST = 8;
 export const SOLO = -1;
@@ -145,7 +146,7 @@ export const IS_OUT = 1;
 export const SAFE = 2;
 export const BOOSTING = 4;
 export const LEFT = 8;
-/** Something falling. Where it is at a time is in line.ts. `t` is when it came loose. */
+/** Something falling. Where it is at a time is in line/line.ts. `t` is when it came loose. */
 export type Loose = { id: number; kind: number; x: number; y: number; z: number; vx: number; vz: number; t: number };
 export type Hoop = { at: number; next: number; left: number };
 export type Event =

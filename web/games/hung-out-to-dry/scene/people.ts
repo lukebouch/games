@@ -50,8 +50,8 @@ export class People {
       {
         craft: true,
         head: 'attribute float arm;',
-        vertex:
-          'if (arm > .5) { float a = own.y * (2.35 + sin(own.x) * .42), c = cos(a), s = sin(a); vec2 q = position.xy - vec2(.2, 1.38); transformed.xy = vec2(.2, 1.38) + vec2(q.x * c - q.y * s, q.x * s + q.y * c); }',
+        vertex: `if (arm > .5) { float a = own.y * (2.35 + sin(own.x) * .42), c = cos(a), s = sin(a); \
+vec2 q = position.xy - vec2(.2, 1.38); transformed.xy = vec2(.2, 1.38) + vec2(q.x * c - q.y * s, q.x * s + q.y * c); }`,
       },
       COATS,
     );

@@ -68,13 +68,18 @@ export class Smoke {
       shade: { value: shade },
       uniforms: { time, noise },
       head: 'attribute vec3 at; attribute vec4 own; varying vec4 vPuff; uniform float time;',
-      normal:
-        'vec3 across = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), upward = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); objectNormal = own.w > 1.5 ? vec3(0., 1., 0.) : normalize((across * position.x + upward * position.y) * (own.w < .5 ? 1.1 : .9) + cross(across, upward) * .4 + vec3(0., own.w < .5 ? .3 : .5, 0.));',
-      vertex: `float age = fract(time / own.y + own.x), born = floor(time / own.y + own.x); vPuff = vec4(position.xy * 1.3, age, own.w + fract(own.x * 7.3 + born * .37));
+      normal: `vec3 across = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), upward = vec3(viewMatrix[0][1], \
+viewMatrix[1][1], viewMatrix[2][1]); objectNormal = own.w > 1.5 ? vec3(0., 1., \
+0.) : normalize((across * position.x + upward * position.y) * (own.w < .5 ? 1.1 : .9) + cross(across, \
+upward) * .4 + vec3(0., own.w < .5 ? .3 : .5, 0.));`,
+      vertex: `float age = fract(time / own.y + own.x), born = floor(time / own.y + own.x); \
+vPuff = vec4(position.xy * 1.3, age, own.w + fract(own.x * 7.3 + born * .37));
 if (own.w < 1.5) {
-  vec3 mid = at + (own.w < .5 ? ${WIND} * age * own.y * (1. + age * .8) + vec3(sin(born * 3. + age * 5.) * age, (1. - (1. - age) * (1. - age)) * 7., 0.) : ${WIND} * age * 2. + vec3(0., sin(age * 2.6) * own.z * .9, 0.));
+  vec3 mid = at + (own.w < .5 ? ${WIND} * age * own.y * (1. + age * .8) + vec3(sin(born * 3. + age * 5.) * age, \
+(1. - (1. - age) * (1. - age)) * 7., 0.) : ${WIND} * age * 2. + vec3(0., sin(age * 2.6) * own.z * .9, 0.));
   // It parts for the camera, or flying through it would fill the screen.
-  transformed = mid + (across * position.x + upward * position.y) * own.z * (own.w < .5 ? mix(.5, 2.5, pow(age, .6)) : mix(.6, 1.3, age)) * smoothstep(3., 14., distance(cameraPosition, mid));
+  transformed = mid + (across * position.x + upward * position.y) * own.z * (own.w < .5 ? mix(.5, 2.5, pow(age, \
+.6)) : mix(.6, 1.3, age)) * smoothstep(3., 14., distance(cameraPosition, mid));
 }
 else transformed = at + vec3(position.x, 0., position.y) * own.z * mix(.32, 1.3, age);`,
       pixel: 'varying vec4 vPuff; uniform sampler2D noise;',

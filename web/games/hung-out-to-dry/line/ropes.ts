@@ -24,12 +24,13 @@ const paint = () =>
     head: 'attribute vec4 from4, to4; attribute vec3 mid; varying float vInk;',
     pixel: 'varying float vInk;',
     tint: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .03, .06), smoothstep(.55, .85, vInk));',
-    normal:
-      'float t = position.z; vec3 way3 = normalize(mix(mid - from4.xyz, to4.xyz - mid, t) + 1e-5), side = normalize(cross(way3, vec3(.02, 1., .03))); objectNormal = side * position.x + cross(side, way3) * position.y;',
+    normal: `float t = position.z; vec3 way3 = normalize(mix(mid - from4.xyz, to4.xyz - mid, t) + 1e-5), \
+side = normalize(cross(way3, vec3(.02, 1., .03))); objectNormal = side * position.x + cross(side, way3) * position.y;`,
     // Never thinner than a line of ink, or it would come and go from one pixel to the next. From where it would be,
     // it is one: too thin for a color and an outline both.
-    vertex:
-      'transformed = mix(mix(from4.xyz, mid, t), mix(mid, to4.xyz, t), t); float r4 = mix(from4.w, to4.w, t), ink4 = length((viewMatrix * vec4(transformed, 1.)).xyz) / projectionMatrix[1][1] * .0024; vInk = ink4 / r4; transformed += objectNormal * max(r4, ink4);',
+    vertex: `transformed = mix(mix(from4.xyz, mid, t), mix(mid, to4.xyz, t), t); \
+float r4 = mix(from4.w, to4.w, t), ink4 = length((viewMatrix * vec4(transformed, \
+1.)).xyz) / projectionMatrix[1][1] * .0024; vInk = ink4 / r4; transformed += objectNormal * max(r4, ink4);`,
   });
 
 function shape() {

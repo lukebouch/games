@@ -149,10 +149,15 @@ const leaves = (near: boolean) => ({
 ${
   near
     ? `if (off > ${LEAFY.toFixed(1)}) transformed = vec3(0.); else {
-  float ease = smoothstep(${(LEAFY - 55).toFixed(1)}, ${(LEAFY - 5).toFixed(1)}, off); transformed = mix(transformed, far, ease); vDeep = mix(deep, 1., ease);
-  float t = time * 1.3 + root.x * .06 + root.z * .045, up = position.y * position.y * .02; vec2 w = vec2(sin(t) + .5 * sin(t * 2.3 + root.x), .6 * cos(t * .8) + .3 * sin(t * 1.9)) * .16;
-  for (int i = 0; i < 4; i++) { vec2 b = root.xz - gusts[i].xz; float g = exp(-dot(b, b) / 170.) * smoothstep(30., 8., gusts[i].y - root.y) * gusts[i].w; w += (normalize(b + .01) * 1.1 + vec2(sin(time * 17. + root.x), cos(time * 15. + root.z)) * .4) * g; }
-  transformed += transpose(mat3(instanceMatrix)) * vec3(w.x, -dot(w, w) * .1, w.y) * up * (1. - ease) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
+  float ease = smoothstep(${(LEAFY - 55).toFixed(1)}, ${(LEAFY - 5).toFixed(1)}, off); \
+transformed = mix(transformed, far, ease); vDeep = mix(deep, 1., ease);
+  float t = time * 1.3 + root.x * .06 + root.z * .045, up = position.y * position.y * .02; \
+vec2 w = vec2(sin(t) + .5 * sin(t * 2.3 + root.x), .6 * cos(t * .8) + .3 * sin(t * 1.9)) * .16;
+  for (int i = 0; i < 4; i++) { vec2 b = root.xz - gusts[i].xz; \
+float g = exp(-dot(b, b) / 170.) * smoothstep(30., 8., gusts[i].y - root.y) * gusts[i].w; \
+w += (normalize(b + .01) * 1.1 + vec2(sin(time * 17. + root.x), cos(time * 15. + root.z)) * .4) * g; }
+  transformed += transpose(mat3(instanceMatrix)) * vec3(w.x, -dot(w, w) * .1, \
+w.y) * up * (1. - ease) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
 }`
     : `if (off < ${LEAFY.toFixed(1)}) transformed = vec3(0.);`
 }`,

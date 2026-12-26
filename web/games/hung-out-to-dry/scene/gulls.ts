@@ -138,8 +138,11 @@ export class Gulls {
       side: DoubleSide,
       // Wings beat from the shoulder, tips last. Sitting, they fold away. One right in front of the camera would fill
       // the screen, so it is drawn smaller the closer it is.
-      vertex:
-        'float s = abs(position.x); if (s > .12) { float in1 = min(s, .82), out1 = max(0., s - .82), a = sin(own.x) * own.y + .16 - own.y * .1, b = a + sin(own.x - .9) * own.y * .8 - .3; vec2 w = vec2(in1 * cos(a) + out1 * cos(b), in1 * sin(a) + out1 * sin(b)); transformed.y += mix(w.y, .03, own.z); transformed.x = sign(position.x) * mix(w.x, .17 + s * .03, own.z); transformed.z += own.z * s * .38; } transformed *= smoothstep(2., 7., distance(cameraPosition, instanceMatrix[3].xyz));',
+      vertex: `float s = abs(position.x); if (s > .12) { float in1 = min(s, .82), out1 = max(0., s - .82), \
+a = sin(own.x) * own.y + .16 - own.y * .1, b = a + sin(own.x - .9) * own.y * .8 - .3; \
+vec2 w = vec2(in1 * cos(a) + out1 * cos(b), in1 * sin(a) + out1 * sin(b)); transformed.y += mix(w.y, .03, own.z); \
+transformed.x = sign(position.x) * mix(w.x, .17 + s * .03, own.z); transformed.z += own.z * s * .38; } \
+transformed *= smoothstep(2., 7., distance(cameraPosition, instanceMatrix[3].xyz));`,
     });
   }
   /** `lead` is where the fishing boat is that the first of them follow. */

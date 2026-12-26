@@ -65,9 +65,10 @@ class Paper {
         side: DoubleSide,
         uniforms: { haze: { value: new Color().copyLinearToSRGB(new Color(look.LIGHT.haze)) } },
         ...(air ? SEE_THROUGH : {}),
-        vertexShader:
-          'attribute vec4 tone; varying vec4 c; varying float far; void main() { c = tone; vec4 v = modelViewMatrix * vec4(position, 1.); far = -v.z; gl_Position = projectionMatrix * v; }',
-        fragmentShader: `varying vec4 c; varying float far; uniform vec3 haze; void main() { gl_FragColor = vec4(mix(c.rgb, haze, smoothstep(${look.FOG[0].toFixed(1)}, ${look.FOG[1].toFixed(1)}, far)), c.a); }`,
+        vertexShader: `attribute vec4 tone; varying vec4 c; varying float far; void main() { c = tone; \
+vec4 v = modelViewMatrix * vec4(position, 1.); far = -v.z; gl_Position = projectionMatrix * v; }`,
+        fragmentShader: `varying vec4 c; varying float far; uniform vec3 haze; void main() { \
+gl_FragColor = vec4(mix(c.rgb, haze, smoothstep(${look.FOG[0].toFixed(1)}, ${look.FOG[1].toFixed(1)}, far)), c.a); }`,
       }),
     );
     this.mesh.frustumCulled = false;

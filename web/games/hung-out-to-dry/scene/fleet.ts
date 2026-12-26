@@ -74,7 +74,9 @@ function foam(shade: DataTexture, time: { value: number }, noise: { value: unkno
     head: 'varying vec2 vWake;',
     vertex: 'vWake = vec2(position.x, position.z + 4.);',
     pixel: 'varying vec2 vWake; uniform float time; uniform sampler2D noise;',
-    tint: `float w = abs(vWake.x), l = vWake.y, n = texture2D(noise, vec2(vWake.x * .05, l * .03 - time * .11)).r, age = l / 38., k = (l - 4.) / 5.6, hull = k > 1. ? 0. : 1.75 * (1. - pow(abs(k), k < 0. ? 2. : 6.)), arm = abs(w - max(.5 + l * .19, hull + .2));
+    tint: `float w = abs(vWake.x), l = vWake.y, n = texture2D(noise, vec2(vWake.x * .05, l * .03 - time * .11)).r, \
+age = l / 38., k = (l - 4.) / 5.6, hull = k > 1. ? 0. : 1.75 * (1. - pow(abs(k), k < 0. ? 2. : 6.)), \
+arm = abs(w - max(.5 + l * .19, hull + .2));
 if (w < hull || (arm > (.42 - age * .28) + (n - .5) * 1.1 * (.35 + age) && (w > .55 + l * .035 || n < .36 + age * .32))) discard;`,
   });
 }

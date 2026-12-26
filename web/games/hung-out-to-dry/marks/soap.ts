@@ -34,17 +34,24 @@ void main() {
   float seed = vHow.x, pop = vHow.y, a = atan(p.y, p.x), r = length(p), px = fwidth(r), t = time * vHow.w + seed;
   float R = 1. + vHow.z * (sin(a * 2. + t * 3.1) + .7 * sin(a * 3. - t * 2.3 + seed)) + pop * .4, d = r / R, w = max(.05, 2.4 * px);
   if (d > 1. + 2.5 * px) discard;
-  float th = d * d * 1.5 + .3 * sin(a + t * .9) + .22 * sin(p.x * 3.7 + t * 1.3 + 1.5 * sin(p.y * 3. - t)) + seed; vec3 sheen = .5 + .5 * cos(6.283 * (th + vec3(0., .36, .68)));
-  vec3 c = mix(vec3(1., .97, .92), mix(sheen, vTone, .35), .55); float k = (.05 + .42 * pow(min(d, 1.), 5.) + .1 * smoothstep(.35, .9, sheen.g) * d) * (1. - smoothstep(0., .25, pop));
-  float rim = smoothstep(1. - w - px, 1. - w, d); rim *= pop > 0. ? smoothstep(-px * 9., px * 9., cos(a * 11. + seed) + 1. - pop * 2.2) : 1.; c = mix(c, mix(vec3(1., .98, .94), mix(sheen, vTone, .5), .4), rim); k = mix(k, .95, rim);
-  float ink = smoothstep(1. - px, 1. + px * .5, d) * step(.001, rim); c = mix(c, vec3(.26, .15, .3), ink); k *= 1. - smoothstep(1. + px, 1. + px * 2.4, d);
-  float turn = abs(a - 2.25) / .62, lit = smoothstep(.13 * (1. - turn * turn) + px, .13 * (1. - turn * turn) - px, abs(r - .7) * 1.6) * step(turn, 1.) + smoothstep(.075 + px, .075 - px, distance(p, vec2(.46, -.52)));
+  float th = d * d * 1.5 + .3 * sin(a + t * .9) + .22 * sin(p.x * 3.7 + t * 1.3 + 1.5 * sin(p.y * 3. - t)) + seed; \
+vec3 sheen = .5 + .5 * cos(6.283 * (th + vec3(0., .36, .68)));
+  vec3 c = mix(vec3(1., .97, .92), mix(sheen, vTone, .35), .55); \
+float k = (.05 + .42 * pow(min(d, 1.), 5.) + .1 * smoothstep(.35, .9, sheen.g) * d) * (1. - smoothstep(0., .25, pop));
+  float rim = smoothstep(1. - w - px, 1. - w, d); rim *= pop > 0. ? smoothstep(-px * 9., px * 9., \
+cos(a * 11. + seed) + 1. - pop * 2.2) : 1.; c = mix(c, mix(vec3(1., .98, .94), mix(sheen, vTone, .5), .4), rim); k = mix(k, .95, rim);
+  float ink = smoothstep(1. - px, 1. + px * .5, d) * step(.001, rim); c = mix(c, vec3(.26, .15, .3), ink); \
+k *= 1. - smoothstep(1. + px, 1. + px * 2.4, d);
+  float turn = abs(a - 2.25) / .62, lit = smoothstep(.13 * (1. - turn * turn) + px, .13 * (1. - turn * turn) - px, \
+abs(r - .7) * 1.6) * step(turn, 1.) + smoothstep(.075 + px, .075 - px, distance(p, vec2(.46, -.52)));
   lit *= 1. - step(.001, pop); c = mix(c, vec3(1.), lit); k = max(k, lit * .95);
   gl_FragColor = vec4(c, k);
 }`;
 /** In front of whatever is in it, but no bigger for that. */
-const PLACE =
-  'attribute vec4 at, how; attribute vec3 tone; varying vec2 p; varying vec4 vHow; varying vec3 vTone; void main() { p = position.xy; vHow = how; vTone = tone; vec4 v = viewMatrix * vec4(at.xyz, 1.), n = v; n.xyz -= normalize(v.xyz) * min(at.w, -v.z * .6); v.xy += position.xy * at.w; gl_Position = projectionMatrix * v; n = projectionMatrix * n; gl_Position.z = n.z / n.w * gl_Position.w; }';
+const PLACE = `attribute vec4 at, how; attribute vec3 tone; varying vec2 p; varying vec4 vHow; varying vec3 vTone; void main() { \
+p = position.xy; vHow = how; vTone = tone; vec4 v = viewMatrix * vec4(at.xyz, 1.), n = v; \
+n.xyz -= normalize(v.xyz) * min(at.w, -v.z * .6); v.xy += position.xy * at.w; gl_Position = projectionMatrix * v; \
+n = projectionMatrix * n; gl_Position.z = n.z / n.w * gl_Position.w; }`;
 
 export class Soap {
   readonly pool = new Pool(MOST);

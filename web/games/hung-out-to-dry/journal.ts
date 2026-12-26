@@ -15,16 +15,34 @@ const EVERY = Math.round(0.5 / TICK);
 
 const LEGEND = {
   about:
-    'One Hung Out to Dry match. Positions are metres, [x, y, z] with y up, sea level at y 0 and the middle of the map at x 0, z 0. Yaw is radians: 0 faces -z, and it grows turning toward -x. Pitch is radians up. Speeds are metres a second. Robots have negative ids. Team 0 is Red, 1 is Blue, and -1 means no teams. Peg p is on washing line floor(p / 5).',
+    'One Hung Out to Dry match. Positions are metres, [x, y, z] with y up, sea level at y 0 and the middle ' +
+    'of the map at x 0, z 0. Yaw is radians: 0 faces -z, and it grows turning toward -x. ' +
+    'Pitch is radians up. Speeds are metres a second. Robots have negative ids. ' +
+    'Team 0 is Red, 1 is Blue, and -1 means no teams. Peg p is on washing line floor(p / 5).',
   match:
-    "This line: the settings, the washing lines (each line's two ends), the hoop's spots, which team starts at the west end, and who plays on which team.",
+    "This line: the settings, the washing lines (each line's two ends), the hoop's spots, which team starts " +
+    'at the west end, and who plays on which team.',
   phase:
     'The match moved on: play (the clock runs) or over (the clock ran out; the result follows a few seconds later).',
-  at: "Every half second of play: each plane. carrying is how much laundry is on its line; fuel is boost left (0 to 1); out is seconds until it is back after a crash; safe means it can't be cut yet; boost and roll are what it is doing; pins is clothespins in hand; fired and rolls are pins fired and rolls begun since the last such line; flown means a person away whose plane a robot flies. hoop is where it is (a spot), seconds until it moves, and the spot it moves to. pegs is how many pegs have laundry on, loose how many pieces are falling, lost how many have ever fallen to the ground or sea. teams is what each team has delivered.",
-  mind: "A robot (or a robot flying for someone away) changed what it is after. goal: pick (laundry off a line, starting at peg `peg` of line `line`), catch (a falling piece, `loose`), chase (cutting plane `prey`'s line) or bank (delivering through the hoop). carrying is how much it has, and want how much it means to have before it goes to the hoop. The first such line for a plane has its skill: 0 Easy, 1 Normal, 2 Hard.",
+  at:
+    'Every half second of play: each plane. carrying is how much laundry is on its line; fuel is boost left ' +
+    "(0 to 1); out is seconds until it is back after a crash; safe means it can't be cut yet; boost and " +
+    'roll are what it is doing; pins is clothespins in hand; fired and rolls are pins fired and rolls begun ' +
+    'since the last such line; flown means a person away whose plane a robot flies. ' +
+    'hoop is where it is (a spot), seconds until it moves, and the spot it moves to. ' +
+    'pegs is how many pegs have laundry on, loose how many pieces are falling, lost how many have ever ' +
+    'fallen to the ground or sea. teams is what each team has delivered.',
+  mind:
+    'A robot (or a robot flying for someone away) changed what it is after. goal: pick (laundry off a ' +
+    'line, starting at peg `peg` of line `line`), catch (a falling piece, `loose`), chase (cutting plane ' +
+    "`prey`'s line) or bank (delivering through the hoop). carrying is how much it has, and want how much " +
+    'it means to have before it goes to the hoop. The first such line for a plane has its skill: 0 Easy, 1 ' +
+    'Normal, 2 Hard.',
   take: 'Someone took laundry off peg `peg`.',
   catch: 'Someone caught a falling piece. from: whose line it fell from.',
-  cut: "by cut on's line, with a wing or a pin (pin true), and n pieces fell. left is how much on still has. byGoal and onGoal are what each robot of the two was after just then.",
+  cut:
+    "by cut on's line, with a wing or a pin (pin true), and n pieces fell. left is how much on still has. " +
+    'byGoal and onGoal are what each robot of the two was after just then.',
   crash:
     'Someone hit the ground, a house or the bridge, and dropped all n they carried. goal is what a robot was after.',
   bank: 'Someone flew n pieces through the hoop. score is their total delivered.',
@@ -36,7 +54,10 @@ const LEGEND = {
   remove: 'A person left for good. robot: the robot that has their seat now, if one does.',
   robot: 'A robot came in, to keep the teams even.',
   gone: 'A robot left, to keep the teams even.',
-  end: "The result, what each team delivered, and everyone's totals: score (delivered), taken off pegs, caught, banks (trips through the hoop), cuts made and suffered, pieces lost to cuts, crashes and pieces lost to crashes.",
+  end:
+    "The result, what each team delivered, and everyone's totals: score (delivered), taken off pegs, " +
+    'caught, banks (trips through the hoop), cuts made and suffered, pieces lost to cuts, crashes and ' +
+    'pieces lost to crashes.',
 };
 
 type Seat = HungOutToDryMatch['seats']['list'][number];

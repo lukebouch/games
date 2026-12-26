@@ -323,7 +323,8 @@ export function strung(): Strung[] {
 }
 export const pegs = () => strung().flatMap(s => s.pegs);
 /**
- * Kinds of laundry, which are in cloth.ts. A line is sent as a digit for each piece, so there can't be more than ten.
+ * Kinds of laundry, which are in line/cloth.ts. A line is sent as a digit for each piece, so there can't be more than
+ * ten.
  */
 export const KINDS = 10;
 export type Spot = { x: number; y: number; z: number; yaw: number };

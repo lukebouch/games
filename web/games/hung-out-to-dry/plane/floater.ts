@@ -54,7 +54,9 @@ export class Floaters {
         uniforms: { time },
         head: 'attribute vec3 soft; uniform float time;',
         vertex:
-          'vColor.rgb = mix(color.rgb, color.rgb * instanceColor.rgb, soft.z); transformed.y += soft.x * .16 * sin(time * 7. + position.x * 1.7 + position.z * 2.3); transformed.z += soft.y * .42 * sin(time * 11.) * min(1., (-4.9 - position.y));',
+          'vColor.rgb = mix(color.rgb, color.rgb * instanceColor.rgb, soft.z); transformed.y += soft.x * .16 * ' +
+          'sin(time * 7. + position.x * 1.7 + position.z * 2.3); transformed.z += soft.y * .42 * sin(time * 11.) ' +
+          '* min(1., (-4.9 - position.y));',
       }),
       MOST,
     );

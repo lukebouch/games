@@ -1,7 +1,6 @@
 // Grass, ferns, flowers, mushrooms, shells and pebbles, by what colour the ground is. Only drawn, and only near the
-// eye, so it is
-// nothing to download, nobody can hide in it and it makes no difference to play. A level says what grows where in its
-// `undergrowth`.
+// eye, so it is nothing to download, nobody can hide in it and it makes no difference to play. A level says what grows
+// where in its `undergrowth`.
 import {
   BoxGeometry,
   Group,
@@ -13,7 +12,8 @@ import {
 } from 'three';
 import { rgb } from '../kit/three/color.ts';
 import { Rig } from '../kit/three/rig.ts';
-import { inside, type GroundTex } from './bake.ts';
+import { inside } from './bake/grid.ts';
+import type { GroundTex } from './bake/model.ts';
 import { hash } from './kit.ts';
 import { lit, seen } from './shading.ts';
 import { groundAt, waterAt, type World } from './world.ts';
@@ -44,12 +44,10 @@ const KEPT = 170;
 
 /** From 0 to 1, in lumps `size` metres across, the same for everybody. */
 export function lumps(x: number, z: number, size: number, seed: number) {
-  const X = x / size;
-  const Z = z / size;
-  const i = Math.floor(X);
-  const k = Math.floor(Z);
-  const u = X - i;
-  const v = Z - k;
+  const i = Math.floor(x / size);
+  const k = Math.floor(z / size);
+  const u = x / size - i;
+  const v = z / size - k;
   const a = u * u * (3 - 2 * u);
   const b = v * v * (3 - 2 * v);
   const p = hash(i, k, seed) * (1 - a) + hash(i + 1, k, seed) * a;
@@ -76,8 +74,9 @@ const blades = (r: Rig, f: Roll, n: number, h: number, cs: readonly string[], t 
       .pop();
   }
 };
-/** Stalks with heads of a colour. */
-const flowers = (r: Rig, f: Roll, n: number, h: number, head: string, eye: string, size = 0.13) => {
+/** Stalks with heads of a colour, `size` across, and another in the middle. */
+type Bloom = [head: string, eye: string, size?: number];
+const flowers = (r: Rig, f: Roll, n: number, h: number, [head, eye, size = 0.13]: Bloom) => {
   for (let i = 0; i < n; i++) {
     const x = 0.44 * (f() - 0.5);
     const z = 0.44 * (f() - 0.5);
@@ -236,14 +235,17 @@ const pads = (r: Rig, f: Roll) => {
 };
 /** What a drift of flowers is, one kind to a part of a meadow. */
 const DRIFTS: ((r: Rig, f: Roll) => void)[] = [
-  (r, f) => flowers(r, f, 3, 0.3, '#ffffff', '#ffcf3f'),
-  (r, f) => flowers(r, f, 3, 0.36, '#f0503c', '#4a2a2a', 0.15),
+  (r, f) => flowers(r, f, 3, 0.3, ['#ffffff', '#ffcf3f']),
+  (r, f) => flowers(r, f, 3, 0.36, ['#f0503c', '#4a2a2a', 0.15]),
   (r, f) => spikes(r, f, 3, 0.62, '#8f6be0', '#c5a8ff'),
-  (r, f) => flowers(r, f, 4, 0.24, '#ffd23c', '#ff9f2e', 0.1),
-  (r, f) => flowers(r, f, 3, 0.34, '#5b8df0', '#fff', 0.12),
-  (r, f) => flowers(r, f, 3, 0.32, '#ff8fb8', '#fff0c0'),
+  (r, f) => flowers(r, f, 4, 0.24, ['#ffd23c', '#ff9f2e', 0.1]),
+  (r, f) => flowers(r, f, 3, 0.34, ['#5b8df0', '#fff', 0.12]),
+  (r, f) => flowers(r, f, 3, 0.32, ['#ff8fb8', '#fff0c0']),
   (r, f) => spikes(r, f, 3, 0.55, '#ef5f8f', '#ffc0d4'),
 ];
+/** The kind that grows in a part of a meadow, `size` metres across. */
+const driftAt = (x: number, z: number, size: number, seed: number) =>
+  DRIFTS[Math.floor(lumps(x, z, size, seed) * 1.6 * DRIFTS.length) % DRIFTS.length];
 const GREY = ['#8c909a', '#a3a7ae', '#767b86', '#b8b9bb'];
 const WARM = ['#c8663c', '#d9854f', '#e6ab78', '#a84a2c'];
 const ROUND = ['#c9c2b4', '#aba59a', '#ddd6c6', '#8f8b84'];
@@ -255,15 +257,14 @@ const GROW: Record<Habitat, (r: Rig, f: Roll, x: number, z: number) => void> = {
     const thick = lumps(x, z, 7, 201);
     const drift = lumps(x, z, 11, 203);
     const roll = f();
-    if (drift > 0.6 && roll < (drift - 0.52) * 2.6)
-      DRIFTS[Math.floor(lumps(x, z, 46, 205) * 1.6 * DRIFTS.length) % DRIFTS.length](r, f);
+    if (drift > 0.6 && roll < (drift - 0.52) * 2.6) driftAt(x, z, 46, 205)(r, f);
     else if (roll < 0.35 + 0.65 * thick) blades(r, f, thick > 0.55 ? 6 : 4, 0.2 + 0.26 * thick, GREENS);
     else if (roll > 0.95) clover(r, f, '#5aa03e');
   },
   lush(r, f, x, z) {
     const thick = lumps(x, z, 6, 207);
     const roll = f();
-    if (roll < 0.09) DRIFTS[Math.floor(lumps(x, z, 30, 209) * 1.6 * DRIFTS.length) % DRIFTS.length](r, f);
+    if (roll < 0.09) driftAt(x, z, 30, 209)(r, f);
     else if (roll < 0.2) clover(r, f, '#4f9a42');
     else if (roll < 0.6 + 0.4 * thick) blades(r, f, 6, 0.26 + 0.24 * thick, [...GREENS, '#4f9142']);
     else if (roll > 0.95) fern(r, f, 0.55);
@@ -318,7 +319,7 @@ const GROW: Record<Habitat, (r: Rig, f: Roll, x: number, z: number) => void> = {
     const roll = f();
     const t = lumps(x, z, 8, 221);
     if (roll < 0.2 + 0.45 * t) blades(r, f, 6, 0.22 + 0.2 * t, STRAW, 0.045);
-    else if (roll > 0.95) flowers(r, f, 3, 0.22, '#ffd23c', '#c8862e', 0.09);
+    else if (roll > 0.95) flowers(r, f, 3, 0.22, ['#ffd23c', '#c8862e', 0.09]);
     else if (roll > 0.89) pebbles(r, f, 3, WARM);
   },
   desert(r, f, x, z) {
@@ -334,13 +335,13 @@ const GROW: Record<Habitat, (r: Rig, f: Roll, x: number, z: number) => void> = {
         .up(0.06, 0.05, 0.06, '#ff6f9f', 0, 0.22, 0)
         .pop();
     else if (roll > 0.966) twig(r, f, '#c9b08a');
-    else if (roll > 0.95) flowers(r, f, 3, 0.2, '#ff7f4a', '#ffd23c', 0.09);
+    else if (roll > 0.95) flowers(r, f, 3, 0.2, ['#ff7f4a', '#ffd23c', 0.09]);
   },
   stones(r, f) {
     const roll = f();
     if (roll < 0.3) pebbles(r, f, 4, GREY, 0.26);
     else if (roll < 0.36) blades(r, f, 5, 0.2, ['#93ab55', '#b4c065']);
-    else if (roll < 0.4) flowers(r, f, 3, 0.13, '#cfa8ff', '#fff', 0.08);
+    else if (roll < 0.4) flowers(r, f, 3, 0.13, ['#cfa8ff', '#fff', 0.08]);
     else if (roll < 0.46) litter(r, f, 3, ['#c9b23c', '#a9b56a', '#d98a3c'], 0.2, 0.16);
   },
   snow(r, f) {
@@ -353,9 +354,8 @@ const GROW: Record<Habitat, (r: Rig, f: Roll, x: number, z: number) => void> = {
   bloom(r, f, x, z) {
     const drift = lumps(x, z, 9, 203);
     const roll = f();
-    if (roll < 0.16 + 0.5 * Math.max(0, drift - 0.35))
-      DRIFTS[Math.floor(lumps(x, z, 34, 205) * 1.6 * DRIFTS.length) % DRIFTS.length](r, f);
-    else if (roll < 0.3) flowers(r, f, 4, 0.16, '#fffdf4', '#ffd84a', 0.08);
+    if (roll < 0.16 + 0.5 * Math.max(0, drift - 0.35)) driftAt(x, z, 34, 205)(r, f);
+    else if (roll < 0.3) flowers(r, f, 4, 0.16, ['#fffdf4', '#ffd84a', 0.08]);
     else if (roll < 0.4) litter(r, f, 5, ['#ffd0de', '#fff0f4', '#f9b4c8'], 0.09, 0.07);
     else if (roll < 0.9) blades(r, f, 5, 0.2 + 0.16 * drift, GREENS);
     else clover(r, f, '#6cb84a');
@@ -427,23 +427,35 @@ export class Undergrowth {
     this.w = w;
     this.light = ground.lightData;
     this.laid = new Uint8Array(w.w * w.d);
-    for (const b of w.boxes) {
-      if (!b.veil && !b.rx && !b.ry && !b.rz && b.x1 - b.x0 > 0.9 && b.z1 - b.z0 > 0.9) {
-        for (let k = Math.max(0, Math.ceil(b.z0 + w.d / 2 - 0.55)); k < Math.min(w.d, b.z1 + w.d / 2 - 0.45); k++) {
-          for (let i = Math.max(0, Math.ceil(b.x0 + w.w / 2 - 0.55)); i < Math.min(w.w, b.x1 + w.w / 2 - 0.45); i++) {
-            const c = k * w.w + i;
-            const y = w.terrain.h[c];
-            if (b.y0 < y + 0.4 && b.y1 > y) this.laid[c] = 1;
-          }
-        }
-      }
-    }
+    this.layFloors();
     for (const [c, h] of Object.entries(w.undergrowth ?? {})) {
       if (h in GROW) {
         for (const q of c ? [c] : w.backdrop.ground) this.habitats.set(q, h as Habitat);
       }
     }
-    const mat = (this.mat = lit(new MeshLambertMaterial()));
+    this.mat = this.material();
+    // Nothing is planted yet, but whoever gets the field's materials ready goes by what is in it.
+    const none = new InstancedMesh(this.geo, this.mat, 1);
+    none.count = 0;
+    none.visible = false;
+    none.instanceColor = new InstancedBufferAttribute(new Float32Array(3), 3);
+    this.group.add(none);
+  }
+  private layFloors() {
+    const { boxes, terrain, w, d } = this.w;
+    for (const b of boxes) {
+      const turned = b.rx || b.ry || b.rz;
+      if (b.veil || turned || b.x1 - b.x0 <= 0.9 || b.z1 - b.z0 <= 0.9) continue;
+      for (let k = Math.max(0, Math.ceil(b.z0 + d / 2 - 0.55)); k < Math.min(d, b.z1 + d / 2 - 0.45); k++) {
+        for (let i = Math.max(0, Math.ceil(b.x0 + w / 2 - 0.55)); i < Math.min(w, b.x1 + w / 2 - 0.45); i++) {
+          const y = terrain.h[k * w + i];
+          if (b.y0 < y + 0.4 && b.y1 > y) this.laid[k * w + i] = 1;
+        }
+      }
+    }
+  }
+  private material() {
+    const mat = lit(new MeshLambertMaterial());
     const was = mat.onBeforeCompile;
     mat.onBeforeCompile = (s, gl) => {
       was.call(mat, s, gl);
@@ -469,12 +481,7 @@ export class Undergrowth {
     };
     mat.customProgramCacheKey = () => 'undergrowth';
     mat.userData.ultra = { kind: 'undergrowth', far: this.far };
-    // Nothing is planted yet, but whoever gets the field's materials ready goes by what is in it.
-    const none = new InstancedMesh(this.geo, mat, 1);
-    none.count = 0;
-    none.visible = false;
-    none.instanceColor = new InstancedBufferAttribute(new Float32Array(3), 3);
-    this.group.add(none);
+    return mat;
   }
   /** Plants what is near the eye and hides the rest. `reach` is how far it goes, 0 for none. */
   update(eye: { x: number; y: number; z: number }, reach: number) {
@@ -550,13 +557,8 @@ export class Undergrowth {
         if (this.n === from) continue;
         low = Math.min(low, y);
         high = Math.max(high, y);
-        // The light on the ground it stands on, which is baked already.
-        const l = (k * (w + 1) + i) * 4;
-        const q = this.light;
-        for (let j = from; j < this.n; j++) {
-          for (let e = 0; e < 4; e++)
-            lights.push((q[l + e] + q[l + 4 + e] + q[l + (w + 1) * 4 + e] + q[l + (w + 2) * 4 + e]) / 1020);
-        }
+        const light = this.lightAt(i, k);
+        for (let j = from; j < this.n; j++) lights.push(...light);
       }
     }
     const n = this.n;
@@ -577,6 +579,13 @@ export class Undergrowth {
     mesh.visible = n > 0;
     this.group.add(mesh);
     this.patches.set(key, { mesh, used: this.frame });
+  }
+  /** The light on a metre of ground, which is baked already at its corners. */
+  private lightAt(i: number, k: number) {
+    const row = (this.w.w + 1) * 4;
+    const l = k * row + i * 4;
+    const q = this.light;
+    return [0, 1, 2, 3].map(e => (q[l + e] + q[l + 4 + e] + q[l + row + e] + q[l + row + 4 + e]) / 1020);
   }
   dispose() {
     for (const { mesh } of this.patches.values()) {

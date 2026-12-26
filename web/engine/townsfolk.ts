@@ -1,6 +1,6 @@
 // The townsfolk and their toys all share one batch. +X is the direction
 // of travel, +Y is up, and the origin sits at the road or water surface.
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { Rig } from '../kit/three/rig.ts';
 
 const ink = '#253446';
@@ -58,7 +58,7 @@ function driver(r: Rig, t: number, farmer: boolean) {
 }
 
 /** Broad tyres with a turning square hub and a painted pin. */
-function axle(r: Rig, x: number, z: number, radius: number, s: number, hub: string, steer = 0) {
+function axle(r: Rig, x: number, z: number, radius: number, s: number, steer = 0) {
   for (const side of sides) {
     r.push()
       .move(x, radius, side * z)
@@ -67,7 +67,7 @@ function axle(r: Rig, x: number, z: number, radius: number, s: number, hub: stri
       .box(1.53, 2, 0.6, ink)
       .box(2, 1.53, 0.58, ink)
       .rz(-s / radius)
-      .box(1.05, 1.05, 0.65, hub)
+      .box(1.05, 1.05, 0.65, gold)
       .box(0.29, 0.29, 0.68, cream, 0.23, 0.23)
       .pop();
   }
@@ -81,8 +81,8 @@ export function van(r: Rig, paint: string, s: number, turn: number, camper: bool
     s /= 0.86;
   }
   contact(r, shade, 6.3, 3.2);
-  axle(r, -1.24, 0.94, 0.54, s, gold);
-  axle(r, 1.24, 0.94, 0.54, s, gold, 1.58 * turn);
+  axle(r, -1.24, 0.94, 0.54, s);
+  axle(r, 1.24, 0.94, 0.54, s, 1.58 * turn);
   r.move(0, 0.018 * Math.sin(s * 4), 0)
     .rx(0.135 * turn)
     .box(4.68, 0.36, 1.86, ink, 0, 0.77)
@@ -124,16 +124,21 @@ export function van(r: Rig, paint: string, s: number, turn: number, camper: bool
   }
 }
 
+/** What a trailer carries, and how far back it is hitched. */
+type Load = { hay: boolean; hitch: number };
+const BALES: Load = { hay: true, hitch: -1.85 };
+const CANVAS: Load = { hay: false, hitch: -1.42 };
+
 /** A pinned drawbar. Aim the trailer's axle at a point on the track behind
  * the hitch rather than rotating the whole load rigidly with the tow vehicle. */
-function wagon(r: Rig, paint: string, s: number, back: Vector3, hitch: number, hay: boolean, shade?: Rig) {
+function wagon(r: Rig, paint: string, s: number, back: Vector3, { hay, hitch }: Load, shade?: Rig) {
   r.push().move(hitch, 0, 0);
   const dx = r.m[9] - back.x;
   const dz = r.m[11] - back.z;
   r.ry(Math.atan2(-dz, dx) - Math.atan2(-r.m[2], r.m[0])).move(-2.51, 0, 0);
   contact(r, shade, 4.4, 3.1);
   r.box(2.55, 0.19, 0.24, wood, 1.24, 0.71).box(2.65, 0.23, 1.86, wood, 0, 0.85).box(2.76, 0.38, 1.92, paint, 0, 1.12);
-  axle(r, 0, 0.91, 0.56, s, gold);
+  axle(r, 0, 0.91, 0.56, s);
   if (hay) {
     for (let i = -1; i <= 1; i++) {
       const x = i * 0.62;
@@ -153,7 +158,7 @@ function wagon(r: Rig, paint: string, s: number, back: Vector3, hitch: number, h
 }
 
 export function tractor(r: Rig, paint: string, t: number, s: number, turn: number, back: Vector3, shade?: Rig) {
-  wagon(r, paint, s, back, -1.85, true, shade);
+  wagon(r, paint, s, back, BALES, shade);
   contact(r, shade, 5.5, 3.5);
   r.box(3.79, 0.41, 1.4, ink, 0, 0.81)
     .box(2.21, 1.15, 1.46, paint, 0.68, 1.48)
@@ -164,15 +169,15 @@ export function tractor(r: Rig, paint: string, t: number, s: number, turn: numbe
   for (const side of sides) {
     r.box(0.23, 0.25, 0.27, cream, 1.78, 1.82, side * 0.58).box(1.82, 0.18, 0.68, paint, -1, 1.86, side * 0.96);
   }
-  axle(r, -1, 1, 0.86, s, gold);
-  axle(r, 1.25, 0.91, 0.55, s, gold, 1.65 * turn);
+  axle(r, -1, 1, 0.86, s);
+  axle(r, 1.25, 0.91, 0.55, s, 1.65 * turn);
   r.move(-1, 1.08, 0).box(0.22, 0.83, 1.04, ink, -0.41, 0.48).box(0.89, 0.22, 1, ink, 0, 0.22);
   r.move(0, 0.35 + 0.025 * Math.sin(7 * t), 0);
   driver(r, t, true);
 }
 
 export function cart(r: Rig, paint: string, t: number, s: number, back: Vector3, shade?: Rig) {
-  wagon(r, paint, s, back, -1.42, false, shade);
+  wagon(r, paint, s, back, CANVAS, shade);
   const step = 3.35 * s;
   contact(r, shade, 3.9, 1.9);
   for (const side of sides) {
@@ -244,8 +249,16 @@ export function porter(r: Rig, paint: string, t: number, s: number, shade?: Rig)
 
 type Track = { at(distance: number, out: Vector3): Vector3 };
 
-export function boat(r: Rig, paint: string, t: number, turn: number, path: Track, s: number, back: Vector3) {
+export function boat(r: Rig, paint: string, t: number, s: number, turn: number, path: Track) {
   const water = r.m[10];
+  hull(r, paint, t, turn);
+  r.push().move(0.37, 1.62, 0);
+  driver(r, t, false);
+  r.pop();
+  angler(r, t, water);
+  wake(r, t, s, path);
+}
+function hull(r: Rig, paint: string, t: number, turn: number) {
   r.move(0, 0.067 * Math.sin(t * 1.57), 0)
     .rx(0.049 * Math.sin(t * 2.1) + 0.48 * turn)
     .rz(0.03 * Math.cos(t * 1.63))
@@ -271,10 +284,9 @@ export function boat(r: Rig, paint: string, t: number, turn: number, path: Track
     for (const x of [-1.72, 1.62])
       r.box(0.36, 0.91, 0.32, cream, x, 0.83, side * 1.28).box(0.38, 0.28, 0.34, '#f67432', x, 0.8, side * 1.28);
   }
-  r.push().move(0.37, 1.62, 0);
-  driver(r, t, false);
-  r.pop();
-  // A fisherman trailing a long rod off the stern.
+}
+/** A fisherman trailing a long rod off the stern. */
+function angler(r: Rig, t: number, water: number) {
   const tug = 0.14 * Math.sin(2.3 * t) + 0.06 * Math.sin(7 * t);
   r.box(0.92, 0.54, 0.9, wood, -1.72, 1.41)
     .move(-1.72, 1.68, 0)
@@ -293,18 +305,19 @@ export function boat(r: Rig, paint: string, t: number, turn: number, path: Track
     .move(1.78, drop, 0)
     .box(0.19, 0.18, 0.2, '#ef522e', 0, 0.12)
     .box(0.21, 0.12, 0.21, cream);
-  // Trails follow where the hull was, including into a turn.
+}
+const from = new Vector3();
+const to = new Vector3();
+/** Trails that follow where the hull was, including into a turn. */
+function wake(r: Rig, t: number, s: number, path: Track) {
   for (let j = 0; j < 6; j++) {
     const d = (j + ((1.8 * t) % 1)) / 6;
     if (d === 0) continue;
-    const p = path.at(s - 2.8 - 9.2 * d, back);
-    const x = p.x;
-    const y = p.y;
-    const z = p.z;
-    path.at(s - 1.9 - 9.2 * d, back);
+    path.at(s - 2.8 - 9.2 * d, from);
+    path.at(s - 1.9 - 9.2 * d, to);
     r.reset()
-      .move(x, y + 0.038, z)
-      .ry(Math.atan2(z - back.z, back.x - x));
+      .move(from.x, from.y + 0.038, from.z)
+      .ry(Math.atan2(from.z - to.z, to.x - from.x));
     for (const side of sides)
       r.push()
         .move(0, 0, side * (1.03 + 2.32 * d))

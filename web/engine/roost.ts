@@ -32,24 +32,74 @@ const seats: Record<Bird, readonly Seat[]> = {
 
 const TAU = Math.PI * 2;
 const sides = [-1, 1] as const;
-const gull = { back: '#f9f6e7', head: '#fff9eb', bib: '#ffeace', wing: '#a7c3d3', tip: '#273456', bill: '#ff9e27' };
-const pigeon = { back: '#99a6c3', head: '#596682', bib: '#46948c', wing: '#8293ae', tip: '#384363', bill: '#ffc178' };
-const dove = { back: '#e6dacb', head: '#fff8e5', bib: '#dca291', wing: '#fff3dc', tip: '#997e81', bill: '#f8a269' };
-const scarlet = { back: '#ef4137', head: '#ff4d34', bib: '#ff733d', wing: '#ffbd18', tip: '#1674cc', bill: '#ffe0a0' };
-const blue = { back: '#008fc0', head: '#12a7b7', bib: '#ffb52e', wing: '#1dc7ad', tip: '#284982', bill: '#283346' };
+type Coat = { kind: Bird } & Record<'feet' | 'back' | 'head' | 'bib' | 'wing' | 'tip' | 'bill', string>;
+const gull: Coat = {
+  kind: 'gulls',
+  feet: '#f18a22',
+  back: '#f9f6e7',
+  head: '#fff9eb',
+  bib: '#ffeace',
+  wing: '#a7c3d3',
+  tip: '#273456',
+  bill: '#ff9e27',
+};
+const pigeon: Coat = {
+  kind: 'pigeons',
+  feet: '#f78080',
+  back: '#99a6c3',
+  head: '#596682',
+  bib: '#46948c',
+  wing: '#8293ae',
+  tip: '#384363',
+  bill: '#ffc178',
+};
+const dove: Coat = {
+  kind: 'pigeons',
+  feet: '#f78080',
+  back: '#e6dacb',
+  head: '#fff8e5',
+  bib: '#dca291',
+  wing: '#fff3dc',
+  tip: '#997e81',
+  bill: '#f8a269',
+};
+const scarlet: Coat = {
+  kind: 'macaws',
+  feet: '#594349',
+  back: '#ef4137',
+  head: '#ff4d34',
+  bib: '#ff733d',
+  wing: '#ffbd18',
+  tip: '#1674cc',
+  bill: '#ffe0a0',
+};
+const blue: Coat = {
+  kind: 'macaws',
+  feet: '#594349',
+  back: '#008fc0',
+  head: '#12a7b7',
+  bib: '#ffb52e',
+  wing: '#1dc7ad',
+  tip: '#284982',
+  bill: '#283346',
+};
+function coatOf(kind: Bird, i: number) {
+  if (kind === 'macaws') return i % 2 ? blue : scarlet;
+  if (kind === 'gulls') return gull;
+  return i === 1 ? dove : pigeon;
+}
 
 /** Fold each wing backwards against the body. On the upstroke the tip follows the elbow. */
 export function bird(r: Rig, kind: Bird, i: number, t: number, spread: number, beat: number, dip: number) {
-  const parrot = kind === 'macaws';
-  const colour = parrot ? (i % 2 ? blue : scarlet) : kind === 'gulls' ? gull : i === 1 ? dove : pigeon;
-  const { back, head, bib, wing, tip, bill } = colour;
-  const feet = parrot ? '#594349' : kind === 'gulls' ? '#f18a22' : '#f78080';
-  if (r.smooth) {
-    rounded(r, kind, colour, feet, i, t, spread, beat, dip);
-    return;
-  }
-  const still = 1 - spread;
+  const coat = coatOf(kind, i);
   const look = t * 1.24 + i * 2.2;
+  if (r.smooth) rounded(r, coat, look, spread, beat, dip);
+  else square(r, coat, look, spread, beat, dip);
+}
+function square(r: Rig, coat: Coat, look: number, spread: number, beat: number, dip: number) {
+  const { kind, feet, back, head, bib, wing, tip, bill } = coat;
+  const parrot = kind === 'macaws';
+  const still = 1 - spread;
   const peck = still * Math.max(0, Math.sin(look)) ** 18;
   for (const s of sides) r.box(0.06, 0.082, 0.12, feet, s * 0.066, 0.041 + 0.055 * spread, -0.025 + 0.17 * spread);
   r.move(0, 0.18 - 0.04 * dip + 0.007 * Math.sin(look * 3), 0);
@@ -81,20 +131,10 @@ export function bird(r: Rig, kind: Bird, i: number, t: number, spread: number, b
  * The same bird for a rig that draws round shapes, moving as the square one does, and leaving the rig at its head just
  * the same.
  */
-function rounded(
-  r: Rig,
-  kind: Bird,
-  { back, head, bib, wing, tip, bill }: typeof gull,
-  feet: string,
-  i: number,
-  t: number,
-  spread: number,
-  beat: number,
-  dip: number,
-) {
+function rounded(r: Rig, coat: Coat, look: number, spread: number, beat: number, dip: number) {
+  const { kind, feet, back, head, bib, wing, tip, bill } = coat;
   const parrot = kind === 'macaws';
   const still = 1 - spread;
-  const look = t * 1.24 + i * 2.2;
   const peck = still * Math.max(0, Math.sin(look)) ** 18;
   for (const s of sides) r.pill(0.055, 0.1, 0.13, feet, s * 0.066, 0.045 + 0.055 * spread, -0.025 + 0.17 * spread);
   r.move(0, 0.18 - 0.04 * dip + 0.007 * Math.sin(look * 3), 0);

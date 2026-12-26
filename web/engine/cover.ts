@@ -71,67 +71,22 @@ export class Cover<T> {
    */
   add(tag: T, s: Painted): { entry: Entry<T>; buried: T[]; shrunk: Part[]; moved: Part[] } {
     const face = plane(s.n);
-    const { ax, sign } = face;
-    const centre = centreOf(s.tiles, s.at, face, s.fleck ?? 0);
-    const f = s.fleck ? null : form(seedOf(s.seed));
-    const r = Math.max((s.fleck ?? 0) / 2, FLECK);
+    const fleck = s.fleck ?? 0;
+    const shape: Shape = {
+      centre: centreOf(s.tiles, s.at, face, fleck),
+      form: fleck ? null : form(seedOf(s.seed)),
+      half: Math.max(fleck / 2, FLECK),
+      drips: s.drips,
+    };
     const entry: Entry<T> = { tag, parts: [], buried: false, dropped: false };
-    const buried: T[] = [];
+    const covered = { buried: [] as T[], shrunk: new Set<Part>() };
     const moved: Part[] = [];
-    const shrunk = new Set<Part>();
-    const groups = new Map<string, Tile[]>();
-    for (const t of s.tiles) {
-      const k = `${ax}${sign}${Math.round(t.p[ax] * 1000)}`;
-      const g = groups.get(k);
-      if (g) g.push(t);
-      else groups.set(k, [t]);
-    }
-    for (const [k, tiles] of groups) {
-      let pl = this.planes.get(k);
-      if (!pl) this.planes.set(k, (pl = { chunks: new Map(), edges: new Map(), parts: new Set() }));
-      const part: Part = { id: ++this.next, key: k, tiles, face, sure: [], edge: [], layer: 0, shown: 0, entry };
-      for (const t of tiles) pixels(t, face, centre, f, r, s.drips, part);
-      // Above whatever might show under it.
-      let layer = 0;
-      // Read ownership once, before replacing it. Edge pixels never take ownership.
-      for (const p of part.edge) {
-        const o = this.owner(pl, p);
-        if (o) layer = Math.max(layer, this.parts.get(o)!.layer + 1);
-        const edges = pl.edges.get(p);
-        if (edges) {
-          for (const e of edges) layer = Math.max(layer, e.layer + 1);
-        }
-      }
-      const lose = (o: Part) => {
-        shrunk.add(o);
-        if (--o.shown || o.entry.buried || o.entry.parts.some(q => q.shown)) return;
-        o.entry.buried = true;
-        buried.push(o.entry.tag as T);
-      };
-      for (const p of part.sure) {
-        const o = this.owner(pl, p);
-        if (o) {
-          const owner = this.parts.get(o)!;
-          layer = Math.max(layer, owner.layer + 1);
-          lose(owner);
-        }
-        const e = pl.edges.get(p);
-        if (e) {
-          pl.edges.delete(p);
-          for (const q of e) {
-            layer = Math.max(layer, q.layer + 1);
-            lose(q);
-          }
-        }
-        this.own(pl, p, part.id);
-        part.shown++;
-      }
-      for (const p of part.edge) {
-        const e = pl.edges.get(p);
-        if (e) e.push(part);
-        else pl.edges.set(p, [part]);
-        part.shown++;
-      }
+    for (const [key, tiles] of byPlane(s.tiles, face)) {
+      let pl = this.planes.get(key);
+      if (!pl) this.planes.set(key, (pl = { chunks: new Map(), edges: new Map(), parts: new Set() }));
+      const part: Part = { id: ++this.next, key, tiles, face, sure: [], edge: [], layer: 0, shown: 0, entry };
+      for (const t of tiles) pixels(t, shape, part);
+      const layer = this.lay(pl, part, covered);
       part.layer = Math.min(layer, LAYERS - 1);
       this.parts.set(part.id, part);
       pl.parts.add(part);
@@ -141,14 +96,51 @@ export class Cover<T> {
     // A splash that draws nothing once it settles is hidden from the start.
     if (!entry.parts.some(q => q.shown)) {
       entry.buried = true;
-      buried.push(tag);
+      covered.buried.push(tag);
     }
     return {
       entry,
-      buried,
-      shrunk: [...shrunk].filter(p => !p.entry.buried),
+      buried: covered.buried,
+      shrunk: [...covered.shrunk].filter(p => !p.entry.buried),
       moved: moved.filter(p => p.entry !== entry),
     };
+  }
+  /** Give a part its pixels, noting what loses any. Returns the layer that is above whatever might show under it. */
+  private lay(pl: Plane, part: Part, covered: { buried: T[]; shrunk: Set<Part> }) {
+    let layer = 0;
+    const above = (o: Part) => {
+      layer = Math.max(layer, o.layer + 1);
+    };
+    const lose = (o: Part) => {
+      above(o);
+      covered.shrunk.add(o);
+      if (--o.shown || o.entry.buried || o.entry.parts.some(q => q.shown)) return;
+      o.entry.buried = true;
+      covered.buried.push(o.entry.tag as T);
+    };
+    // Read ownership once, before replacing it. Edge pixels never take ownership.
+    for (const p of part.edge) {
+      const owner = this.parts.get(this.owner(pl, p));
+      if (owner) above(owner);
+      pl.edges.get(p)?.forEach(above);
+    }
+    for (const p of part.sure) {
+      const owner = this.parts.get(this.owner(pl, p));
+      if (owner) lose(owner);
+      const edges = pl.edges.get(p);
+      if (edges) {
+        pl.edges.delete(p);
+        edges.forEach(lose);
+      }
+      this.own(pl, p, part.id);
+    }
+    for (const p of part.edge) {
+      const edges = pl.edges.get(p);
+      if (edges) edges.push(part);
+      else pl.edges.set(p, [part]);
+    }
+    part.shown = part.sure.length + part.edge.length;
+    return layer;
   }
 
   /** Cuts a partly hidden part down to the squares that still show some of it, merged again. Null if nothing would go.
@@ -176,7 +168,7 @@ export class Cover<T> {
       for (let a = 0; a < Math.round(t.w / CELL); a++) {
         for (let b = 0; b < Math.round(t.h / CELL); b++) {
           all++;
-          const p = [...t.p] as Tile['p'];
+          const p: Tile['p'] = [...t.p];
           p[u] = t.p[u] - t.w / 2 + (a + 0.5) * CELL;
           p[v] = t.p[v] - t.h / 2 + (b + 0.5) * CELL;
           const i = Math.round((p[u] - CELL / 2) / PX) + OFF;
@@ -254,17 +246,24 @@ export class Cover<T> {
 const chunk = (p: number) => (Math.floor(p / SPAN) >> 4) * 4096 + ((p % SPAN) >> 4);
 const cell = (p: number) => (Math.floor(p / SPAN) & 15) * 16 + ((p % SPAN) & 15);
 
-/** Sorts the pixels of one rectangle into those the settled shape surely draws and those on its edge. */
-function pixels(
-  t: Tile,
-  face: Face,
-  centre: readonly number[],
-  f: Form | null,
-  r: number,
-  drips: readonly number[],
-  part: Part,
-) {
-  const { u, v } = face;
+/** A splash's rectangles by the plane they lie on, as trim lifts some of them out. */
+function byPlane(tiles: readonly Tile[], { ax, sign }: Face) {
+  const planes = new Map<string, Tile[]>();
+  for (const t of tiles) {
+    const key = `${ax}${sign}${Math.round(t.p[ax] * 1000)}`;
+    const on = planes.get(key);
+    if (on) on.push(t);
+    else planes.set(key, [t]);
+  }
+  return planes;
+}
+
+/** The settled shape round its centre. A fleck has no form, only how wide it is, to `half`. */
+type Shape = { centre: readonly number[]; form: Form | null; half: number; drips: readonly number[] };
+
+/** Sorts the pixels of one of a part's rectangles into those the settled shape surely draws and those on its edge. */
+function pixels(t: Tile, { centre, form: f, half, drips }: Shape, part: Part) {
+  const { u, v } = part.face;
   const i0 = Math.round((t.p[u] - t.w / 2) / PX);
   const i1 = Math.round((t.p[u] + t.w / 2) / PX);
   const j0 = Math.round((t.p[v] - t.h / 2) / PX);
@@ -273,7 +272,7 @@ function pixels(
     for (let j = j0; j < j1; j++) {
       const x = (i + 0.5) * PX - centre[u];
       const y = (j + 0.5) * PX - centre[v];
-      const d = f ? distance(f, x, y, drips, -EDGE) : Math.max(Math.abs(x), Math.abs(y)) - r;
+      const d = f ? distance(f, x, y, drips, -EDGE) : Math.max(Math.abs(x), Math.abs(y)) - half;
       if (d > EDGE) continue;
       (d < -EDGE ? part.sure : part.edge).push((i + OFF) * SPAN + j + OFF);
     }

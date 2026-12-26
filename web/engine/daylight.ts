@@ -1,7 +1,9 @@
 // The offline bake and the game must walk exactly the same vertices, in patch order.
 import type { BufferGeometry } from 'three';
-import { seaLevel, type Scene } from './bake.ts';
-import { patches, type DayBake } from './patches.ts';
+import type { Scene } from './bake/model.ts';
+import { seaLevel } from './bake/water.ts';
+import type { DayBake } from './day-bake.ts';
+import { patches } from './patches.ts';
 import type { World } from './world.ts';
 
 export const DENSITY = 2;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decoNear } from './bake.ts';
+import { decoNear } from './bake/trim.ts';
 import { Cover, LAYERS, type Entry, type Part } from './cover.ts';
 import { Kit } from './kit.ts';
 import { CELL, PX, splash, type Tile } from './splat.ts';

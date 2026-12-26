@@ -1,100 +1,25 @@
 // Paint on the field: every splash's rectangles in one mesh, with what newer paint hides taken away. Or water, for a
 // game played with that: the same splashes as dark wet patches that dry.
-import {
-  BufferAttribute,
-  BufferGeometry,
-  CustomBlending,
-  DstColorFactor,
-  Mesh,
-  MeshLambertMaterial,
-  ShaderMaterial,
-  ZeroFactor,
-  type Material,
-} from 'three';
-import { PAINT_KEPT } from './numbers.ts';
-import { plane, PX, seedOf, SHAPE, type Tile } from './splat.ts';
+import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
 import { centreOf, Cover, type Entry, type Part } from './cover.ts';
-import { lit } from './shading.ts';
-import { style } from './style.ts';
+import { PAINT_KEPT } from './numbers.ts';
+import { paintMaterial, WET_FOR } from './paint-material.ts';
+import { plane, seedOf, type Tile } from './splat.ts';
+
+export { WET_FOR } from './paint-material.ts';
 
 /**
  * Rectangles of paint. A splash is about 6, more where it wraps trim. Paint wholly hidden under newer paint is taken
- * away and partly hidden paint cut down to what shows,
- * so this holds the paint that can be seen. Only when it is full does the oldest go to make room.
+ * away and partly hidden paint cut down to what shows, so this holds the paint that can be seen. Only when it is full
+ * does the oldest go to make room.
  */
 const SQUARES = PAINT_KEPT * 8;
 /** Seconds until a splash has stopped growing and dripping, and what it hides can go. */
 const SETTLE = 2;
 /** The deepest part of a fresh splat has lost its sheen by this age. */
 export const DRY = 15;
-/** Seconds until a wet patch has dried and is gone, and until one is as wide as it gets. */
-export const WET_FOR = 20;
+/** Seconds until a wet patch is as wide as it gets. */
 export const SETTLED = 0.9;
-/**
- * Which pixels are still wet, and how much. All of it is dry by the same age, or an older patch would show again where
- * a newer one had gone.
- */
-const WET_SHAPE = /* glsl */ `#include <normal_fragment_begin>
-float age = vShape.y;
-vec2 at = (floor(vAt / PX) + 0.5) * PX;
-vec2 found = paintAt(at, age);
-if (found.x >= 0.0) discard;
-float left = 1.0 - smoothstep(mix(8.0, 13.0, smoothstep(0.0, 0.12, -found.x)), ${WET_FOR.toFixed(1)}, age);
-if (left <= 0.0) discard;
-// Lit as if it were white, to know how much light there is to shine.
-diffuseColor.rgb = vec3(1.0);`;
-/** Darkens what is under it, and shines for a moment. */
-const WET_LIGHT = /* glsl */ `{
-  // By what really falls here, as a midnight with a sky of its own is still lit the way a day is.
-  vec3 here = clamp(outgoingLight, vec3(0.02), vec3(1.1));
-  float fresh = 1.0 - smoothstep(0.2, 3.0, age), edge = vFleck == 0.0 && found.x > -PX * 0.75 ? 1.0 : 0.0, dark = 0.42 * left;
-  vec3 eye = normalize(vViewPosition);
-  float bright = fresh * (edge * 0.24 + 0.5 * pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 3.0));
-  vec3 shine = vec3(0.45, 0.82, 1.0);
-  if (found.y < 0.0) { bright = max(bright, 0.75 * fresh); shine = vec3(0.86, 0.97, 1.0); }
-  if (wet) bright += fresh * 0.8 * pow(max(0.0, dot(normal, normalize(mat3(viewMatrix) * sun + eye))), 40.0);
-  bright = min(bright, 0.85);
-  diffuseColor.a = dark + bright - dark * bright;
-  outgoingLight = here * (vec3(0.02, 0.10, 0.20) * dark * (1.0 - bright) + shine * bright) / max(diffuseColor.a, 0.001);
-}
-#include <opaque_fragment>`;
-/**
- * The same for a look of its own: the ground beneath a flat shade darker, cut out with a smooth edge that draws in as
- * it dries.
- */
-const flatWet = (paint: Pick<Paintwork, 'elapsed'>) =>
-  new ShaderMaterial({
-    blending: CustomBlending,
-    blendSrc: DstColorFactor,
-    blendDst: ZeroFactor,
-    blendSrcAlpha: ZeroFactor,
-    blendDstAlpha: DstColorFactor,
-    uniforms: { elapsed: paint.elapsed },
-    vertexShader: `attribute vec3 local;
-attribute vec4 shape;
-uniform float elapsed;
-varying vec2 vAt;
-varying float vFar;
-flat varying float vFleck;
-flat varying vec4 vShape;
-void main() {
-  vAt = local.xy; vFleck = local.z; vShape = vec4(shape.x, elapsed - shape.y, shape.zw);
-  vec4 at = viewMatrix * vec4(position, 1.); vFar = -at.z; gl_Position = projectionMatrix * at;
-  // A little nearer than it is, by a share of how far off it is, or it would flicker through what it lies on.
-  gl_Position.z += projectionMatrix[3][2] * .0024;
-}`,
-    fragmentShader: `varying vec2 vAt;
-varying float vFar;
-flat varying float vFleck;
-flat varying vec4 vShape;
-${SHAPE}
-void main() {
-  float age = vShape.y, edge = vFleck > 0. ? fleckAt(vAt, vFleck, age).x : shapeAt(vAt, uint(vShape.x + .5), age, vShape.zw).x;
-  // A little wider than the rest of the game has it, which goes by whole squares, so that nothing of an older one shows round it.
-  if (edge >= ${(PX * 0.4).toFixed(4)} - .34 * smoothstep(${(WET_FOR * 0.45).toFixed(1)}, ${WET_FOR.toFixed(1)}, age)) discard;
-  gl_FragColor = vec4(mix(age < ${(WET_FOR * 0.6).toFixed(1)} ? vec3(.68, .75, .82) : vec3(.82, .87, .91), vec3(1.), floor(smoothstep(60., 200., vFar) * 3. + .5) / 3.), 1.);
-}`,
-  });
 /** How to draw a splash's rectangles again when they are cut down or moved to another depth. */
 type Splat = {
   face: ReturnType<typeof plane>;
@@ -150,7 +75,7 @@ export class Paintwork {
     this.geo.setAttribute('light', this.lights);
     this.geo.setAttribute('local', this.local);
     this.geo.setAttribute('shape', this.shape);
-    const m = this.material();
+    const m = paintMaterial(this);
     this.mesh = new Mesh(this.geo, m);
     this.materials = [m];
     this.mesh.frustumCulled = false;
@@ -161,7 +86,7 @@ export class Paintwork {
       // darker and darker ones. Depth is laid down for them all first, before anything else that can be seen through.
       m.transparent = true;
       m.depthWrite = false;
-      const first = this.material(true);
+      const first = paintMaterial(this, true);
       const under = new Mesh(this.geo, first);
       first.transparent = true;
       first.colorWrite = false;
@@ -172,102 +97,6 @@ export class Paintwork {
       this.materials.push(first);
     }
     this.geo.setDrawRange(0, 0);
-  }
-  private material(under = false): Material {
-    if (style.now && this.watery) return flatWet(this);
-    const m = lit(
-      new MeshLambertMaterial({
-        vertexColors: true,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      }),
-    );
-    const before = m.onBeforeCompile;
-    m.userData.ultra = { kind: 'paint', paint: this, under };
-    m.onBeforeCompile = (s, gl) => {
-      before.call(m, s, gl);
-      s.uniforms.elapsed = this.elapsed;
-      s.uniforms.wet = this.wet;
-      s.uniforms.wash = this.wash;
-      // Flat, so the seed comes through exactly.
-      const decl = `#include <common>
-varying vec2 vAt;
-flat varying float vFleck;
-flat varying vec4 vShape;`;
-      s.vertexShader = s.vertexShader
-        .replace(
-          '#include <common>',
-          decl +
-            `
-attribute vec3 local;
-attribute vec4 shape;
-uniform float elapsed;`,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-vAt = local.xy; vFleck = local.z;
-vShape = vec4(shape.x, elapsed - shape.y, shape.zw);`,
-        );
-      // The snapped outline must agree with Cover on every setting.
-      s.fragmentShader = s.fragmentShader
-        .replace(
-          '#include <common>',
-          decl +
-            SHAPE +
-            `
-uniform bool wet;
-uniform float wash;
-const float PX = ${PX};
-vec2 paintAt(vec2 p, float age) {
-  return vFleck > 0.0 ? fleckAt(p, vFleck, age)
-    : shapeAt(p, uint(vShape.x + 0.5), age, vShape.zw);
-}`,
-        )
-        .replace(
-          '#include <normal_fragment_begin>',
-          this.watery
-            ? WET_SHAPE
-            : `#include <normal_fragment_begin>
-float age = vShape.y;
-vec2 at = (floor(vAt / PX) + 0.5) * PX;
-vec2 found = paintAt(at, age);
-float gloss = 1. - smoothstep(.5, 6., age);
-if (found.x >= 0.0) discard;
-// Flecks are too small for an edge.
-if (vFleck == 0.0 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
-else if (!wet && found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));
-if (wash > 0.0) {
-  // It pales as the rain runs over it, in streaks down a wall and all over on the flat.
-  float streak = abs((normal * mat3(viewMatrix)).y) > 0.5 ? 0.7 : 0.25 + 0.75 * step(0.55, fract(sin(floor(vAt.x / PX) * 12.9898 + mod(vShape.x, 97.0)) * 43758.5453));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.9), 0.55 * wash * streak * smoothstep(0.3, 0.7, vLight.a) * smoothstep(1.5, 30.0, age));
-}`,
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          this.watery
-            ? WET_LIGHT
-            : `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
-if (wet) {
-  // A raised meniscus around each splat. The glint follows the eye and fades as paint dries.
-  vec3 eye = normalize(vViewPosition);
-  vec3 lightDir = mat3(viewMatrix) * sun;
-  float edge = 1.0 - smoothstep(0.0, PX * 1.6, -found.x);
-  vec3 face = abs(normal * mat3(viewMatrix));
-  vec3 bulge = mat3(viewMatrix) * (face.x > 0.5 ? vec3(0.0, at.y, at.x) :
-    face.y > 0.5 ? vec3(at.x, 0.0, at.y) : vec3(at, 0.0));
-  vec3 n = normalize(normal + bulge * (0.85 + 1.5 * edge));
-  float glint = pow(max(0.0, dot(n, normalize(lightDir + eye))), 48.0);
-  float rim = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0);
-  outgoingLight *= 1.0 - gloss * (0.12 + 0.24 * edge);
-  outgoingLight += gloss * (vec3(1.0, 0.93, 0.8) * glint * 1.2 + vec3(0.68, 0.86, 1.0) * rim * 0.7);
-  if (found.y < 0.0) outgoingLight = mix(outgoingLight, vec3(1.0), 0.65 * gloss);
-}
-#include <opaque_fragment>`,
-        );
-    };
-    return m;
   }
   clear() {
     this.cover.clear();

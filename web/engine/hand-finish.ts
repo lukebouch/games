@@ -1,8 +1,7 @@
 // First-person boxes are close enough to see the grain of the wood, and a few millimetres of rounding on each edge.
 import type { MeshLambertMaterial } from 'three';
 import { rgb } from '../kit/three/color.ts';
-import { C } from './look.ts';
-import { IRON, STEEL, WOODS } from './look.ts';
+import { C, IRON, STEEL, WOODS } from './look.ts';
 import { seen } from './shading.ts';
 
 /**
@@ -15,7 +14,8 @@ float woodGrain(vec2 p, float seed, float kind) {
   if (kind > 1.5) f = length(p + vec2(.011, .007) * sin(vec2(seed, seed * 1.7))) * 115.;
   else {
     vec2 q = p - vec2(.07 * sin(seed * 3.1), .015 * sin(seed * 5.3));
-    f = (q.y * (1. - .85 * exp(-q.x * q.x * 900. - q.y * q.y * 5000.)) + .0022 * sin(p.x * 24. + seed) + .0009 * sin(p.x * 61. + seed * 2.)) * 85.;
+    float knot = 1. - .85 * exp(-q.x * q.x * 900. - q.y * q.y * 5000.);
+    f = (q.y * knot + .0022 * sin(p.x * 24. + seed) + .0009 * sin(p.x * 61. + seed * 2.)) * 85.;
   }
   float t = fract(f), line = smoothstep(.45, .85, t) * (1. - smoothstep(.88, 1., t));
   line *= 1. - smoothstep(.3, .8, fwidth(f));

@@ -3,7 +3,7 @@
 import { CatmullRomCurve3, MeshLambertMaterial, Sphere, Vector3, type Frustum } from 'three';
 import type { Rig } from '../kit/three/rig.ts';
 import { Boxes } from '../kit/three/boxes.ts';
-import { countryOf, type Country } from './land.ts';
+import { countryOf, type Country } from './land/country.ts';
 import { lit } from './shading.ts';
 import { boat, cart, porter, tractor, van } from './townsfolk.ts';
 import type { World } from './world.ts';
@@ -203,7 +203,7 @@ export class Neighbours {
             cart(r, trip.paint, t, s, trip.at(s - 4, back), shade);
             break;
           case 'boat':
-            boat(r, trip.paint, t, turn, trip, s, back);
+            boat(r, trip.paint, t, s, turn, trip);
             break;
           case 'porter':
             porter(r, trip.paint, t, s, shade);

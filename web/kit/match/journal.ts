@@ -1,5 +1,7 @@
-// A match's journal (Match.journal): everything that happened, one JSON object a line, to work out afterwards how it went.
-// Each line has `t`, seconds since the match began, and `k`, what kind of line it is. The first line is `match`, and carries
+// A match's journal (Match.journal): everything that happened, one JSON object a line, to work out afterwards how it
+// went.
+// Each line has `t`, seconds since the match began, and `k`, what kind of line it is. The first line is `match`, and
+// carries
 // `legend`: what each kind means, so that whoever reads the file needs nothing else.
 import { TICK } from '../../shared/protocol.ts';
 import { clamp } from '../math.ts';
@@ -17,13 +19,16 @@ export class Journal {
   private ticks: () => number;
   private most: number;
 
-  /** `legend` says what each kind of line means; `stopped`, `full` and `end` are added. `ticks` is the match's clock. */
+  /**
+   * `legend` says what each kind of line means; `stopped`, `full` and `end` are added. `ticks` is the match's clock.
+   */
   constructor(legend: Record<string, string>, ticks: () => number, match: object = {}, most = MOST) {
-    this.ticks = ticks; this.most = most;
+    this.ticks = ticks;
+    this.most = most;
     this.write('match', {
       legend: {
         ...legend,
-        end: legend.end ?? 'The result, and everyone\'s totals.',
+        end: legend.end ?? "The result, and everyone's totals.",
         stopped: 'The match stopped before it finished.',
         full: 'The journal grew too long, and this many lines were left out.',
       },
@@ -32,23 +37,35 @@ export class Journal {
     });
   }
 
-  get ended() { return this.done; }
+  get ended() {
+    return this.done;
+  }
 
   /** One line, unless the match is over or the journal is full. */
   write(k: string, o: object = {}) {
     if (this.done) return;
-    if (this.lines.length >= this.most) { this.dropped++; return; }
+    if (this.lines.length >= this.most) {
+      this.dropped++;
+      return;
+    }
     this.line(k, o);
   }
 
   /** The last line, kept even when the journal is full. Nothing is written after it. */
-  end(o: object) { if (this.done) return; this.line('end', o); this.done = true; }
+  end(o: object) {
+    if (this.done) return;
+    this.line('end', o);
+    this.done = true;
+  }
 
-  private line(k: string, o: object) { this.lines.push(JSON.stringify({ t: r2(this.ticks() * TICK), k, ...o })); }
+  private line(k: string, o: object) {
+    this.lines.push(JSON.stringify({ t: r2(this.ticks() * TICK), k, ...o }));
+  }
 
   /** Only lines already written. The file's `stopped` and `full` lines don't take up a place here. */
   page(from = this.lines.length - PAGE) {
-    const total = this.lines.length, start = clamp(Math.floor(from) || 0, 0, total);
+    const total = this.lines.length;
+    const start = clamp(Math.floor(from) || 0, 0, total);
     return { from: start, lines: this.lines.slice(start, start + PAGE), total, dropped: this.dropped };
   }
 

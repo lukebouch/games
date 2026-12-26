@@ -3,7 +3,10 @@ import { shuffle } from '../../kit/math.ts';
 import { KINDS, type Kind } from './gear.ts';
 import { LOOT, PLACES } from './places.ts';
 
-/** By the place's name: what the map says under it, how many of its spots have one, and which kinds those are, each as likely. */
+/**
+ * By the place's name: what the map says under it, how many of its spots have one, and which kinds those are, each as
+ * likely.
+ */
 export const KNOWN: Readonly<Record<string, { note: string; n: number; kinds: readonly Kind[] }>> = {
   'Lost Temple': { note: 'Golden guns', n: 2, kinds: ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol'] },
   'Lighthouse Point': { note: 'Long Jets', n: 4, kinds: ['sniper'] },
@@ -19,7 +22,12 @@ export const KNOWN: Readonly<Record<string, { note: string; n: number; kinds: re
   'Dry Gulch': { note: 'Blunderbusses', n: 3, kinds: ['blunderbuss'] },
 };
 /** The places as the map names them. */
-export const NAMED = PLACES.map(({ name, x, z }) => ({ name, x, z, ...(KNOWN[name] ? { note: KNOWN[name].note } : {}) }));
+export const NAMED = PLACES.map(({ name, x, z }) => ({
+  name,
+  x,
+  z,
+  ...(KNOWN[name] ? { note: KNOWN[name].note } : {}),
+}));
 
 /** Puts what each place is known for in some of its spots, over what `loot`, one of View.loot, was dealt there. */
 export function stock(loot: number[], rnd: () => number): number[] {
@@ -27,8 +35,9 @@ export function stock(loot: number[], rnd: () => number): number[] {
   for (const p of PLACES) {
     const known = KNOWN[p.name];
     if (!known) continue;
-    const spots = LOOT.flatMap(([x, , z], i) => Math.hypot(x - p.x, z - p.z) <= p.r ? [i] : []);
-    for (const i of shuffle(spots, rnd).slice(0, known.n)) out[i] = 1 + KINDS.indexOf(known.kinds[Math.floor(rnd() * known.kinds.length)]);
+    const spots = LOOT.flatMap(([x, , z], i) => (Math.hypot(x - p.x, z - p.z) <= p.r ? [i] : []));
+    for (const i of shuffle(spots, rnd).slice(0, known.n))
+      out[i] = 1 + KINDS.indexOf(known.kinds[Math.floor(rnd() * known.kinds.length)]);
   }
   return out;
 }

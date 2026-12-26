@@ -1,5 +1,23 @@
 import { GAMES } from './games.ts';
-import { card, create, drawn, endMatch, expect, hold, join, pad, pick, screen, settings, start, test, told, until, watch, type Guest } from './kit.ts';
+import {
+  card,
+  create,
+  drawn,
+  endMatch,
+  expect,
+  hold,
+  join,
+  pad,
+  pick,
+  screen,
+  settings,
+  start,
+  test,
+  told,
+  until,
+  watch,
+  type Guest,
+} from './kit.ts';
 
 test('the room socket uses /ws on the page host', async ({ visit }) => {
   const g = await visit();
@@ -28,7 +46,8 @@ test('games by others are folded away until asked for', async ({ visit }) => {
 });
 
 test('settings reach everyone, only the host sets them, and they come back in the next room', async ({ visit }) => {
-  const host = await visit('Host'), guest = await visit('Guest');
+  const host = await visit('Host');
+  const guest = await visit('Guest');
   await join(guest, await create(host));
   await pick(host, 'Boom Party');
   const lives = (g: typeof host) => g.page.getByLabel('Lives');
@@ -36,7 +55,10 @@ test('settings reach everyone, only the host sets them, and they come back in th
   await expect(guest.page.locator('#start')).toBeHidden();
   await settings(host);
   await expect(host.page.locator('#reset')).toBeDisabled();
-  const before = await lives(host).inputValue(), other = await lives(host).locator('option').evaluateAll((o, was) => o.map(x => (x as HTMLOptionElement).value).find(v => v !== was)!, before);
+  const before = await lives(host).inputValue();
+  const other = await lives(host)
+    .locator('option')
+    .evaluateAll((o, was) => o.map(x => (x as HTMLOptionElement).value).find(v => v !== was)!, before);
   await lives(host).selectOption(other);
   await expect(lives(guest)).toHaveValue(other);
   expect(guest.room!.settings.lives).toBe(Number(other));
@@ -57,18 +79,33 @@ test('settings reach everyone, only the host sets them, and they come back in th
 });
 
 test('a choice on its way to the server stays put when the room is redrawn', async ({ visit }) => {
-  const host = await visit('Host'), guest = await visit('Guest');
+  const host = await visit('Host');
+  const guest = await visit('Guest');
   // Like a slow connection, but only for the choice.
   await host.page.addInitScript(() => {
-    const send = WebSocket.prototype.send, w = window as any, held: (() => void)[] = [];
-    WebSocket.prototype.send = function (m) { if (w.hold && JSON.parse(String(m)).t === 'set') held.push(() => send.call(this, m)); else send.call(this, m); };
-    w.letGo = () => { w.hold = false; for (const go of held) go(); };
+    const send = WebSocket.prototype.send;
+    const w = window as any;
+    const held: (() => void)[] = [];
+    WebSocket.prototype.send = function (m) {
+      if (w.hold && JSON.parse(String(m)).t === 'set') held.push(() => send.call(this, m));
+      else send.call(this, m);
+    };
+    w.letGo = () => {
+      w.hold = false;
+      for (const go of held) go();
+    };
   });
   const code = await create(host);
   await pick(host, 'Boom Party');
   await settings(host);
-  const lives = host.page.getByLabel('Lives'), before = await lives.inputValue(), other = await lives.locator('option').evaluateAll((o, was) => o.map(x => (x as HTMLOptionElement).value).find(v => v !== was)!, before);
-  await host.page.evaluate(() => { (window as any).hold = true; });
+  const lives = host.page.getByLabel('Lives');
+  const before = await lives.inputValue();
+  const other = await lives
+    .locator('option')
+    .evaluateAll((o, was) => o.map(x => (x as HTMLOptionElement).value).find(v => v !== was)!, before);
+  await host.page.evaluate(() => {
+    (window as any).hold = true;
+  });
   await lives.selectOption(other);
   await join(guest, code);
   await told(host, () => host.room!.players.length === 2, 'the guest is here');
@@ -84,7 +121,8 @@ const slider = (g: Guest, ch: string) => g.page.locator(`#options [data-channel=
 const levels = async (g: Guest, title: string, music: number, effects: number) => {
   await g.page.locator('#openoptions').click();
   await expect(g.page.locator('#volumehead')).toHaveText(title);
-  await expect(slider(g, 'music')).toHaveValue(String(music)); await expect(slider(g, 'effects')).toHaveValue(String(effects));
+  await expect(slider(g, 'music')).toHaveValue(String(music));
+  await expect(slider(g, 'effects')).toHaveValue(String(effects));
   await g.page.locator('#closeoptions').click();
 };
 const again = async (g: Guest) => {
@@ -94,7 +132,8 @@ const again = async (g: Guest) => {
 };
 const turn = async (g: Guest, music: number, effects: number) => {
   await g.page.locator('#openoptions').click();
-  await slider(g, 'music').fill(String(music)); await slider(g, 'effects').fill(String(effects));
+  await slider(g, 'music').fill(String(music));
+  await slider(g, 'effects').fill(String(effects));
   await g.page.keyboard.press('Escape');
   await expect(g.page.locator('#options')).toBeHidden();
 };
@@ -102,23 +141,38 @@ test('the lobby and each game remember their own volumes', async ({ visit }) => 
   const g = await visit('Vol');
   await g.page.goto('/');
   await g.page.locator('#joinoptions').click();
-  await slider(g, 'music').fill('40'); await g.page.locator('#closeoptions').click();
-  await create(g); await levels(g, 'Lobby volume', 40, 50);
+  await slider(g, 'music').fill('40');
+  await g.page.locator('#closeoptions').click();
+  await create(g);
+  await levels(g, 'Lobby volume', 40, 50);
   await turn(g, 20, 80);
-  await pick(g, 'Boom Party'); await levels(g, 'Lobby volume', 20, 80);
-  await start(g); await levels(g, 'Boom Party volume', 50, 50);
+  await pick(g, 'Boom Party');
+  await levels(g, 'Lobby volume', 20, 80);
+  await start(g);
+  await levels(g, 'Boom Party volume', 50, 50);
   await turn(g, 90, 10);
   await expect(g.page.locator('#openoptions')).not.toBeFocused(); // keys are the game's again
-  await again(g); await levels(g, 'Boom Party volume', 90, 10);
-  await endMatch(g); await levels(g, 'Lobby volume', 20, 80);
-  await g.page.locator('#change').click(); await pick(g, 'Night Shift'); await start(g);
+  await again(g);
+  await levels(g, 'Boom Party volume', 90, 10);
+  await endMatch(g);
+  await levels(g, 'Lobby volume', 20, 80);
+  await g.page.locator('#change').click();
+  await pick(g, 'Night Shift');
+  await start(g);
   await levels(g, 'Night Shift volume', 50, 50);
-  await turn(g, 0, 100); await levels(g, 'Night Shift volume', 0, 100);
-  await endMatch(g); await again(g); await levels(g, 'Lobby volume', 20, 80);
+  await turn(g, 0, 100);
+  await levels(g, 'Night Shift volume', 0, 100);
+  await endMatch(g);
+  await again(g);
+  await levels(g, 'Lobby volume', 20, 80);
 });
 
-test('the switch in the settings shows the FPS counter, keeps up with the ` key, and is remembered', async ({ visit }) => {
-  const g = await visit(), fps = g.page.locator('#fps'), box = g.page.getByLabel('Show FPS');
+test('the switch in the settings shows the FPS counter, keeps up with the ` key, and is remembered', async ({
+  visit,
+}) => {
+  const g = await visit();
+  const fps = g.page.locator('#fps');
+  const box = g.page.getByLabel('Show FPS');
   await g.page.goto('/');
   await expect(fps).toBeHidden();
   await g.page.locator('#joinoptions').click();
@@ -142,18 +196,28 @@ test('M and N turn music and effects off and back on, but not while typing', asy
   const says = (t: string) => expect(g.page.locator('#openoptions')).toHaveText(t);
   await says('Settings');
   await turn(g, 70, 50);
-  await g.page.keyboard.press('KeyM'); await says('Settings · Music off');
-  await g.page.keyboard.press('KeyN'); await says('Settings · Sound off');
-  await g.page.keyboard.press('Control+KeyM'); await says('Settings · Sound off');
-  await again(g); await says('Settings · Sound off');
-  await g.page.keyboard.press('KeyM'); await says('Settings · Effects off');
+  await g.page.keyboard.press('KeyM');
+  await says('Settings · Music off');
+  await g.page.keyboard.press('KeyN');
+  await says('Settings · Sound off');
+  await g.page.keyboard.press('Control+KeyM');
+  await says('Settings · Sound off');
+  await again(g);
+  await says('Settings · Sound off');
+  await g.page.keyboard.press('KeyM');
+  await says('Settings · Effects off');
   await levels(g, 'Lobby volume', 70, 0);
-  await g.page.locator('#openoptions').click(); await g.page.keyboard.press('KeyN');
+  await g.page.locator('#openoptions').click();
+  await g.page.keyboard.press('KeyN');
   await expect(slider(g, 'effects')).toHaveValue('50');
   await g.page.keyboard.press('Escape');
-  await pick(g, 'Boom Party'); await start(g); await says('Settings');
-  await g.page.keyboard.press('KeyM'); await says('Settings · Music off');
-  await endMatch(g); await says('Settings');
+  await pick(g, 'Boom Party');
+  await start(g);
+  await says('Settings');
+  await g.page.keyboard.press('KeyM');
+  await says('Settings · Music off');
+  await endMatch(g);
+  await says('Settings');
 });
 
 test('a controller works the volume sliders', async ({ visit }) => {
@@ -163,14 +227,19 @@ test('a controller works the volume sliders', async ({ visit }) => {
   await pad(g, ['A'], 120);
   await expect(g.page.locator('#options')).toBeVisible();
   await slider(g, 'music').focus();
-  await pad(g, ['RB'], 120); await expect(slider(g, 'music')).toHaveValue('55');
-  await pad(g, ['left'], 120); await expect(slider(g, 'music')).toHaveValue('50');
-  await pad(g, ['down'], 120); await expect(slider(g, 'effects')).toBeFocused();
-  await pad(g, ['B'], 120); await expect(g.page.locator('#options')).toBeHidden();
+  await pad(g, ['RB'], 120);
+  await expect(slider(g, 'music')).toHaveValue('55');
+  await pad(g, ['left'], 120);
+  await expect(slider(g, 'music')).toHaveValue('50');
+  await pad(g, ['down'], 120);
+  await expect(slider(g, 'effects')).toBeFocused();
+  await pad(g, ['B'], 120);
+  await expect(g.page.locator('#options')).toBeHidden();
 });
 
 test('the host can make someone else the host, and it moves on when the host goes for good', async ({ visit }) => {
-  const a = await visit('Ann'), b = await visit('Bea');
+  const a = await visit('Ann');
+  const b = await visit('Bea');
   await join(b, await create(a));
   await expect(b.page.locator('#handover')).toBeHidden();
   await a.page.locator('#handover').click();
@@ -179,24 +248,29 @@ test('the host can make someone else the host, and it moves on when the host goe
   await expect(a.page.locator('#notice')).toHaveText('Bea is the host now.');
   await expect(b.page.locator('#notice')).toHaveText('You are the host now.');
   await expect(card(a, 'Boom Party')).toBeDisabled();
-  await pick(b, 'Boom Party'); await start(b, [a, b]);
+  await pick(b, 'Boom Party');
+  await start(b, [a, b]);
   await expect(a.page.locator('#endmatch')).toBeHidden();
   await expect(b.page.locator('#handover')).toBeHidden();
   await endMatch(b);
   await b.page.locator('#leave').click();
   await told(a, () => a.room!.host === a.id && a.room!.players.length === 1, 'Ann is host again');
   await expect(card(a, 'Boom Party')).toBeHidden(); // still on the settings Bea had open
-  await start(a); await endMatch(a);
+  await start(a);
+  await endMatch(a);
 });
 
 test('an admin runs a room they join, and its host stays the host', async ({ visit }) => {
-  const host = await visit('Host'), admin = await visit('Admin');
+  const host = await visit('Host');
+  const admin = await visit('Admin');
   await admin.ctx.request.post('/admin/login', { form: { password: 'e2e' } });
   await join(admin, await create(host));
   await pick(admin, 'Boom Party');
   await settings(admin);
   const lives = (g: typeof host) => g.page.getByLabel('Lives');
-  const other = await lives(admin).locator('option').evaluateAll(o => (o as HTMLOptionElement[]).find(x => !x.selected)!.value);
+  const other = await lives(admin)
+    .locator('option')
+    .evaluateAll(o => (o as HTMLOptionElement[]).find(x => !x.selected)!.value);
   await lives(admin).selectOption(other);
   await expect(lives(host)).toHaveValue(other);
   await expect(lives(host)).toBeEnabled();
@@ -209,10 +283,19 @@ test('an admin runs a room they join, and its host stays the host', async ({ vis
 
 test('a match that ends by itself shows the result, and Rematch plays another', async ({ visit }) => {
   const g = await visit('Solo');
-  await create(g); await pick(g, 'Boom Party'); await settings(g); await g.page.getByLabel(/^Robots(?! are)/).selectOption('0'); await start(g);
+  await create(g);
+  await pick(g, 'Boom Party');
+  await settings(g);
+  await g.page.getByLabel(/^Robots(?! are)/).selectOption('0');
+  await start(g);
   await told(g, () => g.last!.view.phase === 'play', 'under way');
   // Standing on your own bomb.
-  await until(g, s => s.view.phase === 'over', () => hold(g, ['Space'], 100), 20);
+  await until(
+    g,
+    s => s.view.phase === 'over',
+    () => hold(g, ['Space'], 100),
+    20,
+  );
   await told(g, () => g.room!.phase === 'ended', 'a result');
   await expect(g.page.locator('#champ')).toHaveText('Practice over');
   await g.page.locator('#rematch').click();
@@ -241,7 +324,12 @@ test('a controller gets around the lobby', async ({ visit }) => {
 });
 
 test('a spectator can wait for a room, and takes no seat in it', async ({ visit }) => {
-  const fan = await visit('Fan'), host = await visit('Host'), code = `Z${Math.floor(Math.random() * 36 ** 2).toString(36).padStart(2, '0').toUpperCase()}`;
+  const fan = await visit('Fan');
+  const host = await visit('Host');
+  const code = `Z${Math.floor(Math.random() * 36 ** 2)
+    .toString(36)
+    .padStart(2, '0')
+    .toUpperCase()}`;
   await fan.page.goto('/?watch#' + code);
   await fan.page.locator('#enter').click();
   await expect(screen(fan)).toHaveAttribute('data-screen', 'waiting');
@@ -256,7 +344,8 @@ test('a spectator can wait for a room, and takes no seat in it', async ({ visit 
 });
 
 test('a TV shows its code, and then the room a player sends it to, until told to stop', async ({ visit }) => {
-  const tv = await visit('TV'), host = await visit('Host');
+  const tv = await visit('TV');
+  const host = await visit('Host');
   await tv.page.goto('/tv');
   await expect(screen(tv)).toHaveAttribute('data-screen', 'pair');
   const tiles = tv.page.locator('#paircode i');
@@ -283,9 +372,11 @@ test('a TV shows its code, and then the room a player sends it to, until told to
 });
 
 test('a dropped connection picks the match up where it was', async ({ visit }) => {
-  const g = await visit('Wifi'), other = await visit('Other');
+  const g = await visit('Wifi');
+  const other = await visit('Other');
   await join(other, await create(g));
-  await pick(g, 'Boom Party'); await start(g, [g, other]);
+  await pick(g, 'Boom Party');
+  await start(g, [g, other]);
   await told(g, () => g.last!.view.phase === 'play', 'under way');
   const id = g.id;
   // Closing the socket from inside, as a network would. It is tried again at once, so others may never see them away.
@@ -296,13 +387,21 @@ test('a dropped connection picks the match up where it was', async ({ visit }) =
   await told(g, () => g.last, 'back');
   expect(g.id).toBe(id);
   await told(other, () => other.room!.players.every(p => p.connected), 'seen to be back');
-  const row = GAMES.find(r => r.id === 'boom-party')!, was = {};
-  await until(g, (s, id) => row.heard(s, id, was), () => row.keys(g, g.last!));
+  const row = GAMES.find(r => r.id === 'boom-party')!;
+  const was = {};
+  await until(
+    g,
+    (s, id) => row.heard(s, id, was),
+    () => row.keys(g, g.last!),
+  );
 });
 
 test('someone who arrives mid-match is shown it', async ({ visit }) => {
-  const host = await visit('Host'), late = await visit('Late');
-  await create(host); await pick(host, 'Boom Party'); await start(host);
+  const host = await visit('Host');
+  const late = await visit('Late');
+  await create(host);
+  await pick(host, 'Boom Party');
+  await start(host);
   await told(host, () => host.last!.view.phase === 'play', 'under way');
   await join(late, host.code);
   await told(late, () => late.last, 'shown the match');
@@ -312,20 +411,31 @@ test('someone who arrives mid-match is shown it', async ({ visit }) => {
 });
 
 test('anyone can leave partway through a match, on a second click, and it carries on', async ({ visit }) => {
-  const host = await visit('Host'), guest = await visit('Guest');
+  const host = await visit('Host');
+  const guest = await visit('Guest');
   const code = await create(host);
   await join(guest, code);
-  await pick(host, 'Boom Party'); await start(host, [host, guest]);
+  await pick(host, 'Boom Party');
+  await start(host, [host, guest]);
   const leave = async (g: typeof host) => {
     const b = g.page.locator('#leave');
     // It only waits three seconds for the second click.
     await expect(async () => {
-      if (await b.isVisible()) { await b.dispatchEvent('click'); await expect(b).toHaveText('Sure?', { timeout: 1000 }); await expect(screen(g)).toHaveAttribute('data-screen', 'game'); await b.dispatchEvent('click'); }
+      if (await b.isVisible()) {
+        await b.dispatchEvent('click');
+        await expect(b).toHaveText('Sure?', { timeout: 1000 });
+        await expect(screen(g)).toHaveAttribute('data-screen', 'game');
+        await b.dispatchEvent('click');
+      }
       await expect(screen(g)).toHaveAttribute('data-screen', 'join', { timeout: 1000 });
     }).toPass({ timeout: 40_000 });
   };
   await leave(host);
-  await told(guest, () => guest.room!.players.length === 1 && guest.room!.host === guest.id, 'the host has gone for good');
+  await told(
+    guest,
+    () => guest.room!.players.length === 1 && guest.room!.host === guest.id,
+    'the host has gone for good',
+  );
   expect(guest.room!.phase).toBe('match');
   await join(host, code);
   await told(host, () => host.last && host.room!.players.length === 2, 'back in the match');
@@ -339,9 +449,11 @@ test('on a phone, every button fits beside a match', async ({ visit }) => {
   const other = await visit('Other');
   await join(other, await create(g));
   for (const r of GAMES.filter(r => (r.needs ?? 1) <= 2)) {
-    await pick(g, r.name); await start(g);
+    await pick(g, r.name);
+    await start(g);
     // Paintball and Splashdown keep the match bar behind their menu on touch screens.
-    if (r.id === 'paintball' || r.id === 'splashdown') await g.page.locator(':is(.pb-gear:not(.pb-view),.sd-gear:not(.sd-view))').tap({ timeout: 60_000 }); // Its first frames can take long without a graphics card.
+    if (r.id === 'paintball' || r.id === 'splashdown')
+      await g.page.locator(':is(.pb-gear:not(.pb-view),.sd-gear:not(.sd-view))').tap({ timeout: 60_000 }); // Its first frames can take long without a graphics card.
     await expect(g.page.locator('#leave')).toBeInViewport({ ratio: 0.99 });
     await expect(g.page.locator('#endmatch')).toBeInViewport({ ratio: 0.99 });
     await endMatch(g);
@@ -349,13 +461,22 @@ test('on a phone, every button fits beside a match', async ({ visit }) => {
   }
 });
 
-test('someone who did nothing for 20 minutes is out of the room and told why, and moving counts as doing something', async ({ visit }) => {
-  const a = await visit('Ann'), said: any[] = [];
-  a.page.on('websocket', ws => ws.on('framesent', f => { const m = JSON.parse(String(f.payload)); if (m.t === 'idle') said.push(m.seconds); }));
+test('someone who did nothing for 20 minutes is out of the room and told why, and moving counts as doing something', async ({
+  visit,
+}) => {
+  const a = await visit('Ann');
+  const said: any[] = [];
+  a.page.on('websocket', ws =>
+    ws.on('framesent', f => {
+      const m = JSON.parse(String(f.payload));
+      if (m.t === 'idle') said.push(m.seconds);
+    }),
+  );
   await a.page.clock.install();
   await create(a);
   await a.page.clock.fastForward(60_000);
-  await a.page.mouse.move(50, 50); await a.page.mouse.move(200, 200);
+  await a.page.mouse.move(50, 50);
+  await a.page.mouse.move(200, 200);
   await expect.poll(() => said.length).toBeGreaterThan(1);
   expect(said.at(-1)).toBeLessThan(5);
   // Only this page's clock can be moved on, so the server hears of it as the page comes back on a new connection.
@@ -365,10 +486,16 @@ test('someone who did nothing for 20 minutes is out of the room and told why, an
   await expect(a.page.locator('#error')).toHaveText('You left the room after 20 minutes of inactivity.');
 });
 
-test('room settings hold from game to game and into the next room, and only the host changes them', async ({ visit }) => {
-  const host = await visit('Host'), guest = await visit('Guest');
+test('room settings hold from game to game and into the next room, and only the host changes them', async ({
+  visit,
+}) => {
+  const host = await visit('Host');
+  const guest = await visit('Guest');
   await join(guest, await create(host));
-  const open = async (g: typeof host) => { await g.page.locator('#openroom').click(); return g.page.locator('#roomsettings'); };
+  const open = async (g: typeof host) => {
+    await g.page.locator('#openroom').click();
+    return g.page.locator('#roomsettings');
+  };
   const box = await open(host);
   await expect(box.locator('select')).toHaveCount(3);
   await box.getByLabel('Voices carry').selectOption({ label: 'Far' });
@@ -389,12 +516,21 @@ test('room settings hold from game to game and into the next room, and only the 
 
 test('Paintball asks for the mode first, and shows only the settings that apply to it', async ({ visit }) => {
   const g = await visit('Host');
-  await create(g); await pick(g, 'Paintball'); await settings(g);
-  const mode = (name: string) => g.page.locator('#first').getByRole('button', { name }), names = g.page.locator('#settings select');
-  const shown = (...labels: string[]) => expect.poll(() => names.evaluateAll(all => all.map(e => e.closest('label')!.firstChild!.textContent))).toEqual(labels);
+  await create(g);
+  await pick(g, 'Paintball');
+  await settings(g);
+  const mode = (name: string) => g.page.locator('#first').getByRole('button', { name });
+  const names = g.page.locator('#settings select');
+  const shown = (...labels: string[]) =>
+    expect
+      .poll(() => names.evaluateAll(all => all.map(e => e.closest('label')!.firstChild!.textContent)))
+      .toEqual(labels);
   await expect(mode('Splat Battle')).toHaveAttribute('aria-pressed', 'true');
   await shown('Teams', 'People', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Elytra');
-  await g.page.locator('#settings').getByLabel(/^Teams/).selectOption({ label: 'Off' });
+  await g.page
+    .locator('#settings')
+    .getByLabel(/^Teams/)
+    .selectOption({ label: 'Off' });
   await shown('Teams', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Elytra');
   await mode('Attack & Defend').click();
   await shown('People', 'Time of day', 'Robots', 'Robots are', 'Elytra');

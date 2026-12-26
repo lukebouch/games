@@ -1,32 +1,73 @@
-// Smooth shapes for Boxes, for a game whose look asks for them: boxes with rounded corners, balls and cans, all from one small mesh that the
-// vertex shader pulls into shape. So a crowd of them is still one draw call. With `shapes.on` false, everything is the plain box it always was.
+// Smooth shapes for Boxes, for a game whose look asks for them: boxes with rounded corners, balls and cans, all from
+// one small mesh that the
+// vertex shader pulls into shape. So a crowd of them is still one draw call. With `shapes.on` false, everything is the
+// plain box it always was.
 import { BufferAttribute, BufferGeometry } from 'three';
 
 /** What an instance is: a box, a ball that fills it, or a can that stands in it along y. */
-export const BOX = 0, BALL = 1, CAN = 2;
-/** And for figures: a limb along y with round ends, whose top is `taper` as thick as its bottom, a ring lying flat, a bottle along z that is filled only as high as `taper` says, from -1 to 1 of its half height, and the top half of a ball on a flat bottom. */
-export const BONE = 3, RING = 4, FILL = 5, DOME = 6;
+export const BOX = 0;
+export const BALL = 1;
+export const CAN = 2;
+/**
+ * And for figures: a limb along y with round ends, whose top is `taper` as thick as its bottom, a ring lying flat, a
+ * bottle along z that is filled only as high as `taper` says, from -1 to 1 of its half height, and the top half of a
+ * ball on a flat bottom.
+ */
+export const BONE = 3;
+export const RING = 4;
+export const FILL = 5;
+export const DOME = 6;
 /** How far corners are rounded, 0 to 1 of the shortest half side, where nobody says. */
 export const SOFT = 0.42;
 
-/** A ball cut in eight along the axes, whose pieces the shader moves apart. `n` is how many steps each quarter turn is drawn in.
- * `position` is a plain softened box, for a shader that knows nothing of this. */
+/**
+ * A ball cut in eight along the axes, whose pieces the shader moves apart. `n` is how many steps each quarter turn is
+ * drawn in.
+ * `position` is a plain softened box, for a shader that knows nothing of this.
+ */
 export function shapeGeometry(n: number) {
-  const pos: number[] = [], way: number[] = [], octant: number[] = [], idx: number[] = [], ring = 4 * (n + 1), rows = 2 * (n + 1);
+  const pos: number[] = [];
+  const way: number[] = [];
+  const octant: number[] = [];
+  const idx: number[] = [];
+  const ring = 4 * (n + 1);
+  const rows = 2 * (n + 1);
   for (let j = 0; j < rows; j++) {
-    const top = j > n, lat = ((top ? j - 1 : j) / n - 1) * Math.PI / 2, y = Math.sin(lat),
-      // Not quite nothing at the ends, so that each corner there still knows which way round it is.
-      k = Math.max(1e-4, Math.cos(lat));
+    const top = j > n;
+    const lat = (((top ? j - 1 : j) / n - 1) * Math.PI) / 2;
+    const y = Math.sin(lat);
+    // Not quite nothing at the ends, so that each corner there still knows which way round it is.
+    const k = Math.max(1e-4, Math.cos(lat));
     for (let i = 0; i < ring; i++) {
-      const q = Math.floor(i / (n + 1)), a = (q + i % (n + 1) / n) * Math.PI / 2, x = Math.cos(a) * k, z = Math.sin(a) * k;
-      const ox = q === 0 || q === 3 ? 1 : -1, oy = top ? 1 : -1, oz = q < 2 ? 1 : -1;
-      way.push(x, y, z); octant.push(ox, oy, oz); pos.push(ox * 0.42 + x * 0.08, oy * 0.42 + y * 0.08, oz * 0.42 + z * 0.08);
+      const q = Math.floor(i / (n + 1));
+      const a = ((q + (i % (n + 1)) / n) * Math.PI) / 2;
+      const x = Math.cos(a) * k;
+      const z = Math.sin(a) * k;
+      const ox = q === 0 || q === 3 ? 1 : -1;
+      const oy = top ? 1 : -1;
+      const oz = q < 2 ? 1 : -1;
+      way.push(x, y, z);
+      octant.push(ox, oy, oz);
+      pos.push(ox * 0.42 + x * 0.08, oy * 0.42 + y * 0.08, oz * 0.42 + z * 0.08);
     }
   }
-  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < ring; i++) { const a = j * ring + i, b = j * ring + (i + 1) % ring; idx.push(a, a + ring, b, b, a + ring, b + ring); }
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < ring; i++) {
+      const a = j * ring + i;
+      const b = j * ring + ((i + 1) % ring);
+      idx.push(a, a + ring, b, b, a + ring, b + ring);
+    }
+  }
   // The flat of either end has corners of its own, twice as far up or down, as a ring has none.
-  for (const from of [0, (rows - 1) * ring]) for (let i = from * 3, n = i + ring * 3; i < n; i += 3) { pos.push(pos[i], pos[i + 1], pos[i + 2]); way.push(way[i], way[i + 1], way[i + 2]); octant.push(octant[i], octant[i + 1] * 2, octant[i + 2]); }
-  const low = rows * ring, high = low + ring;
+  for (const from of [0, (rows - 1) * ring]) {
+    for (let i = from * 3, n = i + ring * 3; i < n; i += 3) {
+      pos.push(pos[i], pos[i + 1], pos[i + 2]);
+      way.push(way[i], way[i + 1], way[i + 2]);
+      octant.push(octant[i], octant[i + 1] * 2, octant[i + 2]);
+    }
+  }
+  const low = rows * ring;
+  const high = low + ring;
   for (let i = 1; i < ring - 1; i++) idx.push(low, low + i, low + i + 1, high, high + i + 1, high + i);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
@@ -36,13 +77,23 @@ export function shapeGeometry(n: number) {
   return g;
 }
 
-/** How many of a model's shapes, in the order they are added, are told apart where two lie level with each other, and would flicker through each other. */
+/**
+ * How many of a model's shapes, in the order they are added, are told apart where two lie level with each other, and
+ * would flicker through each other.
+ */
 export const LAYERS = 32;
-/** For the end of a vertex shader that has SHAPED: later ones lie over earlier ones, each drawn nearer the eye by a share of how far off it is that moves nothing in the picture. */
+/**
+ * For the end of a vertex shader that has SHAPED: later ones lie over earlier ones, each drawn nearer the eye by a
+ * share of how far off it is that moves nothing in the picture.
+ */
 export const LAYERED = `
 gl_Position.z += projectionMatrix[3][2] * fract(form.x) * .001;`;
-/** Vertex shader for them. `shaped` gives the place and the normal within the instance's own unit box, for three's usual steps to go on from.
- * `form` is the kind, with which of LAYERS it is as a fraction under a half, how round, how wide the top is next to the bottom, and how thick a line goes round it. */
+/**
+ * Vertex shader for them. `shaped` gives the place and the normal within the instance's own unit box, for three's usual
+ * steps to go on from.
+ * `form` is the kind, with which of LAYERS it is as a fraction under a half, how round, how wide the top is next to the
+ * bottom, and how thick a line goes round it.
+ */
 export const SHAPED = `
 attribute vec3 octant;
 attribute vec4 form;

@@ -1,5 +1,7 @@
-// The room's voice call. Browsers talk straight to each other (WebRTC); the server only introduces them, and no sound passes through it.
-// Where they can't reach each other, a relay passes the sound on, still encrypted, if the server has one (shared/server/relay.ts).
+// The room's voice call. Browsers talk straight to each other (WebRTC); the server only introduces them, and no sound
+// passes through it.
+// Where they can't reach each other, a relay passes the sound on, still encrypted, if the server has one
+// (shared/server/relay.ts).
 import type { ClientMsg, Person, Relay, RoomView } from '../protocol.ts';
 import type { Hearing } from './game.ts';
 import { recentCall } from './memory.ts';
@@ -10,7 +12,9 @@ import { report, reportError } from './report.ts';
 /** Tells a browser its own address from outside, so others can reach it. */
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const servers = (relay?: Relay): RTCIceServer[] => (relay ? [...ICE, relay] : ICE);
-const RETRY = 10, LOUD = 0.02, HOLD = 0.35; // seconds, a level from 0 to 1, and seconds
+const RETRY = 10;
+const LOUD = 0.02;
+const HOLD = 0.35; // seconds, a level from 0 to 1, and seconds
 
 /** Everything one browser says to another. */
 type Note = { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit[] };
@@ -22,9 +26,12 @@ const PLAIN: Sound = { gain: 1, pan: 0, muffle: 0, radio: 0 };
 /** Quieter than this, they don't light up as speaking: the game has them out of earshot. */
 const HEARD = 0.03;
 /** Hz: what is left of a voice through the most walls, and the band a walkie-talkie carries. */
-const MUFFLED = 700, OPEN = 20_000, BAND = [500, 2800];
+const MUFFLED = 700;
+const OPEN = 20_000;
+const BAND = [500, 2800];
 function soundOf(h: Hearing, gain: number): Sound {
-  const n = (v: unknown, lo: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(lo, v)) : or);
+  const n = (v: unknown, lo: number, or: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(lo, v)) : or;
   if (typeof h === 'number') return { ...PLAIN, gain: gain * n(h, 0, 1) };
   return { gain: gain * n(h?.gain, 0, 1), pan: n(h?.pan, -1, 0), muffle: n(h?.muffle, 0, 0), radio: h?.radio ? 1 : 0 };
 }
@@ -33,16 +40,41 @@ let crunch: Float32Array<ArrayBuffer> | null = null;
 function crunchy() {
   if (crunch) return crunch;
   crunch = new Float32Array(1024);
-  for (let i = 0; i < crunch.length; i++) { const x = i / 511.5 - 1; crunch[i] = Math.tanh(3 * x) / Math.tanh(3); }
+  for (let i = 0; i < crunch.length; i++) {
+    const x = i / 511.5 - 1;
+    crunch[i] = Math.tanh(3 * x) / Math.tanh(3);
+  }
   return crunch;
 }
-/** One person's voice on its way through the mixer: plain or over the radio, then muffled, placed left or right, and turned up or down. */
-type Amp = { from: MediaStreamAudioSourceNode; plain: GainNode; radio: GainNode; muffle: BiquadFilterNode; pan: StereoPannerNode; gain: GainNode; all: AudioNode[] };
+/**
+ * One person's voice on its way through the mixer: plain or over the radio, then muffled, placed left or right, and
+ * turned up or down.
+ */
+type Amp = {
+  from: MediaStreamAudioSourceNode;
+  plain: GainNode;
+  radio: GainNode;
+  muffle: BiquadFilterNode;
+  pan: StereoPannerNode;
+  gain: GainNode;
+  all: AudioNode[];
+};
 function amp(mixer: AudioContext, stream: MediaStream): Amp {
-  const from = mixer.createMediaStreamSource(stream), plain = mixer.createGain(), radio = mixer.createGain(), muffle = mixer.createBiquadFilter();
-  const low = mixer.createBiquadFilter(), high = mixer.createBiquadFilter(), shape = mixer.createWaveShaper(), pan = mixer.createStereoPanner(), gain = mixer.createGain();
-  muffle.type = 'lowpass'; muffle.frequency.value = OPEN;
-  high.type = 'highpass'; high.frequency.value = BAND[0]; low.type = 'lowpass'; low.frequency.value = BAND[1];
+  const from = mixer.createMediaStreamSource(stream);
+  const plain = mixer.createGain();
+  const radio = mixer.createGain();
+  const muffle = mixer.createBiquadFilter();
+  const low = mixer.createBiquadFilter();
+  const high = mixer.createBiquadFilter();
+  const shape = mixer.createWaveShaper();
+  const pan = mixer.createStereoPanner();
+  const gain = mixer.createGain();
+  muffle.type = 'lowpass';
+  muffle.frequency.value = OPEN;
+  high.type = 'highpass';
+  high.frequency.value = BAND[0];
+  low.type = 'lowpass';
+  low.frequency.value = BAND[1];
   shape.curve = crunchy();
   radio.gain.value = 0;
   from.connect(plain).connect(muffle);
@@ -58,7 +90,8 @@ class Peer {
   readonly call: number;
   /** Whoever joined the call later does the offering, so they never both do. */
   readonly offers: boolean;
-  tried = 0; heard = -1;
+  tried = 0;
+  heard = -1;
   /** Took too long or fell apart, and hasn't worked since. */
   lost = false;
   private queue = Promise.resolve();
@@ -74,51 +107,102 @@ class Peer {
   private began = performance.now() / 1000;
   private routes = { mine: new Set<string>(), theirs: new Set<string>() };
   private told: '' | 'connected' | 'failed' = '';
-  constructor(call: number, offers: boolean, mic: MediaStream | null, relay: Relay | undefined, post: (n: Note) => void, changed: () => void) {
+  constructor(
+    call: number,
+    offers: boolean,
+    mic: MediaStream | null,
+    relay: Relay | undefined,
+    post: (n: Note) => void,
+    changed: () => void,
+  ) {
     this.pc = new RTCPeerConnection({ iceServers: servers(relay) });
-    this.call = call; this.offers = offers; this.post = post;
-    const { pc, audio } = this, track = mic?.getAudioTracks()[0];
+    this.call = call;
+    this.offers = offers;
+    this.post = post;
+    const { pc, audio } = this;
+    const track = mic?.getAudioTracks()[0];
     audio.autoplay = true;
-    if (track) pc.addTrack(track, mic!); else if (offers) pc.addTransceiver('audio', { direction: 'recvonly' });
-    pc.ontrack = e => { audio.srcObject = new MediaStream([e.track]); this.unplug(); this.loud(this.sound, this.shaped, this.mixer); this.play(); };
+    if (track) pc.addTrack(track, mic!);
+    else if (offers) pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.ontrack = e => {
+      audio.srcObject = new MediaStream([e.track]);
+      this.unplug();
+      this.loud(this.sound, this.shaped, this.mixer);
+      this.play();
+    };
     // Sent in batches: each costs a message, and the server only takes so many.
-    pc.onicecandidate = e => { if (e.candidate) { if (e.candidate.type) this.routes.mine.add(e.candidate.type); this.out.push(e.candidate.toJSON()); this.timer ||= window.setTimeout(() => this.flush(), 60); } };
+    pc.onicecandidate = e => {
+      if (e.candidate) {
+        if (e.candidate.type) this.routes.mine.add(e.candidate.type);
+        this.out.push(e.candidate.toJSON());
+        this.timer ||= window.setTimeout(() => this.flush(), 60);
+      }
+    };
     pc.onconnectionstatechange = () => {
-      if (this.connected) { this.lost = false; this.tell('connected'); }
+      if (this.connected) {
+        this.lost = false;
+        this.tell('connected');
+      }
       if (pc.connectionState === 'failed') this.gaveUp();
       changed();
     };
-    if (offers) this.offer(); else this.tried = performance.now() / 1000;
+    if (offers) this.offer();
+    else this.tried = performance.now() / 1000;
   }
-  get connected() { return this.pc.connectionState === 'connected'; }
+  get connected() {
+    return this.pc.connectionState === 'connected';
+  }
   /** From the next try on: a connection that works is left alone. */
-  relayed(relay: Relay) { try { this.pc.setConfiguration({ iceServers: servers(relay) }); } catch (e) { reportError('voice relay', e); } }
-  play() { if (this.audio.srcObject) void this.audio.play().catch(() => {}); }
-  /** Whether the game has them in earshot, to light up as speaking. Turned down by the listener themselves, they still are. */
+  relayed(relay: Relay) {
+    try {
+      this.pc.setConfiguration({ iceServers: servers(relay) });
+    } catch (e) {
+      reportError('voice relay', e);
+    }
+  }
+  play() {
+    if (this.audio.srcObject) void this.audio.play().catch(() => {});
+  }
+  /**
+   * Whether the game has them in earshot, to light up as speaking. Turned down by the listener themselves, they still
+   * are.
+   */
   earshot = true;
   /**
-   * Sets how they sound. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything between off
-   * and normal is mixed, as is everyone while a game shapes how they sound: it changes all the time, and moving between the two would click.
+   * Sets how they sound. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything
+   * between off
+   * and normal is mixed, as is everyone while a game shapes how they sound: it changes all the time, and moving between
+   * the two would click.
    */
   loud(sound: Sound, shaped: boolean, mixer: AudioContext | null) {
     const fresh = !this.amp;
-    this.sound = sound; this.shaped = shaped; this.mixer = mixer;
-    const { audio } = this, stream = audio.srcObject as MediaStream | null, { gain } = sound;
+    this.sound = sound;
+    this.shaped = shaped;
+    this.mixer = mixer;
+    const { audio } = this;
+    const stream = audio.srcObject as MediaStream | null;
+    const { gain } = sound;
     const mixed = (shaped || (!!gain && gain !== 1)) && mixer?.state === 'running';
     if (mixed && stream && !this.amp) this.amp = amp(mixer, stream);
     if (!mixed) this.unplug();
     const a = this.amp;
     if (a) {
       // Straight to where they are when it starts, then smoothly as they move.
-      const t = mixer!.currentTime, to = (p: AudioParam, v: number, k: number) => (fresh ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, k));
-      to(a.gain.gain, gain, 0.05); to(a.pan.pan, sound.pan, 0.1);
+      const t = mixer!.currentTime;
+      const to = (p: AudioParam, v: number, k: number) => (fresh ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, k));
+      to(a.gain.gain, gain, 0.05);
+      to(a.pan.pan, sound.pan, 0.1);
       to(a.muffle.frequency, OPEN * (MUFFLED / OPEN) ** sound.muffle, 0.1);
-      to(a.plain.gain, 1 - sound.radio, 0.05); to(a.radio.gain, sound.radio, 0.05);
+      to(a.plain.gain, 1 - sound.radio, 0.05);
+      to(a.radio.gain, sound.radio, 0.05);
     }
     // It has to keep playing even so, or Chrome mixes silence. Until mixing can start, they are at their normal level.
     audio.muted = !gain || !!a;
   }
-  private unplug() { for (const n of this.amp?.all ?? []) n.disconnect(); this.amp = null; }
+  private unplug() {
+    for (const n of this.amp?.all ?? []) n.disconnect();
+    this.amp = null;
+  }
   offer() {
     this.tried = performance.now() / 1000;
     this.then(async () => {
@@ -144,13 +228,25 @@ class Peer {
     });
   }
   /** Took too long or fell apart. */
-  gaveUp() { this.lost = true; this.tell('failed'); }
+  gaveUp() {
+    this.lost = true;
+    this.tell('failed');
+  }
   /** Each only once: the first time it fails, and if it then connects. */
   private tell(outcome: 'connected' | 'failed') {
     if (this.told === outcome || (outcome === 'failed' && this.told)) return;
-    const was = this.told, list = (s: Set<string>) => [...s].sort().join(' ') || 'none';
+    const was = this.told;
+    const list = (s: Set<string>) => [...s].sort().join(' ') || 'none';
     this.told = outcome;
-    const detail = { outcome, call: this.call, after: Math.round((performance.now() / 1000 - this.began) * 10) / 10, mine: list(this.routes.mine), theirs: list(this.routes.theirs), state: this.pc.iceConnectionState, ...(was && { retried: true }) };
+    const detail = {
+      outcome,
+      call: this.call,
+      after: Math.round((performance.now() / 1000 - this.began) * 10) / 10,
+      mine: list(this.routes.mine),
+      theirs: list(this.routes.theirs),
+      state: this.pc.iceConnectionState,
+      ...(was && { retried: true }),
+    };
     if (outcome === 'failed') return report('voice', 'peer', outcome, { detail });
     void this.route().then(route => report('voice', 'peer', outcome, { detail: { ...detail, ...route } }));
   }
@@ -159,22 +255,49 @@ class Peer {
     try {
       const stats = await this.pc.getStats();
       let pair: any;
-      stats.forEach(s => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId); });
-      if (!pair) stats.forEach(s => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s; });
+      stats.forEach(s => {
+        if (s.type === 'transport' && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId);
+      });
+      if (!pair)
+        stats.forEach(s => {
+          if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s;
+        });
       const kind = (id: unknown) => stats.get(id as string)?.candidateType ?? '?';
       return pair ? { via: `${kind(pair.localCandidateId)}-${kind(pair.remoteCandidateId)}` } : {};
-    } catch { return {}; }
+    } catch {
+      return {};
+    }
   }
-  level() { return Math.max(0, ...this.pc.getReceivers().flatMap(r => r.getSynchronizationSources().map(s => s.audioLevel ?? 0))); }
-  close() { clearTimeout(this.timer); this.pc.close(); this.unplug(); this.audio.srcObject = null; }
+  level() {
+    return Math.max(
+      0,
+      ...this.pc.getReceivers().flatMap(r => r.getSynchronizationSources().map(s => s.audioLevel ?? 0)),
+    );
+  }
+  close() {
+    clearTimeout(this.timer);
+    this.pc.close();
+    this.unplug();
+    this.audio.srcObject = null;
+  }
   private flush(n: Note = {}) {
-    clearTimeout(this.timer); this.timer = 0;
+    clearTimeout(this.timer);
+    this.timer = 0;
     const ice = this.out.splice(0);
     if (n.sdp || ice.length) this.post({ ...n, ice });
   }
   /** One at a time, in the order they came. What another browser sent may be nonsense. */
   private then(run: () => Promise<void>) {
-    this.queue = this.queue.then(async () => { if (this.pc.connectionState !== 'closed') await run(); }).catch(e => { if (this.pc.connectionState !== 'closed') { console.warn('Voice:', e); reportError('voice signal', e); } });
+    this.queue = this.queue
+      .then(async () => {
+        if (this.pc.connectionState !== 'closed') await run();
+      })
+      .catch(e => {
+        if (this.pc.connectionState !== 'closed') {
+          console.warn('Voice:', e);
+          reportError('voice signal', e);
+        }
+      });
   }
 }
 
@@ -206,35 +329,58 @@ export class Voice {
     this.ports = ports;
     addEventListener('pagehide', () => this.remember());
     // A browser may not let sound start by itself.
-    if (Voice.works) for (const e of ['pointerup', 'keydown']) addEventListener(e, () => {
-      if (this.mixer && this.mixer.state !== 'running') void this.mixer.resume().catch(() => {});
-      for (const p of this.peers.values()) if (p.audio.paused) p.play();
-    });
+    if (Voice.works) {
+      for (const e of ['pointerup', 'keydown'])
+        addEventListener(e, () => {
+          if (this.mixer && this.mixer.state !== 'running') void this.mixer.resume().catch(() => {});
+          for (const p of this.peers.values()) {
+            if (p.audio.paused) p.play();
+          }
+        });
+    }
   }
 
   async join(muted = false) {
     if (this.on) return;
     const n = ++this.tries;
-    this.on = true; this.muted = muted; this.listening = false;
+    this.on = true;
+    this.muted = muted;
+    this.listening = false;
     this.ports.changed();
-    let mic: MediaStream | null = null, why = '';
+    let mic: MediaStream | null = null;
+    let why = '';
     try {
       if (!navigator.mediaDevices) why = 'Microphones only work over https.';
-      else mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      else
+        mic = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
     } catch (e) {
-      why = (e as Error).name === 'NotAllowedError' ? 'Your browser didn’t allow the microphone.' : 'No microphone could be used.';
+      why =
+        (e as Error).name === 'NotAllowedError'
+          ? 'Your browser didn’t allow the microphone.'
+          : 'No microphone could be used.';
       report('voice', 'mic', String((e as Error).name ?? e));
     }
-    if (n !== this.tries) { for (const t of mic?.getTracks() ?? []) t.stop(); return; } // they left again meanwhile
-    this.mic = mic; this.listening = !mic; this.muted = muted || !mic;
+    if (n !== this.tries) {
+      for (const t of mic?.getTracks() ?? []) t.stop();
+      return;
+    } // they left again meanwhile
+    this.mic = mic;
+    this.listening = !mic;
+    this.muted = muted || !mic;
     for (const t of mic?.getAudioTracks() ?? []) {
       t.enabled = !this.muted;
-      t.onended = () => { this.leave(); this.ports.tell('You left the call because the microphone stopped.'); };
+      t.onended = () => {
+        this.leave();
+        this.ports.tell('You left the call because the microphone stopped.');
+      };
     }
     if (mic) this.measure(mic);
     if (why) this.ports.tell(`${why} You can hear the call but not speak.`);
     this.timer = window.setInterval(() => this.watch(), 120);
-    this.say(); this.ports.changed();
+    this.say();
+    this.ports.changed();
   }
   private remember() {
     if (!this.call) return;
@@ -249,59 +395,91 @@ export class Voice {
   leave() {
     if (!this.on) return;
     this.recent?.set();
-    this.tries++; this.on = false;
+    this.tries++;
+    this.on = false;
     clearInterval(this.timer);
     this.drop();
-    for (const t of this.mic?.getTracks() ?? []) { t.onended = null; t.stop(); }
+    for (const t of this.mic?.getTracks() ?? []) {
+      t.onended = null;
+      t.stop();
+    }
     void this.meter?.ctx.close();
     void this.mixer?.close().catch(() => {});
     this.mic = this.meter = this.mixer = null;
-    this.say(); this.show(); this.ports.changed();
+    this.say();
+    this.show();
+    this.ports.changed();
   }
   toggleMute() {
     if (!this.on || this.listening || !this.mic) return;
     this.muted = !this.muted;
     this.remember();
     for (const t of this.mic.getAudioTracks()) t.enabled = !this.muted;
-    this.say(); this.ports.changed();
+    this.say();
+    this.ports.changed();
   }
 
   /** In the room on a new connection, where the server has forgotten the call. */
   entered(code: string, name: string) {
-    this.drop(); this.room = null;
+    this.drop();
+    this.room = null;
     this.recent = recentCall(code, name);
-    if (this.on) { if (this.timer) this.say(); return; }
+    if (this.on) {
+      if (this.timer) this.say();
+      return;
+    }
     const last = this.recent.get();
     if (last && Voice.works) void this.join(last.muted);
   }
   /**
-   * Back in the same room on a new connection, where the server kept our place in the call: those we were talking to may
+   * Back in the same room on a new connection, where the server kept our place in the call: those we were talking to
+   * may
    * never have stopped hearing us. It is told whether we are still in it, as we may have left it meanwhile.
    */
-  again() { if (this.timer || !this.on) this.say(); }
+  again() {
+    if (this.timer || !this.on) this.say();
+  }
   /** Asking to join, and waiting for the host to let us in. */
-  get waiting() { return this.on && !this.call && !!this.room?.players.find(p => p.id === this.id)?.asking; }
+  get waiting() {
+    return this.on && !this.call && !!this.room?.players.find(p => p.id === this.id)?.asking;
+  }
   /** The host said no, or we asked again too soon. */
   turned(refused: boolean, wait: number) {
     if (!this.on) return;
     this.leave();
     const then = wait >= 90 ? `${Math.round(wait / 60)} minutes` : wait > 1 ? `${wait} seconds` : 'a moment';
-    this.ports.tell(`${refused ? 'The host didn’t let you into the call.' : 'You stopped asking a moment ago.'} You can ask again in ${then}.`);
+    this.ports.tell(
+      `${refused ? 'The host didn’t let you into the call.' : 'You stopped asking a moment ago.'} You can ask again in ${then}.`,
+    );
   }
   /** The server let us in, or has a new relay for the call we are in. Everyone hears of it after this. */
   joined(call: number, relay?: Relay) {
     if (!this.on) return;
     this.relay = relay;
-    if (call === this.call) { if (relay) for (const p of this.peers.values()) p.relayed(relay); return; }
-    this.drop(); this.call = call;
+    if (call === this.call) {
+      if (relay) {
+        for (const p of this.peers.values()) p.relayed(relay);
+      }
+      return;
+    }
+    this.drop();
+    this.call = call;
     this.remember();
     this.match();
   }
-  saw(room: RoomView, id: number) { this.room = room; this.id = id; this.match(); }
+  saw(room: RoomView, id: number) {
+    this.room = room;
+    this.id = id;
+    this.match();
+  }
   heard(from: number, call: number, data: string) {
     if (!this.on || !this.call) return;
     let n: Note | null = null;
-    try { n = JSON.parse(data); } catch { /* nonsense */ }
+    try {
+      n = JSON.parse(data);
+    } catch {
+      /* nonsense */
+    }
     if (!n || typeof n !== 'object') return;
     const p = this.peers.get(from);
     // Theirs may come before word that they joined.
@@ -310,7 +488,8 @@ export class Voice {
   }
   /** How someone is in the call, to show beside their name. */
   talk(id: number): Talk {
-    const p = this.room?.players.find(q => q.id === id), peer = this.peers.get(id);
+    const p = this.room?.players.find(q => q.id === id);
+    const peer = this.peers.get(id);
     if (p?.asking) return 'asking';
     if (!p?.voice) return '';
     if (this.on && id !== this.id && !peer?.connected) return peer?.lost ? 'unreachable' : 'connecting';
@@ -318,17 +497,35 @@ export class Voice {
   }
 
   /** Everyone else in our call. */
-  others(): Person[] { return this.on ? this.room?.players.filter(p => p.voice && p.id !== this.id) ?? [] : []; }
-  setLevel(name: string, level: number) { setVoiceLevel(name, level); this.levels(); this.ports.changed(); }
+  others(): Person[] {
+    return this.on ? (this.room?.players.filter(p => p.voice && p.id !== this.id) ?? []) : [];
+  }
+  setLevel(name: string, level: number) {
+    setVoiceLevel(name, level);
+    this.levels();
+    this.ports.changed();
+  }
   /** For the game on screen: see GameContext.hearing. */
-  hearing(of: ((id: number) => Hearing) | null) { this.shape = of; this.levels(); }
+  hearing(of: ((id: number) => Hearing) | null) {
+    this.shape = of;
+    this.levels();
+  }
 
   private levels(): void {
     const { shape } = this;
     for (const { id, name } of this.others()) {
-      const level = gainOf(voiceLevel(name)), p = this.peers.get(id);
+      const level = gainOf(voiceLevel(name));
+      const p = this.peers.get(id);
       let sound = PLAIN;
-      if (shape) try { sound = soundOf(shape(id), 1); } catch (e) { this.shape = null; reportError('voice hearing', e); return this.levels(); }
+      if (shape) {
+        try {
+          sound = soundOf(shape(id), 1);
+        } catch (e) {
+          this.shape = null;
+          reportError('voice hearing', e);
+          return this.levels();
+        }
+      }
       if (p) p.earshot = sound.gain >= HEARD;
       if (level !== 1) sound = { ...sound, gain: sound.gain * level };
       if ((shape || (sound.gain && sound.gain !== 1)) && !this.mixer) this.startMixer();
@@ -337,35 +534,62 @@ export class Voice {
   }
   private startMixer() {
     try {
-      const m = this.mixer = new AudioContext({ latencyHint: 'interactive' });
-      m.onstatechange = () => { if (this.mixer === m) this.levels(); };
+      const m = (this.mixer = new AudioContext({ latencyHint: 'interactive' }));
+      m.onstatechange = () => {
+        if (this.mixer === m) this.levels();
+      };
       void m.resume().catch(() => {});
-    } catch { /* they stay at their normal level */ }
+    } catch {
+      /* they stay at their normal level */
+    }
   }
-  private say() { this.ports.send({ t: 'call', on: this.on, muted: this.muted }); }
-  private drop() { for (const p of this.peers.values()) p.close(); this.peers.clear(); this.call = 0; }
+  private say() {
+    this.ports.send({ t: 'call', on: this.on, muted: this.muted });
+  }
+  private drop() {
+    for (const p of this.peers.values()) p.close();
+    this.peers.clear();
+    this.call = 0;
+  }
   /** Has a connection to everyone else in the call, and no one who isn't. */
   private match() {
     if (!this.on || !this.call || !this.room) return;
     const there = new Map(this.room.players.filter(p => p.voice && p.id !== this.id).map(p => [p.id, p.voice!]));
-    for (const [id, p] of this.peers) if (!there.has(id)) { p.close(); this.peers.delete(id); }
-    for (const [id, call] of there) if (this.peers.get(id)?.call !== call) this.add(id, call);
+    for (const [id, p] of this.peers) {
+      if (!there.has(id)) {
+        p.close();
+        this.peers.delete(id);
+      }
+    }
+    for (const [id, call] of there) {
+      if (this.peers.get(id)?.call !== call) this.add(id, call);
+    }
     this.levels();
   }
   private add(id: number, call: number) {
     const mine = this.call;
     this.peers.get(id)?.close();
-    const p = new Peer(call, mine > call, this.mic, this.relay, n => this.ports.send({ t: 'signal', to: id, call, mine, data: JSON.stringify(n) }), () => this.ports.changed());
+    const p = new Peer(
+      call,
+      mine > call,
+      this.mic,
+      this.relay,
+      n => this.ports.send({ t: 'signal', to: id, call, mine, data: JSON.stringify(n) }),
+      () => this.ports.changed(),
+    );
     this.peers.set(id, p);
     this.levels();
     return p;
   }
   private measure(mic: MediaStream) {
     try {
-      const ctx = new AudioContext(), node = ctx.createAnalyser();
+      const ctx = new AudioContext();
+      const node = ctx.createAnalyser();
       ctx.createMediaStreamSource(mic).connect(node);
       this.meter = { ctx, node, data: new Float32Array(node.fftSize) };
-    } catch { /* only the picture of their own voice is lost */ }
+    } catch {
+      /* only the picture of their own voice is lost */
+    }
   }
   private watch() {
     // A tab can disappear without pagehide, even hours into a call.
@@ -375,22 +599,34 @@ export class Voice {
     if (this.meter && !this.muted) {
       const { node, data } = this.meter;
       node.getFloatTimeDomainData(data);
-      if (Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length) > LOUD) { this.spoke = now; this.ports.spoke(); }
+      if (Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length) > LOUD) {
+        this.spoke = now;
+        this.ports.spoke();
+      }
     }
     for (const p of this.peers.values()) {
-      if (p.connected) { if (p.level() > LOUD) p.heard = now; continue; }
+      if (p.connected) {
+        if (p.level() > LOUD) p.heard = now;
+        continue;
+      }
       if (now - p.tried < RETRY) continue;
       p.gaveUp();
-      if (p.offers) p.offer(); else p.tried = now;
+      if (p.offers) p.offer();
+      else p.tried = now;
       this.ports.changed();
     }
     this.show();
   }
-  /** Lights up whoever is speaking, wherever they are on the page. Straight to the page, as it changes too often to draw everything again. */
+  /**
+   * Lights up whoever is speaking, wherever they are on the page. Straight to the page, as it changes too often to draw
+   * everything again.
+   */
   private show() {
     const now = performance.now() / 1000;
     for (const e of document.querySelectorAll<HTMLElement>('[data-who]')) {
-      const id = Number(e.dataset.who), peer = this.peers.get(id), at = id === this.id ? this.spoke : peer?.earshot ? peer.heard : -1;
+      const id = Number(e.dataset.who);
+      const peer = this.peers.get(id);
+      const at = id === this.id ? this.spoke : peer?.earshot ? peer.heard : -1;
       e.toggleAttribute('data-speaking', this.on && at >= 0 && now - at < HOLD && this.talk(id) === 'on');
     }
   }

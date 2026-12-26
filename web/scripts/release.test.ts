@@ -1,4 +1,5 @@
-// What a change needs is told from these names, so a file of the server's that they miss would leave an old server running.
+// What a change needs is told from these names, so a file of the server's that they miss would leave an old server
+// running.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -16,17 +17,42 @@ test('every file Node loads to run the server is among its files, and what only 
     registerHooks({ load(url, context, next) { console.log('LOADED ' + url); return next(url, context); } });
     setTimeout(() => process.exit(0), 200).unref();`;
   const run = `await import(${JSON.stringify(pathToFileURL(join(root, 'shared/server/main.ts')).href)}); process.exit(0);`;
-  const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(rig), '--input-type=module', '-e', run], { env: { ...process.env, PORT: '0', LOG_DIR: '' }, maxBuffer: 1 << 26 });
-  const loaded = stdout.split('\n').filter(l => l.startsWith('LOADED file:')).map(l => fileURLToPath(l.slice(7).split('?')[0])).filter(f => !f.includes('node_modules'));
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    ['--import', 'data:text/javascript,' + encodeURIComponent(rig), '--input-type=module', '-e', run],
+    { env: { ...process.env, PORT: '0', LOG_DIR: '' }, maxBuffer: 1 << 26 },
+  );
+  const loaded = stdout
+    .split('\n')
+    .filter(l => l.startsWith('LOADED file:'))
+    .map(l => fileURLToPath(l.slice(7).split('?')[0]))
+    .filter(f => !f.includes('node_modules'));
   assert.ok(loaded.length > 50, `only ${loaded.length} loaded`);
-  assert.deepEqual(loaded.filter(f => !traced.includes(f)), []);
+  assert.deepEqual(
+    loaded.filter(f => !traced.includes(f)),
+    [],
+  );
   const has = (f: string) => traced.includes(join(root, f));
-  for (const f of ['shared/protocol.ts', 'games/boom-party/rules.ts', 'games/paintball/physics.ts', 'engine/world.ts', 'games/paintball/levels/old-town.json']) assert.ok(has(f), f);
-  for (const f of ['shared/client/main.tsx', 'games/boom-party/client.ts', 'engine/scene.ts', 'shared/client/style.css']) assert.ok(!has(f), f);
+  for (const f of [
+    'shared/protocol.ts',
+    'games/boom-party/rules.ts',
+    'games/paintball/physics.ts',
+    'engine/world.ts',
+    'games/paintball/levels/old-town.json',
+  ])
+    assert.ok(has(f), f);
+  for (const f of [
+    'shared/client/main.tsx',
+    'games/boom-party/client.ts',
+    'engine/scene.ts',
+    'shared/client/style.css',
+  ])
+    assert.ok(!has(f), f);
 });
 
 test('only packages the server installs count as its own', () => {
-  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')), names = installed(lock).map(([n]) => n);
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+  const names = installed(lock).map(([n]) => n);
   for (const n of ['ws', 'fastify', 'zod']) assert.ok(names.includes('node_modules/' + n), n);
   for (const n of ['three', 'vite']) assert.ok(!names.includes('node_modules/' + n), n);
 });

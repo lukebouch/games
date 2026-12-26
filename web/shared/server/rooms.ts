@@ -25,11 +25,21 @@ export class RoomManager {
   private creates = new Window(LIMITS.createsPer10Min, 600_000);
   private waiting = new Map<string, Set<Ready>>();
 
-  constructor(options: Options) { this.options = options; }
-  get size() { return this.rooms.size; }
-  get(code: string) { return this.rooms.get(code); }
-  values() { return this.rooms.values(); }
-  sweep() { this.creates.sweep(); }
+  constructor(options: Options) {
+    this.options = options;
+  }
+  get size() {
+    return this.rooms.size;
+  }
+  get(code: string) {
+    return this.rooms.get(code);
+  }
+  values() {
+    return this.rooms.values();
+  }
+  sweep() {
+    this.creates.sweep();
+  }
 
   private newCode() {
     for (;;) {
@@ -55,7 +65,8 @@ export class RoomManager {
     if (back) return 'That room has closed.';
     const refusal = this.creationRefusal();
     if (refusal) return refusal;
-    if ([...this.creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return 'Your network has too many open rooms. Close one, or wait a minute.';
+    if ([...this.creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp)
+      return 'Your network has too many open rooms. Close one, or wait a minute.';
     if (!this.creates.take(ip)) return 'Too many new rooms. Try again in a few minutes.';
     const { playable, log, keep } = this.options;
     const room = this.register(new Room(code || this.newCode(), playable(), undefined, log, keep));
@@ -68,7 +79,9 @@ export class RoomManager {
     const { playable, log, keep, monitoring } = this.options;
     const game = playable().find(g => g.info.id === 'paintball' && g.playlist);
     if (!game) return 'Quick Play is unavailable right now.';
-    const back = token && [...this.values()].find(r => r.playlist && r.players.some(p => p.token === token && p.gone !== Infinity));
+    const back =
+      token &&
+      [...this.values()].find(r => r.playlist && r.players.some(p => p.token === token && p.gone !== Infinity));
     if (back) return { room: back, token };
     const target = fullest(this.values(), game.info.id);
     if (target) return { room: target };
@@ -81,7 +94,9 @@ export class RoomManager {
 
   get quickPlayers() {
     let n = 0;
-    for (const r of this.values()) if (r.playlist) n += r.population;
+    for (const r of this.values()) {
+      if (r.playlist) n += r.population;
+    }
     return n;
   }
 
@@ -124,13 +139,21 @@ export class RoomManager {
   restore(saved: SavedRoom[]) {
     const { playable, log, keep } = this.options;
     for (const s of saved) {
-      try { this.register(Room.restore(s, playable(), undefined, log, keep)); }
-      catch (e) { log('error', 'room.restore.failed', { room: s.code, ...errorOf(e) }); }
+      try {
+        this.register(Room.restore(s, playable(), undefined, log, keep));
+      } catch (e) {
+        log('error', 'room.restore.failed', { room: s.code, ...errorOf(e) });
+      }
     }
   }
 
   save() {
-    if (this.options.monitoring) for (const r of this.values()) r.abandoned('Server restart');
-    return [...this.values()].filter(r => !r.playlist).map(r => r.save()).filter(r => r.players.length);
+    if (this.options.monitoring) {
+      for (const r of this.values()) r.abandoned('Server restart');
+    }
+    return [...this.values()]
+      .filter(r => !r.playlist)
+      .map(r => r.save())
+      .filter(r => r.players.length);
   }
 }

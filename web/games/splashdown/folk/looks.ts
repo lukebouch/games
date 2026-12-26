@@ -5,4 +5,16 @@ import { arthur, enid, leader, norman, plum, scouts } from './looks/park.ts';
 import { nell, wick } from './looks/shore.ts';
 import { dolly, oompah, ottoline } from './looks/town.ts';
 
-export const LOOKS: readonly (readonly Look[])[] = [[plum], [wick], [dolly], [enid, arthur], [ottoline], [nell], [gus], [norman], [leader, ...scouts], [hetty], [oompah]];
+export const LOOKS: readonly (readonly Look[])[] = [
+  [plum],
+  [wick],
+  [dolly],
+  [enid, arthur],
+  [ottoline],
+  [nell],
+  [gus],
+  [norman],
+  [leader, ...scouts],
+  [hetty],
+  [oompah],
+];

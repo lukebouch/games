@@ -9,13 +9,25 @@ const town = () => worldOf(MAPS.findIndex(m => m.name === 'Harbour Town'));
 
 test('Harbour Town keeps both island shafts dry and the basin round them wet', () => {
   const w = town();
-  for (const [x, z] of [[-46, 3], [8, 3]]) assert.equal(waterAt(w, x, -0.6, z), undefined, `water at ${x}, ${z}`);
-  for (const [x, z] of [[-30, 0], [-60, 0], [30, 0], [-46, 12], [8, -16]]) assert.equal(waterAt(w, x, -0.8, z), -0.6, `no water at ${x}, ${z}`);
+  for (const [x, z] of [
+    [-46, 3],
+    [8, 3],
+  ])
+    assert.equal(waterAt(w, x, -0.6, z), undefined, `water at ${x}, ${z}`);
+  for (const [x, z] of [
+    [-30, 0],
+    [-60, 0],
+    [30, 0],
+    [-46, 12],
+    [8, -16],
+  ])
+    assert.equal(waterAt(w, x, -0.8, z), -0.6, `no water at ${x}, ${z}`);
 });
 
 /** Stand someone on the roof at `from` and walk them to `to`, never dropping below the roof they started on. */
 function cross(from: [number, number, number], to: [number, number]) {
-  const w = town(), b = P.newBody(from[0], from[1] + 0.5, from[2]);
+  const w = town();
+  const b = P.newBody(from[0], from[1] + 0.5, from[2]);
   for (let t = 0; t < 30; t++) P.step(w, b, K.IDLE);
   const roof = b.y;
   assert.ok(b.ground && Math.abs(roof - from[1]) < 1, `no roof to stand on at ${from}: landed at ${b.y}`);

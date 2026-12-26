@@ -17,60 +17,118 @@ import { GameSettings, openRoomSettings, type In } from './settings.tsx';
 
 const at = ({ s, room }: In) => ({ room, id: s.id, admin: s.admin });
 
-export const Tiles = ({ code }: { code: string }) => <>{[...code].map((c, i) => <i key={i}>{c}</i>)}</>;
+export const Tiles = ({ code }: { code: string }) => (
+  <>
+    {[...code].map((c, i) => (
+      <i key={i}>{c}</i>
+    ))}
+  </>
+);
 
 // ---- who is here ----
 function Seat({ p, me, host, talk }: { p: Person; me: boolean; host: boolean; talk: Talk }) {
-  return <li class={p.connected ? '' : 'away'} data-who={p.id} style={{ '--c': COLORS[p.color] }}>
-    <i /><TalkMark talk={talk} /><b>{p.name}</b><small>{[me && 'You', host && 'Host', !p.connected && 'Away'].filter(Boolean).join(', ')}</small>
-  </li>;
+  return (
+    <li class={p.connected ? '' : 'away'} data-who={p.id} style={{ '--c': COLORS[p.color] }}>
+      <i />
+      <TalkMark talk={talk} />
+      <b>{p.name}</b>
+      <small>{[me && 'You', host && 'Host', !p.connected && 'Away'].filter(Boolean).join(', ')}</small>
+    </li>
+  );
 }
 /** On a small screen the room folds away under one button, and its code is in the bar at the top. */
 export function Party({ s, room, v }: In & { v: Voice }) {
-  const [open, setOpen] = useState(false), n = room.players.length;
-  return <>
-  {!s.spectating && <HomeTip />}
-  <button id="roomfold" aria-expanded={open} aria-controls="party-room" onClick={() => setOpen(!open)}>{`Room · ${n} ${n === 1 ? 'player' : 'players'}`}<span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
-  <div id="party-room" class={open ? 'open' : ''}>
-  <div id="invite">
-    <p>Room code<span id="crowd">{crowd(room)}</span></p><div class="tiles" id="bigcode"><Tiles code={s.code} /></div>
-    <Copy id="copy" link={() => inviteLink(s.code)}>Copy invite link</Copy><Copy id="copywatch" link={() => watchLink(s.code)}>Copy spectator link</Copy>
-    {!s.spectating && <CastTv s={s} />}
-    <button id="openroom" aria-haspopup="dialog" onClick={openRoomSettings}>Room settings</button>
-  </div>
-  <ul id="seats" aria-label="Players">
-    {room.players.map(p => <Seat key={p.id} p={p} me={p.id === s.id} host={p.id === room.host} talk={v.talk(p.id)} />)}
-  </ul>
-  </div>
-</>;
+  const [open, setOpen] = useState(false);
+  const n = room.players.length;
+  return (
+    <>
+      {!s.spectating && <HomeTip />}
+      <button id="roomfold" aria-expanded={open} aria-controls="party-room" onClick={() => setOpen(!open)}>
+        {`Room · ${n} ${n === 1 ? 'player' : 'players'}`}
+        <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </button>
+      <div id="party-room" class={open ? 'open' : ''}>
+        <div id="invite">
+          <p>
+            Room code<span id="crowd">{crowd(room)}</span>
+          </p>
+          <div class="tiles" id="bigcode">
+            <Tiles code={s.code} />
+          </div>
+          <Copy id="copy" link={() => inviteLink(s.code)}>
+            Copy invite link
+          </Copy>
+          <Copy id="copywatch" link={() => watchLink(s.code)}>
+            Copy spectator link
+          </Copy>
+          {!s.spectating && <CastTv s={s} />}
+          <button id="openroom" aria-haspopup="dialog" onClick={openRoomSettings}>
+            Room settings
+          </button>
+        </div>
+        <ul id="seats" aria-label="Players">
+          {room.players.map(p => (
+            <Seat key={p.id} p={p} me={p.id === s.id} host={p.id === room.host} talk={v.talk(p.id)} />
+          ))}
+        </ul>
+      </div>
+    </>
+  );
 }
 
 // ---- choosing a game ----
 /** A game's box, as on the shelf. Its art is our own file, bundled at build time. */
-const Cover = ({ g, note }: { g: Manifest; note: string }) => <>
-  <div class="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: g.art }} />
-  {g.author && <i class="author">by <em>{g.author}</em></i>}
-  <div class="caption"><b>{g.info.name}</b><span>{g.info.tagline}</span><small>{note}</small></div>
-</>;
+const Cover = ({ g, note }: { g: Manifest; note: string }) => (
+  <>
+    <div class="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: g.art }} />
+    {g.author && (
+      <i class="author">
+        by <em>{g.author}</em>
+      </i>
+    )}
+    <div class="caption">
+      <b>{g.info.name}</b>
+      <span>{g.info.tagline}</span>
+      <small>{note}</small>
+    </div>
+  </>
+);
 /** Games by somebody else (Manifest.author) are folded away under a button, below ours. */
 export function Pick({ s, room }: In) {
-  const [open, setOpen] = useState(false), host = runs(at({ s, room })), others = games.filter(g => g.author);
-  const pick = (g: Manifest) => { void partOf(g)().catch(() => {}); s.send({ t: 'pick', game: g.info.id, settings: picks(g.info).get() }); };
+  const [open, setOpen] = useState(false);
+  const host = runs(at({ s, room }));
+  const others = games.filter(g => g.author);
+  const pick = (g: Manifest) => {
+    void partOf(g)().catch(() => {});
+    s.send({ t: 'pick', game: g.info.id, settings: picks(g.info).get() });
+  };
   const cover = (g: Manifest) => {
     const why = blocked(room, g.info);
     // One that doesn't fit still opens, to read how to play and set it up.
-    return <button key={g.info.id} class={why ? 'cover unfit' : 'cover'} disabled={!host} onClick={() => pick(g)}><Cover g={g} note={why || range(g.info.players)} /></button>;
+    return (
+      <button key={g.info.id} class={why ? 'cover unfit' : 'cover'} disabled={!host} onClick={() => pick(g)}>
+        <Cover g={g} note={why || range(g.info.players)} />
+      </button>
+    );
   };
-  return <>
-    <h2 id="pickhead">{host ? 'Choose a game' : `${hostName(room)} is choosing a game`}</h2>
-    <div id="shelf">
-      <div class="covers">{games.filter(g => !g.author).map(cover)}</div>
-      {others.length > 0 && <>
-        <button id="othersfold" aria-expanded={open} aria-controls="others" onClick={() => setOpen(!open)}>Games by others<span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
-        <div id="others" class="covers" hidden={!open}>{others.map(cover)}</div>
-      </>}
-    </div>
-  </>;
+  return (
+    <>
+      <h2 id="pickhead">{host ? 'Choose a game' : `${hostName(room)} is choosing a game`}</h2>
+      <div id="shelf">
+        <div class="covers">{games.filter(g => !g.author).map(cover)}</div>
+        {others.length > 0 && (
+          <>
+            <button id="othersfold" aria-expanded={open} aria-controls="others" onClick={() => setOpen(!open)}>
+              Games by others<span aria-hidden="true">{open ? '▴' : '▾'}</span>
+            </button>
+            <div id="others" class="covers" hidden={!open}>
+              {others.map(cover)}
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
 }
 
 // ---- setting it up ----
@@ -79,30 +137,105 @@ function learn() {
   e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   e.focus({ preventScroll: true });
 }
-const GEAR = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z';
-/** Keyed by its game, so each one starts afresh. The page is about the game: its cover, what it is, and how to play. Settings are in a dialog behind the gear, which everyone can open and only the host or an admin can change. */
+const GEAR =
+  'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z';
+/**
+ * Keyed by its game, so each one starts afresh. The page is about the game: its cover, what it is, and how to play.
+ * Settings are in a dialog behind the gear, which everyone can open and only the host or an admin can change.
+ */
 export function Setup({ s, room, g }: In & { g: Manifest }) {
-  const { info } = g, host = runs(at({ s, room })), why = blocked(room, info), key = same([room.settings, host]), howto = useRef<HTMLElement>(null), box = useRef<HTMLDialogElement>(null), [open, setOpen] = useState(false), flush = useRef(() => {});
+  const { info } = g;
+  const host = runs(at({ s, room }));
+  const why = blocked(room, info);
+  const key = same([room.settings, host]);
+  const howto = useRef<HTMLElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const flush = useRef(() => {});
   useLayoutEffect(() => teach(howto.current!, info.name, partOf(g), () => room.settings), [key]);
-  useLayoutEffect(() => { const box = howto.current!; return () => clear(box); }, []);
+  useLayoutEffect(() => {
+    const box = howto.current!;
+    return () => clear(box);
+  }, []);
   // The match started, or the host changed, while it was open.
-  useEffect(() => { if (room.phase !== 'setup') box.current?.close(); }, [room.phase]);
-  return <>
-    <button id="change" hidden={!host} onClick={() => s.send({ t: 'pick', game: '' })}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H4m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>Back to games</button>
-    <div id="chosen">
-      <Cover g={g} note={range(info.players)} />
-      <div id="play">
-        <div id="go">
-          {host && <button id="start" class="go" disabled={!!why} onClick={() => { flush.current(); s.send({ t: 'start' }); }}>{headcount(room) > 1 || why ? 'Start game' : 'Practice alone'}</button>}
-          {!host && <p id="wait" role="status">{why || `Waiting for ${hostName(room)} to start`}</p>}
-          <button id="gear" title="Settings" aria-label="Settings" aria-haspopup="dialog" onClick={() => { box.current!.showModal(); setOpen(true); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={GEAR} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+  useEffect(() => {
+    if (room.phase !== 'setup') box.current?.close();
+  }, [room.phase]);
+  return (
+    <>
+      <button id="change" hidden={!host} onClick={() => s.send({ t: 'pick', game: '' })}>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path
+            d="M17 10H4m6-6-6 6 6 6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Back to games
+      </button>
+      <div id="chosen">
+        <Cover g={g} note={range(info.players)} />
+        <div id="play">
+          <div id="go">
+            {host && (
+              <button
+                id="start"
+                class="go"
+                disabled={!!why}
+                onClick={() => {
+                  flush.current();
+                  s.send({ t: 'start' });
+                }}
+              >
+                {headcount(room) > 1 || why ? 'Start game' : 'Practice alone'}
+              </button>
+            )}
+            {!host && (
+              <p id="wait" role="status">
+                {why || `Waiting for ${hostName(room)} to start`}
+              </p>
+            )}
+            <button
+              id="gear"
+              title="Settings"
+              aria-label="Settings"
+              aria-haspopup="dialog"
+              onClick={() => {
+                box.current!.showModal();
+                setOpen(true);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d={GEAR}
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+          {host && why && (
+            <p id="why" role="status">
+              {why}
+            </p>
+          )}
         </div>
-        {host && why && <p id="why" role="status">{why}</p>}
+        <p id="about">{info.about}</p>
+        <div id="more">
+          <button id="learn" onClick={learn}>
+            How to play
+          </button>
+          <Journal room={room} />
+        </div>
       </div>
-      <p id="about">{info.about}</p>
-      <div id="more"><button id="learn" onClick={learn}>How to play</button><Journal room={room} /></div>
-    </div>
-    <GameSettings s={s} room={room} g={g} box={box} open={open} flush={flush} closed={() => setOpen(false)} />
-    <article id="howto" tabIndex={-1} ref={howto} />
-  </>;
+      <GameSettings s={s} room={room} g={g} box={box} open={open} flush={flush} closed={() => setOpen(false)} />
+      <article id="howto" tabIndex={-1} ref={howto} />
+    </>
+  );
 }

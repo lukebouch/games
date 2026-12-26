@@ -10,5 +10,11 @@ export const ARMS: Record<Odd, Arm> = {
   [BOUNCER]: { sound: sproing, hop: boink, ball: FLYING[BOUNCER] },
   [BUBBLES]: { sound: blow, land: burst, ball: FLYING[BUBBLES] },
   [SLINGSHOT]: { sound: twang, burst: slosh, ball: FLYING[SLINGSHOT] },
-  [DROPS]: { sound: tsk, ball: (r, _, age, seed) => { const s = 0.1 + seed % 3 * 0.02; r.rx(age * 5).box(s, s, s * 1.5, WATER[seed % 3]); } },
+  [DROPS]: {
+    sound: tsk,
+    ball: (r, _, age, seed) => {
+      const s = 0.1 + (seed % 3) * 0.02;
+      r.rx(age * 5).box(s, s, s * 1.5, WATER[seed % 3]);
+    },
+  },
 };

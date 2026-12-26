@@ -9,7 +9,8 @@ export const robotId = (n: number) => (-1 - n > SPECTATOR ? -1 - n : -2 - n);
 export const robotOf = (id: number) => (id > SPECTATOR ? -1 - id : -2 - id);
 export const isRobot = (id: number) => id < 0 && id !== SPECTATOR;
 /** For sorting ties: people as they joined, then robots as they were made. */
-export const byId = (a: { id: number }, b: { id: number }) => +(a.id < 0) - +(b.id < 0) || Math.abs(a.id) - Math.abs(b.id);
+export const byId = (a: { id: number }, b: { id: number }) =>
+  +(a.id < 0) - +(b.id < 0) || Math.abs(a.id) - Math.abs(b.id);
 /** A robot's name by its id alone, so browsers needn't be told it. */
 export const robotName = (names: readonly string[], id: number) => names[robotOf(id) % names.length];
 /** A name nobody has yet, for a game that tells browsers its robots' names. */

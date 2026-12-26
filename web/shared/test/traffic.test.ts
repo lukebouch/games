@@ -8,7 +8,10 @@ const enter = (room: Room, token = 'token') => room.join('Private', token, () =>
 
 test('traffic counts payload bytes and complete messages, with one elapsed interval for all reads', () => {
   let now = 0;
-  const traffic = new Traffic(() => now), room = new Room('ABC', []), p = enter(room), ws = socket();
+  const traffic = new Traffic(() => now);
+  const room = new Room('ABC', []);
+  const p = enter(room);
+  const ws = socket();
   traffic.join(ws, room, p);
   traffic.received(ws, Buffer.from('é🦊'));
   traffic.input(ws);
@@ -19,10 +22,14 @@ test('traffic counts payload bytes and complete messages, with one elapsed inter
   traffic.sent(ws, 'a🙂', false);
   now = 1250;
   traffic.sample([room]);
-  const player = traffic.player(room, p), all = traffic.room(room);
+  const player = traffic.player(room, p);
+  const all = traffic.room(room);
   for (const m of [player, all]) {
     assert.deepEqual([m.bytesIn, m.messagesIn, m.bytesOut, m.messagesOut], [10, 3, 8, 2]);
-    assert.deepEqual([m.bytesInPerSecond, m.messagesInPerSecond, m.bytesOutPerSecond, m.messagesOutPerSecond], [8, 2.4, 6.4, 1.6]);
+    assert.deepEqual(
+      [m.bytesInPerSecond, m.messagesInPerSecond, m.bytesOutPerSecond, m.messagesOutPerSecond],
+      [8, 2.4, 6.4, 1.6],
+    );
     assert.deepEqual([m.inputs, m.lastInputAt, m.lastReceivedAt], [1, 0, 300]);
     assert.ok(Object.values(m).every(v => v === null || Number.isFinite(v)));
   }
@@ -46,10 +53,17 @@ test('traffic counts payload bytes and complete messages, with one elapsed inter
 
 test('spectators and TVs contribute to their current room, including live queues and answered heartbeats', () => {
   let now = 0;
-  const traffic = new Traffic(() => now), a = new Room('AAA', []), b = new Room('BBB', []);
-  const p = enter(a), ws = socket(4), fan = socket(5), tv = socket(6);
+  const traffic = new Traffic(() => now);
+  const a = new Room('AAA', []);
+  const b = new Room('BBB', []);
+  const p = enter(a);
+  const ws = socket(4);
+  const fan = socket(5);
+  const tv = socket(6);
   traffic.sent(tv, 'idle', false);
-  traffic.join(ws, a, p); traffic.join(fan, a); traffic.join(tv, a);
+  traffic.join(ws, a, p);
+  traffic.join(fan, a);
+  traffic.join(tv, a);
   traffic.pong(ws); // unsolicited
   assert.equal(traffic.room(a).avgRttMs, null);
   for (const s of [ws, fan, tv]) {
@@ -58,15 +72,20 @@ test('spectators and TVs contribute to their current room, including live queues
     traffic.received(s, Buffer.from('request'));
     traffic.resync(s);
   }
-  now = 20; traffic.pong(ws);
-  now = 80; traffic.pong(ws); traffic.pong(tv);
-  const all = traffic.room(a), one = traffic.player(a, p);
+  now = 20;
+  traffic.pong(ws);
+  now = 80;
+  traffic.pong(ws);
+  traffic.pong(tv);
+  const all = traffic.room(a);
+  const one = traffic.player(a, p);
   assert.deepEqual([all.queuedBytes, all.rttSamples, all.avgRttMs, all.maxRttMs], [15, 2, 50, 80]);
   assert.deepEqual([all.bytesOut, all.bytesIn, all.resyncRequests], [12, 21, 3]);
   assert.deepEqual([one.queuedBytes, one.rttMs, one.bytesOut, one.bytesIn, one.resyncRequests], [4, 20, 4, 7, 1]);
   traffic.ping(tv);
   traffic.join(tv, b);
-  now += 50; traffic.pong(tv);
+  now += 50;
+  traffic.pong(tv);
   tv.bufferedAmount = 7;
   traffic.sent(tv, 'hello', false);
   traffic.leave(fan, true);
@@ -87,30 +106,48 @@ test('spectators and TVs contribute to their current room, including live queues
 });
 
 test('replacements and reconnects keep totals, while late callbacks cannot affect the new connection', () => {
-  const traffic = new Traffic(), room = new Room('ABC', []), p = enter(room);
-  const old = socket(90), current = socket(8), back = socket(2);
+  const traffic = new Traffic();
+  const room = new Room('ABC', []);
+  const p = enter(room);
+  const old = socket(90);
+  const current = socket(8);
+  const back = socket(2);
   traffic.join(old, room, p);
   traffic.sent(old, 'first', false);
   traffic.ping(old);
   traffic.join(current, room, p);
-  traffic.pong(old); traffic.received(old, Buffer.from('late')); traffic.input(old);
-  traffic.sent(old, 'late', false); traffic.resync(old); traffic.blocked(old); traffic.leave(old, true);
+  traffic.pong(old);
+  traffic.received(old, Buffer.from('late'));
+  traffic.input(old);
+  traffic.sent(old, 'late', false);
+  traffic.resync(old);
+  traffic.blocked(old);
+  traffic.leave(old, true);
   const m = traffic.player(room, p);
-  assert.deepEqual([m.queuedBytes, m.rttMs, m.bytesIn, m.bytesOut, m.inputs, m.resyncRequests, m.blockedViews], [8, null, 0, 5, 0, 0, 0]);
+  assert.deepEqual(
+    [m.queuedBytes, m.rttMs, m.bytesIn, m.bytesOut, m.inputs, m.resyncRequests, m.blockedViews],
+    [8, null, 0, 5, 0, 0, 0],
+  );
   assert.deepEqual([m.disconnections, m.reconnections], [0, 1]);
   traffic.sent(current, 'next', false);
-  traffic.leave(current, true); traffic.leave(current, true);
+  traffic.leave(current, true);
+  traffic.leave(current, true);
   assert.equal(traffic.player(room, p).queuedBytes, 0);
   traffic.join(back, room, p);
-  traffic.leave(back); traffic.leave(back, true);
+  traffic.leave(back);
+  traffic.leave(back, true);
   for (const n of [traffic.room(room), traffic.player(room, p)]) {
     assert.deepEqual([n.bytesOut, n.disconnections, n.reconnections, n.queuedBytes], [9, 1, 2, 0]);
   }
 });
 
 test('a Quick Play transfer and a reused room code start fresh even with the same player id', () => {
-  const traffic = new Traffic(), a = new Room('quick-a', []), b = new Room('quick-b', []), ws = socket(3);
-  const first = enter(a), next = enter(b);
+  const traffic = new Traffic();
+  const a = new Room('quick-a', []);
+  const b = new Room('quick-b', []);
+  const ws = socket(3);
+  const first = enter(a);
+  const next = enter(b);
   assert.equal(first.id, next.id);
   traffic.join(ws, a, first);
   traffic.sent(ws, 'first', false);
@@ -126,7 +163,9 @@ test('a Quick Play transfer and a reused room code start fresh even with the sam
   traffic.close(a);
   assert.equal(traffic.room(b).queuedBytes, 3);
 
-  const old = new Room('ABC', []), fresh = new Room('ABC', []), tv = socket(9);
+  const old = new Room('ABC', []);
+  const fresh = new Room('ABC', []);
+  const tv = socket(9);
   traffic.join(tv, old);
   traffic.sent(tv, 'old', false);
   traffic.close(old);
@@ -139,20 +178,32 @@ test('a Quick Play transfer and a reused room code start fresh even with the sam
 });
 
 test('several slow checks cost one blocked view per connection per tick, and closing sockets send nothing', () => {
-  const traffic = new Traffic(), room = new Room('ABC', []), p = enter(room), ws = socket(), fan = socket();
-  traffic.join(ws, room, p); traffic.join(fan, room);
-  traffic.blocked(ws); traffic.blocked(ws); traffic.blocked(fan);
+  const traffic = new Traffic();
+  const room = new Room('ABC', []);
+  const p = enter(room);
+  const ws = socket();
+  const fan = socket();
+  traffic.join(ws, room, p);
+  traffic.join(fan, room);
+  traffic.blocked(ws);
+  traffic.blocked(ws);
+  traffic.blocked(fan);
   traffic.nextTick();
   traffic.blocked(ws);
   traffic.sent(ws, 'room', true);
-  traffic.ping(ws); traffic.pong(ws);
+  traffic.ping(ws);
+  traffic.pong(ws);
   ws.readyState = 2;
   ws.bufferedAmount = 99;
   traffic.sent(ws, 'late', true);
-  traffic.nextTick(); traffic.blocked(ws);
+  traffic.nextTick();
+  traffic.blocked(ws);
   assert.equal(traffic.room(room).blockedViews, 3);
   assert.equal(traffic.room(room).queuedBytes, 0);
   assert.equal(traffic.room(room).rttSamples, 0);
   const m = traffic.player(room, p);
-  assert.deepEqual([m.blockedViews, m.slowSends, m.messagesOut, m.bytesOut, m.queuedBytes, m.rttMs], [2, 1, 1, 4, 0, null]);
+  assert.deepEqual(
+    [m.blockedViews, m.slowSends, m.messagesOut, m.bytesOut, m.queuedBytes, m.rttMs],
+    [2, 1, 1, 4, 0, null],
+  );
 });

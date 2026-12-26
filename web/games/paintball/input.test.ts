@@ -7,13 +7,17 @@ import { read } from './wire.ts';
 
 test('letting go of one of two keys that do the same leaves it held', () => {
   const keys = new Set(['KeyC', 'ShiftLeft', 'KeyW', 'ArrowUp']);
-  keys.delete('ShiftLeft'); keys.delete('KeyW');
+  keys.delete('ShiftLeft');
+  keys.delete('KeyW');
   assert.deepEqual([...heldOf(keys)].sort(), ['crouch', 'u']);
 });
-test('Ctrl does nothing, as Ctrl and W closes the tab', () => { assert.ok(!heldOf(['ControlLeft', 'ControlRight']).has('crouch')); });
+test('Ctrl does nothing, as Ctrl and W closes the tab', () => {
+  assert.ok(!heldOf(['ControlLeft', 'ControlRight']).has('crouch'));
+});
 
 test('relative mouse movement accumulates and losing eligibility cancels a pending order', () => {
-  const wheel = new Command(), sent: string[] = [];
+  const wheel = new Command();
+  const sent: string[] = [];
   wheel.send = order => sent.push(order);
   wheel.open('keys');
   assert.equal(wheel.source, null);
@@ -33,7 +37,8 @@ test('relative mouse movement accumulates and losing eligibility cancels a pendi
 });
 
 test('every sector accepts mouse, touch and stick, with a neutral centre and cancellation', () => {
-  const wheel = new Command(), sent: string[] = [];
+  const wheel = new Command();
+  const sent: string[] = [];
   wheel.send = order => sent.push(order);
   wheel.enabled = true;
   for (const source of ['keys', 'touch', 'pad'] as const) {
@@ -44,8 +49,12 @@ test('every sector accepts mouse, touch and stick, with a neutral centre and can
       wheel.close(source, true);
       assert.equal(sent.pop(), order);
     }
-    wheel.open(source); wheel.point(source, 0, 0); wheel.close(source, true);
-    wheel.open(source); wheel.point(source, 0, -d); wheel.close(source);
+    wheel.open(source);
+    wheel.point(source, 0, 0);
+    wheel.close(source, true);
+    wheel.open(source);
+    wheel.point(source, 0, -d);
+    wheel.close(source);
     assert.deepEqual(sent, []);
   }
 });

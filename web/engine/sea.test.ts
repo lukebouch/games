@@ -12,7 +12,12 @@ import { Spray } from './spray.ts';
 import type { Field } from './scene.ts';
 import type { Bounds, World } from './world.ts';
 
-const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+const run = <T>(g: Generator<number, T>): T => {
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
+};
 /** A pit of water 16 m across and `down` m deep, with a room of air at its bottom. */
 function pit(deep: boolean, down = 14): World {
   const k = new Kit({ name: 'Pit', w: 32, d: 32 });
@@ -20,35 +25,59 @@ function pit(deep: boolean, down = 14): World {
   k.dig(-8, -8, 8, 8, -down);
   k.water(-8, -8, 8, 8, -0.6);
   const w = k.done();
-  if (deep) { for (const q of w.water) q.deep = true; w.airs = [{ x0: -3, y0: -down, z0: -3, x1: 3, y1: -down + 3, z1: 3 }]; }
+  if (deep) {
+    for (const q of w.water) q.deep = true;
+    w.airs = [{ x0: -3, y0: -down, z0: -3, x1: 3, y1: -down + 3, z1: 3 }];
+  }
   return w;
 }
-const lowest = (b: Baked) => { let y = Infinity; for (let i = 1; i < b.pos.length; i += 3) y = Math.min(y, b.pos[i]); return y; };
+const lowest = (b: Baked) => {
+  let y = Infinity;
+  for (let i = 1; i < b.pos.length; i += 3) y = Math.min(y, b.pos[i]);
+  return y;
+};
 
 test('the bed and the whole of the sides are drawn under deep water, and neither under water nobody can dive in', () => {
-  const bed = (deep: boolean) => { const w = pit(deep), b = run(bake(w, true)); return { sides: lowest(b), ground: lowest(b.ground!.mesh), plain: lowest(run(bake(w))) }; };
+  const bed = (deep: boolean) => {
+    const w = pit(deep);
+    const b = run(bake(w, true));
+    return { sides: lowest(b), ground: lowest(b.ground!.mesh), plain: lowest(run(bake(w))) };
+  };
   // A side is lapped a little past its corner, so that no light shows through.
   const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.05, `${a} is not ${b}`);
-  const deep = bed(true), pond = bed(false);
-  near(deep.sides, -14); near(deep.ground, -14); near(deep.plain, -14);
-  assert.ok(pond.sides > -1); assert.ok(pond.ground > -0.05); assert.ok(pond.plain > -1);
+  const deep = bed(true);
+  const pond = bed(false);
+  near(deep.sides, -14);
+  near(deep.ground, -14);
+  near(deep.plain, -14);
+  assert.ok(pond.sides > -1);
+  assert.ok(pond.ground > -0.05);
+  assert.ok(pond.plain > -1);
 });
 
 test('streams that come down to the sea are part of it, and higher ones are not', () => {
   const level = seaLevel(pit(true));
   assert.equal(level, -0.6);
-  assert.ok(isSea(level, { y: Math.fround(-0.6) })); assert.ok(!isSea(level, { y: 2 })); assert.ok(!isSea(seaLevel(pit(false)), { y: -0.6 }));
+  assert.ok(isSea(level, { y: Math.fround(-0.6) }));
+  assert.ok(!isSea(level, { y: 2 }));
+  assert.ok(!isSea(seaLevel(pit(false)), { y: -0.6 }));
 });
 
 test('the surface knows how deep the sea under it is, and only whether other water is shallow', () => {
-  const deepest = (w: World) => Math.min(...waterPatches(w)[0].patches.flatMap(g => [...g.getAttribute('shallows').array]));
+  const deepest = (w: World) =>
+    Math.min(...waterPatches(w)[0].patches.flatMap(g => [...g.getAttribute('shallows').array]));
   assert.ok(Math.abs((1 - deepest(pit(true))) * 0.7 - 13.4) < 1e-3);
   assert.equal(deepest(pit(false)), 0);
 });
 
 test('the camera is under water below the swell, and not in a dry room down there or in a hole beside it', () => {
-  const s = new Sea(pit(true), -0.6), cam = new PerspectiveCamera();
-  const at = (x: number, y: number, z: number, t = 0) => { cam.position.set(x, y, z); s.look(cam, t); return [s.under, sea.mode.value]; };
+  const s = new Sea(pit(true), -0.6);
+  const cam = new PerspectiveCamera();
+  const at = (x: number, y: number, z: number, t = 0) => {
+    cam.position.set(x, y, z);
+    s.look(cam, t);
+    return [s.under, sea.mode.value];
+  };
   try {
     assert.deepEqual(at(5, 2, 5), [false, ABOVE]);
     assert.deepEqual(at(5, -4, 5), [true, BELOW]);
@@ -63,101 +92,216 @@ test('the camera is under water below the swell, and not in a dry room down ther
       assert.deepEqual(at(5, now + 0.01, 5, t), [false, CROSSING]);
       assert.deepEqual(at(5, now - 0.01, 5, t), [true, CROSSING]);
     }
-  } finally { s.dispose(); }
-  assert.equal(sea.mode.value, ABOVE); assert.ok(sea.level.value < -1e6);
+  } finally {
+    s.dispose();
+  }
+  assert.equal(sea.mode.value, ABOVE);
+  assert.ok(sea.level.value < -1e6);
 });
 
 test('while a game moves the sea, the camera is under water by where that says it is, and afterwards by where it always lies', () => {
-  const s = new Sea(pit(true), -0.6), cam = new PerspectiveCamera(), map = new DataTexture(new Uint8Array(4), 1, 1);
-  const at = (x: number, y: number, z: number) => { cam.position.set(x, y, z); s.look(cam, 0); return s.under; };
+  const s = new Sea(pit(true), -0.6);
+  const cam = new PerspectiveCamera();
+  const map = new DataTexture(new Uint8Array(4), 1, 1);
+  const at = (x: number, y: number, z: number) => {
+    cam.position.set(x, y, z);
+    s.look(cam, 0);
+    return s.under;
+  };
   try {
-    s.flow({ map, x: -16, z: -16, w: 32, d: 32, high: 5, top: x => x > 10 ? 5 : null, rise: () => 0 });
-    assert.equal(sea.uniforms.seaWet.value, map); assert.equal(sea.uniforms.seaHigh.value, 5);
+    s.flow({ map, x: -16, z: -16, w: 32, d: 32, high: 5, top: x => (x > 10 ? 5 : null), rise: () => 0 });
+    assert.equal(sea.uniforms.seaWet.value, map);
+    assert.equal(sea.uniforms.seaHigh.value, 5);
     // How deep it is at rest is still there for the sea past the fence to look like.
-    assert.notEqual(sea.uniforms.seaBed.value, map); assert.deepEqual(sea.uniforms.seaFence.value.toArray(), [16, 16, 1 / 32, 1 / 32]);
+    assert.notEqual(sea.uniforms.seaBed.value, map);
+    assert.deepEqual(sea.uniforms.seaFence.value.toArray(), [16, 16, 1 / 32, 1 / 32]);
     // Gone from where it was, and high over dry land.
-    assert.equal(at(5, -4, 5), false); assert.equal(at(12, 3, 5), true); assert.equal(at(12, 8, 5), false);
+    assert.equal(at(5, -4, 5), false);
+    assert.equal(at(12, 3, 5), true);
+    assert.equal(at(12, 8, 5), false);
     s.flow(null);
-    assert.notEqual(sea.uniforms.seaWet.value, map); assert.equal(sea.uniforms.seaHigh.value, s.level);
-    assert.equal(at(5, -4, 5), true); assert.equal(at(12, 3, 5), false);
-  } finally { s.dispose(); }
+    assert.notEqual(sea.uniforms.seaWet.value, map);
+    assert.equal(sea.uniforms.seaHigh.value, s.level);
+    assert.equal(at(5, -4, 5), true);
+    assert.equal(at(12, 3, 5), false);
+  } finally {
+    s.dispose();
+  }
 });
 
 test('rooms of air that overlap are cut so that none of the air counts twice', () => {
-  const volume = (q: Bounds) => (q.x1 - q.x0) * (q.y1 - q.y0) * (q.z1 - q.z0), box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Bounds => ({ x0, y0, z0, x1, y1, z1 });
+  const volume = (q: Bounds) => (q.x1 - q.x0) * (q.y1 - q.y0) * (q.z1 - q.z0);
+  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Bounds => ({
+    x0,
+    y0,
+    z0,
+    x1,
+    y1,
+    z1,
+  });
   const cut = apart([box(0, 0, 0, 4, 4, 4), box(2, 1, 1, 6, 3, 3), box(20, 0, 0, 21, 1, 1)]);
-  assert.equal(cut.reduce((n, q) => n + volume(q), 0), 64 + 8 + 1);
-  for (const a of cut) for (const b of cut) if (a !== b) assert.ok(a.x0 >= b.x1 || a.x1 <= b.x0 || a.y0 >= b.y1 || a.y1 <= b.y0 || a.z0 >= b.z1 || a.z1 <= b.z0);
+  assert.equal(
+    cut.reduce((n, q) => n + volume(q), 0),
+    64 + 8 + 1,
+  );
+  for (const a of cut) {
+    for (const b of cut) {
+      if (a !== b)
+        assert.ok(a.x0 >= b.x1 || a.x1 <= b.x0 || a.y0 >= b.y1 || a.y1 <= b.y0 || a.z0 >= b.z1 || a.z1 <= b.z0);
+    }
+  }
 });
 
 test('the bed goes on beyond the fence from where it is at it, under the water all the way', () => {
-  const w = pit(true); w.terrain.h.fill(-9);
+  const w = pit(true);
+  w.terrain.h.fill(-9);
   const p = seabed(w, -0.6).getAttribute('position');
   let out = 0;
   for (let i = 0; i < p.count; i++) {
     const far = Math.max(Math.abs(p.getX(i)) - 16, Math.abs(p.getZ(i)) - 16);
-    if (far < 0.01) assert.equal(p.getY(i), -9); else assert.ok(p.getY(i) < -2, String(p.getY(i)));
+    if (far < 0.01) assert.equal(p.getY(i), -9);
+    else assert.ok(p.getY(i) < -2, String(p.getY(i)));
     out = Math.max(out, far);
   }
   assert.ok(out > 60);
 });
 
 test('land is parted at the surface of the sea, without losing any of it, and not at all without a sea', () => {
-  const b = run(bake(pit(true), true)), quads = (l: { index: { count: number } | null }[]) => l.reduce((n, g) => n + g.index!.count, 0);
-  const all = patches(b, 36), parted = patches(b, 36, false, undefined, -0.6);
-  assert.equal(quads(parted), quads(all)); assert.equal(quads(all), b.idx.length);
-  const low = (g: (typeof all)[number]) => { g.computeBoundingBox(); return g.boundingBox!.min.y; };
-  const dry = parted.filter(g => low(g) >= -0.62), wet = parted.filter(g => low(g) < -0.62);
-  assert.ok(dry.length && wet.length); assert.equal(parted.length, dry.length + wet.length); assert.ok(parted.length > all.length);
+  const b = run(bake(pit(true), true));
+  const quads = (l: { index: { count: number } | null }[]) => l.reduce((n, g) => n + g.index!.count, 0);
+  const all = patches(b, 36);
+  const parted = patches(b, 36, false, undefined, -0.6);
+  assert.equal(quads(parted), quads(all));
+  assert.equal(quads(all), b.idx.length);
+  const low = (g: (typeof all)[number]) => {
+    g.computeBoundingBox();
+    return g.boundingBox!.min.y;
+  };
+  const dry = parted.filter(g => low(g) >= -0.62);
+  const wet = parted.filter(g => low(g) < -0.62);
+  assert.ok(dry.length && wet.length);
+  assert.equal(parted.length, dry.length + wet.length);
+  assert.ok(parted.length > all.length);
 });
 
 test('a dry room has a pool wherever only the sea is under it, and none over its floor', () => {
   const room = (floor: boolean) => {
     const k = new Kit({ name: 'Pit', w: 32, d: 32 });
-    k.zone(12, 0, 12, 2, 2); k.dig(-8, -8, 8, 8, -14); k.water(-8, -8, 8, 8, -0.6);
-    if (floor) { k.off(4, 0.4, 6, '#fff', -1, -9.4, 0); k.off(2, 0.4, 4, '#fff', 2, -9.4, -1); }
-    const w = k.done(); w.water[0].deep = true; w.airs = [{ x0: -3, y0: -9.1, z0: -3, x1: 3, y1: -6, z1: 3 }];
-    const p = pools(w)!.getAttribute('position'), x = [], z = [];
-    for (let i = 0; i < p.count; i++) { assert.ok(Math.abs(p.getY(i) + 9.1) < 1e-4); x.push(p.getX(i)); z.push(p.getZ(i)); }
+    k.zone(12, 0, 12, 2, 2);
+    k.dig(-8, -8, 8, 8, -14);
+    k.water(-8, -8, 8, 8, -0.6);
+    if (floor) {
+      k.off(4, 0.4, 6, '#fff', -1, -9.4, 0);
+      k.off(2, 0.4, 4, '#fff', 2, -9.4, -1);
+    }
+    const w = k.done();
+    w.water[0].deep = true;
+    w.airs = [{ x0: -3, y0: -9.1, z0: -3, x1: 3, y1: -6, z1: 3 }];
+    const p = pools(w)!.getAttribute('position');
+    const x = [];
+    const z = [];
+    for (let i = 0; i < p.count; i++) {
+      assert.ok(Math.abs(p.getY(i) + 9.1) < 1e-4);
+      x.push(p.getX(i));
+      z.push(p.getZ(i));
+    }
     return [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)];
   };
   // With half a cell over the edge all round.
-  assert.deepEqual(room(false), [-3.125, 3.125, -3.125, 3.125]); assert.deepEqual(room(true), [0.875, 3.125, 0.875, 3.125]);
-  const { airs: _, ...dry } = pit(true); assert.equal(pools(dry), null);
+  assert.deepEqual(room(false), [-3.125, 3.125, -3.125, 3.125]);
+  assert.deepEqual(room(true), [0.875, 3.125, 0.875, 3.125]);
+  const { airs: _, ...dry } = pit(true);
+  assert.equal(pools(dry), null);
 });
 
 /** A shot into the water at this height, and what comes of it. */
 function shot(deep: boolean, y: number, frames = 20) {
-  const w = pit(deep), rings: number[][] = [], sounds: number[] = [], boxes: number[] = [];
-  const rig = { reset: () => rig, move: () => rig, ry: () => rig, rx: () => rig, box: (s: number) => { boxes.push(s); return rig; } };
-  const field = { ripples: { add: (...q: number[]) => rings.push(q) }, inView: () => true, murk: { begin: () => { boxes.length = 0; }, rig }, splat: () => undefined } as unknown as Field;
-  const s = new Spray(field, { x: 0, z: 0 }, () => w, (_, _x, at) => sounds.push(at));
+  const w = pit(deep);
+  const rings: number[][] = [];
+  const sounds: number[] = [];
+  const boxes: number[] = [];
+  const rig = {
+    reset: () => rig,
+    move: () => rig,
+    ry: () => rig,
+    rx: () => rig,
+    box: (s: number) => {
+      boxes.push(s);
+      return rig;
+    },
+  };
+  const field = {
+    ripples: { add: (...q: number[]) => rings.push(q) },
+    inView: () => true,
+    murk: {
+      begin: () => {
+        boxes.length = 0;
+      },
+      rig,
+    },
+    splat: () => undefined,
+  } as unknown as Field;
+  const s = new Spray(
+    field,
+    { x: 0, z: 0 },
+    () => w,
+    (_, _x, at) => sounds.push(at),
+  );
   s.burst([6, y, 5], [0, 1, 0], '#ff0000', 14);
   const drawn: number[] = [];
-  for (let i = 0; i < frames; i++) { s.draw(w, 1 / 30, rig as never); drawn.push(boxes.length); }
+  for (let i = 0; i < frames; i++) {
+    s.draw(w, 1 / 30, rig as never);
+    drawn.push(boxes.length);
+  }
   return { s, rings, sounds, drawn };
 }
 test('paint that hits something deep in the sea hangs there as a cloud, and does nothing to the surface', () => {
   const { s, rings, sounds, drawn } = shot(true, -9);
-  assert.equal(rings.length + sounds.length, 0); assert.ok(drawn.every(n => n > 5));
+  assert.equal(rings.length + sounds.length, 0);
+  assert.ok(drawn.every(n => n > 5));
   for (const p of s.puffs) assert.ok(Math.hypot(p.x - 6, p.y + 9, p.z - 5) < 1.5);
   assert.equal(shot(true, -9, 120).s.puffs.length, 0);
 });
 test('paint that hits the water itself, or anything in a pond, still splashes', () => {
-  for (const [deep, y] of [[true, -0.7], [false, -0.7], [false, -2]] as const) { const { s, rings, sounds } = shot(deep, y); assert.equal(s.puffs.length, 0, `${deep} ${y}`); assert.equal(rings.length, 1); assert.deepEqual(sounds, [-0.6]); }
+  for (const [deep, y] of [
+    [true, -0.7],
+    [false, -0.7],
+    [false, -2],
+  ] as const) {
+    const { s, rings, sounds } = shot(deep, y);
+    assert.equal(s.puffs.length, 0, `${deep} ${y}`);
+    assert.equal(rings.length, 1);
+    assert.deepEqual(sounds, [-0.6]);
+  }
 });
 test('the ring over a sea is as solid as on any map wherever anyone stands, with a foot along the water that stands out, and leaves the sky its colour', () => {
-  const g = curtain(-0.6, -40, 140), pos = g.getAttribute('position'), tint = g.getAttribute('color'), rows = new Map<number, number[]>();
-  for (let i = 0; i < pos.count; i++) { const y = Math.round(pos.getY(i) * 10) / 10; if (!rows.has(y)) rows.set(y, []); if (i % 161 < 160) rows.get(y)!.push(tint.getW(i) * FOOT); }
-  const mean = (y: number) => { const l = rows.get(y)!; return l.reduce((a, b) => a + b, 0) / l.length; };
+  const g = curtain(-0.6, -40, 140);
+  const pos = g.getAttribute('position');
+  const tint = g.getAttribute('color');
+  const rows = new Map<number, number[]>();
+  for (let i = 0; i < pos.count; i++) {
+    const y = Math.round(pos.getY(i) * 10) / 10;
+    if (!rows.has(y)) rows.set(y, []);
+    if (i % 161 < 160) rows.get(y)!.push(tint.getW(i) * FOOT);
+  }
+  const mean = (y: number) => {
+    const l = rows.get(y)!;
+    return l.reduce((a, b) => a + b, 0) / l.length;
+  };
   for (const y of [-40, 1.3, 33.4]) assert.ok(Math.abs(mean(y) - 1) < 0.02, `${y} ${mean(y)}`);
-  assert.ok(mean(0.8) > 2); assert.ok(mean(140) === 0);
+  assert.ok(mean(0.8) > 2);
+  assert.ok(mean(140) === 0);
   // The scene is as solid as the material says times FOOT, so nothing here may be more than whole.
   for (let i = 0; i < tint.count; i++) assert.ok(tint.getW(i) <= 1);
 });
 test('the shaders declare each of the numbers they use of the sea, once', () => {
-  for (const code of [SEA_WHERE, SEA, SEA + CEILING]) for (const name of Object.keys(sea.uniforms)) {
-    const declared = [...code.matchAll(/^uniform [^;]*;/gm)].filter(m => new RegExp(`\\b${name}\\b`).test(m[0])).length, used = new RegExp(`\\b${name}\\b`).test(code);
-    assert.equal(declared, used ? 1 : 0, name);
+  for (const code of [SEA_WHERE, SEA, SEA + CEILING]) {
+    for (const name of Object.keys(sea.uniforms)) {
+      const declared = [...code.matchAll(/^uniform [^;]*;/gm)].filter(m =>
+        new RegExp(`\\b${name}\\b`).test(m[0]),
+      ).length;
+      const used = new RegExp(`\\b${name}\\b`).test(code);
+      assert.equal(declared, used ? 1 : 0, name);
+    }
   }
 });

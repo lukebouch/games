@@ -1,6 +1,18 @@
-// How the far scenery (far.ts) is drawn: in the field's own sunlight, with a haze of its own that lets a mountain show kilometres after the sea round it is lost.
-// The colour it goes to is the sky's behind it, so it is never cut out of it, and it goes sooner by the water, so that everything stands in the mist at its feet.
-import { BufferAttribute, BufferGeometry, type Color, DoubleSide, type Material, Mesh, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
+// How the far scenery (far.ts) is drawn: in the field's own sunlight, with a haze of its own that lets a mountain show
+// kilometres after the sea round it is lost.
+// The colour it goes to is the sky's behind it, so it is never cut out of it, and it goes sooner by the water, so that
+// everything stands in the mist at its feet.
+import {
+  BufferAttribute,
+  BufferGeometry,
+  type Color,
+  DoubleSide,
+  type Material,
+  Mesh,
+  ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
+} from 'three';
 import { HIGHLIGHTS } from '../exposure.ts';
 import { SEA, sea } from '../sea.ts';
 import { GRADIENT, seen, water } from '../shading.ts';
@@ -8,8 +20,11 @@ import type { Ripples } from '../water.ts';
 import { CLOUDS } from '../weather.ts';
 import type { Far } from './sheet.ts';
 
-/** How far the camera sees where there is far scenery, and by how much the sky is drawn bigger to stand beyond it all. */
-export const FAR_EYE = 11_000, FAR_SKY = 6.9;
+/**
+ * How far the camera sees where there is far scenery, and by how much the sky is drawn bigger to stand beyond it all.
+ */
+export const FAR_EYE = 11_000;
+export const FAR_SKY = 6.9;
 /** The sky behind whatever is `dir` from the eye, all but the sun itself (shading.ts `skyDome`). */
 const BEHIND = `${GRADIENT}
 uniform bool moon;
@@ -21,23 +36,55 @@ vec3 behind(vec3 dir) {
 }`;
 
 /** What the sky's colours go by, besides the air and the sky overhead. */
-const SKIES = { warm: seen.warm, dusk: seen.dusk, sunk: seen.sunk, weather: seen.weather, ridge: seen.ridge, moon: seen.moon };
+const SKIES = {
+  warm: seen.warm,
+  dusk: seen.dusk,
+  sunk: seen.sunk,
+  weather: seen.weather,
+  ridge: seen.ridge,
+  moon: seen.moon,
+};
 
 export function farShape(b: Far) {
-  const g = new BufferGeometry(), n = b.pos.length / 12, idx = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6);
+  const g = new BufferGeometry();
+  const n = b.pos.length / 12;
+  const idx = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6);
   for (let i = 0; i < n; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-  g.setAttribute('position', new BufferAttribute(b.pos, 3)); g.setAttribute('normal', new BufferAttribute(b.nor, 4, true));
-  g.setAttribute('tint', new BufferAttribute(b.tint, 4, true)); g.setAttribute('light', new BufferAttribute(b.light, 4, true));
-  g.setIndex(new BufferAttribute(idx, 1)); g.computeBoundingSphere();
+  g.setAttribute('position', new BufferAttribute(b.pos, 3));
+  g.setAttribute('normal', new BufferAttribute(b.nor, 4, true));
+  g.setAttribute('tint', new BufferAttribute(b.tint, 4, true));
+  g.setAttribute('light', new BufferAttribute(b.light, 4, true));
+  g.setIndex(new BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
   return g;
 }
 
-/** For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead, and `boxes` whether it is for those. */
+/**
+ * For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how
+ * open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead, and `boxes` whether it is
+ * for those.
+ */
 export function farMat(sky: Color, boxes = false) {
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
-  Object.assign(uniforms, { sun: seen.sun, day: seen.day, drift: seen.drift, airColour: seen.air, weatherMap: seen.weatherMap, skyTop: { value: sky }, clear: seen.clear, ...SKIES }, sea.on ? sea.uniforms : {});
+  Object.assign(
+    uniforms,
+    {
+      sun: seen.sun,
+      day: seen.day,
+      drift: seen.drift,
+      airColour: seen.air,
+      weatherMap: seen.weatherMap,
+      skyTop: { value: sky },
+      clear: seen.clear,
+      ...SKIES,
+    },
+    sea.on ? sea.uniforms : {},
+  );
   const m = new ShaderMaterial({
-    lights: true, fog: true, uniforms, defines: sea.on ? { SEA: '' } : {},
+    lights: true,
+    fog: true,
+    uniforms,
+    defines: sea.on ? { SEA: '' } : {},
     vertexShader: `#include <common>
 #include <lights_pars_begin>
 attribute vec4 light;
@@ -156,15 +203,23 @@ void main() {
 
 /** Has open water go into the colour of the sky by the time it gets there. */
 export function intoSky(m: Material, sky: Color) {
-  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  const before = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => `${key}-far`;
   m.userData.ultra = { ...m.userData.ultra, far: true };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
-    s.uniforms.skyTop = { value: sky }; s.uniforms.airColour = seen.air; s.uniforms.clear = seen.clear; Object.assign(s.uniforms, SKIES);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 skyTop, airColour;\nuniform float clear;\n${BEHIND}\nvoid main() {`)
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-{ vec3 off = vWater.xyz - cameraPosition; float d = length(off); gl_FragColor = mix(gl_FragColor, linearToOutputTexel(vec4(behind(off / d), 1.)), smoothstep(clear * .4, clear * 1.5, d) * step(vWater.y, cameraPosition.y)); }`);
+    s.uniforms.skyTop = { value: sky };
+    s.uniforms.airColour = seen.air;
+    s.uniforms.clear = seen.clear;
+    Object.assign(s.uniforms, SKIES);
+    s.fragmentShader = s.fragmentShader
+      .replace('void main() {', `uniform vec3 skyTop, airColour;\nuniform float clear;\n${BEHIND}\nvoid main() {`)
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+{ vec3 off = vWater.xyz - cameraPosition; float d = length(off); gl_FragColor = mix(gl_FragColor, linearToOutputTexel(vec4(behind(off / d), 1.)), smoothstep(clear * .4, clear * 1.5, d) * step(vWater.y, cameraPosition.y)); }`,
+      );
   };
   return m;
 }
@@ -178,5 +233,9 @@ export function farSea(time: { value: number }, ripples: Ripples, sky: Color, fa
 export function farMeshes(all: readonly Far[], sky: Color) {
   if (!all.length) return [];
   const mat = farMat(sky);
-  return all.map(b => { const m = new Mesh(farShape(b), mat); m.renderOrder = 1; return m; });
+  return all.map(b => {
+    const m = new Mesh(farShape(b), mat);
+    m.renderOrder = 1;
+    return m;
+  });
 }

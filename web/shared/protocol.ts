@@ -8,7 +8,10 @@ export const compatible = (version: unknown = 1) => version === PROTOCOL;
 export const TICK = 1 / 60;
 /** How many people a room holds. Each game seats only so many of them: see seatsFor. */
 export const MAX_PLAYERS = 24;
-/** The most most games seat, and the colors a match of one of them goes round. A seat's color is always below this, or below the game's most if that is more. */
+/**
+ * The most most games seat, and the colors a match of one of them goes round. A seat's color is always below this, or
+ * below the game's most if that is more.
+ */
 export const SEATS = 8;
 export const MAX_SPECTATORS = 20;
 /** Stands in for a player's id on a spectator's screen. Never anyone's id, bots included. */
@@ -16,31 +19,69 @@ export const SPECTATOR = -1000;
 // A tab remembers its Quick Play seat separately from every three-character room code.
 export const QUICK = 'quick';
 export const CODE = /^[A-Z0-9]{3}$/;
-/** What a TV shows while it waits to be told which room to show. Four letters, so it can't be mistaken for a room code. */
+/**
+ * What a TV shows while it waits to be told which room to show. Four letters, so it can't be mistaken for a room code.
+ */
 export const TV_CODE = /^[A-HJ-NP-Z]{4}$/;
 /** One for each person a room holds. Those in a match of SEATS or fewer wear only the first SEATS. */
-export const COLORS = ['#e2402b', '#3fa7e0', '#f2c230', '#b06be0', '#ff8ab5', '#8ed04b', '#f5f1e6', '#f08a24',
-  '#2fb8a8', '#3b5bd6', '#9a6a3c', '#c6e04a', '#d94fb0', '#a33a4e', '#8fe3c0', '#d9a521',
-  '#c3a8f0', '#ff7a5c', '#2f8a4a', '#6f7f99', '#ffc49a', '#5fd6f0', '#7a4a9e', '#8a8a3a'];
+export const COLORS = [
+  '#e2402b',
+  '#3fa7e0',
+  '#f2c230',
+  '#b06be0',
+  '#ff8ab5',
+  '#8ed04b',
+  '#f5f1e6',
+  '#f08a24',
+  '#2fb8a8',
+  '#3b5bd6',
+  '#9a6a3c',
+  '#c6e04a',
+  '#d94fb0',
+  '#a33a4e',
+  '#8fe3c0',
+  '#d9a521',
+  '#c3a8f0',
+  '#ff7a5c',
+  '#2f8a4a',
+  '#6f7f99',
+  '#ffc49a',
+  '#5fd6f0',
+  '#7a4a9e',
+  '#8a8a3a',
+];
 
 /**
- * One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than that many.
+ * One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than
+ * that many.
  * A `live` one the host can also change partway through a match, so it may never have an option with `most`.
- * One with `when` applies only while each setting it names has one of the values listed, as when only some modes have teams:
+ * One with `when` applies only while each setting it names has one of the values listed, as when only some modes have
+ * teams:
  * see `applies`. It is plain data, as the shelf is given it as JSON.
  */
-export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][]; live?: true; when?: Record<string, number[]> };
+export type Setting = {
+  label: string;
+  value: number;
+  options: [value: number, text: string, most?: number][];
+  live?: true;
+  when?: Record<string, number[]>;
+};
 export type Settings = Record<string, number>;
 export type GameInfo = {
-  id: string; name: string; tagline: string; about: string;
+  id: string;
+  name: string;
+  tagline: string;
+  about: string;
   players: [min: number, max: number];
   settings: Record<string, Setting>;
 };
-export const defaultsOf = (s: Record<string, Setting>): Settings => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.value]));
+export const defaultsOf = (s: Record<string, Setting>): Settings =>
+  Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.value]));
 export const allowed = (s: Record<string, Setting>, key: unknown, value: unknown): key is string =>
   typeof key === 'string' && Object.hasOwn(s, key) && s[key].options.some(o => o[0] === value);
 /**
- * Whether a setting matters with the others as they are. One that doesn't is left out of the settings, and keeps its value for
+ * Whether a setting matters with the others as they are. One that doesn't is left out of the settings, and keeps its
+ * value for
  * when it does. A setting named in its `when` that doesn't apply itself rules nothing out.
  */
 export const applies = (all: Record<string, Setting>, s: Settings, key: string): boolean =>
@@ -49,20 +90,50 @@ export const applies = (all: Record<string, Setting>, s: Settings, key: string):
 export const liveOf = (s: Record<string, Setting>) => Object.entries(s).filter(([, v]) => v.live);
 /** How many a match with these settings seats: the game's most, or fewer if a chosen option says so. */
 export const seatsFor = (g: GameInfo, s: Settings) =>
-  Math.min(g.players[1], ...Object.entries(g.settings).filter(([k]) => applies(g.settings, s, k)).map(([k, v]) => v.options.find(o => o[0] === s[k])?.[2] ?? Infinity));
+  Math.min(
+    g.players[1],
+    ...Object.entries(g.settings)
+      .filter(([k]) => applies(g.settings, s, k))
+      .map(([k, v]) => v.options.find(o => o[0] === s[k])?.[2] ?? Infinity),
+  );
 /** Only the valid entries of something untrusted. */
 export const cleanSettings = (s: Record<string, Setting>, raw: unknown): Settings =>
   Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => allowed(s, k, v)));
 
 /**
- * What the host sets for the room itself, whatever it plays. They hold from game to game, can be changed at any time, and are
+ * What the host sets for the room itself, whatever it plays. They hold from game to game, can be changed at any time,
+ * and are
  * the platform's to act on: no game is given them. What only one game would use belongs in its own settings.
  */
 export const ROOM_SETTINGS = {
   /** See kit/proximity.ts. `carry` is in metres. */
-  proximity: { label: 'Proximity chat', value: 1, options: [[1, 'On'], [0, 'Off']] },
-  carry: { label: 'Voices carry', value: 30, options: [[15, 'Not far'], [30, 'Some way'], [50, 'Far']], when: { proximity: [1] } },
-  radio: { label: 'Team radio', value: 1, options: [[1, 'On'], [0, 'Off']], when: { proximity: [1] } },
+  proximity: {
+    label: 'Proximity chat',
+    value: 1,
+    options: [
+      [1, 'On'],
+      [0, 'Off'],
+    ],
+  },
+  carry: {
+    label: 'Voices carry',
+    value: 30,
+    options: [
+      [15, 'Not far'],
+      [30, 'Some way'],
+      [50, 'Far'],
+    ],
+    when: { proximity: [1] },
+  },
+  radio: {
+    label: 'Team radio',
+    value: 1,
+    options: [
+      [1, 'On'],
+      [0, 'Off'],
+    ],
+    when: { proximity: [1] },
+  },
 } satisfies Record<string, Setting>;
 export type RoomSettings = Record<keyof typeof ROOM_SETTINGS, number>;
 
@@ -77,11 +148,23 @@ export type Wire<View = any> = { pack(view: View): unknown; unpack(wire: any): V
 /** pick: the host chooses a game. setup: they choose its settings. */
 export type Phase = 'pick' | 'setup' | 'match' | 'ended';
 /**
- * `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. `asking` is that
+ * `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. `asking` is
+ * that
  * they want to join it, and wait for the host to let them in.
  */
-export type Person = { id: number; name: string; color: number; connected: boolean; voice?: number; muted?: boolean; asking?: true };
-/** Minutes someone may do nothing in a room before they are let go, so a forgotten tab doesn't hold it open. Quick Play is stricter. */
+export type Person = {
+  id: number;
+  name: string;
+  color: number;
+  connected: boolean;
+  voice?: number;
+  muted?: boolean;
+  asking?: true;
+};
+/**
+ * Minutes someone may do nothing in a room before they are let go, so a forgotten tab doesn't hold it open. Quick Play
+ * is stricter.
+ */
 export const IDLE_MINUTES = 20;
 /** What the server closes the connection of someone idle with. */
 export const INACTIVE = 4003;
@@ -89,11 +172,23 @@ export const INACTIVE = 4003;
 export const MAX_SIGNAL = 12_000;
 /** Sent whenever anything in it changes. `matches` counts those started. */
 export type RoomView = {
-  phase: Phase; game: string; settings: Settings; roomSettings: RoomSettings; host: number; players: Person[];
-  spectators: number; matches: number; result: string | null; music: Cue[]; clock: number;
+  phase: Phase;
+  game: string;
+  settings: Settings;
+  roomSettings: RoomSettings;
+  host: number;
+  players: Person[];
+  spectators: number;
+  matches: number;
+  result: string | null;
+  music: Cue[];
+  clock: number;
   /** Who has a seat in the match, while there is one. Anyone else in the room only watches it. */
   seated?: number[];
-  /** The id of the last match's journal, to download from /journals/<id>, until the next starts. Only for games that keep one. */
+  /**
+   * The id of the last match's journal, to download from /journals/<id>, until the next starts. Only for games that
+   * keep one.
+   */
   journal?: string;
   next?: { label: string; seconds: number };
   /** Who last changed a setting: the host, or an admin. */
@@ -108,7 +203,16 @@ export type ServerMsg =
   | { t: 'view'; n: number; view: unknown; own: unknown }
   | { t: 'v'; n: number; d?: unknown; o?: unknown }
   | { t: 'sync'; at: number; clock: number }
-  | { t: 'joined'; id: number; code: string; token: string; created: boolean; protocol?: number; build?: string; admin?: true } // `admin`: signed in to the admin page (shared/server/admin.ts), so may do all the host can
+  | {
+      t: 'joined';
+      id: number;
+      code: string;
+      token: string;
+      created: boolean;
+      protocol?: number;
+      build?: string;
+      admin?: true;
+    } // `admin`: signed in to the admin page (shared/server/admin.ts), so may do all the host can
   | { t: 'watching'; code: string; protocol?: number; build?: string }
   | { t: 'waiting'; code: string; protocol?: number; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
   | { t: 'tv'; tv: string; protocol?: number; build?: string } // a TV's code, which it shows while it shows no room
@@ -121,14 +225,20 @@ export type ServerMsg =
 /** A login to the server that passes sound on between browsers that can't reach each other (shared/server/relay.ts). */
 export type Relay = { urls: string[]; username: string; credential: string };
 export type FrameRates = { min: number; max: number; avg: number };
-/** How a 3D game was drawing when FPS were sampled: its lighting level and pixels per CSS pixel, which it lowers to keep up. */
+/**
+ * How a 3D game was drawing when FPS were sampled: its lighting level and pixels per CSS pixel, which it lowers to keep
+ * up.
+ */
 export type Drawing = { level?: 'Low' | 'Medium' | 'High' | 'Ultra'; ratio?: number };
 /**
  * Render switches an admin can set for one player during a match, to see which changes their frame rate (see `tune`).
  * Each left out is as normal. `ratio` caps the pixels drawn per CSS pixel; `far` how far the camera sees, in metres.
  */
 export type Tune = { noShadows?: true; ratio?: number; noWater?: true; far?: number; noRobots?: true };
-/** What each frame since the last report went on. Times are ms per frame. Anything may be left out, as by a game that doesn't say. */
+/**
+ * What each frame since the last report went on. Times are ms per frame. Anything may be left out, as by a game that
+ * doesn't say.
+ */
 export type FrameDetail = {
   /** 50th, 95th and 99th percentile of the time between frames. */
   p?: [number, number, number];
@@ -148,24 +258,56 @@ export type FrameDetail = {
   o?: Tune;
 };
 /**
- * One stretch of a benchmark flythrough, compact to travel: average FPS, p95 frame ms, frames over 50 ms, CPU ms per frame
- * [simulation, render], GPU ms per frame (-1 when it can't be timed), draw calls and triangles at most, and the camera's x and z halfway.
+ * One stretch of a benchmark flythrough, compact to travel: average FPS, p95 frame ms, frames over 50 ms, CPU ms per
+ * frame
+ * [simulation, render], GPU ms per frame (-1 when it can't be timed), draw calls and triangles at most, and the
+ * camera's x and z halfway.
  */
-export type Bench = [fps: number, p95: number, slow: number, sim: number, render: number, gpu: number, calls: number, triangles: number, x: number, z: number];
+export type Bench = [
+  fps: number,
+  p95: number,
+  slow: number,
+  sim: number,
+  render: number,
+  gpu: number,
+  calls: number,
+  triangles: number,
+  x: number,
+  z: number,
+];
 /** Stretches a benchmark is split into at most. */
 export const BENCH_PARTS = 10;
 /** What a 3D game draws on, and what is behind it. Known only once it has drawn for a while. */
 export type Canvas = {
   /** WebGL 1 or 2, its largest texture, and whether the GPU's time can be measured. */
-  gl: number; tex: number; timer: boolean;
-  cores?: number; memory?: number; charging?: boolean;
-  /** Drawing buffer, CSS screen size, and an estimate of the refresh rate from the fastest frames seen: 0 if it can't be guessed. */
-  buffer: [number, number]; screen: [number, number]; hz: number;
+  gl: number;
+  tex: number;
+  timer: boolean;
+  cores?: number;
+  memory?: number;
+  charging?: boolean;
+  /**
+   * Drawing buffer, CSS screen size, and an estimate of the refresh rate from the fastest frames seen: 0 if it can't be
+   * guessed.
+   */
+  buffer: [number, number];
+  screen: [number, number];
+  hz: number;
   /** The lighting they chose. */
   lighting: string;
 };
-/** The screen a player plays on, so their FPS can be told apart from someone else's. `gpu` is what WebGL calls the graphics card. Fingerprint-ish, so never in the server's log. */
-export type Device = { w: number; h: number; dpr: number; saver: boolean; cap?: number; gpu?: string } & Partial<Canvas>;
+/**
+ * The screen a player plays on, so their FPS can be told apart from someone else's. `gpu` is what WebGL calls the
+ * graphics card. Fingerprint-ish, so never in the server's log.
+ */
+export type Device = {
+  w: number;
+  h: number;
+  dpr: number;
+  saver: boolean;
+  cap?: number;
+  gpu?: string;
+} & Partial<Canvas>;
 
 export type ClientMsg =
   | ({ t: 'fps'; match: number } & FrameRates & Drawing & FrameDetail)
@@ -195,21 +337,38 @@ export type ClientMsg =
   | Report
   | { t: 'leave' }; // a TV stops showing its room
 /**
- * What a deploy is doing, as scripts/deploy.sh says (shared/server/deploy.ts). Times are ms since 1970; `at` is when it last said so.
- * While building, `step` is the step under way, and `done` of `of` is how far the longest stage has got. While waiting, `rooms` are still open.
+ * What a deploy is doing, as scripts/deploy.sh says (shared/server/deploy.ts). Times are ms since 1970; `at` is when it
+ * last said so.
+ * While building, `step` is the step under way, and `done` of `of` is how far the longest stage has got. While waiting,
+ * `rooms` are still open.
  */
 export type Deploy = {
   phase: 'building' | 'waiting' | 'swapping' | 'live' | 'failed';
-  commit: string; subject: string; started: number; at: number;
-  step?: string; done?: number; of?: number; rooms?: number; error?: string;
+  commit: string;
+  subject: string;
+  started: number;
+  at: number;
+  step?: string;
+  done?: number;
+  of?: number;
+  rooms?: number;
+  error?: string;
 };
-/** Each message at GET /deploy: the deploy there is to show, if any, and the build of the page the server serves now. */
+/**
+ * Each message at GET /deploy: the deploy there is to show, if any, and the build of the page the server serves now.
+ */
 export type DeployNews = { deploy: Deploy | null; build: string };
 /**
- * Something that went wrong in a browser, or how a voice connection went, for the server to write down. `where` says which part of the page,
+ * Something that went wrong in a browser, or how a voice connection went, for the server to write down. `where` says
+ * which part of the page,
  * `build` is the page's own. The whole message is at most 1024 characters, like any but a signal.
  */
 export type Report = {
-  t: 'report'; what: 'error' | 'voice'; where: string; text: string; stack?: string; build: string;
+  t: 'report';
+  what: 'error' | 'voice';
+  where: string;
+  text: string;
+  stack?: string;
+  build: string;
   detail?: Record<string, string | number | boolean>;
 };

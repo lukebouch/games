@@ -1,4 +1,13 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial, Sphere, Vector3 } from 'three';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  Mesh,
+  ShaderMaterial,
+  Sphere,
+  Vector3,
+} from 'three';
 import { seen } from './shading.ts';
 import type { Box } from './world.ts';
 
@@ -7,14 +16,20 @@ import type { Box } from './world.ts';
  * light onto players or into rooms. The normal depth test hides both. */
 export function lighthouse(lens: Box, night: boolean) {
   const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array([
-    0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0,
-    -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1,
-  ]), 3));
+  g.setAttribute(
+    'position',
+    new BufferAttribute(
+      new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]),
+      3,
+    ),
+  );
   g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
   g.boundingSphere = new Sphere(new Vector3(), 57);
   const material = new ShaderMaterial({
-    transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
     uniforms: { drift: seen.drift, vision: seen.vision, quality: seen.shadowMode, night: { value: night } },
     vertexShader: `
 uniform float drift, vision, quality;
@@ -61,6 +76,6 @@ void main() {
   material.userData.ultra = { kind: 'lighthouse', night };
   material.forceSinglePass = true;
   const mesh = new Mesh(g, material);
-  mesh.position.set((lens.x0 + lens.x1) * .5, (lens.y0 + lens.y1) * .5, (lens.z0 + lens.z1) * .5);
+  mesh.position.set((lens.x0 + lens.x1) * 0.5, (lens.y0 + lens.y1) * 0.5, (lens.z0 + lens.z1) * 0.5);
   return mesh;
 }

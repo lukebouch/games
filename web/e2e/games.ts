@@ -4,7 +4,8 @@
 //                  keyboard                                      touch                                   pad
 //  boom-party      WASD/arrows, Space bomb, F fire (or mouse)    drive, aim and bomb thumbs              yes
 //  night-shift     WASD/arrows, Space, E, Q (mouse aims)         walk and aim thumbs, three buttons      yes
-//  paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six buttons  yes
+// paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six
+// buttons  yes
 //  hung-out-to-dry WASD/arrows, Shift, Space, Q/E, I, T (or mouse)  steer drag, boost, pin and roll       yes
 import { expect, finger, hold, pad, type Guest } from './kit.ts';
 import { OFF } from '../games/shelf.ts';
@@ -12,7 +13,8 @@ import { STANDS } from '../games/splashdown/flight.ts';
 
 type Seen = { view: any; own: any };
 export type Row = {
-  id: string; name: string;
+  id: string;
+  name: string;
   /** How many have to be there, when that's more than one. */
   needs?: number;
   /** The phase of the match in which playing counts for something. */
@@ -48,70 +50,223 @@ const wander = (g: Guest) => hold(g, [four[turn++ % 4]], 350);
 /** Rows for games that are off stay, for when they are back. */
 const ROWS: Row[] = [
   {
-    id: 'boom-party', name: 'Boom Party', play: 'play',
-    keys: wander, touch: g => { const d = turn++ % 2 ? 0.12 : -0.12; return finger(g, [0.15, 0.7], turn % 4 < 2 ? [0.15 + d, 0.7] : [0.15, 0.7 + d], 350); },
-    pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
+    id: 'boom-party',
+    name: 'Boom Party',
+    play: 'play',
+    keys: wander,
+    touch: g => {
+      const d = turn++ % 2 ? 0.12 : -0.12;
+      return finger(g, [0.15, 0.7], turn % 4 < 2 ? [0.15 + d, 0.7] : [0.15, 0.7 + d], 350);
+    },
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
   {
-    id: 'night-shift', name: 'Night Shift', play: 'play', wait: 12,
+    id: 'night-shift',
+    name: 'Night Shift',
+    play: 'play',
+    wait: 12,
     keys: wander,
-    touch: g => { const d = turn++ % 2 ? 0.1 : -0.1; return finger(g, [0.12, 0.9], turn % 4 < 2 ? [0.12 + d, 0.9] : [0.12, 0.9 + d], 350); },
-    pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
+    touch: g => {
+      const d = turn++ % 2 ? 0.1 : -0.1;
+      return finger(g, [0.12, 0.9], turn % 4 < 2 ? [0.12 + d, 0.9] : [0.12, 0.9 + d], 350);
+    },
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
     // They may be the guard or a thief.
     heard: (s, id, was) => acked(s) && moved(s.view.guard.id === id ? s.view.guard : by(s.own.seen, id), was),
   },
   {
-    id: 'paintball', name: 'Paintball', play: 'play', wait: 20, small: { width: 640, height: 420 },
+    id: 'paintball',
+    name: 'Paintball',
+    play: 'play',
+    wait: 20,
+    small: { width: 640, height: 420 },
     ready: async (g, how) => {
       const b = g.page.locator('#stage').getByRole('button', { name: /to play$/ });
       // A finger plays straight away. A mouse has to be captured first.
-      if (how === 'touch') { await expect(g.page.locator('#stage').getByLabel('Move', { exact: true })).toBeVisible({ timeout: 30_000 }); return; }
+      if (how === 'touch') {
+        await expect(g.page.locator('#stage').getByLabel('Move', { exact: true })).toBeVisible({ timeout: 30_000 });
+        return;
+      }
       await expect(b).toBeVisible({ timeout: 30_000 });
-      if (how === 'pad') { for (let i = 0; i < 12 && await b.isVisible(); i++) { await pad(g, ['A'], 120); await g.page.waitForTimeout(150); } }
-      else await b.click();
+      if (how === 'pad') {
+        for (let i = 0; i < 12 && (await b.isVisible()); i++) {
+          await pad(g, ['A'], 120);
+          await g.page.waitForTimeout(150);
+        }
+      } else {
+        await b.click();
+      }
       await expect(b).toBeHidden();
     },
-    keys: wander, touch: g => finger(g, [0.15, 0.6], [0.15 + (turn++ % 2 ? 0.1 : -0.1), 0.5], 400),
-    pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
-    heard: (s, id, was) => { const p = by(s.view.players, id)?.p; return acked(s) && s.view.phase === 'play' && moved(p && { x: p[0], y: p[2] }, was); },
+    keys: wander,
+    touch: g => finger(g, [0.15, 0.6], [0.15 + (turn++ % 2 ? 0.1 : -0.1), 0.5], 400),
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
+    heard: (s, id, was) => {
+      const p = by(s.view.players, id)?.p;
+      return acked(s) && s.view.phase === 'play' && moved(p && { x: p[0], y: p[2] }, was);
+    },
   },
   {
-    id: 'splashdown', name: 'Splashdown', play: 'play', wait: 20, small: { width: 640, height: 420 },
+    id: 'splashdown',
+    name: 'Splashdown',
+    play: 'play',
+    wait: 20,
+    small: { width: 640, height: 420 },
     ready: async (g, how) => {
       const b = g.page.locator('#stage').getByRole('button', { name: /to play$/ });
       // A finger plays straight away. A mouse has to be captured first.
-      if (how === 'touch') { await expect(g.page.locator('#stage').getByLabel('Move', { exact: true })).toBeVisible({ timeout: 30_000 }); return; }
+      if (how === 'touch') {
+        await expect(g.page.locator('#stage').getByLabel('Move', { exact: true })).toBeVisible({ timeout: 30_000 });
+        return;
+      }
       await expect(b).toBeVisible({ timeout: 30_000 });
-      if (how === 'pad') { for (let i = 0; i < 12 && await b.isVisible(); i++) { await pad(g, ['A'], 120); await g.page.waitForTimeout(150); } }
-      else await b.click();
+      if (how === 'pad') {
+        for (let i = 0; i < 12 && (await b.isVisible()); i++) {
+          await pad(g, ['A'], 120);
+          await g.page.waitForTimeout(150);
+        }
+      } else {
+        await b.click();
+      }
       await expect(b).toBeHidden();
     },
-    keys: wander, touch: g => finger(g, [0.15, 0.6], [0.15 + (turn++ % 2 ? 0.1 : -0.1), 0.5], 400),
-    pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
+    keys: wander,
+    touch: g => finger(g, [0.15, 0.6], [0.15 + (turn++ % 2 ? 0.1 : -0.1), 0.5], 400),
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
     // The plane carries them all, so this looks for a step away from where they first stood in it.
-    heard: (s, id) => { const a = s.view.aboard as number[], i = a.findIndex((n, i) => i % 4 === 0 && n === id); return acked(s) && s.view.phase === 'play' && (i < 0 || !STANDS.some(([x, z]) => Math.hypot(x - a[i + 1], z - a[i + 3]) < 0.1)); },
+    heard: (s, id) => {
+      const a = s.view.aboard as number[];
+      const i = a.findIndex((n, i) => i % 4 === 0 && n === id);
+      return (
+        acked(s) &&
+        s.view.phase === 'play' &&
+        (i < 0 || !STANDS.some(([x, z]) => Math.hypot(x - a[i + 1], z - a[i + 3]) < 0.1))
+      );
+    },
   },
   {
-    id: 'hung-out-to-dry', name: 'Hung Out to Dry', play: 'play', wait: 12, small: { width: 640, height: 420 },
-    keys: g => hold(g, [turn++ % 2 ? 'KeyA' : 'KeyD'], 400), touch: g => finger(g, [0.15, 0.75], [0.15 + (turn++ % 2 ? 0.12 : -0.12), 0.75], 400),
+    id: 'hung-out-to-dry',
+    name: 'Hung Out to Dry',
+    play: 'play',
+    wait: 12,
+    small: { width: 640, height: 420 },
+    keys: g => hold(g, [turn++ % 2 ? 'KeyA' : 'KeyD'], 400),
+    touch: g => finger(g, [0.15, 0.75], [0.15 + (turn++ % 2 ? 0.12 : -0.12), 0.75], 400),
     pad: g => pad(g, [], 400, [turn++ % 2 ? -1 : 1, 0]),
     // A plane flies on by itself, so this looks for the turn.
-    heard: (s, id, was) => { const p = by(s.view.players, id)?.p; return acked(s) && s.view.phase === 'play' && Math.abs(p?.[5] ?? 0) > 0.2 && moved(p && { x: p[0], y: p[2] }, was); },
+    heard: (s, id, was) => {
+      const p = by(s.view.players, id)?.p;
+      return (
+        acked(s) && s.view.phase === 'play' && Math.abs(p?.[5] ?? 0) > 0.2 && moved(p && { x: p[0], y: p[2] }, was)
+      );
+    },
   },
   {
-    id: 'jailbreak', name: 'JailBreak', play: 'play', wait: 10,
-    keys: wander, touch: g => { const d = turn++ % 2 ? 0.1 : -0.1; return finger(g, [0.15, 0.75], turn % 4 < 2 ? [0.15 + d, 0.75] : [0.15, 0.75 + d], 350); },
-    pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
+    id: 'jailbreak',
+    name: 'JailBreak',
+    play: 'play',
+    wait: 10,
+    keys: wander,
+    touch: g => {
+      const d = turn++ % 2 ? 0.1 : -0.1;
+      return finger(g, [0.15, 0.75], turn % 4 < 2 ? [0.15 + d, 0.75] : [0.15, 0.75 + d], 350);
+    },
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
 ];
 /** What npm run new gives a new game, which isn't on the shelf itself. */
 export const TEMPLATE: Row[] = [
   {
-    id: 'acorn-rush', name: 'Acorn Rush', play: 'play', wait: 10,
-    keys: wander, touch: g => { const d = turn++ % 2 ? 0.1 : -0.1; return finger(g, [0.15, 0.75], turn % 4 < 2 ? [0.15 + d, 0.75] : [0.15, 0.75 + d], 350); },
-    pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
+    id: 'acorn-rush',
+    name: 'Acorn Rush',
+    play: 'play',
+    wait: 10,
+    keys: wander,
+    touch: g => {
+      const d = turn++ % 2 ? 0.1 : -0.1;
+      return finger(g, [0.15, 0.75], turn % 4 < 2 ? [0.15 + d, 0.75] : [0.15, 0.75 + d], 350);
+    },
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
 ];

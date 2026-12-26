@@ -5,7 +5,10 @@ import { C } from './look.ts';
 import { IRON, STEEL, WOODS } from './look.ts';
 import { seen } from './shading.ts';
 
-/** Lines along the longest side of each piece of wood, bending round a knot, and rings on its sawn ends. ultra/props.ts has the same. */
+/**
+ * Lines along the longest side of each piece of wood, bending round a knot, and rings on its sawn ends. ultra/props.ts
+ * has the same.
+ */
 const GRAIN = `
 float woodGrain(vec2 p, float seed, float kind) {
   float f;
@@ -34,8 +37,9 @@ flat varying float vPolish;
 varying vec2 vGrainAt;
 // The piece's seed, and 0 for no grain, 1 along it or 2 across its end.
 flat varying vec2 vWood;`;
-    s.vertexShader = s.vertexShader.replace('#include <common>', decl)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', decl).replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
 vWood = vec2(0.);
 if (${WOODS.map(c => `distance(instanceColor, vec3(${rgb(c)})) < .001`).join(' || ')}) {
   vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
@@ -60,17 +64,27 @@ if (polishOn > .5) {
             distance(instanceColor, vec3(${rgb(C.lens)})) < .001 ? 1. :
             distance(instanceColor, vec3(${rgb(C.ink)})) < .001 ? .36 :
             max(vFaceSize.x, vFaceSize.y) < .05 ? .64 : .08;
-}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', decl + GRAIN)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-if (vWood.y > .5) diffuseColor.rgb *= woodGrain(vGrainAt, vWood.x, vWood.y);`)
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+}`,
+    );
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', decl + GRAIN)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+if (vWood.y > .5) diffuseColor.rgb *= woodGrain(vGrainAt, vWood.x, vWood.y);`,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
 if (polishOn > .5 && vision < .5) {
   vec2 margin = vFaceSize * .5 - abs(vFaceAt);
   vec2 slope = sign(vFaceAt) * (1. - smoothstep(vec2(0.), min(vec2(.0038), vFaceSize * .3), margin));
   normal = normalize(normal + .82 * (vAlong * slope.x + cross(normal, vAlong) * slope.y));
-}`)
-      .replace('#include <opaque_fragment>', `
+}`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
 if (polishOn > .5 && vision < .5) {
   vec3 eye = normalize(vViewPosition);
   vec3 ray = reflect(-eye, normal);
@@ -80,7 +94,8 @@ if (polishOn > .5 && vision < .5) {
   vec3 lampsHere = 2. * lamps * vLight.rgb;
   outgoingLight += vPolish * ((sky + lampsHere) * (.045 + .37 * rim) + directionalLights[0].color * (.24 * glint));
 }
-#include <opaque_fragment>`);
+#include <opaque_fragment>`,
+      );
   };
   return m;
 }

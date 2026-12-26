@@ -5,30 +5,39 @@ import { boomParty, type BoomMatch } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 test('random maps: starts are sealed, escapable, and diggable to each other', () => {
-  for (let n = 1; n <= 8; n++) for (let k = 0; k < 60; k++) {
-    const { grid, map, spawns } = G.generate(n);
-    assert.equal(new Set(spawns).size, n);
-    assert.ok(map.filter(v => v === G.BOX).length > 2 * map.filter(v => v === G.FIXED).length);
-    const all = grid.flood(spawns[0], c => map[c] !== G.FIXED);
-    for (const s of spawns) {
-      const pocket = grid.flood(s, c => map[c] === G.FLOOR);
-      assert.ok(Math.max(...pocket.values()) > G.defaults().blast);
-      assert.ok(all.has(s));
-      for (const o of spawns) assert.equal(pocket.has(o), o === s);
+  for (let n = 1; n <= 8; n++) {
+    for (let k = 0; k < 60; k++) {
+      const { grid, map, spawns } = G.generate(n);
+      assert.equal(new Set(spawns).size, n);
+      assert.ok(map.filter(v => v === G.BOX).length > 2 * map.filter(v => v === G.FIXED).length);
+      const all = grid.flood(spawns[0], c => map[c] !== G.FIXED);
+      for (const s of spawns) {
+        const pocket = grid.flood(s, c => map[c] === G.FLOOR);
+        assert.ok(Math.max(...pocket.values()) > G.defaults().blast);
+        assert.ok(all.has(s));
+        for (const o of spawns) assert.equal(pocket.has(o), o === s);
+      }
     }
   }
 });
 
 function setup(n: number, change: Partial<G.Settings> = {}) {
-  const t = testMatch(boomParty, n, { robots: 0, ...change }), { m: room, input } = t, ps = [...room.players.list];
+  const t = testMatch(boomParty, n, { robots: 0, ...change });
+  const { m: room, input } = t;
+  const ps = [...room.players.list];
   t.until(m => m.phase.is('play'));
   let seq = 0;
   const go = (p: { id: number }, dx: number, dy: number, a: boolean, ticks = 1) => {
-    for (let i = 0; i < ticks; i++) { input(p.id, { seq: ++seq, dx, dy, a }); room.tick(); }
+    for (let i = 0; i < ticks; i++) {
+      input(p.id, { seq: ++seq, dx, dy, a });
+      room.tick();
+    }
   };
   return { room, ps, go, input };
 }
-const run = (room: BoomMatch, s: number) => { for (let i = 0; i < s * 60; i++) room.tick(); };
+const run = (room: BoomMatch, s: number) => {
+  for (let i = 0; i < s * 60; i++) room.tick();
+};
 
 test('reading the scoreboard and journal leaves the map and a bomb drop for the next view', () => {
   const { room, ps, go } = setup(3);
@@ -38,7 +47,10 @@ test('reading the scoreboard and journal leaves the map and a bomb drop for the 
   assert.equal(JSON.parse(room.journalPage().lines.at(-1)!).k, 'drop');
   const view = room.view();
   assert.ok(view.map);
-  assert.deepEqual(view.events.map(e => e.e), ['drop']);
+  assert.deepEqual(
+    view.events.map(e => e.e),
+    ['drop'],
+  );
   run(room, G.defaults().fuse + 0.1);
   const after = room.monitor();
   assert.deepEqual([after.facts.Standing, after.players[0].stats.Lives, before.players[0].stats.Lives], [2, 0, 1]);
@@ -52,7 +64,9 @@ test('a bomb breaks boxes, spares steel, and kills its owner', () => {
   go(ps[0], 0, 0, true);
   run(room, G.defaults().fuse + 0.1);
   for (const c of boxes) assert.equal(room.map[c], G.FLOOR);
-  before.forEach((v, c) => { if (v === G.FIXED) assert.equal(room.map[c], G.FIXED); });
+  before.forEach((v, c) => {
+    if (v === G.FIXED) assert.equal(room.map[c], G.FIXED);
+  });
   assert.equal(ps[0].life, 'dying');
   assert.equal(room.phase.name, 'play');
 });
@@ -87,11 +101,17 @@ test('flooding inputs cannot make a tank faster than real time', () => {
   const { room, ps, input } = setup(2);
   let seq = 0;
   const p = ps[0];
-  for (let t = 0; t < 120; t++) { for (let k = 0; k < 10; k++) input(p.id, { seq: ++seq, dx: 0, dy: 0, a: false }); room.tick(); }
+  for (let t = 0; t < 120; t++) {
+    for (let k = 0; k < 10; k++) input(p.id, { seq: ++seq, dx: 0, dy: 0, a: false });
+    room.tick();
+  }
   assert.ok(p.inbox.ack <= seq);
   let applied = 0;
   (room as any).apply = () => applied++;
-  for (let t = 0; t < 120; t++) { for (let k = 0; k < 10; k++) input(p.id, { seq: ++seq, dx: 0, dy: 0, a: false }); room.tick(); }
+  for (let t = 0; t < 120; t++) {
+    for (let k = 0; k < 10; k++) input(p.id, { seq: ++seq, dx: 0, dy: 0, a: false });
+    room.tick();
+  }
   assert.ok(applied <= 132, String(applied));
 });
 
@@ -100,24 +120,31 @@ test('tanks never end up inside a wall', () => {
   for (let i = 0; i < 300; i++) {
     go(ps[0], Math.floor(Math.random() * 3) - 1, Math.floor(Math.random() * 3) - 1, false, 8);
     room.phase.left = 99;
-    room.map.forEach((v, c) => { if (v !== G.FLOOR) assert.ok(!room.grid.overlaps(ps[0], c)); });
+    room.map.forEach((v, c) => {
+      if (v !== G.FLOOR) assert.ok(!room.grid.overlaps(ps[0], c));
+    });
   }
 });
 
 test('every mix of map settings gives a full game a fair map', () => {
-  for (const [size] of G.SETTINGS.size.options) for (const [boxes] of G.SETTINGS.boxes.options)
-    for (const [steel] of G.SETTINGS.steel.options) for (const [blast] of G.SETTINGS.blast.options) {
-      const { grid, map, spawns } = G.generate(8, { ...G.defaults(), size, boxes, steel, blast });
-      assert.deepEqual([grid.W, grid.H], G.SIZES[size]);
-      const all = grid.flood(spawns[0], c => map[c] !== G.FIXED);
-      for (const s of spawns) {
-        const pocket = grid.flood(s, c => map[c] === G.FLOOR);
-        assert.ok(Math.max(...pocket.values()) > blast);
-        assert.ok(all.has(s));
-        for (const o of spawns) assert.equal(pocket.has(o), !boxes || o === s);
+  for (const [size] of G.SETTINGS.size.options) {
+    for (const [boxes] of G.SETTINGS.boxes.options) {
+      for (const [steel] of G.SETTINGS.steel.options) {
+        for (const [blast] of G.SETTINGS.blast.options) {
+          const { grid, map, spawns } = G.generate(8, { ...G.defaults(), size, boxes, steel, blast });
+          assert.deepEqual([grid.W, grid.H], G.SIZES[size]);
+          const all = grid.flood(spawns[0], c => map[c] !== G.FIXED);
+          for (const s of spawns) {
+            const pocket = grid.flood(s, c => map[c] === G.FLOOR);
+            assert.ok(Math.max(...pocket.values()) > blast);
+            assert.ok(all.has(s));
+            for (const o of spawns) assert.equal(pocket.has(o), !boxes || o === s);
+          }
+          if (!boxes) assert.ok(!map.includes(G.BOX));
+        }
       }
-      if (!boxes) assert.ok(!map.includes(G.BOX));
     }
+  }
 });
 
 test('with ghosts off, the dead sit out the rest of the game', () => {
@@ -137,9 +164,11 @@ test('a tank can drop ten bombs back to back, one per square, and no more', () =
   room.map.fill(G.FLOOR);
   for (let i = 0; i < 12; i++) {
     Object.assign(ps[0], room.grid.center(i));
-    go(ps[0], 0, 0, true); go(ps[0], 0, 0, false);
+    go(ps[0], 0, 0, true);
+    go(ps[0], 0, 0, false);
     assert.equal(room.bombs.length, Math.min(i + 1, 10));
-    go(ps[0], 0, 0, true); go(ps[0], 0, 0, false);
+    go(ps[0], 0, 0, true);
+    go(ps[0], 0, 0, false);
     assert.equal(room.bombs.length, Math.min(i + 1, 10));
   }
 });
@@ -162,7 +191,10 @@ test('a blast reaches tanks further away but only breaks the bricks near the bom
   Object.assign(ps[2], room.grid.center(5));
   go(ps[0], 0, 0, true);
   run(room, G.defaults().fuse + 0.1);
-  assert.deepEqual(ps.map(p => p.life), ['dying', 'dying', 'alive']);
+  assert.deepEqual(
+    ps.map(p => p.life),
+    ['dying', 'dying', 'alive'],
+  );
   for (const c of [0, 1, 2]) assert.equal(room.map[W + c], G.FLOOR);
   for (const c of [3, 4, 5]) assert.equal(room.map[W + c], G.BOX);
 });
@@ -172,18 +204,23 @@ test('a reconnecting player is sent the map again and their inputs restart; a la
   go(ps[0], 0, 0, false, 5);
   room.view();
   assert.equal(room.view().map, undefined);
-  room.leave(1); room.join(1, 0);
+  room.leave(1);
+  room.join(1, 0);
   assert.equal(room.viewFor(1).ack, 0);
   assert.ok(room.view().map);
   assert.equal(ps[0].life, 'alive');
   room.join(9, 2);
   assert.equal(room.players.list.at(-1)!.life, 'spectator');
   room.remove(1);
-  assert.deepEqual(room.players.list.map(p => p.id), [2, 9]);
+  assert.deepEqual(
+    room.players.list.map(p => p.id),
+    [2, 9],
+  );
 });
 
 test('junk from a browser is ignored', () => {
-  const { ps, input } = setup(2), queue = () => (ps[0].inbox as any).queue;
+  const { ps, input } = setup(2);
+  const queue = () => (ps[0].inbox as any).queue;
   for (const junk of [null, undefined, 'x', 5, [], {}, { seq: 'a' }, { seq: 1.5 }]) input(1, junk);
   input(99, { seq: 1, dx: 1, dy: 0, a: true });
   assert.equal(queue().length, 0);
@@ -197,7 +234,10 @@ function range(n: number) {
   s.room.map.fill(G.FLOOR);
   s.ps.forEach((p, i) => Object.assign(p, s.room.grid.center(i * 4)));
   let seq = 1e6;
-  const shoot = (p: { id: number }, aim: number | null) => { s.input(p.id, { seq: ++seq, dx: 0, dy: 0, a: false, f: true, aim }); s.room.tick(); };
+  const shoot = (p: { id: number }, aim: number | null) => {
+    s.input(p.id, { seq: ++seq, dx: 0, dy: 0, a: false, f: true, aim });
+    s.room.tick();
+  };
   return { ...s, shoot };
 }
 
@@ -207,7 +247,10 @@ test('a shot goes where the turret aims, kills the tank it hits, and needs reloa
   shoot(ps[0], 0);
   assert.equal(room.shots.length, 1);
   run(room, 0.6);
-  assert.deepEqual(ps.map(p => p.life), ['alive', 'dying', 'alive']);
+  assert.deepEqual(
+    ps.map(p => p.life),
+    ['alive', 'dying', 'alive'],
+  );
   assert.equal(room.shots.length, 0);
   run(room, G.SHOT_RELOAD);
   shoot(ps[0], Math.PI / 2);
@@ -243,13 +286,20 @@ test('shots run out of bounces and never leave a sealed start', () => {
 });
 
 test('a bomb sets off every bomb in its blast, and those set off theirs, all at once', () => {
-  for (const cols of [[0, 2, 4, 7], [7, 4, 2, 0]]) {
+  for (const cols of [
+    [0, 2, 4, 7],
+    [7, 4, 2, 0],
+  ]) {
     const { room, ps } = range(2);
-    const { W } = room.grid, row = 8 * W;
+    const { W } = room.grid;
+    const row = 8 * W;
     for (const x of cols) (room as any).place(row + x, ps[0].id, 0, false);
     room.bombs.find(b => b.cell === row)!.fuse = 0.01;
     room.tick();
-    assert.deepEqual(room.bombs.map(b => b.cell), [row + 7]); // three squares past the last blast
+    assert.deepEqual(
+      room.bombs.map(b => b.cell),
+      [row + 7],
+    ); // three squares past the last blast
   }
 });
 
@@ -261,7 +311,10 @@ test('a shot sets off the bomb it hits right away and is used up', () => {
     for (let i = 0; i < 60 && room.shots.length; i++) room.tick();
     assert.equal(room.bombs.length, 0);
     assert.equal(room.flames.length, 1);
-    assert.deepEqual(ps.map(p => p.life), ['alive', 'alive']);
+    assert.deepEqual(
+      ps.map(p => p.life),
+      ['alive', 'alive'],
+    );
   }
 });
 
@@ -278,12 +331,16 @@ test('a tank on top of a bomb can shoot away from it, and shots beside a bomb pa
 
 test('a wall between two bombs stops the chain', () => {
   const { room, ps } = range(2);
-  const { W } = room.grid, row = 8 * W;
+  const { W } = room.grid;
+  const row = 8 * W;
   room.map[row + 1] = G.BOX;
   for (const x of [0, 2]) (room as any).place(row + x, ps[0].id, 0, false);
   room.bombs[0].fuse = 0.01;
   room.tick();
-  assert.deepEqual(room.bombs.map(b => b.cell), [row + 2]);
+  assert.deepEqual(
+    room.bombs.map(b => b.cell),
+    [row + 2],
+  );
 });
 
 test('with bombs off, a match is only shooting, whatever the other settings say', () => {
@@ -309,7 +366,8 @@ test('with turrets off, nobody can shoot', () => {
 
 test('with lives to spare, a tank comes back shielded somewhere safe, and only its last death is final', () => {
   for (let k = 0; k < 20; k++) {
-    const { room, ps } = setup(3, { lives: 2 }), p = ps[0];
+    const { room, ps } = setup(3, { lives: 2 });
+    const p = ps[0];
     (room as any).kill(p, ps[1].id);
     run(room, 1.4);
     assert.equal(p.life, 'dying');
@@ -352,7 +410,10 @@ test('kills count for whoever made them, but not your own death', () => {
   shoot(ps[0], 0);
   run(room, 0.6);
   (room as any).kill(ps[2], ps[2].id);
-  assert.deepEqual(room.view().players.map(p => p.kills), [1, 0, 0, 0]);
+  assert.deepEqual(
+    room.view().players.map(p => p.kills),
+    [1, 0, 0, 0],
+  );
 });
 
 test('a shield stops blasts and shots until its tank shoots', () => {
@@ -368,7 +429,11 @@ test('a shield stops blasts and shots until its tank shoots', () => {
 });
 
 test('when time runs out with several lives each, most lives wins, then most kills', () => {
-  for (const [lives, kills, winner] of [[[3, 2], [0, 5], 1], [[2, 2], [0, 1], 2], [[2, 2], [1, 1], 0]] as const) {
+  for (const [lives, kills, winner] of [
+    [[3, 2], [0, 5], 1],
+    [[2, 2], [0, 1], 2],
+    [[2, 2], [1, 1], 0],
+  ] as const) {
     const { room, ps } = setup(2, { lives: 3 });
     ps.forEach((p, i) => Object.assign(p, { lives: lives[i], kills: kills[i] }));
     room.phase.left = 0.01;
@@ -384,7 +449,10 @@ test('with friendly fire off, your own bombs and shots pass you by but still get
   Object.assign(ps[1], room.grid.center(1));
   go({ id: 1 }, 0, 0, true);
   run(room, G.defaults().fuse + 0.1);
-  assert.deepEqual(ps.map(p => p.life), ['alive', 'dying', 'alive']);
+  assert.deepEqual(
+    ps.map(p => p.life),
+    ['alive', 'dying', 'alive'],
+  );
   const s = range(3);
   s.room.settings.friendly = 0;
   s.shoot(s.ps[0], Math.PI / 2);
@@ -397,19 +465,22 @@ test('with friendly fire off, your own bombs and shots pass you by but still get
 
 /** An open 12 by 9 floor with a steel column at x = 8. */
 function yard() {
-  const grid = G.makeGrid(12, 9), map: number[] = Array(12 * 9).fill(G.FLOOR);
+  const grid = G.makeGrid(12, 9);
+  const map: number[] = Array(12 * 9).fill(G.FLOOR);
   for (let y = 0; y < 9; y++) map[y * 12 + 8] = G.FIXED;
   return { grid, map };
 }
 
 test('a shot turns at the face of the wall, whatever its start, and comes back the rest of the way', () => {
-  const { grid, map } = yard(), turn = 8 - G.SHOT_RADIUS;
+  const { grid, map } = yard();
+  const turn = 8 - G.SHOT_RADIUS;
   for (let k = 0; k < 50; k++) {
-    const x0 = 5 + Math.random(), s = { x: x0, y: 4.5, vx: G.SHOT_SPEED, vy: 0, bounces: 4 };
+    const x0 = 5 + Math.random();
+    const s = { x: x0, y: 4.5, vx: G.SHOT_SPEED, vy: 0, bounces: 4 };
     let hits = 0;
     for (let i = 1; i <= 30; i++) {
       hits += grid.moveShot(s, 1 / 60, map);
-      assert.ok(Math.abs(s.x - (turn - Math.abs(x0 + G.SHOT_SPEED * i / 60 - turn))) < 1e-9);
+      assert.ok(Math.abs(s.x - (turn - Math.abs(x0 + (G.SHOT_SPEED * i) / 60 - turn))) < 1e-9);
     }
     assert.equal(hits, 1);
     assert.equal(s.bounces, 3);
@@ -418,7 +489,8 @@ test('a shot turns at the face of the wall, whatever its start, and comes back t
 });
 
 test('a tank driving into a wall stops flush against it, and slides along it at full speed', () => {
-  const { grid, map } = yard(), speed = 7.5;
+  const { grid, map } = yard();
+  const speed = 7.5;
   const b = { x: 5.3, y: 4.5, angle: 0, go: 1 };
   for (let i = 0; i < 60; i++) grid.moveTank(b, 1, 0, 1, map, [], speed);
   assert.ok(Math.abs(b.x + G.HALF - 8) < 1e-6, String(b.x));
@@ -453,28 +525,56 @@ test('a shot starts at the end of the barrel, but never on the far side of a wal
   room.map[2] = G.BOX;
   Object.assign(ps[0], { x: 2 - G.HALF - 1e-9 });
   shoot(ps[0], 0);
-  for (let i = 0; i < 8; i++) { for (const q of room.shots) assert.ok(q.x < 2); room.tick(); }
+  for (let i = 0; i < 8; i++) {
+    for (const q of room.shots) assert.ok(q.x < 2);
+    room.tick();
+  }
   assert.ok(room.shots[0].x < ps[0].x - G.TANK_RADIUS);
   assert.equal(ps[0].life, 'alive');
 });
 
 test('shots hit the round tank that is drawn, not the square around it', () => {
-  for (const [dx, dy, dead] of [[0.42, 0.42, false], [0.47, 0, true], [0.34, 0.34, true], [0, -0.5, false]] as const) {
-    const { room, ps } = range(2), p = ps[1];
-    room.shots.push({ id: 99, color: 0, x: p.x + dx, y: p.y + dy, vx: 0, vy: 0, bounces: 1, owner: ps[0].id, armed: true });
+  for (const [dx, dy, dead] of [
+    [0.42, 0.42, false],
+    [0.47, 0, true],
+    [0.34, 0.34, true],
+    [0, -0.5, false],
+  ] as const) {
+    const { room, ps } = range(2);
+    const p = ps[1];
+    room.shots.push({
+      id: 99,
+      color: 0,
+      x: p.x + dx,
+      y: p.y + dy,
+      vx: 0,
+      vy: 0,
+      bounces: 1,
+      owner: ps[0].id,
+      armed: true,
+    });
     room.tick();
     assert.equal(p.life, dead ? 'dying' : 'alive', `${dx},${dy}`);
   }
 });
 
 test('a tank builds up to full speed, rolls to a stop, keeps its speed through a turn and loses it when it reverses', () => {
-  const { grid, map } = yard(), speed = 6, full = speed / 60;
+  const { grid, map } = yard();
+  const speed = 6;
+  const full = speed / 60;
   const b = { x: 2.5, y: 4.5, angle: 0, go: 0 };
-  const step = (dx: number, dy: number) => { const was = { ...b }; grid.moveTank(b, dx, dy, 1, map, [], speed); return Math.hypot(b.x - was.x, b.y - was.y); };
+  const step = (dx: number, dy: number) => {
+    const was = { ...b };
+    grid.moveTank(b, dx, dy, 1, map, [], speed);
+    return Math.hypot(b.x - was.x, b.y - was.y);
+  };
   const first = step(1, 0);
   assert.ok(first > 0 && first < full / 2, String(first));
   let ticks = 1;
-  while (b.go < 1) { step(1, 0); ticks++; }
+  while (b.go < 1) {
+    step(1, 0);
+    ticks++;
+  }
   assert.ok(Math.abs(ticks / 60 - G.SPEED_UP) < 1 / 60 + 1e-9, String(ticks));
   assert.ok(Math.abs(step(1, 0) - full) < 1e-9);
   assert.ok(Math.abs(step(0, 1) - full) < 1e-9); // a turn

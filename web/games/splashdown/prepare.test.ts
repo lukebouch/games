@@ -14,5 +14,6 @@ test('the lobby works out the shore and the sea bed, so that no match stops for 
   splashdown.prepare!(R.defaults());
   // Nothing can be worked out from this, only looked up.
   const known = { terrain: island().terrain } as World;
-  assert.ok(ashoreIn(known)); assert.ok(bedOf(known));
+  assert.ok(ashoreIn(known));
+  assert.ok(bedOf(known));
 });

@@ -1,4 +1,5 @@
-// The places that aren't always as you left them, and how else each may be found. Where in the lists everything is says which it is in the view, so add to the ends.
+// The places that aren't always as you left them, and how else each may be found. Where in the lists everything is says
+// which it is in the view, so add to the ends.
 import type { State } from './state.ts';
 import { carnival } from './states/carnival.ts';
 import { castle } from './states/castle.ts';

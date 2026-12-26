@@ -1,10 +1,13 @@
 import { maps } from '../games/night-shift/maps/index.ts';
 import { create, expect, join, pick, start, test, told, watch } from './kit.ts';
 
-test('Night Shift CCTV lights galleries for spectators without exposing raccoon-only information', async ({ visit }) => {
+test('Night Shift CCTV lights galleries for spectators without exposing raccoon-only information', async ({
+  visit,
+}) => {
   const guard = await visit('Guard', { hasTouch: true, isMobile: true });
   const code = await create(guard);
-  const thief = await visit('Thief'), fan = await visit('Fan');
+  const thief = await visit('Thief');
+  const fan = await visit('Fan');
   await join(thief, code);
   await pick(guard, 'Night Shift');
   await watch(fan, code);
@@ -16,7 +19,9 @@ test('Night Shift CCTV lights galleries for spectators without exposing raccoon-
 
   // Record the first live frame even if the browser is slow to finish the tap.
   const frames: NonNullable<typeof fan.last>[] = [];
-  fan.onView = s => { if (s.view.guard.camera && !frames.length) frames.push(s); };
+  fan.onView = s => {
+    if (s.view.guard.camera && !frames.length) frames.push(s);
+  };
   await guard.page.getByRole('button', { name: 'Check cameras' }).tap();
   await told(fan, () => frames.length, 'the spectator saw the camera feed');
   const [during] = frames;

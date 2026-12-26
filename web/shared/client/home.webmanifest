@@ -1,1 +1,9 @@
-{ "id": "bonus-room", "name": "Bonus Room", "short_name": "Bonus Room", "display": "standalone", "start_url": "../", "scope": "../", "background_color": "#201f1c" }
+{
+  "id": "bonus-room",
+  "name": "Bonus Room",
+  "short_name": "Bonus Room",
+  "display": "standalone",
+  "start_url": "../",
+  "scope": "../",
+  "background_color": "#201f1c"
+}

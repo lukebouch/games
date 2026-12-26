@@ -1,4 +1,5 @@
-// How a robot flies its parachute: glides toward where it wants to be, circles or dives off what height it has over, and noses up to land.
+// How a robot flies its parachute: glides toward where it wants to be, circles or dives off what height it has over,
+// and noses up to land.
 import type * as P from './fight/guns.ts';
 import { clamp, angle as turn } from '../../kit/math.ts';
 import type { Air } from './canopy.ts';
@@ -11,14 +12,25 @@ const SINK = 4.6;
 /** What to do now to come down on `to`. */
 export function steer(b: P.Body, a: Air, to: Spot): { side: number; fwd: number; yaw: number; pitch: number } {
   // The wind goes on carrying them for as long as they are up.
-  const [wx, wz] = a.wind ?? [0, 0], up = clamp((b.y - to.y) / SINK, 0, 25), dx = to.x - b.x - wx * up, dz = to.z - b.z - wz * up, far = Math.hypot(dx, dz), h = b.y - to.y, way = Math.atan2(-dx, -dz);
+  const [wx, wz] = a.wind ?? [0, 0];
+  const up = clamp((b.y - to.y) / SINK, 0, 25);
+  const dx = to.x - b.x - wx * up;
+  const dz = to.z - b.z - wz * up;
+  const far = Math.hypot(dx, dz);
+  const h = b.y - to.y;
+  const way = Math.atan2(-dx, -dz);
   // Right is below 0 in yaw.
-  const off = turn(way - a.head), over = h - far / GLIDE, side = clamp(-off * 1.5 + a.bank * 0.35, -1, 1);
-  const flare = h < 5 && b.vy < -1.5, near = far < 25 && h > 18;
+  const off = turn(way - a.head);
+  const over = h - far / GLIDE;
+  const side = clamp(-off * 1.5 + a.bank * 0.35, -1, 1);
+  const flare = h < 5 && b.vy < -1.5;
+  const near = far < 25 && h > 18;
   return {
-    // Right over it with height to spare, round and round. Otherwise straight for it, diving if there is too much height.
-    side: near ? a.bank < 0 ? -0.8 : 0.8 : flare ? 0 : side,
+    // Right over it with height to spare, round and round. Otherwise straight for it, diving if there is too much
+    // height.
+    side: near ? (a.bank < 0 ? -0.8 : 0.8) : flare ? 0 : side,
     fwd: flare ? -1 : near ? 0.4 : over > 25 && Math.abs(off) < 0.6 ? 0.8 : 0,
-    yaw: a.head, pitch: -0.3,
+    yaw: a.head,
+    pitch: -0.3,
   };
 }

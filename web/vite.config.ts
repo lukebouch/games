@@ -9,23 +9,33 @@ import { filesIn, serverId, short } from './release.ts';
 import { PROTOCOL } from './shared/protocol.ts';
 import type { Release } from './shared/server/site.ts';
 
-const brotli = promisify<Buffer, Buffer>(zlib.brotliCompress), gzip = promisify<Buffer, zlib.ZlibOptions, Buffer>(zlib.gzip);
+const brotli = promisify<Buffer, Buffer>(zlib.brotliCompress);
+const gzip = promisify<Buffer, zlib.ZlibOptions, Buffer>(zlib.gzip);
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
 /** An SVG is imported as text, to go straight into the page. */
 const svgText: Plugin = {
-  name: 'svg-text', enforce: 'pre',
-  async load(id) { if (id.endsWith('.svg')) return { code: `export default ${JSON.stringify(await readFile(id, 'utf8'))}`, moduleType: 'js' }; },
+  name: 'svg-text',
+  enforce: 'pre',
+  async load(id) {
+    if (id.endsWith('.svg'))
+      return { code: `export default ${JSON.stringify(await readFile(id, 'utf8'))}`, moduleType: 'js' };
+  },
 };
 
-/** `./rules.ts?info` is a game's INFO written out, so that the shelf doesn't bring every game's rules, levels and tracks with it. */
+/**
+ * `./rules.ts?info` is a game's INFO written out, so that the shelf doesn't bring every game's rules, levels and tracks
+ * with it.
+ */
 const gameInfo: Plugin = {
-  name: 'game-info', enforce: 'pre',
+  name: 'game-info',
+  enforce: 'pre',
   async load(id) {
     if (!id.endsWith('?info')) return;
     const file = id.slice(0, -5);
-    if (this.environment.mode === 'dev') return { code: `export { INFO as default } from ${JSON.stringify(file)}`, moduleType: 'js' };
+    if (this.environment.mode === 'dev')
+      return { code: `export { INFO as default } from ${JSON.stringify(file)}`, moduleType: 'js' };
     const { INFO } = await import(pathToFileURL(file).href);
     return { code: `export default ${JSON.stringify(INFO)}`, moduleType: 'js' };
   },
@@ -33,11 +43,14 @@ const gameInfo: Plugin = {
 
 /** Every browser that can play knows woff2. */
 const onlyWoff2: Plugin = {
-  name: 'only-woff2', apply: 'build', enforce: 'post',
+  name: 'only-woff2',
+  apply: 'build',
+  enforce: 'post',
   generateBundle(_o, bundle) {
     for (const [name, f] of Object.entries(bundle)) {
       if (name.endsWith('.woff')) delete bundle[name];
-      else if (f.type === 'asset' && name.endsWith('.css')) f.source = String(f.source).replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]?woff['"]?\)/g, '');
+      else if (f.type === 'asset' && name.endsWith('.css'))
+        f.source = String(f.source).replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]?woff['"]?\)/g, '');
     }
   },
 };
@@ -47,27 +60,56 @@ const onlyWoff2: Plugin = {
  * Also has the lobby's fonts fetched along with the page.
  */
 const chunkList: Plugin = {
-  name: 'chunk-list', apply: 'build',
+  name: 'chunk-list',
+  apply: 'build',
   transformIndexHtml: {
     order: 'post',
     handler(html, { bundle, path }) {
       // Admin links work at any depth under /admin. It has neither the lobby nor its game preloads.
       if (path === '/admin.html') return html;
-      const chunks = Object.values(bundle!).filter(c => c.type === 'chunk'), by = new Map(chunks.map(c => [c.fileName, c]));
-      const meta = (c: Rolldown.OutputChunk) => (c as any).viteMetadata as { importedCss: Set<string>; importedAssets: Set<string> };
+      const chunks = Object.values(bundle!).filter(c => c.type === 'chunk');
+      const by = new Map(chunks.map(c => [c.fileName, c]));
+      const meta = (c: Rolldown.OutputChunk) =>
+        (c as any).viteMetadata as { importedCss: Set<string>; importedAssets: Set<string> };
       const all = (c: Rolldown.OutputChunk, found = new Set<Rolldown.OutputChunk>()) => {
-        if (!found.has(c)) { found.add(c); for (const i of c.imports) if (by.has(i)) all(by.get(i)!, found); }
+        if (!found.has(c)) {
+          found.add(c);
+          for (const i of c.imports) {
+            if (by.has(i)) all(by.get(i)!, found);
+          }
+        }
         return found;
       };
-      const entry = all(chunks.find(c => c.isEntry && c.facadeModuleId?.endsWith('/index.html'))!), assets = [...entry].flatMap(c => [...meta(c).importedAssets]);
-      const list = Object.fromEntries(chunks.filter(c => c.isDynamicEntry && c.facadeModuleId && !c.facadeModuleId.includes('/client/admin/')).map(c => {
-        const files = [...all(c)].filter(d => !entry.has(d)).flatMap(d => [d.fileName, ...meta(d).importedCss, ...meta(d).importedAssets]);
-        // Songs and data a game fetches itself, when it wants them.
-        return [relative(root, c.facadeModuleId!), [...new Set(files)].filter(f => !assets.includes(f) && !/\.(woff|mp3|json)$/.test(f))];
-      }));
+      const entry = all(chunks.find(c => c.isEntry && c.facadeModuleId?.endsWith('/index.html'))!);
+      const assets = [...entry].flatMap(c => [...meta(c).importedAssets]);
+      const list = Object.fromEntries(
+        chunks
+          .filter(c => c.isDynamicEntry && c.facadeModuleId && !c.facadeModuleId.includes('/client/admin/'))
+          .map(c => {
+            const files = [...all(c)]
+              .filter(d => !entry.has(d))
+              .flatMap(d => [d.fileName, ...meta(d).importedCss, ...meta(d).importedAssets]);
+            // Songs and data a game fetches itself, when it wants them.
+            return [
+              relative(root, c.facadeModuleId!),
+              [...new Set(files)].filter(f => !assets.includes(f) && !/\.(woff|mp3|json)$/.test(f)),
+            ];
+          }),
+      );
       return [
-        ...assets.filter(a => a.endsWith('.woff2')).map(href => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: './' + href }, injectTo: 'head' as const })),
-        { tag: 'script', attrs: { type: 'application/json', id: 'chunks' }, children: JSON.stringify(list), injectTo: 'body' as const },
+        ...assets
+          .filter(a => a.endsWith('.woff2'))
+          .map(href => ({
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: './' + href },
+            injectTo: 'head' as const,
+          })),
+        {
+          tag: 'script',
+          attrs: { type: 'application/json', id: 'chunks' },
+          children: JSON.stringify(list),
+          injectTo: 'body' as const,
+        },
       ];
     },
   },
@@ -75,39 +117,74 @@ const chunkList: Plugin = {
 
 /** Compressed once here, hard, rather than by the server every time. */
 const precompress: Plugin = {
-  name: 'precompress', apply: 'build',
+  name: 'precompress',
+  apply: 'build',
   async writeBundle({ dir }) {
-    await Promise.all((await readdir(dir!, { recursive: true })).filter(f => /\.(js|css|html|svg|json)$/.test(f) && f !== 'release.json').map(async f => {
-      const at = join(dir!, f), raw = await readFile(at);
-      await Promise.all([brotli(raw).then(b => writeFile(at + '.br', b)), gzip(raw, { level: 9 }).then(b => writeFile(at + '.gz', b))]);
-    }));
+    await Promise.all(
+      (await readdir(dir!, { recursive: true }))
+        .filter(f => /\.(js|css|html|svg|json)$/.test(f) && f !== 'release.json')
+        .map(async f => {
+          const at = join(dir!, f);
+          const raw = await readFile(at);
+          await Promise.all([
+            brotli(raw).then(b => writeFile(at + '.br', b)),
+            gzip(raw, { level: 9 }).then(b => writeFile(at + '.gz', b)),
+          ]);
+        }),
+    );
   },
 };
 
 const ID = '%BUILD_ID%';
 /**
- * Tells the page which build it is, and release.json beside it, which the server and scripts/deploy.sh read. Nobody is served that file.
- * The build is named after what is in it: the same files are the same build, so a rebuild or a restart without changes reloads nobody.
- * Also when it was built, which the lobby shows as when the games were last updated. BUILT_AT pins that time, so that two builds of the same files are the same to the byte (scripts/bytes.ts).
+ * Tells the page which build it is, and release.json beside it, which the server and scripts/deploy.sh read. Nobody is
+ * served that file.
+ * The build is named after what is in it: the same files are the same build, so a rebuild or a restart without changes
+ * reloads nobody.
+ * Also when it was built, which the lobby shows as when the games were last updated. BUILT_AT pins that time, so that
+ * two builds of the same files are the same to the byte (scripts/bytes.ts).
  */
 const release: Plugin = {
-  name: 'release', apply: 'build', enforce: 'post',
-  transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'build', content: ID }, injectTo: 'head' }, { tag: 'meta', attrs: { name: 'built', content: process.env.BUILT_AT || String(Date.now()) }, injectTo: 'head' }],
+  name: 'release',
+  apply: 'build',
+  enforce: 'post',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { name: 'build', content: ID }, injectTo: 'head' },
+    { tag: 'meta', attrs: { name: 'built', content: process.env.BUILT_AT || String(Date.now()) }, injectTo: 'head' },
+  ],
   async generateBundle(_o, bundle) {
-    const files = Object.entries(bundle).sort(([a], [b]) => a < b ? -1 : 1), pages = files.flatMap(([name, f]) => name.endsWith('.html') && f.type === 'asset' ? [f] : []);
+    const files = Object.entries(bundle).sort(([a], [b]) => (a < b ? -1 : 1));
+    const pages = files.flatMap(([name, f]) => (name.endsWith('.html') && f.type === 'asset' ? [f] : []));
     if (pages.length !== 2) this.error('The pages must be made before they can be named.');
-    const all = files.flatMap(([name, f]) => [name, f.type === 'chunk' ? f.code : name.endsWith('.html') ? String(f.source).replace(/(name="built" content=")\d+/, '$1') : f.source]);
+    const all = files.flatMap(([name, f]) => [
+      name,
+      f.type === 'chunk'
+        ? f.code
+        : name.endsWith('.html')
+          ? String(f.source).replace(/(name="built" content=")\d+/, '$1')
+          : f.source,
+    ]);
     for (const f of await filesIn(join(root, 'shared/client/public'))) all.push(relative(root, f), await readFile(f));
     const build = short(all);
     for (const f of pages) f.source = String(f.source).replace(ID, build);
-    this.emitFile({ type: 'asset', fileName: 'release.json', source: JSON.stringify({ build, server: await serverId(), protocol: PROTOCOL } satisfies Release) });
+    this.emitFile({
+      type: 'asset',
+      fileName: 'release.json',
+      source: JSON.stringify({ build, server: await serverId(), protocol: PROTOCOL } satisfies Release),
+    });
   },
 };
 
 /** In development, /privacy is the page the server would send for it (shared/server/web.ts). */
 const privacy: Plugin = {
-  name: 'privacy', apply: 'serve',
-  configureServer(dev) { dev.middlewares.use((req, _res, next) => { if (req.url?.split('?')[0] === '/privacy') req.url = '/privacy.html'; next(); }); },
+  name: 'privacy',
+  apply: 'serve',
+  configureServer(dev) {
+    dev.middlewares.use((req, _res, next) => {
+      if (req.url?.split('?')[0] === '/privacy') req.url = '/privacy.html';
+      next();
+    });
+  },
 };
 
 const server = `http://localhost:${process.env.PORT ?? 3000}`;
@@ -116,13 +193,35 @@ export default defineConfig({
   base: './', // works wherever the page is served from
   plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, release, privacy],
   build: {
-    outDir: join(root, 'dist'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 800,
-    // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS is still put in the page before the part runs.
+    outDir: join(root, 'dist'),
+    emptyOutDir: true,
+    target: 'esnext',
+    assetsInlineLimit: 0,
+    chunkSizeWarningLimit: 800,
+    // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS
+    // is still put in the page before the part runs.
     modulePreload: false,
     // Named after the game it is for.
-    rolldownOptions: { input: { index: join(root, 'shared/client/index.html'), admin: join(root, 'shared/client/admin.html') }, output: { chunkFileNames: c => `assets/${c.name === 'client' ? c.facadeModuleId?.split('/').at(-2) ?? c.name : c.name}-[hash].js` } },
+    rolldownOptions: {
+      input: { index: join(root, 'shared/client/index.html'), admin: join(root, 'shared/client/admin.html') },
+      output: {
+        chunkFileNames: c =>
+          `assets/${c.name === 'client' ? (c.facadeModuleId?.split('/').at(-2) ?? c.name) : c.name}-[hash].js`,
+      },
+    },
   },
-  // Pre-bundling gives three/webgpu and three/tsl a copy of three each, and WebGPU can't find its own lights in the other copy (engine/ultra).
+  // Pre-bundling gives three/webgpu and three/tsl a copy of three each, and WebGPU can't find its own lights in the
+  // other copy (engine/ultra).
   optimizeDeps: { exclude: ['three'] },
-  server: { fs: { allow: [root] }, proxy: { '/assets/': { target: server }, '^/admin($|[/?])': { target: server }, '/quick': { target: server }, '^/ws($|[?])': { target: server, ws: true }, '/journals': { target: server }, '^/deploy($|[/?])': { target: server } } },
+  server: {
+    fs: { allow: [root] },
+    proxy: {
+      '/assets/': { target: server },
+      '^/admin($|[/?])': { target: server },
+      '/quick': { target: server },
+      '^/ws($|[?])': { target: server, ws: true },
+      '/journals': { target: server },
+      '^/deploy($|[/?])': { target: server },
+    },
+  },
 });

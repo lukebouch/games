@@ -6,25 +6,32 @@ import type { Color, DirectionalLight, HemisphereLight, Vector3 } from 'three';
 export function auroraAt(phase: Vector3, seconds: number, still: boolean) {
   // Hold a representative exposure in reduced motion and battery saver.
   const t = still ? 8.7 : seconds;
-  const green = (.5 + .5 * Math.cos((t - 2.7) * .94 + .37 * Math.sin(t * .62))) ** 4;
-  const violet = (.5 + .5 * Math.cos((t - 6.1) * .737 + .32 * Math.cos(t * .51))) ** 5;
-  return phase.set(t, 1 - (1 - green) * (1 - violet * .85), .09 + .52 * violet);
+  const green = (0.5 + 0.5 * Math.cos((t - 2.7) * 0.94 + 0.37 * Math.sin(t * 0.62))) ** 4;
+  const violet = (0.5 + 0.5 * Math.cos((t - 6.1) * 0.737 + 0.32 * Math.cos(t * 0.51))) ** 5;
+  return phase.set(t, 1 - (1 - green) * (1 - violet * 0.85), 0.09 + 0.52 * violet);
 }
 
 /** The sky fills all exposed surfaces. A smaller directional contribution
  * picks out roof edges and snow with the moon's existing shadow map.
  * This leaves the lamps, fog range and indoor sky occlusion alone. */
-export function illuminatePass(phase: Vector3, sky: HemisphereLight, moon: DirectionalLight, fog: Color, ambient: number, direct: number) {
+export function illuminatePass(
+  phase: Vector3,
+  sky: HemisphereLight,
+  moon: DirectionalLight,
+  fog: Color,
+  ambient: number,
+  direct: number,
+) {
   const { y: wave, z: violet } = phase;
-  const light = .2 + .8 * wave;
-  sky.color.setRGB(.32 + .19 * violet * light, .46 + (.43 - .47 * violet) * light, .72 + .23 * violet);
-  sky.groundColor.setRGB(.063 + .063 * violet, .091 + .085 * light, .17 + .09 * violet);
-  moon.color.setRGB(.34 + .13 * violet * light, .47 + .29 * (1 - violet) * light, .81 + .12 * violet);
-  sky.intensity = ambient + .026 + .142 * wave;
-  moon.intensity = direct + .012 + .079 * wave;
-  fog.r += (.002 + .006 * violet) * light;
-  fog.g += (.017 - .012 * violet) * light;
-  fog.b += (.012 + .009 * violet) * light;
+  const light = 0.2 + 0.8 * wave;
+  sky.color.setRGB(0.32 + 0.19 * violet * light, 0.46 + (0.43 - 0.47 * violet) * light, 0.72 + 0.23 * violet);
+  sky.groundColor.setRGB(0.063 + 0.063 * violet, 0.091 + 0.085 * light, 0.17 + 0.09 * violet);
+  moon.color.setRGB(0.34 + 0.13 * violet * light, 0.47 + 0.29 * (1 - violet) * light, 0.81 + 0.12 * violet);
+  sky.intensity = ambient + 0.026 + 0.142 * wave;
+  moon.intensity = direct + 0.012 + 0.079 * wave;
+  fog.r += (0.002 + 0.006 * violet) * light;
+  fog.g += (0.017 - 0.012 * violet) * light;
+  fog.b += (0.012 + 0.009 * violet) * light;
 }
 
 // A low wash over the peaks and a higher curtain. The folds lean as

@@ -6,4 +6,5 @@ import { TEAM_COLORS, isTeams } from './rules.ts';
 export const GOLD = '#ffc21a';
 /** The colour of a Paint.c: a team's, or a room colour. */
 export const paintColor = (mode: number, c: number) => (isTeams(mode) ? TEAM_COLORS[c] : COLORS[c]) ?? COLORS[0];
-export const colorOf = (p: { team: number; color: number } | undefined) => (!p ? '#f4ecd6' : p.team >= 0 ? TEAM_COLORS[p.team] : COLORS[p.color]) ?? '#f4ecd6';
+export const colorOf = (p: { team: number; color: number } | undefined) =>
+  (!p ? '#f4ecd6' : p.team >= 0 ? TEAM_COLORS[p.team] : COLORS[p.color]) ?? '#f4ecd6';

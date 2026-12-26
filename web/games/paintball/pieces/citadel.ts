@@ -1,21 +1,32 @@
 import { C, type Kit, door, win, type Rect } from '../../../engine/kit.ts';
 import { piece } from './piece.ts';
 
-const STONE = '#d4c6ad', ASH = '#847c83', TRIM = '#fff1d1', GOLD = '#ffbf37', INDIGO = '#29458a';
-const INK = '#192c54', VELVET = '#ae3454';
-const HALL = 4.3, GALLERY = 8.3, ROOF = 12.3;
+const STONE = '#d4c6ad';
+const ASH = '#847c83';
+const TRIM = '#fff1d1';
+const GOLD = '#ffbf37';
+const INDIGO = '#29458a';
+const INK = '#192c54';
+const VELVET = '#ae3454';
+const HALL = 4.3;
+const GALLERY = 8.3;
+const ROOF = 12.3;
 const floors = [0, HALL, GALLERY, ROOF];
 const well: Rect = [-5, -4, 5, 4];
 
 /** Each corner room opens off the keep. Alternate corners have a spire or an open crown. */
 function tower(k: Kit, x: number, z: number) {
-  const east = x > 0, spire = x * z > 0;
+  const east = x > 0;
+  const spire = x * z > 0;
   // The tower projects a metre beyond the end of the adjoining hall wall.
   k.off(0.5, ROOF, 1, STONE, x + (east ? -2.25 : 2.25), 0, z + Math.sign(z) * 2);
   for (let i = 0; i < 3; i++) {
-    const y = floors[i], top = floors[i + 1], h = top - y - 0.35;
+    const y = floors[i];
+    const top = floors[i + 1];
+    const h = top - y - 0.35;
     for (const s of [-1, 1]) {
-      const entry = i === 0 && s * z < 0, banner = i === 2 && s * z > 0;
+      const entry = i === 0 && s * z < 0;
+      const banner = i === 2 && s * z > 0;
       k.wall('x', x, z + s * 2.25, 5, h, banner ? [] : [entry ? door(0, 2, 2.8) : win(0, 1)], STONE, y, 0.5, TRIM);
     }
     k.wall('z', x + (east ? 2.25 : -2.25), z, 4, h, [win(0, 0.9)], STONE, y, 0.5, TRIM);
@@ -31,7 +42,8 @@ function tower(k: Kit, x: number, z: number) {
   k.deco(5.6, 0.3, 5.6, TRIM, x, ROOF - 0.35, z);
   if (spire) {
     k.off(5.4, 0.45, 5.4, GOLD, x, ROOF, z);
-    for (let i = 0; i < 8; i++) k.off(6 - i * 0.75, 0.85, 6 - i * 0.75, i % 2 ? INDIGO : '#385fb4', x, ROOF + 0.45 + i * 0.85, z);
+    for (let i = 0; i < 8; i++)
+      k.off(6 - i * 0.75, 0.85, 6 - i * 0.75, i % 2 ? INDIGO : '#385fb4', x, ROOF + 0.45 + i * 0.85, z);
     k.deco(0.45, 0.8, 0.45, GOLD, x, ROOF + 7.25, z);
     k.deco(0.94, 0.34, 0.94, GOLD, x, ROOF + 7.25, z);
     k.flag(x, ROOF + 8.05, z, C.yellow);
@@ -80,7 +92,8 @@ function throne(k: Kit, s: number) {
 
 /** Opposite faces of one clock. One second advances the dial by a minute. */
 function royalClock(k: Kit, s: number) {
-  const y = 7, yaw = s > 0 ? 0 : Math.PI;
+  const y = 7;
+  const yaw = s > 0 ? 0 : Math.PI;
   // The pendulum hangs in the recess between the gateway lintel and the dial.
   k.deco(1.7, 2, 0.2, INK, 0, 3.75, s * 9.09);
   k.deco(4, 0.23, 0.38, GOLD, 0, 3.52, s * 9.18);
@@ -95,14 +108,20 @@ function royalClock(k: Kit, s: number) {
   k.deco(2.92, 2.92, 0.13, GOLD, 0, y - 1.46, s * 9.43);
   k.deco(2.62, 2.62, 0.1, TRIM, 0, y - 1.31, s * 9.53);
   for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6, w = i % 3 ? 0.12 : 0.19, h = i % 3 ? 0.2 : 0.32;
+    const a = (i * Math.PI) / 6;
+    const w = i % 3 ? 0.12 : 0.19;
+    const h = i % 3 ? 0.2 : 0.32;
     k.deco(w, h, 0.07, INK, Math.sin(a) * 1.08, y + Math.cos(a) * 1.08 - h / 2, s * 9.6, { rz: -a });
   }
   // Set both faces to 10:08 at rest, including in the static map pictures.
-  for (const [period, length, width, depth, c] of [[720, 0.7, 0.2, 9.67, INK], [60, 0.97, 0.12, 9.78, VELVET]] as const) {
-    const a = s * (10 * 60 + 8) * Math.PI * 2 / period, z = s * depth;
+  for (const [period, length, width, depth, c] of [
+    [720, 0.7, 0.2, 9.67, INK],
+    [60, 0.97, 0.12, 9.78, VELVET],
+  ] as const) {
+    const a = (s * (10 * 60 + 8) * Math.PI * 2) / period;
+    const z = s * depth;
     k.moving({ kind: 'clock', period, x: 0, y, z, yaw }, () => {
-      k.deco(width, length, 0.1, c, Math.sin(a) * length / 2, y + (Math.cos(a) - 1) * length / 2, z, { rz: -a });
+      k.deco(width, length, 0.1, c, (Math.sin(a) * length) / 2, y + ((Math.cos(a) - 1) * length) / 2, z, { rz: -a });
     });
   }
   k.deco(0.29, 0.29, 0.34, GOLD, 0, y - 0.145, s * 9.72, { rz: Math.PI / 4 });
@@ -118,7 +137,8 @@ function mapTable(k: Kit, x: number, z: number) {
   for (const s of [-1, 1]) {
     k.deco(1.8, 0.15, 0.1, ASH, x, 1.05, z + s * 0.6);
     k.deco(0.1, 0.15, 1.2, ASH, x + s * 0.85, 1.05, z);
-    for (let i = 0; i < 3; i++) k.deco(0.24 - i * 0.08, 0.09, 0.24 - i * 0.08, INDIGO, x + s * 0.32, 1.47 + i * 0.09, z + s * 0.22);
+    for (let i = 0; i < 3; i++)
+      k.deco(0.24 - i * 0.08, 0.09, 0.24 - i * 0.08, INDIGO, x + s * 0.32, 1.47 + i * 0.09, z + s * 0.22);
     k.deco(0.1, 0.17, 0.04, INDIGO, x + s * 0.2, 1.23, z - 0.3);
     for (const a of [-1, 1]) k.deco(0.2, 0.28, 0.2, TRIM, x + a * 0.85, 1.05, z + s * 0.6);
   }
@@ -143,15 +163,31 @@ piece('Walls and forts', 'ground', 'High citadel', {}, k => {
   }
   // Paired staircases turn back at each landing, clear of the crossing through the centre.
   for (let i = 0; i < 3; i++) {
-    const y = floors[i], top = floors[i + 1], h = top - y - 0.35;
+    const y = floors[i];
+    const top = floors[i + 1];
+    const h = top - y - 0.35;
     const holes: Rect[] = i ? [well] : [];
     for (const s of [-1, 1]) {
       const centre = i === 0 ? [door(0, 3.6, 3.3)] : i === 1 ? [] : [win(0, 2.4)];
       k.wall('x', 0, s * 8.7, 22, h, [win(-8), win(-4.8), ...centre, win(4.8), win(8)], STONE, y, 0.6, TRIM);
-      k.wall('z', s * 10.7, 0, 16.8, h, [door(-6.9, 2, 2.8), win(-3.5), i === 2 ? win(0, 2) : door(0, 3.2, 3.2), win(3.5), door(6.9, 2, 2.8)], STONE, y, 0.6, TRIM);
-      const x = i === 1 ? -s : s, z = s * 6.5, n = i ? 8 : 9;
+      k.wall(
+        'z',
+        s * 10.7,
+        0,
+        16.8,
+        h,
+        [door(-6.9, 2, 2.8), win(-3.5), i === 2 ? win(0, 2) : door(0, 3.2, 3.2), win(3.5), door(6.9, 2, 2.8)],
+        STONE,
+        y,
+        0.6,
+        TRIM,
+      );
+      const x = i === 1 ? -s : s;
+      const z = s * 6.5;
+      const n = i ? 8 : 9;
       // Leave a two-metre landing beside each throne for the turn up to the gallery.
-      const foot = i === 1 ? 3 : 2, end = foot + n * 0.6;
+      const foot = i === 1 ? 3 : 2;
+      const end = foot + n * 0.6;
       k.stairs((foot + 0.3) * x, y, z, 2.2, n, x > 0 ? 'e' : 'w', ASH, (top - y) / n, 0.6);
       holes.push([x > 0 ? foot : -end, z - 1.1, x > 0 ? end : -foot, z + 1.1]);
       k.bracket(s * 2.8, y + 2.5, s * 8.4, s > 0 ? 'n' : 's');

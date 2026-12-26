@@ -10,10 +10,14 @@ test('each public rotation deals every small map and team mode without consecuti
   const playlist = paintball.playlist(() => 0.3);
   const small = G.MAP_NAMES.map((_, i) => i).filter(i => !G.LARGE.includes(i));
   const games = Array.from({ length: small.length * 6 }, () => playlist.next().settings);
-  for (const [key, options] of [['map', small], ['mode', [G.TEAM_BATTLE, G.CAPTURE_FLAG, G.CAPTURE_HILL]]] as const) {
+  for (const [key, options] of [
+    ['map', small],
+    ['mode', [G.TEAM_BATTLE, G.CAPTURE_FLAG, G.CAPTURE_HILL]],
+  ] as const) {
     const sequence = games.map(s => s[key]);
     for (let i = 1; i < sequence.length; i++) assert.notEqual(sequence[i], sequence[i - 1]);
-    for (let i = 0; i < sequence.length; i += options.length) assert.deepEqual(new Set(sequence.slice(i, i + options.length)), new Set(options));
+    for (let i = 0; i < sequence.length; i += options.length)
+      assert.deepEqual(new Set(sequence.slice(i, i + options.length)), new Set(options));
   }
 });
 
@@ -25,7 +29,10 @@ const enter = (r: Room, token: string, send = (_: string) => {}) => {
 test('public seats, late joins, reconnects, robot backfill and automatic rotation', () => {
   const r = Room.quick('one', paintball);
   const updates: RoomView[] = [];
-  const first = enter(r, 'one', data => { const m = JSON.parse(data); if (m.t === 'room') updates.push(m.room); });
+  const first = enter(r, 'one', data => {
+    const m = JSON.parse(data);
+    if (m.t === 'room') updates.push(m.room);
+  });
   assert.equal(r.host, 0);
   assert.equal(r.makeHost(first.id), false);
   r.call(first, true, false);
@@ -55,7 +62,8 @@ test('public seats, late joins, reconnects, robot backfill and automatic rotatio
   m.phase.enter('play', G.ticks(30));
   assert.equal(fullest(rooms, 'paintball'), other);
   m.result = 'Done';
-  r.tick(); r.tick();
+  r.tick();
+  r.tick();
   assert.equal(updates.at(-1)?.next?.seconds, 12);
   const label = updates.at(-1)!.next!.label;
   for (let i = 0; i < 12 / TICK; i++) r.tick();
@@ -69,7 +77,8 @@ test('public seats, late joins, reconnects, robot backfill and automatic rotatio
 
 test('a group can move only into its announced playlist entry, with space for everyone', () => {
   const game = { ...paintball, playlist: () => paintball.playlist(() => 0.25) };
-  const source = Room.quick('source', game), target = Room.quick('target', game);
+  const source = Room.quick('source', game);
+  const target = Room.quick('target', game);
   enter(source, 'first');
   enter(target, 'second');
   (source.match as PaintballMatch).result = 'Done';

@@ -9,7 +9,10 @@ import { testMatch } from '../../kit/testing/match.ts';
 mock.method(performance, 'now', () => 0);
 
 function freeze<T>(v: T): T {
-  if (v && typeof v === 'object' && !Object.isFrozen(v)) { Object.freeze(v); for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k]); }
+  if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+    Object.freeze(v);
+    for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k]);
+  }
   return v;
 }
 const json = (v: unknown) => JSON.stringify(v);
@@ -36,7 +39,10 @@ test('every view of a robot match unpacks to what the match made, through deaths
     const w = roundTrip(v);
     seen.views++;
     if (v.full) seen.full++;
-    for (const e of v.events) { if (e.e === 'out') seen.deaths++; if (e.e === 'back') seen.backs++; }
+    for (const e of v.events) {
+      if (e.e === 'out') seen.deaths++;
+      if (e.e === 'back') seen.backs++;
+    }
     if (last && last.p.length === w.p.length) seen.steady++;
     last = w;
   };
@@ -59,8 +65,12 @@ test('every view of a robot match unpacks to what the match made, through deaths
 });
 
 test('a view in which ALIVE does not say who has a place travels as it is', () => {
-  const t = testMatch<PaintballMatch>(paintball, 2, { map: 0 }), v = t.view() as K.View;
-  for (const odd of [{ ...v.players[0], f: v.players[0].f & ~K.ALIVE }, { ...v.players[0], p: undefined, f: K.ALIVE }]) {
+  const t = testMatch<PaintballMatch>(paintball, 2, { map: 0 });
+  const v = t.view() as K.View;
+  for (const odd of [
+    { ...v.players[0], f: v.players[0].f & ~K.ALIVE },
+    { ...v.players[0], p: undefined, f: K.ALIVE },
+  ]) {
     const w = freeze({ ...v, players: [odd, ...v.players.slice(1)] });
     assert.equal(K.wire.pack(w), w);
     assert.equal(json(K.wire.unpack(JSON.parse(json(w)))), json(w));

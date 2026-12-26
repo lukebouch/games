@@ -1,15 +1,49 @@
-// The whole field from above, over a darkened game: you, your teammates by name, the flags and where they belong, and the hill.
+// The whole field from above, over a darkened game: you, your teammates by name, the flags and where they belong, and
+// the hill.
 import { drawWorld, flagGlyph, INK } from '../../engine/from-above.ts';
 import type { World } from '../../engine/world.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
-export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
+export type Dot = {
+  x: number;
+  z: number;
+  yaw: number;
+  c: string;
+  kind: 'me' | 'mate' | 'foe';
+  name?: string;
+  /** 0 to 1, as a sighting fades. */ a?: number;
+};
 /** `stand` is where a side's flag belongs. */
-export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill'; /** The hill's size. */ w?: number; d?: number; };
-/** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
-export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
+export type Pin = {
+  x: number;
+  z: number;
+  c: string;
+  kind: 'flag' | 'stand' | 'hill';
+  /** The hill's size. */ w?: number;
+  d?: number;
+};
+/**
+ * Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and
+ * `ready` if it can fire now. `say` is how to work it.
+ */
+export type Aim = {
+  x: number;
+  z: number;
+  from: { x: number; z: number };
+  reach: number;
+  blast: number;
+  ok: boolean;
+  ready: boolean;
+  say: string;
+};
 /** Elimination's ring, as it is now. */
-export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; aim?: Aim; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
+export type Frame = {
+  dots: Dot[];
+  pins: Pin[];
+  ring?: { x: number; z: number; r: number };
+  aim?: Aim;
+  /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[];
+};
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
 const UNDER: Pin['kind'][] = ['hill', 'stand', 'flag'];
@@ -18,7 +52,8 @@ export class Minimap {
   readonly root: HTMLDivElement;
   private canvas = document.createElement('canvas');
   private g = this.canvas.getContext('2d')!;
-  private base: HTMLCanvasElement | null = null; private baseOf: World | null = null;
+  private base: HTMLCanvasElement | null = null;
+  private baseOf: World | null = null;
   private lastDraw = 0;
 
   constructor(parent: HTMLElement) {
@@ -29,18 +64,25 @@ export class Minimap {
     this.root.hidden = true;
     parent.append(this.root);
   }
-  hide() { this.root.hidden = true; this.lastDraw = 0; this.root.classList.remove('aiming'); }
+  hide() {
+    this.root.hidden = true;
+    this.lastDraw = 0;
+    this.root.classList.remove('aiming');
+  }
 
   /** The field drawn once, from above with every roof on. */
   private bake(w: World) {
     if (this.baseOf === w && this.base) return this.base;
-    const k = Math.min(8, 2400 / Math.max(w.w, w.d)), c = this.base ?? document.createElement('canvas');
-    c.width = Math.ceil(w.w * k); c.height = Math.ceil(w.d * k);
+    const k = Math.min(8, 2400 / Math.max(w.w, w.d));
+    const c = this.base ?? document.createElement('canvas');
+    c.width = Math.ceil(w.w * k);
+    c.height = Math.ceil(w.d * k);
     const g = c.getContext('2d')!;
-    g.setTransform(k, 0, 0, k, w.w / 2 * k, w.d / 2 * k);
+    g.setTransform(k, 0, 0, k, (w.w / 2) * k, (w.d / 2) * k);
     drawWorld(g, w, 999, -999, 1 / k);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    this.base = c; this.baseOf = w;
+    this.base = c;
+    this.baseOf = w;
     return c;
   }
 
@@ -51,98 +93,241 @@ export class Minimap {
     const now = performance.now();
     if (!wasHidden && now - this.lastDraw < (f.aim ? 16 : 45)) return;
     this.lastDraw = now;
-    const cv = this.canvas, dpr = Math.min(1.5, devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
+    const cv = this.canvas;
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
+    const cw = cv.clientWidth;
+    const ch = cv.clientHeight;
     if (!cw || !ch) return;
-    const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const W = Math.round(cw * dpr);
+    const H = Math.round(ch * dpr);
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+    }
     // Aiming the RPG, only what it can reach, around them; otherwise the whole field.
     // A square, slid back over the field near its edge, so that it is always full where the field allows.
-    const r = f.aim ? f.aim.reach * 1.12 : 0, keep = (v: number, half: number) => (half > r ? Math.max(-half + r, Math.min(half - r, v)) : 0);
+    const r = f.aim ? f.aim.reach * 1.12 : 0;
+    const keep = (v: number, half: number) => (half > r ? Math.max(-half + r, Math.min(half - r, v)) : 0);
     const look = f.aim ? { x: keep(f.aim.from.x, w.w / 2), z: keep(f.aim.from.z, w.d / 2), r } : null;
-    const PALE = '#fff', face = 'sans-serif';
-    const g = this.g, base = this.bake(w), pad = 0.04 * Math.min(W, H), s = look ? Math.min(W - pad * 2, H - pad * 2) / (2 * look.r) : Math.min((W - pad * 2) / w.w, (H - pad * 2) / w.d);
+    const PALE = '#fff';
+    const face = 'sans-serif';
+    const g = this.g;
+    const base = this.bake(w);
+    const pad = 0.04 * Math.min(W, H);
+    const s = look
+      ? Math.min(W - pad * 2, H - pad * 2) / (2 * look.r)
+      : Math.min((W - pad * 2) / w.w, (H - pad * 2) / w.d);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     g.imageSmoothingEnabled = true;
     // Metres to pixels, north up.
-    const ox = W / 2 - ((look?.x ?? 0) + w.w / 2) * s, oz = H / 2 - ((look?.z ?? 0) + w.d / 2) * s, px = (x: number) => ox + (x + w.w / 2) * s, pz = (z: number) => oz + (z + w.d / 2) * s;
+    const ox = W / 2 - ((look?.x ?? 0) + w.w / 2) * s;
+    const oz = H / 2 - ((look?.z ?? 0) + w.d / 2) * s;
+    const px = (x: number) => ox + (x + w.w / 2) * s;
+    const pz = (z: number) => oz + (z + w.d / 2) * s;
     // What is shown: the field, cut down to a square round them while aiming.
-    const field: [number, number, number, number] = look ? [W / 2 - look.r * s, H / 2 - look.r * s, 2 * look.r * s, 2 * look.r * s] : [ox, oz, w.w * s, w.d * s];
+    const field: [number, number, number, number] = look
+      ? [W / 2 - look.r * s, H / 2 - look.r * s, 2 * look.r * s, 2 * look.r * s]
+      : [ox, oz, w.w * s, w.d * s];
     g.save();
-    if (look) { g.beginPath(); g.rect(...field); g.clip(); g.fillStyle = '#0a1f1b'; g.fill(); }
+    if (look) {
+      g.beginPath();
+      g.rect(...field);
+      g.clip();
+      g.fillStyle = '#0a1f1b';
+      g.fill();
+    }
     g.drawImage(base, ox, oz, w.w * s, w.d * s);
     // Glyphs keep their size whatever the scale.
     const u = dpr * 1.5;
-    const pins = [...f.pins].sort((a, b) => UNDER.indexOf(a.kind) - UNDER.indexOf(b.kind)), pin = (p: Pin) => {
-      const x = px(p.x), y = pz(p.z);
+    const pins = [...f.pins].sort((a, b) => UNDER.indexOf(a.kind) - UNDER.indexOf(b.kind));
+    const pin = (p: Pin) => {
+      const x = px(p.x);
+      const y = pz(p.z);
       g.save();
       if (p.kind === 'hill') {
         // Never so small on a big field that it can't be found.
-        const hw = Math.max(16 * u, (p.w ?? 6) * s), hd = Math.max(16 * u, (p.d ?? 6) * s);
-        g.fillStyle = p.c; g.globalAlpha = 0.6; g.fillRect(x - hw / 2, y - hd / 2, hw, hd);
-        g.globalAlpha = 1; g.lineWidth = 5 * u; g.strokeStyle = INK; g.strokeRect(x - hw / 2, y - hd / 2, hw, hd);
-        g.lineWidth = 2.5 * u; g.strokeStyle = p.c; g.strokeRect(x - hw / 2, y - hd / 2, hw, hd);
+        const hw = Math.max(16 * u, (p.w ?? 6) * s);
+        const hd = Math.max(16 * u, (p.d ?? 6) * s);
+        g.fillStyle = p.c;
+        g.globalAlpha = 0.6;
+        g.fillRect(x - hw / 2, y - hd / 2, hw, hd);
+        g.globalAlpha = 1;
+        g.lineWidth = 5 * u;
+        g.strokeStyle = INK;
+        g.strokeRect(x - hw / 2, y - hd / 2, hw, hd);
+        g.lineWidth = 2.5 * u;
+        g.strokeStyle = p.c;
+        g.strokeRect(x - hw / 2, y - hd / 2, hw, hd);
       } else if (p.kind === 'stand') {
-        g.translate(x, y); g.scale(u, u);
-        g.beginPath(); g.arc(0, 0, 9, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2; g.strokeStyle = p.c; g.stroke();
+        g.translate(x, y);
+        g.scale(u, u);
+        g.beginPath();
+        g.arc(0, 0, 9, 0, Math.PI * 2);
+        g.lineWidth = 4;
+        g.strokeStyle = INK;
+        g.stroke();
+        g.lineWidth = 2;
+        g.strokeStyle = p.c;
+        g.stroke();
       } else {
-        g.translate(x, y); g.scale(u * 1.3, u * 1.3); flagGlyph(g, 0, 0, p.c);
+        g.translate(x, y);
+        g.scale(u * 1.3, u * 1.3);
+        flagGlyph(g, 0, 0, p.c);
       }
       g.restore();
     };
     if (f.ring) {
       // Shade all that is outside it, and draw its edge.
-      const r = f.ring, x = px(r.x), y = pz(r.z), rr = Math.max(0, r.r * s);
+      const r = f.ring;
+      const x = px(r.x);
+      const y = pz(r.z);
+      const rr = Math.max(0, r.r * s);
       g.save();
-      g.beginPath(); g.rect(ox, oz, w.w * s, w.d * s); g.clip();
-      g.beginPath(); g.rect(ox, oz, w.w * s, w.d * s); g.arc(x, y, rr, 0, Math.PI * 2, true);
-      g.fillStyle = 'rgba(255, 61, 127, 0.3)'; g.fill('evenodd');
-      g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2);
-      g.lineWidth = 4 * u; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2 * u; g.strokeStyle = '#ff3d7f'; g.stroke();
+      g.beginPath();
+      g.rect(ox, oz, w.w * s, w.d * s);
+      g.clip();
+      g.beginPath();
+      g.rect(ox, oz, w.w * s, w.d * s);
+      g.arc(x, y, rr, 0, Math.PI * 2, true);
+      g.fillStyle = 'rgba(255, 61, 127, 0.3)';
+      g.fill('evenodd');
+      g.beginPath();
+      g.arc(x, y, rr, 0, Math.PI * 2);
+      g.lineWidth = 4 * u;
+      g.strokeStyle = INK;
+      g.stroke();
+      g.lineWidth = 2 * u;
+      g.strokeStyle = '#ff3d7f';
+      g.stroke();
       g.restore();
     }
-    for (const p of pins) if (p.kind !== 'flag') pin(p);
+    for (const p of pins) {
+      if (p.kind !== 'flag') pin(p);
+    }
     // You on top of everyone else.
     for (const d of [...f.dots].sort((a, b) => +(a.kind === 'me') - +(b.kind === 'me'))) {
-      g.save(); g.translate(px(d.x), pz(d.z)); g.scale(u, u); g.globalAlpha = d.a ?? 1;
+      g.save();
+      g.translate(px(d.x), pz(d.z));
+      g.scale(u, u);
+      g.globalAlpha = d.a ?? 1;
       if (d.kind === 'me') {
         // An arrow the way you look.
         g.rotate(-d.yaw);
-        g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 6); g.lineTo(0, 3); g.lineTo(-6.5, 6); g.closePath();
-        g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+        g.beginPath();
+        g.moveTo(0, -9);
+        g.lineTo(6.5, 6);
+        g.lineTo(0, 3);
+        g.lineTo(-6.5, 6);
+        g.closePath();
+        g.fillStyle = '#fff';
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = INK;
+        g.stroke();
       } else {
-        g.beginPath(); g.moveTo(0, 0); g.lineTo(-Math.sin(d.yaw) * 9, -Math.cos(d.yaw) * 9); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke();
-        g.beginPath(); g.arc(0, 0, 5, 0, Math.PI * 2); g.fillStyle = d.c; g.fill();
-        g.lineWidth = d.kind === 'foe' ? 2.5 : 1.5; g.strokeStyle = d.kind === 'foe' ? PALE : INK; g.stroke();
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(-Math.sin(d.yaw) * 9, -Math.cos(d.yaw) * 9);
+        g.lineWidth = 2.5;
+        g.strokeStyle = INK;
+        g.stroke();
+        g.beginPath();
+        g.arc(0, 0, 5, 0, Math.PI * 2);
+        g.fillStyle = d.c;
+        g.fill();
+        g.lineWidth = d.kind === 'foe' ? 2.5 : 1.5;
+        g.strokeStyle = d.kind === 'foe' ? PALE : INK;
+        g.stroke();
         if (d.name) {
-          g.font = '700 9px ' + face; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round';
-          g.lineWidth = 3; g.strokeStyle = INK; g.strokeText(d.name, 0, 7); g.fillStyle = '#fff'; g.fillText(d.name, 0, 7);
+          g.font = '700 9px ' + face;
+          g.textAlign = 'center';
+          g.textBaseline = 'top';
+          g.lineJoin = 'round';
+          g.lineWidth = 3;
+          g.strokeStyle = INK;
+          g.strokeText(d.name, 0, 7);
+          g.fillStyle = '#fff';
+          g.fillText(d.name, 0, 7);
         }
       }
       g.restore();
     }
-    for (const p of pins) if (p.kind === 'flag') pin(p);
+    for (const p of pins) {
+      if (p.kind === 'flag') pin(p);
+    }
     g.restore();
     if (f.aim) this.aim(f.aim, px, pz, s, u, W, H, field);
   }
-  /** How far the RPG reaches, and the spot it would come down on with its blast, red where it can't reach, kept to the field. Then how to work it, under the field. */
-  private aim(a: Aim, px: (x: number) => number, pz: (z: number) => number, s: number, u: number, W: number, H: number, field: [number, number, number, number]) {
-    const face = 'sans-serif', g = this.g, x = px(a.x), y = pz(a.z), c = !a.ok ? '#ff4a34' : a.ready ? '#ffcf3f' : '#f4ecd6';
+  /**
+   * How far the RPG reaches, and the spot it would come down on with its blast, red where it can't reach, kept to the
+   * field. Then how to work it, under the field.
+   */
+  private aim(
+    a: Aim,
+    px: (x: number) => number,
+    pz: (z: number) => number,
+    s: number,
+    u: number,
+    W: number,
+    H: number,
+    field: [number, number, number, number],
+  ) {
+    const face = 'sans-serif';
+    const g = this.g;
+    const x = px(a.x);
+    const y = pz(a.z);
+    const c = !a.ok ? '#ff4a34' : a.ready ? '#ffcf3f' : '#f4ecd6';
     g.save();
-    g.beginPath(); g.rect(...field); g.clip();
-    g.beginPath(); g.arc(px(a.from.x), pz(a.from.z), a.reach * s, 0, Math.PI * 2);
-    g.setLineDash([8 * u, 6 * u]); g.lineWidth = 2 * u; g.strokeStyle = '#f4ecd6aa'; g.stroke(); g.setLineDash([]);
-    g.beginPath(); g.moveTo(px(a.from.x), pz(a.from.z)); g.lineTo(x, y); g.lineWidth = 1.5 * u; g.strokeStyle = c + '88'; g.stroke();
-    g.beginPath(); g.arc(x, y, Math.max(6 * u, a.blast * s), 0, Math.PI * 2);
-    g.fillStyle = c + '33'; g.fill(); g.lineWidth = 4 * u; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2 * u; g.strokeStyle = c; g.stroke();
-    g.translate(x, y); g.scale(u, u);
-    for (const r of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { g.save(); g.rotate(r); g.fillStyle = INK; g.fillRect(-2, 3, 4, 10); g.fillStyle = c; g.fillRect(-1, 4, 2, 8); g.restore(); }
+    g.beginPath();
+    g.rect(...field);
+    g.clip();
+    g.beginPath();
+    g.arc(px(a.from.x), pz(a.from.z), a.reach * s, 0, Math.PI * 2);
+    g.setLineDash([8 * u, 6 * u]);
+    g.lineWidth = 2 * u;
+    g.strokeStyle = '#f4ecd6aa';
+    g.stroke();
+    g.setLineDash([]);
+    g.beginPath();
+    g.moveTo(px(a.from.x), pz(a.from.z));
+    g.lineTo(x, y);
+    g.lineWidth = 1.5 * u;
+    g.strokeStyle = c + '88';
+    g.stroke();
+    g.beginPath();
+    g.arc(x, y, Math.max(6 * u, a.blast * s), 0, Math.PI * 2);
+    g.fillStyle = c + '33';
+    g.fill();
+    g.lineWidth = 4 * u;
+    g.strokeStyle = INK;
+    g.stroke();
+    g.lineWidth = 2 * u;
+    g.strokeStyle = c;
+    g.stroke();
+    g.translate(x, y);
+    g.scale(u, u);
+    for (const r of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+      g.save();
+      g.rotate(r);
+      g.fillStyle = INK;
+      g.fillRect(-2, 3, 4, 10);
+      g.fillStyle = c;
+      g.fillRect(-1, 4, 2, 8);
+      g.restore();
+    }
     g.restore();
     g.save();
-    g.font = `700 ${Math.round(13 * u)}px ${face}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineJoin = 'round';
+    g.font = `700 ${Math.round(13 * u)}px ${face}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'bottom';
+    g.lineJoin = 'round';
     const text = !a.ok ? `Out of range: ${a.reach} m at most` : a.ready ? a.say : 'Reloading…';
-    g.lineWidth = 4 * u; g.strokeStyle = INK; g.strokeText(text, W / 2, H - 4 * u); g.fillStyle = '#fff'; g.fillText(text, W / 2, H - 4 * u);
+    g.lineWidth = 4 * u;
+    g.strokeStyle = INK;
+    g.strokeText(text, W / 2, H - 4 * u);
+    g.fillStyle = '#fff';
+    g.fillText(text, W / 2, H - 4 * u);
     g.restore();
   }
-
 }

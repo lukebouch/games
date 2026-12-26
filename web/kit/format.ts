@@ -7,9 +7,10 @@ export function mmss(seconds: number, whole: (n: number) => number = Math.ceil) 
 export function nth(n: number) {
   if (n < 1) return '';
   const teen = n % 100 > 10 && n % 100 < 14;
-  return n + (teen ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return n + (teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'));
 }
 /** 1 lap, 2 laps. */
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 /** Ann, Bob and Cy. */
-export const list = (names: readonly string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+export const list = (names: readonly string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;

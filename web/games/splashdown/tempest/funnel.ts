@@ -1,12 +1,18 @@
-// How the twister looks: the cloud it hangs from, which turns with it, the funnel itself, and the skirt of whatever it tears up round its foot. A veil (../engine/veil.ts), so it has a body: light comes through where it is thin, and what is behind shows there too.
+// How the twister looks: the cloud it hangs from, which turns with it, the funnel itself, and the skirt of whatever it
+// tears up round its foot. A veil (../engine/veil.ts), so it has a body: light comes through where it is thin, and what
+// is behind shows there too.
 import { type Color, type Data3DTexture, Vector4 } from 'three';
 import { seen } from '../../../engine/shading.ts';
 import type { Veil } from '../../../engine/veil.ts';
 import { CLOUD, REACHES, TOUCHES, ease, type Foot } from './wind.ts';
 
-/** How far out the cloud goes, in metres, and radians a second that the funnel and the cloud turn as drawn. The wind in it is faster than that, but nobody could make out what turns so fast. */
+/**
+ * How far out the cloud goes, in metres, and radians a second that the funnel and the cloud turn as drawn. The wind in
+ * it is faster than that, but nobody could make out what turns so fast.
+ */
 export const SPREADS = 215;
-const SPINS = 2.3, TURNS = 0.085;
+const SPINS = 2.3;
+const TURNS = 0.085;
 /** Metres a second that what is in the funnel seems to go up it. */
 const CLIMBS = 13;
 
@@ -182,20 +188,51 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
 const put = (v: Vector4, c: Color, w: number) => v.set(c.r, c.g, c.b, w);
 
 export class Funnel implements Veil {
-  readonly code = CODE; on = false;
-  readonly numbers = Object.fromEntries(['foot', 'lean', 'clock', 'cloud', 'shade', 'cream', 'air', 'dust', 'sun', 'flash', 'haze'].map(k => [k, { value: new Vector4() }])) as Record<'foot' | 'lean' | 'clock' | 'cloud' | 'shade' | 'cream' | 'air' | 'dust' | 'sun' | 'flash' | 'haze', { value: Vector4 }>;
+  readonly code = CODE;
+  on = false;
+  readonly numbers = Object.fromEntries(
+    ['foot', 'lean', 'clock', 'cloud', 'shade', 'cream', 'air', 'dust', 'sun', 'flash', 'haze'].map(k => [
+      k,
+      { value: new Vector4() },
+    ]),
+  ) as Record<
+    'foot' | 'lean' | 'clock' | 'cloud' | 'shade' | 'cream' | 'air' | 'dust' | 'sun' | 'flash' | 'haze',
+    { value: Vector4 }
+  >;
   readonly pictures: { noise: { value: Data3DTexture } };
-  constructor(noise: Data3DTexture) { this.pictures = { noise: { value: noise } }; }
-  /** As it is `s` seconds in. `skirt` is the colour of what it throws up and how much of that there is, `far` how far one can see. */
-  show(s: number, foot: Foot, skirt: Color, much: number, flash: { x: number; y: number; z: number; w: number }, near: number, far: number) {
+  constructor(noise: Data3DTexture) {
+    this.pictures = { noise: { value: noise } };
+  }
+  /**
+   * As it is `s` seconds in. `skirt` is the colour of what it throws up and how much of that there is, `far` how far
+   * one can see.
+   */
+  show(
+    s: number,
+    foot: Foot,
+    skirt: Color,
+    much: number,
+    flash: { x: number; y: number; z: number; w: number },
+    near: number,
+    far: number,
+  ) {
     const n = this.numbers;
     this.on = true;
     n.foot.value.set(foot.x, foot.y, foot.z, foot.down);
     n.lean.value.set(foot.lx, foot.lz, foot.wide, foot.force);
-    n.clock.value.set(s * SPINS % (2 * Math.PI), s * TURNS % (2 * Math.PI), s * CLIMBS % 4096, s * 0.55 % (200 * Math.PI));
+    n.clock.value.set(
+      (s * SPINS) % (2 * Math.PI),
+      (s * TURNS) % (2 * Math.PI),
+      (s * CLIMBS) % 4096,
+      (s * 0.55) % (200 * Math.PI),
+    );
     n.cloud.value.set(grown(s), foot.wide, 0, 0);
-    put(n.shade.value, seen.shade.value, 1); put(n.cream.value, seen.cream.value, 1); put(n.air.value, seen.air.value, 1); put(n.dust.value, skirt, much);
-    const [x, y, z] = seen.sun.value.toArray(), l = Math.hypot(x, z) || 1;
+    put(n.shade.value, seen.shade.value, 1);
+    put(n.cream.value, seen.cream.value, 1);
+    put(n.air.value, seen.air.value, 1);
+    put(n.dust.value, skirt, much);
+    const [x, y, z] = seen.sun.value.toArray();
+    const l = Math.hypot(x, z) || 1;
     n.sun.value.set(x / l, y, z / l, 0);
     n.flash.value.set(flash.x, flash.y, flash.z, flash.w);
     // It is made out from further off than anything else, though never quite as if it were close.

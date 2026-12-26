@@ -6,11 +6,15 @@ async function signIn(page: Page, path = '/admin') {
   await page.getByLabel('Password').fill('e2e');
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
-const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+const fits = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-test('a phone follows a new room, inspects a player and opens the same incident live and after the match', async ({ visit }) => {
+test('a phone follows a new room, inspects a player and opens the same incident live and after the match', async ({
+  visit,
+}) => {
   const { page, ctx } = await visit('Admin', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const host = await visit('Host Ada'), friend = await visit('Friend Bea');
+  const host = await visit('Host Ada');
+  const friend = await visit('Friend Bea');
   await signIn(page);
   await expect(page.locator('.connection')).toContainText('Live');
   await page.getByRole('searchbox').fill(host.name);
@@ -113,7 +117,11 @@ test('a phone follows a new room, inspects a player and opens the same incident 
   await fits(page);
 });
 
-test('a blocked live feed falls back to snapshots, refreshes manually and catches up after going offline', async ({ page, context, visit }) => {
+test('a blocked live feed falls back to snapshots, refreshes manually and catches up after going offline', async ({
+  page,
+  context,
+  visit,
+}) => {
   const host = await visit('Second room');
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -138,15 +146,20 @@ test('a blocked live feed falls back to snapshots, refreshes manually and catche
   expect(errors).toEqual([]);
 });
 
-test('a phone opens the reported stack on demand and follows a departed player’s chart through a rematch', async ({ visit }) => {
+test('a phone opens the reported stack on demand and follows a departed player’s chart through a rematch', async ({
+  visit,
+}) => {
   const { page } = await visit('Admin', { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
-  const host = await visit('Ben'), guest = await visit('Alix');
+  const host = await visit('Ben');
+  const guest = await visit('Alix');
   const code = await create(host);
   await join(guest, code);
   await pick(host, 'Boom Party');
   await start(host, [host, guest]);
   let reports = 0;
-  page.on('request', r => { if (r.url().includes('/admin/api/issues/')) reports++; });
+  page.on('request', r => {
+    if (r.url().includes('/admin/api/issues/')) reports++;
+  });
   await signIn(page, '/admin/rooms/' + code);
   await guest.page.evaluate(() => {
     const error = new Error('Missing paint brush');
@@ -191,8 +204,11 @@ test('a slow archive still opens while more matches finish and then catches up',
   const code = await create(host);
   await pick(host, 'Boom Party');
   await start(host);
-  let requests = 0, finish!: () => void;
-  const delay = new Promise<void>(resolve => { finish = resolve; });
+  let requests = 0;
+  let finish!: () => void;
+  const delay = new Promise<void>(resolve => {
+    finish = resolve;
+  });
   await page.route('**/admin/api/matches', async route => {
     const first = ++requests === 1;
     const response = await route.fetch();
@@ -213,5 +229,7 @@ test('a slow archive still opens while more matches finish and then catches up',
     finish();
     await expect(page.locator('.match-row').filter({ hasText: code }).first()).toContainText(host.name);
     expect(requests).toBeGreaterThanOrEqual(2);
-  } finally { finish(); }
+  } finally {
+    finish();
+  }
 });

@@ -20,7 +20,7 @@ test('pool tick counts and readings, keep missing metrics out of denominators', 
   assert.equal(g.duration, 50);
   assert.equal(g.tails, 1);
   assert.equal(g.room, 1.31);
-  assert.equal(g.simulation, .2);
+  assert.equal(g.simulation, 0.2);
   assert.equal(g.p99, 1);
   assert.equal(g.measured, 1);
   assert.equal(g.reconnects, 1);

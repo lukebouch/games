@@ -4,8 +4,17 @@ import { CALM, Easier, LOSES, TRY, lower } from './easier.ts';
 import { LIGHTING } from './lighting.ts';
 
 test('each lighting they chose has the next one down, and says what it loses, and Auto and Low have none', () => {
-  assert.deepEqual((['Ultra', 'High', 'Medium', 'Low', 'Auto'] as const).map(lower), ['High', 'Medium', 'Low', null, null]);
-  for (const l of LIGHTING) { const to = lower(l); if (to) assert.ok(LOSES[to]); }
+  assert.deepEqual((['Ultra', 'High', 'Medium', 'Low', 'Auto'] as const).map(lower), [
+    'High',
+    'Medium',
+    'Low',
+    null,
+    null,
+  ]);
+  for (const l of LIGHTING) {
+    const to = lower(l);
+    if (to) assert.ok(LOSES[to]);
+  }
 });
 
 test('it is asked only while it is slow, and a no is for that lighting alone', () => {

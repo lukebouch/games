@@ -5,4 +5,7 @@ import { defenseAt } from './defense.ts';
 import { FILES } from './files.ts';
 
 const files = import.meta.glob<string>('./light/*.json', { eager: true, import: 'default', query: '?url' });
-export const daylightUrl = (w: World): string | undefined => files[`./light/daylight-${FILES[MAP_NAMES.indexOf(w.name)]}${defenseAt(w.name)?.point === w.zone ? '-defense' : ''}.json`];
+export const daylightUrl = (w: World): string | undefined =>
+  files[
+    `./light/daylight-${FILES[MAP_NAMES.indexOf(w.name)]}${defenseAt(w.name)?.point === w.zone ? '-defense' : ''}.json`
+  ];

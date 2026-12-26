@@ -5,20 +5,35 @@ type Ctx = { music: Music };
 /** Seconds a fanfare has before the lobby's music is back. */
 const FANFARE = 4;
 
-/** The fanfare, then back to the lobby `fanfare` seconds on. `start` and `seed` are for one that has to fit the song before it. */
-export function endMusic({ music }: Ctx, mode: Mode, { start, seed, fanfare = FANFARE }: { start?: number; seed?: number; fanfare?: number } = {}): Cue {
+/**
+ * The fanfare, then back to the lobby `fanfare` seconds on. `start` and `seed` are for one that has to fit the song
+ * before it.
+ */
+export function endMusic(
+  { music }: Ctx,
+  mode: Mode,
+  { start, seed, fanfare = FANFARE }: { start?: number; seed?: number; fanfare?: number } = {},
+): Cue {
   const c = music.cue(mode, start, seed);
   music.cue('lobby', c.start + fanfare);
   return c;
 }
 /** A countdown, then whatever follows it, in the same song. */
-export function countIn({ music }: Ctx, seconds: number, then: Mode = 'battle', { start, seed }: { start?: number; seed?: number } = {}): Cue {
+export function countIn(
+  { music }: Ctx,
+  seconds: number,
+  then: Mode = 'battle',
+  { start, seed }: { start?: number; seed?: number } = {},
+): Cue {
   const c = music.cue('countdown', start, seed);
   return music.cue(then, c.start + seconds, c.seed);
 }
 /** A seed that is always a generated song, never a written one. */
 export const generated = (random: () => number = Math.random) => Math.floor(random() * 1e6) * SONGS + SONGS - 1;
-/** Carries on with the song that is playing, in another mode, from its next bar line. False if that isn't what is playing. */
+/**
+ * Carries on with the song that is playing, in another mode, from its next bar line. False if that isn't what is
+ * playing.
+ */
 export function shift({ music }: Ctx, mode: Mode, from?: readonly Mode[]): boolean {
   const c = music.playing();
   if (!c || (from && !from.includes(c.mode))) return false;
@@ -32,12 +47,20 @@ export function cutTo({ music }: Ctx, mode: Mode): Cue {
   return music.cue(mode, c ? nextBar(c, music.now()).start : undefined);
 }
 
-/** Remembers what each room had last, so it doesn't get the same twice in a row. A game keeps one for as long as the server runs. */
+/**
+ * Remembers what each room had last, so it doesn't get the same twice in a row. A game keeps one for as long as the
+ * server runs.
+ */
 export class NotTwice {
   private had = new WeakMap<object, number>();
   /** For something a player chose. */
-  note({ music }: Ctx, n: number) { this.had.set(music, n); return n; }
-  last({ music }: Ctx) { return this.had.get(music); }
+  note({ music }: Ctx, n: number) {
+    this.had.set(music, n);
+    return n;
+  }
+  last({ music }: Ctx) {
+    return this.had.get(music);
+  }
   /** One of `count`, not the last unless that is all there is. */
   pick(ctx: Ctx, count: number, random: () => number = Math.random): number {
     const last = this.last(ctx);

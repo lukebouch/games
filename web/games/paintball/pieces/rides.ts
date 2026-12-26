@@ -5,7 +5,9 @@ import type { Track, TrackPoint } from '../../../engine/world.ts';
 import { piece } from './piece.ts';
 
 function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
-  const { points, step } = curve(keys, coaster ? 1.35 : 2, true), times = [0], n = points.length;
+  const { points, step } = curve(keys, coaster ? 1.35 : 2, true);
+  const times = [0];
+  const n = points.length;
   const at = (i: number) => points[(i + n) % n];
   const edge = (i: number, s: number, y = 0) => side(at(i), at(i - 1), at(i + 1), s, y);
   const width = coaster ? 1.15 : 0.82;
@@ -23,9 +25,19 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
     // The outer edge of the wide bed needs 20 cm of overlap in the tightest turns.
     // Nest alternating lengths at each joint so their top and bottom faces don't shimmer.
     const joint = i % 2 ? 0.02 : 0;
-    for (const s of [-width, width]) beam(k, edge(i, s), edge(i + 1, s), 0.23 + joint, 0.26 + joint, coaster ? cherry : navy);
+    for (const s of [-width, width])
+      beam(k, edge(i, s), edge(i + 1, s), 0.23 + joint, 0.26 + joint, coaster ? cherry : navy);
     beam(k, edge(i, -width - 0.33, -0.22), edge(i, width + 0.33, -0.22), 0.34, 0.22, coaster ? gold : '#a85539');
-    beam(k, edge(i, 0, -0.55), edge(i + 1, 0, -0.55), (coaster ? 0.6 : 2.5) + joint, 0.56 + joint, coaster ? cherry : '#408690', false, 0.23);
+    beam(
+      k,
+      edge(i, 0, -0.55),
+      edge(i + 1, 0, -0.55),
+      (coaster ? 0.6 : 2.5) + joint,
+      0.56 + joint,
+      coaster ? cherry : '#408690',
+      false,
+      0.23,
+    );
     if (coaster) beam(k, edge(i, 0, -0.86), edge(i + 1, 0, -0.86), 0.65, 0.29, cherry, true);
     if (i % 2 === 0) k.deco(0.42, 0.45, 0.42, gold, x, y - 1.18, z, glow);
     if (!piers.has(i)) continue;
@@ -43,15 +55,23 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
   const track: Track = { points, times, step, ...(coaster ? { coaster: true } : {}) };
   // Each circuit starts on a straight heading east. The picture sees the train here too.
   for (let i = 0; i < (coaster ? 6 : 5); i++) {
-    const offset = i * (coaster ? 3.35 : 5.4), x = keys[0][0] - offset, y = keys[0][1], z = keys[0][2];
+    const offset = i * (coaster ? 3.35 : 5.4);
+    const x = keys[0][0] - offset;
+    const y = keys[0][1];
+    const z = keys[0][2];
     k.moving({ kind: 'train', x, y, z, yaw: 0, track, offset, lit: true }, () => {
-      const c = colours[(i * 2) % 8], engine = !coaster && !i, d = coaster ? 2.7 : 2.5;
+      const c = colours[(i * 2) % 8];
+      const engine = !coaster && !i;
+      const d = coaster ? 2.7 : 2.5;
       const box = (w: number, h: number, depth: number, colour: string, a: number, b: number, v = 0, lit = false) =>
         k.deco(w, h, depth, colour, x + a, y + b, z + v, { glow: lit });
-      const l = coaster ? 3 : 5, deck = 0.72;
+      const l = coaster ? 3 : 5;
+      const deck = 0.72;
       // The body and chassis are flush. Meet at the deck without overlapping their side faces.
       box(l, deck - 0.37, d, navy, 0, 0.37);
-      for (const s of [-1, 1]) for (const t of [-1, 1]) box(0.68, 0.6, 0.28, engine ? cherry : navy, s * l * 0.31, 0.1, t * width);
+      for (const s of [-1, 1]) {
+        for (const t of [-1, 1]) box(0.68, 0.6, 0.28, engine ? cherry : navy, s * l * 0.31, 0.1, t * width);
+      }
       if (engine) {
         box(2.85, 1.45, 1.8, cherry, 1.025, deck);
         box(2.1, 2.65 - deck, 2.5, mint, -1.45, deck);
@@ -65,7 +85,9 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
         box(l + 0.05, 0.13, d + 0.06, gold, 0, 1.24, 0, true);
         for (const s of [-1, 1]) {
           box(0.46, 0.75, d * 0.35, navy, -l * 0.32, 1.4, s * d * 0.23);
-          if (!coaster) for (const t of [-1, 1]) box(0.16, 1.38, 0.16, ivory, t * 2.2, 1.4, s * 1.1);
+          if (!coaster) {
+            for (const t of [-1, 1]) box(0.16, 1.38, 0.16, ivory, t * 2.2, 1.4, s * 1.1);
+          }
         }
         if (!coaster) box(5.18, 0.26, 2.9, c, 0, 2.75);
       }
@@ -77,31 +99,74 @@ piece('Landmarks', 'ground', 'Island express', {}, k => {
   const points: TrackPoint[] = [];
   for (const s of [1, -1]) {
     for (const x of [0, 30, 60, 79]) points.push([x * s, 6.5, 85 * s]);
-    for (const [x, z] of [[92, 81], [98, 70], [99, 52], [99, 26], [99, 0], [99, -26], [99, -52], [98, -70], [92, -81], [79, -85], [60, -85], [30, -85]]) points.push([x * s, 6.5, z * s]);
+    for (const [x, z] of [
+      [92, 81],
+      [98, 70],
+      [99, 52],
+      [99, 26],
+      [99, 0],
+      [99, -26],
+      [99, -52],
+      [98, -70],
+      [92, -81],
+      [79, -85],
+      [60, -85],
+      [30, -85],
+    ])
+      points.push([x * s, 6.5, z * s]);
   }
   railway(k, points, false);
 });
 
 piece('Landmarks', 'ground', 'Canyon coaster', {}, k => {
-  railway(k, [
-    [-45, 10, -23], [-27, 10, -23], [-7, 18, -27], [0, 29, -43], [-13, 42, -67],
-    [-34, 35, -73], [-57, 17, -73], [-84, 20, -66], [-90, 14, -45], [-74, 10, -34],
-    [-46, 15, -37], [-30, 16, -51], [-43, 10, -56], [-57, 10, -56], [-72, 10, -56],
-    [-80, 19, -46], [-84, 29, -31], [-74, 20, -23], [-65, 10, -23], [-55, 10, -23],
-  ], true);
+  railway(
+    k,
+    [
+      [-45, 10, -23],
+      [-27, 10, -23],
+      [-7, 18, -27],
+      [0, 29, -43],
+      [-13, 42, -67],
+      [-34, 35, -73],
+      [-57, 17, -73],
+      [-84, 20, -66],
+      [-90, 14, -45],
+      [-74, 10, -34],
+      [-46, 15, -37],
+      [-30, 16, -51],
+      [-43, 10, -56],
+      [-57, 10, -56],
+      [-72, 10, -56],
+      [-80, 19, -46],
+      [-84, 29, -31],
+      [-74, 20, -23],
+      [-65, 10, -23],
+      [-55, 10, -23],
+    ],
+    true,
+  );
 });
 
 // A bank of flumes coils around a splash pool. The last drop is a curtain of water into the pool.
 piece('Landmarks', 'ground', 'Rainbow falls', {}, k => {
   // Keep the radius of the last bend above 6.8 m so the inner lane never folds back on itself.
-  const keys: TrackPoint[] = [[-18, 27, -12], [0, 25, -12], [14, 22, -10], [20, 18, 1], [15, 15, 12], [4, 12, 18], [-4.5, 10.5, 18]];
+  const keys: TrackPoint[] = [
+    [-18, 27, -12],
+    [0, 25, -12],
+    [14, 22, -10],
+    [20, 18, 1],
+    [15, 15, 12],
+    [4, 12, 18],
+    [-4.5, 10.5, 18],
+  ];
   for (let i = 0; i <= 8; i++) {
-    const a = Math.PI * i / 8;
-    keys.push([-8 - 9 * Math.sin(a), 9.5 - 4.7 * i / 8, 9 + 9 * Math.cos(a)]);
+    const a = (Math.PI * i) / 8;
+    keys.push([-8 - 9 * Math.sin(a), 9.5 - (4.7 * i) / 8, 9 + 9 * Math.cos(a)]);
   }
   keys.push([-4.5, 4.65, 0], [0, 4.5, 0]);
   const { points } = curve(keys, 1.35, false);
-  const edge = (i: number, s: number, h = 0) => side(points[i], points[Math.max(0, i - 1)], points[Math.min(i + 1, points.length - 1)], s, h);
+  const edge = (i: number, s: number, h = 0) =>
+    side(points[i], points[Math.max(0, i - 1)], points[Math.min(i + 1, points.length - 1)], s, h);
   // Piers and the launch platform straddle steps in the lazy river bed.
   const bed = -1.25;
   const rainbow = ['#fa395c', '#ff8322', '#ffda1c', '#72dd39', '#00c9e3', '#8744ee'];
@@ -126,10 +191,13 @@ piece('Landmarks', 'ground', 'Rainbow falls', {}, k => {
       }
     }
   }
-  for (const s of [-1, 1]) for (const t of [-1, 1]) {
-    const x = -22 + s * 3.25, z = -12 + t * 6.5;
-    k.off(1.25, 28.8, 1.25, ivory, x, 3.2, z);
-    for (let y = 6; y < 26; y += 5) beam(k, [x, y, z], [x - s * 6.5, y + 5, z], 0.55, 0.55, '#168eaa');
+  for (const s of [-1, 1]) {
+    for (const t of [-1, 1]) {
+      const x = -22 + s * 3.25;
+      const z = -12 + t * 6.5;
+      k.off(1.25, 28.8, 1.25, ivory, x, 3.2, z);
+      for (let y = 6; y < 26; y += 5) beam(k, [x, y, z], [x - s * 6.5, y + 5, z], 0.55, 0.55, '#168eaa');
+    }
   }
   k.off(8.7, 3.2 - bed, 15.3, '#1478a3', -22, bed, -12);
   for (let i = 1; i <= 5; i++) {

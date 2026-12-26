@@ -21,11 +21,17 @@ const ABOUT = [
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',
-  choices: { [-1]: { about: 'A map that fits everyone, different each match' }, ...Object.fromEntries(FILES.map((f, i) => [i, { picture: pictures[`./maps/pictures/${f}.webp`], about: ABOUT[i] }])) },
+  choices: {
+    [-1]: { about: 'A map that fits everyone, different each match' },
+    ...Object.fromEntries(
+      FILES.map((f, i) => [i, { picture: pictures[`./maps/pictures/${f}.webp`], about: ABOUT[i] }]),
+    ),
+  },
 };
 
 const first: Manifest['first'] = {
-  setting: 'mode', ask: 'What do you want to play?',
+  setting: 'mode',
+  ask: 'What do you want to play?',
   about: {
     0: 'The most splats wins',
     2: 'Hold the hill the longest',
@@ -36,4 +42,10 @@ const first: Manifest['first'] = {
   },
 };
 
-export default { info, art, first, showcase, load: async () => (await import('./client.ts')).paintball } satisfies Manifest;
+export default {
+  info,
+  art,
+  first,
+  showcase,
+  load: async () => (await import('./client.ts')).paintball,
+} satisfies Manifest;

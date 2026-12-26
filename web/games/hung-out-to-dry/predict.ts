@@ -27,16 +27,29 @@ export class Ahead {
 
   /** What the server says. Nothing moves unless the match is in play. */
   snap(own: Own, going: boolean) {
-    const { me: old, was: older } = this, fresh = own.life !== this.life || !old;
-    this.life = own.life; this.crashed = this.waiting = false;
-    if (!own.me) { this.keys.snap(own.ack); this.me = this.was = null; return; }
-    const me = this.me = { ...own.me };
+    const { me: old, was: older } = this;
+    const fresh = own.life !== this.life || !old;
+    this.life = own.life;
+    this.crashed = this.waiting = false;
+    if (!own.me) {
+      this.keys.snap(own.ack);
+      this.me = this.was = null;
+      return;
+    }
+    const me = (this.me = { ...own.me });
     this.was = null;
     this.keys.snap(own.ack, going ? k => this.run(k) : null);
-    if (fresh) { this.off.clear(); this.was = { ...me }; return; }
+    if (fresh) {
+      this.off.clear();
+      this.was = { ...me };
+      return;
+    }
     if (this.crashed) this.was = { ...me };
     // With nothing to run again, it is taken to be going as it was.
-    if (!this.was) { this.was = { ...me }; for (const a of AXES) this.was[a] += apart(a, older!, old); }
+    if (!this.was) {
+      this.was = { ...me };
+      for (const a of AXES) this.was[a] += apart(a, older!, old);
+    }
     for (const [i, a] of AXES.entries()) {
       const v = apart(a, old, older!) - apart(a, me, this.was);
       this.off.shift(i, apart(a, old, me) - v * (1 - this.f), v / TICK);
@@ -46,17 +59,27 @@ export class Ahead {
   private run(k: P.Control) {
     const { me } = this;
     if (!me) return;
-    const was = this.was ? Object.assign(this.was, me) : this.was = { ...me };
+    const was = this.was ? Object.assign(this.was, me) : (this.was = { ...me });
     if (this.crashed) return;
-    if (P.step(me, k, TICK)) { this.crashed = true; return; }
+    if (P.step(me, k, TICK)) {
+      this.crashed = true;
+      return;
+    }
     // As if it had been going there all along, if the ground put it there.
     const up = bumped(me, was.y);
-    if (Math.abs(up) > 1e-3) { was.y += up; was.pitch = me.pitch; }
+    if (Math.abs(up) > 1e-3) {
+      was.y += up;
+      was.pitch = me.pitch;
+    }
   }
   /** One tick of our own controls. Gives back what to send. */
   tick(k: P.Control) {
-    const full = this.keys.full || this.waiting, sent = this.keys.send(k), { me, was: older } = this;
-    this.fade(1); this.f = 0; this.gone--;
+    const full = this.keys.full || this.waiting;
+    const sent = this.keys.send(k);
+    const { me, was: older } = this;
+    this.fade(1);
+    this.f = 0;
+    this.gone--;
     if (!full) {
       if (me) Object.assign(this.before, me);
       this.run(k);
@@ -64,25 +87,49 @@ export class Ahead {
     } else if (me) {
       this.was = { ...me };
       // Too long without a word from the server and it comes to rest.
-      if (older) for (const a of AXES) me[a] += apart(a, me, older) * SLOWER;
+      if (older) {
+        for (const a of AXES) me[a] += apart(a, me, older) * SLOWER;
+      }
     }
     return sent;
   }
-  /** Corrections go as far through the tick as it is drawn, or what a tick changes would show a little early or late. */
-  private fade(f: number) { this.off.fade((f < this.f ? 1 + f - this.f : f - this.f) * TICK); this.f = f; }
+  /**
+   * Corrections go as far through the tick as it is drawn, or what a tick changes would show a little early or late.
+   */
+  private fade(f: number) {
+    this.off.fade((f < this.f ? 1 + f - this.f : f - this.f) * TICK);
+    this.f = f;
+  }
   /** Draws it just where it is, as after nobody has looked for a while. */
-  settle() { this.off.clear(); this.gone = -Infinity; }
+  settle() {
+    this.off.clear();
+    this.gone = -Infinity;
+  }
   /** On a new connection the server counts our controls from 1 again, so those it never used are forgotten. */
-  restart() { this.keys.restart(); this.waiting = true; }
-  /** How to draw it, `f` of the way through this tick and `dt` seconds after the last time. It is the same one every time, written over. */
+  restart() {
+    this.keys.restart();
+    this.waiting = true;
+  }
+  /**
+   * How to draw it, `f` of the way through this tick and `dt` seconds after the last time. It is the same one every
+   * time, written over.
+   */
   at(f: number, dt: number) {
-    const { me, was, off, drawn: d } = this, missed = Math.round(this.gone + dt / TICK - f);
-    this.fade(f); this.gone = f;
+    const { me, was, off, drawn: d } = this;
+    const missed = Math.round(this.gone + dt / TICK - f);
+    this.fade(f);
+    this.gone = f;
     if (!me || !was) return null;
-    // Ticks have gone by without us, as one may while a new connection is made. It flies on and is put right, or it would stand still for a frame.
-    if (missed > 0) for (let i = 0; i < AXES.length; i++) off.shift(i, apart(AXES[i], me, was) * missed, 0);
+    // Ticks have gone by without us, as one may while a new connection is made. It flies on and is put right, or it
+    // would stand still for a frame.
+    if (missed > 0) {
+      for (let i = 0; i < AXES.length; i++) off.shift(i, apart(AXES[i], me, was) * missed, 0);
+    }
     Object.assign(d, me);
-    for (let i = 0; i < AXES.length; i++) { const a = AXES[i]; d[a] = was[a] + apart(a, me, was) * f + off.get(i); }
+    for (let i = 0; i < AXES.length; i++) {
+      const a = AXES[i];
+      d[a] = was[a] + apart(a, me, was) * f + off.get(i);
+    }
     if (Math.abs(me.roll - was.roll) <= 0.5) d.roll = was.roll + (me.roll - was.roll) * f;
     return d;
   }

@@ -30,8 +30,12 @@ export const pop = gunshot('pistol');
 export const rattle: Sound = kit => {
   const k = level(kit, 0.88);
   const { t, out, tone, hiss, noise, crunch } = k;
-  const pitch = between(0.94, 1.06), stretch = between(0.92, 1.08);
-  const base = 212, f = base * pitch, len = 0.084 * stretch, vol = 0.72;
+  const pitch = between(0.94, 1.06);
+  const stretch = between(0.92, 1.08);
+  const base = 212;
+  const f = base * pitch;
+  const len = 0.084 * stretch;
+  const vol = 0.72;
   tone({ wave: 'triangle', from: f * 2.15, to: f * 0.53, t, len: len * 0.29, vol: vol * 0.23, out });
   hiss(noise, t, len * 0.39, vol * 0.53, out, ['bandpass', f * 14, 720]);
   tone({ wave: 'sine', from: f * 0.72, to: 51, t: t + 0.002, len, vol: vol * 0.48, out });
@@ -76,7 +80,8 @@ function knock({ out, tone, hiss, noise }: Kit, t: number, hz: number, vol: numb
 export const placed: Sound = k => {
   knock(k, k.t, 138, 0.42);
   k.hiss(k.crunch, k.t, 0.16, 0.23, k.out, ['lowpass', 940, 250]);
-  for (const i of [1, 2]) k.tone({ wave: 'p25', from: 440 * i, t: k.t + 0.1 + i * 0.1, len: 0.07, vol: 0.16, out: k.out });
+  for (const i of [1, 2])
+    k.tone({ wave: 'p25', from: 440 * i, t: k.t + 0.1 + i * 0.1, len: 0.07, vol: 0.16, out: k.out });
 };
 export const swap: Sound = k => {
   knock(k, k.t, 185, 0.22);
@@ -96,17 +101,27 @@ export const empty: Sound = k => {
 };
 
 /** Loose paint rattles into the hopper. Keep the final latch tied to the actual reload time. */
-export const reload = (long: number): Sound => k => {
-  knock(k, k.t, 180, 0.32);
-  k.hiss(k.crunch, k.t + 0.09, 0.26, 0.15, k.out, ['bandpass', 400, 1600]);
-  for (let at = 0.4; at < long - 0.35; at += between(0.045, 0.085)) {
-    const f = between(780, 1460);
-    k.tone({ wave: 'triangle', from: f, to: f * 0.56, t: k.t + at, len: between(0.025, 0.06), vol: between(0.11, 0.21), out: k.out });
-    k.hiss(k.noise, k.t + at, 0.024, 0.09, k.out, ['highpass', f * 2]);
-  }
-  knock(k, k.t + long - 0.18, 150, 0.22);
-  knock(k, k.t + long - 0.09, 365, 0.33);
-};
+export const reload =
+  (long: number): Sound =>
+  k => {
+    knock(k, k.t, 180, 0.32);
+    k.hiss(k.crunch, k.t + 0.09, 0.26, 0.15, k.out, ['bandpass', 400, 1600]);
+    for (let at = 0.4; at < long - 0.35; at += between(0.045, 0.085)) {
+      const f = between(780, 1460);
+      k.tone({
+        wave: 'triangle',
+        from: f,
+        to: f * 0.56,
+        t: k.t + at,
+        len: between(0.025, 0.06),
+        vol: between(0.11, 0.21),
+        out: k.out,
+      });
+      k.hiss(k.noise, k.t + at, 0.024, 0.09, k.out, ['highpass', f * 2]);
+    }
+    knock(k, k.t + long - 0.18, 150, 0.22);
+    knock(k, k.t + long - 0.09, 365, 0.33);
+  };
 
 export const splat: Sound = ({ t, out, tone, hiss, crunch, noise }) => {
   const pitch = between(0.78, 1.22);
@@ -121,30 +136,88 @@ export const ding: Sound = k => {
 };
 // Time each strike from the start. Let its ring overlap the next one, with
 // a longer decay on the last note. Pitches follow the current map's music.
-function signal(notes: [degree: number, delay: number][], voice: 'bell' | 'brass' | 'both', gain: number, downbeat = false): Sound {
+function signal(
+  notes: [degree: number, delay: number][],
+  voice: 'bell' | 'brass' | 'both',
+  gain: number,
+  downbeat = false,
+): Sound {
   return k => {
     const { t, out, n, tone, hiss, noise } = level(k, gain);
-    const bell = voice !== 'brass', vol = 0.205;
+    const bell = voice !== 'brass';
+    const vol = 0.205;
     if (downbeat) tone({ wave: 'sine', from: 158, to: 54, t, len: 0.315, vol: 0.327, out });
     notes.forEach(([degree, delay], i) => {
-      const at = t + delay, f = n(degree), next = notes[i + 1];
+      const at = t + delay;
+      const f = n(degree);
+      const next = notes[i + 1];
       const len = next ? Math.max(0.115, (next[1] - delay) * 1.9) : downbeat ? 0.57 : 0.356;
       tone({ wave: bell ? 'sine' : 'triangle', from: f, t: at, len: len * (bell ? 1.42 : 1), vol, out });
       tone({ wave: 'sine', from: f / 2, t: at, len: len * 1.18, vol: vol * 0.73, out });
       tone({ wave: 'sine', from: f * (bell ? 2.71 : 3.13), t: at, len: len * 0.46, vol: vol * 0.38, out });
       hiss(noise, at, 0.056, vol * 0.41, out, ['bandpass', 2390, 900]);
-      if (voice !== 'bell') tone({ wave: 'sawtooth', from: f * 0.997, to: f, t: at, len: len * 0.67, vol: vol * 0.41, hold: true, out });
+      if (voice !== 'bell')
+        tone({ wave: 'sawtooth', from: f * 0.997, to: f, t: at, len: len * 0.67, vol: vol * 0.41, hold: true, out });
     });
   };
 }
 
-export const earn = signal([[3, 0], [5, 0.097], [6, 0.143], [8, 0.274]], 'bell', 1.02); // Medal
-const fanfare = signal([[3, 0], [5, 0.105], [6, 0.16], [8, 0.258]], 'brass', 0.99);
-const lowBrass = signal([[5, 0], [3, 0.121], [2, 0.246]], 'brass', 1.14);
-export const hill = (mine: boolean) => mine ? fanfare : lowBrass;
-export const go = signal([[3, 0], [5, 0.04], [6, 0.092]], 'brass', 0.96, true); // Kickoff
-const finalBell = signal([[5, 0], [3, 0.16], [0, 0.357], [3, 0.357], [6, 0.357]], 'both', 0.61, true);
-export const over: Sound = k => { finalBell(k); k.duck(); };
+export const earn = signal(
+  [
+    [3, 0],
+    [5, 0.097],
+    [6, 0.143],
+    [8, 0.274],
+  ],
+  'bell',
+  1.02,
+); // Medal
+const fanfare = signal(
+  [
+    [3, 0],
+    [5, 0.105],
+    [6, 0.16],
+    [8, 0.258],
+  ],
+  'brass',
+  0.99,
+);
+const lowBrass = signal(
+  [
+    [5, 0],
+    [3, 0.121],
+    [2, 0.246],
+  ],
+  'brass',
+  1.14,
+);
+export const hill = (mine: boolean) => (mine ? fanfare : lowBrass);
+export const go = signal(
+  [
+    [3, 0],
+    [5, 0.04],
+    [6, 0.092],
+  ],
+  'brass',
+  0.96,
+  true,
+); // Kickoff
+const finalBell = signal(
+  [
+    [5, 0],
+    [3, 0.16],
+    [0, 0.357],
+    [3, 0.357],
+    [6, 0.357],
+  ],
+  'both',
+  0.61,
+  true,
+);
+export const over: Sound = k => {
+  finalBell(k);
+  k.duck();
+};
 
 export const splatted: Sound = k => {
   chime(k, [3, 5, 8], 0.06, 'p25', 0.22, 0.12);
@@ -167,8 +240,16 @@ export const out: Sound = k => {
 // Pure partials that die away quickly. The bronze bell's hum is kept for the end of the match.
 export const foxChime: Sound = kit => {
   const { t, out, tone } = level(kit, 0.9);
-  ([[69, 0], [74, 0.268], [76, 0.804]] as const).forEach(([note, delay], i) => {
-    const at = t + delay, f = 440 * 2 ** ((note - 69) / 12), len = i === 2 ? 2.2 : 1.5;
+  (
+    [
+      [69, 0],
+      [74, 0.268],
+      [76, 0.804],
+    ] as const
+  ).forEach(([note, delay], i) => {
+    const at = t + delay;
+    const f = 440 * 2 ** ((note - 69) / 12);
+    const len = i === 2 ? 2.2 : 1.5;
     tone({ wave: 'sine', from: f, t: at, len, vol: 0.15 * between(0.92, 1), out });
     tone({ wave: 'sine', from: f * 3.01, t: at, len: len * 0.4, vol: 0.032, out });
     tone({ wave: 'sine', from: f * 4.17, t: at, len: len * 0.2, vol: 0.02, out });
@@ -181,4 +262,7 @@ export const back: Sound = k => {
   chime(k, [2, 4, 6], 0.06, 'triangle', 0.28, 0.14);
 };
 export const tick: Sound = k => chime(k, [3], 0, 'p50', 0.2, 0.1);
-export const overtime: Sound = k => { chime(k, [8, 5, 8, 10], 0.13, 'sawtooth', 0.2, 0.1, true, 0.5); k.duck(); };
+export const overtime: Sound = k => {
+  chime(k, [8, 5, 8, 10], 0.13, 'sawtooth', 0.2, 0.1, true, 0.5);
+  k.duck();
+};

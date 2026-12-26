@@ -1,4 +1,5 @@
-// Where things to do in the park can stand, in metres: feet, and the way someone using it faces. Written by scripts/splashdown-island/park.ts, so run it again after moving anything.
+// Where things to do in the park can stand, in metres: feet, and the way someone using it faces. Written by
+// scripts/splashdown-island/park.ts, so run it again after moving anything.
 import type { Water } from './ground.ts';
 
 type Row = readonly [x: number, y: number, z: number, yaw: number];

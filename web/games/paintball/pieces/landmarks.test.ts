@@ -20,33 +20,52 @@ function play(k: Kit) {
 }
 
 test('the regatta lodge keeps the island cabin’s three doors, roof access and night lighting', () => {
-  const cabin = build('flat-roof-house', { w: 10, d: 8, s: [door(0, 2.6)], n: [win(-2.5), win(2.5)], e: [door()], west: [door()], stair: 'n', finish: 'logs' });
+  const cabin = build('flat-roof-house', {
+    w: 10,
+    d: 8,
+    s: [door(0, 2.6)],
+    n: [win(-2.5), win(2.5)],
+    e: [door()],
+    west: [door()],
+    stair: 'n',
+    finish: 'logs',
+  });
   const lodge = build('regatta-lodge');
   assert.deepEqual(play(lodge), play(cabin));
   const fish = lodge.boxes.filter(b => b.axle);
   const pivot = fish[0]?.axle;
   assert.ok(pivot?.kind === 'rock' && pivot.axis === 'up');
   assert.ok(fish.every(b => b.deco && b.axle === pivot && b.y0 > FLOOR + TALL));
-  assert.ok(lodge.boxes.filter(b => !b.axle && b.y1 > FLOOR + TALL).every(b => b.z1 <= -3.7), 'mast outside the roof walk');
+  assert.ok(
+    lodge.boxes.filter(b => !b.axle && b.y1 > FLOOR + TALL).every(b => b.z1 <= -3.7),
+    'mast outside the roof walk',
+  );
 });
 
 test('the mill keeps both roof landings and the sunflower pulley turns in step with the original wheel', () => {
   const gaps = [['w', 2.5, 1.6]];
-  const mill = build('mill', { gaps }), painted = build('mill', { gaps, flour: true });
+  const mill = build('mill', { gaps });
+  const painted = build('mill', { gaps, flour: true });
   assert.deepEqual(play(painted), play(mill));
-  const paddles = (k: Kit) => k.boxes.filter(b => b.axle?.kind === 'wheel' && b.axle.y < FLOOR).map(({ c: _colour, ...shape }) => shape);
+  const paddles = (k: Kit) =>
+    k.boxes.filter(b => b.axle?.kind === 'wheel' && b.axle.y < FLOOR).map(({ c: _colour, ...shape }) => shape);
   assert.deepEqual(paddles(painted), paddles(mill));
   const flower = painted.boxes.filter(b => b.axle && b.axle.y > FLOOR);
-  const pulley = flower[0]?.axle, wheel = paddles(mill)[0].axle;
+  const pulley = flower[0]?.axle;
+  const wheel = paddles(mill)[0].axle;
   assert.ok(pulley?.kind === 'wheel' && wheel?.kind === 'wheel');
   assert.ok(flower.every(b => b.deco && b.axle === pulley && b.x0 >= 5 && b.y1 < 2 * FLOOR));
-  const a = new Mesh(new BoxGeometry()), b = new Mesh(new BoxGeometry());
-  const turn = animate(a, wheel), follow = animate(b, pulley);
+  const a = new Mesh(new BoxGeometry());
+  const b = new Mesh(new BoxGeometry());
+  const turn = animate(a, wheel);
+  const follow = animate(b, pulley);
   for (const t of [0, 1, 3, 8]) {
-    turn(t); follow(t);
+    turn(t);
+    follow(t);
     assert.ok(a.quaternion.angleTo(b.quaternion) < 1e-6);
   }
-  a.geometry.dispose(); b.geometry.dispose();
+  a.geometry.dispose();
+  b.geometry.dispose();
 });
 
 test('Mill Creek sunflowers grow from dry ground and the sluice meets the head of the race', () => {
@@ -54,7 +73,8 @@ test('Mill Creek sunflowers grow from dry ground and the sluice meets the head o
   const stems = w.boxes.filter(b => b.c === '#376b36');
   assert.ok(stems.length > 0);
   for (const b of stems) {
-    const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+    const x = (b.x0 + b.x1) / 2;
+    const z = (b.z0 + b.z1) / 2;
     assert.ok(b.deco && Math.abs(b.y0 - groundAt(w, x, z)) < 0.01);
     assert.ok(!w.water.some(q => q.x0 <= x && x < q.x1 && q.z0 <= z && z < q.z1));
   }
@@ -68,7 +88,12 @@ test('Mill Creek sunflowers grow from dry ground and the sluice meets the head o
 });
 
 test('painted bridge collars stay on the rails clear of players on the deck', () => {
-  for (const [l, w] of [[6, 2.4], [13, 2.6], [13, 3], [30, 3]]) {
+  for (const [l, w] of [
+    [6, 2.4],
+    [13, 2.6],
+    [13, 3],
+    [30, 3],
+  ]) {
     const plain = play(build('bridge', { l, w }));
     for (const finish of ['mill', 'regatta']) {
       const bridge = build('bridge', { l, w, finish });
@@ -82,13 +107,17 @@ test('painted bridge collars stay on the rails clear of players on the deck', ()
 });
 
 test('both citrus cart trades and the packing bench have a single solid counter with fruit above it', () => {
-  for (const k of [build('citrus-cart', { trade: 'ice' }), build('citrus-cart', { trade: 'marmalade' }), build('packing-bench')]) {
+  for (const k of [
+    build('citrus-cart', { trade: 'ice' }),
+    build('citrus-cart', { trade: 'marmalade' }),
+    build('packing-bench'),
+  ]) {
     const counters = k.boxes.filter(b => b.emit === 'citrus');
     assert.equal(counters.length, 1);
     const counter = counters[0];
     assert.ok(!counter.deco);
     for (const end of [-1, 1]) {
-      const fruit = k.boxes.filter(b => b.deco && b.y0 >= counter.y1 && end * (b.x0 + b.x1) / 2 >= 0.7 * counter.x1);
+      const fruit = k.boxes.filter(b => b.deco && b.y0 >= counter.y1 && (end * (b.x0 + b.x1)) / 2 >= 0.7 * counter.x1);
       assert.ok(fruit.some(b => b.c === '#ffdc35') && fruit.some(b => b.c === '#ff8518'));
     }
   }
@@ -111,7 +140,8 @@ test('both faces of the citadel clock show the same time and run clockwise', () 
         v.x *= Math.sign(m.z); // east is right when looking at the south face
         return v;
       };
-      const start = read(0), quarter = read(period / 4);
+      const start = read(0);
+      const quarter = read(period / 4);
       assert.ok(quarter.distanceTo(new Vector3(start.y, -start.x, 0)) < 1e-6);
       assert.ok(read(period).distanceTo(start) < 1e-6);
       mesh.geometry.dispose();

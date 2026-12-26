@@ -1,7 +1,58 @@
 /* What one of the island's people says, over their head: cut out of card, in the park's own cream, and never larger than it need be. */
-.sd-said{left:0;top:0;width:max-content;max-width:min(17rem,44cqw);box-sizing:border-box;padding:.42em .75em .5em;background:#fff6e0;color:#3a2a1c;border:3px solid var(--ink);box-shadow:0 .22rem 0 #0003;font:600 clamp(.76rem,2cqh,1rem)/1.24 var(--body);text-align:center;text-wrap:balance;opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s;will-change:transform}
-.sd-said b{display:block;font:400 .8em/1.1 var(--display);color:#9a4b36;letter-spacing:.02em;margin-bottom:.1em}
-.sd-said::after{content:'';position:absolute;left:calc(50% + var(--to,0px));bottom:-.62em;width:.72em;height:.72em;margin-left:-.36em;background:#fff6e0;border:solid var(--ink);border-width:0 3px 3px 0;rotate:45deg;box-sizing:border-box}
-.sd-said.on{opacity:1;visibility:visible;transition:opacity .1s}
-.touch:not(.pad) .sd-said{font-size:12px;max-width:44cqw}
-@media(prefers-reduced-motion:reduce){.sd-said,.sd-said.on{transition:none}}
+.sd-said {
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(17rem, 44cqw);
+  box-sizing: border-box;
+  padding: 0.42em 0.75em 0.5em;
+  background: #fff6e0;
+  color: #3a2a1c;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0.22rem 0 #0003;
+  font: 600 clamp(0.76rem, 2cqh, 1rem)/1.24 var(--body);
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.16s,
+    visibility 0s 0.16s;
+  will-change: transform;
+}
+.sd-said b {
+  display: block;
+  font: 400 0.8em/1.1 var(--display);
+  color: #9a4b36;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.1em;
+}
+.sd-said::after {
+  content: '';
+  position: absolute;
+  left: calc(50% + var(--to, 0px));
+  bottom: -0.62em;
+  width: 0.72em;
+  height: 0.72em;
+  margin-left: -0.36em;
+  background: #fff6e0;
+  border: solid var(--ink);
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+  box-sizing: border-box;
+}
+.sd-said.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.1s;
+}
+.touch:not(.pad) .sd-said {
+  font-size: 12px;
+  max-width: 44cqw;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-said,
+  .sd-said.on {
+    transition: none;
+  }
+}

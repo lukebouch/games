@@ -13,7 +13,13 @@ export type GameMatch<View, Own, Input> = Omit<Match, 'input' | 'view' | 'viewFo
 } & (null extends Own ? { viewFor?(id: number): Own } : { viewFor(id: number): Own });
 /** What a match is given. */
 export type ServerContext<Settings> = Omit<MatchContext, 'settings'> & { settings: Settings };
-export type ServerHalf<Settings, View, Own, Input, M extends GameMatch<View, Own, Input> = GameMatch<View, Own, Input>> = {
+export type ServerHalf<
+  Settings,
+  View,
+  Own,
+  Input,
+  M extends GameMatch<View, Own, Input> = GameMatch<View, Own, Input>,
+> = {
   input: Parse<Input>;
   start(ctx: ServerContext<Settings>): M;
   /** How views travel, if not as they are. The client half must be given the same. */
@@ -21,7 +27,10 @@ export type ServerHalf<Settings, View, Own, Input, M extends GameMatch<View, Own
   /** A little of what a match with these settings will need, done while the room waits to start one. */
   prepare?(settings: Settings): void;
 };
-export type Context<Settings, Input> = Omit<GameContext, 'settings' | 'send'> & { settings: Settings; send(data: Input): void };
+export type Context<Settings, Input> = Omit<GameContext, 'settings' | 'send'> & {
+  settings: Settings;
+  send(data: Input): void;
+};
 export type Screen<View, Own> = Omit<GameScreen, 'view'> & { view(view: View, own: Own): void };
 export type ClientHalf<Settings, View, Own, Input> = {
   art: string;
@@ -31,7 +40,10 @@ export type ClientHalf<Settings, View, Own, Input> = {
   wire?: Wire<View>;
 };
 /** A ServerGame whose input the room parses first. It knows its own kind of match, for tests. */
-export type ParsedGame<M = unknown> = Omit<ServerGame, 'start'> & { parse: Parse<unknown>; start(ctx: MatchContext): M & Match };
+export type ParsedGame<M = unknown> = Omit<ServerGame, 'start'> & {
+  parse: Parse<unknown>;
+  start(ctx: MatchContext): M & Match;
+};
 export type Game<Settings, View, Own, Input> = {
   info: GameInfo;
   server<M extends GameMatch<View, Own, Input>>(half: ServerHalf<Settings, View, Own, Input, M>): ParsedGame<M>;
@@ -39,18 +51,41 @@ export type Game<Settings, View, Own, Input> = {
 };
 
 /**
- * In rules.ts: `export const GAME = defineGame<Settings, View, Own, Input>(INFO)`. The two halves are `GAME.server` in match.ts and `GAME.client` in client.ts.
+ * In rules.ts: `export const GAME = defineGame<Settings, View, Own, Input>(INFO)`. The two halves are `GAME.server` in
+ * match.ts and `GAME.client` in client.ts.
  * Own is null for a game without viewFor. Settings are the room's, which lets through only what INFO lists.
  */
-export function defineGame<Settings extends AnySettings, View, Own, Input>(info: GameInfo): Game<Settings, View, Own, Input> {
+export function defineGame<Settings extends AnySettings, View, Own, Input>(
+  info: GameInfo,
+): Game<Settings, View, Own, Input> {
   return {
     info,
-    server: ({ input, start, wire, prepare }) => ({ info, parse: input, start: ctx => start(ctx as typeof ctx & { settings: Settings }) as any, ...(wire && { wire }), ...(prepare && { prepare: s => prepare(s as Settings) }) }),
-    client: ({ art, tutorial, open, wire }) => ({ info, art, tutorial: s => tutorial(s as Settings), open: ctx => open(ctx as typeof ctx & { settings: Settings }) as GameScreen, ...(wire && { wire }) }),
+    server: ({ input, start, wire, prepare }) => ({
+      info,
+      parse: input,
+      start: ctx => start(ctx as typeof ctx & { settings: Settings }) as any,
+      ...(wire && { wire }),
+      ...(prepare && { prepare: s => prepare(s as Settings) }),
+    }),
+    client: ({ art, tutorial, open, wire }) => ({
+      info,
+      art,
+      tutorial: s => tutorial(s as Settings),
+      open: ctx => open(ctx as typeof ctx & { settings: Settings }) as GameScreen,
+      ...(wire && { wire }),
+    }),
   };
 }
-/** What the room does with an input. It also runs games from before this, which take anything. For tests and simulations. */
-export function deliver(game: { parse?: Parse<unknown> }, match: Pick<Match, 'input'>, id: Person['id'], data: unknown) {
+/**
+ * What the room does with an input. It also runs games from before this, which take anything. For tests and
+ * simulations.
+ */
+export function deliver(
+  game: { parse?: Parse<unknown> },
+  match: Pick<Match, 'input'>,
+  id: Person['id'],
+  data: unknown,
+) {
   if (!game.parse) return match.input(id, data);
   const input = game.parse(data);
   if (input !== null) match.input(id, input);

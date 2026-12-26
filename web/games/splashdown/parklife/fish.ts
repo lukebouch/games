@@ -2,9 +2,13 @@
 import type { Kind } from '../gear.ts';
 import type { Water } from './ground.ts';
 
-/** `n` is how likely it is in each water, against the others there. `gift` is what it leaves whoever caught it, one of these. */
+/**
+ * `n` is how likely it is in each water, against the others there. `gift` is what it leaves whoever caught it, one of
+ * these.
+ */
 export type Catch = { id: string; gift: readonly Kind[]; n: Partial<Record<Water, number>> };
-const GOLD = ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol'] as const, GUNS = ['rifle', 'sniper', 'machine'] as const;
+const GOLD = ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol'] as const;
+const GUNS = ['rifle', 'sniper', 'machine'] as const;
 /** The bottle's gift is its map, which isn't one of gear.ts KINDS. */
 export const CATCHES: readonly Catch[] = [
   { id: 'trout', gift: ['paint'], n: { lake: 22, river: 22 } },
@@ -35,7 +39,13 @@ export const catchOf = (id: string) => CATCHES.findIndex(c => c.id === id);
 /** Which of CATCHES bites there. */
 export function bite(water: Water, rnd: () => number): number {
   let u = rnd() * CATCHES.reduce((a, c) => a + (c.n[water] ?? 0), 0);
-  return Math.max(0, CATCHES.findIndex(c => (u -= c.n[water] ?? 0) < 0));
+  return Math.max(
+    0,
+    CATCHES.findIndex(c => (u -= c.n[water] ?? 0) < 0),
+  );
 }
 /** 0 to 1 for how big one is, which everyone works out alike from the tick it came up. Most are small. */
-export const sizeOf = (tick: number) => { const u = tick * 0.6180339887 % 1; return u * u; };
+export const sizeOf = (tick: number) => {
+  const u = (tick * 0.6180339887) % 1;
+  return u * u;
+};

@@ -1,4 +1,22 @@
-import { DepthTexture, type DirectionalLight, GLSL3, LinearFilter, Matrix4, Mesh, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, type Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import {
+  DepthTexture,
+  type DirectionalLight,
+  GLSL3,
+  LinearFilter,
+  Matrix4,
+  Mesh,
+  OrthographicCamera,
+  type PerspectiveCamera,
+  PlaneGeometry,
+  type Scene,
+  ShaderMaterial,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  Vector4,
+  type WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { BANK } from './heavens.ts';
 import { SEA, sea } from './sea.ts';
@@ -26,7 +44,11 @@ void main() {
  * Runs SSAO, sun scatter and encoded depth in one reduced-resolution pass, then upsamples onto the full frame.
  * Draw hands separately afterwards so the gun cannot darken the field. */
 export class ContactShading {
-  private target = new WebGLRenderTarget(1, 1, { stencilBuffer: false, colorSpace: SRGBColorSpace, depthTexture: new DepthTexture(1, 1) });
+  private target = new WebGLRenderTarget(1, 1, {
+    stencilBuffer: false,
+    colorSpace: SRGBColorSpace,
+    depthTexture: new DepthTexture(1, 1),
+  });
   private half: WebGLRenderTarget;
   private halfPixel = new Vector2();
   private unproj = new Vector4();
@@ -40,16 +62,30 @@ export class ContactShading {
   private aoQuad: FullScreenQuad;
   private screen: FullScreenQuad;
 
-  /** `bank` is fog lying low (heavens.ts), for a world that has some. `wet` is for one with deep water, where the shafts of light are the sea's while the eye is under it. */
+  /**
+   * `bank` is fog lying low (heavens.ts), for a world that has some. `wet` is for one with deep water, where the shafts
+   * of light are the sea's while the eye is under it.
+   */
   constructor(night: boolean, bank = false, wet = false) {
-    this.half = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+    this.half = new WebGLRenderTarget(1, 1, {
+      depthBuffer: false,
+      stencilBuffer: false,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+    });
     this.aoMaterial = new ShaderMaterial({
       glslVersion: GLSL3,
-      depthTest: false, depthWrite: false,
+      depthTest: false,
+      depthWrite: false,
       uniforms: {
-        frame: { value: this.target.texture }, depths: { value: this.target.depthTexture },
-        shift: { value: this.shift }, shadow: { value: null }, toSun: { value: this.toSun }, sunDir: { value: this.sunDir },
-        halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
+        frame: { value: this.target.texture },
+        depths: { value: this.target.depthTexture },
+        shift: { value: this.shift },
+        shadow: { value: null },
+        toSun: { value: this.toSun },
+        sunDir: { value: this.sunDir },
+        halfPixel: { value: this.halfPixel },
+        unproj: { value: this.unproj },
       },
       vertexShader: FULLSCREEN_VERT_GLSL3,
       fragmentShader: `
@@ -166,13 +202,26 @@ void main() {
     });
 
     this.compositeMaterial = new ShaderMaterial({
-      depthTest: false, depthWrite: false,
+      depthTest: false,
+      depthWrite: false,
       uniforms: {
         frame: { value: this.target.texture },
         aoMap: { value: this.half.textures[0] },
-        focus: { value: 0 }, shaft: seen.shaft,
-        depths: { value: this.target.depthTexture }, halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
-        ...(bank ? { shift: { value: this.shift }, toWorld: { value: this.toWorld }, bank: seen.bank, air: seen.air, weatherMap: seen.weatherMap, drift: seen.drift } : {}),
+        focus: { value: 0 },
+        shaft: seen.shaft,
+        depths: { value: this.target.depthTexture },
+        halfPixel: { value: this.halfPixel },
+        unproj: { value: this.unproj },
+        ...(bank
+          ? {
+              shift: { value: this.shift },
+              toWorld: { value: this.toWorld },
+              bank: seen.bank,
+              air: seen.air,
+              weatherMap: seen.weatherMap,
+              drift: seen.drift,
+            }
+          : {}),
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: `
@@ -288,21 +337,31 @@ void main() {
     this.aoQuad = new FullScreenQuad(this.aoMaterial);
     this.screen = new FullScreenQuad(this.compositeMaterial);
 
-    if (night) for (const m of [this.aoMaterial, this.compositeMaterial]) m.defines.NIGHT = 1;
+    if (night) {
+      for (const m of [this.aoMaterial, this.compositeMaterial]) m.defines.NIGHT = 1;
+    }
     if (bank) this.compositeMaterial.defines.BANK = 1;
-    if (wet) for (const m of [this.aoMaterial, this.compositeMaterial]) { m.defines.SEA = 1; Object.assign(m.uniforms, sea.uniforms); }
+    if (wet) {
+      for (const m of [this.aoMaterial, this.compositeMaterial]) {
+        m.defines.SEA = 1;
+        Object.assign(m.uniforms, sea.uniforms);
+      }
+    }
     if (wet) this.aoMaterial.uniforms.toWorld = { value: this.toWorld };
     this.target.texture.minFilter = LinearFilter;
     this.target.texture.magFilter = LinearFilter;
   }
 
   /** How far off everything drawn last is, for what is drawn over it. */
-  get depths() { return this.target.depthTexture!; }
+  get depths() {
+    return this.target.depthTexture!;
+  }
 
   draw(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight, focus = 0) {
     const { width, height } = gl.domElement;
     const scale = Math.min(0.5, 448 / width);
-    const hw = Math.max(1, Math.round(width * scale)), hh = Math.max(1, Math.round(height * scale));
+    const hw = Math.max(1, Math.round(width * scale));
+    const hh = Math.max(1, Math.round(height * scale));
     this.target.setSize(width, height);
     this.half.setSize(hw, hh);
     this.halfPixel.set(1 / hw, 1 / hh);
@@ -315,7 +374,8 @@ void main() {
     gl.clear();
     gl.render(scene, camera);
 
-    this.toSun.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld); this.toWorld.copy(camera.matrixWorld);
+    this.toSun.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld);
+    this.toWorld.copy(camera.matrixWorld);
     const e = this.toSun.elements;
     this.sunDir.set(-e[2], -e[6], -e[10]).normalize();
     this.aoMaterial.uniforms.shadow.value = sun.shadow.map!.depthTexture;
@@ -341,13 +401,18 @@ void main() {
   }
   compileAsync(gl: WebGLRenderer) {
     const screen = gl.compileAsync(new Mesh(quadGeo, this.compositeMaterial), quadCamera);
-    return this.compileOffscreen(gl, () => Promise.all([
-      screen,
-      gl.compileAsync(new Mesh(quadGeo, this.aoMaterial), quadCamera),
-    ]));
+    return this.compileOffscreen(gl, () =>
+      Promise.all([screen, gl.compileAsync(new Mesh(quadGeo, this.aoMaterial), quadCamera)]),
+    );
   }
-  /** Gives back the memory of its pictures while it isn't used. What it has compiled stays, so coming back to it is quick. */
-  rest() { this.target.dispose(); this.half.dispose(); }
+  /**
+   * Gives back the memory of its pictures while it isn't used. What it has compiled stays, so coming back to it is
+   * quick.
+   */
+  rest() {
+    this.target.dispose();
+    this.half.dispose();
+  }
   dispose() {
     this.target.dispose();
     this.half.dispose();

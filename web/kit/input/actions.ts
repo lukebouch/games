@@ -27,9 +27,11 @@ export type Button = {
 };
 export type Stick = {
   /** As far as it is pushed. Keys and the D-pad give whole numbers on each axis. */
-  x: number; y: number;
+  x: number;
+  y: number;
   /** The same as whole steps. */
-  dx: number; dy: number;
+  dx: number;
+  dy: number;
   /** What pushed it, if anything did. */
   from: Device | null;
   /** The whole steps aren't what they were at the last read, and aren't nothing. For moving about a menu. */
@@ -45,42 +47,88 @@ export type Aim = {
 };
 
 /** Four lists of keys, or the usual ones. */
-export type Arrows = 'both' | 'wasd' | 'arrows' | 'none' | { up: readonly string[]; down: readonly string[]; left: readonly string[]; right: readonly string[] };
+export type Arrows =
+  | 'both'
+  | 'wasd'
+  | 'arrows'
+  | 'none'
+  | { up: readonly string[]; down: readonly string[]; left: readonly string[]; right: readonly string[] };
 type ButtonSpec = Press & { kind: 'button'; run?: () => void; watching?: boolean };
-type StickSpec = { kind: 'stick'; across?: boolean; keys?: Arrows; pad?: 'left' | 'right' | 'none' | ((p: Pad) => Point); dpad?: boolean; touch?: Zone | (() => Point); release?: () => void };
+type StickSpec = {
+  kind: 'stick';
+  across?: boolean;
+  keys?: Arrows;
+  pad?: 'left' | 'right' | 'none' | ((p: Pad) => Point);
+  dpad?: boolean;
+  touch?: Zone | (() => Point);
+  release?: () => void;
+};
 type AxisSpec = { kind: 'axis'; less: Press; more: Press; pad?: (p: Pad) => number };
 type AimSpec = { kind: 'aim'; pad?: 'left' | 'right' | 'none'; touch?: Zone };
 type Spec = ButtonSpec | StickSpec | AxisSpec | AimSpec;
-type Value<S> = S extends { kind: 'button' } ? Button : S extends { kind: 'stick' } ? Stick : S extends { kind: 'axis' } ? number : Aim;
+type Value<S> = S extends { kind: 'button' }
+  ? Button
+  : S extends { kind: 'stick' }
+    ? Stick
+    : S extends { kind: 'axis' }
+      ? number
+      : Aim;
 
-/** Something held or pressed. `run` happens the moment it is, rather than at the next read. Spectators only run it if `watching`. */
+/**
+ * Something held or pressed. `run` happens the moment it is, rather than at the next read. Spectators only run it if
+ * `watching`.
+ */
 export const button = (o: Omit<ButtonSpec, 'kind'>): ButtonSpec => ({ kind: 'button', ...o });
 /**
  * Two ways at once: WASD and arrows, the left stick and D-pad, and a touch stick if it is given one.
  * `across` is for steering: only left and right count, except that `y` still says how far a stick is pushed.
  */
 export const stick = (o: Omit<StickSpec, 'kind'> = {}): StickSpec => ({ kind: 'stick', ...o });
-/** One way or the other, -1 to 1. On a controller or touch screen `less` wins when both are held, such as a brake over the gas. */
+/**
+ * One way or the other, -1 to 1. On a controller or touch screen `less` wins when both are held, such as a brake over
+ * the gas.
+ */
 export const axis = (o: Omit<AxisSpec, 'kind'>): AxisSpec => ({ kind: 'axis', ...o });
 /** Somewhere to point: the mouse, a stick, or a touch stick. */
 export const aim = (o: Omit<AimSpec, 'kind'> = {}): AimSpec => ({ kind: 'aim', ...o });
 
-const WASD = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'] }, ARROWS = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
+const WASD = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'] };
+const ARROWS = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
 const WAYS = ['up', 'down', 'left', 'right'] as const;
 function arrows(a: Arrows = 'both') {
   if (typeof a === 'object') return a;
-  const [p, q] = a === 'wasd' ? [WASD, null] : a === 'arrows' ? [ARROWS, null] : a === 'both' ? [WASD, ARROWS] : [null, null];
-  return Object.fromEntries(WAYS.map(w => [w, [...(p?.[w] ?? []), ...(q?.[w] ?? [])]])) as Record<typeof WAYS[number], string[]>;
+  const [p, q] =
+    a === 'wasd' ? [WASD, null] : a === 'arrows' ? [ARROWS, null] : a === 'both' ? [WASD, ARROWS] : [null, null];
+  return Object.fromEntries(WAYS.map(w => [w, [...(p?.[w] ?? []), ...(q?.[w] ?? [])]])) as Record<
+    (typeof WAYS)[number],
+    string[]
+  >;
 }
 const ZERO: Point = { x: 0, y: 0 };
 
-/** The way from a spot to what is aimed at, as an angle, or null if nothing says. `world` turns a spot on the page into one in the world. */
+/**
+ * The way from a spot to what is aimed at, as an angle, or null if nothing says. `world` turns a spot on the page into
+ * one in the world.
+ */
 export function aimAngle(a: Aim, from: Point, world: (page: Point) => Point): number | null {
-  if (a.cursor) { const p = world(a.cursor); return Math.atan2(p.y - from.y, p.x - from.x); }
+  if (a.cursor) {
+    const p = world(a.cursor);
+    return Math.atan2(p.y - from.y, p.x - from.x);
+  }
   return a.way ? Math.atan2(a.way.y, a.way.x) : null;
 }
 
-const NAMES: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', up: 'D-pad up', down: 'D-pad down', left: 'D-pad left', right: 'D-pad right' };
+const NAMES: Record<string, string> = {
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  Escape: 'Esc',
+  up: 'D-pad up',
+  down: 'D-pad down',
+  left: 'D-pad left',
+  right: 'D-pad right',
+};
 /** A key or controller button as a player would say it. */
 const keyName = (code: string) => NAMES[code] ?? code.replace(/^Key|^Digit|(?<=^Shift|^Control|^Alt)(Left|Right)$/, '');
 
@@ -91,11 +139,23 @@ export type Options = {
   into?: HTMLElement;
 };
 
-/** Starts listening, and adds the touch controls to the stage at this point unless spectating. Call `read` once a tick. */
-export function actions<M extends Record<string, Spec>>(ctx: Pick<GameContext, 'stage' | 'signal' | 'spectating'>, map: M, o: Options = {}) {
-  const { signal, spectating } = ctx, keys = new Keys(), readPad = padReader(), now = () => performance.now() / 1000;
-  const zones = new Map<string, HTMLElement>(), boxes = new Map<string, HTMLElement>(), into = o.into ?? ctx.stage;
-  const runs = new Map<string, (() => void)[]>(), wanted = new Set<string>();
+/**
+ * Starts listening, and adds the touch controls to the stage at this point unless spectating. Call `read` once a tick.
+ */
+export function actions<M extends Record<string, Spec>>(
+  ctx: Pick<GameContext, 'stage' | 'signal' | 'spectating'>,
+  map: M,
+  o: Options = {},
+) {
+  const { signal, spectating } = ctx;
+  const keys = new Keys();
+  const readPad = padReader();
+  const now = () => performance.now() / 1000;
+  const zones = new Map<string, HTMLElement>();
+  const boxes = new Map<string, HTMLElement>();
+  const into = o.into ?? ctx.stage;
+  const runs = new Map<string, (() => void)[]>();
+  const wanted = new Set<string>();
   let last = -9;
 
   function widget(name: string, z: Zone, kind: 'stick' | 'press') {
@@ -107,105 +167,199 @@ export function actions<M extends Record<string, Spec>>(ctx: Pick<GameContext, '
     if (z.text) e.append(z.text);
     zones.set(name, e);
     const at = z.in ?? (kind === 'press' && !z.cls ? 'kit-presses' : '');
-    if (!at) into.append(e);
-    else {
+    if (!at) {
+      into.append(e);
+    } else {
       let box = boxes.get(at);
-      if (!box) { box = document.createElement('div'); box.className = `kit-touch-box ${at}`; boxes.set(at, box); into.append(box); }
+      if (!box) {
+        box = document.createElement('div');
+        box.className = `kit-touch-box ${at}`;
+        boxes.set(at, box);
+        into.append(box);
+      }
       box.append(e);
     }
     return e;
   }
-  const want = (codes: readonly string[]) => { for (const c of codes) wanted.add(c); return codes; };
+  const want = (codes: readonly string[]) => {
+    for (const c of codes) wanted.add(c);
+    return codes;
+  };
 
   /** One thing to press, wherever it is pressed from. */
   function press(name: string, p: Press, run?: () => void, watching = false) {
-    const codes = [...want(p.keys ?? [])], spec = p.pad, go = run && (!spectating || watching) ? run : undefined;
+    const codes = [...want(p.keys ?? [])];
+    const spec = p.pad;
+    const go = run && (!spectating || watching) ? run : undefined;
     if (p.mouse !== undefined) codes.push(`mouse${p.mouse}`);
-    if (go) for (const c of codes) runs.set(c, [...(runs.get(c) ?? []), go]);
-    const readTouch = spectating || !p.touch ? () => false : typeof p.touch === 'function' ? p.touch : touchButton(widget(name, p.touch, 'press'), signal);
+    if (go) {
+      for (const c of codes) runs.set(c, [...(runs.get(c) ?? []), go]);
+    }
+    const readTouch =
+      spectating || !p.touch
+        ? () => false
+        : typeof p.touch === 'function'
+          ? p.touch
+          : touchButton(widget(name, p.touch, 'press'), signal);
     const readSpec = (pad: Pad) => (typeof spec === 'function' ? spec(pad) : !!spec && pad.held(...spec));
-    let padWas = false, touchWas = false;
+    let padWas = false;
+    let touchWas = false;
     return (pad: Pad | null, fresh: boolean) => {
-      const onPad = !!pad && readSpec(pad), onTouch = readTouch();
+      const onPad = !!pad && readSpec(pad);
+      const onTouch = readTouch();
       // Held since before we looked isn't a press, such as the A that started the match.
-      const hit = !fresh && onPad && !padWas || onTouch && !touchWas;
-      padWas = onPad; touchWas = onTouch;
+      const hit = (!fresh && onPad && !padWas) || (onTouch && !touchWas);
+      padWas = onPad;
+      touchWas = onTouch;
       if (hit) go?.();
-      return { keys: keys.on(codes), pad: onPad, touch: onTouch, on: keys.on(codes) || onPad || onTouch, hit: hit || keys.hit(codes) };
+      return {
+        keys: keys.on(codes),
+        pad: onPad,
+        touch: onTouch,
+        on: keys.on(codes) || onPad || onTouch,
+        hit: hit || keys.hit(codes),
+      };
     };
   }
   type Reader = (pad: Pad | null, fresh: boolean) => unknown;
   function reader(name: string, s: Spec): Reader {
     if (s.kind === 'button') {
       const read = press(name, s, s.run, s.watching);
-      return (pad, fresh) => { const { on, hit } = read(pad, fresh); return { on, hit } satisfies Button; };
+      return (pad, fresh) => {
+        const { on, hit } = read(pad, fresh);
+        return { on, hit } satisfies Button;
+      };
     }
     if (s.kind === 'axis') {
-      const less = press(`${name}-`, s.less), more = press(`${name}+`, s.more), down = (b: Press) => (b.mouse === undefined ? b.keys ?? [] : [...(b.keys ?? []), `mouse${b.mouse}`]);
+      const less = press(`${name}-`, s.less);
+      const more = press(`${name}+`, s.more);
+      const down = (b: Press) => (b.mouse === undefined ? (b.keys ?? []) : [...(b.keys ?? []), `mouse${b.mouse}`]);
       const [a, b] = [down(s.less), down(s.more)];
       return (pad, fresh) => {
-        const l = less(pad, fresh), m = more(pad, fresh);
-        return keys.axis(a, b) || (pad && s.pad?.(pad)) || (l.pad ? -1 : m.pad ? 1 : 0) || (l.touch ? -1 : m.touch ? 1 : 0);
+        const l = less(pad, fresh);
+        const m = more(pad, fresh);
+        return (
+          keys.axis(a, b) || (pad && s.pad?.(pad)) || (l.pad ? -1 : m.pad ? 1 : 0) || (l.touch ? -1 : m.touch ? 1 : 0)
+        );
       };
     }
     if (s.kind === 'stick') {
-      const k = s.across ? { ...arrows(s.keys), up: [], down: [] } : arrows(s.keys), src = s.pad ?? 'left', dpad = s.dpad ?? src === 'left';
+      const k = s.across ? { ...arrows(s.keys), up: [], down: [] } : arrows(s.keys);
+      const src = s.pad ?? 'left';
+      const dpad = s.dpad ?? src === 'left';
       for (const w of WAYS) want(k[w]);
-      const readTouch = spectating || !s.touch ? () => ZERO : typeof s.touch === 'function' ? s.touch : touchStick(widget(name, s.touch, 'stick'), signal, s.release);
+      const readTouch =
+        spectating || !s.touch
+          ? () => ZERO
+          : typeof s.touch === 'function'
+            ? s.touch
+            : touchStick(widget(name, s.touch, 'stick'), signal, s.release);
       const get = (pad: Pad | null): Omit<Stick, 'hit'> => {
-        const x = keys.axis(k.left, k.right), y = keys.axis(k.up, k.down), t = readTouch();
+        const x = keys.axis(k.left, k.right);
+        const y = keys.axis(k.up, k.down);
+        const t = readTouch();
         const all: Push[] = [{ x, y, dx: x, dy: y, from: 'keys' }];
         if (pad) {
-          const px = dpad ? +pad.held('right') - +pad.held('left') : 0, py = dpad && !s.across ? +pad.held('down') - +pad.held('up') : 0;
+          const px = dpad ? +pad.held('right') - +pad.held('left') : 0;
+          const py = dpad && !s.across ? +pad.held('down') - +pad.held('up') : 0;
           const p = typeof src === 'function' ? src(pad) : src === 'none' ? ZERO : pad[src];
           all.push({ x: px, y: py, dx: px, dy: py, from: 'pad' }, { ...p, ...slant(p), from: 'pad' });
         }
         return firstOf(...all, { ...t, ...slant(t), from: 'touch' });
       };
       let was = 0;
-      return (pad): Stick => { const v = get(pad), n = v.dx + v.dy * 3, hit = !!n && n !== was; was = n; return { ...v, hit }; };
+      return (pad): Stick => {
+        const v = get(pad);
+        const n = v.dx + v.dy * 3;
+        const hit = !!n && n !== was;
+        was = n;
+        return { ...v, hit };
+      };
     }
-    let way: Point | null = null, released = false;
-    const mouse = cursor(signal, () => { way = null; }), src = s.pad ?? 'right';
-    const readTouch = spectating || !s.touch ? () => ZERO : touchStick(widget(name, s.touch, 'stick'), signal, () => { released = true; });
-    onLeave(() => { released = false; }, signal);
+    let way: Point | null = null;
+    let released = false;
+    const mouse = cursor(signal, () => {
+      way = null;
+    });
+    const src = s.pad ?? 'right';
+    const readTouch =
+      spectating || !s.touch
+        ? () => ZERO
+        : touchStick(widget(name, s.touch, 'stick'), signal, () => {
+            released = true;
+          });
+    onLeave(() => {
+      released = false;
+    }, signal);
     return (pad, fresh): Aim => {
-      const p = pad && src !== 'none' ? pad[src] : ZERO, t = readTouch(), was = released && !fresh;
+      const p = pad && src !== 'none' ? pad[src] : ZERO;
+      const t = readTouch();
+      const was = released && !fresh;
       released = false;
       if (usingPad() || usingTouch()) mouse.clear();
-      if (p.x || p.y) { way = { ...p }; mouse.clear(); }
-      if (t.x || t.y) { way = { ...t }; mouse.clear(); }
+      if (p.x || p.y) {
+        way = { ...p };
+        mouse.clear();
+      }
+      if (t.x || t.y) {
+        way = { ...t };
+        mouse.clear();
+      }
       return { cursor: mouse.page(), way, released: was };
     };
   }
   const readers = Object.entries(map).map(([name, s]) => [name, reader(name, s)] as const);
 
-  addEventListener('keydown', e => {
-    if (!wanted.has(e.code) || !playable(e)) return;
-    e.preventDefault();
-    // One held since before the match, or while a field had the keys, is only known by its repeats.
-    if (e.repeat) keys.hold(e.code);
-    else if (keys.press(e.code, now())) runs.get(e.code)?.forEach(run => run());
-  }, { signal });
+  addEventListener(
+    'keydown',
+    e => {
+      if (!wanted.has(e.code) || !playable(e)) return;
+      e.preventDefault();
+      // One held since before the match, or while a field had the keys, is only known by its repeats.
+      if (e.repeat) keys.hold(e.code);
+      else if (keys.press(e.code, now())) runs.get(e.code)?.forEach(run => run());
+    },
+    { signal },
+  );
   addEventListener('keyup', e => keys.release(e.code), { signal });
   onLeave(() => keys.clear(), signal);
   if (o.surface) {
-    const mice = Object.values(map).flatMap(s => (s.kind === 'button' ? [s.mouse] : s.kind === 'axis' ? [s.less.mouse, s.more.mouse] : []));
+    const mice = Object.values(map).flatMap(s =>
+      s.kind === 'button' ? [s.mouse] : s.kind === 'axis' ? [s.less.mouse, s.more.mouse] : [],
+    );
     // Browsers make up mouse presses for fingers, which have their own controls.
-    o.surface.addEventListener('mousedown', e => { const code = `mouse${e.button}`; if (mice.includes(e.button as 0) && !usingTouch() && keys.press(code, now())) runs.get(code)?.forEach(run => run()); }, { signal });
+    o.surface.addEventListener(
+      'mousedown',
+      e => {
+        const code = `mouse${e.button}`;
+        if (mice.includes(e.button as 0) && !usingTouch() && keys.press(code, now()))
+          runs.get(code)?.forEach(run => run());
+      },
+      { signal },
+    );
     addEventListener('mouseup', e => keys.release(`mouse${e.button}`), { signal });
     if (mice.includes(2)) o.surface.addEventListener('contextmenu', e => e.preventDefault(), { signal });
   }
 
   return {
-    /** Everything as it is now. Presses are counted once, so call it once a tick, even when nothing can be done with them. */
+    /**
+     * Everything as it is now. Presses are counted once, so call it once a tick, even when nothing can be done with
+     * them.
+     */
     read() {
-      const at = now(), pad = readPad(), fresh = at - last > 0.5;
+      const at = now();
+      const pad = readPad();
+      const fresh = at - last > 0.5;
       last = at;
       keys.read(at);
-      return Object.fromEntries(readers.map(([name, read]) => [name, read(pad, fresh)])) as { [K in keyof M]: Value<M[K]> };
+      return Object.fromEntries(readers.map(([name, read]) => [name, read(pad, fresh)])) as {
+        [K in keyof M]: Value<M[K]>;
+      };
     },
-    /** The touch control for an action (an axis has two, ending in - and +), to hide it or write on it. Nothing when spectating. */
+    /**
+     * The touch control for an action (an axis has two, ending in - and +), to hide it or write on it. Nothing when
+     * spectating.
+     */
     zone: (name: string) => zones.get(name),
     /** What to call an action's button in a hint, on whatever is being played with. */
     name(of: keyof M, d: Device = device()) {
@@ -216,8 +370,14 @@ export function actions<M extends Record<string, Spec>>(ctx: Pick<GameContext, '
       return keyName(d === 'pad' && Array.isArray(s.pad) ? s.pad[0] : key);
     },
     /** Hides the touch controls while there is nothing for them to do, such as under a card. */
-    show(on: boolean) { for (const e of [...zones.values(), ...boxes.values()]) if (e.hidden === on) e.hidden = !on; },
+    show(on: boolean) {
+      for (const e of [...zones.values(), ...boxes.values()]) {
+        if (e.hidden === on) e.hidden = !on;
+      }
+    },
     /** Lets go of everything. */
-    clear() { keys.clear(); },
+    clear() {
+      keys.clear();
+    },
   };
 }

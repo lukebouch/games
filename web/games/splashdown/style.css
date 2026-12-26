@@ -1,124 +1,567 @@
 /* The base styles are in screen/layout.css. Here the field fills the window, edge to edge, and the bar lies over it only while there is something to press. */
-[data-game=splashdown]:not([data-watching]){
-  & #game{padding:0;gap:0;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+[data-game='splashdown']:not([data-watching]) {
+  & #game {
+    padding: 0;
+    gap: 0;
+    grid-template: minmax(0, 1fr)/minmax(0, 1fr);
+  }
 }
-[data-game=splashdown]:not(.touch:not(.pad),[data-watching]){
-  & #bar{position:absolute;inset:0 0 auto;z-index:8;padding:.6rem .9rem 1.4rem;background:linear-gradient(#161c29d9,#161c2900);pointer-events:none}
-  & #bar button{pointer-events:auto;background:#20283acc}
-  & #full{display:inline-flex;align-items:center}
-  & .sd-menu{max-height:calc(100% - 7rem)}
-  &:has(.sd-menu:not([hidden])) :is(.sd-top,.sd-status,.sd-feed,.sd-compass){display:none}
-  &[data-phase=match]:not(:has(.sd-menu:not([hidden]),.sd-load:not([hidden]),#stage>.loading,#asks,#asking,#net)) #bar{display:none}
+[data-game='splashdown']:not(.touch:not(.pad), [data-watching]) {
+  & #bar {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 8;
+    padding: 0.6rem 0.9rem 1.4rem;
+    background: linear-gradient(#161c29d9, #161c2900);
+    pointer-events: none;
+  }
+  & #bar button {
+    pointer-events: auto;
+    background: #20283acc;
+  }
+  & #full {
+    display: inline-flex;
+    align-items: center;
+  }
+  & .sd-menu {
+    max-height: calc(100% - 7rem);
+  }
+  &:has(.sd-menu:not([hidden])) :is(.sd-top, .sd-status, .sd-feed, .sd-compass) {
+    display: none;
+  }
+  &[data-phase='match']:not(
+      :has(.sd-menu:not([hidden]), .sd-load:not([hidden]), #stage > .loading, #asks, #asking, #net)
+    )
+    #bar {
+    display: none;
+  }
 }
 /* What runs down, such as breath, over the slots and whatever is over those: a bar each, which flashes once it is nearly gone. What they are asked goes over that. */
-.sd-meters{left:50%;bottom:var(--over);translate:-50% 0;display:flex;gap:.4rem;font-size:clamp(.7rem,2cqh,1rem)}
-body:not(.touch:not(.pad)) .sd-hud{& .sd-ask{bottom:calc(var(--over) + .3rem)}&:has(.sd-meters:not([hidden])) .sd-ask{bottom:calc(var(--over) + 2.1rem)}}
-.sd-meters div{display:flex;align-items:center;gap:.45em;background:#20283acc;border:3px solid var(--ink);padding:.12em .5em}
-.sd-meters i{display:block;width:7.5em;height:.6em;border:2px solid var(--ink);background:linear-gradient(90deg,var(--m) calc(var(--n) * 100%),#20283a 0)}
-.sd-meters .low{border-color:#ff5a48}
-@media(prefers-reduced-motion:no-preference){.sd-meters .low{animation:sd-low .5s steps(2,jump-none) infinite}@keyframes sd-low{to{background:#a5262b}}}
+.sd-meters {
+  left: 50%;
+  bottom: var(--over);
+  translate: -50% 0;
+  display: flex;
+  gap: 0.4rem;
+  font-size: clamp(0.7rem, 2cqh, 1rem);
+}
+body:not(.touch:not(.pad)) .sd-hud {
+  & .sd-ask {
+    bottom: calc(var(--over) + 0.3rem);
+  }
+  &:has(.sd-meters:not([hidden])) .sd-ask {
+    bottom: calc(var(--over) + 2.1rem);
+  }
+}
+.sd-meters div {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  background: #20283acc;
+  border: 3px solid var(--ink);
+  padding: 0.12em 0.5em;
+}
+.sd-meters i {
+  display: block;
+  width: 7.5em;
+  height: 0.6em;
+  border: 2px solid var(--ink);
+  background: linear-gradient(90deg, var(--m) calc(var(--n) * 100%), #20283a 0);
+}
+.sd-meters .low {
+  border-color: #ff5a48;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sd-meters .low {
+    animation: sd-low 0.5s steps(2, jump-none) infinite;
+  }
+  @keyframes sd-low {
+    to {
+      background: #a5262b;
+    }
+  }
+}
 /* On a phone, over the slots. */
-body.touch:not(.pad) .sd-meters{bottom:calc(8px + var(--s) + 1.6rem + var(--worn));flex-direction:column;gap:3px;font-size:11px}
-@container(max-width:540px){body.touch:not(.pad) .sd-meters{bottom:calc(234px + var(--s) + 1.6rem + var(--worn))}}
-body.touch:not(.pad) .sd-meters i{width:5em}
-[data-game=splashdown].touch:not(.pad)[data-phase=match]{
+body.touch:not(.pad) .sd-meters {
+  bottom: calc(8px + var(--s) + 1.6rem + var(--worn));
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+@container (max-width:540px) {
+  body.touch:not(.pad) .sd-meters {
+    bottom: calc(234px + var(--s) + 1.6rem + var(--worn));
+  }
+}
+body.touch:not(.pad) .sd-meters i {
+  width: 5em;
+}
+[data-game='splashdown'].touch:not(.pad)[data-phase='match'] {
   /* So does what they are asked, out from under the radio, and over what runs down. */
-  @container(min-width:541px){
-    & .sd-hud .sd-ask{top:auto;bottom:calc(8px + var(--s) + 1.6rem + var(--worn));max-width:calc(100% - 340px)}
-    & .sd-hud:has(.sd-meters:not([hidden])) .sd-ask{bottom:calc(32px + var(--s) + 1.6rem + var(--worn))}
-    & .sd-hud:has(.sd-meters:not([hidden])>:nth-child(2)) .sd-ask{bottom:calc(54px + var(--s) + 1.6rem + var(--worn))}
+  @container (min-width:541px) {
+    & .sd-hud .sd-ask {
+      top: auto;
+      bottom: calc(8px + var(--s) + 1.6rem + var(--worn));
+      max-width: calc(100% - 340px);
+    }
+    & .sd-hud:has(.sd-meters:not([hidden])) .sd-ask {
+      bottom: calc(32px + var(--s) + 1.6rem + var(--worn));
+    }
+    & .sd-hud:has(.sd-meters:not([hidden]) > :nth-child(2)) .sd-ask {
+      bottom: calc(54px + var(--s) + 1.6rem + var(--worn));
+    }
   }
   /* Upright, what is said of the ring runs under the buttons at the top. */
-  @container(max-width:540px){& .sd-status{top:52px}}
+  @container (max-width:540px) {
+    & .sd-status {
+      top: 52px;
+    }
+  }
   /* Under what is left of the time, which is nearer the top here than on a desktop. */
-  & .sd-big.warn{top:56px}& .sd-big.warn+.sd-sub{top:90px}
+  & .sd-big.warn {
+    top: 56px;
+  }
+  & .sd-big.warn + .sd-sub {
+    top: 90px;
+  }
   /* Upright, under the ring's line too, each on one line. */
-  @container(max-width:540px){& .sd-big.warn{top:78px;font-size:8.6cqw}& .sd-big.warn+.sd-sub{top:114px;font-size:5.4cqw}}
+  @container (max-width:540px) {
+    & .sd-big.warn {
+      top: 78px;
+      font-size: 8.6cqw;
+    }
+    & .sd-big.warn + .sd-sub {
+      top: 114px;
+      font-size: 5.4cqw;
+    }
+  }
   /* There is nothing to fire while their hands are full. */
-  &:has(.sd-hud.idle) :is(.fire,.shoot,.zoom,.reload){display:none}
+  &:has(.sd-hud.idle) :is(.fire, .shoot, .zoom, .reload) {
+    display: none;
+  }
   /* The menu's name is where the scores are. */
-  &:has(.sd-menu:not([hidden])) :is(.sd-top,.sd-status,.sd-feed,.sd-radio){display:none}
+  &:has(.sd-menu:not([hidden])) :is(.sd-top, .sd-status, .sd-feed, .sd-radio) {
+    display: none;
+  }
 }
 /* The map on a touch screen has a button beside View. While it is up only the stick is left of what they play with, and on a phone on its side the island has the whole height, with what there is to read down either side of it. */
-[data-game=splashdown].touch:not(.pad)[data-phase=match]:has(.sd-map:not([hidden],.aiming)){
-  & .sd-touch:not(.move,.look),& .sd-hud :is(.sd-loadout,.sd-ask,.sd-feed,.sd-note){display:none}
-  @container(min-width:541px) and (max-height:500px){
+[data-game='splashdown'].touch:not(.pad)[data-phase='match']:has(.sd-map:not([hidden], .aiming)) {
+  & .sd-touch:not(.move, .look),
+  & .sd-hud :is(.sd-loadout, .sd-ask, .sd-feed, .sd-note) {
+    display: none;
+  }
+  @container (min-width:541px) and (max-height:500px) {
     /* What the island leaves on each side of it: it is 640 by 560, less the edge the map keeps (screen/minimap.ts). */
-    & .sd-hud>*{--beside:calc((100cqw - (100cqh - 12px)*1.052)/2 - 16px)}
-    & .sd-map{padding:6px}
-    & .sd-hud :is(.sd-top,.sd-radio){display:none}
-    & .sd-hud .sd-status{left:auto;right:8px;top:8px;translate:none;box-sizing:border-box;width:max-content;max-width:var(--beside);white-space:normal;text-align:left;z-index:2}
-    & .sd-hud .sd-meters{left:auto;right:8px;bottom:8px;translate:none;z-index:2}
-    & .sd-hud .hunt-sketch:not(.large){--w:max(var(--beside),118px);top:auto;right:8px;bottom:36px}
+    & .sd-hud > * {
+      --beside: calc((100cqw - (100cqh - 12px) * 1.052) / 2 - 16px);
+    }
+    & .sd-map {
+      padding: 6px;
+    }
+    & .sd-hud :is(.sd-top, .sd-radio) {
+      display: none;
+    }
+    & .sd-hud .sd-status {
+      left: auto;
+      right: 8px;
+      top: 8px;
+      translate: none;
+      box-sizing: border-box;
+      width: max-content;
+      max-width: var(--beside);
+      white-space: normal;
+      text-align: left;
+      z-index: 2;
+    }
+    & .sd-hud .sd-meters {
+      left: auto;
+      right: 8px;
+      bottom: 8px;
+      translate: none;
+      z-index: 2;
+    }
+    & .sd-hud .hunt-sketch:not(.large) {
+      --w: max(var(--beside), 118px);
+      top: auto;
+      right: 8px;
+      bottom: 36px;
+    }
   }
   /* Upright it is as wide as the phone, under what there is to read. */
-  @container(max-width:540px){
-    & .sd-map{padding:130px 4% 0}
-    & .sd-hud .sd-radio{display:none}
-    & .sd-hud .sd-status{z-index:2}
-    & .sd-hud .hunt-sketch:not(.large){--w:38cqw;top:auto;right:8px;bottom:150px}
+  @container (max-width:540px) {
+    & .sd-map {
+      padding: 130px 4% 0;
+    }
+    & .sd-hud .sd-radio {
+      display: none;
+    }
+    & .sd-hud .sd-status {
+      z-index: 2;
+    }
+    & .sd-hud .hunt-sketch:not(.large) {
+      --w: 38cqw;
+      top: auto;
+      right: 8px;
+      bottom: 150px;
+    }
   }
 }
 /* Whoever is out has read so by now, and has somebody to watch. */
-[data-game=splashdown] :is(.sd-big.back,.sd-big.back+.sd-sub){animation:sd-read .4s 6s forwards}
-@keyframes sd-read{to{opacity:0;visibility:hidden}}
+[data-game='splashdown'] :is(.sd-big.back, .sd-big.back + .sd-sub) {
+  animation: sd-read 0.4s 6s forwards;
+}
+@keyframes sd-read {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 /* Clear of what the radio has to say, which is two lines at most. */
-@media(min-width:601px){[data-game=splashdown] .sd-hud.cam{.sd-big.back{top:max(31%,131px)}.sd-big.back+.sd-sub{top:max(25%,108px)}}}
+@media (min-width: 601px) {
+  [data-game='splashdown'] .sd-hud.cam {
+    .sd-big.back {
+      top: max(31%, 131px);
+    }
+    .sd-big.back + .sd-sub {
+      top: max(25%, 108px);
+    }
+  }
+}
 
 /* The postcard home and what people did best, beside the podium where there is room and under it where there isn't. */
-.sd-keep{display:flex;flex-direction:column;align-items:center;gap:.7rem;width:min(100%,37rem);margin:auto}
-.sd-keep figure{margin:0;display:grid;gap:.5rem;justify-items:end}
-.sd-keep canvas,#stage .sd-keep canvas{display:block;width:100%;height:auto;rotate:-1.2deg;box-shadow:0 .5rem 0 #0003,0 0 0 4px var(--ink)}
-.sd-keep-do{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:flex-end}
-.sd-keep button{padding:.3em .8em;font-size:.85rem}
-.sd-awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:.35rem;width:100%}
-.sd-awards li{display:grid!important;grid-template-columns:1fr auto;gap:0 .5em!important;text-align:left;border-left-color:#ffcf3f!important;font-size:.85rem!important}
-.sd-awards li b{grid-column:1/-1;margin:0!important;font-size:.78em}.sd-awards li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sd-awards li i{opacity:.85!important;margin:0!important}
-@container (min-width:900px){
-  .sd-end section:has(.sd-keep){display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,37rem);column-gap:1.5rem;padding-inline:2rem}
-  .sd-end section:has(.sd-keep) :is(header,ol){grid-column:1/-1;margin-inline:auto}
-  .sd-end section:has(.sd-keep) .steps{align-self:end}
-  .sd-end section:has(.sd-keep) h2{font-size:clamp(2.2rem,8cqh,5rem)}
+.sd-keep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  width: min(100%, 37rem);
+  margin: auto;
 }
-@media(prefers-reduced-motion:no-preference){.sd-keep figure{animation:sd-post .5s .35s cubic-bezier(.2,1.3,.4,1) both}@keyframes sd-post{from{translate:0 40%;rotate:9deg;opacity:0}}}
+.sd-keep figure {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: end;
+}
+.sd-keep canvas,
+#stage .sd-keep canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  rotate: -1.2deg;
+  box-shadow:
+    0 0.5rem 0 #0003,
+    0 0 0 4px var(--ink);
+}
+.sd-keep-do {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.sd-keep button {
+  padding: 0.3em 0.8em;
+  font-size: 0.85rem;
+}
+.sd-awards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.35rem;
+  width: 100%;
+}
+.sd-awards li {
+  display: grid !important;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.5em !important;
+  text-align: left;
+  border-left-color: #ffcf3f !important;
+  font-size: 0.85rem !important;
+}
+.sd-awards li b {
+  grid-column: 1/-1;
+  margin: 0 !important;
+  font-size: 0.78em;
+}
+.sd-awards li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sd-awards li i {
+  opacity: 0.85 !important;
+  margin: 0 !important;
+}
+@container (min-width:900px) {
+  .sd-end section:has(.sd-keep) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto/minmax(0, 1fr) minmax(0, 37rem);
+    column-gap: 1.5rem;
+    padding-inline: 2rem;
+  }
+  .sd-end section:has(.sd-keep) :is(header, ol) {
+    grid-column: 1/-1;
+    margin-inline: auto;
+  }
+  .sd-end section:has(.sd-keep) .steps {
+    align-self: end;
+  }
+  .sd-end section:has(.sd-keep) h2 {
+    font-size: clamp(2.2rem, 8cqh, 5rem);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sd-keep figure {
+    animation: sd-post 0.5s 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  }
+  @keyframes sd-post {
+    from {
+      translate: 0 40%;
+      rotate: 9deg;
+      opacity: 0;
+    }
+  }
+}
 /* What there is to press at the end stands in one line, and on a phone so does the room's bar, on the same ground, as the postcard runs under it. */
-[data-game=splashdown]:has(.sd-end:not([hidden])){& #end{gap:.8rem}& #endjournal{margin:0}}
-@media(max-height:500px){[data-game=splashdown].touch:not(.pad,[data-watching])[data-phase=ended]:has(.sd-end:not([hidden])) #bar{left:0;background:#20283a}}
+[data-game='splashdown']:has(.sd-end:not([hidden])) {
+  & #end {
+    gap: 0.8rem;
+  }
+  & #endjournal {
+    margin: 0;
+  }
+}
+@media (max-height: 500px) {
+  [data-game='splashdown'].touch:not(.pad, [data-watching])[data-phase='ended']:has(.sd-end:not([hidden])) #bar {
+    left: 0;
+    background: #20283a;
+  }
+}
 /* Nothing is said over being told to get inside the ring. */
-.sd-hud:has(.sd-big.warn:not([hidden])) .sd-radio{visibility:hidden}
+.sd-hud:has(.sd-big.warn:not([hidden])) .sd-radio {
+  visibility: hidden;
+}
 /* The radio, in the colours of a park's own signs. */
-.sd-radio{left:50%;top:calc(2.3% + clamp(1.5rem,4cqh,2.3rem) + clamp(1.7rem,4.1cqh,2.6rem));translate:-50% 0;display:flex;align-items:center;gap:.6em;width:max-content;max-width:min(34rem,46cqw);box-sizing:border-box;background:#5a3a22;color:#fff0cf;border:3px solid var(--ink);box-shadow:inset 0 0 0 2px #ffcf3f66;padding:.38em .8em .42em .65em;font:600 clamp(.74rem,2cqh,1.05rem)/1.28 var(--body);animation:sd-in .22s;z-index:1}
-.sd-radio i{flex:none;position:relative;align-self:center;width:1.3em;height:1.95em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' shape-rendering='crispEdges'%3E%3Cpath fill='%2320283a' d='M1 0h2v5H1zM0 5h12v13H0z'/%3E%3Cpath fill='%2346526b' d='M2 11h8v1H2zM2 13h8v1H2zM2 15h8v1H2z'/%3E%3Cpath fill='%23ffcf3f' d='M2 7h5v2H2z'/%3E%3Cpath fill='%23ff5a48' d='M9 7h1v2H9z'/%3E%3C/svg%3E") 0/100% 100% no-repeat}.sd-radio i::after{content:'';position:absolute;left:.42em;top:-.1em;width:.55em;height:.55em;box-sizing:border-box;border:.13em solid #ffcf3f;border-left-color:#0000;border-bottom-color:#0000;border-radius:0 100% 0 0;animation:sd-on-air .9s steps(2) infinite}
-@keyframes sd-on-air{to{opacity:0}}@media(prefers-reduced-motion:reduce){.sd-radio,.sd-radio i::after{animation:none}}
-.touch:not(.pad) .sd-radio{max-width:45cqw;font-size:11px}@media(max-width:600px){.sd-radio,.touch:not(.pad) .sd-radio{max-width:90cqw;font-size:.72rem}}
+.sd-radio {
+  left: 50%;
+  top: calc(2.3% + clamp(1.5rem, 4cqh, 2.3rem) + clamp(1.7rem, 4.1cqh, 2.6rem));
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: max-content;
+  max-width: min(34rem, 46cqw);
+  box-sizing: border-box;
+  background: #5a3a22;
+  color: #fff0cf;
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px #ffcf3f66;
+  padding: 0.38em 0.8em 0.42em 0.65em;
+  font: 600 clamp(0.74rem, 2cqh, 1.05rem)/1.28 var(--body);
+  animation: sd-in 0.22s;
+  z-index: 1;
+}
+.sd-radio i {
+  flex: none;
+  position: relative;
+  align-self: center;
+  width: 1.3em;
+  height: 1.95em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' shape-rendering='crispEdges'%3E%3Cpath fill='%2320283a' d='M1 0h2v5H1zM0 5h12v13H0z'/%3E%3Cpath fill='%2346526b' d='M2 11h8v1H2zM2 13h8v1H2zM2 15h8v1H2z'/%3E%3Cpath fill='%23ffcf3f' d='M2 7h5v2H2z'/%3E%3Cpath fill='%23ff5a48' d='M9 7h1v2H9z'/%3E%3C/svg%3E")
+    0/100% 100% no-repeat;
+}
+.sd-radio i::after {
+  content: '';
+  position: absolute;
+  left: 0.42em;
+  top: -0.1em;
+  width: 0.55em;
+  height: 0.55em;
+  box-sizing: border-box;
+  border: 0.13em solid #ffcf3f;
+  border-left-color: #0000;
+  border-bottom-color: #0000;
+  border-radius: 0 100% 0 0;
+  animation: sd-on-air 0.9s steps(2) infinite;
+}
+@keyframes sd-on-air {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-radio,
+  .sd-radio i::after {
+    animation: none;
+  }
+}
+.touch:not(.pad) .sd-radio {
+  max-width: 45cqw;
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .sd-radio,
+  .touch:not(.pad) .sd-radio {
+    max-width: 90cqw;
+    font-size: 0.72rem;
+  }
+}
 /* How soaked you are (soak/show.ts): water creeping in round the edges, with a few drops on it. */
-.sd-wet{inset:0;pointer-events:none;opacity:calc(.25 + var(--wet,0) * .75);background:radial-gradient(ellipse at 50% 50%,#0000 calc(78% - var(--wet,0) * 26%),#4cc3f566 calc(100% - var(--wet,0) * 14%),#2a9fe0aa)}
-.sd-wet[hidden]{display:none}
+.sd-wet {
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(0.25 + var(--wet, 0) * 0.75);
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    #0000 calc(78% - var(--wet, 0) * 26%),
+    #4cc3f566 calc(100% - var(--wet, 0) * 14%),
+    #2a9fe0aa
+  );
+}
+.sd-wet[hidden] {
+  display: none;
+}
 /* The compass, under what is said of the ring: its strip is as wide as a whole turn. Whatever would be where it is goes further down while it is up. */
-.sd-hud:has(.sd-compass:not([hidden])){--compass:calc(clamp(.72rem,1.9cqh,1.05rem) * 1.75)}
-.sd-compass{left:50%;top:calc(2.6% + clamp(1.5rem,4cqh,2.3rem) + clamp(1.15rem,3cqh,1.75rem));translate:-50% 0;box-sizing:border-box;width:16em;height:1.55em;overflow:hidden;background:#20283acc;font-size:clamp(.72rem,1.9cqh,1.05rem);line-height:1}
-.sd-compass::after{content:'';position:absolute;left:50%;top:0;translate:-50% 0;border:.32em solid #0000;border-top-color:#ffcf3f;border-bottom:0}
-.sd-compass div{position:absolute;inset:0 auto 0 50%;width:38em;transform:translateX(calc(var(--at,0) / -360 * 100%));will-change:transform}
-.sd-compass :is(b,i){position:absolute;left:calc(var(--d) / 360 * 100%);bottom:.18em;translate:-50% 0}
-.sd-compass i{width:2px;height:.4em;background:#fff9}
-.sd-compass b{font-size:.72em;font-weight:400;opacity:.85}.sd-compass .main{font-size:1em;opacity:1}
-.sd-radio{margin-top:var(--compass,0px)}
-.sd-hud:has(.sd-compass:not([hidden])) :is(.sd-big.warn,.sd-big.warn+.sd-sub){margin-top:var(--compass)}
-@container(max-width:540px){.touch:not(.pad) .sd-hud .sd-feed{margin-top:var(--compass,0px)}}
+.sd-hud:has(.sd-compass:not([hidden])) {
+  --compass: calc(clamp(0.72rem, 1.9cqh, 1.05rem) * 1.75);
+}
+.sd-compass {
+  left: 50%;
+  top: calc(2.6% + clamp(1.5rem, 4cqh, 2.3rem) + clamp(1.15rem, 3cqh, 1.75rem));
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: 16em;
+  height: 1.55em;
+  overflow: hidden;
+  background: #20283acc;
+  font-size: clamp(0.72rem, 1.9cqh, 1.05rem);
+  line-height: 1;
+}
+.sd-compass::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  border: 0.32em solid #0000;
+  border-top-color: #ffcf3f;
+  border-bottom: 0;
+}
+.sd-compass div {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 38em;
+  transform: translateX(calc(var(--at, 0) / -360 * 100%));
+  will-change: transform;
+}
+.sd-compass :is(b, i) {
+  position: absolute;
+  left: calc(var(--d) / 360 * 100%);
+  bottom: 0.18em;
+  translate: -50% 0;
+}
+.sd-compass i {
+  width: 2px;
+  height: 0.4em;
+  background: #fff9;
+}
+.sd-compass b {
+  font-size: 0.72em;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.sd-compass .main {
+  font-size: 1em;
+  opacity: 1;
+}
+.sd-radio {
+  margin-top: var(--compass, 0px);
+}
+.sd-hud:has(.sd-compass:not([hidden])) :is(.sd-big.warn, .sd-big.warn + .sd-sub) {
+  margin-top: var(--compass);
+}
+@container (max-width:540px) {
+  .touch:not(.pad) .sd-hud .sd-feed {
+    margin-top: var(--compass, 0px);
+  }
+}
 /* The map has an arrow for it. */
-.sd-hud:has(.sd-map:not([hidden],.aiming)) .sd-compass{display:none}
+.sd-hud:has(.sd-map:not([hidden], .aiming)) .sd-compass {
+  display: none;
+}
 /* What a gull did to you (gull/show.ts): down from the top of the screen, and gone in a few seconds. */
-.sd-poop{inset:0 0 auto;height:42%;pointer-events:none;opacity:0;animation:sd-poop 4.5s linear}
-.sd-poop[hidden]{display:none}
-.sd-poop svg{display:block;width:100%;height:100%;transform-origin:top}
-@keyframes sd-poop{0%,60%{opacity:.94}to{opacity:0}}
-@media(prefers-reduced-motion:no-preference){.sd-poop svg{animation:sd-runs 4.5s cubic-bezier(.1,.9,.3,1)}@keyframes sd-runs{from{transform:scaleY(.15)}}}
+.sd-poop {
+  inset: 0 0 auto;
+  height: 42%;
+  pointer-events: none;
+  opacity: 0;
+  animation: sd-poop 4.5s linear;
+}
+.sd-poop[hidden] {
+  display: none;
+}
+.sd-poop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: top;
+}
+@keyframes sd-poop {
+  0%,
+  60% {
+    opacity: 0.94;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sd-poop svg {
+    animation: sd-runs 4.5s cubic-bezier(0.1, 0.9, 0.3, 1);
+  }
+  @keyframes sd-runs {
+    from {
+      transform: scaleY(0.15);
+    }
+  }
+}
 
 /* A gull's bearing to the nearest fries, clear of the two thumb controls. */
-.sd-feast{left:50%;translate:-50% 0;bottom:10px;display:flex;align-items:center;gap:.65em;width:max-content;padding:.38em .75em;background:#20283aed;border:2px solid var(--ink);font:800 clamp(12px,2.2cqh,18px)/1.3 var(--body);font-variant-numeric:tabular-nums}
-.sd-feast i{width:1em;height:1.15em;background:#ffcf3f;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
-.sd-feast span:last-child{color:#ffcf3f;min-width:6.5em}
-.sd-hud:has(.sd-map:not([hidden]),.sd-board:not([hidden])) .sd-feast{display:none}
-@container(max-width:540px){.touch:not(.pad) .sd-feast{bottom:33%;font-size:11px}}
-body:not(.touch:not(.pad)) .sd-soul .sd-hud .sd-ask{bottom:calc(2.5rem + 5cqh)}
-.touch:not(.pad)[data-game=splashdown][data-phase=match] .sd-soul .gadget{right:calc(30px + var(--fire-size))}
+.sd-feast {
+  left: 50%;
+  translate: -50% 0;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  width: max-content;
+  padding: 0.38em 0.75em;
+  background: #20283aed;
+  border: 2px solid var(--ink);
+  font: 800 clamp(12px, 2.2cqh, 18px)/1.3 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.sd-feast i {
+  width: 1em;
+  height: 1.15em;
+  background: #ffcf3f;
+  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+}
+.sd-feast span:last-child {
+  color: #ffcf3f;
+  min-width: 6.5em;
+}
+.sd-hud:has(.sd-map:not([hidden]), .sd-board:not([hidden])) .sd-feast {
+  display: none;
+}
+@container (max-width:540px) {
+  .touch:not(.pad) .sd-feast {
+    bottom: 33%;
+    font-size: 11px;
+  }
+}
+body:not(.touch:not(.pad)) .sd-soul .sd-hud .sd-ask {
+  bottom: calc(2.5rem + 5cqh);
+}
+.touch:not(.pad)[data-game='splashdown'][data-phase='match'] .sd-soul .gadget {
+  right: calc(30px + var(--fire-size));
+}

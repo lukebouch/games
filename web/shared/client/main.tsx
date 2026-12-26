@@ -44,25 +44,62 @@ import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 catchAll();
 
 const now = () => performance.now() / 1000;
-const s = new Session({
-  open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
-  now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory, roomSettings: roomPicks.get,
-  clock: { reset: A.resetClock, sample: A.clockSample }, updating: swapping,
-}, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: (c, relay) => voice.joined(c, relay), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), tune: (match, o) => probe.setTune(`${s.code}/${match}`, o), adrift: () => play.banner('Reconnecting…'), left });
+const s = new Session(
+  {
+    open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
+    now,
+    later: (run, ms) => void setTimeout(run, ms),
+    tokens,
+    tv: tvMemory,
+    roomSettings: roomPicks.get,
+    clock: { reset: A.resetClock, sample: A.clockSample },
+    updating: swapping,
+  },
+  {
+    changed: draw,
+    entered,
+    room: update,
+    view: (v, own) => play.seen(v, own),
+    news: t => play.feed(t),
+    call: (c, relay) => voice.joined(c, relay),
+    nocall: (refused, wait) => voice.turned(refused, wait),
+    signal: (from, c, data) => voice.heard(from, c, data),
+    tune: (match, o) => probe.setTune(`${s.code}/${match}`, o),
+    adrift: () => play.banner('Reconnecting…'),
+    left,
+  },
+);
 const play = new Play(s, roster, draw, of => voice.hearing(of), { give: gameOptions, open: openOptions });
-const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); }, spoke: () => s.touched() });
+const voice = new Voice({
+  send: m => s.send(m),
+  changed: draw,
+  tell: t => {
+    s.tell(t);
+    play.feed(t);
+  },
+  spoke: () => s.touched(),
+});
 s.name = names.get();
-reportTo(() => s.connected, m => s.send(m));
+reportTo(
+  () => s.connected,
+  m => s.send(m),
+);
 
 const blur = () => (document.activeElement as HTMLElement | null)?.blur();
-/** Back on a new connection, as the same player in the same room: until its first word, the game on screen may carry on. */
-let again = false, pendingBuild = '';
+/**
+ * Back on a new connection, as the same player in the same room: until its first word, the game on screen may carry on.
+ */
+let again = false;
+let pendingBuild = '';
 function entered(back: boolean, restarted: boolean) {
   // For a room, wait for its first snapshot unless the server explicitly restarted.
   if (refresh(s, s.build, restarted)) return;
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
-  if (!s.spectating && !s.quick) { if (back) voice.again(); else voice.entered(s.code, s.name); }
+  if (!s.spectating && !s.quick) {
+    if (back) voice.again();
+    else voice.entered(s.code, s.name);
+  }
   again = back && play.lasting;
   if (!again) play.close(); // otherwise it waits for the room, to see whether it can carry on
   // A TV's address stays /tv, so that it can be bookmarked.
@@ -94,10 +131,13 @@ function update(room: RoomView, was: RoomView | null) {
   if (asking.length) {
     A.effect(A.joinSound, room.clock);
     const words = `${asking.map(p => p.name).join(' and ')} ${asking.length === 1 ? 'asks' : 'ask'} to join the call. ${howToAnswer()}`;
-    s.notice = words; play.feed(words);
+    s.notice = words;
+    play.feed(words);
   }
   A.setCues(room.music);
-  const g = gameOf(room.game), playing = !!g && inGame(room), { dataset } = document.body;
+  const g = gameOf(room.game);
+  const playing = !!g && inGame(room);
+  const { dataset } = document.body;
   dataset.screen = playing ? 'game' : 'lobby';
   dataset.phase = room.phase;
   dataset.game = playing ? g.info.id : '';
@@ -112,8 +152,12 @@ function update(room: RoomView, was: RoomView | null) {
   if (playing && was && inGame(was) && was.matches === room.matches) {
     const changed = (settings: [string, Setting][], before: Settings, after: Settings) => {
       for (const [k, { label, options }] of settings) {
-        const words = before[k] !== after[k] && options.find(o => o[0] === after[k])?.[1], by = room.setBy ?? room.host;
-        if (words) play.feed(`${by === s.id ? 'You' : room.players.find(p => p.id === by)?.name ?? hostName(room)} set ${label} to ${words}`);
+        const words = before[k] !== after[k] && options.find(o => o[0] === after[k])?.[1];
+        const by = room.setBy ?? room.host;
+        if (words)
+          play.feed(
+            `${by === s.id ? 'You' : (room.players.find(p => p.id === by)?.name ?? hostName(room))} set ${label} to ${words}`,
+          );
       }
     };
     changed(liveOf(g.info.settings), was.settings, room.settings);
@@ -123,16 +167,20 @@ function update(room: RoomView, was: RoomView | null) {
   if (!playing) play.close();
   else if (back && play.resume(room)) return;
   // Someone given a seat partway through stops watching and plays.
-  else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id))) play.open(g);
+  else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id)))
+    play.open(g);
 }
 function left() {
   if (s.incompatible) refresh(s, s.build);
   else if (pendingBuild) refresh(s, pendingBuild);
   lastRoom.set(s.code); // the hour counts from leaving
-  closeOptions(); useVolume(LOBBY);
+  closeOptions();
+  useVolume(LOBBY);
   voice.leftRoom();
-  A.stopMusic(); play.close();
-  document.body.dataset.screen = 'join'; delete document.body.dataset.watching;
+  A.stopMusic();
+  play.close();
+  document.body.dataset.screen = 'join';
+  delete document.body.dataset.watching;
   if (document.fullscreenElement) void document.exitFullscreen();
   showCode();
 }
@@ -146,21 +194,26 @@ const awake = () => stayAwake(s.isTv || (s.spectating && s.joined));
 document.addEventListener('visibilitychange', awake);
 // The network is back, or the page is looked at again after a sleep that may have taken its connection with it.
 addEventListener('online', () => s.nudge());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') s.nudge(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') s.nudge();
+});
 hidePointer();
 
 // ---- drawing ----
 const put = (id: string, what: ComponentChild) => render(what, $(id));
 function draw() {
   const { room } = s;
-  text($('error'), s.error); text($('notice'), s.notice);
+  text($('error'), s.error);
+  text($('notice'), s.notice);
   put('restart', <Restarting s={s} />);
   awake();
   if (s.isTv && !s.code) put('pair', <Pair s={s} />);
   // Back from a reconnect, what was there stays until the first word of the room.
   if (s.joined && !s.waiting && !room) return;
   document.title = pageName(s);
-  drawOptions(s, voice); drawAsks(s); drawRoomSettings(s);
+  drawOptions(s, voice);
+  drawAsks(s);
+  drawRoomSettings(s);
   put('title', <Title s={s} place={play.place} />);
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);
@@ -193,7 +246,8 @@ followDeploys(build => {
   if (!refresh(s, build)) put('update', <Update s={s} build={pendingBuild || s.build} />);
 });
 if (onTv()) {
-  document.body.dataset.tv = ''; document.body.dataset.screen = 'pair';
+  document.body.dataset.tv = '';
+  document.body.dataset.screen = 'pair';
   pressToFill();
   A.startAudio(); // silent until something is pressed
   s.showTv(comingBack()?.code); // back to the room it showed before reloading itself
@@ -206,7 +260,9 @@ if (onTv()) {
 
 /** `drawn` is whether what the game draws on was sent this match; `reports` how many FPS reports went before. */
 let counter: { code: string; match: number; frames?: FrameCounter; drawn?: boolean; reports: number } | undefined;
-document.addEventListener('visibilitychange', () => { counter = undefined; });
+document.addEventListener('visibilitychange', () => {
+  counter = undefined;
+});
 function reportFrames(ms: number) {
   const room = s.room;
   if (document.hidden || !s.connected || room?.phase !== 'match' || !room.seated?.includes(s.id)) {
@@ -219,40 +275,65 @@ function reportFrames(ms: number) {
     s.send({ t: 'device', match, ...device() });
   }
   // A loading card stutters, and nobody is playing yet.
-  if (play.loading) { counter.frames = undefined; return; }
-  if (!counter.frames) { counter.frames = new FrameCounter(ms); probe.restart(); return; }
+  if (play.loading) {
+    counter.frames = undefined;
+    return;
+  }
+  if (!counter.frames) {
+    counter.frames = new FrameCounter(ms);
+    probe.restart();
+    return;
+  }
   const rates = counter.frames.frame(ms);
   if (!rates) return;
   s.send({ t: 'fps', match, ...rates, ...drawing(ms), ...probe.detail() });
   // Said again with what the game draws on, once the refresh rate can be guessed, or after half a minute without.
   const more = !counter.drawn && probe.canvas();
-  if (more && (more.hz || ++counter.reports >= 6)) { counter.drawn = true; s.send({ t: 'device', match, ...device(), ...more }); }
+  if (more && (more.hz || ++counter.reports >= 6)) {
+    counter.drawn = true;
+    s.send({ t: 'device', match, ...device(), ...more });
+  }
 }
 
-/** Every refresh of the screen is drawn, however fast it is, up to the player's FPS cap. The battery saver draws about 30 a second. */
+/**
+ * Every refresh of the screen is drawn, however fast it is, up to the player's FPS cap. The battery saver draws about
+ * 30 a second.
+ */
 const SAVING = 25;
-let last = performance.now(), owed = 0, paced = last;
-/** Whether the FPS cap lets this refresh be drawn. Keeps to the cap on average where it doesn't divide the screen's rate, as 60 does 144 Hz. */
+let last = performance.now();
+let owed = 0;
+let paced = last;
+/**
+ * Whether the FPS cap lets this refresh be drawn. Keeps to the cap on average where it doesn't divide the screen's
+ * rate, as 60 does 144 Hz.
+ */
 function due(ms: number, cap: number) {
-  const gap = 1000 / cap, since = ms - paced;
+  const gap = 1000 / cap;
+  const since = ms - paced;
   if (since >= 0 && since < gap - 1) return false; // a millisecond early is close enough, as refreshes jitter
-  paced = since >= gap && since < gap * 2 ? ms - since % gap : ms;
+  paced = since >= gap && since < gap * 2 ? ms - (since % gap) : ms;
   return true;
 }
-const menus = contain(), pictures = contain();
+const menus = contain();
+const pictures = contain();
 function frame(ms: number) {
   requestAnimationFrame(frame); // first, so that nothing below can be the end of them
   if (saving() && ms - last < SAVING && ms >= last) return;
   const cap = capped();
   if (cap && !due(ms, cap)) return;
-  const interval = Math.max(0, ms - last), dt = Math.min(0.1, interval / 1000), busy = performance.now();
-  last = ms; owed += dt;
+  const interval = Math.max(0, ms - last);
+  const dt = Math.min(0.1, interval / 1000);
+  const busy = performance.now();
+  last = ms;
+  owed += dt;
   countFrame(ms);
   reportFrames(ms);
   menus(() => menu(ms / 1000));
   pictures(() => drawPictures(ms / 1000));
   // Also while it reconnects, so that you can still look around, and move for as long as that can be guessed at.
-  for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.joined) play.tick();
+  for (; owed >= TICK; owed -= TICK) {
+    if (s.room?.phase === 'match' && s.joined) play.tick();
+  }
   play.frame(now(), dt, owed / TICK);
   probe.frame(interval, performance.now() - busy);
 }
@@ -260,21 +341,48 @@ requestAnimationFrame(frame);
 setInterval(() => s.sync(), 2000);
 
 // ---- everywhere ----
-onKey(new AbortController().signal, Object.fromEntries(Object.entries(MUTES).map(([code, ch]) => [code, () => {
-  if (!s.joined) return false;
-  toggleMute(ch);
-}])), { buttons: true });
+onKey(
+  new AbortController().signal,
+  Object.fromEntries(
+    Object.entries(MUTES).map(([code, ch]) => [
+      code,
+      () => {
+        if (!s.joined) return false;
+        toggleMute(ch);
+      },
+    ]),
+  ),
+  { buttons: true },
+);
 onVolume(draw);
-onKey(new AbortController().signal, { [MUTE_KEY]: () => { if (!voice.on) return false; voice.toggleMute(); } }, { buttons: true });
+onKey(
+  new AbortController().signal,
+  {
+    [MUTE_KEY]: () => {
+      if (!voice.on) return false;
+      voice.toggleMute();
+    },
+  },
+  { buttons: true },
+);
 onKey(new AbortController().signal, { [ANSWER_KEY]: () => openAsks(s) }, { buttons: true });
 onKey(new AbortController().signal, { [FPS_KEY]: toggleFps }, { buttons: true });
 onView(() => openAsks(s));
 // Anything done here says they haven't forgotten they are in a room, as does talking in its call.
-for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => s.touched(), { capture: true, passive: true });
-addEventListener('pointermove', e => { if (e.movementX || e.movementY) s.touched(); }, true);
+for (const e of ['pointerdown', 'keydown', 'wheel'])
+  addEventListener(e, () => s.touched(), { capture: true, passive: true });
+addEventListener(
+  'pointermove',
+  e => {
+    if (e.movementX || e.movementY) s.touched();
+  },
+  true,
+);
 onPad(() => s.touched());
 addEventListener('gamepadconnected', e => {
   if (e.gamepad.mapping !== 'standard') s.tell('This browser can’t read your controller. Try another browser.');
 });
-addEventListener('click', e => { if ((e.target as Element).closest?.('button')) A.click(); });
+addEventListener('click', e => {
+  if ((e.target as Element).closest?.('button')) A.click();
+});
 document.addEventListener('fullscreenchange', draw);

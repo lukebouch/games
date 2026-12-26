@@ -7,12 +7,25 @@ export const eruption: Sound = ({ t, out, tone, hiss, crunch }) => {
   tone({ wave: 'sine', from: 74, to: 26, t, len: 1.5, vol: 0.75, out });
   tone({ wave: 'triangle', from: 110, to: 34, t: t + 0.04, len: 0.5, vol: 0.2, out });
   hiss(crunch, t, 0.9, 0.55, out, ['lowpass', 520, 90]);
-  for (let i = 0; i < 9; i++) hiss(crunch, t + 0.5 + i * 0.55 + between(0, 0.3), between(0.8, 1.5), 0.36 * (1 - i / 10), out, ['lowpass', between(150, 330), 60]);
+  for (let i = 0; i < 9; i++)
+    hiss(crunch, t + 0.5 + i * 0.55 + between(0, 0.3), between(0.8, 1.5), 0.36 * (1 - i / 10), out, [
+      'lowpass',
+      between(150, 330),
+      60,
+    ]);
 };
 /** Two low notes, a long way off. */
 export const horn: Sound = ({ t, out, tone, hiss, noise }) => {
-  for (const [late, len] of [[0, 1.5], [2.1, 2.4]]) {
-    for (const [hz, vol] of [[77, 0.2], [97, 0.14], [154, 0.05]]) tone({ wave: 'sawtooth', from: hz * 0.97, to: hz, t: t + late, len, vol: vol * 0.5, out, hold: true });
+  for (const [late, len] of [
+    [0, 1.5],
+    [2.1, 2.4],
+  ]) {
+    for (const [hz, vol] of [
+      [77, 0.2],
+      [97, 0.14],
+      [154, 0.05],
+    ])
+      tone({ wave: 'sawtooth', from: hz * 0.97, to: hz, t: t + late, len, vol: vol * 0.5, out, hold: true });
     hiss(noise, t + late, len, 0.03, out, ['lowpass', 300]);
   }
 };

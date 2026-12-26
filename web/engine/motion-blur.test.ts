@@ -4,12 +4,17 @@ import type { Mesh, ShaderMaterial, WebGLRenderer } from 'three';
 import { TurnBlur } from './motion-blur.ts';
 
 test('only quick, continuous turns sample the field, at the same strength across frame rates', () => {
-  const blur = new TurnBlur(), radii: number[] = [];
+  const blur = new TurnBlur();
+  const radii: number[] = [];
   let copies = 0;
   const gl = {
     domElement: { width: 1600, height: 900 },
-    copyFramebufferToTexture() { copies++; },
-    render(mesh: Mesh) { radii.push((mesh.material as ShaderMaterial).uniforms.radius.value.x); },
+    copyFramebufferToTexture() {
+      copies++;
+    },
+    render(mesh: Mesh) {
+      radii.push((mesh.material as ShaderMaterial).uniforms.radius.value.x);
+    },
   } as unknown as WebGLRenderer;
   function turn(yaw: number, dt = 1 / 60, strength = 0.4) {
     blur.update(yaw, 0, dt, strength);

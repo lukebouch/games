@@ -13,7 +13,8 @@ function station(turn: number) {
   const k = new Kit({ name: 'Station', w: 48, d: 48 });
   k.zone(0, 0, 0, 6, 6);
   k.placed(0, 0, 0, turn, () => pieceOf('station-clock').build(k));
-  const w = k.done(), it = bake(w, true);
+  const w = k.done();
+  const it = bake(w, true);
   for (;;) {
     const r = it.next();
     if (r.done) return { w, scene: r.value, cars: r.value.wheels.filter(p => p.motion.kind === 'train') };
@@ -22,8 +23,11 @@ function station(turn: number) {
 
 test('both faces of the departure board keep every lit stroke without the fine detail meshes', () => {
   const { w, scene } = station(0);
-  const mesh = new Mesh(shape(scene)), z = 6.5;
-  const strokes = w.boxes.filter(b => b.glow && b.y0 > 2.5 && b.y1 < 3.3 && Math.abs(b.x0) < 1.8 && b.z0 > z - 0.5 && b.z1 < z + 0.5);
+  const mesh = new Mesh(shape(scene));
+  const z = 6.5;
+  const strokes = w.boxes.filter(
+    b => b.glow && b.y0 > 2.5 && b.y1 < 3.3 && Math.abs(b.x0) < 1.8 && b.z0 > z - 0.5 && b.z1 < z + 0.5,
+  );
   for (const s of [-1, 1]) {
     const face = strokes.filter(b => s * ((b.z0 + b.z1) / 2 - z) > 0);
     assert.ok(face.length > 20);
@@ -41,18 +45,22 @@ test('the model railway stays on the cornice, clear of the station and out of pl
   assert.equal(cars.length, 2);
   assert.equal(w.coaster, undefined);
   assert.ok(w.grid.ids.every(i => !w.boxes[i].axle));
-  const engine = cars[0].motion, coach = cars[1].motion;
+  const engine = cars[0].motion;
+  const coach = cars[1].motion;
   assert.ok(engine.kind === 'train' && coach.kind === 'train' && engine.track.miniature);
   assert.equal(engine.track, coach.track);
   const { times } = engine.track;
   const lap = times.at(-1)!;
-  const solids = w.boxes.filter(b => !b.deco && b.y1 > engine.y).map(b =>
-    new Box3(new Vector3(b.x0, b.y0, b.z0), new Vector3(b.x1, b.y1, b.z1)));
+  const solids = w.boxes
+    .filter(b => !b.deco && b.y1 > engine.y)
+    .map(b => new Box3(new Vector3(b.x0, b.y0, b.z0), new Vector3(b.x1, b.y1, b.z1)));
   for (const car of cars) {
     const m = car.motion;
     assert.ok(m.kind === 'train');
-    const mesh = new Mesh(shape(car)), pose = animate(mesh, m);
-    const radius = sweepRadius(mesh, m), origin = new Vector3(m.x, m.y, m.z);
+    const mesh = new Mesh(shape(car));
+    const pose = animate(mesh, m);
+    const radius = sweepRadius(mesh, m);
+    const origin = new Vector3(m.x, m.y, m.z);
     const sphere = mesh.geometry.boundingSphere!;
     let travelled = 0;
     for (let t = 0; t < lap; t += 0.05) {
@@ -71,7 +79,8 @@ test('the model railway stays on the cornice, clear of the station and out of pl
     mesh.geometry.dispose();
   }
   for (const t of times) {
-    const a = carAt(engine, t), b = carAt(coach, t);
+    const a = carAt(engine, t);
+    const b = carAt(coach, t);
     // The cab and coach roofs fit inside circles of radius 1.28 and 1.23. Only the couplers meet.
     const d = Math.hypot(a.x - b.x, a.z - b.z);
     assert.ok(d > 2.51 && d <= coach.offset + 1e-6);
@@ -93,7 +102,8 @@ test('the locomotive leaves just a few puffs behind the moving chimney, also on 
   };
   assert.equal(steam(new Vector3(), 0).length, 0);
   for (const t of [4.1, 11.38, 22.05, 33.7]) {
-    const p = carAt(engine, t), angle = engine.yaw + p.turn;
+    const p = carAt(engine, t);
+    const angle = engine.yaw + p.turn;
     const chimney = new Vector3(p.x + forward * Math.cos(angle), p.y + height, p.z - forward * Math.sin(angle));
     const puffs = steam(new Vector3(), t);
     assert.equal(puffs.length, 3);

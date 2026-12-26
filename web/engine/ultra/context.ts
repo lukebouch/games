@@ -6,20 +6,28 @@ import type { Lights } from './light.ts';
 
 /** The field as Ultra draws it this frame. */
 export type Frame = {
-  scene: Scene; cam: PerspectiveCamera; night: boolean; dt: number; calm: boolean;
+  scene: Scene;
+  cam: PerspectiveCamera;
+  night: boolean;
+  dt: number;
+  calm: boolean;
   /** Metres from the eye that the arrival shot keeps sharp, or 0. */
   focus: number;
 };
 
 /** The map, and what Ultra keeps for it. Made again for each map. */
 export type Place = {
-  w: World; night: boolean;
+  w: World;
+  night: boolean;
   /** Arena movers that cast moving shadows by day (scene.ts `cast`). */
   casters: Object3D[];
   /** Drawn only by Ultra: attached until WebGL takes over or the map closes. */
   objects: Object3D[];
-  /** Drawn by Ultra over the finished, anti-aliased field and added to it, so thin moving lines (rain) keep their strength.
-   * Nothing hides them but what they test themselves against `Ctx.depth`. */
+  /**
+   * Drawn by Ultra over the finished, anti-aliased field and added to it, so thin moving lines (rain) keep their
+   * strength.
+   * Nothing hides them but what they test themselves against `Ctx.depth`.
+   */
   overlays: Object3D[];
   /** Called before each frame Ultra draws, and after it. */
   frame: ((f: Frame) => void)[];
@@ -37,11 +45,19 @@ export type Place = {
   /** Northern lights over Alpine Pass by night (night.ts), added to the sky for a view direction. */
   aurora?: (dir: import('three/webgpu').Node<'vec3'>) => import('three/webgpu').Node<'vec3'>;
   /** Wet streets on a rainy night (night.ts): the field's finish calls it with the colour so far. */
-  rain?: (col: import('three/webgpu').Node<'vec3'>, p: import('three/webgpu').Node<'vec3'>, uv: import('three/webgpu').Node<'vec2'>, n: import('three/webgpu').Node<'vec3'>, rim: import('three/webgpu').Node<'float'>, nearField: import('three/webgpu').Node<'float'>) => import('three/webgpu').Node<'vec3'>;
+  rain?: (
+    col: import('three/webgpu').Node<'vec3'>,
+    p: import('three/webgpu').Node<'vec3'>,
+    uv: import('three/webgpu').Node<'vec2'>,
+    n: import('three/webgpu').Node<'vec3'>,
+    rim: import('three/webgpu').Node<'float'>,
+    nearField: import('three/webgpu').Node<'float'>,
+  ) => import('three/webgpu').Node<'vec3'>;
 };
 
 export type Ctx = {
-  lights: Lights; place?: Place;
+  lights: Lights;
+  place?: Place;
   /** The field's depth as drawn this frame, for overlays to hide behind. */
   depth: TextureNode;
 };

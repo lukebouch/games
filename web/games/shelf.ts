@@ -4,6 +4,10 @@ export const SHELF = ['paintball', 'splashdown', 'boom-party', 'hung-out-to-dry'
 export const OFF: string[] = [];
 /** Sorts what is found in game folders, by path, leaving out those that are off. */
 export const onShelf = <T>(found: Record<string, T>, off = OFF): T[] => {
-  const folder = (path: string) => path.split('/').at(-2)!, place = (path: string) => SHELF.indexOf(folder(path)) + 1 || Infinity;
-  return Object.keys(found).filter(k => !off.includes(folder(k))).sort((a, b) => place(a) - place(b) || (a < b ? -1 : 1)).map(k => found[k]);
+  const folder = (path: string) => path.split('/').at(-2)!;
+  const place = (path: string) => SHELF.indexOf(folder(path)) + 1 || Infinity;
+  return Object.keys(found)
+    .filter(k => !off.includes(folder(k)))
+    .sort((a, b) => place(a) - place(b) || (a < b ? -1 : 1))
+    .map(k => found[k]);
 };

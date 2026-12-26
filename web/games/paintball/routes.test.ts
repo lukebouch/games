@@ -14,7 +14,13 @@ type Point = [x: number, z: number];
 
 // The navigation graph can find another way round a blocked landing. Walk the actual
 // approach without jumping and make sure the player arrives on the intended floor.
-function walk(w: World, from: [number, number, number], turns: Point[], height: number, { dry = false, grounded = false } = {}) {
+function walk(
+  w: World,
+  from: [number, number, number],
+  turns: Point[],
+  height: number,
+  { dry = false, grounded = false } = {},
+) {
   const b = newBody(...from);
   assert.ok(fits(w, ...from), `${w.name} blocked start at ${from}`);
   for (const [x, z] of turns) {
@@ -41,22 +47,29 @@ function standingAt(w: World, x: number, height: number, z: number) {
 test('players can climb every ladder and step off onto the intended floor', () => {
   for (const i of MAPS.keys()) {
     const w = worldOf(i);
-    for (const { x0, x1, z0, z1, y0, y1, nx, nz } of w.ladders) for (const offset of [0, -0.18, 0.18]) {
-      const x = (x0 + x1) / 2 - nz * offset, z = (z0 + z1) / 2 + nx * offset;
-      const b = standingAt(w, x + nx * 0.22, y0, z + nz * 0.22);
-      const input = { ...IDLE, side: -nx, fwd: nz };
-      const clear = () => (x - b.x) * nx + (z - b.z) * nz >= 0.65;
-      for (let t = 0; t < 900 && !clear(); t++) step(w, b, input);
-      // Release the controls and let the player settle after stepping over the lip.
-      for (let t = 0; t < 45; t++) step(w, b, IDLE);
-      assert.ok(clear() && b.ground && Math.abs(b.y - y1) < 0.01, `${w.name} ladder at ${x}, ${z} led to ${b.y} instead of ${y1}`);
+    for (const { x0, x1, z0, z1, y0, y1, nx, nz } of w.ladders) {
+      for (const offset of [0, -0.18, 0.18]) {
+        const x = (x0 + x1) / 2 - nz * offset;
+        const z = (z0 + z1) / 2 + nx * offset;
+        const b = standingAt(w, x + nx * 0.22, y0, z + nz * 0.22);
+        const input = { ...IDLE, side: -nx, fwd: nz };
+        const clear = () => (x - b.x) * nx + (z - b.z) * nz >= 0.65;
+        for (let t = 0; t < 900 && !clear(); t++) step(w, b, input);
+        // Release the controls and let the player settle after stepping over the lip.
+        for (let t = 0; t < 45; t++) step(w, b, IDLE);
+        assert.ok(
+          clear() && b.ground && Math.abs(b.y - y1) < 0.01,
+          `${w.name} ladder at ${x}, ${z} led to ${b.y} instead of ${y1}`,
+        );
+      }
     }
   }
 });
 
 test('players can walk both sides of every stair flight without stopping and continue a metre past either end', t => {
   // Keep references to the steps so Kit.placed moves and turns them with the building.
-  const stairs = Kit.prototype.stairs, flights: [Box, Box][] = [];
+  const stairs = Kit.prototype.stairs;
+  const flights: [Box, Box][] = [];
   t.mock.method(Kit.prototype, 'stairs', function (this: Kit, ...args: Parameters<typeof stairs>) {
     const start = this.boxes.length;
     stairs.apply(this, args);
@@ -66,7 +79,8 @@ test('players can walk both sides of every stair flight without stopping and con
     flights.length = 0;
     const w = buildLevel(level);
     for (const [foot, head] of flights) {
-      const dx = Math.sign(head.x0 - foot.x0), dz = Math.sign(head.z0 - foot.z0);
+      const dx = Math.sign(head.x0 - foot.x0);
+      const dz = Math.sign(head.z0 - foot.z0);
       const width = dx ? foot.z1 - foot.z0 : foot.x1 - foot.x0;
       const lane = Math.max(0, Math.min(0.38, width / 2 - HALF - 0.06));
       for (const offset of [0, -lane, lane]) {
@@ -74,13 +88,21 @@ test('players can walk both sides of every stair flight without stopping and con
         // continue uphill on terrain steps, as on the knoll at Mill Creek.
         const approach = 0.65;
         const landing = (b: Box, end: number) => {
-          const run = dx ? b.x1 - b.x0 : b.z1 - b.z0, u = end * (run / 2 + approach);
-          const x = (b.x0 + b.x1) / 2 + dx * u - dz * offset, z = (b.z0 + b.z1) / 2 + dz * u + dx * offset;
+          const run = dx ? b.x1 - b.x0 : b.z1 - b.z0;
+          const u = end * (run / 2 + approach);
+          const x = (b.x0 + b.x1) / 2 + dx * u - dz * offset;
+          const z = (b.z0 + b.z1) / 2 + dz * u + dx * offset;
           return standingAt(w, x, end > 0 ? b.y1 : b.y0, z);
         };
-        const a = landing(foot, -1), b = landing(head, 1);
-        for (const [start, end] of [[a, b], [b, a]]) {
-          const p = { ...start, ground: true }, key = dx ? 'x' : 'z', s = Math.sign(end[key] - start[key]);
+        const a = landing(foot, -1);
+        const b = landing(head, 1);
+        for (const [start, end] of [
+          [a, b],
+          [b, a],
+        ]) {
+          const p = { ...start, ground: true };
+          const key = dx ? 'x' : 'z';
+          const s = Math.sign(end[key] - start[key]);
           const input = { ...IDLE, side: dx ? s : 0, fwd: dz ? -s : 0 };
           const short = () => (p[key] - end[key]) * s + approach < 1 - 0.02;
           for (let tick = 0; tick < 300 && short(); tick++) {
@@ -97,22 +119,56 @@ test('players can walk both sides of every stair flight without stopping and con
 test('Old Town has continuous routes from the street across the plaza tower and northeast roof', () => {
   const w = field('Old Town');
   for (const s of [-1, 1]) walk(w, [-11 * s, 0, 2.4 * s], [[2.5 * s, 2.4 * s]], 5.5);
-  walk(w, [35.6, 1, -31], [[35.6, -39.9], [44.45, -39.9]], 7);
+  walk(
+    w,
+    [35.6, 1, -31],
+    [
+      [35.6, -39.9],
+      [44.45, -39.9],
+    ],
+    7,
+  );
 });
 
 test('Fort Paintball has clear routes through the attic house, throne stairs and lookout crossing', () => {
   const w = field('Fort Paintball');
-  walk(w, [-54, 2, -31.8], [[-47.5, -31.8], [-47.5, -28]], 2);
+  walk(
+    w,
+    [-54, 2, -31.8],
+    [
+      [-47.5, -31.8],
+      [-47.5, -28],
+    ],
+    2,
+  );
   for (const s of [-1, 1]) {
-    walk(w, [1.95 * s, 7.3, -3 * s], [[1.95 * s, -6.5 * s], [8.9 * s, -6.5 * s]], 11.3);
+    walk(
+      w,
+      [1.95 * s, 7.3, -3 * s],
+      [
+        [1.95 * s, -6.5 * s],
+        [8.9 * s, -6.5 * s],
+      ],
+      11.3,
+    );
     walk(w, [-26.5 * s, 8.3, -66], [[26.5 * s, -66]], 8.3);
   }
 });
 
 test('Mill Creek has a continuous walk up the knoll and across the bridge clear of the stairwell', () => {
-  const w = field('Mill Creek'), roof = w.zone.y;
+  const w = field('Mill Creek');
+  const roof = w.zone.y;
   const bridge = MAPS.find(m => m.name === w.name)!.level.pieces.find(p => p.piece === 'rope-bridge' && p.y === roof)!;
-  walk(w, [-4, 0, -21], [[-4, bridge.z], [w.zone.x, bridge.z]], roof, { grounded: true });
+  walk(
+    w,
+    [-4, 0, -21],
+    [
+      [-4, bridge.z],
+      [w.zone.x, bridge.z],
+    ],
+    roof,
+    { grounded: true },
+  );
   walk(w, [w.zone.x, roof, bridge.z], [[-4, bridge.z]], roof, { grounded: true });
 });
 
@@ -120,17 +176,48 @@ test('Castle Creek players can turn onto both keep staircases from either side',
   const w = field('Castle Creek');
   for (const s of [-1, 1]) {
     const climb = (x: number, z: number, turns: Point[]) =>
-      walk(w, [s * x, 8, s * z], turns.map(([u, v]) => [s * u, s * v]), w.zone.y);
-    climb(10, 0, [[7.8, 0], [7.8, 2.2], [2.7, 2.2], [2.7, 0]]);
-    climb(6, -4.5, [[10.5, -4.5], [10.5, -7.5], [7.4, -7.5], [7.4, 0]]);
+      walk(
+        w,
+        [s * x, 8, s * z],
+        turns.map(([u, v]) => [s * u, s * v]),
+        w.zone.y,
+      );
+    climb(10, 0, [
+      [7.8, 0],
+      [7.8, 2.2],
+      [2.7, 2.2],
+      [2.7, 0],
+    ]);
+    climb(6, -4.5, [
+      [10.5, -4.5],
+      [10.5, -7.5],
+      [7.4, -7.5],
+      [7.4, 0],
+    ]);
   }
 });
 
 test('Castle Creek has room to finish the climb before turning along the battlements', () => {
   const w = field('Castle Creek');
   for (const s of [-1, 1]) {
-    walk(w, [5.8 * s, 8, -24.3 * s], [[12.7 * s, -24.3 * s], [12.7 * s, -26.3 * s]], 12.3);
-    walk(w, [28.3 * s, 8, -16.7 * s], [[28.3 * s, -9.8 * s], [30.5 * s, -9.8 * s]], 12.3);
+    walk(
+      w,
+      [5.8 * s, 8, -24.3 * s],
+      [
+        [12.7 * s, -24.3 * s],
+        [12.7 * s, -26.3 * s],
+      ],
+      12.3,
+    );
+    walk(
+      w,
+      [28.3 * s, 8, -16.7 * s],
+      [
+        [28.3 * s, -9.8 * s],
+        [30.5 * s, -9.8 * s],
+      ],
+      12.3,
+    );
   }
 });
 
@@ -146,9 +233,22 @@ test('Lakeside Camp stage and lodge landings are open on both sides', () => {
 test('Alpine Pass has clear chalet entrances and connects each col without jumping', () => {
   const w = field('Alpine Pass');
   for (const s of [-1, 1]) walk(w, [-145 * s, 1, -19.65 * s], [[-141 * s, -19.65 * s]], 1);
-  for (const end of [-1, 1]) for (const side of [-1, 1]) {
-    const x = side * 29, z = end * (side === end ? 83.5 : 95.5), far = end * (side === end ? 95.5 : 83.5);
-    walk(w, [x, 8, z], [[0, z], [0, far], [-side * 17, far]], 37.5);
+  for (const end of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      const x = side * 29;
+      const z = end * (side === end ? 83.5 : 95.5);
+      const far = end * (side === end ? 95.5 : 83.5);
+      walk(
+        w,
+        [x, 8, z],
+        [
+          [0, z],
+          [0, far],
+          [-side * 17, far],
+        ],
+        37.5,
+      );
+    }
   }
 });
 
@@ -157,8 +257,22 @@ test('Harbour Town has basin exits on all four sides and a way on and off every 
   for (const s of [-1, 1]) {
     for (let x = -72; x <= 72; x += 24) walk(w, [x, -1.3, 21 * s], [[x, 25 * s]], 0);
     walk(w, [93 * s, -1.3, 0], [[97 * s, 0]], 0);
-    for (const [pier, boat, z] of [[-84, -81, 18.5], [-36, -39, 16.5], [36, 33, 18.5], [84, 87, 16.5]]) {
-      walk(w, [pier, 0.2, s * z], [[boat, s * z], [pier, s * z]], 0.2, { grounded: true });
+    for (const [pier, boat, z] of [
+      [-84, -81, 18.5],
+      [-36, -39, 16.5],
+      [36, 33, 18.5],
+      [84, 87, 16.5],
+    ]) {
+      walk(
+        w,
+        [pier, 0.2, s * z],
+        [
+          [boat, s * z],
+          [pier, s * z],
+        ],
+        0.2,
+        { grounded: true },
+      );
     }
   }
 });
@@ -203,8 +317,19 @@ test('Gold Rush Gulch has room at the stairheads on both sides of the creek', ()
 
 test('climbing out of each Gold Rush strongroom shaft leaves a straight path to the open door', () => {
   const w = field('Gold Rush Gulch');
-  for (const x of [-36, 36]) for (const s of [-1, 1]) {
-    const z = -13 * s, exit = x + 1.85 * s;
-    walk(w, [x, -4, z], [[exit, z], [exit, z + 4 * s]], 0);
+  for (const x of [-36, 36]) {
+    for (const s of [-1, 1]) {
+      const z = -13 * s;
+      const exit = x + 1.85 * s;
+      walk(
+        w,
+        [x, -4, z],
+        [
+          [exit, z],
+          [exit, z + 4 * s],
+        ],
+        0,
+      );
+    }
   }
 });

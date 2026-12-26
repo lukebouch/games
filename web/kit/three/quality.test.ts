@@ -63,7 +63,7 @@ test('Auto can start higher, and the sharpest can be sharper', () => {
   assert.equal(q.ratio, 1);
 });
 
-test('frame rates name a game\'s tier above High, unless the battery saver drops it', () => {
+test("frame rates name a game's tier above High, unless the battery saver drops it", () => {
   const q = new Quality();
   q.above = 'Ultra';
   run(q, 60, 1, 'High');
@@ -80,43 +80,53 @@ test('a frame rate held down by the FPS cap is no reason to lower the lighting',
     run(q, 30, 20);
     assert.equal(q.level, 'High');
     assert.equal(q.ratio, 1.75);
-  } finally { setCap(0); }
+  } finally {
+    setCap(0);
+  }
 });
 
-/** A machine whose frames take `fixed` ms however sharp they are, and `drawn` ms more at one pixel to each CSS pixel. */
+/**
+ * A machine whose frames take `fixed` ms however sharp they are, and `drawn` ms more at one pixel to each CSS pixel.
+ */
 function play(q: Quality, fixed: number, drawn: number, seconds: number, setting: Lighting = 'High', density = 1) {
   const sharp: number[] = [];
   for (let t = 0; t < seconds;) {
     const dt = Math.max(1 / 60, (fixed + drawn * q.ratio ** 2) / 1000);
-    q.frame(dt, setting, false, density); t += dt; sharp.push(q.ratio);
+    q.frame(dt, setting, false, density);
+    t += dt;
+    sharp.push(q.ratio);
   }
   return sharp;
 }
 const share = (sharp: number[], of: (r: number) => boolean) => sharp.filter(of).length / sharp.length;
 
-test('a slow start doesn\'t leave the picture blurry at a steady 40 to 57 FPS', () => {
-  for (const setting of ['Auto', 'High'] as const) for (const fixed of [18, 20, 24]) {
-    const q = new Quality();
-    play(q, 5, 200, 8, setting);
-    assert.ok(q.ratio < 0.6);
-    play(q, fixed, 0.5, 30, setting);
-    assert.equal(q.ratio, 1, `${setting}, ${fixed} ms`);
+test("a slow start doesn't leave the picture blurry at a steady 40 to 57 FPS", () => {
+  for (const setting of ['Auto', 'High'] as const) {
+    for (const fixed of [18, 20, 24]) {
+      const q = new Quality();
+      play(q, 5, 200, 8, setting);
+      assert.ok(q.ratio < 0.6);
+      play(q, fixed, 0.5, 30, setting);
+      assert.equal(q.ratio, 1, `${setting}, ${fixed} ms`);
+    }
   }
 });
 
-test('pixels are kept when giving them up wouldn\'t make frames quicker', () => {
-  const q = new Quality(), sharp = play(q, 33, 1, 180);
+test("pixels are kept when giving them up wouldn't make frames quicker", () => {
+  const q = new Quality();
+  const sharp = play(q, 33, 1, 180);
   assert.ok(share(sharp, r => r === 1) > 0.9);
   assert.ok(Math.min(...sharp) >= 0.8);
 });
 
 test('a graphics card that is short of time still gets fewer pixels, and is seldom asked for more', () => {
-  const q = new Quality(), sharp = play(q, 4, 60, 300);
+  const q = new Quality();
+  const sharp = play(q, 4, 60, 300);
   assert.ok(q.ratio < 0.65);
-  assert.ok(share(sharp.slice(sharp.length / 2 | 0), r => r > 0.65) < 0.1);
+  assert.ok(share(sharp.slice((sharp.length / 2) | 0), r => r > 0.65) < 0.1);
 });
 
-test('one long frame, as when the canvas is resized, doesn\'t undo a cut that helped', () => {
+test("one long frame, as when the canvas is resized, doesn't undo a cut that helped", () => {
   const q = new Quality();
   for (let i = 0; i < 31; i++) q.frame(1 / 30, 'High', false, 1);
   const cut = q.ratio;
@@ -157,7 +167,8 @@ test('a game that asks first keeps the pixels of a lighting they chose, and says
 
 test('going from Ultra to High starts judging it afresh', () => {
   const q = new Quality();
-  q.asks = true; q.above = 'Ultra';
+  q.asks = true;
+  q.above = 'Ultra';
   play(q, 5, 60, 10);
   assert.equal(q.slow, true);
   q.above = undefined;

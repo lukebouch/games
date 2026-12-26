@@ -1,10 +1,22 @@
 // The instruments left about the island, and what is so of each on both sides of the wire.
-export const KINDS = ['guitar', 'bass', 'washboard', 'pan', 'fiddle', 'alphorn', 'organ', 'drums', 'accordion', 'conch'] as const;
+export const KINDS = [
+  'guitar',
+  'bass',
+  'washboard',
+  'pan',
+  'fiddle',
+  'alphorn',
+  'organ',
+  'drums',
+  'accordion',
+  'conch',
+] as const;
 export type Kind = (typeof KINDS)[number];
 
 type About = {
   /** What it is called where it is offered. */ name: string;
-  /** Metres within which it is as loud as it gets, and beyond which nobody hears it at all. */ near: number; far: number;
+  /** Metres within which it is as loud as it gets, and beyond which nobody hears it at all. */ near: number;
+  far: number;
   /** Whether it is one that takes the tune, rather than one that keeps the others company. */ leads: boolean;
 };
 export const ABOUT: Record<Kind, About> = {
@@ -26,12 +38,16 @@ export function carries(kind: Kind, d: number) {
   if (d >= far) return 0;
   const k = 1 - (d - near) / (far - near);
   // Quickly at first, as anything does, and then for a long way hardly at all.
-  return k * k * (0.35 + 0.65 * near / d) + k * (1 - k) * 0.12;
+  return k * k * (0.35 + (0.65 * near) / d) + k * (1 - k) * 0.12;
 }
 /** How far apart people can be and still be playing together, in metres. */
 export const TOGETHER = 16;
-/** How low and how high looking down and up takes them, in steps, and how many ways there are to play, from gentle to busy. */
-export const HIGHEST = 2, WAYS = 3;
+/**
+ * How low and how high looking down and up takes them, in steps, and how many ways there are to play, from gentle to
+ * busy.
+ */
+export const HIGHEST = 2;
+export const WAYS = 3;
 /** Which step a look that far up is, in radians. `was` is the last, which is kept until they mean it. */
 export function highOf(pitch: number, was = 0) {
   const at = (pitch + 0.06) / 0.3;

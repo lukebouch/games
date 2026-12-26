@@ -1,11 +1,12 @@
-// The live server is installed without devDependencies, so nothing it imports may need one. Everywhere else they are there, and it would only show in a deploy.
+// The live server is installed without devDependencies, so nothing it imports may need one. Everywhere else they are
+// there, and it would only show in a deploy.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-test('the server\'s games load without devDependencies', async () => {
+test("the server's games load without devDependencies", async () => {
   const { devDependencies } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   const code = `
     import { registerHooks } from 'node:module';

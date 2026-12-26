@@ -11,7 +11,13 @@ export function onDevice(run: (d: Device) => void, signal: AbortSignal) {
   let was = device();
   run(was);
   // Both of those mark the body when they change.
-  const eye = new MutationObserver(() => { const d = device(); if (d !== was) { was = d; run(d); } });
+  const eye = new MutationObserver(() => {
+    const d = device();
+    if (d !== was) {
+      was = d;
+      run(d);
+    }
+  });
   eye.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   signal.addEventListener('abort', () => eye.disconnect());
 }

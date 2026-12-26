@@ -10,14 +10,22 @@ export class Footage {
   private filming = new Map<number, Clip>();
   private best = new Map<number, Clip>();
 
-  cut(id: number) { this.filming.delete(id); }
+  cut(id: number) {
+    this.filming.delete(id);
+  }
 
   sample(t: Subject, g: Light, left: number, clear: boolean) {
     const distance = Math.hypot(g.x - t.x, g.y - t.y);
     let shot = this.filming.get(t.id);
     if (distance > 2.6 || !clear) {
-      if (shot && distance > 2.6 && shot.distance <= GRAB_STATUE && shot.path.length >= 4 &&
-          shot.distance < (this.best.get(t.id)?.distance ?? Infinity)) this.best.set(t.id, shot);
+      if (
+        shot &&
+        distance > 2.6 &&
+        shot.distance <= GRAB_STATUE &&
+        shot.path.length >= 4 &&
+        shot.distance < (this.best.get(t.id)?.distance ?? Infinity)
+      )
+        this.best.set(t.id, shot);
       this.cut(t.id);
       return;
     }
@@ -25,7 +33,10 @@ export class Footage {
       shot = { id: t.id, color: t.color, plinth: t.plinth, pose: t.pose, left, distance: Infinity, path: [] };
       this.filming.set(t.id, shot);
     }
-    if (distance < shot.distance) { shot.distance = round(distance); shot.left = Math.ceil(left); }
+    if (distance < shot.distance) {
+      shot.distance = round(distance);
+      shot.left = Math.ceil(left);
+    }
     shot.path.push([round(g.x), round(g.y), round(g.aim)]);
     // Cut a long inspection down to the departure.
     if (shot.path.length > 24) {
@@ -37,5 +48,7 @@ export class Footage {
     }
   }
 
-  highlights() { return [...this.best.values()].sort((a, b) => a.distance - b.distance).slice(0, 2); }
+  highlights() {
+    return [...this.best.values()].sort((a, b) => a.distance - b.distance).slice(0, 2);
+  }
 }

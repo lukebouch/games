@@ -1,4 +1,14 @@
-import { FramebufferTexture, LinearFilter, Mesh, MeshLambertMaterial, OrthographicCamera, PlaneGeometry, ShaderMaterial, Vector2, type WebGLRenderer } from 'three';
+import {
+  FramebufferTexture,
+  LinearFilter,
+  Mesh,
+  MeshLambertMaterial,
+  OrthographicCamera,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector2,
+  type WebGLRenderer,
+} from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { angle } from '../kit/math.ts';
 import { lit } from './shading.ts';
@@ -7,7 +17,10 @@ import { style } from './style.ts';
 const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quadGeo = new PlaneGeometry(2, 2);
 
-/** The turn blur's reach this frame, in the units of `TurnBlur.radius` before the aspect is applied. Ultra draws its own blur from it. */
+/**
+ * The turn blur's reach this frame, in the units of `TurnBlur.radius` before the aspect is applied. Ultra draws its own
+ * blur from it.
+ */
 export const turning = new Vector2();
 
 /** The field has already been drawn, with or without lighting effects. Sample that
@@ -19,7 +32,8 @@ export class TurnBlur {
   private radius = new Vector2();
   private frame = new FramebufferTexture(1, 1);
   private material = new ShaderMaterial({
-    depthTest: false, depthWrite: false,
+    depthTest: false,
+    depthWrite: false,
     uniforms: { frame: { value: this.frame }, radius: { value: this.radius } },
     vertexShader: `
 varying vec2 coord;
@@ -45,16 +59,20 @@ void main() {
   private quad = new FullScreenQuad(this.material);
 
   update(yaw: number, pitch: number, dt: number, strength: number) {
-    const dx = angle(yaw - this.yaw) * Math.cos(pitch), dy = this.pitch - pitch;
+    const dx = angle(yaw - this.yaw) * Math.cos(pitch);
+    const dy = this.pitch - pitch;
     const was = this.tracking;
-    this.yaw = yaw; this.pitch = pitch; this.tracking = strength > 0;
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.tracking = strength > 0;
     this.radius.set(0, 0);
     turning.set(0, 0);
     if (!was || !this.tracking || dt <= 0 || dt > 0.1) return;
     // Ignore camera cuts and fine adjustments. Full strength at about a turn a second.
-    const distance = Math.hypot(dx, dy), speed = distance / dt;
+    const distance = Math.hypot(dx, dy);
+    const speed = distance / dt;
     if (distance > 0.75 || speed <= 1.5) return;
-    this.radius.set(dx, dy).multiplyScalar(0.008 * strength * Math.min(1, (speed - 1.5) / 4.5) / distance);
+    this.radius.set(dx, dy).multiplyScalar((0.008 * strength * Math.min(1, (speed - 1.5) / 4.5)) / distance);
     turning.copy(this.radius);
   }
 
@@ -75,7 +93,11 @@ void main() {
   compileAsync(gl: WebGLRenderer) {
     return gl.compileAsync(new Mesh(quadGeo, this.material), quadCamera);
   }
-  dispose() { this.frame.dispose(); this.material.dispose(); this.quad.dispose(); }
+  dispose() {
+    this.frame.dispose();
+    this.material.dispose();
+    this.quad.dispose();
+  }
 }
 
 /** The ball flies along local -Z. Fade and taper a translucent box behind it. */
@@ -87,11 +109,21 @@ export function streakMaterial() {
   m.userData.ultra = { kind: 'streak' };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
-    s.vertexShader = 'varying float fade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader =
+      'varying float fade;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
 fade = .5 - position.z;
-transformed.xy *= .35 + .65 * fade;`);
-    s.fragmentShader = 'varying float fade;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a *= fade;
-#include <opaque_fragment>`);
+transformed.xy *= .35 + .65 * fade;`,
+      );
+    s.fragmentShader =
+      'varying float fade;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `diffuseColor.a *= fade;
+#include <opaque_fragment>`,
+      );
   };
   return m;
 }

@@ -1,8 +1,22 @@
-// Runs scripts/deploy.sh for real, in a repo of its own, against the real server. Only Docker is made up: an image is a folder, and its container a process.
+// Runs scripts/deploy.sh for real, in a repo of its own, against the real server. Only Docker is made up: an image is a
+// folder, and its container a process.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +25,8 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { PROTOCOL } from '../shared/protocol.ts';
 
-const web = fileURLToPath(new URL('..', import.meta.url)), missing = ['jq', 'git', 'curl'].filter(c => spawnSync('which', [c]).status !== 0);
+const web = fileURLToPath(new URL('..', import.meta.url));
+const missing = ['jq', 'git', 'curl'].filter(c => spawnSync('which', [c]).status !== 0);
 const id = (s: string) => s.repeat(12).slice(0, 12);
 
 /** Its state is in $FAKE: images by id, tags, containers made to be looked in, and the one running. */
@@ -76,165 +91,381 @@ else if (has('cp')) {
 } else { process.stderr.write('docker: ' + a.join(' ') + '\\n'); process.exit(64); }
 `;
 
-type Src = { build: string; server: string; protocol?: number; broken?: boolean; fails?: boolean; old?: boolean; compose?: string };
+type Src = {
+  build: string;
+  server: string;
+  protocol?: number;
+  broken?: boolean;
+  fails?: boolean;
+  old?: boolean;
+  compose?: string;
+};
 async function setUp() {
-  const top = realpathSync(mkdtempSync(join(tmpdir(), 'deploy-sh-'))), bin = join(top, 'bin'), fake = join(top, 'fake'), origin = join(top, 'origin.git'), repo = join(top, 'repo'), dev = join(top, 'dev');
+  const top = realpathSync(mkdtempSync(join(tmpdir(), 'deploy-sh-')));
+  const bin = join(top, 'bin');
+  const fake = join(top, 'fake');
+  const origin = join(top, 'origin.git');
+  const repo = join(top, 'repo');
+  const dev = join(top, 'dev');
   for (const d of [bin, join(fake, 'images'), join(fake, 'tags')]) mkdirSync(d, { recursive: true });
-  const program = (name: string, text: string) => { writeFileSync(join(bin, name), text); chmodSync(join(bin, name), 0o755); };
+  const program = (name: string, text: string) => {
+    writeFileSync(join(bin, name), text);
+    chmodSync(join(bin, name), 0o755);
+  };
   writeFileSync(join(bin, 'package.json'), '{"type":"module"}');
   program('docker', DOCKER);
-  program('curl', `#!/bin/sh\ncase "$*" in *games.lukebouch.com*) exit 0 ;; esac\nexec ${execFileSync('which', ['curl'], { encoding: 'utf8' }).trim()} "$@"\n`); // never the real site
+  program(
+    'curl',
+    `#!/bin/sh\ncase "$*" in *games.lukebouch.com*) exit 0 ;; esac\nexec ${execFileSync('which', ['curl'], { encoding: 'utf8' }).trim()} "$@"\n`,
+  ); // never the real site
   program('sleep', '#!/bin/sh\ncase "$1" in 1|5) set -- 0.2 ;; esac\nexec /bin/sleep "$1"\n');
-  if (process.platform === 'darwin') { // the script is for Linux
+  if (process.platform === 'darwin') {
+    // the script is for Linux
     program('flock', '#!/bin/sh\nexit 0\n');
-    program('date', '#!/bin/sh\n[ "$1" = +%s%3N ] && exec ' + process.execPath + ' -p "Date.now()"\nexec /bin/date "$@"\n');
+    program(
+      'date',
+      '#!/bin/sh\n[ "$1" = +%s%3N ] && exec ' + process.execPath + ' -p "Date.now()"\nexec /bin/date "$@"\n',
+    );
     program('stat', '#!/bin/sh\necho 1000\n');
   }
-  const s = createServer().listen(0, '127.0.0.1'); await once(s, 'listening');
-  const { port } = s.address() as AddressInfo; s.close(); await once(s, 'close');
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE: fake, FAKE_PORT: String(port), FAKE_SERVER: join(web, 'shared/server/main.ts'),
-    GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.org', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.org' };
-  const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  mkdirSync(dev); git(dev, 'init', '-b', 'main'); git(top, 'init', '--bare', '-b', 'main', origin); git(dev, 'remote', 'add', 'origin', origin);
-  mkdirSync(join(dev, 'scripts')); mkdirSync(join(dev, 'releases')); writeFileSync(join(dev, 'releases/.gitkeep'), '');
-  cpSync(join(web, '../scripts/deploy.sh'), join(dev, 'scripts/deploy.sh')); writeFileSync(join(dev, '.gitignore'), 'logs\nreleases/*\n!releases/.gitkeep\n');
+  const s = createServer().listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const { port } = s.address() as AddressInfo;
+  s.close();
+  await once(s, 'close');
+  const env = {
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH}`,
+    FAKE: fake,
+    FAKE_PORT: String(port),
+    FAKE_SERVER: join(web, 'shared/server/main.ts'),
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_AUTHOR_NAME: 'T',
+    GIT_AUTHOR_EMAIL: 't@example.org',
+    GIT_COMMITTER_NAME: 'T',
+    GIT_COMMITTER_EMAIL: 't@example.org',
+  };
+  const git = (cwd: string, ...a: string[]) =>
+    execFileSync('git', a, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  mkdirSync(dev);
+  git(dev, 'init', '-b', 'main');
+  git(top, 'init', '--bare', '-b', 'main', origin);
+  git(dev, 'remote', 'add', 'origin', origin);
+  mkdirSync(join(dev, 'scripts'));
+  mkdirSync(join(dev, 'releases'));
+  writeFileSync(join(dev, 'releases/.gitkeep'), '');
+  cpSync(join(web, '../scripts/deploy.sh'), join(dev, 'scripts/deploy.sh'));
+  writeFileSync(join(dev, '.gitignore'), 'logs\nreleases/*\n!releases/.gitkeep\n');
   let n = 0;
   /** A new commit on origin's main. */
   const push = ({ compose = 'a', ...src }: Src) => {
-    writeFileSync(join(dev, 'src.json'), JSON.stringify({ protocol: PROTOCOL, ...src })); writeFileSync(join(dev, 'compose.yaml'), compose);
-    git(dev, 'add', '-A'); git(dev, 'commit', '--allow-empty', '-m', `Change ${++n}`); git(dev, 'push', 'origin', 'main');
+    writeFileSync(join(dev, 'src.json'), JSON.stringify({ protocol: PROTOCOL, ...src }));
+    writeFileSync(join(dev, 'compose.yaml'), compose);
+    git(dev, 'add', '-A');
+    git(dev, 'commit', '--allow-empty', '-m', `Change ${++n}`);
+    git(dev, 'push', 'origin', 'main');
     return git(dev, 'rev-parse', 'HEAD');
   };
   const start = (...a: string[]) => {
     const p = spawn('bash', [join(repo, 'scripts/deploy.sh'), ...a], { env, cwd: repo });
-    const r: { p: typeof p; out: string; done: Promise<{ code: number; out: string }> } = { p, out: '', done: once(p, 'close').then(([code]) => ({ code: code as number, out: r.out })) };
-    for (const o of [p.stdout, p.stderr]) o.setEncoding('utf8').on('data', (d: string) => { r.out += d; });
+    const r: { p: typeof p; out: string; done: Promise<{ code: number; out: string }> } = {
+      p,
+      out: '',
+      done: once(p, 'close').then(([code]) => ({ code: code as number, out: r.out })),
+    };
+    for (const o of [p.stdout, p.stderr])
+      o.setEncoding('utf8').on('data', (d: string) => {
+        r.out += d;
+      });
     return r;
   };
   const deploy = (...a: string[]) => start(...a).done;
-  const read = (f: string) => { try { return readFileSync(f, 'utf8').trim(); } catch { return ''; } };
+  const read = (f: string) => {
+    try {
+      return readFileSync(f, 'utf8').trim();
+    } catch {
+      return '';
+    }
+  };
   const running = () => JSON.parse(read(join(fake, 'running')) || 'null') as { pid: number; image: string } | null;
   const status = async () => (await fetch(`http://127.0.0.1:${port}/status`)).json() as Promise<any>;
   const code = async (path: string) => (await fetch(`http://127.0.0.1:${port}${path}`)).status;
   const sockets: WebSocket[] = [];
   /** Someone in a match, and what has happened to them since. */
   const play = async () => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), p = { ws, room: null as any, views: 0, closed: 0 };
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const p = { ws, room: null as any, views: 0, closed: 0 };
     sockets.push(ws);
-    ws.on('message', d => { const m = JSON.parse(String(d)); if (m.t === 'room') p.room = m.room; else if (m.t === 'view' || m.t === 'v') p.views++; });
-    ws.on('close', c => { p.closed = c; }); ws.on('error', () => {});
+    ws.on('message', d => {
+      const m = JSON.parse(String(d));
+      if (m.t === 'room') p.room = m.room;
+      else if (m.t === 'view' || m.t === 'v') p.views++;
+    });
+    ws.on('close', c => {
+      p.closed = c;
+    });
+    ws.on('error', () => {});
     await once(ws, 'open');
-    ws.send(JSON.stringify({ t: 'join', protocol: PROTOCOL, name: 'Ann', code: 'DEP', token: '' })); await until(() => p.room);
-    ws.send(JSON.stringify({ t: 'pick', game: 'boom-party' })); await until(() => p.room.phase === 'setup');
-    ws.send(JSON.stringify({ t: 'start' })); await until(() => p.views > 5);
+    ws.send(JSON.stringify({ t: 'join', protocol: PROTOCOL, name: 'Ann', code: 'DEP', token: '' }));
+    await until(() => p.room);
+    ws.send(JSON.stringify({ t: 'pick', game: 'boom-party' }));
+    await until(() => p.room.phase === 'setup');
+    ws.send(JSON.stringify({ t: 'start' }));
+    await until(() => p.views > 5);
     return p;
   };
   return {
-    top, repo, push, start, deploy, running, status, code, play, port,
-    at: (f: string) => read(join(repo, f)), kept: () => readdirSync(join(repo, 'releases')).filter(f => f.includes('-')).sort(),
-    tag: (t: string) => read(join(fake, 'tags', t)), phase: () => JSON.parse(read(join(repo, 'logs/deploy.json')) || '{}').phase as string,
+    top,
+    repo,
+    push,
+    start,
+    deploy,
+    running,
+    status,
+    code,
+    play,
+    port,
+    at: (f: string) => read(join(repo, f)),
+    kept: () =>
+      readdirSync(join(repo, 'releases'))
+        .filter(f => f.includes('-'))
+        .sort(),
+    tag: (t: string) => read(join(fake, 'tags', t)),
+    phase: () => JSON.parse(read(join(repo, 'logs/deploy.json')) || '{}').phase as string,
     clone: () => git(top, 'clone', origin, repo),
-    end() { for (const ws of sockets) ws.terminate(); const r = running(); if (r) try { process.kill(r.pid, 'SIGKILL'); } catch {} rmSync(top, { recursive: true, force: true }); },
+    end() {
+      for (const ws of sockets) ws.terminate();
+      const r = running();
+      if (r) {
+        try {
+          process.kill(r.pid, 'SIGKILL');
+        } catch {}
+      }
+      rmSync(top, { recursive: true, force: true });
+    },
   };
 }
-const until = async (is: () => unknown) => { for (const end = Date.now() + 15_000; !await is();) { if (Date.now() > end) throw new Error('it never happened: ' + is); await new Promise(r => setTimeout(r, 20)); } };
-const A = id('a'), B = id('b'), C = id('c'), S = id('1'), T = id('2');
+const until = async (is: () => unknown) => {
+  for (const end = Date.now() + 15_000; !(await is());) {
+    if (Date.now() > end) throw new Error('it never happened: ' + is);
+    await new Promise(r => setTimeout(r, 20));
+  }
+};
+const A = id('a');
+const B = id('b');
+const C = id('c');
+const S = id('1');
+const T = id('2');
 const opts = { timeout: 120_000, skip: missing.length ? `needs ${missing}` : false };
 
 describe('scripts/deploy.sh', { concurrency: true }, () => {
-test('a new page goes live at once during a match, even when told to wait, and can be taken back', opts, async () => {
-  const t = await setUp();
-  try {
-    const first = t.push({ build: A, server: S }); t.clone();
-    let r = await t.deploy(); assert.equal(r.code, 0, r.out); assert.match(r.out, /nothing is running/);
-    const ann = await t.play(), was = t.running();
-    for (const [flag, build] of [['--when-empty', B], ['--drain', C]] as const) {
-      t.push({ build, server: S });
-      r = await t.deploy(flag); assert.equal(r.code, 0, r.out); assert.match(r.out, /Only the page changed/);
-      assert.equal((await t.status()).build, build);
+  test('a new page goes live at once during a match, even when told to wait, and can be taken back', opts, async () => {
+    const t = await setUp();
+    try {
+      const first = t.push({ build: A, server: S });
+      t.clone();
+      let r = await t.deploy();
+      assert.equal(r.code, 0, r.out);
+      assert.match(r.out, /nothing is running/);
+      const ann = await t.play();
+      const was = t.running();
+      for (const [flag, build] of [
+        ['--when-empty', B],
+        ['--drain', C],
+      ] as const) {
+        t.push({ build, server: S });
+        r = await t.deploy(flag);
+        assert.equal(r.code, 0, r.out);
+        assert.match(r.out, /Only the page changed/);
+        assert.equal((await t.status()).build, build);
+      }
+      r = await t.deploy();
+      assert.match(r.out, /Nothing that is live changed/);
+      const seen = ann.views;
+      await until(() => ann.views > seen + 20);
+      assert.deepEqual(
+        [t.running(), ann.closed, ann.room.phase, (await t.status()).rooms, (await t.status()).draining],
+        [was, 0, 'match', 1, undefined],
+      );
+      assert.deepEqual(
+        [await t.code(`/assets/part-${C}.js`), await t.code(`/assets/part-${A}.js`), t.phase()],
+        [200, 200, 'live'],
+      );
+      assert.equal(t.at('.git/deployed-server'), first);
+      assert.equal(t.at('.git/deployed-page'), t.at('.git/deployed'));
+      assert.notEqual(t.at('.git/deployed'), first);
+      assert.equal(t.tag('games-game'), was!.image, 'the image to start by hand is still the one that runs');
+      // The same file is on the disk once.
+      assert.equal(
+        statSync(join(t.repo, `releases/${C}-${S}/assets/song.mp3`)).ino,
+        statSync(join(t.repo, `releases/${A}-${S}/assets/song.mp3`)).ino,
+      );
+
+      r = await t.deploy('--rollback', 'page');
+      assert.equal(r.code, 0, r.out);
+      assert.deepEqual([(await t.status()).build, t.running(), ann.closed], [B, was, 0]);
+      assert.match(
+        (await t.deploy('--status')).out,
+        new RegExp(`Page: +${B} from ${t.at('.git/deployed-page')}, before it ${C}`),
+      );
+      r = await t.deploy('--rollback', 'page');
+      assert.equal((await t.status()).build, C, 'and forward again');
+      r = await t.deploy('--rollback', 'server');
+      assert.equal(r.code, 1);
+      assert.match(r.out, /no server to go back to/);
+    } finally {
+      t.end();
     }
-    r = await t.deploy();
-    assert.match(r.out, /Nothing that is live changed/);
-    const seen = ann.views; await until(() => ann.views > seen + 20);
-    assert.deepEqual([t.running(), ann.closed, ann.room.phase, (await t.status()).rooms, (await t.status()).draining], [was, 0, 'match', 1, undefined]);
-    assert.deepEqual([await t.code(`/assets/part-${C}.js`), await t.code(`/assets/part-${A}.js`), t.phase()], [200, 200, 'live']);
-    assert.equal(t.at('.git/deployed-server'), first); assert.equal(t.at('.git/deployed-page'), t.at('.git/deployed')); assert.notEqual(t.at('.git/deployed'), first);
-    assert.equal(t.tag('games-game'), was!.image, 'the image to start by hand is still the one that runs');
-    // The same file is on the disk once.
-    assert.equal(statSync(join(t.repo, `releases/${C}-${S}/assets/song.mp3`)).ino, statSync(join(t.repo, `releases/${A}-${S}/assets/song.mp3`)).ino);
+  });
 
-    r = await t.deploy('--rollback', 'page'); assert.equal(r.code, 0, r.out);
-    assert.deepEqual([(await t.status()).build, t.running(), ann.closed], [B, was, 0]);
-    assert.match((await t.deploy('--status')).out, new RegExp(`Page: +${B} from ${t.at('.git/deployed-page')}, before it ${C}`));
-    r = await t.deploy('--rollback', 'page'); assert.equal((await t.status()).build, C, 'and forward again');
-    r = await t.deploy('--rollback', 'server'); assert.equal(r.code, 1); assert.match(r.out, /no server to go back to/);
-  } finally { t.end(); }
-});
+  test(
+    'a new server waits for the rooms to close and brings its page, and a page is only for its own server',
+    opts,
+    async () => {
+      const t = await setUp();
+      try {
+        t.push({ build: A, server: S });
+        t.clone();
+        assert.equal((await t.deploy()).code, 0);
+        t.push({ build: B, server: S });
+        assert.equal((await t.deploy()).code, 0);
+        const ann = await t.play();
+        const was = t.running();
+        // Waiting, then stopped.
+        t.push({ build: C, server: T });
+        let d = t.start('--drain');
+        await until(() => t.phase() === 'waiting');
+        assert.equal((await t.status()).draining, true);
+        d.p.kill('SIGTERM');
+        assert.notEqual((await d.done).code, 0);
+        assert.deepEqual(
+          [(await t.status()).draining, (await t.status()).build, t.running(), t.tag('games-game'), t.phase()],
+          [undefined, B, was, was!.image, 'failed'],
+        );
+        // Waiting, then an admin says now.
+        d = t.start('--when-empty');
+        await until(() => t.phase() === 'waiting');
+        assert.match(d.out, /Replacing the server and the page together/);
+        const { commit, started } = JSON.parse(t.at('logs/deploy.json'));
+        const base = `http://127.0.0.1:${t.port}`;
+        const cookie = (
+          await fetch(base + '/admin/login', {
+            method: 'POST',
+            redirect: 'manual',
+            body: new URLSearchParams({ password: 'test' }),
+          })
+        ).headers
+          .get('set-cookie')!
+          .split(';')[0];
+        await until(
+          async () =>
+            (
+              await fetch(base + '/admin/deploy', {
+                method: 'POST',
+                headers: { cookie, 'x-apply-deploy': `${commit}-${started}` },
+              })
+            ).status === 202,
+        );
+        let r = await d.done;
+        assert.equal(r.code, 0, r.out);
+        assert.match(r.out, /immediate swap/);
+        assert.equal(ann.closed, 1012);
+        assert.notEqual(t.running()!.pid, was!.pid);
+        assert.deepEqual(
+          [(await t.status()).build, (await t.status()).server, await t.code(`/assets/part-${A}.js`)],
+          [C, T, 200],
+        );
+        // Back to the server before, which comes with the page it last had, not the one it was built with.
+        r = await t.deploy('--rollback', 'server');
+        assert.equal(r.code, 0, r.out);
+        assert.deepEqual([(await t.status()).build, (await t.status()).server], [B, S]);
+        // The server alone: the page's name stays, so nobody reloads.
+        t.push({ build: B, server: T });
+        r = await t.deploy();
+        assert.match(r.out, /The page stays the same/);
+        assert.deepEqual([(await t.status()).build, (await t.status()).server], [B, T]);
+      } finally {
+        t.end();
+      }
+    },
+  );
 
-test('a new server waits for the rooms to close and brings its page, and a page is only for its own server', opts, async () => {
-  const t = await setUp();
-  try {
-    t.push({ build: A, server: S }); t.clone(); assert.equal((await t.deploy()).code, 0);
-    t.push({ build: B, server: S }); assert.equal((await t.deploy()).code, 0);
-    const ann = await t.play(), was = t.running();
-    // Waiting, then stopped.
-    t.push({ build: C, server: T });
-    let d = t.start('--drain'); await until(() => t.phase() === 'waiting'); assert.equal((await t.status()).draining, true);
-    d.p.kill('SIGTERM'); assert.notEqual((await d.done).code, 0);
-    assert.deepEqual([(await t.status()).draining, (await t.status()).build, t.running(), t.tag('games-game'), t.phase()], [undefined, B, was, was!.image, 'failed']);
-    // Waiting, then an admin says now.
-    d = t.start('--when-empty'); await until(() => t.phase() === 'waiting'); assert.match(d.out, /Replacing the server and the page together/);
-    const { commit, started } = JSON.parse(t.at('logs/deploy.json')), base = `http://127.0.0.1:${t.port}`;
-    const cookie = (await fetch(base + '/admin/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ password: 'test' }) })).headers.get('set-cookie')!.split(';')[0];
-    await until(async () => (await fetch(base + '/admin/deploy', { method: 'POST', headers: { cookie, 'x-apply-deploy': `${commit}-${started}` } })).status === 202);
-    let r = await d.done; assert.equal(r.code, 0, r.out); assert.match(r.out, /immediate swap/);
-    assert.equal(ann.closed, 1012); assert.notEqual(t.running()!.pid, was!.pid);
-    assert.deepEqual([(await t.status()).build, (await t.status()).server, await t.code(`/assets/part-${A}.js`)], [C, T, 200]);
-    // Back to the server before, which comes with the page it last had, not the one it was built with.
-    r = await t.deploy('--rollback', 'server'); assert.equal(r.code, 0, r.out);
-    assert.deepEqual([(await t.status()).build, (await t.status()).server], [B, S]);
-    // The server alone: the page's name stays, so nobody reloads.
-    t.push({ build: B, server: T }); r = await t.deploy(); assert.match(r.out, /The page stays the same/); assert.deepEqual([(await t.status()).build, (await t.status()).server], [B, T]);
-  } finally { t.end(); }
-});
+  test('a server that does not start is put back with its page, and a failed build changes nothing', opts, async () => {
+    const t = await setUp();
+    try {
+      t.push({ build: A, server: S });
+      t.clone();
+      assert.equal((await t.deploy()).code, 0);
+      const good = t.push({ build: B, server: S });
+      assert.equal((await t.deploy()).code, 0);
+      const was = t.running();
+      t.push({ build: C, server: T, fails: true });
+      let r = await t.deploy();
+      assert.equal(r.code, 1);
+      assert.deepEqual([t.running(), (await t.status()).build], [was, B]);
+      t.push({ build: C, server: T, broken: true });
+      r = await t.deploy();
+      assert.equal(r.code, 2, r.out);
+      assert.match(r.out, /The previous version is back/);
+      assert.deepEqual(
+        [
+          (await t.status()).build,
+          (await t.status()).server,
+          t.at('.git/deployed'),
+          t.phase(),
+          existsSync(join(t.repo, `releases/live/${T}`)),
+        ],
+        [B, S, good, 'failed', false],
+      );
+      // A page the server won't take, as its files say another protocol.
+      t.push({ build: C, server: S });
+      mkdirSync(join(t.repo, `releases/${C}-${S}`));
+      writeFileSync(join(t.repo, `releases/${C}-${S}/release.json`), '{}');
+      r = await t.deploy();
+      assert.equal(r.code, 2, r.out);
+      assert.deepEqual([(await t.status()).build, t.at('.git/deployed')], [B, good]);
+    } finally {
+      t.end();
+    }
+  });
 
-test('a server that does not start is put back with its page, and a failed build changes nothing', opts, async () => {
-  const t = await setUp();
-  try {
-    t.push({ build: A, server: S }); t.clone(); assert.equal((await t.deploy()).code, 0);
-    const good = t.push({ build: B, server: S }); assert.equal((await t.deploy()).code, 0);
-    const was = t.running();
-    t.push({ build: C, server: T, fails: true });
-    let r = await t.deploy(); assert.equal(r.code, 1); assert.deepEqual([t.running(), (await t.status()).build], [was, B]);
-    t.push({ build: C, server: T, broken: true });
-    r = await t.deploy(); assert.equal(r.code, 2, r.out); assert.match(r.out, /The previous version is back/);
-    assert.deepEqual([(await t.status()).build, (await t.status()).server, t.at('.git/deployed'), t.phase(), existsSync(join(t.repo, `releases/live/${T}`))], [B, S, good, 'failed', false]);
-    // A page the server won't take, as its files say another protocol.
-    t.push({ build: C, server: S }); mkdirSync(join(t.repo, `releases/${C}-${S}`)); writeFileSync(join(t.repo, `releases/${C}-${S}/release.json`), '{}');
-    r = await t.deploy(); assert.equal(r.code, 2, r.out); assert.deepEqual([(await t.status()).build, t.at('.git/deployed')], [B, good]);
-  } finally { t.end(); }
-});
-
-test('it replaces both when it cannot be sure, and starts from a server from before there were releases', opts, async () => {
-  const t = await setUp();
-  try {
-    t.push({ build: A, server: '', old: true }); t.clone(); assert.equal((await t.deploy()).code, 0);
-    let pid = t.running()!.pid;
-    const deploy = async (src: Src, says: RegExp, swapped: boolean) => {
-      t.push(src); const r = await t.deploy(); assert.equal(r.code, 0, r.out); assert.match(r.out, says);
-      assert.equal(t.running()!.pid !== pid, swapped, r.out); pid = t.running()!.pid;
-    };
-    await deploy({ build: B, server: S }, /together: the live version doesn't say what it is/, true);
-    assert.equal(await t.code(`/assets/part-${A}.js`), 200, 'pages from before keep their parts');
-    await deploy({ build: C, server: S }, /Only the page changed/, false);
-    await deploy({ build: C, server: S, compose: 'b' }, /settings changed. The page stays/, true);
-    await deploy({ build: A, server: S, protocol: PROTOCOL + 1, compose: 'b' }, /can't play together/, true);
-    const r = await t.deploy('--full'); assert.match(r.out, /asked to/); assert.notEqual(t.running()!.pid, pid);
-    // Pages nobody has had for two weeks go, but never the live one or the way back.
-    const long = new Date(Date.now() - 20 * 864e5);
-    for (const d of t.kept()) utimesSync(join(t.repo, 'releases', d), long, long);
-    t.push({ build: id('d'), server: S, protocol: PROTOCOL, compose: 'b' }); assert.equal((await t.deploy()).code, 0);
-    assert.ok(t.kept().includes(`${id('d')}-${S}`)); assert.ok(!t.kept().includes(`old-${A}`)); assert.ok(t.kept().length < 4, String(t.kept()));
-  } finally { t.end(); }
-});
+  test(
+    'it replaces both when it cannot be sure, and starts from a server from before there were releases',
+    opts,
+    async () => {
+      const t = await setUp();
+      try {
+        t.push({ build: A, server: '', old: true });
+        t.clone();
+        assert.equal((await t.deploy()).code, 0);
+        let pid = t.running()!.pid;
+        const deploy = async (src: Src, says: RegExp, swapped: boolean) => {
+          t.push(src);
+          const r = await t.deploy();
+          assert.equal(r.code, 0, r.out);
+          assert.match(r.out, says);
+          assert.equal(t.running()!.pid !== pid, swapped, r.out);
+          pid = t.running()!.pid;
+        };
+        await deploy({ build: B, server: S }, /together: the live version doesn't say what it is/, true);
+        assert.equal(await t.code(`/assets/part-${A}.js`), 200, 'pages from before keep their parts');
+        await deploy({ build: C, server: S }, /Only the page changed/, false);
+        await deploy({ build: C, server: S, compose: 'b' }, /settings changed. The page stays/, true);
+        await deploy({ build: A, server: S, protocol: PROTOCOL + 1, compose: 'b' }, /can't play together/, true);
+        const r = await t.deploy('--full');
+        assert.match(r.out, /asked to/);
+        assert.notEqual(t.running()!.pid, pid);
+        // Pages nobody has had for two weeks go, but never the live one or the way back.
+        const long = new Date(Date.now() - 20 * 864e5);
+        for (const d of t.kept()) utimesSync(join(t.repo, 'releases', d), long, long);
+        t.push({ build: id('d'), server: S, protocol: PROTOCOL, compose: 'b' });
+        assert.equal((await t.deploy()).code, 0);
+        assert.ok(t.kept().includes(`${id('d')}-${S}`));
+        assert.ok(!t.kept().includes(`old-${A}`));
+        assert.ok(t.kept().length < 4, String(t.kept()));
+      } finally {
+        t.end();
+      }
+    },
+  );
 });

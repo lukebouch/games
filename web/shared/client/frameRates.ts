@@ -9,19 +9,25 @@ export class FrameCounter {
   private min = Infinity;
   private max = 0;
 
-  constructor(ms: number) { this.start = this.sample = ms; }
+  constructor(ms: number) {
+    this.start = this.sample = ms;
+  }
 
   frame(ms: number): FrameRates | undefined {
     this.frames++;
     this.total++;
     if (ms - this.sample < 500) return;
-    const rate = this.frames * 1000 / (ms - this.sample);
+    const rate = (this.frames * 1000) / (ms - this.sample);
     this.min = Math.min(this.min, rate);
     this.max = Math.max(this.max, rate);
     this.frames = 0;
     this.sample = ms;
     if (ms - this.start < 5000) return;
-    const rates = { min: Math.round(this.min), max: Math.round(this.max), avg: Math.round(this.total * 1000 / (ms - this.start)) };
+    const rates = {
+      min: Math.round(this.min),
+      max: Math.round(this.max),
+      avg: Math.round((this.total * 1000) / (ms - this.start)),
+    };
     this.start = ms;
     this.total = this.max = 0;
     this.min = Infinity;
@@ -42,27 +48,48 @@ export class FrameTimes {
   private timed = 0;
   private spent = 0;
   /** `most` frames are kept for the percentiles; any past that still count towards the rest. */
-  constructor(most = 4096) { this.times = new Float32Array(most); this.sorted = new Float32Array(most); }
+  constructor(most = 4096) {
+    this.times = new Float32Array(most);
+    this.sorted = new Float32Array(most);
+  }
   /** `interval` is ms since the frame before; `sim` and `render` ms of main-thread work on this one. */
   frame(interval: number, sim: number, render: number) {
     if (this.n < this.times.length) this.times[this.n++] = interval;
     if (interval > 50) this.slow++;
-    this.frames++; this.sim += sim; this.render += render; this.spent += interval;
+    this.frames++;
+    this.sim += sim;
+    this.render += render;
+    this.spent += interval;
   }
   /** How long the graphics card took over one frame, whenever that comes back. */
-  gpuTime(ms: number) { this.gpu += ms; this.timed++; }
+  gpuTime(ms: number) {
+    this.gpu += ms;
+    this.timed++;
+  }
   /** What the window held, then starts another. Null if no frame was drawn. */
   take(): { p: [number, number, number]; slow: number; cpu: [number, number]; gpu?: number; fps: number } | null {
     const { n, frames } = this;
-    if (!frames) { this.reset(); return null; }
+    if (!frames) {
+      this.reset();
+      return null;
+    }
     const s = this.sorted.subarray(0, n);
-    s.set(this.times.subarray(0, n)); s.sort();
+    s.set(this.times.subarray(0, n));
+    s.sort();
     const at = (q: number) => round(s[Math.min(n - 1, Math.max(0, Math.ceil(q * n) - 1))]);
-    const out = { p: [at(0.5), at(0.95), at(0.99)] as [number, number, number], slow: this.slow, cpu: [round(this.sim / frames), round(this.render / frames)] as [number, number], ...(this.timed && { gpu: round(this.gpu / this.timed) }), fps: this.spent > 0 ? Math.round(frames * 1000 / this.spent) : 0 };
+    const out = {
+      p: [at(0.5), at(0.95), at(0.99)] as [number, number, number],
+      slow: this.slow,
+      cpu: [round(this.sim / frames), round(this.render / frames)] as [number, number],
+      ...(this.timed && { gpu: round(this.gpu / this.timed) }),
+      fps: this.spent > 0 ? Math.round((frames * 1000) / this.spent) : 0,
+    };
     this.reset();
     return out;
   }
-  reset() { this.n = this.frames = this.slow = this.sim = this.render = this.gpu = this.timed = this.spent = 0; }
+  reset() {
+    this.n = this.frames = this.slow = this.sim = this.render = this.gpu = this.timed = this.spent = 0;
+  }
 }
 const round = (ms: number) => Math.round(ms * 10) / 10;
 
@@ -84,5 +111,7 @@ export class Refresh {
     this.best = Math.min(this.best, this.times[24]);
   }
   /** In Hz, or 0 until 120 frames have been seen. */
-  get hz() { return Number.isFinite(this.best) ? Math.round(1000 / this.best) : 0; }
+  get hz() {
+    return Number.isFinite(this.best) ? Math.round(1000 / this.best) : 0;
+  }
 }

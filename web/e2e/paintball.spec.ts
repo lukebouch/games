@@ -1,6 +1,21 @@
 // Choosing a gun, as a mouse and keyboard player does.
 import { MAP_NAMES } from '../games/paintball/rules.ts';
-import { colors, create, expect, hold, join, pad, painted, pick, settings, start, test, told, until, type Guest } from './kit.ts';
+import {
+  colors,
+  create,
+  expect,
+  hold,
+  join,
+  pad,
+  painted,
+  pick,
+  settings,
+  start,
+  test,
+  told,
+  until,
+  type Guest,
+} from './kit.ts';
 
 // Wait for the new lighting to draw. The fixture catches shader compiler errors, but
 // WebGL can reject a draw (e.g. sampling an attached texture) with only a warning.
@@ -12,7 +27,9 @@ async function checkFrame(g: Guest) {
   expect(error).toBe(0);
 }
 
-test('paintball takes the gun clicked in the menu before play, and E puts the guns up in the base', async ({ visit }) => {
+test('paintball takes the gun clicked in the menu before play, and E puts the guns up in the base', async ({
+  visit,
+}) => {
   const g = await visit('Host');
   await create(g);
   await pick(g, 'Paintball');
@@ -28,8 +45,8 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   // A narrow desktop window can leave an almost square field below the toolbar.
   const original = g.page.viewportSize()!;
   await g.page.setViewportSize({ width: 360, height: 432 });
-  await expect(menu.locator('.pb-guns button').last()).toBeInViewport({ ratio: .98 });
-  await expect(menu.locator('.go')).toBeInViewport({ ratio: .99 });
+  await expect(menu.locator('.pb-guns button').last()).toBeInViewport({ ratio: 0.98 });
+  await expect(menu.locator('.go')).toBeInViewport({ ratio: 0.99 });
   await g.page.setViewportSize(original);
   await menu.getByRole('button', { name: 'Controls', exact: true }).click();
   await expect(menu.getByText('Move', { exact: true })).toBeVisible();
@@ -46,10 +63,16 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   const cards = g.page.locator('.pb-pick');
   // Someone new is told how to move first, and never again once they have.
   await expect(g.page.locator('.pb-ask')).toHaveText('W A S D to move, mouse to look');
-  await until(g, () => g.last?.view.phase === 'play', async () => {});
+  await until(
+    g,
+    () => g.last?.view.phase === 'play',
+    async () => {},
+  );
   // Whichever way there is room, as some start against a wall.
   const moved = () => g.page.evaluate(() => !!localStorage.getItem('paintball:learned')?.includes('move'));
-  for (const k of ['KeyS', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyA']) if (!await moved()) await hold(g, [k], 350);
+  for (const k of ['KeyS', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyA']) {
+    if (!(await moved())) await hold(g, [k], 350);
+  }
   await expect(g.page.getByText('Press E to change your gun')).toBeVisible();
   expect(await g.page.evaluate(() => JSON.parse(localStorage.getItem('paintball:learned')!))).toContain('move');
   await expect(cards).toBeHidden();
@@ -60,7 +83,8 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await expect(cards).toBeHidden();
   // Only the first menu may move the camera. Escape opens the regular
   // pause menu on browsers which do not support pointer lock.
-  if (await g.page.evaluate(() => !!document.pointerLockElement)) await g.page.evaluate(() => document.exitPointerLock());
+  if (await g.page.evaluate(() => !!document.pointerLockElement))
+    await g.page.evaluate(() => document.exitPointerLock());
   else await g.page.keyboard.press('Escape');
   await expect(menu.locator('h2')).toHaveText('Paintball');
   await expect(g.page.locator('.pb-hud')).toBeVisible();
@@ -96,14 +120,19 @@ test('Elimination returns to the live ring and explains a late join before play'
 test('High and Ultra share daylight, and battery saver overrides the saved lighting', async ({ visit }) => {
   const g = await visit('Host', { deviceScaleFactor: 2, viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];
-  g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
+  g.page.on('request', r => {
+    if (r.url().includes('/assets/daylight-')) bakes.push(r.url());
+  });
   await create(g);
   await pick(g, 'Paintball');
   await settings(g);
   await g.page.getByRole('button', { name: 'Previous map' }).click();
   await expect(g.page.locator('#showcase h3')).toHaveText('Gold Rush Gulch');
   await start(g);
-  const menu = g.page.locator('.pb-menu'), box = g.page.locator('#options'), saver = box.getByRole('checkbox', { name: 'Battery saver' }), canvas = g.page.locator('canvas[aria-label="The field"]');
+  const menu = g.page.locator('.pb-menu');
+  const box = g.page.locator('#options');
+  const saver = box.getByRole('checkbox', { name: 'Battery saver' });
+  const canvas = g.page.locator('canvas[aria-label="The field"]');
   // From the menu over the game, into the settings dialog.
   await menu.getByRole('button', { name: 'Settings' }).click({ timeout: 30_000 });
   await expect(box.locator('#gameoptionshead')).toHaveText('Paintball');
@@ -117,7 +146,9 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   // SwiftShader can downscale again before Playwright gets a turn. Record actual canvas
   // sizes in the page, starting over when the battery saver changes the resolution cap.
   await canvas.evaluate((c: HTMLCanvasElement) => {
-    const measure = () => { c.dataset.peak = String(Math.max(Number(c.dataset.peak ?? 0), c.width / c.clientWidth)); };
+    const measure = () => {
+      c.dataset.peak = String(Math.max(Number(c.dataset.peak ?? 0), c.width / c.clientWidth));
+    };
     new MutationObserver(measure).observe(c, { attributes: true, attributeFilter: ['width'] });
     measure();
   });
@@ -135,9 +166,15 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   await checkFrame(g);
   expect(bakes).toHaveLength(1);
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
-  await saver.evaluate(input => input.addEventListener('change', () => {
-    delete document.querySelector<HTMLCanvasElement>('canvas[aria-label="The field"]')!.dataset.peak;
-  }, { once: true }));
+  await saver.evaluate(input =>
+    input.addEventListener(
+      'change',
+      () => {
+        delete document.querySelector<HTMLCanvasElement>('canvas[aria-label="The field"]')!.dataset.peak;
+      },
+      { once: true },
+    ),
+  );
   await saver.check();
   await expect(blur).toBeDisabled();
   await expect(blur).toHaveValue('0');
@@ -154,16 +191,21 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   expect(bakes).toHaveLength(1);
 });
 
-test('a lighting they chose that is too slow is lowered a step at a time, only when they say so, and never blurs', async ({ visit }) => {
+test('a lighting they chose that is too slow is lowered a step at a time, only when they say so, and never blurs', async ({
+  visit,
+}) => {
   // Drawn without a graphics card this is slow whatever the machine.
-  const g = await visit('Host', { deviceScaleFactor: 1.5, viewport: { width: 1000, height: 640 } }), slowly = { timeout: 120_000 };
+  const g = await visit('Host', { deviceScaleFactor: 1.5, viewport: { width: 1000, height: 640 } });
+  const slowly = { timeout: 120_000 };
   await create(g);
   await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"High"'));
   await pick(g, 'Paintball');
   await start(g);
   const chosen = () => g.page.evaluate(() => localStorage.getItem('paintball:lighting'));
-  const sharp = () => g.page.locator('canvas[aria-label="The field"]').evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
-  const menu = g.page.locator('.pb-menu'), box = g.page.getByRole('dialog', { name: 'Your game is running slowly' });
+  const sharp = () =>
+    g.page.locator('canvas[aria-label="The field"]').evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
+  const menu = g.page.locator('.pb-menu');
+  const box = g.page.getByRole('dialog', { name: 'Your game is running slowly' });
   await menu.getByRole('button', { name: /to play$/ }).click({ timeout: 60_000 });
   // It comes up over play, on its own, with the mouse let go to click it.
   await expect(box).toBeVisible(slowly);
@@ -190,7 +232,9 @@ test('a lighting they chose that is too slow is lowered a step at a time, only w
 test('saved Ultra renders Lantern Express at night without fetching daylight', async ({ visit }) => {
   const g = await visit('Host', { viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];
-  g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
+  g.page.on('request', r => {
+    if (r.url().includes('/assets/daylight-')) bakes.push(r.url());
+  });
   await create(g);
   await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"Ultra"'));
   await pick(g, 'Paintball');
@@ -201,7 +245,10 @@ test('saved Ultra renders Lantern Express at night without fetching daylight', a
   await expect(g.page.locator('#showcase h3')).toHaveText('Lantern Express');
   await g.page.getByRole('combobox', { name: 'Time of day' }).selectOption({ label: 'Night' });
   await start(g);
-  await g.page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
+  await g.page
+    .locator('.pb-menu')
+    .getByRole('button', { name: /to play$/ })
+    .click();
   await expect.poll(() => painted(g), { timeout: 60_000 }).toBeGreaterThan(10);
   await checkFrame(g);
   expect(bakes).toEqual([]);
@@ -212,7 +259,8 @@ test('a post darkens a nearby wall without casting a halo on a distant one', asy
   // Use the real WebGL pass with no cast shadows, texture or player motion.
   const { build } = await import('vite');
   const bundle = await build({
-    configFile: false, logLevel: 'error',
+    configFile: false,
+    logLevel: 'error',
     build: { write: false, rolldownOptions: { input: './e2e/paintball-contact.ts' } },
   });
   if (!('output' in bundle)) throw new Error('Expected one contact shading fixture');
@@ -241,11 +289,16 @@ test('Alpine Pass opens on the northern lights with reduced motion and returns t
   await checkFrame(g);
 });
 
-test('paintball shows the basics for the device in use, and keeps the rest under More, which stays open', async ({ visit }) => {
+test('paintball shows the basics for the device in use, and keeps the rest under More, which stays open', async ({
+  visit,
+}) => {
   const g = await visit('Host', { pad: true });
   await create(g);
   await pick(g, 'Paintball');
-  const page = g.page.locator('#howto'), more = page.locator('details'), summary = more.locator('summary'), keys = page.locator('header .keys');
+  const page = g.page.locator('#howto');
+  const more = page.locator('details');
+  const summary = more.locator('summary');
+  const keys = page.locator('header .keys');
   await expect(page.locator('ol > li').filter({ visible: true })).toHaveCount(4);
   await expect(keys).toContainText('W');
   await expect(more).not.toHaveAttribute('open');
@@ -282,8 +335,13 @@ test('paintball shows the basics for the device in use, and keeps the rest under
   await expect(keys).toContainText('Move the mouse');
 });
 
-test('an admin turns things off on one player’s screen from the menu, and a player runs a benchmark from the settings', async ({ visit }) => {
-  const admin = await visit('Admin'), g = await visit('Player'), sent: { t: string }[] = [], heard: { t: string; o?: unknown }[] = [];
+test('an admin turns things off on one player’s screen from the menu, and a player runs a benchmark from the settings', async ({
+  visit,
+}) => {
+  const admin = await visit('Admin');
+  const g = await visit('Player');
+  const sent: { t: string }[] = [];
+  const heard: { t: string; o?: unknown }[] = [];
   g.page.on('websocket', ws => {
     ws.on('framesent', f => sent.push(JSON.parse(String(f.payload))));
     ws.on('framereceived', f => heard.push(JSON.parse(String(f.payload))));
@@ -293,7 +351,8 @@ test('an admin turns things off on one player’s screen from the menu, and a pl
   await join(g, await create(admin));
   await pick(admin, 'Paintball');
   await start(admin, [admin, g]);
-  const menu = admin.page.locator('.pb-menu'), theirs = g.page.locator('.pb-menu');
+  const menu = admin.page.locator('.pb-menu');
+  const theirs = g.page.locator('.pb-menu');
   await menu.getByRole('button', { name: 'Performance', exact: true }).click({ timeout: 30_000 });
   const water = menu.getByRole('switch', { name: 'Water for Player' });
   await expect(water).toBeChecked();
@@ -319,12 +378,20 @@ test('an admin turns things off on one player’s screen from the menu, and a pl
 });
 
 test('team wheel sends a keyboard order and a right-stick order, with named replies', async ({ visit }) => {
-  const g = await visit('Host', { pad: true }), page = g.page;
+  const g = await visit('Host', { pad: true });
+  const page = g.page;
   await create(g);
   await pick(g, 'Paintball');
   await start(g);
-  await page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
-  await until(g, () => g.last?.view.phase === 'play', async () => {});
+  await page
+    .locator('.pb-menu')
+    .getByRole('button', { name: /to play$/ })
+    .click();
+  await until(
+    g,
+    () => g.last?.view.phase === 'play',
+    async () => {},
+  );
   const wheel = page.locator('.pb-orders');
   await page.keyboard.down('KeyB');
   await expect(wheel).toBeVisible();
@@ -332,10 +399,18 @@ test('team wheel sends a keyboard order and a right-stick order, with named repl
   await expect(wheel.locator('.chosen')).toHaveText('1 Follow me');
   await page.keyboard.up('KeyB');
   await expect(wheel).toBeHidden();
-  await told(g, () => g.last?.own.reply?.order === 'Follow me' && g.last.own.reply.bots.length === 1, 'a teammate accepted');
+  await told(
+    g,
+    () => g.last?.own.reply?.order === 'Follow me' && g.last.own.reply.bots.length === 1,
+    'a teammate accepted',
+  );
   await expect(page.getByText(/^Follow me · .* on it$/)).toBeVisible();
   const at = g.last!.own.reply.at;
-  await until(g, s => s.view.tick > at + 60, async () => {});
+  await until(
+    g,
+    s => s.view.tick > at + 60,
+    async () => {},
+  );
   await page.evaluate(() => (window as any).fakePad.set([0, 0, 1, -0.3], [15]));
   await expect(wheel.locator('.chosen')).toHaveText('Attack here');
   await page.evaluate(() => (window as any).fakePad.set([0, 0, 0, 0], []));

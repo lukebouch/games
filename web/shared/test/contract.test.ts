@@ -5,70 +5,138 @@ import { games } from '../../games/server.ts';
 import { acornRush } from '../../kit/template/match.ts';
 import * as K from '../../kit/testing/contract.ts';
 
-const players = (v: any) => v.players, ack = (own: any) => own?.ack ?? 0;
+const players = (v: any) => v.players;
+const ack = (own: any) => own?.ack ?? 0;
 /** Wanders, changing direction now and then. */
 const way = (seq: number, id: number) => [1, 0, -1, 1, 0, 1, -1][(Math.floor(seq / 20) + id) % 7];
 const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
   'boom-party': {
-    play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), a: seq % 90 === 9, f: seq % 50 === 9, aim: seq / 10 }],
+    play: 'play',
+    roster: players,
+    ack,
+    robots: { robots: 7 },
+    colors: true,
+    inputs: (_v, _o, id, seq) => [
+      { seq, dx: way(seq, id), dy: way(seq, id + 2), a: seq % 90 === 9, f: seq % 50 === 9, aim: seq / 10 },
+    ],
   },
   'night-shift': {
-    play: 'play', roster: v => [v.guard, ...(v.thieves ?? [])].filter(Boolean), ack, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 3), a: seq % 70 > 50, b: seq % 110 === 5, c: seq % 300 === 5, aim: seq / 20 }],
-    watching: own => { assert.equal(own.role, 'spectator'); assert.ok(!('me' in own)); },
+    play: 'play',
+    roster: v => [v.guard, ...(v.thieves ?? [])].filter(Boolean),
+    ack,
+    colors: true,
+    inputs: (_v, _o, id, seq) => [
+      {
+        seq,
+        dx: way(seq, id),
+        dy: way(seq, id + 3),
+        a: seq % 70 > 50,
+        b: seq % 110 === 5,
+        c: seq % 300 === 5,
+        aim: seq / 20,
+      },
+    ],
+    watching: own => {
+      assert.equal(own.role, 'spectator');
+      assert.ok(!('me' in own));
+    },
   },
-  'paintball': {
-    play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
+  paintball: {
+    play: 'play',
+    roster: players,
+    ack,
+    robots: { robots: 7 },
+    colors: true,
     inputs: (_v, _o, id, seq) => [{ a: 'run', k: [[seq, seq % 30 ? 0 : 1, way(seq, id) * 100, 100, seq * 100, 0]] }],
     watching: own => assert.deepEqual(own, { ack: 0 }),
   },
-  'splashdown': {
-    play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
+  splashdown: {
+    play: 'play',
+    roster: players,
+    ack,
+    robots: { robots: 7 },
+    colors: true,
     inputs: (_v, _o, id, seq) => [{ a: 'run', k: [[seq, seq % 30 ? 0 : 1, way(seq, id) * 100, 100, seq * 100, 0]] }],
     watching: own => assert.deepEqual(own, { ack: 0 }),
   },
   // npm run new copies this one.
   'acorn-rush': {
-    play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
+    play: 'play',
+    roster: players,
+    ack,
+    robots: { robots: 7 },
+    colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), dash: seq % 60 === 3 }],
   },
   'hung-out-to-dry': {
-    play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, x: way(seq, id), y: way(seq, id + 2) / 2, boost: seq % 80 > 50, fire: seq % 60 === 3, roll: seq % 200 === 9 }],
+    play: 'play',
+    roster: players,
+    ack,
+    robots: { robots: 7 },
+    colors: true,
+    inputs: (_v, _o, id, seq) => [
+      {
+        seq,
+        x: way(seq, id),
+        y: way(seq, id + 2) / 2,
+        boost: seq % 80 > 50,
+        fire: seq % 60 === 3,
+        roll: seq % 200 === 9,
+      },
+    ],
     watching: own => assert.deepEqual(own, { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }),
   },
-  'jailbreak': {
-    play: 'play', roster: players, ack, robots: { robots: 3 }, colors: true,
+  jailbreak: {
+    play: 'play',
+    roster: players,
+    ack,
+    robots: { robots: 3 },
+    colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), hit: seq % 60 === 3 }],
   },
 };
 /** Known to be broken. Un-todo each when it is mended. */
-const TODO: Record<string, string[]> = {
-};
+const TODO: Record<string, string[]> = {};
 /** Garbage that gets through today. */
-const KNOWN: Record<string, RegExp> = {
-};
+const KNOWN: Record<string, RegExp> = {};
 
 const CHECKS: [keyof typeof K, string][] = [
-  ['joinsMidMatch', 'takes people who turn up at any point'], ['leavesAndRejoins', 'takes back people who drop out, reload or open another tab'],
-  ['removes', 'carries on without people who leave for good'], ['allLeave', 'survives an empty room'], ['everyoneReplaced', 'survives everyone being replaced'],
-  ['viewsAreSound', 'sends only sound views, whatever the settings'], ['spectatorsSee', 'shows spectators everything but secrets'],
-  ['robotIds', 'never numbers a robot like a person'], ['unpacks', 'gets back each view it packs for the wire'], ['colorsDiffer', 'dresses nobody the same'], ['hearsThroughLag', 'hears every input through lag'],
+  ['joinsMidMatch', 'takes people who turn up at any point'],
+  ['leavesAndRejoins', 'takes back people who drop out, reload or open another tab'],
+  ['removes', 'carries on without people who leave for good'],
+  ['allLeave', 'survives an empty room'],
+  ['everyoneReplaced', 'survives everyone being replaced'],
+  ['viewsAreSound', 'sends only sound views, whatever the settings'],
+  ['spectatorsSee', 'shows spectators everything but secrets'],
+  ['robotIds', 'never numbers a robot like a person'],
+  ['unpacks', 'gets back each view it packs for the wire'],
+  ['colorsDiffer', 'dresses nobody the same'],
+  ['hearsThroughLag', 'hears every input through lag'],
 ];
 /** What new games start from keeps them too, though it isn't one. */
 const all = [...games, acornRush];
 test('every game has a profile', () => assert.deepEqual(Object.keys(PROFILES).sort(), all.map(g => g.info.id).sort()));
 for (const game of all) {
-  const id = game.info.id, p: K.Profile = { game, ...PROFILES[id] };
+  const id = game.info.id;
+  const p: K.Profile = { game, ...PROFILES[id] };
   for (const [name, what] of CHECKS) {
     if (name === 'colorsDiffer' && !p.colors) continue;
-    test(`${id} ${what}`, { todo: TODO[name]?.includes(id) }, () => { (K[name] as (p: K.Profile) => unknown)(p); });
+    test(`${id} ${what}`, { todo: TODO[name]?.includes(id) }, () => {
+      (K[name] as (p: K.Profile) => unknown)(p);
+    });
   }
-  for (const part of ['raw', 'fields'] as const) test(`${id} survives garbage (${part})`, async t => {
-    const { tries, wrong } = K.survivesGarbage(p, part), known = (w: string) => !!KNOWN[id]?.test(w);
-    assert.ok(tries > 100);
-    if (KNOWN[id]) await t.test('even what is known to be mishandled', { todo: true }, () => assert.deepEqual(wrong.filter(known), []));
-    assert.deepEqual(wrong.filter(w => !known(w)), []);
-  });
+  for (const part of ['raw', 'fields'] as const)
+    test(`${id} survives garbage (${part})`, async t => {
+      const { tries, wrong } = K.survivesGarbage(p, part);
+      const known = (w: string) => !!KNOWN[id]?.test(w);
+      assert.ok(tries > 100);
+      if (KNOWN[id])
+        await t.test('even what is known to be mishandled', { todo: true }, () =>
+          assert.deepEqual(wrong.filter(known), []),
+        );
+      assert.deepEqual(
+        wrong.filter(w => !known(w)),
+        [],
+      );
+    });
 }

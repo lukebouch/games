@@ -4,14 +4,24 @@ import { clamp } from '../../kit/math.ts';
 import type { Input } from './input.ts';
 
 // Rules used by both sides: the server runs them, the client predicts with them.
-export const FLOOR = 0, BOX = 1, FIXED = 2;
-export const GHOST_SPEED = 6, HALF = 0.36;
-export const SPEED_UP = 0.15, SLOW_DOWN = 0.08; // seconds a tank takes to reach full speed, and to roll to a stop
-export const LOB_FLIGHT = 0.9, LOB_FUSE = 1.2, LOB_BLAST = 1, LOB_CHARGE = 1;
+export const FLOOR = 0;
+export const BOX = 1;
+export const FIXED = 2;
+export const GHOST_SPEED = 6;
+export const HALF = 0.36;
+export const SPEED_UP = 0.15;
+export const SLOW_DOWN = 0.08; // seconds a tank takes to reach full speed, and to roll to a stop
+export const LOB_FLIGHT = 0.9;
+export const LOB_FUSE = 1.2;
+export const LOB_BLAST = 1;
+export const LOB_CHARGE = 1;
 export const FLAME = 0.2; // seconds a blast stays deadly; it is drawn a little longer, fading out
 export const DIG = 2; // how far from a bomb bricks break; the blast itself can reach further
 // Turret shots bounce off everything solid, break nothing, and set off bombs. They go twice as fast as a Fast tank.
-export const SHOT_SPEED = 12, SHOT_RADIUS = 0.09, SHOT_BOUNCES = 2, SHOT_RELOAD = 1.5;
+export const SHOT_SPEED = 12;
+export const SHOT_RADIUS = 0.09;
+export const SHOT_BOUNCES = 2;
+export const SHOT_RELOAD = 1.5;
 export const BARREL = 0.45; // shots start this far out, at the end of the gun
 export const TANK_RADIUS = 0.4; // tanks are drawn round, so shots hit a circle; walls still see a square of HALF
 export const BOMB_RADIUS = 0.3; // how close to the middle of a bomb a shot has to come
@@ -23,35 +33,169 @@ export const RIM = 1; // how far outside the map ghosts ride
 export const MAX_PLAYERS = 8;
 
 // What the host can change before a match. Only the listed values are ever accepted.
-export const SIZES = [[19, 15], [25, 19], [31, 23], [37, 29]];
+export const SIZES = [
+  [19, 15],
+  [25, 19],
+  [31, 23],
+  [37, 29],
+];
 export const SETTINGS = {
-  robots: { label: 'Robots', value: -1, options: [[-1, '3, only when alone'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, '7']] },
-  skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
-  lives: { label: 'Lives', value: 1, options: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] },
-  friendly: { label: 'Friendly fire', value: 1, options: [[0, 'Off'], [1, 'On']] }, // whether your own bombs and shots can kill you
-  size: { label: 'Map size', value: 0, options: [[0, 'Small'], [1, 'Medium'], [2, 'Large'], [3, 'Huge']] },
-  boxes: { label: 'Brick walls', value: 0.36, options: [[0, 'None'], [0.3, 'Few'], [0.36, 'Normal'], [0.55, 'Lots']] }, // share of the map
-  steel: { label: 'Steel blocks', value: 0.16, options: [[0, 'None'], [0.095, 'Normal'], [0.16, 'Lots']] }, // share of the map
-  time: { label: 'Time limit', value: 180, options: [[60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min']] },
-  speed: { label: 'Tank speed', value: 6, options: [[3.7, 'Slow'], [4.8, 'Normal'], [6, 'Fast'], [7.5, 'Turbo']] },
-  bombs: { label: 'Bombs each', value: 5, options: [[0, 'Off, shooting only'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] },
-  blast: { label: 'Blast reach', value: 2, options: [[1, '1 square'], [2, '2 squares'], [3, '3 squares'], [4, '4 squares']] },
-  turrets: { label: 'Turrets', value: 1, options: [[0, 'Off'], [1, 'On']] },
-  fuse: { label: 'Bomb fuse', value: 2.6, options: [[2, 'Short'], [2.6, 'Normal'], [3.5, 'Long']] },
-  lobs: { label: 'Ghost bombs', value: 6, options: [[0, 'No ghosts'], [10, 'Rare'], [6, 'Normal'], [3, 'Frequent']] }, // seconds between lobs
+  robots: {
+    label: 'Robots',
+    value: -1,
+    options: [
+      [-1, '3, only when alone'],
+      [0, 'None'],
+      [1, '1'],
+      [2, '2'],
+      [3, '3'],
+      [5, '5'],
+      [7, '7'],
+    ],
+  },
+  skill: {
+    label: 'Robots are',
+    value: 1,
+    options: [
+      [0, 'Easy'],
+      [1, 'Normal'],
+      [2, 'Hard'],
+    ],
+  },
+  lives: {
+    label: 'Lives',
+    value: 1,
+    options: [
+      [1, '1'],
+      [2, '2'],
+      [3, '3'],
+      [5, '5'],
+      [10, '10'],
+    ],
+  },
+  friendly: {
+    label: 'Friendly fire',
+    value: 1,
+    options: [
+      [0, 'Off'],
+      [1, 'On'],
+    ],
+  }, // whether your own bombs and shots can kill you
+  size: {
+    label: 'Map size',
+    value: 0,
+    options: [
+      [0, 'Small'],
+      [1, 'Medium'],
+      [2, 'Large'],
+      [3, 'Huge'],
+    ],
+  },
+  boxes: {
+    label: 'Brick walls',
+    value: 0.36,
+    options: [
+      [0, 'None'],
+      [0.3, 'Few'],
+      [0.36, 'Normal'],
+      [0.55, 'Lots'],
+    ],
+  }, // share of the map
+  steel: {
+    label: 'Steel blocks',
+    value: 0.16,
+    options: [
+      [0, 'None'],
+      [0.095, 'Normal'],
+      [0.16, 'Lots'],
+    ],
+  }, // share of the map
+  time: {
+    label: 'Time limit',
+    value: 180,
+    options: [
+      [60, '1 min'],
+      [120, '2 min'],
+      [180, '3 min'],
+      [300, '5 min'],
+    ],
+  },
+  speed: {
+    label: 'Tank speed',
+    value: 6,
+    options: [
+      [3.7, 'Slow'],
+      [4.8, 'Normal'],
+      [6, 'Fast'],
+      [7.5, 'Turbo'],
+    ],
+  },
+  bombs: {
+    label: 'Bombs each',
+    value: 5,
+    options: [
+      [0, 'Off, shooting only'],
+      [1, '1'],
+      [2, '2'],
+      [3, '3'],
+      [5, '5'],
+      [10, '10'],
+    ],
+  },
+  blast: {
+    label: 'Blast reach',
+    value: 2,
+    options: [
+      [1, '1 square'],
+      [2, '2 squares'],
+      [3, '3 squares'],
+      [4, '4 squares'],
+    ],
+  },
+  turrets: {
+    label: 'Turrets',
+    value: 1,
+    options: [
+      [0, 'Off'],
+      [1, 'On'],
+    ],
+  },
+  fuse: {
+    label: 'Bomb fuse',
+    value: 2.6,
+    options: [
+      [2, 'Short'],
+      [2.6, 'Normal'],
+      [3.5, 'Long'],
+    ],
+  },
+  lobs: {
+    label: 'Ghost bombs',
+    value: 6,
+    options: [
+      [0, 'No ghosts'],
+      [10, 'Rare'],
+      [6, 'Normal'],
+      [3, 'Frequent'],
+    ],
+  }, // seconds between lobs
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
 /** The settings a match really uses. Without bombs, nothing can break bricks and guns are the only weapon. */
-export const inEffect = (s: Settings): Settings => s.bombs ? s : { ...s, boxes: 0, lobs: 0, turrets: 1 };
+export const inEffect = (s: Settings): Settings => (s.bombs ? s : { ...s, boxes: 0, lobs: 0, turrets: 1 });
 export const INFO: GameInfo = {
-  id: 'boom-party', name: 'Boom Party', players: [1, MAX_PLAYERS], settings: SETTINGS,
+  id: 'boom-party',
+  name: 'Boom Party',
+  players: [1, MAX_PLAYERS],
+  settings: SETTINGS,
   tagline: 'Blow your way out of your box.',
   about: 'Bomb through the bricks, trap the other tanks. Last tank standing wins. Alone, you play against robots.',
 };
 
 /** How many robots play when a match starts with this many people. */
-export const robotsFor = (s: Settings, people: number) => Math.min(Math.max(0, MAX_PLAYERS - people), s.robots < 0 ? (people === 1 ? 3 : 0) : s.robots);
+export const robotsFor = (s: Settings, people: number) =>
+  Math.min(Math.max(0, MAX_PLAYERS - people), s.robots < 0 ? (people === 1 ? 3 : 0) : s.robots);
 /** Robots' names, by their ids. */
 export const ROBOTS = ['Sprocket', 'Fizzle', 'Cinder', 'Rivet', 'Tinder', 'Gasket', 'Sparky', 'Clunk'];
 
@@ -59,12 +203,28 @@ export type Vec = { x: number; y: number };
 export type Phase = 'countdown' | 'play' | 'over';
 export type Life = 'alive' | 'dying' | 'ghost' | 'spectator';
 export type PlayerView = Vec & {
-  id: number; color: number; angle: number; go: number; life: Life;
-  cooldown: number; charge: number;
-  lives: number; kills: number; shield: number; // lives left, counting this one; seconds of shield left
-  aim: number; reload: number; // where the turret points, and seconds until it can fire
+  id: number;
+  color: number;
+  angle: number;
+  go: number;
+  life: Life;
+  cooldown: number;
+  charge: number;
+  lives: number;
+  kills: number;
+  shield: number; // lives left, counting this one; seconds of shield left
+  aim: number;
+  reload: number; // where the turret points, and seconds until it can fire
 };
-export type BombView = { id: number; color: number; cell: number; fuse: number; range: number; ghost: boolean; pass: number[] };
+export type BombView = {
+  id: number;
+  color: number;
+  cell: number;
+  fuse: number;
+  range: number;
+  ghost: boolean;
+  pass: number[];
+};
 export type Flight = Vec & { vx: number; vy: number; bounces: number };
 export type ShotView = Flight & { id: number; color: number };
 export type LobView = { id: number; color: number; from: Vec; cell: number; left: number };
@@ -77,12 +237,22 @@ export type GameEvent =
   | { e: 'lob'; cell: number };
 /** What everyone sees. */
 export type View = {
-  time: number; clock: number; phase: Phase; left: number; winner: number; solo: boolean;
-  players: PlayerView[]; bombs: BombView[]; lobs: LobView[]; shots: ShotView[]; events: GameEvent[];
+  time: number;
+  clock: number;
+  phase: Phase;
+  left: number;
+  winner: number;
+  solo: boolean;
+  players: PlayerView[];
+  bombs: BombView[];
+  lobs: LobView[];
+  shots: ShotView[];
+  events: GameEvent[];
   map?: { w: number; h: number; cells: number[] };
 };
 /**
- * `ack`: the last of their inputs that was used. `me`: their tank or ghost as the match has it, while it can move, which is
+ * `ack`: the last of their inputs that was used. `me`: their tank or ghost as the match has it, while it can move,
+ * which is
  * what their screen predicts from. Everyone's view has it only to the thousandth.
  */
 export type Own = { ack: number; me: (Body & { reload: number }) | null };
@@ -103,16 +273,25 @@ export const wire = {
     const tick = Math.round(v.time / TICK);
     return tick * TICK === v.time && 'time' in v && !('tick' in v) ? swap<WireView>(v, 'time', 'tick', tick) : v;
   },
-  unpack(w: View | WireView): View { return 'tick' in w ? swap<View>(w, 'tick', 'time', w.tick * TICK) : w; },
+  unpack(w: View | WireView): View {
+    return 'tick' in w ? swap<View>(w, 'tick', 'time', w.tick * TICK) : w;
+  },
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);
 
-/** What a bomb's picture makes of its fuse besides how much is left: whether it flashes, its spark, and how many of its 8 bars are lit. */
+/**
+ * What a bomb's picture makes of its fuse besides how much is left: whether it flashes, its spark, and how many of its
+ * 8 bars are lit.
+ */
 export function fuseLook(fuse: number, full: number) {
   const left = fuse / full;
   let lit = 0;
   while (lit < 8 && lit < left * 8) lit++;
-  return { hot: Math.sin((fuse * fuse * -6 + fuse * 2) * 4) > 0.2 || fuse < 0.2, spark: Math.floor(fuse * 10) % 2, lit };
+  return {
+    hot: Math.sin((fuse * fuse * -6 + fuse * 2) * 4) > 0.2 || fuse < 0.2,
+    spark: Math.floor(fuse * 10) % 2,
+    lit,
+  };
 }
 
 export type Body = Vec & { angle: number; go: number }; // go is the share of full speed it has built up
@@ -123,7 +302,9 @@ export function makeGrid(W: number, H: number) {
   const cellOf = (x: number, y: number) => Math.floor(y) * W + Math.floor(x);
   const center = (c: number): Vec => ({ x: (c % W) + 0.5, y: Math.floor(c / W) + 0.5 });
   function neighbors(c: number): number[] {
-    const x = c % W, y = Math.floor(c / W), out: number[] = [];
+    const x = c % W;
+    const y = Math.floor(c / W);
+    const out: number[] = [];
     if (x > 0) out.push(c - 1);
     if (x < W - 1) out.push(c + 1);
     if (y > 0) out.push(c - W);
@@ -137,7 +318,9 @@ export function makeGrid(W: number, H: number) {
     for (const c of dist.keys()) {
       const d = dist.get(c)!;
       if (d >= limit) continue;
-      for (const n of neighbors(c)) if (!dist.has(n) && open(n)) dist.set(n, d + 1);
+      for (const n of neighbors(c)) {
+        if (!dist.has(n) && open(n)) dist.set(n, d + 1);
+      }
     }
     return dist;
   }
@@ -146,7 +329,13 @@ export function makeGrid(W: number, H: number) {
   function blast(map: number[], cell: number, range: number) {
     const reach = flood(cell, c => map[c] === FLOOR, range);
     const boxes = new Set<number>();
-    for (const [c, d] of reach) if (d < DIG) for (const n of neighbors(c)) if (map[n] === BOX) boxes.add(n);
+    for (const [c, d] of reach) {
+      if (d < DIG) {
+        for (const n of neighbors(c)) {
+          if (map[n] === BOX) boxes.add(n);
+        }
+      }
+    }
     return { cells: [...reach.keys()], boxes: [...boxes] };
   }
 
@@ -160,11 +349,13 @@ export function makeGrid(W: number, H: number) {
       // Turning keeps its speed, but going back the way it came starts from a standstill.
       const angle = Math.atan2(dy, dx);
       if (Math.cos(angle - b.angle) < -0.5) b.go = 0;
-      b.go = Math.min(1, b.go + TICK / SPEED_UP); b.angle = angle;
+      b.go = Math.min(1, b.go + TICK / SPEED_UP);
+      b.angle = angle;
     } else {
       // With nothing held it rolls on the way it faces for a moment.
       if (!(b.go = Math.max(0, b.go - TICK / SLOW_DOWN))) return;
-      dx = Math.round(Math.cos(b.angle)); dy = Math.round(Math.sin(b.angle));
+      dx = Math.round(Math.cos(b.angle));
+      dy = Math.round(Math.sin(b.angle));
     }
     speed *= b.go;
     const solid = (x: number, y: number) => {
@@ -207,14 +398,31 @@ export function makeGrid(W: number, H: number) {
     // One axis at a time, so a shot can't slip diagonally between two walls. One that reaches a wall
     // turns at its face and comes back the rest of the way.
     let hits = 0;
-    const nx = s.x + s.vx * dt, ex = Math.sign(s.vx) * SHOT_RADIUS;
-    if (solid(nx + ex, s.y)) { s.x = 2 * (Math.floor(nx + ex) + (ex < 0 ? 1 : 0) - ex) - nx; s.vx = -s.vx; hits++; } else s.x = nx;
-    const ny = s.y + s.vy * dt, ey = Math.sign(s.vy) * SHOT_RADIUS;
-    if (solid(s.x, ny + ey)) { s.y = 2 * (Math.floor(ny + ey) + (ey < 0 ? 1 : 0) - ey) - ny; s.vy = -s.vy; hits++; } else s.y = ny;
+    const nx = s.x + s.vx * dt;
+    const ex = Math.sign(s.vx) * SHOT_RADIUS;
+    if (solid(nx + ex, s.y)) {
+      s.x = 2 * (Math.floor(nx + ex) + (ex < 0 ? 1 : 0) - ex) - nx;
+      s.vx = -s.vx;
+      hits++;
+    } else {
+      s.x = nx;
+    }
+    const ny = s.y + s.vy * dt;
+    const ey = Math.sign(s.vy) * SHOT_RADIUS;
+    if (solid(s.x, ny + ey)) {
+      s.y = 2 * (Math.floor(ny + ey) + (ey < 0 ? 1 : 0) - ey) - ny;
+      s.vy = -s.vy;
+      hits++;
+    } else {
+      s.y = ny;
+    }
     s.bounces -= hits;
     return hits;
   }
-  /** A new shot at the end of the barrel. It flies there from the middle of the tank, so a barrel poking into a wall can't shoot through it. */
+  /**
+   * A new shot at the end of the barrel. It flies there from the middle of the tank, so a barrel poking into a wall
+   * can't shoot through it.
+   */
   function fire(p: Vec, aim: number, map: number[]): Flight {
     const s = { x: p.x, y: p.y, vx: Math.cos(aim) * SHOT_SPEED, vy: Math.sin(aim) * SHOT_SPEED, bounces: SHOT_BOUNCES };
     for (let left = BARREL / SHOT_SPEED; left > 1e-9; left -= TICK) moveShot(s, Math.min(left, TICK), map);
@@ -223,8 +431,12 @@ export function makeGrid(W: number, H: number) {
 
   function moveGhost(b: Body, dx: number, dy: number) {
     const step = GHOST_SPEED * TICK;
-    const x0 = -RIM, x1 = W + RIM, y0 = -RIM, y1 = H + RIM;
-    const side = b.x === x0 || b.x === x1, flat = b.y === y0 || b.y === y1;
+    const x0 = -RIM;
+    const x1 = W + RIM;
+    const y0 = -RIM;
+    const y1 = H + RIM;
+    const side = b.x === x0 || b.x === x1;
+    const flat = b.y === y0 || b.y === y1;
     const nx = flat ? clamp(b.x + dx * step, x0, x1) : b.x;
     if (nx !== b.x) b.x = nx;
     else if (side) b.y = clamp(b.y + dy * step, y0, y1);
@@ -237,7 +449,8 @@ export function makeGrid(W: number, H: number) {
     return { x: 0, y: p.y <= -RIM ? 1 : -1 };
   }
   function toRim(b: Body) {
-    const d = [b.x, W - b.x, b.y, H - b.y], k = d.indexOf(Math.min(...d));
+    const d = [b.x, W - b.x, b.y, H - b.y];
+    const k = d.indexOf(Math.min(...d));
     if (k === 0) b.x = -RIM;
     else if (k === 1) b.x = W + RIM;
     else if (k === 2) b.y = -RIM;
@@ -249,25 +462,53 @@ export function makeGrid(W: number, H: number) {
     const dir = inward(p);
     const len = dir.x ? W : H;
     const want = (charge / LOB_CHARGE) * (len - 1);
-    let best = -1, bestD = Infinity;
+    let best = -1;
+    let bestD = Infinity;
     for (let i = 0; i < len; i++) {
       const x = dir.x ? (dir.x > 0 ? i : W - 1 - i) : clamp(Math.floor(p.x), 0, W - 1);
       const y = dir.y ? (dir.y > 0 ? i : H - 1 - i) : clamp(Math.floor(p.y), 0, H - 1);
       const c = y * W + x;
-      if (map[c] === FLOOR && Math.abs(i - want) < bestD) { best = c; bestD = Math.abs(i - want); }
+      if (map[c] === FLOOR && Math.abs(i - want) < bestD) {
+        best = c;
+        bestD = Math.abs(i - want);
+      }
     }
     return best;
   }
 
-  return { W, H, cellOf, center, neighbors, flood, blast, overlaps, moveTank, moveShot, fire, moveGhost, inward, toRim, lobTarget };
+  return {
+    W,
+    H,
+    cellOf,
+    center,
+    neighbors,
+    flood,
+    blast,
+    overlaps,
+    moveTank,
+    moveShot,
+    fire,
+    moveGhost,
+    inward,
+    toRim,
+    lobTarget,
+  };
 }
 
-export function generate(count: number, set: Settings = defaults(), rnd: () => number = Math.random): { grid: Grid; map: number[]; spawns: number[] } {
+export function generate(
+  count: number,
+  set: Settings = defaults(),
+  rnd: () => number = Math.random,
+): { grid: Grid; map: number[]; spawns: number[] } {
   let [W, H] = SIZES[set.size];
   for (let tries = 1; ; tries++) {
     // Crowded settings can be impossible to fit, so make room rather than retry forever.
-    if (tries % 100 === 0) { W += 2; H += 2; }
-    const grid = makeGrid(W, H), { neighbors, center, flood } = grid;
+    if (tries % 100 === 0) {
+      W += 2;
+      H += 2;
+    }
+    const grid = makeGrid(W, H);
+    const { neighbors, center, flood } = grid;
     const map: number[] = Array(W * H).fill(BOX);
     const pocket: number[] = Array(W * H).fill(0);
     const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
@@ -278,7 +519,9 @@ export function generate(count: number, set: Settings = defaults(), rnd: () => n
       const cells: number[] = [];
       let c = start;
       while (cells.length < size) {
-        map[c] = FLOOR; pocket[c] = id; cells.push(c);
+        map[c] = FLOOR;
+        pocket[c] = id;
+        cells.push(c);
         const ahead = neighbors(c).filter(n => free(n, id));
         const any = ahead.length ? ahead : cells.flatMap(k => neighbors(k).filter(n => free(n, id)));
         if (!any.length) break;
@@ -290,15 +533,28 @@ export function generate(count: number, set: Settings = defaults(), rnd: () => n
     let ok = true;
     for (let i = 0; i < count; i++) {
       // Best of several random spots keeps starts spread out without being predictable.
-      let best = -1, bestD = -1;
+      let best = -1;
+      let bestD = -1;
       for (let k = 0; k < 40; k++) {
         const c = random();
         if (!free(c, i + 1)) continue;
         const p = center(c);
-        const d = Math.min(99, ...spawns.map(s => { const q = center(s); return Math.hypot(p.x - q.x, p.y - q.y); }));
-        if (d > bestD) { best = c; bestD = d; }
+        const d = Math.min(
+          99,
+          ...spawns.map(s => {
+            const q = center(s);
+            return Math.hypot(p.x - q.x, p.y - q.y);
+          }),
+        );
+        if (d > bestD) {
+          best = c;
+          bestD = d;
+        }
       }
-      if (best < 0) { ok = false; break; }
+      if (best < 0) {
+        ok = false;
+        break;
+      }
       carve(best, set.blast + 4 + Math.floor(rnd() * 3), i + 1);
       spawns.push(best);
     }

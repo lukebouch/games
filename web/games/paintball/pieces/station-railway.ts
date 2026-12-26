@@ -4,28 +4,49 @@ import type { Kit } from '../../../engine/kit.ts';
 import { both } from '../../../engine/pieces/parts.ts';
 import type { Car, Track, TrackPoint } from '../../../engine/world.ts';
 
-const INK = '#182842', RED = '#e03c24', GOLD = '#ffc03b', CREAM = '#fff1d1', JADE = '#148772';
-const Y = 5.33, X = 8.25, Z = 5.25, R = 8 / Math.PI, STEP = 0.25;
+const INK = '#182842';
+const RED = '#e03c24';
+const GOLD = '#ffc03b';
+const CREAM = '#fff1d1';
+const JADE = '#148772';
+const Y = 5.33;
+const X = 8.25;
+const Z = 5.25;
+const R = 8 / Math.PI;
+const STEP = 0.25;
 
 // Start on the south straight, travelling east. Each quarter circle is four metres
 // long, so both the straights and the bends take a whole number of quarter-metre steps.
 function bend(corner: number, t: number, r = R): TrackPoint {
-  const angle = (corner + t) * Math.PI / 2;
-  return [(corner < 2 ? X : -X) + r * Math.sin(angle), Y, (corner === 0 || corner === 3 ? Z : -Z) + r * Math.cos(angle)];
+  const angle = ((corner + t) * Math.PI) / 2;
+  return [
+    (corner < 2 ? X : -X) + r * Math.sin(angle),
+    Y,
+    (corner === 0 || corner === 3 ? Z : -Z) + r * Math.cos(angle),
+  ];
 }
 
 function circuit(k: Kit): Track {
   const points: TrackPoint[] = [];
   for (let i = 0; i < 4; i++) {
     const previous = (i + 3) % 4;
-    const a = bend(previous, 1), b = bend(i, 0), n = 2 * (i % 2 ? Z : X) / STEP;
-    for (let j = 0; j < n; j++) points.push([a[0] + (b[0] - a[0]) * j / n, Y, a[2] + (b[2] - a[2]) * j / n]);
-    for (let j = 0; j < 4 / STEP; j++) points.push(bend(i, j * STEP / 4));
+    const a = bend(previous, 1);
+    const b = bend(i, 0);
+    const n = (2 * (i % 2 ? Z : X)) / STEP;
+    for (let j = 0; j < n; j++) points.push([a[0] + ((b[0] - a[0]) * j) / n, Y, a[2] + ((b[2] - a[2]) * j) / n]);
+    for (let j = 0; j < 4 / STEP; j++) points.push(bend(i, (j * STEP) / 4));
     // Two brass rails on an enamelled bed. Only bends need more than one piece.
-    for (const [radius, width, h, bottom, c] of [[R, 0.82, 0.15, -0.24, INK], [R - 0.33, 0.1, 0.09, -0.09, GOLD], [R + 0.33, 0.1, 0.09, -0.09, GOLD]] as const) {
+    for (const [radius, width, h, bottom, c] of [
+      [R, 0.82, 0.15, -0.24, INK],
+      [R - 0.33, 0.1, 0.09, -0.09, GOLD],
+      [R + 0.33, 0.1, 0.09, -0.09, GOLD],
+    ] as const) {
       const beam = ([ax, , az]: TrackPoint, [bx, , bz]: TrackPoint) => {
-        const dx = bx - ax, dz = bz - az;
-        k.deco(Math.hypot(dx, dz) + width * 0.17, h, width, c, (ax + bx) / 2, Y + bottom, (az + bz) / 2, { ry: Math.atan2(-dz, dx) });
+        const dx = bx - ax;
+        const dz = bz - az;
+        k.deco(Math.hypot(dx, dz) + width * 0.17, h, width, c, (ax + bx) / 2, Y + bottom, (az + bz) / 2, {
+          ry: Math.atan2(-dz, dx),
+        });
       };
       beam(bend(previous, 1, radius), bend(i, 0, radius));
       for (let j = 0; j < 6; j++) beam(bend(i, j / 6, radius), bend(i, (j + 1) / 6, radius));
@@ -48,13 +69,15 @@ function circuit(k: Kit): Track {
 export function stationRailway(k: Kit) {
   const track = circuit(k);
   for (const offset of [0, 2.7]) {
-    const [start, y, z] = track.points[0], x = start - offset;
+    const [start, y, z] = track.points[0];
+    const x = start - offset;
     const car: Car = { kind: 'train', x, y, z, yaw: 0, track, offset, lit: true };
     const box = (w: number, h: number, d: number, c: string, u: number, v: number, lit = false) =>
       k.deco(w, h, d, c, x + u, y + v, z, { glow: lit });
     // The faces are carved into both sides of one block so they read from the yard and the gallery.
     const passenger = (u: number, animal: 'fox' | 'rabbit' | 'bear') => {
-      const rabbit = animal === 'rabbit', coat = rabbit ? CREAM : animal === 'fox' ? '#ff8d26' : '#754336';
+      const rabbit = animal === 'rabbit';
+      const coat = rabbit ? CREAM : animal === 'fox' ? '#ff8d26' : '#754336';
       box(0.5, 0.33, 0.91, coat, u, 0.69);
       for (const s of both) {
         box(0.13, rabbit ? 0.24 : 0.14, 0.89, coat, u + s * 0.18, 1.02);

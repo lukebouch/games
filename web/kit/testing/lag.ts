@@ -17,7 +17,10 @@ export class Pipe<T> {
   private last = 0;
   private roll: () => number;
   private lag: Lag;
-  constructor(lag: Lag) { this.lag = lag; this.roll = dice(lag.seed ?? 7); }
+  constructor(lag: Lag) {
+    this.lag = lag;
+    this.roll = dice(lag.seed ?? 7);
+  }
   push(now: number, what: T) {
     const { delay, jitter = 0, stall } = this.lag;
     let at = now + delay + this.roll() * jitter;
@@ -29,7 +32,9 @@ export class Pipe<T> {
     const ready = this.queue.findIndex(q => q.at > now + 1e-9);
     return this.queue.splice(0, ready < 0 ? this.queue.length : ready).map(q => q.what);
   }
-  get size() { return this.queue.length; }
+  get size() {
+    return this.queue.length;
+  }
 }
 /** The browser's side. Each game's own predictor goes in here. */
 export type Client<View = any, Own = any> = {
@@ -44,15 +49,23 @@ export type Client<View = any, Own = any> = {
  */
 export function lagged(t: TestMatch, clients: Record<number, Client>, lag: Lag) {
   const links = Object.entries(clients).map(([id, client], i) => ({
-    id: Number(id), client, up: new Pipe<unknown>({ ...lag, seed: (lag.seed ?? 7) + i * 2 }), down: new Pipe<{ view: any; own: any }>({ ...lag, seed: (lag.seed ?? 7) + i * 2 + 1 }),
+    id: Number(id),
+    client,
+    up: new Pipe<unknown>({ ...lag, seed: (lag.seed ?? 7) + i * 2 }),
+    down: new Pipe<{ view: any; own: any }>({ ...lag, seed: (lag.seed ?? 7) + i * 2 + 1 }),
   }));
-  let now = 0, ticks = 0;
+  let now = 0;
+  let ticks = 0;
   return {
-    get now() { return now; },
+    get now() {
+      return now;
+    },
     run(seconds: number, each?: () => void) {
       for (let i = 0; i < Math.round(seconds / TICK) && !t.over; i++) {
         now += TICK;
-        for (const l of links) for (const data of l.up.take(now)) t.input(l.id, data);
+        for (const l of links) {
+          for (const data of l.up.take(now)) t.input(l.id, data);
+        }
         t.tick();
         if (++ticks % 2 === 0) t.seen(...links.map(l => l.id)).forEach((s, n) => links[n].down.push(now, s));
         for (const l of links) {

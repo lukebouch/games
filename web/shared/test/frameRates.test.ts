@@ -15,9 +15,12 @@ test('frame times give percentiles, slow frames and CPU per frame, then start af
   assert.equal(t.take(), null);
   for (let i = 0; i < 90; i++) t.frame(16, 3, 5);
   for (let i = 0; i < 8; i++) t.frame(40, 9, 5);
-  t.frame(60, 20, 5); t.frame(100, 40, 5);
+  t.frame(60, 20, 5);
+  t.frame(100, 40, 5);
   assert.deepEqual(t.take(), { p: [16, 40, 60], slow: 2, cpu: [4, 5], fps: 52 });
-  t.frame(20, 1, 2); t.gpuTime(7); t.gpuTime(8);
+  t.frame(20, 1, 2);
+  t.gpuTime(7);
+  t.gpuTime(8);
   assert.deepEqual(t.take(), { p: [20, 20, 20], slow: 0, cpu: [1, 2], gpu: 7.5, fps: 50 });
 });
 

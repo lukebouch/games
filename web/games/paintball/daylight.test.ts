@@ -16,14 +16,20 @@ for (const [id, name] of FILES.entries()) {
 
 function check(file: string, world: ReturnType<typeof worldOf>) {
   test(file + ' daylight matches the live field', () => {
-    const data: Daylight = JSON.parse(readFileSync(new URL(`./maps/light/daylight-${file}.json`, import.meta.url), 'utf8'));
-    const w = byDay(world), it = bake(w, true);
+    const data: Daylight = JSON.parse(
+      readFileSync(new URL(`./maps/light/daylight-${file}.json`, import.meta.url), 'utf8'),
+    );
+    const w = byDay(world);
+    const it = bake(w, true);
     let r = it.next();
     while (!r.done) r = it.next();
     const { solid, near, mid } = fieldParts(w, r.value);
     const parts = [...solid, ...near, ...mid];
     assert.equal(data.layout, layout(parts), `Run npm run daylight -- ${file.replace(/-defense$/, '')}`);
-    assert.equal(Buffer.from(data.surfaces, 'base64').length, parts.reduce((n, g) => n + g.getAttribute('position').count * 3, 0));
+    assert.equal(
+      Buffer.from(data.surfaces, 'base64').length,
+      parts.reduce((n, g) => n + g.getAttribute('position').count * 3, 0),
+    );
     assert.equal(Buffer.from(data.ground, 'base64').length, w.w * w.d * DENSITY ** 2 * 4);
   });
 }

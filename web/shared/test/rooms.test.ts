@@ -33,20 +33,29 @@ test('existing rooms and reconnects bypass creation limits, closing releases the
 
 test('waiting spectators can cancel, are notified once after join, and can wait again on crash', () => {
   const events: string[] = [];
-  const rooms = new RoomManager({ ...options, monitoring: {
-    follow: r => events.push('open ' + r.code), close: r => events.push('close ' + r.code),
-  } });
+  const rooms = new RoomManager({
+    ...options,
+    monitoring: {
+      follow: r => events.push('open ' + r.code),
+      close: r => events.push('close ' + r.code),
+    },
+  });
   const cancel = ok(rooms.wait('ABC', () => assert.fail()));
   for (let i = 1; i < MAX_SPECTATORS; i++) ok(rooms.wait('ABC', () => {}));
   assert.equal(typeof rooms.wait('ABC', () => {}), 'string');
   cancel();
-  ok(rooms.wait('ABC', r => {
-    events.push('watch ' + r.code);
-    r.watch({ send: () => {}, close: () => {
-      assert.equal(rooms.get('ABC'), undefined);
-      ok(rooms.wait('ABC', next => events.push('again ' + next.code)));
-    } });
-  }));
+  ok(
+    rooms.wait('ABC', r => {
+      events.push('watch ' + r.code);
+      r.watch({
+        send: () => {},
+        close: () => {
+          assert.equal(rooms.get('ABC'), undefined);
+          ok(rooms.wait('ABC', next => events.push('again ' + next.code)));
+        },
+      });
+    }),
+  );
   const { room } = ok(rooms.joinOrCreate('ABC', 'ip'));
   assert.deepEqual(events, ['open ABC']);
   ok(room.join('A', 'token', () => {}));
@@ -115,9 +124,20 @@ test('a failed restore is logged without blocking the remaining rooms', () => {
   const failures: unknown[] = [];
   const rooms = new RoomManager({
     ...options,
-    log: (_, event, fields) => { if (event === 'room.restore.failed') failures.push(fields?.room); },
+    log: (_, event, fields) => {
+      if (event === 'room.restore.failed') failures.push(fields?.room);
+    },
   });
-  rooms.restore([{ ...saved, code: 'BAD', get players(): never { throw Error('broken'); } }, saved]);
+  rooms.restore([
+    {
+      ...saved,
+      code: 'BAD',
+      get players(): never {
+        throw Error('broken');
+      },
+    },
+    saved,
+  ]);
   assert.deepEqual(failures, ['BAD']);
   assert.equal(rooms.size, 1);
   assert.ok(rooms.get('ABC'));

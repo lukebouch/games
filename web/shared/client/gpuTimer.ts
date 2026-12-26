@@ -1,5 +1,7 @@
-// Times what the graphics card spends on a frame, without waiting for it: a few queries take turns, and each is read a frame
-// or more later once the browser says its answer is there. A disjoint reading (the card was reset, or its clock jumped) is dropped.
+// Times what the graphics card spends on a frame, without waiting for it: a few queries take turns, and each is read a
+// frame
+// or more later once the browser says its answer is there. A disjoint reading (the card was reset, or its clock jumped)
+// is dropped.
 
 type Ext = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
 const QUERIES = 4;
@@ -15,10 +17,14 @@ export class GpuTimer {
   constructor(gl: WebGLRenderingContext | WebGL2RenderingContext) {
     // WebGL 1's own extension is gone from every browser, so only WebGL 2 is timed.
     const two = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
-    const ext = two ? gl.getExtension('EXT_disjoint_timer_query_webgl2') as Ext | null : null;
+    const ext = two ? (gl.getExtension('EXT_disjoint_timer_query_webgl2') as Ext | null) : null;
     if (two && ext) {
-      this.gl = gl; this.ext = ext;
-      for (let i = 0; i < QUERIES; i++) { const q = gl.createQuery(); if (q) this.free.push(q); }
+      this.gl = gl;
+      this.ext = ext;
+      for (let i = 0; i < QUERIES; i++) {
+        const q = gl.createQuery();
+        if (q) this.free.push(q);
+      }
     }
     this.ok = !!this.free.length;
   }
@@ -36,7 +42,8 @@ export class GpuTimer {
   }
   /** Hands on the oldest answer, if it has come. Never waits for one. */
   poll(got: { gpuTime(ms: number): void }) {
-    const gl = this.gl, q = this.pending[0];
+    const gl = this.gl;
+    const q = this.pending[0];
     if (!gl || !q || this.active) return;
     if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return;
     if (gl.getParameter(this.ext!.GPU_DISJOINT_EXT)) {

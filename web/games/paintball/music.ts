@@ -1,12 +1,27 @@
-// The music, on both sides. It is recorded (recordings.ts), so there are no notes, only the key for sounds to be in tune with.
+// The music, on both sides. It is recorded (recordings.ts), so there are no notes, only the key for sounds to be in
+// tune with.
 import { register, type Style } from '../../shared/music.ts';
 
-declare module '../../shared/music.ts' { interface Modes { skirmish: true; skirmishEnd: true } }
+declare module '../../shared/music.ts' {
+  interface Modes {
+    skirmish: true;
+    skirmishEnd: true;
+  }
+}
 
-const aboveTheClouds = { name: 'above-the-clouds', bpm: 96, root: 50, loop: 3528000 / 44100, scale: [0, 2, 4, 6, 7, 9, 11] } as const;
+const aboveTheClouds = {
+  name: 'above-the-clouds',
+  bpm: 96,
+  root: 50,
+  loop: 3528000 / 44100,
+  scale: [0, 2, 4, 6, 7, 9, 11],
+} as const;
 const warpath = { name: 'warpath', bpm: 126, root: 50, loop: 2688000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] } as const;
 
-/** Each map's song, in the order of MAP_NAMES. The seed of a cue is the map. `loop` is exactly as long as music/paintball made it. */
+/**
+ * Each map's song, in the order of MAP_NAMES. The seed of a cue is the map. `loop` is exactly as long as
+ * music/paintball made it.
+ */
 export const SONGS = [
   warpath,
   { name: 'iron-gate', bpm: 96, root: 50, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 9, 10] },
@@ -31,9 +46,24 @@ export const SONGS = [
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 
 // Atmosphere, pulse, melody, finale. Keep the last layer above the early match cap.
-export const layersFor = (name: string) => name === 'above-the-clouds' || name === 'last-bell' || name === 'first-boat-in'
-  ? [[-1, -1], [0, 0.31], [0.22, 0.58], [0.7, 0.95]] as const
-  : [[-1, -1], [0.15, 0.4], [0.4, 0.65], [0.7, 0.95]] as const;
+export const layersFor = (name: string) =>
+  name === 'above-the-clouds' || name === 'last-bell' || name === 'first-boat-in'
+    ? ([
+        [-1, -1],
+        [0, 0.31],
+        [0.22, 0.58],
+        [0.7, 0.95],
+      ] as const)
+    : ([
+        [-1, -1],
+        [0.15, 0.4],
+        [0.4, 0.65],
+        [0.7, 0.95],
+      ] as const);
 
-const style: Style = { bpm: seed => songOf(seed).bpm, key: seed => ({ root: songOf(seed).root, scale: [...songOf(seed).scale] }), notes: () => [] };
+const style: Style = {
+  bpm: seed => songOf(seed).bpm,
+  key: seed => ({ root: songOf(seed).root, scale: [...songOf(seed).scale] }),
+  notes: () => [],
+};
 register({ skirmish: style, skirmishEnd: style });

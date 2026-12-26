@@ -12,10 +12,17 @@ canvas.style.cssText = 'display:block;width:100vw;height:100vh';
 const field = new Field(canvas, { name: 'paintball', hands: HAND_BOXES, sides: TEAM_COLORS, daylight: daylightUrl });
 let loaded = '';
 
-async function look(id: number, night: boolean, lighting: string, eye: { x: number; y: number; z: number; yaw: number; pitch: number }, frames = 40) {
+async function look(
+  id: number,
+  night: boolean,
+  lighting: string,
+  eye: { x: number; y: number; z: number; yaw: number; pitch: number },
+  frames = 40,
+) {
   const key = `${id}:${night}`;
   if (loaded !== key) {
-    const w0 = worldOf(id), w = night ? w0 : byDay(w0);
+    const w0 = worldOf(id);
+    const w = night ? w0 : byDay(w0);
     const it = bake(w, true);
     let r = it.next();
     while (!r.done) r = it.next();
@@ -37,7 +44,8 @@ async function look(id: number, night: boolean, lighting: string, eye: { x: numb
 function spots(id: number) {
   const w = worldOf(id);
   const out = w.bases.map(b => {
-    const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+    const x = (b.x0 + b.x1) / 2;
+    const z = (b.z0 + b.z1) / 2;
     return { x, y: b.y0 + 1.7, z, yaw: Math.atan2(x, z), pitch: -0.08 };
   });
   out.push({ x: w.w * 0.3, y: 30, z: w.d * 0.3, yaw: Math.atan2(w.w * 0.3, w.d * 0.3), pitch: -0.55 });

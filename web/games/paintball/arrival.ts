@@ -110,30 +110,43 @@ const NIGHTS: Record<string, Visit> = {
 
 export function visitFor(name: string, night: boolean) {
   const day = VISITS[name];
-  return night && day ? NIGHTS[name] ?? { light: 'Night', shots: day.shots } : day;
+  return night && day ? (NIGHTS[name] ?? { light: 'Night', shots: day.shots }) : day;
 }
 
 const DURATION = 15;
 
 /** Cut under a short dip to dark. Hold a single composed view for reduced motion. */
-export function arrival(camera: PerspectiveCamera, visit: Visit, seconds: number, width: number, height: number, still: boolean) {
-  const phase = still ? .56 : (seconds % DURATION) / DURATION;
+export function arrival(
+  camera: PerspectiveCamera,
+  visit: Visit,
+  seconds: number,
+  width: number,
+  height: number,
+  still: boolean,
+) {
+  const phase = still ? 0.56 : (seconds % DURATION) / DURATION;
   const [from, to, look, fov, pan = look] = visit.shots[still ? 0 : Math.floor(seconds / DURATION) % 2];
-  const t = phase * (.38 + .62 * phase * (3 - 2 * phase));
+  const t = phase * (0.38 + 0.62 * phase * (3 - 2 * phase));
   const p = camera.position;
   p.set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t);
-  const x = look[0] + (pan[0] - look[0]) * t, y = look[1] + (pan[1] - look[1]) * t, z = look[2] + (pan[2] - look[2]) * t;
+  const x = look[0] + (pan[0] - look[0]) * t;
+  const y = look[1] + (pan[1] - look[1]) * t;
+  const z = look[2] + (pan[2] - look[2]) * t;
   camera.lookAt(x, y, z);
   // Shift the optical centre into the unobstructed part of the frame. A
   // narrower stage needs a wider angle to keep the whole landmark in sight.
   // Match the stacked and compact layouts in arrival.css, including a short
   // desktop window where the toolbar takes much of the available height.
-  const portrait = width < 640 && height >= width * .96 || width < 480 && height >= 300;
-  const side = portrait ? 0 : width < 480 ? width * .6 : Math.min(width * .48, Math.max(310, Math.min(424, width * .31)) + width * .034);
-  const scale = portrait ? 2.16 : Math.max(1.04, 1.19 * height / (width - side));
-  camera.fov = 360 / Math.PI * Math.atan(Math.tan(fov * Math.PI / 360) * scale);
-  camera.setViewOffset(width, height, side * .5, (portrait ? .27 : .042) * height, width, height);
+  const portrait = (width < 640 && height >= width * 0.96) || (width < 480 && height >= 300);
+  const side = portrait
+    ? 0
+    : width < 480
+      ? width * 0.6
+      : Math.min(width * 0.48, Math.max(310, Math.min(424, width * 0.31)) + width * 0.034);
+  const scale = portrait ? 2.16 : Math.max(1.04, (1.19 * height) / (width - side));
+  camera.fov = (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) * scale);
+  camera.setViewOffset(width, height, side * 0.5, (portrait ? 0.27 : 0.042) * height, width, height);
   const focus = Math.hypot(p.x - x, p.y - y, p.z - z);
-  const dip = Math.max(0, 1 - Math.min(phase, 1 - phase) * DURATION / .42);
-  return { focus, dip: seconds < .5 ? 0 : dip * dip * (3 - 2 * dip) };
+  const dip = Math.max(0, 1 - (Math.min(phase, 1 - phase) * DURATION) / 0.42);
+  return { focus, dip: seconds < 0.5 ? 0 : dip * dip * (3 - 2 * dip) };
 }

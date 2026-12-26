@@ -58,7 +58,9 @@ class WorkerPool {
 /** Builds a SharedArrayBuffer-backed, Y-sorted grid for parallel path tracing. */
 function buildSharedGrid(w: World) {
   const { start: ws, ids: wi, b: wb, see } = w.grid;
-  const W = w.w, D = w.d, cells = W * D;
+  const W = w.w;
+  const D = w.d;
+  const cells = W * D;
 
   const hBuf = new SharedArrayBuffer(cells * 8);
   const h = new Float64Array(hBuf);
@@ -89,12 +91,14 @@ function buildSharedGrid(w: World) {
   const cidBuf = new SharedArrayBuffer(total * 4);
   const cid = new Int32Array(cidBuf);
 
-  const bw8 = (W + 7) >> 3, bd8 = (D + 7) >> 3;
+  const bw8 = (W + 7) >> 3;
+  const bd8 = (D + 7) >> 3;
   const block8Y = new Float64Array(bw8 * bd8).fill(-1e9);
 
   let tmpIds = new Int32Array(64);
   for (let k = 0; k < D; k++) {
-    const bk8 = (k >> 3) * bw8, row = k * W;
+    const bk8 = (k >> 3) * bw8;
+    const row = k * W;
     for (let i = 0; i < W; i++) {
       const c = row + i;
       let n = 0;
@@ -110,19 +114,31 @@ function buildSharedGrid(w: World) {
       }
       // Sort cell boxes ascending by y0 so traversal can break early once yHi <= by0.
       for (let a = 1; a < n; a++) {
-        const id = tmpIds[a], y0 = wb[id * 6 + 1];
+        const id = tmpIds[a];
+        const y0 = wb[id * 6 + 1];
         let b = a - 1;
-        while (b >= 0 && wb[tmpIds[b] * 6 + 1] > y0) { tmpIds[b + 1] = tmpIds[b]; b--; }
+        while (b >= 0 && wb[tmpIds[b] * 6 + 1] > y0) {
+          tmpIds[b + 1] = tmpIds[b];
+          b--;
+        }
         tmpIds[b + 1] = id;
       }
-      let dst = start[c], mx = -1e9, mn = 1e9;
+      let dst = start[c];
+      let mx = -1e9;
+      let mn = 1e9;
       for (let a = 0; a < n; a++) {
-        const id = tmpIds[a], o = id * 6, d6 = dst * 6;
-        const y0 = wb[o + 1], y1 = wb[o + 4];
+        const id = tmpIds[a];
+        const o = id * 6;
+        const d6 = dst * 6;
+        const y0 = wb[o + 1];
+        const y1 = wb[o + 4];
         // Pack [y0, y1, x0, x1, z0, z1] so each axis's lo/hi bounds are adjacent in cache.
-        cbox[d6] = y0; cbox[d6 + 1] = y1;
-        cbox[d6 + 2] = wb[o]; cbox[d6 + 3] = wb[o + 3];
-        cbox[d6 + 4] = wb[o + 2]; cbox[d6 + 5] = wb[o + 5];
+        cbox[d6] = y0;
+        cbox[d6 + 1] = y1;
+        cbox[d6 + 2] = wb[o];
+        cbox[d6 + 3] = wb[o + 3];
+        cbox[d6 + 4] = wb[o + 2];
+        cbox[d6 + 5] = wb[o + 5];
         cid[dst++] = id;
         if (y1 > mx) mx = y1;
         if (y0 < mn) mn = y0;
@@ -145,7 +161,8 @@ function buildSharedGrid(w: World) {
     const row = bk * bw8;
     for (let bi = 0; bi < bw8; bi++) {
       let mx = -1e9;
-      const i0 = bi > 4 ? bi - 4 : 0, i1 = bi + 4 < bw8 ? bi + 4 : bw8 - 1;
+      const i0 = bi > 4 ? bi - 4 : 0;
+      const i1 = bi + 4 < bw8 ? bi + 4 : bw8 - 1;
       for (let i = i0; i <= i1; i++) {
         const v = block8Y[row + i];
         if (v > mx) mx = v;
@@ -154,7 +171,8 @@ function buildSharedGrid(w: World) {
     }
   }
   for (let bk = 0; bk < bd8; bk++) {
-    const k0 = bk > 4 ? bk - 4 : 0, k1 = bk + 4 < bd8 ? bk + 4 : bd8 - 1;
+    const k0 = bk > 4 ? bk - 4 : 0;
+    const k1 = bk + 4 < bd8 ? bk + 4 : bd8 - 1;
     const row = bk * bw8;
     for (let bi = 0; bi < bw8; bi++) {
       let mx = -1e9;
@@ -179,16 +197,26 @@ function buildSharedGrid(w: World) {
     const dkMax = sz > 0 ? Math.ceil(MAX_SUN_DIST * sz + 1) : 1;
     const offsets: { di: number; dk: number; drop: number }[] = [];
     for (let di = diMin; di <= diMax; di++) {
-      let tx0 = -Infinity, tx1 = Infinity;
-      if (sx > 0) { tx0 = (di - 1) / sx; tx1 = (di + 1) / sx; }
-      else if (sx < 0) { tx0 = (di + 1) / sx; tx1 = (di - 1) / sx; }
-      else if (di !== 0) continue;
+      let tx0 = -Infinity;
+      let tx1 = Infinity;
+      if (sx > 0) {
+        tx0 = (di - 1) / sx;
+        tx1 = (di + 1) / sx;
+      } else if (sx < 0) {
+        tx0 = (di + 1) / sx;
+        tx1 = (di - 1) / sx;
+      } else if (di !== 0) continue;
       if (tx1 < 0 || tx0 > MAX_SUN_DIST) continue;
       for (let dk = dkMin; dk <= dkMax; dk++) {
-        let tz0 = -Infinity, tz1 = Infinity;
-        if (sz > 0) { tz0 = (dk - 1) / sz; tz1 = (dk + 1) / sz; }
-        else if (sz < 0) { tz0 = (dk + 1) / sz; tz1 = (dk - 1) / sz; }
-        else if (dk !== 0) continue;
+        let tz0 = -Infinity;
+        let tz1 = Infinity;
+        if (sz > 0) {
+          tz0 = (dk - 1) / sz;
+          tz1 = (dk + 1) / sz;
+        } else if (sz < 0) {
+          tz0 = (dk + 1) / sz;
+          tz1 = (dk - 1) / sz;
+        } else if (dk !== 0) continue;
         const tLo = Math.max(0, tx0, tz0);
         const tHi = Math.min(MAX_SUN_DIST, tx1, tz1);
         if (tLo <= tHi) offsets.push({ di, dk, drop: sy * tLo });
@@ -212,7 +240,8 @@ function buildSharedGrid(w: World) {
         for (let m = 0; m < nOff; m++) {
           const drop = offDrop[m];
           if (worldMaxY - drop <= sh) break;
-          const ii = i + offDi[m], kk = k + offDk[m];
+          const ii = i + offDi[m];
+          const kk = k + offDk[m];
           if (ii < 0 || ii >= W || kk < 0 || kk >= D) continue;
           const v = cellTopExact[kk * W + ii] - drop;
           if (v > sh) sh = v;
@@ -230,9 +259,14 @@ function buildSharedGrid(w: World) {
   for (let i = 0; i < boxes.length; i++) {
     const key = boxes[i].c;
     let c = rgbCache.get(key);
-    if (!c) { c = rgb(key); rgbCache.set(key, c); }
+    if (!c) {
+      c = rgb(key);
+      rgbCache.set(key, c);
+    }
     const o = i * 3;
-    boxCol[o] = c[0]; boxCol[o + 1] = c[1]; boxCol[o + 2] = c[2];
+    boxCol[o] = c[0];
+    boxCol[o + 1] = c[1];
+    boxCol[o + 2] = c[2];
   }
 
   const cap = w.terrain.cap;
@@ -242,15 +276,29 @@ function buildSharedGrid(w: World) {
   for (let i = 0; i < cells; i++) {
     const key = cap[i];
     let c = soilCache.get(key);
-    if (!c) { c = groundColour(key, w.backdrop.ground); soilCache.set(key, c); }
+    if (!c) {
+      c = groundColour(key, w.backdrop.ground);
+      soilCache.set(key, c);
+    }
     const o = i * 3;
-    soilCol[o] = c[0]; soilCol[o + 1] = c[1]; soilCol[o + 2] = c[2];
+    soilCol[o] = c[0];
+    soilCol[o + 1] = c[1];
+    soilCol[o + 2] = c[2];
   }
 
   return {
-    worldMaxY, bw8,
-    hBuf, startBuf, cboxBuf, cidBuf, cellMinYBuf, cellTopBuf,
-    dilated32YBuf, sunShadowHBuf, boxColBuf, soilColBuf,
+    worldMaxY,
+    bw8,
+    hBuf,
+    startBuf,
+    cboxBuf,
+    cidBuf,
+    cellMinYBuf,
+    cellTopBuf,
+    dilated32YBuf,
+    sunShadowHBuf,
+    boxColBuf,
+    soilColBuf,
   };
 }
 
@@ -258,7 +306,8 @@ async function trace(w: World, pool: WorkerPool): Promise<Daylight> {
   const it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
-  const { solid, near, mid } = fieldParts(w, r.value), parts = [...solid, ...near, ...mid];
+  const { solid, near, mid } = fieldParts(w, r.value);
+  const parts = [...solid, ...near, ...mid];
 
   let vertCount = 0;
   let allQuadAligned = true;
@@ -347,7 +396,10 @@ try {
       const file = field === w ? name : name + '-defense';
       console.time(file);
       const data = await trace(byDay(field), pool);
-      writeFileSync(new URL(`../games/paintball/maps/light/daylight-${file}.json`, import.meta.url), JSON.stringify(data) + '\n');
+      writeFileSync(
+        new URL(`../games/paintball/maps/light/daylight-${file}.json`, import.meta.url),
+        JSON.stringify(data) + '\n',
+      );
       console.timeEnd(file);
     }
   }

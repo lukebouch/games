@@ -1,6 +1,20 @@
-// A map drawn whole by day for its picture in the settings, from a page of its own that scripts/paintball-pictures.ts opens. Nothing in the game imports it.
-// Path traced where there is a graphics card: sunlight and sky followed through a few bounces, with real reflections on water. Without one, drawn as the game draws it.
-import { BufferAttribute, BufferGeometry, Color, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, ShaderMaterial, WebGLRenderer, type Fog } from 'three';
+// A map drawn whole by day for its picture in the settings, from a page of its own that scripts/paintball-pictures.ts
+// opens. Nothing in the game imports it.
+// Path traced where there is a graphics card: sunlight and sky followed through a few bounces, with real reflections on
+// water. Without one, drawn as the game draws it.
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+  ShaderMaterial,
+  WebGLRenderer,
+  type Fog,
+} from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GradientEquirectTexture, PhysicalCamera, ShapedAreaLight, WebGLPathTracer } from 'three-gpu-pathtracer';
 import { bake, type Baked } from '../../../engine/bake.ts';
@@ -17,33 +31,61 @@ import { TEAM_COLORS } from '../rules.ts';
 const FOV = 50;
 /** Samples of each pixel. Fewer is grainy, more is slow. */
 const SAMPLES = 256;
-/** Turned `yaw` from the south (as the game turns), `el` above level, and `near` times as far as keeps the whole map in sight. `cut` leaves out everything above that height, to see into a building. */
+/**
+ * Turned `yaw` from the south (as the game turns), `el` above level, and `near` times as far as keeps the whole map in
+ * sight. `cut` leaves out everything above that height, to see into a building.
+ */
 export type Eye = { yaw: number; el: number; near: number; focus?: [number, number, number]; cut?: number };
 /** The map with nothing above `y`, and what reaches above it cut off there. */
-const cutAt = (w: World, y: number): World => indexWorld({ ...w, boxes: w.boxes.filter(b => b.y0 < y).map(b => ({ ...b, y1: Math.min(b.y1, y) })), lamps: w.lamps.filter(l => l.y < y) });
+const cutAt = (w: World, y: number): World =>
+  indexWorld({
+    ...w,
+    boxes: w.boxes.filter(b => b.y0 < y).map(b => ({ ...b, y1: Math.min(b.y1, y) })),
+    lamps: w.lamps.filter(l => l.y < y),
+  });
 
 /** Where the camera goes for a map seen from `eye`, filling a picture `W` by `H`. */
 function aim(cam: PerspectiveCamera, w: World, eye: Eye, W: number, H: number) {
-  const t = Math.tan(FOV * Math.PI / 360), o = 0.85;
+  const t = Math.tan((FOV * Math.PI) / 360);
+  const o = 0.85;
   // Far enough to see it all from the south at `o` above level, then turned and brought nearer.
-  const dist = eye.near * (1.04 * Math.max(w.w / 2 / (t * W / H), (w.d / 2 * Math.sin(o) + 6 * Math.cos(o)) / t) + w.d / 4 * Math.cos(o));
+  const dist =
+    eye.near *
+    (1.04 * Math.max(w.w / 2 / ((t * W) / H), ((w.d / 2) * Math.sin(o) + 6 * Math.cos(o)) / t) +
+      (w.d / 4) * Math.cos(o));
   const c = Math.cos(eye.el);
-  cam.far = 2400; cam.fov = FOV; cam.aspect = W / H; cam.rotation.order = 'YXZ';
+  cam.far = 2400;
+  cam.fov = FOV;
+  cam.aspect = W / H;
+  cam.rotation.order = 'YXZ';
   const [x, y, z] = eye.focus ?? [0, 0, 0];
   cam.position.set(x + Math.sin(eye.yaw) * c * dist, y + Math.sin(eye.el) * dist, z + Math.cos(eye.yaw) * c * dist);
   cam.rotation.set(-eye.el, eye.yaw, 0);
-  cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
   return dist;
 }
 
-const shown = (c: HTMLCanvasElement | null) => { for (const x of document.querySelectorAll('canvas')) x.style.display = x === c ? 'block' : 'none'; };
-const sheet = () => { const c = document.body.appendChild(document.createElement('canvas')); c.style.cssText = 'display:none;width:100vw;height:100vh'; return c; };
+const shown = (c: HTMLCanvasElement | null) => {
+  for (const x of document.querySelectorAll('canvas')) x.style.display = x === c ? 'block' : 'none';
+};
+const sheet = () => {
+  const c = document.body.appendChild(document.createElement('canvas'));
+  c.style.cssText = 'display:none;width:100vw;height:100vh';
+  return c;
+};
 
 // ---- As the game draws it
 
 let field: { f: Field; canvas: HTMLCanvasElement } | null = null;
 async function drawn(w: World, day: World, b: ReturnType<typeof baked>, eye: Eye) {
-  if (!field) { const canvas = sheet(); field = { f: new Field(canvas, { name: 'paintball', hands: HAND_BOXES, sides: TEAM_COLORS, daylight: daylightUrl }), canvas }; }
+  if (!field) {
+    const canvas = sheet();
+    field = {
+      f: new Field(canvas, { name: 'paintball', hands: HAND_BOXES, sides: TEAM_COLORS, daylight: daylightUrl }),
+      canvas,
+    };
+  }
   const { f, canvas } = field;
   shown(canvas);
   f.setWorld(day, b);
@@ -67,34 +109,62 @@ async function drawn(w: World, day: World, b: ReturnType<typeof baked>, eye: Eye
 const glowing = (b: Baked, v: number) => b.light[v * 4 + 3] === 0 && b.light[v * 4] > 150;
 /** What was baked, as plain triangles: the rest of it, and what glows, by its colour. */
 function split(b: Baked) {
-  const rest: number[] = [], glow = new Map<string, number[]>();
+  const rest: number[] = [];
+  const glow = new Map<string, number[]>();
   for (let i = 0; i < b.idx.length; i += 3) {
     const v = b.idx[i];
-    if (!glowing(b, v)) { rest.push(b.idx[i], b.idx[i + 1], b.idx[i + 2]); continue; }
+    if (!glowing(b, v)) {
+      rest.push(b.idx[i], b.idx[i + 1], b.idx[i + 2]);
+      continue;
+    }
     const key = `${b.col[v * 4]},${b.col[v * 4 + 1]},${b.col[v * 4 + 2]}`;
     let l = glow.get(key);
-    if (!l) glow.set(key, l = []);
+    if (!l) glow.set(key, (l = []));
     l.push(b.idx[i], b.idx[i + 1], b.idx[i + 2]);
   }
-  // Each with only the corners it uses: the path tracer merges them all into one, and the whole bake once per glowing colour is more than the graphics card holds (all black but the glow).
+  // Each with only the corners it uses: the path tracer merges them all into one, and the whole bake once per glowing
+  // colour is more than the graphics card holds (all black but the glow).
   const at = new Int32Array(b.pos.length / 3);
   const geometry = (idx: number[]) => {
     at.fill(-1);
-    const used: number[] = [], index = new Uint32Array(idx.length);
-    for (let i = 0; i < idx.length; i++) { const v = idx[i]; if (at[v] < 0) { at[v] = used.length; used.push(v); } index[i] = at[v]; }
+    const used: number[] = [];
+    const index = new Uint32Array(idx.length);
+    for (let i = 0; i < idx.length; i++) {
+      const v = idx[i];
+      if (at[v] < 0) {
+        at[v] = used.length;
+        used.push(v);
+      }
+      index[i] = at[v];
+    }
     // Colours in fours, as the path tracer gives what has none: it loses them when it merges threes with fours.
-    const n = used.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 4);
+    const n = used.length;
+    const pos = new Float32Array(n * 3);
+    const nor = new Float32Array(n * 3);
+    const col = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       const v = used[i];
-      for (let k = 0; k < 3; k++) { pos[i * 3 + k] = b.pos[v * 3 + k]; nor[i * 3 + k] = b.nor[v * 4 + k] / 127; col[i * 4 + k] = b.col[v * 4 + k] / 65535; }
+      for (let k = 0; k < 3; k++) {
+        pos[i * 3 + k] = b.pos[v * 3 + k];
+        nor[i * 3 + k] = b.nor[v * 4 + k] / 127;
+        col[i * 4 + k] = b.col[v * 4 + k] / 65535;
+      }
       col[i * 4 + 3] = 1;
     }
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('color', new BufferAttribute(col, 4));
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setAttribute('normal', new BufferAttribute(nor, 3));
+    g.setAttribute('color', new BufferAttribute(col, 4));
     g.setIndex(new BufferAttribute(index, 1));
     return g;
   };
-  return { rest: geometry(rest), glow: [...glow].map(([key, idx]) => ({ colour: new Color(...key.split(',').map(x => +x / 65535)), geometry: geometry(idx) })) };
+  return {
+    rest: geometry(rest),
+    glow: [...glow].map(([key, idx]) => ({
+      colour: new Color(...key.split(',').map(x => +x / 65535)),
+      geometry: geometry(idx),
+    })),
+  };
 }
 const WATER = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.135, metalness: 0, ior: 1.33 });
 function pools(w: World, b: ReturnType<typeof baked>) {
@@ -108,10 +178,16 @@ function pools(w: World, b: ReturnType<typeof baked>) {
     out.push(g);
   }
   // The same trace of turquoise in open water as the playable lagoon.
-  const shallow = new Color(w.palette.shallow), deep = new Color(w.palette.deep).lerp(shallow, .14), c = new Color();
+  const shallow = new Color(w.palette.shallow);
+  const deep = new Color(w.palette.deep).lerp(shallow, 0.14);
+  const c = new Color();
   for (const g of out) {
-    const shore = g.getAttribute('shallows'), col = new Float32Array(g.getAttribute('position').count * 4).fill(1);
-    for (let i = 0; i < col.length / 4; i++) c.copy(deep).lerp(shallow, shore?.getX(i) ?? 0).toArray(col, i * 4);
+    const shore = g.getAttribute('shallows');
+    const col = new Float32Array(g.getAttribute('position').count * 4).fill(1);
+    for (let i = 0; i < col.length / 4; i++)
+      c.copy(deep)
+        .lerp(shallow, shore?.getX(i) ?? 0)
+        .toArray(col, i * 4);
     g.setAttribute('color', new BufferAttribute(col, 4));
   }
   return out;
@@ -120,37 +196,63 @@ function pools(w: World, b: ReturnType<typeof baked>) {
 let tracer: { gl: WebGLRenderer; pt: WebGLPathTracer; canvas: HTMLCanvasElement } | null = null;
 /** Whether this browser draws on a graphics card, rather than slowly on the processor. */
 function onCard() {
-  const c = document.createElement('canvas').getContext('webgl2'), x = c?.getExtension('WEBGL_debug_renderer_info');
+  const c = document.createElement('canvas').getContext('webgl2');
+  const x = c?.getExtension('WEBGL_debug_renderer_info');
   const name = c ? String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER)) : '';
   return !!c && !/swiftshader|llvmpipe|software/i.test(name);
 }
 async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
   if (!tracer) {
-    const canvas = sheet(), gl = new WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }), pt = new WebGLPathTracer(gl);
-    gl.setPixelRatio(1); pt.renderToCanvas = false;
-    pt.renderDelay = 0; pt.fadeDuration = 0; pt.minSamples = 1; pt.dynamicLowRes = false; pt.rasterizeScene = false;
-    pt.bounces = 4; pt.filterGlossyFactor = 0.5; pt.tiles.set(2, 2);
+    const canvas = sheet();
+    const gl = new WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+    const pt = new WebGLPathTracer(gl);
+    gl.setPixelRatio(1);
+    pt.renderToCanvas = false;
+    pt.renderDelay = 0;
+    pt.fadeDuration = 0;
+    pt.minSamples = 1;
+    pt.dynamicLowRes = false;
+    pt.rasterizeScene = false;
+    pt.bounces = 4;
+    pt.filterGlossyFactor = 0.5;
+    pt.tiles.set(2, 2);
     tracer = { gl, pt, canvas };
   }
-  const { gl, pt, canvas } = tracer, p = w.palette, scene = new Scene(), land = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  const { gl, pt, canvas } = tracer;
+  const p = w.palette;
+  const scene = new Scene();
+  const land = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   for (const part of [b, ...b.wheels, ...b.vista.parts, ...b.vista.moving]) {
     const { rest, glow } = split(part);
     scene.add(new Mesh(rest, land));
-    for (const g of glow) scene.add(new Mesh(g.geometry, new MeshStandardMaterial({ color: g.colour, emissive: g.colour, emissiveIntensity: 2 })));
+    for (const g of glow)
+      scene.add(
+        new Mesh(g.geometry, new MeshStandardMaterial({ color: g.colour, emissive: g.colour, emissiveIntensity: 2 })),
+      );
   }
   for (const g of pools(w, b)) scene.add(new Mesh(g, WATER));
   // A distant disc, the angular size of the painted sun. Scale radiance
   // by its solid angle so wider sunsets soften shadows without overexposure.
-  const distance = 4800, angle = .041 * (p.disc ?? 1), diameter = distance * angle * 2;
+  const distance = 4800;
+  const angle = 0.041 * (p.disc ?? 1);
+  const diameter = distance * angle * 2;
   const sun = new ShapedAreaLight(p.sun, 3.7 / (Math.PI * angle * angle), diameter, diameter);
   sun.isCircular = true;
   sun.position.set(...w.sun).multiplyScalar(distance);
   sun.lookAt(0, 0, 0);
   scene.add(sun);
-  const sky = new GradientEquirectTexture(), heavens = new GradientEquirectTexture();
-  sky.topColor.set(p.hemiSky); sky.bottomColor.set(p.hemiGround); sky.exponent = 1.5; sky.update();
-  heavens.topColor.set(p.sky); heavens.bottomColor.set(p.fog); heavens.exponent = 3; heavens.update();
-  scene.environment = sky; scene.environmentIntensity = 1.95 / Math.PI;
+  const sky = new GradientEquirectTexture();
+  const heavens = new GradientEquirectTexture();
+  sky.topColor.set(p.hemiSky);
+  sky.bottomColor.set(p.hemiGround);
+  sky.exponent = 1.5;
+  sky.update();
+  heavens.topColor.set(p.sky);
+  heavens.bottomColor.set(p.fog);
+  heavens.exponent = 3;
+  heavens.update();
+  scene.environment = sky;
+  scene.environmentIntensity = 1.95 / Math.PI;
   scene.background = heavens;
   const cam = new PhysicalCamera();
   cam.focusDistance = aim(cam, w, eye, innerWidth, innerHeight);
@@ -183,9 +285,17 @@ void main() {
   });
   const quad = new FullScreenQuad(paper);
   quad.render(gl);
-  quad.dispose(); paper.dispose();
-  for (const o of scene.children) if (o instanceof Mesh) { o.geometry.dispose(); if (o.material !== land && o.material !== WATER) o.material.dispose(); }
-  land.dispose(); sky.dispose(); heavens.dispose();
+  quad.dispose();
+  paper.dispose();
+  for (const o of scene.children) {
+    if (o instanceof Mesh) {
+      o.geometry.dispose();
+      if (o.material !== land && o.material !== WATER) o.material.dispose();
+    }
+  }
+  land.dispose();
+  sky.dispose();
+  heavens.dispose();
 }
 
 function baked(day: World, textured = false) {
@@ -197,7 +307,8 @@ function baked(day: World, textured = false) {
 
 /** Draws map `id` as seen from `eye`. Done once it resolves. */
 async function draw(id: number, eye: Eye) {
-  const w = worldOf(id), day = eye.cut === undefined ? byDay(w) : cutAt(byDay(w), eye.cut);
+  const w = worldOf(id);
+  const day = eye.cut === undefined ? byDay(w) : cutAt(byDay(w), eye.cut);
   if (onCard()) return traced(day, baked(day), eye);
   return drawn(w, day, baked(day, eye.cut === undefined && !!daylightUrl(day)), eye);
 }

@@ -10,7 +10,11 @@ function line(n: number) {
 }
 
 test('between two views it blends them, and past the newest it stops there unless asked to go on', () => {
-  const t = line(4), at = (now: number, ahead = 0) => { const { a, b, f } = t.at(now, 0.1, ahead); return [a.time * 30, b.time * 30, Math.round(f * 100) / 100]; };
+  const t = line(4);
+  const at = (now: number, ahead = 0) => {
+    const { a, b, f } = t.at(now, 0.1, ahead);
+    return [a.time * 30, b.time * 30, Math.round(f * 100) / 100];
+  };
   assert.deepEqual(at(0.1 + 1.5 / 30), [1, 2, 0.5]);
   assert.deepEqual(at(0.2), [3, 3, 0]);
   // Late views: what the last two show goes on, but only so far.

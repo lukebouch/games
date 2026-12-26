@@ -21,10 +21,17 @@ export function prepare(place: Place, ctx: Ctx) {
     const size = Math.min(1024, Math.max(512, ctx.lights.sun.shadow.mapSize.x >> 2));
     copy(ctx.lights.sun, sun, size);
     sun.shadow.autoUpdate = true;
-    for (const c of place.casters) { was.set(c, [c.layers.mask, c.castShadow]); c.layers.set(MOVERS); c.castShadow = true; }
+    for (const c of place.casters) {
+      was.set(c, [c.layers.mask, c.castShadow]);
+      c.layers.set(MOVERS);
+      c.castShadow = true;
+    }
   });
   place.after.push(() => {
-    for (const [c, [mask, cast]] of was) { c.layers.mask = mask; c.castShadow = cast; }
+    for (const [c, [mask, cast]] of was) {
+      c.layers.mask = mask;
+      c.castShadow = cast;
+    }
     was.clear();
   });
   place.dispose.push(() => sun.dispose());

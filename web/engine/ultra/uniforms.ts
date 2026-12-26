@@ -6,7 +6,9 @@ import { seen } from '../shading.ts';
 
 /** Set once per frame by the view, from the field's own fog and state. */
 export const state = {
-  fogNear: 110, fogFar: 1050, fogColour: new Color(),
+  fogNear: 110,
+  fogFar: 1050,
+  fogColour: new Color(),
   /** 1 by day, 0 by night. */
   day: 1,
   mirroring: 0,
@@ -34,13 +36,19 @@ export const u = {
   mist: reference('value', 'float', seen.mist),
   aurora: reference('value', 'vec3', seen.aurora),
   /** The sky's own colours, and the weather (heavens.ts Sky). */
-  warm: reference('value', 'vec4', seen.warm), dusk: reference('value', 'vec4', seen.dusk), sunk: reference('value', 'float', seen.sunk),
-  shaft: colour(seen.shaft), ridge: colour(seen.ridge), shade: colour(seen.shade), cream: colour(seen.cream),
-  weather: reference('value', 'vec4', seen.weather), bank: reference('value', 'vec4', seen.bank),
+  warm: reference('value', 'vec4', seen.warm),
+  dusk: reference('value', 'vec4', seen.dusk),
+  sunk: reference('value', 'float', seen.sunk),
+  shaft: colour(seen.shaft),
+  ridge: colour(seen.ridge),
+  shade: colour(seen.shade),
+  cream: colour(seen.cream),
+  weather: reference('value', 'vec4', seen.weather),
+  bank: reference('value', 'vec4', seen.bank),
   clear: reference('value', 'float', seen.clear),
   fogNear: reference('fogNear', 'float', state),
   fogFar: reference('fogFar', 'float', state),
-  mainView: reference('mirroring', 'float', state).lessThan(.5),
+  mainView: reference('mirroring', 'float', state).lessThan(0.5),
   day: reference('day', 'float', state),
   eye: reference('eye', 'vec3', state),
   /** Seamless cloud noise (weather.ts), red for the bank and green for its detail. */
@@ -50,7 +58,11 @@ export const u = {
 
 /** Copies what isn't a plain value across: textures can come and go with the map. */
 export function syncUniforms(fog: { near: number; far: number; color: Color } | null, night: boolean) {
-  if (fog) { state.fogNear = fog.near; state.fogFar = fog.far; state.fogColour.copy(fog.color); }
+  if (fog) {
+    state.fogNear = fog.near;
+    state.fogFar = fog.far;
+    state.fogColour.copy(fog.color);
+  }
   state.day = night ? 0 : 1;
   const w = seen.weatherMap.value;
   u.weatherMap.value = w ?? blank;

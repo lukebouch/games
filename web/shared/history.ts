@@ -2,8 +2,12 @@ import type { MatchSummary, RoomPoint } from './monitor.ts';
 
 export type Band = { players: number; samples: number; sum: number; peak: number };
 export type Work = {
-  simulationMs: number; simulations: number; roomMs: number; histogram: number[];
-  reconnects: number; blocked: number;
+  simulationMs: number;
+  simulations: number;
+  roomMs: number;
+  histogram: number[];
+  reconnects: number;
+  blocked: number;
 };
 export type Profile = { bands: Band[]; work?: Work };
 
@@ -23,7 +27,9 @@ export function observe(bands: Band[], players: number, outgoing: number) {
 
 export function legacy(samples: RoomPoint[], match: number): Profile {
   const bands: Band[] = [];
-  for (const p of samples) if (p.match === match) observe(bands, p.players.length, p.outgoing);
+  for (const p of samples) {
+    if (p.match === match) observe(bands, p.players.length, p.outgoing);
+  }
   return { bands };
 }
 
@@ -36,9 +42,19 @@ function median(values: number[]) {
 export function compare(files: MatchSummary[]) {
   const bands = new Map<number, Band & { matches: number }>();
   const histogram = Array<number>(edges.length + 1).fill(0);
-  let simulations = 0, simulationMs = 0, roomMs = 0, measured = 0, reconnects = 0, blocked = 0;
-  let samples = 0, sum = 0, peak = 0, sampled = 0, tails = 0;
-  const sizes: number[] = [], durations: number[] = [];
+  let simulations = 0;
+  let simulationMs = 0;
+  let roomMs = 0;
+  let measured = 0;
+  let reconnects = 0;
+  let blocked = 0;
+  let samples = 0;
+  let sum = 0;
+  let peak = 0;
+  let sampled = 0;
+  let tails = 0;
+  const sizes: number[] = [];
+  const durations: number[] = [];
   for (const file of files) {
     if (file.seconds != null && file.seconds >= 0) durations.push(file.seconds);
     const profile = file.profile;
@@ -51,12 +67,13 @@ export function compare(files: MatchSummary[]) {
       simulations += work.simulations;
       simulationMs += work.simulationMs;
       roomMs += work.roomMs;
-      work.histogram.forEach((n, i) => histogram[i] += n);
+      work.histogram.forEach((n, i) => (histogram[i] += n));
     }
     if (!profile.bands.length) continue;
     sampled++;
     if (!work) tails++;
-    let seats = 0, readings = 0;
+    let seats = 0;
+    let readings = 0;
     for (const b of profile.bands) {
       const row = bands.get(b.players) ?? { ...b, samples: 0, sum: 0, matches: 0 };
       row.matches++;
@@ -73,17 +90,34 @@ export function compare(files: MatchSummary[]) {
     sizes.push(seats / readings);
   }
   const ticks = histogram.reduce((a, b) => a + b, 0);
-  let rank = Math.ceil(ticks * .99);
+  let rank = Math.ceil(ticks * 0.99);
   const bucket = histogram.findIndex(n => (rank -= n) <= 0);
-  const rows = [...bands.values()].sort((a, b) => a.players - b.players).map(b => {
-    const prev = bands.get(b.players - 1);
-    const average = b.sum / b.samples;
-    const extra = prev && prev.players > 0 && prev.matches >= 2 && b.matches >= 2
-      ? average - prev.sum / prev.samples : undefined;
-    return { ...b, average, extra };
-  });
-  return { rows, samples, sampled, tails, peak, average: samples ? sum / samples : undefined,
-    size: median(sizes), duration: median(durations), timed: durations.length,
-    ticks, p99: ticks ? edges[bucket] ?? Infinity : undefined, room: ticks ? roomMs / ticks : undefined,
-    simulations, simulation: simulations ? simulationMs / simulations : undefined, measured, reconnects, blocked };
+  const rows = [...bands.values()]
+    .sort((a, b) => a.players - b.players)
+    .map(b => {
+      const prev = bands.get(b.players - 1);
+      const average = b.sum / b.samples;
+      const extra =
+        prev && prev.players > 0 && prev.matches >= 2 && b.matches >= 2 ? average - prev.sum / prev.samples : undefined;
+      return { ...b, average, extra };
+    });
+  return {
+    rows,
+    samples,
+    sampled,
+    tails,
+    peak,
+    average: samples ? sum / samples : undefined,
+    size: median(sizes),
+    duration: median(durations),
+    timed: durations.length,
+    ticks,
+    p99: ticks ? (edges[bucket] ?? Infinity) : undefined,
+    room: ticks ? roomMs / ticks : undefined,
+    simulations,
+    simulation: simulations ? simulationMs / simulations : undefined,
+    measured,
+    reconnects,
+    blocked,
+  };
 }

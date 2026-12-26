@@ -15,20 +15,44 @@ export type Words = {
   cls: string;
 };
 /**
- * Shows a card until `part` has loaded, then hands over to the screen `start` makes from it, with every view that came in the meantime.
+ * Shows a card until `part` has loaded, then hands over to the screen `start` makes from it, with every view that came
+ * in the meantime.
  * `start` may throw when there is no WebGL. `ctx` is the game's own Context.
  */
-export function later<T, V, O>(ctx: { stage: HTMLElement; signal: AbortSignal }, part: Part<T>, start: (it: T) => Screen<V, O>, words: Words): Screen<V, O> {
-  const card = mount<{ words: string; retry?: boolean }>(ctx.stage, ctx.signal, m => [h('p', null, m.words), m.retry && h(Button, { act: () => void open(), children: 'Try again' })], { cls: words.cls });
+export function later<T, V, O>(
+  ctx: { stage: HTMLElement; signal: AbortSignal },
+  part: Part<T>,
+  start: (it: T) => Screen<V, O>,
+  words: Words,
+): Screen<V, O> {
+  const card = mount<{ words: string; retry?: boolean }>(
+    ctx.stage,
+    ctx.signal,
+    m => [h('p', null, m.words), m.retry && h(Button, { act: () => void open(), children: 'Try again' })],
+    { cls: words.cls },
+  );
   card.root.role = 'status';
-  let screen: Screen<V, O> | null = null, waiting: [V, O][] = [], gone = false;
-  ctx.signal.addEventListener('abort', () => { gone = true; waiting = []; });
+  let screen: Screen<V, O> | null = null;
+  let waiting: [V, O][] = [];
+  let gone = false;
+  ctx.signal.addEventListener('abort', () => {
+    gone = true;
+    waiting = [];
+  });
   async function open() {
     card.show({ words: words.loading });
     let it: T;
-    try { it = await part(); } catch (e) {
-      console.error(e); reportError(`${words.name} load`, e);
-      if (!gone) card.show(e instanceof Outdated ? { words: 'The game didn’t load. Reload the page to try again.' } : { words: 'The game didn’t load. Check your connection.', retry: true });
+    try {
+      it = await part();
+    } catch (e) {
+      console.error(e);
+      reportError(`${words.name} load`, e);
+      if (!gone)
+        card.show(
+          e instanceof Outdated
+            ? { words: 'The game didn’t load. Reload the page to try again.' }
+            : { words: 'The game didn’t load. Check your connection.', retry: true },
+        );
       return;
     }
     if (gone) return;
@@ -36,10 +60,14 @@ export function later<T, V, O>(ctx: { stage: HTMLElement; signal: AbortSignal },
       const s = start(it);
       card.show(null);
       replay(waiting, ([v, o]) => s.view(v, o));
-      waiting = []; screen = s;
+      waiting = [];
+      screen = s;
     } catch (e) {
-      console.error(e); reportError(`${words.name} webgl`, e);
-      card.show({ words: `${words.name} needs WebGL, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.` });
+      console.error(e);
+      reportError(`${words.name} webgl`, e);
+      card.show({
+        words: `${words.name} needs WebGL, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.`,
+      });
     }
   }
   void open();
@@ -49,9 +77,16 @@ export function later<T, V, O>(ctx: { stage: HTMLElement; signal: AbortSignal },
       waiting.push([v, o]);
       if (waiting.length > 600) waiting = waiting.slice(-300);
     },
-    tick() { screen?.tick?.(); },
+    tick() {
+      screen?.tick?.();
+    },
     // Before the screen is up there is nothing to keep: what was waiting is stale, and the next view is whole.
-    rejoined() { if (screen) screen.rejoined?.(); else waiting = []; },
-    frame(now, dt, part) { screen?.frame?.(now, dt, part); },
+    rejoined() {
+      if (screen) screen.rejoined?.();
+      else waiting = [];
+    },
+    frame(now, dt, part) {
+      screen?.frame?.(now, dt, part);
+    },
   };
 }

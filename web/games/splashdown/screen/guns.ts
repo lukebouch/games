@@ -10,4 +10,6 @@ export const HAND_BOXES = 160;
 const MODELS: Partial<Record<Gun, Model>> = { ...SOAKERS, ...ODD_MODELS };
 
 /** `ammo` is what is left in it, or full without. `kick` is 0 to 1, just fired. */
-export function gunModel(r: Rig, gun: Gun, c: string, ammo: number = specOf(gun).hopper, kick = 0) { MODELS[gun]?.(r, c, ammo / specOf(gun).hopper, ammo, kick); }
+export function gunModel(r: Rig, gun: Gun, c: string, ammo: number = specOf(gun).hopper, kick = 0) {
+  MODELS[gun]?.(r, c, ammo / specOf(gun).hopper, ammo, kick);
+}

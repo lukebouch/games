@@ -16,9 +16,15 @@ const s = (n: number) => Math.round(n * 60);
 
 /** A stick held one way for a while, then another: -1, 0 or 1 on each axis. */
 export function wander(random: () => number, most = 1.5) {
-  let dx = 0, dy = 0, left = 0;
+  let dx = 0;
+  let dy = 0;
+  let left = 0;
   return () => {
-    if (left-- <= 0) { dx = Math.floor(random() * 3) - 1; dy = Math.floor(random() * 3) - 1; left = s(0.3 + random() * most); }
+    if (left-- <= 0) {
+      dx = Math.floor(random() * 3) - 1;
+      dy = Math.floor(random() * 3) - 1;
+      left = s(0.3 + random() * most);
+    }
     return { dx, dy };
   };
 }
@@ -26,39 +32,69 @@ export function wander(random: () => number, most = 1.5) {
 function sometimes(random: () => number, share: number, hold = 1) {
   let left = 0;
   return () => {
-    if (left > 0) { left--; return true; }
+    if (left > 0) {
+      left--;
+      return true;
+    }
     if (random() >= share / hold) return false;
     left = hold - 1;
     return true;
   };
 }
-/** A browser that sends a control every tick while `on(view)` says the match is moving, as the racers and shooters do. */
+/**
+ * A browser that sends a control every tick while `on(view)` says the match is moving, as the racers and shooters do.
+ */
 function every(on: (view: any) => boolean, control: (seq: number) => unknown): Script {
   let seq = 0;
   return { tick: c => (c.view && on(c.view) ? input(control(++seq)) : null) };
 }
-const phase = (...names: string[]) => (v: any) => names.includes(v.phase);
+const phase =
+  (...names: string[]) =>
+  (v: any) =>
+    names.includes(v.phase);
 
-/** Steers by what is on screen: runs at the nearest enemy, looks at them and fires, through the client's own Predictor and packing. */
+/**
+ * Steers by what is on screen: runs at the nearest enemy, looks at them and fires, through the client's own Predictor
+ * and packing.
+ */
 function paintballer(random: () => number): Script {
-  const ahead = new Predictor(), move = wander(random, 2);
-  let world: ReturnType<typeof worldOf> | null = null, yaw = 0, pitch = 0, burst = 0;
+  const ahead = new Predictor();
+  const move = wander(random, 2);
+  let world: ReturnType<typeof worldOf> | null = null;
+  let yaw = 0;
+  let pitch = 0;
+  let burst = 0;
   return {
-    view: (_c, v: PB.View, own: PB.Own) => { world ??= worldOf(v.map); ahead.snap(world, own, v.phase === 'play'); },
+    view: (_c, v: PB.View, own: PB.Own) => {
+      world ??= worldOf(v.map);
+      ahead.snap(world, own, v.phase === 'play');
+    },
     tick(c: Page) {
       const v = c.view as PB.View | null;
       if (!v || !world) return null;
-      const me = ahead.me, mine = v.players.find(p => p.id === c.id);
-      const foes = me && mine ? v.players.filter(p => p.p && p.id !== c.id && (mine.team < 0 || p.team !== mine.team)) : [];
-      const near = me && foes.sort((a, b) => Math.hypot(a.p![0] - me.x, a.p![2] - me.z) - Math.hypot(b.p![0] - me.x, b.p![2] - me.z))[0];
+      const me = ahead.me;
+      const mine = v.players.find(p => p.id === c.id);
+      const foes =
+        me && mine ? v.players.filter(p => p.p && p.id !== c.id && (mine.team < 0 || p.team !== mine.team)) : [];
+      const near =
+        me &&
+        foes.sort((a, b) => Math.hypot(a.p![0] - me.x, a.p![2] - me.z) - Math.hypot(b.p![0] - me.x, b.p![2] - me.z))[0];
       const { dx, dy } = move();
-      let b = PB.holding(RIFLE), fwd = dy, side = dx;
+      let b = PB.holding(RIFLE);
+      let fwd = dy;
+      let side = dx;
       if (me && near) {
-        const x = near.p![0] - me.x, y = near.p![1] - me.y, z = near.p![2] - me.z, far = Math.hypot(x, z);
-        yaw = Math.atan2(-x, -z) + (random() - 0.5) * 0.08; pitch = Math.atan2(y, far);
+        const x = near.p![0] - me.x;
+        const y = near.p![1] - me.y;
+        const z = near.p![2] - me.z;
+        const far = Math.hypot(x, z);
+        yaw = Math.atan2(-x, -z) + (random() - 0.5) * 0.08;
+        pitch = Math.atan2(y, far);
         fwd = far > 12 ? 1 : dy;
         if (far < 45 && burst <= 0 && random() < 0.03) burst = s(0.4 + random());
-      } else yaw += (random() - 0.5) * 0.05;
+      } else {
+        yaw += (random() - 0.5) * 0.05;
+      }
       if (burst-- > 0) b |= PB.FIRE;
       if (random() < 0.004) b |= PB.JUMP;
       ahead.tick(world, PB.tidy({ b, side, fwd, yaw, pitch }), v.phase === 'play', c.id);
@@ -68,38 +104,126 @@ function paintballer(random: () => number): Script {
   };
 }
 
-/** Each game's plan, in the order of games/server.ts. A person's script is what their browser sends: fed to the room unless `away`, and counted as what goes up either way. */
+/**
+ * Each game's plan, in the order of games/server.ts. A person's script is what their browser sends: fed to the room
+ * unless `away`, and counted as what goes up either way.
+ */
 export const PLANS: Plan[] = [
   {
-    game: 'boom-party', settings: { robots: 7, lives: 10 }, people: 1,
+    game: 'boom-party',
+    settings: { robots: 7, lives: 10 },
+    people: 1,
     how: '1 person with a scripted browser (wanders, fires, drops bombs) and 7 robots: robots fill to 8 tanks at most. 10 lives each, as with 1 life the match is over by 23 s.',
-    script: r => { const m = wander(r), f = sometimes(r, 0.2, 20), a = sometimes(r, 0.02, 6); return every(phase('play'), seq => ({ seq, ...m(), a: a(), f: f(), aim: r() * 6.28 - 3.14 })); },
+    script: r => {
+      const m = wander(r);
+      const f = sometimes(r, 0.2, 20);
+      const a = sometimes(r, 0.02, 6);
+      return every(phase('play'), seq => ({ seq, ...m(), a: a(), f: f(), aim: r() * 6.28 - 3.14 }));
+    },
   },
   {
-    game: 'paintball', settings: { map: 3, fill: 3 }, people: 4,
+    game: 'paintball',
+    settings: { map: 3, fill: 3 },
+    people: 4,
     how: '4 people with scripted browsers (run at and shoot the nearest enemy, through the real Predictor and packing) and 20 robots on Castle Creek, the large map: all 24 seats, Team Battle, day.',
     script: paintballer,
   },
   {
-    game: 'splashdown', settings: { fill: 3 }, people: 4,
+    game: 'splashdown',
+    settings: { fill: 3 },
+    people: 4,
     how: '4 people with scripted browsers (run about the plane until they are hurried out of it, then about the island) and 20 robots: all 24 seats, friends on one side.',
-    script: r => { const m = wander(r, 2); return every(phase('play'), seq => { const { dx, dy } = m(); return { a: 'run', k: [SD.pack(seq, SD.tidy({ b: SD.holding(PISTOL) | (seq % 1200 > 1190 ? SD.JUMP : 0), side: dx, fwd: dy, yaw: seq / 300, pitch: -0.2 }))] }; }); },
+    script: r => {
+      const m = wander(r, 2);
+      return every(phase('play'), seq => {
+        const { dx, dy } = m();
+        return {
+          a: 'run',
+          k: [
+            SD.pack(
+              seq,
+              SD.tidy({
+                b: SD.holding(PISTOL) | (seq % 1200 > 1190 ? SD.JUMP : 0),
+                side: dx,
+                fwd: dy,
+                yaw: seq / 300,
+                pitch: -0.2,
+              }),
+            ),
+          ],
+        };
+      });
+    },
   },
   {
-    game: 'night-shift', settings: {}, people: 8,
+    game: 'night-shift',
+    settings: {},
+    people: 8,
     how: '8 people with scripted browsers (wander, grab, pose and light switches): Night Shift has no robot thieves, only a robot guard for a guard who is away. The first person in turn is the guard.',
-    script: r => { const m = wander(r), a = sometimes(r, 0.15, 30), b = sometimes(r, 0.03, 10), c = sometimes(r, 0.005, 2); let aim = 0; const s: Script = every(phase('play'), seq => ({ seq, ...m(), a: a(), b: b(), c: c(), aim: guard ? aim += (r() - 0.5) * 0.2 : null })); let guard = false; return { ...s, view: (_c, _v, own) => { guard = own?.role === 'guard'; } }; },
+    script: r => {
+      const m = wander(r);
+      const a = sometimes(r, 0.15, 30);
+      const b = sometimes(r, 0.03, 10);
+      const c = sometimes(r, 0.005, 2);
+      let aim = 0;
+      const s: Script = every(phase('play'), seq => ({
+        seq,
+        ...m(),
+        a: a(),
+        b: b(),
+        c: c(),
+        aim: guard ? (aim += (r() - 0.5) * 0.2) : null,
+      }));
+      let guard = false;
+      return {
+        ...s,
+        view: (_c, _v, own) => {
+          guard = own?.role === 'guard';
+        },
+      };
+    },
   },
   {
-    game: 'hung-out-to-dry', settings: { robots: 7 }, people: 1,
-    how: '1 person whose connection drops at the start, so a robot flies their plane, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
+    game: 'hung-out-to-dry',
+    settings: { robots: 7 },
+    people: 1,
+    how: "1 person whose connection drops at the start, so a robot flies their plane, and 7 robots: all 8 seats. Up: a fixture at the client's rate, not fed to the match.",
     away: true,
-    script: r => every(phase('play'), seq => ({ seq, x: Math.round((r() - 0.5) * 64) / 64, y: Math.round((r() - 0.5) * 32) / 64, boost: r() < 0.2, fire: r() < 0.1, roll: false, at: Math.round(seq * 100 / 60) })),
+    script: r =>
+      every(phase('play'), seq => ({
+        seq,
+        x: Math.round((r() - 0.5) * 64) / 64,
+        y: Math.round((r() - 0.5) * 32) / 64,
+        boost: r() < 0.2,
+        fire: r() < 0.1,
+        roll: false,
+        at: Math.round((seq * 100) / 60),
+      })),
   },
   {
-    game: 'jailbreak', settings: { robots: 7 }, people: 1,
-    how: '1 person whose connection drops at the start, so a robot plays them, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
+    game: 'jailbreak',
+    settings: { robots: 7 },
+    people: 1,
+    how: "1 person whose connection drops at the start, so a robot plays them, and 7 robots: all 8 seats. Up: a fixture at the client's rate, not fed to the match.",
     away: true,
-    script: r => { const m = wander(r); let look = 0; return every(phase('play'), seq => { const w = m(); return { seq, dx: w.dx, dy: w.dy, hit: r() < 0.1, alt: false, jump: r() < 0.01, look: look += (r() - 0.5) * 0.1, pitch: -0.1, slot: 0, deal: 0 }; }); },
+    script: r => {
+      const m = wander(r);
+      let look = 0;
+      return every(phase('play'), seq => {
+        const w = m();
+        return {
+          seq,
+          dx: w.dx,
+          dy: w.dy,
+          hit: r() < 0.1,
+          alt: false,
+          jump: r() < 0.01,
+          look: (look += (r() - 0.5) * 0.1),
+          pitch: -0.1,
+          slot: 0,
+          deal: 0,
+        };
+      });
+    },
   },
 ];

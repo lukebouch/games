@@ -1,5 +1,18 @@
 // The sky, painted once onto a strip that goes all the way round.
-import { BackSide, Color, Mesh, OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, WebGLRenderTarget, type Vector3, type WebGLRenderer } from 'three';
+import {
+  BackSide,
+  Color,
+  Mesh,
+  OrthographicCamera,
+  PlaneGeometry,
+  RepeatWrapping,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  WebGLRenderTarget,
+  type Vector3,
+  type WebGLRenderer,
+} from 'three';
 import * as C from './look.ts';
 import { TONE, weather } from './paint.ts';
 import { V } from './craft.ts';
@@ -9,13 +22,32 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
 float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return s; }`;
 
 export class Heavens {
-  private dome: Mesh; private tex: WebGLRenderTarget; private paint: ShaderMaterial; private gl: WebGLRenderer;
+  private dome: Mesh;
+  private tex: WebGLRenderTarget;
+  private paint: ShaderMaterial;
+  private gl: WebGLRenderer;
   constructor(gl: WebGLRenderer, scene: Scene, strong: boolean) {
     this.gl = gl;
-    this.tex = new WebGLRenderTarget(strong ? 2048 : 1024, strong ? 768 : 384, { depthBuffer: false }); this.tex.texture.wrapS = RepeatWrapping; weather.sky.value = this.tex.texture;
-    const u = { sun: { value: V(...C.SUN).normalize() }, sc: { value: new Color(C.LIGHT.sun) }, haze: { value: new Color(C.LIGHT.haze) }, rose: { value: new Color(C.LIGHT.rose) }, top: { value: new Color(C.LIGHT.top) }, cl: { value: new Color(C.CLOUD.lit) }, cs: { value: new Color(C.CLOUD.shade) } };
+    this.tex = new WebGLRenderTarget(strong ? 2048 : 1024, strong ? 768 : 384, { depthBuffer: false });
+    this.tex.texture.wrapS = RepeatWrapping;
+    weather.sky.value = this.tex.texture;
+    const u = {
+      sun: { value: V(...C.SUN).normalize() },
+      sc: { value: new Color(C.LIGHT.sun) },
+      haze: { value: new Color(C.LIGHT.haze) },
+      rose: { value: new Color(C.LIGHT.rose) },
+      top: { value: new Color(C.LIGHT.top) },
+      cl: { value: new Color(C.CLOUD.lit) },
+      cs: { value: new Color(C.CLOUD.shade) },
+    };
     // Painted once onto a strip that goes all the way round, and blended where its ends meet.
-    this.paint = new ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `${NOISE}${TONE}varying vec2 u; uniform vec3 sun, sc, haze, rose, top, cl, cs;
+    this.paint = new ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: u,
+      vertexShader:
+        'varying vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `${NOISE}${TONE}varying vec2 u; uniform vec3 sun, sc, haze, rose, top, cl, cs;
 void main() {
   float a = (u.x - .5) * 6.28318, y = u.y * 1.05 - .05, r = sqrt(max(0., 1. - y * y)); vec3 v = vec3(sin(a) * r, y, -cos(a) * r); y = max(y, 0.);
   vec3 c = mix(haze, rose, smoothstep(.02, .22, y)); c = mix(c, top, smoothstep(.12, .6, y)); float s = max(dot(v, sun), 0.); c += sc * (pow(s, 6.) * .34 + pow(s, 40.) * .3 + pow(s, 900.) * 4.);
@@ -30,17 +62,43 @@ void main() {
     c = mix(c, mix(rose, top, .42 + i * .12) * (1.05 - .15 * i), smoothstep(t + .0008, t - .0008, y) * smoothstep(0., .008, y) * (.34 + i * .16) * step(.001, g));
   }
   gl_FragColor = vec4(toned(c), 1.);
-}` });
-    const mat = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { t: { value: this.tex.texture } }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }', fragmentShader: 'varying vec3 d; uniform sampler2D t; void main() { vec3 v = normalize(d); gl_FragColor = vec4(textureLod(t, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb, 1.); }' });
-    this.dome = new Mesh(new SphereGeometry(5000, 32, 24), mat); this.dome.frustumCulled = false; this.dome.renderOrder = 0.5; scene.add(this.dome);
+}`,
+    });
+    const mat = new ShaderMaterial({
+      side: BackSide,
+      depthWrite: false,
+      uniforms: { t: { value: this.tex.texture } },
+      vertexShader:
+        'varying vec3 d; void main() { d = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }',
+      fragmentShader:
+        'varying vec3 d; uniform sampler2D t; void main() { vec3 v = normalize(d); gl_FragColor = vec4(textureLod(t, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb, 1.); }',
+    });
+    this.dome = new Mesh(new SphereGeometry(5000, 32, 24), mat);
+    this.dome.frustumCulled = false;
+    this.dome.renderOrder = 0.5;
+    scene.add(this.dome);
     this.repaint();
   }
   /** Again when the graphics card has lost it. */
   repaint() {
-    const g = new PlaneGeometry(2, 2), q = new Mesh(g, this.paint), s = new Scene(); q.frustumCulled = false; s.add(q);
-    this.gl.setRenderTarget(this.tex); this.gl.render(s, new OrthographicCamera()); this.gl.setRenderTarget(null); g.dispose();
+    const g = new PlaneGeometry(2, 2);
+    const q = new Mesh(g, this.paint);
+    const s = new Scene();
+    q.frustumCulled = false;
+    s.add(q);
+    this.gl.setRenderTarget(this.tex);
+    this.gl.render(s, new OrthographicCamera());
+    this.gl.setRenderTarget(null);
+    g.dispose();
   }
   /** It goes wherever the camera does. */
-  update(cam: Vector3) { this.dome.position.copy(cam); }
-  dispose() { this.paint.dispose(); (this.dome.material as ShaderMaterial).dispose(); this.dome.geometry.dispose(); this.tex.dispose(); }
+  update(cam: Vector3) {
+    this.dome.position.copy(cam);
+  }
+  dispose() {
+    this.paint.dispose();
+    (this.dome.material as ShaderMaterial).dispose();
+    this.dome.geometry.dispose();
+    this.tex.dispose();
+  }
 }

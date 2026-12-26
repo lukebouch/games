@@ -14,51 +14,90 @@ import { pick, sight, windOf } from './skies.ts';
 import { dayAt, today, turned } from './today.ts';
 
 const room = () => ({ cue: () => ({ start: 0, seed: 1 }), now: () => 0 });
-const match = (settings: Partial<R.Settings> = {}, music = room(), rnd: () => number = Math.random) => new Splashdown({ settings: { ...R.defaults(), ...settings }, players: () => [{ id: 1, name: 'A', color: 0, connected: true }], music } as never, rnd);
-const named = (name: string) => { const n = DAYS.findIndex(d => d.name === name); assert.ok(n >= 0, name); return n; };
+const match = (settings: Partial<R.Settings> = {}, music = room(), rnd: () => number = Math.random) =>
+  new Splashdown(
+    {
+      settings: { ...R.defaults(), ...settings },
+      players: () => [{ id: 1, name: 'A', color: 0, connected: true }],
+      music,
+    } as never,
+    rnd,
+  );
+const named = (name: string) => {
+  const n = DAYS.findIndex(d => d.name === name);
+  assert.ok(n >= 0, name);
+  return n;
+};
 
 test('whatever the day, everything that can be touched is where it was', () => {
   const w = island();
   for (const day of DAYS) {
     const d = dress(w, day);
-    for (const k of ['grid', 'ladders', 'lifts', 'water', 'w', 'd'] as const) assert.equal(d[k], w[k], `${day.name}: ${k}`);
+    for (const k of ['grid', 'ladders', 'lifts', 'water', 'w', 'd'] as const)
+      assert.equal(d[k], w[k], `${day.name}: ${k}`);
     assert.deepEqual(d.terrain.h, w.terrain.h);
     w.boxes.forEach((b, i) => {
       const q = d.boxes[i];
-      if (q !== b && (['x0', 'y0', 'z0', 'x1', 'y1', 'z1', 'deco', 'see', 'veil', 'hide', 'off', 'rx', 'ry', 'rz'] as const).some(k => q[k] !== b[k])) assert.fail(`${day.name} moves box ${i}`);
+      if (
+        q !== b &&
+        (['x0', 'y0', 'z0', 'x1', 'y1', 'z1', 'deco', 'see', 'veil', 'hide', 'off', 'rx', 'ry', 'rz'] as const).some(
+          k => q[k] !== b[k],
+        )
+      )
+        assert.fail(`${day.name} moves box ${i}`);
     });
     // What it adds is only to look at.
     assert.ok(d.boxes.slice(w.boxes.length).every(b => b.deco));
   }
 });
 test('in summer at noon the island is as it was built', () => {
-  const w = island(), d = dress(w, DAYS[named('Clear noon')]);
-  assert.deepEqual(d.boxes, w.boxes); assert.equal(d.terrain, w.terrain);
+  const w = island();
+  const d = dress(w, DAYS[named('Clear noon')]);
+  assert.deepEqual(d.boxes, w.boxes);
+  assert.equal(d.terrain, w.terrain);
 });
 test('snow lies on open ground, and not under a roof', () => {
-  const w = island(), d = dress(w, DAYS[named('Fresh powder')]), top = roofs(w), white = (c: string) => parseInt(c.slice(1, 3), 16) > 220 && parseInt(c.slice(5, 7), 16) > 235;
-  const land = [...w.terrain.h].flatMap((y, i) => y > 0.6 && !white(w.terrain.cap[i]) ? [i] : []), indoors = land.filter(i => top[i] > w.terrain.h[i] + 2), out = land.filter(i => top[i] === w.terrain.h[i]);
+  const w = island();
+  const d = dress(w, DAYS[named('Fresh powder')]);
+  const top = roofs(w);
+  const white = (c: string) => parseInt(c.slice(1, 3), 16) > 220 && parseInt(c.slice(5, 7), 16) > 235;
+  const land = [...w.terrain.h].flatMap((y, i) => (y > 0.6 && !white(w.terrain.cap[i]) ? [i] : []));
+  const indoors = land.filter(i => top[i] > w.terrain.h[i] + 2);
+  const out = land.filter(i => top[i] === w.terrain.h[i]);
   assert.ok(indoors.length > 1000 && indoors.every(i => !white(d.terrain.cap[i])));
   assert.ok(out.filter(i => white(d.terrain.cap[i])).length > out.length * 0.5);
 });
 
 test('the host can choose the day, and left to chance a room never has the same one twice running', () => {
   DAYS.forEach((_, n) => assert.equal(match({ sky: n }).view().sky[0], n));
-  const music = room(), days = Array.from({ length: 120 }, () => pick(-1, Math.random, music));
+  const music = room();
+  const days = Array.from({ length: 120 }, () => pick(-1, Math.random, music));
   assert.ok(days.every((d, i) => DAYS[d] && d !== days[i - 1]));
   assert.ok(new Set(days).size > DAYS.length * 0.8);
   // Two matches of the same room.
   for (let i = 0; i < 5; i++) assert.notEqual(match({}, music).view().sky[0], match({}, music).view().sky[0]);
 });
 test('the weather turns once, part of the way through, and stays turned', () => {
-  for (const [n, day] of DAYS.entries()) for (const minutes of [8, 12, 16]) {
-    const { sky } = match({ sky: n, minutes }).view(), whole = minutes * 60;
-    if (!day.turns) { assert.equal(sky[1], 0); assert.equal(dayAt(sky, 1).turned, 0); continue; }
-    assert.ok(sky[1] < whole * 0.8 && sky[1] - day.turns.over > whole * 0.3, `${day.name} turns at ${sky[1]} s`);
-    let was = 0;
-    for (let left = whole; left >= 0; left -= 5) { const now = turned(day, sky[1], left); assert.ok(now >= was); was = now; }
-    assert.equal(was, 1);
-    assert.equal(dayAt(sky, whole).weather, day.weather); assert.equal(dayAt(sky, 0).weather, day.turns.weather);
+  for (const [n, day] of DAYS.entries()) {
+    for (const minutes of [8, 12, 16]) {
+      const { sky } = match({ sky: n, minutes }).view();
+      const whole = minutes * 60;
+      if (!day.turns) {
+        assert.equal(sky[1], 0);
+        assert.equal(dayAt(sky, 1).turned, 0);
+        continue;
+      }
+      assert.ok(sky[1] < whole * 0.8 && sky[1] - day.turns.over > whole * 0.3, `${day.name} turns at ${sky[1]} s`);
+      let was = 0;
+      for (let left = whole; left >= 0; left -= 5) {
+        const now = turned(day, sky[1], left);
+        assert.ok(now >= was);
+        was = now;
+      }
+      assert.equal(was, 1);
+      assert.equal(dayAt(sky, whole).weather, day.weather);
+      assert.equal(dayAt(sky, 0).weather, day.turns.weather);
+    }
   }
 });
 test('before play it is how the day begins, and afterwards how it ended', () => {
@@ -70,7 +109,10 @@ test('before play it is how the day begins, and afterwards how it ended', () => 
 });
 
 test('robots see as far as ever on a clear day, and less in fog, thick snow and the dark', () => {
-  const at = (name: string, late = false) => { const n = named(name); return sight([n, DAYS[n].turns ? 300 : 0], late ? 0 : 480); };
+  const at = (name: string, late = false) => {
+    const n = named(name);
+    return sight([n, DAYS[n].turns ? 300 : 0], late ? 0 : 480);
+  };
   assert.equal(at('Clear noon'), 1);
   assert.ok(at('Sea fog') < 0.7 && at('Sea fog') < at('Sea fog', true), 'the fog burns off');
   assert.ok(at('Snowstorm', true) < 0.5 && at('Snowstorm', true) < at('Snowstorm'));
@@ -81,28 +123,42 @@ test('robots see as far as ever on a clear day, and less in fog, thick snow and 
 test('a canopy is carried downwind on a day that blows, and as ever on one that does not', () => {
   assert.equal(windOf(named('Clear noon')), undefined);
   const land = (n: number) => {
-    const b = P.newBody(0, 200, 0); let a = opening(0, windOf(n)), t = 0;
-    for (; b.y > 0 && t < 120; t += TICK) { a = fly(b, a, { side: 0, fwd: 0 }, 1e5, 1e5); b.x += b.vx * TICK; b.y += b.vy * TICK; b.z += b.vz * TICK; }
+    const b = P.newBody(0, 200, 0);
+    let a = opening(0, windOf(n));
+    let t = 0;
+    for (; b.y > 0 && t < 120; t += TICK) {
+      a = fly(b, a, { side: 0, fwd: 0 }, 1e5, 1e5);
+      b.x += b.vx * TICK;
+      b.y += b.vy * TICK;
+      b.z += b.vz * TICK;
+    }
     return { x: b.x, z: b.z, t };
   };
-  const calm = land(named('Clear noon')), blown = land(named('Leaves flying'));
+  const calm = land(named('Clear noon'));
+  const blown = land(named('Leaves flying'));
   assert.ok(Math.abs(calm.x) < 1);
   assert.ok(blown.x > 25 && blown.x < 100, `carried ${blown.x} m in ${blown.t} s`);
   assert.ok(Math.abs(blown.t - calm.t) < 1, 'and comes down no faster');
   // Whoever jumps is told of it, so that their own browser flies them the same.
-  const m = match({ sky: named('Leaves flying'), fill: 0 }), b = m.find(1)!.body as Jumper;
+  const m = match({ sky: named('Leaves flying'), fill: 0 });
+  const b = m.find(1)!.body as Jumper;
   assert.deepEqual(b.aboard!.f.wind, windOf(named('Leaves flying')));
 });
 
 test('everyone sees the same lightning, only in a storm, and never more than three flashes in a second', () => {
   const ticks = Array.from({ length: 12_000 }, (_, i) => i);
   assert.ok(ticks.every(t => !boltAt(t, 0, 640, 560)));
-  const seen = ticks.map(t => boltAt(t, 1, 640, 560)), bolts = new Map(seen.flatMap(b => b ? [[b.n, b] as const] : []));
+  const seen = ticks.map(t => boltAt(t, 1, 640, 560));
+  const bolts = new Map(seen.flatMap(b => (b ? [[b.n, b] as const] : [])));
   assert.ok(bolts.size > 30);
   // It doesn't matter when anyone starts to look.
   for (const b of bolts.values()) assert.deepEqual(boltAt(b.at + 40, 1, 640, 560), b);
   for (const calm of [false, true]) {
-    const bright = ticks.map((t, i) => { const b = seen[i]; return b ? flash((t - b.at) * TICK, calm) : 0; }), rises = bright.flatMap((f, i) => i && f - bright[i - 1] > 0.1 ? [i] : []);
+    const bright = ticks.map((t, i) => {
+      const b = seen[i];
+      return b ? flash((t - b.at) * TICK, calm) : 0;
+    });
+    const rises = bright.flatMap((f, i) => (i && f - bright[i - 1] > 0.1 ? [i] : []));
     for (const i of rises) assert.ok(rises.filter(j => j >= i && j < i + 1 / TICK).length <= 3);
     if (calm) assert.ok(rises.length === 0 && Math.max(...bright) < 0.3);
   }

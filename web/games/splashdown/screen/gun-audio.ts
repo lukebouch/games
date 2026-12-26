@@ -2,24 +2,63 @@
 // and their noise input consistent across audio devices.
 export const RATE = 44100;
 const voices = {
-  rifle: { base: 112, body: 294, edge: 2630, weight: 1, click: 0.044, span: 1, pitch: 1.07, tail: 0.29, drive: 1.44, seed: 357 },
-  sniper: { base: 86, body: 206, edge: 3460, weight: 1.16, click: 0.102, span: 1.57, pitch: 1, tail: 0.74, drive: 1.34, seed: 1071 },
-  pistol: { base: 144, body: 415, edge: 3720, weight: 0.84, click: 0.029, span: 0.71, pitch: 0.92, tail: 0.39, drive: 1.7, seed: 714 },
+  rifle: {
+    base: 112,
+    body: 294,
+    edge: 2630,
+    weight: 1,
+    click: 0.044,
+    span: 1,
+    pitch: 1.07,
+    tail: 0.29,
+    drive: 1.44,
+    seed: 357,
+  },
+  sniper: {
+    base: 86,
+    body: 206,
+    edge: 3460,
+    weight: 1.16,
+    click: 0.102,
+    span: 1.57,
+    pitch: 1,
+    tail: 0.74,
+    drive: 1.34,
+    seed: 1071,
+  },
+  pistol: {
+    base: 144,
+    body: 415,
+    edge: 3720,
+    weight: 0.84,
+    click: 0.029,
+    span: 0.71,
+    pitch: 0.92,
+    tail: 0.39,
+    drive: 1.7,
+    seed: 714,
+  },
 };
 export type Voice = keyof typeof voices;
 
 export function renderGunshot(voice: Voice, take: number) {
-  const m = voices[voice], rifle = voice === 'rifle', pistol = voice === 'pistol';
+  const m = voices[voice];
+  const rifle = voice === 'rifle';
+  const pistol = voice === 'pistol';
   let seed = 12347 * m.base + m.seed + take * 961;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
   const vary = () => 0.95 + 0.1 * random();
-  const pitch = vary() * m.pitch, span = m.span * vary();
+  const pitch = vary() * m.pitch;
+  const span = m.span * vary();
   const samples = new Float32Array(Math.ceil(RATE * (m.tail * span + 0.04)));
 
   // A damped resonance, with a brief pitch bend at the start.
   function mode(at: number, hz: number, amp: number, decay: number, bend = 0, settle = 0.004) {
-    const start = Math.round(RATE * at), end = Math.min(samples.length, start + Math.ceil(RATE * decay * 8));
-    const step = 2 * Math.PI * hz / RATE, drift = Math.exp(-1 / (settle * RATE)), fall = Math.exp(-1 / (decay * RATE));
+    const start = Math.round(RATE * at);
+    const end = Math.min(samples.length, start + Math.ceil(RATE * decay * 8));
+    const step = (2 * Math.PI * hz) / RATE;
+    const drift = Math.exp(-1 / (settle * RATE));
+    const fall = Math.exp(-1 / (decay * RATE));
     for (let i = start, phase = 0; i < end; i++, amp *= fall, bend *= drift) {
       phase += step * (1 + bend);
       samples[i] += Math.sin(phase) * amp;
@@ -28,15 +67,27 @@ export function renderGunshot(voice: Voice, take: number) {
 
   // Bandpass white noise. Compensate for bandwidth so narrow bands carry weight.
   function band(at: number, hz: number, q: number, amp: number, decay: number, rise = 0.00022) {
-    const start = Math.round(at * RATE), end = Math.min(samples.length, start + Math.ceil(decay * RATE * 7));
-    const w = 2 * Math.PI * hz / RATE, alpha = Math.sin(w) / (2 * q);
-    const a = 2 * Math.cos(w) / (1 + alpha), b = (alpha - 1) / (alpha + 1);
-    const shape = Math.sqrt(3 * alpha / (1 + alpha)), fall = Math.exp(-1 / (RATE * decay)), attack = Math.exp(-1 / (RATE * rise));
-    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const start = Math.round(at * RATE);
+    const end = Math.min(samples.length, start + Math.ceil(decay * RATE * 7));
+    const w = (2 * Math.PI * hz) / RATE;
+    const alpha = Math.sin(w) / (2 * q);
+    const a = (2 * Math.cos(w)) / (1 + alpha);
+    const b = (alpha - 1) / (alpha + 1);
+    const shape = Math.sqrt((3 * alpha) / (1 + alpha));
+    const fall = Math.exp(-1 / (RATE * decay));
+    const attack = Math.exp(-1 / (RATE * rise));
+    let x1 = 0;
+    let x2 = 0;
+    let y1 = 0;
+    let y2 = 0;
     for (let i = start, r = 1; i < end; i++, amp *= fall, r *= attack) {
-      const x = random() * 2 - 1, y = shape * (x - x2) + a * y1 + b * y2;
+      const x = random() * 2 - 1;
+      const y = shape * (x - x2) + a * y1 + b * y2;
       samples[i] += amp * y * (1 - r);
-      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      x2 = x1;
+      x1 = x;
+      y2 = y1;
+      y1 = y;
     }
   }
 
@@ -49,7 +100,9 @@ export function renderGunshot(voice: Voice, take: number) {
     mode(at + 0.004, 290 * scale, 0.167 * gain, 0.0054, 0.24);
   }
 
-  const base = m.base * pitch, body = m.body * pitch, edge = m.edge * vary();
+  const base = m.base * pitch;
+  const body = m.body * pitch;
+  const edge = m.edge * vary();
   mode(0, 635 * pitch, 0.41, 0.0015, 2, 0.00037);
   band(0, edge, 0.86, rifle ? 0.57 : pistol ? 0.4 : 0.52, 0.0043 * span, 0.00008);
   band(0.00012, 6170, 0.71, voice === 'sniper' ? 0.24 : 0.15, 0.008 * span);
@@ -60,8 +113,8 @@ export function renderGunshot(voice: Voice, take: number) {
     // Heavy pop, with a higher, shorter bass note to separate it from Hard snap.
     mode(0.0011, base * 1.83, 0.52, 0.016 * span, 0.51, 0.002);
     mode(0.0019, base, 0.76, 0.037 * span, 0.64, 0.005);
-    band(0.0023, base * 1.35, 1.05, 0.30, 0.043 * span, 0.0016);
-    mode(0.007, base * 0.77, 0.30, 0.038 * span, 0.21, 0.005);
+    band(0.0023, base * 1.35, 1.05, 0.3, 0.043 * span, 0.0016);
+    mode(0.007, base * 0.77, 0.3, 0.038 * span, 0.21, 0.005);
     band(0.011, 560, 0.89, 0.22, 0.035 * span, 0.0038);
     click(m.click * vary(), 0.88);
     click(0.017, 0.73);
@@ -91,7 +144,8 @@ export function renderGunshot(voice: Voice, take: number) {
     early[i] = low;
   }
   function echo(at: number, gain: number, length: number) {
-    const offset = Math.floor(at * RATE), count = Math.min(samples.length - offset, Math.floor(length * RATE));
+    const offset = Math.floor(at * RATE);
+    const count = Math.min(samples.length - offset, Math.floor(length * RATE));
     for (let i = 0; i < count; i++) samples[offset + i] += early[i] * gain * (1 - i / count);
   }
   echo(0.009 * vary(), -0.16, 0.11);
@@ -113,14 +167,18 @@ export function renderGunshot(voice: Voice, take: number) {
   }
 
   // Remove DC, fade the tail and match short-window energy across takes.
-  let power = 0, max = 0, peak = 0, dc = 0;
+  let power = 0;
+  let max = 0;
+  let peak = 0;
+  let dc = 0;
   for (let i = 0; i < samples.length; i++) {
     dc += 0.005 * (samples[i] - dc);
     samples[i] = (samples[i] - dc) * Math.min(1, (samples.length - i) / (0.025 * RATE));
     power += 0.00064 * (samples[i] ** 2 - power);
-    max = Math.max(power, max); peak = Math.max(peak, Math.abs(samples[i]));
+    max = Math.max(power, max);
+    peak = Math.max(peak, Math.abs(samples[i]));
   }
-  const gain = Math.min(0.94 / peak, 0.231 * m.weight / Math.sqrt(max));
+  const gain = Math.min(0.94 / peak, (0.231 * m.weight) / Math.sqrt(max));
   for (let i = 0; i < samples.length; i++) samples[i] *= gain;
   return samples;
 }

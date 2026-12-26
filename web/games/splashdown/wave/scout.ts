@@ -1,4 +1,5 @@
-// Looks ahead at one great wave, before it comes: how high it will stand everywhere it gets to and when it gets there, and which of the sea bed it lays bare first. For the map, for robots, and for what is left lying out there.
+// Looks ahead at one great wave, before it comes: how high it will stand everywhere it gets to and when it gets there,
+// and which of the sea bed it lays bare first. For the map, for robots, and for what is left lying out there.
 import type { World } from '../../../engine/world.ts';
 import { bedOf, type Bed } from './bed.ts';
 import { CELL, FILM } from './water.ts';
@@ -11,32 +12,63 @@ const MATTERS = 0.25;
 
 export class Scout {
   readonly bed: Bed;
-  /** The highest it stands in each cell that is dry land otherwise, or -Infinity where it never gets, and the first step it is there. */
-  readonly top: Float32Array; readonly when: Int16Array;
+  /**
+   * The highest it stands in each cell that is dry land otherwise, or -Infinity where it never gets, and the first step
+   * it is there.
+   */
+  readonly top: Float32Array;
+  readonly when: Int16Array;
   /** For how many steps each cell of the sea bed lies bare, and from which. */
-  readonly bare: Int16Array; readonly from: Int16Array;
+  readonly bare: Int16Array;
+  readonly from: Int16Array;
   private surge: Surge | null;
   constructor(w: World, from: number, size: number) {
-    const b = this.bed = bedOf(w), n = b.nx * b.nz;
+    const b = (this.bed = bedOf(w));
+    const n = b.nx * b.nz;
     this.surge = new Surge(b, from, size);
-    this.top = new Float32Array(n).fill(-Infinity); this.when = new Int16Array(n).fill(-1); this.bare = new Int16Array(n); this.from = new Int16Array(n).fill(-1);
+    this.top = new Float32Array(n).fill(-Infinity);
+    this.when = new Int16Array(n).fill(-1);
+    this.bare = new Int16Array(n);
+    this.from = new Int16Array(n).fill(-1);
   }
-  get done() { return !this.surge || this.surge.n >= LOOKS; }
+  get done() {
+    return !this.surge || this.surge.n >= LOOKS;
+  }
   /** Goes on by so many steps, or for about `ms` milliseconds if that is less. Whether it is done. */
   go(steps: number, ms = Infinity) {
     const surge = this.surge;
     if (!surge) return true;
-    const { bed: { nx, high, still }, top, when, bare, from } = this, until = ms === Infinity ? ms : performance.now() + ms;
+    const {
+      bed: { nx, high, still },
+      top,
+      when,
+      bare,
+      from,
+    } = this;
+    const until = ms === Infinity ? ms : performance.now() + ms;
     for (let i = 0; i < steps && surge.n < LOOKS; i++) {
       surge.step();
-      const { water: { deep, awake }, n } = surge;
-      for (let b = 0; b < awake.length; b += 4) for (let k = awake[b]; k < awake[b + 1]; k++) for (let c = k * nx + awake[b + 2], to = k * nx + awake[b + 3]; c < to; c++) {
-        const d = deep[c];
-        if (d <= FILM * 5) { if (still[c] > 0.3) { bare[c]++; if (from[c] < 0) from[c] = n; } continue; }
-        if (d < MATTERS || still[c] > 0) continue;
-        const h = high[c] + d;
-        if (h > top[c]) top[c] = h;
-        if (when[c] < 0) when[c] = n;
+      const {
+        water: { deep, awake },
+        n,
+      } = surge;
+      for (let b = 0; b < awake.length; b += 4) {
+        for (let k = awake[b]; k < awake[b + 1]; k++) {
+          for (let c = k * nx + awake[b + 2], to = k * nx + awake[b + 3]; c < to; c++) {
+            const d = deep[c];
+            if (d <= FILM * 5) {
+              if (still[c] > 0.3) {
+                bare[c]++;
+                if (from[c] < 0) from[c] = n;
+              }
+              continue;
+            }
+            if (d < MATTERS || still[c] > 0) continue;
+            const h = high[c] + d;
+            if (h > top[c]) top[c] = h;
+            if (when[c] < 0) when[c] = n;
+          }
+        }
       }
       if (ms !== Infinity && performance.now() > until) break;
     }
@@ -52,26 +84,34 @@ export class Scout {
   }
   /** Which cell a spot is in, or -1 off the grid. */
   cell(x: number, z: number) {
-    const { nx, nz, x0, z0 } = this.bed, i = Math.floor((x - x0) / CELL), k = Math.floor((z - z0) / CELL);
+    const { nx, nz, x0, z0 } = this.bed;
+    const i = Math.floor((x - x0) / CELL);
+    const k = Math.floor((z - z0) / CELL);
     return i < 0 || k < 0 || i >= nx || k >= nz ? -1 : k * nx + i;
   }
   /** Whether it gets to feet there, or within a few steps of them. */
   reaches(x: number, y: number, z: number) {
-    for (let n = 0; n < 5; n++) { const c = this.cell(x + (n === 1 ? CELL : n === 2 ? -CELL : 0), z + (n === 3 ? CELL : n === 4 ? -CELL : 0)); if (c >= 0 && this.top[c] > y + MATTERS) return true; }
+    for (let n = 0; n < 5; n++) {
+      const c = this.cell(x + (n === 1 ? CELL : n === 2 ? -CELL : 0), z + (n === 3 ? CELL : n === 4 ? -CELL : 0));
+      if (c >= 0 && this.top[c] > y + MATTERS) return true;
+    }
     return false;
   }
 }
 
 const scouts = new WeakMap<Bed, Map<string, Scout>>();
 const MOST_SCOUTS = 32;
-/** Reuses a cached Scout for the same bed, direction and size once built, so repeat waves skip the 900-step look-ahead. */
+/**
+ * Reuses a cached Scout for the same bed, direction and size once built, so repeat waves skip the 900-step look-ahead.
+ */
 export function scoutOf(w: World, from: number, size: number): Scout {
-  const b = bedOf(w), key = `${from}:${size}`;
+  const b = bedOf(w);
+  const key = `${from}:${size}`;
   let all = scouts.get(b);
-  if (!all) scouts.set(b, all = new Map());
+  if (!all) scouts.set(b, (all = new Map()));
   let s = all.get(key);
   if (!s) {
-    all.set(key, s = new Scout(w, from, size));
+    all.set(key, (s = new Scout(w, from, size)));
     if (all.size > MOST_SCOUTS) all.delete(all.keys().next().value!);
   }
   return s;
@@ -84,22 +124,30 @@ const shores = new WeakMap<Bed, Shore[]>();
 export function shoreOf(b: Bed, ways: readonly (readonly [number, number])[]): Shore[] {
   let all = shores.get(b);
   if (all) return all;
-  shores.set(b, all = []);
+  shores.set(b, (all = []));
   const { nx, nz, x0, z0, high, sea, still } = b;
-  for (let k = 1; k < nz - 1; k++) for (let i = 1; i < nx - 1; i++) {
-    const c = k * nx + i;
-    if (still[c] > 0 || high[c] > sea + 6 || !(still[c - 1] > 0 || still[c + 1] > 0 || still[c - nx] > 0 || still[c + nx] > 0)) continue;
-    let open = 0;
-    ways.forEach(([dx, dz], n) => {
-      const l = Math.sqrt(dx * dx + dz * dz);
-      for (let s = 2; s < 45; s++) {
-        const p = Math.round(i - dx / l * s), q = Math.round(k - dz / l * s);
-        if (p < 0 || q < 0 || p >= nx || q >= nz) break;
-        if (still[q * nx + p] <= 0) return;
-      }
-      open |= 1 << n;
-    });
-    if (open) all.push({ x: x0 + (i + 0.5) * CELL, z: z0 + (k + 0.5) * CELL, open });
+  for (let k = 1; k < nz - 1; k++) {
+    for (let i = 1; i < nx - 1; i++) {
+      const c = k * nx + i;
+      if (
+        still[c] > 0 ||
+        high[c] > sea + 6 ||
+        !(still[c - 1] > 0 || still[c + 1] > 0 || still[c - nx] > 0 || still[c + nx] > 0)
+      )
+        continue;
+      let open = 0;
+      ways.forEach(([dx, dz], n) => {
+        const l = Math.sqrt(dx * dx + dz * dz);
+        for (let s = 2; s < 45; s++) {
+          const p = Math.round(i - (dx / l) * s);
+          const q = Math.round(k - (dz / l) * s);
+          if (p < 0 || q < 0 || p >= nx || q >= nz) break;
+          if (still[q * nx + p] <= 0) return;
+        }
+        open |= 1 << n;
+      });
+      if (open) all.push({ x: x0 + (i + 0.5) * CELL, z: z0 + (k + 0.5) * CELL, open });
+    }
   }
   return all;
 }

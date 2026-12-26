@@ -3,9 +3,12 @@ import type { Kind } from '../gear.ts';
 
 const one = <T>(rnd: () => number, ...of: readonly T[]): T => of[Math.floor(rnd() * of.length)];
 /** Guns of gold, and whatever else is worth a walk. */
-const gold = (rnd: () => number): Kind => one(rnd, 'goldRifle', 'goldRifle', 'goldMachine', 'goldMachine', 'goldSniper', 'goldPistol'), good = (rnd: () => number): Kind => one(rnd, 'jets', 'hook', 'wings', 'smock', 'boots', 'sentry');
+const gold = (rnd: () => number): Kind =>
+  one(rnd, 'goldRifle', 'goldRifle', 'goldMachine', 'goldMachine', 'goldSniper', 'goldPistol');
+const good = (rnd: () => number): Kind => one(rnd, 'jets', 'hook', 'wings', 'smock', 'boots', 'sentry');
 export type Up = {
-  id: string; /** How often, out of their sum. Nothing comes up twice in a match. 0 is dealt some other way. */ odds: number;
+  id: string;
+  /** How often, out of their sum. Nothing comes up twice in a match. 0 is dealt some other way. */ odds: number;
   /** What there is to be had with it. */ gives(rnd: () => number): Kind[];
 };
 /** In an order that browsers go by, so add to the end. */
@@ -26,7 +29,11 @@ export const FINDS = [
   { id: 'hand', odds: 2.5, gives: r => [gold(r), 'smock'] },
   { id: 'spade', odds: 1.5, gives: r => ['blunderbuss', 'paint', good(r)] },
   { id: 'tube', odds: 0, gives: r => [one(r, 'smock', 'paint', 'grenades')] },
-  { id: 'hoard', odds: 0, gives: r => [one(r, 'goldRifle', 'goldMachine'), 'goldSniper', 'jets', one(r, 'wings', 'hook', 'scuba'), 'smock'] },
+  {
+    id: 'hoard',
+    odds: 0,
+    gives: r => [one(r, 'goldRifle', 'goldMachine'), 'goldSniper', 'jets', one(r, 'wings', 'hook', 'scuba'), 'smock'],
+  },
 ] as const satisfies readonly Up[];
 export type FindId = (typeof FINDS)[number]['id'];
 export const numberOf = (id: FindId) => FINDS.findIndex(f => f.id === id);
@@ -34,7 +41,15 @@ export const numberOf = (id: FindId) => FINDS.findIndex(f => f.id === id);
 export const AGAIN = 0.27;
 /** All of them but those dealt some other way, in the order they will come up. */
 export function dealFinds(rnd: () => number): number[] {
-  const left = FINDS.flatMap((f, i) => (f.odds ? [{ i, n: f.odds as number }] : [])), out: number[] = [];
-  while (left.length) { let u = rnd() * left.reduce((a, f) => a + f.n, 0); const k = Math.max(0, left.findIndex(f => (u -= f.n) < 0)); out.push(left.splice(k, 1)[0].i); }
+  const left = FINDS.flatMap((f, i) => (f.odds ? [{ i, n: f.odds as number }] : []));
+  const out: number[] = [];
+  while (left.length) {
+    let u = rnd() * left.reduce((a, f) => a + f.n, 0);
+    const k = Math.max(
+      0,
+      left.findIndex(f => (u -= f.n) < 0),
+    );
+    out.push(left.splice(k, 1)[0].i);
+  }
   return out;
 }

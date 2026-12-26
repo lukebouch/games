@@ -1,4 +1,6 @@
-// Walking about in the plane, going out of the back of it and coming down by parachute, changing guns, what boots and wings do, and whose turn it is among every other way to get about. The server and browsers both run this for every control, around the engine's own step.
+// Walking about in the plane, going out of the back of it and coming down by parachute, changing guns, what boots and
+// wings do, and whose turn it is among every other way to get about. The server and browsers both run this for every
+// control, around the engine's own step.
 import * as K from './fight/messages.ts';
 import * as P from './fight/guns.ts';
 import * as G from './fight/numbers.ts';
@@ -27,7 +29,10 @@ import { holdAt } from './hold.ts';
 import { swapped } from './slots.ts';
 import type { Jumper, Way } from './jumper.ts';
 
-/** `at` is them in the hold (hold.ts), and all else on their body follows from it: where that is on the field, and how fast they go about in the plane. */
+/**
+ * `at` is them in the hold (hold.ts), and all else on their body follows from it: where that is on the field, and how
+ * fast they go about in the plane.
+ */
 export type Aboard = { f: Flight; /** Ticks since it set off. */ t: number; at: P.Body };
 export type { Jumper };
 
@@ -42,11 +47,28 @@ function paceOf(b: Jumper, m: P.Weapon): number {
   let w = b.pack ?? 0;
   const bag = P.bagOf(m);
   for (let i = 0; i < bag.length; i++) w += weightOf(kindOf(bag[i]));
-  for (let i = 0; i < WORN.length; i++) if (b[WORN[i]]) w += weightOf(WORN[i]);
+  for (let i = 0; i < WORN.length; i++) {
+    if (b[WORN[i]]) w += weightOf(WORN[i]);
+  }
   return BARE * (1 - Math.min(LADEN, w));
 }
-/** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
-const WAYS: readonly Way[] = [whirled, snowed, ballooned, mounted, swept, perched, drive, ridden, trained, swim, gadgets];
+/**
+ * Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them
+ * takes is done on foot.
+ */
+const WAYS: readonly Way[] = [
+  whirled,
+  snowed,
+  ballooned,
+  mounted,
+  swept,
+  perched,
+  drive,
+  ridden,
+  trained,
+  swim,
+  gadgets,
+];
 
 /** Whoever is still in goes out this far before the far shore, in metres, as they need a moment to get to the back. */
 const LAST = 150;
@@ -61,40 +83,63 @@ export const canJump = (a: Aboard) => rampAt(a.t * TICK) >= 1;
 export const over = (a: Aboard) => a.t * TICK * PACE >= secondsOf(a.f) * PACE - BEYOND - LAST;
 export function board(b: Jumper, f: Flight, n: number) {
   const [x, z, yaw] = STANDS[n % STANDS.length];
-  delete b.air; delete b.laid;
+  delete b.air;
+  delete b.laid;
   carry(b, { f, t: 0, at: { ...P.newBody(x, 0, z), ground: true } });
   return headingOf(f) + yaw;
 }
 /** Puts them on the field where they are in the plane. */
 function carry(b: Jumper, a: Aboard) {
-  const { at } = a, h = headingOf(a.f), s = Math.sin(h), c = Math.cos(h);
+  const { at } = a;
+  const h = headingOf(a.f);
+  const s = Math.sin(h);
+  const c = Math.cos(h);
   b.aboard = a;
   Object.assign(b, fromHold(a.f, a.t * TICK, at.x, at.y, at.z));
-  b.vx = at.vx * c + at.vz * s; b.vy = at.vy; b.vz = -at.vx * s + at.vz * c;
-  b.ground = at.ground; b.crouch = at.crouch; b.climb = at.climb; b.wade = false;
+  b.vx = at.vx * c + at.vz * s;
+  b.vy = at.vy;
+  b.vz = -at.vx * s + at.vz * c;
+  b.ground = at.ground;
+  b.crouch = at.crouch;
+  b.climb = at.climb;
+  b.wade = false;
 }
 /** How far it is down to something, as far as `most`. */
-export const heightOver = (w: World, b: P.Body, most = 400) => cast(w, b.x, b.y + 0.1, b.z, 0, -1, 0, most)?.dist ?? most;
+export const heightOver = (w: World, b: P.Body, most = 400) =>
+  cast(w, b.x, b.y + 0.1, b.z, 0, -1, 0, most)?.dist ?? most;
 
 /** Like fight/guns.ts stepAndTrigger, which it calls once nobody is in the air. */
 export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
-  const b = body as Jumper, item = K.itemOf(k), move = K.moveOf(k);
+  const b = body as Jumper;
+  const item = K.itemOf(k);
+  const move = K.moveOf(k);
   if (move && b.slots) b.slots = swapped(b.slots, ...move);
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
-  b.pace = paceOf(b, m); if (w.floors) grip(w, b);
-  onward(b); blowsOn(b); slidesOn(b); digest(w, b, k); onTime(w, b, tick);
+  b.pace = paceOf(b, m);
+  if (w.floors) grip(w, b);
+  onward(b);
+  blowsOn(b);
+  slidesOn(b);
+  digest(w, b, k);
+  onTime(w, b, tick);
   if (!b.aboard && !b.air) {
-    for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
+    for (const way of WAYS) {
+      const ball = way(w, b, m, k, tick);
+      if (ball !== null) return ball;
+    }
     // With a tide, the sea isn't where it was.
-    const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick), ball = b.ate ? fed(w, b, k, go) : go(k);
+    const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick);
+    const ball = b.ate ? fed(w, b, k, go) : go(k);
     if (b.tide) b.wade ||= wading(w, b);
     keepOut(w, b);
     return ball;
   }
-  if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
+  if (k.b & K.JUMP) b.jumping = true;
+  else delete b.jumping;
   if (b.aboard) {
-    const a = { ...b.aboard, t: b.aboard.t + 1, at: { ...b.aboard.at } }, out = over(a);
+    const a = { ...b.aboard, t: b.aboard.t + 1, at: { ...b.aboard.at } };
+    const out = over(a);
     a.at.pace = out ? HURRIED : b.pace;
     P.step(holdAt(a.t * TICK), a.at, out ? { ...K.IDLE, fwd: 1, yaw: Math.PI } : { ...k, yaw: k.yaw - headingOf(a.f) });
     carry(b, a);
@@ -106,14 +151,30 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
   touchdown(w, b);
   // Nobody fires on the way down, with both hands on the brakes.
   P.trigger(m, { ...k, b: k.b & ~(K.FIRE | K.USE | K.ZOOM) }, b);
-  if (!b.air) delete b.air; else if (b.ground || b.wade) { b.laid = laidOff(w, b.x, b.y, b.z, b.air.head); delete b.air; }
+  if (!b.air) delete b.air;
+  else if (b.ground || b.wade) {
+    b.laid = laidOff(w, b.x, b.y, b.z, b.air.head);
+    delete b.air;
+  }
   return false;
 };
 /** With their feet on the ground, or flying on wings they found, which are gone once they land. */
 function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, tick?: number) {
-  const stood = b.ground, flew = !!b.glide;
-  if (b.wings && !flew && k.b & K.JUMP && !b.jumping && !stood && !b.climb && !b.ride && !b.wade && !cast(w, b.x, b.y, b.z, 0, -1, 0, HIGH)) b.glide = true;
-  const ball = P.stepAndTrigger(w, b, m, k, wings || !!b.wings && !!b.glide, tick);
+  const stood = b.ground;
+  const flew = !!b.glide;
+  if (
+    b.wings &&
+    !flew &&
+    k.b & K.JUMP &&
+    !b.jumping &&
+    !stood &&
+    !b.climb &&
+    !b.ride &&
+    !b.wade &&
+    !cast(w, b.x, b.y, b.z, 0, -1, 0, HIGH)
+  )
+    b.glide = true;
+  const ball = P.stepAndTrigger(w, b, m, k, wings || (!!b.wings && !!b.glide), tick);
   if (flew && !b.glide) delete b.wings;
   if (b.boots && stood && !b.ground && k.b & K.JUMP && b.vy > G.JUMP - 1) b.vy += SPRING;
   if (b.pads) sprung(b, b.pads);
@@ -123,7 +184,11 @@ function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, t
 function leap(w: World, b: Jumper, a: Aboard, k: K.Control) {
   const h = headingOf(a.f);
   delete b.aboard;
-  b.air = opening(k.yaw, a.f.wind); b.ground = b.crouch = b.climb = false;
-  b.x = clamp(b.x, 1 - w.w / 2, w.w / 2 - 1); b.z = clamp(b.z, 1 - w.d / 2, w.d / 2 - 1);
-  b.vx -= Math.sin(h) * PACE; b.vz -= Math.cos(h) * PACE; b.vy = Math.min(b.vy, -SINK);
+  b.air = opening(k.yaw, a.f.wind);
+  b.ground = b.crouch = b.climb = false;
+  b.x = clamp(b.x, 1 - w.w / 2, w.w / 2 - 1);
+  b.z = clamp(b.z, 1 - w.d / 2, w.d / 2 - 1);
+  b.vx -= Math.sin(h) * PACE;
+  b.vz -= Math.cos(h) * PACE;
+  b.vy = Math.min(b.vy, -SINK);
 }

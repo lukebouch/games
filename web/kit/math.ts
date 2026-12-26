@@ -16,12 +16,19 @@ export const round = (n: number, per = 1000) => Math.round(n * per) / per;
 /** A copy with every number in it rounded. Not for anything inside another object. */
 export function tidy<T extends object>(o: T, per = 1000): T {
   const out = { ...o } as Record<string, unknown>;
-  for (const k in out) { const v = out[k]; if (typeof v === 'number') out[k] = Math.round(v * per) / per; }
+  for (const k in out) {
+    const v = out[k];
+    if (typeof v === 'number') out[k] = Math.round(v * per) / per;
+  }
   return out as T;
 }
 export function shuffle<T>(list: readonly T[], random: () => number = Math.random): T[] {
   const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
   return a;
 }
-export const pick = <T>(list: readonly T[], random: () => number = Math.random): T => list[Math.floor(random() * list.length)];
+export const pick = <T>(list: readonly T[], random: () => number = Math.random): T =>
+  list[Math.floor(random() * list.length)];

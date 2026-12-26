@@ -8,7 +8,15 @@ import { piece } from './piece.ts';
 /** Set over the end of a tunnel. Cut through both its roof and the cabin floor. */
 piece('Connectors', 'both', 'Ranger cabin', { roof: colour(RED) }, (k, v) => {
   const hole: Rect = [-1, -1, 1, 1];
-  k.house(0, 0, 8, 6, { c: '#b97a46', rc: v.roof, n: [door(0, 1.8)], s: [win(-2), door(1.6)], e: [win()], w: [door()], inner: false });
+  k.house(0, 0, 8, 6, {
+    c: '#b97a46',
+    rc: v.roof,
+    n: [door(0, 1.8)],
+    s: [win(-2), door(1.6)],
+    e: [win()],
+    w: [door()],
+    inner: false,
+  });
   k.unroof(...hole);
   hatch(k, hole);
   k.ladder(-1, 0, -3, 0, 'e');
@@ -18,13 +26,25 @@ piece('Connectors', 'both', 'Ranger cabin', { roof: colour(RED) }, (k, v) => {
 
 /** A walk between the trees runs through the lower deck. The cabin above looks over the fort. */
 piece('Landmarks', 'ground', 'Fire lookout', {}, k => {
-  for (const x of [-2.4, 2.4]) for (const z of [-1.9, 1.9]) {
-    k.off(0.44, 4, 0.44, TIMBER, x, 0, z);
-    k.off(0.75, 0.6, 0.75, C.stone2, x, 0, z);
-    k.off(0.32, 2.9, 0.32, TIMBER, x, 4.3, z);
+  for (const x of [-2.4, 2.4]) {
+    for (const z of [-1.9, 1.9]) {
+      k.off(0.44, 4, 0.44, TIMBER, x, 0, z);
+      k.off(0.75, 0.6, 0.75, C.stone2, x, 0, z);
+      k.off(0.32, 2.9, 0.32, TIMBER, x, 4.3, z);
+    }
   }
   k.box(8, 0.3, 8, C.wood, 0, 4, 0);
-  k.railing([-4, -4, 4, 4], 4.3, [['s', 0, 1.8], ['w', 0, 2.2], ['e', 0, 2.2]], 0.85, TIMBER);
+  k.railing(
+    [-4, -4, 4, 4],
+    4.3,
+    [
+      ['s', 0, 1.8],
+      ['w', 0, 2.2],
+      ['e', 0, 2.2],
+    ],
+    0.85,
+    TIMBER,
+  );
   k.ladder(0, 4, 0, 4.3, 's');
   k.hang(0, 4, 0);
   k.box(6, 0.3, 5, C.wood, 0, 7.2, 0);
@@ -80,9 +100,14 @@ piece('Nature and rock', 'ground', 'Beaver', {}, k => {
 
 /** Short rows of ripe wheat following each step of the meadow. */
 piece('Nature and rock', 'ground', 'Wheat patch', {}, k => {
-  for (let row = -1; row <= 1; row++) for (let i = -5; i <= 5; i++) {
-    const x = i * 0.5, z = row * 0.65, y = k.surface(x, z), h = 0.19 + ((i + 5 + 3 * row) ** 2 % 5) * 0.035;
-    k.deco(0.43, h, 0.26, '#c5993e', x, y, z);
-    k.deco(0.38, 0.15, 0.23, (i + row) % 2 ? '#f0c34c' : '#ffe084', x, y + h, z, { breeze: 0.45 });
+  for (let row = -1; row <= 1; row++) {
+    for (let i = -5; i <= 5; i++) {
+      const x = i * 0.5;
+      const z = row * 0.65;
+      const y = k.surface(x, z);
+      const h = 0.19 + ((i + 5 + 3 * row) ** 2 % 5) * 0.035;
+      k.deco(0.43, h, 0.26, '#c5993e', x, y, z);
+      k.deco(0.38, 0.15, 0.23, (i + row) % 2 ? '#f0c34c' : '#ffe084', x, y + h, z, { breeze: 0.45 });
+    }
   }
 });

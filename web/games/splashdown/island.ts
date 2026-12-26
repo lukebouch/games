@@ -14,6 +14,10 @@ export function island(): World {
   if (built) return built;
   const w = buildLevel(cleared(level as unknown as Level));
   // Robots with nothing better to do go between these.
-  w.scattered = [...w.scattered, ...ASHORE.map(p => ({ x: p.x, y: lieAt(w, p.x, p.z), z: p.z, yaw: 0 })), ...LOOT.map(([x, y, z]) => ({ x, y, z, yaw: 0 }))];
-  return built = w;
+  w.scattered = [
+    ...w.scattered,
+    ...ASHORE.map(p => ({ x: p.x, y: lieAt(w, p.x, p.z), z: p.z, yaw: 0 })),
+    ...LOOT.map(([x, y, z]) => ({ x, y, z, yaw: 0 })),
+  ];
+  return (built = w);
 }

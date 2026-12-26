@@ -1,4 +1,5 @@
-// The browser's side of the places that are different today. They are in the island from the start (client.ts), so all there is to do here is draw what moves, make what can be heard, and have the radio let one or two of them slip.
+// The browser's side of the places that are different today. They are in the island from the start (client.ts), so all
+// there is to do here is draw what moves, make what can be heard, and have the radio let one or two of them slip.
 import { still } from '../../../kit/canvas/motion.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
@@ -13,16 +14,27 @@ const SEEN = 240;
 const GLOW: Light = [0.5, 0.5, 0.5, 1];
 
 export const showDress: Show = ({ field, view, news, sound, now }) => {
-  let all: State[] = [], of = -1, tick = 0, first = true;
-  /** When each thing that answers last did, by `answerOf`, and how many seconds until each thing heard is next heard. */
+  let all: State[] = [];
+  let of = -1;
+  let tick = 0;
+  let first = true;
+  /**
+   * When each thing that answers last did, by `answerOf`, and how many seconds until each thing heard is next heard.
+   */
   const stirred = new Map<number, number>();
   let waits: number[][] = [];
   const eye: [number, number, number] = [0, 0, 0];
   let day: Light = GLOW;
-  const shine = (on: boolean) => { field.things.light = on ? GLOW : day; };
+  const shine = (on: boolean) => {
+    field.things.light = on ? GLOW : day;
+  };
   return {
     view(v) {
-      if (v.dress !== of) { of = v.dress ?? 0; all = statesOf(of); waits = all.map(s => (s.hums ?? []).map(h => h.every[0] * Math.random())); }
+      if (v.dress !== of) {
+        of = v.dress ?? 0;
+        all = statesOf(of);
+        waits = all.map(s => (s.hums ?? []).map(h => h.every[0] * Math.random()));
+      }
       const l = v.stirred ?? [];
       for (let i = 0; i < l.length; i += 2) {
         if (stirred.get(l[i]) === l[i + 1]) continue;
@@ -36,24 +48,40 @@ export const showDress: Show = ({ field, view, news, sound, now }) => {
       tick = at + part;
       const c = field.cam.position;
       for (let i = 0; i < all.length; i++) {
-        const { hums, at: [x, , z], r } = all[i];
+        const {
+          hums,
+          at: [x, , z],
+          r,
+        } = all[i];
         if (!hums || Math.abs(c.x - x) > r + 60 || Math.abs(c.z - z) > r + 60) continue;
         for (let n = 0; n < hums.length; n++) {
           if ((waits[i][n] -= dt) > 0) continue;
           const h = hums[n];
           waits[i][n] = h.every[0] + (h.every[1] - h.every[0]) * Math.random();
-          if (Math.hypot(c.x - h.at[0], c.y - h.at[1], c.z - h.at[2]) < h.far) sound(h.sound, h.at[0], h.at[1], h.at[2], h.loud ?? 1);
+          if (Math.hypot(c.x - h.at[0], c.y - h.at[1], c.z - h.at[2]) < h.far)
+            sound(h.sound, h.at[0], h.at[1], h.at[2], h.loud ?? 1);
         }
       }
     },
     draw(_t, light) {
-      const c = field.cam.position, { things } = field, t = now();
-      eye[0] = c.x; eye[1] = c.y; eye[2] = c.z;
+      const c = field.cam.position;
+      const { things } = field;
+      const t = now();
+      eye[0] = c.x;
+      eye[1] = c.y;
+      eye[2] = c.z;
       for (let i = 0; i < all.length; i++) {
-        const s = all[i], [x, y, z] = s.at;
+        const s = all[i];
+        const [x, y, z] = s.at;
         if (!s.draw || Math.hypot(x - c.x, z - c.z) > SEEN + s.r || !field.inView(x, y + 5, z, s.r + 4)) continue;
         things.light = day = light;
-        s.draw(things.rig.reset(), t, n => still() ? Infinity : (tick - (stirred.get(answerOf(i, n)) ?? -Infinity)) * TICK, eye, shine);
+        s.draw(
+          things.rig.reset(),
+          t,
+          n => (still() ? Infinity : (tick - (stirred.get(answerOf(i, n)) ?? -Infinity)) * TICK),
+          eye,
+          shine,
+        );
       }
     },
   };

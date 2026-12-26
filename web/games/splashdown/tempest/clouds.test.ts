@@ -11,7 +11,10 @@ test('both of the clouds there are keep to the words that both languages have', 
     const code = v.code.replace(/\/\/.*$/gm, '');
     assert.doesNotMatch(code, /\?|\binout\b|\bout\b|\bfrom\b|\btexture\(/);
     // A whole number where one with a point belongs is a mistake in one of them only.
-    for (const [line] of code.matchAll(/^.*$/gm)) if (!/\bint\b/.test(line)) assert.doesNotMatch(line.replace(/\w*[a-zA-Z_]\w*/g, 'n'), /(?<![\w.])\d+(?![\d.])/, line);
+    for (const [line] of code.matchAll(/^.*$/gm)) {
+      if (!/\bint\b/.test(line))
+        assert.doesNotMatch(line.replace(/\w*[a-zA-Z_]\w*/g, 'n'), /(?<![\w.])\d+(?![\d.])/, line);
+    }
     assert.doesNotMatch(wgsl(v, 52).rest, /\b(vec[234]|float) \w+|\bvec[234]\(/);
   }
 });

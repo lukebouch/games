@@ -13,7 +13,7 @@ export function readResults(text: string, checkpoint = false): Results {
     if (!header) throw Error('Missing checkpoint manifest');
     const { version, revision, node, plan } = JSON.parse(header);
     const rows = lines.map(line => JSON.parse(line)).filter(row => row.status !== 'failed');
-    results = { version, revision: revision+' (checkpoint '+rows.length+'/'+plan.length+')', node, rows };
+    results = { version, revision: revision + ' (checkpoint ' + rows.length + '/' + plan.length + ')', node, rows };
   } else {
     results = JSON.parse(text);
   }

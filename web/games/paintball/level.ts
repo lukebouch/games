@@ -5,7 +5,8 @@ import { DECOR } from './maps/decor.ts';
 import { catalogue } from './pieces/index.ts';
 
 export function buildLevel(l: Level): World {
-  const w = build(l, catalogue), decor = DECOR[l.name];
+  const w = build(l, catalogue);
+  const decor = DECOR[l.name];
   if (decor) w.decor = decor;
   return w;
 }

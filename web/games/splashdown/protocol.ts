@@ -31,29 +31,76 @@ import type { Told as Forage, Mine as Foraging } from './forage/server.ts';
 import type { Told as Hunt, Mine as Hunting } from './hunt/told.ts';
 import type { Told as Pals, ToldOne as PalOne } from './pals/told.ts';
 
-export const AIR = 7, ABOARD = 4;
+export const AIR = 7;
+export const ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
-export type View = K.View & Sea & Tools & Fleet & Balloons & Steeds & Rides & Railway & Chests & Drops & Wave & Tempest & Twist & Visitors & Dress & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Soaks & Wildlife & Park & Folk & Forage & Band & Hunt & Pals & {
-  flight: Flight;
-  /** Ticks since the plane set off, up to a while after it has gone. */
-  aloft: number;
-  /** The tick the plane set off at, for whatever goes by the time since then all match long. */
-  since: number;
-  /** Everyone still in the plane, ABOARD numbers each: their id, then where they are in its hold. */
-  aboard: number[];
-  /** Everyone coming down, AIR numbers each: their id, then canopy.ts Air's `open`, `head`, `nose`, `bank`, `left` and `right`. */
-  air: number[];
-  /** Where each canopy came down. */
-  chutes: Chute[];
-  /** Who flies on wings they found, and who wears a smock. */
-  gliding: number[]; smocks: number[];
-  /** What lies at each place in LOOT: 0 for nothing, or one more than its place in KINDS. */
-  loot: number[];
-  /** What people have dropped. */
-  dropped: Find[];
-};
-/** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only water for a gun they had. `use` is what a press of G would go to: the name of a part (parts.ts Part), or USE_FIND for what lies at their feet. */
-export type Own = K.Own & ParkOne & FolkOne & SteedOne & Foraging & BandOne & Hunting & PalOne & OwnToys & Gulled & { got?: { n: number; kind: Kind; more?: 1 }; use?: string };
+export type View = K.View &
+  Sea &
+  Tools &
+  Fleet &
+  Balloons &
+  Steeds &
+  Rides &
+  Railway &
+  Chests &
+  Drops &
+  Wave &
+  Tempest &
+  Twist &
+  Visitors &
+  Dress &
+  Awards &
+  Gulls &
+  Wardrobe &
+  Toys &
+  Skies &
+  Arms &
+  Soaks &
+  Wildlife &
+  Park &
+  Folk &
+  Forage &
+  Band &
+  Hunt &
+  Pals & {
+    flight: Flight;
+    /** Ticks since the plane set off, up to a while after it has gone. */
+    aloft: number;
+    /** The tick the plane set off at, for whatever goes by the time since then all match long. */
+    since: number;
+    /** Everyone still in the plane, ABOARD numbers each: their id, then where they are in its hold. */
+    aboard: number[];
+    /**
+     * Everyone coming down, AIR numbers each: their id, then canopy.ts Air's `open`, `head`, `nose`, `bank`, `left` and
+     * `right`.
+     */
+    air: number[];
+    /** Where each canopy came down. */
+    chutes: Chute[];
+    /** Who flies on wings they found, and who wears a smock. */
+    gliding: number[];
+    smocks: number[];
+    /** What lies at each place in LOOT: 0 for nothing, or one more than its place in KINDS. */
+    loot: number[];
+    /** What people have dropped. */
+    dropped: Find[];
+  };
+/**
+ * `got` is the last thing they picked up and how many that makes, and `more` is there if it was only water for a gun
+ * they had. `use` is what a press of G would go to: the name of a part (parts.ts Part), or USE_FIND for what lies at
+ * their feet.
+ */
+export type Own = K.Own &
+  ParkOne &
+  FolkOne &
+  SteedOne &
+  Foraging &
+  BandOne &
+  Hunting &
+  PalOne &
+  OwnToys &
+  Gulled & { got?: { n: number; kind: Kind; more?: 1 }; use?: string };
 /** And USE_ELSE for a part that has no name of its own. */
-export const USE_FIND = 'find', USE_ELSE = '?';
+export const USE_FIND = 'find';
+export const USE_ELSE = '?';

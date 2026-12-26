@@ -3,7 +3,10 @@ import { both } from '../../../engine/pieces/parts.ts';
 import { num } from '../../../engine/pieces/piece.ts';
 import { piece } from './piece.ts';
 
-const IVORY = '#fff3d5', INK = '#143955', ORANGE = '#f65a2a', GOLD = '#ffbf36';
+const IVORY = '#fff3d5';
+const INK = '#143955';
+const ORANGE = '#f65a2a';
+const GOLD = '#ffbf36';
 const JADE = '#15716e';
 export const FLOUR_WHEEL = { paddle: GOLD, rim: ORANGE, spoke: IVORY, hub: INK };
 
@@ -36,11 +39,14 @@ export function flourTrim(k: Kit) {
   // Gilt caps along the two unbroken parapets. The other two have paths onto the roof.
   k.deco(10.18, 0.14, 0.52, IVORY, 0, 6.66, 4.33);
   k.deco(0.52, 0.14, 8.66, IVORY, 4.83, 6.66, -0.26);
-  for (const s of both) for (const t of both) {
-    const x = s * 4.84, z = t * 4.34;
-    k.deco(0.6, 5.48, 0.6, IVORY, x, 0, z);
-    for (const y of [0.12, 2.48, 5.28]) k.deco(0.66, 0.2, 0.66, GOLD, x, y, z);
-    k.deco(0.64, 0.44, 0.64, INK, x, 0.32, z);
+  for (const s of both) {
+    for (const t of both) {
+      const x = s * 4.84;
+      const z = t * 4.34;
+      k.deco(0.6, 5.48, 0.6, IVORY, x, 0, z);
+      for (const y of [0.12, 2.48, 5.28]) k.deco(0.66, 0.2, 0.66, GOLD, x, y, z);
+      k.deco(0.64, 0.44, 0.64, INK, x, 0.32, z);
+    }
   }
   // A red awning over the door. Its hem clears the original lintel.
   k.deco(2.49, 0.19, 0.55, ORANGE, -1, 2.44, 4.69, { rx: 0.19 });
@@ -62,8 +68,10 @@ export function flourTrim(k: Kit) {
     paint(2.68, 2.48, GOLD, 0, 4.24, 0.03);
     paint(2.47, 2.3, INK, 0, 4.24, 0.07);
     paint(0.16, 1.94, IVORY, 0, 4.13, 0.11);
-    for (let j = 0; j < 3; j++) for (const s of both) {
-      paint(0.87 - j * 0.07, 0.32, GOLD, s * (0.43 - j * 0.03), 3.72 + j * 0.5, 0.13, s * 0.54);
+    for (let j = 0; j < 3; j++) {
+      for (const s of both) {
+        paint(0.87 - j * 0.07, 0.32, GOLD, s * (0.43 - j * 0.03), 3.72 + j * 0.5, 0.13, s * 0.54);
+      }
     }
     paint(0.38, 0.38, IVORY, 0, 5.05, 0.14, Math.PI / 4);
   }
@@ -76,7 +84,8 @@ export function flourTrim(k: Kit) {
 
 // Raised enamel lettering on the broad wall facing the mill race.
 function millSign(k: Kit) {
-  const z = 0.3, y = 4.69;
+  const z = 0.3;
+  const y = 4.69;
   for (const s of both) k.deco(0.24, 0.45, 0.13, INK, 5.13, 5.1, z + 1.23 * s);
   k.deco(0.26, 1.45, 3.58, GOLD, 5.12, y - 0.725, z);
   k.deco(0.17, 1.26, 3.38, INK, 5.2, y - 0.63, z);
@@ -96,16 +105,28 @@ function millSign(k: Kit) {
 
 // The belt runs between equal drums, so the flower keeps pace with the water wheel.
 function sunflowerPulley(k: Kit) {
-  const y = 4.23, z = -2.7, dy = y - 1.6, dz = z - 1, l = Math.hypot(dy, dz);
+  const y = 4.23;
+  const z = -2.7;
+  const dy = y - 1.6;
+  const dz = z - 1;
+  const l = Math.hypot(dy, dz);
   for (const s of both) {
-    const off = 0.43 * s / l;
-    k.deco(0.16, 0.15, l, INK, 5.17, (y + 1.6) / 2 + dz * off - 0.075, (z + 1) / 2 - dy * off, { rx: Math.atan2(-dy, dz) });
+    const off = (0.43 * s) / l;
+    k.deco(0.16, 0.15, l, INK, 5.17, (y + 1.6) / 2 + dz * off - 0.075, (z + 1) / 2 - dy * off, {
+      rx: Math.atan2(-dy, dz),
+    });
   }
-  for (const [v, u] of [[y, z], [1.6, 1]]) k.deco(0.27, 0.86, 0.86, INK, 5.13, v - 0.43, u);
+  for (const [v, u] of [
+    [y, z],
+    [1.6, 1],
+  ])
+    k.deco(0.27, 0.86, 0.86, INK, 5.13, v - 0.43, u);
   k.moving({ kind: 'wheel', x: 5.36, y, z, yaw: 0, r: 1.06 }, () => {
     for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
-      k.deco(0.21, 0.64, 0.46, i % 2 ? GOLD : '#ffe456', 5.34, y + 0.71 * Math.cos(a) - 0.32, z + 0.71 * Math.sin(a), { rx: a });
+      const a = (i * Math.PI) / 4;
+      k.deco(0.21, 0.64, 0.46, i % 2 ? GOLD : '#ffe456', 5.34, y + 0.71 * Math.cos(a) - 0.32, z + 0.71 * Math.sin(a), {
+        rx: a,
+      });
     }
     k.deco(0.23, 0.91, 0.91, ORANGE, 5.4, y - 0.455, z);
     k.deco(0.25, 0.91, 0.91, ORANGE, 5.4, y - 0.455, z, { rx: Math.PI / 4 });
@@ -133,22 +154,56 @@ piece('Landmarks', 'ground', 'Mill sluice', {}, k => {
 
 /** A few flowers at a time, each rooted on its own step of the riverbank. */
 piece('Nature and rock', 'ground', 'Sunflowers', { scale: num(1, 0.6, 1) }, (k, { scale }) => {
-  for (const [u, v, h, turn] of [[-0.68, 0.24, 0.81, 0.26], [0.08, -0.17, 1, -0.13], [0.69, 0.14, 0.67, -0.34]]) {
-    const x = u * scale, z = v * scale, size = h * scale;
-    const floor = k.surface(x, z, 'point'), y = floor + 0.76 * size;
-    const lean = u * size * 0.17, stem = Math.hypot(lean, y - floor);
-    k.deco(0.08, stem, 0.08, '#376b36', x + lean / 2, (floor + y - stem) / 2, z, { rz: -Math.atan2(lean, y - floor), breeze: [0, 0.27] });
-    for (const s of both) k.deco(0.37 * size, 0.13, 0.21, s < 0 ? '#4b8f37' : '#75b43b', x + lean / 2 + s * 0.13 * size, floor + (0.28 + s * 0.07) * size, z, { rz: s * 0.6, breeze: 0.12 });
+  for (const [u, v, h, turn] of [
+    [-0.68, 0.24, 0.81, 0.26],
+    [0.08, -0.17, 1, -0.13],
+    [0.69, 0.14, 0.67, -0.34],
+  ]) {
+    const x = u * scale;
+    const z = v * scale;
+    const size = h * scale;
+    const floor = k.surface(x, z, 'point');
+    const y = floor + 0.76 * size;
+    const lean = u * size * 0.17;
+    const stem = Math.hypot(lean, y - floor);
+    k.deco(0.08, stem, 0.08, '#376b36', x + lean / 2, (floor + y - stem) / 2, z, {
+      rz: -Math.atan2(lean, y - floor),
+      breeze: [0, 0.27],
+    });
+    for (const s of both)
+      k.deco(
+        0.37 * size,
+        0.13,
+        0.21,
+        s < 0 ? '#4b8f37' : '#75b43b',
+        x + lean / 2 + s * 0.13 * size,
+        floor + (0.28 + s * 0.07) * size,
+        z,
+        { rz: s * 0.6, breeze: 0.12 },
+      );
     for (let i = 0; i < 4; i++) {
       const length = (0.64 - i * 0.012) * size;
-      k.deco(0.165 * size, length, (0.13 + i * 0.012) * size, i % 2 ? GOLD : '#ffdf32', x + lean, y - length / 2, z, { rz: i * Math.PI / 4, ry: turn, breeze: 0.27 });
+      k.deco(0.165 * size, length, (0.13 + i * 0.012) * size, i % 2 ? GOLD : '#ffdf32', x + lean, y - length / 2, z, {
+        rz: (i * Math.PI) / 4,
+        ry: turn,
+        breeze: 0.27,
+      });
     }
     k.deco(0.28 * size, 0.28 * size, 0.19 * size, '#7c3c21', x + lean, y - 0.14 * size, z, { ry: turn, breeze: 0.27 });
   }
 });
 
 export function regattaLodge(k: Kit) {
-  k.house(0, 0, 10, 8, { r: 'flat', c: JADE, s: [door(0, 2.6)], n: [win(-2.5), win(2.5)], e: [door()], w: [door()], stair: 'n', inner: false });
+  k.house(0, 0, 10, 8, {
+    r: 'flat',
+    c: JADE,
+    s: [door(0, 2.6)],
+    n: [win(-2.5), win(2.5)],
+    e: [door()],
+    w: [door()],
+    stair: 'n',
+    inner: false,
+  });
   k.lamp(0, 2.5, 0, 5);
   band(k, 8, 2.48, 0.22, IVORY);
   band(k, 8, 2.7, 0.3, ORANGE);
@@ -156,7 +211,8 @@ export function regattaLodge(k: Kit) {
   for (const s of both) {
     // Crossed canoe paddles, mounted in pairs either side of the wide door.
     for (const i of both) {
-      const a = i * 0.76, z = 4.07 + i * 0.035;
+      const a = i * 0.76;
+      const z = 4.07 + i * 0.035;
       const part = (w: number, h: number, t: number, c: string) =>
         k.deco(w, h, 0.07, c, s * 3.15 - t * Math.sin(a), 1.33 + t * Math.cos(a) - h / 2, z, { rz: a });
       part(0.32, 0.14, -1.11, GOLD);
@@ -166,8 +222,17 @@ export function regattaLodge(k: Kit) {
     }
     // A life ring faces each camp across the lake.
     for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
-      k.deco(0.18, 0.53, 0.29, i % 2 ? IVORY : ORANGE, s * 5.08, 1.08 + Math.sin(a) * 0.62, -2.35 + Math.cos(a) * 0.62, { rx: -a });
+      const a = (i * Math.PI) / 4;
+      k.deco(
+        0.18,
+        0.53,
+        0.29,
+        i % 2 ? IVORY : ORANGE,
+        s * 5.08,
+        1.08 + Math.sin(a) * 0.62,
+        -2.35 + Math.cos(a) * 0.62,
+        { rx: -a },
+      );
     }
   }
   // A tiny trail map inside. The cabins across the water are painted in their team colours.
@@ -183,13 +248,15 @@ export function regattaLodge(k: Kit) {
 // The fish flies broadside to both teams. Its mast is clamped outside the back
 // parapet so the roof hatch and the length of the deck are still usable.
 function windsock(k: Kit) {
-  const y = 9.2, z = -4.09;
+  const y = 9.2;
+  const z = -4.09;
   k.deco(0.46, 0.6, 0.42, INK, 0, 3.15, z);
   k.deco(0.21, 5.96, 0.21, IVORY, 0, 3.65, z);
   k.deco(0.4, 0.39, 0.4, GOLD, 0, 9.6, z);
   k.moving({ kind: 'rock', axis: 'up', x: 0, y, z, yaw: 0, swing: 0.26, rate: 0.86 }, () => {
     for (const s of both) {
-      const dy = s * 0.8, dz = -3.06 - z;
+      const dy = s * 0.8;
+      const dz = -3.06 - z;
       k.deco(0.065, 0.065, Math.hypot(dy, dz), IVORY, 0, y + dy / 2 - 0.0325, z + dz / 2, { rx: -Math.atan2(dy, dz) });
     }
     // Hooped mouth, tapering bands of canvas and a forked tail.

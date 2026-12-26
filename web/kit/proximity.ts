@@ -1,5 +1,7 @@
-// Proximity chat: who in the voice call hears whom, by where they stand. A game only hands ctx.hearing its Ears, which say where
-// everyone is. The room's settings say whether that matters and how far voices carry, and the page asks `hear` with both.
+// Proximity chat: who in the voice call hears whom, by where they stand. A game only hands ctx.hearing its Ears, which
+// say where
+// everyone is. The room's settings say whether that matters and how far voices carry, and the page asks `hear` with
+// both.
 import type { RoomSettings } from '../shared/protocol.ts';
 import type { Hearing } from '../shared/client/game.ts';
 
@@ -10,7 +12,8 @@ export type Body = Spot & { team: number; out?: boolean };
 /** A speaker without a position can still reach teammates over the radio. */
 export type Speaker = Body | { team: number; radioOnly: true };
 /**
- * The listener. `yaw` is which way they face, for left and right: as a three.js camera turns, so at 0 they look along -z
+ * The listener. `yaw` is which way they face, for left and right: as a three.js camera turns, so at 0 they look along
+ * -z
  * with +x on their right.
  */
 export type Ear = Body & { yaw: number };
@@ -43,10 +46,19 @@ export function hear(s: RoomSettings, ear: Ear | null, mouth: Speaker | null, wa
   const radio = !!s.radio && ear.team >= 0 && ear.team === mouth.team;
   if ('radioOnly' in mouth) return radio ? { gain: 1, radio: true } : 0;
   if (mouth.out) return 0;
-  const dx = mouth.x - ear.x, dz = mouth.z - ear.z, d = Math.hypot(dx, mouth.y - ear.y, dz), far = s.carry;
-  const t = Math.min(1, Math.max(0, (far - d) / (far * (1 - CLOSE)))), near = t * t;
+  const dx = mouth.x - ear.x;
+  const dz = mouth.z - ear.z;
+  const d = Math.hypot(dx, mouth.y - ear.y, dz);
+  const far = s.carry;
+  const t = Math.min(1, Math.max(0, (far - d) / (far * (1 - CLOSE))));
+  const near = t * t;
   if (radio && near < OVER_RADIO) return { gain: 1, radio: true };
   if (!near) return 0;
-  const muffle = walls ? Math.min(1, Math.max(0, walls(ear, mouth))) : 0, flat = Math.hypot(dx, dz);
-  return { gain: near * (1 - (1 - THROUGH) * muffle), muffle, pan: flat < 1 ? 0 : SIDE * (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw)) / flat };
+  const muffle = walls ? Math.min(1, Math.max(0, walls(ear, mouth))) : 0;
+  const flat = Math.hypot(dx, dz);
+  return {
+    gain: near * (1 - (1 - THROUGH) * muffle),
+    muffle,
+    pan: flat < 1 ? 0 : (SIDE * (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw))) / flat,
+  };
 }

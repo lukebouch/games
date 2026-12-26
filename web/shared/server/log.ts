@@ -1,4 +1,5 @@
-// What the server writes down: one JSON object per line, to stdout and, with LOG_DIR, to a file for each day (UTC), kept for KEEP_DAYS.
+// What the server writes down: one JSON object per line, to stdout and, with LOG_DIR, to a file for each day (UTC),
+// kept for KEEP_DAYS.
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readdirSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +20,10 @@ export function errorOf(e: unknown): Fields {
   return e instanceof Error ? { error: `${e.name}: ${e.message}`, stack: e.stack } : { error: String(e) };
 }
 
-/** Tells one visitor's lines from another's without writing down their address. It changes with every start of the server. */
+/**
+ * Tells one visitor's lines from another's without writing down their address. It changes with every start of the
+ * server.
+ */
 const salt = randomBytes(16);
 export const who = (ip: string) => createHash('sha256').update(salt).update(ip).digest('hex').slice(0, 10);
 
@@ -34,43 +38,78 @@ type Options = {
   /** A private admin feed sees only events that passed the flood limit. */
   notice?: Log;
 };
-export function logger({ dir, now = Date.now, out = s => void process.stdout.write(s), pretty = false, keep = KEEP_DAYS, notice }: Options = {}): Log {
-  let day = '', fd: number | null = null, broken = false;
+export function logger({
+  dir,
+  now = Date.now,
+  out = s => void process.stdout.write(s),
+  pretty = false,
+  keep = KEEP_DAYS,
+  notice,
+}: Options = {}): Log {
+  let day = '';
+  let fd: number | null = null;
+  let broken = false;
   const counts = new Map<string, { minute: number; n: number; dropped: number }>();
   const fail = (e: unknown) => {
     broken = true;
-    if (fd !== null) try { closeSync(fd); } catch { /* already gone */ }
+    if (fd !== null) {
+      try {
+        closeSync(fd);
+      } catch {
+        /* already gone */
+      }
+    }
     fd = null;
-    out(JSON.stringify({ t: new Date(now()).toISOString(), level: 'error', event: 'log.broken', dir, ...errorOf(e) }) + '\n');
+    out(
+      JSON.stringify({ t: new Date(now()).toISOString(), level: 'error', event: 'log.broken', dir, ...errorOf(e) }) +
+        '\n',
+    );
   };
   const file = (today: string) => {
     if (!dir || broken) return null;
     if (today !== day) {
       if (fd !== null) closeSync(fd);
-      fd = null; day = today;
+      fd = null;
+      day = today;
       try {
         mkdirSync(dir, { recursive: true });
         fd = openSync(join(dir, `${today}.jsonl`), 'a');
         prune(dir, today, keep);
-      } catch (e) { fail(e); }
+      } catch (e) {
+        fail(e);
+      }
     }
     return fd;
   };
   return (level, event, fields = {}) => {
-    const at = now(), minute = Math.floor(at / 60_000);
+    const at = now();
+    const minute = Math.floor(at / 60_000);
     let c = counts.get(event);
-    if (!c || c.minute !== minute) counts.set(event, c = { minute, n: 0, dropped: c?.dropped ?? 0 });
-    if (++c.n > PER_MINUTE) { c.dropped++; return; }
+    if (!c || c.minute !== minute) counts.set(event, (c = { minute, n: 0, dropped: c?.dropped ?? 0 }));
+    if (++c.n > PER_MINUTE) {
+      c.dropped++;
+      return;
+    }
     notice?.(level, event, fields);
-    const t = new Date(at).toISOString(), extra = c.dropped ? { dropped: c.dropped } : {};
+    const t = new Date(at).toISOString();
+    const extra = c.dropped ? { dropped: c.dropped } : {};
     c.dropped = 0;
     let line: string;
-    try { line = JSON.stringify({ t, level, event, ...fields, ...extra }) + '\n'; }
-    catch (e) { line = JSON.stringify({ t, level, event, unwritable: String(e) }) + '\n'; }
+    try {
+      line = JSON.stringify({ t, level, event, ...fields, ...extra }) + '\n';
+    } catch (e) {
+      line = JSON.stringify({ t, level, event, unwritable: String(e) }) + '\n';
+    }
     out(pretty ? readable(t, level, event, { ...fields, ...extra }) : line);
     // Written straight away, so that a crash loses nothing.
     const f = file(t.slice(0, 10));
-    if (f !== null) try { writeSync(f, line); } catch (e) { fail(e); }
+    if (f !== null) {
+      try {
+        writeSync(f, line);
+      } catch (e) {
+        fail(e);
+      }
+    }
   };
 }
 

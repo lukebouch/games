@@ -1,21 +1,59 @@
-// Makes every material paint in the same light, and turns what they draw into a painting: brush strokes, soft bands of light, and ink.
-import { DataTexture, DepthTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+// Makes every material paint in the same light, and turns what they draw into a painting: brush strokes, soft bands of
+// light, and ink.
+import {
+  DataTexture,
+  DepthTexture,
+  GLSL3,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  MeshLambertMaterial,
+  NoBlending,
+  OrthographicCamera,
+  PlaneGeometry,
+  RawShaderMaterial,
+  RedFormat,
+  RepeatWrapping,
+  Scene,
+  UnsignedByteType,
+  UnsignedIntType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  type MeshLambertMaterialParameters,
+  type Texture,
+  type WebGLRenderer,
+} from 'three';
 import { LIGHT, SUN } from './look.ts';
 import { SIZE, rng } from './land.ts';
 
 /** From light to what is seen. Everything does it as it is drawn, so what the brush works on is eight bits a color. */
 export const TONE = `vec3 toned(vec3 x) { x *= ${LIGHT.exposure.toFixed(2)}; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return pow(clamp(x, 0., 1.), vec3(1. / 2.2)); }`;
 /** The far plane, which the ink needs too. */
-export const NEAR = 0.5, FAR = 6000;
+export const NEAR = 0.5;
+export const FAR = 6000;
 /** Shared by the scenery and the water: the noise the clouds are cut from, and how far they have drifted. */
-export const weather = { cloudNoise: { value: null as Texture | null }, drift: { value: 0 }, toSun: { value: new Vector3(...SUN).normalize() }, sky: { value: null as Texture | null },
+export const weather = {
+  cloudNoise: { value: null as Texture | null },
+  drift: { value: 0 },
+  toSun: { value: new Vector3(...SUN).normalize() },
+  sky: { value: null as Texture | null },
   /** The planes nearest the camera, whose wash bends trees and washing: x, y, z, and 0 if there is none. */
   gusts: { value: [0, 1, 2, 3].map(() => new Vector4()) },
   /** Which way each of those points: how far east and how far south. */
-  noses: { value: [0, 1, 2, 3].map(() => new Vector2()) } };
-/** What the sky looks like that way, as seen. The sea is given its colors at the horizon and in the water, so nobody can say where one ends. */
-export const HEAVEN = 'uniform sampler2D sky; vec3 heaven(vec3 v) { return textureLod(sky, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb; }';
-/** How much of the sun a passing cloud keeps off a place, 0 to 1. Projected along the sunlight, so the shadow climbs the slopes facing it. */
+  noses: { value: [0, 1, 2, 3].map(() => new Vector2()) },
+};
+/**
+ * What the sky looks like that way, as seen. The sea is given its colors at the horizon and in the water, so nobody can
+ * say where one ends.
+ */
+export const HEAVEN =
+  'uniform sampler2D sky; vec3 heaven(vec3 v) { return textureLod(sky, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.y + .05) / 1.05, 0., 1.)), 0.).rgb; }';
+/**
+ * How much of the sun a passing cloud keeps off a place, 0 to 1. Projected along the sunlight, so the shadow climbs the
+ * slopes facing it.
+ */
 export const CLOUDS = `uniform sampler2D cloudNoise; uniform float drift; uniform vec3 toSun;
 float clouded(vec3 at) {
   vec2 p = at.xz - at.y * toSun.xz / toSun.y + drift * vec2(9., 4.);
@@ -26,7 +64,11 @@ float clouded(vec3 at) {
 float valleyMist(vec3 at, float far) { return smoothstep(160., 1100., far) * (1. - smoothstep(6., 70., at.y)) * .32; }
 /** A little warm air between the near slopes and the next. */
 float aerial(float far) { float k = max(0., far / 350. - .25); return .2 * k / (2. + k); }`;
-/** How much of a plane's shadow falls on a place, 0 to 1, for something with `gusts` and `noses`, after CLOUDS. It is as they are from above, with a brush's edge, and says how low they are: it comes to meet them as they come down, and is gone once they are high. */
+/**
+ * How much of a plane's shadow falls on a place, 0 to 1, for something with `gusts` and `noses`, after CLOUDS. It is as
+ * they are from above, with a brush's edge, and says how low they are: it comes to meet them as they come down, and is
+ * gone once they are high.
+ */
 export const UNDER = `float under(vec3 at, float rough) {
   float most = 0.;
   for (int i = 0; i < 4; i++) {
@@ -41,53 +83,120 @@ export const UNDER = `float under(vec3 at, float rough) {
 type Opts = MeshLambertMaterialParameters & {
   /** Drawn sharp, with a little warm light of its own so cream stays cream in the shade. */
   craft?: boolean;
-  /** Brushed like the scenery but without ink, its own or that of what is behind it: smoke, spray and foam. Cut it out rather than fade it. Drawn after everything solid, by a renderOrder of 1. */
+  /**
+   * Brushed like the scenery but without ink, its own or that of what is behind it: smoke, spray and foam. Cut it out
+   * rather than fade it. Drawn after everything solid, by a renderOrder of 1.
+   */
   soft?: boolean;
   /** Put after the vertex is placed and its normal known. They can use anything in `uniforms`. */
-  head?: string; normal?: string; vertex?: string; uniforms?: Record<string, { value: unknown }>;
+  head?: string;
+  normal?: string;
+  vertex?: string;
+  uniforms?: Record<string, { value: unknown }>;
   /** Where the land's own shadow falls, by place. */
   shade?: { value: unknown };
   /** Put before and after a pixel's color is known, which can use `vAt`, where it is. */
-  pixel?: string; tint?: string;
+  pixel?: string;
+  tint?: string;
 };
-export function painted({ craft, soft, head = '', normal = '', vertex = '', uniforms = {}, shade, pixel = '', tint = '', ...o }: Opts = {}) {
+export function painted({
+  craft,
+  soft,
+  head = '',
+  normal = '',
+  vertex = '',
+  uniforms = {},
+  shade,
+  pixel = '',
+  tint = '',
+  ...o
+}: Opts = {}) {
   const m = new MeshLambertMaterial(soft ? { depthWrite: false, ...o } : o);
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
     if (shade) s.uniforms.shade = shade;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${head}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${normal}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex}`);
-    if (shade) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 at4 = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nat4 = instanceMatrix * at4;\n#endif\nvAt = (modelMatrix * at4).xyz;');
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\n${head}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${normal}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex}`);
+    if (shade)
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvec4 at4 = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nat4 = instanceMatrix * at4;\n#endif\nvAt = (modelMatrix * at4).xyz;',
+        );
     if (shade) Object.assign(s.uniforms, weather);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TONE}${shade ? `varying vec3 vAt; uniform sampler2D shade;\n${CLOUDS}` : ''}${pixel}`)
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>\n${TONE}${shade ? `varying vec3 vAt; uniform sampler2D shade;\n${CLOUDS}` : ''}${pixel}`,
+      )
       .replace('#include <color_fragment>', `#include <color_fragment>\n${tint}`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${shade ? `reflectedLight.directDiffuse *= smoothstep(.12, .88, texture2D(shade, vAt.xz / ${SIZE.toFixed(1)} + .5).r) * (1.06 - .5 * clouded(vAt));` : ''}`)
-      .replace('#include <fog_fragment>', `#include <fog_fragment>\n${shade ? `#ifdef USE_FOG\nfloat far = length(vViewPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, aerial(far) + valleyMist(vAt, far));\n#endif` : ''}`)
-      .replace('#include <opaque_fragment>', `${craft ? 'outgoingLight += diffuseColor.rgb * vec3(.30, .20, .07);' : ''}\n#include <opaque_fragment>`)
-      .replace('#include <dithering_fragment>', `gl_FragColor.rgb = toned(gl_FragColor.rgb);${o.transparent ? '' : craft ? 'gl_FragColor.a = 0.;' : soft ? 'gl_FragColor.a = .7;' : 'gl_FragColor.a = 1.;'}`);
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>\n${shade ? `reflectedLight.directDiffuse *= smoothstep(.12, .88, texture2D(shade, vAt.xz / ${SIZE.toFixed(1)} + .5).r) * (1.06 - .5 * clouded(vAt));` : ''}`,
+      )
+      .replace(
+        '#include <fog_fragment>',
+        `#include <fog_fragment>\n${shade ? `#ifdef USE_FOG\nfloat far = length(vViewPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, aerial(far) + valleyMist(vAt, far));\n#endif` : ''}`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `${craft ? 'outgoingLight += diffuseColor.rgb * vec3(.30, .20, .07);' : ''}\n#include <opaque_fragment>`,
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `gl_FragColor.rgb = toned(gl_FragColor.rgb);${o.transparent ? '' : craft ? 'gl_FragColor.a = 0.;' : soft ? 'gl_FragColor.a = .7;' : 'gl_FragColor.a = 1.;'}`,
+      );
   };
-  m.customProgramCacheKey = () => [!!craft, !!soft, !!o.transparent, head, normal, vertex, !!shade, pixel, tint].join('|');
+  m.customProgramCacheKey = () =>
+    [!!craft, !!soft, !!o.transparent, head, normal, vertex, !!shade, pixel, tint].join('|');
   return m;
 }
 
 /** Soft lumps that repeat, for water and brush strokes. */
 export function grain(size = 256): DataTexture {
-  const r = rng(77), d = new Uint8Array(size * size), cells = 8, octaves = 5;
+  const r = rng(77);
+  const d = new Uint8Array(size * size);
+  const cells = 8;
+  const octaves = 5;
   const grids = Array.from({ length: octaves }, (_, o) => Float32Array.from({ length: (cells << o) ** 2 }, r));
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    let a = 0.5, t = 0;
-    for (let o = 0; o < octaves; o++) {
-      const n = cells << o, u = x / size * n, v = y / size * n, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, F = f * f * (3 - 2 * f), G = g * g * (3 - 2 * g), w = grids[o], at = (p: number, q: number) => w[(q % n) * n + p % n];
-      t += a * ((at(i, j) * (1 - F) + at(i + 1, j) * F) * (1 - G) + (at(i, j + 1) * (1 - F) + at(i + 1, j + 1) * F) * G);
-      a *= 0.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let a = 0.5;
+      let t = 0;
+      for (let o = 0; o < octaves; o++) {
+        const n = cells << o;
+        const u = (x / size) * n;
+        const v = (y / size) * n;
+        const i = Math.floor(u);
+        const j = Math.floor(v);
+        const f = u - i;
+        const g = v - j;
+        const F = f * f * (3 - 2 * f);
+        const G = g * g * (3 - 2 * g);
+        const w = grids[o];
+        const at = (p: number, q: number) => w[(q % n) * n + (p % n)];
+        t +=
+          a * ((at(i, j) * (1 - F) + at(i + 1, j) * F) * (1 - G) + (at(i, j + 1) * (1 - F) + at(i + 1, j + 1) * F) * G);
+        a *= 0.5;
+      }
+      d[y * size + x] = Math.min(255, t * 255);
     }
-    d[y * size + x] = Math.min(255, t * 255);
   }
   const tex = new DataTexture(d, size, size, RedFormat, UnsignedByteType);
-  tex.wrapS = tex.wrapT = RepeatWrapping; tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
   return tex;
 }
 
-const quad = 'precision highp float; in vec3 position; out vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
+const quad =
+  'precision highp float; in vec3 position; out vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const BRUSH = `precision highp float; precision highp sampler2D; in vec2 u; out vec4 o; uniform sampler2D t, noise, depth; uniform vec2 px; uniform float rad;
 // Each of six ways from here, how even the paint is. The evenest wins, which leaves flat strokes with clean edges.
 void main() {
@@ -151,7 +260,8 @@ void main() {
 }`;
 /** How many pixels further it looks for the end of an edge, each time. */
 const REACH = [1, 1, 1.5, 2, 2, 3, 4, 8];
-// Takes the steps out of slanting edges and ink lines, which would crawl as they move. It is FXAA: it finds how far along a step it is, and leans on the pixel across it by as much. How light each pixel is comes in its alpha.
+// Takes the steps out of slanting edges and ink lines, which would crawl as they move. It is FXAA: it finds how far
+// along a step it is, and leans on the pixel across it by as much. How light each pixel is comes in its alpha.
 const SMOOTH = `precision highp float; precision highp sampler2D; in vec2 u; out vec4 o; uniform sampler2D t; uniform vec2 px;
 float L(vec2 p) { return textureLod(t, p, 0.).a; }
 void main() {
@@ -172,37 +282,97 @@ void main() {
 }`;
 /** What the world is drawn into on its way to the screen. */
 export class Painting {
-  private view: WebGLRenderTarget; private strokes: WebGLRenderTarget; private inked = new WebGLRenderTarget(4, 4, { depthBuffer: false });
-  private cam = new OrthographicCamera(); private scene = new Scene(); private quad: Mesh;
-  private brush: RawShaderMaterial; private ink: RawShaderMaterial; private smooth: RawShaderMaterial;
+  private view: WebGLRenderTarget;
+  private strokes: WebGLRenderTarget;
+  private inked = new WebGLRenderTarget(4, 4, { depthBuffer: false });
+  private cam = new OrthographicCamera();
+  private scene = new Scene();
+  private quad: Mesh;
+  private brush: RawShaderMaterial;
+  private ink: RawShaderMaterial;
+  private smooth: RawShaderMaterial;
   brushed = true;
   readonly noise: Texture;
   private gl: WebGLRenderer;
   constructor(gl: WebGLRenderer, noise: Texture, samples: number) {
-    this.gl = gl; this.noise = noise;
+    this.gl = gl;
+    this.noise = noise;
     this.view = new WebGLRenderTarget(4, 4, { samples, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
     this.strokes = new WebGLRenderTarget(4, 4, { depthBuffer: false });
-    const make = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: quad, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending });
-    this.brush = make(BRUSH, { t: { value: this.view.texture }, noise: { value: noise }, depth: { value: this.view.depthTexture }, px: { value: [1, 1] }, rad: { value: 7 } });
-    this.ink = make(INK, { t: { value: this.view.texture }, brush: { value: this.strokes.texture }, depth: { value: this.view.depthTexture }, noise: { value: noise }, px: { value: [1, 1] }, pen: { value: 1 }, look: { value: [1600, 900] }, brushed: { value: 1 } });
+    const make = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: quad,
+        fragmentShader,
+        uniforms,
+        depthTest: false,
+        depthWrite: false,
+        blending: NoBlending,
+      });
+    this.brush = make(BRUSH, {
+      t: { value: this.view.texture },
+      noise: { value: noise },
+      depth: { value: this.view.depthTexture },
+      px: { value: [1, 1] },
+      rad: { value: 7 },
+    });
+    this.ink = make(INK, {
+      t: { value: this.view.texture },
+      brush: { value: this.strokes.texture },
+      depth: { value: this.view.depthTexture },
+      noise: { value: noise },
+      px: { value: [1, 1] },
+      pen: { value: 1 },
+      look: { value: [1600, 900] },
+      brushed: { value: 1 },
+    });
     this.smooth = make(SMOOTH, { t: { value: this.inked.texture }, px: { value: [1, 1] } });
-    this.quad = new Mesh(new PlaneGeometry(2, 2), this.brush); this.quad.frustumCulled = false; this.scene.add(this.quad);
+    this.quad = new Mesh(new PlaneGeometry(2, 2), this.brush);
+    this.quad.frustumCulled = false;
+    this.scene.add(this.quad);
   }
   size(w: number, h: number) {
-    this.view.setSize(w, h); this.inked.setSize(w, h); this.smooth.uniforms.px.value = [1 / w, 1 / h]; this.strokes.setSize(Math.max(1, Math.round(w * 0.75)), Math.max(1, Math.round(h * 0.75)));
+    this.view.setSize(w, h);
+    this.inked.setSize(w, h);
+    this.smooth.uniforms.px.value = [1 / w, 1 / h];
+    this.strokes.setSize(Math.max(1, Math.round(w * 0.75)), Math.max(1, Math.round(h * 0.75)));
     // Strokes and ink are as wide on any screen as on one 900 tall.
     const k = h / 900;
-    this.brush.uniforms.px.value = [1 / w, 1 / h]; this.brush.uniforms.rad.value = 7 * Math.max(0.45, k);
-    this.ink.uniforms.px.value = [1 / w, 1 / h]; this.ink.uniforms.pen.value = 1.2 * Math.max(0.8, Math.min(1.4, k)); this.ink.uniforms.look.value = [w / k, 900];
+    this.brush.uniforms.px.value = [1 / w, 1 / h];
+    this.brush.uniforms.rad.value = 7 * Math.max(0.45, k);
+    this.ink.uniforms.px.value = [1 / w, 1 / h];
+    this.ink.uniforms.pen.value = 1.2 * Math.max(0.8, Math.min(1.4, k));
+    this.ink.uniforms.look.value = [w / k, 900];
   }
   render(draw: () => void) {
     const { gl } = this;
-    gl.setRenderTarget(this.view); gl.clear(); draw();
-    if (this.brushed) { this.quad.material = this.brush; gl.setRenderTarget(this.strokes); gl.render(this.scene, this.cam); }
+    gl.setRenderTarget(this.view);
+    gl.clear();
+    draw();
+    if (this.brushed) {
+      this.quad.material = this.brush;
+      gl.setRenderTarget(this.strokes);
+      gl.render(this.scene, this.cam);
+    }
     this.ink.uniforms.brushed.value = +this.brushed;
     // Whoever can't afford the brush gets the ink as it is.
-    this.quad.material = this.ink; gl.setRenderTarget(this.brushed ? this.inked : null); gl.render(this.scene, this.cam);
-    if (this.brushed) { this.quad.material = this.smooth; gl.setRenderTarget(null); gl.render(this.scene, this.cam); }
+    this.quad.material = this.ink;
+    gl.setRenderTarget(this.brushed ? this.inked : null);
+    gl.render(this.scene, this.cam);
+    if (this.brushed) {
+      this.quad.material = this.smooth;
+      gl.setRenderTarget(null);
+      gl.render(this.scene, this.cam);
+    }
   }
-  dispose() { this.view.depthTexture?.dispose(); this.view.dispose(); this.strokes.dispose(); this.inked.dispose(); this.brush.dispose(); this.ink.dispose(); this.smooth.dispose(); this.quad.geometry.dispose(); }
+  dispose() {
+    this.view.depthTexture?.dispose();
+    this.view.dispose();
+    this.strokes.dispose();
+    this.inked.dispose();
+    this.brush.dispose();
+    this.ink.dispose();
+    this.smooth.dispose();
+    this.quad.geometry.dispose();
+  }
 }

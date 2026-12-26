@@ -1,43 +1,94 @@
-// Deep water: where its surface is, whether the camera is under it, and how light goes through it, for every material on the field.
-// Only a world with deep water turns any of this on. All it needs of where the surface is comes from `sea.level` and the swell (water.ts).
+// Deep water: where its surface is, whether the camera is under it, and how light goes through it, for every material
+// on the field.
+// Only a world with deep water turns any of this on. All it needs of where the surface is comes from `sea.level` and
+// the swell (water.ts).
 import { isSea } from './bake.ts';
 import type { Bounds, World } from './world.ts';
-import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, RGFormat, type Texture, Vector3, Vector4 } from 'three';
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix3,
+  NearestFilter,
+  type PerspectiveCamera,
+  RedFormat,
+  RepeatWrapping,
+  RGFormat,
+  type Texture,
+  Vector3,
+  Vector4,
+} from 'three';
 import { style } from './style.ts';
 import { waves } from './water.ts';
 
-/** The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must ask. */
-export const ABOVE = 0, BELOW = 1, CROSSING = 2;
+/**
+ * The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must
+ * ask.
+ */
+export const ABOVE = 0;
+export const BELOW = 1;
+export const CROSSING = 2;
 /** How many dry rooms the graphics card is told of at a time. */
 const ROOMS = 10;
-/** How far ahead of the eye the lens is that the surface cuts across, and how near the surface that can happen, in metres. */
-const LENS = 0.22, NEAR = 0.42;
+/**
+ * How far ahead of the eye the lens is that the surface cuts across, and how near the surface that can happen, in
+ * metres.
+ */
+const LENS = 0.22;
+const NEAR = 0.42;
 
 /** Shared by every material, as `seen` is. */
 const uniforms = {
-  seaLevel: { value: -1e9 }, seaHigh: { value: -1e9 }, seaMode: { value: ABOVE as number }, seaTime: { value: 0 }, seaRooms: { value: 0 },
-  seaEye: { value: new Vector3() }, seaSun: { value: new Vector3(0, 1, 0) }, seaLens: { value: new Matrix3() }, seaMap: { value: new Vector4(1, 1, 1, 1) },
-  seaWet: { value: null as Texture | null }, seaNet: { value: null as DataTexture | null },
+  seaLevel: { value: -1e9 },
+  seaHigh: { value: -1e9 },
+  seaMode: { value: ABOVE as number },
+  seaTime: { value: 0 },
+  seaRooms: { value: 0 },
+  seaEye: { value: new Vector3() },
+  seaSun: { value: new Vector3(0, 1, 0) },
+  seaLens: { value: new Matrix3() },
+  seaMap: { value: new Vector4(1, 1, 1, 1) },
+  seaWet: { value: null as Texture | null },
+  seaNet: { value: null as DataTexture | null },
   // How deep it is at rest, and where, whatever a game does with the rest of it.
-  seaBed: { value: null as DataTexture | null }, seaFence: { value: new Vector4(1, 1, 1, 1) },
-  seaRoomLo: { value: Array.from({ length: ROOMS }, () => new Vector3()) }, seaRoomHi: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
+  seaBed: { value: null as DataTexture | null },
+  seaFence: { value: new Vector4(1, 1, 1, 1) },
+  seaRoomLo: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
+  seaRoomHi: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
   // What the water itself looks like: lit from above, and glowing all round whoever is in it.
-  seaBody: { value: new Vector3() }, seaBank: { value: new Vector3() }, seaSand: { value: new Vector3() }, seaGlow: { value: new Vector3() }, seaLight: { value: new Color() }, seaOpen: { value: 1 }, seaDay: { value: 1 }, seaNight: { value: 0 }, seaHorizon: { value: new Color() },
+  seaBody: { value: new Vector3() },
+  seaBank: { value: new Vector3() },
+  seaSand: { value: new Vector3() },
+  seaGlow: { value: new Vector3() },
+  seaLight: { value: new Color() },
+  seaOpen: { value: 1 },
+  seaDay: { value: 1 },
+  seaNight: { value: 0 },
+  seaHorizon: { value: new Color() },
 };
 export const sea = {
-  /** Set while a world with deep water is up. Materials made or compiled then know about it, and others are as if it did not exist. */
+  /**
+   * Set while a world with deep water is up. Materials made or compiled then know about it, and others are as if it did
+   * not exist.
+   */
   on: false,
   uniforms,
-  level: uniforms.seaLevel, mode: uniforms.seaMode, eye: uniforms.seaEye,
+  level: uniforms.seaLevel,
+  mode: uniforms.seaMode,
+  eye: uniforms.seaEye,
 };
 /** For a material's program key: the same material is a different program where there is a sea. */
-export const seaKey = () => sea.on ? '+sea' : '';
+export const seaKey = () => (sea.on ? '+sea' : '');
 
 /** How high the swell stands over open water, as `swell` in water.ts. */
 export function swellAt(x: number, z: number, t: number) {
   // A look of its own draws it as flat sheets (SEA_FLAT).
   if (style.now) return 0;
-  const u = x + 0.67 * Math.sin(z * 0.52 + x * 0.17), v = z + 0.67 * Math.sin(x * 0.43 - z * 0.21);
+  const u = x + 0.67 * Math.sin(z * 0.52 + x * 0.17);
+  const v = z + 0.67 * Math.sin(x * 0.43 - z * 0.21);
   let y = 0;
   for (const [h, a, b, speed] of waves) y += h * Math.sin(u * a + v * b - t * speed);
   return y;
@@ -47,85 +98,204 @@ export const surfaceAt = (x: number, z: number) => uniforms.seaLevel.value + swe
 
 /** By how much more solid the foot of `curtain` is than the rest. */
 export const FOOT = 2.5;
-/** The ring's wall over a sea, a metre across and as tall as it is. Seen through from the air an even tint is only a sea of another colour, so it hangs in folds,
- * and has a bright foot along the water. Above where anyone stands it thins out to nothing, or it would colour half the sky. */
+/**
+ * The ring's wall over a sea, a metre across and as tall as it is. Seen through from the air an even tint is only a sea
+ * of another colour, so it hangs in folds,
+ * and has a bright foot along the water. Above where anyone stands it thins out to nothing, or it would colour half the
+ * sky.
+ */
 export function curtain(level: number, lo: number, hi: number) {
-  const top = level + 34, up = (t: number) => top + (hi - top) * t, rows = [[lo, 1], [level - 0.9, 1], [level - 0.6, FOOT], [level + 1.4, FOOT], [level + 1.9, 1], [top, 1], [up(0.25), 0.45], [up(0.6), 0.12], [hi, 0]], n = 160;
-  const pos = new Float32Array(rows.length * (n + 1) * 3), tint = new Float32Array(rows.length * (n + 1) * 4).fill(1), idx: number[] = [];
+  const top = level + 34;
+  const up = (t: number) => top + (hi - top) * t;
+  const rows = [
+    [lo, 1],
+    [level - 0.9, 1],
+    [level - 0.6, FOOT],
+    [level + 1.4, FOOT],
+    [level + 1.9, 1],
+    [top, 1],
+    [up(0.25), 0.45],
+    [up(0.6), 0.12],
+    [hi, 0],
+  ];
+  const n = 160;
+  const pos = new Float32Array(rows.length * (n + 1) * 3);
+  const tint = new Float32Array(rows.length * (n + 1) * 4).fill(1);
+  const idx: number[] = [];
   rows.forEach(([y, k], j) => {
     for (let i = 0; i <= n; i++) {
-      const o = j * (n + 1) + i, a = i / n * Math.PI * 2;
-      pos.set([Math.sin(a), y, Math.cos(a)], o * 3); tint[o * 4 + 3] = Math.min(1, k * (i % 2 ? 1.3 : 0.7) / FOOT);
+      const o = j * (n + 1) + i;
+      const a = (i / n) * Math.PI * 2;
+      pos.set([Math.sin(a), y, Math.cos(a)], o * 3);
+      tint[o * 4 + 3] = Math.min(1, (k * (i % 2 ? 1.3 : 0.7)) / FOOT);
       if (i < n && j < rows.length - 1) idx.push(o, o + 1, o + n + 1, o + 1, o + n + 2, o + n + 1);
     }
   });
   const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(tint, 4)); g.setIndex(idx);
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('color', new BufferAttribute(tint, 4));
+  g.setIndex(idx);
   return g;
 }
 
 /** One texel to a metre: whether the sea covers it, and how deep it is there, in tenths of a metre. */
 function wetMap(w: World, level: number) {
-  const data = new Uint8Array(w.w * w.d * 2), h = w.terrain.h;
+  const data = new Uint8Array(w.w * w.d * 2);
+  const h = w.terrain.h;
   for (const q of w.water) {
     if (!isSea(level, q)) continue;
-    const i0 = Math.max(0, Math.round(q.x0 + w.w / 2)), i1 = Math.min(w.w, Math.round(q.x1 + w.w / 2));
-    const k0 = Math.max(0, Math.round(q.z0 + w.d / 2)), k1 = Math.min(w.d, Math.round(q.z1 + w.d / 2));
-    for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) { const c = k * w.w + i; if (h[c] < level) { data[c * 2] = 255; data[c * 2 + 1] = Math.min(255, Math.round((level - h[c]) * 10)); } }
+    const i0 = Math.max(0, Math.round(q.x0 + w.w / 2));
+    const i1 = Math.min(w.w, Math.round(q.x1 + w.w / 2));
+    const k0 = Math.max(0, Math.round(q.z0 + w.d / 2));
+    const k1 = Math.min(w.d, Math.round(q.z1 + w.d / 2));
+    for (let k = k0; k < k1; k++) {
+      for (let i = i0; i < i1; i++) {
+        const c = k * w.w + i;
+        if (h[c] < level) {
+          data[c * 2] = 255;
+          data[c * 2 + 1] = Math.min(255, Math.round((level - h[c]) * 10));
+        }
+      }
+    }
   }
   const t = new DataTexture(data, w.w, w.d, RGFormat);
-  t.unpackAlignment = 1; t.minFilter = t.magFilter = NearestFilter; t.needsUpdate = true;
+  t.unpackAlignment = 1;
+  t.minFilter = t.magFilter = NearestFilter;
+  t.needsUpdate = true;
   return t;
 }
 
-/** The net of bright lines the swell throws on the bed: light let down through rippled water, and counted where it lands. It repeats. */
+/**
+ * The net of bright lines the swell throws on the bed: light let down through rippled water, and counted where it
+ * lands. It repeats.
+ */
 export function causticNet(size = 256) {
-  const n = size * 2, turn = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / 4096 * Math.PI * 2)), sum = new Float32Array(size * size);
+  const n = size * 2;
+  const turn = Float32Array.from({ length: 4096 }, (_, i) => Math.sin((i / 4096) * Math.PI * 2));
+  const sum = new Float32Array(size * size);
   // Whole waves across the tile in x and z, how steep, and where they start.
-  const ripples = [[3, 1, 1], [-2, 3, 1], [1, -4, 0.9], [4, 3, 0.75], [-5, 2, 0.7], [2, 6, 0.55], [6, -4, 0.5], [-7, -3, 0.42], [5, 7, 0.36], [-3, 8, 0.34], [9, 2, 0.28], [-8, 6, 0.26]];
-  const slopes = ripples.map(([a, b, s], i) => { const l = Math.hypot(a, b); return [a * 4096 / n, b * 4096 / n, a / l * s, b / l * s, i * 1571 + 300]; });
+  const ripples = [
+    [3, 1, 1],
+    [-2, 3, 1],
+    [1, -4, 0.9],
+    [4, 3, 0.75],
+    [-5, 2, 0.7],
+    [2, 6, 0.55],
+    [6, -4, 0.5],
+    [-7, -3, 0.42],
+    [5, 7, 0.36],
+    [-3, 8, 0.34],
+    [9, 2, 0.28],
+    [-8, 6, 0.26],
+  ];
+  const slopes = ripples.map(([a, b, s], i) => {
+    const l = Math.hypot(a, b);
+    return [(a * 4096) / n, (b * 4096) / n, (a / l) * s, (b / l) * s, i * 1571 + 300];
+  });
   const reach = size * 0.034;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    let dx = 0, dz = 0;
-    for (const [a, b, u, v, p] of slopes) { const c = turn[(a * i + b * j + p) & 4095]; dx += u * c; dz += v * c; }
-    const x = i / 2 + dx * reach + size, z = j / 2 + dz * reach + size, x0 = Math.floor(x), z0 = Math.floor(z), fx = x - x0, fz = z - z0, m = size - 1;
-    const r0 = (z0 & m) * size, r1 = (z0 + 1 & m) * size, c0 = x0 & m, c1 = x0 + 1 & m;
-    sum[r0 + c0] += (1 - fx) * (1 - fz); sum[r0 + c1] += fx * (1 - fz); sum[r1 + c0] += (1 - fx) * fz; sum[r1 + c1] += fx * fz;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      let dx = 0;
+      let dz = 0;
+      for (const [a, b, u, v, p] of slopes) {
+        const c = turn[(a * i + b * j + p) & 4095];
+        dx += u * c;
+        dz += v * c;
+      }
+      const x = i / 2 + dx * reach + size;
+      const z = j / 2 + dz * reach + size;
+      const x0 = Math.floor(x);
+      const z0 = Math.floor(z);
+      const fx = x - x0;
+      const fz = z - z0;
+      const m = size - 1;
+      const r0 = (z0 & m) * size;
+      const r1 = ((z0 + 1) & m) * size;
+      const c0 = x0 & m;
+      const c1 = (x0 + 1) & m;
+      sum[r0 + c0] += (1 - fx) * (1 - fz);
+      sum[r0 + c1] += fx * (1 - fz);
+      sum[r1 + c0] += (1 - fx) * fz;
+      sum[r1 + c1] += fx * fz;
+    }
   }
   // Four rays to a texel, so a quarter of the count is 1 on average. Bright lines run to several times that.
   const data = new Uint8Array(size * size);
-  for (let i = 0; i < data.length; i++) data[i] = Math.min(255, sum[i] / 4 * 51);
+  for (let i = 0; i < data.length; i++) data[i] = Math.min(255, (sum[i] / 4) * 51);
   const t = new DataTexture(data, size, size, RedFormat);
-  t.unpackAlignment = 1; t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  t.unpackAlignment = 1;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
   return t;
 }
 
-/** Boxes that touch no other, so that how much of a line is in air is the sum over them. Where two overlap, the later loses the part they share. */
+/**
+ * Boxes that touch no other, so that how much of a line is in air is the sum over them. Where two overlap, the later
+ * loses the part they share.
+ */
 export function apart(airs: readonly Bounds[]): Bounds[] {
   let out: Bounds[] = [];
   for (const a of airs) {
     let left: Bounds[] = [a];
-    for (const b of out) left = left.flatMap(q => {
-      if (q.x0 >= b.x1 || q.x1 <= b.x0 || q.y0 >= b.y1 || q.y1 <= b.y0 || q.z0 >= b.z1 || q.z1 <= b.z0) return [q];
-      const parts: Bounds[] = [], m = { ...q };
-      if (m.x0 < b.x0) { parts.push({ ...m, x1: b.x0 }); m.x0 = b.x0; }
-      if (m.x1 > b.x1) { parts.push({ ...m, x0: b.x1 }); m.x1 = b.x1; }
-      if (m.y0 < b.y0) { parts.push({ ...m, y1: b.y0 }); m.y0 = b.y0; }
-      if (m.y1 > b.y1) { parts.push({ ...m, y0: b.y1 }); m.y1 = b.y1; }
-      if (m.z0 < b.z0) { parts.push({ ...m, z1: b.z0 }); m.z0 = b.z0; }
-      if (m.z1 > b.z1) { parts.push({ ...m, z0: b.z1 }); m.z1 = b.z1; }
-      return parts;
-    });
+    for (const b of out)
+      left = left.flatMap(q => {
+        if (q.x0 >= b.x1 || q.x1 <= b.x0 || q.y0 >= b.y1 || q.y1 <= b.y0 || q.z0 >= b.z1 || q.z1 <= b.z0) return [q];
+        const parts: Bounds[] = [];
+        const m = { ...q };
+        if (m.x0 < b.x0) {
+          parts.push({ ...m, x1: b.x0 });
+          m.x0 = b.x0;
+        }
+        if (m.x1 > b.x1) {
+          parts.push({ ...m, x0: b.x1 });
+          m.x1 = b.x1;
+        }
+        if (m.y0 < b.y0) {
+          parts.push({ ...m, y1: b.y0 });
+          m.y0 = b.y0;
+        }
+        if (m.y1 > b.y1) {
+          parts.push({ ...m, y0: b.y1 });
+          m.y1 = b.y1;
+        }
+        if (m.z0 < b.z0) {
+          parts.push({ ...m, z1: b.z0 });
+          m.z0 = b.z0;
+        }
+        if (m.z1 > b.z1) {
+          parts.push({ ...m, z0: b.z1 });
+          m.z1 = b.z1;
+        }
+        return parts;
+      });
     out = out.concat(left);
   }
   return out;
 }
 
 /**
- * The sea while it is on the move, for a game that moves it. For the graphics card, a picture of four numbers over the ground from `x`, `z`, `w` by `d` metres:
- * whether water covers it, how far above the sea's level at rest it stands, how damp it is where water has been and gone, and how high up from that level.
+ * The sea while it is on the move, for a game that moves it. For the graphics card, a picture of four numbers over the
+ * ground from `x`, `z`, `w` by `d` metres:
+ * whether water covers it, how far above the sea's level at rest it stands, how damp it is where water has been and
+ * gone, and how high up from that level.
  */
-export type Flow = { map: Texture; x: number; z: number; w: number; d: number; /** As high as any of it is, or has been where it is still damp. */ high: number; /** The surface at a spot, or null where it is dry. */ top(x: number, z: number): number | null; /** How far whatever floats there is above where it would be at rest, however far out. */ rise(x: number, z: number): number };
+export type Flow = {
+  map: Texture;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  /** As high as any of it is, or has been where it is still damp. */ high: number;
+  /** The surface at a spot, or null where it is dry. */ top(x: number, z: number): number | null;
+  /** How far whatever floats there is above where it would be at rest, however far out. */ rise(
+    x: number,
+    z: number,
+  ): number;
+};
 
 /** The sea of the world that is up: its maps for the graphics card, and where the eye is in it. */
 export class Sea {
@@ -143,37 +313,68 @@ export class Sea {
   private readonly sand = new Color(0, 0, 0);
   private moving: Flow | null = null;
   constructor(w: World, level: number) {
-    this.w = w; this.level = level; this.wet = wetMap(w, level); this.shoal();
-    this.airs = apart(w.airs ?? []); this.far = new Float64Array(this.airs.length);
+    this.w = w;
+    this.level = level;
+    this.wet = wetMap(w, level);
+    this.shoal();
+    this.airs = apart(w.airs ?? []);
+    this.far = new Float64Array(this.airs.length);
     const u = uniforms;
-    u.seaLevel.value = level; u.seaNet.value = this.net; u.seaSun.value.set(...w.sun);
-    u.seaBed.value = this.wet; u.seaFence.value.set(w.w / 2, w.d / 2, 1 / w.w, 1 / w.d);
-    u.seaMode.value = ABOVE; u.seaOpen.value = 1;
+    u.seaLevel.value = level;
+    u.seaNet.value = this.net;
+    u.seaSun.value.set(...w.sun);
+    u.seaBed.value = this.wet;
+    u.seaFence.value.set(w.w / 2, w.d / 2, 1 / w.w, 1 / w.d);
+    u.seaMode.value = ABOVE;
+    u.seaOpen.value = 1;
     this.flow(null);
   }
   /** Has it go by where a game says the water is, until told that it lies as it always does. */
   flow(f: Flow | null) {
-    const u = uniforms, { w, d } = this.w;
+    const u = uniforms;
+    const { w, d } = this.w;
     this.moving = f;
-    u.seaWet.value = f?.map ?? this.wet; u.seaHigh.value = f ? Math.max(f.high, this.level + 0.01) : this.level;
-    if (f) u.seaMap.value.set(-f.x, -f.z, 1 / f.w, 1 / f.d); else u.seaMap.value.set(w / 2, d / 2, 1 / w, 1 / d);
+    u.seaWet.value = f?.map ?? this.wet;
+    u.seaHigh.value = f ? Math.max(f.high, this.level + 0.01) : this.level;
+    if (f) u.seaMap.value.set(-f.x, -f.z, 1 / f.w, 1 / f.d);
+    else u.seaMap.value.set(w / 2, d / 2, 1 / w, 1 / d);
   }
   private shoal() {
-    const { w, d, terrain: { cap } } = this.w, all = this.sand, one = new Color(), wet = this.wet.image.data as Uint8Array;
+    const {
+      w,
+      d,
+      terrain: { cap },
+    } = this.w;
+    const all = this.sand;
+    const one = new Color();
+    const wet = this.wet.image.data as Uint8Array;
     let n = 0;
-    for (let k = 0; k < d; k += 2) for (let i = 0; i < w; i += k === 0 || k >= d - 2 ? 2 : w - 1) { const c = k * w + i; if (wet[c * 2]) { all.add(one.set(cap[c])); n++; } }
+    for (let k = 0; k < d; k += 2) {
+      for (let i = 0; i < w; i += k === 0 || k >= d - 2 ? 2 : w - 1) {
+        const c = k * w + i;
+        if (wet[c * 2]) {
+          all.add(one.set(cap[c]));
+          n++;
+        }
+      }
+    }
     all.multiplyScalar(1 / Math.max(1, n));
   }
   /** Whether the sea covers this column. Beyond the fence it is as at the fence. */
   covers(x: number, z: number) {
-    const { w, d } = this.w, i = Math.max(0, Math.min(w - 1, Math.floor(x + w / 2))), k = Math.max(0, Math.min(d - 1, Math.floor(z + d / 2)));
+    const { w, d } = this.w;
+    const i = Math.max(0, Math.min(w - 1, Math.floor(x + w / 2)));
+    const k = Math.max(0, Math.min(d - 1, Math.floor(z + d / 2)));
     return (this.wet.image.data as Uint8Array)[(k * w + i) * 2] > 0;
   }
   /** Where the eye is, before anything is drawn. `time` is the swell's clock. */
   look(cam: PerspectiveCamera, time: number) {
-    const u = uniforms, { x, y, z } = cam.position;
-    u.seaTime.value = time; u.seaEye.value.copy(cam.position);
-    const top = this.moving ? this.moving.top(x, z) : this.covers(x, z) ? this.level : null, over = top === null ? Infinity : y - top - swellAt(x, z, time);
+    const u = uniforms;
+    const { x, y, z } = cam.position;
+    u.seaTime.value = time;
+    u.seaEye.value.copy(cam.position);
+    const top = this.moving ? this.moving.top(x, z) : this.covers(x, z) ? this.level : null;
+    const over = top === null ? Infinity : y - top - swellAt(x, z, time);
     const dry = this.airs.some(a => x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1 && z > a.z0 && z < a.z1);
     this.under = over < 0 && !dry;
     this.dry = over < 0 && dry;
@@ -183,47 +384,97 @@ export class Sea {
   }
   /** From a pixel to the point of the lens it looks through, from the eye. */
   lens(cam: PerspectiveCamera, width: number, height: number) {
-    const p = cam.projectionMatrix.elements, m = cam.matrixWorld.elements, e = uniforms.seaLens.value.elements;
-    const ax = LENS / p[0], ay = LENS / p[5], sx = 2 * ax / width, sy = 2 * ay / height;
-    for (let i = 0; i < 3; i++) { e[i] = m[i] * sx; e[3 + i] = m[4 + i] * sy; e[6 + i] = -m[i] * ax - m[4 + i] * ay - m[8 + i] * LENS; }
+    const p = cam.projectionMatrix.elements;
+    const m = cam.matrixWorld.elements;
+    const e = uniforms.seaLens.value.elements;
+    const ax = LENS / p[0];
+    const ay = LENS / p[5];
+    const sx = (2 * ax) / width;
+    const sy = (2 * ay) / height;
+    for (let i = 0; i < 3; i++) {
+      e[i] = m[i] * sx;
+      e[3 + i] = m[4 + i] * sy;
+      e[6 + i] = -m[i] * ax - m[4 + i] * ay - m[8 + i] * LENS;
+    }
   }
   /** The nearest rooms, but for those wholly behind the eye, which no line of sight goes through. */
   private rooms(cam: PerspectiveCamera) {
-    const { airs, far } = this, u = uniforms, { x, y, z } = cam.position, m = cam.matrixWorld.elements, ax = -m[8], ay = -m[9], az = -m[10];
+    const { airs, far } = this;
+    const u = uniforms;
+    const { x, y, z } = cam.position;
+    const m = cam.matrixWorld.elements;
+    const ax = -m[8];
+    const ay = -m[9];
+    const az = -m[10];
     for (let i = 0; i < airs.length; i++) {
       const a = airs[i];
-      if (ax * ((ax > 0 ? a.x1 : a.x0) - x) + ay * ((ay > 0 ? a.y1 : a.y0) - y) + az * ((az > 0 ? a.z1 : a.z0) - z) <= 0) { far[i] = Infinity; continue; }
-      const dx = Math.max(a.x0 - x, 0, x - a.x1), dy = Math.max(a.y0 - y, 0, y - a.y1), dz = Math.max(a.z0 - z, 0, z - a.z1);
+      if (
+        ax * ((ax > 0 ? a.x1 : a.x0) - x) + ay * ((ay > 0 ? a.y1 : a.y0) - y) + az * ((az > 0 ? a.z1 : a.z0) - z) <=
+        0
+      ) {
+        far[i] = Infinity;
+        continue;
+      }
+      const dx = Math.max(a.x0 - x, 0, x - a.x1);
+      const dy = Math.max(a.y0 - y, 0, y - a.y1);
+      const dz = Math.max(a.z0 - z, 0, z - a.z1);
       far[i] = dx * dx + dy * dy + dz * dz;
     }
     let n = 0;
     for (; n < ROOMS; n++) {
       let best = -1;
-      for (let i = 0; i < airs.length; i++) if (far[i] < 60 * 60 && (best < 0 || far[i] < far[best])) best = i;
+      for (let i = 0; i < airs.length; i++) {
+        if (far[i] < 60 * 60 && (best < 0 || far[i] < far[best])) best = i;
+      }
       if (best < 0) break;
-      const a = airs[best]; far[best] = Infinity;
-      u.seaRoomLo.value[n].set(a.x0, a.y0, a.z0); u.seaRoomHi.value[n].set(a.x1, a.y1, a.z1);
+      const a = airs[best];
+      far[best] = Infinity;
+      u.seaRoomLo.value[n].set(a.x0, a.y0, a.z0);
+      u.seaRoomHi.value[n].set(a.x1, a.y1, a.z1);
     }
     u.seaRooms.value = n;
   }
-  /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to, `glare` how much of the sun itself shines in, 0 to 1, and `dark` is by night. */
+  /**
+   * How the water is coloured and lit. `light` is what daylight on a level white sheet comes to, `glare` how much of
+   * the sun itself shines in, 0 to 1, and `dark` is by night.
+   */
   colour(deep: Color, shallow: Color, light: Color, glare: number, dark: boolean) {
-    const u = uniforms, mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k], body = mix(0.11), bank = mix(0.55), glow = mix(0.3), own = dark ? SHINES : NONE;
-    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r') + own[0], glow('g') + own[1], glow('b') + own[2]); u.seaDay.value = glare; u.seaNight.value = dark ? 1 : 0;
-    u.seaLight.value.copy(light); u.seaSand.value.set(this.sand.r * light.r, this.sand.g * light.g, this.sand.b * light.b);
+    const u = uniforms;
+    const mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k];
+    const body = mix(0.11);
+    const bank = mix(0.55);
+    const glow = mix(0.3);
+    const own = dark ? SHINES : NONE;
+    u.seaBody.value.set(body('r'), body('g'), body('b'));
+    u.seaBank.value.set(bank('r'), bank('g'), bank('b'));
+    u.seaGlow.value.set(glow('r') + own[0], glow('g') + own[1], glow('b') + own[2]);
+    u.seaDay.value = glare;
+    u.seaNight.value = dark ? 1 : 0;
+    u.seaLight.value.copy(light);
+    u.seaSand.value.set(this.sand.r * light.r, this.sand.g * light.g, this.sand.b * light.b);
   }
   dispose() {
-    this.wet.dispose(); this.net.dispose();
-    uniforms.seaLevel.value = uniforms.seaHigh.value = -1e9; uniforms.seaMode.value = ABOVE; uniforms.seaRooms.value = 0; uniforms.seaWet.value = uniforms.seaBed.value = uniforms.seaNet.value = null;
+    this.wet.dispose();
+    this.net.dispose();
+    uniforms.seaLevel.value = uniforms.seaHigh.value = -1e9;
+    uniforms.seaMode.value = ABOVE;
+    uniforms.seaRooms.value = 0;
+    uniforms.seaWet.value = uniforms.seaBed.value = uniforms.seaNet.value = null;
   }
 }
 
 /** By night the water has a faint light of its own, or nobody would find their way. */
-const SHINES = [0.003, 0.0185, 0.031], NONE = [0, 0, 0];
+const SHINES = [0.003, 0.0185, 0.031];
+const NONE = [0, 0, 0];
 
 const vec = (...n: number[]) => `vec3(${n.map(v => v.toFixed(4)).join(', ')})`;
-/** What a metre of water takes of each colour: sideways to whoever is in it, from the light coming down, and of the bed seen from above. */
-const TAKES = vec(0.098, 0.066, 0.056), DIMS = vec(0.052, 0.026, 0.017), HIDES = vec(0.46, 0.105, 0.08);
+/**
+ * What a metre of water takes of each colour: sideways to whoever is in it, from the light coming down, and of the bed
+ * seen from above.
+ */
+const TAKES = vec(0.098, 0.066, 0.056);
+const DIMS = vec(0.052, 0.026, 0.017);
+const HIDES = vec(0.46, 0.105, 0.08);
 
 /** Where the water is, for either shader. */
 const where = (top: string) => `
@@ -372,7 +623,10 @@ vec3 seaDamp(vec3 col, vec3 p, float flat_) {
 }
 `;
 
-/** The surface from beneath: a bright round window of sky overhead, broken up by the swell, and past its edge a mirror of the deep. */
+/**
+ * The surface from beneath: a bright round window of sky overhead, broken up by the swell, and past its edge a mirror
+ * of the deep.
+ */
 export const CEILING = `
 uniform vec3 seaSand;
 uniform sampler2D seaBed;

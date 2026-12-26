@@ -5,7 +5,10 @@ import { Smooth, type SmoothOptions } from './smooth.ts';
 
 type Body<A extends string> = { id: number } & Record<A, number>;
 export type AheadOptions<B, K, H, A extends string> = {
-  /** The game's own physics: one tick of everything in `bodies`, which it moves in place, with our controls on our own. `t` is the time as of the end of it. */
+  /**
+   * The game's own physics: one tick of everything in `bodies`, which it moves in place, with our controls on our own.
+   * `t` is the time as of the end of it.
+   */
   step(bodies: B[], mine: K, t: number): H[];
   /** How corrections are hidden. */
   smooth: SmoothOptions<A>;
@@ -21,30 +24,56 @@ export class Ahead<B extends Body<A>, K extends object, H = never, A extends str
   /** How far each is drawn from where it now belongs. */
   readonly off: Smooth<A>;
   private o: AheadOptions<B, K, H, A>;
-  constructor(o: AheadOptions<B, K, H, A>) { this.o = o; this.off = new Smooth(o.smooth); }
+  constructor(o: AheadOptions<B, K, H, A>) {
+    this.o = o;
+    this.off = new Smooth(o.smooth);
+  }
 
   /** A server state, and the last of our controls it includes. Nothing moves unless the race is `going`. */
   snap(bodies: readonly B[], t: number, ack: number, going: boolean) {
     const was = this.bodies;
-    this.bodies = bodies.map(b => ({ ...b })); this.t = t;
+    this.bodies = bodies.map(b => ({ ...b }));
+    this.t = t;
     this.keys.snap(ack, going ? k => this.step(k) : null);
     this.off.shiftAll(was, this.bodies, this.o.shown);
   }
   /** Numbers our controls. A spectator's are never answered, so none are kept. */
-  send(k: K, keep = true): Sent<K> { return this.keys.send(k, keep); }
+  send(k: K, keep = true): Sent<K> {
+    return this.keys.send(k, keep);
+  }
   /** One tick of what was just sent. Says what happened, or nothing once it is too far behind to guess any further. */
-  run(k: Sent<K>): H[] { return this.keys.full ? [] : this.step(k); }
-  find(id: number) { return this.bodies.find(b => b.id === id); }
-  private step(k: K) { this.t += TICK; return this.o.step(this.bodies, k, this.t); }
+  run(k: Sent<K>): H[] {
+    return this.keys.full ? [] : this.step(k);
+  }
+  find(id: number) {
+    return this.bodies.find(b => b.id === id);
+  }
+  private step(k: K) {
+    this.t += TICK;
+    return this.o.step(this.bodies, k, this.t);
+  }
 }
 
 /**
- * Who presses what, for `step`: `mine` for `me`, and for everyone else in `bodies` what they were last seen pressing, which is
+ * Who presses what, for `step`: `mine` for `me`, and for everyone else in `bodies` what they were last seen pressing,
+ * which is
  * `seen` of them, or the body itself if it carries its controls. Anyone not there presses `idle`.
  */
 export function pressing<K>(me: number, mine: K, idle: K, bodies: readonly ({ id: number } & K)[]): (id: number) => K;
-export function pressing<B extends { id: number }, K>(me: number, mine: K, idle: K, bodies: readonly B[], seen: (b: B) => K): (id: number) => K;
-export function pressing<B extends { id: number }, K>(me: number, mine: K, idle: K, bodies: readonly B[], seen = (b: B) => b as unknown as K) {
+export function pressing<B extends { id: number }, K>(
+  me: number,
+  mine: K,
+  idle: K,
+  bodies: readonly B[],
+  seen: (b: B) => K,
+): (id: number) => K;
+export function pressing<B extends { id: number }, K>(
+  me: number,
+  mine: K,
+  idle: K,
+  bodies: readonly B[],
+  seen = (b: B) => b as unknown as K,
+) {
   const by = new Map(bodies.map(b => [b.id, seen(b)]));
-  return (id: number) => (id === me ? mine : by.get(id) ?? idle);
+  return (id: number) => (id === me ? mine : (by.get(id) ?? idle));
 }

@@ -19,7 +19,8 @@ test('a change is noticed once, and totals are made when first wanted and kept',
   assert.equal(minds.changed(1, 'chase'), false);
   assert.equal(minds.changed(1, 'flee'), true);
   const t = new Tallies(() => ({ n: 0 }));
-  t.of(2).n++; t.of(2).n++;
+  t.of(2).n++;
+  t.of(2).n++;
   assert.equal(t.of(2).n, 2);
   assert.equal(t.size, 1);
 });

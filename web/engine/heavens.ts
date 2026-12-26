@@ -1,4 +1,5 @@
-// A sky of its own, for a world that isn't always out under a clear summer noon. Most maps have none, and look as they always have:
+// A sky of its own, for a world that isn't always out under a clear summer noon. Most maps have none, and look as they
+// always have:
 // what is here only takes over the numbers their sky is drawn with. A game may pick one for each match.
 import type { Color, Vector4 } from 'three';
 
@@ -6,47 +7,78 @@ import type { Color, Vector4 } from 'three';
 export type Heavens = {
   /** By how much the world is lit: the sky all round, and the sun or moon. */
   light: readonly [sky: number, sun: number];
-  /** It is night, and the light in the sky is the moon's, with stars. The lanterns are lit, but nobody needs a torch. */
+  /**
+   * It is night, and the light in the sky is the moon's, with stars. The lanterns are lit, but nobody needs a torch.
+   */
   moon?: boolean;
   /** Northern lights. */
   polar?: boolean;
   /** How many banks of cloud stand round the horizon. */
   banks: number;
-  /** Recolours what grows and what is built beyond the island, as the island itself was. Up is a face that looks at the sky. */
+  /**
+   * Recolours what grows and what is built beyond the island, as the island itself was. Up is a face that looks at the
+   * sky.
+   */
   tint?(c: string): string;
 };
 /** What of it can change while they play. */
 export type Sky = {
   /** The top of the sky, and the air everything fades into. */
-  high: Color; air: Color;
-  /** Light that gathers round the sun and how strong, and the sky low down across from it and how much of that there is. */
-  warm: Vector4; dusk: Vector4;
+  high: Color;
+  air: Color;
+  /**
+   * Light that gathers round the sun and how strong, and the sky low down across from it and how much of that there is.
+   */
+  warm: Vector4;
+  dusk: Vector4;
   /** Hills a long way off. */
   ridge: Color;
   /** The dark and the lit side of clouds. */
-  shade: Color; cream: Color;
-  /** How much more of the sky clouds cover, what gets through of the sun and of the sky's light, and how hard the wind blows. 0, 1, 1 and 1 change nothing. */
+  shade: Color;
+  cream: Color;
+  /**
+   * How much more of the sky clouds cover, what gets through of the sun and of the sky's light, and how hard the wind
+   * blows. 0, 1, 1 and 1 change nothing.
+   */
   weather: Vector4;
-  /** Fog lying low: how high it reaches, how thick it is, and over how many metres it thins out at the top. No thickness is none. */
+  /**
+   * Fog lying low: how high it reaches, how thick it is, and over how many metres it thins out at the top. No thickness
+   * is none.
+   */
   bank: Vector4;
   /** How far off things start to fade and are gone, in metres. */
-  near: number; far: number;
+  near: number;
+  far: number;
 };
 
 const mix = (a: readonly number[], b: readonly number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
-const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** The ordinary sky: how the colours in it go by how high the sun stands. */
 export function skyBy(sunY: number, s: Pick<Sky, 'warm' | 'dusk' | 'ridge' | 'shade' | 'cream' | 'weather' | 'bank'>) {
-  const late = 1 - smooth(0.28, 0.72, sunY), sunset = 1 - smooth(0.28, 0.7, sunY);
-  const set = (c: Color, [r, g, b]: number[]) => { c.r = r; c.g = g; c.b = b; };
-  const [r, g, b] = mix([0.40, 0.65, 0.98], [0.49, 0.37, 0.76], late);
-  s.dusk.set(r, g, b, 0.30 + 0.37 * late); s.warm.set(1, 0.38, 0.096, 0.07 + 0.22 * late);
+  const late = 1 - smooth(0.28, 0.72, sunY);
+  const sunset = 1 - smooth(0.28, 0.7, sunY);
+  const set = (c: Color, [r, g, b]: number[]) => {
+    c.r = r;
+    c.g = g;
+    c.b = b;
+  };
+  const [r, g, b] = mix([0.4, 0.65, 0.98], [0.49, 0.37, 0.76], late);
+  s.dusk.set(r, g, b, 0.3 + 0.37 * late);
+  s.warm.set(1, 0.38, 0.096, 0.07 + 0.22 * late);
   set(s.ridge, mix([0.25, 0.49, 0.87], [0.42, 0.32, 0.65], sunset));
-  set(s.shade, mix([0.51, 0.68, 0.9], [0.51, 0.39, 0.61], sunset)); set(s.cream, mix([1, 0.98, 0.89], [1, 0.68, 0.46], sunset));
-  s.weather.set(0, 1, 1, 1); s.bank.set(0, 0, 1, 0);
+  set(s.shade, mix([0.51, 0.68, 0.9], [0.51, 0.39, 0.61], sunset));
+  set(s.cream, mix([1, 0.98, 0.89], [1, 0.68, 0.46], sunset));
+  s.weather.set(0, 1, 1, 1);
+  s.bank.set(0, 0, 1, 0);
 }
 
-/** Fog that lies low, so that hills and roofs stand out of it. It thins out from the ground up, which can be added up along a line of sight without stepping along it. */
+/**
+ * Fog that lies low, so that hills and roofs stand out of it. It thins out from the ground up, which can be added up
+ * along a line of sight without stepping along it.
+ */
 export const BANK = `
 uniform mat4 toWorld;
 uniform vec2 shift;

@@ -13,12 +13,21 @@ export function mixPoint(a: { x: number; y: number }, b: { x: number; y: number 
   return Math.hypot(b.x - a.x, b.y - a.y) > jump ? { x: b.x, y: b.y } : { x: mix(a.x, b.x, f), y: mix(a.y, b.y, f) };
 }
 
-/** How long since the last tick, for carrying things on at their own speed until the next one. Frames rarely line up with ticks. */
+/**
+ * How long since the last tick, for carrying things on at their own speed until the next one. Frames rarely line up
+ * with ticks.
+ */
 export class Owed {
   private owed = 0;
   private step: number;
-  constructor(step = 1 / 60) { this.step = step; }
-  tick() { this.owed = Math.max(0, this.owed - this.step); }
+  constructor(step = 1 / 60) {
+    this.step = step;
+  }
+  tick() {
+    this.owed = Math.max(0, this.owed - this.step);
+  }
   /** Seconds to carry on by, never more than one tick. */
-  frame(dt: number) { return (this.owed = Math.min(this.step, this.owed + dt)); }
+  frame(dt: number) {
+    return (this.owed = Math.min(this.step, this.owed + dt));
+  }
 }

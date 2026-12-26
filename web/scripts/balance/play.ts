@@ -16,9 +16,11 @@ export const names = Object.keys(games);
 export type Scenario = { game: string; seed: number; players: number; seconds: number; set: Settings };
 
 export async function play({ game, seed, players, seconds, set }: Scenario) {
-  const server = await games[game](), info = server.info;
+  const server = await games[game]();
+  const info = server.info;
   const settings = { ...defaultsOf(info.settings), ...set };
-  if (Object.keys(cleanSettings(info.settings, set)).length !== Object.keys(set).length) throw Error('Invalid setting for ' + game);
+  if (Object.keys(cleanSettings(info.settings, set)).length !== Object.keys(set).length)
+    throw Error('Invalid setting for ' + game);
   if (players > seatsFor(info, settings)) throw Error('Too many players for ' + game);
   if (game === 'hung-out-to-dry' && settings.mode && players % 2) throw Error('Teams need an even roster');
   if (game === 'splashdown') {
@@ -26,20 +28,31 @@ export async function play({ game, seed, players, seconds, set }: Scenario) {
     if (settings.fill < 1) throw Error('Splashdown needs 8, 18 or 24 players');
   } else if ('robots' in settings) settings.robots = players;
   if (game === 'paintball' && settings.map < 0) {
-    const maps = info.settings.map.options.filter(([map]) => map >= 0 && seatsFor(info, { ...settings, map }) >= players);
+    const maps = info.settings.map.options.filter(
+      ([map]) => map >= 0 && seatsFor(info, { ...settings, map }) >= players,
+    );
     settings.map = maps[seed % maps.length][0];
   }
   const capacity = game === 'paintball' ? players : undefined;
-  const t = testMatch({ ...server, start: ctx => server.start({ ...ctx, capacity }) }, game === 'night-shift' ? players : 0, settings, { seed });
+  const t = testMatch(
+    { ...server, start: ctx => server.start({ ...ctx, capacity }) },
+    game === 'night-shift' ? players : 0,
+    settings,
+    { seed },
+  );
   if (game === 'night-shift') {
     const m = t.m as NightMatch;
     t.leave(m.guard.id);
     const thieves = m.thieves.map(q => robber(q.id));
     t.until(() => {
-      t.lucky(() => { for (const act of thieves) act(m); });
+      t.lucky(() => {
+        for (const act of thieves) act(m);
+      });
       return false;
     }, seconds);
-  } else t.run(seconds);
+  } else {
+    t.run(seconds);
+  }
   const journal = t.m.journal?.();
   if (!journal) throw Error('No journal');
   return { settings, secondsPlayed: +t.time.toFixed(2), result: t.m.result, journal };

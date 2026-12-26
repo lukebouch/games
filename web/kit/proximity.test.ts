@@ -41,9 +41,13 @@ test('teammates far off come over the radio, and near ones in person', () => {
 });
 test('walls muffle and quieten, and are only asked about those in earshot', () => {
   let asked = 0;
-  const walls = () => { asked++; return 1; };
+  const walls = () => {
+    asked++;
+    return 1;
+  };
   const h = hear(on, ear(), at(3, 0), walls) as { gain: number; muffle: number };
-  assert.equal(h.muffle, 1); assert.ok(h.gain < 1 && h.gain > 0);
+  assert.equal(h.muffle, 1);
+  assert.ok(h.gain < 1 && h.gain > 0);
   hear(on, ear(), at(100, 0), walls);
   assert.equal(asked, 1);
 });

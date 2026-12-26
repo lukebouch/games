@@ -17,7 +17,9 @@ export function fieldParts(w: World, b: Scene, day?: DayBake) {
 /** Reject a stale layout instead of painting light onto the wrong faces. Round to millimetres across JS engines. */
 export function layout(parts: BufferGeometry[]) {
   let hash = 0;
-  for (const g of parts) for (const p of g.getAttribute('position').array) hash = Math.imul(hash ^ Math.round(p * 1000), 16777619);
+  for (const g of parts) {
+    for (const p of g.getAttribute('position').array) hash = Math.imul(hash ^ Math.round(p * 1000), 16777619);
+  }
   return hash >>> 0;
 }
 export type Daylight = { layout: number; surfaces: string; ground: string };

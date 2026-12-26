@@ -7,37 +7,85 @@ import { TICK } from '../../../shared/protocol.ts';
 import { angle as spin, clamp } from '../../../kit/math.ts';
 
 /** `t` is ticks until it goes off. */
-export type Nade = { id: number; by: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number };
+export type Nade = {
+  id: number;
+  by: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  t: number;
+};
 /** `yaw` is which way it was put down, and `aim` and `pitch` where it points now. */
-export type Sentry = { id: number; by: number; x: number; y: number; z: number; yaw: number; aim: number; pitch: number; cool: number; /** Hits it can still take. */ hp: number };
+export type Sentry = {
+  id: number;
+  by: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  aim: number;
+  pitch: number;
+  cool: number;
+  /** Hits it can still take. */ hp: number;
+};
 
 /** A grenade leaving a player's hand, a little above where they look. */
 export function toss(b: P.Body, k: K.Control, id: number, by: number): Nade {
-  const pitch = Math.min(1.5, k.pitch + 0.15), c = Math.cos(pitch) * G.TOSS;
-  return { id, by, x: b.x, y: P.eyeOf(b), z: b.z, vx: b.vx - Math.sin(k.yaw) * c, vy: Math.sin(pitch) * G.TOSS, vz: b.vz - Math.cos(k.yaw) * c, t: G.FUSE };
+  const pitch = Math.min(1.5, k.pitch + 0.15);
+  const c = Math.cos(pitch) * G.TOSS;
+  return {
+    id,
+    by,
+    x: b.x,
+    y: P.eyeOf(b),
+    z: b.z,
+    vx: b.vx - Math.sin(k.yaw) * c,
+    vy: Math.sin(pitch) * G.TOSS,
+    vz: b.vz - Math.cos(k.yaw) * c,
+    t: G.FUSE,
+  };
 }
 /** Flies and bounces for a tick. True once it goes off. */
 export function stepNade(w: World, n: Nade): boolean {
   n.vy -= G.NADE_GRAVITY * TICK;
-  const x = n.x + n.vx * TICK, y = n.y + n.vy * TICK, z = n.z + n.vz * TICK, hit = segment(w, n.x, n.y, n.z, x, y, z);
-  if (!hit) { n.x = x; n.y = y; n.z = z; }
-  else {
+  const x = n.x + n.vx * TICK;
+  const y = n.y + n.vy * TICK;
+  const z = n.z + n.vz * TICK;
+  const hit = segment(w, n.x, n.y, n.z, x, y, z);
+  if (!hit) {
+    n.x = x;
+    n.y = y;
+    n.z = z;
+  } else {
     // Just off what it hit, so that it starts the next tick outside.
-    n.x = hit.x + hit.nx * 0.02; n.y = hit.y + hit.ny * 0.02; n.z = hit.z + hit.nz * 0.02;
-    const into = n.vx * hit.nx + n.vy * hit.ny + n.vz * hit.nz, keep = hit.ny > 0.5 ? 0.75 : 0.9;
-    n.vx = (n.vx - 1.4 * into * hit.nx) * keep; n.vy = (n.vy - 1.4 * into * hit.ny) * keep; n.vz = (n.vz - 1.4 * into * hit.nz) * keep;
+    n.x = hit.x + hit.nx * 0.02;
+    n.y = hit.y + hit.ny * 0.02;
+    n.z = hit.z + hit.nz * 0.02;
+    const into = n.vx * hit.nx + n.vy * hit.ny + n.vz * hit.nz;
+    const keep = hit.ny > 0.5 ? 0.75 : 0.9;
+    n.vx = (n.vx - 1.4 * into * hit.nx) * keep;
+    n.vy = (n.vy - 1.4 * into * hit.ny) * keep;
+    n.vz = (n.vz - 1.4 * into * hit.nz) * keep;
   }
   return --n.t <= 0;
 }
 /** Whether a blast of `reach` metres reaches someone: near enough, and not behind something. */
 export function blasts(w: World, n: { x: number; y: number; z: number }, p: P.Target, reach = G.BLAST): boolean {
-  const h = P.heightOf(p), y = clamp(n.y, p.y, p.y + h), d = Math.hypot(p.x - n.x, y - n.y, p.z - n.z);
+  const h = P.heightOf(p);
+  const y = clamp(n.y, p.y, p.y + h);
+  const d = Math.hypot(p.x - n.x, y - n.y, p.z - n.z);
   return d < reach && [0.3, 0.9].some(k => sees(w, n.x, n.y + 0.1, n.z, p.x, p.y + h * k, p.z));
 }
 /** Where a blast of `reach` metres leaves paint, flung `marks` ways spread evenly all round. */
 export function* sprayed(w: World, n: { x: number; y: number; z: number }, reach = G.BLAST, marks = 14) {
   for (let i = 0; i < marks; i++) {
-    const up = 1 - (i + 0.5) * 2 / marks, r = Math.sqrt(1 - up * up), a = i * 2.4, hit = cast(w, n.x, n.y + 0.1, n.z, Math.cos(a) * r, up, Math.sin(a) * r, reach);
+    const up = 1 - ((i + 0.5) * 2) / marks;
+    const r = Math.sqrt(1 - up * up);
+    const a = i * 2.4;
+    const hit = cast(w, n.x, n.y + 0.1, n.z, Math.cos(a) * r, up, Math.sin(a) * r, reach);
     if (hit) yield hit;
   }
 }
@@ -47,8 +95,11 @@ export const SENTRY_EYE = 0.85;
 /** Where a sentry put down now would stand, or null if there is no room or floor for it. */
 export function placeFor(w: World, b: P.Body, yaw: number): { x: number; y: number; z: number } | null {
   if (!b.ground) return null;
-  const x = b.x - Math.sin(yaw) * 1.2, z = b.z - Math.cos(yaw) * 1.2, eye = P.eyeOf(b);
-  if (Math.abs(x) > w.w / 2 - G.EDGE || Math.abs(z) > w.d / 2 - G.EDGE || !sees(w, b.x, eye, b.z, x, eye, z)) return null;
+  const x = b.x - Math.sin(yaw) * 1.2;
+  const z = b.z - Math.cos(yaw) * 1.2;
+  const eye = P.eyeOf(b);
+  if (Math.abs(x) > w.w / 2 - G.EDGE || Math.abs(z) > w.d / 2 - G.EDGE || !sees(w, b.x, eye, b.z, x, eye, z))
+    return null;
   const floor = cast(w, x, eye, z, 0, -1, 0, eye - b.y + 1);
   if (!floor || Math.abs(floor.y - b.y) > 0.8) return null;
   const y = floor.y + 0.02;
@@ -57,19 +108,40 @@ export function placeFor(w: World, b: P.Body, yaw: number): { x: number; y: numb
 }
 /** Whether another of that side's own, given as `mine`, is too near to put one down there. Height doesn't count. */
 export function crowded(x: number, z: number, mine: Iterable<{ x: number; z: number }>): boolean {
-  for (const s of mine) if (Math.hypot(s.x - x, s.z - z) < G.SENTRY_GAP) return true;
+  for (const s of mine) {
+    if (Math.hypot(s.x - x, s.z - z) < G.SENTRY_GAP) return true;
+  }
   return false;
 }
 /** Half as wide and as tall as a sentry is to paint. */
-export const SENTRY_WIDE = 0.4, SENTRY_TALL = 1.2;
+export const SENTRY_WIDE = 0.4;
+export const SENTRY_TALL = 1.2;
 /** How far along a ball's way this tick, 0 to 1, it meets a sentry, or null. */
-export function strikes(s: { x: number; y: number; z: number }, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {
+export function strikes(
+  s: { x: number; y: number; z: number },
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+): number | null {
   const r = SENTRY_WIDE + G.BALL_R;
-  let a = 0, e = 1;
-  for (const [o, d, lo, hi] of [[ox, dx, s.x - r, s.x + r], [oy, dy, s.y - G.BALL_R, s.y + SENTRY_TALL + G.BALL_R], [oz, dz, s.z - r, s.z + r]]) {
-    if (Math.abs(d) < 1e-12) { if (o < lo || o > hi) return null; continue; }
-    const p = (lo - o) / d, q = (hi - o) / d;
-    a = Math.max(a, Math.min(p, q)); e = Math.min(e, Math.max(p, q));
+  let a = 0;
+  let e = 1;
+  for (const [o, d, lo, hi] of [
+    [ox, dx, s.x - r, s.x + r],
+    [oy, dy, s.y - G.BALL_R, s.y + SENTRY_TALL + G.BALL_R],
+    [oz, dz, s.z - r, s.z + r],
+  ]) {
+    if (Math.abs(d) < 1e-12) {
+      if (o < lo || o > hi) return null;
+      continue;
+    }
+    const p = (lo - o) / d;
+    const q = (hi - o) / d;
+    a = Math.max(a, Math.min(p, q));
+    e = Math.min(e, Math.max(p, q));
     if (a > e) return null;
   }
   return a;
@@ -77,24 +149,45 @@ export function strikes(s: { x: number; y: number; z: number }, ox: number, oy: 
 /** Turns a sentry to the nearest of these it can see in its arc. True if it fires now. */
 export function stepSentry(w: World, s: Sentry, foes: Iterable<P.Body>): boolean {
   if (s.cool > 0) s.cool--;
-  const y = s.y + SENTRY_EYE, sy = Math.sin(s.yaw), cy = Math.cos(s.yaw);
-  let best: P.Body | null = null, near = G.SENTRY_RANGE;
+  const y = s.y + SENTRY_EYE;
+  const sy = Math.sin(s.yaw);
+  const cy = Math.cos(s.yaw);
+  let best: P.Body | null = null;
+  let near = G.SENTRY_RANGE;
   for (const f of foes) {
-    const dx = f.x - s.x, dz = f.z - s.z, d = Math.hypot(dx, f.y + 0.9 - y, dz), flat = Math.hypot(dx, dz);
-    if (d >= near || -dx * sy - dz * cy < Math.cos(G.SENTRY_ARC) * flat || Math.abs(Math.atan2(f.y + 0.9 - y, flat)) > 0.6) continue;
-    if (sees(w, s.x, y, s.z, f.x, f.y + P.heightOf(f) * 0.6, f.z)) { near = d; best = f; }
+    const dx = f.x - s.x;
+    const dz = f.z - s.z;
+    const d = Math.hypot(dx, f.y + 0.9 - y, dz);
+    const flat = Math.hypot(dx, dz);
+    if (
+      d >= near ||
+      -dx * sy - dz * cy < Math.cos(G.SENTRY_ARC) * flat ||
+      Math.abs(Math.atan2(f.y + 0.9 - y, flat)) > 0.6
+    )
+      continue;
+    if (sees(w, s.x, y, s.z, f.x, f.y + P.heightOf(f) * 0.6, f.z)) {
+      near = d;
+      best = f;
+    }
   }
-  let yaw = s.yaw, pitch = 0;
+  let yaw = s.yaw;
+  let pitch = 0;
   if (best) {
     // Leads them, and allows for the drop and for being tested against where they were.
-    const t = near / G.GUNS[G.RIFLE].speed, lead = t - G.BEHIND, dx = best.x + best.vx * lead - s.x, dz = best.z + best.vz * lead - s.z;
+    const t = near / G.GUNS[G.RIFLE].speed;
+    const lead = t - G.BEHIND;
+    const dx = best.x + best.vx * lead - s.x;
+    const dz = best.z + best.vz * lead - s.z;
     yaw = Math.atan2(-dx, -dz);
-    pitch = Math.atan2(best.y + P.heightOf(best) * 0.6 - y + G.GUNS[G.RIFLE].gravity * t * t / 2, Math.hypot(dx, dz));
+    pitch = Math.atan2(best.y + P.heightOf(best) * 0.6 - y + (G.GUNS[G.RIFLE].gravity * t * t) / 2, Math.hypot(dx, dz));
   }
   // It never points outside its arc.
   yaw = s.yaw + clamp(spin(yaw - s.yaw), -G.SENTRY_ARC, G.SENTRY_ARC);
-  const by = spin(yaw - s.aim), tilt = pitch - s.pitch, max = G.SENTRY_TURN * TICK;
-  s.aim = spin(s.aim + clamp(by, -max, max)); s.pitch += clamp(tilt, -max, max);
+  const by = spin(yaw - s.aim);
+  const tilt = pitch - s.pitch;
+  const max = G.SENTRY_TURN * TICK;
+  s.aim = spin(s.aim + clamp(by, -max, max));
+  s.pitch += clamp(tilt, -max, max);
   if (!best || s.cool || Math.abs(by) > 0.05 || Math.abs(tilt) > 0.05) return false;
   s.cool = G.SENTRY_FIRE;
   return true;

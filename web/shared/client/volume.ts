@@ -1,25 +1,38 @@
-// How loud music and effects are. Each game has its own levels, for while it is played, and everywhere else, its result screen included, shares one pair.
+// How loud music and effects are. Each game has its own levels, for while it is played, and everywhere else, its result
+// screen included, shares one pair.
 import { preference } from '../../kit/input/store.ts';
 
 export type Channel = 'music' | 'effects';
 export const CHANNELS = ['music', 'effects'] as const;
-/** MAX is normal loudness: nothing goes above it. START is where music and effects begin, low enough to hear people in a call over them. */
-export const LOBBY = 'lobby', MAX = 100, START = 50;
+/**
+ * MAX is normal loudness: nothing goes above it. START is where music and effects begin, low enough to hear people in a
+ * call over them.
+ */
+export const LOBBY = 'lobby';
+export const MAX = 100;
+export const START = 50;
 /** `back` is what each returns to when turned back on. */
 type Levels = Record<Channel, number> & { back: Record<Channel, number> };
 
 /** How much to multiply the sound by: 1 at MAX, a quarter halfway. */
 export const gainOf = (level: number) => (level / MAX) ** 2;
 
-const level = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(MAX, Math.max(0, v))) : or);
+const level = (v: unknown, or: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(MAX, Math.max(0, v))) : or;
 /** Music and effects used to be only on or off, the same in every game, and before that one setting covered both. */
 function before(ch: Channel) {
-  try { return (localStorage.getItem('muted:' + ch) ?? localStorage.getItem('muted')) === '1' ? 0 : START; } catch { return START; }
+  try {
+    return (localStorage.getItem('muted:' + ch) ?? localStorage.getItem('muted')) === '1' ? 0 : START;
+  } catch {
+    return START;
+  }
 }
 function clean(v: unknown): Levels {
-  const p = (v && typeof v === 'object' ? v : {}) as Partial<Levels>, b = (p.back && typeof p.back === 'object' ? p.back : {}) as Partial<Levels['back']>;
+  const p = (v && typeof v === 'object' ? v : {}) as Partial<Levels>;
+  const b = (p.back && typeof p.back === 'object' ? p.back : {}) as Partial<Levels['back']>;
   return {
-    music: level(p.music, before('music')), effects: level(p.effects, before('effects')),
+    music: level(p.music, before('music')),
+    effects: level(p.effects, before('effects')),
     back: { music: level(b.music, 0) || START, effects: level(b.effects, 0) || START },
   };
 }
@@ -31,9 +44,12 @@ function store(place: string) {
 }
 const read = (place: string) => store(place).get() ?? clean(null);
 
-let place = LOBBY, now = read(place);
+let place = LOBBY;
+let now = read(place);
 const listeners = new Set<() => void>();
-const changed = () => { for (const run of listeners) run(); };
+const changed = () => {
+  for (const run of listeners) run();
+};
 
 export const volume = (ch: Channel) => now[ch];
 /** Where the levels are for: a game's id, or LOBBY. */
@@ -46,11 +62,19 @@ export function onVolume(run: () => void, signal?: AbortSignal) {
 /** Goes to a game's levels, or the lobby's. */
 export function useVolume(of: string) {
   if (of === place) return;
-  place = of; now = read(of);
+  place = of;
+  now = read(of);
   changed();
 }
-function put(next: Levels) { now = next; store(place).set(now); changed(); }
-/** Call as a slider moves. `done` is when it is let go, so that what it passed on the way to 0 isn't what it goes back to. */
+function put(next: Levels) {
+  now = next;
+  store(place).set(now);
+  changed();
+}
+/**
+ * Call as a slider moves. `done` is when it is let go, so that what it passed on the way to 0 isn't what it goes back
+ * to.
+ */
 export function setVolume(ch: Channel, to: number, done = false) {
   const v = level(to, now[ch]);
   put({ ...now, [ch]: v, back: done && v ? { ...now.back, [ch]: v } : now.back });

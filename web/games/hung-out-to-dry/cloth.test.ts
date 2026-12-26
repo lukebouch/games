@@ -5,6 +5,8 @@ import * as L from './land.ts';
 
 test('the island hangs out every kind of laundry in every color it comes in, and never two of a kind on one line', () => {
   const seen = new Set(L.pegs().map((p, i) => wayOf(p.kind, i)));
-  for (const [k, g] of LAUNDRY.entries()) for (const [n, w] of g.ways.entries()) assert.ok(seen.has(w), `kind ${k} in color ${n}`);
+  for (const [k, g] of LAUNDRY.entries()) {
+    for (const [n, w] of g.ways.entries()) assert.ok(seen.has(w), `kind ${k} in color ${n}`);
+  }
   for (const s of L.strung()) assert.equal(new Set(s.pegs.map(p => p.kind)).size, L.PEGS);
 });

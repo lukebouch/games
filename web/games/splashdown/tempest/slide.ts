@@ -51,32 +51,30 @@ export class Slide {
   readonly slab: Uint8Array;
   n = 0;
   private readonly kept: Still[] = [];
-  constructor(w: World, face: number) {
-    const h = (this.hill = hillOf(w));
-    const f = (this.face = h.faces[face]);
-    const at = (m: number, x0: number, all: number) =>
-      Math.max(0, Math.min(all - SIDE, Math.floor((m - x0) / CELL) - SIDE / 2));
-    this.i0 = at(f.x + f.dx * BELOW, h.x0, h.nx);
-    this.k0 = at(f.z + f.dz * BELOW, h.z0, h.nz);
-    this.x0 = h.x0 + this.i0 * CELL;
-    this.z0 = h.z0 + this.k0 * CELL;
+  constructor(w: World, which: number) {
+    const hill = hillOf(w);
+    const face = hill.faces[which];
+    this.hill = hill;
+    this.face = face;
+    const first = (middle: number, corner: number, all: number) =>
+      Math.max(0, Math.min(all - SIDE, Math.floor((middle - corner) / CELL) - SIDE / 2));
+    this.i0 = first(face.x + face.dx * BELOW, hill.x0, hill.nx);
+    this.k0 = first(face.z + face.dz * BELOW, hill.z0, hill.nz);
+    this.x0 = hill.x0 + this.i0 * CELL;
+    this.z0 = hill.z0 + this.k0 * CELL;
     const n = SIDE * SIDE;
     const bed = new Float64Array(n);
     const fresh = new Float64Array(n);
     const deep = new Float64Array(n);
-    const slab = (this.slab = new Uint8Array(n));
+    this.slab = this.cellsOfFace();
+    const { slab } = this;
     for (let k = 0; k < SIDE; k++) {
       for (let i = 0; i < SIDE; i++) {
         const c = k * SIDE + i;
-        const o = (k + this.k0) * h.nx + i + this.i0;
-        bed[c] = h.bed[o];
-        fresh[c] = h.fresh[o];
+        const onHill = (k + this.k0) * hill.nx + i + this.i0;
+        bed[c] = hill.bed[onHill];
+        fresh[c] = hill.fresh[onHill];
       }
-    }
-    for (const o of f.cells) {
-      const i = (o % h.nx) - this.i0;
-      const k = Math.floor(o / h.nx) - this.k0;
-      if (i > 1 && k > 1 && i < SIDE - 2 && k < SIDE - 2) slab[k * SIDE + i] = 1;
     }
     for (let c = 0; c < n; c++) {
       if (slab[c]) {
@@ -91,6 +89,17 @@ export class Slide {
     }
     this.flow = new Flow(SIDE, SIDE, bed, deep, fresh);
     this.keep();
+  }
+  /** 1 for each cell of the piece that is on the face, but for those at the very edge of the piece. */
+  private cellsOfFace() {
+    const on = new Uint8Array(SIDE * SIDE);
+    const { nx } = this.hill;
+    for (const c of this.face.cells) {
+      const i = (c % nx) - this.i0;
+      const k = Math.floor(c / nx) - this.k0;
+      if (i > 1 && k > 1 && i < SIDE - 2 && k < SIDE - 2) on[k * SIDE + i] = 1;
+    }
+    return on;
   }
   get done() {
     return this.n >= STEPS;

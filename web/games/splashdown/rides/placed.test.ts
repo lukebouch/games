@@ -140,8 +140,10 @@ test('the great wave takes whoever it reaches on a zip line, instead of going th
   }
   assert.ok(took > 0, 'it reached one of them');
 });
-test('no line crosses the cable car, nor any flight or geyser', () => {
-  const spots: { what: string; x: number; y0: number; y1: number; z: number; r: number }[] = [];
+type Tall = { what: string; x: number; y0: number; y1: number; z: number; r: number };
+/** All the way along every line, with somebody hanging from it. */
+function alongLines(): Tall[] {
+  const spots: Tall[] = [];
   const hang = { x: 0, y: 0, z: 0 };
   for (const q of all.zips) {
     for (let d = 1; d < q.l; d += 0.8) {
@@ -156,6 +158,11 @@ test('no line crosses the cable car, nor any flight or geyser', () => {
       });
     }
   }
+  return spots;
+}
+/** The way of every cannon's shot, which is to be clear. */
+function alongFlights(): Tall[] {
+  const spots: Tall[] = [];
   for (const c of all.cannons) {
     const v = { ...c.v };
     const p = { ...c.from };
@@ -170,37 +177,30 @@ test('no line crosses the cable car, nor any flight or geyser', () => {
         assert.ok(clear(p), `the cannon at ${c.at.x}, ${c.at.z} shoots through something at ${at(p)}`);
     }
   }
-  for (const g of all.geysers)
-    spots.push({ what: `the geyser at ${g.x}, ${g.z}`, x: g.x, z: g.z, y0: g.y, y1: g.y + g.up, r: 1.9 });
-  for (const c of all.cables) {
-    for (const s of spots) {
-      if (s.x < c.x0 || s.x > c.x1 || s.z < c.z0 || s.z > c.z1) continue;
-      for (const t of c.tracks) {
-        for (let i = 0; i < t.x.length; i++)
-          assert.ok(
-            Math.abs(t.x[i] - s.x) > s.r + 1.2 ||
-              Math.abs(t.z[i] - s.z) > s.r + 1.2 ||
-              t.y[i] - 0.3 > s.y1 ||
-              t.y[i] + CAR.rope + 0.3 < s.y0,
-            `${s.what} goes through the cable car's way at ${s.x}, ${s.z}`,
-          );
-      }
-      for (const p of c.pylons)
-        assert.ok(
-          Math.hypot(p.x - s.x, p.z - s.z) > 3 + s.r || p.y + CAR.rope + 0.5 < s.y0,
-          `${s.what} meets a pylon at ${p.x}, ${p.z}`,
-        );
-    }
-  }
-  // On a slope the ground comes some way up one side of a pylon.
-  for (const c of all.cables) {
-    for (const p of c.pylons)
+  return spots;
+}
+const aboveGeysers = (): Tall[] =>
+  all.geysers.map(g => ({ what: `the geyser at ${g.x}, ${g.z}`, x: g.x, z: g.z, y0: g.y, y1: g.y + g.up, r: 1.9 }));
+function missesCableCar(c: (typeof all.cables)[number], s: Tall) {
+  if (s.x < c.x0 || s.x > c.x1 || s.z < c.z0 || s.z > c.z1) return;
+  for (const t of c.tracks) {
+    for (let i = 0; i < t.x.length; i++)
       assert.ok(
-        !overlaps(w, p.x - MAST, p.foot + 3, p.z - MAST, p.x + MAST, p.y + CAR.rope, p.z + MAST),
-        `a pylon stands in something at ${p.x}, ${p.z}`,
+        Math.abs(t.x[i] - s.x) > s.r + 1.2 ||
+          Math.abs(t.z[i] - s.z) > s.r + 1.2 ||
+          t.y[i] - 0.3 > s.y1 ||
+          t.y[i] + CAR.rope + 0.3 < s.y0,
+        `${s.what} goes through the cable car's way at ${s.x}, ${s.z}`,
       );
   }
-  // And the lines are clear of each other.
+  for (const p of c.pylons)
+    assert.ok(
+      Math.hypot(p.x - s.x, p.z - s.z) > 3 + s.r || p.y + CAR.rope + 0.5 < s.y0,
+      `${s.what} meets a pylon at ${p.x}, ${p.z}`,
+    );
+}
+/** The lines are clear of each other. */
+function linesMissEachOther() {
   const u = (q: Zip, d: number) => ({ x: q.x0 + q.dx * d, y: cableAt(q, d / q.l), z: q.z0 + q.dz * d });
   for (const [i, a] of all.zips.entries()) {
     for (const b of all.zips.slice(i + 1)) {
@@ -213,6 +213,21 @@ test('no line crosses the cable car, nor any flight or geyser', () => {
       }
     }
   }
+}
+test('no line crosses the cable car, nor any flight or geyser', () => {
+  const spots = [...alongLines(), ...alongFlights(), ...aboveGeysers()];
+  for (const c of all.cables) {
+    for (const s of spots) missesCableCar(c, s);
+  }
+  // On a slope the ground comes some way up one side of a pylon.
+  for (const c of all.cables) {
+    for (const p of c.pylons)
+      assert.ok(
+        !overlaps(w, p.x - MAST, p.foot + 3, p.z - MAST, p.x + MAST, p.y + CAR.rope, p.z + MAST),
+        `a pylon stands in something at ${p.x}, ${p.z}`,
+      );
+  }
+  linesMissEachOther();
 });
 test('the cable car takes people from every station on the island to the next, both ways, through nothing solid', () => {
   assert.ok(all.cables.length);

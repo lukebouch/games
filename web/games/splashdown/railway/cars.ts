@@ -29,7 +29,7 @@ export const BOARD = 1.6;
 export const FLOOR = 1.1;
 export const ROOF = 3.3;
 /** How much of either end of a car can be stepped up onto, in metres. */
-export const END = 1.05;
+const END = 1.05;
 /** Where the bell and the whistle are on the engine. */
 export const BELL = { x: 0, y: 3.15, z: -1.35 };
 export const WHISTLE = { x: 0.3, y: 3.1, z: 0.75 };
@@ -253,7 +253,7 @@ export const LOADS: readonly { is: string; boxes: readonly Box[] }[] = [
   },
   { is: 'cow', boxes: [box(-0.4, FLOOR + 0.55, -0.95, 0.4, FLOOR + 1.4, 0.75)] },
 ];
-export const LIVERIES = 6;
+const LIVERIES = 6;
 /** What is different about today's train, by the number the match dealt it. */
 export const today = (seed: number) => ({
   load: Math.floor(seed / 5) % LOADS.length,

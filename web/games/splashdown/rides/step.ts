@@ -292,7 +292,7 @@ const TOO_LATE = 20;
 /** Ticks for which a shot goes through whatever is there: only the cannon is. */
 const CLEAR = 9;
 /** Where the feet belonging to someone's eyes are, `t` ticks after they got into a cannon at x, y, z. */
-export function inBarrel(c: Cannon, { x, y, z }: Point, t: number, out: Point) {
+function inBarrel(c: Cannon, { x, y, z }: Point, t: number, out: Point) {
   barrelAt(c, t, aim);
   const e = ease(t / IN);
   const up = -1.5 + (SNOUT + 1.5) * ease((t - IN * 0.7) / (UP - IN * 0.7));

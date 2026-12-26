@@ -142,7 +142,7 @@ export const inTunnel = (s: number) => TUNNELS.some(([a, l]) => wrap(s - a) < l)
  * it on the flat, and anyone can catch it uphill or on a tight bend.
  */
 export const TOP = 8.6;
-export const CRAWL = 4.6;
+const CRAWL = 4.6;
 /** How it gathers speed and brakes, and how hard it leans on a bend, in metres a second, each second. */
 const PULL = 0.62;
 const BRAKE = 0.8;

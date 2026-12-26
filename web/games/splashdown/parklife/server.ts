@@ -14,9 +14,9 @@ export type Told = {
    * of CATCHES it is, if any.
    */
   using: number[];
-  /** Fires that are lit, FIRE numbers each: which, and the tick it caught. */
+  /** Fires that are lit, two numbers each: which, and the tick it caught. */
   lit: number[];
-  /** Jugs that have been drunk from, JUG numbers each: which, and how many cups are left. */
+  /** Jugs that have been drunk from, two numbers each: which, and how many cups are left. */
   jugs: number[];
   /** Whose next hit will slide off them, after a soak, and who has had lemonade. */
   clean: number[];

@@ -6,7 +6,7 @@ import { CATCHES, sizeOf } from './fish.ts';
 import { GLOWS } from './fishes.ts';
 import { POOL } from './models.ts';
 import * as sounds from './sounds.ts';
-import { BITE, DRINK, FLY, HOLD, LIGHT, LOOK, REEL, SOAK, TOAST, WAIT, type Doing, type Stand } from './stand.ts';
+import { BITE, DRINK, FIRE, FLY, HOLD, LIGHT, LOOK, REEL, SOAK, TOAST, WAIT, type Doing, type Stand } from './stand.ts';
 import type { Use } from './uses.ts';
 
 /** From how far off a fire is heard, in metres, and a spring. */
@@ -63,7 +63,7 @@ export class Noises {
     if (view?.phase !== 'play') return;
     if (this.crackles <= 0) {
       this.crackles = sounds.PIECE;
-      for (let i = 0; i < view.lit.length; i += 2) this.goesOn(stands[view.lit[i]], sounds.crackle, FIRE_HEARD, 0.8);
+      for (let i = 0; i < view.lit.length; i += FIRE) this.goesOn(stands[view.lit[i]], sounds.crackle, FIRE_HEARD, 0.8);
     }
     if (this.bubbles <= 0) {
       this.bubbles = sounds.PIECE;

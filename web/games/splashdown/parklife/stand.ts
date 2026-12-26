@@ -124,20 +124,23 @@ export const CLEAN = 35;
 export const ZIP = 30;
 /** How much quicker, as a share of a run. */
 export const QUICKER = 0.12;
+/** How many numbers there are to each fire that is lit in the view, and to each jug drunk from. */
+export const FIRE = 2;
+const JUG = 2;
 /** Cups in a jug. */
 export const CUPS = 6;
 
-/** What a list of pairs has beside `n`. */
-function beside(pairs: readonly number[], n: number) {
-  for (let i = 0; i < pairs.length; i += 2) {
+/** What a list has beside `n`, whose entries are `each` long. */
+function beside(pairs: readonly number[], n: number, each: number) {
+  for (let i = 0; i < pairs.length; i += each) {
     if (pairs[i] === n) return pairs[i + 1];
   }
   return undefined;
 }
 /** The tick a fire caught, going by all that are lit in the view, or undefined if it isn't. */
-export const caughtAt = (lit: readonly number[], n: number) => beside(lit, n);
+export const caughtAt = (lit: readonly number[], n: number) => beside(lit, n, FIRE);
 /** How many cups are left in a stall's jug, going by all that have been drunk from in the view. */
-export const cupsLeft = (jugs: readonly number[], n: number) => beside(jugs, n) ?? CUPS;
+export const cupsLeft = (jugs: readonly number[], n: number) => beside(jugs, n, JUG) ?? CUPS;
 
 /**
  * How far to either side of the way it stands a viewfinder turns, and how far down and up, in radians, how many times

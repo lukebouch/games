@@ -39,6 +39,35 @@ const PATCH = 5;
  */
 export type Beyond = { level: Float64Array; east: Float64Array; south: Float64Array };
 
+/**
+ * How much the surface rises from one cell to the next, given how high the ground and the water stand in each. Over a
+ * drop it is pulled no harder than over one of SILL.
+ */
+function slopeOver(ground: number, top: number, ground2: number, top2: number) {
+  const slope = top2 - top;
+  if (slope < 0) {
+    const sill = ground - SILL;
+    return top2 < sill ? (sill < top ? sill : top) - top : slope;
+  }
+  const sill = ground2 - SILL;
+  return top < sill ? top2 - (sill < top2 ? sill : top2) : slope;
+}
+/**
+ * The new speed through a side from the old one, `v`: `mid` is how deep it is there, `carried` what the water brings
+ * with it from where it comes, `rough` the ground on both sides together, and `across` how fast it goes along the side.
+ */
+function speedOf(v: number, slope: number, mid: number, carried: number, rough: number, across: number) {
+  const thick = mid > 0.05 ? mid : 0.05;
+  return capped(
+    ((v - FALL * slope) * thick - TAKEN * carried) / (thick + DRAG * rough * Math.sqrt(v * v + across * across)),
+  );
+}
+const capped = (v: number) => (v > FASTEST ? FASTEST : v < -FASTEST ? -FASTEST : v);
+/** How deep the water that goes through a side at `v` is there: that of the cell it leaves, over the higher ground. */
+function throughAt(v: number, ground: number, deep: number, ground2: number, deep2: number) {
+  return (v > 0 ? ground + deep : ground2 + deep2) - (ground > ground2 ? ground : ground2);
+}
+
 export class Water {
   readonly nx: number;
   readonly nz: number;
@@ -137,93 +166,114 @@ export class Water {
   }
   /** Wakes whatever is next to what has begun to move, before any water has gone from one to the other. */
   private stir() {
-    const { px, pz, nx, nz, patches, east, south } = this;
-    const w = nx + 1;
+    const { patches } = this;
     const first = !this.begun;
     let woke = first;
-    const round = (p: number, f: (o: number) => void) => {
-      const x = p % px;
-      const z = (p - x) / px;
-      for (let b = z > 0 ? z - 1 : 0; b <= z + 1 && b < pz; b++) {
-        for (let a = x > 0 ? x - 1 : 0; a <= x + 1 && a < px; a++) f(b * px + a);
-      }
-    };
-    const moves = (p: number) => {
-      const x = p % px;
-      const z = (p - x) / px;
-      const i0 = x * PATCH;
-      const i1 = Math.min(nx, i0 + PATCH);
-      const k0 = z * PATCH;
-      const k1 = Math.min(nz, k0 + PATCH);
-      for (let k = k0; k < k1; k++) {
-        for (let i = i0; i < i1; i++) {
-          if (east[k * w + i] !== 0 || south[k * nx + i] !== 0) return true;
-        }
-      }
-      if (i1 === nx) {
-        for (let k = k0; k < k1; k++) {
-          if (east[k * w + nx] !== 0) return true;
-        }
-      }
-      if (k1 === nz) {
-        for (let i = i0; i < i1; i++) {
-          if (south[nz * nx + i] !== 0) return true;
-        }
-      }
-      return false;
-    };
     for (let p = 0; p < patches.length; p++) {
-      if (patches[p] === 1 && moves(p)) {
-        patches[p] = 2;
-        round(p, o => {
-          if (!patches[o]) {
-            patches[o] = 1;
-            woke = true;
-          }
-        });
-      }
+      if (patches[p] !== 1 || !this.moves(p)) continue;
+      patches[p] = 2;
+      if (this.wakeRound(p)) woke = true;
     }
     if (first) {
       this.begun = true;
-      for (let p = 0; p < patches.length; p++) {
-        const x = p % px;
-        const z = (p - x) / px;
-        let by = patches[p] === 2 || (this.open && (x === 0 || z === 0 || x === px - 1 || z === pz - 1));
-        round(p, o => {
-          by ||= patches[o] === 2;
-        });
-        if (!by) patches[p] = 0;
-      }
+      this.sleep();
       // Speeds it was given to begin with that came to nothing.
       this.east2.fill(0);
       this.south2.fill(0);
     }
-    if (!woke) return;
+    if (woke) this.awake = this.strips();
+  }
+  /** Whether any water goes through any side of a patch. */
+  private moves(p: number) {
+    const { px, nx, nz, east, south } = this;
+    const w = nx + 1;
+    const x = p % px;
+    const z = (p - x) / px;
+    const i0 = x * PATCH;
+    const i1 = Math.min(nx, i0 + PATCH);
+    const k0 = z * PATCH;
+    const k1 = Math.min(nz, k0 + PATCH);
+    for (let k = k0; k < k1; k++) {
+      for (let i = i0; i < i1; i++) {
+        if (east[k * w + i] !== 0 || south[k * nx + i] !== 0) return true;
+      }
+    }
+    if (i1 === nx) {
+      for (let k = k0; k < k1; k++) {
+        if (east[k * w + nx] !== 0) return true;
+      }
+    }
+    if (k1 === nz) {
+      for (let i = i0; i < i1; i++) {
+        if (south[nz * nx + i] !== 0) return true;
+      }
+    }
+    return false;
+  }
+  /** Wakes whatever sleeps next to a patch. Whether anything did. */
+  private wakeRound(p: number) {
+    let woke = false;
+    for (const o of this.round(p)) {
+      if (this.patches[o]) continue;
+      this.patches[o] = 1;
+      woke = true;
+    }
+    return woke;
+  }
+  /** A patch and those next to it. */
+  private round(p: number) {
+    const { px, pz } = this;
+    const x = p % px;
+    const z = (p - x) / px;
+    const all: number[] = [];
+    for (let b = Math.max(0, z - 1); b <= z + 1 && b < pz; b++) {
+      for (let a = Math.max(0, x - 1); a <= x + 1 && a < px; a++) all.push(b * px + a);
+    }
+    return all;
+  }
+  /** Lets every patch sleep that neither moves nor is next to one that does, nor to the open sea. */
+  private sleep() {
+    const { px, pz, patches } = this;
+    for (let p = 0; p < patches.length; p++) {
+      const x = p % px;
+      const z = (p - x) / px;
+      const atEdge = x === 0 || z === 0 || x === px - 1 || z === pz - 1;
+      if ((this.open && atEdge) || this.round(p).some(o => patches[o] === 2)) continue;
+      patches[p] = 0;
+    }
+  }
+  /** The patches that are awake, those next to one another in a row together, as `awake` has them. */
+  private strips() {
+    const { px, pz, nx, nz, patches } = this;
     const all: number[] = [];
     for (let z = 0; z < pz; z++) {
       for (let x = 0; x < px; x++) {
-        if (patches[z * px + x]) {
-          const x0 = x;
-          while (x < px && patches[z * px + x]) x++;
-          all.push(z * PATCH, Math.min(nz, (z + 1) * PATCH), x0 * PATCH, Math.min(nx, x * PATCH));
-        }
+        if (!patches[z * px + x]) continue;
+        const x0 = x;
+        while (x < px && patches[z * px + x]) x++;
+        all.push(z * PATCH, Math.min(nz, (z + 1) * PATCH), x0 * PATCH, Math.min(nx, x * PATCH));
       }
     }
-    this.awake = all;
+    return all;
   }
   /**
    * New speeds, from how the surface slopes, what the water already does and how rough the ground is, for some of what
-   * is awake. Going along a row, what the last side had to its east this one has to its west, which saves half of the
-   * looking up.
+   * is awake. This and `flow` are nearly all the work there is. Going along a row, what the last side had to its east
+   * this one has to its west, which saves half of the looking up: that is what all the names are for.
    */
   private push(k0: number, k1: number, i0: number, i1: number) {
-    const { nx, nz, bed, deep, rough, east, south, east2, south2, qe, qs } = this;
+    this.pushEast(k0, k1, i0, i1);
+    this.pushSouth(k0, k1, i0, i1);
+  }
+  /** `a` is the cell to the west of a side and `c` the one to its east. */
+  private pushEast(k0: number, k1: number, i0: number, i1: number) {
+    const { nx, nz, bed, deep, rough, east, south, east2, qe, qs } = this;
     const w = nx + 1;
     for (let k = k0; k < k1; k++) {
       const row = k * nx;
       const side = k * w;
       let i = i0 > 1 ? i0 : 1;
-      let a = row + i - 1;
+      const a = row + i - 1;
       let u = east[side + i - 1];
       let v = east[side + i];
       let qw = qe[side + i - 1];
@@ -250,33 +300,18 @@ export class Water {
         const lip = ba > bc ? ba : bc;
         let to = 0;
         if ((ha > FILM || hc > FILM) && (ea > lip || ec > lip)) {
-          let slope = ec - ea;
-          if (slope < 0) {
-            const o = ba - SILL;
-            if (ec < o) slope = (o < ea ? o : ea) - ea;
-          } else {
-            const o = bc - SILL;
-            if (ea < o) slope = ec - (o < ec ? o : ec);
-          }
+          const slope = slopeOver(ba, ea, bc, ec);
           if (v !== 0 || slope > REST || slope < -REST) {
-            // What the water brings with it from where it comes.
             const from = qw + q;
             const on = q + qo;
             const n = qn + qn2;
             const z = qz + qz2;
-            const mid = (ha + hc) / 2;
-            const thick = mid > 0.05 ? mid : 0.05;
-            const across = (sn + sn2 + sz + sz2) / 4;
             let carried = 0;
             if (from > 0) carried += from * (v - u);
             if (on < 0) carried += on * (e - v);
             if (n > 0 && k > 0) carried += n * (v - east[f - w]);
             if (z < 0 && k < nz - 1) carried += z * (east[f + w] - v);
-            to =
-              ((v - FALL * slope) * thick - TAKEN * carried) /
-              (thick + DRAG * (rough[c - 1] + rough[c]) * Math.sqrt(v * v + across * across));
-            if (to > FASTEST) to = FASTEST;
-            else if (to < -FASTEST) to = -FASTEST;
+            to = speedOf(v, slope, (ha + hc) / 2, carried, rough[c - 1] + rough[c], (sn + sn2 + sz + sz2) / 4);
           }
         }
         east2[f] = to;
@@ -292,6 +327,11 @@ export class Water {
         sz = sz2;
       }
     }
+  }
+  /** `a` is the cell to the north of a side and `c` the one to its south. */
+  private pushSouth(k0: number, k1: number, i0: number, i1: number) {
+    const { nx, bed, deep, rough, east, south, south2, qe, qs } = this;
+    const w = nx + 1;
     for (let k = k0 > 1 ? k0 : 1; k < k1; k++) {
       const row = k * nx;
       const side = k * w;
@@ -319,33 +359,19 @@ export class Water {
         const lip = ba > bc ? ba : bc;
         let to = 0;
         if ((ha > FILM || hc > FILM) && (ea > lip || ec > lip)) {
-          let slope = ec - ea;
-          if (slope < 0) {
-            const o = ba - SILL;
-            if (ec < o) slope = (o < ea ? o : ea) - ea;
-          } else {
-            const o = bc - SILL;
-            if (ea < o) slope = ec - (o < ec ? o : ec);
-          }
+          const slope = slopeOver(ba, ea, bc, ec);
           if (v !== 0 || slope > REST || slope < -REST) {
             const q = qs[c];
             const from = qs[a] + q;
             const on = q + qs[c + nx];
             const l = qw + qa;
             const r = qw2 + qa2;
-            const mid = (ha + hc) / 2;
-            const thick = mid > 0.05 ? mid : 0.05;
-            const across = (ew + ea2 + ew2 + ea3) / 4;
             let carried = 0;
             if (from > 0) carried += from * (v - south[a]);
             if (on < 0) carried += on * (south[c + nx] - v);
             if (l > 0 && i > 0) carried += l * (v - u);
             if (r < 0 && i < nx - 1) carried += r * (e - v);
-            to =
-              ((v - FALL * slope) * thick - TAKEN * carried) /
-              (thick + DRAG * (rough[a] + rough[c]) * Math.sqrt(v * v + across * across));
-            if (to > FASTEST) to = FASTEST;
-            else if (to < -FASTEST) to = -FASTEST;
+            to = speedOf(v, slope, (ha + hc) / 2, carried, rough[a] + rough[c], (ew + ea2 + ew2 + ea3) / 4);
           }
         }
         south2[c] = to;
@@ -366,7 +392,7 @@ export class Water {
       const d = deep[c];
       if (d <= FILM) return 0;
       const to = sea + way * (bed[c] + d - o.level[r]) * Math.sqrt(G / d);
-      return to > FASTEST ? FASTEST : to < -FASTEST ? -FASTEST : to < REST && to > -REST ? 0 : to;
+      return to < REST && to > -REST ? 0 : capped(to);
     };
     for (let k = 0; k < nz; k++) {
       east2[k * w] = out(k * nx, k, -1, o.east[k]);
@@ -384,57 +410,13 @@ export class Water {
   }
   /** Moves the water at those speeds. */
   private flow() {
-    const { nx, nz, bed, deep, east, south, qe, qs, awake } = this;
+    const { nx, deep, qe, qs, awake } = this;
+    for (let n = 0; n < awake.length; n += 4) {
+      this.flowEast(awake[n], awake[n + 1], awake[n + 2], awake[n + 3]);
+      this.flowSouth(awake[n], awake[n + 1], awake[n + 2], awake[n + 3]);
+    }
     const w = nx + 1;
     const share = STEP / CELL;
-    for (let n = 0; n < awake.length; n += 4) {
-      const k0 = awake[n];
-      const k1 = awake[n + 1];
-      const i0 = awake[n + 2];
-      const i1 = awake[n + 3];
-      for (let k = k0; k < k1; k++) {
-        const row = k * nx;
-        const side = k * w;
-        for (let i = i0 > 1 ? i0 : 1; i < i1; i++) {
-          const f = side + i;
-          const v = east[f];
-          if (v === 0) {
-            qe[f] = 0;
-            continue;
-          }
-          const c = row + i;
-          const a = c - 1;
-          const ba = bed[a];
-          const bc = bed[c];
-          const d = (v > 0 ? ba + deep[a] : bc + deep[c]) - (ba > bc ? ba : bc);
-          if (d > 0) qe[f] = v * d;
-          else qe[f] = east[f] = 0;
-        }
-        if (i0 === 0) qe[side] = east[side] * deep[row];
-        if (i1 === nx) qe[side + nx] = east[side + nx] * deep[row + nx - 1];
-      }
-      for (let k = k0 > 1 ? k0 : 1; k < k1; k++) {
-        for (let c = k * nx + i0; c < k * nx + i1; c++) {
-          const v = south[c];
-          if (v === 0) {
-            qs[c] = 0;
-            continue;
-          }
-          const a = c - nx;
-          const ba = bed[a];
-          const bc = bed[c];
-          const d = (v > 0 ? ba + deep[a] : bc + deep[c]) - (ba > bc ? ba : bc);
-          if (d > 0) qs[c] = v * d;
-          else qs[c] = south[c] = 0;
-        }
-      }
-      if (k0 === 0) {
-        for (let i = i0; i < i1; i++) qs[i] = south[i] * deep[i];
-      }
-      if (k1 === nz) {
-        for (let i = i0; i < i1; i++) qs[nz * nx + i] = south[nz * nx + i] * deep[(nz - 1) * nx + i];
-      }
-    }
     for (let n = 0; n < awake.length; n += 4) {
       for (let k = awake[n]; k < awake[n + 1]; k++) {
         for (let i = awake[n + 2]; i < awake[n + 3]; i++) {
@@ -444,6 +426,51 @@ export class Water {
           deep[c] = d > 0 ? d : 0;
         }
       }
+    }
+  }
+  /** How much goes through each west side of what is awake, and none, at no speed, where there is nothing to. */
+  private flowEast(k0: number, k1: number, i0: number, i1: number) {
+    const { nx, bed, deep, east, qe } = this;
+    for (let k = k0; k < k1; k++) {
+      const row = k * nx;
+      const side = k * (nx + 1);
+      for (let i = i0 > 1 ? i0 : 1; i < i1; i++) {
+        const f = side + i;
+        const v = east[f];
+        if (v === 0) {
+          qe[f] = 0;
+          continue;
+        }
+        const c = row + i;
+        const d = throughAt(v, bed[c - 1], deep[c - 1], bed[c], deep[c]);
+        if (d > 0) qe[f] = v * d;
+        else qe[f] = east[f] = 0;
+      }
+      if (i0 === 0) qe[side] = east[side] * deep[row];
+      if (i1 === nx) qe[side + nx] = east[side + nx] * deep[row + nx - 1];
+    }
+  }
+  /** The same of the north sides. */
+  private flowSouth(k0: number, k1: number, i0: number, i1: number) {
+    const { nx, nz, bed, deep, south, qs } = this;
+    for (let k = k0 > 1 ? k0 : 1; k < k1; k++) {
+      for (let c = k * nx + i0; c < k * nx + i1; c++) {
+        const v = south[c];
+        if (v === 0) {
+          qs[c] = 0;
+          continue;
+        }
+        const a = c - nx;
+        const d = throughAt(v, bed[a], deep[a], bed[c], deep[c]);
+        if (d > 0) qs[c] = v * d;
+        else qs[c] = south[c] = 0;
+      }
+    }
+    if (k0 === 0) {
+      for (let i = i0; i < i1; i++) qs[i] = south[i] * deep[i];
+    }
+    if (k1 === nz) {
+      for (let i = i0; i < i1; i++) qs[nz * nx + i] = south[nz * nx + i] * deep[(nz - 1) * nx + i];
     }
   }
 }

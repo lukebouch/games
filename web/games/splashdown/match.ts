@@ -444,7 +444,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const remaining = this.players.filter(p => !p.fate);
     // The clock stays at zero in overtime. Only solo practice ends on time.
     const decided = this.alone ? !this.phase.left : new Set(remaining.map(p => this.sideOf(p))).size <= 1;
-    if (decided || remaining.every(p => isRobot(p.id))) this.finish();
+    // A robot-only simulation plays to a decision. In a room, stop when the last person is out.
+    if (decided || (remaining.every(p => isRobot(p.id)) && this.seats.people.length > 0)) this.finish();
   }
   /** Into the coaster's car that is at its gate, if that is free. */
   private seatIn(p: Player) {

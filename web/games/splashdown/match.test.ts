@@ -281,6 +281,17 @@ test('a sentry is rare, one is carried at a time, and it stands where it is set 
   assert.equal(me.sentries, 0); assert.equal(m.sentries.length, 1);
 });
 
+test('a robot-only island keeps playing until one side remains', () => {
+  const t = testMatch(splashdown, 0, { party: R.SOLO, fill: 1, twist: NONE });
+  const m = t.m as Splashdown;
+  t.run(G.COUNTDOWN + 1);
+  assert.equal(m.phase.name, 'play');
+  assert.equal(m.players.length, 8);
+  for (const p of m.players.slice(1)) { p.fate = 'splat'; p.alive = false; }
+  t.tick();
+  assert.equal(m.phase.name, 'over');
+});
+
 test('play ends as soon as the last person is out with robots still fighting', () => {
   const { m, go, me } = setup({ party: R.SOLO, fill: 3 }, 2);
   go(G.COUNTDOWN + 1);

@@ -190,7 +190,7 @@ export const HABITS: Record<Exclude<Call, 'whee'> | Synth, Habit> = {
   calliope: { every: [9, 18], when: a => near(a.fair, 60) ** 0.5, loud: 0.3 },
 };
 export type Habitual = keyof typeof HABITS;
-export const HABITUAL = Object.keys(HABITS) as Habitual[];
+const HABITUAL = Object.keys(HABITS) as Habitual[];
 
 /** Seconds between any two of them, so that they take turns. */
 const TURNS = 0.9;

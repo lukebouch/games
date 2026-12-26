@@ -12,7 +12,7 @@ export const middleOf = (o: Body) => o.y + (o.crouch ? 0.7 : 1.05);
 export const yawAhead = (b: Spot, o: Spot, going: Going, t: number) =>
   Math.atan2(-(o.x - b.x + going.x * t), -(o.z - b.z + going.z * t));
 /** Up enough to make up for how far a ball falls in `t` seconds on the way there. */
-export const pitchFor = (b: Body, y: number, d: number, gravity: number, t: number) =>
+const pitchFor = (b: Body, y: number, d: number, gravity: number, t: number) =>
   Math.atan2(y - eyeOf(b) + (gravity * t * t) / 2, Math.max(0.5, d));
 
 /** Straight at someone, with the drop allowed for and `lead` of the way they go meanwhile. */

@@ -15,7 +15,7 @@ import { YOUNG, kindOf, type Name } from './kinds.ts';
  */
 type Dye = { c: string; k: number; dark?: readonly [c: string, k: number]; keep?: readonly string[] };
 /** By whose they are and what they are called. */
-export const DYES = {
+const DYES = {
   'bison/white': { c: '#fffaf0', k: 0.88, dark: ['#fcf4e6', 0.93] },
   'moose/ghost': { c: '#fffaf2', k: 0.88, dark: ['#fbf6ec', 0.93] },
   'bear/spirit': { c: '#fbeccb', k: 0.8, dark: ['#ecd6a8', 0.82] },
@@ -48,7 +48,7 @@ const hex = (n: number) =>
     .toString(16)
     .padStart(2, '0');
 /** What a colour goes in a coat, worked out once. The light and shade of it stays. */
-export function dye(coat: Coat, c: string): string {
+function dye(coat: Coat, c: string): string {
   if (KEEP.has(c)) return c;
   let all = dyed.get(coat);
   if (!all) dyed.set(coat, (all = new Map()));
@@ -86,7 +86,7 @@ export function bare(r: Rig) {
 /**
  * What eyes are after dark, for whoever is looked at by them. They are the only dark boxes so thin: noses are wider.
  */
-export const SHINE = '#d8ff9a';
+const SHINE = '#d8ff9a';
 const EYE = 0.05;
 /** The light that is put on them, which needs none from anywhere else, and whose it is to put. */
 const LIT = [0.9, 0.9, 0.9, 0] as const;

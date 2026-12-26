@@ -7,12 +7,12 @@ export const TAU = Math.PI * 2;
 /** Pale stone, which still reads through blue water, and what grows on it. */
 export const STONE = ['#e6dfc8', '#d9d0b5', '#cbc1a4', '#efe9d6'];
 export const WORN = '#a99f84';
-export const SAND = ['#ecd59d', '#e2c88c', '#f3dfae'];
+const SAND = ['#ecd59d', '#e2c88c', '#f3dfae'];
 export const WEED = ['#3f9a6c', '#2f7f5e', '#6bb26a', '#93b44c'];
 export const CORAL = ['#ff7f87', '#ffb45c', '#b07cf0', '#ff9ec4', '#f2604f', '#5fd6c8'];
 export const RUST = ['#b0603a', '#8f4a30', '#c97b48'];
 export const PATINA = ['#5fae97', '#4a9482', '#79c4ab'];
-export const BARNACLE = ['#f1ead9', '#d5cbb4', '#c2b79d'];
+const BARNACLE = ['#f1ead9', '#d5cbb4', '#c2b79d'];
 type Flags = NonNullable<Parameters<Kit['deco']>[7]>;
 export type At = readonly [x: number, y: number, z: number];
 const upTo = (n: number) => Math.max(1, Math.ceil(n));
@@ -21,7 +21,7 @@ const upTo = (n: number) => Math.max(1, Math.ceil(n));
  * Unseen blocks along a line, `t` thick and `h` high: only upright boxes can be touched, so whatever lies aslant is
  * solid by these. They keep within what is drawn, as they would blot out any surface they reached into.
  */
-export function solidAlong(k: Kit, a: At, b: At, t: number, h = t) {
+function solidAlong(k: Kit, a: At, b: At, t: number, h = t) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const l = Math.hypot(d[0], d[1], d[2]);
   const m = d.reduce((q, v, i) => (Math.abs(v) > Math.abs(d[q]) ? i : q), 0);

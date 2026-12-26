@@ -35,7 +35,7 @@ const SIDE = 0.5;
 const W = 1.3;
 const D = 0.8;
 /** How far back the lid leans once it is open, in radians. */
-export const WIDE = 1.85;
+const WIDE = 1.85;
 
 function body(r: Rig, l: Look, gilded: boolean, near: boolean) {
   // Front, back and ends of three boards each, round a hollow.

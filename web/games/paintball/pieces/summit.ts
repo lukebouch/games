@@ -5,7 +5,7 @@ import { type Kit, type Opening, type Rect, cut } from '../../../engine/kit.ts';
 import { both } from '../../../engine/pieces/parts.ts';
 
 export const LIME = '#f5dfb8';
-export const LARCH = '#86492f';
+const LARCH = '#86492f';
 export const FIR = '#226159';
 export const GILT = '#ffbd3e';
 export const ICING = '#f8fbff';

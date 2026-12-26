@@ -15,7 +15,7 @@ const clock = (ms: number) => {
 const tidy = (step: string) => step.replace(/^(RUN|COPY|FROM)\s+/, '').replace(/@sha256:\w+/, '');
 
 /** The words for it. `stale` is that this page is older than the server's. */
-export function words(d: Deploy, stale: boolean): { head: string; more: string } {
+function words(d: Deploy, stale: boolean): { head: string; more: string } {
   const what = d.subject ? `“${d.subject}”` : d.commit;
   switch (d.phase) {
     case 'building':

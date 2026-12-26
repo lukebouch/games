@@ -9,7 +9,7 @@ const { ink, yellow } = C;
 export const SIZE = 0.94;
 /** From the hips: how high the shoulders are, and how far out. */
 export const TOP = 0.62;
-export const SHOULDER = 0.4;
+const SHOULDER = 0.4;
 /** How high an arm hangs from when it isn't on a gun. */
 export const SOCKET = TOP - 0.04;
 

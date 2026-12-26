@@ -51,7 +51,7 @@ const ZONES = Object.fromEntries(
   ]),
 ) as Record<Instruments, Zone[]>;
 /** The most notes sounding at once. Past that the oldest is let go. */
-export const MOST = 72;
+const MOST = 72;
 type Voice = {
   data: Int16Array;
   /**

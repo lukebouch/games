@@ -5,7 +5,7 @@ import { indexWorld, type Box, type Ladder, type World, type WorldData } from '.
 import { LENGTH, newOn, on, wrap, type On } from './line.ts';
 import { newNow, type Now, type Plan } from './plan.ts';
 
-export const KINDS = ['engine', 'tender', 'coach', 'wagon', 'freight', 'caboose'] as const;
+const KINDS = ['engine', 'tender', 'coach', 'wagon', 'freight', 'caboose'] as const;
 export type Kind = (typeof KINDS)[number];
 /**
  * Half how long each is, and how far ahead of the middle of the train its own middle is. The coach, the wagon and the

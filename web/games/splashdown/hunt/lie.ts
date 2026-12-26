@@ -9,7 +9,7 @@ import { dressed, type View } from './views.ts';
 export type Lie = { x: number; y: number; z: number; yaw: number };
 /** Metres between two clues at the least, and how far over the ground one is pinned. */
 export const APART = 75;
-export const PIN = 1.5;
+const PIN = 1.5;
 const TRIES = 4000;
 const clear = (x: number, z: number, not: readonly { x: number; z: number }[]) =>
   not.every(o => Math.hypot(o.x - x, o.z - z) > APART);

@@ -14,7 +14,7 @@ import type { Temper } from './temper.ts';
 type Flight = Pick<NadeSpec, 'speed' | 'gravity'>;
 
 /** Where to look to lob something `d` metres off and `dy` up, low or high, or null if it won't reach. */
-export function lob(d: number, dy: number, { speed, gravity }: Flight, high = false): number | null {
+function lob(d: number, dy: number, { speed, gravity }: Flight, high = false): number | null {
   const a = (gravity * d * d) / (2 * speed * speed);
   const disc = d * d - 4 * a * (a + dy);
   if (d < 0.5 || disc < 0) return null;
@@ -22,7 +22,7 @@ export function lob(d: number, dy: number, { speed, gravity }: Flight, high = fa
   return up > 1.35 ? null : up;
 }
 /** Whether a lob that way from `eye` clears everything until it comes down `d` metres off. */
-export function clears(w: World, eye: Spot, { yaw, pitch }: Bearing, d: number, { speed, gravity }: Flight): boolean {
+function clears(w: World, eye: Spot, { yaw, pitch }: Bearing, d: number, { speed, gravity }: Flight): boolean {
   const up = pitch + RAISE;
   const along = Math.cos(up) * speed;
   const vy = Math.sin(up) * speed;

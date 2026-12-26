@@ -88,7 +88,7 @@ const LONE: Partial<Record<Kind, readonly Haunt[]>> = {
   ],
 };
 /** How much room each needs round whoever plays it, in metres. */
-export const ROOM: Record<Kind, number> = {
+const ROOM: Record<Kind, number> = {
   guitar: 0.7,
   bass: 0.7,
   washboard: 0.65,

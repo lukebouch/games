@@ -56,7 +56,7 @@ export function faceOf() {
     ),
   };
 }
-export type Face = ReturnType<typeof faceOf>;
+type Face = ReturnType<typeof faceOf>;
 
 /** A face at a pixel: the way it looks, what it is made of, the spot along it in metres, and its rounded lip. */
 type Lay = { n: V3; kind: F; uv: V2; bevel: V3 };

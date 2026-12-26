@@ -196,7 +196,7 @@ export function buildMask(word: string, revealed: ReadonlySet<number>): string {
 }
 
 /** Levenshtein edit distance between two short strings. */
-export function editDistance(a: string, b: string): number {
+function editDistance(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
   if (!b.length) return a.length;

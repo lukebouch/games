@@ -8,7 +8,7 @@ const SOLE = '#d9d2bd';
 const TRIM = 0.72;
 
 /** In the order of OUTFIT_NAMES. */
-export const OUTFITS: readonly Outfit[] = [
+const OUTFITS: readonly Outfit[] = [
   HOODIE,
   {
     // A tournament player: jersey, mask and goggles under a cap, pads at the knees and elbows, and a pack of paint pods

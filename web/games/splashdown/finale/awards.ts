@@ -7,7 +7,7 @@ import { PLACES } from '../places.ts';
  * `longest` is a splat's distance in metres, `miles` metres on foot, `places` how many of PLACES they got to, `quiet`
  * seconds crouched or lying low, `jumps` how many, and `first` seconds of play until they were down.
  */
-export const AWARDS = ['longest', 'miles', 'places', 'quiet', 'jumps', 'first'] as const;
+const AWARDS = ['longest', 'miles', 'places', 'quiet', 'jumps', 'first'] as const;
 export type Award = (typeof AWARDS)[number];
 /** The least that is worth telling of each. */
 const LEAST: Record<Award, number> = { longest: 25, miles: 300, places: 3, quiet: 20, jumps: 25, first: 1 };

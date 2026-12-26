@@ -5,6 +5,9 @@
   "rules": {
     "no-unused-vars": ["error", { "args": "none", "varsIgnorePattern": "^_", "ignoreRestSiblings": true, "caughtErrorsIgnorePattern": "^_" }],
     "array-callback-return": "error",
+    "complexity": ["error", { "max": 40 }],
+    "max-lines": ["error", { "max": 800 }],
+    "max-lines-per-function": ["error", { "max": 200 }],
     "no-fallthrough": "error",
     "no-template-curly-in-string": "error",
     "no-throw-literal": "error",
@@ -14,5 +17,10 @@
     "unicorn/no-useless-spread": "off",
     "unicorn/prefer-string-starts-ends-with": "off"
   },
-  "overrides": [{ "files": ["shared/client/voice.ts"], "rules": { "unicorn/no-thenable": "off" } }]
+  "overrides": [
+    { "files": ["shared/client/voice.ts"], "rules": { "unicorn/no-thenable": "off" } },
+    { "files": ["scripts/splashdown-island/*.mjs"], "rules": { "max-lines": "off" } },
+    { "files": ["scripts/deploy.test.ts"], "rules": { "max-lines-per-function": "off" } },
+    { "files": ["engine/bake/casts.ts", "scripts/paintball-light/trace.ts"], "rules": { "complexity": "off" } }
+  ]
 }

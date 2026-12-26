@@ -6,10 +6,10 @@ import type { Rig } from '../../../kit/three/rig.ts';
 const { ink, cream, yellow } = C;
 const Q = Math.PI / 4;
 /** What each is coloured, as finds too. */
-export const JETS = '#e2483d';
-export const HOOK = '#8a6cf0';
+const JETS = '#e2483d';
+const HOOK = '#8a6cf0';
 export const ROPE = '#d9b77a';
-export const KEY = GOLD;
+const KEY = GOLD;
 const DARK = tint(JETS, 0.7);
 const TWINE = tint(ROPE, 0.78);
 const OLD = tint(KEY, 0.72);
@@ -149,7 +149,7 @@ export function wornHook(r: Rig, out: boolean) {
 }
 
 /** Standing up, its bow at the top. */
-export function goldKey(r: Rig) {
+function goldKey(r: Rig) {
   for (let i = 0; i < 8; i++)
     r.push()
       .move(0, 0.24, 0)

@@ -3,7 +3,7 @@
 import { clamp, lerp } from '../../kit/math.ts';
 
 /** The most each thing adds. What is left over is always there. */
-export const WEIGHTS = { game: 0.87, streak: 0.26, danger: 0.34 };
+const WEIGHTS = { game: 0.87, streak: 0.26, danger: 0.34 };
 export const CALM = 0.08;
 /** Until the closing stages the music goes no higher than this, which keeps the last layer for them. */
 export const CAP = 0.66;
@@ -11,9 +11,9 @@ export const CAP = 0.66;
  * Seconds from the end: when the closing stages begin (or halfway through a short match), when the finale does, and
  * when it is all there.
  */
-export const LATE = 120;
-export const FINALE = 60;
-export const FULL = 20;
+const LATE = 120;
+const FINALE = 60;
+const FULL = 20;
 /** Enemies nearer than this, in metres, are felt, more the nearer they are. */
 export const NEAR = 24;
 /** Seconds among enemies until it is felt most of the way, and away from them until that has mostly worn off. */

@@ -27,11 +27,11 @@ export type Fallen<P extends PlayerSeen = PlayerSeen> = Spot & {
   from: number;
 };
 /** How long after going out a body is as it stays lying. */
-export const LYING = OUT_FOR - 0.3;
+const LYING = OUT_FOR - 0.3;
 
 /** How far you have turned the camera yourself, on top of where it would look. */
 type Turned = { yaw: number; pitch: number };
-export const UNTURNED: Turned = { yaw: 0, pitch: 0 };
+const UNTURNED: Turned = { yaw: 0, pitch: 0 };
 
 /** How far from whom it follows the camera is, how far to their right, and how much it is kept off walls, in metres. */
 const REACH = 3.7;

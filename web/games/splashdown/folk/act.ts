@@ -86,7 +86,7 @@ export const there = (
 ];
 const flies = (what: number) => what === RISE || what === HOVER || what === SAIL;
 /** How far their way is, in metres. */
-export function length(a: Act): number {
+function length(a: Act): number {
   let l = 0;
   if (!flies(a[0])) {
     for (let i = HEAD; i + 5 < a.length; i += 3) l += Math.sqrt((a[i + 3] - a[i]) ** 2 + (a[i + 5] - a[i + 2]) ** 2);
@@ -101,8 +101,8 @@ export const lasts = (p: Paces, a: Act) => length(a) / p[a[2]];
  * high it waits.
  */
 export const FILLS = 3.6;
-export const CLIMBS = 3.4;
-export const HIGH = 24;
+const CLIMBS = 3.4;
+const HIGH = 24;
 const GATHERS = 2.5;
 const DRIFT = 2.4;
 /** Ticks a balloon that waits up there takes to come down. */
@@ -111,7 +111,7 @@ export const DOWNS = Math.round((HIGH / CLIMBS + GATHERS / 2) / TICK);
 export const UPS = Math.round((FILLS + HIGH / CLIMBS + GATHERS / 2) / TICK);
 /** Seconds a boat takes to put off in, and how fast it goes. */
 export const BOARDS = 1.6;
-export const ROWS = 2.7;
+const ROWS = 2.7;
 /** Seconds after they get there that a cellar's door is up, and that they are down it. */
 export const OPENS = 0.9;
 export const UNDER = 2.6;

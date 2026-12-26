@@ -8,7 +8,7 @@ export type Written = { id: number; team: number; color: number; bot?: string };
 export type Who = { name: string; team: number; color: string };
 
 /** Says what is dark enough that white is easier to read on it than ink. */
-export const dark = (c: string) => {
+const dark = (c: string) => {
   const n = parseInt(c.slice(1), 16);
   return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 < 165;
 };

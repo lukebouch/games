@@ -71,7 +71,7 @@ const RUNNING = 6;
 /** How near the handle takes them, in metres. */
 const GRAB = 0.85;
 /** How far there must be to fall for a parachute to be worth opening. */
-export const DROP = 13;
+const DROP = 13;
 /** Ticks after letting go of anything before it can have them again. */
 const AGAIN = 34;
 /** The speed anyone lands at out of a cannon, whatever they came down at. */

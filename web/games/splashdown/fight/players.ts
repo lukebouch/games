@@ -6,7 +6,7 @@ import { newBody, newWeapon, type Body, type Weapon } from './guns.ts';
 import { CROUCH, ITEM, MOVE, ZOOM, type Fate } from './messages.ts';
 import { BEHIND, SOLO, ticks, type Gun, type GunSpec } from './numbers.ts';
 
-export { FOLLOW, MOST_REWIND, ago, type Seen } from '../../../engine/match/fighters.ts';
+export { ago } from '../../../engine/match/fighters.ts';
 
 /**
  * Ticks that others are drawn behind with no lag, so balls are tested against where everyone was at least that long

@@ -1,6 +1,6 @@
 // What eating wild things sounds like, and what they sound like once they are at work. All made here, but for the
 // goose.
-import { splash as slosh, type Sound } from '../../../engine/sounds.ts';
+import type { Sound } from '../../../engine/sounds.ts';
 import { note } from '../toys/sounds.ts';
 import { between, call, honk, mouth } from '../wildlife/sounds.ts';
 
@@ -263,5 +263,5 @@ export const dab =
   k => {
     k.tone({ wave: 'sine', from: note(3 + (i % 7)), t: k.t, len: 0.22, vol: 0.07, out: k.out });
   };
-export { honk, slosh };
+export { honk };
 export type Heard = Sound;

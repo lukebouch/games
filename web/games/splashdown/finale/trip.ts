@@ -5,7 +5,7 @@ import type { Hour, Today, Weather } from '../skies/today.ts';
 
 type Place = { name: string; x: number; z: number; r: number };
 /** The ways there are to get about besides on foot, as they are told of. */
-export const WAYS = {
+const WAYS = {
   balloon: 'went up in a balloon',
   ride: 'rode the Comet',
   glide: 'flew on wings',
@@ -18,7 +18,7 @@ export const WAYS = {
   tumble: 'was carried off by a wave',
   line: 'swung about on a hook',
 } as const;
-export type Way = keyof typeof WAYS;
+type Way = keyof typeof WAYS;
 export type Trip = {
   /** Metres on foot. */ walked: number;
   /** Where they came down, and seconds of play until then. */ landed: {

@@ -8,13 +8,13 @@ import type { Grown } from './place.ts';
 import { HONK, HOP, LIGHT, PLANTS, numberOf, type Effect, type Id } from './plants.ts';
 
 /** Who has a taste for what, by the names in wildlife/kinds.ts. It does to them what it does to people. */
-export const TASTES: Partial<Record<Id, { does: Effect; who: readonly string[] }>> = {
+const TASTES: Partial<Record<Id, { does: Effect; who: readonly string[] }>> = {
   clock: { does: LIGHT, who: ['cow', 'bison', 'elk', 'deer', 'moose'] },
   bean: { does: HOP, who: ['armadillo', 'roadrunner', 'hen', 'rabbit'] },
   goosegrass: { does: HONK, who: ['cow', 'bison', 'moose', 'bear', 'elk'] },
 };
 /** Seconds each has it for, which is longer than people do, as it is the animals' island. */
-export const LASTS: Partial<Record<Effect, number>> = { [LIGHT]: 22, [HOP]: 18, [HONK]: 60 };
+const LASTS: Partial<Record<Effect, number>> = { [LIGHT]: 22, [HOP]: 18, [HONK]: 60 };
 /** How many numbers each animal that has eaten something is sent as: which it is, the effect, and the tick it began. */
 export const GRAZED = 3;
 /**

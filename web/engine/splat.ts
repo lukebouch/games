@@ -84,7 +84,7 @@ export function form(seed: number): Form {
 }
 
 /** How far past 1 the pop and the drips overshoot before they settle. */
-export const OVERSHOOT = 1.22;
+const OVERSHOOT = 1.22;
 const smin = (a: number, b: number, k: number) => {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.min(a, b) - h * h * k * 0.25;
@@ -124,7 +124,7 @@ export function distance(f: Form, x: number, y: number, drips: readonly number[]
   return d;
 }
 /** How far from the shine on the settled body, as in `SHAPE`. */
-export function shine(f: Form, x: number, y: number) {
+function shine(f: Form, x: number, y: number) {
   const R = f.R;
   const qx = x + 0.4 * R;
   const qy = y - 0.36 * R;

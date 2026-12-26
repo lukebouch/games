@@ -67,7 +67,7 @@ export function bird(r: Rig, p: Pose, b: Bird) {
   r.pop().pop();
 }
 /** Eyes on the sides of its head. */
-export const eye = (r: Rig, p: Pose, w: number, y: number, z: number, k: number, rim?: string) => {
+const eye = (r: Rig, p: Pose, w: number, y: number, z: number, k: number, rim?: string) => {
   if (p.far > 1) return;
   const shut = nowAndThen(p, 3.7, 0.12) > 0;
   for (const s of SIDES) {

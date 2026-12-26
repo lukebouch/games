@@ -37,7 +37,7 @@ const SEESAW = 2.4;
 const CHAIR = 1;
 const cm = (v: number) => Math.round(v * 100);
 
-export class Band implements Part {
+class Band implements Part {
   readonly is = 'band';
   readonly left: readonly Left[];
   readonly sits: readonly Sit[];

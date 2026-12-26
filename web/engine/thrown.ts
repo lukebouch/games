@@ -106,8 +106,8 @@ export type SentrySpec = {
 };
 /** How high it looks from, half as wide and as tall as it is to balls, and half of what it needs on the ground. */
 export const SENTRY_EYE = 0.85;
-export const SENTRY_WIDE = 0.4;
-export const SENTRY_TALL = 1.2;
+const SENTRY_WIDE = 0.4;
+const SENTRY_TALL = 1.2;
 const HALF = 0.35;
 /** Where a sentry put down now would stand, or null if there is no room or floor for it. */
 export function placeFor(w: World, b: Body, yaw: number): Spot | null {

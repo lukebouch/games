@@ -32,7 +32,7 @@ const TROUT = catchOf('trout');
  */
 const OUT = 105;
 const HOME = 38;
-export const shops = (n: number, tick: number) => (tick * TICK + n * 47) % OUT < HOME;
+const shops = (n: number, tick: number) => (tick * TICK + n * 47) % OUT < HOME;
 
 /** Draws one of the animals where the rig is, as wildlife/show.ts has it. */
 export function dressed(boxes: { rig: Rig; light: Light }, name: Name, p: Pose, tick: number) {

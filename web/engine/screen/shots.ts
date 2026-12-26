@@ -69,7 +69,7 @@ const ASTRAY = 4;
 const MINE_OVER = 0.11;
 const OVER = 0.22;
 
-export const gunHeight = (crouched: boolean) => (crouched ? GUN_UP_LOW : GUN_UP);
+const gunHeight = (crouched: boolean) => (crouched ? GUN_UP_LOW : GUN_UP);
 /** Where the end of somebody's gun is, near enough. */
 export const gunOf = (b: Body): Spot => ({
   x: b.x - Math.sin(b.yaw) * GUN_AHEAD,

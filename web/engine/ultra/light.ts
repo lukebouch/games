@@ -9,7 +9,7 @@ const CAST = 4;
 export const SPOTS = CAST + 1;
 
 /** Light reaching what is drawn, set before each scene: the field's, or the hands'. */
-export const lights = {
+const lights = {
   sun: new Color(),
   sky: new Color(),
   ground: new Color(),

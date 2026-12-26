@@ -21,7 +21,7 @@ type Keys = readonly (readonly [x: number, y: number, z: number])[];
 export type Bridge = readonly [from: number, length: number, look: number];
 export type Tunnel = readonly [from: number, length: number];
 /** `side` is 1 to the right of the line, or -1. */
-export type Refuge = readonly [at: number, side: number];
+type Refuge = readonly [at: number, side: number];
 /** Where a cave dug after it opens into a tunnel. */
 export type Way = readonly [at: number, side: number, width: number];
 export type Crossing = readonly [at: number, width: number, gates?: number];

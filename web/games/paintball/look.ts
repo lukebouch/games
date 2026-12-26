@@ -2,8 +2,6 @@
 import { COLORS } from '../../shared/protocol.ts';
 import { TEAM_COLORS, isTeams } from './rules.ts';
 
-/** What a golden gun is painted. */
-export const GOLD = '#ffc21a';
 /** The colour of a Paint.c: a team's, or a room colour. */
 export const paintColor = (mode: number, c: number) => (isTeams(mode) ? TEAM_COLORS[c] : COLORS[c]) ?? COLORS[0];
 export const colorOf = (p: { team: number; color: number } | undefined) =>

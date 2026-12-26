@@ -182,7 +182,7 @@ export const MODE_NAMES = [
  * The mode played, from the mode chosen and whether there are teams. Capture the Flag and Attack & Defend always have
  * them.
  */
-export const modeOf = (s: { mode: number; teams?: number }) =>
+const modeOf = (s: { mode: number; teams?: number }) =>
   s.teams === 0 && (s.mode === TEAM_BATTLE || s.mode === CAPTURE_HILL || s.mode === ELIMINATION) ? s.mode + 1 : s.mode;
 /** Settings with `mode` the one played. */
 export const played = (s: Settings): Settings => ({ ...s, mode: modeOf(s) });
@@ -203,7 +203,7 @@ export const isFlag = (mode: number) => mode === CAPTURE_FLAG;
 /** How many may play on a map that seats `seats` with teams (see SEATS), in a mode. */
 export const mostFor = (seats: number, mode: number) => (isTeams(mode) ? seats : MOST);
 /** The `fill` options after None, as a level names them. */
-export const FILLS = ['few', 'normal', 'lots'] as const;
+const FILLS = ['few', 'normal', 'lots'] as const;
 /** For a level that doesn't say. */
 export const CROWDS: Crowds = { few: 2, normal: 6, lots: MOST };
 /**
@@ -321,7 +321,7 @@ export const ZOOM_STEADY = 0.8;
  * which is as far as its speed carries it at 45 degrees. It never leaves lower than ROCKET_PITCH, so it can't be fired
  * straight at anyone.
  */
-export const ROCKET_SPEED = 28;
+const ROCKET_SPEED = 28;
 export const ROCKET_REACH = 60;
 export const ROCKET_PITCH = 0.6;
 /**

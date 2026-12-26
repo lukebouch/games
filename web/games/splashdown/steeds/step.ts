@@ -34,7 +34,7 @@ const SITS = 16;
 const sat = (q: Steed) =>
   q.on & TUCKED ? Math.min(1, (SPEC[q.kind].scared / TICK - q.wild) / SITS, q.wild / SITS) : 0;
 /** Where the hips of whoever is on one are. It tips about its own, over feet that stay under it. */
-export function saddle(q: Steed, to?: { x: number; y: number; z: number }) {
+function saddle(q: Steed, to?: { x: number; y: number; z: number }) {
   const {
     seat: [x, y, z],
     hip,

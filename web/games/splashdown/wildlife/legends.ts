@@ -14,7 +14,7 @@ export type Move = 'stamp' | 'hurl' | 'spout' | 'rush' | 'bolts';
  * A box of it that a ball meets, in metres: how long, wide and high, and how far ahead of its middle, to its right, and
  * up its bottom is.
  */
-export type Bulk = readonly [l: number, w: number, h: number, ahead: number, side: number, up: number];
+type Bulk = readonly [l: number, w: number, h: number, ahead: number, side: number, up: number];
 export type Legend = {
   name: string;
   homes: readonly Home[];

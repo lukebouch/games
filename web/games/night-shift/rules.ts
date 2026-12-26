@@ -182,7 +182,7 @@ export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.c
 // ---- messages ----
 export type Phase = 'intro' | 'play' | 'over';
 /** free covers posing, so it says nothing about who is a statue. */
-export type Status = 'free' | 'jailed';
+type Status = 'free' | 'jailed';
 /** The guard walking right past a raccoon posing, to be shown when the night is over. */
 export type Clip = {
   id: number;

@@ -61,7 +61,7 @@ export type Errand = {
   till: number;
 };
 /** How far they have got with going away for good. */
-export const STAYS = 0;
+const STAYS = 0;
 export const PACKING = 1;
 export const SETTING_OFF = 2;
 export const LEAVING = 3;

@@ -33,7 +33,7 @@ export type Mark = { instance: string; match: number; player?: number; line: num
 export type FrameSample = FrameRates & Drawing & FrameDetail & { t: number; id: number };
 export type Screen = Partial<Device> & { ua?: string };
 /** Rates are per second. In and out are always from the server's point of view. */
-export type Rates = { incoming: number; outgoing: number };
+type Rates = { incoming: number; outgoing: number };
 export type Reading = Person & {
   connected: boolean;
   seated: boolean;
@@ -48,7 +48,7 @@ export function slowFrames(p: Pick<Reading, 'fps' | 'device'>) {
   return p.fps != null && p.fps.avg < target / 2;
 }
 export const highLatency = (p: Reading) => (p.net.rttMs ?? 0) >= 200;
-export type PlayerPoint = Rates & { id: number; fps?: number; rtt?: number };
+type PlayerPoint = Rates & { id: number; fps?: number; rtt?: number };
 export type RoomPoint = Rates & {
   at: number;
   players: PlayerPoint[];

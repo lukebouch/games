@@ -5,7 +5,7 @@ import { clamp } from '../../../kit/math.ts';
 import { cast, groundAt, lieAt, type Box, type Car, type World } from '../../../engine/world.ts';
 
 /** Metres to a square of the map. */
-export const CELL = 8;
+const CELL = 8;
 /** Sorts of ground, by what the level says grows on each colour of it (undergrowth.ts). */
 const KIND = {
   woods: 'woods',

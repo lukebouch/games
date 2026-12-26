@@ -67,18 +67,7 @@ type Brain = {
   after: number[];
 };
 /** What a robot last decided to be about, for the journal. Nothing reads it back. */
-export type Doing =
-  | 'start'
-  | 'flee'
-  | 'cornered'
-  | 'idle'
-  | 'bomb'
-  | 'roam'
-  | 'chase'
-  | 'dig'
-  | 'brick'
-  | 'wait'
-  | 'haunt';
+type Doing = 'start' | 'flee' | 'cornered' | 'idle' | 'bomb' | 'roam' | 'chase' | 'dig' | 'brick' | 'wait' | 'haunt';
 
 const IDLE: Control = { dx: 0, dy: 0, a: false, f: false, aim: null };
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));

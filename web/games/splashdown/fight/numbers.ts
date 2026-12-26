@@ -85,7 +85,7 @@ export const CALM_HANDS = 0.55;
  * ROCKET_REACH metres off on the level, which is as far as its speed carries it at 45 degrees. It never leaves lower
  * than ROCKET_PITCH, so it can't be fired straight at anyone.
  */
-export const ROCKET_SPEED = 28;
+const ROCKET_SPEED = 28;
 export const ROCKET_REACH = 60;
 export const ROCKET_PITCH = 0.6;
 export const RIFLE = 0;
@@ -147,7 +147,7 @@ const BALL_TICKS = ticks(2);
  * fired it no harm.
  */
 export const ROCKET_BLAST = 14;
-export const ROCKET_MARKS = 150;
+const ROCKET_MARKS = 150;
 export const GUNS: readonly GunSpec[] = [
   {
     name: 'Rifle',
@@ -288,11 +288,7 @@ export const SENTRY_WORN = 8;
 export const SENTRY_MOST = 2;
 export const SENTRY_GAP = 15;
 
-/**
- * Paint that goes this near someone presses them, and for how many seconds that counts, as whoever is pressed has other
- * things on their mind.
- */
-export const PRESSED = 4;
+/** Paint that goes this near someone presses them, as whoever is pressed has other things on their mind. */
 export const PRESSED_NEAR = 1.5;
 /** How many of the latest splats the feed shows. */
 export const FEED_KEPT = 5;

@@ -29,7 +29,7 @@ export function shineOf(b: number) {
   return torch | (down ? GUNLIT | gunGlare(gunBrightOf(k)) : 0);
 }
 /** Whether a gun has a light on it. */
-export const hasLight = (item: Item) => isGun(item) && item !== SNIPER;
+const hasLight = (item: Item) => isGun(item) && item !== SNIPER;
 /**
  * Dim lights are broad and soft, and bright ones narrow to a hot spot that reaches further. A gun's light is narrower
  * than a flashlight.

@@ -21,7 +21,7 @@ export const HOP = 11;
 export const GREET = 12;
 export type Doing = number;
 /** Where one waits to be found (place.ts), which is a scene of its own (scenes.ts). */
-export type Scene = 'boat' | 'pond' | 'signpost' | 'snow' | 'bin' | 'gate' | 'rock' | 'picnic';
+type Scene = 'boat' | 'pond' | 'signpost' | 'snow' | 'bin' | 'gate' | 'rock' | 'picnic';
 export type Kind = {
   name: string;
   /**

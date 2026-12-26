@@ -1,7 +1,7 @@
 import type { MatchSummary, RoomPoint } from './monitor.ts';
 
 export type Band = { players: number; samples: number; sum: number; peak: number };
-export type Work = {
+type Work = {
   simulationMs: number;
   simulations: number;
   roomMs: number;

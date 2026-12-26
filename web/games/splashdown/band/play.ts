@@ -11,7 +11,7 @@ import { drums, pan, washboard } from './play/struck.ts';
 import { beat, type Hand, type Write } from './play/tune.ts';
 import { accordion, alphorn, conch, organ } from './play/winds.ts';
 
-export { ALONE, feel, type Hand } from './play/tune.ts';
+export { ALONE, type Hand } from './play/tune.ts';
 
 const PLAYS: Record<Kind, Write> = {
   guitar,

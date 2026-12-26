@@ -4,11 +4,11 @@ import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readdirSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type Level = 'info' | 'warn' | 'error';
+type Level = 'info' | 'warn' | 'error';
 export type Fields = Record<string, unknown>;
 export type Log = (level: Level, event: string, fields?: Fields) => void;
 
-export const KEEP_DAYS = 14;
+const KEEP_DAYS = 14;
 /** Lines of one event in a minute. More are counted, and the count goes on the next one written. */
 const PER_MINUTE = 60;
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
@@ -114,7 +114,7 @@ export function logger({
 }
 
 /** Deletes the days before the last `keep`, today included. */
-export function prune(dir: string, today: string, keep = KEEP_DAYS) {
+function prune(dir: string, today: string, keep = KEEP_DAYS) {
   const oldest = new Date(Date.parse(today) - (keep - 1) * 86_400_000).toISOString().slice(0, 10);
   for (const name of readdirSync(dir)) {
     const d = DAY_FILE.exec(name)?.[1];

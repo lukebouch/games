@@ -5,7 +5,7 @@
 import type { Chords, Instrument, Line, Page, Tune } from './score.ts';
 import type { District } from './regions.ts';
 
-export type Lead = { i: Instrument; octave: number; g: number; pan?: number };
+type Lead = { i: Instrument; octave: number; g: number; pan?: number };
 export type Theme = {
   /** What it is called where it is listed to be heard (page.ts), and what it should sound like. */
   name: string;

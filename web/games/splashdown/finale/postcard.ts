@@ -5,8 +5,8 @@ import { drawWorld } from '../../../engine/from-above.ts';
 import type { Trip } from './trip.ts';
 
 /** In its own pixels. It is shown smaller. */
-export const WIDE = 1240;
-export const HIGH = 760;
+const WIDE = 1240;
+const HIGH = 760;
 const CARD = '#fbf3dd';
 const INK = '#2d3142';
 const RED = '#e8463a';

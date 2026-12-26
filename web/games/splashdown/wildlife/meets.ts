@@ -21,7 +21,7 @@ export const meets = (
  * The same for a box `l` long, `w` wide and `h` high whose bottom is `up` over where it is, `ahead` of it and `side` to
  * its right.
  */
-export function through(
+function through(
   at: At,
   l: number,
   w: number,

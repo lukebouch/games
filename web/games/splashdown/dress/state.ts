@@ -9,9 +9,8 @@ import type { Kind } from '../gear.ts';
 import type { P3 } from '../visitors/models/parts.ts';
 
 export type { P3 };
-/** Colours that more than one state is painted in, besides those the visitors share. */
+/** A colour that more than one state is painted in, besides those the visitors share. */
 export const LINEN = '#fdf8ee';
-export const ICE = '#cfeaf6';
 
 /** How high the ground is at a place. */
 export type Ground = (x: number, z: number) => number;
@@ -19,7 +18,7 @@ export type Ground = (x: number, z: number) => number;
  * Something heard at a place for as long as it is as it is: where, how many seconds apart, at the least and the most,
  * and from how far off.
  */
-export type Hum = { at: P3; every: readonly [number, number]; far: number; loud?: number; sound: Sound };
+type Hum = { at: P3; every: readonly [number, number]; far: number; loud?: number; sound: Sound };
 export type State = {
   /** What it is asked for by, in a test or a visit. */
   id: string;

@@ -8,7 +8,7 @@ import { cellAt, landOf, type Land } from '../wildlife/land.ts';
 import { SIDES, suits, survey, type Survey } from './haunts.ts';
 import { PATCH, PLANTS, SEASONS, SLOTS, plantOf, type Plant } from './plants.ts';
 
-export type Spot = { x: number; y: number; z: number };
+type Spot = { x: number; y: number; z: number };
 /** One plant of a patch. `n` is its number over the whole island. */
 export type Grown = Spot & {
   n: number;
@@ -43,7 +43,7 @@ const ROUND: readonly (readonly [number, number])[] = Array.from({ length: SLOTS
   return [Math.round(Math.cos(a) * r * 1000) / 1000, Math.round(Math.sin(a) * r * 1000) / 1000];
 });
 /** Where the plant at one place of a patch stands, whether or not one does. */
-export function spotOf(l: Land, kind: number, x: number, z: number, seed: number, slot: number): Spot {
+function spotOf(l: Land, kind: number, x: number, z: number, seed: number, slot: number): Spot {
   const p = plantOf(kind);
   if (p.haunt === 'trunk') return { x, y: floor(l, p, x + SIDES[seed & 3][0] * 0.4, z + SIDES[seed & 3][1] * 0.4), z };
   // Turned and mirrored by its seed, and each a little out of place.

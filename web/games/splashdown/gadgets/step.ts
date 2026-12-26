@@ -113,7 +113,7 @@ const LEAP = 5.5;
 /** Leaves let it through. In every level it is what stirs in the wind and is solid all the same. */
 const leafy = (w: World, box: number) => box >= 0 && !!w.boxes[box].off && w.boxes[box].breeze !== undefined;
 /** Where a hook thrown now would end up. */
-export function throwOf(w: World, b: Jumper, k: K.Control): Line {
+function throwOf(w: World, b: Jumper, k: K.Control): Line {
   const c = Math.cos(k.pitch);
   const dx = -Math.sin(k.yaw) * c;
   const dy = Math.sin(k.pitch);

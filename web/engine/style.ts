@@ -19,7 +19,7 @@ import type { Ripples } from './water.ts';
 import type { World } from './world.ts';
 
 /** What the field gives whoever draws its world. */
-export type Set = {
+type Set = {
   gl: WebGLRenderer;
   scene: Scene;
   cam: PerspectiveCamera;
@@ -36,7 +36,7 @@ export type Set = {
   /** Every mesh the look adds that nobody under water can see goes in here too. */
   ashore: Object3D[];
 };
-export type Frame = {
+type Frame = {
   dt: number;
   level: Level;
   /** Low, or saving power. */
@@ -57,7 +57,7 @@ export type Frame = {
  * A world as this look draws it: the land and all that stands on it, the water and the sky. The field still draws
  * whatever moves.
  */
-export type Drawn = {
+type Drawn = {
   /** Yields how far it has got, 0 to 1. Puts what it builds into the scene. */
   build(): Generator<number, void>;
   /**

@@ -8,7 +8,7 @@ import { SOAR, ticks } from '../way.ts';
 import type { Body } from './body.ts';
 
 /** How wide it circles, in tenths of a metre, and how wide as it goes for good, which tells the one from the other. */
-export const CIRCLES = 130;
+const CIRCLES = 130;
 const LEAVES = 131;
 /** How far it keeps over whatever is under it, in metres, and how far it goes from its peaks. */
 const CLEAR = 9;

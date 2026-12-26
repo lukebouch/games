@@ -12,7 +12,7 @@ export type Grips = { grip: Point; fore: Point };
 // ---- a fighter's ----
 
 /** How big a gun is in a fighter's hands, of what it is drawn as, and where its middle is from their shoulders. */
-export const IN_ARMS = 0.68;
+const IN_ARMS = 0.68;
 const GUN_Y = -0.04;
 const GUN_Z = -0.34;
 /** How high the shoulders are above the gun's turning point. */

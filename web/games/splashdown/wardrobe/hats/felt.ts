@@ -27,7 +27,7 @@ export const daisy = (r: Rig, k: number, petals: string, heart = C.yellow) =>
     .box(k * 0.42, k * 0.62, k * 0.42, heart);
 
 /** `c` is their colour and `t` a time in seconds, for whatever turns. */
-export type Draw = (r: Rig, c: string, t: number) => void;
+type Draw = (r: Rig, c: string, t: number) => void;
 /**
  * `open` ones show the hair on top, and `hood` ones hide it all. `rare` ones nobody starts in: they have to be found.
  * What one is called is also how a browser remembers a favourite.

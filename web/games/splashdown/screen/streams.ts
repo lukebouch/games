@@ -61,7 +61,7 @@ type Jet = {
 type Muzzle = (s: Shot) => Spot | null;
 
 /** Boxes drawn in a frame at most. They share the field's 9000 with everyone and everything that moves. */
-export const MOST = 1500;
+const MOST = 1500;
 /** How thick a jet is. */
 const THICK: Partial<Record<Gun, number>> = { [MACHINE]: 0.1, [SNIPER]: 0.085, [PISTOL]: 0.055 };
 const look = (gun: Gun) => THICK[gun] ?? 0.075;

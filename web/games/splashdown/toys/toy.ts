@@ -14,7 +14,7 @@ import type { Kind as Find } from '../gear.ts';
 /** A box paint can land on, by its middle and its size, as the toy stands: its front to +z, and y up from its feet. */
 export type Hold = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
 /** Something round that keeps people out, by its middle, how far out it goes and how tall it is. */
-export type Round = readonly [x: number, z: number, r: number, tall: number];
+type Round = readonly [x: number, z: number, r: number, tall: number];
 
 /** Where a kind goes. Every match finds places afresh (place.ts). */
 export type Where = {

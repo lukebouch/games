@@ -68,8 +68,8 @@ export const newAt = (): At => ({ x: 0, y: 0, z: 0, dx: 0, dz: -1, v: 0, s: 0, o
 /** Seconds to get up to speed, and as many to stop. */
 const GATHER = 0.45;
 /** Seconds one spring from ledge to ledge takes, and the stand before the next. */
-export const SPRING = 0.62;
-export const STAND = 0.2;
+const SPRING = 0.62;
+const STAND = 0.2;
 /**
  * How far an animal that flies leans out to circle in: seconds from the ground up to its full height and width, and
  * back down.

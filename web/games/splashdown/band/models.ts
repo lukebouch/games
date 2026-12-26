@@ -269,7 +269,7 @@ export function conch(r: Rig, o: Drawn) {
 // ---- What each stands on, leans on or hangs from
 
 /** A round of a log with a cushion on, its top `h` up. */
-export function stool(r: Rig, h: number, c: string) {
+function stool(r: Rig, h: number, c: string) {
   drum(r, 0.21, h - 0.06, '#7a5233');
   drum(r, 0.215, 0.03, '#5d3c25', h - 0.12);
   drum(r, 0.2, 0.06, c, h - 0.06);
@@ -286,7 +286,7 @@ function box(r: Rig, yaw: number, w: number, h: number, d: number) {
   r.pop();
 }
 /** Three drums, the one in the middle the biggest, carved and strung. */
-export function drums(r: Rig, o: Drawn) {
+function drums(r: Rig, o: Drawn) {
   const SKIN = '#f0e2c0';
   const hit = (n: number) => (o.beat > 0 ? 0.02 * Math.max(0, stroke(o.beat + n / 3, 1 + o.busy)) ** 6 : 0);
   for (const s of both) {
@@ -333,7 +333,7 @@ export function drums(r: Rig, o: Drawn) {
   r.pop();
 }
 const PANS = ['#e85f3c', '#2f8fc0', '#f0b429', '#36a06a'] as const;
-export function pan(r: Rig, o: Drawn) {
+function pan(r: Rig, o: Drawn) {
   const c = PANS[o.look & 3];
   r.push().move(0, 0, -0.62);
   for (let i = 0; i < 3; i++)
@@ -368,7 +368,7 @@ export function mallet(r: Rig, c: string) {
   r.box(0.022, 0.022, 0.34, '#d6b27a', 0, 0, -0.13).box(0.055, 0.055, 0.07, c, 0, 0, -0.31);
 }
 /** The chapel's: keys and stops, and its pipes up the wall behind. */
-export function organ(r: Rig, o: Drawn) {
+function organ(r: Rig, o: Drawn) {
   const OAK = '#7a4c2c';
   const OAK2 = '#5c3720';
   const TIN = '#d9dfe3';

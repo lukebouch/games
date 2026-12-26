@@ -4,7 +4,7 @@ type Sample = { rtt: number; off: number };
 const SAMPLES = 12;
 
 /** This page's clock, in seconds. */
-export const local = () => performance.now() / 1000;
+const local = () => performance.now() / 1000;
 let samples: Sample[] = [];
 /** What to add to this page's clock for the server's, or null until it is known. */
 let offset: number | null = null;

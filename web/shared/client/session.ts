@@ -57,7 +57,7 @@ type Said<T extends ServerMsg['t']> = Extract<ServerMsg, { t: T }>;
 const TRIES = 12;
 const OTHER_TAB = 4001;
 /** What the server closes with as it stops to restart, as when an update is applied. */
-export const RESTART = 1012;
+const RESTART = 1012;
 /**
  * While it restarts, the server is tried every 2 seconds for as long as it keeps rooms for those away: see
  * RESTORED_GRACE.
@@ -69,10 +69,10 @@ const RESTART_MS = 2000;
  * WEAK the connection is shown as weak; for DEAD it is given up on and another tried, as a browser may not notice for
  * minutes that one has gone, as when a phone moves from wifi to its own network.
  */
-export const WEAK = 1.5;
-export const DEAD = 6;
+const WEAK = 1.5;
+const DEAD = 6;
 /** Seconds the server may take to answer before the connection is shown as slow. */
-export const SLUGGISH = 0.25;
+const SLUGGISH = 0.25;
 /** Seconds between telling the server that they are still doing things. */
 const ACTIVE = 30;
 

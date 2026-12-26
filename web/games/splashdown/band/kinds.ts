@@ -42,11 +42,7 @@ export function carries(kind: Kind, d: number) {
 }
 /** How far apart people can be and still be playing together, in metres. */
 export const TOGETHER = 16;
-/**
- * How low and how high looking down and up takes them, in steps, and how many ways there are to play, from gentle to
- * busy.
- */
-export const HIGHEST = 2;
+/** How many ways there are to play, from gentle to busy, by how far up or down they look. */
 export const WAYS = 3;
 /** Which step a look that far up is, in radians. `was` is the last, which is kept until they mean it. */
 export function highOf(pitch: number, was = 0) {

@@ -34,7 +34,7 @@ export type Spot = { x: number; y: number };
 export const W = 60;
 export const H = 50;
 export const WALL = 3.2;
-export const T = 0.6;
+const T = 0.6;
 /** Past the way out, a short road runs north (to negative y) into the town, which reaches as far as TOP. */
 export const TOP = -62;
 /** Where the town starts, past its fence. */

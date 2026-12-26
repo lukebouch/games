@@ -10,7 +10,7 @@ import { hatNamed, hatOf, type HatName } from './hats.ts';
  * exact and stays right if things are moved a little.
  */
 type Home = readonly [hat: HatName, x: number, y: number, z: number];
-export const HOMES: readonly Home[] = [
+const HOMES: readonly Home[] = [
   ['Ranger’s hat', -34, 6.5, 54],
   ['Ranger’s hat', -241, 24, -52.5],
   ['Fishing hat', -93, 1, 240],
@@ -80,7 +80,7 @@ export const HOMES: readonly Home[] = [
   ['Shark', -134.5, 1.5, -212],
 ];
 /** How many stands there are in a match, and how many of those have something rare. */
-export const STANDS = 26;
+const STANDS = 26;
 export const RARE = 6;
 /** How far a stand is from the find it goes beside: near enough to see, but not in its place, in metres. */
 const BESIDE = [2, 2.6, 3.2, 1.6];

@@ -10,7 +10,7 @@ import { cup } from './crab.ts';
 
 type Spot = readonly [x: number, y: number, z: number, yaw: number];
 /** Where in its scene each waits, by kind, to the right, up and behind, and which way it faces there. */
-export const SEATS: readonly Spot[] = [
+const SEATS: readonly Spot[] = [
   [-0.35, 0, -0.5, 0],
   [0.1, 0, 0.1, 1.45],
   [0, 2.32, 0.02, 0.3],

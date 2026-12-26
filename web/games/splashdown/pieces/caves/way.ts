@@ -16,7 +16,7 @@ export type Column = {
   roofed: boolean;
 };
 
-export const SIDES = [
+const SIDES = [
   [1, 0],
   [-1, 0],
   [0, 1],

@@ -11,7 +11,7 @@ import { FOLK } from './people.ts';
  */
 export type Ware = { favour: number; kind: number; x: number; y: number; z: number; on: number; has: number };
 /** Whereabouts something is, to somebody standing at `from`. */
-export function whereabouts(x: number, z: number, from: { x: number; z: number }): string {
+function whereabouts(x: number, z: number, from: { x: number; z: number }): string {
   const there = nearest(x, z);
   return there === nearest(from.x, from.z) ? 'just over there' : `by ${there}`;
 }

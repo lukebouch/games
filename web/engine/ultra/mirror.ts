@@ -34,7 +34,7 @@ const CLEAR_OF = 0.05;
 const flag = () => uniform(0);
 
 /** One waterline's mirror, drawn by Ultra's renderer at a third of the screen. */
-export type Mirror = {
+type Mirror = {
   material: Material;
   reflection?: Reflection;
   /** A game moves this water, so its mesh can't tell where it is, and it is mirrored whenever it is there. */

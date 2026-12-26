@@ -16,7 +16,7 @@ export type Flag = Spot & { team: 0 | 1; state: FlagState; by: number; left: num
 /** Something that happened to the flag of team `of`, at the hands of player `by`, or 0 if it went home by itself. */
 export type Happened = { of: 0 | 1; by: number; did: FlagDid };
 
-export const touches = (p: Spot, f: Spot) => Math.hypot(p.x - f.x, p.z - f.z) < FLAG_REACH && Math.abs(p.y - f.y) < 1.5;
+const touches = (p: Spot, f: Spot) => Math.hypot(p.x - f.x, p.z - f.z) < FLAG_REACH && Math.abs(p.y - f.y) < 1.5;
 
 export class Flags {
   readonly stands: readonly [Spot, Spot];

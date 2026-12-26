@@ -5,7 +5,7 @@ import { readableOn, whoParts, type Who } from './who.ts';
 /** One side's score, by the side's name, or one player's. */
 export type Score = { score: number; team: number; color: string; name?: string };
 
-export type Row = Who & {
+type Row = Who & {
   id: number;
   me: boolean;
   away: boolean;

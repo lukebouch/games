@@ -3,7 +3,7 @@
 import { slicesOf, type BakeGrid } from './grid.ts';
 
 /** `hit.box` when it is the ground, and when it is nothing. */
-export const GROUND = -1;
+const GROUND = -1;
 const NOTHING = -2;
 
 /** A ray to cast. Its numbers start out as fractions so that V8 keeps them as plain doubles from the first one. */

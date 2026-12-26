@@ -7,7 +7,7 @@ import * as G from '../fight/numbers.ts';
 import { POSE, type Pose, fighter } from '../screen/models.ts';
 
 export const W = 1000;
-export const H = 562.5;
+const H = 562.5;
 export const [RED, BLUE] = G.TEAM_COLORS;
 export const PINK = '#ff3d7f';
 export const SEA = '#3aa3dc';

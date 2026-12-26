@@ -27,7 +27,7 @@ export type Told = {
 /**
  * What someone asked for: a hat and a canopy, by their places in HATS and CLOTHS, or -1 for whatever they are dealt.
  */
-export type Wish = { hat: number; canopy: number };
+type Wish = { hat: number; canopy: number };
 export type Wardrobe = Part & { wish(p: Player, w: Wish): void };
 
 export const wardrobe = (h: Host): Wardrobe => {

@@ -27,7 +27,7 @@ const KNOB = '#c99a63';
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /** A turned post with a wooden head on it, its foot at the rig. A rare hat's is gilded. */
-export function stand(r: Rig, hat: number, c: string, t: number) {
+function stand(r: Rig, hat: number, c: string, t: number) {
   const { draw, rare, perched } = hatOf(hat);
   const foot = rare ? GOLD : POST;
   for (let i = 0; i < 2; i++)

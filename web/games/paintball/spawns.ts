@@ -12,8 +12,8 @@ export type Around = {
   used: readonly Past[];
 };
 /** Metres to the nearest enemy that make a good start. */
-export const NEAR = 18;
-export const FAR = 26;
+const NEAR = 18;
+const FAR = 26;
 /**
  * The most that being far from everyone counts against a spawn: less than being seen does, even with the bit of chance
  * added.
@@ -28,7 +28,7 @@ const dist = (a: { x: number; y: number; z: number }, b: { x: number; y: number;
 export const exposed = (w: World, s: Place, o: Other) =>
   [1.65, 0.9, 0.2].some(h => sees(w, o.x, eyeOf(o), o.z, s.x, s.y + h, s.z));
 
-export function rate(w: World, s: Place, a: Around): number {
+function rate(w: World, s: Place, a: Around): number {
   let score = 0;
   let near = Infinity;
   for (const e of a.enemies) {

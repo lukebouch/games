@@ -38,7 +38,7 @@ type Clear = (t: number, s: number) => number;
  * When it had best stand still, from which tick until which, for it to be clear of something over the next `long`
  * ticks, or null if it is anyway or never could be.
  */
-export function wait(plan: Plan, tick: number, long: number, clear: Clear): [from: number, until: number] | null {
+function wait(plan: Plan, tick: number, long: number, clear: Clear): [from: number, until: number] | null {
   const n = Math.ceil(long / EACH) + 1;
   const places = Array.from({ length: n }, (_, i) => plan.at(tick + i * EACH, at).s);
   /** The worst of it with a halt so long from then on, or anything no better than `floor`. */

@@ -22,7 +22,7 @@ import { mount } from '../../kit/ui/mount.ts';
 import { Button, Fragment, h } from '../../kit/ui/parts.ts';
 
 /** What someone has to look through and trade with. */
-export type Carried = { money: number; inv: Slot[]; armor: number };
+type Carried = { money: number; inv: Slot[]; armor: number };
 type Panel = Carried & { menu: 'bag' | 'shop'; shop: number; picked: number; device: string };
 type Surroundings = {
   stage: HTMLElement;

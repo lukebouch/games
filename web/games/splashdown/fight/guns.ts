@@ -68,7 +68,7 @@ export type Held = {
 };
 export const newWeapon = (gun: Gun = RIFLE): Weapon => unfired(gun, specOf(gun), LOOSE.still);
 /** Ticks before a gun just drawn can be fired. */
-export const DRAW = ticks(0.3);
+const DRAW = ticks(0.3);
 /** The one in hand, as it is now. */
 export const inHand = (m: Weapon): Held => ({
   gun: m.gun,

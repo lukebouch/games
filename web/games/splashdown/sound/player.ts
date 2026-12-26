@@ -173,7 +173,7 @@ const chords = new Map<string, Chord>();
 sayChords((seed, bar, beat) => chordAt(chords.get(`${seed},${bar}`) ?? 0, beat));
 
 /** One cue, playing. `now` is what it goes by at the moment. */
-export class Playing implements Performer {
+class Playing implements Performer {
   private house: House | null = null;
   private conductor = new Conductor();
   /**

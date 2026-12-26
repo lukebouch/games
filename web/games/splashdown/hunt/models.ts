@@ -351,7 +351,7 @@ export const whichOf = (x: number, z: number) => Math.abs(Math.round(x * 2) * 7 
 /** Which side of a hole its earth goes to, from whoever digs. */
 export const sideOf = (n: number) => (n % 2 ? 1 : -1);
 /** Where the middle of that heap is, from the hole. */
-export const HEAP = [1.05, -0.3] as const;
+const HEAP = [1.05, -0.3] as const;
 /** The hole, with `dug` spadefuls out of it of the five, and those in a heap beside it. */
 export function hole(r: Rig, soil: Soil, dug: number, n: number, far: number) {
   const wide = 0.26 + 0.11 * dug;

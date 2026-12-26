@@ -197,7 +197,7 @@ export function heap(w: World, { by, p: [x, y, z], yaw }: Chute, from: Shape | n
   return { by, x, y, z, from: from ?? { open: 1, head: yaw, nose: 0, bank: 0, left: 1, right: 1 }, scraps, lines };
 }
 /** Seconds from landing until it is all down. */
-export const SETTLE = 2.2;
+const SETTLE = 2.2;
 /** `t` seconds after they landed. The air goes out of it, and it comes down ahead of them from the front. */
 export function lying(r: Rig, q: Heap, c: string, t: number, cloth = PLAIN) {
   const { head, bank } = q.from;

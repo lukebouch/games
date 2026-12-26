@@ -83,7 +83,7 @@ export type Pose = {
   /** Swimming: how far through a stroke, how hard they kick, and from 0 upright, treading water, to 1 stretched out. */
   swim?: Readonly<{ stroke: number; hard: number; flat: number }>;
 };
-export type Point = readonly [x: number, y: number, z: number];
+type Point = readonly [x: number, y: number, z: number];
 export const POSE: Pose = {
   c: '#f0503c',
   team: RED,

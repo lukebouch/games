@@ -10,7 +10,7 @@ export const CHANNELS = ['music', 'effects'] as const;
  */
 export const LOBBY = 'lobby';
 export const MAX = 100;
-export const START = 50;
+const START = 50;
 /** `back` is what each returns to when turned back on. */
 type Levels = Record<Channel, number> & { back: Record<Channel, number> };
 

@@ -42,7 +42,7 @@ export function drawStrokeSegment(
   g.restore();
 }
 
-export function drawOp(g: CanvasRenderingContext2D, op: DrawOp, fromPoint = 0) {
+function drawOp(g: CanvasRenderingContext2D, op: DrawOp, fromPoint = 0) {
   if (op.t === 'f') floodFill(g, op.x, op.y, op.c);
   else drawStrokeSegment(g, op.c, op.w, op.p, fromPoint);
 }

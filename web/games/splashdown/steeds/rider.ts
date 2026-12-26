@@ -8,7 +8,7 @@ import { SPEC, type Name } from './kinds.ts';
 import { SIZE, type Look } from './models.ts';
 
 /** How far out each leg goes to get round it, in radians. Across a tortoise's shell nobody's would. */
-export const ASTRIDE: Record<Name, number | true> = {
+const ASTRIDE: Record<Name, number | true> = {
   horse: 0.62,
   bison: 0.95,
   ostrich: 0.72,
@@ -39,7 +39,7 @@ const lean = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
 const by = { x: 0, y: 0, z: 0 };
 
 /** How far its back has gone up and tipped with its stride, now, into `rocking`. */
-export function rocked(kind: Name, p: Look) {
+function rocked(kind: Name, p: Look) {
   if (kind === 'dolphin' || p.off > 0 || kind === 'tortoise') {
     rocking.y = rocking.back = 0;
     return rocking;

@@ -87,7 +87,7 @@ const NAMED: Partial<Record<Deed, (n: number) => string | undefined>> = {
 };
 
 /** How someone gets about just now. */
-export function wayOf(p: Player): string {
+function wayOf(p: Player): string {
   const b = jumper(p);
   if (b.aboard) return 'plane';
   if (b.air) return 'parachute';

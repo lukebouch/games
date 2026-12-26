@@ -14,7 +14,7 @@ export const squirt: Sound = ({ t, out, tone, hiss, noise }) => {
   tone({ wave: 'sine', from: 170 * size, to: 85, t, len: 0.13, vol: 0.42, out });
 };
 /** The Long Jet: a thump of pressure, a long hard hiss, and the last of it dribbling out. */
-export const jet: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
+const jet: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   const size = between(0.94, 1.06);
   tone({ wave: 'sine', from: 210 * size, to: 48, t, len: 0.24, vol: 0.5, out });
   hiss(crunch, t, 0.1, 0.24, out, ['lowpass', 1700 * size, 420]);
@@ -26,7 +26,7 @@ export const jet: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   }
 };
 /** The Squirter: a finger on a small plastic trigger, and a bright little spit. */
-export const squish: Sound = ({ t, out, tone, hiss, noise }) => {
+const squish: Sound = ({ t, out, tone, hiss, noise }) => {
   const size = between(0.92, 1.1);
   tone({ wave: 'triangle', from: 900 * size, to: 420, t, len: 0.018, vol: 0.2, out });
   hiss(noise, t + 0.006, 0.13, 0.44, out, ['bandpass', 2300 * size, 4300]);
@@ -37,7 +37,7 @@ export const squish: Sound = ({ t, out, tone, hiss, noise }) => {
  * The Drencher, fifteen times a second: over well before the next one, and never twice quite the same, so that a burst
  * of them is a hose and not a buzz.
  */
-export const patter: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
+const patter: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   const size = between(0.86, 1.16);
   hiss(noise, t, 0.064, 0.4, out, ['bandpass', 2500 * size, 1300]);
   hiss(crunch, t, 0.03, 0.13, out, ['lowpass', 1300 * size, 400]);
@@ -45,7 +45,7 @@ export const patter: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   tone({ wave: 'sine', from: 560 * size, to: 900 * size, t: t + 0.008, len: 0.026, vol: 0.13, out });
 };
 /** The Balloon Launcher: a hollow thoop, and a wobbling skin of water on its way. */
-export const lob: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
+const lob: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   const size = between(0.93, 1.07);
   tone({ wave: 'sine', from: 95 * size, to: 260 * size, t, len: 0.18, vol: 0.58, out });
   hiss(crunch, t, 0.12, 0.42, out, ['lowpass', 900 * size, 220]);

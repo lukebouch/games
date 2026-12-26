@@ -8,7 +8,7 @@ import type { Part, Point } from '../fleet/craft.ts';
 export const KINDS = ['horse', 'bison', 'ostrich', 'tortoise', 'moose', 'dolphin'] as const;
 export type Name = (typeof KINDS)[number];
 /** What each does about paint, or about a bang close by. */
-export type Fright = 'bolt' | 'charge' | 'dash' | 'tuck' | 'sit' | 'dive';
+type Fright = 'bolt' | 'charge' | 'dash' | 'tuck' | 'sit' | 'dive';
 export type Spec = {
   name: string;
   /**

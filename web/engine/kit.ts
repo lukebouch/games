@@ -39,7 +39,7 @@ import {
   type Zone,
 } from './world.ts';
 
-export type { DigOptions, HouseOptions, KitOptions, TunnelOptions } from './kit/options.ts';
+export type { DigOptions, KitOptions } from './kit/options.ts';
 export {
   type Axis,
   BASE_DOOR,

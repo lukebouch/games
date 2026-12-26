@@ -9,7 +9,7 @@ export const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch
 export const say = (...sentences: string[]) => sentences.filter(Boolean).join(' ');
 
 /** What a match is won by, which decides most of what is said. */
-export type Goal = 'splats' | 'hill' | 'flag' | 'elimination' | 'rounds';
+type Goal = 'splats' | 'hill' | 'flag' | 'elimination' | 'rounds';
 export type Facts = {
   /** With `mode` the one played. */
   s: Settings;

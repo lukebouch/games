@@ -1,6 +1,6 @@
 // What the match and the browser say to each other. Positions are metres, y up, `y` of a player is their feet.
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
-import type { Packed, Vec } from '../../engine/control.ts';
+import type { Vec } from '../../engine/control.ts';
 import type * as Match from '../../engine/match/events.ts';
 import { wireOf, type Packed as PackedView } from '../../engine/match/wire.ts';
 import type { Body, Weapon } from './physics.ts';
@@ -8,17 +8,7 @@ import type { Ring } from './ring.ts';
 import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 export * from '../../engine/control.ts';
-export {
-  ALIVE,
-  AWAY,
-  CLIMBING,
-  CROUCHED,
-  FIRING,
-  GROUNDED,
-  RELOADING,
-  SHIELDED,
-  WADING,
-} from '../../engine/match/states.ts';
+export { ALIVE, AWAY, CROUCHED, SHIELDED } from '../../engine/match/states.ts';
 export { keptUp } from '../../engine/match/wire.ts';
 
 // ---- Browser to server
@@ -47,17 +37,9 @@ export const gunBright = (level: number) => (level << 17) & GUN_BRIGHT;
 /** Untrusted: past the brightest is the brightest. */
 export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT) >> 13);
 export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
-/**
- * Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on
- * join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at.
- */
-export type Run = { a: 'run'; k: Packed[]; t?: number };
 export const ORDERS = ['Follow me', 'Attack here', 'Help me', 'Regroup', 'Defend here'] as const;
 export type Order = (typeof ORDERS)[number];
 export type Reply = { at: number; order: Order; bots: number[] };
-export type Input = Run | SetRank | { a: 'order'; order: Order };
-/** An admin puts player `id` at rank `n` (from 1 to rules.ts SET_RANKS). Anyone else's is ignored. */
-export type SetRank = { a: 'rank'; id: number; n: number };
 // ---- Server to browser, 30 times a second. Everything here is filled by the match.
 
 /**
@@ -73,16 +55,16 @@ export type Phase = 'ready' | 'play' | 'switch' | 'over';
  * and GUN_GLARE are three bits each for how bright those lights are. The rest are the engine's
  * (engine/match/states.ts).
  */
-export const SNIPING = 512;
+const SNIPING = 512;
 export const RESPAWNING = 1024;
 export const SHINING = 2048;
 export const PEERING = 4096;
 export const UNARMED = 8192;
-export const PISTOLING = 16384;
+const PISTOLING = 16384;
 export const GUNLIT = 32768;
 export const GLARE = 458752;
 export const GUN_GLARE = 3670016;
-export const ROCKETING = 4194304;
+const ROCKETING = 4194304;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => (level << 16) & GLARE;
@@ -164,7 +146,7 @@ export type FlagView = {
   left?: number;
 };
 
-export type Full = Match.Full<Paint, BallView, Splat>;
+type Full = Match.Full<Paint, BallView, Splat>;
 export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   /**
    * The clock ran out with the outcome still in play, so `play` goes on until it is settled, and `left` is the most

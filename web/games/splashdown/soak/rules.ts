@@ -20,7 +20,7 @@ const HIT: Record<number, number> = {
   [SLINGSHOT]: 0.55,
   [DROPS]: 0.35,
 };
-export const GRENADE_HIT = 0.6;
+const GRENADE_HIT = 0.6;
 export const hitOf = (gun: Gun | undefined) => (gun === undefined ? GRENADE_HIT : HIT[gun]);
 /**
  * Ticks without a hit before anyone starts to dry, and how much they dry each tick from then on: from soaked to dry in

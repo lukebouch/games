@@ -143,7 +143,7 @@ export function Issues({ url, data, files }: Props) {
   );
 }
 
-export function CopyReport({ text }: { text: string }) {
+function CopyReport({ text }: { text: string }) {
   const [message, set] = useState('');
   return (
     <div class="copy-report">

@@ -21,7 +21,7 @@ export type Now = {
   snow?: number;
 };
 /** Bars a district keeps the music at the least, unless they have gone well clear of it. */
-export const STAY = 4;
+const STAY = 4;
 /**
  * How much more or less of a district's music there may be from one bar to the next, and how much there is of it in the
  * bar it takes over.

@@ -19,7 +19,7 @@ const MOST_AGAIN = 3600;
 const WAYS = /^(turn:[^?]+:3478\?transport=udp|turns:[^?]+:443\?transport=tcp)$/;
 
 /** The part of Cloudflare's answer that browsers need. */
-export function relayIn(answer: unknown): Relay {
+function relayIn(answer: unknown): Relay {
   const servers = (answer as { iceServers?: unknown } | null)?.iceServers;
   for (const s of Array.isArray(servers) ? servers : []) {
     if (typeof s?.username !== 'string' || typeof s.credential !== 'string' || !Array.isArray(s.urls)) continue;

@@ -16,11 +16,11 @@ import { choice, gaps, num, openings, upstairs, yes } from '../../../../engine/p
 import type { Values } from '../piece.ts';
 
 export const LOG = '#7a5136';
-export const SEAM = '#54361f';
+const SEAM = '#54361f';
 export const BEAM = '#5c3c26';
 export const ROOF = '#2f6a55';
 export const RIDGE = '#255444';
-export const BOARD = '#54371f';
+const BOARD = '#54371f';
 export const PALE = '#f7ecd0';
 export const PLANK = '#b0834f';
 export const RIVER = ['#95918a', '#aba59a', '#7f7c77', '#bab3a5', '#8b8f94'];

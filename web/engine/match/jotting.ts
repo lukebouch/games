@@ -12,7 +12,7 @@ export const apart = (a: { x: number; y: number; z: number }, b: { x: number; y:
 
 const short = (v: unknown) => (typeof v === 'number' ? r2(v) : v);
 /** Everything in it, with the numbers rounded. */
-export const rounded = (o: object): object =>
+const rounded = (o: object): object =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v.map(short) : short(v)]));
 
 type Robot = { temper: object; skill: object; facts(): { mind: object; feel: object } };

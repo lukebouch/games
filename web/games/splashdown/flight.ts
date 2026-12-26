@@ -16,7 +16,7 @@ export type Flight = {
 };
 /** How fast it goes, in metres a second, and how high its floor is. */
 export const PACE = 34;
-export const HEIGHT = 230;
+const HEIGHT = 230;
 /**
  * The hold, in metres, along and across the way it goes, and up. Only its back opens, onto a ramp let down level with
  * its floor, which reaches `RAMP` further.

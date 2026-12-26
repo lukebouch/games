@@ -10,17 +10,7 @@ import type { Ring } from './ring.ts';
 import { MACHINE, ODD, PISTOL, RIFLE, RPG, SNIPER, type Gun, type Item } from './numbers.ts';
 
 export * from '../../../engine/control.ts';
-export {
-  ALIVE,
-  AWAY,
-  CLIMBING,
-  CROUCHED,
-  FIRING,
-  GROUNDED,
-  RELOADING,
-  SHIELDED,
-  WADING,
-} from '../../../engine/match/states.ts';
+export { ALIVE, AWAY, CROUCHED, FIRING, GROUNDED, RELOADING } from '../../../engine/match/states.ts';
 export { keptUp } from '../../../engine/match/wire.ts';
 
 // ---- Browser to server
@@ -65,10 +55,10 @@ export type Phase = 'ready' | 'play' | 'over';
  * Rifle, unless ROCKETING says it is the RPG. ODD_GUN is three bits more for an odd gun, counted from 1, or 0 for the
  * rest. The others are the engine's (engine/match/states.ts).
  */
-export const SNIPING = 512;
-export const PISTOLING = 16384;
-export const ROCKETING = 4194304;
-export const ODD_GUN = 58720256;
+const SNIPING = 512;
+const PISTOLING = 16384;
+const ROCKETING = 4194304;
+const ODD_GUN = 58720256;
 export const GUN_BITS = SNIPING | PISTOLING | ROCKETING | ODD_GUN;
 const PLAIN: Partial<Record<Gun, number>> = {
   [SNIPER]: SNIPING,
@@ -116,7 +106,7 @@ export type GameEvent = { id: number } & (
   | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1; wet?: 1 }
 );
 
-export type Full = Match.Full<Paint, BallView, Splat>;
+type Full = Match.Full<Paint, BallView, Splat>;
 export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   /** How many [red, blue] have still in, with sides. */
   teams?: [number, number];

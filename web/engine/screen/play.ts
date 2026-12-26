@@ -22,7 +22,7 @@ export type Mine = Body & {
   /** Where their gun lies, if they have put it down. */
   down?: unknown;
 };
-export type Ahead = {
+type Ahead = {
   /** Null while there is no body of yours, as while you are out or only watch. */
   readonly me: Mine | null;
   readonly life: number;
@@ -43,8 +43,8 @@ type Used =
   | 'launch'
   | 'active'
   | 'openMenu';
-export type Steering = Pick<Controls<number, number, LookPrefs>, Used>;
-export type Hud = {
+type Steering = Pick<Controls<number, number, LookPrefs>, Used>;
+type Hud = {
   readonly root: HTMLElement;
   readonly tags: Tags;
   name(id: number): string;

@@ -1,6 +1,6 @@
 // Works out where feet can get to, with the real limits of body.ts. Robots find their way with it, and tests check the
 // maps with it. It is slow work, so a match does it in slices.
-export { buildNav, navSteps } from './nav/build.ts';
+export { buildNav } from './nav/build.ts';
 export { check, problems, type Patch } from './nav/check.ts';
 export { flood, outwardSteps } from './nav/flood.ts';
 export { columnAt, nodeAt, type Nav } from './nav/graph.ts';

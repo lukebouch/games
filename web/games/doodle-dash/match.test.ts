@@ -154,14 +154,20 @@ describe('Doodle Dash match', () => {
       t.input(v0.drawer, { a: 'draw', id: 1, c: 11, w: 1, p: [100, 100, 300, 300] });
     }
     // Advance until a robot becomes drawer
-    assert.ok(t.until(() => (t.view() as G.View).drawer < 0 && (t.view() as G.View).phase === 'play', 80), 'robot takes a turn drawing');
+    assert.ok(
+      t.until(() => (t.view() as G.View).drawer < 0 && (t.view() as G.View).phase === 'play', 80),
+      'robot takes a turn drawing',
+    );
     t.run(4);
     assert.ok((t.view() as G.View).draw.length > 0, 'robot draws strokes on canvas');
   });
 
   test('completes all rounds and produces a result', () => {
     const t = start(2, { robots: 0, rounds: 2, time: 45 });
-    assert.ok(t.until(() => t.over, 300), 'match finishes cleanly');
+    assert.ok(
+      t.until(() => t.over, 300),
+      'match finishes cleanly',
+    );
     assert.ok(t.m.result && t.m.result.length > 0);
   });
 });

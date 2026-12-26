@@ -1,3 +1,4 @@
+// What it sounds like: guesses, hints, turns and the clock running out.
 import type { Kit } from '../../shared/client/audio.ts';
 
 /** Bright ascending chime when you guess the word. */
@@ -28,7 +29,9 @@ export const hint = ({ t, out, tone }: Kit) => {
 
 /** Warm chord when the word is revealed. */
 export const reveal = ({ t, out, tone }: Kit) => {
-  [440, 554.37, 659.25].forEach((f, i) => tone({ wave: 'triangle', from: f, t: t + i * 0.05, len: 0.22, vol: 0.14, out }));
+  [440, 554.37, 659.25].forEach((f, i) =>
+    tone({ wave: 'triangle', from: f, t: t + i * 0.05, len: 0.22, vol: 0.14, out }),
+  );
 };
 
 /** Final countdown tick. */

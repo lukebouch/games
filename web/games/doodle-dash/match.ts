@@ -1,6 +1,10 @@
+// Turns at drawing a secret word while everyone else guesses it.
 import * as G from './rules.ts';
 import { read } from './input.ts';
-import { SKETCHES, SKETCH_WORDS, WORDS, pickChoices, type SketchStep } from './words.ts';
+import { Artist } from './artist.ts';
+import { Drawing } from './drawing.ts';
+import { SKETCHES, SKETCH_WORDS } from './sketches.ts';
+import { WORDS, pickChoices } from './words.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { plural } from '../../kit/format.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
@@ -26,13 +30,27 @@ type Seat = {
   nextBotGuessAt: number;
 };
 
-type RobotDrawState = {
-  steps: SketchStep[];
-  stepIdx: number;
-  pointIdx: number;
-  currentOpId: number;
-  nextAt: number;
-};
+/** Seconds between two things that somebody says. */
+const CHAT_EVERY = 0.25;
+/** Seconds a robot takes to choose a word, and when it stands in for someone who has just dropped out. */
+const ROBOT_PICKS = 1.2;
+const STAND_IN_PICKS = 1.5;
+/** What a guess is worth: at least this, more the sooner it comes, and more again for the first. */
+const HIT = 120;
+const HIT_SOONER = 380;
+const HIT_FIRST = 50;
+/** And to whoever drew it. */
+const DREW = 55;
+const DREW_SOONER = 65;
+/** Hints come from this far before the end, as part of the turn, spread over this much of it. */
+const HINTS_FROM = 0.55;
+const HINTS_OVER = 0.37;
+/** Said in place of the word, if a robot would have guessed it by mistake. */
+const WRONG = 'banana';
+
+/** From `least` seconds, up to `more` longer. */
+const between = (least: number, more: number) => least + Math.random() * more;
+const isLetter = (ch: string) => ch !== ' ' && ch !== '-';
 
 export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
   seats: Seats<Seat>;
@@ -52,24 +70,34 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
   private hintTimes: number[] = [];
   private guessedCount = 0;
 
-  private draw: G.DrawOp[] = [];
-  private drawRev = 0;
-  private opSeq = 0;
-  private lastClientStroke = -1;
-  private lastServerOpId = -1;
+  private drawing = new Drawing();
 
   private chat: G.ChatMsg[] = [];
   private chatSeq = 0;
 
   private robotPickAt = 0;
-  private robotDraw: RobotDrawState | null = null;
+  /** A robot at work, if one is drawing. */
+  private artist: Artist | null = null;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
-    this.seats = new Seats(ctx, (id, color): Seat => ({
-      id, color, score: 0, turnScore: 0, guessed: false, liked: 0,
-      close: 0, closeWord: '', ack: 0, lastChatAt: -10, nextBotGuessAt: 0,
-    }), G.NAMES);
+    this.seats = new Seats(
+      ctx,
+      (id, color): Seat => ({
+        id,
+        color,
+        score: 0,
+        turnScore: 0,
+        guessed: false,
+        liked: 0,
+        close: 0,
+        closeWord: '',
+        ack: 0,
+        lastChatAt: -10,
+        nextBotGuessAt: 0,
+      }),
+      G.NAMES,
+    );
     this.seats.addPeople();
     this.seats.staff(ctx.settings.robots);
     this.startNextTurn();
@@ -117,24 +145,21 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.revealed.clear();
     this.hintTimes = [];
     this.guessedCount = 0;
-    this.draw = [];
-    this.drawRev++;
-    this.lastClientStroke = -1;
-    this.lastServerOpId = -1;
-    this.robotDraw = null;
+    this.drawing.begin();
+    this.artist = null;
 
     for (const s of list) {
       s.turnScore = 0;
       s.guessed = false;
       s.liked = 0;
       s.closeWord = '';
-      s.nextBotGuessAt = this.time + 6 + Math.random() * 10;
+      s.nextBotGuessAt = this.time + between(6, 10);
     }
 
     const pool = this.isBotControlled(this.drawer) ? SKETCH_WORDS : WORDS;
     this.choices = pickChoices(3, this.usedWords, pool);
     if (this.choices.length < 3) this.choices = pickChoices(3, new Set(), pool);
-    this.robotPickAt = this.time + 1.2;
+    this.robotPickAt = this.time + ROBOT_PICKS;
 
     this.phase.enter('choose', G.CHOOSE_TIME);
     this.events.must({ e: 'turn', id: this.drawer });
@@ -148,29 +173,13 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.revealed.clear();
     this.guessedCount = 0;
 
-    // Schedule progressive hint reveals in the second half of the turn.
-    const revealable: number[] = [];
-    for (let i = 0; i < chosen.length; i++) {
-      if (chosen[i] !== ' ' && chosen[i] !== '-') revealable.push(i);
-    }
-    const maxHints = Math.min(this.ctx.settings.hints, Math.max(0, Math.floor((revealable.length - 1) / 2)));
     const drawTime = this.ctx.settings.time;
-    this.hintTimes = [];
-    for (let i = 0; i < maxHints; i++) {
-      const frac = 0.55 - (i * 0.37) / Math.max(1, maxHints);
-      this.hintTimes.push(drawTime * frac);
-    }
-
-    // Prepare procedural sketch if a robot is drawing.
+    this.hintTimes = this.hintsFor(chosen).map(part => drawTime * part);
     const steps = SKETCHES[chosen];
-    if (steps && this.isBotControlled(this.drawer)) {
-      this.robotDraw = { steps, stepIdx: 0, pointIdx: 0, currentOpId: 0, nextAt: this.time + 0.7 };
-    } else {
-      this.robotDraw = null;
-    }
+    this.artist = steps && this.isBotControlled(this.drawer) ? new Artist(steps, this.time) : null;
 
     for (const s of this.seats.list) {
-      s.nextBotGuessAt = this.time + 5 + Math.random() * 9;
+      s.nextBotGuessAt = this.time + between(5, 9);
     }
 
     this.phase.enter('play', drawTime);
@@ -178,30 +187,35 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.addChat(0, '', -1, `${this.seats.name(this.drawer)} is drawing now!`, 'sys');
   }
 
-  private enterReveal(reason?: string) {
+  /** When a letter of the word is shown, as parts of the turn that are left. Less than half of them ever are. */
+  private hintsFor(word: string) {
+    const letters = [...word].filter(isLetter).length;
+    const most = Math.min(this.ctx.settings.hints, Math.max(0, Math.floor((letters - 1) / 2)));
+    return Array.from({ length: most }, (_, i) => HINTS_FROM - (i * HINTS_OVER) / most);
+  }
+
+  /** `why` is said before what the word was. */
+  private enterReveal(why = '') {
     if (this.phase.is('reveal', 'over')) return;
-    this.robotDraw = null;
+    this.artist = null;
     this.phase.enter('reveal', G.REVEAL_TIME);
     this.events.must({ e: 'reveal', word: this.word });
-    const msg = reason ?? `The word was "${this.word}".`;
-    this.addChat(0, '', -1, msg, 'sys');
+    this.addChat(0, '', -1, `${why}The word was "${this.word}".`, 'sys');
   }
 
   private enterOver() {
     this.drawer = 0;
     this.word = '';
     this.choices = [];
-    this.robotDraw = null;
+    this.artist = null;
     this.phase.enter('over', G.OVER);
     endMusic(this.ctx, this.winners().length === 1 ? 'champ' : 'draw');
   }
 
   private revealOneLetter() {
-    const candidates: number[] = [];
-    for (let i = 0; i < this.word.length; i++) {
-      const ch = this.word[i];
-      if (ch !== ' ' && ch !== '-' && !this.revealed.has(i)) candidates.push(i);
-    }
+    const candidates = Array.from(this.word, (ch, i) => (isLetter(ch) && !this.revealed.has(i) ? i : -1)).filter(
+      i => i >= 0,
+    );
     if (!candidates.length) return;
     this.revealed.add(pick(candidates));
     this.events.add({ e: 'hint' });
@@ -214,217 +228,118 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   private handleGuess(seat: Seat, rawText: string) {
     const text = rawText.trim();
-    if (!text) return;
-    if (this.time - seat.lastChatAt < 0.25) return;
+    if (!text || this.time - seat.lastChatAt < CHAT_EVERY) return;
     seat.lastChatAt = this.time;
-
-    const name = this.seats.name(seat.id);
-
+    const say = () => this.addChat(seat.id, this.seats.name(seat.id), seat.color, text, 'chat');
     if (!this.phase.is('play') || !this.word) {
-      this.addChat(seat.id, name, seat.color, text, 'chat');
+      say();
       return;
     }
-
-    const normGuess = G.normalizeGuess(text);
-    const normWord = G.normalizeGuess(this.word);
-
-    // Drawer and players who already guessed cannot spoil the word.
+    const guess = G.normalizeGuess(text);
+    const word = G.normalizeGuess(this.word);
     if (seat.id === this.drawer || seat.guessed) {
-      if (normWord && normGuess.includes(normWord)) return;
-      this.addChat(seat.id, name, seat.color, text, 'chat');
-      return;
-    }
-
-    // Exact match!
-    if (normGuess === normWord) {
-      seat.guessed = true;
-      const ratio = clamp(this.phase.left / Math.max(1, this.ctx.settings.time), 0, 1);
-      const firstBonus = this.guessedCount === 0 ? 50 : 0;
-      const pts = Math.round(120 + ratio * 380) + firstBonus;
-      seat.score += pts;
-      seat.turnScore += pts;
-      this.guessedCount++;
-
-      const drawerSeat = this.seats.find(this.drawer);
-      if (drawerSeat) {
-        const drawerPts = Math.round(55 + ratio * 65);
-        drawerSeat.score += drawerPts;
-        drawerSeat.turnScore += drawerPts;
-      }
-
-      this.addChat(seat.id, name, seat.color, `${name} guessed the word! (+${pts})`, 'hit');
-      this.events.must({ e: 'hit', id: seat.id, pts });
-
-      if (this.allGuessed()) {
-        this.enterReveal(`Everyone guessed it! The word was "${this.word}".`);
-      }
-      return;
-    }
-
-    // Close guess: private nudge only!
-    if (G.isCloseGuess(text, this.word)) {
+      // They know the word, and may not give it away.
+      if (!word || !guess.includes(word)) say();
+    } else if (guess === word) {
+      this.hit(seat);
+    } else if (G.isCloseGuess(text, this.word)) {
+      // Only they are told.
       seat.close++;
       seat.closeWord = text;
-      return;
+    } else {
+      say();
     }
-
-    // Regular wrong guess
-    this.addChat(seat.id, name, seat.color, text, 'chat');
+  }
+  private hit(seat: Seat) {
+    const ratio = clamp(this.phase.left / Math.max(1, this.ctx.settings.time), 0, 1);
+    const pts = Math.round(HIT + ratio * HIT_SOONER) + (this.guessedCount ? 0 : HIT_FIRST);
+    seat.guessed = true;
+    this.guessedCount++;
+    award(seat, pts);
+    const drawer = this.seats.find(this.drawer);
+    if (drawer) award(drawer, Math.round(DREW + ratio * DREW_SOONER));
+    const name = this.seats.name(seat.id);
+    this.addChat(seat.id, name, seat.color, `${name} guessed the word! (+${pts})`, 'hit');
+    this.events.must({ e: 'hit', id: seat.id, pts });
+    if (this.allGuessed()) this.enterReveal('Everyone guessed it! ');
   }
 
   private tickRobots() {
-    if (this.phase.is('choose') && this.drawer && this.isBotControlled(this.drawer) && this.time >= this.robotPickAt) {
+    const drawn = !!this.drawer && this.isBotControlled(this.drawer);
+    if (this.phase.is('choose') && drawn && this.time >= this.robotPickAt) {
       const chosen = this.choices.find(w => w in SKETCHES) ?? this.choices[0];
       if (chosen) this.startDrawing(chosen);
       return;
     }
-
     if (!this.phase.is('play')) return;
-
-    // Robot drawing progression
-    if (this.robotDraw && this.isBotControlled(this.drawer) && this.time >= this.robotDraw.nextAt) {
-      const rd = this.robotDraw;
-      if (rd.stepIdx < rd.steps.length && this.draw.length < G.MAX_OPS) {
-        const step = rd.steps[rd.stepIdx];
-        if (step.t === 'f') {
-          this.draw.push({ id: ++this.opSeq, t: 'f', c: step.c, x: step.x, y: step.y });
-          rd.stepIdx++;
-          rd.pointIdx = 0;
-          rd.currentOpId = 0;
-          rd.nextAt = this.time + 0.55;
-        } else {
-          // Draw 4 points (2 vertices) at a time so strokes animate smoothly
-          const chunk = step.p.slice(rd.pointIdx, rd.pointIdx + 6);
-          if (rd.pointIdx === 0) {
-            const opId = ++this.opSeq;
-            rd.currentOpId = opId;
-            this.draw.push({ id: opId, t: 's', c: step.c, w: step.w, p: chunk });
-          } else {
-            const last = this.draw.at(-1);
-            if (last && last.id === rd.currentOpId && last.t === 's') {
-              last.p = [...last.p, ...chunk];
-            }
-          }
-          rd.pointIdx += 6;
-          if (rd.pointIdx >= step.p.length) {
-            rd.stepIdx++;
-            rd.pointIdx = 0;
-            rd.currentOpId = 0;
-            rd.nextAt = this.time + 0.45;
-          } else {
-            rd.nextAt = this.time + 0.12;
-          }
-        }
-      }
-    }
-
-    // Robot guessing
-    const elapsed = this.ctx.settings.time - this.phase.left;
-    const progress = clamp(elapsed / Math.max(1, this.ctx.settings.time), 0, 1);
+    if (drawn) this.artist?.tick(this.time, this.drawing);
+    this.robotsGuess();
+  }
+  private robotsGuess() {
+    const { time } = this.ctx.settings;
+    const progress = clamp((time - this.phase.left) / Math.max(1, time), 0, 1);
     for (const s of this.seats.list) {
-      if (s.id === this.drawer || s.guessed || !this.isBotControlled(s.id)) continue;
-      if (this.time < s.nextBotGuessAt) continue;
-      s.nextBotGuessAt = this.time + 7 + Math.random() * 11;
-
-      const hasDrawing = this.draw.length > 0;
-      const solveChance = hasDrawing ? clamp((progress - 0.18) * 0.75, 0, 0.65) : clamp((progress - 0.55) * 0.3, 0, 0.2);
-      if (Math.random() < solveChance && this.word) {
-        this.handleGuess(s, this.word);
-      } else {
-        let wrong = pick(WORDS);
-        if (G.normalizeGuess(wrong) === G.normalizeGuess(this.word)) wrong = 'banana';
-        this.handleGuess(s, wrong);
-      }
+      if (s.id === this.drawer || s.guessed || !this.isBotControlled(s.id) || this.time < s.nextBotGuessAt) continue;
+      s.nextBotGuessAt = this.time + between(7, 11);
+      // They get better as the turn goes on, and have little to go by until something is drawn.
+      const chance = this.drawing.ops.length
+        ? clamp((progress - 0.18) * 0.75, 0, 0.65)
+        : clamp((progress - 0.55) * 0.3, 0, 0.2);
+      this.handleGuess(s, Math.random() < chance && this.word ? this.word : this.wrongWord());
     }
+  }
+  private wrongWord() {
+    const wrong = pick(WORDS);
+    return G.normalizeGuess(wrong) === G.normalizeGuess(this.word) ? WRONG : wrong;
   }
 
   input(id: number, i: G.Input) {
     const seat = this.seats.find(id);
     if (!seat) return;
     seat.ack++;
-
-    if (i.a === 'pick') {
-      if (this.phase.is('choose') && id === this.drawer && i.i < this.choices.length) {
-        this.startDrawing(this.choices[i.i]);
-      }
-      return;
+    switch (i.a) {
+      case 'pick':
+        if (this.phase.is('choose') && id === this.drawer && i.i < this.choices.length)
+          this.startDrawing(this.choices[i.i]);
+        break;
+      case 'guess':
+        this.handleGuess(seat, i.text);
+        break;
+      case 'react':
+        this.react(seat, i.up);
+        break;
+      default:
+        if (this.phase.is('play') && id === this.drawer) this.drawAs(i);
     }
-
-    if (i.a === 'draw') {
-      if (!this.phase.is('play') || id !== this.drawer) return;
-      const last = this.draw.at(-1);
-      if (last && last.t === 's' && last.id === this.lastServerOpId && this.lastClientStroke === i.id && last.c === i.c && last.w === i.w) {
-        if (last.p.length < G.MAX_POINTS_PER_OP) {
-          const room = G.MAX_POINTS_PER_OP - last.p.length;
-          last.p = [...last.p, ...i.p.slice(0, room)];
-        }
-      } else if (this.draw.length < G.MAX_OPS) {
-        const opId = ++this.opSeq;
-        this.lastClientStroke = i.id;
-        this.lastServerOpId = opId;
-        this.draw.push({ id: opId, t: 's', c: i.c, w: i.w, p: i.p.slice(0, G.MAX_POINTS_PER_OP) });
-      }
-      return;
-    }
-
-    if (i.a === 'fill') {
-      if (!this.phase.is('play') || id !== this.drawer) return;
-      if (this.draw.length < G.MAX_OPS) {
-        this.lastClientStroke = -1;
-        this.lastServerOpId = -1;
-        this.draw.push({ id: ++this.opSeq, t: 'f', c: i.c, x: i.x, y: i.y });
-      }
-      return;
-    }
-
-    if (i.a === 'undo') {
-      if (!this.phase.is('play') || id !== this.drawer) return;
-      if (this.draw.length > 0) {
-        this.draw.pop();
-        this.drawRev++;
-        this.lastClientStroke = -1;
-        this.lastServerOpId = -1;
-      }
-      return;
-    }
-
-    if (i.a === 'clear') {
-      if (!this.phase.is('play') || id !== this.drawer) return;
-      if (this.draw.length > 0) {
-        this.draw = [];
-        this.drawRev++;
-        this.lastClientStroke = -1;
-        this.lastServerOpId = -1;
-      }
-      return;
-    }
-
-    if (i.a === 'guess') {
-      this.handleGuess(seat, i.text);
-      return;
-    }
-
-    if (i.a === 'react') {
-      if (!this.phase.is('play') || id === this.drawer) return;
-      const next = i.up ? 1 : -1;
-      if (seat.liked !== next) {
-        seat.liked = next;
-        this.events.add({ e: 'react', id, up: i.up });
-      }
-    }
+  }
+  private drawAs(i: Extract<G.Input, { a: 'draw' | 'fill' | 'undo' | 'clear' }>) {
+    if (i.a === 'draw') this.drawing.draw(i.id, i);
+    else if (i.a === 'fill') this.drawing.fill(i.c, i.x, i.y);
+    else this.drawing[i.a]();
+  }
+  private react(seat: Seat, up: boolean) {
+    const liked = up ? 1 : -1;
+    if (!this.phase.is('play') || seat.id === this.drawer || seat.liked === liked) return;
+    seat.liked = liked;
+    this.events.add({ e: 'react', id: seat.id, up });
   }
 
   join(id: number, color: number) {
     const existing = this.seats.find(id);
     if (existing) return;
-    const s = this.seats.newcomer(id, color, robots => ranked(robots, r => -r.score)[0], (seat, fromId) => this.hand(seat, fromId));
-    s.nextBotGuessAt = this.time + 8 + Math.random() * 8;
+    const s = this.seats.newcomer(
+      id,
+      color,
+      robots => ranked(robots, r => -r.score)[0],
+      (seat, fromId) => this.hand(seat, fromId),
+    );
+    s.nextBotGuessAt = this.time + between(8, 8);
   }
 
   leave(_id: number) {
     // Disconnected player keeps their seat; if they were drawing, robot logic can pick/draw if needed.
     if (this.phase.is('choose') && this.drawer && !this.seats.connected(this.drawer)) {
-      this.robotPickAt = Math.min(this.robotPickAt, this.time + 1.5);
+      this.robotPickAt = Math.min(this.robotPickAt, this.time + STAND_IN_PICKS);
     }
   }
 
@@ -434,14 +349,14 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
     const wasDrawer = this.drawer === id;
     if (this.ctx.settings.robots) {
       this.seats.vacate(s, (seat, fromId) => this.hand(seat, fromId));
-      if (wasDrawer && this.phase.is('choose')) this.robotPickAt = this.time + 1.2;
+      if (wasDrawer && this.phase.is('choose')) this.robotPickAt = this.time + ROBOT_PICKS;
     } else {
       this.seats.drop(s);
       if (wasDrawer) {
         if (this.phase.is('choose')) this.startNextTurn();
-        else if (this.phase.is('play')) this.enterReveal(`The drawer left! The word was "${this.word}".`);
+        else if (this.phase.is('play')) this.enterReveal('The drawer left! ');
       } else if (this.phase.is('play') && this.allGuessed()) {
-        this.enterReveal(`Everyone guessed it! The word was "${this.word}".`);
+        this.enterReveal('Everyone guessed it! ');
       }
     }
   }
@@ -473,7 +388,7 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
       }
       if (phase.left <= G.HURRY) shift(this.ctx, 'hurry', ['battle']);
       if (up) {
-        this.enterReveal(`Time's up! The word was "${this.word}".`);
+        this.enterReveal("Time's up! ");
       }
       return;
     }
@@ -500,14 +415,9 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   view(): G.View {
-    const mask = this.phase.is('play')
-      ? G.buildMask(this.word, this.revealed)
-      : this.phase.is('reveal')
-        ? this.word
-        : '';
-    const lengths = (this.phase.is('play') || this.phase.is('reveal')) && this.word
-      ? G.wordLengths(this.word)
-      : [];
+    const playing = this.phase.is('play');
+    const shown = this.phase.is('reveal') ? this.word : '';
+    const mask = playing ? G.buildMask(this.word, this.revealed) : shown;
 
     return {
       time: round(this.time),
@@ -519,18 +429,18 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
       drawer: this.drawer,
       drawerName: this.drawer ? this.seats.name(this.drawer) : '',
       mask,
-      lengths,
+      lengths: playing || shown ? G.wordLengths(this.word) : [],
       players: [...this.seats.list].sort(byId).map(s => ({
         id: s.id,
         color: s.color,
         score: s.score,
         turnScore: s.turnScore,
         guessed: s.guessed,
-        drawing: s.id === this.drawer && (this.phase.is('choose') || this.phase.is('play')),
+        drawing: s.id === this.drawer && this.phase.is('choose', 'play'),
         liked: s.liked,
       })),
-      draw: this.draw,
-      drawRev: this.drawRev,
+      draw: this.drawing.ops,
+      drawRev: this.drawing.rev,
       chat: this.chat,
       events: this.events.take(),
     };
@@ -548,6 +458,11 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
       closeWord: seat.closeWord,
     };
   }
+}
+
+function award(s: Seat, pts: number) {
+  s.score += pts;
+  s.turnScore += pts;
 }
 
 export const doodleDash = G.GAME.server({ input: read, start: ctx => new DoodleDashMatch(ctx) });

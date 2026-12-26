@@ -1,3 +1,4 @@
+// How to play, with pictures.
 import * as G from './rules.ts';
 import { plural } from '../../kit/format.ts';
 import { type Kit, type Picture, type Tutorial } from '../../shared/client/tutorial.ts';
@@ -98,25 +99,30 @@ const guessPic: Picture = {
 export const tutorial = (s: G.Settings): Tutorial => ({
   goal: `Score the most points across ${plural(s.rounds, 'round')} of drawing and guessing.`,
   controls: [
-    ['Drawing', 'Drag on the canvas to draw · [B] brush · [E] eraser · [G] fill bucket · [Z] undo · [C] clear · [1]-[4] brush sizes'],
+    [
+      'Drawing',
+      'Drag on the canvas to draw · [B] brush · [E] eraser · [G] fill bucket · [Z] undo · [C] clear · [1]-[4] brush sizes',
+    ],
     ['Guessing', 'Type your guess in the chat box and press [Enter]'],
     ['Touch', 'Draw with your finger and tap the palette or tools below'],
   ],
-  chapters: [{
-    title: 'How it works',
-    steps: [
-      {
-        title: 'Pick & draw',
-        text: `When it is your turn, choose one of three secret words and sketch it in ${s.time} seconds. Use colors, brush sizes, and the **fill bucket** — no letters or numbers!`,
-        picture: drawPic,
-      },
-      {
-        title: 'Guess fast',
-        text: 'Watch the canvas and type guesses in chat. **Faster guesses** earn bigger points, and a close guess gives you a private nudge without telling everyone else.',
-        picture: guessPic,
-      },
-    ],
-  }],
+  chapters: [
+    {
+      title: 'How it works',
+      steps: [
+        {
+          title: 'Pick & draw',
+          text: `When it is your turn, choose one of three secret words and sketch it in ${s.time} seconds. Use colors, brush sizes, and the **fill bucket** — no letters or numbers!`,
+          picture: drawPic,
+        },
+        {
+          title: 'Guess fast',
+          text: 'Watch the canvas and type guesses in chat. **Faster guesses** earn bigger points, and a close guess gives you a private nudge without telling everyone else.',
+          picture: guessPic,
+        },
+      ],
+    },
+  ],
   tips: [
     'Use the fill bucket (G) to color big shapes fast.',
     'Keep an eye on the underscores at the top — hint letters appear as time ticks down.',

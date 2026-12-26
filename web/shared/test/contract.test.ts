@@ -95,7 +95,10 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), hit: seq % 60 === 3 }],
   },
   'doodle-dash': {
-    play: 'play', roster: players, robots: { robots: 5 }, colors: true,
+    play: 'play',
+    roster: players,
+    robots: { robots: 5 },
+    colors: true,
     inputs: (v, _o, id, seq) => [
       { a: 'pick', i: seq % 3 },
       { a: 'draw', id: seq, c: seq % 22, w: seq % 4, p: [100, 100, 140, 150] },

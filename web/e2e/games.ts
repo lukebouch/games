@@ -241,11 +241,15 @@ const ROWS: Row[] = [
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
   {
-    id: 'doodle-dash', name: 'Doodle Dash', play: 'play', wait: 15,
+    id: 'doodle-dash',
+    name: 'Doodle Dash',
+    play: 'play',
+    wait: 15,
     ready: async (g, how) => {
       const btn = g.page.locator('.dd-choice-btn').first();
       if (await btn.isVisible({ timeout: 3000 }).catch(() => false)) {
-        if (how === 'touch') await btn.tap(); else await btn.click();
+        if (how === 'touch') await btn.tap();
+        else await btn.click();
       }
     },
     keys: async (g, s) => {
@@ -269,7 +273,9 @@ const ROWS: Row[] = [
         await g.page.locator('.dd-send').tap();
       }
     },
-    heard: (s, id) => s.view.phase === 'play' && (s.view.drawer === id ? s.view.draw.length > 0 : s.view.chat.some((m: any) => m.who === id)),
+    heard: (s, id) =>
+      s.view.phase === 'play' &&
+      (s.view.drawer === id ? s.view.draw.length > 0 : s.view.chat.some((m: any) => m.who === id)),
   },
 ];
 /** What npm run new gives a new game, which isn't on the shelf itself. */

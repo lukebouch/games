@@ -224,6 +224,24 @@ export const PLANS: Plan[] = [
     },
   },
   {
+    game: 'moving-day',
+    settings: { house: 0, robots: 7, notes: 0 },
+    people: 1,
+    how: '1 person walks, grabs, turns and heaves with 7 robots at Number 9, without a customer note.',
+    script: r => {
+      const move = wander(r);
+      const grabs = sometimes(r, 0.02);
+      const heaves = sometimes(r, 0.1, 30);
+      return every(phase('play'), seq => ({
+        seq,
+        ...move(),
+        grab: grabs(),
+        heave: heaves(),
+        turn: r() < 0.01 ? 1 : 0,
+      }));
+    },
+  },
+  {
     game: 'night-shift',
     settings: {},
     people: 8,

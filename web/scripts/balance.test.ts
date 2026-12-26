@@ -33,6 +33,20 @@ test('a seeded match replays with the same starts, outcome, and trajectories', a
   await assert.rejects(play({ ...scenario, set: { lives: -99 } }), /Invalid setting/);
 });
 
+test('Moving Day uses the crew and their paths, then scores the final invoice', () => {
+  const row = fixture(
+    'moving-day',
+    [{ k: 'at', movers: players }],
+    { invoice: { stars: 3, total: 860, leftBehind: [-1] } },
+    { players: undefined, crew: players, house: 0, note: 'rain' },
+  );
+  assert.equal(row.map, 'Number 9');
+  assert.deepEqual(row.conditions, ['rain']);
+  assert.deepEqual(row.trails[-1], [[1, 3]]);
+  assert.deepEqual(row.metrics, { stars: 3, 'pay ($)': 860, 'left behind': 1 });
+  assert.equal(row.rates['everyone aboard'], false);
+});
+
 test('compare only matched scenarios and use complete outcomes', () => {
   const a = fixture('night-shift', [], { winner: 'guard' }, { players: undefined, raccoons: [{ id: 1 }] });
   const before = { ...a, rates: { 'guard win': false } };

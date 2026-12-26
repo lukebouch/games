@@ -28,7 +28,7 @@ export function tracksOf(game: string, journal: Journal) {
     }
   };
   for (const frame of journal.of('at')) {
-    for (const { id, at } of frame.players ?? frame.inmates ?? frame.raccoons ?? []) {
+    for (const { id, at } of frame.players ?? frame.inmates ?? frame.movers ?? frame.raccoons ?? []) {
       if (!at) {
         anchors.delete(id);
         continue;

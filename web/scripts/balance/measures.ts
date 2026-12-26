@@ -11,6 +11,19 @@ export type Played = { journal: Journal; settings: Settings; seconds: number; st
 const SURVIVAL = 'mean observed survival (s)';
 
 export const MEASURES: Record<string, (p: Played) => Measures> = {
+  'moving-day'({ journal }) {
+    const bill = journal.end?.invoice;
+    const rates: Measures['rates'] = {};
+    const metrics: Measures['metrics'] = {};
+    if (bill) {
+      metrics.stars = bill.stars;
+      metrics['pay ($)'] = bill.total;
+      metrics['left behind'] = bill.leftBehind.length;
+      rates['everyone aboard'] = !bill.leftBehind.length;
+    }
+    return { rates, metrics };
+  },
+
   paintball({ journal, stuck }) {
     const { first, end } = journal;
     const rates: Measures['rates'] = {};

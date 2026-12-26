@@ -5,6 +5,7 @@ import type { NightMatch } from '../../games/night-shift/match.ts';
 import { robber } from '../../games/night-shift/robber.ts';
 
 const games: Record<string, () => Promise<ServerGame>> = {
+  'moving-day': async () => (await import('../../games/moving-day/match.ts')).movingDay,
   'boom-party': async () => (await import('../../games/boom-party/match.ts')).boomParty,
   'hung-out-to-dry': async () => (await import('../../games/hung-out-to-dry/match.ts')).hungOutToDry,
   'night-shift': async () => (await import('../../games/night-shift/match.ts')).nightShift,

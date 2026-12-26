@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as M from '../music.ts';
 
-// Recorded scores have no notes, and the island's are up to each browser.
-type Recorded =
+// Recorded scores, browser-chosen music and scores tested in their own game folders.
+type Separate =
   | 'island'
   | 'islandEnd'
   | 'skirmish'
@@ -15,8 +15,10 @@ type Recorded =
   | 'breeze'
   | 'gale'
   | 'homeward'
-  | 'becalmed';
-const GOLDEN: Record<Exclude<M.Mode, Recorded>, string> = {
+  | 'becalmed'
+  | 'haul'
+  | 'scramble';
+const GOLDEN: Record<Exclude<M.Mode, Separate>, string> = {
   lobby: '1de4c38c0debf683',
   stroll: 'd58a71fd390c237f',
   countdown: 'a0738a2a19ad582e',

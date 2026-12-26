@@ -1,4 +1,6 @@
 // What a match writes down as it is played, one line for each thing that happened.
+import type { Invoice } from '../../games/moving-day/rules.ts';
+
 export type Point = [number, number];
 /** One of the players, as they start or as they are now. `at` ends with the last of its axes, whatever is between. */
 export type Seat = { id: number; at?: number[]; team: number; level: number; money: number };
@@ -9,6 +11,11 @@ export type Line = {
   players: Seat[];
   inmates?: Seat[];
   raccoons?: Seat[];
+  crew?: Seat[];
+  movers?: Seat[];
+  house: number;
+  note: string | null;
+  invoice?: Invoice;
   id: number;
   n: number;
   far?: number;
@@ -42,7 +49,7 @@ export class Journal {
   }
   /** Whoever began the match, but for a guard. */
   get seats() {
-    return this.first.players ?? this.first.raccoons!;
+    return this.first.players ?? this.first.crew ?? this.first.raccoons!;
   }
   of(kind: string) {
     return this.lines.filter(l => l.k === kind);

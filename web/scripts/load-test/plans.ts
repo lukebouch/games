@@ -10,7 +10,12 @@ import { PLANS, wander } from '../bytes/plans.ts';
  * Settings whose default is a different one each match. Rooms take turns at each choice instead, so that two runs play
  * the same ones.
  */
-const TURNS: Record<string, string[]> = { paintball: ['map'], splashdown: ['sky', 'twist'], 'night-shift': ['map'] };
+const TURNS: Record<string, string[]> = {
+  paintball: ['map'],
+  splashdown: ['sky', 'twist'],
+  'night-shift': ['map'],
+  'moving-day': ['house'],
+};
 const DRAWN = -1;
 
 /** The game's own defaults, as a host who changes nothing gets, with `set` on top. */

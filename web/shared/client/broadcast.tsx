@@ -31,6 +31,7 @@ export type Coverage = {
   board?: HTMLCanvasElement;
 };
 const shows: Record<string, string> = {
+  'moving-day': 'Moving Day',
   paintball: 'Fieldside',
   splashdown: 'Surf report',
   'hung-out-to-dry': 'The Air Show',

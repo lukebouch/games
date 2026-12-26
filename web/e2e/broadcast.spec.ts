@@ -37,6 +37,16 @@ for (const game of GAMES)
       await tv.page.keyboard.press('Space');
       expect(tv.inputs).toHaveLength(0);
     }
+    if (game.id === 'moving-day') {
+      await expect(rail.locator('h3')).toHaveText(/\$[\d,]+ · [★☆]{5}/);
+      await expect(rail).toContainText(/\d+\/\d+ packed/);
+      await expect(rail).toContainText(/House −?\$/);
+      await expect(rail).toContainText(/(cat|dog|goose) (loose|saved|lost)/);
+      await expect(tv.page.locator('.md-clip')).toBeHidden();
+      await expect(host.page.locator('.md-clip')).toBeVisible();
+      const lot = await tv.page.locator('.md-street').boundingBox();
+      expect(lot!.x + lot!.width).toBeLessThanOrEqual((await rail.boundingBox())!.x);
+    }
     if (game.id === 'night-shift') {
       await expect(rail.locator('h3')).toContainText('Guard view');
       await expect(rail.locator('svg, canvas')).toHaveCount(0);

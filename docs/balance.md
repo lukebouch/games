@@ -11,10 +11,11 @@ npm run balance -- --game night-shift --players 2,4,6 --seed 40 --runs 3 --set m
 npm run balance -- --game paintball --players 8 --runs 4 --set map=1 --set minutes=3
 npm run balance -- --game splashdown --players 8 --set party=2 --set minutes=8
 npm run balance -- --game hung-out-to-dry --players 4 --set mode=1
+npm run balance -- --game moving-day --players 3 --set house=0 --set notes=0
 npm run balance -- --game jailbreak --players 3 --seconds 180
 ```
 
-Omit `--game` to cover the six games. The default is four seats, except Night Shift runs two and four, and Splashdown runs eight. One run per roster starts at seed 1. Each additional run increases the seed by one. A comma-separated roster list reuses the same seeds for each count. Choose a specific game to override settings. Use numeric entries from its rules file, one `--set key=value` per change. Use `--players` for the total roster including the guard. The harness can request exact robot counts beyond the host menu's presets. Splashdown supports 8, 18 or 24. Hung Out to Dry teams require even counts. The game still applies its own conditional settings and mode rules.
+Omit `--game` to cover all seven supported games. The default is four seats, except Night Shift runs two and four, and Splashdown runs eight. One run per roster starts at seed 1. Each additional run increases the seed by one. A comma-separated roster list reuses the same seeds for each count. Choose a specific game to override settings. Use numeric entries from its rules file, one `--set key=value` per change. Use `--players` for the total roster including the guard. The harness can request exact robot counts beyond the host menu's presets. Splashdown supports 8, 18 or 24. Hung Out to Dry teams require even counts. The game still applies its own conditional settings and mode rules.
 
 The lab runs one process at a time. Each trial has a 1,200-second simulated limit by default, configurable from 1 to 3,600. A batch allows at most 1,000 trials. Each worker has a 10-minute wall timeout, 1,536 MiB V8 old-space limit and 8 MiB output limit. These do not cap total resident memory. Large islands and navigation can be costly. Use a short single-game run before scaling up. A worker error or timeout stops the batch.
 
@@ -52,6 +53,7 @@ Incomplete matches and truncated journals are excluded from outcome estimates. J
 - **Boom Party** groups wins by exact starting square. A draw gives nobody a win. The generated obstacles and opponents around a square vary. Expect sparse samples.
 - **Night Shift** disconnects the guard at start, using the game's manager takeover delay and existing simulated thieves. Each roster includes one guard. Pin a museum to remove map mix from roster comparisons.
 - **Hung Out to Dry** sums deliveries by pilot or team. Simultaneous banks count together. A new outright leader after a tie counts as a change only if different from the previous outright leader. Comebacks require a sole winner who previously trailed. The deficit is the largest gap overcome.
+- **Moving Day** pairs trials by house and customer note. The invoice gives stars, pay and how many movers missed the truck. The report also counts how often everyone got aboard.
 - **Jailbreak** tracks first harvest, successful trade, mining, boss, key and escape events when present, peak sampled cash, deaths, busts and first observed card levels. A 120-second gap without a new best card at cutoff flags a stall. The shipped robots only harvest and trade. Their failure to seek a card exposes a policy limit. Later stages need a more capable player policy before they can establish escape difficulty.
 
 ## Development observations

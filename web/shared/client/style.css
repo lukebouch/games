@@ -2427,6 +2427,16 @@ body[data-watching] {
     serif;
   border-block: 4px double;
 }
+#broadcast[data-show='moving-day'] {
+  --ink: #ffda68;
+  --paper: #123f3c;
+}
+#broadcast[data-show='moving-day'] header {
+  font: 700 1.2em/1 var(--display);
+}
+#broadcast[data-show='moving-day'] strong {
+  white-space: normal;
+}
 #broadcast[data-show='splashdown'] {
   --ink: #65f4ee;
   --paper: #073754;

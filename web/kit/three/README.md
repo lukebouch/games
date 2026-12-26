@@ -2,7 +2,7 @@
 
 Pieces for games drawn in 3D, taken out of Paintball, which Paintball, JailBreak and Hung Out to Dry share. x is east, y up and z south; a yaw of 0 looks north, along -z.
 
-Only `boxes.ts` and `display.ts` import three.js. A game must only load those, and whatever imports them, from the half of its client that `later` fetches, or everyone would download three.js with the lobby.
+Only `boxes.ts`, `build.ts` and `display.ts` import three.js. A game must only load those, and whatever imports them, from the half of its client that `later` fetches, or everyone would download three.js with the lobby.
 
 ```ts
 // rig.ts: turned boxes in space, for the scene and for drawings alike
@@ -14,6 +14,8 @@ new Rig(put)   reset()  push()  pop()  move(x, y, z)  scale(k)  rx(r)  ry(r)  rz
 new Sketch(g, w, h)   rig   look(x, y, z, tx, ty, tz, fov?)   eye(x, y, z, yaw, pitch, fov?)   flat(...)   at(x, y, z)   paint()
 // boxes.ts (three.js): many boxes in one draw call, filled every frame
 new Boxes(max, material)   rig   begin()   end()   light   shade   dispose()
+// build.ts (three.js): boxes merged into one geometry that never moves, with a colour at every corner
+new Build()   rig   geometry()
 // color.ts
 rgb(c): linear [r, g, b]   srgb(n)
 // camera.ts: the camera over your shoulder or facing you, kept out of walls

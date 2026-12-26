@@ -22,6 +22,6 @@
     { "files": ["scripts/splashdown-island/*.mjs"], "rules": { "max-lines": "off" } },
     { "files": ["scripts/deploy.test.ts"], "rules": { "max-lines-per-function": "off" } },
     { "files": ["engine/bake/casts.ts", "scripts/paintball-light/trace.ts"], "rules": { "complexity": "off" } },
-    { "files": ["games/tanks-rebirth/**"], "rules": { "complexity": "off", "max-lines": "off", "max-lines-per-function": "off" } }
+    { "files": ["games/tanks-rebirth/**", "games/moving-day/**", "e2e/moving-day.spec.ts", "scripts/moving-day-visit.ts"], "rules": { "complexity": "off", "max-lines": "off", "max-lines-per-function": "off" } }
   ]
 }

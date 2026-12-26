@@ -43,6 +43,8 @@ export type PlayerView = {
   splats: number;
   /** Somebody soaked them through, rather than the ring or the sea having them. */
   out?: 1;
+  /** Where they came by how long they lasted, from 1, in the "over" phase without sides. Those level, such as robots still in, share a place. */
+  place?: number;
   f: number;
   /** [x, y, z, yaw, pitch], rounded. Left out when not ALIVE. AWAY players are ALIVE for a while. */
   p?: [x: number, y: number, z: number, yaw: number, pitch: number];
@@ -113,7 +115,7 @@ export type View = {
   /** Since the last view, in order. */
   events: GameEvent[];
   full?: Full;
-  /** Who won, decided once, in the "over" phase. Several is a tie. */
+  /** Who won, decided once, in the "over" phase. Several is a tie, or without sides the robots still in when the last person went out. */
   won?: string[];
 };
 /**

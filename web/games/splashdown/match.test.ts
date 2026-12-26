@@ -303,6 +303,31 @@ test('play ends as soon as the last person is out with robots still fighting', (
   assert.ok(m.players.filter(p => isRobot(p.id) && p.alive).length > 1);
   assert.equal(m.phase.name, 'over');
 });
+test('with the last person out, robots still in come first together and everyone else by how long they lasted', () => {
+  const { m, go, me } = setup({ party: R.SOLO, fill: 3 }, 2);
+  go(G.COUNTDOWN + 1);
+  const robots = m.players.filter(p => isRobot(p.id)), last = m.find(2)!;
+  for (const p of robots.slice(3)) { p.fate = 'splat'; p.alive = false; p.lasted = 1; }
+  robots[3].splats = 9;
+  m.leave(1); me.grace = 0; m.tick();
+  assert.equal(m.view().players[0].place, undefined, 'not while it is on');
+  m.leave(2); last.grace = 0; m.tick();
+  const place = new Map(m.view().players.map(p => [p.id, p.place]));
+  assert.deepEqual([...robots.slice(0, 3), last, me, robots[3]].map(p => place.get(p.id)), [1, 1, 1, 4, 5, 6]);
+  go(G.OVER + 1);
+  assert.equal(m.result, 'The robots win at Splashdown!');
+});
+test('with only robots left on both sides, the side with more still in wins', () => {
+  const { m, go, me } = setup({ fill: 3 }, 1);
+  go(G.COUNTDOWN + 1);
+  const mates = m.players.filter(p => isRobot(p.id) && p.team === me.team), foes = m.players.filter(p => p.team !== me.team);
+  assert.ok(foes.length > 2);
+  if (!mates.length) { foes[0].team = me.team; mates.push(foes.shift()!); }
+  for (const p of mates.slice(1)) { p.fate = 'splat'; p.alive = false; p.lasted = 1; }
+  m.leave(1); me.grace = 0; m.tick();
+  assert.equal(m.phase.name, 'over');
+  assert.deepEqual(m.view().won, [G.TEAM_NAMES[foes[0].team]]);
+});
 
 test('the final circle stays open in overtime until one player wins', () => {
   const { m, go } = setup({ party: R.SOLO, fill: 0 }, 2);

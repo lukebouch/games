@@ -54,7 +54,9 @@ async function put(s: Scene) {
   if (s.load) { const c = el('div', 'sd-load', el('p', '', 'Mowing the grass… 64%'), button('', () => {}, 'Try again')); stage.append(c); await document.fonts.ready; return; }
   const solo = !!s.solo;
   const players = NAMES.map((n, i) => ({ id: i ? -i : 1, ...(i ? { bot: n } : {}), color: i % 8, team: solo ? -1 : i % 2, splats: 9 - (i >> 1), ...(i > 8 ? { out: 1 as const } : {}), f: i > 12 ? 0 : K.ALIVE, life: 1 })) as unknown as K.PlayerView[];
-  const v = { tick: 0, phase: 'play', left: 466, teams: solo ? undefined : [6, 5], players, ring: { x: 0, z: 0, r: 190, s: 414, stages: [] }, won: solo ? ['Luke'] : ['Red'], ...(s.v as object) } as unknown as K.View;
+  // Who lasted longest: Luke, or with `robots` four of them, and Luke next.
+  if (ended && solo) players.forEach((p, i) => { p.place = s.robots ? (i === 0 ? 5 : i < 5 ? 1 : i + 1) : i + 1; p.splats = [0, 2, 1, 0, 2, 3, 2, 1][i] ?? 0; p.f = (s.robots ? i > 0 && i < 5 : !i) ? K.ALIVE : 0; });
+  const v = { tick: 0, phase: 'play', left: 466, teams: solo ? undefined : [6, 5], players, ring: { x: 0, z: 0, r: 190, s: 414, stages: [] }, won: solo ? s.robots ? NAMES.slice(1, 5) : ['Luke'] : ['Red'], ...(s.v as object) } as unknown as K.View;
   const own = { ack: 0, ...(s.own as object) } as K.Own;
   const hud = new Hud(stage, signal, () => [{ id: 1, name: 'Luke' }] as never, 1, () => {});
   const bar = new Hotbar({ use() {}, swap: () => true, picture }, signal); hud.sorts(bar);

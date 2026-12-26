@@ -5,7 +5,7 @@ import { Events } from '../../kit/match/events.ts';
 import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
-import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
+import { leaders, outcome, placeOf, ranked } from '../../kit/match/standings.ts';
 import { clamp, lerp, shuffle, toward } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
@@ -496,15 +496,19 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
     this.balls = []; this.nades = []; this.sentries = [];
     this.won = this.winners();
-    this.headline = outcome(this.won, { win: a => `${a} wins at Splashdown!`, pair: (a, b) => `${a} and ${b} share the win at Splashdown!`, none: 'Nobody is left.' });
+    const robots = !this.teams && this.won.length > 1 && this.players.some(p => !p.fate);
+    this.headline = robots ? 'The robots win at Splashdown!' : outcome(this.won, { win: a => `${a} wins at Splashdown!`, pair: (a, b) => `${a} and ${b} share the win at Splashdown!`, none: 'Nobody is left.' });
     this.diary.end(this.headline, this.won);
     endMusic(this.ctx, 'islandEnd', { seed: this.song, fanfare: G.OVER });
   }
-  /** Whichever side, or person, lasted longest. */
+  /** How long they lasted, for putting everyone in order. Whoever came too late to play is behind all who did. */
+  private stood(p: Player) { return !p.fate ? Infinity : p.fate === 'late' ? -1 : p.lasted; }
+  /** Whichever side, or person, lasted longest. With both sides still in, as when only robots are left, the one with more. */
   private winners(): string[] {
     const on = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
     const last = (side: number) => Math.max(...on.filter(p => this.sideOf(p) === side).map(p => p.fate ? p.lasted : Infinity));
-    return leaders([...new Set(on.map(p => this.sideOf(p)))], last).map(s => this.teams ? G.TEAM_NAMES[s] : this.nameOf(this.find(s)!));
+    const more = (side: number) => (this.teams ? on.filter(p => p.team === side && !p.fate).length : 0);
+    return leaders([...new Set(on.map(p => this.sideOf(p)))], last, more).map(s => this.teams ? G.TEAM_NAMES[s] : this.nameOf(this.find(s)!));
   }
 
   // ---- water in the air ----
@@ -704,7 +708,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       let f = p.away ? K.AWAY : 0;
       if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.weapon.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.weapon.gun);
       const style = p.bot ? this.crew!.style(p) : undefined;
-      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(style ? { style } : {}) } : {}), color: p.color, team: p.team, splats: p.splats, ...(p.fate === 'splat' ? { out: 1 as const } : {}), f, life: p.life, ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(style ? { style } : {}) } : {}), color: p.color, team: p.team, splats: p.splats, ...(p.fate === 'splat' ? { out: 1 as const } : {}), ...(this.phase.is('over') && !this.teams ? { place: placeOf(this.players, p, q => this.stood(q)) } : {}), f, life: p.life, ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const { ring } = this;
     const fight: K.View = {

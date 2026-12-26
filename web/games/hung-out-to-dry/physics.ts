@@ -86,29 +86,66 @@ export const lean = (body: Pick<Body, 'w' | 'roll' | 'side'>) => {
 export const boosting = (body: Pick<Body, 'dry' | 'fuel'>, controls: Control) =>
   controls.boost && !body.dry && body.fuel > 0;
 
-/** One tick, in place. True if it crashed. */
-export function step(body: Body, controls: Control, dt: number): boolean {
-  // Over the edge and over the top, the controls are eased out of the player's hands.
-  const far = Math.hypot(body.x, body.z);
-  const edge = clamp((far - EDGE) / SOFT, 0, 1);
+/** Over the edge and over the top, the controls are eased out of the player's hands. */
+function steering(body: Body, stick: number) {
+  const edge = clamp((Math.hypot(body.x, body.z) - EDGE) / SOFT, 0, 1);
+  if (!edge) return stick;
+  const home = clamp(-turn(Math.atan2(body.x, body.z) - body.yaw) * 2, -1, 1);
+  return stick + (home - stick) * edge;
+}
+function climbing(body: Body, stick: number) {
   const high = clamp((body.y - CEILING) / 40, 0, 1);
-  let stickX = controls.x;
-  let stickY = controls.y;
-  if (edge) stickX += (clamp(-turn(Math.atan2(body.x, body.z) - body.yaw) * 2, -1, 1) - stickX) * edge;
-  if (high) stickY += (-0.5 - stickY) * high;
-  if (body.roll > 0) body.roll = Math.max(0, body.roll - dt);
-  else if (controls.roll) {
-    body.roll = ROLL_REST;
-    body.side = controls.x < -0.1 ? -1 : controls.x > 0.1 ? 1 : body.side;
+  return high ? stick + (-0.5 - stick) * high : stick;
+}
+/** A roll goes on by itself, to the side it is steered as it begins, or else the last one. */
+function roll(body: Body, controls: Control, dt: number) {
+  if (body.roll > 0) {
+    body.roll = Math.max(0, body.roll - dt);
+    return;
   }
-  const boosts = boosting(body, controls);
-  if (boosts) {
+  if (!controls.roll) return;
+  body.roll = ROLL_REST;
+  if (controls.x < -0.1) body.side = -1;
+  else if (controls.x > 0.1) body.side = 1;
+}
+/** Uses up the boost or fills it again. True if it is on. */
+function burn(body: Body, controls: Control, dt: number) {
+  if (boosting(body, controls)) {
     body.fuel = Math.max(0, body.fuel - dt / FUEL);
     if (!body.fuel) body.dry = true;
-  } else {
-    body.fuel = Math.min(1, body.fuel + dt / REFUEL);
-    if (body.fuel >= DRY) body.dry = false;
+    return true;
   }
+  body.fuel = Math.min(1, body.fuel + dt / REFUEL);
+  if (body.fuel >= DRY) body.dry = false;
+  return false;
+}
+/** What it runs into where it is now. True if it crashed. */
+function touch(body: Body, dt: number) {
+  if (body.y > 45 + 60 && body.y > ground(body.x, body.z) + 20) return false;
+  if (blocked(body.x, body.y, body.z, 1.6)) return true;
+  const floor = ground(body.x, body.z);
+  // The sea is kind: it only pushes up.
+  if (floor < 0.2 && body.y < SKIM) {
+    body.y = SKIM;
+    body.pitch = Math.max(body.pitch, 0.06);
+    return false;
+  }
+  if (body.y >= floor + CLEAR) return false;
+  // It slides over what isn't too steep.
+  const ahead = ground(body.x - Math.sin(body.yaw) * 5, body.z - Math.cos(body.yaw) * 5);
+  const slope = Math.atan((ahead - floor) / 5);
+  if (slope - body.pitch > SCRAPE || floor + CLEAR - body.y > 4) return true;
+  body.y = Math.max(floor, 0) + CLEAR;
+  body.pitch = Math.max(body.pitch, slope + 0.04);
+  body.v = Math.max(CRUISE * 0.6, body.v - 30 * dt);
+  return false;
+}
+/** One tick, in place. True if it crashed. */
+export function step(body: Body, controls: Control, dt: number): boolean {
+  const stickX = steering(body, controls.x);
+  const stickY = climbing(body, controls.y);
+  roll(body, controls, dt);
+  const boosts = burn(body, controls, dt);
   const turning = (-stickX * TURN) / (1 + body.n * WIDE);
   body.w += (turning - body.w) * (1 - Math.exp(-dt * (Math.abs(stickX) > 0.05 ? TURN_IN : TURN_OUT)));
   body.yaw = turn(body.yaw + body.w * dt);
@@ -123,20 +160,5 @@ export function step(body: Body, controls: Control, dt: number): boolean {
   body.x += (noseX * level * body.v - noseZ * slip) * dt;
   body.z += (noseZ * level * body.v + noseX * slip) * dt;
   body.y += Math.sin(body.pitch) * body.v * dt;
-  if (body.y > 45 + 60 && body.y > ground(body.x, body.z) + 20) return false;
-  if (blocked(body.x, body.y, body.z, 1.6)) return true;
-  // The sea is kind: it only pushes up.
-  const floor = ground(body.x, body.z);
-  if (floor < 0.2 && body.y < SKIM) {
-    body.y = SKIM;
-    body.pitch = Math.max(body.pitch, 0.06);
-    return false;
-  }
-  if (body.y >= floor + CLEAR) return false;
-  const rise = (ground(body.x + noseX * 5, body.z + noseZ * 5) - floor) / 5;
-  if (Math.atan(rise) - body.pitch > SCRAPE || floor + CLEAR - body.y > 4) return true;
-  body.y = Math.max(floor, 0) + CLEAR;
-  body.pitch = Math.max(body.pitch, Math.atan(rise) + 0.04);
-  body.v = Math.max(CRUISE * 0.6, body.v - 30 * dt);
-  return false;
+  return touch(body, dt);
 }

@@ -211,6 +211,20 @@ A water fight for last one, or last side, dry on an island of national parks: ju
 - `node scripts/splashdown-band.ts` in `web/` writes what each of those instruments sounds like, alone and together, as `.wav` files, and says whether it is in key and in time. `node scripts/splashdown-band-looks.ts` draws them all, and every way of sitting.
 - `node scripts/splashdown-visit.ts <folder> <plan>` plays it in a real browser and goes where a plan says, to look at something or measure the frame rate, and `node scripts/splashdown-soak.ts` plays whole matches of robots to see how long they last and what they cost. Both say how at the top. The other `scripts/splashdown-*.ts` draw the models, toys, animals, visitors, places dressed for the day, wave and pictures, and play the music.
 
+## Moving Day
+
+<img src="web/games/moving-day/icon.svg" width="64" height="64" alt="">
+
+One to eight movers empty a house together before the truck leaves. The customer takes broken windows and battered furniture out of the pay.
+
+- Walk with WASD or the arrows. Space, E or a click grabs or lets go. Shift, F or right-click heaves. Q and R or the mouse wheel turn what you carry.
+- On a controller walk with the left stick or D-pad, grab with A, heave with X or RT and turn with LB or RB. On touch screens drag on the left to walk and tap Grab or Heave on the right. Turn appears when you carry something alone.
+- Take opposite ends of a sofa. A second pair of hands makes it quicker to move. Hold Heave with a small thing and let go to throw it. Leave it at rest in the truck for it to count.
+- Once half the job by value is aboard or only 45 seconds remain, grab the cab door to drive off. That gives everyone five seconds to get aboard or pull the driver out. The invoice shows the cost of leaving anyone behind.
+- In `web/games/moving-day`, `rules.ts` has the settings and prices, `match.ts` deals the furniture and runs the clock, and `bill.ts` works out the pay. `robot.ts` drives the other movers and `pets.ts` looks after the animals.
+- To add a house, follow `houses/number-9.ts`. Lay out the rooms, walls, openings and stairs with `houses/build.ts`, mark where each kind of furniture fits and link the routes to the truck. Append its name in `houses/names.ts` and its house in `houses/index.ts` in the same order. Check the routes with `houses.test.ts`.
+- The server and `predict.ts` both step `physics.ts`. Keep it deterministic given the same world, house, controls and time step. Deal any surprises on the server and send them in the world.
+
 ## Hung Out to Dry
 
 <img src="web/games/hung-out-to-dry/icon.svg" width="64" height="64" alt="">

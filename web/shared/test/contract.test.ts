@@ -42,6 +42,10 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     play: 'play', roster: players, ack, robots: { robots: 3 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), hit: seq % 60 === 3 }],
   },
+  'moving-day': {
+    play: 'play', roster: v => v.world.movers, ack, robots: { robots: 7 }, colors: true,
+    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), grab: seq % 60 === 3, heave: seq % 90 > 70, turn: way(seq, id) }],
+  },
 };
 /** Known to be broken. Un-todo each when it is mended. */
 const TODO: Record<string, string[]> = {

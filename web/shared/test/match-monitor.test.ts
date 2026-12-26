@@ -12,6 +12,7 @@ const settings: Record<string, Settings> = {
   splashdown: { fill: 0, party: 1 },
   'night-shift': { map: 0 },
   'hung-out-to-dry': { robots: 0 },
+  'moving-day': { robots: 0 },
   jailbreak: { robots: 0 },
 };
 for (const [id, options] of Object.entries(settings)) test(`${id} can be monitored without taking a view or making a journal file`, t => {

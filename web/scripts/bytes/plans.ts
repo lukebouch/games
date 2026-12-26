@@ -86,6 +86,14 @@ export const PLANS: Plan[] = [
     script: r => { const m = wander(r, 2); return every(phase('play'), seq => { const { dx, dy } = m(); return { a: 'run', k: [SD.pack(seq, SD.tidy({ b: SD.holding(PISTOL) | (seq % 1200 > 1190 ? SD.JUMP : 0), side: dx, fwd: dy, yaw: seq / 300, pitch: -0.2 }))] }; }); },
   },
   {
+    game: 'moving-day', settings: { house: 0, robots: 7, notes: 0 }, people: 1,
+    how: '1 person walks, grabs, turns and heaves with 7 robots at Number 9, without a customer note.',
+    script: r => {
+      const move = wander(r), grab = sometimes(r, .02), heave = sometimes(r, .1, 30);
+      return every(phase('play'), seq => ({ seq, ...move(), grab: grab(), heave: heave(), turn: r() < .01 ? 1 : 0 }));
+    },
+  },
+  {
     game: 'night-shift', settings: {}, people: 8,
     how: '8 people with scripted browsers (wander, grab, pose and light switches): Night Shift has no robot thieves, only a robot guard for a guard who is away. The first person in turn is the guard.',
     script: r => { const m = wander(r), a = sometimes(r, 0.15, 30), b = sometimes(r, 0.03, 10), c = sometimes(r, 0.005, 2); let aim = 0; const s: Script = every(phase('play'), seq => ({ seq, ...m(), a: a(), b: b(), c: c(), aim: guard ? aim += (r() - 0.5) * 0.2 : null })); let guard = false; return { ...s, view: (_c, _v, own) => { guard = own?.role === 'guard'; } }; },

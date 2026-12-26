@@ -4,6 +4,7 @@ import type { ServerGame } from '../shared/server/match.ts';
 export const games: ServerGame[] = [
   (await import('./paintball/match.ts')).paintball,
   (await import('./splashdown/match.ts')).splashdown,
+  (await import('./moving-day/match.ts')).movingDay,
   (await import('./boom-party/match.ts')).boomParty,
   (await import('./hung-out-to-dry/match.ts')).hungOutToDry,
   (await import('./night-shift/match.ts')).nightShift,

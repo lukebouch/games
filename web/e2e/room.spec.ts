@@ -12,6 +12,7 @@ test('every game on the shelf has a row here', async ({ visit }) => {
   const g = await visit();
   await create(g);
   const names = await g.page.locator('#shelf button b').allTextContents();
+  expect(names.slice(0, 3)).toEqual(['Paintball', 'Splashdown', 'Moving Day']);
   expect(names.sort()).toEqual(GAMES.map(r => r.name).sort());
   for (const r of GAMES) await expect(card(g, r.name)).toBeEnabled();
 });

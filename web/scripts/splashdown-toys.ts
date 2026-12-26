@@ -2,89 +2,48 @@
 // splat them
 // node scripts/splashdown-toys.ts                       pictures of all of them, at rest and as they go off
 // node scripts/splashdown-toys.ts gnome:3 'old telly'   only of these, `gnome:3` after three splats already
-// The pictures go in node_modules/.cache/splashdown. The page is games/splashdown/toys/page.ts.
-import { mkdirSync } from 'node:fs';
+// The pictures go in node_modules/.cache/splashdown, or OUT. AGES is how long after a splat each is drawn, in seconds,
+// -1 being before it. The page is games/splashdown/toys/page.ts.
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
+import { cache, folder, load, onPage, serveBare, shoot, type Look } from './browser.ts';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-const out = process.env.OUT ?? join(root, 'node_modules/.cache/splashdown');
 const only = process.argv.slice(2);
-mkdirSync(out, { recursive: true });
-const body = `<!doctype html><title>Splashdown toys</title><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'games/splashdown/toys/page.ts')}"></script>`;
-const vite = await createServer({
-  configFile: join(root, 'vite.config.ts'),
-  server: { port: 0, watch: null, hmr: false },
-  logLevel: 'warn',
-  plugins: [
-    {
-      name: 'toys',
-      configureServer(s) {
-        s.middlewares.use('/splashdown-toys', (_, res) => {
-          res.setHeader('content-type', 'text/html');
-          res.end(body);
-        });
-      },
-    },
-  ],
-});
-await vite.listen();
-const url = vite.resolvedUrls!.local[0] + 'splashdown-toys';
-if (only[0] === 'open') {
-  console.log(url);
-} else {
-  const browser = await chromium.launch({
-    args: [
-      '--ignore-gpu-blocklist',
-      '--enable-unsafe-swiftshader',
-      '--mute-audio',
-      ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []),
-    ],
-  });
-  try {
-    const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
-    let failed: (e: Error) => void = () => {};
-    const broken = new Promise<never>((_, no) => {
-      failed = no;
-    });
-    broken.catch(() => {});
-    page.on('pageerror', e => failed(e));
-    page.on('console', m => {
-      if (m.type() === 'error') console.error(m.text());
-    });
-    const open = async () => {
-      await page.goto(url);
-      await Promise.race([broken, page.waitForFunction('!!window.toys', null, { timeout: 30_000 })]);
-    };
-    const ages = (process.env.AGES ?? '-1,0.25,0.9,2.5').split(',').map(Number);
-    await open();
+const look: Look = {
+  name: 'splashdown-toys',
+  title: 'Splashdown toys',
+  files: ['games/splashdown/toys/page.ts'],
+  ready: 'toys',
+  size: [1600, 1100],
+  patience: 30_000,
+  strict: true,
+};
+/** Rows of toys in a picture. */
+const ROWS = 6;
+
+async function takePictures() {
+  const out = folder(process.env.OUT ?? cache);
+  const ages = (process.env.AGES ?? '-1,0.25,0.9,2.5').split(',').map(Number);
+  await onPage(look, async (page, url) => {
+    const save = (name: string) => shoot(page, join(out, `toys-${name}.png`));
     console.log('Boxes:', await page.evaluate(() => window.toys!.counts()));
     const all = only.length ? only : await page.evaluate(() => window.toys!.names);
-    const save = async (name: string) => {
-      const path = join(out, `toys-${name}.png`);
-      await page.screenshot({ path });
-      console.log(path);
-    };
     if (!only.length) {
-      await open();
+      await load(page, url, look);
       await page.evaluate(() => window.toys!.whole());
       await save('all');
     }
-    for (let i = 0; i < all.length; i += 6) {
-      await open();
-      await page.evaluate(([rows, ages]) => window.toys!.sheet(rows, ages, 2), [
-        all.slice(i, i + 6).map(a => {
-          const [name, hits] = a.split(':');
-          return { name, hits: Number(hits ?? 0) };
-        }),
-        ages,
-      ] as const);
-      await save(String(i / 6 + 1));
+    for (let i = 0; i < all.length; i += ROWS) {
+      const rows = all.slice(i, i + ROWS).map(toy => {
+        const [name, hits = 0] = toy.split(':');
+        return { name, hits: Number(hits) };
+      });
+      // A sheet can only be laid out on a page nothing has been on yet.
+      await load(page, url, look);
+      await page.evaluate(([rows, ages]) => window.toys!.sheet(rows, ages, 2), [rows, ages] as const);
+      await save(String(i / ROWS + 1));
     }
-  } finally {
-    await browser.close();
-    await vite.close();
-  }
+  });
 }
+
+if (only[0] === 'open') console.log((await serveBare(look)).url);
+else await takePictures();

@@ -22,6 +22,8 @@ export type Still = {
 };
 /** Lower than any sea. */
 export const DRY = -1000;
+/** The surface at a spot just now, or null where it is dry. */
+export type WaterAt = (x: number, z: number) => Surface | null;
 
 export class Run {
   readonly bed: Bed;

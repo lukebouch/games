@@ -105,6 +105,37 @@ const ROWS: Row[] = [
     pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
+  {
+    id: 'doodle-dash', name: 'Doodle Dash', play: 'play', wait: 15,
+    ready: async (g, how) => {
+      const btn = g.page.locator('.dd-choice-btn').first();
+      if (await btn.isVisible({ timeout: 3000 }).catch(() => false)) {
+        if (how === 'touch') await btn.tap(); else await btn.click();
+      }
+    },
+    keys: async (g, s) => {
+      if (s.view.drawer === g.id) {
+        const box = await g.page.locator('.dd-canvas').boundingBox();
+        if (!box) return;
+        await g.page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.4);
+        await g.page.mouse.down();
+        await g.page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.6, { steps: 6 });
+        await g.page.mouse.up();
+      } else {
+        await g.page.locator('.dd-input').fill('sun');
+        await g.page.locator('.dd-input').press('Enter');
+      }
+    },
+    touch: async (g, s) => {
+      if (s.view.drawer === g.id) {
+        await finger(g, [0.3, 0.45], [0.6, 0.55], 300);
+      } else {
+        await g.page.locator('.dd-input').fill('sun');
+        await g.page.locator('.dd-send').tap();
+      }
+    },
+    heard: (s, id) => s.view.phase === 'play' && (s.view.drawer === id ? s.view.draw.length > 0 : s.view.chat.some((m: any) => m.who === id)),
+  },
 ];
 /** What npm run new gives a new game, which isn't on the shelf itself. */
 export const TEMPLATE: Row[] = [

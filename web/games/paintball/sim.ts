@@ -3,7 +3,10 @@
 // maps: all, small, large, or a list such as 0,8 or old,alpine. modes: all, or a list such as battle,ffa,hill,king,flag,elimination,last,attack or 0,2.
 // crowd: few, normal, lots, or how many play. skill: 0 to 2. guns: own (each robot's choice), one gun for all (pistol), or one side's
 // against the other's (pistol-rifle), which swap sides every other match and, without teams, are dealt out alternately. Matches are by day unless night is asked for.
-// Every match of a map and mode has its own seed, so a run is the same every time. Learning a map happens once, before its first match.
+// Every match of a map and mode has its own seed, so a run is the same every time. Learning a map happens once, before its first match. Maps are played three at a time.
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { PaintballMatch, paintball } from './match.ts';
@@ -257,8 +260,15 @@ function report(title: string, t: Tally, mode: number) {
 }
 
 const total = tally();
-console.log(`${runs} matches each, ${crowd} crowd, ${['easy', 'normal', 'hard'][skill]} robots, guns: ${forced ? forced.map(g => NAMES[g]).join(' against ') : 'their own'}${time ? ', at night' : ''}`);
-for (const map of maps) {
+const add = (t: Tally) => {
+  for (const k of ['shots', 'hits', 'mates', 'tossed', 'fights', 'flips', 'matches', 'players'] as const) total[k] += t[k];
+  total.given.grenade += t.given.grenade; total.given.sentry += t.given.sentry;
+  for (let g = 0; g < G.GUNS.length; g++) { total.lives[g] += t.lives[g]; total.splats[g] += t.splats[g]; total.outs[g] += t.outs[g]; total.alive[g] += t.alive[g]; t.bands[g].forEach((n, i) => total.bands[g][i] += n); }
+};
+/** With several maps, each is played by a process of its own, which prints its part and hands over what it counted. */
+const part = !!process.send;
+if (!part) console.log(`${runs} matches each, ${crowd} crowd, ${['easy', 'normal', 'hard'][skill]} robots, guns: ${forced ? forced.map(g => NAMES[g]).join(' against ') : 'their own'}${time ? ', at night' : ''}`);
+function playMap(map: number) {
   const a = now();
   guideOf(worldOf(map), Infinity);
   const w = worldOf(map), far = w.spawns.map(s => Math.hypot(s.x - w.zone.x, s.z - w.zone.z));
@@ -267,12 +277,34 @@ for (const map of maps) {
     const t = tally();
     for (let r = 0; r < runs; r++) play(map, mode, r, t);
     report(`${G.MAP_NAMES[map]}, ${MODE_NAMES[mode]}`, t, mode);
-    for (const k of ['shots', 'hits', 'mates', 'tossed', 'fights', 'flips', 'matches', 'players'] as const) total[k] += t[k];
-    total.given.grenade += t.given.grenade; total.given.sentry += t.given.sentry;
-    for (let g = 0; g < G.GUNS.length; g++) { total.lives[g] += t.lives[g]; total.splats[g] += t.splats[g]; total.outs[g] += t.outs[g]; total.alive[g] += t.alive[g]; t.bands[g].forEach((n, i) => total.bands[g][i] += n); total.dist[g].push(...t.dist[g]); }
+    add(t);
   }
 }
-if (maps.length * modes.length > 1) {
+async function elsewhere(map: number) {
+  const args = process.argv.slice(2), said: string[] = [];
+  args[1] = String(map);
+  const child = fork(fileURLToPath(import.meta.url), args, { stdio: ['ignore', 'pipe', 'inherit', 'ipc'] });
+  let counted: Tally | undefined;
+  child.stdout!.setEncoding('utf8').on('data', (s: string) => said.push(s));
+  child.on('message', m => { counted = m as Tally; });
+  const [code] = await once(child, 'close');
+  if (code || !counted) throw new Error(`${G.MAP_NAMES[map]} stopped partway (${code})`);
+  return { said: said.join(''), counted };
+}
+if (maps.length === 1) playMap(maps[0]);
+else {
+  // Three at once, as with the tests, so that it doesn't take over the computer. They are printed in the order asked for.
+  const left = maps.map((map, i) => ({ map, i })), done: Awaited<ReturnType<typeof elsewhere>>[] = [];
+  let shown = 0;
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    for (let next = left.shift(); next; next = left.shift()) {
+      done[next.i] = await elsewhere(next.map);
+      for (; done[shown]; shown++) { process.stdout.write(done[shown].said); add(done[shown].counted); }
+    }
+  }));
+}
+if (part) { process.send!(total); process.disconnect?.(); }
+else if (maps.length * modes.length > 1) {
   console.log('\nAll guns over everything above');
   console.log(`  robots hit with ${pct(total.hits, total.shots)} of ${total.shots} shots, ${total.mates} on teammates; ${f1(total.tossed / total.matches)} grenades a match; ${pct(total.flips, total.fights)} of ${total.fights} fights on a foe lost within the second`);
   console.log(`  ${f2(total.given.grenade / total.players)} grenades and ${f2(total.given.sentry / total.players)} sentries a player a match`);

@@ -7,13 +7,13 @@ import {
   FALL,
   NEAR,
   RISE,
-  Tension,
   dangerWeight,
   gameWeight,
   intensity,
   nearness,
   streakWeight,
-} from './tension.ts';
+} from '../../engine/screen/tension.ts';
+import { Tension } from './tension.ts';
 import { layersFor, SONGS } from './music.ts';
 import { MAP_NAMES, OVER, SOLO, type Settings } from './rules.ts';
 import { paintball } from './match.ts';

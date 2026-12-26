@@ -3,8 +3,10 @@ import type { PerspectiveCamera } from 'three';
 import type { Own, Phase } from './protocol.ts';
 import { ticks } from '../../engine/numbers.ts';
 
-/** The server keeps playing under the first menu. Give the player their view
- * and warnings back at least a second before their shield runs down. */
+/**
+ * The server keeps playing under the first menu. Give the player their view and warnings back at least a second before
+ * their shield runs down.
+ */
 export function safeToVisit(phase: Phase, own: Own, sheltered: boolean) {
   if (phase === 'over' || own.out || own.back !== undefined || own.outside !== undefined) return false;
   return phase === 'ready' || sheltered || (own.shield ?? 0) > ticks(1);
@@ -14,8 +16,10 @@ type Point = [number, number, number];
 type Shot = [from: Point, to: Point, look: Point, fov: number, panTo?: Point];
 type Visit = { light: string; shots: [Shot, Shot] };
 
-/** The landmark comes first. A second camera finds a different corner of the map
- * if the player stays to browse the guns and controls. Positions are in metres. */
+/**
+ * The landmark comes first. A second camera finds a different corner of the map if the player stays to browse the guns
+ * and controls. Positions are in metres.
+ */
 export const VISITS: Record<string, Visit> = {
   'Old Town': {
     light: 'Golden afternoon',
@@ -113,7 +117,11 @@ export function visitFor(name: string, night: boolean) {
   return night && day ? (NIGHTS[name] ?? { light: 'Night', shots: day.shots }) : day;
 }
 
+/** Seconds that a shot lasts, and of dipping to dark at either end of it. */
 const DURATION = 15;
+const DIP = 0.42;
+/** How far through a shot the one that is held still is. */
+const HELD = 0.56;
 
 /** Cut under a short dip to dark. Hold a single composed view for reduced motion. */
 export function arrival(
@@ -124,29 +132,39 @@ export function arrival(
   height: number,
   still: boolean,
 ) {
-  const phase = still ? 0.56 : (seconds % DURATION) / DURATION;
+  const phase = still ? HELD : (seconds % DURATION) / DURATION;
   const [from, to, look, fov, pan = look] = visit.shots[still ? 0 : Math.floor(seconds / DURATION) % 2];
   const t = phase * (0.38 + 0.62 * phase * (3 - 2 * phase));
   const p = camera.position;
-  p.set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t);
-  const x = look[0] + (pan[0] - look[0]) * t;
-  const y = look[1] + (pan[1] - look[1]) * t;
-  const z = look[2] + (pan[2] - look[2]) * t;
+  p.set(...along(from, to, t));
+  const [x, y, z] = along(look, pan, t);
   camera.lookAt(x, y, z);
-  // Shift the optical centre into the unobstructed part of the frame. A
-  // narrower stage needs a wider angle to keep the whole landmark in sight.
-  // Match the stacked and compact layouts in arrival.css, including a short
-  // desktop window where the toolbar takes much of the available height.
-  const portrait = (width < 640 && height >= width * 0.96) || (width < 480 && height >= 300);
-  const side = portrait
-    ? 0
-    : width < 480
-      ? width * 0.6
-      : Math.min(width * 0.48, Math.max(310, Math.min(424, width * 0.31)) + width * 0.034);
-  const scale = portrait ? 2.16 : Math.max(1.04, (1.19 * height) / (width - side));
-  camera.fov = (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) * scale);
-  camera.setViewOffset(width, height, side * 0.5, (portrait ? 0.27 : 0.042) * height, width, height);
+  frame(camera, fov, width, height);
   const focus = Math.hypot(p.x - x, p.y - y, p.z - z);
-  const dip = Math.max(0, 1 - (Math.min(phase, 1 - phase) * DURATION) / 0.42);
+  const dip = Math.max(0, 1 - (Math.min(phase, 1 - phase) * DURATION) / DIP);
   return { focus, dip: seconds < 0.5 ? 0 : dip * dip * (3 - 2 * dip) };
+}
+const along = (from: Point, to: Point, t: number): Point => [
+  from[0] + (to[0] - from[0]) * t,
+  from[1] + (to[1] - from[1]) * t,
+  from[2] + (to[2] - from[2]) * t,
+];
+/**
+ * Shifts the optical centre into the unobstructed part of the frame. A narrower stage needs a wider angle to keep the
+ * whole landmark in sight.
+ */
+function frame(camera: PerspectiveCamera, fov: number, width: number, height: number) {
+  const side = menuSide(width, height);
+  const scale = side ? Math.max(1.04, (1.19 * height) / (width - side)) : 2.16;
+  camera.fov = (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) * scale);
+  camera.setViewOffset(width, height, side * 0.5, (side ? 0.042 : 0.27) * height, width, height);
+}
+/**
+ * How much of the width the menu takes at the side, or 0 if it lies underneath. As the stacked and compact layouts in
+ * arrival.css have it, including a short desktop window where the toolbar takes much of the available height.
+ */
+function menuSide(width: number, height: number) {
+  if ((width < 640 && height >= width * 0.96) || (width < 480 && height >= 300)) return 0;
+  if (width < 480) return width * 0.6;
+  return Math.min(width * 0.48, Math.max(310, Math.min(424, width * 0.31)) + width * 0.034);
 }

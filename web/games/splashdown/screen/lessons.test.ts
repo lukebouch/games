@@ -4,7 +4,8 @@ import * as G from '../fight/numbers.ts';
 import * as K from '../fight/messages.ts';
 import * as P from '../fight/guns.ts';
 import { Kit } from '../../../engine/kit.ts';
-import { LESSONS, Lessons, climbable, lessonsIn, words, type Lesson, type Now } from './lessons.ts';
+import { climbable } from '../../../engine/screen/lessons.ts';
+import { LESSONS, Lessons, lessonsIn, words, type Lesson, type Now } from './lessons.ts';
 
 const NOW: Now = {
   gun: G.RIFLE,

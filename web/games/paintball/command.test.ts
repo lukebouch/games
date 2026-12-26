@@ -1,19 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heldOf } from './held.ts';
 import { Command, sector } from './command.ts';
 import { ORDERS } from './protocol.ts';
 import { read } from './wire.ts';
-
-test('letting go of one of two keys that do the same leaves it held', () => {
-  const keys = new Set(['KeyC', 'ShiftLeft', 'KeyW', 'ArrowUp']);
-  keys.delete('ShiftLeft');
-  keys.delete('KeyW');
-  assert.deepEqual([...heldOf(keys)].sort(), ['crouch', 'u']);
-});
-test('Ctrl does nothing, as Ctrl and W closes the tab', () => {
-  assert.ok(!heldOf(['ControlLeft', 'ControlRight']).has('crouch'));
-});
 
 test('relative mouse movement accumulates and losing eligibility cancels a pending order', () => {
   const wheel = new Command();

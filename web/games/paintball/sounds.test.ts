@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kit as AudioKit } from '../../shared/client/audio.ts';
 import { C, Kit } from '../../engine/kit.ts';
-import * as S from './sounds.ts';
+import * as S from '../../engine/screen/gun-sounds.ts';
 import { acoustics, arenaAudio, nearPass } from '../../engine/spatial.ts';
 
 const ear = { x: 0, y: 1.5, z: 0, yaw: 0, pitch: 0 };

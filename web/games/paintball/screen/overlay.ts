@@ -1,0 +1,163 @@
+// What is written over the field for a frame, and what the buttons on a touch screen are for now.
+import { aimedAt } from '../../../engine/behind.ts';
+import { coasterWords } from '../../../engine/screen/rails.ts';
+import { relabel } from '../../../engine/screen/stage.ts';
+import { baseAt, liftAt } from '../../../engine/world.ts';
+import { forDevice } from '../../../kit/input/device.ts';
+import { clamp } from '../../../kit/math.ts';
+import { colorOf } from '../look.ts';
+import { isGun, reaches, spreadOf, type Body, type Weapon } from '../physics.ts';
+import type { FlagView, Vec } from '../protocol.ts';
+import { GRENADE, GUNS, RIFLE, RPG, SENTRY, TEAM_COLORS, type Item } from '../rules.ts';
+import type { Play } from './play.ts';
+
+const COASTER = 'Canyon Coaster';
+/** What the button that zooms does with something else in hand. */
+const ZOOMS: Partial<Record<Item, string>> = { [GRENADE]: 'Throw', [SENTRY]: 'Place', [RPG]: 'Map' };
+/** How far inside the screen's edges a marker is kept, in pixels: at the sides, and at the top at most. */
+const PAD = 46;
+const TOP = 120;
+
+type Size = { w: number; h: number };
+
+export class Overlay {
+  private readonly play: Play;
+  private readonly at = { x: 0, y: 0, z: 0 };
+  constructor(play: Play) {
+    this.play = play;
+  }
+  draw(now: number, w: number, h: number) {
+    const { play } = this;
+    const aim = this.aim({ w, h });
+    play.names.draw(now, w, h, aim);
+    play.map.draw(now);
+    this.markPlaces({ w, h });
+    this.write(now, h, aim);
+    if (play.match.spectating) play.spectator.hint();
+    this.labelZones();
+  }
+  /** Where a ball would go, from the middle of the screen. Facing yourself there is nothing to aim at. */
+  private aim({ w, h }: Size) {
+    const { ahead, eyes, match, shots } = this.play;
+    if (!ahead.me || eyes.back <= 0) return { x: 0, y: 0 };
+    if (eyes.cam.yaw !== eyes.eye.yaw) return null;
+    const hit = aimedAt(match.world, eyes.eye, shots.targets());
+    const { at } = this;
+    return eyes.project(hit.x, hit.y, hit.z, w, h, at) ? { x: at.x - w / 2, y: at.y - h / 2 } : null;
+  }
+
+  // ---- markers over places ----
+
+  /** The hill, or else each flag. */
+  private markPlaces(size: Size) {
+    const { match, spectator, flags, hud } = this.play;
+    const { hill, phase, round, flags: carried } = match.view;
+    const seen = phase !== 'over' && (!round || phase === 'play') && !(match.spectating && !spectator.watching);
+    if (hill && seen) {
+      const { x, y, z } = match.world.zone;
+      this.mark(0, [x, y + 2.2, z], flags.hillColour(hill), '', size);
+      return;
+    }
+    for (const i of [0, 1]) {
+      const f = carried?.[i];
+      if (!f || !seen || this.isUnderEye(f)) hud.mark(i, null);
+      else this.markFlag(i, f, size);
+    }
+  }
+  /** You know where the one on your own back is, or on theirs whom you watch. */
+  private isUnderEye(f: FlagView) {
+    const { match, spectator } = this.play;
+    return f.by === match.myId || (match.spectating && !!f.by && f.by === spectator.watching);
+  }
+  private markFlag(i: number, f: FlagView, size: Size) {
+    const d = this.play.flags.carrier(f);
+    const [x, y, z] = d ? [d.x, d.y, d.z] : f.p;
+    this.mark(i, [x, y + (f.by ? 3.2 : 2.9), z], TEAM_COLORS[i], flagWords(f), size);
+  }
+  /** Puts marker `i` over a place, kept on the screen. */
+  private mark(i: number, [px, py, pz]: Vec, c: string, label: string, { w, h }: Size) {
+    const { eyes, hud } = this.play;
+    const { cam } = eyes;
+    const { at } = this;
+    const dx = px - cam.x;
+    const dz = pz - cam.z;
+    if (!eyes.project(px, py, pz, w, h, at)) {
+      at.x = dx * Math.cos(cam.yaw) - dz * Math.sin(cam.yaw) >= 0 ? w : 0;
+      at.y = h * 0.55;
+    }
+    const x = clamp(at.x, PAD, w - PAD);
+    const y = clamp(at.y, Math.min(TOP, h * 0.25), h - PAD * 2.4);
+    const away = Math.round(Math.hypot(dx, py - 1.2 - cam.y, dz));
+    hud.mark(i, { x, y, edge: x !== at.x || y !== at.y, c, label: `${label}${away} m` });
+  }
+
+  // ---- words ----
+
+  private write(now: number, h: number, aim: { x: number; y: number } | null) {
+    const { match, ahead, eyes, input, spectator, onlooker, board, cards, camera, dark, hud, night } = this.play;
+    const m = ahead.me;
+    const { view, world } = match;
+    const coaster = m && coasterWords(COASTER, world, m, view.players, view.tick);
+    const bare = m?.down ? bareWords(m) : null;
+    const lift = !!m && !!liftAt(world, m.x, m.y, m.z);
+    const change = m && cards.pickable && !input.menu && !cards.up ? forDevice(CHANGE) : null;
+    hud.update({
+      bare,
+      lesson: this.play.teacher.words(now, !!coaster || !!bare || lift, !!change),
+      coaster,
+      v: view,
+      gap: m && isGun(input.item) ? eyes.across(spreadOf(m), h) : 0,
+      aim,
+      own: match.own,
+      now,
+      myId: match.myId,
+      spectating: match.spectating,
+      gun: m?.gun ?? RIFLE,
+      item: input.item,
+      scoped: camera.throughScope,
+      wide: camera.rifling,
+      thermal: camera.peering,
+      heat: dark.heat(),
+      light: night ? !!dark.mine : null,
+      ammo: m?.ammo ?? 0,
+      reload: m?.reload ?? 0,
+      hopper: m?.hopper ?? GUNS[RIFLE].hopper,
+      refill: m?.refill ?? 1,
+      alive: !!m,
+      watching: spectator.watching,
+      auto: spectator.auto,
+      scores: input.scores || board.up,
+      cam: !!onlooker.chased,
+      watch: onlooker.choice,
+      change,
+      safe: !!m && !!baseAt(world, m.x, m.y, m.z),
+      lift,
+      pick: cards.up ? { on: input.gun, keys: input.picking, c: colorOf(match.mine) } : null,
+      settings: this.play.settings,
+    });
+  }
+  private labelZones() {
+    const { zones, input, ahead } = this.play;
+    zones.duck.classList.toggle('on', input.ducking);
+    zones.zoom.classList.toggle('on', input.zoom);
+    if (zones.drop) {
+      const down = !!ahead.me?.down;
+      relabel(zones.drop, down ? 'Pick up' : 'Drop', down ? 'Pick up your gun' : 'Drop your gun');
+    }
+    relabel(zones.zoom, ZOOMS[input.item] ?? 'Zoom');
+  }
+}
+const CHANGE = {
+  keys: 'Press E to change your gun',
+  pad: 'Press LB to change your gun',
+  touch: 'Tap your gun to change it',
+};
+/** How to get back a gun they put down. */
+const bareWords = (m: Body & Weapon) =>
+  reaches(m, m)
+    ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' })} to pick up your gun`
+    : 'No gun: you run twice as fast. Go back to it or to your base for one';
+function flagWords(f: FlagView) {
+  if (f.state === 'carried') return 'Taken ';
+  return f.state === 'dropped' ? `${Math.ceil(f.left ?? 0)}s ` : '';
+}

@@ -1,14 +1,18 @@
 // Stops play to say that their device can't keep up with the lighting they chose, and lowers it if they like. A dialog
 // has the mouse, and a controller, to itself.
 import { button, el } from '../../kit/ui/dom.ts';
-import { LOSES } from '../../engine/easier.ts';
-import { LIGHTING, type Lighting } from '../../engine/lighting.ts';
+import { LOSES } from '../easier.ts';
+import { LIGHTING, type Lighting } from '../lighting.ts';
 
 export class SlowDialog {
-  private dialog = el('dialog', 'pb-slow');
+  private dialog: HTMLDialogElement;
+  private cls: string;
   private answer: ((lower: boolean | null) => void) | null = null;
-  constructor(into: HTMLElement, signal: AbortSignal) {
-    this.dialog.setAttribute('aria-labelledby', 'pb-slow-head');
+  /** `cls` is its class, and starts the names of what is in it. */
+  constructor(into: HTMLElement, cls: string, signal: AbortSignal) {
+    this.cls = cls;
+    this.dialog = el('dialog', cls);
+    this.dialog.setAttribute('aria-labelledby', `${cls}-head`);
     // Esc, or B on a controller, is neither button.
     this.dialog.addEventListener('close', () => this.say(null), { signal });
     into.append(this.dialog);
@@ -32,13 +36,12 @@ export class SlowDialog {
       'ol',
       '',
       ...LIGHTING.filter(l => l !== 'Auto').map(l => {
-        const step = el('li', l === now ? 'now' : l === to ? 'to' : '', el('b', '', l));
-        if (l === now) step.append(el('small', '', 'Now'));
-        if (l === to) step.append(el('small', '', 'Try this'));
-        return step;
+        if (l === now) return el('li', 'now', el('b', '', l), el('small', '', 'Now'));
+        if (l === to) return el('li', 'to', el('b', '', l), el('small', '', 'Try this'));
+        return el('li', '', el('b', '', l));
       }),
     );
-    head.id = 'pb-slow-head';
+    head.id = `${this.cls}-head`;
     this.dialog.replaceChildren(
       head,
       el(
@@ -50,7 +53,7 @@ export class SlowDialog {
       el('p', '', `${to} should run more smoothly. ${LOSES[to]} You can change it back in Settings.`),
       el(
         'div',
-        'pb-slow-do',
+        `${this.cls}-do`,
         button('go', () => this.say(true), `Switch to ${to}`),
         button('', () => this.say(false), `Keep ${now}`),
       ),

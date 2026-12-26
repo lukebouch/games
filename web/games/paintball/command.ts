@@ -1,6 +1,11 @@
+// The wheel of orders for the robots on your side: which one is pointed at, whatever it is pointed with.
 import { ORDERS, type Order } from './protocol.ts';
 
 type Source = 'keys' | 'touch' | 'pad';
+/** Pixels from the middle at which the pointer stops, and within which nothing is chosen, as for a stick at rest. */
+const RIM = 70;
+const REST = 15;
+const STICK_REST = 0.4;
 export const sector = (2 * Math.PI) / ORDERS.length;
 
 /** Relative mouse, drag from touch-down, or absolute stick. Returning to centre cancels. */
@@ -24,11 +29,11 @@ export class Command {
       y += this.y;
     }
     const d = Math.hypot(x, y);
-    const scale = Math.max(1, d / 70);
+    const scale = Math.max(1, d / RIM);
     this.x = x / scale;
     this.y = y / scale;
-    this.selected =
-      d < (source === 'pad' ? 0.4 : 15) ? -1 : (Math.round(Math.atan2(x, -y) / sector) + ORDERS.length) % ORDERS.length;
+    const near = d < (source === 'pad' ? STICK_REST : REST);
+    this.selected = near ? -1 : (Math.round(Math.atan2(x, -y) / sector) + ORDERS.length) % ORDERS.length;
   }
   close(source: Source | null, confirm = false) {
     if (!source || source !== this.source) return;

@@ -1,5 +1,5 @@
-// Which keys do what. Apart from input.ts, which needs a page.
-export const MOVE: Record<string, string> = {
+// Which keys do what wherever people walk about with something in hand. No page is needed here, so it can be tested.
+export const KEYS: Record<string, string> = {
   KeyW: 'u',
   ArrowUp: 'u',
   KeyS: 'd',
@@ -21,11 +21,10 @@ export const MOVE: Record<string, string> = {
   Digit4: 'slot4',
   Digit5: 'slot5',
   Digit6: 'slot6',
-  KeyT: 'light',
   KeyG: 'drop',
   KeyV: 'view',
   KeyY: 'map',
   Tab: 'scores',
 };
-/** What the keys held down amount to. Two keys may do the same thing. */
-export const heldOf = (codes: Iterable<string>) => new Set([...codes].map(c => MOVE[c]));
+/** What the keys held down amount to, by `keys`. Two keys may do the same thing. */
+export const heldOf = (codes: Iterable<string>, keys = KEYS) => new Set([...codes].map(c => keys[c]));

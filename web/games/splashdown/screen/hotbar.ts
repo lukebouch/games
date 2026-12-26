@@ -26,14 +26,10 @@ export type Slots = {
 };
 type Ways = {
   use(i: Item): void;
-  /** Has two of them change places. False if that can't be now. */ swap(from: number, to: number): boolean;
-  /** Draws one, filling the canvas. */ picture(
-    g: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    i: Item,
-    gold: boolean,
-  ): void;
+  /** Has two of them change places. False if that can't be now. */
+  swap(from: number, to: number): boolean;
+  /** Draws one, filling the canvas. */
+  picture(g: CanvasRenderingContext2D, w: number, h: number, i: Item, gold: boolean): void;
 };
 type Cell = {
   li: HTMLElement;
@@ -71,8 +67,21 @@ const LOOSE = 5;
  */
 const NEAR = 1.3;
 const TRUST = 400;
+/** How much nearer another has to be than the one it is over, in slots. */
+const STICKS = 0.15;
+/** How big the picture in each is, in pixels either way. */
+const ART = 144;
+const TIPS = {
+  keys: 'Drag one onto another to swap them',
+  pad: 'D-pad left and right move what you hold',
+  touch: 'Hold one, then drag it to move it',
+};
 /** Whether they have ever moved one, after which nobody tells them how. */
 const known = preference<boolean>(SORTED, false, v => v === true);
+
+/** Which of what is where, and how full each is, to tell whether anything has changed. */
+const rowOf = (slots: readonly (Stowed | null)[]) => slots.map(c => c?.item ?? '-').join();
+const fillOf = (c: Stowed | null) => (c ? `${c.full}${c.left}${c.spare}${+c.gold}` : '');
 
 export class Hotbar {
   readonly root = el('div', 'sd-bar sd-hotbar');
@@ -99,50 +108,45 @@ export class Hotbar {
     this.dot.ariaHidden = 'true';
     this.list.ariaLabel = 'What you carry';
     this.root.append(this.worn, this.tip, this.list, this.dot);
-    this.list.addEventListener(
-      'pointerdown',
-      e => {
-        const i = this.cells.findIndex(c => c.li.contains(e.target as Node));
-        if (i < 0 || this.grip || e.button) return;
-        e.preventDefault();
-        e.stopPropagation();
-        try {
-          this.list.setPointerCapture(e.pointerId);
-        } catch {
-          /* already lifted */
-        }
-        this.take(i, e.pointerId, e.clientX, e.clientY);
-        if (e.pointerType !== 'mouse' && this.grip)
-          (this.grip as Grip).timer = window.setTimeout(() => this.lift(), HOLD);
-      },
-      { signal },
-    );
-    this.list.addEventListener(
+    this.listen(signal);
+  }
+  private listen(signal: AbortSignal) {
+    const { list } = this;
+    /** From the finger or mouse that has hold of something. */
+    const holds = (does: (e: PointerEvent) => void) => (e: PointerEvent) => {
+      if (this.grip?.by === e.pointerId) does(e);
+    };
+    const lose = holds(() => this.lose());
+    list.addEventListener('pointerdown', e => this.touched(e), { signal });
+    list.addEventListener(
       'pointermove',
-      e => {
-        if (this.grip?.by === e.pointerId) this.drag(e.clientX, e.clientY, e.pointerType === 'mouse');
-      },
+      holds(e => this.drag(e.clientX, e.clientY, e.pointerType === 'mouse')),
       { signal },
     );
-    this.list.addEventListener(
+    list.addEventListener(
       'pointerup',
-      e => {
-        if (this.grip?.by === e.pointerId) this.release();
-      },
+      holds(() => this.release()),
       { signal },
     );
-    for (const k of ['pointercancel', 'lostpointercapture'] as const)
-      this.list.addEventListener(
-        k,
-        e => {
-          if (this.grip?.by === e.pointerId) this.lose();
-        },
-        { signal },
-      );
+    list.addEventListener('pointercancel', lose, { signal });
+    list.addEventListener('lostpointercapture', lose, { signal });
     // Neither the page nor the field makes anything of a finger on it.
     for (const k of ['touchstart', 'contextmenu'] as const)
-      this.list.addEventListener(k, e => e.preventDefault(), { passive: false, signal });
+      list.addEventListener(k, e => e.preventDefault(), { passive: false, signal });
     signal.addEventListener('abort', () => this.lose());
+  }
+  private touched(e: PointerEvent) {
+    const i = this.cells.findIndex(c => c.li.contains(e.target as Node));
+    if (i < 0 || this.grip || e.button) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      this.list.setPointerCapture(e.pointerId);
+    } catch {
+      /* already lifted */
+    }
+    const grip = this.take(i, e.pointerId, e.clientX, e.clientY);
+    if (e.pointerType !== 'mouse') grip.timer = window.setTimeout(() => this.lift(), HOLD);
   }
 
   // ---- what is in them ----
@@ -155,31 +159,26 @@ export class Hotbar {
       return;
     }
     this.point(s.sort === 'point');
-    const rowKey = s.slots.map(c => c?.item ?? '-').join();
+    const rowKey = rowOf(s.slots);
     if (this.stale && (now > this.stale.till || rowKey !== this.stale.row)) this.stale = null;
-    const key = `${rowKey}|${s.on}|${s.sort}|${device()}|${+!!this.stale}|${s.worn.join()}|${s.slots.map(c => (c ? `${c.full}${c.left}${c.spare}${+c.gold}` : '')).join()}`;
+    const key = [rowKey, s.on, s.sort, device(), +!!this.stale, s.worn.join(), s.slots.map(fillOf).join()].join('|');
     if (key === this.key) return;
     this.key = key;
+    this.label(s);
+    if (this.stale) this.fill(this.shown, s);
+    else this.refill(s, rowKey);
+  }
+  /** What they have on, and how to put it all in order. */
+  private label(s: Slots) {
     this.root.classList.toggle('sort', !!s.sort);
     this.root.classList.toggle('pad', s.sort === 'pad');
     show(this.worn, s.worn.length > 0);
     if (this.worn.textContent !== s.worn.join('')) this.worn.replaceChildren(...s.worn.map(w => el('span', '', w)));
     show(this.tip, !!s.sort && !known.get());
-    text(
-      this.tip,
-      forDevice(
-        {
-          keys: 'Drag one onto another to swap them',
-          pad: 'D-pad left and right move what you hold',
-          touch: 'Hold one, then drag it to move it',
-        },
-        device(),
-      ),
-    );
-    if (this.stale) {
-      this.fill(this.shown, s);
-      return;
-    }
+    text(this.tip, forDevice(TIPS));
+  }
+  /** Shows what the match has in them now, and slides whatever has moved into its place. */
+  private refill(s: Slots, rowKey: string) {
     const was = this.shown;
     const moved = rowKey !== this.rowKey && this.rowKey !== '';
     // Whatever was held on to is somewhere else now, or gone.
@@ -197,42 +196,45 @@ export class Hotbar {
   }
   private fill(slots: readonly (Stowed | null)[], s: Slots) {
     this.shown = slots;
-    while (this.cells.length < slots.length) {
-      const art = el('canvas');
-      const name = el('b');
-      const left = el('small');
-      const spare = el('em');
-      const li = el('li', '', art, el('kbd', '', String(this.cells.length + 1)), left, spare, name);
-      art.width = art.height = 144;
-      art.ariaHidden = 'true';
-      this.list.append(li);
-      this.cells.push({ li, art, name, left, spare, drawn: '' });
-    }
-    for (const [i, cell] of this.cells.entries()) {
-      const c = slots[i] ?? null;
-      const on = !!c && c.item === s.on;
-      const { classList } = cell.li;
-      classList.toggle('none', !c);
-      classList.toggle('on', on);
-      classList.toggle('gold', !!c?.gold);
-      classList.toggle('low', !!c && c.full !== null && c.full <= 0.2);
-      cell.li.ariaLabel = `${i + 1}: ${c ? `${c.name} ${c.left} ${c.spare}`.trim() : 'empty'}${on ? ', in hand' : ''}`;
-      cell.li.style.setProperty('--n', String(c?.full ?? 0));
-      text(cell.name, c?.name ?? '');
-      text(cell.left, c?.left ?? '');
-      text(cell.spare, c?.spare ?? '');
-      const drawn = c ? `${c.item}${+c.gold}` : '';
-      if (drawn === cell.drawn) continue;
-      cell.drawn = drawn;
-      const g = cell.art.getContext('2d')!;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, 144, 144);
-      if (c) {
-        g.save();
-        this.ways.picture(g, 144, 144, c.item, c.gold);
-        g.restore();
-      }
-    }
+    while (this.cells.length < slots.length) this.addCell();
+    for (const [i, cell] of this.cells.entries()) this.fillCell(i, cell, slots[i] ?? null, s.on);
+  }
+  private addCell() {
+    const art = el('canvas');
+    const name = el('b');
+    const left = el('small');
+    const spare = el('em');
+    const li = el('li', '', art, el('kbd', '', String(this.cells.length + 1)), left, spare, name);
+    art.width = art.height = ART;
+    art.ariaHidden = 'true';
+    this.list.append(li);
+    this.cells.push({ li, art, name, left, spare, drawn: '' });
+  }
+  private fillCell(i: number, cell: Cell, c: Stowed | null, inHand: Item) {
+    const on = !!c && c.item === inHand;
+    const { classList } = cell.li;
+    classList.toggle('none', !c);
+    classList.toggle('on', on);
+    classList.toggle('gold', !!c?.gold);
+    classList.toggle('low', !!c && c.full !== null && c.full <= 0.2);
+    const what = c ? `${c.name} ${c.left} ${c.spare}`.trim() : 'empty';
+    cell.li.ariaLabel = `${i + 1}: ${what}${on ? ', in hand' : ''}`;
+    cell.li.style.setProperty('--n', String(c?.full ?? 0));
+    text(cell.name, c?.name ?? '');
+    text(cell.left, c?.left ?? '');
+    text(cell.spare, c?.spare ?? '');
+    const drawn = c ? `${c.item}${+c.gold}` : '';
+    if (drawn === cell.drawn) return;
+    cell.drawn = drawn;
+    this.drawArt(cell.art.getContext('2d')!, c);
+  }
+  private drawArt(g: CanvasRenderingContext2D, c: Stowed | null) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, ART, ART);
+    if (!c) return;
+    g.save();
+    this.ways.picture(g, ART, ART, c.item, c.gold);
+    g.restore();
   }
   /** From the middle of one slot to the next, in pixels. */
   private pitch() {
@@ -253,7 +255,7 @@ export class Hotbar {
 
   // ---- moving them about ----
   private take(i: number, by: number, x: number, y: number) {
-    this.grip = {
+    const grip: Grip = {
       i,
       by,
       x0: x,
@@ -265,6 +267,8 @@ export class Hotbar {
       boxes: this.cells.map(c => c.li.getBoundingClientRect()),
       timer: 0,
     };
+    this.grip = grip;
+    return grip;
   }
   /** It comes loose, if there is anything in it and it can be moved now. */
   private lift() {
@@ -286,15 +290,7 @@ export class Hotbar {
   private place() {
     const g = this.grip!;
     const { boxes, i } = g;
-    const wide = boxes[0].width;
-    const mid = (b: DOMRect) => b.left + b.width / 2;
-    let over = i;
-    if (Math.abs(g.y - boxes[0].top - boxes[0].height / 2) < boxes[0].height * (0.5 + NEAR)) {
-      for (let n = 0; n < boxes.length; n++) {
-        if (Math.abs(g.x - mid(boxes[n])) < Math.abs(g.x - mid(boxes[over])) - (n === g.over ? wide * 0.15 : 0))
-          over = n;
-      }
-    }
+    const over = slotUnder(g);
     this.cells[i].li.style.translate = `${g.x - g.x0}px ${g.y - g.y0}px`;
     if (over === g.over) return;
     if (g.over !== i) this.cells[g.over].li.style.translate = '';
@@ -320,7 +316,7 @@ export class Hotbar {
       const now = [...this.shown];
       now[i] = this.shown[to];
       now[to] = had;
-      this.rowKey = now.map(c => c?.item ?? '-').join();
+      this.rowKey = rowOf(now);
       this.key = '';
       this.fill(now, this.last);
     }
@@ -359,15 +355,15 @@ export class Hotbar {
     this.at.y = Math.max(b.top - edge, Math.min(b.bottom + edge / 2, this.at.y + dy));
     const r = this.root.getBoundingClientRect();
     this.dot.style.translate = `${this.at.x - r.left}px ${this.at.y - r.top}px`;
-    if (this.grip) this.drag(this.at.x, this.at.y, true);
-    else
-      this.cells.forEach(({ li }) => {
-        const c = li.getBoundingClientRect();
-        li.classList.toggle(
-          'near',
-          this.at.x >= c.left && this.at.x < c.right && this.at.y >= c.top && this.at.y < c.bottom,
-        );
-      });
+    if (this.grip) {
+      this.drag(this.at.x, this.at.y, true);
+      return;
+    }
+    const { x, y } = this.at;
+    for (const { li } of this.cells) {
+      const c = li.getBoundingClientRect();
+      li.classList.toggle('near', x >= c.left && x < c.right && y >= c.top && y < c.bottom);
+    }
   }
   /** Its button went down, or came up. */
   press(down: boolean) {
@@ -383,4 +379,15 @@ export class Hotbar {
     known.set(true);
     this.key = '';
   }
+}
+/** Which slot what they hold is nearest, or its own while it is well off the bar. */
+function slotUnder({ boxes, i, x, y, over: was }: Grip) {
+  const { top, height, width } = boxes[0];
+  if (Math.abs(y - top - height / 2) >= height * (0.5 + NEAR)) return i;
+  const off = (b: DOMRect) => Math.abs(x - (b.left + b.width / 2));
+  let over = i;
+  for (const [n, b] of boxes.entries()) {
+    if (off(b) < off(boxes[over]) - (n === was ? width * STICKS : 0)) over = n;
+  }
+  return over;
 }

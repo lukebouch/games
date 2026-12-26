@@ -38,13 +38,16 @@ export type Hang = {
   hands?: Pose['hands'];
   sit?: Pose['sit'];
   twist?: number;
-  /** What their left hand holds on to, with their gun in the other. */ grip?: Pose['grip'];
-  /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */ swim?: NonNullable<
-    Pose['swim']
-  > & { readonly follow: number };
-  /** How high over their feet they are turned about, if not their chest. */ up?: number;
-  /** Their gun points where they look, however far over they lean. */ aims?: boolean;
-  /** As in Pose. */ legs?: Pose['legs'];
+  /** What their left hand holds on to, with their gun in the other. */
+  grip?: Pose['grip'];
+  /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */
+  swim?: NonNullable<Pose['swim']> & { readonly follow: number };
+  /** How high over their feet they are turned about, if not their chest. */
+  up?: number;
+  /** Their gun points where they look, however far over they lean. */
+  aims?: boolean;
+  /** As in Pose. */
+  legs?: Pose['legs'];
   nod?: number;
   turn?: number;
 };
@@ -60,42 +63,35 @@ export type Aloft = {
   up: number;
   back: number;
   pitch?: number;
-  /** It only turns the view round with it, and leaves the camera where it is. */ only?: boolean;
+  /** It only turns the view round with it, and leaves the camera where it is. */
+  only?: boolean;
 };
 
 export type Given = {
   field: Field;
-  /** Aborts as the game closes. */ signal: AbortSignal;
+  /** Aborts as the game closes. */
+  signal: AbortSignal;
   myId: number;
-  /** What lies over the picture, to add to. */ hud: HTMLElement;
-  /** What they have in hand. */ holding(): Item;
-  /** Which way they look. */ yaw(): number;
+  /** What lies over the picture, to add to. */
+  hud: HTMLElement;
+  /** What they have in hand. */
+  holding(): Item;
+  /** Which way they look. */
+  yaw(): number;
   me(): (Body & Weapon) | null;
   world(): World | null;
-  /** Seconds of the match left. */ left(): number;
-  /** Plays a sound in your own ears. */ tell(s: Sound, side?: number, loud?: number): void;
-  /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
-  /** What someone goes by. */ name(id: number): string;
-  /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(
-    s: Sound,
-    x: number,
-    y: number,
-    z: number,
-    loud?: number,
-    motion?: Motion,
-  ): void;
-  /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */ splash(
-    x: number,
-    y: number,
-    z: number,
-    strength: number,
-  ): void;
-  /** Drops of a colour thrown out from a place, the way of `n`. */ burst(
-    at: readonly number[],
-    n: readonly number[],
-    c: string,
-    count: number,
-    wide?: number,
-    stain?: boolean,
-  ): void;
+  /** Seconds of the match left. */
+  left(): number;
+  /** Plays a sound in your own ears. */
+  tell(s: Sound, side?: number, loud?: number): void;
+  /** Says something for a moment, with a sound: a fanfare if it is `rare`. */
+  say(words: string, rare: boolean): void;
+  /** What someone goes by. */
+  name(id: number): string;
+  /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */
+  sound(s: Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
+  /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */
+  splash(x: number, y: number, z: number, strength: number): void;
+  /** Drops of a colour thrown out from a place, the way of `n`. */
+  burst(at: readonly number[], n: readonly number[], c: string, count: number, wide?: number, stain?: boolean): void;
 };

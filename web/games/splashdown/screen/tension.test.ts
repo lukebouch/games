@@ -6,13 +6,13 @@ import {
   FALL,
   NEAR,
   RISE,
-  Tension,
   dangerWeight,
   gameWeight,
   intensity,
   nearness,
   streakWeight,
-} from './tension.ts';
+} from '../../../engine/screen/tension.ts';
+import { Tension } from './tension.ts';
 import { SOLO } from '../fight/numbers.ts';
 import type { Own, View } from '../fight/messages.ts';
 

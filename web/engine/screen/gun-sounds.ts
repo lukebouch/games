@@ -1,8 +1,9 @@
+// What is heard as guns are fired and what they fire lands, and the cues of a match.
 import type { Kit } from '../../shared/client/audio.ts';
-import { between, chime, level, tap, type Sound } from '../../engine/sounds.ts';
+import { between, chime, level, tap, type Sound } from '../sounds.ts';
 import { RATE, renderGunshot, type Voice } from './gun-audio.ts';
 
-export * from '../../engine/sounds.ts';
+export * from '../sounds.ts';
 
 // Rotate through the same four takes as the audition. Each buffer is built
 // on first use and shared by all players, including spatially panned shots.

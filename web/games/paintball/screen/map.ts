@@ -1,0 +1,68 @@
+// The map from above: your side, whoever of the other was just in plain sight, and what the match is about.
+import type { Dot } from '../../../engine/screen/field-map.ts';
+import { colorOf } from '../look.ts';
+import { Minimap, type Pin } from '../minimap.ts';
+import type { View } from '../protocol.ts';
+import { radiusOf } from '../ring.ts';
+import { TEAM_COLORS } from '../rules.ts';
+import type { Play } from './play.ts';
+
+/** Seconds over which somebody goes from the map. */
+const FADE = 2.5;
+
+export class MatchMap {
+  private readonly play: Play;
+  private readonly minimap: Minimap;
+  constructor(play: Play) {
+    this.play = play;
+    this.minimap = new Minimap(play.hud.root);
+  }
+  get up() {
+    return !this.minimap.root.hidden;
+  }
+  draw(now: number) {
+    const { match, input, strike } = this.play;
+    const v = match.view;
+    if (match.spectating || !(input.prefs.map || strike.aiming) || v.phase === 'over' || !input.active) {
+      this.minimap.hide();
+      return;
+    }
+    const { ring } = v;
+    const aim = strike.onMap();
+    this.minimap.draw(match.world, {
+      dots: this.dots(v, now),
+      pins: this.pins(v),
+      ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, match.ringLeft()) } } : {}),
+      ...(aim ? { aim } : {}),
+    });
+  }
+  private dots(v: View, now: number) {
+    const { match, bodies, names, hud, ahead, eyes, mate } = this.play;
+    const dots: Dot[] = [];
+    for (const p of v.players) {
+      const d = bodies.get(p.id);
+      if (p.id === match.myId || !d?.shown || d.out >= 0) continue;
+      const at = { x: d.x, z: d.z, yaw: d.yaw, c: colorOf(p) };
+      const since = names.since(p.id, now);
+      if (mate(p)) dots.push({ ...at, kind: 'mate', name: hud.name(p.id) });
+      else if (since !== null) dots.push({ ...at, kind: 'foe', a: Math.min(1, FADE - since) });
+    }
+    const m = ahead.me;
+    if (m) dots.push({ x: m.x, z: m.z, yaw: eyes.cam.yaw, c: colorOf(match.mine), kind: 'me' });
+    return dots;
+  }
+  private pins({ hill, flags: carried }: View) {
+    const { match, flags } = this.play;
+    const { zone, stands } = match.world;
+    const pins: Pin[] = [];
+    if (hill) pins.push({ x: zone.x, z: zone.z, w: zone.w, d: zone.d, kind: 'hill', c: flags.hillColour(hill) });
+    if (carried) {
+      for (const s of stands) pins.push({ x: s.x, z: s.z, kind: 'stand', c: TEAM_COLORS[s.side] });
+    }
+    carried?.forEach((f, i) => {
+      const d = flags.carrier(f);
+      pins.push({ x: d ? d.x : f.p[0], z: d ? d.z : f.p[2], kind: 'flag', c: TEAM_COLORS[i] });
+    });
+    return pins;
+  }
+}

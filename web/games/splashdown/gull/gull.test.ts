@@ -7,13 +7,14 @@ import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
+import { nearestFries } from './feast.ts';
 import { CEILING, OUT, fly, hatch } from './fly.ts';
 import { DIZZIED, DOWN, GULL, MESS, UNDER } from './server.ts';
 
 const seeded = (seed: number) => { let r = seed * 7919 + 1; return () => { r = (r + 0x6d2b79f5) | 0; let n = r; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
 /** Two people and some robots down on the island, the first of them out. */
-function setup() {
-  const all = [1, 2].map(id => ({ id, name: `P${id}`, color: id, connected: true }));
+function setup(ids = [1, 2]) {
+  const all = ids.map(id => ({ id, name: `P${id}`, color: id, connected: true }));
   const ctx = { settings: { ...R.defaults(), fill: 1, party: R.SOLO, twist: NONE }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never;
   const m = new Splashdown(ctx, seeded(5)); let seq = 0;
   /** Ticks with the first one's controls held so. */
@@ -26,11 +27,12 @@ function setup() {
 }
 
 test('someone who is out can be a gull with Jump, and stop, but nobody who is still in', () => {
-  const { go, out, gull } = setup();
+  const { m, go, out, gull } = setup();
   go(0.2, { b: K.JUMP }); assert.equal(gull(), null);
   // Still holding it from when they were hit, or too soon to have seen who did it.
   out(); go(0.5, { b: K.JUMP }); go(0.2); go(0.1, { b: K.JUMP }); assert.equal(gull(), null);
-  go(1.5); assert.equal(gull(), null);
+  assert.equal(m.viewFor(1).gullWait, 1);
+  go(1.5); assert.equal(gull(), null); assert.equal(m.viewFor(1).gullWait, undefined);
   go(0.1, { b: K.JUMP }); assert.equal(gull()?.id, 1);
   go(1); go(0.1, { b: K.GADGET }); assert.equal(gull(), null);
   go(0.5); go(0.1, { b: K.JUMP }); assert.ok(gull());
@@ -163,8 +165,44 @@ test('it eats fries, there are always more, and paint only makes it dizzy', () =
   const near = [0, 3, 6].sort((i, j) => Math.hypot(f[i] - gull()!.x, f[i + 2] - gull()!.z) - Math.hypot(f[j] - gull()!.x, f[j + 2] - gull()!.z))[0], [x, y, z] = f.slice(near, near + 3), eaten = () => m.viewFor(1).gull![0] > 0;
   steer(x, y + 25, z, () => eaten() || Math.hypot(x - gull()!.x, z - gull()!.z) < 2); steer(x, y + 0.2, z, eaten);
   assert.equal(m.viewFor(1).gull![0], 1); assert.equal(m.view().fries!.length, 9); assert.notDeepEqual(m.view().fries, f);
-  const g = gull()!, along = part.blocks!(g.x - 1, g.y + 0.2, g.z, 2, 0, 0); assert.ok(along !== null && along > 0.2 && along < 0.8);
-  part.hit!(m.find(2)!, [g.x, g.y, g.z]); go(TICK); assert.ok(gull()!.f & DIZZIED);
-  assert.equal(part.blocks!(g.x - 1, g.y + 8, g.z, 2, 0, 0), null);
+  const g = gull()!;
+  assert.equal(part.blocks, undefined, 'a gull cannot shield a player or detonate a rocket');
+  part.graze!(g.x - 1, g.y + 8, g.z, 2, 0, 0); assert.ok(!(gull()!.f & DIZZIED));
+  part.graze!(g.x - 1, g.y + 0.2, g.z, 2, 0, 0); go(TICK); assert.ok(gull()!.f & DIZZIED);
   go(3); assert.ok(!(gull()!.f & DIZZIED));
+});
+
+test('the fry arrow is relative to the beak and accounts for height', () => {
+  const g = { x: 0, y: 10.2, z: 0 }, fries = [0, 30, 0, 4, 7, 0];
+  assert.deepEqual(nearestFries(g, 0, fries), { bearing: Math.PI / 2, height: -3, distance: 5 });
+  assert.equal(nearestFries(g, -Math.PI / 2, fries).bearing, 0);
+});
+
+test('a flock keeps its haul through watching and reconnecting, and cannot keep a bot match going', () => {
+  const { m, go, out } = setup([1, 2, 3]); out(); go(2); go(0.1, { b: K.JUMP });
+  const [x, y, z] = m.view().fries!;
+  // Two eliminated players fly through the same helping in one tick.
+  const other = m.find(3)!; other.alive = false; m['eliminate'](other, 'splat'); go(2);
+  const part = m.parts.find(p => p.after)!;
+  for (const id of [1, 3]) {
+    const p = m.find(id)!;
+    if (id === 1) part.after!(p, { ...K.IDLE, b: K.GADGET });
+    Object.assign(p.body, { x, y, z });
+    part.after!(p, K.IDLE);
+    part.after!(p, { ...K.IDLE, b: K.JUMP });
+  }
+  assert.equal(m.view().gulls!.length, 2 * GULL);
+  assert.equal(m.viewFor(1).flock, 1);
+  assert.equal(m.viewFor(3).flock, 1);
+  assert.equal(m.viewFor(1).gull![0], 1);
+  assert.equal(m.viewFor(3).gull![0], 0);
+  assert.equal(m.viewFor(2).flock, undefined);
+  m.leave(1); m.tick(); assert.equal(m.view().gulls!.length, GULL);
+  m.join(1, 1); assert.equal(m.viewFor(1).gull![0], 1);
+  assert.equal(m.viewFor(1).out, 'splat');
+  m.remove(3); m.tick();
+  assert.equal(m.viewFor(1).flock, 1);
+  assert.equal(m.view().phase, 'play');
+  const p = m.find(2)!; p.alive = false; m['eliminate'](p, 'ring'); m.tick();
+  assert.equal(m.view().phase, 'over');
 });

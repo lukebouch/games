@@ -234,8 +234,8 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch,.sd-gear){display:none}
   & .zoom{left:80px;bottom:calc(var(--shoot-bottom) + 4px)}
   & :is(.fire,.shoot,.jump,.duck,.reload,.zoom,.drop,.gadget).held,& :is(.duck,.zoom).on,& :is(.sd-gear:active,.sd-chart.on){background:#ffcf3f;color:#20283a}
   & .sd-ask{bottom:auto;top:24%}
-  /* All a gull can do is fly, poop and stop. */
-  &.sd-soul :is(.shoot,.zoom,.reload,.duck,.drop){display:none}
+  /* Keep Crouch for diving and Watch for returning to the match. */
+  & .sd-soul :is(.shoot,.zoom,.reload,.drop){display:none}
   &:not(:has(.sd-menu:not([hidden]))) #bar{display:none}
   &:has(.sd-menu:not([hidden])) .sd-touch,&:has(.sd-watch:not([hidden])) .sd-touch:not(.look){display:none}
   & .sd-loadout{display:flex;align-items:center;gap:4px;left:50%;translate:-50% 0;bottom:8px;width:max-content;max-width:calc(100% - 320px)}

@@ -558,6 +558,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       // On teams, water goes through its own side, so no teammate soaks up a shot.
       const hit = P.stepBall(this.world, b, this.players.filter(p => p.alive && p.id !== whose && !(this.teams && p.team === b.team)).map(p => P.targetOf(p.id, this.shown(whose, p, b.rewind))));
       const dx = b.x - ox, dy = b.y - oy, dz = b.z - oz, along = this.blocks(ox, oy, oz, dx, dy, dz);
+      for (const q of this.having('graze')) q.graze(ox, oy, oz, dx, dy, dz);
       if (along !== null && !(hit && hit !== 'gone' && hit.on !== null)) {
         const x = ox + dx * along, y = oy + dy * along, z = oz + dz * along, l = Math.hypot(b.vx, b.vy, b.vz) || 1;
         if (bursts) this.rocket(b, x, y, z);

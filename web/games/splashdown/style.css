@@ -113,3 +113,12 @@ body.touch:not(.pad) .sd-meters i{width:5em}
 .sd-poop svg{display:block;width:100%;height:100%;transform-origin:top}
 @keyframes sd-poop{0%,60%{opacity:.94}to{opacity:0}}
 @media(prefers-reduced-motion:no-preference){.sd-poop svg{animation:sd-runs 4.5s cubic-bezier(.1,.9,.3,1)}@keyframes sd-runs{from{transform:scaleY(.15)}}}
+
+/* A gull's bearing to the nearest fries, clear of the two thumb controls. */
+.sd-feast{left:50%;translate:-50% 0;bottom:10px;display:flex;align-items:center;gap:.65em;width:max-content;padding:.38em .75em;background:#20283aed;border:2px solid var(--ink);font:800 clamp(12px,2.2cqh,18px)/1.3 var(--body);font-variant-numeric:tabular-nums}
+.sd-feast i{width:1em;height:1.15em;background:#ffcf3f;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+.sd-feast span:last-child{color:#ffcf3f;min-width:6.5em}
+.sd-hud:has(.sd-map:not([hidden]),.sd-board:not([hidden])) .sd-feast{display:none}
+@container(max-width:540px){.touch:not(.pad) .sd-feast{bottom:33%;font-size:11px}}
+body:not(.touch:not(.pad)) .sd-soul .sd-hud .sd-ask{bottom:calc(2.5rem + 5cqh)}
+.touch:not(.pad)[data-game=splashdown][data-phase=match] .sd-soul .gadget{right:calc(30px + var(--fire-size))}

@@ -262,7 +262,7 @@ export class Hud {
     }
     this.hotbar?.update(mine && s.carried || null);
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.meters.map(m => `${m.label}${m.n}${+!!m.low}`).join()}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.lift}|${s.ask ?? ''}|${s.lesson ?? ''}|${s.status}|${s.way}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.soul}|${s.radio ?? ''}`;
+    const stateKey = `${s.meters.map(m => `${m.label}${m.n}${+!!m.low}`).join()}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.lift}|${s.ask ?? ''}|${s.lesson ?? ''}|${s.status}|${s.way}|${s.watch ? `${s.watch.id},${+s.watch.more},${s.watch.turns},${device()}` : ''}|${+s.soul}|${s.radio ?? ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = !!v.teams;

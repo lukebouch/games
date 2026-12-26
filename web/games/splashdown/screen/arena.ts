@@ -611,18 +611,23 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
 
   // ---- every tick ----
   /** Yours, while you are something else, and whether they asked to be by the button for it. */
-  let soul: Soul | null = null, turned = false;
+  let soul: Soul | null = null, turned = false, readyToFly = false;
   let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
   function tick() {
     if (!world || !snap) return;
     between.tick();
     climb.tick(0);
-    const k = input.tick(TICK);
+    const wasActive = input.active, k = input.tick(TICK);
     if (input.menu && device() === 'pad' && k.go) input.resume();
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
     if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
     aimStrike(k);
+    // Picking up a controller can dismiss the mouse prompt in the same tick.
+    // Wait for a neutral jump button while watching before accepting a flight.
+    if (!own.out || !wasActive || !input.active || soul) readyToFly = false;
+    else if (!(k.b & K.JUMP)) readyToFly = true;
+    if (own.out && !soul && !readyToFly && (k.b & K.JUMP || !wasActive)) { k.b &= ~K.JUMP; k.go = false; }
     if (turned) { turned = false; k.b |= K.JUMP; k.go = true; }
     if (input.active && (k.dx || k.go) && !soul && !(isle.turns && own.out && k.b & K.JUMP)) switchTo(k.dx < 0 ? -1 : 1);
     const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0;
@@ -1293,7 +1298,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
     const here = coaster ?? isle.ask();
     hud.update({ v: snap!, own, now, myId, spectating, gap, aim, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, total, together: ctx.settings.party === TOGETHER,
       ask: here, lesson: lesson(now, !!here || lift), lift, status: snap!.phase === 'over' ? '' : isle.status(), way: isle.way(), idle: isle.idle(), carried: carried(now), meters: isle.meters(), radio: isle.radio(),
-      scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: isle.turns } : null, soul: !!soul });
+      scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: own.gullWait ? null : isle.turns } : null, soul: !!soul });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

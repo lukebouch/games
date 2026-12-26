@@ -1,9 +1,8 @@
 // Going in, coming up, swimming and breathing. Under water everything is dulled on its way out (engine/spatial.ts), so
 // what is heard there is loud and low.
-import type { Sound } from '../../../engine/sounds.ts';
+import { between, type Sound } from '../../../engine/sounds.ts';
 import { swell } from '../swell.ts';
 
-const between = (low: number, high: number) => low + Math.random() * (high - low);
 type Kit = Parameters<Sound>[0];
 /** One bubble: a blip that slides up as it rises. */
 const blip = ({ tone, out }: Kit, t: number, hz: number, vol: number, len = 0.07) =>

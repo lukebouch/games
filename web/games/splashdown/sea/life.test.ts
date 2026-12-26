@@ -6,10 +6,12 @@ import { pieceOf } from '../pieces/index.ts';
 import type { Surroundings } from '../../../engine/surroundings.ts';
 import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { island } from '../island.ts';
-import { glider, type Dweller, type Now } from './life-dwellers.ts';
+import type { Dweller, Now } from './life-dwellers.ts';
 import { LENGTH, partsOf, type FishKind } from './life-fish.ts';
 import { STEPS, WIDE, along, depthAt, free, roofed, round } from './life-paths.ts';
-import { about, homesIn, patch, showLife } from './life.ts';
+import { glider } from './life-roamers.ts';
+import { showLife } from './life.ts';
+import { about, homesIn, patch } from './life-homes.ts';
 import { seaAt } from './surface.ts';
 
 const SEA = -0.6;

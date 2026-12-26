@@ -1,20 +1,21 @@
 // What divers wear, out of boxes.
-import { STEEL } from '../../../engine/look.ts';
-import { tint } from '../../../engine/look.ts';
-import { C } from '../../../engine/look.ts';
+import { C, STEEL, tint } from '../../../engine/look.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 
 const { ink, cream, yellow } = C;
-const Q = Math.PI / 4;
-/** What the tank and fins are coloured, as finds too. */
-export const TANK = '#1fa2c9';
-export const FIN = '#ffb01f';
+/** What the tank and fins are coloured. */
+const TANK = '#1fa2c9';
+const FIN = '#ffb01f';
 
 /** A tank about its middle, standing up, its valve on top. */
 export function tank(r: Rig) {
   for (const s of [-1, 1]) {
     r.push().move(s * 0.115, 0, 0);
-    r.box(0.17, 0.5, 0.17, TANK).push().ry(Q).box(0.14, 0.5, 0.14, tint(TANK, 1.15)).pop();
+    r.box(0.17, 0.5, 0.17, TANK)
+      .push()
+      .ry(Math.PI / 4)
+      .box(0.14, 0.5, 0.14, tint(TANK, 1.15))
+      .pop();
     r.box(0.18, 0.08, 0.18, ink, 0, -0.25, 0)
       .box(0.12, 0.08, 0.12, tint(TANK, 1.3), 0, 0.28, 0)
       .box(0.06, 0.07, 0.06, STEEL, 0, 0.34, 0);

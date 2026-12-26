@@ -1,9 +1,7 @@
 // What there is to hear under water: air coming up, shrimps snapping on the reef, and far off, dolphins and a whale.
 // Little above 620 Hz is heard down there (engine/spatial.ts), so all of it is lower than it would be, and what is
 // highest is loud.
-import type { Sound } from '../../../engine/sounds.ts';
-
-const between = (low: number, high: number) => low + Math.random() * (high - low);
+import { between, type Sound } from '../../../engine/sounds.ts';
 
 /** A second or so of a stream of bubbles, each a small round note going up. Laid end over end it never stops. */
 export const bubbling: Sound = ({ t, out, tone, hiss, crunch }) => {

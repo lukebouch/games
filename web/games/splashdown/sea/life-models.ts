@@ -5,7 +5,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 const both = [-1, 1];
 const sin = Math.sin;
 
-export type RayLook = { top: string; under: string; spot: string; tail: number };
+type RayLook = { top: string; under: string; spot: string; tail: number };
 export const RAYS = {
   sting: { top: '#b8976a', under: '#efe2c4', spot: '#4f9df0', tail: 1.5 },
   eagle: { top: '#33415f', under: '#eef3f7', spot: '#dfeaf5', tail: 2 },

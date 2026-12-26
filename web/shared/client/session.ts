@@ -9,6 +9,7 @@ import {
   type ClientMsg,
   type Relay,
   type RoomView,
+  type ServerMsg,
   type Settings,
   type Tune,
 } from '../protocol.ts';
@@ -35,8 +36,7 @@ export type Hooks = {
   changed: () => void;
   /**
    * In a room or waiting for one, the first time or again. `again` is the same room as the same player or spectator, on
-   * a
-   * new connection: a game on screen may carry on, if it can.
+   * a new connection: a game on screen may carry on, if it can.
    */
   entered: (again: boolean, restarted: boolean) => void;
   room: (now: RoomView, was: RoomView | null) => void;
@@ -53,6 +53,7 @@ export type Hooks = {
   adrift: () => void;
   left: () => void;
 };
+type Said<T extends ServerMsg['t']> = Extract<ServerMsg, { t: T }>;
 const TRIES = 12;
 const OTHER_TAB = 4001;
 /** What the server closes with as it stops to restart, as when an update is applied. */
@@ -130,21 +131,7 @@ export class Session {
     this.ports = ports;
     this.hooks = hooks;
     this.link = new Connection(ports.open, {
-      hello: () =>
-        this.isTv
-          ? { t: 'tv', protocol: PROTOCOL, key: ports.tv.key(), tv: this.tv || ports.tv.get(), code: this.code }
-          : this.quick
-            ? { t: 'quick', protocol: PROTOCOL, token: this.token }
-            : this.spectating
-              ? { t: 'watch', protocol: PROTOCOL, code: this.code }
-              : {
-                  t: 'join',
-                  protocol: PROTOCOL,
-                  name: this.name,
-                  code: this.code,
-                  token: this.token,
-                  back: this.joined,
-                },
+      hello: () => this.hello(),
       lost: code => this.lost(code),
       alive: () => {
         this.asked = 0;
@@ -160,51 +147,16 @@ export class Session {
         nocall: m => hooks.nocall(m.refused, m.wait),
         signal: m => hooks.signal(m.from, m.call, m.data),
         tune: m => hooks.tune(m.match, m.o),
-        sync: m => {
-          ports.clock.sample(m.at, m.clock);
-          const took = ports.now() - m.at;
-          const shown = (s: Session) => (s.sluggish ? Math.round(s.ping * 20) : 0);
-          const was = shown(this);
-          if (took >= 0) this.ping = this.ping ? this.ping * 0.75 + took * 0.25 : took;
-          if (shown(this) !== was) hooks.changed(); // in steps of 50 ms, while it is shown
-        },
-        error: m => {
-          if (m.protocol !== undefined && !this.accept(m)) return;
-          if (this.isTv) this.tell(m.text);
-          else if (this.joined) this.exit(m.text);
-          else this.complain(m.text);
-        },
+        sync: m => this.answered(m),
+        error: m => this.failed(m),
         joined: m => {
-          if (!this.accept(m)) return;
-          const again =
-            this.joined &&
-            !this.waiting &&
-            this.code === m.code &&
-            this.id === m.id &&
-            (!this.quick || this.token === m.token);
-          this.id = m.id;
-          this.token = m.token;
-          this.admin = !!m.admin;
-          ports.tokens.set(m.code, m.token);
-          // `code` is still the one that was asked for, or none.
-          this.entered(
-            m.code,
-            m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '',
-            false,
-            again,
-          );
-          if (m.created && !this.quick) {
-            for (const [key, value] of Object.entries(ports.roomSettings())) this.send({ t: 'setroom', key, value });
-          }
-          this.tellIdle(); // a reconnect or a restarted server doesn't make them any less idle
+          if (this.accept(m)) this.seated(m);
         },
         watching: m => {
-          if (!this.accept(m)) return;
-          const again = this.joined && !this.waiting && this.code === m.code;
-          this.entered(m.code, '', false, again);
+          if (this.accept(m)) this.entered(m.code, { again: this.inRoom(m.code) });
         },
         waiting: m => {
-          if (this.accept(m)) this.entered(m.code, '', true);
+          if (this.accept(m)) this.entered(m.code, { waiting: true });
         },
         tv: m => {
           if (!this.accept(m)) return;
@@ -336,6 +288,49 @@ export class Session {
     }, 500);
   }
 
+  /** The first thing to say on a new connection: what this page is here for. */
+  private hello(): ClientMsg {
+    const { code, token, ports } = this;
+    if (this.isTv) return { t: 'tv', protocol: PROTOCOL, key: ports.tv.key(), tv: this.tv || ports.tv.get(), code };
+    if (this.quick) return { t: 'quick', protocol: PROTOCOL, token };
+    if (this.spectating) return { t: 'watch', protocol: PROTOCOL, code };
+    return { t: 'join', protocol: PROTOCOL, name: this.name, code, token, back: this.joined };
+  }
+  /** How long it took evens out over a few answers. */
+  private answered(m: Said<'sync'>) {
+    this.ports.clock.sample(m.at, m.clock);
+    const took = this.ports.now() - m.at;
+    const was = this.shownPing;
+    if (took >= 0) this.ping = this.ping ? this.ping * 0.75 + took * 0.25 : took;
+    if (this.shownPing !== was) this.hooks.changed();
+  }
+  /** The ping in steps of 50 ms, while it is shown. */
+  private get shownPing() {
+    return this.sluggish ? Math.round(this.ping * 20) : 0;
+  }
+  private failed(m: Said<'error'>) {
+    if (m.protocol !== undefined && !this.accept(m)) return;
+    if (this.isTv) this.tell(m.text);
+    else if (this.joined) this.exit(m.text);
+    else this.complain(m.text);
+  }
+  private inRoom(code: string) {
+    return this.joined && !this.waiting && this.code === code;
+  }
+  private seated(m: Said<'joined'>) {
+    const again = this.inRoom(m.code) && this.id === m.id && (!this.quick || this.token === m.token);
+    this.id = m.id;
+    this.token = m.token;
+    this.admin = !!m.admin;
+    this.ports.tokens.set(m.code, m.token);
+    // `code` is still the one that was asked for, or none.
+    const notice = m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '';
+    this.entered(m.code, { notice, again });
+    if (m.created && !this.quick) {
+      for (const [key, value] of Object.entries(this.ports.roomSettings())) this.send({ t: 'setroom', key, value });
+    }
+    this.tellIdle(); // a reconnect or a restarted server doesn't make them any less idle
+  }
   /** Check before saving credentials or letting the next room or game frame through. */
   private accept(m: { protocol?: number; build?: string }) {
     this.build = m.build ?? '';
@@ -348,7 +343,7 @@ export class Session {
     const s = this.views.take(m);
     if (s) this.hooks.view(s.view, s.own);
   }
-  private entered(code: string, notice = '', waiting = false, again = false) {
+  private entered(code: string, { notice = '', waiting = false, again = false } = {}) {
     this.views.forget();
     this.ports.clock.reset();
     const here = this.link.mark();
@@ -399,33 +394,26 @@ export class Session {
     if (code === OTHER_TAB && !tv) return this.exit('You opened this room in another tab.');
     // Once it is restarting, every try that fails is too, until it is back.
     if (code === RESTART || this.ports.updating?.()) this.restarting = true;
+    this.tries++;
     if (this.restarting && !tv) {
-      if (++this.tries > RESTART_TRIES)
-        return this.exit('Bonus Room took too long to come back. Join your room again.');
-      this.weak = false;
-      this.asked = 0;
-      this.hooks.adrift();
-      this.hooks.changed();
-      const here = this.link.mark();
-      this.ports.later(() => {
-        if (this.joined && here()) this.connect();
-      }, RESTART_MS);
-      return;
+      if (this.tries > RESTART_TRIES) return this.exit('Bonus Room took too long to come back. Join your room again.');
+      return this.tryAgain(RESTART_MS);
     }
-    if (++this.tries > TRIES && !tv) return this.exit('Lost the connection.');
+    if (this.tries > TRIES && !tv) return this.exit('Lost the connection.');
     this.notice = this.status = tv && !this.joined ? 'Can’t reach the server. Trying again…' : 'Reconnecting…';
+    if (tv) return this.tryAgain(Math.min(30, this.tries) * 1000);
+    // At once the first time, as most drops are a moment's.
+    this.tryAgain(this.tries === 1 ? 0 : 1000);
+  }
+  private tryAgain(ms: number) {
     this.weak = false;
     this.asked = 0; // nothing is waited for on a connection that has gone
     this.hooks.adrift();
     this.hooks.changed();
     const here = this.link.mark();
-    // At once the first time, as most drops are a moment's.
-    this.ports.later(
-      () => {
-        if ((this.joined || tv) && here()) this.connect();
-      },
-      tv ? Math.min(30, this.tries) * 1000 : this.tries === 1 ? 0 : 1000,
-    );
+    this.ports.later(() => {
+      if ((this.joined || this.isTv) && here()) this.connect();
+    }, ms);
   }
   private exit(error: string) {
     this.link.drop();

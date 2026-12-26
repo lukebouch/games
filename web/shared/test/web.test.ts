@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { request, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,9 +11,12 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { Site } from '../server/site.ts';
 import { web } from '../server/web.ts';
 
+/** Where nothing was built. */
+const nothing = new Site(new URL('file:///nowhere/at/all/'));
+
 /** fetch() would tidy the path first. */
 const get = (port: number, path: string, headers: Record<string, string> = {}, method = 'GET') =>
-  new Promise<{ code: number; headers: Record<string, any>; body: Buffer }>((done, no) => {
+  new Promise<{ code: number; headers: IncomingHttpHeaders; body: Buffer }>((done, no) => {
     const r = request({ port, path, headers, method }, res => {
       const all: Buffer[] = [];
       res
@@ -22,6 +25,7 @@ const get = (port: number, path: string, headers: Record<string, string> = {}, m
     });
     r.on('error', no).end();
   });
+
 test('serves what was built and nothing else', async () => {
   const top = mkdtempSync(join(tmpdir(), 'web-'));
   const dist = join(top, 'dist');
@@ -39,7 +43,7 @@ test('serves what was built and nothing else', async () => {
     ['../secret.js', 'secret'],
   ] as const)
     writeFileSync(join(dist, f), s);
-  const http = await web(new Site(pathToFileURL(dist + '/')));
+  const http = await web({ site: new Site(pathToFileURL(dist + '/')) });
   http.listen(0);
   await once(http, 'listening');
   const { port } = http.address() as AddressInfo;
@@ -47,14 +51,14 @@ test('serves what was built and nothing else', async () => {
     for (const path of ['/', '/?watch', '/?a=../x', '/tv', '/tv?x']) {
       const r = await get(port, path);
       assert.deepEqual([r.code, r.headers['cache-control'], String(r.body)], [200, 'no-cache', page]);
-      assert.match(r.headers['content-type'], /^text\/html/);
+      assert.match(r.headers['content-type']!, /^text\/html/);
     }
     const plain = await get(port, '/assets/a-1B_2.js');
     const small = await get(port, '/assets/a-1B_2.js', { 'accept-encoding': 'gzip, deflate, br' });
     for (const r of [plain, small]) {
       assert.deepEqual([r.code, r.headers['cache-control']], [200, 'public, max-age=31536000, immutable']);
-      assert.match(r.headers['content-type'], /javascript/);
-      assert.match(r.headers.vary, /accept-encoding/i);
+      assert.match(r.headers['content-type']!, /javascript/);
+      assert.match(r.headers.vary!, /accept-encoding/i);
     }
     assert.equal(String(plain.body), js);
     assert.equal(small.headers['content-encoding'], 'gzip');
@@ -65,7 +69,7 @@ test('serves what was built and nothing else', async () => {
       [privacy.code, privacy.headers['cache-control'], String(privacy.body)],
       [200, 'no-cache', '<p>privacy</p>'],
     );
-    assert.match(privacy.headers['content-type'], /^text\/html/);
+    assert.match(privacy.headers['content-type']!, /^text\/html/);
     const slash = await get(port, '/tv/');
     assert.deepEqual([slash.code, slash.headers.location], [302, '/tv']);
     for (const path of [
@@ -111,8 +115,9 @@ test('serves what was built and nothing else', async () => {
     rmSync(top, { recursive: true });
   }
 });
+
 test('says so when nothing was built', async () => {
-  const http = await web(new Site(new URL('file:///nowhere/at/all/')));
+  const http = await web({ site: nothing });
   http.listen(0);
   await once(http, 'listening');
   try {
@@ -123,10 +128,12 @@ test('says so when nothing was built', async () => {
     http.closeAllConnections();
   }
 });
+
 test('a match journal downloads as a file, and nothing else does', async () => {
-  const http = await web(new Site(new URL('file:///nowhere/at/all/')), undefined, undefined, async id =>
-    id === 'here' ? '{"k":"match"}\n' : null,
-  );
+  const http = await web({
+    site: nothing,
+    journal: async id => (id === 'here' ? '{"k":"match"}\n' : null),
+  });
   http.listen(0);
   await once(http, 'listening');
   try {
@@ -142,9 +149,10 @@ test('a match journal downloads as a file, and nothing else does', async () => {
     http.closeAllConnections();
   }
 });
+
 test('tells the deploy, and only someone inside, how many are playing', async () => {
-  const none = await web(new Site(new URL('file:///nowhere/at/all/')));
-  const some = await web(new Site(new URL('file:///nowhere/at/all/')), () => ({ rooms: 2, players: 5 }));
+  const none = await web({ site: nothing });
+  const some = await web({ site: nothing, status: () => ({ rooms: 2, players: 5 }) });
   for (const h of [none, some]) {
     h.listen(0, '127.0.0.1');
     await once(h, 'listening');

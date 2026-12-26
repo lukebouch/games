@@ -11,6 +11,7 @@ import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
 import { contain } from './contain.ts';
 import { BUILD, comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
+import type { Manifest } from './game.ts';
 import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
 import { drawPictures } from './howto.tsx';
@@ -117,6 +118,35 @@ function entered(back: boolean, restarted: boolean) {
   document.body.dataset.screen = pairing ? 'pair' : 'waiting';
   blur();
 }
+/** The host, or an admin, hears of each new person asking to join the call, wherever they are. */
+function tellAskers(room: RoomView, was: RoomView | null) {
+  const asking = askers(s).filter(p => !was?.players.some(q => q.id === p.id && q.asking));
+  if (!asking.length) return;
+  A.effect(A.joinSound, room.clock);
+  const names = asking.map(p => p.name).join(' and ');
+  s.notice = `${names} ${asking.length === 1 ? 'asks' : 'ask'} to join the call. ${howToAnswer()}`;
+  play.feed(s.notice);
+}
+/** Says what the host, or an admin, changed partway through a match. */
+function tellChanges(g: Manifest, room: RoomView, was: RoomView) {
+  const by = room.setBy ?? room.host;
+  const who = by === s.id ? 'You' : (room.players.find(p => p.id === by)?.name ?? hostName(room));
+  const changed = (settings: [string, Setting][], before: Settings, after: Settings) => {
+    for (const [k, { label, options }] of settings) {
+      const words = before[k] !== after[k] && options.find(o => o[0] === after[k])?.[1];
+      if (words) play.feed(`${who} set ${label} to ${words}`);
+    }
+  };
+  changed(liveOf(g.info.settings), was.settings, room.settings);
+  changed(Object.entries(ROOM_SETTINGS), was.roomSettings, room.roomSettings);
+}
+/** Puts the game on screen, or keeps the one that is there. */
+function showGame(g: Manifest, room: RoomView, was: RoomView | null, back: boolean) {
+  if (back && play.resume(room)) return;
+  // Someone given a seat partway through stops watching and plays.
+  const seated = !!was && benched(was, s.id) !== benched(room, s.id);
+  if (!play.on || was?.matches !== room.matches || seated) play.open(g);
+}
 function update(room: RoomView, was: RoomView | null) {
   if (room.phase !== 'match' && (!was || was.phase === 'match') && refresh(s, pendingBuild || s.build)) return;
   // An admin's render switches hold for the match they were set in.
@@ -126,21 +156,13 @@ function update(room: RoomView, was: RoomView | null) {
   // The game's levels while it is played; the lobby's from its result screen on.
   useVolume(room.phase === 'match' ? room.game : LOBBY);
   if (!s.quick) voice.saw(room, s.id);
-  // The host, or an admin, hears of each new person asking to join the call, wherever they are.
-  const asking = askers(s).filter(p => !was?.players.some(q => q.id === p.id && q.asking));
-  if (asking.length) {
-    A.effect(A.joinSound, room.clock);
-    const words = `${asking.map(p => p.name).join(' and ')} ${asking.length === 1 ? 'asks' : 'ask'} to join the call. ${howToAnswer()}`;
-    s.notice = words;
-    play.feed(words);
-  }
+  tellAskers(room, was);
   A.setCues(room.music);
-  const g = gameOf(room.game);
-  const playing = !!g && inGame(room);
+  const g = inGame(room) ? gameOf(room.game) : undefined;
   const { dataset } = document.body;
-  dataset.screen = playing ? 'game' : 'lobby';
+  dataset.screen = g ? 'game' : 'lobby';
   dataset.phase = room.phase;
-  dataset.game = playing ? g.info.id : '';
+  dataset.game = g?.info.id ?? '';
   if (moved(was, room)) {
     closeOptions();
     scrollTo(0, 0);
@@ -149,26 +171,10 @@ function update(room: RoomView, was: RoomView | null) {
   }
   const back = again;
   again = false;
-  if (playing && was && inGame(was) && was.matches === room.matches) {
-    const changed = (settings: [string, Setting][], before: Settings, after: Settings) => {
-      for (const [k, { label, options }] of settings) {
-        const words = before[k] !== after[k] && options.find(o => o[0] === after[k])?.[1];
-        const by = room.setBy ?? room.host;
-        if (words)
-          play.feed(
-            `${by === s.id ? 'You' : (room.players.find(p => p.id === by)?.name ?? hostName(room))} set ${label} to ${words}`,
-          );
-      }
-    };
-    changed(liveOf(g.info.settings), was.settings, room.settings);
-    changed(Object.entries(ROOM_SETTINGS), was.roomSettings, room.roomSettings);
-  }
+  if (g && was && inGame(was) && was.matches === room.matches) tellChanges(g, room, was);
   play.saw(room);
-  if (!playing) play.close();
-  else if (back && play.resume(room)) return;
-  // Someone given a seat partway through stops watching and plays.
-  else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id)))
-    play.open(g);
+  if (g) showGame(g, room, was, back);
+  else play.close();
 }
 function left() {
   if (s.incompatible) refresh(s, s.build);

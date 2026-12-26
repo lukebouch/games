@@ -1,7 +1,6 @@
 // Times what the graphics card spends on a frame, without waiting for it: a few queries take turns, and each is read a
-// frame
-// or more later once the browser says its answer is there. A disjoint reading (the card was reset, or its clock jumped)
-// is dropped.
+// frame or more later once the browser says its answer is there. A disjoint reading (the card was reset, or its clock
+// jumped) is dropped.
 
 type Ext = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
 const QUERIES = 4;

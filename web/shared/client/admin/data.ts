@@ -33,118 +33,141 @@ export function merge(old: Data | undefined, next: Update): Data {
   };
 }
 
+/** How long a stream may take to deliver its first update, and then each one after it. */
+const FIRST_UPDATE_MS = 15_000;
+const NEXT_UPDATE_MS = 6000;
+/** Wait longer after each failure, from 1.5 seconds up to 10. */
+const retryDelay = (tries: number) => Math.min(10_000, 1500 * 2 ** Math.min(tries, 3));
+
+type Heard = { update: (next: Update) => void; status: (status: Status) => void };
+
 /**
- * The latest snapshot replaces any stale state after a reconnect. A proxy can also hold a stream open without
- * delivering it.
+ * Hears the server's live updates. A proxy can hold a stream open without delivering it, so a silent one is dropped,
+ * and a snapshot is read in its place before trying again.
  */
+class Feed {
+  private timer: number | undefined;
+  private stream?: EventSource;
+  private request?: AbortController;
+  private tries = 0;
+  private signingOut = false;
+  private readonly query: string;
+  private readonly on: Heard;
+
+  constructor(code: string, on: Heard) {
+    this.query = code ? '?room=' + encodeURIComponent(code) : '';
+    this.on = on;
+  }
+
+  readonly close = () => {
+    clearTimeout(this.timer);
+    this.stream?.close();
+    this.stream = undefined;
+    this.request?.abort();
+    this.request = undefined;
+  };
+
+  readonly start = () => {
+    this.close();
+    if (document.hidden || this.signingOut) return;
+    this.on.status(navigator.onLine ? 'Connecting' : 'Offline');
+    if (typeof EventSource === 'undefined') {
+      this.recover();
+      return;
+    }
+    const source = (this.stream = new EventSource('/admin/api/live' + this.query));
+    this.after(FIRST_UPDATE_MS, this.recover);
+    source.onmessage = e => {
+      if (source === this.stream) this.receive(e.data);
+    };
+    source.onerror = () => {
+      if (source === this.stream) this.recover();
+    };
+  };
+
+  readonly recover = () => {
+    this.close();
+    if (document.hidden || this.signingOut) return;
+    this.on.status(navigator.onLine ? 'Reconnecting' : 'Offline');
+    const controller = (this.request = new AbortController());
+    // Don't interrupt a slow but successful first read when the next retry is due.
+    this.after(FIRST_UPDATE_MS, this.start);
+    read('/admin/api/snapshot' + this.query, controller.signal)
+      .then(r => r.json())
+      .then(next => {
+        if (controller.signal.aborted) return;
+        this.on.update(next);
+        this.on.status('Delayed');
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) this.after(retryDelay(this.tries++), this.start);
+      });
+  };
+
+  readonly signOut = () => {
+    this.signingOut = true;
+    this.close();
+  };
+
+  /** Safari and others keep a left page alive, and show it again just as it was. */
+  readonly resume = (e: PageTransitionEvent) => {
+    if (!e.persisted) return;
+    this.signingOut = false;
+    this.start();
+  };
+
+  private receive(data: string) {
+    let next: Update;
+    try {
+      next = JSON.parse(data);
+    } catch {
+      this.recover();
+      return;
+    }
+    this.on.update(next);
+    this.on.status('Live');
+    this.tries = 0;
+    this.after(NEXT_UPDATE_MS, this.recover);
+  }
+
+  private after(ms: number, then: () => void) {
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(then, ms);
+  }
+}
+
+/** Make a just-saved note navigable before the next server event arrives. */
+const withMark = (old: Data, item: Incident): Data => ({
+  ...old,
+  issues: add(old.issues, [item], 200),
+  roomIssues: old.detail?.instance === item.place?.instance ? add(old.roomIssues, [item], 60) : old.roomIssues,
+});
+
+/** The latest snapshot replaces any stale state after a reconnect. */
 export function useLive(code: string, refresh: number) {
   const [data, set] = useState<Data>();
   const [status, show] = useState<Status>('Connecting');
   useEffect(() => {
-    let timer: number;
-    let stream: EventSource | undefined;
-    let request: AbortController | undefined;
-    let tries = 0;
-    let signingOut = false;
-    const query = code ? '?room=' + encodeURIComponent(code) : '';
-    const close = () => {
-      clearTimeout(timer);
-      stream?.close();
-      stream = undefined;
-      request?.abort();
-      request = undefined;
-    };
-    const recover = () => {
-      close();
-      if (document.hidden || signingOut) return;
-      show(navigator.onLine ? 'Reconnecting' : 'Offline');
-      const controller = (request = new AbortController());
-      // Don't interrupt a slow but successful first read when the next retry is due.
-      timer = window.setTimeout(start, 15_000);
-      read('/admin/api/snapshot' + query, controller.signal)
-        .then(r => r.json())
-        .then(next => {
-          if (!controller.signal.aborted) {
-            set(old => merge(old, next));
-            show('Delayed');
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (controller.signal.aborted) return;
-          clearTimeout(timer);
-          timer = window.setTimeout(start, Math.min(10_000, 1500 * 2 ** Math.min(tries++, 3)));
-        });
-    };
-    const start = () => {
-      close();
-      if (document.hidden || signingOut) return;
-      show(navigator.onLine ? 'Connecting' : 'Offline');
-      if (typeof EventSource === 'undefined') {
-        recover();
-        return;
-      }
-      const source = (stream = new EventSource('/admin/api/live' + query));
-      timer = window.setTimeout(recover, 15_000);
-      source.onmessage = e => {
-        if (source !== stream) return;
-        let next: Update;
-        try {
-          next = JSON.parse(e.data);
-        } catch {
-          recover();
-          return;
-        }
-        set(old => merge(old, next));
-        show('Live');
-        tries = 0;
-        clearTimeout(timer);
-        timer = window.setTimeout(recover, 6000);
-      };
-      source.onerror = () => {
-        if (source === stream) recover();
-      };
-    };
-    // Make a just-saved note navigable before the next server event arrives.
-    const marked = (e: Event) => {
-      const item = (e as CustomEvent<Incident>).detail;
-      set(
-        old =>
-          old && {
-            ...old,
-            issues: add(old.issues, [item], 200),
-            roomIssues:
-              old.detail?.instance === item.place?.instance ? add(old.roomIssues, [item], 60) : old.roomIssues,
-          },
-      );
-    };
+    const feed = new Feed(code, { update: next => set(old => merge(old, next)), status: show });
+    const marked = (e: Event) => set(old => old && withMark(old, (e as CustomEvent<Incident>).detail));
     addEventListener('admin-marked', marked);
-    const signOut = () => {
-      signingOut = true;
-      close();
-    };
-    const resume = (e: PageTransitionEvent) => {
-      if (e.persisted) {
-        signingOut = false;
-        start();
-      }
-    };
-    addEventListener('admin-signout', signOut);
-    start();
-    document.addEventListener('visibilitychange', start);
-    addEventListener('pagehide', close);
-    addEventListener('pageshow', resume);
-    addEventListener('online', start);
-    addEventListener('offline', recover);
+    addEventListener('admin-signout', feed.signOut);
+    feed.start();
+    document.addEventListener('visibilitychange', feed.start);
+    addEventListener('pagehide', feed.close);
+    addEventListener('pageshow', feed.resume);
+    addEventListener('online', feed.start);
+    addEventListener('offline', feed.recover);
     return () => {
-      close();
-      removeEventListener('admin-signout', signOut);
+      feed.close();
+      removeEventListener('admin-signout', feed.signOut);
       removeEventListener('admin-marked', marked);
-      document.removeEventListener('visibilitychange', start);
-      removeEventListener('pagehide', close);
-      removeEventListener('pageshow', resume);
-      removeEventListener('online', start);
-      removeEventListener('offline', recover);
+      document.removeEventListener('visibilitychange', feed.start);
+      removeEventListener('pagehide', feed.close);
+      removeEventListener('pageshow', feed.resume);
+      removeEventListener('online', feed.start);
+      removeEventListener('offline', feed.recover);
     };
   }, [code, refresh]);
   return { data, status };

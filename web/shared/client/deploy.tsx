@@ -55,7 +55,8 @@ function Apply({ id }: { id: string }) {
   async function apply() {
     if (
       !confirm(
-        'Apply this update now? Bonus Room will restart: matches in progress end, and everyone comes back into their room by themselves once it’s back.',
+        'Apply this update now? Bonus Room will restart: matches in progress end, and everyone comes back into their ' +
+          'room by themselves once it’s back.',
       )
     )
       return;

@@ -30,24 +30,28 @@ async function serve(
       { id: 3, name: 'Cy', connected: false },
     ],
   };
-  const http = await web(new Site(new URL('file:///nowhere/')), undefined, () => {}, undefined, {
-    rooms: () => [room],
-    makeHost: (code, id) => {
-      hosts.push([code, id]);
-      const ok = code === room.code && room.players.some(p => p.id === id && p.connected);
-      if (ok) room.host = id;
-      return ok;
+  const http = await web({
+    site: new Site(new URL('file:///nowhere/')),
+    failed: () => {},
+    panel: {
+      rooms: () => [room],
+      makeHost: (code, id) => {
+        hosts.push([code, id]);
+        const ok = code === room.code && room.players.some(p => p.id === id && p.connected);
+        if (ok) room.host = id;
+        return ok;
+      },
+      apply,
+      password: 'hunter2',
+      games: [
+        { id: 'paintball', name: 'Paintball' },
+        { id: 'chess-club', name: 'Chess Club' },
+      ],
+      list: async () => [{ id: ID, game: 'paintball', at: new Date('2026-12-05T10:20:30Z'), bytes: 2048 }],
+      read: async id => (id === ID ? '{"k":"about"}\n' : null),
+      visitor: () => 'someone',
+      ...extras,
     },
-    apply,
-    password: 'hunter2',
-    games: [
-      { id: 'paintball', name: 'Paintball' },
-      { id: 'chess-club', name: 'Chess Club' },
-    ],
-    list: async () => [{ id: ID, game: 'paintball', at: new Date('2026-12-05T10:20:30Z'), bytes: 2048 }],
-    read: async id => (id === ID ? '{"k":"about"}\n' : null),
-    visitor: () => 'someone',
-    ...extras,
   });
   http.listen(0);
   await once(http, 'listening');

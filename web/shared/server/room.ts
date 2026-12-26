@@ -4,7 +4,6 @@ import {
   MAX_SPECTATORS,
   ROOM_SETTINGS,
   SEATS,
-  SPECTATOR,
   TICK,
   allowed,
   cleanSettings,
@@ -19,24 +18,22 @@ import {
   type Phase,
   type Relay,
   type RoomSettings,
+  type RoomView,
   type ServerMsg,
   type Settings,
   type Tune,
-  type Wire,
 } from '../protocol.ts';
-import type { FrameSample, Screen } from '../monitor.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
-import { Tracker } from '../delta.ts';
 import { errorOf, quiet, type Log } from './log.ts';
+import { Reports } from './reports.ts';
+import { MatchViews } from './views.ts';
 
 /**
  * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole
- * instead.
- * `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it again
- * without asking.
- * `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
+ * instead. `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it
+ * again without asking. `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
  * `admin` is that their connection came from someone signed in to the admin page. They may do all the host can, without
  * being it. It is never shown to anyone.
  */
@@ -61,83 +58,6 @@ const REFUSED = 60;
 const MOST_REFUSED = 15 * 60;
 /** Seconds before someone who stopped asking may ask again, so asking can't flash up again and again for the host. */
 const CANCELLED = 5;
-/** How often a browser's resync is honoured at most, in broadcasts: once a second. */
-const RESYNC = 30;
-/** What one browser has been sent of a match. */
-type Seen = {
-  /**
-   * The count of the last view it was sent. Only if that was the one before is it sent a change; -1 sends the next
-   * whole.
-   */
-  at: number;
-  /** Whether it was sent a change since its last whole view: only then can it be out of step. */
-  changed: boolean;
-  /** When a resync of its was last honoured, and whether another waits for a second to have passed since. */
-  asked: number;
-  waits: boolean;
-  /** Views were left out while its connection was slow, and with them their events: the next must carry everything. */
-  missed: boolean;
-};
-/** Leaves a view out, so the next is sent whole. */
-const skip = (r: Seen) => {
-  r.at = -1;
-  r.changed = false;
-  r.waits = false;
-  r.missed = true;
-};
-const unseen = (): Seen => ({ at: -1, changed: false, asked: -RESYNC, waits: false, missed: false });
-
-/**
- * What one match has sent: the view as it was last (in its game's wire shape, if it has one), each player's own (one
- * for all
- * spectators, who are sent the same), and what each has been sent. Only someone sent the one before gets a change:
- * everyone
- * else gets everything.
- */
-class Sent {
-  readonly match: Match;
-  /** Its game's, if its views travel in another shape. */
-  readonly wire: Wire | undefined;
-  count = 0;
-  readonly view = new Tracker();
-  readonly players = new WeakMap<Player, Seen & { own: Tracker }>();
-  readonly watchers = new Tracker();
-  readonly spectators = new WeakMap<Spectator, Seen>();
-  constructor(match: Match, wire: Wire | undefined) {
-    this.match = match;
-    this.wire = wire;
-  }
-  /** Whether they are sent the next view whole, a resync that has waited long enough included. */
-  behind(r: Seen | undefined) {
-    if (!r) return true;
-    if (r.waits && this.count - r.asked >= RESYNC) {
-      r.waits = false;
-      r.asked = this.count;
-      r.at = -1;
-    }
-    return r.at !== this.count - 1;
-  }
-}
-
-// How to read what the room adds to a journal's header.
-const FPS_LEGEND =
-  'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds, from when the game has loaded. ' +
-  'In 3D games, level is the lighting drawn (Low, Medium, High or Ultra, which only Paintball has and Auto never picks) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up. ' +
-  'p: [p50, p95, p99] ms between frames. slow: frames over 50 ms. cpu: main-thread ms per frame [simulation and updates, render submission]; their sum against 1000/avg says how much of each frame the CPU is busy. ' +
-  'gpu: GPU ms per frame from EXT_disjoint_timer_query, left out when the browser cannot time it (see devices.timer), every reading was disjoint, or Ultra drew with WebGPU. ' +
-  'lt: long tasks (50 ms or more of main-thread work) since the last sample [count, total ms]. r: renderer on the last frame [draw calls, triangles, shader programs, geometries, textures]. ' +
-  'at: [x, y, z, yaw, pitch] of the player, or of the camera while out, in metres and radians. ' +
-  'o: render switches an admin had set for them: noShadows, ratio (most pixels drawn per CSS pixel), noWater, far (draw distance cap in metres), noRobots.';
-const DEVICES_LEGEND =
-  "What each player with FPS plays on, by player id: ua is their browser's user agent, cut to 200 characters. " +
-  'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, ' +
-  'and gpu the graphics card WebGL names. ' +
-  'Once a 3D game had drawn for a while: gl is the WebGL version, tex its largest texture, timer whether GPU time can be measured, cores navigator.hardwareConcurrency, ' +
-  'memory navigator.deviceMemory in GB (rounded down by the browser), charging whether it is plugged in, buffer the drawing buffer in pixels, screen in CSS pixels, ' +
-  'hz the refresh rate guessed from the fastest frames seen, low if every frame is slow and 0 if unknown, and lighting the lighting chosen in settings.';
-const BENCH_LEGEND =
-  'Benchmark flythroughs a player ran: the camera flies a fixed path over the map, in equal stretches of time. Each part: fps, p95 frame ms, slow frames over 50 ms, ' +
-  'sim and render CPU ms per frame, gpu ms per frame (left out when it cannot be timed), calls and triangles at most, and x, z of the camera halfway through it.';
 
 /**
  * What a room keeps through a restart of the server: who is in it, the host, and the game and settings chosen. Never a
@@ -157,24 +77,86 @@ export type SavedRoom = {
  * while.
  */
 export const RESTORED_GRACE = 180;
+/** Seconds someone who disconnected keeps their place. */
+const AWAY_GRACE = 15;
+/** Seconds a room without anyone connected stays open. */
+export const EMPTY_GRACE = 60;
+/** Seconds of nothing before someone in Quick Play is let go. */
+const QUICK_IDLE = 90;
+/** Seconds between one Quick Play match and the next. */
+const BETWEEN_MATCHES = 12;
+/** What Quick Play calls people, by color: it shows nobody's own name to strangers. */
+const QUICK_NAMES = ['Falcon', 'Otter', 'Gecko', 'Panda', 'Lynx', 'Toucan', 'Badger', 'Fox'];
 
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
   /** The relay for voice calls, if there is one now: the same for every room. */
   static relay: () => Relay | undefined = () => undefined;
+  readonly code: string;
+  phase: Phase = 'pick';
   players: Player[] = [];
+  readonly spectators = new Set<Spectator>();
+  host = 0;
+  game: ServerGame | null = null;
+  match: Match | null = null;
+  /** How many have started. */
+  matches = 0;
+  /** Only in Quick Play. */
+  playlist?: Playlist;
+  /** The room's own settings, which hold whatever it plays. */
+  readonly roomSettings = defaultsOf(ROOM_SETTINGS) as RoomSettings;
+  readonly music: Music;
+  /** Seconds since anyone was connected. */
+  empty = 0;
+
+  // For whoever watches over the rooms (monitor.ts).
   onMatchStart?: () => void;
   onSimulation?: (ms: number) => void;
   /** A visit can begin and end between samples. Names stay out of the daily server logs. */
   onPresence?: (player: Player, event: 'join' | 'return' | 'disconnect' | 'leave') => void;
-  playlist?: Playlist;
-  private next?: ReturnType<Playlist['next']>;
-  private countdown = 0;
+
+  private games: ServerGame[];
+  private log: Log;
+  /** Keeps a match's journal once it is over, and gives its id. */
+  private keep?: Keep;
+  private ticks = 0;
+  private nextId = 1;
+  /** Voice calls joined so far, to number the next. */
+  private calls = 0;
+  /** Whether anything in the room changed since it was last sent. */
+  private dirty = true;
+  /** Settings per game, so switching games and back loses nothing. */
+  private saved = new Map<string, Settings>();
+  /** Who last changed a setting. */
+  private setBy = 0;
   /**
    * The tick each last did something on. In a room with a code, only for those whose page says: one from before it did
    * is never idle.
    */
   private activity = new Map<number, number>();
+
+  /** Who has a seat in the match, and how many it has. Everyone else in the room watches it. */
+  private seated = new Set<number>();
+  private seats = 0;
+  /** The ticks the match started and finished on. */
+  private began = 0;
+  private finished = 0;
+  private views: MatchViews | null = null;
+  private reports = new Reports();
+  /** The last match's journal, if it kept one. */
+  private journal: string | null = null;
+  /** What Quick Play has on next, once a match is over, and the ticks until then. */
+  private next?: ReturnType<Playlist['next']>;
+  private countdown = 0;
+
+  constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep?: Keep) {
+    this.code = code;
+    this.games = games;
+    this.log = log;
+    this.keep = keep;
+    this.music = new Music(now);
+    this.music.cue('lobby');
+  }
 
   static quick(code: string, game: ServerGame, log: Log = quiet, keep?: Keep) {
     if (!game.playlist) throw new Error('No playlist');
@@ -184,82 +166,6 @@ export class Room {
     r.phase = 'setup';
     r.saved.set(game.info.id, r.playlist.next().settings);
     return r;
-  }
-
-  get population() {
-    return this.players.filter(p => p.connected).length;
-  }
-  get accepting() {
-    return this.phase !== 'match' || !!this.match?.accepting?.();
-  }
-  get rotating() {
-    return !!this.next && this.countdown === 1;
-  }
-  /** A move between matches must honor the playlist shown on the results screen. */
-  follows(other: Room) {
-    const promised = other.next?.settings;
-    return (
-      this.phase === 'match' &&
-      !!promised &&
-      Object.entries(promised).every(([key, value]) => this.settings[key] === value)
-    );
-  }
-  /** Whether they have done nothing for so long that they should be let go. */
-  idle(p: Player) {
-    return this.ticks - (this.activity.get(p.id) ?? this.ticks) >= (this.playlist ? 90 : IDLE_MINUTES * 60) / TICK;
-  }
-  /** Their page says how long ago they last did anything. In Quick Play the match judges that itself. */
-  idled(p: Player, seconds: number) {
-    if (!this.playlist) this.activity.set(p.id, this.ticks - seconds / TICK);
-  }
-  readonly spectators = new Set<Spectator>();
-  phase: Phase = 'pick';
-  game: ServerGame | null = null;
-  match: Match | null = null;
-  host = 0;
-  empty = 0;
-  matches = 0;
-  readonly music: Music;
-  readonly code: string;
-  private games: ServerGame[];
-  private saved = new Map<string, Settings>(); // per game, so switching games and back loses nothing
-  /** The room's own, which hold whatever it plays. */
-  readonly roomSettings = defaultsOf(ROOM_SETTINGS) as RoomSettings;
-  private nextId = 1;
-  private calls = 0;
-  private ticks = 0;
-  /** Who has a seat in the match, and how many it has. Everyone else in the room watches it. */
-  private seated = new Set<number>();
-  private seats = 0;
-  private dirty = true;
-  private sent: Sent | null = null;
-  /** The tick the match started on. */
-  private began = 0;
-  private rates: FrameSample[] = [];
-  /** What each player whose FPS were counted plays on: their browser, and their screen if it said. */
-  private devices = new Map<number, Screen>();
-  /** The part of those that says what a 3D game draws on. */
-  private canvases = new Map<number, Partial<Device>>();
-  private lastReport = new Map<number, FrameSample>();
-  /** Render switches an admin set for each player this match (see `tune`). */
-  private tunes = new Map<number, Tune>();
-  /** Benchmark flythroughs run this match. */
-  private benches: { t: number; id: number; map: string; parts: Record<string, number>[] }[] = [];
-  private finished = 0;
-  private log: Log;
-  /** Keeps a match's journal once it is over, and gives its id. */
-  private keep?: Keep;
-  /** The last match's journal, if it kept one. */
-  private journal: string | null = null;
-  /** Who last changed a setting. */
-  private setBy = 0;
-  constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep?: Keep) {
-    this.code = code;
-    this.games = games;
-    this.log = log;
-    this.keep = keep;
-    this.music = new Music(now);
-    this.music.cue('lobby');
   }
 
   /** What it keeps through a restart. A match on now is lost: the room comes back to the game's setup. */
@@ -304,14 +210,41 @@ export class Room {
       trusted: p.trusted,
       send: null,
       connected: false,
-      gone: 15 - RESTORED_GRACE,
+      gone: AWAY_GRACE - RESTORED_GRACE,
     }));
     r.nextId = Math.max(saved.nextId, ...r.players.map(p => p.id + 1));
     r.host = saved.host;
-    r.empty = 60 - RESTORED_GRACE;
+    r.empty = EMPTY_GRACE - RESTORED_GRACE;
     return r;
   }
 
+  get population() {
+    return this.players.filter(p => p.connected).length;
+  }
+  get accepting() {
+    return this.phase !== 'match' || !!this.match?.accepting?.();
+  }
+  get rotating() {
+    return !!this.next && this.countdown === 1;
+  }
+  /** A move between matches must honor the playlist shown on the results screen. */
+  follows(other: Room) {
+    const promised = other.next?.settings;
+    return (
+      this.phase === 'match' &&
+      !!promised &&
+      Object.entries(promised).every(([key, value]) => this.settings[key] === value)
+    );
+  }
+  /** Whether they have done nothing for so long that they should be let go. */
+  idle(p: Player) {
+    const last = this.activity.get(p.id) ?? this.ticks;
+    return this.ticks - last >= (this.playlist ? QUICK_IDLE : IDLE_MINUTES * 60) / TICK;
+  }
+  /** Their page says how long ago they last did anything. In Quick Play the match judges that itself. */
+  idled(p: Player, seconds: number) {
+    if (!this.playlist) this.activity.set(p.id, this.ticks - seconds / TICK);
+  }
   /** What is written down with anything that happens in it. Never anyone's name. */
   facts() {
     return {
@@ -333,10 +266,13 @@ export class Room {
     return this.journal;
   }
   reading(p: Player) {
-    const last = this.lastReport.get(p.id);
     const seated = !!this.match && this.seated.has(p.id);
-    const fresh = this.phase === 'match' && seated && p.connected && last && this.seconds - last.t <= 12;
-    return { seated, fps: fresh ? last : undefined, device: seated ? this.devices.get(p.id) : undefined };
+    const playing = this.phase === 'match' && seated && p.connected;
+    return {
+      seated,
+      fps: playing ? this.reports.fps(p.id, this.seconds) : undefined,
+      device: seated ? this.reports.deviceOf(p.id) : undefined,
+    };
   }
 
   get settings(): Settings {
@@ -349,47 +285,49 @@ export class Room {
   join(name: string, token: string, send: (s: string) => void, slow?: () => boolean, again = false): Player | string {
     const back = this.players.find(p => p.token === token);
     if (!back && this.players.length >= (this.playlist?.capacity ?? MAX_PLAYERS)) return 'That room is full.';
-    const used = this.players.map(p => p.color);
-    const p = back ?? {
-      id: this.nextId++,
-      name,
-      color: [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!,
-      token,
-      send,
-      slow,
-      connected: true,
-      gone: 0,
-    };
+    const p = back ?? this.welcome(name, token);
+    Object.assign(p, { send, slow, connected: true, gone: 0 });
     if (back) {
-      this.lastReport.delete(back.id);
+      if (!this.playlist) p.name = name;
       // A page that reconnected keeps its place in the call. A new one, after a refresh or in another tab, isn't in it.
-      Object.assign(back, {
-        send,
-        slow,
-        connected: true,
-        gone: 0,
-        name: this.playlist ? back.name : name,
-        ...(!again && { voice: 0, asking: undefined }),
-      });
-      const r = this.sent?.players.get(back);
-      if (r) r.at = -1; // on another socket, so it has nothing to build on
-    } else {
-      this.players.push(p);
+      if (!again) Object.assign(p, { voice: 0, asking: undefined });
+      this.reports.restart(p.id);
+      this.views?.restart(p);
     }
-    if (this.playlist) {
-      if (!back)
-        p.name = ['Falcon', 'Otter', 'Gecko', 'Panda', 'Lynx', 'Toucan', 'Badger', 'Fox'][p.color] ?? `Player ${p.id}`;
-      this.activity.set(p.id, this.ticks);
-    } else if (!this.players.some(q => q.id === this.host)) this.host = p.id;
-    if (this.playlist && !this.match) this.begin();
-    else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
-    else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    if (this.playlist) this.activity.set(p.id, this.ticks);
+    else if (!this.players.some(q => q.id === this.host)) this.host = p.id;
+    this.joinMatch(p);
     // Back on a new page, the switches an admin set for them still hold.
-    const o = this.phase === 'match' && this.tunes.get(p.id);
-    if (o) this.say(p, { t: 'tune', match: this.matches, o });
+    const tune = this.phase === 'match' && this.reports.tunes.get(p.id);
+    if (tune) this.say(p, { t: 'tune', match: this.matches, o: tune });
     this.onPresence?.(p, back ? 'return' : 'join');
     this.dirty = true;
     return p;
+  }
+
+  /** Someone new, in the first color nobody wears. */
+  private welcome(name: string, token: string): Player {
+    const id = this.nextId++;
+    const used = this.players.map(p => p.color);
+    const color = [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!;
+    const p = {
+      id,
+      name: this.playlist ? (QUICK_NAMES[color] ?? `Player ${id}`) : name,
+      color,
+      token,
+      send: null,
+      connected: true,
+      gone: 0,
+    };
+    this.players.push(p);
+    return p;
+  }
+
+  /** Into the match that is on, if there is a seat for them, or in Quick Play into one that starts for them. */
+  private joinMatch(p: Player) {
+    if (this.playlist && !this.match) this.begin();
+    else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
+    else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
   }
 
   /**
@@ -419,22 +357,9 @@ export class Room {
   unwatch(s: Spectator) {
     if (this.spectators.delete(s)) this.dirty = true;
   }
-  /**
-   * Their browser lost track of the views, so the next is sent whole: unless it can't have, never having been sent a
-   * change
-   * since its last whole view, and at most once a second, a later one waiting for its turn. Asking costs a whole view.
-   */
+  /** Their browser lost track of the views, so the next is sent whole, if it may ask for that now. */
   resync(who: Player | Spectator) {
-    const sent = this.sent;
-    const r = sent?.players.get(who as Player) ?? sent?.spectators.get(who as Spectator);
-    if (!sent || !r || !r.changed || r.at < 0) return;
-    if (sent.count + 1 - r.asked >= RESYNC) {
-      r.asked = sent.count + 1;
-      r.at = -1;
-      r.waits = false;
-    } else {
-      r.waits = true;
-    }
+    this.views?.resync(who);
   }
 
   /** Whether they may do what the host can: the host, and any admin playing. Nobody runs Quick Play. */
@@ -448,7 +373,7 @@ export class Room {
     const game = this.games.find(g => g.info.id === id);
     if (!game && id !== '') return;
     this.game = game ?? null;
-    this.match = this.sent = null;
+    this.match = this.views = null;
     this.phase = game ? 'setup' : 'pick';
     if (game && !this.saved.has(game.info.id))
       this.saved.set(game.info.id, { ...defaultsOf(game.info.settings), ...cleanSettings(game.info.settings, picks) });
@@ -500,7 +425,7 @@ export class Room {
     this.seated = new Set();
     this.seats = seats;
     for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
-    this.sent = null;
+    this.views = null;
     this.match = this.game!.start({
       players: () => this.players.filter(q => this.seated.has(q.id)),
       settings: { ...this.settings },
@@ -515,12 +440,7 @@ export class Room {
     this.matches++;
     this.began = this.ticks;
     this.journal = null;
-    this.rates = [];
-    this.lastReport.clear();
-    this.devices.clear();
-    this.canvases.clear();
-    this.tunes.clear();
-    this.benches = [];
+    this.reports = new Reports();
     this.dirty = true;
     this.onMatchStart?.();
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
@@ -528,8 +448,7 @@ export class Room {
 
   /**
    * Gives them a seat in the match, if one is free. A seat's color is one the game knows: below SEATS, or its most if
-   * that is more.
-   * Someone without a seat gives theirs up for it, so everyone in the room still wears their own.
+   * that is more. Someone without a seat gives theirs up for it, so everyone in the room still wears their own.
    */
   private seat(p: Player) {
     if (this.seated.size >= this.seats) return false;
@@ -554,7 +473,7 @@ export class Room {
       this.write('Stopped early');
     } // once ended, lobby music is already on
     this.phase = 'setup';
-    this.match = this.sent = null;
+    this.match = this.views = null;
     this.dirty = true;
   }
 
@@ -581,8 +500,8 @@ export class Room {
   /**
    * The voice call. Browsers talk to each other, so the room only keeps who is in it. It goes on from match to match.
    * The host is let in at once, as is an admin, and so is anyone let in before while they have been in the room. Anyone
-   * else asks, and is
-   * in only once the host says yes: until then nobody is told of them, and nothing of theirs is passed on.
+   * else asks, and is in only once the host says yes: until then nobody is told of them, and nothing of theirs is
+   * passed on.
    */
   call(p: Player, on: boolean, muted: boolean) {
     if (this.playlist) return;
@@ -643,96 +562,25 @@ export class Room {
       q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
-  fps(
-    p: Player,
-    match: number,
-    { min, max, avg, level, ratio, p: spread, slow, cpu, gpu, lt, r, at, o }: FrameRates & Drawing & FrameDetail,
-  ) {
-    if (!this.counting(p, match) || min > avg || avg > max) return;
-    // Allow for network jitter, but bound both the report rate and memory for long matches.
-    const t = this.since;
-    if (t - (this.lastReport.get(p.id)?.t ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
-    const sample = {
-      t,
-      id: p.id,
-      min,
-      max,
-      avg,
-      ...(level && { level }),
-      ...(ratio && { ratio: Math.round(ratio * 100) / 100 }),
-      ...(spread && { p: spread }),
-      ...(slow !== undefined && { slow }),
-      ...(cpu && { cpu }),
-      ...(gpu !== undefined && { gpu }),
-      ...(lt && { lt }),
-      ...(r && { r }),
-      ...(at && { at }),
-      ...(o && Object.keys(o).length && { o }),
-    };
-    this.lastReport.set(p.id, sample);
-    this.rates.push(sample);
-    if (!this.devices.has(p.id)) this.devices.set(p.id, { ...(p.ua && { ua: p.ua }) });
+  fps(p: Player, match: number, said: FrameRates & Drawing & FrameDetail) {
+    if (this.plays(p, match)) this.reports.sample(p, this.since, said);
   }
-
-  /**
-   * Said again as their FPS start to be counted afresh, so the last is kept. What the game draws on comes later, and
-   * holds until it is said again.
-   */
-  device(
-    p: Player,
-    match: number,
-    { w, h, dpr, saver, cap, gpu, gl, tex, timer, cores, memory, charging, buffer, screen, hz, lighting }: Device,
-  ) {
-    if (!this.counting(p, match)) return;
-    const canvas = Object.entries({ gl, tex, timer, cores, memory, charging, buffer, screen, hz, lighting }).filter(
-      ([, v]) => v !== undefined,
-    );
-    const last = this.canvases.get(p.id);
-    const drawn = canvas.length ? (Object.fromEntries(canvas) as Partial<Device>) : last;
-    if (drawn) this.canvases.set(p.id, drawn);
-    this.devices.set(p.id, {
-      ...(p.ua && { ua: p.ua }),
-      w,
-      h,
-      dpr: Math.round(dpr * 100) / 100,
-      saver,
-      ...(cap && { cap }),
-      ...(gpu && { gpu }),
-      ...drawn,
-    });
+  device(p: Player, match: number, device: Device) {
+    if (this.plays(p, match)) this.reports.device(p, device);
+  }
+  /** A benchmark flythrough's results. A few a match at most. */
+  bench(p: Player, match: number, map: string, parts: Bench[]) {
+    if (this.plays(p, match)) this.reports.bench(p.id, this.since, map, parts);
   }
 
   /** An admin sets render switches for someone in the match, as {} to clear them. They hold until the match ends. */
   tune(p: Player, id: number, o: Tune) {
     const q = this.players.find(q => q.id === id);
     if (!p.admin || this.playlist || this.phase !== 'match' || !q || !this.seated.has(id)) return;
-    if (Object.keys(o).length) this.tunes.set(id, o);
-    else this.tunes.delete(id);
+    if (Object.keys(o).length) this.reports.tunes.set(id, o);
+    else this.reports.tunes.delete(id);
     this.say(q, { t: 'tune', match: this.matches, o });
     this.log('info', 'match.tune', { ...this.facts(), id, o });
-  }
-
-  /** A benchmark flythrough's results. A few a match at most. */
-  bench(p: Player, match: number, map: string, parts: Bench[]) {
-    if (!this.counting(p, match) || this.benches.filter(b => b.id === p.id).length >= 5 || this.benches.length >= 50)
-      return;
-    this.benches.push({
-      t: this.since,
-      id: p.id,
-      map,
-      parts: parts.map(([fps, p95, slow, sim, render, gpu, calls, triangles, x, z]) => ({
-        fps,
-        p95,
-        slow,
-        sim,
-        render,
-        ...(gpu >= 0 && { gpu }),
-        calls,
-        triangles,
-        x,
-        z,
-      })),
-    });
   }
 
   /** Seconds since the match began, to the hundredth. */
@@ -740,108 +588,95 @@ export class Room {
     return Math.round((this.ticks - this.began) * TICK * 100) / 100;
   }
 
-  private counting(p: Player, match: number) {
+  /** Whether they have a seat in that match, and it is still on. */
+  private plays(p: Player, match: number) {
     return this.phase === 'match' && match === this.matches && this.seated.has(p.id);
   }
 
   /** One sent during an earlier match can arrive after a rematch starts, and goes no further. */
   input(p: Player, match: number, data: unknown) {
-    if (this.phase === 'match' && match === this.matches && this.seated.has(p.id))
-      deliver(this.game!, this.match!, p.id, data);
+    if (this.plays(p, match)) deliver(this.game!, this.match!, p.id, data);
   }
 
   tick() {
-    this.empty = this.players.some(p => p.connected) ? 0 : this.empty + TICK;
-    for (const p of this.players) {
-      if (!p.connected) p.gone += TICK;
-    }
-    const gone = this.players.filter(p => p.gone >= 15);
-    if (gone.length) {
-      this.players = this.players.filter(p => p.gone < 15);
-      for (const p of gone) {
-        this.activity.delete(p.id);
-        this.onPresence?.(p, 'leave');
-      }
-      for (const p of gone) {
-        if (this.seated.delete(p.id)) this.match?.remove(p.id);
-      }
-      // A seat given up goes to whoever is here watching for one.
-      if (this.match && !(this.playlist && this.phase === 'ended')) {
-        for (const p of this.players) {
-          if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
-        }
-      }
-      this.dirty = true;
-    }
-    // The host keeps the role through a refresh; it passes on only once they are gone for good. Someone let into the
-    // call
-    // comes first, even if they are away a moment, so the role never goes to whoever else is there and with it the
-    // call.
-    if (!this.playlist && this.players.length && !this.players.some(p => p.id === this.host)) {
-      const { players: all } = this;
-      this.host = (
-        all.find(p => p.connected && p.trusted) ??
-        all.find(p => p.trusted) ??
-        all.find(p => p.connected) ??
-        all[0]
-      ).id;
-      this.dirty = true;
-    }
+    this.forgetGone();
+    this.passHost();
     // The host and admins are always let in, so whoever becomes one while asking is.
     for (const p of this.players) {
       if (p.asking && this.runs(p)) this.enter(p);
     }
-
-    if (this.next && this.population) {
-      if (--this.countdown <= 0) {
-        this.saved.set(this.game!.info.id, this.next.settings);
-        this.next = undefined;
-        this.begin();
-      } else if (this.countdown % (1 / TICK) === 0) this.dirty = true;
-    }
+    if (this.next && this.population) this.countDown(this.next);
     // Waiting to start, the game may get ready for the match its settings make.
     if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected))
       this.game!.prepare?.(this.next?.settings ?? this.settings);
-    if (this.phase === 'match') {
-      const before = this.onSimulation ? performance.now() : 0;
-      this.match!.tick();
-      this.onSimulation?.(performance.now() - before);
-      if (this.match!.result) {
-        this.finished = this.ticks;
-        this.phase = 'ended';
-        this.dirty = true;
-        this.log('info', 'match.end', this.facts());
-        if (this.playlist) {
-          this.next = this.playlist.next();
-          this.countdown = 12 / TICK;
-        }
-        this.write();
-      }
-    }
+    if (this.phase === 'match') this.tickMatch();
     if (++this.ticks % 2 === 0) this.broadcast();
   }
 
-  private get reported() {
-    return !!(this.rates.length || this.devices.size || this.benches.length);
+  /** Counts how long everyone away has been, and gives up the places of those away too long. */
+  private forgetGone() {
+    this.empty = this.players.some(p => p.connected) ? 0 : this.empty + TICK;
+    for (const p of this.players) {
+      if (!p.connected) p.gone += TICK;
+    }
+    const gone = this.players.filter(p => p.gone >= AWAY_GRACE);
+    if (!gone.length) return;
+    this.players = this.players.filter(p => p.gone < AWAY_GRACE);
+    for (const p of gone) {
+      this.activity.delete(p.id);
+      this.onPresence?.(p, 'leave');
+    }
+    for (const p of gone) {
+      if (this.seated.delete(p.id)) this.match?.remove(p.id);
+    }
+    // A seat given up goes to whoever is here watching for one.
+    if (this.match && !(this.playlist && this.phase === 'ended')) {
+      for (const p of this.players) {
+        if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
+      }
+    }
+    this.dirty = true;
   }
-  /** Saved files and on-demand snapshots carry exactly the same browser reports. */
-  private withReports(line: string) {
-    if (!this.reported) return line;
-    const header = JSON.parse(line);
-    header.legend ??= {};
-    if (this.rates.length) {
-      header.fps = this.rates;
-      header.legend.fps = FPS_LEGEND;
+
+  /**
+   * The host keeps the role through a refresh; it passes on only once they are gone for good. Someone let into the call
+   * comes first, even if they are away a moment, so the role never goes to whoever else is there and with it the call.
+   */
+  private passHost() {
+    const { players } = this;
+    if (this.playlist || !players.length || players.some(p => p.id === this.host)) return;
+    const heir =
+      players.find(p => p.connected && p.trusted) ??
+      players.find(p => p.trusted) ??
+      players.find(p => p.connected) ??
+      players[0];
+    this.host = heir.id;
+    this.dirty = true;
+  }
+
+  /** To the next Quick Play match. */
+  private countDown({ settings }: ReturnType<Playlist['next']>) {
+    if (--this.countdown <= 0) {
+      this.saved.set(this.game!.info.id, settings);
+      this.next = undefined;
+      this.begin();
+    } else if (this.countdown % (1 / TICK) === 0) this.dirty = true;
+  }
+
+  private tickMatch() {
+    const before = this.onSimulation ? performance.now() : 0;
+    this.match!.tick();
+    this.onSimulation?.(performance.now() - before);
+    if (!this.match!.result) return;
+    this.finished = this.ticks;
+    this.phase = 'ended';
+    this.dirty = true;
+    this.log('info', 'match.end', this.facts());
+    if (this.playlist) {
+      this.next = this.playlist.next();
+      this.countdown = BETWEEN_MATCHES / TICK;
     }
-    if (this.devices.size) {
-      header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
-      header.legend.devices = DEVICES_LEGEND;
-    }
-    if (this.benches.length) {
-      header.bench = this.benches;
-      header.legend.bench = BENCH_LEGEND;
-    }
-    return JSON.stringify(header);
+    this.write();
   }
 
   /**
@@ -853,7 +688,7 @@ export class Room {
     const first = match?.journalPage?.(0);
     if (!match || !first?.lines.length || this.phase !== 'match') return null;
     const { total, dropped } = first;
-    const header = this.withReports(first.lines[0]);
+    const header = this.reports.addTo(first.lines[0]);
     return (async function* () {
       yield [header, ...first.lines.slice(1)].join('\n') + '\n';
       for (let offset = first.lines.length; offset < total;) {
@@ -874,9 +709,9 @@ export class Room {
     try {
       let text = this.match?.journal?.();
       if (!text) return;
-      if (this.reported) {
+      if (this.reports.any) {
         const end = text.indexOf('\n');
-        text = this.withReports(text.slice(0, end)) + text.slice(end);
+        text = this.reports.addTo(text.slice(0, end)) + text.slice(end);
       }
       this.journal = this.keep(this.game!.info.id, text, this, reason) || null;
     } catch (e) {
@@ -892,112 +727,40 @@ export class Room {
   private broadcast() {
     // The room goes first, so a browser has the game open before its first view arrives.
     if (this.dirty || this.music.dirty) {
-      const msg = JSON.stringify({
-        t: 'room',
-        room: {
-          spectators: this.spectators.size,
-          phase: this.phase,
-          game: this.game?.info.id ?? '',
-          settings: this.settings,
-          roomSettings: this.roomSettings,
-          host: this.host,
-          matches: this.matches,
-          ...(this.setBy && { setBy: this.setBy }),
-          result: this.match?.result ?? null,
-          music: this.music.cues,
-          clock: this.music.now(),
-          players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({
-            id,
-            name,
-            color,
-            connected,
-            ...(voice && { voice, muted }),
-            ...(asking && { asking }),
-          })),
-          ...(this.match && { seated: [...this.seated] }),
-          ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
-          ...(!this.playlist && this.journal && { journal: this.journal }),
-        },
-      } satisfies ServerMsg);
-      for (const p of this.players) p.send?.(msg);
-      for (const s of this.spectators) s.send(msg);
+      const text = JSON.stringify({ t: 'room', room: this.view() } satisfies ServerMsg);
+      for (const p of this.players) p.send?.(text);
+      for (const s of this.spectators) s.send(text);
       this.dirty = this.music.dirty = false;
     }
-    const m = this.match;
-    if (!m) return;
-    if (this.sent?.match !== m) this.sent = new Sent(m, this.game!.wire);
-    const sent = this.sent;
-    // Anyone whose views were left out while they were slow lost those views' events too, so this one carries
-    // everything.
-    const back = (r: Seen | undefined, slow?: () => boolean) => !!r?.missed && !slow?.();
-    if (
-      this.players.some(p => p.send && back(sent.players.get(p), p.slow)) ||
-      [...this.spectators].some(s => back(sent.spectators.get(s), s.slow))
-    )
-      m.watch?.();
-    const count = ++sent.count;
-    const n = count % 10;
-    const made = m.view();
-    const view = sent.wire ? sent.wire.pack(made) : made;
-    // Anyone sent it whole has it as it is now, before any viewFor, which may change what it holds.
-    let whole = '';
-    for (const p of this.players) {
-      if (p.send && !p.slow?.() && sent.behind(sent.players.get(p))) {
-        whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`;
-        break;
-      }
-    }
-    if (!whole) {
-      for (const s of this.spectators) {
-        if (!s.slow?.() && sent.behind(sent.spectators.get(s))) {
-          whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`;
-          break;
-        }
-      }
-    }
-    // The change is written once, and put together for each.
-    const d = sent.view.update(view);
-    const change = `{"t":"v","n":${n}` + (d === undefined ? '' : `,"d":${d}`);
-    for (const p of this.players) {
-      const send = p.send;
-      if (!send) continue;
-      const own = m.viewFor?.(this.seated.has(p.id) ? p.id : SPECTATOR) ?? null;
-      let r = sent.players.get(p);
-      if (!r) sent.players.set(p, (r = { ...unseen(), own: new Tracker() }));
-      const behind = sent.behind(r);
-      const o = r.own.update(own);
-      // A slow connection is sent nothing rather than more to wait behind, and the next it is sent is whole and as
-      // things are then.
-      if (p.slow?.()) {
-        skip(r);
-        continue;
-      }
-      r.missed = false;
-      r.at = count;
-      r.changed = !behind; // before sending, so that a resync it brings about stands
-      if (behind) r.waits = false;
-      send(
-        behind ? whole + (JSON.stringify(own) ?? 'null') + '}' : o === undefined ? change + '}' : `${change},"o":${o}}`,
-      );
-    }
-    if (!this.spectators.size) return;
-    const own = m.viewFor?.(SPECTATOR) ?? null;
-    const o = sent.watchers.update(own);
-    const told = o === undefined ? change + '}' : `${change},"o":${o}}`;
-    let anew = '';
-    for (const s of this.spectators) {
-      let r = sent.spectators.get(s);
-      if (!r) sent.spectators.set(s, (r = unseen()));
-      const behind = sent.behind(r);
-      if (s.slow?.()) {
-        skip(r);
-        continue;
-      }
-      r.missed = false;
-      r.at = count;
-      r.changed = !behind;
-      if (behind) r.waits = false;
-      s.send(behind ? (anew ||= whole + (JSON.stringify(own) ?? 'null') + '}') : told);
-    }
+    if (!this.match) return;
+    if (this.views?.match !== this.match) this.views = new MatchViews(this.match, this.game!.wire);
+    this.views.send(this.players, this.spectators, this.seated);
+  }
+
+  private view(): RoomView {
+    return {
+      spectators: this.spectators.size,
+      phase: this.phase,
+      game: this.game?.info.id ?? '',
+      settings: this.settings,
+      roomSettings: this.roomSettings,
+      host: this.host,
+      matches: this.matches,
+      ...(this.setBy && { setBy: this.setBy }),
+      result: this.match?.result ?? null,
+      music: this.music.cues,
+      clock: this.music.now(),
+      players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({
+        id,
+        name,
+        color,
+        connected,
+        ...(voice && { voice, muted }),
+        ...(asking && { asking }),
+      })),
+      ...(this.match && { seated: [...this.seated] }),
+      ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
+      ...(!this.playlist && this.journal && { journal: this.journal }),
+    };
   }
 }

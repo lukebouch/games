@@ -35,7 +35,8 @@ function showMode() {
   text(
     $('codehelp'),
     on
-      ? 'Type the code of a room to watch it on this screen. If nobody has created it yet, you can wait for it. You won’t take a player’s place.'
+      ? 'Type the code of a room to watch it on this screen. If nobody has created it yet, you can wait for it. ' +
+          'You won’t take a player’s place.'
       : 'Type a friend’s code to join them, or make up your own to start a new room.',
   );
 }

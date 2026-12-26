@@ -4,17 +4,16 @@ import type { Ears } from '../../kit/proximity.ts';
 import type { Tutorial } from './tutorial.ts';
 
 /**
- * How someone in the voice call sounds to this player. A number is only `gain`.
- * `gain` is 0 (not heard) to 1 (as loud as the listener set them). `pan` is -1 (left) to 1 (right). `muffle` is 0 to 1,
- * as
- * through ever more walls. `radio` makes them sound as over a walkie-talkie.
+ * How someone in the voice call sounds to this player. A number is only `gain`. `gain` is 0 (not heard) to 1 (as loud
+ * as the listener set them). `pan` is -1 (left) to 1 (right). `muffle` is 0 to 1, as through ever more walls. `radio`
+ * makes them sound as over a walkie-talkie.
  */
 export type Hearing = number | { gain: number; pan?: number; muffle?: number; radio?: boolean };
 
 /**
  * One of this player's own settings, kept on this device, as against the room's. A game's are shown in the settings
- * dialog
- * under its name while it is on screen. The dialog reads `get` each time it draws, and draws again after each `set`.
+ * dialog under its name while it is on screen. The dialog reads `get` each time it draws, and draws again after each
+ * `set`.
  */
 export type Option = {
   label: string;
@@ -75,10 +74,8 @@ export type GameContext = {
   marks: (marks: ReadonlyMap<number, { out?: boolean; note?: string }>) => void;
   /**
    * Says where everyone's head is while the game is on screen, so that the voice call can be heard from there. Whether
-   * it is, and
-   * how far voices carry, is the room's to say (ROOM_SETTINGS). Asked about each other person in the call several times
-   * a second,
-   * so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
+   * it is, and how far voices carry, is the room's to say (ROOM_SETTINGS). Asked about each other person in the call
+   * several times a second, so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
    */
   hearing: (ears: Ears | null) => void;
   /**
@@ -103,8 +100,7 @@ export type GameScreen = {
   tick?: () => void;
   /**
    * For a game that can carry on through a reconnect, rather than be opened afresh. It is the same match, but the
-   * server
-   * counts this browser's inputs afresh, and the next view is whole.
+   * server counts this browser's inputs afresh, and the next view is whole.
    */
   rejoined?: () => void;
   /** The host changed a `live` setting. `ctx.settings` already has it. */
@@ -138,8 +134,7 @@ export type Manifest = {
   author?: string;
   /**
    * The setting that is asked first, as buttons at the top of the settings, as it decides which others there are
-   * (Setting.when).
-   * `ask` is the question, and `about` a line for each choice's value.
+   * (Setting.when). `ask` is the question, and `about` a line for each choice's value.
    */
   first?: { setting: string; ask: string; about: Record<number, string> };
   /**

@@ -40,13 +40,10 @@ export const timeOf = (at: number) => today.format(at);
 export const dateOf = (at: number) => date.format(at);
 export const ago = (at: number, now: number) => {
   const seconds = Math.max(0, Math.round((now - at) / 1000));
-  return seconds < 2
-    ? 'Just now'
-    : seconds < 60
-      ? seconds + 's ago'
-      : seconds < 3600
-        ? Math.floor(seconds / 60) + 'm ago'
-        : dateOf(at);
+  if (seconds < 2) return 'Just now';
+  if (seconds < 60) return seconds + 's ago';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  return dateOf(at);
 };
 
 export const number = (value?: number | null, unit = '') =>

@@ -221,10 +221,9 @@ export async function colors(at: Locator): Promise<number> {
 }
 /**
  * The same of a game that draws with WebGL, read from its canvas in the very frame it drew. Without a graphics card a
- * screenshot of one
- * waits for frames that take a second each, half a minute in all. One that has stopped drawing, or is out of sight,
- * reads as blank.
- * A canvas marked `data-over` that is showing (Paintball's Ultra) draws in place of the one before it.
+ * screenshot of one waits for frames that take a second each, half a minute in all. One that has stopped drawing, or is
+ * out of sight, reads as blank. A canvas marked `data-over` that is showing (Paintball's Ultra) draws in place of the
+ * one before it.
  */
 export const painted = (g: Guest): Promise<number> =>
   g.page.evaluate(
@@ -322,9 +321,8 @@ export const PAD = {
 };
 export async function pad(g: Guest, held: (keyof typeof PAD)[], ms: number, [x, y]: Spot = [0, 0]) {
   // Timed in the page: the page reads the controller once a frame, so each state lasts `ms` and a frame at least, and
-  // no longer.
-  // Timed from here, a slow machine's round trips held a press past the menus' first repeat, and one press stepped
-  // twice.
+  // no longer. Timed from here, a slow machine's round trips held a press past the menus' first repeat, and one press
+  // stepped twice.
   await g.page.evaluate(
     async ([axes, b, ms]) => {
       const frame = () => new Promise(done => requestAnimationFrame(done));

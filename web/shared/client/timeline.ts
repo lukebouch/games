@@ -15,8 +15,8 @@ export class Timeline<V extends { time: number }> {
   }
   /**
    * The views either side of the moment to draw, and how far between them it is. Push one first. Once the moment is
-   * past
-   * the newest, what the last two show goes on for at most `ahead` seconds, with `f` beyond 1, before it stops there.
+   * past the newest, what the last two show goes on for at most `ahead` seconds, with `f` beyond 1, before it stops
+   * there.
    */
   at(now: number, behind = 0.1, ahead = 0) {
     const t = this.time(now) - behind;

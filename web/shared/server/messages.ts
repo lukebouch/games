@@ -138,8 +138,10 @@ const KINDS = [
   }),
 ];
 const by = new Map<unknown, (typeof KINDS)[number][1]>(KINDS);
+export type Message = NonNullable<ReturnType<(typeof KINDS)[number][1]>>;
+export type MessageOf<T extends Message['t']> = Extract<Message, { t: T }>;
 /** Null for anything that isn't a message, or is one that means nothing. */
-export function read(data: string) {
+export function read(data: string): Message | null {
   let m: unknown;
   try {
     m = JSON.parse(data);

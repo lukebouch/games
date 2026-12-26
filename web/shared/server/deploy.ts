@@ -96,8 +96,8 @@ export class DeployFeed {
       setInterval(() => this.all(': beat\n\n'), BEAT_MS),
     );
   }
-  // The deploy renews every five seconds. Allow time for Compose to swap, but reopen
-  // automatically if the host dies without cancelling. A replacement starts open.
+  // The deploy renews every five seconds. Allow time for Compose to swap, but reopen automatically if the host dies
+  // without cancelling. A replacement starts open.
   private until = 0;
   private owner = '';
   get draining() {

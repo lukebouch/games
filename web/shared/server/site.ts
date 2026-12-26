@@ -1,7 +1,6 @@
 // Which version of the page is served. It can change while the server runs, so an update to the page alone disturbs
-// nobody.
-// The image carries the page it was built with. scripts/deploy.sh puts newer ones in RELEASES_DIR, which the server
-// only reads:
+// nobody. The image carries the page it was built with. scripts/deploy.sh puts newer ones in RELEASES_DIR, which the
+// server only reads:
 //   <build>-<server>/  one built page, never changed once it is there
 //   live/<server>      which of them that version of the server shows, replaced whole
 // A server only follows the file with its own name, so one that is swapped in or put back always has a page made for

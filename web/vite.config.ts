@@ -138,11 +138,9 @@ const precompress: Plugin = {
 const ID = '%BUILD_ID%';
 /**
  * Tells the page which build it is, and release.json beside it, which the server and scripts/deploy.sh read. Nobody is
- * served that file.
- * The build is named after what is in it: the same files are the same build, so a rebuild or a restart without changes
- * reloads nobody.
- * Also when it was built, which the lobby shows as when the games were last updated. BUILT_AT pins that time, so that
- * two builds of the same files are the same to the byte (scripts/bytes.ts).
+ * served that file. The build is named after what is in it: the same files are the same build, so a rebuild or a
+ * restart without changes reloads nobody. Also when it was built, which the lobby shows as when the games were last
+ * updated. BUILT_AT pins that time, so that two builds of the same files are the same to the byte (scripts/bytes.ts).
  */
 const release: Plugin = {
   name: 'release',

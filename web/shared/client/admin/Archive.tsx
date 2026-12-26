@@ -86,73 +86,81 @@ export function Matches({
   );
 }
 
+const searchable = (f: MatchSummary) =>
+  [
+    f.id,
+    gameName(f.game),
+    f.place && roomName(f.place.room),
+    f.result,
+    dateOf(f.at),
+    ...(f.players?.map(p => p.name) ?? []),
+  ]
+    .join(' ')
+    .toLowerCase();
+
 type Props = { data: Data; files: MatchSummary[] };
-export function Archive({ url, data, files, game }: Props & { url: URL; game?: string }) {
-  const q = url.searchParams.get('q') ?? '';
-  const id = game ?? url.searchParams.get('game') ?? '';
-  const flagged = url.searchParams.has('issues');
-  const room = url.searchParams.get('room');
-  const list = useMemo(
-    () =>
-      files.filter(
-        f =>
-          (!id || f.game === id) &&
-          (!flagged || f.issues) &&
-          (!room || room === f.place?.instance) &&
-          [
-            f.id,
-            gameName(f.game),
-            f.place && roomName(f.place.room),
-            f.result,
-            dateOf(f.at),
-            ...(f.players?.map(p => p.name) ?? []),
-          ]
-            .join(' ')
-            .toLowerCase()
-            .includes(q.trim().toLowerCase()),
-      ),
-    [files, id, flagged, room, q],
-  );
-  const past = game ? files.filter(f => f.game === game) : [];
+/** What one game has been doing: its open rooms, its problems and how its matches went. */
+function GameSummary({ id: game, data, files }: Props & { id: string }) {
+  const past = files.filter(f => f.game === game);
   const times = past.flatMap(f => f.seconds ?? []);
   const measured = past.filter(f => f.issues != null);
   const open = data.rooms.filter(r => r.game === game);
   const issues = data.issues.filter(i => i.game === game);
   return (
     <>
+      <Back href="/admin/games">Games</Back>
+      <Title note={count(open.length, 'open room') + ' · ' + count(past.length, 'saved log')}>
+        <GameIcon id={game} />
+        {gameName(game)}
+      </Title>
+      <Facts
+        items={{
+          'Players here': open.reduce((n, r) => n + r.players.filter(p => p.connected).length, 0),
+          'Playing now': count(open.filter(r => r.phase === 'match').length, 'match', 'matches'),
+          'Average length': times.length ? clock(Math.round(times.reduce((n, t) => n + t, 0) / times.length)) : '—',
+          'Logs with issues': measured.length ? (
+            <a href={gamePath(game) + '?issues=1'}>
+              {measured.filter(f => f.issues).length} of {measured.length}
+            </a>
+          ) : (
+            '—'
+          ),
+        }}
+      />
+      {!!open.length && (
+        <Section title="Live rooms">
+          <RoomList rooms={open} />
+        </Section>
+      )}
+      {!!issues.length && (
+        <Section title="Recent issues" link={<a href={'/admin/issues?game=' + game}>All issues →</a>}>
+          <IssueList items={issues.slice(-3).reverse()} data={data} files={files} />
+        </Section>
+      )}
+      <h2 class="list-title">Match logs</h2>
+    </>
+  );
+}
+
+export function Archive({ url, data, files, game }: Props & { url: URL; game?: string }) {
+  const q = url.searchParams.get('q') ?? '';
+  const id = game ?? url.searchParams.get('game') ?? '';
+  const flagged = url.searchParams.has('issues');
+  const room = url.searchParams.get('room');
+  const list = useMemo(() => {
+    const words = q.trim().toLowerCase();
+    return files.filter(
+      f =>
+        (!id || f.game === id) &&
+        (!flagged || f.issues) &&
+        (!room || room === f.place?.instance) &&
+        searchable(f).includes(words),
+    );
+  }, [files, id, flagged, room, q]);
+  return (
+    <>
       {game ? (
-        <>
-          <Back href="/admin/games">Games</Back>
-          <Title note={count(open.length, 'open room') + ' · ' + count(past.length, 'saved log')}>
-            <GameIcon id={game} />
-            {gameName(game)}
-          </Title>
-          <Facts
-            items={{
-              'Players here': open.reduce((n, r) => n + r.players.filter(p => p.connected).length, 0),
-              'Playing now': count(open.filter(r => r.phase === 'match').length, 'match', 'matches'),
-              'Average length': times.length ? clock(Math.round(times.reduce((n, t) => n + t, 0) / times.length)) : '—',
-              'Logs with issues': measured.length ? (
-                <a href={gamePath(game) + '?issues=1'}>
-                  {measured.filter(f => f.issues).length} of {measured.length}
-                </a>
-              ) : (
-                '—'
-              ),
-            }}
-          />
-          {!!open.length && (
-            <Section title="Live rooms">
-              <RoomList rooms={open} />
-            </Section>
-          )}
-          {!!issues.length && (
-            <Section title="Recent issues" link={<a href={'/admin/issues?game=' + game}>All issues →</a>}>
-              <IssueList items={issues.slice(-3).reverse()} data={data} files={files} />
-            </Section>
-          )}
-          <h2 class="list-title">Match logs</h2>
-        </>
+        <GameSummary id={game} data={data} files={files} />
       ) : (
         <Title note="Completed and stopped matches, newest first. Open one to inspect the full timeline.">
           Match logs

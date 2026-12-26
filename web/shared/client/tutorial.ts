@@ -32,17 +32,11 @@ export type Tutorial = Lessons & {
 const INK = '#1d1712';
 const FONT = '"Bricolage Grotesque"';
 type Say = { size?: number; color?: string; edge?: string | null; align?: CanvasTextAlign };
-export type Kit = ReturnType<typeof kit>;
-/**
- * Everything written or pointed at is sized by the picture (`u` is a hundredth of its width), not by the game's units.
- */
-export function kit(g: CanvasRenderingContext2D, [x0, y0, w]: Picture['view']) {
-  const p = pen(g);
-  const u = w / 100;
-  const scale = () => g.getTransform().a;
+/** Everything written, `u` being a hundredth of the picture's width. */
+function lettering(g: CanvasRenderingContext2D, u: number) {
   /** Canvas spaces letters badly at tiny sizes, so they are set in real pixels. */
   const real = (x: number, y: number, size: number, draw: (px: number) => void) => {
-    const k = scale();
+    const k = g.getTransform().a;
     g.save();
     g.translate(x, y);
     g.scale(1 / k, 1 / k);
@@ -124,6 +118,11 @@ export function kit(g: CanvasRenderingContext2D, [x0, y0, w]: Picture['view']) {
       g.fillStyle = INK;
       g.fillText(s, 0, dip + px * 0.04);
     });
+  return { real, say, tag, bubble, key };
+}
+/** Everything that points at something, or says whether it is right. */
+function pointers(g: CanvasRenderingContext2D, u: number) {
+  const p = pen(g);
   /** A mouse pointer, ringed while its button is down. */
   const mouse = (x: number, y: number, down = false) => {
     if (down) p.ring(x, y, u * 3.4, '#fff', u * 0.8);
@@ -188,7 +187,15 @@ export function kit(g: CanvasRenderingContext2D, [x0, y0, w]: Picture['view']) {
     g.stroke();
     g.restore();
   };
-  return { ...p, g, u, x: x0, y: y0, w, h: (w * 9) / 16, real, say, tag, bubble, key, mouse, arrow, mark };
+  return { mouse, arrow, mark };
+}
+export type Kit = ReturnType<typeof kit>;
+/**
+ * Everything written or pointed at is sized by the picture (`u` is a hundredth of its width), not by the game's units.
+ */
+export function kit(g: CanvasRenderingContext2D, [x, y, w]: Picture['view']) {
+  const u = w / 100;
+  return { ...pen(g), g, u, x, y, w, h: (w * 9) / 16, ...lettering(g, u), ...pointers(g, u) };
 }
 
 /** How far `t` is from `from` to `to`, 0 to 1. */

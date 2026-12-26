@@ -1,8 +1,6 @@
 // Views sent as changes, through the real Room, for every game: whoever is sent them, and whatever happens to them on
-// the
-// way, the game in their browser is handed exactly what the match meant, or nothing. For a game whose views travel in
-// another
-// shape, that is what its unpack makes of what was rebuilt.
+// the way, the game in their browser is handed exactly what the match meant, or nothing. For a game whose views travel
+// in another shape, that is what its unpack makes of what was rebuilt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
@@ -502,15 +500,15 @@ test('the views a match sent are let go of with it', () => {
     begin();
     start();
     run(10);
-    assert.notEqual((room as any).sent, null);
+    assert.notEqual(room['views'], null);
     room.toSetup(host);
-    assert.equal((room as any).sent, null);
+    assert.equal(room['views'], null);
     start();
     run(10);
     (room.match as { result: string | null }).result = 'over';
     run(2);
     assert.equal(room.phase, 'ended');
     room.pick(host, '');
-    assert.equal((room as any).sent, null);
+    assert.equal(room['views'], null);
   });
 });

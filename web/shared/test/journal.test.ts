@@ -1,18 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Journal } from '../../kit/match/journal.ts';
+import { describeLine, score } from '../client/admin/describe.ts';
+import { parseLine, type Line } from '../client/admin/fields.ts';
 import {
   atTime,
-  describeLine,
   frameRates,
   linked,
   matching,
-  parseLine,
   scanJournal,
-  score,
   type Filter,
   type JournalIndex,
-  type Line,
 } from '../client/admin/journal.ts';
 
 function read(text: string) {

@@ -17,8 +17,8 @@ import {
   type Guest,
 } from './kit.ts';
 
-// Wait for the new lighting to draw. The fixture catches shader compiler errors, but
-// WebGL can reject a draw (e.g. sampling an attached texture) with only a warning.
+// Wait for the new lighting to draw. The fixture catches shader compiler errors, but WebGL can reject a draw (e.g.
+// sampling an attached texture) with only a warning.
 async function checkFrame(g: Guest) {
   const error = await g.page.locator('canvas[aria-label="The field"]').evaluate(async (c: HTMLCanvasElement) => {
     await new Promise(requestAnimationFrame);
@@ -81,8 +81,8 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await g.page.keyboard.press('Digit3');
   await told(g, () => g.last?.own.me?.gun === 2, 'the server gave them the Pistol');
   await expect(cards).toBeHidden();
-  // Only the first menu may move the camera. Escape opens the regular
-  // pause menu on browsers which do not support pointer lock.
+  // Only the first menu may move the camera. Escape opens the regular pause menu on browsers which do not support
+  // pointer lock.
   if (await g.page.evaluate(() => !!document.pointerLockElement))
     await g.page.evaluate(() => document.exitPointerLock());
   else await g.page.keyboard.press('Escape');
@@ -98,8 +98,8 @@ test('Elimination returns to the live ring and explains a late join before play'
   await g.page.locator('#first').getByRole('button', { name: 'Elimination' }).click();
   await start(g);
   await told(g, () => g.last?.view.ring && g.last.view.phase === 'play', 'the ring is sent', 60_000);
-  // No safe base in Elimination. With no input, the title shot must still
-  // give way to the live field and the ring warnings as the shield runs out.
+  // No safe base in Elimination. With no input, the title shot must still give way to the live field and the ring
+  // warnings as the shield runs out.
   const menu = g.page.locator('.pb-menu');
   await expect(menu.locator('h2')).toHaveText('Paintball', { timeout: 30_000 });
   await expect(g.page.locator('.pb-hud')).toBeVisible();
@@ -143,8 +143,8 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   expect(await g.page.evaluate(() => JSON.parse(localStorage.getItem('paintball:prefs')!).blur)).toBe(0);
   await blur.press('End');
   await expect(saver).not.toBeChecked();
-  // SwiftShader can downscale again before Playwright gets a turn. Record actual canvas
-  // sizes in the page, starting over when the battery saver changes the resolution cap.
+  // SwiftShader can downscale again before Playwright gets a turn. Record actual canvas sizes in the page, starting
+  // over when the battery saver changes the resolution cap.
   await canvas.evaluate((c: HTMLCanvasElement) => {
     const measure = () => {
       c.dataset.peak = String(Math.max(Number(c.dataset.peak ?? 0), c.width / c.clientWidth));

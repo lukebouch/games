@@ -127,8 +127,7 @@ export class Play {
   }
   /**
    * Back in the same room on a new connection: the screen carries on, if it is on screen for the match that is on now
-   * and
-   * knows how. False if it has to be opened afresh.
+   * and knows how. False if it has to be opened afresh.
    */
   resume(room: RoomView): boolean {
     const { screen } = this;
@@ -157,8 +156,7 @@ export class Play {
       () => this.closing === c,
       game => {
         // Too late to catch up from what was held, and old ones can't just be left out: some games' views say only what
-        // has
-        // changed, and nothing here knows which. Coming back in gets everything afresh.
+        // has changed, and nothing here knows which. Coming back in gets everything afresh.
         if (!this.held) return this.s.reconnect();
         const early = this.held;
         $('stage').replaceChildren();

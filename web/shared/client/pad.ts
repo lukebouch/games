@@ -86,8 +86,7 @@ function current(): Gamepad | null {
 
 /**
  * Reads the controller. Each reader keeps its own track of which presses are new. While a dialog is up the controller
- * is
- * its, as the keys are, so a game reads nothing then: only a reader for `dialogs` does.
+ * is its, as the keys are, so a game reads nothing then: only a reader for `dialogs` does.
  */
 export function padReader(o: { dialogs?: boolean } = {}) {
   let was: Set<Button> | null = null;

@@ -1,6 +1,6 @@
 // The settings dialog: everything this player sets for themselves, in one place. The volume and the voice call, the
-// game's
-// own settings while it is on screen, the match's and the room's for the host partway through one, and this device's.
+// game's own settings while it is on screen, the match's and the room's for the host partway through one, and this
+// device's.
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { CAPS, capped, saving, save, setCap } from '../../kit/canvas/battery.ts';
@@ -61,7 +61,9 @@ const running = (s: Session) =>
 export function muteLabel() {
   const music = !volume('music');
   const effects = !volume('effects');
-  return music && effects ? 'Sound off' : music ? 'Music off' : effects ? 'Effects off' : '';
+  if (music && effects) return 'Sound off';
+  if (music) return 'Music off';
+  return effects ? 'Effects off' : '';
 }
 
 function release(ch: Channel, to: number) {

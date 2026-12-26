@@ -6,6 +6,7 @@ import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { DeployNews } from '../protocol.ts';
 import { DeployFeed, readDeploy, shown } from '../server/deploy.ts';
 import { web } from '../server/web.ts';
 
@@ -61,7 +62,7 @@ test('streams what a deploy is doing to everyone listening', async () => {
   const file = join(top, 'deploy.json');
   let build = 'b1';
   const feed = new DeployFeed(file, () => build);
-  const http = await web(undefined, undefined, undefined, undefined, undefined, (req, res) => feed.listen(req, res));
+  const http = await web({ deploy: (req, res) => feed.listen(req, res) });
   http.listen(0);
   await once(http, 'listening');
   const { port } = http.address() as AddressInfo;
@@ -99,7 +100,7 @@ test('streams what a deploy is doing to everyone listening', async () => {
     );
     await feed.look();
     await until(2);
-    assert.equal((heard[1] as any).deploy.step, 'RUN npm ci');
+    assert.equal((heard[1] as DeployNews).deploy?.step, 'RUN npm ci');
     await feed.look(); // nothing changed, so nothing is said
     rmSync(file);
     await feed.look();

@@ -1,9 +1,7 @@
 // How this browser copes with a game, for the match's journal: what it draws on, where each frame's time goes, and
-// which
-// render switches an admin has set for it (see Room.tune). A game that draws with WebGL attaches itself; the page's
-// frame
-// loop (main.tsx) does the rest. Measuring costs next to nothing: no allocation per frame, and the GPU is never waited
-// on.
+// which render switches an admin has set for it (see Room.tune). A game that draws with WebGL attaches itself; the
+// page's frame loop (main.tsx) does the rest. Measuring costs next to nothing: no allocation per frame, and the GPU is
+// never waited on.
 import type { Bench, Canvas, FrameDetail, Tune } from '../protocol.ts';
 import { FrameTimes, Refresh } from './frameRates.ts';
 import { GpuTimer } from './gpuTimer.ts';

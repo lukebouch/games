@@ -1,6 +1,6 @@
 // The relay for voice calls: Cloudflare's TURN service, for browsers that can't reach each other directly, as when two
-// people
-// share a network that keeps them apart. The key stays here. Browsers in a call get a login made with it that runs out.
+// people share a network that keeps them apart. The key stays here. Browsers in a call get a login made with it that
+// runs out.
 import type { Relay } from '../protocol.ts';
 
 /**

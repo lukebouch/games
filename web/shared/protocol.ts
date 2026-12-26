@@ -53,11 +53,9 @@ export const COLORS = [
 
 /**
  * One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than
- * that many.
- * A `live` one the host can also change partway through a match, so it may never have an option with `most`.
+ * that many. A `live` one the host can also change partway through a match, so it may never have an option with `most`.
  * One with `when` applies only while each setting it names has one of the values listed, as when only some modes have
- * teams:
- * see `applies`. It is plain data, as the shelf is given it as JSON.
+ * teams: see `applies`. It is plain data, as the shelf is given it as JSON.
  */
 export type Setting = {
   label: string;
@@ -81,8 +79,7 @@ export const allowed = (s: Record<string, Setting>, key: unknown, value: unknown
   typeof key === 'string' && Object.hasOwn(s, key) && s[key].options.some(o => o[0] === value);
 /**
  * Whether a setting matters with the others as they are. One that doesn't is left out of the settings, and keeps its
- * value for
- * when it does. A setting named in its `when` that doesn't apply itself rules nothing out.
+ * value for when it does. A setting named in its `when` that doesn't apply itself rules nothing out.
  */
 export const applies = (all: Record<string, Setting>, s: Settings, key: string): boolean =>
   Object.entries(all[key].when ?? {}).every(([k, values]) => !applies(all, s, k) || values.includes(s[k]));
@@ -102,8 +99,7 @@ export const cleanSettings = (s: Record<string, Setting>, raw: unknown): Setting
 
 /**
  * What the host sets for the room itself, whatever it plays. They hold from game to game, can be changed at any time,
- * and are
- * the platform's to act on: no game is given them. What only one game would use belongs in its own settings.
+ * and are the platform's to act on: no game is given them. What only one game would use belongs in its own settings.
  */
 export const ROOM_SETTINGS = {
   /** See kit/proximity.ts. `carry` is in metres. */
@@ -149,8 +145,7 @@ export type Wire<View = any> = { pack(view: View): unknown; unpack(wire: any): V
 export type Phase = 'pick' | 'setup' | 'match' | 'ended';
 /**
  * `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. `asking` is
- * that
- * they want to join it, and wait for the host to let them in.
+ * that they want to join it, and wait for the host to let them in.
  */
 export type Person = {
   id: number;
@@ -214,12 +209,14 @@ export type ServerMsg =
       admin?: true;
     } // `admin`: signed in to the admin page (shared/server/admin.ts), so may do all the host can
   | { t: 'watching'; code: string; protocol?: number; build?: string }
-  | { t: 'waiting'; code: string; protocol?: number; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
+  // No such room yet, or it closed. `watching` follows once someone creates it.
+  | { t: 'waiting'; code: string; protocol?: number; build?: string }
   | { t: 'tv'; tv: string; protocol?: number; build?: string } // a TV's code, which it shows while it shows no room
   | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number; relay?: Relay } // they are in the voice call. Said again when there is a new `relay` login
   | { t: 'tune'; match: number; o: Tune } // an admin set render switches for them in that match
-  | { t: 'nocall'; refused: boolean; wait: number } // not let in: the host said no, or they asked again too soon. They can ask again in `wait` seconds
+  // Not let into the call: the host said no, or they asked again too soon. They can ask again in `wait` seconds.
+  | { t: 'nocall'; refused: boolean; wait: number }
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string; protocol?: number; build?: string };
 /** A login to the server that passes sound on between browsers that can't reach each other (shared/server/relay.ts). */
@@ -259,8 +256,7 @@ export type FrameDetail = {
 };
 /**
  * One stretch of a benchmark flythrough, compact to travel: average FPS, p95 frame ms, frames over 50 ms, CPU ms per
- * frame
- * [simulation, render], GPU ms per frame (-1 when it can't be timed), draw calls and triangles at most, and the
+ * frame [simulation, render], GPU ms per frame (-1 when it can't be timed), draw calls and triangles at most, and the
  * camera's x and z halfway.
  */
 export type Bench = [
@@ -316,9 +312,12 @@ export type ClientMsg =
   | { t: 'bench'; match: number; map: string; parts: Bench[] } // a benchmark flythrough's results, for the match's journal
   | { t: 'flag'; match: number; id: number; reason: 'cheating' | 'disruption' }
   | { t: 'quick'; protocol?: number; token: string }
-  | { t: 'join'; protocol?: number; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
+  // No code makes one up. `back` (the same page on a new connection) never starts a new room, and keeps its place in the
+  // voice call.
+  | { t: 'join'; protocol?: number; name: string; code: string; token: string; back?: boolean }
   | { t: 'watch'; protocol?: number; code: string } // spectate a room, or wait for it to be created
-  | { t: 'tv'; protocol?: number; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any
+  // A TV: the code it had before, kept by `key`, and the room it was showing, if any.
+  | { t: 'tv'; protocol?: number; key: string; tv: string; code: string }
   | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
   | { t: 'set'; key: string; value: number } // host: one of the game's settings
@@ -332,15 +331,16 @@ export type ClientMsg =
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
   | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
   | { t: 'sync'; at: number } // measures the clock difference, and whether the connection is still there
-  | { t: 'idle'; seconds: number } // how long since they last did anything: said on joining, and again as they do. Someone idle too long is let go (Room.idle)
+  // How long since they last did anything: said on joining, and again as they do. Someone idle too long is let go
+  // (Room.idle).
+  | { t: 'idle'; seconds: number }
   | { t: 'resync' } // this browser lost track of the views: send the next one in full
   | Report
   | { t: 'leave' }; // a TV stops showing its room
 /**
  * What a deploy is doing, as scripts/deploy.sh says (shared/server/deploy.ts). Times are ms since 1970; `at` is when it
- * last said so.
- * While building, `step` is the step under way, and `done` of `of` is how far the longest stage has got. While waiting,
- * `rooms` are still open.
+ * last said so. While building, `step` is the step under way, and `done` of `of` is how far the longest stage has got.
+ * While waiting, `rooms` are still open.
  */
 export type Deploy = {
   phase: 'building' | 'waiting' | 'swapping' | 'live' | 'failed';
@@ -360,8 +360,8 @@ export type Deploy = {
 export type DeployNews = { deploy: Deploy | null; build: string };
 /**
  * Something that went wrong in a browser, or how a voice connection went, for the server to write down. `where` says
- * which part of the page,
- * `build` is the page's own. The whole message is at most 1024 characters, like any but a signal.
+ * which part of the page, `build` is the page's own. The whole message is at most 1024 characters, like any but a
+ * signal.
  */
 export type Report = {
   t: 'report';

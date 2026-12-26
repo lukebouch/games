@@ -166,29 +166,15 @@ export function CopyReport({ text }: { text: string }) {
   );
 }
 
-export function Issue({
-  url,
-  data,
-  files,
-  id,
-  refresh,
-  pending,
-}: Props & { id: string; refresh: number; pending: boolean }) {
-  const instance = url.searchParams.get('instance');
-  const match = Number(url.searchParams.get('round'));
-  const fileId =
-    url.searchParams.get('match') ??
-    (instance && files.find(f => f.place?.instance === instance && f.place.match === match)?.id);
-  const live = data.issues.find(i => i.id === id) ?? data.roomIssues.find(i => i.id === id);
+/** The whole report, with its stack trace, which the live list leaves out. */
+function useReport({ id, file, needed, refresh }: { id: string; file?: string; needed: boolean; refresh: number }) {
   const [saved, set] = useState<Incident | null>();
   const [failed, fail] = useState(false);
-  const lookup = !live || live.hasStack;
   useEffect(() => {
-    if (!lookup) return;
+    if (!needed) return;
     const c = new AbortController();
     fail(false);
-    const path = '/admin/api/issues/' + encodeURIComponent(id) + (fileId ? '?match=' + encodeURIComponent(fileId) : '');
-    read(path, c.signal)
+    read('/admin/api/issues/' + encodeURIComponent(id) + (file ? '?match=' + encodeURIComponent(file) : ''), c.signal)
       .then(r => r.json())
       .then(({ issue }) => {
         if (!c.signal.aborted) set(issue);
@@ -197,22 +183,72 @@ export function Issue({
         if (!c.signal.aborted) fail(true);
       });
     return () => c.abort();
-  }, [id, fileId, lookup, refresh]);
+  }, [id, file, needed, refresh]);
+  return { saved, failed };
+}
+
+/** Why something isn't here: it never will be, it isn't here yet, or it couldn't be read. */
+type Missing = 'failed' | 'waiting' | 'gone';
+const noIssue: Record<Missing, string> = {
+  failed: 'Couldn’t load the report. Refresh to try again.',
+  waiting: 'Opening issue…',
+  gone: 'This issue is no longer in the recent list. Check the match log for a saved report.',
+};
+const noStack: Record<Missing, string> = {
+  failed: 'Couldn’t load the stack trace. Refresh to try again.',
+  waiting: 'Loading stack trace…',
+  gone: 'The stack trace is no longer available.',
+};
+
+const facts = (item: Incident) => ({
+  Severity: item.level === 'error' ? 'Error' : 'Warning',
+  Event: item.event,
+  ...(item.where && { Source: item.where }),
+  ...(item.build && { 'Browser build': item.build }),
+  ...(item.stale && { Version: 'Out of date' }),
+  ...(item.player && { 'Player ID': item.player }),
+});
+
+function LogLine({ item, room, file }: { item: Incident; room?: RoomSummary; file?: MatchSummary }) {
+  const { line, place } = item;
+  const live = room?.phase === 'match' && room.match === place?.match;
+  if (!line || !place || !(file || live)) return null;
+  return (
+    <a class="button" href={file ? matchPath(file.id) + '#line-' + line : logPath(place, line)}>
+      Open log at line {line.toLocaleString()} →
+    </a>
+  );
+}
+
+function savedMatch({ searchParams }: URL, files: MatchSummary[]) {
+  const instance = searchParams.get('instance');
+  const match = Number(searchParams.get('round'));
+  const saved = instance ? files.find(f => f.place?.instance === instance && f.place.match === match) : undefined;
+  return searchParams.get('match') ?? saved?.id;
+}
+
+export function Issue({
+  url,
+  data,
+  files,
+  id,
+  refresh,
+  pending,
+}: Props & { id: string; refresh: number; pending: boolean }) {
+  const fileId = savedMatch(url, files);
+  const live = data.issues.find(i => i.id === id) ?? data.roomIssues.find(i => i.id === id);
+  const lookup = !live || !!live.hasStack;
+  const { saved, failed } = useReport({ id, file: fileId, needed: lookup, refresh });
   const full = lookup ? saved : live;
   const item: Incident | undefined = full ?? live;
+  const waiting = saved === undefined || (pending && !fileId && !!url.searchParams.get('instance'));
+  const missing: Missing = failed ? 'failed' : waiting ? 'waiting' : 'gone';
   const back = <Back href="/admin/issues">Issues</Back>;
-  const waiting = saved === undefined || (pending && !fileId && instance);
   if (!item)
     return (
       <>
         {back}
-        <Empty>
-          {failed
-            ? 'Couldn’t load the report. Refresh to try again.'
-            : waiting
-              ? 'Opening issue…'
-              : 'This issue is no longer in the recent list. Check the match log for a saved report.'}
-        </Empty>
+        <Empty>{noIssue[missing]}</Empty>
       </>
     );
   const file = related(files, item);
@@ -229,31 +265,10 @@ export function Issue({
       <div class="sheet padded incident">
         <p>{item.message}</p>
         <References item={item} room={room} file={file} />
-        {!!item.line && item.place && (file || (room?.phase === 'match' && room.match === item.place.match)) && (
-          <a class="button" href={file ? matchPath(file.id) + '#line-' + item.line : logPath(item.place, item.line)}>
-            Open log at line {item.line.toLocaleString()} →
-          </a>
-        )}
-        <Facts
-          items={{
-            Severity: item.level === 'error' ? 'Error' : 'Warning',
-            Event: item.event,
-            ...(item.where && { Source: item.where }),
-            ...(item.build && { 'Browser build': item.build }),
-            ...(item.stale && { Version: 'Out of date' }),
-            ...(item.player && { 'Player ID': item.player }),
-          }}
-        />
+        <LogLine item={item} room={room} file={file} />
+        <Facts items={facts(item)} />
         {item.detail && <pre>{JSON.stringify(item.detail, null, 2)}</pre>}
-        {!full && (
-          <p role="status">
-            {failed
-              ? 'Couldn’t load the stack trace. Refresh to try again.'
-              : waiting
-                ? 'Loading stack trace…'
-                : 'The stack trace is no longer available.'}
-          </p>
-        )}
+        {!full && <p role="status">{noStack[missing]}</p>}
         {item.stack && (
           <>
             <h2>Stack trace</h2>

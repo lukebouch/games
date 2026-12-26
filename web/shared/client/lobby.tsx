@@ -3,7 +3,7 @@ import { same } from '../../kit/ui/dom.ts';
 import { COLORS, type Person } from '../protocol.ts';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
-import { blocked, crowd, headcount, hostName, range, runs } from './facts.ts';
+import { blocked, crowd, headcount, hostName, range } from './facts.ts';
 import type { Manifest } from './game.ts';
 import { games, partOf } from './games.ts';
 import { clear, teach } from './howto.tsx';
@@ -13,9 +13,8 @@ import { HomeTip } from './home.tsx';
 import type { Talk, Voice } from './voice.ts';
 import { CastTv } from './tv.tsx';
 import { Journal } from './match.tsx';
-import { GameSettings, openRoomSettings, type In } from './settings.tsx';
-
-const at = ({ s, room }: In) => ({ room, id: s.id, admin: s.admin });
+import { mayChange, type In } from './choices.ts';
+import { GameSettings, openRoomSettings } from './settings.tsx';
 
 export const Tiles = ({ code }: { code: string }) => (
   <>
@@ -96,7 +95,7 @@ const Cover = ({ g, note }: { g: Manifest; note: string }) => (
 /** Games by somebody else (Manifest.author) are folded away under a button, below ours. */
 export function Pick({ s, room }: In) {
   const [open, setOpen] = useState(false);
-  const host = runs(at({ s, room }));
+  const host = mayChange({ s, room });
   const others = games.filter(g => g.author);
   const pick = (g: Manifest) => {
     void partOf(g)().catch(() => {});
@@ -138,14 +137,20 @@ function learn() {
   e.focus({ preventScroll: true });
 }
 const GEAR =
-  'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z';
+  'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06' +
+  'a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4' +
+  'a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15' +
+  'a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06' +
+  'a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09' +
+  'a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06' +
+  'A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z';
 /**
  * Keyed by its game, so each one starts afresh. The page is about the game: its cover, what it is, and how to play.
  * Settings are in a dialog behind the gear, which everyone can open and only the host or an admin can change.
  */
 export function Setup({ s, room, g }: In & { g: Manifest }) {
   const { info } = g;
-  const host = runs(at({ s, room }));
+  const host = mayChange({ s, room });
   const why = blocked(room, info);
   const key = same([room.settings, host]);
   const howto = useRef<HTMLElement>(null);

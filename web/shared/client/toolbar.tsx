@@ -60,19 +60,37 @@ function Twice({ id, sure, act, children }: { id: string; sure: string; act: () 
   );
 }
 
+function FullScreen({ hidden }: { hidden: boolean }) {
+  const label = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  const change = () =>
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  return (
+    <button
+      id="full"
+      hidden={hidden || !document.fullscreenEnabled}
+      aria-label={label}
+      onClick={e => {
+        e.currentTarget.blur(); // so Space goes to the game, not the button
+        void change().catch(() => {});
+      }}
+    >
+      <Icon d={EXPAND} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function leaveLabel(s: Session) {
+  if (s.isTv) return 'Stop showing';
+  if (s.spectating) return s.waiting ? 'Stop waiting' : 'Stop watching';
+  return s.quick ? 'Leave Quick Play' : 'Leave room';
+}
+
 export function Tools({ s, v, handOver, leave }: { s: Session; v: Voice; handOver: () => void; leave: () => void }) {
   const { room, id, admin } = s;
   const here = room && { room, id, admin };
-  const fullName = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
-  // Focus is dropped so Space goes to the game, not the button.
-  const full = (e: { currentTarget: HTMLElement }) => {
-    e.currentTarget.blur();
-    void (
-      document.fullscreenElement
-        ? document.exitFullscreen()
-        : document.documentElement.requestFullscreen({ navigationUI: 'hide' })
-    ).catch(() => {});
-  };
   return (
     <>
       <Asks s={s} />
@@ -86,15 +104,7 @@ export function Tools({ s, v, handOver, leave }: { s: Session; v: Voice; handOve
           End match
         </Twice>
       )}
-      <button
-        id="full"
-        hidden={(!here && !s.spectating) || !document.fullscreenEnabled}
-        aria-label={fullName}
-        onClick={full}
-      >
-        <Icon d={EXPAND} />
-        <span>{fullName}</span>
-      </button>
+      <FullScreen hidden={!here && !s.spectating} />
       {!s.quick && Voice.works && here && !s.spectating && <Call v={v} host={hostName(room)} />}
       <button
         id="openoptions"
@@ -117,15 +127,7 @@ export function Tools({ s, v, handOver, leave }: { s: Session; v: Voice; handOve
         </Twice>
       ) : (
         <button key="leave" id="leave" onClick={leave}>
-          {s.isTv
-            ? 'Stop showing'
-            : s.spectating
-              ? s.waiting
-                ? 'Stop waiting'
-                : 'Stop watching'
-              : s.quick
-                ? 'Leave Quick Play'
-                : 'Leave room'}
+          {leaveLabel(s)}
         </button>
       )}
     </>

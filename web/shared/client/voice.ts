@@ -1,7 +1,6 @@
 // The room's voice call. Browsers talk straight to each other (WebRTC); the server only introduces them, and no sound
-// passes through it.
-// Where they can't reach each other, a relay passes the sound on, still encrypted, if the server has one
-// (shared/server/relay.ts).
+// passes through it. Where they can't reach each other, a relay passes the sound on, still encrypted, if the server has
+// one (shared/server/relay.ts).
 import type { ClientMsg, Person, Relay, RoomView } from '../protocol.ts';
 import type { Hearing } from './game.ts';
 import { recentCall } from './memory.ts';
@@ -170,9 +169,8 @@ class Peer {
   earshot = true;
   /**
    * Sets how they sound. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything
-   * between off
-   * and normal is mixed, as is everyone while a game shapes how they sound: it changes all the time, and moving between
-   * the two would click.
+   * between off and normal is mixed, as is everyone while a game shapes how they sound: it changes all the time, and
+   * moving between the two would click.
    */
   loud(sound: Sound, shaped: boolean, mixer: AudioContext | null) {
     const fresh = !this.amp;
@@ -433,8 +431,7 @@ export class Voice {
   }
   /**
    * Back in the same room on a new connection, where the server kept our place in the call: those we were talking to
-   * may
-   * never have stopped hearing us. It is told whether we are still in it, as we may have left it meanwhile.
+   * may never have stopped hearing us. It is told whether we are still in it, as we may have left it meanwhile.
    */
   again() {
     if (this.timer || !this.on) this.say();

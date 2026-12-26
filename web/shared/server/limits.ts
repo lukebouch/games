@@ -40,9 +40,9 @@ export class Window {
 }
 
 /**
- * The visitor's address. Headers count when TRUST_PROXY=1, or when it is unset and
- * compose publishes the port on loopback only, where just a local proxy can reach it. The tunnel's header is believed
- * only for the tunnel's hostname, which Caddy doesn't route, so LAN visitors can't forge it.
+ * The visitor's address. Headers count when TRUST_PROXY=1, or when it is unset and compose publishes the port on
+ * loopback only, where just a local proxy can reach it. The tunnel's header is believed only for the tunnel's hostname,
+ * which Caddy doesn't route, so LAN visitors can't forge it.
  */
 export function visitor(
   req: Pick<IncomingMessage, 'headers' | 'socket'>,

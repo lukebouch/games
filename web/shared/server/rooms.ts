@@ -4,7 +4,7 @@ import { LIMITS, Window } from './limits.ts';
 import { errorOf, who, type Log } from './log.ts';
 import type { ServerGame } from './match.ts';
 import { fullest } from './quick.ts';
-import { Room, type Keep, type SavedRoom } from './room.ts';
+import { EMPTY_GRACE, Room, type Keep, type SavedRoom } from './room.ts';
 
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
 const capacity = 200;
@@ -126,7 +126,7 @@ export class RoomManager {
   }
 
   closeIfEmpty(room: Room) {
-    if (room.playlist ? room.players.length : room.empty <= 60) return;
+    if (room.playlist ? room.players.length : room.empty <= EMPTY_GRACE) return;
     this.close(room, 'Everyone left');
     this.options.log('info', 'room.close', { ...room.facts(), rooms: this.size });
   }

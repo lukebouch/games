@@ -1,7 +1,7 @@
 // What a fight has the match and the browser say to each other, which protocol.ts adds everything else on the island
 // to. Positions are metres, y up, `y` of a player is their feet.
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
-import type { Packed, Vec } from '../../../engine/control.ts';
+import type { Vec } from '../../../engine/control.ts';
 import type * as Match from '../../../engine/match/events.ts';
 import { wireOf } from '../../../engine/match/wire.ts';
 import type { Body, Weapon } from './guns.ts';
@@ -31,11 +31,7 @@ export const GADGET = 2097152;
 export const TOSS = 16777216;
 export const holding = (item: Item) => ((item & 7) << 4) | ((item >> 3) << 22);
 export const itemOf = (k: { b: number }) => (((k.b >> 4) & 7) | (((k.b >> 22) & 3) << 3)) as Item;
-/**
- * Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on
- * join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at.
- */
-export type Run = { a: 'run'; k: Packed[]; t?: number };
+
 // ---- Server to browser, 30 times a second. Everything here is filled by the match.
 
 /** ready: the countdown, in the plane. over: final scores, frozen, for OVER seconds before the match has a result. */

@@ -1,4 +1,5 @@
 import { defineGame } from '../../kit/game.ts';
+import { clamp } from '../../kit/math.ts';
 import type { Crowds } from '../../engine/level.ts';
 import type { Own, View } from './protocol.ts';
 import type { Input } from './wire.ts';
@@ -255,8 +256,11 @@ export const outfitOf = (rank: number) => Math.min(Math.max(rank, 1), OUTFIT_NAM
 
 /** Seconds out after a splat. Paint goes through the splatter's own team. */
 export const RESPAWN = 5;
-/** The same for defenders in Attack & Defend, who return closer to the point than attackers. */
-export const DEFENSE_RESPAWN = 15;
+/**
+ * The same for defenders in Attack & Defend. Small teams need time to run back. On crowded points, staggered returns can
+ * otherwise reset every capture.
+ */
+export const defenseRespawn = (defenders: number) => clamp(Math.round(1.5 * defenders - 1), 3, 15);
 export const COUNTDOWN = 3;
 export const SHIELD = 2;
 export const OVER = 6;

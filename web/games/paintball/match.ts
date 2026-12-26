@@ -166,6 +166,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   defending(p: Player) {
     return !!this.round && p.team !== this.round.attack;
   }
+  /** Ticks until they come back. A defender's wait goes by their whole side, teammates already waiting included. */
+  private wait(p: Player) {
+    if (!this.defending(p)) return G.ticks(G.RESPAWN);
+    return G.ticks(G.defenseRespawn(this.players.filter(q => q.team === p.team).length));
+  }
   /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
   safe(p: Player, rewind = REWIND) {
     const was = ago(p, rewind);
@@ -413,7 +418,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     p.alive = false;
     p.streak = 0;
     if (this.ring || this.overtime) this.eliminate(p, fate);
-    else p.back = G.ticks(this.defending(p) ? G.DEFENSE_RESPAWN : G.RESPAWN);
+    else p.back = this.wait(p);
   }
   private eliminate(p: Player, fate: K.Fate) {
     p.fate = fate;

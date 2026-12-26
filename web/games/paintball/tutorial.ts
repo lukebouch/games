@@ -1160,7 +1160,7 @@ export function tutorial(all: Settings): Tutorial {
   const splatted: Step = rounds
     ? {
         title: 'One hit splats you',
-        text: `Attackers come back outside after **${G.RESPAWN} seconds**. Defenders return outside the stronghold after **${G.DEFENSE_RESPAWN} seconds** and have to run back to the point.`,
+        text: `Attackers return after **${G.RESPAWN} seconds**. Defenders wait **${G.defenseRespawn(1)} to ${G.defenseRespawn(G.MOST_LARGE / 2)} seconds**, longer on bigger teams. They return outside the stronghold without a shield.`,
         picture: out('away', true, G.RESPAWN),
       }
     : elim

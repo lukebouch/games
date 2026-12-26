@@ -11,7 +11,7 @@ const { ink, cream, yellow } = C;
 export const GLOW = [0.42, 0.3, 0.14, 1] as const;
 const HOT = ['#fff7d0', '#ffd75a', '#ffa03c', '#ff6a3c'];
 const ROCK = '#4b4052';
-const EMBER = '#ff8a3c';
+export const EMBER = '#ff8a3c';
 /** One on its way, its middle at the rig, which is turned so that it has come from +y. `n` tells one from another. */
 export function star(r: Rig, t: number, n: number) {
   for (let i = 1; i < 18; i++) {

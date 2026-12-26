@@ -1,40 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { seeded } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { PISTOL, SNIPER } from '../fight/numbers.ts';
-import * as K from '../fight/messages.ts';
+import type { Vec } from '../../../engine/control.ts';
 import { lieAt } from '../../../engine/world.ts';
 import { GUN_OF, KINDS, isGold } from '../gear.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
+import { SOLO, defaults, type Settings } from '../rules.ts';
 import { ANY, DAYS, NONE, dayFor } from './days.ts';
 import { BALLOONS, COMING, FLOAT, SIZE, TOUGH, balloonAt, meets, routeOver, starAt } from './sky.ts';
 
-const seeded = (seed: number) => {
-  let r = seed * 7919 + 1;
-  return () => {
-    r = (r + 0x6d2b79f5) | 0;
-    let n = r;
-    n = Math.imul(n ^ (n >>> 15), n | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-  };
-};
 const dayOf = (name: string) => {
   const n = DAYS.findIndex(d => d.name === name);
   assert.ok(n > 0, name);
   return n;
 };
-function setup(name: string, settings: Partial<R.Settings> = {}, people = 1, seed = 3) {
+function setup(name: string, settings: Partial<Settings> = {}, people = 1, seed = 3) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   const ctx = {
-    settings: { ...R.defaults(), fill: 0, twist: dayOf(name), ...settings },
+    settings: { ...defaults(), fill: 0, twist: dayOf(name), ...settings },
     players: () => all,
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;
-  const m = new Splashdown(ctx, seeded(seed));
+  const m = new Splashdown(ctx, seeded(seed * 7919 + 1));
   const go = (seconds: number) => {
     for (let i = 0; i < seconds / TICK; i++) m.tick();
   };
@@ -50,7 +41,7 @@ function setup(name: string, settings: Partial<R.Settings> = {}, people = 1, see
 }
 
 test('any day may come up, most of them with a surprise, and one that is asked for is the one they get', () => {
-  const rnd = seeded(1);
+  const rnd = seeded(7919 + 1);
   const n = DAYS.map(() => 0);
   for (let i = 0; i < 4000; i++) n[dayFor(ANY, rnd)]++;
   assert.ok(
@@ -69,7 +60,7 @@ test('what everyone has on a day is on them from the start, and isn’t left lyi
     ['Hook Day', 'hook'],
     ['Jetpack Day', 'jets'],
   ] as const) {
-    const { m, go, put } = setup(name, { party: R.SOLO }, 3);
+    const { m, go, put } = setup(name, { party: SOLO }, 3);
     const [x, y, z] = [0, 60, 0];
     go(4);
     for (const p of m.players) assert.ok((p.body as Jumper)[worn], name);
@@ -96,7 +87,7 @@ test('what lies about goes by the day', () => {
 });
 
 test('a falling star is seen coming, lands where it said it would, throws whoever stands by and leaves something', () => {
-  const { m, go, put } = setup('Falling Stars', { party: R.SOLO }, 2);
+  const { m, go, put } = setup('Falling Stars', { party: SOLO }, 2);
   go(4);
   for (let i = 0; i < 120 && !m.view().stars!.length; i++) {
     m.phase.left = Math.max(m.phase.left, 20_000);
@@ -121,7 +112,7 @@ test('a falling star is seen coming, lands where it said it would, throws whoeve
 });
 
 test('robots go to a star that has landed only while something they could use lies by it', () => {
-  const { m, go, put } = setup('Falling Stars', { party: R.SOLO }, 2, 4);
+  const { m, go, put } = setup('Falling Stars', { party: SOLO }, 2, 4);
   go(4);
   while (!m.view().stars!.length) {
     m.phase.left = Math.max(m.phase.left, 20_000);
@@ -160,7 +151,7 @@ test('the parade’s balloons clear everything under them, and one hit often eno
   assert.equal(meets(at(), at().x + 20, at().y, at().z + 20, 0, -40, 0), null);
   for (let i = 0; i < TOUGH; i++) {
     assert.equal(m.view().prizes!.length, 0);
-    for (const p of parts) p.hit?.(by, [at().x, at().y, at().z] as K.Vec);
+    for (const p of parts) p.hit?.(by, [at().x, at().y, at().z] as Vec);
   }
   assert.deepEqual(
     m.view().parade,
@@ -176,7 +167,7 @@ test('the parade’s balloons clear everything under them, and one hit often eno
 });
 
 test('whoever has most splats is wanted, and leaves gold where they go out', () => {
-  const { m, go, put } = setup('Most Wanted', { party: R.SOLO }, 3);
+  const { m, go, put } = setup('Most Wanted', { party: SOLO }, 3);
   go(4);
   assert.equal(m.view().wanted, 0);
   const b = put(2, 0, lieAt(m.world, 0, 0), 0);
@@ -192,7 +183,7 @@ test('whoever has most splats is wanted, and leaves gold where they go out', () 
 });
 
 test('on Airmail Day there are more supply drops than on another', () => {
-  const { m, go } = setup('Airmail Day', { party: R.SOLO }, 2);
+  const { m, go } = setup('Airmail Day', { party: SOLO }, 2);
   go(4);
   for (const p of m.players) p.shield = 1e9;
   for (let i = 0; i < 150; i++) {

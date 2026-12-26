@@ -1,6 +1,5 @@
-import type { Sound } from '../../../engine/sounds.ts';
+import { between, type Sound } from '../../../engine/sounds.ts';
 
-const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** A star comes down: a long falling whistle with a roar under it. */
 export const falling: Sound = ({ t, out, tone, hiss, crunch, noise }) => {
   tone({ wave: 'sine', from: 1900, to: 240, t, len: 3.4, vol: 0.13, out, hold: true });

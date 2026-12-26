@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from './rules.ts';
+import { BOX, FLOOR, ROBOTS, type Settings } from './rules.ts';
 import { boomParty } from './match.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
-const game = (n: number, change: Partial<G.Settings> = {}, seed = 1) => {
+const game = (n: number, change: Partial<Settings> = {}, seed = 1) => {
   const t = testMatch(boomParty, n, change, { seed });
   t.until(m => m.phase.is('play'));
   return t;
@@ -63,13 +63,13 @@ test('a robot alone digs out and never blows itself up', () => {
       // Someone who can't be hurt, so the only thing that can go wrong is its own doing.
       const t = game(1, { robots: 1, skill, turrets: 0, bombs: 3, time: 60 }, seed);
       const [r] = t.m.players.robots;
-      const boxes = t.m.map.filter(v => v === G.BOX).length;
+      const boxes = t.m.map.filter(v => v === BOX).length;
       for (let i = 0; i < 1500; i++) {
         t.m.players.find(1)!.shield = 9;
         t.tick();
       }
       assert.equal(r.life, 'alive', JSON.stringify({ skill, seed }));
-      assert.ok(t.m.map.filter(v => v === G.BOX).length < boxes);
+      assert.ok(t.m.map.filter(v => v === BOX).length < boxes);
     }
   }
 });
@@ -79,7 +79,7 @@ test('a robot gets out of the way of a bomb', () => {
     const t = game(1, { robots: 1, skill: 1, turrets: 0 }, seed);
     const { m } = t;
     const [r] = m.players.robots;
-    m.map.fill(G.FLOOR);
+    m.map.fill(FLOOR);
     Object.assign(r, m.grid.center(5 * m.grid.W + 9));
     Object.assign(m.players.find(1)!, m.grid.center(0));
     (m as any).place(m.grid.cellOf(r.x, r.y), 1, 0, false);
@@ -132,5 +132,5 @@ test('a robot can win, by name, and a latecomer waits without sharing its color'
   finish(t);
   t.until(q => q.result !== null);
   assert.ok(isRobot(m.winner));
-  assert.ok(m.result === `${G.ROBOTS[0]} wins!`);
+  assert.ok(m.result === `${ROBOTS[0]} wins!`);
 });

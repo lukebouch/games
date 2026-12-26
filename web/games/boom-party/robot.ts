@@ -1,5 +1,23 @@
 // Robots. They press the same buttons as people, through the same rules, and see nothing a person couldn't.
-import * as G from './rules.ts';
+import {
+  BOMB_RADIUS,
+  BOX,
+  DIG,
+  FLAME,
+  FLOOR,
+  LOB_BLAST,
+  LOB_CHARGE,
+  LOB_FUSE,
+  SHOT_ARM,
+  SHOT_RADIUS,
+  SHOT_SPEED,
+  SLOW_DOWN,
+  SPEED_UP,
+  TANK_RADIUS,
+  type Control,
+  type Life,
+  type Vec,
+} from './rules.ts';
 import type { BoomMatch } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
 
@@ -35,7 +53,7 @@ type Brain = {
   rest: number;
   spot: number;
   lob: number;
-  life: G.Life;
+  life: Life;
   doing: Doing;
   after: number[];
 };
@@ -53,7 +71,7 @@ export type Doing =
   | 'wait'
   | 'haunt';
 
-const IDLE: G.Control = { dx: 0, dy: 0, a: false, f: false, aim: null };
+const IDLE: Control = { dx: 0, dy: 0, a: false, f: false, aim: null };
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export class Crew {
@@ -66,7 +84,7 @@ export class Crew {
   }
 
   /** What a robot holds this tick. */
-  control(p: Player): G.Control {
+  control(p: Player): Control {
     let b = this.brains.get(p.id);
     if (!b)
       this.brains.set(
@@ -107,7 +125,7 @@ export class Crew {
       const next = { x: p.x, y: p.y, angle: p.angle, go: p.go };
       const here = grid.cellOf(p.x, p.y);
       way = { dx: 0, dy: 0 };
-      grid.moveTank(next, 0, 0, p.id, map, bombs, settings.speed);
+      grid.moveTank(next, way, p.id, map, bombs, settings.speed);
       if (grid.cellOf(next.x, next.y) !== here) {
         b.a = false;
         b.pause = b.wait = 0;
@@ -157,7 +175,7 @@ export class Crew {
     }
     const all: Bomb[] = [
       ...bombs,
-      ...lobs.map(l => ({ cell: l.cell, range: G.LOB_BLAST, fuse: l.left + G.LOB_FUSE, owner: l.owner, ghost: true })),
+      ...lobs.map(l => ({ cell: l.cell, range: LOB_BLAST, fuse: l.left + LOB_FUSE, owner: l.owner, ghost: true })),
       ...(extra ? [extra] : []),
     ];
     const left = new Set(all.sort((a, b) => a.fuse - b.fuse));
@@ -169,7 +187,7 @@ export class Crew {
       const broken: number[] = [];
       for (const b of chain) {
         const hit = grid.blast(floor, b.cell, b.range);
-        for (const c of hit.cells) add(c, first.fuse, G.FLAME, b.owner);
+        for (const c of hit.cells) add(c, first.fuse, FLAME, b.owner);
         if (!b.ghost) broken.push(...hit.boxes);
         for (const o of left) {
           if (hit.cells.includes(o.cell)) {
@@ -180,7 +198,7 @@ export class Crew {
       }
       if (broken.length) {
         floor = [...floor];
-        for (const c of broken) floor[c] = G.FLOOR;
+        for (const c of broken) floor[c] = FLOOR;
       }
     }
     if (shots) {
@@ -198,7 +216,7 @@ export class Crew {
   private solid(id: number, also = -1) {
     const { map, bombs } = this.m;
     const shut = new Set(bombs.filter(b => !b.pass.includes(id)).map(b => b.cell));
-    return (c: number) => map[c] !== G.FLOOR || shut.has(c) || c === also;
+    return (c: number) => map[c] !== FLOOR || shut.has(c) || c === also;
   }
   /** Everywhere a tank could drive without being burned on the way. */
   private routes(from: number, burns: Burns, solid: (c: number) => boolean): Route {
@@ -207,7 +225,7 @@ export class Crew {
     const cells = new Map([[from, 0]]);
     const back = new Map<number, number>();
     for (const c of cells.keys()) {
-      const t = cells.get(c)! + step + (c === from ? G.SPEED_UP / 2 : 0);
+      const t = cells.get(c)! + step + (c === from ? SPEED_UP / 2 : 0);
       for (const n of grid.neighbors(c)) {
         if (cells.has(n) || solid(n)) continue;
         if (burns.get(n)?.some(x => t + step + MARGIN > x.t && t - step - MARGIN < x.t + x.for)) continue;
@@ -257,7 +275,7 @@ export class Crew {
         if (dist.get(c) !== d) continue;
         for (const n of grid.neighbors(c)) {
           // The price is for leaving toward `from`, so a brick's own distance includes breaking it.
-          const e = d + (map[n] === G.FLOOR ? 1 : map[n] === G.BOX ? brick : Infinity);
+          const e = d + (map[n] === FLOOR ? 1 : map[n] === BOX ? brick : Infinity);
           if (e < (dist.get(n) ?? Infinity)) {
             dist.set(n, e);
             (ring[e] ??= []).push(n);
@@ -307,7 +325,7 @@ export class Crew {
     // Nothing but squares that stay safe are worth stopping on.
     const open = [...r.cells].filter(([c, t]) => safe(c, t));
     const floor = this.distances(goals, Infinity);
-    if (floor.has(here) || (!settings.boxes && map[goals[0]] === G.FLOOR)) this.chase(p, b, here, r, open, floor);
+    if (floor.has(here) || (!settings.boxes && map[goals[0]] === FLOOR)) this.chase(p, b, here, r, open, floor);
     else this.dig(p, b, here, r, open, this.distances(goals, BRICK), ready);
   }
 
@@ -321,7 +339,7 @@ export class Crew {
   /** Bombs anyone close enough to be caught, or who would have no way out. */
   private attack(p: Player, b: Brain, here: number, foes: Player[]) {
     const { grid, map, settings } = this.m;
-    const hit = grid.flood(here, c => map[c] === G.FLOOR, settings.blast);
+    const hit = grid.flood(here, c => map[c] === FLOOR, settings.blast);
     const near = foes.filter(f => hit.has(grid.cellOf(f.x, f.y)));
     if (!near.length) return false;
     const way = this.escape(p, here);
@@ -391,7 +409,7 @@ export class Crew {
       if (bombs.some(x => x.cell === c)) continue;
       const near = Math.min(
         ...grid
-          .blast(map, c, Math.min(settings.blast, G.DIG - 1))
+          .blast(map, c, Math.min(settings.blast, DIG - 1))
           .boxes.filter(x => !going.has(x))
           .map(x => far.get(x) ?? Infinity),
       );
@@ -433,7 +451,7 @@ export class Crew {
     const mid = grid.center(here);
     const x = at.x - p.x;
     const y = at.y - p.y;
-    const roll = (settings.speed * p.go * p.go * G.SLOW_DOWN) / 2;
+    const roll = (settings.speed * p.go * p.go * SLOW_DOWN) / 2;
     if (next === here) {
       const rest = (v: number, way: number) =>
         Math.abs(v) < (Math.sign(way) === Math.sign(v) ? Math.max(0.12, roll) : 0.12) ? 0 : Math.sign(v);
@@ -461,17 +479,16 @@ export class Crew {
         const v = settings.speed * f.go * Math.min(k, 20) * TICK; // nobody drives straight for long
         const x = f.x + Math.cos(f.angle) * v;
         const y = f.y + Math.sin(f.angle) * v;
-        const ok = map[grid.cellOf(x, y)] === G.FLOOR;
-        if (Math.hypot((ok ? x : f.x) - s.x, (ok ? y : f.y) - s.y) < G.TANK_RADIUS) return !f.shield;
+        const ok = map[grid.cellOf(x, y)] === FLOOR;
+        if (Math.hypot((ok ? x : f.x) - s.x, (ok ? y : f.y) - s.y) < TANK_RADIUS) return !f.shield;
       }
       const d = Math.hypot(s.x - p.x, s.y - p.y);
-      if (d > G.SHOT_ARM) armed = true;
-      if (armed && settings.friendly && d < G.TANK_RADIUS + G.SHOT_RADIUS * 2) return false;
+      if (d > SHOT_ARM) armed = true;
+      if (armed && settings.friendly && d < TANK_RADIUS + SHOT_RADIUS * 2) return false;
       const bomb = bombs.find(b => {
         const c = grid.center(b.cell);
         return (
-          Math.hypot(c.x - s.x, c.y - s.y) < G.BOMB_RADIUS + G.SHOT_RADIUS &&
-          (c.x - s.x) * s.vx + (c.y - s.y) * s.vy > 0
+          Math.hypot(c.x - s.x, c.y - s.y) < BOMB_RADIUS + SHOT_RADIUS && (c.x - s.x) * s.vx + (c.y - s.y) * s.vy > 0
         );
       });
       if (bomb) {
@@ -504,7 +521,7 @@ export class Crew {
     const near = [...foes].sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y));
     const ways: number[] = [];
     for (const f of near.slice(0, 3)) {
-      const t = Math.hypot(f.x - p.x, f.y - p.y) / G.SHOT_SPEED;
+      const t = Math.hypot(f.x - p.x, f.y - p.y) / SHOT_SPEED;
       const v = this.m.settings.speed * f.go * t;
       ways.push(
         Math.atan2(f.y - p.y, f.x - p.x),
@@ -533,11 +550,11 @@ export class Crew {
 
   // ---- haunting ----
   /** Rides the rim until it is level with someone, then lobs a bomb at them. */
-  private haunt(p: Player, b: Brain): G.Control {
+  private haunt(p: Player, b: Brain): Control {
     const { grid, map } = this.m;
     const dir = grid.inward(p);
     const foes = this.enemies(p);
-    const along = (q: G.Vec) => (dir.x ? q.y - p.y : q.x - p.x);
+    const along = (q: Vec) => (dir.x ? q.y - p.y : q.x - p.x);
     const f = foes.sort((x, y) => Math.abs(along(x)) - Math.abs(along(y)))[0];
     b.doing = 'haunt';
     b.after = f ? [f.id] : [];
@@ -550,7 +567,7 @@ export class Crew {
     const depth = dir.x ? (dir.x > 0 ? f.x : grid.W - f.x) : dir.y > 0 ? f.y : grid.H - f.y;
     const len = dir.x ? grid.W : grid.H;
     const share = (depth - 0.5) / (len - 1) + (Math.random() * 2 - 1) * this.skill.lob;
-    b.lob = Math.max(TICK * 2, Math.min(1, share) * G.LOB_CHARGE);
+    b.lob = Math.max(TICK * 2, Math.min(1, share) * LOB_CHARGE);
     return { ...IDLE, a: grid.lobTarget(p, b.lob, map) >= 0 };
   }
 }

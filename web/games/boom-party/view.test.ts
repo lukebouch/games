@@ -1,7 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import * as G from './rules.ts';
+import {
+  BLINK,
+  LOB_FUSE,
+  SETTINGS,
+  SHIELD,
+  SHOT_RELOAD,
+  SHOUT,
+  fuseLook,
+  wire,
+  type Own,
+  type PlayerView,
+  type Settings,
+} from './rules.ts';
 import { boomParty, near } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { Tracker, apply, steppy } from '../../shared/delta.ts';
@@ -13,7 +25,7 @@ import { dice, testMatch } from '../../kit/testing/match.ts';
  * does.
  */
 function* matches() {
-  const plans: [people: number, change: Partial<G.Settings>, seed: number][] = [
+  const plans: [people: number, change: Partial<Settings>, seed: number][] = [
     [1, {}, 3],
     [2, { robots: 2, lives: 3, lobs: 3, time: 60, size: 1, friendly: 0 }, 7],
     [3, { robots: 1, fuse: 3.5, speed: 7.5, lives: 2, bombs: 0 }, 11],
@@ -134,7 +146,7 @@ test('what is sent has numbers of at most 3 decimals, but for a few that have to
     for (let i = 0; !t.over && i < 60 * 400; i++) {
       step();
       if (i % 2) continue;
-      for (const [path, v] of numbers(G.wire.pack(t.view()), '', [])) {
+      for (const [path, v] of numbers(wire.pack(t.view()), '', [])) {
         seen.add(path);
         if (steppy(v)) continue;
         assert.ok(path in EXACT, `${path} is ${v}`);
@@ -172,9 +184,9 @@ test("each player's screen predicts their tank from exactly what the match has",
         const patch = s.tracker.update(t.own(person.id));
         if (patch !== undefined) s.got = apply(s.got, JSON.parse(patch));
         sent.set(person.id, s);
-        const own = s.got as G.Own;
+        const own = s.got as Own;
         const p = t.m.players.find(person.id)!;
-        const shared = view.players.find((q: G.PlayerView) => q.id === person.id);
+        const shared = view.players.find((q: PlayerView) => q.id === person.id);
         assert.equal(own.me !== null, p.life === 'alive' || p.life === 'ghost');
         if (!own.me) continue;
         // What the screen reads its tank from: its entry in the view, with its own exact body over it.
@@ -201,25 +213,25 @@ test('rounding never changes what a countdown shows or when a bomb flashes, on a
     assert.ok(steppy(r) && Math.abs(r - v) <= 0.0015, `${v} went as ${r}`);
     assert.deepEqual(look(r), look(v), `${v} went as ${r}`);
   };
-  for (const full of [...G.SETTINGS.fuse.options.map(([v]) => v), G.LOB_FUSE]) {
-    const look = (x: number) => G.fuseLook(x, full);
+  for (const full of [...SETTINGS.fuse.options.map(([v]) => v), LOB_FUSE]) {
+    const look = (x: number) => fuseLook(x, full);
     for (const v of ticking(full).filter(v => v > 0))
       alike(v, look, (a, b) => JSON.stringify(look(a)) === JSON.stringify(look(b)));
   }
-  for (const v of ticking(G.SHIELD))
+  for (const v of ticking(SHIELD))
     alike(
       v,
-      x => [x > 0, x < G.BLINK],
-      (a, b) => a < G.BLINK === b < G.BLINK,
+      x => [x > 0, x < BLINK],
+      (a, b) => a < BLINK === b < BLINK,
     );
-  for (const v of ticking(G.SHOT_RELOAD)) alike(v, x => x > 0);
-  for (const [lobs] of G.SETTINGS.lobs.options) {
+  for (const v of ticking(SHOT_RELOAD)) alike(v, x => x > 0);
+  for (const [lobs] of SETTINGS.lobs.options) {
     for (const c of [1, lobs, lobs * 2]) {
       for (const v of ticking(c)) alike(v, x => [x > 0, Math.ceil(x)]);
     }
   }
-  for (const [time] of G.SETTINGS.time.options) {
-    const shout = time - G.SHOUT;
+  for (const [time] of SETTINGS.time.options) {
+    const shout = time - SHOUT;
     const lefts = ticking(time);
     for (const v of [...lefts, ...ticking(3), ...ticking(4)])
       alike(

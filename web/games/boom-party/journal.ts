@@ -1,6 +1,6 @@
 // Everything that happens in a match, written down as it goes, to work out afterwards how it went and above all how
 // robots played.
-import * as G from './rules.ts';
+import { BOX, FIXED, FLOOR, type GameEvent, type Life, type Vec } from './rules.ts';
 import { r1, r2, type Journal } from '../../kit/match/journal.ts';
 import { Latest, comings, journalOf, who } from '../../kit/match/diary.ts';
 import { isRobot } from '../../kit/robots.ts';
@@ -32,14 +32,14 @@ const LEGEND = {
   end: "The result, and everyone's lives left and kills.",
 };
 
-const SQUARE: Record<number, string> = { [G.FLOOR]: '.', [G.BOX]: 'b', [G.FIXED]: 'S' };
+const SQUARE: Record<number, string> = { [FLOOR]: '.', [BOX]: 'b', [FIXED]: 'S' };
 
 export class Diary {
   private j: Journal;
   private m: BoomMatch;
   private robot: (p: Player) => ReturnType<Crew['about']>;
   /** Each player's life as last written down, and each robot's mind. */
-  private lives = new Map<number, G.Life>();
+  private lives = new Map<number, Life>();
   private minds = new Latest();
   /** Whose each bomb on the map is, by its square, so a blast can be put down to someone. */
   private bombs = new Map<number, number>();
@@ -74,7 +74,7 @@ export class Diary {
   private who(p: Player) {
     return who(p.id, this.m.players.name(p.id));
   }
-  private at(p: G.Vec) {
+  private at(p: Vec) {
     return [r1(p.x), r1(p.y)];
   }
   private square(c: number) {
@@ -86,7 +86,7 @@ export class Diary {
   }
 
   /** Something the match told everyone. Bounces are left out. */
-  event(e: G.GameEvent) {
+  event(e: GameEvent) {
     const m = this.m;
     switch (e.e) {
       case 'drop': {
@@ -174,7 +174,7 @@ export class Diary {
         fuse: r1(b.fuse),
         ...(b.ghost && { ghost: true }),
       })),
-      bricks: m.map.filter(v => v === G.BOX).length,
+      bricks: m.map.filter(v => v === BOX).length,
     });
   }
 

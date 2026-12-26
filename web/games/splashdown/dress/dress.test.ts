@@ -8,7 +8,7 @@ import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import type { Host } from '../parts.ts';
-import * as R from '../rules.ts';
+import { SOLO, defaults } from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { LOOT, PLACES as NAMES } from '../places.ts';
 import { ridesOf } from '../rides/lines.ts';
@@ -154,8 +154,10 @@ test('nobody is shut in, or cut off from anywhere', () => {
   const stuck: string[] = [];
   for (const { w, nav, swum, there, back, states } of now) {
     /** Whose it is, and where to the nearest few metres, so that a whole ledge is one line. */
-    const say = (x: number, y: number, z: number) =>
-      `${states.find(s => Math.abs(x - s.at[0]) < s.r + 2 && Math.abs(z - s.at[2]) < s.r + 2)?.id} ${at(Math.round(x / 3) * 3, y, Math.round(z / 3) * 3)}`;
+    const say = (x: number, y: number, z: number) => {
+      const whose = states.find(s => Math.abs(x - s.at[0]) < s.r + 2 && Math.abs(z - s.at[2]) < s.r + 2);
+      return `${whose?.id} ${at(Math.round(x / 3) * 3, y, Math.round(z / 3) * 3)}`;
+    };
     for (let i = 0; i < was.nav.x.length; i++) {
       if (!was.there[i] || !was.back[i]) continue;
       const x = was.nav.x[i];
@@ -397,7 +399,7 @@ test('what is soaked answers, once in a while at the most, and everything to fin
 
 test('robots that come down on or in any of it find their way off and get on with the match', () => {
   const ctx = {
-    settings: { ...R.defaults(), fill: 3, party: R.SOLO, twist: NONE, sky: 3 },
+    settings: { ...defaults(), fill: 3, party: SOLO, twist: NONE, sky: 3 },
     players: () => [{ id: 1, name: 'P', color: 0, connected: true }],
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;

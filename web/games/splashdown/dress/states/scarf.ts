@@ -22,10 +22,10 @@ import { shade } from '../shapes.ts';
 import type { State } from '../state.ts';
 import { bleat } from '../sounds.ts';
 
-const G = 8.5;
+const GROUND = 8.5;
 const X = 289;
 const Z = 19;
-const R = 3.8;
+const WALL = 3.8;
 const WOOL = [RED, CREAM, TEAL, GOLD] as const;
 /**
  * Where the scarf goes round, between two rows of windows, how thick it is, and how far north of the middle of the west
@@ -36,23 +36,23 @@ const HIGH = 10;
 const THICK = 0.42;
 const END = -2.45;
 const WIDE = 1.7;
+/** The foot and the top of the part that goes round. */
+const FOOT = GROUND + LOW;
+const TOP = GROUND + HIGH;
 /** What was left over, and the sheep it came off. */
-const BALL: P3 = [279.2, G, 13.6];
+const BALL: P3 = [279.2, GROUND, 13.6];
 const SHEEP: readonly P3[] = [
-  [282.4, G, 24.2],
-  [283.8, G, 26.2],
+  [282.4, GROUND, 24.2],
+  [283.8, GROUND, 26.2],
 ];
 
-/** A length of knitting: `n` stripes from a, on one side of the tower, with its ribs standing out. */
+/** A length of knitting along one side of the tower, its ribs standing out: `first` is the colour of its first stripe. */
 function knit(
   k: Kit,
-  side: 'x' | 'z',
-  from: number,
-  to: number,
+  along: 'x' | 'z',
+  [from, to]: readonly [number, number],
   at: number,
   face: 1 | -1,
-  y0: number,
-  y1: number,
   first: number,
 ) {
   const n = Math.round(Math.abs(to - from) / 0.95);
@@ -63,14 +63,14 @@ function knit(
     const out = THICK - (i % 2) * 0.04;
     const lo = Math.min(at, at + face * out);
     const hi = Math.max(at, at + face * out);
-    if (side === 'x') k.span(a, y0, lo, a + w, y1, hi, c, { off: true });
-    else k.span(lo, y0, a, hi, y1, a + w, c, { off: true });
+    if (along === 'x') k.span(a, FOOT, lo, a + w, TOP, hi, c, { off: true });
+    else k.span(lo, FOOT, a, hi, TOP, a + w, c, { off: true });
     for (const u of [0.3, 0.7]) {
-      for (let v = y0 + 0.08; v < y1 - 0.2; v += 0.34) {
+      for (let v = FOOT + 0.08; v < TOP - 0.2; v += 0.34) {
         for (const s of both) {
           const p = at + face * (out + 0.02);
           const q = a + w * u + s * 0.085;
-          if (side === 'x') k.deco(0.13, 0.28, 0.06, shade(c, -0.12), q, v, p, { rz: s * 0.5 });
+          if (along === 'x') k.deco(0.13, 0.28, 0.06, shade(c, -0.12), q, v, p, { rz: s * 0.5 });
           else k.deco(0.06, 0.28, 0.13, shade(c, -0.12), p, v, q, { rx: -s * 0.5 });
         }
       }
@@ -93,22 +93,31 @@ function tassels(k: Kit, x: number, y: number, z: number, along: 'x' | 'z', w: n
   }
 }
 function round(k: Kit) {
-  const r = R + THICK;
-  const y0 = G + LOW;
-  const y1 = G + HIGH;
-  knit(k, 'x', X - r, X + r, Z - R, -1, y0, y1, 0);
-  knit(k, 'x', X - r, X + r, Z + R, 1, y0, y1, 1);
-  knit(k, 'z', Z - R, Z + R, X - R, -1, y0, y1, 2);
-  knit(k, 'z', Z - R, Z + R, X + R, 1, y0, y1, 3);
-  // The long end comes up from the grass, under the part that goes round, and in over the wall at the top.
-  const x = X - R;
+  const out = WALL + THICK;
+  knit(k, 'x', [X - out, X + out], Z - WALL, -1, 0);
+  knit(k, 'x', [X - out, X + out], Z + WALL, 1, 1);
+  knit(k, 'z', [Z - WALL, Z + WALL], X - WALL, -1, 2);
+  knit(k, 'z', [Z - WALL, Z + WALL], X + WALL, 1, 3);
+}
+/** The long end comes up from the grass, under the part that goes round, and in over the wall at the top. */
+function longEnd(k: Kit) {
+  const x = X - WALL;
   const z = Z + END;
-  const n = 14;
-  const h = 13.15 / n;
-  for (let i = 0; i < n; i++) {
+  const lengths = 14;
+  const long = 13.15 / lengths;
+  for (let i = 0; i < lengths; i++) {
     const c = WOOL[(i + 1) % 4];
-    const over = G + i * h > y1 - 0.6 || G + (i + 1) * h < y0 + 0.3 ? 0 : THICK;
-    k.span(x - THICK - over - 0.06, G + i * h, z - WIDE / 2, x - over, G + (i + 1) * h, z + WIDE / 2, c, { off: true });
+    const over = GROUND + i * long > TOP - 0.6 || GROUND + (i + 1) * long < FOOT + 0.3 ? 0 : THICK;
+    k.span(
+      x - THICK - over - 0.06,
+      GROUND + i * long,
+      z - WIDE / 2,
+      x - over,
+      GROUND + (i + 1) * long,
+      z + WIDE / 2,
+      c,
+      { off: true },
+    );
     for (let j = 0; j < 5; j++) {
       for (const s of both) {
         for (const v of [0.1, 0.5])
@@ -118,30 +127,32 @@ function round(k: Kit) {
             0.12,
             shade(c, -0.12),
             x - THICK - over - 0.08,
-            G + i * h + v,
+            GROUND + i * long + v,
             z - WIDE / 2 + 0.17 + j * 0.34 + s * 0.08,
             { rx: -s * 0.5 },
           );
       }
     }
   }
-  k.ladder(x - THICK * 2 - 0.05, z, G, G + 13.2, 'w', shade(CREAM, -0.08));
-  k.box(1.3, 0.2, WIDE, WOOL[3], x + 0.1, G + 13.1, z);
-  k.deco(0.42, 1, WIDE, WOOL[0], x + 0.55, G + 12.1, z);
-  tassels(k, x + 0.62, G + 12.15, z, 'z', WIDE);
+  k.ladder(x - THICK * 2 - 0.05, z, GROUND, GROUND + 13.2, 'w', shade(CREAM, -0.08));
+  k.box(1.3, 0.2, WIDE, WOOL[3], x + 0.1, GROUND + 13.1, z);
+  k.deco(0.42, 1, WIDE, WOOL[0], x + 0.55, GROUND + 12.1, z);
+  tassels(k, x + 0.62, GROUND + 12.15, z, 'z', WIDE);
   // Where it lies on the grass, and there is a good deal of it.
   let bx = x - THICK - 0.1;
   for (let i = 0; i < 4; i++) {
-    k.box(0.95, 0.24, WIDE, WOOL[(4 - i) % 4], bx - 0.45, G, z - i * 0.12);
+    k.box(0.95, 0.24, WIDE, WOOL[(4 - i) % 4], bx - 0.45, GROUND, z - i * 0.12);
     bx -= 0.95;
   }
   for (let i = 0; i < 6; i++)
-    k.deco(0.5, 0.12, 0.15, WOOL[i % 4], bx - 0.2, G + 0.04, z - 0.4 - WIDE / 2 + 0.15 + i * 0.28);
-  // The short end, on the south, is thrown over its shoulder.
+    k.deco(0.5, 0.12, 0.15, WOOL[i % 4], bx - 0.2, GROUND + 0.04, z - 0.4 - WIDE / 2 + 0.15 + i * 0.28);
+}
+/** The short end, on the south, is thrown over its shoulder. */
+function shortEnd(k: Kit) {
   const sx = X + 2.55;
   for (let i = 0; i < 5; i++) {
     const c = WOOL[(i + 2) % 4];
-    k.off(WIDE, 1, THICK, c, sx, y1 - 0.4 - (i + 1) * 0.95, Z + R + THICK * (i ? 1.3 : 1.5));
+    k.off(WIDE, 1, THICK, c, sx, TOP - 0.4 - (i + 1) * 0.95, Z + WALL + THICK * (i ? 1.3 : 1.5));
     for (let j = 0; j < 5; j++) {
       for (const s of both) {
         for (const v of [0.12, 0.52])
@@ -151,14 +162,25 @@ function round(k: Kit) {
             0.05,
             shade(c, -0.12),
             sx - WIDE / 2 + 0.17 + j * 0.34 + s * 0.08,
-            y1 - 0.4 - (i + 1) * 0.95 + v,
-            Z + R + THICK * (i ? 1.8 : 2) + 0.02,
+            TOP - 0.4 - (i + 1) * 0.95 + v,
+            Z + WALL + THICK * (i ? 1.8 : 2) + 0.02,
             { rz: s * 0.5 },
           );
       }
     }
   }
-  tassels(k, sx, y1 - 0.4 - 4.75, Z + R + THICK * 1.3, 'x', WIDE);
+  tassels(k, sx, TOP - 0.4 - 4.75, Z + WALL + THICK * 1.3, 'x', WIDE);
+}
+/** Snowflakes all round the hat, as well as wool allows. */
+function snowflakes(k: Kit, y: number) {
+  for (let i = -1; i < 2; i++) {
+    for (const s of both) {
+      for (const t of [0, 0.785, 1.571, 2.356]) {
+        k.deco(0.6, 0.09, 0.08, WHITE, X + i * 1.05, y, Z + s * (i ? 1.65 : 2.07), { rz: t });
+        k.deco(0.08, 0.09, 0.6, WHITE, X + s * (i ? 1.65 : 2.07), y, Z + i * 1.05, { rx: t });
+      }
+    }
+  }
 }
 function hat(k: Kit) {
   // Over the lamp, which still shines out from under it.
@@ -194,15 +216,7 @@ function hat(k: Kit) {
       k.off(r * a, h, r * b, c, X, top, Z);
     top += h;
   });
-  // Snowflakes all round, as well as wool allows.
-  for (let i = -1; i < 2; i++) {
-    for (const s of both) {
-      for (const t of [0, 0.785, 1.571, 2.356]) {
-        k.deco(0.6, 0.09, 0.08, WHITE, X + i * 1.05, y + 2.35, Z + s * (i ? 1.65 : 2.07), { rz: t });
-        k.deco(0.08, 0.09, 0.6, WHITE, X + s * (i ? 1.65 : 2.07), y + 2.35, Z + i * 1.05, { rx: t });
-      }
-    }
-  }
+  snowflakes(k, y + 2.35);
   for (const [w, h, dy] of [
     [1.7, 1.2, 0.2],
     [1.2, 1.7, -0.05],
@@ -252,17 +266,19 @@ function wool(k: Kit) {
   rod(k, [x + 2.5, y + 0.3, z - 1.2], [x - 2.3, y + 4.7, z + 1.3], 0.24, '#e6c088');
   k.deco(0.6, 0.6, 0.6, TEAL, x + 2.45, y + 4.75, z + 1.12);
   k.deco(0.6, 0.6, 0.6, GOLD, x - 2.35, y + 4.55, z + 1.32);
-  const l = sagging([x + 1.2, y + 0.3, z + 1.3], [X - R - 4, G + 0.15, Z + END - 0.5], 9, 0.1);
+  const l = sagging([x + 1.2, y + 0.3, z + 1.3], [X - WALL - 4, GROUND + 0.15, Z + END - 0.5], 9, 0.1);
   for (let i = 0; i < 9; i++)
     rod(
       k,
-      [l[i][0], G + 0.05, l[i][2] + Math.sin(i * 1.4) * 0.35],
-      [l[i + 1][0], G + 0.05, l[i + 1][2] + Math.sin(i * 1.4 + 1.4) * 0.35],
+      [l[i][0], GROUND + 0.05, l[i][2] + Math.sin(i * 1.4) * 0.35],
+      [l[i + 1][0], GROUND + 0.05, l[i + 1][2] + Math.sin(i * 1.4 + 1.4) * 0.35],
       0.13,
       RED,
     );
-  // The keeper's chair, where the keeper was until the wool ran out.
-  k.placed(281.6, G, 15.4, 3, () => {
+}
+/** The keeper's chair, where the keeper was until the wool ran out. */
+function chair(k: Kit) {
+  k.placed(281.6, GROUND, 15.4, 3, () => {
     k.box(0.9, 0.12, 0.8, PLANK, 0, 0.42, 0);
     k.off(0.9, 0.9, 0.1, PLANK, 0, 0.5, -0.36);
     for (const s of both) {
@@ -278,9 +294,8 @@ function wool(k: Kit) {
 /** What is left of a sheep. `c` is its jumper, if it has been given one. */
 function sheep(k: Kit, [x, y, z]: P3, turn: number, c?: string) {
   k.placed(x, y, z, turn, () => {
-    const S = '#f3d9cf';
     const n = k.boxes.length;
-    k.off(0.55, 0.5, 1.15, c ?? S, 0, 0.5, 0);
+    k.off(0.55, 0.5, 1.15, c ?? '#f3d9cf', 0, 0.5, 0);
     for (const s of both) {
       for (const d of both) k.deco(0.11, 0.52, 0.11, INK, s * 0.17, 0, d * 0.4);
     }
@@ -310,21 +325,24 @@ function sheep(k: Kit, [x, y, z]: P3, turn: number, c?: string) {
 export const scarf: State = {
   id: 'scarf',
   on: d => (d.season === 'winter' ? 2 : d.season === 'autumn' ? 0.35 : 0),
-  at: [X, G, Z],
+  at: [X, GROUND, Z],
   r: 19,
   build(k) {
     round(k);
+    longEnd(k);
+    shortEnd(k);
     hat(k);
     wool(k);
+    chair(k);
     sheep(k, SHEEP[0], 1);
     sheep(k, SHEEP[1], 0, TEAL);
   },
   finds: [
     [X - 2, 20.5, Z + 1, ['sniper', 'hook', 'wings']],
-    [BALL[0] - 2.4, G, BALL[2] + 1.6, ['smock', 'tent', 'boots']],
+    [BALL[0] - 2.4, GROUND, BALL[2] + 1.6, ['smock', 'tent', 'boots']],
   ],
   answers: [
-    { at: [SHEEP[0][0], G + 0.9, SHEEP[0][2]], r: 1.1, sound: bleat, lasts: 0.8 },
-    { at: [SHEEP[1][0], G + 0.9, SHEEP[1][2]], r: 1.1, sound: bleat, lasts: 0.8 },
+    { at: [SHEEP[0][0], GROUND + 0.9, SHEEP[0][2]], r: 1.1, sound: bleat, lasts: 0.8 },
+    { at: [SHEEP[1][0], GROUND + 0.9, SHEEP[1][2]], r: 1.1, sound: bleat, lasts: 0.8 },
   ],
 };

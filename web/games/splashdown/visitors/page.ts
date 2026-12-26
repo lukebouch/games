@@ -21,7 +21,9 @@ function open(id: string) {
   v.build(k);
   const w = byDay(k.done());
   // What the level is made of is in the page's title, to keep an eye on.
-  document.title = `${id}: ${w.boxes.length} boxes, ${w.boxes.filter(b => !b.deco).length} solid, ${new Set(w.boxes.map(b => b.axle)).size - 1} moving`;
+  const solid = w.boxes.filter(b => !b.deco).length;
+  const moving = new Set(w.boxes.map(b => b.axle)).size - 1;
+  document.title = `${id}: ${w.boxes.length} boxes, ${solid} solid, ${moving} moving`;
   field?.dispose();
   document.querySelector('canvas')?.remove();
   const canvas = document.body.appendChild(document.createElement('canvas'));

@@ -25,6 +25,7 @@ import {
   picnic,
   rod,
   wheel,
+  type Flags,
   type Visitor,
 } from './parts.ts';
 
@@ -40,66 +41,55 @@ const Z = -2.6;
 const R = 7;
 const DECK = 2.6;
 const CABIN = 3.1;
+/** How far out from the saucer's middle a point is. */
+const far = (x: number, z: number) => Math.hypot(x, z);
+/** The way in: a hole in the belly at the front, that a ramp comes down out of. */
+const wayIn = (x: number, z: number) => Math.abs(x) < 1.1 && z > CABIN - 1.4 && z < R + 1;
+/** The gaps in the dome: its door at the front, and one to the east out onto the rim. */
+const doorway = (x: number, z: number) => (Math.abs(x) < 1.1 && z > 0) || (Math.abs(z) < 0.8 && x > 0);
+/** One colour and the other by turns, round the hull. */
+const panel = (x: number, z: number, a: string, b: string) =>
+  Math.floor((Math.atan2(z, x) / Math.PI + 1) * 8) & 1 ? a : b;
+/** A layer of it in half-metre columns: what each is, by where it is from the middle. */
+type Layer = Parameters<typeof columns>[3];
+const layer = (k: Kit, r: number, of: Layer, f: Flags) => columns(k, r, 0.5, of, f, X, Z);
+
+const deckColour = (x: number, z: number, q: number) => {
+  if (q < CABIN) return '#dfe6ee';
+  return q > R - 0.8 ? VIOLET : panel(x, z, HULL, HULL2);
+};
+/** Its belly, the deck, and the rim to walk round on. */
 function hull(k: Kit) {
-  const d = (x: number, z: number) => Math.hypot(x, z);
-  const panel = (x: number, z: number, a: string, b: string) =>
-    Math.floor((Math.atan2(z, x) / Math.PI + 1) * 8) & 1 ? a : b;
-  // The way in: a hole in the belly at the front, that a ramp comes down out of.
-  const way = (x: number, z: number) => Math.abs(x) < 1.1 && z > CABIN - 1.4 && z < R + 1;
-  columns(
+  layer(
     k,
     R + 0.5,
-    0.5,
     (x, z) => {
-      const q = d(x, z);
-      return q > 3.2 || way(x, z) ? null : [q < 1.6 ? BELLY : HULL2, 1.75, 2.05];
+      const q = far(x, z);
+      return q > 3.2 || wayIn(x, z) ? null : [q < 1.6 ? BELLY : HULL2, 1.75, 2.05];
     },
     off,
-    X,
-    Z,
   );
-  columns(
+  layer(k, R + 0.5, (x, z) => (far(x, z) > 5 || wayIn(x, z) ? null : [BELLY, 2.05, 2.35]), off);
+  layer(
     k,
     R + 0.5,
-    0.5,
     (x, z) => {
-      const q = d(x, z);
-      return q > 5 || way(x, z) ? null : [BELLY, 2.05, 2.35];
-    },
-    off,
-    X,
-    Z,
-  );
-  // The deck, and the rim to walk round on.
-  columns(
-    k,
-    R + 0.5,
-    0.5,
-    (x, z) => {
-      const q = d(x, z);
-      return q > R || way(x, z)
-        ? null
-        : [q < CABIN ? '#dfe6ee' : q > R - 0.8 ? VIOLET : panel(x, z, HULL, HULL2), 2.35, DECK];
+      const q = far(x, z);
+      return q > R || wayIn(x, z) ? null : [deckColour(x, z, q), 2.35, DECK];
     },
     {},
-    X,
-    Z,
   );
-  columns(
+  layer(
     k,
     R + 0.5,
-    0.5,
     (x, z) => {
-      const q = d(x, z);
-      return q > 5.4 || q < CABIN || (Math.abs(x) < 1.1 && z > 0) || (Math.abs(z) < 0.8 && x > 0)
-        ? null
-        : [panel(x, z, HULL2, HULL), DECK, DECK + (q < 4 ? 0.7 : 0.35)];
+      const q = far(x, z);
+      if (q > 5.4 || q < CABIN || doorway(x, z)) return null;
+      return [panel(x, z, HULL2, HULL), DECK, DECK + (q < 4 ? 0.7 : 0.35)];
     },
     {},
-    X,
-    Z,
   );
-  // Lights all round the rim. Half of them have gone.
+  // Lights all round it. Half of them have gone.
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI) / 12;
     if (Math.abs(Math.sin(a) - 1) > 0.02)
@@ -114,20 +104,22 @@ function hull(k: Kit) {
         i % 2 ? { ry: -a } : { ry: -a, ...glow },
       );
   }
-  // The dome, of glass that balls go through, on a ring of it.
-  columns(
+}
+/** What of the dome's top is over a point that far out: how high up its glass is, over the deck. */
+const glassAt = (q: number): readonly [c: string, y0: number, y1: number] => {
+  if (q < 1.2) return ['#7de0f0', DECK + 3.15, DECK + 3.3];
+  return q < 2.2 ? ['#9ae9f5', DECK + 2.8, DECK + 2.95] : ['#9ae9f5', DECK + 2.3, DECK + 2.45];
+};
+/** Of glass that balls go through, on a ring of it. */
+function dome(k: Kit) {
+  layer(
     k,
     4,
-    0.5,
     (x, z) => {
-      const q = d(x, z);
-      return q > CABIN + 0.3 || q < CABIN - 0.45 || (Math.abs(x) < 1.1 && z > 0) || (Math.abs(z) < 0.8 && x > 0)
-        ? null
-        : [VIOLET, DECK, DECK + 0.75];
+      const q = far(x, z);
+      return q > CABIN + 0.3 || q < CABIN - 0.45 || doorway(x, z) ? null : [VIOLET, DECK, DECK + 0.75];
     },
     off,
-    X,
-    Z,
   );
   for (const [r, y] of [
     [CABIN, 2.15],
@@ -153,28 +145,21 @@ function hull(k: Kit) {
     if (Math.sin(a) < 0.8 && Math.cos(a) < 0.95)
       k.off(0.12, 1.9, 0.12, i % 4 ? WHITE : VIOLET, X + Math.cos(a) * CABIN, DECK, Z + Math.sin(a) * CABIN);
   }
-  columns(
+  layer(
     k,
     4,
-    0.5,
     (x, z) => {
-      const q = d(x, z);
-      return q > CABIN
-        ? null
-        : [
-            q < 1.2 ? '#7de0f0' : '#9ae9f5',
-            DECK + (q < 1.2 ? 3.15 : q < 2.2 ? 2.8 : 2.3),
-            DECK + (q < 1.2 ? 3.3 : q < 2.2 ? 2.95 : 2.45),
-          ];
+      const q = far(x, z);
+      return q > CABIN ? null : glassAt(q);
     },
     off,
-    X,
-    Z,
   );
   disc(k, X, DECK + 3.3, Z, 0.36, 0.3, VIOLET, { deco: true });
   k.deco(0.08, 1.3, 0.08, STEEL, X, DECK + 3.6, Z);
   k.deco(0.34, 0.34, 0.34, GLOW, X, DECK + 4.8, Z, glow);
-  // Inside: what steers it, two seats, and dice hung up where they would be.
+}
+/** What steers it, two seats, and dice hung up where they would be. */
+function inside(k: Kit) {
   k.off(2.6, 0.8, 0.7, HULL2, X, DECK, Z - 2.1);
   k.deco(2.4, 0.1, 0.6, INK, X, DECK + 0.8, Z - 2.1);
   for (let i = 0; i < 8; i++)
@@ -198,14 +183,18 @@ function hull(k: Kit) {
   ])
     k.deco(0.18, 0.18, 0.18, WHITE, X + a, DECK + y, Z - 2, { ry: 0.5 });
   k.deco(0.03, 0.6, 0.03, INK, X, DECK + 1.85, Z - 2);
-  // The ramp, which has a handrail, as somebody complained.
+}
+/** It has a handrail, as somebody complained. */
+function ramp(k: Kit) {
   k.stairs(X, 0, Z + R + 0.55, 1.9, 5, 'n', HULL2, 0.52, 0.95);
   k.box(1.9, 0.26, 1.6, HULL2, X, DECK - 0.26, Z + 2.5);
   for (const s of both) {
     rod(k, [X + s * 1, 1, Z + R + 0.9], [X + s * 1, 3.5, Z + 2.9], 0.08, GOLD);
     k.deco(0.08, 1, 0.08, GOLD, X + s, 0, Z + R + 0.9);
   }
-  // Two legs down, and a jack where the third ought to be, with the wheel off beside it.
+}
+/** Two legs down, and a jack where the third ought to be, with the wheel off beside it. */
+function legs(k: Kit) {
   for (const [a, b] of [
     [-3.4, -2.6],
     [3.2, -3],
@@ -291,69 +280,134 @@ function alien(r: Rig, c: string, hat: string | null, look: number, wave: number
       .pop();
 }
 
+/** A triangle and cones out in front, as the law asks. */
+function warning(k: Kit) {
+  for (const [a, b] of [
+    [
+      [4.1, 0.1],
+      [5.7, 0.1],
+    ],
+    [
+      [5.7, 0.1],
+      [4.9, 1.5],
+    ],
+    [
+      [4.9, 1.5],
+      [4.1, 0.1],
+    ],
+  ] as const)
+    rod(k, [a[0], a[1], 9.8], [b[0], b[1], 9.8], 0.2, RED);
+  k.deco(0.12, 0.6, 0.08, INK, 4.9, 0.55, 9.8);
+  k.deco(0.12, 0.12, 0.08, INK, 4.9, 0.32, 9.8);
+  k.off(1.4, 1, 0.2, RED, 4.9, 0, 9.8, { hide: true, see: true });
+  for (const [x, z] of [
+    [-9.8, 9.6],
+    [-6.4, 10.2],
+    [1.4, 10.2],
+    [9.6, 8.6],
+    [10.2, 5],
+  ]) {
+    k.off(0.4, 0.85, 0.4, '#ff7a30', x, 0, z);
+    k.deco(0.42, 0.2, 0.42, WHITE, x, 0.36, z);
+    k.deco(0.7, 0.08, 0.7, '#ff7a30', x, 0, z);
+  }
+}
+/** A rug, a hamper, sandwiches, and a flask as big as a dustbin. */
+function lunch(k: Kit) {
+  picnic(k, 6, 5.8, 0, PLANK, TEAL);
+  k.deco(0.5, 0.3, 0.4, '#c9a45c', 5.6, 0.87, 5.8);
+  for (let i = 0; i < 3; i++)
+    k.deco(0.24, 0.12, 0.2, i % 2 ? CREAM : '#dcae6a', 6.4, 0.87 + i * 0.12, 5.8, { ry: i * 0.4 });
+  k.off(0.6, 1.2, 0.6, RED, 8, 0, 6.6);
+  k.deco(0.62, 0.2, 0.62, CREAM, 8, 0.5, 6.6);
+  k.deco(0.5, 0.3, 0.5, STEEL, 8, 1.2, 6.6);
+}
+/** They have made it themselves. They are good at languages. */
+function sign(k: Kit) {
+  k.off(3.2, 1.2, 0.14, CREAM, -7.4, 0.9, 8.4);
+  for (const s of both) k.off(0.14, 2.2, 0.14, STEEL, -7.4 + s * 1.3, 0, 8.36);
+  word(k, 'SORRY', -7.4, 1.76, 8.5, 0.075, VIOLET);
+  word(k, 'WRONG PLANET', -7.4, 1.2, 8.5, 0.055, INK);
+}
+/** Scorched where it came down, and a crop of circles, for practice. */
+function practice(k: Kit) {
+  columns(
+    k,
+    9,
+    1,
+    (x, z) => {
+      const q = Math.hypot(x, z);
+      return q < 5.5 || q > 7.6 || (Math.floor(x) * 3 + Math.floor(z) * 5) % 4 === 0 ? null : ['#6fa345', 0, 0.02];
+    },
+    { deco: true },
+    X,
+    Z,
+  );
+}
+const ROUND = [GLOW, PINK, GOLD, SKY] as const;
+/** What light it has left goes round and round under it, and all of it comes on when it is hit, `s` seconds ago. */
+function lights(r: Rig, t: number, s: number) {
+  const on = s < 1.8;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + t * 0.9;
+    if (on || i % 4 === 0)
+      r.box(0.4, 0.12, 0.4, on ? ROUND[i % 4] : GLOW, X + Math.cos(a) * 2.4, 1.7, Z + Math.sin(a) * 2.4);
+  }
+  if (on) {
+    for (let i = 0; i < 24; i += 2) {
+      const a = ((i + 1) * Math.PI) / 12;
+      r.box(
+        0.4,
+        0.3,
+        0.4,
+        Math.floor(s * 10 + i / 2) % 2 ? PINK : GLOW,
+        X + Math.cos(a) * 6.95,
+        2.42,
+        Z + Math.sin(a) * 6.95,
+      );
+    }
+  }
+}
+/** On the truck. */
+function lamp(r: Rig, t: number) {
+  r.push()
+    .move(8.3, 2.78, -0.2)
+    .ry(t * 5)
+    .box(0.34, 0.22, 0.3, '#ff9a3c')
+    .box(0.5, 0.12, 0.1, '#ffd9a0')
+    .pop();
+}
+/** The small one waves at everybody. */
+function family(r: Rig, t: number) {
+  r.push().move(5.4, 0.46, 6.65).ry(0.1);
+  alien(r, SKY, '#e3c46a', Math.sin(t * 0.5) * 0.6, 0.7);
+  r.pop();
+  r.push().move(6.6, 0.46, 6.65).ry(-0.2);
+  alien(r, PINK, null, Math.sin(t * 0.7 + 1) * 0.5, 0.9 + Math.sin(t * 2) * 0.2);
+  r.pop();
+  r.push()
+    .move(3.4, Math.abs(Math.sin(t * 3)) * 0.12, 8.4)
+    .ry(Math.PI)
+    .scale(0.75);
+  alien(r, GOLD, null, Math.sin(t * 0.9) * 0.3, 2.7 + Math.sin(t * 7) * 0.35);
+  r.pop();
+}
+
 export const saucer: Visitor = {
   id: 'saucer',
   name: 'Broken Saucer',
   c: '#8d6fd1',
   build(k) {
     hull(k);
+    dome(k);
+    inside(k);
+    ramp(k);
+    legs(k);
     tow(k);
-    // Out in front, as the law asks.
-    for (const [a, b] of [
-      [
-        [4.1, 0.1],
-        [5.7, 0.1],
-      ],
-      [
-        [5.7, 0.1],
-        [4.9, 1.5],
-      ],
-      [
-        [4.9, 1.5],
-        [4.1, 0.1],
-      ],
-    ] as const)
-      rod(k, [a[0], a[1], 9.8], [b[0], b[1], 9.8], 0.2, RED);
-    k.deco(0.12, 0.6, 0.08, INK, 4.9, 0.55, 9.8);
-    k.deco(0.12, 0.12, 0.08, INK, 4.9, 0.32, 9.8);
-    k.off(1.4, 1, 0.2, RED, 4.9, 0, 9.8, { hide: true, see: true });
-    for (const [x, z] of [
-      [-9.8, 9.6],
-      [-6.4, 10.2],
-      [1.4, 10.2],
-      [9.6, 8.6],
-      [10.2, 5],
-    ]) {
-      k.off(0.4, 0.85, 0.4, '#ff7a30', x, 0, z);
-      k.deco(0.42, 0.2, 0.42, WHITE, x, 0.36, z);
-      k.deco(0.7, 0.08, 0.7, '#ff7a30', x, 0, z);
-    }
-    // Lunch: a rug, a hamper, sandwiches, and a flask as big as a dustbin.
-    picnic(k, 6, 5.8, 0, PLANK, TEAL);
-    k.deco(0.5, 0.3, 0.4, '#c9a45c', 5.6, 0.87, 5.8);
-    for (let i = 0; i < 3; i++)
-      k.deco(0.24, 0.12, 0.2, i % 2 ? CREAM : '#dcae6a', 6.4, 0.87 + i * 0.12, 5.8, { ry: i * 0.4 });
-    k.off(0.6, 1.2, 0.6, RED, 8, 0, 6.6);
-    k.deco(0.62, 0.2, 0.62, CREAM, 8, 0.5, 6.6);
-    k.deco(0.5, 0.3, 0.5, STEEL, 8, 1.2, 6.6);
-    // The sign they have made. They are good at languages.
-    k.off(3.2, 1.2, 0.14, CREAM, -7.4, 0.9, 8.4);
-    for (const s of both) k.off(0.14, 2.2, 0.14, STEEL, -7.4 + s * 1.3, 0, 8.36);
-    word(k, 'SORRY', -7.4, 1.76, 8.5, 0.075, VIOLET);
-    word(k, 'WRONG PLANET', -7.4, 1.2, 8.5, 0.055, INK);
-    // Scorched where it came down, and a crop of circles, for practice.
-    columns(
-      k,
-      9,
-      1,
-      (x, z) => {
-        const q = Math.hypot(x, z);
-        return q < 5.5 || q > 7.6 || (Math.floor(x) * 3 + Math.floor(z) * 5) % 4 === 0 ? null : ['#6fa345', 0, 0.02];
-      },
-      { deco: true },
-      X,
-      Z,
-    );
+    warning(k);
+    lunch(k);
+    sign(k);
+    practice(k);
   },
   finds: [
     [X + 0.1, DECK, Z + 0.4, ['goldRifle', 'goldMachine', 'goldSniper']],
@@ -366,55 +420,8 @@ export const saucer: Visitor = {
     { at: [8.3, 1.6, -2.8], r: 2.4, sound: 'horn' },
   ],
   draw(r, t, since) {
-    // What light it has left goes round and round under it, and all of it comes on when it is hit.
-    const s = since(0);
-    const on = s < 1.8;
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4 + t * 0.9;
-      if (on || i % 4 === 0)
-        r.box(
-          0.4,
-          0.12,
-          0.4,
-          on ? [GLOW, PINK, GOLD, SKY][i % 4] : GLOW,
-          X + Math.cos(a) * 2.4,
-          1.7,
-          Z + Math.sin(a) * 2.4,
-        );
-    }
-    if (on) {
-      for (let i = 0; i < 24; i += 2) {
-        const a = ((i + 1) * Math.PI) / 12;
-        r.box(
-          0.4,
-          0.3,
-          0.4,
-          Math.floor(s * 10 + i / 2) % 2 ? PINK : GLOW,
-          X + Math.cos(a) * 6.95,
-          2.42,
-          Z + Math.sin(a) * 6.95,
-        );
-      }
-    }
-    // The lamp on the truck.
-    r.push()
-      .move(8.3, 2.78, -0.2)
-      .ry(t * 5)
-      .box(0.34, 0.22, 0.3, '#ff9a3c')
-      .box(0.5, 0.12, 0.1, '#ffd9a0')
-      .pop();
-    // The family. The small one waves at everybody.
-    r.push().move(5.4, 0.46, 6.65).ry(0.1);
-    alien(r, SKY, '#e3c46a', Math.sin(t * 0.5) * 0.6, 0.7);
-    r.pop();
-    r.push().move(6.6, 0.46, 6.65).ry(-0.2);
-    alien(r, PINK, null, Math.sin(t * 0.7 + 1) * 0.5, 0.9 + Math.sin(t * 2) * 0.2);
-    r.pop();
-    r.push()
-      .move(3.4, Math.abs(Math.sin(t * 3)) * 0.12, 8.4)
-      .ry(Math.PI)
-      .scale(0.75);
-    alien(r, GOLD, null, Math.sin(t * 0.9) * 0.3, 2.7 + Math.sin(t * 7) * 0.35);
-    r.pop();
+    lights(r, t, since(0));
+    lamp(r, t);
+    family(r, t);
   },
 };

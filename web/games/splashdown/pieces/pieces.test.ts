@@ -4,6 +4,13 @@ import { Kit } from '../../../engine/kit.ts';
 import { COMMON } from '../../../engine/pieces/piece.ts';
 import { PIECES } from './index.ts';
 
+/** What to try a field at: both ends of a number, and everything there is to choose from. */
+function extremes(f: (typeof PIECES)[number]['fields'][string]): readonly unknown[] {
+  if (f.kind === 'number') return [f.min, f.max];
+  if (f.kind === 'choice') return f.of;
+  return f.kind === 'yes' ? [true, false] : [];
+}
+
 for (const p of PIECES.filter(p => !COMMON.all.includes(p)))
   test(`${p.name} builds, at every end of every number and with every choice`, () => {
     const build = (v?: Record<string, unknown>) => {
@@ -14,9 +21,7 @@ for (const p of PIECES.filter(p => !COMMON.all.includes(p)))
     };
     build();
     for (const [key, f] of Object.entries(p.fields)) {
-      const all =
-        f.kind === 'number' ? [f.min, f.max] : f.kind === 'choice' ? f.of : f.kind === 'yes' ? [true, false] : [];
-      for (const v of all) {
+      for (const v of extremes(f)) {
         let w;
         // A house may have no wall free for stairs, and says so.
         try {

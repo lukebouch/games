@@ -20,9 +20,10 @@ const TWO = 0.65;
 const APART = 120;
 export type Party = { visitor: Visitor; ground: Ground; turn: number };
 
+/** Whether they may set up on that sort of ground. */
+export const suits = (v: Visitor, g: Ground) => !v.on || v.on === (g.bare ? 'sand' : 'grass');
 /** Every match has someone. */
 export function deal(rnd: () => number): number[] {
-  const fits = (v: Visitor, g: Ground) => !v.on || v.on === (g.bare ? 'sand' : 'grass');
   const town: number[] = [];
   const who = shuffle(
     VISITORS.map((_, i) => i),
@@ -36,7 +37,7 @@ export function deal(rnd: () => number): number[] {
     const v = who[n];
     const clear = (g: Ground) =>
       !town.length || Math.hypot(g.x - GROUNDS[town[1]].x, g.z - GROUNDS[town[1]].z) >= APART;
-    const g = v === undefined ? -1 : (where.find(i => clear(GROUNDS[i]) && fits(VISITORS[v], GROUNDS[i])) ?? -1);
+    const g = v === undefined ? -1 : (where.find(i => clear(GROUNDS[i]) && suits(VISITORS[v], GROUNDS[i])) ?? -1);
     if (g >= 0) town.push(v, g, Math.floor(rnd() * 4));
   }
   return town;
@@ -74,31 +75,29 @@ function kitOf(v: Visitor): Kit {
   }
   return k;
 }
+/** Copies things, and gives the same copy each time it is asked for the same one, with `made` told of each new one. */
+function copier<T extends object>(made: (copy: T) => void): (one: T) => T {
+  const copies = new Map<T, T>();
+  return one => {
+    let copy = copies.get(one);
+    if (!copy) {
+      copies.set(one, (copy = { ...one }));
+      made(copy);
+    }
+    return copy;
+  };
+}
 /** All that one is made of, turned to face its way with its middle at x, y, z. */
 export function standing(v: Visitor, turn: number, x: number, y: number, z: number): More {
   const from = kitOf(v);
   const k = new Kit({ name: v.id, w: 2, d: 2 });
-  const axles = new Map<Mechanism, Mechanism>();
-  const panels = new Map<Bounds, Bounds>();
+  const axle = copier<Mechanism>(a => k['axles'].push(a));
+  const panel = copier<Bounds>(p => k['panels'].push(p));
   k.placed(x, y, z, turn, () => {
     for (const b of from.boxes) {
       const c = { ...b };
-      if (b.axle) {
-        let a = axles.get(b.axle);
-        if (!a) {
-          axles.set(b.axle, (a = { ...b.axle }));
-          k['axles'].push(a);
-        }
-        c.axle = a;
-      }
-      if (b.panel) {
-        let a = panels.get(b.panel);
-        if (!a) {
-          panels.set(b.panel, (a = { ...b.panel }));
-          k['panels'].push(a);
-        }
-        c.panel = a;
-      }
+      if (b.axle) c.axle = axle(b.axle);
+      if (b.panel) c.panel = panel(b.panel);
       k.boxes.push(c);
     }
     for (const l of from.ladders) k.ladders.push({ ...l });
@@ -138,12 +137,11 @@ export function plot(w: World, v: Visitor, turn: number, colour: string): World 
 /** The island with visitors on it. `w` itself is left as it is. */
 export function withTown(w: World, town: Town | undefined): World {
   const all = parties(town).map(p => standing(p.visitor, p.turn, p.ground.x, p.ground.y, p.ground.z));
-  return all.length
-    ? over(w, {
-        boxes: all.flatMap(m => m.boxes),
-        ladders: all.flatMap(m => m.ladders),
-        flags: all.flatMap(m => m.flags),
-        lamps: all.flatMap(m => m.lamps),
-      })
-    : w;
+  if (!all.length) return w;
+  return over(w, {
+    boxes: all.flatMap(m => m.boxes),
+    ladders: all.flatMap(m => m.ladders),
+    flags: all.flatMap(m => m.flags),
+    lamps: all.flatMap(m => m.lamps),
+  });
 }

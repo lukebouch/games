@@ -54,7 +54,8 @@ export type Toy = {
   y: number;
   z: number;
   yaw: number;
-  /** Which way it came, or how long its rope or the legs under it are in tenths of a metre. */ is: number;
+  /** Which way it came, or how long its rope or the legs under it are in tenths of a metre. */
+  is: number;
   /** How far on it is, the tick it was last splatted or 0, by whom, and which of its holds. */
   n: number;
   t: number;
@@ -99,54 +100,53 @@ export type Works = {
 };
 /** How a toy looks now. */
 export type Look = {
-  /** As on the toy. */ readonly n: number;
+  /** As on the toy. */
+  readonly n: number;
   readonly on: number;
   readonly is: number;
   readonly i: number;
-  /** Seconds since it was last splatted, or very many: also for those who asked for less motion, so by then a toy has come to rest. */ readonly age: number;
-  /** The same of one of its holds by itself. */ since(on: number): number;
-  /** The colour of whoever splatted it last. */ readonly c: string;
-  /** Seconds, for whatever is never still, and the match's own clock in seconds, for what must be where the server has it. */ readonly now: number;
+  /**
+   * Seconds since it was last splatted, or very many: also for those who asked for less motion, so by then a toy has
+   * come to rest.
+   */
+  readonly age: number;
+  /** The same of one of its holds by itself. */
+  since(on: number): number;
+  /** The colour of whoever splatted it last. */
+  readonly c: string;
+  /**
+   * Seconds, for whatever is never still, and the match's own clock in seconds, for what must be where the server has
+   * it.
+   */
+  readonly now: number;
   readonly clock: number;
-  /** How far off it is being looked at from, in metres. */ readonly far: number;
-  /** Where whoever `by` names is, from the toy's own feet and turned as it is, or null. */ who(
-    id: number,
-  ): Spot | null;
-  /** Where the first of another kind is, the same way. */ kin(name: string): Spot | null;
-  /** What is drawn from now on shines, or doesn't. */ lit(on: boolean): Rig;
-  /** Draws light in the air, from the toy's feet: a box of it is brightest at its -z end and fades and narrows to nothing at the other. */ mist(): Rig;
+  /** How far off it is being looked at from, in metres. */
+  readonly far: number;
+  /** Where whoever `by` names is, from the toy's own feet and turned as it is, or null. */
+  who(id: number): Spot | null;
+  /** Where the first of another kind is, the same way. */
+  kin(name: string): Spot | null;
+  /** What is drawn from now on shines, or doesn't. */
+  lit(on: boolean): Rig;
+  /**
+   * Draws light in the air, from the toy's feet: a box of it is brightest at its -z end and fades and narrows to
+   * nothing at the other.
+   */
+  mist(): Rig;
 };
 /** What a toy can do in a browser besides being drawn. Places are from its feet, turned as it is. */
 export type Effects = {
-  /** Plays a sound there. `carry` is how far off it can still be heard, in metres, and `by` whoever it goes about with, by id. */ play(
-    s: Sound,
-    loud?: number,
-    carry?: number,
-    by?: number,
-  ): void;
-  /** The same from somewhere else than the toy itself. */ from(
-    x: number,
-    y: number,
-    z: number,
-    s: Sound,
-    loud?: number,
-    carry?: number,
-  ): void;
-  /** Throws out bits of a colour. */ burst(
-    x: number,
-    y: number,
-    z: number,
-    c: string,
-    n: number,
-    wide?: number,
-    stain?: boolean,
-  ): void;
-  /** Water where it lands, on the ground or in the sea. */ wet(
-    x: number,
-    y: number,
-    z: number,
-    strength: number,
-  ): void;
+  /**
+   * Plays a sound there. `carry` is how far off it can still be heard, in metres, and `by` whoever it goes about with,
+   * by id.
+   */
+  play(s: Sound, loud?: number, carry?: number, by?: number): void;
+  /** The same from somewhere else than the toy itself. */
+  from(x: number, y: number, z: number, s: Sound, loud?: number, carry?: number): void;
+  /** Throws out bits of a colour. */
+  burst(x: number, y: number, z: number, c: string, n: number, wide?: number, stain?: boolean): void;
+  /** Water where it lands, on the ground or in the sea. */
+  wet(x: number, y: number, z: number, strength: number): void;
 };
 export type Kind = {
   name: string;
@@ -194,6 +194,8 @@ export type Kind = {
   big?: boolean;
 };
 
+/** To the nearest hundredth, which is all that is told of where a toy stands. */
+export const cents = (n: number) => Math.round(n * 100) / 100;
 export const newToy = (i: number, k: Kind, at: Spot, yaw: number, is: number): Toy =>
   settle({
     i,
@@ -233,17 +235,18 @@ export const holdsOf = (t: Toy, clock: number) => (typeof t.k.holds === 'functio
 
 /** Metres across each square of the field that toys are looked up by. */
 const SQUARE = 16;
+/** How far from its middle the furthest of its holds can be, in metres. */
+const reach = (t: Toy) => (t.k.size ?? 1.5) + 0.5;
 /** Everything there is, by where it is. */
 export class Field {
   toys: Toy[] = [];
   private squares = new Map<number, Toy[]>();
   private key = (i: number, k: number) => (i + 500) * 1000 + k;
-  /** `reach` is how far from its middle the furthest of its holds is. */
   set(toys: Toy[]) {
     this.toys = toys;
     this.squares.clear();
     for (const t of toys) {
-      const r = (t.k.size ?? 1.5) + 0.5;
+      const r = reach(t);
       for (let i = Math.floor((t.x - r) / SQUARE); i <= Math.floor((t.x + r) / SQUARE); i++) {
         for (let k = Math.floor((t.z - r) / SQUARE); k <= Math.floor((t.z + r) / SQUARE); k++) {
           const at = this.key(i, k);
@@ -272,23 +275,22 @@ export class Field {
     const a = this.near(ox, oz);
     const b = this.near(ox + dx, oz + dz);
     for (const l of a === b ? [a] : [a, b]) {
-      if (l) {
-        for (const t of l) {
-          const r = (t.k.size ?? 1.5) + 0.5;
-          const mx = t.x - ox;
-          const mz = t.z - oz;
-          if (Math.abs(mx - dx / 2) > r + Math.abs(dx) / 2 || Math.abs(mz - dz / 2) > r + Math.abs(dz) / 2) continue;
-          // The ball's way as the toy stands.
-          const x = -mx * t.c + mz * t.s;
-          const z = -mx * t.s - mz * t.c;
-          const y = oy - t.y;
-          const vx = dx * t.c - dz * t.s;
-          const vz = dx * t.s + dz * t.c;
-          holdsOf(t, clock).forEach((h, on) => {
-            const f = meets(h, x, y, z, vx, dy, vz);
-            if (f !== null && (!best || f < best.f)) best = { f, t, on };
-          });
-        }
+      if (!l) continue;
+      for (const t of l) {
+        const r = reach(t);
+        const mx = t.x - ox;
+        const mz = t.z - oz;
+        if (Math.abs(mx - dx / 2) > r + Math.abs(dx) / 2 || Math.abs(mz - dz / 2) > r + Math.abs(dz) / 2) continue;
+        // The ball's way as the toy stands.
+        const x = -mx * t.c + mz * t.s;
+        const z = -mx * t.s - mz * t.c;
+        const y = oy - t.y;
+        const vx = dx * t.c - dz * t.s;
+        const vz = dx * t.s + dz * t.c;
+        holdsOf(t, clock).forEach((h, on) => {
+          const f = meets(h, x, y, z, vx, dy, vz);
+          if (f !== null && (!best || f < best.f)) best = { f, t, on };
+        });
       }
     }
     return best;
@@ -298,6 +300,7 @@ export class Field {
 export const GONE: Hold = [0, -99, 0, 0, 0, 0];
 /** A little more than a ball is across, so that nobody misses by a hair. */
 const SLACK = 0.08;
+/** How far along its way a ball at x, y, z going vx, vy, vz meets a hold, 0 to 1, or null. */
 function meets(h: Hold, x: number, y: number, z: number, vx: number, vy: number, vz: number): number | null {
   let a = 0;
   let e = 1;
@@ -350,8 +353,9 @@ const SHOVE = 0.2;
 const ROUND = 0.5;
 /** As high as this is a step up onto it. */
 const STEP = 0.55;
-/** How wide someone is, as good as round. */
+/** How wide someone is, as good as round, and how tall. */
 const WIDE = 0.34;
+const TALL = 1.7;
 /**
  * What else stands about for the match, which some other part has set out and people are kept out of just as they are
  * of toys.
@@ -397,7 +401,7 @@ function shove(
   const dx = b.x - x;
   const dz = b.z - z;
   const d2 = dx * dx + dz * dz;
-  if (d2 >= reach * reach || b.y >= top || b.y + 1.7 < foot) return;
+  if (d2 >= reach * reach || b.y >= top || b.y + TALL < foot) return;
   // Onto what is no taller than a step, and what they come down on top of.
   if (b.y > top - STEP && b.vy <= 0 && d2 < (r + 0.1) * (r + 0.1) && fits(w, b.x, top, b.z)) {
     b.y = top;

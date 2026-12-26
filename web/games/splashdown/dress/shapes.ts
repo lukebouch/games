@@ -1,5 +1,6 @@
 // Shapes that more than one of the states is made of.
 import type { Kit } from '../../../engine/kit.ts';
+import type { Chance } from './state.ts';
 import { sagging, rod, type Flags, type P3 } from '../visitors/models/parts.ts';
 
 /** Two shades either side of a colour, for folds and grain. */
@@ -24,8 +25,8 @@ export type Hung = (
   out?: number,
   f?: Flags & { tilt?: number },
 ) => void;
-/** Hangs things at x, y, z on a line that goes `turn` radians round from east to west. */
-export function hanging(k: Kit, x: number, y: number, z: number, turn = 0, thick = 0.06, big = 1): Hung {
+/** Hangs things from a place on a line that goes `turn` radians round from east to west. */
+export function hanging(k: Kit, [x, y, z]: P3, turn = 0, thick = 0.06, big = 1): Hung {
   const c = Math.cos(turn);
   const s = Math.sin(turn);
   const stir = (d: number) => Math.min(1, 0.12 + d * 0.5);
@@ -67,15 +68,9 @@ export function strung(
  */
 export function froth(
   k: Kit,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  tall: number,
-  n: number,
-  rnd: (a?: number, b?: number) => number,
-  colours: readonly string[],
-  f: Flags = {},
+  [x, y, z]: P3,
+  { r, tall, n, colours }: { r: number; tall: number; n: number; colours: readonly string[] },
+  rnd: Chance,
 ) {
   for (let i = 0; i < n; i++) {
     const a = i * 2.399;
@@ -89,61 +84,7 @@ export function froth(
       x + Math.cos(a) * d * r,
       y + tall * (1 - d * d) * rnd(0.55, 1) - s * 0.35,
       z + Math.sin(a) * d * r,
-      { ry: rnd(0, 1.5), rx: rnd(-0.4, 0.4), ...f },
+      { ry: rnd(0, 1.5), rx: rnd(-0.4, 0.4) },
     );
-  }
-}
-/**
- * One storey of something rounded, of cells `s` metres square: `of` gives a cell its colour by its middle, or null for
- * none. Cells that match are joined both ways into as few and as large boxes as will do, so that it doesn't look like
- * brickwork.
- */
-export function layer(
-  k: Kit,
-  y0: number,
-  y1: number,
-  s: number,
-  r: number,
-  of: (x: number, z: number) => string | null,
-  f: Flags,
-  X = 0,
-  Z = 0,
-) {
-  const n = Math.ceil(r / s);
-  const w = 2 * n;
-  const cells: (string | null)[] = [];
-  for (let j = 0; j < w; j++) {
-    for (let i = 0; i < w; i++) cells.push(of((i - n + 0.5) * s, (j - n + 0.5) * s));
-  }
-  for (let j = 0; j < w; j++) {
-    for (let i = 0; i < w; i++) {
-      const c = cells[j * w + i];
-      if (!c) continue;
-      let along = 1;
-      let down = 1;
-      while (i + along < w && cells[j * w + i + along] === c) along++;
-      while (j + down < w && cells[(j + down) * w + i] === c) down++;
-      // Whichever way is longer first, and then as far the other way as all of that goes.
-      const wide = along >= down;
-      let a = wide ? along : 1;
-      let d = wide ? 1 : down;
-      const full = (i0: number, j0: number, i1: number, j1: number) => {
-        for (let q = j0; q < j1; q++) {
-          for (let p = i0; p < i1; p++) {
-            if (cells[q * w + p] !== c) return false;
-          }
-        }
-        return true;
-      };
-      if (wide) {
-        while (j + d < w && full(i, j + d, i + a, j + d + 1)) d++;
-      } else {
-        while (i + a < w && full(i + a, j, i + a + 1, j + d)) a++;
-      }
-      for (let q = j; q < j + d; q++) {
-        for (let p = i; p < i + a; p++) cells[q * w + p] = null;
-      }
-      k.span(X + (i - n) * s, y0, Z + (j - n) * s, X + (i - n + a) * s, y1, Z + (j - n + d) * s, c, f);
-    }
   }
 }

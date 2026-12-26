@@ -383,7 +383,8 @@ requestAnimationFrame(loop);
 type Row = {
   name: string;
   on?: number;
-  /** How often it has been splatted before the one the picture is of. */ hits?: number;
+  /** How often it has been splatted before the one the picture is of. */
+  hits?: number;
   high?: number;
 };
 /** Each of these at rest and then at these seconds after a splat, one row apiece, `across` rows side by side. */

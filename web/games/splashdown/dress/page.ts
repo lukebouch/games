@@ -23,9 +23,11 @@ export type View = {
   from: [x: number, y: number, z: number];
   to: [x: number, y: number, z: number];
   fov: number;
-  /** What the clock says, and how long ago anything there was hit, in seconds. */ t: number;
+  /** What the clock says, and how long ago anything there was hit, in seconds. */
+  t: number;
   since: number;
-  /** Only what stands within that many metres of the first of them, which is much quicker. */ near?: number;
+  /** Only what stands within that many metres of the first of them, which is much quicker. */
+  near?: number;
 };
 let field: Field | null = null;
 let plain: World | null = null;
@@ -65,7 +67,10 @@ function open({ ids, day, near }: View) {
   while (!r.done) r = it.next();
   field.setWorld(here, r.value);
   const mine = more.boxes.slice(w.boxes.length);
-  document.title = `${ids}: ${mine.length} boxes, ${mine.filter(b => !b.deco).length} solid, ${new Set(mine.map(b => b.axle)).size - 1} moving; put on in ${Math.round(made - t)} ms, lit in ${Math.round(performance.now() - made)} ms`;
+  const solid = mine.filter(b => !b.deco).length;
+  const moving = new Set(mine.map(b => b.axle)).size - 1;
+  const took = `put on in ${Math.round(made - t)} ms, lit in ${Math.round(performance.now() - made)} ms`;
+  document.title = `${ids}: ${mine.length} boxes, ${solid} solid, ${moving} moving; ${took}`;
   return field;
 }
 async function draw(v: View) {

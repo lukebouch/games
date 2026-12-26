@@ -2,6 +2,7 @@
 // fierce lion.
 import type { Kit } from '../../../../engine/kit.ts';
 import { word } from '../../../../engine/pieces/parts.ts';
+import type { Rig } from '../../../../kit/three/rig.ts';
 import {
   CREAM,
   DARK,
@@ -35,7 +36,8 @@ import {
 } from './parts.ts';
 
 /**
- * The big top: its middle, how far out its wall is, how high that is, and how high the platforms of the high wire are.
+ * The big top: its middle, how far out its wall is, how high that is, how high the platforms of the high wire are, and
+ * how far from the middle its two poles stand.
  */
 const TX = -1;
 const TZ = -3;
@@ -49,66 +51,67 @@ const roof = (r: number) => EAVE + 8.2 * Math.max(0, 1 - r / R) ** 1.2;
 /** The hole in the crown, for whoever climbs up there. */
 const CROWN = 1.05;
 
-function bigTop(k: Kit) {
-  const inside = (x: number, z: number) => around(x, z) <= R;
-  // The wall, a panel to each metre of its edge, open to the south and north.
+const inside = (x: number, z: number) => around(x, z) <= R;
+/** The four ways out of a square of the ground. */
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+/** The wall, a panel to each metre of its edge, open to the south and north. */
+function tentWall(k: Kit) {
   const n = Math.ceil(R);
   for (let j = -n; j < n; j++) {
     for (let i = -n; i < n; i++) {
       const x = i + 0.5;
       const z = j + 0.5;
       if (!inside(x, z)) continue;
-      for (const [a, b] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        if (!inside(x + a, z + b)) {
-          if (b && Math.abs(x) < (b > 0 ? 2 : 1.5)) continue;
-          const c = canvas(x + a * 0.5, z + b * 0.5);
-          const px = TX + x + a * 0.4;
-          const pz = TZ + z + b * 0.4;
-          k.off(a ? 0.2 : 1, EAVE, b ? 0.2 : 1, c, px, 0, pz);
-          // A scalloped valance under the eave, in the other colour.
-          k.deco(
-            a ? 0.1 : 0.9,
-            0.42,
-            b ? 0.1 : 0.9,
-            c === RED ? CREAM : RED,
-            px + a * 0.24,
-            EAVE - 0.34,
-            pz + b * 0.24,
-          );
-          k.deco(a ? 0.1 : 0.5, 0.2, b ? 0.1 : 0.5, GOLD, px + a * 0.25, EAVE - 0.5, pz + b * 0.25);
-        }
+      for (const [a, b] of SIDES) {
+        if (inside(x + a, z + b)) continue;
+        if (b && Math.abs(x) < (b > 0 ? 2 : 1.5)) continue;
+        panel(k, x, z, a, b);
       }
     }
   }
+}
+/** The panel on side a, b of the square whose middle is x, z. */
+function panel(k: Kit, x: number, z: number, a: number, b: number) {
+  const c = canvas(x + a * 0.5, z + b * 0.5);
+  const px = TX + x + a * 0.4;
+  const pz = TZ + z + b * 0.4;
+  k.off(a ? 0.2 : 1, EAVE, b ? 0.2 : 1, c, px, 0, pz);
+  // A scalloped valance under the eave, in the other colour.
+  const other = c === RED ? CREAM : RED;
+  k.deco(a ? 0.1 : 0.9, 0.42, b ? 0.1 : 0.9, other, px + a * 0.24, EAVE - 0.34, pz + b * 0.24);
+  k.deco(a ? 0.1 : 0.5, 0.2, b ? 0.1 : 0.5, GOLD, px + a * 0.25, EAVE - 0.5, pz + b * 0.25);
+}
+function tentRoof(k: Kit) {
   columns(
     k,
     R + 1,
     0.5,
     (x, z) => {
       const r = around(x, z);
-      return r > R + 0.4 || r < CROWN
-        ? null
-        : [canvas(x, z), Math.round((roof(r + 0.75) - 0.12) * 10) / 10, Math.round(roof(r) * 10) / 10];
+      if (r > R + 0.4 || r < CROWN) return null;
+      return [canvas(x, z), Math.round((roof(r + 0.75) - 0.12) * 10) / 10, Math.round(roof(r) * 10) / 10];
     },
     off,
     TX,
     TZ,
   );
-  // Sawdust, and the ring's kerb in red and white, open where the ways in are.
+}
+/** Sawdust, and the ring's kerb in red and white, open where the ways in are. */
+function ring(k: Kit) {
   columns(
     k,
     R,
     0.5,
     (x, z) => {
       const r = around(x, z);
-      return r > R - 0.2
-        ? null
-        : [r < 3.1 ? STRAW : (Math.floor(x) + Math.floor(z)) & 1 ? '#c9a468' : '#cfac72', 0, r < 3.1 ? 0.045 : 0.03];
+      if (r > R - 0.2) return null;
+      if (r < 3.1) return [STRAW, 0, 0.045];
+      return [(Math.floor(x) + Math.floor(z)) & 1 ? '#c9a468' : '#cfac72', 0, 0.03];
     },
     { deco: true },
     TX,
@@ -123,7 +126,9 @@ function bigTop(k: Kit) {
       k.deco(1, 0.08, 1, GOLD, TX + x, 0.42, TZ + z);
     }
   }
-  // Benches in three steps either side, blue with a star on each end.
+}
+/** Benches in three steps either side, blue with a star on each end. */
+function benches(k: Kit) {
   for (const s of both) {
     for (let t = 0; t < 3; t++) {
       const x = TX + s * (4.75 + t * 0.85);
@@ -254,11 +259,7 @@ const CX = 7.6;
 const CZ = 7.4;
 function cannon(k: Kit) {
   const up = 0.62;
-  const at = (u: number, v = 0): [number, number, number] => [
-    CX - 0.55 - Math.cos(up) * u - Math.sin(up) * v,
-    1.65 + Math.sin(up) * u - Math.cos(up) * -v,
-    CZ,
-  ];
+  const at = (u: number) => [CX - 0.55 - Math.cos(up) * u, 1.65 + Math.sin(up) * u] as const;
   for (const [u, l, t, c] of [
     [-1.35, 0.5, 1.2, GOLD],
     [-0.3, 1.8, 1.5, RED],
@@ -271,10 +272,8 @@ function cannon(k: Kit) {
     const [x, y] = at(u);
     k.deco(l, t, t, c, x, y - t / 2, CZ, { rz: -up });
   }
-  {
-    const [x, y] = at(4.16);
-    k.deco(0.06, 1.05, 1.05, INK, x, y - 0.52, CZ, { rz: -up });
-  }
+  const [mouthX, mouthY] = at(4.16);
+  k.deco(0.06, 1.05, 1.05, INK, mouthX, mouthY - 0.52, CZ, { rz: -up });
   for (let i = 0; i < 4; i++) {
     for (const s of both) {
       const [x, y] = at(-0.4 + i * 1.05);
@@ -352,55 +351,89 @@ function lion(k: Kit) {
     k.deco(0.1, 2.1, 1.3, IRON, 2.62, 1.12, 1.5, { ry: 0.9 });
   });
 }
+/** The flag at the crown stands on a frame over the hole. */
+function crown(k: Kit) {
+  for (const s of both) rod(k, [TX + s * 1.3, roof(1.3) - 0.2, TZ], [TX, roof(0) + 0.9, TZ], 0.12, GOLD);
+  k.deco(0.14, 1.4, 0.14, GOLD, TX, roof(0) + 0.8, TZ);
+  k.flag(TX, roof(0) + 1.4, TZ, GOLD);
+}
+/** Pennants from the crown out to poles at the corners. */
+function guys(k: Kit) {
+  for (const [x, z] of [
+    [-10.2, 3],
+    [10, 1.6],
+    [-10.2, -10.2],
+    [10, -10.2],
+  ]) {
+    k.off(0.2, 5.2, 0.2, CREAM, x, 0, z);
+    k.deco(0.34, 0.3, 0.34, GOLD, x, 5.2, z);
+    pennants(k, [TX + Math.sign(x) * 1.6, roof(1.6), TZ + Math.sign(z - TZ) * 0.6], [x, 5.2, z], 1);
+  }
+}
+/** Popcorn, and a ball on a tub that somebody balances on. */
+function popcorn(k: Kit) {
+  k.placed(-7.9, 0, 3.6, 0, () => {
+    k.off(1.7, 1, 1.1, RED, 0, 0.3, 0);
+    k.deco(1.76, 0.12, 1.16, GOLD, 0, 1.24, 0);
+    k.off(1.4, 1.1, 0.8, '#d8f1fb', 0, 1.36, 0);
+    k.deco(1.44, 0.55, 0.84, '#fff2c4', 0, 1.34, 0);
+    for (let i = 0; i < 6; i++) k.deco(0.3, 0.42, 1.9, i & 1 ? CREAM : RED, -0.75 + i * 0.3, 2.5, 0);
+    k.deco(1.9, 0.12, 2, GOLD, 0, 2.44, 0);
+    for (const s of both) wheel(k, s * 0.6, 0, 0.62, 0.4, GOLD, RED, 'z', 0.1);
+  });
+  k.off(1.4, 0.65, 1.4, SKY, 4.8, 0, 8.6);
+  k.deco(1.5, 0.14, 1.5, GOLD, 4.8, 0.55, 8.6);
+  for (const a of [0, 0.785]) k.deco(0.44, 0.44, 0.04, CREAM, 4.8, 0.1, 9.32, { rz: a });
+  ball(k, 4.8, 1.45, 8.6, 0.78, 0.26, (x, _, z) => GAY[slice(x, z, 6)]);
+}
+/** How far up the puck is, `s` seconds after its button was painted, 1 at the bell. */
+function puckUp(s: number) {
+  if (s < 0.45) return 1 - (1 - s / 0.45) ** 2;
+  return s < 1.6 ? 1 - ((s - 0.45) / 1.15) ** 2 : 0;
+}
+/** The puck, up and down again. Without anyone to hit it, it lies at the bottom. */
+function drawPuck(r: Rig, s: number) {
+  r.push().move(SX, 0.95 + puckUp(s) * 6.1, SZ - 0.36);
+  r.box(0.42, 0.24, 0.16, RED).box(0.46, 0.08, 0.18, GOLD);
+  r.pop();
+}
+/** Paper out of the cannon's mouth. */
+function drawPaper(r: Rig, s: number) {
+  if (s >= 4) return;
+  for (let i = 0; i < 46; i++) {
+    const [x, y, z] = fling(i, s, 9, 7);
+    if (y < -4.4) continue;
+    r.push()
+      .move(CX - 4.4 - x * 0.5 - 4 * (1 - Math.exp(-s)), 4.6 + y, CZ + z)
+      .rx(s * 5 + i)
+      .ry(s * 3 + i * 2)
+      .box(0.2, 0.03, 0.14, GAY[i % 6])
+      .pop();
+  }
+}
 
 export const circus: Visitor = {
   id: 'circus',
   name: 'Circus',
   c: RED,
   build(k) {
-    bigTop(k);
+    tentWall(k);
+    tentRoof(k);
+    ring(k);
+    benches(k);
     highWire(k);
     entrance(k);
     strongman(k);
     cannon(k);
     lion(k);
-    // The flag at the crown stands on a frame over the hole.
-    for (const s of both) rod(k, [TX + s * 1.3, roof(1.3) - 0.2, TZ], [TX, roof(0) + 0.9, TZ], 0.12, GOLD);
-    k.deco(0.14, 1.4, 0.14, GOLD, TX, roof(0) + 0.8, TZ);
-    k.flag(TX, roof(0) + 1.4, TZ, GOLD);
-    // Pennants from the crown out to poles at the corners.
-    for (const [x, z] of [
-      [-10.2, 3],
-      [10, 1.6],
-      [-10.2, -10.2],
-      [10, -10.2],
-    ]) {
-      k.off(0.2, 5.2, 0.2, CREAM, x, 0, z);
-      k.deco(0.34, 0.3, 0.34, GOLD, x, 5.2, z);
-      pennants(k, [TX + Math.sign(x) * 1.6, roof(1.6), TZ + Math.sign(z - TZ) * 0.6], [x, 5.2, z], 1);
-    }
+    crown(k);
+    guys(k);
     bulbs(k, [TX + 2.8, 4.6, TZ + R + 0.9], [CX - 4, 4.4, CZ + 2.6], 0.6);
     bulbs(k, [TX - 2.8, 4.6, TZ + R + 0.9], [SX + 1, 4.6, SZ - 0.7], 0.6);
     k.off(0.16, 4.4, 0.16, CREAM, CX - 4, 0, CZ + 2.6);
-    // Popcorn, and a ball on a tub that somebody balances on.
-    k.placed(-7.9, 0, 3.6, 0, () => {
-      k.off(1.7, 1, 1.1, RED, 0, 0.3, 0);
-      k.deco(1.76, 0.12, 1.16, GOLD, 0, 1.24, 0);
-      k.off(1.4, 1.1, 0.8, '#d8f1fb', 0, 1.36, 0);
-      k.deco(1.44, 0.55, 0.84, '#fff2c4', 0, 1.34, 0);
-      for (let i = 0; i < 6; i++) k.deco(0.3, 0.42, 1.9, i & 1 ? CREAM : RED, -0.75 + i * 0.3, 2.5, 0);
-      k.deco(1.9, 0.12, 2, GOLD, 0, 2.44, 0);
-      for (const s of both) wheel(k, s * 0.6, 0, 0.62, 0.4, GOLD, RED, 'z', 0.1);
-    });
-    k.off(1.4, 0.65, 1.4, SKY, 4.8, 0, 8.6);
-    k.deco(1.5, 0.14, 1.5, GOLD, 4.8, 0.55, 8.6);
-    for (const a of [0, 0.785]) k.deco(0.44, 0.44, 0.04, CREAM, 4.8, 0.1, 9.32, { rz: a });
-    ball(k, 4.8, 1.45, 8.6, 0.78, 0.26, (x, _, z) => GAY[slice(x, z, 6)]);
-    for (const [x, z, t] of [
-      [-9.6, -6.5, 0],
-      [-9.6, -4.9, 0],
-    ])
-      k.placed(x, 0, z, t, () => {
+    popcorn(k);
+    for (const z of [-6.5, -4.9])
+      k.placed(-9.6, 0, z, 0, () => {
         k.off(1.5, 1, 1.2, STRAW, 0, 0, 0);
         for (const s of both) k.deco(0.1, 1.02, 1.24, DARK, s * 0.4, 0, 0);
       });
@@ -415,27 +448,8 @@ export const circus: Visitor = {
     { at: [SX, 0.6, SZ + 0.2], r: 1.15, sound: 'bell' },
     { at: [CX - 1.5, 2.2, CZ], r: 2.7, sound: 'boom' },
   ],
-  draw(r, t, since) {
-    // The puck, up and down again. Without anyone to hit it, it lies at the bottom.
-    const s = since(0);
-    const up = s < 0.45 ? 1 - (1 - s / 0.45) ** 2 : s < 1.6 ? 1 - ((s - 0.45) / 1.15) ** 2 : 0;
-    r.push().move(SX, 0.95 + up * 6.1, SZ - 0.36);
-    r.box(0.42, 0.24, 0.16, RED).box(0.46, 0.08, 0.18, GOLD);
-    r.pop();
-    // Paper out of the cannon's mouth, and a clown's hat after it.
-    const q = since(1);
-    if (q < 4) {
-      for (let i = 0; i < 46; i++) {
-        const [x, y, z] = fling(i, q, 9, 7);
-        if (y < -4.4) continue;
-        r.push()
-          .move(CX - 4.4 - x * 0.5 - 4 * (1 - Math.exp(-q)), 4.6 + y, CZ + z)
-          .rx(q * 5 + i)
-          .ry(q * 3 + i * 2)
-          .box(0.2, 0.03, 0.14, GAY[i % 6])
-          .pop();
-      }
-    }
-    void t;
+  draw(r, _t, since) {
+    drawPuck(r, since(0));
+    drawPaper(r, since(1));
   },
 };

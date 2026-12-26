@@ -2,15 +2,17 @@
 // has just been soaked there that answers, and gets robots down off what they don't climb on.
 import { pick } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../fight/messages.ts';
+import { IDLE, JUMP, holding, tidy } from '../fight/messages.ts';
 import type { World } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
 import { wayDown } from '../visitors/server.ts';
 import { statesOf } from './deal.ts';
 
 export type Told = {
-  /** Which places are different today and how, as deal.ts has it. It never changes in a match. */ dress: number;
-  /** What has answered to being hit, two numbers each: which, by `answerOf`, and the tick it last did. */ stirred: number[];
+  /** Which places are different today and how, as deal.ts has it. It never changes in a match. */
+  dress: number;
+  /** What has answered to being hit, two numbers each: which, by `answerOf`, and the tick it last did. */
+  stirred: number[];
 };
 /** The number of the `n`th thing that answers at the `i`th of the places that are different. */
 export const answerOf = (i: number, n: number) => i * 10 + n;
@@ -92,11 +94,11 @@ export function dress(
         return [
           {
             seq: 1,
-            k: K.tidy({
-              ...K.IDLE,
+            k: tidy({
+              ...IDLE,
               fwd: 1,
               yaw: Math.abs(dx) > Math.abs(dz) ? ((dx > 0 ? -1 : 1) * Math.PI) / 2 : dz > 0 ? Math.PI : 0,
-              b: K.holding(p.weapon.gun) | (++on.n % 20 < 4 ? K.JUMP : 0),
+              b: holding(p.weapon.gun) | (++on.n % 20 < 4 ? JUMP : 0),
             }),
           },
         ];
@@ -109,7 +111,7 @@ export function dress(
         : [
             {
               seq: 1,
-              k: K.tidy({ ...K.IDLE, fwd: 1, yaw: on.yaw, b: K.holding(p.weapon.gun) | (n % 20 < 4 ? K.JUMP : 0) }),
+              k: tidy({ ...IDLE, fwd: 1, yaw: on.yaw, b: holding(p.weapon.gun) | (n % 20 < 4 ? JUMP : 0) }),
             },
           ];
     },

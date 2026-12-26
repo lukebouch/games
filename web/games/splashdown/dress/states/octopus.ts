@@ -42,6 +42,8 @@ const HEAD: readonly (readonly [r: number, h: number, back: number])[] = [
   [2.45, 0.6, -0.75],
   [1.6, 0.35, -0.9],
 ];
+/** How high it is on top. */
+const CROWN = HEAD.reduce((y, [, h]) => y + h, DECK);
 const EYE: readonly P3[] = [
   [X + 2.85, DECK + 4.05, Z + 1.2],
   [X + 2.85, DECK + 4.05, Z - 1.2],
@@ -70,6 +72,7 @@ function through(p: readonly P3[], step: number): P3[] {
   out.push(p[p.length - 1]);
   return out;
 }
+
 /**
  * One arm, from its root to its tip, made of lumps that get smaller. The points are where its top is. `sides` is which
  * way its suckers face.
@@ -81,22 +84,23 @@ function arm(k: Kit, p: readonly P3[], thick: number, thin: number, sides: P3 = 
     const t = thick + (thin - thick) * u;
     k.box(t, t * 0.82, t, SKIN, x, y - t * 0.82, z, { off: u > 0.75 || thick < 1 });
     if (i % 2) {
-      for (const s of both)
+      for (const side of both)
         k.deco(
           sides[0] ? 0.12 : 0.46,
           t * 0.4,
           sides[2] ? 0.12 : 0.46,
           SUCK,
-          x + sides[0] * s * t * 0.5,
+          x + sides[0] * side * t * 0.5,
           y - t * 0.66,
-          z + sides[2] * s * t * 0.5,
+          z + sides[2] * side * t * 0.5,
         );
     }
   });
   return l[l.length - 1];
 }
-function build(k: Kit) {
-  // ---- Its head, which swells out behind like a sack that somebody has dropped.
+
+/** Its head, which swells out behind like a sack that somebody has dropped. */
+function head(k: Kit) {
   let y = DECK;
   HEAD.forEach(([r, h, back], i) => {
     const c = i < 2 ? DARK : SKIN;
@@ -105,7 +109,10 @@ function build(k: Kit) {
     k.off(r * 0.95, h, r * 2, c, X + back, y, Z);
     y += h;
   });
-  // Spots, a mouth it breathes through, and brows. Its eyes are drawn as they are at the time.
+}
+
+/** Spots, a mouth it breathes through, and brows. Its eyes are drawn as they are at the time. */
+function faceOf(k: Kit) {
   for (const [dx, dy, dz, s] of [
     [2.95, 5.9, 0.9, 0.6],
     [2.95, 5.3, -0.9, 0.4],
@@ -120,16 +127,18 @@ function build(k: Kit) {
   }
   k.off(0.8, 0.7, 0.8, DARK, X + 2.7, DECK + 2.3, Z);
   k.deco(0.12, 0.4, 0.44, '#4d2f7a', X + 3.1, DECK + 2.45, Z);
-  for (const s of both) k.deco(0.4, 0.26, 1.4, DARK, X + 2.95, DECK + 4.8, Z + s * 1.2, { rx: s * 0.16 });
-  // ---- A nightcap, in stripes, that has gone over to the side. What it ends in swings as it breathes.
-  const top = y;
-  const cx = X - 0.85;
+  for (const side of both) k.deco(0.4, 0.26, 1.4, DARK, X + 2.95, DECK + 4.8, Z + side * 1.2, { rx: side * 0.16 });
+}
+
+/** A nightcap, in stripes, that has gone over to the side. What it ends in swings as it breathes. */
+function nightcap(k: Kit) {
+  const capX = X - 0.85;
   for (const [a, b] of [
     [3.7, 3.7],
     [4.3, 2],
     [2, 4.3],
   ])
-    k.off(a, 0.6, b, WHITE, cx, top - 0.35, Z);
+    k.off(a, 0.6, b, WHITE, capX, CROWN - 0.35, Z);
   (
     [
       [3.2, 0.6, 0, 0],
@@ -140,9 +149,13 @@ function build(k: Kit) {
       [1.15, 0.55, 2.5, 1.6],
       [0.9, 0.55, 3.1, 1.2],
     ] as const
-  ).forEach(([w, h, dz, dy], i) => k.off(w, h + 0.12, w, i % 2 ? CREAM : RED, cx, top + 0.25 + dy, Z + dz));
-  // ---- Three arms over the side, flat enough and broad enough to walk up: to the beach, to the trees, and off the
-  // bow.
+  ).forEach(([w, h, dz, dy], i) => k.off(w, h + 0.12, w, i % 2 ? CREAM : RED, capX, CROWN + 0.25 + dy, Z + dz));
+}
+
+/**
+ * Three arms over the side, flat enough and broad enough to walk up: to the beach, to the trees, and off the bow.
+ */
+function boardingArms(k: Kit) {
   arm(
     k,
     [
@@ -186,29 +199,38 @@ function build(k: Kit) {
     0.7,
     [1, 0, 0],
   );
-  // The first has a fork in it, and the fork has a marshmallow on it, which has been over the fire for some time.
+}
+
+/** The first has a fork in it, and the fork has a marshmallow on it, which has been over the fire for some time. */
+function marshmallow(k: Kit) {
   k.off(0.6, 1, 0.6, DARK, -153.5, 1, -212.3);
   rod(k, [-153.5, 2.1, -213.1], [-153.9, 1.95, -211.3], 0.07, '#9aa0ac');
   k.deco(0.34, 0.34, 0.34, '#5c3c26', -153.95, 1.85, -211.1);
   k.deco(0.36, 0.14, 0.36, CREAM, -153.95, 1.72, -211.1);
   k.deco(0.05, 0.05, 0.05, INK, -153.95, 2.2, -211.1, { emit: 'smoke' });
-  // ---- One round the mainmast, with a mug of milk.
+}
+
+/** One round the mainmast, with a mug of milk. */
+function milkArm(k: Kit) {
   const spiral = Array.from({ length: 10 }, (_, i): P3 => {
     const a = -0.9 + i * 0.72;
     return [-167 + Math.cos(a) * 0.98, DECK + 1 + i * 0.32, -220.5 + Math.sin(a) * 0.98];
   });
-  const [mx, my, mz] = arm(
+  const [mugX, mugY, mugZ] = arm(
     k,
     [[X + 0.9, DECK + 0.6, Z - 2.4], [X + 1.7, DECK + 0.7, Z - 4.2], ...spiral],
     1.1,
     0.5,
     [1, 0, 0],
   );
-  k.deco(0.5, 0.55, 0.5, TEAL, mx, my, mz);
-  k.deco(0.4, 0.05, 0.4, WHITE, mx, my + 0.55, mz);
-  k.deco(0.12, 0.3, 0.16, TEAL, mx + 0.32, my + 0.12, mz);
-  // One up over the rail with the night light, so that it isn't frightened.
-  const [lx, ly, lz] = arm(
+  k.deco(0.5, 0.55, 0.5, TEAL, mugX, mugY, mugZ);
+  k.deco(0.4, 0.05, 0.4, WHITE, mugX, mugY + 0.55, mugZ);
+  k.deco(0.12, 0.3, 0.16, TEAL, mugX + 0.32, mugY + 0.12, mugZ);
+}
+
+/** One up over the rail with the night light, so that it isn't frightened. */
+function lightArm(k: Kit) {
+  const [lightX, lightY, lightZ] = arm(
     k,
     [
       [X + 1.9, DECK + 0.6, Z + 2],
@@ -222,12 +244,15 @@ function build(k: Kit) {
     0.42,
     [1, 0, 0],
   );
-  k.deco(0.08, 0.5, 0.08, INK, lx - 0.1, ly - 0.8, lz);
-  k.deco(0.62, 0.66, 0.62, BULB, lx - 0.1, ly - 1.46, lz, { glow: true });
-  k.deco(0.74, 0.12, 0.74, NAVY, lx - 0.1, ly - 0.84, lz);
-  k.deco(0.74, 0.1, 0.74, NAVY, lx - 0.1, ly - 1.52, lz);
-  k.lamps.push({ x: lx - 0.1, y: ly - 1.7, z: lz, i: 15, night: true });
-  // One round the bear it sleeps with, one over the rail with a slipper on, and one with a chart, which it was reading.
+  k.deco(0.08, 0.5, 0.08, INK, lightX - 0.1, lightY - 0.8, lightZ);
+  k.deco(0.62, 0.66, 0.62, BULB, lightX - 0.1, lightY - 1.46, lightZ, { glow: true });
+  k.deco(0.74, 0.12, 0.74, NAVY, lightX - 0.1, lightY - 0.84, lightZ);
+  k.deco(0.74, 0.1, 0.74, NAVY, lightX - 0.1, lightY - 1.52, lightZ);
+  k.lamps.push({ x: lightX - 0.1, y: lightY - 1.7, z: lightZ, i: 15, night: true });
+}
+
+/** One round the bear it sleeps with. */
+function bearArm(k: Kit) {
   arm(
     k,
     [
@@ -242,19 +267,23 @@ function build(k: Kit) {
     [0, 0, -1],
   );
   k.placed(-164.2, DECK, -218.5, 0, () => {
-    const B = '#b5824f';
-    k.off(0.62, 0.66, 0.5, B, 0, 0, 0);
-    k.deco(0.56, 0.5, 0.48, B, 0, 0.62, 0.02);
+    const fur = '#b5824f';
+    k.off(0.62, 0.66, 0.5, fur, 0, 0, 0);
+    k.deco(0.56, 0.5, 0.48, fur, 0, 0.62, 0.02);
     k.deco(0.26, 0.2, 0.12, CREAM, 0, 0.7, 0.28);
     k.deco(0.1, 0.08, 0.05, INK, 0, 0.82, 0.34);
-    for (const s of both) {
-      k.deco(0.18, 0.18, 0.12, B, s * 0.24, 1.04, 0);
-      k.deco(0.07, 0.08, 0.04, INK, s * 0.13, 0.92, 0.26);
-      k.deco(0.2, 0.22, 0.42, B, s * 0.2, 0, 0.32);
+    for (const side of both) {
+      k.deco(0.18, 0.18, 0.12, fur, side * 0.24, 1.04, 0);
+      k.deco(0.07, 0.08, 0.04, INK, side * 0.13, 0.92, 0.26);
+      k.deco(0.2, 0.22, 0.42, fur, side * 0.2, 0, 0.32);
     }
     k.deco(0.4, 0.14, 0.52, RED, 0, 0.56, 0);
   });
-  const [sx, sy, sz] = arm(
+}
+
+/** One over the rail with a slipper on. */
+function slipperArm(k: Kit) {
+  const [footX, footY, footZ] = arm(
     k,
     [
       [X - 2, DECK + 0.6, Z + 1.3],
@@ -268,10 +297,14 @@ function build(k: Kit) {
     0.5,
     [-1, 0, 0],
   );
-  k.deco(0.9, 0.3, 0.55, PINK, sx - 0.12, sy - 0.75, sz);
-  k.deco(0.5, 0.34, 0.58, PINK, sx - 0.32, sy - 0.62, sz);
-  for (const s of both) k.deco(0.14, 0.32, 0.12, PINK, sx - 0.4, sy - 0.3, sz + s * 0.15);
-  k.deco(0.06, 0.08, 0.08, INK, sx - 0.6, sy - 0.5, sz);
+  k.deco(0.9, 0.3, 0.55, PINK, footX - 0.12, footY - 0.75, footZ);
+  k.deco(0.5, 0.34, 0.58, PINK, footX - 0.32, footY - 0.62, footZ);
+  for (const side of both) k.deco(0.14, 0.32, 0.12, PINK, footX - 0.4, footY - 0.3, footZ + side * 0.15);
+  k.deco(0.06, 0.08, 0.08, INK, footX - 0.6, footY - 0.5, footZ);
+}
+
+/** One with a chart, which it was reading. */
+function chartArm(k: Kit) {
   arm(
     k,
     [
@@ -287,13 +320,31 @@ function build(k: Kit) {
   k.deco(1.1, 0.03, 0.9, CREAM, -170, DECK + 0.02, -218.4, { ry: 0.3 });
   k.deco(0.3, 0.035, 0.24, '#8bc34f', -170.1, DECK + 0.02, -218.5, { ry: 0.5 });
   k.deco(0.14, 0.04, 0.14, RED, -169.75, DECK + 0.02, -218.3, { ry: 0.8 });
-  // Two of the anchors' worth of rope, and a keepsake box, are under it. The crew left in a hurry.
+}
+
+/** Two of the anchors' worth of rope, and a keepsake box, are under it. The crew left in a hurry. */
+function leftBehind(k: Kit) {
   k.deco(0.8, 0.22, 0.5, TIMBER, -160.2, 0.9, -205.2, { ry: 0.6 });
   k.deco(0.6, 0.45, 0.6, NAVY, -157.4, 1, -204.4, { ry: 0.4 });
   k.deco(0.95, 0.1, 0.95, NAVY, -157.4, 1, -204.4, { ry: 0.4 });
   k.deco(0.62, 0.08, 0.62, GOLD, -157.4, 1.12, -204.4, { ry: 0.4 });
   k.deco(0.18, 0.6, 0.3, PLANK, -158.6, 1, -206.4, { rz: 1.4 });
 }
+
+function build(k: Kit) {
+  head(k);
+  faceOf(k);
+  nightcap(k);
+  boardingArms(k);
+  marshmallow(k);
+  milkArm(k);
+  lightArm(k);
+  bearArm(k);
+  slipperArm(k);
+  chartArm(k);
+  leftBehind(k);
+}
+
 export const octopus: State = {
   id: 'octopus',
   at: [X, DECK, Z],

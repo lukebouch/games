@@ -84,7 +84,8 @@ const MARKS: Record<string, string> = {
   X: '55255',
   Q: '25573',
   '/': '11244',
-  /** An N that can't be taken for an M. */ n: '65555',
+  /** An N that can't be taken for an M. */
+  n: '65555',
 };
 /** A word on its front, in dots `size` across, by its middle. */
 export function word(r: Rig, text: string, x: number, y: number, z: number, size: number, c: string): Rig {

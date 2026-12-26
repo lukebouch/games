@@ -25,18 +25,17 @@ const DURING = 3;
 export function moved(b: Baked, x: number, y: number, z: number): Baked {
   const { pos, idx } = b;
   const far = (i: number) => Math.abs(pos[i * 3]) > PLOT / 2 || Math.abs(pos[i * 3 + 2]) > PLOT / 2;
-  const flat = (i: number) =>
-    Math.abs(pos[idx[i] * 3 + 1]) < 1e-3 &&
-    Math.abs(pos[idx[i + 1] * 3 + 1]) < 1e-3 &&
-    Math.abs(pos[idx[i + 2] * 3 + 1]) < 1e-3;
+  const low = (i: number) => Math.abs(pos[i * 3 + 1]) < 1e-3;
   let n = 0;
   const keep = new Uint32Array(idx.length);
   for (let i = 0; i < idx.length; i += 3) {
-    if (!far(idx[i]) && !far(idx[i + 1]) && !far(idx[i + 2]) && !flat(i)) {
-      keep[n++] = idx[i];
-      keep[n++] = idx[i + 1];
-      keep[n++] = idx[i + 2];
-    }
+    const p = idx[i];
+    const q = idx[i + 1];
+    const r = idx[i + 2];
+    if (far(p) || far(q) || far(r) || (low(p) && low(q) && low(r))) continue;
+    keep[n++] = p;
+    keep[n++] = q;
+    keep[n++] = r;
   }
   const at = pos.slice();
   for (let i = 0; i < at.length; i += 3) {
@@ -73,14 +72,16 @@ function* baked(w: World, { visitor, ground: g, turn }: Party): Generator<void, 
 }
 
 export const showVisitors: Show = ({ field, news, sound, now }) => {
-  let v: View | null = null;
+  let phase: View['phase'] | null = null;
+  /** The island and who was in town when it was last put together, and the island with them on it. */
   let from: World | null = null;
   let was = '';
   let here: World | null = null;
   let all: Party[] = [];
   let tick = 0;
-  let job: Generator<void, Scene> | null = null;
+  /** The lots still to be lit, the one being done, and those that are ready. */
   let todo: Party[] = [];
+  let job: Generator<void, Scene> | null = null;
   let done: Scene[] = [];
   /** When each thing that answers last did, by `answerOf`, and those of them not to be heard, from before you came. */
   const rung = new Map<number, number>();
@@ -91,21 +92,20 @@ export const showVisitors: Show = ({ field, news, sound, now }) => {
      */
     world(w, next) {
       const town = (next.town ?? []).join();
-      if (w !== from || town !== was) {
-        from = w;
-        was = town;
-        here = withTown(w, next.town);
-        all = parties(next.town);
-        todo = [...all];
-        done = [];
-        job = null;
-        field.guests(here, []);
-      }
-      return here ?? w;
+      if (w === from && town === was) return here ?? w;
+      from = w;
+      was = town;
+      here = withTown(w, next.town);
+      all = parties(next.town);
+      todo = [...all];
+      done = [];
+      job = null;
+      field.guests(here, []);
+      return here;
     },
     view(next) {
-      v = next;
-      const l = v.rung ?? [];
+      phase = next.phase;
+      const l = next.rung ?? [];
       for (let i = 0; i < l.length; i += 2) {
         if (rung.get(l[i]) === l[i + 1]) continue;
         rung.set(l[i], l[i + 1]);
@@ -119,7 +119,7 @@ export const showVisitors: Show = ({ field, news, sound, now }) => {
       tick = at + part;
       if (!here || !todo.length) return;
       const t = performance.now();
-      const most = v?.phase === 'play' ? DURING : BEFORE;
+      const most = phase === 'play' ? DURING : BEFORE;
       while (todo.length && performance.now() - t < most) {
         const r = (job ??= baked(here, todo[0])).next();
         if (!r.done) continue;

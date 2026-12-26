@@ -10,8 +10,10 @@ export type Visitor = {
   id: string;
   /** What the map calls it, and what everyone is told as the match starts, before the name of where it is. */
   name: string;
-  /** Its pin's colour on the map. */ c: string;
-  /** The only ground it suits, if it doesn't suit both. */ on?: 'sand' | 'grass';
+  /** Its pin's colour on the map. */
+  c: string;
+  /** The only ground it suits, if it doesn't suit both. */
+  on?: 'sand' | 'grass';
   build(k: Kit): void;
   /** Feet, on a floor of its own or the ground, and what may lie there, each as likely. */
   finds: readonly (readonly [x: number, y: number, z: number, kinds: readonly Kind[]])[];
@@ -143,18 +145,11 @@ export function ball(
   for (let i = -n; i < n; i++) {
     const v = (i + 0.5) * s;
     const q = r * r - v * v;
-    if (q > 0) {
-      const R = Math.sqrt(q);
-      columns(
-        k,
-        R + s,
-        s,
-        (a, b) => (a * a + b * b < R * R ? [c(a, v, b), y + i * s, y + (i + 1) * s] : null),
-        f,
-        x,
-        z,
-      );
-    }
+    if (q <= 0) continue;
+    const out = Math.sqrt(q);
+    const of = (a: number, b: number) =>
+      a * a + b * b < out * out ? ([c(a, v, b), y + i * s, y + (i + 1) * s] as const) : null;
+    columns(k, out + s, s, of, f, x, z);
   }
 }
 /** A wagon wheel that faces east and west, or with `ax` 'z' north and south, standing on the ground. */

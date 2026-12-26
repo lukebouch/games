@@ -23,6 +23,8 @@ import {
   pennants,
   rod,
   turned,
+  type Flags,
+  type P3,
   type Visitor,
 } from './parts.ts';
 
@@ -30,10 +32,9 @@ const BARK = '#8a5a34';
 const BARK2 = '#774c2a';
 const WOOD = '#d9ab6c';
 const RING = '#c4924f';
-/** A log lying along an axis, its middle at x, z and resting at y, with rings at its ends. */
-function log(k: Kit, ax: 'x' | 'z', x: number, y: number, z: number, l: number, r: number, f = off as object) {
-  const bar = (a: number, h: number, w: number, c: string, up: number, g: object) =>
-    ax === 'x' ? k.box(a, h, w, c, x, y + up, z, g) : k.box(w, h, a, c, x, y + up, z, g);
+/** A log lying east and west, `l` long and `r` thick, its middle at x, z and resting at y, with rings at its ends. */
+function log(k: Kit, [x, y, z]: P3, l: number, r: number, f: Flags = off) {
+  const bar = (a: number, h: number, w: number, c: string, up: number, g: Flags) => k.box(a, h, w, c, x, y + up, z, g);
   bar(l, r * 2, r * 1.3, BARK, 0, f);
   bar(l, r * 1.3, r * 2, BARK2, r * 0.35, f);
   bar(l + 0.05, r * 1.7, r * 1.1, WOOD, r * 0.15, { deco: true });
@@ -99,8 +100,7 @@ function heap(k: Kit) {
     [3, 1.6],
     [2, 2.4],
   ]) {
-    for (let i = 0; i < n; i++)
-      log(k, 'x', x + (i % 2) * 0.16, y, z + (i - (n - 1) / 2) * 0.96, 7 - (i % 3) * 0.3, r, {});
+    for (let i = 0; i < n; i++) log(k, [x + (i % 2) * 0.16, y, z + (i - (n - 1) / 2) * 0.96], 7 - (i % 3) * 0.3, r, {});
   }
   for (const s of both) {
     for (const e of both) rod(k, [x + s * 2.4, 0, z + e * 3.1], [x + s * 2.4, 1.3, z + e * 2.3], 0.18, TIMBER);
@@ -157,70 +157,85 @@ function hollow(k: Kit) {
   k.deco(0.08, 0.08, 0.06, GOLD, x + 0.74, 0.4, z + 1.61);
   k.deco(0.6, 0.1, 0.24, CREAM, x + 0.6, 0.82, z + 1.6);
 }
-/** Where the rules are kept, and the pancakes. */
-function cabin(k: Kit) {
-  const x = -7.8;
-  const z = 0.6;
-  const w = 5;
-  const d = 4.6;
-  const h = 2.5;
-  for (let y = 0; y < h - 0.1; y += 0.5) {
+/** The cabin: its middle, how wide and deep it is, and how high its walls are. */
+const CX = -7.8;
+const CZ = 0.6;
+const WIDE = 5;
+const DEEP = 4.6;
+const WALLS = 2.5;
+/** Its walls, a log at a time, with a door in the front and back and a window at each end. */
+function cabinWalls(k: Kit) {
+  for (let y = 0; y < WALLS - 0.1; y += 0.5) {
     const c = Math.round(y * 2) % 2 ? BARK : BARK2;
     for (const s of both) {
-      for (const e of both) k.off(1.7, 0.5, 0.36, c, x + e * 1.65, y, z + s * (d / 2 - 0.18));
-      if (y >= 2) k.off(1.6, 0.5, 0.36, c, x, y, z + s * (d / 2 - 0.18));
+      for (const e of both) k.off(1.7, 0.5, 0.36, c, CX + e * 1.65, y, CZ + s * (DEEP / 2 - 0.18));
+      if (y >= 2) k.off(1.6, 0.5, 0.36, c, CX, y, CZ + s * (DEEP / 2 - 0.18));
       if (y < 0.9 || y > 1.8) {
-        k.off(0.36, 0.5, d - 0.7, c, x + s * (w / 2 - 0.18), y, z);
+        k.off(0.36, 0.5, DEEP - 0.7, c, CX + s * (WIDE / 2 - 0.18), y, CZ);
       } else {
-        for (const e of both) k.off(0.36, 0.5, 1.2, c, x + s * (w / 2 - 0.18), y, z + e * 1.3);
+        for (const e of both) k.off(0.36, 0.5, 1.2, c, CX + s * (WIDE / 2 - 0.18), y, CZ + e * 1.3);
       }
       for (const e of both) {
-        k.deco(0.5, 0.4, 0.4, WOOD, x + e * (w / 2 + 0.12), y + 0.05, z + s * (d / 2 - 0.18));
+        k.deco(0.5, 0.4, 0.4, WOOD, CX + e * (WIDE / 2 + 0.12), y + 0.05, CZ + s * (DEEP / 2 - 0.18));
       }
     }
   }
-  // A roof of shingles, cut low enough to jump up to from the woodpile.
+}
+/** A roof of shingles, cut low enough to jump up to from the woodpile. */
+function cabinRoof(k: Kit) {
   for (let i = 0; i < 6; i++) {
     for (const s of both) {
-      k.box(w + 0.9, 0.26, 0.62, i % 2 ? '#4d7a4a' : '#5b8c56', x, h + i * 0.34, z + s * (d / 2 + 0.24 - i * 0.46));
+      k.box(
+        WIDE + 0.9,
+        0.26,
+        0.62,
+        i % 2 ? '#4d7a4a' : '#5b8c56',
+        CX,
+        WALLS + i * 0.34,
+        CZ + s * (DEEP / 2 + 0.24 - i * 0.46),
+      );
     }
   }
-  k.box(w + 1, 0.24, 0.6, '#3f6a3e', x, h + 1.96, z);
+  k.box(WIDE + 1, 0.24, 0.6, '#3f6a3e', CX, WALLS + 1.96, CZ);
   for (const s of both) {
     for (let i = 0; i < 4; i++)
-      k.off(0.3, 0.44, d - 0.8 - i * 1.05, i % 2 ? BARK : BARK2, x + s * (w / 2 - 0.2), h + i * 0.44, z);
+      k.off(0.3, 0.44, DEEP - 0.8 - i * 1.05, i % 2 ? BARK : BARK2, CX + s * (WIDE / 2 - 0.2), WALLS + i * 0.44, CZ);
   }
-  k.off(0.8, 2.4, 0.8, '#8f8a80', x - 1.5, h + 0.6, z - 0.9);
-  k.deco(1, 0.2, 1, '#a5a093', x - 1.5, h + 3, z - 0.9);
-  k.deco(4.2, 0.03, 3.8, WOOD, x, 0, z);
-  k.off(1.5, 0.8, 0.8, PLANK, x - 1.3, 0, z + 1.2);
+  k.off(0.8, 2.4, 0.8, '#8f8a80', CX - 1.5, WALLS + 0.6, CZ - 0.9);
+  k.deco(1, 0.2, 1, '#a5a093', CX - 1.5, WALLS + 3, CZ - 0.9);
+}
+/** Where the rules are kept, and the pancakes. */
+function cabinInside(k: Kit) {
+  k.deco(4.2, 0.03, 3.8, WOOD, CX, 0, CZ);
+  k.off(1.5, 0.8, 0.8, PLANK, CX - 1.3, 0, CZ + 1.2);
   for (let i = 0; i < 9; i++)
-    disc(k, x - 1.3, 0.8 + i * 0.07, z + 1.2, 0.27 - (i % 3) * 0.01, 0.06, i % 2 ? '#e0a85a' : '#c98d3f', {
+    disc(k, CX - 1.3, 0.8 + i * 0.07, CZ + 1.2, 0.27 - (i % 3) * 0.01, 0.06, i % 2 ? '#e0a85a' : '#c98d3f', {
       deco: true,
     });
-  k.deco(0.2, 0.06, 0.2, '#ffe08a', x - 1.3, 1.44, z + 1.2);
-  k.deco(0.7, 0.6, 1.6, RED, x - 1.7, 0, z - 1);
-  k.deco(0.72, 0.12, 0.5, WHITE, x - 1.7, 0.6, z - 1.5);
-  k.off(1.4, 0.8, 0.9, BARK, x + 2, 0, z + d / 2 + 0.6);
-  k.off(1.2, 1.5, 0.7, BARK2, x + 1.9, 0, z + d / 2 + 0.5);
+  k.deco(0.2, 0.06, 0.2, '#ffe08a', CX - 1.3, 1.44, CZ + 1.2);
+  k.deco(0.7, 0.6, 1.6, RED, CX - 1.7, 0, CZ - 1);
+  k.deco(0.72, 0.12, 0.5, WHITE, CX - 1.7, 0.6, CZ - 1.5);
+}
+function woodpile(k: Kit) {
+  k.off(1.4, 0.8, 0.9, BARK, CX + 2, 0, CZ + DEEP / 2 + 0.6);
+  k.off(1.2, 1.5, 0.7, BARK2, CX + 1.9, 0, CZ + DEEP / 2 + 0.5);
   for (let i = 0; i < 9; i++)
     k.deco(
       0.3,
       0.3,
       0.04,
       i % 2 ? WOOD : RING,
-      x + 1.5 + (i % 3) * 0.42,
+      CX + 1.5 + (i % 3) * 0.42,
       0.1 + Math.floor(i / 3) * 0.44,
-      z + d / 2 + 0.9 + (i < 6 ? 0.17 : 0.0),
+      CZ + DEEP / 2 + 0.9 + (i < 6 ? 0.17 : 0.0),
     );
 }
 /** Carved with a saw out of one tree: a bear, waving. */
 const BX = 8.7;
 const BZ = 0.8;
+const FUR = '#b5793f';
+const PAWS = '#9a6230';
 function bear(k: Kit) {
-  const B = '#b5793f';
-  const D = '#9a6230';
-  const F = '#d9ab6c';
   turned(
     k,
     BX,
@@ -233,25 +248,35 @@ function bear(k: Kit) {
     BARK,
   );
   for (const s of both) {
-    k.off(0.6, 0.7, 0.8, D, BX + s * 0.38, 0.6, BZ + 0.06);
-    k.deco(0.5, 0.24, 0.34, D, BX + s * 0.4, 0.6, BZ + 0.55);
+    k.off(0.6, 0.7, 0.8, PAWS, BX + s * 0.38, 0.6, BZ + 0.06);
+    k.deco(0.5, 0.24, 0.34, PAWS, BX + s * 0.4, 0.6, BZ + 0.55);
   }
-  k.off(1.4, 1.5, 1.05, B, BX, 1.2, BZ);
-  k.deco(0.95, 1.2, 0.1, F, BX, 1.3, BZ + 0.52);
-  k.off(1.05, 0.85, 0.9, B, BX, 2.7, BZ + 0.04);
-  k.deco(0.5, 0.36, 0.3, F, BX, 2.8, BZ + 0.55);
+  k.off(1.4, 1.5, 1.05, FUR, BX, 1.2, BZ);
+  k.deco(0.95, 1.2, 0.1, WOOD, BX, 1.3, BZ + 0.52);
+  k.off(1.05, 0.85, 0.9, FUR, BX, 2.7, BZ + 0.04);
+  k.deco(0.5, 0.36, 0.3, WOOD, BX, 2.8, BZ + 0.55);
   k.deco(0.2, 0.14, 0.1, INK, BX, 3.02, BZ + 0.7);
   for (const s of both) {
-    k.deco(0.3, 0.3, 0.2, D, BX + s * 0.42, 3.48, BZ);
+    k.deco(0.3, 0.3, 0.2, PAWS, BX + s * 0.42, 3.48, BZ);
     k.deco(0.1, 0.13, 0.06, INK, BX + s * 0.24, 3.2, BZ + 0.49);
   }
-  rod(k, [BX - 0.75, 2.4, BZ + 0.1], [BX - 1.35, 3.5, BZ + 0.2], 0.4, B);
-  k.deco(0.46, 0.4, 0.4, D, BX - 1.4, 3.4, BZ + 0.2);
-  rod(k, [BX + 0.75, 2.4, BZ + 0.1], [BX + 1, 1.5, BZ + 0.4], 0.4, B);
+  rod(k, [BX - 0.75, 2.4, BZ + 0.1], [BX - 1.35, 3.5, BZ + 0.2], 0.4, FUR);
+  k.deco(0.46, 0.4, 0.4, PAWS, BX - 1.4, 3.4, BZ + 0.2);
+  rod(k, [BX + 0.75, 2.4, BZ + 0.1], [BX + 1, 1.5, BZ + 0.4], 0.4, FUR);
   for (let i = 0; i < 10; i++)
-    k.deco(0.18, 0.05, 0.1, F, BX - 1.3 + ((i * 7) % 26) / 10, 0, BZ + 1 + ((i * 3) % 10) / 10, { ry: i });
+    k.deco(0.18, 0.05, 0.1, WOOD, BX - 1.3 + ((i * 7) % 26) / 10, 0, BZ + 1 + ((i * 3) % 10) / 10, { ry: i });
 }
-/** First, second and third, and an axe in a stump for scale. */
+/** An axe in a stump, for scale. */
+function axe(k: Kit) {
+  disc(k, 0.2, 0, -4.4, 1.15, 0.95, BARK, off);
+  disc(k, 0.2, 0.95, -4.4, 1.05, 0.05, WOOD, { deco: true });
+  disc(k, 0.2, 1, -4.4, 0.6, 0.02, RING, { deco: true });
+  rod(k, [0.1, 1.9, -4.4], [3.1, 4.7, -4.4], 0.28, PLANK);
+  k.deco(1.5, 0.95, 0.34, STEEL, -0.35, 1.02, -4.4, { rz: 0.72 });
+  k.deco(0.4, 1.35, 0.2, WHITE, -0.82, 0.75, -4.4, { rz: 0.72 });
+  k.off(0.5, 1, 0.4, STEEL, 0, 1, -4.4, { hide: true });
+}
+/** First, second and third, and the sign. */
 function prizes(k: Kit) {
   const x = -4.8;
   const z = 8;
@@ -263,39 +288,118 @@ function prizes(k: Kit) {
     k.box(1.36, h, 1.3, c, x + dx, 0, z);
     word(k, n, x + dx, h / 2, z + 0.68, Math.min(0.14, h * 0.14), INK);
   }
-  disc(k, 0.2, 0, -4.4, 1.15, 0.95, BARK, off);
-  disc(k, 0.2, 0.95, -4.4, 1.05, 0.05, WOOD, { deco: true });
-  disc(k, 0.2, 1, -4.4, 0.6, 0.02, RING, { deco: true });
-  rod(k, [0.1, 1.9, -4.4], [3.1, 4.7, -4.4], 0.28, PLANK);
-  k.deco(1.5, 0.95, 0.34, STEEL, -0.35, 1.02, -4.4, { rz: 0.72 });
-  k.deco(0.4, 1.35, 0.2, WHITE, -0.82, 0.75, -4.4, { rz: 0.72 });
-  k.off(0.5, 1, 0.4, STEEL, 0, 1, -4.4, { hide: true });
+  axe(k);
   k.off(3.4, 1.2, 0.14, TIMBER, 0.6, 1.1, 10.3);
   for (const s of both) k.off(0.2, 2.5, 0.2, BARK, 0.6 + s * 1.5, 0, 10.28);
   word(k, 'TIMBER', 0.6, 1.74, 10.4, 0.125, CREAM);
 }
 /** A beaver in a checked shirt, her feet at 0, 0, 0. */
 function beaver(r: Rig, c: string, arms: number) {
-  const B = '#8a5a34';
   for (const s of both) r.up(0.18, 0.2, 0.3, INK, s * 0.15, 0, -0.04);
   r.up(0.62, 0.62, 0.5, c, 0, 0.18)
     .up(0.64, 0.07, 0.52, INK, 0, 0.36)
     .up(0.64, 0.07, 0.52, INK, 0, 0.6)
     .up(0.1, 0.62, 0.52, INK, 0, 0.181);
-  r.up(0.54, 0.46, 0.48, B, 0, 0.8)
+  r.up(0.54, 0.46, 0.48, BARK, 0, 0.8)
     .box(0.34, 0.2, 0.16, '#c99a66', 0, 0.95, -0.28)
     .box(0.12, 0.08, 0.06, INK, 0, 1.05, -0.36)
     .box(0.16, 0.14, 0.04, WHITE, 0, 0.82, -0.34);
   for (const s of both)
-    r.box(0.07, 0.09, 0.04, INK, s * 0.15, 1.1, -0.25).box(0.12, 0.12, 0.1, B, s * 0.24, 1.28, 0.04);
+    r.box(0.07, 0.09, 0.04, INK, s * 0.15, 1.1, -0.25).box(0.12, 0.12, 0.1, BARK, s * 0.24, 1.28, 0.04);
   for (const s of both)
     r.push()
       .move(s * 0.36, 0.7, 0)
       .rx(arms)
       .box(0.16, 0.42, 0.18, c, 0, -0.16)
-      .box(0.16, 0.14, 0.18, B, 0, -0.4)
+      .box(0.16, 0.14, 0.18, BARK, 0, -0.4)
       .pop();
   r.push().move(0, 0.2, 0.34).rx(1.1).box(0.44, 0.75, 0.1, '#5a3a26', 0, 0.3).pop();
+}
+/** The trough the log they run on turns in. */
+function trough(k: Kit) {
+  for (const s of both) {
+    rod(k, [1 + s * 1.9, 0, 0.6], [1 + s * 1.9, 1.05, 1.5], 0.2, TIMBER);
+    rod(k, [1 + s * 1.9, 0, 2.4], [1 + s * 1.9, 1.05, 1.5], 0.2, TIMBER);
+  }
+  k.off(3.6, 0.9, 0.9, BARK, 1, 0.7, 1.5, { hide: true });
+}
+/** A log half sawn, on its horse. */
+function sawnLog(k: Kit) {
+  log(k, [4.9, 0.7, -1.7], 3, 0.4);
+  for (const s of both) {
+    for (const e of both) rod(k, [4.9 + s * 1, 0, -1.7 + e * 0.6], [4.9 + s * 1, 1.3, -1.7 - e * 0.4], 0.14, PLANK);
+  }
+  columns(k, 0.8, 0.4, (x, z) => (Math.hypot(x, z) < 0.7 ? [WOOD, 0, 0.12] : null), { deco: true }, 4.9, -1.7);
+}
+/** Pennants, and the poles they need. */
+function lines(k: Kit) {
+  pennants(k, [-9.2, 6.4, -7], [-7.8, 4.7, 0.6], 0.6);
+  pennants(k, [-5.4, 6.4, -8.4], [0.2, 4.6, -7.6], 0.8, 0.9, [RED, WHITE]);
+  pennants(k, [-1, 2.4, 10.28], [-6.6, 2.6, 9.6], 0.3);
+  k.off(0.16, 2.7, 0.16, BARK, -6.6, 0, 9.6);
+  k.off(0.16, 4.7, 0.16, BARK, 0.2, 0, -7.6);
+}
+/** The bells at the top of the poles, which swing when they are splatted. */
+function drawBells(r: Rig, since: (n: number) => number) {
+  for (const i of [0, 1]) {
+    const s = since(i);
+    const a = s < 3 ? Math.sin(s * 12) * 0.7 * (1 - s / 3) : 0;
+    r.push()
+      .move(POLES[i][0], HIGH + 0.9, POLES[i][1])
+      .rz(a)
+      .box(0.3, 0.16, 0.3, GOLD, 0, -0.14)
+      .box(0.46, 0.3, 0.46, GOLD, 0, -0.34)
+      .box(0.6, 0.1, 0.6, GOLD, 0, -0.52)
+      .box(0.12, 0.14, 0.12, INK, 0, -0.62)
+      .pop();
+  }
+}
+/** The log goes round, and she goes nowhere, very fast. */
+function drawRunners(r: Rig, t: number) {
+  const a = t * 3.2;
+  r.push().move(1, 1.15, 1.5).rx(a);
+  r.box(3.7, 0.9, 0.6, BARK).box(3.7, 0.6, 0.9, BARK2).box(3.76, 0.6, 0.6, WOOD).box(3.8, 0.24, 0.24, RING);
+  r.pop();
+  r.push()
+    .move(1.5, 1.6 + Math.abs(Math.sin(t * 9)) * 0.08, 1.5)
+    .ry(Math.PI);
+  beaver(r, RED, 1.2 + Math.sin(t * 9) * 0.3);
+  r.pop();
+  r.push()
+    .move(0.2, 1.6 + Math.abs(Math.cos(t * 9)) * 0.08, 1.5)
+    .ry(Math.PI + 0.2);
+  beaver(r, NAVY, -1.2 + Math.sin(t * 7) * 0.5);
+  r.pop();
+}
+/** Two on the saw. */
+function drawSawyers(r: Rig, t: number) {
+  const s = Math.sin(t * 3.4) * 0.3;
+  r.push()
+    .move(4.9, 1.24, -1.7 + s)
+    .box(0.05, 0.34, 2.9, STEEL)
+    .box(0.12, 0.4, 0.12, PLANK, 0, 0.25, 1.4)
+    .box(0.12, 0.4, 0.12, PLANK, 0, 0.25, -1.4)
+    .pop();
+  r.push()
+    .move(4.9, 0, 0.15 + s * 0.4)
+    .rx(s * -0.5);
+  beaver(r, TEAL, 1.4);
+  r.pop();
+  r.push()
+    .move(4.9, 0, -3.55 + s * 0.4)
+    .ry(Math.PI)
+    .rx(s * 0.5);
+  beaver(r, GOLD, 1.4);
+  r.pop();
+}
+/** The winner, who is also second and third, with her cup. */
+function drawWinner(r: Rig, t: number) {
+  r.push()
+    .move(-4.8, 1.05, 8)
+    .ry(Math.PI + Math.sin(t * 0.7) * 0.4);
+  beaver(r, RED, 2.7 + Math.sin(t * 5) * 0.2);
+  r.box(0.4, 0.34, 0.24, GOLD, 0, 1.86, 0).box(0.6, 0.1, 0.1, GOLD, 0, 1.94, 0).box(0.14, 0.2, 0.14, GOLD, 0, 1.62, 0);
+  r.pop();
 }
 
 export const lumber: Visitor = {
@@ -307,26 +411,15 @@ export const lumber: Visitor = {
     poles(k);
     heap(k);
     hollow(k);
-    cabin(k);
+    cabinWalls(k);
+    cabinRoof(k);
+    cabinInside(k);
+    woodpile(k);
     bear(k);
     prizes(k);
-    // The trough the log they run on turns in.
-    for (const s of both) {
-      rod(k, [1 + s * 1.9, 0, 0.6], [1 + s * 1.9, 1.05, 1.5], 0.2, TIMBER);
-      rod(k, [1 + s * 1.9, 0, 2.4], [1 + s * 1.9, 1.05, 1.5], 0.2, TIMBER);
-    }
-    k.off(3.6, 0.9, 0.9, BARK, 1, 0.7, 1.5, { hide: true });
-    // A log half sawn, on its horse.
-    log(k, 'x', 4.9, 0.7, -1.7, 3, 0.4);
-    for (const s of both) {
-      for (const e of both) rod(k, [4.9 + s * 1, 0, -1.7 + e * 0.6], [4.9 + s * 1, 1.3, -1.7 - e * 0.4], 0.14, PLANK);
-    }
-    columns(k, 0.8, 0.4, (x, z) => (Math.hypot(x, z) < 0.7 ? [WOOD, 0, 0.12] : null), { deco: true }, 4.9, -1.7);
-    pennants(k, [-9.2, 6.4, -7], [-7.8, 4.7, 0.6], 0.6);
-    pennants(k, [-5.4, 6.4, -8.4], [0.2, 4.6, -7.6], 0.8, 0.9, [RED, WHITE]);
-    pennants(k, [-1, 2.4, 10.28], [-6.6, 2.6, 9.6], 0.3);
-    k.off(0.16, 2.7, 0.16, BARK, -6.6, 0, 9.6);
-    k.off(0.16, 4.7, 0.16, BARK, 0.2, 0, -7.6);
+    trough(k);
+    sawnLog(k);
+    lines(k);
   },
   finds: [
     [7.8, 3.32, -7.6, ['goldRifle', 'goldSniper', 'goldMachine']],
@@ -340,59 +433,9 @@ export const lumber: Visitor = {
     { at: [BX, 2.4, BZ], r: 1.7, sound: 'roar' },
   ],
   draw(r, t, since) {
-    for (const i of [0, 1]) {
-      const s = since(i);
-      const a = s < 3 ? Math.sin(s * 12) * 0.7 * (1 - s / 3) : 0;
-      r.push()
-        .move(POLES[i][0], HIGH + 0.9, POLES[i][1])
-        .rz(a)
-        .box(0.3, 0.16, 0.3, GOLD, 0, -0.14)
-        .box(0.46, 0.3, 0.46, GOLD, 0, -0.34)
-        .box(0.6, 0.1, 0.6, GOLD, 0, -0.52)
-        .box(0.12, 0.14, 0.12, INK, 0, -0.62)
-        .pop();
-    }
-    // The log goes round, and she goes nowhere, very fast.
-    const a = t * 3.2;
-    r.push().move(1, 1.15, 1.5).rx(a);
-    r.box(3.7, 0.9, 0.6, BARK).box(3.7, 0.6, 0.9, BARK2).box(3.76, 0.6, 0.6, WOOD).box(3.8, 0.24, 0.24, RING);
-    r.pop();
-    r.push()
-      .move(1.5, 1.6 + Math.abs(Math.sin(t * 9)) * 0.08, 1.5)
-      .ry(Math.PI);
-    beaver(r, RED, 1.2 + Math.sin(t * 9) * 0.3);
-    r.pop();
-    r.push()
-      .move(0.2, 1.6 + Math.abs(Math.cos(t * 9)) * 0.08, 1.5)
-      .ry(Math.PI + 0.2);
-    beaver(r, NAVY, -1.2 + Math.sin(t * 7) * 0.5);
-    r.pop();
-    // Two on the saw, and the winner, who is also second and third.
-    const s = Math.sin(t * 3.4) * 0.3;
-    r.push()
-      .move(4.9, 1.24, -1.7 + s)
-      .box(0.05, 0.34, 2.9, STEEL)
-      .box(0.12, 0.4, 0.12, PLANK, 0, 0.25, 1.4)
-      .box(0.12, 0.4, 0.12, PLANK, 0, 0.25, -1.4)
-      .pop();
-    r.push()
-      .move(4.9, 0, 0.15 + s * 0.4)
-      .rx(s * -0.5);
-    beaver(r, TEAL, 1.4);
-    r.pop();
-    r.push()
-      .move(4.9, 0, -3.55 + s * 0.4)
-      .ry(Math.PI)
-      .rx(s * 0.5);
-    beaver(r, GOLD, 1.4);
-    r.pop();
-    r.push()
-      .move(-4.8, 1.05, 8)
-      .ry(Math.PI + Math.sin(t * 0.7) * 0.4);
-    beaver(r, RED, 2.7 + Math.sin(t * 5) * 0.2);
-    r.box(0.4, 0.34, 0.24, GOLD, 0, 1.86, 0)
-      .box(0.6, 0.1, 0.1, GOLD, 0, 1.94, 0)
-      .box(0.14, 0.2, 0.14, GOLD, 0, 1.62, 0);
-    r.pop();
+    drawBells(r, since);
+    drawRunners(r, t);
+    drawSawyers(r, t);
+    drawWinner(r, t);
   },
 };

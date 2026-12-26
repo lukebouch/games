@@ -2,6 +2,7 @@
 // the black king falls over in a huff.
 import type { Kit } from '../../../../engine/kit.ts';
 import { word } from '../../../../engine/pieces/parts.ts';
+import type { Rig } from '../../../../kit/three/rig.ts';
 import {
   BULB,
   CREAM,
@@ -25,17 +26,21 @@ import {
   type Visitor,
 } from './parts.ts';
 
-const S = 2;
+/** How wide a square is. */
+const SQUARE = 2;
 const IVORY = '#f3e6c8';
 const IVORY2 = '#dcc9a0';
 const EBONY = '#3a3550';
 const EBONY2 = '#55507a';
+/** The top of the board. */
 const BASE = 0.25;
 /** The middle of a square, counted from the northwest corner, 0 to 7 each way. */
-const at = (i: number, j: number): [number, number] => [(i - 3.5) * S - 1.6, (j - 3.5) * S - 0.6];
+const at = (i: number, j: number): [number, number] => [(i - 3.5) * SQUARE - 1.6, (j - 3.5) * SQUARE - 0.6];
+/** The colour a side's pieces are, and that of their rings. */
 type Side = { c: string; d: string };
 const PALE: Side = { c: IVORY, d: IVORY2 };
 const DEEP: Side = { c: EBONY, d: EBONY2 };
+/** What every piece stands on. Gives its top. */
 const foot = (k: Kit, x: number, z: number, { c, d }: Side) =>
   turned(
     k,
@@ -159,11 +164,12 @@ function rook(k: Kit, x: number, z: number, s: Side, door: number) {
       [BASE + 0.45, 0.14, 0.32],
       [h - 0.5, 0.16, 0.3],
     ] as const) {
+      const c = y > 0.5 ? s.d : s.c;
       for (const q of both) {
-        k.deco(2.7 + e, t, 0.12 + e / 2, y > 0.5 ? s.d : s.c, 0, y, -1.38);
-        k.deco(0.12 + e / 2, t, 2.7 + e, y > 0.5 ? s.d : s.c, q * 1.38, y, 0);
+        k.deco(2.7 + e, t, 0.12 + e / 2, c, 0, y, -1.38);
+        k.deco(0.12 + e / 2, t, 2.7 + e, c, q * 1.38, y, 0);
         if (y > 1) k.deco(2.7 + e, t, 0.12 + e / 2, s.d, 0, y, 1.38);
-        else k.deco(0.7, t, 0.12 + e / 2, y > 0.5 ? s.d : s.c, q * 1, y, 1.38);
+        else k.deco(0.7, t, 0.12 + e / 2, c, q * 1, y, 1.38);
       }
     }
     k.slab([-1.55, -1.55, 1.55, 1.55], h + BASE, s.c, [[-1.05, -1.05, -0.05, 0]]);
@@ -177,6 +183,11 @@ function rook(k: Kit, x: number, z: number, s: Side, door: number) {
     }
   });
 }
+/** The corners of the board, and its middle east and west. */
+const [X0, Z0] = at(-0.5, -0.5);
+const [X1, Z1] = at(7.5, 7.5);
+const MX = (X0 + X1) / 2;
+/** Where black's king stands, and the duck. */
 const KING = at(4, 1);
 const DUCK = at(2, 4);
 /** The clock they play against, and the high chair whoever keeps the rules sits in. */
@@ -233,110 +244,183 @@ function umpire(k: Kit) {
   k.deco(0.1, 2.9, 0.1, IRON, x + 0.62, 2.56, z + 0.6);
   for (let i = 0; i < 4; i++) disc(k, x, 5.3 + i * 0.16, z, 1.5 - i * 0.38, 0.17, i % 2 ? WHITE : RED, { deco: true });
 }
+/** The board: a pale slab, and its dark squares. */
+function board(k: Kit) {
+  k.deco(17.2, 0.16, 17.2, TIMBER, MX, 0, (Z0 + Z1) / 2);
+  k.deco(16.6, 0.2, 16.6, GOLD, MX, 0, (Z0 + Z1) / 2);
+  k.span(X0, 0, Z0, X1, BASE, Z1, IVORY);
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 8; j++) {
+      if ((i + j) % 2 === 0) continue;
+      const [x, z] = at(i, j);
+      k.deco(SQUARE, 0.03, SQUARE, '#5a8a72', x, BASE, z);
+    }
+  }
+}
+function whiteKing(k: Kit) {
+  const [x, z] = at(1, 7);
+  const y = turned(
+    k,
+    x,
+    foot(k, x, z, PALE),
+    z,
+    [
+      [0.46, 0.5],
+      [0.36, 1.9],
+      [0.7, 0.16, IVORY2],
+      [0.44, 0.14],
+      [0.52, 0.3],
+      [0.64, 0.3],
+      [0.4, 0.2],
+    ],
+    IVORY,
+  );
+  k.off(0.18, 0.8, 0.18, GOLD, x, y, z);
+  k.deco(0.56, 0.18, 0.18, GOLD, x, y + 0.36, z);
+}
+/** How the game stands, black at the top and to be mated in two. */
+function pieces(k: Kit) {
+  rook(k, -8.5, -7.5, DEEP, 0);
+  rook(k, 5, 6, PALE, 1);
+  queen(k, 6, 2, DEEP);
+  bishop(k, 2, 0, DEEP);
+  knight(k, 5, 3, DEEP, 2);
+  pawn(k, 1, 2, DEEP);
+  pawn(k, 3, 2, DEEP);
+  pawn(k, 6, 0, DEEP);
+  pawn(k, 7, 3, DEEP);
+  queen(k, 3, 5, PALE);
+  bishop(k, 1, 5, PALE);
+  knight(k, 4, 6, PALE, 0);
+  pawn(k, 0, 5, PALE);
+  pawn(k, 5, 5, PALE);
+  pawn(k, 6, 5, PALE);
+  whiteKing(k);
+}
+const YELLOW = '#ffd23f';
+/** The duck, sent on for a pawn that is poorly. */
+function duck(k: Kit) {
+  const [x, z] = DUCK;
+  ball(k, x, 0.85, z, 0.72, 0.24, () => YELLOW);
+  ball(k, x, 1.75, z - 0.28, 0.46, 0.23, () => YELLOW);
+  k.deco(0.42, 0.14, 0.4, '#ff8a3c', x, 1.62, z - 0.86);
+  k.deco(0.4, 0.3, 0.3, YELLOW, x, 1.1, z + 0.72, { rx: 0.6 });
+  for (const s of both) {
+    k.deco(0.14, 0.4, 0.7, '#f0b92e', x + s * 0.7, 0.75, z + 0.1);
+    k.deco(0.05, 0.12, 0.12, INK, x + s * 0.32, 1.85, z - 0.6, { ry: s * -0.6 });
+  }
+}
+/** The taken, in a heap by the board, one of them in a hat it was given. */
+function taken(k: Kit) {
+  for (const [x, z, s, ry] of [
+    [9.4, 8.6, DEEP, 0.4],
+    [8, 9.8, PALE, -0.5],
+  ] as const) {
+    rod(k, [x - 0.9, 0.36, z - ry], [x + 0.5, 0.36, z + ry], 0.55, s.c);
+    k.deco(0.3, 1.3, 1.3, s.d, x - 1, 0, z - ry * 1.1, { ry: -ry });
+    ball(k, x + 0.9, 0.46, z + ry * 1.3, 0.45, 0.225, () => s.c);
+    k.off(1.9, 0.6, 0.7, s.c, x, 0, z, { hide: true });
+  }
+  k.deco(0.4, 0.2, 0.4, PINK, 8.9, 0.85, 9.2);
+  k.deco(0.26, 0.2, 0.26, GOLD, 8.9, 1.05, 9.2);
+  k.deco(0.12, 0.2, 0.12, PINK, 8.9, 1.25, 9.2);
+}
+/** Somewhere to watch from, with mugs and a pot. */
+function tea(k: Kit) {
+  picnic(k, -8.4, 9.9, 0, PLANK, RED);
+  for (const [x, c] of [
+    [-8.9, WHITE],
+    [-8, '#7fb8d8'],
+  ] as const) {
+    k.deco(0.18, 0.16, 0.18, c, x, 0.87, 9.8);
+  }
+  k.deco(0.36, 0.3, 0.36, '#c9693f', -8.45, 0.87, 10);
+}
+/** Whose go it is. */
+function sign(k: Kit) {
+  k.off(4.4, 1.2, 0.14, TIMBER, 1.2, 1.1, 10.4);
+  for (const s of both) k.off(0.16, 2.6, 0.16, DARK, 1.2 + s * 2, 0, 10.38);
+  word(k, 'WHITE TO SOAK', 1.2, 1.7, 10.5, 0.072, CREAM);
+}
+/** Lamps on poles at the front, with pennants between them. */
+function lamps(k: Kit) {
+  for (const s of both) {
+    const x = MX + s * 8.9;
+    k.off(0.18, 4, 0.18, WHITE, x, 0, Z1 + 0.9);
+    k.deco(0.3, 0.3, 0.3, BULB, x, 4, Z1 + 0.9, glow);
+  }
+  pennants(k, [MX - 8.9, 3.9, Z1 + 0.9], [MX + 8.9, 3.9, Z1 + 0.9], 0.9, 0.9, [EBONY2, WHITE]);
+}
+/** Black's king from his foot up: how far out each round is, how high, and its colour. */
+const KING_ROUNDS = [
+  [0.82, 0.26, EBONY],
+  [0.88, 0.1, EBONY2],
+  [0.7, 0.2, EBONY],
+  [0.46, 0.7, EBONY],
+  [0.36, 1.5, EBONY],
+  [0.7, 0.16, EBONY2],
+  [0.44, 0.14, EBONY],
+  [0.54, 0.3, EBONY],
+  [0.66, 0.3, EBONY],
+  [0.4, 0.2, EBONY2],
+] as const;
+/** How far over he is, `s` seconds after he was splatted, 1 for flat out. */
+function fallAt(s: number) {
+  if (s < 0.6) return (s / 0.6) ** 2;
+  if (s < 4) return 1;
+  return s < 5.5 ? 1 - (s - 4) / 1.5 : 0;
+}
+/** The king topples when he is splatted, and gets up again once nobody is looking. */
+function drawKing(r: Rig, s: number) {
+  const fall = fallAt(s);
+  const [x, z] = KING;
+  r.push()
+    .move(x, BASE, z + 0.6 * fall)
+    .rx(fall * 1.45);
+  let y = 0;
+  for (const [q, h, c] of KING_ROUNDS) {
+    r.box(q * 1.5, h, q * 1.5, c, 0, y + h / 2)
+      .box(q * 2, h, q * 0.84, c, 0, y + h / 2)
+      .box(q * 0.84, h, q * 2, c, 0, y + h / 2);
+    y += h;
+  }
+  r.box(0.18, 0.8, 0.18, GOLD, 0, y + 0.4)
+    .box(0.56, 0.18, 0.18, GOLD, 0, y + 0.45)
+    .pop();
+}
+/** Two faces, and only one of them going. A splat changes which. */
+function drawClock(r: Rig, t: number, s: number) {
+  const on = s < 6 ? 1 : -1;
+  for (const e of both) {
+    for (const [l, w] of [
+      [0.62, e === on ? t * 1.2 : 0.7],
+      [0.4, e === on ? t * 0.1 : 2],
+    ])
+      r.push()
+        .move(CX - 0.66, 1.25, CZ + e * 1.1)
+        .rx(w)
+        .box(0.05, l, 0.09, INK, 0, l / 2 - 0.05)
+        .pop();
+  }
+  for (const e of both) r.box(0.36, 0.2, 0.36, GOLD, CX, e === on ? 2.84 : 2.96, CZ + e * 1.1);
+}
 
 export const chess: Visitor = {
   id: 'chess',
   name: 'Giant Chess',
   c: '#55507a',
   build(k) {
-    const [x0, z0] = at(-0.5, -0.5);
-    const [x1, z1] = at(7.5, 7.5);
-    k.deco(17.2, 0.16, 17.2, TIMBER, (x0 + x1) / 2, 0, (z0 + z1) / 2);
-    k.deco(16.6, 0.2, 16.6, GOLD, (x0 + x1) / 2, 0, (z0 + z1) / 2);
-    k.span(x0, 0, z0, x1, BASE, z1, IVORY);
-    for (let i = 0; i < 8; i++) {
-      for (let j = 0; j < 8; j++) {
-        if ((i + j) % 2) {
-          const [x, z] = at(i, j);
-          k.deco(S, 0.03, S, '#5a8a72', x, BASE, z);
-        }
-      }
-    }
-    // How the game stands, black at the top and to be mated in two.
-    rook(k, -8.5, -7.5, DEEP, 0);
-    rook(k, 5, 6, PALE, 1);
-    queen(k, 6, 2, DEEP);
-    bishop(k, 2, 0, DEEP);
-    knight(k, 5, 3, DEEP, 2);
-    pawn(k, 1, 2, DEEP);
-    pawn(k, 3, 2, DEEP);
-    pawn(k, 6, 0, DEEP);
-    pawn(k, 7, 3, DEEP);
-    queen(k, 3, 5, PALE);
-    bishop(k, 1, 5, PALE);
-    knight(k, 4, 6, PALE, 0);
-    pawn(k, 0, 5, PALE);
-    pawn(k, 5, 5, PALE);
-    pawn(k, 6, 5, PALE);
-    {
-      const [x, z] = at(1, 7);
-      const y = turned(
-        k,
-        x,
-        foot(k, x, z, PALE),
-        z,
-        [
-          [0.46, 0.5],
-          [0.36, 1.9],
-          [0.7, 0.16, IVORY2],
-          [0.44, 0.14],
-          [0.52, 0.3],
-          [0.64, 0.3],
-          [0.4, 0.2],
-        ],
-        IVORY,
-      );
-      k.off(0.18, 0.8, 0.18, GOLD, x, y, z);
-      k.deco(0.56, 0.18, 0.18, GOLD, x, y + 0.36, z);
-    }
+    board(k);
+    pieces(k);
     // Where black's king stands. He is drawn as he moves.
     k.off(1.1, 3.6, 1.1, EBONY, KING[0], BASE, KING[1], { hide: true });
-    // The duck, sent on for a pawn that is poorly.
-    {
-      const [x, z] = DUCK;
-      const Y = '#ffd23f';
-      ball(k, x, 0.85, z, 0.72, 0.24, () => Y);
-      ball(k, x, 1.75, z - 0.28, 0.46, 0.23, () => Y);
-      k.deco(0.42, 0.14, 0.4, '#ff8a3c', x, 1.62, z - 0.86);
-      k.deco(0.4, 0.3, 0.3, Y, x, 1.1, z + 0.72, { rx: 0.6 });
-      for (const s of both) {
-        k.deco(0.14, 0.4, 0.7, '#f0b92e', x + s * 0.7, 0.75, z + 0.1);
-        k.deco(0.05, 0.12, 0.12, INK, x + s * 0.32, 1.85, z - 0.6, { ry: s * -0.6 });
-      }
-    }
+    duck(k);
     clock(k);
     umpire(k);
-    // The taken, in a heap by the board, one of them in a hat it was given.
-    for (const [x, z, s, ry] of [
-      [9.4, 8.6, DEEP, 0.4],
-      [8, 9.8, PALE, -0.5],
-    ] as const) {
-      rod(k, [x - 0.9, 0.36, z - ry], [x + 0.5, 0.36, z + ry], 0.55, s.c);
-      k.deco(0.3, 1.3, 1.3, s.d, x - 1, 0, z - ry * 1.1, { ry: -ry });
-      ball(k, x + 0.9, 0.46, z + ry * 1.3, 0.45, 0.225, () => s.c);
-      k.off(1.9, 0.6, 0.7, s.c, x, 0, z, { hide: true });
-    }
-    k.deco(0.4, 0.2, 0.4, PINK, 8.9, 0.85, 9.2);
-    k.deco(0.26, 0.2, 0.26, GOLD, 8.9, 1.05, 9.2);
-    k.deco(0.12, 0.2, 0.12, PINK, 8.9, 1.25, 9.2);
-    picnic(k, -8.4, 9.9, 0, PLANK, RED);
-    for (const [x, c] of [
-      [-8.9, WHITE],
-      [-8, '#7fb8d8'],
-    ] as const) {
-      k.deco(0.18, 0.16, 0.18, c, x, 0.87, 9.8);
-    }
-    k.deco(0.36, 0.3, 0.36, '#c9693f', -8.45, 0.87, 10);
-    // Whose go it is.
-    k.off(4.4, 1.2, 0.14, TIMBER, 1.2, 1.1, 10.4);
-    for (const s of both) k.off(0.16, 2.6, 0.16, DARK, 1.2 + s * 2, 0, 10.38);
-    word(k, 'WHITE TO SOAK', 1.2, 1.7, 10.5, 0.072, CREAM);
-    for (const s of both) {
-      const x = (x0 + x1) / 2 + s * 8.9;
-      k.off(0.18, 4, 0.18, WHITE, x, 0, z1 + 0.9);
-      k.deco(0.3, 0.3, 0.3, BULB, x, 4, z1 + 0.9, glow);
-    }
-    pennants(k, [(x0 + x1) / 2 - 8.9, 3.9, z1 + 0.9], [(x0 + x1) / 2 + 8.9, 3.9, z1 + 0.9], 0.9, 0.9, [EBONY2, WHITE]);
+    taken(k);
+    tea(k);
+    sign(k);
+    lamps(k);
   },
   finds: [
     [4.5, 3.85, 6.5, ['goldSniper', 'goldRifle']],
@@ -350,47 +434,7 @@ export const chess: Visitor = {
     { at: [CX, 1.6, CZ], r: 2.5, sound: 'bell' },
   ],
   draw(r, t, since) {
-    // The king topples when he is splatted, and gets up again once nobody is looking.
-    const s = since(0);
-    const fall = s < 0.6 ? (s / 0.6) ** 2 : s < 4 ? 1 : s < 5.5 ? 1 - (s - 4) / 1.5 : 0;
-    const [x, z] = KING;
-    r.push()
-      .move(x, BASE, z + 0.6 * fall)
-      .rx(fall * 1.45);
-    let y = 0;
-    for (const [q, h, c] of [
-      [0.82, 0.26, EBONY],
-      [0.88, 0.1, EBONY2],
-      [0.7, 0.2, EBONY],
-      [0.46, 0.7, EBONY],
-      [0.36, 1.5, EBONY],
-      [0.7, 0.16, EBONY2],
-      [0.44, 0.14, EBONY],
-      [0.54, 0.3, EBONY],
-      [0.66, 0.3, EBONY],
-      [0.4, 0.2, EBONY2],
-    ] as const) {
-      r.box(q * 1.5, h, q * 1.5, c, 0, y + h / 2)
-        .box(q * 2, h, q * 0.84, c, 0, y + h / 2)
-        .box(q * 0.84, h, q * 2, c, 0, y + h / 2);
-      y += h;
-    }
-    r.box(0.18, 0.8, 0.18, GOLD, 0, y + 0.4)
-      .box(0.56, 0.18, 0.18, GOLD, 0, y + 0.45)
-      .pop();
-    // Two faces, and only one of them going. A splat changes which.
-    const on = since(2) < 6 ? 1 : -1;
-    for (const e of both) {
-      for (const [l, w] of [
-        [0.62, e === on ? t * 1.2 : 0.7],
-        [0.4, e === on ? t * 0.1 : 2],
-      ])
-        r.push()
-          .move(CX - 0.66, 1.25, CZ + e * 1.1)
-          .rx(w)
-          .box(0.05, l, 0.09, INK, 0, l / 2 - 0.05)
-          .pop();
-    }
-    for (const e of both) r.box(0.36, 0.2, 0.36, GOLD, CX, e === on ? 2.84 : 2.96, CZ + e * 1.1);
+    drawKing(r, since(0));
+    drawClock(r, t, since(2));
   },
 };

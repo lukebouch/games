@@ -4,9 +4,9 @@ import { dice } from '../../../kit/testing/match.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Placed } from '../../../engine/level.ts';
 import type { Player } from '../fight/players.ts';
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import { IDLE, tidy } from '../fight/messages.ts';
+import { fits, newBody, newWeapon, type Weapon } from '../fight/guns.ts';
+import { PISTOL } from '../fight/numbers.ts';
 import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { step } from '../drop.ts';
 import type { Kind as Find } from '../gear.ts';
@@ -15,7 +15,7 @@ import level from '../levels/island.json' with { type: 'json' };
 import type { Jumper } from '../jumper.ts';
 import type { Host } from '../parts.ts';
 import { deal, withTown } from '../visitors/town.ts';
-import { GOOD } from './kinds/big.ts';
+import { GOOD } from './kinds/big/loot.ts';
 import { placeAll } from './place.ts';
 import { KINDS } from './table.ts';
 import { Field, furnish, holdsOf, newToy, out, settle, type Kind, type Toy } from './toy.ts';
@@ -42,7 +42,7 @@ const someone = (id: number, x = 0, z = 20) =>
     alive: true,
     away: false,
     yaw: 0,
-    body: { ...P.newBody(x, 0, z), ground: true },
+    body: { ...newBody(x, 0, z), ground: true },
   }) as unknown as Player;
 /**
  * A match with nothing in it but these toys and people. `luck` is what every roll comes to, or a seed's worth of them.
@@ -155,7 +155,7 @@ test('each stands on open, level ground or floats in the sea, clear of walls, wa
     if (!q.hung)
       assert.ok(
         [0.1, 0.8, 1.4].some(more =>
-          P.fits(
+          fits(
             world,
             t.x + Math.sin(t.yaw) * (q.room + 0.5 + more),
             y + 0.05,
@@ -223,7 +223,7 @@ test('what one gives it gives once, where someone can walk up and take it', () =
     for (const {
       at: [x, y, z],
     } of it.laid) {
-      assert.ok(P.fits(it.h.world, x, y + 0.02, z), k.name);
+      assert.ok(fits(it.h.world, x, y + 0.02, z), k.name);
       assert.ok(
         t.rounds.every(([a, b, r]) => Math.hypot(x - a, z - b) > r),
         k.name,
@@ -562,8 +562,8 @@ test('matches have answers of their own', () => {
     assert.ok(new Set(answers.map(a => a[what])).size >= 10, what);
 });
 
-const run = (w: World, b: Jumper, m: P.Weapon, yaw: number, ticks: number) => {
-  for (let i = 0; i < ticks; i++) step(w, b, m, K.tidy({ ...K.IDLE, fwd: 1, yaw }), false, i);
+const run = (w: World, b: Jumper, m: Weapon, yaw: number, ticks: number) => {
+  for (let i = 0; i < ticks; i++) step(w, b, m, tidy({ ...IDLE, fwd: 1, yaw }), false, i);
 };
 test('nobody walks through the solid ones, gets inside one or is stuck on it, and a browser has them where the server does', () => {
   for (const k of KINDS.filter(k => k.solid)) {
@@ -580,9 +580,9 @@ test('nobody walks through the solid ones, gets inside one or is stuck on it, an
       const x = Math.sin(a) * 4;
       const z = Math.cos(a) * 4;
       const bodies = [world, twin].map(w => {
-        const b = P.newBody(x, 0, z) as Jumper;
+        const b = newBody(x, 0, z) as Jumper;
         b.ground = true;
-        run(w, b, P.newWeapon(G.PISTOL), a, 110);
+        run(w, b, newWeapon(PISTOL), a, 110);
         return b;
       });
       const [b, c] = bodies;

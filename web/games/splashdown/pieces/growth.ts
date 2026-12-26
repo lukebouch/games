@@ -81,6 +81,7 @@ export function posed(k: Kit, o: At, lean: number, yaw = 0) {
   };
   return { at, put, solid };
 }
+export type Posed = ReturnType<typeof posed>;
 /** Something round lying from one point to another: two boxes, one rolled an eighth of a turn. */
 export function log(k: Kit, a: At, b: At, d: number, c: string, solid = true, c2 = c) {
   const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];

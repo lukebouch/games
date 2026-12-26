@@ -159,6 +159,7 @@ const LOOKS = {
   juniper: { h: 2, leaf: ['#4f7a5e', '#5f8c6c', '#456c54', '#71a07c'], bits: ['#5b79c9', '#8fa8e0'] },
   sea: { h: 1.6, leaf: ['#8fae78', '#a3bf88', '#7d9c6a', '#b7cf9b'], bits: ['#ff9ab4', '#fff0f4'] },
 } as const;
+
 /** Shrubs to walk into and disappear, `w` by `d`. */
 piece(
   'Nature and rock',
@@ -205,6 +206,7 @@ piece(
     }
   },
 );
+
 /** Bracken over your head, on arching stems. */
 piece('Nature and rock', 'ground', 'Bracken', { k: num(1, 0.6, 1.6), seed: num(1, 0, 99, 1) }, (k, { k: n, seed }) => {
   const g = k.surface(0, 0);
@@ -219,6 +221,7 @@ piece('Nature and rock', 'ground', 'Bracken', { k: num(1, 0.6, 1.6), seed: num(1
     k.veil(l * 0.75, 0.06, 0.42 * n, c, x * l * 0.98, g + 1.12 * n, z * l * 0.98, { ry: -a, rz: -0.35, breeze: 0.5 });
   }
 });
+
 /** A stand of tall stalks, `w` by `d`: reeds and bulrushes by the water, dry grass on the plateau, bamboo, or corn. */
 export const stalks = (
   k: Kit,
@@ -308,6 +311,7 @@ export const stalks = (
     }
   }
 };
+
 piece(
   'Nature and rock',
   'ground',
@@ -370,6 +374,7 @@ export function labyrinth(nx: number, nz: number, seed: number, open = 0.18) {
   }
   return { v, h };
 }
+
 /** Hedges over your head with a rose garden in the middle, 23 m each way. A way in on every side. */
 piece('Landmarks', 'ground', 'Hedge maze', { seed: num(7, 0, 99, 1) }, (k, { seed }) => {
   const N = 7;
@@ -442,6 +447,28 @@ piece('Landmarks', 'ground', 'Hedge maze', { seed: num(7, 0, 99, 1) }, (k, { see
     }
   }
 });
+
+/** How far it is from one lane of the maze to the next. Half of that is the lane and half the corn beside it. */
+const PITCH = 4;
+/** A maze of corn, `nx` lanes by `nz`: `v` and `h` are the walls that stand between them. */
+type Maze = ReturnType<typeof labyrinth> & { nx: number; nz: number; wide: number; deep: number };
+
+/** Whether corn stands at a spot, measured from the corner. There are ways in on all four sides. */
+function stands({ nx, nz, v, h, wide, deep }: Maze, x: number, z: number) {
+  const i = Math.floor((x - 2) / PITCH);
+  const j = Math.floor((z - 2) / PITCH);
+  const inX = x < 2 ? -1 : (x - 2) % PITCH;
+  const inZ = z < 2 ? -1 : (z - 2) % PITCH;
+  if (Math.hypot(x - wide / 2, z - deep / 2) < 4.6) return false;
+  if ((i < 0 || i >= nx) && (j < 0 || j >= nz)) return true;
+  if (x < 2) return !(j === Math.floor(nz / 2) && inZ >= 0 && inZ < 2);
+  if (z < 2) return !(i === Math.floor(nx / 3) && inX >= 0 && inX < 2);
+  if (inX >= 2 && inZ >= 2) return true;
+  if (inX >= 2) return i === nx - 1 ? j !== Math.floor(nz / 3) : v.has(j * nx + i);
+  if (inZ >= 2) return j === nz - 1 ? i !== Math.floor((nx * 2) / 3) : h.has(j * nx + i);
+  return false;
+}
+
 /** Tall corn, `w` by `d`, with a maze trodden through it and a circle flattened in the middle. */
 piece(
   'Nature and rock',
@@ -449,31 +476,12 @@ piece(
   'Corn maze',
   { nx: num(8, 4, 12, 1), nz: num(7, 4, 12, 1), seed: num(3, 0, 99, 1) },
   (k, { nx, nz, seed }) => {
-    const P = 4;
-    const { v, h } = labyrinth(nx, nz, seed, 0.12);
+    const open = labyrinth(nx, nz, seed, 0.12);
+    const maze: Maze = { nx, nz, ...open, wide: nx * PITCH + 2, deep: nz * PITCH + 2 };
     const cells: [number, number][] = [];
-    const W = nx * P + 2;
-    const D = nz * P + 2;
-    const door = [Math.floor(nx / 3), Math.floor((nx * 2) / 3)];
-    const side = [Math.floor(nz / 2), Math.floor(nz / 3)];
-    for (let x = 0.5; x < W; x++) {
-      for (let z = 0.5; z < D; z++) {
-        const i = Math.floor((x - 2) / P);
-        const j = Math.floor((z - 2) / P);
-        const u = x < 2 ? -1 : (x - 2) % P;
-        const q = z < 2 ? -1 : (z - 2) % P;
-        const cx = x - W / 2;
-        const cz = z - D / 2;
-        const edge = (n: number, of: number) => n < 0 || n >= of;
-        let on = false;
-        if (x < 2) on = !(j === side[0] && q >= 0 && q < 2);
-        else if (z < 2) on = !(i === door[0] && u >= 0 && u < 2);
-        else if (u >= 2 && q >= 2) on = true;
-        else if (u >= 2) on = i === nx - 1 ? j !== side[1] : v.has(j * nx + i);
-        else if (q >= 2) on = j === nz - 1 ? i !== door[1] : h.has(j * nx + i);
-        if (edge(i, nx) && edge(j, nz)) on = true;
-        if (Math.hypot(cx, cz) < 4.6) on = false;
-        if (on) cells.push([cx, cz]);
+    for (let x = 0.5; x < maze.wide; x++) {
+      for (let z = 0.5; z < maze.deep; z++) {
+        if (stands(maze, x, z)) cells.push([x - maze.wide / 2, z - maze.deep / 2]);
       }
     }
     stalks(k, 'corn', cells, seed);
@@ -560,6 +568,7 @@ piece('Nature and rock', 'ground', 'Hollow log', { l: num(11, 6, 18, 1), seed: n
   k.box(1, 1.6, 0.8, c2, x + 2, -0.05, 2.35);
   k.box(0.9, 2.15, 0.8, c, x + 2.95, -0.05, 2.3);
 });
+
 /** Mushrooms taller than you are, with the smallest to jump up on. */
 piece(
   'Nature and rock',
@@ -605,6 +614,7 @@ piece(
     one(1.2, -1.9, h * 0.4, h * 0.36, false);
   },
 );
+
 /** Great rocks leaning together, with a gap to run through under them. The low one is a step up to the top. */
 piece(
   'Nature and rock',
@@ -642,6 +652,7 @@ piece(
     rock(1.2, 0.5, 1.2, 0.6, -2.7, 1);
   },
 );
+
 /** A ring of old stones, two of them still with a lintel on, and an altar in the middle. */
 piece('Landmarks', 'ground', 'Standing stones', { r: num(8, 5, 12) }, (k, { r }) => {
   const n = 9;
@@ -687,6 +698,7 @@ piece('Landmarks', 'ground', 'Standing stones', { r: num(8, 5, 12) }, (k, { r })
   }
   k.lamps.push({ x: 0, y: 1.4, z: 0, i: 4, night: true });
 });
+
 /** A big tree with a rope swing off its bough, and a ladder of planks up to a perch in the fork. */
 piece('Nature and rock', 'ground', 'Swing tree', { c: choice('green', 'green', 'red') }, (k, { c }) => {
   const cs = c === 'red' ? ['#b5342a', '#d3472f', '#e9683f'] : ['#3f8a45', '#4fa052', '#6abb5c'];

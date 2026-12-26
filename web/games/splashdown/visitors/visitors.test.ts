@@ -13,7 +13,7 @@ import { LOOT, PLACES } from '../places.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import type { Host } from '../parts.ts';
-import * as R from '../rules.ts';
+import { SOLO, defaults } from '../rules.ts';
 import { DAYS as SKIES } from '../skies/days.ts';
 import { dress } from '../skies/dress.ts';
 import { NONE } from '../twists/days.ts';
@@ -21,7 +21,7 @@ import { GROUNDS, LOOSE, WIDE, cleared } from './grounds.ts';
 import { over } from './over.ts';
 import { LOW, visitors } from './server.ts';
 import { moved } from './show.ts';
-import { EACH, deal, findsOf, parties, placed, plot, standing, withTown } from './town.ts';
+import { EACH, deal, findsOf, parties, placed, plot, standing, suits, withTown } from './town.ts';
 import { VISITORS } from './visitors.ts';
 
 const seeded = (n: number) => () => {
@@ -156,6 +156,34 @@ test('no show ground is on a road or a path, by a door, in water, or where anyth
   );
 });
 
+/** The nav's edges the other way about: those into each node, as its own are those out of it. */
+function edgesInto(n: Guide['nav']) {
+  const len = n.x.length;
+  const first = new Int32Array(len + 1);
+  const from = new Int32Array(n.to.length);
+  for (const t of n.to) first[t + 1]++;
+  for (let i = 0; i < len; i++) first[i + 1] += first[i];
+  const put = first.slice();
+  for (let i = 0; i < len; i++) {
+    for (let e = n.first[i]; e < n.first[i + 1]; e++) from[put[n.to[e]]++] = i;
+  }
+  return { first, to: from };
+}
+/** Marks in `seen` all that can be got to from `start` along edges, going through nothing already marked. */
+function spread({ first, to }: Pick<Guide['nav'], 'first' | 'to'>, start: number, seen: Uint8Array, stack: Int32Array) {
+  let sp = 0;
+  seen[(stack[sp++] = start)] = 1;
+  while (sp) {
+    const i = stack[--sp];
+    for (let e = first[i]; e < first[i + 1]; e++) {
+      const t = to[e];
+      if (seen[t]) continue;
+      seen[t] = 1;
+      stack[sp++] = t;
+    }
+  }
+}
+
 test('nobody is cut off from anywhere outside, or kept off a ladder or out of a door, whoever sets up', () => {
   const w = island();
   const firm = buildLevel({ ...level, pieces: level.pieces.filter(p => !LOOSE.has(p.piece)) });
@@ -163,39 +191,18 @@ test('nobody is cut off from anywhere outside, or kept off a ladder or out of a 
   while (!(g = guideOf(w, 1000)));
   const { nav: n, good } = g;
   const len = n.x.length;
-  const first = new Int32Array(len + 1);
-  const from = new Int32Array(n.to.length);
   const on = (l: { x: number; z: number }, x: number, z: number, m: number) =>
     Math.abs(x - l.x) < HALF + m && Math.abs(z - l.z) < HALF + m;
-  for (const t of n.to) first[t + 1]++;
-  for (let i = 0; i < len; i++) first[i + 1] += first[i];
-  const put = first.slice();
-  for (let i = 0; i < len; i++) {
-    for (let e = n.first[i]; e < n.first[i + 1]; e++) from[put[n.to[e]]++] = i;
-  }
+  const back = edgesInto(n);
   const farm = PLACES.find(p => p.name === 'Harvest Farm')!;
   const start = nodeAt(n, farm.x, groundAt(w, farm.x, farm.z), farm.z, 12, good);
   const stack = new Int32Array(len);
   assert.ok(start >= 0);
   /** Whether everywhere outside a ground can be got to and back from without going through what is shut. */
   const joined = (l: { x: number; z: number }, shut: Uint8Array) =>
-    [
-      [n.first, n.to],
-      [first, from],
-    ].every(([f, to]) => {
+    [n, back].every(edges => {
       const seen = shut.slice();
-      let sp = 0;
-      seen[(stack[sp++] = start)] = 1;
-      while (sp) {
-        const i = stack[--sp];
-        for (let e = f[i]; e < f[i + 1]; e++) {
-          const t = to[e];
-          if (!seen[t]) {
-            seen[t] = 1;
-            stack[sp++] = t;
-          }
-        }
-      }
+      spread(edges, start, seen, stack);
       for (let i = 0; i < len; i++) {
         if (good[i] && !seen[i] && !on(l, n.x[i], n.z[i], 0)) return false;
       }
@@ -212,13 +219,12 @@ test('nobody is cut off from anywhere outside, or kept off a ladder or out of a 
     if (joined(l, full)) continue;
     tried++;
     for (const [k, v] of VISITORS.entries()) {
-      if (!v.on || v.on === (l.bare ? 'sand' : 'grass')) {
-        for (let turn = 0; turn < 4; turn++)
-          assert.ok(
-            joined(l, guideOf(withTown(w, [k, i, turn]), 1000)!.nav.shut!),
-            `${v.id} at ${l.name}, turned ${turn}, cuts something off`,
-          );
-      }
+      if (!suits(v, l)) continue;
+      for (let turn = 0; turn < 4; turn++)
+        assert.ok(
+          joined(l, guideOf(withTown(w, [k, i, turn]), 1000)!.nav.shut!),
+          `${v.id} at ${l.name}, turned ${turn}, cuts something off`,
+        );
     }
   }
   assert.ok(tried < GROUNDS.length / 2, `${tried} grounds are hemmed in`);
@@ -279,7 +285,7 @@ test('robots go round and between, and fetch what lies on the ground', () => {
   while (!guideOf(w, 1000));
   for (const [i, v] of VISITORS.entries()) {
     for (const [n, g] of GROUNDS.entries()) {
-      if (v.on && v.on !== (g.bare ? 'sand' : 'grass')) continue;
+      if (!suits(v, g)) continue;
       const town = [i, n, (i + n) % 4];
       const here = withTown(w, town);
       const { nav, good } = guideOf(here, 0)!;
@@ -318,7 +324,7 @@ test('robots go round and between, and fetch what lies on the ground', () => {
 
 test('a robot that comes down on top of something gets off it by itself', () => {
   const ctx = {
-    settings: { ...R.defaults(), fill: 1, party: R.SOLO, twist: NONE },
+    settings: { ...defaults(), fill: 1, party: SOLO, twist: NONE },
     players: () => [{ id: 1, name: 'P', color: 0, connected: true }],
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;
@@ -354,7 +360,7 @@ test('a robot that comes down on top of something gets off it by itself', () => 
 
 test('a robot that has come down inside something finds the door', () => {
   const ctx = {
-    settings: { ...R.defaults(), fill: 3, party: R.SOLO, twist: NONE },
+    settings: { ...defaults(), fill: 3, party: SOLO, twist: NONE },
     players: () => [{ id: 1, name: 'P', color: 0, connected: true }],
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;
@@ -426,12 +432,11 @@ test('snow lies evenly on a mown show ground, with nothing growing in it', () =>
   );
   const W = w.w;
   for (const g of GROUNDS) {
-    if (!g.bare) {
-      for (let z = g.z - HALF; z < g.z + HALF; z++) {
-        for (let x = g.x - HALF; x < g.x + HALF; x++) {
-          const c = d.terrain.cap[(z + w.d / 2) * W + x + W / 2];
-          assert.ok(parseInt(c.slice(1, 3), 16) > 220 && !d.undergrowth![c], `${g.name} is ${c} at ${x}, ${z}`);
-        }
+    if (g.bare) continue;
+    for (let z = g.z - HALF; z < g.z + HALF; z++) {
+      for (let x = g.x - HALF; x < g.x + HALF; x++) {
+        const c = d.terrain.cap[(z + w.d / 2) * W + x + W / 2];
+        assert.ok(parseInt(c.slice(1, 3), 16) > 220 && !d.undergrowth![c], `${g.name} is ${c} at ${x}, ${z}`);
       }
     }
   }

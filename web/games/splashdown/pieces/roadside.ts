@@ -35,10 +35,10 @@ piece('Landmarks', 'ground', 'Dinosaur', { c: colour('#5fae5a') }, (k, { c }) =>
   const F = 3;
   // Legs, tail and the room inside.
   for (const x of [-3, 3]) {
-    for (const s of both) {
-      k.off(1.7, F - 0.3, 1.6, c2, x, 0, s * 1.7);
-      k.deco(2.1, 0.5, 2, c, x - 0.1, 0, s * 1.7);
-      for (const t of [-0.6, 0, 0.6]) k.deco(0.2, 0.3, 0.42, CREAM, x - 1.16, 0, s * 1.7 + t);
+    for (const side of both) {
+      k.off(1.7, F - 0.3, 1.6, c2, x, 0, side * 1.7);
+      k.deco(2.1, 0.5, 2, c, x - 0.1, 0, side * 1.7);
+      for (const t of [-0.6, 0, 0.6]) k.deco(0.2, 0.3, 0.42, CREAM, x - 1.16, 0, side * 1.7 + t);
     }
   }
   k.slab([-5, -2.8, 5, 2.8], F, C.wood, [], 0.3);
@@ -54,8 +54,8 @@ piece('Landmarks', 'ground', 'Dinosaur', { c: colour('#5fae5a') }, (k, { c }) =>
   for (let i = 0; i < 5; i++)
     k.deco(0.3, 0.42, 0.3, [c, '#f0503c', '#ffcf3f', '#3f86c9', '#ff8fb8'][i], -3.4, F + 0.9, -1.3 + i * 0.62);
   k.off(1.6, 1.7, 0.5, '#8a5f3f', 0.4, F, 2.1);
-  for (const s of both) {
-    k.deco(9.2, 0.7, 0.24, c2, 0, F + 1.95, s * 2.9);
+  for (const side of both) {
+    k.deco(9.2, 0.7, 0.24, c2, 0, F + 1.95, side * 2.9);
     for (const [x, y, w] of [
       [-3.9, 0.4, 0.8],
       [-1.6, 2.2, 1.1],
@@ -63,8 +63,8 @@ piece('Landmarks', 'ground', 'Dinosaur', { c: colour('#5fae5a') }, (k, { c }) =>
       [2, 2.3, 1],
       [4, 1.2, 0.8],
     ])
-      k.deco(w, w * 0.8, 0.12, spot, x, F + y, s * 2.83);
-    k.rail('x', 1.3, F + 3, s * 2.65, 7.2, [], 0.6, c2, 0.3);
+      k.deco(w, w * 0.8, 0.12, spot, x, F + y, side * 2.83);
+    k.rail('x', 1.3, F + 3, side * 2.65, 7.2, [], 0.6, c2, 0.3);
   }
   for (let i = 0; i < 4; i++) k.deco(1, 0.8 - i * 0.09, 0.3, '#ffcf3f', -1 + i * 1.7, F + 3, s0(i), { rz: 0.785 });
   // The tail, a step at a time, down to the ground behind it.
@@ -89,12 +89,12 @@ piece('Landmarks', 'ground', 'Dinosaur', { c: colour('#5fae5a') }, (k, { c }) =>
   k.deco(3.2, 0.3, 2.5, belly, hx - 0.7, hy - 1.95, 0);
   k.deco(1.4, 0.1, 2.24, '#2d5a35', hx - 2.2, hy - 1.35, 0);
   k.railing([hx - 1.7, -1.4, hx + 1.7, 1.4], hy, [['e', 0, 2.2]], 0.7, c2, 0.2);
-  for (const s of both) {
-    k.deco(0.75, 0.75, 0.1, '#ffffff', hx - 0.7, hy - 0.95, s * 1.42);
-    k.deco(0.4, 0.45, 0.12, C.ink, hx - 0.85, hy - 0.88, s * 1.44);
-    k.deco(0.14, 0.14, 0.13, '#fff', hx - 0.95, hy - 0.6, s * 1.45);
-    k.deco(0.12, 0.16, 0.26, '#2d5a35', hx - 2.87, hy - 0.95, s * 0.5);
-    k.deco(0.9, 0.14, 0.12, c2, hx - 0.7, hy - 0.15, s * 1.43, { rz: -0.2 });
+  for (const side of both) {
+    k.deco(0.75, 0.75, 0.1, '#ffffff', hx - 0.7, hy - 0.95, side * 1.42);
+    k.deco(0.4, 0.45, 0.12, C.ink, hx - 0.85, hy - 0.88, side * 1.44);
+    k.deco(0.14, 0.14, 0.13, '#fff', hx - 0.95, hy - 0.6, side * 1.45);
+    k.deco(0.12, 0.16, 0.26, '#2d5a35', hx - 2.87, hy - 0.95, side * 0.5);
+    k.deco(0.9, 0.14, 0.12, c2, hx - 0.7, hy - 0.15, side * 1.43, { rz: -0.2 });
   }
   k.lamps.push({ x: 0, y: F + 2.3, z: 0, i: 4 });
   function s0(i: number) {
@@ -138,7 +138,7 @@ piece('Buildings', 'ground', 'Motor court', { c: colour('#7fd0c8'), trim: colour
     0.4,
     CREAM,
   );
-  for (const s of both) k.wall('z', s * (W / 2 - 0.2), 0, D - 0.8, 2.7, [win(0, 1.2)], c, 0, 0.4, CREAM);
+  for (const side of both) k.wall('z', side * (W / 2 - 0.2), 0, D - 0.8, 2.7, [win(0, 1.2)], c, 0, 0.4, CREAM);
   for (let i = 1; i < n; i++)
     k.wall('z', (i - 2.5) * w, 0, D - 0.8, 2.7, i % 2 ? [door(-1.2, 1.3, 2.1)] : [], '#efe0c4', 0, 0.25);
   k.slab([-W / 2 - 0.3, -D / 2 - 0.3, W / 2 + 0.3, D / 2 + 2], FLOOR, '#d9d2c4', [], 0.3);
@@ -163,14 +163,14 @@ piece('Buildings', 'ground', 'Motor court', { c: colour('#7fd0c8'), trim: colour
   // The sign, out by the road.
   const x = W / 2 + 3;
   const z = D / 2 + 3;
-  for (const s of both) k.off(0.3, 7, 0.3, TIN, x + s * 1, 0, z);
+  for (const side of both) k.off(0.3, 7, 0.3, TIN, x + side * 1, 0, z);
   k.off(4.4, 1.7, 0.4, trim, x, 4, z);
   k.off(3.2, 0.9, 0.3, '#2b3a5f', x, 3, z);
   k.deco(1.8, 1.8, 0.34, '#ffcf3f', x + 1.4, 5.9, z, { rz: 0.785 });
   k.deco(1.8, 1.8, 0.36, '#ffcf3f', x + 1.4, 5.9, z);
-  for (const s of both) {
-    word(k, 'MOTEL', x, 4.85, z + s * 0.23, 0.2, '#fff7e0', s, { glow: true });
-    word(k, 'ROOMS', x, 3.45, z + s * 0.18, 0.13, '#7fe8d8', s, { glow: true });
+  for (const side of both) {
+    word(k, 'MOTEL', x, 4.85, z + side * 0.23, 0.2, '#fff7e0', side, { glow: true });
+    word(k, 'ROOMS', x, 3.45, z + side * 0.18, 0.13, '#7fe8d8', side, { glow: true });
   }
 });
 
@@ -196,22 +196,22 @@ piece('Buildings', 'ground', 'Gas station', { c: colour('#f7f1e3'), trim: colour
     w: [win(-1)],
   });
   for (const y of [2.35, 0.5]) {
-    for (const s of both) {
-      k.deco(10.1, 0.28, 0.06, trim, 0, y, -3.5 + s * 3.53).x1 -= 0;
-      k.deco(0.06, 0.28, 7.1, trim, s * 5.03, y, -3.5);
+    for (const side of both) {
+      k.deco(10.1, 0.28, 0.06, trim, 0, y, -3.5 + side * 3.53).x1 -= 0;
+      k.deco(0.06, 0.28, 7.1, trim, side * 5.03, y, -3.5);
     }
   }
   k.ladder(5, -5, 0, 3, 'e', IRON);
   k.box(8, 0.4, 8, c, 0, 2.6, 4);
-  for (const s of both) {
-    k.deco(8.1, 0.44, 0.08, trim, 0, 2.58, 4 + s * 4.02);
-    k.deco(0.08, 0.44, 8.1, trim, s * 4.02, 2.58, 4);
-    k.off(0.4, 2.6, 0.4, TIN, s * 3.4, 0, 6.8);
+  for (const side of both) {
+    k.deco(8.1, 0.44, 0.08, trim, 0, 2.58, 4 + side * 4.02);
+    k.deco(0.08, 0.44, 8.1, trim, side * 4.02, 2.58, 4);
+    k.off(0.4, 2.6, 0.4, TIN, side * 3.4, 0, 6.8);
   }
   k.railing([-4, 0, 4, 8], 3, [['n', 0, 6]], 0.5, trim, 0.2);
   k.box(5, 0.25, 1.4, '#c9c1b2', 0, 0, 4.6);
-  for (const s of both) {
-    const x = s * 1.5;
+  for (const side of both) {
+    const x = side * 1.5;
     k.off(0.8, 1.6, 0.6, trim, x, 0.25, 4.6);
     k.deco(0.5, 0.4, 0.64, CREAM, x, 1.2, 4.6);
     k.deco(0.62, 0.62, 0.62, '#fff7e0', x, 1.95, 4.6, { glow: true });
@@ -242,7 +242,7 @@ piece('Buildings', 'ground', 'Gas station', { c: colour('#f7f1e3'), trim: colour
   k.off(0.35, 6.5, 0.35, TIN, -5, 0, z);
   k.off(2.6, 2.6, 0.35, trim, -5, 5, z);
   k.deco(2.2, 2.2, 0.4, CREAM, -5, 5.2, z);
-  for (const s of both) word(k, 'GAS', -5, 6.35, z + s * 0.22, 0.17, trim, s);
+  for (const side of both) word(k, 'GAS', -5, 6.35, z + side * 0.22, 0.17, trim, side);
   k.lamps.push({ x: 0, y: 2.3, z: 4, i: 5, night: true }, { x: 0, y: 2.4, z: -3.5, i: 5 });
 });
 
@@ -348,15 +348,15 @@ piece(
         [-1.1, 1.8],
       ]) {
         k.deco(0.16, 0.18, l, '#6b4a30', x, y + v, z, { ry: -a });
-        for (const s of both)
+        for (const side of both)
           k.deco(
             0.14,
             0.22,
             0.14,
             '#7fd0c8',
-            x - Math.sin(a) * s * l * 0.42,
+            x - Math.sin(a) * side * l * 0.42,
             y + v + 0.18,
-            z + Math.cos(a) * s * l * 0.42,
+            z + Math.cos(a) * side * l * 0.42,
           );
       }
       if (i % 3 === 1) {
@@ -369,12 +369,12 @@ piece(
       const q = Math.atan2(z - pz, x - px);
       const n = 4;
       const sag = L * 0.03;
-      for (const s of both) {
+      for (const side of both) {
         for (let j = 0; j < n; j++) {
           const at = (t: number) => [
-            px + (x - px) * t - Math.sin(q) * s,
+            px + (x - px) * t - Math.sin(q) * side,
             py + (y - py) * t - 0.1 - sag * 4 * t * (1 - t),
-            pz + (z - pz) * t + Math.cos(q) * s,
+            pz + (z - pz) * t + Math.cos(q) * side,
           ];
           const [A, B] = [at(j / n), at((j + 1) / n)];
           const run = Math.hypot(B[0] - A[0], B[2] - A[2]);
@@ -388,6 +388,7 @@ piece(
     });
   },
 );
+
 /** Steel rail along a road at the edge of a drop, following the ground from point to point. */
 piece('Walls and forts', 'ground', 'Guard rail', { keys: points([-6, 0], [6, 0]) }, (k, { keys }) => {
   for (let i = 1; i < keys.length; i++) {
@@ -418,6 +419,7 @@ piece('Walls and forts', 'ground', 'Guard rail', { keys: points([-6, 0], [6, 0])
     if (i === keys.length - 1) k.off(0.2, 1.15, 0.2, '#6b4a30', bx, k.surface(bx, bz) - 0.35, bz);
   }
 });
+
 /** A road sign on a post: a bend, a deer, falling rocks or a way to somewhere. It faces south. */
 piece(
   'Cover and props',
@@ -503,17 +505,17 @@ piece('Cover and props', 'ground', 'School bus', { c: colour('#f0b429') }, (k, {
   k.wall('z', -L / 2 + 0.65, 0, 2.4, 2.1, [[0, 2, 0.95, 1.8]], c, F, 0.12, dark);
   k.box(L + 0.1, 0.22, 2.6, c, 0.6, F + 2.1, 0);
   k.deco(L - 0.6, 0.12, 2, dark, 0.6, F + 2.3, 0);
-  for (const s of both) {
-    k.deco(L, 0.1, 0.04, C.ink, 0.6, F + 0.62, s * 1.34);
-    k.deco(L, 0.06, 0.04, C.ink, 0.6, F + 0.3, s * 1.34);
-    word(k, 'SCHOOL', 1.4, F + 1.88, s * 1.33, 0.06, C.ink, s);
+  for (const side of both) {
+    k.deco(L, 0.1, 0.04, C.ink, 0.6, F + 0.62, side * 1.34);
+    k.deco(L, 0.06, 0.04, C.ink, 0.6, F + 0.3, side * 1.34);
+    word(k, 'SCHOOL', 1.4, F + 1.88, side * 1.33, 0.06, C.ink, side);
   }
   k.box(1.7, 1.05, 2.1, c, -4.8, 0.35, 0);
   k.deco(0.1, 0.7, 1.5, IRON, -5.67, 0.5, 0);
-  for (const s of both) {
-    k.deco(0.12, 0.3, 0.3, '#fff3c0', -5.68, 0.9, s * 0.8);
-    wheel(k, -4.6, 0.45, s * 1.12, 0.48, 0.3);
-    wheel(k, 3.4, 0.45, s * 1.12, 0.48, 0.3, TIN, true);
+  for (const side of both) {
+    k.deco(0.12, 0.3, 0.3, '#fff3c0', -5.68, 0.9, side * 0.8);
+    wheel(k, -4.6, 0.45, side * 1.12, 0.48, 0.3);
+    wheel(k, 3.4, 0.45, side * 1.12, 0.48, 0.3, TIN, true);
   }
   k.box(0.7, 0.55, 2, IRON, -6, 0, 0);
   k.box(0.9, 0.3, 1.1, IRON, -3.1, 0, 1.8);
@@ -525,6 +527,7 @@ piece('Cover and props', 'ground', 'School bus', { c: colour('#f0b429') }, (k, {
   creeper(k, 1.5, 4.6, F + 2.3, -1.36, 2.2, 2);
   k.deco(2, 0.14, 1.6, VINE[1], 2.4, F + 2.34, 0.3);
 });
+
 /** A tractor. */
 piece('Cover and props', 'ground', 'Tractor', { c: colour('#4d9a4e') }, (k, { c }) => {
   k.off(2, 0.9, 0.9, c, -0.9, 0.55, 0);
@@ -534,10 +537,10 @@ piece('Cover and props', 'ground', 'Tractor', { c: colour('#4d9a4e') }, (k, { c 
   k.deco(0.12, 1, 0.12, IRON, -1.2, 1.4, 0.2);
   k.deco(0.05, 0.6, 0.05, IRON, 0.15, 1.3, 0, { rz: 0.5 });
   k.deco(0.05, 0.45, 0.45, C.ink, 0.0, 1.55, 0, { rz: 0.5 });
-  for (const s of both) {
-    wheel(k, 0.9, 0.75, s * 0.95, 0.78, 0.42, '#ffcf3f');
-    wheel(k, -1.5, 0.4, s * 0.7, 0.42, 0.26, '#ffcf3f');
-    k.off(1.4, 1.4, 0.42, '#000', 0.9, 0, s * 0.95, { hide: true });
+  for (const side of both) {
+    wheel(k, 0.9, 0.75, side * 0.95, 0.78, 0.42, '#ffcf3f');
+    wheel(k, -1.5, 0.4, side * 0.7, 0.42, 0.26, '#ffcf3f');
+    k.off(1.4, 1.4, 0.42, '#000', 0.9, 0, side * 0.95, { hide: true });
   }
   for (const i of both) {
     for (const j of both) k.deco(0.07, 1.4, 0.07, IRON, 0.8 + i * 0.6, 1.1, j * 0.6);
@@ -545,79 +548,95 @@ piece('Cover and props', 'ground', 'Tractor', { c: colour('#4d9a4e') }, (k, { c 
   k.off(1.6, 0.1, 1.5, c, 0.8, 2.5, 0);
 });
 
-/**
- * A silver aeroplane that came down long ago and broke in two. Both halves can be run through, and one wing is a ramp
- * up to the roof. It lies along x, nose to the west. 28 m by 24.
- */
-piece('Landmarks', 'ground', 'Crashed plane', { c: colour('#d9dfe6'), trim: colour('#e2483d') }, (k, { c, trim }) => {
-  const c2 = '#b7c1cc';
-  const F = 0.4;
-  const H = 2.35;
-  const hull = (x: number, z: number, l: number, doors: Opening[], n: Opening[]) => {
-    const ports = (d: Opening[]): Opening[] => [
-      ...d,
-      ...Array.from({ length: Math.floor(l / 1.4) }, (_, i): Opening => [
-        -l / 2 + 0.9 + i * 1.4,
-        0.5,
-        1.05,
-        1.6,
-      ]).filter(p => d.every(q => Math.abs(q[0] - p[0]) > q[1] / 2 + 0.45)),
-    ];
-    k.box(l, 0.3, 2.8, '#6d7280', x, F - 0.3, z);
-    k.wall('x', x, z + 1.45, l, H, ports(doors), c, F, 0.18, c2);
-    k.wall('x', x, z - 1.45, l, H, ports(n), c, F, 0.18, c2);
-    k.box(l, 0.25, 3, c, x, F + H, z);
-    k.deco(l - 0.1, 0.35, 2, c2, x, F + H + 0.2, z);
-    for (const s of both) {
-      k.deco(l, 0.32, 0.05, trim, x, F + 0.55, z + s * 1.56);
-      k.deco(l, 0.5, 0.3, c2, x, F - 0.35, z + s * 1.35);
-      for (const e of both) k.deco(0.08, H, 0.05, '#98a4b3', x + e * (l / 2 - 0.05), F, z + s * 1.55);
-    }
-  };
-  hull(-6.5, 0, 9, [[1.6, 1.4, 0, 2.05]], []);
-  hull(6.5, 2, 8, [], [[-1.2, 1.4, 0, 2.05]]);
-  // The nose and its glass.
-  k.wall('z', -10.95, 0, 2.7, H, [[0, 1, 0, 2.05]], c2, F, 0.14, c2);
-  k.box(2.2, 0.3, 2.6, '#6d7280', -12.1, F - 0.3, 0);
-  for (const s of both) {
-    k.off(2.1, 1.1, 0.2, c, -12.1, F, s * 1.25);
-    k.deco(2, 0.8, 0.08, GLASS, -12.1, F + 1.1, s * 1.25);
-    k.off(0.5, 0.9, 0.7, '#3a4152', -11.9, F, s * 0.62);
+const SHADE = '#b7c1cc';
+const CABIN = 0.4;
+const TALL = 2.35;
+
+/** Half of the fuselage, with its windows wherever there is no door. */
+function hull(
+  k: Kit,
+  paint: string,
+  trim: string,
+  x: number,
+  z: number,
+  long: number,
+  south: Opening[],
+  north: Opening[],
+) {
+  const ports = (doors: Opening[]): Opening[] => [
+    ...doors,
+    ...Array.from({ length: Math.floor(long / 1.4) }, (_, i): Opening => [
+      -long / 2 + 0.9 + i * 1.4,
+      0.5,
+      1.05,
+      1.6,
+    ]).filter(p => doors.every(q => Math.abs(q[0] - p[0]) > q[1] / 2 + 0.45)),
+  ];
+  k.box(long, 0.3, 2.8, '#6d7280', x, CABIN - 0.3, z);
+  k.wall('x', x, z + 1.45, long, TALL, ports(south), paint, CABIN, 0.18, SHADE);
+  k.wall('x', x, z - 1.45, long, TALL, ports(north), paint, CABIN, 0.18, SHADE);
+  k.box(long, 0.25, 3, paint, x, CABIN + TALL, z);
+  k.deco(long - 0.1, 0.35, 2, SHADE, x, CABIN + TALL + 0.2, z);
+  for (const side of both) {
+    k.deco(long, 0.32, 0.05, trim, x, CABIN + 0.55, z + side * 1.56);
+    k.deco(long, 0.5, 0.3, SHADE, x, CABIN - 0.35, z + side * 1.35);
+    for (const end of both) k.deco(0.08, TALL, 0.05, '#98a4b3', x + end * (long / 2 - 0.05), CABIN, z + side * 1.55);
   }
-  k.off(0.9, 1.3, 2.3, c, -13.6, F - 0.1, 0);
-  k.off(0.7, 0.9, 1.6, trim, -14.3, F, 0);
-  k.deco(0.1, 0.85, 2.3, GLASS, -13.15, F + 1.15, 0, { rz: -0.35 });
-  k.off(2.2, 0.22, 2.7, c, -12, F + H - 0.05, 0);
-  k.off(0.6, 0.6, 2, '#3a4152', -12.9, F, 0);
-  k.deco(0.05, 0.3, 1.6, '#5ff0c0', -12.58, F + 0.4, 0, { glow: true });
-  // The tail.
-  k.off(3.4, 1.9, 2.3, c, 12.1, 0.8, 2);
-  k.off(2.2, 1.3, 1.6, c2, 14.7, 1.3, 2);
+}
+
+const wing = (k: Kit, paint: string, z: number, w: number, y: number) => k.box(3.2, 0.3, w, paint, -5.6, y - 0.3, z);
+
+/** The nose and its glass. */
+function planeNose(k: Kit, paint: string, trim: string) {
+  k.wall('z', -10.95, 0, 2.7, TALL, [[0, 1, 0, 2.05]], SHADE, CABIN, 0.14, SHADE);
+  k.box(2.2, 0.3, 2.6, '#6d7280', -12.1, CABIN - 0.3, 0);
+  for (const side of both) {
+    k.off(2.1, 1.1, 0.2, paint, -12.1, CABIN, side * 1.25);
+    k.deco(2, 0.8, 0.08, GLASS, -12.1, CABIN + 1.1, side * 1.25);
+    k.off(0.5, 0.9, 0.7, '#3a4152', -11.9, CABIN, side * 0.62);
+  }
+  k.off(0.9, 1.3, 2.3, paint, -13.6, CABIN - 0.1, 0);
+  k.off(0.7, 0.9, 1.6, trim, -14.3, CABIN, 0);
+  k.deco(0.1, 0.85, 2.3, GLASS, -13.15, CABIN + 1.15, 0, { rz: -0.35 });
+  k.off(2.2, 0.22, 2.7, paint, -12, CABIN + TALL - 0.05, 0);
+  k.off(0.6, 0.6, 2, '#3a4152', -12.9, CABIN, 0);
+  k.deco(0.05, 0.3, 1.6, '#5ff0c0', -12.58, CABIN + 0.4, 0, { glow: true });
+}
+
+/** The tail. */
+function planeTail(k: Kit, paint: string, trim: string) {
+  k.off(3.4, 1.9, 2.3, paint, 12.1, 0.8, 2);
+  k.off(2.2, 1.3, 1.6, SHADE, 14.7, 1.3, 2);
   for (let i = 0; i < 5; i++)
     k.off(2.6 - i * 0.25, 0.8, 0.28, i === 3 ? '#fff' : trim, 14.1 + i * 0.34, 2.5 + i * 0.8, 2);
-  k.off(1.6, 0.2, 7, c, 14.8, 2.2, 2);
-  for (const s of both) k.deco(1.62, 0.22, 0.6, trim, 14.8, 2.21, 2 + s * 3.2);
-  // One wing still on and dug in, a way up to the roof. The other lies where it was torn off.
-  const wing = (z: number, w: number, y: number) => k.box(3.2, 0.3, w, c, -5.6, y - 0.3, z);
-  wing(-2.5, 1.9, 2.4);
-  wing(-4.2, 1.6, 1.95);
-  wing(-5.8, 1.7, 1.5);
-  wing(-7.4, 1.6, 1);
-  wing(-9, 1.7, 0.55);
+  k.off(1.6, 0.2, 7, paint, 14.8, 2.2, 2);
+  for (const side of both) k.deco(1.62, 0.22, 0.6, trim, 14.8, 2.21, 2 + side * 3.2);
+}
+
+/** One wing still on and dug in, a way up to the roof. The other lies where it was torn off. */
+function wings(k: Kit, paint: string, trim: string) {
+  wing(k, paint, -2.5, 1.9, 2.4);
+  wing(k, paint, -4.2, 1.6, 1.95);
+  wing(k, paint, -5.8, 1.7, 1.5);
+  wing(k, paint, -7.4, 1.6, 1);
+  wing(k, paint, -9, 1.7, 0.55);
   for (const [z, y] of [
     [-2.5, 1.95],
     [-5.8, 1.05],
   ])
     k.deco(0.5, 0.34, 1.6, trim, -7, y, z);
-  k.off(2.6, 1.3, 1.3, c2, -6.4, 0.2, -5);
+  k.off(2.6, 1.3, 1.3, SHADE, -6.4, 0.2, -5);
   k.deco(0.3, 1.5, 1.5, trim, -7.8, 0.1, -5);
   for (let i = 0; i < 2; i++) k.deco(0.12, 2.6, 0.3, IRON, -8, -0.4, -5, { rx: 0.5 + i * 1.57 });
-  k.off(3, 0.4, 7.5, c, -1.6, 0, 8.4, { ry: 0 });
-  k.off(2.8, 1.2, 0.4, c2, -1.6, 0.4, 5);
-  k.off(2.4, 1.4, 1.4, c2, -2.2, 0, 11);
+  k.off(3, 0.4, 7.5, paint, -1.6, 0, 8.4, { ry: 0 });
+  k.off(2.8, 1.2, 0.4, SHADE, -1.6, 0.4, 5);
+  k.off(2.4, 1.4, 1.4, SHADE, -2.2, 0, 11);
   k.deco(0.3, 1.6, 1.6, trim, -3.5, -0.1, 11);
   k.deco(0.6, 0.44, 7.52, trim, -0.4, 0, 8.4);
-  // Seats, cases and a trail of its insides between the two halves.
+}
+
+/** Seats, cases and a trail of its insides between the two halves. */
+function planeInsides(k: Kit, trim: string) {
   for (const [x, z] of [
     [-9.6, 0.8],
     [-8.4, -0.8],
@@ -628,17 +647,17 @@ piece('Landmarks', 'ground', 'Crashed plane', { c: colour('#d9dfe6'), trim: colo
     [8.6, 2.8],
     [9.6, 1.2],
   ]) {
-    k.off(0.6, 0.5, 0.75, '#3f6fa8', x, F, z);
-    k.off(0.18, 1.05, 0.75, '#355f92', x + 0.3, F, z);
+    k.off(0.6, 0.5, 0.75, '#3f6fa8', x, CABIN, z);
+    k.off(0.18, 1.05, 0.75, '#355f92', x + 0.3, CABIN, z);
   }
-  for (const [x, z, w, cc] of [
+  for (const [x, z, w, colour] of [
     [0, -0.4, 1, '#c9785a'],
     [1, 0.9, 0.7, '#3f86c9'],
     [-0.6, 2.8, 0.8, '#ffcf3f'],
     [1.8, -1.6, 1.1, '#8a5f3f'],
     [2.6, 5.2, 0.8, '#8f6be0'],
   ] as const) {
-    k.off(w, 0.55, 0.45, cc, x, 0, z);
+    k.off(w, 0.55, 0.45, colour, x, 0, z);
     k.deco(0.3, 0.1, 0.12, IRON, x, 0.55, z);
   }
   k.crate(3, -2.6, 1.3);
@@ -648,25 +667,44 @@ piece('Landmarks', 'ground', 'Crashed plane', { c: colour('#d9dfe6'), trim: colo
       0.6 + 0.8 * hash(i, 1, 165),
       0.06,
       0.5,
-      i % 3 ? c2 : trim,
+      i % 3 ? SHADE : trim,
       -3 + 8 * hash(i, 2, 165),
       0.02,
       -4 + 9 * hash(i, 3, 165),
       { ry: i, rz: 0.15 },
     );
-  k.box(6.2, 0.5, 0.75, '#7a5a3c', 0.3, F + H + 0.22, 0.95);
-  for (const [x, s] of [
-    [-1, 1],
-    [0.6, -1],
-    [1.8, 1],
-  ])
-    k.deco(0.16, 1.3, 0.16, '#7a5a3c', x, F + H + 0.3, 0.95 + s * 0.5, { rx: s * 0.8 });
-  creeper(k, -9, -7, F + H + 0.2, 1.62, 1.8, 3);
-  creeper(k, 6.8, 10.2, F + H + 0.2, 3.62, 2, 4);
-  creeper(k, 3, 4.6, F + H + 0.2, 0.42, 1.5, 5);
-  k.deco(3, 0.14, 2.2, VINE[0], 8.4, F + H + 0.5, 2.2);
-  k.lamps.push({ x: -6, y: 2.2, z: 0, i: 2.5, night: true });
-});
+}
+
+/**
+ * A silver aeroplane that came down long ago and broke in two. Both halves can be run through, and one wing is a ramp
+ * up to the roof. It lies along x, nose to the west. 28 m by 24.
+ */
+piece(
+  'Landmarks',
+  'ground',
+  'Crashed plane',
+  { c: colour('#d9dfe6'), trim: colour('#e2483d') },
+  (k, { c: paint, trim }) => {
+    hull(k, paint, trim, -6.5, 0, 9, [[1.6, 1.4, 0, 2.05]], []);
+    hull(k, paint, trim, 6.5, 2, 8, [], [[-1.2, 1.4, 0, 2.05]]);
+    planeNose(k, paint, trim);
+    planeTail(k, paint, trim);
+    wings(k, paint, trim);
+    planeInsides(k, trim);
+    k.box(6.2, 0.5, 0.75, '#7a5a3c', 0.3, CABIN + TALL + 0.22, 0.95);
+    for (const [x, s] of [
+      [-1, 1],
+      [0.6, -1],
+      [1.8, 1],
+    ])
+      k.deco(0.16, 1.3, 0.16, '#7a5a3c', x, CABIN + TALL + 0.3, 0.95 + s * 0.5, { rx: s * 0.8 });
+    creeper(k, -9, -7, CABIN + TALL + 0.2, 1.62, 1.8, 3);
+    creeper(k, 6.8, 10.2, CABIN + TALL + 0.2, 3.62, 2, 4);
+    creeper(k, 3, 4.6, CABIN + TALL + 0.2, 0.42, 1.5, 5);
+    k.deco(3, 0.14, 2.2, VINE[0], 8.4, CABIN + TALL + 0.5, 2.2);
+    k.lamps.push({ x: -6, y: 2.2, z: 0, i: 2.5, night: true });
+  },
+);
 
 /**
  * The mine's engine with an open boxcar and a load of crates behind it, stopped for good. It stands along x on a track,
@@ -677,7 +715,7 @@ piece('Landmarks', 'ground', 'Ore train', { c: colour('#2f5a4c') }, (k, { c }) =
   const y = 0.5;
   const bogie = (x: number, n: number, r = 0.42) => {
     for (let i = 0; i < n; i++) {
-      for (const s of both) wheel(k, x + (i - (n - 1) / 2) * r * 2.3, y + 0.02, s * 1, r, 0.16, RED);
+      for (const side of both) wheel(k, x + (i - (n - 1) / 2) * r * 2.3, y + 0.02, side * 1, r, 0.16, RED);
     }
   };
   // The engine.
@@ -693,28 +731,28 @@ piece('Landmarks', 'ground', 'Ore train', { c: colour('#2f5a4c') }, (k, { c }) =
   k.off(0.9, 0.35, 0.9, IRON, -10.1, y + 3.1, 0);
   k.off(0.5, 0.6, 0.5, '#f2c14a', -8.4, y + 2.2, 0);
   for (let i = 0; i < 4; i++) k.deco(0.24, 0.7 - i * 0.14, 2 - i * 0.45, RED, -11.3 - i * 0.22, 0.12, 0);
-  for (const s of both) k.deco(3.2, 0.12, 0.12, TIN, -7.6, y, s * 1.12);
+  for (const side of both) k.deco(3.2, 0.12, 0.12, TIN, -7.6, y, side * 1.12);
   k.box(2.4, 0.2, 2.5, C.wood, -5.3, y + 0.5, 0);
   k.box(2.8, 0.25, 2.8, RED, -5.3, y + 3, 0);
   for (const i of both) {
     for (const j of both) k.off(0.16, 2.3, 0.16, c, -5.3 + i * 1.1, y + 0.7, j * 1.15);
   }
   k.off(0.16, 1, 2.2, c, -6.4, y + 0.7, 0);
-  for (const s of both) k.box(0.7, 0.55, 0.45, IRON, -5.3, 0, s * 1.5);
+  for (const side of both) k.box(0.7, 0.55, 0.45, IRON, -5.3, 0, side * 1.5);
   k.off(0.5, 0.9, 1.4, IRON, -6.1, y + 0.7, 0);
   k.deco(0.05, 0.3, 0.5, '#ff9a3c', -5.83, y + 0.9, 0, { glow: true });
   // The boxcar, its doors open on both sides.
   k.box(7.6, 0.25, 2.5, C.wood, 0.4, y + 0.45, 0);
   bogie(-1.9, 2);
   bogie(2.7, 2);
-  for (const s of both) {
-    k.wall('x', 0.4, s * 1.17, 7.6, 2.2, [[0, 2, 0, 2.05]], RED, y + 0.7, 0.16, CREAM);
-    k.box(1.2, 0.6, 0.5, IRON, 0.4, 0, s * 1.55);
-    k.deco(1.9, 2, 0.08, '#9c2e24', 2.4, y + 0.75, s * 1.32);
-    k.deco(1.9, 0.14, 0.05, CREAM, 2.4, y + 1.7, s * 1.38);
-    word(k, 'ORE', -1.9, y + 2, s * 1.27, 0.14, CREAM, s);
+  for (const side of both) {
+    k.wall('x', 0.4, side * 1.17, 7.6, 2.2, [[0, 2, 0, 2.05]], RED, y + 0.7, 0.16, CREAM);
+    k.box(1.2, 0.6, 0.5, IRON, 0.4, 0, side * 1.55);
+    k.deco(1.9, 2, 0.08, '#9c2e24', 2.4, y + 0.75, side * 1.32);
+    k.deco(1.9, 0.14, 0.05, CREAM, 2.4, y + 1.7, side * 1.38);
+    word(k, 'ORE', -1.9, y + 2, side * 1.27, 0.14, CREAM, side);
   }
-  for (const s of both) k.off(0.16, 2.2, 2.2, RED, 0.4 + s * 3.72, y + 0.7, 0);
+  for (const side of both) k.off(0.16, 2.2, 2.2, RED, 0.4 + side * 3.72, y + 0.7, 0);
   k.off(8, 0.22, 2.8, '#4a4f5c', 0.4, y + 2.9, 0);
   k.off(1.2, 1.1, 1.2, C.wood, 3, y + 0.7, -0.4);
   // The flatcar.
@@ -725,8 +763,9 @@ piece('Landmarks', 'ground', 'Ore train', { c: colour('#2f5a4c') }, (k, { c }) =
   k.deco(1.4, 0.16, 1.6, C.dark, 5.9, y + 1.5, 0.3);
   k.box(1.1, 0.95, 1.2, C.dark, 7.15, y + 0.7, 0.3);
   k.off(1.4, 1.9, 1.9, '#6f7a55', 10.5, y + 0.7, 0);
-  for (const s of both) k.box(1, 0.6, 0.45, IRON, 8.4, 0, s * 1.5);
+  for (const side of both) k.box(1, 0.6, 0.45, IRON, 8.4, 0, side * 1.5);
   for (const x of [-3.9, 4.7]) k.deco(1, 0.16, 0.16, IRON, x, y + 0.5, 0);
   k.deco(0.12, 1.5, 0.12, IRON, 10.5, y + 2.6, 0);
 });
+
 void yes;

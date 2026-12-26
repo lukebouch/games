@@ -3,17 +3,17 @@
 import { pack, unpack } from '../pieces/country.ts';
 import type { Level, Placed } from '../../../engine/level.ts';
 
-/**
- * Its middle, how high it is levelled to, how far beyond its edge the land is eased up or down to it to the north,
- * east, south and west, in metres, whether it is sand, and the pieces cleared off it, by where they stand.
- */
 export type Ground = {
   name: string;
+  /** Its middle, and how high it is levelled to. */
   x: number;
   z: number;
   y: number;
+  /** How far beyond its edge the land is eased up or down to it to the north, east, south and west, in metres. */
   rim: readonly [n: number, e: number, s: number, w: number];
+  /** Whether it is sand. */
   bare?: string;
+  /** The pieces cleared off it, by where they stand. */
   cleared: readonly (readonly [x: number, z: number])[];
 };
 /** How wide each is, both ways, in metres. */
@@ -414,7 +414,9 @@ export function cleared(l: Level, grounds: readonly Ground[] = GROUNDS): Level {
   const h = unpack(set.heights, w);
   const cover = unpack(set.cover, w);
   const colours = [...set.colours];
-  const paint = [...MOWN, ...RAKED].map(c => colours.push(c));
+  const paint = (stripes: readonly string[]) => stripes.map(c => colours.push(c));
+  const mown = paint(MOWN);
+  const raked = paint(RAKED);
   for (const g of grounds) {
     const r = WIDE / 2 + Math.max(...g.rim);
     for (let z = g.z - r; z < g.z + r; z++) {
@@ -423,7 +425,7 @@ export function cleared(l: Level, grounds: readonly Ground[] = GROUNDS): Level {
         const out = beyond(g, x, z);
         if (out === Infinity) continue;
         h[c] = eased(h[c], g.y * 2, out);
-        if (!out) cover[c] = paint[(g.bare ? 2 : 0) + ((x >> 1) & 1)];
+        if (!out) cover[c] = (g.bare ? raked : mown)[(x >> 1) & 1];
       }
     }
   }
@@ -431,10 +433,8 @@ export function cleared(l: Level, grounds: readonly Ground[] = GROUNDS): Level {
   const gone = new Set(grounds.flatMap(g => g.cleared.map(p => p.join())));
   const pieces: Placed[] = l.pieces.filter(p => !(LOOSE.has(p.piece) && gone.has(`${p.x},${p.z}`)));
   pieces[pieces.indexOf(land)] = { ...land, set: { ...land.set, heights: rows(h), cover: rows(cover), colours } };
+  if (!l.undergrowth) return { ...l, pieces };
   // No habitat of undergrowth.ts, so nothing comes up on it, but the seasons know it for grass (skies/dress.ts).
-  return {
-    ...l,
-    pieces,
-    ...(l.undergrowth ? { undergrowth: { ...l.undergrowth, ...Object.fromEntries(MOWN.map(c => [c, 'lawn'])) } } : {}),
-  };
+  const lawn = Object.fromEntries(MOWN.map(c => [c, 'lawn']));
+  return { ...l, pieces, undergrowth: { ...l.undergrowth, ...lawn } };
 }

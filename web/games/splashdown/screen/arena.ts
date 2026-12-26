@@ -1,4 +1,5 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
+import { Director, type Runner } from '../../../engine/director.ts';
 import { atGate, seat } from '../../../engine/coaster.ts';
 import { Climb } from '../../../kit/three/climb.ts';
 import { Between } from '../../../kit/net/between.ts';
@@ -62,7 +63,7 @@ import { NAMES, kindOf } from '../gear.ts';
 import { island } from '../island-file.ts';
 import { buildLevel } from '../level.ts';
 import { picture } from '../pictures.ts';
-import type { Own, View } from '../protocol.ts';
+import { ABOARD, AIR as AIR_STRIDE, type Own, type View } from '../protocol.ts';
 import { ride } from '../ride.ts';
 import { NAME, TOGETHER, type Settings } from '../rules.ts';
 import { DAYS } from '../skies/days.ts';
@@ -997,26 +998,39 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
     const k2 = far ? 1 : Math.min(1, dt * 9), seen = clamp(b.pitch * 0.7 - 0.04 + op, -K.MAX_PITCH, K.MAX_PITCH) - b.pitch * 0.7 + 0.04;
     aim(b.yaw, b.pitch * 0.7 - 0.04, k2, k2, oy, seen);
   }
-  /** Over the whole field, or behind one player. Left alone, it mostly looks over the whole field, now and then dropping in behind a person playing, never a robot unless only robots are. */
+  const director = new Director();
   function watch(now: number, dt: number) {
-    if (auto && now > hopAt) {
-      const up = snap!.players.filter(p => !(p.f & K.AWAY) && bodies.get(p.id)?.shown && bodies.get(p.id)!.out < 0);
-      const people = up.filter(p => !isRobot(p.id)), pool = people.length ? people : up;
-      // Long looks at everything; between them a spell behind someone, whoever just did something if they're worth watching, else whoever it has been behind least lately.
-      let next = 0;
-      if (watching === 0 && pool.length) {
-        const hot = pool.find(p => p.id === watched && now - focusAt < 6);
-        next = (hot ?? pool.reduce((a, b) => (droppedIn.get(a.id) ?? 0) <= (droppedIn.get(b.id) ?? 0) ? a : b)).id;
-        droppedIn.set(next, now);
+    const v = snap!, before = watching;
+    if (now >= hopAt) {
+      hopAt = now + .25;
+      const up: Runner[] = [];
+      const ring = circleOf(v.ring, ringLeft());
+      const passengers = new Set<number>(), jumping = new Set<number>();
+      for (let i = 0; i < v.aboard.length; i += ABOARD) passengers.add(v.aboard[i]);
+      for (let i = 0; i < v.air.length; i += AIR_STRIDE) jumping.add(v.air[i]);
+      const grounded = (id: number) => !passengers.has(id) && !jumping.has(id);
+      for (const p of v.players) {
+        const b = bodies.get(p.id);
+        if (!b?.shown || b.out >= 0 || p.f & K.AWAY) continue;
+        const { x, y, z, yaw } = b;
+        up.push({ id: p.id, team: p.team, x, y, z, yaw,
+          danger: grounded(p.id) && Math.hypot(x - ring.x, z - ring.z) > ring.r - 4 });
       }
-      watching = next; hopAt = now + (next ? 12 : 22);
+      if (auto && v.phase !== 'over') watching = v.phase === 'play' ? director.choose(now, up, now - focusAt < 4 ? watched : 0,
+        (p, q) => grounded(p.id) && grounded(q.id) && sees(world!, p.x, p.y + 1.4, p.z, q.x, q.y + 1.4, q.z)) : 0;
+      const shot = !watching ? 'Field view' : !auto ? 'Player cam' : passengers.has(watching) ? 'In flight' : jumping.has(watching) ? 'Dropping in' : director.caption;
+      ctx.broadcast?.({ phase: v.phase, focus: watching, teams: v.teams, title: shot + ' · ' + v.players.filter(p => p.f & K.ALIVE).length + ' left',
+        field: { w: world!.w, d: world!.d, ring, initialRadius: v.ring.r },
+        rows: v.players.map(p => {
+          const b = up.find(a => a.id === p.id);
+          return { id: p.id, name: hud.name(p.id), color: colorOf(p), x: b?.x, z: b?.z,
+            out: !(p.f & K.ALIVE), stat: p.splats + ' soaked' };
+        }) });
     }
     const b = watching ? bodies.get(watching) : undefined;
-    if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt); }
+    if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt, watching !== before); }
     else flyOver(now, dt);
   }
-  /** When the camera last dropped in behind each player, so it takes turns among them. */
-  const droppedIn = new Map<number, number>();
   /** Where the water of a shot comes from now: the end of the gun it left, while whoever fired it still has it up. */
   function spout(s: { by: number; mine: boolean; gun: G.Gun; sentry?: boolean }) {
     if (s.sentry) return null;

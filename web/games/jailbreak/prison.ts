@@ -284,6 +284,7 @@ export function prison(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own>
     if (fill && hp >= 0) { fill.style.width = `${Math.round(clamp(hp, 0, 1) * 100)}%`; fill.className = hp < 0.35 ? 'low' : ''; }
   }
 
+  let cutAt = 0, focus = 0;
   // ---- what the server says ----
   function view(m: G.View, o: G.Own) {
     const was = snap;
@@ -293,8 +294,19 @@ export function prison(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own>
     const me = m.players.find(p => p.id === myId), lv = me?.level ?? 0;
     if (lv !== level) { level = lv; world.setLevel(level); }
     for (const e of m.events) happen(e);
-    if (was?.phase === 'ready' && m.phase === 'play') say('Farm wheat with your hoe, then sell it to the Trader in the hall.', true, 5);
+    if (!spectating && was?.phase === 'ready' && m.phase === 'play') say('Farm wheat with your hoe, then sell it to the Trader in the hall.', true, 5);
     ctx.clock(m.phase === 'play' && me ? `$${o.money} · ${L.roomAt(me)}` : '');
+    if (spectating) {
+      const priority = (p: G.Inmate) => p.y < 0 ? 100 - p.y : L.inArena(p) ? 75 : L.pastLine(p) ? 50 : p.level * 5 + (p.swing > 0 ? 2 : 0);
+      const up = m.players.filter(p => !p.dead).sort((a, b) => priority(b) - priority(a) || Number(a.id === focus) - Number(b.id === focus));
+      if (arrived >= cutAt || !up.some(p => p.id === focus)) {
+        focus = up[0]?.id ?? 0;
+        cutAt = arrived + 6;
+      }
+      const front = up.find(p => p.id === focus);
+      ctx.broadcast?.({ phase: m.phase, title: front ? L.roomAt(front) : 'Prison yard', focus,
+        rows: m.players.map(p => ({ id: p.id, name: who(p.id), color: p.color, stat: 'Card ' + p.level + ' · ' + p.kills + ' kills', out: p.dead })) });
+    }
     ctx.marks(new Map(m.players.map(s => [s.id, { out: s.dead, note: '' }])));
     intro.show(m.phase === 'ready' ? Math.ceil(m.left) : null);
     card.show(m.phase === 'over' ? { title: m.won ? `${m.escapee} escaped!` : 'Still locked up', rows: m.players.map(s => ({ id: s.id, name: who(s.id), color: s.color, kills: s.kills })) } : null);
@@ -315,7 +327,7 @@ export function prison(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own>
       case 'harvest': case 'mined': if (mine) { play(S.pick, e.x); float(e.text, e.x, e.y, '#8ef06a', false, 1); } break;
       case 'smelted': if (mine) { play(S.open, e.x); say(e.text); } break;
       case 'deal': if (mine) { play(e.ok ? S.pick : S.ouch); say(e.text, e.ok); } break;
-      case 'boss': play(S.slam(true)); say('The Warden! Beat him for the escape key.', true, 3.5); break;
+      case 'boss': play(S.slam(true)); say(spectating ? 'The Warden has the escape key!' : 'The Warden! Beat him for the escape key.', true, 3.5); break;
       case 'key': if (mine) play(S.level); if (mine) say('You got the ESCAPE KEY! Go out the door in the top wall of the Warden’s room, into town. Get a disguise, then the car keys and gas, and drive away!', true, 8); break;
       case 'won': play(S.level); break;
       case 'drive': play(S.open); say(mine ? 'You start the car and drive off down the highway. FREE!' : `${who(e.id)} drove off in the getaway car!`, true, 6); break;
@@ -430,8 +442,12 @@ export function prison(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own>
       if (behind) world.behind(mine.x, body.z, mine.y, yaw, pitch, L.blocks(level)); else world.eyes(mine.x, body.z, mine.y, yaw, pitch);
       mine.fig.root.visible = behind;
     } else {
-      const all = [...inmates.values()];
-      if (all.length) world.above(all.reduce((s, a) => s + a.x, 0) / all.length, all.reduce((s, a) => s + a.y, 0) / all.length);
+      const front = inmates.get(focus);
+      if (front) world.above(front.x, front.y, true);
+      else if (inmates.size) {
+        const all = [...inmates.values()];
+        world.above(all.reduce((s, a) => s + a.x, 0) / all.length, all.reduce((s, a) => s + a.y, 0) / all.length);
+      }
     }
     // Your own hand, and what it holds.
     const handWant = firstPerson && body && !body.dead ? `${body.held}` : '';

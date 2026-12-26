@@ -1,3 +1,4 @@
+import type { Coverage } from './broadcast.tsx';
 import type { Bench, GameInfo, Person, Settings, Tune, Wire } from '../protocol.ts';
 import type { Ears } from '../../kit/proximity.ts';
 import type { Tutorial } from './tutorial.ts';
@@ -39,6 +40,8 @@ export type GameContext = {
   myId: number;
   /** Someone looking on with no part in the match. Nothing they send arrives: show no controls, and a view worth putting on a big screen. */
   spectating: boolean;
+  /** TV only. Use only information this spectator already sees. */
+  broadcast?: (view: Coverage) => void;
   quick?: boolean;
   /** Signed in to the admin page, so the server lets them do what only admins may. */
   admin: boolean;

@@ -163,6 +163,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const m = maps[v.map];
     ctx.clock(v.phase === 'play' ? `${mmss(v.left)} · ${own.delivered} of ${v.target} stolen` : '');
     const note = (id: number) => (id === v.guard.id ? 'guard' : { free: '', jailed: 'caught' }[v.thieves.find(t => t.id === id)?.status ?? 'free']);
+    ctx.broadcast?.({ phase: v.phase, title: 'Guard view · ' + own.delivered + '/' + v.target + ' stolen',
+      rows: ctx.players().map(p => ({ id: p.id, name: p.name, color: p.color, stat: note(p.id) || (v.thieves.some(t => t.id === p.id) ? 'Raccoon' : 'Watching') })) });
     ctx.marks(new Map(ctx.players().map(p => [p.id, { note: note(p.id) || (v.guard.id === p.id || v.thieves.some(t => t.id === p.id) ? '' : 'watching'), out: v.thieves.find(t => t.id === p.id)?.status === 'jailed' }])));
     arm(v, own);
     intro.show(v.phase === 'intro' ? { role, map: m.name, target: v.target, many: v.thieves.length > 1, with: device() } : null);

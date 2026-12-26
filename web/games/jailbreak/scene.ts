@@ -228,9 +228,15 @@ export class World {
     this.cam.lookAt(x + dx * HIT_REACH, y + 1.62 + dy * HIT_REACH, z + dz * HIT_REACH);
   }
   /** Looking down on everyone, for spectators: the roof comes off for them. */
-  above(x: number, z: number) {
+  above(x: number, z: number, following = false) {
     this.roof.visible = false;
-    this.cam.position.set(x, 26, z + 18);
+    if (following) {
+      // Leave room to see the next doorway while keeping the subject inside the frame.
+      const margin = Math.min(14, 8 * this.cam.aspect);
+      x = Math.max(margin, Math.min(W - margin, x));
+      z = Math.max(TOP + 13, Math.min(H - 9, z));
+    }
+    this.cam.position.set(x, following ? 18 : 26, z + (following ? 9 : 18));
     this.cam.lookAt(x, 0, z);
   }
   /** Your own hand, in front of the camera, holding something or nothing. */

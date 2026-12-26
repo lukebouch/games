@@ -1,4 +1,5 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
+import { Director, type Runner } from '../../engine/director.ts';
 import { atGate, seat } from '../../engine/coaster.ts';
 import { Climb } from '../../kit/three/climb.ts';
 import { Between } from '../../kit/net/between.ts';
@@ -1166,26 +1167,35 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const k2 = far ? 1 : Math.min(1, dt * 9), seen = clamp(b.pitch * 0.7 - 0.04 + op, -K.MAX_PITCH, K.MAX_PITCH) - b.pitch * 0.7 + 0.04;
     aim(b.yaw, b.pitch * 0.7 - 0.04, k2, k2, oy, seen);
   }
-  /** Over the whole field, or behind one player. Left alone, it mostly looks over the whole field, now and then dropping in behind a person playing, never a robot unless only robots are. */
+  const director = new Director();
   function watch(now: number, dt: number) {
-    if (auto && now > hopAt) {
-      const up = snap!.players.filter(p => !(p.f & K.AWAY) && bodies.get(p.id)?.shown && bodies.get(p.id)!.out < 0);
-      const people = up.filter(p => !isRobot(p.id)), pool = people.length ? people : up;
-      // Long looks at everything; between them a spell behind someone, whoever just did something if they're worth watching, else whoever it has been behind least lately.
-      let next = 0;
-      if (watching === 0 && pool.length) {
-        const hot = pool.find(p => p.id === watched && now - focusAt < 6);
-        next = (hot ?? pool.reduce((a, b) => (droppedIn.get(a.id) ?? 0) <= (droppedIn.get(b.id) ?? 0) ? a : b)).id;
-        droppedIn.set(next, now);
+    const v = snap!, before = watching;
+    if (now >= hopAt) {
+      hopAt = now + .25;
+      const up: Runner[] = [];
+      for (const p of v.players) {
+        const b = bodies.get(p.id);
+        if (!b?.shown || b.out >= 0 || p.f & K.AWAY) continue;
+        const { x, y, z, yaw } = b;
+        up.push({ id: p.id, team: p.team, x, y, z, yaw,
+          carrier: v.flags?.some(f => f.by === p.id), hill: !!v.hill && inZone(world!.zone, x, y, z) });
       }
-      watching = next; hopAt = now + (next ? 12 : 22);
+      if (auto && v.phase !== 'over') watching = v.phase === 'play' ? director.choose(now, up, now - focusAt < 4 ? watched : 0,
+        (p, q) => !exploring && sees(world!, p.x, p.y + 1.4, p.z, q.x, q.y + 1.4, q.z)) : 0;
+      const shot = !watching ? 'Field view' : auto ? director.caption : 'Player cam';
+      ctx.broadcast?.({ phase: v.phase, focus: watching, teams: v.teams, title: v.phase === 'switch' ? 'Switching sides' : shot,
+        field: { w: world!.w, d: world!.d, hill: v.hill && world!.zone,
+          flags: v.flags?.flatMap((f, i) => f.state === 'carried' ? [] : [{ x: f.p[0], z: f.p[2], color: G.TEAM_COLORS[i] }]) },
+        rows: v.players.map(p => {
+          const b = up.find(a => a.id === p.id);
+          return { id: p.id, name: hud.name(p.id), color: colorOf(p), x: b?.x, z: b?.z, carrier: b?.carrier,
+            out: !(p.f & K.ALIVE), stat: (b?.carrier ? 'Flag · ' : '') + (v.flags ? p.score + ' captures · ' : v.hill && !v.round ? Math.floor(p.score) + 's · ' : '') + p.splats + ' splats' };
+        }) });
     }
     const b = watching ? bodies.get(watching) : undefined;
-    if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt); }
+    if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt, watching !== before); }
     else flyOver(now, dt);
   }
-  /** When the camera last dropped in behind each player, so it takes turns among them. */
-  const droppedIn = new Map<number, number>();
   function paintThings(now: number, dt: number, blur: number) {
     const t = field.things, r = t.rig, w = world!;
     const warm = night && peers();

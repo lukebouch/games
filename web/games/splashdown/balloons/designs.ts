@@ -1,5 +1,5 @@
-// What a balloon can look like, as far as the match has to know: which there are and how each is shaped. How they are
-// drawn is in models/.
+// What a balloon can look like, as far as the match has to know: which there are and how each is shaped. What is on
+// the cloth of each is in looks.ts.
 import { ROUND, type Fat } from './told.ts';
 
 /** In the order the view numbers them, so add to the end. */

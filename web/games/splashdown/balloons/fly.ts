@@ -86,7 +86,7 @@ const BURNER = 0.088;
 const MIXES = 0.65;
 const VENT = 0.3;
 /** Seconds the burner goes on for with all its gas. */
-export const GAS = 52;
+const GAS = 52;
 /** How far under what it needs one that is tied down is kept warm, and one that has been left standing. */
 const WARM = 0.025;
 const IDLE = 0.13;
@@ -285,12 +285,15 @@ export function fly(w: World, was: Balloon, burn: boolean, vent: boolean, { tide
   if (snow) carry(q, snow, 5 * TICK * (snow.deep < 1 ? snow.deep : 1));
   const stuckSideways = goAlong(w, q);
   const stuckUnder = goUp(w, q, top);
-  // Only while it would go on if it could.
-  if ((stuckSideways || stuckUnder) && (!q.down || over > -0.03)) q.jam++;
-  else if (!q.off) q.jam = Math.max(0, q.jam - 6);
+  jams(q, stuckSideways || stuckUnder, over);
   sways(q, pullX, pullZ);
   turns(q, has);
   return q;
+}
+/** Counts how long it has been stuck, though only while it would go on if it could. */
+function jams(q: Balloon, stuck: boolean, over: number) {
+  if (stuck && (!q.down || over > -0.03)) q.jam++;
+  else if (!q.off) q.jam = Math.max(0, q.jam - 6);
 }
 /** What the burner puts into it, and what it loses. */
 function heat(q: Balloon, need: number, burn: boolean, vent: boolean) {

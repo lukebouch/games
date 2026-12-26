@@ -126,5 +126,3 @@ export function steer(w: World, q: Balloon, c: Course, now: number): number {
   }
   return hold(q, c.y);
 }
-/** Seconds of gas it has left, burning no more than it must. */
-export const lasts = (q: Balloon) => (q.gas * 200) / (1 + q.holes * 0.3);

@@ -21,7 +21,7 @@ const SPLAT = 1.05;
 /** The flame's light through it, for each share of it. */
 const WARM = [1.15, 0.78, 0.42] as const;
 /** How big the cubes are far off, and from how far, in metres. */
-export const COARSE = 1;
+const COARSE = 1;
 export const FAR = 210;
 
 export class Bag {

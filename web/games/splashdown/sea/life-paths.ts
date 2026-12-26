@@ -70,48 +70,72 @@ export type Want = {
   /** Somewhere it goes by on its way. */ by?: readonly [x: number, y: number, z: number];
 };
 
-const cubic = (a: number, b: number, c: number, d: number, t: number) =>
-  b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+/** How many places it is drawn through, and how many it is then reckoned in to come out even. */
+const CORNERS = 8;
+const FINE = 256;
 /**
  * One go at a round. Null if it would meet something, when another `go` is worth a try: each is of another shape, and
  * smaller.
  */
 export function round(w: World, o: Want, go = 0): Round | null {
-  const n = 8;
+  const corners = cornersOf(w, o, go);
+  if (!corners) return null;
+  const line = smoothed(corners);
+  const at = new Float32Array(STEPS * WIDE);
+  const long = line.run[FINE];
+  const middle = walked(w, o, line, at);
+  if (!middle) return null;
+  easeRoom(at, long);
+  return { at, long, ...middle, r: reachOf(at, middle) };
+}
+/** The places a round goes by, three numbers each, or null where the sea is too shallow for it. */
+function cornersOf(w: World, o: Want, go: number): number[] | null {
   const r = (i: number) => hash(i, o.seed * 7 + go, 301);
   const size = o.r * (1 - 0.09 * (go % 8));
   const turn = r(90) * Math.PI * 2;
   const flat = 0.6 + 0.4 * r(91);
   const p: number[] = [];
   const top = { y: 0 };
-  for (let i = 0; i < n; i++) {
-    let x: number, y: number, z: number;
+  for (let i = 0; i < CORNERS; i++) {
     if (o.by && i === 0) {
-      [x, y, z] = o.by;
-    } else {
-      const a = turn + (i / n) * Math.PI * 2;
-      const d = size * (0.62 + 0.38 * r(i)) + (o.by ? 0 : (r(92) - 0.5) * size * 0.3);
-      const u = Math.cos(a) * d;
-      const v = Math.sin(a) * d * flat;
-      x = o.x + u * Math.cos(turn) - v * Math.sin(turn);
-      z = o.z + u * Math.sin(turn) + v * Math.cos(turn);
-      const deep = depthAt(w, x, z, top);
-      if (deep < o.tall * 2 + 0.3) return null;
-      const from = top.y - deep + Math.max(o.low, o.tall + 0.1);
-      const to = Math.min(top.y - o.tall - 0.3, top.y - deep + o.high);
-      y = o.under === undefined ? from + Math.max(0, to - from) * r(i + 20) : top.y - o.under * (0.7 + 0.6 * r(i + 20));
-      y = Math.max(y, Math.min(from, to));
-      // Over whatever stands here, if there is a way over it.
-      for (let up = 0; up < 6 && !free(w, x, y, z, o.wide, o.tall); up++) y += 0.9;
+      p.push(...o.by);
+      continue;
     }
-    p.push(x, y, z);
+    const a = turn + (i / CORNERS) * Math.PI * 2;
+    const d = size * (0.62 + 0.38 * r(i)) + (o.by ? 0 : (r(92) - 0.5) * size * 0.3);
+    const u = Math.cos(a) * d;
+    const v = Math.sin(a) * d * flat;
+    const x = o.x + u * Math.cos(turn) - v * Math.sin(turn);
+    const z = o.z + u * Math.sin(turn) + v * Math.cos(turn);
+    const deep = depthAt(w, x, z, top);
+    if (deep < o.tall * 2 + 0.3) return null;
+    p.push(x, heightAt(w, o, { x, z, bed: top.y - deep, top: top.y }, r(i + 20)), z);
   }
-  // Smoothly through them, and then evenly along that.
-  const fine = 256;
-  const all = new Float32Array(fine * 3);
-  const run = new Float32Array(fine + 1);
-  for (let i = 0; i < fine; i++) {
-    const u = (i / fine) * n;
+  return p;
+}
+type Water = { x: number; z: number; bed: number; top: number };
+/** How high it goes by a place in the sea. `chance` is from 0 to 1. */
+function heightAt(w: World, o: Want, { x, z, bed, top }: Water, chance: number): number {
+  const from = bed + Math.max(o.low, o.tall + 0.1);
+  const to = Math.min(top - o.tall - 0.3, bed + o.high);
+  let y = o.under === undefined ? from + Math.max(0, to - from) * chance : top - o.under * (0.7 + 0.6 * chance);
+  y = Math.max(y, Math.min(from, to));
+  // Over whatever stands here, if there is a way over it.
+  for (let up = 0; up < 6 && !free(w, x, y, z, o.wide, o.tall); up++) y += 0.9;
+  return y;
+}
+
+/** FINE places three numbers each, and how far along each is, in metres, the last of them being all the way round. */
+type Line = { all: Float32Array; run: Float32Array };
+const cubic = (a: number, b: number, c: number, d: number, t: number) =>
+  b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+/** A smooth line through the corners and back to the first. */
+function smoothed(p: readonly number[]): Line {
+  const n = CORNERS;
+  const all = new Float32Array(FINE * 3);
+  const run = new Float32Array(FINE + 1);
+  for (let i = 0; i < FINE; i++) {
+    const u = (i / FINE) * n;
     const j = Math.floor(u);
     const t = u - j;
     for (let c = 0; c < 3; c++)
@@ -123,22 +147,28 @@ export function round(w: World, o: Want, go = 0): Round | null {
         t,
       );
   }
-  for (let i = 0; i < fine; i++) {
-    const j = (i + 1) % fine;
+  for (let i = 0; i < FINE; i++) {
+    const j = (i + 1) % FINE;
     run[i + 1] =
       run[i] + Math.hypot(all[j * 3] - all[i * 3], all[j * 3 + 1] - all[i * 3 + 1], all[j * 3 + 2] - all[i * 3 + 2]);
   }
-  const long = run[fine];
-  const at = new Float32Array(STEPS * WIDE);
-  let mx = 0;
-  let my = 0;
-  let mz = 0;
+  return { all, run };
+}
+
+type Spot = { x: number; y: number; z: number };
+/**
+ * Goes evenly along a line, and notes in `at` where that is and how much room there is. Gives the middle of it all, or
+ * null if anything is in its way.
+ */
+function walked(w: World, o: Want, { all, run }: Line, at: Float32Array): Spot | null {
+  const long = run[FINE];
+  const middle = { x: 0, y: 0, z: 0 };
   for (let i = 0, j = 0; i < STEPS; i++) {
     const s = (i / STEPS) * long;
     while (run[j + 1] < s) j++;
     const t = (s - run[j]) / (run[j + 1] - run[j] || 1);
     const a = j * 3;
-    const b = ((j + 1) % fine) * 3;
+    const b = ((j + 1) % FINE) * 3;
     const q = i * WIDE;
     const x = (at[q] = all[a] + (all[b] - all[a]) * t);
     const y = (at[q + 1] = all[a + 1] + (all[b + 1] - all[a + 1]) * t);
@@ -147,28 +177,34 @@ export function round(w: World, o: Want, go = 0): Round | null {
     // Halfway on to the next as well, or a thin post could stand between two.
     const m = (t * (run[j + 1] - run[j]) + run[j] + long / STEPS / 2) % long;
     let e = j;
-    while (run[e + 1] < m && e < fine - 1) e++;
+    while (run[e + 1] < m && e < FINE - 1) e++;
     if (!free(w, all[e * 3], all[e * 3 + 1], all[e * 3 + 2], o.wide, o.tall)) return null;
     at[q + 3] = Math.max(o.wide, ROOMS.find(k => k > o.wide && free(w, x, y, z, k, Math.min(k, 1.2) * 0.8)) ?? 0);
     at[q + 4] = Math.max(o.tall, Math.min(at[q + 3], 1.2) * 0.8 * (at[q + 3] > o.wide ? 1 : 0));
-    mx += x / STEPS;
-    my += y / STEPS;
-    mz += z / STEPS;
+    middle.x += x / STEPS;
+    middle.y += y / STEPS;
+    middle.z += z / STEPS;
   }
-  // Room opens and closes gently, so that a shoal draws in before a gap and not at it.
-  for (let k = 0; k < 2; k++) {
+  return middle;
+}
+/** Has the room open and close gently, so that a shoal draws in before a gap and not at it. */
+function easeRoom(at: Float32Array, long: number) {
+  for (const back of [false, true]) {
     for (let i = 0; i < STEPS * 2; i++) {
       for (const c of [3, 4]) {
-        const a = (k ? STEPS * 2 - i : i) % STEPS;
-        const b = (a + (k ? 1 : STEPS - 1)) % STEPS;
+        const a = (back ? STEPS * 2 - i : i) % STEPS;
+        const b = (a + (back ? 1 : STEPS - 1)) % STEPS;
         at[a * WIDE + c] = Math.min(at[a * WIDE + c], at[b * WIDE + c] + (long / STEPS) * 0.5);
       }
     }
   }
+}
+/** How far from its middle a round goes. */
+function reachOf(at: Float32Array, { x, y, z }: Spot): number {
   let far = 0;
   for (let i = 0; i < STEPS; i++)
-    far = Math.max(far, Math.hypot(at[i * WIDE] - mx, at[i * WIDE + 1] - my, at[i * WIDE + 2] - mz));
-  return { at, long, x: mx, y: my, z: mz, r: far };
+    far = Math.max(far, Math.hypot(at[i * WIDE] - x, at[i * WIDE + 1] - y, at[i * WIDE + 2] - z));
+  return far;
 }
 /**
  * Where a round is `s` metres along it, into `out`: x, y, z, the room to a side and up, and which way it is going, as a

@@ -5,13 +5,13 @@ import { TICK } from '../../../shared/protocol.ts';
 import { ALIVE } from '../fight/messages.ts';
 import { TEAM_NAMES } from '../fight/numbers.ts';
 import { planeAt } from '../flight.ts';
-import type { Show } from '../parts.ts';
+import type { Mine, Show } from '../parts.ts';
 import { ABOARD, AIR, type View } from '../protocol.ts';
 import { today } from '../skies/today.ts';
 import { Outdoors } from './ambience.ts';
 import { closeness } from './closeness.ts';
 import { FINE, type Day } from './day.ts';
-import { unask, want } from './moments.ts';
+import { unask, want, type Moment } from './moments.ts';
 import { ears } from './player.ts';
 import { dark } from './wilds.ts';
 
@@ -94,28 +94,30 @@ export const showSound: Show = s => {
       ears.talk = !!s.radio();
       ears.fight = Math.max(0, ears.fight - (dt * Math.max(0.05, ears.fight)) / CALMS);
       ears.under = clamp(ears.under + (field.under ? dt : -dt) * 6, 0, 1);
+      ears.ring = ringNear(v, m, m ?? cam);
       soaked = field.under ? soaked + dt : 0;
       if (soaked > SOAKED) want('deep');
-      ears.ring =
-        v.phase === 'play' && v.ring && !m?.aboard && !m?.air
-          ? closeness(v.ring, left(), m ? m.x : cam.x, m ? m.z : cam.z)
-          : 0;
       mourning = Math.max(0, mourning - dt);
       if (mourning) want('lost');
       diving = !!m?.air && (m.air.open < 0.6 || -m.vy > (diving ? EASED : DIVE));
-      const how =
-        v.phase === 'ready' || m?.aboard ? 'plane' : m ? (m.air ? (diving ? 'fall' : 'canopy') : null) : aloft(v, cam);
+      const how = wayDown(v, m, cam);
       if (how) want(how);
-      else if (v.phase === 'play') {
-        let n = 0;
-        for (const p of v.players) {
-          if (p.f & ALIVE) n++;
-        }
-        if (n <= FEW && n > 1 && !v.aboard.length) want('last', 1 - (n - 2) / FEW);
-      }
+      else if (v.phase === 'play' && !v.aboard.length) fewLeft(v);
       outdoors.frame(dt, tick, ears.fight, ears.under, day);
     },
   };
+  /** How near the ring is to where they are, or 0 while there is none or they are on their way down. */
+  function ringNear(v: View, m: Mine | null, at: { x: number; z: number }) {
+    if (v.phase !== 'play' || !v.ring || m?.aboard || m?.air) return 0;
+    return closeness(v.ring, left(), at.x, at.z);
+  }
+  /** How they are on their way down, or null once they are. */
+  function wayDown(v: View, m: Mine | null, cam: { x: number; y: number; z: number }): Moment | null {
+    if (v.phase === 'ready' || m?.aboard) return 'plane';
+    if (!m) return aloft(v, cam);
+    if (!m.air) return null;
+    return diving ? 'fall' : 'canopy';
+  }
   /** Whoever watches is with someone on the way down, or in the plane. */
   function aloft(v: View, cam: { x: number; y: number; z: number }) {
     if (v.aboard.length >= ABOARD) {
@@ -130,3 +132,11 @@ export const showSound: Show = s => {
     return null;
   }
 };
+/** It turns tense when there are only a few left, and more so with each that goes. */
+function fewLeft(v: View) {
+  let n = 0;
+  for (const p of v.players) {
+    if (p.f & ALIVE) n++;
+  }
+  if (n <= FEW && n > 1) want('last', 1 - (n - 2) / FEW);
+}

@@ -1,10 +1,8 @@
 // All there is to pick up in a match: what the island was dealt, what people drop, who takes what and in place of what,
 // and where robots go looking for it.
 import { isRobot } from '../../kit/robots.ts';
-import { TICK } from '../../shared/protocol.ts';
 import { fixed } from '../../shared/delta.ts';
-import { AFLOAT, sees, sunk } from '../../engine/world.ts';
-import { inRing } from './fight/ring.ts';
+import { sees } from '../../engine/world.ts';
 import * as P from './fight/guns.ts';
 import * as K from './fight/messages.ts';
 import * as G from './fight/numbers.ts';
@@ -37,47 +35,15 @@ import {
 import type { Splashdown } from './match.ts';
 import { LOOT } from './places.ts';
 import type { Own } from './protocol.ts';
-import { Roam } from './roam.ts';
+import { Quests } from './finds/quests.ts';
+import { columnOf, inSquare, rowOf } from './finds/squares.ts';
 import * as R from './rules.ts';
 import { kindIn } from './slots.ts';
 import { DAYS } from './twists/days.ts';
 
 /** The most dropped things kept, oldest gone first. */
 const LITTER = 120;
-/** How far off robots notice finds, in metres, and how far with no water left. */
-const NOTICE = 80;
-const DRY = 160;
-/** Ticks for which a robot thinks no more of something it could not get to. */
-const FORGET = 90 / TICK;
-/** A number for where something lies, never 0. */
-const markOf = ([x, , z]: readonly [number, number, number]) =>
-  1 + Math.round((x + 500) * 10) * 10000 + Math.round((z + 500) * 10);
-/** Static 2D spatial index over LOOT so proximity lookups don't scan all 318 spots. */
-const LOOT_CELL = 16;
-const LOOT_GRID = (() => {
-  let x0 = Infinity;
-  let x1 = -Infinity;
-  let z0 = Infinity;
-  let z1 = -Infinity;
-  for (const [x, , z] of LOOT) {
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (z < z0) z0 = z;
-    if (z > z1) z1 = z;
-  }
-  const nx = Math.max(1, Math.floor((x1 - x0) / LOOT_CELL) + 1);
-  const nz = Math.max(1, Math.floor((z1 - z0) / LOOT_CELL) + 1);
-  const cells: (number[] | undefined)[] = new Array(nx * nz);
-  for (let i = 0; i < LOOT.length; i++) {
-    const cx = Math.floor((LOOT[i][0] - x0) / LOOT_CELL);
-    const cz = Math.floor((LOOT[i][2] - z0) / LOOT_CELL);
-    const c = cz * nx + cx;
-    const a = cells[c];
-    if (a) a.push(i);
-    else cells[c] = [i];
-  }
-  return { x0, z0, nx, nz, cells };
-})();
+/** Something to be picked up, and how many balls or how many of it there are. */
 type Lying = { kind: Kind; n: number; p: readonly [x: number, y: number, z: number]; far?: true; take(): void };
 
 export class Finds {
@@ -87,12 +53,7 @@ export class Finds {
   /** Who wears a raincoat. */
   readonly smocks = new Set<number>();
   private readonly m: Splashdown;
-  private readonly roams = new Roam();
-  /**
-   * What each robot is set on picking up, by markOf, until when it tries, and what it has given up on, with when it may
-   * think of it again.
-   */
-  private readonly minds = new Map<number, { at: number; idx: number; till: number; not: Map<number, number> }>();
+  private readonly quests: Quests;
   private made = 0;
   /** The last thing each person picked up. */
   private got = new Map<number, NonNullable<Own['got']>>();
@@ -101,6 +62,7 @@ export class Finds {
   constructor(m: Splashdown, loot: number[]) {
     this.m = m;
     this.loot = loot;
+    this.quests = new Quests(m, this);
   }
   view() {
     return { smocks: [...this.smocks], loot: (this.seen ??= fixed([...this.loot])), dropped: this.dropped };
@@ -123,32 +85,38 @@ export class Finds {
   /** How many balls a gun nobody has had yet comes with, or how many there are of what is thrown or set down. */
   loaded(kind: Kind) {
     const gun = GUN_OF[kind];
-    return gun === undefined ? (isPocketed(kind) ? POCKET[kind].n : 0) : roundsOf(gun, isGold(kind));
+    if (gun !== undefined) return roundsOf(gun, isGold(kind));
+    return isPocketed(kind) ? POCKET[kind].n : 0;
+  }
+  /** What still lies at one of LOOT. */
+  private dealt(i: number, kind: Kind, n: number): Lying {
+    return {
+      kind,
+      n,
+      p: LOOT[i],
+      take: () => {
+        this.loot[i] = 0;
+        this.seen = null;
+      },
+    };
+  }
+  private left(f: Find, n: number): Lying {
+    return {
+      kind: f.kind,
+      n,
+      p: f.p,
+      take: () => {
+        this.dropped = this.dropped.filter(o => o !== f);
+      },
+    };
   }
   *lying(): Generator<Lying> {
     for (let i = 0; i < this.loot.length; i++) {
-      if (this.loot[i]) {
-        const kind = KINDS[this.loot[i] - 1];
-        yield {
-          kind,
-          n: this.loaded(kind),
-          p: LOOT[i],
-          take: () => {
-            this.loot[i] = 0;
-            this.seen = null;
-          },
-        };
-      }
+      if (!this.loot[i]) continue;
+      const kind = KINDS[this.loot[i] - 1];
+      yield this.dealt(i, kind, this.loaded(kind));
     }
-    for (const f of this.dropped)
-      yield {
-        kind: f.kind,
-        n: f.n ?? this.loaded(f.kind),
-        p: f.p,
-        take: () => {
-          this.dropped = this.dropped.filter(o => o !== f);
-        },
-      };
+    for (const f of this.dropped) yield this.left(f, f.n ?? this.loaded(f.kind));
     for (const q of this.m.having('lies')) {
       for (const f of q.lies()) yield { ...f, n: this.loaded(f.kind) };
     }
@@ -161,22 +129,26 @@ export class Finds {
    */
   wants(p: Player, { kind, n, far }: { kind: Kind; n: number; far?: true }) {
     const bot = isRobot(p.id);
-    const b = p.body as Jumper;
-    const bag = P.bagOf(p.weapon);
-    const gun = GUN_OF[kind];
     if (bot && far) return false;
-    if (gun !== undefined) {
-      const h = bag.find(h => h.gun === gun);
-      if (!n || (bot && gun === G.RPG)) return false;
-      return !h
-        ? taken(p) < SLOTS && !(bot && bag.length >= ROBOT.guns)
-        : (isGold(kind) && !h.gold) || h.spare < (bot ? LOAD[gun] : most(gun));
-    }
-    if (kind === 'paint') return bag.some(h => (bot ? h.spare < LOAD[h.gun] : h.spare <= most(h.gun) - LOAD[h.gun]));
-    if (isPocketed(kind))
-      return hasRoom(p, kind) && !(bot && (kind === 'pad' || (!manyOf(p, kind) && kindsOf(p).length >= ROBOT.kinds)));
+    const gun = GUN_OF[kind];
+    if (gun !== undefined) return this.wantsGun(p, gun, isGold(kind), n);
+    if (kind === 'paint')
+      return P.bagOf(p.weapon).some(h => (bot ? h.spare < LOAD[h.gun] : h.spare <= most(h.gun) - LOAD[h.gun]));
+    if (isPocketed(kind)) return hasRoom(p, kind) && !(bot && this.leaves(p, kind));
     if (kind === 'smock') return !this.smocks.has(p.id);
-    return !bot && isWorn(kind) && !b[kind];
+    return !bot && isWorn(kind) && !(p.body as Jumper)[kind];
+  }
+  private wantsGun(p: Player, gun: G.Gun, gold: boolean, n: number) {
+    const bot = isRobot(p.id);
+    const bag = P.bagOf(p.weapon);
+    if (!n || (bot && gun === G.RPG)) return false;
+    const h = bag.find(h => h.gun === gun);
+    if (!h) return taken(p) < SLOTS && !(bot && bag.length >= ROBOT.guns);
+    return (gold && !h.gold) || h.spare < (bot ? LOAD[gun] : most(gun));
+  }
+  /** Whether a robot has no use for it, or has enough sorts of thing already. */
+  private leaves(p: Player, kind: Pocketed) {
+    return kind === 'pad' || (!manyOf(p, kind) && kindsOf(p).length >= ROBOT.kinds);
   }
   /** What they have in hand, a gun or a kind of thing, by the last they did or by `k`. */
   private hand(p: Player, k: K.Control = p.inbox.held): Pocketed | null {
@@ -188,73 +160,39 @@ export class Finds {
    * hand if there is no room, else whatever they want.
    * Their only gun never goes for something that can't be fired, so nobody is left without one.
    */
-  *takes(p: Player, asked: boolean, k?: K.Control) {
-    const b = p.body;
-    const bx = b.x;
-    const by = b.y;
-    const bz = b.z;
+  takes(p: Player, asked: boolean, k?: K.Control): Lying[] {
+    const { x, y, z } = p.body;
+    const all: Lying[] = [];
     const bag = P.bagOf(p.weapon);
     const stuck = asked && taken(p) >= SLOTS && bag.length < 2 && !this.hand(p, k);
     const fits = (kind: Kind, n: number, far?: true) => {
+      if (!asked) return this.wants(p, { kind, n, far });
       const gun = GUN_OF[kind];
-      return asked
-        ? !(gun === undefined ? stuck || !isPocketed(kind) || manyOf(p, kind) > 0 : bag.some(h => h.gun === gun))
-        : this.wants(p, { kind, n, far });
+      return gun === undefined ? !stuck && isPocketed(kind) && !manyOf(p, kind) : !bag.some(h => h.gun === gun);
     };
-    const { x0, z0, nx, nz, cells } = LOOT_GRID;
-    const cx0 = Math.max(0, Math.floor((bx - R.REACH - x0) / LOOT_CELL));
-    const cx1 = Math.min(nx - 1, Math.floor((bx + R.REACH - x0) / LOOT_CELL));
-    const cz0 = Math.max(0, Math.floor((bz - R.REACH - z0) / LOOT_CELL));
-    const cz1 = Math.min(nz - 1, Math.floor((bz + R.REACH - z0) / LOOT_CELL));
-    for (let cz = cz0; cz <= cz1; cz++) {
-      for (let cx = cx0; cx <= cx1; cx++) {
-        const bin = cells[cz * nx + cx];
-        if (!bin) continue;
-        for (let j = 0; j < bin.length; j++) {
-          const i = bin[j];
-          const code = this.loot[i];
-          if (!code) continue;
-          const pos = LOOT[i];
-          if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3)
-            continue;
-          const kind = KINDS[code - 1];
+    for (let row = rowOf(z - R.REACH); row <= rowOf(z + R.REACH); row++) {
+      for (let column = columnOf(x - R.REACH); column <= columnOf(x + R.REACH); column++) {
+        for (const i of inSquare(column, row)) {
+          if (!this.loot[i] || !isAtFeet(p, LOOT[i])) continue;
+          const kind = KINDS[this.loot[i] - 1];
           const n = this.loaded(kind);
-          if (!fits(kind, n)) continue;
-          yield {
-            kind,
-            n,
-            p: pos,
-            take: () => {
-              this.loot[i] = 0;
-              this.seen = null;
-            },
-          };
+          if (fits(kind, n)) all.push(this.dealt(i, kind, n));
         }
       }
     }
     for (const f of this.dropped) {
-      const pos = f.p;
-      if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
+      if (!isAtFeet(p, f.p)) continue;
       const n = f.n ?? this.loaded(f.kind);
-      if (!fits(f.kind, n)) continue;
-      yield {
-        kind: f.kind,
-        n,
-        p: pos,
-        take: () => {
-          this.dropped = this.dropped.filter(o => o !== f);
-        },
-      };
+      if (fits(f.kind, n)) all.push(this.left(f, n));
     }
     for (const q of this.m.having('lies')) {
-      for (const f of q.lies(bx, by, bz, R.REACH)) {
-        const pos = f.p;
-        if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
+      for (const f of q.lies(x, y, z, R.REACH)) {
+        if (!isAtFeet(p, f.p)) continue;
         const n = this.loaded(f.kind);
-        if (!fits(f.kind, n, f.far)) continue;
-        yield { ...f, n };
+        if (fits(f.kind, n, f.far)) all.push({ ...f, n });
       }
     }
+    return all;
   }
   /** What at their feet they would only take if asked, the plainest first. */
   swaps(p: Player, k?: K.Control) {
@@ -267,49 +205,46 @@ export class Finds {
    * anything.
    */
   take(p: Player, k?: K.Control): boolean {
-    const b = p.body as Jumper;
-    for (const f of k ? this.swaps(p, k) : this.takes(p, false)) {
-      const { kind } = f;
-      const gun = GUN_OF[kind];
-      const had = P.bagOf(p.weapon).some(h => h.gun === gun);
-      const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
-      f.take();
-      // What they lack takes the place of what is in hand, once every slot is full.
-      const swap = !!k && taken(p) >= SLOTS;
-      const thing = swap ? this.hand(p, k) : null;
-      if (thing) {
-        this.lay(thing, f.p, manyOf(p, thing));
-        pocket(p, thing, 0);
-      }
-      if (gun !== undefined) this.takeGun(p, gun, isGold(kind), f.n, f.p, !!thing);
-      else if (kind === 'paint')
-        this.fill(
-          p,
-          P.bagOf(p.weapon).map(h => ({ ...h, spare: Math.min(most(h.gun), h.spare + LOAD[h.gun]) })),
-        );
-      else if (kind === 'smock') this.smocks.add(p.id);
-      else if (isPocketed(kind)) {
-        const out = swap && !thing ? this.disarm(p) : null;
-        if (out) this.lay(out.kind, f.p, out.n);
-        pocket(p, kind, Math.min(POCKET[kind].most, f.n + manyOf(p, kind)));
-      } else if (isWorn(kind)) b[kind] = true;
-      this.m.diary.took(p, kind, f.n);
-      if (!isRobot(p.id))
-        this.got.set(p.id, { n: (this.got.get(p.id)?.n ?? 0) + 1, kind, ...(more ? { more: 1 as const } : {}) });
-      return true;
+    const [f] = k ? this.swaps(p, k) : this.takes(p, false);
+    if (!f) return false;
+    const { kind } = f;
+    const gun = GUN_OF[kind];
+    const had = P.bagOf(p.weapon).find(h => h.gun === gun);
+    const more = had && (!isGold(kind) || had.gold);
+    f.take();
+    // What they lack takes the place of what is in hand, once every slot is full.
+    const swap = !!k && taken(p) >= SLOTS;
+    const thing = swap ? this.hand(p, k) : null;
+    if (thing) {
+      this.lay(thing, f.p, manyOf(p, thing));
+      pocket(p, thing, 0);
     }
-    return false;
+    if (gun === undefined) this.takeThing(p, f, swap && !thing);
+    else this.takeGun(p, gun, f, !!thing);
+    this.m.diary.took(p, kind, f.n);
+    if (!isRobot(p.id))
+      this.got.set(p.id, { n: (this.got.get(p.id)?.n ?? 0) + 1, kind, ...(more ? { more: 1 as const } : {}) });
+    return true;
+  }
+  /** Anything but a gun. `swap` has it take the place of the gun in hand, if it takes up room. */
+  private takeThing(p: Player, { kind, n, p: at }: Lying, swap: boolean) {
+    if (kind === 'paint') {
+      const bag = P.bagOf(p.weapon);
+      this.fill(
+        p,
+        bag.map(h => ({ ...h, spare: Math.min(most(h.gun), h.spare + LOAD[h.gun]) })),
+      );
+    } else if (kind === 'smock') this.smocks.add(p.id);
+    else if (isPocketed(kind)) {
+      const out = swap ? this.disarm(p) : null;
+      if (out) this.lay(out.kind, at, out.n);
+      pocket(p, kind, Math.min(POCKET[kind].most, n + manyOf(p, kind)));
+    } else if (isWorn(kind)) (p.body as Jumper)[kind] = true;
   }
   /** `draws` has it in hand at once, for what was. */
-  private takeGun(
-    p: Player,
-    gun: G.Gun,
-    gold: boolean,
-    n: number,
-    at: readonly [number, number, number],
-    draws: boolean,
-  ) {
+  private takeGun(p: Player, gun: G.Gun, { kind, n, p: at }: Lying, draws: boolean) {
     const m = p.weapon;
+    const gold = isGold(kind);
     const bag = P.bagOf(m);
     const old = bag.find(h => h.gun === gun);
     if (old) {
@@ -407,140 +342,12 @@ export class Finds {
       this.lay(kind, clear ? [x, y, z] : [b.x, y, b.z], n);
     });
   }
-  /** The nearest thing a robot wants, if the ring leaves it time and it needn't dive. */
+  /** Where a robot goes next. */
   quest(p: Player): Spot | null {
-    const mind = this.minds.get(p.id) ?? { at: 0, idx: -1, till: 0, not: new Map<number, number>() };
-    const { ticks: now, ring, world } = this.m;
-    const b = p.body;
-    this.minds.set(p.id, mind);
-    // What they have not got to by now they leave be for a while: it may be on a roof, or behind a wall.
-    if (mind.at && now > mind.till) {
-      mind.not.set(mind.at, now + FORGET);
-      mind.at = 0;
-      mind.idx = -1;
-    }
-    let best: Spot | null = null;
-    let near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY;
-    let at = 0;
-    let atIdx = -1;
-    const bx = b.x;
-    const by = b.y;
-    const bz = b.z;
-    const left = this.m.phase.left * TICK;
-    const consider = (
-      kind: Kind,
-      n: number,
-      pos: readonly [number, number, number],
-      idx: number,
-      far?: true,
-    ): boolean => {
-      const dx = pos[0] - bx;
-      const dz = pos[2] - bz;
-      const dy = Math.abs(pos[1] - by);
-      // Fast Manhattan lower-bound before hypot.
-      if (!mind.at && (Math.abs(dx) >= near || Math.abs(dz) >= near || 3 * dy >= near)) return false;
-      const d = Math.hypot(dx, dz) + 3 * dy;
-      if (d >= near && !mind.at) return false;
-      const k = markOf(pos);
-      const set = k === mind.at;
-      if (
-        (set || (d < near && (mind.not.get(k) ?? 0) < now)) &&
-        this.wants(p, { kind, n, far }) &&
-        !this.m.beyond(pos) &&
-        inRing(ring, left - 20, pos[0], pos[2]) &&
-        !sunk(world, pos[0], pos[1] + AFLOAT, pos[2])
-      ) {
-        near = d;
-        best = { x: pos[0], y: pos[1], z: pos[2] };
-        at = k;
-        atIdx = idx;
-        return set;
-      }
-      return false;
-    };
-    let done = false;
-    // Fast path: if still pursuing a known LOOT index, check it first in O(1).
-    if (mind.at && mind.idx >= 0) {
-      const code = this.loot[mind.idx];
-      if (code) {
-        const kind = KINDS[code - 1];
-        if (consider(kind, this.loaded(kind), LOOT[mind.idx], mind.idx)) done = true;
-      }
-    }
-    if (!done) {
-      if (mind.at) {
-        for (let i = 0; i < this.loot.length; i++) {
-          const code = this.loot[i];
-          if (!code) continue;
-          const kind = KINDS[code - 1];
-          if (consider(kind, this.loaded(kind), LOOT[i], i)) {
-            done = true;
-            break;
-          }
-        }
-      } else {
-        // Expand outward in 16m cell rings around the robot and stop once the ring's min distance >= near.
-        const { x0, z0, nx, nz, cells } = LOOT_GRID;
-        const cx = Math.floor((bx - x0) / LOOT_CELL);
-        const cz = Math.floor((bz - z0) / LOOT_CELL);
-        const maxR = Math.ceil(near / LOOT_CELL) + 1;
-        for (let rad = 0; rad <= maxR; rad++) {
-          if (rad > 1 && (rad - 1) * LOOT_CELL >= near) break;
-          const xMin = Math.max(0, cx - rad);
-          const xMax = Math.min(nx - 1, cx + rad);
-          const zMin = Math.max(0, cz - rad);
-          const zMax = Math.min(nz - 1, cz + rad);
-          for (let iz = zMin; iz <= zMax; iz++) {
-            const onEdgeZ = iz === cz - rad || iz === cz + rad;
-            const row = iz * nx;
-            for (let ix = xMin; ix <= xMax; ix++) {
-              if (!onEdgeZ && ix !== cx - rad && ix !== cx + rad) continue;
-              const bin = cells[row + ix];
-              if (!bin) continue;
-              for (let j = 0; j < bin.length; j++) {
-                const i = bin[j];
-                const code = this.loot[i];
-                if (!code) continue;
-                const kind = KINDS[code - 1];
-                consider(kind, this.loaded(kind), LOOT[i], i);
-              }
-            }
-          }
-        }
-      }
-    }
-    if (!done) {
-      for (const f of this.dropped) {
-        if (consider(f.kind, f.n ?? this.loaded(f.kind), f.p, -1)) {
-          done = true;
-          break;
-        }
-      }
-    }
-    if (!done) {
-      for (const q of this.m.having('lies')) {
-        const iter = mind.at ? q.lies() : q.lies(bx, by, bz, near);
-        for (const f of iter) {
-          if (consider(f.kind, this.loaded(f.kind), f.p, -1, f.far)) {
-            done = true;
-            break;
-          }
-        }
-        if (done) break;
-      }
-    }
-    // Once set on something they stay with it, or the way round to one thing takes them nearer another and they go to
-    // and fro between the two.
-    if (at !== mind.at) {
-      mind.at = at;
-      mind.idx = atIdx;
-      mind.till = now + (8 + near / 3) / TICK;
-    }
-    if (best) return best;
-    for (const q of this.m.having('quest')) {
-      const to = q.quest(p);
-      if (to) return to;
-    }
-    return this.roams.next(p, this.m.players, ring, left, now, this.m.rnd, i => !!this.loot[i]);
+    return this.quests.next(p);
   }
+}
+/** Whether something lies near enough to a player to be picked up. */
+function isAtFeet({ body: b }: Player, [x, y, z]: readonly [number, number, number]) {
+  return Math.abs(x - b.x) <= R.REACH && Math.abs(z - b.z) <= R.REACH && Math.abs(y - b.y) <= 1.3;
 }

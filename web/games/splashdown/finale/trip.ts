@@ -104,69 +104,65 @@ export type End = {
   /** What sort of day it was, as `sort` has it. */ sky?: string | null;
   /** Helpings of fries eaten and heads hit as a gull, if they were one. */ gull?: readonly [number, number] | null;
 };
+/** One of a few ways to put something. */
+type Say = (...of: string[]) => string;
 /** What the postcard says, a line at a time, put differently from one match to the next. */
 export function words(t: Trip, e: End, rnd: () => number): string[] {
-  const l = t.landed;
-  const say = (...of: string[]) => pick(of, rnd);
+  const say: Say = (...of) => pick(of, rnd);
   const end = t.route.length ? where(t.route[t.route.length - 2], t.route[t.route.length - 1]) : '';
   const lines = [
     say('Dear all,', 'Dear everyone at home,', 'Hello from the island!', 'Dear diary,', 'To whoever finds this,'),
   ];
-  if (!l)
+  if (!t.landed)
     return [
       ...lines,
       say('Never got as far as the ground.', 'The plane was lovely. That is all I saw.'),
       say('Next time I will jump.', 'Send a boat.'),
     ];
-  lines.push(
-    l.wet
-      ? say(`I came down in the water ${where(l.x, l.z)}.`, `Splashdown! Right in the water ${where(l.x, l.z)}.`)
-      : say(
-          `I came down ${where(l.x, l.z)}.`,
-          `Landed ${where(l.x, l.z)}, feet first.`,
-          `A soft landing ${where(l.x, l.z)}.`,
-        ),
-  );
-  const saw = t.seen.length;
-  if (t.walked > 60)
-    lines.push(
-      `I walked ${far(t.walked)}${saw > 1 ? ` and saw ${saw} of the ${PLACES.length} places` : ''}${saw > 8 ? say(', and my feet hurt.', '. What a day!') : '.'}`,
-    );
+  lines.push(landing(t.landed, say));
+  if (t.walked > 60) lines.push(walk(t, say));
   if (t.ways.length) {
     const list = t.ways.slice(0, 3).map(w => WAYS[w]);
     lines.push(`I ${list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]}.`);
-  } else if (t.high > 30)
-    lines.push(
-      say(
-        `I climbed to ${Math.round(t.high)} m. You can see everything.`,
-        `The view from ${Math.round(t.high)} m up is worth it.`,
-      ),
-    );
-  if (e.finds > 2)
-    lines.push(`Found ${e.finds} things${e.gold ? `, ${e.gold === 1 ? 'one' : e.gold} of them gold` : ''}.`);
+  } else if (t.high > 30) {
+    const high = Math.round(t.high);
+    lines.push(say(`I climbed to ${high} m. You can see everything.`, `The view from ${high} m up is worth it.`));
+  }
+  if (e.finds > 2) {
+    const gold = e.gold ? `, ${e.gold === 1 ? 'one' : e.gold} of them gold` : '';
+    lines.push(`Found ${e.finds} things${gold}.`);
+  }
   if (e.day || e.sky) lines.push(`It was ${[e.day, e.sky].filter(Boolean).join(', on ')}.`);
   if (e.splats) lines.push(say(`I soaked ${e.splats} of them.`, `Soaked: ${e.splats}. They were very good about it.`));
-  lines.push(
-    e.tied
-      ? say('Nobody won, or everybody did.', 'We called it a draw.')
-      : e.won
-        ? say('We came home dry!', 'Not a drop on us at the end.', 'And we won!')
-        : e.fate === 'ring'
-          ? say(`The ring caught me up ${end}.`, `I stayed too long ${end}.`)
-          : e.fate === 'sea'
-            ? 'I ran out of breath down there.'
-            : e.fate && e.by
-              ? say(`Then ${e.by} got me ${end}.`, `All went well until I met ${e.by} ${end}.`)
-              : e.fate
-                ? `It ended ${end}.`
-                : say('We nearly had it.', 'So close!'),
-  );
-  if (e.gull) {
-    const [n, on] = e.gull;
-    lines.push(
-      `Then I was a seagull${n ? `, and had ${n === 1 ? 'somebody’s fries' : `${n} helpings of fries`}` : ''}${on ? `${n ? '.' : ','} ${n ? 'Pooped' : 'and pooped'} on ${on === 1 ? 'someone' : `${on} people`}.` : '.'}`,
-    );
-  }
+  lines.push(outcome(e, end, say));
+  if (e.gull) lines.push(asGull(...e.gull));
   lines.push(say('Wish you were here.', 'See you soon.', 'Same again tomorrow?', 'Water the plants.'));
   return lines;
+}
+function landing({ x, z, wet }: NonNullable<Trip['landed']>, say: Say) {
+  const there = where(x, z);
+  return wet
+    ? say(`I came down in the water ${there}.`, `Splashdown! Right in the water ${there}.`)
+    : say(`I came down ${there}.`, `Landed ${there}, feet first.`, `A soft landing ${there}.`);
+}
+function walk(t: Trip, say: Say) {
+  const saw = t.seen.length;
+  const places = saw > 1 ? ` and saw ${saw} of the ${PLACES.length} places` : '';
+  return `I walked ${far(t.walked)}${places}${saw > 8 ? say(', and my feet hurt.', '. What a day!') : '.'}`;
+}
+/** How it ended for them, `end` being where. */
+function outcome(e: End, end: string, say: Say) {
+  if (e.tied) return say('Nobody won, or everybody did.', 'We called it a draw.');
+  if (e.won) return say('We came home dry!', 'Not a drop on us at the end.', 'And we won!');
+  if (e.fate === 'ring') return say(`The ring caught me up ${end}.`, `I stayed too long ${end}.`);
+  if (e.fate === 'sea') return 'I ran out of breath down there.';
+  if (e.fate && e.by) return say(`Then ${e.by} got me ${end}.`, `All went well until I met ${e.by} ${end}.`);
+  return e.fate ? `It ended ${end}.` : say('We nearly had it.', 'So close!');
+}
+/** What they ate and whom they hit. */
+function asGull(fries: number, heads: number) {
+  const ate = fries === 1 ? 'somebody’s fries' : `${fries} helpings of fries`;
+  const whom = heads === 1 ? 'someone' : `${heads} people`;
+  if (!fries) return heads ? `Then I was a seagull, and pooped on ${whom}.` : 'Then I was a seagull.';
+  return `Then I was a seagull, and had ${ate}.${heads ? ` Pooped on ${whom}.` : ''}`;
 }

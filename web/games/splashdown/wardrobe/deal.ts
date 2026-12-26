@@ -1,6 +1,10 @@
 // Who starts in what: worked out from the match's seed and their id alone, on the server and in browsers alike, so none
 // of it is sent.
-import { BACKS, BAGS, CLOTHS, FACES, FRONTS, HAIRS, MANES, SKINS, TOPS, type Look } from './clothes.ts';
+import { BACKS } from './clothes/backs.ts';
+import { FRONTS } from './clothes/fronts.ts';
+import { FACES, HAIRS } from './clothes/heads.ts';
+import { TOPS } from './clothes/tops.ts';
+import { BAGS, CLOTHS, MANES, SKINS, type Look } from './look.ts';
 import { CLOTHS as CANOPIES } from './canopies.ts';
 import { COMMON } from './hats.ts';
 

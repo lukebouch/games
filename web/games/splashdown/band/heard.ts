@@ -8,6 +8,7 @@ import { orient } from '../../../kit/three/sound.ts';
 import { bed, type Bed } from '../../../shared/client/audio.ts';
 import { volume } from '../../../shared/client/volume.ts';
 import { throughLeaves } from '../../../engine/lamps.ts';
+import type { World } from '../../../engine/world.ts';
 import type { Stage } from '../parts.ts';
 import { LAP } from '../sound/band.ts';
 import { RATE } from '../sound/bank.ts';
@@ -54,6 +55,8 @@ export const READY = 45;
 const KEEP = 12;
 /** What claps and stamps along is numbered from here down, so as not to be anybody. */
 const CROWD = -1_000_000;
+/** The instruments that does it on. */
+const CLAPS = ['drums', 'choir'] as const;
 export const crowdOf = (id: number) => CROWD - id;
 
 class Voice {
@@ -177,6 +180,9 @@ export class Heard {
   private ear = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   private near: { m: Musician; g: number }[] = [];
   private wanted = new Set<Kind>();
+  /** How well the best heard of them all is, and of those who take the tune. */
+  private guest = 0;
+  private solo = 0;
   constructor(s: Stage) {
     this.s = s;
     s.signal.addEventListener('abort', () => {
@@ -196,33 +202,75 @@ export class Heard {
   frame(dt: number, all: readonly Musician[], close: Iterable<Kind>) {
     const { c } = sheet;
     const w = this.s.world();
-    const cam = this.s.field.cam;
-    const { ear, near, voices } = this;
-    let guest = 0;
-    let solo = 0;
+    const { near, voices } = this;
     if (!c || !w || c.state !== 'running' || document.hidden || volume('effects') === 0) {
       if (voices.size) this.hush();
       return;
     }
-    ear.x = cam.position.x;
-    ear.y = cam.position.y;
-    ear.z = cam.position.z;
-    ear.yaw = cam.rotation.y;
-    ear.pitch = cam.rotation.x;
+    this.listen(all);
+    for (const k of close) this.wanted.add(k);
+    this.keep(dt);
+    // Only once they can be, so that the music never makes room for nobody.
+    const { house } = this;
+    const out = house && near.length ? (this.bed ??= bed(this.s.signal)) : null;
+    ears.guest = out ? this.guest : 0;
+    ears.solo = out ? this.solo : 0;
+    if (near.length > MOST) {
+      near.sort((a, b) => b.g - a.g);
+      near.length = MOST;
+    }
+    for (const [id, v] of voices) {
+      if (house && near.some(q => q.m.id === id)) continue;
+      if (house) v.stop(house);
+      voices.delete(id);
+    }
+    if (!house || !out) return;
+    orient(c.listener, this.ear);
+    this.sound(c, w, house, out);
+  }
+  /** Gives each of those near a voice, once what they play is there to be played with. */
+  private sound(c: AudioContext, w: World, house: House, out: GainNode) {
+    const { voices } = this;
+    for (const { m, g } of this.near) {
+      if (!(m.kind ? BANKS[m.kind] : CLAPS).every(i => house.owns(i))) {
+        if (!m.kind) house.want(CLAPS);
+        continue;
+      }
+      let v = voices.get(m.id);
+      if (!v) voices.set(m.id, (v = new Voice(out, m)));
+      this.steer(c, w, v, m, g);
+      this.play(house, c, v, m);
+    }
+  }
+  /** Who is near enough to be heard, and how well, and whose instruments are worth having ready. */
+  private listen(all: readonly Musician[]) {
+    const { ear, near } = this;
+    const { position, rotation } = this.s.field.cam;
+    ear.x = position.x;
+    ear.y = position.y;
+    ear.z = position.z;
+    ear.yaw = rotation.y;
+    ear.pitch = rotation.x;
     near.length = 0;
+    this.guest = this.solo = 0;
     this.wanted.clear();
     for (const m of all) {
-      const d = Math.hypot(m.x - ear.x, m.y - ear.y, m.z - ear.z);
+      const d = this.far(m);
       const g = m.kind ? carries(m.kind, d) : carries('drums', d * 1.6);
       if (m.kind && d < ABOUT[m.kind].far * 1.1) this.wanted.add(m.kind);
       if (g < FAINT) continue;
       near.push({ m, g });
-      if (m.kind) {
-        guest = Math.max(guest, g);
-        if (ABOUT[m.kind].leads) solo = Math.max(solo, g);
-      }
+      if (!m.kind) continue;
+      this.guest = Math.max(this.guest, g);
+      if (ABOUT[m.kind].leads) this.solo = Math.max(this.solo, g);
     }
-    for (const k of close) this.wanted.add(k);
+  }
+  private far(m: Musician) {
+    const { ear } = this;
+    return Math.hypot(m.x - ear.x, m.y - ear.y, m.z - ear.z);
+  }
+  /** Has the instruments that are wanted made ready, and lets the band go once none has been for a while. */
+  private keep(dt: number) {
     if (this.wanted.size) {
       this.idle = 0;
       this.house ??= House.enter();
@@ -232,42 +280,16 @@ export class Heard {
       this.house.leave();
       this.house = null;
     }
-    // Only once they can be, so that the music never makes room for nobody.
-    const { house } = this;
-    const out = house && near.length ? (this.bed ??= bed(this.s.signal)) : null;
-    ears.guest = out ? guest : 0;
-    ears.solo = out ? solo : 0;
-    if (near.length > MOST) {
-      near.sort((a, b) => b.g - a.g);
-      near.length = MOST;
+  }
+  /** Has them heard from where they are, through whatever is between. */
+  private steer(c: AudioContext, w: World, v: Voice, m: Musician, g: number) {
+    const { ear } = this;
+    if (c.currentTime > v.looked) {
+      v.looked = c.currentTime + LOOK;
+      v.blocked = !throughLeaves(w, ear.x, ear.y, ear.z, m.x, m.y, m.z);
     }
-    for (const [id, v] of voices) {
-      if (!house || !near.some(q => q.m.id === id)) {
-        if (house) v.stop(house);
-        voices.delete(id);
-      }
-    }
-    if (!house || !out) return;
-    orient(c.listener, ear);
-    for (const { m, g } of near) {
-      if (!(m.kind ? BANKS[m.kind] : (['drums', 'choir'] as const)).every(i => house.owns(i))) {
-        if (!m.kind) house.want(['drums', 'choir']);
-        continue;
-      }
-      let v = voices.get(m.id);
-      if (!v) voices.set(m.id, (v = new Voice(out, m)));
-      if (c.currentTime > v.looked) {
-        v.looked = c.currentTime + LOOK;
-        v.blocked = !throughLeaves(w, ear.x, ear.y, ear.z, m.x, m.y, m.z);
-      }
-      const d = Math.hypot(m.x - ear.x, m.y - ear.y, m.z - ear.z);
-      v.steer(
-        m,
-        LOUD * g * (v.blocked ? 0.62 : 1),
-        this.s.field.under ? MURK : clamp(CLEAR / (1 + d * 0.022 + (v.blocked ? 3.5 : 0)), 1200, CLEAR),
-      );
-      this.play(house, c, v, m);
-    }
+    const clear = clamp(CLEAR / (1 + this.far(m) * 0.022 + (v.blocked ? 3.5 : 0)), 1200, CLEAR);
+    v.steer(m, LOUD * g * (v.blocked ? 0.62 : 1), this.s.field.under ? MURK : clear);
   }
   /** What a bar is of, or the last there was. */
   private scene(n: number): Scene {
@@ -278,12 +300,19 @@ export class Heard {
     return last ?? CALM;
   }
   private play(house: House, c: AudioContext, v: Voice, m: Musician) {
+    if (c.currentTime < sheet.zero) return;
+    this.pieces(house, c, v, m);
+    if (m.more === v.more || !m.kind) return;
+    // Somebody met while they play has shown off before, and that is done with.
+    v.more = m.more;
+    this.flourish(house, c, v, m, m.kind);
+  }
+  /** Has as many pieces of the tune made as they need to be a little ahead. */
+  private pieces(house: House, c: AudioContext, v: Voice, m: Musician) {
     const { seed, zero } = sheet;
     const bar = barSeconds(seed);
     const long = bar / PIECES_A_BAR;
     const now = c.currentTime;
-    const beat = Math.round((bar * RATE) / BEATS);
-    if (now < zero) return;
     if (v.at !== null && (v.at < now - 0.1 || Math.abs(zero + v.next * long - v.at) > LOST)) v.at = null;
     if (v.at === null) {
       v.next = Math.ceil((now + this.soon - zero) / long);
@@ -299,7 +328,7 @@ export class Heard {
         m.kind ? LEVEL[m.kind] : 1,
       );
       const length = 2 * Math.round((clamp(zero + (v.next + 1) * long - at, long - BEND, long + BEND) * RATE) / 2);
-      house.play({ notes, n: length, beat, fresh: false, who: m.id }, p => {
+      house.play({ notes, n: length, beat: beatOf(bar), fresh: false, who: m.id }, p => {
         const spare = at - c.currentTime;
         this.soon = clamp(spare < SPARE ? this.soon + 0.03 : this.soon - (spare > 0.1 ? 0.002 : 0), ...SOON);
         v.lay(p, at, length, 'base');
@@ -307,28 +336,24 @@ export class Heard {
       v.at = at + length / RATE;
       v.next++;
     }
-    if (m.more === v.more || !m.kind) return;
-    // Somebody met while they play has shown off before, and that is done with.
-    v.more = m.more;
-    const { from, lead, bar: n, on } = lands(((now + 0.07 - zero) / bar) * BEATS);
+  }
+  /** They show off. */
+  private flourish(house: House, c: AudioContext, v: Voice, m: Musician, kind: Kind) {
+    const { seed, zero } = sheet;
+    const bar = barSeconds(seed);
+    const { from, lead, bar: n, on } = lands(((c.currentTime + 0.07 - zero) / bar) * BEATS);
     const at = zero + (from * bar) / BEATS;
     const who = CROWD * 2 - ++this.shows;
-    const level = LEVEL[m.kind];
+    const level = LEVEL[kind];
     const length = 2 * Math.round((bar * RATE) / 2);
-    house.play(
-      {
-        notes: flourish(m.kind, seed, n, this.scene(n), m, on, lead).map(x => ({ ...x, g: x.g * level })),
-        n: length,
-        beat,
-        fresh: true,
-        who,
-      },
-      p => {
-        v.lay(p, at, length, 'level');
-        house.gone(who);
-      },
-    );
+    const notes = flourish(kind, seed, n, this.scene(n), m, on, lead).map(x => ({ ...x, g: x.g * level }));
+    house.play({ notes, n: length, beat: beatOf(bar), fresh: true, who }, p => {
+      v.lay(p, at, length, 'level');
+      house.gone(who);
+    });
     // Drums go on underneath.
-    if (m.kind !== 'drums') v.rest(at, at + ((lead + 1) * bar) / BEATS);
+    if (kind !== 'drums') v.rest(at, at + ((lead + 1) * bar) / BEATS);
   }
 }
+/** How many samples a beat is, of a bar of so many seconds. */
+const beatOf = (bar: number) => Math.round((bar * RATE) / BEATS);

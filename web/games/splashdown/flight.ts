@@ -9,10 +9,10 @@ export type Flight = {
   x1: number;
   z1: number;
   y: number;
-  /** Which way the wind carries whoever jumps out, along the field's axes in metres a second, if there is enough to feel. */ wind?: readonly [
-    x: number,
-    z: number,
-  ];
+  /**
+   * Which way the wind carries whoever jumps out, along the field's axes in metres a second, if there is enough to feel.
+   */
+  wind?: readonly [x: number, z: number];
 };
 /** How fast it goes, in metres a second, and how high its floor is. */
 export const PACE = 34;

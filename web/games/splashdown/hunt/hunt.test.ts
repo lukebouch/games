@@ -20,13 +20,16 @@ import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { cellAt, landOf } from '../wildlife/land.ts';
 import { FINDS, dealFinds, numberOf } from './finds.ts';
+import { onto } from './judge.ts';
 import { APART, choose } from './lie.ts';
 import * as M from './models.ts';
-import { LAND, plot, sketch } from './pen.ts';
+import { sketch } from './pen/ink.ts';
+import { plot } from './pen/plot.ts';
+import { LAND } from './pen/raster.ts';
 import { rising } from './rising.ts';
 import { hunt, scoutHunt } from './server.ts';
 import { BOTTLE, CLUE, CRAB, DIGS, EMPTIED, HOLE, KEPT, LOOSE, PINNED, STROKE, type Mine, type Told } from './told.ts';
-import { diggable, dressed, onto, stands, viewsOf } from './views.ts';
+import { diggable, dressed, stands, viewsOf } from './views.ts';
 
 const world = island();
 const land = landOf(world);

@@ -68,6 +68,12 @@ type Shown = {
 };
 type Field = { adopt(b: Boxes): void; light(x: number, y: number, z: number, out: Float32Array): void };
 
+/** How fully one is drawn from that far off, which changes back a little further on than where it changed. */
+function howFull(d: number, was: Shown['as']): Shown['as'] {
+  if (d < CLOSE + (was === 2 ? SLACK : 0)) return 2;
+  return d < SEEN + (was ? SLACK : 0) ? 1 : 0;
+}
+
 export class Bed {
   private readonly boxes: Boxes;
   private readonly shades: Boxes;
@@ -98,8 +104,11 @@ export class Bed {
 {
   vec4 at = instanceMatrix * vec4(transformed, 1.0);
   float up = max(0.0, at.y - foot), wet = step(gives, -0.001);
-  float wave = mix(dot(at.xz, vec2(0.23, 0.11)) - drift * 1.8, dot(at.xz, vec2(0.7, 0.4)) + at.y * 0.9 - drift * 0.95, wet);
-  at.xz += vec2(0.115, 0.047) * (sin(wave) + 0.36 * sin(wave * 1.65 + drift)) * min(2.0, up * 1.5) * abs(gives) * min(1.0, drift) * mix(breeze, 1.3, wet);
+  float inAir = dot(at.xz, vec2(0.23, 0.11)) - drift * 1.8;
+  float inWater = dot(at.xz, vec2(0.7, 0.4)) + at.y * 0.9 - drift * 0.95;
+  float wave = mix(inAir, inWater, wet);
+  at.xz += vec2(0.115, 0.047) * (sin(wave) + 0.36 * sin(wave * 1.65 + drift)) * min(2.0, up * 1.5)
+    * abs(gives) * min(1.0, drift) * mix(breeze, 1.3, wet);
   mvPosition = viewMatrix * at;
   gl_Position = projectionMatrix * mvPosition;
 }`,
@@ -150,7 +159,7 @@ export class Bed {
     this.due = 0.2;
     for (const s of this.all) {
       const d = Math.hypot(s.g.x - eye.x, s.g.y - eye.y, s.g.z - eye.z) * zoom;
-      const as = d < CLOSE + (s.as === 2 ? SLACK : 0) ? 2 : d < SEEN + (s.as ? SLACK : 0) ? 1 : 0;
+      const as = howFull(d, s.as);
       if (as !== s.as) {
         s.as = as;
         this.stale = true;

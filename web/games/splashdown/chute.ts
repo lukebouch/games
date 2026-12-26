@@ -84,9 +84,15 @@ export function canopy(r: Rig, a: Shape, c: string, now: number, cloth = PLAIN) 
       r.box(0.05, 0.75, DEEP * 0.55, tint(c, 0.7), ((i ? 1 : -1) * w) / 2, -0.35, -DEEP * 0.12);
     r.pop();
   }
-  // Four straps from the shoulders, lines from those to every other cell, and one to each end of the back for the
-  // brakes.
-  const sway = Math.sin(now * 3) * 0.02;
+  lines(r, a, wide, up, Math.sin(now * 3) * 0.02);
+  // The slider, which rides down the lines as it fills.
+  r.box(0.72 * (1.4 - 0.4 * o), 0.03, 0.3, c, 0, lerp(up * 0.85, 1.75, smooth(o)), 0);
+}
+/**
+ * Four straps from the shoulders, lines from those to every other cell, and one to each end of the back for the brakes.
+ * The wing is `up` over the shoulders and `wide` of its full width.
+ */
+function lines(r: Rig, a: Shape, wide: number, up: number, sway: number) {
   for (const s of [-1, 1]) {
     const x = s * 0.27;
     const top = Math.min(1.1, up * 0.5);
@@ -99,7 +105,7 @@ export function canopy(r: Rig, a: Shape, c: string, now: number, cloth = PLAIN) 
     }
     const end = s * 3.6 * STEP * wide;
     const pulled = s < 0 ? a.left : a.right;
-    if (o > 0.3)
+    if (a.open > 0.3)
       r.limb(
         s * 0.42,
         0.62 - 0.75 * pulled,
@@ -111,8 +117,6 @@ export function canopy(r: Rig, a: Shape, c: string, now: number, cloth = PLAIN) 
         C.yellow,
       );
   }
-  // The slider, which rides down the lines as it fills.
-  r.box(0.72 * (1.4 - 0.4 * o), 0.03, 0.3, c, 0, lerp(up * 0.85, 1.75, smooth(o)), 0);
 }
 
 /** A piece of one lying on the ground: where it came from over the jumper, and where and how it lies. */

@@ -54,7 +54,11 @@ const ZONES = Object.fromEntries(
 export const MOST = 72;
 type Voice = {
   data: Int16Array;
-  /** Where in the data it is, how fast it goes through it, and where the note ends, which is also where it goes back round from if it loops. */ pos: number;
+  /**
+   * Where in the data it is, how fast it goes through it, and where the note ends, which is also where it goes back
+   * round from if it loops.
+   */
+  pos: number;
   rate: number;
   end: number;
   loop: number;

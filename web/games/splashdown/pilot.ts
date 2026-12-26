@@ -25,12 +25,9 @@ export function steer(b: P.Body, a: Air, to: Spot): { side: number; fwd: number;
   const side = clamp(-off * 1.5 + a.bank * 0.35, -1, 1);
   const flare = h < 5 && b.vy < -1.5;
   const near = far < 25 && h > 18;
-  return {
-    // Right over it with height to spare, round and round. Otherwise straight for it, diving if there is too much
-    // height.
-    side: near ? (a.bank < 0 ? -0.8 : 0.8) : flare ? 0 : side,
-    fwd: flare ? -1 : near ? 0.4 : over > 25 && Math.abs(off) < 0.6 ? 0.8 : 0,
-    yaw: a.head,
-    pitch: -0.3,
-  };
+  const looks = { yaw: a.head, pitch: -0.3 };
+  // Right over it with height to spare, round and round. Otherwise straight for it, diving if there is too much height.
+  if (near) return { side: a.bank < 0 ? -0.8 : 0.8, fwd: 0.4, ...looks };
+  if (flare) return { side: 0, fwd: -1, ...looks };
+  return { side, fwd: over > 25 && Math.abs(off) < 0.6 ? 0.8 : 0, ...looks };
 }

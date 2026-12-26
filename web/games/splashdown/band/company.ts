@@ -11,11 +11,27 @@ export const SITS = 8;
 export const MADE = 5;
 export type Told = {
   band: {
-    /** The instruments there are this match, SET numbers each: which of KINDS, x, y and z in hundredths of a metre, the way whoever plays it faces, in hundredths, and what it looks like. Never changes. */ set: number[];
-    /** What has been brought for people to sit on, MADE numbers each: which of MAKES, x, y, z and yaw. Never changes. */ made: number[];
-    /** Whoever is playing, PLAYS numbers each: their id, which instrument, how high and how busily, how often they have shown off, and the tick they began. */ plays: number[];
-    /** Whoever sits, SITS numbers each: their id, which of POSES, x, y and z of what they sit on, the way they face, the tick they sat down, and which of `made` it is part of or which way it swings. */ sits: number[];
-    /** Friends, two ids each. */ pals: number[];
+    /**
+     * The instruments there are this match, SET numbers each: which of KINDS, x, y and z in hundredths of a metre, the
+     * way whoever plays it faces, in hundredths, and what it looks like. Never changes.
+     */
+    set: number[];
+    /**
+     * What has been brought for people to sit on, MADE numbers each: which of MAKES, x, y, z and yaw. Never changes.
+     */
+    made: number[];
+    /**
+     * Whoever is playing, PLAYS numbers each: their id, which instrument, how high and how busily, how often they have
+     * shown off, and the tick they began.
+     */
+    plays: number[];
+    /**
+     * Whoever sits, SITS numbers each: their id, which of POSES, x, y and z of what they sit on, the way they face, the
+     * tick they sat down, and which of `made` it is part of or which way it swings.
+     */
+    sits: number[];
+    /** Friends, two ids each. */
+    pals: number[];
   };
 };
 /**

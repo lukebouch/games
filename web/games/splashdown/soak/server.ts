@@ -23,10 +23,11 @@ const share = (n: number, was: number, now: number, whole: number) =>
   Math.floor((n * now) / whole) - Math.floor((n * was) / whole);
 
 export type Soaking = Part & {
-  /** One more hit from that gun, or a grenade if undefined. True if they are only wetter for it, and false if they are soaked through. */ douse(
-    p: Player,
-    gun: Gun | undefined,
-  ): boolean;
+  /**
+   * One more hit from that gun, or a grenade if undefined. True if they are only wetter for it, and false if they are
+   * soaked through.
+   */
+  douse(p: Player, gun: Gun | undefined): boolean;
   /** How wet they are, from 0 to 1. */ of(id: number): number;
 };
 const EMPTY_SOAKS: number[] = fixed([]);

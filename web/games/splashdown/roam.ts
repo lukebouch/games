@@ -27,22 +27,22 @@ const MATE = 35;
 const FULL = 50;
 const WEIGHED = 14;
 
+/** How things stand in the match. */
+type Now = {
+  players: readonly Player[];
+  ring: Ring;
+  /** Seconds of it left. */ left: number;
+  ticks: number;
+  rnd: () => number;
+  /** Whether anything still lies at one of LOOT. */ full(i: number): boolean;
+};
 export class Roam {
   private bound = new Map<number, Bound>();
 
   /**
-   * Somewhere for a robot to head now. `full` says whether anything still lies at one of LOOT. Null once the ring
-   * leaves too little to choose from.
+   * Somewhere for a robot to head now. Null once the ring leaves too little to choose from.
    */
-  next(
-    p: Player,
-    players: readonly Player[],
-    ring: Ring,
-    left: number,
-    ticks: number,
-    rnd: () => number,
-    full: (i: number) => boolean,
-  ): Spot | null {
+  next(p: Player, { players, ring, left, ticks, rnd, full }: Now): Spot | null {
     const { x, z } = p.body;
     const c = aheadOf(ring, left) ?? circleOf(ring, left);
     const inside = (s: { x: number; z: number }) => Math.hypot(s.x - c.x, s.z - c.z) < c.r * 0.85;

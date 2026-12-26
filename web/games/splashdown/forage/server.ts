@@ -2,19 +2,19 @@
 // themselves.
 import { isRobot } from '../../../kit/robots.ts';
 import { fixed } from '../../../shared/delta.ts';
+import type { Vec } from '../../../engine/control.ts';
+import { unaided } from '../jumper.ts';
 import type { Player } from '../fight/players.ts';
 import { ticks } from '../../../engine/numbers.ts';
-import { CLOUD, clouds, type Prop } from '../arms/rules.ts';
 import { HULL, REACH as BY, standsOf } from '../parklife/stand.ts';
 import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import type { Season } from '../skies/days.ts';
-import { whirling } from '../tempest/whirled.ts';
 import type { Herds } from '../wildlife/herds.ts';
 import { landOf } from '../wildlife/land.ts';
 import { grazing, lures } from './beasts.ts';
-import { met } from './ball.ts';
 import { grown, sow, type Grown, type Taken } from './place.ts';
 import { GLOW, HOT, LUNGS, NAMELESS, ODD, PUFFBALL, plantOf, type Effect, type Id } from './plants.ts';
+import { Puffballs } from './puffballs.ts';
 import { eat } from './step.ts';
 
 export type Told = {
@@ -37,14 +37,6 @@ export type Told = {
 /** The number of the plant that G would have them eat, if there is one, told to nobody else. */
 export type Mine = { eats?: number };
 
-/**
- * How near somebody's feet have to come to a puffball for it to go off, and paint or another puffball, in metres, and
- * how many ticks later the next one does.
- */
-const TREAD = 0.75;
-const SPLAT = 1.25;
-const CHAIN = 3.1;
-const FUSE = [9, 22] as const;
 /** How likely a robot is to eat each, as it goes by. None is one it would only be the worse for. */
 const TASTE: Record<Id, number> = {
   pepper: 0.3,
@@ -81,103 +73,91 @@ const LOOKS = 4;
 const CHEST = 1.9;
 const FURTHEST = 1.7;
 
-/** `taken` is whatever else has been put about the island for this match. */
+type Eater = { k: Effect; at: number; plant: number };
+export type Foraging = Part & { plants: readonly Grown[]; eats(p: Player, g: Grown): void };
+
+/** `taken` is whatever else has been put about the island for this match, and `only` the kinds a test wants. */
 export const forage = (
   h: Host,
   season: Season,
   wild: Herds,
   taken: readonly Taken[] = [],
   only?: readonly string[],
-): Part & { plants: readonly Grown[]; eats(p: Player, g: Grown): void } => {
-  const used = [
+): Foraging => new Forage(h, season, wild, taken, only);
+
+/** Where nothing may grow in this match, and how much room each needs. */
+function takenOn(h: Host, taken: readonly Taken[]): Taken[] {
+  return [
     ...taken,
     ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })),
     ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: BY[s.kind] + FURTHEST }] : [])),
-    ...(h.world.marks ?? []).flatMap(m =>
-      m.kind === 'chest' || m.kind === 'craft'
-        ? [{ x: m.x, z: m.z, room: (m.kind === 'chest' ? CHEST : HULL) + FURTHEST }]
-        : [],
-    ),
+    ...(h.world.marks ?? []).flatMap(m => {
+      if (m.kind !== 'chest' && m.kind !== 'craft') return [];
+      return [{ x: m.x, z: m.z, room: (m.kind === 'chest' ? CHEST : HULL) + FURTHEST }];
+    }),
   ];
-  const sown = fixed(sow(h.world, season, h.rnd, used, lures(wild), only));
-  const plants = grown(landOf(h.world), sown);
-  const odd = ODD[Math.floor(h.rnd() * ODD.length)];
-  const gone = new Set<number>();
-  const ripe = plants.filter(g => g.ripe);
-  const balls = ripe.filter(g => g.kind === PUFFBALL);
-  const food = ripe.filter(g => g.kind !== PUFFBALL);
-  const BIN = 16;
-  const hw = h.world.w / 2;
-  const hd = h.world.d / 2;
-  const bnx = Math.max(1, Math.ceil(h.world.w / BIN));
-  const bnz = Math.max(1, Math.ceil(h.world.d / BIN));
-  const binList = (list: readonly Grown[]) => {
-    const out: (Grown[] | undefined)[] = new Array(bnx * bnz);
-    for (const g of list) {
-      const cx = Math.max(0, Math.min(bnx - 1, Math.floor((g.x + hw) / BIN)));
-      const cz = Math.max(0, Math.min(bnz - 1, Math.floor((g.z + hd) / BIN)));
-      const c = cz * bnx + cx;
-      const a = out[c];
-      if (a) a.push(g);
-      else out[c] = [g];
-    }
-    return out;
-  };
-  const ballBins = binList(balls);
-  const eaters = new Map<number, { k: Effect; at: number; plant: number }>();
-  const offered = new Map<number, number>();
-  const mulls = new Map<number, number>();
-  const plans = new Map<number, { g: Grown | null; till: number }>();
-  /**
-   * Clouds there are, each with the prop it would be if somebody had thrown it, and puffballs about to go off, with
-   * when.
-   */
-  const puffs: { n: number; at: number; prop: Prop }[] = [];
-  const fuses = new Map<number, { g: Grown; at: number }>();
-  let foraged: number[] = [];
-  let told: number[] = [];
-  let hazy: number[] = [];
-  let struck: Grown | null = null;
-  const tell = () => {
-    told = [...eaters].flatMap(([id, e]) => [id, e.k, e.at, e.plant]);
-  };
-  const pick = (n: number) => {
-    if (gone.has(n)) return false;
-    gone.add(n);
-    foraged = [...foraged, n];
-    return true;
-  };
-  /** Whether they have their hands and mouth free: on their feet, or swimming. */
-  const free = (p: Player) => {
-    const b = jumper(p);
-    return (
-      p.alive &&
-      !b.aboard &&
-      !b.air &&
-      !b.drive &&
-      !b.seat &&
-      !b.rail &&
-      !b.ride &&
-      !b.mount &&
-      !b.glide &&
-      !b.tumble &&
-      !b.snow &&
-      !whirling(b)
+}
+/** Whether they have their hands and mouth free: on their feet, or swimming. */
+const isFree = (p: Player) => p.alive && unaided(jumper(p));
+/** Whether a plant is in reach of somebody, or as much as `more` metres out of it. */
+function touches(p: Player, g: Grown, more: number) {
+  const { x, y, z } = p.body;
+  const up = g.y - y;
+  return up > -2.1 && up < 1.5 && Math.hypot(g.x - x, g.z - z) < plantOf(g.kind).reach + more;
+}
+
+class Forage implements Foraging {
+  readonly is = 'plant';
+  readonly plants: readonly Grown[];
+  private readonly host: Host;
+  private readonly sown: number[];
+  private readonly food: readonly Grown[];
+  private readonly balls: Puffballs;
+  private readonly beasts: ReturnType<typeof grazing>;
+  /** What the nameless berry does this match. */
+  private readonly odd: Effect;
+  /** What has been picked or has gone off, and that as browsers are told it, in a new list whenever it changes. */
+  private readonly gone = new Set<number>();
+  private foraged: number[] = [];
+  private readonly eaters = new Map<number, Eater>();
+  private toldEaters: number[] = [];
+  /** Which plant each person would eat now. */
+  private readonly offered = new Map<number, number>();
+  /** Until when each robot thinks of nothing else to eat, and where it is off to for something, or until when it isn't. */
+  private readonly mulls = new Map<number, number>();
+  private readonly plans = new Map<number, { g: Grown | null; till: number }>();
+
+  constructor(h: Host, season: Season, wild: Herds, taken: readonly Taken[], only?: readonly string[]) {
+    this.host = h;
+    this.sown = fixed(sow(h.world, season, h.rnd, takenOn(h, taken), lures(wild), only));
+    this.plants = grown(landOf(h.world), this.sown);
+    this.odd = ODD[Math.floor(h.rnd() * ODD.length)];
+    const pick = (n: number) => this.pick(n);
+    const ripe = this.plants.filter(g => g.ripe);
+    this.food = ripe.filter(g => g.kind !== PUFFBALL);
+    this.balls = new Puffballs(
+      h,
+      ripe.filter(g => g.kind === PUFFBALL),
+      this.gone,
+      pick,
     );
-  };
-  const touches = (p: Player, g: Grown, more = 0) => {
-    const b = p.body;
-    const up = g.y - b.y;
-    return up > -2.1 && up < 1.5 && Math.hypot(g.x - b.x, g.z - b.z) < plantOf(g.kind).reach + more;
-  };
-  function nearest(p: Player, more = 0): Grown | null {
-    const bx = p.body.x;
-    const bz = p.body.z;
+    this.beasts = grazing(h, wild, ripe, pick);
+  }
+  private pick(n: number) {
+    if (this.gone.has(n)) return false;
+    this.gone.add(n);
+    this.foraged = [...this.foraged, n];
+    return true;
+  }
+
+  // ---- What G is for
+  /** The plainest thing to eat within reach, or as much as `more` metres out of it. */
+  private nearest(p: Player, more = 0): Grown | null {
+    const { x, z } = p.body;
     let best: Grown | null = null;
     let near = Infinity;
-    for (let i = 0; i < food.length; i++) {
-      const g = food[i];
-      if (Math.abs(g.x - bx) > 4 || Math.abs(g.z - bz) > 4 || gone.has(g.n) || !touches(p, g, more)) continue;
+    for (const g of this.food) {
+      if (Math.abs(g.x - x) > 4 || Math.abs(g.z - z) > 4 || this.gone.has(g.n) || !touches(p, g, more)) continue;
       const d = plainly(p, g);
       if (d < near) {
         near = d;
@@ -186,181 +166,144 @@ export const forage = (
     }
     return best;
   }
-  const reach = (p: Player) => (free(p) ? nearest(p) : null);
-  /** What G is for now, if it is for something to eat, and not more plainly for something else in reach. */
-  function meant(p: Player): Grown | null {
-    const g = reach(p);
-    return g && h.reached(p).some(o => o !== g && plainly(p, o) < plainly(p, g)) ? null : g;
+  reach(p: Player) {
+    return isFree(p) ? this.nearest(p) : null;
   }
-  function eats(p: Player, g: Grown) {
-    if (!pick(g.n)) return;
-    const k = g.kind === NAMELESS ? odd : plantOf(g.kind).does!;
+  /** What G is for now, if it is for something to eat, and not more plainly for something else in reach. */
+  private meant(p: Player): Grown | null {
+    const g = this.reach(p);
+    return g && this.host.reached(p).some(o => o !== g && plainly(p, o) < plainly(p, g)) ? null : g;
+  }
+  press(p: Player) {
+    const g = this.meant(p);
+    if (g) this.eats(p, g);
+    return !!g;
+  }
+  eats(p: Player, g: Grown) {
+    if (!this.pick(g.n)) return;
+    const k = g.kind === NAMELESS ? this.odd : plantOf(g.kind).does!;
     const b = jumper(p);
     eat(b, k, g.kind);
     if (k === LUNGS) delete b.breath;
-    eaters.set(p.id, { k, at: h.ticks, plant: g.kind });
-    tell();
-    offered.delete(p.id);
-    h.did(p, 'forage', g.kind);
+    this.eaters.set(p.id, { k, at: this.host.ticks, plant: g.kind });
+    this.tellEaters();
+    this.offered.delete(p.id);
+    this.host.did(p, 'forage', g.kind);
   }
-  /** It goes off, and sets off whichever others are near it a moment later. */
-  function burst(g: Grown) {
-    fuses.delete(g.n);
-    if (!pick(g.n)) return;
-    puffs.push({
-      n: g.n,
-      at: h.ticks,
-      prop: { id: g.n, kind: 'smoke', by: 0, at: h.ticks, x: g.x, y: g.y - 0.3, z: g.z, yaw: 0, n: 0 },
-    });
-    mist();
-    for (const o of balls) {
-      if (!gone.has(o.n) && !fuses.has(o.n) && Math.hypot(o.x - g.x, o.y - g.y, o.z - g.z) < CHAIN)
-        fuses.set(o.n, { g: o, at: h.ticks + Math.round(FUSE[0] + h.rnd() * (FUSE[1] - FUSE[0])) });
-    }
+  private tellEaters() {
+    this.toldEaters = [...this.eaters].flatMap(([id, e]) => [id, e.k, e.at, e.plant]);
   }
-  const mist = () => {
-    hazy = puffs.flatMap(q => [q.n, q.at]);
-  };
-  const splat = (x: number, y: number, z: number, reach: number) => {
-    for (const g of balls) {
-      if (!gone.has(g.n) && Math.hypot(g.x - x, g.y + 0.3 - y, g.z - z) < reach) burst(g);
+
+  // ---- Each tick
+  tick() {
+    const now = this.host.ticks;
+    for (const p of this.host.players) {
+      if ((now + p.id) % LOOKS === 0 && !isRobot(p.id)) this.offer(p);
+      if (this.eaters.has(p.id) && (!jumper(p).ate || !p.alive)) {
+        this.eaters.delete(p.id);
+        this.tellEaters();
+      }
+      if ((now + p.id) % 3 === 0) this.walk(p);
     }
-  };
-  const beasts = grazing(h, wild, ripe, pick);
-  const later = ([from, to]: readonly [number, number]) => h.ticks + ticks(from + h.rnd() * (to - from));
-  /** What a robot makes of a plant it could have. */
-  function fancies(p: Player, g: Grown): boolean {
+    this.balls.tick();
+    this.beasts.tick(this.gone);
+  }
+  private offer(p: Player) {
+    const g = this.meant(p);
+    if (g) this.offered.set(p.id, g.n);
+    else this.offered.delete(p.id);
+  }
+  /** What they come upon as they go. Hooves will set off a puffball as well as boots. */
+  private walk(p: Player) {
+    const mount = p.alive && jumper(p).mount;
+    if (!mount && !isFree(p)) return;
+    this.balls.tread(p, mount || undefined);
+    if (mount || !isRobot(p.id) || this.host.ticks < (this.mulls.get(p.id) ?? 0)) return;
+    const g = this.nearest(p, PASSES - plantOf(0).reach);
+    if (!g) return;
+    this.mulls.set(p.id, this.host.ticks + ticks(MULLS));
+    if (this.fancies(p, g)) this.eats(p, g);
+  }
+
+  // ---- Robots
+  /** What one makes of a plant it could have. */
+  private fancies(p: Player, g: Grown): boolean {
     const b = jumper(p);
-    const id = plantOf(g.kind).id as Id;
+    const { id, does } = plantOf(g.kind);
+    if (b.ate) return false;
     // It doesn't care to run about on fire up on something, and has no use for a light by day.
-    return (
-      !b.ate &&
-      h.rnd() < TASTE[id] * (plantOf(g.kind).does === GLOW && !b.swim ? 0.7 : 1) &&
-      !(plantOf(g.kind).does === HOT && b.y > 14)
-    );
+    const taste = TASTE[id as Id] * (does === GLOW && !b.swim ? 0.7 : 1);
+    return this.host.rnd() < taste && !(does === HOT && b.y > 14);
   }
-  return {
-    is: 'plant',
-    plants,
-    eats,
-    reach,
-    press(p) {
-      const g = meant(p);
-      if (g) eats(p, g);
-      return !!g;
-    },
-    tick() {
-      const now = h.ticks;
-      for (const p of h.players) {
-        const b = jumper(p);
-        if ((now + p.id) % LOOKS === 0 && !isRobot(p.id)) {
-          const g = meant(p);
-          if (g) offered.set(p.id, g.n);
-          else offered.delete(p.id);
-        }
-        const e = eaters.get(p.id);
-        if (e && (!b.ate || !p.alive)) {
-          eaters.delete(p.id);
-          tell();
-        }
-        // Hooves will do it as well as boots.
-        const on = p.alive && b.mount;
-        const feet = on || b;
-        const wide = on ? TREAD + 0.5 : TREAD;
-        if ((now + p.id) % 3 || (!on && !free(p))) continue;
-        const bx0 = Math.max(0, Math.floor((feet.x - wide + hw) / BIN));
-        const bx1 = Math.min(bnx - 1, Math.floor((feet.x + wide + hw) / BIN));
-        const bz0 = Math.max(0, Math.floor((feet.z - wide + hd) / BIN));
-        const bz1 = Math.min(bnz - 1, Math.floor((feet.z + wide + hd) / BIN));
-        for (let cz = bz0; cz <= bz1; cz++) {
-          for (let cx = bx0; cx <= bx1; cx++) {
-            const bin = ballBins[cz * bnx + cx];
-            if (!bin) continue;
-            for (let i = 0; i < bin.length; i++) {
-              const g = bin[i];
-              if (
-                !gone.has(g.n) &&
-                Math.abs(g.x - feet.x) < wide &&
-                Math.abs(g.z - feet.z) < wide &&
-                Math.abs(g.y - feet.y) < 0.7
-              ) {
-                burst(g);
-                h.did(p, 'forage', PUFFBALL);
-              }
-            }
-          }
-        }
-        if (on || !isRobot(p.id) || now < (mulls.get(p.id) ?? 0)) continue;
-        const g = nearest(p, PASSES - plantOf(0).reach);
-        if (g) {
-          mulls.set(p.id, now + ticks(MULLS));
-          if (fancies(p, g)) eats(p, g);
-        }
-      }
-      for (const { g, at } of fuses.values()) {
-        if (now >= at) burst(g);
-      }
-      while (puffs.length && now - puffs[0].at > ticks(CLOUD.last)) {
-        puffs.shift();
-        mist();
-      }
-      beasts.tick(gone);
-    },
-    quest(p) {
-      const b = jumper(p);
-      const plan = plans.get(p.id);
-      const rest = () => {
-        plans.set(p.id, { g: null, till: later(FANCY) });
-        return null;
-      };
-      if (!free(p) || b.swim) return null;
-      if (!plan) return rest();
-      if (plan.g) return h.ticks < plan.till && !gone.has(plan.g.n) && !b.ate ? spot(plan.g) : rest();
-      if (h.ticks < plan.till) return null;
-      let best: Grown | null = null;
-      let near = STROLL;
-      for (const g of food) {
-        const d = Math.hypot(g.x - b.x, g.z - b.z) + 3 * Math.abs(g.y - b.y);
-        if (
-          d < near &&
-          !gone.has(g.n) &&
-          plantOf(g.kind).does !== LUNGS &&
-          h.inside(g.x, g.z, 40) &&
-          h.rnd() < TASTE[plantOf(g.kind).id as Id]
-        ) {
-          near = d;
-          best = g;
-        }
-      }
-      if (!best) return rest();
-      plans.set(p.id, { g: best, till: h.ticks + ticks(TRY) });
-      mulls.set(p.id, 0);
-      return spot(best);
-    },
-    blocks: (ox, oy, oz, dx, dy, dz) => {
-      const m = met(balls, gone, ox, oy, oz, dx, dy, dz);
-      struck = m?.g ?? null;
-      return m?.f ?? null;
-    },
-    hit() {
-      if (struck) burst(struck);
-      struck = null;
-    },
-    painted: (_, at) => splat(at[0], at[1], at[2], SPLAT),
-    boom: (_, at, reach) => splat(at[0], at[1], at[2], reach * 0.8),
-    veils: (...way) => puffs.some(q => clouds(q.prop, h.ticks, ...way)),
-    out(p) {
-      const b = jumper(p);
-      delete b.ate;
-      plans.delete(p.id);
-      offered.delete(p.id);
-      if (eaters.delete(p.id)) tell();
-    },
-    own(id) {
-      const n = offered.get(id);
-      return n === undefined ? {} : { eats: n };
-    },
-    view: () => ({ forage: sown, foraged, puffs: hazy, ate: told, grazed: beasts.told }),
-  };
-};
+  private rest(p: Player) {
+    const [from, to] = FANCY;
+    this.plans.set(p.id, { g: null, till: this.host.ticks + ticks(from + this.host.rnd() * (to - from)) });
+    return null;
+  }
+  quest(p: Player): Spot | null {
+    const b = jumper(p);
+    const plan = this.plans.get(p.id);
+    if (!isFree(p) || b.swim) return null;
+    if (!plan) return this.rest(p);
+    const isOn = this.host.ticks < plan.till;
+    if (plan.g) return isOn && !this.gone.has(plan.g.n) && !b.ate ? spot(plan.g) : this.rest(p);
+    if (isOn) return null;
+    const g = this.fancied(p);
+    if (!g) return this.rest(p);
+    this.plans.set(p.id, { g, till: this.host.ticks + ticks(TRY) });
+    this.mulls.set(p.id, 0);
+    return spot(g);
+  }
+  /** Something it would go out of its way for. */
+  private fancied({ body: b }: Player): Grown | null {
+    let best: Grown | null = null;
+    let near = STROLL;
+    for (const g of this.food) {
+      const { id, does } = plantOf(g.kind);
+      const d = Math.hypot(g.x - b.x, g.z - b.z) + 3 * Math.abs(g.y - b.y);
+      if (d >= near || this.gone.has(g.n) || does === LUNGS || !this.host.inside(g.x, g.z, 40)) continue;
+      if (this.host.rnd() >= TASTE[id as Id]) continue;
+      near = d;
+      best = g;
+    }
+    return best;
+  }
+
+  // ---- What paint does to it
+  blocks(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
+    return this.balls.blocks(ox, oy, oz, dx, dy, dz);
+  }
+  hit() {
+    this.balls.hit();
+  }
+  painted(_by: number, at: Vec) {
+    this.balls.splat(at);
+  }
+  boom(_by: Player, at: Vec, reach: number) {
+    this.balls.splat(at, reach * 0.8);
+  }
+  veils(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+    return this.balls.veils(ax, ay, az, bx, by, bz);
+  }
+
+  out(p: Player) {
+    delete jumper(p).ate;
+    this.plans.delete(p.id);
+    this.offered.delete(p.id);
+    if (this.eaters.delete(p.id)) this.tellEaters();
+  }
+  own(id: number): Mine {
+    const n = this.offered.get(id);
+    return n === undefined ? {} : { eats: n };
+  }
+  view(): Told {
+    return {
+      forage: this.sown,
+      foraged: this.foraged,
+      puffs: this.balls.told,
+      ate: this.toldEaters,
+      grazed: this.beasts.told,
+    };
+  }
+}
 const spot = ({ x, y, z }: Grown): Spot => ({ x, y, z });

@@ -33,6 +33,8 @@ export const SPADE = 4;
 export const EMPTIED = 2.3;
 export const LOOKS = 2.1;
 export const RUNS = 26;
+/** Seconds until a mole or a main goes off. */
+export const SURPRISE = 0.75;
 /** How near a cross somebody has to be to dig, and how near a clue to have it, in metres. */
 export const REACH = 1.6;
 export const TOUCH = 1.25;
@@ -40,7 +42,11 @@ export type Told = {
   clues: number[];
   holes: number[];
   spades: number[];
-  /** What is on its way out of a hole, HEAVE numbers each: which hole, one more than its place in KINDS, and where it will lie. */ heaved: number[];
+  /**
+   * What is on its way out of a hole, HEAVE numbers each: which hole, one more than its place in KINDS, and where it
+   * will lie.
+   */
+  heaved: number[];
   /** Who has a sketch on them, and who has something small behind them that thinks they are its mother. */ sketched: number[];
   mothers: number[];
 };

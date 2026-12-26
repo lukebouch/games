@@ -18,7 +18,9 @@ import { GRENADE, MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from '
 import { GOLD } from './screen/look.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './arms/guns.ts';
 import { FLYING } from './arms/models.ts';
-import { bush, duck, inHand, pad, pot, smoke as fog, sprigs, sprinkler, tent } from './arms/things.ts';
+import { smoke as fog } from './arms/smoke.ts';
+import { tent } from './arms/tent.ts';
+import { bush, duck, inHand, pad, pot, sprigs, sprinkler } from './arms/things.ts';
 import { THINGS } from './arms/rules.ts';
 import { itemOf } from './slots.ts';
 import { COLORS } from '../../shared/protocol.ts';
@@ -569,6 +571,8 @@ const gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 const scene = new Scene();
 const sun = new DirectionalLight('#fff3da', 2.6);
 const boxes = new Boxes(5000, new MeshLambertMaterial());
+/** Somebody looking straight ahead, for what is drawn to face them. */
+const LOOKS = { yaw: 0, pitch: 0, wide: 1.2, high: 0.75 };
 const film = new Boxes(800, streakMaterial());
 gl.setSize(W, H);
 gl.shadowMap.enabled = true;
@@ -645,8 +649,8 @@ function counts() {
       pad: of(() => pad(boxes.rig, COLORS[0])),
       sprinkler: of(() => sprinkler(boxes.rig, COLORS[0])),
       bush: of(() => bush(boxes.rig, 1, 0)),
-      fog: of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 0, 0, 0, 0, 0, 1.2, 0.75)),
-      'fog far': of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 30, 0, 0, 0, 0, 1.2, 0.75)),
+      fog: of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, { x: 0, y: 0, z: 0, ...LOOKS })),
+      'fog far': of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, { x: 30, y: 0, z: 0, ...LOOKS })),
       bubble: of(() => FLYING[BUBBLES](boxes.rig, COLORS[0], 1, 1, boxes.rig)),
       hands: ODD.map(item => of(() => held([{ item }])(boxes))),
       'hands on things': THINGS.map(k =>

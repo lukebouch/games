@@ -2,7 +2,6 @@
 // whoever is under it, darker or paler in places, as that is what says whose side is coming down.
 import { tint, C } from '../../../engine/look.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-
 import { PLAIN, type Cloth } from '../chute.ts';
 
 const { ink, cream, yellow } = C;
@@ -51,7 +50,11 @@ export const CLOTHS = [
   // Swimming along from left to right, its back to the front and its tail at one end.
   {
     name: 'Trout',
-    patch: (i, j, c) => (i === 8 ? tint(c, 0.62) : j === 2 ? cream : j === 0 ? tint(c, 0.78) : c),
+    patch(i, j, c) {
+      if (i === 8) return tint(c, 0.62);
+      if (j === 2) return cream;
+      return j === 0 ? tint(c, 0.78) : c;
+    },
     tail: i => [0.35, 0.75, 1, 1.1, 1.05, 0.9, 0.7, 0.4, 1.6][i],
     sewn(r, i, w, c) {
       if (i < 8) {
@@ -81,7 +84,9 @@ export const CLOTHS = [
     name: 'Sunset',
     patch(i, j, c) {
       const d = Math.hypot((i - 4) * 0.8, 2.4 - j);
-      return d < 1.3 ? yellow : d < 2.1 ? ORANGE : j === 0 ? tint(c, 0.8) : c;
+      if (d < 1.3) return yellow;
+      if (d < 2.1) return ORANGE;
+      return j === 0 ? tint(c, 0.8) : c;
     },
     sewn(r, i, w, c) {
       if (i === 1 || i === 7) {
@@ -109,12 +114,10 @@ export const CLOTHS = [
   },
   {
     name: 'Treasure map',
-    patch: (i, j, c) =>
-      (j === 1 && (i === 5 || i === 0)) || (j === 2 && i > 3 && i < 7)
-        ? tint(c, 1.3)
-        : j === 0 && (i === 3 || i === 7)
-          ? tint(c, 0.8)
-          : c,
+    patch(i, j, c) {
+      if ((j === 1 && (i === 5 || i === 0)) || (j === 2 && i > 3 && i < 7)) return tint(c, 1.3);
+      return j === 0 && (i === 3 || i === 7) ? tint(c, 0.8) : c;
+    },
     sewn(r, i, w, c) {
       if (i < 8) {
         for (const [k, h] of HILLS.entries()) {
@@ -168,7 +171,10 @@ export const CLOTHS = [
     name: 'Quilt',
     patch(i, j, c) {
       const n = (i * 5 + j * 7 + (i & 2)) % 9;
-      return n === 0 ? cream : n === 4 ? yellow : n === 7 ? tint(c, 0.66) : n & 1 ? tint(c, 1.28) : c;
+      if (n === 0) return cream;
+      if (n === 4) return yellow;
+      if (n === 7) return tint(c, 0.66);
+      return n & 1 ? tint(c, 1.28) : c;
     },
     sewn(r, i, w, c) {
       const s = i & 1 ? tint(c, 0.6) : WHITE;
@@ -252,7 +258,9 @@ export const CLOTHS = [
     name: 'Kite',
     patch: (i, j, c) => {
       const d = Math.abs(i - 4) + (j === 1 ? 0 : 1);
-      return d === 0 ? yellow : d === 3 ? cream : d > 4 ? tint(c, 0.75) : c;
+      if (d === 0) return yellow;
+      if (d === 3) return cream;
+      return d > 4 ? tint(c, 0.75) : c;
     },
     tail: i => 0.6 + 0.12 * Math.abs(i - 4) ** 1.4,
     hem(r, i, _w, c, now) {
@@ -276,14 +284,11 @@ export const CLOTHS = [
   },
   {
     name: 'Butterfly',
-    patch: (i, j, c) =>
-      i === 4
-        ? ink
-        : (j === 0 && (i < 1 || i > 7)) || (j === 2 && (i === 3 || i === 5))
-          ? tint(c, 0.6)
-          : j === 2
-            ? tint(c, 0.82)
-            : c,
+    patch(i, j, c) {
+      if (i === 4) return ink;
+      if ((j === 0 && (i < 1 || i > 7)) || (j === 2 && (i === 3 || i === 5))) return tint(c, 0.6);
+      return j === 2 ? tint(c, 0.82) : c;
+    },
     tail: i => [0.5, 0.95, 1.7, 0.8, 0.5, 0.8, 1.7, 0.95, 0.5][i],
     sewn(r, i, w) {
       if (i === 4) {

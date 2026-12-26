@@ -225,45 +225,47 @@ const WAYS = [
   [0, 1],
   [0, -1],
 ] as const;
-function haul(w: World, b: Jumper, l: Line) {
+/** Out from under what hangs over them, to where the lip of it can be got up over. */
+function swingOut(w: World, b: Jumper, l: Line, [tx, tz, up]: NonNullable<Line['out']>) {
+  const x = tx - b.x;
+  const z = tz - b.z;
+  const d = Math.hypot(x, z);
+  const v = Math.min(ROUND, d / TICK) / (d || 1);
+  b.vx = x * v;
+  b.vz = z * v;
+  b.vy = 0;
+  const shut = drift(w, b, 0, 0, 0);
+  const { out: _, ...on } = l;
+  if (shut) b.line = { ...on, slow: 2 };
+  else b.line = d <= ROUND * TICK + 1e-9 ? { ...on, up, slow: 0 } : l;
+}
+/** Up onto an edge. */
+function getUp(w: World, b: Jumper, l: Line, up: Edge) {
+  const how = mount(w, b, up, UP);
+  b.climb = how === 'up';
+  b.line = l;
+  if (how === 'up') return;
+  const near = Math.hypot(l.x - b.x, l.y - b.y, l.z - b.z) < 2.8;
+  b.ground = false;
+  // Over something on the way, it goes on pulling. At the end of it, a little hop and they are there.
+  if (how === 'on' && !near) {
+    const { up: _, ...on } = l;
+    b.line = { ...on, slow: 0 };
+    return;
+  }
+  delete b.line;
+  b.vy = how === 'on' ? HOP * 0.7 : HOP;
+}
+/** How far under where it caught their feet end up: on a floor, hanging from a ceiling, or on a wall. */
+function under(b: Jumper, ny: number) {
+  if (ny > 0.5) return -0.05;
+  return ny < -0.5 ? P.heightOf(b) + 0.05 : HANDS;
+}
+/** Pulls them a tick nearer. Gives how far off they were and how far up of that, how fast they went and what shut them in. */
+function reel(w: World, b: Jumper, l: Line) {
   const [nx, ny, nz] = l.on!;
-  b.ground = b.climb = b.wade = false;
-  delete b.ride;
-  if (l.out) {
-    const [tx, tz, up] = l.out;
-    const x = tx - b.x;
-    const z = tz - b.z;
-    const d = Math.hypot(x, z);
-    const v = Math.min(ROUND, d / TICK) / (d || 1);
-    b.vx = x * v;
-    b.vz = z * v;
-    b.vy = 0;
-    const shut = drift(w, b, 0, 0, 0);
-    const { out: _, ...on } = l;
-    b.line = shut ? { ...on, slow: 2 } : d <= ROUND * TICK + 1e-9 ? { ...on, up, slow: 0 } : l;
-    return;
-  }
-  if (l.up) {
-    const how = mount(w, b, l.up, UP);
-    b.climb = how === 'up';
-    b.line = l;
-    if (how === 'up') return;
-    const near = Math.hypot(l.x - b.x, l.y - b.y, l.z - b.z) < 2.8;
-    b.ground = false;
-    // Over something on the way, it goes on pulling. At the end of it, a little hop and they are there.
-    if (how === 'on' && !near) {
-      const { up: _, ...on } = l;
-      b.line = { ...on, slow: 0 };
-      return;
-    }
-    delete b.line;
-    b.vy = how === 'on' ? HOP * 0.7 : HOP;
-    return;
-  }
-  if (b.crouch && P.fits(w, b.x, b.y, b.z)) b.crouch = false;
-  // Their feet end up under it on a wall, on it on a floor, and hanging from it on a ceiling.
   const x = l.x + nx * (G.HALF + 0.03) - b.x;
-  const y = l.y - (ny > 0.5 ? -0.05 : ny < -0.5 ? P.heightOf(b) + 0.05 : HANDS) - b.y;
+  const y = l.y - under(b, ny) - b.y;
   const z = l.z + nz * (G.HALF + 0.03) - b.z;
   const far = Math.hypot(x, y, z) || 1e-9;
   const ux = x / far;
@@ -276,40 +278,62 @@ function haul(w: World, b: Jumper, l: Line) {
   b.vx = ux * (along + more) + (b.vx - ux * along) * die;
   b.vy = uy * (along + more) + (b.vy - uy * along) * die - WEIGHT * TICK;
   b.vz = uz * (along + more) + (b.vz - uz * along) * die;
-  const was = { x: b.vx, z: b.vz };
-  const shut = drift(w, b, ux, uy, uz);
+  const { vx, vz } = b;
+  return { far, y, vx, vz, shut: drift(w, b, ux, uy, uz) };
+}
+type Reeled = ReturnType<typeof reel>;
+/** What of the way there changes now that they are that near: an edge to get up onto, or a lip to swing out round. */
+function wayUp(w: World, b: Jumper, l: Line, { far, y, shut }: Reeled, there: boolean): Partial<Line> | null {
+  const [nx, ny, nz] = l.on!;
+  const { near, slow } = b.line!;
+  const wall = Math.abs(ny) < 0.5;
+  // Against the wall under where it caught, they go on up it, unless an edge is in reach.
+  if (wall && (there || (far < 2.4 && shut))) {
+    const up = edgeAt(w, b, -nx, -nz, l.y + OVER);
+    if (up) return { up, near, slow: 0 };
+  }
+  // Out from under eaves, a balcony or a branch, on the way or right where it caught.
+  if ((wall && there) || (slow! % 8 === 1 && shut & UPWARD && y > 0)) {
+    const out = lipOver(w, b, l);
+    if (out) return { out, near, slow };
+  }
+  return null;
+}
+function haul(w: World, b: Jumper, l: Line) {
+  b.ground = b.climb = b.wade = false;
+  delete b.ride;
+  if (l.out) {
+    swingOut(w, b, l, l.out);
+    return;
+  }
+  if (l.up) {
+    getUp(w, b, l, l.up);
+    return;
+  }
+  if (b.crouch && P.fits(w, b.x, b.y, b.z)) b.crouch = false;
+  const hangs = l.on![1] < -0.5;
+  const reeled = reel(w, b, l);
+  const { far, vx, vz, shut } = reeled;
   const near = Math.min(l.near ?? Infinity, far);
   const slow = far < (l.near ?? Infinity) - 0.03 ? 0 : (l.slow ?? 0) + 1;
   b.line = { ...l, near, slow };
-  // Against the wall under where it caught, they go on up it, unless an edge is in reach.
-  const wall = Math.abs(ny) < 0.5;
-  const there = far < (ny < -0.5 ? 0.3 : 0.9);
-  if (wall && (there || (far < 2.4 && shut))) {
-    const up = edgeAt(w, b, -nx, -nz, l.y + OVER);
-    if (up) {
-      b.line = { ...l, up, near, slow: 0 };
-      return;
-    }
-  }
-  // Out from under eaves, a balcony or a branch, on the way or right where it caught.
-  if ((wall && there) || (slow % 8 === 1 && shut & UPWARD && y > 0)) {
-    const out = lipOver(w, b, l);
-    if (out) {
-      b.line = { ...l, out, near, slow };
-      return;
-    }
+  const there = far < (hangs ? 0.3 : 0.9);
+  const way = wayUp(w, b, l, reeled, there);
+  if (way) {
+    b.line = { ...l, ...way };
+    return;
   }
   if (there || slow > STUCK) {
     delete b.line;
     b.vx *= 0.4;
     b.vz *= 0.4;
-    b.vy = ny < -0.5 ? 0 : HOP;
+    b.vy = hangs ? 0 : HOP;
     return;
   }
   // Up over whatever low thing is between them and it.
   if (shut & (ACROSS | ALONG)) {
     const over =
-      shut & ACROSS ? edgeAt(w, b, Math.sign(was.x), 0, b.y + OVER) : edgeAt(w, b, 0, Math.sign(was.z), b.y + OVER);
+      shut & ACROSS ? edgeAt(w, b, Math.sign(vx), 0, b.y + OVER) : edgeAt(w, b, 0, Math.sign(vz), b.y + OVER);
     if (over) b.line = { ...l, up: over, near, slow: 0 };
   }
 }

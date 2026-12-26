@@ -2,7 +2,7 @@
 // there sounds of what it is without a list to keep: how far the sea, still water and running water are, what grows,
 // and where the things that make a noise stand.
 import { clamp } from '../../../kit/math.ts';
-import { cast, groundAt, lieAt, type Car, type World } from '../../../engine/world.ts';
+import { cast, groundAt, lieAt, type Box, type Car, type World } from '../../../engine/world.ts';
 
 /** Metres to a square of the map. */
 export const CELL = 8;
@@ -144,9 +144,6 @@ export class Habitat {
   }
   private find() {
     const { things, w } = this;
-    const apart = (list: Spot[], x: number, y: number, z: number, by: number) => {
-      if (!list.some(q => Math.hypot(q.x - x, q.z - z) < by)) list.push({ x, y, z });
-    };
     for (const b of w.boxes) {
       if (!b.voice && !b.emit && !b.axle) continue;
       const x = (b.x0 + b.x1) / 2;
@@ -156,13 +153,7 @@ export class Habitat {
       else if (b.emit === 'spray' && b.c === '#fff') apart(things.geysers, x, y, z, 6);
       else if (b.emit === 'embers') apart(things.fires, x, y, z, 4);
       else if (b.emit === 'macaws') apart(things.parrots, x, y, z, 6);
-      else if (
-        b.axle?.kind === 'wheel' &&
-        Math.min(this.far('sea', x, z), this.far('still', x, z), this.far('running', x, z)) < 9
-      )
-        apart(things.mills, b.axle.x, b.axle.y, b.axle.z, 12);
-      else if (b.axle?.kind === 'carousel' && b.axle.lit && b.axle.bob)
-        apart(things.carousels, b.axle.x, b.axle.y + 2, b.axle.z, 12);
+      else if (b.axle) this.turns(b.axle, x, z);
     }
     for (const m of w.marks ?? []) {
       if (m.kind === 'geyser') apart(things.geysers, m.x, m.y + 1, m.z, 6);
@@ -170,6 +161,14 @@ export class Habitat {
     for (const c of w.coaster ?? []) {
       if (!things.coaster || c.offset < things.coaster.offset) things.coaster = c;
     }
+  }
+  /** What goes round there: a mill's wheel, if there is water by it, or a carousel. */
+  private turns(axle: NonNullable<Box['axle']>, x: number, z: number) {
+    const { mills, carousels } = this.things;
+    if (axle.kind === 'wheel') {
+      const water = Math.min(this.far('sea', x, z), this.far('still', x, z), this.far('running', x, z));
+      if (water < 9) apart(mills, axle.x, axle.y, axle.z, 12);
+    } else if (axle.kind === 'carousel' && axle.lit && axle.bob) apart(carousels, axle.x, axle.y + 2, axle.z, 12);
   }
   private at(m: Float32Array, x: number, z: number) {
     const { nx, nz } = this;
@@ -200,6 +199,10 @@ export class Habitat {
     const l = Math.hypot(dx, dz) || 1;
     return [dx / l, dz / l];
   }
+}
+/** Adds a spot to a list, unless it already has one less than `by` metres off. */
+function apart(list: Spot[], x: number, y: number, z: number, by: number) {
+  if (!list.some(q => Math.hypot(q.x - x, q.z - z) < by)) list.push({ x, y, z });
 }
 /** Whether somewhere is inside a cave: further down than the land lies there, with a roof over it. */
 export const inCave = (w: World, x: number, y: number, z: number) =>

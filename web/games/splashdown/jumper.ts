@@ -19,7 +19,7 @@ import type { Things } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
 import type { Tumble } from './wave/swept.ts';
 import type { Gale } from './tempest/wind.ts';
-import type { Whirl } from './tempest/whirled.ts';
+import { whirling, type Whirl } from './tempest/whirled.ts';
 import type { Slip, Snowed } from './tempest/snowed.ts';
 import type { Ate } from './forage/step.ts';
 import type { Worn } from './gear.ts';
@@ -41,7 +41,11 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** Their jetpack is burning. */ jet?: true;
   /** The line of the hook they threw, while it is out. */ line?: Line;
   /** E was down last tick, so that holding it is one press. */ gripped?: true;
-  /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive;
+  /**
+   * What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to
+   * carry on from.
+   */
+  drive?: Drive;
   seat?: Seat;
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
   /** The animal they ride, as it moves, and those about them. */ mount?: Steed;
@@ -67,3 +71,16 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
  * server's, and browsers don't have it.
  */
 export type Way = (w: World, b: Jumper, m: P.Weapon, k: K.Control, tick?: number) => boolean | null;
+/** Whether they get about by themselves, on foot or swimming, with nothing carrying them or sweeping them along. */
+export const unaided = (b: Jumper) =>
+  !b.aboard &&
+  !b.air &&
+  !b.drive &&
+  !b.seat &&
+  !b.rail &&
+  !b.ride &&
+  !b.mount &&
+  !b.glide &&
+  !b.tumble &&
+  !b.snow &&
+  !whirling(b);

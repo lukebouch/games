@@ -1,6 +1,20 @@
-// What a ball of paint meets of all this, which is only a puffball that is full. The server goes by it for what goes
-// off, and browsers for where a ball stops.
+// What a ball of paint meets of all this, which is only a puffball that is full, and what it makes of one. The server
+// goes by it for what goes off, and browsers for where a ball stops.
+import type { Prop } from '../arms/rules.ts';
 import type { Grown } from './place.ts';
+
+/** The cloud one has become, as if somebody had thrown it. */
+export const cloudOf = (g: Grown, at: number): Prop => ({
+  id: g.n,
+  kind: 'smoke',
+  by: 0,
+  at,
+  x: g.x,
+  y: g.y - 0.3,
+  z: g.z,
+  yaw: 0,
+  n: 0,
+});
 
 /** Half as wide as one is to a ball, and how tall, in metres. */
 const HALF = 0.36;

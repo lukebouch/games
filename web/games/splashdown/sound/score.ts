@@ -50,7 +50,11 @@ export type Scene = {
   began: number;
   /** How close the ring is to catching them, 0 to 1. It is a layer over whatever else there is. */ ring: number;
   /** Shots about them, 0 to 1: the tune stands aside, so that they can hear. */ fight: number;
-  /** How near somebody is who has picked up an instrument and taken the tune (band/), 0 to 1: whoever has it otherwise lets them. */ guest: number;
+  /**
+   * How near somebody is who has picked up an instrument and taken the tune (band/), 0 to 1: whoever has it otherwise
+   * lets them.
+   */
+  guest: number;
   /** How dark it is and how hard it snows, 0 to 1: the drums are put away by night, and sleigh bells come out in the snow. */ dark: number;
   snow: number;
 };
@@ -268,50 +272,47 @@ export function chordOf(seed: number, n: number, s: Scene): Chord {
 /** Every note that starts in bar `n`. */
 export function barOf(seed: number, n: number, s: Scene): Note[] {
   const moment = piece(s);
-  const alone = moment && !moment.over;
   const { part, round } = partFor(seed, n, s.since);
   const page = new Page(seed, n, part, round, chordOf(seed, n, s));
-  if (alone) {
-    moment.play(page, n - s.began, s.level);
-  } else {
-    const theme = THEMES[s.at];
+  if (!moment || moment.over) {
     const quiet = (moment ? 0.6 : 1) * (1 - 0.3 * s.ring);
-    if (part !== 'rest') {
-      page.gain = quiet * (0.55 + 0.45 * s.near) * (1 - 0.3 * s.fight);
-      theme.bed(page);
-      if (part !== 'hush') {
-        page.gain = quiet * ease(s.near, 0.15, 0.8) * (1 - 0.35 * s.fight);
-        if (page.gain > 0.05) {
-          page.drums = 1 - 0.55 * s.dark;
-          theme.band(page);
-          page.drums = 1;
-          if (s.snow > 0.1) page.beat('jingle', 'X.x.x.x.', 2, 0.035 * (0.5 + 0.5 * s.snow), 0.35);
-        }
-      }
-    }
-    if (isLine(part)) {
-      page.gain = quiet * ease(s.near, 0.3, 0.85) * (1 - 0.9 * Math.max(s.fight, s.guest));
-      const { i, octave, g, pan } = leadOf(seed, s.at, round, part);
-      if (page.gain > 0.05) {
-        page.sing(i, theme.tune[part][page.bar], octave, g, pan ?? 0, BANK[i].notes[3] ? 0.94 : 1.4);
-        theme.answer?.(page);
-      }
-      // Out between places only the tune's first notes are left of it, now and then.
-      else if (part === 'a' && page.bar === 0 && s.near < 0.3 && !s.fight && !s.guest) {
-        page.gain = quiet;
-        page.sing('harp', theme.tune.a[0], 0, 0.16, 0.3, 1.6);
-      }
-    }
-    if (moment) {
-      page.gain = 1;
-      moment.play(page, n - s.began, s.level);
-    }
+    backing(page, s, part, quiet);
+    if (isLine(part)) tune(page, s, part, leadOf(seed, s.at, round, part), quiet);
+    page.gain = 1;
   }
-  if (s.ring > 0.02 && !(moment && moment.over)) {
+  if (moment) moment.play(page, n - s.began, s.level);
+  if (s.ring > 0.02 && !moment?.over) {
     page.gain = 1;
     ring(page, s.ring);
   }
   return page.notes;
+}
+/** What a district's music is always laid over, and its band, which stays out of the hushed parts. */
+function backing(page: Page, s: Scene, part: Part, quiet: number) {
+  if (part === 'rest') return;
+  const theme = THEMES[s.at];
+  page.gain = quiet * (0.55 + 0.45 * s.near) * (1 - 0.3 * s.fight);
+  theme.bed(page);
+  if (part === 'hush') return;
+  page.gain = quiet * ease(s.near, 0.15, 0.8) * (1 - 0.35 * s.fight);
+  if (page.gain <= 0.05) return;
+  page.drums = 1 - 0.55 * s.dark;
+  theme.band(page);
+  page.drums = 1;
+  if (s.snow > 0.1) page.beat('jingle', 'X.x.x.x.', 2, 0.035 * (0.5 + 0.5 * s.snow), 0.35);
+}
+function tune(page: Page, s: Scene, part: Line, { i, octave, g, pan }: ReturnType<typeof leadOf>, quiet: number) {
+  const theme = THEMES[s.at];
+  page.gain = quiet * ease(s.near, 0.3, 0.85) * (1 - 0.9 * Math.max(s.fight, s.guest));
+  if (page.gain > 0.05) {
+    page.sing(i, theme.tune[part][page.bar], octave, g, pan ?? 0, BANK[i].notes[3] ? 0.94 : 1.4);
+    theme.answer?.(page);
+  }
+  // Out between places only the tune's first notes are left of it, now and then.
+  else if (part === 'a' && page.bar === 0 && s.near < 0.3 && !s.fight && !s.guest) {
+    page.gain = quiet;
+    page.sing('harp', theme.tune.a[0], 0, 0.16, 0.3, 1.6);
+  }
 }
 /**
  * The ring closing: a heart that beats faster the nearer it is, a clock, and the chord's own root under it all, so it

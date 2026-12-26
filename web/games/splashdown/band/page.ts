@@ -18,7 +18,7 @@ import { Kit } from '../../../engine/kit.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import { pieceOf } from '../pieces/index.ts';
 import { POSES, type PoseName } from './company.ts';
-import { KINDS } from './kinds.ts';
+import { KINDS, type Kind } from './kinds.ts';
 import { left, rocker, seesaw, stands, throne, type Drawn } from './models.ts';
 import { OVER, held, newPosed, planted, playing, rest, rocked, sitting } from './poses.ts';
 
@@ -95,12 +95,8 @@ function own() {
       .pop();
 }
 const OWN = 'own-alphorn';
-/**
- * What is drawn in each cell: an instrument left and played, or somebody sitting. Gives how many boxes the first of
- * them takes.
- */
-function cell(what: string, how: number, far: boolean): void {
-  const kind = what === OWN ? 'alphorn' : KINDS.find(k => k === what);
+/** An instrument left lying, or as somebody plays it. */
+function instrument(what: string, kind: Kind, how: number, far: boolean) {
   const o: Drawn = {
     look: what === OWN ? -1 : how & 3,
     beat: [0, 4.02, 9.6, 14.3][how & 3],
@@ -108,79 +104,90 @@ function cell(what: string, how: number, far: boolean): void {
     flash: (how & 3) === 3 ? 0.8 : 0,
     far,
   };
-  if (kind) {
-    r.reset();
-    if (what === OWN) own();
-    else stands(r, kind, o);
-    if (!how) {
-      if (what !== OWN) left(r, kind, o);
-      return;
-    }
-    playing(p, kind, o, 1);
-    planted(r.reset(), kind, o);
-    body(how, 0, 0, 0, 0, () => held(r, kind, o, p));
+  r.reset();
+  if (what === OWN) own();
+  else stands(r, kind, o);
+  if (!how) {
+    if (what !== OWN) left(r, kind, o);
     return;
   }
-  const pose = what as PoseName;
-  const t = how * 1.7;
-  const WOOD = '#b98352';
-  const seat = (w: number, h: number, d: number, x = 0, z = 0) => r.reset().up(w, h, d, WOOD, x, 0, z);
-  if (pose === 'seesaw') {
+  playing(p, kind, o, 1);
+  planted(r.reset(), kind, o);
+  body(how, 0, 0, 0, 0, () => held(r, kind, o, p));
+}
+const WOOD = '#b98352';
+const block = (w: number, h: number, d: number, x = 0, z = 0) => r.reset().up(w, h, d, WOOD, x, 0, z);
+/** Somebody in the `how`th way of sitting, at `t` seconds, whose hips are `high` up on what is drawn already. */
+function sat(pose: PoseName, how: number, t: number, high: number) {
+  sitting(p, pose, t, how, [0, 0, 0.9, -0.5][how] ?? 0);
+  body(how, 0, high, 0, 0);
+}
+/** Each seat, and whoever is in it. */
+const SEATS: Record<PoseName, (how: number, t: number, far: boolean) => void> = {
+  seesaw(how, t, far) {
     const tilt = [0.22, 0.1, -0.22, 0][how & 3];
     seesaw(r.reset(), tilt, how, far);
     for (const s of how === 3 ? [-1] : [-1, 1]) {
       const down = (-s * tilt) / 0.22;
-      sitting(p, pose, t, how, 0, -s * tilt, down);
+      sitting(p, 'seesaw', t, how, 0, -s * tilt, down);
       body(how + s + 1, 0, 0.62 + 0.07 - Math.sin(tilt) * -s * 1.55, s * 1.55 * Math.cos(tilt), s < 0 ? Math.PI : 0);
     }
-    return;
-  }
-  if (pose === 'rocker') {
+  },
+  rocker(how, t, far) {
     const tilt = [-0.12, 0, 0.12, 0.05][how & 3];
-    const [a, u] = rocked(tilt, 0.46 + OVER);
+    const [ahead, up] = rocked(tilt, 0.46 + OVER);
     rocker(r.reset(), tilt, how, far);
-    sitting(p, pose, t, how, 0, tilt);
-    body(how, 0, 0.46 + u, -a, 0);
-    return;
-  }
-  if (pose === 'throne') {
+    sitting(p, 'rocker', t, how, 0, tilt);
+    body(how, 0, 0.46 + up, -ahead, 0);
+  },
+  throne(how, t, far) {
     throne(r.reset(), far);
-    sitting(p, pose, t, how, 0);
+    sitting(p, 'throne', t, how, 0);
     body(how, 0, 0.62, 0, 0);
-    return;
-  }
-  if (pose === 'swing') {
+  },
+  swing(how, t) {
     const a = [-0.22, 0, 0.22, 0.1][how & 3];
     r.reset().move(0, 4.6, 0).rx(-a);
     for (const s of [-1, 1]) r.box(0.05, 4.1, 0.05, '#d9c08a', s * 0.35, -2.05, 0);
     r.box(1, 0.1, 0.4, WOOD, 0, -4.15, 0);
-    sitting(p, pose, t, how, 0, -a);
+    sitting(p, 'swing', t, how, 0, -a);
     body(how, 0, 4.6 - 4.1 * Math.cos(a), 4.1 * Math.sin(a), 0);
-    return;
-  }
-  if (pose === 'lounge') {
-    seat(1.35, 0.48, 3.4, 0, -0.35);
+  },
+  lounge(how) {
+    block(1.35, 0.48, 3.4, 0, -0.35);
     r.up(1.35, 0.5, 0.84, '#e0637c', 0, 0.48, 0.93);
-    sitting(p, pose, how * 9 + 1, 0, 0);
+    sitting(p, 'lounge', how * 9 + 1, 0, 0);
     body(how, 0, 0.48, 0, 0);
-    return;
-  }
-  const top = pose === 'edge' ? 1.1 : pose === 'log' ? 0.8 : 0.5;
-  if (pose === 'edge') seat(2.4, top, 3, 0, 1.2);
-  else if (pose === 'log') {
+  },
+  edge(how, t) {
+    block(2.4, 1.1, 3, 0, 1.2);
+    sat('edge', how, t, 1.1);
+  },
+  log(how, t) {
     r.reset();
-    drumlike(top);
-  } else if (pose === 'table') {
-    seat(2.4, 0.5, 0.4);
+    trunk(0.8);
+    sat('log', how, t, 0.8);
+  },
+  table(how, t) {
+    block(2.4, 0.5, 0.4);
     r.up(2.4, 0.14, 1.1, WOOD, 0, 0.86, -1.05);
-  } else {
-    seat(2, 0.5, 0.6, 0, 0.06);
-    r.up(2, 0.6, 0.14, '#8a5f3f', 0, 0.5, 0.29);
-  }
-  sitting(p, pose, t, how, how === 2 ? 0.9 : how === 3 ? -0.5 : 0);
-  body(how, 0, top, 0, 0);
+    sat('table', how, t, 0.5);
+  },
+  bench: (how, t) => bench('bench', how, t),
+  pew: (how, t) => bench('pew', how, t),
+};
+function bench(pose: PoseName, how: number, t: number) {
+  block(2, 0.5, 0.6, 0, 0.06);
+  r.up(2, 0.6, 0.14, '#8a5f3f', 0, 0.5, 0.29);
+  sat(pose, how, t, 0.5);
 }
-const drumlike = (h: number) => {
+/** What is drawn in each cell: an instrument left and played, or somebody sitting. */
+function cell(what: string, how: number, far: boolean): void {
+  const kind = what === OWN ? 'alphorn' : KINDS.find(k => k === what);
+  if (kind) instrument(what, kind, how, far);
+  else SEATS[what as PoseName](how, how * 1.7, far);
+}
+const trunk = (h: number) => {
   r.up(2.4, h, 0.6, '#6f4d35').up(2.4, h * 0.7, 0.85, '#7d5a3e', 0, h * 0.12, 0);
 };
 function sheet(what: string[], across: number, { turn = 0.5, near = 4.4, far = false, ways = 4 } = {}) {

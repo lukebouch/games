@@ -26,7 +26,13 @@ export type Spot = { n: number; x: number; y: number; at?: [number, number, numb
 const nears = [1, 0.9783, 0.9361];
 const CELL = 40;
 const told = (b: Box) =>
-  `${b.part?.piece ?? '-'} ${b.c}${b.deco ? ' deco' : ''}${b.rx || b.ry || b.rz ? ' turned' : ''} [${[b.x0, b.y0, b.z0, b.x1, b.y1, b.z1].map(n => +n.toFixed(3)).join(' ')}]`;
+  [
+    b.part?.piece ?? '-',
+    b.c,
+    ...(b.deco ? ['deco'] : []),
+    ...(b.rx || b.ry || b.rz ? ['turned'] : []),
+    `[${[b.x0, b.y0, b.z0, b.x1, b.y1, b.z1].map(n => +n.toFixed(3)).join(' ')}]`,
+  ].join(' ');
 /** How far along the ray it goes into a box, or Infinity. */
 function into(ray: Ray, b: Box) {
   if (b.rx || b.ry || b.rz) {
@@ -52,112 +58,94 @@ function into(ray: Ray, b: Box) {
   }
   return t0 <= t1 && t0 > 0 ? t0 : Infinity;
 }
-window.flicker = async v => {
-  await window.drawView(v);
-  const { f, w } = window.shown();
-  const gl = f.gl.getContext();
-  const W = gl.drawingBufferWidth;
-  const H = gl.drawingBufferHeight;
+/** Draws the frame with the eye's nearest distance that many times what it is, the `i`th place a hair to one side. */
+function grabber({ f }: Shown) {
   const { cam } = f;
+  const gl = f.gl.getContext();
+  const wide = gl.drawingBufferWidth;
+  const high = gl.drawingBufferHeight;
   const eye = cam.position.clone();
   const first = cam.near;
-  const grab = (near: number, i = 0) => {
-    cam.near = first * near;
-    cam.position.copy(eye).addScalar((i % 2 ? 1 : -1) * i * 1e-5);
-    cam.updateMatrixWorld();
-    cam.updateProjectionMatrix();
-    f.render(0, false, innerWidth, innerHeight);
-    const p = new Uint8Array(W * H * 4);
-    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p);
-    return p;
+  return {
+    wide,
+    high,
+    grab(near: number, i = 0) {
+      cam.near = first * near;
+      cam.position.copy(eye).addScalar((i % 2 ? 1 : -1) * i * 1e-5);
+      cam.updateMatrixWorld();
+      cam.updateProjectionMatrix();
+      f.render(0, false, innerWidth, innerHeight);
+      const p = new Uint8Array(wide * high * 4);
+      gl.readPixels(0, 0, wide, high, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      return p;
+    },
+    done() {
+      cam.near = first;
+      cam.updateProjectionMatrix();
+    },
   };
-  grab(nears[0]);
-  // From a few places a hair apart, each only held up against itself, as crossing a line where something is drawn
-  // another way is not a flicker.
-  const all = [0, 1, 2].map(i => nears.map(n => grab(n, i)));
-  const again = grab(nears[0]);
-  const rough = new Uint8Array(W * H);
+}
+/** How much the `i`th pixel differs between frames of each place, or 0 if it changes by itself, by `again`. */
+function changes(i: number, all: Uint8Array[][], again: Uint8Array) {
+  let most = 0;
+  for (let c = 0; c < 3; c++) {
+    if (Math.abs(all[0][0][i * 4 + c] - again[i * 4 + c]) > 3) return 0;
+    for (const of of all) {
+      for (const p of of) most = Math.max(most, Math.abs(p[i * 4 + c] - of[0][i * 4 + c]));
+    }
+  }
+  return most;
+}
+/** Those of `rough` with others round them, as a lone one is only the edge of something. */
+function patches(rough: Uint8Array, W: number, H: number) {
   const bad = new Uint8Array(W * H);
   const cells = new Map<number, number[]>();
   let n = 0;
-  cam.near = first;
-  cam.updateProjectionMatrix();
-  for (let i = 0; i < W * H; i++) {
-    let most = 0;
-    // What changes by itself is not for this to say.
-    for (let c = 0; c < 3; c++) {
-      if (Math.abs(all[0][0][i * 4 + c] - again[i * 4 + c]) > 3) {
-        most = 0;
-        break;
-      }
-      for (const of of all) {
-        for (const p of of) most = Math.max(most, Math.abs(p[i * 4 + c] - of[0][i * 4 + c]));
-      }
-    }
-    if (most > 12) rough[i] = 1;
-  }
-  // A lone one is only the edge of something.
   for (let i = W + 1; i < W * H - W - 1; i++) {
-    if (rough[i]) {
-      let near = 0;
-      for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) near += rough[i + o];
-      if (near > 2) {
-        bad[i] = 1;
-        n++;
-        const k = Math.floor((H - 1 - Math.floor(i / W)) / CELL) * 1000 + Math.floor((i % W) / CELL);
-        (cells.get(k) ?? cells.set(k, []).get(k)!).push(i);
-      }
-    }
+    if (!rough[i]) continue;
+    let near = 0;
+    for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) near += rough[i + o];
+    if (near <= 2) continue;
+    bad[i] = 1;
+    n++;
+    const k = Math.floor((H - 1 - Math.floor(i / W)) / CELL) * 1000 + Math.floor((i % W) / CELL);
+    (cells.get(k) ?? cells.set(k, []).get(k)!).push(i);
   }
-  const spots: Spot[] = [...cells.values()]
-    .filter(l => l.length > 5)
-    .sort((a, b) => b.length - a.length)
-    .slice(0, 14)
-    .map(l => {
-      const i = l[l.length >> 1];
-      const x = i % W;
-      const y = Math.floor(i / W);
-      const to = new Vector3(((x + 0.5) / W) * 2 - 1, ((y + 0.5) / H) * 2 - 1, 0.5).unproject(cam);
-      const ray = new Ray(cam.position.clone(), to.sub(cam.position).normalize());
-      const hit = w.boxes
-        .filter(b => !b.hide)
-        .map(b => [into(ray, b), b] as const)
-        .filter(([t]) => t < Infinity)
-        .sort((a, b) => a[0] - b[0]);
-      const first = hit[0]?.[0] ?? Infinity;
-      let land = Infinity;
-      for (let t = 0.5; t < Math.min(first + 2, 1500); t += Math.max(0.05, t * 0.0005)) {
-        const p = ray.at(t, to);
-        const a = Math.floor(p.x + w.w / 2);
-        const k = Math.floor(p.z + w.d / 2);
-        if (a >= 0 && k >= 0 && a < w.w && k < w.d && w.terrain.h[k * w.w + a] >= p.y) {
-          land = t;
-          break;
-        }
-      }
-      const t = Math.min(first, land);
-      const hits = hit
-        .filter(([d]) => d < t + 0.4 + t * 0.002)
-        .slice(0, 5)
-        .map(([d, b]) => `${d.toFixed(3)} ${told(b)}`);
-      if (land < t + 0.6) hits.push(`${land.toFixed(2)} land`);
-      return {
-        n: l.length,
-        x,
-        y: H - 1 - y,
-        ...(t < Infinity
-          ? {
-              at: ray
-                .at(t, to)
-                .toArray()
-                .map(q => +q.toFixed(2)) as [number, number, number],
-              far: +t.toFixed(1),
-            }
-          : {}),
-        hits,
-      };
-    });
-  // The picture in grey, with what flickers in red.
+  return { bad, cells, n };
+}
+/** How far along a ray it meets the land, up to `most`, or Infinity. Each place it looks is put in `to`. */
+function landAlong(ray: Ray, to: Vector3, w: World, most: number) {
+  for (let t = 0.5; t < most; t += Math.max(0.05, t * 0.0005)) {
+    const p = ray.at(t, to);
+    const a = Math.floor(p.x + w.w / 2);
+    const k = Math.floor(p.z + w.d / 2);
+    if (a >= 0 && k >= 0 && a < w.w && k < w.d && w.terrain.h[k * w.w + a] >= p.y) return t;
+  }
+  return Infinity;
+}
+/** What is there on the island at one pixel, the nearest first. */
+function spotAt(cam: PerspectiveCamera, w: World, x: number, y: number): Pick<Spot, 'at' | 'far' | 'hits'> {
+  const to = new Vector3(x, y, 0.5).unproject(cam);
+  const ray = new Ray(cam.position.clone(), to.sub(cam.position).normalize());
+  const hit = w.boxes
+    .filter(b => !b.hide)
+    .map(b => [into(ray, b), b] as const)
+    .filter(([t]) => t < Infinity)
+    .sort((a, b) => a[0] - b[0]);
+  const first = hit[0]?.[0] ?? Infinity;
+  const land = landAlong(ray, to, w, Math.min(first + 2, 1500));
+  const t = Math.min(first, land);
+  const hits = hit
+    .filter(([d]) => d < t + 0.4 + t * 0.002)
+    .slice(0, 5)
+    .map(([d, b]) => `${d.toFixed(3)} ${told(b)}`);
+  if (land < t + 0.6) hits.push(`${land.toFixed(2)} land`);
+  if (t === Infinity) return { hits };
+  const at = ray.at(t, to).toArray();
+  return { at: at.map(q => +q.toFixed(2)) as [number, number, number], far: +t.toFixed(1), hits };
+}
+/** The picture in grey, with what flickers in red, as a PNG in base 64. */
+async function pictured(frame: Uint8Array, bad: Uint8Array, W: number, H: number) {
   const c = new OffscreenCanvas(W, H);
   const g = c.getContext('2d')!;
   const img = g.createImageData(W, H);
@@ -166,7 +154,7 @@ window.flicker = async v => {
       const i = (H - 1 - y) * W + x;
       const o = (y * W + x) * 4;
       const m = bad[i];
-      for (let q = 0; q < 3; q++) img.data[o + q] = m ? (q ? 0 : 255) : all[0][0][i * 4 + q] * 0.6 + 60;
+      for (let q = 0; q < 3; q++) img.data[o + q] = m ? (q ? 0 : 255) : frame[i * 4 + q] * 0.6 + 60;
       img.data[o + 3] = 255;
     }
   }
@@ -174,5 +162,31 @@ window.flicker = async v => {
   const b = new Uint8Array(await (await c.convertToBlob()).arrayBuffer());
   let png = '';
   for (const q of b) png += String.fromCharCode(q);
-  return { share: n / W / H, spots, png: btoa(png) };
+  return btoa(png);
+}
+window.flicker = async v => {
+  await window.drawView(v);
+  const shown = window.shown();
+  const { wide: W, high: H, grab, done } = grabber(shown);
+  grab(nears[0]);
+  // From a few places a hair apart, each only held up against itself, as crossing a line where something is drawn
+  // another way is not a flicker.
+  const all = [0, 1, 2].map(i => nears.map(n => grab(n, i)));
+  const again = grab(nears[0]);
+  done();
+  const rough = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) if (changes(i, all, again) > 12) rough[i] = 1;
+  const { bad, cells, n } = patches(rough, W, H);
+  const spots = [...cells.values()]
+    .filter(l => l.length > 5)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, 14)
+    .map((l): Spot => {
+      const i = l[l.length >> 1];
+      const x = i % W;
+      const y = Math.floor(i / W);
+      const there = spotAt(shown.f.cam, shown.w, ((x + 0.5) / W) * 2 - 1, ((y + 0.5) / H) * 2 - 1);
+      return { n: l.length, x, y: H - 1 - y, ...there };
+    });
+  return { share: n / W / H, spots, png: await pictured(all[0][0], bad, W, H) };
 };

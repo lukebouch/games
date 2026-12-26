@@ -32,7 +32,8 @@ import { kindsOf, manyOf, pocket } from './pocket.ts';
 import { itemOf } from '../slots.ts';
 import './models.ts';
 import { showArms } from './show.ts';
-import { inHand, smoke } from './things.ts';
+import { smoke } from './smoke.ts';
+import { inHand } from './things.ts';
 import {
   BUSH,
   CLOUD,
@@ -394,20 +395,15 @@ test('what smoke hides from robots it hides on a screen as well, from without an
       });
       met ||= from <= till;
     });
-    smoke(
-      solid.reset().move(m.x, m.y, m.z),
-      new Rig(() => {}),
-      '#3377ee',
-      m.k,
-      1,
-      eye[0] - m.x,
-      eye[1] - m.y,
-      eye[2] - m.z,
-      Math.atan2(-way[0], -way[2]),
-      Math.asin(way[1] / l),
-      1.2,
-      0.75,
-    );
+    smoke(solid.reset().move(m.x, m.y, m.z), new Rig(() => {}), '#3377ee', m.k, 1, {
+      x: eye[0] - m.x,
+      y: eye[1] - m.y,
+      z: eye[2] - m.z,
+      yaw: Math.atan2(-way[0], -way[2]),
+      pitch: Math.asin(way[1] / l),
+      wide: 1.2,
+      high: 0.75,
+    });
     const veiled = clouds(p, tick, eye[0], eye[1], eye[2], to[0], to[1], to[2]);
     if (veiled) hid++;
     else clear++;

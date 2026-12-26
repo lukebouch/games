@@ -86,7 +86,17 @@ export const INFO: GameInfo = {
   players: [1, G.MOST],
   settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
-  about:
-    'Fly over a big island of national parks, jump out of the plane when you like and steer your parachute down. It is a water fight: every hit soaks you a bit more, you dry off when you are left alone for a few seconds, and once you are soaked through you are out. A raincoat takes the first of it. You land with a Squirter and little water, so look for more: carry up to three water guns, fill them by standing in any water or from a jug anywhere else, and find golden guns, wings, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins. Out early? Watch the others or become a seagull and collect fries together.',
+  about: [
+    'Fly over a big island of national parks, jump out of the plane when you like and steer your parachute down.',
+    'It is a water fight: every hit soaks you a bit more, you dry off when you are left alone for a few seconds, and',
+    'once you are soaked through you are out. A raincoat takes the first of it. You land with a Squirter and little',
+    'water, so look for more: carry up to three water guns, fill them by standing in any water or from a jug anywhere',
+    'else, and find golden guns, wings, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine',
+    'to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are',
+    'the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave',
+    'comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against',
+    'robots, split in two, or every man standing: everyone alone, and the last one in wins. Out early? Watch the',
+    'others or become a seagull and collect fries together.',
+  ].join(' '),
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

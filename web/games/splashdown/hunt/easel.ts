@@ -2,7 +2,8 @@
 // frame, on the island as it stands, and comes in as if it were being drawn.
 import { onDevice } from '../../../kit/input/device.ts';
 import type { World } from '../../../engine/world.ts';
-import { sketch, type Aim, type Picture } from './pen.ts';
+import type { Aim } from './pen/eye.ts';
+import { sketch, type Picture } from './pen/ink.ts';
 
 /** Milliseconds of every frame it may have, and dots across it on a computer and on a phone. */
 const SLIVER = 3.5;

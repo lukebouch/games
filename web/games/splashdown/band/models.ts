@@ -274,9 +274,10 @@ export function stool(r: Rig, h: number, c: string) {
   drum(r, 0.215, 0.03, '#5d3c25', h - 0.12);
   drum(r, 0.2, 0.06, c, h - 0.06);
 }
-function box(r: Rig, x: number, z: number, w: number, h: number, d: number, yaw: number) {
+/** Turned by `yaw`, out in front of whoever has it. */
+function box(r: Rig, yaw: number, w: number, h: number, d: number) {
   r.push()
-    .move(x, 0, z)
+    .move(0, 0, -0.62)
     .ry(yaw)
     .up(w, h, d, '#a8764a')
     .up(w + 0.03, 0.07, d + 0.03, WOOD, 0, 0.02, 0)
@@ -469,7 +470,7 @@ export function stands(r: Rig, kind: Kind, o: Drawn) {
       r.pop();
       break;
     case 'fiddle':
-      box(r, 0, -0.62, 0.7, 0.42, 0.42, 0.12);
+      box(r, 0.12, 0.7, 0.42, 0.42);
       r.push()
         .move(0, 0.42, -0.62)
         .ry(0.12)
@@ -484,7 +485,7 @@ export function stands(r: Rig, kind: Kind, o: Drawn) {
         .pop();
       break;
     case 'accordion':
-      box(r, 0, -0.62, 0.62, 0.44, 0.5, -0.1);
+      box(r, -0.1, 0.62, 0.44, 0.5);
       break;
     case 'conch':
       r.push().move(0, 0, -0.62).rz(0.04).up(0.18, 0.92, 0.18, '#8a6a4a').up(0.28, 0.06, 0.28, '#a58560', 0, 0.9, 0);

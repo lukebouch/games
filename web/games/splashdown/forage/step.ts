@@ -117,117 +117,178 @@ function against(w: World, b: Jumper, k: K.Control): boolean {
   return l > 0.3 && (touch(0, x) || touch(2, z));
 }
 
-/** What the step on foot does with their controls, given what they have eaten. `go` is that step. */
-export function fed(w: World, b: Jumper, k: K.Control, go: (k: K.Control) => boolean): boolean {
-  const a = b.ate!;
-  const was = b.ground;
-  const y0 = b.y;
-  const press = !!(k.b & K.JUMP) && !b.jumping;
-  const [dx, dz, len] = heading(k);
-  if (b.ride || b.glide || b.line) return go(k);
-  let { n, up } = a;
-  let ask = k;
-  let clings = false;
-  if (a.k === HOT) {
+/** A step on foot with something at work in them, as each effect is told of it. */
+type Stepping = {
+  w: World;
+  b: Jumper;
+  /** What they press, and what is asked of the step on foot instead. */ k: K.Control;
+  ask: K.Control;
+  /** Which way they mean to go, and how much. */ dx: number;
+  dz: number;
+  len: number;
+  /** Whether they were on the ground before it, and how high they were. */ was: boolean;
+  y0: number;
+  /** They have only now pressed for a jump, and they hold that or a crouch. */ press: boolean;
+  held: boolean;
+  /** They have just jumped. */ leapt: boolean;
+  /** They hang on to a wall, by the honey on them. */ clings: boolean;
+  /** As in Ate. */ t: number;
+  n: number;
+  up?: true;
+};
+type Change = (s: Stepping) => void;
+
+/** What each has them do instead of what they ask for. */
+const BEFORE: Partial<Record<Effect, Change>> = {
+  [HOT](s) {
+    const { b, k, len } = s;
     // There is no standing still, nor any creeping.
-    ask = { ...k, b: k.b & ~K.CROUCH, side: len ? k.side : 0, fwd: len ? k.fwd : 1 };
-    const l = Math.sqrt(ask.side * ask.side + ask.fwd * ask.fwd);
-    ask.side /= l;
-    ask.fwd /= l;
+    s.ask = { ...k, b: k.b & ~K.CROUCH, side: len ? k.side : 0, fwd: len ? k.fwd : 1 };
+    const l = Math.sqrt(s.ask.side * s.ask.side + s.ask.fwd * s.ask.fwd);
+    s.ask.side /= l;
+    s.ask.fwd /= l;
     b.pace = (b.pace ?? 1) * HURRY;
-  } else if (a.k === LIGHT) {
+  },
+  [LIGHT](s) {
+    const { w, b } = s;
+    if (s.was || b.climb) return;
     // In one of their own little bounds they can still jump.
-    if (!was && up && press && !b.climb) {
+    if (s.up && s.press) {
       b.ground = true;
       b.vy = 0;
-      up = undefined;
-    } else if (!was && !b.climb && !b.wade) {
-      if (b.vy > 0) {
-        if (b.vy <= G.JUMP && !b.boots && !b.jet) b.vy += G.GRAVITY * LIFT * TICK;
-      } else {
-        b.vy =
-          b.vy < -SINK
-            ? Math.min(b.vy + BRAKE * TICK, G.GRAVITY * TICK - SINK)
-            : Math.max(b.vy + G.GRAVITY * 0.7 * TICK, G.GRAVITY * TICK - SINK);
-      }
+      s.up = undefined;
+    } else if (!b.wade) {
+      float(b);
       blown(w, b);
     }
-  } else if (a.k === SLIP) {
-    if (was && !b.wade) ask = skid(w, b, k, dx, dz, len);
-  } else if (a.k === FROG) {
-    if (!was && up) b.pace = FAR / G.RUN;
-  } else if (a.k === STUCK) {
+  },
+  [SLIP](s) {
+    if (s.was && !s.b.wade) s.ask = skid(s.w, s.b, s.k, s.dx, s.dz, s.len);
+  },
+  [FROG](s) {
+    if (!s.was && s.up) s.b.pace = FAR / G.RUN;
+  },
+  [STUCK](s) {
+    const { w, b, k } = s;
     b.pace = (b.pace ?? 1) * STICKY;
-    clings = !was && !b.jet && b.vy < 0.5 && !(k.b & K.CROUCH) && against(w, b, k);
-    if (clings) b.vy = G.GRAVITY * TICK - SLIDE;
-  } else if (a.k === ITCH) {
-    n = len > 0.1 || !was ? 0 : n + 1;
-    if (n > BEAR) ask = { ...k, side: Math.floor(n / JIG) % 2 ? 0.55 : -0.55 };
-  }
-  const ball = go(ask);
-  // Whatever put them out, or in the water, has put an end to this too.
-  if (!b.ate) return ball;
-  const leapt = was && !b.ground && b.vy > G.JUMP - 1;
-  const held = !!(k.b & (K.JUMP | K.CROUCH));
-  if (b.ground || b.climb || b.wade) up = undefined;
-  if (a.k === LIGHT) {
-    n = b.ground ? n + 1 : 0;
+    s.clings = !s.was && !b.jet && b.vy < 0.5 && !(k.b & K.CROUCH) && against(w, b, k);
+    if (s.clings) b.vy = G.GRAVITY * TICK - SLIDE;
+  },
+  [ITCH](s) {
+    s.n = s.len > 0.1 || !s.was ? 0 : s.n + 1;
+    if (s.n > BEAR) s.ask = { ...s.k, side: Math.floor(s.n / JIG) % 2 ? 0.55 : -0.55 };
+  },
+};
+/** What comes of the step for each, once it has been taken. */
+const AFTER: Partial<Record<Effect, Change>> = {
+  [LIGHT](s) {
+    const { b } = s;
+    s.n = b.ground ? s.n + 1 : 0;
     // On a stair or a kerb they wait until they are up it.
-    if (b.ground && n > TOUCH && len > 0.3 && !held && b.vx * b.vx + b.vz * b.vz > 8) {
+    if (b.ground && s.n > TOUCH && s.len > 0.3 && !s.held && b.vx * b.vx + b.vz * b.vz > 8) {
       b.vy = BOUND;
       b.ground = false;
-      up = true;
-      n = 0;
+      s.up = true;
+      s.n = 0;
     }
-  } else if (a.k === HOP) {
-    if (b.ground && !held && !b.wade) {
-      b.vy = G.JUMP * HOPS[n % HOPS.length];
-      b.ground = false;
-      n++;
-      // There is no time to stop between two, so those who mean to are helped to.
-      if (len < 0.1) {
-        b.vx *= 0.3;
-        b.vz *= 0.3;
-      }
+  },
+  [HOP](s) {
+    const { b } = s;
+    if (!b.ground || s.held || b.wade) return;
+    b.vy = G.JUMP * HOPS[s.n % HOPS.length];
+    b.ground = false;
+    s.n++;
+    // There is no time to stop between two, so those who mean to are helped to.
+    if (s.len < 0.1) {
+      b.vx *= 0.3;
+      b.vz *= 0.3;
     }
-  } else if (a.k === FROG) {
-    if (leapt && len > 0.2) {
-      b.vy = LEAP;
-      b.vx = (dx / len) * FAR;
-      b.vz = (dz / len) * FAR;
-      up = true;
-      n++;
-    }
-  } else if (a.k === STUCK) {
-    if (leapt) b.vy = Math.min(b.vy, HEAVY);
-    if (clings && !b.ground) {
+  },
+  [FROG](s) {
+    const { b, len } = s;
+    if (!s.leapt || len <= 0.2) return;
+    b.vy = LEAP;
+    b.vx = (s.dx / len) * FAR;
+    b.vz = (s.dz / len) * FAR;
+    s.up = true;
+    s.n++;
+  },
+  [STUCK](s) {
+    const { b } = s;
+    if (s.leapt) b.vy = Math.min(b.vy, HEAVY);
+    if (s.clings && !b.ground) {
       b.vy = Math.min(b.vy, 0);
       b.climb = true;
     }
-  } else if (a.k === HICCUP) {
-    if (a.t % HIC === HIC >> 1) {
-      n++;
-      if (b.ground) {
-        b.vy = JOLT;
-        b.ground = false;
-      }
+  },
+  [HICCUP](s) {
+    const { b } = s;
+    if (s.t % HIC !== HIC >> 1) return;
+    s.n++;
+    if (b.ground) {
+      b.vy = JOLT;
+      b.ground = false;
     }
-  } else if (a.k === FROST) {
-    const y = icy(w, b, y0);
-    if (y !== null && b.y < y && P.fits(w, b.x, y, b.z, P.heightOf(b))) {
-      b.y = y;
-      b.wade = false;
-      if (b.vy <= 0) {
-        b.vy = 0;
-        b.ground = true;
-      }
-      n++;
-    } else {
-      n = 0;
+  },
+  [FROST](s) {
+    const { w, b } = s;
+    const y = icy(w, b, s.y0);
+    if (y === null || b.y >= y || !P.fits(w, b.x, y, b.z, P.heightOf(b))) {
+      s.n = 0;
+      return;
     }
-  }
-  b.ate = { k: a.k, t: a.t, of: a.of, p: a.p, n, ...(up ? { up } : {}) };
+    b.y = y;
+    b.wade = false;
+    if (b.vy <= 0) {
+      b.vy = 0;
+      b.ground = true;
+    }
+    s.n++;
+  },
+};
+
+/** What the step on foot does with their controls, given what they have eaten. `go` is that step. */
+export function fed(w: World, b: Jumper, k: K.Control, go: (k: K.Control) => boolean): boolean {
+  if (b.ride || b.glide || b.line) return go(k);
+  const a = b.ate!;
+  const [dx, dz, len] = heading(k);
+  const s: Stepping = {
+    w,
+    b,
+    k,
+    ask: k,
+    dx,
+    dz,
+    len,
+    was: b.ground,
+    y0: b.y,
+    press: !!(k.b & K.JUMP) && !b.jumping,
+    held: !!(k.b & (K.JUMP | K.CROUCH)),
+    leapt: false,
+    clings: false,
+    t: a.t,
+    n: a.n,
+    up: a.up,
+  };
+  BEFORE[a.k]?.(s);
+  const ball = go(s.ask);
+  // Whatever put them out, or in the water, has put an end to this too.
+  if (!b.ate) return ball;
+  s.leapt = s.was && !b.ground && b.vy > G.JUMP - 1;
+  if (b.ground || b.climb || b.wade) s.up = undefined;
+  AFTER[a.k]?.(s);
+  b.ate = { k: a.k, t: a.t, of: a.of, p: a.p, n: s.n, ...(s.up ? { up: s.up } : {}) };
   return ball;
+}
+/** Up more slowly than anyone else, and down more slowly still. */
+function float(b: Jumper) {
+  if (b.vy > 0) {
+    if (b.vy <= G.JUMP && !b.boots && !b.jet) b.vy += G.GRAVITY * LIFT * TICK;
+  } else if (b.vy < -SINK) {
+    b.vy = Math.min(b.vy + BRAKE * TICK, G.GRAVITY * TICK - SINK);
+  } else {
+    b.vy = Math.max(b.vy + G.GRAVITY * 0.7 * TICK, G.GRAVITY * TICK - SINK);
+  }
 }
 /**
  * On ice, or as good as: they get going slowly, and go on going. What is asked of the step on foot is just what comes

@@ -210,6 +210,17 @@ function wrap(g: CanvasRenderingContext2D, line: string, wide: number): string[]
   return [...out, now];
 }
 
+/** The picture's frame, and the back of the card, for what they have to say. */
+const X = 34;
+const Y = 34;
+const W = 640;
+const H = HIGH - 68;
+const L = X + W + 34;
+const R = WIDE - 34;
+/** The middle of the island on the card. */
+const MID = { x: X + W / 2, y: Y + H / 2 + 38 };
+const LINE = 1.28;
+
 /** `won` puts a rosette where they ended up, in place of a cross. `n` settles the stamp. */
 export function postcard(
   w: World,
@@ -220,33 +231,38 @@ export function postcard(
 ): HTMLCanvasElement {
   const c = document.createElement('canvas');
   const g = c.getContext('2d')!;
-  const display = '"Bagel Fat One", sans-serif';
   c.width = WIDE;
   c.height = HIGH;
   g.fillStyle = CARD;
   g.fillRect(0, 0, WIDE, HIGH);
-  // ---- The picture: the island from above in a frame, with its way round it.
-  const X = 34;
-  const Y = 34;
-  const W = 640;
-  const H = HIGH - 68;
-  const k = Math.min(W / w.w, H / w.d) * 1.02;
-  const ox = X + W / 2;
-  const oz = Y + H / 2 + 38;
   g.save();
   g.beginPath();
   g.rect(X, Y, W, H);
   g.clip();
+  picture(g, w, t, o.won);
+  title(g);
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = 5;
+  g.strokeRect(X, Y, W, H);
+  stamp(g, R - 134, 36, o.n);
+  postmark(g, R - 170, 118, o.day ?? '', o.date);
+  letter(g, lines, from);
+  return c;
+}
+/** The island from above, with their way round it. */
+function picture(g: CanvasRenderingContext2D, w: World, t: Trip, won: boolean) {
+  const k = Math.min(W / w.w, H / w.d) * 1.02;
+  const px = (x: number) => MID.x + x * k;
+  const py = (z: number) => MID.y + z * k;
+  const r = t.route;
   g.fillStyle = SEA;
   g.fillRect(X, Y, W, H);
   g.save();
-  g.translate(ox, oz);
+  g.translate(MID.x, MID.y);
   g.scale(k, k);
   drawWorld(g, w, 999, -999, 1 / k);
   g.restore();
-  const px = (x: number) => ox + x * k;
-  const pz = (z: number) => oz + z * k;
-  const r = t.route;
   if (r.length > 2) {
     for (const [ink, wide] of [
       ['#fff', 9],
@@ -257,109 +273,106 @@ export function postcard(
       g.lineJoin = g.lineCap = 'round';
       g.setLineDash(ink === RED ? [11, 9] : []);
       g.beginPath();
-      for (let i = 0; i < r.length; i += 2) g.lineTo(px(r[i]), pz(r[i + 1]));
+      for (let i = 0; i < r.length; i += 2) g.lineTo(px(r[i]), py(r[i + 1]));
       g.stroke();
     }
   }
   g.setLineDash([]);
   g.strokeStyle = INK;
   g.lineJoin = 'round';
-  if (t.landed) {
-    // A little canopy where they came down.
-    g.save();
-    g.translate(px(t.landed.x), pz(t.landed.z));
-    g.lineWidth = 3;
-    g.beginPath();
-    for (const i of [-1, 0, 1]) {
-      g.moveTo(0, 0);
-      g.lineTo(i * 15, -24);
-    }
-    g.stroke();
-    g.beginPath();
-    g.arc(0, -24, 18, Math.PI, 0);
-    g.closePath();
-    g.fillStyle = '#ffcf3f';
-    g.fill();
-    g.stroke();
-    g.restore();
-    const x = px(r[r.length - 2]);
-    const z = pz(r[r.length - 1]);
-    g.save();
-    g.translate(x, z);
-    if (o.won) {
-      g.fillStyle = '#ffcf3f';
-      g.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = (i * Math.PI) / 5 - Math.PI / 2;
-        const d = i & 1 ? 8 : 19;
-        g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
-      }
-      g.closePath();
-      g.lineWidth = 3;
-      g.fill();
-      g.stroke();
-    } else {
-      for (const [ink, wide] of [
-        ['#fff', 13],
-        [RED, 7],
-      ] as const) {
-        g.strokeStyle = ink;
-        g.lineWidth = wide;
-        g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(-10, -10);
-        g.lineTo(10, 10);
-        g.moveTo(10, -10);
-        g.lineTo(-10, 10);
-        g.stroke();
-      }
-    }
-    g.restore();
+  if (!t.landed) return;
+  g.save();
+  g.translate(px(t.landed.x), py(t.landed.z));
+  canopy(g);
+  g.restore();
+  g.save();
+  g.translate(px(r[r.length - 2]), py(r[r.length - 1]));
+  if (won) rosette(g);
+  else cross(g);
+  g.restore();
+}
+/** A little one, for where they came down. */
+function canopy(g: CanvasRenderingContext2D) {
+  g.lineWidth = 3;
+  g.beginPath();
+  for (const i of [-1, 0, 1]) {
+    g.moveTo(0, 0);
+    g.lineTo(i * 15, -24);
   }
-  // ---- Its name across the top, as such cards have.
+  g.stroke();
+  g.beginPath();
+  g.arc(0, -24, 18, Math.PI, 0);
+  g.closePath();
+  g.fillStyle = '#ffcf3f';
+  g.fill();
+  g.stroke();
+}
+function rosette(g: CanvasRenderingContext2D) {
+  g.fillStyle = '#ffcf3f';
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const d = i & 1 ? 8 : 19;
+    g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+  }
+  g.closePath();
+  g.lineWidth = 3;
+  g.fill();
+  g.stroke();
+}
+function cross(g: CanvasRenderingContext2D) {
+  for (const [ink, wide] of [
+    ['#fff', 13],
+    [RED, 7],
+  ] as const) {
+    g.strokeStyle = ink;
+    g.lineWidth = wide;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-10, -10);
+    g.lineTo(10, 10);
+    g.moveTo(10, -10);
+    g.lineTo(-10, 10);
+    g.stroke();
+  }
+}
+/** Its name across the top, as such cards have. */
+function title(g: CanvasRenderingContext2D) {
+  const say = (s: string, size: number, y: number, fill: string, wide: number) => {
+    g.font = `${size}px "Bagel Fat One", sans-serif`;
+    g.lineWidth = wide;
+    g.strokeStyle = INK;
+    g.strokeText(s, MID.x, y, W - 40);
+    g.fillStyle = fill;
+    g.fillText(s, MID.x, y, W - 40);
+  };
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   g.lineJoin = 'round';
-  const say = (s: string, size: number, y: number, fill: string, wide: number) => {
-    g.font = `${size}px ${display}`;
-    g.lineWidth = wide;
-    g.strokeStyle = INK;
-    g.strokeText(s, ox, y, W - 40);
-    g.fillStyle = fill;
-    g.fillText(s, ox, y, W - 40);
-  };
   say('Greetings from', 34, Y + 46, '#fff', 8);
   say('Splashdown Island', 66, Y + 108, '#ffcf3f', 14);
-  g.restore();
-  g.strokeStyle = INK;
-  g.lineWidth = 5;
-  g.strokeRect(X, Y, W, H);
-  // ---- The back of it, for what they have to say.
-  const L = X + W + 34;
-  const R = WIDE - 34;
-  let y = 242;
-  stamp(g, R - 134, 36, o.n);
-  postmark(g, R - 170, 118, o.day ?? '', o.date);
-  g.textAlign = 'left';
-  g.fillStyle = PEN;
+}
+/** What they have to say, as large as lets it all fit, and who says it. */
+function letter(g: CanvasRenderingContext2D, lines: readonly string[], from: string) {
   const hand = '"Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive';
+  let y = 242;
   let size = 31;
   let set: string[][] = [];
-  // As large as lets it all fit.
+  g.textAlign = 'left';
+  g.fillStyle = PEN;
   for (; size > 19; size--) {
     g.font = `600 ${size}px ${hand}`;
     set = lines.map(l => wrap(g, l, R - L));
-    if (set.reduce((a, l) => a + l.length, 0) * size * 1.28 + lines.length * 5 < HIGH - y - 90) break;
+    if (set.reduce((a, l) => a + l.length, 0) * size * LINE + lines.length * 5 < HIGH - y - 90) break;
   }
   for (const l of set) {
     for (const s of l) {
       g.fillText(s, L, y);
-      y += size * 1.28;
+      y += size * LINE;
     }
     y += 5;
   }
   g.font = `700 ${size + 7}px ${hand}`;
   g.textAlign = 'right';
   g.fillText(from, R - 8, Math.min(HIGH - 44, y + size * 0.9), R - L);
-  return c;
 }

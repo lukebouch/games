@@ -4,10 +4,8 @@
 // The canopy is a wing with its jumper hung under it. Each tick works out how the air meets the wing from which way it
 // points and which way it is going, and from that its lift, square to the airflow and leaning over as far as the wing
 // is banked, and its drag. Nothing sets its speed, sink or turn: they come of that and of gravity. So a turn banks,
-// swings
-// the jumper out, trades height for speed and carries on a little once let go, and noses up it climbs on what speed it
-// has
-// and slows as it does.
+// swings the jumper out, trades height for speed and carries on a little once let go, and noses up it climbs on what
+// speed it has and slows as it does.
 import type * as P from './fight/guns.ts';
 import { clamp, angle as turn } from '../../kit/math.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -121,6 +119,16 @@ function wing(meets: number, brake: number) {
   };
 }
 
+/** The jerk as it fills, toward gliding at `x`, `z`. */
+function snatch(b: P.Body, open: number, x: number, z: number) {
+  const dx = x - b.vx;
+  const dy = -SINK - b.vy;
+  const dz = z - b.vz;
+  const k = 1 - 1 / (1 + SNATCH * open * (1 - open) * Math.hypot(dx, dy, dz) * TICK);
+  b.vx += dx * k;
+  b.vy += dy * k;
+  b.vz += dz * k;
+}
 function glide(b: P.Body, a: Air, { side, fwd }: Pull): Air {
   const left = toward(a.left, clamp(-side, 0, 1), 2.6 * TICK);
   const right = toward(a.right, clamp(side, 0, 1), 2.6 * TICK);
@@ -181,15 +189,7 @@ function glide(b: P.Body, a: Air, { side, fwd }: Pull): Air {
   b.vy = vy - ry * side_ - GRAVITY * TICK;
   b.vz = vz - rz * side_;
 
-  if (a.open < 1) {
-    const dx = -sh * AHEAD - b.vx;
-    const dy = -SINK - b.vy;
-    const dz = -ch * AHEAD - b.vz;
-    const k = 1 - 1 / (1 + SNATCH * a.open * (1 - a.open) * Math.hypot(dx, dy, dz) * TICK);
-    b.vx += dx * k;
-    b.vy += dy * k;
-    b.vz += dz * k;
-  }
+  if (a.open < 1) snatch(b, a.open, -sh * AHEAD, -ch * AHEAD);
 
   // The nose swings to where the wing meets the air as its lines are set, past it and back again. Tipped up, it meets
   // it more steeply and so lifts more. Slow, it hangs level.

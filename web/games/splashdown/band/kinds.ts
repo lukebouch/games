@@ -52,5 +52,7 @@ export const WAYS = 3;
 export function highOf(pitch: number, was = 0) {
   const at = (pitch + 0.06) / 0.3;
   if (at < was + 0.7 && at > was - 0.7) return was;
-  return at > 1.5 ? 2 : at > 0.5 ? 1 : at < -1.5 ? -2 : at < -0.5 ? -1 : 0;
+  if (at > 0.5) return at > 1.5 ? 2 : 1;
+  if (at < -0.5) return at < -1.5 ? -2 : -1;
+  return 0;
 }

@@ -1,4 +1,5 @@
 // Where a match's clues are to be come by, and which of the places worth a sketch (views.ts) each leads to.
+import { round } from '../../../kit/math.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { fits } from '../../../engine/body.ts';
 import { cast, groundAt, type World } from '../../../engine/world.ts';
@@ -10,7 +11,6 @@ export type Lie = { x: number; y: number; z: number; yaw: number };
 export const APART = 75;
 export const PIN = 1.5;
 const TRIES = 4000;
-const r2 = (n: number) => Math.round(n * 100) / 100;
 const clear = (x: number, z: number, not: readonly { x: number; z: number }[]) =>
   not.every(o => Math.hypot(o.x - x, o.z - z) > APART);
 /** How high the sea stands at rest: whatever most of the water there is does. */
@@ -27,7 +27,7 @@ export function seaOf(w: World): number {
   return y;
 }
 /** Whether any of the metres round one, that many away, will do. */
-const round = (l: Land, c: number, n: number, will: (c: number) => boolean) => {
+const anyRound = (l: Land, c: number, n: number, will: (c: number) => boolean) => {
   for (const o of [n, -n, n * l.w, -n * l.w]) {
     if (c + o >= 0 && c + o < l.y.length && will(c + o)) return true;
   }
@@ -47,11 +47,11 @@ export function adrift(w: World, l: Land, rnd: () => number, not: readonly { x: 
       Math.abs(x) > l.w / 2 - 6 ||
       Math.abs(z) > l.d / 2 - 6 ||
       !clear(x, z, not) ||
-      !(round(l, c, 2, dry) || round(l, c, 3, dry)) ||
+      !(anyRound(l, c, 2, dry) || anyRound(l, c, 3, dry)) ||
       dressed(w, x, sea - 0.3, z, 0.8)
     )
       continue;
-    return { x, y: sea, z, yaw: r2(rnd() * 6.28) };
+    return { x, y: sea, z, yaw: round(rnd() * 6.28, 100) };
   }
   return null;
   function dry(c: number) {
@@ -70,7 +70,7 @@ export function beach(w: World, l: Land, rnd: () => number, not: readonly { x: n
       l.wide[c] < 3 ||
       l.head[c] !== 255 ||
       l.y[c] - sea > 2.5 ||
-      !(round(l, c, 5, wet) || round(l, c, 9, wet))
+      !(anyRound(l, c, 5, wet) || anyRound(l, c, 9, wet))
     )
       continue;
     const x = (c % l.w) + 0.5 - l.w / 2;
@@ -105,7 +105,12 @@ export function pinned(
     if (Math.abs(foot - y) > 0.55 || ![0.9, 1, 1.1].every(d => fits(w, x + nx * d, foot + 0.02, z + nz * d))) continue;
     const hit = cast(w, x + nx * 1.6, y + PIN, z + nz * 1.6, -nx, 0, -nz, 1.7);
     if (hit && hit.dist > 1.35 && hit.dist < 1.6 && !dressed(w, x + nx * 0.9, y, z + nz * 0.9, 0.7))
-      return { x: r2(x + nx * (1.61 - hit.dist)), y: r2(y + PIN), z: r2(z + nz * (1.61 - hit.dist)), yaw: r2(yaw) };
+      return {
+        x: round(x + nx * (1.61 - hit.dist), 100),
+        y: round(y + PIN, 100),
+        z: round(z + nz * (1.61 - hit.dist), 100),
+        yaw: round(yaw, 100),
+      };
   }
   return null;
 }

@@ -83,11 +83,13 @@ const ON: Record<string, string> = {
 const shine = (on: boolean) => {
   boxes.light = on ? [0.85, 0.85, 0.85, 0] : [0, 0, 0, 1];
 };
+type View = { when: number; far: boolean; close: boolean };
+type Part = { x: number; y: number; w: number; h: number };
 /**
  * Draws one kind into a part of the screen: unripe, ripe and picked from left to right, and a patch's worth of ripe
  * ones behind, `far` as they are from a way off.
  */
-function one(kind: number, x: number, y: number, w: number, h: number, when: number, far: boolean, close: boolean) {
+function one(kind: number, { x, y, w, h }: Part, { when, far, close }: View) {
   const p = PLANTS[kind];
   const white = when === 3;
   ground.color.set(white && p.haunt !== 'seabed' && p.haunt !== 'cave' && p.haunt !== 'pond' ? '#eef4fa' : ON[p.haunt]);
@@ -132,7 +134,7 @@ function sheet(kinds: number[], across: number, when = 1, { far = false, close =
   const h = Math.floor(H / rows);
   const n: Record<string, number> = {};
   kinds.forEach((k, i) => {
-    one(k, (i % across) * w, H - (Math.floor(i / across) + 1) * h, w, h, when, far, close);
+    one(k, { x: (i % across) * w, y: H - (Math.floor(i / across) + 1) * h, w, h }, { when, far, close });
     boxes.begin();
     plant(boxes.rig.reset(), k, { n: 5, state: RIPE, far, when, white: false, shine });
     n[PLANTS[k].id] = boxes.count;

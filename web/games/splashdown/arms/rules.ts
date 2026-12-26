@@ -216,6 +216,11 @@ function box(
     ? a
     : null;
 }
+/** Whether a thing is in the way of a look from one place to another on that tick, which smoke and tents are. */
+export function veiled(p: Prop, tick: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+  if (p.kind === 'smoke') return clouds(p, tick, ax, ay, az, bx, by, bz);
+  return p.kind === 'tent' && cloth(p, ax, ay, az, bx - ax, by - ay, bz - az) !== null;
+}
 /** How far along a ball's way this tick, 0 to 1, something that is out stops it, or null. */
 export function stops(p: Prop, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {
   if (p.kind === 'smoke' || p.kind === 'pad') return null;

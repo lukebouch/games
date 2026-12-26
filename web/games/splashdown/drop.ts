@@ -123,29 +123,34 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
   slidesOn(b);
   digest(w, b, k);
   onTime(w, b, tick);
-  if (!b.aboard && !b.air) {
-    for (const way of WAYS) {
-      const ball = way(w, b, m, k, tick);
-      if (ball !== null) return ball;
-    }
-    // With a tide, the sea isn't where it was.
-    const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick);
-    const ball = b.ate ? fed(w, b, k, go) : go(k);
-    if (b.tide) b.wade ||= wading(w, b);
-    keepOut(w, b);
-    return ball;
-  }
-  if (k.b & K.JUMP) b.jumping = true;
-  else delete b.jumping;
-  if (b.aboard) {
-    const a = { ...b.aboard, t: b.aboard.t + 1, at: { ...b.aboard.at } };
-    const out = over(a);
-    a.at.pace = out ? HURRIED : b.pace;
-    P.step(holdAt(a.t * TICK), a.at, out ? { ...K.IDLE, fwd: 1, yaw: Math.PI } : { ...k, yaw: k.yaw - headingOf(a.f) });
-    carry(b, a);
-    if (a.at.z > LIP || a.at.y < -0.3) leap(w, b, a, k);
+  if (b.aboard || b.air) {
+    if (k.b & K.JUMP) b.jumping = true;
+    else delete b.jumping;
+    if (b.aboard) inPlane(w, b, b.aboard, k);
+    else inAir(w, b, m, k);
     return false;
   }
+  for (const way of WAYS) {
+    const ball = way(w, b, m, k, tick);
+    if (ball !== null) return ball;
+  }
+  // With a tide, the sea isn't where it was.
+  const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick);
+  const ball = b.ate ? fed(w, b, k, go) : go(k);
+  if (b.tide) b.wade ||= wading(w, b);
+  keepOut(w, b);
+  return ball;
+};
+/** Walking about in its hold, and off the ramp of it, or hurried off it at the end. */
+function inPlane(w: World, b: Jumper, was: Aboard, k: K.Control) {
+  const a = { ...was, t: was.t + 1, at: { ...was.at } };
+  const out = over(a);
+  a.at.pace = out ? HURRIED : b.pace;
+  P.step(holdAt(a.t * TICK), a.at, out ? { ...K.IDLE, fwd: 1, yaw: Math.PI } : { ...k, yaw: k.yaw - headingOf(a.f) });
+  carry(b, a);
+  if (a.at.z > LIP || a.at.y < -0.3) leap(w, b, a, k);
+}
+function inAir(w: World, b: Jumper, m: P.Weapon, k: K.Control) {
   b.air = sailed(w, b, k);
   P.carried(w, b);
   touchdown(w, b);
@@ -156,8 +161,7 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
     b.laid = laidOff(w, b.x, b.y, b.z, b.air.head);
     delete b.air;
   }
-  return false;
-};
+}
 /** With their feet on the ground, or flying on wings they found, which are gone once they land. */
 function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, tick?: number) {
   const stood = b.ground;

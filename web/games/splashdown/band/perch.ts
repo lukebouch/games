@@ -41,41 +41,42 @@ export const sat = (i: number, x: number, y: number, z: number, low: boolean): P
   wait: 0,
   held: 0,
 });
+/** Whether they mean to be off, whatever they came with still held down. */
+function leaves(b: Jumper, q: Perch, k: K.Control, free: boolean, t: number) {
+  const push = pushOf(k);
+  if ((b.x - q.x) * (b.x - q.x) + (b.z - q.z) * (b.z - q.z) > MOVED * MOVED || b.y > q.y + MOVED || b.y < q.y - MOVED)
+    return true;
+  if (!free) return t > STILL && push > 0.1;
+  if (q.i < 0) return push > 0.1 || actsOf(k);
+  return !!(k.b & K.JUMP) || k.fwd > 0.45 || k.fwd < -0.45 || q.held > OFF;
+}
+const pushOf = (k: K.Control) => k.side * k.side + k.fwd * k.fwd;
+const actsOf = (k: K.Control) => !!(k.b & (K.JUMP | K.FIRE | K.USE));
+/** How they play now: leaning to a side is a nod for more or less, and firing shows off. */
+function plied(q: Perch, k: K.Control): Pick<Perch, 'busy' | 'more' | 'wait' | 'held'> {
+  let { busy, more, wait, held } = q;
+  const aside = k.side > 0.4 ? 1 : k.side < -0.4 ? -1 : 0;
+  if (wait) wait--;
+  if (!aside) held = 0;
+  else if (!held++) busy = Math.min(WAYS - 1, Math.max(0, busy + aside));
+  if (k.b & K.FIRE && !wait) {
+    more++;
+    wait = REST;
+  }
+  return { busy, more, wait, held };
+}
 /** Stays put, or null as soon as they want to be off, which leaves this very control to take them there. */
 export const perched: Way = (_, b, m, k) => {
   const q = b.perch;
   if (!q) return null;
-  const push = k.side * k.side + k.fwd * k.fwd;
-  const acts = k.b & (K.JUMP | K.FIRE | K.USE);
-  const free = q.free || (push < 0.1 && !acts);
+  const free = q.free || (pushOf(k) < 0.1 && !actsOf(k));
   const t = q.t + 1;
-  const plays = q.i >= 0;
-  const aside = k.side > 0.4 ? 1 : k.side < -0.4 ? -1 : 0;
-  let { busy, more, wait, held } = q;
-  let off =
-    (b.x - q.x) * (b.x - q.x) + (b.z - q.z) * (b.z - q.z) > MOVED * MOVED ||
-    b.y > q.y + MOVED ||
-    b.y < q.y - MOVED ||
-    (!free && t > STILL && push > 0.1);
-  if (wait) wait--;
-  if (free && !plays) off ||= push > 0.1 || !!acts;
-  else if (free) {
-    off ||= !!(k.b & K.JUMP) || k.fwd > 0.45 || k.fwd < -0.45 || held > OFF;
-    if (!aside) held = 0;
-    else if (!held++) {
-      busy += aside;
-      busy = busy < 0 ? 0 : busy > WAYS - 1 ? WAYS - 1 : busy;
-    }
-    if (k.b & K.FIRE && !wait) {
-      more++;
-      wait = REST;
-    }
-  }
-  if (off) {
+  if (leaves(b, q, k, free, t)) {
     delete b.perch;
     return null;
   }
-  b.perch = { ...q, t, busy, more, wait, held, ...(free ? { free: true } : {}) };
+  const how = free && q.i >= 0 ? plied(q, k) : { busy: q.busy, more: q.more, wait: q.wait && q.wait - 1, held: q.held };
+  b.perch = { ...q, t, ...how, ...(free ? { free: true } : {}) };
   b.x = q.x;
   b.y = q.y;
   b.z = q.z;

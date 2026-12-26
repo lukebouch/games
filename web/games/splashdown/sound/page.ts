@@ -32,10 +32,20 @@ document.head.append(
     'style',
     '',
     `
-  :root { font: 15px/1.45 system-ui, sans-serif; color: #1c2733; background: #eef3f2; } body { margin: 0; padding: 20px; display: grid; gap: 20px; grid-template-columns: minmax(300px, 640px) minmax(280px, 1fr); align-items: start; }
-  h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 18px 0 8px; } p { margin: 6px 0; max-width: 62ch; } canvas { width: 100%; border-radius: 12px; touch-action: none; cursor: crosshair; }
-  button, select { font: inherit; padding: 7px 12px; border: 1px solid #b9c7c5; border-radius: 9px; background: #fff; color: inherit; cursor: pointer; } button.on { background: #1c2733; color: #fff; border-color: #1c2733; }
-  .row { display: flex; flex-wrap: wrap; gap: 7px; } label { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; margin: 7px 0; } #now { font-variant-numeric: tabular-nums; min-height: 3em; }
+  :root { font: 15px/1.45 system-ui, sans-serif; color: #1c2733; background: #eef3f2; }
+  body {
+    margin: 0; padding: 20px; display: grid; gap: 20px; align-items: start;
+    grid-template-columns: minmax(300px, 640px) minmax(280px, 1fr);
+  }
+  h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 18px 0 8px; } p { margin: 6px 0; max-width: 62ch; }
+  canvas { width: 100%; border-radius: 12px; touch-action: none; cursor: crosshair; }
+  button, select {
+    font: inherit; padding: 7px 12px; border: 1px solid #b9c7c5; border-radius: 9px;
+    background: #fff; color: inherit; cursor: pointer;
+  }
+  button.on { background: #1c2733; color: #fff; border-color: #1c2733; } .row { display: flex; flex-wrap: wrap; gap: 7px; }
+  label { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; margin: 7px 0; }
+  #now { font-variant-numeric: tabular-nums; min-height: 3em; }
   @media (max-width: 760px) { body { grid-template-columns: 1fr; } }`,
   ),
 );
@@ -275,6 +285,8 @@ map.onpointerdown = e => {
 map.onpointermove = e => {
   if (e.buttons) walk(e);
 };
+/** The keys a match can be in, from C up. */
+const KEYS = ['C', 'C sharp', 'D', 'E flat', 'E', 'F', 'F sharp', 'G'];
 let was = clock();
 function frame() {
   const now = clock();
@@ -297,7 +309,9 @@ function frame() {
     outdoors.frame(dt, now * 60, state.fight, state.under, state.day);
   }
   const { root, bpm } = tuningOf(state.seed);
-  said.textContent = `${state.moment ? PIECES[state.moment].name : THEMES[d].name}, ${Math.round(nearness(d, cam.x, cam.z) * 100)}% there. Match ${state.seed}: in ${['C', 'C sharp', 'D', 'E flat', 'E', 'F', 'F sharp', 'G'][root - 48]}, ${bpm} beats a minute.`;
+  const heard = state.moment ? PIECES[state.moment].name : THEMES[d].name;
+  const there = Math.round(nearness(d, cam.x, cam.z) * 100);
+  said.textContent = `${heard}, ${there}% there. Match ${state.seed}: in ${KEYS[root - 48]}, ${bpm} beats a minute.`;
   draw();
   requestAnimationFrame(frame);
 }

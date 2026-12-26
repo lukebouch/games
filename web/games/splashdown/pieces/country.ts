@@ -76,6 +76,8 @@ type Drawn = Values<typeof DRAWN>;
 const THICK = 0.06;
 const INSET = 0.35;
 const LEAST = [0, 2, 1, 3];
+/** The side of a bed that has no colour of its own. */
+const BANK = '#8f8f90';
 
 /** The sheets down one face, a layer at a time, or all of it at once if it is snow. `put` lays one of them. */
 function sheet(v: Drawn, key: number, put: (y0: number, y1: number, colour: string) => void) {
@@ -170,6 +172,71 @@ function waters(k: Kit, v: Drawn) {
     k.deco(a, t, b, v.foam, x, y, z, { breeze: 0.1 + 0.2 * hash(x, z) });
 }
 
+/** How far a bank stands over the water it holds in, so that no light gets through between them. */
+const LIP = 0.02;
+/** How far out over the edge it stands, or its face and the ends of white water would cut holes in each other. */
+const PROUD = 0.01;
+/** A drop of a metre, between these, is white water. Lower ones are in `falls`, and higher ones are waterfalls. */
+const RAPID = [0.9, 1.2];
+
+/**
+ * Closes the side of any water that stands higher than what is next to it. The ground under it isn't drawn, so anyone
+ * who looked in there would see through the map.
+ */
+function closeWaters(k: Kit, { w, d, halfWide, halfDeep, levels }: Land, cover: Int16Array, v: Drawn) {
+  const strips = v.water as number[][];
+  const colours = v.colours as string[];
+  // All of it is at one height, but for how that was rounded.
+  const sea = Math.min(...strips.map(q => q[4])) + 0.01;
+  const wet = new Float64Array(w * d).fill(-Infinity);
+  for (const [x0, z0, x1, z1, y] of strips) {
+    for (let j = z0 + halfDeep; j < z1 + halfDeep; j++) {
+      for (let i = x0 + halfWide; i < x1 + halfWide; i++) wet[j * w + i] = Math.max(wet[j * w + i], y);
+    }
+  }
+  for (let column = 0; column < w * d; column++) {
+    const y = wet[column];
+    const bed = levels[column] / 2;
+    if (y <= sea || bed >= y) continue;
+    const i = column % w;
+    const j = Math.floor(column / w);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      if (i + dx < 0 || i + dx >= w || j + dz < 0 || j + dz >= d) continue;
+      const next = column + dx + dz * w;
+      const ground = levels[next] / 2;
+      if (Math.max(ground, wet[next]) > y - LIP) continue;
+      /** A sheet down this side, so thick, its middle so far out from that of the column. */
+      const put = (thick: number, out: number, low: number, high: number, colour: string, breeze?: number) =>
+        k.deco(
+          dx ? thick : 1,
+          high - low,
+          dz ? thick : 1,
+          colour,
+          i + 0.5 - halfWide + dx * out,
+          low,
+          j + 0.5 - halfDeep + dz * out,
+          breeze === undefined ? {} : { breeze },
+        );
+      const drop = wet[next] > ground ? y - wet[next] : Infinity;
+      // White water shuts its own side, and a sheet behind it would end level with it, so that neither end was drawn.
+      // Only the sea can be seen into, so there the side goes on down below it.
+      const isWhite = drop < RAPID[1];
+      const high = isWhite ? wet[next] - 0.05 + LIP : y + LIP;
+      if (high > bed && (!isWhite || wet[next] <= sea))
+        put(THICK, 0.5 + PROUD - THICK / 2, bed, high, cover[column] ? colours[cover[column] - 1] : BANK);
+      if (drop > RAPID[0] && drop < RAPID[1]) {
+        // Its middle is over the higher water. Over the lower, it would pass for a bush to whatever lives here.
+        put(0.46, 0.49, wet[next] - 0.05, y + 0.05, v.foam, 0.1 + 0.2 * hash(i, j));
+      }
+    }
+  }
+}
+
 /**
  * Land drawn a column at a time, round its middle, `w` across. It is the whole of a map's land, so no other landform
  * goes with it. `heights` are in half metres and `cover` is which of `colours` each column is, 0 for the map's own
@@ -201,6 +268,7 @@ piece('Landforms', 'ground', 'Drawn land', DRAWN, (k, v) => {
   );
   digAndTint(k, land, cover, colours);
   waters(k, v);
+  closeWaters(k, land, cover, v);
   if (!v.rock.length) return;
   // Thin sheets over the faces of a cliff, each as long as the face goes on at the same heights.
   const rock = unpack(v.rock as string[], w);

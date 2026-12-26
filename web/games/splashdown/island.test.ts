@@ -365,6 +365,41 @@ test('a diver is never far from a breath, up, at a vent or in a room of air', ()
   }
 });
 
+test('nobody can see in under the side of a river, where no ground is drawn', () => {
+  // The land as it was drawn, as there are caves under some of it.
+  const land = level.pieces.find(p => p.piece === 'drawn-land')!.set as { heights: string[]; w: number };
+  const levels = unpack(land.heights, land.w);
+  const drawn = (x: number, z: number) => levels[Math.floor(z + level.d / 2) * land.w + Math.floor(x + land.w / 2)] / 2;
+  const sea = Math.min(...world.water.map(q => q.y)) + 0.01;
+  const strips = world.water.filter(q => q.y > sea);
+  const bad = new Set<string>();
+  for (const { x0, z0, x1, z1, y } of strips) {
+    for (let x = x0 + 0.5; x < x1; x++) {
+      for (let z = z0 + 0.5; z < z1; z++) {
+        const bed = drawn(x, z);
+        if (bed >= y) continue;
+        for (const [dx, dz] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const [X, Z] = [x + dx, z + dz];
+          const beside = world.water.filter(q => X > q.x0 && X < q.x1 && Z > q.z0 && Z < q.z1).map(q => q.y);
+          // Only the sea can be seen into.
+          const low = Math.max(bed, drawn(X, Z), ...beside.filter(h => h > sea));
+          if (low > y - 0.02) continue;
+          const [ex, ez] = [x + dx * 0.47, z + dz * 0.47];
+          const shut = (h: number) =>
+            world.boxes.some(b => b.x0 < ex && b.x1 > ex && b.z0 < ez && b.z1 > ez && b.y0 < h && b.y1 > h);
+          if (!shut(low + 0.01) || !shut((low + y) / 2) || !shut(y - 0.01)) bad.add(at([x, y, z]));
+        }
+      }
+    }
+  }
+  assert.deepEqual([...bad], []);
+});
+
 test('nobody falls into deep water off a beach', () => {
   const land = level.pieces.find(p => p.piece === 'drawn-land')!.set as {
     heights: string[];

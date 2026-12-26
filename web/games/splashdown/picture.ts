@@ -68,7 +68,7 @@ async function draw({ from: [x, y, z], to, fov = 50, day, turned, tick = 0, ligh
   const dy = to[1] - from[1];
   const dz = to[2] - from[2];
   f.lighting = lighting;
-  for (const m of (f as unknown as { cloudMeshes: Mesh[] }).cloudMeshes)
+  for (const m of (f as unknown as { cloudMeshes?: Mesh[] }).cloudMeshes ?? [])
     m.layers.set(high && day === undefined ? 1 : 0);
   // As far as the game itself sees, or the sky, which stands beyond the far islands, would be cut off.
   cam.far = Math.max(cam.far, 2600);

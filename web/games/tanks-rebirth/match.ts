@@ -1,6 +1,6 @@
 import * as G from './rules.ts';
 import * as P from './physics.ts';
-import { ARENAS, CAMPAIGN, cellKey, makeGrid, type GridMap, type LevelData } from './levels.ts';
+import { ARENAS, CAMPAIGN, cellKey, flipLevel, makeGrid, type GridMap, type LevelData } from './levels.ts';
 import { newEnemyAI, thinkEnemy, thinkPlayerRobot, type EnemyAIState, type TankTarget } from './ai.ts';
 import { read } from './input.ts';
 import { COLORS, TICK } from '../../shared/protocol.ts';
@@ -32,6 +32,7 @@ type Seat = P.TankBody & {
   alive: boolean;
   kills: number;
   wins: number;
+  armor: number;
   shellCd: number;
   mineCd: number;
   recoil: number;
@@ -44,6 +45,7 @@ type Enemy = P.TankBody & {
   id: number;
   tier: G.TankTier;
   alive: boolean;
+  armor: number;
   shellCd: number;
   mineCd: number;
   recoil: number;
@@ -60,6 +62,7 @@ type Mine = {
   owner: number;
   ownerIsEnemy: boolean;
   hot: boolean;
+  tripped: boolean;
   alive: boolean;
 };
 
@@ -110,6 +113,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
         alive: true,
         kills: 0,
         wins: 0,
+        armor: 0,
         shellCd: 0,
         mineCd: 0,
         recoil: 0,
@@ -121,7 +125,6 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     );
     this.seats.addPeople();
     this.seats.staff(ctx.settings.robots);
-    // In Versus mode with only 1 player and 0 robots, add 1 robot so there is an opponent
     if (this.isVersus() && this.seats.list.length < 2) {
       this.seats.addRobot();
     }
@@ -135,11 +138,17 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   private isCampaign() { return this.ctx.settings.mode === 0; }
   private isVersus() { return this.ctx.settings.mode === 1; }
+  private mod() { return this.ctx.settings.modifier; }
+  private mineBlastR() { return this.mod() === 4 ? P.MINE_BLAST_R * 2 : P.MINE_BLAST_R; }
+  private ricochetMult() { return this.mod() === 5 ? 3 : 1; }
+  private isMachineGuns() { return this.mod() === 6; }
+  private isShotguns() { return this.mod() === 7; }
   private totalStages() { return this.isCampaign() ? CAMPAIGN.length : this.ctx.settings.rounds; }
 
   private currentLevel(): LevelData {
     if (this.isCampaign()) {
-      return CAMPAIGN[Math.min(this.mission - 1, CAMPAIGN.length - 1)];
+      const base = CAMPAIGN[Math.min(this.mission - 1, CAMPAIGN.length - 1)];
+      return flipLevel(base, this.ctx.settings.flip);
     }
     const arena = this.ctx.settings.arena;
     if (arena > 0 && arena <= ARENAS.length) return ARENAS[arena - 1];
@@ -160,7 +169,6 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
       const [sx, sy] = spawns[i % spawns.length];
-      // Slight offset if more players than spawn pads
       const ring = Math.floor(i / spawns.length);
       s.x = sx + (ring > 0 ? (ring % 2 ? 0.9 : -0.9) : 0);
       s.y = sy + (ring > 0 ? (ring > 1 ? 0.9 : -0.9) : 0);
@@ -171,6 +179,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       s.turret = face;
       s.stun = 0;
       s.tpCd = 0;
+      s.armor = 0;
       s.shellCd = 0;
       s.mineCd = 0;
       s.recoil = 0;
@@ -179,12 +188,10 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
 
     if (this.isCampaign()) {
-      const diff = this.ctx.settings.difficulty;
-      const upgrade: Partial<Record<G.TankTier, G.TankTier>> = {
-        brown: 'ash', ash: 'pink', marine: 'black', yellow: 'violet', pink: 'violet',
-      };
+      const master = this.ctx.settings.master === 1;
+      const armorMod = this.mod() === 1 ? 3 : 0;
       for (const sp of level.enemySpawns) {
-        const tier = diff === 2 && upgrade[sp.tier] ? upgrade[sp.tier]! : sp.tier;
+        const tier = master ? G.VANILLA_TO_MASTER[sp.tier] : sp.tier;
         const ex = sp.c + 0.5;
         const ey = sp.r + 0.5;
         const face = Math.atan2(G.H / 2 - ey, G.W / 2 - ex);
@@ -200,6 +207,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
           stun: 0,
           tpCd: 0,
           alive: true,
+          armor: armorMod,
           shellCd: 0.5 + Math.random() * 0.8,
           mineCd: 1.5 + Math.random() * 1.5,
           recoil: 0,
@@ -228,7 +236,6 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     const s = this.seats.newcomer(id, color, robots => ranked(robots, r => -r.kills, r => -r.wins)[0]);
     s.inbox.reset();
-    // Place newly joined player at a spawn pad if they weren't taking over an existing robot
     if (!this.seats.list.some(other => other === s && other.x > 0 && other.y > 0)) {
       const sp = this.currentLevel().playerSpawns[0] ?? [2.5, 8.5];
       s.x = sp[0]; s.y = sp[1];
@@ -258,7 +265,6 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     const up = phase.tick();
     this.time += TICK;
 
-    // Always drain player inboxes so old taps don't linger across phases
     for (const s of this.seats.list) {
       const k = s.inbox.next();
       if (this.seats.connected(s.id)) s.k = k;
@@ -277,7 +283,6 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
             endMusic(this.ctx, 'champ');
           } else {
             this.mission++;
-            // Classic Wii Play Tanks extra life every 5 missions cleared
             if (this.mission % 5 === 1 && this.lives < 99) {
               this.lives++;
               this.events.must({ e: 'life' });
@@ -322,21 +327,31 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
   private play() {
     const dt = TICK;
     const players = this.seats.list;
+    const m = this.mod();
+    const machineGuns = this.isMachineGuns();
+    const shotguns = this.isShotguns();
+    const homingMod = m === 2;
+    const allInvis = m === 8;
+    const allStationary = m === 9;
+    const ricMult = this.ricochetMult();
+    const blastR = this.mineBlastR();
 
-    // 1. Build target list for AI
     const allTargetsForEnemies: TankTarget[] = [
-      ...players.map(p => ({ id: p.id, x: p.x, y: p.y, alive: p.alive, friendly: false })),
-      ...this.enemies.map(e => ({ id: e.id, x: e.x, y: e.y, alive: e.alive, friendly: true })),
+      ...players.map(p => ({ id: p.id, x: p.x, y: p.y, vx: p.vx, vy: p.vy, alive: p.alive, friendly: false })),
+      ...this.enemies.map(e => ({ id: e.id, x: e.x, y: e.y, vx: e.vx, vy: e.vy, alive: e.alive, friendly: true })),
     ];
     const allTargetsForPlayerBots = (selfId: number): TankTarget[] => [
       ...players.map(p => ({
-        id: p.id, x: p.x, y: p.y, alive: p.alive,
+        id: p.id, x: p.x, y: p.y, vx: p.vx, vy: p.vy, alive: p.alive,
         friendly: this.isCampaign() ? true : p.id === selfId,
       })),
-      ...this.enemies.map(e => ({ id: e.id, x: e.x, y: e.y, alive: e.alive, friendly: false })),
+      ...this.enemies.map(e => ({ id: e.id, x: e.x, y: e.y, vx: e.vx, vy: e.vy, alive: e.alive, friendly: false })),
     ];
 
-    // 2. Step players
+    // Step players
+    const playerShellLimit = machineGuns ? 25 : P.PLAYER_SHELL_LIMIT;
+    const playerShellCd = machineGuns ? 0.06 : P.PLAYER_SHELL_CD;
+
     for (const p of players) {
       if (p.shellCd > 0) p.shellCd = Math.max(0, p.shellCd - dt);
       if (p.mineCd > 0) p.mineCd = Math.max(0, p.mineCd - dt);
@@ -369,10 +384,10 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       const warp = P.checkTeleporter(p, this.grid);
       if (warp) this.events.add({ e: 'warp', x: p.x, y: p.y, toX: warp[0], toY: warp[1] });
 
-      if (k.fire && p.shellCd <= 0 && this.countShells(p.id) < P.PLAYER_SHELL_LIMIT) {
-        this.fireShell(p.id, p.x, p.y, p.turret, P.PLAYER_SHELL_SPEED, 'player', P.PLAYER_RICOCHETS);
-        p.shellCd = P.PLAYER_SHELL_CD;
-        p.stun = Math.max(p.stun, P.PLAYER_SHOOT_STUN);
+      if (k.fire && p.shellCd <= 0 && this.countShells(p.id) < playerShellLimit) {
+        this.fireVolley(p.id, p.x, p.y, p.turret, P.PLAYER_SHELL_SPEED, 'player', P.PLAYER_RICOCHETS * ricMult, false, shotguns);
+        p.shellCd = playerShellCd;
+        p.stun = Math.max(p.stun, machineGuns ? 0 : P.PLAYER_SHOOT_STUN);
         p.recoil = 1;
       }
       if (k.mine && p.mineCd <= 0 && this.countMines(p.id) < P.PLAYER_MINE_LIMIT) {
@@ -382,7 +397,14 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       }
     }
 
-    // 3. Step enemy tanks (Campaign)
+    // Step enemy tanks
+    const aiMods = {
+      deflect: m === 3,
+      stationary: allStationary,
+      mineBlastR: blastR,
+      ricochetMult: ricMult,
+      machineGuns,
+    };
     for (const e of this.enemies) {
       if (e.shellCd > 0) e.shellCd = Math.max(0, e.shellCd - dt);
       if (e.mineCd > 0) e.mineCd = Math.max(0, e.mineCd - dt);
@@ -404,39 +426,43 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
         this.mines,
         this.grid,
         dt,
-        this.ctx.settings.difficulty,
+        aiMods,
         Math.random,
       );
 
-      if (!spec.stationary) {
+      if (!spec.stationary && !allStationary) {
         P.moveTank(e, k.dx, k.dy, spec.speed, this.grid, dt);
         const warp = P.checkTeleporter(e, this.grid);
         if (warp) this.events.add({ e: 'warp', x: e.x, y: e.y, toX: warp[0], toY: warp[1] });
       }
       if (k.aim !== null) e.turret = turn(k.aim);
 
-      if (k.fire && e.shellCd <= 0 && this.countShells(e.id) < spec.shellLimit) {
-        this.fireShell(e.id, e.x, e.y, e.turret, spec.shellSpeed, spec.shellKind, spec.ricochets);
-        e.shellCd = spec.shellCooldown;
-        e.stun = Math.max(e.stun, 0.1);
+      const eLimit = machineGuns ? 16 : spec.shellLimit;
+      if (k.fire && e.shellCd <= 0 && this.countShells(e.id) < eLimit) {
+        this.fireVolley(e.id, e.x, e.y, e.turret, spec.shellSpeed, spec.shellKind, spec.ricochets * ricMult, homingMod, shotguns);
+        e.shellCd = machineGuns ? 0.14 : spec.shellCooldown;
+        e.stun = Math.max(e.stun, machineGuns ? 0 : 0.1);
         e.recoil = 1;
-        if (spec.invisible) e.reveal = 0.7;
+        if (spec.invisible || allInvis) e.reveal = 0.7;
       }
       if (k.mine && e.mineCd <= 0 && this.countMines(e.id) < spec.mineLimit) {
         this.placeMine(e.id, true, e.x, e.y);
         e.mineCd = 0.8;
-        if (spec.invisible) e.reveal = 0.7;
+        if (spec.invisible || allInvis) e.reveal = 0.7;
       }
     }
 
-    // Separate overlapping tanks
     P.separateTanks([...players, ...this.enemies]);
     for (const p of players) if (p.alive) P.resolveTankWalls(p, this.grid);
     for (const e of this.enemies) if (e.alive) P.resolveTankWalls(e, this.grid);
 
-    // 4. Step shells & collisions
+    // Step shells & homing
     for (const s of this.shells) {
       if (!s.alive) continue;
+      if (s.homing) {
+        const prey = this.isEnemyId(s.owner) ? players : this.enemies;
+        P.steerHomingShell(s, prey, dt);
+      }
       const res = P.stepShell(s, this.grid, dt);
       if (res === 'bounce') this.events.add({ e: 'bounce', x: s.x, y: s.y });
       else if (res === 'wall') this.events.add({ e: 'clink', x: s.x, y: s.y });
@@ -460,11 +486,11 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     // Shell vs Mine
     for (const s of this.shells) {
       if (!s.alive) continue;
-      for (const m of this.mines) {
-        if (!m.alive) continue;
-        if (Math.hypot(s.x - m.x, s.y - m.y) < P.SHELL_R + P.MINE_R + 0.08) {
+      for (const mn of this.mines) {
+        if (!mn.alive) continue;
+        if (Math.hypot(s.x - mn.x, s.y - mn.y) < P.SHELL_R + P.MINE_R + 0.08) {
           s.alive = false;
-          this.detonateMine(m);
+          this.detonateMine(mn, blastR);
           break;
         }
       }
@@ -474,60 +500,61 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const s of this.shells) {
       if (!s.alive) continue;
       const hitDist = P.TANK_R + P.SHELL_R;
-      // Check players
       for (const p of players) {
         if (!p.alive) continue;
         if (s.owner === p.id && s.age < 0.22) continue;
-        // No friendly fire between human/robot teammates in Campaign (except own ricochet!)
         if (this.isCampaign() && s.owner !== p.id && !this.isEnemyId(s.owner)) continue;
         if (Math.hypot(s.x - p.x, s.y - p.y) < hitDist) {
           s.alive = false;
-          this.killPlayer(p, s.owner);
+          this.hitPlayer(p, s.owner);
           break;
         }
       }
       if (!s.alive) continue;
-      // Check enemies
       for (const e of this.enemies) {
         if (!e.alive) continue;
         if (s.owner === e.id && s.age < 0.22) continue;
         if (Math.hypot(s.x - e.x, s.y - e.y) < hitDist) {
           s.alive = false;
-          this.killEnemy(e, s.owner);
+          this.hitEnemy(e, s.owner);
           break;
         }
       }
     }
 
-    // 5. Step mines & proximity triggers
-    for (const m of this.mines) {
-      if (!m.alive) continue;
-      m.timer -= dt;
-      // Proximity check against hostile tanks
-      if (m.timer > P.MINE_REACT_FUSE) {
+    // Step mines & proximity triggers
+    for (const mn of this.mines) {
+      if (!mn.alive) continue;
+      mn.timer -= dt;
+      if (mn.timer > P.MINE_REACT_FUSE) {
         let triggered = false;
         for (const p of players) {
-          if (!p.alive || p.id === m.owner) continue;
-          if (this.isCampaign() && !m.ownerIsEnemy) continue;
-          if (Math.hypot(p.x - m.x, p.y - m.y) < P.MINE_REACT_R) { triggered = true; break; }
+          if (!p.alive || p.id === mn.owner) continue;
+          if (this.isCampaign() && !mn.ownerIsEnemy) continue;
+          if (Math.hypot(p.x - mn.x, p.y - mn.y) < P.MINE_REACT_R) { triggered = true; break; }
         }
         if (!triggered) {
           for (const e of this.enemies) {
-            if (!e.alive || e.id === m.owner) continue;
-            if (m.ownerIsEnemy) continue;
-            if (Math.hypot(e.x - m.x, e.y - m.y) < P.MINE_REACT_R) { triggered = true; break; }
+            if (!e.alive || e.id === mn.owner) continue;
+            if (mn.ownerIsEnemy) continue;
+            if (Math.hypot(e.x - mn.x, e.y - mn.y) < P.MINE_REACT_R) { triggered = true; break; }
           }
         }
-        if (triggered) m.timer = P.MINE_REACT_FUSE;
+        if (triggered) {
+          mn.timer = P.MINE_REACT_FUSE;
+          if (!mn.tripped) {
+            mn.tripped = true;
+            this.events.add({ e: 'trip', x: mn.x, y: mn.y });
+          }
+        }
       }
-      m.hot = m.timer <= P.MINE_FLASH;
-      if (m.timer <= 0) this.detonateMine(m);
+      mn.hot = mn.timer <= P.MINE_FLASH;
+      if (mn.timer <= 0) this.detonateMine(mn, blastR);
     }
 
     this.shells = this.shells.filter(s => s.alive);
-    this.mines = this.mines.filter(m => m.alive);
+    this.mines = this.mines.filter(mn => mn.alive);
 
-    // 6. Check win/loss conditions
     this.checkOutcome();
   }
 
@@ -535,22 +562,30 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
   private countShells(owner: number) { return this.shells.filter(s => s.alive && s.owner === owner).length; }
   private countMines(owner: number) { return this.mines.filter(m => m.alive && m.owner === owner).length; }
 
-  private fireShell(owner: number, x: number, y: number, angle: number, speed: number, kind: G.ShellKind, bounces: number) {
-    const m = P.muzzlePoint(x, y, angle, this.grid);
-    if (!m) return;
-    this.shells.push({
-      id: this.nextId++,
-      x: m[0],
-      y: m[1],
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      kind,
-      bounces,
-      owner,
-      age: 0,
-      alive: true,
-    });
-    this.events.add({ e: 'shoot', x: m[0], y: m[1], angle, kind, owner });
+  private fireVolley(
+    owner: number, x: number, y: number, angle: number, speed: number,
+    kind: G.ShellKind, bounces: number, homing: boolean, shotgun: boolean,
+  ) {
+    const angles = shotgun ? [angle - 0.18, angle, angle + 0.18] : [angle];
+    for (let i = 0; i < angles.length; i++) {
+      const a = angles[i];
+      const pt = P.muzzlePoint(x, y, a, this.grid);
+      if (!pt) continue;
+      this.shells.push({
+        id: this.nextId++,
+        x: pt[0],
+        y: pt[1],
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        kind,
+        bounces,
+        homing,
+        owner,
+        age: 0,
+        alive: true,
+      });
+      if (i === 0) this.events.add({ e: 'shoot', x: pt[0], y: pt[1], angle, kind, owner });
+    }
   }
 
   private placeMine(owner: number, ownerIsEnemy: boolean, x: number, y: number) {
@@ -563,43 +598,46 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       owner,
       ownerIsEnemy,
       hot: false,
+      tripped: false,
       alive: true,
     });
     this.events.add({ e: 'mine', x, y, owner });
   }
 
-  private detonateMine(m: Mine) {
-    if (!m.alive) return;
-    m.alive = false;
-    this.events.must({ e: 'explode', x: m.x, y: m.y, r: P.MINE_BLAST_R });
+  private detonateMine(mn: Mine, radius: number) {
+    if (!mn.alive) return;
+    mn.alive = false;
+    this.events.must({ e: 'explode', x: mn.x, y: mn.y, r: radius });
 
-    // Destroy cork blocks in radius
-    for (const cork of P.corksInBlast(m.x, m.y, P.MINE_BLAST_R, this.grid)) {
+    for (const cork of P.corksInBlast(mn.x, mn.y, radius, this.grid)) {
       this.grid.delete(cellKey(cork.c, cork.r));
       this.events.add({ e: 'cork', x: cork.c + 0.5, y: cork.r + 0.5 });
     }
 
-    // Kill tanks in radius
     for (const p of this.seats.list) {
       if (!p.alive) continue;
-      if (Math.hypot(p.x - m.x, p.y - m.y) <= P.MINE_BLAST_R) this.killPlayer(p, m.owner);
+      if (Math.hypot(p.x - mn.x, p.y - mn.y) <= radius) this.hitPlayer(p, mn.owner, true);
     }
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      if (Math.hypot(e.x - m.x, e.y - m.y) <= P.MINE_BLAST_R) this.killEnemy(e, m.owner);
+      if (Math.hypot(e.x - mn.x, e.y - mn.y) <= radius) this.hitEnemy(e, mn.owner, true);
     }
 
-    // Chain-detonate nearby mines!
     for (const other of this.mines) {
       if (!other.alive) continue;
-      if (Math.hypot(other.x - m.x, other.y - m.y) <= P.MINE_BLAST_R) {
-        this.detonateMine(other);
+      if (Math.hypot(other.x - mn.x, other.y - mn.y) <= radius) {
+        this.detonateMine(other, radius);
       }
     }
   }
 
-  private killPlayer(p: Seat, by: number) {
+  private hitPlayer(p: Seat, by: number, lethal = false) {
     if (!p.alive) return;
+    if (!lethal && p.armor > 0) {
+      p.armor--;
+      this.events.add({ e: 'armor', x: p.x, y: p.y });
+      return;
+    }
     p.alive = false;
     p.vx = 0; p.vy = 0;
     const color = COLORS[p.color] ?? '#3fa7e0';
@@ -612,8 +650,13 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.diary.write('kill', { id: p.id, by, at: xy(p), enemy: false });
   }
 
-  private killEnemy(e: Enemy, by: number) {
+  private hitEnemy(e: Enemy, by: number, lethal = false) {
     if (!e.alive) return;
+    if (!lethal && e.armor > 0) {
+      e.armor--;
+      this.events.add({ e: 'armor', x: e.x, y: e.y });
+      return;
+    }
     e.alive = false;
     e.vx = 0; e.vy = 0;
     const color = G.TIERS[e.tier].color;
@@ -678,6 +721,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   view(): G.View {
+    const allInvis = this.mod() === 8;
     const blocks: G.BlockView[] = [];
     for (const b of this.grid.values()) blocks.push(b.tp ? { c: b.c, r: b.r, t: b.t, h: b.h, tp: b.tp } : { c: b.c, r: b.r, t: b.t, h: b.h });
     const players: G.PlayerView[] = [...this.seats.list].sort(byId).map(p => ({
@@ -694,6 +738,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       wins: p.wins,
       shells: this.countShells(p.id),
       mines: this.countMines(p.id),
+      armor: p.armor,
       recoil: round(p.recoil, 100),
     }));
     const enemies: G.EnemyView[] = this.enemies.map(e => ({
@@ -704,8 +749,10 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       body: round(e.body, 100),
       turret: round(e.turret, 100),
       alive: e.alive,
-      invisible: G.TIERS[e.tier].invisible,
+      invisible: allInvis || G.TIERS[e.tier].invisible,
+      canLayTread: !allInvis && G.TIERS[e.tier].canLayTread,
       reveal: round(e.reveal, 100),
+      armor: e.armor,
       recoil: round(e.recoil, 100),
     }));
     const shells: G.ShellView[] = this.shells.map(s => ({
@@ -716,6 +763,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       vy: round(s.vy, 100),
       kind: s.kind,
       bounces: s.bounces,
+      homing: !!s.homing,
       owner: s.owner,
     }));
     const mines: G.MineView[] = this.mines.map(m => ({

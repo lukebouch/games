@@ -1,7 +1,6 @@
 import * as G from './rules.ts';
-import * as S from './sounds.ts';
+import { RebirthAudio, musicTrackFor } from './audio.ts';
 import { ArenaScene } from './scene.ts';
-import * as A from '../../shared/client/audio.ts';
 import { nth, plural } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { actions, aim, button, stick } from '../../kit/input/actions.ts';
@@ -13,9 +12,9 @@ import { mount } from '../../kit/ui/mount.ts';
 import { Card, Intro, Scores, h } from '../../kit/ui/parts.ts';
 
 const HINT = {
-  keys: 'Move with WASD/arrows. Aim with mouse, Left Click to shoot, Space or Right Click for mine.',
-  pad: 'Move with left stick. Aim with right stick. RT fires, A lays a mine.',
-  touch: 'Left thumb drives. Right thumb aims and fires. Tap Mine to lay a mine.',
+  keys: 'Move: WASD/arrows · Aim: mouse · Fire: Left Click · Mine: Space / Right Click · POV: V',
+  pad: 'Move: left stick · Aim: right stick · Fire: RT · Mine: A · POV: Y',
+  touch: 'Left thumb drives. Tap Fire to shoot, Mine to drop a mine.',
 };
 
 type HudData = {
@@ -29,6 +28,7 @@ type HudData = {
   minesLeft: number;
   alive: boolean;
   spectating: boolean;
+  pov: boolean;
 };
 
 type BannerData = {
@@ -56,8 +56,18 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
   ctx.stage.append(wrap);
 
   const world = new ArenaScene(cv);
+  const audio = new RebirthAudio();
 
-  // Prevent context menu on right-click so right-click can lay mines cleanly
+  ctx.options([
+    {
+      kind: 'switch',
+      label: 'First-Person POV',
+      keys: 'V',
+      get: () => world.pov,
+      set: v => { world.pov = v; },
+    },
+  ]);
+
   const noCtx = (ev: Event) => ev.preventDefault();
   cv.addEventListener('contextmenu', noCtx, { signal });
 
@@ -66,6 +76,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
     aim: aim(),
     fire: button({ keys: ['KeyF', 'Enter'], mouse: 0, pad: ['RT', 'RB'], touch: { label: 'Fire', text: 'Fire' } }),
     mine: button({ keys: ['Space', 'KeyE'], mouse: 2, pad: ['A', 'X'], touch: { label: 'Mine', text: 'Mine' } }),
+    pov: button({ keys: ['KeyV'], pad: ['Y'], run: () => { world.pov = !world.pov; } }),
   }, { surface: cv });
 
   const hud = mount<HudData>(ctx.stage, signal, d => h('div', { class: 'tr-hud-bar' },
@@ -77,7 +88,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
       ? h('div', { class: 'tr-pill' }, d.lives >= 99 ? 'Lives: ∞' : `Lives: ${d.lives}`)
       : null,
     !d.spectating && d.alive
-      ? h('div', { class: 'tr-pill tr-ammo' }, `Shells: ${d.shellsLeft}/5 · Mines: ${d.minesLeft}/2`)
+      ? h('div', { class: 'tr-pill tr-ammo' }, `Shells: ${d.shellsLeft}/5 · Mines: ${d.minesLeft}/2${d.pov ? ' · POV' : ''}`)
       : !d.spectating ? h('div', { class: 'tr-pill tr-out' }, 'Destroyed') : null,
   ), { cls: 'tr-hud' });
 
@@ -104,27 +115,37 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
   const pan = (x: number) => (x / G.W) * 2 - 1;
 
-  function happen(e: G.Event, clock: number) {
+  function happen(e: G.Event) {
     world.onEvent(e);
-    if (e.e === 'shoot') A.effect(S.shoot(e.kind), clock, pan(e.x));
-    else if (e.e === 'bounce') A.effect(S.bounce, clock, pan(e.x));
-    else if (e.e === 'clink') A.effect(S.clink, clock, pan(e.x));
-    else if (e.e === 'mine') A.effect(S.minePlace, clock, pan(e.x));
-    else if (e.e === 'explode') A.effect(S.explode, clock, pan(e.x));
-    else if (e.e === 'cork') A.effect(S.corkBreak, clock, pan(e.x));
-    else if (e.e === 'kill') A.effect(S.tankDestroy, clock, pan(e.x));
-    else if (e.e === 'warp') A.effect(S.warp, clock, pan(e.x));
-    else if (e.e === 'clear') A.effect(S.missionClear, clock);
-    else if (e.e === 'fail') A.effect(S.missionFail, clock);
-    else if (e.e === 'life') A.effect(S.extraLife, clock);
+    if (e.e === 'shoot') audio.playShoot(e.kind, pan(e.x));
+    else if (e.e === 'bounce') audio.playSfx('bullet_ricochet', 0.4, pan(e.x));
+    else if (e.e === 'clink') audio.playSfx('bullet_destroy', 0.4, pan(e.x));
+    else if (e.e === 'mine') audio.playSfx('mine_place', 0.45, pan(e.x));
+    else if (e.e === 'trip') audio.playSfx('mine_trip', 0.5, pan(e.x));
+    else if (e.e === 'explode') audio.playSfx('mine_explode', 0.55, pan(e.x));
+    else if (e.e === 'armor') audio.playSfx(Math.random() < 0.5 ? 'armor_ding_1' : 'armor_ding_2', 0.5, pan(e.x));
+    else if (e.e === 'kill') audio.playSfx(e.enemy ? 'tnk_destroy_enemy' : 'tnk_destroy', 0.55, pan(e.x));
+    else if (e.e === 'clear') audio.playSfx('mission_complete', 0.45);
+    else if (e.e === 'fail') audio.playSfx(snap && snap.lives <= 0 ? 'gameover_playerdeath' : 'tank_player_death', 0.45);
+    else if (e.e === 'life') audio.playSfx('life_get', 0.5);
   }
 
   function view(m: G.View, _own: G.Own) {
     const prevPhase = snap?.phase;
     snap = m;
-    for (const e of m.events) happen(e, m.clock);
+    for (const e of m.events) happen(e);
 
-    if (prevPhase !== 'intro' && m.phase === 'intro') A.effect(S.missionStart, m.clock);
+    if (prevPhase !== 'intro' && m.phase === 'intro') audio.playSfx('mission_starting', 0.42);
+    if (prevPhase !== 'over' && m.phase === 'over') audio.playSfx('endresults', 0.42);
+
+    // Update dynamic TankMusicSystem based on highest alive enemy tier
+    if (m.phase === 'play' && m.mode === 0) {
+      audio.updateMusic(musicTrackFor(m.enemies));
+    } else if (m.phase === 'play' && m.mode === 1) {
+      audio.updateMusic('pink2');
+    } else {
+      audio.updateMusic(null);
+    }
 
     const playing = m.phase === 'play';
     const me = m.players.find(p => p.id === myId);
@@ -153,7 +174,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
         ...m.enemies.filter(e => e.alive).map(e => ({
           id: e.id,
           name: `${G.TIERS[e.tier].name} Tank`,
-          stat: 'Enemy',
+          stat: e.armor > 0 ? `Armor ${e.armor}` : 'Enemy',
           color: G.TIERS[e.tier].color,
           x: e.x - G.W / 2,
           z: e.y - G.H / 2,
@@ -172,6 +193,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
       minesLeft: Math.max(0, 2 - (me?.mines ?? 0)),
       alive: !!me?.alive,
       spectating,
+      pov: world.pov,
     });
 
     if (m.phase === 'intro') {
@@ -179,7 +201,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
         over: m.mode === 0 ? `Mission ${m.mission} of ${m.total}` : `Round ${m.mission}`,
         name: m.title,
         tip: m.mode === 0
-          ? `${plural(m.enemiesLeft, 'enemy tank')} · ${m.lives >= 99 ? 'Unlimited lives' : plural(m.lives, 'life')}`
+          ? `${plural(m.enemiesLeft, 'enemy tank')} · ${m.lives >= 99 ? 'Infinite lives' : plural(m.lives, 'life')}`
           : 'Last tank standing wins the round!',
       });
     } else if (m.phase === 'clear') {
@@ -262,7 +284,10 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
     world.render(snap, myId, lastAim, lastAimWorld, Math.min(dt, 0.05));
   }
 
-  signal.addEventListener('abort', () => world.dispose(), { once: true });
+  signal.addEventListener('abort', () => {
+    audio.dispose();
+    world.dispose();
+  }, { once: true });
 
   return { view, tick, frame };
 }

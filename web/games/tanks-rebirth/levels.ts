@@ -356,3 +356,24 @@ export function isSolidToTank(t: BlockKind) {
 export function isSolidToShell(t: BlockKind) {
   return t === 'wood' || t === 'cork';
 }
+
+/** Applies TanksRebirth Mission Flip modifier (0: off, 1: X, 2: Y, 3: XY). */
+export function flipLevel(level: LevelData, flip: number): LevelData {
+  if (!flip) return level;
+  const fx = flip === 1 || flip === 3;
+  const fy = flip === 2 || flip === 3;
+  return {
+    name: level.name,
+    blocks: level.blocks.map(b => ({
+      ...b,
+      c: fx ? W - 1 - b.c : b.c,
+      r: fy ? H - 1 - b.r : b.r,
+    })),
+    playerSpawns: level.playerSpawns.map(([x, y]) => [fx ? W - x : x, fy ? H - y : y]),
+    enemySpawns: level.enemySpawns.map(e => ({
+      ...e,
+      c: fx ? W - 1 - e.c : e.c,
+      r: fy ? H - 1 - e.r : e.r,
+    })),
+  };
+}

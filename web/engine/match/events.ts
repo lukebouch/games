@@ -110,8 +110,8 @@ export type MatchView<Phase, Player, Event, Before> = {
   events: Event[];
   full?: Before;
   /**
-   * Who won, decided once, in the "over" phase. Several is a tie, or in Splashdown without sides, the robots still in
-   * when the last person went out.
+   * Who won, decided once, in the "over" phase. Several is a tie, or where
+   * nobody comes back and there are no sides, the robots still in when the last person went out.
    */
   won?: string[];
 };

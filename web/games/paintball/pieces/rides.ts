@@ -1,97 +1,170 @@
 // What only Paintball's maps have, besides what engine/pieces/rides.ts has for any.
 import type { Kit } from '../../../engine/kit.ts';
+import { both } from '../../../engine/pieces/parts.ts';
 import { beam, cherry, colours, curve, glow, gold, ivory, mint, navy, side } from '../../../engine/pieces/rides.ts';
 import type { Track, TrackPoint } from '../../../engine/world.ts';
 import { piece } from './piece.ts';
 
-function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
-  const { points, step } = curve(keys, coaster ? 1.35 : 2, true);
-  const times = [0];
+/** What sets the coaster and the island's steam railway apart: measures in metres, places in points of the track. */
+type Line = {
+  coaster: boolean;
+  /** How far apart the points of the track are, about. */
+  spacing: number;
+  /** How far each rail is from the middle. */
+  gauge: number;
+  rail: string;
+  sleeper: string;
+  bed: { w: number; c: string };
+  pierEvery: number;
+  pier: string;
+  /** Piers moved along the track to clear the boarding gate and the north terrace stairs, by where they were. */
+  moved: Record<number, number>;
+  /** How many cars there are, how far apart, and the size of each. */
+  cars: number;
+  apart: number;
+  l: number;
+  d: number;
+};
+const COASTER: Line = {
+  coaster: true,
+  spacing: 1.35,
+  gauge: 1.15,
+  rail: cherry,
+  sleeper: gold,
+  bed: { w: 0.6, c: cherry },
+  pierEvery: 9,
+  pier: '#236187',
+  moved: { 0: 4, 72: 74 },
+  cars: 6,
+  apart: 3.35,
+  l: 3,
+  d: 2.7,
+};
+const RAILWAY: Line = {
+  coaster: false,
+  spacing: 2,
+  gauge: 0.82,
+  rail: navy,
+  sleeper: '#a85539',
+  bed: { w: 2.5, c: '#408690' },
+  pierEvery: 7,
+  pier: '#438895',
+  moved: {},
+  cars: 5,
+  apart: 5.4,
+  l: 5,
+  d: 2.5,
+};
+/** The top of a car's chassis over the track. */
+const DECK = 0.72;
+
+/** Whether a pier at x, z would stand in the pedestrian mine, the crossing track or the central subway ramp. */
+function inTheWay(x: number, y: number, z: number) {
+  const mine = Math.abs(x + 59) < 16 && Math.abs(z + 56) < 3;
+  const crossing = x < -81 && z > -42 && z < -36 && y > 20;
+  const ramp = Math.abs(x) < 3 && z < -37 && z > -46;
+  return mine || crossing || ramp;
+}
+
+/** The points of a track that have a pier under them. */
+function pierPoints({ coaster, pierEvery, moved }: Line, points: TrackPoint[]) {
+  const piers = new Set<number>();
+  for (let i = 0; i <= points.length - 5; i += pierEvery) piers.add(moved[i] ?? i);
+  return new Set([...piers].filter(i => !coaster || !inTheWay(...points[i])));
+}
+
+function pier(k: Kit, [x, y, z]: TrackPoint, c: string) {
+  const foot = k.surface(x, z);
+  k.off(1.1, y - 0.64 - foot, 1.1, c, x, foot, z);
+  k.off(2, 1.1, 2, ivory, x, foot, z);
+  k.deco(1.36, 0.32, 1.36, gold, x, foot + 1.1, z);
+}
+
+/** Rails, sleepers and the bed under them, on piers. */
+function permanentWay(k: Kit, line: Line, points: TrackPoint[]) {
+  const { coaster, gauge, rail, sleeper, bed } = line;
   const n = points.length;
   const at = (i: number) => points[(i + n) % n];
   const edge = (i: number, s: number, y = 0) => side(at(i), at(i - 1), at(i + 1), s, y);
-  const width = coaster ? 1.15 : 0.82;
-  // Shift two piers along the track to clear the boarding gate and the north terrace stairs.
-  const piers = new Set<number>();
-  for (let i = 0; i <= n - 5; i += coaster ? 9 : 7) {
-    if (coaster && i === 0) piers.add(4);
-    else if (coaster && i === 72) piers.add(74);
-    else piers.add(i);
-  }
+  const piers = pierPoints(line, points);
   for (let i = 0; i < n; i++) {
     const [x, y, z] = at(i);
-    const speed = coaster ? Math.sqrt(70 + 15 * Math.max(0, 42 - y)) : 10;
-    times.push(times[i] + step / speed);
-    // The outer edge of the wide bed needs 20 cm of overlap in the tightest turns.
     // Nest alternating lengths at each joint so their top and bottom faces don't shimmer.
     const joint = i % 2 ? 0.02 : 0;
-    for (const s of [-width, width])
-      beam(k, edge(i, s), edge(i + 1, s), 0.23 + joint, 0.26 + joint, coaster ? cherry : navy);
-    beam(k, edge(i, -width - 0.33, -0.22), edge(i, width + 0.33, -0.22), 0.34, 0.22, coaster ? gold : '#a85539');
-    beam(
-      k,
-      edge(i, 0, -0.55),
-      edge(i + 1, 0, -0.55),
-      (coaster ? 0.6 : 2.5) + joint,
-      0.56 + joint,
-      coaster ? cherry : '#408690',
-      false,
-      0.23,
-    );
+    for (const s of both) beam(k, edge(i, s * gauge), edge(i + 1, s * gauge), 0.23 + joint, 0.26 + joint, rail);
+    beam(k, edge(i, -gauge - 0.33, -0.22), edge(i, gauge + 0.33, -0.22), 0.34, 0.22, sleeper);
+    // The outer edge of the wide bed needs 20 cm of overlap in the tightest turns.
+    beam(k, edge(i, 0, -0.55), edge(i + 1, 0, -0.55), bed.w + joint, 0.56 + joint, bed.c, false, 0.23);
     if (coaster) beam(k, edge(i, 0, -0.86), edge(i + 1, 0, -0.86), 0.65, 0.29, cherry, true);
     if (i % 2 === 0) k.deco(0.42, 0.45, 0.42, gold, x, y - 1.18, z, glow);
     if (!piers.has(i)) continue;
-    // Leave the pedestrian mine, the crossing track and the central subway ramp clear.
-    const mine = Math.abs(x + 59) < 16 && Math.abs(z + 56) < 3;
-    const crossing = x < -81 && z > -42 && z < -36 && y > 20;
-    const ramp = Math.abs(x) < 3 && z < -37 && z > -46;
-    if (coaster && (mine || crossing || ramp)) continue;
-    const foot = k.surface(x, z);
-    k.off(1.1, y - 0.64 - foot, 1.1, coaster ? '#236187' : '#438895', x, foot, z);
-    k.off(2, 1.1, 2, ivory, x, foot, z);
-    k.deco(1.36, 0.32, 1.36, gold, x, foot + 1.1, z);
-    for (const s of [-1, 1]) beam(k, [x, y - 3, z], edge(i, s * width, -0.33), 0.38, 0.38, ivory);
+    pier(k, at(i), line.pier);
+    for (const s of both) beam(k, [x, y - 3, z], edge(i, s * gauge, -0.33), 0.38, 0.38, ivory);
   }
+}
+
+/** When a train gets to each point: faster the lower it is on the coaster, 10 m/s on the railway. */
+function timesOf(points: TrackPoint[], step: number, coaster: boolean) {
+  const times = [0];
+  points.forEach(([, y], i) => {
+    const speed = coaster ? Math.sqrt(70 + 15 * Math.max(0, 42 - y)) : 10;
+    times.push(times[i] + step / speed);
+  });
+  return times;
+}
+
+type Box = (w: number, h: number, d: number, c: string, x: number, y: number, z?: number, glow?: boolean) => void;
+
+function engine(box: Box) {
+  box(2.85, 1.45, 1.8, cherry, 1.025, DECK);
+  box(2.1, 2.65 - DECK, 2.5, mint, -1.45, DECK);
+  box(2.6, 0.3, 3, cherry, -1.45, 2.65);
+  box(0.63, 0.84, 0.63, navy, 1.5, 2.17);
+  box(0.95, 0.4, 0.95, gold, 1.5, 3);
+  box(0.16, 0.62, 0.62, ivory, 2.5, 1.3, 0, true);
+  for (const s of both) box(1.22, 0.94, 0.1, '#a4f4ff', -1.45, 1.46, s * 1.25);
+}
+
+/** A coaster's car, or the railway's carriage with a roof on posts. */
+function carriage(box: Box, { coaster, l, d }: Line, c: string) {
+  box(l, 1.4 - DECK, d, c, 0, DECK);
+  box(l + 0.05, 0.13, d + 0.06, gold, 0, 1.24, 0, true);
+  for (const s of both) {
+    box(0.46, 0.75, d * 0.35, navy, -l * 0.32, 1.4, s * d * 0.23);
+    if (!coaster) {
+      for (const t of both) box(0.16, 1.38, 0.16, ivory, t * 2.2, 1.4, s * 1.1);
+    }
+  }
+  if (!coaster) box(5.18, 0.26, 2.9, c, 0, 2.75);
+}
+
+/** The nth car of a train that starts at x, y, z. */
+function car(k: Kit, line: Line, [x, y, z]: TrackPoint, i: number) {
+  const { coaster, gauge, l, d } = line;
+  const leads = !coaster && !i;
+  const box: Box = (w, h, depth, c, a, b, v = 0, lit = false) =>
+    k.deco(w, h, depth, c, x + a, y + b, z + v, { glow: lit });
+  // The body and chassis are flush. Meet at the deck without overlapping their side faces.
+  box(l, DECK - 0.37, d, navy, 0, 0.37);
+  for (const s of both) {
+    for (const t of both) box(0.68, 0.6, 0.28, leads ? cherry : navy, s * l * 0.31, 0.1, t * gauge);
+  }
+  if (leads) engine(box);
+  else carriage(box, line, colours[(i * 2) % 8]);
+}
+
+/** A circuit through `keys`, and the train that runs round it. It starts on a straight heading east. */
+function railway(k: Kit, keys: TrackPoint[], line: Line) {
+  const { coaster } = line;
+  const { points, step } = curve(keys, line.spacing, true);
+  permanentWay(k, line, points);
+  const times = timesOf(points, step, coaster);
   const track: Track = { points, times, step, ...(coaster ? { coaster: true } : {}) };
-  // Each circuit starts on a straight heading east. The picture sees the train here too.
-  for (let i = 0; i < (coaster ? 6 : 5); i++) {
-    const offset = i * (coaster ? 3.35 : 5.4);
-    const x = keys[0][0] - offset;
-    const y = keys[0][1];
-    const z = keys[0][2];
-    k.moving({ kind: 'train', x, y, z, yaw: 0, track, offset, lit: true }, () => {
-      const c = colours[(i * 2) % 8];
-      const engine = !coaster && !i;
-      const d = coaster ? 2.7 : 2.5;
-      const box = (w: number, h: number, depth: number, colour: string, a: number, b: number, v = 0, lit = false) =>
-        k.deco(w, h, depth, colour, x + a, y + b, z + v, { glow: lit });
-      const l = coaster ? 3 : 5;
-      const deck = 0.72;
-      // The body and chassis are flush. Meet at the deck without overlapping their side faces.
-      box(l, deck - 0.37, d, navy, 0, 0.37);
-      for (const s of [-1, 1]) {
-        for (const t of [-1, 1]) box(0.68, 0.6, 0.28, engine ? cherry : navy, s * l * 0.31, 0.1, t * width);
-      }
-      if (engine) {
-        box(2.85, 1.45, 1.8, cherry, 1.025, deck);
-        box(2.1, 2.65 - deck, 2.5, mint, -1.45, deck);
-        box(2.6, 0.3, 3, cherry, -1.45, 2.65);
-        box(0.63, 0.84, 0.63, navy, 1.5, 2.17);
-        box(0.95, 0.4, 0.95, gold, 1.5, 3);
-        box(0.16, 0.62, 0.62, ivory, 2.5, 1.3, 0, true);
-        for (const s of [-1, 1]) box(1.22, 0.94, 0.1, '#a4f4ff', -1.45, 1.46, s * 1.25);
-      } else {
-        box(l, 1.4 - deck, d, c, 0, deck);
-        box(l + 0.05, 0.13, d + 0.06, gold, 0, 1.24, 0, true);
-        for (const s of [-1, 1]) {
-          box(0.46, 0.75, d * 0.35, navy, -l * 0.32, 1.4, s * d * 0.23);
-          if (!coaster) {
-            for (const t of [-1, 1]) box(0.16, 1.38, 0.16, ivory, t * 2.2, 1.4, s * 1.1);
-          }
-        }
-        if (!coaster) box(5.18, 0.26, 2.9, c, 0, 2.75);
-      }
-    });
+  for (let i = 0; i < line.cars; i++) {
+    const offset = i * line.apart;
+    // The picture sees the train here too.
+    const [x, y, z] = [keys[0][0] - offset, keys[0][1], keys[0][2]];
+    k.moving({ kind: 'train', x, y, z, yaw: 0, track, offset, lit: true }, () => car(k, line, [x, y, z], i));
   }
 }
 
@@ -115,7 +188,7 @@ piece('Landmarks', 'ground', 'Island express', {}, k => {
     ])
       points.push([x * s, 6.5, z * s]);
   }
-  railway(k, points, false);
+  railway(k, points, RAILWAY);
 });
 
 piece('Landmarks', 'ground', 'Canyon coaster', {}, k => {
@@ -143,7 +216,7 @@ piece('Landmarks', 'ground', 'Canyon coaster', {}, k => {
       [-65, 10, -23],
       [-55, 10, -23],
     ],
-    true,
+    COASTER,
   );
 });
 

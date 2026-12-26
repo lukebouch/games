@@ -7,12 +7,20 @@ import { buildLevel } from './level.ts';
 import { MAPS } from './maps/index.ts';
 import { random } from '../../shared/music.ts';
 
+const valley = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
 const ear = { x: 0, y: 1.65, z: 0, yaw: 0 };
 /** Everything heard over some minutes of frames, with the second each began. */
 function listen(a: Ambience, minutes: number, night = false, at = ear, clock = (t: number) => t) {
   const out: (Heard & { t: number })[] = [];
   for (let i = 0; i < minutes * 3600; i++) a.tick(1 / 60, at, night, clock(i / 60), h => out.push({ ...h, t: i / 60 }));
   return out;
+}
+/** Nothing sounds again sooner than `least` seconds after the last, nor later than `most`. */
+function spaced(l: { t: number }[], least: number, most = Infinity) {
+  for (let i = 1; i < l.length; i++) {
+    const gap = l[i].t - l[i - 1].t;
+    assert.ok(gap >= least - 1e-6 && gap <= most + 1e-6, `${gap} s apart`);
+  }
 }
 function yard(build: (k: Kit) => void) {
   const k = new Kit({ name: 't', w: 120, d: 120 });
@@ -83,13 +91,8 @@ test('the lute and a sheep are heard only from near by, every so often', () => {
   assert.equal(lute.length + baa.length, near.length);
   assert.ok(lute.length > 50 && lute.length < 100, `${lute.length} tunes`);
   assert.ok(baa.length > 30 && baa.length < 67, `${baa.length} bleats`);
-  for (const [l, least, most] of [
-    [lute, 6, 12],
-    [baa, 9, 20],
-  ] as const) {
-    for (let i = 1; i < l.length; i++)
-      assert.ok(l[i].t - l[i - 1].t >= least - 1e-6 && l[i].t - l[i - 1].t <= most + 1e-6);
-  }
+  spaced(lute, 6, 12);
+  spaced(baa, 9, 20);
   for (const h of near) assert.ok(h.side === undefined && h.loud === 0.2);
   assert.deepEqual(listen(new Ambience(w, random(4)), 5, false, { ...ear, x: -40, z: 40 }), []);
 });
@@ -105,9 +108,8 @@ test('the piano and a creaking sign are heard only from near by, every few secon
   assert.equal(piano.length + creak.length, near.length);
   assert.ok(piano.length > 25 && piano.length < 60, `${piano.length} riffs`);
   assert.ok(creak.length > 15 && creak.length < 50, `${creak.length} creaks`);
-  for (const l of [piano, creak]) {
-    for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t >= 5 - 1e-6);
-  }
+  spaced(piano, 5);
+  spaced(creak, 5);
   for (const h of near) assert.ok(h.side === undefined && h.loud <= 0.2);
   assert.deepEqual({ ...piano[0], t: 0 }, { voice: 'piano', x: 0, y: 0.65, z: -8, loud: 0.2, t: 0 });
   // From across the map there is neither, and walking up there soon is.
@@ -139,7 +141,7 @@ test('wind now and then from either side, a coyote only at night, and neither at
   ] as const) {
     const l = all.filter(h => h.voice === voice);
     assert.ok(l.length >= low && l.length <= high, `${voice} ${l.length} times in 20 minutes`);
-    for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t >= least - 1e-6);
+    spaced(l, least);
     for (const h of l) assert.ok(h.side !== undefined && Math.abs(h.side) <= 0.8 && h.loud >= 0.6 && h.loud <= 1);
   }
   // The coyote is where the piece is: to the right of someone who looks north, and to the left when they turn round.
@@ -154,12 +156,11 @@ test('wind now and then from either side, a coyote only at night, and neither at
 });
 
 test('with a train beyond the fence the whistle is its own, as it comes out of hiding', () => {
-  const land = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
   const level = {
     name: 't',
     w: 80,
     d: 80,
-    surroundings: { ...land, features: [{ kind: 'train' as const, x: 8, z: -205, l: 190, h: 18 }] },
+    surroundings: { ...valley, features: [{ kind: 'train' as const, x: 8, z: -205, l: 190, h: 18 }] },
     pieces: [
       { piece: 'hill-zone', x: 0, z: 0 },
       { piece: 'ambience', x: 0, z: 0 },
@@ -180,19 +181,14 @@ test('with a train beyond the fence the whistle is its own, as it comes out of h
   }
   // For anyone whose scenery stands still it never comes, and never blows.
   assert.ok(listen(new Ambience(w, random(7)), 5, false, ear, () => 0).every(h => h.voice !== 'whistle'));
-  assert.ok(
-    listen(
-      new Ambience(
-        buildLevel({ ...level, pieces: [level.pieces[0], { piece: 'ambience', x: 0, z: 0, set: { whistle: false } }] }),
-        random(7),
-      ),
-      5,
-    ).every(h => h.voice !== 'whistle'),
-  );
+  const silenced = buildLevel({
+    ...level,
+    pieces: [level.pieces[0], { piece: 'ambience', x: 0, z: 0, set: { whistle: false } }],
+  });
+  assert.ok(listen(new Ambience(silenced, random(7)), 5).every(h => h.voice !== 'whistle'));
 });
 
 test('a turned train whistles from the end it comes in at', () => {
-  const land = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
   // Turned a quarter it runs north to south, turned half round east to west. Looking west, the right ear is to the
   // north.
   for (const [x, z, turn, yaw, sign] of [
@@ -204,7 +200,7 @@ test('a turned train whistles from the end it comes in at', () => {
       name: 't',
       w: 80,
       d: 80,
-      surroundings: { ...land, features: [{ kind: 'train' as const, x, z, l: 190, h: 18, turn }] },
+      surroundings: { ...valley, features: [{ kind: 'train' as const, x, z, l: 190, h: 18, turn }] },
       pieces: [
         { piece: 'hill-zone', x: 0, z: 0 },
         { piece: 'ambience', x: 0, z: 0 },
@@ -266,7 +262,7 @@ test('a marmot whistles now and then by day to someone near by, and never at nig
   });
   const day = listen(new Ambience(w, random(4)), 20);
   assert.ok(day.length >= 20 && day.length <= 55, `${day.length} whistles in 20 minutes`);
-  for (let i = 1; i < day.length; i++) assert.ok(day[i].t - day[i - 1].t >= 22 - 1e-6);
+  spaced(day, 22);
   for (const h of day) assert.ok(h.voice === 'marmot' && h.side === undefined && h.x === 12);
   assert.deepEqual(listen(new Ambience(w, random(4)), 10, true), []);
   assert.deepEqual(listen(new Ambience(w, random(4)), 10, false, { ...ear, x: -30, z: 20 }), []);
@@ -298,28 +294,18 @@ test('the herd and the eagle are heard by day, the owl by night, and none on a m
   ] as const) {
     const l = all.filter(h => h.voice === voice);
     assert.ok(l.length >= low && l.length <= high, `${voice} ${l.length} times in 30 minutes`);
-    for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t >= least - 1e-6);
+    spaced(l, least);
     for (const h of l) assert.ok(h.side !== undefined && Math.abs(h.side) <= 0.8 && h.loud <= 1);
   }
   // The herd and the owl are on the side of the map the piece is, to the left of someone looking north; the eagle
   // wheels about.
   assert.ok([...day, ...night].filter(h => h.voice !== 'eagle').every(h => h.side! < -0.7));
   assert.ok(new Set(day.filter(h => h.voice === 'eagle').map(h => Math.sign(h.side!))).size > 1);
-  assert.deepEqual(
-    listen(
-      new Ambience(
-        buildLevel({
-          ...level,
-          pieces: [
-            level.pieces[0],
-            { piece: 'ambience', x: -30, z: 0, set: { wind: false, coyote: false, whistle: false } },
-          ],
-        }),
-      ),
-      5,
-    ),
-    [],
-  );
+  const unasked = buildLevel({
+    ...level,
+    pieces: [level.pieces[0], { piece: 'ambience', x: -30, z: 0, set: { wind: false, coyote: false, whistle: false } }],
+  });
+  assert.deepEqual(listen(new Ambience(unasked), 5), []);
 });
 
 test('falling water hushes on without a break to anyone within earshot, and stops for someone who walks away', () => {

@@ -12,7 +12,6 @@ piece(
   { w: num(60, 16, 200, 2), d: num(40, 16, 200, 2), islands: dabs([-16, 0, 11, 0], [15, 4, 10, 1]) },
   (k, v) => {
     const islands = v.islands;
-    const nIsl = islands.length;
     for (let z = -v.d / 2; z < v.d / 2; z++) {
       let start: number | null = null;
       const zc = z + 0.5;
@@ -21,14 +20,14 @@ piece(
         let inland = -Infinity;
         let rise = 0;
         const xc = x + 0.5;
-        for (let i = 0; i < nIsl; i++) {
-          const isl = islands[i];
-          const dx = xc - isl[0];
-          const dz = zc - isl[1];
-          const edge = isl[2] - Math.sqrt(dx * dx + dz * dz);
+        for (let i = 0; i < islands.length; i++) {
+          const island = islands[i];
+          const dx = xc - island[0];
+          const dz = zc - island[1];
+          const edge = island[2] - Math.sqrt(dx * dx + dz * dz);
           if (edge > inland) inland = edge;
           const r = (edge - 3) * 0.4;
-          const clamped = r < isl[3] ? r : isl[3];
+          const clamped = r < island[3] ? r : island[3];
           if (clamped > rise) rise = clamped;
         }
         const y = Math.max(-1.3, Math.min(0, inland * 0.4)) + Math.round(rise * 2) * 0.5;

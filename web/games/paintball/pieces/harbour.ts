@@ -13,8 +13,7 @@ const ISLANDS: Rect[] = [
 
 /**
  * Water to wade through, as deep as a jetty or a boat stands on: under a quay that drops straight into it, with steps
- * up
- * at every `every` metres along its north and south sides, and at both ends.
+ * up at every `every` metres along its north and south sides, and at both ends.
  */
 piece(
   'Terrain and water',

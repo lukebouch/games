@@ -1,10 +1,10 @@
 // What only Paintball's maps have, besides what engine/pieces/buildings.ts has for any.
-import { BASE_DOOR, BASE_L, BASE_W, C, type Kit, type Rect, door, win } from '../../../engine/kit.ts';
+import { BASE_DOOR, BASE_L, BASE_W, C, type Kit, type Opening, type Rect, door, win } from '../../../engine/kit.ts';
 import { PEACH, SAND, SKY, STONE, build, house } from '../../../engine/pieces/buildings.ts';
 import { GOLD, GREEN } from '../../../engine/pieces/court.ts';
 import { IRON, barrel, both, hatch, outsideStairs } from '../../../engine/pieces/parts.ts';
 import { choice, colour, gaps, num, openings, yes } from '../../../engine/pieces/piece.ts';
-import { JADE, JADE_LIGHT, banner, duck } from './court.ts';
+import { JADE, JADE_LIGHT, banner, duck } from './heraldry.ts';
 import { piece } from './piece.ts';
 import { LIME, alpineGate, alpineTurret, alpineWall } from './summit.ts';
 import { FLOUR_WHEEL, flourTrim, regattaLodge } from './waterside.ts';
@@ -249,6 +249,58 @@ piece(
     k.crate(2.2, 2.2, 1.1, -v.depth);
   },
 );
+// Half a turret's side, and how high its middle and top floors are.
+const TURRET = 2.3;
+const TURRET_WALK = 4.3;
+const TURRET_TOP = 7.2;
+
+/** Both storeys' walls and the teeth round the top. The doors are to the north and west, slits to the other two. */
+function turretWalls(k: Kit, wall: string) {
+  const r = TURRET - 0.2;
+  const long = 2 * TURRET;
+  const short = long - 0.8;
+  const slit: Opening[] = [[0, 0.6, 1.2, 2.2]];
+  const window: Opening[] = [[0, 1, 0.9, 1.9]];
+  const walkDoor: Opening[] = [[-0.7, 1.3, 0, 2.25]];
+  for (const s of both) {
+    const inner = s < 0;
+    k.wall('z', s * r, 0, long, 4, inner ? [[-1.3, 1.2, 0, 2.3]] : slit, wall, 0, 0.4, C.stone);
+    k.wall('x', 0, s * r, short, 4, inner ? [] : slit, wall, 0, 0.4, C.stone);
+    k.wall('z', s * r, 0, long, 2.6, inner ? walkDoor : window, wall, TURRET_WALK, 0.4, C.stone);
+    k.wall('x', 0, s * r, short, 2.6, inner ? walkDoor : window, wall, TURRET_WALK, 0.4, C.stone);
+    for (const a of [-1.7, 0, 1.7]) k.off(0.9, 0.9, 0.4, C.stone, a, TURRET_TOP, s * r);
+    for (const a of [-1.57, 0, 1.57]) k.off(0.4, 0.9, a ? 0.65 : 0.9, C.stone, s * r, TURRET_TOP, a);
+  }
+}
+
+/** The two floors with a ladder up through each. */
+function turretFloors(k: Kit) {
+  const floor: Rect = [-TURRET, -TURRET, TURRET, TURRET];
+  k.slab(floor, TURRET_WALK, STONE, [[0.8, -0.6, 1.9, 0.9]], 0.3);
+  k.ladder(0.8, 0.15, 0, TURRET_WALK, 'e');
+  k.slab(floor, TURRET_TOP, STONE, [[-1.3, 0.8, 0.1, 1.9]], 0.3);
+  k.ladder(-0.6, 0.8, TURRET_WALK, TURRET_TOP, 's');
+  k.hang(-1.4, TURRET_WALK - 0.3, 1.2, 0.5);
+  k.hang(1.2, TURRET_TOP - 0.3, -1.2, 0.5);
+}
+
+/**
+ * A glazed cone on posts at the corners, clear of anyone standing on the top or its teeth. Only drawn, so a turret is as
+ * solid either way.
+ */
+function turretCone(k: Kit) {
+  for (const i of both) {
+    for (const j of both) k.deco(0.25, 1.9, 0.25, C.dark, i * 2.02, TURRET_TOP + 0.9, j * 2.08);
+  }
+  k.deco(5.6, 0.3, 5.6, JADE, 0, TURRET_TOP + 2.8, 0);
+  k.deco(5.7, 0.15, 5.7, GOLD, 0, TURRET_TOP + 2.76, 0);
+  for (let n = 0; n < 8; n++) {
+    const w = 4.8 - n * 0.6;
+    k.deco(w, 0.6, w, n % 2 ? JADE_LIGHT : JADE, 0, TURRET_TOP + 3.1 + n * 0.6, 0);
+  }
+  k.deco(0.36, 0.36, 0.36, GOLD, 0, TURRET_TOP + 7.9, 0);
+}
+
 /**
  * A corner tower, as it stands on a southeast corner: a door from the yard, one to each wall walk, and ladders up to
  * its roof.
@@ -259,55 +311,61 @@ piece(
   'Castle turret',
   { c: colour(C.blue), roof: choice('open', 'open', 'cone'), winter: yes(false) },
   (k, v) => {
-    const wall = v.winter ? LIME : STONE;
-    const T = 2.3;
-    const WALK = 4.3;
-    const TOP = 7.2;
-    const r = T - 0.2;
-    for (const s of [-1, 1]) {
-      k.wall('z', s * r, 0, 2 * T, 4, s < 0 ? [[-1.3, 1.2, 0, 2.3]] : [[0, 0.6, 1.2, 2.2]], wall, 0, 0.4, C.stone);
-      k.wall('x', 0, s * r, 2 * T - 0.8, 4, s < 0 ? [] : [[0, 0.6, 1.2, 2.2]], wall, 0, 0.4, C.stone);
-      k.wall('z', s * r, 0, 2 * T, 2.6, s < 0 ? [[-0.7, 1.3, 0, 2.25]] : [[0, 1, 0.9, 1.9]], wall, WALK, 0.4, C.stone);
-      k.wall(
-        'x',
-        0,
-        s * r,
-        2 * T - 0.8,
-        2.6,
-        s < 0 ? [[-0.7, 1.3, 0, 2.25]] : [[0, 1, 0.9, 1.9]],
-        wall,
-        WALK,
-        0.4,
-        C.stone,
-      );
-      for (const a of [-1.7, 0, 1.7]) k.off(0.9, 0.9, 0.4, C.stone, a, TOP, s * r);
-      for (const a of [-1.57, 0, 1.57]) k.off(0.4, 0.9, a ? 0.65 : 0.9, C.stone, s * r, TOP, a);
-    }
-    k.slab([-T, -T, T, T], WALK, STONE, [[0.8, -0.6, 1.9, 0.9]], 0.3);
-    k.ladder(0.8, 0.15, 0, WALK, 'e');
-    k.slab([-T, -T, T, T], TOP, STONE, [[-1.3, 0.8, 0.1, 1.9]], 0.3);
-    k.ladder(-0.6, 0.8, WALK, TOP, 's');
-    k.hang(-1.4, WALK - 0.3, 1.2, 0.5);
-    k.hang(1.2, TOP - 0.3, -1.2, 0.5);
-    k.deco(0.06, 1.8, 0.9, v.c, T + 0.02, 4.2, -1.4);
+    turretWalls(k, v.winter ? LIME : STONE);
+    turretFloors(k);
+    k.deco(0.06, 1.8, 0.9, v.c, TURRET + 0.02, 4.2, -1.4);
     if (v.winter) alpineTurret(k, v.c);
     if (v.roof === 'open') {
-      k.flag(1.3, TOP, -1.3, v.c);
+      k.flag(1.3, TURRET_TOP, -1.3, v.c);
       return;
     }
-    // A glazed cone on posts at the corners, clear of anyone standing on the top or its teeth. Only drawn, so a turret
-    // is as solid either way.
-    for (const i of both) {
-      for (const j of both) k.deco(0.25, 1.9, 0.25, C.dark, i * 2.02, TOP + 0.9, j * 2.08);
-    }
-    k.deco(5.6, 0.3, 5.6, JADE, 0, TOP + 2.8, 0);
-    k.deco(5.7, 0.15, 5.7, GOLD, 0, TOP + 2.76, 0);
-    for (let n = 0; n < 8; n++)
-      k.deco(4.8 - n * 0.6, 0.6, 4.8 - n * 0.6, n % 2 ? JADE_LIGHT : JADE, 0, TOP + 3.1 + n * 0.6, 0);
-    k.deco(0.36, 0.36, 0.36, GOLD, 0, TOP + 7.9, 0);
-    k.flag(0, TOP + 8.2, 0, v.c);
+    turretCone(k);
+    k.flag(0, TURRET_TOP + 8.2, 0, v.c);
   },
 );
+/** Whether a banner hung at x would cover part of an opening. */
+const bannerCrosses = (holes: readonly Opening[], x: number) =>
+  holes.some(([at, w]) => Math.abs(x - at) < w / 2 + 0.86);
+
+/** Ivy that hangs from under the teeth in uneven strands. */
+function ivyWall(k: Kit, l: number) {
+  for (let i = 0; i < 6; i++) {
+    const x = ((i - 2.5) * l) / 6;
+    k.deco(l / 6, 0.32, 0.14, '#657c41', x, 3.89, 0.54);
+    for (let j = 0; j < 3; j++) {
+      const h = 0.32 + ((i * 3 + j * 5) % 8) * 0.15;
+      k.deco(0.38, h, 0.12, j === 1 ? '#809945' : '#527346', x + (j - 1) * 0.38, 3.9 - h, 0.55);
+    }
+  }
+}
+
+function royalWall(k: Kit, l: number, holes: readonly Opening[]) {
+  k.deco(l, 0.22, 0.14, '#f3d69c', 0, 3.92, 0.55);
+  for (const s of [-1, 1]) {
+    const x = (s * l) / 4;
+    if (bannerCrosses(holes, x)) continue;
+    k.deco(1.6, 2.6, 0.08, '#354780', x, 1.24, 0.54);
+    k.deco(1.9, 0.13, 0.15, '#eab047', x, 3.78, 0.58);
+    k.deco(1.6, 0.13, 0.1, '#eab047', x, 1.4, 0.55);
+    k.deco(0.66, 0.66, 0.08, '#ffcd63', x, 2.26, 0.61, { rz: Math.PI / 4 });
+  }
+}
+
+/**
+ * The Duck Fair's livery under the teeth outside and along the walk's edge in the yard, and a banner either side of the
+ * middle.
+ */
+function fairWall(k: Kit, l: number, holes: readonly Opening[]) {
+  k.deco(l, 0.3, 0.12, GREEN, 0, 3.62, 0.55);
+  k.deco(l, 0.08, 0.14, GOLD, 0, 3.56, 0.56);
+  k.deco(l, 0.3, 0.06, GREEN, 0, 4, -1.93);
+  k.deco(l, 0.06, 0.08, GOLD, 0, 3.96, -1.93);
+  for (const s of both) {
+    const x = (s * l) / 4;
+    if (!bannerCrosses(holes, x)) banner(k, x, 3.5, 0.5, 2.6, 's');
+  }
+}
+
 /** Its outside faces south, with the walk along the north. */
 piece(
   'Walls and forts',
@@ -324,43 +382,49 @@ piece(
     k.span(-v.l / 2, 4, -1.9, v.l / 2, 4.3, 0.5, STONE);
     k.merlons('x', 0, 0.3, v.l - 0.4, 4.3);
     if (v.trim === 'alpine') alpineWall(k, v.l, v.holes);
-    else if (v.trim === 'ivy') {
-      for (let i = 0; i < 6; i++) {
-        const x = ((i - 2.5) * v.l) / 6;
-        k.deco(v.l / 6, 0.32, 0.14, '#657c41', x, 3.89, 0.54);
-        for (let j = 0; j < 3; j++) {
-          const h = 0.32 + ((i * 3 + j * 5) % 8) * 0.15;
-          k.deco(0.38, h, 0.12, j === 1 ? '#809945' : '#527346', x + (j - 1) * 0.38, 3.9 - h, 0.55);
-        }
-      }
-    } else if (v.trim === 'royal') {
-      k.deco(v.l, 0.22, 0.14, '#f3d69c', 0, 3.92, 0.55);
-      for (const s of [-1, 1]) {
-        const x = (s * v.l) / 4;
-        if (v.holes.some(o => Math.abs(x - o[0]) < o[1] / 2 + 0.86)) continue;
-        k.deco(1.6, 2.6, 0.08, '#354780', x, 1.24, 0.54);
-        k.deco(1.9, 0.13, 0.15, '#eab047', x, 3.78, 0.58);
-        k.deco(1.6, 0.13, 0.1, '#eab047', x, 1.4, 0.55);
-        k.deco(0.66, 0.66, 0.08, '#ffcd63', x, 2.26, 0.61, { rz: Math.PI / 4 });
-      }
-    } else if (v.trim === 'fair') {
-      // The Duck Fair's livery under the teeth outside and along the walk's edge in the yard, and a banner either side
-      // of the middle.
-      k.deco(v.l, 0.3, 0.12, GREEN, 0, 3.62, 0.55);
-      k.deco(v.l, 0.08, 0.14, GOLD, 0, 3.56, 0.56);
-      k.deco(v.l, 0.3, 0.06, GREEN, 0, 4, -1.93);
-      k.deco(v.l, 0.06, 0.08, GOLD, 0, 3.96, -1.93);
-      for (const s of both) {
-        const x = (s * v.l) / 4;
-        if (!v.holes.some(o => Math.abs(x - o[0]) < o[1] / 2 + 0.86)) banner(k, x, 3.5, 0.5, 2.6, 's');
-      }
-    }
+    if (v.trim === 'ivy') ivyWall(k, v.l);
+    if (v.trim === 'royal') royalWall(k, v.l, v.holes);
+    if (v.trim === 'fair') fairWall(k, v.l, v.holes);
     for (const a of [-1, 1]) {
       k.off(0.4, 0.8, 1.2, STONE, (a * v.l) / 3, 3.2, -1.1);
       if (v.lanterns) k.bracket(a * v.l * 0.4, 2.4, -0.5, 'n');
     }
   },
 );
+/** A painted band with a diamond on either side, and over the arch a shield with a crown or the Duck Fair's duck. */
+function gateArms(k: Kit, w: number, duckFair: boolean) {
+  const l = w + 6;
+  const livery = duckFair ? GREEN : '#29458a';
+  k.deco(l, 0.26, 0.14, livery, 0, 3.9, 0.55);
+  k.deco(l, 0.1, 0.16, GOLD, 0, 4.16, 0.56);
+  for (const s of both) {
+    const x = s * (w / 2 + 1.5);
+    k.deco(1.25, 0.12, 0.14, GOLD, x, 3.55, 0.58);
+    k.deco(0.53, 0.53, 0.08, livery, x, 2.35, 0.59, { rz: Math.PI / 4 });
+    k.deco(0.22, 0.22, 0.08, C.cream, x, 2.505, 0.65, { rz: Math.PI / 4 });
+    k.deco(1, 0.11, 0.11, livery, x, 1.83, 0.55);
+  }
+  k.deco(1.4, 0.87, 0.14, GOLD, 0, 3.36, 0.62);
+  k.deco(1.24, 0.71, 0.16, livery, 0, 3.44, 0.64);
+  if (duckFair) {
+    duck(k, -0.03, 3.48, 0.72, 0.85, 's');
+  } else {
+    k.deco(0.84, 0.2, 0.08, GOLD, 0, 3.56, 0.75);
+    for (const i of [-1, 0, 1]) k.deco(0.16, i ? 0.18 : 0.3, 0.08, GOLD, i * 0.34, 3.76, 0.75);
+  }
+}
+
+/** Raised, so only its points show under the arch, above everybody's head. */
+function portcullis(k: Kit, w: number) {
+  const n = Math.round(w / 0.45);
+  for (let i = 0; i <= n; i++) {
+    const x = (i / n - 0.5) * (w - 0.2);
+    k.deco(0.08, 0.45, 0.08, IRON, x, 2.75, 0);
+    k.deco(0.04, 0.1, 0.04, IRON, x, 2.65, 0);
+  }
+  k.deco(w, 0.08, 0.1, IRON, 0, 3, 0);
+}
+
 piece(
   'Walls and forts',
   'ground',
@@ -377,35 +441,8 @@ piece(
       k.bracket(s * (v.w / 2 + 0.6), 2.4, -0.5, 'n');
     }
     if (v.winter) alpineGate(k, v.w, v.c);
-    if (v.royal || v.portcullis) {
-      const colour = v.portcullis ? GREEN : '#29458a';
-      k.deco(l, 0.26, 0.14, colour, 0, 3.9, 0.55);
-      k.deco(l, 0.1, 0.16, GOLD, 0, 4.16, 0.56);
-      for (const s of both) {
-        const x = s * (v.w / 2 + 1.5);
-        k.deco(1.25, 0.12, 0.14, GOLD, x, 3.55, 0.58);
-        k.deco(0.53, 0.53, 0.08, colour, x, 2.35, 0.59, { rz: Math.PI / 4 });
-        k.deco(0.22, 0.22, 0.08, C.cream, x, 2.505, 0.65, { rz: Math.PI / 4 });
-        k.deco(1, 0.11, 0.11, colour, x, 1.83, 0.55);
-      }
-      k.deco(1.4, 0.87, 0.14, GOLD, 0, 3.36, 0.62);
-      k.deco(1.24, 0.71, 0.16, colour, 0, 3.44, 0.64);
-      if (v.portcullis) {
-        duck(k, -0.03, 3.48, 0.72, 0.85, 's');
-      } else {
-        k.deco(0.84, 0.2, 0.08, GOLD, 0, 3.56, 0.75);
-        for (const i of [-1, 0, 1]) k.deco(0.16, i ? 0.18 : 0.3, 0.08, GOLD, i * 0.34, 3.76, 0.75);
-      }
-    }
-    if (!v.portcullis) return;
-    // Raised, so only its points show under the arch, above everybody's head. Over the arch outside, the castle's duck.
-    const n = Math.round(v.w / 0.45);
-    for (let i = 0; i <= n; i++) {
-      const x = (i / n - 0.5) * (v.w - 0.2);
-      k.deco(0.08, 0.45, 0.08, IRON, x, 2.75, 0);
-      k.deco(0.04, 0.1, 0.04, IRON, x, 2.65, 0);
-    }
-    k.deco(v.w, 0.08, 0.1, IRON, 0, 3, 0);
+    if (v.royal || v.portcullis) gateArms(k, v.w, v.portcullis);
+    if (v.portcullis) portcullis(k, v.w);
   },
 );
 piece(

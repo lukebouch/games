@@ -7,6 +7,7 @@ import { defenseAt, defenseField } from './maps/defense.ts';
 import { FILES } from './maps/files.ts';
 import { worldOf } from './maps/index.ts';
 import { byDay } from '../../engine/lamps.ts';
+import { finish } from './testing.ts';
 
 for (const [id, name] of FILES.entries()) {
   const base = worldOf(id);
@@ -20,10 +21,7 @@ function check(file: string, world: ReturnType<typeof worldOf>) {
       readFileSync(new URL(`./maps/light/daylight-${file}.json`, import.meta.url), 'utf8'),
     );
     const w = byDay(world);
-    const it = bake(w, true);
-    let r = it.next();
-    while (!r.done) r = it.next();
-    const { solid, near, mid } = fieldParts(w, r.value);
+    const { solid, near, mid } = fieldParts(w, finish(bake(w, true)));
     const parts = [...solid, ...near, ...mid];
     assert.equal(data.layout, layout(parts), `Run npm run daylight -- ${file.replace(/-defense$/, '')}`);
     assert.equal(

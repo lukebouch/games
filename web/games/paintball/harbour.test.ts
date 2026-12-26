@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as K from './protocol.ts';
-import * as P from './physics.ts';
-import { MAPS, worldOf } from './maps/index.ts';
+import { IDLE, tidy } from './protocol.ts';
+import { newBody, step } from './physics.ts';
 import { waterAt } from '../../engine/world.ts';
+import { worldNamed } from './testing.ts';
 
-const town = () => worldOf(MAPS.findIndex(m => m.name === 'Harbour Town'));
+const town = () => worldNamed('Harbour Town');
 
 test('Harbour Town keeps both island shafts dry and the basin round them wet', () => {
   const w = town();
@@ -27,13 +27,13 @@ test('Harbour Town keeps both island shafts dry and the basin round them wet', (
 /** Stand someone on the roof at `from` and walk them to `to`, never dropping below the roof they started on. */
 function cross(from: [number, number, number], to: [number, number]) {
   const w = town();
-  const b = P.newBody(from[0], from[1] + 0.5, from[2]);
-  for (let t = 0; t < 30; t++) P.step(w, b, K.IDLE);
+  const b = newBody(from[0], from[1] + 0.5, from[2]);
+  for (let t = 0; t < 30; t++) step(w, b, IDLE);
   const roof = b.y;
   assert.ok(b.ground && Math.abs(roof - from[1]) < 1, `no roof to stand on at ${from}: landed at ${b.y}`);
   let low = roof;
   for (let t = 0; t < 600 && Math.hypot(to[0] - b.x, to[1] - b.z) > 0.5; t++) {
-    P.step(w, b, K.tidy({ ...K.IDLE, fwd: 1, yaw: Math.atan2(-(to[0] - b.x), -(to[1] - b.z)) }));
+    step(w, b, tidy({ ...IDLE, fwd: 1, yaw: Math.atan2(-(to[0] - b.x), -(to[1] - b.z)) }));
     low = Math.min(low, b.y);
   }
   const at = `${from} → ${to}: stopped at ${b.x.toFixed(1)}, ${b.y.toFixed(1)}, ${b.z.toFixed(1)}`;

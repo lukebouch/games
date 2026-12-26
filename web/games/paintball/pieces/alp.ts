@@ -22,8 +22,9 @@ import {
   blob,
   footing,
 } from '../../../engine/pieces/alp.ts';
-import { DARK, INK, IRON, both, letters } from '../../../engine/pieces/parts.ts';
+import { DARK, INK, IRON, both } from '../../../engine/pieces/parts.ts';
 import { choice, num, yes } from '../../../engine/pieces/piece.ts';
+import { letter } from './lettering.ts';
 import { piece } from './piece.ts';
 
 /** A red and black road marker, `h` tall, solid but thin. */
@@ -338,124 +339,6 @@ piece('Nature and rock', 'ground', 'Alpenrose', { k: num(1, 0.5, 2) }, (k, { k: 
 
 // ---- Along the trail
 
-type Cell = [r0: number, c0: number, r1: number, c1: number];
-/** Every rectangle of set cells in a grid. */
-function within(on: boolean[][]): Cell[] {
-  const out: Cell[] = [];
-  const W = on[0].length;
-  for (let r0 = 0; r0 < on.length; r0++) {
-    for (let c0 = 0; c0 < W; c0++) {
-      for (let c1 = c0; c1 < W && on[r0][c1]; c1++) {
-        for (let r1 = r0; r1 < on.length && on[r1].slice(c0, c1 + 1).every(Boolean); r1++) out.push([r0, c0, r1, c1]);
-      }
-    }
-  }
-  return out;
-}
-const letterCache = new Map<string, [Cell, number][]>();
-/**
- * Lettering on both faces of a board `t` thick, in `word`'s letters, centred on x, y, in as few boxes as a greedy cover
- * finds:
- * each box is a rectangle of dots on one face, or, where the words on the two faces both have dots, one box through the
- * board for both.
- * The back's word may sit a few dots off centre, wherever that lines up the most dots with the front's.
- */
-function letter(k: Kit, text: string, x: number, y: number, t: number, size: number, c: string) {
-  const W = text.length * 4 - 1;
-  const P = 4;
-  const z: [number, number][] = [
-    [t / 2 - 0.005, t / 2 + 0.012],
-    [-t / 2 - 0.012, -t / 2 + 0.005],
-    [-t / 2 - 0.012, t / 2 + 0.012],
-  ];
-  let fewest = letterCache.get(text);
-  if (!fewest) {
-    const word = (r: number, col: number) =>
-      col >= 0 && col < W && col % 4 < 3 && !!((+letters[text[col >> 2]][r] >> (2 - (col % 4))) & 1);
-    const cols = W + 2 * P;
-    const cover = (shift: number) => {
-      const front = Array.from({ length: 5 }, (_, r) => Array.from({ length: cols }, (_, i) => word(r, i - P)));
-      const back = Array.from({ length: 5 }, (_, r) =>
-        Array.from({ length: cols }, (_, i) => word(r, W - 1 - (i - P - shift))),
-      );
-      const l0 = new Uint8Array(5 * cols);
-      const l1 = new Uint8Array(5 * cols);
-      for (let r = 0; r < 5; r++) {
-        for (let i = 0; i < cols; i++) {
-          l0[r * cols + i] = +front[r][i];
-          l1[r * cols + i] = +back[r][i];
-        }
-      }
-      const out: [Cell, number][] = [];
-      const options: [Cell, number, number][] = [
-        ...within(front).map(q => [q, 0, (q[2] - q[0] + 1) * (q[3] - q[1] + 1)] as [Cell, number, number]),
-        ...within(back).map(q => [q, 1, (q[2] - q[0] + 1) * (q[3] - q[1] + 1)] as [Cell, number, number]),
-        ...within(front.map((row, r) => row.map((on, i) => on && back[r][i]))).map(
-          q => [q, 2, 2 * (q[2] - q[0] + 1) * (q[3] - q[1] + 1)] as [Cell, number, number],
-        ),
-      ];
-      for (;;) {
-        let best = options[0];
-        let most = 0;
-        for (let k = 0; k < options.length; k++) {
-          const o = options[k];
-          if (o[2] <= most) continue;
-          const [r0, c0, r1, c1] = o[0];
-          const f = o[1];
-          let n = 0;
-          if (f === 0) {
-            for (let r = r0; r <= r1; r++) {
-              const row = r * cols;
-              for (let i = c0; i <= c1; i++) n += l0[row + i];
-            }
-          } else if (f === 1) {
-            for (let r = r0; r <= r1; r++) {
-              const row = r * cols;
-              for (let i = c0; i <= c1; i++) n += l1[row + i];
-            }
-          } else {
-            for (let r = r0; r <= r1; r++) {
-              const row = r * cols;
-              for (let i = c0; i <= c1; i++) n += l0[row + i] + l1[row + i];
-            }
-          }
-          if (n > most) {
-            most = n;
-            best = o;
-          }
-        }
-        if (!most) return out;
-        const [r0, c0, r1, c1] = best[0];
-        const f = best[1];
-        for (let r = r0; r <= r1; r++) {
-          const row = r * cols;
-          for (let i = c0; i <= c1; i++) {
-            if (f !== 1) l0[row + i] = 0;
-            if (f !== 0) l1[row + i] = 0;
-          }
-        }
-        out.push([best[0], f]);
-      }
-    };
-    fewest = cover(0);
-    for (let shift = -3; shift <= 3; shift++) {
-      const o = cover(shift);
-      if (o.length < fewest.length) fewest = o;
-    }
-    letterCache.set(text, fewest);
-  }
-  for (const [[r0, c0, r1, c1], f] of fewest)
-    k.span(
-      x + (c0 - P - W / 2) * size,
-      y + (1.5 - r1) * size,
-      z[f][0],
-      x + (c1 + 1 - P - W / 2) * size,
-      y + (2.5 - r0) * size,
-      z[f][1],
-      c,
-      { deco: true },
-    );
-}
 const PLACES = [
   'none',
   'HOSPIZ',
@@ -495,7 +378,7 @@ piece(
       const q = H / Math.SQRT2;
       k.deco(L, H, 0.05, SIGN, x, y - H / 2, 0);
       k.deco(q, q, 0.05, SIGN, s * (0.05 + L), y - q / 2, 0, { rz: Math.PI / 4 });
-      letter(k, t, x - s * 0.04, y, 0.05, size, '#1f1f22');
+      letter(k, t, { x: x - s * 0.04, y, t: 0.05, size, c: '#1f1f22' });
     });
   },
 );

@@ -5,8 +5,10 @@ import { both, word } from '../../../engine/pieces/parts.ts';
 import { choice, colour, yes } from '../../../engine/pieces/piece.ts';
 import { PIECES, piece } from './piece.ts';
 
-/** Cleats and collars wrap the four existing posts. No verticals along
- * either approach, including the ladders on the little swimming floats. */
+/**
+ * Cleats and collars wrap the four existing posts. No verticals along either approach, including the ladders on the
+ * little swimming floats.
+ */
 piece('Getting about', 'ground', 'Regatta dock', { raft: yes(false), c: colour(POPPY) }, (k, { raft, c }) => {
   const w = raft ? 3 : 10;
   const d = raft ? 3 : 2.6;
@@ -247,6 +249,13 @@ function oars(k: Kit, x: number, z: number, c: string, gable = false) {
   }
 }
 
+/** The buildings the insignia go on: half their width and depth, their height, and the middles of their side windows. */
+const INSIGNIA = {
+  cabin: { x: 3.5, z: 3, h: 3, windows: [] },
+  boathouse: { x: 4, z: 3.5, h: 3, windows: [0] },
+  hall: { x: 7, z: 5, h: 6, windows: [-2.5, 2.5] },
+};
+
 piece(
   'Building parts',
   'ground',
@@ -257,10 +266,7 @@ piece(
   },
   (k, { look, c }) => {
     const hall = look === 'hall';
-    const boat = look === 'boathouse';
-    const x = hall ? 7 : boat ? 4 : 3.5;
-    const z = hall ? 5 : boat ? 3.5 : 3;
-    const h = hall ? 6 : 3;
+    const { x, z, h, windows } = INSIGNIA[look];
     for (const s of both) {
       patch(k, s * (x + 0.46), h + 0.98, 0, hall ? 1.07 : 0.91, c);
       k.deco(0.147, 0.17, 2 * z + 0.127, CREAM, s * (x + 0.044), h - 0.31, 0);
@@ -270,16 +276,16 @@ piece(
         k.deco(2 * x + 0.146, 0.24, 0.13, c, 0, 2.89, s * (z + 0.048));
         for (const t of both) oars(k, s * 7.054, t * 3.27, c, true);
       }
-      for (const centre of hall ? [-2.5, 2.5] : boat ? [0] : []) {
+      for (const centre of windows) {
         for (const t of both) {
           const at = centre + t * 1.193;
           k.deco(0.17, 1.387, 0.436, c, s * (x + 0.062), h - 2.043, at);
           k.deco(0.186, 0.119, 0.464, CREAM, s * (x + 0.067), h - 1.866, at);
         }
       }
-      if (!hall && !boat) k.deco(0.45, 1.332, 0.121, c, s * 1.18, 0.988, -3.102);
+      if (look === 'cabin') k.deco(0.45, 1.332, 0.121, c, s * 1.18, 0.988, -3.102);
     }
-    if (!hall) oars(k, boat ? -1.85 : -2.05, z + 0.052, c);
+    if (!hall) oars(k, look === 'boathouse' ? -1.85 : -2.05, z + 0.052, c);
   },
 );
 

@@ -91,31 +91,50 @@ piece(
   },
 );
 
+/** The gardens in three of the park's quarters, each in a check of two colours: grass and two kinds of sand. */
+const GRASS = ['#688e68', '#638c69'];
+const SAND = ['#eab474', '#e8ad6c'];
+const PEACH = ['#f6c799', '#efb68b'];
+/** The paving, in a check, and its border. */
+const PAVING = ['#ffe4ae', '#f7dca5'];
+const KERB = '#c57c58';
+/** How far from the middle the plaza reaches. */
+const PLAZA = 25;
+
+/** What a garden at x, z is planted with, if there is one. */
+function garden(x: number, z: number) {
+  if (z > 0) return x < 0 ? GRASS : undefined;
+  return x < 0 ? SAND : PEACH;
+}
+
+/** The compass in the middle of the plaza: a star of eight points in a gold ring. */
+function compass(a: number, b: number, r: number) {
+  if (r > 15) return gold;
+  const star = Math.min(a, b) + 0.27 * Math.max(a, b) < 4 || Math.abs(a - b) + r * 0.3 < 4;
+  return star ? '#ea7660' : cream;
+}
+
+/** The colour of the pavement on the square metre at x, z, or none for bare ground. */
+function pavement(x: number, z: number) {
+  const a = Math.abs(x + 0.5);
+  const b = Math.abs(z + 0.5);
+  const r = Math.hypot(a, b);
+  if (r < 16) return compass(a, b, r);
+  if (r < 24 && (Math.floor(r) === 22 || Math.floor(r) === 17)) return teal;
+  const check = ((x >> 1) + (z >> 1)) & 1;
+  /** How far it is from the middle of the nearest path: four that cross, and two round the midway. */
+  const lane = Math.min(a, b, Math.abs(a - b) * 0.71, Math.abs(a - 75), Math.abs(b - 69));
+  if (lane < 5 || r < PLAZA) return lane > 4 && r > PLAZA ? KERB : PAVING[check];
+  if (a > 93 || b > 79) return '#f8db97';
+  if (a > 15 && b > 16 && a < 73 && b < 75) return garden(x, z)?.[check];
+  return undefined;
+}
+
 // A tiled compass pavement, with radial paths leading out to the midway.
 piece('Terrain and water', 'ground', 'Promenade', {}, k => {
   for (let z = -94; z < 94; z++) {
     for (let x = -108; x < 108; x++) {
-      const a = Math.abs(x + 0.5);
-      const b = Math.abs(z + 0.5);
-      const r = Math.hypot(a, b);
-      const lane = Math.min(a, b, Math.abs(a - b) * 0.71, Math.abs(a - 75), Math.abs(b - 69));
-      const tile = ((x >> 1) + (z >> 1)) & 1;
-      let c = '';
-      if (a > 93 || b > 79) c = '#f8db97';
-      else if (a > 15 && b > 16 && a < 73 && b < 75) {
-        if (z > 0 && x < 0) c = tile ? '#638c69' : '#688e68';
-        if (z < 0 && x < 0) c = tile ? '#e8ad6c' : '#eab474';
-        if (z < 0 && x > 0) c = tile ? '#efb68b' : '#f6c799';
-      }
-      if (lane < 5 || r < 25) c = lane > 4 && r > 25 ? '#c57c58' : tile ? '#f7dca5' : '#ffe4ae';
-      if (r < 24 && (Math.floor(r) === 22 || Math.floor(r) === 17)) c = teal;
-      if (r < 16)
-        c =
-          r > 15
-            ? gold
-            : Math.min(a, b) + 0.27 * Math.max(a, b) < 4 || Math.abs(a - b) + r * 0.3 < 4
-              ? '#ea7660'
-              : cream;
+      const c = pavement(x, z);
       if (c) k.tint(x, z, x + 1, z + 1, c);
     }
   }

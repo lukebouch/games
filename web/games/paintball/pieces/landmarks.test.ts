@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BoxGeometry, Mesh, Vector3 } from 'three';
 import { Kit, FLOOR, door, win } from '../../../engine/kit.ts';
-import { MAPS, worldOf } from '../maps/index.ts';
+import { worldNamed } from '../testing.ts';
 import { TALL } from '../../../engine/numbers.ts';
 import { animate } from '../../../engine/scenery.ts';
 import { groundAt } from '../../../engine/world.ts';
@@ -69,7 +69,7 @@ test('the mill keeps both roof landings and the sunflower pulley turns in step w
 });
 
 test('Mill Creek sunflowers grow from dry ground and the sluice meets the head of the race', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Mill Creek'));
+  const w = worldNamed('Mill Creek');
   const stems = w.boxes.filter(b => b.c === '#376b36');
   assert.ok(stems.length > 0);
   for (const b of stems) {

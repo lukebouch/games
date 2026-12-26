@@ -6,14 +6,12 @@ import { countryOf, vistaOf } from '../../engine/land.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { Neighbours } from '../../engine/neighbours.ts';
 import type { World } from '../../engine/world.ts';
+import { finish, worldNamed } from './testing.ts';
 
 // Rasterise top faces of the actual gameplay vista, including trees, houses
 // and the changing terrain resolution. Check each wheel against what is drawn.
 function skyline(w: World) {
-  const it = vistaOf(w, Math.max(w.w, w.d) * 0.5 + 32);
-  let next = it.next();
-  while (!next.done) next = it.next();
-  const { parts, trees = [], moving, water } = next.value;
+  const { parts, trees = [], moving, water } = finish(vistaOf(w, Math.max(w.w, w.d) * 0.5 + 32));
   const width = w.w + 200;
   const depth = w.d + 200;
   const floor = new Float32Array(width * depth).fill(-Infinity);
@@ -102,7 +100,7 @@ test('each full lap stays inside its culling radius, with tyres, hooves and hull
 });
 
 test('a wake can stay on screen after the bow leaves, with no draw once the whole boat is out of view', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Adventure Island'));
+  const w = worldNamed('Adventure Island');
   const frustum = new Frustum();
   const actors = new Neighbours(w, frustum);
   const trip = actors.trips[0];
@@ -120,7 +118,7 @@ test('a wake can stay on screen after the bow leaves, with no draw once the whol
 });
 
 test('one bounded scenery batch, culled by distance and disabled immediately on request', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Mill Creek'));
+  const w = worldNamed('Mill Creek');
   const before = w.boxes.length;
   const actors = new Neighbours(w);
   const scene = new Scene();

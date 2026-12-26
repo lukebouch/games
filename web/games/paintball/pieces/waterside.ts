@@ -32,6 +32,31 @@ function band(k: Kit, depth: number, y: number, h: number, c: string) {
   }
 }
 
+/** A red awning over the door. Its hem clears the original lintel. */
+function doorAwning(k: Kit) {
+  k.deco(2.49, 0.19, 0.55, ORANGE, -1, 2.44, 4.69, { rx: 0.19 });
+  for (let i = -1; i <= 1; i++) k.deco(0.35, 0.2, 0.57, IVORY, -1 + i * 0.71, 2.44, 4.69, { rx: 0.19 });
+}
+
+/** Hand-painted grain on both approaches. The south sign fits between the upstairs windows. */
+function grainSigns(k: Kit) {
+  for (const west of [false, true]) {
+    const paint = (w: number, h: number, c: string, u: number, y: number, depth: number, angle = 0) => {
+      if (west) k.deco(0.06, h, w, c, -5 - depth, y - h / 2, u - 0.5, { rx: -angle });
+      else k.deco(w, h, 0.06, c, u, y - h / 2, 4.5 + depth, { rz: angle });
+    };
+    paint(2.68, 2.48, GOLD, 0, 4.24, 0.03);
+    paint(2.47, 2.3, INK, 0, 4.24, 0.07);
+    paint(0.16, 1.94, IVORY, 0, 4.13, 0.11);
+    for (let j = 0; j < 3; j++) {
+      for (const s of both) {
+        paint(0.87 - j * 0.07, 0.32, GOLD, s * (0.43 - j * 0.03), 3.72 + j * 0.5, 0.13, s * 0.54);
+      }
+    }
+    paint(0.38, 0.38, IVORY, 0, 5.05, 0.14, Math.PI / 4);
+  }
+}
+
 export function flourTrim(k: Kit) {
   band(k, 9, 2.67, 0.33, IVORY);
   band(k, 9, 5.48, 0.22, GOLD);
@@ -48,9 +73,7 @@ export function flourTrim(k: Kit) {
       k.deco(0.64, 0.44, 0.64, INK, x, 0.32, z);
     }
   }
-  // A red awning over the door. Its hem clears the original lintel.
-  k.deco(2.49, 0.19, 0.55, ORANGE, -1, 2.44, 4.69, { rx: 0.19 });
-  for (let i = -1; i <= 1; i++) k.deco(0.35, 0.2, 0.57, IVORY, -1 + i * 0.71, 2.44, 4.69, { rx: 0.19 });
+  doorAwning(k);
   for (const x of [-2.6, 2.6]) {
     for (const s of both) {
       k.deco(0.32, 1.24, 0.15, ORANGE, x + s * 1.04, 4.03, 4.56);
@@ -59,22 +82,7 @@ export function flourTrim(k: Kit) {
     k.deco(1.83, 0.22, 0.32, INK, x, 3.82, 4.61);
     k.deco(1.9, 0.09, 0.37, GOLD, x, 3.96, 4.62);
   }
-  // Hand-painted grain on both approaches. The south sign fits between the upstairs windows.
-  for (const west of [false, true]) {
-    const paint = (w: number, h: number, c: string, u: number, y: number, depth: number, angle = 0) => {
-      if (west) k.deco(0.06, h, w, c, -5 - depth, y - h / 2, u - 0.5, { rx: -angle });
-      else k.deco(w, h, 0.06, c, u, y - h / 2, 4.5 + depth, { rz: angle });
-    };
-    paint(2.68, 2.48, GOLD, 0, 4.24, 0.03);
-    paint(2.47, 2.3, INK, 0, 4.24, 0.07);
-    paint(0.16, 1.94, IVORY, 0, 4.13, 0.11);
-    for (let j = 0; j < 3; j++) {
-      for (const s of both) {
-        paint(0.87 - j * 0.07, 0.32, GOLD, s * (0.43 - j * 0.03), 3.72 + j * 0.5, 0.13, s * 0.54);
-      }
-    }
-    paint(0.38, 0.38, IVORY, 0, 5.05, 0.14, Math.PI / 4);
-  }
+  grainSigns(k);
   // A stationary bearing on the end of the axle.
   k.deco(0.13, 0.69, 0.69, INK, 6.44, 1.255, 1, { rx: Math.PI / 4 });
   k.deco(0.15, 0.35, 0.35, GOLD, 6.56, 1.425, 1);
@@ -193,6 +201,40 @@ piece('Nature and rock', 'ground', 'Sunflowers', { scale: num(1, 0.6, 1) }, (k, 
   }
 });
 
+/** Canoe paddles, mounted in pairs either side of the wide door. */
+function crossedPaddles(k: Kit, x: number) {
+  for (const i of both) {
+    const a = i * 0.76;
+    const z = 4.07 + i * 0.035;
+    const part = (w: number, h: number, t: number, c: string) =>
+      k.deco(w, h, 0.07, c, x - t * Math.sin(a), 1.33 + t * Math.cos(a) - h / 2, z, { rz: a });
+    part(0.32, 0.14, -1.11, GOLD);
+    part(0.13, 1.53, -0.275, IVORY);
+    part(0.46, 0.61, 0.795, GOLD);
+    part(0.46, 0.14, 1.17, ORANGE);
+  }
+}
+
+/** A life ring faces each camp across the lake. */
+function lakeLifeRing(k: Kit, x: number) {
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    k.deco(0.18, 0.53, 0.29, i % 2 ? IVORY : ORANGE, x, 1.08 + Math.sin(a) * 0.62, -2.35 + Math.cos(a) * 0.62, {
+      rx: -a,
+    });
+  }
+}
+
+/** A tiny trail map inside. The cabins across the water are painted in their team colours. */
+function trailMap(k: Kit) {
+  k.deco(2.3, 1.6, 0.08, INK, -3, 0.73, 3.56);
+  k.deco(2.1, 1.4, 0.03, '#bad86e', -3, 0.83, 3.505);
+  k.deco(0.65, 1.16, 0.03, '#3eaed2', -3, 0.95, 3.475);
+  k.deco(1.6, 0.08, 0.03, IVORY, -3, 1.49, 3.445);
+  k.deco(0.23, 0.37, 0.04, '#85b757', -3, 1.345, 3.41);
+  for (const s of both) k.deco(0.23, 0.22, 0.04, s < 0 ? C.red : C.blue, -3 + s * 0.8, 1.42, 3.41);
+}
+
 export function regattaLodge(k: Kit) {
   k.house(0, 0, 10, 8, {
     r: 'flat',
@@ -209,39 +251,10 @@ export function regattaLodge(k: Kit) {
   band(k, 8, 2.7, 0.3, ORANGE);
   band(k, 8, 3.56, 0.24, IVORY);
   for (const s of both) {
-    // Crossed canoe paddles, mounted in pairs either side of the wide door.
-    for (const i of both) {
-      const a = i * 0.76;
-      const z = 4.07 + i * 0.035;
-      const part = (w: number, h: number, t: number, c: string) =>
-        k.deco(w, h, 0.07, c, s * 3.15 - t * Math.sin(a), 1.33 + t * Math.cos(a) - h / 2, z, { rz: a });
-      part(0.32, 0.14, -1.11, GOLD);
-      part(0.13, 1.53, -0.275, IVORY);
-      part(0.46, 0.61, 0.795, GOLD);
-      part(0.46, 0.14, 1.17, ORANGE);
-    }
-    // A life ring faces each camp across the lake.
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      k.deco(
-        0.18,
-        0.53,
-        0.29,
-        i % 2 ? IVORY : ORANGE,
-        s * 5.08,
-        1.08 + Math.sin(a) * 0.62,
-        -2.35 + Math.cos(a) * 0.62,
-        { rx: -a },
-      );
-    }
+    crossedPaddles(k, s * 3.15);
+    lakeLifeRing(k, s * 5.08);
   }
-  // A tiny trail map inside. The cabins across the water are painted in their team colours.
-  k.deco(2.3, 1.6, 0.08, INK, -3, 0.73, 3.56);
-  k.deco(2.1, 1.4, 0.03, '#bad86e', -3, 0.83, 3.505);
-  k.deco(0.65, 1.16, 0.03, '#3eaed2', -3, 0.95, 3.475);
-  k.deco(1.6, 0.08, 0.03, IVORY, -3, 1.49, 3.445);
-  k.deco(0.23, 0.37, 0.04, '#85b757', -3, 1.345, 3.41);
-  for (const s of both) k.deco(0.23, 0.22, 0.04, s < 0 ? C.red : C.blue, -3 + s * 0.8, 1.42, 3.41);
+  trailMap(k);
   windsock(k);
 }
 

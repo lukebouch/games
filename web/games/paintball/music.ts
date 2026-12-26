@@ -18,18 +18,27 @@ const aboveTheClouds = {
 } as const;
 const warpath = { name: 'warpath', bpm: 126, root: 50, loop: 2688000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] } as const;
 
+const ironGate = {
+  name: 'iron-gate',
+  bpm: 96,
+  root: 50,
+  loop: 2646000 / 44100,
+  scale: [0, 2, 3, 5, 7, 9, 10],
+} as const;
+const covert = { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] } as const;
+
 /**
  * Each map's song, in the order of MAP_NAMES. The seed of a cue is the map. `loop` is exactly as long as
  * music/paintball made it.
  */
 export const SONGS = [
   warpath,
-  { name: 'iron-gate', bpm: 96, root: 50, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 9, 10] },
-  { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  ironGate,
+  covert,
   // Castle Creek marches to the fort's.
-  { name: 'iron-gate', bpm: 96, root: 50, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 9, 10] },
+  ironGate,
   // Lakeside Camp creeps through the woods to Mill Creek's.
-  { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  covert,
   // Alpine Pass, in D Lydian.
   aboveTheClouds,
   // Harbour Town, First Boat In: a ferry's call, D up to G, over a 3+3+2 lilt in G major.

@@ -5,12 +5,9 @@ import { C, Kit, spin } from '../../engine/kit.ts';
 import { countryOf, vistaOf } from '../../engine/land.ts';
 import { buildLevel } from './level.ts';
 import { type Level } from '../../engine/level.ts';
-import { faults as find } from '../../engine/faults.ts';
-import { catalogue } from './pieces/index.ts';
 import type { Surroundings } from '../../engine/surroundings.ts';
 import { MAPS } from './maps/index.ts';
-
-const faults = (l: Parameters<typeof find>[0]) => find(l, catalogue);
+import { faults, finish } from './testing.ts';
 
 const bare = (surroundings: Surroundings | undefined, w = 126, d = 110): Level => ({
   name: 't',
@@ -19,12 +16,6 @@ const bare = (surroundings: Surroundings | undefined, w = 126, d = 110): Level =
   surroundings,
   pieces: [{ piece: 'hill-zone', x: 0, z: 0 }],
 });
-const run = <T>(g: Generator<number, T>): T => {
-  for (;;) {
-    const r = g.next();
-    if (r.done) return r.value;
-  }
-};
 
 const valley = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
 const canyon: Surroundings = {
@@ -52,7 +43,7 @@ for (const { name, w, d, surroundings } of [...MAPS.map(m => m.level), { ...bare
   test(`${name} scenery keeps off the field and meets it level`, () => {
     const world = buildLevel(bare(surroundings, w, d));
     const c = countryOf(world)!;
-    const v = run(vistaOf(world));
+    const v = finish(vistaOf(world));
     for (let x = -w / 2; x <= w / 2; x++) {
       for (const s of [-1, 1]) assert.equal(c.block(x, s * (d / 2 + 0.5), 1), 0);
     }
@@ -76,7 +67,7 @@ test('the ground beyond the fence is grass unless the level gives its floor anot
   const far = (floor?: string) => {
     const w = buildLevel(bare({ ...valley, features: [], floor }));
     const c = countryOf(w)!;
-    const v = run(vistaOf(w));
+    const v = finish(vistaOf(w));
     const seen = new Set<string>();
     for (const p of v.parts) {
       for (let i = 0; i < p.col.length; i += 4) seen.add(p.col.slice(i, i + 3).join());
@@ -96,7 +87,7 @@ test('the ground beyond the fence is grass unless the level gives its floor anot
 test('a level without surroundings has the flat meadow', () => {
   const w = buildLevel(bare(undefined));
   assert.equal(countryOf(w), null);
-  assert.equal(run(bake(w)).vista.parts.length, 0);
+  assert.equal(finish(bake(w)).vista.parts.length, 0);
 });
 test('a wall shades opposite sides at sunrise and sunset', () => {
   const field = (azimuth: number) =>
@@ -119,7 +110,7 @@ test('a wall shades opposite sides at sunrise and sunset', () => {
   }
 });
 function bakedColours(k: Kit, textured = false) {
-  const { pos, nor, col } = run(bake(k.done(), textured));
+  const { pos, nor, col } = finish(bake(k.done(), textured));
   // Look inside the quads, away from the tiny lap along their edges.
   return function (x: number, y: number, z: number, axis: number) {
     const out = [];
@@ -181,7 +172,7 @@ test('turning a sloping branch with its tree preserves its corners and normals',
     const k = new Kit({ name: 'tree', w: 20, d: 20 });
     k.zone(6, 0, 6, 3, 3);
     k.placed(0, 0, 0, turn, () => k.deco(2.6, 0.2, 0.2, '#f00', 1, 3, -0.6, { ry: 0.7, rz: 0.4 }));
-    const { pos, col, nor } = run(bake(k.done()));
+    const { pos, col, nor } = finish(bake(k.done()));
     const corners = [];
     for (let p = 0, c = 0; p < pos.length; p += 3, c += 4) {
       if (col[c] !== 65535 || col[c + 1] || col[c + 2]) continue;
@@ -241,7 +232,7 @@ test('landmarks are local to the level and transform as a unit in map coordinate
       ),
     );
   for (const h of [4, 8]) {
-    const v = run(vistaOf(make(h)));
+    const v = finish(vistaOf(make(h)));
     const corners = new Set<string>();
     for (const { light, pos } of v.parts) {
       for (let i = 0; i < pos.length / 3; i++) {

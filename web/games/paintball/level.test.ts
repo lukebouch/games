@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from './rules.ts';
+import { CEILING, EYE, LARGE, SOLO, TALL } from './rules.ts';
 import { Kit } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
 import { buildLevel } from './level.ts';
 import { type Level } from '../../engine/level.ts';
-import { faults as find } from '../../engine/faults.ts';
-import { catalogue } from './pieces/index.ts';
 import { judge, type Check } from './judge.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { FILES } from './maps/files.ts';
@@ -15,8 +13,7 @@ import { newBody, step } from './physics.ts';
 import { IDLE, tidy } from '../../engine/control.ts';
 import { baseAt, isLarge, sees, wadeDepth } from '../../engine/world.ts';
 import { readFileSync } from 'node:fs';
-
-const faults = (l: Parameters<typeof find>[0]) => find(l, catalogue);
+import { faults, mapNamed, worldNamed } from './testing.ts';
 
 const bare = (...pieces: Level['pieces']): Level => ({
   name: 't',
@@ -30,11 +27,11 @@ MAPS.forEach(({ name, level }) => test(`${name} plays properly`, () => assert.de
 test('every spawn has solid footing, headroom and a clear run forward out of the base or into the field', () => {
   for (const i of MAPS.keys()) {
     const w = worldOf(i);
-    for (const { x, y, z, yaw, side } of [...w.spawns, ...w.scattered.map(s => ({ ...s, side: G.SOLO }))]) {
+    for (const { x, y, z, yaw, side } of [...w.spawns, ...w.scattered.map(s => ({ ...s, side: SOLO }))]) {
       const where = `${w.name} spawn at ${x}, ${y}, ${z}`;
       assert.ok(fits(w, x, y, z), 'blocked ' + where);
       assert.ok(!fits(w, x, y - 0.02, z), 'floating ' + where);
-      const team = side !== G.SOLO;
+      const team = side !== SOLO;
       const b = newBody(x, y, z, side);
       const forward = tidy({ ...IDLE, fwd: 1, yaw });
       for (let t = 0; t < (team ? 60 : 40); t++) step(w, b, forward);
@@ -45,17 +42,16 @@ test('every spawn has solid footing, headroom and a clear run forward out of the
 });
 
 test('both flags have the same cover from the raised shrine walk on Lantern Express', () => {
-  const i = MAPS.findIndex(m => m.name === 'Lantern Express');
-  const w = worldOf(i);
+  const w = worldNamed('Lantern Express');
   const [red, blue] = w.stands;
-  const walk = MAPS[i].level.pieces.find(p => p.piece === 'shrine-walk')!;
-  assert.ok(!sees(w, red.x, red.y + G.EYE, red.z, blue.x, blue.y + G.EYE, blue.z));
+  const walk = mapNamed('Lantern Express').level.pieces.find(p => p.piece === 'shrine-walk')!;
+  assert.ok(!sees(w, red.x, red.y + EYE, red.z, blue.x, blue.y + EYE, blue.z));
   // Even a branch on a turned cherry tree can screen just one side.
   for (let x = -16; x <= 16; x += 0.5) {
     for (let z = walk.z - 2.5; z <= walk.z + 2.5; z += 0.5) {
       if (!fits(w, x, 3.5, z)) continue;
-      const left = sees(w, x, 3.5 + G.EYE, z, red.x, red.y + G.EYE, red.z);
-      const right = sees(w, -x, 3.5 + G.EYE, z, blue.x, blue.y + G.EYE, blue.z);
+      const left = sees(w, x, 3.5 + EYE, z, red.x, red.y + EYE, red.z);
+      const right = sees(w, -x, 3.5 + EYE, z, blue.x, blue.y + EYE, blue.z);
       assert.equal(left, right, `uneven view at ${x}, ${z}`);
     }
   }
@@ -144,7 +140,7 @@ test('a tunnel under a creek keeps the bed over it, with headroom', () => {
     bare({ piece: 'creek', x: 0, z: 0 }, { piece: 'tunnel', x: 0, z: 0, turn: 1, set: { depth: 4, l: 20 } }),
   );
   const bed = w.boxes.filter(b => !b.deco && b.x0 < 0.5 && b.x1 > 0.5 && b.z0 < 0.5 && b.z1 > 0.5 && b.y1 < -0.3);
-  assert.ok(Math.max(...bed.map(b => b.y1)) === -1.3 && Math.min(...bed.map(b => b.y0)) > -4 + G.TALL);
+  assert.ok(Math.max(...bed.map(b => b.y1)) === -1.3 && Math.min(...bed.map(b => b.y0)) > -4 + TALL);
 });
 
 const hills = (...pieces: Level['pieces']) => buildLevel({ ...bare(...pieces), w: 80, d: 80 });
@@ -166,7 +162,7 @@ test('hills can be walked up anywhere, meet the fence level, and stand in steps'
     }
   }
   assert.ok(Math.max(...h) > 8);
-  assert.equal(w.ceiling, G.CEILING + Math.max(...h));
+  assert.equal(w.ceiling, CEILING + Math.max(...h));
 });
 test('a lagoon has walkable shores and water only over the submerged bed, even between overlapping islands', () => {
   const w = hills({
@@ -216,9 +212,9 @@ test('a tunnel through a hill has a roof where there is room for one, and is ope
   );
   const over = (x: number) =>
     w.boxes.filter(b => !b.deco && b.x0 <= x && b.x1 >= x && b.z0 <= 0.5 && b.z1 >= 0.5 && b.y1 > 1.5);
-  assert.ok(over(0.5).length && Math.min(...over(0.5).map(b => b.y0)) > 1 + G.TALL);
+  assert.ok(over(0.5).length && Math.min(...over(0.5).map(b => b.y0)) > 1 + TALL);
   for (let x = -29.5; x < 30; x++) {
-    for (const b of over(x)) assert.ok(b.y0 > 1 + G.TALL, `${x}: ${b.y0}`);
+    for (const b of over(x)) assert.ok(b.y0 > 1 + TALL, `${x}: ${b.y0}`);
   }
   assert.equal(w.terrain.h[40 * 80 + 40], 1);
   assert.equal(w.terrain.h[40 * 80 + 12], w.terrain.lie![40 * 80 + 12]);
@@ -295,7 +291,7 @@ test('a room under a hill is no taller for it', () => {
 test('the maps for large teams are those big enough to be', () => {
   assert.deepEqual(
     MAPS.flatMap((m, i) => (isLarge(m.level) ? [i] : [])),
-    G.LARGE,
+    LARGE,
   );
 });
 

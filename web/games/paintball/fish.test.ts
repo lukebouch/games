@@ -3,15 +3,13 @@ import test from 'node:test';
 import { Vector3 } from 'three';
 import { Rig } from '../../kit/three/rig.ts';
 import { FlyingFish } from '../../engine/fish.ts';
-import { MAPS, worldOf } from './maps/index.ts';
 import { Ripples } from '../../engine/water.ts';
 import { groundAt, waterAt } from '../../engine/world.ts';
-
-const map = (name: string) => worldOf(MAPS.findIndex(m => m.name === name));
+import { worldNamed } from './testing.ts';
 
 test('the schools clear the beds, bridges and boats throughout each jump', () => {
   for (const name of ['Pirate Cove', 'Lakeside Camp', 'Harbour Town', 'Lantern Express']) {
-    const w = map(name);
+    const w = worldNamed(name);
     const fish = new FlyingFish(w);
     assert.ok(fish.passes.length);
     for (const [index, { x, y, z }] of fish.passes.entries()) {
@@ -53,7 +51,7 @@ test('the schools clear the beds, bridges and boats throughout each jump', () =>
 
 test('wakes and shadows follow the jumps, skip nearby eyes and disappear with the scenery', () => {
   const water = new Ripples();
-  const fish = new FlyingFish(map('Pirate Cove'), water);
+  const fish = new FlyingFish(worldNamed('Pirate Cove'), water);
   const { x, y, z } = fish.passes[0];
   let boxes = 0;
   const rig = new Rig(() => boxes++);

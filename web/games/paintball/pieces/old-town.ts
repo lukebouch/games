@@ -1,5 +1,5 @@
 // What only Paintball's maps have, besides what engine/pieces/old-town.ts has for any.
-import { hash } from '../../../engine/kit.ts';
+import { type Kit, hash } from '../../../engine/kit.ts';
 import { LEMON, OAK } from '../../../engine/pieces/old-town.ts';
 import { BRASS, GOLD, INK, both } from '../../../engine/pieces/parts.ts';
 import { choice, colour, num } from '../../../engine/pieces/piece.ts';
@@ -179,6 +179,43 @@ piece(
   },
 );
 
+/** Three tubs of ices under a striped shade. */
+function iceCounter(k: Kit, c: string) {
+  k.off(0.14, 1.94, 0.14, OAK, 0, 1.1, -0.41);
+  k.deco(3.16, 0.13, 0.16, OAK, 0, 2.96, -0.41);
+  const stripe = 3.36 / 5;
+  for (let i = -2; i <= 2; i++) {
+    const cloth = i % 2 ? CREAM : c;
+    k.deco(stripe, 0.12, 2.12, cloth, i * stripe, 2.98, 0, { rx: 0.18 });
+    k.deco(stripe, 0.22, 0.1, cloth, i * stripe, 2.65, 1.02);
+  }
+  for (const i of [-1, 0, 1]) {
+    k.deco(0.74, 0.24, 0.73, '#b5dbd9', i * 0.86, 1.14, 0.1);
+    for (const s of both) k.deco(0.3, 0.18, 0.58, [LEMON, '#ff9caa', '#acf1a4'][i + 1], i * 0.86 + s * 0.16, 1.38, 0.1);
+  }
+}
+
+/** A copper pot with its spoon, six jars, and two lanterns on a pole. */
+function marmaladeCounter(k: Kit, c: string) {
+  k.off(1, 0.68, 0.98, '#bd5d32', -0.78, 1.1, 0);
+  k.deco(1.08, 0.11, 1.06, BRASS, -0.78, 1.74, 0);
+  k.deco(0.88, 0.06, 0.86, ORANGE, -0.78, 1.84, 0);
+  k.deco(0.09, 0.78, 0.09, OAK, -0.54, 1.82, 0, { rz: -0.42 });
+  for (const i of [0, 1, 2]) {
+    for (const s of both) {
+      const x = 0.11 + i * 0.47;
+      const z = s * 0.25;
+      k.deco(0.35, 0.43, 0.35, i % 2 ? GOLD : ORANGE, x, 1.14, z);
+      k.deco(0.36, 0.14, 0.36, CREAM, x, 1.26, z);
+      k.deco(0.38, 0.07, 0.38, c, x, 1.57, z);
+    }
+  }
+  k.off(0.15, 1.88, 0.15, OAK, 1.35, 1.1, -0.5);
+  k.deco(1.38, 0.13, 0.16, OAK, 0.76, 2.87, -0.5);
+  k.hang(0.25, 2.87, -0.5, 0.43);
+  k.hang(0.82, 2.87, -0.5, 0.63);
+}
+
 // The leading edge of each cart faces south. Both trades have the same counter,
 // with a canvas shade over the ice and a copper pot over the marmalade.
 piece(
@@ -202,39 +239,8 @@ piece(
     k.deco(0.44, 0.44, 1.25, CREAM, 0, 0.35, 0, { rz: Math.PI / 4 });
     k.deco(0.32, 0.32, 1.28, ORANGE, 0, 0.41, 0);
     k.deco(0.16, 0.08, 1.3, LEAF, 0.08, 0.73, 0, { rz: 0.4 });
-    if (trade === 'ice') {
-      k.off(0.14, 1.94, 0.14, OAK, 0, 1.1, -0.41);
-      k.deco(3.16, 0.13, 0.16, OAK, 0, 2.96, -0.41);
-      const stripe = 3.36 / 5;
-      for (let i = -2; i <= 2; i++) {
-        const cloth = i % 2 ? CREAM : c;
-        k.deco(stripe, 0.12, 2.12, cloth, i * stripe, 2.98, 0, { rx: 0.18 });
-        k.deco(stripe, 0.22, 0.1, cloth, i * stripe, 2.65, 1.02);
-      }
-      for (const i of [-1, 0, 1]) {
-        k.deco(0.74, 0.24, 0.73, '#b5dbd9', i * 0.86, 1.14, 0.1);
-        for (const s of both)
-          k.deco(0.3, 0.18, 0.58, [LEMON, '#ff9caa', '#acf1a4'][i + 1], i * 0.86 + s * 0.16, 1.38, 0.1);
-      }
-    } else {
-      k.off(1, 0.68, 0.98, '#bd5d32', -0.78, 1.1, 0);
-      k.deco(1.08, 0.11, 1.06, BRASS, -0.78, 1.74, 0);
-      k.deco(0.88, 0.06, 0.86, ORANGE, -0.78, 1.84, 0);
-      k.deco(0.09, 0.78, 0.09, OAK, -0.54, 1.82, 0, { rz: -0.42 });
-      for (const i of [0, 1, 2]) {
-        for (const s of both) {
-          const x = 0.11 + i * 0.47;
-          const z = s * 0.25;
-          k.deco(0.35, 0.43, 0.35, i % 2 ? GOLD : ORANGE, x, 1.14, z);
-          k.deco(0.36, 0.14, 0.36, CREAM, x, 1.26, z);
-          k.deco(0.38, 0.07, 0.38, c, x, 1.57, z);
-        }
-      }
-      k.off(0.15, 1.88, 0.15, OAK, 1.35, 1.1, -0.5);
-      k.deco(1.38, 0.13, 0.16, OAK, 0.76, 2.87, -0.5);
-      k.hang(0.25, 2.87, -0.5, 0.43);
-      k.hang(0.82, 2.87, -0.5, 0.63);
-    }
+    if (trade === 'ice') iceCounter(k, c);
+    else marmaladeCounter(k, c);
   },
 );
 

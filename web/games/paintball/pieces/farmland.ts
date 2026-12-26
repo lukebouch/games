@@ -1,5 +1,5 @@
 // What only Paintball's maps have, besides what engine/pieces/farmland.ts has for any.
-import { C, hash } from '../../../engine/kit.ts';
+import { C, type Kit, hash } from '../../../engine/kit.ts';
 import { BOARD, MOSS, MOSS2, beam, steps } from '../../../engine/pieces/farmland.ts';
 import { TIMBER, both } from '../../../engine/pieces/parts.ts';
 import { choice, num, yes } from '../../../engine/pieces/piece.ts';
@@ -18,6 +18,96 @@ const GRAPE = '#5a2a78';
 const GRAPE2 = '#7c4a9e';
 const TILTH = '#a38461';
 
+/** The width of the gateway either side of its middle. */
+const GATEWAY = 0.8;
+/** How far a wall's end stones stand out past it. */
+const END = 0.08;
+
+type Wall = { k: Kit; h: number; seed: number };
+/** A level stretch of a wall, and how far its stones stand out past either end. */
+type Run = { a: number; b: number; y: number; past: [a: number, b: number] };
+
+/** Where a wall `l` long steps with the ground, less its gateway. */
+function wallRuns(k: Kit, l: number, gap: boolean): Run[] {
+  const runs = steps(k, -l / 2, l / 2, 0).flatMap(([a, b, y]) => {
+    if (!gap) return [[a, b, y]];
+    return [
+      [a, Math.min(b, -GATEWAY), y],
+      [Math.max(a, GATEWAY), b, y],
+    ];
+  });
+  return runs
+    .filter(([a, b]) => b - a > 0.05)
+    .map(([a, b, y]) => ({ a, b, y, past: [a === -l / 2 ? END : 0, b === l / 2 ? END : 0] }));
+}
+
+/**
+ * Courses of face stones between the footing and the cope. Each stone goes right through, so it shows on both faces, and
+ * they lie in a checker so the core shows between them. At the wall's ends they wrap round. `n` counts the wall's stones
+ * so far, and comes back with these added.
+ */
+function faceStones({ k, h, seed }: Wall, { a, b, y, past: [ea, eb] }: Run, n: number) {
+  // Two courses on a wall of usual height.
+  const courses = Math.max(2, Math.round((h - 0.42) / 0.32));
+  const ch = (h - 0.3) / courses;
+  /** The bed of each stone, and the top, wander a little from the course line. */
+  const wander = (salt: number) => (hash(n, salt, seed) - 0.5) * ch * 0.4;
+  for (let u = a, i = 0; u < b - 0.05; i++) {
+    const v = Math.min(b, u + 0.45 + hash(n, 1, seed) * 0.75);
+    const e = b - v < 0.3 ? b : v;
+    for (let c = i % 2; c < courses; c += 2, n++) {
+      const r = hash(n, 2, seed);
+      const mossy = r < 0.05;
+      const x0 = Math.max(a - ea, u - (u === a ? ea * 0.5 : 0.04));
+      const x1 = Math.min(b + eb, e + (e === b ? eb * 0.5 : 0.04 - r * 0.1));
+      const y0 = c ? wander(3) : 0;
+      const y1 = c < courses - 1 ? wander(4) : -r * 0.05;
+      const rock = Math.floor(hash(n, 5, seed) * ROCKS.length);
+      // Vary the stone depth with the colour so tilted neighbours never share a face.
+      const d = 0.82 - (c * 0.08) / (courses - 1) + (mossy ? 0.02 : (rock - 2) * 0.01);
+      k.deco(x1 - x0, ch + y1 - y0, d, mossy ? MOSS2 : ROCKS[rock], (x0 + x1) / 2, y + 0.3 + c * ch + y0, 0, {
+        rz: (hash(n, 6, seed) - 0.5) * 0.1,
+      });
+    }
+    u = e;
+  }
+  return n;
+}
+
+/** A cope of stones on edge, leaning this way and that, some green with moss. Counts them as the face stones are. */
+function cope({ k, h, seed }: Wall, { a, b, y }: Run, n: number) {
+  for (let u = a + 0.03; u < b - 0.12; n++) {
+    const r = hash(n, 7, seed);
+    const w = Math.min(0.34 + r * 0.34, b - 0.03 - u);
+    const t = hash(n, 8, seed);
+    k.deco(w, 0.24 + t * 0.2, 0.6 + r * 0.08, t > 0.9 ? MOSS : COPES[n % 2], u + w / 2, y + h - 0.1, 0, {
+      rz: (hash(n, 9, seed) - 0.5) * 0.5,
+    });
+    u += w + 0.12 + hash(n, 10, seed) * 0.22;
+  }
+  return n;
+}
+
+/** Now and then a tuft of grass at the foot. */
+function tufts({ k, seed }: Wall, { a, b, y }: Run, n: number) {
+  for (let u = a + 1 + hash(n, 11, seed) * 2; u < b - 0.3; u += 3 + hash(n, 11, seed) * 3, n++)
+    k.deco(0.32, 0.22 + hash(n, 12, seed) * 0.14, 0.08, TUFT, u, y, (hash(n, 13, seed) < 0.5 ? -1 : 1) * 0.47, {
+      ry: 0.6,
+      breeze: 0.5,
+    });
+  return n;
+}
+
+/** Gateposts, a tall stone each side, and a five-bar gate swung back against the wall. */
+function gateway({ k, h, seed }: Wall) {
+  const y = k.surface(0, 0);
+  const s = hash(0, 5, seed) < 0.5 ? -1 : 1;
+  for (const i of both) k.deco(0.5, h + 0.4, 0.86, ROCKS[3], i * 1.04, y - 0.05, 0, { rz: i * 0.03 });
+  for (const z of [0.5, 1.9]) k.deco(0.1, 1.1, 0.1, TIMBER, 0.72, y, s * z);
+  for (const j of [0.25, 0.5, 0.75, 1]) k.deco(0.06, j === 1 ? 0.12 : 0.08, 1.5, BOARD, 0.72, y + j, s * 1.2);
+  beam(k, [0.72, y + 0.3, s * 0.55], [0.72, y + 1.02, s * 1.85], 0.08, BOARD, {}, 0.06);
+}
+
 /**
  * A field wall that steps with the ground. Its top is not meant to be walked along. `gap` leaves a gateway in the
  * middle, its gate swung open.
@@ -28,83 +118,21 @@ piece(
   'Drystone wall',
   { l: num(10, 2, 30), h: num(1.1, 0.8, 1.6), gap: yes(false), seed: num(1, 0, 99, 1) },
   (k, { l, h, gap, seed }) => {
-    const runs = steps(k, -l / 2, l / 2, 0)
-      .flatMap(([a, b, y]) =>
-        gap
-          ? [
-              [a, Math.min(b, -0.8), y],
-              [Math.max(a, 0.8), b, y],
-            ]
-          : [[a, b, y]],
-      )
-      .filter(([a, b]) => b - a > 0.05);
-    // Courses of face stones between the footing and the cope, two on a wall of usual height.
-    const courses = Math.max(2, Math.round((h - 0.42) / 0.32));
-    const ch = (h - 0.3) / courses;
+    const wall = { k, h, seed };
     let n = 0;
-    for (const [a, b, y] of runs) {
+    for (const run of wallRuns(k, l, gap)) {
+      const { a, b, y, past } = run;
       const m = (a + b) / 2;
-      const ea = a === -l / 2 ? 0.08 : 0;
-      const eb = b === l / 2 ? 0.08 : 0;
-      // A fractional wall end can span a step along and another across the wall.
-      // Carry the footing down both, keeping the cope at its original height.
+      // A fractional wall end can span a step along and another across the wall. Carry the footing down both, keeping
+      // the cope at its original height.
       k.off(b - a, h + 1, 0.7, GRIT, m, y - 1, 0);
       // A footing of big stones, wider than the wall, which narrows course by course to its cope.
-      k.deco(b - a + ea + eb, 1.3, 0.88, FOOT, m + (eb - ea) / 2, y - 1, 0);
-      // Each stone goes right through, so it shows on both faces, and they lie in a checker so the core shows between
-      // them. At the wall's ends they wrap round.
-      for (let u = a, i = 0; u < b - 0.05; i++) {
-        const v = Math.min(b, u + 0.45 + hash(n, 1, seed) * 0.75);
-        const e = b - v < 0.3 ? b : v;
-        for (let c = i % 2; c < courses; c += 2, n++) {
-          // The bed of each stone, and the top, wander a little from the course line.
-          const r = hash(n, 2, seed);
-          const d = 0.82 - (c * 0.08) / (courses - 1);
-          const x0 = Math.max(a - ea, u - (u === a ? ea * 0.5 : 0.04));
-          const x1 = Math.min(b + eb, e + (e === b ? eb * 0.5 : 0.04 - r * 0.1));
-          const y0 = c ? (hash(n, 3, seed) - 0.5) * ch * 0.4 : 0;
-          const y1 = c < courses - 1 ? (hash(n, 4, seed) - 0.5) * ch * 0.4 : -r * 0.05;
-          // Vary the stone depth with the colour so tilted neighbours never share a face.
-          const rock = Math.floor(hash(n, 5, seed) * ROCKS.length);
-          k.deco(
-            x1 - x0,
-            ch + y1 - y0,
-            d + (r < 0.05 ? 0.02 : (rock - 2) * 0.01),
-            r < 0.05 ? MOSS2 : ROCKS[rock],
-            (x0 + x1) / 2,
-            y + 0.3 + c * ch + y0,
-            0,
-            { rz: (hash(n, 6, seed) - 0.5) * 0.1 },
-          );
-        }
-        u = e;
-      }
-      // A cope of stones on edge, leaning this way and that, some green with moss; and now and then a tuft of grass at
-      // the foot.
-      for (let u = a + 0.03; u < b - 0.12; n++) {
-        const r = hash(n, 7, seed);
-        const w = Math.min(0.34 + r * 0.34, b - 0.03 - u);
-        const t = hash(n, 8, seed);
-        k.deco(w, 0.24 + t * 0.2, 0.6 + r * 0.08, t > 0.9 ? MOSS : COPES[n % 2], u + w / 2, y + h - 0.1, 0, {
-          rz: (hash(n, 9, seed) - 0.5) * 0.5,
-        });
-        u += w + 0.12 + hash(n, 10, seed) * 0.22;
-      }
-      for (let u = a + 1 + hash(n, 11, seed) * 2; u < b - 0.3; u += 3 + hash(n, 11, seed) * 3, n++)
-        k.deco(0.32, 0.22 + hash(n, 12, seed) * 0.14, 0.08, TUFT, u, y, (hash(n, 13, seed) < 0.5 ? -1 : 1) * 0.47, {
-          ry: 0.6,
-          breeze: 0.5,
-        });
+      k.deco(b - a + past[0] + past[1], 1.3, 0.88, FOOT, m + (past[1] - past[0]) / 2, y - 1, 0);
+      n = faceStones(wall, run, n);
+      n = cope(wall, run, n);
+      n = tufts(wall, run, n);
     }
-    if (!gap || l < 3) return;
-    const y = k.surface(0, 0);
-    const s = hash(0, 5, seed) < 0.5 ? -1 : 1;
-    // Gateposts: a tall stone each side.
-    for (const i of both) k.deco(0.5, h + 0.4, 0.86, ROCKS[3], i * 1.04, y - 0.05, 0, { rz: i * 0.03 });
-    // A five-bar gate swung back against the wall.
-    for (const z of [0.5, 1.9]) k.deco(0.1, 1.1, 0.1, TIMBER, 0.72, y, s * z);
-    for (const j of [0.25, 0.5, 0.75, 1]) k.deco(0.06, j === 1 ? 0.12 : 0.08, 1.5, BOARD, 0.72, y + j, s * 1.2);
-    beam(k, [0.72, y + 0.3, s * 0.55], [0.72, y + 1.02, s * 1.85], 0.08, BOARD, {}, 0.06);
+    if (gap && l >= 3) gateway(wall);
   },
 );
 

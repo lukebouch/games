@@ -251,6 +251,10 @@ piece(
     ),
 );
 
+/** How many columns in from the edge of a rectangle the one at x, z is, with 1 for those along the edge. */
+const columnsIn = (w: number, d: number, x: number, z: number) =>
+  Math.min(x + w / 2, w / 2 - 1 - x, z + d / 2, d / 2 - 1 - z) + 1;
+
 piece(
   'Terrain and water',
   'ground',
@@ -262,11 +266,7 @@ piece(
       -v.d / 2,
       v.w / 2,
       v.d / 2,
-      (x, z) =>
-        -Math.min(
-          v.depth,
-          v.stepped ? (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.5 : 99,
-        ),
+      (x, z) => -Math.min(v.depth, v.stepped ? columnsIn(v.w, v.d, x, z) * 0.5 : 99),
       v.c,
     ),
 );
@@ -281,11 +281,7 @@ piece(
       -v.d / 2,
       v.w / 2,
       v.d / 2,
-      (x, z) =>
-        Math.min(
-          v.h,
-          v.stepped ? (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.5 : 99,
-        ),
+      (x, z) => Math.min(v.h, v.stepped ? columnsIn(v.w, v.d, x, z) * 0.5 : 99),
       v.c,
     ),
 );
@@ -295,21 +291,14 @@ piece(
   'Pond',
   { w: num(10, 4, 30, 2), d: num(8, 4, 30, 2), bank: colour('#dcc088') },
   (k, v) => {
-    k.dig(
-      -v.w / 2,
-      -v.d / 2,
-      v.w / 2,
-      v.d / 2,
-      (x, z) => -Math.min(1.3, (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.45),
-      v.bank,
-    );
+    k.dig(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, (x, z) => -Math.min(1.3, columnsIn(v.w, v.d, x, z) * 0.45), v.bank);
     k.water(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, -0.6);
   },
 );
 /**
  * An oval lake, waded all over, its bed shelving to 1.3 m no steeper than can be walked. An island in its middle,
- * `island` of the
- * lake across, comes up out of it to `rise`. Only the oval is touched, so whatever is round it stays as it was.
+ * `island` of the lake across, comes up out of it to `rise`. Only the oval is touched, so whatever is round it stays as
+ * it was.
  */
 piece(
   'Terrain and water',

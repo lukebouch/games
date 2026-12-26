@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as K from './protocol.ts';
-import * as P from './physics.ts';
+import { IDLE, tidy } from './protocol.ts';
+import { newBody, step } from './physics.ts';
 import { Kit } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
 import { baseAt } from '../../engine/world.ts';
@@ -20,8 +20,8 @@ test('a harbour spawn base runs everyone straight out of its front doors by hold
     const w = yard(true, turn);
     assert.equal(w.spawns.filter(s => s.side === 0).length, 8);
     for (const s of w.spawns) {
-      const b = P.newBody(s.x, s.y, s.z, s.side);
-      for (let t = 0; t < 60; t++) P.step(w, b, K.tidy({ ...K.IDLE, fwd: 1, yaw: s.yaw }));
+      const b = newBody(s.x, s.y, s.z, s.side);
+      for (let t = 0; t < 60; t++) step(w, b, tidy({ ...IDLE, fwd: 1, yaw: s.yaw }));
       assert.ok(
         !baseAt(w, b.x, b.y, b.z) && Math.hypot(b.x - s.x, b.z - s.z) > 4,
         `turn ${turn}: stuck from ${s.x}, ${s.z} at ${b.x}, ${b.z}`,

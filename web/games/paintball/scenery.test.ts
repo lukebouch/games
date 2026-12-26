@@ -12,13 +12,7 @@ import { animate, bellNear, meteors, Outdoors, sweepRadius } from '../../engine/
 import { pieceOf } from './pieces/index.ts';
 import { Rig } from '../../kit/three/rig.ts';
 import { groundAt } from '../../engine/world.ts';
-
-function finish<T>(it: Generator<number, T>) {
-  for (;;) {
-    const r = it.next();
-    if (r.done) return r.value;
-  }
-}
+import { finish, worldNamed } from './testing.ts';
 
 /** Measure the actual corners after posing, leaving the cached map alone as the renderer does. */
 function bounds(part: Moving) {
@@ -156,7 +150,7 @@ test('a waterfall stays in view when turning away at the foot of the falls with 
 });
 
 test('reusing Old Town scenery keeps boats offshore on the next load', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
+  const w = worldNamed('Old Town');
   const boats = finish(bake(w, true)).vista.moving.filter(p => p.motion.kind === 'boat');
   assert.ok(boats.length);
   for (const boat of boats) {
@@ -171,7 +165,7 @@ test('reusing Old Town scenery keeps boats offshore on the next load', () => {
 });
 
 test('the hill flag clears the roof of Old Town’s bell tower', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
+  const w = worldNamed('Old Town');
   const flag = w.flags.find(f => f.hill);
   assert.ok(flag);
   const roof = w.boxes.filter(
@@ -342,7 +336,7 @@ test('on a map with turf the top of each open side of the ground is green, and s
 });
 
 test('Adventure Island rides loop, with level gondolas and clear tracks above the paths', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Adventure Island'));
+  const w = worldNamed('Adventure Island');
   const { wheels } = finish(bake(w, true));
   assert.ok(w.grid.ids.every(i => !w.boxes[i].axle));
   const wheel = wheels.find(p => p.motion.kind === 'ferris')!.motion;

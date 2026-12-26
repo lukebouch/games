@@ -66,31 +66,58 @@ function circuit(k: Kit): Track {
   return { points, times, step: STEP, miniature: true };
 }
 
+/** Draws a box of a car, `u` along it from its middle and `v` above the rails. */
+type CarBox = (w: number, h: number, d: number, c: string, u: number, v: number, lit?: boolean) => void;
+
+/** The faces are carved into both sides of one block so they read from the yard and the gallery. */
+function passenger(box: CarBox, u: number, animal: 'fox' | 'rabbit' | 'bear') {
+  const rabbit = animal === 'rabbit';
+  const coat = rabbit ? CREAM : animal === 'fox' ? '#ff8d26' : '#754336';
+  box(0.5, 0.33, 0.91, coat, u, 0.69);
+  for (const s of both) {
+    box(0.13, rabbit ? 0.24 : 0.14, 0.89, coat, u + s * 0.18, 1.02);
+    box(0.064, 0.08, 0.94, INK, u + s * 0.12, 0.87);
+  }
+  box(0.28, 0.13, 0.95, rabbit ? '#ffc1b4' : CREAM, u, 0.69);
+  box(0.09, 0.07, 0.98, INK, u, 0.77);
+  if (animal === 'fox') {
+    box(0.39, 0.05, 0.98, INK, u, 1.02);
+    box(0.28, 0.11, 0.96, INK, u, 1.07);
+    box(0.08, 0.07, 0.99, GOLD, u, 1.09);
+  }
+}
+
+function engine(box: CarBox) {
+  box(1.28, 0.07, 0.98, GOLD, 0, 0.175);
+  box(1.28, 0.57, 0.81, RED, 0.39, 0.46);
+  for (const u of [0.1, 0.89]) box(0.1, 0.61, 0.85, GOLD, u, 0.44);
+  box(0.08, 0.33, 0.33, CREAM, 1.06, 0.6, true);
+  box(0.27, 0.37, 0.27, INK, 0.61, 1.03);
+  box(0.42, 0.15, 0.42, GOLD, 0.61, 1.4);
+  box(0.9, 0.22, 0.94, RED, -0.6, 0.46);
+  box(0.9, 0.62, 0.77, '#ffd687', -0.6, 0.68, true);
+  for (const u of [-0.99, -0.21]) box(0.12, 0.62, 0.92, RED, u, 0.68);
+  box(1.12, 0.16, 1.04, INK, -0.6, 1.3);
+  passenger(box, -0.6, 'fox');
+}
+
+function coach(box: CarBox) {
+  box(2.1, 0.22, 0.94, JADE, 0, 0.46);
+  box(2.05, 0.62, 0.77, '#ffd687', 0, 0.68, true);
+  for (const u of [-0.98, 0, 0.98]) box(0.14, 0.62, 0.92, JADE, u, 0.68);
+  box(2.22, 0.16, 1.04, INK, 0, 1.3);
+  box(2.05, 0.08, 0.86, JADE, 0, 1.46);
+  passenger(box, -0.48, 'rabbit');
+  passenger(box, 0.48, 'bear');
+}
+
 export function stationRailway(k: Kit) {
   const track = circuit(k);
   for (const offset of [0, 2.7]) {
     const [start, y, z] = track.points[0];
     const x = start - offset;
     const car: Car = { kind: 'train', x, y, z, yaw: 0, track, offset, lit: true };
-    const box = (w: number, h: number, d: number, c: string, u: number, v: number, lit = false) =>
-      k.deco(w, h, d, c, x + u, y + v, z, { glow: lit });
-    // The faces are carved into both sides of one block so they read from the yard and the gallery.
-    const passenger = (u: number, animal: 'fox' | 'rabbit' | 'bear') => {
-      const rabbit = animal === 'rabbit';
-      const coat = rabbit ? CREAM : animal === 'fox' ? '#ff8d26' : '#754336';
-      box(0.5, 0.33, 0.91, coat, u, 0.69);
-      for (const s of both) {
-        box(0.13, rabbit ? 0.24 : 0.14, 0.89, coat, u + s * 0.18, 1.02);
-        box(0.064, 0.08, 0.94, INK, u + s * 0.12, 0.87);
-      }
-      box(0.28, 0.13, 0.95, rabbit ? '#ffc1b4' : CREAM, u, 0.69);
-      box(0.09, 0.07, 0.98, INK, u, 0.77);
-      if (animal === 'fox') {
-        box(0.39, 0.05, 0.98, INK, u, 1.02);
-        box(0.28, 0.11, 0.96, INK, u, 1.07);
-        box(0.08, 0.07, 0.99, GOLD, u, 1.09);
-      }
-    };
+    const box: CarBox = (w, h, d, c, u, v, lit = false) => k.deco(w, h, d, c, x + u, y + v, z, { glow: lit });
     k.moving(car, () => {
       box(2.1, 0.2, 0.84, INK, 0, 0.18);
       box(2.24, 0.08, 0.98, GOLD, 0, 0.38);
@@ -99,27 +126,11 @@ export function stationRailway(k: Kit) {
         box(0.44, 0.43, 0.92, RED, s * 0.64, 0);
         box(0.18, 0.18, 0.97, GOLD, s * 0.64, 0.12);
       }
-      if (!offset) {
-        box(1.28, 0.07, 0.98, GOLD, 0, 0.175);
-        box(1.28, 0.57, 0.81, RED, 0.39, 0.46);
-        for (const u of [0.1, 0.89]) box(0.1, 0.61, 0.85, GOLD, u, 0.44);
-        box(0.08, 0.33, 0.33, CREAM, 1.06, 0.6, true);
-        car.chimney = [0.61, 1.55];
-        box(0.27, 0.37, 0.27, INK, 0.61, 1.03);
-        box(0.42, 0.15, 0.42, GOLD, 0.61, 1.4);
-        box(0.9, 0.22, 0.94, RED, -0.6, 0.46);
-        box(0.9, 0.62, 0.77, '#ffd687', -0.6, 0.68, true);
-        for (const u of [-0.99, -0.21]) box(0.12, 0.62, 0.92, RED, u, 0.68);
-        box(1.12, 0.16, 1.04, INK, -0.6, 1.3);
-        passenger(-0.6, 'fox');
+      if (offset) {
+        coach(box);
       } else {
-        box(2.1, 0.22, 0.94, JADE, 0, 0.46);
-        box(2.05, 0.62, 0.77, '#ffd687', 0, 0.68, true);
-        for (const u of [-0.98, 0, 0.98]) box(0.14, 0.62, 0.92, JADE, u, 0.68);
-        box(2.22, 0.16, 1.04, INK, 0, 1.3);
-        box(2.05, 0.08, 0.86, JADE, 0, 1.46);
-        passenger(-0.48, 'rabbit');
-        passenger(0.48, 'bear');
+        car.chimney = [0.61, 1.55];
+        engine(box);
       }
     });
   }

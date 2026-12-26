@@ -154,6 +154,74 @@ function standard(k: Kit, x: number, z: number, y: number) {
   for (const i of [-1, 0, 1]) k.deco(0.26, i ? 0.35 : 0.6, 0.08, GOLD, x + i * 0.47, y + 2.2, z + s * 0.08);
 }
 
+/** The walls of a floor on both sides `s` of the keep, their openings by floor. */
+function hallWalls(k: Kit, floor: number, s: number, h: number) {
+  const y = floors[floor];
+  const front = [[door(0, 3.6, 3.3)], [], [win(0, 2.4)]][floor];
+  k.wall('x', 0, s * 8.7, 22, h, [win(-8), win(-4.8), ...front, win(4.8), win(8)], STONE, y, 0.6, TRIM);
+  const side = floor === 2 ? win(0, 2) : door(0, 3.2, 3.2);
+  const holes = [door(-6.9, 2, 2.8), win(-3.5), side, win(3.5), door(6.9, 2, 2.8)];
+  k.wall('z', s * 10.7, 0, 16.8, h, holes, STONE, y, 0.6, TRIM);
+}
+
+/** One of a floor's paired staircases. Returns the hole it needs in the floor above. */
+function staircase(k: Kit, floor: number, s: number): Rect {
+  const y = floors[floor];
+  const x = floor === 1 ? -s : s;
+  const z = s * 6.5;
+  const n = floor ? 8 : 9;
+  // Leave a two-metre landing beside each throne for the turn up to the gallery.
+  const foot = floor === 1 ? 3 : 2;
+  const end = foot + n * 0.6;
+  k.stairs((foot + 0.3) * x, y, z, 2.2, n, x > 0 ? 'e' : 'w', ASH, (floors[floor + 1] - y) / n, 0.6);
+  return [x > 0 ? foot : -end, z - 1.1, x > 0 ? end : -foot, z + 1.1];
+}
+
+/** Lamps along one side of a floor, and the two pillars that hold up the next. */
+function pillarsAndLamps(k: Kit, floor: number, s: number, h: number) {
+  const y = floors[floor];
+  const top = floors[floor + 1];
+  k.bracket(s * 2.8, y + 2.5, s * 8.4, s > 0 ? 'n' : 's');
+  k.hang(s * 8, top - 0.35, 0, 0.55);
+  for (const a of [-1, 1]) {
+    k.off(0.85, h, 0.85, ASH, a * 5.5, y, s * 4.5);
+    k.off(1.1, 0.4, 1.1, TRIM, a * 5.5, top - 0.75, s * 4.5);
+    k.hang(a * 4.6, top - 0.35, s * 4.65, 0.6);
+  }
+}
+
+/** A floor, its two staircases turned back on those below, clear of the crossing through the centre. */
+function storey(k: Kit, floor: number) {
+  const top = floors[floor + 1];
+  const h = top - floors[floor] - 0.35;
+  const holes: Rect[] = floor ? [well] : [];
+  for (const s of [-1, 1]) {
+    hallWalls(k, floor, s, h);
+    holes.push(staircase(k, floor, s));
+    pillarsAndLamps(k, floor, s, h);
+  }
+  k.slab([-11, -9, 11, 9], top, floor === 0 ? '#b39b79' : ASH, holes, 0.35);
+  if (floor) k.railing([-5.25, -4.25, 5.25, 4.25], top, [], 0.8, floor === 1 ? C.dark : STONE, 0.25);
+}
+
+/** One outer front: its clock, its bands and battlements, its piers and its standards. */
+function front(k: Kit, s: number) {
+  royalClock(k, s);
+  k.deco(22, 0.26, 0.15, INDIGO, 0, ROOF - 0.48, s * 9.06);
+  k.deco(22, 0.17, 0.18, GOLD, 0, ROOF - 0.22, s * 9.06);
+  k.merlons('x', 0, s * 8.75, 22, ROOF, STONE, [], 0.5, 1.15, 2);
+  k.merlons('z', s * 10.75, 0, 9.8, ROOF, STONE, [], 0.5, 1.15, 2);
+  for (const x of [-9.9, -3, 3, 9.9]) {
+    k.off(0.9, ROOF, 0.7, ASH, x, 0, s * 9.2);
+    for (const y of [0, HALL, GALLERY, ROOF - 0.6]) k.off(1.15, 0.6, 1, TRIM, x, y, s * 9.2);
+    k.deco(1.01, 0.3, 0.85, INDIGO, x, 0.6, s * 9.2);
+    k.deco(1.04, 0.12, 0.87, GOLD, x, 0.9, s * 9.2);
+  }
+  for (const x of [-3, 3]) standard(k, x, s * 9.67, 5.9);
+  for (const x of [-13.5, 13.5]) standard(k, x, s * 10.1, 7.25);
+  k.bracket(s * 3, 2.65, s * 9.55, s > 0 ? 's' : 'n');
+}
+
 piece('Walls and forts', 'ground', 'High citadel', {}, k => {
   mapTable(k, -13.5, 8.2);
   for (const s of [-1, 1]) {
@@ -161,61 +229,9 @@ piece('Walls and forts', 'ground', 'High citadel', {}, k => {
     throne(k, s);
     for (const side of [-1, 1]) tower(k, s * 13.5, side * 7.5);
   }
-  // Paired staircases turn back at each landing, clear of the crossing through the centre.
-  for (let i = 0; i < 3; i++) {
-    const y = floors[i];
-    const top = floors[i + 1];
-    const h = top - y - 0.35;
-    const holes: Rect[] = i ? [well] : [];
-    for (const s of [-1, 1]) {
-      const centre = i === 0 ? [door(0, 3.6, 3.3)] : i === 1 ? [] : [win(0, 2.4)];
-      k.wall('x', 0, s * 8.7, 22, h, [win(-8), win(-4.8), ...centre, win(4.8), win(8)], STONE, y, 0.6, TRIM);
-      k.wall(
-        'z',
-        s * 10.7,
-        0,
-        16.8,
-        h,
-        [door(-6.9, 2, 2.8), win(-3.5), i === 2 ? win(0, 2) : door(0, 3.2, 3.2), win(3.5), door(6.9, 2, 2.8)],
-        STONE,
-        y,
-        0.6,
-        TRIM,
-      );
-      const x = i === 1 ? -s : s;
-      const z = s * 6.5;
-      const n = i ? 8 : 9;
-      // Leave a two-metre landing beside each throne for the turn up to the gallery.
-      const foot = i === 1 ? 3 : 2;
-      const end = foot + n * 0.6;
-      k.stairs((foot + 0.3) * x, y, z, 2.2, n, x > 0 ? 'e' : 'w', ASH, (top - y) / n, 0.6);
-      holes.push([x > 0 ? foot : -end, z - 1.1, x > 0 ? end : -foot, z + 1.1]);
-      k.bracket(s * 2.8, y + 2.5, s * 8.4, s > 0 ? 'n' : 's');
-      k.hang(s * 8, top - 0.35, 0, 0.55);
-      for (const a of [-1, 1]) {
-        k.off(0.85, h, 0.85, ASH, a * 5.5, y, s * 4.5);
-        k.off(1.1, 0.4, 1.1, TRIM, a * 5.5, top - 0.75, s * 4.5);
-        k.hang(a * 4.6, top - 0.35, s * 4.65, 0.6);
-      }
-    }
-    k.slab([-11, -9, 11, 9], top, i === 0 ? '#b39b79' : ASH, holes, 0.35);
-    if (i) k.railing([-5.25, -4.25, 5.25, 4.25], top, [], 0.8, i === 1 ? C.dark : STONE, 0.25);
-  }
+  for (let floor = 0; floor < 3; floor++) storey(k, floor);
   for (const s of [-1, 1]) {
-    royalClock(k, s);
-    k.deco(22, 0.26, 0.15, INDIGO, 0, ROOF - 0.48, s * 9.06);
-    k.deco(22, 0.17, 0.18, GOLD, 0, ROOF - 0.22, s * 9.06);
-    k.merlons('x', 0, s * 8.75, 22, ROOF, STONE, [], 0.5, 1.15, 2);
-    k.merlons('z', s * 10.75, 0, 9.8, ROOF, STONE, [], 0.5, 1.15, 2);
-    for (const x of [-9.9, -3, 3, 9.9]) {
-      k.off(0.9, ROOF, 0.7, ASH, x, 0, s * 9.2);
-      for (const y of [0, HALL, GALLERY, ROOF - 0.6]) k.off(1.15, 0.6, 1, TRIM, x, y, s * 9.2);
-      k.deco(1.01, 0.3, 0.85, INDIGO, x, 0.6, s * 9.2);
-      k.deco(1.04, 0.12, 0.87, GOLD, x, 0.9, s * 9.2);
-    }
-    for (const x of [-3, 3]) standard(k, x, s * 9.67, 5.9);
-    for (const x of [-13.5, 13.5]) standard(k, x, s * 10.1, 7.25);
-    k.bracket(s * 3, 2.65, s * 9.55, s > 0 ? 's' : 'n');
+    front(k, s);
     // The colours of the two approaches continue across the great hall.
     k.deco(7, 0.035, 2.8, s > 0 ? '#375ea4' : '#aa4547', s * 7, HALL, 0);
     for (const z of [-1.2, 1.2]) k.deco(7, 0.045, 0.1, GOLD, s * 7, HALL, z);

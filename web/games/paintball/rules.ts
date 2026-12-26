@@ -1,12 +1,14 @@
+// Paintball's rules in numbers and names, for the server and the browser alike: its settings, modes, guns and points.
+import type { Crowds } from '../../engine/level.ts';
+import { ticks } from '../../engine/numbers.ts';
 import { defineGame } from '../../kit/game.ts';
 import { clamp } from '../../kit/math.ts';
-import type { Crowds } from '../../engine/level.ts';
+import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import type { Own, View } from './protocol.ts';
 import type { Input } from './wire.ts';
+
 export type { Crowds };
 export * from '../../engine/numbers.ts';
-import { ticks } from '../../engine/numbers.ts';
-import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 
 /** In the order of MAPS in maps/index.ts. */
 export const MAP_NAMES = [
@@ -150,7 +152,12 @@ export const INFO: GameInfo = {
   settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
   about:
-    'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, take turns storming and defending a stronghold, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
+    'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, ' +
+    'six of them big enough for 24 players. ' +
+    'Splat the other side, hold the hill, capture their flag, take turns storming and defending a stronghold, ' +
+    'or be the last one in as the ring closes. ' +
+    'Play in teams or solo, or choose Explore to roam with friends and robots ' +
+    'where paint never splats anyone and there’s no time limit.',
 };
 
 export const ROUND_SECONDS = 120;

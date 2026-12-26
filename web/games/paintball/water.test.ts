@@ -4,13 +4,7 @@ import { bake } from '../../engine/bake.ts';
 import { Kit } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
 import { pool, Ripples } from '../../engine/water.ts';
-
-const run = <T>(g: Generator<number, T>): T => {
-  for (;;) {
-    const r = g.next();
-    if (r.done) return r.value;
-  }
-};
+import { finish } from './testing.ts';
 
 function pond() {
   const k = new Kit({ name: 'Pond', w: 24, d: 24 });
@@ -105,7 +99,7 @@ test('a dry tunnel under the water keeps its floor and walls, while the open bed
   k.water(-4, -4, 4, 4, -0.6);
   const w = k.done();
   for (const textured of [false, true]) {
-    const s = run(bake(w, textured));
+    const s = finish(bake(w, textured));
     const meshes = [s, ...(s.ground ? [s.ground.mesh] : [])];
     // Whether a quad facing along `axis` (0 x, 1 y, 2 z) by `sign` covers a point.
     const drawn = (x: number, y: number, z: number, axis: number, sign: number) =>

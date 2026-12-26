@@ -11,6 +11,7 @@ import { bake } from '../../engine/bake.ts';
 import { fieldParts } from '../../engine/daylight.ts';
 import { lamplight } from '../../engine/lamplight.ts';
 import { canopy } from '../../engine/rain.ts';
+import { finish } from './testing.ts';
 
 function yard() {
   const kit = new Kit({ name: 'yard', w: 20, d: 20 });
@@ -36,9 +37,9 @@ test('facing your own flashlight hides its glare and keeps the same light on the
 test('shader warmup uses the draw destination and restores it before compilation finishes', async () => {
   const shading = new ContactShading(false);
   let target: WebGLRenderTarget | null = null;
-  let finish!: () => void;
+  let compiled!: () => void;
   const pending = new Promise<void>(resolve => {
-    finish = resolve;
+    compiled = resolve;
   });
   const outputs: boolean[] = [];
   const gl = {
@@ -67,7 +68,7 @@ test('shader warmup uses the draw destination and restores it before compilation
     /probe failed/,
   );
   assert.equal(gl.getRenderTarget(), previous);
-  finish();
+  compiled();
   await warm;
   previous.dispose();
   shading.dispose();
@@ -78,9 +79,7 @@ test('lighting subdivisions leave bevels only at the actual ends of a board, by 
   k.box(12, 3, 1, '#7a5232', 0, 0, 0);
   k.lamps.push({ x: 0, y: 2, z: 1, i: 5 });
   const w = k.done();
-  const it = bake(w, true);
-  let result = it.next();
-  while (!result.done) result = it.next();
+  const baked = finish(bake(w, true));
   const white = [1, 1, 1] as const;
   for (const day of [
     undefined,
@@ -89,7 +88,7 @@ test('lighting subdivisions leave bevels only at the actual ends of a board, by 
     let left = false;
     let interior = false;
     let right = false;
-    for (const g of fieldParts(w, result.value, day).solid) {
+    for (const g of fieldParts(w, baked, day).solid) {
       const p = g.getAttribute('position');
       const n = g.getAttribute('normal');
       for (let i = 0; i < p.count; i++) {
@@ -120,12 +119,10 @@ test('cutting windows and stairwells does not draw seams across plaster and floo
     k.slab([-4, -4, 4, 4], 4, '#7a5232', [[-2, -2, 0, 1]]);
   });
   const w = k.done();
-  const it = bake(w, true);
-  let result = it.next();
-  while (!result.done) result = it.next();
+  const baked = finish(bake(w, true));
   let wall = 0;
   let floor = 0;
-  for (const g of fieldParts(w, result.value).solid) {
+  for (const g of fieldParts(w, baked).solid) {
     const p = g.getAttribute('position');
     const n = g.getAttribute('normal');
     for (let i = 0; i < p.count; i++) {

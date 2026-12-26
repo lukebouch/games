@@ -22,7 +22,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Color, type Node, type VarNode } from 'three/webgpu';
-import { FALL, GLASS, GLOW, ICE, LAVA, PLAIN, SOFT } from '../far/sheet.ts';
+import { FALL, GLASS, GLOW, ICE, LAVA, PLAIN, SOFT } from '../far/finish.ts';
 import { cloudLight, highlights } from './common.ts';
 import type { Maker } from './context.ts';
 import { lit, skyLight } from './light.ts';

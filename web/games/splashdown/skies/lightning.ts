@@ -2,11 +2,17 @@
 import { BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type Scene } from 'three';
 import { hash } from '../../../engine/kit.ts';
 import type { Bolt } from './bolt.ts';
-import type { Shelter } from './falling.ts';
+import type { Shelter } from './roofs.ts';
 
 const UP = new Vector3(0, 1, 0);
+/** The most rods it is made of, and how high up it begins, in metres. */
 const PARTS = 34;
 const TOP = 330;
+/** The bolt itself and its branches: in how many steps they go, how thick they are and how far they stray, in metres. */
+type Look = { steps: number; thick: number; spread: number };
+const STEM: Look = { steps: 14, thick: 1.5, spread: 13 };
+const BRANCH: Look = { steps: 7, thick: 0.8, spread: 9 };
+type Spot = { x: number; z: number };
 /**
  * The bolt itself: a jagged line of square rods from the cloud to whatever stands tallest where it strikes, with two
  * branches that come to nothing.
@@ -44,18 +50,10 @@ export class Rod {
       ),
     );
   }
-  /** From high up down to `foot`, `thick` metres across. The same for the same `seed`. */
-  private line(
-    seed: number,
-    x: number,
-    y: number,
-    z: number,
-    foot: number,
-    steps: number,
-    thick: number,
-    spread: number,
-    to: { x: number; z: number } | null,
-  ) {
+  /** From `from` down to the height `foot`, and to `to` if it goes anywhere. The same for the same `seed`. */
+  private line(seed: number, from: Spot & { y: number }, foot: number, look: Look, to: Spot | null) {
+    const { x, y, z } = from;
+    const { steps, thick, spread } = look;
     this.a.set(x, y, z);
     for (let i = 1; i <= steps; i++) {
       const u = i / steps;
@@ -83,11 +81,12 @@ export class Rod {
     const foot = roof.at(x, z);
     const sx = x + (hash(n, 5, 505) - 0.5) * 90;
     const sz = z + (hash(n, 6, 506) - 0.5) * 90;
-    this.line(n, sx, TOP, sz, foot, 14, 1.5, 13, { x, z });
+    this.line(n, { x: sx, y: TOP, z: sz }, foot, STEM, bolt);
     for (const k of [1, 2]) {
       const u = 0.25 + 0.3 * k * hash(n, k, 507);
       const y = TOP + (foot - TOP) * u;
-      this.line(n * 7 + k, sx + (x - sx) * u, y, sz + (z - sz) * u, y - 70 - 50 * hash(n, k, 508), 7, 0.8, 9, null);
+      const from = { x: sx + (x - sx) * u, y, z: sz + (z - sz) * u };
+      this.line(n * 7 + k, from, y - 70 - 50 * hash(n, k, 508), BRANCH, null);
     }
     this.mesh.count = this.n;
     this.mesh.instanceMatrix.needsUpdate = true;

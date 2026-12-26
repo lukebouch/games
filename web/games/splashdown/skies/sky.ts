@@ -3,7 +3,7 @@ import { Color, Vector4 } from 'three';
 import { skyBy, type Sky } from '../../../engine/heavens.ts';
 import type { Day, Look } from './days.ts';
 
-export const blank = (): Sky => ({
+const blank = (): Sky => ({
   high: new Color(),
   air: new Color(),
   warm: new Vector4(),

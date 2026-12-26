@@ -1,7 +1,6 @@
 // The days the island can have. Each match is played on one of them, picked by the server: a season, an hour and some
-// weather that go together,
-// and look like none of the others from the plane or on foot. They were chosen by eye, so not every season has every
-// hour or every weather.
+// weather that go together, and look like none of the others from the plane or on foot. They were chosen by eye, so not
+// every season has every hour or every weather.
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Hour = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
@@ -71,7 +70,11 @@ export type Day = {
   turns?: { weather: Weather; look: Partial<Look>; over: number };
 };
 
-const DAYS_: Day[] = [
+/** What the island is got up as: its season, or summer with the grass dried out. */
+export type Guise = Season | 'parched';
+export const guiseOf = (day: Day): Guise => (day.parched ? 'parched' : day.season);
+
+export const DAYS: readonly Day[] = [
   // ---- spring
   {
     name: 'Cherry blossom',
@@ -575,4 +578,3 @@ const DAYS_: Day[] = [
     },
   },
 ];
-export const DAYS: readonly Day[] = DAYS_;

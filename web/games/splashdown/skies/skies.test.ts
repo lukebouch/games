@@ -1,23 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as P from '../fight/guns.ts';
+import { newBody } from '../fight/guns.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { fly, opening } from '../canopy.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
+import { defaults, type Settings } from '../rules.ts';
 import { DAYS } from './days.ts';
-import { dress, roofs } from './dress.ts';
+import { dress } from './dress.ts';
+import { roofs } from './roofs.ts';
 import { boltAt, flash } from './bolt.ts';
 import { pick, sight, windOf } from './skies.ts';
 import { dayAt, today, turned } from './today.ts';
 
 const room = () => ({ cue: () => ({ start: 0, seed: 1 }), now: () => 0 });
-const match = (settings: Partial<R.Settings> = {}, music = room(), rnd: () => number = Math.random) =>
+const match = (settings: Partial<Settings> = {}, music = room(), rnd: () => number = Math.random) =>
   new Splashdown(
     {
-      settings: { ...R.defaults(), ...settings },
+      settings: { ...defaults(), ...settings },
       players: () => [{ id: 1, name: 'A', color: 0, connected: true }],
       music,
     } as never,
@@ -123,7 +124,7 @@ test('robots see as far as ever on a clear day, and less in fog, thick snow and 
 test('a canopy is carried downwind on a day that blows, and as ever on one that does not', () => {
   assert.equal(windOf(named('Clear noon')), undefined);
   const land = (n: number) => {
-    const b = P.newBody(0, 200, 0);
+    const b = newBody(0, 200, 0);
     let a = opening(0, windOf(n));
     let t = 0;
     for (; b.y > 0 && t < 120; t += TICK) {

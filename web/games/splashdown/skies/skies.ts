@@ -11,14 +11,12 @@ const last = new WeakMap<object, number>();
 /** Which of DAYS to play on: the one asked for, or any but the last. */
 export function pick(wanted: number, rnd: () => number, room?: object): number {
   const was = room && last.get(room);
-  const n = DAYS[wanted]
-    ? wanted
-    : was === undefined
-      ? Math.floor(rnd() * DAYS.length)
-      : (was + 1 + Math.floor(rnd() * (DAYS.length - 1))) % DAYS.length;
+  const n = DAYS[wanted] ? wanted : anyBut(was, rnd);
   if (room) last.set(room, n);
   return n;
 }
+const anyBut = (was: number | undefined, rnd: () => number) =>
+  was === undefined ? Math.floor(rnd() * DAYS.length) : (was + 1 + Math.floor(rnd() * (DAYS.length - 1))) % DAYS.length;
 /**
  * The weather turns once people are down and about, but before there are only a few of them left to see it: how much of
  * the match is still to go, at the most and the least.

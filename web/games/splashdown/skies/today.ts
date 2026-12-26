@@ -1,7 +1,7 @@
 // What day it is on the island, and what its sky and weather are doing now: the one thing to ask for whoever goes by
-// either.
-// It is worked out from the day the server picked and its clock alone, so everyone in a match gets the same.
-import { DAYS, type Day, type Hour, type Look, type Season, type Weather } from './days.ts';
+// either. It is worked out from the day the server picked and its clock alone, so everyone in a match gets the same.
+import { lerp } from '../../../kit/math.ts';
+import { DAYS, type Day, type Hour, type Season, type Weather } from './days.ts';
 
 /** `sky` is [which of DAYS, how many seconds of play are left when it starts to turn]. It never changes in a match. */
 export type Told = { sky: [day: number, turns: number] };
@@ -22,10 +22,11 @@ export type Today = {
 };
 /** The way the wind blows on every day, along the field's axes: the way the clouds go. */
 export const DOWNWIND = [0.94, 0.34] as const;
-const num = (day: Day, k: 'rain' | 'snow' | 'bolts' | 'wind', rest: number, u: number) => {
-  const a = day.look[k] ?? rest;
-  return a + ((day.turns?.look[k] ?? a) - a) * u;
-};
+/** How hard something of its weather goes on with the day turned as far as `u`, 0 to 1. */
+export function amount(day: Day, k: 'rain' | 'snow' | 'drift' | 'bolts' | 'bow' | 'wind', u: number): number {
+  const from = day.look[k] ?? (k === 'wind' ? 1 : 0);
+  return lerp(from, day.turns?.look[k] ?? from, u);
+}
 /** How far a day has turned with so many seconds of play left, 0 to 1. */
 export function turned(day: Day, turns: number, left: number) {
   const u = day.turns && turns ? Math.min(1, Math.max(0, (turns - left) / day.turns.over)) : 0;
@@ -41,10 +42,10 @@ export function dayAt([n, turns]: Told['sky'], left: number): Today {
     hour: day.hour,
     weather: day.turns && u > 0.5 ? day.turns.weather : day.weather,
     turned: u,
-    rain: num(day, 'rain', 0, u),
-    snow: num(day, 'snow', 0, u),
-    storm: num(day, 'bolts', 0, u),
-    wind: num(day, 'wind', 1, u),
+    rain: amount(day, 'rain', u),
+    snow: amount(day, 'snow', u),
+    storm: amount(day, 'bolts', u),
+    wind: amount(day, 'wind', u),
   };
 }
 /**
@@ -53,4 +54,4 @@ export function dayAt([n, turns]: Told['sky'], left: number): Today {
  */
 export const today = (v: { sky: Told['sky']; phase: string; left: number } | null): Today | null =>
   v && dayAt(v.sky, v.phase === 'ready' ? Infinity : v.phase === 'play' ? v.left : 0);
-export type { Hour, Look, Season, Weather };
+export type { Hour, Season, Weather };

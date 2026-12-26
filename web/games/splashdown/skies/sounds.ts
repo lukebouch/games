@@ -1,9 +1,8 @@
 // Rain, wind and thunder.
-import type { Sound } from '../../../engine/sounds.ts';
+import { between, type Sound } from '../../../engine/sounds.ts';
 import { PIECE } from '../sounds.ts';
 import { swell } from '../swell.ts';
 
-const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** Rain, `hard` from 0 to 1, heard out in it or, dull and drumming, from `under` a roof. */
 export const raining =
   (hard: number, under: boolean): Sound =>

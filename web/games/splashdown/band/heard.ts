@@ -229,7 +229,7 @@ export class Heard {
     this.sound(c, w, house, out);
   }
   /** Gives each of those near a voice, once what they play is there to be played with. */
-  private sound(c: AudioContext, w: World, house: House, out: GainNode) {
+  private sound(c: AudioContext, w: World, house: House, out: Bed) {
     const { voices } = this;
     for (const { m, g } of this.near) {
       if (!(m.kind ? BANKS[m.kind] : CLAPS).every(i => house.owns(i))) {

@@ -265,7 +265,7 @@ export class Monitor {
         ...(typeof stack === 'string' && { stack: stack.slice(0, STACK) }),
         ...(typeof page === 'string' && { build: page }),
         ...(stale === true && { stale }),
-        ...(event === 'voice' && detail && typeof detail === 'object' && { detail: only(detail, VOICE) }),
+        ...(event === 'voice' && typeof detail === 'object' && detail !== null && { detail: only(detail, VOICE) }),
       },
       r,
     );

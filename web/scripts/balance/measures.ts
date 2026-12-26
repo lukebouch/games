@@ -56,9 +56,12 @@ export const MEASURES: Record<string, (p: Played) => Measures> = {
     const teams = first.teams || settings.mode;
     const { changes, deficit } = raceOf(journal, id => (teams ? seats.find(p => p.id === id)!.team : id));
     const metrics: Measures['metrics'] = { 'lead changes': changes };
-    if (deficit === null) return { rates: {}, metrics };
-    metrics['winner deficit overcome'] = deficit;
-    return { rates: { comeback: deficit > 0 }, metrics };
+    const rates: Measures['rates'] = {};
+    if (deficit !== null) {
+      metrics['winner deficit overcome'] = deficit;
+      rates.comeback = deficit > 0;
+    }
+    return { rates, metrics };
   },
 
   jailbreak({ journal, seconds }) {

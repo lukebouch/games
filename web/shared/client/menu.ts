@@ -43,7 +43,7 @@ export function menu(now: number) {
   if (p?.hit('menu')) document.getElementById('reload')?.click();
   if (p?.hit('view')) viewing?.();
   const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
-  const where = p && whereAbouts(dialog);
+  const where = whereAbouts(dialog);
   if (!p || !where) {
     stepped(0, 0, now);
     return;

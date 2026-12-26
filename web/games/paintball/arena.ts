@@ -53,6 +53,7 @@ import { Outdated } from '../../shared/client/load.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { onKey } from '../../kit/input/guard.ts';
+import { sector } from './command.ts';
 import { button, drawn, el, show } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
@@ -214,6 +215,31 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world && !flight;
   const input = new Input(canvas, zones, playing, () => cover(), signal);
+  const command = input.command, team = zone('orders', 'Drag for team orders', 'Team');
+  const labels = K.ORDERS.map((name, i) => {
+    const label = el('span', '', name);
+    label.style.left = 50 + 43 * Math.sin(i * sector) + '%';
+    label.style.top = 50 - 43 * Math.cos(i * sector) + '%';
+    return label;
+  });
+  const centre = el('b'), wheel = el('div', 'pb-orders', centre, ...labels);
+  let drawnSource: typeof command.source = null, drawnSelection = -1;
+  wheel.hidden = team.hidden = true;
+  if (!spectating) ctx.stage.append(team, wheel);
+  command.send = order => ctx.send({ a: 'order', order });
+  let finger = -1, originX = 0, originY = 0;
+  team.addEventListener('pointerdown', e => {
+    if (!input.active || command.source) return;
+    e.preventDefault(); team.setPointerCapture(e.pointerId);
+    finger = e.pointerId; originX = e.clientX; originY = e.clientY; command.open('touch');
+  }, { signal });
+  team.addEventListener('pointermove', e => {
+    if (finger === e.pointerId) command.point('touch', e.clientX - originX, e.clientY - originY);
+  }, { signal });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) team.addEventListener(event, e => {
+    if (e.pointerId !== finger) return;
+    finger = -1; command.close('touch', event === 'pointerup' && input.active);
+  }, { signal });
   // There it hides what they play with, so it is never up before they ask for it.
   if (device() === 'touch') input.prefs.map = false;
   canvas.onclick = () => { if (playing() && !input.active) input.resume(); };
@@ -427,9 +453,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const w0 = () => world!;
   function take(v: K.View, o: K.Own) {
     const now = performance.now() / 1000, was = snap, w = world!;
+    const reply = o.reply, freshReply = reply && reply.at !== own.reply?.at;
     snap = v; own = o; arrived = now; hud.know(v);
     playerMap.clear();
     for (const p of v.players) playerMap.set(p.id, p);
+    const side = player(myId)?.team;
+    command.enabled = !!o.me && v.phase === 'play' && teams() && v.players.some(q => q.team === side && isRobot(q.id));
+    if (reply && freshReply && !replaying()) {
+      const names = reply.bots.map(id => hud.name(id));
+      hud.say(names.length ? reply.order + ' · ' + names.join(', ') + ' on it' : 'No robots available', now);
+    }
     if (!replaying()) setIntensity(tension.view(v, o, now, !!o.me && !!baseAt(w, o.me.x, o.me.y, o.me.z)));
     const first = !was;
     offset = Math.min(offset + 0.0002, now - v.tick * TICK);
@@ -679,6 +712,19 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     between.tick();
     climb.tick(0);
     const lit = input.prefs.scopeLight, flashlight = input.light, k = input.tick(TICK);
+    const hideTeam = !command.enabled || !input.active;
+    if (team.hidden !== hideTeam) team.hidden = hideTeam;
+    if (drawnSource !== command.source || drawnSelection !== command.selected) {
+      wheel.hidden = !command.source;
+      if (command.source) {
+        centre.textContent = command.selected < 0 ? 'Choose' : 'Release';
+        labels.forEach((label, i) => {
+          label.classList.toggle('chosen', command.selected === i);
+          if (drawnSource !== command.source) label.textContent = (command.source === 'keys' ? (i + 1) + ' ' : '') + K.ORDERS[i];
+        });
+      }
+      drawnSource = command.source; drawnSelection = command.selected;
+    }
     if (input.light !== flashlight || input.prefs.scopeLight !== lit) tell(S.click, 0.15);
     if (input.menu && device() === 'pad' && k.go) input.resume();
     for (const b of balls) fly(b);

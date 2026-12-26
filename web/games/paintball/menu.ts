@@ -11,13 +11,13 @@ import { forDevice, type Device } from '../../kit/input/device.ts';
 
 /** What does what, on each device. */
 const CONTROLS = {
-  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Change gun', 'E in your base'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc']],
-  pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['See yourself', 'Down'], ['Map', 'View button'], ['Scores', 'Y'], ['Menu', 'Menu button']],
-  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View'], ['Map', 'Map']],
+  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Change gun', 'E in your base'], ['See yourself', 'V'], ['Map', 'Y'], ['Team orders', 'Hold B + mouse or 1–5'], ['Scores', 'Tab'], ['Menu', 'Esc']],
+  pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['See yourself', 'Down'], ['Map', 'View button'], ['Team orders', 'Hold D-pad right + right stick'], ['Scores', 'Y'], ['Menu', 'Menu button']],
+  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View'], ['Map', 'Map'], ['Team orders', 'Drag from Team']],
 };
 
 /** Explore keeps no scores. */
-const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, rows]) => [d, rows.filter(([a]) => a !== 'Scores')])) as typeof CONTROLS;
+const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, rows]) => [d, rows.filter(([a]) => a !== 'Scores' && a !== 'Team orders')])) as typeof CONTROLS;
 
 /** What the night adds to them. */
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
@@ -82,7 +82,7 @@ function Performance({ tunes, tune }: { tunes: readonly Tuned[]; tune: Actions['
 }
 
 /** The first menu introduces the location. Pausing later keeps the player's own view. */
-export const pauseMenu = ({ quick, night, exploring, drops, rank, tune, play, choose, options, ease, keep }: Actions) => ({ slow, fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks, tunes }: Menu) => {
+export const pauseMenu = ({ quick, night, exploring, drops, rank, tune, play, choose, options, ease, keep }: Actions) => ({ slow, fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, team, ranks, tunes }: Menu) => {
   const note = quick ? `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`
     : exploring ? 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.'
     : people === 1 ? robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone. Look around and shoot anything.'
@@ -94,7 +94,7 @@ export const pauseMenu = ({ quick, night, exploring, drops, rank, tune, play, ch
   const guns = pick !== null && h(Guns, { on: pick, c, choose });
   const controls = h('div', { class: 'pb-keys' },
     !arrival && h('h3', null, 'Controls'),
-    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d).filter(([a]) => d !== 'touch' || a !== 'Map'), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
+    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d).filter(([a]) => (d !== 'touch' || a !== 'Map') && (a !== 'Team orders' || team >= 0 && robots > 0)), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
   const admin = ranks && h('section', { class: 'pb-admin' },
     ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
       h('span', { style: { '--c': r.c } }, r.name),

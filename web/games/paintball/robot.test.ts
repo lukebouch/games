@@ -753,3 +753,120 @@ test('robots go easier on a person well down on splats, never on a robot', () =>
   assert.equal(easeOn(as(1, 0, 40)), 1);
   assert.equal(easeOn(as(-1, 0, 40)), 0);
 });
+
+test('orders dispatch living allies after a delay, travel to the mark and expire', async () => {
+  await learn(open);
+  const { m, go, robots } = setup(1, { fill: 3 }, open);
+  const me = m.find(1)!, crew = crewOf(m);
+  for (const q of robots()) {
+    if (q.team !== me.team) q.alive = false;
+    else q.body = newBody(0, 0, 15);
+  }
+  me.body = newBody(0, 0, 10); me.yaw = 0; me.pitch = -0.1;
+  const issue = (order: K.Order) => m.input(1, { a: 'order', order });
+  issue('Defend here');
+  const reply = m.viewFor(1).reply!;
+  assert.equal(reply.bots.length, 2);
+  issue('Regroup');
+  assert.equal(m.viewFor(1).reply, reply);
+  const q = m.find(reply.bots[0])!, r = crew.robot(q), job = crew.orders.current(crew, q)!;
+  assert.equal(q.team, me.team);
+  assert.ok(job.target.z < 0 && job.target.z > -10);
+  me.yaw = Math.PI;
+  go(10);
+  assert.notEqual(r.plan?.to, job.target);
+  go(50);
+  assert.equal(r.plan?.to, job.target);
+  assert.equal(r.plan?.face, 0, 'turning away after the order does not rotate the defensive post');
+  go(G.ticks(5));
+  assert.ok(Math.abs(q.body.z - job.target.z) < 3);
+  assert.equal(m.viewFor(1).reply, undefined);
+  for (const order of ['Follow me', 'Help me', 'Attack here', 'Regroup'] as const) {
+    issue(order);
+    const bots = m.viewFor(1).reply!.bots;
+    assert.equal(bots.length, order === 'Follow me' ? 1 : order === 'Regroup' ? Math.min(4, crew.mates(me).length) : 2);
+    go(75);
+    const plan = crew.robot(m.find(bots[0])!).plan!;
+    assert.equal(plan.kind, order === 'Attack here' ? 'push' : order === 'Regroup' ? 'hold' : 'mate');
+    if (plan.kind === 'mate') assert.equal(plan.mate, me.id);
+  }
+  go(G.ticks(12));
+  assert.ok(robots().every(p => !crew.orders.current(crew, p)));
+});
+
+test('solo players cannot order opponents', () => {
+  const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 2 });
+  m.input(1, { a: 'order', order: 'Help me' });
+  assert.equal(m.viewFor(1).reply, undefined);
+});
+
+test('a defender stays on a contested point after resetting capture and releases it when clear', async () => {
+  const w = worldOf(0);
+  await learn(fieldFor(w, G.ATTACK_DEFEND));
+  const { m, robots } = setup(1, { mode: G.ATTACK_DEFEND, fill: 2 }, w);
+  const guard = robots().find(p => p.team !== m.round!.attack)!;
+  const robot = crewOf(m).robot(guard);
+  m.round!.capture = 1;
+  robot.tick(guard);
+  assert.equal(robot.facts().mind.errand, 'contest');
+  m.round!.capture = 0;
+  m.hill.state = 'contested';
+  robot.tick(guard);
+  assert.equal(robot.facts().mind.errand, 'contest');
+  m.hill.state = 'empty';
+  robot.tick(guard);
+  assert.equal(robot.facts().mind.errand, null);
+});
+
+test('a new life cancels orders, including orders the robot has yet to hear', () => {
+  const { m } = setup(1, { fill: 3 }, open);
+  const me = m.find(1)!, c = crewOf(m);
+  m.input(1, { a: 'order', order: 'Help me' });
+  const [a, b] = m.viewFor(1).reply!.bots.map(id => m.find(id)!);
+  assert.ok(c.orders.current(c, a));
+  a.life++;
+  assert.equal(c.orders.current(c, a), undefined);
+  assert.ok(c.orders.current(c, b));
+  me.life++;
+  assert.equal(c.orders.current(c, b), undefined);
+});
+
+test('team plans cover the direct route, a flank and a defensive post while ahead', async () => {
+  await learn(open);
+  const { m, go } = setup(1, { mode: G.TEAM_BATTLE, fill: 3 }, open);
+  const me = m.find(1)!, crew = crewOf(m);
+  m.tally[me.team] = 2;
+  go(2);
+  const plans = crew.mates(me).map(p => crew.robot(p).plan?.kind);
+  for (const kind of ['push', 'flank', 'hold'] as const) assert.ok(plans.includes(kind), plans.join(', '));
+});
+
+test('one helper investigates an isolated sighting after the call travels, without tracking a hidden opponent', async () => {
+  await learn(open);
+  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3 }, open);
+  const me = m.find(1)!, crew = crewOf(m), enemy = m.players.find(p => p.team !== me.team)!;
+  const mates = crew.mates(me), received: number[] = [];
+  me.body = newBody(0, 0, 0);
+  enemy.body = newBody(15, 0, 0);
+  for (const [i, p] of mates.entries()) {
+    p.body = newBody(10 - i * 5, 0, 0);
+    p.weapon.gun = G.RIFLE;
+    const robot = crew.robot(p), told = robot.told.bind(robot);
+    robot.told = (q, s, hunt) => {
+      assert.equal(s.x, 15);
+      if (hunt) received.push(q.id);
+      told(q, s, hunt);
+    };
+  }
+  crew.call(me, enemy, true);
+  enemy.body.x = -25;
+  m.ticks += G.ticks(0.3);
+  crew.tick();
+  assert.equal(received.length, 0);
+  m.ticks += G.ticks(1);
+  crew.tick();
+  assert.deepEqual(received, [mates[0].id]);
+  const helper = crew.robot(mates[0]);
+  assert.deepEqual(helper.facts().feel.rumour, [15, 0, 0]);
+  assert.equal(helper.foe, 0);
+});

@@ -296,7 +296,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   input(id: number, i: Input) {
     const p = this.find(id);
     if (!p || p.away) return;
-    if (i.a === 'rank') { if (this.ctx.admin?.(id)) this.rankAs(i.id, i.n, id); }
+    if (i.a === 'order') this.crew?.orders.issue(this.crew, p, i.order);
+    else if (i.a === 'rank') { if (this.ctx.admin?.(id)) this.rankAs(i.id, i.n, id); }
     else p.inbox.push(i.k, i.t);
   }
 
@@ -745,7 +746,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
     const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries }, rank = { n: p.rank, points: Math.floor(p.points + 1e-6) };
-    if (p.alive) return { ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.weapon }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) };
+    if (p.alive) return { reply: this.crew?.orders.reply(p, this.ticks), ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.weapon }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) };
     if (p.fate) return { ack: p.inbox.ack, kit, rank, out: p.fate, by: p.by };
     return { ack: p.inbox.ack, kit, rank, ...(p.back ? { back: p.back, by: p.by, gun: p.weapon.gun } : {}) };
   }

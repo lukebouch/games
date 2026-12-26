@@ -210,3 +210,11 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 .pb-recap footer{display:grid;gap:1cqh;font-size:1.2em;text-wrap:balance}
 .pb-recap footer small{font-size:.5em}
 @media(prefers-reduced-motion:no-preference){.pb-recap .tally{animation:pb-end .25s ease-out}}
+
+.pb-touch.orders{left:136px;bottom:calc(var(--shoot-bottom) + 4px);font-size:12px}
+.pb-touch.orders[hidden]{display:none!important}
+.pb-orders{position:absolute;z-index:5;pointer-events:none;left:50%;top:50%;translate:-50% -50%;width:min(64cqw,66cqh,320px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#20283a88 28%,#20283aec 29%);box-shadow:0 0 0 3px #f4ecd6aa;color:#fff;font:800 clamp(12px,2.5cqh,16px)/1.15 var(--body);text-align:center}
+.pb-orders :is(span,b){position:absolute;translate:-50% -50%;white-space:nowrap}
+.pb-orders b{left:50%;top:50%;text-shadow:0 1px 4px #000}
+.pb-orders span{background:#20283a;border:2px solid #f4ecd6;padding:.6em .7em;border-radius:6px}
+.pb-orders .chosen{background:#ffcf3f;border-color:#20283a;color:#20283a;box-shadow:0 0 0 2px #ffcf3f}

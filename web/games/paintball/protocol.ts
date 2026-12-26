@@ -20,7 +20,10 @@ export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT
 export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
-export type Input = Run | SetRank;
+export const ORDERS = ['Follow me', 'Attack here', 'Help me', 'Regroup', 'Defend here'] as const;
+export type Order = typeof ORDERS[number];
+export type Reply = { at: number; order: Order; bots: number[] };
+export type Input = Run | SetRank | { a: 'order'; order: Order };
 /** An admin puts player `id` at rank `n` (from 1 to rules.ts SET_RANKS). Anyone else's is ignored. */
 export type SetRank = { a: 'rank'; id: number; n: number };
 // ---- Server to browser, 30 times a second. Everything here is filled by the match.
@@ -198,6 +201,7 @@ export const keptUp = (was: View | null, seen: number, v: View) => !!was && !!v.
 
 /** From viewFor(). For SPECTATOR `ack` is 0 and the rest is left out. */
 export type Own = {
+  reply?: Reply;
   /** The last control the server has used. Replay those after it on top of `me`. */
   ack: number;
   /** Exact, unrounded state to carry on predicting from. Left out while out. It is only stepped in the `play` phase: in others show it as it is, free to look around. */

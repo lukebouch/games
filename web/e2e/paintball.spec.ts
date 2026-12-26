@@ -317,3 +317,27 @@ test('an admin turns things off on one player’s screen from the menu, and a pl
   await expect(theirs).toBeVisible();
   expect(sent.some(m => m.t === 'bench')).toBe(false);
 });
+
+test('team wheel sends a keyboard order and a right-stick order, with named replies', async ({ visit }) => {
+  const g = await visit('Host', { pad: true }), page = g.page;
+  await create(g);
+  await pick(g, 'Paintball');
+  await start(g);
+  await page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
+  await until(g, () => g.last?.view.phase === 'play', async () => {});
+  const wheel = page.locator('.pb-orders');
+  await page.keyboard.down('KeyB');
+  await expect(wheel).toBeVisible();
+  await page.keyboard.press('Digit1');
+  await expect(wheel.locator('.chosen')).toHaveText('1 Follow me');
+  await page.keyboard.up('KeyB');
+  await expect(wheel).toBeHidden();
+  await told(g, () => g.last?.own.reply?.order === 'Follow me' && g.last.own.reply.bots.length === 1, 'a teammate accepted');
+  await expect(page.getByText(/^Follow me · .* on it$/)).toBeVisible();
+  const at = g.last!.own.reply.at;
+  await until(g, s => s.view.tick > at + 60, async () => {});
+  await page.evaluate(() => (window as any).fakePad.set([0, 0, 1, -0.3], [15]));
+  await expect(wheel.locator('.chosen')).toHaveText('Attack here');
+  await page.evaluate(() => (window as any).fakePad.set([0, 0, 0, 0], []));
+  await told(g, () => g.last?.own.reply?.order === 'Attack here', 'the team got the second order');
+});

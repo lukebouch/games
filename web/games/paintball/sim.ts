@@ -1,6 +1,6 @@
 // Plays whole matches of robots and prints how they went, to tune the numbers in rules.ts:
 //   node games/paintball/sim.ts [matches] [maps] [modes] [crowd] [skill] [guns] [day|night]
-// maps: all, small, large, or a list such as 0,8 or old,alpine. modes: all, or a list such as battle,ffa,hill,king,flag,elimination,last or 0,2.
+// maps: all, small, large, or a list such as 0,8 or old,alpine. modes: all, or a list such as battle,ffa,hill,king,flag,elimination,last,attack or 0,2.
 // crowd: few, normal, lots, or how many play. skill: 0 to 2. guns: own (each robot's choice), one gun for all (pistol), or one side's
 // against the other's (pistol-rifle), which swap sides every other match and, without teams, are dealt out alternately. Matches are by day unless night is asked for.
 // Every match of a map and mode has its own seed, so a run is the same every time. Learning a map happens once, before its first match.
@@ -19,8 +19,8 @@ const runs = Number(arg(0) ?? 2);
 const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
 const pickMaps = (s = 'all') => s === 'all' ? MAPS.map((_, i) => i) : s === 'small' ? MAPS.map((_, i) => i).filter(i => !G.LARGE.includes(i)) : s === 'large' ? [...G.LARGE]
   : s.split(',').map(w => /^\d+$/.test(w) ? +w : G.MAP_NAMES.findIndex(n => key(n).startsWith(key(w))));
-const MODE_KEYS = ['battle', 'ffa', 'hill', 'king', 'flag', 'elimination', 'last'], MODE_NAMES = G.MODE_NAMES;
-const pickModes = (s = 'all') => s === 'all' ? MODE_KEYS.map((_, i) => i) : s.split(',').map(w => /^\d+$/.test(w) ? +w : MODE_KEYS.findIndex(k => k.startsWith(key(w))));
+const MODE_KEYS = ['battle', 'ffa', 'hill', 'king', 'flag', 'elimination', 'last', '', 'attack'], MODE_NAMES = G.MODE_NAMES;
+const pickModes = (s = 'all') => s === 'all' ? MODE_KEYS.map((_, i) => i).filter(i => MODE_KEYS[i]) : s.split(',').map(w => /^\d+$/.test(w) ? +w : MODE_KEYS.findIndex(k => k.startsWith(key(w))));
 const maps = pickMaps(arg(1)), modes = pickModes(arg(2)), crowd = arg(3) ?? 'normal', skill = Number(arg(4) ?? 1);
 const gunOf = (w: string) => { const i = G.GUNS.findIndex(g => key(g.name).startsWith(key(w))); if (i < 0) throw new Error(`no gun ${w}`); return i as G.Gun; };
 const time = arg(6) === 'night' ? 1 : 0, guns = arg(5) ?? 'own', forced = guns === 'own' ? null : guns.split('-').map(gunOf);
@@ -44,7 +44,7 @@ type Earned = 'ahead' | 'behind' | 'level';
 /** Everything counted over a map and mode's matches. */
 function tally() {
   return {
-    matches: 0, ticks: 0, ms: 0,
+    matches: 0, captures: 0, defenses: 0, ticks: 0, ms: 0,
     lives: G.GUNS.map(() => 0), splats: G.GUNS.map(() => 0), outs: G.GUNS.map(() => 0), alive: G.GUNS.map(() => 0), bands: G.GUNS.map(() => [0, 0, 0]), dist: G.GUNS.map((): number[] => []),
     /** Splats not from a gun in hand. */
     other: { grenade: 0, sentry: 0 },
@@ -115,7 +115,12 @@ function play(map: number, mode: number, r: number, t: Tally) {
   const crew = m['crew'] as Crew, doing = new Map<number, { d: string; foe: number; left: number; lost: number }>(), parts = new Map<number, string>();
   const a = now();
   while (!sim.over) {
+    const previous = m.round?.result;
     sim.tick();
+    if (!previous && m.round?.result) {
+      if (m.round.result.reason === 'capture') t.captures++;
+      else t.defenses++;
+    }
     t.ticks++;
     const playing = m.phase.is('play');
     for (const e of events.take()) {
@@ -189,7 +194,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
         if (s > 0 && !p.shield && l.shieldEnd < 0) l.shieldEnd = m.ticks;
         if (l.fired < 0 && p.weapon.cool > 0 && m.ticks > l.start + 1) l.fired = m.ticks;
         if (l.seen < 0 && (m.ticks + p.id) % 6 === 0 && m.players.some(o => o.alive && o !== p && (!m.teams || o.team !== p.team) && Math.hypot(o.body.x - p.body.x, o.body.z - p.body.z) < 60 && plain(m, p, o))) l.seen = m.ticks;
-        if (m.onHill && l.trip < 0 && inZone(world.zone, p.body.x, p.body.y, p.body.z)) { l.trip = m.ticks; t.trip.push((m.ticks - l.start) / SEC); t.tripBy[l.gun].push((m.ticks - l.start) / SEC); }
+        if (m.onHill && l.trip < 0 && inZone(m.world.zone, p.body.x, p.body.y, p.body.z)) { l.trip = m.ticks; t.trip.push((m.ticks - l.start) / SEC); t.tripBy[l.gun].push((m.ticks - l.start) / SEC); }
       }
       shield.set(p.id, p.shield);
       if (m.teams && mode === G.TEAM_BATTLE) { t.out[p.team]++; if (baseAt(world, p.body.x, p.body.y, p.body.z)?.side === p.team) t.home[p.team]++; }
@@ -236,6 +241,7 @@ function report(title: string, t: Tally, mode: number) {
   if (t.wading) console.log(`  water        wading ${pct(t.wading, t.living)} of the time alive, ${pct(t.wet, t.ended)} of outs`);
   console.log(`  pacing       to an enemy in sight ${f1(median(t.seen))} s median (${pct(t.unseen, t.lives_)} of lives never), to first firing ${f1(median(t.fired))} s, life ${f1(median(t.length))} s median ${f1(mean(t.length))} mean`);
   console.log(`               outs within 3 s of coming in ${pct(t.early, t.ended)}, within 3 s of the shield ending ${pct(t.bare, t.ended)}; a splat every ${f1(median(t.gaps))} s median, ${f1(mean(t.gaps))} mean; nobody firing for 10 s ${pct(t.quiet, t.play)} of the time`);
+  if (mode === G.ATTACK_DEFEND) console.log(`  rounds       ${t.captures} captured, ${t.defenses} defended`);
   if (G.isHill(mode)) {
     console.log(`  hill         ${G.isTeams(mode) ? `red holds ${pct(t.held[0], t.play)}, blue ${pct(t.held[1], t.play)}, ` : `held ${pct(t.play - t.contested - t.empty, t.play)}, `}contested ${f1(t.contested / t.play * 100)}%, empty ${pct(t.empty, t.play)}; changes hands ${f1(t.changes / t.matches)} times a match`);
     console.log(`               coming in to the hill ${f1(median(t.trip))} s median${G.GUNS.map((g, i) => t.tripBy[i].length ? `, ${g.name} ${f1(median(t.tripBy[i]))}` : '').join('')}`);

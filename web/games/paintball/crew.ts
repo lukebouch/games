@@ -1,4 +1,5 @@
 // Every robot in a match, and what they share: the map's ways, each side's raid, and who hears what.
+import { Orders } from './orders.ts';
 import * as G from './rules.ts';
 import { fits, eyeOf } from '../../engine/body.ts';
 import { type Body } from './physics.ts';
@@ -29,6 +30,7 @@ type Squad = { lead: number; escorts: number[]; guards: number[]; pals: [number,
 
 /** Every robot in a match, and what they share. */
 export class Crew {
+  readonly orders = new Orders();
   readonly m: PaintballMatch;
   readonly rnd: () => number;
   /** The match's skill, before each robot's temper. */
@@ -45,7 +47,7 @@ export class Crew {
   private space: Scratch | null = null;
   private turn = 0;
   /** Shouts on their way to teammates: who hears, when, and where the foe was. */
-  private calls: { to: number; at: number; s: Spot }[] = [];
+  private calls: { hunt?: boolean; to: number; at: number; s: Spot }[] = [];
   constructor(m: PaintballMatch, rnd: () => number) { this.m = m; this.rnd = rnd; this.skill = SKILLS[m.settings.skill] ?? SKILLS[1]; }
   /** The robot playing in a seat, made the first time it is asked for. */
   robot(p: Player) { let r = this.robots.get(p.id); if (!r) this.robots.set(p.id, r = new Robot(this, p.id, p.team)); return r; }
@@ -60,8 +62,13 @@ export class Crew {
   }
   steps(p: Player): Step[] { const r = this.robot(p), k = r.tick(p); return [{ seq: ++r.seq, k }]; }
   /** Robots on `p`'s side within a shout hear a moment later where `o` is. */
-  call(p: Player, o: Player) {
-    for (const q of this.mates(p)) if (isRobot(q.id) && Math.hypot(q.body.x - p.body.x, q.body.z - p.body.z) < SHOUT) this.calls.push({ to: q.id, at: this.m.ticks + G.ticks(0.4 + this.rnd() * 0.8), s: { x: o.body.x, y: o.body.y, z: o.body.z } });
+  call(p: Player, o: Player, alone = false) {
+    const nearby = this.mates(p).filter(q => isRobot(q.id) && Math.hypot(q.body.x - p.body.x, q.body.z - p.body.z) < SHOUT);
+    // One helper closes on the reported position. Only use what the caller noticed.
+    const distance = (q: Player) => Math.hypot(q.body.x - o.body.x, q.body.z - o.body.z);
+    const hunter = alone && !this.m.onHill && !this.m.flags
+      ? nearby.filter(q => q.weapon.gun !== G.SNIPER).sort((a, b) => distance(a) - distance(b))[0] : null;
+    for (const q of nearby) this.calls.push({ hunt: q === hunter, to: q.id, at: this.m.ticks + G.ticks(0.4 + this.rnd() * 0.8), s: { x: o.body.x, y: o.body.y, z: o.body.z } });
   }
   /** Robots on `p`'s side within earshot of their splat hear a moment later where it came from. */
   warn(p: Player, o: Player) {
@@ -108,8 +115,9 @@ export class Crew {
   role(p: Player): Role | null {
     const m = this.m;
     if (!m.flags || !m.teams || p.team < 0 || p.team > 1) return null;
+    const carrier = m.flags.list[1 - p.team].by;
     let s = this.squads[p.team];
-    if (!s || m.ticks - s.at >= G.ticks(1) || !m.find(s.lead)?.alive) s = this.squads[p.team] = this.squad(p.team as 0 | 1, s);
+    if (!s || m.ticks - s.at >= G.ticks(1) || !m.find(s.lead)?.alive || carrier && carrier !== s.lead) s = this.squads[p.team] = this.squad(p.team as 0 | 1, s);
     const pal = s.pals.find(([r]) => r === p.id);
     return p.id === s.lead ? { kind: 'lead', with: 0 } : s.escorts.includes(p.id) ? { kind: 'escort', with: s.lead } : pal ? { kind: 'escort', with: pal[1] } : s.guards.includes(p.id) ? { kind: 'guard', with: 0 } : null;
   }
@@ -120,7 +128,7 @@ export class Crew {
    */
   private squad(team: 0 | 1, was: Squad | null): Squad {
     const m = this.m, fl = m.flags!, theirs = fl.list[1 - team], stand = fl.stands[team];
-    const bots = m.players.filter(o => o.alive && o.team === team && isRobot(o.id)), far = (o: Player, s: Spot) => Math.hypot(o.body.x - s.x, o.body.z - s.z);
+    const bots = m.players.filter(o => o.alive && o.team === team && isRobot(o.id) && !this.orders.current(this, o)), far = (o: Player, s: Spot) => Math.hypot(o.body.x - s.x, o.body.z - s.z);
     const keep = (l: number[] | undefined, by: (o: Player) => number, n: number, not: number[]) => {
       const free = bots.filter(o => !not.includes(o.id));
       const kept = free.filter(o => l?.includes(o.id)).slice(0, n), rest = free.filter(o => !kept.includes(o)).sort((p, q) => by(p) - by(q));
@@ -130,7 +138,7 @@ export class Crew {
     let lead = held?.alive && held.team === team ? held : undefined;
     if (!lead) {
       const old = was && m.find(was.lead);
-      lead = old?.alive && old.team === team && isRobot(old.id) ? old : undefined;
+      lead = old && bots.includes(old) ? old : undefined;
     }
     // The one leading it out, whoever was going with them nearest the flag takes over, so the raid goes on from where it got to.
     if (!lead && was) lead = bots.filter(o => was.escorts.includes(o.id)).sort((p, q) => far(p, theirs) - far(q, theirs))[0];
@@ -213,7 +221,7 @@ export class Crew {
   }
   tick() {
     const m = this.m;
-    if (this.calls.length) this.calls = this.calls.filter(c => { if (c.at > m.ticks) return true; const q = m.find(c.to); if (q?.alive && isRobot(q.id) && m.phase.is('play')) this.robot(q).told(q, c.s); return false; });
+    if (this.calls.length) this.calls = this.calls.filter(c => { if (c.at > m.ticks) return true; const q = m.find(c.to); if (q?.alive && isRobot(q.id) && m.phase.is('play')) this.robot(q).told(q, c.s, c.hunt); return false; });
     // Not learnt before the countdown, the map is learnt in bigger pieces during it.
     if (!this.guide) { this.guide = guideOf(m.world, m.phase.is('ready') ? READY : LEARN); return; }
     this.traffic ??= new Traffic(m.world.w, m.world.d);

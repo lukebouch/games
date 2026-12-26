@@ -3,7 +3,7 @@ import type { Surroundings } from '../surroundings.ts';
 import type { Palette } from '../world.ts';
 import type { Opening, RailGap, Side } from './shapes.ts';
 
-type DigOptions = { depth?: number; c?: string };
+export type DigOptions = { depth?: number; c?: string };
 export type TunnelOptions = DigOptions & {
   /** Width, an even number. */
   w?: number;

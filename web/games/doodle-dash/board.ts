@@ -1,6 +1,7 @@
 // The canvas: what the server says is drawn on it, and what you are drawing, put there at once.
 import type { Brush } from './brush.ts';
-import { CanvasSync, clearCanvas, drawStrokeSegment, floodFill } from './canvas.ts';
+import { CanvasSync, clearCanvas, drawStrokeSegment } from './canvas.ts';
+import { floodFill } from './fill.ts';
 import { CANVAS_H, CANVAS_W, type Input, type View } from './rules.ts';
 import { clamp } from '../../kit/math.ts';
 import { el } from '../../kit/ui/dom.ts';

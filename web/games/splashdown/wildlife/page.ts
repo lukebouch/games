@@ -130,7 +130,7 @@ function one(k: Kind, i: number, q: Doing, x: number, z: number, yaw: number, de
   for (let s = Math.max(0, q.at - 1.5); s <= q.at; s += 1 / 30) {
     where(null, k.needs, k.pace, q.act, i, s * 60, drawnAt);
     drawnAt.y = drawnAt.off ? 1 : 0;
-    settle(d, null, k, drawnAt, q.act, i, q.look ?? PLAIN, t + s, 1 / 30);
+    settle({ d, k, at: drawnAt, act: q.act, look: q.look ?? PLAIN }, null, i, t + s, 1 / 30);
   }
   pose.far = detail;
   pose.wet = q.wet ?? 0;

@@ -13,6 +13,7 @@ import {
   FLY,
   GO,
   HIDE,
+  LEAP,
   LOOK,
   PERCH,
   SLEEP,
@@ -100,91 +101,116 @@ export const pose: Pose = {
     return Math.abs(y) > 1.3 ? 0 : y / size;
   },
 };
-/** Eases it toward what it is doing now, `dt` seconds on, and fills in `pose`. `t` is as in Stage.now. */
-export function settle(
-  d: Drawn,
-  l: Land | null,
-  k: Kind,
-  a: At,
-  act: Act,
-  n: number,
-  look: number,
-  t: number,
-  dt: number,
-) {
-  const p = pose;
-  const what = act[0];
-  const still = a.rest >= 0;
-  const there = still && a.rest > 0.5;
-  const fresh = !d.seen;
-  const ease = (rate: number) => (fresh ? 1 : 1 - Math.exp(-dt * rate));
+/** One to draw: what it is at and where that has it, and how it was drawn last. */
+type Doer = { readonly k: Kind; readonly look: number; readonly act: Act; readonly at: At; readonly d: Drawn };
+/** How much of the way each goes toward what it is to be in one go, by how fast it does, at first all of it. */
+let fresh = false;
+let step = 0;
+const ease = (rate: number) => (fresh ? 1 : 1 - Math.exp(-step * rate));
+const toward = (from: number, to: number, rate: number) => from + (to - from) * ease(rate);
+/** What it did this frame: how fast it turned, in radians a second, and how fast it rose, in metres a second. */
+const did = { spin: 0, rise: 0 };
+
+/**
+ * Eases it toward what it is doing now, `dt` seconds on, and fills in `pose`. `n` is which of them it is, and `t` is as
+ * in Stage.now.
+ */
+export function settle(b: Doer, l: Land | null, n: number, t: number, dt: number) {
+  const { d } = b;
+  const { off, rest } = b.at;
+  const aloft = (b.act[0] === FLY ? off > 0.25 : off > 0) && b.act[0] !== LEAP;
+  fresh = !d.seen;
+  step = dt;
   ground = l;
   under = d;
-  kind = k;
-  size = look === YOUNG ? SMALL : 1;
+  kind = b.k;
+  size = b.look === YOUNG ? SMALL : 1;
+  describe(b, n, t);
+  follow(b, aloft);
+  hold(b, rest > 0.5);
+  if (rest < 0) d.gait = gaitOf(b.act[0]);
+  tilt(b, aloft);
+  d.seen = true;
+  copy(d);
+  const c = l ? cellAt(l, d.x, d.z) : -1;
+  pose.wet = l && !off && depthAt(l, c) > 0.1 ? Math.max(0, l.water[c] - d.y) : 0;
+  sin = Math.sin(d.yaw);
+  cos = Math.cos(d.yaw);
+}
+/** What is so whatever it was at before. */
+function describe({ look, act, at }: Doer, n: number, t: number) {
+  const p = pose;
   p.n = n;
   p.look = look;
-  p.act = what;
-  p.rest = a.rest;
+  p.act = act[0];
+  p.rest = at.rest;
   p.t = t;
-  p.off = a.off;
-  p.v = a.v / size;
-  p.s = a.s / size;
-  const air = what === FLY ? a.off > 0.25 : a.off > 0;
-  const aloft = air && what !== 10;
-  const yaw = Math.atan2(-a.dx, -a.dz);
-  const was = d.yaw;
+  p.off = at.off;
+  p.v = at.v / size;
+  p.s = at.s / size;
+}
+/** Where it is it is, but for a step up or down, or a change of mind, which it is a moment about. */
+function follow({ d, at }: Doer, aloft: boolean) {
+  const yaw0 = d.yaw;
   const y0 = d.y;
-  // Where it is it is, but for a step up or down, or a change of mind, which it is a moment about.
-  const jump = Math.hypot(a.x - d.x, a.z - d.z);
-  const slide = jump > 6 ? 1 : ease(jump > 0.8 ? 14 : 30);
-  d.x += (a.x - d.x) * slide;
-  d.z += (a.z - d.z) * slide;
-  d.y += (a.y - d.y) * (jump > 6 ? 1 : ease(a.off ? 30 : 13));
-  d.yaw = angle(d.yaw + angle(yaw - d.yaw) * ease(aloft ? 6 : a.v > 5 ? 9 : 5.5));
-  const spin = dt > 0 && !fresh ? angle(d.yaw - was) / dt : 0;
-  const rise = dt > 0 && !fresh ? (d.y - y0) / dt : 0;
-  const lifts = nowAndThen(p, 6.7, 1.8, 1) > 0;
-  const eats = GRAZES.includes(k.name) ? !lifts : SNIFFS.includes(k.name) ? nowAndThen(p, 7.9, 2.6, 1) > 0 : false;
-  const to = (
-    of: 'down' | 'lie' | 'alert' | 'warn' | 'spread' | 'go' | 'turn' | 'lean' | 'climb',
-    v: number,
-    rate: number,
-  ) => {
-    d[of] += (v - d[of]) * ease(rate);
-  };
-  to(
-    'down',
-    there && ((what === CALM && eats) || (what === DRINK && a.rest % 6.5 < 4.6) || (what === GO && eats)) ? 1 : 0,
-    3.2,
-  );
-  to('lie', what === SLEEP && there ? 1 : 0, 2.4);
-  to(
-    'alert',
-    what === LOOK || (what === PERCH && k.name === 'macaw' && lifts) ? 1 : what === BOLT || what === BALL ? 0.6 : 0,
-    7,
-  );
-  to('warn', what === WARN && a.rest > 0 ? 1 : what === CHARGE ? 0.75 : 0, 6);
-  to('spread', aloft ? 1 : 0, 9);
-  to('go', still || what === FLY ? 0 : clamp01(a.v / (paceOf(k.pace, what) * 0.55)), 14);
-  if (!still) d.gait = what === GO ? 1 : what === BOLT || what === CHARGE || what === HIDE ? 2 : 0;
-  // Looks about with its head while the rest of it stands.
-  to(
-    'turn',
-    what === LOOK
-      ? angle(yaw - d.yaw)
-      : there && d.down < 0.5 && what !== SLEEP
-        ? Math.sin(t * 0.7 + n * 2.3) * 0.6 * (what === CALM || what === PERCH || what === GO ? 1 : 0.2)
-        : 0,
-    4,
-  );
-  to(
-    'lean',
-    aloft ? Math.max(-0.75, Math.min(0.75, spin * 0.45)) : a.v > 5 ? Math.max(-0.18, Math.min(0.18, spin * 0.07)) : 0,
-    5,
-  );
-  to('climb', a.off ? Math.max(-0.7, Math.min(0.7, Math.atan2(rise, Math.max(3, a.v)))) : 0, 7);
-  d.seen = true;
+  const jump = Math.hypot(at.x - d.x, at.z - d.z);
+  const leaps = jump > 6;
+  const slide = leaps ? 1 : ease(jump > 0.8 ? 14 : 30);
+  d.x += (at.x - d.x) * slide;
+  d.z += (at.z - d.z) * slide;
+  d.y += (at.y - d.y) * (leaps ? 1 : ease(at.off ? 30 : 13));
+  const turns = at.v > 5 ? 9 : 5.5;
+  d.yaw = angle(d.yaw + angle(Math.atan2(-at.dx, -at.dz) - d.yaw) * ease(aloft ? 6 : turns));
+  const moves = step > 0 && !fresh;
+  did.spin = moves ? angle(d.yaw - yaw0) / step : 0;
+  did.rise = moves ? (d.y - y0) / step : 0;
+}
+/** Those acts it eats at, if its kind does, once it is `there`. */
+const EATS: ReadonlySet<number> = new Set([CALM, GO]);
+const ALERT: Readonly<Record<number, number>> = { [LOOK]: 1, [BOLT]: 0.6, [BALL]: 0.6 };
+const WARNS: Readonly<Record<number, number>> = { [WARN]: 1, [CHARGE]: 0.75 };
+/** How it holds its head and its body. */
+function hold({ d, at, act, k }: Doer, there: boolean) {
+  const [what] = act;
+  const lifts = nowAndThen(pose, 6.7, 1.8, 1) > 0;
+  const down = there && ((EATS.has(what) && eats(k, lifts)) || (what === DRINK && at.rest % 6.5 < 4.6));
+  const perks = what === PERCH && k.name === 'macaw' && lifts;
+  const paws = what !== WARN || at.rest > 0;
+  d.down = toward(d.down, down ? 1 : 0, 3.2);
+  d.lie = toward(d.lie, what === SLEEP && there ? 1 : 0, 2.4);
+  d.alert = toward(d.alert, perks ? 1 : (ALERT[what] ?? 0), 7);
+  d.warn = toward(d.warn, paws ? (WARNS[what] ?? 0) : 0, 6);
+  const goes = at.rest < 0 && what !== FLY;
+  d.go = toward(d.go, goes ? clamp01(at.v / (paceOf(k.pace, what) * 0.55)) : 0, 14);
+}
+/** Whether its kind has its head down now, those that graze but for `lifts`. */
+function eats(k: Kind, lifts: boolean): boolean {
+  if (GRAZES.includes(k.name)) return !lifts;
+  return SNIFFS.includes(k.name) && nowAndThen(pose, 7.9, 2.6, 1) > 0;
+}
+/** Which of its gaits goes with an act, as gaits.ts counts them. */
+function gaitOf(what: number): number {
+  if (what === GO) return 1;
+  return what === BOLT || what === CHARGE || what === HIDE ? 2 : 0;
+}
+const within = (most: number, v: number) => Math.max(-most, Math.min(most, v));
+/** How it spreads its wings, leans into a turn, and looks about with its head while the rest of it stands. */
+function tilt({ d, at }: Doer, aloft: boolean) {
+  d.spread = toward(d.spread, aloft ? 1 : 0, 9);
+  d.turn = toward(d.turn, glance(d, at), 4);
+  const lean = at.v > 5 ? within(0.18, did.spin * 0.07) : 0;
+  d.lean = toward(d.lean, aloft ? within(0.75, did.spin * 0.45) : lean, 5);
+  d.climb = toward(d.climb, at.off ? within(0.7, Math.atan2(did.rise, Math.max(3, at.v))) : 0, 7);
+}
+function glance(d: Drawn, at: At): number {
+  const { act: what, t, n } = pose;
+  if (what === LOOK) return angle(Math.atan2(-at.dx, -at.dz) - d.yaw);
+  if (at.rest <= 0.5 || d.down >= 0.5 || what === SLEEP) return 0;
+  const far = what === CALM || what === PERCH || what === GO ? 1 : 0.2;
+  return Math.sin(t * 0.7 + n * 2.3) * 0.6 * far;
+}
+function copy(d: Drawn) {
+  const p = pose;
   p.down = d.down;
   p.lie = d.lie;
   p.alert = d.alert;
@@ -195,8 +221,4 @@ export function settle(
   p.turn = d.turn;
   p.lean = d.lean;
   p.climb = d.climb;
-  const c = l ? cellAt(l, d.x, d.z) : -1;
-  p.wet = l && !a.off && depthAt(l, c) > 0.1 ? Math.max(0, l.water[c] - d.y) : 0;
-  sin = Math.sin(d.yaw);
-  cos = Math.cos(d.yaw);
 }

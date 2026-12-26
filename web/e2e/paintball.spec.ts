@@ -187,8 +187,7 @@ test('a lighting they chose that is too slow is lowered a step at a time, only w
   expect(await chosen()).toBe('"Medium"');
 });
 
-// On a Mac's graphics card, headless Chromium has WebGPU, and refuses one of Ultra's shaders there.
-test('saved Ultra renders Lantern Express at night without fetching daylight', { tag: '@software' }, async ({ visit }) => {
+test('saved Ultra renders Lantern Express at night without fetching daylight', async ({ visit }) => {
   const g = await visit('Host', { viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];
   g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });

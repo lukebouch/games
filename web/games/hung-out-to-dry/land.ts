@@ -175,7 +175,7 @@ export const LIGHT = { x: 78, z: 419, y: ground(78, 419) - 0.4 };
  * A boathouse at the water's edge, and the jetty beside it. `yaw` is the way out to sea, and `far` how far the jetty
  * goes.
  */
-type Quay = { x: number; y: number; z: number; yaw: number; far: number };
+export type Quay = { x: number; y: number; z: number; yaw: number; far: number };
 let harbour: Quay[] | null = null;
 export function quays(): Quay[] {
   if (harbour) return harbour;

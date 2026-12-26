@@ -13,7 +13,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import * as look from './look.ts';
-import { FAR, NEAR, Painting, grain, painted, weather } from './paint.ts';
+import { grain } from './grain.ts';
+import { painted, weather } from './paint.ts';
+import { FAR, NEAR, Painting } from './painting.ts';
 import { V } from '../plane/parts.ts';
 import { Hangar } from '../plane/hangar.ts';
 import { Heavens } from './heavens.ts';
@@ -167,7 +169,7 @@ export class World {
       this.hoops.beam,
       ...this.puffs.hidden,
       ...this.strokes.hidden,
-      ...this.island!.woods,
+      ...this.island!.trees,
       ...this.village!.still,
     ];
     const was = all.map(o => [o.visible, o.frustumCulled] as const);

@@ -2,7 +2,8 @@
 import * as sounds from './sounds.ts';
 import { loops, motor, parts, quiet, type Engine } from './engine.ts';
 import { FAR, carried, doppler, gap, side } from './hearing.ts';
-import { FLOCKS, PASTURES } from '../scene/creatures.ts';
+import { FLOCKS } from '../scene/gulls.ts';
+import { PASTURES } from '../scene/sheep.ts';
 import { streams } from '../scene/grounds.ts';
 import { CHURCH, beams, ground, spots, stouts } from '../land.ts';
 import { CALM, OPENING, Tension, intensity, tailing, type Flyer } from './tension.ts';

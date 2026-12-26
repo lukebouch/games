@@ -14,46 +14,56 @@ import { rng } from '../land.ts';
 
 /** Which way the wind blows, as the clouds go. */
 const WIND = 'vec3(-.9, 0., -.42)';
+type Spot = readonly [x: number, y: number, z: number];
+/** Smoke rises and thins, spray leaps from the water, and rings go out over it. */
+const SMOKE = 0;
+const SPRAY = 1;
+const RING = 2;
+/** When in its round it begins, how many seconds that takes, how big it is, and which of those it is. */
+type Own = [phase: number, life: number, size: number, kind: number];
+const PUFFS = 20;
+/** Where each puff comes from, and what is its own, one after another. `flues` is where chimneys end. */
+function puffs(flues: readonly Spot[]) {
+  const spots: number[] = [];
+  const own: number[] = [];
+  const puff = (at: Spot, its: Own) => {
+    spots.push(...at);
+    own.push(...its);
+  };
+  const random = rng(4);
+  for (const flue of flues) {
+    const life = 7 + random() * 3;
+    const size = 0.7 + random() * 0.45;
+    const from = random();
+    for (let i = 0; i < PUFFS; i++) puff(flue, [from + i / PUFFS, life, size, SMOKE]);
+  }
+  for (const { pts, wide } of streams()) {
+    const [x, z] = pts[pts.length - 1];
+    const near = (y: number, by: number): Spot => [x + (random() - 0.5) * by, y, z + (random() - 0.5) * by];
+    for (let i = 0; i < 12; i++) puff(near(0.2, 9 * wide), [random(), 1.5 + random(), 1.6 + 2.2 * wide, SPRAY]);
+    for (let i = 0; i < 5; i++) puff(near(0.16, 3), [i / 5, 6, 10 * wide, RING]);
+  }
+  return { spots, own };
+}
 export class Smoke {
   private trash: { dispose(): void }[] = [];
-  /** `flues` is where chimneys end. */
   constructor(
     scene: Scene,
-    flues: readonly (readonly [number, number, number])[],
+    flues: readonly Spot[],
     shade: DataTexture,
     time: { value: number },
     noise: { value: unknown },
   ) {
-    const at: number[] = [];
-    const own: number[] = [];
-    const r = rng(4);
-    const PUFFS = 20;
-    const puff = (x: number, y: number, z: number, phase: number, life: number, size: number, kind: number) => {
-      at.push(x, y, z);
-      own.push(phase, life, size, kind);
-    };
-    for (const [x, y, z] of flues) {
-      const life = 7 + r() * 3;
-      const size = 0.7 + r() * 0.45;
-      const from = r();
-      for (let i = 0; i < PUFFS; i++) puff(x, y, z, from + i / PUFFS, life, size, 0);
-    }
-    for (const { pts, wide } of streams()) {
-      const [x, z] = pts[pts.length - 1];
-      for (let i = 0; i < 12; i++)
-        puff(x + (r() - 0.5) * 9 * wide, 0.2, z + (r() - 0.5) * 9 * wide, r(), 1.5 + r(), 1.6 + 2.2 * wide, 1);
-      // Rings going out over the water.
-      for (let i = 0; i < 5; i++) puff(x + (r() - 0.5) * 3, 0.16, z + (r() - 0.5) * 3, i / 5, 6, 10 * wide, 2);
-    }
+    const { spots, own } = puffs(flues);
     const g = new InstancedBufferGeometry();
     const flat = new PlaneGeometry(2, 2);
     g.index = flat.index;
     g.setAttribute('position', flat.attributes.position);
     g.setAttribute('normal', flat.attributes.normal);
-    g.setAttribute('at', new InstancedBufferAttribute(new Float32Array(at), 3));
+    g.setAttribute('at', new InstancedBufferAttribute(new Float32Array(spots), 3));
     g.setAttribute('own', new InstancedBufferAttribute(new Float32Array(own), 4));
-    g.instanceCount = at.length / 3;
-    const mat = painted({
+    g.instanceCount = spots.length / 3;
+    const paint = painted({
       soft: true,
       shade: { value: shade },
       uniforms: { time, noise },
@@ -77,11 +87,11 @@ else if (vPuff.w >= 1. && vAt.y < vPuff.x * vPuff.x * 1.4 + n * 2.5) discard;
 // Lumps in the light, as it falls across anything this flat in a straight line.
 diffuseColor.rgb = (vPuff.w < 1. ? vec3(1., .88, .78) : vec3(1., .95, .9)) * (1. + clamp(n, -.2, .2) * 1.3);`,
     });
-    const m = new Mesh(g, mat);
-    m.frustumCulled = false;
-    m.renderOrder = 1;
-    scene.add(m);
-    this.trash.push(g, flat, mat);
+    const mesh = new Mesh(g, paint);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1;
+    scene.add(mesh);
+    this.trash.push(g, flat, paint);
   }
   dispose() {
     for (const t of this.trash) t.dispose();

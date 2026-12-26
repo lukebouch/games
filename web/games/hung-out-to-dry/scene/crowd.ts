@@ -6,12 +6,16 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   type BufferGeometry,
+  type InterleavedBufferAttribute,
   type Scene,
 } from 'three';
 import { painted } from './paint.ts';
 
 /** What is painted this is a color of each one's own. */
 export const DYED = '#ff00ff';
+/** Whether the `i`th corner is painted that. */
+export const dyed = (colors: BufferAttribute | InterleavedBufferAttribute, i: number) =>
+  colors.getX(i) > 0.99 && colors.getY(i) < 0.01;
 export class Crowd {
   readonly mesh: InstancedMesh;
   /** A few numbers for each, that say how it is to be drawn. */

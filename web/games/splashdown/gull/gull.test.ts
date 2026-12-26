@@ -65,7 +65,7 @@ function setup(ids = [1, 2]) {
 
 test('someone who is out can be a gull with Jump, and stop, but nobody who is still in', () => {
   const { m, go, out, gull } = setup();
-  go(0.2, { b: K.JUMP });
+  go(0.2, { b: JUMP });
   assert.equal(gull(), null);
   // Still holding it from when they were hit, or too soon to have seen who did it.
   out();
@@ -77,7 +77,7 @@ test('someone who is out can be a gull with Jump, and stop, but nobody who is st
   go(1.5);
   assert.equal(gull(), null);
   assert.equal(m.viewFor(1).gullWait, undefined);
-  go(0.1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
   assert.equal(gull()?.id, 1);
   go(1);
   go(0.1, { b: GADGET });
@@ -411,7 +411,7 @@ test('a flock keeps its haul through watching and reconnecting, and cannot keep 
   const { m, go, out } = setup([1, 2, 3]);
   out();
   go(2);
-  go(0.1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
   const [x, y, z] = m.view().fries!;
   // Two eliminated players fly through the same helping in one tick.
   const other = m.find(3)!;
@@ -421,10 +421,10 @@ test('a flock keeps its haul through watching and reconnecting, and cannot keep 
   const part = m.parts.find(p => p.after)!;
   for (const id of [1, 3]) {
     const p = m.find(id)!;
-    if (id === 1) part.after!(p, { ...K.IDLE, b: K.GADGET });
+    if (id === 1) part.after!(p, { ...IDLE, b: GADGET });
     Object.assign(p.body, { x, y, z });
-    part.after!(p, K.IDLE);
-    part.after!(p, { ...K.IDLE, b: K.JUMP });
+    part.after!(p, IDLE);
+    part.after!(p, { ...IDLE, b: JUMP });
   }
   assert.equal(m.view().gulls!.length, 2 * GULL);
   assert.equal(m.viewFor(1).flock, 1);

@@ -7,10 +7,11 @@ import { SKILLS, easeOn } from './robot.ts';
 import { plain } from './sight.ts';
 import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from '../../engine/robots/temper.ts';
 import { guideOf } from '../../engine/nav.ts';
+import { newBody } from './physics.ts';
 import { fieldFor } from './ring.ts';
 import { worldOf } from './maps/index.ts';
 import { type Kind } from './plan.ts';
-import { crewOf, learn, setup, yard, yawOf } from './testing/robots.ts';
+import { crewOf, learn, open, setup, yard, yawOf } from './testing/robots.ts';
 import { seeded } from './testing/match.ts';
 
 /**

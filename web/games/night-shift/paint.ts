@@ -5,97 +5,31 @@ import type { Museum, Vec } from './map.ts';
 
 type Ctx = CanvasRenderingContext2D;
 const INK = '#191427';
+const GOLD = '#d8b45f';
 const FLOORS = ['#8a5a46', '#4f6a78', '#6d5b86', '#7a6a42', '#4f7460', '#865368', '#5d6286'];
 
 /** The building with nothing in it, the same for every player. */
 export function paintMuseum(g: Ctx, m: Museum) {
-  const { box, disc } = pen(g);
+  const { box } = pen(g);
   for (let y = 0; y < m.H; y++) {
     for (let x = 0; x < m.W; x++) {
-      if (m.wall(x, y)) continue;
-      const room = m.galleryAt({ x: x + 0.5, y: y + 0.5 });
-      const base = FLOORS[room < 0 ? 6 : room % FLOORS.length];
-      const v = hash(y * m.W + x) * 0.07;
-      // Herringbone floorboards.
-      box(x, y, 1.02, 1.02, shade(base, (x + y) % 2 ? v : -0.06 - v));
-      g.strokeStyle = '#0002';
-      g.lineWidth = 0.03;
-      for (let i = 1; i < 3; i++) {
-        g.beginPath();
-        if ((x + y) % 2) {
-          g.moveTo(x + i / 3, y);
-          g.lineTo(x + i / 3, y + 1);
-        } else {
-          g.moveTo(x, y + i / 3);
-          g.lineTo(x + 1, y + i / 3);
-        }
-        g.stroke();
-      }
+      if (!m.wall(x, y)) paintFloor(g, m, x, y);
     }
   }
   for (let y = 0; y < m.H; y++) {
     for (let x = 0; x < m.W; x++) {
       if (!m.wall(x, y)) continue;
       box(x, y, 1.01, 1.01, '#3a2c54');
-      if (!m.wall(x, y + 1) && y + 1 < m.H) {
-        // A wall seen from the front: plaster, a gold rail, and a portrait now and then.
-        box(x, y + 0.25, 1.01, 0.75, '#b3a2bd');
-        box(x, y + 0.25, 1.01, 0.07, '#d8b45f');
-        box(x, y + 0.9, 1.01, 0.1, '#5c4668');
-        if (hash(x * 31 + y * 7) > 0.55) {
-          box(x + 0.22, y + 0.38, 0.56, 0.45, '#d8b45f');
-          box(x + 0.27, y + 0.43, 0.46, 0.35, shade(FLOORS[(x + y) % 7], -0.3));
-          disc(x + 0.5, y + 0.63, 0.11, '#9a96a6');
-          disc(x + 0.41, y + 0.54, 0.045, '#9a96a6');
-          disc(x + 0.59, y + 0.54, 0.045, '#9a96a6');
-          box(x + 0.4, y + 0.59, 0.2, 0.05, INK);
-        }
-      }
+      if (!m.wall(x, y + 1) && y + 1 < m.H) paintWallFront(g, x, y);
     }
   }
-  for (const e of m.exits) {
-    const side = e.x < 1 || e.x > m.W - 1;
-    box(e.x - 0.5, e.y - 0.5, 1, 1, '#1f3b33');
-    for (let i = 0; i < 4; i++)
-      box(
-        e.x - 0.42 + (side ? i * 0.22 : 0),
-        e.y - 0.42 + (side ? 0 : i * 0.22),
-        side ? 0.1 : 0.84,
-        side ? 0.84 : 0.1,
-        '#5ad08f',
-      );
-  }
-  for (const p of m.plinths) {
-    g.fillStyle = '#0003';
-    g.beginPath();
-    g.ellipse(p.x, p.y + 0.4, 0.5, 0.16, 0, 0, 7);
-    g.fill();
-    box(p.x - 0.36, p.y - 0.05, 0.72, 0.5, '#a79d99');
-    box(p.x - 0.36, p.y - 0.05, 0.1, 0.5, '#bdb3ad');
-    box(p.x - 0.12, p.y + 0.12, 0.24, 0.12, '#d8b45f');
-    box(p.x - 0.44, p.y - 0.24, 0.88, 0.24, '#d3cac2');
-    box(p.x - 0.44, p.y + 0.36, 0.88, 0.1, '#8f8683');
-  }
-  for (const c of m.cases) {
-    g.fillStyle = '#0003';
-    g.beginPath();
-    g.ellipse(c.x, c.y + 0.42, 0.5, 0.14, 0, 0, 7);
-    g.fill();
-    box(c.x - 0.42, c.y + 0.02, 0.84, 0.43, '#5c2740');
-    box(c.x - 0.42, c.y + 0.02, 0.84, 0.07, '#d8b45f');
-    box(c.x - 0.42, c.y + 0.38, 0.84, 0.07, '#d8b45f');
-    box(c.x - 0.38, c.y - 0.42, 0.76, 0.44, '#7b3350');
-    g.strokeStyle = '#cfe7f5aa';
-    g.lineWidth = 0.035;
-    g.strokeRect(c.x - 0.38, c.y - 0.42, 0.76, 0.44);
-  }
+  for (const e of m.exits) paintExit(g, e, e.x < 1 || e.x > m.W - 1);
+  for (const p of m.plinths) paintPlinth(g, p);
+  for (const c of m.cases) paintCase(g, c);
   if (m.jail.length) {
-    const x0 = Math.min(...m.jail.map(p => p.x)) - 0.5;
-    const y0 = Math.min(...m.jail.map(p => p.y)) - 0.5;
-    const w = Math.max(...m.jail.map(p => p.x)) + 0.5 - x0;
-    const h = Math.max(...m.jail.map(p => p.y)) + 0.5 - y0;
-    box(x0, y0, w, h, '#4a4656');
-    box(x0 + 0.1, y0 + 0.1, w - 0.2, h - 0.2, '#6a6476');
+    const { x, y, w, h } = jailOf(m);
+    box(x, y, w, h, '#4a4656');
+    box(x + 0.1, y + 0.1, w - 0.2, h - 0.2, '#6a6476');
   }
   g.strokeStyle = '#f5c65a88';
   g.lineWidth = 0.05;
@@ -103,16 +37,106 @@ export function paintMuseum(g: Ctx, m: Museum) {
   g.strokeRect(m.door.x - 0.4, m.door.y - 0.4, 0.8, 0.8);
   g.setLineDash([]);
 }
+
+/** Herringbone floorboards, in the gallery's own color. */
+function paintFloor(g: Ctx, m: Museum, x: number, y: number) {
+  const { box } = pen(g);
+  const room = m.galleryAt({ x: x + 0.5, y: y + 0.5 });
+  const base = FLOORS[room < 0 ? 6 : room % FLOORS.length];
+  const upright = (x + y) % 2;
+  const v = hash(y * m.W + x) * 0.07;
+  box(x, y, 1.02, 1.02, shade(base, upright ? v : -0.06 - v));
+  g.strokeStyle = '#0002';
+  g.lineWidth = 0.03;
+  for (let i = 1; i < 3; i++) {
+    g.beginPath();
+    if (upright) {
+      g.moveTo(x + i / 3, y);
+      g.lineTo(x + i / 3, y + 1);
+    } else {
+      g.moveTo(x, y + i / 3);
+      g.lineTo(x + 1, y + i / 3);
+    }
+    g.stroke();
+  }
+}
+
+/** A wall seen from the front: plaster, a gold rail, and a portrait now and then. */
+function paintWallFront(g: Ctx, x: number, y: number) {
+  const { box, disc } = pen(g);
+  box(x, y + 0.25, 1.01, 0.75, '#b3a2bd');
+  box(x, y + 0.25, 1.01, 0.07, GOLD);
+  box(x, y + 0.9, 1.01, 0.1, '#5c4668');
+  if (hash(x * 31 + y * 7) <= 0.55) return;
+  box(x + 0.22, y + 0.38, 0.56, 0.45, GOLD);
+  box(x + 0.27, y + 0.43, 0.46, 0.35, shade(FLOORS[(x + y) % 7], -0.3));
+  disc(x + 0.5, y + 0.63, 0.11, '#9a96a6');
+  disc(x + 0.41, y + 0.54, 0.045, '#9a96a6');
+  disc(x + 0.59, y + 0.54, 0.045, '#9a96a6');
+  box(x + 0.4, y + 0.59, 0.2, 0.05, INK);
+}
+
+/** A green grating, its bars running the way out. */
+function paintExit(g: Ctx, e: Vec, atSide: boolean) {
+  const { box } = pen(g);
+  box(e.x - 0.5, e.y - 0.5, 1, 1, '#1f3b33');
+  for (let i = 0; i < 4; i++) {
+    if (atSide) box(e.x - 0.42 + i * 0.22, e.y - 0.42, 0.1, 0.84, '#5ad08f');
+    else box(e.x - 0.42, e.y - 0.42 + i * 0.22, 0.84, 0.1, '#5ad08f');
+  }
+}
+
+function paintPlinth(g: Ctx, p: Vec) {
+  const { box } = pen(g);
+  paintShadow(g, p, 0.4, 0.16);
+  box(p.x - 0.36, p.y - 0.05, 0.72, 0.5, '#a79d99');
+  box(p.x - 0.36, p.y - 0.05, 0.1, 0.5, '#bdb3ad');
+  box(p.x - 0.12, p.y + 0.12, 0.24, 0.12, GOLD);
+  box(p.x - 0.44, p.y - 0.24, 0.88, 0.24, '#d3cac2');
+  box(p.x - 0.44, p.y + 0.36, 0.88, 0.1, '#8f8683');
+}
+
+function paintCase(g: Ctx, c: Vec) {
+  const { box } = pen(g);
+  paintShadow(g, c, 0.42, 0.14);
+  box(c.x - 0.42, c.y + 0.02, 0.84, 0.43, '#5c2740');
+  box(c.x - 0.42, c.y + 0.02, 0.84, 0.07, GOLD);
+  box(c.x - 0.42, c.y + 0.38, 0.84, 0.07, GOLD);
+  box(c.x - 0.38, c.y - 0.42, 0.76, 0.44, '#7b3350');
+  g.strokeStyle = '#cfe7f5aa';
+  g.lineWidth = 0.035;
+  g.strokeRect(c.x - 0.38, c.y - 0.42, 0.76, 0.44);
+}
+
+function paintShadow(g: Ctx, p: Vec, below: number, height: number) {
+  g.fillStyle = '#0003';
+  g.beginPath();
+  g.ellipse(p.x, p.y + below, 0.5, height, 0, 0, 7);
+  g.fill();
+}
+
+/** The square of floor the jail takes up. */
+function jailOf(m: Museum) {
+  const xs = m.jail.map(p => p.x);
+  const ys = m.jail.map(p => p.y);
+  const x = Math.min(...xs) - 0.5;
+  const y = Math.min(...ys) - 0.5;
+  return { x, y, w: Math.max(...xs) + 0.5 - x, h: Math.max(...ys) + 0.5 - y };
+}
+
 export function paintBars(g: Ctx, m: Museum, shake: number) {
   if (!m.jail.length) return;
   const { box } = pen(g);
-  const x0 = Math.min(...m.jail.map(p => p.x)) - 0.5;
-  const y0 = Math.min(...m.jail.map(p => p.y)) - 0.5;
-  const w = Math.max(...m.jail.map(p => p.x)) + 0.5 - x0;
-  const h = Math.max(...m.jail.map(p => p.y)) + 0.5 - y0;
-  for (let i = 0; i <= 6; i++) box(x0 + ((w - 0.07) * i) / 6 + shake, y0, 0.07, h, '#23202c');
-  box(x0, y0 - 0.04, w, 0.12, '#35313f');
-  box(x0, y0 + h - 0.1, w, 0.14, '#35313f');
+  const { x, y, w, h } = jailOf(m);
+  for (let i = 0; i <= 6; i++) box(x + ((w - 0.07) * i) / 6 + shake, y, 0.07, h, '#23202c');
+  box(x, y - 0.04, w, 0.12, '#35313f');
+  box(x, y + h - 0.1, w, 0.14, '#35313f');
+}
+
+/** How far light goes, up to `max`. It spills a little way up whatever wall it hits, so the wall shows. */
+export function lightReach(m: Museum, from: Vec, angle: number, max: number) {
+  const d = m.ray(from, angle, max);
+  return Math.min(max, d + (d < max ? 0.55 : 0));
 }
 
 // ---- exhibits, each in a 24 by 24 square ----
@@ -191,41 +215,71 @@ const ARMS: [left: [number, number], right: [number, number]][] = [
     [0.2, -0.42],
   ],
 ];
+/** The poses that take more than moving hands. */
+const THINKING = 0; // a hand to its chin, over its face
+const HANDS_ON_HIPS = 3;
+const VASE_ON_HEAD = 4;
+const ON_ONE_LEG = 5;
+
+type Look = { color?: number; pose?: number; flip?: boolean; walk?: number; lift?: number };
 /** A raccoon standing at a spot. With a pose it is a statue, whoever is inside. */
-export function paintRaccoon(
-  g: Ctx,
-  p: Vec,
-  o: { color?: number; pose?: number; flip?: boolean; walk?: number; lift?: number },
-) {
-  const c = o.pose === undefined ? LIVE : MARBLE;
-  const { disc } = pen(g);
+export function paintRaccoon(g: Ctx, p: Vec, { color, pose, flip, walk, lift = 0 }: Look) {
+  const alive = pose === undefined;
+  const c = alive ? LIVE : MARBLE;
   const limb = (x: number, y: number, hx: number, hy: number, w: number) => {
-    const bend = o.pose === 3 ? (hx < 0 ? -0.3 : 0.3) : (x + hx) / 2 + Math.sign(x) * 0.09;
-    for (const [color, width] of [
-      [c.edge, w + 0.06],
-      [c.fur, w],
-    ] as const) {
-      g.strokeStyle = color;
-      g.lineWidth = width;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo(bend, (y + hy) / 2, hx, hy);
-      g.stroke();
-    }
+    let bend = (x + hx) / 2 + Math.sign(x) * 0.09;
+    if (pose === HANDS_ON_HIPS) bend = hx < 0 ? -0.3 : 0.3;
+    paintLimb(g, c, { x, y, hx, hy, bend, w });
   };
   g.save();
-  g.translate(p.x, p.y + 0.22 - (o.lift ?? 0));
-  if (o.flip) g.scale(-1, 1);
-  if (o.pose === undefined) {
+  g.translate(p.x, p.y + 0.22 - lift);
+  if (flip) g.scale(-1, 1);
+  if (alive) {
     g.fillStyle = '#0005';
     g.beginPath();
     g.ellipse(0, 0.06, 0.32, 0.12, 0, 0, 7);
     g.fill();
   }
-  const step = o.walk ? Math.sin(o.walk) * 0.07 : 0;
+  const step = walk ? Math.sin(walk) * 0.07 : 0;
   g.translate(0, -Math.abs(step) * 0.6);
-  // Tail, with its rings.
+  paintTail(g, c);
+  limb(-0.1, -0.12, -0.12 + step, 0.02, 0.13);
+  if (pose === ON_ONE_LEG) limb(0.1, -0.12, 0.3, -0.12, 0.13);
+  else limb(0.1, -0.12, 0.12 - step, 0.02, 0.13);
+  paintBody(g, c);
+  const swinging: (typeof ARMS)[number] = [
+    [-0.24, 0.12 - step],
+    [0.24, 0.12 + step],
+  ];
+  const [left, right] = alive ? swinging : ARMS[pose];
+  limb(-0.16, -0.36, left[0], -0.36 + left[1], 0.09);
+  if (pose !== THINKING) limb(0.16, -0.36, right[0], -0.36 + right[1], 0.09);
+  if (color !== undefined) paintScarf(g, COLORS[color]);
+  paintHead(g, c, alive);
+  if (pose === THINKING) limb(0.16, -0.36, 0.08, -0.46, 0.09);
+  if (pose === VASE_ON_HEAD) paintVase(g, c);
+  g.restore();
+}
+
+type Limb = { x: number; y: number; hx: number; hy: number; bend: number; w: number };
+/** An arm or a leg `w` wide, from a joint to a hand or foot, with its elbow or knee toward `bend`. */
+function paintLimb(g: Ctx, c: Fur, { x, y, hx, hy, bend, w }: Limb) {
+  for (const [color, width] of [
+    [c.edge, w + 0.06],
+    [c.fur, w],
+  ] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(bend, (y + hy) / 2, hx, hy);
+    g.stroke();
+  }
+}
+
+/** A tail, with its rings. */
+function paintTail(g: Ctx, c: Fur) {
   g.lineCap = 'round';
   for (const [color, w, dash] of [
     [c.edge, 0.22, []],
@@ -242,8 +296,9 @@ export function paintRaccoon(
     g.stroke();
   }
   g.setLineDash([]);
-  limb(-0.1, -0.12, -0.12 + step, 0.02, 0.13);
-  limb(0.1, -0.12, o.pose === 5 ? 0.3 : 0.12 - step, o.pose === 5 ? -0.12 : 0.02, 0.13);
+}
+
+function paintBody(g: Ctx, c: Fur) {
   g.fillStyle = c.fur;
   g.strokeStyle = c.edge;
   g.lineWidth = 0.035;
@@ -255,27 +310,22 @@ export function paintRaccoon(
   g.beginPath();
   g.ellipse(0, -0.2, 0.12, 0.14, 0, 0, 7);
   g.fill();
-  const [l, r] =
-    o.pose === undefined
-      ? [
-          [-0.24, 0.12 - step],
-          [0.24, 0.12 + step],
-        ]
-      : ARMS[o.pose];
-  limb(-0.16, -0.36, l[0], -0.36 + l[1], 0.09);
-  if (o.pose !== 0) limb(0.16, -0.36, r[0], -0.36 + r[1], 0.09);
-  if (o.color !== undefined) {
-    g.strokeStyle = INK;
-    g.lineWidth = 0.15;
-    g.beginPath();
-    g.moveTo(-0.15, -0.43);
-    g.quadraticCurveTo(0, -0.35, 0.15, -0.43);
-    g.stroke();
-    g.strokeStyle = COLORS[o.color];
-    g.lineWidth = 0.1;
-    g.stroke();
-  }
-  // Head.
+}
+
+function paintScarf(g: Ctx, color: string) {
+  g.strokeStyle = INK;
+  g.lineWidth = 0.15;
+  g.beginPath();
+  g.moveTo(-0.15, -0.43);
+  g.quadraticCurveTo(0, -0.35, 0.15, -0.43);
+  g.stroke();
+  g.strokeStyle = color;
+  g.lineWidth = 0.1;
+  g.stroke();
+}
+
+function paintHead(g: Ctx, c: Fur, alive: boolean) {
+  const { disc } = pen(g);
   for (const s of [-1, 1]) {
     disc(s * 0.18, -0.77, 0.1, c.edge);
     disc(s * 0.18, -0.77, 0.068, c.dark);
@@ -297,28 +347,28 @@ export function paintRaccoon(
     g.ellipse(s * 0.125, -0.62, 0.115, 0.075, s * 0.35, 0, 7);
     g.fill();
     disc(s * 0.11, -0.63, 0.045, c.eye);
-    if (o.pose === undefined) disc(s * 0.11 + 0.012, -0.625, 0.024, INK);
+    if (alive) disc(s * 0.11 + 0.012, -0.625, 0.024, INK);
   }
-  g.fillStyle = o.pose === undefined ? INK : c.dark;
+  g.fillStyle = alive ? INK : c.dark;
   g.beginPath();
   g.ellipse(0, -0.55, 0.045, 0.032, 0, 0, 7);
   g.fill();
-  if (o.pose === 0) limb(0.16, -0.36, 0.08, -0.46, 0.09);
-  if (o.pose === 4) {
-    g.fillStyle = c.dark;
-    g.strokeStyle = c.edge;
-    g.lineWidth = 0.035;
-    g.beginPath();
-    g.moveTo(-0.16, -1.12);
-    g.quadraticCurveTo(-0.34, -0.9, -0.1, -0.84);
-    g.lineTo(0.1, -0.84);
-    g.quadraticCurveTo(0.34, -0.9, 0.16, -1.12);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  g.restore();
 }
+
+function paintVase(g: Ctx, c: Fur) {
+  g.fillStyle = c.dark;
+  g.strokeStyle = c.edge;
+  g.lineWidth = 0.035;
+  g.beginPath();
+  g.moveTo(-0.16, -1.12);
+  g.quadraticCurveTo(-0.34, -0.9, -0.1, -0.84);
+  g.lineTo(0.1, -0.84);
+  g.quadraticCurveTo(0.34, -0.9, 0.16, -1.12);
+  g.closePath();
+  g.fill();
+  g.stroke();
+}
+
 /** The guard: a badger with a cap and a flashlight. */
 export function paintBadger(
   g: Ctx,
@@ -333,20 +383,10 @@ export function paintBadger(
   g.ellipse(0, 0.06, 0.38, 0.14, 0, 0, 7);
   g.fill();
   const step = Math.sin(o.walk) * 0.06;
-  const torch = () => {
-    g.save();
-    g.translate(Math.cos(o.aim) * 0.3, -0.3 + Math.sin(o.aim) * 0.2);
-    g.rotate(o.aim);
-    g.fillStyle = '#22202b';
-    g.fillRect(-0.16, -0.06, 0.3, 0.12);
-    g.fillStyle = '#f5c65a';
-    g.fillRect(0.12, -0.1, 0.1, 0.2);
-    disc(-0.06, 0, 0.09, '#4b4650');
-    g.restore();
-  };
   g.translate(0, -Math.abs(step) * 0.5);
   for (const s of [-1, 1]) disc(s * 0.15, s * step, 0.11, '#24212c');
-  if (Math.sin(o.aim) < 0) torch();
+  // Held behind it when it points away.
+  if (Math.sin(o.aim) < 0) paintTorch(g, o.aim);
   g.fillStyle = shade(COLORS[o.color], -0.55);
   g.strokeStyle = INK;
   g.lineWidth = 0.04;
@@ -390,7 +430,7 @@ export function paintBadger(
   g.fill();
   g.stroke();
   disc(0, -0.87, 0.04, '#f5c65a');
-  if (Math.sin(o.aim) >= 0) torch();
+  if (Math.sin(o.aim) >= 0) paintTorch(g, o.aim);
   if (o.stunned) {
     for (let i = 0; i < 3; i++)
       disc(Math.cos(o.now * 4 + i * 2.1) * 0.35, -1.02 + Math.sin(o.now * 4 + i * 2.1) * 0.1, 0.05, '#f5c65a');
@@ -398,37 +438,53 @@ export function paintBadger(
   g.restore();
 }
 
-/** The skull rides over the leader's head. The spine stretches back to the second pair of paws. */
+function paintTorch(g: Ctx, aim: number) {
+  const { disc } = pen(g);
+  g.save();
+  g.translate(Math.cos(aim) * 0.3, -0.3 + Math.sin(aim) * 0.2);
+  g.rotate(aim);
+  g.fillStyle = '#22202b';
+  g.fillRect(-0.16, -0.06, 0.3, 0.12);
+  g.fillStyle = '#f5c65a';
+  g.fillRect(0.12, -0.1, 0.1, 0.2);
+  disc(-0.06, 0, 0.09, '#4b4650');
+  g.restore();
+}
+
+const SPINE =
+  'M0 0 Q-.35 -.18 -.7 .06 L-1 .02 M-.29 -.05 l.03 .22 M-.43 -.04 l.03 .24 M-.57 0 l.03 .17 M-.68 .05 l-.08 .23 h.08';
+const SKULL =
+  'M-8 1 Q-12 -12 1 -10 L10 -7 L12 0 L9 0 L7 4 L5 0 L2 0 L0 4 L-3 1 L-3 5 L9 6 L8 9 L-6 8 Z ' +
+  'M-5 -5 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 M7 -4 h1';
+/**
+ * The dinosaur: its skull over the head of whoever leads, and its spine, if it still has one, back to the second pair of
+ * paws at `tail`.
+ */
 export function paintFossil(g: Ctx, skull: Vec, tail?: Vec, scale = 1) {
   g.save();
   g.translate(skull.x, skull.y);
   g.scale(scale, scale);
   g.lineCap = g.lineJoin = 'round';
-  if (tail) {
-    const dx = tail.x - skull.x;
-    const dy = tail.y - skull.y;
-    g.save();
-    g.rotate(Math.atan2(-dy, -dx));
-    g.scale(Math.max(0.85, Math.hypot(dx, dy) / scale), 1);
-    const spine = path(
-      'M0 0 Q-.35 -.18 -.7 .06 L-1 .02 M-.29 -.05 l.03 .22 M-.43 -.04 l.03 .24 M-.57 0 l.03 .17 M-.68 .05 l-.08 .23 h.08',
-    );
-    g.strokeStyle = INK;
-    g.lineWidth = 0.13;
-    g.stroke(spine);
-    g.strokeStyle = '#ffe8ad';
-    g.lineWidth = 0.065;
-    g.stroke(spine);
-    g.restore();
-  }
+  if (tail) paintSpine(g, tail.x - skull.x, tail.y - skull.y, scale);
   g.scale(0.025, 0.025);
-  const jaw = path(
-    'M-8 1 Q-12 -12 1 -10 L10 -7 L12 0 L9 0 L7 4 L5 0 L2 0 L0 4 L-3 1 L-3 5 L9 6 L8 9 L-6 8 Z M-5 -5 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 M7 -4 h1',
-  );
+  const jaw = path(SKULL);
   g.fillStyle = '#fff4cf';
   g.strokeStyle = INK;
   g.lineWidth = 1.7;
   g.fill(jaw, 'evenodd');
   g.stroke(jaw);
+  g.restore();
+}
+function paintSpine(g: Ctx, dx: number, dy: number, scale: number) {
+  g.save();
+  g.rotate(Math.atan2(-dy, -dx));
+  g.scale(Math.max(0.85, Math.hypot(dx, dy) / scale), 1);
+  const spine = path(SPINE);
+  g.strokeStyle = INK;
+  g.lineWidth = 0.13;
+  g.stroke(spine);
+  g.strokeStyle = '#ffe8ad';
+  g.lineWidth = 0.065;
+  g.stroke(spine);
   g.restore();
 }

@@ -3,7 +3,7 @@ import { cast, lieAt } from '../../engine/world.ts';
 import { isRobot } from '../../kit/robots.ts';
 import type { Crew } from './crew.ts';
 import type { Player } from './match.ts';
-import type { Spot } from './sight.ts';
+import type { Spot } from '../../engine/robots/spots.ts';
 import { ticks } from './rules.ts';
 import type { Order, Reply } from './protocol.ts';
 

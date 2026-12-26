@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from './rules.ts';
+import { defaults } from './rules.ts';
 import { nightShift, type NightMatch } from './match.ts';
 import { robber } from './robber.ts';
 import { testMatch } from '../../kit/testing/match.ts';
@@ -13,7 +13,7 @@ const lines = (m: NightMatch) =>
     .map(l => JSON.parse(l) as { t: number; k: string } & Record<string, any>);
 
 test('a night’s journal says what each line means, who played, where everyone was, what the night manager was about and how it ended', () => {
-  const t = testMatch(nightShift, 3, { ...G.defaults(), map: 0, time: 120 });
+  const t = testMatch(nightShift, 3, { ...defaults(), map: 0, time: 120 });
   const m = t.m as NightMatch;
   assert.ok(t.until(() => m.phase.is('play')));
   // Nobody to guard: the night manager does, against simulated raccoons.

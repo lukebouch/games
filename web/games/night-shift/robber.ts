@@ -2,68 +2,104 @@
 import { steer } from './robot.ts';
 import type { NightMatch } from './match.ts';
 import type { Vec } from './map.ts';
-import * as G from './rules.ts';
+import { NO_INPUT, POSE_REACH, inLight, turn, type Input } from './rules.ts';
 
-export function robber(id: number, nerve = 5) {
-  let seq = 0;
-  let posedFor = 0;
-  let flip = false;
-  let calm = 0;
-  let flee: Vec | null = null;
-  return (n: NightMatch) => {
-    const t = n.thieves.find(q => q.id === id);
-    const m = n.museum;
-    const g = n.guard;
-    if (!t || !n.phase.is('play')) return;
-    const press = (i: Partial<G.Input>) => n.input(id, { ...G.NO_INPUT, seq: ++seq, ...i });
-    flip = !flip;
-    const danger = Math.hypot(g.x - t.x, g.y - t.y);
-    const lit = G.inLight(m, g, t, n.settings.beam);
-    const toMe = Math.abs(G.turn(g.aim, Math.atan2(t.y - g.y, t.x - g.x))) < 1 && m.clear(g, t);
-    if (t.jailed) return press({ a: false });
-    if (t.plinth >= 0) {
-      posedFor++;
-      return press({ b: flip && posedFor > 60 && (danger > nerve + 1 || (danger > 2.5 && !toMe)), c: false });
+type Thief = NightMatch['thieves'][number];
+/** The guard, as the thief sees them. */
+type Threat = { away: number; facing: boolean; lit: boolean };
+
+const NERVE = 5; // how close it lets a guard who is looking its way come
+const STAY_POSED = 60; // turns it stays a statue at least
+const RUN_FOR = 50; // turns it keeps running
+
+/** Plays for one thief: call it with the match every so often. */
+export function robber(id: number) {
+  const mind = new Robber(id);
+  return (night: NightMatch) => mind.play(night);
+}
+
+class Robber {
+  private readonly id: number;
+  private seq = 0;
+  private posedFor = 0;
+  /** Buttons only work when pressed anew, so it holds them every other turn. */
+  private flip = false;
+  /** Turns left of running away, and where to. */
+  private running = 0;
+  private refuge: Vec | null = null;
+
+  constructor(id: number) {
+    this.id = id;
+  }
+
+  play(night: NightMatch) {
+    const t = night.thieves.find(q => q.id === this.id);
+    if (!t || !night.phase.is('play')) return;
+    this.flip = !this.flip;
+    night.input(this.id, { ...NO_INPUT, seq: ++this.seq, ...this.decide(night, t) });
+  }
+
+  private decide(night: NightMatch, t: Thief): Partial<Input> {
+    const { museum: m, guard: g } = night;
+    if (t.jailed) return {};
+    const threat: Threat = {
+      away: Math.hypot(g.x - t.x, g.y - t.y),
+      facing: Math.abs(turn(g.aim, Math.atan2(t.y - g.y, t.x - g.x))) < 1 && m.clear(g, t),
+      lit: inLight(m, g, t, night.settings.beam),
+    };
+    if (t.plinth >= 0) return this.standStill(threat);
+    this.posedFor = 0;
+    const scared = (threat.away < NERVE && threat.facing) || this.running > 0;
+    if (scared && !threat.lit && canPose(night, t)) return { b: this.flip };
+    this.running = threat.away < (threat.facing ? 6 : 2.5) ? RUN_FOR : this.running - 1;
+    if (this.running > 0) return this.run(night, t);
+    this.refuge = null;
+    return goSteal(night, t);
+  }
+
+  private standStill({ away, facing }: Threat): Partial<Input> {
+    this.posedFor++;
+    const safe = away > NERVE + 1 || (away > 2.5 && !facing);
+    return { b: this.flip && this.posedFor > STAY_POSED && safe };
+  }
+
+  /** Running away means heading wherever the thief beats the guard by most. */
+  private run(night: NightMatch, t: Thief): Partial<Input> {
+    const { museum: m, guard } = night;
+    if (!this.refuge || this.running % 25 === 0) {
+      const mine = m.distances(t);
+      const theirs = m.distances(guard);
+      const lead = (p: Vec) => theirs[m.cellOf(p)] - mine[m.cellOf(p)] * 0.8;
+      const empty = m.plinths.filter((_, i) => night.poseOn(i) < 0);
+      const corners = [...m.exits, ...empty.flatMap(p => m.beside(p))];
+      this.refuge = corners.reduce((a, b) => (lead(b) > lead(a) ? b : a));
     }
-    posedFor = 0;
-    const spot = m.plinths
-      .map((p, i) => ({ p, i, d: Math.hypot(p.x - t.x, p.y - t.y) }))
-      .filter(o => n.poseOn(o.i) < 0 && o.d < G.POSE_REACH)[0];
-    if (((danger < nerve && toMe) || calm > 0) && !lit && spot) return press({ b: flip });
-    const jailed = n.thieves.some(q => q.jailed) && Math.hypot(g.x - m.door.x, g.y - m.door.y) > 6 && n.settings.rescue;
-    const far = (p: Vec) => Math.max(0, 8 - Math.hypot(p.x - g.x, p.y - g.y)) * 3;
-    calm = danger < (toMe ? 6 : 2.5) ? 50 : calm - 1;
-    const here = m.distances(t);
-    const cost = (p: Vec) => here[m.cellOf(p)] + far(p);
-    const beside = (p: Vec) =>
-      [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]
-        .map(([x, y]) => ({ x: p.x + x, y: p.y + y }))
-        .filter(q => !m.solid(Math.floor(q.x), Math.floor(q.y)));
-    // Running away means heading wherever the thief beats the guard by most.
-    const theirs = m.distances(g);
-    const corners = [...m.exits, ...m.plinths.filter((_, i) => n.poseOn(i) < 0).flatMap(beside)];
-    const lead = (p: Vec) => theirs[m.cellOf(p)] - here[m.cellOf(p)] * 0.8;
-    if (calm > 0) {
-      flee ??= corners.reduce((a, b) => (lead(b) > lead(a) ? b : a));
-      if (calm % 25 === 0) flee = corners.reduce((a, b) => (lead(b) > lead(a) ? b : a));
-      return press(steer(m, t, m.distances(flee), flee));
-    }
-    flee = null;
-    const goals = jailed
-      ? [m.door]
-      : t.carry >= 0
-        ? m.exits.filter((_, i) => n.jams[i] < 4)
-        : m.cases.filter((_, i) => n.cases[i]).flatMap(beside);
-    const goal = [...goals].sort((a, b) => cost(a) - cost(b))[0];
-    if (!goal) return press({});
-    const at = Math.hypot(goal.x - t.x, goal.y - t.y) < 0.2;
-    if (at && !jailed && t.carry < 0) return press(t.decoys ? { c: true } : { a: true });
-    if (at && jailed) return press({ a: true });
-    press(steer(m, t, m.distances(goal), goal));
-  };
+    return steer(m, t, m.distances(this.refuge), this.refuge);
+  }
+}
+
+const canPose = (night: NightMatch, t: Thief) =>
+  night.museum.plinths.some((p, i) => night.poseOn(i) < 0 && Math.hypot(p.x - t.x, p.y - t.y) < POSE_REACH);
+
+/** Heads for the job to do that is nearest and not beside the guard, and does it. */
+function goSteal(night: NightMatch, t: Thief): Partial<Input> {
+  const { museum: m, guard: g } = night;
+  const jobs = jobsFor(night, t);
+  const here = m.distances(t);
+  const cost = (p: Vec) => here[m.cellOf(p)] + Math.max(0, 8 - Math.hypot(p.x - g.x, p.y - g.y)) * 3;
+  const goal = jobs.spots.sort((a, b) => cost(a) - cost(b))[0];
+  if (!goal) return {};
+  const there = Math.hypot(goal.x - t.x, goal.y - t.y) < 0.2;
+  if (there && jobs.hold) return jobs.steals && t.decoys ? { c: true } : { a: true };
+  return steer(m, t, m.distances(goal), goal);
+}
+
+/** Where there is something to do, whether it takes holding on, and whether that is to steal. */
+function jobsFor(night: NightMatch, t: Thief): { spots: Vec[]; hold: boolean; steals?: boolean } {
+  const { museum: m, guard: g, settings } = night;
+  const jailed = night.thieves.some(q => q.jailed);
+  if (settings.rescue && jailed && Math.hypot(g.x - m.door.x, g.y - m.door.y) > 6)
+    return { spots: [m.door], hold: true };
+  if (t.carry >= 0) return { spots: m.exits.filter((_, i) => night.jams[i] < 4), hold: false };
+  return { spots: m.cases.filter((_, i) => night.cases[i]).flatMap(p => m.beside(p)), hold: true, steals: true };
 }

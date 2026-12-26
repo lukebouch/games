@@ -1,7 +1,7 @@
 // Everything that happens in a night, written down as it goes, to work out afterwards how it went and above all how the
 // night manager guarded.
-import * as G from './rules.ts';
-import type { guardRobot } from './robot.ts';
+import { JAM, lootName, type GameEvent } from './rules.ts';
+import type { NightManager } from './robot.ts';
 import type { NightMatch } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { r1, r2, type Journal as Lines } from '../../kit/match/journal.ts';
@@ -13,11 +13,27 @@ const MIND = 6;
 
 const LEGEND = {
   about:
-    'One night of Night Shift: one guard, everyone else a raccoon. Positions are squares of the floor plan, [x, y], x across and y down from its top left corner. aim is radians: 0 faces +x, and it grows turning toward +y. Plinths, cases (exhibits), exits and galleries are numbered from 0 in the order the match line lists them. Guard id 0 is the night manager, a robot; so is a guard with robot true.',
+    'One night of Night Shift: one guard, everyone else a raccoon. Positions are squares of the floor ' +
+    'plan, [x, y], x across and y down from its top left corner. aim is radians: 0 faces +x, and it grows ' +
+    'turning toward +y. Plinths, cases (exhibits), exits and galleries are numbered from 0 in the order ' +
+    'the match line lists them. Guard id 0 is the night manager, a robot; so is a guard with robot true.',
   match:
-    'This line: the museum and its layout, the settings, the loot to win (target), who guards and who are raccoons. statues: the plinths holding real statues. bails: free passes out of jail for a lone raccoon.',
-  at: "Every half second of play: left (seconds), the guard and every raccoon, delivered so far, cases still full, decoys standing (plinths), jammed exits (seconds till each opens) and the gallery whose alarm is ringing. Guard: stun (seconds), lit (the gallery whose lights are on), lights (seconds till they can be used again), away (seconds the guard has been disconnected), robot (the night manager has it). Raccoon: jailed, plinth (posing on it), carry (the case whose exhibit it has), work (steal or rescue, and seconds held), safe (seconds it can't be grabbed), decoys left.",
-  mind: "The night manager changed what it is about, looked at ten times a second. doing: chase (a raccoon it can see; about is its id), check (a statue on a plinth it had seen empty; about is the plinth), search (heading where it last saw a raccoon or suspect), alarm (heading for a gallery whose alarm went; about is the gallery), patrol (a gallery picked at random; about is the gallery). goal: where it is walking. stunned: it grabbed real art and can't move.",
+    'This line: the museum and its layout, the settings, the loot to win (target), who guards and who are ' +
+    'raccoons. statues: the plinths holding real statues. bails: free passes out of jail for a lone ' +
+    'raccoon.',
+  at:
+    'Every half second of play: left (seconds), the guard and every raccoon, delivered so far, cases ' +
+    'still full, decoys standing (plinths), jammed exits (seconds till each opens) and the gallery whose ' +
+    'alarm is ringing. Guard: stun (seconds), lit (the gallery whose lights are on), lights (seconds till ' +
+    'they can be used again), away (seconds the guard has been disconnected), robot (the night manager ' +
+    'has it). Raccoon: jailed, plinth (posing on it), carry (the case whose exhibit it has), work (steal ' +
+    "or rescue, and seconds held), safe (seconds it can't be grabbed), decoys left.",
+  mind:
+    'The night manager changed what it is about, looked at ten times a second. doing: chase (a raccoon it ' +
+    'can see; about is its id), check (a statue on a plinth it had seen empty; about is the plinth), ' +
+    'search (heading where it last saw a raccoon or suspect), alarm (heading for a gallery whose alarm ' +
+    'went; about is the gallery), patrol (a gallery picked at random; about is the gallery). goal: where ' +
+    "it is walking. stunned: it grabbed real art and can't move.",
   manager:
     'The night manager took over guarding (on), from a guard who left or in solo practice, or handed back (off).',
   grab: 'The guard grabbed, from at, facing aim, toward to.',
@@ -34,14 +50,18 @@ const LEGEND = {
   freed: 'A raccoon opened the jail door, freeing these.',
   rattle: 'A jailed raccoon rattled the bars.',
   bail: 'A lone raccoon caught was let out on its free pass.',
-  won: 'The night was decided: the guard or the thieves, and why (loot: enough got out; jailed: every raccoon caught; dawn: time ran out).',
+  won:
+    'The night was decided: the guard or the thieves, and why (loot: enough got out; jailed: every ' +
+    'raccoon caught; dawn: time ran out).',
   ...comings({ join: 'A person joined or came back, as guard, raccoon or (arriving late) spectator.' }),
-  end: "The result: who won, loot out of the target, and everyone's totals. Guard: caught, fooled (statues grabbed). Raccoon: stole (exhibits got out), caught, freed (raccoons let out), nerves (seconds posing in the guard's light), decoys left.",
+  end:
+    "The result: who won, loot out of the target, and everyone's totals. Guard: caught, fooled (statues " +
+    'grabbed). Raccoon: stole (exhibits got out), caught, freed (raccoons let out), nerves (seconds ' +
+    "posing in the guard's light), decoys left.",
 };
 
-type Bot = ReturnType<typeof guardRobot>;
 /** What the match keeps to itself: the night manager, if it has the museum, and the ringing alarm. */
-type Peek = () => { bot: Bot | null; alarm: number };
+type Peek = () => { bot: NightManager | null; alarm: number };
 
 export class Journal {
   private lines: Lines;
@@ -89,11 +109,11 @@ export class Journal {
     this.lines.write(k, o);
   }
   private loot(i: number) {
-    return G.lootName(this.m.museum, this.m.lootOffset, i);
+    return lootName(this.m.museum, this.m.lootOffset, i);
   }
 
   /** Something the match told anyone. */
-  event(e: G.GameEvent) {
+  event(e: GameEvent) {
     const m = this.m;
     const g = m.guard;
     switch (e.e) {
@@ -117,7 +137,7 @@ export class Journal {
           helper: e.helper,
           case: e.loot,
           loot: this.loot(e.loot),
-          exit: m.jams.indexOf(G.JAM),
+          exit: m.jams.indexOf(JAM),
           total: m.delivered,
         });
       case 'ledger':

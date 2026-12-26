@@ -1,98 +1,92 @@
+import {
+  ALARM,
+  BOT_AFTER,
+  CAMERA_TIME,
+  CLIP_TIME,
+  EXIT_REACH,
+  FALL_AFTER,
+  FILLED,
+  GAME,
+  GRAB_ANGLE,
+  GRAB_COOL,
+  GRAB_STATUE,
+  GRAB_THIEF,
+  GUARD_SPEED,
+  HURRY,
+  INTRO,
+  JAM,
+  LEDGER_DELAY,
+  LIGHTS,
+  LIGHTS_COOL,
+  LOOT,
+  NO_INPUT,
+  OVER,
+  POSES,
+  POSE_COOL,
+  POSE_REACH,
+  RATTLE,
+  RESCUE_REACH,
+  RESCUE_TIME,
+  SAFE,
+  SCANS,
+  STEAL_REACH,
+  STEAL_TIME,
+  STUN,
+  THIEF_SPEED,
+  alarmDelay,
+  atPost,
+  carrySpeed,
+  fossil,
+  haulFor,
+  inLight,
+  turn,
+  type GameEvent,
+  type Input,
+  type MyThief,
+  type Own,
+  type Phase,
+  type Report,
+  type SeenThief,
+  type Settings,
+  type View,
+} from './rules.ts';
+import { newGuard, newThief, letGo, stopWork, type Control, type Guard, type Thief } from './animals.ts';
+import { ledgerOf, type Ledger, type Side } from './ledger.ts';
 import { Footage } from './footage.ts';
-import * as G from './rules.ts';
-import { guardRobot } from './robot.ts';
+import { reportOf } from './report.ts';
+import { NightManager } from './robot.ts';
 import { Journal } from './journal.ts';
 import type { Museum, Vec } from './map.ts';
 import { maps } from './maps/index.ts';
 import { read } from './input.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
-import { mmss, plural } from '../../kit/format.ts';
+import { mmss } from '../../kit/format.ts';
 import { round, shuffle } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
 import { NotTwice, cutTo, endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
-import { ranked } from '../../kit/match/standings.ts';
-import { Metered } from '../../kit/net/inbox.ts';
 
-type Held = { a: boolean; b: boolean; c: boolean };
-type Control = { inbox: Metered<G.Input>; held: Held };
-type Thief = Vec &
-  Control & {
-    id: number;
-    color: number;
-    jailed: boolean;
-    plinth: number;
-    pose: number;
-    poseCool: number;
-    carry: number;
-    decoys: number;
-    from: Vec;
-    work: number;
-    goal: G.MyThief['goal'];
-    strain: number;
-    workOn: number;
-    safe: number;
-    rattled: number;
-    stole: number;
-    caught: number;
-    freed: number;
-    nerves: number;
-  };
-type Guard = G.Light &
-  Control & {
-    id: number;
-    color: number;
-    cool: number;
-    scans: number;
-    camera: number;
-    lightsLeft: number;
-    lightsIn: number;
-    away: number;
-    caught: number;
-    fooled: number;
-  };
 /** Who hears about an event: a player must be on the list to be told. */
-type Heard = { event: G.GameEvent; by: 'all' | 'thieves' };
+type Heard = { event: GameEvent; by: 'all' | 'thieves' };
+/** What someone knows of the museum. Thieves know more. */
+type Sight = Pick<Own, 'seen' | 'statues' | 'cases' | 'alarm' | 'delivered'>;
+type Insight = Sight & Pick<Own, 'posed' | 'fakes' | 'support' | 'decoys' | 'jams'>;
 
-const control = (): Control => ({ inbox: new Metered(), held: { a: false, b: false, c: false } });
-const letGo = (c: Control) => {
-  c.inbox.drop();
-  c.held = { a: false, b: false, c: false };
-};
+const NIGHT_MANAGER = 6; // the color a robot guards in
+const FILM = 6; // ticks between two frames of footage
+const TAIL = 1.65; // how near someone has to be to hold up the dinosaur's tail
+const HOP = 0.82; // squares from the middle of a plinth to where someone hops down
 
-/** What a room remembers from night to night, so guarding rotates and there are scores to settle. */
-type Ledger = {
-  nights: number;
-  shifts: Map<number, number>;
-  guard: number;
-  thieves: number;
-  streak: number;
-  last: 'guard' | 'thieves' | null;
-};
-const ledgers = new WeakMap<object, Ledger>();
 const museums = new NotTwice();
-/** Whoever has gone longest without guarding, so nobody guards twice before everyone has once. */
-function nextGuard(ids: number[], l: Ledger) {
-  for (const id of ids) {
-    if (!l.shifts.has(id)) l.shifts.set(id, 0);
-  }
-  return (
-    ranked(
-      ids,
-      id => -l.shifts.get(id)!,
-      id => -id,
-    )[0] ?? 0
-  );
-}
 
-export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
+export class NightMatch implements GameMatch<View, Own, Input> {
   readonly museum: Museum;
   readonly mapIndex: number;
   readonly lootOffset: number;
   readonly target: number;
-  settings: G.Settings;
+  settings: Settings;
   guard: Guard;
   /** The raccoons. No robots play: when there is nobody to guard, the night manager does, and has no id. */
   seats: Seats<Thief>;
@@ -101,11 +95,11 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   decoys = new Map<number, number>();
   cases: boolean[]; // still has its exhibit
   jams: number[]; // by exit, seconds until it opens again
-  phase = new Phases<G.Phase>('intro', G.INTRO);
+  phase = new Phases<Phase>('intro', INTRO);
   time = 0;
   delivered = 0;
   ledgered = 0;
-  winner: 'guard' | 'thieves' | null = null;
+  winner: Side | null = null;
   result: string | null = null;
   bails: number;
   private alarm = -1;
@@ -113,96 +107,58 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   private later: { at: number; run: () => void }[] = [];
   private events = new Events<Heard>();
   private outbox: Heard[] = [];
-  private bot = guardRobot();
+  private bot = new NightManager();
   private botOn = false;
   private hurried = false;
-  private report: G.Report | null = null;
+  private report: Report | null = null;
   private ledger: Ledger;
-  private ctx: ServerContext<G.Settings>;
+  private ctx: ServerContext<Settings>;
   private footage = new Footage();
-  private frame = 0;
+  private ticks = 0;
+  /** Cases whose exhibit has been swapped for one that isn't real. */
   private fakes = new Set<number>();
   private diary: Journal;
 
-  constructor(ctx: ServerContext<G.Settings>) {
+  constructor(ctx: ServerContext<Settings>) {
     this.ctx = ctx;
     this.settings = ctx.settings;
-    if (!ledgers.has(ctx.music))
-      ledgers.set(ctx.music, { nights: 0, shifts: new Map(), guard: 0, thieves: 0, streak: 0, last: null });
-    this.ledger = ledgers.get(ctx.music)!;
+    this.ledger = ledgerOf(ctx.music);
     this.ledger.nights++;
     // A surprise is never the museum they were just in.
     this.mapIndex = this.settings.map >= 0 ? museums.note(ctx, this.settings.map) : museums.pick(ctx, maps.length);
     this.museum = maps[this.mapIndex];
-    this.lootOffset = Math.floor(Math.random() * G.LOOT.length);
+    this.lootOffset = Math.floor(Math.random() * LOOT.length);
     this.cases = this.museum.cases.map(() => true);
     this.jams = this.museum.exits.map(() => 0);
 
     const active = ctx.players().filter(p => p.connected);
-    const ids = active.map(p => p.id);
-    const guardId =
-      active.length < 2
-        ? 0
-        : this.settings.guard
-          ? ids[Math.floor(Math.random() * ids.length)]
-          : nextGuard(ids, this.ledger);
-    if (guardId) this.ledger.shifts.set(guardId, this.ledger.nights);
-    this.guard = {
-      ...this.museum.post,
-      ...control(),
-      id: guardId,
-      color: active.find(p => p.id === guardId)?.color ?? 6,
-      aim: Math.PI / 2,
-      stun: 0,
-      lit: -1,
-      camera: 0,
-      scans: this.settings.lights ? 2 : 0,
-      cool: 0,
-      lightsLeft: 0,
-      lightsIn: 0,
-      away: 0,
-      caught: 0,
-      fooled: 0,
-    };
+    const guardId = this.pickGuard(active.map(p => p.id));
+    const color = active.find(p => p.id === guardId)?.color ?? NIGHT_MANAGER;
+    this.guard = newGuard(guardId, color, this.museum.post, this.settings.lights ? SCANS : 0);
     this.botOn = !guardId;
 
     const exits = shuffle(this.museum.exits);
-    this.seats = new Seats(ctx, (id, color): Thief => ({
-      x: 0,
-      y: 0,
-      ...control(),
-      id,
-      color,
-      jailed: false,
-      plinth: -1,
-      pose: 0,
-      poseCool: 0,
-      carry: -1,
-      decoys: this.settings.decoys,
-      from: { x: 0, y: 0 },
-      work: 0,
-      strain: 0,
-      goal: null,
-      workOn: -1,
-      safe: 0,
-      rattled: 0,
-      stole: 0,
-      caught: 0,
-      freed: 0,
-      nerves: 0,
-    }));
+    this.seats = new Seats(ctx, (id, color) => newThief(id, color, this.settings.decoys));
     for (const p of active) {
       if (p.id !== guardId)
         Object.assign(this.seats.add(p.id, p.color), exits[(this.thieves.length - 1) % exits.length]);
     }
-    this.target = G.haulFor(this.thieves.length, this.cases.length, this.settings.haul);
+    this.target = haulFor(this.thieves.length, this.cases.length, this.settings.haul);
     this.bails = this.thieves.length === 1 && this.settings.rescue ? 1 : 0; // a lone thief has nobody to be rescued by
     // Some plinths in every museum are empty, so there is always somewhere to pose.
     this.statues = this.museum.plinths.map(() => -1);
-    for (const i of shuffle(this.statues.map((_, i) => i)).slice(0, Math.round(this.statues.length * G.FILLED)))
+    for (const i of shuffle(this.statues.map((_, i) => i)).slice(0, Math.round(this.statues.length * FILLED)))
       this.statues[i] = randomPose();
     ctx.music.cue('stroll');
     this.diary = new Journal(this, () => ({ bot: this.botOn ? this.bot : null, alarm: this.alarm }));
+  }
+
+  /** Tonight's guard, or 0 for the night manager: someone alone is a raccoon. */
+  private pickGuard(ids: number[]) {
+    if (ids.length < 2) return 0;
+    const id = this.settings.guard ? ids[Math.floor(Math.random() * ids.length)] : this.ledger.nextGuard(ids);
+    this.ledger.guards(id);
+    return id;
   }
 
   get thieves() {
@@ -213,7 +169,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (this.statues[plinth] >= 0) return this.statues[plinth];
     return this.decoys.get(plinth) ?? this.thieves.find(t => t.plinth === plinth)?.pose ?? -1;
   }
-  private tell(event: G.GameEvent, by: Heard['by'] = 'all') {
+  private tell(event: GameEvent, by: Heard['by'] = 'all') {
     this.events.must({ event, by });
     this.diary.event(event);
   }
@@ -255,7 +211,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     };
   }
   private sees(p: Vec) {
-    return G.inLight(this.museum, this.guard, p, this.settings.beam);
+    return inLight(this.museum, this.guard, p, this.settings.beam);
   }
 
   join(id: number) {
@@ -271,7 +227,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     const c = id === this.guard.id ? this.guard : this.seats.find(id);
     if (c) {
       letGo(c);
-      if ('work' in c) this.stopWork(c);
+      if ('work' in c) stopWork(c);
     }
   }
   remove(id: number) {
@@ -287,10 +243,10 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.seats.drop(t);
   }
 
-  input(id: number, i: G.Input) {
+  input(id: number, i: Input) {
     if (!this.phase.is('play')) return;
     const c = id === this.guard.id ? this.guard : this.seats.find(id);
-    c?.inbox.push(i.seq, { ...i, aim: i.aim === null ? null : G.turn(0, i.aim) });
+    c?.inbox.push(i.seq, { ...i, aim: i.aim === null ? null : turn(0, i.aim) });
   }
 
   tick() {
@@ -307,44 +263,24 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   private play() {
-    const g = this.guard;
-    g.camera = Math.max(0, g.camera - TICK);
-    this.frame++;
-    g.stun = Math.max(0, g.stun - TICK);
-    g.cool = Math.max(0, g.cool - TICK);
-    g.lightsIn = Math.max(0, g.lightsIn - TICK);
-    if ((g.lightsLeft = Math.max(0, g.lightsLeft - TICK)) === 0) g.lit = -1;
-    if ((this.alarmLeft = Math.max(0, this.alarmLeft - TICK)) === 0) this.alarm = -1;
-    // Someone has to mind the museum when its guard wanders off.
-    g.away = this.seats.connected(g.id) ? 0 : g.away + TICK;
-    const bot = !g.id || g.away > G.BOT_AFTER;
-    if (bot !== this.botOn) {
-      this.botOn = bot;
-      this.bot = guardRobot();
-      letGo(g);
-      this.tell({ e: 'manager', on: bot });
-    }
-
-    if (bot)
-      this.moveGuard({
-        ...G.NO_INPUT,
-        ...this.bot(this.museum, this.settings, this.view0(), this.guardSight(), this.time),
-      });
-    else this.drain(g, i => this.moveGuard(i));
+    this.wearOff();
+    this.ticks++;
+    this.staffGuard();
+    if (this.botOn) this.moveGuard({ ...NO_INPUT, ...this.managerInput() });
+    else this.drain(this.guard, i => this.moveGuard(i));
     for (const t of this.thieves) {
       t.poseCool = Math.max(0, t.poseCool - TICK);
       t.safe = Math.max(0, t.safe - TICK);
       t.rattled = Math.max(0, t.rattled - TICK);
       this.drain(t, i => this.moveThief(t, i));
-      if (t.plinth >= 0 && this.frame % 6 === 0) this.footage.sample(t, g, this.phase.left, this.museum.clear(g, t));
+      if (t.plinth >= 0 && this.ticks % FILM === 0)
+        this.footage.sample(t, this.guard, this.phase.left, this.museum.clear(this.guard, t));
       if (t.plinth >= 0 && this.sees(t)) t.nerves += TICK;
     }
     this.jams = this.jams.map(s => Math.max(0, s - TICK));
-    const due = this.later.filter(l => l.at <= this.time);
-    this.later = this.later.filter(l => l.at > this.time);
-    for (const l of due) l.run();
+    this.runDue();
 
-    if (!this.hurried && this.phase.left <= G.HURRY) {
+    if (!this.hurried && this.phase.left <= HURRY) {
       this.hurried = true;
       cutTo(this.ctx, 'hurry');
     }
@@ -353,76 +289,112 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     else if (this.phase.left === 0) this.end('guard', 'dawn');
   }
 
-  private drain(c: Control, apply: (i: G.Input) => void) {
+  private wearOff() {
+    const g = this.guard;
+    g.camera = Math.max(0, g.camera - TICK);
+    g.stun = Math.max(0, g.stun - TICK);
+    g.cool = Math.max(0, g.cool - TICK);
+    g.lightsIn = Math.max(0, g.lightsIn - TICK);
+    g.lightsLeft = Math.max(0, g.lightsLeft - TICK);
+    if (g.lightsLeft === 0) g.lit = -1;
+    this.alarmLeft = Math.max(0, this.alarmLeft - TICK);
+    if (this.alarmLeft === 0) this.alarm = -1;
+  }
+
+  /** Someone has to mind the museum when its guard wanders off. */
+  private staffGuard() {
+    const g = this.guard;
+    g.away = this.seats.connected(g.id) ? 0 : g.away + TICK;
+    const bot = !g.id || g.away > BOT_AFTER;
+    if (bot === this.botOn) return;
+    this.botOn = bot;
+    this.bot = new NightManager();
+    letGo(g);
+    this.tell({ e: 'manager', on: bot });
+  }
+  private managerInput() {
+    return this.bot.decide(this.museum, this.settings, this.publicView(), this.guardSight(), this.time);
+  }
+
+  private in(seconds: number, run: () => void) {
+    this.later.push({ at: this.time + seconds, run });
+  }
+  private runDue() {
+    const due = this.later.filter(l => l.at <= this.time);
+    this.later = this.later.filter(l => l.at > this.time);
+    for (const l of due) l.run();
+  }
+
+  private drain(c: Control, apply: (i: Input) => void) {
     c.inbox.drain(i => {
       apply(i);
       c.held = { a: i.a, b: i.b, c: i.c };
     });
   }
 
-  private moveGuard(i: G.Input) {
+  private moveGuard(i: Input) {
     const g = this.guard;
     const pressed = { a: i.a && !g.held.a, b: i.b && !g.held.b, c: i.c && !g.held.c };
     if (this.botOn) g.held = { a: i.a, b: i.b, c: i.c };
     if (g.stun > 0) return;
     if (i.aim !== null) g.aim = i.aim;
     else if (i.dx || i.dy) g.aim = Math.atan2(i.dy, i.dx);
-    this.museum.walk(g, i.dx, i.dy, G.GUARD_SPEED * TICK);
-    if (pressed.c && g.scans && !g.camera && G.atPost(this.museum, g)) {
+    this.museum.walk(g, i.dx, i.dy, GUARD_SPEED * TICK);
+    if (pressed.c && g.scans && !g.camera && atPost(this.museum, g)) {
       g.scans--;
-      g.camera = G.CAMERA_TIME;
+      g.camera = CAMERA_TIME;
     }
-    if (pressed.b && this.settings.lights && g.lightsIn === 0) {
-      const gallery = this.museum.galleryAt(g);
-      if (gallery >= 0) {
-        g.lit = gallery;
-        g.lightsLeft = G.LIGHTS;
-        g.lightsIn = G.LIGHTS_COOL;
-        this.tell({ e: 'lights', gallery });
-      }
-    }
+    if (pressed.b && this.settings.lights && g.lightsIn === 0) this.lightsOn();
     if (pressed.a && g.cool === 0) this.grab();
+  }
+
+  private lightsOn() {
+    const g = this.guard;
+    const gallery = this.museum.galleryAt(g);
+    if (gallery < 0) return;
+    g.lit = gallery;
+    g.lightsLeft = LIGHTS;
+    g.lightsIn = LIGHTS_COOL;
+    this.tell({ e: 'lights', gallery });
   }
 
   private grab() {
     const g = this.guard;
-    const m = this.museum;
-    g.cool = G.GRAB_COOL;
-    const inReach = (p: Vec, reach: number) => {
-      const d = Math.hypot(p.x - g.x, p.y - g.y);
-      return (
-        d <= reach &&
-        (d < 0.3 || Math.abs(G.turn(g.aim, Math.atan2(p.y - g.y, p.x - g.x))) <= G.GRAB_ANGLE) &&
-        m.clear(g, p)
-      );
-    };
-    const nearest = <T extends { p: Vec }>(all: T[]) =>
-      all.sort((a, b) => Math.hypot(a.p.x - g.x, a.p.y - g.y) - Math.hypot(b.p.x - g.x, b.p.y - g.y))[0];
+    g.cool = GRAB_COOL;
     // Someone running past is always who they meant, not the statue behind.
-    const runner = nearest(
-      this.thieves
-        .filter(t => !t.jailed && t.plinth < 0 && !t.safe && inReach(t, G.GRAB_THIEF))
-        .map(t => ({ p: t, t })),
-    );
+    const runners = this.thieves.filter(t => !t.jailed && t.plinth < 0 && !t.safe && this.canGrab(t, GRAB_THIEF));
+    const runner = this.nearestToGuard(runners, t => t);
     this.tell({ e: 'grab', x: round(g.x + Math.cos(g.aim) * 0.8), y: round(g.y + Math.sin(g.aim) * 0.8) });
-    if (runner) return this.capture(runner.t, false);
-    const art = nearest(
-      m.plinths
-        .map((p, plinth) => ({ p, plinth }))
-        .filter(q => this.poseOn(q.plinth) >= 0 && inReach(q.p, G.GRAB_STATUE)),
-    );
-    if (!art) return;
-    const poser = this.thieves.find(t => t.plinth === art.plinth);
+    if (runner) return this.capture(runner, false);
+
+    const { plinths } = this.museum;
+    const statues = [...plinths.keys()].filter(i => this.poseOn(i) >= 0 && this.canGrab(plinths[i], GRAB_STATUE));
+    const plinth = this.nearestToGuard(statues, i => plinths[i]);
+    if (plinth === undefined) return;
+    const poser = this.thieves.find(t => t.plinth === plinth);
     if (poser) return this.capture(poser, true);
-    const decoy = this.decoys.delete(art.plinth);
-    g.stun = G.STUN;
+    const decoy = this.decoys.delete(plinth);
+    g.stun = STUN;
     g.fooled++;
-    this.tell({ e: 'fooled', plinth: art.plinth, decoy });
+    this.tell({ e: 'fooled', plinth, decoy });
+  }
+
+  /** Whether a spot is within `reach` of the guard, in front of them and not behind a wall. */
+  private canGrab(p: Vec, reach: number) {
+    const g = this.guard;
+    const d = Math.hypot(p.x - g.x, p.y - g.y);
+    if (d > reach) return false;
+    const ahead = d < 0.3 || Math.abs(turn(g.aim, Math.atan2(p.y - g.y, p.x - g.x))) <= GRAB_ANGLE;
+    return ahead && this.museum.clear(g, p);
+  }
+  private nearestToGuard<T>(all: T[], at: (one: T) => Vec): T | undefined {
+    const away = (one: T) => Math.hypot(at(one).x - this.guard.x, at(one).y - this.guard.y);
+    return all.sort((a, b) => away(a) - away(b))[0];
   }
 
   private capture(t: Thief, posed: boolean) {
     this.putBack(t);
-    this.stopWork(t);
+    stopWork(t);
     this.footage.cut(t.id);
     t.jailed = true;
     t.plinth = -1;
@@ -442,7 +414,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
       (a, b) => Math.hypot(b.x - this.guard.x, b.y - this.guard.y) - Math.hypot(a.x - this.guard.x, a.y - this.guard.y),
     )[0];
     const at = this.thieves.length === 1 ? far : this.museum.door;
-    for (const t of jailed) Object.assign(t, at, { jailed: false, safe: G.SAFE, poseCool: 0 });
+    for (const t of jailed) Object.assign(t, at, { jailed: false, safe: SAFE, poseCool: 0 });
   }
   private putBack(t: Thief) {
     if (t.carry >= 0) {
@@ -451,17 +423,13 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     t.carry = -1;
   }
-  private stopWork(t: Thief) {
-    t.work = 0;
-    t.goal = null;
-    t.workOn = -1;
-  }
 
-  private moveThief(t: Thief, i: G.Input) {
+  // ---- raccoons ----
+  private moveThief(t: Thief, i: Input) {
     const pressed = { a: i.a && !t.held.a, b: i.b && !t.held.b, c: i.c && !t.held.c };
     if (t.jailed) {
       if (pressed.a && t.rattled === 0) {
-        t.rattled = G.RATTLE;
+        t.rattled = RATTLE;
         this.tell({ e: 'rattle', id: t.id });
       }
       return;
@@ -472,70 +440,70 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     if (pressed.b && t.poseCool === 0) {
       const spot = this.emptyPlinth(t);
-      if (spot >= 0) {
-        this.stopWork(t);
-        t.from = { x: t.x, y: t.y };
-        Object.assign(t, this.museum.plinths[spot], { plinth: spot, pose: randomPose(), poseCool: G.POSE_COOL });
-        return this.tell({ e: 'pose', plinth: spot }, 'thieves');
-      }
+      if (spot >= 0) return this.pose(t, spot);
     }
-    const x = t.x;
-    const y = t.y;
-    this.museum.walk(t, i.dx, i.dy, (t.carry >= 0 ? G.carrySpeed(this.thieves.length) : G.THIEF_SPEED) * TICK);
-    if (t.carry === G.fossil(this.museum) && t.strain < G.FALL_AFTER && !this.helper(t)) {
-      t.strain += Math.hypot(t.x - x, t.y - y);
-      if (t.strain >= G.FALL_AFTER) this.tell({ e: 'collapse', id: t.id }, 'thieves');
-    }
+    this.walkThief(t, i);
     this.work(t, i);
     const exit = this.museum.exits.findIndex(
-      (e, n) => this.jams[n] === 0 && Math.hypot(e.x - t.x, e.y - t.y) <= G.EXIT_REACH,
+      (e, n) => this.jams[n] === 0 && Math.hypot(e.x - t.x, e.y - t.y) <= EXIT_REACH,
     );
-    if (t.carry >= 0 && exit >= 0) {
-      this.jams[exit] = G.JAM;
-      const loot = t.carry;
-      const helper = this.helper(t);
-      if (helper) {
-        helper.stole++;
-        this.delivered++;
-      }
-      t.carry = -1;
-      t.stole++;
+    if (t.carry >= 0 && exit >= 0) this.deliver(t, exit);
+  }
+
+  private walkThief(t: Thief, { dx, dy }: Input) {
+    const { x, y } = t;
+    this.museum.walk(t, dx, dy, (t.carry >= 0 ? carrySpeed(this.thieves.length) : THIEF_SPEED) * TICK);
+    if (t.carry !== fossil(this.museum) || t.strain >= FALL_AFTER || this.helperOf(t)) return;
+    t.strain += Math.hypot(t.x - x, t.y - y);
+    if (t.strain >= FALL_AFTER) this.tell({ e: 'collapse', id: t.id }, 'thieves');
+  }
+  /**
+   * Who holds up the tail of the dinosaur someone carries: anyone near with empty paws. Nothing ties them together, so
+   * either can run away.
+   */
+  private helperOf(t: Thief) {
+    if (t.plinth >= 0 || t.carry !== fossil(this.museum) || t.strain >= FALL_AFTER) return undefined;
+    const isFree = (q: Thief) => q !== t && !q.jailed && q.plinth < 0 && q.carry < 0 && this.seats.connected(q.id);
+    return this.thieves.find(q => isFree(q) && Math.hypot(q.x - t.x, q.y - t.y) <= TAIL && this.museum.clear(t, q));
+  }
+
+  private pose(t: Thief, plinth: number) {
+    stopWork(t);
+    t.from = { x: t.x, y: t.y };
+    Object.assign(t, this.museum.plinths[plinth], { plinth, pose: randomPose(), poseCool: POSE_COOL });
+    this.tell({ e: 'pose', plinth }, 'thieves');
+  }
+
+  /** Thieves know at once. The guard only hears of it a while later. */
+  private deliver(t: Thief, exit: number) {
+    this.jams[exit] = JAM;
+    const loot = t.carry;
+    const helper = this.helperOf(t);
+    if (helper) {
+      helper.stole++;
       this.delivered++;
-      this.tell({ e: 'delivered', id: t.id, loot, helper: helper?.id }, 'thieves');
-      const total = this.delivered;
-      this.later.push({
-        at: this.time + G.LEDGER_DELAY,
-        run: () => {
-          this.ledgered = total;
-          this.tell({ e: 'ledger', total });
-        },
-      });
     }
+    t.carry = -1;
+    t.stole++;
+    this.delivered++;
+    this.tell({ e: 'delivered', id: t.id, loot, helper: helper?.id }, 'thieves');
+    const total = this.delivered;
+    this.in(LEDGER_DELAY, () => {
+      this.ledgered = total;
+      this.tell({ e: 'ledger', total });
+    });
   }
-  // Empty paws automatically take the tail. No tether, so either player can run away.
-  private helper(t: Thief) {
-    if (t.plinth >= 0 || t.carry !== G.fossil(this.museum) || t.strain >= G.FALL_AFTER) return;
-    return this.thieves.find(
-      q =>
-        q !== t &&
-        !q.jailed &&
-        q.plinth < 0 &&
-        q.carry < 0 &&
-        this.seats.connected(q.id) &&
-        Math.hypot(q.x - t.x, q.y - t.y) <= 1.65 &&
-        this.museum.clear(t, q),
-    );
-  }
+
   private emptyPlinth(p: Vec) {
     return (
       this.museum.plinths
         .map((q, i) => ({ i, d: Math.hypot(q.x - p.x, q.y - p.y), q }))
-        .filter(o => o.d <= G.POSE_REACH && this.poseOn(o.i) < 0 && this.museum.clear(p, o.q))
+        .filter(o => o.d <= POSE_REACH && this.poseOn(o.i) < 0 && this.museum.clear(p, o.q))
         .sort((a, b) => a.d - b.d)[0]?.i ?? -1
     );
   }
   /** Down the side they are pushing toward, or back the way they came. */
-  private hop(t: Thief, i: G.Input, decoy: boolean) {
+  private hop(t: Thief, i: Input, decoy: boolean) {
     this.footage.cut(t.id);
     const at = this.museum.plinths[t.plinth];
     const plinth = t.plinth;
@@ -546,125 +514,103 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
         [0, i.dy],
       ] as const
     ).filter(([x, y]) => (x || y) && !this.museum.solid(Math.floor(at.x) + x, Math.floor(at.y) + y));
-    const to = sides[0] ? { x: at.x + sides[0][0] * 0.82, y: at.y + sides[0][1] * 0.82 } : t.from;
+    const to = sides[0] ? { x: at.x + sides[0][0] * HOP, y: at.y + sides[0][1] * HOP } : t.from;
     if (leave) {
       t.decoys--;
       this.decoys.set(plinth, t.pose);
     }
-    Object.assign(t, to, { plinth: -1, poseCool: G.POSE_COOL });
+    Object.assign(t, to, { plinth: -1, poseCool: POSE_COOL });
     this.tell({ e: 'hop', plinth, decoy: leave }, 'thieves');
   }
 
   /** Stealing and rescuing both mean standing still and holding on. */
-  private work(t: Thief, i: G.Input) {
+  private work(t: Thief, i: Input) {
     const swap = i.c && !i.a && t.decoys > 0;
-    const job = (!i.a && !swap) || i.dx || i.dy ? null : this.job(t, swap);
-    if (!job) return this.stopWork(t);
+    const holds = (i.a || swap) && !i.dx && !i.dy;
+    const job = holds ? this.job(t, swap) : null;
+    if (!job) return stopWork(t);
     if (t.goal !== job.goal || t.workOn !== job.on) {
-      this.stopWork(t);
+      stopWork(t);
       t.goal = job.goal;
       t.workOn = job.on;
     }
     t.work += TICK;
-    if (job.goal !== 'rescue' && t.work >= G.STEAL_TIME) {
-      this.cases[job.on] = false;
-      t.carry = job.on;
-      t.strain = 0;
-      this.stopWork(t);
-      this.tell({ e: 'stole', id: t.id, loot: job.on, swap }, 'thieves');
-      if (swap) {
-        t.decoys--;
-        this.fakes.add(job.on);
-        return;
-      }
-      const gallery = this.museum.galleryAt(this.museum.cases[job.on]);
-      this.later.push({
-        at: this.time + G.alarmDelay(this.thieves.length),
-        run: () => {
-          this.alarm = gallery;
-          this.alarmLeft = G.ALARM;
-          this.tell({ e: 'alarm', gallery });
-        },
-      });
-    } else if (job.goal === 'rescue' && t.work >= G.RESCUE_TIME) {
-      const jailed = this.thieves.filter(q => q.jailed);
-      this.stopWork(t);
-      t.freed += jailed.length;
-      t.safe = G.SAFE;
-      this.release(jailed);
-      this.tell({ e: 'freed', by: t.id, ids: jailed.map(q => q.id) });
-    }
+    if (job.goal !== 'rescue' && t.work >= STEAL_TIME) this.steal(t, job.on, swap);
+    else if (job.goal === 'rescue' && t.work >= RESCUE_TIME) this.rescue(t);
   }
-  private job(t: Thief, swap: boolean): { goal: NonNullable<G.MyThief['goal']>; on: number } | null {
+
+  /** `swap` is that a fake goes in its place, which keeps the alarm quiet. */
+  private steal(t: Thief, loot: number, swap: boolean) {
+    this.cases[loot] = false;
+    t.carry = loot;
+    t.strain = 0;
+    stopWork(t);
+    this.tell({ e: 'stole', id: t.id, loot, swap }, 'thieves');
+    if (swap) {
+      t.decoys--;
+      this.fakes.add(loot);
+      return;
+    }
+    const gallery = this.museum.galleryAt(this.museum.cases[loot]);
+    this.in(alarmDelay(this.thieves.length), () => {
+      this.alarm = gallery;
+      this.alarmLeft = ALARM;
+      this.tell({ e: 'alarm', gallery });
+    });
+  }
+
+  private rescue(t: Thief) {
+    const jailed = this.thieves.filter(q => q.jailed);
+    stopWork(t);
+    t.freed += jailed.length;
+    t.safe = SAFE;
+    this.release(jailed);
+    this.tell({ e: 'freed', by: t.id, ids: jailed.map(q => q.id) });
+  }
+
+  private job(t: Thief, swap: boolean): { goal: NonNullable<Thief['goal']>; on: number } | null {
     const m = this.museum;
     if (
       !swap &&
       this.settings.rescue &&
       this.thieves.some(q => q.jailed) &&
-      Math.hypot(m.door.x - t.x, m.door.y - t.y) <= G.RESCUE_REACH
+      Math.hypot(m.door.x - t.x, m.door.y - t.y) <= RESCUE_REACH
     )
       return { goal: 'rescue', on: 0 };
     if (t.carry >= 0) return null;
     const on = m.cases
       .map((c, i) => ({ i, d: Math.hypot(c.x - t.x, c.y - t.y), c }))
-      .filter(o => this.cases[o.i] && o.d <= G.STEAL_REACH && m.clear(t, o.c))
+      .filter(o => this.cases[o.i] && o.d <= STEAL_REACH && m.clear(t, o.c))
       .sort((a, b) => a.d - b.d)[0];
     return on ? { goal: swap ? 'swap' : 'steal', on: on.i } : null;
   }
 
   // ---- the end ----
-  private end(winner: 'guard' | 'thieves', why: 'loot' | 'jailed' | 'dawn') {
+  private end(winner: Side, why: 'loot' | 'jailed' | 'dawn') {
     this.diary.won(winner, why);
     this.winner = winner;
     const clips = this.footage.highlights();
-    this.phase.enter('over', G.OVER + clips.length * G.CLIP_TIME);
+    this.phase.enter('over', OVER + clips.length * CLIP_TIME);
     this.ledgered = this.delivered;
-    for (const t of this.thieves) this.stopWork(t);
-    const l = this.ledger;
-    l[winner]++;
-    l.streak = l.last === winner ? l.streak + 1 : 1;
-    l.last = winner;
+    for (const t of this.thieves) stopWork(t);
+    this.ledger.settle(winner);
     endMusic(this.ctx, winner === 'thieves' ? 'champ' : 'win');
-
-    const name = (id: number) => this.nameOf(id);
-    const g = this.guard;
-    const most = (of: (t: Thief) => number, min: number) => {
-      const t = ranked(this.thieves, of)[0];
-      return t && of(t) >= min ? t : null;
-    };
-    const awards: string[] = [];
-    const fingers = most(t => t.stole, 2);
-    const statue = most(t => t.nerves, 1.5);
-    const hero = most(t => t.freed, 1);
-    if (fingers) awards.push(`Stickiest paws: ${name(fingers.id)}, ${plural(fingers.stole, 'treasure')}`);
-    if (statue) awards.push(`Best statue: ${name(statue.id)}, ${Math.round(statue.nerves)} sec in the light`);
-    if (hero) awards.push(`Locksmith: ${name(hero.id)}, freed ${hero.freed}`);
-    if (g.fooled > 1) awards.push(`Art critic: ${this.guardName()} grabbed ${g.fooled} statues`);
-    this.report = {
+    this.report = reportOf({
       clips,
       title: this.headline(),
-      rows: [
-        { id: g.id, text: `${plural(g.caught, 'catch', 'catches')}, ${plural(g.fooled, 'false alarm')}` },
-        ...this.thieves.map(t => ({
-          id: t.id,
-          text: `${plural(t.stole, 'treasure')}, ${t.caught ? `caught ${plural(t.caught, 'time')}` : 'never caught'}`,
-        })),
-      ],
-      awards,
-      next:
-        !this.settings.guard && this.ctx.players().length > 1
-          ? nextGuard(
-              this.ctx
-                .players()
-                .filter(p => p.connected)
-                .map(p => p.id),
-              l,
-            )
-          : 0,
-      tally:
-        `Nights won here: guards ${l.guard}, raccoons ${l.thieves}.` +
-        (l.streak > 1 ? ` ${winner === 'guard' ? 'Guards' : 'Raccoons'} have won ${l.streak} in a row.` : ''),
-    };
+      winner,
+      guard: this.guard,
+      guardName: this.guardName(),
+      thieves: this.thieves,
+      nameOf: id => this.nameOf(id),
+      ledger: this.ledger,
+      next: this.guardOfNextNight(),
+    });
+  }
+  private guardOfNextNight() {
+    const room = this.ctx.players();
+    if (this.settings.guard || room.length < 2) return 0;
+    return this.ledger.nextGuard(room.filter(p => p.connected).map(p => p.id));
   }
   private nameOf(id: number) {
     return this.seats.name(id) || 'Someone';
@@ -681,7 +627,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   // ---- views ----
-  private view0(): G.View {
+  private publicView(): View {
     const g = this.guard;
     return {
       time: this.time,
@@ -712,7 +658,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
    * Everything in the guard's light, and nothing else. Statues and posed thieves come from the same list in plinth
    * order.
    */
-  private guardSight(): Pick<G.Own, 'seen' | 'statues' | 'cases' | 'alarm' | 'delivered'> {
+  private guardSight(): Sight {
     const m = this.museum;
     return {
       delivered: this.ledgered,
@@ -727,11 +673,8 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
       ),
     };
   }
-  private allSight(): Pick<
-    G.Own,
-    'seen' | 'statues' | 'cases' | 'alarm' | 'delivered' | 'posed' | 'fakes' | 'support' | 'decoys' | 'jams'
-  > {
-    const carrier = this.thieves.find(t => t.carry === G.fossil(this.museum));
+  private allSight(): Insight {
+    const carrier = this.thieves.find(t => t.carry === fossil(this.museum));
     return {
       delivered: this.delivered,
       alarm: this.alarm,
@@ -744,50 +687,49 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
         .filter(t => t.plinth >= 0)
         .map(t => ({ id: t.id, color: t.color, plinth: t.plinth, carry: t.carry })),
       fakes: [...this.fakes],
-      support: carrier && this.helper(carrier)?.id,
+      support: carrier && this.helperOf(carrier)?.id,
       decoys: [...this.decoys.keys()],
       jams: this.jams.map(Math.ceil),
     };
   }
 
-  view(): G.View {
+  view(): View {
     this.outbox = this.events.take();
-    return this.view0();
+    return this.publicView();
   }
-  viewFor(id: number): G.Own {
+  viewFor(id: number): Own {
     const t = this.seats.find(id);
-    const role = id === this.guard.id ? 'guard' : t ? 'thief' : 'spectator';
+    const isGuard = id === this.guard.id;
+    const watcher = t ? 'thief' : 'spectator';
     // Latecomers get the guard's view, or a second tab would show the guard everything.
     const knows = !!t || this.phase.is('over');
     return {
-      role,
-      ack: (t ?? (role === 'guard' ? this.guard : null))?.inbox.ack ?? 0,
+      role: isGuard ? 'guard' : watcher,
+      ack: (t ?? (isGuard ? this.guard : null))?.inbox.ack ?? 0,
       ...(knows ? this.allSight() : this.guardSight()),
       events: this.outbox.filter(h => h.by === 'all' || t).map(h => h.event),
-      ...(t
-        ? {
-            me: {
-              status: t.jailed ? 'jailed' : 'free',
-              posed: t.plinth >= 0,
-              carry: t.carry,
-              work: round(t.goal ? t.work / (t.goal === 'rescue' ? G.RESCUE_TIME : G.STEAL_TIME) : 0),
-              goal: t.goal,
-              decoys: t.decoys,
-            },
-          }
-        : {}),
+      ...(t && { me: mine(t) }),
     };
   }
 }
-const seen = (t: Thief): G.SeenThief => ({
+
+const seen = (t: Thief): SeenThief => ({
   id: t.id,
   color: t.color,
   x: round(t.x),
   y: round(t.y),
   carry: t.carry,
-  ...(t.carry >= 0 && t.strain >= G.FALL_AFTER && { broken: true }),
+  ...(t.carry >= 0 && t.strain >= FALL_AFTER && { broken: true }),
   safe: t.safe > 0,
 });
-const randomPose = () => Math.floor(Math.random() * G.POSES);
+const mine = (t: Thief): MyThief => ({
+  status: t.jailed ? 'jailed' : 'free',
+  posed: t.plinth >= 0,
+  carry: t.carry,
+  work: round(t.goal ? t.work / (t.goal === 'rescue' ? RESCUE_TIME : STEAL_TIME) : 0),
+  goal: t.goal,
+  decoys: t.decoys,
+});
+const randomPose = () => Math.floor(Math.random() * POSES);
 
-export const nightShift = G.GAME.server({ input: read, start: ctx => new NightMatch(ctx) });
+export const nightShift = GAME.server({ input: read, start: ctx => new NightMatch(ctx) });

@@ -81,7 +81,8 @@ export const INFO: GameInfo = {
   settings: SETTINGS,
   tagline: 'One flashlight. Too many raccoons.',
   about:
-    'One badger guards the museum in the dark. Everyone else is a raccoon: steal the exhibits, carry them to an exit, and when the beam swings your way, hop on an empty plinth and pretend to be art.',
+    'One badger guards the museum in the dark. Everyone else is a raccoon: steal the exhibits, carry them ' +
+    'to an exit, and when the beam swings your way, hop on an empty plinth and pretend to be art.',
 };
 
 // ---- tuning ----
@@ -182,6 +183,7 @@ export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.c
 export type Phase = 'intro' | 'play' | 'over';
 /** free covers posing, so it says nothing about who is a statue. */
 export type Status = 'free' | 'jailed';
+/** The guard walking right past a raccoon posing, to be shown when the night is over. */
 export type Clip = {
   id: number;
   color: number;
@@ -191,14 +193,20 @@ export type Clip = {
   distance: number;
   path: [x: number, y: number, aim: number][];
 };
+/** Seconds each clip of a near miss takes. */
 export const CLIP_TIME = 3;
+/** Times a night that the guard can use the cameras, and seconds they show every gallery for. */
+export const SCANS = 2;
 export const CAMERA_TIME = 2;
-export const CAMERA_REACH = 1.25;
+const CAMERA_REACH = 1.25;
+/** Whether they can reach the desk with the cameras. */
 export const atPost = (m: Museum, p: Vec) =>
   Math.hypot(p.x - m.post.x, p.y - m.post.y) <= CAMERA_REACH && m.clear(p, m.post);
+/** The case with the dinosaur, which takes two to get out whole. */
 export const fossil = (m: Museum) => Math.floor(m.cases.length / 2);
 export const lootName = (m: Museum, offset: number, i: number) =>
   i === fossil(m) ? 'Trashosaurus' : LOOT[(i + offset) % LOOT.length];
+/** Squares the dinosaur can be carried with nobody at the tail before it falls apart. */
 export const FALL_AFTER = 3;
 export type Report = {
   clips: Clip[];
@@ -242,7 +250,9 @@ export type Own = {
   events: GameEvent[];
   // Only for thieves, or once the night is over.
   posed?: { id: number; color: number; plinth: number; carry: number }[];
+  /** Cases with a fake in them. */
   fakes?: number[];
+  /** Who holds up the tail of the dinosaur. */
   support?: number;
   decoys?: number[];
   jams?: number[]; // seconds until each exit opens again

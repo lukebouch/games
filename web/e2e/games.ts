@@ -277,6 +277,33 @@ const ROWS: Row[] = [
       s.view.phase === 'play' &&
       (s.view.drawer === id ? s.view.draw.length > 0 : s.view.chat.some((m: any) => m.who === id)),
   },
+  {
+    id: 'tanks-rebirth',
+    name: 'Tanks Rebirth',
+    play: 'play',
+    wait: 10,
+    small: { width: 640, height: 420 },
+    keys: wander,
+    touch: g => {
+      const d = turn++ % 2 ? 0.1 : -0.1;
+      return finger(g, [0.15, 0.78], turn % 4 < 2 ? [0.15 + d, 0.78] : [0.15, 0.78 + d], 350);
+    },
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
+    heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
+  },
 ];
 /** What npm run new gives a new game, which isn't on the shelf itself. */
 export const TEMPLATE: Row[] = [

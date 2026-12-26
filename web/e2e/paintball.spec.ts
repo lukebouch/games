@@ -231,36 +231,31 @@ test(
   },
 );
 
-// On a Mac's graphics card, headless Chromium has WebGPU, and refuses one of Ultra's shaders there.
-test(
-  'saved Ultra renders Lantern Express at night without fetching daylight',
-  { tag: '@software' },
-  async ({ visit }) => {
-    const g = await visit('Host', { viewport: { width: 640, height: 480 } });
-    const bakes: string[] = [];
-    g.page.on('request', r => {
-      if (r.url().includes('/assets/daylight-')) bakes.push(r.url());
-    });
-    await create(g);
-    await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"Ultra"'));
-    await pick(g, 'Paintball');
-    await settings(g);
-    const previous = g.page.getByRole('button', { name: 'Previous map' });
-    await previous.click();
-    await previous.click();
-    await expect(g.page.locator('#showcase h3')).toHaveText('Lantern Express');
-    await g.page.getByRole('combobox', { name: 'Time of day' }).selectOption({ label: 'Night' });
-    await start(g);
-    await g.page
-      .locator('.pb-menu')
-      .getByRole('button', { name: /to play$/ })
-      .click();
-    await expect.poll(() => painted(g), { timeout: 60_000 }).toBeGreaterThan(10);
-    await checkFrame(g);
-    expect(bakes).toEqual([]);
-    expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
-  },
-);
+test('saved Ultra renders Lantern Express at night without fetching daylight', async ({ visit }) => {
+  const g = await visit('Host', { viewport: { width: 640, height: 480 } });
+  const bakes: string[] = [];
+  g.page.on('request', r => {
+    if (r.url().includes('/assets/daylight-')) bakes.push(r.url());
+  });
+  await create(g);
+  await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"Ultra"'));
+  await pick(g, 'Paintball');
+  await settings(g);
+  const previous = g.page.getByRole('button', { name: 'Previous map' });
+  await previous.click();
+  await previous.click();
+  await expect(g.page.locator('#showcase h3')).toHaveText('Lantern Express');
+  await g.page.getByRole('combobox', { name: 'Time of day' }).selectOption({ label: 'Night' });
+  await start(g);
+  await g.page
+    .locator('.pb-menu')
+    .getByRole('button', { name: /to play$/ })
+    .click();
+  await expect.poll(() => painted(g), { timeout: 60_000 }).toBeGreaterThan(10);
+  await checkFrame(g);
+  expect(bakes).toEqual([]);
+  expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
+});
 
 test('a post darkens a nearby wall without casting a halo on a distant one', async ({ page }) => {
   // Use the real WebGL pass with no cast shadows, texture or player motion.

@@ -7,6 +7,7 @@ export const SHELF = [
   'night-shift',
   'jailbreak',
   'doodle-dash',
+  'tanks-rebirth',
 ];
 /** Games kept in the code, and tested, but off the shelf: nobody can pick them. */
 export const OFF: string[] = [];

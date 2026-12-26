@@ -75,6 +75,8 @@ for (const game of games)
   test(`${game.info.id}: what players send is taken, run and answered`, () => {
     const t = testMatch(game, 2, settingsFor(game.info, 0, 2, game.info.id === 'splashdown' ? { fill: 1 } : {}));
     const scripts = [1, 2].map(i => scriptFor(game.info.id, dice(i)));
+    // Where controls carry no number, `ack` is how many of theirs have been run.
+    const counted = [0, 0];
     let sent = 0;
     let acked = 0;
     let shots = 0;
@@ -91,7 +93,7 @@ for (const game of games)
             const said = scripts[n].tick!(page);
             if (said?.t !== 'input') continue;
             assert.ok(game.parse!(said.data), JSON.stringify(said.data));
-            sent = Math.max(sent, seqOf(said.data)!);
+            sent = Math.max(sent, seqOf(said.data) ?? ++counted[n]);
             t.input(id, said.data);
           }
         }

@@ -2,10 +2,12 @@
 import type { ClientMsg } from '../../shared/protocol.ts';
 import * as PB from '../../games/paintball/protocol.ts';
 import * as SD from '../../games/splashdown/fight/messages.ts';
+import * as DD from '../../games/doodle-dash/rules.ts';
 import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
 import { RIFLE } from '../../games/paintball/rules.ts';
+import { clamp } from '../../kit/math.ts';
 import type { Page, Script } from './client.ts';
 import type { Plan } from './room.ts';
 
@@ -100,6 +102,72 @@ function paintballer(random: () => number): Script {
       ahead.tick(world, PB.tidy({ b, side, fwd, yaw, pitch }), v.phase === 'play', c.id);
       const i = ahead.take();
       return i && input(i);
+    },
+  };
+}
+
+/**
+ * Takes the first word offered, scribbles strokes of a second or so while it is their turn to draw, sent as often as the
+ * client sends them, and otherwise guesses wrong now and then.
+ */
+function doodler(random: () => number): Script {
+  const send = (data: DD.Input) => input(data);
+  const guess = sometimes(random, 1 / s(4));
+  const pen = sometimes(random, 0.75, s(1));
+  const stroke = scribble(random);
+  let isDown = false;
+  let hasPicked = false;
+  let isOdd = false;
+  const draw = () => {
+    const was = isDown;
+    isDown = pen();
+    if (!isDown) return null;
+    if (!was) stroke.begin();
+    isOdd = !isOdd;
+    return isOdd ? null : send(stroke.more());
+  };
+  return {
+    tick(p: Page) {
+      const v = p.view as DD.View | null;
+      const own = p.own as DD.Own | null;
+      if (!v) return null;
+      if (v.phase !== 'choose') hasPicked = false;
+      else if (own?.choices?.length && !hasPicked) {
+        hasPicked = true;
+        return send({ a: 'pick', i: 0 });
+      }
+      if (v.phase !== 'play') return null;
+      if (v.drawer === p.id) return draw();
+      return guess() ? send({ a: 'guess', text: `scribble ${Math.floor(random() * 100)}` }) : null;
+    },
+  };
+}
+/** One stroke after another, each from somewhere new, of any colour and width, that wanders over the paper. */
+function scribble(random: () => number) {
+  let id = 0;
+  let x = 0;
+  let y = 0;
+  let turn = 0;
+  let c = 0;
+  let w = 0;
+  return {
+    begin() {
+      id++;
+      x = random() * DD.CANVAS_W;
+      y = random() * DD.CANVAS_H;
+      turn = random() * 6.28;
+      c = 1 + Math.floor(random() * (DD.PALETTE.length - 1));
+      w = Math.floor(random() * DD.WIDTHS.length);
+    },
+    more(): DD.Input {
+      const at: number[] = [];
+      for (let i = 0; i < 2; i++) {
+        turn += (random() - 0.5) * 0.8;
+        x = clamp(x + Math.cos(turn) * 8, 0, DD.CANVAS_W - 1);
+        y = clamp(y + Math.sin(turn) * 8, 0, DD.CANVAS_H - 1);
+        at.push(Math.round(x), Math.round(y));
+      }
+      return { a: 'draw', id, c, w, p: at };
     },
   };
 }
@@ -224,6 +292,31 @@ export const PLANS: Plan[] = [
           deal: 0,
         };
       });
+    },
+  },
+  {
+    game: 'doodle-dash',
+    settings: { robots: 5 },
+    people: 3,
+    how: '3 people with scripted browsers (the first draws all along, the others guess wrong now and then) and 5 robots who guess: all 8 seats.',
+    script: doodler,
+  },
+  {
+    game: 'tanks-rebirth',
+    settings: { mode: 1, rounds: 7, robots: 7 },
+    people: 1,
+    how: '1 person with a scripted browser (wanders, fires, lays mines) and 7 robots: all 8 seats, Versus, first to 7 so that the match lasts.',
+    script: r => {
+      const move = wander(r);
+      const fires = sometimes(r, 0.05, 4);
+      const mines = sometimes(r, 0.005);
+      return every(phase('play'), seq => ({
+        seq,
+        ...move(),
+        aim: Math.round(Math.sin(seq / 90 + r() * 0.1) * 3140) / 1000,
+        fire: fires(),
+        mine: mines(),
+      }));
     },
   },
 ];

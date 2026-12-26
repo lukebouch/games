@@ -1,8 +1,8 @@
 // Whether there is room on the island for a rod, a camp or a pool, and which water is which. The script that writes
 // stands.ts asks this, and so do the server and browsers as a match starts, so that nothing stands in the way of what
 // has been built there since.
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import { fits } from '../fight/guns.ts';
+import { EYE } from '../fight/numbers.ts';
 import { cast, groundAt, sees, waterAt, type World } from '../../../engine/world.ts';
 import { PLACES } from '../places.ts';
 
@@ -26,7 +26,8 @@ function waterOf(w: World, x: number, y: number, z: number): Water {
   if (near('Geyser Basin', x, z)) return 'hot';
   if (q?.flow) return 'river';
   if (y > 0) return y > 6 ? 'lake' : 'pond';
-  return near('Stilt Town', x, z, 8) ? 'marsh' : OUTER.some(n => near(n, x, z, 24)) ? 'deep' : 'sea';
+  if (near('Stilt Town', x, z, 8)) return 'marsh';
+  return OUTER.some(name => near(name, x, z, 24)) ? 'deep' : 'sea';
 }
 /** Where a float thrown `out` metres the way they face comes to lie, or null if there is no water to speak of there. */
 export function floats(w: World, { x, y, z, yaw, out }: Cast): Float | null {
@@ -55,30 +56,30 @@ export const afloat = (w: World, f: Float) => waterAt(w, f.x, f.y - f.deep + 0.0
 export function castable(w: World, c: Cast): boolean {
   const f = floats(w, c);
   const { x, y, z, yaw } = c;
-  const s = Math.sin(yaw);
-  const q = Math.cos(yaw);
-  if (!f || !P.fits(w, x, y + 0.05, z)) return false;
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  if (!f || !fits(w, x, y + 0.05, z)) return false;
   const floor = cast(w, x, y + 0.4, z, 0, -1, 0, 1);
   if (!floor || Math.abs(floor.y - y) > 0.12) return false;
-  const edge = cast(w, x - s * 2.2, y + 0.4, z - q * 2.2, 0, -1, 0, 1);
+  const edge = cast(w, x - sin * 2.2, y + 0.4, z - cos * 2.2, 0, -1, 0, 1);
   if (edge && edge.y > y - 0.3 && edge.y > f.y) return false;
   return (
     sees(w, x, y + 1.7, z, f.x, f.y + 0.1, f.z) &&
-    sees(w, x, y + 1.7, z, x - s * 2, y + 3.4, z - q * 2) &&
-    sees(w, x - s * 2, y + 3.4, z - q * 2, f.x, f.y + 0.1, f.z) &&
+    sees(w, x, y + 1.7, z, x - sin * 2, y + 3.4, z - cos * 2) &&
+    sees(w, x - sin * 2, y + 3.4, z - cos * 2, f.x, f.y + 0.1, f.z) &&
     !cast(w, f.x, f.y + 3, f.z, 0, -1, 0, 3 + f.deep - 0.1)
   );
 }
 /** Whether it is all but level for `r` metres round, with room to stand. */
 export function level(w: World, { x, y, z }: { x: number; y: number; z: number }, r: number): boolean {
-  if (!P.fits(w, x, y + 0.05, z)) return false;
+  if (!fits(w, x, y + 0.05, z)) return false;
   for (const k of [0, r * 0.55, r]) {
     for (let i = 0; i < (k ? 8 : 1); i++) {
       const a = (i * Math.PI) / 4;
-      const X = x + Math.cos(a) * k;
-      const Z = z + Math.sin(a) * k;
-      const h = cast(w, X, y + 1.9, Z, 0, -1, 0, 2.6);
-      if (!h || Math.abs(h.y - y) > 0.07 || waterAt(w, X, y + 0.05, Z) !== undefined) return false;
+      const px = x + Math.cos(a) * k;
+      const pz = z + Math.sin(a) * k;
+      const floor = cast(w, px, y + 1.9, pz, 0, -1, 0, 2.6);
+      if (!floor || Math.abs(floor.y - y) > 0.07 || waterAt(w, px, y + 0.05, pz) !== undefined) return false;
     }
   }
   return true;
@@ -98,7 +99,7 @@ export function watching(
   { up, back }: { up: number; back: number },
 ): readonly [turn: number, tilt: number] | null {
   const f = s.float;
-  const y = s.y + G.EYE + up;
+  const y = s.y + EYE + up;
   if (!f) return null;
   for (const tilt of TILTED) {
     for (const turn of ASIDE) {

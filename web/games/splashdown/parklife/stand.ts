@@ -1,7 +1,8 @@
 // Everything there is to do in the park: where each thing stands, what someone is doing at it, and how long that takes.
 // The server and browsers both go by this.
 import type { World } from '../../../engine/world.ts';
-import * as G from '../fight/numbers.ts';
+import { ticks } from '../fight/numbers.ts';
+import type { Spot } from '../parts.ts';
 import { castable, floats, level, lookout, type Float } from './ground.ts';
 import { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } from './stands.ts';
 
@@ -18,6 +19,12 @@ export const SHARE: Record<Kind, number> = { rod: 0.7, viewer: 0.72, fire: 0.75,
 /** How near they have to be to use one, in metres, and how far they can shift about at it before they have left it. */
 export const REACH: Record<Kind, number> = { rod: 1.7, viewer: 1.5, fire: 2.4, spring: 2, stall: 2, kite: 1.7 };
 export const STRAY = 0.9;
+/** Whether someone at `p` is near enough to use one. */
+export const within = (p: Spot, s: Stand) =>
+  Math.abs(p.y - s.y) < 1.3 && Math.hypot(p.x - s.x, p.z - s.z) < REACH[s.kind];
+/** Which way someone at `p` who is using it faces: the middle of a fire or a pool, and the way anything else stands. */
+export const facing = (s: Stand, p: { x: number; z: number }) =>
+  s.kind === 'fire' || s.kind === 'spring' ? Math.atan2(p.x - s.x, p.z - s.z) : s.yaw;
 /** How much room each takes up, in metres round where they stand to use it. */
 export const ROOM: Record<Kind, number> = { rod: 1.4, viewer: 1.5, fire: 2.4, spring: 2.5, stall: 2, kite: 1.6 };
 /** How much more it leaves round the middle of a boat, cart or balloon, so that one press is never for both. */
@@ -68,10 +75,8 @@ export function standsOf(w: World): (Stand | null)[] {
   return all;
 }
 
-/** How many numbers each person at one, each lit fire and each jug takes in the view (server.ts Told). */
+/** How many numbers each person at one takes in the view (server.ts Told). */
 export const USE = 5;
-export const FIRE = 2;
-export const JUG = 2;
 /**
  * What someone is doing at one: waiting on the float, which then dips, bringing in what bit, holding it up, looking
  * through a viewfinder, lighting a fire, toasting a marshmallow at it, soaking, drinking lemonade, or flying a kite.
@@ -98,17 +103,17 @@ export type Doing =
   | typeof DRINK
   | typeof FLY;
 /** Ticks each lasts, for those that end by themselves. A throw is the first part of the wait. */
-export const THROW = G.ticks(0.9);
-export const DIP = G.ticks(1.4);
-export const REELING = G.ticks(1);
-export const HOLDING = G.ticks(3.2);
-export const LOOKING = G.ticks(25);
-export const LIGHTING = G.ticks(1.6);
-export const TOASTING = G.ticks(7);
-export const SOAKING = G.ticks(7);
-export const DRINKING = G.ticks(2);
+export const THROW = ticks(0.9);
+export const DIP = ticks(1.4);
+export const REELING = ticks(1);
+export const HOLDING = ticks(3.2);
+export const LOOKING = ticks(25);
+export const LIGHTING = ticks(1.6);
+export const TOASTING = ticks(7);
+export const SOAKING = ticks(7);
+export const DRINKING = ticks(2);
 /** Into HOLD, when what was in the fish drops out at their feet. */
-export const GIFT = G.ticks(1.3);
+export const GIFT = ticks(1.3);
 /**
  * Seconds a fire burns, and how long each thing does its good for: a marshmallow steadies their aim, a soak lets the
  * next paint slide off, and lemonade makes them quicker on their feet.
@@ -121,6 +126,18 @@ export const ZIP = 30;
 export const QUICKER = 0.12;
 /** Cups in a jug. */
 export const CUPS = 6;
+
+/** What a list of pairs has beside `n`. */
+function beside(pairs: readonly number[], n: number) {
+  for (let i = 0; i < pairs.length; i += 2) {
+    if (pairs[i] === n) return pairs[i + 1];
+  }
+  return undefined;
+}
+/** The tick a fire caught, going by all that are lit in the view, or undefined if it isn't. */
+export const caughtAt = (lit: readonly number[], n: number) => beside(lit, n);
+/** How many cups are left in a stall's jug, going by all that have been drunk from in the view. */
+export const cupsLeft = (jugs: readonly number[], n: number) => beside(jugs, n) ?? CUPS;
 
 /**
  * How far to either side of the way it stands a viewfinder turns, and how far down and up, in radians, how many times

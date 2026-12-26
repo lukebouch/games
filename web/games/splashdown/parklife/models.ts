@@ -472,10 +472,8 @@ export function steam(r: Rig, n: number, t: number) {
 }
 
 // ---- Lemonade
-/** A stall whoever minds it has just stepped away from: `cups` of CUPS left in the jug. */
-export function stall(r: Rig, cups: number, most: number, t: number) {
-  // The counter, planked, with a painted front to whoever comes up to it.
-  r.push().move(0, 0, -0.75);
+/** The counter, planked, with a painted front to whoever comes up to it. */
+function counter(r: Rig) {
   r.up(1.9, 0.86, 0.6, WHITE)
     .up(1.94, 0.08, 0.64, WOOD, 0, 0, 0)
     .up(2.1, 0.07, 0.8, PALE, 0, 0.86, 0)
@@ -494,7 +492,9 @@ export function stall(r: Rig, cups: number, most: number, t: number) {
     .box(0.12, 0.06, 0.056, '#fff6b0', -0.06, 0.06, 0)
     .box(0.13, 0.08, 0.055, '#4fae4a', 0.17, 0.14, 0)
     .pop();
-  // Posts and a scalloped awning in stripes.
+}
+/** Posts, and a scalloped awning in stripes. */
+function awning(r: Rig, t: number) {
   for (const [x, z] of [
     [-0.96, -0.3],
     [0.96, -0.3],
@@ -516,7 +516,9 @@ export function stall(r: Rig, cups: number, most: number, t: number) {
       .pop();
   }
   r.pop();
-  // Bunting between the posts, and a big lemon on top that shows from far off.
+}
+/** A big lemon on top, that shows from far off. */
+function sign(r: Rig, t: number) {
   r.push()
     .move(0, 2.62, -0.1)
     .ry(Math.sin(t * 0.5) * 0.3)
@@ -531,7 +533,9 @@ export function stall(r: Rig, cups: number, most: number, t: number) {
     .box(0.26, 0.05, 0.14, '#4fae4a')
     .pop()
     .pop();
-  // The jug, as full as it is, with ice and a slice in it.
+}
+/** The jug, as full as it is, with ice and a slice in it. */
+function jug(r: Rig, cups: number, most: number) {
   r.push().move(-0.42, 0.93, 0.05);
   round(r, 0.3, 0.03, '#cfeef6', 0);
   const full = (0.4 * cups) / most;
@@ -546,18 +550,18 @@ export function stall(r: Rig, cups: number, most: number, t: number) {
       .ry((i * Math.PI) / 2 + Q)
       .up(0.035, 0.46, 0.03, '#dff6fb', 0.15, 0.03, 0)
       .pop();
-  for (const y of [0.45]) {
-    for (let i = 0; i < 4; i++)
-      r.push()
-        .ry((i * Math.PI) / 2)
-        .up(0.24, 0.03, 0.03, '#dff6fb', 0, y, 0.14)
-        .pop();
-  }
+  for (let i = 0; i < 4; i++)
+    r.push()
+      .ry((i * Math.PI) / 2)
+      .up(0.24, 0.03, 0.03, '#dff6fb', 0, 0.45, 0.14)
+      .pop();
   r.limb(0.15, 0.4, 0, 0.28, 0.36, 0, 0.04, '#dff6fb')
     .limb(0.28, 0.36, 0, 0.27, 0.14, 0, 0.04, '#dff6fb')
     .limb(0.27, 0.14, 0, 0.14, 0.1, 0, 0.04, '#dff6fb');
   r.pop();
-  // Cups in a stack, a bowl of lemons, half of one, and a tin for coins.
+}
+/** Cups in a stack, a bowl of lemons, half of one, and a tin for coins. */
+function wares(r: Rig) {
   for (let i = 0; i < 4; i++) r.up(0.13, 0.1, 0.13, i & 1 ? WHITE : '#ff8a7a', 0.02, 0.93 + i * 0.055, 0.08);
   r.up(0.13, 0.13, 0.13, WHITE, 0.2, 0.93, 0.16);
   r.push().move(0.6, 0.93, 0);
@@ -578,8 +582,9 @@ export function stall(r: Rig, cups: number, most: number, t: number) {
   r.pop();
   r.up(0.12, 0.05, 0.12, LEMON, 0.33, 0.93, -0.16).up(0.1, 0.012, 0.1, '#fff6b0', 0.33, 0.98, -0.16);
   r.up(0.14, 0.15, 0.14, RED, -0.76, 0.93, 0.12).up(0.08, 0.012, 0.02, ink, -0.76, 1.08, 0.12);
-  r.pop();
-  // Sacks of lemons and a stool round the back.
+}
+/** Lemons by the sack round the back. */
+function sacks(r: Rig) {
   r.push().move(1.25, 0, -0.95).ry(0.3).up(0.42, 0.34, 0.36, '#c89a5e').up(0.36, 0.42, 0.3, '#c89a5e');
   for (const [x, z] of [
     [-0.08, 0.05],
@@ -588,6 +593,17 @@ export function stall(r: Rig, cups: number, most: number, t: number) {
   ])
     r.up(0.13, 0.11, 0.11, LEMON, x, 0.38, z);
   r.pop();
+}
+/** A stall whoever minds it has just stepped away from: `cups` of `most` left in the jug. */
+export function stall(r: Rig, cups: number, most: number, t: number) {
+  r.push().move(0, 0, -0.75);
+  counter(r);
+  awning(r, t);
+  sign(r, t);
+  jug(r, cups, most);
+  wares(r);
+  r.pop();
+  sacks(r);
 }
 export const cup = (r: Rig, full: number) => {
   r.up(0.11, 0.15, 0.11, WHITE)
@@ -620,15 +636,8 @@ export function kite(r: Rig, n: number, t: number, wind: number) {
     const y = 1 - i * row;
     const top = u < 0.36;
     const fold = Math.sin(t * 5 + i * 0.7) * 0.02 * wind;
-    r.box(w / 2, row + 0.005, 0.035, top ? a : b, -w / 4, y, fold).box(
-      w / 2,
-      row + 0.005,
-      0.035,
-      top ? b : c,
-      w / 4,
-      y,
-      fold,
-    );
+    r.box(w / 2, row + 0.005, 0.035, top ? a : b, -w / 4, y, fold);
+    r.box(w / 2, row + 0.005, 0.035, top ? b : c, w / 4, y, fold);
   }
   r.box(0.045, 2.3, 0.05, DARK, 0, -0.04, -0.035).box(1.75, 0.045, 0.05, DARK, 0, 0.27, -0.035);
   // It smiles, being up there.

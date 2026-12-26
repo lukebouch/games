@@ -13,16 +13,10 @@ const WEED2 = '#2f7a3f';
 /** Swims in the air by `w`: its back half swings to the side. */
 type Draw = (r: Rig, w: number) => void;
 const eye = (r: Rig, x: number, y: number, z: number, k = 1) => {
-  for (const s of [-1, 1])
-    r.box(0.02, 0.09 * k, 0.09 * k, WHITE, s * x, y, z).box(
-      0.026,
-      0.055 * k,
-      0.055 * k,
-      ink,
-      s * x,
-      y + 0.004,
-      z - 0.012 * k,
-    );
+  for (const s of [-1, 1]) {
+    r.box(0.02, 0.09 * k, 0.09 * k, WHITE, s * x, y, z);
+    r.box(0.026, 0.055 * k, 0.055 * k, ink, s * x, y + 0.004, z - 0.012 * k);
+  }
 };
 /**
  * A fish in four lengths, from the nose back, each narrower at the ends, with a pale belly, a fin along the back, one

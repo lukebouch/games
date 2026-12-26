@@ -29,8 +29,9 @@
 .md-meter{position:relative;height:.48em;background:#cfdedb;margin:.5em .6em .9em}
 .md-meter i{display:block;height:100%;background:#1b9866}
 .md-meter span{position:absolute;top:50%;translate:-50% -50%;font:700 1.38em/1 sans-serif;color:#143f38;text-shadow:1px 1px var(--card),-1px -1px var(--card)}
-.md-list{display:flex;flex-wrap:wrap;gap:.13em .68em;font-weight:400;font-size:.94em;padding:.45em 0;border-block:1px dashed #8a9d97;margin-bottom:.45em}
-.md-list:empty{display:none}
+.md-list{display:grid;grid-template-columns:repeat(3,1fr);gap:.08em .5em;font-weight:400;font-size:.94em;padding:0 1em;border-inline:1px dashed #8a9d97;white-space:nowrap}
+.md-list:empty{border:0}
+.md-row>*,.md-line>b,.md-total,.md-address{white-space:nowrap}
 .md-red{color:var(--red)}
 .md-clip>.md-note{margin:.8em -.9em -.9em -.2em;text-align:center}
 .md-tape{position:absolute;top:4%;left:50%;translate:-50%;rotate:-2deg;max-width:65%;background:var(--red);color:white;padding:.35em 1.1em .25em;font:700 clamp(17px,3.2cqw,58px)/1.2 var(--display);text-align:center;text-transform:uppercase;overflow-wrap:anywhere;clip-path:polygon(0 0,100% 0,98% 24%,100% 51%,98% 76%,100% 100%,0 100%,2% 65%,0 36%,2% 18%)}
@@ -45,18 +46,32 @@
 .md-plus,.md-minus,.md-heave{animation:md-rise 1.35s ease-out both;font-size:1.35em;z-index:2}
 .md-heave{animation-duration:.68s}
 @keyframes md-rise{0%{--pop:.6;opacity:0}12%{--pop:1.15;opacity:1}25%{--pop:1}75%{opacity:1}100%{translate:-50% calc(-100% - 3em);opacity:0}}
-@container (width < 900px){
+/* Keep the card and clip inside the seven-em strip reserved in camera.ts. */
+@container (width >= 900px) and (height >= 420px){
+  .md-clip{display:grid;grid-template-columns:15.5em 1fr 12.5em auto;align-items:center;gap:1.1em;
+    font-size:clamp(12px,1.25cqw,21px);left:50%;translate:-50%;top:1.1em;width:min(97%,78em);height:5em;padding:.5em 1.1em}
+  .md-clip:before{width:10%;left:45%;height:.72em}
+  .md-account>.md-row:first-child{display:grid;gap:0}
+  .md-clip>.md-note{width:10em;margin:0;padding:.5em .25em}
+  .md-tape{top:1em;max-width:46%;font-size:clamp(16px,1.65cqw,28px)}
+}
+@container (width < 900px) or (height < 420px){
   .md-clip{font-size:11px;line-height:1.12;top:.9em;left:.5em;padding:.52em .52em .32em;width:15em;border-width:2px}
   .md-row strong{font-size:1.28em}
   .md-meter{height:.34em;margin:.44em .55em .56em}
+  .md-account>.md-row:first-child{flex-wrap:wrap;row-gap:0}
   .md-meter span{font-size:1.18em}
   .md-list{display:none}
   .md-clip>.md-note{margin:.45em -.45em -.36em;padding:.25em .2em;rotate:0deg;font-size:.97em}
   .md-clip>.md-note:before{display:none}
 }
-@container (640px <= width < 900px){
+@container (width < 640px){
+  .md-clip{width:170px;padding-inline:.35em}
+  .md-account>.md-row:first-child{letter-spacing:-.025em}
+}
+@container (640px <= width < 900px) or ((width >= 900px) and (height < 420px)){
   .md-clip{width:18em}
-  .md-remaining{display:inline}
+  .md-remaining{display:inline;font-size:.92em}
 }
 @container (max-width:620px) or (max-height:450px){
   .md-tape{left:auto;right:1%;translate:0;max-width:55%}

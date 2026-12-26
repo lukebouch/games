@@ -154,3 +154,19 @@ export function paintBadger(g: Ctx, p: Vec, o: { aim: number; color: number; wal
   if (o.stunned) for (let i = 0; i < 3; i++) disc(Math.cos(o.now * 4 + i * 2.1) * 0.35, -1.02 + Math.sin(o.now * 4 + i * 2.1) * 0.1, 0.05, '#f5c65a');
   g.restore();
 }
+
+/** The skull rides over the leader's head. The spine stretches back to the second pair of paws. */
+export function paintFossil(g: Ctx, skull: Vec, tail?: Vec, scale = 1) {
+  g.save(); g.translate(skull.x, skull.y); g.scale(scale, scale);
+  g.lineCap = g.lineJoin = 'round';
+  if (tail) {
+    const dx = tail.x - skull.x, dy = tail.y - skull.y;
+    g.save(); g.rotate(Math.atan2(-dy, -dx)); g.scale(Math.max(0.85, Math.hypot(dx, dy) / scale), 1);
+    const spine = path('M0 0 Q-.35 -.18 -.7 .06 L-1 .02 M-.29 -.05 l.03 .22 M-.43 -.04 l.03 .24 M-.57 0 l.03 .17 M-.68 .05 l-.08 .23 h.08');
+    g.strokeStyle = INK; g.lineWidth = 0.13; g.stroke(spine);
+    g.strokeStyle = '#ffe8ad'; g.lineWidth = 0.065; g.stroke(spine); g.restore();
+  }
+  g.scale(0.025, 0.025);
+  const jaw = path('M-8 1 Q-12 -12 1 -10 L10 -7 L12 0 L9 0 L7 4 L5 0 L2 0 L0 4 L-3 1 L-3 5 L9 6 L8 9 L-6 8 Z M-5 -5 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 M7 -4 h1');
+  g.fillStyle = '#fff4cf'; g.strokeStyle = INK; g.lineWidth = 1.7; g.fill(jaw, 'evenodd'); g.stroke(jaw); g.restore();
+}

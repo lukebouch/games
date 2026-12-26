@@ -886,7 +886,18 @@ test('Attack & Defend needs an unbroken hold and switches roles after capture', 
   assert.equal(m.phase.name, 'ready');
 });
 
-test('Defenders come back without shields after fifteen seconds, and splatting them all wins nothing', () => {
+test('Attack & Defend gives small teams a quicker return and caps the wait on full teams', () => {
+  assert.deepEqual([1, 2, 4, 6, 8, 12].map(G.defenseRespawn), [3, 3, 5, 8, 11, 15]);
+  const { m, splat } = setup(8, { mode: G.ATTACK_DEFEND });
+  const [a] = ids(m, G.RED), [first, second] = ids(m, G.BLUE);
+  splat(a, first); splat(a, second);
+  for (const id of [first, second]) {
+    const back = m.find(id)!.back;
+    assert.ok(back > G.ticks(5) - 40 && back <= G.ticks(5));
+  }
+});
+
+test('Defenders return without shields and splatting them all wins nothing', () => {
   const { m, splat, go } = setup(4, { mode: G.ATTACK_DEFEND });
   const [a] = ids(m, G.RED), [d, other] = ids(m, G.BLUE);
   splat(d, a);
@@ -894,7 +905,9 @@ test('Defenders come back without shields after fifteen seconds, and splatting t
   go({}, m.find(a)!.back);
   assert.ok(m.find(a)!.alive);
   splat(a, d); splat(a, other);
-  assert.ok(m.find(other)!.back > G.ticks(G.DEFENSE_RESPAWN) - 20);
+  const back = m.find(other)!.back;
+  assert.ok(back > G.ticks(3) - 20 && back <= G.ticks(3));
+  assert.ok(back < G.ticks(G.CAPTURE_SECONDS));
   assert.deepEqual(m.teamScores, [0, 0]);
   assert.equal(m.phase.name, 'play');
   go({}, m.find(other)!.back);
@@ -938,7 +951,7 @@ test('A late defender plays at once, and reconnecting does not bring a splatted 
   const [a] = ids(m, G.RED), [d] = ids(m, G.BLUE);
   splat(a, d);
   leave(d); join(d);
-  assert.ok(!m.find(d)!.alive && m.find(d)!.back > G.ticks(G.DEFENSE_RESPAWN) - 60);
+  assert.ok(!m.find(d)!.alive && m.find(d)!.back > G.ticks(G.defenseRespawn(2)) - 60);
   join(5); join(6);
   assert.ok(m.find(ids(m, G.BLUE).find(id => id > 4)!)!.alive);
 });

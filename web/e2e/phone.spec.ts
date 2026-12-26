@@ -1,4 +1,4 @@
-import { create, endMatch, expect, pick, start, test, told, type Guest } from './kit.ts';
+import { create, endMatch, expect, finger, pick, start, test, told, type Guest } from './kit.ts';
 
 const insets = async (g: Guest, o: Record<string, number>) => { const c = await g.ctx.newCDPSession(g.page); await c.send('Emulation.setSafeAreaInsetsOverride' as any, { insets: o } as any); };
 const box = async (g: Guest, at: string) => { const r = (await g.page.locator(at).first().boundingBox())!; return { at, l: r.x, t: r.y, r: r.x + r.width, b: r.y + r.height }; };
@@ -71,7 +71,7 @@ test('Paintball keeps the field and touch controls clear on a phone', async ({ v
     await g.page.screenshot({ path: info.outputPath(`play-${width}.png`) });
     await expect(g.page.locator('#bar')).toBeHidden();
     expect(await box(g, '.pb-box')).toMatchObject({ l: 0, r: width });
-    const controls = await g.page.locator('.pb-gear,.pb-touch:not(.move,.look),.pb-top,.pb-status:not([hidden]),.pb-loadout,.pb-bar .rank,.pb-pick:not([hidden]),.stick,.pb-cross:visible').evaluateAll(nodes => nodes.map(e => {
+    const controls = await g.page.locator('.pb-gear,.pb-touch:not(.move,.look,[hidden]),.pb-top,.pb-status:not([hidden]),.pb-loadout,.pb-bar .rank,.pb-pick:not([hidden]),.stick,.pb-cross:visible').evaluateAll(nodes => nodes.map(e => {
       const { left, top, right, bottom } = e.getBoundingClientRect();
       return { name: e.className, left, top, right, bottom };
     }));
@@ -80,6 +80,12 @@ test('Paintball keeps the field and touch controls clear on a phone', async ({ v
       for (const b of controls.slice(i + 1)) expect.soft(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${width} ${a.name} over ${b.name}`).toBe(false);
     }
   }
+  const orders = g.page.locator('.pb-touch.orders');
+  await expect(orders).toBeVisible();
+  const button = (await orders.boundingBox())!, stage = (await g.page.locator('#stage').boundingBox())!;
+  const x = (button.x + button.width / 2 - stage.x) / stage.width, y = (button.y + button.height / 2 - stage.y) / stage.height;
+  await finger(g, [x, y], [x, y - 0.1], 120);
+  await told(g, () => g.last?.own.reply?.order === 'Follow me', 'a drag from Team sent an order');
   await g.page.locator('.pb-gear:not(.pb-view)').tap();
   await expect(g.page.locator('#leave')).toBeVisible();
   await g.page.locator('.pb-menu .go').tap();

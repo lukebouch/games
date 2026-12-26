@@ -127,12 +127,12 @@ export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: 
   gunModel(s.rig.reset(), gun, c, G.specOf(gun).hopper);
   s.paint();
 }
-export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you', 'Rockets, aimed on the map'] as const;
+export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
 /** The guns, to choose one of for this life. `keys` shows which number takes each. */
 export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; choose: (g: G.Gun) => void; keys?: boolean }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}${i === G.RPG ? ', advanced' : ''}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
     keys && h('kbd', null, i + 1),
-    h('b', null, g.name, i === G.RPG && h('em', null, 'Advanced')),
+    h('b', null, g.name),
     h('canvas', { width: 480, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => gunPicture(e, i as G.Gun, c) }),
     h('small', null, ROLE[i], h('span', null, `Holds ${g.hopper}`)))));
 

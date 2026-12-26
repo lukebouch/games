@@ -408,7 +408,7 @@ function controls(s: G.Settings): { main: Controls; rest: Controls } {
 
 export function tutorial(all: Settings): Tutorial {
   const s = G.played(all as G.Settings), team = G.isTeams(s.mode), hills = G.isHill(s.mode), flag = G.isFlag(s.mode), elim = G.isElimination(s.mode), rounds = s.mode === G.ATTACK_DEFEND, side = team ? 'your team' : 'you', base = team && !elim && !rounds;
-  const { main, rest } = controls(s), light = by('Press [T]', 'Press [Up]', 'Tap **Light**'), fire = by('click', 'press [RT]', 'tap a crosshair button');
+  const { main, rest } = controls(s), light = by('Press [T]', 'Press [Up]', 'Tap **Light**');
   const move = by('Walk with [W] [A] [S] [D] and look with the mouse. Press [Esc] to get your mouse back.', 'Walk with the left stick and look with the right.', 'Drag on the left to walk, and on the right to look.');
   const after: Step[] = [
     { title: 'Find your way', text: `Lanterns and lamps give only a little light. ${light} for your **flashlight**. Everyone can see its beam, and who is holding it.`, picture: dark },
@@ -427,7 +427,7 @@ export function tutorial(all: Settings): Tutorial {
     tips: [],
     more: { about: G.isNight(s) ? 'Other controls, night and elevators' : 'Other controls and elevators', controls: rest, chapters: [{ title: 'At night', steps: G.isNight(s) ? after.slice(0, 2) : [] }], tips: ['Jump in an elevator to go up. Crouch to go down.'] },
   };
-  const splatted: Step = rounds ? { title: 'One hit splats you', text: `Attackers come back outside after **${G.RESPAWN} seconds**. Defenders return outside the stronghold after **${G.DEFENSE_RESPAWN} seconds** and have to run back to the point.`, picture: out('away', true, G.RESPAWN) }
+  const splatted: Step = rounds ? { title: 'One hit splats you', text: `Attackers return after **${G.RESPAWN} seconds**. Defenders wait **${G.defenseRespawn(1)} to ${G.defenseRespawn(G.MOST_LARGE / 2)} seconds**, longer on bigger teams. They return outside the stronghold without a shield.`, picture: out('away', true, G.RESPAWN) }
     : elim ? { title: 'One hit and you’re out', text: `You have **one life**. After that you watch ${team ? 'your team' : 'the others'} play on until the match ends.`, picture: out('last', team, G.RESPAWN) }
     : { title: 'One hit splats you', text: `You come back **${G.RESPAWN} seconds** later, ${team ? 'safe in your own base' : 'somewhere away from everyone'}.`, picture: out(team ? 'base' : 'away', team, G.RESPAWN) };
   const objective: Step = rounds ? { title: 'Storm the stronghold or defend it', text: 'Defenders start inside. Attackers approach from several directions. Follow the marker to the yellow outline. A defender stepping in or the last attacker leaving resets the capture. Switch roles after each round.', picture: hill(true) }
@@ -460,7 +460,7 @@ export function tutorial(all: Settings): Tutorial {
       controls: rest,
       chapters: [
         { title: 'Guns and gear', steps: [
-          { title: 'Choose a gun', text: `${by('Click a card, or press [1] to [5]', 'Press [LB] for the next one', 'Tap a card')}. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. The **RPG** fires from the map: ${fire} to open it, choose a spot up to ${G.ROCKET_REACH} m away, and ${fire} again. Its rocket splats everyone near where it lands, even behind walls. You choose ${rounds ? 'during the countdown or while waiting to come back' : elim ? 'before the match starts' : `while you wait to come back, and can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
+          { title: 'Choose a gun', text: `${by('Click a card, or press [1] to [4]', 'Press [LB] for the next one', 'Tap a card')}. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. You choose ${rounds ? 'during the countdown or while waiting to come back' : elim ? 'before the match starts' : `while you wait to come back, and can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
           { title: 'Watch your hopper', text: `It holds your paintballs, and shows how many are left. ${by('Press [R]', 'Press [X]', 'Tap the circling arrow')} to fill it, best behind cover.`, picture: reload },
           { title: 'Steady your aim', text: 'Your crosshair shows how far a shot can miss. **Stand still** to aim best. Moving makes it worse, and jumping worst of all.', picture: steady },
           { title: 'Zoom in and snipe', text: `${by('Hold the right mouse button, or press [F]', 'Hold [LT]', 'Tap [Zoom]')} to zoom in. The **sniper** zooms in furthest, and its paint flies straight and far.`, picture: snipe },

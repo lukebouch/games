@@ -2,10 +2,10 @@
 // A few big blocks each: the same ones do in a player's hands, in the gun picker and across the field.
 import type { Rig } from '../../kit/three/rig.ts';
 import { C, IRON, WOODS } from '../../engine/look.ts';
-import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from './rules.ts';
+import { MACHINE, PISTOL, RIFLE, SNIPER, specOf, type Gun } from './rules.ts';
 
 export const HAND_BOXES = 64;
-const { ink, cream, lens } = C;
+const { ink, lens } = C;
 const [wood, dark] = WOODS, glass = '#d5e6e4', brass = '#d9a441';
 
 type Point = readonly [number, number, number];
@@ -17,7 +17,6 @@ export const HELD = {
   [SNIPER]:  { barrel: 1.52, grip: [0, -0.2, 0.17], fore: [0, -0.12, -0.4], stock: 0.8, top: 0.27 },
   [PISTOL]:  { barrel: 0.55, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08], stock: 0.25, top: 0.25 },
   [MACHINE]: { barrel: 1.06, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.4], stock: 0.68, top: 0.38 },
-  [RPG]:     { barrel: 1.02, grip: [0, -0.2, 0.17], fore: [0, -0.21, -0.36], stock: 0.6, top: 0.24 },
 } as const satisfies Record<Gun, Reach>;
 /** An iron barrel back to `back`, with a heavier block on its end and a band of the player's colour behind that. */
 function barrel(r: Rig, gun: Gun, d: number, back: number, c: string) {
@@ -86,24 +85,11 @@ function machine(r: Rig, c: string, fill: number, kick: number) {
   stock(r, 0.3, HELD[MACHINE].stock);
 }
 
-/** A stovepipe over the shoulder with a flared back, and the rocket's painted nose out of the front while it is loaded. */
-function launcher(r: Rig, c: string, loaded: boolean, kick: number) {
-  const end = -HELD[RPG].barrel, z = HELD[RPG].fore[2];
-  if (loaded) r.box(0.07, 0.07, 0.06, cream, 0, 0.03, end + 0.03).box(0.13, 0.13, 0.16, c, 0, 0.03, end + 0.14);
-  r.box(0.21, 0.21, 0.07, brass, 0, 0.03, -0.77).box(0.18, 0.18, 1.24, IRON, 0, 0.03, -0.12).box(0.2, 0.2, 0.2, c, 0, 0.03, -0.56);
-  r.box(0.1, 0.22, 0.1, dark, 0, -0.15, z);
-  grip(r);
-  r.box(0.21, 0.21, 0.42, wood, 0, 0.03, 0.02).box(0.14, 0.08, 0.2, dark, 0, -0.1, 0.34);
-  r.box(0.04, 0.12, 0.04, brass, -0.12, 0.13, -0.42);
-  r.box(0.25, 0.25, 0.1, brass, 0, 0.03, 0.54 + kick * 0.03);
-}
-
 /** `ammo` is what is left in it, or full without. `kick` is 0 to 1, just fired. */
 export function gunModel(r: Rig, gun: Gun, c: string, ammo: number = specOf(gun).hopper, kick = 0) {
   const fill = ammo / specOf(gun).hopper;
   if (gun === RIFLE) rifle(r, c, fill, kick);
   else if (gun === SNIPER) sniper(r, c, ammo, kick);
   else if (gun === PISTOL) pistol(r, c, fill, kick);
-  else if (gun === MACHINE) machine(r, c, fill, kick);
-  else launcher(r, c, ammo > 0, kick);
+  else machine(r, c, fill, kick);
 }

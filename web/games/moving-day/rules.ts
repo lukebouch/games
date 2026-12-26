@@ -19,7 +19,7 @@ export const INFO: GameInfo = {
 };
 
 export const READY = 4, AWAY = 7, OVER = 9, HURRY = 30, MOST = 8;
-export const KEY_SHARE = .5, KEY_TIME = 45, DRIVE = 5, LOCKOUT = 10;
+export const KEY_SHARE = .5, KEY_TIME = 45, DRIVE = 5, LOCKOUT = 10, CAB_REACH = 1.2;
 export const SPEED_SHARE = .8, SPEED_PAY = .0025, HOUSE_CAP = .5, LEFT_COST = 50, PET_PAY = 150, WRECK = .1;
 export const STARS = [.3, .52, .72, .9];
 export const COST = { window: 60, rail: 80, crack: 40, hole: 200, frame: 40 };

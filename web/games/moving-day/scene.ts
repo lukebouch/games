@@ -85,7 +85,7 @@ export class Scene {
   private sun = new DirectionalLight('#fff1cf', 2.32);
   private quality = new Quality();
   private cam = new PerspectiveCamera(FOV, 1, .5, 600);
-  private camera = new Camera();
+  private camera: Camera;
   private v = new Vector3();
   private paper = stock('paper', true);
   private shade = contact();
@@ -96,7 +96,8 @@ export class Scene {
   private lot?: Lot;
   private house?: House;
   private t = 0;
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, clipboard = true) {
+    this.camera = new Camera(clipboard);
     this.display = new Display({ canvas, antialias: true });
     const gl = this.display.gl, s = this.sun;
     gl.setClearColor('#18675d'); gl.shadowMap.type = PCFShadowMap;

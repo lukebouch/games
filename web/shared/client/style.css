@@ -283,3 +283,38 @@ body[data-watching]{--side:clamp(15rem,20vw,24rem)}
 @media(max-width:860px){[data-watching] #roster small:not(:empty){margin-left:.4em}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #fps{position:fixed;right:.4rem;bottom:.4rem;z-index:1000;pointer-events:none;font:700 .8rem/1 ui-monospace,monospace;padding:.25em .5em;border-radius:.4em;background:#000a;color:#7f7;font-variant-numeric:tabular-nums}
+
+/* The TV uses the roster column, leaving the game's own graphics clear. */
+#broadcast{--ink:#bef64b;--paper:#152132;font:700 clamp(16px,1.42vw,34px)/1.15 var(--body,sans-serif);font-variant-numeric:tabular-nums;background:var(--paper);color:white;overflow:hidden}
+#broadcast[data-show="hung-out-to-dry"]{--ink:#ffe3a6;--paper:#293e47}
+#broadcast[data-show="hung-out-to-dry"] header{font:italic bold 1.32em Georgia,serif;border-block:4px double}
+#broadcast[data-show="moving-day"]{--ink:#ffda68;--paper:#123f3c}
+#broadcast[data-show="moving-day"] header{font:700 1.2em/1 var(--display)}
+#broadcast[data-show="moving-day"] strong{white-space:normal}
+#broadcast[data-show="splashdown"]{--ink:#65f4ee;--paper:#073754}
+#broadcast[data-show="night-shift"]{--ink:#ffd468;--paper:#292440;font-family:monospace}
+#broadcast[data-show="boom-party"]{--ink:#ffb167;--paper:#35243b}
+#broadcast[data-show="jailbreak"]{--ink:#ede2ce;--paper:#393331}
+#broadcast[data-show="tanks-rebirth"]{--ink:#ffe28a;--paper:#38281c}
+#broadcast header,#broadcast h3,#broadcast div{padding:.52em .65em}
+#broadcast header{display:flex;align-items:center;gap:.5em;font:bold italic 1.25em/1 sans-serif;letter-spacing:-.03em;background:var(--ink);color:var(--paper)}
+#broadcast header small{background:var(--paper);color:var(--ink);font:800 .48em/1.7 sans-serif;text-transform:uppercase;letter-spacing:.09em;padding:0 .45em}
+#broadcast h3{font:inherit;color:var(--ink);margin:0}
+#broadcast div{border-left:.32em solid;border-top:1px solid #ffffff24;overflow-wrap:anywhere}
+#broadcast .subject{background:#ffffff20}
+#broadcast div small{display:block;font-size:.86em;font-weight:500;margin-top:.18em}
+#broadcast svg,#broadcast canvas{display:block;width:100%;background:#0003}
+/* Some games hide the room sidebar and take both columns for their own HUD. */
+[data-tv][data-watching] #game:has(#broadcast){grid-template:minmax(0,1fr)/minmax(0,1fr) clamp(14rem,21vw,30rem);gap:.6rem}
+[data-tv][data-watching] #game aside:has(#broadcast){display:block;min-width:0;min-height:0;overflow:auto}
+#broadcast ~ #roster,[data-tv] #game:has(#broadcast) #hint{display:none}
+#broadcast:empty ~ #roster{display:grid}
+#broadcast strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#broadcast .subject strong:before{content:"▶ ";font-size:.75em;color:var(--ink)}
+#broadcast .tally{font-size:1.15em;display:flex;gap:.5em;justify-content:space-between;background:#0003}
+#broadcast .tally b{white-space:nowrap}
+#broadcast .tally b:first-child{color:#ffaaa0}
+#broadcast .tally b:last-child{color:#9ad4ff}
+#broadcast .finish{color:var(--ink);border:0}
+#broadcast .finish canvas{margin-top:.4em}
+@media(max-width:860px){[data-tv][data-watching] #game:has(#broadcast){grid-template:minmax(0,1fr) auto/minmax(0,1fr)}#game aside:has(#broadcast){max-height:26vh;overflow:auto}#broadcast{display:flex;align-items:center;overflow:auto}#broadcast>*{flex:none}#broadcast svg{display:none}#broadcast canvas{width:120px}}

@@ -51,14 +51,6 @@ export const toss: Sound = ({ t, out, hiss, noise, crunch }) => {
   hiss(crunch, t, 0.09, 0.15, out, ['lowpass', between(700, 1100), 280]);
   hiss(noise, t + 0.015, between(0.16, 0.23), 0.27, out, ['bandpass', 530, between(1600, 2800)]);
 };
-/** The RPG: a hollow thump out of the tube and the rocket hissing away. */
-export const launch: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
-  const size = between(0.92, 1.08);
-  tone({ wave: 'sine', from: 120 * size, to: 48, t, len: 0.22, vol: 0.5, out });
-  hiss(crunch, t, 0.12, 0.38, out, ['lowpass', 900 * size, 200]);
-  hiss(noise, t + 0.03, 0.7, 0.24, out, ['bandpass', between(1400, 1900), 900]);
-  hiss(noise, t + 0.1, 0.9, 0.12, out, ['highpass', 3200, 600]);
-};
 export const boom: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   const size = between(0.85, 1.17);
   tone({ wave: 'sine', from: 155 / size, to: 36, t, len: 0.5 * size, vol: 0.58, out });

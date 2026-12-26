@@ -1,6 +1,7 @@
 import { turn } from '../../kit/math.ts';
 import { clear, inside, route, toward, truck, type House, type Point } from './house.ts';
 import { dims, need, spec } from './items.ts';
+import { CAB_REACH } from './rules.ts';
 import { apart, IDLE, SPEED, target, type Control, type Item, type Mover, type World } from './physics.ts';
 
 type Mind = {
@@ -263,13 +264,13 @@ export function think(w: World, h: House, id: number, left: number, dt: number, 
       }
       return { ...IDLE, dx:-key.dx, dy:-key.dy };
     }
-    if (!m.grab && apart(m,door)>1.3 && clear(h,m,i,w.panels,.1) &&
+    if (!m.grab && apart(m,door)>CAB_REACH && clear(h,m,i,w.panels,.1) &&
       target(w,{ ...m, face:Math.atan2(key.dy,key.dx) },h)===i) key.grab = true;
     return key;
   }
   if (w.pet && !w.pet.by) {
     const key = go(w.pet);
-    key.grab = !m.grab && apart(m,w.pet)<.9 && apart(m,door)>1.3;
+    key.grab = !m.grab && apart(m,w.pet)<.9 && apart(m,door)>CAB_REACH;
     return key;
   }
   const home = h.starts[Math.abs(id)%h.starts.length];

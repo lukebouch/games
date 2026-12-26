@@ -1,3 +1,4 @@
+import { Footage } from './footage.ts';
 import * as G from './rules.ts';
 import { guardRobot } from './robot.ts';
 import { Journal } from './journal.ts';
@@ -19,10 +20,10 @@ type Held = { a: boolean; b: boolean; c: boolean };
 type Control = { inbox: Metered<G.Input>; held: Held };
 type Thief = Vec & Control & {
   id: number; color: number; jailed: boolean; plinth: number; pose: number; poseCool: number; carry: number; decoys: number;
-  from: Vec; work: number; goal: 'steal' | 'rescue' | null; workOn: number; safe: number; rattled: number;
+  from: Vec; work: number; goal: G.MyThief['goal']; strain: number; workOn: number; safe: number; rattled: number;
   stole: number; caught: number; freed: number; nerves: number;
 };
-type Guard = G.Light & Control & { id: number; color: number; cool: number; lightsLeft: number; lightsIn: number; away: number; caught: number; fooled: number };
+type Guard = G.Light & Control & { id: number; color: number; cool: number; scans: number; camera: number; lightsLeft: number; lightsIn: number; away: number; caught: number; fooled: number };
 /** Who hears about an event: a player must be on the list to be told. */
 type Heard = { event: G.GameEvent; by: 'all' | 'thieves' };
 
@@ -67,6 +68,9 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   private report: G.Report | null = null;
   private ledger: Ledger;
   private ctx: ServerContext<G.Settings>;
+  private footage = new Footage();
+  private frame = 0;
+  private fakes = new Set<number>();
   private diary: Journal;
 
   constructor(ctx: ServerContext<G.Settings>) {
@@ -85,13 +89,13 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     const active = ctx.players().filter(p => p.connected), ids = active.map(p => p.id);
     const guardId = active.length < 2 ? 0 : this.settings.guard ? ids[Math.floor(Math.random() * ids.length)] : nextGuard(ids, this.ledger);
     if (guardId) this.ledger.shifts.set(guardId, this.ledger.nights);
-    this.guard = { ...this.museum.post, ...control(), id: guardId, color: active.find(p => p.id === guardId)?.color ?? 6, aim: Math.PI / 2, stun: 0, lit: -1, cool: 0, lightsLeft: 0, lightsIn: 0, away: 0, caught: 0, fooled: 0 };
+    this.guard = { ...this.museum.post, ...control(), id: guardId, color: active.find(p => p.id === guardId)?.color ?? 6, aim: Math.PI / 2, stun: 0, lit: -1, camera: 0, scans: this.settings.lights ? 2 : 0, cool: 0, lightsLeft: 0, lightsIn: 0, away: 0, caught: 0, fooled: 0 };
     this.botOn = !guardId;
 
     const exits = shuffle(this.museum.exits);
     this.seats = new Seats(ctx, (id, color): Thief => ({
       x: 0, y: 0, ...control(), id, color, jailed: false, plinth: -1, pose: 0, poseCool: 0, carry: -1, decoys: this.settings.decoys,
-      from: { x: 0, y: 0 }, work: 0, goal: null, workOn: -1, safe: 0, rattled: 0, stole: 0, caught: 0, freed: 0, nerves: 0,
+      from: { x: 0, y: 0 }, work: 0, strain: 0, goal: null, workOn: -1, safe: 0, rattled: 0, stole: 0, caught: 0, freed: 0, nerves: 0,
     }));
     for (const p of active) if (p.id !== guardId) Object.assign(this.seats.add(p.id, p.color), exits[(this.thieves.length - 1) % exits.length]);
     this.target = G.haulFor(this.thieves.length, this.cases.length, this.settings.haul);
@@ -143,6 +147,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     const t = this.seats.find(id);
     if (!t) return;
     this.putBack(t);
+    this.footage.cut(id);
     this.seats.drop(t);
   }
 
@@ -163,6 +168,8 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   private play() {
     const g = this.guard;
+    g.camera = Math.max(0, g.camera - TICK);
+    this.frame++;
     g.stun = Math.max(0, g.stun - TICK); g.cool = Math.max(0, g.cool - TICK); g.lightsIn = Math.max(0, g.lightsIn - TICK);
     if ((g.lightsLeft = Math.max(0, g.lightsLeft - TICK)) === 0) g.lit = -1;
     if ((this.alarmLeft = Math.max(0, this.alarmLeft - TICK)) === 0) this.alarm = -1;
@@ -176,6 +183,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const t of this.thieves) {
       t.poseCool = Math.max(0, t.poseCool - TICK); t.safe = Math.max(0, t.safe - TICK); t.rattled = Math.max(0, t.rattled - TICK);
       this.drain(t, i => this.moveThief(t, i));
+      if (t.plinth >= 0 && this.frame % 6 === 0) this.footage.sample(t, g, this.phase.left, this.museum.clear(g, t));
       if (t.plinth >= 0 && this.sees(t)) t.nerves += TICK;
     }
     this.jams = this.jams.map(s => Math.max(0, s - TICK));
@@ -195,11 +203,14 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   private moveGuard(i: G.Input) {
     const g = this.guard;
-    const pressed = { a: i.a && !g.held.a, b: i.b && !g.held.b };
-    if (this.botOn) g.held = { a: i.a, b: i.b, c: false };
+    const pressed = { a: i.a && !g.held.a, b: i.b && !g.held.b, c: i.c && !g.held.c };
+    if (this.botOn) g.held = { a: i.a, b: i.b, c: i.c };
     if (g.stun > 0) return;
     if (i.aim !== null) g.aim = i.aim; else if (i.dx || i.dy) g.aim = Math.atan2(i.dy, i.dx);
     this.museum.walk(g, i.dx, i.dy, G.GUARD_SPEED * TICK);
+    if (pressed.c && g.scans && !g.camera && G.atPost(this.museum, g)) {
+      g.scans--; g.camera = G.CAMERA_TIME;
+    }
     if (pressed.b && this.settings.lights && g.lightsIn === 0) {
       const gallery = this.museum.galleryAt(g);
       if (gallery >= 0) { g.lit = gallery; g.lightsLeft = G.LIGHTS; g.lightsIn = G.LIGHTS_COOL; this.tell({ e: 'lights', gallery }); }
@@ -231,6 +242,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   private capture(t: Thief, posed: boolean) {
     this.putBack(t);
     this.stopWork(t);
+    this.footage.cut(t.id);
     t.jailed = true; t.plinth = -1; t.caught++; this.guard.caught++;
     Object.assign(t, this.museum.cell);
     this.tell({ e: 'caught', id: t.id, posed });
@@ -242,7 +254,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     const at = this.thieves.length === 1 ? far : this.museum.door;
     for (const t of jailed) Object.assign(t, at, { jailed: false, safe: G.SAFE, poseCool: 0 });
   }
-  private putBack(t: Thief) { if (t.carry >= 0) this.cases[t.carry] = true; t.carry = -1; }
+  private putBack(t: Thief) { if (t.carry >= 0) { this.cases[t.carry] = true; this.fakes.delete(t.carry); } t.carry = -1; }
   private stopWork(t: Thief) { t.work = 0; t.goal = null; t.workOn = -1; }
 
   private moveThief(t: Thief, i: G.Input) {
@@ -264,17 +276,30 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
         return this.tell({ e: 'pose', plinth: spot }, 'thieves');
       }
     }
+    const x = t.x, y = t.y;
     this.museum.walk(t, i.dx, i.dy, (t.carry >= 0 ? G.carrySpeed(this.thieves.length) : G.THIEF_SPEED) * TICK);
+    if (t.carry === G.fossil(this.museum) && t.strain < G.FALL_AFTER && !this.helper(t)) {
+      t.strain += Math.hypot(t.x - x, t.y - y);
+      if (t.strain >= G.FALL_AFTER) this.tell({ e: 'collapse', id: t.id }, 'thieves');
+    }
     this.work(t, i);
     const exit = this.museum.exits.findIndex((e, n) => this.jams[n] === 0 && Math.hypot(e.x - t.x, e.y - t.y) <= G.EXIT_REACH);
     if (t.carry >= 0 && exit >= 0) {
       this.jams[exit] = G.JAM;
       const loot = t.carry;
+      const helper = this.helper(t);
+      if (helper) { helper.stole++; this.delivered++; }
       t.carry = -1; t.stole++; this.delivered++;
-      this.tell({ e: 'delivered', id: t.id, loot }, 'thieves');
+      this.tell({ e: 'delivered', id: t.id, loot, helper: helper?.id }, 'thieves');
       const total = this.delivered;
       this.later.push({ at: this.time + G.LEDGER_DELAY, run: () => { this.ledgered = total; this.tell({ e: 'ledger', total }); } });
     }
+  }
+  // Empty paws automatically take the tail. No tether, so either player can run away.
+  private helper(t: Thief) {
+    if (t.plinth >= 0 || t.carry !== G.fossil(this.museum) || t.strain >= G.FALL_AFTER) return;
+    return this.thieves.find(q => q !== t && !q.jailed && q.plinth < 0 && q.carry < 0 && this.seats.connected(q.id)
+      && Math.hypot(q.x - t.x, q.y - t.y) <= 1.65 && this.museum.clear(t, q));
   }
   private emptyPlinth(p: Vec) {
     return this.museum.plinths.map((q, i) => ({ i, d: Math.hypot(q.x - p.x, q.y - p.y), q }))
@@ -282,6 +307,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   /** Down the side they are pushing toward, or back the way they came. */
   private hop(t: Thief, i: G.Input, decoy: boolean) {
+    this.footage.cut(t.id);
     const at = this.museum.plinths[t.plinth], plinth = t.plinth, leave = decoy && t.decoys > 0;
     const sides = ([[i.dx, 0], [0, i.dy]] as const).filter(([x, y]) => (x || y) && !this.museum.solid(Math.floor(at.x) + x, Math.floor(at.y) + y));
     const to = sides[0] ? { x: at.x + sides[0][0] * 0.82, y: at.y + sides[0][1] * 0.82 } : t.from;
@@ -292,14 +318,16 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   /** Stealing and rescuing both mean standing still and holding on. */
   private work(t: Thief, i: G.Input) {
-    const job = !i.a || i.dx || i.dy ? null : this.job(t);
+    const swap = i.c && !i.a && t.decoys > 0;
+    const job = (!i.a && !swap) || i.dx || i.dy ? null : this.job(t, swap);
     if (!job) return this.stopWork(t);
     if (t.goal !== job.goal || t.workOn !== job.on) { this.stopWork(t); t.goal = job.goal; t.workOn = job.on; }
     t.work += TICK;
-    if (job.goal === 'steal' && t.work >= G.STEAL_TIME) {
-      this.cases[job.on] = false; t.carry = job.on;
+    if (job.goal !== 'rescue' && t.work >= G.STEAL_TIME) {
+      this.cases[job.on] = false; t.carry = job.on; t.strain = 0;
       this.stopWork(t);
-      this.tell({ e: 'stole', id: t.id, loot: job.on }, 'thieves');
+      this.tell({ e: 'stole', id: t.id, loot: job.on, swap }, 'thieves');
+      if (swap) { t.decoys--; this.fakes.add(job.on); return; }
       const gallery = this.museum.galleryAt(this.museum.cases[job.on]);
       this.later.push({ at: this.time + G.alarmDelay(this.thieves.length), run: () => { this.alarm = gallery; this.alarmLeft = G.ALARM; this.tell({ e: 'alarm', gallery }); } });
     } else if (job.goal === 'rescue' && t.work >= G.RESCUE_TIME) {
@@ -309,18 +337,20 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.tell({ e: 'freed', by: t.id, ids: jailed.map(q => q.id) });
     }
   }
-  private job(t: Thief): { goal: 'steal' | 'rescue'; on: number } | null {
+  private job(t: Thief, swap: boolean): { goal: NonNullable<G.MyThief['goal']>; on: number } | null {
     const m = this.museum;
-    if (this.settings.rescue && this.thieves.some(q => q.jailed) && Math.hypot(m.door.x - t.x, m.door.y - t.y) <= G.RESCUE_REACH) return { goal: 'rescue', on: 0 };
+    if (!swap && this.settings.rescue && this.thieves.some(q => q.jailed) && Math.hypot(m.door.x - t.x, m.door.y - t.y) <= G.RESCUE_REACH) return { goal: 'rescue', on: 0 };
     if (t.carry >= 0) return null;
     const on = m.cases.map((c, i) => ({ i, d: Math.hypot(c.x - t.x, c.y - t.y), c })).filter(o => this.cases[o.i] && o.d <= G.STEAL_REACH && m.clear(t, o.c)).sort((a, b) => a.d - b.d)[0];
-    return on ? { goal: 'steal', on: on.i } : null;
+    return on ? { goal: swap ? 'swap' : 'steal', on: on.i } : null;
   }
 
   // ---- the end ----
   private end(winner: 'guard' | 'thieves', why: 'loot' | 'jailed' | 'dawn') {
     this.diary.won(winner, why);
-    this.winner = winner; this.phase.enter('over', G.OVER);
+    this.winner = winner;
+    const clips = this.footage.highlights();
+    this.phase.enter('over', G.OVER + clips.length * G.CLIP_TIME);
     this.ledgered = this.delivered;
     for (const t of this.thieves) this.stopWork(t);
     const l = this.ledger;
@@ -336,7 +366,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (hero) awards.push(`Locksmith: ${name(hero.id)}, freed ${hero.freed}`);
     if (g.fooled > 1) awards.push(`Art critic: ${this.guardName()} grabbed ${g.fooled} statues`);
     this.report = {
-      title: this.headline(),
+      clips, title: this.headline(),
       rows: [
         { id: g.id, text: `${plural(g.caught, 'catch', 'catches')}, ${plural(g.fooled, 'false alarm')}` },
         ...this.thieves.map(t => ({ id: t.id, text: `${plural(t.stole, 'treasure')}, ${t.caught ? `caught ${plural(t.caught, 'time')}` : 'never caught'}` })),
@@ -358,7 +388,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     const g = this.guard;
     return {
       time: this.time, clock: this.ctx.music.now(), phase: this.phase.name, left: this.phase.left, map: this.mapIndex, loot: this.lootOffset, target: this.target,
-      guard: { id: g.id, bot: this.botOn, x: round(g.x), y: round(g.y), aim: round(g.aim), stun: round(g.stun), lit: g.lit, lightsIn: round(g.lightsIn), stunned: g.stun > 0 },
+      guard: { id: g.id, bot: this.botOn, camera: g.camera, scans: g.scans, x: round(g.x), y: round(g.y), aim: round(g.aim), stun: round(g.stun), lit: g.lit, lightsIn: round(g.lightsIn), stunned: g.stun > 0 },
       thieves: this.thieves.map(t => ({ id: t.id, color: t.color, status: t.jailed ? 'jailed' : 'free' })),
       report: this.report,
     };
@@ -370,16 +400,18 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
       delivered: this.ledgered, alarm: this.alarm,
       seen: this.thieves.filter(t => !t.jailed && t.plinth < 0 && this.sees(t)).map(seen),
       statues: m.plinths.flatMap((p, i): [number, number][] => { const pose = this.poseOn(i); return pose >= 0 && this.sees(p) ? [[i, pose]] : []; }),
-      cases: m.cases.flatMap((p, i): [number, boolean][] => (this.sees(p) ? [[i, this.cases[i]]] : [])),
+      cases: m.cases.flatMap((p, i): [number, boolean][] => (this.sees(p) ? [[i, this.cases[i] || this.fakes.has(i)]] : [])),
     };
   }
-  private allSight(): Pick<G.Own, 'seen' | 'statues' | 'cases' | 'alarm' | 'delivered' | 'posed' | 'decoys' | 'jams'> {
+  private allSight(): Pick<G.Own, 'seen' | 'statues' | 'cases' | 'alarm' | 'delivered' | 'posed' | 'fakes' | 'support' | 'decoys' | 'jams'> {
+    const carrier = this.thieves.find(t => t.carry === G.fossil(this.museum));
     return {
       delivered: this.delivered, alarm: this.alarm,
       seen: this.thieves.filter(t => !t.jailed && t.plinth < 0).map(seen),
       statues: this.museum.plinths.flatMap((_, i): [number, number][] => (this.poseOn(i) >= 0 ? [[i, this.poseOn(i)]] : [])),
       cases: this.cases.map((full, i): [number, boolean] => [i, full]),
       posed: this.thieves.filter(t => t.plinth >= 0).map(t => ({ id: t.id, color: t.color, plinth: t.plinth, carry: t.carry })),
+      fakes: [...this.fakes], support: carrier && this.helper(carrier)?.id,
       decoys: [...this.decoys.keys()], jams: this.jams.map(Math.ceil),
     };
   }
@@ -396,11 +428,11 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
       role, ack: (t ?? (role === 'guard' ? this.guard : null))?.inbox.ack ?? 0,
       ...(knows ? this.allSight() : this.guardSight()),
       events: this.outbox.filter(h => h.by === 'all' || t).map(h => h.event),
-      ...(t ? { me: { status: t.jailed ? 'jailed' : 'free', posed: t.plinth >= 0, carry: t.carry, work: round(t.goal ? t.work / (t.goal === 'steal' ? G.STEAL_TIME : G.RESCUE_TIME) : 0), goal: t.goal, decoys: t.decoys } } : {}),
+      ...(t ? { me: { status: t.jailed ? 'jailed' : 'free', posed: t.plinth >= 0, carry: t.carry, work: round(t.goal ? t.work / (t.goal === 'rescue' ? G.RESCUE_TIME : G.STEAL_TIME) : 0), goal: t.goal, decoys: t.decoys } } : {}),
     };
   }
 }
-const seen = (t: Thief): G.SeenThief => ({ id: t.id, color: t.color, x: round(t.x), y: round(t.y), carry: t.carry, safe: t.safe > 0 });
+const seen = (t: Thief): G.SeenThief => ({ id: t.id, color: t.color, x: round(t.x), y: round(t.y), carry: t.carry, ...(t.carry >= 0 && t.strain >= G.FALL_AFTER && { broken: true }), safe: t.safe > 0 });
 const randomPose = () => Math.floor(Math.random() * G.POSES);
 
 export const nightShift = G.GAME.server({ input: read, start: ctx => new NightMatch(ctx) });

@@ -18,6 +18,7 @@ import type { Player } from './match.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { across, edge, plain, type Spot, toward, visible } from './sight.ts';
+import type { Assignment } from './orders.ts';
 import type { Crew } from './crew.ts';
 
 export { SKILLS };
@@ -105,6 +106,8 @@ export class Robot {
   seq = 0;
   /** Who they are fighting, or 0. */
   foe = 0;
+  /** An accepted order, once the robot has had time to react. */
+  private job?: Assignment;
   /** What they are about between fights. */
   plan: Plan | null = null;
   /** The gun they took for this life. */
@@ -222,7 +225,11 @@ export class Robot {
   /** Going for the flag, or with whoever has it or is going for it: they take on anyone, and don't back off or hide, as the raid matters more than their own life. */
   private get brave() { return this.role?.kind === 'escort' || this.role?.kind === 'lead'; }
   /** Who they are keeping alive, if anyone. */
-  private ward(): Player | undefined { const r = this.role; return r?.kind === 'escort' ? this.c.m.find(r.with) : undefined; }
+  private ward(): Player | undefined {
+    if (this.job?.order === 'Follow me' || this.job?.order === 'Help me') return this.job.by;
+    const r = this.role;
+    return r?.kind === 'escort' ? this.c.m.find(r.with) : undefined;
+  }
   private r(a: number, b: number) { return a + this.c.rnd() * (b - a); }
   private chance(p: number) { return this.c.rnd() < p; }
   /** Standing still on purpose: holding a spot, or a look round. */
@@ -236,7 +243,7 @@ export class Robot {
     if (!round || p.team === round.attack) this.guard = null;
     else if (this.c.m.phase.is('ready')) this.guard = { x: p.body.x, y: p.body.y, z: p.body.z, yaw: p.yaw };
     else this.guard ??= { ...this.c.m.world.zone, yaw: p.yaw };
-    this.life = p.life; this.hand.reset(p.yaw); this.role = null; this.mood.shaken = 0; this.had = p.splats;
+    this.job = undefined; this.life = p.life; this.hand.reset(p.yaw); this.role = null; this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
     this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = this.waits = this.gathered = this.scrap = 0;
     this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = this.lost = this.wing = null; this.reloading = false; this.was = { ...p.body };
@@ -246,13 +253,13 @@ export class Robot {
     // Later lives choose while out, since only a base lets them change once they are back.
     if (p.life <= 1) this.gun = this.c.arms?.(p) ?? this.pick(by);
   }
-  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The RPG now and then for those who like grenades and keeping their distance. The Pistol for the bold and restless, who would rather be quick, less on open maps, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
+  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick, less on open maps, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
   private pick(by: Player | undefined): G.Gun {
     const t = this.temper, d = this.deaths.at(-1), far = !!by && !!d && (by.weapon.gun === G.SNIPER || Math.hypot(by.body.x - d.x, by.body.z - d.z) > 30);
     if (this.chance(clamp(1.6 * (t.range - 0.6), 0, 0.5) * (0.4 + 0.6 * (this.c.guide ? open(this.c.guide) : 0.5)) + (far ? 0.15 * t.range : 0))) return G.SNIPER;
     if (this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4) * clamp(1.3 - (this.c.guide ? open(this.c.guide) : 0.5), 0.3, 1))) return G.PISTOL;
     const u = this.c.rnd(), heavy = clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3);
-    return u < heavy ? G.MACHINE : u > 1 - clamp(0.5 * (t.grenades + t.range) - 0.3, 0.03, 0.2) ? G.RPG : G.RIFLE;
+    return u < heavy ? G.MACHINE : G.RIFLE;
   }
   private last(t: Trace | null) { if (t?.id !== this.trace?.id) this.nade = 0; this.trace = t; this.watch = t; }
   /** Somewhere the other side was just now. */
@@ -269,15 +276,17 @@ export class Robot {
     this.rumour = guess; this.loiter = 0; this.feet?.stop();
   }
   /** A teammate shouting where someone is. Holding a spot they turn to watch that way; otherwise the daring and the sociable go to help, and the rest at least look. */
-  told(p: Player, s: Spot) {
+  told(p: Player, s: Spot, hunt = false) {
     this.note(s);
-    if (this.foe || this.errand || this.trace || this.c.m.ticks <= this.heard) return;
+    if (this.foe || this.errand || this.job || this.trace || this.c.m.ticks <= this.heard) return;
     this.heard = this.c.m.ticks + G.ticks(3);
     const t = this.temper, pl = this.plan, b = p.body, d = Math.hypot(s.x - b.x, s.z - b.z);
     // Expecting someone there, they see them sooner.
     this.watch = { x: s.x, y: s.y + 1.2, z: s.z };
     if (pl && pl.face !== null && this.waiting && this.chance(0.4 + 0.5 * t.patient)) { pl.face = toward(b, s); this.scan = 0; return; }
-    if (d < 35 && p.weapon.gun !== G.SNIPER && this.chance(0.2 + 0.35 * this.daring(p) + 0.35 * t.company)) { this.rumour = { x: s.x, y: s.y, z: s.z }; this.loiter = 0; this.feet?.stop(); }
+    if (hunt && d < 40 && !this.guard && !this.role && pl?.kind !== 'hold') {
+      this.rumour = s; this.loiter = 0; this.feet?.stop();
+    } else if (d < 35 && p.weapon.gun !== G.SNIPER && this.chance(0.2 + 0.35 * this.daring(p) + 0.35 * t.company)) { this.rumour = { x: s.x, y: s.y, z: s.z }; this.loiter = 0; this.feet?.stop(); }
     else { this.glance = G.ticks(this.r(0.5, 0.9)); this.glanceYaw = toward(b, s); this.lookPitch = 0; this.nextGlance = this.glance + G.ticks(1); }
   }
   /** Paint landing close or stopped by a shield, perhaps from nowhere, from a player's gun or sentry or grenade at `from`. They flinch, guess where it came from, and then turn to fight or run for it. */
@@ -388,8 +397,8 @@ export class Robot {
     if (!s || m.ticks - this.scrapSeen > G.ticks(2)) { this.scrap = 0; return null; }
     const d = Math.hypot(s.x - b.x, s.z - b.z), gun = G.specOf(p.weapon.gun);
     if (d > G.reachOf(p.weapon.gun) * 0.85) { this.scrap = 0; return null; }
-    const fly = d / gun.speed, at = p.weapon.gun === G.RPG ? P.lob(s.x - b.x, s.y - eyeOf(b), s.z - b.z) : null;
-    const ty = at ? at.yaw : toward(b, s), tp = at ? at.pitch : Math.atan2(s.y + 0.6 - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
+    const fly = d / gun.speed;
+    const ty = toward(b, s), tp = Math.atan2(s.y + 0.6 - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
     h.move(ty, tp);
     // In its arc and near enough to be shot: back out of it, sideways and away, still facing it.
     const facing = Math.abs(spin(s.yaw - Math.atan2(s.x - b.x, s.z - b.z))) < G.SENTRY_ARC * 1.6;
@@ -399,21 +408,9 @@ export class Robot {
       if (f.ways.length) return f.control(b, h.yaw);
     } else f?.stop();
     let buttons = p.weapon.ammo === 0 && !p.weapon.reload ? K.RELOAD : 0;
-    const wide = at ? 0.02 : 0, on = Math.abs(spin(ty - h.yaw)) < Math.max(0.01 + wide, Math.atan2(0.3, d)) && Math.abs(tp - h.pitch) < Math.max(0.015 + wide, Math.atan2(0.4, d));
+    const on = Math.abs(spin(ty - h.yaw)) < Math.max(0.01, Math.atan2(0.3, d)) && Math.abs(tp - h.pitch) < Math.max(0.015, Math.atan2(0.4, d));
     if (on && !p.weapon.reload && !this.swap && p.weapon.ammo > 0 && b.ground) buttons |= K.FIRE;
     return { ...K.IDLE, b: buttons | (this.temper.patient > 0.5 ? K.CROUCH : 0) };
-  }
-  /** Where to look to lob a rocket onto someone's feet as they will be when it comes down, `lead` of the way there. */
-  private lobAt(b: Body, o: Body, lead: number) {
-    const eye = eyeOf(b);
-    let at = P.lob(o.x - b.x, o.y - eye, o.z - b.z);
-    if (!at) return null;
-    // Twice is near enough: how long it flies hardly changes for where they are by then.
-    for (let i = 0; i < 2; i++) {
-      const { speed, gravity } = G.specOf(G.RPG), vy: number = Math.sin(at.pitch) * speed, t: number = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * (eye - o.y)))) / gravity * lead;
-      at = P.lob(o.x + this.ev.x * t - b.x, o.y - eye, o.z + this.ev.z * t - b.z) ?? at;
-    }
-    return at;
   }
   private engage(p: Player, o: Player) {
     const t = this.temper, s = this.skill, b = p.body, tr = this.trace, m = this.c.m;
@@ -455,7 +452,7 @@ export class Robot {
   private call(p: Player, o: Player) {
     const m = this.c.m, at = this.called.get(o.id) ?? -Infinity;
     if (!m.teams || m.ticks - at < G.ticks(4)) return;
-    this.called.set(o.id, m.ticks); this.c.call(p, o);
+    this.called.set(o.id, m.ticks); this.c.call(p, o, this.many === 1);
   }
   /** Out of sight: they think on where someone was going, sometimes wrongly, and first watch the spot for a moment, longer if patient. */
   private lose(p: Player, o: Player) {
@@ -533,12 +530,18 @@ export class Robot {
     if (!this.feet && c.guide) this.feet = new Feet(c.guide.nav);
     this.mood.tick(); this.mood.hot = Math.min(1, p.streak / 3);
     if (!m.exploring && (m.ticks + this.id * 5) % LOOK === 0) this.look(p);
-    if (this.guard && m.round && !!m.round.capture !== !!this.errand) {
-      const was = this.errand;
-      this.errand = m.round.capture ? { what: 'contest', to: m.world.zone } : null;
-      this.off(was);
+    if (this.guard && m.round) {
+      // A defender stepping onto the point resets capture. Keep it contested until
+      // the attackers leave, instead of turning back the moment capture resets.
+      const contest = !!m.round.capture || m.hill.state === 'contested' && !!this.errand;
+      if (contest !== !!this.errand) {
+        const was = this.errand;
+        this.errand = contest ? { what: 'contest', to: m.world.zone } : null;
+        this.off(was);
+        if (!contest) { this.feet?.stop(); this.loiter = 0; }
+      }
     }
-    if (m.flags && (m.ticks + this.id * 5) % LOOK === 0) this.cast(p);
+    if (m.teams && (m.ticks + this.id * 5) % LOOK === 0) this.cast(p);
     if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring && c.guide) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); this.off(was); }
     const foe = this.foe ? m.find(this.foe) : undefined, was = h.yaw;
     // Someone close in a fight is no time to be holding anything but the gun.
@@ -586,11 +589,9 @@ export class Robot {
     const catchUp = 1 / G.ticks(0.15 - 0.08 * t.quick - 0.03 * t.knack);
     this.ev.x += (o.vx - this.ev.x) * catchUp; this.ev.z += (o.vz - this.ev.z) * catchUp;
     // Each gun its own lead and drop.
-    const gun = G.specOf(p.weapon.gun), sn = p.weapon.gun === G.SNIPER, rpg = p.weapon.gun === G.RPG;
+    const gun = G.specOf(p.weapon.gun), sn = p.weapon.gun === G.SNIPER;
     const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / gun.speed, lead = fly * s.lead;
     let ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
-    // A rocket is lobbed onto their feet, where they will be once it comes down.
-    if (rpg) { const at = this.lobAt(b, o, s.lead); if (at) { ty = at.yaw; tp = at.pitch; } }
     // A person can't see where a robot's eyes are, only where its gun goes, so on one the aim comes on more as theirs would.
     const person = !isRobot(foe.id);
     if (this.seen === 1) {
@@ -629,12 +630,12 @@ export class Robot {
       else {
         // On, as far as they can tell: tappers wait for it, sprayers don't, and the eager go as it swings on. A Sniper shot is a considered one, still and settled.
         const ey = spin(ty + miss + h.ex - h.yaw), ep = tp + h.ey - h.pitch;
-        const on = rpg ? clamp(Math.atan2(G.ROCKET_BLAST * 0.4, d), 0.02, 0.2) : sn ? clamp(Math.atan2(0.25, d), 0.008, 0.05) + (ey * h.vy > 0 ? t.eager * 0.015 : 0) : clamp(Math.atan2(0.45, d) * (1 + 2.5 * t.spray), 0.025, 0.16) + (ey * h.vy > 0 ? t.eager * 0.06 : 0);
+        const on = sn ? clamp(Math.atan2(0.25, d), 0.008, 0.05) + (ey * h.vy > 0 ? t.eager * 0.015 : 0) : clamp(Math.atan2(0.45, d) * (1 + 2.5 * t.spray), 0.025, 0.16) + (ey * h.vy > 0 ? t.eager * 0.06 : 0);
         // Planted, they wait for the aim to settle; never in the air, unless very eager.
         const settled = !this.plant || p.weapon.loose <= P.looseOf(b, p.weapon.gun, zoom) * 1.2 + 1e-4, landed = b.ground || t.eager > 0.8;
         const ready = settled && landed && (!sn || tracked > 0.2);
         if (ready && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.weapon.gun) * 0.9 && plain(m, p, foe)) {
-          if (!this.burst) this.burst = sn || rpg ? 1 : Math.round(this.r(...s.burst));
+          if (!this.burst) this.burst = sn ? 1 : Math.round(this.r(...s.burst));
           buttons |= K.FIRE;
           if (!p.weapon.cool && this.warn) this.warn--;
           if (!p.weapon.cool && !--this.burst) {
@@ -687,6 +688,8 @@ export class Robot {
       if (f.idle && Math.hypot(run.x - b.x, run.z - b.z) > 1) f.goTo(b, c.node(run));
       if (f.ways.length) return f.control(b, h.yaw);
     }
+    // Hold the point through a reload instead of backing out and conceding it.
+    if (this.errand?.what === 'contest' && inZone(c.m.world.zone, b.x, b.y, b.z)) return { ...K.IDLE, b: K.CROUCH };
     // Reloading, the less daring get behind something.
     const reload = p.weapon.reload > 0;
     if (reload && !this.reloading && !this.duck && this.chance(0.3 + 0.65 * (1 - dare))) this.hide(p, foe, p.weapon.reload / 60);
@@ -794,8 +797,8 @@ export class Robot {
   private takeOff(p: Player, f: Feet): boolean {
     const m = this.c.m, w = m.world, b = p.body, mk = p.weapon, to = f.ways.at(-1);
     if (m.settings.elytra !== 1 || !to || f.wanted >= 0 || !b.ground || b.wade || b.ride || b.crouch || this.shake > 0 || m.ticks < this.soar) return false;
-    // The Sniper and the RPG fire too seldom to climb on.
-    if (mk.gun === G.SNIPER || mk.gun === G.RPG || mk.reload || mk.ammo < mk.hopper / 3) return false;
+    // The Sniper fires too seldom to climb on.
+    if (mk.gun === G.SNIPER || mk.reload || mk.ammo < mk.hopper / 3) return false;
     this.soar = m.ticks + G.ticks(this.r(1, 3));
     const up = Math.max(b.y, to.y) + CRUISE;
     if (Math.hypot(to.x - b.x, to.z - b.z) < FLY || up + 2 > w.ceiling) return false;
@@ -873,7 +876,7 @@ export class Robot {
     if (this.lag(p)) { if (f.ways.length) f.stop(); this.still = 0; return this.stand(p); }
     // A sentry earned is worth going somewhere for at once, wherever they were going (but not every moment when there is nowhere it is allowed).
     const m = this.c.m;
-    if (p.sentries && !m.onHill && !this.errand && !this.plan?.post && m.ticks > this.mull) {
+    if (!this.job && p.sentries && !m.onHill && !this.errand && !this.plan?.post && m.ticks > this.mull) {
       this.mull = m.ticks + G.ticks(10);
       const at = this.site(p);
       if (at) { this.plan = at; this.loiter = 0; f.redirect(this.keep(p, this.go(at))); }
@@ -943,11 +946,11 @@ export class Robot {
   }
   private whither(p: Player): number {
     const { c } = this, m = c.m;
-    if (this.errand) { this.loiter = this.errand.what === 'wait' || this.errand.what === 'cover' ? G.ticks(1) : 0; return c.node(this.errand.to); }
-    if (this.rumour && !this.guard) return c.node(this.rumour);
+    if (this.errand) { this.loiter = this.errand.what === 'wait' || this.errand.what === 'cover' || this.errand.what === 'contest' ? G.ticks(1) : 0; return c.node(this.errand.to); }
+    if (this.rumour && !this.guard && !this.job) return c.node(this.rumour);
     let pl = this.plan;
     // A sentry earned is worth a rethink, but not every moment when there is nowhere it is allowed. On the hill modes that is somewhere looking onto the hill (think()), and otherwise somewhere it watches the way the other side comes.
-    if (p.sentries && !pl?.post && m.ticks > this.mull && m.onHill) { this.mull = m.ticks + G.ticks(10); if (pl && pl.spot < 0) pl = null; }
+    if (!this.job && p.sentries && !pl?.post && m.ticks > this.mull && m.onHill) { this.mull = m.ticks + G.ticks(10); if (pl && pl.spot < 0) pl = null; }
     for (let i = 0; i < 2; i++) {
       if (pl?.legs.length) { const n = pl.legs.shift()!; if (!pl.legs.length) this.loiter = pl.stay; return n; }
       if (pl && m.ticks < pl.end) {
@@ -974,6 +977,22 @@ export class Robot {
   /** A new plan, by who they are and how things are going: what they like, what got them splatted, and what their teammates are already doing. */
   private think(p: Player): Plan {
     const { c } = this, m = c.m, t = this.temper, b = p.body, sn = p.weapon.gun === G.SNIPER, d = this.deaths, n = d.length;
+    if (this.job) {
+      const { order, target, by, yaw, slot, end } = this.job;
+      const moving = order === 'Follow me' || order === 'Help me';
+      const kind = moving ? 'mate' : order === 'Attack here' ? 'push' : 'hold';
+      const offset = (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 2;
+      const x = target.x + offset * Math.cos(yaw), z = target.z - offset * Math.sin(yaw);
+      const side = slot ? nodeAt(c.guide!.nav, x, target.y, z, 1) : -1;
+      const spot = moving ? -1 : side >= 0 && c.guide!.good[side] ? side : c.node(target);
+      const legs = moving ? [] : [spot];
+      // The second attacker takes a side route. Don't repeat the detour on arrival.
+      if (kind === 'push' && slot && this.plan?.end !== end) {
+        const via = flank(c.guide!, b, target, 1, c.rnd);
+        if (via >= 0) legs.unshift(via);
+      }
+      return { kind, legs, spot, stay: G.ticks(1), face: moving ? null : yaw + slot * 0.65, end, mate: by.id, to: target, placed: false };
+    }
     const mates = c.mates(p), taken: Partial<Record<Kind, number>> = {}, held: Spot[] = [];
     for (const o of mates) {
       const q = isRobot(o.id) ? c.robot(o).plan : null;
@@ -984,6 +1003,13 @@ export class Robot {
     const nest = n >= 2 && d[n - 1].by && d[n - 1].by === d[n - 2].by && d[n - 1].far > NEST && d[n - 2].far > NEST && !d[n - 1].met ? d[n - 1] : null, eye = n && d[n - 1].far > NEST ? d[n - 1].from : null;
     if (nest) nest.met = true;
     const w = weigh(t, this.mood, { teams: m.teams, hill: m.onHill, flags: !!m.flags, sniper: sn, sentry: p.sentries > 0, dare: this.daring(p), mate: mates.length > 0, person: mates.some(o => !isRobot(o.id)), burnt, taken });
+    const battle = m.settings.mode === G.TEAM_BATTLE && mates.length >= 2;
+    // Fill gaps after the opening without repeatedly drafting the first robot to replan.
+    if (battle) {
+      if (!taken.push) w.push *= 1.6;
+      if (!taken.flank) w.flank *= 1.6;
+      if (!taken.hold && m.tally[p.team] > m.tally[1 - p.team]) w.hold *= 2;
+    }
     // Even someone set in their ways tries something else now and then.
     if (this.plan) w[this.plan.kind] *= 0.6;
     let kind = choose(w, c.rnd);
@@ -999,8 +1025,19 @@ export class Robot {
       const spot = c.node(this.guard);
       return { kind: 'watch', legs: [spot], spot, stay: G.ticks(6), face: this.guard.yaw, end: 0, mate: 0, to: this.guard, placed: false };
     }
-    if (m.round && !taken.hill) kind = 'hill';
-    const to = nest?.from && kind === 'flank' ? nest.from : this.front(p), pl: Plan = { kind, legs: [], spot: -1, stay: G.ticks(this.r(0.3, 1.5)), face: null, end: 0, mate: 0, to, placed: false };
+    if (m.teams && m.onHill) {
+      const size = mates.length + 1, ours = m.hill.by === p.team && !m.round;
+      const urgent = m.phase.left < G.ticks(25) || m.tally[p.team] < m.tally[1 - p.team];
+      const runners = Math.ceil(size * (ours ? 0.25 : urgent ? 0.65 : 0.45));
+      if ((taken.hill ?? 0) < runners) kind = 'hill';
+      else if (ours && !taken.watch) kind = 'watch';
+      else if (!ours && !taken.flank && size >= 3 && !urgent) kind = 'flank';
+    } else if (battle && !this.plan && !n) {
+      if (!taken.push) kind = 'push';
+      else if (!taken.flank) kind = 'flank';
+      else if (!taken.hold && m.tally[p.team] > m.tally[1 - p.team]) kind = 'hold';
+    }
+    const to = m.onHill && kind === 'flank' ? m.world.zone : nest?.from && kind === 'flank' ? nest.from : this.front(p), pl: Plan = { kind, legs: [], spot: -1, stay: G.ticks(this.r(0.3, 1.5)), face: null, end: 0, mate: 0, to, placed: false };
     const hold = () => G.ticks(Math.min(HOLD, this.r(3, 9) * (0.5 + t.patient) * (sn ? 1.4 : 1)));
     if (kind === 'push') pl.legs = [c.node(to)];
     else if (kind === 'flank') { const via = flank(c.guide!, b, to, this.chance(0.5) ? 1 : -1, c.rnd); pl.legs = via >= 0 ? [via, c.node(to)] : [c.node(to)]; }
@@ -1042,7 +1079,16 @@ export class Robot {
   }
   /** Takes up whatever part the crew now gives them, dropping what they were about for it. */
   private cast(p: Player) {
-    const r = this.c.role(p), was = this.role;
+    const c = this.c, job = c.orders.current(c, p);
+    const active = job && job.start <= c.m.ticks ? job : undefined;
+    const changed = active !== this.job;
+    this.job = active;
+    const r = active ? null : c.role(p), was = this.role;
+    if (changed) {
+      this.role = r; this.plan = this.rumour = null; this.loiter = 0;
+      this.feet?.stop();
+      return;
+    }
     if (r?.kind === was?.kind && r?.with === was?.with) return;
     this.role = r;
     if (!this.plan) return;
@@ -1064,6 +1110,7 @@ export class Robot {
     // After whoever has their flag go those nearest them, most of the side but not all, so that their own raid goes on.
     const hunters = c.mates(p).filter(o => isRobot(o.id) && c.robot(o).role?.kind !== 'lead'), nearer = hunters.filter(o => Math.hypot(o.body.x - own.x, o.body.z - own.z) < far(own)).length;
     const hunt = far(own) < 25 || nearer < Math.ceil((hunters.length + 1) * CHASE);
+    if (this.job && theirs.by !== p.id) return;
     if (theirs.by === p.id) this.errand = own.state === 'home' ? go('home', fl.stands[p.team]) : go('wait', fl.stands[p.team]);
     // Their own flag dropped, the nearest stand over it until it goes home, so the other side can't pick it up again.
     else if (own.state === 'dropped' && (far(own) < 30 || near(own))) this.errand = go('cover', own);
@@ -1121,9 +1168,10 @@ export class Robot {
       if (Math.hypot(q.x - b.x, q.z - b.z) > 15) { this.loiter = 0; pl.face = toward(b, q); return c.node({ x, y: q.y, z }); }
     }
     // Escorting, a little ahead of the way they are going and to one side, watching outwards; otherwise a few steps behind, watching the way they aren't.
-    const a = esc && Math.hypot(q.vx, q.vz) > 1 ? Math.atan2(-q.vx, -q.vz) + Math.PI : o.yaw, back = esc ? -3.5 : 3;
+    // Screen a moving carrier ahead of their velocity, even when they look back to fire.
+    const a = esc && Math.hypot(q.vx, q.vz) > 1 ? Math.atan2(-q.vx, -q.vz) : o.yaw, back = esc ? -3.5 : 3;
     const i = nodeAt(n, q.x + Math.sin(a) * back + Math.cos(a) * s, q.y, q.z + Math.cos(a) * back - Math.sin(a) * s, 2);
-    pl.face = esc ? a + Math.PI - Math.sign(s) * 0.6 : a - Math.sign(s) * 0.9;
+    pl.face = esc ? a - Math.sign(s) * 0.6 : a - Math.sign(s) * 0.9;
     // They stop with them, but keep up while they are on the move.
     const to = i >= 0 && c.guide!.good[i] ? i : c.node(q), b = p.body;
     this.loiter = Math.hypot(q.vx, q.vz) < 1 && Math.hypot(n.x[to] - b.x, n.z[to] - b.z) < 3 ? G.ticks(this.r(0.3, 1.2)) : 0;

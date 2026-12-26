@@ -5,7 +5,7 @@ import { Events } from '../../kit/match/events.ts';
 import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
-import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
+import { leaders, outcome, placeOf, ranked } from '../../kit/match/standings.ts';
 import { clamp, lerp, shuffle, toward } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
@@ -140,7 +140,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private readonly jumps = new Jumps(this);
   /** Which of STANDS each person started from. */
   private readonly stands = new Map<number, number>();
-  /** What a press of G would go to for each person, as `Own.use` tells them, looked into every few ticks. */
+  /** What is plainest to press G or Q for, for each person, as `Own.use` tells them, looked into every few ticks. */
   private readonly meant = new Map<number, string>();
   /** Ticks since the plane set off, and which one it did at. */
   private aloft = 0; private since = 0;
@@ -351,11 +351,11 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };
   }
-  /** Everything a press of G could go to, for them, the plainest first: a part, or null for what lies at their feet. */
-  private uses(p: Player, k?: K.Control): (Part | null)[] {
+  /** Everything there is for them to press G for, the plainest first: a part, or null for what lies at their feet, which is for Q. */
+  private uses(p: Player): (Part | null)[] {
     const all: [number, Part | null][] = [];
     for (const q of this.having('reach')) { const at = q.reach(p); if (at) all.push([plainly(p, at), q]); }
-    const [find] = this.finds.swaps(p, k);
+    const [find] = this.finds.swaps(p);
     if (find) all.push([plainly(p, { x: find.p[0], z: find.p[2] }), null]);
     return all.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   }
@@ -411,7 +411,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   protected move(p: Player, k: K.Control): boolean {
     const b = jumper(p), up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks);
     if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid); }
-    if (!up && k.b & K.DROP && !this.having('press').some(q => !q.reach && q.press(p))) for (const q of this.uses(p, k)) if (q ? q.press!(p) : this.finds.take(p, k)) break;
+    if (!up && k.b & K.DROP && !this.having('press').some(q => !q.reach && q.press(p))) for (const q of this.uses(p)) if (q?.press!(p)) break;
+    if (!up && k.b & K.TOSS && !(b.drive || b.seat || b.rail || b.mount || b.line || b.glide || b.tumble || b.whirl || b.snow) && !this.finds.take(p, k)) this.finds.toss(p, k);
     for (const q of this.having('moved')) q.moved(p, k);
     return ball;
   }
@@ -444,7 +445,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const remaining = this.players.filter(p => !p.fate);
     // The clock stays at zero in overtime. Only solo practice ends on time.
     const decided = this.alone ? !this.phase.left : new Set(remaining.map(p => this.sideOf(p))).size <= 1;
-    if (decided || remaining.every(p => isRobot(p.id))) this.finish();
+    // A robot-only simulation plays to a decision. In a room, stop when the last person is out.
+    if (decided || (remaining.every(p => isRobot(p.id)) && this.seats.people.length > 0)) this.finish();
   }
   /** Into the coaster's car that is at its gate, if that is free. */
   private seatIn(p: Player) {
@@ -495,15 +497,19 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
     this.balls = []; this.nades = []; this.sentries = [];
     this.won = this.winners();
-    this.headline = outcome(this.won, { win: a => `${a} wins at Splashdown!`, pair: (a, b) => `${a} and ${b} share the win at Splashdown!`, none: 'Nobody is left.' });
+    const robots = !this.teams && this.won.length > 1 && this.players.some(p => !p.fate);
+    this.headline = robots ? 'The robots win at Splashdown!' : outcome(this.won, { win: a => `${a} wins at Splashdown!`, pair: (a, b) => `${a} and ${b} share the win at Splashdown!`, none: 'Nobody is left.' });
     this.diary.end(this.headline, this.won);
     endMusic(this.ctx, 'islandEnd', { seed: this.song, fanfare: G.OVER });
   }
-  /** Whichever side, or person, lasted longest. */
+  /** How long they lasted, for putting everyone in order. Whoever came too late to play is behind all who did. */
+  private stood(p: Player) { return !p.fate ? Infinity : p.fate === 'late' ? -1 : p.lasted; }
+  /** Whichever side, or person, lasted longest. With both sides still in, as when only robots are left, the one with more. */
   private winners(): string[] {
     const on = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
     const last = (side: number) => Math.max(...on.filter(p => this.sideOf(p) === side).map(p => p.fate ? p.lasted : Infinity));
-    return leaders([...new Set(on.map(p => this.sideOf(p)))], last).map(s => this.teams ? G.TEAM_NAMES[s] : this.nameOf(this.find(s)!));
+    const more = (side: number) => (this.teams ? on.filter(p => p.team === side && !p.fate).length : 0);
+    return leaders([...new Set(on.map(p => this.sideOf(p)))], last, more).map(s => this.teams ? G.TEAM_NAMES[s] : this.nameOf(this.find(s)!));
   }
 
   // ---- water in the air ----
@@ -557,6 +563,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       // On teams, water goes through its own side, so no teammate soaks up a shot.
       const hit = P.stepBall(this.world, b, this.players.filter(p => p.alive && p.id !== whose && !(this.teams && p.team === b.team)).map(p => P.targetOf(p.id, this.shown(whose, p, b.rewind))));
       const dx = b.x - ox, dy = b.y - oy, dz = b.z - oz, along = this.blocks(ox, oy, oz, dx, dy, dz);
+      for (const q of this.having('graze')) q.graze(ox, oy, oz, dx, dy, dz);
       if (along !== null && !(hit && hit !== 'gone' && hit.on !== null)) {
         const x = ox + dx * along, y = oy + dy * along, z = oz + dz * along, l = Math.hypot(b.vx, b.vy, b.vz) || 1;
         if (bursts) this.rocket(b, x, y, z);
@@ -702,7 +709,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       let f = p.away ? K.AWAY : 0;
       if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.weapon.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.weapon.gun);
       const style = p.bot ? this.crew!.style(p) : undefined;
-      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(style ? { style } : {}) } : {}), color: p.color, team: p.team, splats: p.splats, ...(p.fate === 'splat' ? { out: 1 as const } : {}), f, life: p.life, ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(style ? { style } : {}) } : {}), color: p.color, team: p.team, splats: p.splats, ...(p.fate === 'splat' ? { out: 1 as const } : {}), ...(this.phase.is('over') && !this.teams ? { place: placeOf(this.players, p, q => this.stood(q)) } : {}), f, life: p.life, ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const { ring } = this;
     const fight: K.View = {

@@ -151,6 +151,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       settings.lives > 1 && p.lives ? plural(p.lives, 'life', 'lives') : '',
       p.life !== 'spectator' || p.kills ? plural(p.kills, 'kill') : '', // nothing for those waiting for the next match
     ].filter(Boolean).join(', ');
+    ctx.broadcast?.({ phase: s.phase, title: s.phase === 'over' ? win ? win.name + ' wins' : s.solo ? 'Practice over' : 'Draw' : bombs ? 'Bomb arena' : 'Ricochet',
+      focus: win?.id, board: cv,
+      rows: s.players.filter(p => p.life !== 'spectator').map(p => ({ id: p.id, name: p.name, color: p.color, stat: note(p), out: !p.lives && p.life !== 'ghost' })) });
     ctx.marks(new Map(s.players.map(p => [p.id, { out: p.life !== 'alive' && !p.lives, note: note(p) }])));
     const over = s.phase === 'over' && s.left === 0; // the platform's result panel takes over
     ctx.banner(s.phase === 'countdown' ? String(Math.max(1, t))

@@ -3,7 +3,7 @@
 export const JUMP = 1, CROUCH = 2, BUTTONS = 1073741823;
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {
-  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP | GADGET | MOVE. */
+  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP | GADGET | TOSS. */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */
   side: number; fwd: number;

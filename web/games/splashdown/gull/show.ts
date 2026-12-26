@@ -11,6 +11,7 @@ import { lookOf } from '../wardrobe/deal.ts';
 import { hatOf } from '../wardrobe/hats.ts';
 import { bubbler } from '../sea/bubbles.ts';
 import { bubbles, plunge, stroke, surface } from '../sea/sounds.ts';
+import { BASKET, nearestFries } from './feast.ts';
 import { fly, type Gull } from './fly.ts';
 import { HEAD } from '../screen/models.ts';
 import { POOP, bandana, drip, fries, mess, onHead, smear } from './models.ts';
@@ -41,6 +42,10 @@ export const showGulls: Show = ({ field, hud, myId, world, colour, name, tell, s
   veil.className = 'sd-poop'; veil.ariaHidden = 'true'; veil.hidden = true; veil.innerHTML = smear();
   // Under everything there is to read.
   hud.prepend(veil);
+  const feast = document.createElement('div'), score = document.createElement('span'), arrow = document.createElement('i'), range = document.createElement('span');
+  feast.className = 'sd-feast'; feast.hidden = true;
+  feast.append(score, arrow, range); hud.append(feast);
+  let total = 0;
   /** Which hat they wore last, or were dealt. */
   const hatOn = (id: number) => { const l = v!.hats; for (let i = 0; i < l.length; i += 2) if (l[i] === id) return l[i + 1]; return lookOf(v!.outfits, id).hat; };
   const from = (x: number, y: number, z: number) => { const c = field.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z); };
@@ -55,7 +60,7 @@ export const showGulls: Show = ({ field, hud, myId, world, colour, name, tell, s
     for (const q of [mine, was, ...places]) { q.x += dx * k; q.y += dy * k; q.z += dz * k; }
   }
   return {
-    turns: 'Be a seagull',
+    turns: 'Gull fry hunt',
     view(next, o) {
       v = next;
       const g = v.gulls ?? [];
@@ -90,7 +95,16 @@ export const showGulls: Show = ({ field, hud, myId, world, colour, name, tell, s
       // Washed off is washed off, on the screen too.
       if (!on.has(myId)) smeared = 0;
       worn = on;
+      feast.hidden = !me || v.phase !== 'play' || !v.fries?.length;
       if (o.gull) {
+        const n = o.flock ?? o.gull[0], baskets = Math.floor(n / BASKET);
+        if (!feast.hidden && had && n > total) {
+          if (baskets > Math.floor(total / BASKET)) say(`Basket ${baskets} full! Keep flying`, true);
+          else if (o.gull[0] === had[0]) say('Another gull found fries!', false);
+        }
+        total = n;
+        const label = `Flock fries ${n}/${(baskets + 1) * BASKET} · You ${o.gull[0]}`;
+        if (score.textContent !== label) score.textContent = label;
         if (had && o.gull[0] > had[0]) tell(munch);
         if (had && o.gull[1] > had[1]) tell(squawk);
         had = [o.gull[0], o.gull[1]];
@@ -109,6 +123,12 @@ export const showGulls: Show = ({ field, hud, myId, world, colour, name, tell, s
     frame(dt, tick, part) {
       clock += dt; step = dt; shown = tick + part;
       if (!veil.hidden && (smeared -= dt) <= 0) veil.hidden = true;
+      if (mine && !feast.hidden && v?.fries) {
+        const { bearing, distance, height } = nearestFries(mine, look.yaw, v.fries);
+        arrow.style.transform = `rotate(${bearing}rad)`;
+        const label = `${distance} m${height > 3 ? ' · climb' : height < -3 ? ' · dive' : ''}`;
+        if (range.textContent !== label) range.textContent = label;
+      }
       const g = v?.gulls ?? [];
       for (let i = 0; i < g.length; i += GULL) {
         const b = birds.get(g[i]);
@@ -169,7 +189,7 @@ export const showGulls: Show = ({ field, hud, myId, world, colour, name, tell, s
       // Only gulls care where there are fries.
       if (mine) for (let i = 0, f = v.fries ?? []; i < f.length; i += 3) if (field.inView(f[i], f[i + 1] + 0.6, f[i + 2], 2)) { fries(r.reset().move(f[i], f[i + 1], f[i + 2]), t + i); beam(f[i], f[i + 1], f[i + 2]); }
     },
-    ask: () => mine?.down && floated > 0 && floated < DIVING ? forDevice({ keys: 'Look down and press W, or hold C, to dive', pad: 'Look down and push forward, or hold B, to dive', touch: 'Look down and push forward, or hold Crouch, to dive' }) : mine && clock - since < TAUGHT ? mine.under ? forDevice({ keys: 'Look and hold W to swim · Space to come up', pad: 'Look and push forward to swim · A to come up', touch: 'Look and push forward to swim · Jump to come up' }) : forDevice({ keys: 'Look to steer · Space or W to flap · Click to poop · E to watch instead', pad: 'Look to steer · A to flap · RT to poop · RB to watch instead', touch: 'Look to steer · Jump to flap · Fire to poop' }) : null,
+    ask: () => mine?.down && floated > 0 && floated < DIVING ? forDevice({ keys: 'Look down and press W, or hold C, to dive', pad: 'Look down and push forward, or hold B, to dive', touch: 'Look down and push forward, or hold Crouch, to dive' }) : mine && clock - since < TAUGHT ? mine.under ? forDevice({ keys: 'Look and hold W to swim · Space to come up', pad: 'Look and push forward to swim · A to come up', touch: 'Look and push forward to swim · Jump to come up' }) : forDevice({ keys: 'Fly to the gold beams · W or Space to flap · Click to poop · E to watch', pad: 'Fly to the gold beams · A to flap · RT to poop · RB to watch', touch: 'Fly to the gold beams · Jump to flap · Fire to poop' }) : mine ? forDevice({ keys: 'E to watch', pad: 'RB to watch', touch: '' }) : null,
     gadget: () => (mine ? 'Watch' : null),
     pins: () => mine ? Array.from({ length: (v?.fries?.length ?? 0) / 3 }, (_, i) => ({ x: v!.fries![i * 3], z: v!.fries![i * 3 + 2], c: GOLD, kind: 'spot' as const, name: 'Fries' })) : [],
   };

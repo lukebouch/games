@@ -1,9 +1,30 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FOV, framing } from './camera.ts';
+import { Camera, clipboardStrip, FOV, framing } from './camera.ts';
+import { HOUSES } from './houses/index.ts';
+import { kindOf, spec } from './items.ts';
 
 const lot = { w: 28, h: 18 }, player = { x: 28, y: 18, z: 0 };
 const slope = Math.tan(FOV * Math.PI / 360), tilt = 52 * Math.PI / 180;
+test('a wardrobe anywhere on the back edge of an upstairs room clears the clipboard', () => {
+  const wardrobe = spec({ kind: kindOf('wardrobe') });
+  for (const [w, h] of [[1000, 700], [1280, 800], [1920, 1080], [735, 535], [1015, 698], [1479, 990],
+    [640, 420], [900, 420], [390, 844], [844, 390], [380, 765], [834, 330]]) {
+    for (const house of HOUSES) {
+      const floors = house.ground.filter(g => g.z > 0 && (g.kind === 'floor' || g.kind === 'deck'));
+      assert.ok(floors.length);
+      for (const mover of [undefined, player, { x: 2, y: 1, z: 2.4 }]) {
+        const eye = new Camera().place(house, w, h, 1 / 60, mover);
+        for (const floor of floors) for (const x of [floor.x0, floor.x1]) {
+          const dy = floor.y0 - eye.y, dz = floor.z + wardrobe.h - eye.z;
+          const depth = -dy * Math.cos(eye.pitch) + dz * Math.sin(eye.pitch);
+          const screenY = h / 2 * (1 - (dy * Math.sin(eye.pitch) + dz * Math.cos(eye.pitch)) / (depth * slope));
+          assert.ok(screenY > clipboardStrip(w, h), house.name + ' at ' + w + '×' + h + ', x=' + x + ', screen y=' + screenY);
+        }
+      }
+    }
+  }
+});
 test('the front kerb and high back wall both fit on TV and while watching', () => {
   for (const [w, h] of [[640, 420], [735, 535], [1479, 990], [900, 700], [1920, 800], [390, 844]]) {
     const a = framing(lot, w, h);

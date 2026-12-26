@@ -126,7 +126,7 @@ function landed() {
   const bag = () => P.bagOf(it.me.weapon).map(h => [h.gun, h.ammo, h.spare]), hold = (g: G.Gun) => ({ b: K.holding(g) });
   return { ...it, put, bag, hold, lies: () => m.finds.dropped.map(d => d.kind) };
 }
-test('several guns are carried, each with its own paint, and with no room for another G swaps the one in hand', () => {
+test('several guns are carried, each with its own paint, and with no room for another Q swaps the one in hand', () => {
   const { go, me, put, bag, hold, lies } = landed();
   assert.deepEqual(bag(), [[G.PISTOL, 15, 15]]);
   pocket(me, 'grenades', 1); pocket(me, 'sentry', 1); pocket(me, 'tent', 1);
@@ -137,10 +137,10 @@ test('several guns are carried, each with its own paint, and with no room for an
   assert.equal(me.weapon.gun, G.RIFLE); assert.equal(me.weapon.ammo, 29);
   go(0.5, hold(G.MACHINE)); assert.equal(me.weapon.ammo, 85);
   go(0.5, hold(G.RIFLE)); assert.equal(me.weapon.ammo, 29, 'as it was left');
-  go(TICK, { b: K.holding(G.RIFLE) | K.DROP });
+  go(TICK, { b: K.holding(G.RIFLE) | K.TOSS });
   assert.deepEqual(bag(), [[G.PISTOL, 15, 15], [G.SNIPER, 5, 5], [G.MACHINE, 85, 45]]); assert.equal(me.weapon.gun, G.SNIPER);
   assert.deepEqual(lies(), ['rifle']);
-  go(TICK, { b: K.holding(G.SNIPER) | K.DROP }); assert.deepEqual(bag()[1], [G.RIFLE, 30, 29], 'with the paint it was left with');
+  go(TICK, { b: K.holding(G.SNIPER) | K.TOSS }); assert.deepEqual(bag()[1], [G.RIFLE, 30, 29], 'with the paint it was left with');
 });
 test('paint runs out, and a tin or another of the same gun brings more, up to a limit', () => {
   const { go, me, put, bag, hold, lies } = landed(), fire = { b: K.holding(G.PISTOL) | K.FIRE };
@@ -281,6 +281,17 @@ test('a sentry is rare, one is carried at a time, and it stands where it is set 
   assert.equal(me.sentries, 0); assert.equal(m.sentries.length, 1);
 });
 
+test('a robot-only island keeps playing until one side remains', () => {
+  const t = testMatch(splashdown, 0, { party: R.SOLO, fill: 1, twist: NONE });
+  const m = t.m as Splashdown;
+  t.run(G.COUNTDOWN + 1);
+  assert.equal(m.phase.name, 'play');
+  assert.equal(m.players.length, 8);
+  for (const p of m.players.slice(1)) { p.fate = 'splat'; p.alive = false; }
+  t.tick();
+  assert.equal(m.phase.name, 'over');
+});
+
 test('play ends as soon as the last person is out with robots still fighting', () => {
   const { m, go, me } = setup({ party: R.SOLO, fill: 3 }, 2);
   go(G.COUNTDOWN + 1);
@@ -291,6 +302,31 @@ test('play ends as soon as the last person is out with robots still fighting', (
   m.tick();
   assert.ok(m.players.filter(p => isRobot(p.id) && p.alive).length > 1);
   assert.equal(m.phase.name, 'over');
+});
+test('with the last person out, robots still in come first together and everyone else by how long they lasted', () => {
+  const { m, go, me } = setup({ party: R.SOLO, fill: 3 }, 2);
+  go(G.COUNTDOWN + 1);
+  const robots = m.players.filter(p => isRobot(p.id)), last = m.find(2)!;
+  for (const p of robots.slice(3)) { p.fate = 'splat'; p.alive = false; p.lasted = 1; }
+  robots[3].splats = 9;
+  m.leave(1); me.grace = 0; m.tick();
+  assert.equal(m.view().players[0].place, undefined, 'not while it is on');
+  m.leave(2); last.grace = 0; m.tick();
+  const place = new Map(m.view().players.map(p => [p.id, p.place]));
+  assert.deepEqual([...robots.slice(0, 3), last, me, robots[3]].map(p => place.get(p.id)), [1, 1, 1, 4, 5, 6]);
+  go(G.OVER + 1);
+  assert.equal(m.result, 'The robots win at Splashdown!');
+});
+test('with only robots left on both sides, the side with more still in wins', () => {
+  const { m, go, me } = setup({ fill: 3 }, 1);
+  go(G.COUNTDOWN + 1);
+  const mates = m.players.filter(p => isRobot(p.id) && p.team === me.team), foes = m.players.filter(p => p.team !== me.team);
+  assert.ok(foes.length > 2);
+  if (!mates.length) { foes[0].team = me.team; mates.push(foes.shift()!); }
+  for (const p of mates.slice(1)) { p.fate = 'splat'; p.alive = false; p.lasted = 1; }
+  m.leave(1); me.grace = 0; m.tick();
+  assert.equal(m.phase.name, 'over');
+  assert.deepEqual(m.view().won, [G.TEAM_NAMES[foes[0].team]]);
 });
 
 test('the final circle stays open in overtime until one player wins', () => {

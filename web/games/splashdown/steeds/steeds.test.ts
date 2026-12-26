@@ -71,7 +71,7 @@ test('nobody gets on what has a rider or is out of reach, and E is only ever for
   s.tap(1, K.DROP); assert.equal(s.body(1).mount, undefined); s.go(0.1); s.tap(1, K.GADGET); assert.equal(s.body(1).mount, undefined); assert.ok(s.body(1).line, 'thrown right beside it');
   delete s.body(1).line; s.put(1, HERE[0] + 9, HERE[1] + 9); s.go(0.1); s.tap(1, K.DROP); assert.equal(s.body(1).mount, undefined);
 });
-test('between a horse and a cart, or with a gun at their feet, the button goes to whichever they look at', () => {
+test('between a horse and a cart, or with a gun at their feet, they are told of whichever they look at', () => {
   const [x, z] = [FARM[0], FARM[1] - 30], east = -Math.PI / 2, stand = () => { const s = setup([['horse', x + 4, z]]); s.put(1, x + 2.3, z); s.go(0.1); return s; };
   let s = stand(); s.tap(1, K.DROP, { yaw: east }); assert.ok(s.body().mount && !s.body().drive); s.tap(1, K.DROP, { yaw: -east }); assert.ok(!s.body().mount && !s.body().drive, 'off again, whatever is about');
   s = stand(); s.tap(1, K.DROP, { yaw: -east }); assert.ok(s.body().drive && !s.body().mount);
@@ -80,7 +80,7 @@ test('between a horse and a cart, or with a gun at their feet, the button goes t
   const guns = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false));
   for (const [yaw, rides] of [[east, true], [-east, false]] as const) {
     s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns; for (const k of ['duck', 'tent', 'smoke'] as const) pocket(p, k, 1); (s.m.finds as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);
-    s.go(0.1, { 1: { yaw: -yaw } }); assert.equal(s.m.viewFor(1).steed, rides ? 0 : undefined, 'which is what they are told'); s.tap(1, K.DROP, { yaw: -yaw }); assert.equal(!!s.body().mount, rides); assert.equal(P.bagOf(p.weapon).some(h => h.gun === G.RPG), !rides);
+    s.go(0.1, { 1: { yaw: -yaw } }); assert.equal(s.m.viewFor(1).steed, rides ? 0 : undefined, 'which is what they are told'); s.tap(1, rides ? K.DROP : K.TOSS, { yaw: -yaw }); assert.equal(!!s.body().mount, rides); assert.equal(P.bagOf(p.weapon).some(h => h.gun === G.RPG), !rides);
   }
 });
 test('they shoot from the saddle and never hit what they ride, and are splatted in it, which lets it go', () => {

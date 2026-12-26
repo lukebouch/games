@@ -54,9 +54,10 @@ export const LOOT = [
 export const haulFor = (thieves: number, cases: number, extra: number) => Math.min(cases - 2, (thieves === 1 ? 5 : 5 + Math.ceil(thieves * 0.85)) + extra);
 
 // ---- what the guard can see ----
-export type Light = Vec & { aim: number; stun: number; lit: number }; // lit: the gallery whose lights are on, or -1
+export type Light = Vec & { aim: number; stun: number; lit: number; camera?: number }; // lit: the gallery whose lights are on, or -1
 /** Whether any part of something this wide is in the guard's light. */
 export function inLight(m: Museum, g: Light, p: Vec, half: number, width = 0.25): boolean {
+  if (g.camera && m.galleryAt(p) >= 0) return true;
   const gallery = m.galleries[g.lit];
   if (gallery && p.x >= gallery[1] && p.y >= gallery[2] && p.x < gallery[1] + gallery[3] && p.y < gallery[2] + gallery[4]) return true;
   const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
@@ -75,16 +76,26 @@ export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.c
 export type Phase = 'intro' | 'play' | 'over';
 /** free covers posing, so it says nothing about who is a statue. */
 export type Status = 'free' | 'jailed';
-export type Report = { title: string; rows: { id: number; text: string }[]; awards: string[]; next: number; tally: string };
+export type Clip = {
+  id: number; color: number; plinth: number; pose: number; left: number; distance: number;
+  path: [x: number, y: number, aim: number][];
+};
+export const CLIP_TIME = 3;
+export const CAMERA_TIME = 2, CAMERA_REACH = 1.25;
+export const atPost = (m: Museum, p: Vec) => Math.hypot(p.x - m.post.x, p.y - m.post.y) <= CAMERA_REACH && m.clear(p, m.post);
+export const fossil = (m: Museum) => Math.floor(m.cases.length / 2);
+export const lootName = (m: Museum, offset: number, i: number) => i === fossil(m) ? 'Trashosaurus' : LOOT[(i + offset) % LOOT.length];
+export const FALL_AFTER = 3;
+export type Report = { clips: Clip[]; title: string; rows: { id: number; text: string }[]; awards: string[]; next: number; tally: string };
 /** What everyone sees, so nothing here may depend on where a thief is. */
 export type View = {
   time: number; clock: number; phase: Phase; left: number; map: number; loot: number; target: number;
-  guard: Light & { id: number; bot: boolean; lightsIn: number; stunned: boolean };
+  guard: Light & { id: number; bot: boolean; scans: number; lightsIn: number; stunned: boolean };
   thieves: { id: number; color: number; status: Status }[];
   report: Report | null;
 };
-export type SeenThief = Vec & { id: number; color: number; carry: number; safe: boolean };
-export type MyThief = { status: Status; posed: boolean; carry: number; work: number; goal: 'steal' | 'rescue' | null; decoys: number };
+export type SeenThief = Vec & { id: number; color: number; carry: number; safe: boolean; broken?: boolean };
+export type MyThief = { status: Status; posed: boolean; carry: number; work: number; goal: 'steal' | 'swap' | 'rescue' | null; decoys: number };
 /** What one player sees. Posed thieves are only ever entries in `statues`, like the real ones. */
 export type Own = {
   role: 'guard' | 'thief' | 'spectator'; ack: number; delivered: number;
@@ -95,6 +106,8 @@ export type Own = {
   events: GameEvent[];
   // Only for thieves, or once the night is over.
   posed?: { id: number; color: number; plinth: number; carry: number }[];
+  fakes?: number[];
+  support?: number;
   decoys?: number[];
   jams?: number[]; // seconds until each exit opens again
   me?: MyThief;
@@ -111,8 +124,9 @@ export type GameEvent =
   | { e: 'ledger'; total: number }
   | { e: 'manager'; on: boolean }
   // For thieves only.
-  | { e: 'stole'; id: number; loot: number }
-  | { e: 'delivered'; id: number; loot: number }
+  | { e: 'collapse'; id: number }
+  | { e: 'stole'; swap: boolean; id: number; loot: number }
+  | { e: 'delivered'; id: number; loot: number; helper?: number }
   | { e: 'pose'; plinth: number } | { e: 'hop'; plinth: number; decoy: boolean };
 export type { Input };
 export const NO_INPUT: Input = { seq: 0, dx: 0, dy: 0, a: false, b: false, c: false, aim: null };

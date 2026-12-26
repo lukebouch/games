@@ -86,11 +86,13 @@ function portrait(e: HTMLCanvasElement | null, c: string, team: number) {
 }
 
 /** Someone at the end, best first. `points` says how many they soaked, in words. */
-type Finisher = { id: number; name: string; team: number; color: string; place: number; points: string; short: number; me: boolean; away: boolean };
+type Finisher = { id: number; name: string; team: number; color: string; place: string; /** Which block of the podium they stand on, 1 the tallest. */ step: number; points: string; me: boolean; away: boolean };
 type End = {
   headline: string;
   /** How it went for whoever is looking, unless they only watched. */
   you: 'won' | 'tied' | 'lost' | null;
+  /** The same in words. */
+  how: string;
   /** The winner's colour, which fills the screen. */
   color: string;
   /** Red's and blue's, with sides. */
@@ -98,21 +100,23 @@ type End = {
   players: Finisher[];
 };
 const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-const Step = ({ p, rank }: { p: Finisher; rank: number }) => h('div', { class: `step s${rank}${p.me ? ' me' : ''}${p.away ? ' away' : ''}` },
+/** In place of a place, for robots nobody was left to beat. */
+const STILL_IN = 'Still in';
+const Step = ({ p }: { p: Finisher }) => h('div', { class: `step s${p.step}${p.me ? ' me' : ''}${p.away ? ' away' : ''}` },
   h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, p.color, p.team) }),
-  h('div', { style: { background: p.color, color: dark(p.color) ? '#fff' : '#20283a' } }, h('b', null, ordinal(p.place)), h('span', null, h(Badge, { team: p.team }), p.name), h('small', null, p.points)));
+  h('div', { style: { background: p.color, color: dark(p.color) ? '#fff' : '#20283a' } }, h('b', { class: p.place === STILL_IN ? 'in' : '' }, p.place), h('span', null, h(Badge, { team: p.team }), p.name), h('small', null, p.points)));
 /** The end of the match, over the whole screen: who won, the best three on a podium, and everyone else after them. */
 const End = ({ m, keep }: { m: End; keep: (() => HTMLElement | null) | null }) => {
   const [first, second, third] = m.players, rest = m.players.slice(3);
   return h('section', { style: { '--w': m.color }, 'aria-label': 'Final scores' },
     h('header', null,
-      m.you && h('p', { class: `you ${m.you}` }, `You ${m.you}`),
+      m.you && h('p', { class: `you ${m.you}` }, m.how),
       h('h2', null, m.headline),
       m.tally && h('p', { class: 'tally' }, m.tally.map((n, t) => h('b', { key: t, style: { color: G.TEAM_COLORS[t] } }, n))),
       h('p', { class: 'about' }, NAME)),
-    h('div', { class: 'steps' }, second && h(Step, { p: second, rank: 2 }), first && h(Step, { p: first, rank: 1 }), third && h(Step, { p: third, rank: 3 })),
+    h('div', { class: 'steps' }, second && h(Step, { p: second }), first && h(Step, { p: first }), third && h(Step, { p: third })),
     keep && h('div', { class: 'sd-memento', ref: (e: HTMLElement | null) => { const it = e && keep(); if (it && it.parentNode !== e) e.replaceChildren(it); } }),
-    rest.length > 0 && h('ol', null, rest.map(p => h('li', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}`, style: { '--c': p.color } }, h('i', null, p.place), h(Badge, { team: p.team }), p.name, h('b', null, p.short)))));
+    rest.length > 0 && h('ol', null, rest.map(p => h('li', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}`, style: { '--c': p.color } }, h('i', null, p.place), h(Badge, { team: p.team }), p.name, h('b', null, p.points)))));
 };
 
 export class Hud {
@@ -262,7 +266,7 @@ export class Hud {
     }
     this.hotbar?.update(mine && s.carried || null);
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.meters.map(m => `${m.label}${m.n}${+!!m.low}`).join()}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.lift}|${s.ask ?? ''}|${s.lesson ?? ''}|${s.status}|${s.way}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.soul}|${s.radio ?? ''}`;
+    const stateKey = `${s.meters.map(m => `${m.label}${m.n}${+!!m.low}`).join()}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.lift}|${s.ask ?? ''}|${s.lesson ?? ''}|${s.status}|${s.way}|${s.watch ? `${s.watch.id},${+s.watch.more},${s.watch.turns},${device()}` : ''}|${+s.soul}|${s.radio ?? ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = !!v.teams;
@@ -302,18 +306,23 @@ export class Hud {
       ({ id: p.id, name: this.name(p.id), style: p.style, team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [p.splats, outs(p)] })) });
     return { groups: v.teams ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams![t]}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group('Last One Standing', v.players)] };
   }
-  private ending({ v, myId, spectating }: State, me: K.PlayerView | undefined): End {
+  private ending({ v, own, myId, spectating }: State, me: K.PlayerView | undefined): End {
     const won = v.won ?? [], teams = !!v.teams;
-    // On their own it is won by lasting, however many they soaked, so whoever did comes first.
-    const lasted = (p: K.PlayerView) => (!teams && won.includes(this.name(p.id)) ? 1 : 0);
-    const keys = [lasted, (p: K.PlayerView) => p.splats, (p: K.PlayerView) => -outs(p)];
-    const order = ranked(v.players, ...keys), mine = me && !spectating ? (teams ? G.TEAM_NAMES[me.team] : this.name(me.id)) : null;
+    // On their own it is won by lasting, however many they soaked. With sides, whoever soaked most comes first.
+    const keys = teams ? [(p: K.PlayerView) => p.splats, (p: K.PlayerView) => -outs(p)] : [(p: K.PlayerView) => -(p.place ?? 0)];
+    const order = ranked(v.players, ...keys, p => p.splats), playing = me && !spectating && own.out !== 'late' ? me : null;
+    const robots = !teams && won.length > 1 && v.players.some(p => p.f & K.ALIVE);
+    const mine = playing && (teams ? G.TEAM_NAMES[playing.team] : this.name(playing.id));
+    const you = mine === null ? null : !won.includes(mine) ? 'lost' : won.length > 1 ? 'tied' : 'won';
     const winner = won.length === 1 ? (teams ? G.TEAM_NAMES.indexOf(won[0]) : -1) : -1;
     const color = won.length !== 1 ? '#3b4660' : teams ? G.TEAM_COLORS[winner] ?? '#3b4660' : colorOf(order.find(p => this.name(p.id) === won[0]));
     return {
-      headline: verdict(won), color, tally: v.teams ?? null,
-      you: mine === null ? null : !won.includes(mine) ? 'lost' : won.length > 1 ? 'tied' : 'won',
-      players: order.map(p => ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), place: placeOf(order, p, ...keys), points: `${p.splats} soaked`, short: p.splats, me: p.id === myId, away: !!(p.f & K.AWAY) })),
+      headline: robots ? 'The robots win!' : verdict(won), color, tally: v.teams ?? null, you,
+      how: you === 'lost' && playing?.place ? `You came ${ordinal(playing.place)}` : `You ${you}`,
+      players: order.map(p => {
+        const place = placeOf(order, p, ...keys);
+        return { id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), place: robots && p.f & K.ALIVE ? STILL_IN : ordinal(place), step: Math.min(place, 3), points: `${p.splats} soaked`, me: p.id === myId, away: !!(p.f & K.AWAY) };
+      }),
     };
   }
   private used = new Set<number>();

@@ -115,6 +115,8 @@ export function panels(ctx: Context<G.Settings, G.Input>, canvas: HTMLCanvasElem
         : performance.now() - opened < 30_000 ? forDevice({ keys: '. Left and right change who you watch.', touch: '. Tap to change.' }) : '';
       ctx.hint(v.phase === 'over' ? '' : watching.what + how);
     }
+    ctx.broadcast?.({ phase: v.phase, title: watching.what, focus: watching.id, teams: v.teams,
+      rows: v.players.map(p => ({ id: p.id, name: who(p.id), color: G.colorOf(p), stat: p.score + ' points · ' + p.kinds.length + ' in tow' })) });
     ctx.marks(new Map(v.players.map(p => [p.id, { note: String(p.score) }])));
     intro.show(v.phase === 'ready' ? { left: Math.ceil(v.left), team: v.players.find(p => p.id === myId)?.team ?? -1 } : null);
     final.show(v);

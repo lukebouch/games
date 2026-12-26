@@ -1,4 +1,5 @@
 // Puts a game on screen.
+import { broadcast } from './broadcast.tsx';
 import { el, text } from '../../kit/ui/dom.ts';
 import { hear } from '../../kit/proximity.ts';
 import { contain } from './contain.ts';
@@ -115,6 +116,7 @@ export class Play {
     this.pieces = { view: contain(), tick: contain(), frame: contain() };
     try {
       this.screen = game.open({
+        broadcast: s.isTv && spectating ? broadcast(g.info.id, signal) : undefined,
         stage: $('stage'), myId: s.id, spectating, quick: s.quick, admin: !spectating && s.admin, settings: (this.settings = { ...s.room!.settings }), signal,
         players: () => s.room?.players ?? [],
         send: data => { if (!spectating) send(data); },

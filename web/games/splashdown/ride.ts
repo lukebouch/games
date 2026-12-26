@@ -65,7 +65,6 @@ import { showPals } from './pals/show.ts';
 import { ABOARD, AIR, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 import { itemOf, kindIn } from './slots.ts';
-import { like, likes } from './order.ts';
 
 /** Each eighth of a turn, from straight ahead round to the right: an arrow for it, and words. */
 const WAYS = [['↑', 'straight ahead'], ['↗', 'ahead, to your right'], ['→', 'to your right'], ['↘', 'behind you, to your right'], ['↓', 'right behind you'], ['↙', 'behind you, to your left'], ['←', 'to your left'], ['↖', 'ahead, to your left']];
@@ -115,7 +114,7 @@ export function ride(given: Given) {
   let round = 0;
   /** How many finds they had when last told. */
   let got: number | null = null;
-  /** What the server says a press of G is for (protocol.ts Own). */
+  /** What the server says is plainest to press G for, or Q (protocol.ts Own). */
   let use: string | undefined;
   const mine = () => me() as Mine | null;
   const air = new Air();
@@ -164,7 +163,7 @@ export function ride(given: Given) {
       if (d >= least || (gun !== undefined ? bag.some(h => h.gun === gun) : !isPocketed(kind) || m.slots!.includes(itemOf(kind)))) return;
       least = d;
       best = stuck ? `Hold something else to swap it for the ${NAMES[kind]}`
-        : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
+        : `${forDevice({ keys: 'Press Q', pad: 'Press Right', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
     });
     return best;
   }
@@ -274,10 +273,10 @@ export function ride(given: Given) {
       }
       const warning = first(p => p.warn?.());
       if (warning) return warning;
-      // Until the server has said what G is for, each part says what it makes of it, and from then on only the one it would go to.
+      // Until the server has said what is plainest, each part says what it makes of it, and from then on only the one it would go to.
       const bag = bagOf(m), here = use && first(p => (p.is === use ? p.ask?.() : null)) || use === USE_FIND && swap(m) || first(p => (use && p.is && p.is !== use ? null : p.ask?.())) || !use && swap(m);
       if (here || inAll(m)) return here || null;
-      return bag.some(inAll) ? forDevice({ keys: 'Out of water: stand in some, or press Q for another gun', pad: 'Out of water: stand in some, or press LB for another gun', touch: 'Out of water: stand in some, or tap another gun' }) : 'Out of water: stand in some, or find a jug or another gun';
+      return bag.some(inAll) ? forDevice({ keys: 'Out of water: stand in some, or roll the wheel for another gun', pad: 'Out of water: stand in some, or press LB for another gun', touch: 'Out of water: stand in some, or tap another gun' }) : 'Out of water: stand in some, or find a jug or another gun';
     },
     status() {
       if (!v) return '';
@@ -300,8 +299,9 @@ export function ride(given: Given) {
     gadget: () => first(p => p.gadget?.()),
     lens: () => first(p => p.lens?.()),
     things,
+    /** What is plainest to them is a find to swap something for. */
+    finding: () => use === USE_FIND,
     row: (): readonly (Item | null)[] | null => mine()?.slots ?? null,
-    likes, like,
     used() { for (const p of parts) p.used?.(); },
     veils: (...way: Parameters<NonNullable<Shown['veils']>>) => parts.some(p => p.veils?.(...way)),
     hides: (id: number) => parts.some(p => p.hides?.(id)),

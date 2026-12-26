@@ -139,7 +139,7 @@ async function lessons(p: Page) {
       await p.waitForFunction(({ i, before }) => {
         const c = document.querySelectorAll<HTMLCanvasElement>('#howto li canvas')[i];
         return Number(c.dataset.frames) >= before + 2 && c.getContext('2d')!.getImageData(1, 1, 1, 1).data[3] > 0;
-      }, { i, before }, { timeout: 6000 });
+      }, { i, before }, { timeout: 20000 });
       await shot(p, 'lesson-' + (i + 1) + (mode === 'reduce' ? '-still' : '-moving'));
     }
   }

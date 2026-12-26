@@ -167,6 +167,7 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch,.sd-gear){display:none}
 .sd-end .step canvas,#stage .sd-end .step canvas{width:min(70%,15cqh);height:auto;margin-bottom:-.4rem;filter:drop-shadow(0 6px 0 #0003)}
 .sd-end .step div{width:100%;box-sizing:border-box;border:5px solid var(--ink);display:grid;align-content:start;gap:.1rem;padding:.6rem .4rem;box-shadow:inset 0 -.5rem 0 #0002}
 .sd-end .step b{font-size:clamp(1.6rem,6cqh,3.4rem);line-height:1}
+.sd-end .step b.in{font-size:clamp(1.2rem,4cqh,2.2rem);white-space:nowrap}
 .sd-end .step span{font:800 1.05rem var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sd-end .step small{font:600 .9rem var(--body);opacity:.85}
 .sd-end .sd-badge{margin-right:.3em}
@@ -234,8 +235,8 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch,.sd-gear){display:none}
   & .zoom{left:80px;bottom:calc(var(--shoot-bottom) + 4px)}
   & :is(.fire,.shoot,.jump,.duck,.reload,.zoom,.drop,.gadget).held,& :is(.duck,.zoom).on,& :is(.sd-gear:active,.sd-chart.on){background:#ffcf3f;color:#20283a}
   & .sd-ask{bottom:auto;top:24%}
-  /* All a gull can do is fly, poop and stop. */
-  &.sd-soul :is(.shoot,.zoom,.reload,.duck,.drop){display:none}
+  /* Keep Crouch for diving and Watch for returning to the match. */
+  & .sd-soul :is(.shoot,.zoom,.reload,.drop){display:none}
   &:not(:has(.sd-menu:not([hidden]))) #bar{display:none}
   &:has(.sd-menu:not([hidden])) .sd-touch,&:has(.sd-watch:not([hidden])) .sd-touch:not(.look){display:none}
   & .sd-loadout{display:flex;align-items:center;gap:4px;left:50%;translate:-50% 0;bottom:8px;width:max-content;max-width:calc(100% - 320px)}
@@ -317,7 +318,7 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch,.sd-gear){display:none}
   .sd-slow-do{margin-top:.6rem}
   .sd-slow-do button{font-size:1rem;padding:.5em .8em}
 }
-/* ---- the bar of slots somebody puts in order themselves, (hotbar.ts) ---- */
+/* ---- the bar of slots (hotbar.ts) ---- */
 /* How big a slot is, how far up the bar is, and how much is over it: the name of what is in hand, and then what they wear. The rest goes by these to keep clear of it. */
 .sd-hud{--s:clamp(48px,8.2cqh,68px);--up:0rem;--worn:0rem}
 .sd-hud>*{--over:calc(3.3% + var(--up) + var(--s) + 1.9rem + var(--worn))}
@@ -345,24 +346,9 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch,.sd-gear){display:none}
 .sd-hotbar li b{display:none;position:absolute;left:50%;bottom:calc(100% + 7px);translate:-50% 0;background:var(--ink);padding:.08em .55em .12em;font-weight:400;font-size:1.3em;line-height:1.3;white-space:nowrap;text-shadow:none}
 .sd-hotbar .on b{display:block}
 .sd-hotbar .on.gold b{color:#ffcf3f}
-.sd-hotbar :is(.worn,.tip){position:absolute;left:50%;translate:-50% 0;margin:0;white-space:nowrap;width:max-content}
+.sd-hotbar .worn{position:absolute;left:50%;translate:-50% 0;margin:0;white-space:nowrap;width:max-content}
 .sd-hotbar .worn{bottom:calc(100% + 1.95rem);display:flex;gap:.3rem;font-size:clamp(.7rem,1.9cqh,.95rem)}
 .sd-hotbar .worn span{background:#ffcf3f;color:var(--ink);padding:.1em .55em}
-.sd-hotbar .tip{bottom:calc(100% + 1.95rem + var(--worn));background:#f4ecd6;color:var(--ink);border:3px solid var(--ink);padding:.15em .7em;font-size:clamp(.8rem,2.2cqh,1.05rem)}
-.sd-hotbar .dot{position:absolute;left:0;top:0;width:22px;height:26px;z-index:5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'%3E%3Cpath d='M2 2v19l5-4.4 3.4 7.4 3.8-1.8-3.4-7.2 6.7-.6z' fill='%23fff' stroke='%2320283a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E")}
-/* While they look at what they have, whatever is in a slot can be taken hold of. It lifts, and what it is over goes to where it came from. */
-.sd-hotbar.sort{z-index:5}
-.sd-hotbar.sort li:not(.none){cursor:grab;pointer-events:auto;border-bottom-width:6px;margin-top:-3px;height:calc(var(--s) + 3px)}
-.sd-hotbar li:is(.near:not(.none),.sort li:hover:not(.none)){border-color:#f4ecd6}
-.sd-hotbar li.up{z-index:4;scale:1.14;border-color:#ffcf3f;box-shadow:0 10px 18px #0009;cursor:grabbing}
-.sd-hotbar .up b,.sd-hotbar li:is(.up,.room) kbd{display:none}
-.sd-hotbar li.room{border-color:#ffcf3f}
-@media(prefers-reduced-motion:no-preference){
-  .sd-hotbar li{transition:scale .1s}
-  .sd-hotbar.drag li:not(.up){transition:translate .13s ease-out}
-}
-/* With a controller, what is in hand can go either way. */
-.sd-hotbar.pad .on::after{content:'◂ ▸';position:absolute;left:-.62em;right:-.62em;top:50%;translate:0 -50%;font-size:1.7em;line-height:1;text-align-last:justify;color:#ffcf3f}
 /* The map and the scores leave room for it. */
 .sd-hud:has(.sd-hotbar:not([hidden])) .sd-board{translate:-50% -54%}
 .sd-hud:has(.sd-hotbar:not([hidden])) .sd-map{padding-bottom:calc(3.3cqh + var(--up) + var(--s) + 2.4rem)}
@@ -371,10 +357,8 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch,.sd-gear){display:none}
   & .sd-hotbar{position:relative;left:auto;bottom:auto;translate:none}
   & .sd-hotbar li{pointer-events:auto;touch-action:none;border-width:2px;border-radius:8px;overflow:visible}
   & .sd-hotbar li::before{border-radius:0 0 6px 6px}
-  & .sd-hotbar.sort li:not(.none){border-bottom-width:2px;margin:0;height:var(--s)}
   & .sd-hotbar kbd{display:none}
   & .sd-hotbar li b{border-radius:6px;bottom:calc(100% + 4px);font-size:12px}
-  & .sd-hotbar li.up{translate:0 -10px}
   & .sd-loadout:has(.sd-hotbar:not([hidden])) .sd-ammo{display:none}
   @container(max-width:540px){
     & .sd-hud:has(.sd-hotbar:not([hidden])) .sd-note{bottom:calc(234px + 48px + 2.2rem + var(--worn))}

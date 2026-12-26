@@ -21,7 +21,7 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   // Someone new starts at the controls, with the guns a tab away.
   await expect(menu.getByText('Move', { exact: true })).toBeVisible({ timeout: 30_000 });
   await menu.getByRole('button', { name: 'Guns', exact: true }).click();
-  await expect(menu.getByRole('button', { name: /^RPG, advanced:/ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /^Machine Gun:/ })).toBeVisible();
   await expect(menu.locator('h2')).toHaveText(MAP_NAMES[g.last!.view.map]);
   await expect(g.page.locator('.pb-hud')).toBeHidden();
   await expect(menu.locator('.pb-live')).toHaveText(/^(Starts in \d|Live · \d+:\d\d)$/);
@@ -154,7 +154,7 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   expect(bakes).toHaveLength(1);
 });
 
-test('a lighting they chose that is too slow is lowered a step at a time, only when they say so, and never blurs', async ({ visit }) => {
+test('a lighting they chose that is too slow is lowered a step at a time, only when they say so, and never blurs', { tag: '@software' }, async ({ visit }) => {
   // Drawn without a graphics card this is slow whatever the machine.
   const g = await visit('Host', { deviceScaleFactor: 1.5, viewport: { width: 1000, height: 640 } }), slowly = { timeout: 120_000 };
   await create(g);
@@ -316,4 +316,28 @@ test('an admin turns things off on one player’s screen from the menu, and a pl
   await expect(flight).toContainText('Benchmark stopped');
   await expect(theirs).toBeVisible();
   expect(sent.some(m => m.t === 'bench')).toBe(false);
+});
+
+test('team wheel sends a keyboard order and a right-stick order, with named replies', async ({ visit }) => {
+  const g = await visit('Host', { pad: true }), page = g.page;
+  await create(g);
+  await pick(g, 'Paintball');
+  await start(g);
+  await page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
+  await until(g, () => g.last?.view.phase === 'play', async () => {});
+  const wheel = page.locator('.pb-orders');
+  await page.keyboard.down('KeyB');
+  await expect(wheel).toBeVisible();
+  await page.keyboard.press('Digit1');
+  await expect(wheel.locator('.chosen')).toHaveText('1 Follow me');
+  await page.keyboard.up('KeyB');
+  await expect(wheel).toBeHidden();
+  await told(g, () => g.last?.own.reply?.order === 'Follow me' && g.last.own.reply.bots.length === 1, 'a teammate accepted');
+  await expect(page.getByText(/^Follow me · .* on it$/)).toBeVisible();
+  const at = g.last!.own.reply.at;
+  await until(g, s => s.view.tick > at + 60, async () => {});
+  await page.evaluate(() => (window as any).fakePad.set([0, 0, 1, -0.3], [15]));
+  await expect(wheel.locator('.chosen')).toHaveText('Attack here');
+  await page.evaluate(() => (window as any).fakePad.set([0, 0, 0, 0], []));
+  await told(g, () => g.last?.own.reply?.order === 'Attack here', 'the team got the second order');
 });

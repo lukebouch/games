@@ -440,3 +440,101 @@ test('simulated nights finish in every museum, alone or with a full room', () =>
     assert.ok(night.result); night.view(); JSON.stringify(night.viewFor(1));
   }
 });
+
+test('a close pass stays private until dawn and replays the actual pose and route', () => {
+  const { night, g, m, ts: [t], pose, run, tap } = setup(2);
+  const plinth = pose(t), p = m.plinths[plinth];
+  stand(g, m, p, 1, false);
+  run(0.5);
+  stand(g, m, p, 2, false);
+  run(0.2);
+  stand(g, m, p, 3, false);
+  run(0.2);
+  tap(t.id, { b: true });
+  assert.equal(night.view().report, null);
+  for (const id of [g.id, 99]) assert.equal(night.viewFor(id).posed, undefined);
+  night.phase.left = 0; run(0.1);
+  const clips = night.view().report!.clips;
+  assert.equal(clips.length, 1);
+  assert.equal(clips[0].plinth, plinth);
+  assert.equal(clips[0].id, t.id);
+  assert.equal(clips[0].pose, t.pose);
+  assert.equal(clips[0].distance, 1);
+  assert.ok(clips[0].path.length >= 5 && clips[0].path.length <= 24);
+  assert.ok(night.phase.left > G.OVER);
+});
+
+test('no replay for a statue grabbed or abandoned before the guard passes', () => {
+  for (const grab of [true, false]) {
+    const { night, g, m, ts: [t], pose, run, tap } = setup(3);
+    const p = m.plinths[pose(t)];
+    stand(g, m, p, 1, true); run(0.6);
+    if (grab) tap(g.id, { a: true }); else tap(t.id, { b: true });
+    assert.equal(t.plinth, -1);
+    stand(g, m, p, 3, false); run(0.2);
+    night.phase.left = 0; run(0.1);
+    assert.deepEqual(night.view().report!.clips, []);
+  }
+});
+
+test('swaps cost one decoy on completion, fool CCTV and stay silent', () => {
+  const { night, m, ts: [t], g, go, beside, tap, run, catchUp } = setup(3);
+  Object.assign(t, beside(m.cases[0]));
+  go(t.id, { c: true }, 90); go(t.id, {});
+  assert.equal(t.decoys, 1); assert.equal(t.work, 0);
+  go(t.id, { c: true }, 215);
+  assert.equal(t.carry, 0); assert.equal(t.decoys, 0);
+  assert.deepEqual(night.viewFor(t.id).fakes, [0]);
+  run(3);
+  tap(g.id, { c: true }); night.view();
+  for (const id of [g.id, 99]) {
+    const own = night.viewFor(id);
+    assert.equal(own.alarm, -1); assert.equal(own.fakes, undefined);
+    assert.equal(own.events.some(e => e.e === 'stole'), false);
+    assert.equal(new Map(own.cases).get(0), true);
+  }
+  catchUp(t);
+  assert.deepEqual(night.viewFor(t.id).fakes, []);
+  assert.equal(night.cases[0], true);
+});
+
+test('CCTV only works twice at the post and never identifies statues', () => {
+  for (const map of maps.keys()) {
+    const { night, m, ts: [t], g, tap, pose, run } = setup(2, { map });
+    const plinth = pose(t);
+    Object.assign(g, m.exits[0]); tap(g.id, { c: true });
+    assert.equal(g.camera, 0);
+    Object.assign(g, m.post);
+    for (const left of [1, 0]) {
+      tap(g.id, { c: true }); tap(g.id, { c: true });
+      assert.equal(g.scans, left);
+      assert.equal(night.viewFor(g.id).cases.length, m.cases.length);
+      assert.equal(new Map(night.viewFor(99).statues).get(plinth), t.pose);
+      assert.deepEqual(night.viewFor(g.id).seen, []);
+      run(G.CAMERA_TIME);
+      assert.ok(night.viewFor(g.id).cases.length < m.cases.length);
+    }
+    tap(g.id, { c: true }); assert.equal(g.camera, 0);
+  }
+  const { g, tap } = setup(2, { lights: 0 });
+  tap(g.id, { c: true }); assert.equal(g.camera, 0);
+});
+
+test('a second pair of paws saves the dinosaur, a lone skull still scores', () => {
+  for (const pair of [true, false]) {
+    const { night, m, ts: [t, friend], go, beside } = setup(pair ? 3 : 2);
+    const index = G.fossil(m);
+    Object.assign(t, beside(m.cases[index]));
+    go(t.id, { a: true }, 215);
+    if (friend) Object.assign(friend, { x: t.x, y: t.y });
+    for (let n = 0; n < 12; n++) {
+      go(t.id, { dx: 1 }, 10); go(t.id, { dx: -1 }, 10);
+    }
+    assert.equal(!!night.viewFor(t.id).seen.find(q => q.id === t.id)?.broken, !pair);
+    assert.equal(night.viewFor(t.id).support, friend?.id);
+    Object.assign(t, m.exits[0]); if (friend) Object.assign(friend, m.exits[0]);
+    go(t.id, {});
+    assert.equal(night.delivered, pair ? 2 : 1);
+    assert.equal(t.stole, 1); if (friend) assert.equal(friend.stole, 1);
+  }
+});

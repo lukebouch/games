@@ -1,9 +1,10 @@
 import { create, endMatch, expect, finger, hold, join, pick, settings, start, test, told, watch, type Guest } from './kit.ts';
+import { value } from '../games/moving-day/bill.ts';
 import { route, truck, type Point } from '../games/moving-day/house.ts';
 import { HOUSES } from '../games/moving-day/houses/index.ts';
 import { spec } from '../games/moving-day/items.ts';
-import { apart, REACH, SPEED, target, type Item } from '../games/moving-day/physics.ts';
-import { COST, type View } from '../games/moving-day/rules.ts';
+import { apart, SPEED, target, type Item } from '../games/moving-day/physics.ts';
+import { CAB_REACH, COST, DRIVE, LOCKOUT, money, PET_PAY, type View } from '../games/moving-day/rules.ts';
 
 const house = HOUSES[0], { door } = truck(house);
 const view = (g: Guest): View => g.last!.view;
@@ -38,7 +39,7 @@ async function job(host: Guest, wants?: (i: Item) => boolean, others: Guest[] = 
 async function walk(g: Guest, to: Point, fetch = 0) {
   const way = route(house, me(g), to);
   // Stop either side of the cab door instead of both aiming for the same node.
-  if (apart(to, door) < REACH && way.length > 1) way.splice(-2, 1);
+  if (apart(to, door) <= CAB_REACH && way.length > 1) way.splice(-2, 1);
   // The second mover starts between the first mover and the nearest road node.
   if (me(g).y > 14 && me(g).x < 16 && way[1]?.x === 11) way.shift();
   for (const p of way) {
@@ -79,14 +80,23 @@ test('one person picks up a box and packs it', async ({ visit }) => {
   await create(g);
   const id = await job(g, i => spec(i).name === 'box');
   const clip = g.page.locator('.md-clip'), count = clip.getByText(/^[0-9]+\/[0-9]+ aboard$/);
-  await expect(count).toHaveText(/^0\//);
-  await expect(clip.getByText('$0', { exact: true })).toBeVisible();
+  const pay = clip.locator('strong');
+  async function clipboard(packed: boolean) {
+    const v = view(g), box = item(g, id);
+    const pet = v.pet === 'saved' ? PET_PAY : v.pet === 'lost' ? -PET_PAY : 0;
+    expect(box.aboard).toBe(packed);
+    expect(v.total).toBe((packed ? value(v.world, box) : 0) - v.damage + pet);
+    await expect(count).toHaveText(`${packed ? 1 : 0}/${v.world.items.length} aboard`);
+    await expect(pay).toBeVisible();
+    // The cat can escape between receiving a view and reading the painted clipboard.
+    await expect.poll(async () => (await pay.textContent()) === money(view(g).total)).toBe(true);
+  }
+  await clipboard(false);
   await lift(g, id);
   await walk(g, { x: 22, y: 15 });
   await grab(g);
-  await told(g, () => item(g, id).aboard && view(g).total > 0, 'the box earned money');
-  await expect(count).toHaveText(/^1\//);
-  await expect(clip.getByText('$' + view(g).total, { exact: true })).toBeVisible();
+  await told(g, () => item(g, id).aboard, 'the box is aboard');
+  await clipboard(true);
 });
 
 test('two people carry a sofa out together', async ({ visit }) => {
@@ -131,6 +141,7 @@ test('throwing through a window', async ({ visit }) => {
   await walk(g, { x: 16.5, y: 15 });
   const pane = house.panels.findIndex(p => p.kind === 'window' && p.x0 < 16.5 && p.x1 > 16.5 && p.y0 > 12);
   expect(view(g).world.panels[pane]).toBe(0);
+  const damage = view(g).damage;
   let thrown = false, broke = false;
   g.onView = s => {
     for (const e of (s.view as View).events) {
@@ -141,7 +152,8 @@ test('throwing through a window', async ({ visit }) => {
   await hold(g, ['KeyW'], 205);
   await hold(g, ['KeyF'], 850);
   await told(g, () => thrown && broke && view(g).world.panels[pane] === -1, 'the throw broke the glass');
-  await expect(g.page.locator('.md-clip').getByText('House −$' + COST.window, { exact: true })).toBeVisible();
+  expect(view(g).damage).toBe(damage + COST.window);
+  await expect(g.page.locator('.md-clip').getByText('House ' + money(-view(g).damage), { exact: true })).toBeVisible();
 });
 
 test('driving off early: even a locked-out driver can pull the next driver out', async ({ visit }) => {
@@ -158,24 +170,26 @@ test('driving off early: even a locked-out driver can pull the next driver out',
   await grab(guest);
   await told(g, () => !view(g).driver && !view(g).countdown && !me(g).cab && me(g).lock > 0, 'guest pulled the host out');
 
-  // Ejection puts the driver at the centre of the door, nudging the other mover.
-  await beside(guest);
+  expect(apart(me(g), door)).toBeGreaterThan(CAB_REACH);
+  await told(guest, () => !view(guest).driver && !me(guest).grab, 'guest released Grab');
+  expect(apart(me(guest), door)).toBeLessThanOrEqual(CAB_REACH);
   await grab(guest);
   await told(g, () => view(g).driver === guest.id && me(g).lock > 0, 'guest driving during the host lockout');
-  expect(apart(me(g), door)).toBeLessThanOrEqual(REACH);
-  await grab(g);
-  await told(g, () => !view(g).driver && !view(g).countdown && me(g).lock > 0, 'locked-out host pulled the guest out');
-  await told(guest, () => !me(guest).cab && me(guest).lock > 0, 'guest ejected');
-
-  await hold(guest, ['KeyD'], 350);
+  await told(g, () => !me(g).flat, 'host back on their feet', DRIVE * 1000);
   await beside(g);
-  expect(apart(me(g), door)).toBeLessThanOrEqual(REACH);
+  expect(apart(me(g), door)).toBeLessThanOrEqual(CAB_REACH);
+  expect(view(g).countdown).toBeGreaterThan(0);
+  await grab(g);
+  await told(g, () => !view(g).driver && !view(g).countdown && me(g).lock > 0 && !me(g).grab, 'locked-out host pulled the guest out', DRIVE * 1000);
+  await told(guest, () => !me(guest).cab && me(guest).lock > 0, 'guest ejected', DRIVE * 1000);
+
+  expect(apart(me(g), door)).toBeLessThanOrEqual(CAB_REACH);
   const lockedAt = view(g).time;
   await grab(g);
   await told(g, () => view(g).time > lockedAt + .3 && !me(g).grab, 'released Grab while locked out');
   expect(me(g).lock).toBeGreaterThan(0);
   expect(view(g).driver).toBe(0);
-  await told(g, () => !me(g).lock, 'host can drive again');
+  await told(g, () => !me(g).lock, 'host can drive again', (LOCKOUT + 2) * 1000);
   await grab(g);
   await told(g, () => me(g).cab && view(g).driver === g.id && view(g).countdown > 0, 'driving');
   const left = view(g).countdown;

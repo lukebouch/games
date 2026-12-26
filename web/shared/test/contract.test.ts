@@ -46,6 +46,23 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     play: 'play', roster: v => v.world.movers, ack, robots: { robots: 7 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), grab: seq % 60 === 3, heave: seq % 90 > 70, turn: way(seq, id) }],
   },
+  'doodle-dash': {
+    play: 'play', roster: players, robots: { robots: 5 }, colors: true,
+    inputs: (v, _o, id, seq) => [
+      { a: 'pick', i: seq % 3 },
+      { a: 'draw', id: seq, c: seq % 22, w: seq % 4, p: [100, 100, 140, 150] },
+      { a: 'fill', c: seq % 22, x: 200, y: 200 },
+      { a: 'guess', text: v?.drawer === id ? 'hi' : 'apple' },
+      { a: 'react', up: seq % 2 === 0 },
+      ...(seq % 40 === 0 ? [{ a: 'undo' }] : []),
+    ],
+    watching: own => assert.deepEqual(own, { ack: 0, word: null, choices: null, close: 0, closeWord: '' }),
+  },
+  'tanks-rebirth': {
+    play: 'play', roster: players, ack, robots: { robots: 3 }, colors: true,
+    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), aim: (seq % 12) * 0.5, fire: seq % 45 === 5, mine: seq % 120 === 10 }],
+    watching: own => assert.deepEqual(own, { ack: 0 }),
+  },
 };
 /** Known to be broken. Un-todo each when it is mended. */
 const TODO: Record<string, string[]> = {

@@ -39,7 +39,7 @@ export function robber(id: number, nerve = 5) {
     const goal = [...goals].sort((a, b) => cost(a) - cost(b))[0];
     if (!goal) return press({});
     const at = Math.hypot(goal.x - t.x, goal.y - t.y) < 0.2;
-    if (at && t.carry < 0) return press({ a: true });
+    if (at && !jailed && t.carry < 0) return press(t.decoys ? { c: true } : { a: true });
     if (at && jailed) return press({ a: true });
     press(steer(m, t, m.distances(goal), goal));
   };

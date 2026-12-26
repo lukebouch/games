@@ -296,7 +296,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   input(id: number, i: Input) {
     const p = this.find(id);
     if (!p || p.away) return;
-    if (i.a === 'rank') { if (this.ctx.admin?.(id)) this.rankAs(i.id, i.n, id); }
+    if (i.a === 'order') this.crew?.orders.issue(this.crew, p, i.order);
+    else if (i.a === 'rank') { if (this.ctx.admin?.(id)) this.rankAs(i.id, i.n, id); }
     else p.inbox.push(i.k, i.t);
   }
 
@@ -473,27 +474,19 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private blow() {
     const off = this.nades.filter(n => Gear.stepNade(this.world, n));
     this.nades = this.nades.filter(n => !off.includes(n));
-    for (const n of off) this.burst(this.find(n.by)!, n, G.BLAST, REWIND);
+    for (const n of off) this.burst(this.find(n.by)!, n);
   }
-  /** A grenade or rocket of `p`'s going off at `n`, `reach` metres across, on everyone as they were `rewind` ticks ago. It does `p` no harm, nor `spared`, whom the rocket itself already met. */
-  private burst(p: Player, n: { x: number; y: number; z: number }, reach: number, rewind: number, spared?: number, gun?: G.Gun) {
+  /** A grenade of `p`'s going off at `n`. It does `p` no harm. */
+  private burst(p: Player, n: { x: number; y: number; z: number }) {
     const at: K.Vec = [K.mm(n.x), K.mm(n.y), K.mm(n.z)];
-    this.say({ e: 'boom', by: p.id, at, ...(gun === G.RPG ? { rocket: 1 as const } : {}) });
-    for (const h of Gear.sprayed(this.world, n, reach, gun === G.RPG ? G.ROCKET_MARKS : undefined)) this.mark({ b: ++this.ballId, by: p.id, c: this.teams ? p.team : p.color, at: [K.mm(h.x), K.mm(h.y), K.mm(h.z)], n: [K.mm(h.nx), K.mm(h.ny), K.mm(h.nz)] }, true);
-    // Grenades are drawn as far behind as everyone else, so lag makes no difference, and a rocket goes off on them as whoever fired it saw them.
+    this.say({ e: 'boom', by: p.id, at });
+    for (const h of Gear.sprayed(this.world, n)) this.mark({ b: ++this.ballId, by: p.id, c: this.teams ? p.team : p.color, at: [K.mm(h.x), K.mm(h.y), K.mm(h.z)], n: [K.mm(h.nx), K.mm(h.ny), K.mm(h.nz)] }, true);
+    // Grenades are drawn as far behind as everyone else, so lag makes no difference.
     for (const o of this.players) {
-      const s = ago(o.trail, rewind);
-      if (s && o !== p && o.id !== spared && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, rewind, gun, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
+      const s = ago(o.trail, REWIND);
+      if (s && o !== p && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s))) this.strike({ b: ++this.ballId, by: p.id, team: p.team, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
     }
-    for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < reach && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
-  }
-  /** A rocket going off where it stopped, a little back along its way so that it isn't inside what it hit. */
-  private rocket(b: Flying, x: number, y: number, z: number, spared?: number) {
-    const p = this.find(b.view.by);
-    this.say({ e: 'gone', b: b.view.b });
-    if (!p) return;
-    const l = Math.hypot(b.vx, b.vy, b.vz) || 1;
-    this.burst(p, { x: x - b.vx / l * 0.15, y: y - b.vy / l * 0.15, z: z - b.vz / l * 0.15 }, G.ROCKET_BLAST, b.rewind, spared, b.view.gun);
+    for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < G.BLAST && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
   }
   private unmark(marks: readonly K.Paint[]) {
     if (!marks.length) return;
@@ -528,7 +521,6 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
         for (const s of this.sentries) { const f = by && this.against(by, s) ? Gear.strikes(s, ox, oy, oz, dx, dy, dz) : null; if (f !== null && f < near) { near = f; on = s; } }
         if (on) {
           const l = Math.hypot(dx, dy, dz) || 1, at: K.Vec = [K.mm(ox + dx * near), K.mm(oy + dy * near), K.mm(oz + dz * near)];
-          if (b.view.gun === G.RPG) { this.rocket(b, ox + dx * near, oy + dy * near, oz + dz * near); continue; }
           this.say({ e: 'ding', b: b.view.b, by: b.view.by, at, n: [K.mm(-dx / l), K.mm(-dy / l), K.mm(-dz / l)] });
           this.dent(on, b.view.by, 1);
           continue;
@@ -539,12 +531,6 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (!b.view.sentry) this.press(b.view.by, ox, oy, oz, end);
       if (this.crew) { const from = b.view.at; this.crew.pass({ x: ox, y: oy, z: oz }, end, this.find(b.view.by), { x: from[0], y: from[1], z: from[2], sentry: !!b.view.sentry }, b.felt ??= []); }
       if (!hit) { still.push(b); continue; }
-      // A rocket goes off on whatever it meets, or at the end of its flight, though not at the edge of a base.
-      if (b.view.gun === G.RPG && (hit !== 'gone' || b.t <= 0)) {
-        if (hit !== 'gone' && hit.on !== null) this.strike({ b: b.view.b, rewind: b.rewind, by: b.view.by, team: b.team, gun: b.view.gun, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2] } }, this.find(hit.on)!, [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)]);
-        this.rocket(b, b.x, b.y, b.z, hit !== 'gone' && hit.on !== null ? hit.on : undefined);
-        continue;
-      }
       if (hit === 'gone') { this.say({ e: 'gone', b: b.view.b }); continue; }
       const at: K.Vec = [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], n: K.Vec = [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)];
       if (hit.on === null) {
@@ -625,8 +611,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     return on;
   }
   private defending(p: Player) { return !!this.round && p.team !== this.round.attack; }
-  /** Ticks until they come back. */
-  private wait(p: Player) { return G.ticks(this.defending(p) ? G.DEFENSE_RESPAWN : G.RESPAWN); }
+  /** Count the whole defending side, including teammates already waiting to come back. */
+  private wait(p: Player) {
+    if (!this.defending(p)) return G.ticks(G.RESPAWN);
+    return G.ticks(G.defenseRespawn(this.players.filter(q => q.team === p.team).length));
+  }
 
   private playRound(round: NonNullable<K.View['round']>, up: boolean) {
     this.holders();
@@ -745,7 +734,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
     const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries }, rank = { n: p.rank, points: Math.floor(p.points + 1e-6) };
-    if (p.alive) return { ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.weapon }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) };
+    if (p.alive) return { reply: this.crew?.orders.reply(p, this.ticks), ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.weapon }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) };
     if (p.fate) return { ack: p.inbox.ack, kit, rank, out: p.fate, by: p.by };
     return { ack: p.inbox.ack, kit, rank, ...(p.back ? { back: p.back, by: p.by, gun: p.weapon.gun } : {}) };
   }

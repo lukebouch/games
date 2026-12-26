@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
 import * as K from '../fight/messages.ts';
+import { pocket } from '../arms/pocket.ts';
 import * as P from '../fight/guns.ts';
 import * as G from '../fight/numbers.ts';
 import { seeded } from '../../../kit/math.ts';
@@ -282,11 +283,11 @@ test('a gun that lies by somebody is there to be taken, and they are still there
   const { f, h, m, go, meet, press, errand, ask, me } = setup([GUS]), b = me.body;
   go(1); ask(favour(FETCH, GUS), { x: 62, y: 7.6, z: -140 }); meet(1, f, 2);
   // Hands full, so that it would only be taken for another.
-  P.draw(me.weapon, [G.PISTOL, G.RIFLE, G.MACHINE].map(gun => ({ gun, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 }) as never), G.RIFLE);
+  P.draw(me.weapon, [G.PISTOL, G.RIFLE, G.MACHINE].map(gun => ({ gun, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 }) as never), G.RIFLE); for (const k of ['duck', 'tent', 'smoke'] as const) pocket(me, k, 1);
   const yaw = Math.atan2(b.x - f.at.x, b.z - f.at.z); h.lay('sniper', [b.x + Math.sin(yaw) * 0.6, b.y, b.z + Math.cos(yaw) * 0.6]);
   const lying = () => m.view().dropped.length, was = lying(); assert.equal(h.reached(me).length, 2, 'the gun, and them');
   press(1, { yaw }); assert.deepEqual(errand(), [0, TODO]); assert.equal(lying(), was);
-  press(1, { yaw: yaw + Math.PI }); assert.ok(P.bagOf(me.weapon).some(q => q.gun === G.SNIPER));
+  go(TICK, { yaw: yaw + Math.PI, b: K.holding(G.RIFLE) | K.TOSS }); assert.ok(P.bagOf(me.weapon).some(q => q.gun === G.SNIPER));
 });
 
 test('they sleep at night, those who have brought a bed, and get up if they are woken', () => {

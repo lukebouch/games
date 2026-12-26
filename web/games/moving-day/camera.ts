@@ -7,6 +7,22 @@ const slope = Math.tan(FOV * Math.PI / 360);
 type Focus = Point & { z: number; hold?: number };
 type Lot = Pick<House, 'w' | 'h'> & Partial<Pick<House, 'truck'>>;
 
+// The wide card takes five em, plus its clip, top inset and shadow.
+// The compact card also leaves room for the longest customer's note.
+export const clipboardStrip = (width: number, height: number) =>
+  width >= 900 && height >= 420 ? 7 * clamp(width / 80, 12, 21) : 106;
+
+// Keep the existing scale wherever possible. Slide along screen-up until
+// the high back wall clears the paper. Only retreat if that loses the kerb.
+function clearStrip(aim: Focus & { distance: number }, strip: number, height: number, kerb: number) {
+  const upper = slope * (1 - 2 * Math.min(.45, strip / height)), lower = slope * .92;
+  const top = aim.y * up + (4.6 - aim.z) * back, bottom = (kerb - aim.y) * up + aim.z * back;
+  const north = (4.6 - aim.z) * up - aim.y * back, front = (kerb - aim.y) * back - aim.z * up;
+  const distance = Math.max(aim.distance, (top + bottom + upper * north + lower * front) / (upper + lower));
+  const shift = Math.max(0, top - upper * (distance - north));
+  return { x: aim.x, y: aim.y - shift * up, z: aim.z + shift * back, distance };
+}
+
 function overview(lot: Lot, aspect: number) {
   const x = lot.w / 2, y = lot.h / 2, margin = .92 * slope;
   // Work in the camera's plane. The front kerb sets the width, the kerb and
@@ -43,6 +59,8 @@ export function framing(lot: Lot, width: number, height: number, player?: Focus)
 
 export class Camera {
   private centre?: Focus;
+  private clipboard: boolean;
+  constructor(clipboard = true) { this.clipboard = clipboard; }
   place(lot: House, width: number, height: number, dt: number, player?: Focus, departure = 0, pullback = 0) {
     const aim = framing(lot, width, height, player), wide = overview(lot, width / height);
     const a = this.centre ??= { ...aim }, f = 1 - Math.exp(-dt * 8);
@@ -50,10 +68,18 @@ export class Camera {
     a.y += (aim.y - a.y) * f;
     a.z += (aim.z - a.z) * f;
     const blend = pullback * pullback * (3 - 2 * pullback);
-    const d = lerp(aim.distance, wide.distance, blend);
+    const focus = {
+      x: lerp(a.x, wide.x, blend), y: lerp(a.y, wide.y, blend), z: lerp(a.z, wide.z, blend),
+      distance: lerp(aim.distance, wide.distance, blend),
+    };
+    // A following camera needs to keep only the ground just ahead of the
+    // player in frame. Apply after smoothing so turns and resizes stay clear.
+    const following = player && (width < 640 || height < 420);
+    const kerb = following ? lerp(Math.min(lot.h, player.y + 2.5), lot.h, blend) : lot.h;
+    const view = this.clipboard ? clearStrip(focus, clipboardStrip(width, height), height, kerb) : focus;
     return {
-      x: lerp(a.x, wide.x, blend), y: lerp(a.y, wide.y, blend) + back * d,
-      z: lerp(a.z, wide.z, blend) + up * d, pitch: -angle,
+      x: view.x, y: view.y + back * view.distance,
+      z: view.z + up * view.distance, pitch: -angle,
     };
   }
 }

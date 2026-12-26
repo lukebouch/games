@@ -189,6 +189,8 @@ export class UltraView {
   /** Draws the frame. False if Ultra can't yet, and the field should draw it with WebGL. */
   draw(f: Draw) {
     if (!this.ready) return false;
+    // `warm` works on between frames, and three leaves what it was compiling for set after each piece. The frame would be drawn into that.
+    this.renderer.setRenderTarget(null); this.renderer.setMRT(null);
     this.renderer.info.reset();
     this.field.scene = f.scene;
     this.showHands.value = f.hands ? 1 : 0;

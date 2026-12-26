@@ -7,9 +7,9 @@ import { forDevice, type Device } from '../../../kit/input/device.ts';
 
 /** What does what, on each device. */
 const CONTROLS: Record<Device, string[][]> = {
-  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc'], ['Take in hand', '1 to 6, or the wheel'], ['Put in order', 'Hold Tab and drag'], ['Swap, ride, open or use', 'G']],
-  pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['See yourself', 'Down'], ['Map', 'View button'], ['Scores', 'Y'], ['Menu', 'Menu button'], ['Put in order', 'Hold Y, then Left or Right'], ['Swap, ride, open or use', 'Left']],
-  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View'], ['Map', 'Map'], ['Put in order', 'Hold one, then drag'], ['Swap, ride, open or use', 'Take']],
+  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc'], ['Take in hand', '1 to 6, or the wheel'], ['Drop, or swap', 'Q'], ['Ride, open or use', 'G']],
+  pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['See yourself', 'Down'], ['Map', 'View button'], ['Scores', 'Y'], ['Menu', 'Menu button'], ['Drop, or swap', 'Right'], ['Ride, open or use', 'Left']],
+  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View'], ['Map', 'Map'], ['Drop', 'Hold it at the bottom'], ['Swap, ride, open or use', 'Take']],
 };
 
 /** The server keeps playing behind both the first menu and a pause. */

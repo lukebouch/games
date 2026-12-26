@@ -36,6 +36,8 @@ const listeners = new Set<() => void>();
 const changed = () => { for (const run of listeners) run(); };
 
 export const volume = (ch: Channel) => now[ch];
+/** How loud music of one mode is. A game's end is still the game's while the lobby's music comes back, and a match's first moments still have it, so it is never louder than the lobby has it. */
+export const musicVolume = (mode?: string) => (mode === LOBBY ? Math.min(now.music, read(LOBBY).music) : now.music);
 /** Where the levels are for: a game's id, or LOBBY. */
 export const volumePlace = () => place;
 /** Runs whenever either level changes, including by going somewhere else. */

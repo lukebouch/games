@@ -23,7 +23,7 @@ export function street(ctx: Context<Settings, Input>): Screen<View, Own> {
   const { myId, signal, spectating } = ctx;
   const canvas = document.createElement('canvas');
   canvas.className = 'md-street'; canvas.ariaLabel = 'Moving Day';
-  const scene = new Scene(canvas), ahead = predict(myId), project = scene.toScreen.bind(scene);
+  const scene = new Scene(canvas, !ctx.broadcast), ahead = predict(myId), project = scene.toScreen.bind(scene);
   scene.graphics = graphics.get();
   ctx.options([{
     kind: 'choice', label: 'Graphics', choices: LIGHTING,

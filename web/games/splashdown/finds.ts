@@ -23,6 +23,8 @@ import { DAYS } from './twists/days.ts';
 
 /** The most dropped things kept, oldest gone first. */
 const LITTER = 120;
+/** How far ahead of them something is put down, in metres: within REACH, so that it is only theirs again once they have left it. */
+const AHEAD = 0.8;
 /** How far off robots notice finds, in metres, and how far with no water left. */
 const NOTICE = 80, DRY = 160;
 /** Ticks for which a robot thinks no more of something it could not get to. */
@@ -55,6 +57,8 @@ export class Finds {
   /** What each robot is set on picking up, by markOf, until when it tries, and what it has given up on, with when it may think of it again. */
   private readonly minds = new Map<number, { at: number; idx: number; till: number; not: Map<number, number> }>();
   private made = 0;
+  /** Who put down each dropped thing, by its number, until they have walked away from it, so that it isn't in their hands again at once. */
+  private readonly shed = new Map<number, number>();
   /** The last thing each person picked up. */
   private got = new Map<number, NonNullable<Own['got']>>();
   /** `loot` as it was last sent, so that views in which it is the same share it. */
@@ -120,8 +124,9 @@ export class Finds {
       }
     }
     for (const f of this.dropped) {
-      const pos = f.p;
-      if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
+      const pos = f.p, theirs = this.shed.get(f.id) === p.id;
+      if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) { if (theirs) this.shed.delete(f.id); continue; }
+      if (theirs && !asked) continue;
       const n = f.n ?? this.loaded(f.kind);
       if (!fits(f.kind, n)) continue;
       yield { kind: f.kind, n, p: pos, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
@@ -134,8 +139,8 @@ export class Finds {
       yield { ...f, n };
     }
   }
-  /** What at their feet they would only take if asked, the plainest first. */
-  swaps(p: Player, k?: K.Control) { return [...this.takes(p, true, k)].sort((a, b) => plainly(p, { x: a.p[0], z: a.p[2] }) - plainly(p, { x: b.p[0], z: b.p[2] })); }
+  /** What at their feet they would swap for what is in hand, the plainest first. None while they have room, as what there is room for is theirs without asking. */
+  swaps(p: Player, k?: K.Control) { return taken(p) < SLOTS ? [] : [...this.takes(p, true, k)].sort((a, b) => plainly(p, { x: a.p[0], z: a.p[2] }) - plainly(p, { x: b.p[0], z: b.p[2] })); }
   /** Picks up the first of those, or of what they want. `k` is their control, when they asked. Whether there was anything. */
   take(p: Player, k?: K.Control): boolean {
     const b = p.body as Jumper;
@@ -144,7 +149,7 @@ export class Finds {
       const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
       f.take();
       // What they lack takes the place of what is in hand, once every slot is full.
-      const swap = !!k && taken(p) >= SLOTS, thing = swap ? this.hand(p, k) : null;
+      const swap = !!k, thing = swap ? this.hand(p, k) : null;
       if (thing) { this.lay(thing, f.p, manyOf(p, thing)); pocket(p, thing, 0); }
       if (gun !== undefined) this.takeGun(p, gun, isGold(kind), f.n, f.p, !!thing);
       else if (kind === 'paint') this.fill(p, P.bagOf(p.weapon).map(h => ({ ...h, spare: Math.min(most(h.gun), h.spare + LOAD[h.gun]) })));
@@ -160,6 +165,21 @@ export class Finds {
       return true;
     }
     return false;
+  }
+  /** Puts down what is in hand, all there is of it, just ahead of them. Not their only gun, nor anything else in place of what they have already let go of. */
+  toss(p: Player, k: K.Control) {
+    const item = K.itemOf(k), thing = this.hand(p, k);
+    if (!thing && item !== p.weapon.gun) return;
+    const n = thing ? manyOf(p, thing) : 0, out = thing ? { kind: thing, n } : this.disarm(p);
+    if (!out) return;
+    if (thing) pocket(p, thing, 0);
+    const b = p.body, y = b.y + 0.1 - heightOver(this.m.world, b);
+    this.shed.set(this.lay(out.kind, this.clear(p, b.x - Math.sin(p.yaw) * AHEAD, y, b.z - Math.cos(p.yaw) * AHEAD), out.n), p.id);
+  }
+  /** There, if there is floor for something with nothing in between, or else right under them. */
+  private clear(p: Player, x: number, y: number, z: number): [number, number, number] {
+    const w = this.m.world, b = p.body;
+    return P.fits(w, x, y + 0.02, z) && !P.fits(w, x, y - 0.3, z, 0.4) && sees(w, b.x, y + 1, b.z, x, y + 1, z) ? [x, y, z] : [b.x, y, b.z];
   }
   /** `draws` has it in hand at once, for what was. */
   private takeGun(p: Player, gun: G.Gun, gold: boolean, n: number, at: readonly [number, number, number], draws: boolean) {
@@ -202,9 +222,8 @@ export class Finds {
     for (const kind of kindsOf(p)) things.push([kind, manyOf(p, kind)]);
     for (const kind of WORN) if (b[kind] && !DAYS[this.m.day].worn?.includes(kind)) things.push([kind]);
     things.forEach(([kind, n], i) => {
-      const a = i * 2.4, d = i ? 1.1 + i * 0.12 : 0, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
-      const clear = P.fits(w, x, y + 0.02, z) && !P.fits(w, x, y - 0.3, z, 0.4) && sees(w, b.x, y + 1, b.z, x, y + 1, z);
-      this.lay(kind, clear ? [x, y, z] : [b.x, y, b.z], n);
+      const a = i * 2.4, d = i ? 1.1 + i * 0.12 : 0;
+      this.lay(kind, this.clear(p, b.x + Math.cos(a) * d, y, b.z + Math.sin(a) * d), n);
     });
   }
   /** The nearest thing a robot wants, if the ring leaves it time and it needn't dive. */

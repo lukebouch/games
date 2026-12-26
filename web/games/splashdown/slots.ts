@@ -1,5 +1,6 @@
-// The slots for whatever somebody carries, all alike: each holds a gun, or some of one kind of thing to throw or set down. Which is in which is the server's to say and theirs to change. The server and browsers both move things about by this.
-import { GRENADE, SENTRY, THING, isThing, type ThingItem, type Item } from './fight/numbers.ts';
+// The slots for whatever somebody carries, all alike: each holds a gun, or some of one kind of thing to throw or set down. They are always in the order of ORDER with the empty ones last, so whoever carries the same has the same row, however they came by it.
+import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
+import { GRENADE, MACHINE, PISTOL, RIFLE, RPG, SENTRY, SNIPER, THING, isThing, type ThingItem, type Item } from './fight/numbers.ts';
 import { THINGS } from './arms/rules.ts';
 import { SLOTS, type Pocketed, type Thing } from './gear.ts';
 
@@ -11,10 +12,5 @@ export const itemOf = (kind: Pocketed): Item => (kind === 'grenades' ? GRENADE :
 export const kindIn = (i: Item): Pocketed | null => (i === GRENADE ? 'grenades' : i === SENTRY ? 'sentry' : thingIn(i));
 /** The same, for all but water balloons and sentries. */
 export const thingIn = (i: Item): Thing | null => (isThing(i) ? THINGS[i - THING] ?? null : null);
-/** What is in two of them the other way about, either of which may be empty. The same row for a place that isn't one, or for nothing to move. */
-export function swapped(row: Row, from: number, to: number): Row {
-  if (!(from < row.length && to < row.length) || row[from] === row[to]) return row;
-  const out = [...row];
-  out[from] = row[to]; out[to] = row[from];
-  return out;
-}
+/** Guns, the one everyone lands with after the rest, then what is thrown, water balloons first and then smoke pots, and then what is set down. */
+export const ORDER: readonly Item[] = [RIFLE, MACHINE, SNIPER, RPG, BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, PISTOL, ...(['grenades', 'smoke', 'duck', 'sentry', 'pad', 'tent', 'sprinkler'] as const).map(itemOf)];

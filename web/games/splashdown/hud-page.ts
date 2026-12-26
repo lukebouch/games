@@ -54,13 +54,15 @@ async function put(s: Scene) {
   if (s.load) { const c = el('div', 'sd-load', el('p', '', 'Mowing the grass… 64%'), button('', () => {}, 'Try again')); stage.append(c); await document.fonts.ready; return; }
   const solo = !!s.solo;
   const players = NAMES.map((n, i) => ({ id: i ? -i : 1, ...(i ? { bot: n } : {}), color: i % 8, team: solo ? -1 : i % 2, splats: 9 - (i >> 1), ...(i > 8 ? { out: 1 as const } : {}), f: i > 12 ? 0 : K.ALIVE, life: 1 })) as unknown as K.PlayerView[];
-  const v = { tick: 0, phase: 'play', left: 466, teams: solo ? undefined : [6, 5], players, ring: { x: 0, z: 0, r: 190, s: 414, stages: [] }, won: solo ? ['Luke'] : ['Red'], ...(s.v as object) } as unknown as K.View;
+  // Who lasted longest: Luke, or with `robots` four of them, and Luke next.
+  if (ended && solo) players.forEach((p, i) => { p.place = s.robots ? (i === 0 ? 5 : i < 5 ? 1 : i + 1) : i + 1; p.splats = [0, 2, 1, 0, 2, 3, 2, 1][i] ?? 0; p.f = (s.robots ? i > 0 && i < 5 : !i) ? K.ALIVE : 0; });
+  const v = { tick: 0, phase: 'play', left: 466, teams: solo ? undefined : [6, 5], players, ring: { x: 0, z: 0, r: 190, s: 414, stages: [] }, won: solo ? s.robots ? NAMES.slice(1, 5) : ['Luke'] : ['Red'], ...(s.v as object) } as unknown as K.View;
   const own = { ack: 0, ...(s.own as object) } as K.Own;
   const hud = new Hud(stage, signal, () => [{ id: 1, name: 'Luke' }] as never, 1, () => {});
-  const bar = new Hotbar({ use() {}, swap: () => true, picture }, signal); hud.sorts(bar);
+  const bar = new Hotbar({ use() {}, drop() {}, picture }, signal); hud.sorts(bar);
   hud.know(v);
   const st = { v, own, now: 1, myId: 1, spectating: false, gap: 4, aim: { x: 0, y: 0 }, gun: G.RIFLE, item: G.RIFLE, scoped: false, wide: false, ammo: 21, reload: 0, alive: true, hopper: 31, refill: 90, meters: [], radio: null, way: '', idle: false, scores: false, lift: false, ask: null, cam: false, watch: null, soul: false, lesson: null, total: 720, together: false,
-    status: '11 left · The ring closes in 0:52', spare: 62, carried: { on: G.RIFLE, sort: s.sort ?? null, worn: (s.worn as string[]) ?? [], slots: [
+    status: '11 left · The ring closes in 0:52', spare: 62, carried: { on: G.RIFLE, worn: (s.worn as string[]) ?? [], slots: [
       { item: G.RIFLE, name: 'Drencher', gold: false, full: 0.68, left: '68%', spare: '+2' }, { item: G.SNIPER, name: 'Long Shot', gold: true, full: 1, left: '100%', spare: '+1' }, { item: G.GRENADE, name: 'Water balloons', gold: false, full: null, left: '', spare: '×2' }, { item: G.MACHINE, name: 'Hose', gold: false, full: 0.12, left: '12%', spare: '' }, null, null] }, ...(s.state as object) } as unknown as State;
   if (s.feed) for (const [by, on] of [[1, -2], [-3, -4], [-5, -5], [-6, -7]]) hud.splat(v, { by, on, id: 0 } as never, 1);
   if (s.say) hud.say(s.say as string, 1, 60);

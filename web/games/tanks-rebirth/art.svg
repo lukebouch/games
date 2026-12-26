@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid slice">
+  <rect width="500" height="200" fill="#d8b482"/>
+  <g stroke="#b8905c" stroke-width="2" opacity="0.45">
+    <path d="M0 36h500M0 72h500M0 108h500M0 144h500M0 180h500"/>
+    <path d="M50 0v200M100 0v200M150 0v200M200 0v200M250 0v200M300 0v200M350 0v200M400 0v200M450 0v200"/>
+  </g>
+  <rect width="500" height="14" fill="#6b4728"/>
+  <rect y="186" width="500" height="14" fill="#6b4728"/>
+  <rect width="14" height="200" fill="#6b4728"/>
+  <rect x="486" width="14" height="200" fill="#6b4728"/>
+  <!-- Wooden & cork blocks -->
+  <g stroke="#5c3a1d" stroke-width="3">
+    <rect x="218" y="64" width="44" height="44" rx="3" fill="#ba854d"/>
+    <rect x="218" y="108" width="44" height="44" rx="3" fill="#d6b98b"/>
+    <rect x="336" y="34" width="40" height="40" rx="3" fill="#ba854d"/>
+  </g>
+  <!-- Ricochet dotted path -->
+  <path d="M138 118 L244 18 L392 126" fill="none" stroke="#fff7d4" stroke-width="4" stroke-dasharray="9 9" stroke-linecap="round"/>
+  <circle cx="244" cy="18" r="7" fill="#ffe57f"/>
+  <circle cx="318" cy="72" r="7" fill="#ff943b" stroke="#fff4cc" stroke-width="2"/>
+  <!-- Blue player tank -->
+  <g transform="translate(108 134) rotate(-28)">
+    <rect x="-32" y="-26" width="64" height="13" rx="4" fill="#2b2927"/>
+    <rect x="-32" y="13" width="64" height="13" rx="4" fill="#2b2927"/>
+    <rect x="-26" y="-18" width="52" height="36" rx="6" fill="#3fa7e0" stroke="#1e5678" stroke-width="3"/>
+    <rect x="6" y="-5" width="38" height="10" rx="3" fill="#45484f"/>
+    <circle cx="0" cy="0" r="14" fill="#59bdf2" stroke="#1e5678" stroke-width="3"/>
+  </g>
+  <!-- Red/Black enemy tank -->
+  <g transform="translate(402 132) rotate(160)">
+    <rect x="-30" y="-24" width="60" height="12" rx="4" fill="#2b2927"/>
+    <rect x="-30" y="12" width="60" height="12" rx="4" fill="#2b2927"/>
+    <rect x="-24" y="-17" width="48" height="34" rx="6" fill="#e05a9a" stroke="#7d2550" stroke-width="3"/>
+    <rect x="6" y="-5" width="34" height="10" rx="3" fill="#45484f"/>
+    <circle cx="0" cy="0" r="13" fill="#f078b2" stroke="#7d2550" stroke-width="3"/>
+  </g>
+  <!-- Mine -->
+  <circle cx="288" cy="146" r="13" fill="#78736a" stroke="#3d3a34" stroke-width="2"/>
+  <circle cx="288" cy="146" r="5" fill="#ff3b4a"/>
+</svg>

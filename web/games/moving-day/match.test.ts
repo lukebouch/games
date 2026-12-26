@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { testMatch } from '../../kit/testing/match.ts';
 import { movingDay } from './match.ts';
-import { AWAY, OVER, READY } from './rules.ts';
+import { AWAY, CAB_REACH, DRIVE, OVER, READY } from './rules.ts';
 
 test('the crew gets a count-in, a move, a getaway and an invoice', () => {
   const t = testMatch(movingDay, 1, { house: 0, time: 2, notes: 0, robots: -1 });
@@ -21,7 +21,7 @@ test('the crew gets a count-in, a move, a getaway and an invoice', () => {
 
 import { deal, pack } from './match.ts';
 import { HOUSES } from './houses/index.ts';
-import { IDLE, overlaps } from './physics.ts';
+import { apart, IDLE, overlaps, RADIUS, REACH, type Mover } from './physics.ts';
 import { LENGTH, WIDTH, truck } from './house.ts';
 import { SHOWPIECES, spec } from './items.ts';
 
@@ -49,7 +49,6 @@ test('the cab unlocks late, ejection locks out the driver, a new driver can leav
   m.phase.enter('play',48); stand(); grab(1); assert.ok(!a.cab);
   t.run(4); grab(1); assert.ok(a.cab);
   grab(2); assert.ok(!a.cab && a.lock>9);
-  stand(); grab(1); assert.ok(!a.cab);
   grab(2); assert.ok(b.cab);
   t.run(5.5); assert.equal(t.view().phase,'away');
   assert.ok(m.world.truck.x>HOUSES[0].truck.x);
@@ -132,17 +131,45 @@ test('50 deals at every crew size in every house are varied and fit the truck',(
   }
 });
 
-test('a locked driver can still pull out a replacement',()=>{
+test('a locked driver can get up, walk back and pull out a replacement before departure',()=>{
   const t=testMatch(movingDay,2,{house:0,robots:0}), {m}=t, {door}=truck(HOUSES[0]);
   m.phase.enter('play',30); t.tick();
   const [a,b]=m.world.movers;
   let seq=0;
-  for (const id of [1,2,2,1]) {
-    for (const p of [a,b]) if (!p.cab) Object.assign(p,{x:door.x+(p.id===1?-.37:.37),y:door.y+.42});
+  function grab(id:number) {
     t.input(id,{...IDLE,grab:true,seq:++seq}); t.tick();
     t.input(id,{...IDLE,seq:++seq}); t.tick();
   }
+  function walk(p:Mover,x:number,y:number) {
+    assert.ok(t.until(()=>{
+      const dx=x-p.x, dy=y-p.y;
+      if (Math.abs(dx)<.07 && Math.abs(dy)<.07) return true;
+      const south=Math.abs(dy)>=.07;
+      t.input(p.id,{...IDLE,seq:++seq,dx:south?0:Math.sign(dx),dy:south?Math.sign(dy):0});
+      return false;
+    },4));
+    t.input(p.id,{...IDLE,seq:++seq}); t.run(.12);
+  }
+  walk(b,door.x+.75,door.y+.72);
+  walk(a,door.x-.75,door.y+.72);
+  assert.ok(apart(a,door)>REACH && apart(a,door)<=CAB_REACH);
+  grab(1); assert.ok(a.cab);
+  grab(1); assert.ok(!a.cab && !a.flat && !a.lock && apart(a,door)<CAB_REACH);
+  grab(1); assert.ok(a.cab);
+  grab(2);
+  assert.ok(a.flat>.5 && a.flat<=.6 && a.lock>9 && a.x<door.x);
+  assert.ok(Math.abs(apart(a,door)-1.5)<.01 && apart(a,b)>2*RADIUS);
+  assert.ok(apart(b,door)<=CAB_REACH);
+  grab(2); assert.ok(b.cab);
+  const started=m.time;
+  assert.ok(t.until(()=>!a.flat,.7));
+  walk(a,door.x-.75,door.y+.72);
+  assert.ok(b.cab && a.lock && apart(a,door)<=CAB_REACH);
+  grab(1);
+  assert.ok(m.time-started<DRIVE);
   assert.ok(a.lock && b.lock && !a.cab && !b.cab);
+  grab(1); assert.equal(t.view().driver,0);
+  assert.ok(m.monitor().players.every(p=>!p.stats.Flattened));
 });
 test('a new face keeps its own tally, the original crew stay on the invoice',()=>{
   const t=testMatch(movingDay,1,{house:0,robots:1,notes:0}), {m}=t;

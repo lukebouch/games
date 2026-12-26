@@ -1,4 +1,5 @@
 // The server's side of being a seagull: whoever is out for good can be one until the match is over. A gull can do nobody any harm. It eats fries, and it poops on people's heads.
+import { seeded } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { FIRE, GADGET } from '../fight/messages.ts';
@@ -20,7 +21,11 @@ export type Told = {
   /** Who has some on their head, POOPED numbers each: their id, whose it is, and the tick it landed. */ pooped?: number[];
   /** Where there are fries left out, three numbers each. */ fries?: number[];
 };
-export type Mine = { /** How many helpings they have eaten as a gull, and how many heads they have hit. */ gull?: [eaten: number, hit: number] };
+export type Mine = {
+  /** The camera is still showing who got them, or no controls have arrived yet. */ gullWait?: 1;
+  /** How many helpings they have eaten as a gull, and how many heads they have hit. */ gull?: [eaten: number, hit: number];
+  /** Fries collected by all gulls this match, including those now watching. */ flock?: number;
+};
 
 /** Ticks after going out before they can be one, so that whoever was jumping when hit still sees who did it. */
 const WAIT = 90;
@@ -37,13 +42,15 @@ type Bird = { g: Gull; yaw: number; pitch: number; rest: number; eaten: number; 
 export const gulls = (h: Host): Part => {
   const birds = new Map<number, Bird>(), scores = new Map<number, [number, number]>(), was = new Map<number, number>();
   const pooped = new Map<number, { by: number; t: number }>();
-  let poops: Poop[] = [], messes: number[][] = [], fries: Vec[] = [], ids = 0, met: Bird | null = null;
+  let poops: Poop[] = [], messes: number[][] = [], fries: Vec[] = [], ids = 0, flock = 0;
+  // Collecting or rerolling fries must never change the next roll in the water fight.
+  const random = seeded(h.world.w * 7919 + h.world.d);
   const r = (n: number) => Math.round(n * 100) / 100;
   /** Out in the open, on whatever is highest there: a roof, a treetop, a rock. */
   function spot(from: { x: number; z: number }): Vec {
     const { world: w } = h;
     for (let i = 0; ; i++) {
-      const a = h.rnd() * Math.PI * 2, d = NEAR + (FAR - NEAR) * h.rnd(), x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d;
+      const a = random() * Math.PI * 2, d = NEAR + (FAR - NEAR) * random(), x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d;
       const top = Math.abs(x) < w.w / 2 - 8 && Math.abs(z) < w.d / 2 - 8 ? cast(w, x, 100, z, 0, -1, 0, 140) : null;
       if (top && (i > 30 || top.ny > 0.9 && waterAt(w, x, top.y, z) === undefined)) return [r(x), r(top.y), r(z)];
       if (i > 60) return [r(from.x), 20, r(from.z)];
@@ -53,13 +60,17 @@ export const gulls = (h: Host): Part => {
   return {
     after(p, k) {
       if (isRobot(p.id)) return;
+      if (p.away) { birds.delete(p.id); was.delete(p.id); return; }
       let b = birds.get(p.id);
       const fresh = k.b & ~(was.get(p.id) ?? k.b);
       was.set(p.id, k.b);
       if (!b) {
         if (!(fresh & JUMP) || h.ticks - p.lasted < WAIT) return;
         const [eaten, hit] = scores.get(p.id) ?? [0, 0], { x, y, z } = p.body;
-        birds.set(p.id, b = { g: hatch(x, Math.max(y + 0.8, waterAt(h.world, x, y, z) ?? -Infinity), z), yaw: k.yaw, pitch: k.pitch, rest: 0, eaten, hit });
+        // Late arrivals have no fall site. Clear the scenery above their starting point.
+        const top = p.fate === 'late' ? cast(h.world, x, 120, z, 0, -1, 0, 160) : null;
+        const up = Math.max(y + 0.8, waterAt(h.world, x, y, z) ?? -Infinity);
+        birds.set(p.id, b = { g: hatch(x, p.fate === 'late' ? Math.max(up, top?.y ?? 0) + 12 : up, z), yaw: k.yaw, pitch: k.pitch, rest: 0, eaten, hit });
         score(p.id, b);
         while (fries.length < HELPINGS) fries.push(spot(b.g));
       } else if (fresh & GADGET) { birds.delete(p.id); return; }
@@ -71,7 +82,7 @@ export const gulls = (h: Host): Part => {
         poops = [...poops, { id: ++ids, by: p.id, t: h.ticks, p: [r(g.x), r(g.y - 0.1), r(g.z)], v: [r(g.vx * 0.8), r(g.vy * 0.5 - 2), r(g.vz * 0.8)] }];
       }
       const i = fries.findIndex(c => Math.hypot(c[0] - g.x, c[1] + 0.2 - g.y, c[2] - g.z) < BITE);
-      if (i >= 0) { b.eaten++; score(p.id, b); fries = fries.map((c, j) => j === i ? spot(g) : c); }
+      if (i >= 0) { flock++; b.eaten++; score(p.id, b); fries = fries.map((c, j) => j === i ? spot(g) : c); }
     },
     tick() {
       for (const id of birds.keys()) if (!h.find(id)) birds.delete(id);
@@ -100,16 +111,14 @@ export const gulls = (h: Host): Part => {
         return !hit;
       });
     },
-    blocks(ox, oy, oz, dx, dy, dz) {
-      let near: number | null = null;
+    graze(ox, oy, oz, dx, dy, dz) {
+      if (!birds.size) return;
       const l = dx * dx + dy * dy + dz * dz;
-      for (const b of birds.values()) {
-        const x = b.g.x - ox, y = b.g.y + 0.2 - oy, z = b.g.z - oz, t = l ? Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / l)) : 0;
-        if (Math.hypot(x - dx * t, y - dy * t, z - dz * t) < SIZE && (near === null || t < near)) { near = t; met = b; }
+      for (const { g } of birds.values()) {
+        const x = g.x - ox, y = g.y + 0.2 - oy, z = g.z - oz, t = l ? Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / l)) : 0;
+        if (!g.dizzy && Math.hypot(x - dx * t, y - dy * t, z - dz * t) < SIZE) { g.dizzy = DIZZY; g.vy = 3; }
       }
-      return near;
     },
-    hit() { if (met) { met.g.dizzy = DIZZY; met.g.vy = 3; met = null; } },
     /** A soaking has one good side. */
     doused(p) { pooped.delete(p.id); },
     out(p) { pooped.delete(p.id); },
@@ -117,6 +126,10 @@ export const gulls = (h: Host): Part => {
       gulls: [...birds].flatMap(([id, { g, yaw, pitch }]) => [id, r(g.x), r(g.y), r(g.z), r(yaw), r(pitch), (g.down ? DOWN : 0) | (g.flap ? FLAPPING : 0) | (g.dizzy ? DIZZIED : 0) | (g.under ? UNDER : 0)]),
       poops, messes: messes.flat(), pooped: [...pooped].flatMap(([id, o]) => [id, o.by, o.t]), fries: fries.flat(),
     } : {},
-    own(id) { const s = scores.get(id); return s ? { gull: s } : {}; },
+    own(id) {
+      const p = h.find(id), s = scores.get(id);
+      const waiting = p?.fate && (h.ticks - p.lasted < WAIT || !was.has(id));
+      return { ...(waiting && { gullWait: 1 as const }), ...(s && { gull: s, flock }) };
+    },
   };
 };

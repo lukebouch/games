@@ -5,7 +5,7 @@ import type { Packed, Vec } from '../../engine/control.ts';
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Weapon } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
@@ -20,7 +20,10 @@ export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT
 export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
-export type Input = Run | SetRank;
+export const ORDERS = ['Follow me', 'Attack here', 'Help me', 'Regroup', 'Defend here'] as const;
+export type Order = typeof ORDERS[number];
+export type Reply = { at: number; order: Order; bots: number[] };
+export type Input = Run | SetRank | { a: 'order'; order: Order };
 /** An admin puts player `id` at rank `n` (from 1 to rules.ts SET_RANKS). Anyone else's is ignored. */
 export type SetRank = { a: 'rank'; id: number; n: number };
 // ---- Server to browser, 30 times a second. Everything here is filled by the match.
@@ -28,17 +31,17 @@ export type SetRank = { a: 'rank'; id: number; n: number };
 /** ready: the countdown, frozen. switch: the completed round, before changing roles. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'switch' | 'over';
 
-/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle, unless ROCKETING says it is the RPG. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. BRINGING is three more for a gun another game brings, counted from 1, or 0 for one of Paintball's own. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016, ROCKETING = 4194304;
+/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. BRINGING is three more for a gun another game brings, counted from 1, or 0 for one of Paintball's own. */
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => level << 16 & GLARE;
 export const glareOf = (f: number) => Math.min(LEVELS - 1, (f & GLARE) >> 16);
 export const gunGlare = (level: number) => level << 19 & GUN_GLARE;
 export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
-export const GUN_BITS = SNIPING | PISTOLING | ROCKETING;
-export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : g === RPG ? ROCKETING : 0;
-export const gunOf = (f: number): Gun => f & ROCKETING ? RPG : (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
+export const GUN_BITS = SNIPING | PISTOLING;
+export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : 0;
+export const gunOf = (f: number): Gun => (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
 export type PlayerView = {
   car?: number;
   /** Below 0 for a robot, which also has its name here. */
@@ -75,8 +78,8 @@ export type GameEvent = { id: number } & (
   /** Ball `b` hit the world. Water splashes instead of keeping paint. `n` is the face's normal. Draw it here even if your own copy of the ball hit something else. */
   | ({ e: 'paint'; /** Part of a blast, which makes its own noise. */ quiet?: 1 } & Paint)
   | { e: 'toss'; by: number; at: Vec }
-  /** A grenade went off, or with `rocket` an RPG's rocket. What it painted and hit have events of their own. */
-  | { e: 'boom'; by: number; at: Vec; rocket?: 1 }
+  /** A grenade went off. What it painted and hit have events of their own. */
+  | { e: 'boom'; by: number; at: Vec }
   | { e: 'placed'; by: number; at: Vec }
   /** Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base or friendly fire rules stopped it counting. */
   | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }
@@ -198,6 +201,7 @@ export const keptUp = (was: View | null, seen: number, v: View) => !!was && !!v.
 
 /** From viewFor(). For SPECTATOR `ack` is 0 and the rest is left out. */
 export type Own = {
+  reply?: Reply;
   /** The last control the server has used. Replay those after it on top of `me`. */
   ack: number;
   /** Exact, unrounded state to carry on predicting from. Left out while out. It is only stepped in the `play` phase: in others show it as it is, free to look around. */

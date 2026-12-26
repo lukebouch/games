@@ -4,11 +4,12 @@ import { clamp } from '../../kit/math.ts';
 import { robotName } from '../../kit/robots.ts';
 import { el, keyed, show, text } from '../../kit/ui/dom.ts';
 import { COLORS } from '../../shared/protocol.ts';
-import { money, NAMES, NOTES, STARS, type Input, type Own, type Settings, type View } from './rules.ts';
+import { CAB_REACH, money, NAMES, NOTES, STARS, type Input, type Own, type Settings, type View } from './rules.ts';
 import { target, type World } from './physics.ts';
 import { heightAt, truck, type Point } from './house.ts';
 import { HOUSES } from './houses/index.ts';
 import { dims, need, spec } from './items.ts';
+import { coverage } from './broadcast.ts';
 import { invoice } from './invoice.ts';
 import type { Project } from './scene.ts';
 
@@ -29,11 +30,13 @@ export function hud(ctx: Context<Settings, Input>) {
   });
   const meter = el('div', 'md-meter', fill, ...stars), remaining = el('span', 'md-remaining');
   meter.setAttribute('role', 'img');
-  const clip = el('div', 'md-clip', el('div', 'md-row', pay, count), meter,
-    list, el('div', 'md-row', damage, pet), el('div', 'md-row', keys, remaining), note);
+  const clip = el('div', 'md-clip',
+    el('div', 'md-pay', el('div', 'md-row', pay, count), meter),
+    list, el('div', 'md-account', el('div', 'md-row', damage, pet), el('div', 'md-row', keys, remaining)), note);
   const address = el('strong'), instructions = el('div', 'md-note'), seconds = el('b', 'md-count');
   const ready = el('div', 'md-ready', 'Collect from', address, 'Pack everything. Break less.', instructions, seconds);
-  const tape = el('div', 'md-tape'), labels = el('div', 'md-labels'), page = el('div', 'md-page', labels, clip, ready, tape);
+  const tape = el('div', 'md-tape'), labels = el('div', 'md-labels'), page = el('div', 'md-page', labels);
+  if (!ctx.broadcast) page.append(clip, ready, tape);
   const news = el('div', 'md-news');
   news.setAttribute('aria-live', 'polite'); news.setAttribute('aria-atomic', 'true');
   page.append(news);
@@ -48,6 +51,7 @@ export function hud(ctx: Context<Settings, Input>) {
   });
   size.observe(page); ctx.signal.addEventListener('abort', () => size.disconnect());
   const name = (id: number) => id < 0 ? robotName(NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Mover';
+  const report = ctx.broadcast && coverage(name);
   // Keep only current news while a previous announcement is being read.
   let nextNews = 0, lastGrip = '', lastDriver = 0, pendingGrip = '', pendingPet = '', pendingWindow = '', pendingKeys = false, departed = false;
   function announce() {
@@ -128,7 +132,13 @@ export function hud(ctx: Context<Settings, Input>) {
       const clock = mmss(v.left);
       update('clock', clock, () => ctx.clock(clock));
       update('place', h.name, () => ctx.place(h.name));
-      show(ready, v.phase === 'ready'); show(clip, v.phase === 'play' || v.phase === 'away'); show(labels, !clip.hidden);
+      const playing = v.phase === 'play' || v.phase === 'away';
+      show(labels, playing);
+      if (report) {
+        ctx.broadcast?.(report(v));
+        return;
+      }
+      show(ready, v.phase === 'ready'); show(clip, playing);
       if (!ready.hidden) {
         text(address, h.name); text(seconds, String(Math.ceil(v.left)));
         show(instructions, !!n); text(instructions, n ? n.name + '. ' + n.text : '');
@@ -155,8 +165,12 @@ export function hud(ctx: Context<Settings, Input>) {
       }
       text(count, packed + '/' + w.items.length + ' aboard');
       text(remaining, (w.items.length - packed) + ' to go');
-      update('list', left, () => list.replaceChildren(...Array.from(left, ([s, num]) =>
-        el('span', '', '□ ' + (s === 'tv' ? 'TV' : s) + (num > 1 ? ' ×' + num : '')))));
+      update('list', left, () => {
+        const entries = Array.from(left), rest = entries.length > 9 ? entries.splice(8) : [];
+        const lines = entries.map(([s, num]) => el('span', '', '□ ' + (s === 'tv' ? 'TV' : s) + (num > 1 ? ' ×' + num : '')));
+        if (rest.length) lines.push(el('b', '', '+' + rest.reduce((n, [, count]) => n + count, 0) + ' more'));
+        list.replaceChildren(...lines);
+      });
       text(damage, 'House ' + money(-v.damage)); text(pet, h.pet + ' ' + v.pet);
       text(keys, v.keys ? 'Keys ✓' : 'Keys at half packed');
       show(note, !!n); text(note, n ? n.name : '');
@@ -179,15 +193,15 @@ export function hud(ctx: Context<Settings, Input>) {
         v.keys ? 'Grab the cab door to start the countdown.' : 'Face an item and press Grab. Each circle needs a mover.');
     },
     frame(w: World, project: Project, dt: number) {
-      if (clip.hidden || v.phase === 'over' || !width) return;
+      if (labels.hidden || !width) return;
       live.clear();
       occupied.length = 0;
       const h = HOUSES[v.house], me = w.movers.find(m => m.id === ctx.myId);
       const near = me && !me.hold && !me.cab && !me.flat ? target(w, me, h) : undefined;
       const { door, tail } = truck(h, w.truck.x);
       edge('truck', project(tail + 1, h.truck.y, 1), 'Truck');
-      if (me && !me.cab && !w.truck.go && Math.hypot(me.x - door.x, me.y - door.y) < 2.6)
-        tag('cab', 'md-pips', me.lock ? 'Locked ' + Math.ceil(me.lock) : v.keys ? v.driver ? 'Pull driver out' : 'Grab to drive' : 'Load half or wait for 0:45', project(door.x, door.y, 2.6));
+      if (me && !me.cab && !w.truck.go && Math.hypot(me.x - door.x, me.y - door.y) <= CAB_REACH)
+        tag('cab', 'md-pips', v.driver ? 'Pull driver out' : me.lock ? 'Locked ' + Math.ceil(me.lock) : v.keys ? 'Grab to drive' : 'Load half or wait for 0:45', project(door.x, door.y, 2.6));
       for (const m of w.movers) {
         if (m.wet) continue;
         const p = m.cab ? project(door.x, door.y, 2.8) : project(m.x, m.y, m.z + (m.flat ? .5 : 1.55));

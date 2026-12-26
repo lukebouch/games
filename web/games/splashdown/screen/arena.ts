@@ -1,4 +1,5 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
+import { Director, type Runner } from '../../../engine/director.ts';
 import { atGate, seat } from '../../../engine/coaster.ts';
 import { Climb } from '../../../kit/three/climb.ts';
 import { Between } from '../../../kit/net/between.ts';
@@ -62,7 +63,7 @@ import { NAMES, kindOf } from '../gear.ts';
 import { island } from '../island-file.ts';
 import { buildLevel } from '../level.ts';
 import { picture } from '../pictures.ts';
-import type { Own, View } from '../protocol.ts';
+import { ABOARD, AIR as AIR_STRIDE, type Own, type View } from '../protocol.ts';
 import { ride } from '../ride.ts';
 import { NAME, TOGETHER, type Settings } from '../rules.ts';
 import { DAYS } from '../skies/days.ts';
@@ -194,20 +195,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   const input = new Input(canvas, zones, playing, () => cover(), signal);
   // There it hides what they play with, so it is never up before they ask for it.
   if (device() === 'touch') input.prefs.map = false;
-  {
-    /** Has two of their slots change places, if anything can be moved now. */
-    const swap = (from: number, to: number) => {
-      const { row } = input, a = row[from], b = row[to];
-      if (!ahead.me || snap?.phase !== 'play') return false;
-      input.move(from, to);
-      if (a !== null && a !== undefined) isle.like(a, to);
-      if (b !== null && b !== undefined) isle.like(b, from);
-      return true;
-    };
-    const bar = new Hotbar({ use: i => input.pick(i), swap, picture }, signal);
-    hud.sorts(bar);
-    input.sorter = { nudge: (x, y) => bar.nudge(x, y), press: down => bar.press(down), shift: (from, to) => { if (swap(from, to)) bar.sorted(); } };
-  }
+  hud.sorts(new Hotbar({ use: i => input.pick(i), drop: i => input.drop(i), picture }, signal));
   canvas.onclick = () => { if (playing() && !input.active) input.resume(); };
   // In the settings dialog, under Splashdown. Battery saver is there for every game.
   const toggle = (label: string, key: 'invert' | 'raw', o: Partial<Option> = {}): Option => ({ kind: 'switch', label, get: () => input.prefs[key], set: on => input.set({ [key]: on }), ...o } as Option);
@@ -384,6 +372,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
     for (const b of balls) if (!b.b && b.seq <= o.ack) b.spent = true;
     if (ahead.me) { const { gun } = ahead.me; if (held !== null && held !== gun) { draw = 1; kick = 0; tell(S.swap, 0.16); } held = gun; } else held = null;
     input.only = !o.me || v.phase === 'ready';
+    input.finding = isle.finding();
     if (isle.row()) stowed(v.phase === 'play'); else if (o.me) input.own(o.me.gun);
     if (fresh && o.me) arrive(v, first);
     if (!o.me && !dead && ahead.life < 0) { dead = true; diedAt = now; killer = o.by ?? 0; chased = 0; fallen = null; input.stand(); input.pick(input.gun); }
@@ -396,20 +385,16 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   }
   /** What was in each of their slots when last looked at in play. */
   let had: readonly (G.Item | null)[] | null = null;
-  /** Tells the controls what is in which slot, and finds a place for whatever is new. */
+  /** Tells the controls what is in which slot, and takes in hand a gun they find. */
   function stowed(play: boolean) {
     const row = isle.row()!, was = had, count = (r: typeof row) => r.reduce<number>((n, i) => n + +(i !== null), 0);
     input.stow(row, ahead.me!.gun);
-    if (!play) { input.settle(); return; }
+    if (!play) return;
     had = row;
     if (was === row) return;
     // Whatever they find is better than the pistol they came with, though not one they had to put a gun down for, which is in hand already.
     const found = was && input.item === G.PISTOL && count(row) > count(was) ? row.find(i => i !== null && P.isGun(i) && !was.includes(i)) : null;
     if (found !== null && found !== undefined) input.pick(found);
-    row.forEach((i, n) => {
-      const to = i === null || was?.includes(i) ? null : isle.likes(i);
-      if (to !== null && to !== n && row[to] === null) input.move(n, to);
-    });
   }
   let held: G.Gun | null = null;
   /** What they have to throw and set down. */
@@ -610,18 +595,23 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
 
   // ---- every tick ----
   /** Yours, while you are something else, and whether they asked to be by the button for it. */
-  let soul: Soul | null = null, turned = false;
+  let soul: Soul | null = null, turned = false, readyToFly = false;
   let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
   function tick() {
     if (!world || !snap) return;
     between.tick();
     climb.tick(0);
-    const k = input.tick(TICK);
+    const wasActive = input.active, k = input.tick(TICK);
     if (input.menu && device() === 'pad' && k.go) input.resume();
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
     if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
     aimStrike(k);
+    // Picking up a controller can dismiss the mouse prompt in the same tick.
+    // Wait for a neutral jump button while watching before accepting a flight.
+    if (!own.out || !wasActive || !input.active || soul) readyToFly = false;
+    else if (!(k.b & K.JUMP)) readyToFly = true;
+    if (own.out && !soul && !readyToFly && (k.b & K.JUMP || !wasActive)) { k.b &= ~K.JUMP; k.go = false; }
     if (turned) { turned = false; k.b |= K.JUMP; k.go = true; }
     if (input.active && (k.dx || k.go) && !soul && !(isle.turns && own.out && k.b & K.JUMP)) switchTo(k.dx < 0 ? -1 : 1);
     const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0;
@@ -997,26 +987,39 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
     const k2 = far ? 1 : Math.min(1, dt * 9), seen = clamp(b.pitch * 0.7 - 0.04 + op, -K.MAX_PITCH, K.MAX_PITCH) - b.pitch * 0.7 + 0.04;
     aim(b.yaw, b.pitch * 0.7 - 0.04, k2, k2, oy, seen);
   }
-  /** Over the whole field, or behind one player. Left alone, it mostly looks over the whole field, now and then dropping in behind a person playing, never a robot unless only robots are. */
+  const director = new Director();
   function watch(now: number, dt: number) {
-    if (auto && now > hopAt) {
-      const up = snap!.players.filter(p => !(p.f & K.AWAY) && bodies.get(p.id)?.shown && bodies.get(p.id)!.out < 0);
-      const people = up.filter(p => !isRobot(p.id)), pool = people.length ? people : up;
-      // Long looks at everything; between them a spell behind someone, whoever just did something if they're worth watching, else whoever it has been behind least lately.
-      let next = 0;
-      if (watching === 0 && pool.length) {
-        const hot = pool.find(p => p.id === watched && now - focusAt < 6);
-        next = (hot ?? pool.reduce((a, b) => (droppedIn.get(a.id) ?? 0) <= (droppedIn.get(b.id) ?? 0) ? a : b)).id;
-        droppedIn.set(next, now);
+    const v = snap!, before = watching;
+    if (now >= hopAt) {
+      hopAt = now + .25;
+      const up: Runner[] = [];
+      const ring = circleOf(v.ring, ringLeft());
+      const passengers = new Set<number>(), jumping = new Set<number>();
+      for (let i = 0; i < v.aboard.length; i += ABOARD) passengers.add(v.aboard[i]);
+      for (let i = 0; i < v.air.length; i += AIR_STRIDE) jumping.add(v.air[i]);
+      const grounded = (id: number) => !passengers.has(id) && !jumping.has(id);
+      for (const p of v.players) {
+        const b = bodies.get(p.id);
+        if (!b?.shown || b.out >= 0 || p.f & K.AWAY) continue;
+        const { x, y, z, yaw } = b;
+        up.push({ id: p.id, team: p.team, x, y, z, yaw,
+          danger: grounded(p.id) && Math.hypot(x - ring.x, z - ring.z) > ring.r - 4 });
       }
-      watching = next; hopAt = now + (next ? 12 : 22);
+      if (auto && v.phase !== 'over') watching = v.phase === 'play' ? director.choose(now, up, now - focusAt < 4 ? watched : 0,
+        (p, q) => grounded(p.id) && grounded(q.id) && sees(world!, p.x, p.y + 1.4, p.z, q.x, q.y + 1.4, q.z)) : 0;
+      const shot = !watching ? 'Field view' : !auto ? 'Player cam' : passengers.has(watching) ? 'In flight' : jumping.has(watching) ? 'Dropping in' : director.caption;
+      ctx.broadcast?.({ phase: v.phase, focus: watching, teams: v.teams, title: shot + ' · ' + v.players.filter(p => p.f & K.ALIVE).length + ' left',
+        field: { w: world!.w, d: world!.d, ring, initialRadius: v.ring.r },
+        rows: v.players.map(p => {
+          const b = up.find(a => a.id === p.id);
+          return { id: p.id, name: hud.name(p.id), color: colorOf(p), x: b?.x, z: b?.z,
+            out: !(p.f & K.ALIVE), stat: p.splats + ' soaked' };
+        }) });
     }
     const b = watching ? bodies.get(watching) : undefined;
-    if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt); }
+    if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt, watching !== before); }
     else flyOver(now, dt);
   }
-  /** When the camera last dropped in behind each player, so it takes turns among them. */
-  const droppedIn = new Map<number, number>();
   /** Where the water of a shot comes from now: the end of the gun it left, while whoever fired it still has it up. */
   function spout(s: { by: number; mine: boolean; gun: G.Gun; sentry?: boolean }) {
     if (s.sentry) return null;
@@ -1219,12 +1222,12 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
   /** What is in their slots, for the bar, looked up a few times a second and whenever they do something about it. */
   let bar: Slots | null = null, barNext = 0;
   function carried(now: number): Slots | null {
-    const m = ahead.me, row = isle.row(), sort = input.sorting ? input.locked ? 'point' as const : 'free' as const : device() === 'pad' ? input.scores ? 'pad' as const : null : input.menu || boardOn ? 'free' as const : null;
+    const m = ahead.me, row = isle.row();
     if (!m || !row) return null;
-    if (bar && now < barNext && bar.on === input.item && bar.sort === sort && bar.slots.every((s, i) => (s?.item ?? null) === row[i])) return bar;
+    if (bar && now < barNext && bar.on === input.item && bar.slots.every((s, i) => (s?.item ?? null) === row[i])) return bar;
     barNext = now + 0.07;
     const guns = P.bagOf(m), things = isle.things();
-    return bar = { on: input.item, sort, worn: isle.worn(), slots: row.map(item => {
+    return bar = { on: input.item, worn: isle.worn(), slots: row.map(item => {
       if (item === null) return null;
       const g = guns.find(h => h.gun === item), t = things.find(t => t.item === item);
       if (!g) return t ? { item, name: t.name, gold: false, full: null, left: '', spare: `×${t.n}` } : null;
@@ -1279,7 +1282,7 @@ export function arena(ctx: Context<Settings, Sent>, say: (text: string | null, a
     const here = coaster ?? isle.ask();
     hud.update({ v: snap!, own, now, myId, spectating, gap, aim, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, total, together: ctx.settings.party === TOGETHER,
       ask: here, lesson: lesson(now, !!here || lift), lift, status: snap!.phase === 'over' ? '' : isle.status(), way: isle.way(), idle: isle.idle(), carried: carried(now), meters: isle.meters(), radio: isle.radio(),
-      scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: isle.turns } : null, soul: !!soul });
+      scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: own.gullWait ? null : isle.turns } : null, soul: !!soul });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

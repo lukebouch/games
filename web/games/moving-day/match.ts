@@ -2,7 +2,7 @@ import './music.ts';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { read } from './input.ts';
-import { heightAt, inside, housePanels, truck, LENGTH, WIDTH, type House } from './house.ts';
+import { crosses, heightAt, inside, housePanels, truck, LENGTH, WIDTH, type House } from './house.ts';
 import { HOUSES } from './houses/index.ts';
 import { dims, kindOf, spec, SHOWPIECES, type ItemKind } from './items.ts';
 import { decision, think } from './robot.ts';
@@ -159,7 +159,7 @@ export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
   private hand(m:P.Mover,from:number) {
     if (this.world.pet?.by===from) this.world.pet.by=m.id;
     if (this.driver===from) {
-      if (this.phase.is('play')) this.exit(m,false); else this.driver=m.id;
+      if (this.phase.is('play')) this.exit(m); else this.driver=m.id;
     }
   }
   join(id:number,color:number) {
@@ -169,7 +169,7 @@ export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
   }
   leave(id:number) {
     this.box(id)?.reset(); this.diary.write('leave',{id});
-    if (this.driver===id && this.phase.is('play')) this.exit(this.seats.find(id)!,false);
+    if (this.driver===id && this.phase.is('play')) this.exit(this.seats.find(id)!);
   }
   remove(id:number) {
     const m=this.seats.find(id);
@@ -177,7 +177,7 @@ export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
     this.box(id)?.reset();
     if (this.ctx.settings.robots) this.seats.vacate(m,(s,from)=>this.hand(s,from));
     else {
-      if (this.driver===id) this.exit(m,false);
+      if (this.driver===id) this.exit(m);
       if (this.world.pet?.by===id) this.world.pet.by=0;
       this.inbox.delete(m); this.seats.drop(m); this.world.movers=this.seats.list;
     }
@@ -188,19 +188,30 @@ export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
     this.events.add(e);
     if (e.e!=='thud' || e.speed>3) this.diary.write('event',tidy(e));
   }
-  private exit(m:P.Mover,ejected:boolean) {
-    const {door}=truck(HOUSES[this.house],this.world.truck.x);
-    m.cab=false; m.x=door.x; m.y=door.y+.55; m.z=0;
-    if (ejected) m.lock=G.LOCKOUT;
+  private exit(m:P.Mover,puller?:P.Mover) {
+    const h=HOUSES[this.house], w=this.world, {door}=truck(h,w.truck.x);
+    const side=puller && puller.x<door.x ? 1 : -1;
+    // The cab backs onto the edge of the lot. Try both diagonals, then farther down the road.
+    const spots=puller ? [] : [{x:door.x,y:door.y+.55}];
+    for (const sign of [side,-side]) for (const dy of [.85,1.35,.66]) {
+      spots.push({x:door.x+sign*Math.sqrt(1.5**2-dy**2),y:door.y+dy});
+    }
+    for (let x=door.x-1.6;x>P.RADIUS;x-=.5) spots.push({x,y:door.y+.6});
+    const walls=housePanels(h,w.truck.x);
+    const p=spots.find(q=>q.x>=P.RADIUS && q.x<=h.w-P.RADIUS && q.y<=h.h-P.RADIUS &&
+      !walls.some((r,n)=>w.panels[n]!==-1 && crosses(q,q,r,P.RADIUS)) &&
+      w.movers.every(o=>o===m || P.apart(o,q)>=2*P.RADIUS))!;
+    m.cab=false; m.x=p.x; m.y=p.y; m.z=heightAt(h,p.x,p.y,w.truck.x);
+    if (puller) { m.lock=G.LOCKOUT; m.flat=.6; }
     this.driver=this.countdown=0;
     this.tell({e:'eject',id:m.id});
   }
   private cab(m:P.Mover,k:P.Control,h:House) {
     if (!this.phase.is('play') || !this.keys || m.hold || !this.driver && m.lock || m.flat || m.wet || this.world.pet?.by===m.id) return;
     const {door}=truck(h);
-    if (!m.cab && P.apart(m,door)>P.REACH) return;
+    if (!m.cab && P.apart(m,door)>G.CAB_REACH) return;
     if (k.grab && !m.grab) {
-      if (this.driver) this.exit(this.seats.find(this.driver)!,this.driver!==m.id);
+      if (this.driver) this.exit(this.seats.find(this.driver)!,this.driver===m.id ? undefined : m);
       else {
         m.cab=true; m.x=door.x; m.y=h.truck.y; m.z=.9; m.vx=m.vy=m.vz=0;
         this.driver=m.id; this.countdown=G.DRIVE;

@@ -11,33 +11,55 @@ export type Name = (typeof KINDS)[number];
 export type Fright = 'bolt' | 'charge' | 'dash' | 'tuck' | 'sit' | 'dive';
 export type Spec = {
   name: string;
-  /** Where the hips of whoever rides it are, how high its own are, which it tips about on a slope, and how far it sinks when it sits or draws in its legs. */ seat: Point;
+  /**
+   * Where the hips of whoever rides it are, how high its own are, which it tips about on a slope, and how far it sinks
+   * when it sits or draws in its legs.
+   */
+  seat: Point;
   hip: number;
   sinks: number;
-  /** Half its width and half its length, and how high it is, for meeting people, craft and each other. */ wide: number;
+  /** Half its width and half its length, and how high it is, for meeting people, craft and each other. */
+  wide: number;
   long: number;
   high: number;
-  /** What of it stops paint. */ body: readonly Part[];
-  /** Upright square posts which stand for it against walls: how far forward each is, and half their width. */ posts: readonly number[];
+  /** What of it stops paint. */
+  body: readonly Part[];
+  /** Upright square posts which stand for it against walls: how far forward each is, and half their width. */
+  posts: readonly number[];
   post: number;
-  /** The most it does, in metres a second, forward and stepping back, how fast it gets there and how fast it stops. */ top: number;
+  /** The most it does, in metres a second, forward and stepping back, how fast it gets there and how fast it stops. */
+  top: number;
   back: number;
   go: number;
   stop: number;
-  /** How fast it can turn, in radians a second, standing and at its fastest. */ spin: number;
+  /** How fast it can turn, in radians a second, standing and at its fastest. */
+  spin: number;
   wheel: number;
-  /** How fast it leaves the ground when it jumps, in metres a second, or 0 if it won't, and how much of its weight it feels coming down with Jump held. */ jump: number;
+  /**
+   * How fast it leaves the ground when it jumps, in metres a second, or 0 if it won't, and how much of its weight it
+   * feels coming down with Jump held.
+   */
+  jump: number;
   flutter: number;
-  /** How far down it will step or jump by itself, in metres. */ brave: number;
-  /** How deep it goes in before it swims, and how fast it swims. Without that it stays out of water any deeper than `float`. */ float: number;
+  /** How far down it will step or jump by itself, in metres. */
+  brave: number;
+  /**
+   * How deep it goes in before it swims, and how fast it swims. Without that it stays out of water any deeper than
+   * `float`.
+   */
+  float: number;
   swim: number;
-  /** How heavy it is, and how hard it throws whoever it runs into, in metres a second. */ mass: number;
+  /** How heavy it is, and how hard it throws whoever it runs into, in metres a second. */
+  mass: number;
   toss: number;
   fright: Fright;
-  /** Seconds that lasts. */ scared: number;
-  /** The speeds, in metres a second, over which it trots and gallops. */ trot: number;
+  /** Seconds that lasts. */
+  scared: number;
+  /** The speeds, in metres a second, over which it trots and gallops. */
+  trot: number;
   gallop: number;
-  /** How many coats it comes in. */ coats: number;
+  /** How many coats it comes in. */
+  coats: number;
 };
 export const SPEC: Record<Name, Spec> = {
   // Quick, and turns wide. It takes a fence by itself.

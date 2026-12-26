@@ -41,21 +41,30 @@ export const seconds = (n: number) => Math.round(n * 60);
 export type Mount = {
   at: Steed;
   coat: number;
-  /** The paint on it, as wildlife/bones.ts coat has it. */ paint: number[];
-  /** Who is on it, or 0. */ rider: number;
+  /** The paint on it, as wildlife/bones.ts coat has it. */
+  paint: number[];
+  /** Who is on it, or 0. */
+  rider: number;
   awake: boolean;
-  /** Ticks it has been at rest. */ still: number;
-  /** Where it was the last few ticks, oldest first, while it moves. */ trail: Steed[];
-  /** Round where it grazes, and whether it is hitched to the rail and waits there. */ home: Home;
+  /** Ticks it has been at rest. */
+  still: number;
+  /** Where it was the last few ticks, oldest first, while it moves. */
+  trail: Steed[];
+  /** Round where it grazes, and whether it is hitched to the rail and waits there. */
+  home: Home;
   hitched: boolean;
-  /** Corners of the way it is going, until when it tries, and until when it stays as it is. */ way: number[];
+  /** Corners of the way it is going, until when it tries, and until when it stays as it is. */
+  way: number[];
   till: number;
   until: number;
-  /** Until when it won't be ridden, and whom it won't have until when. */ sulks: number;
+  /** Until when it won't be ridden, and whom it won't have until when. */
+  sulks: number;
   hates: number;
   grudge: number;
-  /** Until when it shows somebody what it thinks of that. */ balks: number;
-  /** Keeps robots from walking where it stands. */ hinders: Hindrance;
+  /** Until when it shows somebody what it thinks of that. */
+  balks: number;
+  /** Keeps robots from walking where it stands. */
+  hinders: Hindrance;
 };
 
 export class Stable {

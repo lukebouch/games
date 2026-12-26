@@ -11,18 +11,27 @@ import { besideOf } from './told.ts';
 
 export type Vehicle = {
   at: Drive;
-  /** Keeps robots from walking where it stands. */ hinders: Hindrance;
-  /** Whose each seat is, or 0. */ seats: number[];
+  /** Keeps robots from walking where it stands. */
+  hinders: Hindrance;
+  /** Whose each seat is, or 0. */
+  seats: number[];
   awake: boolean;
-  /** Ticks it has been at rest. */ still: number;
-  /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[];
-  /** How fast it went as this tick began, before it met anything. */ vx: number;
+  /** Ticks it has been at rest. */
+  still: number;
+  /** Where it was the last few ticks, oldest first, while it moves. */
+  trail: Pose[];
+  /** How fast it went as this tick began, before it met anything. */
+  vx: number;
   vz: number;
-  /** The tick until which its horn is heard. */ toot: number;
-  /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number;
+  /** The tick until which its horn is heard. */
+  toot: number;
+  /** Ticks it has stood with someone at the wheel, and with nobody. */
+  stood: number;
   empty: number;
-  /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean;
-  /** Which square of the island it is in (Squares), or -1. */ square: number;
+  /** Held at a berth under the sea until somebody takes it, or it would come up. */
+  moored: boolean;
+  /** Which square of the island it is in (Squares), or -1. */
+  square: number;
 };
 
 /** How wide each square is, in metres. */

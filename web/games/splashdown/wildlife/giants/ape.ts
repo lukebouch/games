@@ -10,7 +10,8 @@ import { hump, smooth, type Big } from './parts.ts';
 export type Ape = {
   fur: readonly [string, string, string];
   skin: string;
-  /** How high its hips are, and how far apart. */ hip: number;
+  /** How high its hips are, and how far apart. */
+  hip: number;
   out: number;
   body: readonly Block[];
   trim: readonly Block[];
@@ -18,7 +19,8 @@ export type Ape = {
   arm: number;
   size: readonly [number, number, number];
   head(r: Rig, p: Big, mouth: number): void;
-  /** What it throws. */ throws(r: Rig, big: number): void;
+  /** What it throws. */
+  throws(r: Rig, big: number): void;
   extra?(r: Rig, p: Big): void;
 };
 /** How far into each thing it does one is, 0 to 1. It is worked out once, for all of it to go by. */

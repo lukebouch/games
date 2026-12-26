@@ -24,18 +24,30 @@ export type Steed = {
   vx: number;
   vy: number;
   vz: number;
-  /** `pitch` lifts its nose, and `turn` is how fast it turns to its left, in radians a second. */ yaw: number;
+  /** `pitch` lifts its nose, and `turn` is how fast it turns to its left, in radians a second. */
+  yaw: number;
   pitch: number;
   turn: number;
-  /** How far it is over what would hold it up, in metres. */ up: number;
-  /** Ticks it has pushed at something and got nowhere, after which it scrambles up over what it otherwise couldn't, so that no hole holds it. */ jam: number;
-  /** Where it was when it last got anywhere, how many ticks it has been up against things about there since, and which ways it tried, an eighth of a turn to a bit. */ px: number;
+  /** How far it is over what would hold it up, in metres. */
+  up: number;
+  /**
+   * Ticks it has pushed at something and got nowhere, after which it scrambles up over what it otherwise couldn't, so
+   * that no hole holds it.
+   */
+  jam: number;
+  /**
+   * Where it was when it last got anywhere, how many ticks it has been up against things about there since, and which
+   * ways it tried, an eighth of a turn to a bit.
+   */
+  px: number;
   pz: number;
   held: number;
   ways: number;
-  /** Ticks of fright it has left, and which way it means to go meanwhile. */ wild: number;
+  /** Ticks of fright it has left, and which way it means to go meanwhile. */
+  wild: number;
   flee: number;
-  /** ALOFT, AFLOAT and the rest, added up. */ on: number;
+  /** ALOFT, AFLOAT and the rest, added up. */
+  on: number;
 };
 /**
  * Off the ground, swimming, sitting or drawn into its shell, refusing to go on, frightened, head down in the grass,

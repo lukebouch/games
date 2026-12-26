@@ -7,11 +7,16 @@ import { LEADER, YOUNG } from './kinds.ts';
 
 /** What tells one bird from another. */
 export type Bird = Shanks & {
-  /** Its body from over the hips, and the size a ball knows it by. */ skin: readonly Block[];
+  /** Its body from over the hips, and the size a ball knows it by. */
+  skin: readonly Block[];
   trim?: readonly Block[];
   size: readonly [number, number, number];
   wing: Wing;
-  /** Where its neck starts, how long and thick it is, how steep it is held standing, and stretched out in the air, and its colour. */ neck: {
+  /**
+   * Where its neck starts, how long and thick it is, how steep it is held standing, and stretched out in the air, and
+   * its colour.
+   */
+  neck: {
     y: number;
     z: number;
     long: number;
@@ -22,8 +27,10 @@ export type Bird = Shanks & {
   };
   head(r: Rig, p: Pose): void;
   tail(r: Rig, p: Pose): void;
-  /** How far its body tips up from level, standing. */ tilt?: number;
-  /** Swims with its feet out of sight. */ swims?: true;
+  /** How far its body tips up from level, standing. */
+  tilt?: number;
+  /** Swims with its feet out of sight. */
+  swims?: true;
 };
 export function bird(r: Rig, p: Pose, b: Bird) {
   const swims = !!b.swims && p.wet > 0.12 && p.spread < 0.5;

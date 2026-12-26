@@ -18,14 +18,18 @@ export type Ship = Pose &
   Look & {
     id: number;
     kind: Craft;
-    /** Who is in each seat, or 0, and where each of those is. */ seats: number[];
+    /** Who is in each seat, or 0, and where each of those is. */
+    seats: number[];
     at: Spot[];
-    /** As told or worked out, before what is only for looks, and how fast it goes. */ to: Pose;
+    /** As told or worked out, before what is only for looks, and how fast it goes. */
+    to: Pose;
     raw: number;
-    /** How fast it is seen to go, in metres a second. */ vx: number;
+    /** How fast it is seen to go, in metres a second. */
+    vx: number;
     vy: number;
     vz: number;
-    /** The light on it, and when that was last looked up. */ light: Float32Array;
+    /** The light on it, and when that was last looked up. */
+    light: Float32Array;
     lit: number;
     marks: Mark[];
     wake: Wake;

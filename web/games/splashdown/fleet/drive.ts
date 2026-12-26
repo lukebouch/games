@@ -40,16 +40,26 @@ export type Drive = {
   vx: number;
   vy: number;
   vz: number;
-  /** `pitch` lifts its nose and `roll` leans it to its right. */ yaw: number;
+  /** `pitch` lifts its nose and `roll` leans it to its right. */
+  yaw: number;
   pitch: number;
   roll: number;
-  /** How fast it turns to its left, in radians a second. */ turn: number;
-  /** Where the wheel is, -1 full left to 1 full right, and how hard the motor works, -1 to 1. */ steer: number;
+  /** How fast it turns to its left, in radians a second. */
+  turn: number;
+  /** Where the wheel is, -1 full left to 1 full right, and how hard the motor works, -1 to 1. */
+  steer: number;
   gas: number;
-  /** How far it is over what would hold it up, in metres: 0 on the ground or afloat, more in a jump. */ up: number;
-  /** What is left of its boost, 0 to 1. */ fuel: number;
-  /** Ticks it has pushed at something and got nowhere, after which it scrambles up over what it otherwise couldn't, so that no hole holds it. */ jam: number;
-  /** HORN, BOOST and the rest, added up. */ on: number;
+  /** How far it is over what would hold it up, in metres: 0 on the ground or afloat, more in a jump. */
+  up: number;
+  /** What is left of its boost, 0 to 1. */
+  fuel: number;
+  /**
+   * Ticks it has pushed at something and got nowhere, after which it scrambles up over what it otherwise couldn't, so
+   * that no hole holds it.
+   */
+  jam: number;
+  /** HORN, BOOST and the rest, added up. */
+  on: number;
 };
 /**
  * What others see and hear of it: its horn, its boost, its tyres sliding, the wheels or hull off the ground, and a hull

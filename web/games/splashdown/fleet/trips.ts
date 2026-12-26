@@ -7,18 +7,25 @@ import type { Player } from '../fight/players.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 
 export type Trip = {
-  /** Where they are bound for. */ to: Spot;
-  /** Which one they are after or in, and until when, in ticks. */ id: number;
+  /** Where they are bound for. */
+  to: Spot;
+  /** Which one they are after or in, and until when, in ticks. */
+  id: number;
   till: number;
   aboard: boolean;
-  /** The nearest to there they have been, and when. */ best: number;
+  /** The nearest to there they have been, and when. */
+  best: number;
   at: number;
 };
 export type Habits = {
-  /** How far off a place must be to be worth it, in metres. */ far: number;
-  /** How much longer it may make their way. */ longer: number;
-  /** How often they think of it, from 0 to 1. */ fancy: number;
-  /** Seconds they go on for at the most, may go without getting any nearer, and leave them all alone after. */ lasts: number;
+  /** How far off a place must be to be worth it, in metres. */
+  far: number;
+  /** How much longer it may make their way. */
+  longer: number;
+  /** How often they think of it, from 0 to 1. */
+  fancy: number;
+  /** Seconds they go on for at the most, may go without getting any nearer, and leave them all alone after. */
+  lasts: number;
   slow: number;
   rests: number;
 };

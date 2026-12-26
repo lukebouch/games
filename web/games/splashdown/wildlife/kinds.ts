@@ -14,33 +14,40 @@ export type Home = readonly [x: number, z: number, r: number];
 export type Kind = {
   name: string;
   life: Life;
-  /** How long, wide and high it is to a ball, in metres. */ size: readonly [l: number, w: number, h: number];
+  /** How long, wide and high it is to a ball, in metres. */
+  size: readonly [l: number, w: number, h: number];
   pace: Paces;
   needs: Needs;
-  /** How near somebody comes before it looks up, and before it goes, in metres. */ wary: number;
+  /** How near somebody comes before it looks up, and before it goes, in metres. */
+  wary: number;
   flee: number;
-  /** How many live together, and out of every ten matches how many have them. */ herd: readonly [
-    least: number,
-    most: number,
-  ];
+  /** How many live together, and out of every ten matches how many have them. */
+  herd: readonly [least: number, most: number];
   often: number;
-  /** Most herds of them at once. */ herds: number;
-  /** Where they may be, any one of them each match, and the ground they keep to. */ homes: readonly Home[];
+  /** Most herds of them at once. */
+  herds: number;
+  /** Where they may be, any one of them each match, and the ground they keep to. */
+  homes: readonly Home[];
   on: readonly number[];
-  /** One that isn't to be bothered: how near is too near, how hard it throws people, in metres a second, and how long it paws the ground first, in seconds. */ temper?: {
+  /**
+   * One that isn't to be bothered: how near is too near, how hard it throws people, in metres a second, and how long it
+   * paws the ground first, in seconds.
+   */
+  temper?: {
     near: number;
     toss: number;
     warns: number;
   };
-  /** Up to how many of a herd are young, and whether the first of it is one to lead: antlers, a mane, a comb. */ young?: number;
+  /** Up to how many of a herd are young, and whether the first of it is one to lead: antlers, a mane, a comb. */
+  young?: number;
   led?: true;
-  /** It curls up into a ball rather than run. */ rolls?: true;
-  /** It drinks, and lies down now and then. */ drinks?: true;
+  /** It curls up into a ball rather than run. */
+  rolls?: true;
+  /** It drinks, and lies down now and then. */
+  drinks?: true;
   lies?: true;
-  /** How far off the flock is seen from, for flying up and round: how wide and high it circles. */ wheel?: readonly [
-    wide: number,
-    high: number,
-  ];
+  /** How far off the flock is seen from, for flying up and round: how wide and high it circles. */
+  wheel?: readonly [wide: number, high: number];
 };
 const on = (wide: number, tall: number, step = 0.56, wade = 0.5, float?: number): Needs => ({
   wide,

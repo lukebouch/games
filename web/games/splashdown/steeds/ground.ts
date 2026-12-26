@@ -115,13 +115,16 @@ export function clear(w: World, kind: Name, x: number, y: number, z: number, yaw
 const way = { x: 0, z: 0 };
 /** What it would be into worst, there: which way out, and how fast that goes. */
 export const met = {
-  /** How far into it. 0 is clear. */ deep: 0,
+  /** How far into it. 0 is clear. */
+  deep: 0,
   x: 0,
   z: 0,
   vx: 0,
   vz: 0,
-  /** How heavy that is, or Infinity for what never moves. */ mass: 0,
-  /** Something small and round, that it can go round. */ round: false,
+  /** How heavy that is, or Infinity for what never moves. */
+  mass: 0,
+  /** Something small and round, that it can go round. */
+  round: false,
 };
 function meets(deep: number, x: number, z: number, vx: number, vz: number, mass: number, round: boolean) {
   if (deep <= met.deep) return;

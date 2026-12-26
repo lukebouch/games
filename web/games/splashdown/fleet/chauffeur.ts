@@ -35,16 +35,21 @@ const AHEAD = 66;
 const AGAIN = 14;
 
 type Drives = Trip & {
-  /** Where they get in. */ by: Spot;
-  /** What they do now, and the best so far of what they are thinking over. */ now: Try;
+  /** Where they get in. */
+  by: Spot;
+  /** What they do now, and the best so far of what they are thinking over. */
+  now: Try;
   next: Try;
   score: number;
 };
 export type Garage = {
   count(): number;
-  /** Where to get into one, if there is anywhere. */ beside(id: number): Spot | null;
-  /** Where one stands, if nobody has it. */ free(id: number): Drive | null;
-  /** Gets them out. */ leave(p: Player): void;
+  /** Where to get into one, if there is anywhere. */
+  beside(id: number): Spot | null;
+  /** Where one stands, if nobody has it. */
+  free(id: number): Drive | null;
+  /** Gets them out. */
+  leave(p: Player): void;
 };
 
 /** How good it would be to have done that for a second: nearer, still going, not in the water, and not off an edge. */

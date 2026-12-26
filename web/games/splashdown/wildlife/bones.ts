@@ -7,34 +7,47 @@ import type { Kind as Find } from '../gear.ts';
 
 /** What a model needs to know of the animal it draws. One is filled in over and over (show.ts). */
 export type Pose = {
-  /** Its number, so that no two keep time with each other, and what it is in its herd. */ n: number;
+  /** Its number, so that no two keep time with each other, and what it is in its herd. */
+  n: number;
   look: number;
-  /** As in way.ts At: what it is doing and for how long it has been, how fast it goes, and metres along its way. */ act: number;
+  /** As in way.ts At: what it is doing and for how long it has been, how fast it goes, and metres along its way. */
+  act: number;
   rest: number;
   v: number;
   s: number;
   off: number;
-  /** Seconds, for whatever only has to go on moving. */ t: number;
-  /** 0 walks, 1 trots, 2 gallops; and how much of a stride it takes, 0 standing to 1. */ gait: number;
+  /** Seconds, for whatever only has to go on moving. */
+  t: number;
+  /** 0 walks, 1 trots, 2 gallops; and how much of a stride it takes, 0 standing to 1. */
+  gait: number;
   go: number;
-  /** Eased, 0 to 1: head to the ground, lying down, staring at somebody, about to charge, wings open. */ down: number;
+  /** Eased, 0 to 1: head to the ground, lying down, staring at somebody, about to charge, wings open. */
+  down: number;
   lie: number;
   alert: number;
   warn: number;
   spread: number;
-  /** How far its head is turned to the left, and how far it leans into a turn, in radians. */ turn: number;
+  /** How far its head is turned to the left, and how far it leans into a turn, in radians. */
+  turn: number;
   lean: number;
-  /** How steeply it climbs, in radians. */ climb: number;
-  /** How high the ground is under a spot beside it, `z` behind it and `x` to its right, over where it is drawn from. */ floor(
-    x: number,
-    z: number,
-  ): number;
-  /** How much of it is under water, in metres. */ wet: number;
-  /** The paint on it, as herds.ts packs it, and the colour of each number. */ coat: readonly number[];
+  /** How steeply it climbs, in radians. */
+  climb: number;
+  /** How high the ground is under a spot beside it, `z` behind it and `x` to its right, over where it is drawn from. */
+  floor(x: number, z: number): number;
+  /** How much of it is under water, in metres. */
+  wet: number;
+  /** The paint on it, as herds.ts packs it, and the colour of each number. */
+  coat: readonly number[];
   paint(c: number): string;
-  /** What it is carrying off. */ load: Find | null;
-  /** 0 near by, 1 a way off, 2 far away. */ far: number;
-  /** How steeply its body slopes, in radians, for one that is told that rather than going by its feet, and what is on its back, drawn from between its hips. */ tilt?: number;
+  /** What it is carrying off. */
+  load: Find | null;
+  /** 0 near by, 1 a way off, 2 far away. */
+  far: number;
+  /**
+   * How steeply its body slopes, in radians, for one that is told that rather than going by its feet, and what is on
+   * its back, drawn from between its hips.
+   */
+  tilt?: number;
   tack?(r: Rig, p: Pose): void;
 };
 export const INK = '#23233a';

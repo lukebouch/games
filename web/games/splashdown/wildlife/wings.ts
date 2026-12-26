@@ -5,14 +5,17 @@ import { SIDES, TAU, mix, type Pose } from './bones.ts';
 export type Wing = {
   /** From the middle, over the hips, and along, to where it is joined on. */
   at: readonly [x: number, y: number, z: number];
-  /** How long each half of one is, how broad where it is joined on and at the tip, and their colours. */ inner: number;
+  /** How long each half of one is, how broad where it is joined on and at the tip, and their colours. */
+  inner: number;
   outer: number;
   broad: number;
   tip: number;
   c: readonly [string, string];
-  /** Beats a second, and how much of the time it only glides. */ beat: number;
+  /** Beats a second, and how much of the time it only glides. */
+  beat: number;
   glide: number;
-  /** Feathers spread like fingers at the tip, and a stripe along the back edge. */ fingers?: string;
+  /** Feathers spread like fingers at the tip, and a stripe along the back edge. */
+  fingers?: string;
   edge?: string;
 };
 /** Both of its wings: folded along its sides, or beating. */

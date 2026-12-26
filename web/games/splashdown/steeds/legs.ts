@@ -25,9 +25,11 @@ const SEES = 0.24;
 /** What it is in as the tick begins. */
 type Stands = {
   sea: Surface | null;
-  /** How deep it is in that, in metres, and from dry, 0, to swimming, 1. */ deep: number;
+  /** How deep it is in that, in metres, and from dry, 0, to swimming, 1. */
+  deep: number;
   wet: number;
-  /** Whether it is on its feet, or afloat. */ ground: boolean;
+  /** Whether it is on its feet, or afloat. */
+  ground: boolean;
 };
 
 /** Whether it won't go on to `f` metres ahead: it would come down further than it likes, or it is water. */

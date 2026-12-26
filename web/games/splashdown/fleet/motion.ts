@@ -14,7 +14,8 @@ export type Mover = {
   vz: number;
   yaw: number;
   turn: number;
-  /** Ticks it has pushed at something and got nowhere. */ jam: number;
+  /** Ticks it has pushed at something and got nowhere. */
+  jam: number;
 };
 /** Whether something has room at a place, turned that way. */
 export type Fits = (x: number, y: number, z: number, yaw: number) => boolean;

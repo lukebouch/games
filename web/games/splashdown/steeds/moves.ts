@@ -31,11 +31,15 @@ export type Going = {
   readonly tide: Tide | undefined;
   readonly herd: Herd | undefined;
   readonly craft: Near | undefined;
-  /** Whether anyone rides it. */ readonly manned: boolean;
-  /** Which way it is asked to go, and how hard: 1 all out, down to -1 for stepping back. */ to: number;
+  /** Whether anyone rides it. */
+  readonly manned: boolean;
+  /** Which way it is asked to go, and how hard: 1 all out, down to -1 for stepping back. */
+  to: number;
   go: number;
-  /** How sharply it may turn now, as a share of its best. */ sharp: number;
-  /** Whether it has come up against anything this tick. */ bumped: boolean;
+  /** How sharply it may turn now, as a share of its best. */
+  sharp: number;
+  /** Whether it has come up against anything this tick. */
+  bumped: boolean;
 };
 
 /** How far down anything falls in a second, at the most. */

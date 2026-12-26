@@ -5,15 +5,22 @@ import { end, leg, rock, rocking, stride, strideOf, type Leg } from './gaits.ts'
 import { coat } from './splats.ts';
 
 export type Bones = {
-  /** How high its hips are, how far ahead of its middle and behind it, and how far out its legs are. */ hip: number;
+  /** How high its hips are, how far ahead of its middle and behind it, and how far out its legs are. */
+  hip: number;
   fore: number;
   hind: number;
   out: number;
-  /** How thick its legs are, above and below, and its hooves or paws: high and long. */ thick: number;
+  /** How thick its legs are, above and below, and its hooves or paws: high and long. */
+  thick: number;
   thin: number;
   hoof: readonly [h: number, d: number];
-  /** The colours of its legs above and below, and of its feet. */ legs: readonly [string, string, string];
-  /** Where its neck leaves the body, from between its hips, how long it is, how steeply it holds it, and how thick and what colour it is. */ neck: {
+  /** The colours of its legs above and below, and of its feet. */
+  legs: readonly [string, string, string];
+  /**
+   * Where its neck leaves the body, from between its hips, how long it is, how steeply it holds it, and how thick and
+   * what colour it is.
+   */
+  neck: {
     y: number;
     z: number;
     long: number;
@@ -22,17 +29,24 @@ export type Bones = {
     h: number;
     c: string;
   };
-  /** What colour its thighs are, and how much thicker than its legs. */ haunch?: readonly [string, number];
-  /** How much of its height it sinks when it lies down. */ low?: number;
-  /** It bounds rather than gallops, this many metres up. */ bound?: number;
-  /** It rears up before it charges. */ rears?: true;
-  /** What of it is painted by a ball. */ skin: readonly Block[];
+  /** What colour its thighs are, and how much thicker than its legs. */
+  haunch?: readonly [string, number];
+  /** How much of its height it sinks when it lies down. */
+  low?: number;
+  /** It bounds rather than gallops, this many metres up. */
+  bound?: number;
+  /** It rears up before it charges. */
+  rears?: true;
+  /** What of it is painted by a ball. */
+  skin: readonly Block[];
   size: readonly [number, number, number];
-  /** The rest of its body, its head from where the neck ends, and its tail from between its hips, `y` and `z` first. */ trim?: readonly Block[];
+  /** The rest of its body, its head from where the neck ends, and its tail from between its hips, `y` and `z` first. */
+  trim?: readonly Block[];
   head(r: Rig, p: Pose): void;
   tail?(r: Rig, p: Pose): void;
   extra?(r: Rig, p: Pose): void;
-  /** What grows along its neck, which goes `long` that way from the rig. */ mane?(r: Rig, long: number, p: Pose): void;
+  /** What grows along its neck, which goes `long` that way from the rig. */
+  mane?(r: Rig, long: number, p: Pose): void;
 };
 
 /** How far its thighs are thicker than its legs, if it isn't said. */

@@ -30,11 +30,16 @@ export type Look = {
   speed: number;
   on: number;
   t: number;
-  /** How far its wheels, paddles or propeller have turned. */ spin: number;
-  /** How far each wheel is from where it rests, front left, front right, back left, back right. */ drop: readonly number[];
-  /** Which of its colours it wears. */ n: number;
-  /** 0 near to, 1 further off, 2 far away. */ far: 0 | 1 | 2;
-  /** Whether anyone is at the wheel. */ manned: boolean;
+  /** How far its wheels, paddles or propeller have turned. */
+  spin: number;
+  /** How far each wheel is from where it rests, front left, front right, back left, back right. */
+  drop: readonly number[];
+  /** Which of its colours it wears. */
+  n: number;
+  /** 0 near to, 1 further off, 2 far away. */
+  far: 0 | 1 | 2;
+  /** Whether anyone is at the wheel. */
+  manned: boolean;
 };
 
 /** A kind of wheel: how far it is from its middle to the ground, how wide it is and the colour of its hub. */

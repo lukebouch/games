@@ -25,46 +25,63 @@ type Turned = { x: number; y: number; z: number; yaw: number };
 export type Beast = Turned & {
   id: number;
   kind: Name;
-  /** Which of its coats it has, and the paint on it. */ fur: number;
+  /** Which of its coats it has, and the paint on it. */
+  fur: number;
   coat: readonly number[];
-  /** The bits of Steed.on, and who is on it, or 0. */ on: number;
+  /** The bits of Steed.on, and who is on it, or 0. */
+  on: number;
   rider: number;
-  /** Where that is, and how they sit. */ at: Spot;
+  /** Where that is, and how they sit. */
+  at: Spot;
   hang: Hang | null;
   pitch: number;
-  /** Where it is as told or worked out, and what is left of how that jumped when it went from one to the other. */ to: Turned & {
+  /** Where it is as told or worked out, and what is left of how that jumped when it went from one to the other. */
+  to: Turned & {
     pitch: number;
   };
   slip: Turned;
   vx: number;
   vy: number;
   vz: number;
-  /** How fast it goes the way it faces, and turns. */ v: number;
+  /** How fast it goes the way it faces, and turns. */
+  v: number;
   turn: number;
-  /** Strides it has taken, which gait it is in, and how much it goes at all, 0 to 1. */ strides: number;
+  /** Strides it has taken, which gait it is in, and how much it goes at all, 0 to 1. */
+  strides: number;
   gait: number;
   go: number;
-  /** How long it has been off the ground, in seconds, and how fast it fell. */ aloft: number;
+  /** How long it has been off the ground, in seconds, and how fast it fell. */
+  aloft: number;
   fell: number;
-  /** When it last took to balking or was frightened. */ since: number;
-  /** What it does with itself, eased, 0 to 1: its head down, up and alert, warning somebody off, its wings or fins out, its legs tucked in, and its head low for whoever aims over it. */ down: number;
+  /** When it last took to balking or was frightened. */
+  since: number;
+  /**
+   * What it does with itself, eased, 0 to 1: its head down, up and alert, warning somebody off, its wings or fins out,
+   * its legs tucked in, and its head low for whoever aims over it.
+   */
+  down: number;
   alert: number;
   warn: number;
   spread: number;
   tucked: number;
   bows: number;
-  /** Which way it looks and leans, and how far it bends as it swims, by a clock of its own. */ looks: number;
+  /** Which way it looks and leans, and how far it bends as it swims, by a clock of its own. */
+  looks: number;
   lean: number;
   flex: number;
   clock: number;
-  /** The light on it, and when that was last looked up. */ light: Float32Array;
+  /** The light on it, and when that was last looked up. */
+  light: Float32Array;
   lit: number;
-  /** When it last spoke and threw up water, and seconds until the next piece of the water going by. */ said: number;
+  /** When it last spoke and threw up water, and seconds until the next piece of the water going by. */
+  said: number;
   splashed: number;
   rush: number;
-  /** Whether its feet are in water, and how high that stands where it is, while it swims. */ wet: boolean;
+  /** Whether its feet are in water, and how high that stands where it is, while it swims. */
+  wet: boolean;
   sea: number | null;
-  /** How much of it is drawn: 0 all, 1 less, 2 least. */ far: 0 | 1 | 2;
+  /** How much of it is drawn: 0 all, 1 less, 2 least. */
+  far: 0 | 1 | 2;
 };
 
 const newBeast = (id: number, f: readonly number[], o: number): Beast => {

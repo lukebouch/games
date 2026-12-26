@@ -219,7 +219,8 @@ export function summit(l: Land, home: Home): number {
 
 export type Cave = {
   roof: Perch[];
-  /** From the middle of them to over the mouth, x, z and y of each corner. */ out: number[];
+  /** From the middle of them to over the mouth, x, z and y of each corner. */
+  out: number[];
 };
 /** Places to hang under the roof of a cave, and the way out of it. Null where there is no cave. */
 export function cave(w: World, l: Land, home: Home, n: number, rnd: () => number): Cave | null {

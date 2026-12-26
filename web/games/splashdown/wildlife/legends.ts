@@ -21,28 +21,33 @@ export type Legend = {
   on: readonly number[];
   needs: Needs;
   pace: Paces;
-  /** How many times larger than its model it is. */ big: number;
+  /** How many times larger than its model it is. */
+  big: number;
   bulk: readonly Bulk[];
-  /** Its size over all, as paint on it is placed by. Both are as it stands there. */ size: readonly [
-    l: number,
-    w: number,
-    h: number,
-  ];
-  /** How many splats it takes, and how much one grenade or rocket counts for. */ tough: number;
+  /** Its size over all, as paint on it is placed by. Both are as it stands there. */
+  size: readonly [l: number, w: number, h: number];
+  /** How many splats it takes, and how much one grenade or rocket counts for. */
+  tough: number;
   blast: number;
-  /** How near is too near, how far off somebody can be and still be got at, and how hard it throws them, in metres a second. */ near: number;
+  /**
+   * How near is too near, how far off somebody can be and still be got at, and how hard it throws them, in metres a
+   * second.
+   */
+  near: number;
   reach: number;
   toss: number;
   moves: readonly Move[];
-  /** Seconds between one and the next. */ rest: number;
-  /** How it goes home: into the ground or the water, off on foot, or off into the sky. */ leaves:
-    | 'sinks'
-    | 'runs'
-    | 'flies';
-  /** The gold there is for whoever gets to it first, and what else. */ gold: Find;
+  /** Seconds between one and the next. */
+  rest: number;
+  /** How it goes home: into the ground or the water, off on foot, or off into the sky. */
+  leaves: 'sinks' | 'runs' | 'flies';
+  /** The gold there is for whoever gets to it first, and what else. */
+  gold: Find;
   rare: readonly Find[];
-  /** It never stands and fights, but keeps out of reach. */ shy?: true;
-  /** It goes sideways. */ sideways?: true;
+  /** It never stands and fights, but keeps out of reach. */
+  shy?: true;
+  /** It goes sideways. */
+  sideways?: true;
 };
 const on = (wide: number, tall: number, step = 0.56, wade = 0.6): Needs => ({ wide, tall, step, wade });
 

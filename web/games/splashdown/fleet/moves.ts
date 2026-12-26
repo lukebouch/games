@@ -32,7 +32,8 @@ export type Going = {
   k: K.Control;
   tide: Tide | undefined;
   near: Near | undefined;
-  /** Whether anyone is at the wheel. */ manned: boolean;
+  /** Whether anyone is at the wheel. */
+  manned: boolean;
 };
 
 /** How much of its speed into a wall it keeps, coming back off it. */

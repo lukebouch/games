@@ -40,15 +40,19 @@ const TURNS = 0.09;
 const rides = (kind: Name) => kind !== 'tortoise' && kind !== 'dolphin';
 
 type Rides = Trip & {
-  /** Corners of the way they go, x and z of each, and when they next plan it. */ way: number[];
+  /** Corners of the way they go, x and z of each, and when they next plan it. */
+  way: number[];
   plan: number;
 };
 export type Choice = {
   land(): Land;
-  /** What each kind needs of the ground with somebody on its back. */ needs(kind: Name): Needs;
+  /** What each kind needs of the ground with somebody on its back. */
+  needs(kind: Name): Needs;
   ones(): readonly Steed[];
-  /** Whether that one would have them. */ free(id: number): boolean;
-  /** Gets them off. */ leave(p: Player): void;
+  /** Whether that one would have them. */
+  free(id: number): boolean;
+  /** Gets them off. */
+  leave(p: Player): void;
 };
 
 /** Corners of a way there, or as far toward it as they look. */

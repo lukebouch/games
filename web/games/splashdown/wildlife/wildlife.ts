@@ -13,11 +13,16 @@ import { Fable, type Told as Legend } from './legend.ts';
 
 export type Told = {
   wild: {
-    /** What each animal is: its place in kinds.ts KINDS times 4, and what it is in its herd. Never changes. */ kinds: number[];
-    /** What each is doing, as way.ts has it. */ acts: (readonly number[])[];
-    /** The paint on each: whose, and where on it. See coat.ts. */ coats: number[][];
-    /** What thieves are carrying: which of them, then one more than the find's place in gear.ts KINDS, for each. */ loads: number[];
-    /** What stands where they live: which sort, x and z in tenths of a metre, for each. */ dens: number[];
+    /** What each animal is: its place in kinds.ts KINDS times 4, and what it is in its herd. Never changes. */
+    kinds: number[];
+    /** What each is doing, as way.ts has it. */
+    acts: (readonly number[])[];
+    /** The paint on each: whose, and where on it. See coat.ts. */
+    coats: number[][];
+    /** What thieves are carrying: which of them, then one more than the find's place in gear.ts KINDS, for each. */
+    loads: number[];
+    /** What stands where they live: which sort, x and z in tenths of a metre, for each. */
+    dens: number[];
   };
   legend: Legend;
 };

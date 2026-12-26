@@ -15,7 +15,8 @@ export type Spec = {
   long: number;
   low: number;
   high: number;
-  /** What of it stops paint. */ body: readonly Part[];
+  /** What of it stops paint. */
+  body: readonly Part[];
   /** Upright square posts which stand for it against walls: how far forward each is, and half their width. */
   posts: readonly number[];
   post: number;
@@ -23,8 +24,10 @@ export type Spec = {
   top: number;
   back: number;
   go: number;
-  /** How many times faster a boost makes it, if it has one. */ boost: number;
-  /** How heavy it is beside the others, which says who gives way. */ mass: number;
+  /** How many times faster a boost makes it, if it has one. */
+  boost: number;
+  /** How heavy it is beside the others, which says who gives way. */
+  mass: number;
 };
 
 /**

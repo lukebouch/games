@@ -1,7 +1,7 @@
 // Swimming and diving, a tick at a time. The server and browsers both run it.
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import { CROUCH, JUMP, type Control } from '../fight/messages.ts';
+import { eyeOf, fits, heightOf, trigger, unstick, type Weapon } from '../fight/guns.ts';
+import { EYE_LOW, GRAVITY, HALF, LOW, STEP_UP, ticks } from '../fight/numbers.ts';
 import { AFLOAT, airy, cast, ladderAt, slide, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { ACROSS, ALONG, drift, edgeAt, heading, mount, room, type Edge } from '../gadgets/ledge.ts';
@@ -56,7 +56,7 @@ const KICK = 3.6;
 /** How high over the water something may be for them to get up onto it, how fast they do, and how long they try. */
 export const REACH = 1.2;
 const UP = 4.2;
-const TRY = G.ticks(1.6);
+const TRY = ticks(1.6);
 /** A jetpack under water: how hard and how fast it drives them, and how much of its fuel comes back a tick. */
 const JET = 34;
 const JETTING = 11;
@@ -67,8 +67,8 @@ export const TANK_ON = 1;
 export const FIN_ON = 2;
 
 /** Ticks of breath, how much of it comes back a tick, and how many ticks they last without any. */
-export const BREATH = G.ticks(30);
-export const LAST = G.ticks(8);
+export const BREATH = ticks(30);
+export const LAST = ticks(8);
 const GASP = 12;
 /** How near bubbles from the sea bed they can breathe, in metres. */
 export const VENT = 2.2;
@@ -88,7 +88,7 @@ export function breathe(b: Jumper, under: boolean) {
  * The surface over whoever has their feet in deep water, or null for anyone who hasn't. In the way into a room of air
  * it is level with the floor there.
  */
-export function surfaceOver(w: World, b: Jumper): Surface | null {
+function surfaceOver(w: World, b: Jumper): Surface | null {
   const s = seaAt(w, b.x, b.z, b.tide);
   if (!s || b.y >= s.y) return null;
   if (w.airs) {
@@ -103,7 +103,7 @@ export function surfaceOver(w: World, b: Jumper): Surface | null {
   return s;
 }
 /** Whether they can breathe where they are, with their eyes under water. */
-export const vented = (w: World, b: Jumper) =>
+const vented = (w: World, b: Jumper) =>
   !!w.marks?.some(
     m => m.kind === 'vent' && Math.hypot(m.x - b.x, m.z - b.z) < VENT && Math.abs(m.y - b.y) < VENT + 1.5,
   );
@@ -114,14 +114,14 @@ function shelf(w: World, b: Jumper, y: number, dx: number, dz: number) {
   const x = b.x + dx * 0.75;
   const z = b.z + dz * 0.75;
   const most = from - b.y;
-  if (most <= 0 || !P.fits(w, x, from, z, G.LOW)) return -Infinity;
-  const d = slide(w, 1, -most, x - G.HALF, from, z - G.HALF, x + G.HALF, from + G.LOW, z + G.HALF);
+  if (most <= 0 || !fits(w, x, from, z, LOW)) return -Infinity;
+  const d = slide(w, 1, -most, x - HALF, from, z - HALF, x + HALF, from + LOW, z + HALF);
   return d <= -most ? -Infinity : from + d;
 }
 /** Swimming is as steady as walking to shoot from. */
-function shoot(b: Jumper, m: P.Weapon, k: K.Control) {
+function shoot(b: Jumper, m: Weapon, k: Control) {
   b.ground = true;
-  const ball = P.trigger(m, k, b);
+  const ball = trigger(m, k, b);
   b.ground = false;
   return ball;
 }
@@ -131,19 +131,23 @@ function ashore(b: Jumper) {
   breathe(b, false);
   return null;
 }
+/** Notes whether Jump is held, so that each press counts once. */
+function heed(b: Jumper, k: Control) {
+  if (k.b & JUMP) b.jumping = true;
+  else delete b.jumping;
+}
 
 /** Up out of the water and onto something, unless they let go or turn away. */
-function getOut(w: World, b: Jumper, m: P.Weapon, k: K.Control, s: Swim, y: number) {
+function getOut(w: World, b: Jumper, m: Weapon, k: Control, s: Swim, y: number) {
   const [top, ex, ez] = s.out!;
   const [dx, dz] = heading(k);
   const left = s.left! - 1;
-  const how = k.b & K.CROUCH || left <= 0 || dx * ex + dz * ez < -0.3 ? 'off' : mount(w, b, s.out!, UP);
-  if (k.b & K.JUMP) b.jumping = true;
-  else delete b.jumping;
-  breathe(b, P.eyeOf(b) < y);
+  const how = k.b & CROUCH || left <= 0 || dx * ex + dz * ez < -0.3 ? 'off' : mount(w, b, s.out!, UP);
+  heed(b, k);
+  breathe(b, eyeOf(b) < y);
   if (how === 'on') {
     delete b.swim;
-    return P.trigger(m, k, b);
+    return trigger(m, k, b);
   }
   b.climb = how === 'up' && (y === -Infinity || top > y + 0.3);
   b.swim = { t: s.t + 1, ...(s.under ? { under: true as const } : {}), ...(how === 'up' ? { out: s.out, left } : {}) };
@@ -154,146 +158,87 @@ function getOut(w: World, b: Jumper, m: P.Weapon, k: K.Control, s: Swim, y: numb
 export const swim: Way = (w, b, m, k) => {
   if (!w.deeps) return null;
   const top = surfaceOver(w, b);
-  let s = b.swim;
+  const had = b.swim;
+  if (had?.out) return getOut(w, b, m, k, had, top?.y ?? -Infinity);
   const deep = top ? top.y - b.y : 0;
-  if (s?.out) return getOut(w, b, m, k, s, top?.y ?? -Infinity);
-  if (!top || (s ? deep < 0.4 : deep <= AFLOAT)) {
-    // Standing in the shallows, a bank that they could swim up to and climb is no higher than it was.
-    const bank = !s && top && b.ground && deep > 0.3 ? bankAt(w, b, k, top.y) : null;
-    if (bank) {
-      b.swim = { t: 0, out: bank, left: TRY };
-      return getOut(w, b, m, k, b.swim, top!.y);
-    }
-    return s || b.breath !== undefined ? ashore(b) : null;
-  }
-  if (!s) {
-    s = { t: 0, ...(b.vy < -3 ? { rise: true as const } : {}) };
-    // The sea is the end of a flight on wings.
-    if (b.glide) {
-      delete b.glide;
-      delete b.wings;
-    }
-  }
-  const [dx, dz, push] = heading(k);
-  const into = push ? ladderAt(w, b.x, b.y, b.z, G.HALF) : null;
-  if (into && -(dx * into.nx + dz * into.nz) > 0.3) return ashore(b);
+  if (!top || (had ? deep < 0.4 : deep <= AFLOAT)) return inShallows(w, b, m, k, top);
+  const s = had ?? fallIn(b);
+  if (isAtLadder(w, b, k)) return ashore(b);
   // The hook works here as anywhere, and then it is what moves them.
   const hauled = hook(w, b, m, k);
-  if (hauled !== null) {
-    const y = P.eyeOf(b);
-    delete b.jet;
-    b.swim = { t: s.t + 1, ...(y < top.y ? { under: true as const, rise: true as const } : {}) };
-    breathe(b, y < top.y && !airy(w, b.x, y, b.z) && !vented(w, b));
-    return hauled;
-  }
-  const press = !!(k.b & K.JUMP) && !b.jumping;
-  const duck = !!(k.b & K.CROUCH);
-  if (k.b & K.JUMP) b.jumping = true;
-  else delete b.jumping;
-  b.ground = b.climb = b.wade = false;
-  delete b.ride;
-  delete b.tap;
-  if (!P.fits(w, b.x, b.y, b.z, P.heightOf(b))) P.unstick(w, b);
-
-  // Under or at the top.
-  const dive = duck || Math.sin(k.pitch) * k.fwd < -DUCK;
-  const spent = b.breath !== undefined && b.breath <= 0 && !b.scuba;
-  let { under, rise } = s;
-  if (!under && (dive || P.eyeOf(b) < top.y - 0.1)) {
-    under = true;
-    if (!dive) rise = true;
-  } else if (under && !dive && b.y + G.EYE_LOW > top.y - NIGH) {
-    under = undefined;
-    rise = undefined;
-  }
-  if (dive) rise = undefined;
-  if (under) b.crouch = true;
-  else if (b.crouch && P.fits(w, b.x, b.y, b.z)) b.crouch = false;
-
-  const pace = b.fins ? FINS : PACE;
-  const lit = burn(b, k, press);
-  if (!lit) refuel(b, DRIP);
-  let vx = b.vx - top.vx;
-  let vy = b.vy;
-  let vz = b.vz - top.vz;
-  let ax = dx;
-  let ay = 0;
-  let az = dz;
-  let float = false;
-  const quick = Math.max(0, Math.hypot(vx, vy, vz) - pace) * DRAG;
-  // With no breath left they are drawn up, if there is a way.
-  const clear = spent && !!under && room(w, b, 1, top.y - b.y - G.EYE_LOW) >= top.y - b.y - G.EYE_LOW - 1e-6;
-  if (under) {
-    const cp = Math.cos(k.pitch);
-    const sp = Math.sin(k.pitch);
-    const sy = Math.sin(k.yaw);
-    const cy = Math.cos(k.yaw);
-    ax = cy * k.side - sy * cp * k.fwd;
-    ay = sp * k.fwd + (k.b & K.JUMP ? 1 : 0) - (duck ? 1 : 0);
-    az = -sy * k.side - cy * cp * k.fwd;
-    const l = Math.hypot(ax, ay, az);
-    const f = l > 1 ? 1 / l : 1;
-    ax *= f;
-    ay *= f;
-    az *= f;
-    const up = clear ? DRAWN : rise ? Math.max(BUOY, ay * pace) : ay * pace;
-    const r = 1 + ((l > 0.05 || rise || clear ? STROKE : COAST) + quick) * TICK;
-    vx = ax * pace + (vx - ax * pace) / r;
-    vy = up + (vy - up) / r;
-    vz = az * pace + (vz - az * pace) / r;
-    if (lit) {
-      // Mostly the way they look, and always somewhat up, for a leap out of the water.
-      const jy = sp * 0.8 + 0.6;
-      const n = Math.hypot(cp * 0.8, jy) || 1;
-      const jx = (-sy * cp * 0.8) / n;
-      const jz = (-cy * cp * 0.8) / n;
-      if (vx * jx + (vy * jy) / n + vz * jz < JETTING) {
-        vx += jx * JET * TICK;
-        vy += (jy / n) * JET * TICK;
-        vz += jz * JET * TICK;
-      }
+  if (hauled === null) return swimOn(w, b, m, k, s, top);
+  const y = eyeOf(b);
+  delete b.jet;
+  b.swim = { t: s.t + 1, ...(y < top.y ? { under: true as const, rise: true as const } : {}) };
+  breathe(b, y < top.y && isAirless(w, b, y));
+  return hauled;
+};
+/** Where they can stand, or where there is no water. */
+function inShallows(w: World, b: Jumper, m: Weapon, k: Control, top: Surface | null) {
+  // Standing in the shallows, a bank that they could swim up to and climb is no higher than it was.
+  if (!b.swim && top && b.ground && top.y - b.y > 0.3) {
+    const bank = bankAt(w, b, k, top.y);
+    if (bank) {
+      b.swim = { t: 0, out: bank, left: TRY };
+      return getOut(w, b, m, k, b.swim, top.y);
     }
-    if (clear || rise) ay = 1;
-  } else {
-    const v = pace * ON_TOP;
-    const r = 1 + ((push ? STROKE : COAST) + quick) * TICK;
-    vx = dx * v + (vx - dx * v) / r;
-    vz = dz * v + (vz - dz * v) / r;
-    if (press && !b.jets) vy = Math.max(vy, KICK);
-    if (lit) vy = Math.min(8, Math.max(0, vy) + JET * TICK);
-    else if (vy > LEAPING && !(press && !b.jets)) {
-      vy -= G.GRAVITY * 0.5 * TICK;
-    } else {
-      const rest = Math.max(
-        top.y - (b.crouch ? TUCKED : HANG) + BOB * Math.sin(s.t * BEAT),
-        push ? shelf(w, b, top.y, dx, dz) + 0.01 : -Infinity,
-      );
-      vy += Math.max(-G.GRAVITY, Math.min(PUSH, (rest - b.y) * SPRING - vy * SETTLE)) * TICK;
-    }
-    float = true;
   }
-  b.vx = vx + top.vx;
-  b.vy = vy;
-  b.vz = vz + top.vz;
-  const shut = drift(w, b, ax, ay, az, float);
-  const eye = P.eyeOf(b);
+  return b.swim || b.breath !== undefined ? ashore(b) : null;
+}
+function fallIn(b: Jumper): Swim {
+  const s: Swim = { t: 0, ...(b.vy < -3 ? { rise: true as const } : {}) };
+  // The sea is the end of a flight on wings.
+  if (b.glide) {
+    delete b.glide;
+    delete b.wings;
+  }
+  return s;
+}
+/** Whether they swim up against a ladder, which then takes them. */
+function isAtLadder(w: World, b: Jumper, k: Control): boolean {
+  const [dx, dz, push] = heading(k);
+  const into = push ? ladderAt(w, b.x, b.y, b.z, HALF) : null;
+  return !!into && -(dx * into.nx + dz * into.nz) > 0.3;
+}
+/** Whether there is nothing to breathe where they are, with their eyes at `eye`. */
+const isAirless = (w: World, b: Jumper, eye: number) => !airy(w, b.x, eye, b.z) && !vented(w, b);
+
+type Triple = { x: number; y: number; z: number };
+/** What someone does in the water this tick. */
+type Stroke = {
+  k: Control;
+  top: Surface;
+  /** Ticks afloat so far. */ t: number;
+  /** Which way their keys push, along the field's axes, if they do. */ dx: number;
+  dz: number;
+  push: boolean;
+  /** Jump has just been pressed. */ press: boolean;
+  /** They want to be under water. */ dive: boolean;
+  /** As in Swim, by now. */ under?: true;
+  rise?: true;
+  /** How fast they swim, in metres a second. */ pace: number;
+  /** Their jetpack burns. */ lit: boolean;
+  /** Out of breath with nothing over them, so that they are drawn up. */ drawn: boolean;
+};
+/** Swims for a tick, under the surface or at it, until they are out of the water. */
+function swimOn(w: World, b: Jumper, m: Weapon, k: Control, s: Swim, top: Surface) {
+  const o = strokeOf(w, b, k, s, top);
+  const { under, rise } = o;
+  // How fast they go through the water, which may run itself.
+  const v: Triple = { x: b.vx - top.vx, y: b.vy, z: b.vz - top.vz };
+  const toward = under ? swimUnder(o, v) : swimAtTop(w, b, o, v);
+  b.vx = v.x + top.vx;
+  b.vy = v.y;
+  b.vz = v.z + top.vz;
+  const shut = drift(w, b, toward.x, toward.y, toward.z, !under);
+  const eye = eyeOf(b);
   const y = seaAt(w, b.x, b.z, b.tide) ? top.y : -Infinity;
-  if (!(spent && clear)) breathe(b, eye < y && !airy(w, b.x, eye, b.z) && !vented(w, b));
-
-  // On their feet again as soon as they can stand, or up onto whatever they swam up to.
-  if (b.vy <= 0.5 && top.y - b.y < AFLOAT && room(w, b, 1, -0.06) > -0.06 + 1e-9) {
-    b.y += room(w, b, 1, -0.06);
-    b.vy = 0;
-    b.ground = true;
-    delete b.swim;
-    return P.trigger(m, k, b);
-  }
+  if (!o.drawn) breathe(b, eye < y && isAirless(w, b, eye));
+  if (stands(w, b, top.y)) return trigger(m, k, b);
   // Jump gets them up onto what only hangs over the water too.
-  const jump = !under && !!(k.b & K.JUMP);
-  const out =
-    (jump || shut & (ACROSS | ALONG)) && eye > top.y - 0.6 && !dive
-      ? edges(w, b, top.y, dx, dz, jump ? ACROSS | ALONG : shut)
-      : null;
+  const jump = !under && !!(k.b & JUMP);
+  const reaches = (jump || shut & (ACROSS | ALONG)) && eye > top.y - 0.6 && !o.dive;
+  const out = reaches ? edges(w, b, top.y, o.dx, o.dz, jump ? ACROSS | ALONG : shut) : null;
   b.swim = {
     t: s.t + 1,
     ...(under ? { under } : {}),
@@ -301,15 +246,114 @@ export const swim: Way = (w, b, m, k) => {
     ...(out ? { out, left: TRY } : {}),
   };
   return shoot(b, m, k);
-};
-/** The same for whoever is wading right up against it, if it is more than a step up. */
-function bankAt(w: World, b: Jumper, k: K.Control, y: number): Edge | null {
+}
+/** Works out what they do, and has them duck, and burn or save fuel, by it. */
+function strokeOf(w: World, b: Jumper, k: Control, s: Swim, top: Surface): Stroke {
+  const [dx, dz, push] = heading(k);
+  const press = !!(k.b & JUMP) && !b.jumping;
+  heed(b, k);
+  b.ground = b.climb = b.wade = false;
+  delete b.ride;
+  delete b.tap;
+  if (!fits(w, b.x, b.y, b.z, heightOf(b))) unstick(w, b);
+
+  const dive = !!(k.b & CROUCH) || Math.sin(k.pitch) * k.fwd < -DUCK;
+  const spent = b.breath !== undefined && b.breath <= 0 && !b.scuba;
+  const { under, rise } = depthNow(b, s, top.y, dive);
+  if (under) b.crouch = true;
+  else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
+
+  const lit = burn(b, k, press);
+  if (!lit) refuel(b, DRIP);
+  const over = top.y - b.y - EYE_LOW;
+  const drawn = spent && !!under && room(w, b, 1, over) >= over - 1e-6;
+  return { k, top, t: s.t, dx, dz, push: !!push, press, dive, under, rise, pace: b.fins ? FINS : PACE, lit, drawn };
+}
+/** Whether they are under water by now or at the top, `y` being how high that is, and still on their way up. */
+function depthNow(b: Jumper, { under, rise }: Swim, y: number, dive: boolean): Pick<Swim, 'under' | 'rise'> {
+  if (dive) return { under: true };
+  if (!under) return eyeOf(b) < y - 0.1 ? { under: true, rise: true } : { rise };
+  return b.y + EYE_LOW > y - NIGH ? {} : { under, rise };
+}
+/** How much more the water holds whoever goes faster than they swim. */
+const drag = (v: Triple, pace: number) => Math.max(0, Math.hypot(v.x, v.y, v.z) - pace) * DRAG;
+
+/** The way they look, and up or down besides. Changes `v`, and gives which way that is, for drift to go by. */
+function swimUnder({ k, pace, lit, rise, drawn }: Stroke, v: Triple): Triple {
+  const cp = Math.cos(k.pitch);
+  const sp = Math.sin(k.pitch);
+  const sy = Math.sin(k.yaw);
+  const cy = Math.cos(k.yaw);
+  const x = cy * k.side - sy * cp * k.fwd;
+  const y = sp * k.fwd + (k.b & JUMP ? 1 : 0) - (k.b & CROUCH ? 1 : 0);
+  const z = -sy * k.side - cy * cp * k.fwd;
+  const l = Math.hypot(x, y, z);
+  const f = l > 1 ? 1 / l : 1;
+  const a = { x: x * f, y: y * f, z: z * f };
+  const r = 1 + ((l > 0.05 || rise || drawn ? STROKE : COAST) + drag(v, pace)) * TICK;
+  let up = a.y * pace;
+  // With no breath left they are drawn up, if there is a way.
+  if (drawn) up = DRAWN;
+  else if (rise) up = Math.max(BUOY, up);
+  v.x = a.x * pace + (v.x - a.x * pace) / r;
+  v.y = up + (v.y - up) / r;
+  v.z = a.z * pace + (v.z - a.z * pace) / r;
+  if (lit) {
+    // Mostly the way they look, and always somewhat up, for a leap out of the water.
+    const jy = sp * 0.8 + 0.6;
+    const n = Math.hypot(cp * 0.8, jy) || 1;
+    const jx = (-sy * cp * 0.8) / n;
+    const jz = (-cy * cp * 0.8) / n;
+    if (v.x * jx + (v.y * jy) / n + v.z * jz < JETTING) {
+      v.x += jx * JET * TICK;
+      v.y += (jy / n) * JET * TICK;
+      v.z += jz * JET * TICK;
+    }
+  }
+  if (drawn || rise) a.y = 1;
+  return a;
+}
+/** Along the surface, bobbing on it. The same as swimUnder otherwise. */
+function swimAtTop(w: World, b: Jumper, o: Stroke, v: Triple): Triple {
+  const { top, dx, dz, push, lit } = o;
+  const pace = o.pace * ON_TOP;
+  const r = 1 + ((push ? STROKE : COAST) + drag(v, o.pace)) * TICK;
+  v.x = dx * pace + (v.x - dx * pace) / r;
+  v.z = dz * pace + (v.z - dz * pace) / r;
+  const kicks = o.press && !b.jets;
+  if (kicks) v.y = Math.max(v.y, KICK);
+  if (lit) {
+    v.y = Math.min(8, Math.max(0, v.y) + JET * TICK);
+  } else if (v.y > LEAPING && !kicks) {
+    v.y -= GRAVITY * 0.5 * TICK;
+  } else {
+    const rest = Math.max(
+      top.y - (b.crouch ? TUCKED : HANG) + BOB * Math.sin(o.t * BEAT),
+      push ? shelf(w, b, top.y, dx, dz) + 0.01 : -Infinity,
+    );
+    v.y += Math.max(-GRAVITY, Math.min(PUSH, (rest - b.y) * SPRING - v.y * SETTLE)) * TICK;
+  }
+  return { x: dx, y: 0, z: dz };
+}
+/** Puts them on their feet again as soon as they can stand, or up onto whatever they swam up to. */
+function stands(w: World, b: Jumper, y: number): boolean {
+  if (b.vy > 0.5 || y - b.y >= AFLOAT) return false;
+  const down = room(w, b, 1, -0.06);
+  if (down <= -0.06 + 1e-9) return false;
+  b.y += down;
+  b.vy = 0;
+  b.ground = true;
+  delete b.swim;
+  return true;
+}
+/** Something whoever is wading pushes right up against and could get out onto, if it is more than a step up. */
+function bankAt(w: World, b: Jumper, k: Control, y: number): Edge | null {
   const [dx, dz] = heading(k);
   const touch = (axis: 0 | 2, d: number) =>
     Math.abs(d) > 0.35 && Math.abs(room(w, b, axis, Math.sign(d) * 0.05)) < 0.04;
   const shut = (touch(0, dx) ? ACROSS : 0) | (touch(2, dz) ? ALONG : 0);
   const at = shut ? edges(w, b, y, dx, dz, shut) : null;
-  return at && at[0] > b.y + G.STEP_UP ? at : null;
+  return at && at[0] > b.y + STEP_UP ? at : null;
 }
 /** Something they are pushing at and could get out onto. */
 function edges(w: World, b: Jumper, y: number, dx: number, dz: number, shut = ACROSS | ALONG): Edge | null {

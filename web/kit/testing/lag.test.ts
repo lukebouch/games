@@ -4,11 +4,12 @@ import { testMatch } from './match.ts';
 import { lagged, Pipe } from './lag.ts';
 import type { ServerGame } from '../../shared/server/match.ts';
 
+type Step = { seq: number; dx: number };
 /** Walks one way, as fast as you tell it to. */
 const walk: ServerGame = {
   info: { id: 'walk', name: 'Walk', tagline: '', about: '', players: [1, 8], settings: {} },
   start: () => {
-    const at = new Map<number, { x: number; ack: number; queue: { seq: number; dx: number }[] }>();
+    const at = new Map<number, { x: number; ack: number; queue: Step[] }>();
     return {
       result: null,
       tick() {
@@ -22,7 +23,7 @@ const walk: ServerGame = {
       },
       input(id, data) {
         if (!at.has(id)) at.set(id, { x: 0, ack: 0, queue: [] });
-        at.get(id)!.queue.push(data as any);
+        at.get(id)!.queue.push(data as Step);
       },
       join() {},
       leave() {},
@@ -57,13 +58,11 @@ test('a predictor behind lag is ahead of the server until it stops', () => {
   let most = 0;
   let on = true;
   let right = 0;
-  const pending: { seq: number; dx: number }[] = [];
+  const pending: Step[] = [];
   const me = {
-    view: (v: any, own: any) => {
-      pending.splice(
-        0,
-        pending.findIndex(p => p.seq > own.ack) < 0 ? pending.length : pending.findIndex(p => p.seq > own.ack),
-      );
+    view: (v: { x: Record<number, number> }, own: { ack: number }) => {
+      const next = pending.findIndex(p => p.seq > own.ack);
+      pending.splice(0, next < 0 ? pending.length : next);
       ahead = (v.x[1] ?? 0) + pending.reduce((s, p) => s + p.dx, 0);
     },
     tick: () => {

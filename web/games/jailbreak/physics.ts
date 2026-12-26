@@ -1,6 +1,5 @@
 // How inmates move and swing. Browsers run this ahead of the server, so it must come out the same on both: no luck, no
-// clock, and nothing
-// that isn't in a Body, a Control or the prison.
+// clock, and nothing that isn't in a Body, a Control or the prison.
 import { H, TOP, W, blocks, type Box, type Spot } from './level.ts';
 
 export type { Spot };

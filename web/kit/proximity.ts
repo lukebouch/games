@@ -1,7 +1,6 @@
 // Proximity chat: who in the voice call hears whom, by where they stand. A game only hands ctx.hearing its Ears, which
-// say where
-// everyone is. The room's settings say whether that matters and how far voices carry, and the page asks `hear` with
-// both.
+// say where everyone is. The room's settings say whether that matters and how far voices carry, and the page asks
+// `hear` with both.
 import type { RoomSettings } from '../shared/protocol.ts';
 import type { Hearing } from '../shared/client/game.ts';
 
@@ -13,8 +12,7 @@ export type Body = Spot & { team: number; out?: boolean };
 export type Speaker = Body | { team: number; radioOnly: true };
 /**
  * The listener. `yaw` is which way they face, for left and right: as a three.js camera turns, so at 0 they look along
- * -z
- * with +x on their right.
+ * -z with +x on their right.
  */
 export type Ear = Body & { yaw: number };
 /** What a game says for its players to be heard from where they stand. */

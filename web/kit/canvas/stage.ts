@@ -35,8 +35,7 @@ export class Stage {
   }
   /**
    * Draws something that seldom changes, painting it only when `key`, the view or the size does. Give it a view that
-   * keeps
-   * still: the shake belongs on what moves. `name` tells one such layer from another.
+   * keeps still: the shake belongs on what moves. `name` tells one such layer from another.
    */
   still(key: string, view: View, paint: (g: CanvasRenderingContext2D) => void, name = '') {
     const { w, h } = this;

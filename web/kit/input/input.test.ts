@@ -87,7 +87,7 @@ test('keys belong to fields, dialogs and, unless asked, buttons', () => {
 
 test('preferences survive bad data, old formats and nowhere to keep them', () => {
   const kept = new Map<string, string>();
-  const g = globalThis as any;
+  const g = globalThis as Record<string, unknown>;
   const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const give = (value: unknown) => Object.defineProperty(g, 'localStorage', { configurable: true, value });
   try {

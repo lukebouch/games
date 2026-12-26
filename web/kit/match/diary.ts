@@ -1,6 +1,5 @@
 // What most games' journal.ts have in common, on top of the Journal: its clock, what coming and going means, who
-// someone is,
-// where something is, and keeping count of what changed.
+// someone is, where something is, and keeping count of what changed.
 import { TICK } from '../../shared/protocol.ts';
 import { isRobot } from '../robots.ts';
 import { Journal, r1 } from './journal.ts';

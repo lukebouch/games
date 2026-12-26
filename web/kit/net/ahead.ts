@@ -56,8 +56,7 @@ export class Ahead<B extends Body<A>, K extends object, H = never, A extends str
 
 /**
  * Who presses what, for `step`: `mine` for `me`, and for everyone else in `bodies` what they were last seen pressing,
- * which is
- * `seen` of them, or the body itself if it carries its controls. Anyone not there presses `idle`.
+ * which is `seen` of them, or the body itself if it carries its controls. Anyone not there presses `idle`.
  */
 export function pressing<K>(me: number, mine: K, idle: K, bodies: readonly ({ id: number } & K)[]): (id: number) => K;
 export function pressing<B extends { id: number }, K>(

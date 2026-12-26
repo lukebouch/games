@@ -1,6 +1,6 @@
 // Parts of a page, made with Preact. Each takes a class to pass a game's own look through, and reads its colors from
 // CSS variables.
-import { h, type ComponentChild, type ComponentChildren, type VNode } from 'preact';
+import { h, type ComponentChild, type ComponentChildren } from 'preact';
 import { COLORS } from '../../shared/protocol.ts';
 import { unfocus } from './dom.ts';
 
@@ -129,7 +129,7 @@ export function Scores<R>({
   color?: (row: R) => number;
   cls?: string;
   caption?: string;
-}): VNode<any> {
+}) {
   const td = (c: Column<R>, r: R, i: number) => {
     const k = cx(typeof c.cls === 'function' ? c.cls(r, i) : c.cls);
     const kids = c.cell(r, i);
@@ -211,7 +211,7 @@ export function Countdown({
   from?: number;
   go?: string;
   cls?: string;
-}): VNode<any> | null {
+}) {
   const s = Math.ceil(left);
   const show: ComponentChild = s > from ? '' : s > 0 ? String(s) : go;
   return show

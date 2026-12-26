@@ -32,8 +32,8 @@ export function cursor(signal: AbortSignal, moved?: () => void) {
 }
 /**
  * Parts of an element that act as touch buttons, for screens with no room for real ones. `part` is told how far across
- * and down
- * the finger landed, 0 to 1, and names what is there or says nothing. Use what `areas` gives back as a `touch` source.
+ * and down the finger landed, 0 to 1, and names what is there or says nothing. Use what `areas` gives back as a `touch`
+ * source.
  */
 export function areas(zone: HTMLElement, signal: AbortSignal, part: (x: number, y: number) => string | null) {
   const fingers = new Map<number, string>();

@@ -66,7 +66,9 @@ export function later<T, V, O>(
       console.error(e);
       reportError(`${words.name} webgl`, e);
       card.show({
-        words: `${words.name} needs WebGL, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.`,
+        words:
+          `${words.name} needs WebGL, which your browser has turned off or doesn’t have. ` +
+          'Try turning on hardware acceleration, or another browser.',
       });
     }
   }

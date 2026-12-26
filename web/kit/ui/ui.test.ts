@@ -32,8 +32,8 @@ test('a mutated object still counts as changed', () => {
   assert.equal(n, 2);
 });
 test('a meter stays within its ends, and a countdown says nothing early or late', () => {
-  const now = (v: number) => (Meter({ value: v, label: 'Battery' }).props as any)['aria-valuenow'];
+  const now = (v: number) => Meter({ value: v, label: 'Battery' }).props['aria-valuenow'];
   assert.deepEqual([now(-1), now(0.456), now(9), now(NaN)], [0, 46, 100, 0]);
-  const says = (left: number, go = '') => (Countdown({ left, go }) as any)?.key;
+  const says = (left: number, go = '') => Countdown({ left, go })?.key;
   assert.deepEqual([says(3.1), says(2.9), says(0.1), says(0), says(0, 'Go!')], [undefined, '3', '1', undefined, 'Go!']);
 });

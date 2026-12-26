@@ -416,12 +416,9 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   /**
    * Numbers go to the thousandth (see `near`): below a pixel however big the board is drawn, and below anything a
-   * countdown
-   * shows. Kept exact: shots, which each screen flies on through walls itself; a lob's time left, which flings it
-   * across the
-   * map; a ghost's charge, which picks the square its lob is aimed at. Each player's own tank goes exact in `viewFor`,
-   * as
-   * that is what their screen predicts from. view.test.ts holds all of this.
+   * countdown shows. Kept exact: shots, which each screen flies on through walls itself; a lob's time left, which
+   * flings it across the map; a ghost's charge, which picks the square its lob is aimed at. Each player's own tank goes
+   * exact in `viewFor`, as that is what their screen predicts from. view.test.ts holds all of this.
    */
   view(): G.View {
     const { settings } = this;

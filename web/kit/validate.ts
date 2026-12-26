@@ -60,16 +60,16 @@ export type Parse<T> = (data: unknown) => T | null;
 /** What a parser makes: `export type Input = Parsed<typeof read>`. */
 export type Parsed<P> = P extends Parse<infer T> ? T : never;
 
-function reader(schema: z.ZodType): Parse<any> {
+function reader<T>(schema: z.ZodType): Parse<T> {
   return data => {
     // Straight to the part that checks. safeParse would also write an error for each bad message, at four times the
     // cost, for nobody to read.
     try {
       const r = schema._zod.run({ value: data, issues: [] }, { async: false });
-      return r instanceof Promise || r.issues.length ? null : r.value;
+      return r instanceof Promise || r.issues.length ? null : (r.value as T);
     } catch {
-      return null;
-    } // only something that didn't come from JSON could
+      return null; // only something that didn't come from JSON could
+    }
   };
 }
 const plain = (data: unknown): data is Record<string, unknown> =>
@@ -80,17 +80,20 @@ const plain = (data: unknown): data is Record<string, unknown> =>
  * slow.
  */
 export function message<S extends Shape>(shape: S): Parse<Out<S>> {
-  const read = reader(z.object(shape));
+  const read = reader<Out<S>>(z.object(shape));
   return data => (plain(data) ? read(data) : null);
 }
+type OneOf<M extends Record<string, Shape>> = {
+  [A in keyof M & string]: Out<{ a: z.ZodLiteral<A> } & M[A]>;
+}[keyof M & string];
 /** Several kinds, told apart by `a`. Only the one it claims to be is tried. */
-export function messages<M extends Record<string, Shape>>(
-  kinds: M,
-): Parse<{ [A in keyof M & string]: Out<{ a: z.ZodLiteral<A> } & M[A]> }[keyof M & string]> {
-  const by = new Map(Object.entries(kinds).map(([a, shape]) => [a, reader(z.object({ a: z.literal(a), ...shape }))]));
+export function messages<M extends Record<string, Shape>>(kinds: M): Parse<OneOf<M>> {
+  const readers = new Map(
+    Object.entries(kinds).map(([a, shape]) => [a, reader<OneOf<M>>(z.object({ a: z.literal(a), ...shape }))]),
+  );
   return data => {
     try {
-      return plain(data) ? (by.get(data.a as string)?.(data) ?? null) : null;
+      return plain(data) ? (readers.get(data.a as string)?.(data) ?? null) : null;
     } catch {
       return null;
     }

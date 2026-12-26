@@ -41,5 +41,7 @@ export function outcome(
   }: Words = {},
 ) {
   const [a, b, ...more] = names.filter(Boolean);
-  return a === undefined ? none : b === undefined ? win(a) : !more.length ? pair(a, b) : tie(more.length + 2);
+  if (a === undefined) return none;
+  if (b === undefined) return win(a);
+  return more.length ? tie(more.length + 2) : pair(a, b);
 }

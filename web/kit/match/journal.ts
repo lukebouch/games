@@ -1,8 +1,6 @@
 // A match's journal (Match.journal): everything that happened, one JSON object a line, to work out afterwards how it
-// went.
-// Each line has `t`, seconds since the match began, and `k`, what kind of line it is. The first line is `match`, and
-// carries
-// `legend`: what each kind means, so that whoever reads the file needs nothing else.
+// went. Each line has `t`, seconds since the match began, and `k`, what kind of line it is. The first line is
+// `match`, and carries `legend`: what each kind means, so that whoever reads the file needs nothing else.
 import { TICK } from '../../shared/protocol.ts';
 import { clamp } from '../math.ts';
 

@@ -5,9 +5,8 @@ import { el, same, show } from './dom.ts';
 const KEY = '[data-focus]';
 /**
  * A Preact part of the page. `draw` turns plain data into elements, and only runs when the data has changed. Keep
- * functions out
- * of the data: they don't count as a change, so `draw` should reach for them itself. It is gone when the game leaves
- * the screen.
+ * functions out of the data: they don't count as a change, so `draw` should reach for them itself. It is gone when the
+ * game leaves the screen.
  */
 export function mount<D>(
   into: HTMLElement,

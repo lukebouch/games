@@ -18,10 +18,10 @@ game.client({ art, tutorial(settings), open(ctx: Context<Settings, Input>): Scre
 deliver(game, match, id, data): void   // what the room does with an input: parse, then match.input unless it was null
 ```
 
-1. `input.ts` (server): `export const read = V.messages({...}); export type Input = V.Parsed<typeof read>;`
+1. `input.ts` (server): `export const read = messages({...}); export type Input = Parsed<typeof read>;`
 2. `rules.ts`: `import type { Input } from './input.ts'` and `export const GAME = defineGame<Settings, View, Own, Input>(INFO)`. Own is `null` if there is no `viewFor`.
-3. `match.ts`: `class X implements GameMatch<G.View, G.Own, G.Input>` with `input(id, i: G.Input)`, and `export const x = G.GAME.server({ input: read, start: ctx => new X(ctx) })`. Delete the hand checks, but keep every check against the state of the match.
-4. `client.ts`: `export const x = G.GAME.client({ art, tutorial, open })`, with `open(ctx: Context<G.Settings, G.Input>)`.
+3. `match.ts`: `class MoonRaceMatch implements GameMatch<View, Own, Input>` with `input(id, i: Input)`, and `export const moonRace = GAME.server({ input: read, start: ctx => new MoonRaceMatch(ctx) })`. Leave out checks of what `read` has checked, but keep every check against the state of the match.
+4. `client.ts`: `export const moonRace = GAME.client({ art, tutorial, open })`, with `open(ctx: Context<Settings, Input>)`.
 
 - Only `match.ts` imports `read`. Everything else has `import type`, or Zod ends up on the page.
 - `rules.ts` must export `INFO` and load without the DOM: the build runs it to make the manifest.

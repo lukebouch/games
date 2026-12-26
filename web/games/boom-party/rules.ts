@@ -252,8 +252,7 @@ export type View = {
 };
 /**
  * `ack`: the last of their inputs that was used. `me`: their tank or ghost as the match has it, while it can move,
- * which is
- * what their screen predicts from. Everyone's view has it only to the thousandth.
+ * which is what their screen predicts from. Everyone's view has it only to the thousandth.
  */
 export type Own = { ack: number; me: (Body & { reload: number }) | null };
 /** What is held. No aim points the turret straight ahead. */

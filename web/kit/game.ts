@@ -60,10 +60,16 @@ export function defineGame<Settings extends AnySettings, View, Own, Input>(
 ): Game<Settings, View, Own, Input> {
   return {
     info,
-    server: ({ input, start, wire, prepare }) => ({
+    server: <M extends GameMatch<View, Own, Input>>({
+      input,
+      start,
+      wire,
+      prepare,
+    }: ServerHalf<Settings, View, Own, Input, M>): ParsedGame<M> => ({
       info,
       parse: input,
-      start: ctx => start(ctx as typeof ctx & { settings: Settings }) as any,
+      // Its `input` takes only what `parse` let through, which the room's Match can't say.
+      start: ctx => start(ctx as typeof ctx & { settings: Settings }) as unknown as M & Match,
       ...(wire && { wire }),
       ...(prepare && { prepare: s => prepare(s as Settings) }),
     }),

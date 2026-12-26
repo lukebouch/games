@@ -242,7 +242,10 @@ test(
     } finally {
       feed.abort();
       for (const ws of sockets) ws.terminate();
+      // It writes to its folder as it goes.
+      const gone = once(child, 'exit');
       child.kill();
+      await gone;
       rmSync(t.top, { recursive: true, force: true });
     }
   },

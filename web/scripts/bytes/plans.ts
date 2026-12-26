@@ -2,6 +2,7 @@
 import type { ClientMsg } from '../../shared/protocol.ts';
 import * as PB from '../../games/paintball/protocol.ts';
 import * as SD from '../../games/splashdown/fight/messages.ts';
+import * as DD from '../../games/doodle-dash/rules.ts';
 import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
@@ -68,6 +69,35 @@ function paintballer(random: () => number): Script {
   };
 }
 
+/** Takes the first word offered, scribbles strokes of a second or so while it is their turn to draw, sent as often as the client sends them, and otherwise guesses wrong now and then. */
+function doodler(random: () => number): Script {
+  const send = (data: DD.Input) => input(data), guess = sometimes(random, 1 / s(4)), pen = sometimes(random, 0.75, s(1));
+  let id = 0, down = false, asked = false, odd = false, x = 0, y = 0, turn = 0, c = 0, w = 0;
+  return {
+    tick(p: Page) {
+      const v = p.view as DD.View | null, own = p.own as DD.Own | null;
+      if (!v) return null;
+      if (v.phase !== 'choose') asked = false;
+      else if (own?.choices?.length && !asked) { asked = true; return send({ a: 'pick', i: 0 }); }
+      if (v.phase !== 'play') return null;
+      if (v.drawer !== p.id) return guess() ? send({ a: 'guess', text: `scribble ${Math.floor(random() * 100)}` }) : null;
+      const was = down;
+      down = pen();
+      if (!down) return null;
+      if (!was) { id++; x = random() * DD.CANVAS_W; y = random() * DD.CANVAS_H; turn = random() * 6.28; c = 1 + Math.floor(random() * (DD.PALETTE.length - 1)); w = Math.floor(random() * DD.WIDTHS.length); }
+      odd = !odd;
+      if (odd) return null;
+      const at: number[] = [];
+      for (let i = 0; i < 2; i++) {
+        turn += (random() - 0.5) * 0.8;
+        x = Math.max(0, Math.min(DD.CANVAS_W - 1, x + Math.cos(turn) * 8)); y = Math.max(0, Math.min(DD.CANVAS_H - 1, y + Math.sin(turn) * 8));
+        at.push(Math.round(x), Math.round(y));
+      }
+      return send({ a: 'draw', id, c, w, p: at });
+    },
+  };
+}
+
 /** Each game's plan, in the order of games/server.ts. A person's script is what their browser sends: fed to the room unless `away`, and counted as what goes up either way. */
 export const PLANS: Plan[] = [
   {
@@ -101,5 +131,15 @@ export const PLANS: Plan[] = [
     how: '1 person whose connection drops at the start, so a robot plays them, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
     away: true,
     script: r => { const m = wander(r); let look = 0; return every(phase('play'), seq => { const w = m(); return { seq, dx: w.dx, dy: w.dy, hit: r() < 0.1, alt: false, jump: r() < 0.01, look: look += (r() - 0.5) * 0.1, pitch: -0.1, slot: 0, deal: 0 }; }); },
+  },
+  {
+    game: 'doodle-dash', settings: { robots: 5 }, people: 3,
+    how: '3 people with scripted browsers (the first draws all along, the others guess wrong now and then) and 5 robots who guess: all 8 seats.',
+    script: doodler,
+  },
+  {
+    game: 'tanks-rebirth', settings: { mode: 1, rounds: 7, robots: 7 }, people: 1,
+    how: '1 person with a scripted browser (wanders, fires, lays mines) and 7 robots: all 8 seats, Versus, first to 7 so that the match lasts.',
+    script: r => { const m = wander(r), f = sometimes(r, 0.05, 4), n = sometimes(r, 0.005); return every(phase('play'), seq => ({ seq, ...m(), aim: Math.round(Math.sin(seq / 90 + r() * 0.1) * 3140) / 1000, fire: f(), mine: n() })); },
   },
 ];

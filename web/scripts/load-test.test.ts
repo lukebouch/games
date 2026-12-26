@@ -38,6 +38,8 @@ test('rooms take turns at what is otherwise drawn by lot, among those with seats
 
 for (const game of games) test(`${game.info.id}: what players send is taken, run and answered`, () => {
   const t = testMatch(game, 2, settingsFor(game.info, 0, 2, game.info.id === 'splashdown' ? { fill: 1 } : {})), scripts = [1, 2].map(i => scriptFor(game.info.id, dice(i)));
+  // Where controls carry no number, `ack` is how many of theirs have been run.
+  const counted = [0, 0];
   let sent = 0, acked = 0, shots = 0;
   // Until enough has been seen. Finding someone to shoot at takes as long as it takes.
   for (let i = 0; i < 7200 && !t.over && (acked <= 100 || (game.info.id === 'paintball' && !shots)); i++) {
@@ -49,7 +51,7 @@ for (const game of games) test(`${game.info.id}: what players send is taken, run
         const said = scripts[n].tick!(page);
         if (said?.t !== 'input') continue;
         assert.ok(game.parse!(said.data), JSON.stringify(said.data));
-        sent = Math.max(sent, seqOf(said.data)!);
+        sent = Math.max(sent, seqOf(said.data) ?? ++counted[n]);
         t.input(id, said.data);
       }
     }

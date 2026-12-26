@@ -40,7 +40,7 @@ import { island, isIsland } from './island.ts';
 import { Journal } from './journal.ts';
 import { openIsland, type Opened } from './opening.ts';
 import { pals } from './pals/server.ts';
-import { jumper, plainly, type Part, type Spot } from './parts.ts';
+import { type Host, jumper, plainly, type Part, type Spot } from './parts.ts';
 import { LOOT } from './places.ts';
 import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import { Crew } from './robots/crew.ts';
@@ -173,7 +173,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.long = ticksOf(this.flight);
     this.day = dayFor(settings.twist, rnd);
     this.finds = new Finds(this, findsFor(this.world, this.day, rnd));
-    const host = hostOf(this);
+    const host = this.host();
     this.opened = openIsland(host, {
       island: isIsland(field) ? field : null,
       world: this.world,
@@ -189,7 +189,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.parts = this.opened.parts;
     // The small animals that take to people find room among everything else, and are the last that G is for.
     this.parts = [...this.parts, pals(host, this.opened.taken, this.opened.herds)];
-    this.barrage.marks.prepare();
+    this.marks.prepare();
     for (const p of shuffle([...this.players], rnd)) this.takeOff(p);
     this.lookOut();
     this.diary = new Journal(this);
@@ -226,6 +226,17 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   }
   get sentries() {
     return this.barrage.sentries.list;
+  }
+  get marks() {
+    return this.barrage.marks;
+  }
+  /** Leaves a mark on the island, and tells everyone of it. */
+  mark(paint: K.Paint) {
+    this.barrage.mark(paint);
+  }
+  /** What the parts of the island may do in this match. */
+  host(): Host {
+    return hostOf(this);
   }
   /** People are all on one of the two sides. */
   get together() {
@@ -648,10 +659,10 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const { telling, barrage } = this;
     const fight = fightOf(this, this.ctx.music.now());
     const flight = flightView(this);
-    if (telling.full) fight.full = telling.before(barrage.marks, barrage.balls);
+    if (telling.full) fight.full = telling.before(this.marks, barrage.balls);
     for (const p of this.players) p.fired = false;
     fight.events = telling.take(this.ticks);
-    barrage.marks.tell();
+    this.marks.tell();
     return Object.assign({ ...fight, ...flight, ...this.finds.view() }, ...this.parts.map(q => q.view())) as View;
   }
   viewFor(id: number): Own {

@@ -99,7 +99,7 @@ export class Barrage extends AnyBarrage<Player, Gun, Odd, GunSpec> {
     super.burst(p, n, how);
     for (const q of this.m.having('boom')) q.boom(p, sent(n), how.reach);
   }
-  protected override mark(paint: Paint<Odd>, quiet = false) {
+  override mark(paint: Paint<Odd>, quiet = false) {
     for (const q of this.m.having('painted')) q.painted(paint.by, paint.at, paint.n);
     super.mark(paint, quiet);
   }

@@ -359,7 +359,7 @@ export abstract class Barrage<
     }
   }
   /** Leaves a mark. `quiet` is part of a blast. */
-  protected mark(paint: Paint<Odd>, quiet = false) {
+  mark(paint: Paint<Odd>, quiet = false) {
     this.marks.add(paint);
     this.m.say({ e: 'paint', ...paint, ...(quiet ? { quiet: 1 as const } : {}) });
   }

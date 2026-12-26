@@ -427,7 +427,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
     });
   }
 
-  private kill(p: Player, by: number, shot = false) {
+  kill(p: Player, by: number, shot = false) {
     p.lives--;
     const killer = by === p.id ? undefined : this.players.find(by);
     if (killer) killer.kills++;
@@ -439,7 +439,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
     this.say({ e: 'dead', id: p.id, by, shot });
   }
 
-  private apply(p: Player, i: Control) {
+  apply(p: Player, i: Control) {
     const pressed = i.a && !p.held;
     if (p.life === 'alive') this.drive(p, i, pressed);
     else if (p.life === 'ghost') this.ride(p, i, pressed);
@@ -493,7 +493,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
     p.cooldown = this.settings.lobs * (this.standing().length <= 2 ? 2 : 1);
   }
 
-  private place(cell: number, owner: number, color: number, ghost: boolean) {
+  place(cell: number, owner: number, color: number, ghost: boolean) {
     this.bombs.push({
       id: this.nextId++,
       color,

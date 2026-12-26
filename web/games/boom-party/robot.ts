@@ -41,6 +41,15 @@ type Bomb = { cell: number; range: number; fuse: number; owner: number; ghost: b
 type Burn = { t: number; for: number; owner: number };
 type Burns = Map<number, Burn[]>;
 type Route = { cells: Map<number, number>; back: Map<number, number> }; // seconds until each, and the square before it
+/** What a robot has to go on when it decides where to drive. */
+type Outlook = {
+  here: number;
+  routes: Route;
+  /** The squares it can get to and stay on, and the seconds until each. */
+  open: [cell: number, seconds: number][];
+  /** Whether it could drop a bomb right now. */
+  ready: boolean;
+};
 type Brain = {
   wait: number;
   path: number[];
@@ -74,6 +83,23 @@ export type Doing =
 const IDLE: Control = { dx: 0, dy: 0, a: false, f: false, aim: null };
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+const newBrain = (p: Player, react: number): Brain => ({
+  wait: Math.random() * react,
+  path: [],
+  pause: 0.5 + Math.random(),
+  a: false,
+  shot: null,
+  slip: 0,
+  aim: p.aim,
+  seen: 0,
+  rest: 0,
+  spot: -1,
+  lob: 0,
+  life: p.life,
+  doing: 'start',
+  after: [],
+});
+
 export class Crew {
   private m: BoomMatch;
   private skill: (typeof SKILLS)[number];
@@ -86,26 +112,7 @@ export class Crew {
   /** What a robot holds this tick. */
   control(p: Player): Control {
     let b = this.brains.get(p.id);
-    if (!b)
-      this.brains.set(
-        p.id,
-        (b = {
-          wait: Math.random() * this.skill.react,
-          path: [],
-          pause: 0.5 + Math.random(),
-          a: false,
-          shot: null,
-          slip: 0,
-          aim: p.aim,
-          seen: 0,
-          rest: 0,
-          spot: -1,
-          lob: 0,
-          life: p.life,
-          doing: 'start',
-          after: [],
-        }),
-      );
+    if (!b) this.brains.set(p.id, (b = newBrain(p, this.skill.react)));
     if (b.life !== p.life) Object.assign(b, { life: p.life, wait: 0, path: [], shot: null, seen: 0, spot: -1 });
     if (p.life === 'ghost') return this.haunt(p, b);
     if (p.life !== 'alive') return IDLE;
@@ -324,9 +331,10 @@ export class Crew {
 
     // Nothing but squares that stay safe are worth stopping on.
     const open = [...r.cells].filter(([c, t]) => safe(c, t));
+    const outlook = { here, routes: r, open, ready };
     const floor = this.distances(goals, Infinity);
-    if (floor.has(here) || (!settings.boxes && map[goals[0]] === FLOOR)) this.chase(p, b, here, r, open, floor);
-    else this.dig(p, b, here, r, open, this.distances(goals, BRICK), ready);
+    if (floor.has(here) || (!settings.boxes && map[goals[0]] === FLOOR)) this.chase(b, outlook, floor);
+    else this.dig(p, b, outlook, this.distances(goals, BRICK));
   }
 
   private drop(b: Brain, path: number[]) {
@@ -359,7 +367,7 @@ export class Crew {
     return good;
   }
 
-  private chase(p: Player, b: Brain, here: number, r: Route, open: [number, number][], floor: Map<number, number>) {
+  private chase(b: Brain, { here, routes, open }: Outlook, floor: Map<number, number>) {
     const pick = () => {
       const o = open[Math.floor(Math.random() * open.length)];
       return o ? o[0] : here;
@@ -369,7 +377,7 @@ export class Crew {
     const gap = floor.get(here) ?? Infinity;
     if (b.spot < 0 && (!this.m.settings.bombs ? gap < 7 : gap < 2 && Math.random() < 0.5)) b.spot = pick();
     if (b.spot >= 0) {
-      b.path = this.follow(r, b.spot);
+      b.path = this.follow(routes, b.spot);
       b.doing = 'roam';
       return;
     }
@@ -382,20 +390,12 @@ export class Crew {
         bestD = d;
       }
     }
-    b.path = this.follow(r, best);
+    b.path = this.follow(routes, best);
     b.doing = 'chase';
   }
 
   /** Bombs through whatever bricks are on the cheapest way there. */
-  private dig(
-    p: Player,
-    b: Brain,
-    here: number,
-    r: Route,
-    open: [number, number][],
-    far: Map<number, number>,
-    ready: boolean,
-  ) {
+  private dig(p: Player, b: Brain, { here, routes, open, ready }: Outlook, far: Map<number, number>) {
     const { grid, map, settings, bombs } = this.m;
     const step = 1 / settings.speed;
     if (!settings.bombs) {
@@ -424,7 +424,7 @@ export class Crew {
       const way = this.escape(p, c);
       if (!way) continue;
       if (c !== here) {
-        b.path = this.follow(r, c);
+        b.path = this.follow(routes, c);
         b.doing = 'dig';
       } else if (ready) {
         this.drop(b, way);

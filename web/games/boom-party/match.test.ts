@@ -16,6 +16,7 @@ import {
   SPEED_UP,
   TANK_RADIUS,
   defaults,
+  type Control,
   type Settings,
 } from './rules.ts';
 import { boomParty, type BoomMatch } from './match.ts';
@@ -126,7 +127,7 @@ test('flooding inputs cannot make a tank faster than real time', () => {
   }
   assert.ok(p.inbox.ack <= seq);
   let applied = 0;
-  (room as any).apply = () => applied++;
+  room.apply = () => applied++;
   for (let t = 0; t < 120; t++) {
     for (let k = 0; k < 10; k++) input(p.id, { seq: ++seq, dx: 0, dy: 0, a: false });
     room.tick();
@@ -239,7 +240,7 @@ test('a reconnecting player is sent the map again and their inputs restart; a la
 
 test('junk from a browser is ignored', () => {
   const { ps, input } = setup(2);
-  const queue = () => (ps[0].inbox as any).queue;
+  const queue = () => (ps[0].inbox as unknown as { queue: { seq: number; k: Control }[] }).queue;
   for (const junk of [null, undefined, 'x', 5, [], {}, { seq: 'a' }, { seq: 1.5 }]) input(1, junk);
   input(99, { seq: 1, dx: 1, dy: 0, a: true });
   assert.equal(queue().length, 0);
@@ -312,7 +313,7 @@ test('a bomb sets off every bomb in its blast, and those set off theirs, all at 
     const { room, ps } = range(2);
     const { W } = room.grid;
     const row = 8 * W;
-    for (const x of cols) (room as any).place(row + x, ps[0].id, 0, false);
+    for (const x of cols) room.place(row + x, ps[0].id, 0, false);
     room.bombs.find(b => b.cell === row)!.fuse = 0.01;
     room.tick();
     assert.deepEqual(
@@ -325,7 +326,7 @@ test('a bomb sets off every bomb in its blast, and those set off theirs, all at 
 test('a shot sets off the bomb it hits right away and is used up', () => {
   for (const ghost of [false, true]) {
     const { room, ps, shoot } = range(2);
-    (room as any).place(6 * room.grid.W, ps[1].id, 1, ghost);
+    room.place(6 * room.grid.W, ps[1].id, 1, ghost);
     shoot(ps[0], Math.PI / 2);
     for (let i = 0; i < 60 && room.shots.length; i++) room.tick();
     assert.equal(room.bombs.length, 0);
@@ -340,8 +341,8 @@ test('a shot sets off the bomb it hits right away and is used up', () => {
 test('a tank on top of a bomb can shoot away from it, and shots beside a bomb pass it', () => {
   const { room, ps, shoot } = range(2);
   const { W } = room.grid;
-  (room as any).place(0, ps[0].id, 0, false);
-  (room as any).place(4 * W + 1, ps[0].id, 0, false);
+  room.place(0, ps[0].id, 0, false);
+  room.place(4 * W + 1, ps[0].id, 0, false);
   shoot(ps[0], Math.PI / 2);
   run(room, 0.5);
   assert.equal(room.bombs.length, 2);
@@ -353,7 +354,7 @@ test('a wall between two bombs stops the chain', () => {
   const { W } = room.grid;
   const row = 8 * W;
   room.map[row + 1] = BOX;
-  for (const x of [0, 2]) (room as any).place(row + x, ps[0].id, 0, false);
+  for (const x of [0, 2]) room.place(row + x, ps[0].id, 0, false);
   room.bombs[0].fuse = 0.01;
   room.tick();
   assert.deepEqual(
@@ -370,7 +371,7 @@ test('with bombs off, a match is only shooting, whatever the other settings say'
   input(ps[0].id, { seq: 1e6, dx: 0, dy: 0, a: false, f: true, aim: 0 });
   room.tick();
   assert.equal(room.shots.length, 1);
-  (room as any).kill(ps[0], 0);
+  room.kill(ps[0], 0);
   room.shots = [];
   run(room, 2);
   assert.equal(ps[0].life, 'spectator');
@@ -387,7 +388,7 @@ test('with lives to spare, a tank comes back shielded somewhere safe, and only i
   for (let k = 0; k < 20; k++) {
     const { room, ps } = setup(3, { lives: 2 });
     const p = ps[0];
-    (room as any).kill(p, ps[1].id);
+    room.kill(p, ps[1].id);
     run(room, 1.4);
     assert.equal(p.life, 'dying');
     run(room, 0.2);
@@ -397,7 +398,7 @@ test('with lives to spare, a tank comes back shielded somewhere safe, and only i
     const c = room.grid.cellOf(p.x, p.y);
     assert.equal(room.map[c], FLOOR);
     assert.ok(Math.max(...room.grid.flood(c, n => room.map[n] === FLOOR).values()) > room.settings.blast);
-    (room as any).kill(p, 0);
+    room.kill(p, 0);
     run(room, 2);
     assert.equal(p.life, 'ghost');
     assert.equal(room.phase.name, 'play');
@@ -406,20 +407,20 @@ test('with lives to spare, a tank comes back shielded somewhere safe, and only i
 
 test('a tank about to come back keeps the match going, and can still win it', () => {
   const { room, ps } = setup(2, { lives: 2 });
-  (room as any).kill(ps[0], 0);
-  (room as any).kill(ps[1], 0);
+  room.kill(ps[0], 0);
+  room.kill(ps[1], 0);
   run(room, 3);
   assert.equal(room.phase.name, 'play');
-  (room as any).kill(ps[0], 0);
-  (room as any).kill(ps[1], 0);
+  room.kill(ps[0], 0);
+  room.kill(ps[1], 0);
   run(room, 1.1);
   assert.equal(room.phase.name, 'over');
   assert.equal(room.winner, 0);
 
   const next = setup(2, { lives: 2 });
   next.ps[0].lives = 1;
-  (next.room as any).kill(next.ps[0], 0);
-  (next.room as any).kill(next.ps[1], 0);
+  next.room.kill(next.ps[0], 0);
+  next.room.kill(next.ps[1], 0);
   run(next.room, 1.1);
   assert.equal(next.room.winner, next.ps[1].id);
 });
@@ -428,7 +429,7 @@ test('kills count for whoever made them, but not your own death', () => {
   const { room, ps, shoot } = range(4);
   shoot(ps[0], 0);
   run(room, 0.6);
-  (room as any).kill(ps[2], ps[2].id);
+  room.kill(ps[2], ps[2].id);
   assert.deepEqual(
     room.view().players.map(p => p.kills),
     [1, 0, 0, 0],
@@ -439,7 +440,7 @@ test('a shield stops blasts and shots until its tank shoots', () => {
   const { room, ps, shoot } = range(3);
   ps[1].shield = 2;
   shoot(ps[0], 0);
-  (room as any).place(room.grid.cellOf(ps[1].x, ps[1].y), ps[2].id, 2, false);
+  room.place(room.grid.cellOf(ps[1].x, ps[1].y), ps[2].id, 2, false);
   room.bombs[0].fuse = 0.01;
   run(room, 0.6);
   assert.equal(ps[1].life, 'alive');

@@ -15,19 +15,41 @@ const EVERY = Math.round(0.5 / TICK);
 
 const LEGEND = {
   about:
-    "One Boom Party match. The map is a grid of squares. Positions are in squares, [x, y], from the top left corner, x going right and y going down, so a square's middle is at its column and row plus 0.5. A square on its own is [column, row]. Angles are radians: 0 points right, and they grow toward down. Times are seconds. Robots have negative ids.",
+    'One Boom Party match. The map is a grid of squares. Positions are in squares, [x, y], from the top ' +
+    "left corner, x going right and y going down, so a square's middle is at its column and row plus 0.5. " +
+    'A square on its own is [column, row]. Angles are radians: 0 points right, and they grow toward down. ' +
+    'Times are seconds. Robots have negative ids.',
   match:
-    "This line: the settings in effect, the map's size and its squares at the start (one string a row: . floor, b brick, S steel), and who played, where each started.",
+    "This line: the settings in effect, the map's size and its squares at the start (one string a row: . " +
+    'floor, b brick, S steel), and who played, where each started.',
   go: 'The countdown is over and play starts.',
-  at: "Every half second of play: everyone, the bombs down and the bricks left. life: alive, dying (just hit), ghost (out, riding the rim and lobbing bombs) or spectator (out for good). lives counts the one they are on. shield is seconds of it left; reload is seconds until the turret can fire; cooldown is a ghost's seconds until it can lob. Bombs: whose, where, seconds of fuse left, and ghost for a lobbed one.",
-  mind: "A robot changed what it is about. doing: flee (to a square no blast will reach), cornered (nowhere is safe, so it puts it off), idle (nobody left to go after), bomb (dropped a bomb to catch after, the ids of those it means to get), chase (driving toward the nearest foe), roam (off to a spot for a while, so as not to sit by someone it can't bomb), dig (going to where a bomb would open the way to a foe), brick (dropped a bomb on bricks in the way), wait (for its bombs to go off, or to be able to drop another), haunt (a ghost riding the rim toward after, to lob at them). to is the square it is heading for; aiming means it has a shot lined up.",
-  drop: 'A bomb put down: whose, on what square, and its reach in squares. ghost: lobbed by a ghost, which breaks no bricks.',
+  at:
+    'Every half second of play: everyone, the bombs down and the bricks left. life: alive, dying (just ' +
+    'hit), ghost (out, riding the rim and lobbing bombs) or spectator (out for good). lives counts the ' +
+    'one they are on. shield is seconds of it left; reload is seconds until the turret can fire; cooldown ' +
+    "is a ghost's seconds until it can lob. Bombs: whose, where, seconds of fuse left, and ghost for a " +
+    'lobbed one.',
+  mind:
+    'A robot changed what it is about. doing: flee (to a square no blast will reach), cornered (nowhere ' +
+    'is safe, so it puts it off), idle (nobody left to go after), bomb (dropped a bomb to catch after, ' +
+    'the ids of those it means to get), chase (driving toward the nearest foe), roam (off to a spot for a ' +
+    "while, so as not to sit by someone it can't bomb), dig (going to where a bomb would open the way to " +
+    'a foe), brick (dropped a bomb on bricks in the way), wait (for its bombs to go off, or to be able to ' +
+    'drop another), haunt (a ghost riding the rim toward after, to lob at them). to is the square it is ' +
+    'heading for; aiming means it has a shot lined up.',
+  drop:
+    'A bomb put down: whose, on what square, and its reach in squares. ghost: lobbed by a ghost, which ' +
+    'breaks no bricks.',
   lob: 'A ghost threw a bomb from the rim, to land on a square.',
   shot: 'A turret fired: whose, from where, and at what angle.',
   boom: 'A bomb went off: whose, where, how many squares it burned and how many bricks it broke.',
-  out: "Someone was hit: by whom (themselves if by is on), with a bomb's blast or a shot, where, and how many lives they have left. What each robot of the two was about just then.",
+  out:
+    "Someone was hit: by whom (themselves if by is on), with a bomb's blast or a shot, where, and how " +
+    'many lives they have left. What each robot of the two was about just then.',
   life: 'Someone came back (alive, with a shield), turned into a ghost, or was out for good (spectator).',
-  over: 'Play stopped: winner is the last tank standing, or the one ahead when time ran out; 0 means nobody won. why: last (one or none standing) or time.',
+  over:
+    'Play stopped: winner is the last tank standing, or the one ahead when time ran out; 0 means nobody ' +
+    'won. why: last (one or none standing) or time.',
   ...comings({ join: 'A person joined, to wait for the next match, or came back.' }),
   end: "The result, and everyone's lives left and kills.",
 };

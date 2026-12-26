@@ -82,7 +82,7 @@ test('a robot gets out of the way of a bomb', () => {
     m.map.fill(FLOOR);
     Object.assign(r, m.grid.center(5 * m.grid.W + 9));
     Object.assign(m.players.find(1)!, m.grid.center(0));
-    (m as any).place(m.grid.cellOf(r.x, r.y), 1, 0, false);
+    m.place(m.grid.cellOf(r.x, r.y), 1, 0, false);
     t.run(m.settings.fuse + 0.5);
     assert.equal(r.life, 'alive');
   }
@@ -109,7 +109,7 @@ test('robots haunt the rim and lob', () => {
   const [r] = m.players.robots;
   for (const q of m.players.list) q.shield = 999;
   r.shield = 0;
-  (m as any).kill(r, 0);
+  m.kill(r, 0);
   let lobbed = false;
   for (let i = 0; i < 1800 && !lobbed; i++) {
     t.tick();
@@ -127,7 +127,7 @@ test('a robot can win, by name, and a latecomer waits without sharing its color'
   assert.equal(m.players.find(late.id)!.life, 'spectator');
   assert.notEqual(robot.color, late.color);
   for (const p of m.players.list) {
-    if (p !== robot && p.life === 'alive') (m as any).kill(p, 0);
+    if (p !== robot && p.life === 'alive') m.kill(p, 0);
   }
   finish(t);
   t.until(q => q.result !== null);

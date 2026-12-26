@@ -86,8 +86,10 @@ function bites(w: World, q: Drive, sea: Surface | null, wet: boolean): number {
   return clamp((depth - 0.3) / 1.6, 0.3, 1);
 }
 
-/** What was found under it, this tick: at how many of the four places it is dry, at how many of those on something built,
- * how open the water is, from 0 to 4, and which way the water lies. */
+/**
+ * What was found under it, this tick: at how many of the four places it is dry, at how many of those on something built,
+ * how open the water is, from 0 to 4, and which way the water lies.
+ */
 const found = { dry: 0, built: 0, open: 0, x: 0, z: 0 };
 /** How high its middle is held at a place under it by the water, or by the ground under its keel. */
 function lift({ w, q, tide }: Going, across: number, ahead: number, shore: number, dock: number): number {

@@ -5,24 +5,26 @@ import { TICK } from '../../../shared/protocol.ts';
 import { CROUCH, JUMP, type Control } from '../../../engine/control.ts';
 import { cast, groundAt, slide, sunk, waterAt, type World } from '../../../engine/world.ts';
 
-/** `s` is how fast it goes the way it faces, and `x`, `y`, `z` its feet. */
 export type Gull = {
+  /** Where its feet are, and how fast it moves. */
   x: number;
   y: number;
   z: number;
   vx: number;
   vy: number;
   vz: number;
-  s: number;
+  /** How fast it goes the way it faces. */
+  speed: number;
   /** On its feet, or afloat. */
   down: boolean;
   /** Swimming beneath the surface. */
   under: boolean;
   /** Flapping rather than gliding. */
-  flap: boolean;
-  /** Ticks more of falling head over heels, after paint hit it, and ticks until it can land again after taking off. */
+  flaps: boolean;
+  /** Ticks more of falling head over heels, after paint hit it. */
   dizzy: number;
-  up: number;
+  /** Ticks until it can land again after taking off. */
+  rising: number;
 };
 /** Half as wide, and as high, as it is for bumping into things. */
 const HALF = 0.22;
@@ -56,8 +58,9 @@ const BUOY = 1.6;
 const PLUNGE = 16;
 /** Going up faster than this it bursts out into the air rather than stop at the top. */
 const LEAP = 3;
-/** Ticks it tumbles for when hit. */
+/** Ticks it tumbles for when hit, and that it climbs for whenever it takes off. */
 export const DIZZY = 70;
+const RISES = 30;
 
 export const hatch = (x: number, y: number, z: number): Gull => ({
   x,
@@ -66,12 +69,12 @@ export const hatch = (x: number, y: number, z: number): Gull => ({
   vx: 0,
   vy: 7,
   vz: 0,
-  s: 8,
+  speed: 8,
   down: false,
   under: false,
-  flap: true,
+  flaps: true,
   dizzy: 0,
-  up: 30,
+  rising: RISES,
 });
 
 /**
@@ -107,7 +110,7 @@ function roof(w: World, { x, y, z }: Gull): number | null {
 function dives(w: World, g: Gull, k: Control, top: number) {
   if (
     g.dizzy ||
-    (g.up && !g.down) ||
+    (g.rising && !g.down) ||
     k.b & JUMP ||
     !within(w, g.x, g.z) ||
     !sunk(w, g.x, top - DEEP, g.z) ||
@@ -120,152 +123,191 @@ function dives(w: World, g: Gull, k: Control, top: number) {
 
 /** One tick of its controls, which must be tidy. */
 export function fly(w: World, g: Gull, k: Control) {
+  g.flaps = false;
+  if (g.rising) g.rising--;
+  if (g.under) swims(g, k);
+  else if (g.dizzy) tumbles(g);
+  else if (g.down && !(k.b & JUMP)) hops(g, k);
+  else soars(g, k);
+  turnsBack(w, g);
+  const dy = g.vy * TICK;
+  const isStopped = moves(w, g, dy);
+  if (g.under) staysIn(w, g, isStopped);
+  else settles(w, g, k, isStopped, isStopped && dy < 0);
+}
+
+// ---- Where its controls send it
+/** It swims the way it faces, wings and all, and bobs up like a cork when it stops. */
+function swims(g: Gull, k: Control) {
+  if (g.dizzy) g.dizzy--;
+  const on = g.dizzy ? 0 : k.fwd;
+  const side = g.dizzy ? 0 : k.side;
+  const rise = g.dizzy ? 0 : (k.b & JUMP ? 1 : 0) - (k.b & CROUCH ? 1 : 0);
+  const isIdle = !on && !side && !rise;
+  const sy = Math.sin(k.yaw);
+  const cy = Math.cos(k.yaw);
+  const cp = Math.cos(k.pitch);
+  const vx = -sy * cp * on + cy * side;
+  const vy = Math.sin(k.pitch) * on + rise;
+  const vz = -cy * cp * on - sy * side;
+  const l = SWIM / Math.max(1, Math.hypot(vx, vy, vz));
+  g.vx += (vx * l - g.vx) * 0.07;
+  g.vy += ((isIdle ? BUOY : vy * l) - g.vy) * 0.07;
+  g.vz += (vz * l - g.vz) * 0.07;
+  g.flaps = !isIdle;
+  g.speed = LEAST;
+}
+/** Head over heels, all the way down. */
+function tumbles(g: Gull) {
+  g.dizzy--;
+  g.down = false;
+  g.vx *= 0.98;
+  g.vz *= 0.98;
+  g.vy = Math.max(-18, g.vy - DROP * TICK);
+  g.speed = LEAST;
+}
+/** Hopping about, wherever it faces. */
+function hops(g: Gull, k: Control) {
+  const sy = Math.sin(k.yaw);
+  const cy = Math.cos(k.yaw);
+  const vx = (cy * k.side - sy * k.fwd) * HOP;
+  const vz = (-sy * k.side - cy * k.fwd) * HOP;
+  g.vx += (vx - g.vx) * 0.2;
+  g.vz += (vz - g.vz) * 0.2;
+  g.vy = -4;
+  g.speed = 0;
+}
+/** On the wing, trading height for speed and back, and settling at a speed of its own. */
+function soars(g: Gull, k: Control) {
+  if (g.down) {
+    g.down = false;
+    g.rising = RISES;
+    g.speed = 9;
+    g.vy = 6;
+  }
+  const isJumping = !!(k.b & JUMP);
+  g.flaps = isJumping || k.fwd > 0 || g.rising > 0;
   const sy = Math.sin(k.yaw);
   const cy = Math.cos(k.yaw);
   const sp = Math.sin(k.pitch);
   const cp = Math.cos(k.pitch);
-  const jump = !!(k.b & JUMP);
-  g.flap = false;
-  if (g.up) g.up--;
-  if (g.under) {
-    // It swims the way it faces, wings and all, and bobs up like a cork when it stops.
-    if (g.dizzy) g.dizzy--;
-    const on = g.dizzy ? 0 : k.fwd;
-    const side = g.dizzy ? 0 : k.side;
-    const rise = g.dizzy ? 0 : (jump ? 1 : 0) - (k.b & CROUCH ? 1 : 0);
-    const idle = !on && !side && !rise;
-    const vx = -sy * cp * on + cy * side;
-    const vy = sp * on + rise;
-    const vz = -cy * cp * on - sy * side;
-    const l = SWIM / Math.max(1, Math.hypot(vx, vy, vz));
-    g.vx += (vx * l - g.vx) * 0.07;
-    g.vy += ((idle ? BUOY : vy * l) - g.vy) * 0.07;
-    g.vz += (vz * l - g.vz) * 0.07;
-    g.flap = !idle;
-    g.s = LEAST;
-  } else if (g.dizzy) {
-    g.dizzy--;
-    g.down = false;
-    g.vx *= 0.98;
-    g.vz *= 0.98;
-    g.vy = Math.max(-18, g.vy - DROP * TICK);
-    g.s = LEAST;
-  } else if (g.down && !jump) {
-    // Hopping about, wherever it faces.
-    const vx = (cy * k.side - sy * k.fwd) * HOP;
-    const vz = (-sy * k.side - cy * k.fwd) * HOP;
-    g.vx += (vx - g.vx) * 0.2;
-    g.vz += (vz - g.vz) * 0.2;
-    g.vy = -4;
-    g.s = 0;
-  } else {
-    if (g.down) {
-      g.down = false;
-      g.up = 30;
-      g.s = 9;
-      g.vy = 6;
-    }
-    g.flap = jump || k.fwd > 0 || g.up > 0;
-    // It trades height for speed and back, and settles at a speed of its own.
-    g.s = clamp(g.s + ((g.flap ? FLAP : k.fwd < 0 ? BRAKE : GLIDE) - g.s) * 0.9 * TICK - sp * 15 * TICK, LEAST, MOST);
-    const slow = Math.max(0, 9 - g.s);
-    const lift = jump ? 5 : 0;
-    const vx = -sy * cp * g.s + cy * k.side * 6;
-    const vy = sp * g.s + lift - slow * 0.7;
-    const vz = -cy * cp * g.s - sy * k.side * 6;
-    g.vx += (vx - g.vx) * 0.09;
-    g.vy += (vy - g.vy) * 0.09;
-    g.vz += (vz - g.vz) * 0.09;
-  }
-  // Turned back gently at the edges of all there is.
+  g.speed = clamp(g.speed + (cruising(g, k) - g.speed) * 0.9 * TICK - sp * 15 * TICK, LEAST, MOST);
+  const slow = Math.max(0, 9 - g.speed);
+  const lift = isJumping ? 5 : 0;
+  const vx = -sy * cp * g.speed + cy * k.side * 6;
+  const vy = sp * g.speed + lift - slow * 0.7;
+  const vz = -cy * cp * g.speed - sy * k.side * 6;
+  g.vx += (vx - g.vx) * 0.09;
+  g.vy += (vy - g.vy) * 0.09;
+  g.vz += (vz - g.vz) * 0.09;
+}
+function cruising(g: Gull, k: Control): number {
+  if (g.flaps) return FLAP;
+  return k.fwd < 0 ? BRAKE : GLIDE;
+}
+
+// ---- Where that gets it
+/** Turned back gently at the edges of all there is. */
+function turnsBack(w: World, g: Gull) {
   const wide = w.w / 2 + OUT;
   const deep = w.d / 2 + OUT;
   if (g.x * g.vx > 0) g.vx *= clamp((wide + EASE - Math.abs(g.x)) / EASE, 0, 1);
   if (g.z * g.vz > 0) g.vz *= clamp((deep + EASE - Math.abs(g.z)) / EASE, 0, 1);
   if (g.vy > 0) g.vy *= clamp((CEILING + EASE - g.y) / EASE, 0, 1);
-  const box = [g.x - HALF, g.y, g.z - HALF, g.x + HALF, g.y + HIGH, g.z + HALF] as const;
-  const dy = g.vy * TICK;
-  const my = slide(w, 1, dy, ...box);
+}
+/** Moves it as far as it can go, `dy` of it up. True if something above or beneath it was in the way. */
+function moves(w: World, g: Gull, dy: number): boolean {
+  const my = slides(w, g, 1, dy);
   g.y += my;
   const dx = g.vx * TICK;
-  const mx = slide(w, 0, dx, g.x - HALF, g.y, g.z - HALF, g.x + HALF, g.y + HIGH, g.z + HALF);
+  const mx = slides(w, g, 0, dx);
   g.x += mx;
   const dz = g.vz * TICK;
-  const mz = slide(w, 2, dz, g.x - HALF, g.y, g.z - HALF, g.x + HALF, g.y + HIGH, g.z + HALF);
+  const mz = slides(w, g, 2, dz);
   g.z += mz;
   if (mx !== dx) {
     g.vx = 0;
-    g.s *= 0.9;
+    g.speed *= 0.9;
   }
   if (mz !== dz) {
     g.vz = 0;
-    g.s *= 0.9;
+    g.speed *= 0.9;
   }
-  if (g.under) {
-    // The sea bed ends where the island's map does.
-    const wide = w.w / 2 - HALF * 2;
-    const deep = w.d / 2 - HALF * 2;
-    if (Math.abs(g.x) > wide) {
-      g.x = clamp(g.x, -wide, wide);
-      g.vx = 0;
-    }
-    if (Math.abs(g.z) > deep) {
-      g.z = clamp(g.z, -deep, deep);
-      g.vz = 0;
-    }
-    const land = groundAt(w, g.x, g.z);
-    if (g.y < land) {
-      g.y = land;
-      g.vy = 0;
-    }
-    if (my !== dy) g.vy = 0;
-    const top = roof(w, g);
-    if (top !== null && g.y < top - 0.05) return;
-    // Out into the air, or only as far as the top.
-    g.under = false;
-    if (top !== null) g.y = top;
-    if (g.vy > LEAP && !g.dizzy) {
-      g.vy = Math.max(g.vy, 6);
-      g.s = 9;
-      g.up = 30;
-    } else if (top !== null && !g.dizzy) {
-      g.down = true;
-      g.vy = 0;
-    }
+  return my !== dy;
+}
+const slides = (w: World, { x, y, z }: Gull, axis: 0 | 1 | 2, d: number) =>
+  slide(w, axis, d, x - HALF, y, z - HALF, x + HALF, y + HIGH, z + HALF);
+
+// ---- In the water, on it, and on its feet
+/** Keeps one that swims over the sea bed, until it comes up. */
+function staysIn(w: World, g: Gull, isStopped: boolean) {
+  // The sea bed ends where the island's map does.
+  const wide = w.w / 2 - HALF * 2;
+  const deep = w.d / 2 - HALF * 2;
+  if (Math.abs(g.x) > wide) {
+    g.x = clamp(g.x, -wide, wide);
+    g.vx = 0;
+  }
+  if (Math.abs(g.z) > deep) {
+    g.z = clamp(g.z, -deep, deep);
+    g.vz = 0;
+  }
+  liftsOnto(g, groundAt(w, g.x, g.z));
+  if (isStopped) g.vy = 0;
+  const top = roof(w, g);
+  if (top === null || g.y >= top - 0.05) surfaces(g, top);
+}
+/** Out into the air, or only as far as the top if it is slow. */
+function surfaces(g: Gull, top: number | null) {
+  g.under = false;
+  if (top !== null) g.y = top;
+  if (g.dizzy) return;
+  if (g.vy > LEAP) {
+    g.vy = Math.max(g.vy, 6);
+    g.speed = 9;
+    g.rising = RISES;
+  } else if (top !== null) {
+    g.down = true;
+    g.vy = 0;
+  }
+}
+/** Sees whether one in the air or on its feet has something under them, or goes on into the water. */
+function settles(w: World, g: Gull, k: Control, isStopped: boolean, isLanding: boolean) {
+  const top = roof(w, g) ?? seaOver(w, g.x, g.y, g.z);
+  const isAfloat = top !== undefined && g.y < top;
+  if (isAfloat && dives(w, g, k, top)) {
+    plunges(g, top);
     return;
   }
-  const pool = roof(w, g);
-  const top = pool ?? seaOver(w, g.x, g.y, g.z);
-  const afloat = top !== undefined && g.y < top;
-  if (afloat && dives(w, g, k, top)) {
-    g.under = true;
-    g.down = false;
-    g.up = 0;
-    g.y = Math.min(g.y, top - 0.1);
-    const v = Math.hypot(g.vx, g.vy, g.vz);
-    const l = Math.min(1, PLUNGE / Math.max(1, v));
-    g.vx *= l;
-    g.vy = Math.min(g.vy * l, -3);
-    g.vz *= l;
-    return;
-  }
-  if (afloat) {
+  if (isAfloat) {
     g.y = top;
     g.vy = 0;
   }
   // Ground that rose over it, or that it was put right into, would let it fall on through.
-  const inside = Math.abs(g.x) < w.w / 2 && Math.abs(g.z) < w.d / 2;
-  const land = inside ? groundAt(w, g.x, g.z) : -Infinity;
-  const buried = g.y < land;
-  if (buried) {
-    g.y = land;
-    g.vy = 0;
-  }
-  const floor = afloat || buried || (my !== dy && dy < 0);
-  if (my !== dy) g.vy = 0;
-  if (floor && !g.dizzy && (!g.up || g.down)) g.down = true;
-  else if (g.down && !floor) {
+  const isInside = Math.abs(g.x) < w.w / 2 && Math.abs(g.z) < w.d / 2;
+  const wasBuried = isInside && liftsOnto(g, groundAt(w, g.x, g.z));
+  if (isStopped) g.vy = 0;
+  if (isAfloat || wasBuried || isLanding) {
+    if (!g.dizzy && (!g.rising || g.down)) g.down = true;
+  } else if (g.down) {
     g.down = false;
-    g.s = 6;
+    g.speed = 6;
   }
+}
+function plunges(g: Gull, top: number) {
+  g.under = true;
+  g.down = false;
+  g.rising = 0;
+  g.y = Math.min(g.y, top - 0.1);
+  const l = Math.min(1, PLUNGE / Math.max(1, Math.hypot(g.vx, g.vy, g.vz)));
+  g.vx *= l;
+  g.vy = Math.min(g.vy * l, -3);
+  g.vz *= l;
+}
+/** Puts it back on top of the ground if it is somehow inside. True if it was. */
+function liftsOnto(g: Gull, land: number): boolean {
+  if (g.y >= land) return false;
+  g.y = land;
+  g.vy = 0;
+  return true;
 }

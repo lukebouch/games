@@ -8,10 +8,10 @@ const CRISP = '#f0a52e';
 const FRIES = Array.from({ length: 13 }, (_, i) => ({
   x: (((i * 7) % 13) - 6) * 0.036,
   z: (((i * 5) % 9) - 4) * 0.03,
-  a: (((i * 11) % 7) - 3) * 0.13,
-  b: (((i * 3) % 5) - 2) * 0.12,
-  l: 0.3 + ((i * 5) % 4) * 0.045,
-  c: i % 3 ? FRY : CRISP,
+  sideways: (((i * 11) % 7) - 3) * 0.13,
+  back: (((i * 3) % 5) - 2) * 0.12,
+  long: 0.3 + ((i * 5) % 4) * 0.045,
+  colour: i % 3 ? FRY : CRISP,
 }));
 /**
  * Somebody's lunch, left where a gull can get at it, bigger than it would be so as to be seen from the air. It turns
@@ -26,7 +26,8 @@ export function fries(r: Rig, t: number) {
     for (let i = -2; i <= 2; i++) r.up(0.1, 0.24, 0.03, i % 2 ? STRIPE : TRAY, i * 0.1, 0.03, s * 0.155);
     r.up(0.03, 0.2, 0.31, s > 0 ? STRIPE : TRAY, s * 0.24, 0.03, 0);
   }
-  for (const f of FRIES) r.push().move(f.x, 0.1, f.z).rz(f.a).rx(f.b).up(0.042, f.l, 0.042, f.c).pop();
+  for (const { x, z, sideways, back, long, colour } of FRIES)
+    r.push().move(x, 0.1, z).rz(sideways).rx(back).up(0.042, long, 0.042, colour).pop();
 }
 /** A bandana of their own colour, for a gull that was somebody, round the neck of a bird as roost.ts draws it. */
 export function bandana(r: Rig, c: string, spread: number) {
@@ -40,9 +41,9 @@ export function bandana(r: Rig, c: string, spread: number) {
 }
 /** What a gull lets go of: mostly white, with some of what it had for lunch in it. */
 export const POOP = '#f8f5e6';
-const SHADE = '#d9d5bd';
-const LUNCH = '#6f6a3a';
-const DARK = '#4d4a2c';
+export const SHADE = '#d9d5bd';
+export const LUNCH = '#6f6a3a';
+export const DARK = '#4d4a2c';
 /** One on its way down, with its tail behind it. */
 export const drip = (r: Rig) =>
   r
@@ -86,23 +87,4 @@ export function onHead(r: Rig) {
     const d = side ? 0.09 : 0.1;
     r.up(w, l, d, POOP, x, 0.57 - l, z).box(w + 0.02, 0.07, d + 0.02, SHADE, x, 0.57 - l, z);
   }
-}
-/** The same on your own screen, as an SVG: in from the top, in square drips, with the middle left clear to see by. */
-export function smear(): string {
-  const at = (x: number, y: number, w: number, h: number, c: string) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
-  // Each drip: where it is, how wide, and how far down it has got.
-  const drips = [
-    [4, 5, 9],
-    [10, 4, 16],
-    [15, 7, 11],
-    [23, 4, 7],
-    [31, 3, 5],
-    [56, 4, 5],
-    [64, 6, 9],
-    [71, 5, 18],
-    [77, 8, 12],
-    [86, 4, 8],
-  ];
-  return `<svg viewBox="0 0 100 24" preserveAspectRatio="none" shape-rendering="crispEdges">${drips.map(([x, w, h]) => at(x, 0, w, h, POOP) + at(x - 1, h - 2, w + 2, 3, POOP) + at(x, h, w, 1, SHADE)).join('')}${at(2, 0, 34, 4, POOP)}${at(54, 0, 38, 4, POOP)}${at(13, 3, 7, 4, LUNCH)}${at(15, 4, 3, 2, DARK)}${at(74, 4, 8, 4, LUNCH)}${at(77, 5, 3, 2, DARK)}</svg>`;
 }

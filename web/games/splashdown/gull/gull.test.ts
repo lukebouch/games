@@ -9,7 +9,7 @@ import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { nearestFries } from './feast.ts';
 import { CEILING, OUT, fly, hatch } from './fly.ts';
-import { DIZZIED, DOWN, GULL, MESS, UNDER } from './server.ts';
+import { DIZZIED, DOWN, GULL, MESS, UNDER } from './told.ts';
 
 const seeded = (seed: number) => {
   let r = seed * 7919 + 1;
@@ -261,7 +261,7 @@ test('it can come up into a room of air under the sea, and go out again', () => 
       for (let z = a.z0 + 0.5; z < a.z1; z += 0.5) {
         const g = hatch(x, a.y0 - 1, z);
         g.under = true;
-        g.up = 0;
+        g.rising = 0;
         g.vy = 0;
         if (!sunk(w, x, g.y, z) || groundAt(w, x, z) > g.y) continue;
         for (let i = 0; i < 90; i++) fly(w, g, K.IDLE);
@@ -301,7 +301,7 @@ test('ground it is somehow inside puts it back on top', () => {
   const top = lieAt(w, x, z);
   const g = hatch(x, top - 0.5, z);
   g.vy = -5;
-  g.up = 0;
+  g.rising = 0;
   fly(w, g, K.IDLE);
   assert.ok(g.y >= top);
 });

@@ -4,53 +4,21 @@ import { seeded } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { FIRE, GADGET } from '../fight/messages.ts';
-import { JUMP, type Vec } from '../../../engine/control.ts';
+import { JUMP, type Control, type Vec } from '../../../engine/control.ts';
 import { cast, segment, waterAt } from '../../../engine/world.ts';
+import type { Player } from '../fight/players.ts';
 import type { Host, Part } from '../parts.ts';
 import { DIZZY, fly, hatch, type Gull } from './fly.ts';
+import { DIZZIED, DOWN, FLAPPING, UNDER, fallsTo, type Mine, type Poop, type Told } from './told.ts';
 
-/**
- * How many numbers there are for each gull: its id, where its feet are, the way it faces, up or down, and bits of what
- * it is doing.
- */
-export const GULL = 7;
-export const MESS = 8;
-export const POOPED = 3;
-export const DOWN = 1;
-export const FLAPPING = 2;
-export const DIZZIED = 4;
-export const UNDER = 8;
-/** Poop on its way down, from where it was at the end of tick `t`. */
-export type Poop = { id: number; by: number; t: number; p: Vec; v: Vec };
-export type Told = {
-  /** Everyone who is a gull, GULL numbers each. */
-  gulls?: number[];
-  /** What gulls have let go of. */
-  poops?: Poop[];
-  /**
-   * Where it has landed, MESS numbers each: its id, the tick it landed, where, and the way what it is on faces, all 0
-   * for water.
-   */
-  messes?: number[];
-  /** Who has some on their head, POOPED numbers each: their id, whose it is, and the tick it landed. */
-  pooped?: number[];
-  /** Where there are fries left out, three numbers each. */
-  fries?: number[];
-};
-export type Mine = {
-  /** The camera is still showing who got them, or no controls have arrived yet. */
-  gullWait?: 1;
-  /** How many helpings they have eaten as a gull, and how many heads they have hit. */
-  gull?: [eaten: number, hit: number];
-  /** Fries collected by all gulls this match, including those now watching. */
-  flock?: number;
-};
+export type { Mine, Told } from './told.ts';
 
 /** Ticks after going out before they can be one, so that whoever was jumping when hit still sees who did it. */
 const WAIT = 90;
-/** Ticks between two poops, and how fast one falls faster. */
+/** Ticks between two poops, and seconds that one can be in the air, and how far down it can get, before it is lost. */
 const REST = 50;
-export const FALL = 22;
+const LOST = 8;
+const DEPTHS = -40;
 /** Helpings of fries about at once, how near a gull has to be to eat one, and how far off the next is, in metres. */
 const HELPINGS = 3;
 const BITE = 1.5;
@@ -67,190 +35,218 @@ const WORN = 20 * 60;
 const LEFT = 30 * 60;
 const MOST = 40;
 
-type Bird = { g: Gull; yaw: number; pitch: number; rest: number; eaten: number; hit: number };
-export const gulls = (h: Host): Part => {
-  const birds = new Map<number, Bird>();
-  const scores = new Map<number, [number, number]>();
-  const was = new Map<number, number>();
-  const pooped = new Map<number, { by: number; t: number }>();
-  let poops: Poop[] = [];
-  let messes: number[][] = [];
-  let fries: Vec[] = [];
-  let ids = 0;
-  let flock = 0;
-  // Collecting or rerolling fries must never change the next roll in the water fight.
-  const random = seeded(h.world.w * 7919 + h.world.d);
-  const r = (n: number) => Math.round(n * 100) / 100;
-  /** Out in the open, on whatever is highest there: a roof, a treetop, a rock. */
-  function spot(from: { x: number; z: number }): Vec {
-    const { world: w } = h;
-    for (let i = 0; ; i++) {
-      const a = random() * Math.PI * 2;
-      const d = NEAR + (FAR - NEAR) * random();
-      const x = from.x + Math.cos(a) * d;
-      const z = from.z + Math.sin(a) * d;
-      const top = Math.abs(x) < w.w / 2 - 8 && Math.abs(z) < w.d / 2 - 8 ? cast(w, x, 100, z, 0, -1, 0, 140) : null;
-      if (top && (i > 30 || (top.ny > 0.9 && waterAt(w, x, top.y, z) === undefined))) return [r(x), r(top.y), r(z)];
-      if (i > 60) return [r(from.x), 20, r(from.z)];
+/** Someone as a gull, the way they look, and the ticks until they can poop again. */
+type Bird = { gull: Gull; yaw: number; pitch: number; rest: number };
+/** The spots poop falls between in a tick, filled in over and over. */
+const above: Vec = [0, 0, 0];
+const below: Vec = [0, 0, 0];
+
+const rounded = (n: number) => Math.round(n * 100) / 100;
+const doing = ({ down, flaps, dizzy, under }: Gull) =>
+  (down ? DOWN : 0) | (flaps ? FLAPPING : 0) | (dizzy ? DIZZIED : 0) | (under ? UNDER : 0);
+
+export const gulls = (h: Host): Part => new Gulls(h);
+
+class Gulls implements Part {
+  private readonly host: Host;
+  private readonly birds = new Map<number, Bird>();
+  /** Helpings eaten and heads hit, kept for when somebody stops being a gull and is one again. */
+  private readonly scores = new Map<number, [eaten: number, hit: number]>();
+  /** What each held down a tick ago. */
+  private readonly held = new Map<number, number>();
+  private readonly pooped = new Map<number, { by: number; t: number }>();
+  private poops: Poop[] = [];
+  private messes: number[][] = [];
+  private fries: Vec[] = [];
+  private lastPoop = 0;
+  /** Fries collected by all gulls this match, including those now watching. */
+  private flock = 0;
+  /** Collecting or rerolling fries must never change the next roll in the water fight. */
+  private readonly random: () => number;
+
+  constructor(host: Host) {
+    this.host = host;
+    this.random = seeded(host.world.w * 7919 + host.world.d);
+  }
+
+  // ---- Whoever is one
+  after(p: Player, k: Control) {
+    if (isRobot(p.id)) return;
+    if (p.away) {
+      this.birds.delete(p.id);
+      this.held.delete(p.id);
+      return;
+    }
+    const pressed = k.b & ~(this.held.get(p.id) ?? k.b);
+    this.held.set(p.id, k.b);
+    let bird = this.birds.get(p.id);
+    if (bird && pressed & GADGET) {
+      this.birds.delete(p.id);
+      return;
+    }
+    if (!bird) {
+      if (!(pressed & JUMP) || this.host.ticks - p.lasted < WAIT) return;
+      bird = this.hatches(p, k);
+    }
+    fly(this.host.world, bird.gull, k);
+    bird.yaw = k.yaw;
+    bird.pitch = k.pitch;
+    if (bird.rest) bird.rest--;
+    else if (pressed & FIRE && !bird.gull.dizzy && !bird.gull.under) this.drops(p.id, bird);
+    this.eats(p.id, bird.gull);
+  }
+  private hatches({ id, fate, body: { x, y, z } }: Player, { yaw, pitch }: Control): Bird {
+    const { world } = this.host;
+    let up = Math.max(y + 0.8, waterAt(world, x, y, z) ?? -Infinity);
+    // Late arrivals have no fall site. Clear the scenery above their starting point.
+    if (fate === 'late') up = Math.max(up, cast(world, x, 120, z, 0, -1, 0, 160)?.y ?? 0) + 12;
+    const bird = { gull: hatch(x, up, z), yaw, pitch, rest: 0 };
+    this.birds.set(id, bird);
+    this.scores.set(id, this.scores.get(id) ?? [0, 0]);
+    while (this.fries.length < HELPINGS) this.fries.push(this.leftOut(bird.gull));
+    return bird;
+  }
+  private drops(by: number, bird: Bird) {
+    const { x, y, z, vx, vy, vz } = bird.gull;
+    bird.rest = REST;
+    const poop: Poop = {
+      id: ++this.lastPoop,
+      by,
+      t: this.host.ticks,
+      p: [rounded(x), rounded(y - 0.1), rounded(z)],
+      v: [rounded(vx * 0.8), rounded(vy * 0.5 - 2), rounded(vz * 0.8)],
+    };
+    this.poops = [...this.poops, poop];
+  }
+  private eats(id: number, { x, y, z }: Gull) {
+    const eaten = this.fries.findIndex(at => Math.hypot(at[0] - x, at[1] + 0.2 - y, at[2] - z) < BITE);
+    if (eaten < 0) return;
+    this.flock++;
+    this.scored(id, 1, 0);
+    this.fries = this.fries.map((at, i) => (i === eaten ? this.leftOut({ x, z }) : at));
+  }
+  private scored(id: number, eaten: number, hit: number) {
+    const [ate, hits] = this.scores.get(id) ?? [0, 0];
+    this.scores.set(id, [ate + eaten, hits + hit]);
+  }
+  /** Where the next fries are: out in the open, on whatever is highest there, a roof, a treetop or a rock. */
+  private leftOut(from: { x: number; z: number }): Vec {
+    const { random } = this;
+    const { world } = this.host;
+    for (let tries = 0; ; tries++) {
+      const way = random() * Math.PI * 2;
+      const far = NEAR + (FAR - NEAR) * random();
+      const x = from.x + Math.cos(way) * far;
+      const z = from.z + Math.sin(way) * far;
+      const isInside = Math.abs(x) < world.w / 2 - 8 && Math.abs(z) < world.d / 2 - 8;
+      const top = isInside ? cast(world, x, 100, z, 0, -1, 0, 140) : null;
+      // After enough tries anything to stand on will do, and in the end thin air.
+      if (top && (tries > 30 || (top.ny > 0.9 && waterAt(world, x, top.y, z) === undefined)))
+        return [rounded(x), rounded(top.y), rounded(z)];
+      if (tries > 60) return [rounded(from.x), 20, rounded(from.z)];
     }
   }
-  const score = (id: number, b: Bird) => scores.set(id, [b.eaten, b.hit]);
-  return {
-    after(p, k) {
-      if (isRobot(p.id)) return;
-      if (p.away) {
-        birds.delete(p.id);
-        was.delete(p.id);
-        return;
-      }
-      let b = birds.get(p.id);
-      const fresh = k.b & ~(was.get(p.id) ?? k.b);
-      was.set(p.id, k.b);
-      if (!b) {
-        if (!(fresh & JUMP) || h.ticks - p.lasted < WAIT) return;
-        const [eaten, hit] = scores.get(p.id) ?? [0, 0];
-        const { x, y, z } = p.body;
-        // Late arrivals have no fall site. Clear the scenery above their starting point.
-        const top = p.fate === 'late' ? cast(h.world, x, 120, z, 0, -1, 0, 160) : null;
-        const up = Math.max(y + 0.8, waterAt(h.world, x, y, z) ?? -Infinity);
-        birds.set(
-          p.id,
-          (b = {
-            g: hatch(x, p.fate === 'late' ? Math.max(up, top?.y ?? 0) + 12 : up, z),
-            yaw: k.yaw,
-            pitch: k.pitch,
-            rest: 0,
-            eaten,
-            hit,
-          }),
-        );
-        score(p.id, b);
-        while (fries.length < HELPINGS) fries.push(spot(b.g));
-      } else if (fresh & GADGET) {
-        birds.delete(p.id);
-        return;
-      }
-      const { g } = b;
-      fly(h.world, g, k);
-      b.yaw = k.yaw;
-      b.pitch = k.pitch;
-      if (b.rest) b.rest--;
-      else if (fresh & FIRE && !g.dizzy && !g.under) {
-        b.rest = REST;
-        poops = [
-          ...poops,
-          {
-            id: ++ids,
-            by: p.id,
-            t: h.ticks,
-            p: [r(g.x), r(g.y - 0.1), r(g.z)],
-            v: [r(g.vx * 0.8), r(g.vy * 0.5 - 2), r(g.vz * 0.8)],
-          },
-        ];
-      }
-      const i = fries.findIndex(c => Math.hypot(c[0] - g.x, c[1] + 0.2 - g.y, c[2] - g.z) < BITE);
-      if (i >= 0) {
-        flock++;
-        b.eaten++;
-        score(p.id, b);
-        fries = fries.map((c, j) => (j === i ? spot(g) : c));
-      }
-    },
-    tick() {
-      for (const id of birds.keys()) {
-        if (!h.find(id)) birds.delete(id);
-      }
-      for (const [id, o] of pooped) {
-        const b = h.find(id)?.body;
-        // Up to their chest in water is a wash.
-        if (!b || h.ticks - o.t > WORN || waterAt(h.world, b.x, b.y + 1.1, b.z) !== undefined) pooped.delete(id);
-      }
-      if (messes.length && h.ticks - messes[0][1] > LEFT) messes = messes.slice(1);
-      if (!birds.size && !poops.length) {
-        fries = [];
-        return;
-      }
-      const land = (id: number, ...at: number[]) => {
-        messes = [...messes.slice(1 - MOST), [id, h.ticks, ...at.map(r)]];
-      };
-      poops = poops.filter(d => {
-        const t = (h.ticks - d.t) * TICK;
-        const at = (t: number): Vec => [
-          d.p[0] + d.v[0] * t,
-          d.p[1] + d.v[1] * t - (FALL / 2) * t * t,
-          d.p[2] + d.v[2] * t,
-        ];
-        const from = at(t - TICK);
-        const to = at(t);
-        const by = h.find(d.by);
-        if (t <= 0) return true;
-        if (!by || to[1] < -40 || t > 8) return false;
-        for (const q of h.players) {
-          const { x, y, z, crouch } = q.body;
-          if (!q.alive || to[1] > y + (crouch ? 1.3 : 1.8) || from[1] < y || Math.hypot(to[0] - x, to[2] - z) > HEAD)
-            continue;
-          pooped.set(q.id, { by: d.by, t: h.ticks });
-          const b = birds.get(d.by);
-          if (b) {
-            b.hit++;
-            score(d.by, b);
-          }
-          return false;
-        }
-        const hit = segment(h.world, ...from, ...to);
-        const sea = waterAt(h.world, ...to);
-        if (sea !== undefined && !(hit && hit.y > sea)) {
-          land(d.id, to[0], sea, to[2], 0, 0, 0);
-          return false;
-        }
-        if (hit) land(d.id, hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz);
-        return !hit;
-      });
-    },
-    graze(ox, oy, oz, dx, dy, dz) {
-      if (!birds.size) return;
-      const l = dx * dx + dy * dy + dz * dz;
-      for (const { g } of birds.values()) {
-        const x = g.x - ox;
-        const y = g.y + 0.2 - oy;
-        const z = g.z - oz;
-        const t = l ? Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / l)) : 0;
-        if (!g.dizzy && Math.hypot(x - dx * t, y - dy * t, z - dz * t) < SIZE) {
-          g.dizzy = DIZZY;
-          g.vy = 3;
-        }
-      }
-    },
-    /** A soaking has one good side. */
-    doused(p) {
-      pooped.delete(p.id);
-    },
-    out(p) {
-      pooped.delete(p.id);
-    },
-    view: () =>
-      birds.size || poops.length || messes.length || pooped.size
-        ? {
-            gulls: [...birds].flatMap(([id, { g, yaw, pitch }]) => [
-              id,
-              r(g.x),
-              r(g.y),
-              r(g.z),
-              r(yaw),
-              r(pitch),
-              (g.down ? DOWN : 0) | (g.flap ? FLAPPING : 0) | (g.dizzy ? DIZZIED : 0) | (g.under ? UNDER : 0),
-            ]),
-            poops,
-            messes: messes.flat(),
-            pooped: [...pooped].flatMap(([id, o]) => [id, o.by, o.t]),
-            fries: fries.flat(),
-          }
-        : {},
-    own(id) {
-      const p = h.find(id);
-      const s = scores.get(id);
-      const waiting = p?.fate && (h.ticks - p.lasted < WAIT || !was.has(id));
-      return { ...(waiting && { gullWait: 1 as const }), ...(s && { gull: s, flock }) };
-    },
-  };
-};
+
+  // ---- What they let go of
+  tick() {
+    const { host, birds } = this;
+    for (const id of birds.keys()) {
+      if (!host.find(id)) birds.delete(id);
+    }
+    this.washes();
+    if (this.messes.length && host.ticks - this.messes[0][1] > LEFT) this.messes = this.messes.slice(1);
+    if (birds.size || this.poops.length) this.poops = this.poops.filter(poop => this.falls(poop));
+    else this.fries = [];
+  }
+  /** Gets it off the heads of whoever has had it long enough, or is up to their chest in water. */
+  private washes() {
+    const { host, pooped } = this;
+    for (const [id, { t }] of pooped) {
+      const body = host.find(id)?.body;
+      const isClean = !body || host.ticks - t > WORN || waterAt(host.world, body.x, body.y + 1.1, body.z) !== undefined;
+      if (isClean) pooped.delete(id);
+    }
+  }
+  /** One tick of poop on its way down. True if it is falling still. */
+  private falls(poop: Poop): boolean {
+    const { ticks, world } = this.host;
+    const t = (ticks - poop.t) * TICK;
+    if (t <= 0) return true;
+    const from = fallsTo(poop, t - TICK, above);
+    const to = fallsTo(poop, t, below);
+    if (!this.host.find(poop.by) || to[1] < DEPTHS || t > LOST) return false;
+    const under = this.host.players.find(p => isOnHead(p, from, to));
+    if (under) {
+      this.pooped.set(under.id, { by: poop.by, t: ticks });
+      if (this.birds.has(poop.by)) this.scored(poop.by, 0, 1);
+      return false;
+    }
+    const hit = segment(world, ...from, ...to);
+    const sea = waterAt(world, ...to);
+    if (sea !== undefined && !(hit && hit.y > sea)) {
+      this.lands(poop.id, to[0], sea, to[2]);
+      return false;
+    }
+    if (hit) this.lands(poop.id, hit.x, hit.y, hit.z, hit);
+    return !hit;
+  }
+  /** `on` is the way what it landed on faces, all 0 for water. */
+  private lands(id: number, x: number, y: number, z: number, on = { nx: 0, ny: 0, nz: 0 }) {
+    const mess = [id, this.host.ticks, ...[x, y, z, on.nx, on.ny, on.nz].map(rounded)];
+    this.messes = [...this.messes.slice(1 - MOST), mess];
+  }
+
+  // ---- What is done to them
+  graze(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
+    const l = dx * dx + dy * dy + dz * dz;
+    for (const { gull } of this.birds.values()) {
+      const x = gull.x - ox;
+      const y = gull.y + 0.2 - oy;
+      const z = gull.z - oz;
+      const t = l ? Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / l)) : 0;
+      if (gull.dizzy || Math.hypot(x - dx * t, y - dy * t, z - dz * t) >= SIZE) continue;
+      gull.dizzy = DIZZY;
+      gull.vy = 3;
+    }
+  }
+  /** A soaking has one good side. */
+  doused(p: Player) {
+    this.pooped.delete(p.id);
+  }
+  out(p: Player) {
+    this.pooped.delete(p.id);
+  }
+
+  // ---- What browsers are told
+  view(): Told {
+    const { birds, poops, messes, pooped, fries } = this;
+    if (!birds.size && !poops.length && !messes.length && !pooped.size) return {};
+    return {
+      gulls: [...birds].flatMap(([id, { gull, yaw, pitch }]) => [
+        id,
+        rounded(gull.x),
+        rounded(gull.y),
+        rounded(gull.z),
+        rounded(yaw),
+        rounded(pitch),
+        doing(gull),
+      ]),
+      poops,
+      messes: messes.flat(),
+      pooped: [...pooped].flatMap(([id, { by, t }]) => [id, by, t]),
+      fries: fries.flat(),
+    };
+  }
+  own(id: number): Mine {
+    const p = this.host.find(id);
+    const score = this.scores.get(id);
+    const isWaiting = p?.fate && (this.host.ticks - p.lasted < WAIT || !this.held.has(id));
+    return { ...(isWaiting && { gullWait: 1 as const }), ...(score && { gull: score, flock: this.flock }) };
+  }
+}
+
+/** Whether poop falling between those spots comes down on their head. */
+function isOnHead({ alive, body: { x, y, z, crouch } }: Player, from: Vec, to: Vec): boolean {
+  if (!alive || to[1] > y + (crouch ? 1.3 : 1.8) || from[1] < y) return false;
+  return Math.hypot(to[0] - x, to[2] - z) <= HEAD;
+}

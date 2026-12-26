@@ -14,6 +14,10 @@ export function dice(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+/**
+ * What a game sends, as a view or for one person. Tests know its shape, and nothing here does.
+ */
+export type Sent = any;
 type Options = {
   /** Two matches with the same seed go the same way, unless the game rolls `node:crypto`'s dice. */
   seed?: number;
@@ -59,8 +63,8 @@ export function testMatch<M extends Match>(
     game.start({ players: () => people, settings: { ...defaultsOf(game.info.settings), ...settings }, music }),
   );
   const person = (id: number) => people.find(p => p.id === id);
-  const view = () => lucky(() => m.view()) as any;
-  const own = (id: number) => lucky(() => m.viewFor?.(id) ?? null) as any;
+  const view = (): Sent => lucky(() => m.view());
+  const own = (id: number): Sent => lucky(() => m.viewFor?.(id) ?? null);
   /** Ends when there is a result, as the room does. */
   const tick = (count = 1) => {
     for (let i = 0; i < count && !m.result; i++) {

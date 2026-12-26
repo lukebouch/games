@@ -1,6 +1,6 @@
 // A slow, uneven connection between a match and a browser, for testing input and prediction.
 import { TICK } from '../../shared/protocol.ts';
-import { dice, type TestMatch } from './match.ts';
+import { dice, type Sent, type TestMatch } from './match.ts';
 
 export type Lag = {
   /** Seconds one way. */
@@ -37,7 +37,7 @@ export class Pipe<T> {
   }
 }
 /** The browser's side. Each game's own predictor goes in here. */
-export type Client<View = any, Own = any> = {
+export type Client<View = Sent, Own = Sent> = {
   /** A view has arrived. */
   view: (view: View, own: Own) => void;
   /** Once a tick. Returns what to send, if anything. */
@@ -52,7 +52,7 @@ export function lagged(t: TestMatch, clients: Record<number, Client>, lag: Lag) 
     id: Number(id),
     client,
     up: new Pipe<unknown>({ ...lag, seed: (lag.seed ?? 7) + i * 2 }),
-    down: new Pipe<{ view: any; own: any }>({ ...lag, seed: (lag.seed ?? 7) + i * 2 + 1 }),
+    down: new Pipe<{ view: Sent; own: Sent }>({ ...lag, seed: (lag.seed ?? 7) + i * 2 + 1 }),
   }));
   let now = 0;
   let ticks = 0;

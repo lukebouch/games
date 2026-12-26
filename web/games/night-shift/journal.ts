@@ -19,6 +19,7 @@ const LEGEND = {
   caught: 'The guard caught a raccoon: posed (it was pretending to be a statue) or running. from: where the guard was.',
   fooled: 'The guard grabbed a statue with nobody in it and is stunned: a real one, or a decoy (which is gone now).',
   lights: 'The guard put a gallery\'s lights on.',
+  collapse: 'The dinosaur fell apart, leaving the carrier with the skull.',
   stole: 'A raccoon took a case\'s exhibit, named loot.',
   delivered: 'A raccoon got an exhibit out of an exit, which jams.',
   alarm: 'A case\'s alarm went off in a gallery, a little after the theft.',
@@ -64,7 +65,7 @@ export class Journal {
   }
 
   private write(k: string, o: object = {}) { this.lines.write(k, o); }
-  private loot(i: number) { return G.LOOT[(i + this.m.lootOffset) % G.LOOT.length]; }
+  private loot(i: number) { return G.lootName(this.m.museum, this.m.lootOffset, i); }
 
   /** Something the match told anyone. */
   event(e: G.GameEvent) {
@@ -74,8 +75,9 @@ export class Journal {
       case 'caught': return this.write('caught', { id: e.id, posed: e.posed, from: at(g) });
       case 'fooled': this.posers.delete(e.plinth); return this.write('fooled', { plinth: e.plinth, decoy: e.decoy });
       case 'lights': case 'alarm': return this.write(e.e, { gallery: e.gallery, name: m.museum.galleries[e.gallery]?.[0] });
-      case 'stole': return this.write('stole', { id: e.id, case: e.loot, loot: this.loot(e.loot) });
-      case 'delivered': return this.write('delivered', { id: e.id, case: e.loot, loot: this.loot(e.loot), exit: m.jams.indexOf(G.JAM), total: m.delivered });
+      case 'collapse': return this.write('collapse', { id: e.id });
+      case 'stole': return this.write('stole', { swap: e.swap, id: e.id, case: e.loot, loot: this.loot(e.loot) });
+      case 'delivered': return this.write('delivered', { id: e.id, helper: e.helper, case: e.loot, loot: this.loot(e.loot), exit: m.jams.indexOf(G.JAM), total: m.delivered });
       case 'ledger': return this.write('ledger', { total: e.total });
       case 'pose': { const id = m.thieves.find(t => t.plinth === e.plinth)?.id; if (id) this.posers.set(e.plinth, id); return this.write('pose', { id, plinth: e.plinth }); }
       case 'hop': { const id = this.posers.get(e.plinth); this.posers.delete(e.plinth); return this.write('hop', { id, plinth: e.plinth, decoy: e.decoy }); }

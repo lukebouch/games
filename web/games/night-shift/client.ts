@@ -3,7 +3,7 @@ import * as G from './rules.ts';
 import * as S from './sounds.ts';
 import { maps } from './maps/index.ts';
 import type { Vec } from './map.ts';
-import { paintBadger, paintBars, paintLoot, paintMuseum, paintRaccoon } from './paint.ts';
+import { paintBadger, paintBars, paintFossil, paintLoot, paintMuseum, paintRaccoon } from './paint.ts';
 import { tutorial } from './tutorial.ts';
 import art from './art.svg';
 import icon from './icon.svg';
@@ -44,6 +44,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   let snap: Snap | null = null, role = '';
   let body: Vec | null = null;
   let heading = Math.PI / 2, lastSeen = new Set<number>(), beat = 0, rattled = 0, said = '', saidUntil = 0, started = 0;
+  let bones: (Vec & { at: number }) | null = null;
   const puffs = new Floats({ secs: 1.4, rise: 0.7, size: 0.46 });
   let eye = new View(1, 0, 0);
   // Walking animation and which way each raccoon faces. Emptied of anyone who can't be seen, so it never outlives them.
@@ -54,7 +55,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const input = actions(ctx, {
     move: stick({ touch: { label: 'Move', cls: 'ns-thumb ns-move' } }),
     aim: aim({ touch: { label: 'Aim the flashlight', cls: 'ns-thumb ns-aim' } }),
-    c: button({ keys: ['KeyQ'], pad: ['Y'], touch: act('Hop down and leave a decoy', 'Decoy') }),
+    c: button({ keys: ['KeyQ'], pad: ['Y'], touch: act('Use a decoy or check cameras', 'Decoy') }),
     b: button({ keys: ['KeyE'], pad: ['X', 'LT'], mouse: 2, touch: act('Pose, or room lights', 'Pose') }),
     a: button({ keys: ['Space'], pad: ['A', 'RT'], mouse: 0, touch: act('Grab, steal or rescue', 'Steal') }),
   }, { surface: stage.cv });
@@ -68,14 +69,16 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     armed = key;
     input.show(on);
     if (!on) return;
-    show(input.zone('aim')!, guard); show(input.zone('b')!, !guard || !!settings.lights); show(input.zone('c')!, !guard && !!settings.decoys);
+    show(input.zone('aim')!, guard); show(input.zone('b')!, !guard || !!settings.lights); show(input.zone('c')!, guard ? !!settings.lights : !!settings.decoys);
+    text(input.zone('c')!, guard ? 'CCTV' : 'Decoy');
+    input.zone('c')!.ariaLabel = guard ? 'Check cameras' : 'Swap an exhibit or leave a decoy';
     text(input.zone('a')!, guard ? 'Grab' : steal); text(input.zone('b')!, guard ? 'Lights' : 'Pose');
   }
 
   // ---- views ----
   const nameOf = (id: number) => ctx.players().find(p => p.id === id)?.name ?? 'Someone';
   const guardName = (v: G.View) => (v.guard.id && !v.guard.bot ? nameOf(v.guard.id) : 'The night manager');
-  const lootName = (v: G.View, i: number) => G.LOOT[(i + v.loot) % G.LOOT.length];
+  const lootName = (v: G.View, i: number) => G.lootName(maps[v.map], v.loot, i);
 
   function view(v: G.View, own: G.Own) {
     const now = performance.now() / 1000, first = !snap;
@@ -140,8 +143,17 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     else if (e.e === 'alarm') { A.effect(S.alarm, v.clock); ctx.feed(`Alarm: ${m.galleries[e.gallery]?.[0] ?? 'somewhere'}`); }
     else if (e.e === 'ledger') { if (role !== 'thief') ctx.feed(`Treasures out of the building: ${e.total}`); }
     else if (e.e === 'manager') ctx.feed(e.on ? 'The night manager takes over' : 'The guard is back');
-    else if (e.e === 'stole') { A.effect(S.stole, v.clock); ctx.feed(`${nameOf(e.id)} has the ${lootName(v, e.loot)}`); if (e.id === myId) puff(m.cases[e.loot], lootName(v, e.loot), '#f5c65a'); }
-    else if (e.e === 'delivered') { A.effect(S.delivered, v.clock); ctx.feed(`${nameOf(e.id)} got the ${lootName(v, e.loot)} out`); if (e.id === myId) say('Got away with it!'); }
+    else if (e.e === 'collapse') {
+      const thief = own.seen.find(t => t.id === e.id);
+      if (thief) { bones = { x: thief.x, y: thief.y, at: now }; puff(thief, 'CLATTER!', '#ffe8ad'); A.effect(S.rattle, v.clock, pan(thief)); }
+      if (e.id === myId) say('Just take the skull!');
+    }
+    else if (e.e === 'stole') { A.effect(S.stole, v.clock); ctx.feed(`${nameOf(e.id)} ${e.swap ? 'swapped' : 'has'} the ${lootName(v, e.loot)}`); if (e.id === myId) puff(m.cases[e.loot], lootName(v, e.loot), '#f5c65a'); }
+    else if (e.e === 'delivered') {
+      A.effect(S.delivered, v.clock);
+      ctx.feed(e.helper ? `${nameOf(e.id)} and ${nameOf(e.helper)} got the whole Trashosaurus out!` : `${nameOf(e.id)} got the ${lootName(v, e.loot)} out`);
+      if (e.id === myId || e.helper === myId) say(e.helper ? 'All in one piece! +2' : 'Got away with it!');
+    }
     else if (e.e === 'pose') { if (own.me?.posed) A.effect(S.pose, v.clock, pan(m.plinths[e.plinth])); }
     else if (e.decoy) puff(m.plinths[e.plinth], 'Decoy', '#8fe3ff'); else A.effect(S.hop, v.clock, pan(m.plinths[e.plinth]) * 0.5);
   }
@@ -154,7 +166,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     ctx.marks(new Map(ctx.players().map(p => [p.id, { note: note(p.id) || (v.guard.id === p.id || v.thieves.some(t => t.id === p.id) ? '' : 'watching'), out: v.thieves.find(t => t.id === p.id)?.status === 'jailed' }])));
     arm(v, own);
     intro.show(v.phase === 'intro' ? { role, map: m.name, target: v.target, many: v.thieves.length > 1, with: device() } : null);
-    report.show(v.report && { ...v.report, rows: v.report.rows.map(r => ({ ...r, who: r.id ? nameOf(r.id) : 'Night manager', color: ctx.players().find(p => p.id === r.id)?.color ?? 6 })), next: v.report.next ? nameOf(v.report.next) : '' });
+    report.show(v.left > G.OVER ? null : v.report && { ...v.report, rows: v.report.rows.map(r => ({ ...r, who: r.id ? nameOf(r.id) : 'Night manager', color: ctx.players().find(p => p.id === r.id)?.color ?? 6 })), next: v.report.next ? nameOf(v.report.next) : '' });
     ctx.banner(v.phase !== 'play' ? '' : now < saidUntil ? said : started && now - started < 1.2 ? 'Lights out!' : '');
     ctx.hint(v.phase !== 'play' ? '' : hint(v, own));
     if (first && !ctx.spectating && role === 'spectator' && v.phase === 'play') ctx.feed('You will play in the next match');
@@ -165,15 +177,16 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     return [Icon({ svg: icon, cls: 'ns-icon' }), ...(role === 'guard' ? list('You are the guard', `${map}. Keep the raccoons from stealing ${target} treasures before dawn.`,
       'Only your light shows what is there. ' + forDevice({ keys: 'Aim it with the mouse, walk with WASD.', pad: 'Aim it with the right stick, walk with the left.', touch: 'Aim it with your right thumb, walk with your left.' }),
       `${forDevice({ keys: 'Click or Space', pad: a, touch: 'Grab' })} grabs whatever is in front of you.`, 'Raccoons pose on empty plinths. Remember which were empty: grabbing real art stuns you.',
-      ...(settings.lights ? [`${forDevice({ keys: 'E or right click', pad: b, touch: 'Lights' })} turns on the lights in your gallery.`] : []))
+      ...(settings.lights ? [`${forDevice({ keys: 'E or right click', pad: b, touch: 'Lights' })} lights your gallery. ${forDevice({ keys: 'Q', pad: c, touch: 'CCTV' })} at the CCTV post shows every gallery twice per night.`] : []))
       : role === 'thief' ? list('You are a raccoon', `${map}. Steal ${target} treasures between you.`,
         `Hold ${a} beside a case to steal, then carry it to a green exit. A used exit jams for a while.`, `${b} beside an empty plinth turns you into a statue. ${b} again to hop down.`,
-        ...(settings.decoys ? [`${c} while posing hops down and leaves a decoy behind.`] : []), !settings.rescue ? 'Getting caught is for good.' : many ? `Hold ${a} at the cell door to free everyone in it.` : 'You can pick the cell’s lock once.')
+        ...(settings.decoys ? [`${c} leaves a decoy when posing. Hold it at a case for a silent swap.`] : []), !settings.rescue ? 'Getting caught is for good.' : many ? `Hold ${a} at the cell door to free everyone in it.` : 'You can pick the cell’s lock once.')
       : list(map, ctx.spectating ? 'You see what the guard sees. The rest stays in the dark until it is over.' : 'You are watching tonight. You will play in the next match.'))];
   }, { cls: 'ns-card' });
   type Row = G.Report['rows'][number] & { who: string; color: number };
   const report = mount<Omit<G.Report, 'rows' | 'next'> & { rows: Row[]; next: string }>(room, signal, r => [
     h('b', null, r.title),
+    r.clips.map(c => h('p', { class: 'next' }, `At ${mmss(c.left)}, the guard passed within ${c.distance.toFixed(1)} tiles of ${nameOf(c.id)} posing.`)),
     Scores({ rows: r.rows, id: p => p.id, color: p => p.color, columns: [{ name: true, cell: p => p.who }, { cell: p => p.text }] }),
     r.awards.map(a => h('p', null, a)), h('p', null, r.tally), r.next ? h('p', { class: 'next' }, `Next on guard: ${r.next}`) : null,
   ], { cls: 'ns-card ns-report' });
@@ -181,16 +194,23 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   function hint(v: G.View, own: G.Own) {
     const m = maps[v.map], alarm = own.alarm >= 0 ? `Alarm in the ${m.galleries[own.alarm][0].replace(/^The /, '')}! ` : '';
     const [a, b, c] = [own.me?.status === 'jailed' ? forDevice({ keys: 'Space', pad: 'A', touch: 'Rattle' }) : input.name('a'), input.name('b'), input.name('c')];
+    if (v.guard.camera) return 'CCTV live · All galleries visible · Statues still look like art.';
+    if (role === 'guard' && !v.guard.stun && v.guard.scans && G.atPost(m, v.guard)) return alarm + `${device() === 'touch' ? 'CCTV' : c} to scan every gallery (${v.guard.scans} left).`;
     if (role === 'spectator') return alarm + 'You see what the guard sees.' + (ctx.spectating ? '' : ' You will play in the next match.');
     if (role === 'guard') return v.guard.stun > 0 ? 'Embarrassing. You grabbed real art.' : `${alarm}${forDevice({ keys: 'Click or Space to grab.', pad: `${a} to grab.`, touch: 'Light them up, then Grab.' })}${!settings.lights ? '' : v.guard.lightsIn > 0 ? ` Room lights in ${Math.ceil(v.guard.lightsIn)}.` : forDevice({ keys: ' E for room lights.', pad: ` ${b} for room lights.`, touch: ' Room lights are ready.' })}`;
     const me = own.me!;
     if (me.status === 'jailed') return `You are in the cell ${settings.rescue ? 'until someone frees you' : 'for the night'}. ${a} rattles the bars.`;
     if (me.posed) return `You are art. Hold still. ${b} to hop down${me.decoys ? `, ${c} to leave a decoy (${me.decoys} left)` : ''}.`;
     if (!body) return '';
+    if (me.goal === 'swap') return 'Sliding the fake into place…';
     if (me.goal) return me.goal === 'steal' ? 'Keep holding…' : 'Picking the lock…';
     const job = jobHere(v, own);
     if (job === 'rescue') return `Hold ${a} to free everyone in the cell.`;
-    if (job) return `Hold ${a} to steal the ${lootName(v, job.case)}.`;
+    if (job) return `Hold ${a} to steal the ${lootName(v, job.case)}.` + (me.decoys ? ` Hold ${c} for a silent swap (${me.decoys} left).` : '');
+    if (own.support === myId) return 'You have the tail! Stay close to score two at the exit.';
+    const dinosaur = own.seen.find(t => t.carry === G.fossil(m));
+    if (dinosaur?.id === myId) return dinosaur.broken ? 'Get the skull to a green exit.' : own.support ? 'Stay together to score two at a green exit!' : v.thieves.length > 1 ? 'Bring a teammate close or the tail falls off! Head for an exit.' : 'It’s coming apart! Take the skull to an exit.';
+    if (dinosaur && !dinosaur.broken && !own.support && me.carry < 0) return `Stay beside ${nameOf(dinosaur.id)} to carry the tail for an extra point.`;
     const pose = plinthHere(v, own) >= 0 ? ` ${b} to pose here.` : '';
     return (me.carry >= 0 ? `Carry the ${lootName(v, me.carry)} to an exit that isn’t jammed.` : `${forDevice({ keys: 'WASD or arrows', pad: 'Left stick', touch: 'Left thumb' })} to sneak. Find a treasure.`) + pose;
   }
@@ -232,6 +252,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     }
     for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, d = reach(m.ray(at, a, G.GLOW), G.GLOW), x = at.x + Math.cos(a) * d, y = at.y + Math.sin(a) * d; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
     g.closePath();
+    if (v.guard.camera) for (const [, x, y, w, h] of m.galleries) g.rect(x, y, w, h);
     const room = m.galleries[v.guard.lit];
     if (room) g.rect(room[1] - 0.02, room[2] - 0.8, room[3] + 0.04, room[4] + 0.82);
   }
@@ -244,9 +265,40 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     labelAt(g, s, eye.world({ x, y: 0 }).x, p.y, size, { ...INK, color, min: 12 });
   }
 
+  function replay(v: G.View, clip: G.Clip, progress: number, reduced: boolean) {
+    const m = maps[v.map], p = m.plinths[clip.plinth], frames = clip.path;
+    const closest = frames.reduce((best, [x, y], i) => Math.hypot(x - p.x, y - p.y) < Math.hypot(frames[best][0] - p.x, frames[best][1] - p.y) ? i : best, 0);
+    const at = reduced ? closest : Math.min(1, progress * 1.45) * (frames.length - 1);
+    const i = Math.floor(at), [x, y, a] = frames[i], [nx, ny, b] = frames[i + 1] ?? frames[i];
+    const guard = { x: x + (nx - x) * (at - i), y: y + (ny - y) * (at - i) };
+    const reveal = reduced || progress > 0.58;
+    eye = fitWorld(stage, { x: p.x - 3.5, y: p.y - 4, w: 7, h: 7 });
+    eye.apply(g); museum(v, true);
+    g.fillStyle = '#09091c88'; g.fillRect(0, 0, m.W, m.H);
+    g.save(); g.beginPath(); g.arc(p.x, p.y - 0.4, 3.15, 0, 2 * Math.PI); g.clip(); museum(v, false); g.restore();
+    if (reveal) ring(p.x, p.y, 0.7, '#ffda68', 0.075);
+    paintRaccoon(g, p, { lift: 0.36, flip: clip.plinth % 2 === 1, ...(reveal ? { color: clip.color } : { pose: clip.pose }) });
+    paintBadger(g, guard, { aim: a + G.turn(a, b) * (at - i), color: ctx.players().find(q => q.id === v.guard.id)?.color ?? 6, walk: reduced ? 0 : at * 2, stunned: false, now: 0 });
+    stage.pixels();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const caption = (s: string, y: number, color: string) => {
+      g.font = `bold ${Math.min(stage.w / 18, stage.h / 15)}px ${BODY}`;
+      g.strokeStyle = '#0c0d1c'; g.lineWidth = 6 * stage.dpr; g.lineJoin = 'round';
+      g.strokeText(s, stage.w / 2, stage.h * y, stage.w * 0.95);
+      g.fillStyle = color; g.fillText(s, stage.w / 2, stage.h * y, stage.w * 0.95);
+    };
+    caption(`REPLAY   ·   ${mmss(clip.left)} left   ·   ${m.galleries[m.galleryAt(p)][0]}`, 0.08, '#fff');
+    caption(reveal ? `That was ${nameOf(clip.id)}!` : 'Just a statue…', 0.92, '#ffda68');
+  }
+
   function draw(now: number, dt: number) {
     if (!stage.begin() || !snap) return;
     const { v, own } = snap, m = maps[v.map], { a: before, b: after, f } = timeline.at(now, 0.1, AHEAD), reduced = still();
+    if (v.report && v.left > G.OVER) {
+      const time = clamp(v.report.clips.length - (v.left - G.OVER) / G.CLIP_TIME, 0, v.report.clips.length - 0.001);
+      const index = Math.floor(time);
+      return replay(v, v.report.clips[index], time - index, reduced);
+    }
     eye = fitWorld(stage, { x: 0, y: 0, w: m.W, h: m.H }, { room: 0.2 });
     const all = role === 'thief' || v.phase === 'over';
     off.fade(dt);
@@ -264,6 +316,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     glow.addColorStop(0, '#ffe9a855'); glow.addColorStop(0.6, '#ffd97822'); glow.addColorStop(1, v.guard.lit >= 0 ? '#ffd97811' : '#060714aa');
     g.fillStyle = glow; g.fillRect(0, 0, m.W, m.H);
     g.restore();
+    if (v.guard.scans || v.guard.camera) {
+      ring(m.post.x, m.post.y, 0.47, '#8fe3ff', 0.065);
+      label({ x: m.post.x, y: m.post.y + 0.75 }, `CCTV ×${v.guard.scans}`, '#8fe3ff', 0.34);
+    }
     if (own.alarm >= 0 && m.galleries[own.alarm]) {
       const [, x, y, gw, gh] = m.galleries[own.alarm], a = reduced ? 0.6 : 0.35 + 0.35 * Math.sin(now * 9);
       g.strokeStyle = `rgba(255,70,50,${a})`; g.lineWidth = 0.14; g.strokeRect(x + 0.1, y + 0.1, gw - 0.2, gh - 0.2);
@@ -283,12 +339,17 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
 
     // Everything standing up, from the back to the front.
     const things: { y: number; paint: () => void }[] = [];
-    for (const [i, full] of own.cases) if (full) { const c = m.cases[i]; things.push({ y: c.y, paint: () => { paintLoot(g, i + v.loot, c.x, c.y - 0.2, 0.52); box(c.x - 0.32, c.y - 0.38, 0.06, 0.3, '#fff4'); } }); }
+    const exhibit = (i: number, x: number, y: number, size: number) => {
+      if (i === G.fossil(m)) paintFossil(g, { x: x + size * 0.3, y }, { x: x - size * 0.65, y }, size * 1.6);
+      else paintLoot(g, i + v.loot, x, y, size);
+    };
+    for (const i of own.fakes ?? []) label(m.cases[i], 'fake', '#8fe3ff', 0.32);
+    for (const [i, full] of own.cases) if (full) { const c = m.cases[i]; things.push({ y: c.y, paint: () => { exhibit(i, c.x, c.y - 0.2, 0.52); box(c.x - 0.32, c.y - 0.38, 0.06, 0.3, '#fff4'); } }); }
     for (const [i, pose] of own.statues) {
       const p = m.plinths[i], who = own.posed?.find(q => q.plinth === i);
       things.push({ y: p.y, paint: () => {
         paintRaccoon(g, p, { pose, color: who?.color, lift: 0.36, flip: i % 2 === 1 });
-        if (who) { if (who.id === myId) ring(p.x, p.y, 0.6, '#f5c65a', 0.07); label({ x: p.x, y: p.y - 1.1 }, who.id === myId ? 'You' : nameOf(who.id), '#fff', 0.36); if (who.carry >= 0) paintLoot(g, who.carry + v.loot, p.x + 0.36, p.y - 0.3, 0.38); }
+        if (who) { if (who.id === myId) ring(p.x, p.y, 0.6, '#f5c65a', 0.07); label({ x: p.x, y: p.y - 1.1 }, who.id === myId ? 'You' : nameOf(who.id), '#fff', 0.36); if (who.carry >= 0) exhibit(who.carry, p.x + 0.36, p.y - 0.3, 0.38); }
         else if (own.decoys?.includes(i)) label({ x: p.x, y: p.y - 1.02 }, 'decoy', '#8fe3ff', 0.32);
       } });
     }
@@ -302,9 +363,13 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       things.push({ y: p.y, paint: () => {
         g.globalAlpha = t.safe && !reduced && Math.floor(now * 10) % 2 ? 0.45 : 1;
         paintRaccoon(g, p, { color: t.color, walk: gait.walk, flip: gait.flip });
-        if (t.carry >= 0) paintLoot(g, t.carry + v.loot, p.x, p.y - 0.85, 0.48);
+        if (t.carry === G.fossil(m)) {
+          const partner = own.seen.find(q => q.id === own.support);
+          const tail = partner ? { x: partner.x, y: partner.y - 0.96 } : { x: p.x - 0.95, y: p.y - 0.86 };
+          paintFossil(g, { x: p.x, y: p.y - 1 }, t.broken ? undefined : tail);
+        } else if (t.carry >= 0) paintLoot(g, t.carry + v.loot, p.x, p.y - 0.85, 0.48);
         g.globalAlpha = 1;
-        label({ x: p.x, y: p.y - (t.carry >= 0 ? 1.15 : 0.82) }, nameOf(t.id), '#fff', 0.36);
+        label({ x: p.x, y: p.y - (t.carry === G.fossil(m) || t.id === own.support ? 1.42 : t.carry >= 0 ? 1.15 : 0.82) }, nameOf(t.id), '#fff', 0.36);
         if (t.id === myId && own.me && own.me.work > 0) { ring(p.x, p.y, 0.5, '#0008', 0.14); ring(p.x, p.y, 0.5, '#f5c65a', 0.1, -Math.PI / 2, -Math.PI / 2 + own.me.work * Math.PI * 2); }
       } });
     }
@@ -321,6 +386,15 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       if (!iGuard) label({ x: gp.x, y: gp.y - 0.98 }, guardName(v), '#ffe9a8', 0.36);
     } });
     for (const t of things.sort((a, b) => a.y - b.y)) t.paint();
+    if (bones && !reduced && now - bones.at < 0.85) {
+      const t = (now - bones.at) / 0.85;
+      for (let j = 0; j < 6; j++) {
+        g.save(); g.globalAlpha = Math.min(1, 4 * (1 - t));
+        g.translate(bones.x - 0.2 - j * 0.12 + (j - 3) * t * 0.45, bones.y - 0.9 + Math.min(1, 4 * t * t) - 0.18 * Math.abs(Math.sin(t * 10 + j)));
+        g.rotate(j + t * (j - 3) * 4);
+        box(-0.14, -0.04, 0.28, 0.08, '#ffe8ad'); g.restore();
+      }
+    }
     puffs.draw(g, eye.at, now, { ...INK, min: 12 });
 
     // A thief hears their own heart when the light is on them, or close.

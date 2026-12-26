@@ -66,7 +66,7 @@ export function guardRobot() {
     const want = prey ? Math.atan2(prey.y - g.y, prey.x - g.x) : last && time < last.at + 1 ? Math.atan2(last.y - g.y, last.x - g.x) : heading + sweep;
     const aim = g.aim + Math.max(-0.12, Math.min(0.12, G.turn(g.aim, want)));
     const here = m.galleryAt(g);
-    return { dx, dy, aim, a: !!prey && near(prey) < G.GRAB_THIEF - 0.1 && ++tries % 2 === 0, b: !prey && here >= 0 && here === own.alarm && g.lightsIn === 0 && ++tries % 2 === 0 };
+    return { dx, dy, aim, c: !prey && time > 15 && g.scans > 0 && !g.camera && G.atPost(m, g), a: !!prey && near(prey) < G.GRAB_THIEF - 0.1 && ++tries % 2 === 0, b: !prey && here >= 0 && here === own.alarm && g.lightsIn === 0 && ++tries % 2 === 0 };
   };
   /** What it is about, for the journal: whom it chases, the plinth it checks, or the gallery it heads for; where it is going; whether it is stunned. */
   const facts = () => ({ doing, ...(about >= 0 && { about }), ...(goal && { goal: [Math.round(goal.x * 10) / 10, Math.round(goal.y * 10) / 10] }), ...(stunned && { stunned }) });

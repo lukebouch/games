@@ -283,19 +283,20 @@ const FEATS: Feat[] = [
 ];
 /** Which of those each does. */
 const DOES: readonly (readonly number[])[] = [[STAMP, SPOUT], [HURL, STAMP], [HURL, CHARGE], [STAMP, CHARGE], [], []];
+/** What it goes by, over the ground if it is on its way and round in the air if it flies. */
+function actOf(act: number, flies: boolean, goes: boolean): readonly number[] {
+  if (flies) return [SOAR, 0, 0, 0, 0, 0, 0, 0, 180];
+  return goes ? [act, 0, 0, 0, 0, -far] : [act, 0, 0, 0, 0];
+}
+function gaitOf(act: number): number {
+  if (act === GO) return 1;
+  return act === BOLT || act === CHARGE ? 2 : 0;
+}
 function fable(kind: number, f: Feat, x: number, z: number, yaw: number, detail: number) {
   const k = LEGENDS[kind];
   const flies = kind === 4;
   const long = (f.act === CALM && f.at < 9) || f.act === GO || f.act === BOLT || f.act === CHARGE;
-  where(
-    null,
-    k.needs,
-    k.pace,
-    flies ? [SOAR, 0, 0, 0, 0, 0, 0, 0, 180] : long ? [f.act, 0, 0, 0, 0, -far] : [f.act, 0, 0, 0, 0],
-    0,
-    f.at * 60,
-    drawnAt,
-  );
+  where(null, k.needs, k.pace, actOf(f.act, flies, long), 0, f.at * 60, drawnAt);
   const p: Big = {
     ...pose,
     floor: () => 0,
@@ -309,7 +310,7 @@ function fable(kind: number, f: Feat, x: number, z: number, yaw: number, detail:
     s: drawnAt.s,
     off: flies ? 1 : 0,
     t: 7.3 + f.at,
-    gait: f.act === GO ? 1 : f.act === BOLT || f.act === CHARGE ? 2 : 0,
+    gait: gaitOf(f.act),
     go: long && !flies ? Math.min(1, drawnAt.v / paceOf(k.pace, f.act)) : 0,
     down: 0,
     lie: 0,

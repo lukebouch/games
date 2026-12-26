@@ -26,7 +26,10 @@ export type Ape = {
 /** How far into each thing it does one is, 0 to 1. It is worked out once, for all of it to go by. */
 const does = {
   roar: 0,
-  /** Coming down on both feet: how long it has been winding up for that, how far it crouches, how high up it is and how far its arms go up. */
+  /**
+   * Coming down on both feet: how long it has been winding up for that, how far it crouches, how high up it is and how
+   * far its arms go up.
+   */
   wind: 0,
   crouch: 0,
   leap: 0,

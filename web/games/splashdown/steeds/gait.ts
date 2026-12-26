@@ -91,6 +91,18 @@ function step(b: Beast, dt: number, swims: boolean) {
   const stride = strideOf(hip / size, fast / size, b.gait) * size;
   b.strides += ((went + (went < 0 ? -1 : 1) * round * long * 0.45) * (swims ? 0.6 : 1)) / stride;
 }
+/** Where it looks: with nobody on, at whoever is near by or about it, and otherwise where it is going. */
+function glances(beasts: Beasts, b: Beast, now: number, rests: boolean): number {
+  if (rests && b.down < 0.4) return nearest(beasts, b) ?? Math.sin(now * 0.6 + b.id * 2.3) * 0.5;
+  if (b.on & BALKS && b.rider) return Math.sin(beasts.time * 16) * 0.35;
+  return clamp(b.turn * 0.4, -0.7, 0.7);
+}
+/** A dolphin beats its tail as it swims, and bends the way it leaps or dives. */
+function bends(b: Beast, dt: number) {
+  b.clock += still() ? 0 : dt * (0.35 + Math.abs(b.v) * 0.13);
+  const flex = b.on & ALOFT ? clamp(b.vy * 0.2, -1.5, 1.5) : clamp(b.vy * -0.12, -0.8, 0.8);
+  b.flex += (flex - b.flex) * (1 - Math.exp(-dt * 8));
+}
 /** What it does with its head, its back and its wings, from what it is told of its mood. */
 function feels(beasts: Beasts, looks: Looks, b: Beast, dt: number, now: number, aimsOver: boolean) {
   const { time } = beasts;
@@ -111,17 +123,9 @@ function feels(beasts: Beasts, looks: Looks, b: Beast, dt: number, now: number, 
   b.warn += ((warns ? 1 : 0) - b.warn) * ease(6);
   const flaps = b.gait > 1 ? 0.28 * b.go : 0;
   b.spread += ((wild || aloft || balks ? 1 : flaps) - b.spread) * ease(9);
-  // With nobody on, it keeps an eye on whoever is near by. Otherwise it looks where it is going.
-  let look = clamp(b.turn * 0.4, -0.7, 0.7);
-  if (rests && b.down < 0.4) look = nearest(beasts, b) ?? Math.sin(now * 0.6 + b.id * 2.3) * 0.5;
-  else if (balks && b.rider) look = Math.sin(time * 16) * 0.35;
-  b.looks += (look - b.looks) * ease(4);
+  b.looks += (glances(beasts, b, now, rests) - b.looks) * ease(4);
   b.lean += (clamp(b.turn * fast * (b.kind === 'dolphin' ? 0.02 : 0.011), -0.26, 0.26) - b.lean) * ease(7);
-  if (b.kind === 'dolphin') {
-    b.clock += still() ? 0 : dt * (0.35 + fast * 0.13);
-    const flex = aloft ? clamp(b.vy * 0.2, -1.5, 1.5) : clamp(b.vy * -0.12, -0.8, 0.8);
-    b.flex += (flex - b.flex) * ease(8);
-  }
+  if (b.kind === 'dolphin') bends(b, dt);
   b.bows += ((aimsOver ? 1 : 0) - b.bows) * ease(8);
 }
 /** The water about its feet, and what it throws up as it goes in or comes out. Gives how high that stands, if any. */
@@ -141,7 +145,10 @@ function wades(stage: Stage, w: World, b: Beast, d: number, swims: boolean): num
   return sea?.y ?? null;
 }
 
-/** One frame of one of them. `aimsOver` is whether you look out over its head, and `relight` whether it may look up its light. */
+/**
+ * One frame of one of them. `aimsOver` is whether you look out over its head, and `relight` whether it may look up its
+ * light.
+ */
 export function move(
   stage: Stage,
   beasts: Beasts,

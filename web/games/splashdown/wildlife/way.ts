@@ -86,9 +86,15 @@ const CROSS = 14;
 /** Metres a second out of a cave. */
 const POUR = 8;
 
-const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-export const paceOf = (p: Paces, act: number) =>
-  act === CHARGE ? (p.charge ?? p.run) : act === BOLT || act === HIDE ? p.run : act === GO ? p.trot : p.walk;
+const smooth = (u: number) => {
+  if (u <= 0) return 0;
+  return u >= 1 ? 1 : u * u * (3 - 2 * u);
+};
+export function paceOf(p: Paces, act: number): number {
+  if (act === CHARGE) return p.charge ?? p.run;
+  if (act === BOLT || act === HIDE) return p.run;
+  return act === GO ? p.trot : p.walk;
+}
 /**
  * Metres along a way of `l` metres `t` seconds after setting off at `v`: it gathers speed, keeps it, and slows to a
  * stop.
@@ -96,15 +102,11 @@ export const paceOf = (p: Paces, act: number) =>
 function along(l: number, v: number, t: number) {
   const up = Math.min(GATHER, l / v);
   const all = l / v + up;
-  return t <= 0
-    ? 0
-    : t >= all
-      ? l
-      : t < up
-        ? (v * t * t) / (2 * up)
-        : t > all - up
-          ? l - (v * (all - t) * (all - t)) / (2 * up)
-          : v * (t - up / 2);
+  if (t <= 0) return 0;
+  if (t >= all) return l;
+  if (t < up) return (v * t * t) / (2 * up);
+  if (t > all - up) return l - (v * (all - t) * (all - t)) / (2 * up);
+  return v * (t - up / 2);
 }
 const length = (a: Act, from: number) => {
   let l = 0;
@@ -148,34 +150,36 @@ export function where(l: Land | null, n: Needs, p: Paces, a: Act, i: number, tic
     facing(o, a[4]);
     o.rest = Math.max(0, t);
   } else {
-    const all = length(a, 2);
-    const v = paceOf(p, act);
-    const s = along(all, v, t);
-    o.s = s;
-    o.rest = all ? t - all / v - Math.min(GATHER, all / v) : Math.max(0, t);
-    if (o.rest < 0 && t > 0) o.v = (along(all, v, t + 0.02) - s) / 0.02;
-    let left = s * 10;
-    let k = 2;
-    o.x = a[2] / 10;
-    o.z = a[3] / 10;
-    for (; k + 3 < a.length; k += 2) {
-      const dx = a[k + 2] - a[k];
-      const dz = a[k + 3] - a[k + 1];
-      const d = Math.sqrt(dx * dx + dz * dz);
-      if (!d) continue;
-      o.dx = dx / d;
-      o.dz = dz / d;
-      if (left <= d || k + 5 >= a.length) {
-        const f = Math.min(1, left / d);
-        o.x = (a[k] + dx * f) / 10;
-        o.z = (a[k + 1] + dz * f) / 10;
-        break;
-      }
-      left -= d;
-    }
+    gone(paceOf(p, act), a, t, o);
   }
   o.y = l ? restAt(l, n, o.x, o.z) : 0;
   return o;
+}
+/** How far along its way over the ground it is `t` seconds after setting off at `v`. */
+function gone(v: number, a: Act, t: number, o: At) {
+  const all = length(a, 2);
+  const s = along(all, v, t);
+  o.s = s;
+  o.rest = all ? t - all / v - Math.min(GATHER, all / v) : Math.max(0, t);
+  if (o.rest < 0 && t > 0) o.v = (along(all, v, t + 0.02) - s) / 0.02;
+  let left = s * 10;
+  o.x = a[2] / 10;
+  o.z = a[3] / 10;
+  for (let k = 2; k + 3 < a.length; k += 2) {
+    const dx = a[k + 2] - a[k];
+    const dz = a[k + 3] - a[k + 1];
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (!d) continue;
+    o.dx = dx / d;
+    o.dz = dz / d;
+    if (left <= d || k + 5 >= a.length) {
+      const f = Math.min(1, left / d);
+      o.x = (a[k] + dx * f) / 10;
+      o.z = (a[k + 1] + dz * f) / 10;
+      return;
+    }
+    left -= d;
+  }
 }
 function facing(o: At, hundredths: number) {
   o.dx = -Math.sin(hundredths / 100);

@@ -1,6 +1,7 @@
 // Finding each kind somewhere to be: pasture, shallows, ledges, perches, burrows and the ways out of caves. Worked out
 // from the island as it is when a match starts, so nothing here has to change when the island does.
-import { overlaps, type World } from '../../../engine/world.ts';
+import { shuffle } from '../../../kit/math.ts';
+import { overlaps, type Box, type World } from '../../../engine/world.ts';
 import { can, cellAt, depthAt, floorAt, walks, type Land, type Needs } from './land.ts';
 import type { Home, Kind } from './kinds.ts';
 
@@ -122,12 +123,8 @@ export function shores(l: Land, k: Kind, home: Home, n: number, rnd: () => numbe
   // Hauled out together.
   const first = all[Math.floor(rnd() * all.length)];
   return all
-    .sort(
-      (a, b) =>
-        Math.hypot(a.dry.x - first.dry.x, a.dry.z - first.dry.z) -
-        Math.hypot(b.dry.x - first.dry.x, b.dry.z - first.dry.z),
-    )
-    .filter((s, i, l) => l.findIndex(o => Math.hypot(o.dry.x - s.dry.x, o.dry.z - s.dry.z) < k.size[0] * 0.9) === i)
+    .sort((a, b) => gap(a.dry, first.dry) - gap(b.dry, first.dry))
+    .filter((s, i, l) => l.findIndex(o => gap(o.dry, s.dry) < k.size[0] * 0.9) === i)
     .slice(0, n * 2);
 }
 /** Ledges to stand on with a long way down beside them, for whoever is not afraid of that. */
@@ -147,12 +144,8 @@ export function ledges(l: Land, k: Kind, home: Home, rnd: () => number): Place[]
     // A drop on one side, and more often than not a wall on another.
     if (down && (up || rnd() < 0.3)) out.push(middle(l, c));
   }
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out.filter(
-    (p, i) => i < 1400 && out.findIndex(o => Math.abs(o.x - p.x) < 1.6 && Math.abs(o.z - p.z) < 1.6) === i,
+  return shuffle(out, rnd).filter(
+    (p, i, all) => i < 1400 && all.findIndex(o => Math.abs(o.x - p.x) < 1.6 && Math.abs(o.z - p.z) < 1.6) === i,
   );
 }
 /** Whether a spring from one place to another clears what is between. */
@@ -169,6 +162,35 @@ export function springs(l: Land, a: Place, b: Place): boolean {
   }
   return true;
 }
+/** Which way each side of a box faces. */
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+/** Whether a box is one to sit on: neither too small for it nor half the island. */
+function sittable(b: Box): boolean {
+  const wide = b.x1 - b.x0;
+  const long = b.z1 - b.z0;
+  return !b.deco && !b.hide && !(wide < 0.35 || long < 0.35 || wide > 14 || long > 14);
+}
+/** How far along from `from` to `to` one sits that faces `out` that way, or somewhere between if it faces another. */
+function edge(from: number, to: number, out: number, rnd: () => number): number {
+  if (out > 0) return to - 0.2;
+  return out < 0 ? from + 0.2 : from + 0.2 + rnd() * (to - from - 0.4);
+}
+/** Somewhere at the edge of the top of a box, looking out, or null if there is no room there. */
+function perchOn(w: World, l: Land, b: Box, rnd: () => number): Perch | null {
+  const [sx, sz] = SIDES[Math.floor(rnd() * 4)];
+  const x = edge(b.x0, b.x1, sx, rnd);
+  const z = edge(b.z0, b.z1, sz, rnd);
+  const y = b.y1;
+  const floor = floorAt(l, x, z);
+  if (y < floor + 2 || y > floor + 24) return null;
+  if (overlaps(w, x - 0.3, y + 0.03, z - 0.3, x + 0.3, y + 1, z + 0.3)) return null;
+  return { x, y, z, yaw: Math.atan2(-sx, -sz) };
+}
 /** Tops of things to sit up on, well clear of the ground. */
 export function perches(w: World, l: Land, home: Home, n: number, rnd: () => number): Perch[] {
   const out: Perch[] = [];
@@ -177,36 +199,13 @@ export function perches(w: World, l: Land, home: Home, n: number, rnd: () => num
     const b = w.boxes[i];
     const x = (b.x0 + b.x1) / 2;
     const z = (b.z0 + b.z1) / 2;
-    if (
-      b.deco ||
-      b.hide ||
-      (x - hx) ** 2 + (z - hz) ** 2 > r * r ||
-      b.x1 - b.x0 < 0.35 ||
-      b.z1 - b.z0 < 0.35 ||
-      b.x1 - b.x0 > 14 ||
-      b.z1 - b.z0 > 14
-    )
-      continue;
-    // At an edge of it, looking out.
-    const side = Math.floor(rnd() * 4);
-    const sx = side === 0 ? 1 : side === 1 ? -1 : 0;
-    const sz = side === 2 ? 1 : side === 3 ? -1 : 0;
-    const px = sx ? (sx > 0 ? b.x1 - 0.2 : b.x0 + 0.2) : b.x0 + 0.2 + rnd() * (b.x1 - b.x0 - 0.4);
-    const pz = sz ? (sz > 0 ? b.z1 - 0.2 : b.z0 + 0.2) : b.z0 + 0.2 + rnd() * (b.z1 - b.z0 - 0.4);
-    const floor = floorAt(l, px, pz);
-    if (
-      b.y1 < floor + 2 ||
-      b.y1 > floor + 24 ||
-      overlaps(w, px - 0.3, b.y1 + 0.03, pz - 0.3, px + 0.3, b.y1 + 1, pz + 0.3)
-    )
-      continue;
-    out.push({ x: px, y: b.y1, z: pz, yaw: Math.atan2(-sx, -sz) });
+    if ((x - hx) ** 2 + (z - hz) ** 2 > r * r || !sittable(b)) continue;
+    const perch = perchOn(w, l, b, rnd);
+    if (perch) out.push(perch);
   }
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out.filter((p, i) => out.findIndex(o => Math.hypot(o.x - p.x, o.z - p.z, o.y - p.y) < 0.9) === i).slice(0, n);
+  return shuffle(out, rnd)
+    .filter((p, i, all) => all.findIndex(o => Math.hypot(o.x - p.x, o.z - p.z, o.y - p.y) < 0.9) === i)
+    .slice(0, n);
 }
 /** The highest ground within a home, for those who circle over it. */
 export function summit(l: Land, home: Home): number {
@@ -222,42 +221,42 @@ export type Cave = {
   /** From the middle of them to over the mouth, x, z and y of each corner. */
   out: number[];
 };
-/** Places to hang under the roof of a cave, and the way out of it. Null where there is no cave. */
-export function cave(w: World, l: Land, home: Home, n: number, rnd: () => number): Cave | null {
-  const lie = w.terrain.lie;
-  const inside: number[] = [];
-  if (!lie) return null;
-  const roofed = (c: number) => lie[c] - l.y[c] > 2.2 && l.head[c] >= 19 && l.head[c] < 110;
-  for (const c of cells(l, home)) {
-    if (roofed(c)) inside.push(c);
-  }
-  if (inside.length < 20) return null;
-  // The darkest part: as far as can be from the open, a metre at a time from every way out of it.
-  const from = new Map<number, number>();
-  const queue: number[] = [];
-  for (const c of inside) {
-    if (!queue.length || rnd() < 0.02) queue.splice(0, queue.length, c);
-  }
-  const start = queue[0];
-  from.set(start, -1);
-  let mouth = -1;
-  for (let q = 0; q < queue.length && q < 3000 && mouth < 0; q++) {
+/** The way over the floor of a cave from `start` to the first of the open sky, metre by metre, or null. */
+function wayOut(l: Land, start: number): number[] | null {
+  const from = new Map([[start, -1]]);
+  const queue = [start];
+  const back = (mouth: number) => {
+    const way: number[] = [];
+    for (let c = mouth; c >= 0; c = from.get(c)!) way.push(c);
+    return way.reverse();
+  };
+  for (let q = 0; q < queue.length && q < 3000; q++) {
     const c = queue[q];
     for (const o of [1, -1, l.w, -l.w]) {
       const t = c + o;
       if (t < 0 || t >= l.y.length || from.has(t) || Math.abs(l.y[t] - l.y[c]) > 1.1 || l.head[t] < 16) continue;
       from.set(t, c);
       queue.push(t);
-      if (l.head[t] === 255 && l.head[t + 2 * o] === 255) {
-        mouth = t;
-        break;
-      }
+      if (l.head[t] === 255 && l.head[t + 2 * o] === 255) return back(t);
     }
   }
-  if (mouth < 0) return null;
-  const way: number[] = [];
-  for (let c = mouth; c >= 0; c = from.get(c)!) way.push(c);
-  way.reverse();
+  return null;
+}
+/** Places to hang under the roof of a cave, and the way out of it. Null where there is no cave. */
+export function cave(w: World, l: Land, home: Home, n: number, rnd: () => number): Cave | null {
+  const { lie } = w.terrain;
+  if (!lie) return null;
+  const inside: number[] = [];
+  for (const c of cells(l, home)) {
+    if (lie[c] - l.y[c] > 2.2 && l.head[c] >= 19 && l.head[c] < 110) inside.push(c);
+  }
+  if (inside.length < 20) return null;
+  let start = inside[0];
+  for (let i = 1; i < inside.length; i++) {
+    if (rnd() < 0.02) start = inside[i];
+  }
+  const way = wayOut(l, start);
+  if (!way) return null;
   const out: number[] = [];
   const up = (c: number) => l.y[c] + Math.min((l.head[c] / 10) * 0.55, 2.4);
   const each = Math.max(1, Math.ceil(way.length / 7));
@@ -265,13 +264,11 @@ export function cave(w: World, l: Land, home: Home, n: number, rnd: () => number
     const p = middle(l, way[i]);
     out.push(p.x, p.z, up(way[i]));
   }
+  const mouth = way[way.length - 1];
   const p = middle(l, mouth);
   out.push(p.x, p.z, up(mouth), p.x, p.z, lie[mouth] + 9);
   const at = middle(l, start);
-  const near = inside.filter(c => {
-    const q = middle(l, c);
-    return Math.hypot(q.x - at.x, q.z - at.z) < 7 && l.head[c] < 80;
-  });
+  const near = inside.filter(c => gap(middle(l, c), at) < 7 && l.head[c] < 80);
   if (near.length < 4) return null;
   const roof = Array.from({ length: n }, () => {
     const c = near[Math.floor(rnd() * near.length)];

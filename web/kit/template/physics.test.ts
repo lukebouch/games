@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as P from './physics.ts';
+import { H, IDLE, RADIUS, W, apart, newBody, step, type Body, type Control } from './physics.ts';
 import { TICK } from '../../shared/protocol.ts';
 
-const body = (id: number, x: number, y: number, more: Partial<P.Body> = {}): P.Body => ({
-  ...P.newBody(id, id),
+const body = (id: number, x: number, y: number, more: Partial<Body> = {}): Body => ({
+  ...newBody(id, id),
   x,
   y,
   ...more,
 });
-const run = (all: P.Body[], seconds: number, k: Record<number, Partial<P.Control>>) =>
-  Array.from({ length: Math.round(seconds / TICK) }, () => P.step(all, id => ({ ...P.IDLE, ...k[id] }), TICK)).flat();
+const run = (all: Body[], seconds: number, k: Record<number, Partial<Control>>) =>
+  Array.from({ length: Math.round(seconds / TICK) }, () => step(all, id => ({ ...IDLE, ...k[id] }), TICK)).flat();
 
 test('carrying is slower, diagonals are no faster, and nobody leaves the field', () => {
   const far = (carry: number, dx: number, dy: number) => {
@@ -24,7 +24,7 @@ test('carrying is slower, diagonals are no faster, and nobody leaves the field',
     for (const dy of [-1, 1]) {
       const b = body(1, 8, 4.5);
       run([b], 9, { 1: { dx, dy, dash: true } });
-      assert.ok(b.x >= P.RADIUS && b.x <= P.W - P.RADIUS && b.y >= P.RADIUS && b.y <= P.H - P.RADIUS);
+      assert.ok(b.x >= RADIUS && b.x <= W - RADIUS && b.y >= RADIUS && b.y <= H - RADIUS);
     }
   }
 });
@@ -47,5 +47,5 @@ test('squirrels in the same spot come apart, and nothing is ever not a number', 
   const a = body(1, 4, 4);
   const b = body(2, 4, 4);
   run([a, b], 0.1, {});
-  assert.ok(P.apart(a, b) > P.RADIUS && Number.isFinite(a.x + b.x + a.vx + b.vx));
+  assert.ok(apart(a, b) > RADIUS && Number.isFinite(a.x + b.x + a.vx + b.vx));
 });

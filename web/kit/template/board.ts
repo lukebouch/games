@@ -1,5 +1,5 @@
 // Draws the field and all on it, for the game and its tutorial. Everything is in the field's own units.
-import * as P from './physics.ts';
+import { H, RADIUS, W, home, type Spot } from './physics.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { pen } from '../../shared/client/draw.ts';
 
@@ -9,7 +9,7 @@ const SHADE = '#1f3b1f44';
 export function paintField(g: CanvasRenderingContext2D) {
   const { disc } = pen(g);
   g.beginPath();
-  g.roundRect(0, 0, P.W, P.H, 0.5);
+  g.roundRect(0, 0, W, H, 0.5);
   g.fillStyle = '#7fb24d';
   g.fill();
   g.lineWidth = 0.16;
@@ -18,10 +18,10 @@ export function paintField(g: CanvasRenderingContext2D) {
   g.save();
   g.clip();
   g.fillStyle = '#8bbd57';
-  for (let x = 0; x < P.W; x += 4) g.fillRect(x, 0, 2, P.H);
+  for (let x = 0; x < W; x += 4) g.fillRect(x, 0, 2, H);
   g.restore();
-  for (let n = 0; n < 8; n++) {
-    const { x, y } = P.home(n);
+  for (let slot = 0; slot < 8; slot++) {
+    const { x, y } = home(slot);
     disc(x, y + 0.1, 0.82, SHADE);
     disc(x, y, 0.78, '#8a5a34');
     disc(x, y, 0.62, '#d9a869');
@@ -30,7 +30,7 @@ export function paintField(g: CanvasRenderingContext2D) {
 }
 /** Whose stump it is. */
 export function paintHome(g: CanvasRenderingContext2D, slot: number, color: number) {
-  const { x, y } = P.home(slot);
+  const { x, y } = home(slot);
   pen(g).ring(x, y, 0.8, COLORS[color], 0.16);
 }
 export function paintAcorn(g: CanvasRenderingContext2D, x: number, y: number, size = 1) {
@@ -59,37 +59,29 @@ export function paintAcorn(g: CanvasRenderingContext2D, x: number, y: number, si
   g.stroke();
   g.restore();
 }
-type Look = P.Spot & { vx: number; vy: number; carry: number; color: number; rest: number };
+type Look = Spot & { vx: number; vy: number; carry: number; color: number; rest: number };
 export function paintSquirrel(g: CanvasRenderingContext2D, s: Look, face: number, now: number, mine = false) {
   const { disc, ring } = pen(g);
-  const R = P.RADIUS;
   const color = COLORS[s.color];
   const run = Math.min(1, Math.hypot(s.vx, s.vy) / 3);
-  disc(s.x, s.y + 0.1, R * 1.05, SHADE);
-  if (mine) ring(s.x, s.y, R * 1.35, '#fff', 0.07);
+  const wag = Math.sin(now * 14) * 0.16 * run;
+  disc(s.x, s.y + 0.1, RADIUS * 1.05, SHADE);
+  if (mine) ring(s.x, s.y, RADIUS * 1.35, '#fff', 0.07);
   g.save();
   g.translate(s.x, s.y);
   g.rotate(face);
   g.lineWidth = 0.07;
   g.strokeStyle = INK;
-  const wag = Math.sin(now * 14) * 0.16 * run;
-  g.beginPath();
-  g.ellipse(-0.5, wag, 0.34, 0.23, wag, 0, 7);
-  g.fillStyle = color;
-  g.fill();
-  g.stroke();
-  for (const y of [-1, 1]) {
+  const furry = (outline: () => void) => {
     g.beginPath();
-    g.arc(0.05, y * 0.27, 0.13, 0, 7);
+    outline();
     g.fillStyle = color;
     g.fill();
     g.stroke();
-  }
-  g.beginPath();
-  g.arc(0, 0, R * 0.92, 0, 7);
-  g.fillStyle = color;
-  g.fill();
-  g.stroke();
+  };
+  furry(() => g.ellipse(-0.5, wag, 0.34, 0.23, wag, 0, 7)); // tail
+  for (const side of [-1, 1]) furry(() => g.arc(0.05, side * 0.27, 0.13, 0, 7)); // ears
+  furry(() => g.arc(0, 0, RADIUS * 0.92, 0, 7)); // body
   for (const y of [-0.13, 0.13]) {
     disc(0.18, y, 0.075, '#fff');
     disc(0.21, y, 0.04, INK);

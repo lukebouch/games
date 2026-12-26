@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from './rules.ts';
-import * as P from './physics.ts';
+import { OVER, READY, type Event, type Own, type Settings, type View } from './rules.ts';
+import { MOST, apart, home } from './physics.ts';
 import { acornRush } from './match.ts';
 import { predict } from './predict.ts';
 import { lagged } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
-function setup(n: number, settings: Partial<G.Settings> = {}) {
+function setup(n: number, settings: Partial<Settings> = {}) {
   const t = testMatch(acornRush, n, { robots: 0, ...settings });
   const { m } = t;
   return { ...t, m, t, go: () => t.until(m => m.phase.is('play')), at: (id: number) => m.seats.find(id)! };
@@ -16,12 +16,12 @@ function setup(n: number, settings: Partial<G.Settings> = {}) {
 test('a match counts in, plays for its time, and says who won', () => {
   const { t, m, go, at } = setup(2, { minutes: 1 });
   assert.ok(go());
-  assert.ok(Math.abs(t.time - G.READY) < 0.1);
+  assert.ok(Math.abs(t.time - READY) < 0.1);
   at(2).score = 3;
   assert.ok(t.until(m => m.phase.is('over'), 61));
   t.run(0.5);
   assert.equal(t.music.playing()!.mode, 'champ');
-  t.run(G.OVER + 0.1);
+  t.run(OVER + 0.1);
   assert.equal(m.result, 'p2 wins!');
 });
 test('headlines for ties, for nothing at all and for playing alone', () => {
@@ -40,16 +40,16 @@ test('headlines for ties, for nothing at all and for playing alone', () => {
 test('acorns are picked up until hands are full, and count at home', () => {
   const { t, m, go, at } = setup(1);
   go();
-  for (let i = 1; i <= P.MOST + 1; i++) {
+  for (let i = 1; i <= MOST + 1; i++) {
     Object.assign(at(1), { x: 8, y: 4.5 });
     m.acorns.push({ id: -i, x: 8, y: 4.5 });
     t.tick();
   }
-  assert.equal(at(1).carry, P.MOST);
-  Object.assign(at(1), P.home(at(1).slot));
+  assert.equal(at(1).carry, MOST);
+  Object.assign(at(1), home(at(1).slot));
   t.tick();
-  assert.deepEqual([at(1).carry, at(1).score], [0, P.MOST]);
-  assert.ok(t.view().events.some((e: G.Event) => e.e === 'home' && e.n === P.MOST));
+  assert.deepEqual([at(1).carry, at(1).score], [0, MOST]);
+  assert.ok(t.view().events.some((e: Event) => e.e === 'home' && e.n === MOST));
 });
 test('a dash makes the other drop one, which is left lying there', () => {
   const { t, m, go, at } = setup(2);
@@ -61,7 +61,7 @@ test('a dash makes the other drop one, which is left lying there', () => {
     t.input(1, { seq, dx: 1, dy: 0, dash: true });
     t.tick();
   }
-  const bump = t.view().events.find((e: G.Event) => e.e === 'bump');
+  const bump = t.view().events.find((e: Event) => e.e === 'bump');
   assert.deepEqual([bump.id, bump.to, bump.lost], [1, 2, true]);
   assert.ok(at(1).carry + m.acorns.length > 0);
 });
@@ -118,7 +118,7 @@ test('a browser running ahead agrees with the server in the end', () => {
     t,
     {
       1: {
-        view(v: G.View, own: G.Own) {
+        view(v: View, own: Own) {
           me.snap(v.players, v.time, own.ack, v.phase === 'play');
         },
         tick() {
@@ -134,9 +134,9 @@ test('a browser running ahead agrees with the server in the end', () => {
   net.run(2);
   const ghost = me.find(1)!;
   const real = m.seats.find(1)!;
-  assert.ok(P.apart(ghost, real) > 0.05, 'ahead of the server while moving');
+  assert.ok(apart(ghost, real) > 0.05, 'ahead of the server while moving');
   net.run(1.5);
-  assert.ok(P.apart(me.find(1)!, real) < 0.01);
+  assert.ok(apart(me.find(1)!, real) < 0.01);
 });
 
 test('the journal says what each line means, who played, where everyone was, and how it ended', () => {

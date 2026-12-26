@@ -1,6 +1,5 @@
-import { capped } from '../canvas/battery.ts';
-
 // How much lighting and how many pixels a device can draw smoothly, chosen as it goes from frame times.
+import { capped } from '../canvas/battery.ts';
 
 /** What a player can choose. Each game keeps their choice under its own name. */
 export const LIGHTING = ['Auto', 'Low', 'Medium', 'High'] as const;
@@ -15,14 +14,16 @@ export function drawing(now = performance.now()) {
   return { level: (level === 'High' && above) || level, ratio: Math.round(ratio * 100) / 100 };
 }
 
-/** Use whole windows of frame times, so one missed frame doesn't change the lighting.
- * Drop the extras before giving up pixels. Recover sharpness first and retry an
- * expensive tier less often if switching it on has just cost us frames.
- * Fewer pixels only help a graphics card short of time. So a cut that doesn't make
- * frames quicker is taken back, and sharpness is tried again even below 57 FPS. */
 export type Level = Exclude<Lighting, 'Auto'>;
 /** The fewest pixels to each CSS pixel. */
 const FLOOR = 0.5;
+/**
+ * Uses whole windows of frame times, so one missed frame doesn't change the lighting. Drops the extras before giving up
+ * pixels. Recovers sharpness first, and retries an expensive tier less often if switching it on has just cost us
+ * frames.
+ * Fewer pixels only help a graphics card short of time. So a cut that doesn't make frames quicker is taken back, and
+ * sharpness is tried again even below 57 FPS.
+ */
 export class Quality {
   level: Level = 'Medium';
   /** A game's own tier above High, drawn on High's settings, which the frame rates sent name instead of High. */
@@ -43,10 +44,6 @@ export class Quality {
   start: Level;
   /** The most pixels to each CSS pixel, short of the battery saver's 1. */
   most: number;
-  constructor({ start = 'Medium', most = 1.75 }: { start?: Level; most?: number } = {}) {
-    this.start = start;
-    this.most = most;
-  }
   private top = 0;
   private setting?: Lighting;
   private over?: 'Ultra';
@@ -66,6 +63,11 @@ export class Quality {
   private since = 0;
   private patience = 4;
 
+  constructor({ start = 'Medium', most = 1.75 }: { start?: Level; most?: number } = {}) {
+    this.start = start;
+    this.most = most;
+  }
+
   /**
    * `limit` is the most pixels to each CSS pixel the game will draw whatever `ratio` says, so that a cut is one it can
    * see.
@@ -73,25 +75,36 @@ export class Quality {
   frame(dt: number, setting: Lighting, saver: boolean, density: number, limit = Infinity) {
     last = { q: this, at: performance.now() };
     const top = Math.min(density, saver ? 1 : this.most);
-    if (this.setting !== setting || this.over !== this.above || this.saving !== saver || this.top !== top) {
-      this.over = this.above;
-      this.slow = false;
-      this.late = 0;
-      this.saving = saver;
-      this.setting = setting;
-      this.top = this.ratio = top;
-      this.level = saver ? 'Low' : setting === 'Auto' ? this.start : setting;
-      this.elapsed = this.frames = this.smooth = 0;
-      this.retry = this.patience = 4;
-      this.hold = 8;
-      this.longest = this.rest = this.since = 0;
-      this.trial = undefined;
-    }
+    if (this.setting !== setting || this.over !== this.above || this.saving !== saver || this.top !== top)
+      this.restart(setting, saver, top);
     if (dt <= 0) return;
     this.elapsed += Math.min(dt, 0.1);
     this.frames++;
     this.longest = Math.max(this.longest, Math.min(dt, 0.1));
     if (this.elapsed < 1) return;
+    const { fps, steady } = this.closeWindow(saver);
+    const least = saver ? 20 : 40;
+    if (this.asks && !saver && setting !== 'Auto' && setting !== 'Low') this.wonder(fps, least);
+    else this.adjust(fps, steady, { least, saver, auto: setting === 'Auto' && !saver, limit });
+  }
+  /** Starts judging afresh, as after a change of settings. */
+  private restart(setting: Lighting, saver: boolean, top: number) {
+    this.over = this.above;
+    this.slow = false;
+    this.late = 0;
+    this.saving = saver;
+    this.setting = setting;
+    this.top = this.ratio = top;
+    if (saver) this.level = 'Low';
+    else this.level = setting === 'Auto' ? this.start : setting;
+    this.elapsed = this.frames = this.smooth = 0;
+    this.retry = this.patience = 4;
+    this.hold = 8;
+    this.longest = this.rest = this.since = 0;
+    this.trial = undefined;
+  }
+  /** How fast this window's frames came, with its longest and without. The next window starts. */
+  private closeWindow(saver: boolean) {
     // A cap below 60 is the player's choice, not a slow machine, so frames are judged as a share of it.
     const cap = capped();
     const share = cap && cap < 60 && !saver ? 60 / cap : 1;
@@ -99,21 +112,29 @@ export class Quality {
     const steady = this.frames > 1 ? ((this.frames - 1) / (this.elapsed - this.longest)) * share : fps;
     this.fps = this.frames / this.elapsed;
     this.elapsed = this.frames = this.longest = 0;
-    const auto = setting === 'Auto' && !saver;
-    const least = saver ? 20 : 40;
-    const drawn = Math.min(this.ratio, limit);
-    if (this.asks && !saver && setting !== 'Auto' && setting !== 'Low') {
-      this.ratio = top;
-      this.late = fps < least ? Math.min(8, this.late + 1) : fps >= 45 ? Math.max(0, this.late - 1) : this.late;
-      this.slow = this.late >= (this.slow ? 1 : 4);
-      return;
-    }
+    return { fps, steady };
+  }
+  /** Keeps what they chose, and notes whether it is time to ask them about it. */
+  private wonder(fps: number, least: number) {
+    this.ratio = this.top;
+    if (fps < least) this.late = Math.min(8, this.late + 1);
+    else if (fps >= 45) this.late = Math.max(0, this.late - 1);
+    this.slow = this.late >= (this.slow ? 1 : 4);
+  }
+  /** Gives up lighting or sharpness, or tries for more of them, by how the last window went. */
+  private adjust(
+    fps: number,
+    steady: number,
+    { least, saver, auto, limit }: { least: number; saver: boolean; auto: boolean; limit: number },
+  ) {
+    const { top } = this;
     this.since++;
     if (this.rest) this.rest--;
     if (this.judge(steady, least)) {
       this.smooth = 0;
       return;
     }
+    const drawn = Math.min(this.ratio, limit);
     if (auto && fps < 50 && this.level !== 'Low') {
       this.level = this.level === 'High' ? 'Medium' : 'Low';
       this.retry = Math.min(60, this.retry * 2);
@@ -124,8 +145,12 @@ export class Quality {
       if (this.ratio < top) {
         this.ratio = Math.min(top, this.ratio * 1.25);
         this.since = 0;
-      } else if (auto) this.level = this.level === 'Low' ? 'Medium' : 'High';
-    } else if (this.ratio < top && this.since >= this.patience) this.attempt(Math.min(top, this.ratio * 1.25), steady);
+      } else if (auto) {
+        this.level = this.level === 'Low' ? 'Medium' : 'High';
+      }
+    } else if (this.ratio < top && this.since >= this.patience) {
+      this.attempt(Math.min(top, this.ratio * 1.25), steady);
+    }
     this.smooth = 0;
   }
   private attempt(ratio: number, fps: number) {

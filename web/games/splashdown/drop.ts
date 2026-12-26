@@ -26,7 +26,6 @@ import { blowsOn, sailed, whirled } from './tempest/whirled.ts';
 import { digest, fed } from './forage/step.ts';
 import { keepOut } from './toys/toy.ts';
 import { holdAt } from './hold.ts';
-import { swapped } from './slots.ts';
 import type { Jumper, Way } from './jumper.ts';
 
 /**
@@ -112,8 +111,6 @@ export const heightOver = (w: World, b: P.Body, most = 400) =>
 export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
   const b = body as Jumper;
   const item = K.itemOf(k);
-  const move = K.moveOf(k);
-  if (move && b.slots) b.slots = swapped(b.slots, ...move);
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
   b.pace = paceOf(b, m);

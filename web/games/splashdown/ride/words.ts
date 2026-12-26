@@ -87,7 +87,7 @@ export function waterWords(m: Mine) {
   if (inAll(m)) return null;
   if (!bagOf(m).some(inAll)) return 'Out of water: stand in some, or find a jug or another gun';
   return forDevice({
-    keys: 'Out of water: stand in some, or press Q for another gun',
+    keys: 'Out of water: stand in some, or roll the wheel for another gun',
     pad: 'Out of water: stand in some, or press LB for another gun',
     touch: 'Out of water: stand in some, or tap another gun',
   });

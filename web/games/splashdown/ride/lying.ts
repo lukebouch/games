@@ -68,7 +68,7 @@ export class Lying {
       least = d;
       best = stuck
         ? `Hold something else to swap it for the ${NAMES[kind]}`
-        : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
+        : `${forDevice({ keys: 'Press Q', pad: 'Press Right', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
     });
     return best;
   }

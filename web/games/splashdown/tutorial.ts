@@ -55,11 +55,8 @@ const more = (): Tutorial['more'] => ({
   about: 'Other controls and tips',
   chapters: [],
   controls: [
-    [
-      'Put your slots in order',
-      by('Hold [Tab], then drag', 'Hold [Y], then [Left] or [Right]', 'Hold one, then drag it'),
-    ],
-    ['Swap, ride, open or use', by('[G]', '[Left]', '[Take]')],
+    ['Drop, or swap', by('[Q]', '[Right]', 'Hold one at the bottom')],
+    ['Ride, open or use', by('[G]', '[Left]', '[Take]')],
     ['Crouch', by('[C] or [Shift]', '[B]', '[Crouch]')],
     ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
     ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
@@ -111,11 +108,10 @@ export function tutorial(s: Settings): Tutorial {
       title: 'Find guns and water',
       text: lines(
         `You land with a Squirter and **${inAll(pistol) / pistol.hopper} tanks** of water. Walk over things to pick them`,
-        `up. Guns and whatever there is to throw or set down go in your **${SLOTS} slots**, in any order you like.`,
+        `up. Guns and whatever there is to throw or set down go in your **${SLOTS} slots**, guns first.`,
         by(`Press [1] to [${SLOTS}], or roll the wheel,`, 'Press [LB]', 'Tap one at the bottom'),
-        `to take one in hand, and ${by('hold [Tab] and drag', 'hold [Y] and press [Left] or [Right]', 'hold one and drag it')}`,
-        `to move it. With all of them full, ${take} to swap what is in hand. **Stand in any water** to fill your guns, or`,
-        'find a **water jug**, which does it anywhere.',
+        `to take one in hand. ${by('[Q]', '[Right]', 'Holding one')} drops what is in hand, or with all of them full, swaps`,
+        'it for what lies there. **Stand in any water** to fill your guns, or find a **water jug**, which does it anywhere.',
       ),
       picture: loot,
     },

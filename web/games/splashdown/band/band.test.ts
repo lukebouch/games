@@ -317,7 +317,7 @@ test('one hit gets somebody up from an instrument or a bench, still in and with 
     assert.ok(p.weapon.ammo < n, 'they could not shoot back');
   }
 });
-test('G is for a gun lying by a bench, whichever of them is looked at, and for the bench once that is gone', () => {
+test('a gun lying by a bench is what they are told of, and Q takes it without sitting them down', () => {
   const s = setup();
   const q = s.part.sits.find(o => o.pose === 0 && !s.part.left.some(l => Math.hypot(l.x - o.x, l.z - o.z) < 4))!;
   const p = s.m.find(1)!;
@@ -337,7 +337,7 @@ test('G is for a gun lying by a bench, whichever of them is looked at, and for t
   );
   s.go(0.1, { 1: h });
   assert.equal(offered(), undefined, 'offered the bench rather than the gun');
-  s.go(TICK, { 1: { ...h, b: K.DROP } });
+  s.go(TICK, { 1: { ...h, b: K.TOSS } });
   s.go(3 * TICK, { 1: h });
   assert.equal(s.body().perch, undefined);
   assert.ok(bagOf(p.weapon).some(g => g.gun === G.RPG));

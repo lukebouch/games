@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
-import { type Control, DROP, GADGET, IDLE, holding, pack, tidy } from '../fight/messages.ts';
+import { type Control, DROP, GADGET, IDLE, TOSS, holding, pack, tidy } from '../fight/messages.ts';
+import { pocket } from '../arms/pocket.ts';
 import { bagOf, draw } from '../fight/guns.ts';
 import { COUNTDOWN, MACHINE, PISTOL, RIFLE, SNIPER } from '../fight/numbers.ts';
 import { seeded } from '../../../kit/math.ts';
@@ -622,6 +623,7 @@ test('a gun that lies by somebody is there to be taken, and they are still there
     [PISTOL, RIFLE, MACHINE].map(gun => ({ gun, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 }) as never),
     RIFLE,
   );
+  for (const k of ['duck', 'tent', 'smoke'] as const) pocket(me, k, 1);
   const yaw = Math.atan2(b.x - f.at.x, b.z - f.at.z);
   h.lay('sniper', [b.x + Math.sin(yaw) * 0.6, b.y, b.z + Math.cos(yaw) * 0.6]);
   const lying = () => m.view().dropped.length;
@@ -630,7 +632,7 @@ test('a gun that lies by somebody is there to be taken, and they are still there
   press(1, { yaw });
   assert.deepEqual(errand(), [0, TODO]);
   assert.equal(lying(), was);
-  press(1, { yaw: yaw + Math.PI });
+  go(TICK, { yaw: yaw + Math.PI, b: holding(RIFLE) | TOSS });
   assert.ok(bagOf(me.weapon).some(q => q.gun === SNIPER));
 });
 

@@ -1447,7 +1447,7 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
     padding: 0.5em 0.8em;
   }
 }
-/* ---- the bar of slots somebody puts in order themselves, (hotbar.ts) ---- */
+/* ---- the bar of slots (hotbar.ts) ---- */
 /* How big a slot is, how far up the bar is, and how much is over it: the name of what is in hand, and then what they wear. The rest goes by these to keep clear of it. */
 .sd-hud {
   --s: clamp(48px, 8.2cqh, 68px);
@@ -1568,7 +1568,7 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
 .sd-hotbar .on.gold b {
   color: #ffcf3f;
 }
-.sd-hotbar :is(.worn, .tip) {
+.sd-hotbar .worn {
   position: absolute;
   left: 50%;
   translate: -50% 0;
@@ -1586,72 +1586,6 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
   background: #ffcf3f;
   color: var(--ink);
   padding: 0.1em 0.55em;
-}
-.sd-hotbar .tip {
-  bottom: calc(100% + 1.95rem + var(--worn));
-  background: #f4ecd6;
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  padding: 0.15em 0.7em;
-  font-size: clamp(0.8rem, 2.2cqh, 1.05rem);
-}
-.sd-hotbar .dot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 22px;
-  height: 26px;
-  z-index: 5;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'%3E%3Cpath d='M2 2v19l5-4.4 3.4 7.4 3.8-1.8-3.4-7.2 6.7-.6z' fill='%23fff' stroke='%2320283a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-/* While they look at what they have, whatever is in a slot can be taken hold of. It lifts, and what it is over goes to where it came from. */
-.sd-hotbar.sort {
-  z-index: 5;
-}
-.sd-hotbar.sort li:not(.none) {
-  cursor: grab;
-  pointer-events: auto;
-  border-bottom-width: 6px;
-  margin-top: -3px;
-  height: calc(var(--s) + 3px);
-}
-.sd-hotbar li:is(.near:not(.none), .sort li:hover:not(.none)) {
-  border-color: #f4ecd6;
-}
-.sd-hotbar li.up {
-  z-index: 4;
-  scale: 1.14;
-  border-color: #ffcf3f;
-  box-shadow: 0 10px 18px #0009;
-  cursor: grabbing;
-}
-.sd-hotbar .up b,
-.sd-hotbar li:is(.up, .room) kbd {
-  display: none;
-}
-.sd-hotbar li.room {
-  border-color: #ffcf3f;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .sd-hotbar li {
-    transition: scale 0.1s;
-  }
-  .sd-hotbar.drag li:not(.up) {
-    transition: translate 0.13s ease-out;
-  }
-}
-/* With a controller, what is in hand can go either way. */
-.sd-hotbar.pad .on::after {
-  content: '◂ ▸';
-  position: absolute;
-  left: -0.62em;
-  right: -0.62em;
-  top: 50%;
-  translate: 0 -50%;
-  font-size: 1.7em;
-  line-height: 1;
-  text-align-last: justify;
-  color: #ffcf3f;
 }
 /* The map and the scores leave room for it. */
 .sd-hud:has(.sd-hotbar:not([hidden])) .sd-board {
@@ -1680,11 +1614,6 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
   & .sd-hotbar li::before {
     border-radius: 0 0 6px 6px;
   }
-  & .sd-hotbar.sort li:not(.none) {
-    border-bottom-width: 2px;
-    margin: 0;
-    height: var(--s);
-  }
   & .sd-hotbar kbd {
     display: none;
   }
@@ -1692,9 +1621,6 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
     border-radius: 6px;
     bottom: calc(100% + 4px);
     font-size: 12px;
-  }
-  & .sd-hotbar li.up {
-    translate: 0 -10px;
   }
   & .sd-loadout:has(.sd-hotbar:not([hidden])) .sd-ammo {
     display: none;

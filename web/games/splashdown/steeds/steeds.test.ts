@@ -219,7 +219,7 @@ test('between a horse and a cart, or with a gun at their feet, the button goes t
     );
     s.go(0.1, { 1: { yaw: -yaw } });
     assert.equal(s.m.viewFor(1).steed, rides ? 0 : undefined, 'which is what they are told');
-    s.tap(1, K.DROP, { yaw: -yaw });
+    s.tap(1, rides ? K.DROP : K.TOSS, { yaw: -yaw });
     assert.equal(!!s.body().mount, rides);
     assert.equal(
       P.bagOf(p.weapon).some(h => h.gun === G.RPG),

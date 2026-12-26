@@ -153,7 +153,7 @@ function landed() {
   const hold = (g: G.Gun) => ({ b: K.holding(g) });
   return { ...it, put, bag, hold, lies: () => m.finds.dropped.map(d => d.kind) };
 }
-test('several guns are carried, each with its own paint, and with no room for another G swaps the one in hand', () => {
+test('several guns are carried, each with its own paint, and with no room for another Q swaps the one in hand', () => {
   const { go, me, put, bag, hold, lies } = landed();
   assert.deepEqual(bag(), [[G.PISTOL, 15, 15]]);
   pocket(me, 'grenades', 1);
@@ -176,7 +176,7 @@ test('several guns are carried, each with its own paint, and with no room for an
   assert.equal(me.weapon.ammo, 85);
   go(0.5, hold(G.RIFLE));
   assert.equal(me.weapon.ammo, 29, 'as it was left');
-  go(TICK, { b: K.holding(G.RIFLE) | K.DROP });
+  go(TICK, { b: K.holding(G.RIFLE) | K.TOSS });
   assert.deepEqual(bag(), [
     [G.PISTOL, 15, 15],
     [G.SNIPER, 5, 5],
@@ -184,7 +184,7 @@ test('several guns are carried, each with its own paint, and with no room for an
   ]);
   assert.equal(me.weapon.gun, G.SNIPER);
   assert.deepEqual(lies(), ['rifle']);
-  go(TICK, { b: K.holding(G.SNIPER) | K.DROP });
+  go(TICK, { b: K.holding(G.SNIPER) | K.TOSS });
   assert.deepEqual(bag()[1], [G.RIFLE, 30, 29], 'with the paint it was left with');
 });
 test('paint runs out, and a tin or another of the same gun brings more, up to a limit', () => {

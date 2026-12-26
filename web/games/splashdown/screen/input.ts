@@ -1,14 +1,13 @@
-// The controls: what is in each of their slots and which is in hand, putting them in order, and whatever E works.
+// The controls: what is in each of their slots and which is in hand, putting it down, and whatever E works.
 import { Controls, type Reading, type Use, type Zones } from '../../../engine/screen/controls.ts';
 import { KEYS } from '../../../engine/screen/keys.ts';
 import { LOOK, lookPrefs, type LookPrefs } from '../../../engine/screen/prefs.ts';
 import { WheelKind } from '../../../engine/wheel.ts';
 import type { Pad } from '../../../shared/client/pad.ts';
 import { touchButton } from '../../../shared/client/touch.ts';
-import { device } from '../../../kit/input/device.ts';
 import { preference } from '../../../kit/input/store.ts';
 import { isGun } from '../fight/guns.ts';
-import { GADGET, holding, moving } from '../fight/messages.ts';
+import { GADGET, TOSS, holding } from '../fight/messages.ts';
 import { PISTOL, RPG, type Gun, type Item } from '../fight/numbers.ts';
 import { PREFS } from './saved.ts';
 
@@ -16,15 +15,6 @@ const MAC = /Mac/.test(navigator.platform);
 /** Milliseconds between one slot and the next while a trackpad scrolls, as its scrolling comes in a stream. */
 const SCROLL_REST = 250;
 const prefs = preference<LookPrefs>(PREFS, LOOK, lookPrefs);
-
-/** Has the mouse while they put their slots in order. */
-type Sorter = {
-  /** How far it went, as it is captured and there is nothing to see of it, and its button going down or up. */
-  nudge(dx: number, dy: number): void;
-  press(down: boolean): void;
-  /** Told by a controller of two that are to change places. */
-  shift(from: number, to: number): void;
-};
 
 export class Input extends Controls<Item, Gun, LookPrefs> {
   item: Item = PISTOL;
@@ -34,9 +24,11 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
    * time.
    */
   row: readonly (Item | null)[] = [];
-  /** Which are to change places, one pair for each tick, by messages.ts `moving`. */
-  private moves: number[] = [];
-  sorter: Sorter | null = null;
+  /** What Take is for on a touch screen just now is what lies at their feet, and not something to ride, open or use. */
+  finding = false;
+  /** They held one in the bar to put it down. */
+  private dropping = false;
+  private tossing = false;
   /**
    * What E works, when there is something for it: a hook to throw, say, or a horn. Then RB on a controller works it too
    * rather than firing, and touch has a button of that name.
@@ -56,7 +48,7 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
     changed: () => void,
     signal: AbortSignal,
   ) {
-    super(canvas, zones, { on, changed, keys: { ...KEYS, KeyE: 'gadget' }, prefs }, signal);
+    super(canvas, zones, { on, changed, keys: { ...KEYS, KeyE: 'gadget', KeyQ: 'toss' }, prefs }, signal);
     this.gadgetTouched = touchButton(zones.gadget, signal);
   }
 
@@ -82,52 +74,22 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
   }
   /**
    * What is in each of their slots now, with `on` the gun drawn last. What they chose stays chosen while they have it,
-   * wherever it is; what has taken its place is in hand in place of it, or else their gun.
+   * wherever it goes. Once it is gone, what they swapped it for is in hand, or else their gun.
    */
   stow(row: readonly (Item | null)[], on: Gun) {
-    const at = this.row.indexOf(this.item);
+    const was = this.row;
     this.row = row;
     if (!row.includes(this.gun)) this.gun = on;
     if (row.includes(this.item)) return;
     this.takeGun();
-    const now = row[at];
-    if (now !== undefined && now !== null) this.pick(now);
+    const got = row.find(i => i !== null && !was.includes(i)) ?? null;
+    if (was.length && got !== null) this.pick(got);
   }
 
-  // ---- putting them in order ----
-
-  /** They are looking at what they have, with the scores up, and the mouse is for putting it in order. */
-  get sorting() {
-    return !!this.row.length && !!this.sorter && this.scores && this.active && device() === 'keys';
-  }
-  protected mouseMoved(dx: number, dy: number) {
-    if (!this.sorting) return false;
-    if (this.locked) this.sorter!.nudge(dx, dy);
-    return true;
-  }
-  protected mouseDown(e: MouseEvent) {
-    if (!this.sorting) return false;
-    if (this.locked && e.button === 0) {
-      this.sorter!.press(true);
-      e.preventDefault();
-    }
-    return true;
-  }
-  protected mouseUp() {
-    this.sorter?.press(false);
-  }
-  /** Has what is in two of their slots change places. */
-  move(from: number, to: number) {
-    if (this.row[from] !== this.row[to]) this.moves.push(moving(from, to));
-  }
-  /** Nothing can be moved for now. */
-  settle() {
-    this.moves.length = 0;
-  }
-  /** Moves what is in hand along by one. */
-  private shift(by: number) {
-    const at = this.row.indexOf(this.item);
-    if (by && at >= 0 && at + by >= 0 && at + by < this.row.length) this.sorter?.shift(at, at + by);
+  /** Puts something down, or swaps it for what lies there. */
+  drop(i: Item) {
+    this.pick(i);
+    this.dropping = this.item === i;
   }
 
   // ---- what they press ----
@@ -148,6 +110,8 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
   }
   protected readKeys(_r: Reading, held: (name: string) => boolean) {
     this.gadgetHeld = held('gadget');
+    this.tossing = this.tapped.has('toss') || this.dropping;
+    this.dropping = false;
     this.row.forEach((i, n) => {
       if (i !== null && this.tapped.has(`slot${n + 1}`)) this.pick(i);
     });
@@ -156,15 +120,18 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
     this.gadgetHeld ||= pad.held('RB');
     if (!this.active) return;
     if (pad.hit('LB')) this.swap();
-    // With the scores up it moves what is in hand along the slots, to put them in order.
-    if (pad.held('Y')) this.shift(+pad.hit('right') - +pad.hit('left'));
-    else r.drop ||= pad.hit('left');
+    r.drop ||= pad.hit('left');
+    this.tossing ||= pad.hit('right');
   }
-  protected readTouch() {
+  protected readTouch(r: Reading) {
     this.gadgetHeld ||= this.gadgetTouched();
+    if (!r.drop || !this.finding) return;
+    r.drop = false;
+    this.tossing = true;
   }
   protected more() {
     const gadget = this.gadgetHeld && this.gadget && this.active ? GADGET : 0;
-    return gadget | holding(this.item) | (this.moves.shift() ?? 0);
+    const toss = this.tossing && this.active ? TOSS : 0;
+    return gadget | toss | holding(this.item);
   }
 }

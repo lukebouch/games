@@ -6,8 +6,7 @@ import { isGun, type Held } from '../fight/guns.ts';
 import { GRENADE, SENTRY, type Item } from '../fight/numbers.ts';
 import { POCKET, SLOTS, type Pocketed, type Thing } from '../gear.ts';
 import type { Jumper } from '../jumper.ts';
-import { NONE, itemOf, thingIn } from '../slots.ts';
-import { THINGS } from './rules.ts';
+import { NONE, ORDER, thingIn } from '../slots.ts';
 
 /** How many they have of each kind of Splashdown's own, with none left out. */
 export type Things = { readonly [K in Thing]?: number };
@@ -84,37 +83,17 @@ function same(p: Player, was: Settled) {
   );
 }
 /**
- * Puts what they carry in their slots, whatever came to it or went from it since: what is gone leaves a gap, nothing
- * else moves, and what is new goes in the first that is empty.
- * So what took the place of something, with every slot full, is in the very slot that was in.
+ * Puts what they carry in their slots, in the order of slots.ts ORDER, whatever came to it or went from it since. The
+ * row is only replaced when something in it changed.
  */
 export function settle(p: Player) {
   const b = p.body as Jumper;
   const prev = settled.get(p);
   if (prev && same(p, prev)) return;
-  const was = b.slots ?? NONE;
-  let now: (Item | null)[] | null = b.slots ? null : [...NONE];
-  for (let i = 0; i < SLOTS; i++) {
-    const at = was[i];
-    if (at !== null && !has(p, at)) (now ??= [...was])[i] = null;
-  }
-  for (const i of carried(p)) {
-    if ((now ?? was).includes(i)) continue;
-    const at = (now ??= [...was]).indexOf(null);
-    if (at >= 0) now[at] = i;
-  }
-  if (now) b.slots = now;
+  const all = ORDER.filter(i => has(p, i));
+  const row = NONE.map((_, n) => all[n] ?? null);
+  if (!b.slots || row.some((i, n) => i !== b.slots![n])) b.slots = row;
   const { bag, gun } = p.weapon;
   const { grenades, sentries } = p;
   settled.set(p, { slots: b.slots, bag, gun, grenades, sentries, things: b.things });
-}
-/** All they carry, in the order it is given slots. */
-function carried(p: Player): Item[] {
-  const { bag, gun } = p.weapon;
-  const { things } = p.body as Jumper;
-  const all: Item[] = bag ? bag.map(h => h.gun) : [gun];
-  if (p.grenades > 0) all.push(GRENADE);
-  if (p.sentries > 0) all.push(SENTRY);
-  if (things) all.push(...THINGS.filter(k => things[k]).map(itemOf));
-  return all;
 }

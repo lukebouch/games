@@ -43,6 +43,11 @@ import { DAYS } from './twists/days.ts';
 
 /** The most dropped things kept, oldest gone first. */
 const LITTER = 120;
+/**
+ * How far ahead of them something is put down, in metres: within REACH, so that it is only theirs again once they have
+ * left it.
+ */
+const AHEAD = 0.8;
 /** Something to be picked up, and how many balls or how many of it there are. */
 type Lying = { kind: Kind; n: number; p: readonly [x: number, y: number, z: number]; far?: true; take(): void };
 
@@ -55,6 +60,11 @@ export class Finds {
   private readonly m: Splashdown;
   private readonly quests: Quests;
   private made = 0;
+  /**
+   * Who put down each dropped thing, by its number, until they have walked away from it, so that it isn't in their hands
+   * again at once.
+   */
+  private readonly shed = new Map<number, number>();
   /** The last thing each person picked up. */
   private got = new Map<number, NonNullable<Own['got']>>();
   /** `loot` as it was last sent, so that views in which it is the same share it. */
@@ -181,7 +191,12 @@ export class Finds {
       }
     }
     for (const f of this.dropped) {
-      if (!isAtFeet(p, f.p)) continue;
+      const isTheirs = this.shed.get(f.id) === p.id;
+      if (!isAtFeet(p, f.p)) {
+        if (isTheirs) this.shed.delete(f.id);
+        continue;
+      }
+      if (isTheirs && !asked) continue;
       const n = f.n ?? this.loaded(f.kind);
       if (fits(f.kind, n)) all.push(this.left(f, n));
     }
@@ -194,9 +209,13 @@ export class Finds {
     }
     return all;
   }
-  /** What at their feet they would only take if asked, the plainest first. */
+  /**
+   * What at their feet they would swap for what is in hand, the plainest first. None while they have room, as what there
+   * is room for is theirs without asking.
+   */
   swaps(p: Player, k?: K.Control) {
-    return [...this.takes(p, true, k)].sort(
+    if (taken(p) < SLOTS) return [];
+    return this.takes(p, true, k).sort(
       (a, b) => plainly(p, { x: a.p[0], z: a.p[2] }) - plainly(p, { x: b.p[0], z: b.p[2] }),
     );
   }
@@ -213,7 +232,7 @@ export class Finds {
     const more = had && (!isGold(kind) || had.gold);
     f.take();
     // What they lack takes the place of what is in hand, once every slot is full.
-    const swap = !!k && taken(p) >= SLOTS;
+    const swap = !!k;
     const thing = swap ? this.hand(p, k) : null;
     if (thing) {
       this.lay(thing, f.p, manyOf(p, thing));
@@ -225,6 +244,29 @@ export class Finds {
     if (!isRobot(p.id))
       this.got.set(p.id, { n: (this.got.get(p.id)?.n ?? 0) + 1, kind, ...(more ? { more: 1 as const } : {}) });
     return true;
+  }
+  /**
+   * Puts down what is in hand, all there is of it, just ahead of them. Not their only gun, nor anything else in place of
+   * what they have already let go of.
+   */
+  toss(p: Player, k: K.Control) {
+    const thing = this.hand(p, k);
+    if (!thing && K.itemOf(k) !== p.weapon.gun) return;
+    const out = thing ? { kind: thing, n: manyOf(p, thing) } : this.disarm(p);
+    if (!out) return;
+    if (thing) pocket(p, thing, 0);
+    const b = p.body;
+    const y = b.y + 0.1 - heightOver(this.m.world, b);
+    const at = this.clear(p, b.x - Math.sin(p.yaw) * AHEAD, y, b.z - Math.cos(p.yaw) * AHEAD);
+    this.shed.set(this.lay(out.kind, at, out.n), p.id);
+  }
+  /** There, if there is floor for something with nothing in between, or else right under them. */
+  private clear(p: Player, x: number, y: number, z: number): [number, number, number] {
+    const w = this.m.world;
+    const b = p.body;
+    const isClear =
+      P.fits(w, x, y + 0.02, z) && !P.fits(w, x, y - 0.3, z, 0.4) && sees(w, b.x, y + 1, b.z, x, y + 1, z);
+    return isClear ? [x, y, z] : [b.x, y, b.z];
   }
   /** Anything but a gun. `swap` has it take the place of the gun in hand, if it takes up room. */
   private takeThing(p: Player, { kind, n, p: at }: Lying, swap: boolean) {
@@ -335,11 +377,7 @@ export class Finds {
     things.forEach(([kind, n], i) => {
       const a = i * 2.4;
       const d = i ? 1.1 + i * 0.12 : 0;
-      const x = b.x + Math.cos(a) * d;
-      const z = b.z + Math.sin(a) * d;
-      const clear =
-        P.fits(w, x, y + 0.02, z) && !P.fits(w, x, y - 0.3, z, 0.4) && sees(w, b.x, y + 1, b.z, x, y + 1, z);
-      this.lay(kind, clear ? [x, y, z] : [b.x, y, b.z], n);
+      this.lay(kind, this.clear(p, b.x + Math.cos(a) * d, y, b.z + Math.sin(a) * d), n);
     });
   }
   /** Where a robot goes next. */

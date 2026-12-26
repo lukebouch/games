@@ -176,17 +176,10 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   protected caught() {
     this.menu = false;
   }
-  /** Each of these is told first, and answers whether that was all there was to it. */
-  protected mouseMoved(_dx: number, _dy: number) {
-    return false;
-  }
-  protected mouseDown(_e: MouseEvent) {
-    return false;
-  }
+  /** Told of each key first, and answers whether that was all there was to it. */
   protected keyDown(_e: KeyboardEvent) {
     return false;
   }
-  protected mouseUp() {}
   protected keyUp(_code: string) {}
   /** Moving the mouse or a finger was for something else than turning the view. */
   protected steered(_x: number, _y: number) {
@@ -232,7 +225,6 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
       'mousemove',
       e => {
         if (!this.locked && !this.mousing) return;
-        if (this.mouseMoved(e.movementX, e.movementY)) return;
         if (this.mouseCatch.real(e.movementX, e.movementY)) this.turn(e.movementX, e.movementY);
       },
       { signal },
@@ -240,7 +232,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     document.addEventListener(
       'mousedown',
       e => {
-        if (this.mouseDown(e) || !plays(e)) return;
+        if (!plays(e)) return;
         if (e.button === 0) {
           this.mouse = this.clicked = true;
           if (this.locked) e.preventDefault();
@@ -254,10 +246,8 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     document.addEventListener(
       'mouseup',
       e => {
-        if (e.button === 0) {
-          this.mouse = false;
-          this.mouseUp();
-        } else if (e.button === 2) this.sighting = false;
+        if (e.button === 0) this.mouse = false;
+        else if (e.button === 2) this.sighting = false;
       },
       { signal },
     );

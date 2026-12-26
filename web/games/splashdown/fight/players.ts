@@ -3,7 +3,7 @@ import type { Flying as AnyFlying } from '../../../engine/match/barrage.ts';
 import { startAs, type Fighter } from '../../../engine/match/fighters.ts';
 import { Inbox } from '../../../engine/inbox.ts';
 import { newBody, newWeapon, type Body, type Weapon } from './guns.ts';
-import { CROUCH, ITEM, MOVE, ZOOM, type Fate } from './messages.ts';
+import { CROUCH, ITEM, ZOOM, type Fate } from './messages.ts';
 import { BEHIND, SOLO, ticks, type Gun, type GunSpec } from './numbers.ts';
 
 export { ago } from '../../../engine/match/fighters.ts';
@@ -15,10 +15,10 @@ export { ago } from '../../../engine/match/fighters.ts';
 export const REWIND = ticks(BEHIND);
 
 /**
- * What of a control goes on when a tick is made up without its player, what is kept when their browser starts counting
- * again, and what says that something changed slots.
+ * What of a control goes on when a tick is made up without its player and what is kept when their browser starts
+ * counting again.
  */
-const BITS = { held: CROUCH | ITEM | ZOOM, kept: ITEM, moves: MOVE };
+const BITS = { held: CROUCH | ITEM | ZOOM, kept: ITEM };
 
 /** `splats` is how many they have soaked through, and `streak` how many since they came in, which only music and robots go by. */
 export type Player = Fighter & {

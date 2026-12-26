@@ -71,6 +71,7 @@ export class Views {
     const { input, isle, carrying } = this.play;
     const row = isle.row();
     input.only = !o.me || v.phase === 'ready';
+    input.finding = isle.finding();
     if (row) carrying.stow(row, v.phase === 'play');
     else if (o.me) input.own(o.me.gun);
   }

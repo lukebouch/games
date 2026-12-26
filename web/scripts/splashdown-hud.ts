@@ -25,7 +25,7 @@ const play = {
       { label: 'Soaked', n: 0.2, c: '#ff8a1f', low: true },
     ],
     radio: 'Ranger Radio: a great wave is coming in from the west. Get off the beach.',
-    lesson: 'Press G to swap your Drencher for the Long Shot',
+    lesson: 'Press Q to swap your Drencher for the Long Shot',
   },
   worn: ['Wings', 'Spring boots'],
 };
@@ -58,7 +58,7 @@ const SCENES: Record<string, Scene> = {
   mask: { mask: true, own: { out: 'splat', by: -2 }, state: { alive: false } },
   scope: { state: { scoped: true } },
   spyglass: { state: { scoped: true, wide: true } },
-  scores: { state: { scores: true }, sort: 'point' },
+  scores: { state: { scores: true } },
   'scores-solo': { solo: true, state: { scores: true } },
   said: { said: true, sketch: true },
   menu: { menu: true },

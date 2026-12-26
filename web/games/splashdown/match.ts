@@ -40,6 +40,7 @@ import { island, isIsland } from './island.ts';
 import { Journal } from './journal.ts';
 import { openIsland, type Opened } from './opening.ts';
 import { pals } from './pals/server.ts';
+import { isCarried } from './jumper.ts';
 import { type Host, jumper, plainly, type Part, type Spot } from './parts.ts';
 import { LOOT } from './places.ts';
 import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
@@ -121,7 +122,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private readonly jumps = new Jumps(this);
   /** Which of STANDS each person started from. */
   private readonly stands = new Map<number, number>();
-  /** What a press of G would go to for each person, as `Own.use` tells them, looked into every few ticks. */
+  /** What is plainest to press G or Q for, for each person, as `Own.use` tells them, looked into every few ticks. */
   private readonly meant = new Map<number, string>();
   /** Ticks since the plane set off, which one it did at, and how long it is in the air. */
   private flying = 0;
@@ -388,14 +389,17 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private lookOut() {
     this.sight = this.having('sight').reduce((far, q) => far * q.sight(), 1);
   }
-  /** Everything a press of G could go to, for them, the plainest first: a part, or null for what lies at their feet. */
-  private uses(p: Player, k?: K.Control): (Part | null)[] {
+  /**
+   * Everything there is for them to press G for, the plainest first: a part, or null for what lies at their feet, which
+   * is for Q.
+   */
+  private uses(p: Player): (Part | null)[] {
     const all: [number, Part | null][] = [];
     for (const q of this.having('reach')) {
       const at = q.reach(p);
       if (at) all.push([plainly(p, at), q]);
     }
-    const [find] = this.finds.swaps(p, k);
+    const [find] = this.finds.swaps(p);
     if (find) all.push([plainly(p, { x: find.p[0], z: find.p[2] }), null]);
     return all.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   }
@@ -475,14 +479,15 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       p.shield = R.LANDED;
       this.layChute(p, b.laid);
     }
-    if (!wasUp && k.b & K.DROP) this.press(p, k);
+    if (!wasUp && k.b & K.DROP) this.press(p);
+    if (!wasUp && k.b & K.TOSS && !isCarried(b) && !this.finds.take(p, k)) this.finds.toss(p, k);
     for (const q of this.having('moved')) q.moved(p, k);
     return isFiring;
   }
-  /** They have pressed G, which goes to the first part or find that takes it. */
-  private press(p: Player, k: K.Control) {
+  /** They have pressed G, which goes to the first part that takes it. */
+  private press(p: Player) {
     if (this.having('press').some(q => !q.reach && q.press(p))) return;
-    this.uses(p, k).some(q => (q ? q.press!(p) : this.finds.take(p, k)));
+    this.uses(p).some(q => q?.press!(p));
   }
   /** Throws or places what is in hand. */
   private use(p: Player, k: K.Control) {

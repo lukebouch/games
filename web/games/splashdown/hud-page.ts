@@ -113,7 +113,7 @@ async function put(s: Scene) {
   const v = viewOf(s, players);
   const own = { ack: 0, ...(s.own as object) } as K.Own;
   const hud = new Hud(stage, signal, () => [{ id: 1, name: 'Luke' }] as never, 1, none);
-  hud.sorts(new Hotbar({ use() {}, swap: () => true, picture }, signal));
+  hud.sorts(new Hotbar({ use() {}, drop() {}, picture }, signal));
   hud.know(v);
   said(hud, s, v);
   if (s.end) hud.keep = () => keepsake(world(s.day ?? 3));
@@ -181,7 +181,6 @@ function viewOf(s: Scene, players: K.PlayerView[]) {
 }
 const carried = (s: Scene) => ({
   on: G.RIFLE,
-  sort: s.sort ?? null,
   worn: (s.worn as string[]) ?? [],
   slots: [
     { item: G.RIFLE, name: 'Drencher', gold: false, full: 0.68, left: '68%', spare: '+2' },

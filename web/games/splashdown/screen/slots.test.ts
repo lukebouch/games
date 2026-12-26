@@ -1,8 +1,8 @@
 // How the controls work a row of slots, by a page that is only as much of one as they ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRENADE, PISTOL, RIFLE, SNIPER, THING, type Item } from '../fight/numbers.ts';
-import { itemOf, moveOf } from '../fight/messages.ts';
+import { GRENADE, MACHINE, PISTOL, RIFLE, SNIPER, THING, type Item } from '../fight/numbers.ts';
+import { DROP, TOSS, itemOf } from '../fight/messages.ts';
 
 /** A page and a mouse it has caught, with a controller that is held by `pad`. */
 const canvas = Object.assign(new EventTarget(), { setPointerCapture() {} });
@@ -45,7 +45,7 @@ const { Input } = await import('./input.ts');
 
 const event = (type: string, more: object, at = 0) =>
   Object.defineProperty(Object.assign(new Event(type, { cancelable: true }), more), 'timeStamp', { value: at });
-function controls(row: (Item | null)[], sorter?: { shift(from: number, to: number): void }) {
+function controls(row: (Item | null)[]) {
   const zone = () =>
     Object.assign(new EventTarget(), {
       append() {},
@@ -72,7 +72,6 @@ function controls(row: (Item | null)[], sorter?: { shift(from: number, to: numbe
   );
   input.stow(row, PISTOL);
   input.pick(PISTOL);
-  input.sorter = { nudge() {}, press() {}, shift() {}, ...sorter };
   let at = 1000;
   return {
     input,
@@ -131,52 +130,58 @@ test('1 to 6 take what is in that slot, and nothing for an empty one', () => {
   ]);
   done();
 });
-test('what was chosen stays chosen wherever it goes, and what takes its place is in hand in place of it', () => {
-  const { input, done } = controls(ROW);
+test('what was chosen stays chosen wherever it goes, and once it is gone what it was swapped for is in hand, or else their gun', () => {
+  const LAST = (THING + 3) as Item;
+  const { input, done } = controls([RIFLE, PISTOL, GRENADE, LAST, null, null]);
   input.pick(GRENADE);
-  input.stow([GRENADE, null, PISTOL, RIFLE, null, null], PISTOL);
+  input.stow([RIFLE, SNIPER, PISTOL, GRENADE, LAST, null], PISTOL);
   assert.equal(input.item, GRENADE);
-  input.stow([SNIPER, null, PISTOL, RIFLE, null, null], SNIPER);
-  assert.equal(input.item, SNIPER, 'swapped for it');
+  input.stow([RIFLE, SNIPER, PISTOL, THING, LAST, null], PISTOL);
+  assert.equal(input.item, THING, 'swapped for it');
+  input.stow([RIFLE, SNIPER, PISTOL, LAST, null, null], PISTOL);
+  assert.equal(input.item, PISTOL, 'back to the gun once the last is used, and not to what moved up');
   input.pick(RIFLE);
-  input.stow([SNIPER, null, PISTOL, THING, null, null], SNIPER);
-  assert.equal(input.item, THING);
-  assert.equal(input.gun, SNIPER);
-  input.stow([SNIPER, null, PISTOL, null, null, null], SNIPER);
-  assert.equal(input.item, SNIPER, 'back to the gun once the last is used');
+  input.stow([MACHINE, SNIPER, PISTOL, LAST, null, null], MACHINE);
+  assert.equal(input.item, MACHINE);
+  assert.equal(input.gun, MACHINE);
   // An answer from before they chose has nothing to say about what they chose.
   input.pick(PISTOL);
-  input.stow([SNIPER, null, PISTOL, null, null, null], SNIPER);
+  input.stow([MACHINE, SNIPER, PISTOL, null, null, null], MACHINE);
   assert.equal(input.item, PISTOL);
   done();
 });
-test('moves go one to a control, in order, and none are left over once nothing can be moved', () => {
+test('Q puts down what is in hand once a press, G is only for what is there to use, and one held in the bar goes itself', () => {
   const { input, done } = controls(ROW);
-  const moves = () => moveOf(input.tick(1 / 60));
-  input.move(0, 3);
-  input.move(1, 4);
-  input.move(5, 1);
-  assert.deepEqual([moves(), moves(), moves()], [[0, 3], [5, 1], null], 'and none for two empty ones');
-  input.move(0, 3);
-  input.settle();
-  assert.equal(moves(), null);
+  const tick = () => input.tick(1 / 60);
+  const press = (code: string) => {
+    canvas.dispatchEvent(event('keydown', { code, repeat: false }));
+    const { b } = tick();
+    canvas.dispatchEvent(event('keyup', { code }));
+    return b & (TOSS | DROP);
+  };
+  assert.equal(press('KeyQ'), TOSS);
+  assert.equal(input.item, PISTOL);
+  assert.equal(tick().b & TOSS, 0);
+  assert.equal(press('KeyG'), DROP);
+  input.drop(RIFLE);
+  const k = tick();
+  assert.ok(k.b & TOSS);
+  assert.equal(itemOf(k), RIFLE);
+  assert.equal(tick().b & TOSS, 0);
+  input.drop(SNIPER);
+  assert.equal(tick().b & TOSS, 0, 'nor anything in place of what they have not got');
   done();
 });
-test('a controller takes the next with LB, and with the scores up moves what is in hand along', () => {
-  const swaps: number[][] = [];
-  const { input, done } = controls([...ROW], {
-    shift: (from, to) => {
-      swaps.push([from, to]);
-    },
-  });
-  const B = { Y: 3, LB: 4, left: 14, right: 15 };
+test('a controller takes the next with LB, puts down with Right and uses what is there with Left', () => {
+  const { input, done } = controls([...ROW]);
+  const B = { LB: 4, left: 14, right: 15 };
   pads.push({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons });
   const press = (...held: (keyof typeof B)[]) => {
     buttons.forEach((b, i) => {
       b.pressed = held.some(h => B[h] === i);
       b.value = +b.pressed;
     });
-    return input.tick(1 / 60);
+    return input.tick(1 / 60).b & (TOSS | DROP);
   };
   press();
   press('LB');
@@ -189,15 +194,10 @@ test('a controller takes the next with LB, and with the scores up moves what is 
   press('LB');
   press();
   assert.equal(input.item, PISTOL);
-  press('Y');
-  press('Y', 'left');
-  assert.deepEqual(swaps, [], 'there is nowhere to go from the first');
-  press('Y');
-  const k = press('Y', 'right');
-  press('Y');
-  assert.deepEqual(swaps, [[0, 1]]);
-  assert.ok(!(k.b & 1048576), 'and nothing is put down');
-  assert.ok(press('left').b & 1048576);
+  assert.equal(press('right'), TOSS);
+  assert.equal(press('right'), 0, 'held');
+  press();
+  assert.equal(press('left'), DROP);
   pads.length = 0;
   press();
   done();

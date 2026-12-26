@@ -51,7 +51,6 @@ import { showWardrobe } from './wardrobe/show.ts';
 import { showPals } from './pals/show.ts';
 import { USE_FIND, type Own, type View } from './protocol.ts';
 import { RADAR } from './rules.ts';
-import { like, likes } from './order.ts';
 import { Jumpers } from './ride/jumpers.ts';
 import { Lying } from './ride/lying.ts';
 import { Plane } from './ride/plane.ts';
@@ -140,7 +139,7 @@ export function ride(given: Given) {
     return m ? !!m.glide : !!v?.gliding.includes(id);
   }
   /**
-   * What G is for. Until the server has said, each part says what it makes of it, and from then on only the one it
+   * What G is for, or Q. Until the server has said, each part says what it makes of it, and from then on only the one it
    * would go to.
    */
   const pressWords = (v: View, m: Mine) =>
@@ -253,9 +252,9 @@ export function ride(given: Given) {
     gadget: () => first(p => p.gadget?.()),
     lens: () => first(p => p.lens?.()),
     things,
+    /** What is plainest to them is a find to swap something for. */
+    finding: () => use === USE_FIND,
     row: (): readonly (Item | null)[] | null => mine()?.slots ?? null,
-    likes,
-    like,
     used() {
       for (const p of parts) p.used?.();
     },

@@ -71,6 +71,9 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
  * server's, and browsers don't have it.
  */
 export type Way = (w: World, b: Jumper, m: P.Weapon, k: K.Control, tick?: number) => boolean | null;
+/** Whether something carries them or sweeps them along, once they have landed, but for whatever they stand on. */
+export const isCarried = (b: Jumper) =>
+  !!(b.drive || b.seat || b.rail || b.mount || b.line || b.glide || b.tumble || b.whirl || b.snow);
 /** Whether they get about by themselves, on foot or swimming, with nothing carrying them or sweeping them along. */
 export const unaided = (b: Jumper) =>
   !b.aboard &&

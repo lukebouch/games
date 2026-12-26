@@ -96,7 +96,7 @@ const placesIn = (m: Splashdown): (() => Spot[])[] => {
 const CARRIED: readonly Pocketed[] = ['grenades', 'sentry', 'smoke', 'duck', 'pad'];
 
 for (const seed of [2, 5, 8])
-  test(`a press of G does what it was said to, and for whatever is most plainly in front of them (${seed})`, () => {
+  test(`a press of G or Q does what it was said to, and for whatever is most plainly in front of them (${seed})`, () => {
     const rnd = dice(seed);
     const ctx = {
       settings: { ...R.defaults(), minutes: 8, twist: NONE, fill: 0 },
@@ -232,7 +232,7 @@ for (const seed of [2, 5, 8])
       const patted = ((m.viewFor(1) as Own).pal ?? 0) < 0;
       did = null;
       const at = `${line} at ${x.toFixed(1)}, ${z.toFixed(1)}, with ${there.map(q => `${q.is} ${q.d.toFixed(2)}`).join(', ')}`;
-      step(K.DROP);
+      step(use === USE_FIND ? K.TOSS : K.DROP);
       step();
       assert.equal(use, there[0]?.is, `the plainest is what they are told of: ${at}`);
       if (use) assert.equal(did, use, `and what they get: ${at}`);

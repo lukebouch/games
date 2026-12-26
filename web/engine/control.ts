@@ -7,7 +7,7 @@ export const BUTTONS = 1073741823;
 export type Control = {
   /**
    * Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP |
-   * GADGET | MOVE.
+   * GADGET | TOSS.
    */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */

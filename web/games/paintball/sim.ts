@@ -18,11 +18,7 @@ import { report, reportAll } from './sim/report.ts';
 import { add, tally } from './sim/tally.ts';
 import { Watch } from './sim/watch.ts';
 
-const options = optionsOf(process.argv.slice(2));
-if (!options) {
-  console.log(USAGE);
-  process.exit(1);
-}
+const options = optionsOf(process.argv.slice(2)) ?? explain();
 const { runs, maps, modes, crowd, skill, isNight, guns } = options;
 
 // Robots look for ways for at most a millisecond a tick. That is wall-clock time, which would make no two runs alike,
@@ -30,6 +26,10 @@ const { runs, maps, modes, crowd, skill, isNight, guns } = options;
 const now = performance.now.bind(performance);
 Object.defineProperty(performance, 'now', { value: () => 0, configurable: true, writable: true });
 
+function explain(): never {
+  console.log(USAGE);
+  process.exit(1);
+}
 /** Learns a map, and says so. */
 function learn(map: number) {
   const from = now();

@@ -17,15 +17,15 @@ import type { Own, View } from '../fight/messages.ts';
 const ALSO: ControlList = {
   keys: [
     ['Take in hand', '1 to 6, or the wheel'],
-    ['Put in order', 'Hold Tab and drag'],
-    ['Swap, ride, open or use', 'G'],
+    ['Drop, or swap', 'Q'],
+    ['Ride, open or use', 'G'],
   ],
   pad: [
-    ['Put in order', 'Hold Y, then Left or Right'],
-    ['Swap, ride, open or use', 'Left'],
+    ['Drop, or swap', 'Right'],
+    ['Ride, open or use', 'Left'],
   ],
   touch: [
-    ['Put in order', 'Hold one, then drag'],
+    ['Drop', 'Hold it at the bottom'],
     ['Swap, ride, open or use', 'Take'],
   ],
 };

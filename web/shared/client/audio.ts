@@ -2,7 +2,7 @@
 import * as M from '../music.ts';
 import { replaying } from './replay.ts';
 import { Stems, performerOf, recordingOf, type Performer } from './stems.ts';
-import { CHANNELS, gainOf, onVolume, volume, type Channel } from './volume.ts';
+import { CHANNELS, gainOf, musicVolume, onVolume, volume, type Channel } from './volume.ts';
 
 const AHEAD = 0.3, HIDDEN_AHEAD = 2.5; // hidden tabs wake about once a second, so they queue further ahead
 let ctx: AudioContext | null = null, music: GainNode, fx: GainNode, room: DelayNode;
@@ -95,8 +95,24 @@ function build(c: AudioContext) {
 
 onVolume(() => {
   if (!ctx) return;
-  for (const ch of CHANNELS) { const g = gates[ch].gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(gainOf(volume(ch)), ctx.currentTime, 0.04); }
+  const g = gates.effects.gain;
+  g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(gainOf(volume('effects')), ctx.currentTime, 0.04);
+  pump(); // sees to the music
 });
+/** The level the music's gate is on its way to, and what it was last set for. */
+let heading = -1, gated = '';
+/** Sets the music's gate for the cue now playing, and turns it as the next one starts, so that nothing of either is heard at the other's level. */
+function gateMusic(now: number, horizon: number) {
+  const next = cues.find(c => c.start > now && c.start <= horizon), level = musicVolume(M.cueAt(cues, now)?.mode), then = next ? musicVolume(next.mode) : level;
+  const id = then === level ? `${level}` : `${level},${then},${next!.start}`;
+  if (id === gated) return;
+  gated = id;
+  if (then === level && level === heading) return;
+  const g = gates.music.gain, t = ctx!.currentTime;
+  g.cancelScheduledValues(t); g.setTargetAtTime(gainOf(level), t, 0.04);
+  if (then !== level) g.setTargetAtTime(gainOf(then), Math.max(t, audioTime(next!.start)! - 0.03), 0.008);
+  heading = then;
+}
 
 /** Somewhere for a game to keep sounds that never stop, such as engines. Silent while the page is hidden, since nothing is steering them then. */
 export type Bed = { ctx: AudioContext; out: GainNode; noise: AudioBuffer };
@@ -212,6 +228,7 @@ function pump() {
   if (offset === null) return;
   const now = serverNow(), live = new Set<string>();
   const horizon = now + (document.hidden ? HIDDEN_AHEAD : AHEAD) + (ctx.outputLatency || 0);
+  gateMusic(now, horizon);
   cues.forEach((cue, i) => {
     const end = cues[i + 1]?.start ?? Infinity;
     if (cue.start > horizon || end <= now) return;
@@ -233,7 +250,7 @@ function pump() {
     const rec = b.stems ? undefined : recordingOf(cue);
     if (rec) b.stems = new Stems(ctx!, rec, b.gain, intensity);
     b.stems ??= performerOf(cue)?.(cue, ctx!, b.gain);
-    if (b.stems) { b.stems.keep(audioTime(cue.start)!, intensity, volume('music') > 0); return; }
+    if (b.stems) { b.stems.keep(audioTime(cue.start)!, intensity, musicVolume(cue.mode) > 0); return; }
     const step = M.stepLen(cue);
     // Long gaps (sleep, suspended audio) are skipped, never caught up.
     b.next = Math.max(b.next, Math.floor((now - cue.start) / step) - 1);

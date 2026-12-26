@@ -24,6 +24,13 @@ test('each place keeps its own levels, across reloads', async () => {
   v = await fresh(); assert.deepEqual(both(v), [20, 50]);
   v.useVolume('golf'); assert.deepEqual(both(v), [50, 90]);
 });
+test("the lobby's music is never louder than the lobby has it, even during a game", async () => {
+  const v = await load({ 'volume:lobby': { music: 0 }, 'volume:golf': { music: 80 }, 'volume:chess': { music: 0 } });
+  v.useVolume('golf'); assert.deepEqual([v.musicVolume('lobby'), v.musicVolume('champ')], [0, 80]);
+  v.useVolume('lobby'); v.setVolume('music', 60, true); assert.equal(v.musicVolume('lobby'), 60);
+  v.useVolume('golf'); assert.equal(v.musicVolume('lobby'), 60);
+  v.useVolume('chess'); assert.equal(v.musicVolume('lobby'), 0);
+});
 test('what was turned off before there were sliders stays off everywhere', async () => {
   let v = await load({ 'muted:music': '1', 'muted:effects': '0' });
   assert.deepEqual(both(v), [0, 50]);

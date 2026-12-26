@@ -1,12 +1,12 @@
 // What the small animals that go along with people have to say. Most of what a parrot says somebody else said first.
 import type { Sound } from '../../../engine/sounds.ts';
-import * as A from '../arms/sounds.ts';
+import * as arms from '../arms/sounds.ts';
 import type { Gun } from '../fight/numbers.ts';
 import { creak } from '../chests/sounds.ts';
-import * as W from '../wildlife/sounds.ts';
+import * as animals from '../wildlife/sounds.ts';
 import { BOOM, CREAK, SHOT, VOICE, VOICES } from './told.ts';
 
-const { between, call, mouth } = W;
+const { between, call, mouth } = animals;
 /** One bark, or `n` of them, that of something the size of a dog that would like to be taken seriously. */
 export const woof =
   (n: number, high = 1): Sound =>
@@ -125,7 +125,7 @@ export const tinkle: Sound = k => {
 export const bonk: Sound = k => {
   k.tone({ wave: 'sine', from: 260, to: 70, t: k.t, len: 0.16, vol: 0.75, out: k.out });
   k.hiss(k.crunch, k.t, 0.07, 0.5, k.out, ['lowpass', 1600, 300]);
-  A.boing({ ...k, t: k.t + 0.05 });
+  arms.boing({ ...k, t: k.t + 0.05 });
 };
 /** `n` ducklings with one thing on their minds. */
 export const peeps =
@@ -226,22 +226,22 @@ const WOLF: Sound = k => {
   m.tone({ wave: 'sine', from: 1900, to: 700, t: m.t + 0.64, len: 0.42, vol: 0.24, hold: true, out: m.out });
 };
 const OF: Record<(typeof VOICES)[number], Sound> = {
-  bison: W.snort,
-  moose: W.moo,
-  elk: W.bugle,
-  cow: W.moo,
-  hen: W.cluck,
-  duck: W.quack,
-  goose: W.honk,
-  crow: W.caw,
-  seal: W.bark,
+  bison: animals.snort,
+  moose: animals.moo,
+  elk: animals.bugle,
+  cow: animals.moo,
+  hen: animals.cluck,
+  duck: animals.quack,
+  goose: animals.honk,
+  crow: animals.caw,
+  seal: animals.bark,
   goat: maa,
-  raccoon: W.chitter,
-  fox: W.yelp,
-  roadrunner: W.beep,
-  pelican: W.croak,
-  macaw: W.squawk,
-  eagle: W.scream,
+  raccoon: animals.chitter,
+  fox: animals.yelp,
+  roadrunner: animals.beep,
+  pelican: animals.croak,
+  macaw: animals.squawk,
+  eagle: animals.scream,
 };
 /** Whatever that is, as a parrot does it: down its nose, a bit too fast, and very pleased with itself. */
 const mimics =
@@ -267,10 +267,10 @@ const mimics =
     s({ ...m, out: g });
   };
 export function says(what: number): Sound {
-  if (what >= SHOT) return mimics(A.SHOTS[(what - SHOT) as Gun] ?? A.squirt);
-  if (what === BOOM) return mimics(A.blast);
+  if (what >= SHOT) return mimics(arms.SHOTS[(what - SHOT) as Gun] ?? arms.squirt);
+  if (what === BOOM) return mimics(arms.blast);
   if (what === CREAK) return mimics(creak);
-  if (what >= VOICE) return mimics(OF[VOICES[what - VOICE]] ?? W.squawk);
+  if (what >= VOICE) return mimics(OF[VOICES[what - VOICE]] ?? animals.squawk);
   return [HELLO, WHO, WOLF][Math.max(0, what - 1)] ?? HELLO;
 }
-export const { quack, squawk, yelp, chitter, flutter, snort } = W;
+export const { quack, squawk, yelp, chitter, flutter, snort } = animals;

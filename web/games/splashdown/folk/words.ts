@@ -2,11 +2,11 @@
 import { PLACES } from '../places.ts';
 import { nearest } from '../finale/trip.ts';
 import { FAVOURS } from './favours.ts';
-import * as L from './lines.ts';
+import { ASK, THANKS, linesOf } from './lines.ts';
 import { FOLK } from './people.ts';
 
 /**
- * What one of them would like done, or would swap, as told (server.ts Told.wares): which it is, of what kind, where in
+ * What one of them would like done, or would swap, as told (told.ts Told.wares): which it is, of what kind, where in
  * metres, which toy, person or place it is about, and who has it.
  */
 export type Ware = { favour: number; kind: number; x: number; y: number; z: number; on: number; has: number };
@@ -34,8 +34,8 @@ export function saying(
   const cue = Math.floor(line / 64);
   const n = line % 64;
   const v = FAVOURS[n];
-  if (cue === L.THANKS) return v?.thanks ?? '';
-  const raw = cue === L.ASK ? v?.ask : L.linesOf(p, cue)[n];
+  if (cue === THANKS) return v?.thanks ?? '';
+  const raw = cue === ASK ? v?.ask : linesOf(p, cue)[n];
   if (!raw) return '';
   return named(
     raw

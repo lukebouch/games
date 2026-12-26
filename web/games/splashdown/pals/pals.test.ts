@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../fight/players.ts';
-import * as K from '../fight/messages.ts';
-import * as G from '../fight/numbers.ts';
+import { CROUCH, type Control, DROP, FIRE, IDLE, pack, tidy } from '../fight/messages.ts';
+import { COUNTDOWN } from '../fight/numbers.ts';
 import { cast, groundAt, indexWorld, overlaps, type World } from '../../../engine/world.ts';
 import { bare } from '../bare.ts';
 import type { Jumper } from '../drop.ts';
 import { island } from '../island.ts';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
+import { SOLO, defaults } from '../rules.ts';
 import type { Host, Part } from '../parts.ts';
 import type { Own } from '../protocol.ts';
 import { NONE } from '../twists/days.ts';
@@ -301,7 +301,7 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
   const m = bare(
     new Splashdown(
       {
-        settings: { ...R.defaults(), fill: 0, twist: NONE, party: people > 1 ? R.SOLO : R.defaults().party },
+        settings: { ...defaults(), fill: 0, twist: NONE, party: people > 1 ? SOLO : defaults().party },
         players: () => all,
         music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
       } as never,
@@ -311,12 +311,12 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
     'take',
   );
   const seq = new Map<number, number>();
-  const press = (id: number, k: Partial<K.Control> = {}) => {
+  const press = (id: number, k: Partial<Control> = {}) => {
     const n = (seq.get(id) ?? 0) + 1;
     seq.set(id, n);
-    m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never);
+    m.input(id, { a: 'run', k: [pack(n, tidy({ ...IDLE, ...k }))] } as never);
   };
-  const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}, each?: () => void) => {
+  const go = (seconds: number, ks: Record<number, Partial<Control>> = {}, each?: () => void) => {
     for (let i = 0; i < seconds / TICK; i++) {
       if (m.phase.is('play')) m.phase.left = Math.max(m.phase.left, 9000);
       for (const p of all) press(p.id, ks[p.id]);
@@ -342,7 +342,7 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
     Object.assign(b, { x: x + FARM[0], y, z: z + FARM[1], vx: 0, vy: 0, vz: 0, ground: true });
     m.find(id)!.shield = 0;
   };
-  go(G.COUNTDOWN + 0.2);
+  go(COUNTDOWN + 0.2);
   const ones = kinds.map((k, i) => {
     const o = part.all.find(q => q.dealt.kind === k)!;
     if (dealt) return o;
@@ -352,8 +352,8 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
     o.pal.act = o.act;
     return o;
   });
-  const tap = (id = 1, k: Partial<K.Control> = {}) => {
-    go(TICK, { [id]: { ...k, b: K.DROP } });
+  const tap = (id = 1, k: Partial<Control> = {}) => {
+    go(TICK, { [id]: { ...k, b: DROP } });
     go(4 * TICK, { [id]: k });
   };
   for (let i = 0; i < people; i++) place(i + 1, i ? 30 + i * 3 : 0, i ? 30 : 6);
@@ -522,7 +522,7 @@ test('the dog points at somebody lying low behind something, and not at one out 
   assert.notEqual(a.act[0], POINT, 'seen by anybody');
   s.place(2, 0, -5);
   let at: readonly number[] | null = null;
-  s.go(25, { 2: { b: K.CROUCH } }, () => {
+  s.go(25, { 2: { b: CROUCH } }, () => {
     if (a.act[0] === POINT) at ??= a.act;
   });
   assert.ok(at, 'pointed');
@@ -563,7 +563,7 @@ test('the parrot says what it last heard', () => {
   const [a] = s.ones;
   s.with_();
   s.go(2);
-  s.go(0.1, { 1: { b: K.FIRE } });
+  s.go(0.1, { 1: { b: FIRE } });
   let said = 0;
   s.go(25, {}, () => {
     if (a.sign[0] >= SHOT) said = a.sign[0];

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import * as G from '../fight/numbers.ts';
+import { type Control, DROP, GADGET, IDLE, holding, pack, tidy } from '../fight/messages.ts';
+import { bagOf, draw } from '../fight/guns.ts';
+import { COUNTDOWN, MACHINE, PISTOL, RIFLE, SNIPER } from '../fight/numbers.ts';
 import { seeded } from '../../../kit/math.ts';
 import { bare } from '../bare.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import { lieAt, type World } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
-import * as R from '../rules.ts';
+import { SOLO, defaults } from '../rules.ts';
 import { DAYS } from '../skies/days.ts';
 import { dread } from '../tempest/great.ts';
 import { fieldOf, strewn } from '../toys/toy.ts';
@@ -32,7 +32,7 @@ const NIGHT = DAYS.findIndex(d => d.hour === 'night');
 const match = (seed: number, players: readonly object[] = [], settings: object = {}) =>
   new Splashdown(
     {
-      settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, ...settings },
+      settings: { ...defaults(), fill: 0, party: SOLO, twist: NONE, ...settings },
       players: () => players,
       music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
     } as never,
@@ -58,14 +58,14 @@ function setup(
   const part = folk(change ? change(h) : h, [sky, 0], [{ x: seed, z: 0, r: 0 }], who);
   const seq = new Map<number, number>();
   (m.parts as unknown[]).push(part);
-  const go = (seconds: number, k: Partial<K.Control> = {}, id = 1) => {
+  const go = (seconds: number, k: Partial<Control> = {}, id = 1) => {
     for (let i = 0; i < Math.max(1, Math.round(seconds / TICK)); i++) {
       for (const p of all) {
         const n = (seq.get(p.id) ?? 0) + 1;
         seq.set(p.id, n);
         m.input(p.id, {
           a: 'run',
-          k: [K.pack(n, K.tidy({ ...K.IDLE, b: K.holding(m.find(p.id)!.weapon.gun), ...(p.id === id ? k : {}) }))],
+          k: [pack(n, tidy({ ...IDLE, b: holding(m.find(p.id)!.weapon.gun), ...(p.id === id ? k : {}) }))],
         });
       }
       m.tick();
@@ -78,7 +78,7 @@ function setup(
     delete b.swim;
     Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true });
   };
-  go(G.COUNTDOWN + 0.2);
+  go(COUNTDOWN + 0.2);
   for (const p of all) put(p.id, 60 + p.id * 2, 7.6, -148);
   const f = part.folk[0];
   const w = m.world;
@@ -90,8 +90,8 @@ function setup(
       .find(p => p.y !== null)!;
     put(id, c.x, c.y!, c.z);
   };
-  const press = (id = 1, k: Partial<K.Control> = {}) => {
-    go(TICK, { ...k, b: K.holding(m.find(id)!.weapon.gun) | K.DROP }, id);
+  const press = (id = 1, k: Partial<Control> = {}) => {
+    go(TICK, { ...k, b: holding(m.find(id)!.weapon.gun) | DROP }, id);
     go(TICK, k, id);
   };
   const errand = (id = 1) => m.viewFor(id).errand;
@@ -545,18 +545,18 @@ test('a swap is one gun for what is on the crate, which is that gun from then on
   go(1);
   meet();
   press();
-  assert.equal(P.bagOf(me.weapon).length, 1);
+  assert.equal(bagOf(me.weapon).length, 1);
   assert.equal(f.offer.kind, 'boots');
-  P.draw(
+  draw(
     me.weapon,
-    [...P.bagOf(me.weapon), { gun: G.SNIPER, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 } as never],
-    G.SNIPER,
+    [...bagOf(me.weapon), { gun: SNIPER, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 } as never],
+    SNIPER,
   );
   press();
   go(0.2);
   assert.deepEqual(
-    P.bagOf(me.weapon).map(h => h.gun),
-    [G.PISTOL],
+    bagOf(me.weapon).map(h => h.gun),
+    [PISTOL],
   );
   assert.equal(m.view().folk!.wares[0], SWAPS);
   assert.equal((me.body as Jumper).boots, true);
@@ -569,7 +569,7 @@ test('E is only for the hook, whoever is there', () => {
   go(1);
   meet();
   go(0.1);
-  go(TICK, { b: K.holding(me.weapon.gun) | K.GADGET, pitch: 0.5 });
+  go(TICK, { b: holding(me.weapon.gun) | GADGET, pitch: 0.5 });
   assert.ok(body.line);
   assert.equal(errand(), undefined);
 });
@@ -617,10 +617,10 @@ test('a gun that lies by somebody is there to be taken, and they are still there
   ask(favour(FETCH, GUS), { x: 62, y: 7.6, z: -140 });
   meet(1, f, 2);
   // Hands full, so that it would only be taken for another.
-  P.draw(
+  draw(
     me.weapon,
-    [G.PISTOL, G.RIFLE, G.MACHINE].map(gun => ({ gun, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 }) as never),
-    G.RIFLE,
+    [PISTOL, RIFLE, MACHINE].map(gun => ({ gun, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 }) as never),
+    RIFLE,
   );
   const yaw = Math.atan2(b.x - f.at.x, b.z - f.at.z);
   h.lay('sniper', [b.x + Math.sin(yaw) * 0.6, b.y, b.z + Math.cos(yaw) * 0.6]);
@@ -631,7 +631,7 @@ test('a gun that lies by somebody is there to be taken, and they are still there
   assert.deepEqual(errand(), [0, TODO]);
   assert.equal(lying(), was);
   press(1, { yaw: yaw + Math.PI });
-  assert.ok(P.bagOf(me.weapon).some(q => q.gun === G.SNIPER));
+  assert.ok(bagOf(me.weapon).some(q => q.gun === SNIPER));
 });
 
 test('they sleep at night, those who have brought a bed, and get up if they are woken', () => {

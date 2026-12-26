@@ -299,7 +299,7 @@ export function lantern(r: Rig, p: Pose, c = '#5a4a3a') {
 
 /**
  * Paint, where it landed: a blot flat against whichever side of them that was, and what has run down from it. Each is
- * told as one number (server.ts stain).
+ * told as one number (told.ts stain).
  */
 function stains(r: Rig, k: Look, p: Pose) {
   const top = k.hip + k.neck + 0.44;

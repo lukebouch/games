@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
-import * as K from '../fight/messages.ts';
+import { CROUCH, type Control, FIRE, GADGET, IDLE, JUMP, pack, tidy } from '../fight/messages.ts';
 import { groundAt, lieAt, sunk } from '../../../engine/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
-import * as R from '../rules.ts';
+import { SOLO, defaults } from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { nearestFries } from './feast.ts';
 import { CEILING, OUT, fly, hatch } from './fly.ts';
@@ -25,16 +25,16 @@ const seeded = (seed: number) => {
 function setup(ids = [1, 2]) {
   const all = ids.map(id => ({ id, name: `P${id}`, color: id, connected: true }));
   const ctx = {
-    settings: { ...R.defaults(), fill: 1, party: R.SOLO, twist: NONE },
+    settings: { ...defaults(), fill: 1, party: SOLO, twist: NONE },
     players: () => all,
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;
   const m = new Splashdown(ctx, seeded(5));
   let seq = 0;
   /** Ticks with the first one's controls held so. */
-  const go = (seconds: number, k: Partial<K.Control> = {}) => {
+  const go = (seconds: number, k: Partial<Control> = {}) => {
     for (let i = 0; i < seconds / TICK; i++) {
-      m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] });
+      m.input(1, { a: 'run', k: [pack(++seq, tidy({ ...IDLE, ...k }))] });
       m.tick();
     }
   };
@@ -69,9 +69,9 @@ test('someone who is out can be a gull with Jump, and stop, but nobody who is st
   assert.equal(gull(), null);
   // Still holding it from when they were hit, or too soon to have seen who did it.
   out();
-  go(0.5, { b: K.JUMP });
+  go(0.5, { b: JUMP });
   go(0.2);
-  go(0.1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
   assert.equal(gull(), null);
   assert.equal(m.viewFor(1).gullWait, 1);
   go(1.5);
@@ -80,10 +80,10 @@ test('someone who is out can be a gull with Jump, and stop, but nobody who is st
   go(0.1, { b: K.JUMP });
   assert.equal(gull()?.id, 1);
   go(1);
-  go(0.1, { b: K.GADGET });
+  go(0.1, { b: GADGET });
   assert.equal(gull(), null);
   go(0.5);
-  go(0.1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
   assert.ok(gull());
 });
 
@@ -91,7 +91,7 @@ test('it flies where they look, lands on what is under it and takes off again', 
   const { go, out, gull } = setup();
   out();
   go(2);
-  go(0.1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
   const a = gull()!;
   go(2, { fwd: 1, pitch: 0.4 });
   const b = gull()!;
@@ -102,7 +102,7 @@ test('it flies where they look, lands on what is under it and takes off again', 
   assert.ok(c.f & DOWN, 'down');
   go(1);
   assert.ok(Math.hypot(gull()!.x - c.x, gull()!.z - c.z) < 1, 'and stays there');
-  go(0.8, { b: K.JUMP });
+  go(0.8, { b: JUMP });
   assert.ok(!(gull()!.f & DOWN) && gull()!.y > c.y + 1.5, 'and up again');
 });
 
@@ -120,10 +120,10 @@ test('it never gets into the ground, over the edge or out of sight above', () =>
       if (i % 50 === 0) {
         yaw += rnd() * 3 - 1.5;
         pitch = rnd() * 2.4 - 1.4;
-        b = rnd() < 0.4 ? K.JUMP : 0;
+        b = rnd() < 0.4 ? JUMP : 0;
         fwd = Math.round(rnd() * 2 - 1);
       }
-      fly(w, g, K.tidy({ b, fwd, side: 0, yaw, pitch }));
+      fly(w, g, tidy({ b, fwd, side: 0, yaw, pitch }));
       assert.ok(Number.isFinite(g.x + g.y + g.z));
       assert.ok(g.y < CEILING + 25);
       assert.ok(Math.abs(g.x) < w.w / 2 + OUT + 30 && Math.abs(g.z) < w.d / 2 + OUT + 30);
@@ -147,12 +147,12 @@ test('the open sea past the edges holds it up, and it can fly home from there', 
       const g = hatch(x, 15, z);
       g.dizzy = dizzy;
       for (let i = 0; i < 60 * 8; i++) {
-        fly(w, g, K.tidy({ b: 0, fwd: 0, side: 0, yaw: yaw + Math.PI / 2, pitch: -1.4 }));
+        fly(w, g, tidy({ b: 0, fwd: 0, side: 0, yaw: yaw + Math.PI / 2, pitch: -1.4 }));
         assert.ok(g.y >= sea, `under the sea at ${g.y}`);
       }
       assert.ok(g.down && g.y === sea, 'afloat');
       for (let i = 0; i < 60 * 8; i++)
-        fly(w, g, K.tidy({ b: i < 120 ? K.JUMP : 0, fwd: 1, side: 0, yaw, pitch: i < 120 ? 0.5 : 0 }));
+        fly(w, g, tidy({ b: i < 120 ? JUMP : 0, fwd: 1, side: 0, yaw, pitch: i < 120 ? 0.5 : 0 }));
       assert.ok(Math.abs(g.x) < w.w / 2 && Math.abs(g.z) < w.d / 2 && g.y > sea, 'home');
     }
   }
@@ -179,8 +179,8 @@ test('it dives into the sea, swims about down there, and bursts back out into th
   const sea = w.backdrop.land!.water;
   const { x, z } = deepSea(w, 7);
   const g = hatch(x, 14, z);
-  const run = (s: number, k: Partial<K.Control>) => {
-    for (let i = 0; i < s / TICK; i++) fly(w, g, K.tidy({ ...K.IDLE, ...k }));
+  const run = (s: number, k: Partial<Control>) => {
+    for (let i = 0; i < s / TICK; i++) fly(w, g, tidy({ ...IDLE, ...k }));
   };
   while (!g.under && g.y > sea - 1) run(TICK, { fwd: 1, pitch: -1.4 });
   run(0.4, { fwd: 1, pitch: -1.4 });
@@ -190,7 +190,7 @@ test('it dives into the sea, swims about down there, and bursts back out into th
   run(1, { fwd: 1 });
   assert.ok(g.under && g.z < from - 5, 'swims on');
   assert.ok(Math.abs(g.y - y) < 1, 'level');
-  run(3, { b: K.JUMP, pitch: 0.3 });
+  run(3, { b: JUMP, pitch: 0.3 });
   assert.ok(!g.under && !g.down && g.y > sea + 3, `up at ${g.y}`);
 });
 
@@ -200,15 +200,15 @@ test('on the water it stays afloat until it means to dive, and left alone it flo
   const sea = w.backdrop.land!.water;
   const { x, z } = deepSea(w, 5);
   const g = hatch(x, 5, z);
-  const run = (s: number, k: Partial<K.Control>) => {
-    for (let i = 0; i < s / TICK; i++) fly(w, g, K.tidy({ ...K.IDLE, ...k }));
+  const run = (s: number, k: Partial<Control>) => {
+    for (let i = 0; i < s / TICK; i++) fly(w, g, tidy({ ...IDLE, ...k }));
   };
   run(6, { fwd: -1, pitch: -0.6 });
   assert.ok(g.down && !g.under, 'lands if it brakes');
   run(1, { pitch: -1 });
   run(1, { fwd: 1, pitch: -0.2 });
   assert.ok(g.down && Math.abs(g.y - sea) < 0.01, 'afloat');
-  run(1, { b: K.CROUCH });
+  run(1, { b: CROUCH });
   assert.ok(g.under && g.y < sea - 2, 'crouch');
   run(8, {});
   assert.ok(g.down && !g.under && Math.abs(g.y - sea) < 0.01, 'up again');
@@ -235,11 +235,11 @@ test('under water it stays over the sea bed and inside the map, whatever it does
       if (i % 50 === 0) {
         yaw += rnd() * 2 - 1;
         pitch = rnd() * 2 - 1.4;
-        b = rnd() < 0.2 ? K.CROUCH : 0;
+        b = rnd() < 0.2 ? CROUCH : 0;
         fwd = rnd() < 0.8 ? 1 : 0;
         if (n % 2 === 0) yaw = -Math.PI / 2;
       }
-      fly(w, g, K.tidy({ b, fwd, side: 0, yaw, pitch }));
+      fly(w, g, tidy({ b, fwd, side: 0, yaw, pitch }));
       assert.ok(Number.isFinite(g.x + g.y + g.z));
       if (g.under) {
         wet++;
@@ -264,13 +264,13 @@ test('it can come up into a room of air under the sea, and go out again', () => 
         g.rising = 0;
         g.vy = 0;
         if (!sunk(w, x, g.y, z) || groundAt(w, x, z) > g.y) continue;
-        for (let i = 0; i < 90; i++) fly(w, g, K.IDLE);
+        for (let i = 0; i < 90; i++) fly(w, g, IDLE);
         if (!g.down || Math.abs(g.y - a.y0) > 0.01) {
           assert.ok(g.y < a.y0 + 0.01 || g.y > -0.7, `neither in nor out at ${g.y}`);
           continue;
         }
         ways++;
-        for (let i = 0; i < 30; i++) fly(w, g, K.tidy({ ...K.IDLE, b: K.CROUCH }));
+        for (let i = 0; i < 30; i++) fly(w, g, tidy({ ...IDLE, b: CROUCH }));
         assert.ok(g.y <= a.y0, `not thrown up to the top: ${g.y}`);
       }
     }
@@ -284,12 +284,12 @@ test('everyone is told that it is under, and it lets go of nothing down there', 
   Object.assign(m.find(1)!.body, { x, y: 3, z });
   out();
   go(2);
-  go(0.1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
   go(4, { fwd: 1, pitch: -1.2 });
   assert.ok(gull()!.f & UNDER);
-  go(0.1, { b: K.FIRE, fwd: 1, pitch: -1.2 });
+  go(0.1, { b: FIRE, fwd: 1, pitch: -1.2 });
   assert.equal(m.view().poops?.length, 0);
-  go(3, { b: K.JUMP });
+  go(3, { b: JUMP });
   assert.ok(!(gull()!.f & UNDER));
 });
 
@@ -302,7 +302,7 @@ test('ground it is somehow inside puts it back on top', () => {
   const g = hatch(x, top - 0.5, z);
   g.vy = -5;
   g.rising = 0;
-  fly(w, g, K.IDLE);
+  fly(w, g, IDLE);
   assert.ok(g.y >= top);
 });
 
@@ -310,8 +310,8 @@ test('its poop lands on heads, does them no harm, and comes off in water', () =>
   const { m, go, out, gull } = setup();
   out();
   go(2);
-  go(0.1, { b: K.JUMP });
-  go(1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
+  go(1, { b: JUMP });
   const p = m.find(2)!;
   const g = gull()!;
   p.shield = 0;
@@ -321,7 +321,7 @@ test('its poop lands on heads, does them no harm, and comes off in water', () =>
   b.z = g.z;
   b.y = lieAt(m.world, g.x, g.z);
   for (let i = 0; i < 8 && !m.viewFor(1).gull?.[1]; i++) {
-    go(0.02, { b: K.FIRE, fwd: -1 });
+    go(0.02, { b: FIRE, fwd: -1 });
     for (let j = 0; j < 100; j++) {
       const d = m.view().poops?.[0];
       if (d) {
@@ -345,9 +345,9 @@ test('its poop stays where it lands for a while, and not on water', () => {
   const { m, go, out, gull } = setup();
   out();
   go(2);
-  go(0.1, { b: K.JUMP });
-  go(1, { b: K.JUMP });
-  go(0.1, { b: K.FIRE });
+  go(0.1, { b: JUMP });
+  go(1, { b: JUMP });
+  go(0.1, { b: FIRE });
   for (let i = 0; i < 300 && !m.view().messes!.length; i++) go(TICK);
   const l = m.view().messes!;
   assert.equal(l.length, MESS);
@@ -361,7 +361,7 @@ test('it eats fries, there are always more, and paint only makes it dizzy', () =
   const { m, go, out, gull } = setup();
   out();
   go(2);
-  go(0.1, { b: K.JUMP });
+  go(0.1, { b: JUMP });
   const part = m.parts.find(p => p.after)!;
   const f = m.view().fries!;
   assert.equal(f.length, 9);
@@ -375,7 +375,7 @@ test('it eats fries, there are always more, and paint only makes it dizzy', () =
         yaw: Math.atan2(-(x - g.x), -(z - g.z)),
         pitch: Math.atan2(y - g.y, Math.max(0.2, d)),
         fwd: d < 12 ? -1 : 0,
-        b: y > g.y + 4 ? K.JUMP : 0,
+        b: y > g.y + 4 ? JUMP : 0,
       });
     }
   };

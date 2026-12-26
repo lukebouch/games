@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FAVOURS } from './favours.ts';
-import * as L from './lines.ts';
+import { ASK, CHAT, SLIDE, THANKS, linesOf } from './lines.ts';
 import { FOLK } from './people.ts';
 import { saying, type Ware } from './words.ts';
 
@@ -13,14 +13,14 @@ test('whatever anyone says has every name and place in it filled in, and is shor
   const heard: string[] = [];
   FAVOURS.forEach((v, i) => {
     heard.push(
-      saying(v.who, L.ASK * 64 + i, ware(i), HERE, [0, 1, 2], toy),
-      saying(v.who, L.THANKS * 64 + i, ware(i), HERE, [0, 1, 2], toy),
+      saying(v.who, ASK * 64 + i, ware(i), HERE, [0, 1, 2], toy),
+      saying(v.who, THANKS * 64 + i, ware(i), HERE, [0, 1, 2], toy),
     );
   });
   FOLK.forEach((_, p) => {
-    for (let cue = L.CHAT; cue <= L.SLIDE; cue++) {
-      if (cue !== L.ASK && cue !== L.THANKS)
-        L.linesOf(p, cue).forEach((_, n) => heard.push(saying(p, cue * 64 + n, ware(-1), HERE, [p], toy)));
+    for (let cue = CHAT; cue <= SLIDE; cue++) {
+      if (cue !== ASK && cue !== THANKS)
+        linesOf(p, cue).forEach((_, n) => heard.push(saying(p, cue * 64 + n, ware(-1), HERE, [p], toy)));
     }
   });
   assert.ok(heard.length > 200);
@@ -34,12 +34,12 @@ test('whatever anyone says has every name and place in it filled in, and is shor
 
 test('somebody says by what place it is, or that it is only over there', () => {
   const i = FAVOURS.findIndex(v => v.ask.includes('{at}'));
-  const ask = (from: { x: number; z: number }) => saying(FAVOURS[i].who, L.ASK * 64 + i, ware(i), from, [0], toy);
+  const ask = (from: { x: number; z: number }) => saying(FAVOURS[i].who, ASK * 64 + i, ware(i), from, [0], toy);
   assert.match(ask(HERE), / by /);
   assert.match(ask({ x: 180, z: 170 }), /just over there/);
 });
 
 test('whoever something is for is called by their name', () => {
   const i = FAVOURS.findIndex(v => v.ask.includes('{to}'));
-  assert.ok(saying(FAVOURS[i].who, L.ASK * 64 + i, ware(i, 1), HERE, [2, 5], toy).includes(FOLK[5].short));
+  assert.ok(saying(FAVOURS[i].who, ASK * 64 + i, ware(i, 1), HERE, [2, 5], toy).includes(FOLK[5].short));
 });

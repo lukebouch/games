@@ -63,28 +63,22 @@ const deck = (half: number, ends = both) => [
     }),
   ),
 ];
-/** A wall along one side from `z0` to `z1`, open between `sill` and `head` but for the posts. */
-const side = (
-  s: number,
-  z0: number,
-  z1: number,
-  sill: number,
-  head: number,
-  posts: readonly number[],
-  top = ROOF - 0.1,
-) => {
+type Span = readonly [from: number, to: number];
+/** A wall along one side from one place to another, open between `sill` and `head` but for the posts. */
+const side = (s: number, [z0, z1]: Span, [sill, head]: Span, posts: readonly number[]) => {
   const a = s > 0 ? SIDE - 0.12 : -SIDE;
   const b = a + 0.12;
   return [
     box(a, FLOOR, z0, b, sill, z1),
-    box(a, head, z0, b, top, z1),
+    box(a, head, z0, b, ROOF - 0.1, z1),
     ...posts.map(z => box(a, sill, z - 0.09, b, head, z + 0.09)),
   ];
 };
 /** A wall across it at `z` with a door in the middle. */
-const across = (z: number, door = 0.55, top = ROOF - 0.1, W = SIDE) => [
-  ...both.map(s => box(s > 0 ? door : -W, FLOOR, z - 0.06, s > 0 ? W : -door, top, z + 0.06)),
-  box(-door, FLOOR + 2.02, z - 0.06, door, top, z + 0.06),
+const DOOR = 0.55;
+const crosswall = (z: number) => [
+  ...both.map(s => box(s > 0 ? DOOR : -SIDE, FLOOR, z - 0.06, s > 0 ? SIDE : -DOOR, ROOF - 0.1, z + 0.06)),
+  box(-DOOR, FLOOR + 2.02, z - 0.06, DOOR, ROOF - 0.1, z + 0.06),
 ];
 const roof = (z0: number, z1: number, W = SIDE + 0.12) => box(-W, ROOF - 0.1, z0, W, ROOF, z1);
 /** The roof over a platform at either end, with a gap on one side for whoever climbs up. */
@@ -145,9 +139,11 @@ export const SOLID: Record<Kind, Box[]> = {
   ],
   coach: [
     ...deck(4.4),
-    ...both.flatMap(s => side(s, -3.32, 3.32, FLOOR + 0.85, FLOOR + 1.7, [-3.23, -2.1, -0.95, 0.2, 1.35, 2.5, 3.23])),
-    ...across(-3.32),
-    ...across(3.32),
+    ...both.flatMap(s =>
+      side(s, [-3.32, 3.32], [FLOOR + 0.85, FLOOR + 1.7], [-3.23, -2.1, -0.95, 0.2, 1.35, 2.5, 3.23]),
+    ),
+    ...crosswall(-3.32),
+    ...crosswall(3.32),
     roof(-3.36, 3.36),
     hatch(1, 3.36, 4.4),
     hatch(-1, 3.36, 4.4),
@@ -179,16 +175,16 @@ export const SOLID: Record<Kind, Box[]> = {
         .map(([a, b]) => box(s > 0 ? SIDE - 0.12 : -SIDE, FLOOR, a, s > 0 ? SIDE : 0.12 - SIDE, ROOF - 0.1, b))
         .concat(box(s > 0 ? SIDE - 0.12 : -SIDE, FLOOR + 2.05, -0.85, s > 0 ? SIDE : 0.12 - SIDE, ROOF - 0.1, 0.85)),
     ),
-    ...across(-3.24),
-    ...across(3.24),
+    ...crosswall(-3.24),
+    ...crosswall(3.24),
     roof(-3.36, 3.36, SIDE),
     box(-0.3, ROOF, -3.36, 0.3, ROOF + 0.06, 3.36),
   ],
   caboose: [
     ...deck(3),
-    ...both.flatMap(s => side(s, -2.94, 1.92, FLOOR + 0.9, FLOOR + 1.6, [-2.85, -1.9, -1.1, 0.1, 0.9, 1.83])),
-    ...across(-2.94),
-    ...across(1.92),
+    ...both.flatMap(s => side(s, [-2.94, 1.92], [FLOOR + 0.9, FLOOR + 1.6], [-2.85, -1.9, -1.1, 0.1, 0.9, 1.83])),
+    ...crosswall(-2.94),
+    ...crosswall(1.92),
     roof(-3.06, 1.96),
     hatch(1, 1.96, 3.06),
     // A lookout on the roof, a stove and a bunk, and the rail round the platform at the very back.
@@ -301,16 +297,16 @@ export function place(n: number, s: number, v: number, to: Frame): Frame {
 export type Train = { tick: number; now: Now; cars: Frame[] };
 const KEPT = 24;
 const kept = new WeakMap<Plan, Train[]>();
+const newTrain = (): Train => ({ tick: -1, now: newNow(), cars: CARS.map(newFrame) });
 export function trainAt(plan: Plan, tick: number): Train {
-  let l = kept.get(plan);
-  if (!l)
-    kept.set(plan, (l = Array.from({ length: KEPT }, () => ({ tick: -1, now: newNow(), cars: CARS.map(newFrame) }))));
-  const t = l[((tick % KEPT) + KEPT) % KEPT];
-  if (t.tick === tick) return t;
-  t.tick = tick;
-  plan.at(tick, t.now);
-  for (let i = 0; i < CARS.length; i++) place(i, t.now.s, t.now.v, t.cars[i]);
-  return t;
+  let trains = kept.get(plan);
+  if (!trains) kept.set(plan, (trains = Array.from({ length: KEPT }, newTrain)));
+  const train = trains[((tick % KEPT) + KEPT) % KEPT];
+  if (train.tick === tick) return train;
+  train.tick = tick;
+  plan.at(tick, train.now);
+  for (let i = 0; i < CARS.length; i++) place(i, train.now.s, train.now.v, train.cars[i]);
+  return train;
 }
 /** From the field to a car: x to its right, y over its bed and z behind its middle. */
 export type Spot = { x: number; y: number; z: number };
@@ -328,6 +324,16 @@ export function outOf(f: Frame, x: number, y: number, z: number, to: Spot): Spot
   to.y = f.y + y - z * f.up;
   to.z = f.z + f.fx * x - f.fz * z;
   return to;
+}
+/** The way a car faces, as a yaw. */
+export const headOf = (f: Frame) => Math.atan2(-f.fx, -f.fz);
+/** How much of a way over the field is to a car's right, and how much towards its back. */
+export const across = (f: Frame, x: number, z: number) => z * f.fx - x * f.fz;
+export const back = (f: Frame, x: number, z: number) => -(x * f.fx + z * f.fz);
+/** The other way about: a speed in a car, to its right and its back, as one over the field. */
+export function overField(f: Frame, right: number, back: number, to: { vx: number; vz: number }) {
+  to.vx = -f.fz * right - f.fx * back;
+  to.vz = f.fx * right - f.fz * back;
 }
 /** How far from the nose to a place on the line that is ahead of it the way it goes, or behind it if below 0. */
 export const ahead = (t: Now, s: number) => {

@@ -3,37 +3,20 @@
 import { isRobot } from '../../../kit/robots.ts';
 import type { Step } from '../../../engine/inbox.ts';
 import type { Player } from '../fight/players.ts';
-import { block } from '../../../engine/nav.ts';
-import * as K from '../fight/messages.ts';
-import * as P from '../fight/guns.ts';
-import { groundAt, overlaps, sees } from '../../../engine/world.ts';
+import { block, type Guide } from '../../../engine/nav.ts';
+import { JUMP, holding, tidy } from '../fight/messages.ts';
+import { eyeOf, fits } from '../fight/guns.ts';
+import { groundAt, sees } from '../../../engine/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 import { SPEC } from '../steeds/kinds.ts';
-import { CARS, NOSE, TAIL, ahead, into, newFrame, outOf, place, trainAt, type Train } from './cars.ts';
-import { STANDS, beside, newOn, on } from './line.ts';
-import { STOP, type Plan } from './plan.ts';
+import { CARS, NOSE, TAIL, ahead, headOf, into, trainAt, type Train } from './cars.ts';
+import { beside, newOn, on, type Beside } from './line.ts';
+import type { Plan } from './plan.ts';
 import { STATIONS } from './route.ts';
-import { headOf, type Rails } from './step.ts';
+import { Trips, type Trip } from './trips.ts';
+import { wayOut, wayToSeat } from './ways-out.ts';
 
-/** Where the train can be walked into from a platform: which car, and how far behind its middle. */
-export const DOORS = [
-  [2, 3.9],
-  [4, 0],
-  [3, 2.75],
-  [2, -3.9],
-  [3, -2.75],
-] as const;
-/**
- * How far off a station may be to be worth walking to, how many go by train at once, and how long the rest of them wait
- * for one at the most, in seconds.
- */
-const NEAR = 75;
-const MOST = 5;
-const WAIT = 18;
-/** Seconds before one that has been, or thought better of it, thinks of it again. */
-const ENOUGH = 50;
-const UNDECIDED = 15;
 /**
  * Seconds they try to get off on one side of it before they try the other, as a station may have something right up
  * against it there.
@@ -45,301 +28,224 @@ const FOE = 40;
 const SOON = 3.4;
 /** How far from the middle of the line they are clear of the train. */
 const CLEAR = 2.2;
+/** The longest they wait for it to go by, in seconds. */
+const PASSES = 11;
 /** Where it stands when it has stopped between two stations. */
 const OUT = 99;
-type Trip = {
-  at: number;
-  c: number;
-  z: number;
-  spot: Spot;
-  /** Stations left to ride to, and the last they were at. */ stops: number;
-  last: number;
-  till: number;
-  /** Since when they have been getting off, by the match's ticks. */ off?: number;
-};
+const p: Spot = { x: 0, y: 0, z: 0 };
+const here = newOn();
 
-export function passengers(host: Host, plan: () => Plan, rails: () => Rails) {
-  const w = host.world;
-  const trips = new Map<number, Trip>();
-  const tired = new Map<number, number>();
-  const held = new Map<number, number>();
-  const busy = new Map<number, number>();
-  const here = newOn();
-  const at: Spot = { x: 0, y: 0, z: 0 };
-  const f = newFrame();
-  /** Where it stands and robots can't walk, while it does. */
-  let kept: { at: number; free: (() => void)[] } | null = null;
-  const now = (): Train => trainAt(plan(), host.ticks);
-  const after = (seconds: number) => host.ticks + seconds * 60;
-  const done = (p: Player) => {
-    trips.delete(p.id);
-    tired.set(p.id, after(ENOUGH));
-  };
-  const toward = (p: Player, wx: number, wz: number, fwd = 1, b = 0): Step[] => [
-    { seq: 1, k: K.tidy({ b: K.holding(p.weapon.gun) | b, side: 0, fwd, yaw: Math.atan2(-wx, -wz), pitch: 0 }) },
-  ];
-  const stand = (p: Player, yaw = p.yaw): Step[] => [
-    {
-      seq: 1,
-      k: K.tidy({
-        b: K.holding(p.weapon.gun),
-        side: 0,
-        fwd: 0,
-        yaw: p.yaw + Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw)) * 0.12,
-        pitch: 0,
-      }),
-    },
-  ];
-  /** A step across a car, to `x` and `z` in it. They hop over what they are up against. */
-  function across(
-    p: Player,
-    t: Train,
-    c: number,
-    x: number,
-    z: number,
-    tx: number,
-    tz: number,
-    stuck: boolean,
-  ): Step[] {
-    const g = t.cars[c];
-    const dx = tx - x;
-    const dz = tz - z;
-    const d = Math.sqrt(dx * dx + dz * dz);
-    return toward(
-      p,
-      -g.fz * dx - g.fx * dz,
-      g.fx * dx - g.fz * dz,
-      Math.min(1, 0.35 + d),
-      stuck && host.ticks % 24 < 3 ? K.JUMP : 0,
-    );
-  }
-  /** Anyone of the other side they can see near by, looked for now and then. */
-  function pressed(p: Player): boolean {
-    if ((host.ticks + p.id) % 12 === 0) {
-      const b = p.body;
-      const y = P.eyeOf(b);
-      if (
-        host.players.some(
-          o =>
-            o.alive &&
-            o !== p &&
-            !(host.teams && o.team === p.team) &&
-            !jumper(o).aboard &&
-            !jumper(o).air &&
-            Math.hypot(o.body.x - b.x, o.body.z - b.z) < FOE &&
-            !host.hid(p, { x: b.x, y, z: b.z }, o) &&
-            sees(w, b.x, y, b.z, o.body.x, o.body.y + 1.2, o.body.z),
-        )
-      )
-        busy.set(p.id, after(1.5));
-    }
-    return host.ticks < (busy.get(p.id) ?? 0);
-  }
-  /** Somewhere on a platform to wait, right where a way into the train will be. */
-  function door(i: number, p: Player): { c: number; z: number; spot: Spot } | null {
-    for (let n = 0; n < DOORS.length; n++) {
-      const [c, z] = DOORS[(n + Math.abs(p.id)) % DOORS.length];
-      place(c, STANDS[i], 0, f);
-      outOf(f, STATIONS[i].side * 2.6, 1.02, z, at);
-      if (
-        P.fits(w, at.x, at.y, at.z) &&
-        overlaps(w, at.x - 0.2, at.y - 0.3, at.z - 0.2, at.x + 0.2, at.y - 0.02, at.z + 0.2)
-      )
-        return { c, z, spot: { ...at } };
-    }
-    return null;
-  }
-  /** A train they could catch, if the ring leaves them the time. */
-  function plans(p: Player): Trip | null {
-    const b = p.body;
-    const t = host.ticks;
-    if (trips.size >= MOST || t < (tired.get(p.id) ?? 0) || (t + p.id * 7) % 40) return null;
-    for (let i = 0; i < STATIONS.length; i++) {
-      on(STANDS[i], here);
-      const d = Math.hypot(here.x - b.x, here.z - b.z);
-      if (d > NEAR) continue;
-      const walk = ((d * 1.35) / 5.5) * 60 + 60;
-      const due = plan().due(i, t);
-      if (
-        due + STOP - 200 < t + walk ||
-        due - t > walk + WAIT * 60 ||
-        !host.inside(here.x, here.z, (due - t) / 60 + 12)
-      )
-        continue;
-      const leaves = plan().at(Math.max(t, due), { ...now().now }).leaves;
-      if (!Number.isFinite(leaves)) continue;
-      const to = plan().at(leaves + 1, { ...now().now }).run?.leg.to ?? i;
-      on(STANDS[to], here);
-      if (to === i || !host.inside(here.x, here.z, (leaves - t) / 60 + 55)) continue;
-      if (host.rnd() > 0.55) {
-        tired.set(p.id, after(UNDECIDED));
-        return null;
-      }
-      const q = door(i, p);
-      return q && { ...q, at: i, last: i, stops: host.rnd() < 0.35 ? 2 : 1, till: Math.max(t, due) + STOP };
-    }
-    return null;
-  }
+/** A step along the field's axes. */
+const toward = (o: Player, x: number, z: number, fwd = 1, keys = 0): Step[] => [
+  { seq: 1, k: tidy({ b: holding(o.weapon.gun) | keys, side: 0, fwd, yaw: Math.atan2(-x, -z), pitch: 0 }) },
+];
+/** Stands there, and turns that way. */
+function stand(o: Player, yaw = o.yaw): Step[] {
+  const round = Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw));
+  return [{ seq: 1, k: tidy({ b: holding(o.weapon.gun), side: 0, fwd: 0, yaw: o.yaw + round * 0.12, pitch: 0 }) }];
+}
+/** Something else has them, or would. */
+const elsewhere = (b: Jumper) => b.aboard || b.air || b.drive || b.seat || b.rail || b.swim || b.tumble;
 
-  /** The next step on the way out of a car from where they are in it, to its right if `side` is 1. */
-  function wayOut(c: number, x: number, y: number, z: number, side: number): [x: number, z: number] {
-    const e = z < 0 ? -1 : 1;
-    // From a roof, from the coal, or once they are out of it on that side.
-    if (y > 2.6 || c === 1 || x * side > 1.35) return [side * 2.7, z];
-    // Ahead of the cab, the boiler is between them and the other side, and the cab's front between them and its
-    // doorways.
-    if (c === 0 && z < 1.3) return [x < 0 ? -2.7 : 2.7, z];
-    if (c === 0) return Math.abs(z - 2.8) > 0.35 ? [x, 2.8] : [side * 2.7, 2.8];
-    const deck = [0, 0, 3.9, 2.75, 0, 2.45][c];
-    const wall = [0, 0, 3.3, 2.3, 0.5, 1.95][c];
-    // By the big doors of the freight car, straight in from the doorway at an end.
-    if (c === 4) return Math.abs(z) < 0.5 ? [side * 2.7, z] : Math.abs(z) > 2.8 && Math.abs(x) > 0.15 ? [0, z] : [0, 0];
-    if (c === 3 && Math.abs(z) < wall) return [x, e * deck];
-    if (Math.abs(z) >= wall && (c < 5 || z > 0)) return [side * 2.7, e * deck];
-    return Math.abs(x) > 0.2 && Math.abs(z) < wall - 0.35 ? [0, z] : [0, (c === 5 ? 1 : e) * deck];
+/** The robots on the railway, or near it. */
+export function passengers(host: Host, plan: () => Plan) {
+  const trips = new Trips(host, plan);
+  const wary = new Wary(host);
+  const nerves = new Nerves(host);
+  const standing = new Standing();
+  const train = () => trainAt(plan(), host.ticks);
+
+  /** A step across a car, by it. They hop over what they are up against. */
+  function across(o: Player, car: number, dx: number, dz: number, stuck: boolean): Step[] {
+    const f = train().cars[car];
+    const far = Math.sqrt(dx * dx + dz * dz);
+    const hops = stuck && host.ticks % 24 < 3;
+    return toward(o, -f.fz * dx - f.fx * dz, f.fx * dx - f.fz * dz, Math.min(1, 0.35 + far), hops ? JUMP : 0);
   }
-  /** Where in a car they ride, by who they are, and the next step there. */
-  function inside(p: Player, c: number, x: number, z: number): [x: number, z: number] {
-    const e = z < 0 ? -1 : 1;
-    const own = ((Math.abs(p.id) * 37) % 11) / 5 - 1;
-    if (c === 2) return Math.abs(x) > 0.2 && Math.abs(z) > 3.2 ? [0, z] : [0, own * 2.4];
-    if (c === 3) return [own * 0.5, e * 2.75];
-    if (c === 4) return Math.abs(x) > 0.9 ? [0.4, 0] : [own * 0.6, own < 0 ? -1.7 : 1.7];
-    if (c === 5) return [0, z > 2 ? 2.45 : 0.9];
-    return [x, z];
-  }
-  function rides(p: Player, b: Jumper, t: Train): Step[] | null {
-    const { c, at: q } = b.train!.on!;
-    const { now: n } = t;
-    let trip = trips.get(p.id);
-    if (!trip) trips.set(p.id, (trip = { at: -1, c, z: q.z, spot: { ...at }, stops: 1, last: n.at, till: 0 }));
-    if (n.at >= 0 && n.at !== trip.last) {
-      trip.last = n.at;
+  /** Those on it get off where they meant to, once the train goes no further, or once the ring is too near. */
+  function isGettingOff(b: Jumper, trip: Trip) {
+    const { now } = train();
+    if (now.at >= 0 && now.at !== trip.last) {
+      trip.last = now.at;
       trip.stops--;
     }
-    const left = n.leaves - host.ticks;
-    const over = !host.inside(b.x, b.z, 2);
-    const off = (n.at >= 0 && left > 40 && (trip.stops <= 0 || left === Infinity)) || over;
-    if (!off && pressed(p)) return null;
-    if (!off) delete trip.off;
-    else trip.off ??= host.ticks;
-    const slow = q.vx * q.vx + q.vz * q.vz < 0.25;
-    const near = n.at >= 0 ? STATIONS[n.at].side : p.id & 1 ? 1 : -1;
-    const other = off && Math.floor((host.ticks - trip.off!) / 60 / TRIES) % 2;
-    const [x, z] = off ? wayOut(c, q.x, q.y, q.z, other ? -near : near) : inside(p, c, q.x, q.z);
-    if (off || (Math.abs(x - q.x) + Math.abs(z - q.z) > 0.3 && q.y < 2.6)) return across(p, t, c, q.x, q.z, x, z, slow);
-    // Looking out at what goes by, this way and that.
-    return stand(p, headOf(t.cars[c]) + (p.id & 1 ? 1 : -1) * 1.5 + Math.sin(host.ticks / 160 + p.id) * 0.7);
+    const left = now.leaves - host.ticks;
+    return (now.at >= 0 && left > 40 && (trip.stops <= 0 || left === Infinity)) || !host.inside(b.x, b.z, 2);
   }
-  /** Off the line when the train comes, and not onto it until it has gone by. */
-  function wary(p: Player, b: Jumper, t: Train): Step[] | null {
-    const { now: n } = t;
-    if (Math.abs(n.v) < 0.3) return null;
-    const q = beside(b.x, b.z);
-    const far = b.mount ? 9 : 5;
-    if (!q || q.off > far || q.off < -far || b.y < q.y - 1.5 || b.y > q.y + 2.5) return null;
-    const gap = ahead(n, q.s);
-    const soon = gap > -NOSE - TAIL - 2 && gap < Math.max(6, Math.abs(n.v) * SOON);
-    if (!soon) {
-      held.delete(p.id);
-      return null;
-    }
-    on(q.s, here);
-    const s = q.off < 0 ? -1 : 1;
-    const rx = -here.dz;
-    const rz = here.dx;
-    // In the saddle they are over it in a moment, and pull up only where there is still room to.
-    const pace = b.mount ? Math.max(0, -(b.vx * rx + b.vz * rz) * s) : 0;
-    if (b.mount && Math.abs(q.off) - CLEAR - 1.4 < (pace * pace) / (2 * SPEC[b.mount.kind].stop)) return null;
-    if (Math.abs(q.off) < CLEAR) {
-      const room = (o: number) => {
-        const x = here.x + rx * o * 2.7;
-        const z = here.z + rz * o * 2.7;
-        const y = Math.max(groundAt(w, x, z), here.y);
-        return y < here.y + 0.6 && P.fits(w, x, y + 0.35, z);
-      };
-      const way = room(s) ? s : room(-s) ? -s : 0;
-      // With walls on both sides they run for it, to where there is room.
-      return way
-        ? toward(p, rx * way, rz * way, 1, b.vx * b.vx + b.vz * b.vz < 0.2 && host.ticks % 30 < 3 ? K.JUMP : 0)
-        : toward(p, here.dx * n.d, here.dz * n.d);
-    }
-    // Only those about to step in front of it wait, and never for longer than it takes to go by.
-    const till = held.get(p.id);
-    const into = -(b.vx * rx + b.vz * rz) * s;
-    if (till === undefined ? into < 0.8 : host.ticks > till) return null;
-    if (till === undefined) held.set(p.id, after(11));
-    return stand(p);
+  function rides(o: Player, b: Jumper): Step[] | null {
+    const { c, at } = b.train!.on!;
+    const { now, cars } = train();
+    const trip =
+      trips.of(o.id) ??
+      trips.begin(o.id, { at: -1, c, z: at.z, spot: { x: 0, y: 0, z: 0 }, stops: 1, last: now.at, till: 0 });
+    const off = isGettingOff(b, trip);
+    if (!off && nerves.pressed(o)) return null;
+    if (off) trip.off ??= host.ticks;
+    else delete trip.off;
+    const own = o.id & 1 ? 1 : -1;
+    const near = now.at >= 0 ? STATIONS[now.at].side : own;
+    const other = off && Math.floor((host.ticks - trip.off!) / 60 / TRIES) % 2;
+    const [x, z] = off ? wayOut(c, at.x, at.y, at.z, other ? -near : near) : wayToSeat(o.id, c, at.x, at.z);
+    const dx = x - at.x;
+    const dz = z - at.z;
+    const slow = at.vx * at.vx + at.vz * at.vz < 0.25;
+    if (off || (Math.abs(dx) + Math.abs(dz) > 0.3 && at.y < 2.6)) return across(o, c, dx, dz, slow);
+    // Looking out at what goes by, this way and that.
+    return stand(o, headOf(cars[c]) + own * 1.5 + Math.sin(host.ticks / 160 + o.id) * 0.7);
+  }
+  /** Whether they stand right by their way into a train that isn't about to leave. */
+  function canGetOn(trip: Trip, b: Jumper) {
+    const { now } = train();
+    const { x, y, z } = trip.spot;
+    if (now.at !== trip.at || now.leaves - host.ticks <= 45) return false;
+    return Math.abs(x - b.x) + Math.abs(z - b.z) < 2.4 && Math.abs(y - b.y) < 0.6;
   }
 
   return {
     tick() {
-      const t = now();
-      const { now: n } = t;
-      const stands = n.at >= 0 ? n.at : n.v ? -1 : OUT;
-      if (kept && kept.at !== stands) {
-        for (const free of kept.free) free();
-        kept = null;
-      }
-      if (!kept && stands >= 0 && host.guide) {
-        const { guide } = host;
-        kept = {
-          at: stands,
-          free: t.cars.map((g, c) => {
-            const r = CARS[c].half + 2;
-            const q: Spot = { x: 0, y: 0, z: 0 };
-            return block(guide, g.x - r, g.z - r, g.x + r, g.z + r, (x, y, z) => {
-              into(g, x, y, z, q);
-              return Math.abs(q.x) < 1.96 && Math.abs(q.z) < CARS[c].half + 0.4 && q.y > -0.6 && q.y < 3.4;
-            });
-          }),
-        };
-      }
-      for (const [id, trip] of trips) {
-        const p = host.find(id);
-        if (!p?.alive || (!jumper(p).train?.on && trip.till < host.ticks)) {
-          trips.delete(id);
-          tired.set(id, after(ENOUGH));
-        }
-      }
+      standing.tick(train(), host.guide);
+      trips.tick();
     },
-    quest(p: Player): Spot | null {
-      if (!isRobot(p.id)) return null;
-      const had = trips.get(p.id);
+    quest(o: Player): Spot | null {
+      if (!isRobot(o.id)) return null;
+      const had = trips.of(o.id);
       if (had) return had.at < 0 ? null : had.spot;
-      const trip = plans(p);
-      if (trip) trips.set(p.id, trip);
-      return trip && trip.spot;
+      const trip = trips.consider(o);
+      return trip && trips.begin(o.id, trip).spot;
     },
-    steps(p: Player): Step[] | null {
-      const b = jumper(p);
-      if (!isRobot(p.id) || !b.train || b.aboard || b.air || b.drive || b.seat || b.rail || b.swim || b.tumble)
-        return null;
-      const t = now();
-      const { now: n } = t;
-      if (b.train.on) return rides(p, b, t);
-      const trip = trips.get(p.id);
+    steps(o: Player): Step[] | null {
+      const b = jumper(o);
+      if (!isRobot(o.id) || !b.train || elsewhere(b)) return null;
+      if (b.train.on) return rides(o, b);
+      const trip = trips.of(o.id);
       if (trip && trip.at < 0) {
-        done(p);
+        trips.done(o.id);
         return null;
       }
-      if (
-        trip &&
-        n.at === trip.at &&
-        n.leaves - host.ticks > 45 &&
-        Math.abs(trip.spot.x - b.x) + Math.abs(trip.spot.z - b.z) < 2.4 &&
-        Math.abs(trip.spot.y - b.y) < 0.6 &&
-        !pressed(p)
-      ) {
-        into(t.cars[trip.c], b.x, b.y, b.z, at);
-        return across(p, t, trip.c, at.x, at.z, 0, trip.z, false);
+      if (trip && canGetOn(trip, b) && !nerves.pressed(o)) {
+        into(train().cars[trip.c], b.x, b.y, b.z, p);
+        return across(o, trip.c, -p.x, trip.z - p.z, false);
       }
-      return wary(p, b, t);
+      return wary.steps(o, b, train());
     },
-    out(p: Player) {
-      trips.delete(p.id);
-      held.delete(p.id);
-      busy.delete(p.id);
+    out({ id }: Player) {
+      trips.forget(id);
+      wary.forget(id);
+      nerves.forget(id);
     },
   };
+}
+
+/** Anyone of the other side they can see near by, looked for now and then. */
+class Nerves {
+  private readonly host: Host;
+  /** Until which tick each is taken up with somebody. */
+  private readonly busy = new Map<number, number>();
+  constructor(host: Host) {
+    this.host = host;
+  }
+  pressed(o: Player): boolean {
+    const { ticks, players } = this.host;
+    if ((ticks + o.id) % 12 === 0 && players.some(foe => this.isThreat(o, foe))) this.busy.set(o.id, ticks + 1.5 * 60);
+    return ticks < (this.busy.get(o.id) ?? 0);
+  }
+  forget(id: number) {
+    this.busy.delete(id);
+  }
+  private isThreat(o: Player, foe: Player) {
+    const { host } = this;
+    const friend = foe === o || (host.teams && foe.team === o.team);
+    if (!foe.alive || friend || jumper(foe).aboard || jumper(foe).air) return false;
+    const { x, z } = o.body;
+    const to = foe.body;
+    if (Math.hypot(to.x - x, to.z - z) >= FOE) return false;
+    const y = eyeOf(o.body);
+    return !host.hid(o, { x, y, z }, foe) && sees(host.world, x, y, z, to.x, to.y + 1.2, to.z);
+  }
+}
+
+/** Off the line when the train comes, and not onto it until it has gone by. */
+class Wary {
+  private readonly host: Host;
+  /** Until which tick each of them waits for it to go by. */
+  private readonly held = new Map<number, number>();
+  constructor(host: Host) {
+    this.host = host;
+  }
+  forget(id: number) {
+    this.held.delete(id);
+  }
+  steps(o: Player, b: Jumper, { now }: Train): Step[] | null {
+    const speed = Math.abs(now.v);
+    if (speed < 0.3) return null;
+    const spot = beside(b.x, b.z);
+    const far = b.mount ? 9 : 5;
+    if (!spot || Math.abs(spot.off) > far || b.y < spot.y - 1.5 || b.y > spot.y + 2.5) return null;
+    const gap = ahead(now, spot.s);
+    const soon = gap > -NOSE - TAIL - 2 && gap < Math.max(6, speed * SOON);
+    if (!soon) {
+      this.held.delete(o.id);
+      return null;
+    }
+    on(spot.s, here);
+    const side = spot.off < 0 ? -1 : 1;
+    // How fast they come up to the line.
+    const nearing = -(b.vx * -here.dz + b.vz * here.dx) * side;
+    if (b.mount && this.isUnstoppable(b.mount.kind, spot, nearing)) return null;
+    if (Math.abs(spot.off) < CLEAR) return this.getOff(o, b, side, now.d);
+    // Only those about to step in front of it wait, and never for longer than it takes to go by.
+    const till = this.held.get(o.id);
+    if (till === undefined ? nearing < 0.8 : this.host.ticks > till) return null;
+    if (till === undefined) this.held.set(o.id, this.host.ticks + PASSES * 60);
+    return stand(o);
+  }
+  /** In the saddle they are over it in a moment, and pull up only where there is still room to. */
+  private isUnstoppable(kind: keyof typeof SPEC, { off }: Beside, nearing: number) {
+    const pace = Math.max(0, nearing);
+    return Math.abs(off) - CLEAR - 1.4 < (pace * pace) / (2 * SPEC[kind].stop);
+  }
+  /** To the side they are on, or to the other. With walls on both sides they run for it, to where there is room. */
+  private getOff(o: Player, b: Jumper, side: number, onward: number) {
+    const x = -here.dz;
+    const z = here.dx;
+    let way = 0;
+    if (this.hasRoom(side)) way = side;
+    else if (this.hasRoom(-side)) way = -side;
+    if (!way) return toward(o, here.dx * onward, here.dz * onward);
+    const stuck = b.vx * b.vx + b.vz * b.vz < 0.2 && this.host.ticks % 30 < 3;
+    return toward(o, x * way, z * way, 1, stuck ? JUMP : 0);
+  }
+  /** Whether they could stand beside the line `here`, on that side. */
+  private hasRoom(side: number) {
+    const w = this.host.world;
+    const x = here.x + -here.dz * side * 2.7;
+    const z = here.z + here.dx * side * 2.7;
+    const y = Math.max(groundAt(w, x, z), here.y);
+    return y < here.y + 0.6 && fits(w, x, y + 0.35, z);
+  }
+}
+
+/** Where the train stands and robots can't walk, while it does. */
+class Standing {
+  /** The station, or OUT, or -1 while it goes. */
+  private at = -1;
+  private taken: (() => void)[] | null = null;
+  tick({ now, cars }: Train, guide: Guide | null) {
+    let stands = now.v ? -1 : OUT;
+    if (now.at >= 0) stands = now.at;
+    if (this.taken && this.at !== stands) {
+      for (const free of this.taken) free();
+      this.taken = null;
+    }
+    if (this.taken || stands < 0 || !guide) return;
+    this.at = stands;
+    this.taken = cars.map((f, c) => {
+      const half = CARS[c].half + 2;
+      const by: Spot = { x: 0, y: 0, z: 0 };
+      return block(guide, f.x - half, f.z - half, f.x + half, f.z + half, (x, y, z) => {
+        into(f, x, y, z, by);
+        return Math.abs(by.x) < 1.96 && Math.abs(by.z) < CARS[c].half + 0.4 && by.y > -0.6 && by.y < 3.4;
+      });
+    });
+  }
 }

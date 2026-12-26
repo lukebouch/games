@@ -14,7 +14,8 @@ import { Boxes } from '../../../kit/three/boxes.ts';
 import { lit } from '../../../engine/shading.ts';
 import type { Stage } from '../parts.ts';
 import { CARS, FLOOR, ROOF, today, type Frame } from './cars.ts';
-import { HEADLAMP, car } from './models.ts';
+import { HEADLAMP } from './engine-model.ts';
+import { car } from './models.ts';
 
 /** The most boxes in one of them, and seconds between looks at the light on one near by and one far off. */
 const MOST = 620;
@@ -30,6 +31,10 @@ const INSIDE: Record<string, readonly [from: number, to: number]> = {
   freight: [-3.22, 3.22],
   caboose: [-2.9, 1.9],
 };
+/** What the light on one of its boxes goes by. */
+const OUTDOORS = 0;
+const INDOORS = 1;
+const GLOWS = 2;
 /** What its lamps give whatever is in there with them, and how much of the sky comes in at the windows. */
 const LAMPLIT = [0.2, 0.15, 0.08] as const;
 const SHADE = 0.6;
@@ -69,15 +74,15 @@ export class Cars {
     const cone = new ConeGeometry(4.4, 30, 24, 4, true);
     cone.translate(0, -15, 0);
     cone.rotateX(Math.PI / 2);
-    const p = cone.getAttribute('position');
-    const c = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const k = Math.max(0, 1 + p.getZ(i) / 30) ** 2;
-      c[i * 3] = 0.3 * k;
-      c[i * 3 + 1] = 0.265 * k;
-      c[i * 3 + 2] = 0.17 * k;
+    const points = cone.getAttribute('position');
+    const colours = new Float32Array(points.count * 3);
+    for (let i = 0; i < points.count; i++) {
+      const bright = Math.max(0, 1 + points.getZ(i) / 30) ** 2;
+      colours[i * 3] = 0.3 * bright;
+      colours[i * 3 + 1] = 0.265 * bright;
+      colours[i * 3 + 2] = 0.17 * bright;
     }
-    cone.setAttribute('color', new Float32BufferAttribute(c, 3));
+    cone.setAttribute('color', new Float32BufferAttribute(colours, 3));
     this.beam = new Mesh(
       cone,
       new MeshBasicMaterial({
@@ -110,8 +115,9 @@ export class Cars {
         const x = at[k * 16 + 12];
         const y = at[k * 16 + 13];
         const z = at[k * 16 + 14];
-        this.inside[i][k] =
-          l[k * 4] > 0.3 ? 2 : Math.abs(x) < 1.12 && y > FLOOR - 0.1 && y < ROOF - 0.02 && z > z0 && z < z1 ? 1 : 0;
+        const indoors = Math.abs(x) < 1.12 && y > FLOOR - 0.1 && y < ROOF - 0.02 && z > z0 && z < z1;
+        if (l[k * 4] > 0.3) this.inside[i][k] = GLOWS;
+        else this.inside[i][k] = indoors ? INDOORS : OUTDOORS;
       }
     });
   }
@@ -159,7 +165,7 @@ export class Cars {
       for (let k = 0; k < b.count; k++) {
         const o = k * 4;
         const w = on[k];
-        if (w === 2) continue;
+        if (w === GLOWS) continue;
         for (let j = 0; j < 3; j++) l[o + j] = light[j] + (w ? LAMPLIT[j] * glow : 0);
         l[o + 3] = light[3] * (w ? SHADE : 1);
       }
@@ -171,9 +177,5 @@ export class Cars {
     this.beam.material.opacity = lamp;
     Cars.stand(this.beam.matrix, f, HEADLAMP.x, HEADLAMP.y, HEADLAMP.z);
     this.beam.matrixWorldNeedsUpdate = true;
-  }
-  hide() {
-    for (const b of this.boxes) b.mesh.visible = false;
-    this.beam.visible = false;
   }
 }

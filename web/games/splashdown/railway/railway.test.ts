@@ -395,11 +395,7 @@ test('robots get off a train that has stopped for good, wherever they are on it'
               find: () => p,
               guide: null,
             };
-            const who = passengers(
-              host as unknown as Host,
-              () => stood,
-              () => all,
-            );
+            const who = passengers(host as unknown as Host, () => stood);
             while (b.train?.on && host.ticks < 1000 + 60 * 12) {
               host.ticks++;
               who.tick();
@@ -410,9 +406,9 @@ test('robots get off a train that has stopped for good, wherever they are on it'
             }
             if (b.train?.on) {
               const { c: n, at } = b.train.on;
-              left.push(
-                `${STATIONS[i].name}: from ${CARS[c].kind} ${x}, ${y.toFixed(1)}, ${z.toFixed(1)} to ${CARS[n].kind} ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}`,
-              );
+              const from = `${CARS[c].kind} ${x}, ${y.toFixed(1)}, ${z.toFixed(1)}`;
+              const to = `${CARS[n].kind} ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}`;
+              left.push(`${STATIONS[i].name}: from ${from} to ${to}`);
             }
           }
         }

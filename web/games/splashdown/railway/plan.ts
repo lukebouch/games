@@ -14,16 +14,18 @@ const AFTER = 8;
 export const EASES = 270;
 /** How many ticks of its timetable it has lost, `t` ticks into standing still for `long` of them. */
 export const lost = (t: number, long: number) => {
-  const s = t - long + EASES;
-  return t <= 0
-    ? 0
-    : t < EASES
-      ? (t * t) / (2 * EASES)
-      : s <= 0
-        ? t - EASES / 2
-        : s < EASES
-          ? long - 1.5 * EASES + s - (s * s) / (2 * EASES)
-          : long - EASES;
+  if (t <= 0) return 0;
+  if (t < EASES) return (t * t) / (2 * EASES);
+  const starting = t - long + EASES;
+  if (starting <= 0) return t - EASES / 2;
+  if (starting < EASES) return long - 1.5 * EASES + starting - (starting * starting) / (2 * EASES);
+  return long - EASES;
+};
+/** How fast its timetable goes by then, from 0 to 1. */
+const paceIn = (t: number, long: number) => {
+  if (t < EASES) return 1 - t / EASES;
+  const starting = t - long + EASES;
+  return starting <= 0 ? 0 : starting / EASES;
 };
 /** It leaves one station at `at` and is at the next at `till`. */
 export type Run = { at: number; till: number; leg: Leg };
@@ -45,7 +47,11 @@ export class Plan {
   readonly whole: number;
   readonly seed: number;
   readonly ring: Ring | null;
-  /** From which tick to which each time that it stands still out on the line, in order. Its timetable knows nothing of that: it is only so much later from then on. */ readonly halts: readonly number[];
+  /**
+   * From which tick to which each time that it stands still out on the line, in order. Its timetable knows nothing of
+   * that: it is only so much later from then on.
+   */
+  readonly halts: readonly number[];
   /** The station it sets off from. */ readonly begins: number;
   /** `since` is the tick play began at, and `whole` how many ticks it lasts. */
   constructor(since: number, whole: number, seed: number, ring: Ring | null, halts: readonly number[] = []) {
@@ -61,20 +67,19 @@ export class Plan {
    * still when it sets off again into `again`. Only halts that began before `known` count.
    */
   private own(tick: number, known = Infinity): number {
-    let all = 0;
+    let late = 0;
     this.going = 1;
     for (let i = 0; i < this.halts.length && this.halts[i] < known; i += 2) {
       const t = tick - this.halts[i];
       const long = this.halts[i + 1] - this.halts[i];
-      const s = t - long + EASES;
       if (t <= 0) break;
-      all += lost(t, long);
-      if (s < EASES) {
-        this.going = t < EASES ? 1 - t / EASES : s <= 0 ? 0 : s / EASES;
+      late += lost(t, long);
+      if (t < long) {
+        this.going = paceIn(t, long);
         this.again = this.halts[i + 1] - EASES;
       }
     }
-    return tick - all;
+    return tick - late;
   }
   /** The first of the match's ticks that its timetable has as `t`. */
   private real(t: number, known = Infinity): number {
@@ -93,17 +98,18 @@ export class Plan {
    * Whether it gets all the way to the next station that way with the ring still well off it. What stops it after it
    * has left can't be known yet.
    */
-  private clear(q: Leg, from: number): boolean {
+  private clear(leg: Leg, from: number): boolean {
     if (!this.ring) return true;
-    const p = newOn();
-    const m = q.t.length - 1;
+    const spot = newOn();
+    const last = leg.t.length - 1;
     from = this.real(from, this.real(from));
-    for (let k = 0; k <= m; k = k < m ? Math.min(m, k + 12) : m + 1) {
-      const c = circleOf(this.ring, (this.whole - (from - this.since)) * TICK - q.t[k] - (k === m ? AFTER : 0));
-      on(q.s + q.d * k * q.ds, p);
-      const x = p.x - c.x;
-      const z = p.z - c.z;
-      const r = c.r - INSIDE;
+    for (let k = 0; k <= last; k = k < last ? Math.min(last, k + 12) : last + 1) {
+      const left = (this.whole - (from - this.since)) * TICK - leg.t[k] - (k === last ? AFTER : 0);
+      const circle = circleOf(this.ring, left);
+      on(leg.s + leg.d * k * leg.ds, spot);
+      const x = spot.x - circle.x;
+      const z = spot.z - circle.z;
+      const r = circle.r - INSIDE;
       if (r <= 0 || x * x + z * z > r * r) return false;
     }
     return true;
@@ -117,13 +123,19 @@ export class Plan {
       const at = was ? was.till + STOP : this.since + STOP;
       // On round if it can, or back the way it came. Once it can do neither it stays where it is for good, and its fire
       // goes out.
-      const leg = [legFrom(i, d), legFrom(i, d > 0 ? -1 : 1)].find(q => this.clear(q, at));
+      const leg = [legFrom(i, d), legFrom(i, d > 0 ? -1 : 1)].find(way => this.clear(way, at));
       if (!leg || at > this.since + this.whole + 36000) {
         this.done = true;
         break;
       }
       this.runs.push({ at, till: at + Math.ceil(leg.t[leg.t.length - 1] / TICK), leg });
     }
+  }
+  /** When it sets off on the run after that one, by its own timetable, or Infinity. */
+  private leavesAfter(i: number): number {
+    if (i + 1 < this.runs.length) return this.runs[i + 1].at;
+    if (this.done) return Infinity;
+    return (i < 0 ? this.since : this.runs[i].till) + STOP;
   }
   at(when: number, to: Now): Now {
     const tick = this.own(when);
@@ -135,9 +147,7 @@ export class Plan {
     this.last = Math.max(0, i);
     const run = i < 0 ? null : this.runs[i];
     const next = this.runs[i + 1];
-    to.leaves = this.real(
-      next ? next.at : this.done && i === this.runs.length - 1 ? Infinity : (run ? run.till : this.since) + STOP,
-    );
+    to.leaves = this.real(this.leavesAfter(i));
     if (!run || tick >= run.till) {
       to.at = run ? run.leg.to : this.begins;
       to.s = STANDS[to.at];

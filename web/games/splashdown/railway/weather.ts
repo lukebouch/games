@@ -9,7 +9,7 @@ import { FAILS, newFoot, twisterOf } from '../tempest/wind.ts';
 import { NOSE, TAIL } from './cars.ts';
 import { LENGTH, newOn, on, wrap } from './line.ts';
 import { EASES, lost, newNow, type Plan } from './plan.ts';
-import { railsOf } from './step.ts';
+import { railsOf } from './rails.ts';
 
 /**
  * How near any of it may be to a twister's foot, in metres, and how long before the snow gets anywhere it has to be out

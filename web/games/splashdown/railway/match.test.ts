@@ -24,14 +24,14 @@ import type { Steed } from '../steeds/move.ts';
 import type { Steeds } from '../steeds/steeds.ts';
 import { sit } from '../steeds/step.ts';
 import { NONE } from '../twists/days.ts';
-import { BELL, CARS, NOSE, ROOF, SIDE, STOWED, TAIL, WHISTLE, ahead, into, outOf, trainAt } from './cars.ts';
+import { BELL, CARS, NOSE, ROOF, SIDE, STOWED, TAIL, WHISTLE, ahead, headOf, into, outOf, trainAt } from './cars.ts';
 import { CROSSES, LENGTH, STANDS, inTheWay, newOn, on, wrap } from './line.ts';
 import { Plan, STOP, newNow } from './plan.ts';
 import type { railway } from './railway.ts';
 import { shunted } from './shunt.ts';
 import { STATIONS } from './route.ts';
 import { callFor, rings, shut } from './signals.ts';
-import { headOf, laidOff, lay, touchdown } from './step.ts';
+import { laidOff, lay, touchdown } from './step.ts';
 import { GOODS, PLATFORM, type Told } from './told.ts';
 
 type Line = ReturnType<typeof railway>;
@@ -92,6 +92,15 @@ function setup(seed = 5, fill = 0, keep?: 'only' | 'balloons') {
 const spot = () => ({ x: 0, y: 0, z: 0 });
 const said = (l: Line) => l.view!() as unknown as Told;
 
+/** When the train is 45 m short of a crossing at a good speed, and which it is. */
+function nearCrossing(p: Plan) {
+  const now = newNow();
+  for (let t = 0; ; t++) {
+    p.at(t, now);
+    const crossing = CROSSES.findLast(c => ahead(now, c.at) < 45 && ahead(now, c.at) > 44);
+    if (t && crossing && Math.abs(now.v) > 7) return { from: t, crossing };
+  }
+}
 test('gates are down well before the train is on a crossing, stay down while it is, and open again behind it and before one that stands still', () => {
   const p = new Plan(0, 28800, 0, null);
   const now = newNow();
@@ -118,18 +127,7 @@ test('gates are down well before the train is on a crossing, stay down while it 
   }
   assert.ok(seen > 500, `only ${seen}`);
   // Stopped 25 m short of one for a minute, and then on.
-  let from = 0;
-  let q = CROSSES[0];
-  for (let t = 0; !from; t++) {
-    p.at(t, now);
-    for (const c of CROSSES) {
-      const far = ahead(now, c.at);
-      if (Math.abs(now.v) > 7 && far < 45 && far > 44) {
-        from = t;
-        q = c;
-      }
-    }
-  }
+  const { from, crossing: q } = nearCrossing(p);
   const held = new Plan(0, 28800, 0, null, [from, from + 3600]);
   let was = false;
   let open = 0;

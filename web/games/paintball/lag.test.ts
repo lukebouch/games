@@ -4,12 +4,12 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { Kit } from '../../engine/kit.ts';
-import { FOLLOW, MOST_REWIND, PaintballMatch, REWIND, paintball } from './match.ts';
+import { FOLLOW, MOST_REWIND, REWIND } from './match.ts';
 import { Predictor } from './predict.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import { lagged } from '../../kit/testing/lag.ts';
-import { testMatch } from '../../kit/testing/match.ts';
+import { begin, matchOn, place } from './testing/match.ts';
 
 const E = -Math.PI / 2;
 const V = 6;
@@ -26,20 +26,9 @@ const yard = () => {
 };
 function setup(change: Partial<G.Settings> = {}) {
   const w = yard();
-  const t = testMatch(
-    { ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) },
-    2,
-    { map: 0, mode: G.FREE_FOR_ALL, minutes: 10, fill: 0, ...change },
-  );
+  const t = matchOn(w, 2, { mode: G.FREE_FOR_ALL, minutes: 10, fill: 0, ...change });
   const { m } = t;
   const [p, q] = m.players;
-  const put = (o: typeof p, x: number, z: number) => {
-    o.body = P.newBody(x, 0, z, o.team);
-    o.body.ground = true;
-    o.trail = [];
-    o.shield = 0;
-    return o;
-  };
   let seq = 0;
   /** A tick in which the first says they see the field as it was `behind` ticks ago. */
   const go = (behind: unknown = REWIND, k: Partial<K.Control> = {}, n = 1) => {
@@ -52,10 +41,8 @@ function setup(change: Partial<G.Settings> = {}) {
       t.tick();
     }
   };
-  const play = () => {
-    while (m.phase.is('ready')) t.tick();
-  };
-  return { t, m, p, q, put, go, play, w };
+  const play = () => begin(t);
+  return { t, m, p, q, put: place, go, play, w };
 }
 /** Shots that hit someone crossing 9 metres away at a run, by someone who aims perfectly at what they see. */
 function shoot(rtt: number, jitter = 0, says = true) {

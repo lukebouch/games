@@ -30,7 +30,8 @@ export function judgeReach(w: World, nav: Nav, say: Say): Found {
   for (const p of found.unreachable)
     say(
       'reach',
-      `${p.n} places to stand ${around(w, p)} can't be got to from the spawns. Join them on with a ladder, ramp or stairs, or close them off.`,
+      `${p.n} places to stand ${around(w, p)} can't be got to from the spawns. ` +
+        'Join them on with a ladder, ramp or stairs, or close them off.',
       p,
     );
   judgeSpecks(w, nav, found, say);

@@ -6,13 +6,12 @@ import * as P from './physics.ts';
 import { Kit } from '../../engine/kit.ts';
 import { judge } from './judge.ts';
 import { guideOf } from '../../engine/nav.ts';
-import { PaintballMatch, paintball } from './match.ts';
+import { PaintballMatch } from './match.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { testMatch } from '../../kit/testing/match.ts';
 import type { World } from '../../engine/world.ts';
+import { begin, matchOn, place, seeded } from './testing/match.ts';
 
 mock.method(performance, 'now', () => 0);
-const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const yard = () => {
   const k = new Kit({ name: 't', w: 64, d: 56 });
   k.zone(0, 0, 20, 6, 6);
@@ -24,25 +23,14 @@ const yard = () => {
   return k.done();
 };
 function setup(n = 2, change: Partial<G.Settings> = {}, w: World = yard(), seed = 5) {
-  const t = testMatch(
-    {
-      ...paintball,
-      start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, seeded(seed)),
-    },
-    n,
-    { map: 0, mode: G.CAPTURE_FLAG, fill: 0, ...change },
-  );
+  const t = matchOn(w, n, { mode: G.CAPTURE_FLAG, fill: 0, ...change }, seeded(seed));
   const { m } = t;
-  while (m.phase.is('ready')) t.tick();
+  begin(t);
   const go = (n = 1) => {
     for (let i = 0; i < n; i++) t.tick();
   };
   const put = (p: { id: number }, x: number, z: number, y = 0) => {
-    const q = m.find(p.id)!;
-    q.body = P.newBody(x, y, z, q.team);
-    q.body.ground = true;
-    q.trail = [];
-    q.shield = 0;
+    const q = place(m.find(p.id)!, x, z, y);
     go();
     return q;
   };

@@ -2,16 +2,15 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import * as P from './physics.ts';
 import { Kit } from '../../engine/kit.ts';
 import { guideOf } from '../../engine/nav.ts';
 import { MOST_REWIND, PaintballMatch, paintball } from './match.ts';
 import { Predictor } from './predict.ts';
 import { testMatch } from '../../kit/testing/match.ts';
+import { matchOn, place, pressing, seeded } from './testing/match.ts';
 
 mock.method(performance, 'now', () => 0);
 const E = -Math.PI / 2;
-const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const yard = () => {
   const k = new Kit({ name: 't', w: 100, d: 56 });
   k.zone(0, 0, 20, 6, 6);
@@ -24,37 +23,18 @@ const yard = () => {
 };
 /** `p` is the one who goes, and `q` is on the other side. */
 function setup(change: Partial<G.Settings> = {}, n = 2, rnd = () => 0.4) {
-  const t = testMatch(
-    { ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, yard(), rnd) },
-    n,
-    { map: 0, mode: G.TEAM_BATTLE, fill: 0, ...change },
-  );
+  const t = matchOn(yard(), n, { mode: G.TEAM_BATTLE, fill: 0, ...change }, rnd);
   const { m } = t;
   t.tick(G.ticks(G.COUNTDOWN));
   const p = m.players[0];
   const q = m.players.find(o => o !== p && (!m.teams || o.team !== p.team))!;
-  const seq = new Map<number, number>();
-  const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => {
-    for (let i = 0; i < ticks; i++) {
-      for (const o of m.players) {
-        if (!o.away && o.id > 0) {
-          const s = (seq.get(o.id) ?? 0) + 1;
-          seq.set(o.id, s);
-          t.input(o.id, { a: 'run', k: [K.pack(s, K.tidy({ ...K.IDLE, yaw: o.yaw, ...ks[o.id] }))] });
-        }
-      }
-      t.tick();
-    }
-  };
+  const { go, restart } = pressing(t);
   const put = (o: typeof p, x: number, z: number, y = 0) => {
-    o.body = P.newBody(x, y, z, o.team);
-    o.body.ground = !y;
-    o.trail = [];
-    o.shield = 0;
+    place(o, x, z, y).body.ground = !y;
     return o;
   };
   const join = () => {
-    seq.set(p.id, 0);
+    restart(p.id);
     t.join(p.id);
   };
   const gone = () => {
@@ -63,7 +43,7 @@ function setup(change: Partial<G.Settings> = {}, n = 2, rnd = () => 0.4) {
   };
   const wait = G.ticks(G.RESPAWN);
   const of = (id: number) => m.view().players.find(o => o.id === id)!;
-  return { t, m, p, q, go, put, join, gone, wait, of, seq };
+  return { t, m, p, q, go, put, join, gone, wait, of };
 }
 const blast = (s: ReturnType<typeof setup>) =>
   s.m.nades.push({ id: 900, by: s.q.id, x: s.p.body.x, y: 0.5, z: s.p.body.z + 1, vx: 0, vy: 0, vz: 0, t: 1 });

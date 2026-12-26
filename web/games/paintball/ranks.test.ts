@@ -7,50 +7,15 @@ import { PaintballMatch, REWIND, paintball } from './match.ts';
 import { Predictor } from './predict.ts';
 import { Kit } from '../../engine/kit.ts';
 import { testMatch } from '../../kit/testing/match.ts';
-import type { World } from '../../engine/world.ts';
+import { begin, field, matchOn, place, pressing } from './testing/match.ts';
 
 const E = -Math.PI / 2;
-const yard = (f: (k: Kit) => void = () => {}): World => {
-  const k = new Kit({ name: 't', w: 64, d: 56 });
-  k.zone(0, 0, 20, 6, 6);
-  for (let i = 0; i < 8; i++) {
-    k.spawn(0, -28, -14 + i * 4);
-    k.spawn(1, 28, -14 + i * 4);
-  }
-  f(k);
-  return k.done();
-};
 function setup(change: Partial<G.Settings> = {}, n = 2) {
-  const t = testMatch(
-    {
-      ...paintball,
-      start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, yard(), () => 0.4),
-    },
-    n,
-    { map: 0, mode: G.TEAM_BATTLE, teams: 0, fill: 0, ...change },
-  );
+  const t = matchOn(field(), n, { mode: G.TEAM_BATTLE, teams: 0, fill: 0, ...change });
   const { m } = t;
-  while (m.phase.is('ready')) t.tick();
-  let seq = 0;
-  const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => {
-    for (let i = 0; i < ticks; i++) {
-      seq++;
-      for (const p of m.players) {
-        if (p.id > 0) m.input(p.id, { a: 'run', k: [K.pack(seq, K.tidy({ ...K.IDLE, yaw: p.yaw, ...ks[p.id] }))] });
-      }
-      t.tick();
-    }
-  };
-  const put = (id: number, x: number, z: number) => {
-    const p = m.find(id)!;
-    p.body = P.newBody(x, 0, z);
-    p.body.ground = true;
-    p.trail = [];
-    p.shield = 0;
-    p.alive = true;
-    p.back = 0;
-    return p;
-  };
+  begin(t);
+  const { go } = pressing(t);
+  const put = (id: number, x: number, z: number) => Object.assign(place(m.find(id)!, x, z), { alive: true, back: 0 });
   /** `a` splats `b`, with a full gun. */
   const splat = (a: number, b: number) => {
     const p = put(a, 10, 0);
@@ -423,7 +388,7 @@ test('an admin can put anyone at any rank, which earns them nothing, and nobody 
     {
       ...paintball,
       start: ctx =>
-        new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings, admin: id => id === 1 }, yard(), () => 0.4),
+        new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings, admin: id => id === 1 }, field(), () => 0.4),
     },
     2,
     { map: 0, mode: G.TEAM_BATTLE, teams: 0, fill: 0 },

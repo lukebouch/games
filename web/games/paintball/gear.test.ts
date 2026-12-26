@@ -4,55 +4,21 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as Gear from './gear.ts';
-import { PaintballMatch, paintball } from './match.ts';
-import { Kit } from '../../engine/kit.ts';
-import { testMatch } from '../../kit/testing/match.ts';
-import type { World } from '../../engine/world.ts';
+import { begin, field, matchOn, place, pressing } from './testing/match.ts';
 
 const E = -Math.PI / 2;
-const yard = (f: (k: Kit) => void = () => {}): World => {
-  const k = new Kit({ name: 't', w: 64, d: 56 });
-  k.zone(0, 0, 20, 6, 6);
-  for (let i = 0; i < 8; i++) {
-    k.spawn(0, -28, -14 + i * 4);
-    k.spawn(1, 28, -14 + i * 4);
-  }
-  f(k);
-  return k.done();
-};
-function setup(change: Partial<G.Settings> = {}, w = yard(), n = 2) {
-  const t = testMatch(
-    { ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) },
-    n,
-    { map: 0, mode: 1, fill: 0, ...change },
-  );
+function setup(change: Partial<G.Settings> = {}, w = field(), n = 2) {
+  const t = matchOn(w, n, { mode: 1, fill: 0, ...change });
   const { m } = t;
-  while (m.phase.is('ready')) t.tick();
-  let seq = 0;
-  const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => {
-    for (let i = 0; i < ticks; i++) {
-      seq++;
-      for (const p of m.players)
-        m.input(p.id, { a: 'run', k: [K.pack(seq, K.tidy({ ...K.IDLE, yaw: p.yaw, ...ks[p.id] }))] });
-      t.tick();
-    }
-  };
-  const put = (id: number, x: number, z: number) => {
-    const p = m.find(id)!;
-    p.body = P.newBody(x, 0, z);
-    p.body.ground = true;
-    p.trail = [];
-    p.shield = 0;
-    p.alive = true;
-    p.back = 0;
-    return p;
-  };
+  begin(t);
+  const { go } = pressing(t);
+  const put = (id: number, x: number, z: number) => Object.assign(place(m.find(id)!, x, z), { alive: true, back: 0 });
   return { m, go, put, t };
 }
 const use = (item: G.Item) => K.USE | K.holding(item);
 
 test('the sniper is faster, flatter and slower to fire, and a gun is for life', () => {
-  const w = yard();
+  const w = field();
   const drop = (gun: G.Gun) => {
     const b = P.shot(0, 1.65, 0, E, 0, 1, 1, gun);
     let n = 0;
@@ -76,7 +42,7 @@ test('the sniper is faster, flatter and slower to fire, and a gun is for life', 
 test('a grenade splats everyone near it who is in the open, and not its thrower', () => {
   const { m, go, put } = setup(
     {},
-    yard(k => k.box(0.4, 3, 6, '#fff', 14, 0, 0)),
+    field(k => k.box(0.4, 3, 6, '#fff', 14, 0, 0)),
     3,
   );
   const p = put(1, 4, 0);
@@ -138,13 +104,13 @@ test('a sentry shoots enemies in its arc and range and no others, and its splats
 test('a sentry needs room, stays until enough paint breaks it, blinking near the end, and goes when its owner does', () => {
   const wall = setup(
     {},
-    yard(k => k.box(0.4, 3, 6, '#fff', 5, 0, 0)),
+    field(k => k.box(0.4, 3, 6, '#fff', 5, 0, 0)),
   );
   const p = wall.put(1, 4, 0);
   p.sentries = 1;
   wall.go({ 1: { b: use(G.SENTRY), yaw: E } });
   assert.deepEqual([wall.m.sentries.length, p.sentries], [0, 1]);
-  const a = setup({}, yard(), 3);
+  const a = setup({}, field(), 3);
   a.put(1, 4, 0).sentries = 1;
   a.go({ 1: { b: use(G.SENTRY), yaw: E } });
   a.go({}, G.ticks(200));
@@ -184,7 +150,7 @@ test('a sentry needs room, stays until enough paint breaks it, blinking near the
 });
 
 test('nobody has more than two sentries down: another takes the place of their oldest', () => {
-  const { m, go, put } = setup({}, yard(), 3);
+  const { m, go, put } = setup({}, field(), 3);
   for (const z of [-20, 0, 20]) {
     put(1, 0, z).sentries = 1;
     go({ 1: { b: use(G.SENTRY), yaw: E } });
@@ -198,7 +164,7 @@ test('nobody has more than two sentries down: another takes the place of their o
 
 test('sentries of one side keep apart, whoever put them down, and the other side’s don’t count', () => {
   const place = (mode: number, who: 'me' | 'mate' | 'foe', far: number) => {
-    const { m, go, put } = setup({ mode }, yard(), 4);
+    const { m, go, put } = setup({ mode }, field(), 4);
     const a = put(1, -8, 0);
     const b = who === 'me' ? a : m.players.find(p => p !== a && (p.team === a.team) === (who === 'mate'))!;
     a.sentries = 1;
@@ -222,7 +188,7 @@ test('sentries of one side keep apart, whoever put them down, and the other side
 });
 
 test('no sentry near the other side’s base, at any height, nor without teams near either', () => {
-  const w = yard(k => k.base(1, 20, 0, 'w'));
+  const w = field(k => k.base(1, 20, 0, 'w'));
   const q = w.bases[0];
   for (const [side, off, want] of [
     [0, 9.9, 'base'],
@@ -236,7 +202,7 @@ test('no sentry near the other side’s base, at any height, nor without teams n
 });
 
 test('a rocket lobbed by the map comes down where it was aimed, and goes no further than its reach', () => {
-  const w = yard();
+  const w = field();
   for (const [x, z, y] of [
     [10, 0, 0],
     [0, -35, 0],
@@ -267,7 +233,7 @@ const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} 
 test('a rocket comes down over a wall on whoever it was aimed at, splats those near it, and spares its owner and those further off', () => {
   const { m, go, put } = setup(
     { mode: G.FREE_FOR_ALL },
-    yard(k => k.box(0.4, 3, 6, '#fff', 14, 0, 0)),
+    field(k => k.box(0.4, 3, 6, '#fff', 14, 0, 0)),
     4,
   );
   const p = put(1, 0, 0);
@@ -290,7 +256,7 @@ test('a rocket comes down over a wall on whoever it was aimed at, splats those n
 });
 
 test("a rocket at its owner's feet does them no harm", () => {
-  const { m, go, put } = setup({ mode: G.FREE_FOR_ALL }, yard(), 2);
+  const { m, go, put } = setup({ mode: G.FREE_FOR_ALL }, field(), 2);
   const p = put(1, 0, 0);
   p.weapon = P.newWeapon(G.RPG);
   put(2, 0, 20);

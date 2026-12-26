@@ -31,7 +31,8 @@ function setup(
   settings: Partial<R.Settings> = {},
   people = 1,
   seed = 5,
-  /** With everything the dice put there. */ whole = false,
+  /** With everything the dice put there. */
+  whole = false,
 ) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   const ctx = {

@@ -2,8 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import * as P from './physics.ts';
-import { PaintballMatch, paintball } from './match.ts';
 import { Kit } from '../../engine/kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { inside } from '../../engine/bake.ts';
@@ -11,25 +9,14 @@ import { LEAVES, byDay, falls, glows, throughLeaves } from '../../engine/lamps.t
 import { lampsIn, lampOf, shineOf } from './night.ts';
 import { PIECES } from './pieces/index.ts';
 import { plain, visible } from './sight.ts';
-import { testMatch } from '../../kit/testing/match.ts';
+import { begin, field, matchOn, place } from './testing/match.ts';
 
 const E = -Math.PI / 2;
 function setup(change: Partial<G.Settings> = {}, f: (k: Kit) => void = () => {}) {
-  const k = new Kit({ name: 't', w: 64, d: 56 });
-  k.zone(0, 0, 20, 6, 6);
-  for (let i = 0; i < 8; i++) {
-    k.spawn(0, -28, -14 + i * 4);
-    k.spawn(1, 28, -14 + i * 4);
-  }
-  f(k);
-  const w = k.done();
-  const t = testMatch(
-    { ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) },
-    2,
-    { map: 0, mode: 1, fill: 0, time: 1, ...change },
-  );
+  const w = field(f);
+  const t = matchOn(w, 2, { mode: 1, fill: 0, time: 1, ...change });
   const { m } = t;
-  while (m.phase.is('ready')) t.tick();
+  begin(t);
   let seq = 0;
   const go = (b: number, ticks = 1) => {
     for (let i = 0; i < ticks; i++) {
@@ -37,15 +24,7 @@ function setup(change: Partial<G.Settings> = {}, f: (k: Kit) => void = () => {})
       t.tick();
     }
   };
-  const put = (id: number, x: number, z: number) => {
-    const p = m.find(id)!;
-    p.body = P.newBody(x, 0, z);
-    p.body.ground = true;
-    p.trail = [];
-    p.shield = 0;
-    p.yaw = E;
-    return p;
-  };
+  const put = (id: number, x: number, z: number) => Object.assign(place(m.find(id)!, x, z), { yaw: E });
   const flags = () => m.view().players.find(p => p.id === 1)!.f & (K.LIT | K.PEERING);
   return { w, m, go, put, flags };
 }

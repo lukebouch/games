@@ -59,7 +59,8 @@ function judgeEnds(what: 'nearest' | 'farthest', ends: Trip[], most: number, say
   const [a, b] = what === 'nearest' ? [near, far] : [far, near];
   say(
     'hill',
-    `The ${SIDE[a.from.side]} side's ${what} spawn, at ${where(a.from)}, is ${metres(a.far)} m from the hill, and the ${SIDE[b.from.side]} side's is ${metres(b.far)} m. They must be within ${most} m of each other.`,
+    `The ${SIDE[a.from.side]} side's ${what} spawn, at ${where(a.from)}, is ${metres(a.far)} m from the hill, ` +
+      `and the ${SIDE[b.from.side]} side's is ${metres(b.far)} m. They must be within ${most} m of each other.`,
     a.from,
   );
 }
@@ -107,7 +108,8 @@ export function judgeFlags(w: World, nav: Nav, sides: readonly Spawn[][], say: S
     if (Math.abs(red - blue) >= most)
       say(
         'flags',
-        `The red side has ${metres(red)} m to go to ${whose} flag stand and blue ${metres(blue)} m. They must be within ${most} m of each other.`,
+        `The red side has ${metres(red)} m to go to ${whose} flag stand and blue ${metres(blue)} m. ` +
+          `They must be within ${most} m of each other.`,
       );
   }
 }

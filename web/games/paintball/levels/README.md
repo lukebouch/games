@@ -6,7 +6,7 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 {"piece":"cottage","x":-9,"z":-32,"turn":2,"set":{"walls":"#a9d2e8"}}
 ```
 
-- `palette` sets the sky, fog, sun, ambient light and water colours (`deep` and `shallow`). The sun's `azimuth` runs clockwise in degrees from north, and `elevation` is in degrees above the horizon, between 0 and 90. `disc` draws the sun and the moon that many times their usual size. Omitted settings come from `SUNNY` in `../kit.ts`.
+- `palette` sets the sky, fog, sun, ambient light and water colours (`deep` and `shallow`). The sun's `azimuth` runs clockwise in degrees from north, and `elevation` is in degrees above the horizon, between 0 and 90. `disc` draws the sun and the moon that many times their usual size. Omitted settings come from `SUNNY` in `../../../engine/kit.ts`.
 - `ground` gives two colours that blend across the field and continue past the fence. Roads and paving keep their own colours.
 - `soil` colours the sides of the ground where it steps or is dug. `turf`, if set, colours the top 0.6 m of each side under the field's own grass, so low terraces look green rather than striped; soil shows below it, under rock, snow and roads, in anything dug, and in tunnels and rooms.
 - `surroundings` describes the scenery beyond the fence. Leave it out for a flat meadow.
@@ -25,13 +25,13 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 
 ## Beyond the fence
 
-The playable buildings and props in `pieces` are shared across maps. For scenery, mix the shared features in `../surroundings.ts` with models defined in this level. The browser draws them with `../land.ts`. Scenery has no collision or navigation.
+The playable buildings and props in `pieces` are shared across maps. For scenery, mix the shared features in `../../../engine/surroundings.ts` with models defined in this level. The browser draws them with `../../../engine/land.ts`. Scenery has no collision or navigation.
 
 Start with the `surroundings` object from a similar level. Choose a `base` terrain algorithm (`valley`, `alpine`, `canyon`, `coast` or `city`) and a `seed`. Set the water height, four grass colours, shore and rock colours, the `floor` colour of the ground beyond the fence where that is not green, wild tree type and density (`thick`), fence and optional daylight `mist` from 0 to 1. On a `coast`, set `island` to true to surround the field with sea on every side. Where `water` is at least -1, creeks that cross the fence continue automatically.
 
 Edit `features` in the same coordinates as the playable pieces. A road or river takes a `course` of absolute `[x,z]` points. Other features take an `x` and `z` and can be turned in quarter turns. If you resize a level, move its scenery to clear the new fence.
 
-For islands kilometres out to sea, give an `island` a `far`: how far off the sea is lost in the haze (`clear`, in metres) and the islands `seen`, each a kind from `sight` in `../surroundings.ts` with its middle's `x` and `z` and its size. They face the middle of the map, or are turned from that by `turn` radians. `../far/` draws them. Paintball's own maps have none; Splashdown's are in `scripts/splashdown-island/horizon.mjs`.
+For islands kilometres out to sea, give an `island` a `far`: how far off the sea is lost in the haze (`clear`, in metres) and the islands `seen`, each a kind from `sight` in `../../../engine/surroundings.ts` with its middle's `x` and `z` and its size. They face the middle of the map, or are turned from that by `turn` radians. `../far/` draws them. Paintball's own maps have none; Splashdown's are in `scripts/splashdown-island/horizon.mjs`.
 
 Windmill sails turn, balloons drift and scenery boats bob. The `cableway` feature in Alpine Pass runs four cars along two cables. Place it by its middle tower and allow 128 metres on each side along the x axis before turning it. A `train` feature with the same `x`, `z`, `l`, `h` and `turn` as a `viaduct` sends a freight train over it about once a minute, there and then back. The far whistle of an `ambience` piece then blows as the train comes out from either end, instead of every so often. At night it is a ghost. The in-game renderer animates these features and the settings pictures show their starting positions: the train half way over.
 
@@ -63,9 +63,9 @@ Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to 
 
 ## Life on the field
 
-Keep new trim and little figures decorative so the same surfaces still catch paint and stop players. The passing vehicles and people in `../neighbours.ts` follow routes outside the fence. For a moving exhibit, the station railway in `../pieces/station-railway.ts` shows how to keep a `miniature` track separate from rideable cars.
+Keep new trim and little figures decorative so the same surfaces still catch paint and stop players. The passing vehicles and people in `../../../engine/neighbours.ts` follow routes outside the fence. For a moving exhibit, the station railway in `../pieces/station-railway.ts` shows how to keep a `miniature` track separate from rideable cars.
 
-Paint hits carry a point and face normal. `Outdoors.startle` finds the existing box at that face. Mark the catch surface with `emit` set to `citrus` or `blossom` to spill fruit or petals. To add birds, give the perch and the solid faces that should wake its flock the same `roost` number, unique to that landmark. Set the perch's `emit` to `pigeons`, `macaws` or `gulls` and fit the seats in `../roost.ts` to the ledge.
+Paint hits carry a point and face normal. `Outdoors.startle` finds the existing box at that face. Mark the catch surface with `emit` set to `citrus` or `blossom` to spill fruit or petals. To add birds, give the perch and the solid faces that should wake its flock the same `roost` number, unique to that landmark. Set the perch's `emit` to `pigeons`, `macaws` or `gulls` and fit the seats in `../../../engine/roost.ts` to the ledge.
 
 The first suitable `windup` or `bell` marker anchors a clockwork surprise. The lighthouse's `sweep` marker belongs at the lens. Check a new reaction from both sides and through a scope. Replaying a saved match should restore its paint without waking the scenery.
 

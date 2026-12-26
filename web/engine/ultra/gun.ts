@@ -1,5 +1,5 @@
 // Ultra's gun in your hands, with the sleeves and hands of the same rig: worn edges, wood grain and polish
-// (gun-finish.ts).
+// (hand-finish.ts).
 import {
   attribute,
   cameraPosition,
@@ -39,7 +39,7 @@ type V3 = Node<'vec3'>;
 /** Whether a piece is painted `hex`, which is how the rig says what it is made of. */
 const near = (c: V3, hex: string) => c.distance(vec3(...rgb(hex))).lessThan(0.001);
 
-/** The grain of the wood (gun-finish.ts woodGrain). `kind` is 1 along a piece or 2 across its end. */
+/** The grain of the wood (hand-finish.ts woodGrain). `kind` is 1 along a piece or 2 across its end. */
 const woodGrain = (p: V2, seed: F, kind: F): F => {
   const q = p.sub(vec2(seed.mul(3.1).sin().mul(0.07), seed.mul(5.3).sin().mul(0.015)));
   const knot = exp(q.x.mul(q.x).mul(-900).sub(q.y.mul(q.y).mul(5000)))

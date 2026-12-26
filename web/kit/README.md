@@ -130,7 +130,6 @@ pressing(me, mine, idle, bodies, seen?): (id) => K   // for `step`: ours for `me
 - Merges: `edges('f')`, for a game that answers to a key going down or coming up. Hung Out to Dry and the template go by what is down, so any press will do: `(next, skipped) => ({ ...next, dash: next.dash || skipped.dash })`.
 - Smooth by game: paintball judges a jump by the correction alone, `far: (_, moved) => ...`. Things fading at different speeds, or with different axes, get a Smooth each.
 - Inbox runs one control a tick. What a stall leaves waiting is skipped, one every other tick, until two are left. A merge sees every skip.
-- `paintball/inbox.ts` stays as it is.
 
 ### `kit/robots.ts`, `kit/match`
 

@@ -153,7 +153,7 @@ class Stars implements Part {
 
   tick() {
     const h = this.host;
-    if (h.played >= this.next && this.stars.length < STARS && h.left > LAST) this.send();
+    if (h.played >= this.next && this.stars.length < STARS && h.left > LAST) this.launch();
     for (const s of this.stars) {
       if (s.at !== h.ticks) continue;
       this.unload(s);
@@ -161,7 +161,7 @@ class Stars implements Part {
     }
   }
   /** Another one sets off, to land where the match will be by then. */
-  private send() {
+  private launch() {
     const h = this.host;
     this.next = h.played + lerp(BETWEEN[0], BETWEEN[1], h.rnd());
     const circle = aheadOf(h.ring, h.left) ?? circleOf(h.ring, h.left);

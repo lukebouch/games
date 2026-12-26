@@ -7,7 +7,7 @@ import { lit } from '../../../engine/shading.ts';
 export const PLACE = 16;
 export const COLOUR = 3;
 
-export type Crowd = InstancedMesh<BoxGeometry, MeshLambertMaterial>;
+type Crowd = InstancedMesh<BoxGeometry, MeshLambertMaterial>;
 /** None yet, and never more than `most`. */
 export function crowd(most: number): Crowd {
   const mesh: Crowd = new InstancedMesh(new BoxGeometry(1, 1, 1), lit(new MeshLambertMaterial()), most);

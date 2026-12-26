@@ -118,7 +118,7 @@ export function scoutOf(w: World, from: number, size: number): Scout {
 }
 
 /** Somewhere along the shore, and which of WAYS a wave has to go to come straight in at it. */
-export type Shore = { x: number; z: number; open: number };
+type Shore = { x: number; z: number; open: number };
 const shores = new WeakMap<Bed, Shore[]>();
 /** The shore all round the island. `ways` is WAYS. */
 export function shoreOf(b: Bed, ways: readonly (readonly [number, number])[]): Shore[] {

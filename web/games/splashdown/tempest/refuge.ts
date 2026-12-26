@@ -9,7 +9,7 @@ export const HAVENS: readonly (readonly [x: number, y: number, z: number])[] = [
 /** How slow a robot is to notice beside the others, from 0 to 1: the same for one every time. */
 export const slowness = (id: number) => (((id * 0.618) % 1) + 1) % 1;
 
-export type Search = {
+type Search = {
   from: Spot;
   rnd(): number;
   /** Anywhere nearer than this is no better than where they are, in metres. */

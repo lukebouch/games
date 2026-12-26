@@ -79,7 +79,7 @@ const OWN: Own[] = Array.from({ length: MOST }, (_, n) => ({
 }));
 
 /** How a twister is just now: seconds since the cloud began to turn, its foot, and seconds since it found the cow. */
-export type Storm = { s: number; foot: Foot; sinceCow: number };
+type Storm = { s: number; foot: Foot; sinceCow: number };
 type Sees = (x: number, y: number, z: number, r: number) => boolean;
 
 export class Litter {

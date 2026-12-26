@@ -27,6 +27,8 @@ const DARK = rgb('#54688a');
 /** How fast the crack runs along the slope, in metres a second. */
 const RUNS = 26;
 
+/** The steps of the flow on either side of now, `b` null while it isn't known, and how far it is from `a` to `b`. */
+type Between = { a: Still; b: Still | null; part: number };
 /** What is the same for every column in one frame. */
 type Moment = {
   /** Seconds since the face cracked. */
@@ -81,10 +83,9 @@ export class Drift {
   }
 
   /**
-   * `t` ticks since it cracked, or below 0 while it holds. `a` and `b` are the steps on either side of now, and `part`
-   * how far it is from the one to the other.
+   * `t` ticks since it cracked, or below 0 while it holds, over the ground `high`.
    */
-  draw(dt: number, t: number, a: Still, b: Still | null, part: number, high: Float64Array, calm: boolean) {
+  draw(dt: number, t: number, { a, b, part }: Between, high: Float64Array, calm: boolean) {
     const { s, mesh } = this;
     // What has set and been drawn so needs no drawing again.
     const running = (t >= 0 && !s.done) || (t >= CRACK && this.last < 60);

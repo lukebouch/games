@@ -71,7 +71,7 @@ export class Snowpack {
   /** Draws it `t` ticks after the crack, or below 0 while it holds, which is some of the way on from a step. */
   draw(dt: number, t: number, step: number, part: number, calm: boolean) {
     const now = this.slide.after(step);
-    if (now) this.drift.draw(dt, t, now, this.slide.after(step + 1), part, this.high, calm);
+    if (now) this.drift.draw(dt, t, { a: now, b: this.slide.after(step + 1), part }, this.high, calm);
   }
 
   dispose() {

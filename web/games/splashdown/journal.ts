@@ -5,10 +5,11 @@
 // The first line says what each kind and field means, so that whoever reads the file needs nothing else.
 import { Journal as Lines, r1, r2 } from '../../kit/match/journal.ts';
 import { TICK } from '../../shared/protocol.ts';
+import { Minds, Shots, apart, at, vec } from '../../engine/match/jotting.ts';
 import { ticks } from '../../engine/numbers.ts';
 import { COUNTDOWN } from './fight/numbers.ts';
-import * as P from './fight/guns.ts';
-import type * as K from './fight/messages.ts';
+import { bagOf, inHand } from './fight/guns.ts';
+import type { GameEvent } from './fight/messages.ts';
 import type { Player } from './fight/players.ts';
 import { circleOf } from './fight/ring.ts';
 import { kindsOf, manyOf } from './arms/pocket.ts';
@@ -20,7 +21,7 @@ import { FINDS } from './hunt/finds.ts';
 import type { Splashdown } from './match.ts';
 import { KINDS as PALS } from './pals/kinds.ts';
 import { jumper, type Deed } from './parts.ts';
-import * as R from './rules.ts';
+import { SETTINGS } from './rules.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 import { KINDS as STEEDS } from './steeds/kinds.ts';
 import { DAYS } from './twists/days.ts';
@@ -33,23 +34,46 @@ const EVERY = ticks(1);
 const LOOK = 6;
 const LEGEND = {
   about:
-    'One match of Splashdown. Positions are metres, [x, y, z] with y up, and the middle of the island at x 0, z 0. Yaw is radians: 0 faces -z, and it grows turning toward -x. Robots have negative ids. `place` is the nearest place with a name.',
+    'One match of Splashdown. Positions are metres, [x, y, z] with y up, and the middle of the island at x 0, z ' +
+    '0. Yaw is radians: 0 faces -z, and it grows turning toward -x. Robots have negative ids. `place` is the ' +
+    'nearest place with a name.',
   match:
-    "This line: the day's weather and surprise, the settings, the way the plane flew, and who played on which side. Side 0 is Red, 1 is Blue, and -1 means everyone alone. In ring, each stage is a circle that it closes to between `from` and `to` seconds left.",
+    "This line: the day's weather and surprise, the settings, the way the plane flew, and who played on which " +
+    'side. Side 0 is Red, 1 is Blue, and -1 means everyone alone. In ring, each stage is a circle that it closes ' +
+    'to between `from` and `to` seconds left.',
   jump: 'Someone left the plane: how many seconds into play, and how high up.',
   land: 'Their parachute came down: where, how many seconds they were in the air, and whether in water.',
   take: 'Someone picked something up: what, and how many balls or how many of it.',
-  move: 'Someone gets about in another way from here on: on foot, swimming, on wings, with a jetpack, driving or riding along in something, on an animal, on a ride or the train, or swept off by a wave, a twister or an avalanche. `for` is how many seconds they had gone the way before, which is `was`.',
-  did: 'Something someone did on the island: opened a chest, played with a toy, caught a fish, splashed or pestered an animal, did someone a favour, ate or picked a plant, got on an animal, went up in a balloon, played a tune, swapped something, dug something up, or made friends with a small animal. `which` says which one, by its name or its number.',
-  hit: "Water hit someone. wet is how soaked they are now, out of 100. coat: their raincoat took some of it. safe: it didn't count, as they had just landed, something kept it off them or it came from their own side.",
-  out: 'Someone went out for good. by and with: who soaked them through and what with, how far off that one was, and what each robot of the two was about just then. Otherwise why: ring (caught outside it), sea (ran out of breath) or away (gone too long). carrying is what they left behind.',
+  move:
+    'Someone gets about in another way from here on: on foot, swimming, on wings, with a jetpack, driving or ' +
+    'riding along in something, on an animal, on a ride or the train, or swept off by a wave, a twister or an ' +
+    'avalanche. `for` is how many seconds they had gone the way before, which is `was`.',
+  did:
+    'Something someone did on the island: opened a chest, played with a toy, caught a fish, splashed or pestered ' +
+    'an animal, did someone a favour, ate or picked a plant, got on an animal, went up in a balloon, played a ' +
+    'tune, swapped something, dug something up, or made friends with a small animal. `which` says which one, by ' +
+    'its name or its number.',
+  hit:
+    'Water hit someone. wet is how soaked they are now, out of 100. coat: their raincoat took some of it. safe: ' +
+    "it didn't count, as they had just landed, something kept it off them or it came from their own side.",
+  out:
+    'Someone went out for good. by and with: who soaked them through and what with, how far off that one was, and ' +
+    'what each robot of the two was about just then. Otherwise why: ring (caught outside it), sea (ran out of ' +
+    'breath) or away (gone too long). carrying is what they left behind.',
   toss: 'A water balloon was thrown.',
   boom: 'Something burst: a water balloon, or what a gun fires.',
   placed: 'A sentry was put down.',
   wreck: 'A sentry was broken: whose it was, and by whom.',
   ring: 'The ring began to close to the next circle, or (`still`) got there. left is how many are still in.',
-  at: 'Every second: everyone still in, how they get about, how soaked they are, and what they have. water is balls in the gun in hand and to spare. fired is shots since the last such line.',
-  mind: 'A robot changed what it is about. doing: flinch (just hit by water from nowhere), use (a water balloon or sentry), fight (on its foe), wreck (breaking a sentry of the other side, `sentry`), wander (between fights, following its plan). plan is where it is going and why, and holding whether it is keeping to a spot there. feel is its mood (0 to 1) and what it thinks it knows: who it is chasing and how sure, a rumour of someone, foes in sight. The first such line for a robot has its temper, which says what sort of player it is.',
+  at:
+    'Every second: everyone still in, how they get about, how soaked they are, and what they have. water is balls ' +
+    'in the gun in hand and to spare. fired is shots since the last such line.',
+  mind:
+    'A robot changed what it is about. doing: flinch (just hit by water from nowhere), use (a water balloon or ' +
+    'sentry), fight (on its foe), wreck (breaking a sentry of the other side, `sentry`), wander (between fights, ' +
+    'following its plan). plan is where it is going and why, and holding whether it is keeping to a spot there. ' +
+    'feel is its mood (0 to 1) and what it thinks it knows: who it is chasing and how sure, a rumour of someone, ' +
+    'foes in sight. The first such line for a robot has its temper, which says what sort of player it is.',
   join: 'Someone joined or came back. gone: the robot whose seat they took. late: they only watch, as it had begun.',
   leave: "Someone's connection dropped. They may come back.",
   remove: 'Someone left for good.',
@@ -61,16 +85,6 @@ const NAMED: Partial<Record<Deed, (n: number) => string | undefined>> = {
   tune: n => TUNES[n],
   dig: n => FINDS[n]?.id,
 };
-
-const at = (b: { x: number; y: number; z: number }) => [r1(b.x), r1(b.y), r1(b.z)];
-const vec = (v: K.Vec) => v.map(r1);
-const rounded = (o: object): object =>
-  Object.fromEntries(
-    Object.entries(o).map(([k, v]) => [
-      k,
-      typeof v === 'number' ? r2(v) : Array.isArray(v) ? v.map(n => (typeof n === 'number' ? r2(n) : n)) : v,
-    ]),
-  );
 
 /** How someone gets about just now. */
 export function wayOf(p: Player): string {
@@ -92,20 +106,24 @@ export function wayOf(p: Player): string {
   return b.jet ? 'jetpack' : 'foot';
 }
 
+/** What something that burst was. */
+function burstOf({ rocket, gun }: Extract<GameEvent, { e: 'boom' }>): string {
+  if (rocket) return NAMES.rpg;
+  return NAMES[gun === undefined ? 'grenades' : kindOf({ gun })];
+}
+
 export class Journal {
   private readonly lines: Lines;
   private readonly m: Splashdown;
-  /** Shots each has fired since the last `at` line. */
-  private shots = new Map<number, number>();
+  /** Since the last `at` line. */
+  private readonly shots = new Shots();
   /** What fired each ball still in the air, what the last thing to burst was, and what last hit each of them. */
-  private balls = new Map<number, string>();
+  private readonly balls = new Map<number, string>();
   private burst = '';
-  private hits = new Map<number, string>();
+  private readonly hits = new Map<number, string>();
   /** How each gets about, and the tick they began to. */
-  private ways = new Map<number, { way: string; since: number }>();
-  /** What each robot was last written down as about, and those whose temper is written already. */
-  private minds = new Map<number, string>();
-  private known = new Set<number>();
+  private readonly ways = new Map<number, { way: string; since: number }>();
+  private readonly minds = new Minds();
   /** The stage of the ring that was last written down as closing, and as reached. */
   private closing = 0;
   private reached = 0;
@@ -119,10 +137,10 @@ export class Journal {
       weather: SKIES[m.sky].name,
       surprise: DAYS[m.day].name,
       ...m.today,
-      sides: R.SETTINGS.party.options[s.party][1],
+      sides: SETTINGS.party.options[s.party][1],
       minutes: s.minutes,
-      robots: R.SETTINGS.fill.options[s.fill][1],
-      skill: R.SETTINGS.skill.options[s.skill][1],
+      robots: SETTINGS.fill.options[s.fill][1],
+      skill: SETTINGS.skill.options[s.skill][1],
       size: [m.world.w, m.world.d],
       flight: { from: [r1(f.x0), r1(f.z0)], yaw: r2(headingOf(f)) },
       ring: ring.stages.map(c => ({ at: [r1(c.x), r1(c.z)], r: r1(c.r), from: r1(c.from), to: r1(c.to) })),
@@ -138,7 +156,7 @@ export class Journal {
     return { id: p.id, name: this.m.nameOf(p), side: p.team, ...(p.bot && { robot: true }) };
   }
   private gun(p: Player) {
-    return NAMES[kindOf(P.inHand(p.weapon))];
+    return NAMES[kindOf(inHand(p.weapon))];
   }
   private get played() {
     return r1(this.m.ticks * TICK - COUNTDOWN);
@@ -150,7 +168,7 @@ export class Journal {
   private carrying(p: Player) {
     const b = jumper(p);
     const all: Record<string, number> = {};
-    for (const h of P.bagOf(p.weapon)) all[NAMES[kindOf(h)]] = inAll(h);
+    for (const h of bagOf(p.weapon)) all[NAMES[kindOf(h)]] = inAll(h);
     for (const kind of kindsOf(p)) all[NAMES[kind]] = manyOf(p, kind);
     for (const kind of WORN) {
       if (b[kind]) all[NAMES[kind]] = 1;
@@ -163,31 +181,29 @@ export class Journal {
    * Something the match told everyone. Marks on the island, balls that vanish and reloads are left out, and shots are
    * only counted: there are too many.
    */
-  event(e: K.GameEvent) {
+  event(e: GameEvent) {
     switch (e.e) {
-      case 'shot': {
-        const with_ = e.sentry ? 'Sentry' : NAMES[kindOf({ gun: e.gun })];
-        this.shots.set(e.by, (this.shots.get(e.by) ?? 0) + 1);
-        this.balls.set(e.b, with_);
+      case 'shot':
+        this.shots.add(e.by);
+        this.balls.set(e.b, e.sentry ? 'Sentry' : NAMES[kindOf({ gun: e.gun })]);
         return;
-      }
       case 'gone':
       case 'ding':
         this.balls.delete(e.b);
         return;
       case 'boom':
-        this.burst = e.rocket ? NAMES.rpg : e.gun !== undefined ? NAMES[kindOf({ gun: e.gun })] : NAMES.grenades;
+        this.burst = burstOf(e);
         return this.write('boom', { by: e.by, what: this.burst, at: vec(e.at) });
       case 'hit': {
         const on = this.m.find(e.on)!;
         const by = this.m.find(e.by);
-        const with_ = this.balls.get(e.b) ?? (this.burst || (by ? this.gun(by) : ''));
+        const what = this.balls.get(e.b) ?? (this.burst || (by ? this.gun(by) : ''));
         this.balls.delete(e.b);
-        this.hits.set(e.on, with_);
+        this.hits.set(e.on, what);
         return this.write('hit', {
           by: e.by,
           on: e.on,
-          with: with_,
+          with: what,
           at: vec(e.at),
           ...(e.safe ? { safe: true } : { wet: Math.round((e.wet ? this.m.wetness(on) : 1) * 100) }),
           ...(e.wet && this.m.finds.smocks.has(e.on) && { coat: true }),
@@ -215,7 +231,7 @@ export class Journal {
       ...(by &&
         by !== p && {
           from: at(by.body),
-          far: r1(Math.hypot(by.body.x - p.body.x, by.body.y - p.body.y, by.body.z - p.body.z)),
+          far: apart(by.body, p.body),
         }),
       ...(p.bot && { onMind: mind(p) }),
       ...(by?.bot && by !== p && { byMind: mind(by) }),
@@ -281,21 +297,33 @@ export class Journal {
       tell(++this.reached, { still: true });
   }
   private mind(p: Player) {
-    const r = this.m.crew?.about(p);
+    const robot = this.m.crew?.about(p);
     const b = jumper(p);
-    if (!r || !p.alive || b.aboard || b.air) return;
-    const { mind, feel } = r.facts();
-    const key = JSON.stringify(mind);
-    if (this.minds.get(p.id) === key) return;
-    this.minds.set(p.id, key);
-    const first = !this.known.has(p.id);
-    this.known.add(p.id);
-    this.write('mind', {
+    if (!robot || !p.alive || b.aboard || b.air) return;
+    const mind = this.minds.changed(p.id, robot);
+    if (mind) this.write('mind', mind);
+  }
+  /** Someone still in, for a line of where everyone is. */
+  private seen(p: Player) {
+    const b = p.body;
+    const fired = this.shots.of(p.id);
+    const wet = Math.round(this.m.wetness(p) * 100);
+    return {
       id: p.id,
-      ...mind,
-      feel,
-      ...(first && { temper: rounded(r.temper), skill: rounded(r.skill) }),
-    });
+      at: at(b),
+      yaw: r2(p.yaw),
+      speed: r1(Math.hypot(b.vx, b.vz)),
+      going: wayOf(p),
+      gun: this.gun(p),
+      water: [p.weapon.ammo, p.weapon.spare ?? 0],
+      ...(wet && { wet }),
+      ...(fired && { fired }),
+      ...(b.crouch && { crouch: true }),
+      ...(p.weapon.reload && { reloading: true }),
+      ...(p.shield && { shield: true }),
+      ...(p.outside && { outsideRing: r1(p.outside * TICK) }),
+      ...(p.away && { away: true }),
+    };
   }
   private everyone() {
     const m = this.m;
@@ -305,29 +333,7 @@ export class Journal {
       left: r1(m.phase.left * TICK),
       ring: { at: [r1(c.x), r1(c.z)], r: r1(c.r) },
       ...(m.teams && { still: m.left }),
-      players: m.players
-        .filter(p => p.alive)
-        .map(p => {
-          const b = p.body;
-          const fired = this.shots.get(p.id) ?? 0;
-          const wet = Math.round(m.wetness(p) * 100);
-          return {
-            id: p.id,
-            at: at(b),
-            yaw: r2(p.yaw),
-            speed: r1(Math.hypot(b.vx, b.vz)),
-            going: wayOf(p),
-            gun: this.gun(p),
-            water: [p.weapon.ammo, p.weapon.spare ?? 0],
-            ...(wet && { wet }),
-            ...(fired && { fired }),
-            ...(b.crouch && { crouch: true }),
-            ...(p.weapon.reload && { reloading: true }),
-            ...(p.shield && { shield: true }),
-            ...(p.outside && { outsideRing: r1(p.outside * TICK) }),
-            ...(p.away && { away: true }),
-          };
-        }),
+      players: m.players.filter(p => p.alive).map(p => this.seen(p)),
       ...(m.nades.length && { balloons: m.nades.map(n => ({ by: n.by, at: at(n) })) }),
       ...(m.sentries.length && { sentries: m.sentries.map(s => ({ by: s.by, at: at(s) })) }),
     });

@@ -3,30 +3,45 @@
 // One JSON object a line, each with `k` for what kind of line it is and `t` for seconds since the match began (the
 // countdown included).
 // The first line says what each kind and field means, so that whoever reads the file needs nothing else.
-import * as G from './rules.ts';
-import * as K from './protocol.ts';
+import { MODE_NAMES, playSeconds, specOf, ticks } from './rules.ts';
+import type { GameEvent } from './protocol.ts';
 import { MAPS } from './maps/index.ts';
 import { radiusOf } from './ring.ts';
 import { baseAt } from '../../engine/world.ts';
+import { Minds, Shots, apart, at, vec } from '../../engine/match/jotting.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { Journal as Lines, r1, r2 } from '../../kit/match/journal.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import type { Robot } from './robot.ts';
 
 /** Ticks between lines of where everyone is, and between looks at whether a robot has changed its mind. */
-const EVERY = G.ticks(0.5);
-const MIND = 6;
+const EVERY = ticks(0.5);
+const LOOK = 6;
 const LEGEND = {
   about:
-    'One paintball match. Positions are metres, [x, y, z] with y up, and the middle of the map at x 0, z 0. Yaw is radians: 0 faces -z, and it grows turning toward -x. Pitch is radians up. Robots have negative ids.',
+    'One paintball match. Positions are metres, [x, y, z] with y up, and the middle of the map at x 0, z 0. Yaw ' +
+    'is radians: 0 faces -z, and it grows turning toward -x. Pitch is radians up. Robots have negative ids.',
   match:
-    'This line: the map, mode and settings, and who played on which team. Team 0 is Red, 1 is Blue, and -1 means no teams.',
-  at: "Every half second: everyone, alive or not. fired is shots since the last such line. In Elimination, ring is its radius now; on the hill modes, hill is who holds it; score is the teams' scores.",
-  mind: 'A robot changed what it is about. doing: flinch (just hit by paint from nowhere), use (a grenade or sentry), fight (on its foe), wreck (breaking a sentry of the other side, `sentry`), wander (between fights, following its plan). plan: push, flank, hold, mate, roam, hill, watch, raid or guard, with where it is going and whether it is holding a spot there. errand: urgent flag or ring business. role, in Capture the Flag: lead (going for the flag or bringing it home), escort (going with whoever that is, `with`, to keep them alive) or guard (staying at home); none means doing as it likes. feel is its mood (0 to 1) and what it thinks it knows: who it is chasing and how sure, a rumour of someone, foes in sight. The first such line for a robot has its temper, which says what sort of player it is.',
+    'This line: the map, mode and settings, and who played on which team. Team 0 is Red, 1 is Blue, and -1 means ' +
+    'no teams.',
+  at:
+    'Every half second: everyone, alive or not. fired is shots since the last such line. In Elimination, ring is ' +
+    "its radius now; on the hill modes, hill is who holds it; score is the teams' scores.",
+  mind:
+    'A robot changed what it is about. doing: flinch (just hit by paint from nowhere), use (a grenade or sentry), ' +
+    'fight (on its foe), wreck (breaking a sentry of the other side, `sentry`), wander (between fights, following ' +
+    'its plan). plan: push, flank, hold, mate, roam, hill, watch, raid or guard, with where it is going and ' +
+    'whether it is holding a spot there. errand: urgent flag or ring business. role, in Capture the Flag: lead ' +
+    '(going for the flag or bringing it home), escort (going with whoever that is, `with`, to keep them alive) or ' +
+    'guard (staying at home); none means doing as it likes. feel is its mood (0 to 1) and what it thinks it ' +
+    'knows: who it is chasing and how sure, a rumour of someone, foes in sight. The first such line for a robot ' +
+    'has its temper, which says what sort of player it is.',
   round: 'An Attack & Defend round ended. Play time in seconds excludes the countdown and the pause between rounds.',
   back: 'Someone came in or back, at a spawn.',
   hit: "Paint hit someone. safe: it didn't count (a shield, a base or a teammate).",
-  out: 'Someone went out: who splatted whom with what, from how far, how long the one splatted had been in, and what each robot of the two was about just then. In Elimination, or overtime, out is for good.',
+  out:
+    'Someone went out: who splatted whom with what, from how far, how long the one splatted had been in, and what ' +
+    'each robot of the two was about just then. In Elimination, or overtime, out is for good.',
   toss: 'A grenade thrown.',
   boom: 'A grenade went off.',
   placed: 'A sentry put down.',
@@ -38,31 +53,19 @@ const LEGEND = {
   remove: 'A person left for good.',
 };
 
-const at = (b: { x: number; y: number; z: number }) => [r1(b.x), r1(b.y), r1(b.z)];
-const vec = (v: K.Vec) => [r1(v[0]), r1(v[1]), r1(v[2])];
-const rounded = (o: object): object =>
-  Object.fromEntries(
-    Object.entries(o).map(([k, v]) => [
-      k,
-      typeof v === 'number' ? r2(v) : Array.isArray(v) ? v.map(n => (typeof n === 'number' ? r2(n) : n)) : v,
-    ]),
-  );
-
 /** The kit's journal, with what a paintball match has to say. */
 export class Journal {
-  private lines: Lines;
-  private m: PaintballMatch;
-  private robot: (p: Player) => Robot | undefined;
-  /** Shots each has fired since the last `at` line. */
-  private shots = new Map<number, number>();
+  private readonly lines: Lines;
+  private readonly m: PaintballMatch;
+  private readonly robot: (p: Player) => Robot | undefined;
+  /** Since the last `at` line. */
+  private readonly shots = new Shots();
   /** What fired each ball still in the air, and what last hit each player. */
-  private balls = new Map<number, string>();
-  private hits = new Map<number, string>();
+  private readonly balls = new Map<number, string>();
+  private readonly hits = new Map<number, string>();
   /** The tick each one's life began. */
-  private born = new Map<number, number>();
-  /** What each robot was last written down as about, and those whose temper is written already. */
-  private minds = new Map<number, string>();
-  private known = new Set<number>();
+  private readonly born = new Map<number, number>();
+  private readonly minds = new Minds();
 
   constructor(m: PaintballMatch, robot: (p: Player) => Robot | undefined) {
     this.m = m;
@@ -71,10 +74,10 @@ export class Journal {
     const w = m.world;
     this.lines = new Lines(LEGEND, () => m.ticks, {
       map: MAPS[m.map]?.name ?? m.map,
-      mode: G.MODE_NAMES[s.mode],
+      mode: MODE_NAMES[s.mode],
       teams: m.teams,
       night: m.night,
-      ...(m.round ? { roundSeconds: G.playSeconds(s) } : { minutes: m.exploring ? null : s.minutes }),
+      ...(m.round ? { roundSeconds: playSeconds(s) } : { minutes: m.exploring ? null : s.minutes }),
       skill: ['Easy', 'Normal', 'Hard'][s.skill],
       robots: ['None', 'Few', 'Normal', 'Lots'][s.fill],
       size: [w.w, w.d],
@@ -96,21 +99,22 @@ export class Journal {
     return { id: p.id, name: p.bot || this.m.seats.name(p.id), team: p.team, ...(p.bot && { robot: true }) };
   }
   private gun(p: Player) {
-    return G.specOf(p.weapon.gun).name;
+    return specOf(p.weapon.gun).name;
   }
 
   /**
    * Something the match told everyone. Paint on the world, balls that vanish and reloads are left out, and shots are
    * only counted: there are too many.
    */
-  event(e: K.GameEvent) {
+  event(e: GameEvent) {
     if (this.ended) return;
     switch (e.e) {
       case 'shot':
-        this.shots.set(e.by, (this.shots.get(e.by) ?? 0) + 1);
-        this.balls.set(e.b, e.sentry ? 'sentry' : G.specOf(e.gun).name);
+        this.shots.add(e.by);
+        this.balls.set(e.b, e.sentry ? 'sentry' : specOf(e.gun).name);
         return;
       case 'gone':
+      case 'ding':
         this.balls.delete(e.b);
         return;
       case 'back': {
@@ -119,16 +123,13 @@ export class Journal {
         return this.write('back', { id: e.on, at: vec(e.at), ...(p && { gun: this.gun(p) }) });
       }
       case 'hit': {
-        const with_ = this.balls.get(e.b) ?? 'grenade';
+        const what = this.balls.get(e.b) ?? 'grenade';
         this.balls.delete(e.b);
-        this.hits.set(e.on, with_);
-        return this.write('hit', { by: e.by, on: e.on, with: with_, at: vec(e.at), ...(e.safe && { safe: true }) });
+        this.hits.set(e.on, what);
+        return this.write('hit', { by: e.by, on: e.on, with: what, at: vec(e.at), ...(e.safe && { safe: true }) });
       }
       case 'out':
         return this.out(e);
-      case 'ding':
-        this.balls.delete(e.b);
-        return;
       case 'wreck':
         return this.write('wreck', { of: e.of, by: e.by, at: vec(e.at) });
       case 'toss':
@@ -141,7 +142,7 @@ export class Journal {
         return this.write(e.e, { by: e.by });
     }
   }
-  private out(e: Extract<K.GameEvent, { e: 'out' }>) {
+  private out(e: Extract<GameEvent, { e: 'out' }>) {
     const m = this.m;
     const on = m.find(e.on);
     const by = m.find(e.by);
@@ -163,7 +164,7 @@ export class Journal {
       ...(by &&
         by !== on && {
           from: at(by.body),
-          far: r1(Math.hypot(by.body.x - on.body.x, by.body.y - on.body.y, by.body.z - on.body.z)),
+          far: apart(by.body, on.body),
           byGun: this.gun(by),
           byAlive: by.alive,
         }),
@@ -192,63 +193,55 @@ export class Journal {
   tick() {
     const m = this.m;
     if (this.ended) return;
-    if (m.ticks % MIND === 0) {
-      for (const p of m.seats.robots) this.mind(p);
+    if (m.ticks % LOOK === 0) {
+      for (const p of m.seats.robots) {
+        const robot = p.alive && this.robot(p);
+        const mind = robot && this.minds.changed(p.id, robot);
+        if (mind) this.write('mind', mind);
+      }
     }
     if (m.ticks % EVERY === 0) this.where();
   }
-  private mind(p: Player) {
-    const r = this.robot(p);
-    if (!r || !p.alive) return;
-    const { mind, feel } = r.facts();
-    const key = JSON.stringify(mind);
-    if (this.minds.get(p.id) === key) return;
-    this.minds.set(p.id, key);
-    const first = !this.known.has(p.id);
-    this.known.add(p.id);
-    this.write('mind', {
+  /** Someone who is out, for a line of where everyone is. */
+  private unseen(p: Player) {
+    return {
       id: p.id,
-      ...mind,
-      feel,
-      ...(first && { temper: rounded(r.temper), skill: rounded(r.skill) }),
-    });
+      alive: false,
+      ...(p.back && { back: r1(p.back * TICK) }),
+      ...(p.fate && { fate: p.fate }),
+      ...(p.away && { away: true }),
+    };
+  }
+  /** And someone who is in. */
+  private seen(p: Player) {
+    const b = p.body;
+    const fired = this.shots.of(p.id);
+    const base = baseAt(this.m.world, b.x, b.y, b.z);
+    return {
+      id: p.id,
+      at: at(b),
+      yaw: r2(p.yaw),
+      pitch: r2(p.pitch),
+      speed: r1(Math.hypot(b.vx, b.vz)),
+      gun: this.gun(p),
+      ammo: p.weapon.ammo,
+      ...(fired && { fired }),
+      ...(b.crouch && { crouch: true }),
+      ...(!b.ground && !b.climb && { air: true }),
+      ...(b.climb && { climbing: true }),
+      ...(b.wade && { wading: true }),
+      ...(p.weapon.reload && { reloading: true }),
+      ...(p.shield && { shield: true }),
+      ...(base && { base: base.side }),
+      ...(p.outside && { outsideRing: r1(p.outside * TICK) }),
+      ...(p.away && { away: true }),
+      ...(p.grenades && { grenades: p.grenades }),
+      ...(p.sentries && { sentries: p.sentries }),
+    };
   }
   private where() {
     const m = this.m;
-    const players = m.players.map(p => {
-      const fired = this.shots.get(p.id) ?? 0;
-      const b = p.body;
-      const base = baseAt(m.world, b.x, b.y, b.z);
-      if (!p.alive)
-        return {
-          id: p.id,
-          alive: false,
-          ...(p.back && { back: r1(p.back * TICK) }),
-          ...(p.fate && { fate: p.fate }),
-          ...(p.away && { away: true }),
-        };
-      return {
-        id: p.id,
-        at: at(b),
-        yaw: r2(p.yaw),
-        pitch: r2(p.pitch),
-        speed: r1(Math.hypot(b.vx, b.vz)),
-        gun: this.gun(p),
-        ammo: p.weapon.ammo,
-        ...(fired && { fired }),
-        ...(b.crouch && { crouch: true }),
-        ...(!b.ground && !b.climb && { air: true }),
-        ...(b.climb && { climbing: true }),
-        ...(b.wade && { wading: true }),
-        ...(p.weapon.reload && { reloading: true }),
-        ...(p.shield && { shield: true }),
-        ...(base && { base: base.side }),
-        ...(p.outside && { outsideRing: r1(p.outside * TICK) }),
-        ...(p.away && { away: true }),
-        ...(p.grenades && { grenades: p.grenades }),
-        ...(p.sentries && { sentries: p.sentries }),
-      };
-    });
+    const players = m.players.map(p => (p.alive ? this.seen(p) : this.unseen(p)));
     this.shots.clear();
     this.write('at', {
       phase: m.phase.name,

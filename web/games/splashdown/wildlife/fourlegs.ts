@@ -97,7 +97,8 @@ function plant(p: Pose, b: Bones) {
     ground[i] = f.y;
     lifted[i] = f.up;
   }
-  if (p.warn > 0.2 && p.off === 0) paw(b, (p.rest * 1.7) % 1);
+  // `rest` is below 0 while it is still on its way, when it needs all its feet.
+  if (p.warn > 0.2 && p.off === 0 && p.rest >= 0) paw(b, (p.rest * 1.7) % 1);
 }
 /** Pawing the ground: one front foot reaches out and scrapes back. `u` is how far through that it is. */
 function paw(b: Bones, u: number) {

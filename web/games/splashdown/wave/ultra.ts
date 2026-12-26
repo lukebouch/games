@@ -1,4 +1,4 @@
-// The wave's water for Ultra: what the shaders in sea.ts do, in three's shading language, over Ultra's own water. Only
+// The wave's water for Ultra: what the shaders in skin.ts do, in three's shading language, over Ultra's own water. Only
 // fetched when Ultra draws.
 import {
   abs,
@@ -30,7 +30,9 @@ import {
 import type { DataTexture, Node, TextureNode } from 'three/webgpu';
 import type { Place } from '../../../engine/ultra/context.ts';
 import type { Moved } from '../../../engine/ultra/water.ts';
-import { EDGE, JOIN, LACE, type Uniforms } from './sea.ts';
+import { EDGE } from './patches.ts';
+import { JOIN } from './skin.ts';
+import { LACE, type Uniforms } from './uniforms.ts';
 import { CELL } from './water.ts';
 import { BACK, LONG } from './wave.ts';
 

@@ -20,9 +20,8 @@ const REACH = 2;
  * `lean` has the way a breaking front near there goes, as long as it is breaking hard, up to 1, and before that how
  * high its foot and its top stand, times the same. `run` has how fast the water goes and how high the ground is.
  */
-export type Frame = { n: number; rise: Uint16Array; lean: Uint16Array; run: Uint16Array };
+export type Frame = { rise: Uint16Array; lean: Uint16Array; run: Uint16Array };
 export const frame = (cells: number): Frame => ({
-  n: -1,
   rise: new Uint16Array(cells * 4),
   lean: new Uint16Array(cells * 4),
   run: new Uint16Array(cells * 4),
@@ -42,10 +41,32 @@ export type Break = {
   wall?: boolean;
 };
 
+/** How things stand after a step (tide.ts), as far as it matters here. */
+type Step = Pick<Still, 'level' | 'vx' | 'vz'>;
+/**
+ * What the water lies on: how high the ground is, the level of the sea at rest, how deep that is in each cell, and
+ * where the first corner is. Of the open sea there is only water, and no `still`.
+ */
+export type Ground = {
+  high: ArrayLike<number>;
+  sea: number;
+  still: ArrayLike<number> | null;
+  x0: number;
+  z0: number;
+};
+/** Water runs into something it can't climb if it goes this fast, is this deep, and has that much more ground ahead. */
+const RAMS = { fast: 3.2, deep: 0.35, high: 0.7 };
+/** Water thinner than this that goes faster than this is churned up to foam, in metres and metres a second. */
+const THIN = 2.5;
+const CHURNS = 1.8;
+/** 1 as a half float, for what is wet. */
+const WET = 15360;
+
 /** Follows one body of water from step to step: the sea round the island, or the strip of open sea. */
 export class Look {
-  foam: Float32Array;
+  private foam: Float32Array;
   private foam2: Float32Array;
+  /** Whether it breaks near a cell, and how much each has risen in the last step. */
   private readonly near: Uint8Array;
   private readonly rising: Float32Array;
   /** Wherever it is breaking after the last step. */
@@ -61,25 +82,17 @@ export class Look {
     this.near = new Uint8Array(nx * nz);
     this.rising = new Float32Array(nx * nz);
   }
-  /**
-   * `high` is the ground, `sea` the level at rest, and `x0`, `z0` the first corner. Goes on from the step it was last
-   * given.
-   */
-  dress(
-    s: Pick<Still, 'n' | 'level' | 'vx' | 'vz'>,
-    high: ArrayLike<number>,
-    sea: number,
-    still: ArrayLike<number> | null,
-    out: Frame,
-    x0 = 0,
-    z0 = 0,
-  ) {
-    const { nx, nz, near, rising, breaks, foam, foam2 } = this;
-    const was = this.was;
-    const { level, vx, vz } = s;
-    near.fill(0);
-    breaks.length = 0;
-    // Foam goes along with the water, and there is more wherever it breaks.
+  /** Goes on from the step it was last given, and draws the new one into `out`. */
+  dress(step: Step, ground: Ground, out: Frame) {
+    this.near.fill(0);
+    this.breaks.length = 0;
+    this.follow(step, ground);
+    this.was = step;
+    this.paint(step, ground, out);
+  }
+  /** Foam goes along with the water, and there is more wherever it breaks. */
+  private follow({ level, vx, vz }: Step, { high, still, x0, z0 }: Ground) {
+    const { nx, nz, rising, breaks, foam, foam2, was } = this;
     for (let k = 0; k < nz; k++) {
       for (let i = 0; i < nx; i++) {
         const c = k * nx + i;
@@ -94,98 +107,83 @@ export class Look {
         const u = vx[c];
         const v = vz[c];
         rising[c] = up;
-        let f = foam[c];
-        if (u || v) {
-          const p = Math.max(0, Math.min(nx - 1.001, i - (u * 0.1) / CELL));
-          const q = Math.max(0, Math.min(nz - 1.001, k - (v * 0.1) / CELL));
-          const a = Math.floor(p);
-          const b = Math.floor(q);
-          const m = p - a;
-          const n = q - b;
-          const o = b * nx + a;
-          const d = nz > 1 ? nx : 0;
-          f = (foam[o] * (1 - m) + foam[o + 1] * m) * (1 - n) + (foam[o + d] * (1 - m) + foam[o + d + 1] * m) * n;
-        }
         const land = !!still && still[c] <= 0;
-        f *= land ? SEEPS : LINGERS;
+        const f =
+          (u || v ? this.foamFrom(i - (u * 0.1) / CELL, k - (v * 0.1) / CELL) : foam[c]) * (land ? SEEPS : LINGERS);
         const fast = Math.hypot(u, v);
         const deep = l - high[c];
-        const churned = deep < 2.5 && fast > 1.8 ? Math.min(0.9, (fast - 1.8) * 0.35) : 0;
+        const churned = deep < THIN && fast > CHURNS ? Math.min(0.9, (fast - CHURNS) * 0.35) : 0;
         const broken = up > BREAKS ? Math.min(1, (up - BREAKS) / (BROKEN - BREAKS)) : 0;
         foam2[c] = Math.max(f, churned, broken);
-        if (fast > 3.2 && deep > 0.35) {
-          const on =
-            Math.abs(u) > Math.abs(v)
-              ? u > 0
-                ? i + 1 < nx
-                  ? 1
-                  : 0
-                : i > 0
-                  ? -1
-                  : 0
-              : nz === 1
-                ? 0
-                : v > 0
-                  ? k + 1 < nz
-                    ? nx
-                    : 0
-                  : k > 0
-                    ? -nx
-                    : 0;
-          if (on && level[c + on] === DRY && high[c + on] > l + 0.7) {
-            breaks.push({
-              x: x0 + (i + 0.5) * CELL,
-              z: z0 + (k + 0.5) * CELL,
-              vx: u,
-              vz: v,
-              foot: l,
-              top: l + 1.5,
-              hard: Math.min(1, (fast - 2.6) / 3),
-              wall: true,
-            });
+        if (fast > RAMS.fast && deep > RAMS.deep) {
+          const on = this.ahead(i, k, u, v);
+          if (on && level[c + on] === DRY && high[c + on] > l + RAMS.high) {
+            const hard = Math.min(1, (fast - 2.6) / 3);
+            const x = x0 + (i + 0.5) * CELL;
+            const z = z0 + (k + 0.5) * CELL;
+            breaks.push({ x, z, vx: u, vz: v, foot: l, top: l + 1.5, hard, wall: true });
             foam2[c] = Math.max(foam2[c], 0.8);
           }
         }
-        if (broken > 0) {
-          for (let e = Math.max(0, k - REACH); e <= Math.min(nz - 1, k + REACH); e++)
-            near.fill(1, e * nx + Math.max(0, i - REACH), e * nx + Math.min(nx, i + REACH + 1));
-        }
+        if (broken > 0) this.marks(i, k);
       }
     }
     this.foam = foam2;
     this.foam2 = foam;
-    this.was = s;
-    const { rise, lean, run } = out;
-    out.n = s.n;
-    for (let c = 0, o = 0; c < nx * nz; c++, o += 4) {
+  }
+  /** The foam as it was at a place between cells, held to the grid. */
+  private foamFrom(x: number, z: number) {
+    const { nx, nz, foam } = this;
+    const p = Math.max(0, Math.min(nx - 1.001, x));
+    const q = Math.max(0, Math.min(nz - 1.001, z));
+    const a = Math.floor(p);
+    const b = Math.floor(q);
+    const m = p - a;
+    const n = q - b;
+    const o = b * nx + a;
+    const d = nz > 1 ? nx : 0;
+    return (foam[o] * (1 - m) + foam[o + 1] * m) * (1 - n) + (foam[o + d] * (1 - m) + foam[o + d + 1] * m) * n;
+  }
+  /** How many cells on the next one is, the way the water in this one goes, or 0 at the edge. */
+  private ahead(i: number, k: number, u: number, v: number) {
+    const { nx, nz } = this;
+    if (Math.abs(u) > Math.abs(v)) {
+      if (u > 0) return i + 1 < nx ? 1 : 0;
+      return i > 0 ? -1 : 0;
+    }
+    if (nz === 1) return 0;
+    if (v > 0) return k + 1 < nz ? nx : 0;
+    return k > 0 ? -nx : 0;
+  }
+  /** Marks the cells round one as near where it breaks. */
+  private marks(i: number, k: number) {
+    const { nx, nz, near } = this;
+    for (let e = Math.max(0, k - REACH); e <= Math.min(nz - 1, k + REACH); e++)
+      near.fill(1, e * nx + Math.max(0, i - REACH), e * nx + Math.min(nx, i + REACH + 1));
+  }
+  private paint(step: Step, ground: Ground, { rise, lean, run }: Frame) {
+    const { near, foam } = this;
+    const { level, vx, vz } = step;
+    const { high, sea } = ground;
+    for (let c = 0, o = 0; c < level.length; c++, o += 4) {
       const l = level[c];
       const wet = l !== DRY;
       rise[o] = wet ? half(l - sea) : 0;
-      rise[o + 1] = wet ? 15360 : 0;
-      rise[o + 2] = wet ? half(foam2[c]) : 0;
+      rise[o + 1] = wet ? WET : 0;
+      rise[o + 2] = wet ? half(foam[c]) : 0;
       rise[o + 3] = wet ? half(l - high[c]) : 0;
       run[o] = wet ? half(vx[c]) : 0;
       run[o + 1] = wet ? half(vz[c]) : 0;
       run[o + 2] = half(Math.max(-20, high[c] - sea));
       run[o + 3] = 0;
       lean[o] = lean[o + 1] = lean[o + 2] = lean[o + 3] = 0;
-      if (near[c]) this.front(c, level, vx, vz, high, sea, lean, o, x0, z0);
+      if (near[c]) this.front(c, step, ground, lean, o);
     }
   }
-  /** The foot and the top of the front round a cell, and the way what is behind it goes. */
-  private front(
-    c: number,
-    level: Float32Array,
-    vx: Float32Array,
-    vz: Float32Array,
-    high: ArrayLike<number>,
-    sea: number,
-    lean: Uint16Array,
-    o: number,
-    x0: number,
-    z0: number,
-  ) {
-    const { nx, nz } = this;
+  /** The foot and the top of the front round a cell, and the way what is behind it goes, into `lean` from `o` on. */
+  private front(c: number, { level, vx, vz }: Step, ground: Ground, lean: Uint16Array, o: number) {
+    const { nx, nz, rising } = this;
+    const { high, sea, x0, z0 } = ground;
     const i = c % nx;
     const k = (c - i) / nx;
     let foot = 99;
@@ -202,7 +200,7 @@ export class Look {
         const y = wet ? level[q] : high[q];
         if (wet) {
           if (y > top) top = y;
-          if (this.rising[q] > up) up = this.rising[q];
+          if (rising[q] > up) up = rising[q];
         }
         if (y < foot) foot = y;
       }
@@ -230,9 +228,10 @@ export class Look {
     lean[o + 1] = half((top - sea) * hard);
     lean[o + 2] = half((u / speed) * hard);
     lean[o + 3] = half((v / speed) * hard);
-    const y = level[c];
     // Its lip, for the spray that comes off it.
-    if (hard > 0.15 && y !== DRY && y > foot + tall * 0.55 && this.rising[c] > BREAKS)
+    const y = level[c];
+    const isLip = y !== DRY && y > foot + tall * 0.55 && rising[c] > BREAKS;
+    if (hard > 0.15 && isLip)
       this.breaks.push({ x: x0 + (i + 0.5) * CELL, z: z0 + (k + 0.5) * CELL, vx: u / of, vz: v / of, foot, top, hard });
   }
 }

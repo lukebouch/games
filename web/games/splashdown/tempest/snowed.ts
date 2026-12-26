@@ -94,12 +94,7 @@ export const snowed: Way = (w, b, m, k) => {
   const snow = b.slip && snowAt(w, b.x, b.z, b.slip);
   const speed = snow ? Math.sqrt(snow.vx * snow.vx + snow.vz * snow.vz) : 0;
   if (!b.snow) {
-    if (!snow || (b.mount ?? b).y > snow.y - 0.12 || speed < 0.6) return null;
-    if (snow.deep < (b.mount ? BELLY : DEEP) || speed < FAST) {
-      // What they ride wades on through it.
-      if (!b.mount) wades(w, b, snow);
-      return null;
-    }
+    if (!snow || !knocks(w, b, snow, speed)) return null;
     lose(b);
     b.snow = { t: 0, y: b.y, since: 0 };
   }
@@ -117,6 +112,15 @@ export const snowed: Way = (w, b, m, k) => {
 /** Whether they are in or on something that it doesn't have them out of. */
 const elsewhere = (b: Jumper) =>
   !!b.drive || !!b.seat || (!!b.rail && b.rail.on !== 'flung') || (!!b.whirl && b.whirl.t >= 0);
+
+/** Whether snow that moves has them off their feet. Shallow or slow, it only holds up whoever wades in it. */
+function knocks(w: World, b: Jumper, snow: Snow, speed: number) {
+  if ((b.mount ?? b).y > snow.y - 0.12 || speed < 0.6) return false;
+  if (snow.deep >= (b.mount ? BELLY : DEEP) && speed >= FAST) return true;
+  // What they ride wades on through it.
+  if (!b.mount) wades(w, b, snow);
+  return false;
+}
 
 /** Up to the shins in it they are slowed, and carried a little. */
 function wades(w: World, b: Jumper, snow: Snow) {

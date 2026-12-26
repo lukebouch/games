@@ -79,23 +79,19 @@ export const swept: Way = (w, b, m, k) => {
   }
   const water = round(w, b);
   const had = b.tumble;
-  if (had && had.t < 0) {
-    if (had.t === -1) delete b.tumble;
-    else b.tumble = { t: had.t + 1 };
-  }
+  steadies(b);
   const tumbling = !!had && had.t >= 0;
   if (!water) {
     if (tumbling) b.tumble = { t: -STEADY };
     return null;
   }
+  if (tumbling) return tumbles(w, b, m, k, water, had.t);
   const { s, deep } = water;
-  const force = forceOn(b, s, deep);
-  if (tumbling) return tumbles(w, b, m, k, water, force, had.t);
-  if (!had && !b.climb && deep > DEEP && deep < TALL + UNDER_IT && force > KNOCKS) {
+  if (!had && !b.climb && deep > DEEP && deep < TALL + UNDER_IT && forceOn(b, water) > KNOCKS) {
     delete b.swim;
     delete b.glide;
     delete b.line;
-    return tumbles(w, b, m, k, water, force, 0);
+    return tumbles(w, b, m, k, water, 0);
   }
   // Swimmers and those in only to the ankles go on as they do. Waders go slower, and are carried along.
   if (b.swim || deep < 0.1) return null;
@@ -104,8 +100,14 @@ export const swept: Way = (w, b, m, k) => {
   push(w, b, s.vx * f * TAKES * TICK, s.vz * f * TAKES * TICK);
   return null;
 };
+/** A tick less until it can take them off their feet again. */
+function steadies(b: Jumper) {
+  if (!b.tumble || b.tumble.t >= 0) return;
+  if (b.tumble.t === -1) delete b.tumble;
+  else b.tumble = { t: b.tumble.t + 1 };
+}
 /** How hard water pulls at them: how deep it is, up to the chest, by how fast it goes, and goes past them. */
-function forceOn(b: Jumper, s: Surface, deep: number) {
+function forceOn(b: Jumper, { s, deep }: Round) {
   const speed = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
   const rx = s.vx - b.vx;
   const rz = s.vz - b.vz;
@@ -113,7 +115,9 @@ function forceOn(b: Jumper, s: Surface, deep: number) {
   return Math.min(deep, 1.5) * Math.min(speed, past);
 }
 /** Rolled over and over and taken along, `t` ticks into it, with their arms about their head. */
-function tumbles(w: World, b: Jumper, m: Weapon, k: Control, { s, deep }: Round, force: number, t: number) {
+function tumbles(w: World, b: Jumper, m: Weapon, k: Control, water: Round, t: number) {
+  const { s, deep } = water;
+  const force = forceOn(b, water);
   heldJump(b, k);
   const way = struggle(k);
   const r = 1 + DRAG * TICK;

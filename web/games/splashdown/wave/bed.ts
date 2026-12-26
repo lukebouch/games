@@ -25,6 +25,9 @@ export type Bed = {
   still: Float64Array;
 };
 
+/** How far past the map's edge the ground takes to go down to the floor of the open sea, in metres. */
+const GOES_DOWN = 40;
+
 const beds = new WeakMap<World['terrain'], Bed>();
 /** Worked out once for the lie of the land, whatever stands about on it, and never changed. */
 export function bedOf(w: World): Bed {
@@ -33,12 +36,28 @@ export function bedOf(w: World): Bed {
   const sea = seaOf(w);
   const nx = (w.w + 2 * ROOM) / CELL;
   const nz = (w.d + 2 * ROOM) / CELL;
-  const x0 = -w.w / 2 - ROOM;
-  const z0 = -w.d / 2 - ROOM;
   const high = new Float64Array(nx * nz);
   const rough = new Float64Array(nx * nz);
-  const still = new Float64Array(nx * nz);
-  // Water that stands or runs above the sea is ground to it.
+  const top = withWaters(w, sea);
+  for (let k = 0; k < nz; k++) {
+    for (let i = 0; i < nx; i++) {
+      let sum = 0;
+      for (let b = 0; b < CELL; b++) {
+        for (let a = 0; a < CELL; a++) sum += heightAt(w, top, i * CELL + a - ROOM, k * CELL + b - ROOM);
+      }
+      const c = k * nx + i;
+      const y = sum / (CELL * CELL);
+      high[c] = y;
+      rough[c] = y > sea + 1.6 ? LAND : SAND;
+    }
+  }
+  const still = seaOver(high, nx, nz, sea);
+  const bed = { nx, nz, x0: -w.w / 2 - ROOM, z0: -w.d / 2 - ROOM, high, rough, sea, still };
+  beds.set(w.terrain, bed);
+  return bed;
+}
+/** How high every square metre of the map is, where water that stands or runs above the sea is ground to it. */
+function withWaters(w: World, sea: number) {
   const top = w.terrain.h.slice();
   for (const q of w.water) {
     if (q.y < sea + 0.2) continue;
@@ -49,30 +68,22 @@ export function bedOf(w: World): Bed {
       }
     }
   }
-  for (let k = 0; k < nz; k++) {
-    for (let i = 0; i < nx; i++) {
-      let sum = 0;
-      for (let b = 0; b < CELL; b++) {
-        for (let a = 0; a < CELL; a++) {
-          const x = i * CELL + a - ROOM;
-          const z = k * CELL + b - ROOM;
-          const ex = x < 0 ? -x : x >= w.w ? x - w.w + 1 : 0;
-          const ez = z < 0 ? -z : z >= w.d ? z - w.d + 1 : 0;
-          const off = ex > ez ? ex : ez;
-          const edge = top[(z < 0 ? 0 : z >= w.d ? w.d - 1 : z) * w.w + (x < 0 ? 0 : x >= w.w ? w.w - 1 : x)];
-          // Past the edge it carries on, going down to the floor of the open sea.
-          sum += off >= 40 ? FLOOR : edge + ((FLOOR - edge) * off) / 40;
-        }
-      }
-      const c = k * nx + i;
-      const y = sum / (CELL * CELL);
-      high[c] = y;
-      rough[c] = y > sea + 1.6 ? LAND : SAND;
-    }
-  }
-  // The sea is whatever can be reached from the edge below its level. A hollow inland is dry.
-  const next = [0];
+  return top;
+}
+/** The same `x` and `z` metres from the map's corner. Past its edge the ground carries on, going down to FLOOR. */
+function heightAt(w: World, top: ArrayLike<number>, x: number, z: number) {
+  const nearX = Math.max(0, Math.min(w.w - 1, x));
+  const nearZ = Math.max(0, Math.min(w.d - 1, z));
+  const off = Math.max(Math.abs(x - nearX), Math.abs(z - nearZ));
+  if (off >= GOES_DOWN) return FLOOR;
+  const edge = top[nearZ * w.w + nearX];
+  return edge + ((FLOOR - edge) * off) / GOES_DOWN;
+}
+/** How deep the sea is in each cell: it is whatever can be reached from the edge below its level. A hollow inland is dry. */
+function seaOver(high: Float64Array, nx: number, nz: number, sea: number) {
+  const still = new Float64Array(nx * nz);
   const seen = new Uint8Array(nx * nz);
+  const next = [0];
   seen[0] = 1;
   for (let c = next.pop(); c !== undefined; c = next.pop()) {
     still[c] = sea - high[c];
@@ -89,9 +100,7 @@ export function bedOf(w: World): Bed {
       }
     }
   }
-  const bed = { nx, nz, x0, z0, high, rough, sea, still };
-  beds.set(w.terrain, bed);
-  return bed;
+  return still;
 }
 /** The level of the sea round the island: that of the widest water there is. */
 export function seaOf(w: World): number {

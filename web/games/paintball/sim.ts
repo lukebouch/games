@@ -7,12 +7,13 @@
 // alternately.
 // Matches are by day unless night is asked for.
 // Every match of a map and mode has its own seed, so a run is the same every time. Learning a map happens once, before
-// its first match.
+// its first match. Maps are played three at a time.
 import { GUNS, MAP_NAMES, MODE_NAMES } from './rules.ts';
 import { worldOf } from './maps/index.ts';
 import { guideOf } from '../../engine/nav.ts';
 import { isLarge } from '../../engine/world.ts';
 import { USAGE, optionsOf } from './sim/options.ts';
+import { handOver, isPart, playApart } from './sim/apart.ts';
 import { report, reportAll } from './sim/report.ts';
 import { add, tally } from './sim/tally.ts';
 import { Watch } from './sim/watch.ts';
@@ -43,9 +44,10 @@ function learn(map: number) {
 
 const armed = guns ? guns.map(g => GUNS[g].name).join(' against ') : 'their own';
 const level = ['easy', 'normal', 'hard'][skill];
-console.log(`${runs} matches each, ${crowd} crowd, ${level} robots, guns: ${armed}${isNight ? ', at night' : ''}`);
+if (!isPart)
+  console.log(`${runs} matches each, ${crowd} crowd, ${level} robots, guns: ${armed}${isNight ? ', at night' : ''}`);
 const total = tally();
-for (const map of maps) {
+function playMap(map: number) {
   learn(map);
   for (const mode of modes) {
     const t = tally();
@@ -60,4 +62,7 @@ for (const map of maps) {
     add(total, t);
   }
 }
-if (maps.length * modes.length > 1) reportAll(total);
+if (maps.length === 1) playMap(maps[0]);
+else await playApart(maps, t => add(total, t));
+if (isPart) handOver(total);
+else if (maps.length * modes.length > 1) reportAll(total);

@@ -1,4 +1,6 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -10,6 +12,7 @@ import { PROTOCOL } from './shared/protocol.ts';
 import type { Release } from './shared/server/site.ts';
 
 const brotli = promisify<Buffer, Buffer>(zlib.brotliCompress);
+const unbrotli = promisify<Buffer, Buffer>(zlib.brotliDecompress);
 const gzip = promisify<Buffer, zlib.ZlibOptions, Buffer>(zlib.gzip);
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -115,6 +118,37 @@ const chunkList: Plugin = {
   },
 };
 
+/**
+ * Where brotli's work is kept from one build to the next, for every checkout on this computer. It can be deleted at any
+ * time.
+ */
+const PACKED = join(tmpdir(), 'bonus-room-brotli');
+/**
+ * What brotli makes of a file. At its hardest it takes 20 seconds over a build, nearly all of it on maps' daylight that
+ * hasn't changed since the last one, so what it made is kept. What was kept is only used if it unpacks to the very same
+ * file, so a damaged one is made again.
+ */
+async function brotliOf(raw: Buffer): Promise<Buffer> {
+  const at = join(PACKED, `${createHash('sha256').update(raw).digest('hex')}-${process.versions.brotli}.br`);
+  try {
+    const kept = await readFile(at);
+    if (raw.equals(await unbrotli(kept))) return kept;
+  } catch {
+    // Not made yet, or damaged.
+  }
+  const made = await brotli(raw);
+  const part = `${at}.${randomUUID()}`;
+  // Whole or not at all, as other builds may be reading it. A build that can't keep it is still a build.
+  try {
+    await mkdir(PACKED, { recursive: true });
+    await writeFile(part, made);
+    await rename(part, at);
+  } catch {
+    await rm(part, { force: true }).catch(() => {});
+  }
+  return made;
+}
+
 /** Compressed once here, hard, rather than by the server every time. */
 const precompress: Plugin = {
   name: 'precompress',
@@ -127,7 +161,7 @@ const precompress: Plugin = {
           const at = join(dir!, f);
           const raw = await readFile(at);
           await Promise.all([
-            brotli(raw).then(b => writeFile(at + '.br', b)),
+            brotliOf(raw).then(b => writeFile(at + '.br', b)),
             gzip(raw, { level: 9 }).then(b => writeFile(at + '.gz', b)),
           ]);
         }),

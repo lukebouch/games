@@ -277,6 +277,74 @@ body:not([data-screen='game']) #game {
   }
 }
 
+/* What to put right in this browser before a game is on (check.tsx). */
+#check:empty,
+body:not([data-screen='join'], [data-screen='lobby']) #check {
+  display: none;
+}
+#check {
+  flex: none;
+  max-height: 55dvh;
+  overflow: auto;
+  padding: 0.55rem clamp(1rem, 4vw, 4rem);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+#check > p {
+  color: var(--sub);
+  text-align: center;
+}
+#check section {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 84rem;
+  margin: 0.4rem auto;
+}
+#check h2 {
+  font-size: 1.15rem;
+}
+#check ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.8rem;
+}
+#check ul > li {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--card);
+}
+#check ul b {
+  color: var(--bad);
+}
+#check ul p {
+  color: var(--sub);
+}
+#check ol {
+  margin-top: 0.5rem;
+  padding-left: 1.3em;
+  list-style: decimal;
+}
+#check section div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+#check li div {
+  margin-top: 0.7rem;
+}
+#check code {
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+#checkshow {
+  display: block;
+  margin: auto;
+  color: var(--bad);
+}
+
 /* When the games were last deployed, out of the way in a corner, everywhere but in a game. The lobby scrolls under that corner, so there it is at the bottom of the lobby instead. */
 .built {
   font-size: 0.75rem;

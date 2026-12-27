@@ -49,6 +49,11 @@ const FAKE_PAD = `(() => {
   navigator.getGamepads = () => [pad, null, null, null];
 })()`;
 
+/** Puts away what the page says of this browser (shared/client/check.tsx), for tests that aren't about it. */
+const NO_CHECK = `addEventListener('DOMContentLoaded', () => {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '#check { display: none !important }' }));
+})`;
+
 /** Lets a test cut the connection from the inside: `dropAll()`. */
 const DROP = `(() => {
   const all = new Set(), Real = WebSocket;
@@ -58,17 +63,19 @@ const DROP = `(() => {
 
 /** Opens browsers, and at the end of the test closes them and fails it if any of them complained. */
 export const test = base.extend<{
-  visit: (name?: string, o?: BrowserContextOptions & { pad?: boolean }) => Promise<Guest>;
+  visit: (name?: string, o?: BrowserContextOptions & { pad?: boolean; check?: boolean }) => Promise<Guest>;
 }>({
   visit: async ({ browser }: { browser: Browser }, use) => {
     const all: Guest[] = [];
-    await use(async (name = 'Guest', { pad, ...o } = {}) => {
+    await use(async (name = 'Guest', { pad, check, ...o } = {}) => {
       if (!o.viewport) delete o.viewport;
       // Its own address, so the server's limits on one house aren't met. 198.18/15 is for testing.
       const n = ++houses + base.info().workerIndex * 5000;
       const ip = `198.${18 + (n >> 16)}.${(n >> 8) & 255}.${n & 255}`;
       const ctx = await browser.newContext({ ...o, extraHTTPHeaders: { 'x-forwarded-for': ip } });
       await ctx.addInitScript(DROP);
+      // Without a graphics card it would say so over every test.
+      if (!check) await ctx.addInitScript(NO_CHECK);
       if (pad) await ctx.addInitScript(FAKE_PAD);
       const g: Guest = {
         page: await ctx.newPage(),
@@ -91,6 +98,7 @@ export const test = base.extend<{
         if (m.type() === 'error') g.problems.push(`${name}: ${m.text()} (${m.location().url})`);
       });
       g.page.on('websocket', ws => {
+        if (ws.url().endsWith('?check')) return; // the page seeing whether it can connect
         const sock = (g.sock = {}); // what an old one still has to say is of no interest
         const views = new Views(() => {}); // the page asks for everything itself
         ws.on('framesent', f => {

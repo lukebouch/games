@@ -8,6 +8,7 @@ import { ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings
 import * as A from './audio.ts';
 import { Restarting, Update, refresh } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
+import { drawCheck } from './check.tsx';
 import { contain } from './contain.ts';
 import { BUILD, comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
@@ -215,6 +216,7 @@ function draw() {
   text($('notice'), s.notice);
   put('restart', <Restarting s={s} />);
   awake();
+  if (!onTv()) drawCheck(s);
   if (s.isTv && !s.code) put('pair', <Pair s={s} />);
   // Back from a reconnect, what was there stays until the first word of the room.
   if (s.joined && !s.waiting && !room) return;

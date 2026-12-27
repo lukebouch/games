@@ -21,7 +21,7 @@ import {
 
 test('the room socket uses /ws on the page host', async ({ visit }) => {
   const g = await visit();
-  const socket = g.page.waitForEvent('websocket');
+  const socket = g.page.waitForEvent('websocket', ws => !ws.url().endsWith('?check'));
   await create(g);
   expect((await socket).url()).toBe(`ws://${new URL(g.page.url()).host}/ws`);
 });

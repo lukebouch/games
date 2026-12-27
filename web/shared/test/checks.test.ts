@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserOf, held, issuesOf, type Found } from '../client/checks.ts';
+import { browserOf, held, issuesOf, micProblem, micSteps, type Found } from '../client/checks.ts';
 
 const CHROME =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
@@ -57,4 +57,12 @@ test('the worst comes first', () => {
     'connection',
     'mic',
   ]);
+});
+
+test('each way a microphone can fail has its own way to put it right', () => {
+  assert.equal(micProblem('NotAllowedError'), 'blocked');
+  assert.equal(micProblem('NotFoundError'), 'none');
+  assert.equal(micProblem('NotReadableError'), 'busy');
+  assert.equal(micSteps('quiet', 'Edge').address, 'edge://settings/content/microphone');
+  assert.equal(micSteps('quiet', 'Safari').address, undefined);
 });

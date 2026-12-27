@@ -7,7 +7,7 @@ import { probeGraphics } from './device.ts';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
 
-const kind = browserOf(navigator.userAgent, { brave: 'brave' in navigator, touches: navigator.maxTouchPoints });
+export const kind = browserOf(navigator.userAgent, { brave: 'brave' in navigator, touches: navigator.maxTouchPoints });
 let session: Session;
 let found: Found = {};
 let checking = false;

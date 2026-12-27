@@ -11,6 +11,7 @@ import { inviteLink, watchLink } from './links.ts';
 import { picks } from './memory.ts';
 import { HomeTip } from './home.tsx';
 import type { Talk, Voice } from './voice.ts';
+import { openVoiceTest } from './voicetest.tsx';
 import { CastTv } from './tv.tsx';
 import { Journal } from './match.tsx';
 import { mayChange, type In } from './choices.ts';
@@ -64,6 +65,12 @@ export function Party({ s, room, v }: In & { v: Voice }) {
           <button id="openroom" aria-haspopup="dialog" onClick={openRoomSettings}>
             Room settings
           </button>
+          {/* During a call it would take the microphone from it on an iPhone. */}
+          {!s.spectating && !v.on && (
+            <button id="testvoice" aria-haspopup="dialog" onClick={openVoiceTest}>
+              Test voice
+            </button>
+          )}
         </div>
         <ul id="seats" aria-label="Players">
           {room.players.map(p => (

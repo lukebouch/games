@@ -345,6 +345,68 @@ body:not([data-screen='join'], [data-screen='lobby']) #check {
   color: var(--bad);
 }
 
+/* Trying out the voice call before joining it (voicetest.tsx). Its box is the same as #letin's. */
+#voicetest {
+  overflow: auto;
+}
+#voicetest ul {
+  display: grid;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+#voicetest ul > li {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+}
+#voicetest h3 {
+  margin: 0;
+  font: 700 1rem/1.3 var(--body);
+}
+#voicetest small {
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+#voicetest [data-ok] p {
+  font-weight: 700;
+}
+#voicetest [data-bad] p {
+  color: var(--bad);
+  font-weight: 700;
+}
+#voicetest ol {
+  padding-left: 1.3em;
+  list-style: decimal;
+}
+#voicetest .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+#voicetest code {
+  overflow-wrap: anywhere;
+}
+#miclevel {
+  width: 100%;
+  height: 0.6rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--soft);
+}
+#miclevel i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2f9e5b;
+  transform-origin: left;
+  scale: var(--level, 0) 1;
+  transition: scale 0.08s linear;
+}
+
 /* When the games were last deployed, out of the way in a corner, everywhere but in a game. The lobby scrolls under that corner, so there it is at the bottom of the lobby instead. */
 .built {
   font-size: 0.75rem;
@@ -904,16 +966,18 @@ body:not([data-screen='game']) #mark:before {
     padding: 0;
   }
 }
-@media (max-width: 380px) {
-  #form {
-    padding: 1rem;
-    gap: 0.8rem;
-  }
+@media (max-width: 480px) {
   #join header {
     flex-wrap: wrap;
   }
   #links {
     margin-left: auto;
+  }
+}
+@media (max-width: 380px) {
+  #form {
+    padding: 1rem;
+    gap: 0.8rem;
   }
   #tiles i {
     width: 1.15em;
@@ -2267,7 +2331,8 @@ body.pad #options :focus {
 body.pad #heirs :focus {
   outline-color: var(--card-ink);
 }
-#letin {
+#letin,
+#voicetest {
   width: min(26rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   border: 0;
@@ -2277,10 +2342,12 @@ body.pad #heirs :focus {
   color: var(--card-ink);
   box-shadow: 0 8px 40px #0006;
 }
-#letin::backdrop {
+#letin::backdrop,
+#voicetest::backdrop {
   background: #0009;
 }
-#letin p {
+#letin > p,
+#voicetest > p {
   margin: 0.5rem 0 1rem;
 }
 #asklist {

@@ -150,3 +150,41 @@ export function issuesOf({ graphics, reached, gaps, micBlocked }: Found, kind: K
     });
   return all;
 }
+
+// ---- the voice test (voicetest.tsx) ----
+export type MicProblem = 'blocked' | 'none' | 'busy' | 'quiet';
+/** What it means when a browser won't give the microphone, by the name of its error. */
+export const micProblem = (error: string): MicProblem =>
+  error === 'NotAllowedError' || error === 'SecurityError' ? 'blocked' : error === 'NotFoundError' ? 'none' : 'busy';
+
+export function micSteps(problem: MicProblem, kind: Kind): Pick<Issue, 'steps' | 'address'> {
+  const scheme = CHROMIUM[kind];
+  const phone = kind === 'iOS' || kind === 'Android';
+  const system = phone
+    ? 'In your phone’s settings, check that your browser may use the microphone.'
+    : 'In your computer’s privacy settings, check that your browser may use the microphone.';
+  if (problem === 'blocked')
+    return {
+      steps: [
+        kind === 'iOS'
+          ? 'Open this site’s settings from the address bar and allow the microphone.'
+          : 'Click the icon beside the page’s address and allow the microphone.',
+        system,
+      ],
+    };
+  if (problem === 'none') return { steps: ['Plug in or connect a microphone or headset.', system] };
+  if (problem === 'busy')
+    return { steps: ['Close other apps that use the microphone, such as Zoom or Discord.', system] };
+  const muted = 'Check for a mute switch on your headset or microphone.';
+  if (!scheme)
+    return { steps: [muted, 'If that’s the wrong microphone, choose another in your sound settings.', system] };
+  return {
+    address: `${scheme}://settings/content/microphone`,
+    steps: [muted, 'If that’s the wrong microphone, open the address below in a new tab and choose another.', system],
+  };
+}
+export const SOUND_STEPS = [
+  'Turn up your volume, and check that this tab isn’t muted.',
+  'Check that sound is going to the right speakers or headphones.',
+  'On an iPhone, turn off silent mode.',
+];

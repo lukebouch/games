@@ -9,11 +9,14 @@ import { setVoiceLevel, voiceLevel } from './voices.ts';
 import { report, reportError } from './report.ts';
 
 /** Tells a browser its own address from outside, so others can reach it. */
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+export const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const servers = (relay?: Relay): RTCIceServer[] => (relay ? [...ICE, relay] : ICE);
 const RETRY = 10;
-const LOUD = 0.02;
-const HOLD = 0.35; // seconds, a level from 0 to 1, and seconds
+/** From 0 to 1. Anything louder is somebody speaking. */
+export const LOUD = 0.02;
+const HOLD = 0.35; // seconds, as is RETRY
+/** How the call asks for the microphone. */
+export const MIC_WANTED = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
 /** Everything one browser says to another. */
 type Note = { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit[] };
@@ -349,10 +352,7 @@ export class Voice {
     let why = '';
     try {
       if (!navigator.mediaDevices) why = 'Microphones only work over https.';
-      else
-        mic = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        });
+      else mic = await navigator.mediaDevices.getUserMedia({ audio: MIC_WANTED });
     } catch (e) {
       why =
         (e as Error).name === 'NotAllowedError'

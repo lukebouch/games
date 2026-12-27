@@ -34,6 +34,7 @@ import { MUTES, closeOptions, drawOptions, gameOptions, openOptions } from './op
 import { Title, Tools, pageName } from './toolbar.tsx';
 import { LOBBY, onVolume, toggleMute, useVolume } from './volume.ts';
 import { Voice } from './voice.ts';
+import { closeVoiceTest } from './voicetest.tsx';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
@@ -175,8 +176,10 @@ function update(room: RoomView, was: RoomView | null) {
   again = false;
   if (g && was && inGame(was) && was.matches === room.matches) tellChanges(g, room, was);
   play.saw(room);
-  if (g) showGame(g, room, was, back);
-  else play.close();
+  if (g) {
+    closeVoiceTest(); // it has the microphone
+    showGame(g, room, was, back);
+  } else play.close();
 }
 function left() {
   if (s.incompatible) refresh(s, s.build);

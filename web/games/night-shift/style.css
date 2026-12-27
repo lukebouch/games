@@ -17,6 +17,22 @@
 [data-game='night-shift'] #end h2 {
   font-weight: 700;
 }
+/* The players in a row under the bar, so that the board has the middle of the window. */
+[data-game='night-shift']:not([data-tv]) {
+  & aside {
+    left: 0.9rem;
+    width: auto;
+  }
+  & #roster {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.2rem 0.6rem;
+  }
+  & #roster li {
+    padding-block: 0;
+  }
+}
 .ns-room {
   position: absolute;
   inset: 0;
@@ -49,11 +65,11 @@
 .ns-card {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: calc(50% + var(--over-top, 0px) / 2);
   translate: -50% -50%;
   width: max-content;
   max-width: min(94%, 36rem);
-  max-height: 98%;
+  max-height: calc(98% - var(--over-top, 0px));
   overflow: auto;
   background: var(--card);
   color: var(--card-ink);
@@ -106,9 +122,9 @@
   font-weight: 700;
 }
 [data-phase='ended'] .ns-card {
-  top: 0.5rem;
+  top: calc(var(--over-top, 0px) + 0.5rem);
   translate: -50% 0;
-  max-height: calc(100% - 15.5rem);
+  max-height: calc(100% - var(--over-top, 0px) - 15.5rem);
   padding: 0.9rem 1.6rem;
 }
 [data-phase='ended'] .ns-report b {
@@ -149,21 +165,16 @@
     font-size: 0.8rem;
     white-space: nowrap;
   }
-  & #game {
-    grid-template: minmax(0, 1fr) auto/minmax(0, 1fr);
-    padding: 0 0.4rem 0.4rem;
-    gap: 0.2rem;
-  }
   & aside {
     display: none;
   }
   & #hint {
-    grid-row: 2;
     font-size: 0.85rem;
     line-height: 1.2;
   }
   & #stage {
     display: grid;
+    padding: var(--over-top) 0.4rem var(--over-bottom);
     grid-template: minmax(0, 1fr) auto/clamp(8rem, 16vw, 12rem) minmax(0, 1fr) clamp(8rem, 16vw, 12rem);
     gap: 0.4rem;
   }
@@ -216,7 +227,7 @@
   }
   & .ns-card {
     padding: 0.8rem 1.1rem;
-    max-height: 100%;
+    max-height: calc(100% - var(--over-top));
     font-size: 0.9rem;
   }
   & .ns-card b {
@@ -295,9 +306,6 @@
     & #tools button {
       min-height: 1.8rem;
       font-size: 0.72rem;
-    }
-    & #game {
-      padding-bottom: 0.1rem;
     }
     & #hint {
       font-size: 0.75rem;

@@ -9,6 +9,7 @@ import type { Hearing } from './game.ts';
 import { partOf } from './games.ts';
 import { showLoading, trouble } from './load.ts';
 import type { Marks } from './match.tsx';
+import { covered } from './overlays.ts';
 import { $ } from './page.ts';
 import { replay, replaying } from './replay.ts';
 import type { Session } from './session.ts';
@@ -175,6 +176,7 @@ export class Play {
       this.screen = game.open({
         broadcast: s.isTv && spectating ? broadcast(g.info.id, signal) : undefined,
         stage: $('stage'),
+        covered,
         myId: s.id,
         spectating,
         quick: s.quick,

@@ -27,7 +27,7 @@ import { still } from '../../kit/canvas/motion.ts';
 import { mixPoint } from '../../kit/canvas/smooth.ts';
 import { Stage } from '../../kit/canvas/stage.ts';
 import { BODY, labelAt, widthOf, type Ink } from '../../kit/canvas/text.ts';
-import { View, fitWorld } from '../../kit/canvas/view.ts';
+import { View, fitWorld, scaled } from '../../kit/canvas/view.ts';
 import type { Context } from '../../kit/game.ts';
 import { aimAngle, type Aim } from '../../kit/input/actions.ts';
 import { pointIn } from '../../kit/input/pointer.ts';
@@ -125,7 +125,8 @@ export class MuseumFloor {
       this.eye.apply(stage.g);
       return paintClip(this.ctx, stage, v, near, dark => this.paintRooms(v, dark));
     }
-    this.eye = fitWorld(stage, { x: 0, y: 0, w: m.W, h: m.H }, { room: 0.2 });
+    const px = scaled(this.ctx.covered(stage.cv), stage.dpr);
+    this.eye = fitWorld(stage, { x: 0, y: 0, w: m.W, h: m.H }, { room: 0.2, px });
     this.you.off.fade(dt);
     const past = this.timeline.at(now, DELAY, AHEAD);
     const mix = (a: Vec, b: Vec): Vec => mixPoint(a, b, past.f, 1.5);

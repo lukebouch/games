@@ -19,7 +19,7 @@
 }
 :where(.kit-stick, .kit-presses) {
   position: absolute;
-  bottom: 0;
+  bottom: var(--over-bottom, 0px);
   z-index: 1;
 }
 :where(.kit-stick) {
@@ -29,7 +29,7 @@
 }
 :where(.kit-presses) {
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(var(--over-bottom, 0px) + 1rem);
   grid-auto-flow: column;
   gap: 0.8rem;
   align-items: end;

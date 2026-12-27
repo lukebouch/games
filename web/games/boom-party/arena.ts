@@ -37,7 +37,7 @@ import { still } from '../../kit/canvas/motion.ts';
 import { glideAngle, mixAngle, mixPoint } from '../../kit/canvas/smooth.ts';
 import { Stage } from '../../kit/canvas/stage.ts';
 import { labelAt } from '../../kit/canvas/text.ts';
-import { View, fitWorld, within } from '../../kit/canvas/view.ts';
+import { View, fitWorld, scaled, within } from '../../kit/canvas/view.ts';
 import type { Context } from '../../kit/game.ts';
 import { aimAngle, type Aim } from '../../kit/input/actions.ts';
 import { device } from '../../kit/input/device.ts';
@@ -137,11 +137,13 @@ export class Arena {
   private camera(own: Vec | null) {
     const { stage } = this;
     const { W, H } = this.field.grid;
-    const whole = fitWorld(stage, { x: 0, y: 0, w: W, h: H }, { room: EDGE }).k;
+    const px = scaled(this.ctx.covered(this.canvas), stage.dpr);
+    const whole = fitWorld(stage, { x: 0, y: 0, w: W, h: H }, { room: EDGE, px });
     // Ghosts and onlookers always see the whole map: lobs can land anywhere on it.
     const focus = own && this.own.life === 'alive' ? own : null;
-    const k = focus && device() === 'touch' ? Math.max(whole, TOUCH_CELL * stage.dpr) : whole;
-    const mid = within(focus ?? { x: 0, y: 0 }, stage, k, { x: -EDGE, y: -EDGE, w: W + EDGE * 2, h: H + EDGE * 2 });
+    if (!focus || device() !== 'touch') return whole;
+    const k = Math.max(whole.k, TOUCH_CELL * stage.dpr);
+    const mid = within(focus, stage, k, { x: -EDGE, y: -EDGE, w: W + EDGE * 2, h: H + EDGE * 2 });
     return new View(k, stage.w / 2 - mid.x * k, stage.h / 2 - mid.y * k);
   }
 

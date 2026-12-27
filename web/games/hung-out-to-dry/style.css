@@ -62,7 +62,6 @@
 [data-game='hung-out-to-dry'] {
   & #game {
     grid-template: minmax(0, 1fr)/minmax(0, 1fr);
-    padding: 0;
     gap: 0;
     position: relative;
   }
@@ -153,7 +152,9 @@
     outline: 0;
   }
 }
+/* Under the bar. */
 .hd-hud {
+  top: var(--over-top, 0);
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
@@ -850,7 +851,7 @@
 [data-game='hung-out-to-dry'] #stagewrap {
   --wide: 27em;
   --side: var(--r);
-  --top: 1.75em;
+  --top: calc(var(--over-top, 0px) + 1.75em);
 }
 /* One cloth: the result hangs on it, and #end is laid over its foot (board.ts measures both). */
 .hd-result {
@@ -1311,8 +1312,8 @@
         grid-template-columns: auto auto;
       }
     }
-    &:has(#update:not(:empty)) #bar {
-      top: calc(var(--t) + 3rem);
+    & .hd-hud {
+      top: 0;
     }
     & .hd-more {
       display: grid;

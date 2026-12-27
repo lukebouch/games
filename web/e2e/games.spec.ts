@@ -57,6 +57,9 @@ for (const row of GAMES)
       await start(host, [...all, fan]);
       expect(await host.page.locator('body').getAttribute('data-game')).toBe(row.id);
       for (const g of [host, fan]) await drawn(g);
+      // It fills the window, with everything else over it.
+      for (const g of [host, fan])
+        expect(await g.page.locator('#stage').boundingBox()).toEqual({ x: 0, y: 0, ...g.page.viewportSize()! });
       await play(row, host, 'keys');
       await drawn(host);
 

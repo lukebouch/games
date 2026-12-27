@@ -63,6 +63,14 @@ export function fitWorld(
     : new View(k, left - box.x * k, top - box.y * k);
 }
 
+/** Edges in page pixels as a canvas has them, with `dpr` of its own to each. */
+export const scaled = (e: Required<Edges>, dpr: number) => ({
+  top: e.top * dpr,
+  right: e.right * dpr,
+  bottom: e.bottom * dpr,
+  left: e.left * dpr,
+});
+
 /** Follows something about. Works for any axes: give `follow` only what moves. */
 export class Camera {
   x = 0;

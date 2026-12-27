@@ -81,7 +81,7 @@ export function street(ctx: Context<Settings, Input>): Screen<View, Own> {
         turnButton.hidden = snap.phase === 'over' || !hold || world.movers.some(m => m.id !== myId && m.hold === hold);
       }
       if (!spectating && snap.phase === 'play') steps(world, myId, dt);
-      scene.frame(world, snap, dt, myId); page.frame(world, project, dt);
+      scene.frame(world, snap, dt, myId, ctx.covered(canvas).top); page.frame(world, project, dt);
     },
     rejoined: ahead.restart,
   };

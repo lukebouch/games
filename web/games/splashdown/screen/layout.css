@@ -14,7 +14,6 @@
 /* Scores are in the game, so it gets the whole width. */
 [data-game='splashdown'] #game {
   grid-template: minmax(0, 1fr) auto/minmax(0, 1fr);
-  padding: 0 0.5rem 0.5rem;
   gap: 0.2rem;
 }
 [data-game='splashdown'] #game aside {
@@ -25,9 +24,6 @@
 }
 [data-game='splashdown']:not([data-watching]) #hint {
   display: none;
-}
-[data-game='splashdown'] #bar {
-  padding-block: 0.45rem;
 }
 [data-game='splashdown'] #banner {
   z-index: 6;
@@ -1254,9 +1250,6 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
     font-size: 0.8rem;
     min-height: 2rem;
     white-space: nowrap;
-  }
-  & #game {
-    padding: 0;
   }
 }
 @media (max-height: 500px) {

@@ -12,7 +12,7 @@ import { still } from '../../kit/canvas/motion.ts';
 import { Owed, glideAngle } from '../../kit/canvas/smooth.ts';
 import { Stage } from '../../kit/canvas/stage.ts';
 import { BODY, labelAt } from '../../kit/canvas/text.ts';
-import { fitWorld } from '../../kit/canvas/view.ts';
+import { fitWorld, scaled } from '../../kit/canvas/view.ts';
 import type { Context } from '../../kit/game.ts';
 import { el } from '../../kit/ui/dom.ts';
 
@@ -84,7 +84,8 @@ export class FieldView {
     const { stage, latest } = this;
     if (!stage.begin() || !latest) return;
     const { g } = stage;
-    const camera = fitWorld(stage, { x: 0, y: 0, w: W, h: H }, { room: 0.4 });
+    const px = scaled(this.ctx.covered(stage.cv), stage.dpr);
+    const camera = fitWorld(stage, { x: 0, y: 0, w: W, h: H }, { room: 0.4, px });
     stage.still('field', camera, paintField);
     camera.apply(g, this.shake.step(dt, camera.k));
     for (const p of latest.players) paintHome(g, p.slot, p.color);

@@ -1,6 +1,7 @@
 import type { Coverage } from './broadcast.tsx';
 import type { Bench, GameInfo, Person, Settings, Tune, Wire } from '../protocol.ts';
 import type { Ears } from '../../kit/proximity.ts';
+import type { Covered } from './overlays.ts';
 import type { Tutorial } from './tutorial.ts';
 
 /**
@@ -43,8 +44,14 @@ export type Option = {
 
 /** What the platform gives a game while it is on screen. */
 export type GameContext = {
-  /** Empty element to draw in. */
+  /** Empty element to draw in. It fills the window, and the bar, the players and the hint lie over its edges. */
   stage: HTMLElement;
+  /**
+   * How much of each edge of something on the stage those cover, in page pixels, for what has to be seen whole, such as
+   * a board (`px` of `fitWorld`). CSS has the same for all of the stage in --over-top, --over-right and
+   * --over-bottom.
+   */
+  covered: (box: Element) => Covered;
   /** SPECTATOR when spectating. */
   myId: number;
   /**

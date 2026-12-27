@@ -1,6 +1,10 @@
+[data-screen='game'][data-game='tanks-rebirth'] {
+  --bg: #261c14;
+  --deep: #1a120c;
+}
 .tr-wrap {
   position: absolute;
-  inset: 0;
+  inset: var(--bleed, 0);
   overflow: hidden;
   background: #261c14;
 }
@@ -15,7 +19,7 @@
 
 .tr-hud {
   position: absolute;
-  top: 0.65rem;
+  top: calc(var(--over-top, 0px) + 0.2rem);
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
@@ -93,8 +97,37 @@
 }
 
 @media (max-width: 640px) {
+  .touch[data-game='tanks-rebirth'] #title,
+  [data-game='tanks-rebirth'] aside {
+    display: none;
+  }
   .tr-pill {
     font-size: 0.76rem;
     padding: 0.22rem 0.56rem;
+  }
+}
+
+.touch:not(.pad, [data-watching])[data-game='tanks-rebirth'] {
+  & #bar {
+    grid-template-columns: 1fr auto;
+    padding: 0.3rem 0.5rem;
+  }
+  & #title > :not(#net),
+  & #clock,
+  & aside {
+    display: none;
+  }
+  & #tools {
+    grid-column: 2;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+  }
+  & #tools button {
+    padding: 0.15em 0.4em;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  & #hint {
+    font-size: 0.8rem;
   }
 }

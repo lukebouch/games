@@ -21,6 +21,7 @@ import { Party, Pick, Setup } from './lobby.tsx';
 import { End, Roster } from './match.tsx';
 import { lastRoom, names, roomPicks, tokens, tvMemory } from './memory.ts';
 import { menu, onView } from './menu.ts';
+import { followOverlays } from './overlays.ts';
 import { onPad } from './pad.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
@@ -204,6 +205,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') s.nudge();
 });
 hidePointer();
+followOverlays();
 
 // ---- drawing ----
 const put = (id: string, what: ComponentChild) => render(what, $(id));

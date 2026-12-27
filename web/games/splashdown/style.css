@@ -1,24 +1,5 @@
-/* The base styles are in screen/layout.css. Here the field fills the window, edge to edge, and the bar lies over it only while there is something to press. */
-[data-game='splashdown']:not([data-watching]) {
-  & #game {
-    padding: 0;
-    gap: 0;
-    grid-template: minmax(0, 1fr)/minmax(0, 1fr);
-  }
-}
+/* The base styles are in screen/layout.css. The bar is there only while there is something to press. */
 [data-game='splashdown']:not(.touch:not(.pad), [data-watching]) {
-  & #bar {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 8;
-    padding: 0.6rem 0.9rem 1.4rem;
-    background: linear-gradient(#161c29d9, #161c2900);
-    pointer-events: none;
-  }
-  & #bar button {
-    pointer-events: auto;
-    background: #20283acc;
-  }
   & #full {
     display: inline-flex;
     align-items: center;

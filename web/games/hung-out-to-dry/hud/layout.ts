@@ -57,11 +57,11 @@ export class Layout {
     this.next = 0;
   }
   look(now: number, width: number, height: number) {
-    const { room, root } = this;
+    const { room, under } = this;
     if (width !== room.w || height !== room.ht) this.resize(width, height);
     if (now < this.next) return;
     this.next = now + EVERY;
-    const at = root.getBoundingClientRect();
+    const at = under.getBoundingClientRect(); // the words lie over all of the picture
     room.panels = [...document.querySelectorAll(PANELS)]
       .map(panel => panel.getBoundingClientRect())
       .filter(r => r.width)

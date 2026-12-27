@@ -9,6 +9,22 @@
   --go-edge: #b98a12;
   --go-ink: #2a1c12;
 }
+/* The players in a row under the bar, so that the board has the middle of the window. */
+[data-game='acorn-rush']:not([data-tv]) {
+  & aside {
+    left: 0.9rem;
+    width: auto;
+  }
+  & #roster {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.2rem 0.6rem;
+  }
+  & #roster li {
+    padding-block: 0;
+  }
+}
 .acorn-rush-field {
   position: absolute;
   inset: 0;
@@ -21,7 +37,7 @@
 .acorn-rush-dash {
   position: absolute;
   left: 0.6rem;
-  top: 0.6rem;
+  top: calc(var(--over-top, 0px) + 0.6rem);
   pointer-events: none;
 }
 [data-game='acorn-rush'] #banner {
@@ -33,9 +49,9 @@
 /* Room for the result above and the buttons below. */
 [data-phase='ended'][data-game='acorn-rush'] {
   & .kit-card {
-    top: 0.3rem;
+    top: calc(var(--over-top, 0px) + 0.3rem);
     translate: -50% 0;
-    max-height: calc(100% - 15rem);
+    max-height: calc(100% - var(--over-top, 0px) - 15rem);
   }
   & #end {
     top: auto;
@@ -72,16 +88,10 @@
     font-size: 0.78rem;
     white-space: nowrap;
   }
-  & #game {
-    grid-template: minmax(0, 1fr) auto/minmax(0, 1fr);
-    padding: 0 0.4rem 0.3rem;
-    gap: 0.2rem;
-  }
   & aside {
     display: none;
   }
   & #hint {
-    grid-row: 2;
     font-size: 0.8rem;
   }
 }

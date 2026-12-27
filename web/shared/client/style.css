@@ -2580,3 +2580,148 @@ body[data-watching] {
     width: 120px;
   }
 }
+
+/* ---- a game fills the window ---- The bar, the players and the hint lie over it, and leave the pointer to it. How much they cover is in --over-top and so on (overlays.ts). Inside :where(), so that any rule of a game's own wins. A TV keeps its list beside the game. */
+body:where([data-screen='game']:not([data-tv])) {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  /* For a picture that runs on under a notch: its inset. */
+  --bleed: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right))
+    calc(-1 * env(safe-area-inset-bottom)) calc(-1 * env(safe-area-inset-left));
+  --veil: color-mix(in srgb, var(--bg) 78%, #0000);
+}
+:where([data-screen='game']:not([data-tv])) {
+  & #update {
+    grid-area: 1/1;
+  }
+  & #bar {
+    grid-area: 2/1;
+    align-self: start;
+    position: relative;
+    z-index: 8;
+    padding: 0.6rem 0.9rem;
+    pointer-events: none;
+  }
+  & #bar:before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -1rem;
+    z-index: -1;
+    background: linear-gradient(var(--veil), #0000);
+  }
+  & #mark {
+    white-space: nowrap;
+  }
+  & #tools button {
+    pointer-events: auto;
+    background: var(--veil);
+  }
+  & #tools #asks {
+    background: var(--go);
+  }
+  & #game {
+    grid-area: 2/1;
+    position: relative;
+    display: block;
+    padding: 0;
+  }
+  & #stagewrap {
+    position: absolute;
+    inset: 0;
+  }
+  & #roster {
+    display: grid;
+    justify-items: end;
+    gap: 0.25rem;
+  }
+  & #roster li {
+    max-width: 100%;
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--veil);
+    font-size: 0.95rem;
+  }
+  & #feed {
+    display: grid;
+    justify-items: end;
+    margin-top: 0.5rem;
+  }
+  & #feed p {
+    margin: 0.12rem 0;
+    padding: 0.15rem 0.6rem;
+    border-radius: 0.5rem;
+    background: var(--veil);
+  }
+  & #gamecrowd {
+    text-align: right;
+  }
+  & #hint {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    bottom: 0.5rem;
+    translate: -50% 0;
+    width: max-content;
+    max-width: calc(100% - 1.8rem);
+    padding: 0.1rem 0.8rem;
+    border-radius: 0.6rem;
+    background: var(--veil);
+    font-size: 0.95rem;
+    pointer-events: none;
+  }
+  & #hint:empty {
+    background: none;
+  }
+  /* In the middle of what the bar leaves. */
+  & #end {
+    z-index: 2;
+    top: calc(50% + var(--over-top, 0px) / 2);
+  }
+}
+:where([data-screen='game']:not([data-tv]) #game) > aside {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--over-bar, 3.4rem) + 0.2rem);
+  right: 0.9rem;
+  width: var(--side, 13rem);
+  max-height: calc(100% - var(--over-bar, 3.4rem) - 3rem);
+  overflow: hidden;
+  pointer-events: none;
+}
+/* News has been read by then, and shouldn't stay over the game. */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-screen='game']:not([data-tv], [data-watching])) #feed p {
+    animation: old-news 0.6s 12s forwards;
+  }
+}
+@keyframes old-news {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (max-width: 860px) {
+  :where([data-screen='game']:not([data-tv])) {
+    & #feed {
+      display: none;
+    }
+    & #roster li {
+      font-size: 0.8rem;
+      padding: 0.1rem 0.45rem;
+    }
+  }
+  body:where([data-screen='game']:not([data-tv])) {
+    --side: 9.5rem;
+  }
+}
+@media (min-width: 861px) {
+  :where([data-screen='game']:not([data-tv])) #tools {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  [data-watching]:not([data-tv]) #roster li {
+    justify-self: stretch;
+    background: var(--veil);
+  }
+}

@@ -130,7 +130,7 @@ export class Scene {
     this.glances.set(i.id, next);
     return next;
   }
-  frame(w: World, view: View, dt: number, me: number) {
+  frame(w: World, view: View, dt: number, me: number, bar = 0) {
     const d = this.display, width = d.canvas.clientWidth, height = d.canvas.clientHeight, q = this.quality;
     if (!width || !height || d.lost) return;
     const limit = q.level === 'High' ? 1.75 : 1.25;
@@ -147,7 +147,7 @@ export class Scene {
     this.lot.panels(h, view.world.panels);
     const tail = w.truck.x, ty = h.truck.y;
     const pullback = view.phase === 'over' ? 1 : view.phase === 'away' && !quiet ? Math.max(0, 1 - view.left / 2.4) : 0;
-    const eye = this.camera.place(h, width, height, dt, mine, quiet ? 0 : tail - h.truck.x, pullback);
+    const eye = this.camera.place(h, width, height, dt, mine, quiet ? 0 : tail - h.truck.x, pullback, bar);
     this.cam.position.set(eye.x, eye.z, eye.y); this.cam.rotation.x = eye.pitch;
     if (!quiet) this.t += dt;
     const t = quiet ? 0 : this.t;

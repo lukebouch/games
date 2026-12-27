@@ -13,7 +13,6 @@
 /* Scores are in the game, so it gets the whole width. */
 [data-game='paintball'] #game {
   grid-template: minmax(0, 1fr) auto/minmax(0, 1fr);
-  padding: 0 0.5rem 0.5rem;
   gap: 0.2rem;
 }
 [data-game='paintball'] #game aside {
@@ -25,8 +24,25 @@
 [data-game='paintball']:not([data-watching]) #hint {
   display: none;
 }
-[data-game='paintball'] #bar {
-  padding-block: 0.45rem;
+/* The bar is there only while there is something to press. */
+[data-game='paintball']:not(.touch:not(.pad), [data-watching]) {
+  & .pb-menu {
+    top: calc(50% + var(--over-bar, 0px) / 2);
+    max-height: calc(96% - var(--over-bar, 0px));
+  }
+  & .pb-menu.pb-arrival {
+    top: var(--over-bar, 0px);
+    max-height: none;
+  }
+  &:has(.pb-menu:not([hidden])) :is(.pb-top, .pb-status, .pb-feed) {
+    display: none;
+  }
+  &[data-phase='match']:not(
+      :has(.pb-menu:not([hidden]), .pb-load:not([hidden]), #stage > .loading, #asks, #asking, #net)
+    )
+    #bar {
+    display: none;
+  }
 }
 [data-game='paintball'] #banner {
   z-index: 6;
@@ -1559,9 +1575,6 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     font-size: 0.8rem;
     min-height: 2rem;
     white-space: nowrap;
-  }
-  & #game {
-    padding: 0;
   }
 }
 @media (max-height: 500px) {

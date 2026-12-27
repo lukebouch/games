@@ -16,6 +16,7 @@ function frame(now: number, dt: number) {
 
 - `stage.ts`: `new Stage(into, label, { opaque?, cls? }?)` has `cv, g, w, h, dpr, begin(): boolean, pixels(), still(key, view, paint, name?)`. Put it in a box, not straight in a grid.
 - `view.ts`: `fitWorld(size, box, { room?, px?, turn?, most? }?): View`. `View` has `k, x, y, turned, apply(g, offset?), at(x, y, z?), world(point)`. `at` and `world` can be passed about on their own.
+  The canvas fills the window, with the bar, the players and the hint over its edges: `px: scaled(ctx.covered(s.cv), s.dpr)` keeps a board clear of them.
   `Camera` has `x, y, k, follow(to, dt, { rate?, zoom?, jump? }?), view(size), cut()`. `ahead(body, secs, most?)` looks ahead, `within(at, size, k, box)` keeps to the world. Games with their own projection can use just `follow`.
 - `motion.ts`: `still(): boolean` (live, so ask each time).
 - `smooth.ts`: `ease, glide, glideAngle, mix, mixAngle, mixPoint(a, b, f, jump?)`, and `Owed`: `tick()` in the tick, `frame(dt)` for seconds to carry on by. Correction smoothing is in kit/net.

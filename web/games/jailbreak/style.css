@@ -11,7 +11,7 @@
 }
 .ld-field {
   position: absolute;
-  inset: 0;
+  inset: var(--bleed, 0);
   touch-action: none;
   overflow: hidden;
 }
@@ -116,9 +116,9 @@
 /* Room for the result above and the buttons below. */
 [data-phase='ended'][data-game='jailbreak'] {
   & .kit-card {
-    top: 0.3rem;
+    top: calc(var(--over-top, 0px) + 0.3rem);
     translate: -50% 0;
-    max-height: calc(100% - 15rem);
+    max-height: calc(100% - var(--over-top, 0px) - 15rem);
   }
   & #end {
     top: auto;
@@ -155,23 +155,17 @@
     font-size: 0.78rem;
     white-space: nowrap;
   }
-  & #game {
-    grid-template: minmax(0, 1fr) auto/minmax(0, 1fr);
-    padding: 0 0.4rem 0.3rem;
-    gap: 0.2rem;
-  }
   & aside {
     display: none;
   }
   & #hint {
-    grid-row: 2;
     font-size: 0.8rem;
   }
 }
 .ld-click {
   position: absolute;
   left: 50%;
-  bottom: 1.2rem;
+  bottom: calc(var(--over-bottom, 0px) + 1.2rem);
   translate: -50% 0;
   z-index: 2;
   pointer-events: none;
@@ -187,7 +181,7 @@
 .ld-hud {
   position: absolute;
   left: 0.6rem;
-  top: 0.6rem;
+  top: calc(var(--over-top, 0px) + 0.6rem);
   z-index: 2;
   pointer-events: none;
   background: #1c1e22d9;
@@ -238,7 +232,7 @@
 .ld-hotbar {
   position: absolute;
   left: 50%;
-  bottom: 0.6rem;
+  bottom: calc(var(--over-bottom, 0px) + 0.6rem);
   translate: -50% 0;
   z-index: 2;
   display: flex;
@@ -288,7 +282,7 @@
 .ld-held {
   position: absolute;
   left: 50%;
-  bottom: 4.4rem;
+  bottom: calc(var(--over-bottom, 0px) + 4.4rem);
   translate: -50% 0;
   z-index: 2;
   pointer-events: none;
@@ -520,7 +514,7 @@
 .touch:not(.pad, [data-watching]) .ld-pads {
   position: absolute;
   right: 0.8rem;
-  bottom: 0.8rem;
+  bottom: calc(var(--over-bottom, 0px) + 0.8rem);
   z-index: 2;
   display: grid;
   grid-template-columns: 4.4rem 4.4rem;
@@ -545,7 +539,7 @@
 .touch:not(.pad, [data-watching]) .ld-hotbar {
   left: auto;
   right: 0.6rem;
-  top: 0.6rem;
+  top: calc(var(--over-top, 0px) + 0.6rem);
   bottom: auto;
   translate: none;
   pointer-events: auto;
@@ -555,11 +549,11 @@
   bottom: auto;
   left: auto;
   right: 0.8rem;
-  top: 4.8rem;
+  top: calc(var(--over-top, 0px) + 4.8rem);
   translate: none;
 }
 .touch:not(.pad, [data-watching]) .ld-toast {
-  top: 5.6rem;
+  top: calc(var(--over-top, 0px) + 5.6rem);
 }
 @media (max-width: 800px) {
   .touch:not(.pad, [data-watching]) .ld-hotbar .ld-slot {
@@ -575,16 +569,16 @@
   .touch:not(.pad, [data-watching]) .ld-hotbar {
     left: 50%;
     right: auto;
-    top: 8.4rem;
+    top: calc(var(--over-top, 0px) + 8.4rem);
     translate: -50% 0;
   }
   .touch:not(.pad, [data-watching]) .ld-held {
     left: 50%;
     right: auto;
-    top: 11.8rem;
+    top: calc(var(--over-top, 0px) + 11.8rem);
     translate: -50% 0;
   }
   .touch:not(.pad, [data-watching]) .ld-toast {
-    top: 13.4rem;
+    top: calc(var(--over-top, 0px) + 13.4rem);
   }
 }

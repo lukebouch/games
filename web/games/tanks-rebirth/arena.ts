@@ -105,10 +105,11 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
         ? [{ cell: r => nth(r.place) }, { name: true, cell: r => r.name }, { head: 'Wins', cell: r => r.wins }, { head: 'Kills', cell: r => r.kills }]
         : [{ cell: r => nth(r.place) }, { name: true, cell: r => r.name }, { head: 'Destroyed', cell: r => r.kills }],
     }),
-  }));
+  }), { cls: 'tr-results' });
 
   let snap: G.View | null = null;
   let seq = 0;
+  let hudTall = 0;
   let lastAim: number | null = null;
   let lastAimWorld: [number, number] | null = null;
 
@@ -201,7 +202,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
         over: m.mode === 0 ? `Mission ${m.mission} of ${m.total}` : `Round ${m.mission}`,
         name: m.title,
         tip: m.mode === 0
-          ? `${plural(m.enemiesLeft, 'enemy tank')} · ${m.lives >= 99 ? 'Infinite lives' : plural(m.lives, 'life')}`
+          ? `${plural(m.enemiesLeft, 'enemy tank')} · ${m.lives >= 99 ? 'Infinite lives' : plural(m.lives, 'life', 'lives')}`
           : 'Last tank standing wins the round!',
       });
     } else if (m.phase === 'clear') {
@@ -214,7 +215,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
       banner.show({
         over: 'Mission Failed',
         name: m.lives > 0 ? 'Try Again!' : 'Out of Lives',
-        tip: m.lives > 0 ? `${plural(m.lives, 'life')} remaining` : '',
+        tip: m.lives > 0 ? `${plural(m.lives, 'life', 'lives')} remaining` : '',
       });
     } else {
       banner.show(null);
@@ -281,7 +282,10 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
 
   function frame(_now: number, dt: number) {
     if (!snap) return;
-    world.render(snap, myId, lastAim, lastAimWorld, Math.min(dt, 0.05));
+    const covered = ctx.covered(cv);
+    // The line along the top is gone once the match is over, which shouldn't move the arena.
+    hudTall = ctx.stage.querySelector<HTMLElement>('.tr-hud-bar')?.offsetHeight || hudTall;
+    world.render(snap, myId, lastAim, lastAimWorld, Math.min(dt, 0.05), { ...covered, top: covered.top + hudTall + 6 });
   }
 
   signal.addEventListener('abort', () => {

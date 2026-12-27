@@ -1,7 +1,11 @@
 // 1:1 3D scene for Tanks Rebirth: loads the real TanksRebirth FBX models and PNG textures
-// (with instant fallback geometry while FBX assets stream in) plus POV camera toggle.
+// (with instant fallback geometry while FBX assets stream in). Seen from overhead without perspective, as in Wii Play's
+// Tanks, or from the player's own tank (POV).
 import {
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
   Color,
   CylinderGeometry,
   DirectionalLight,
@@ -10,6 +14,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  OrthographicCamera,
   PCFSoftShadowMap,
   PerspectiveCamera,
   Plane,
@@ -31,6 +36,7 @@ import { Display } from '../../kit/three/display.ts';
 import { Quality } from '../../kit/three/quality.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 import { COLORS } from '../../shared/protocol.ts';
+import type { Covered } from '../../shared/client/overlays.ts';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { makeGrid, type GridMap } from './levels.ts';
@@ -83,6 +89,62 @@ type TreadMark = {
   maxLife: number;
 };
 
+/** How far down the overhead camera looks, from level: steep enough to be a plan, with the blocks' fronts still showing. */
+const PITCH = (66 * Math.PI) / 180;
+const PITCH_SIN = Math.sin(PITCH), PITCH_COS = Math.cos(PITCH);
+/** What the overhead camera keeps in view, in cells: the arena and its walls. */
+const VIEW_HALF_W = G.W / 2 + 1.15;
+const VIEW_TOP = (G.H / 2 + 1.15) * PITCH_SIN + 2.2 * PITCH_COS;
+const VIEW_BOTTOM = -(G.H / 2 + 1.15) * PITCH_SIN;
+
+/** The models' units: a block is 35 wide, and the arena inside the walls 840 by 665. */
+const BLOCK_SCALE = 1 / 35;
+const FIELD_X = G.W / 840, FIELD_Z = G.H / 665;
+/** block_stack.fbx is a pile 140 tall, of whole blocks with half ones between. How much of its top each height shows. */
+const STACK_TALL = 140;
+const STACKS = [35, 52.5, 87.5];
+/** The parts of outer_bounds.fbx, and the picture on each. Its painted shadows are left out, as ours are cast. */
+const BOUNDS: Record<string, string> = {
+  Field: 'floor_face.png',
+  Floor: 'floor_lower.png',
+  Border: 'block_other_c.png',
+  Block_Other_A: 'block_other_a.png',
+  Block_Other_B: 'block_other_b.png',
+  Block_Other_C: 'block_other_c.png',
+};
+
+/** How far the walls are drawn from where they are, in cells. */
+const WALL_GAP = 0.12;
+
+/** Takes the tall blocks along the near wall down to the rest, as they would hide the row behind them. */
+function lowerNearWall(shape: BufferGeometry) {
+  const pos = shape.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getZ(i) > 300 && pos.getY(i) > 35) pos.setY(i, 35 + (pos.getY(i) - 35) * 0.1);
+  }
+}
+
+/** The top `shown` of the pile of blocks, standing on the floor, in cells. */
+function stackTop(pile: BufferGeometry, shown: number): BufferGeometry {
+  const from = pile.index ? pile.toNonIndexed() : pile;
+  const pos = from.getAttribute('position');
+  const cut = STACK_TALL - shown;
+  const keep: number[] = [];
+  for (let i = 0; i < pos.count; i += 3) {
+    if ((pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3 > cut) keep.push(i, i + 1, i + 2);
+  }
+  const out = new BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = from.getAttribute(name);
+    const to = new BufferAttribute(new Float32Array(keep.length * a.itemSize), a.itemSize);
+    keep.forEach((v, i) => {
+      for (let k = 0; k < a.itemSize; k++) to.setComponent(i, k, a.getComponent(v, k));
+    });
+    out.setAttribute(name, to);
+  }
+  return out.translate(0, -cut, 0).scale(BLOCK_SCALE, BLOCK_SCALE, BLOCK_SCALE);
+}
+
 const UNIT_BOX = new BoxGeometry(1, 1, 1);
 const BARREL_GEO = new CylinderGeometry(0.068, 0.078, 0.62, 10);
 const SHELL_GEO = new CylinderGeometry(0.09, 0.1, 0.34, 8);
@@ -92,19 +154,27 @@ const PARTICLE_GEO = new SphereGeometry(0.16, 8, 6);
 const RING_GEO = new RingGeometry(0.18, 0.28, 20);
 const DOT_GEO = new SphereGeometry(0.065, 8, 6);
 const TREAD_GEO = new PlaneGeometry(0.28, 0.32);
+const HOLE_GEO = new CircleGeometry(0.44, 28);
+const HOLE_RIM_GEO = new RingGeometry(0.43, 0.49, 28);
 const SHADOW_GEO = new PlaneGeometry(0.95, 0.95);
 const MARK_PLANE_GEO = new PlaneGeometry(0.9, 0.9);
 const MARK_BAR_GEO = new BoxGeometry(0.76, 0.025, 0.14);
 
+/** The height shells fly at, which is where the pointer aims. */
+const AIM_Y = 0.52;
 const FBX_TANK_SCALE = 1 / 25; // Chassis is ~20x8x24 FBX units -> ~0.80x0.32x0.96m per 1.0m cell
 
 export class ArenaScene {
   private display: Display;
   private quality = new Quality();
   readonly scene = new Scene();
-  readonly cam = new PerspectiveCamera(42, 1, 0.15, 160);
-  private sun = new DirectionalLight('#fff4de', 2.2);
-  private sky = new HemisphereLight('#fff8eb', '#6e5842', 1.35);
+  /** Looks down on the whole arena. */
+  private over = new OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+  /** Rides on the player's tank. */
+  private rider = new PerspectiveCamera(65, 1, 0.15, 160);
+  private cam: OrthographicCamera | PerspectiveCamera = this.over;
+  private sun = new DirectionalLight('#fff6e6', 2.0);
+  private sky = new HemisphereLight('#ffffff', '#b0895c', 1.3);
 
   private texLoader = new TextureLoader();
   private fbxLoader = new FBXLoader();
@@ -113,7 +183,8 @@ export class ArenaScene {
 
   private woodMat: MeshLambertMaterial;
   private corkMat: MeshLambertMaterial;
-  private holeMat: MeshLambertMaterial;
+  private holeMat: MeshBasicMaterial;
+  private holeRimMat: MeshBasicMaterial;
   private tpMats: [MeshLambertMaterial, MeshLambertMaterial];
   private footprintTex: Texture | null = null;
   private shadowTex: Texture | null = null;
@@ -121,6 +192,10 @@ export class ArenaScene {
 
   private blocksGroup = new Group();
   private blocksSig = '';
+  /** The original blocks by height, once they have loaded. */
+  private stacks: BufferGeometry[] = [];
+  /** Stands in for the arena until its model has loaded. */
+  private table = new Group();
   private grid: GridMap = new Map();
 
   private tanks = new Map<number, TankRig>();
@@ -133,9 +208,11 @@ export class ArenaScene {
   private treads: TreadMark[] = [];
   private aimDots: Mesh[] = [];
   private aimRing: Mesh;
+  /** In the player's own colour, as white is lost on the floor. */
+  private aimMat = new MeshBasicMaterial({ transparent: true, opacity: 0.85 });
 
   private raycaster = new Raycaster();
-  private aimPlane = new Plane(new Vector3(0, 1, 0), -0.52);
+  private aimPlane = new Plane(new Vector3(0, 1, 0), -AIM_Y);
   private hitPt = new Vector3();
   private ndc = new Vector2();
 
@@ -153,12 +230,12 @@ export class ArenaScene {
     s.shadow.mapSize.set(2048, 2048);
     s.shadow.bias = -0.0005;
     s.shadow.normalBias = 0.025;
-    s.position.set(G.W * 0.5 + 11, 24, G.H * 0.5 + 9);
+    s.position.set(G.W * 0.5 + 7, 24, G.H * 0.5 - 7);
     s.target.position.set(G.W * 0.5, 0, G.H * 0.5);
     Object.assign(s.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14, near: 4, far: 58 });
 
     this.scene.background = new Color('#261c14');
-    this.scene.add(s, s.target, this.sky, this.cam);
+    this.scene.add(s, s.target, this.sky, this.table);
 
     const woodTex = this.loadTex(INGAME_TEX_URLS, 'block.1.png');
     const corkTex = this.loadTex(INGAME_TEX_URLS, 'block.2.png');
@@ -167,9 +244,10 @@ export class ArenaScene {
     this.shadowTex = this.loadTex(MISC_TEX_URLS, 'tank_shadow.png');
     this.deathMarkTex = this.loadTex(MISC_TEX_URLS, 'deathmark_white.png');
 
-    this.woodMat = new MeshLambertMaterial({ color: '#d4a36a', map: woodTex ?? undefined });
-    this.corkMat = new MeshLambertMaterial({ color: '#e2c99e', map: corkTex ?? undefined });
-    this.holeMat = new MeshLambertMaterial({ color: '#1b140e' });
+    this.woodMat = new MeshLambertMaterial({ map: woodTex ?? undefined });
+    this.corkMat = new MeshLambertMaterial({ map: corkTex ?? undefined });
+    this.holeMat = new MeshBasicMaterial({ color: '#2a1c10' });
+    this.holeRimMat = new MeshBasicMaterial({ color: '#a87a45' });
     this.tpMats = [
       new MeshLambertMaterial({ color: '#29d3e8', emissive: '#0c525c', map: tpTex ?? undefined }),
       new MeshLambertMaterial({ color: '#e65ce0', emissive: '#591657', map: tpTex ?? undefined }),
@@ -178,14 +256,13 @@ export class ArenaScene {
     this.buildTable();
     this.scene.add(this.blocksGroup, this.marksGroup);
 
-    const dotMat = new MeshBasicMaterial({ color: '#fff8d6', transparent: true, opacity: 0.78 });
     for (let i = 0; i < 24; i++) {
-      const m = new Mesh(DOT_GEO, dotMat);
+      const m = new Mesh(DOT_GEO, this.aimMat);
       m.visible = false;
       this.scene.add(m);
       this.aimDots.push(m);
     }
-    this.aimRing = new Mesh(RING_GEO, new MeshBasicMaterial({ color: '#ffe57f', transparent: true, opacity: 0.85 }));
+    this.aimRing = new Mesh(RING_GEO, this.aimMat);
     this.aimRing.rotation.x = -Math.PI / 2;
     this.aimRing.visible = false;
     this.scene.add(this.aimRing);
@@ -211,7 +288,7 @@ export class ArenaScene {
       this.fbxLoader.load(url, g => resolve(g), undefined, () => resolve(null));
     });
 
-    const names = ['tank_p.fbx', 'tank_e.fbx', 'bullet.fbx', 'mine.fbx', 'armor.fbx'];
+    const names = ['tank_p.fbx', 'tank_e.fbx', 'bullet.fbx', 'mine.fbx', 'armor.fbx', 'block_stack.fbx', 'outer_bounds.fbx'];
     const loaded = await Promise.all(names.map(loadOne));
     for (let i = 0; i < names.length; i++) {
       if (loaded[i]) this.templates.set(names[i], loaded[i]!);
@@ -220,35 +297,71 @@ export class ArenaScene {
     for (const rig of this.tanks.values()) {
       if (!rig.fbxLoaded) this.upgradeTankToFbx(rig);
     }
+    this.templates.get('block_stack.fbx')?.traverse(o => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.updateWorldMatrix(true, false);
+      const pile = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      this.stacks = STACKS.map(shown => stackTop(pile, shown));
+      this.blocksSig = ''; // so that they are built again
+    });
+    this.buildBounds();
+  }
+
+  /** The original arena: its floor, and the walls of toy blocks around it. */
+  private buildBounds() {
+    const tmpl = this.templates.get('outer_bounds.fbx');
+    if (!tmpl) return;
+    const arena = new Group();
+    arena.position.set(G.W / 2, 0, G.H / 2);
+    tmpl.traverse(o => {
+      const m = o as Mesh;
+      const picture = BOUNDS[m.name];
+      if (!m.isMesh || !picture) return;
+      m.updateWorldMatrix(true, false);
+      const map = this.loadTex(INGAME_TEX_URLS, picture);
+      if (map) map.wrapS = map.wrapT = RepeatWrapping;
+      const ground = m.name === 'Field' || m.name === 'Floor';
+      const shape = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      if (!ground) lowerNearWall(shape);
+      shape.scale(FIELD_X, FIELD_X, FIELD_Z);
+      // Tanks are drawn a little wider than they are to drive, so the walls stand back to not cut into them.
+      if (!ground) shape.scale(1 + WALL_GAP / (G.W / 2), 1, 1 + WALL_GAP / (G.H / 2));
+      const part = new Mesh(shape, new MeshLambertMaterial({ map }));
+      if (m.name === 'Floor') part.position.y = -0.02; // it runs on under the field
+      part.castShadow = !ground;
+      part.receiveShadow = true;
+      arena.add(part);
+    });
+    this.scene.remove(this.table);
+    this.scene.add(arena);
   }
 
   private buildTable() {
     const floorTex = this.loadTex(INGAME_TEX_URLS, 'floor_face.png');
     if (floorTex) {
       floorTex.wrapS = floorTex.wrapT = RepeatWrapping;
-      floorTex.repeat.set(1, 1);
     }
     const floor = new Mesh(
       new PlaneGeometry(G.W, G.H),
-      new MeshLambertMaterial({ color: '#e8cfa6', map: floorTex ?? undefined }),
+      new MeshLambertMaterial({ map: floorTex ?? undefined }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(G.W / 2, 0, G.H / 2);
     floor.receiveShadow = true;
-    this.scene.add(floor);
+    this.table.add(floor);
 
-    const lowerTex = this.loadTex(INGAME_TEX_URLS, 'floor_lower.png');
     const apron = new Mesh(
-      new PlaneGeometry(G.W + 20, G.H + 20),
-      new MeshLambertMaterial({ color: '#5c432c', map: lowerTex ?? undefined }),
+      new PlaneGeometry(G.W + 200, G.H + 200),
+      new MeshLambertMaterial({ color: '#8a6a45' }),
     );
     apron.rotation.x = -Math.PI / 2;
     apron.position.set(G.W / 2, -0.35, G.H / 2);
     this.scene.add(apron);
 
     const frameTex = this.loadTex(INGAME_TEX_URLS, 'block_other_a.png');
-    const frameMat = new MeshLambertMaterial({ color: '#8f6339', map: frameTex ?? undefined });
-    const trimMat = new MeshLambertMaterial({ color: '#5c3c20' });
+    const frameMat = new MeshLambertMaterial({ map: frameTex ?? undefined });
+    const trimMat = new MeshLambertMaterial({ color: '#c99a5e' });
     const rails: [number, number, number, number, number][] = [
       [G.W / 2, -0.45, G.W + 1.8, 0.9, 0.9],
       [G.W / 2, G.H + 0.45, G.W + 1.8, 0.9, 0.9],
@@ -261,12 +374,12 @@ export class ArenaScene {
       rail.position.set(x, h / 2 - 0.05, z);
       rail.castShadow = true;
       rail.receiveShadow = true;
-      this.scene.add(rail);
+      this.table.add(rail);
 
       const cap = new Mesh(UNIT_BOX, trimMat);
       cap.scale.set(w + 0.04, 0.08, d + 0.04);
       cap.position.set(x, h - 0.04, z);
-      this.scene.add(cap);
+      this.table.add(cap);
     }
   }
 
@@ -278,18 +391,25 @@ export class ArenaScene {
       const cx = b.c + 0.5;
       const cz = b.r + 0.5;
       if (b.t === 'wood' || b.t === 'cork') {
-        const h = Math.max(1, b.h) * 0.68;
-        const m = new Mesh(UNIT_BOX, b.t === 'wood' ? this.woodMat : this.corkMat);
-        m.scale.set(0.98, h, 0.98);
-        m.position.set(cx, h / 2, cz);
+        const step = Math.min(STACKS.length, Math.max(1, b.h)) - 1;
+        const pile = this.stacks[step];
+        const m = new Mesh(pile ?? UNIT_BOX, b.t === 'wood' ? this.woodMat : this.corkMat);
+        if (pile) m.position.set(cx, 0, cz);
+        else {
+          const h = STACKS[step] * BLOCK_SCALE;
+          m.scale.set(0.98, h, 0.98);
+          m.position.set(cx, h / 2, cz);
+        }
         m.castShadow = true;
         m.receiveShadow = true;
         this.blocksGroup.add(m);
       } else if (b.t === 'hole') {
-        const pit = new Mesh(UNIT_BOX, this.holeMat);
-        pit.scale.set(0.92, 0.04, 0.92);
-        pit.position.set(cx, 0.01, cz);
-        this.blocksGroup.add(pit);
+        for (const [geo, mat] of [[HOLE_GEO, this.holeMat], [HOLE_RIM_GEO, this.holeRimMat]] as const) {
+          const pit = new Mesh(geo, mat);
+          pit.rotation.x = -Math.PI / 2;
+          pit.position.set(cx, 0.018, cz);
+          this.blocksGroup.add(pit);
+        }
       } else if (b.t === 'tp') {
         const mat = this.tpMats[(b.tp ?? 1) === 2 ? 1 : 0];
         const pad = new Mesh(MINE_BASE_GEO, mat);
@@ -525,6 +645,27 @@ export class ArenaScene {
     }
   }
 
+  /** Fits the arena and its walls to what isn't `covered` of a `w` by `h` picture. */
+  private lookDown(w: number, h: number, covered: Covered, sx: number, sy: number) {
+    const cam = this.over;
+    const wide = Math.max(1, w - covered.left - covered.right);
+    const tall = Math.max(1, h - covered.top - covered.bottom);
+    const cells = Math.max((VIEW_HALF_W * 2) / wide, (VIEW_TOP - VIEW_BOTTOM) / tall); // to a pixel
+    // In the middle of the window if it can be, and otherwise only as far over as clears what is at the sides.
+    const half = VIEW_HALF_W / cells;
+    const across = Math.max(covered.left + half, Math.min(w - covered.right - half, w / 2));
+    const down = covered.top + tall / 2;
+    cam.left = -across * cells;
+    cam.right = cam.left + w * cells;
+    cam.top = (VIEW_TOP + VIEW_BOTTOM) / 2 + down * cells;
+    cam.bottom = cam.top - h * cells;
+    cam.updateProjectionMatrix();
+    const x = G.W / 2 + sx, z = G.H / 2 + sy;
+    cam.position.set(x, 50 * PITCH_SIN, z + 50 * PITCH_COS);
+    cam.lookAt(x, 0, z);
+    cam.updateMatrixWorld();
+  }
+
   screenToBoard(px: number, py: number, w: number, h: number): [number, number] | null {
     if (w <= 0 || h <= 0) return null;
     this.ndc.set((px / w) * 2 - 1, -(py / h) * 2 + 1);
@@ -539,13 +680,14 @@ export class ArenaScene {
     aimAngle: number | null,
     aimWorld: [number, number] | null,
     dt: number,
+    covered: Covered,
   ) {
     this.time += dt;
     const canvas = this.display.canvas;
     const w = canvas.clientWidth || 640;
     const h = canvas.clientHeight || 420;
     this.quality.frame(dt, 'Auto', saving(), window.devicePixelRatio || 1);
-    this.display.fit(w, h, this.quality.ratio, this.cam);
+    this.display.fit(w, h, this.quality.ratio, this.rider);
 
     const sx = (Math.random() - 0.5) * this.shake * 0.45;
     const sy = (Math.random() - 0.5) * this.shake * 0.45;
@@ -556,17 +698,12 @@ export class ArenaScene {
       // First-Person POV Mode (TanksRebirth POV modifier / V toggle)
       const look = aimAngle ?? me.turret;
       const back = 0.25;
-      this.cam.fov = 65;
-      this.cam.updateProjectionMatrix();
+      this.cam = this.rider;
       this.cam.position.set(me.x - Math.cos(look) * back + sx * 0.3, 0.95 + sy * 0.2, me.y - Math.sin(look) * back);
       this.cam.lookAt(me.x + Math.cos(look) * 8, 0.65, me.y + Math.sin(look) * 8);
     } else {
-      const aspect = Math.max(0.5, w / Math.max(1, h));
-      const zoom = aspect < 1.35 ? 1.35 / aspect : 1;
-      this.cam.fov = 42;
-      this.cam.updateProjectionMatrix();
-      this.cam.position.set(G.W / 2 + sx, 19.6 * zoom + sy, G.H + 7.6 * zoom);
-      this.cam.lookAt(G.W / 2, 0, G.H / 2 + 0.55);
+      this.cam = this.over;
+      this.lookDown(w, h, covered, sx, sy);
     }
 
     const sig = `${view.mission}:${view.blocks.length}`;
@@ -769,6 +906,7 @@ export class ArenaScene {
     if (me && view.phase === 'play' && aimAngle !== null) {
       const m = P.muzzlePoint(me.x, me.y, aimAngle, this.grid);
       const pts = m ? P.traceShot(m[0], m[1], aimAngle, P.PLAYER_RICOCHETS, this.grid, 11, 0.16) : [];
+      this.aimMat.color.set(COLORS[me.color] ?? '#3fa7e0');
       let placed = 0;
       for (let seg = 1; seg < pts.length && placed < this.aimDots.length; seg++) {
         const [ax, ay] = pts[seg - 1], [bx, by] = pts[seg];
@@ -782,7 +920,7 @@ export class ArenaScene {
       }
       for (let i = placed; i < this.aimDots.length; i++) this.aimDots[i].visible = false;
       if (aimWorld && !this.pov) {
-        this.aimRing.position.set(aimWorld[0], 0.08, aimWorld[1]);
+        this.aimRing.position.set(aimWorld[0], AIM_Y, aimWorld[1]);
         this.aimRing.visible = true;
       } else {
         this.aimRing.visible = false;

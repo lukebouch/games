@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ease } from '../canvas/battery.ts';
 import { Quality, drawing, type Lighting } from './quality.ts';
 
 function run(q: Quality, fps: number, seconds: number, setting: Lighting = 'Auto', saver = false) {
@@ -174,4 +175,18 @@ test('going from Ultra to High starts judging it afresh', () => {
   q.above = undefined;
   play(q, 5, 60, 1);
   assert.equal(q.slow, false);
+});
+
+test('eased by an admin, it draws as cheaply as it can whatever was chosen, and goes back after', () => {
+  const q = new Quality();
+  run(q, 60, 2, 'High');
+  try {
+    ease(true);
+    run(q, 60, 10, 'High');
+    assert.deepEqual([q.level, q.ratio], ['Low', 1]);
+  } finally {
+    ease(false);
+  }
+  run(q, 60, 1, 'High');
+  assert.deepEqual([q.level, q.ratio], ['High', 1.75]);
 });

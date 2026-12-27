@@ -1,6 +1,6 @@
 // What surrounds a game on screen.
 import { COLORS, type RoomView } from '../protocol.ts';
-import { blocked, runs } from './facts.ts';
+import { benched, blocked, runs, sitting } from './facts.ts';
 import { TalkMark } from './call.tsx';
 import type { GameContext } from './game.ts';
 import { gameOf } from './games.ts';
@@ -13,7 +13,7 @@ export function Roster({ s, v, room, marks }: { s: Session; v: Voice; room: Room
     <>
       {room.players.map(p => {
         const mark = marks.get(p.id);
-        const note = p.connected ? mark?.note : 'away';
+        const note = p.connected ? (mark?.note ?? (benched(room, p.id) ? 'watching' : undefined)) : 'away';
         return (
           <li
             key={p.id}
@@ -58,16 +58,13 @@ export function Journal({ room }: { room: RoomView }) {
 }
 export function End({ s, room }: { s: Session; room: RoomView }) {
   const host = runs({ room, id: s.id, admin: s.admin });
+  const g = gameOf(room.game);
+  const turns = !s.quick && g && sitting(room, g.info);
   return (
     <>
       <h2 id="champ">{room.result ?? ''}</h2>
       <div id="endbtns" hidden={!host}>
-        <button
-          id="rematch"
-          class="go"
-          disabled={!!blocked(room, gameOf(room.game)?.info)}
-          onClick={() => s.send({ t: 'start' })}
-        >
+        <button id="rematch" class="go" disabled={!!blocked(room, g?.info)} onClick={() => s.send({ t: 'start' })}>
           Rematch
         </button>
         <button id="again" onClick={() => s.send({ t: 'setup' })}>
@@ -77,6 +74,7 @@ export function End({ s, room }: { s: Session; room: RoomView }) {
           Choose another game
         </button>
       </div>
+      {turns && <p id="endturns">{turns}</p>}
       <p id="endwait" hidden={host}>
         {room.next
           ? `${room.next.label} · Starts in ${room.next.seconds}s`

@@ -1,5 +1,5 @@
 // What follows from what the server says about a room.
-import { applies, type GameInfo, type RoomView } from '../protocol.ts';
+import { seatsFor, type GameInfo, type RoomView } from '../protocol.ts';
 
 type In = { room: RoomView; id: number; admin: boolean };
 /**
@@ -8,23 +8,20 @@ type In = { room: RoomView; id: number; admin: boolean };
 export const runs = ({ room, id, admin }: In) => !!room.host && (room.host === id || admin);
 export const hostName = (r: RoomView) => r.players.find(p => p.id === r.host)?.name ?? 'the host';
 export const headcount = (r: RoomView) => r.players.filter(p => p.connected).length;
-/**
- * Why this many people can't play it, if they can't. Once it is the room's game, a choice in its settings may seat
- * fewer.
- */
+/** Why this many people can't play it, if they can't. More than it seats take turns: see sitting. */
 export function blocked(r: RoomView, g: GameInfo | undefined) {
   if (!g) return '';
-  const [min, max] = g.players;
-  const n = headcount(r);
-  if (n < min) return `Needs ${min} players`;
-  if (n > max) return `Only fits ${max} players`;
-  if (r.game !== g.id) return '';
-  for (const [k, { options }] of Object.entries(g.settings)) {
-    if (!applies(g.settings, r.settings, k)) continue;
-    const [, words, most] = options.find(o => o[0] === r.settings[k]) ?? [];
-    if (most !== undefined && n > most) return `${words} only fits ${most} players`;
-  }
-  return '';
+  const [min] = g.players;
+  return headcount(r) < min ? `Needs ${min} players` : '';
+}
+/**
+ * What happens to those who don't get a seat, if there are more people than it seats. Once it is the room's game, a
+ * choice in its settings may seat fewer.
+ */
+export function sitting(r: RoomView, g: GameInfo) {
+  const seats = r.game === g.id ? seatsFor(g, r.settings) : g.players[1];
+  const over = headcount(r) - seats;
+  return over > 0 ? `Seats ${seats}, so ${over} will watch. Whoever watched goes first next match.` : '';
 }
 /** Whether they are in the room but have no seat in its match, so only watch it. */
 export const benched = (r: RoomView, id: number) => !!r.seated && !r.seated.includes(id);

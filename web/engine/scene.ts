@@ -1,6 +1,6 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
 import { type BufferGeometry, PerspectiveCamera, Points, Scene, type WebGLRenderer } from 'three';
-import { saving } from '../kit/canvas/battery.ts';
+import { easing, saving } from '../kit/canvas/battery.ts';
 import { still } from '../kit/canvas/motion.ts';
 import type { Boxes } from '../kit/three/boxes.ts';
 import { type Level, Quality } from '../kit/three/quality.ts';
@@ -65,7 +65,7 @@ export class Field {
   readonly shades: Boxes;
   /** Heat seen through leaves with the binoculars, drawn over whatever is in front. */
   readonly ghosts: Boxes;
-  lighting: Lighting;
+  private chosen: Lighting;
   lost = false;
   hearScenery?: SceneryCue;
   private readonly batches: Batches;
@@ -101,7 +101,7 @@ export class Field {
     canvas: HTMLCanvasElement,
     { name, lighting = 'Auto', sides = [], hands = 160, watery = false, daylight }: FieldOptions,
   ) {
-    this.lighting = lighting;
+    this.chosen = lighting;
     this.daylightOf = daylight;
     const { scene, near, cam, outlook } = this;
     const gl = (this.gl = fieldRenderer(canvas, name, {
@@ -168,6 +168,14 @@ export class Field {
    */
   get under() {
     return !!this.waters.sea?.under;
+  }
+
+  /** The lighting drawn: what the player chose, unless an admin had it lowered for them. */
+  get lighting(): Lighting {
+    return easing() ? 'Low' : this.chosen;
+  }
+  set lighting(l: Lighting) {
+    this.chosen = l;
   }
 
   /**

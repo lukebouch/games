@@ -45,11 +45,11 @@ function Fields({
             {label}
             <select value={String(now[k])} disabled={!host} onChange={e => set(k, Number(e.currentTarget.value))}>
               {options.map(o => {
-                // Too small for everyone here. Still shown if chosen, so the host can see why they can't start.
+                // Too small for everyone here, so some of them would watch.
                 const small = tooFew(o, n);
                 return (
-                  <option key={o[0]} value={String(o[0])} disabled={small}>
-                    {small ? `${o[1]} (fits ${o[2]})` : o[1]}
+                  <option key={o[0]} value={String(o[0])}>
+                    {small ? `${o[1]} (seats ${o[2]})` : o[1]}
                   </option>
                 );
               })}
@@ -139,11 +139,11 @@ function First({ s, room, g: { info, first } }: In & { g: Manifest }) {
             type="button"
             aria-pressed={on ? 'true' : 'false'}
             autofocus={on}
-            disabled={!host || (small && !on)}
+            disabled={!host}
             onClick={() => choose(s, info, k, o[0])}
           >
             <b>{o[1]}</b>
-            <span>{small ? `Fits ${o[2]} players` : about[o[0]]}</span>
+            <span>{small ? `Seats ${o[2]}, the rest watch` : about[o[0]]}</span>
           </button>
         );
       })}

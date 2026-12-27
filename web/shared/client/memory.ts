@@ -29,6 +29,8 @@ export const names = {
       return '';
     }
   },
+  /** For this tab alone, as when an admin changed it. */
+  setHere: (n: string) => save('name', n),
   set: (n: string) => {
     save('name', n);
     try {

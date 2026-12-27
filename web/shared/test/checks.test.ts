@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserOf, held, issuesOf, micProblem, micSteps, type Found } from '../client/checks.ts';
+import { browserOf, held, issuesIn, issuesOf, micProblem, micSteps, summary, type Found } from '../client/checks.ts';
 
 const CHROME =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
@@ -65,4 +65,22 @@ test('each way a microphone can fail has its own way to put it right', () => {
   assert.equal(micProblem('NotReadableError'), 'busy');
   assert.equal(micSteps('quiet', 'Edge').address, 'edge://settings/content/microphone');
   assert.equal(micSteps('quiet', 'Safari').address, undefined);
+});
+
+test('an admin is told enough to see the same issues, but for the connection, which they had to have', () => {
+  const kind = browserOf(CHROME);
+  const software = { gpu: 'llvmpipe', webgl2: true, slow: false };
+  for (const more of [
+    {},
+    { graphics: software, micBlocked: true },
+    { graphics: { webgl2: false, slow: false } },
+    { gaps: Array(45).fill(33.3) },
+  ] as Found[]) {
+    const all = { ...good, ...more };
+    assert.deepEqual(issuesIn(summary(all, kind)), issuesOf(all, kind));
+  }
+  assert.deepEqual(
+    issuesIn(summary({}, 'app')).map(i => i.id),
+    ['app'],
+  );
 });

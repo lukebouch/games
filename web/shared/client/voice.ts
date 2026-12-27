@@ -1,7 +1,7 @@
 // The room's voice call. Browsers talk straight to each other (WebRTC); the server only introduces them, and no sound
 // passes through it. Where they can't reach each other, a relay passes the sound on, still encrypted, if the server has
 // one (shared/server/relay.ts).
-import type { ClientMsg, Person, Relay, RoomView } from '../protocol.ts';
+import type { ClientMsg, Person, Relay, RoomView, VoiceLink } from '../protocol.ts';
 import type { Hearing } from './game.ts';
 import { recentCall } from './memory.ts';
 import { gainOf } from './volume.ts';
@@ -12,6 +12,12 @@ import { report, reportError } from './report.ts';
 export const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const servers = (relay?: Relay): RTCIceServer[] => (relay ? [...ICE, relay] : ICE);
 const RETRY = 10;
+/** Seconds between telling the server how the call goes, and before the first time. */
+const REPORT = 5;
+const FIRST_REPORT = 2;
+/** The quietest a working microphone gets. One switched off, or the wrong one, gives nothing at all. */
+const DEAD_QUIET = 0.0001;
+const WAYS: Record<string, string> = { host: 'h', srflx: 's', prflx: 'p', relay: 'r' };
 /** From 0 to 1. Anything louder is somebody speaking. */
 export const LOUD = 0.02;
 const HOLD = 0.35; // seconds, as is RETRY
@@ -83,6 +89,19 @@ function amp(mixer: AudioContext, stream: MediaStream): Amp {
   from.connect(high).connect(low).connect(shape).connect(radio).connect(muffle);
   muffle.connect(pan).connect(gain).connect(mixer.destination);
   return { from, plain, radio, muffle, pan, gain, all: [from, plain, radio, muffle, low, high, shape, pan, gain] };
+}
+
+/** The pair of addresses that a connection goes between, if it has settled on one. */
+function pairIn(stats: RTCStatsReport): any {
+  let pair: any;
+  stats.forEach(s => {
+    if (s.type === 'transport' && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId);
+  });
+  if (!pair)
+    stats.forEach(s => {
+      if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s;
+    });
+  return pair;
 }
 
 /** The connection to one other person, for as long as both of their calls last. */
@@ -251,18 +270,43 @@ class Peer {
     if (outcome === 'failed') return report('voice', 'peer', outcome, { detail });
     void this.route().then(route => report('voice', 'peer', outcome, { detail: { ...detail, ...route } }));
   }
+  /** What was counted when it was last measured. */
+  private counted = { got: 0, lost: 0 };
+  /** How it goes, for an admin to see. */
+  async measure(id: number): Promise<VoiceLink> {
+    const off: VoiceLink = [id, this.lost ? 2 : 0, '??', -1, 0, 0];
+    if (!this.connected) return off;
+    try {
+      const stats = await this.pc.getStats();
+      const pair = pairIn(stats);
+      const way = (c: unknown) => WAYS[stats.get(c as string)?.candidateType] ?? '?';
+      const now = { got: 0, lost: 0 };
+      stats.forEach(s => {
+        if (s.type !== 'inbound-rtp') return;
+        now.got += s.packetsReceived ?? 0;
+        now.lost += Math.max(0, s.packetsLost ?? 0);
+      });
+      const got = Math.max(0, now.got - this.counted.got);
+      const lost = Math.max(0, now.lost - this.counted.lost);
+      this.counted = now;
+      const rtt = pair?.currentRoundTripTime;
+      return [
+        id,
+        1,
+        way(pair?.localCandidateId) + way(pair?.remoteCandidateId),
+        typeof rtt === 'number' ? Math.min(60_000, Math.round(rtt * 1000)) : -1,
+        got + lost ? Math.round((lost / (got + lost)) * 1000) / 10 : 0,
+        got ? 1 : 0,
+      ];
+    } catch {
+      return off;
+    }
+  }
   /** Which kinds of address the call goes between. */
   private async route(): Promise<{ via?: string }> {
     try {
       const stats = await this.pc.getStats();
-      let pair: any;
-      stats.forEach(s => {
-        if (s.type === 'transport' && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId);
-      });
-      if (!pair)
-        stats.forEach(s => {
-          if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s;
-        });
+      const pair = pairIn(stats);
       const kind = (id: unknown) => stats.get(id as string)?.candidateType ?? '?';
       return pair ? { via: `${kind(pair.localCandidateId)}-${kind(pair.remoteCandidateId)}` } : {};
     } catch {
@@ -319,6 +363,9 @@ export class Voice {
   private recent?: ReturnType<typeof recentCall>;
   private saved = 0;
   private spoke = -1;
+  /** When the server is next told how the call goes, and the loudest the microphone has been since the last time. */
+  private reportAt = 0;
+  private loudest = 0;
   private tries = 0;
   private timer = 0;
   private room: RoomView | null = null;
@@ -408,6 +455,19 @@ export class Voice {
     this.show();
     this.ports.changed();
   }
+  /** Leaves the call and joins it again, with the microphone opened afresh. Never unmutes them. */
+  redial() {
+    if (!this.on) return;
+    const { muted } = this;
+    this.leave();
+    void this.join(muted);
+  }
+  /** They go by another name in the room they are in, so that is what the call is remembered under. */
+  renamed(code: string, name: string) {
+    this.recent?.set();
+    this.recent = recentCall(code, name);
+    this.remember();
+  }
   toggleMute() {
     if (!this.on || this.listening || !this.mic) return;
     this.muted = !this.muted;
@@ -461,6 +521,8 @@ export class Voice {
     }
     this.drop();
     this.call = call;
+    this.reportAt = performance.now() / 1000 + FIRST_REPORT;
+    this.loudest = 0;
     this.remember();
     this.match();
   }
@@ -596,7 +658,9 @@ export class Voice {
     if (this.meter && !this.muted) {
       const { node, data } = this.meter;
       node.getFloatTimeDomainData(data);
-      if (Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length) > LOUD) {
+      const level = Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length);
+      this.loudest = Math.max(this.loudest, level);
+      if (level > LOUD) {
         this.spoke = now;
         this.ports.spoke();
       }
@@ -613,6 +677,23 @@ export class Voice {
       this.ports.changed();
     }
     this.show();
+    if (this.call && now >= this.reportAt) {
+      this.reportAt = now + REPORT;
+      void this.tellHow();
+    }
+  }
+  /** Tells the server how the call goes, for an admin to help with. Nothing of what is said. */
+  private async tellHow() {
+    const { call, meter, mixer, loudest } = this;
+    this.loudest = 0;
+    const peers = [...this.peers];
+    const blocked = (p: Peer) => p.connected && !!p.audio.srcObject && p.audio.paused;
+    const held = peers.some(([, p]) => blocked(p)) || mixer?.state === 'suspended';
+    // One whose meter isn't running says nothing.
+    const silent = !!this.mic && !this.muted && meter?.ctx.state === 'running' && loudest < DEAD_QUIET;
+    const links = await Promise.all(peers.map(([id, p]) => p.measure(id)));
+    if (call !== this.call) return;
+    this.ports.send({ t: 'voice', call, mic: !!this.mic, silent, held, relay: !!this.relay, links });
   }
   /**
    * Lights up whoever is speaking, wherever they are on the page. Straight to the page, as it changes too often to draw

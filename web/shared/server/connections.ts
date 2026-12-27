@@ -92,13 +92,13 @@ export class Connections {
     }
   }
 
-  /** Lets someone go who has done nothing in their room for too long. */
-  dismiss(room: Room, player: Player) {
+  /** Lets someone go: as they have done nothing in their room for too long, unless said otherwise. */
+  dismiss(room: Room, player: Player, code = INACTIVE, reason = 'inactive') {
     const ws = this.sockets.get(player);
     this.sockets.delete(player);
     if (ws) this.traffic?.leave(ws);
     room.leave(player, true);
-    ws?.close(INACTIVE, 'inactive');
+    ws?.close(code, reason);
   }
 
   sweep() {

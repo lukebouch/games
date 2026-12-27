@@ -1,6 +1,9 @@
 import { useState } from 'preact/hooks';
 import type { MatchSummary, Reading, RoomSummary } from '../../monitor.ts';
 import { Matches } from './Archive.tsx';
+import { PlayerCall } from './VoiceCall.tsx';
+import { issuesIn } from '../checks.ts';
+import { HelpPlayer } from './HelpPlayer.tsx';
 import { IssueList } from './Issues.tsx';
 import { MarkIssue } from './Mark.tsx';
 import { Performance } from './Performance.tsx';
@@ -54,7 +57,13 @@ function presence(room: RoomSummary, p: Reading) {
 }
 
 export const status = (room: RoomSummary, p: Reading) =>
-  [p.id === room.host && 'Host', presence(room, p), p.voice && (p.muted ? 'Muted' : 'In call')]
+  [
+    p.id === room.host && 'Host',
+    presence(room, p),
+    p.asking && 'Asking to join call',
+    p.voice && (p.muted ? 'Muted' : 'In call'),
+    ...(p.checked ? issuesIn(p.checked).map(i => '⚠ ' + i.title) : []),
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -179,6 +188,8 @@ export function Player({ id, ...props }: RoomProps & { id: number }) {
       >
         {found.name ?? 'Player ' + id}
       </Title>
+      {p && <HelpPlayer key={id} room={room} p={p} />}
+      {p && <PlayerCall p={p} players={detail.players} />}
       {(score || link) && (
         <Section title="In the match" link={link}>
           {score && <Facts items={score.stats} />}

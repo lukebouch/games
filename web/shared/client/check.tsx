@@ -1,7 +1,7 @@
 // Looks this browser over on the front page and in the lobby, so that people can put it right while they wait rather
 // than once a game is on.
 import { render } from 'preact';
-import { browserOf, issuesOf, type Found, type Issue } from './checks.ts';
+import { browserOf, issuesOf, summary, type Found, type Issue } from './checks.ts';
 import { Copy } from './copy.tsx';
 import { probeGraphics } from './device.ts';
 import { $ } from './page.ts';
@@ -159,7 +159,23 @@ function Check({ s }: { s: Session }) {
     </section>
   );
 }
-const draw = () => render(<Check s={session} />, $('check'));
+function draw() {
+  render(<Check s={session} />, $('check'));
+  tell();
+}
+/** What the server was last told on this connection. */
+let told = '';
+/** On a new connection the server may know nothing of it. */
+export const untold = () => void (told = '');
+/** Tells the server of a player's browser, for an admin to help them with. */
+function tell() {
+  if (checking || !session.joined || session.spectating || session.quick || !session.connected) return;
+  const what = summary(found, kind);
+  const key = JSON.stringify(what);
+  if (key === told) return;
+  told = key;
+  session.send({ t: 'checked', ...what });
+}
 
 /** Up to date with whether they are in a room. The first time, it starts looking. */
 export function drawCheck(s: Session) {

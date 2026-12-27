@@ -445,6 +445,16 @@ function tell(room: Room, player: Player, message: Message) {
       return room.device(player, message.match, message);
     case 'tune':
       return room.tune(player, message.id, message.o);
+    case 'voice': {
+      const { t: _, ...state } = message;
+      player.line = state; // for an admin to see, and nobody else
+      return;
+    }
+    case 'checked': {
+      const { t: _, ...found } = message;
+      player.checked = found; // for an admin to see, and nobody else
+      return;
+    }
     case 'bench':
       return room.bench(player, message.match, message.map, message.parts);
   }

@@ -3,7 +3,7 @@ import { same } from '../../kit/ui/dom.ts';
 import { COLORS, type Person } from '../protocol.ts';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
-import { blocked, crowd, headcount, hostName, range } from './facts.ts';
+import { blocked, crowd, headcount, hostName, range, sitting } from './facts.ts';
 import type { Manifest } from './game.ts';
 import { games, partOf } from './games.ts';
 import { clear, teach } from './howto.tsx';
@@ -110,10 +110,11 @@ export function Pick({ s, room }: In) {
   };
   const cover = (g: Manifest) => {
     const why = blocked(room, g.info);
+    const turns = headcount(room) > g.info.players[1] ? ' · Take turns' : '';
     // One that doesn't fit still opens, to read how to play and set it up.
     return (
       <button key={g.info.id} class={why ? 'cover unfit' : 'cover'} disabled={!host} onClick={() => pick(g)}>
-        <Cover g={g} note={why || range(g.info.players)} />
+        <Cover g={g} note={why || range(g.info.players) + turns} />
       </button>
     );
   };
@@ -159,6 +160,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
   const { info } = g;
   const host = mayChange({ s, room });
   const why = blocked(room, info);
+  const turns = why ? '' : sitting(room, info);
   const key = same([room.settings, host]);
   const howto = useRef<HTMLElement>(null);
   const box = useRef<HTMLDialogElement>(null);
@@ -235,6 +237,11 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
           {host && why && (
             <p id="why" role="status">
               {why}
+            </p>
+          )}
+          {turns && (
+            <p id="turns" role="status">
+              {turns}
             </p>
           )}
         </div>

@@ -18,9 +18,9 @@ import type {
   Update,
 } from '../monitor.ts';
 import { highLatency, slowFrames } from '../monitor.ts';
-import { ROOM_SETTINGS, applies, type Setting, type Settings } from '../protocol.ts';
+import { ROOM_SETTINGS, applies, type Help, type Setting, type Settings } from '../protocol.ts';
 import type { Fields, Log } from './log.ts';
-import type { Room } from './room.ts';
+import { Room } from './room.ts';
 import type { Traffic } from './traffic.ts';
 
 type Rooms = Pick<ReadonlyMap<string, Room>, 'get' | 'size' | 'values'>;
@@ -224,6 +224,22 @@ export class Monitor {
     }
     trim(this.incidents, item, ISSUES);
     return item;
+  }
+
+  /** An admin did something for someone, for the room's activity. */
+  helped(room: Room, p: Person, h: Help) {
+    const did = {
+      reload: 'Page reloaded by admin',
+      ease: h.do === 'ease' && h.on ? 'Graphics lowered by admin' : 'Graphics put back by admin',
+      mute: 'Muted by admin',
+      unmute: 'Asked to unmute by admin',
+      redial: 'Voice reconnected by admin',
+      rename: 'Renamed by admin',
+      say: 'Sent a message by admin',
+      letin: 'Let into the call by admin',
+      remove: 'Taken out by admin',
+    };
+    this.state(room).change(room, this.now(), did[h.do], p);
   }
 
   /** The event and play clock are frozen when the admin opens the note, before they type. */
@@ -479,6 +495,7 @@ export class Monitor {
       stats: scoreboard(r),
       result: r.match?.result ?? undefined,
       changes: s.changes,
+      relay: !!Room.relay(),
       net: this.traffic.room(r),
       sample: s.samples.at(-1) ?? { at, ticks: 0, peakMs: 0, incoming: 0, outgoing: 0, match: 0, players: [] },
       lines: lengthOf(r),

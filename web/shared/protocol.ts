@@ -163,6 +163,8 @@ export type Person = {
 export const IDLE_MINUTES = 20;
 /** What the server closes the connection of someone idle with. */
 export const INACTIVE = 4003;
+/** What the server closes the connection of someone an admin took out of their room with. */
+export const REMOVED = 4005;
 /** How long what one browser says to another to set up a call can be. */
 export const MAX_SIGNAL = 12_000;
 /** Sent whenever anything in it changes. `matches` counts those started. */
@@ -188,6 +190,71 @@ export type RoomView = {
   next?: { label: string; seconds: number };
   /** Who last changed a setting: the host, or an admin. */
   setBy?: number;
+};
+/**
+ * What an admin can do for someone in a room, from the admin page. Their page does most of it itself. It is only asked to
+ * unmute: that is for the person to do.
+ */
+export type Help =
+  | { do: 'reload' }
+  | { do: 'ease'; on: boolean } // draw 3D games as cheaply as they can be, or as the player chose again
+  | { do: 'mute' }
+  | { do: 'unmute' }
+  | { do: 'redial' } // leave the voice call and join it again
+  | { do: 'rename'; name: string }
+  | { do: 'say'; text: string }
+  | { do: 'letin' } // into the voice call, if they are asking
+  | { do: 'remove' };
+/** Those that their page is told of. */
+export type PageHelp = Exclude<Help, { do: 'letin' | 'remove' }>;
+/** The longest message an admin can send someone. */
+export const MAX_SAY = 700;
+/** The browsers told apart, for how to put something right in each. `app` is one inside another app. */
+export const BROWSERS = [
+  'Chrome',
+  'Edge',
+  'Brave',
+  'Opera',
+  'Firefox',
+  'Safari',
+  'app',
+  'iOS',
+  'Android',
+  'other',
+] as const;
+export type Browser = (typeof BROWSERS)[number];
+/** What a page found out about its browser (shared/client/check.tsx), for an admin to help with. */
+export type Checked = {
+  browser: Browser;
+  /** What WebGL calls the graphics card, where it says. */
+  gpu?: string;
+  webgl2: boolean;
+  /** 3D is drawn without the graphics card. */
+  slow: boolean;
+  /** The screen is held to about 30 refreshes a second. */
+  held: boolean;
+  micBlocked: boolean;
+};
+/**
+ * How someone's page hears one other person in the voice call, short as there may be many: whose, 0 while it connects, 1
+ * connected or 2 when it couldn't, which way it goes, the round trip in ms (-1 if unknown), the percentage of sound
+ * lost lately, and 1 if any is arriving. The way is a letter for each end, theirs first: h for its own address, s or p
+ * for one seen from outside, r for the relay and ? for unknown.
+ */
+export type VoiceLink = [id: number, state: 0 | 1 | 2, way: string, rtt: number, lost: number, arriving: 0 | 1];
+/** How the voice call goes for someone, for an admin to see. Never anything that is said in it. */
+export type VoiceState = {
+  /** Which of the room's calls it is of: see Person.voice. */
+  call: number;
+  /** They have a microphone in use, even if muted. */
+  mic: boolean;
+  /** Unmuted, and yet the microphone has picked up nothing at all lately. */
+  silent: boolean;
+  /** The browser won't play the call until they press something. */
+  held: boolean;
+  /** They were given a login to the relay, to use where it is needed. */
+  relay: boolean;
+  links: VoiceLink[];
 };
 /** `build` is the page the server serves now, or '' in development. Only protocol determines compatibility. */
 export type ServerMsg =
@@ -215,6 +282,7 @@ export type ServerMsg =
   | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number; relay?: Relay } // they are in the voice call. Said again when there is a new `relay` login
   | { t: 'tune'; match: number; o: Tune } // an admin set render switches for them in that match
+  | { t: 'help'; help: PageHelp } // an admin does something for them
   // Not let into the call: the host said no, or they asked again too soon. They can ask again in `wait` seconds.
   | { t: 'nocall'; refused: boolean; wait: number }
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
@@ -309,6 +377,8 @@ export type ClientMsg =
   | ({ t: 'fps'; match: number } & FrameRates & Drawing & FrameDetail)
   | ({ t: 'device'; match: number } & Device) // as their FPS start to be counted, and again with what a 3D game draws on
   | { t: 'tune'; id: number; o: Tune } // admin: render switches for someone in the match, replacing any set before
+  | ({ t: 'voice' } & VoiceState) // every few seconds in the voice call
+  | ({ t: 'checked' } & Checked) // on entering a room with a code, and as it changes
   | { t: 'bench'; match: number; map: string; parts: Bench[] } // a benchmark flythrough's results, for the match's journal
   | { t: 'flag'; match: number; id: number; reason: 'cheating' | 'disruption' }
   | { t: 'quick'; protocol?: number; token: string }

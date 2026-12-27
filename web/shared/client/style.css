@@ -432,6 +432,34 @@ body[data-screen='game'] #built,
   padding-bottom: calc(0.8rem + env(safe-area-inset-bottom));
 }
 /* While the server restarts for an update, over everything, until this page is back in its room (update.tsx). */
+/* What the admin says to this player, over everything. */
+#help {
+  inset: 1rem 0 auto;
+  margin: 0 auto;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1rem 1.2rem;
+  border: 2px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--card-ink);
+  box-shadow: 0 12px 40px #0006;
+}
+#help h2 {
+  font-size: 1.05rem;
+}
+#help p {
+  margin-block: 0.5rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#help .btns {
+  display: flex;
+  gap: 0.6rem;
+}
 #restart:empty {
   display: none;
 }
@@ -1481,6 +1509,11 @@ body:not([data-phase='setup']) #setup {
 #wait,
 #why {
   font-weight: 700;
+  color: var(--sub);
+  text-wrap: balance;
+}
+#turns {
+  font-size: 0.95rem;
   color: var(--sub);
   text-wrap: balance;
 }

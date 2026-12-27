@@ -95,6 +95,7 @@ export class Headless {
       nocall: () => {},
       signal: () => {},
       error: () => {},
+      help: () => {},
       tune: () => {},
     });
     const t = this.down[kind];

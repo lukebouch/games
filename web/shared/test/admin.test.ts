@@ -41,6 +41,7 @@ async function serve(
         if (ok) room.host = id;
         return ok;
       },
+      help: () => false,
       apply,
       password: 'hunter2',
       games: [
@@ -340,6 +341,48 @@ test('a slow page completing after sign-out cannot restore the login cookie', as
     assert.equal((await page).headers.get('set-cookie'), null);
   } finally {
     finish();
+    http.close();
+    http.closeAllConnections();
+  }
+});
+
+test('only a signed-in admin can help a player, and only with what is on the list', async () => {
+  const asked: unknown[] = [];
+  const { http, go, signIn } = await serve(undefined, [], {
+    help: (...a) => {
+      asked.push(a);
+      return a[1] === 2;
+    },
+  });
+  try {
+    const instance = '0123456789abcdef';
+    const headers = { 'content-type': 'application/json', 'x-admin-action': 'help' };
+    const help = async (cookie: string, id: string, help: unknown, more: object = {}) =>
+      (
+        await go(`/admin/api/rooms/AB3/players/${id}/help`, {
+          method: 'POST',
+          headers: { ...headers, cookie, ...more },
+          body: JSON.stringify({ instance, help }),
+        })
+      ).status;
+    assert.equal(await help('', '2', { do: 'reload' }), 401);
+    const cookie = (await signIn('hunter2')).headers.get('set-cookie')!.split(';')[0];
+    assert.equal(await help(cookie, '2', { do: 'reload' }, { 'x-admin-action': 'mark' }), 403);
+    for (const bad of [
+      null,
+      { do: 'explode' },
+      { do: 'ease' },
+      { do: 'rename', name: ' ' },
+      { do: 'say', text: '' },
+      { do: 'say', text: 'x'.repeat(701) },
+    ])
+      assert.equal(await help(cookie, '2', bad), 400, JSON.stringify(bad));
+    assert.equal(await help(cookie, 'x', { do: 'reload' }), 400);
+    assert.deepEqual(asked, []);
+    assert.equal(await help(cookie, '2', { do: 'rename', name: '  A name that is far too long ' }), 200);
+    assert.deepEqual(asked, [['AB3', 2, instance, { do: 'rename', name: 'A name that is' }]]);
+    assert.equal(await help(cookie, '3', { do: 'remove' }), 409);
+  } finally {
     http.close();
     http.closeAllConnections();
   }

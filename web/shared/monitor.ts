@@ -1,5 +1,5 @@
 // Only the signed-in admin panel gets these. Nothing here goes in a game view or a player's download.
-import type { Device, Drawing, FrameDetail, FrameRates, Phase } from './protocol.ts';
+import type { Checked, Device, Drawing, FrameDetail, FrameRates, Phase, VoiceState } from './protocol.ts';
 import type { PlayerTraffic, RoomTraffic } from './server/traffic.ts';
 import type { MatchStats } from './server/match.ts';
 
@@ -39,6 +39,13 @@ export type Reading = Person & {
   seated: boolean;
   voice: boolean;
   muted: boolean;
+  /** Asking to join the voice call. */
+  asking: boolean;
+  /** An admin had their page draw as cheaply as it can. */
+  eased: boolean;
+  checked?: Checked;
+  /** How the voice call goes for them, once their page has said. */
+  line?: VoiceState;
   fps?: FrameSample;
   device?: Screen;
   net: PlayerTraffic;
@@ -82,6 +89,8 @@ export type RoomDetail = {
   result?: string;
   sample: RoomPoint;
   changes: Change[];
+  /** Whether there is a relay for voice calls that can't go directly. */
+  relay: boolean;
   net: RoomTraffic;
   lines: number;
 };

@@ -1,6 +1,8 @@
 // What can be wrong with a browser before any game has loaded, and how to put it right, in words for whoever is using
 // it. check.tsx finds it out and shows it.
 
+import type { Browser, Checked } from '../protocol.ts';
+
 /** What was found out about this browser. Left out until it is known. */
 export type Found = {
   graphics?: Graphics;
@@ -29,7 +31,7 @@ export type Issue = {
   address?: string;
 };
 
-type Kind = 'Chrome' | 'Edge' | 'Brave' | 'Opera' | 'Firefox' | 'Safari' | 'app' | 'iOS' | 'Android' | 'other';
+type Kind = Browser;
 /** `touches` tells an iPad from the Mac it says it is. */
 export function browserOf(ua: string, { brave = false, touches = 0 } = {}): Kind {
   if (/FBAN|FBAV|FB_IAB|Instagram|Snapchat|musical_ly|BytedanceWebview|\bLine\/|; wv\)/.test(ua)) return 'app';
@@ -150,6 +152,19 @@ export function issuesOf({ graphics, reached, gaps, micBlocked }: Found, kind: K
     });
   return all;
 }
+
+/** What was found, as an admin is told it. */
+export const summary = ({ graphics, gaps, micBlocked }: Found, browser: Kind): Checked => ({
+  browser,
+  ...(graphics?.gpu && { gpu: graphics.gpu }),
+  webgl2: graphics?.webgl2 ?? true,
+  slow: !!graphics && (graphics.slow || isSoftware(graphics.gpu)),
+  held: !!gaps && held(gaps),
+  micBlocked: !!micBlocked,
+});
+/** The same issues that the player is shown, from that. */
+export const issuesIn = ({ browser, gpu, webgl2, slow, held, micBlocked }: Checked) =>
+  issuesOf({ graphics: { gpu, webgl2, slow }, gaps: held ? Array(20).fill(33) : [], micBlocked }, browser);
 
 // ---- the voice test (voicetest.tsx) ----
 export type MicProblem = 'blocked' | 'none' | 'busy' | 'quiet';

@@ -6,9 +6,10 @@ import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
 import { ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
 import * as A from './audio.ts';
-import { Restarting, Update, refresh } from './update.tsx';
+import { Restarting, Update, refresh, reloadNow } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
-import { drawCheck } from './check.tsx';
+import { drawCheck, untold } from './check.tsx';
+import { helped } from './help.tsx';
 import { contain } from './contain.ts';
 import { BUILD, comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
@@ -38,7 +39,7 @@ import { closeVoiceTest } from './voicetest.tsx';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
-import { capped, saving } from '../../kit/canvas/battery.ts';
+import { capped, ease, saving } from '../../kit/canvas/battery.ts';
 import { FrameCounter } from './frameRates.ts';
 import { device } from './device.ts';
 import * as probe from './probe.ts';
@@ -69,6 +70,7 @@ const s = new Session(
     nocall: (refused, wait) => voice.turned(refused, wait),
     signal: (from, c, data) => voice.heard(from, c, data),
     tune: (match, o) => probe.setTune(`${s.code}/${match}`, o),
+    help: h => helped(h, s, voice, () => reloadNow(s)),
     adrift: () => play.banner('Reconnecting…'),
     left,
   },
@@ -98,6 +100,7 @@ let pendingBuild = '';
 function entered(back: boolean, restarted: boolean) {
   // For a room, wait for its first snapshot unless the server explicitly restarted.
   if (refresh(s, s.build, restarted)) return;
+  untold();
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
   if (!s.spectating && !s.quick) {
@@ -148,7 +151,10 @@ function showGame(g: Manifest, room: RoomView, was: RoomView | null, back: boole
   if (back && play.resume(room)) return;
   // Someone given a seat partway through stops watching and plays.
   const seated = !!was && benched(was, s.id) !== benched(room, s.id);
-  if (!play.on || was?.matches !== room.matches || seated) play.open(g);
+  if (play.on && was?.matches === room.matches && !seated) return;
+  play.open(g);
+  if (room.phase === 'match' && !s.spectating && benched(room, s.id))
+    play.feed('Every seat is taken, so you’re watching. Whoever watched goes first next match.');
 }
 function update(room: RoomView, was: RoomView | null) {
   if (room.phase !== 'match' && (!was || was.phase === 'match') && refresh(s, pendingBuild || s.build)) return;
@@ -185,6 +191,7 @@ function left() {
   if (s.incompatible) refresh(s, s.build);
   else if (pendingBuild) refresh(s, pendingBuild);
   lastRoom.set(s.code); // the hour counts from leaving
+  ease(false); // it was asked for in that room
   closeOptions();
   useVolume(LOBBY);
   voice.leftRoom();

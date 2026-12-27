@@ -18,6 +18,9 @@ export function refresh(s: Session, build: string, restarted = false) {
   return reload(destination(s, restarted || s.restarting), build);
 }
 
+/** Loads the page afresh, back into where it is now. */
+export const reloadNow = (s: Session) => reload(destination(s), s.build, true);
+
 export const Update = ({ s, build }: { s: Session; build: string }) =>
   s.joined && BUILD && build && build !== BUILD ? (
     <>

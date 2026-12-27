@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { games } from '../../games/server.ts';
 import { OFF } from '../../games/shelf.ts';
-import { PROTOCOL } from '../protocol.ts';
+import { PROTOCOL, REMOVED } from '../protocol.ts';
 import type { Admin } from './admin.ts';
 import { Connections } from './connections.ts';
 import { DeployFeed } from './deploy.ts';
@@ -123,6 +123,16 @@ function adminOver(monitor: Monitor, password: string): Admin {
       const done = !!room && (!instance || instance === monitor.instance(room)) && room.makeHost(id);
       if (done) log('info', 'room.host', { ...room.facts(), by: 'admin' });
       return done;
+    },
+    help: (code, id, instance, h) => {
+      const room = rooms.get(code);
+      const player = room?.players.find(p => p.id === id);
+      if (!room || !player || instance !== monitor.instance(room)) return false;
+      if (h.do === 'remove') connections.dismiss(room, player, REMOVED, 'removed');
+      else if (!room.help(id, h)) return false;
+      monitor.helped(room, player, h);
+      log('info', 'room.help', { ...room.facts(), id, do: h.do });
+      return true;
     },
   };
 }

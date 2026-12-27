@@ -1,5 +1,5 @@
 // How much lighting and how many pixels a device can draw smoothly, chosen as it goes from frame times.
-import { capped } from '../canvas/battery.ts';
+import { capped, easing } from '../canvas/battery.ts';
 
 /** What a player can choose. Each game keeps their choice under its own name. */
 export const LIGHTING = ['Auto', 'Low', 'Medium', 'High'] as const;
@@ -72,9 +72,10 @@ export class Quality {
    * `limit` is the most pixels to each CSS pixel the game will draw whatever `ratio` says, so that a cut is one it can
    * see.
    */
-  frame(dt: number, setting: Lighting, saver: boolean, density: number, limit = Infinity) {
+  frame(dt: number, chosen: Lighting, saver: boolean, density: number, limit = Infinity) {
     last = { q: this, at: performance.now() };
-    const top = Math.min(density, saver ? 1 : this.most);
+    const setting = easing() ? 'Low' : chosen;
+    const top = Math.min(density, saver || easing() ? 1 : this.most);
     if (this.setting !== setting || this.over !== this.above || this.saving !== saver || this.top !== top)
       this.restart(setting, saver, top);
     if (dt <= 0) return;

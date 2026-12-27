@@ -28,7 +28,7 @@ import { Village } from './village.ts';
 import { Washing } from '../line/washing.ts';
 import { Wreck } from '../plane/wreck.ts';
 import { Display } from '../../../kit/three/display.ts';
-import { saving } from '../../../kit/canvas/battery.ts';
+import { easing, saving } from '../../../kit/canvas/battery.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 
 /** Each kind of thing in it has a file of its own. This has the light, the camera, and what draws it all. */
@@ -132,13 +132,16 @@ export class World {
     const now = performance.now();
     const took = (now - this.drew) / 1000;
     this.drew = now;
-    if (this.pace.frame(took)) this.art.brushed = this.pace.brushed;
+    this.pace.frame(took);
+    const brushed = this.pace.brushed && !easing();
+    if (this.art.brushed !== brushed) this.art.brushed = brushed;
     const slow = still() ? dt * 0.25 : dt;
     this.time.value = (this.time.value + slow) % 1000;
     // Kept apart from the flapping clock, which wraps, so the clouds never jump.
     weather.drift.value += still() ? 0 : dt;
     // The battery saver draws no more pixels than CSS does, as in every game.
-    if (this.display.fit(width, height, saving() ? Math.min(1, this.pace.ratio) : this.pace.ratio)) {
+    const most = easing() ? 0.6 : saving() ? 1 : Infinity;
+    if (this.display.fit(width, height, Math.min(most, this.pace.ratio))) {
       this.art.size(this.canvas.width, this.canvas.height);
       this.cam.aspect = width / height;
     }

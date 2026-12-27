@@ -1,7 +1,7 @@
 // Reads the outside of what browsers send. What is inside `input` is for its game to read.
 import { z } from 'zod';
 import { flag, id, message, raw } from '../../kit/validate.ts';
-import { BENCH_PARTS, MAX_SIGNAL } from '../protocol.ts';
+import { BENCH_PARTS, BROWSERS, MAX_PLAYERS, MAX_SAY, MAX_SIGNAL, type Help } from '../protocol.ts';
 
 // These forgive. Something that isn't text counts as none, so that the answer is about the name or the code and not the
 // message.
@@ -121,6 +121,33 @@ const KINDS = [
     ...canvas,
   }),
   kind('tune', { id, o: tune }),
+  kind('voice', {
+    call: id,
+    mic: flag,
+    silent: flag,
+    held: flag,
+    relay: flag,
+    links: z
+      .array(
+        z.tuple([
+          id,
+          z.union([z.literal(0), z.literal(1), z.literal(2)]),
+          z.string().regex(/^[hspr?]{2}$/),
+          z.number().int().min(-1).max(60_000),
+          z.number().min(0).max(100),
+          z.union([z.literal(0), z.literal(1)]),
+        ]),
+      )
+      .max(MAX_PLAYERS),
+  }),
+  kind('checked', {
+    browser: z.enum(BROWSERS),
+    gpu: z.string().max(120).optional(),
+    webgl2: flag,
+    slow: flag,
+    held: flag,
+    micBlocked: flag,
+  }),
   kind('bench', { match: id, map: label(40), parts: z.array(bench).min(1).max(BENCH_PARTS) }),
   kind('input', { match: id, data: raw }),
   kind('idle', { seconds: z.number().min(0) }),
@@ -137,6 +164,13 @@ const KINDS = [
       .optional(),
   }),
 ];
+/** What an admin asks for on someone's behalf. A name is held to what a player could have typed. */
+export const HELP: z.ZodType<Help> = z.discriminatedUnion('do', [
+  z.strictObject({ do: z.enum(['reload', 'mute', 'unmute', 'redial', 'letin', 'remove']) }),
+  z.strictObject({ do: z.literal('ease'), on: z.boolean() }),
+  z.strictObject({ do: z.literal('rename'), name: name.pipe(z.string().min(1)) }),
+  z.strictObject({ do: z.literal('say'), text: z.string().trim().min(1).max(MAX_SAY) }),
+]);
 const by = new Map<unknown, (typeof KINDS)[number][1]>(KINDS);
 export type Message = NonNullable<ReturnType<(typeof KINDS)[number][1]>>;
 export type MessageOf<T extends Message['t']> = Extract<Message, { t: T }>;

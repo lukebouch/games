@@ -4,12 +4,13 @@ import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Diagnostics } from '../monitor.ts';
-import { CODE, type Phase } from '../protocol.ts';
+import { CODE, type Help, type Phase } from '../protocol.ts';
 import { Login } from './adminLogin.ts';
 import { ALL_ROOMS, gameContent, homeContent, loginPage, panelPage, plainPage, roomContent } from './adminPages.ts';
 import { ID, type Kept } from './journals.ts';
 import { Window } from './limits.ts';
 import { Live } from './live.ts';
+import { HELP } from './messages.ts';
 import type { Monitor } from './monitor.ts';
 import { sendJournal } from './replies.ts';
 
@@ -39,6 +40,8 @@ export type Admin = {
   rooms(): OpenRoom[];
   /** Makes that player the host of that room, if both are there and the player is connected. Whether it did. */
   makeHost(code: string, id: number, instance?: string): boolean;
+  /** Does something for that player. Whether it could be done. */
+  help(code: string, id: number, instance: string, help: Help): boolean;
   /** Who is asking, so that wrong passwords can only be tried so often. */
   visitor(req: IncomingMessage): string;
 };
@@ -95,6 +98,7 @@ export function admin(app: FastifyInstance, panel: Admin, site: Site) {
   serveMatches(context);
   serveRoomLog(context);
   serveMarks(context);
+  serveHelp(context);
   servePages(context);
   serveMakeHost(context);
 }
@@ -246,6 +250,22 @@ function serveMarks({ app, panel, login }: Context) {
     if (!marks.take('admin')) return res.code(429).send();
     const item = panel.monitor?.mark(req.params.code, parsed.data);
     return item ? res.send(item) : res.code(409).send();
+  });
+}
+
+/** What an admin does on behalf of someone in a room. */
+function serveHelp({ app, panel, login }: Context) {
+  type Params = { code: string; player: string };
+  app.post<{ Params: Params }>('/admin/api/rooms/:code/players/:player/help', (req, res) => {
+    if (!check(login, req, res)) return;
+    if (req.headers['x-admin-action'] !== 'help') return res.code(403).send();
+    const { code, player } = req.params;
+    const { instance, help } = (req.body ?? {}) as { instance?: unknown; help?: unknown };
+    const parsed = HELP.safeParse(help);
+    if (!parsed.success || !ROOM.test(code) || !COUNT.test(player) || !matches(KEY, instance))
+      return res.code(400).send();
+    const done = panel.help(code, Number(player), instance, parsed.data);
+    return res.code(done ? 200 : 409).send({ done });
   });
 }
 

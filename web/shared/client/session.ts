@@ -2,11 +2,13 @@
 import {
   IDLE_MINUTES,
   INACTIVE,
+  REMOVED,
   PROTOCOL,
   compatible,
   QUICK,
   SPECTATOR,
   type ClientMsg,
+  type PageHelp,
   type Relay,
   type RoomView,
   type ServerMsg,
@@ -49,6 +51,8 @@ export type Hooks = {
   signal: (from: number, call: number, data: string) => void;
   /** An admin set render switches for this player, for match `match` of this room. */
   tune: (match: number, o: Tune) => void;
+  /** An admin does something for this player. They have their new name already, if it is that. */
+  help: (help: PageHelp) => void;
   /** The connection went, and is about to be tried again. */
   adrift: () => void;
   left: () => void;
@@ -147,6 +151,10 @@ export class Session {
         nocall: m => hooks.nocall(m.refused, m.wait),
         signal: m => hooks.signal(m.from, m.call, m.data),
         tune: m => hooks.tune(m.match, m.o),
+        help: ({ help }) => {
+          if (help.do === 'rename') this.name = help.name;
+          hooks.help(help);
+        },
         sync: m => this.answered(m),
         error: m => this.failed(m),
         joined: m => {
@@ -391,6 +399,7 @@ export class Session {
           ? 'You left Quick Play after 90 seconds of inactivity.'
           : `You left the room after ${IDLE_MINUTES} minutes of inactivity.`,
       );
+    if (code === REMOVED && !tv) return this.exit('The admin took you out of the room. You can join again.');
     if (code === OTHER_TAB && !tv) return this.exit('You opened this room in another tab.');
     // Once it is restarting, every try that fails is too, until it is back.
     if (code === RESTART || this.ports.updating?.()) this.restarting = true;

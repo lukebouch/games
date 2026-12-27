@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from '../client/session.ts';
 import type { Socket } from '../client/connection.ts';
-import { blocked, canHandOver, heirs, moved, range, runs } from '../client/facts.ts';
+import { blocked, canHandOver, heirs, moved, range, runs, sitting } from '../client/facts.ts';
 import { PROTOCOL, SPECTATOR, type ClientMsg, type RoomView, type ServerMsg } from '../protocol.ts';
 
 type Fake = Socket & {
@@ -96,6 +96,7 @@ function page() {
       call: c => log.push(`call ${c}`),
       nocall: (r, w) => log.push(`nocall ${r} ${w}`),
       signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`),
+      help: h => log.push(`help ${JSON.stringify(h)}`),
       tune: (m, o) => log.push(`tune ${m} ${JSON.stringify(o)}`),
       adrift: () => log.push('adrift'),
       left: () => log.push('left'),
@@ -466,7 +467,11 @@ test('what follows from a room', () => {
   const r = room({ players: [person(1), person(2), person(3, false)] });
   assert.deepEqual(
     [blocked(r, info(3, 8)), blocked(r, info(1, 1)), blocked(r, info(2, 2)), blocked(r, undefined)],
-    ['Needs 3 players', 'Only fits 1 players', '', ''],
+    ['Needs 3 players', '', '', ''],
+  );
+  assert.deepEqual(
+    [sitting(r, info(1, 1)), sitting(r, info(1, 2))],
+    ['Seats 1, so 1 will watch. Whoever watched goes first next match.', ''],
   );
   assert.deepEqual([range([1, 1]), range([2, 2]), range([1, 8])], ['1 player', '2 players', '1–8 players']);
   assert.ok(
@@ -614,4 +619,13 @@ test('the server is told how long they have been idle: on joining, again as they
   assert.deepEqual(idle(), [390]);
   p.sock().dies(4003);
   assert.deepEqual([p.s.joined, p.s.error], [false, 'You left the room after 20 minutes of inactivity.']);
+});
+
+test('an admin’s help reaches the page, a new name is the one it comes back with, and someone taken out isn’t sent back in', () => {
+  const p = inRoom();
+  p.sock().hears({ t: 'help', help: { do: 'rename', name: 'Zed' } });
+  assert.deepEqual([p.s.name, p.take()], ['Zed', ['help {"do":"rename","name":"Zed"}']]);
+  p.sock().dies(4005);
+  assert.equal(p.s.joined, false);
+  assert.match(p.s.error, /took you out/);
 });

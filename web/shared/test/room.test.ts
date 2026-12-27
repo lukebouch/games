@@ -15,7 +15,9 @@ import {
   type ServerMsg,
   type Setting,
 } from '../protocol.ts';
+import { MOST } from '../server/connection.ts';
 import type { Match } from '../server/match.ts';
+import { read } from '../server/messages.ts';
 import { Room, type Player } from '../server/room.ts';
 import { Fake, fake, setup, views } from './rooms.ts';
 
@@ -229,17 +231,15 @@ test('settings take only listed values, and each game keeps its own', () => {
   assert.deepEqual(room.settings, { size: 1, loud: 1 });
 });
 
-test('a match starts only with a number of players it allows', () => {
+test('a match starts only with as many players as it needs', () => {
   const {
     room,
     ps: [a],
-    run,
-  } = setup(3);
+  } = setup(1);
   room.pick(a, 'duo');
   room.start(a);
   assert.equal(room.phase, 'setup');
-  room.leave(room.players[2], true);
-  run(0.1);
+  room.join('p1', 't1', () => {});
   room.start(a);
   assert.equal(room.phase, 'match');
 });
@@ -428,23 +428,92 @@ test('a room holds 24 players, each with their own color', () => {
   );
 });
 
-test('a match starts only when everyone here fits it, settings included', () => {
+test('with more people than seats a match starts anyway, and whoever sat out goes first in the next', () => {
   const {
     room,
     ps: [a],
     ps,
-  } = setup(9);
-  room.pick(a, 'one');
+    match,
+  } = setup(12);
+  const seated = () =>
+    new Set(
+      match()
+        .ctx.players()
+        .map(p => p.id),
+    );
+  const out = () => ps.filter(p => !seated().has(p.id)).map(p => p.id);
+  room.pick(a, 'one'); // seats 8
+  const sat: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    room.start(a);
+    assert.equal(room.phase, 'match');
+    assert.equal(seated().size, 8);
+    assert.ok(
+      out().every(id => sat.slice(-4).every(before => before !== id)),
+      'nobody sits out twice in a row',
+    );
+    sat.push(...out());
+    room.toSetup(a);
+  }
+  // Four of twelve each time, so in six matches everyone sat out twice.
+  assert.ok(ps.every(p => sat.filter(id => id === p.id).length === 2));
+  // Someone who arrives while every seat is taken goes first too, and a setting can seat fewer.
   room.start(a);
-  assert.equal(room.phase, 'setup'); // 'one' seats 8
+  const late = room.join('late', 'late', () => {}) as Player;
+  assert.ok(!seated().has(late.id));
+  room.toSetup(a);
+  room.start(a);
+  assert.ok(seated().has(late.id));
+  room.toSetup(a);
   room.pick(a, 'big');
   room.configure(a, 'size', 0);
   room.start(a);
-  assert.equal(room.phase, 'setup'); // S seats 3
-  room.configure(a, 'size', 2);
-  room.start(a);
-  assert.equal(room.phase, 'match');
-  assert.equal((room.match as Fake).ctx.players().length, ps.length);
+  assert.equal(seated().size, 3);
+});
+
+test('an admin can help someone here, but only with what makes sense for them as they are', () => {
+  const {
+    room,
+    ps: [a, b],
+    got,
+    seen,
+    run,
+  } = setup(2);
+  const helps = () => got[1].flatMap(m => (m.t === 'help' ? [m.help] : []));
+  assert.equal(room.help(99, { do: 'reload' }), false);
+  for (const what of ['mute', 'unmute', 'redial', 'letin'] as const) assert.equal(room.help(b.id, { do: what }), false);
+  room.call(b, true, false);
+  assert.ok(b.asking);
+  assert.ok(room.help(b.id, { do: 'letin' }));
+  assert.ok(b.voice && !b.asking);
+  assert.equal(room.help(b.id, { do: 'unmute' }), false);
+  assert.ok(room.help(b.id, { do: 'mute' }));
+  assert.ok(!b.muted, 'muting is for their page to do');
+  room.call(b, true, true);
+  assert.equal(room.help(b.id, { do: 'mute' }), false);
+  assert.ok(room.help(b.id, { do: 'unmute' }));
+  assert.ok(b.muted, 'and unmuting for them');
+  assert.ok(room.help(b.id, { do: 'rename', name: 'Zed' }));
+  run(0.1);
+  assert.equal(seen(0).players[1].name, 'Zed');
+  assert.ok(room.help(b.id, { do: 'ease', on: true }));
+  assert.deepEqual(
+    helps().map(h => h.do),
+    ['mute', 'unmute', 'rename', 'ease'],
+  );
+  // Lowered graphics hold through a reload, until they are put back.
+  room.leave(b);
+  assert.equal(room.help(b.id, { do: 'reload' }), false);
+  const again = () => room.join('Zed', b.token, s => got[1].push(JSON.parse(s)));
+  again();
+  assert.deepEqual(helps().at(-1), { do: 'ease', on: true });
+  room.help(b.id, { do: 'ease', on: false });
+  const n = helps().length;
+  room.leave(b);
+  again();
+  assert.equal(helps().length, n);
+  assert.ok(!JSON.stringify(got[0]).includes('"help"'), 'nobody else is told');
+  assert.ok(room.players.includes(a));
 });
 
 test('those without a seat watch, and take one when it comes free, in a color the game knows', () => {
@@ -640,4 +709,26 @@ test('someone is idle 20 minutes after they last did anything, and never if thei
   assert.deepEqual([room.idle(a), room.idle(b)], [true, false]);
   room.idled(a, 0);
   assert.equal(room.idle(a), false);
+});
+
+test('how the call goes for someone is only kept for the call they are in', () => {
+  const {
+    room,
+    ps: [a],
+  } = setup(1);
+  room.call(a, true, false);
+  a.line = { call: a.voice!, mic: true, silent: false, held: false, relay: false, links: [] };
+  assert.equal(room.reading(a).line, a.line);
+  room.call(a, false, false);
+  assert.equal(room.reading(a).line, undefined);
+  room.call(a, true, false);
+  assert.equal(room.reading(a).line, undefined);
+});
+
+test('what a page says of a full call is short enough to be taken', () => {
+  const links = Array.from({ length: 23 }, (_, i) => [1000 + i, 1, 'rr', 12_345, 12.3, 1]);
+  const text = JSON.stringify({ t: 'voice', call: 1234, mic: true, silent: false, held: false, relay: true, links });
+  assert.ok(text.length <= MOST, `${text.length} characters`);
+  assert.ok(read(text));
+  assert.equal(read(text.replace('"rr"', '"<b>"')), null);
 });

@@ -9,6 +9,14 @@ export function save(v: boolean) {
   kept.set(v);
 }
 
+let eased = false;
+/**
+ * Whether 3D games should draw as cheaply as they can whatever lighting was chosen, as an admin asked for this player.
+ * Unlike the battery saver it draws every frame, and it is forgotten when they leave the room.
+ */
+export const easing = () => eased;
+export const ease = (on: boolean) => void (eased = on);
+
 /** The FPS caps a player can choose, slowest first. 0 draws every refresh of the screen. */
 export const CAPS = [30, 40, 60, 90, 120, 144, 0] as const;
 const keptCap = preference<number>('fps-cap', 0, v => CAPS.find(c => c === v));

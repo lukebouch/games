@@ -150,6 +150,7 @@ export class Player {
         call: () => {},
         nocall: () => {},
         signal: () => {},
+        help: () => {},
         tune: () => {},
         adrift: () => {
           if (!this.dropped) {

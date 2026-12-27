@@ -10,10 +10,12 @@ import {
   defaultsOf,
   seatsFor,
   type Bench,
+  type Checked,
   type Device,
   type Drawing,
   type FrameDetail,
   type FrameRates,
+  type Help,
   type Person,
   type Phase,
   type Relay,
@@ -22,10 +24,12 @@ import {
   type ServerMsg,
   type Settings,
   type Tune,
+  type VoiceState,
 } from '../protocol.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
+import { helpable, supportOf } from './help.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 import { Reports } from './reports.ts';
 import { MatchViews } from './views.ts';
@@ -35,7 +39,9 @@ import { MatchViews } from './views.ts';
  * instead. `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it
  * again without asking. `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
  * `admin` is that their connection came from someone signed in to the admin page. They may do all the host can, without
- * being it. It is never shown to anyone.
+ * being it. It is never shown to anyone. `eased` is that an admin had their page draw as cheaply as it can, `checked` what
+ * the page found out about its browser, `line` how the call goes for them, and `satOut` the last match they were here
+ * for without a seat.
  */
 export type Player = Person & {
   token: string;
@@ -47,6 +53,10 @@ export type Player = Person & {
   noes?: number;
   admin?: boolean;
   ua?: string;
+  eased?: boolean;
+  checked?: Checked;
+  line?: VoiceState;
+  satOut?: number;
 };
 export type Keep = (game: string, text: string, room: Room, reason?: string) => string;
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
@@ -270,6 +280,7 @@ export class Room {
     const playing = this.phase === 'match' && seated && p.connected;
     return {
       seated,
+      ...supportOf(p),
       fps: playing ? this.reports.fps(p.id, this.seconds) : undefined,
       device: seated ? this.reports.deviceOf(p.id) : undefined,
     };
@@ -300,6 +311,7 @@ export class Room {
     // Back on a new page, the switches an admin set for them still hold.
     const tune = this.phase === 'match' && this.reports.tunes.get(p.id);
     if (tune) this.say(p, { t: 'tune', match: this.matches, o: tune });
+    if (p.eased) this.say(p, { t: 'help', help: { do: 'ease', on: true } });
     this.onPresence?.(p, back ? 'return' : 'join');
     this.dirty = true;
     return p;
@@ -328,6 +340,7 @@ export class Room {
     if (this.playlist && !this.match) this.begin();
     else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
     else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    else if (this.phase === 'match') p.satOut = this.matches;
   }
 
   /**
@@ -420,11 +433,13 @@ export class Room {
     const [min] = this.game!.info.players;
     const count = this.population;
     const seats = this.playlist?.capacity ?? seatsFor(this.game!.info, this.settings);
-    if (count < min || count > seats) return;
-    // Those away keep a seat too while there is one, as they always have; those here come first.
+    if (count < min) return;
     this.seated = new Set();
     this.seats = seats;
-    for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
+    // With more people than seats, whoever sat out most recently comes first, so that everyone gets a turn. Those away
+    // keep a seat too while there is one, as they always have; those here come first.
+    const here = this.players.filter(q => q.connected).sort((a, b) => (b.satOut ?? 0) - (a.satOut ?? 0));
+    for (const q of [...here, ...this.players.filter(q => !q.connected)]) this.seat(q);
     this.views = null;
     this.match = this.game!.start({
       players: () => this.players.filter(q => this.seated.has(q.id)),
@@ -438,6 +453,7 @@ export class Room {
     });
     this.phase = 'match';
     this.matches++;
+    for (const q of here) if (!this.seated.has(q.id)) q.satOut = this.matches;
     this.began = this.ticks;
     this.journal = null;
     this.reports = new Reports();
@@ -581,6 +597,24 @@ export class Room {
     else this.reports.tunes.delete(id);
     this.say(q, { t: 'tune', match: this.matches, o });
     this.log('info', 'match.tune', { ...this.facts(), id, o });
+  }
+
+  /**
+   * An admin does something for someone here, from the admin page. Whether it could be done. Taking them out is for
+   * whoever holds their connection (Connections.dismiss).
+   */
+  help(id: number, h: Exclude<Help, { do: 'remove' }>): boolean {
+    const q = this.players.find(q => q.id === id && q.connected);
+    if (!q || !helpable(q, h, !!this.playlist)) return false;
+    if (h.do === 'letin') {
+      this.enter(q);
+      return true;
+    }
+    if (h.do === 'ease') q.eased = h.on;
+    if (h.do === 'rename') q.name = h.name;
+    this.dirty = true;
+    this.say(q, { t: 'help', help: h });
+    return true;
   }
 
   /** Seconds since the match began, to the hundredth. */

@@ -10,7 +10,7 @@ import { Site } from './site.ts';
  * The names of built files change with their contents, so a browser (and Cloudflare, which overrides no-cache on
  * scripts) may keep them for good. Only the page itself is asked for anew.
  */
-const PAGE = /^\/((index|privacy)\.html)?$/;
+const PAGE = /^\/((index|privacy)\.html|steam-deck\.sh)?$/;
 const BUILT = /^\/assets\/[\w-]+(\.[\w-]+)*$/;
 
 /** The page this server was built with. */

@@ -35,6 +35,7 @@ test('serves what was built and nothing else', async () => {
   for (const [f, s] of [
     ['index.html', page],
     ['privacy.html', '<p>privacy</p>'],
+    ['steam-deck.sh', 'echo hi'],
     ['assets/a-1B_2.js', js],
     ['assets/a-1B_2.js.gz', gzipSync(js)],
     ['assets/.env', 'secret'],
@@ -70,6 +71,8 @@ test('serves what was built and nothing else', async () => {
       [200, 'no-cache', '<p>privacy</p>'],
     );
     assert.match(privacy.headers['content-type']!, /^text\/html/);
+    const deck = await get(port, '/steam-deck.sh');
+    assert.deepEqual([deck.code, deck.headers['cache-control'], String(deck.body)], [200, 'no-cache', 'echo hi']);
     const slash = await get(port, '/tv/');
     assert.deepEqual([slash.code, slash.headers.location], [302, '/tv']);
     for (const path of [

@@ -13,8 +13,8 @@ export class Seats<S extends Seat> {
   private colors: number;
   private made = 0;
   /**
-   * `names` are the robots', if they go by their ids. `colors` is how many of COLORS robots choose from, for a match of
-   * more than SEATS.
+   * `names` are the robots', if they go by their ids. `colors` is how many of COLORS robots choose from, and the most
+   * `staff` fills, for a match of more than SEATS.
    */
   constructor(room: Room, make: (id: number, color: number) => S, names: readonly string[] = [], colors = SEATS) {
     this.room = room;
@@ -101,7 +101,7 @@ export class Seats<S extends Seat> {
       gone(s);
       this.drop(s);
     }
-    for (let n = this.robots.length; n < want && this.list.length < SEATS; n++) {
+    for (let n = this.robots.length; n < want && this.list.length < this.colors; n++) {
       const c = this.spare();
       if (c < 0) break;
       this.addRobot(c);

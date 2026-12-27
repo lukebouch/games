@@ -1,5 +1,5 @@
 import { turn } from '../../kit/math.ts';
-import { clear, inside, route, toward, truck, type House, type Point } from './house.ts';
+import { clear, groundAt, inside, route, toward, truck, type House, type Point } from './house.ts';
 import { dims, need, spec } from './items.ts';
 import { CAB_REACH } from './rules.ts';
 import { apart, IDLE, SPEED, target, type Control, type Item, type Mover, type World } from './physics.ts';
@@ -16,7 +16,10 @@ const walk = (a: Point, b: Point): Control => {
   return { ...IDLE, dx:(b.x-a.x)/d, dy:(b.y-a.y)/d };
 };
 
-const gangplank = (h: House) => h.slipway && h.ground.find(g=>g.kind==='deck' && g.x1-g.x0<2);
+// The way onto whichever boat is at p.
+const gangplank = (h: House, p: Point) => h.slipway &&
+  h.ground.filter(g=>g.kind==='deck' && g.x1-g.x0<2)[+(p.x>=(h.second ?? Infinity))];
+const ashore = (h: House, p: Point) => ['path','road'].includes(groundAt(h,p.x,p.y)?.kind ?? '');
 
 type Connected = (id:number)=>boolean;
 function choose(w: World, h: House, m: Mover, mind: Mind, connected: Connected) {
@@ -27,7 +30,7 @@ function choose(w: World, h: House, m: Mover, mind: Mind, connected: Connected) 
     const coming = w.movers.filter(q => q!==m && !q.hold && minds.get(q)?.claim===i.id);
     if (hands.length+coming.length >= wanted) continue;
     const help = hands.some(q => connected(q.id)), pair = hands.length || coming.length;
-    const stranded = h.slipway && i.x>h.slipway.x-1.5 && i.y<h.truck.y-1.35;
+    const stranded = h.slipway && i.x>h.slipway.x-1.5 && i.y<13.65 && ashore(h,i);
     const score = (stranded && !pair ? 240 : 0) + (help ? 0 : wanted===1 ? 100 : pair ? 200 : 300) + apart(m,i) -
       (i.id===mind.claim ? 3 : 0) - Math.min(5,spec(i).worth/65);
     if (score<cost) { cost = score; best = i; }
@@ -125,10 +128,10 @@ function carry(w: World, h: House, m: Mover, i: Item, mind: Mind, dt: number, co
     apart(i,way[1])<apart(way[0],way[1]) && clear(h,i,way[1],w.panels,Math.min(.48,k.d/2)))) way.shift();
   const atRamp = inside(ramp,i.x,i.y);
   let aim = aboard || atRamp ? goal : way[0] ?? goal;
-  if (h.slipway && i.x>h.truck.x-.6 && i.y<bed.y0 && !aboard) {
+  if (h.slipway && i.x>h.truck.x-.6 && i.y<bed.y0 && !aboard && ashore(h,i)) {
     aim = { x:h.truck.x-1.2, y:bed.y0-.65 };
   }
-  const bridge = gangplank(h);
+  const bridge = gangplank(h,i);
   const crossing = bridge && i.y>bridge.y0-1.6 && i.y<bridge.y1+.4 && Math.abs(i.x-(bridge.x0+bridge.x1)/2)<2;
   if (crossing) {
     const x = (bridge.x0+bridge.x1)/2;
@@ -181,10 +184,11 @@ export function think(w: World, h: House, id: number, left: number, dt: number, 
   const { door, bed } = truck(h,w.truck.x);
   const go = (to: Point) => {
     // Aim inside the gangplank before turning north. Cutting its corner puts a foot in the water.
-    const bridge = gangplank(h);
-    if (bridge && to.y<bridge.y1 && m.y>=bridge.y0-.45 && to.x<h.slipway!.x-1) {
+    const bridge = gangplank(h,to);
+    if (bridge && to.y<bridge.y1 && m.y>=bridge.y0-.45 && (to.x<h.slipway!.x-1 || to.x>=h.second!) &&
+        (m.y>=bridge.y1 || gangplank(h,m)===bridge)) {
       const x = (bridge.x0+bridge.x1)/2;
-      if (m.y>=bridge.y1 && Math.abs(m.x-x)>.3) return walk(m,{x,y:bridge.y1+.45});
+      if (m.y>=bridge.y1 && Math.abs(m.x-x)>.3) return walk(m,toward(h,m,{x,y:bridge.y1+.45},w.panels));
       return walk(m,{x,y:bridge.y0-.55});
     }
     return walk(m,toward(h,m,to,w.panels));

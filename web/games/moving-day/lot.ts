@@ -100,7 +100,7 @@ export class Lot extends Group {
           if (groundAt(h, a, b) === g) sheet(k).push().move(a, z - .04, b).ry(random() - .5).box(.22, .07, .09 + random() * .19, color).pop();
         }
       }
-      if (g.kind === 'grass') for (let j = 0; j < 450; j++) {
+      if (g.kind === 'grass') for (let j = 0; j < 450 * w / 28; j++) {
         const a = random() * w + g.x0, b = random() * d + g.y0;
         if (groundAt(h, a, b) !== g) continue;
         r.push().move(a, z, b).ry(j);

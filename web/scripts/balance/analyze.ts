@@ -1,5 +1,5 @@
 // Makes a row of numbers out of a match that was played, for the report to compare with others.
-import { HOUSE_NAMES } from '../../games/moving-day/houses/names.ts';
+import { JOB_NAMES } from '../../games/moving-day/houses/names.ts';
 import { Journal, type Line } from './journal.ts';
 import { MEASURES, cardsOf } from './measures.ts';
 import type { play, Scenario } from './play.ts';
@@ -43,7 +43,7 @@ export function analyze(s: Scenario, { journal: text, ...meta }: Run) {
 
 /** Where a match was played, and what was out of the ordinary about it. */
 function settingOf(game: string, first: Line): { map: string; conditions: string[] } {
-  if (game === 'moving-day') return { map: HOUSE_NAMES[first.house], conditions: [first.note ?? 'none'] };
+  if (game === 'moving-day') return { map: JOB_NAMES[first.house], conditions: [first.note ?? 'none'] };
   if (game === 'splashdown') return { map: '', conditions: [first.weather, first.surprise] };
   return { map: game === 'paintball' ? first.map : (first.museum ?? ''), conditions: [] };
 }

@@ -176,9 +176,18 @@ Lots are about 28 by 18 m. In each: a slow safe way, a quick costly way, one obv
 2. **The Long Thin House.** Rooms strung along a corridor 1.3 m wide with two right-angle turns, stairs at the far west end. Plaster between the rooms makes a straight line for anyone who will pay for it. A back alley runs along the north side, long but wide, reached by windows. Dog.
 3. **The Houseboat.** Two decks, rails all round, and a gangplank 1.7 m wide to the quay. Things in the water come up on the slipway 3 s later, soaked, at 0.4 of their condition. Movers climb out there after 2 s. Goose.
 
+### Big crews
+
+A crew of nine or more at the start, robots included, gets a pair of the same house, 22 m apart on a lot of 50 by 21 m. `houses/pair.ts` makes it from the single house.
+
+- Each house is dealt as a job for half the crew, so sixteen movers have 56 things to move. The bed is 10.8 m long, and each half of the deal is checked to fit half of it.
+- The truck stands in the middle of the street, about as far from one front door as the other. There is one pet, one slipway and one of Grandma's vases.
+- It is settled as the match starts. People who join later squeeze into the lot there is, up to sixteen.
+- `View.house` counts the three houses and then the three pairs. Records are kept for each.
+
 ## Settings
 
-`house` (Surprise me −1, then each), `time` (2, 3, 4 minutes; 3), `robots` (Fill the crew to three −1, None 0, 1, 2, 3, Fill every seat 7; −1), `notes` (Surprise 1, None 0). Players 1 to 8.
+`house` (Surprise me −1, then each), `time` (2, 3, 4 minutes; 3), `robots` (Fill the crew to three −1, None 0, 1, 2, 3, 7, Fill every seat 15; −1), `notes` (Surprise 1, None 0). Players 1 to 16.
 
 ## Look: a cardboard diorama
 
@@ -195,7 +204,7 @@ Someone built the whole street out of a cardboard box, on their desk, on a green
 
 Brown stays in edges and tape. If a screenshot looks brown, it is wrong.
 
-**Camera**: from the south, about 52° down, narrow field of view (28°). It holds the whole lot on anything 900 px wide or more, for spectators and TVs always. On smaller screens it follows you, never nearer than showing 14 m across, with an arrow at the edge for the truck. No player turns it.
+**Camera**: from the south, about 52° down, narrow field of view (28°). It holds the whole lot on anything 900 px wide or more, for spectators and TVs always. With a pair of houses a player's camera shows about 30 m of the street and follows them. On smaller screens it follows you, never nearer than showing 14 m across, with an arrow at the edge for the truck. No player turns it.
 
 ## Sound
 

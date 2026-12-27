@@ -70,7 +70,7 @@ for (const h of HOUSES) {
       }
     }
     assert.equal(seen.size,h.nav.length);
-    assert.equal(h.starts.length,8);
+    assert.equal(h.starts.length,h.second===undefined ? 8 : 16);
     for (const p of [...h.starts,...h.spots,goal,{ ...door,y:door.y+.6 }]) assert.ok(h.nav.some(n => clear(h,p,n)),JSON.stringify(p));
   });
   test(h.name + ' guards the whole upper edge', () => {

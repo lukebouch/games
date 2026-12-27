@@ -5,7 +5,9 @@ export const FOV = 28;
 const angle = 52 * Math.PI / 180, up = Math.sin(angle), back = Math.cos(angle);
 const slope = Math.tan(FOV * Math.PI / 360);
 type Focus = Point & { z: number; hold?: number };
-type Lot = Pick<House, 'w' | 'h'> & Partial<Pick<House, 'truck'>>;
+type Lot = Pick<House, 'w' | 'h'> & Partial<Pick<House, 'truck' | 'second'>>;
+// A pair of houses would be tiny in one picture, so a player's camera shows about this much of the street and follows.
+const STREET = 30;
 
 // The wide card takes five em, plus its clip, top inset and shadow.
 // The compact card also leaves room for the longest customer's note.
@@ -37,10 +39,15 @@ function overview(lot: Lot, aspect: number) {
 
 export function framing(lot: Lot, width: number, height: number, player?: Focus) {
   const aspect = width / height;
-  if (!player || (width >= 640 && height >= 420)) return overview(lot, aspect);
+  if (!player || (width >= 640 && height >= 420)) {
+    if (!player || lot.second === undefined) return overview(lot, aspect);
+    const wide = overview({ w: STREET, h: lot.h }, aspect);
+    const half = Math.min(lot.w / 2, (wide.distance - lot.h / 2 * back) * slope * aspect * .92);
+    return { ...wide, x: clamp(player.x, half, lot.w - half) };
+  }
   const half = Math.max(7 / aspect, 7.4), distance = half / slope;
   const z = clamp(player.z, 0, 2.4) + .65;
-  const goal = player.hold && lot.truck ? lot.truck : { x: lot.w * .38, y: lot.h * .29 };
+  const goal = player.hold && lot.truck ? lot.truck : { x: 10.64 + (lot.second !== undefined && player.x >= lot.second ? 22 : 0), y: lot.h * .29 };
   const portrait = aspect < 1;
   const lead = portrait ? 1 : 5.6;
   const x = player.x + clamp((goal.x - player.x) * .32, -lead, lead);

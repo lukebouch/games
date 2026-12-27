@@ -7,7 +7,7 @@ import { saving } from '../../kit/canvas/battery.ts';
 import { Camera, FOV } from './camera.ts';
 import { GRAVITY, GRIP, RADIUS, WIND, neighbour, target, type Mover, type Item, type World } from './physics.ts';
 import type { View } from './rules.ts';
-import { heightAt, truck, type House, type Point } from './house.ts';
+import { heightAt, LENGTH, truck, type House, type Point } from './house.ts';
 import { HOUSES } from './houses/index.ts';
 import { dims, need } from './items.ts';
 import { stock } from './paper.ts';
@@ -90,7 +90,7 @@ export class Scene {
   private paper = stock('paper', true);
   private shade = contact();
   private boxes = new Boxes(4000, this.paper);
-  private shadows = new Boxes(64, this.shade);
+  private shadows = new Boxes(128, this.shade);
   private effects = new Effects();
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private lot?: Lot;
@@ -143,6 +143,9 @@ export class Scene {
       this.lot?.dispose(); this.house = h; this.lot = new Lot(h); this.stage.add(this.lot);
       this.sun.position.set(h.w / 2 - 14, 25, h.h / 2 - 10);
       this.sun.target.position.set(h.w / 2, 0, h.h / 2);
+      const reach = Math.max(19, Math.hypot(h.w, h.h) / 2 + 2.5), { shadow } = this.sun;
+      Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+      shadow.camera.updateProjectionMatrix();
     }
     this.lot.panels(h, view.world.panels);
     const tail = w.truck.x, ty = h.truck.y;
@@ -153,8 +156,9 @@ export class Scene {
     const t = quiet ? 0 : this.t;
     const r = this.boxes.rig, shadow = this.shadows.rig;
     this.boxes.begin(); this.shadows.begin();
-    drawTruck(r.reset().move(tail, 0, ty), t, 1 - Math.min(1, w.truck.go * 2));
-    shadow.reset().box(9.6, .005, 3.9, '#ffffff', tail + 3.6, .018, ty);
+    drawTruck(r.reset().move(tail, 0, ty), t, 1 - Math.min(1, w.truck.go * 2), h.bed);
+    const extra = (h.bed ?? LENGTH) - LENGTH;
+    shadow.reset().box(9.6 + extra, .005, 3.9, '#ffffff', tail + 3.6 + extra / 2, .018, ty);
     if (view.keys && view.phase === 'play') cabArrow(r, truck(h, tail).door, t);
     if (view.pet === 'lost') poster(r, h);
     if (mine?.hold && !(w.truck.go && mine.aboard)) {

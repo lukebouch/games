@@ -92,7 +92,7 @@
 .md-lost{display:flex;align-items:center;gap:.3em;background:#fff;border:2px solid var(--red);padding:.08em .35em .08em .08em;color:var(--red);rotate:-4deg;text-transform:uppercase;font:700 1em/1 var(--display)}
 [data-game=moving-day] #stage .md-lost canvas{width:2.65em;height:2.17em;background:var(--sky)}
 .md-review{font:italic 1.12em/1.2 "Bradley Hand","Segoe Print",cursive;text-align:center}
-.md-strays{display:flex;gap:.36em;justify-content:center;background:#dfebec}
+.md-strays{display:flex;flex-wrap:wrap;gap:.36em;justify-content:center;background:#dfebec}
 .md-sad{width:1.2em;margin:.26em 0;line-height:0}
 .md-sad svg{width:100%}
 .md-awards{display:grid;align-content:start;gap:.55em;font-size:.88em}

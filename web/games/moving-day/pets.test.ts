@@ -11,7 +11,7 @@ function job(h: House): World {
     movers:[newMover(1,0,11,15),newMover(2,1,13,15)],
     items:[newItem(1,kindOf('box'),11,15),newItem(2,kindOf('piano'),13,15)],
     pet:{ kind:h.pet,x:12,y:15,z:0,vx:0,vy:0,face:0,mood:'sleep',by:0,timer:0,hold:0 },
-    truck:{ x:20,go:0 }, mods:{ note:null,vase:0,neighbour:0 }, panels:housePanels(h).map(() => 0),
+    truck:{ x:h.truck.x,go:0 }, mods:{ note:null,vase:0,neighbour:0 }, panels:housePanels(h).map(() => 0),
   };
 }
 const [home,thin,boat] = HOUSES;

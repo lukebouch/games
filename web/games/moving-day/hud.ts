@@ -118,7 +118,7 @@ export function hud(ctx: Context<Settings, Input>) {
     update('hint', hint, () => ctx.hint(hint));
   }
   function edge(key: string, p: Point, s: string) {
-    if (width >= 900 || (p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height)) return;
+    if ((width >= 900 && HOUSES[v.house].second === undefined) || (p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height)) return;
     const x = p.x - width / 2, y = p.y - height / 2;
     const scale = Math.min((width / 2 - 48) / Math.abs(x), (height / 2 - 27) / Math.abs(y));
     const arrow = '→↘↓↙←↖↑↗'[(Math.round(Math.atan2(y, x) * 4 / Math.PI) + 8) % 8];

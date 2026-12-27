@@ -4,6 +4,7 @@ import * as P from './physics.ts';
 import { read } from './input.ts';
 import { crosses, heightAt, inside, housePanels, truck, LENGTH, WIDTH, type House } from './house.ts';
 import { HOUSES } from './houses/index.ts';
+import { HOUSE_NAMES } from './houses/names.ts';
 import { dims, kindOf, spec, SHOWPIECES, type ItemKind } from './items.ts';
 import { decision, think } from './robot.ts';
 import { thinkPet } from './pets.ts';
@@ -100,7 +101,15 @@ export function deal(h: House, crew: number, note: G.Note|null) {
   }
   return best;
 }
-
+/** Deals a job. A pair of houses is two jobs, each sure to fit its half of the truck. */
+export function furnish(h: House, crew: number, note: G.Note|null) {
+  const { second } = h;
+  if (second === undefined) return deal(h,crew,note);
+  const here = deal({ ...h,spots:h.spots.filter(s=>s.x<second) },Math.ceil(crew/2),note);
+  // Grandma has only the one vase.
+  const there = deal({ ...h,spots:h.spots.filter(s=>s.x>=second) },Math.floor(crew/2),note==='vase' ? null : note);
+  return [...here,...there].map((i,n)=>({ ...i,id:n+1 }));
+}
 
 export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
   phase = new Phases<G.Phase>('ready',G.READY);
@@ -130,19 +139,23 @@ export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
   constructor(ctx:ServerContext<G.Settings>) {
     this.ctx=ctx;
     const s=ctx.settings;
-    this.house=s.house<0 ? last.pick(ctx,HOUSES.length) : last.note(ctx,s.house);
+    const house=s.house<0 ? last.pick(ctx,HOUSE_NAMES.length) : last.note(ctx,s.house);
+    const people=ctx.players().filter(p=>p.connected).length;
+    const robots=s.robots<0 ? 3-people : s.robots;
+    // Settled here for the whole match, whoever comes and goes.
+    this.house=house+(people+Math.max(0,robots)>G.CREW ? HOUSE_NAMES.length : 0);
     const h=HOUSES[this.house];
     this.seats=new Seats(ctx,(id,color)=>{
       const { x,y }=h.starts[this.seats.list.length%h.starts.length];
       const m=P.newMover(id,color,x,y,heightAt(h,x,y));
       this.inbox.set(m,new Inbox(P.IDLE,edges<P.Control>('grab','heave','turn')));
       return m;
-    },G.NAMES);
+    },G.NAMES,G.MOST);
     this.seats.addPeople();
-    this.seats.staff(s.robots<0 ? 3-this.seats.list.length : s.robots);
+    this.seats.staff(robots);
     this.remember();
     const note=s.notes ? pick(Object.keys(G.NOTES) as G.Note[]) : null;
-    const items=deal(h,this.seats.list.length,note), { x,y,z }=items.find(i=>spec(i).soft) ?? items[0];
+    const items=furnish(h,this.seats.list.length,note), { x,y,z }=items.find(i=>spec(i).soft) ?? items[0];
     this.world={
       movers:this.seats.list,items,panels:housePanels(h).map(()=>0),truck:{x:h.truck.x,go:0},
       mods:{ note,vase:note==='vase'?items[0].id:0,neighbour:0 },

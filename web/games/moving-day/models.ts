@@ -2,7 +2,7 @@
 import type { Rig } from '../../kit/three/rig.ts';
 import { print } from './lettering.ts';
 import { COLORS } from '../../shared/protocol.ts';
-import type { Panel } from './house.ts';
+import { LENGTH, type Panel } from './house.ts';
 import { dims, spec } from './items.ts';
 import type { Mover, Pet } from './physics.ts';
 
@@ -216,20 +216,22 @@ export function drawPet(r: Rig, pet: Pick<Pet, 'kind' | 'mood' | 'vx' | 'vy'>, t
   }
 }
 
-export function drawTruck(r: Rig, t: number, open: number) {
-  r.box(7, .39, 2.42, ink, 3.6, .54).box(5.4, .21, 2.5, tape, 2.7, .79);
-  for (let i = 0; i < 9; i++) r.box(.584, .04, 2.47, '#fbd58c', .3 + i * .6, .89);
+export function drawTruck(r: Rig, t: number, open: number, length = LENGTH) {
+  const mid = length / 2, extra = length - LENGTH;
+  r.box(7 + extra, .39, 2.42, ink, 3.6 + extra / 2, .54).box(length, .21, 2.5, tape, mid, .79);
+  for (let i = 0; i < length / .6 - .01; i++) r.box(.584, .04, 2.47, '#fbd58c', .3 + i * .6, .89);
   for (const s of sides) {
-    r.box(5.44, .94, .12, red, 2.7, 1.32, s * 1.3).box(5.45, .08, .14, gold, 2.7, 1.82, s * 1.3);
-    r.box(5.4, .075, .135, cream, 2.7, 1, s * 1.3);
-    for (const x of [.1, 5.28]) r.box(.13, .97, .15, tape, x, 1.34, s * 1.3);
-    for (const x of [.85, 1.92, 6.39]) {
+    r.box(length + .04, .94, .12, red, mid, 1.32, s * 1.3).box(length + .05, .08, .14, gold, mid, 1.82, s * 1.3);
+    r.box(length, .075, .135, cream, mid, 1, s * 1.3);
+    for (const x of extra ? [.1, mid, length - .12] : [.1, length - .12]) r.box(.13, .97, .15, tape, x, 1.34, s * 1.3);
+    for (const x of extra ? [.85, 1.92, length - 1.6, length + .99] : [.85, 1.92, 6.39]) {
       r.push().move(x, .46, s * 1.25).rx(s * quarter);
       tube(r, .91, .34, ink); tube(r, .53, .07, cream, 0, .18); tube(r, .29, .08, red, 0, .21);
       r.ry(t * 6 * s * (1 - open)).box(.09, .03, .09, ink, .18, .23).pop();
     }
   }
-  r.push().move(2.7, 1.41, 1.37).rz(Math.PI).box(2.66, .64, .025, cream).move(0, 0, .025); print(r, 'FRAGILE', .088, red); r.pop();
+  r.push().move(extra ? mid / 2 : mid, 1.41, 1.37).rz(Math.PI).box(2.66, .64, .025, cream).move(0, 0, .025); print(r, 'FRAGILE', .088, red); r.pop();
+  r.push().move(extra, 0, 0);
   r.box(1.77, 1.03, 2.49, red, 6.3, 1.08).box(1.41, .76, 2.35, blue, 6.17, 1.92);
   r.box(1.59, .18, 2.52, red, 6.16, 2.38).box(1.24, .065, 2.17, cream, 6.16, 2.5);
   r.box(.18, .23, 2.62, cream, 7.2, .66);
@@ -237,6 +239,7 @@ export function drawTruck(r: Rig, t: number, open: number) {
     r.box(1.08, .57, .04, aqua, 6.17, 1.95, 1.18 * s).box(.15, .25, .35, gold, 7.2, 1.14, s * .93);
     r.box(.25, .09, .075, ink, 5.86, 1.35, s * 1.25).box(.26, .32, .12, ink, 6.81, 1.91, s * 1.36);
   }
+  r.pop();
   // Twin creased tail flaps.
   r.push().move(0, .9, 0).rz(-quarter + open * (quarter + Math.atan2(.9, 2)));
   for (const s of sides) r.box(2.19, .08, 1.23, '#eab872', -1.095, -.04, .625 * s);

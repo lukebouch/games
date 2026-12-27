@@ -9,6 +9,10 @@ export type Node = Point & { links: number[] };
 export type House = {
   name: string; w: number; h: number; ground: Ground[]; panels: Panel[]; spots: Spot[]; starts: Point[];
   truck: Point; pet: 'cat' | 'dog' | 'goose'; nav: Node[]; rooms: { name: string; at: Rect }[]; slipway?: Point;
+  /** How long the truck's bed is, if not LENGTH. */
+  bed?: number;
+  /** Where the second house's half of the lot begins, if there are two. */
+  second?: number;
 };
 
 export const BED = .9, LENGTH = 5.4, WIDTH = 2.5, RAMP = 2, CAB = 1.8;
@@ -16,7 +20,7 @@ export const inside = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r.x1 
 // x is the absolute position of the open tail, y the truck's centreline.
 export function truck(h: House, x = h.truck.x) {
   const y = h.truck.y, y0 = y - WIDTH / 2, y1 = y + WIDTH / 2;
-  const bed = { x0: x, x1: x + LENGTH, y0, y1 }, ramp = { x0: x - RAMP, x1: x, y0, y1 };
+  const bed = { x0: x, x1: x + (h.bed ?? LENGTH), y0, y1 }, ramp = { x0: x - RAMP, x1: x, y0, y1 };
   const cab = { x0: bed.x1, x1: bed.x1 + CAB, y0, y1 };
   return { tail: x, bed, ramp, cab, door: { x: cab.x0 + CAB / 2, y: y1 } };
 }
@@ -24,7 +28,7 @@ export function groundAt(h: House, x: number, y: number) {
   return h.ground.findLast(g => inside(g, x, y));
 }
 export function heightAt(h: House, x: number, y: number, tail = h.truck.x) {
-  if (Math.abs(y - h.truck.y) <= WIDTH / 2 && x >= tail - RAMP && x <= tail + LENGTH)
+  if (Math.abs(y - h.truck.y) <= WIDTH / 2 && x >= tail - RAMP && x <= tail + (h.bed ?? LENGTH))
     return x >= tail ? BED : BED * (x - tail + RAMP) / RAMP;
   const g = groundAt(h, x, y);
   if (!g || g.z2 === undefined) return g?.z ?? 0;

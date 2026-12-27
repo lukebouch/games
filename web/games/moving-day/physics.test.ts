@@ -221,7 +221,7 @@ test('solo end tow from the longest eligible route, easing off at the rails',()=
     const go=(key:Partial<P.Control>)=>P.step(w,h,()=>({...P.IDLE,...key}),TICK);
     go({grab:true});
     const pace=name==='piano' && length>32?.75:.65;
-    for (let n=0;n<25/TICK && m.hold;n++) {
+    for (let n=0;n<Math.max(25,length*.8)/TICK && m.hold;n++) {
       if (P.apart(m,way[0])<.12) way.shift();
       if (!way.length) break;
       const near=h.panels.some(q=>q.kind==='rail' && i.z>=q.z0 && i.z<q.z1 && Math.abs(i.y-q.y0)<(k.l>1?1.25:.8) && i.x>q.x0-1.4 && i.x<q.x1+1.4);
@@ -230,7 +230,7 @@ test('solo end tow from the longest eligible route, easing off at the rails',()=
     }
     go({grab:true});
     for(let j=0;j<90;j++) go({});
-    assert.ok(i.aboard && i.hp===100 && !w.panels.some(Boolean),h.name+' '+name);
+    assert.ok(i.aboard && i.hp===100 && !w.panels.some(Boolean),h.name+" "+name+" "+JSON.stringify({length,s,way,i,m}));
   }
 });
 

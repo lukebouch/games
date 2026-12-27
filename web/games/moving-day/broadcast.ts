@@ -1,5 +1,5 @@
 import type { Coverage } from '../../shared/client/broadcast.tsx';
-import { HOUSE_NAMES } from './houses/names.ts';
+import { JOB_NAMES } from './houses/names.ts';
 import { money, NOTES, STARS, type Event, type View } from './rules.ts';
 
 type Name = (id: number) => string;
@@ -28,7 +28,7 @@ export function coverage(name: Name) {
   return (v: View): Coverage => {
     const { phase, world, invoice } = v;
     if (phase === 'ready') return {
-      phase, title: HOUSE_NAMES[v.house],
+      phase, title: JOB_NAMES[v.house],
       rows: world.movers.map(m => ({ id: m.id, color: m.color, name: name(m.id), stat: 'Moving crew' })),
     };
     for (const [i, event] of v.events.entries()) latest = incident(event, v.events[i - 1], name) || latest;
@@ -43,7 +43,7 @@ export function coverage(name: Name) {
         { id: 1, color: '#a3ebc3', name: packed + '/' + world.items.length + ' packed', stat: money(v.loaded) + ' of ' + money(v.worth) },
         { id: 2, color: '#ff9585', name: 'House ' + money(-v.damage), stat: (world.pet?.kind ?? 'Pet') + ' ' + v.pet },
         { id: 3, color: '#ffda68', name: invoice ? invoice.record ? 'New record' : 'Job finished' : truck,
-          stat: invoice ? '“' + invoice.review + '”' : latest || (note ? NOTES[note].text : HOUSE_NAMES[v.house]) },
+          stat: invoice ? '“' + invoice.review + '”' : latest || (note ? NOTES[note].text : JOB_NAMES[v.house]) },
       ],
     };
   };

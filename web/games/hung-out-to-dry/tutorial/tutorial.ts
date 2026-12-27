@@ -30,10 +30,11 @@ const moreControls = (): Controls => [
   ...by<Controls>(
     [
       [
-        'Steer with the mouse',
-        '[T] turns it on and off. Click the game and it holds the mouse. Then move the crosshair to steer, click to ' +
-          'fire and right-click to boost. [Esc] lets the mouse go.',
+        'Look around',
+        'Hold right-click and move the mouse. The game holds the mouse while you fly. [Esc] lets it go, and a click ' +
+          'takes it again.',
       ],
+      ['Steer with the mouse', '[T] turns it on and off. Move the crosshair to steer, and click to fire.'],
     ],
     [],
     [],

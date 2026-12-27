@@ -246,3 +246,32 @@ test('the camera is not thrown by a sharp rock that goes by between it and the p
     }
   }
 });
+test('a look round goes round the plane, stays out of the ground, and ends where it would have been', () => {
+  const cam = new PerspectiveCamera(57, 1.8, 0.5, 4000);
+  const eye = new Eye(cam);
+  const plain = new Eye(new PerspectiveCamera(57, 1.8, 0.5, 4000));
+  // Low over the sea, along the fjord.
+  const b = physics.newBody(land.fjord(420), 9, 420, 0);
+  const plane = { ...b, flags: 0, on: true, life: 1, trail: null!, hang: [] };
+  const [hoop] = land.spots();
+  const seen = { who: 1, fast: false, hoop, shot: 'chase' as const, others: new Map(), left: 0, lap: 0 };
+  const see = () => {
+    for (const e of [eye, plain]) e.look(1 / 60, { ...seen, plane, fallen: null });
+  };
+  for (let i = 0; i < 60; i++) see();
+  eye.glance.held = true;
+  const ahead = plain.at.z - b.z;
+  for (let i = 0; i < 157; i++) {
+    eye.glance.turn(5, i % 40 < 20 ? 30 : -45);
+    see();
+    const { at } = eye;
+    assert.ok(at.y > land.surface(at.x, at.z) + 1, `${at.y.toFixed(1)} m up`);
+    cam.updateProjectionMatrix();
+    const spot = new Vector3(b.x, b.y, b.z).project(cam);
+    assert.ok(Math.abs(spot.x) < 0.8 && Math.abs(spot.y) < 0.8 && spot.z < 1, `${spot.x}, ${spot.y}`);
+  }
+  assert.ok((eye.at.z - b.z) * ahead < 0, 'it sees the plane from in front');
+  eye.glance.held = false;
+  for (let i = 0; i < 120; i++) see();
+  assert.deepEqual(eye.at, plain.at);
+});

@@ -54,10 +54,10 @@ export class Hud {
   /** Until you are back after a crash. */
   private wait = el('i', 'hd-ring');
   private back = el('div', 'hd-back', 'Back in ', this.wait);
-  /** Where the mouse steers, where it flies straight, and how to have it steer. */
+  /** Where the mouse steers, where it flies straight, and how to have the game hold it. */
   private cross = el('div', 'hd-cross');
   private middle = el('div', 'hd-middle');
-  private ask = el('div', 'hd-ask', 'Click to steer with the mouse');
+  private ask = el('div', 'hd-ask');
   private wordTill = 0;
   /** What was last delivered, how long your score shows it, and that what left the line went there. */
   private gained = 0;
@@ -152,6 +152,7 @@ export class Hud {
     const { cross, middle, ask } = this;
     cross.hidden = middle.hidden = !steer.byMouse || down;
     ask.hidden = !steer.wantsMouse;
+    text(ask, steer.prefs.mouse ? 'Click to steer with the mouse' : 'Click, then hold right-click to look around');
     canvas.style.cursor = cross.hidden ? '' : 'none';
     if (cross.hidden) return;
     const { x, y } = steer.crosshair;

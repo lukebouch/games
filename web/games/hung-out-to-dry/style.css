@@ -672,6 +672,9 @@
     &.off {
       opacity: 0;
     }
+    &.look {
+      bottom: 14.9em;
+    }
     &.steer {
       bottom: 12.75em;
     }

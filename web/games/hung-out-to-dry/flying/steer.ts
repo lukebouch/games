@@ -26,6 +26,8 @@ type Flying = {
   flying: () => boolean;
   /** Told what a player has just set with a key, in words. */
   changed: (words: string) => void;
+  /** Told how far the mouse went while it looks round, in pixels. */
+  look: (x: number, y: number) => void;
 };
 /** Near enough the middle the mouse is straight on. */
 const STILL = 0.06;
@@ -42,7 +44,6 @@ const bind = (ctx: Ctx, canvas: HTMLCanvasElement, keys: { invert: () => void; m
       boost: button({
         keys: ['ShiftLeft', 'ShiftRight'],
         pad: ['A', 'RT'],
-        mouse: 2,
         touch: { label: 'Boost', text: 'Boost', in: 'hd-pads', cls: 'hd-pad hd-boost' },
       }),
       fire: button({
@@ -86,9 +87,9 @@ export class Steer {
   private changed: (words: string) => void;
   private mouse: Mouse;
   private input: ReturnType<typeof bind>;
-  constructor(ctx: Ctx, canvas: HTMLCanvasElement, box: HTMLElement, { flying, changed }: Flying) {
+  constructor(ctx: Ctx, canvas: HTMLCanvasElement, box: HTMLElement, { flying, changed, look }: Flying) {
     this.changed = changed;
-    this.mouse = new Mouse(canvas, box, ctx.signal, () => this.prefs.mouse && flying());
+    this.mouse = new Mouse(canvas, box, ctx.signal, { flying, steering: () => this.prefs.mouse, look });
     this.input = bind(ctx, canvas, {
       invert: () => (onKeys() && !this.prefs.mouse ? this.swapKeys() : this.swapRest()),
       mouse: () => this.swapMouse(),
@@ -112,6 +113,7 @@ export class Steer {
   private swapMouse() {
     this.set({ mouse: !this.prefs.mouse });
     this.changed(this.prefs.mouse ? 'The mouse steers' : 'Keys steer');
+    this.mouse.center();
     this.mouse.grab();
   }
   /** What there is in the settings dialog, under the game's name. */
@@ -120,7 +122,7 @@ export class Steer {
     return [
       this.toggle('mouse', {
         label: 'Mouse steers',
-        title: 'Click the game to have it hold the mouse. Esc lets go',
+        title: 'The game holds the mouse while you fly. Esc lets go, and a click takes it again',
         hidden: () => !onKeys(),
         key: () => this.input.name('mouse', 'keys'),
       }),
@@ -149,10 +151,7 @@ export class Steer {
         return key?.();
       },
       get: () => this.prefs[pref],
-      set: on => {
-        this.set({ [pref]: on });
-        if (pref === 'mouse' && !on) this.mouse.free();
-      },
+      set: on => this.set({ [pref]: on }),
     };
   }
 
@@ -192,7 +191,15 @@ export class Steer {
   get crosshair() {
     return this.mouse.pixels;
   }
-  /** It would, once the game is clicked. */
+  /** The mouse looks round now. */
+  get looking() {
+    return this.mouse.looking;
+  }
+  /** Takes the mouse, if the browser lets it go without a click. */
+  offer() {
+    this.mouse.offer();
+  }
+  /** The game would hold the mouse, once it is clicked. */
   get wantsMouse() {
     return this.mouse.toTake;
   }

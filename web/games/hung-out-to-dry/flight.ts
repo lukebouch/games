@@ -130,6 +130,7 @@ class Flight implements Screen<rules.View, rules.Own> {
     this.steer = new Steer(ctx, canvas, this.box, {
       flying: () => !spectating && !!this.sky.shown && this.sky.shown.phase !== 'over',
       changed: words => this.hud.say(words),
+      look: (x, y) => this.viewer.eye.glance.turn(x, y),
     });
     const who = (id: number) => this.who(id);
     this.hud = new Hud(ctx, {
@@ -193,6 +194,7 @@ class Flight implements Screen<rules.View, rules.Own> {
     const { watched, auto } = viewer;
     this.hud.view(shown, { id: watched, what: `Watching ${this.who(watched)}`, auto });
     steer.show(going);
+    if (shown.phase !== was) steer.offer();
   }
   private countDown({ phase, left }: rules.View) {
     const second = Math.ceil(left);
@@ -240,6 +242,7 @@ class Flight implements Screen<rules.View, rules.Own> {
     if (!sky.shown || ctx.signal.aborted) return;
     const { clientWidth: width, clientHeight: height } = this.box;
     this.place(now, dt, part);
+    viewer.eye.glance.held = this.steer.looking;
     viewer.look(now, dt, pilot.boosting, this.lap);
     this.paint(now, dt);
     world.render(dt, width, height);

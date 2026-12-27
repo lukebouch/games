@@ -8,6 +8,7 @@ import { Behind } from './behind.ts';
 import type { Shot } from './director.ts';
 import { Dodge } from './dodge.ts';
 import { Fallen } from './fallen.ts';
+import { Glance } from './glance.ts';
 import { greet } from './greet.ts';
 import { FOV, Lens, type Place } from './lens.ts';
 import { BeyondHoop, FromGround, inFront } from './shots.ts';
@@ -37,6 +38,8 @@ export class Eye {
   lost = false;
   /** Where to look from instead of where the camera would be: x, y, z, yaw, pitch and how wide. */
   from: number[] | null = null;
+  /** Their own look round. */
+  readonly glance: Glance;
   private lens: Lens;
   private behind: Behind;
   private dodge: Dodge;
@@ -51,6 +54,7 @@ export class Eye {
   private time = 0;
   constructor(cam: PerspectiveCamera) {
     this.lens = new Lens(cam);
+    this.glance = new Glance(this.lens);
     this.behind = new Behind(this.lens);
     this.dodge = new Dodge(this.lens);
     this.ground = new FromGround(this.lens);
@@ -77,6 +81,7 @@ export class Eye {
 
   look(dt: number, sight: Sight) {
     this.time += dt;
+    this.glance.undo();
     if (sight.shot !== this.last) {
       this.last = sight.shot;
       this.ground.leave();
@@ -85,6 +90,7 @@ export class Eye {
     }
     if (!sight.fallen) this.fallen.end();
     this.show(dt, sight);
+    this.glance.frame(dt, sight.lap ? null : (sight.fallen ?? (sight.plane?.on ? sight.plane : null)));
     this.tremble(dt);
     if (this.from) this.lookFrom(this.from);
     this.lens.cam.updateMatrixWorld();

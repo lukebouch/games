@@ -503,5 +503,6 @@ export function defenseField(w: World): World {
     field.flags = w.flags.map(f => (f.hill ? { ...f, x: zone.x, y: zone.y, z: zone.z } : f));
   }
   fields.set(w, field);
+  fields.set(field, field);
   return field;
 }

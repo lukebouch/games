@@ -1,5 +1,6 @@
 // A game's showcase: one of its settings in pictures.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { optionsFor } from '../protocol.ts';
 import { choose, mayChange, tooFew, type Choice, type In } from './choices.ts';
 import { headcount } from './facts.ts';
 import type { Manifest } from './game.ts';
@@ -143,7 +144,8 @@ export function Showcase({
   flush,
 }: In & { g: Manifest; open: boolean; flush: { current: () => void } }) {
   const { setting: k, choices } = showcase!;
-  const { label, options } = info.settings[k];
+  const { label } = info.settings[k];
+  const options = optionsFor(info.settings[k], room.settings);
   const host = mayChange({ s, room });
   const n = headcount(room);
   const [here, setWant] = useWanted(room.settings[k]);
@@ -168,7 +170,7 @@ export function Showcase({
       const p = choices[after(options, at, by, n)?.[0] ?? NaN]?.picture;
       if (p) new Image().src = p;
     }
-  }, [open, here]);
+  }, [open, here, options.length]);
   const small = tooFew(o, n);
   const seats = c?.picture ? `Up to ${o[2] ?? info.players[1]}` : '';
   const note = small ? `Fits ${o[2]}` : seats;

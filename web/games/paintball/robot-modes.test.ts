@@ -36,6 +36,7 @@ test('defenders walk back to their opening post after respawning outside', async
 
 test('three minutes of robots on every map: never stuck, never firing at someone they can’t see, never turning at once, never holding a spot for ever', async () => {
   for (const [map] of MAPS.entries()) {
+    if (!G.canPlay(map, G.TEAM_BATTLE)) continue;
     const w = worldOf(map);
     await learn(w);
     const { m } = setup(1, { map, mode: map % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, map + 3);
@@ -107,7 +108,14 @@ test('three minutes of robots on every map: never stuck, never firing at someone
           const { sentry } = r.facts().mind;
           const hp = m.sentries.find(s => s.id === sentry)?.hp;
           const hits = hp !== q?.hp;
-          if (!q || q.life !== p.life || r.foe || r.waiting || hits || Math.hypot(b.x - q.x, b.y - q.y, b.z - q.z) > 1.5)
+          if (
+            !q ||
+            q.life !== p.life ||
+            r.foe ||
+            r.waiting ||
+            hits ||
+            Math.hypot(b.x - q.x, b.y - q.y, b.z - q.z) > 1.5
+          )
             at.set(p.id, { x: b.x, y: b.y, z: b.z, life: p.life, t, hp });
           else assert.ok(t - q.t < 600, `${w.name}: ${p.bot} stuck at ${b.x}, ${b.y}, ${b.z}`);
         }

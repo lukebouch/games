@@ -7,6 +7,7 @@ import {
   TICK,
   allowed,
   cleanSettings,
+  changeSetting,
   defaultsOf,
   seatsFor,
   type Bench,
@@ -399,8 +400,7 @@ export class Room {
   configure(p: Player, key: unknown, value: unknown) {
     if (!this.runs(p) || this.phase === 'pick' || !allowed(this.game!.info.settings, key, value)) return;
     if (this.phase !== 'setup' && !this.game!.info.settings[key].live) return;
-    if (this.settings[key] === value) return;
-    this.settings[key] = value as number;
+    if (!changeSetting(this.game!.info.settings, this.settings, key, value as number)) return;
     this.setBy = p.id;
     this.dirty = true;
     if (this.phase === 'match') {

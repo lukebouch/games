@@ -5,6 +5,7 @@ import { MAPS } from './maps/index.ts';
 import {
   CAPTURE_FLAG,
   CAPTURE_HILL,
+  canPlay,
   defaults,
   LARGE,
   MAP_NAMES,
@@ -20,7 +21,9 @@ import {
  * be empty.
  */
 export function surprise(s: Settings, people: number, rnd: () => number): number {
-  const fits = MAPS.map((m, i) => ({ i, large: isLarge(m.level) })).filter(m => people <= mostFor(SEATS[m.i], s.mode));
+  const fits = MAPS.map((m, i) => ({ i, large: isLarge(m.level) })).filter(
+    m => canPlay(m.i, s.mode) && people <= mostFor(SEATS[m.i], s.mode),
+  );
   const small = fits.filter(m => !m.large);
   const some = s.fill || !small.length ? fits : small;
   return some[Math.floor(rnd() * some.length)].i;
@@ -41,7 +44,7 @@ function rotation(choices: number[], rnd: () => number) {
 /** One match after another, for the public room. */
 export function playlist(rnd = Math.random) {
   const map = rotation(
-    MAP_NAMES.map((_, i) => i).filter(i => !LARGE.includes(i)),
+    MAP_NAMES.map((_, i) => i).filter(i => !LARGE.includes(i) && canPlay(i, TEAM_BATTLE)),
     rnd,
   );
   const mode = rotation([TEAM_BATTLE, CAPTURE_HILL, CAPTURE_FLAG], rnd);

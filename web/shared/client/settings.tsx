@@ -3,7 +3,7 @@
 import { render, type RefObject } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
-import { ROOM_SETTINGS, applies, type Setting, type Settings } from '../protocol.ts';
+import { ROOM_SETTINGS, applies, optionsFor, type Setting, type Settings } from '../protocol.ts';
 import { choose, mayChange, tooFew, type In } from './choices.ts';
 import { headcount, hostName, inGame } from './facts.ts';
 import type { Manifest } from './game.ts';
@@ -40,11 +40,11 @@ function Fields({
     <>
       {Object.entries(all)
         .filter(([k]) => !skip.includes(k) && applies(all, now, k))
-        .map(([k, { label, options }]) => (
+        .map(([k, { label }]) => (
           <label key={k}>
             {label}
             <select value={String(now[k])} disabled={!host} onChange={e => set(k, Number(e.currentTarget.value))}>
-              {options.map(o => {
+              {optionsFor(all[k], now).map(o => {
                 // Too small for everyone here, so some of them would watch.
                 const small = tooFew(o, n);
                 return (
@@ -130,7 +130,7 @@ function First({ s, room, g: { info, first } }: In & { g: Manifest }) {
   const n = headcount(room);
   return (
     <div id="first" role="group" aria-labelledby="ruleshead">
-      {info.settings[k].options.map(o => {
+      {optionsFor(info.settings[k], room.settings).map(o => {
         const on = room.settings[k] === o[0];
         const small = tooFew(o, n);
         return (

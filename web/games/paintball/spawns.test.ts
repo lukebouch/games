@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { canPlay, FREE_FOR_ALL } from './rules.ts';
 import { Kit } from '../../engine/kit.ts';
 import { exposed, pickSpawn, type Around } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
@@ -86,6 +87,7 @@ test('every map has enough spawns, and one is always found', () => {
 test('without teams everyone starts spread over every map, on their own and out of the bases, with a way to the hill and back', () => {
   MAPS.forEach((_, i) => {
     const w = worldOf(i);
+    if (!canPlay(i, FREE_FOR_ALL)) return;
     const nav = buildNav(w);
     const hill = [nodeAt(nav, w.zone.x, w.zone.y, w.zone.z)];
     const to = flood(nav, hill, { back: true });

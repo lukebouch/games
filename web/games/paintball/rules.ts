@@ -45,6 +45,8 @@ export const ELIMINATION = 5;
 export const LAST_STANDING = 6;
 export const EXPLORE = 7;
 export const ATTACK_DEFEND = 8;
+export const DEFENSE_ONLY = new Set<string>();
+export const canPlay = (map: number, mode: number) => mode === ATTACK_DEFEND || !DEFENSE_ONLY.has(MAP_NAMES[map]);
 /** The modes chosen that can be played without teams too. */
 const EITHER = [TEAM_BATTLE, CAPTURE_HILL, ELIMINATION];
 /** The mode comes first, and says which of the others apply (`when`). */
@@ -83,6 +85,7 @@ export const SETTINGS = {
   },
   map: {
     label: 'Map',
+    optionWhen: Object.fromEntries([...DEFENSE_ONLY].map(name => [MAP_NAMES.indexOf(name), { mode: [ATTACK_DEFEND] }])),
     value: -1,
     options: [
       [-1, 'Surprise me'],
@@ -185,7 +188,7 @@ export const MODE_NAMES = [
 const modeOf = (s: { mode: number; teams?: number }) =>
   s.teams === 0 && (s.mode === TEAM_BATTLE || s.mode === CAPTURE_HILL || s.mode === ELIMINATION) ? s.mode + 1 : s.mode;
 /** Settings with `mode` the one played. */
-export const played = (s: Settings): Settings => ({ ...s, mode: modeOf(s) });
+export const played = (s: Settings): Settings => ({ ...s, mode: modeOf(s), map: canPlay(s.map, s.mode) ? s.map : -1 });
 export const isTeams = (mode: number) =>
   mode === TEAM_BATTLE ||
   mode === CAPTURE_HILL ||

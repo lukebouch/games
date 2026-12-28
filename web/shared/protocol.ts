@@ -63,6 +63,8 @@ export type Setting = {
   options: [value: number, text: string, most?: number][];
   live?: true;
   when?: Record<string, number[]>;
+  /** Conditions on individual choices. A choice that no longer applies resets to the default. */
+  optionWhen?: Record<number, Record<string, number[]>>;
 };
 export type Settings = Record<string, number>;
 export type GameInfo = {
@@ -83,6 +85,19 @@ export const allowed = (s: Record<string, Setting>, key: unknown, value: unknown
  */
 export const applies = (all: Record<string, Setting>, s: Settings, key: string): boolean =>
   Object.entries(all[key].when ?? {}).every(([k, values]) => !applies(all, s, k) || values.includes(s[k]));
+const optionApplies = (setting: Setting, value: number, now: Settings) =>
+  Object.entries(setting.optionWhen?.[value] ?? {}).every(([k, values]) => values.includes(now[k]));
+export const optionsFor = (setting: Setting, now: Settings) =>
+  setting.optionWhen ? setting.options.filter(([v]) => optionApplies(setting, v, now)) : setting.options;
+/** Make a valid change and clear any choice that depended on the previous value. */
+export function changeSetting(all: Record<string, Setting>, now: Settings, key: string, value: number) {
+  if (now[key] === value || !optionApplies(all[key], value, now)) return false;
+  now[key] = value;
+  for (const k in all) {
+    if (all[k].optionWhen && !optionApplies(all[k], now[k], now)) now[k] = all[k].value;
+  }
+  return true;
+}
 /** Those the host can change partway through a match. */
 export const liveOf = (s: Record<string, Setting>) => Object.entries(s).filter(([, v]) => v.live);
 /** How many a match with these settings seats: the game's most, or fewer if a chosen option says so. */
@@ -94,8 +109,14 @@ export const seatsFor = (g: GameInfo, s: Settings) =>
       .map(([k, v]) => v.options.find(o => o[0] === s[k])?.[2] ?? Infinity),
   );
 /** Only the valid entries of something untrusted. */
-export const cleanSettings = (s: Record<string, Setting>, raw: unknown): Settings =>
-  Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => allowed(s, k, v)));
+export function cleanSettings(s: Record<string, Setting>, raw: unknown): Settings {
+  const picks = Object.fromEntries(
+    Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => allowed(s, k, v)),
+  );
+  const now = { ...defaultsOf(s), ...picks };
+  for (const k in picks) if (!optionApplies(s[k], picks[k], now)) delete picks[k];
+  return picks;
+}
 
 /**
  * What the host sets for the room itself, whatever it plays. They hold from game to game, can be changed at any time,

@@ -19,7 +19,8 @@ for (const [map, { name }] of MAPS.entries())
     assert.ok(defenseAt(name));
     assert.equal(fieldFor(base, G.CAPTURE_HILL), base);
     assert.equal(fieldFor(base, G.ATTACK_DEFEND), w);
-    assert.notEqual(w.spawns, base.spawns);
+    if (G.DEFENSE_ONLY.has(name)) assert.equal(w, base);
+    else assert.notEqual(w.spawns, base.spawns);
     assert.equal(w.bases.length, 0);
     const flag = w.flags.find(f => f.hill)!;
     assert.deepEqual([flag.x, flag.y, flag.z], [zone.x, zone.y, zone.z]);

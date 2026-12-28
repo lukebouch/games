@@ -15,7 +15,7 @@ import {
 } from '../../engine/screen/tension.ts';
 import { Tension } from './tension.ts';
 import { layersFor, SONGS } from './music.ts';
-import { MAP_NAMES, OVER, SOLO, type Settings } from './rules.ts';
+import { ATTACK_DEFEND, DEFENSE_ONLY, MAP_NAMES, OVER, SOLO, type Settings } from './rules.ts';
 import { paintball } from './match.ts';
 import { MAPS } from './maps/index.ts';
 import type { Own, View } from './protocol.ts';
@@ -136,7 +136,7 @@ test('every map has a song with all its files', () => {
 });
 test('a match plays its map’s song to the end, its ending, then the lobby’s', () => {
   for (let map = 0; map < MAPS.length; map++) {
-    const t = testMatch(paintball, 2, { map, minutes: 3 });
+    const t = testMatch(paintball, 2, { map, mode: DEFENSE_ONLY.has(MAP_NAMES[map]) ? ATTACK_DEFEND : 0, minutes: 3 });
     t.tick();
     assert.deepEqual(t.music.cues.at(-1), { ...t.music.cues.at(-1), mode: 'skirmish', seed: map });
     if (map) continue;

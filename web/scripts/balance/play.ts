@@ -1,5 +1,5 @@
 import { testMatch } from '../../kit/testing/match.ts';
-import { cleanSettings, defaultsOf, seatsFor, type Settings } from '../../shared/protocol.ts';
+import { cleanSettings, defaultsOf, optionsFor, seatsFor, type Settings } from '../../shared/protocol.ts';
 import type { ServerGame } from '../../shared/server/match.ts';
 import type { NightMatch } from '../../games/night-shift/match.ts';
 import { robber } from '../../games/night-shift/robber.ts';
@@ -29,7 +29,7 @@ export async function play({ game, seed, players, seconds, set }: Scenario) {
     if (settings.fill < 1) throw Error('Splashdown needs 8, 18 or 24 players');
   } else if ('robots' in settings) settings.robots = players;
   if (game === 'paintball' && settings.map < 0) {
-    const maps = info.settings.map.options.filter(
+    const maps = optionsFor(info.settings.map, settings).filter(
       ([map]) => map >= 0 && seatsFor(info, { ...settings, map }) >= players,
     );
     settings.map = maps[seed % maps.length][0];

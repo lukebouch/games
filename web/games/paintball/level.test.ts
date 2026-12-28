@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CEILING, EYE, LARGE, SOLO, TALL } from './rules.ts';
+import { DEFENSE_ONLY, CEILING, EYE, LARGE, SOLO, TALL } from './rules.ts';
 import { Kit } from '../../engine/kit.ts';
 import { pieceOf } from './pieces/index.ts';
 import { buildLevel } from './level.ts';
@@ -31,7 +31,7 @@ test('every spawn has solid footing, headroom and a clear run forward out of the
       const where = `${w.name} spawn at ${x}, ${y}, ${z}`;
       assert.ok(fits(w, x, y, z), 'blocked ' + where);
       assert.ok(!fits(w, x, y - 0.02, z), 'floating ' + where);
-      const team = side !== SOLO;
+      const team = side !== SOLO && !DEFENSE_ONLY.has(w.name);
       const b = newBody(x, y, z, side);
       const forward = tidy({ ...IDLE, fwd: 1, yaw });
       for (let t = 0; t < (team ? 60 : 40); t++) step(w, b, forward);

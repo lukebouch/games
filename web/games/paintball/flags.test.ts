@@ -250,6 +250,7 @@ test('robots go for the flag on every map, and bring some home', async () => {
   let taken = 0;
   let caps = 0;
   for (let i = 0; i < MAPS.length; i++) {
+    if (!G.canPlay(i, G.CAPTURE_FLAG)) continue;
     const w = worldOf(i);
     while (!guideOf(w, 200)) await new Promise(f => setTimeout(f, 11));
     let here = 0;

@@ -14,6 +14,7 @@ test('on every map some lives are played with the Sniper, fought from further of
   const lives = G.GUNS.map(() => new Set<string>());
   const splats = G.GUNS.map(() => 0);
   for (const [map] of MAPS.entries()) {
+    if (!G.canPlay(map, G.TEAM_BATTLE)) continue;
     for (const seed of [2, 3]) {
       const w = worldOf(map);
       await learn(w);

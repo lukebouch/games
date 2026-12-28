@@ -9,6 +9,7 @@ import type { Check, Problem, Say } from './judging/report.ts';
 import { judgeSight, judgeSpawns } from './judging/spawns.ts';
 import { judgeWalk } from './judging/walker.ts';
 import { buildLevel } from './level.ts';
+import { DEFENSE_ONLY } from './rules.ts';
 import { catalogue } from './pieces/index.ts';
 
 export type { Check, Problem };
@@ -47,17 +48,21 @@ export function judge(l: Level): Problem[] {
 
     const sides = [0, 1].map(side => w.spawns.filter(s => s.side === side));
     doing = 'spawns';
-    judgeSpawns(w, sides, say);
+    const defense = DEFENSE_ONLY.has(w.name);
+    judgeSpawns(w, sides, say, defense);
     doing = 'sight';
     judgeSight(w, sides, say);
     doing = 'reach';
     const before = problems.length;
     const found = judgeReach(w, nav, say);
     const isCutOff = problems.length > before;
-    doing = 'hill';
-    judgeHill(w, nav, sides, say);
-    doing = 'flags';
-    judgeFlags(w, nav, sides, say);
+    // A siege has guard posts right at the point and no flag stands.
+    if (!defense) {
+      doing = 'hill';
+      judgeHill(w, nav, sides, say);
+      doing = 'flags';
+      judgeFlags(w, nav, sides, say);
+    }
     doing = 'storeys';
     judgeStoreys(found, say);
     // Not worth sending a walker where the spawns can't get to.

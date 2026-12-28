@@ -31,6 +31,7 @@ const play = (s: ReturnType<typeof setup>) => {
 
 test('every map has a base for each side, all spawns are in it, and its own can walk out without the other getting in', () => {
   MAPS.forEach((_, i) => {
+    if (!G.canPlay(i, G.TEAM_BATTLE)) return;
     const w = worldOf(i);
     const nav = N.buildNav(w);
     const hill = N.nodeAt(nav, w.zone.x, w.zone.y, w.zone.z);

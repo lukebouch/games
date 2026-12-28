@@ -11,14 +11,14 @@ function isLevel(w: World, { x, y, z }: Spawn) {
   if (y !== lie || groundAt(w, x, z) !== lie) return false;
   return ABOUT.every(i => ABOUT.every(j => lieAt(w, x + i, z + j) === lie));
 }
-export function judgeSpawns(w: World, sides: readonly Spawn[][], say: Say) {
+export function judgeSpawns(w: World, sides: readonly Spawn[][], say: Say, defense = false) {
   for (const [side, { length }] of sides.entries()) {
     const has = `${length} spawn${length === 1 ? '' : 's'}`;
     if (length < LEAST) say('spawns', `The ${SIDE[side]} side has ${has} and needs at least ${LEAST}.`);
   }
   for (const s of w.spawns) {
     const name = capital(nameOf(s));
-    if (!isLevel(w, s))
+    if (!defense && !isLevel(w, s))
       say('spawns', `${name} isn't on level ground. Spawns go on the ground, where nothing has been raised or dug.`, s);
     if (w.spawns.some(t => t !== s && Math.hypot(t.x - s.x, t.z - s.z) < 2))
       say('spawns', `${name} is within 2 m of another. Spread them out.`, s);

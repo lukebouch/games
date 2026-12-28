@@ -275,7 +275,7 @@ test('a surprise is any map when robots fill it, and a large one without them on
     new Set(
       Array.from({ length: 80 }, (_, seed) => testMatch(paintball, n, { map: -1, fill }, { seed: seed + 1 }).m.map),
     );
-  assert.equal(on(1, 1).size, MAPS.length);
+  assert.deepEqual(on(1, 1), new Set([...MAPS.keys()].filter(i => G.canPlay(i, G.TEAM_BATTLE))));
   assert.ok(G.LARGE.every(l => !on(2, 0).has(l)));
 });
 

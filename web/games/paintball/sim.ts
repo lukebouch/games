@@ -8,7 +8,7 @@
 // Matches are by day unless night is asked for.
 // Every match of a map and mode has its own seed, so a run is the same every time. Learning a map happens once, before
 // its first match. Maps are played three at a time.
-import { GUNS, MAP_NAMES, MODE_NAMES } from './rules.ts';
+import { canPlay, GUNS, MAP_NAMES, MODE_NAMES } from './rules.ts';
 import { worldOf } from './maps/index.ts';
 import { guideOf } from '../../engine/nav.ts';
 import { isLarge } from '../../engine/world.ts';
@@ -50,6 +50,7 @@ const total = tally();
 function playMap(map: number) {
   learn(map);
   for (const mode of modes) {
+    if (!canPlay(map, mode)) continue;
     const t = tally();
     for (let run = 0; run < runs; run++) {
       const watch = new Watch(options, map, mode, run, t);

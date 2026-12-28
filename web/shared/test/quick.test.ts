@@ -8,7 +8,7 @@ import { Room } from '../server/room.ts';
 
 test('each public rotation deals every small map and team mode without consecutive repeats', () => {
   const playlist = paintball.playlist(() => 0.3);
-  const small = G.MAP_NAMES.map((_, i) => i).filter(i => !G.LARGE.includes(i));
+  const small = G.MAP_NAMES.map((_, i) => i).filter(i => !G.LARGE.includes(i) && G.canPlay(i, G.TEAM_BATTLE));
   const games = Array.from({ length: small.length * 6 }, () => playlist.next().settings);
   for (const [key, options] of [
     ['map', small],

@@ -58,7 +58,8 @@ const LEGEND = {
     "it didn't count, as they had just landed, something kept it off them or it came from their own side.",
   out:
     'Someone went out for good. by and with: who soaked them through and what with, how far off that one was, and ' +
-    'what each robot of the two was about just then. Otherwise why: ring (caught outside it), sea (ran out of ' +
+    'what each robot of the two was about just then. turned: they weren’t out, but got up again on that side a moment ' +
+    'later, as this is an infestation. Otherwise why: ring (caught outside it), sea (ran out of ' +
     'breath) or away (gone too long). carrying is what they left behind.',
   toss: 'A water balloon was thrown.',
   boom: 'Something burst: a water balloon, or what a gun fires.',
@@ -138,6 +139,7 @@ export class Journal {
       surprise: DAYS[m.day].name,
       ...m.today,
       sides: SETTINGS.party.options[s.party][1],
+      ...(m.infests && { mode: 'Infestation' }),
       minutes: s.minutes,
       robots: SETTINGS.fill.options[s.fill][1],
       skill: SETTINGS.skill.options[s.skill][1],
@@ -216,14 +218,15 @@ export class Journal {
         return this.write(e.e, { by: e.by, at: vec(e.at) });
     }
   }
-  /** Someone is out for good, with everything still on them. */
-  gone(p: Player) {
+  /** Someone is out for good, or has `turned` to that side, with everything still on them. */
+  gone(p: Player, turned?: number) {
     const m = this.m;
     const by = m.find(p.by);
     const mind = (q: Player) => m.crew?.about(q)?.facts();
     this.write('out', {
       on: p.id,
-      ...(p.fate === 'splat' ? { by: p.by, with: this.hits.get(p.id) ?? '' } : { why: p.fate }),
+      ...(turned === undefined ? {} : { turned }),
+      ...(p.fate === 'splat' || turned !== undefined ? { by: p.by, with: this.hits.get(p.id) ?? '' } : { why: p.fate }),
       ...this.spot(p.body),
       going: wayOf(p),
       left: m.players.filter(q => !q.fate).length,
@@ -236,7 +239,8 @@ export class Journal {
       ...(p.bot && { onMind: mind(p) }),
       ...(by?.bot && by !== p && { byMind: mind(by) }),
     });
-    this.ways.delete(p.id);
+    if (turned === undefined) this.ways.delete(p.id);
+    else this.ways.set(p.id, { way: 'foot', since: m.ticks });
   }
   took(p: Player, kind: Kind, n: number) {
     this.write('take', { id: p.id, what: NAMES[kind], ...(n && { n }), ...this.spot(p.body) });

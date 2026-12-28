@@ -62,8 +62,8 @@ export function gunOf(f: number): Gun {
 }
 /** `splats` is how many they have soaked through. */
 export type PlayerView = Match.PlayerView & {
-  /** Somebody soaked them through, rather than the ring or the sea having them. */
-  out?: 1;
+  /** How often somebody has soaked them through, which is once at most but for in an infestation. Left out if never. */
+  out?: number;
   /**
    * Where they came by how long they lasted, from 1, in the "over" phase without sides. Those level, such as robots
    * still in, share a place.
@@ -106,4 +106,5 @@ export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   ring: Ring;
 };
 export const wire = wireOf<View>();
-export type Own = Match.OwnView<Body & Weapon, Fate>;
+/** `down` is ticks until they get up on the side that soaked them through, in an infestation. */
+export type Own = Match.OwnView<Body & Weapon, Fate> & { down?: number };

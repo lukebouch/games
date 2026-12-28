@@ -54,7 +54,8 @@ export type Errand = { what: string; to: Spot };
 
 export abstract class Rover<P extends Someone, Kind extends string> {
   readonly id: number;
-  readonly team: number;
+  /** Their side, which some games have them change. */
+  team: number;
   readonly temper: Temper;
   /** The match's skill as this one has it. */
   readonly skill: Skill;

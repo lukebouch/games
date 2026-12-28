@@ -31,6 +31,9 @@ export type Player = Fighter & {
   outside: number;
   fate: Fate | '';
   lasted: number;
+  /** In an infestation: ticks until they get up on their new side, or 0, and how often they have changed sides. */
+  down: number;
+  turned: number;
 };
 /** Where something stands, and whose it is. */
 export type Bait = { id: number; by: number; x: number; y: number; z: number };
@@ -45,4 +48,6 @@ export const newPlayer = (id: number, color: number): Player => ({
   outside: 0,
   fate: '',
   lasted: -1,
+  down: 0,
+  turned: 0,
 });

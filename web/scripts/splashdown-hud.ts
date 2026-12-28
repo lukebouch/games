@@ -45,6 +45,7 @@ const SCENES: Record<string, Scene> = {
   'play-laptop': { ...play, size: LAPTOP },
   plain: { tags: true },
   solo: { solo: true, tags: true },
+  infested: { tags: true, v: { teams: [14, 10] }, own: { down: 90, by: -2 }, state: { alive: false, infests: true } },
   drop: { state: { idle: true, status: '109 m up · 18 left · The ring closes in 3:08' } },
   hit: { hit: 'out' },
   wet: { hit: 'wet', state: { gap: 26 } },

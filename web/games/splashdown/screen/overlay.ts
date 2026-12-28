@@ -6,7 +6,7 @@ import { liftAt } from '../../../engine/world.ts';
 import { show } from '../../../kit/ui/dom.ts';
 import { isGun, spreadOf } from '../fight/guns.ts';
 import { GRENADE, GUNS, RIFLE, RPG, SENTRY, isThing, type Item } from '../fight/numbers.ts';
-import { TOGETHER } from '../rules.ts';
+import { TOGETHER, infests } from '../rules.ts';
 import type { Play } from './play.ts';
 
 /** What the island's coaster is called. */
@@ -69,6 +69,7 @@ export class Overlay {
       alive: !!m,
       total,
       together: ctx.settings.party === TOGETHER,
+      infests: infests(ctx.settings),
       ask,
       lesson: teacher.words(now, !!ask || lift),
       lift,

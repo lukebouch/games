@@ -43,6 +43,7 @@ export type State = {
   /** Seconds a match is played for, and whether its friends asked to be on one side. */
   total: number;
   together: boolean;
+  infests: boolean;
   /** How far from the middle of the screen the next ball may go, in pixels. */
   gap: number;
   /** Crosshair offset from the middle of the screen, in pixels. */

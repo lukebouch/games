@@ -68,7 +68,7 @@ export const showSound: Show = s => {
       first = false;
       // Out: only once they have been in, so that nobody who comes late is told they lost.
       if (o.me) played = true;
-      else if (played && v.phase === 'play') {
+      else if (played && o.out && v.phase === 'play') {
         played = false;
         mourning = MOURN;
       }

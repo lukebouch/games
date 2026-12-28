@@ -222,6 +222,7 @@ const stateOf = (s: Scene, v: K.View, own: K.Own) =>
     lesson: null,
     total: 720,
     together: false,
+    infests: false,
     status: '11 left · The ring closes in 0:52',
     spare: 62,
     carried: carried(s),

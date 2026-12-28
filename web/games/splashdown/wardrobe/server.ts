@@ -102,6 +102,10 @@ export const wardrobe = (h: Host): Wardrobe => {
         }
       }
     },
+    /** They have their own hat back on, unless somebody has had it. */
+    up(p) {
+      strewn = strewn.filter((_, i) => strewn[i - (i % LAID)] !== p.id);
+    },
     /**
      * Both are asked for together, and again whenever they come back, so a hat they found stays on until they ask for
      * another than last time.

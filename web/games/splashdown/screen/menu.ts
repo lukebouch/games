@@ -36,6 +36,7 @@ export function matchStatus(view: View | null, own: Own) {
   if (view.phase === 'ready') return `Starts in ${Math.max(1, Math.ceil(view.left))}`;
   if (own.out === 'late') return 'Watching · You’ll play in the next match';
   if (own.out) return 'Out · Watching the match';
+  if (own.down) return 'Changing sides';
   if (own.outside !== undefined) return 'Get inside the ring!';
   return `Live · ${mmss(view.left)}`;
 }

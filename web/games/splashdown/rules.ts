@@ -10,6 +10,8 @@ export const NAME = 'Splashdown Island';
 export const TOGETHER = 0;
 export const SIDES = 1;
 export const SOLO = 2;
+export const LAST = 0;
+export const INFEST = 1;
 export const SETTINGS = {
   party: {
     label: 'Sides',
@@ -19,6 +21,15 @@ export const SETTINGS = {
       [SIDES, 'Friends split in two'],
       [SOLO, 'Every man standing'],
     ],
+  },
+  mode: {
+    label: 'Game mode',
+    value: LAST,
+    options: [
+      [LAST, 'Last side in'],
+      [INFEST, 'Infestation'],
+    ],
+    when: { party: [TOGETHER, SIDES] },
   },
   minutes: {
     label: 'Match length',
@@ -61,6 +72,8 @@ export const SETTINGS = {
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
+/** Whether whoever is soaked through gets up again on the side that did it, rather than going out. It takes sides. */
+export const infests = (s: Settings) => s.mode === INFEST && s.party !== SOLO;
 
 /** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
 export const QUIET = 0.3;
@@ -79,6 +92,8 @@ export const RADAR = 80;
 /** Ticks of safety on landing, and once a hit has been kept off somebody altogether. */
 export const LANDED = G.ticks(2);
 export const SAVED = G.ticks(0.6);
+/** Ticks that whoever is soaked through in an infestation lies there before they get up on the other side. */
+export const LIES = G.ticks(3);
 
 export const INFO: GameInfo = {
   id: 'splashdown',
@@ -95,7 +110,8 @@ export const INFO: GameInfo = {
     'to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are',
     'the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave',
     'comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against',
-    'robots, split in two, or every man standing: everyone alone, and the last one in wins. Out early? Watch the',
+    'robots, split in two, or every man standing: everyone alone, and the last one in wins. In an infestation',
+    'whoever you soak through gets up again on your side, until everyone is on one. Out early? Watch the',
     'others or become a seagull and collect fries together.',
   ].join(' '),
 };

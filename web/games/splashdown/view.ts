@@ -26,7 +26,7 @@ function playerView(m: Splashdown, p: Player): PlayerView {
     color: p.color,
     team: p.team,
     splats: p.splats,
-    ...(p.fate === 'splat' ? { out: 1 as const } : {}),
+    ...(p.turned || p.fate === 'splat' ? { out: p.turned + (p.fate === 'splat' ? 1 : 0) } : {}),
     ...(m.phase.is('over') && !m.teams ? { place: m.placeOf(p) } : {}),
     f: (p.away ? AWAY : 0) | (p.alive ? stateOf(p) | gunBits(p.weapon.gun) : 0),
     life: p.life,
@@ -79,12 +79,14 @@ export function ownFight(p: Player): FightOwn {
       ...(p.outside ? { outside: RING_OUT - p.outside } : {}),
     }),
     ...(!p.alive && p.fate && { out: p.fate, by: p.by }),
+    ...(p.down && { down: p.down, by: p.by }),
   };
 }
 
 function statusOf(p: Player) {
   const b = jumper(p);
   if (p.away) return 'Away';
+  if (p.down) return 'Changing sides';
   if (!p.alive) return 'Out';
   if (b.aboard) return 'Aboard';
   return b.air ? 'Parachuting' : 'In play';
@@ -96,6 +98,7 @@ export function statsOf(m: Splashdown): MatchStats {
     facts: {
       Map: m.world.name,
       Sides: SETTINGS.party.options[m.teams ? party : SOLO][1],
+      ...(m.infests && { Mode: 'Infestation' }),
       Surprise: DAYS[m.day].name,
       Weather: SKIES[m.sky].name,
       Phase: m.phase.name,

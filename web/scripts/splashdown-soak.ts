@@ -1,4 +1,4 @@
-// node scripts/splashdown-soak.ts [matches] [party 0|1|2] [minutes] [first seed]
+// node scripts/splashdown-soak.ts [matches] [party 0|1|2] [minutes] [first seed] [mode 0|1]
 // Plays whole matches of Splashdown with nobody but robots, as fast as it can, three at a time, and says how they went:
 // how long they last, when and how people go out, what they had by then, and what the server's ticks and views cost.
 // Run it before and after a change to see what that did to the game, and to find what only turns up now and then:
@@ -42,6 +42,7 @@ const cpu = () => {
 type Told = {
   line: string;
   lasted: number;
+  turned: number;
   alive: number[];
   fates: string[];
   when: number[];
@@ -52,9 +53,9 @@ type Told = {
   bytes: number[];
 };
 
-function match(seed: number, party: number, minutes: number): Told {
+function match(seed: number, party: number, minutes: number, mode: number): Told {
   const ctx = {
-    settings: { ...R.defaults(), party, minutes, fill: 3 },
+    settings: { ...R.defaults(), party, minutes, mode, fill: 3 },
     players: () => [],
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;
@@ -65,6 +66,7 @@ function match(seed: number, party: number, minutes: number): Told {
   const told: Told = {
     line: '',
     lasted: 0,
+    turned: 0,
     alive: [],
     fates: [],
     when: [],
@@ -106,15 +108,16 @@ function match(seed: number, party: number, minutes: number): Told {
     end = 'threw ' + (e instanceof Error ? e.stack : String(e));
   }
   told.lasted = m.ticks * TICK;
+  told.turned = m.players.reduce((n, p) => n + p.turned, 0);
   told.line = `seed ${seed}: ${told.lasted.toFixed(0)} s, ${end}`;
   return told;
 }
 
 if (!isMainThread) {
-  const { party, minutes } = workerData as { party: number; minutes: number };
-  parentPort!.on('message', (seed: number) => parentPort!.postMessage(match(seed, party, minutes)));
+  const { party, minutes, mode } = workerData as { party: number; minutes: number; mode: number };
+  parentPort!.on('message', (seed: number) => parentPort!.postMessage(match(seed, party, minutes, mode)));
 } else {
-  const [matches = 6, party = R.TOGETHER, minutes = 12, first = 1] = process.argv.slice(2).map(Number);
+  const [matches = 6, party = R.TOGETHER, minutes = 12, first = 1, mode = R.LAST] = process.argv.slice(2).map(Number);
   const all: Told[] = [];
   const seeds = Array.from({ length: matches }, (_, i) => first + i);
   await Promise.all(
@@ -122,7 +125,7 @@ if (!isMainThread) {
       { length: Math.min(3, matches) },
       () =>
         new Promise<void>((done, failed) => {
-          const w = new Worker(new URL(import.meta.url), { workerData: { party, minutes } });
+          const w = new Worker(new URL(import.meta.url), { workerData: { party, minutes, mode } });
           const next = () => {
             const seed = seeds.shift();
             if (seed === undefined) void w.terminate().then(() => done());
@@ -152,6 +155,7 @@ if (!isMainThread) {
   console.log(
     `still in after each minute: ${Array.from({ length: most }, (_, i) => mean(all.map(t => t.alive[i] ?? t.alive[t.alive.length - 1] ?? 0)).toFixed(1)).join(', ')}`,
   );
+  if (mode === R.INFEST) console.log(`changed sides ${mean(all.map(t => t.turned)).toFixed(1)} times a match`);
   console.log(`went out: ${count(of('fates') as string[])}; half of them by ${at(when, 0.5).toFixed(0)} s`);
   console.log(
     `splatted by someone holding: ${count(of('guns') as string[])}; guns carried ${mean(of('carried') as number[]).toFixed(2)}`,

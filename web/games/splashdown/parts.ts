@@ -174,6 +174,8 @@ export type Part = {
   sight?(): number;
   /** They are out, or gone. What is theirs is let go. */
   out?(p: Player): void;
+  /** They were out, but get up again on the other side, where they fell. */
+  up?(p: Player): void;
   /** What Host.did was told. */
   did?(p: Player, what: Deed, which: number): void;
   /** Water passes through, which stops no shot and sets off no rocket. */

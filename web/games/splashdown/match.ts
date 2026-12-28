@@ -86,6 +86,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   readonly land: World;
   /** Two sides, or everyone alone. */
   readonly teams: boolean;
+  /** Whoever is soaked through joins the side that did it, rather than going out. */
+  readonly infests: boolean;
   readonly ring: Ring;
   readonly flight: Flight;
   /** What is different today: one of DAYS. */
@@ -153,6 +155,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.barrage = new Barrage(this);
 
     this.teams = settings.party !== R.SOLO;
+    this.infests = R.infests(settings);
     this.seats = new Seats(ctx, newPlayer, [], this.teams ? undefined : G.MOST);
     this.seats.addPeople();
     const { people } = this.seats;
@@ -289,7 +292,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     p.inbox.reset();
     p.away = false;
     // A second tab, or coming back in time, takes over as they are.
-    if (!p.alive && !p.fate && !this.phase.is('over')) {
+    if (!p.alive && !p.fate && !p.down && !this.phase.is('over')) {
       this.enter(p);
       this.takeOff(p);
     }
@@ -359,6 +362,12 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.stands.set(p.id, stand);
     const b = jumper(p);
     p.yaw = board(b, this.flight, stand);
+    this.equip(p);
+    if (isRobot(p.id)) this.jumps.pick(p);
+  }
+  /** Only a pistol, not much water, and whatever the day gives everyone. */
+  private equip(p: Player) {
+    const b = jumper(p);
     const pistol = gunWith(G.PISTOL);
     p.weapon = P.newWeapon(G.PISTOL);
     p.weapon.spare = pistol.spare;
@@ -369,7 +378,6 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     p.sentries = 0;
     delete b.slots;
     settle(p);
-    if (isRobot(p.id)) this.jumps.pick(p);
   }
   /** Where they last came down, as a cannon or a geyser has them do it again. */
   private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) {
@@ -512,12 +520,16 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     for (const p of this.players) if (p.shield) p.shield--;
     const remaining = this.players.filter(p => !p.fate);
     // The clock stays at zero in overtime. Only solo practice ends on time.
-    const isDecided = this.alone ? !this.phase.left : new Set(remaining.map(p => this.sideOf(p))).size <= 1;
+    // An infestation could go back and forth for ever, so there the bigger side wins once time is up.
+    const isUp = this.alone || (this.infests && this.left[0] !== this.left[1]);
+    const isDecided =
+      (isUp && !this.phase.left) || (!this.alone && new Set(remaining.map(p => this.sideOf(p))).size <= 1);
     // Robots alone play to a decision. In a room, it stops when the last person is out.
     const isUnwatched = this.seats.people.length > 0 && remaining.every(p => isRobot(p.id));
     if (isDecided || isUnwatched) this.finish();
   }
   private live(p: Player) {
+    if (p.down && !--p.down) this.getUp(p);
     if (!p.alive) return;
     // Gone too long: it is over for them, though nobody splatted them.
     if (p.away && --p.grace < 0) {
@@ -589,6 +601,10 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.finds.smocks.delete(p.id);
     if (fate === 'late') return;
     this.diary.gone(p);
+    this.letGo(p);
+  }
+  /** What they had is left where they fell, and nothing carries them any more. */
+  private letGo(p: Player) {
     const b = jumper(p);
     if ((b.ground || b.swim) && !b.aboard) this.finds.spill(p);
     if (b.air) this.layChute(p, [b.x, b.y - heightOver(this.world, b) + 0.1, b.z, b.air.head]);
@@ -596,6 +612,34 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     delete b.aboard;
     delete b.air;
     for (const kind of WORN) delete b[kind];
+  }
+  /** Soaked through in an infestation: from now on they are on `team`, and lie there a moment before they get up. */
+  private turn(p: Player, team: number, by: Player | undefined) {
+    // Robots of the side they leave hear of it, as they would of anyone going out.
+    if (by && isRobot(p.id)) this.crew?.warn(p, by);
+    this.diary.gone(p, team);
+    this.finds.smocks.delete(p.id);
+    p.outside = 0;
+    p.turned++;
+    p.down = R.LIES;
+    this.letGo(p);
+    p.team = team;
+    if (isRobot(p.id)) this.crew!.robot(p).team = team;
+  }
+  /** Back in where they fell, on their new side, with what everyone starts with. */
+  private getUp(p: Player) {
+    const { x, y, z, crouch } = p.body;
+    p.alive = true;
+    p.life++;
+    p.busy = 0;
+    p.trail = [];
+    p.shield = R.LANDED;
+    p.body = P.newBody(x, y, z, p.team);
+    // Wherever they had to crouch, they still do.
+    p.body.crouch = crouch;
+    this.equip(p);
+    for (const q of this.having('up')) q.up(p);
+    this.say({ e: 'back', on: p.id, at: sent(p.body) });
   }
   /** Water of someone's has hit `p`. */
   strike(blow: Blow<G.Gun>, p: Player, at: K.Vec, n: K.Vec) {
@@ -624,9 +668,10 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     }
     this.fall(p, by);
     p.near.clear();
-    this.eliminate(p, 'splat');
-    this.tellOut({ by, on: p.id });
     const q = this.find(by);
+    if (this.infests) this.turn(p, blow.team, q);
+    else this.eliminate(p, 'splat');
+    this.tellOut({ by, on: p.id });
     if (!q) return;
     q.splats++;
     // Neither a sentry's nor one that lands while they are out or away is part of a streak.
@@ -666,8 +711,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     return placeOf(this.players, p, stood);
   }
   /**
-   * Whichever side, or person, lasted longest. With both sides still in, as when only robots are left, the one with
-   * more.
+   * Whichever side, or person, lasted longest. With both sides still in, as when only robots are left or an infestation
+   * runs out of time, the one with more.
    */
   private winners(): string[] {
     const here = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');

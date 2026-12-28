@@ -2,7 +2,7 @@ import { forDevice } from '../../kit/input/device.ts';
 import type { Lessons, Step, Tutorial } from '../../shared/client/tutorial.ts';
 import * as G from './fight/numbers.ts';
 import { SLOTS, gunWith, inAll } from './gear.ts';
-import { SOLO, TOGETHER, type Settings } from './rules.ts';
+import { SOLO, TOGETHER, infests, type Settings } from './rules.ts';
 import { DRIPS } from './soak/rules.ts';
 import { about } from './tutorial/bay.ts';
 import { loot, rare } from './tutorial/finds.ts';
@@ -20,8 +20,15 @@ const SOAKS = lines(
   'You have **one life**. Every hit **soaks** you more, and soaked through, you are out. Keep clear for',
   `**${DRIPS / 60} seconds** and you start to dry.`,
 );
+const INFESTS = lines(
+  'Every hit **soaks** whoever it lands on more. Soak someone through and they **get up again on your side**, and',
+  `whoever soaks you has you on theirs. Keep clear for **${DRIPS / 60} seconds** and you start to dry. The ring and the`,
+  'sea still put you out for good.',
+);
 function sidesWin(s: Settings) {
-  const wins = 'Your side wins if anyone on it is still in at the end.';
+  const wins = infests(s)
+    ? 'The side that has everyone wins, or the bigger one when time runs out.'
+    : 'Your side wins if anyone on it is still in at the end.';
   if (s.party !== TOGETHER || !s.fill) return wins;
   return `${wins} With more than **${G.MOST / 2} people**, friends are split into two sides.`;
 }
@@ -81,8 +88,16 @@ const more = (): Tutorial['more'] => ({
   ],
 });
 
+function lastStep(s: Settings): Step {
+  if (s.party === SOLO)
+    return { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE };
+  if (infests(s)) return { title: 'Win them all over', text: `${INFESTS} ${sidesWin(s)}`, picture: SIDE };
+  return { title: 'Be the last side in', text: `${SOAKS} ${sidesWin(s)}`, picture: SIDE };
+}
+
 export function tutorial(s: Settings): Tutorial {
-  const solo = s.party === SOLO;
+  const last = `be the last ${s.party === SOLO ? 'one' : 'side'} still in`;
+  const goal = infests(s) ? 'soak everyone over to your side' : last;
   const take = by('press [G]', 'press [Left]', 'tap [Take]');
   const pistol = gunWith(G.PISTOL);
   const steps: Step[] = [
@@ -151,12 +166,10 @@ export function tutorial(s: Settings): Tutorial {
       ),
       picture: wave,
     },
-    solo
-      ? { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE }
-      : { title: 'Be the last side in', text: `${SOAKS} ${sidesWin(s)}`, picture: SIDE },
+    lastStep(s),
   ];
   return {
-    goal: `Fly over the island, parachute in, gear up, and be the last ${solo ? 'one' : 'side'} still in.`,
+    goal: `Fly over the island, parachute in, gear up, and ${goal}.`,
     controls: controls(),
     chapters: [{ title: 'The basics', steps }],
     tips: [],

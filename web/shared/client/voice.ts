@@ -381,7 +381,7 @@ export class Voice {
     } // they left again meanwhile
     this.mic = mic;
     this.listening = !mic;
-    this.muted = muted || !mic;
+    this.muted ||= !mic; // they may have muted while it opened
     for (const t of mic?.getAudioTracks() ?? []) {
       t.enabled = !this.muted;
       t.onended = () => {
@@ -437,8 +437,10 @@ export class Voice {
     this.remember();
   }
   toggleMute() {
-    if (!this.on || this.listening || !this.mic) return;
+    if (!this.on || this.listening) return;
     this.muted = !this.muted;
+    // Still opening: `join` goes by it once there is a microphone.
+    if (!this.mic) return this.ports.changed();
     this.remember();
     for (const t of this.mic.getAudioTracks()) t.enabled = !this.muted;
     this.say();

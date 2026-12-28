@@ -309,9 +309,9 @@ test('someone without a microphone can still listen', async ({ visit }) => {
   }
 });
 
-test('turned away while waiting for the microphone, nothing is left on', async ({ visit }) => {
-  const a = await visit('Ann');
-  await a.page.addInitScript(() => {
+/** Their microphone opens only once the page calls `allow`. */
+const holdMic = (g: Guest) =>
+  g.page.addInitScript(() => {
     const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     const w = window as any;
     navigator.mediaDevices.getUserMedia = async o => {
@@ -321,6 +321,33 @@ test('turned away while waiting for the microphone, nothing is left on', async (
       return (w.mic = await get(o));
     };
   });
+
+test('muted while the microphone is still opening, they join muted', async ({ visit }) => {
+  const a = await visit('Ann');
+  const { page } = a;
+  await holdMic(a);
+  await create(a);
+  const mic = page.locator('#mic');
+  const live = () => page.evaluate(() => (window as any).mic?.getAudioTracks().map((t: MediaStreamTrack) => t.enabled));
+  for (const mute of [() => page.keyboard.press('j'), () => mic.click()]) {
+    await page.locator('#call').click();
+    await expect(mic).toHaveAttribute('aria-pressed', 'false');
+    await mute();
+    await expect(mic).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => (window as any).allow());
+    await expect(page.locator('#seats .talk.muted')).toBeVisible();
+    expect(await live()).toEqual([false]);
+    await mic.click();
+    await expect(page.locator('#seats .talk:not(.muted)')).toBeVisible();
+    expect(await live()).toEqual([true]);
+    await page.locator('#hangup').click();
+    await expect(page.locator('#seats .talk')).toHaveCount(0);
+  }
+});
+
+test('turned away while waiting for the microphone, nothing is left on', async ({ visit }) => {
+  const a = await visit('Ann');
+  await holdMic(a);
   await create(a);
   await a.page.locator('#call').click();
   await a.page.locator('#hangup').click();
@@ -427,8 +454,11 @@ test('the host lets each person into the call, from the lobby or mid-match, by m
   await pick(a, 'Boom Party');
   await start(a, [a, b, c]);
   await drawn(a);
-  await b.page.waitForTimeout(5000); // a moment after they stopped asking
-  await b.page.locator('#call').click();
+  // Refused until a moment after they stopped asking, by the server's clock, which runs slow when it is busy.
+  await expect(async () => {
+    await b.page.locator('#call').click({ timeout: 2000 });
+    await expect(b.page.locator('#asking')).toBeVisible({ timeout: 1000 });
+  }).toPass({ intervals: [1000] });
   await expect(a.page.locator('#feed')).toContainText('Bea asks to join the call.');
   await pad(a, ['view'], 100);
   await expect(a.page.locator('#letin')).toBeVisible();

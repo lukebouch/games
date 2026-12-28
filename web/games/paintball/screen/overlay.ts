@@ -93,7 +93,7 @@ export class Overlay {
 
   // ---- words ----
 
-  private write(now: number, h: number, aim: { x: number; y: number } | null) {
+  write(now: number, h: number, aim: { x: number; y: number } | null) {
     const { match, ahead, eyes, input, spectator, onlooker, board, cards, camera, dark, hud, night } = this.play;
     const m = ahead.me;
     const { view, world } = match;

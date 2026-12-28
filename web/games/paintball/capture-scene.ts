@@ -1,0 +1,21 @@
+// A map can put a short scene beside the score while the sides switch. The match clock drives both.
+import type { PerspectiveCamera } from 'three';
+import type { Field } from '../../engine/scene.ts';
+import type { Zone } from '../../engine/world.ts';
+import { drawDragons, hatchShot, KEEP } from './dragon.ts';
+import type { View } from './protocol.ts';
+import { MAP_NAMES } from './rules.ts';
+
+export type CaptureScene = {
+  /** Place the camera, allowing for the tally at the right or below, and return its focus distance. */
+  camera(camera: PerspectiveCamera, zone: Zone, v: View, calm: boolean, w: number, h: number): number;
+  draw(field: Field, zone: Zone, elapsed: number, v: View, calm: boolean): void;
+};
+
+const scenes: Record<string, CaptureScene> = {
+  [KEEP]: { camera: hatchShot, draw: drawDragons },
+};
+
+export function captureScene(v: View): CaptureScene | undefined {
+  if (v.phase === 'switch' && v.round?.result?.reason === 'capture') return scenes[MAP_NAMES[v.map]];
+}

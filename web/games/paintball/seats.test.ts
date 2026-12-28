@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
-import { seatsFor } from '../../shared/protocol.ts';
+import { changeSetting, cleanSettings, optionsFor, seatsFor } from '../../shared/protocol.ts';
+import { surprise } from './playlist.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { paintball } from './match.ts';
@@ -383,3 +384,37 @@ test('Quick Play fills the seats people leave with robots, on even teams', () =>
     assert.equal(m.phase.name, 'play');
   }
 });
+
+for (const name of G.DEFENSE_ONLY) {
+  test(`${name} can be chosen or drawn only in Attack & Defend and for parties that fit`, () => {
+    const map = G.MAP_NAMES.indexOf(name);
+    assert.ok(map >= 0);
+    for (const [mode] of G.SETTINGS.mode.options) {
+      const allowed = mode === G.ATTACK_DEFEND;
+      const s = { ...G.defaults(), mode };
+      assert.equal(G.canPlay(map, mode), allowed);
+      assert.equal(
+        optionsFor(G.SETTINGS.map, s).some(([id]) => id === map),
+        allowed,
+      );
+      assert.equal(changeSetting(G.SETTINGS, s, 'map', map), allowed);
+      assert.equal(cleanSettings(G.SETTINGS, { map, mode }).map === map, allowed);
+      assert.equal(G.played({ ...s, map }).map, allowed ? map : -1);
+      for (const fill of [0, 1]) {
+        // Sample every bucket of the draw, however many maps qualify.
+        const drawn = (people: number) =>
+          G.MAP_NAMES.some((_, i) => surprise({ ...s, fill }, people, () => (i + 0.5) / G.MAP_NAMES.length) === map);
+        assert.equal(drawn(1), allowed && (!!fill || !G.LARGE.includes(map)));
+        if (allowed) {
+          assert.ok(drawn(G.SEATS[map]));
+          if (G.SEATS[map] < G.MOST_LARGE) assert.ok(!drawn(G.SEATS[map] + 1));
+        }
+      }
+      if (!allowed) {
+        const change = { ...s, mode: G.ATTACK_DEFEND, map };
+        assert.ok(changeSetting(G.SETTINGS, change, 'mode', mode));
+        assert.equal(change.map, G.SETTINGS.map.value);
+      }
+    }
+  });
+}

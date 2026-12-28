@@ -4,7 +4,10 @@ import { baseAt } from '../../../engine/world.ts';
 import { saving } from '../../../kit/canvas/battery.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import * as probe from '../../../shared/client/probe.ts';
+import type { CaptureScene } from '../capture-scene.ts';
+import { drawDragons, KEEP } from '../dragon.ts';
 import { arrival, safeToVisit, visitFor } from '../arrival.ts';
+import { ROUND_BREAK } from '../rules.ts';
 import type { Play } from './play.ts';
 
 /** The most that the shot moves on in a frame, in seconds. */
@@ -57,15 +60,24 @@ export class Visit {
    * The match and what they hear stay at the spawn. Only scenery is drawn: no live players, shot traces, paint,
    * flashlights or name tags.
    */
-  draw(shot: NonNullable<Visit['shot']>, dt: number, w: number, h: number) {
-    const { field, canvas, night, settling, rails } = this.play;
+  draw(shot: NonNullable<Visit['shot']> | CaptureScene, dt: number, w: number, h: number) {
+    const { field, canvas, night, settling, rails, match, air } = this.play;
     const calm = still() || saving();
     if (!calm) this.seconds += Math.min(STEP, dt);
-    const { focus, dip } = arrival(field.cam, shot, this.seconds, w, h, calm);
+    const capture = 'camera' in shot;
+    // Keep the camera and the action together between snapshots, even when joining mid-scene.
+    const view = capture ? { ...match.view, left: Math.max(0, match.ringLeft()) } : match.view;
+    const { focus, dip } = capture
+      ? { focus: shot.camera(field.cam, match.world.zone, view, calm, w, h), dip: 0 }
+      : arrival(field.cam, shot, this.seconds, w, h, calm);
+    if (capture && night) field.shine([]);
     canvas.style.setProperty(OPACITY, dip ? String(1 - dip) : null);
     if (night) field.look(EYES, true);
     field.updateFrustum(w, h);
     field.things.begin();
+    field.things.light = air;
+    if (capture) shot.draw(field, match.world.zone, ROUND_BREAK - view.left, view, calm);
+    else if (match.world.name === KEEP) drawDragons(field, match.world.zone, this.seconds, match.view, calm);
     field.streaks.begin();
     field.shades.begin();
     field.ghosts.begin();
@@ -73,5 +85,6 @@ export class Visit {
     probe.beginRender();
     field.render(settling.on ? 0 : dt, false, w, h, rails.time, false, focus);
     probe.endRender();
+    if (capture) field.cam.clearViewOffset();
   }
 }

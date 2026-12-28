@@ -28,6 +28,8 @@ for (const [map, { name }] of MAPS.entries())
     const point = nodeAt(nav, zone.x, zone.y, zone.z);
     assert.ok(point >= 0);
     const reaches = flood(nav, [point], { back: true });
+    // The outer posts at the Keep start on and under the wall walk, one courtyard ahead of the throne.
+    const guardRange = name === 'Dragon’s Keep' ? 23 : 18;
     const guards = w.spawns.filter(s => s.side === GUARD);
     assert.ok(w.scattered.length >= guards.length);
     for (const s of [...w.spawns, ...w.scattered]) {
@@ -41,7 +43,7 @@ for (const [map, { name }] of MAPS.entries())
         assert.ok(distance >= 19 && distance <= 30, where);
         continue;
       }
-      assert.ok(s.side === GUARD ? distance < 18 : distance > 35, where);
+      assert.ok(s.side === GUARD ? distance < guardRange : distance > 35, where);
       if (s.side === RAID) {
         for (const guard of guards) {
           assert.ok(!exposed(w, s, { ...guard, crouch: false }) && !exposed(w, guard, { ...s, crouch: false }), where);

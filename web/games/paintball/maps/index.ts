@@ -12,6 +12,7 @@ import pirateCove from '../levels/pirate-cove.json' with { type: 'json' };
 import adventureIsland from '../levels/adventure-island.json' with { type: 'json' };
 import lanternExpress from '../levels/lantern-express.json' with { type: 'json' };
 import goldRushGulch from '../levels/gold-rush-gulch.json' with { type: 'json' };
+import dragonsKeep from '../levels/dragons-keep.json' with { type: 'json' };
 
 // JSON imports widen the block tuples to arrays. The level tests check the files against the schema.
 const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [
@@ -26,6 +27,7 @@ const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [
   adventureIsland,
   lanternExpress,
   goldRushGulch,
+  dragonsKeep,
 ];
 
 /**

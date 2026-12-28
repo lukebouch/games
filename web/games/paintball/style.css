@@ -2043,6 +2043,34 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   font-size: min(4.5cqw, 4cqh, 2rem);
   line-height: 1.15;
 }
+/* Keep the tally beside the capture scene, or below it on a narrow screen. */
+#stage:has(.pb-hud.capture-scene) :is(.pb-touch, .pb-gear),
+#stage .pb-hud.capture-scene > :not(.pb-recap) {
+  display: none;
+}
+.pb-hud.capture-scene .pb-recap {
+  background: transparent;
+  grid-template-columns: 58% 42%;
+}
+.pb-hud.capture-scene .pb-recap section {
+  grid-column: 2;
+  padding-inline: 2cqw;
+  font-size: min(2.65cqw, 3.8cqh, 2rem);
+}
+@container (aspect-ratio < 1) {
+  .pb-hud.capture-scene .pb-recap {
+    grid-template-columns: 1fr;
+    grid-template-rows: 54% 46%;
+  }
+  .pb-hud.capture-scene .pb-recap section {
+    grid-area: 2 / 1;
+    gap: 0.7cqh;
+    font-size: min(4.5cqw, 2.3cqh, 2rem);
+  }
+  .pb-hud.capture-scene .pb-recap .tally {
+    margin: 1cqh 0;
+  }
+}
 .pb-recap small {
   font: 800 0.6em/1.3 var(--body);
   text-transform: uppercase;

@@ -35,6 +35,9 @@ import './beck.ts';
 import './cableway.ts';
 import './old-town.ts';
 import './camp.ts';
+import './dragon-pass.ts';
+import './dragons-keep.ts';
+import './siege.ts';
 import { PIECES as all } from './piece.ts';
 
 export const PIECES = all.all;

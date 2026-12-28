@@ -18,6 +18,7 @@ const ABOUT = [
   'Crouch under the CANYON arch to ride the coaster, or explore the rainbow slides, carnival and haunted mansion',
   'The last train has brought the lanterns for tonight’s festival. Where’s the departure bell?',
   'The bank’s been robbed. Check the saloon, follow the creek past the mine and look behind the waterfall.',
+  'Storm the drawbridge, climb the siege tower or follow the crystals through the mountain. Hold the dragon egg until it hatches.',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

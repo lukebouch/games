@@ -99,6 +99,13 @@ export const VISITS: Record<string, Visit> = {
       [[24, 26, 26], [10, 15, 16], [0, 4, -3], 49],
     ],
   },
+  'Dragon’s Keep': {
+    light: 'Sun on the spires',
+    shots: [
+      [[12, 13, 38], [-2, 8, 30], [0, 13, -4], 55],
+      [[-2.6, 3.8, -19], [2.6, 2.6, -20], [0, 2.8, -26], 54],
+    ],
+  },
 };
 
 // Look above the cable instead of down into the square on a clear winter night.

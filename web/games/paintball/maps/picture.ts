@@ -6,6 +6,8 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  Euler,
+  Matrix4,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -25,6 +27,8 @@ import { daylightUrl } from './daylight.ts';
 import { Field } from '../../../engine/scene.ts';
 import { pool } from '../../../engine/water.ts';
 import { indexWorld, type World } from '../../../engine/world.ts';
+import { Rig } from '../../../kit/three/rig.ts';
+import { circling, KEEP } from '../dragon.ts';
 import { worldOf } from './index.ts';
 import { HAND_BOXES } from '../guns.ts';
 import { TEAM_COLORS } from '../rules.ts';
@@ -100,6 +104,8 @@ async function drawn(w: World, day: World, b: Bake, eye: Eye) {
   if (fog && !b.ground) [fog.near, fog.far] = w.backdrop.land ? [700, 2300] : [600, 1800];
   aim(f.cam, w, eye, innerWidth, innerHeight);
   f.updateFrustum(innerWidth, innerHeight);
+  f.things.begin();
+  if (w.name === KEEP) circling(f.things.rig, 0);
   f.render(1 / 60, false, innerWidth, innerHeight);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   // The first frame activates the chosen quality and resets the fog to its in-game range.
@@ -326,11 +332,41 @@ function baked(day: World, textured = false) {
   return step.value;
 }
 
+// The mother's opening pose, as ordinary scenery for the path tracer.
+function withDragon(w: World): World {
+  if (w.name !== KEEP) return w;
+  const boxes = [...w.boxes];
+  const frame = new Matrix4();
+  const angle = new Euler();
+  const rig = new Rig((m, width, h, d, c) => {
+    frame.set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1);
+    const { x: rx, y: ry, z: rz } = angle.setFromRotationMatrix(frame);
+    const x = m[9],
+      y = m[10],
+      z = m[11];
+    boxes.push({
+      x0: x - width / 2,
+      x1: x + width / 2,
+      y0: y - h / 2,
+      y1: y + h / 2,
+      z0: z - d / 2,
+      z1: z + d / 2,
+      c,
+      rx,
+      ry,
+      rz,
+      deco: true,
+    });
+  });
+  circling(rig, 0);
+  return indexWorld({ ...w, boxes });
+}
+
 /** Draws map `id` as seen from `eye`. Done once it resolves. */
 async function draw(id: number, eye: Eye) {
   const w = worldOf(id);
   const day = eye.cut === undefined ? byDay(w) : cutAt(byDay(w), eye.cut);
-  if (onCard()) return traced(day, baked(day), eye);
+  if (onCard()) return traced(day, baked(withDragon(day)), eye);
   return drawn(w, day, baked(day, eye.cut === undefined && !!daylightUrl(day)), eye);
 }
 Object.assign(globalThis, { drawMap: draw });

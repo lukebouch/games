@@ -22,6 +22,19 @@ const TAU = Math.PI * 2;
 // Hats: local +Z faces the bill. Each fits the 40 cm square head, including on the three ducks hidden under a low
 // bridge or in a tunnel.
 export const DECOR: Record<string, Decor> = {
+  'Dragon’s Keep': {
+    aurora: true,
+    hat: r => {
+      r.up(0.51, 0.08, 0.52, '#177080').up(0.38, 0.13, 0.42, '#1fabb5', 0, 0.08);
+      for (const s of sides)
+        r.push()
+          .move(s * 0.15, 0.16, 0)
+          .rz(-s * 0.49)
+          .up(0.09, 0.17, 0.09, glint)
+          .pop();
+    },
+    rounds: ({ walk }) => walk([-25, 66], [25, 66], 0, '#bf2847'),
+  },
   'Old Town': {
     flowers: [
       [[-57.54, 1.42, 14.35], [-55.52, 1.42, 13.84], monarch],

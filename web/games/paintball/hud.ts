@@ -18,6 +18,7 @@ import { h, type ComponentChild } from '../../kit/ui/parts.ts';
 import type { Person } from '../../shared/protocol.ts';
 import { Guns } from './guns-menu.ts';
 import { drawBar, slotsOf, type Bar } from './hud-bar.ts';
+import { captureScene } from './capture-scene.ts';
 import { Recap, recapOf } from './hud-rounds.ts';
 import { boardOf, endOf, topScores, type Top } from './hud-scores.ts';
 import { middleWords, statusLine, type Looking } from './hud-words.ts';
@@ -295,6 +296,7 @@ export class Hud {
       name: id => this.name(id),
       who: id => this.who(v, id),
     };
+    this.root.classList.toggle('capture-scene', !!captureScene(v));
     panels.recap.show(recapOf(v, s.spectating ? undefined : me?.team));
     panels.top.show(explore ? null : topScores(looking));
     panels.status.show(statusLine(looking) || null);

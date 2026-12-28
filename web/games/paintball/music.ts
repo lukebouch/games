@@ -51,6 +51,7 @@ export const SONGS = [
   { name: 'last-bell', bpm: 112, root: 50, loop: 4536000 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
   // Gold Rush Gulch, a spaghetti western in A minor.
   { name: 'fistful-of-paint', bpm: 126, root: 45, loop: 3360000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  warpath,
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

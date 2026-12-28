@@ -23,6 +23,7 @@ export const MAP_NAMES = [
   'Adventure Island',
   'Lantern Express',
   'Gold Rush Gulch',
+  'Dragon’s Keep',
 ];
 /** Which of them are for large teams. */
 export const LARGE = [3, 4, 5, 6, 8, 9];
@@ -45,7 +46,7 @@ export const ELIMINATION = 5;
 export const LAST_STANDING = 6;
 export const EXPLORE = 7;
 export const ATTACK_DEFEND = 8;
-export const DEFENSE_ONLY = new Set<string>();
+export const DEFENSE_ONLY = new Set(['Dragon’s Keep']);
 export const canPlay = (map: number, mode: number) => mode === ATTACK_DEFEND || !DEFENSE_ONLY.has(MAP_NAMES[map]);
 /** The modes chosen that can be played without teams too. */
 const EITHER = [TEAM_BATTLE, CAPTURE_HILL, ELIMINATION];
@@ -155,8 +156,7 @@ export const INFO: GameInfo = {
   settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
   about:
-    'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, ' +
-    'six of them big enough for 24 players. ' +
+    'First-person paintball on blocky maps full of tunnels, rooftops and ladders. The largest fit 24 players. ' +
     'Splat the other side, hold the hill, capture their flag, take turns storming and defending a stronghold, ' +
     'or be the last one in as the ring closes. ' +
     'Play in teams or solo, or choose Explore to roam with friends and robots ' +

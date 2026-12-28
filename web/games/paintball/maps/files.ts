@@ -14,4 +14,5 @@ export const FILES = [
   'adventure-island',
   'lantern-express',
   'gold-rush-gulch',
+  'dragons-keep',
 ];

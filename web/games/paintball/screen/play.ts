@@ -30,6 +30,7 @@ import type { Light } from '../../../kit/three/boxes.ts';
 import type { Context } from '../../../kit/game.ts';
 import { device } from '../../../kit/input/device.ts';
 import { lerp } from '../../../kit/math.ts';
+import { captureScene } from '../capture-scene.ts';
 import { HAND_BOXES } from '../guns.ts';
 import { Hud } from '../hud.ts';
 import { Input } from '../input.ts';
@@ -289,8 +290,11 @@ export class Play {
     this.move(now, dt, part);
     const { width: w, height: h } = box;
     if (!w || !h) return;
-    if (visit.shot) visit.draw(visit.shot, dt, w, h);
-    else this.draw(now, dt, w, h);
+    const shot = visit.shot ?? captureScene(match.view);
+    if (shot) {
+      visit.draw(shot, dt, w, h);
+      if (!visit.shot) this.overlay.write(now, h, null);
+    } else this.draw(now, dt, w, h);
     this.settling.frame(now, dt);
   }
   /** Moves everyone, and then the camera. */

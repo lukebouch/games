@@ -74,7 +74,7 @@ test('three minutes of robots on every map: never stuck, never firing at someone
       }
       return s;
     };
-    const at = new Map<number, { x: number; y: number; z: number; life: number; t: number }>();
+    const at = new Map<number, { x: number; y: number; z: number; life: number; t: number; hp?: number }>();
     const stood = new Map<number, number>();
     let outs = 0;
     let under = 0;
@@ -103,8 +103,12 @@ test('three minutes of robots on every map: never stuck, never firing at someone
           } else {
             stood.delete(p.id);
           }
-          if (!q || q.life !== p.life || r.foe || r.waiting || Math.hypot(b.x - q.x, b.y - q.y, b.z - q.z) > 1.5)
-            at.set(p.id, { x: b.x, y: b.y, z: b.z, life: p.life, t });
+          // Breaking a sentry from afar takes a while on the spot, which is fine as long as they are hitting it.
+          const { sentry } = r.facts().mind;
+          const hp = m.sentries.find(s => s.id === sentry)?.hp;
+          const hits = hp !== q?.hp;
+          if (!q || q.life !== p.life || r.foe || r.waiting || hits || Math.hypot(b.x - q.x, b.y - q.y, b.z - q.z) > 1.5)
+            at.set(p.id, { x: b.x, y: b.y, z: b.z, life: p.life, t, hp });
           else assert.ok(t - q.t < 600, `${w.name}: ${p.bot} stuck at ${b.x}, ${b.y}, ${b.z}`);
         }
       }

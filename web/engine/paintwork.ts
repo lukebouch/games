@@ -163,8 +163,8 @@ export class Paintwork {
         const s = (part.entry as Entry<Splat>).tag;
         const old = s.slots.get(part);
         if (!old || !this.splats.has(s)) continue;
-        const tiles = this.cover.trim(part, over => over.tag.settled > now);
-        if (!tiles || tiles.length > old.length + this.room()) continue;
+        const tiles = this.cover.trim(part, over => over.tag.settled > now, old.length + this.room());
+        if (!tiles) continue;
         for (const i of old) this.release(i);
         this.place(s, part, tiles);
       }

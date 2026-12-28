@@ -143,9 +143,10 @@ export class Cover<T> {
     return layer;
   }
 
-  /** Cuts a partly hidden part down to the squares that still show some of it, merged again. Null if nothing would go.
+  /** Cuts a partly hidden part down to the squares that still show some of it, merged again. Null, and
+   * the part left as it was, if nothing would go or it would take more than `most` rectangles.
    * What is cut is under newer paint for good, so it no longer counts for depths either. */
-  trim(part: Part, showing: (over: Entry<T>) => boolean = () => false): Tile[] | null {
+  trim(part: Part, showing: (over: Entry<T>) => boolean = () => false, most = Infinity): Tile[] | null {
     if (part.entry.dropped || part.entry.buried) return null;
     const pl = this.planes.get(part.key)!;
     const seen = new Set<number>();
@@ -181,7 +182,9 @@ export class Cover<T> {
       }
     }
     if (keep.length === all) return null;
-    part.tiles = merge(keep, part.face);
+    const tiles = merge(keep, part.face);
+    if (tiles.length > most) return null;
+    part.tiles = tiles;
     part.sure = part.sure.filter(p => kept.has(p));
     part.edge = part.edge.filter(p => kept.has(p));
     return part.tiles;

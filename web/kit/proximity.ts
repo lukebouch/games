@@ -31,26 +31,25 @@ const CLOSE = 0.2;
 const THROUGH = 0.5;
 /** Never wholly in one ear. */
 const SIDE = 0.8;
-/** A teammate is heard over the radio, unless near enough to be heard better without it. */
-const OVER_RADIO = 0.5;
 
 /**
  * How `mouth` sounds to `ear`. Nobody to listen as (null) hears everyone, as do all while proximity is off. Someone who
- * isn't in the match (null) isn't heard. `walls` is as for Ears.
+ * isn't in the match (null) isn't heard. With team radio on, teammates sound as in a plain call, wherever they stand.
+ * `walls` is as for Ears.
  */
 export function hear(s: RoomSettings, ear: Ear | null, mouth: Speaker | null, walls?: Ears['walls']): Hearing {
   if (!s.proximity || !ear) return 1;
   if (ear.out || !mouth) return 0;
   const radio = !!s.radio && ear.team >= 0 && ear.team === mouth.team;
-  if ('radioOnly' in mouth) return radio ? { gain: 1, radio: true } : 0;
+  if ('radioOnly' in mouth) return radio ? 1 : 0;
   if (mouth.out) return 0;
+  if (radio) return 1;
   const dx = mouth.x - ear.x;
   const dz = mouth.z - ear.z;
   const d = Math.hypot(dx, mouth.y - ear.y, dz);
   const far = s.carry;
   const t = Math.min(1, Math.max(0, (far - d) / (far * (1 - CLOSE))));
   const near = t * t;
-  if (radio && near < OVER_RADIO) return { gain: 1, radio: true };
   if (!near) return 0;
   const muffle = walls ? Math.min(1, Math.max(0, walls(ear, mouth))) : 0;
   const flat = Math.hypot(dx, dz);

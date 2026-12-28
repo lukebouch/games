@@ -72,7 +72,7 @@ The room's settings say whether voices come from there, how far they carry and w
 - Paintball (`arena.ts`, `earshot.ts`) is the example: heads from where everyone is drawn, `sees` for walls.
 - Spectators register nothing, so they hear everyone. Return `null` from `ear` once the match is over.
 - `null` for the ear hears everyone; `null` for the mouth (not in the match) is silent while proximity is on.
-- Someone `out` neither hears nor is heard. A teammate out of earshot comes over the radio. Pass `{ team, radioOnly: true }` for a speaker waiting to respawn.
+- Someone `out` neither hears nor is heard. With team radio on, teammates sound the same wherever they stand. Pass `{ team, radioOnly: true }` for a speaker waiting to respawn.
 
 ### `kit/validate.ts` (Zod, server only)
 

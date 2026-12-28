@@ -6,10 +6,9 @@ import type { Tutorial } from './tutorial.ts';
 
 /**
  * How someone in the voice call sounds to this player. A number is only `gain`. `gain` is 0 (not heard) to 1 (as loud
- * as the listener set them). `pan` is -1 (left) to 1 (right). `muffle` is 0 to 1, as through ever more walls. `radio`
- * makes them sound as over a walkie-talkie.
+ * as the listener set them). `pan` is -1 (left) to 1 (right). `muffle` is 0 to 1, as through ever more walls.
  */
-export type Hearing = number | { gain: number; pan?: number; muffle?: number; radio?: boolean };
+export type Hearing = number | { gain: number; pan?: number; muffle?: number };
 
 /**
  * One of this player's own settings, kept on this device, as against the room's. A game's are shown in the settings

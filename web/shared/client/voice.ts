@@ -29,39 +29,22 @@ type Note = { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit[] };
 type Ports = { send: (m: ClientMsg) => void; changed: () => void; tell: (text: string) => void; spoke: () => void };
 export type Talk = '' | 'on' | 'muted' | 'connecting' | 'unreachable' | 'asking';
 /** How someone sounds right now: the listener's own level for them, times what the game makes of it. */
-type Sound = { gain: number; pan: number; muffle: number; radio: number };
-const PLAIN: Sound = { gain: 1, pan: 0, muffle: 0, radio: 0 };
+type Sound = { gain: number; pan: number; muffle: number };
+const PLAIN: Sound = { gain: 1, pan: 0, muffle: 0 };
 /** Quieter than this, they don't light up as speaking: the game has them out of earshot. */
 const HEARD = 0.03;
-/** Hz: what is left of a voice through the most walls, and the band a walkie-talkie carries. */
+/** Hz: what is left of a voice through the most walls, and all of it. */
 const MUFFLED = 700;
 const OPEN = 20_000;
-const BAND = [500, 2800];
 function soundOf(h: Hearing, gain: number): Sound {
   const n = (v: unknown, lo: number, or: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(lo, v)) : or;
   if (typeof h === 'number') return { ...PLAIN, gain: gain * n(h, 0, 1) };
-  return { gain: gain * n(h?.gain, 0, 1), pan: n(h?.pan, -1, 0), muffle: n(h?.muffle, 0, 0), radio: h?.radio ? 1 : 0 };
+  return { gain: gain * n(h?.gain, 0, 1), pan: n(h?.pan, -1, 0), muffle: n(h?.muffle, 0, 0) };
 }
-/** A little crunch, as from a cheap speaker. */
-let crunch: Float32Array<ArrayBuffer> | null = null;
-function crunchy() {
-  if (crunch) return crunch;
-  crunch = new Float32Array(1024);
-  for (let i = 0; i < crunch.length; i++) {
-    const x = i / 511.5 - 1;
-    crunch[i] = Math.tanh(3 * x) / Math.tanh(3);
-  }
-  return crunch;
-}
-/**
- * One person's voice on its way through the mixer: plain or over the radio, then muffled, placed left or right, and
- * turned up or down.
- */
+/** One person's voice on its way through the mixer: muffled, placed left or right, and turned up or down. */
 type Amp = {
   from: MediaStreamAudioSourceNode;
-  plain: GainNode;
-  radio: GainNode;
   muffle: BiquadFilterNode;
   pan: StereoPannerNode;
   gain: GainNode;
@@ -69,26 +52,13 @@ type Amp = {
 };
 function amp(mixer: AudioContext, stream: MediaStream): Amp {
   const from = mixer.createMediaStreamSource(stream);
-  const plain = mixer.createGain();
-  const radio = mixer.createGain();
   const muffle = mixer.createBiquadFilter();
-  const low = mixer.createBiquadFilter();
-  const high = mixer.createBiquadFilter();
-  const shape = mixer.createWaveShaper();
   const pan = mixer.createStereoPanner();
   const gain = mixer.createGain();
   muffle.type = 'lowpass';
   muffle.frequency.value = OPEN;
-  high.type = 'highpass';
-  high.frequency.value = BAND[0];
-  low.type = 'lowpass';
-  low.frequency.value = BAND[1];
-  shape.curve = crunchy();
-  radio.gain.value = 0;
-  from.connect(plain).connect(muffle);
-  from.connect(high).connect(low).connect(shape).connect(radio).connect(muffle);
-  muffle.connect(pan).connect(gain).connect(mixer.destination);
-  return { from, plain, radio, muffle, pan, gain, all: [from, plain, radio, muffle, low, high, shape, pan, gain] };
+  from.connect(muffle).connect(pan).connect(gain).connect(mixer.destination);
+  return { from, muffle, pan, gain, all: [from, muffle, pan, gain] };
 }
 
 /** The pair of addresses that a connection goes between, if it has settled on one. */
@@ -213,8 +183,6 @@ class Peer {
       to(a.gain.gain, gain, 0.05);
       to(a.pan.pan, sound.pan, 0.1);
       to(a.muffle.frequency, OPEN * (MUFFLED / OPEN) ** sound.muffle, 0.1);
-      to(a.plain.gain, 1 - sound.radio, 0.05);
-      to(a.radio.gain, sound.radio, 0.05);
     }
     // It has to keep playing even so, or Chrome mixes silence. Until mixing can start, they are at their normal level.
     audio.muted = !gain || !!a;

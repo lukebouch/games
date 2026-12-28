@@ -319,22 +319,4 @@ export const PLANS: Plan[] = [
     how: '3 people with scripted browsers (the first draws all along, the others guess wrong now and then) and 5 robots who guess: all 8 seats.',
     script: doodler,
   },
-  {
-    game: 'tanks-rebirth',
-    settings: { mode: 1, rounds: 7, robots: 7 },
-    people: 1,
-    how: '1 person with a scripted browser (wanders, fires, lays mines) and 7 robots: all 8 seats, Versus, first to 7 so that the match lasts.',
-    script: r => {
-      const move = wander(r);
-      const fires = sometimes(r, 0.05, 4);
-      const mines = sometimes(r, 0.005);
-      return every(phase('play'), seq => ({
-        seq,
-        ...move(),
-        aim: Math.round(Math.sin(seq / 90 + r() * 0.1) * 3140) / 1000,
-        fire: fires(),
-        mine: mines(),
-      }));
-    },
-  },
 ];

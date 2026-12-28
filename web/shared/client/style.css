@@ -2633,10 +2633,6 @@ body[data-watching] {
   --ink: #ede2ce;
   --paper: #393331;
 }
-#broadcast[data-show='tanks-rebirth'] {
-  --ink: #ffe28a;
-  --paper: #38281c;
-}
 #broadcast header,
 #broadcast h3,
 #broadcast div {

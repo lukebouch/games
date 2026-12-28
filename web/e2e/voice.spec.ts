@@ -63,7 +63,9 @@ test('returning to a room restores a recent call muted, unless they hung up or f
   const { page } = a;
   const code = await create(a);
   await page.locator('#call').click();
-  await page.locator('#mic').click();
+  await expect(page.locator('#mic kbd')).toHaveText('J');
+  await expect(page.locator('#seats .talk')).toBeVisible(); // the microphone is open, so there is something to mute
+  await page.keyboard.press('j');
   await expect(page.locator('#seats .talk.muted')).toBeVisible();
   await page.locator('#leave').click();
   await create(a);

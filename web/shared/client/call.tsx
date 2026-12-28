@@ -41,12 +41,14 @@ export function Call({ v, host }: { v: Voice; host: string }) {
         key="mic"
         title={v.listening ? 'You can only listen' : 'Turn your microphone on or off (J)'}
         aria-label={mic}
+        aria-keyshortcuts="J"
         aria-pressed={v.muted ? 'true' : 'false'}
         disabled={v.listening}
         onClick={press(() => v.toggleMute())}
       >
         <Icon d={MIC} off={v.muted} />
         <span>{mic}</span>
+        {!v.listening && <kbd>J</kbd>}
       </button>
       <button
         id="hangup"

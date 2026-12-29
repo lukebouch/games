@@ -5,6 +5,7 @@ import type { Zone } from '../../engine/world.ts';
 import { drawDragons, hatchShot, KEEP } from './dragon.ts';
 import type { View } from './protocol.ts';
 import { MAP_NAMES } from './rules.ts';
+import { highTide, SANDCASTLE } from './screen/sandcastle.ts';
 
 export type CaptureScene = {
   /** Place the camera, allowing for the tally at the right or below, and return its focus distance. */
@@ -14,6 +15,7 @@ export type CaptureScene = {
 
 const scenes: Record<string, CaptureScene> = {
   [KEEP]: { camera: hatchShot, draw: drawDragons },
+  [SANDCASTLE]: highTide,
 };
 
 export function captureScene(v: View): CaptureScene | undefined {

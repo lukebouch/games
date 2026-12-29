@@ -69,6 +69,12 @@ Paint hits carry a point and face normal. `Outdoors.startle` finds the existing 
 
 The first suitable `windup` or `bell` marker anchors a clockwork surprise. The lighthouse's `sweep` marker belongs at the lens. Check a new reaction from both sides and through a scope. Replaying a saved match should restore its paint without waking the scenery.
 
+## Operation Sandcastle
+
+Attackers wade in from the south on this 112 × 120 m field. The red shovel leads straight to the crown gate. Cross the blue shovel to reach the western arch and the side door. To the east, follow the gold coins under the moat and turn left at the treasure. The passage rises under a footbridge and comes out behind the throne.
+
+Keep the two flank waypoints in `../maps/defense.ts` on the blue shovel and the tunnel floor. The guards start at the castle, then return from behind the outer sandworks. The throne and its umbrella mark the only capture point. The wave in `../screen/sandcastle.ts` runs during the capture recap and leaves the field dry for the next round.
+
 ## Lantern Express
 
 The last train has brought the lanterns for tonight’s festival. Its departure bell is missing. From the empty crate, the fox tracks lead through the station underpass to the shrine. The bell rings when the match ends.

@@ -106,6 +106,13 @@ export const VISITS: Record<string, Visit> = {
       [[-2.6, 3.8, -19], [2.6, 2.6, -20], [0, 2.8, -26], 54],
     ],
   },
+  'Operation Sandcastle': {
+    light: 'Beach sunshine',
+    shots: [
+      [[-9, 10, 36], [6, 6.5, 28], [0, 8, -3], 47],
+      [[-9, 7, -5], [-5, 4.2, -7], [0, 4.6, -17], 48],
+    ],
+  },
 };
 
 // Look above the cable instead of down into the square on a clear winter night.

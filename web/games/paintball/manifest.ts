@@ -19,6 +19,7 @@ const ABOUT = [
   'The last train has brought the lanterns for tonight’s festival. Where’s the departure bell?',
   'The bank’s been robbed. Check the saloon, follow the creek past the mine and look behind the waterfall.',
   'Storm the drawbridge, climb the siege tower or follow the crystals through the mountain. Hold the dragon egg until it hatches.',
+  'Storm the shovel bridges or follow the coins under the moat. Hold the sand throne beneath the giant umbrella.',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

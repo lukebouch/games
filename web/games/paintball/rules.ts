@@ -24,6 +24,7 @@ export const MAP_NAMES = [
   'Lantern Express',
   'Gold Rush Gulch',
   'Dragon’s Keep',
+  'Operation Sandcastle',
 ];
 /** Which of them are for large teams. */
 export const LARGE = [3, 4, 5, 6, 8, 9];
@@ -46,7 +47,7 @@ export const ELIMINATION = 5;
 export const LAST_STANDING = 6;
 export const EXPLORE = 7;
 export const ATTACK_DEFEND = 8;
-export const DEFENSE_ONLY = new Set(['Dragon’s Keep']);
+export const DEFENSE_ONLY = new Set(['Dragon’s Keep', 'Operation Sandcastle']);
 export const canPlay = (map: number, mode: number) => mode === ATTACK_DEFEND || !DEFENSE_ONLY.has(MAP_NAMES[map]);
 /** The modes chosen that can be played without teams too. */
 const EITHER = [TEAM_BATTLE, CAPTURE_HILL, ELIMINATION];

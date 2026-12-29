@@ -38,6 +38,7 @@ import './camp.ts';
 import './dragon-pass.ts';
 import './dragons-keep.ts';
 import './siege.ts';
+import './sandcastle.ts';
 import { PIECES as all } from './piece.ts';
 
 export const PIECES = all.all;

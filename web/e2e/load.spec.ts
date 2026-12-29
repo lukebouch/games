@@ -1,7 +1,7 @@
 // Games load when they are picked. What happens when that is slow, or goes wrong.
 import { readFileSync, readdirSync } from 'node:fs';
 import { FILES } from '../games/paintball/maps/files.ts';
-import { LARGE, MAP_NAMES } from '../games/paintball/rules.ts';
+import { canPlay, LARGE, MAP_NAMES, TEAM_BATTLE } from '../games/paintball/rules.ts';
 import {
   create,
   drawn,
@@ -216,7 +216,7 @@ const levelsFetched = (g: Guest) => {
 };
 /** Steps the settings' pictures of the maps round to this one, the shorter way. */
 async function chooseMap(g: Guest, name: string) {
-  const all = ['Surprise me', ...MAP_NAMES];
+  const all = ['Surprise me', ...MAP_NAMES.filter((_, i) => canPlay(i, TEAM_BATTLE))];
   const shown = g.page.locator('#showcase h3');
   const from = all.indexOf((await shown.textContent())!);
   const to = all.indexOf(name);

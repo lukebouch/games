@@ -15,4 +15,5 @@ export const FILES = [
   'lantern-express',
   'gold-rush-gulch',
   'dragons-keep',
+  'operation-sandcastle',
 ];

@@ -278,7 +278,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const { x, y, z, yaw } = this.spawner.place(p);
     p.alive = true;
     p.life++;
-    if (this.defending(p) && this.settings.defenderRespawns >= 0) p.respawns ??= this.settings.defenderRespawns;
+    if (this.defending(p)) p.respawns ??= G.DEFENDER_LIVES - 1;
     p.back = 0;
     p.shield = this.exploring || this.defending(p) ? 0 : G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = newBody(x, y, z, p.team);

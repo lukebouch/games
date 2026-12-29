@@ -2,6 +2,7 @@
 import type { Step } from '../../../shared/client/tutorial.ts';
 import {
   CAPTURE_SECONDS,
+  DEFENDER_LIVES,
   FLAG_HOME,
   MOST_LARGE,
   RESPAWN,
@@ -44,21 +45,15 @@ export function goalText({ s, goal, team }: Facts) {
 }
 
 /** What happens to whoever is hit. */
-export function splattedStep({ goal, team, s }: Facts): Step {
+export function splattedStep({ goal, team }: Facts): Step {
   if (goal === 'rounds')
     return {
       title: 'One hit splats you',
       text: say(
         `Attackers return after **${RESPAWN} seconds**.`,
-        s.defenderRespawns === 0
-          ? 'Defenders have **one life** per round.'
-          : say(
-              s.defenderRespawns > 0
-                ? `Each defender can respawn **${s.defenderRespawns}** time${s.defenderRespawns === 1 ? '' : 's'} per round.`
-                : '',
-              `Defenders wait **${defenseRespawn(1)} to ${defenseRespawn(MOST_LARGE / 2)} seconds**, longer on bigger teams.`,
-              'They return outside the stronghold without a shield.',
-            ),
+        `Each defender has **${DEFENDER_LIVES} lives** per round.`,
+        `Defenders wait **${defenseRespawn(1)} to ${defenseRespawn(MOST_LARGE / 2)} seconds**, longer on bigger teams.`,
+        'They return outside the stronghold without a shield.',
       ),
       picture: splattedFor(RESPAWN, true, false),
     };

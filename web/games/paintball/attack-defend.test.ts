@@ -116,15 +116,17 @@ test('A late defender plays at once, and reconnecting does not bring a splatted 
   assert.ok(m.find(idsOf(m, G.BLUE).find(id => id > 4)!)!.alive);
 });
 
-test('Each defender has their own respawns, refreshed when they defend again', () => {
-  const { m, splat, go, leave, join } = setup(4, { mode: G.ATTACK_DEFEND, defenderRespawns: 1 });
+test('Each defender has three lives a round, refreshed when they defend again', () => {
+  const { m, splat, go, leave, join } = setup(4, { mode: G.ATTACK_DEFEND });
   const [a] = idsOf(m, G.RED);
   const [d, other] = idsOf(m, G.BLUE);
   assert.equal(m.viewFor(a).respawns, undefined);
-  splat(a, d);
-  go({}, m.find(d)!.back);
-  assert.equal(m.viewFor(d).respawns, 0);
-  assert.equal(m.viewFor(other).respawns, 1);
+  for (const left of [1, 0]) {
+    splat(a, d);
+    go({}, m.find(d)!.back);
+    assert.equal(m.viewFor(d).respawns, left);
+  }
+  assert.equal(m.viewFor(other).respawns, 2);
   splat(a, d);
   leave(d);
   join(d);
@@ -133,19 +135,22 @@ test('Each defender has their own respawns, refreshed when they defend again', (
   for (const defender of [a, d]) {
     m.phase.enter('play', 1);
     go({}, 1 + G.ticks(G.ROUND_BREAK + G.COUNTDOWN));
-    assert.equal(m.viewFor(defender).respawns, 1);
+    assert.equal(m.viewFor(defender).respawns, 2);
     assert.ok(m.find(d)!.alive);
   }
 });
 
-test('With no defender respawns, attackers still return and must capture', () => {
-  const { m, splat, go } = setup(2, { mode: G.ATTACK_DEFEND, defenderRespawns: 0 });
+test('With every defender out for good, attackers still return and must capture', () => {
+  const { m, splat, go } = setup(2, { mode: G.ATTACK_DEFEND });
   const [a] = idsOf(m, G.RED);
   const [d] = idsOf(m, G.BLUE);
-  splat(d, a);
-  go({}, m.find(a)!.back);
-  assert.ok(m.find(a)!.alive);
-  splat(a, d);
+  for (let life = 1; life <= G.DEFENDER_LIVES; life++) {
+    splat(d, a);
+    go({}, m.find(a)!.back);
+    assert.ok(m.find(a)!.alive);
+    splat(a, d);
+    if (life < G.DEFENDER_LIVES) go({}, m.find(d)!.back);
+  }
   go({}, G.ticks(5));
   assert.equal(m.viewFor(d).out, 'splat');
   assert.equal(m.phase.name, 'play');

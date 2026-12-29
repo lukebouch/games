@@ -29,7 +29,7 @@ export type Player = Fighter & {
   held: number;
   /** Flags brought home. */
   caps: number;
-  /** Respawns left this round for a defender with a limit. */
+  /** Respawns left this round for a defender. */
   respawns?: number;
   /** Ticks until they come back, or 0. */
   back: number;

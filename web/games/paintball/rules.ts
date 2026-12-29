@@ -107,19 +107,6 @@ export const SETTINGS = {
       [1, 'Night'],
     ],
   },
-  defenderRespawns: {
-    label: 'Defender respawns',
-    value: -1,
-    options: [
-      [-1, 'Unlimited'],
-      [0, 'None'],
-      [1, '1 each'],
-      [2, '2 each'],
-      [3, '3 each'],
-      [5, '5 each'],
-    ],
-    when: { mode: [ATTACK_DEFEND] },
-  },
   /** Rounds have their own clock, and Explore has none. */
   minutes: {
     label: 'Match length',
@@ -298,6 +285,8 @@ export const RESPAWN = 5;
  * otherwise reset every capture.
  */
 export const defenseRespawn = (defenders: number) => clamp(Math.round(1.5 * defenders - 1), 3, 15);
+/** Lives each defender has a round in Attack & Defend. Attackers have no limit. */
+export const DEFENDER_LIVES = 3;
 export const COUNTDOWN = 3;
 export const SHIELD = 2;
 export const OVER = 6;

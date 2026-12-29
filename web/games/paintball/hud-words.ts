@@ -43,7 +43,7 @@ export function statusLine(s: Looking): string {
     const line = roundLine(v, v.round, s.me);
     const n = s.own.respawns;
     if (v.phase !== 'play' || n === undefined) return line;
-    return line + (n ? ` · ${n} respawn${n === 1 ? '' : 's'} left` : ' · Last life');
+    return line + (n ? ` · ${n + 1} lives left` : ' · Last life');
   }
   if (v.phase === 'ready') return MODE_NAMES[v.mode];
   if (v.phase === 'over') return '';

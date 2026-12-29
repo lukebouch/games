@@ -183,7 +183,7 @@ export type Own = Match.OwnView<Body & Weapon, Fate> & {
   reply?: Reply;
   /** Their match rank (rules.ts rankOf) and whole match points, which last the whole match. */
   rank?: { n: number; points: number };
-  /** Respawns left this round for a defender with a limit. */
+  /** Respawns left this round for a defender. */
   respawns?: number;
   /** Ticks until they come back. Only while out. */
   back?: number;

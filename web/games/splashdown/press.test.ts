@@ -99,7 +99,7 @@ for (const seed of [2, 5, 8])
   test(`a press of G or Q does what it was said to, and for whatever is most plainly in front of them (${seed})`, () => {
     const rnd = dice(seed);
     const ctx = {
-      settings: { ...R.defaults(), minutes: 8, twist: NONE, fill: 0 },
+      settings: { ...R.defaults(), minutes: 7, twist: NONE, fill: 0 },
       players: () => [{ id: 1, name: 'Ada', color: 0, connected: true }],
       music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
     };

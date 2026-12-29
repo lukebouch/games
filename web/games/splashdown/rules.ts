@@ -33,11 +33,11 @@ export const SETTINGS = {
   },
   minutes: {
     label: 'Match length',
-    value: 12,
+    value: 10,
     options: [
-      [8, '8 min'],
-      [12, '12 min'],
-      [16, '16 min'],
+      [7, '7 min'],
+      [10, '10 min'],
+      [13, '13 min'],
     ],
   },
   fill: {

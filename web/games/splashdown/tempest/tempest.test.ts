@@ -345,7 +345,7 @@ test('it leaves whoever stands off to one side of it alone', () => {
   assert.ok(Math.hypot(body.x - was[0], body.y - was[1], body.z - was[2]) < 0.05);
 });
 test('a grenade up there brings it down, and one a long way off does not; the next match has a whole mountain again', () => {
-  const it = setup({ sky: SNOW, minutes: 8 }, 5, 'crack');
+  const it = setup({ sky: SNOW, minutes: 7 }, 5, 'crack');
   const { m, go, snow, me } = it;
   const f = hillOf(m.world).faces[snow.face];
   stand(it, 150, 150);
@@ -432,7 +432,7 @@ test(
     let storms = 0;
     let both = 0;
     for (let seed = 1; seed < 5; seed++) {
-      const { m, go } = setup({ sky: STORM, minutes: 8 }, seed);
+      const { m, go } = setup({ sky: STORM, minutes: 7 }, seed);
       let first = '';
       for (let i = 0; i < 165; i++) {
         go(1);
@@ -449,7 +449,7 @@ test(
     }
     assert.ok(storms >= 2, `${storms} of 4`);
     assert.equal(both, 0);
-    const { m, go } = setup({ sky: NOON, minutes: 8 }, 3);
+    const { m, go } = setup({ sky: NOON, minutes: 7 }, 3);
     for (let i = 0; i < 165; i++) {
       go(1);
       assert.equal(m.view().twister.length, 0);

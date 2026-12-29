@@ -117,7 +117,7 @@ if (!isMainThread) {
   const { party, minutes, mode } = workerData as { party: number; minutes: number; mode: number };
   parentPort!.on('message', (seed: number) => parentPort!.postMessage(match(seed, party, minutes, mode)));
 } else {
-  const [matches = 6, party = R.TOGETHER, minutes = 12, first = 1, mode = R.LAST] = process.argv.slice(2).map(Number);
+  const [matches = 6, party = R.TOGETHER, minutes = 10, first = 1, mode = R.LAST] = process.argv.slice(2).map(Number);
   const all: Told[] = [];
   const seeds = Array.from({ length: matches }, (_, i) => first + i);
   await Promise.all(

@@ -18,13 +18,13 @@ test(
     // Robots learn a map against the clock, which here stands still, so they learn it straight away.
     Object.defineProperty(performance, 'now', { value: () => 0, configurable: true, writable: true });
     try {
-      const t = testMatch(splashdown, 1, { ...R.defaults(), party: R.SOLO, minutes: 8, fill: 3 });
+      const t = testMatch(splashdown, 1, { ...R.defaults(), party: R.SOLO, minutes: 7, fill: 3 });
       const m = t.m as Splashdown;
       t.run(5);
       assert.equal(lines(m).at(-1)!.k, 'stopped');
       // Keep a person in until the first ring closes so the log includes the fight.
       m.find(1)!.shield = Infinity;
-      t.run(160);
+      t.run(140);
       t.m.leave(1);
       t.until(() => false, 900);
       assert.ok(m.result);

@@ -422,7 +422,7 @@ test('robots wedged between the ore train and the rail beside it jump out', { ti
   );
 });
 test('robots land all over, find better guns and play it out to a result', { timeout: 120_000 }, () => {
-  const { m, go } = setup({ minutes: 8 }, 1, 9);
+  const { m, go } = setup({ minutes: 7 }, 1, 9);
   go(75, { pitch: -0.4 });
   const bots = m.players.filter(p => isRobot(p.id));
   assert.ok(bots.every(p => !(p.body as Jumper).aboard && !(p.body as Jumper).air));
@@ -496,7 +496,7 @@ test('the Comet takes whoever crouches at its gate round the park, and the ring 
 });
 
 test('supply drops come down inside the next circle, a golden gun in each, and are done once it is taken', () => {
-  const { m, go, body, me } = setup({ fill: 0, minutes: 8 }, 1, 3);
+  const { m, go, body, me } = setup({ fill: 0, minutes: 7 }, 1, 3);
   const { stages } = m.ring!;
   const until = (left: number) => {
     while (m.phase.left * TICK > left) go(0.5, { pitch: -1 });
@@ -528,7 +528,7 @@ test(
   { timeout: 120_000 },
   () => {
     for (const seed of [2, 5, 8]) {
-      const { m, me, go } = setup({ fill: 0, minutes: 8 }, 1, seed);
+      const { m, me, go } = setup({ fill: 0, minutes: 7 }, 1, seed);
       for (let i = 0; i < 8 * 60 - 45; i++) {
         Object.assign(me.body, { x: m.ring!.x, z: m.ring!.z });
         me.outside = 0;

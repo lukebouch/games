@@ -80,7 +80,7 @@ test('the host can choose the day, and left to chance a room never has the same 
 });
 test('the weather turns once, part of the way through, and stays turned', () => {
   for (const [n, day] of DAYS.entries()) {
-    for (const minutes of [8, 12, 16]) {
+    for (const minutes of [7, 10, 13]) {
       const { sky } = match({ sky: n, minutes }).view();
       const whole = minutes * 60;
       if (!day.turns) {

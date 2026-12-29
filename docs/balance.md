@@ -9,7 +9,7 @@ npm run balance -- --help
 npm run balance -- --game boom-party --runs 2 --out logs/boom
 npm run balance -- --game night-shift --players 2,4,6 --seed 40 --runs 3 --set map=0
 npm run balance -- --game paintball --players 8 --runs 4 --set map=1 --set minutes=3
-npm run balance -- --game splashdown --players 8 --set party=2 --set minutes=8
+npm run balance -- --game splashdown --players 8 --set party=2 --set minutes=7
 npm run balance -- --game hung-out-to-dry --players 4 --set mode=1
 npm run balance -- --game moving-day --players 3 --set house=0 --set notes=0
 npm run balance -- --game jailbreak --players 3 --seconds 180

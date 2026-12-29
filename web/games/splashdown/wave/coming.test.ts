@@ -357,7 +357,7 @@ test(
     const sides = new Set<number>();
     const times = new Set<number>();
     for (let seed = 1; seed < 7; seed++) {
-      const { m, go } = setup({ fill: 0, minutes: 8 }, seed);
+      const { m, go } = setup({ fill: 0, minutes: 7 }, seed);
       let came = 0;
       let twister = false;
       for (let i = 0; i < 160 && !came; i++) {

@@ -113,7 +113,7 @@ test('solo practice ends on time without an opponent', () => {
 });
 
 test('the ring always leaves time to land and look around', () => {
-  for (const minutes of [8, 12, 16]) {
+  for (const minutes of [7, 10, 13]) {
     for (let seed = 1; seed < 5; seed++) {
       const { s, r } = setup({ minutes, fill: 0 }, 1, seed).m.ring!;
       assert.ok(minutes * 60 - s >= minutes * 60 * R.QUIET - 0.01);

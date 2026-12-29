@@ -77,6 +77,7 @@ export function controls(facts: Facts): { main: Controls; rest: Controls } {
     rest: [
       ...only(!exploring, crouch()),
       ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
+      ['Paintbrush', by('[X]', 'Press the right stick', '[Brush]')],
       ['Zoom, throw or place', by('Right-click, or [F]', '[LT]', '[Zoom], which changes with what you hold')],
       [
         'Change item',

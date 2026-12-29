@@ -1404,6 +1404,14 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     bottom: 132px;
     font-size: 11px;
   }
+  & .brush {
+    right: calc(30px + var(--fire-size));
+    bottom: 132px;
+    font-size: 11px;
+  }
+  & .brush:has(~ .drop) {
+    bottom: 188px;
+  }
   & .duck {
     right: 24px;
     bottom: calc(var(--fire-bottom) + var(--fire-size) + 8px);
@@ -1421,7 +1429,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     left: 80px;
     bottom: calc(var(--shoot-bottom) + 4px);
   }
-  & :is(.fire, .shoot, .jump, .duck, .reload, .zoom, .drop).held,
+  & :is(.fire, .shoot, .jump, .duck, .reload, .zoom, .drop, .brush).held,
   & :is(.duck, .zoom).on,
   & .pb-gear:active {
     background: #ffcf3f;
@@ -1533,12 +1541,12 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
       padding: 0 6px;
     }
     & .pb-loadout {
-      bottom: 234px;
+      bottom: 244px;
       max-width: 96%;
     }
     & .pb-note {
       top: auto;
-      bottom: 322px;
+      bottom: 332px;
     }
     & .pb-feed {
       top: calc(2.3% + clamp(24px, 4cqh, 37px) + 72px);

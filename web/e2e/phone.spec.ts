@@ -1,4 +1,4 @@
-import { create, endMatch, expect, finger, pick, start, test, told, type Guest } from './kit.ts';
+import { create, endMatch, expect, finger, pick, settings, start, test, told, type Guest } from './kit.ts';
 
 const insets = async (g: Guest, o: Record<string, number>) => {
   const c = await g.ctx.newCDPSession(g.page);
@@ -127,60 +127,64 @@ test('a player with a touch screen can go full screen, and leaving the room ends
   await expect(desk.page.locator('#full')).toBeHidden();
 });
 
-test('Paintball keeps the field and touch controls clear on a phone', async ({ visit }, info) => {
-  test.slow();
-  const g = await visit('Host', { viewport: { width: 874, height: 315 }, hasTouch: true, isMobile: true });
-  await create(g);
-  await insets(g, { left: 62, right: 62, bottom: 21 });
-  await pick(g, 'Paintball');
-  await start(g);
-  await expect(g.page.locator('.pb-bar')).toBeVisible();
-  for (const [width, height, notch] of [
-    [874, 315, 62],
-    [667, 240, 0],
-    [390, 780, 0],
-  ]) {
-    await insets(g, { left: notch, right: notch, bottom: notch && 21 });
-    await g.page.setViewportSize({ width, height });
-    await g.page.screenshot({ path: info.outputPath(`play-${width}.png`) });
-    await expect(g.page.locator('#bar')).toBeHidden();
-    expect(await box(g, '.pb-box')).toMatchObject({ l: 0, r: width });
-    const controls = await g.page
-      .locator(
-        '.pb-gear,.pb-touch:not(.move,.look,[hidden]),.pb-top,.pb-status:not([hidden]),.pb-loadout,.pb-bar .rank,.pb-pick:not([hidden]),.stick,.pb-cross:visible',
-      )
-      .evaluateAll(nodes =>
-        nodes.map(e => {
-          const { left, top, right, bottom } = e.getBoundingClientRect();
-          return { name: e.className, left, top, right, bottom };
-        }),
-      );
-    for (const [i, a] of controls.entries()) {
-      expect
-        .soft(a.left >= notch && a.right <= width - notch && a.top >= 0 && a.bottom <= height, `${width} ${a.name}`)
-        .toBe(true);
-      for (const b of controls.slice(i + 1))
+for (const mode of ['Splat Battle', 'Capture the Flag'])
+  test(`Paintball keeps the field and touch controls clear on a phone in ${mode}`, async ({ visit }, info) => {
+    test.slow();
+    const g = await visit('Host', { viewport: { width: 874, height: 315 }, hasTouch: true, isMobile: true });
+    await create(g);
+    await insets(g, { left: 62, right: 62, bottom: 21 });
+    await pick(g, 'Paintball');
+    await settings(g);
+    await g.page.locator('#first').getByRole('button', { name: mode }).click();
+    await g.page.locator('#closerules').click();
+    await start(g);
+    await expect(g.page.locator('.pb-bar')).toBeVisible();
+    for (const [width, height, notch] of [
+      [874, 315, 62],
+      [667, 240, 0],
+      [390, 780, 0],
+    ]) {
+      await insets(g, { left: notch, right: notch, bottom: notch && 21 });
+      await g.page.setViewportSize({ width, height });
+      await g.page.screenshot({ path: info.outputPath(`play-${width}.png`) });
+      await expect(g.page.locator('#bar')).toBeHidden();
+      expect(await box(g, '.pb-box')).toMatchObject({ l: 0, r: width });
+      const controls = await g.page
+        .locator(
+          '.pb-gear,.pb-touch:not(.move,.look,[hidden]),.pb-top,.pb-status:not([hidden]),.pb-loadout,.pb-bar .rank,.pb-pick:not([hidden]),.stick,.pb-cross:visible',
+        )
+        .evaluateAll(nodes =>
+          nodes.map(e => {
+            const { left, top, right, bottom } = e.getBoundingClientRect();
+            return { name: e.className, left, top, right, bottom };
+          }),
+        );
+      for (const [i, a] of controls.entries()) {
         expect
-          .soft(
-            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
-            `${width} ${a.name} over ${b.name}`,
-          )
-          .toBe(false);
+          .soft(a.left >= notch && a.right <= width - notch && a.top >= 0 && a.bottom <= height, `${width} ${a.name}`)
+          .toBe(true);
+        for (const b of controls.slice(i + 1))
+          expect
+            .soft(
+              a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+              `${width} ${a.name} over ${b.name}`,
+            )
+            .toBe(false);
+      }
     }
-  }
-  const orders = g.page.locator('.pb-touch.orders');
-  await expect(orders).toBeVisible();
-  const button = (await orders.boundingBox())!;
-  const stage = (await g.page.locator('#stage').boundingBox())!;
-  const x = (button.x + button.width / 2 - stage.x) / stage.width;
-  const y = (button.y + button.height / 2 - stage.y) / stage.height;
-  await finger(g, [x, y], [x, y - 0.1], 120);
-  await told(g, () => g.last?.own.reply?.order === 'Follow me', 'a drag from Team sent an order');
-  await g.page.locator('.pb-gear:not(.pb-view)').tap();
-  await expect(g.page.locator('#leave')).toBeVisible();
-  await g.page.locator('.pb-menu .go').tap();
-  await expect(g.page.locator('.pb-touch.fire')).toBeVisible();
-});
+    const orders = g.page.locator('.pb-touch.orders');
+    await expect(orders).toBeVisible();
+    const button = (await orders.boundingBox())!;
+    const stage = (await g.page.locator('#stage').boundingBox())!;
+    const x = (button.x + button.width / 2 - stage.x) / stage.width;
+    const y = (button.y + button.height / 2 - stage.y) / stage.height;
+    await finger(g, [x, y], [x, y - 0.1], 120);
+    await told(g, () => g.last?.own.reply?.order === 'Follow me', 'a drag from Team sent an order');
+    await g.page.locator('.pb-gear:not(.pb-view)').tap();
+    await expect(g.page.locator('#leave')).toBeVisible();
+    await g.page.locator('.pb-menu .go').tap();
+    await expect(g.page.locator('.pb-touch.fire')).toBeVisible();
+  });
 
 test('Splashdown opens its map on a phone held either way, and never takes the crosshair away', async ({
   visit,

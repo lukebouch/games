@@ -18,7 +18,8 @@ export { keptUp } from '../../engine/match/wire.ts';
  * their gun, in Capture the Flag. ITEM is what that is: not a press, so that a lost control can't lose a choice. ZOOM
  * is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT
  * while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each
- * for how bright the flashlight and the gun's light are, of LEVELS.
+ * for how bright the flashlight and the gun's light are, of LEVELS. BRUSH starts a swipe of the paintbrush, whatever is
+ * in hand.
  */
 export const FIRE = 4;
 export const RELOAD = 8;
@@ -30,6 +31,7 @@ export const BRIGHT = 57344;
 export const GUN_LIGHT = 65536;
 export const GUN_BRIGHT = 917504;
 export const DROP = 1048576;
+export const BRUSH = 2097152;
 export const holding = (item: Item) => item << 4;
 export const itemOf = (k: { b: number }) => ((k.b >> 4) & 7) as Item;
 export const bright = (level: number) => (level << 13) & BRIGHT;
@@ -96,6 +98,9 @@ export type Splat = {
   on: number;
   /** Caught outside Elimination's ring, so `by` is themselves. */
   ring?: 1;
+  /** By paintbrush, and from behind. */
+  brush?: 1;
+  behind?: 1;
 };
 /**
  * How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, away too long, or
@@ -109,9 +114,11 @@ export type GameEvent = { id: number } & (
   | Match.LifeEvent<Splat>
   /**
    * Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base
-   * or friendly fire rules stopped it counting.
+   * or friendly fire rules stopped it counting. With `brush` it was a paintbrush, and there is no ball.
    */
-  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }
+  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1; brush?: 1 }
+  /** Someone started a swipe of their paintbrush. */
+  | { e: 'swipe'; by: number; at: Vec }
   /** Something happened to team `of`'s flag. `by` is 0 if it went home by itself. */
   | { e: 'flag'; of: 0 | 1; by: number; did: FlagDid }
   /** The hill changed hands (see Hill.by). */

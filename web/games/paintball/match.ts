@@ -2,10 +2,11 @@
 // What flies about is in barrage.ts, points and winning in score.ts, and the hill in hill.ts.
 import { carry } from '../../engine/coaster.ts';
 import type { Step } from '../../engine/inbox.ts';
-import type { Blow } from '../../engine/match/barrage.ts';
 import { board } from '../../engine/match/boarding.ts';
+import { eyeOf } from '../../engine/body.ts';
 import { ago, isStirring, leaveTrail, look, stepsOf } from '../../engine/match/fighters.ts';
 import { dealSides, placeNewcomer, seatRobots, smallerSide, type Sides } from '../../engine/match/sides.ts';
+import { sent } from '../../engine/match/states.ts';
 import { Telling, type Fresh } from '../../engine/match/telling.ts';
 import { guideOf } from '../../engine/nav.ts';
 import { baseAt, type World } from '../../engine/world.ts';
@@ -16,7 +17,8 @@ import { Seats } from '../../kit/match/seats.ts';
 import { outcome } from '../../kit/match/standings.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
-import { Barrage, type Flying } from './barrage.ts';
+import { Barrage, type Flying, type Hit } from './barrage.ts';
+import { isBehind } from './brush.ts';
 import { Crew } from './crew.ts';
 import { Flags } from './flags.ts';
 import { Hill, type Round } from './hill.ts';
@@ -24,7 +26,7 @@ import { Journal } from './journal.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import './music.ts';
 import { peering, shineOf } from './night.ts';
-import { fire, isGun, newBody, newWeapon, stepAndTrigger } from './physics.ts';
+import { fire, isGun, lands, newBody, newWeapon, stepAndTrigger } from './physics.ts';
 import { newPlayer, REWIND, type Player } from './players.ts';
 import { playlist, surprise } from './playlist.ts';
 import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
@@ -43,7 +45,7 @@ export { surprise } from './playlist.ts';
 /** Milliseconds a tick that a room waiting to start may spend on learning its map. */
 const PREPARE = 2;
 /** The buttons that say someone is there. */
-const ACTIVE = K.FIRE | K.JUMP | K.USE;
+const ACTIVE = K.FIRE | K.JUMP | K.USE | K.BRUSH;
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
@@ -82,6 +84,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** Everything that happens, for working out afterwards how robots played. */
   private diary: Journal | null = null;
   readonly telling = new Telling<K.GameEvent, K.Splat>(G.FEED_KEPT);
+  /** Swipes that land this tick. */
+  private swipes: { p: Player; k: K.Control }[] = [];
   private headline = '';
   private readonly song: number;
   private readonly sides: Sides;
@@ -321,9 +325,12 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       p.peers = peering(k.b);
     }
     if (!this.phase.is('play') || !p.alive) return;
+    const { swing } = p.weapon;
     const wasLoading = p.weapon.reload > 0;
     if (stepAndTrigger(this.world, p.body, p.weapon, k, this.settings.elytra === 1, this.ticks, !!this.flags))
       shots.push(...this.shoot(p, k, seq));
+    if (p.weapon.swing > swing) this.windUp(p);
+    if (lands(p.weapon)) this.swipes.push({ p, k });
     if (p.busy) p.busy--;
     if (k.b & K.USE) this.use(p, k);
     if (!wasLoading && p.weapon.reload > 0) this.say({ e: 'reload', by: p.id });
@@ -347,10 +354,22 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   /** Throws or places what is in hand. */
   private use(p: Player, k: K.Control) {
-    if (p.busy) return;
+    if (p.busy || p.weapon.swing) return;
     const item = K.itemOf(k);
     if (item === G.GRENADE && p.grenades) this.barrage.throwNade(p, k);
     else if (item === G.SENTRY && p.sentries) this.barrage.putSentry(p, k);
+  }
+  /** They start a swipe of their brush, which gives up what a shot does, though nobody hears it from afar. */
+  private windUp(p: Player) {
+    if (!this.inBase(p.body)) p.shield = 0;
+    p.shot = true;
+    this.say({ e: 'swipe', by: p.id, at: sent({ ...p.body, y: eyeOf(p.body) }) });
+  }
+  /** Swipes land all at once, so that two people can get each other. */
+  private slap() {
+    const slaps = this.swipes.filter(({ p }) => p.alive).map(({ p, k }) => this.barrage.swipe(p, k));
+    this.swipes = [];
+    for (const s of slaps) if (s?.on.alive) this.strike(s.blow, s.on, s.at, s.n);
   }
   private shoot(p: Player, k: K.Control, seq: number): Flying[] {
     const ball = fire(p.body, p.weapon, k, p.id, seq);
@@ -363,6 +382,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
 
   private play(shots: Flying[], up: boolean) {
     for (const p of this.players) this.live(p);
+    this.slap();
     this.barrage.tick(shots);
     // Explore is a match with no splats and nothing to win: everyone is on everyone's side.
     if (this.exploring) return;
@@ -446,13 +466,14 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     return true;
   }
   /** Paint of someone's has hit `p`. */
-  strike(blow: Blow<G.Gun>, p: Player, at: K.Vec, n: K.Vec) {
+  strike(blow: Hit, p: Player, at: K.Vec, n: K.Vec) {
     const { rewind = REWIND, by } = blow;
     const isFriendly = this.exploring || (this.teams && blow.team === p.team);
     // A shield that only lag shows still counts, as it looked to whoever fired.
     const isShielded = p.shield > 0 || (rewind > REWIND && ago(p, rewind)!.shield);
     const safe = isShielded || isFriendly || this.safe(p, rewind);
-    this.say({ e: 'hit', b: blow.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}) });
+    const brush = blow.brush ? { brush: 1 as const } : {};
+    this.say({ e: 'hit', b: blow.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}), ...brush });
     // Robots feel paint that a shield stops too, as people do.
     if (safe) {
       this.crew?.paint(at, this.find(by), blow.from);
@@ -462,19 +483,20 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     p.by = by;
     const helpers = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
     p.near.clear();
+    const behind = !!blow.brush && isBehind(p.body, p.yaw, blow.from);
     this.end(p, 'splat');
-    this.fall(p, { by, on: p.id });
-    this.credit(blow, helpers);
+    this.fall(p, { by, on: p.id, ...brush, ...(behind ? { behind: 1 as const } : {}) });
+    this.credit(blow, helpers, behind);
   }
-  /** Points for whoever splatted someone, and for those who `helped`. */
-  private credit({ by, team, sentry }: Blow<G.Gun>, helped: readonly number[]) {
+  /** Points for whoever splatted someone, more if it was from `behind` with a brush, and for those who `helped`. */
+  private credit({ by, team, sentry }: Hit, helped: readonly number[], behind: boolean) {
     const q = this.find(by);
     if (q) q.splats++;
     // A sentry's splats only score, or sentries would earn more sentries. None that lands while they are out or away
     // is part of a streak.
     if (q && !sentry) {
       if (q.alive && !q.away) q.streak++;
-      this.score.earn(q, G.POINTS.splat);
+      this.score.earn(q, G.POINTS.splat + (behind ? G.POINTS.behind : 0));
     }
     for (const id of helped) {
       const helper = this.find(id);

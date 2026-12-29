@@ -46,6 +46,7 @@ import { BEHIND, EXPLORE, GUESS_AHEAD, TEAM_COLORS, isFlag, isNight, played, spe
 import type { Input as Sent } from '../wire.ts';
 import { Benchmark } from './benchmark.ts';
 import { toldOf } from './broadcast.ts';
+import { Brushes } from './brushes.ts';
 import { Camera } from './camera.ts';
 import { Cards } from './cards.ts';
 import { Cover, cornerButtons } from './cover.ts';
@@ -117,6 +118,7 @@ export class Play {
   readonly ears: Ears;
   readonly spray: Spray;
   readonly shots: Shots;
+  readonly brushes = new Brushes(this);
   readonly countdown: Countdown;
   readonly teacher: Teacher;
 
@@ -168,6 +170,7 @@ export class Play {
     });
     this.zones = {
       ...touchZones('pb-touch'),
+      brush: touchZone('pb-touch', 'brush', 'Swipe your paintbrush', 'Brush'),
       ...(this.drops ? { drop: touchZone('pb-touch', 'drop', 'Drop your gun', 'Drop') } : {}),
     };
     this.onlooker = new Onlooker<PlayerView>(this);
@@ -307,6 +310,7 @@ export class Play {
     const past = lerp(a.time, b.time, f);
     if (rails.move(match.world.coaster, ahead.me?.ride, between.part, past, dt, input)) feel.climb.reset();
     this.bodies.move(now, dt);
+    this.brushes.frame(dt);
     this.bells.frame();
     this.camera.frame(now, dt);
     this.benchmark.frame();

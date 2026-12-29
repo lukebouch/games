@@ -123,6 +123,7 @@ export class Figures {
     pose.paint = d.paint;
     pose.gun = gunOf(d.f);
     pose.bare = !!(f & UNARMED);
+    pose.swipe = this.play.brushes.of(p.id);
     pose.peer = !!(f & PEERING);
   }
   private drawFallen({ x, y, z, yaw, crouch, pitch, at, paint, who }: Fallen<PlayerView>) {

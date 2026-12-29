@@ -29,6 +29,12 @@ const ORDER_CONTROLS: ControlList = {
   pad: [['Team orders', 'Hold D-pad right + right stick']],
   touch: [['Team orders', 'Drag from Team']],
 };
+/** For everyone. */
+const BRUSH_CONTROLS: ControlList = {
+  keys: [['Paintbrush', 'X']],
+  pad: [['Paintbrush', 'Press right stick']],
+  touch: [['Paintbrush', 'Brush']],
+};
 /** What the night adds to them. */
 const AFTER_DARK: ControlList = {
   keys: [
@@ -53,6 +59,7 @@ const FLAG_CONTROLS: ControlList = {
 type Kind = { night: boolean; exploring: boolean; /** A gun may be put down. */ drops: boolean };
 function controlsFor(d: Device, { night, exploring, drops }: Kind, orders: boolean) {
   const rows = CONTROLS[d].flatMap(row => {
+    if (row[0] === (d === 'touch' ? 'Fire, zoom' : 'Reload')) return [row, ...BRUSH_CONTROLS[d]];
     if (d === 'keys' && row[0] === 'Zoom, throw, place') return [row, ...GUN_CONTROLS];
     return row[0] === 'Map' && orders && !exploring ? [row, ...ORDER_CONTROLS[d]] : [row];
   });

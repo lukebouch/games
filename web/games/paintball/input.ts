@@ -3,9 +3,10 @@ import { Controls, type Reading, type Use, type Zones } from '../../engine/scree
 import { KEYS } from '../../engine/screen/keys.ts';
 import { LOOK, lookPrefs, storedNumber, within, type LookPrefs } from '../../engine/screen/prefs.ts';
 import type { Pad } from '../../shared/client/pad.ts';
+import { touchButton } from '../../shared/client/touch.ts';
 import { device } from '../../kit/input/device.ts';
 import { preference } from '../../kit/input/store.ts';
-import { GUN_LIGHT, LIGHT, bright, gunBright, holding } from './protocol.ts';
+import { BRUSH, GUN_LIGHT, LIGHT, bright, gunBright, holding } from './protocol.ts';
 import {
   GRENADE,
   GUNS,
@@ -66,13 +67,24 @@ export class Input extends Controls<Item, Gun, Prefs> {
   asked = false;
   /** The mouse was let go for picking, so losing it doesn't open the menu. */
   private freeing = false;
+  /** The paintbrush was asked for this tick, and its button is held on a touch screen. */
+  private swiped = false;
+  private brushHeld = false;
+  private readonly brushTouched: () => boolean;
   /** The light in use was turned on or off this tick. */
   private flicked = false;
   /** Steps of the wheel toward brighter not yet applied. */
   private dial = 0;
 
-  constructor(canvas: HTMLElement, zones: Zones, on: () => boolean, changed: () => void, signal: AbortSignal) {
-    super(canvas, zones, { on, changed, keys: { ...KEYS, KeyT: 'light' }, prefs }, signal);
+  constructor(
+    canvas: HTMLElement,
+    zones: Zones & { brush: HTMLElement },
+    on: () => boolean,
+    changed: () => void,
+    signal: AbortSignal,
+  ) {
+    super(canvas, zones, { on, changed, keys: { ...KEYS, KeyT: 'light', KeyX: 'brush' }, prefs }, signal);
+    this.brushTouched = touchButton(zones.brush, signal);
   }
 
   // ---- choosing a gun ----
@@ -226,6 +238,7 @@ export class Input extends Controls<Item, Gun, Prefs> {
   }
   protected readKeys() {
     this.flicked = this.tapped.has('light');
+    this.swiped = this.tapped.has('brush');
     // The first slot is the gun, and pressing it again is the next gun while there is a choice.
     if (this.tapped.has('slot1'))
       this.pick(this.changing && isGun(this.item) ? (((this.item + 1) % GUNS.length) as Gun) : this.gun);
@@ -241,6 +254,12 @@ export class Input extends Controls<Item, Gun, Prefs> {
     }
     this.flicked ||= pad.hit('up');
     r.drop ||= pad.hit('left');
+    this.swiped ||= pad.hit('R3');
+  }
+  protected readTouch() {
+    const held = this.brushTouched();
+    if (held && !this.brushHeld) this.swiped = true;
+    this.brushHeld = held;
   }
   protected more() {
     if (this.active && this.night && !this.sniping) this.workLights();
@@ -248,7 +267,7 @@ export class Input extends Controls<Item, Gun, Prefs> {
     this.lamps =
       (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) |
       (this.scoped && !this.sniping && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
-    return holding(this.item) | this.lamps;
+    return holding(this.item) | this.lamps | (this.swiped && this.active ? BRUSH : 0);
   }
 
   // ---- lights ----

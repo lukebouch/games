@@ -17,7 +17,7 @@ export class Hands {
     this.inHand = new InHand(play);
   }
   draw(now: number, dt: number) {
-    const { field, ahead, input, match, night, camera } = this.play;
+    const { field, ahead, input, match, night, camera, brushes } = this.play;
     const { held, inHand } = this;
     const m = ahead.me;
     const boxes = field.hands;
@@ -32,7 +32,9 @@ export class Hands {
     held.item = armed ? m.gun : input.item;
     held.torch = night && held.item !== SNIPER;
     // An empty hand where the gun was.
-    if (m.down && armed) return;
+    held.bare = !!m.down && armed;
+    held.swipe = brushes.of(match.myId);
+    if (held.bare && held.swipe === undefined) return;
     if (camera.handsInView) hands(boxes.rig.reset().ry(input.yaw).rx(input.pitch), held);
   }
   /** Where the end of `gun` is as it is drawn in your hands. */

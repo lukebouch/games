@@ -408,6 +408,22 @@ export const RIFLE = 0;
 export const SNIPER = 1;
 export const PISTOL = 2;
 export const MACHINE = 3;
+/**
+ * The paintbrush, which everyone has whatever is in their hands. A swipe winds up, lands, and then has to be got over
+ * before a gun can be fired or anything else used, so that a miss costs something. It takes longer to wind up without a
+ * gun, as they run so fast then. Starting one stops a reload.
+ */
+export const BRUSH_WIND = ticks(0.15);
+export const BRUSH_WIND_BARE = ticks(0.25);
+export const BRUSH_REST = ticks(0.6);
+/** Metres it reaches from the eye, and how far to either side and up and down of where they look, in radians. */
+export const BRUSH_REACH = 2;
+export const BRUSH_ARC = 0.4;
+export const BRUSH_TILT = 0.4;
+/** The hits of paint that a swipe is to a sentry. */
+export const SENTRY_BRUSH = 10;
+/** How far from the way someone looks counts as behind them, in radians. */
+export const BEHIND_THEM = (2 * Math.PI) / 3;
 export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE;
 export type GunSpec = { [K in Exclude<keyof (typeof GUNS)[number], 'name'>]: number } & { name: string };
 export const specOf = (g: Gun): GunSpec => GUNS[g];
@@ -427,10 +443,10 @@ export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Se
 export const slotOf = (i: Item) => (i < GRENADE ? 1 : i - GRENADE + 2);
 
 /**
- * Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept
+ * Match points for a splat, what one by brush from behind adds, an assist, a second on the hill, bringing a flag home and returning your own. They are kept
  * through being splatted, for the whole match.
  */
-export const POINTS = { splat: 10, assist: 5, held: 1, cap: 60 } as const;
+export const POINTS = { splat: 10, behind: 5, assist: 5, held: 1, cap: 60 } as const;
 /**
  * Every REWARD_POINTS match points earn a grenade, except that every RANK_POINTS, a whole number of those, earn the
  * next rank and a sentry instead. Ranks never run out.

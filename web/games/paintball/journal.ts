@@ -42,6 +42,7 @@ const LEGEND = {
   out:
     'Someone went out: who splatted whom with what, from how far, how long the one splatted had been in, and what ' +
     'each robot of the two was about just then. In Elimination, or overtime, out is for good.',
+  swipe: 'Someone started a swipe of their paintbrush.',
   toss: 'A grenade thrown.',
   boom: 'A grenade went off.',
   placed: 'A sentry put down.',
@@ -123,7 +124,7 @@ export class Journal {
         return this.write('back', { id: e.on, at: vec(e.at), ...(p && { gun: this.gun(p) }) });
       }
       case 'hit': {
-        const what = this.balls.get(e.b) ?? 'grenade';
+        const what = e.brush ? 'brush' : (this.balls.get(e.b) ?? 'grenade');
         this.balls.delete(e.b);
         this.hits.set(e.on, what);
         return this.write('hit', { by: e.by, on: e.on, with: what, at: vec(e.at), ...(e.safe && { safe: true }) });
@@ -132,6 +133,7 @@ export class Journal {
         return this.out(e);
       case 'wreck':
         return this.write('wreck', { of: e.of, by: e.by, at: vec(e.at) });
+      case 'swipe':
       case 'toss':
       case 'boom':
       case 'placed':
@@ -161,6 +163,7 @@ export class Journal {
       lasted: this.lasted(on),
       crouched: on.body.crouch,
       gun: this.gun(on),
+      ...(e.behind && { behind: true }),
       ...(by &&
         by !== on && {
           from: at(by.body),

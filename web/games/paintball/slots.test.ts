@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRENADE, MACHINE, PISTOL } from './rules.ts';
-import { itemOf } from './protocol.ts';
+import { BRUSH, itemOf } from './protocol.ts';
 
 /** A page and a mouse it has caught, with a controller that is held by `pad`. */
 const canvas = Object.assign(new EventTarget(), { setPointerCapture() {} });
@@ -51,6 +51,7 @@ function controls() {
       append() {},
       classList: { toggle() {}, add() {}, remove() {} },
     }) as unknown as HTMLElement;
+  const brush = zone();
   const off = new AbortController();
   const input = new Input(
     canvas as unknown as HTMLElement,
@@ -63,6 +64,7 @@ function controls() {
       duck: zone(),
       reload: zone(),
       zoom: zone(),
+      brush,
     },
     () => true,
     () => {},
@@ -123,5 +125,24 @@ test('1 to 5 take what they are for, and Q goes between what was in hand and wha
   key('Digit2');
   input.carry(0, 0);
   assert.equal(input.item, MACHINE);
+  done();
+});
+test('X, or the right stick pressed in, swipes the paintbrush once a press, whatever is in hand', () => {
+  const { input, done } = controls();
+  const swipes = () => !!(input.tick(1 / 60).b & BRUSH);
+  canvas.dispatchEvent(event('keydown', { code: 'KeyX', repeat: false }));
+  assert.deepEqual([swipes(), swipes()], [true, false]);
+  canvas.dispatchEvent(event('keyup', { code: 'KeyX' }));
+  input.carry(1, 0);
+  input.pick(GRENADE);
+  pads.push({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons });
+  input.tick(1 / 60);
+  buttons[11].pressed = true;
+  buttons[11].value = 1;
+  assert.deepEqual([swipes(), swipes()], [true, false]);
+  buttons[11].pressed = false;
+  buttons[11].value = 0;
+  pads.length = 0;
+  input.tick(1 / 60);
   done();
 });

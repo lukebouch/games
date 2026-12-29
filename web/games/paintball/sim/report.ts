@@ -26,7 +26,7 @@ export function report(title: string, t: Tally, mode: number, forced: Gun[] | nu
   const speed = `${Math.round(t.ticks / seconds)} ticks/s, ${Math.round(t.ticks / 60 / seconds)}x real time`;
   console.log(`\n${title}: ${t.matches} matches, ${(seconds / t.matches).toFixed(1)} s each to play (${speed})`);
   gunTable(t);
-  const others = `grenades ${t.other.grenade}, sentries ${t.other.sentry}`;
+  const others = `grenades ${t.other.grenade}, sentries ${t.other.sentry}, brushes ${t.brushed} (${t.behind} from behind) of ${t.swipes} swipes`;
   line('other', others, `${one(splatsOf(t) / t.matches)} splats a match`);
   if (isTeams(mode)) sides(t, forced);
   line(
@@ -54,7 +54,7 @@ export function report(title: string, t: Tally, mode: number, forced: Gun[] | nu
   }
   earnings(t);
 }
-const splatsOf = (t: Tally) => sum(t.guns.map(g => g.splats)) + t.other.grenade + t.other.sentry;
+const splatsOf = (t: Tally) => sum(t.guns.map(g => g.splats)) + t.other.grenade + t.other.sentry + t.brushed;
 
 function gunTable(t: Tally) {
   const [near, far] = BANDS;

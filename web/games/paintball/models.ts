@@ -27,6 +27,7 @@ import {
 } from '../../engine/screen/figure/limbs.ts';
 import { sentry } from '../../engine/screen/figure/sentry.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
+import { brush, strokeOf } from './brush-model.ts';
 import { UNDER, binoculars, grenade, torch } from './gear-models.ts';
 import { HELD, gunModel } from './guns.ts';
 import { outfitOf } from './outfits.ts';
@@ -64,6 +65,8 @@ export type Pose = {
   peer?: boolean;
   /** Their gun is put down, so their arms swing free. */
   bare?: boolean;
+  /** Seconds since a swipe of their paintbrush landed, below 0 before it does. */
+  swipe?: number;
   /** Their match rank, which shows: see BAND and BEACON. */
   rank?: number;
   /** Wearing the elytra, which the match's settings give everyone or no one. */
@@ -167,11 +170,33 @@ function kneeOf(p: Pose, s: number) {
 }
 function arms(r: Rig, p: Pose, sleeve: Sleeve, lean: number, eyes: number) {
   if (p.out >= 0) armsFlung(r, sleeve);
+  else if (p.swipe !== undefined) brushing(r, p, p.swipe, sleeve, lean);
   else if (p.climb) armsClimbing(r, p.stride, sleeve);
   else if (p.peer) {
     for (const s of [-1, 1]) arm(r, s, SOCKET, s * 0.2, TOP + eyes + 0.02, -0.4, sleeve);
   } else if (p.bare) armsSwinging(r, p.stride, p.air ? 0.3 : p.pace, sleeve);
   else armsAiming(r, p, HELD[p.gun], gunAndLamp, sleeve, lean, p.c);
+}
+/** The right arm swipes the brush across, while the left keeps hold of the gun, low. */
+function brushing(r: Rig, p: Pose, at: number, sleeve: Sleeve, lean: number) {
+  if (p.bare) arm(r, -1, SOCKET, -0.44, TOP - 0.5, 0, sleeve);
+  else {
+    r.push().move(-0.2, 0.2, -0.34).rx(-0.5).scale(0.68);
+    gunAndLamp(r, p);
+    r.pop();
+    arm(r, -1, SOCKET, -0.24, 0.16, -0.36, sleeve);
+  }
+  const { turn, out } = strokeOf(at);
+  const x = 0.22 + 0.34 * Math.sin(turn);
+  const y = -0.04 - (1 - out) * 0.4;
+  const z = -0.16 - 0.34 * Math.cos(turn);
+  r.push()
+    .move(0, TOP - 0.08, 0)
+    .rx(p.pitch + lean);
+  arm(r, 1, 0.04, x, y, z, sleeve);
+  r.move(x, y, z).ry(-turn);
+  brush(r, p.c);
+  r.pop();
 }
 function gunAndLamp(r: Rig, p: Pose) {
   gunModel(r, p.gun, p.c, undefined, p.kick);
@@ -187,6 +212,9 @@ export type Hold = Held & {
   item: Item;
   /** There is a light under the barrel. */
   torch?: boolean;
+  /** As in Pose, and `bare` is that there is nothing else in hand. */
+  swipe?: number;
+  bare?: boolean;
 };
 /** Offset from the eye. */
 export const muzzle = (r: Rig, h: Hold, gun: Gun, yaw: number, pitch: number, fov: number) =>
@@ -198,10 +226,25 @@ export const muzzle = (r: Rig, h: Hold, gun: Gun, yaw: number, pitch: number, fo
  */
 export function hands(r: Rig, h: Hold) {
   const sleeve = outfitOf(h.outfit).sleeve(h.c);
-  holdGun(r, h);
+  if (h.swipe !== undefined) swiping(r, h, h.swipe, sleeve);
+  if (h.bare) return;
+  // What else they hold is out of the brush's way.
+  holdGun(r, h.swipe === undefined ? h : { ...h, draw: Math.max(h.draw, strokeOf(h.swipe).out * 0.7) });
   if (h.item === THERMAL) peering(r, h, sleeve);
   else if (h.item === GRENADE || h.item === SENTRY) carrying(r, h, sleeve);
   else gunning(r, h, isGun(h.item) ? h.item : RIFLE, sleeve);
+  r.pop();
+}
+function swiping(r: Rig, { c, tall }: Hold, at: number, a: Sleeve) {
+  const { turn, out } = strokeOf(at);
+  r.push()
+    .move((0.04 + 0.42 * Math.sin(turn)) * (tall ? 0.6 : 1), -0.34 - (1 - out) * 0.7, -0.62 - 0.2 * Math.cos(turn))
+    .ry(-turn * 0.7)
+    .rx(0.75)
+    .rz(-turn * 0.35)
+    .scale(tall ? 0.6 : 0.8);
+  brush(r, c);
+  r.box(0.19, 0.19, 0.2, a.glove).limb(0, -0.02, 0.08, 0.2, -0.95, 0.5, 0.18, a.fore);
   r.pop();
 }
 function peering(r: Rig, { c, aim }: Hold, a: Sleeve) {

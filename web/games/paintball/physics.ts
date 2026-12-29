@@ -2,6 +2,9 @@
 // engine/ball.ts).
 import {
   BARE_PACE,
+  BRUSH_REST,
+  BRUSH_WIND,
+  BRUSH_WIND_BARE,
   GRENADE,
   GUN_REACH,
   LOOSE,
@@ -14,7 +17,7 @@ import {
   type Gun,
   type Item,
 } from './rules.ts';
-import { DROP, FIRE, RELOAD, ZOOM, itemOf, type Control } from './protocol.ts';
+import { BRUSH, DROP, FIRE, RELOAD, ZOOM, itemOf, type Control } from './protocol.ts';
 import { baseAt, cast, type World } from '../../engine/world.ts';
 import { eyeOf, newBody as body, step as walk, type Body as Moving } from '../../engine/body.ts';
 import type { Ball as Flying } from '../../engine/ball.ts';
@@ -40,9 +43,12 @@ export const newBody: (x: number, y: number, z: number, side?: number) => Body =
 export const step = (w: World, b: Body, k: Control, gun: Gun | null = RIFLE, wings = false, tick?: number) =>
   walk(w, b, k, gun === null ? BARE_PACE : specOf(gun).pace, wings, tick);
 
-/** The gun they came in with. `down` is where it lies while they have put it down. */
-export type Weapon = Held<Gun> & { down?: [x: number, y: number, z: number] };
-export const newWeapon = (gun: Gun = RIFLE): Weapon => unfired(gun, specOf(gun), LOOSE.still);
+/**
+ * The gun they came in with. `down` is where it lies while they have put it down, and `swing` the ticks left of a swipe
+ * of their paintbrush.
+ */
+export type Weapon = Held<Gun> & { down?: [x: number, y: number, z: number]; swing: number };
+export const newWeapon = (gun: Gun = RIFLE): Weapon => ({ ...unfired(gun, specOf(gun), LOOSE.still), swing: 0 });
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (item: Item): item is Gun => item < GRENADE;
 
@@ -51,10 +57,22 @@ const STRAY: Stray = { ...LOOSE, slow: STILL, zoomed: ZOOM_STEADY };
 export const looseOf = (b: Body, gun: Gun, zoom: boolean) => strayOf(b, specOf(gun).sway, gun === SNIPER, zoom, STRAY);
 /** How far a ball fired now may stray. */
 export const spreadOf = (m: Weapon) => m.loose * specOf(m.gun).tight;
-/** Runs the gun for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
+/** Runs the paintbrush for one tick. True while a swipe keeps their hands from anything else. */
+function swings(m: Weapon, k: Control) {
+  if (m.swing > 0) m.swing--;
+  else if (k.b & BRUSH) {
+    m.swing = BRUSH_REST + (m.down ? BRUSH_WIND_BARE : BRUSH_WIND);
+    m.reload = 0;
+  }
+  return m.swing > 0;
+}
+/** Whether a swipe lands this tick, once `trigger` has run. */
+export const lands = (m: Weapon) => m.swing === BRUSH_REST;
+/** Runs the gun and the paintbrush for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
 export function trigger(m: Weapon, k: Control, b: Body): boolean {
   const holdsGun = isGun(itemOf(k));
   hold(m, looseOf(b, m.gun, !!(k.b & ZOOM) && !m.reload && holdsGun), STEADY);
+  if (swings(m, k)) return false;
   return !m.down && pull(m, specOf(m.gun).fire, !!(k.b & FIRE) && holdsGun, !!(k.b & RELOAD));
 }
 

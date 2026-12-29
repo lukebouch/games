@@ -1,8 +1,8 @@
 // The chapters below the basics: guns and gear, the field, and the dark.
 import type { Step } from '../../../shared/client/tutorial.ts';
-import { SENTRY_HP, SENTRY_MOST, START_NADES } from '../rules.ts';
+import { EXPLORE, SENTRY_HP, SENTRY_MOST, START_NADES } from '../rules.ts';
 import { climb, duck, under } from './basics.ts';
-import { guard, guns, reload, snipe, steady, throwing } from './gear.ts';
+import { guard, guns, slap, reload, snipe, steady, throwing } from './gear.ts';
 import { aimDark, dark, heat } from './night.ts';
 import { by, say, type Facts } from './words.ts';
 
@@ -81,6 +81,15 @@ export const gearSteps = (facts: Facts): Step[] => [
       'The **sniper** zooms in furthest, and its paint flies straight and far.',
     ),
     picture: snipe,
+  },
+  {
+    title: 'Slap someone with a paintbrush',
+    text: say(
+      `Up close, ${by('press [X]', 'press the right stick', 'tap [Brush]')} to swipe your **paintbrush**.`,
+      'One swipe splats, even while your gun is empty. If you miss, you can’t shoot for a moment.',
+      ...(facts.s.mode === EXPLORE ? [] : ['Get someone from behind for extra points.']),
+    ),
+    picture: slap,
   },
   earnGrenades(facts),
   earnSentry(),

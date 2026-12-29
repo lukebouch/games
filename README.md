@@ -114,6 +114,15 @@ Open **Admin → Server → Room performance by game**. Dates are local save tim
 - Simulation measures elapsed time inside the game tick. Room time includes simulation, room maintenance and broadcasts. The ending tick can save before room timing completes. Means pool individual timings. Room p99 uses the upper edge of the bucket containing the nearest-rank 99th percentile, four buckets per doubling from about 1 µs through 1024 ms, then overflow. All rooms share the server’s 16.7 ms tick budget. These readings cannot establish simultaneous server load or a safe room limit.
 - Connection percentages count measured matches with at least one player socket replacement (including refreshes) or at least one blocked view on any room socket (including spectators). Each uses the increase since match start. Older warnings are rate-limited and excluded.
 
+## Locked games
+
+Games listed in `LOCKED` in `web/games/shelf.ts` stay off the shelf until a room's host, or an admin playing in it, enters a game code under **Have a game code?** in the lobby. Everyone in that room can then play them without a code. The host's browser remembers the code and enters it by itself in the next room they host.
+
+- Set the codes in `.env`, with commas between them: `GAME_CODES=first code,another`. Capitals and spaces don't matter. Any code opens every locked game. Without `GAME_CODES`, nobody can play them. Locally: `GAME_CODES=test npm start`.
+- To take a code back, remove it and deploy. Browsers forget it the next time they try it. Rooms it already opened stay open to those games until they close.
+- The server checks codes, and wrong ones count towards the same limit as wrong room codes.
+- This decides who can play, not who can download. A locked game's name, art and files are still in the page that every browser gets, and anyone who looks can find them.
+
 ## Layout
 
 Terms are defined in [CONTEXT.md](CONTEXT.md).
@@ -272,3 +281,15 @@ Blocky inmates work their way out of prison: farm, mine and smelt for money, buy
 - It draws with three.js. Only `prison.ts`, `scene.ts` and `models.ts` may import it, and only `client.ts` may load `prison.ts`.
 - Trades and inventory moves are a one-off number in the controls (`deal`), used only when a control is new: a repeated one must not trade again.
 - Prices, yields and times are in `items.ts`; the map, the crosshair's ray (`aim`) and pathfinding in `level.ts`. Each browser moves inmates ahead of the server (`predict.ts`), so anything that moves one belongs in `physics.ts`.
+
+## Tanks Rebirth
+
+<img src="web/games/tanks-rebirth/icon.svg" width="64" height="64" alt="">
+
+A 3D tabletop tank shooter ported from [TanksRebirth](https://github.com/RighteousRyan1/TanksRebirth) (Wii Play Tanks). Play **Campaign** (10 escalating co-op missions against all 9 classic enemy tank tiers) or **Versus** (free-for-all tabletop battles across 5 arenas). Up to 8 players.
+
+- WASD or arrows drive, the mouse aims (with a dotted ricochet guide), left-click or F fires, and Space or right-click lays a mine.
+- Controller: left stick drives, right stick aims, RT/RB fires, A/X lays a mine. Touch: left thumb drives, right thumb aims and fires on release, with Fire and Mine buttons.
+- The board is the classic 22×17 tabletop grid with solid wooden blocks, destructible cork walls, holes (impassable to tanks, shells fly over), and paired teleporters.
+- Player shells bounce once (up to 5 in flight) and destroy enemy shells on mid-air impact. Mines detonate on a timer, on enemy proximity, when shot, or in chain reactions, shattering nearby cork blocks.
+- It draws with three.js. Only `arena.ts` and `scene.ts` import it, and only `client.ts` loads `arena.ts` via `kit/three/later.ts`.

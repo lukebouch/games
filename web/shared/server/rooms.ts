@@ -1,11 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { keptOpen, type NewRoom } from '../monitor.ts';
-import { MAX_SPECTATORS } from '../protocol.ts';
+import { MAX_SPECTATORS, type Unlocked } from '../protocol.ts';
 import { LIMITS, Window } from './limits.ts';
 import { errorOf, who, type Log } from './log.ts';
 import type { ServerGame } from './match.ts';
 import { fullest } from './quick.ts';
-import { EMPTY_GRACE, Room, type Keep, type SavedRoom } from './room.ts';
+import { EMPTY_GRACE, Room, type Keep, type Player, type SavedRoom } from './room.ts';
 
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
 const capacity = 200;
@@ -14,6 +14,8 @@ type Ready = (room: Room) => void;
 type Options = {
   draining: () => boolean;
   playable: () => ServerGame[];
+  /** Games that rooms can't pick until someone who runs them enters one of these codes. */
+  locked?: { codes: string[]; games: ServerGame[] };
   log: Log;
   keep: Keep;
   monitoring?: { follow: (room: Room) => void; close: (room: Room) => void };
@@ -92,6 +94,15 @@ export class RoomManager {
     return { room, created: true };
   }
 
+  /** Tries a game code. Nothing for someone who doesn't run the room. */
+  unlock(room: Room, by: Player, code: string): Unlocked | undefined {
+    const { locked } = this.options;
+    if (!room.runs(by)) return;
+    if (!locked?.codes.includes(code)) return 'wrong';
+    room.unlock(locked.games);
+    return 'open';
+  }
+
   quick(ip: string, token: string) {
     const { playable, log, keep, monitoring } = this.options;
     const game = playable().find(g => g.info.id === 'paintball' && g.playlist);
@@ -167,10 +178,11 @@ export class RoomManager {
   }
 
   restore(saved: SavedRoom[]) {
-    const { playable, log, keep } = this.options;
+    const { playable, locked, log, keep } = this.options;
     for (const s of saved) {
       try {
-        this.register(Room.restore(s, playable(), undefined, log, keep));
+        const games = s.unlocked?.length && locked ? [...playable(), ...locked.games] : playable();
+        this.register(Room.restore(s, games, undefined, log, keep));
       } catch (e) {
         log('error', 'room.restore.failed', { room: s.code, ...errorOf(e) });
       }

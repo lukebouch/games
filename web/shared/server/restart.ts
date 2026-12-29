@@ -34,6 +34,7 @@ function isRoom(r: unknown, now: number): r is SavedRoom {
     typeof o.game === 'string' &&
     !!o.settings &&
     typeof o.settings === 'object' &&
+    (o.unlocked === undefined || Array.isArray(o.unlocked)) &&
     Array.isArray(o.players) &&
     (o.players.length > 0 || keptOpen(until, now)) &&
     o.players.every(

@@ -2,12 +2,14 @@
 import { performance } from 'node:perf_hooks';
 import { parentPort, workerData } from 'node:worker_threads';
 import { games } from '../../games/server.ts';
+import { LOCKED } from '../../games/shelf.ts';
 import { dice } from '../../kit/testing/match.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { Buckets } from './histogram.ts';
 import { AWAY, type Run } from './options.ts';
 import { Player, Tally, type Usage } from './player.ts';
 import { settingsFor } from './plans.ts';
+import { GAME_CODE } from './server.ts';
 
 export type Job = { run: Run; port: number; rooms: number[] };
 export type ToWorker = { t: 'measure'; seconds: number } | { t: 'stop' };
@@ -80,6 +82,7 @@ class LoadRoom {
     this.code = host.session.code;
     for (let i = 1; i < run.players; i++) this.player().enter(this.code);
     await until(() => this.players.every(p => p.here && p.room?.players.length === run.players), 'Joining');
+    if (LOCKED.includes(run.game)) host.session.send({ t: 'unlock', code: GAME_CODE });
     host.session.send({ t: 'pick', game: run.game, settings: settingsFor(game.info, this.n, run.players, run.set) });
     await until(() => host.room?.phase === 'setup', 'Picking the game');
     host.session.send({ t: 'start' });

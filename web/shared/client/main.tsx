@@ -36,6 +36,7 @@ import { Title, Tools, pageName } from './toolbar.tsx';
 import { LOBBY, onVolume, toggleMute, useVolume } from './volume.ts';
 import { Voice } from './voice.ts';
 import { closeVoiceTest } from './voicetest.tsx';
+import { newRoom, offerCode, tried } from './unlock.tsx';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
@@ -71,6 +72,7 @@ const s = new Session(
     signal: (from, c, data) => voice.heard(from, c, data),
     tune: (match, o) => probe.setTune(`${s.code}/${match}`, o),
     help: h => helped(h, s, voice, () => reloadNow(s)),
+    unlocked: (code, result) => tried(s, code, result),
     adrift: () => play.banner('Reconnecting…'),
     left,
   },
@@ -101,6 +103,7 @@ function entered(back: boolean, restarted: boolean) {
   // For a room, wait for its first snapshot unless the server explicitly restarted.
   if (refresh(s, s.build, restarted)) return;
   untold();
+  newRoom();
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
   if (!s.spectating && !s.quick) {
@@ -166,6 +169,7 @@ function update(room: RoomView, was: RoomView | null) {
   useVolume(room.phase === 'match' ? room.game : LOBBY);
   if (!s.quick) voice.saw(room, s.id);
   tellAskers(room, was);
+  offerCode(s, room);
   A.setCues(room.music);
   const g = inGame(room) ? gameOf(room.game) : undefined;
   const { dataset } = document.body;

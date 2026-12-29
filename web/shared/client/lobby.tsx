@@ -6,7 +6,7 @@ import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
 import { blocked, crowd, headcount, hostName, range, sitting } from './facts.ts';
 import type { Manifest } from './game.ts';
-import { games, partOf } from './games.ts';
+import { partOf, shelfOf } from './games.ts';
 import { clear, teach } from './howto.tsx';
 import { inviteLink, watchLink } from './links.ts';
 import { picks } from './memory.ts';
@@ -14,6 +14,7 @@ import { HomeTip } from './home.tsx';
 import type { Talk, Voice } from './voice.ts';
 import { openVoiceTest } from './voicetest.tsx';
 import { CastTv } from './tv.tsx';
+import { GameCode } from './unlock.tsx';
 import { Journal } from './match.tsx';
 import { mayChange, type In } from './choices.ts';
 import { GameSettings, openRoomSettings } from './settings.tsx';
@@ -111,6 +112,7 @@ const Cover = ({ g, note }: { g: Manifest; note: string }) => (
 export function Pick({ s, room }: In) {
   const [open, setOpen] = useState(false);
   const host = mayChange({ s, room });
+  const games = shelfOf(room);
   const others = games.filter(g => g.author);
   const pick = (g: Manifest) => {
     void partOf(g)().catch(() => {});
@@ -143,6 +145,7 @@ export function Pick({ s, room }: In) {
             </div>
           </>
         )}
+        {host && !room.unlocked && <GameCode s={s} />}
       </div>
     </>
   );

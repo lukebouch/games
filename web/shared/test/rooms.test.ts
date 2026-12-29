@@ -5,6 +5,7 @@ import { CODE, MAX_PLAYERS, MAX_SPECTATORS } from '../protocol.ts';
 import { LIMITS } from '../server/limits.ts';
 import { quiet } from '../server/log.ts';
 import { RoomManager } from '../server/rooms.ts';
+import { fake } from './rooms.ts';
 
 const options = { draining: () => false, playable: () => [paintball], log: quiet, keep: () => 'journal' };
 function ok<T>(result: T | string): T {
@@ -255,4 +256,34 @@ test('one place stays free for the first admin, and a manual hold can be release
   const guest = ok(normal.join('Guest', 'guest', () => {}));
   assert.equal(normal.host, guest.id);
   assert.equal(rooms.release(normal), false);
+});
+
+test('a game code opens the locked games in that room, for whoever is host, also after a restart', () => {
+  const locked = { codes: ['KAZOO'], games: [fake('secret', [1, 8])] };
+  const rooms = new RoomManager({ ...options, locked });
+  const { room } = ok(rooms.joinOrCreate('ABC', 'ip'));
+  const host = ok(room.join('Host', 'host', () => {}));
+  const guest = ok(room.join('Guest', 'guest', () => {}));
+  room.pick(host, 'secret');
+  assert.equal(room.game, null);
+  assert.equal(rooms.unlock(room, guest, 'KAZOO'), undefined);
+  assert.equal(rooms.unlock(room, host, 'WRONG'), 'wrong');
+  assert.equal(rooms.unlock(room, host, ''), 'wrong');
+  room.pick(host, 'secret');
+  assert.equal(room.game, null);
+  assert.equal(rooms.unlock(room, host, 'KAZOO'), 'open');
+  room.handOver(host, guest.id);
+  room.pick(guest, 'secret');
+  assert.equal(room.save().game, 'secret');
+
+  const other = ok(rooms.joinOrCreate('XYZ', 'ip')).room;
+  const stranger = ok(other.join('Stranger', 'stranger', () => {}));
+  other.pick(stranger, 'secret');
+  assert.equal(other.game, null);
+
+  const next = new RoomManager({ ...options, locked });
+  next.restore(rooms.save());
+  assert.equal(next.get('ABC')!.game?.info.id, 'secret');
+  assert.deepEqual(next.get('ABC')!.save().unlocked, ['secret']);
+  assert.equal(next.get('XYZ')!.save().unlocked, undefined);
 });

@@ -369,6 +369,9 @@ export class Connection {
       case 'cast':
         this.send({ t: 'cast', text: this.cast(room, message.tv) });
         break;
+      case 'unlock':
+        this.unlock(room, player, message.code);
+        break;
       case 'leave':
         this.all.sockets.delete(player);
         room.leave(player, true);
@@ -399,6 +402,16 @@ export class Connection {
       reason,
       who: who(this.visitor.ip),
     });
+  }
+
+  /** Wrong game codes count along with wrong room codes, so that neither can be guessed at. */
+  private unlock(room: Room, player: Player, code: string) {
+    const { badCodes, rooms } = this.all;
+    if (badCodes.full(this.visitor.ip)) return this.send({ t: 'unlocked', code, result: 'wait' });
+    const result = rooms.unlock(room, player, code);
+    if (!result) return;
+    if (result === 'wrong') badCodes.take(this.visitor.ip);
+    this.send({ t: 'unlocked', code, result });
   }
 
   /** Shows the room on a TV, and says how that went. */

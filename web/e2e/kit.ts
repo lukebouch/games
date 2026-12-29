@@ -166,7 +166,19 @@ export async function watch(g: Guest, code: string) {
 }
 export const card = (g: Guest, title: string) =>
   g.page.locator('#shelf button').filter({ has: g.page.getByText(title, { exact: true }) });
+/** One of those in playwright.config.ts, as somebody might type it. */
+export const GAME_CODE = 'E2E Games';
+export async function unlock(g: Guest, code: string) {
+  if (await g.page.locator('#havecode').isVisible()) await hit(g, g.page.locator('#havecode'));
+  await g.page.locator('#gamecode').fill(code);
+  await hit(g, g.page.locator('#codeform .go'));
+}
 export async function pick(g: Guest, title: string) {
+  await expect(g.page.locator('#shelf .cover').first()).toBeVisible(); // drawn, so what isn't there is locked
+  if (!(await card(g, title).count())) {
+    await unlock(g, GAME_CODE);
+    await expect(card(g, title)).toHaveCount(1);
+  }
   const fold = g.page.locator('#othersfold');
   if ((await card(g, title).isHidden()) && (await fold.getAttribute('aria-expanded')) === 'false') await hit(g, fold);
   await hit(g, card(g, title));

@@ -14,6 +14,7 @@ import {
   type ServerMsg,
   type Settings,
   type Tune,
+  type Unlocked,
 } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
@@ -51,6 +52,8 @@ export type Hooks = {
   signal: (from: number, call: number, data: string) => void;
   /** An admin set render switches for this player, for match `match` of this room. */
   tune: (match: number, o: Tune) => void;
+  /** How a game code went. */
+  unlocked: (code: string, result: Unlocked) => void;
   /** An admin does something for this player. They have their new name already, if it is that. */
   help: (help: PageHelp) => void;
   /** The connection went, and is about to be tried again. */
@@ -173,6 +176,7 @@ export class Session {
           this.entered('');
           this.tvReturn = '';
         },
+        unlocked: m => hooks.unlocked(m.code, m.result),
         cast: m => this.tell(m.text),
         room: m => this.update(m.room),
       },

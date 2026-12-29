@@ -148,6 +148,7 @@ export class Player {
         view: (view, own) => this.look(view, own),
         news: () => {},
         call: () => {},
+        unlocked: () => {},
         nocall: () => {},
         signal: () => {},
         help: () => {},

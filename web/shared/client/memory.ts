@@ -1,5 +1,5 @@
 // What this browser remembers between visits.
-import { CODE, ROOM_SETTINGS, TV_CODE, cleanSettings, type GameInfo, type Settings } from '../protocol.ts';
+import { CODE, ROOM_SETTINGS, TV_CODE, cleanSettings, gameCodeOf, type GameInfo, type Settings } from '../protocol.ts';
 import { preference } from '../../kit/input/store.ts';
 
 const load = (k: string) => {
@@ -112,5 +112,7 @@ export const tvMemory = {
   get: code.get,
   set: code.set,
 };
+/** The game code that last worked here, tried again in every room they host. */
+export const gameCode = preference('game-code', '', v => (typeof v === 'string' ? gameCodeOf(v) : undefined));
 /** The TV this browser last showed a room on. */
 export const lastTv = preference('tv:last', '', tvCode);

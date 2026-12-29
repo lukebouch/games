@@ -19,6 +19,14 @@ A room an admin opens without joining. It can wait empty until a set time or unt
 An individual thing a room can choose to play, such as Boom Party.
 _Avoid_: Mode, title
 
+**Locked game**:
+A game that isn't on the shelf until a game code opens it in that room.
+_Avoid_: Hidden game, secret game, private game
+
+**Game code**:
+A word the owner gives to a few people. Entered by a room's host, it opens every locked game in that room, for everyone there. It has nothing to do with the room code.
+_Avoid_: Password, coupon, key
+
 **Match**:
 One play-through of a game in a room, from start to result. A rematch is a new match.
 _Avoid_: Round, session, game

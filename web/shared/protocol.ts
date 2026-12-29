@@ -2,7 +2,7 @@
 import type { Cue } from './music.ts';
 
 /** Bump for incompatible wire or game changes (see README). Unversioned peers always mean v1. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const compatible = (version: unknown = 1) => version === PROTOCOL;
 
 export const TICK = 1 / 60;
@@ -19,6 +19,8 @@ export const SPECTATOR = -1000;
 // A tab remembers its Quick Play seat separately from every three-character room code.
 export const QUICK = 'quick';
 export const CODE = /^[A-Z0-9]{3}$/;
+/** A game code as it is compared: however it was typed, capitals and spaces don't matter. */
+export const gameCodeOf = (typed: string) => typed.replace(/\s/g, '').toUpperCase().slice(0, 40);
 /**
  * What a TV shows while it waits to be told which room to show. Four letters, so it can't be mistaken for a room code.
  */
@@ -226,6 +228,8 @@ export type RoomView = {
   next?: { label: string; seconds: number };
   /** Who last changed a setting: the host, or an admin. */
   setBy?: number;
+  /** The locked games a game code has opened in this room, if any. */
+  unlocked?: string[];
 };
 /**
  * What an admin can do for someone in a room, from the admin page. Their page does most of it itself. It is only asked to
@@ -336,6 +340,7 @@ export type ServerMsg =
   | { t: 'waiting'; code: string; protocol?: number; build?: string }
   | { t: 'tv'; tv: string; protocol?: number; build?: string } // a TV's code, which it shows while it shows no room
   | { t: 'cast'; text: string } // how showing the room on a TV went
+  | { t: 'unlocked'; code: string; result: Unlocked } // how a game code went
   | { t: 'call'; call: number; relay?: Relay } // they are in the voice call. Said again when there is a new `relay` login
   | { t: 'tune'; match: number; o: Tune } // an admin set render switches for them in that match
   | { t: 'help'; help: PageHelp } // an admin does something for them
@@ -343,6 +348,8 @@ export type ServerMsg =
   | { t: 'nocall'; refused: boolean; wait: number }
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string; protocol?: number; build?: string };
+/** `wait` is that they tried too many wrong codes to be told yet. */
+export type Unlocked = 'open' | 'wrong' | 'wait';
 /** A login to the server that passes sound on between browsers that can't reach each other (shared/server/relay.ts). */
 export type Relay = { urls: string[]; username: string; credential: string };
 export type FrameRates = { min: number; max: number; avg: number };
@@ -448,6 +455,7 @@ export type ClientMsg =
   | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'lobbyMessage'; text: string } // empty clears it
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
+  | { t: 'unlock'; code: string } // host: a game code, to open the locked games in this room
   | { t: 'set'; key: string; value: number } // host: one of the game's settings
   | { t: 'setroom'; key: string; value: number } // host: one of ROOM_SETTINGS, at any time
   | { t: 'reset' } // host: the game's default settings

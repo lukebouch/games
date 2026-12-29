@@ -1,6 +1,7 @@
 import { DEFENSE_ONLY, MAP_NAMES } from '../games/paintball/rules.ts';
 import { GAMES } from './games.ts';
 import {
+  GAME_CODE,
   card,
   create,
   drawn,
@@ -15,6 +16,7 @@ import {
   start,
   test,
   told,
+  unlock,
   until,
   watch,
   type Guest,
@@ -30,6 +32,8 @@ test('the room socket uses /ws on the page host', async ({ visit }) => {
 test('every game on the shelf has a row here', async ({ visit }) => {
   const g = await visit();
   await create(g);
+  await unlock(g, GAME_CODE);
+  await expect(g.page.locator('#havecode, #codeform')).toHaveCount(0);
   const names = await g.page.locator('#shelf button b').allTextContents();
   expect(names.slice(0, 3)).toEqual(['Paintball', 'Splashdown', 'Moving Day']);
   expect(names.sort()).toEqual(GAMES.map(r => r.name).sort());

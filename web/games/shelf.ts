@@ -8,9 +8,12 @@ export const SHELF = [
   'night-shift',
   'jailbreak',
   'doodle-dash',
+  'tanks-rebirth',
 ];
 /** Games kept in the code, and tested, but off the shelf: nobody can pick them. */
 export const OFF: string[] = [];
+/** Games a room can only pick once its host has entered a game code (GAME_CODES on the server). */
+export const LOCKED = ['tanks-rebirth'];
 /** Sorts what is found in game folders, by path, leaving out those that are off. */
 export const onShelf = <T>(found: Record<string, T>, off = OFF): T[] => {
   const folder = (path: string) => path.split('/').at(-2)!;

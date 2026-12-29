@@ -2,8 +2,8 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { games } from '../../games/server.ts';
-import { OFF } from '../../games/shelf.ts';
-import { PROTOCOL, REMOVED } from '../protocol.ts';
+import { LOCKED, OFF } from '../../games/shelf.ts';
+import { PROTOCOL, REMOVED, gameCodeOf } from '../protocol.ts';
 import type { Admin } from './admin.ts';
 import { Connections } from './connections.ts';
 import { DeployFeed } from './deploy.ts';
@@ -28,7 +28,7 @@ for (const on of ['uncaughtException', 'unhandledRejection'] as const)
   });
 
 /** `DIST_DIR` is only for tests. Without `ADMIN_PASSWORD` there is no admin page, and nothing is measured for one. */
-const { ADMIN_PASSWORD, DIST_DIR, LOG_DIR, RELEASES_DIR, TURN_KEY_API_TOKEN, TURN_KEY_ID } = process.env;
+const { ADMIN_PASSWORD, DIST_DIR, GAME_CODES, LOG_DIR, RELEASES_DIR, TURN_KEY_API_TOKEN, TURN_KEY_ID } = process.env;
 const port = Number(process.env.PORT ?? 3000);
 const besideLogs = (name: string) => (LOG_DIR ? join(LOG_DIR, name) : undefined);
 
@@ -53,8 +53,13 @@ setInterval(async () => {
 }, 1000);
 
 const traffic = ADMIN_PASSWORD ? new Traffic() : undefined;
+const playable = games.filter(g => !OFF.includes(g.info.id));
 const rooms = new RoomManager({
-  playable: () => games.filter(g => !OFF.includes(g.info.id)),
+  playable: () => playable.filter(g => !LOCKED.includes(g.info.id)),
+  locked: {
+    codes: (GAME_CODES ?? '').split(',').map(gameCodeOf).filter(Boolean),
+    games: playable.filter(g => LOCKED.includes(g.info.id)),
+  },
   log,
   keep: (game, text, room, reason) => journals.keep(game, text, monitor?.archive(room, reason)),
   draining: () => deploys.draining,

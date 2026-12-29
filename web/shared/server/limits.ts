@@ -9,6 +9,14 @@ export const LIMITS = {
   badCodesPerMin: 15,
 };
 
+/**
+ * Seconds before someone the host said no to may ask to join the call again, doubled each time after, up to the most.
+ */
+export const REFUSED = 60;
+export const MOST_REFUSED = 15 * 60;
+/** Seconds before someone who stopped asking may ask again, so asking can't flash up again and again for the host. */
+export const CANCELLED = 5;
+
 /** At most `max` uses per key in any `windowMs`. */
 export class Window {
   private uses = new Map<string, number[]>();

@@ -27,6 +27,9 @@ export type ServerUnderTest = {
   stop: () => Promise<void>;
 };
 
+/** Opens the locked games on it. */
+export const GAME_CODE = 'LOADTEST';
+
 export async function serve(): Promise<ServerUnderTest> {
   const logs = mkdtempSync(join(tmpdir(), 'load-test-'));
   // Only what it needs: a TURN key or a real log folder in this shell is nothing to do with it.
@@ -39,6 +42,7 @@ export async function serve(): Promise<ServerUnderTest> {
       LOG_DIR: logs,
       TRUST_PROXY: '1',
       ADMIN_PASSWORD: randomUUID(),
+      GAME_CODES: GAME_CODE,
     },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });

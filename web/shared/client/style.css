@@ -1131,13 +1131,15 @@ body:not([data-screen='game']) #mark:before {
 [data-watching][data-still] * {
   cursor: none !important;
 }
-#castform {
+#castform,
+#codeform {
   display: grid;
   grid-template-columns: 1fr auto auto;
   gap: 0.4rem;
   align-items: center;
 }
-#castform label {
+#castform label,
+#codeform label {
   grid-column: 1/-1;
   font-weight: 700;
 }
@@ -1280,6 +1282,25 @@ body:not([data-phase='setup']) #setup {
   align-items: center;
   width: 100%;
   margin-block: clamp(1.6rem, 3vw, 2.4rem) 1rem;
+}
+#havecode,
+#codeform {
+  margin-top: clamp(1.6rem, 3vw, 2.4rem);
+}
+#codeform {
+  max-width: 24rem;
+}
+#codeform p {
+  grid-column: 1/-1;
+  min-height: 1.5em;
+  font-weight: 700;
+}
+#gamecode {
+  font: 700 1.1rem/1 var(--body);
+  min-width: 0;
+  width: 100%;
+  padding: 0.6em 0.5em;
+  text-transform: uppercase;
 }
 #othersfold:hover {
   background: var(--soft);
@@ -2664,6 +2685,10 @@ body[data-watching] {
 #broadcast[data-show='jailbreak'] {
   --ink: #ede2ce;
   --paper: #393331;
+}
+#broadcast[data-show='tanks-rebirth'] {
+  --ink: #ffe28a;
+  --paper: #38281c;
 }
 #broadcast header,
 #broadcast h3,

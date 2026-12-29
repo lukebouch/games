@@ -98,6 +98,7 @@ function page() {
       signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`),
       help: h => log.push(`help ${JSON.stringify(h)}`),
       tune: (m, o) => log.push(`tune ${m} ${JSON.stringify(o)}`),
+      unlocked: (c, r) => log.push(`unlocked ${c} ${r}`),
       adrift: () => log.push('adrift'),
       left: () => log.push('left'),
     },

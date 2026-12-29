@@ -39,6 +39,7 @@ export type SavedRoom = {
   settings: Record<string, Settings>;
   roomSettings?: Settings;
   lobbyMessage?: string;
+  unlocked?: string[];
   players: { id: number; name: string; color: number; token: string; trusted?: boolean; trim?: number }[];
 };
 
@@ -54,6 +55,17 @@ export function savePlayers(players: Player[]): SavedRoom['players'] {
       ...(trim && { trim }),
     }));
 }
+
+/** As everyone in the room is told of them. */
+export const shownPlayers = (players: Player[]): Person[] =>
+  players.map(({ id, name, color, connected, voice, muted, asking, trim, auto }) => ({
+    id,
+    name,
+    color,
+    connected,
+    ...(voice && { voice, muted, ...(trim && { trim }), ...(auto && { auto }) }),
+    ...(asking && { asking }),
+  }));
 
 /** What Quick Play calls people, by color: it shows nobody's own name to strangers. */
 const QUICK_NAMES = ['Falcon', 'Otter', 'Gecko', 'Panda', 'Lynx', 'Toucan', 'Badger', 'Fox'];

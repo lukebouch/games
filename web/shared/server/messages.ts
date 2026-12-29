@@ -9,6 +9,7 @@ import {
   MAX_SAY,
   MAX_SIGNAL,
   TRIM,
+  gameCodeOf,
   type Help,
 } from '../protocol.ts';
 
@@ -102,6 +103,7 @@ const KINDS = [
   kind('cast', { tv: code }),
   kind('lobbyMessage', { text: z.string().max(MAX_LOBBY_MESSAGE) }),
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
+  kind('unlock', { code: word.transform(gameCodeOf) }),
   kind('set', { key: raw, value: raw }),
   kind('setroom', { key: raw, value: raw }),
   kind('host', { id: raw }),

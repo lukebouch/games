@@ -31,7 +31,8 @@ import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
 import { Former } from './former.ts';
 import { helpable, supportOf } from './help.ts';
-import { restorePlayers, savePlayers, welcome, type Player, type SavedRoom } from './player.ts';
+import { restorePlayers, savePlayers, shownPlayers, welcome, type Player, type SavedRoom } from './player.ts';
+import { CANCELLED, MOST_REFUSED, REFUSED } from './limits.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 import { Reports } from './reports.ts';
 import { MatchViews } from './views.ts';
@@ -39,14 +40,6 @@ import { MatchViews } from './views.ts';
 export type { Player, SavedRoom } from './player.ts';
 export type Keep = (game: string, text: string, room: Room, reason?: string) => string;
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
-
-/**
- * Seconds before someone the host said no to may ask to join the call again, doubled each time after, up to the most.
- */
-const REFUSED = 60;
-const MOST_REFUSED = 15 * 60;
-/** Seconds before someone who stopped asking may ask again, so asking can't flash up again and again for the host. */
-const CANCELLED = 5;
 
 /**
  * Seconds a restored room waits for its players to come back, which is longer than a refresh: the swap itself takes a
@@ -95,6 +88,8 @@ export class Room {
   onPresence?: (player: Player, event: 'join' | 'return' | 'disconnect' | 'leave') => void;
 
   private games: ServerGame[];
+  /** Which of those are locked games that a game code opened here. */
+  private unlocked: string[] = [];
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
   private keep?: Keep;
@@ -159,6 +154,7 @@ export class Room {
       settings: Object.fromEntries(this.saved),
       roomSettings: this.roomSettings,
       ...(this.lobbyMessage && { lobbyMessage: this.lobbyMessage }),
+      ...(this.unlocked.length && { unlocked: this.unlocked }),
       players: savePlayers(this.players),
     };
   }
@@ -178,6 +174,7 @@ export class Room {
       const g = games.find(g => g.info.id === id);
       if (g) r.saved.set(id, { ...defaultsOf(g.info.settings), ...cleanSettings(g.info.settings, picks) });
     }
+    r.unlocked = (saved.unlocked ?? []).filter(id => games.some(g => g.info.id === id));
     Object.assign(r.roomSettings, cleanSettings(ROOM_SETTINGS, saved.roomSettings));
     if (saved.lobbyMessage) r.setLobbyMessage('admin', saved.lobbyMessage);
     r.game = games.find(g => g.info.id === saved.game) ?? null;
@@ -336,7 +333,7 @@ export class Room {
   }
 
   /** Whether they may do what the host can: the host, and any admin playing. Nobody runs Quick Play. */
-  private runs(p: Player) {
+  runs(p: Player) {
     return !this.playlist && (p.id === this.host || !!p.admin);
   }
 
@@ -347,6 +344,15 @@ export class Room {
     this.lobbyMessage = text.trim();
     this.dirty = true;
     return true;
+  }
+
+  /** Adds locked games to those it can pick, for as long as it is open and whoever is host. */
+  unlock(games: ServerGame[]) {
+    const more = games.filter(g => !this.games.includes(g));
+    if (!more.length) return;
+    this.games = [...this.games, ...more];
+    this.unlocked = [...this.unlocked, ...more.map(g => g.info.id)];
+    this.dirty = true;
   }
 
   /** `picks` are the remembered settings of whoever picks it, used the first time this room opens the game. */
@@ -781,17 +787,11 @@ export class Room {
       host: this.host,
       matches: this.matches,
       ...(this.setBy && { setBy: this.setBy }),
+      ...(this.unlocked.length && { unlocked: this.unlocked }),
       result: this.match?.result ?? null,
       music: this.music.cues,
       clock: this.music.now(),
-      players: this.players.map(({ id, name, color, connected, voice, muted, asking, trim, auto }) => ({
-        id,
-        name,
-        color,
-        connected,
-        ...(voice && { voice, muted, ...(trim && { trim }), ...(auto && { auto }) }),
-        ...(asking && { asking }),
-      })),
+      players: shownPlayers(this.players),
       ...(this.match && { seated: [...this.seated] }),
       ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
       ...(!this.playlist && this.journal && { journal: this.journal }),

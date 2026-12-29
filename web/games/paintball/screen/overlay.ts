@@ -7,6 +7,7 @@ import { forDevice } from '../../../kit/input/device.ts';
 import { clamp } from '../../../kit/math.ts';
 import { colorOf } from '../look.ts';
 import { isGun, reaches, spreadOf, type Body, type Weapon } from '../physics.ts';
+import { isLosing } from '../hud-rounds.ts';
 import type { FlagView, Vec } from '../protocol.ts';
 import { GRENADE, GUNS, RIFLE, SENTRY, SNIPER, TEAM_COLORS, type Item } from '../rules.ts';
 import type { Play } from './play.ts';
@@ -59,7 +60,8 @@ export class Overlay {
     const seen = phase !== 'over' && (!round || phase === 'play') && !(match.spectating && !spectator.watching);
     if (hill && seen) {
       const { x, y, z } = match.world.zone;
-      this.mark(0, [x, y + 2.2, z], flags.hillColour(hill), '', size);
+      const alarm = isLosing(match.view, match.mine);
+      this.mark(0, [x, y + 2.2, z], flags.hillColour(hill), alarm ? 'Defend! ' : '', size, alarm);
       return;
     }
     for (const i of [0, 1]) {
@@ -79,7 +81,7 @@ export class Overlay {
     this.mark(i, [x, y + (f.by ? 3.2 : 2.9), z], TEAM_COLORS[i], flagWords(f), size);
   }
   /** Puts marker `i` over a place, kept on the screen. */
-  private mark(i: number, [px, py, pz]: Vec, c: string, label: string, { w, h }: Size) {
+  private mark(i: number, [px, py, pz]: Vec, c: string, label: string, { w, h }: Size, alarm = false) {
     const { eyes, hud } = this.play;
     const { cam } = eyes;
     const { at } = this;
@@ -92,7 +94,7 @@ export class Overlay {
     const x = clamp(at.x, PAD, w - PAD);
     const y = clamp(at.y, Math.min(TOP, h * 0.25), h - PAD * 2.4);
     const away = Math.round(Math.hypot(dx, py - 1.2 - cam.y, dz));
-    hud.mark(i, { x, y, edge: x !== at.x || y !== at.y, c, label: `${label}${away} m` });
+    hud.mark(i, { x, y, edge: x !== at.x || y !== at.y, c, label: `${label}${away} m`, alarm });
   }
 
   // ---- words ----

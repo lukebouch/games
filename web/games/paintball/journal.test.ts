@@ -57,8 +57,8 @@ test('round results record the attacking side and exclude the break and countdow
   assert.deepEqual(
     log.filter(l => l.k === 'round').map(l => [l.number, l.attack, l.winner, l.reason, l.seconds, l.score]),
     [
-      [1, G.RED, G.BLUE, 'time', G.ROUND_SECONDS, [0, 1]],
-      [2, G.BLUE, G.RED, 'time', G.ROUND_SECONDS, [1, 1]],
+      [1, G.RED, G.BLUE, 'time', G.ROUND_SECONDS, [0, 0]],
+      [2, G.BLUE, G.RED, 'time', G.ROUND_SECONDS, [0, 0]],
     ],
   );
 });

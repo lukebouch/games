@@ -339,8 +339,8 @@ export class Hud {
     panels.board.show(!explore && s.scores && !over ? boardOf(looking) : null);
     panels.end.show(!explore && over ? endOf(looking) : null);
   }
-  /** The hill's marker or a flag's, always in reach of the eye: `edge` is that it was brought back onto the screen. */
-  mark(i: number, at: { x: number; y: number; edge: boolean; c: string; label: string } | null) {
+  /** The hill's marker or a flag's, always in reach of the eye: `edge` is that it was brought back onto the screen, `alarm` that it is being lost. */
+  mark(i: number, at: { x: number; y: number; edge: boolean; c: string; label: string; alarm: boolean } | null) {
     const m = this.marks[i];
     show(m, !!at);
     if (!at) return;
@@ -351,6 +351,7 @@ export class Hud {
     }
     setVar(m, '--c', at.c);
     m.classList.toggle('edge', at.edge);
+    m.classList.toggle('alarm', at.alarm);
     text(m.lastElementChild as HTMLElement, at.label);
   }
 }

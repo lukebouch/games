@@ -261,8 +261,8 @@ export class Journal {
   }
 
   /** Someone came, went or came back. */
-  note(k: 'join' | 'leave' | 'remove', p: Player, gone?: Player) {
-    if (!this.ended) this.write(k, { ...this.who(p), ...(gone && { gone: gone.id }) });
+  note(k: 'join' | 'leave' | 'remove', p: Player, gone?: Player, was?: number) {
+    if (!this.ended) this.write(k, { ...this.who(p), ...(gone && { gone: gone.id }), ...(was && { was }) });
   }
   /** An admin, `by`, put them at rank `n`. */
   ranked(p: Player, n: number, by: number) {

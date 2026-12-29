@@ -30,8 +30,8 @@ export class Fake implements Match {
   input(id: number, data: unknown) {
     this.calls.push(['input', id, data]);
   }
-  join(id: number) {
-    this.calls.push(['join', id]);
+  join(id: number, _color: number, was?: number) {
+    this.calls.push(was === undefined ? ['join', id] : ['join', id, was]);
   }
   leave(id: number) {
     this.calls.push(['leave', id]);

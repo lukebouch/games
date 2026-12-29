@@ -278,6 +278,11 @@ export const back: Sound = k => {
   chime(k, [2, 4, 6], 0.06, 'triangle', 0.28, 0.14);
 };
 export const tick: Sound = k => chime(k, [3], 0, 'p50', 0.2, 0.1);
+// The point is being taken: a two-tone siren, over the paint and the music.
+export const alarm: Sound = k => {
+  chime(k, [9, 5, 9, 5], 0.11, 'sawtooth', 0.24, 0.13, true, 0.5);
+  k.duck();
+};
 export const overtime: Sound = k => {
   chime(k, [8, 5, 8, 10], 0.13, 'sawtooth', 0.2, 0.1, true, 0.5);
   k.duck();

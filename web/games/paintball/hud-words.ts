@@ -1,13 +1,14 @@
 // What the screen says of how the match goes and how it goes for whoever is looking, in words.
 import { mmss } from '../../kit/format.ts';
 import type { Who } from '../../engine/screen/hud/who.ts';
-import { orderFor, siteOf } from './hud-rounds.ts';
+import { beatFor, orderFor, siteOf } from './hud-rounds.ts';
 import {
   BLUE,
   CAPTURE_SECONDS,
   EXPLORE,
   MODE_NAMES,
-  ROUNDS_TO_WIN,
+  ROUND_SECONDS,
+  SETS_TO_WIN,
   TEAM_NAMES,
   isHill,
   isTeams,
@@ -63,15 +64,18 @@ function roundLine(v: View, { number, attack, capture }: NonNullable<View['round
     return me.team === attack ? 'Attack' : 'Defend';
   };
   const status = () => {
-    if (capture) return `Capture in ${Math.ceil(CAPTURE_SECONDS - capture)}s`;
+    const left = Math.ceil(CAPTURE_SECONDS - capture);
+    if (capture) return me && me.team !== attack ? `They capture in ${left}s!` : `Capture in ${left}s`;
     if (v.hill?.state === 'contested') return 'Contested';
-    const left = v.players.filter(p => p.team !== attack && p.f & ALIVE).length;
-    return `${left} defender${left === 1 ? '' : 's'} in`;
+    const n = v.players.filter(p => p.team !== attack && p.f & ALIVE).length;
+    return `${n} defender${n === 1 ? '' : 's'} in`;
   };
   return `Round ${number} · ${role()} · ${status()}`;
 }
 function roundRule(v: View, attack: number, me: PlayerView | undefined) {
-  if (!me) return `First to ${ROUNDS_TO_WIN}`;
+  if (!me) return `First to ${SETS_TO_WIN} sets`;
+  const beat = v.round?.beat;
+  if (beat) return beatFor(beat, siteOf(v.map))[me.team === attack ? 'attack' : 'defend'];
   return me.team === attack ? `Hold the ${siteOf(v.map)} for ${CAPTURE_SECONDS}s` : 'Keep them off until time runs out';
 }
 function hillLine(v: View, { by, state }: NonNullable<View['hill']>, { myId, name }: Looking) {
@@ -114,6 +118,9 @@ function carryLine(own: FlagView) {
 
 /** `sub` goes under `big`, and `by` after it. */
 export type Middle = { big: string; sub: string; by?: Who };
+/** Seconds of play the clock started from. */
+const lengthOf = ({ v, settings }: Looking) =>
+  v.round ? (v.round.beat?.captured ?? ROUND_SECONDS) : playSeconds(settings);
 const seconds = (ticks: number) => Math.max(1, Math.ceil(ticks / TICKS));
 
 export function middleWords(s: Looking): Middle {
@@ -125,7 +132,7 @@ export function middleWords(s: Looking): Middle {
     return { big: `Get inside the ring! ${seconds(own.outside)}`, sub: 'Head for the middle of the map' };
   if (!spectating && own.back !== undefined)
     return { big: `Back in ${seconds(own.back)}`, ...(own.by ? splatWords(s) : { sub: 'You were away too long' }) };
-  return { big: v.left > playSeconds(s.settings) - GO ? 'Go!' : '', sub: '' };
+  return { big: v.left > lengthOf(s) - GO ? 'Go!' : '', sub: '' };
 }
 function outWords(s: Looking, how: NonNullable<Own['out']>): Omit<Middle, 'big'> {
   if (how === 'late') return { sub: 'This match had begun. You’ll play in the next one' };

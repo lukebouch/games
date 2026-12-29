@@ -21,7 +21,7 @@ import { Barrage, type Flying, type Hit } from './barrage.ts';
 import { isBehind } from './brush.ts';
 import { Crew } from './crew.ts';
 import { Flags } from './flags.ts';
-import { Hill, type Round } from './hill.ts';
+import { Hill } from './hill.ts';
 import { Journal } from './journal.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import './music.ts';
@@ -46,6 +46,9 @@ export { surprise } from './playlist.ts';
 const PREPARE = 2;
 /** The buttons that say someone is there. */
 const ACTIVE = K.FIRE | K.JUMP | K.USE | K.MELEE;
+
+/** Someone removed, on which tick and in which round. */
+type Gone = { p: Player; at: number; round: number | undefined };
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
@@ -86,6 +89,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly telling = new Telling<K.GameEvent, K.Splat>(G.FEED_KEPT);
   /** Swipes that land this tick. */
   private swipes: { p: Player; k: K.Control }[] = [];
+  /** People removed, by the id they had, in case they come back. */
+  private readonly gone = new Map<number, Gone>();
   private headline = '';
   private readonly song: number;
   private readonly sides: Sides;
@@ -192,10 +197,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (this.phase.is('ready', 'switch')) return true;
     return this.phase.is('play') && !this.overtime && this.phase.left > G.ticks(30);
   }
-  join(id: number, color: number) {
+  join(id: number, color: number, was?: number) {
     this.watch();
     let p = this.find(id);
-    if (!p) p = this.welcome(id, color);
+    if (!p) p = this.welcome(id, color, was);
     else if (p.away) this.diary?.note('join', p);
     p.inbox.reset();
     p.away = false;
@@ -205,18 +210,36 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   /**
    * The robot goes, and the newcomer starts afresh on its side. Once Elimination is under way, or in overtime, there is
-   * no starting afresh: they watch until the next match.
+   * no starting afresh: they watch until the next match. Someone who `was` in it before, and removed, goes on from there
+   * on the side they were on.
    */
-  private welcome(id: number, color: number): Player {
+  private welcome(id: number, color: number, was = 0): Player {
+    const before = this.gone.get(was);
+    this.gone.delete(was);
     const late = (!!this.ring && !this.phase.is('ready')) || this.overtime;
-    const { team, seat } = placeNewcomer(this.seats, this.sides, { late, smaller: () => this.smaller() });
+    const { team, seat } = placeNewcomer(this.seats, this.sides, {
+      late,
+      smaller: () => this.smaller(),
+      side: before?.p.team,
+    });
     if (seat) this.drop(seat);
     const p = this.seats.newcomer(id, color);
     p.team = team;
-    this.score.start(p);
-    this.diary?.note('join', p, seat);
-    if (late) this.eliminate(p, 'late');
+    if (before) this.resume(p, before);
+    else this.score.start(p);
+    this.diary?.note('join', p, seat, was);
+    if (late && !p.fate) this.eliminate(p, 'late');
     return p;
+  }
+  /** Gives someone back what they had when they were removed: all they earned, and within a round their lives left. */
+  private resume(p: Player, { p: old, at, round }: Gone) {
+    const { splats, outs, held, caps, points, rank, grenades, sentries } = old;
+    Object.assign(p, { splats, outs, held, caps, points, rank, grenades, sentries });
+    p.weapon = newWeapon(old.weapon.gun);
+    if (round !== this.round?.number) return;
+    const { respawns, fate, lasted, by } = old;
+    Object.assign(p, { respawns, fate, lasted, by });
+    p.back = Math.max(0, old.back - (this.ticks - at));
   }
   private smaller() {
     return smallerSide(this.players, team => this.tally[team], this.rnd);
@@ -241,6 +264,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = this.find(id);
     if (!p) return;
     this.diary?.note('remove', p);
+    // Leaving costs a life, as being away too long does, so nobody leaves to save one.
+    if (p.alive && this.phase.is('play')) this.end(p, 'away');
+    this.gone.set(id, { p, at: this.ticks, round: this.round?.number });
     this.drop(p);
     if (this.phase.is('over')) return;
     const { people } = this.seats;
@@ -301,12 +327,16 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.crew?.tick();
     for (const p of this.players) this.run(p, shots);
     if (this.phase.is('ready')) {
-      if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(G.playSeconds(this.settings)));
+      if (up) this.phase.enter('play', this.playTicks);
     } else if (this.phase.is('play')) this.play(shots, up);
     else if (this.phase.is('switch')) {
       if (up) this.nextRound(this.round!);
     } else if (up && !this.result) this.result = this.headline;
     this.diary?.tick();
+  }
+  private get playTicks() {
+    if (this.round) return this.hillFight.clock;
+    return this.exploring ? 0 : G.ticks(G.playSeconds(this.settings));
   }
   private run(p: Player, shots: Flying[]) {
     const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : stepsOf(p);
@@ -524,11 +554,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
 
   // ---- Rounds, and the end
-  private playRound(round: Round, up: boolean) {
-    const winner = this.hillFight.fight(round, up);
-    if (winner === null) return;
+  private playRound(round: K.Round, up: boolean) {
+    if (!this.hillFight.fight(round, up)) return;
     this.diary?.round();
-    if (this.hillFight.isWon(winner)) {
+    if (this.hillFight.isWon) {
       this.finish();
       return;
     }
@@ -536,7 +565,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.phase.enter('switch', G.ticks(G.ROUND_BREAK));
     this.barrage.clear();
   }
-  private nextRound(round: Round) {
+  private nextRound(round: K.Round) {
     this.hillFight.turn(round);
     // A deployed sentry would now be inside the other side's spawn. Pack it back up.
     for (const s of this.sentries) {

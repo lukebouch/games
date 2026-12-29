@@ -270,6 +270,32 @@ test('a disconnected player returns with their token; the host passes on only on
   ]);
 });
 
+test('someone gone too long is a newcomer, but the match is told who they were in it', () => {
+  const {
+    room,
+    ps: [a, b],
+    run,
+    match,
+  } = setup(2);
+  room.pick(a, 'one');
+  room.start(a);
+  room.leave(b);
+  run(15.1);
+  const back = room.join('p1', 't1', () => {}) as Player;
+  assert.notEqual(back.id, b.id);
+  assert.deepEqual(match().calls.at(-1), ['join', back.id, b.id]);
+  // Once told, coming and going is as for anyone, and another match knows nothing of it.
+  room.leave(back);
+  room.join('p1', 't1', () => {});
+  assert.deepEqual(match().calls.at(-1), ['join', back.id]);
+  room.leave(back);
+  run(15.1);
+  room.toSetup(a);
+  room.start(a);
+  const last = room.join('p1', 't1', () => {}) as Player;
+  assert.deepEqual(match().calls.at(-1), ['join', last.id]);
+});
+
 test('an input reaches only the match it was meant for', () => {
   const {
     room,

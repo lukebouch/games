@@ -15,7 +15,8 @@ import type { Device } from '../../kit/input/device.ts';
 import { TICK, type Tune } from '../../shared/protocol.ts';
 import { Performance, Ranks, type Ranked, type Tuned } from './admin-menu.ts';
 import { Guns } from './guns-menu.ts';
-import { EXPLORE, TEAM_NAMES, specOf, type Gun } from './rules.ts';
+import { wonWhat } from './hud-rounds.ts';
+import { EXPLORE, specOf, type Gun } from './rules.ts';
 import type { Own, View } from './protocol.ts';
 
 /** Everyone's bucket of paint, which goes after firing. */
@@ -80,8 +81,7 @@ function controlsFor(d: Device, { night, exploring, drops, brush }: Kind, orders
 /** The server keeps playing behind both the first menu and a pause. */
 export function matchStatus(view: View | null, own: Own) {
   if (!view || view.mode === EXPLORE || view.phase === 'over') return '';
-  if (view.phase === 'switch' && view.round?.result)
-    return `${TEAM_NAMES[view.round.result.winner]} won round ${view.round.number} · Switching sides`;
+  if (view.phase === 'switch' && view.round?.result) return `${wonWhat(view.round.result)} · Switching sides`;
   if (view.phase === 'ready') return `Starts in ${Math.max(1, Math.ceil(view.left))}`;
   if (own.out === 'late') return 'Watching · You’ll play in the next match';
   if (own.out) return 'Out · Watching the match';

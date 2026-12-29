@@ -29,6 +29,7 @@ import {
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
+import { Former } from './former.ts';
 import { helpable, supportOf } from './help.ts';
 import { restorePlayers, savePlayers, welcome, type Player, type SavedRoom } from './player.ts';
 import { errorOf, quiet, type Log } from './log.ts';
@@ -115,6 +116,7 @@ export class Room {
 
   /** Who has a seat in the match, and how many it has. Everyone else in the room watches it. */
   private seated = new Set<number>();
+  private readonly former = new Former();
   private seats = 0;
   /** The ticks the match started and finished on. */
   private began = 0;
@@ -297,7 +299,7 @@ export class Room {
   private joinMatch(p: Player) {
     if (this.playlist && !this.match) this.begin();
     else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
-    else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.former.join(p, this.match);
     else if (this.phase === 'match') p.satOut = this.matches;
   }
 
@@ -396,11 +398,10 @@ export class Room {
     this.begin();
   }
   private begin() {
-    const [min] = this.game!.info.players;
-    const count = this.population;
     const seats = this.playlist?.capacity ?? seatsFor(this.game!.info, this.settings);
-    if (count < min) return;
+    if (this.population < this.game!.info.players[0]) return;
     this.seated = new Set();
+    this.former.clear();
     this.seats = seats;
     // With more people than seats, whoever sat out most recently comes first, so that everyone gets a turn. Those away
     // keep a seat too while there is one, as they always have; those here come first.
@@ -652,12 +653,12 @@ export class Room {
       this.onPresence?.(p, 'leave');
     }
     for (const p of gone) {
-      if (this.seated.delete(p.id)) this.match?.remove(p.id);
+      if (this.seated.delete(p.id)) this.former.remove(p, this.match);
     }
     // A seat given up goes to whoever is here watching for one.
     if (this.match && !(this.playlist && this.phase === 'ended')) {
       for (const p of this.players) {
-        if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
+        if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.former.join(p, this.match);
       }
     }
     this.dirty = true;

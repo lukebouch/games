@@ -658,6 +658,30 @@
 .pb-mark.edge i {
   border-style: dashed;
 }
+.pb-mark.alarm {
+  z-index: 2;
+}
+.pb-mark.alarm i {
+  scale: 1.5;
+  border-color: #fff;
+}
+.pb-mark.alarm span {
+  left: -5rem;
+  width: 10rem;
+  top: 6px;
+  font-size: 1.15rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pb-mark.alarm i {
+    animation: pb-alarm 0.5s ease-in-out infinite alternate;
+  }
+  @keyframes pb-alarm {
+    to {
+      scale: 1.1;
+      border-color: var(--ink);
+    }
+  }
+}
 .pb-splash {
   inset: 0;
   width: 100% !important;

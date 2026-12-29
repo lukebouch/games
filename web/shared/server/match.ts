@@ -26,8 +26,11 @@ export interface Match {
   accepting?(): boolean;
   /** Untrusted data from a player's browser. */
   input(id: number, data: unknown): void;
-  /** Someone arrived late or reconnected, so the next view must carry everything. */
-  join(id: number, color: number): void;
+  /**
+   * Someone arrived late or reconnected, so the next view must carry everything. `was` is the id they had in this match
+   * if they were removed from it and are back in the same browser, for games that give back what they had.
+   */
+  join(id: number, color: number, was?: number): void;
   /** Their connection dropped. They may be back. */
   leave(id: number): void;
   /** They are gone for good. */

@@ -7,8 +7,7 @@ import {
   MOST_LARGE,
   RESPAWN,
   RING_OUT,
-  ROUNDS_TO_WIN,
-  ROUND_SECONDS,
+  SETS_TO_WIN,
   SHIELD,
   SOLO_SHIELD,
   defenseRespawn,
@@ -25,9 +24,9 @@ export function goalText({ s, goal, team }: Facts) {
   switch (goal) {
     case 'rounds':
       return say(
-        `First to ${ROUNDS_TO_WIN} rounds wins.`,
-        `Attackers must hold the point alone for ${CAPTURE_SECONDS} seconds.`,
-        `Defenders win if they hold out for ${ROUND_SECONDS / 60} minutes.`,
+        `First to win ${SETS_TO_WIN} sets. Each team attacks once a set.`,
+        `Attackers must hold the point alone for ${CAPTURE_SECONDS} seconds. The faster capture wins the set.`,
+        'If nobody captures it, the longer hold wins.',
       );
     case 'elimination':
       return say(

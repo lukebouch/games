@@ -1,11 +1,12 @@
 // Takes in each view the match sends: who is where, what has happened, and whether you are in play.
 import type { Vec } from '../../../engine/control.ts';
 import { ALIVE } from '../../../engine/match/states.ts';
-import { back, earn, overtime, point, swap } from '../../../engine/screen/gun-sounds.ts';
+import { alarm, back, earn, overtime, point, swap } from '../../../engine/screen/gun-sounds.ts';
 import { baseAt, type World } from '../../../engine/world.ts';
 import { setIntensity } from '../../../shared/client/audio.ts';
 import { replaying } from '../../../shared/client/replay.ts';
 import type { Weapon } from '../physics.ts';
+import { isLosing, siteOf } from '../hud-rounds.ts';
 import { keptUp, type Own, type View } from '../protocol.ts';
 import { OUTFIT_NAMES, outfitOf } from '../rules.ts';
 import { Tension } from '../tension.ts';
@@ -13,6 +14,8 @@ import type { Play } from './play.ts';
 
 /** Seconds that a new rank is named for. */
 const RANK_FOR = 2.4;
+/** Seconds the point must have been left alone before losing it is put in words again. */
+const WARN_AGAIN = 4;
 
 export class Views {
   /** Where you are said to have come back, until you do. */
@@ -22,6 +25,9 @@ export class Views {
   private rank = 0;
   private readonly play: Play;
   private readonly tension: Tension;
+  /** When the alarm for the point last sounded, and when it was last put in words. */
+  private rang = -9;
+  private warned = -9;
   /** The last event taken in. */
   private seen = 0;
   constructor(play: Play) {
@@ -57,6 +63,7 @@ export class Views {
     }
     countdown.heard(was, v);
     if (was) this.score(was, v, now);
+    this.alarm(v, now);
     bodies.keep(v.players);
     ctx.marks(new Map(v.players.map(p => [p.id, { out: !(p.f & ALIVE), note: String(p.score) }])));
   }
@@ -139,6 +146,16 @@ export class Views {
     }
     const before = was.players.find(p => p.id === match.myId);
     if (!v.round && was.hill && v.hill && before?.score !== match.mine?.score && !match.spectating) ears.tell(point);
+  }
+
+  /** The other side is capturing the point: heard every second wherever they are, as it takes most of that to run back. */
+  private alarm(v: View, now: number) {
+    if (!isLosing(v, this.play.match.mine) || replaying() || now - this.rang < 0.95) return;
+    const { hud, ears } = this.play;
+    this.rang = now;
+    ears.tell(alarm);
+    if (now - this.warned > WARN_AGAIN) hud.say(`They’re taking the ${siteOf(v.map)}!`, now);
+    this.warned = now;
   }
 
   /** Takes in what they carry and their rank, and says what is new unless they have only just been `told`. */

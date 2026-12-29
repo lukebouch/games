@@ -151,6 +151,20 @@ export type FlagView = {
   left?: number;
 };
 
+/** What an attack came to, in seconds: how long the capture took, if there was one, and the longest hold. */
+export type Attempt = { captured?: number; held: number };
+/** Times are in seconds. */
+export type Round = {
+  number: number;
+  attack: number;
+  /** How long the attackers have held it. */
+  capture: number;
+  /** In the second round of a set, what the other side made of the first. */
+  beat?: Attempt;
+  /** `set` is who won the set, or -1 for nobody, once its second round is over. */
+  result?: Attempt & { winner: number; reason: 'capture' | 'time'; set?: number };
+};
+
 type Full = Match.Full<Paint, BallView, Splat>;
 export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   /**
@@ -165,8 +179,8 @@ export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   teams?: [number, number];
   /** On hill modes. */
   hill?: Hill;
-  /** Attack & Defend. Capture time is in seconds. */
-  round?: { number: number; attack: number; capture: number; result?: { winner: number; reason: 'capture' | 'time' } };
+  /** Attack & Defend. */
+  round?: Round;
   /** Red's flag and blue's, in Capture the Flag. */
   flags?: [FlagView, FlagView];
   /** Guns put down in Capture the Flag, each by its owner `by`. Left out if there are none. */

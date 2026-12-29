@@ -54,15 +54,19 @@ export function smallerSide(players: readonly Fighter[], earned: (team: number) 
 }
 /**
  * Where someone who comes once the match has begun goes, and the robot they take over from, if any. `smaller` is asked
- * for the smaller side only if that settles it.
+ * for the smaller side only if that settles it. `side` is the one they were on before, if they are coming back.
  */
 export function placeNewcomer<P extends Fighter>(
   seats: Seats<P>,
   sides: Sides,
-  { late, smaller }: { late: boolean; smaller: () => number },
+  { late, smaller, side }: { late: boolean; smaller: () => number; side?: number },
 ): { team: number; seat: P | undefined } {
   // With people all on one side, that of whoever is there already.
-  const ours = sides.together ? (seats.people.find(p => p.team >= 0)?.team ?? smaller()) : undefined;
+  const ours = sides.together
+    ? (seats.people.find(p => p.team >= 0)?.team ?? smaller())
+    : sides.teams
+      ? side
+      : undefined;
   const seat = late ? undefined : robotToReplace(seats, sides, ours);
   if (ours !== undefined) return { team: ours, seat };
   if (seat) return { team: seat.team, seat };

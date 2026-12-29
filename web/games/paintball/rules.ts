@@ -180,7 +180,12 @@ export const INFO: GameInfo = {
 export const ROUND_SECONDS = 120;
 export const ROUND_BREAK = 4;
 export const CAPTURE_SECONDS = 7;
-export const ROUNDS_TO_WIN = 3;
+/**
+ * Rounds go in sets of two, in which each side attacks once, so neither gets more turns at the easier part. The faster
+ * capture wins the set, or if nobody captured, the longer hold.
+ */
+export const SETS = 3;
+export const SETS_TO_WIN = 2;
 /** Attack & Defend plays rounds of its own length. */
 export const playSeconds = (s: Settings) => (s.mode === ATTACK_DEFEND ? ROUND_SECONDS : s.minutes * 60);
 /** What each mode is called in play, in the order above. */

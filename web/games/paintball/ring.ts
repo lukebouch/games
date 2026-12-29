@@ -1,7 +1,6 @@
 // Elimination's ring holds still, then closes at a walk. A level can suggest places for the final few metres.
 // The server and browsers work out the radius from the time left, so only the starting circle and duration are sent.
-import { defenseField } from './maps/defense.ts';
-import { ATTACK_DEFEND, EXPLORE, HALF, RING_PACE, TALL, isElimination } from './rules.ts';
+import { EXPLORE, HALF, RING_PACE, TALL, isElimination } from './rules.ts';
 import { groundAt, overlaps, type World } from '../../engine/world.ts';
 
 /**
@@ -40,7 +39,6 @@ const open = new WeakMap<World, World>();
  * time, so what is worked out from a map is kept.
  */
 export function fieldFor(w: World, mode: number): World {
-  if (mode === ATTACK_DEFEND) return defenseField(w);
   if ((!isElimination(mode) && mode !== EXPLORE) || !w.bases.length) return w;
   let f = open.get(w);
   if (!f) open.set(w, (f = { ...w, bases: [] }));

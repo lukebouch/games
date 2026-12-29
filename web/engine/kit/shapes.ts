@@ -85,7 +85,6 @@ export function outline({ x, y, z, w, d }: Zone): Box[] {
     z1: z + d / 2,
     c: C.yellow,
     deco: true,
-    outline: true,
   });
   return [-1, 1].flatMap(s => [line(x, z + (s * d) / 2, w, 0.2), line(x + (s * w) / 2, z, 0.2, d)]);
 }

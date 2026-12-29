@@ -500,9 +500,10 @@ test('solo players cannot order opponents', () => {
 });
 
 test('a defender stays on a contested point after resetting capture and releases it when clear', async () => {
-  const w = worldOf(0);
-  await learn(fieldFor(w, G.ATTACK_DEFEND));
-  const { m, robots } = setup(1, { mode: G.ATTACK_DEFEND, fill: 2 }, w);
+  const map = G.MAP_NAMES.indexOf('Dragon’s Keep');
+  const w = worldOf(map);
+  await learn(w);
+  const { m, robots } = setup(1, { map, mode: G.ATTACK_DEFEND, fill: 2 }, w);
   const guard = robots().find(p => p.team !== m.round!.attack)!;
   const robot = crewOf(m).robot(guard);
   m.round!.capture = 1;

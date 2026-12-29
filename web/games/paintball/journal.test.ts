@@ -49,7 +49,7 @@ test('a match’s journal says what each line means, who played, where everyone 
 });
 
 test('round results record the attacking side and exclude the break and countdown', () => {
-  const t = testMatch(paintball, 2, { map: 6, mode: G.ATTACK_DEFEND, fill: 0 });
+  const t = testMatch(paintball, 2, { map: -1, mode: G.ATTACK_DEFEND, fill: 0 });
   const m = t.m as PaintballMatch;
   t.run(2 * (G.COUNTDOWN + G.ROUND_SECONDS) + G.ROUND_BREAK);
   const log = lines(m);

@@ -7,11 +7,10 @@ import { nextPaint } from '../../../engine/scene.ts';
 import type { World } from '../../../engine/world.ts';
 import { reportError } from '../../../shared/client/report.ts';
 import { buildLevel } from '../level.ts';
-import { defenseAt } from '../maps/defense.ts';
 import { levelOf } from '../maps/fetch.ts';
 import type { Own, View } from '../protocol.ts';
 import { fieldFor } from '../ring.ts';
-import { ATTACK_DEFEND, MAP_NAMES, TEAM_BATTLE } from '../rules.ts';
+import { MAP_NAMES, TEAM_BATTLE } from '../rules.ts';
 import type { Play } from './play.ts';
 
 /** How many milliseconds of baking are done at a time in the lobby. */
@@ -26,11 +25,7 @@ let underway: { key: string; job: Baking } | null = null;
 /** Goes up whenever whatever the lobby is baking is no longer wanted. */
 let wanted = 0;
 
-/** A relocated capture outline and flagpole need their own geometry, day and night. */
-function keyOf(map: number, night: boolean, mode: number) {
-  const moved = mode === ATTACK_DEFEND && defenseAt(MAP_NAMES[map])?.point;
-  return `${map}${night ? ' night' : ''}${moved ? ' moved' : ''}`;
-}
+const keyOf = (map: number, night: boolean) => `${map}${night ? ' night' : ''}`;
 /** The map as it is played, from the one that was built. */
 const played = (day: World, night: boolean, mode: number) => fieldFor(night ? day : byDay(day), mode);
 function jobFor(key: string, w: World) {
@@ -49,7 +44,7 @@ function keepIfDone(key: string, job: Baking) {
 export async function prebake(map: number, night: boolean, mode = TEAM_BATTLE) {
   const mine = ++wanted;
   if (map < 0) return;
-  const key = keyOf(map, night, mode);
+  const key = keyOf(map, night);
   const needless = () => mine !== wanted || baked.has(key);
   if (baked.has(key)) return;
   let level: Level;
@@ -140,7 +135,7 @@ export class Loading {
       await nextPaint();
       if (gone()) return null;
     }
-    const key = keyOf(map, night, settings.mode);
+    const key = keyOf(map, night);
     const w = played(day, night, settings.mode);
     const job = jobFor(key, w);
     try {

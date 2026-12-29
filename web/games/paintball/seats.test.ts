@@ -7,6 +7,7 @@ import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { paintball } from './match.ts';
 import { MAPS } from './maps/index.ts';
+import { defenseAt } from './maps/defense.ts';
 import { SPECTATOR } from '../../shared/protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import { decoNear } from '../../engine/bake.ts';
@@ -339,7 +340,7 @@ test('too many people for one team, over half of what the map seats, are split b
     assert.deepEqual(half.sizes(), [seats / 2, seats / 2]);
     const over = start(map, seats / 2 + 1);
     assert.deepEqual(over.people(), [seats / 4 + 1, seats / 4]);
-    for (const mode of [G.TEAM_BATTLE, G.CAPTURE_HILL, G.CAPTURE_FLAG, G.ELIMINATION, G.ATTACK_DEFEND]) {
+    for (const mode of [G.TEAM_BATTLE, G.CAPTURE_HILL, G.CAPTURE_FLAG, G.ELIMINATION]) {
       const full = start(map, seats, { mode });
       assert.deepEqual(full.people(), [seats / 2, seats / 2]);
       full.t.run(G.COUNTDOWN + 5);
@@ -385,12 +386,25 @@ test('Quick Play fills the seats people leave with robots, on even teams', () =>
   }
 });
 
-for (const name of G.DEFENSE_ONLY) {
-  test(`${name} can be chosen or drawn only in Attack & Defend and for parties that fit`, () => {
-    const map = G.MAP_NAMES.indexOf(name);
-    assert.ok(map >= 0);
+test('Attack & Defend never seats more players than a siege field can hold', () => {
+  const mode = G.ATTACK_DEFEND;
+  const seats = seatsFor(G.INFO, { ...G.defaults(), mode, map: -1 });
+  const fields = G.MAP_NAMES.flatMap((name, i) => (G.DEFENSE_ONLY.has(name) ? [G.SEATS[i]] : []));
+  assert.equal(seats, Math.max(...fields));
+  const { m } = testMatch(paintball, seats, { mode, map: -1, together: 1 });
+  assert.ok(G.DEFENSE_ONLY.has(m.world.name));
+  assert.deepEqual(
+    [G.RED, G.BLUE].map(team => m.players.filter(p => p.team === team).length),
+    [seats / 2, seats / 2],
+  );
+});
+
+for (const [map, name] of G.MAP_NAMES.entries()) {
+  test(`${name} appears in the right modes for selection, saved settings and surprise draws`, () => {
+    const siege = G.DEFENSE_ONLY.has(name);
+    assert.equal(!!defenseAt(name), siege);
     for (const [mode] of G.SETTINGS.mode.options) {
-      const allowed = mode === G.ATTACK_DEFEND;
+      const allowed = siege === (mode === G.ATTACK_DEFEND);
       const s = { ...G.defaults(), mode };
       assert.equal(G.canPlay(map, mode), allowed);
       assert.equal(
@@ -405,13 +419,13 @@ for (const name of G.DEFENSE_ONLY) {
         const drawn = (people: number) =>
           G.MAP_NAMES.some((_, i) => surprise({ ...s, fill }, people, () => (i + 0.5) / G.MAP_NAMES.length) === map);
         assert.equal(drawn(1), allowed && (!!fill || !G.LARGE.includes(map)));
-        if (allowed) {
+        if (allowed && G.isTeams(mode)) {
           assert.ok(drawn(G.SEATS[map]));
-          if (G.SEATS[map] < G.MOST_LARGE) assert.ok(!drawn(G.SEATS[map] + 1));
+          if (G.SEATS[map] < seatsFor(G.INFO, { ...s, map: -1 })) assert.ok(!drawn(G.SEATS[map] + 1));
         }
       }
       if (!allowed) {
-        const change = { ...s, mode: G.ATTACK_DEFEND, map };
+        const change = { ...s, mode: siege ? G.ATTACK_DEFEND : G.TEAM_BATTLE, map };
         assert.ok(changeSetting(G.SETTINGS, change, 'mode', mode));
         assert.equal(change.map, G.SETTINGS.map.value);
       }

@@ -55,7 +55,6 @@ export {
   hash,
   type Opening,
   OUT,
-  outline,
   type Rect,
   RISE,
   RUN,

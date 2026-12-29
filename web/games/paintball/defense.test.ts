@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
-import { MAPS, worldOf } from './maps/index.ts';
+import { worldOf } from './maps/index.ts';
 import { GUARD, RAID, defenseAt } from './maps/defense.ts';
-import { fieldFor } from './ring.ts';
 import { exposed } from './spawns.ts';
 import { cast } from '../../engine/world.ts';
 import { fits } from '../../engine/body.ts';
@@ -11,16 +10,12 @@ import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
-for (const [map, { name }] of MAPS.entries())
+for (const name of G.DEFENSE_ONLY)
   test(`${name} has covered approaches and guard posts for both rounds`, () => {
-    const base = worldOf(map);
-    const w = fieldFor(base, G.ATTACK_DEFEND);
+    const map = G.MAP_NAMES.indexOf(name);
+    const w = worldOf(map);
     const zone = w.zone;
     assert.ok(defenseAt(name));
-    assert.equal(fieldFor(base, G.CAPTURE_HILL), base);
-    assert.equal(fieldFor(base, G.ATTACK_DEFEND), w);
-    if (G.DEFENSE_ONLY.has(name)) assert.equal(w, base);
-    else assert.notEqual(w.spawns, base.spawns);
     assert.equal(w.bases.length, 0);
     const flag = w.flags.find(f => f.hill)!;
     assert.deepEqual([flag.x, flag.y, flag.z], [zone.x, zone.y, zone.z]);

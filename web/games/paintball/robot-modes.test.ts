@@ -18,9 +18,10 @@ import { crewOf, inside, learn, setup, yard } from './testing/robots.ts';
 import { seeded } from './testing/match.ts';
 
 test('defenders walk back to their opening post after respawning outside', async () => {
-  const w = worldOf(0);
-  await learn(fieldFor(w, G.ATTACK_DEFEND));
-  const { m, robots, go } = setup(1, { mode: G.ATTACK_DEFEND, fill: 2 }, w);
+  const map = G.MAP_NAMES.indexOf('Dragon’s Keep');
+  const w = worldOf(map);
+  await learn(w);
+  const { m, robots, go } = setup(1, { map, mode: G.ATTACK_DEFEND, fill: 2 }, w);
   const defender = robots().find(p => p.team !== m.round!.attack)!;
   const { x, y, z } = defender.body;
   for (const p of m.players) p.alive = false;

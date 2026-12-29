@@ -59,18 +59,17 @@ function after(options: readonly Choice[], from: number, by: number, n: number) 
   }
 }
 
-/** The choice's own picture, or four of the others for one that has none. */
+/** The choice's own picture, or up to four others for a random draw. */
 function Picture({ of, options, choices }: { of?: string; options: readonly Choice[]; choices: Pictures }) {
   if (of) return <img key={of} src={of} alt="" draggable={false} />;
   const all = options.map(o => choices[o[0]]?.picture).filter((p): p is string => !!p);
+  if (all.length === 1) return <img key={all[0]} src={all[0]} alt="" draggable={false} />;
+  const pictures = all.length <= 4 ? all : [0, 1, 2, 3].map(j => all[Math.floor((j * all.length) / 4)]);
   return (
     <div class="mosaic">
-      {[0, 1, 2, 3]
-        .map(j => all[Math.floor((j * all.length) / 4)])
-        .filter(Boolean)
-        .map(p => (
-          <img key={p} src={p} alt="" draggable={false} />
-        ))}
+      {pictures.map(p => (
+        <img key={p} src={p} alt="" draggable={false} />
+      ))}
     </div>
   );
 }

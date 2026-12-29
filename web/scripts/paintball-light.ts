@@ -7,7 +7,6 @@ import { bake, rgb } from '../engine/bake.ts';
 import { type Daylight, DENSITY, fieldParts, layout } from '../engine/daylight.ts';
 import { byDay } from '../engine/lamps.ts';
 import type { World } from '../engine/world.ts';
-import { defenseAt, defenseField } from '../games/paintball/maps/defense.ts';
 import { FILES } from '../games/paintball/maps/files.ts';
 import { worldOf } from '../games/paintball/maps/index.ts';
 import { lightGrid } from './paintball-light/grid.ts';
@@ -81,17 +80,13 @@ const pool = new WorkerPool(Math.max(1, availableParallelism()));
 try {
   for (const name of targets) {
     const w = worldOf(FILES.indexOf(name));
-    const fields = { [name]: w };
-    if (defenseAt(w.name)?.point) fields[name + '-defense'] = defenseField(w);
-    for (const [file, field] of Object.entries(fields)) {
-      console.time(file);
-      const data = await traceWorld(byDay(field), pool);
-      writeFileSync(
-        new URL(`../games/paintball/maps/light/daylight-${file}.json`, import.meta.url),
-        JSON.stringify(data) + '\n',
-      );
-      console.timeEnd(file);
-    }
+    console.time(name);
+    const data = await traceWorld(byDay(w), pool);
+    writeFileSync(
+      new URL(`../games/paintball/maps/light/daylight-${name}.json`, import.meta.url),
+      JSON.stringify(data) + '\n',
+    );
+    console.timeEnd(name);
   }
 } finally {
   await pool.close();

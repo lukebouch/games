@@ -50,8 +50,6 @@ export type Box = Bounds & {
   panel?: Bounds;
   /** Only drawn: nothing touches it. */
   deco?: boolean;
-  /** One of the four painted edges of the capture point. */
-  outline?: boolean;
   /** Stops players, but balls and sight go through. */
   see?: boolean;
   /**

@@ -47,7 +47,17 @@ export const LAST_STANDING = 6;
 export const EXPLORE = 7;
 export const ATTACK_DEFEND = 8;
 export const DEFENSE_ONLY = new Set(['Dragon’s Keep']);
-export const canPlay = (map: number, mode: number) => mode === ATTACK_DEFEND || !DEFENSE_ONLY.has(MAP_NAMES[map]);
+/** The siege fields and the ordinary fields have separate spawns, objectives and seat limits. */
+export const canPlay = (map: number, mode: number) =>
+  map === -1 || DEFENSE_ONLY.has(MAP_NAMES[map]) === (mode === ATTACK_DEFEND);
+const MODES: Setting['options'] = [
+  [TEAM_BATTLE, 'Splat Battle'],
+  [CAPTURE_HILL, 'King of the Hill'],
+  [CAPTURE_FLAG, 'Capture the Flag'],
+  [ELIMINATION, 'Elimination'],
+  [ATTACK_DEFEND, 'Attack & Defend', MOST_TEAMS],
+  [EXPLORE, 'Explore', MOST],
+];
 /** The modes chosen that can be played without teams too. */
 const EITHER = [TEAM_BATTLE, CAPTURE_HILL, ELIMINATION];
 /** The mode comes first, and says which of the others apply (`when`). */
@@ -56,14 +66,7 @@ export const SETTINGS = {
   mode: {
     label: 'Mode',
     value: 0,
-    options: [
-      [TEAM_BATTLE, 'Splat Battle'],
-      [CAPTURE_HILL, 'King of the Hill'],
-      [CAPTURE_FLAG, 'Capture the Flag'],
-      [ELIMINATION, 'Elimination'],
-      [ATTACK_DEFEND, 'Attack & Defend'],
-      [EXPLORE, 'Explore', MOST],
-    ],
+    options: MODES,
   },
   teams: {
     label: 'Teams',
@@ -86,7 +89,9 @@ export const SETTINGS = {
   },
   map: {
     label: 'Map',
-    optionWhen: Object.fromEntries([...DEFENSE_ONLY].map(name => [MAP_NAMES.indexOf(name), { mode: [ATTACK_DEFEND] }])),
+    optionWhen: Object.fromEntries(
+      MAP_NAMES.map((_, map) => [map, { mode: MODES.map(([mode]) => mode).filter(mode => canPlay(map, mode)) }]),
+    ),
     value: -1,
     options: [
       [-1, 'Surprise me'],

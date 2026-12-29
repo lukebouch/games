@@ -13,6 +13,8 @@ type Defense = {
   guards: Post[];
   approaches: Approach[];
   returns: Approach[];
+  /** A waypoint for a robot already planning to flank the point. */
+  flank?: (from: { x: number; z: number }) => { x: number; y: number; z: number } | undefined;
 };
 
 const sites: Record<string, Defense> = {
@@ -49,6 +51,43 @@ const sites: Record<string, Defense> = {
       [10, -45],
       [13, -45],
       [17, -45],
+    ],
+  },
+  'Operation Sandcastle': {
+    site: 'sand throne',
+    // Once across the beach, stick to the usual local pathfinding.
+    flank: ({ x, z }) => (z < 35 ? undefined : x < 0 ? { x: -31, y: 0.08, z: 12 } : { x: 32, y: -4, z: 4 }),
+    guards: [
+      [-4.5, -1, 's', 7.5],
+      [4.5, -1, 's', 7.5],
+      [-12.5, -1.25, 's', 11],
+      [12.5, -1.25, 's', 11],
+      [-9, -12, 'w'],
+      [8, -11, 'e'],
+      [-5, -20, 's'],
+      [5, -20, 's'],
+    ],
+    approaches: [
+      [-37, 55.5],
+      [-24, 55.5],
+      [-16, 55.5],
+      [-4, 55.5],
+      [4, 55.5],
+      [16, 55.5],
+      [24, 55.5],
+      [37, 55.5],
+    ],
+    returns: [
+      [-25, -24],
+      [-25, -21],
+      [-26, -27],
+      [25, -24],
+      [25, -21],
+      [26, -27],
+      [-7, -38],
+      [-3, -39],
+      [3, -39],
+      [7, -38],
     ],
   },
 };

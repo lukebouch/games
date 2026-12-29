@@ -209,6 +209,15 @@ export const DECOR: Record<string, Decor> = {
       sail(71, 86, 171, '#177e98');
     },
   },
+  'Operation Sandcastle': {
+    // A little upturned pail on the clockwork duck.
+    hat: r => {
+      r.up(0.48, 0.05, 0.48, cream).up(0.4, 0.16, 0.4, '#00adb6', 0, 0.05).up(0.34, 0.09, 0.34, '#16cccc', 0, 0.21);
+      for (const s of sides) r.box(0.034, 0.19, 0.04, gold, s * 0.21, 0.18, 0.16);
+      r.box(0.45, 0.04, 0.04, gold, 0, 0.275, 0.16);
+    },
+    rounds: ({ sail }) => sail(-40, 40, 80, '#fe674d'),
+  },
   'Pirate Cove': {
     fish: {
       body: '#ff8333',

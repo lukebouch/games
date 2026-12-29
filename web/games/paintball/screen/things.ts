@@ -1,10 +1,12 @@
 // Whatever people have thrown, set down or put down, and a sentry of yours before it is.
 import { Kits } from '../../../engine/screen/kits.ts';
 import { HOT } from '../../../engine/shading.ts';
+import { still } from '../../../kit/canvas/motion.ts';
 import { grenade } from '../gear-models.ts';
 import { gunModel } from '../guns.ts';
 import { SENTRY_ARC } from '../rules.ts';
 import type { Play } from './play.ts';
+import { crab, SANDCASTLE } from './sandcastle.ts';
 import { sentrySpot } from './sentry-spot.ts';
 
 /** How big a gun lying on the ground is, beside one in the hand. */
@@ -28,6 +30,14 @@ export class Things {
       if (typeof at !== 'string') kits.drawGuide(at, input.yaw, SENTRY_ARC);
     }
     field.things.light = air;
+    if (match.world.name === SANDCASTLE) {
+      const calm = still();
+      for (const mark of match.world.marks ?? []) {
+        if (mark.kind !== 'crab' || field.cam.position.distanceToSquared(mark) > 32 * 32) continue;
+        const { x, y, z } = mark;
+        if (field.inView(x, y, z, 2.3)) crab(field.things.rig.reset().move(x, y, z), calm ? 0 : now + x);
+      }
+    }
   }
   /** Guns put down, on their sides where they were left. */
   private drawGuns(now: number) {

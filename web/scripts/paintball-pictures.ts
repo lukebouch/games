@@ -34,6 +34,7 @@ const OWN: Record<string, Partial<Eye>> = {
   'lantern-express': { yaw: 0.25, el: 0.383, near: 0.357, focus: [0, 5, 0] },
   'gold-rush-gulch': { yaw: -0.53, el: 0.454, near: 0.501, focus: [-1, 3, 0] },
   'dragons-keep': { yaw: -0.11, el: 0.25, near: 0.585, focus: [0, 13.5, -3] },
+  'operation-sandcastle': { yaw: -0.16, el: 0.384, near: 0.38, focus: [0, 5.25, 1] },
 };
 
 mkdirSync(out, { recursive: true });

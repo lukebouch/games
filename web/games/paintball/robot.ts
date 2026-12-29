@@ -20,6 +20,7 @@ import type { Crew } from './crew.ts';
 import { Wings } from './flying.ts';
 import { GRENADES, SENTRIES } from './gear.ts';
 import type { Player } from './match.ts';
+import { defenseAt } from './maps/defense.ts';
 import type { Assignment } from './orders.ts';
 import { camp, KINDS, open, overlook, trespass, weigh, type Kind } from './plan.ts';
 import { looseOf } from './physics.ts';
@@ -419,7 +420,9 @@ export class Robot extends Fighter<Player, Kind> {
     }
     const to = this.aimOf(p, kind, nest?.from);
     const plan = planOf<Kind>(kind, to, dice.ticks(0.3, 1.5));
-    if (kind === 'watch') this.planWatch(p, plan);
+    const via = kind === 'flank' && m.round?.attack === p.team && defenseAt(m.world.name)?.flank?.(p.body);
+    if (via) plan.legs = [this.ground.node(via), this.ground.node(to)];
+    else if (kind === 'watch') this.planWatch(p, plan);
     else if (kind === 'raid') this.planRaid(p, plan);
     else if (kind === 'guard') this.planGuard(p, plan);
     else if (kind === 'hill') plan.end = m.ticks + dice.ticks(...LONG);

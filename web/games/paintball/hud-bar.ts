@@ -9,7 +9,7 @@ type Rank = { n: number; points: number };
 /** `light` is whether theirs is on, or null by day. */
 export type Bar = {
   /** Whether their bucket is full, and what throws it. */
-  bucket: { full: boolean; key: string };
+  bucket: { brush: boolean; full: boolean; key: string };
   slots: Slot[];
   light: boolean | null;
   rank: Rank | null;
@@ -26,7 +26,7 @@ export const drawBar = (use: (i: Item | 'light') => void) => (m: Bar) => [
       s.n ? h('b', null, `×${s.n}`) : null,
     ),
   ),
-  h('div', { key: 'bucket', class: `bucket${m.bucket.full ? '' : ' none'}` }, h('kbd', null, m.bucket.key), 'Bucket'),
+  h('div', { key: 'bucket', class: `bucket${m.bucket.full ? '' : ' none'}` }, h('kbd', null, m.bucket.key), m.bucket.brush ? 'Brush' : 'Bucket'),
   m.light !== null &&
     h(
       'div',

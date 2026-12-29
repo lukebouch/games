@@ -64,6 +64,13 @@ export const slosh: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   for (const at of [0.05, 0.1, 0.17])
     hiss(crunch, t + at * size, 0.11, 0.24, out, ['lowpass', between(900, 1700), 260]);
 };
+
+/** Something wide swung through the air. */
+export const swipe: Sound = ({ t, out, hiss, noise }) => {
+  const size = between(0.9, 1.1);
+  hiss(noise, t + 0.05, 0.17, 0.3, out, ['bandpass', 420 * size, 1900 * size]);
+  hiss(noise, t + 0.15, 0.14, 0.18, out, ['bandpass', 1700 * size, 500]);
+};
 /** The RPG: a hollow thump out of the tube and the rocket hissing away. */
 export const launch: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   const size = between(0.92, 1.08);

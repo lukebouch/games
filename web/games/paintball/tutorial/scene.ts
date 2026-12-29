@@ -230,6 +230,7 @@ const PRESS = {
   zoom: { keys: 'F', pad: 'LT', touch: 'Zoom' },
   reload: { keys: 'R', pad: 'X', touch: 'Reload' },
   slosh: { keys: 'X', pad: 'RS', touch: 'Slosh' },
+  brush: { keys: 'X', pad: 'R3', touch: 'Brush' },
   crouch: { keys: 'C', pad: 'B', touch: 'Crouch' },
   grenade: { keys: '2', pad: 'LB', touch: 'Grenade' },
   thermal: { keys: '4', pad: 'LB', touch: 'Thermal' },

@@ -26,7 +26,7 @@ export class Cover extends Over<Menu> {
         quick: ctx.quick,
         night: play.night,
         exploring: play.exploring,
-        drops: play.drops,
+        drops: play.drops, brush: play.settings.melee === 1,
         play: () => this.resume(),
         ease: () => play.struggle.ease(),
         keep: () => play.struggle.keep(),

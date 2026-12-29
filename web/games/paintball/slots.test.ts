@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRENADE, MACHINE, PISTOL } from './rules.ts';
-import { SLOSH, itemOf } from './protocol.ts';
+import { MELEE, itemOf } from './protocol.ts';
 
 /** A page and a mouse it has caught, with a controller that is held by `pad`. */
 const canvas = Object.assign(new EventTarget(), { setPointerCapture() {} });
@@ -51,6 +51,7 @@ function controls() {
       append() {},
       classList: { toggle() {}, add() {}, remove() {} },
     }) as unknown as HTMLElement;
+  const melee = zone();
   const off = new AbortController();
   const input = new Input(
     canvas as unknown as HTMLElement,
@@ -63,7 +64,7 @@ function controls() {
       duck: zone(),
       reload: zone(),
       zoom: zone(),
-      slosh: zone(),
+      melee,
     },
     () => true,
     () => {},
@@ -126,18 +127,21 @@ test('1 to 5 take what they are for, and Q goes between what was in hand and wha
   assert.equal(input.item, MACHINE);
   done();
 });
-test('X or a click of the right stick throws the bucket, whatever is in hand', () => {
+test('X, or the right stick pressed in, uses melee once a press, whatever is in hand', () => {
   const { input, done } = controls();
-  const sloshes = () => !!(input.tick(1 / 60).b & SLOSH);
-  assert.ok(!sloshes());
+  const swipes = () => !!(input.tick(1 / 60).b & MELEE);
   canvas.dispatchEvent(event('keydown', { code: 'KeyX', repeat: false }));
-  assert.ok(sloshes());
+  assert.deepEqual([swipes(), swipes()], [true, false]);
   canvas.dispatchEvent(event('keyup', { code: 'KeyX' }));
-  assert.ok(!sloshes());
+  input.carry(1, 0);
+  input.pick(GRENADE);
   pads.push({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons });
+  input.tick(1 / 60);
   buttons[11].pressed = true;
-  assert.ok(sloshes());
+  buttons[11].value = 1;
+  assert.deepEqual([swipes(), swipes()], [true, false]);
   buttons[11].pressed = false;
+  buttons[11].value = 0;
   pads.length = 0;
   input.tick(1 / 60);
   done();

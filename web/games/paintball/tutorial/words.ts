@@ -76,7 +76,7 @@ export function controls(facts: Facts): { main: Controls; rest: Controls } {
     main: [...basics(), ...only(exploring, crouch())],
     rest: [
       ...only(!exploring, crouch()),
-      ['Slosh your bucket', by('[X]', 'Click the right stick', '[Slosh]')],
+      s.melee === 1 ? ['Paintbrush', by('[X]', 'Press the right stick', '[Brush]')] : ['Slosh your bucket', by('[X]', 'Click the right stick', '[Slosh]')],
       ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
       ['Zoom, throw or place', by('Right-click, or [F]', '[LT]', '[Zoom], which changes with what you hold')],
       [

@@ -64,7 +64,7 @@ export class Teacher {
     if (now >= this.next) {
       this.next = now + LOOKS;
       this.near = this.lessons.has('climb') ? null : climbable(world, m, input.yaw);
-      this.close = !this.lessons.has('slosh') && !m.slosh && this.someoneBy(m);
+      this.close = this.play.settings.melee !== 1 && !this.lessons.has('slosh') && !m.slosh && this.someoneBy(m);
       this.room =
         !this.lessons.has('sentry') && sentries > 0 && typeof sentrySpot(this.play, m, input.yaw) !== 'string';
     }

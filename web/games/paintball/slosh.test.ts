@@ -10,7 +10,7 @@ import { Predictor } from './predict.ts';
 import { field, setup } from './testing/match.ts';
 
 const E = -Math.PI / 2;
-const SLOSH = { b: K.SLOSH, yaw: E };
+const MELEE = { b: K.MELEE, yaw: E };
 const FFA = { mode: 1 };
 /** Long enough for a slosh begun now to have landed or come to nothing. */
 const LANDED = G.SLOSH.wind + G.SLOSH_BALL.life + 4;
@@ -22,7 +22,7 @@ test('a slosh splats everyone close ahead, and nobody further off or behind', ()
   put(3, 2.5, 11);
   put(4, 6.5, 10);
   put(5, -1.5, 10);
-  go({ 1: SLOSH });
+  go({ 1: MELEE });
   go({}, G.SLOSH.wind - 2);
   assert.ok(m.find(2)!.alive, 'not before it has left the bucket');
   go({}, LANDED);
@@ -59,20 +59,20 @@ test('walls, shields and teammates are safe from it', () => {
   const behind = setup(2, FFA, wall);
   behind.put(1, 0, 10);
   behind.put(2, 2.4, 10);
-  behind.go({ 1: SLOSH }, LANDED);
+  behind.go({ 1: MELEE }, LANDED);
   assert.ok(behind.m.find(2)!.alive, 'behind a wall');
 
   const shielded = setup(2, FFA);
   shielded.put(1, 0, 10);
   shielded.put(2, 2, 10).shield = 600;
-  shielded.go({ 1: SLOSH }, LANDED);
+  shielded.go({ 1: MELEE }, LANDED);
   assert.ok(shielded.m.find(2)!.alive, 'shielded');
 
   const teams = setup(4, { mode: 0 });
   const [a, b] = teams.m.players.filter(p => p.team === 0);
   teams.put(a.id, 0, 10);
   teams.put(b.id, 2, 10);
-  teams.go({ [a.id]: SLOSH }, LANDED);
+  teams.go({ [a.id]: MELEE }, LANDED);
   assert.ok(b.alive, 'on the same team');
 });
 
@@ -80,7 +80,7 @@ test('nothing is fired while the bucket is swung, and it takes a while to fill',
   const { m, go, put } = setup(2, FFA);
   const p = put(1, 0, 10);
   put(2, 0, -20);
-  go({ 1: { b: K.SLOSH | K.FIRE, yaw: E } }, G.SLOSH.busy);
+  go({ 1: { b: K.MELEE | K.FIRE, yaw: E } }, G.SLOSH.busy);
   assert.equal(p.weapon.ammo, G.HOPPER);
   assert.ok(m.view().players.find(q => q.id === 1)!.f & K.SLOSHING);
   go({ 1: { b: K.FIRE, yaw: E } }, 2);
@@ -88,9 +88,9 @@ test('nothing is fired while the bucket is swung, and it takes a while to fill',
   assert.ok(!(m.view().players.find(q => q.id === 1)!.f & K.SLOSHING));
   const sloshes = () => m.view().events.filter(e => e.e === 'shot' && e.gun === G.BUCKET).length;
   sloshes();
-  go({ 1: SLOSH }, G.SLOSH.refill - G.SLOSH.busy - 4);
+  go({ 1: MELEE }, G.SLOSH.refill - G.SLOSH.busy - 4);
   assert.equal(sloshes(), 0);
-  go({ 1: SLOSH }, G.SLOSH.wind + 6);
+  go({ 1: MELEE }, G.SLOSH.wind + 6);
   assert.equal(sloshes(), 1);
 });
 
@@ -101,7 +101,7 @@ test('it works on an empty hopper, and stops a reload that then starts over', ()
   p.weapon.ammo = 0;
   go({}, 30);
   assert.ok(p.weapon.reload > 0);
-  go({ 1: SLOSH });
+  go({ 1: MELEE });
   assert.equal(p.weapon.reload, 0);
   go({}, LANDED);
   assert.ok(!foe.alive);
@@ -113,14 +113,14 @@ test('it can be thrown with the gun put down, and another gun doesn’t fill it'
   const m = { ...P.newWeapon(), down: [0, 0, 0] as [number, number, number] };
   const b = { ...P.newBody(0, 0, 0), ground: true };
   let balls = 0;
-  for (let i = 0; i < 30; i++) balls += +P.trigger(m, { ...K.IDLE, b: K.SLOSH | K.FIRE }, b);
+  for (let i = 0; i < 30; i++) balls += +P.trigger(m, { ...K.IDLE, b: K.MELEE | K.FIRE }, b);
   assert.equal(balls, 1);
 
   const { go, put } = setup(2, FFA);
   const p = put(1, 0, 10);
   put(2, 0, -20);
   p.shield = 600;
-  go({ 1: SLOSH }, 3);
+  go({ 1: MELEE }, 3);
   go({ 1: { b: K.holding(G.PISTOL) } });
   assert.equal(p.weapon.gun, G.PISTOL);
   assert.ok(p.weapon.slosh > 0);
@@ -132,7 +132,7 @@ test('a sentry takes a hit from every ball that meets it', () => {
   put(2, 0, -20);
   m.barrage.sentries.put(900, 2, { x: 2, y: 0, z: 10 }, Math.PI);
   const [s] = m.sentries;
-  go({ 1: SLOSH }, LANDED);
+  go({ 1: MELEE }, LANDED);
   assert.ok(s.hp < G.SENTRY_HP - 2 && s.hp > 0, String(s.hp));
 });
 
@@ -143,9 +143,9 @@ test('your own browser throws the same slosh as the match', () => {
   const ahead = new Predictor();
   ahead.snap(m.world, { ack: 0, me: { ...p.body, ...p.weapon }, life: 1 }, true);
   let mine: P.Ball | null = null;
-  for (let i = 0; i < LANDED; i++) mine ??= ahead.tick(m.world, K.tidy({ ...K.IDLE, ...SLOSH }), true, 1);
+  for (let i = 0; i < LANDED; i++) mine ??= ahead.tick(m.world, K.tidy({ ...K.IDLE, ...MELEE }), true, 1);
   m.view();
-  go({ 1: SLOSH }, LANDED);
+  go({ 1: MELEE }, LANDED);
   const shot = m.view().events.find(e => e.e === 'shot');
   assert.ok(mine && shot?.e === 'shot');
   assert.equal(shot.gun, G.BUCKET);

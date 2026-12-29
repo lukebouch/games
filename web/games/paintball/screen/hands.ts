@@ -17,7 +17,7 @@ export class Hands {
     this.inHand = new InHand(play);
   }
   draw(now: number, dt: number) {
-    const { field, ahead, input, match, night, camera } = this.play;
+    const { field, ahead, input, match, night, camera, brushes } = this.play;
     const { held, inHand } = this;
     const m = ahead.me;
     const boxes = field.hands;
@@ -33,7 +33,9 @@ export class Hands {
     held.torch = night && held.item !== SNIPER;
     held.slosh = swingOf(m);
     // An empty hand where the gun was.
-    if (m.down && armed && held.slosh < 0) return;
+    held.bare = !!m.down && armed;
+    held.swipe = brushes.of(match.myId);
+    if (held.bare && held.slosh < 0 && held.swipe === undefined) return;
     if (camera.handsInView) hands(boxes.rig.reset().ry(input.yaw).rx(input.pitch), held);
   }
   /** Where the end of `gun`, or the mouth of the bucket, is as it is drawn in your hands. */

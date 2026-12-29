@@ -3,6 +3,9 @@
 import {
   BARE_PACE,
   BUCKET,
+  BRUSH_REST,
+  BRUSH_WIND,
+  BRUSH_WIND_BARE,
   GRENADE,
   GUN_REACH,
   LOOSE,
@@ -19,7 +22,7 @@ import {
   type Item,
   type Shooter,
 } from './rules.ts';
-import { DROP, FIRE, RELOAD, SLOSH, ZOOM, itemOf, type Control } from './protocol.ts';
+import { DROP, FIRE, RELOAD, MELEE, ZOOM, itemOf, type Control } from './protocol.ts';
 import { baseAt, cast, type World } from '../../engine/world.ts';
 import { eyeOf, newBody as body, step as walk, type Body as Moving } from '../../engine/body.ts';
 import type { Ball as Flying } from '../../engine/ball.ts';
@@ -49,8 +52,8 @@ export const step = (w: World, b: Body, k: Control, gun: Gun | null = RIFLE, win
  * The gun they came in with. `down` is where it lies while they have put it down, and `slosh` is ticks until their bucket
  * is full again.
  */
-export type Weapon = Held<Gun> & { slosh: number; down?: [x: number, y: number, z: number] };
-export const newWeapon = (gun: Gun = RIFLE): Weapon => ({ ...unfired(gun, specOf(gun), LOOSE.still), slosh: 0 });
+export type Weapon = Held<Gun> & { swing: number; slosh: number; down?: [x: number, y: number, z: number] };
+export const newWeapon = (gun: Gun = RIFLE): Weapon => ({ ...unfired(gun, specOf(gun), LOOSE.still), swing: 0, slosh: 0 });
 /** How far through a swing of their bucket they are, from 0 to 1, or -1 while it isn't in hand. */
 export function swingOf({ slosh }: Weapon) {
   const u = (SLOSHES.refill - slosh) / SLOSHES.busy;
@@ -66,19 +69,34 @@ const STRAY: Stray = { ...LOOSE, slow: STILL, zoomed: ZOOM_STEADY };
 export const looseOf = (b: Body, gun: Gun, zoom: boolean) => strayOf(b, specOf(gun).sway, gun === SNIPER, zoom, STRAY);
 /** How far a ball fired now may stray. */
 export const spreadOf = (m: Weapon) => m.loose * specOf(m.gun).tight;
+/** Runs the paintbrush for one tick. True while a swipe keeps their hands from anything else. */
+function swings(m: Weapon, k: Control) {
+  if (m.swing > 0) m.swing--;
+  else if (k.b & MELEE) {
+    m.swing = BRUSH_REST + (m.down ? BRUSH_WIND_BARE : BRUSH_WIND);
+    m.reload = 0;
+  }
+  return m.swing > 0;
+}
+/** Whether a swipe lands this tick, once `trigger` has run. */
+export const lands = (m: Weapon) => m.swing === BRUSH_REST;
 /**
  * Runs the gun and the bucket for one tick. True if a ball leaves either now, and then `fire` makes the ball. Call after
  * step(). A swing of the bucket stops a reload, and nothing else is fired or loaded until it is over.
  */
-export function trigger(m: Weapon, k: Control, b: Body): boolean {
+export function trigger(m: Weapon, k: Control, b: Body, brush = false): boolean {
   const holdsGun = isGun(itemOf(k));
   hold(m, looseOf(b, m.gun, !!(k.b & ZOOM) && !m.reload && holdsGun), STEADY);
+  if (brush) {
+    if (swings(m,k)) return false;
+  } else {
   if (m.slosh) m.slosh--;
-  else if (k.b & SLOSH) {
+  else if (k.b & MELEE) {
     m.slosh = SLOSHES.refill;
     m.reload = 0;
   }
   if (swingOf(m) >= 0) return m.slosh === SLOSHES.refill - SLOSHES.wind;
+  }
   return !m.down && pull(m, specOf(m.gun).fire, !!(k.b & FIRE) && holdsGun, !!(k.b & RELOAD));
 }
 
@@ -109,6 +127,7 @@ export function stepAndTrigger(
   wings: boolean,
   tick?: number,
   drops = false,
+  brush = false,
 ): boolean {
   if (drops && k.b & DROP) putDown(w, b, m);
   step(w, b, k, m.down ? null : m.gun, wings, tick);
@@ -119,7 +138,7 @@ export function stepAndTrigger(
     m.reload = 0;
     m.cool = 0;
   }
-  if (!trigger(m, k, b)) return false;
+  if (!trigger(m, k, b, brush)) return false;
   if (b.glide && shooterOf(m) !== BUCKET) recoil(w, b, k, specOf(m.gun).lift);
   return true;
 }

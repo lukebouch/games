@@ -16,6 +16,7 @@ import type { Kit } from '../../engine/robots/rover.ts';
 import { amid, type Seen } from '../../engine/robots/scout.ts';
 import { apart, spotOf, toward, type Spot } from '../../engine/robots/spots.ts';
 import { inZone } from '../../engine/world.ts';
+import { touches } from './brush.ts';
 import type { Crew } from './crew.ts';
 import { Wings } from './flying.ts';
 import { GRENADES, SENTRIES } from './gear.ts';
@@ -24,7 +25,7 @@ import { defenseAt } from './maps/defense.ts';
 import type { Assignment } from './orders.ts';
 import { camp, KINDS, open, overlook, trespass, weigh, type Kind } from './plan.ts';
 import { looseOf } from './physics.ts';
-import { bright, FIRE, holding, LIGHT, RELOAD, SLOSH, USE, ZOOM } from './protocol.ts';
+import { bright, FIRE, holding, LIGHT, RELOAD, MELEE, USE, ZOOM } from './protocol.ts';
 import { flagErrand, Muster, type Role } from './raid.ts';
 import * as G from './rules.ts';
 import { plain, visible } from './sight.ts';
@@ -53,6 +54,11 @@ const LONG = [20, 45] as const;
 const STAYS: ReadonlySet<string> = new Set(['wait', 'cover', 'contest']);
 /** Metres off that a raid may start to go round by the quieter way. */
 const ROUND = 40;
+
+/** How likely each skill is to use the brush on someone who gets within so many metres, and how near it does so. */
+const SLAPS = [0.12, 0.45, 0.7];
+const NEAR = 4;
+const SLAP = 1.6;
 
 export type Plan = AnyPlan<Kind>;
 
@@ -96,6 +102,8 @@ export class Robot extends Fighter<Player, Kind> {
   /** Whether they would have their flashlight on, and ticks until they think again about that. */
   private torch = false;
   private dwell = 0;
+  /** Whether they mean to use the brush on the foe who is near, once that is decided. */
+  private slaps: boolean | null = null;
   constructor(crew: Crew, id: number, team: number) {
     super(crew, KIT, id, team);
     this.wings = new Wings(crew.m, this.hand, this.dice, this.temper.restless);
@@ -112,7 +120,7 @@ export class Robot extends Fighter<Player, Kind> {
     }
     const fights = !!m.find(this.foe)?.alive;
     const k = this.move(p);
-    return tidy({ ...k, b: k.b | holding(this.inHand as G.Item) | this.light(fights) | this.slosh(p) });
+    return tidy({ ...k, b: k.b | holding(this.inHand as G.Item) | this.light(fights) | (this.crew.m.settings.melee === 1 ? this.slap(p) : this.slosh(p)) });
   }
   /** Their bucket, at whoever they are fighting right in front of them. */
   private slosh(p: Player) {
@@ -121,7 +129,21 @@ export class Robot extends Fighter<Player, Kind> {
     if (!foe?.alive || foe.shield || apart(foe.body, p.body) > G.SLOSH_NEAR) return 0;
     if (Math.abs(foe.body.y - p.body.y) > 1.5) return 0;
     const isFacing = Math.abs(angle(toward(p.body, foe.body) - this.hand.yaw)) < 0.35;
-    return isFacing && this.dice.chance(G.SLOSH_ODDS[m.settings.skill]) ? SLOSH : 0;
+    return isFacing && this.dice.chance(G.SLOSH_ODDS[m.settings.skill]) ? MELEE : 0;
+  }
+  /** A swipe of the brush at a foe right in front of them, for those who think of it. */
+  private slap(p: Player) {
+    const { aim, crew, hand, pocket } = this;
+    const { m } = crew;
+    const foe = m.find(this.foe);
+    if (!foe?.alive || apart(foe.body, p.body) > NEAR) {
+      this.slaps = null;
+      return 0;
+    }
+    this.slaps ??= this.dice.chance(SLAPS[m.settings.skill]);
+    const isReady = aim.seen > aim.react && !aim.hesitate && !p.weapon.swing && pocket.item === null;
+    if (!this.slaps || !isReady || foe.shield) return 0;
+    return touches(m.world, p.body, hand, foe.body, SLAP) ? MELEE : 0;
   }
   /** At night, a light in a fight, and to see who is there when someone is half seen, heard or just lost. */
   private light(fights: boolean) {

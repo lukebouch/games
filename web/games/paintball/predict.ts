@@ -5,9 +5,9 @@ import type { Own } from './protocol.ts';
 
 export class Predictor extends Guess<Body & Weapon, Ball, Own> {
   /** Whether the match gives everyone the elytra, and lets guns be put down. */
-  constructor(wings = false, drops = false) {
+  constructor(wings = false, drops = false, brush = false) {
     super(
-      (w, me, k) => stepAndTrigger(w, me, me, k, wings, undefined, drops),
+      (w, me, k) => stepAndTrigger(w, me, me, k, wings, undefined, drops, brush),
       (me, k, id, seq) => fire(me, me, k, id, seq),
     );
   }

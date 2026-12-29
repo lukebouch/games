@@ -119,6 +119,22 @@ export const slosh = picture(3.2, 1.35, (k, t) => {
   press(k, 'slosh', { x: 120, y: 490, down: during(t, from - 0.1, from + 0.15) });
 });
 
+/** Someone who hasn't noticed you, and a swipe across their back. */
+export const slap = picture(3, 1.62, (k, t) => {
+  const lands = 1.6;
+  const since = t - lands;
+  field(k, s => {
+    s.eye(0, EYE, 1 - 2.6 * span(t, 0, 1.3), 0, 0, 62);
+    yard(s);
+    cover(s, -3.6, -6, [3, 0.8], RED);
+    man(s, 0, 0, -3.1, 0.15, { c: RED, team: 0, outfit: 2, ...splatted(t, lands) });
+    yourHands(s, since > -0.16 && since < 0.4 ? { swipe: since } : {});
+  });
+  crosshair(k, { hit: during(t, lands, 2) });
+  forward(k, 120, 420, t < 1.1);
+  press(k, 'brush', { x: 220, y: 420, down: during(t, 1.4, 1.65), nth: 1 });
+});
+
 /** When the grenade leaves your hand, and when it bursts. */
 const THROWN = 0.9;
 const BURST = 2;

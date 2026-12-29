@@ -47,6 +47,7 @@ import { BEHIND, EXPLORE, GUESS_AHEAD, TEAM_COLORS, isFlag, isNight, played, spe
 import type { Input as Sent } from '../wire.ts';
 import { Benchmark } from './benchmark.ts';
 import { toldOf } from './broadcast.ts';
+import { Brushes } from './brushes.ts';
 import { Camera } from './camera.ts';
 import { Cards } from './cards.ts';
 import { Cover, cornerButtons } from './cover.ts';
@@ -118,6 +119,7 @@ export class Play {
   readonly ears: Ears;
   readonly spray: Spray;
   readonly shots: Shots;
+  readonly brushes = new Brushes(this);
   readonly countdown: Countdown;
   readonly teacher: Teacher;
 
@@ -160,7 +162,7 @@ export class Play {
       hands: HAND_BOXES,
     });
     this.match = new Match(myId, spectating, { ack: 0 }, { behind: BEHIND, guess: GUESS_AHEAD });
-    this.ahead = new Predictor(settings.elytra === 1, this.drops);
+    this.ahead = new Predictor(settings.elytra === 1, this.drops, settings.melee === 1);
     this.eyes = new Eyes(this.field.cam, () => !!this.ahead.me);
     this.bodies = new Bodies(this, {
       reload: f => specOf(gunOf(f)).reload,
@@ -169,7 +171,7 @@ export class Play {
     });
     this.zones = {
       ...touchZones('pb-touch'),
-      slosh: touchZone('pb-touch', 'slosh', 'Slosh your bucket', 'Slosh'),
+      melee: settings.melee === 1 ? touchZone('pb-touch', 'melee', 'Swipe your paintbrush', 'Brush') : touchZone('pb-touch', 'melee', 'Slosh your bucket', 'Slosh'),
       ...(this.drops ? { drop: touchZone('pb-touch', 'drop', 'Drop your gun', 'Drop') } : {}),
     };
     this.onlooker = new Onlooker<PlayerView>(this);
@@ -310,6 +312,7 @@ export class Play {
     const past = lerp(a.time, b.time, f);
     if (rails.move(match.world.coaster, ahead.me?.ride, between.part, past, dt, input)) feel.climb.reset();
     this.bodies.move(now, dt);
+    this.brushes.frame(dt);
     this.bells.frame();
     this.camera.frame(now, dt);
     this.benchmark.frame();

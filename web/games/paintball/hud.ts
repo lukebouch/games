@@ -107,10 +107,11 @@ const drawTop = (m: Top) => {
     h(ScoreAt, { at: 'r', side: m.right }),
   ];
 };
-/** Whether the ring did it. */
-type How = { ring: boolean };
+/** Whether the ring did it, or a brush, and that from behind. */
+type How = { ring: boolean; brush: boolean; behind: boolean };
 const drawLine = ({ key, me, by, on, kind }: Line<How>) => {
-  const others = on ? [' splatted ', h(Name, on)] : ' splatted themselves';
+  const did = kind.brush ? ' brushed ' : ' splatted ';
+  const others = on ? [did, h(Name, on), kind.behind && ' from behind. Painted!'] : ' splatted themselves';
   return h('p', { key, class: me ? 'me' : '' }, h(Name, by), kind.ring ? ' was caught outside the ring' : others);
 };
 
@@ -222,7 +223,7 @@ export class Hud {
         me: s.by === this.myId || s.on === this.myId,
         by: this.who(v, s.by),
         on: s.by === s.on ? null : this.who(v, s.on),
-        kind: { ring: !!s.ring },
+        kind: { ring: !!s.ring, brush: !!s.brush, behind: !!s.behind },
       },
       now,
     );
@@ -308,7 +309,7 @@ export class Hud {
       mine
         ? {
             slots: slotsOf(own.kit ?? { grenades: 0, sentries: 0 }, s.gun, s.item, s.light !== null),
-            bucket: { full: s.bucket, key: device() === 'pad' ? 'RS' : 'X' },
+            bucket: { brush: s.settings.melee === 1, full: s.bucket, key: device() === 'pad' ? 'RS' : 'X' },
             light: s.light,
             rank: explore ? null : { n: rank.n, points: rank.points - rankStart(rank.n) },
           }

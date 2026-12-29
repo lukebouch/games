@@ -164,6 +164,9 @@ export class Watch {
         return;
       case 'hit':
         return this.struck(e);
+      case 'swipe':
+        t.swipes++;
+        return;
       case 'toss':
         t.tossed++;
         return this.use(e.by, 'grenade');
@@ -243,6 +246,11 @@ export class Watch {
     t.splats++;
     if (this.lastSplat >= 0) t.gaps.push((m.ticks - this.lastSplat) / SEC);
     this.lastSplat = m.ticks;
+    if (e.brush) {
+      t.brushed++;
+      if (e.behind) t.behind++;
+      return;
+    }
     const ball = hit?.on === e.on ? this.balls.get(hit.ball) : undefined;
     if (!ball) {
       t.other.grenade++;

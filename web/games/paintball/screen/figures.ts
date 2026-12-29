@@ -127,6 +127,7 @@ export class Figures {
     pose.paint = d.paint;
     pose.gun = gunOf(d.f);
     pose.bare = !!(f & UNARMED);
+    pose.swipe = this.play.brushes.of(p.id);
     pose.peer = !!(f & PEERING);
     pose.slosh = this.swing(p.id, !!(f & SLOSHING), now);
   }

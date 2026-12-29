@@ -23,9 +23,10 @@ function infestation(settings: Partial<R.Settings> = {}, people = 4) {
   }
   /** Soaks `on` through, with water of `by`'s. */
   const soak = (by: Player, on: Player) => {
-    on.shield = 0;
-    for (let i = 0; i < 200 && on.alive; i++)
+    for (let i = 0; i < 200 && on.alive; i++) {
+      on.shield = 0;
       m.strike({ b: i, by: by.id, team: by.team, gun: G.RIFLE, from: by.body }, on, [0, 0, 0], [0, 1, 0]);
+    }
     assert.ok(!on.alive);
   };
   const mate = (p: Player) => m.players.find(q => q !== p && q.team === p.team)!;
@@ -114,7 +115,9 @@ test('it takes sides, and otherwise one life is all there is', () => {
   assert.ok(!setup({ party: R.SOLO, mode: R.INFEST, fill: 0 }, 2).m.infests);
   const { me, soak, foes } = infestation({ mode: R.LAST });
   const [foe] = foes(me);
+  // Once down and once for good (rescue/).
   soak(me, foe);
   assert.equal(foe.fate, 'splat');
   assert.notEqual(foe.team, me.team);
+  assert.equal(me.splats, 1);
 });

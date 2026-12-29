@@ -2,6 +2,7 @@
 import type * as K from './fight/messages.ts';
 import type { Find, Kind } from './gear.ts';
 import type { Told as Soaks } from './soak/server.ts';
+import type { Told as Rescues } from './rescue/server.ts';
 import type { Told as Arms } from './arms/arms.ts';
 import type { Told as Band, ToldOne as BandOne } from './band/company.ts';
 import type { Told as Drops } from './drops/server.ts';
@@ -57,6 +58,7 @@ export type View = K.View &
   Skies &
   Arms &
   Soaks &
+  Rescues &
   Wildlife &
   Park &
   Folk &

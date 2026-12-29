@@ -40,12 +40,14 @@ import { island, isIsland } from './island.ts';
 import { Journal } from './journal.ts';
 import { openIsland, type Opened } from './opening.ts';
 import { pals } from './pals/server.ts';
-import { isCarried } from './jumper.ts';
+import { isCarried, unaided } from './jumper.ts';
 import { type Host, jumper, plainly, type Part, type Spot } from './parts.ts';
 import { LOOT } from './places.ts';
 import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import { Crew } from './robots/crew.ts';
 import { Jumps } from './robots/jump.ts';
+import { Falls } from './rescue/falls.ts';
+import { kept } from './rescue/step.ts';
 import * as R from './rules.ts';
 import { ashoreIn } from './sea/ashore.ts';
 import { DAYS as SKIES } from './skies/days.ts';
@@ -118,6 +120,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   /** It started with someone alone and no robots, so there is nobody to be the last one left of. */
   private readonly alone: boolean;
   private readonly opened: Opened;
+  readonly falls: Falls;
   private readonly telling = new Telling<K.GameEvent, K.Splat>(G.FEED_KEPT);
   private headline = '';
   private readonly song: number;
@@ -190,6 +193,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       room: ctx.music,
       smocks: this.finds.smocks,
     });
+    this.falls = new Falls(this, this.opened);
     this.parts = this.opened.parts;
     // The small animals that take to people find room among everything else, and are the last that G is for.
     this.parts = [...this.parts, pals(host, this.opened.taken, this.opened.herds)];
@@ -202,7 +206,10 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private hire(whole: number) {
     return new Crew(this, this.rnd, {
       gunFor: p => this.finds.pick(p),
-      quest: p => this.having('heed').reduce<Spot | null>((to, q) => q.heed(p, to), this.finds.quest(p)),
+      quest: p => {
+        const to = this.opened.help.calls(p) ?? this.finds.quest(p);
+        return this.having('heed').reduce<Spot | null>((to, q) => q.heed(p, to), to);
+      },
       keen: () => {
         const gone = 1 - (this.phase.left * TICK) / whole;
         return this.sight * lerp(R.CALM, 1, clamp((gone - R.EARLY) / (R.BOLD - R.EARLY), 0, 1));
@@ -458,6 +465,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private robotSteps(p: Player): Step[] {
     const b = jumper(p);
     if (b.aboard || b.air) return this.jumps.steps(p);
+    if (b.floored && unaided(b) && !b.swim) return this.crew!.steps(p);
     for (const q of this.having('steps')) {
       const steps = q.steps(p);
       if (steps) return steps;
@@ -466,23 +474,26 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   }
   /** One control of theirs. What it fires goes in `shots`. */
   private step(p: Player, step: Step, shots: Flying[]) {
-    const { seq, k } = step;
+    const { seq } = step;
     if (this.ctx.active && seq && !p.bot && isStirring(p, step, ACTIVE)) this.ctx.active(p.id);
     look(p, step, this.ticks, REWIND);
     if (!this.phase.is('play')) return;
-    if (p.fate) for (const q of this.having('after')) q.after(p, k);
+    if (p.fate) for (const q of this.having('after')) q.after(p, step.k);
     if (!p.alive) return;
+    this.opened.help.asks(p, step.k);
+    const k = kept(jumper(p), step.k);
     const wasLoading = p.weapon.reload > 0;
-    if (this.move(p, k)) shots.push(...this.shoot(p, k, seq));
+    if (this.move(p, step.k)) shots.push(...this.shoot(p, k, seq));
     if (p.busy) p.busy--;
     if (k.b & K.USE) this.use(p, k);
     if (!wasLoading && p.weapon.reload > 0) this.say({ e: 'reload', by: p.id });
   }
   /** Moves them as one control says, in play. True if a ball leaves their gun. */
-  protected move(p: Player, k: K.Control): boolean {
+  protected move(p: Player, asked: K.Control): boolean {
     const b = jumper(p);
+    const k = kept(b, asked);
     const wasUp = !!(b.aboard || b.air);
-    const isFiring = step(this.land, b, p.weapon, k, false, this.ticks);
+    const isFiring = step(this.land, b, p.weapon, asked, false, this.ticks);
     if (wasUp && !b.aboard && !b.air && b.laid) {
       p.shield = R.LANDED;
       this.layChute(p, b.laid);
@@ -518,6 +529,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     for (const p of this.players) this.live(p);
     this.barrage.tick(shots);
     for (const p of this.players) if (p.shield) p.shield--;
+    this.falls.abandon();
     const remaining = this.players.filter(p => !p.fate);
     // The clock stays at zero in overtime. Only solo practice ends on time.
     // An infestation could go back and forth for ever, so there the bigger side wins once time is up.
@@ -554,13 +566,13 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   }
   private pickUp(p: Player) {
     const b = jumper(p);
-    if (!p.alive || !(b.ground || b.swim) || b.aboard) return;
+    if (!p.alive || !(b.ground || b.swim) || b.aboard || b.floored) return;
     this.finds.take(p);
     if (isRobot(p.id)) this.crew!.robot(p).gun = this.finds.pick(p);
   }
   private lookAtUse(p: Player) {
     const b = jumper(p);
-    const [to] = p.alive && !b.aboard && !b.air ? this.uses(p) : [];
+    const [to] = p.alive && !b.aboard && !b.air && !b.floored ? this.uses(p) : [];
     if (to === undefined) this.meant.delete(p.id);
     else this.meant.set(p.id, to ? (to.is ?? USE_ELSE) : USE_FIND);
   }
@@ -589,9 +601,18 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   }
   /** Out with nobody to thank for it. */
   lose(p: Player, fate: 'ring' | 'sea') {
-    this.fall(p, 0);
-    this.tellOut({ by: p.id, on: p.id, ...(fate === 'ring' ? { ring: 1 } : { sea: 1 }) });
+    this.putOut(p, 0, fate, { by: p.id, on: p.id, ...(fate === 'ring' ? { ring: 1 } : { sea: 1 }) });
+  }
+  /** Out by `by`, or 0 for nobody, of which everyone hears `out`. */
+  putOut(p: Player, by: number, fate: K.Fate, out: K.Splat) {
+    this.fall(p, by);
+    this.tellOut(out);
     this.eliminate(p, fate);
+  }
+  /** Someone goes down, or is up again. */
+  tell(e: 'down' | 'up', by: number, on: number) {
+    this.telling.list({ by, on, [e]: 1 });
+    this.say({ e, by, on });
   }
   /** Out for the rest of the match, leaving what they had where they fell. */
   private eliminate(p: Player, fate: K.Fate) {
@@ -611,6 +632,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     for (const q of this.having('out')) q.out(p);
     delete b.aboard;
     delete b.air;
+    delete b.floored;
     for (const kind of WORN) delete b[kind];
   }
   /** Soaked through in an infestation: from now on they are on `team`, and lie there a moment before they get up. */
@@ -666,13 +688,18 @@ export class Splashdown implements GameMatch<View, Own, Input> {
       this.crew?.paint(at, this.find(by), blow.from);
       return;
     }
-    this.fall(p, by);
-    p.near.clear();
     const q = this.find(by);
-    if (this.infests) this.turn(p, blow.team, q);
-    else this.eliminate(p, 'splat');
-    this.tellOut({ by, on: p.id });
-    if (!q) return;
+    // Whoever was down already has been counted.
+    const counts = !jumper(p).floored;
+    if (counts && !this.infests) p.downs++;
+    if (!this.falls.floors(p, by)) {
+      this.fall(p, by);
+      p.near.clear();
+      if (this.infests) this.turn(p, blow.team, q);
+      else this.eliminate(p, 'splat');
+      this.tellOut({ by, on: p.id });
+    }
+    if (!q || !counts) return;
     q.splats++;
     // Neither a sentry's nor one that lands while they are out or away is part of a streak.
     if (!blow.sentry && q.alive && !q.away) q.streak++;

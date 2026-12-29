@@ -69,6 +69,10 @@ export const parklife = (host: Host, others: readonly Other[] = []): Part => {
     spared: p => perks.clean.delete(p.id),
     quest: p => idlers.quest(p),
     steps: p => idlers.steps(p),
+    floored(p) {
+      pastimes.stop(p.id);
+      idlers.forget(p.id);
+    },
     out(p) {
       pastimes.forget(p);
       idlers.forget(p.id);

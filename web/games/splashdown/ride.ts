@@ -7,6 +7,7 @@ import type { Rig } from '../../kit/three/rig.ts';
 import type { World } from '../../engine/world.ts';
 import type { Control, Vec } from '../../engine/control.ts';
 import type { Item } from './fight/numbers.ts';
+import { showRescue } from './rescue/show.ts';
 import { showSoak } from './soak/show.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { colorOf } from './screen/look.ts';
@@ -61,6 +62,7 @@ import { aboardWords, foundWords, readyWords, ringWords, waterWords, wayWords } 
  * for looks come last.
  */
 const shows = [
+  showRescue,
   showBalloons,
   showFolk,
   showRailway,

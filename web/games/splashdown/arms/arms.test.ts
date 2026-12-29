@@ -534,7 +534,7 @@ test('a bounce pad throws whoever steps on it, just as their own browser has it,
   assert.equal(body(2).pads, undefined);
 });
 test('a sprinkler soaks those of the other side who stay by it, as its owner, and runs dry', () => {
-  const { go, who, give, use, props, put } = yard(4);
+  const { go, who, body, give, use, props, put } = yard(4);
   put(4, 40);
   give(1, 'sprinkler');
   use(1, 0);
@@ -545,9 +545,9 @@ test('a sprinkler soaks those of the other side who stay by it, as its owner, an
   go(0.1);
   who(2).shield = who(3).shield = 0;
   go(SPRINKLER.last - 1);
-  assert.ok(!who(2).alive);
+  assert.ok(body(2).floored || !who(2).alive);
   assert.equal(who(1).splats, 1);
-  assert.ok(who(1).alive && who(3).alive);
+  assert.ok(who(1).alive && who(3).alive && !body(3).floored);
   go(1.2);
   assert.equal(props().length, 0);
 });

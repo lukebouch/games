@@ -46,7 +46,7 @@ const LEGEND = {
   take: 'Someone picked something up: what, and how many balls or how many of it.',
   move:
     'Someone gets about in another way from here on: on foot, swimming, on wings, with a jetpack, driving or ' +
-    'riding along in something, on an animal, on a ride or the train, or swept off by a wave, a twister or an ' +
+    'riding along in something, crawling as they are down, on an animal, on a ride or the train, or swept off by a wave, a twister or an ' +
     'avalanche. `for` is how many seconds they had gone the way before, which is `was`.',
   did:
     'Something someone did on the island: opened a chest, played with a toy, caught a fish, splashed or pestered ' +
@@ -61,6 +61,11 @@ const LEGEND = {
     'what each robot of the two was about just then. turned: they weren’t out, but got up again on that side a moment ' +
     'later, as this is an infestation. Otherwise why: ring (caught outside it), sea (ran out of ' +
     'breath) or away (gone too long). carrying is what they left behind.',
+  down:
+    'Someone was soaked through but not out, as they had a friend still up: they crawl about until one dries them ' +
+    'off or their time is up. by, with and the rest are as in out. times: how often that has been, and has: how many ' +
+    'seconds they have. An out with floored went out from there, for want of help or for being soaked again.',
+  up: 'Someone who was down has been dried off, by whom, and is up again.',
   toss: 'A water balloon was thrown.',
   boom: 'Something burst: a water balloon, or what a gun fires.',
   placed: 'A sentry was put down.',
@@ -104,6 +109,7 @@ function wayOf(p: Player): string {
   if (b.perch) return 'sitting';
   if (b.swim) return 'swimming';
   if (b.glide) return 'wings';
+  if (b.floored) return 'crawling';
   return b.jet ? 'jetpack' : 'foot';
 }
 
@@ -218,29 +224,41 @@ export class Journal {
         return this.write(e.e, { by: e.by, at: vec(e.at) });
     }
   }
+  /** Someone is down, and waits for a friend. */
+  fell(p: Player) {
+    const has = r1((jumper(p).floored ?? 0) * TICK);
+    this.write('down', { on: p.id, times: p.downs, has, by: p.by, with: this.hits.get(p.id) ?? '', ...this.how(p) });
+  }
+  raised(p: Player, by: Player) {
+    this.write('up', { on: p.id, by: by.id, ...this.spot(p.body) });
+  }
   /** Someone is out for good, or has `turned` to that side, with everything still on them. */
   gone(p: Player, turned?: number) {
     const m = this.m;
-    const by = m.find(p.by);
-    const mind = (q: Player) => m.crew?.about(q)?.facts();
     this.write('out', {
       on: p.id,
       ...(turned === undefined ? {} : { turned }),
+      ...(jumper(p).floored !== undefined && { floored: true }),
       ...(p.fate === 'splat' || turned !== undefined ? { by: p.by, with: this.hits.get(p.id) ?? '' } : { why: p.fate }),
-      ...this.spot(p.body),
-      going: wayOf(p),
       left: m.players.filter(q => !q.fate).length,
       carrying: this.carrying(p),
-      ...(by &&
-        by !== p && {
-          from: at(by.body),
-          far: apart(by.body, p.body),
-        }),
-      ...(p.bot && { onMind: mind(p) }),
-      ...(by?.bot && by !== p && { byMind: mind(by) }),
+      ...this.how(p),
     });
     if (turned === undefined) this.ways.delete(p.id);
     else this.ways.set(p.id, { way: 'foot', since: m.ticks });
+  }
+  /** Where they were soaked through and from where, and what the robots of the two were about. */
+  private how(p: Player) {
+    const { m } = this;
+    const by = m.find(p.by);
+    const mind = (q: Player) => m.crew?.about(q)?.facts();
+    return {
+      ...this.spot(p.body),
+      going: wayOf(p),
+      ...(by && by !== p && { from: at(by.body), far: apart(by.body, p.body) }),
+      ...(p.bot && { onMind: mind(p) }),
+      ...(by?.bot && by !== p && { byMind: mind(by) }),
+    };
   }
   took(p: Player, kind: Kind, n: number) {
     this.write('take', { id: p.id, what: NAMES[kind], ...(n && { n }), ...this.spot(p.body) });

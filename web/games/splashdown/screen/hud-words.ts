@@ -38,6 +38,7 @@ export function middleWords(s: Looking): Middle {
   if (!s.spectating && own.out) return { big: own.out === 'late' ? 'Watching' : 'Out', ...outWords(s, own.out) };
   if (!s.spectating && own.down && s.me && v.phase === 'play')
     return { big: `You’re ${TEAM_NAMES[s.me.team]} now`, sub: 'Soaked by ', by: s.who(own.by!) };
+  if (own.felled && s.alive) return { big: 'You’re down!', ...soakedBy(s) };
   if (own.outside && s.alive)
     return { big: `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / TICKS))}`, sub: s.way };
   return { big: v.left > s.total - GO ? 'Go!' : '', sub: '' };
@@ -59,5 +60,7 @@ const OUT: Partial<Record<NonNullable<Own['out']>, string>> = {
 function outWords({ own, myId, who }: Looking, how: NonNullable<Own['out']>): Omit<Middle, 'big'> {
   const sub = OUT[how];
   if (sub) return { sub };
-  return own.by === myId ? { sub: 'Your own water!' } : { sub: 'Soaked by ', by: who(own.by!) };
+  return soakedBy({ own, myId, who });
 }
+const soakedBy = ({ own, myId, who }: Pick<Looking, 'own' | 'myId' | 'who'>): Omit<Middle, 'big'> =>
+  own.by === myId ? { sub: 'Your own water!' } : { sub: 'Soaked by ', by: who(own.by!) };

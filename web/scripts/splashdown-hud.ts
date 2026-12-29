@@ -36,6 +36,19 @@ const robotsWin: Scene = {
   v: { phase: 'over' },
   own: { out: 'splat', by: -2 },
 };
+const down: Scene = {
+  own: { felled: 1, by: -2 },
+  state: {
+    idle: true,
+    ask: 'Crawl to a friend: 24 s left',
+    meters: [
+      { label: 'Time left', n: 0.8, c: '#ffcf3f' },
+      { label: 'Soaked', n: 0.5, c: '#38b6f2' },
+    ],
+  },
+  feed: true,
+  fell: true,
+};
 const SCENES: Record<string, Scene> = {
   play,
   'play-5': { ...play, day: 5 },
@@ -55,6 +68,17 @@ const SCENES: Record<string, Scene> = {
     own: { out: 'splat', by: -2, back: undefined },
     state: { alive: false, cam: true, watch: { id: -2, more: true, turns: 'Be a seagull' } },
     feed: true,
+  },
+  // Down, beside a friend who is, and what the others are told of it all.
+  down,
+  help: {
+    state: {
+      ask: 'Hold E to dry off Turnip',
+      meters: [{ label: 'Dried off', n: 0.6, c: '#7fe3ff' }],
+    },
+    feed: true,
+    fell: true,
+    tags: true,
   },
   mask: { mask: true, own: { out: 'splat', by: -2 }, state: { alive: false } },
   scope: { state: { scoped: true } },
@@ -99,6 +123,7 @@ const SCENES: Record<string, Scene> = {
           state: { alive: false, cam: true, watch: { id: -2, more: true, turns: 'Be a seagull' } },
         },
       ],
+      [`${n}-down`, { ...down, touch: true, size }],
       [`${n}-warn`, { touch: true, size, own: { outside: 420 }, state: { way: 'It is behind you' } }],
     ]),
   ),

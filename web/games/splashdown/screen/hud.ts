@@ -110,12 +110,20 @@ const drawTop = (m: Top) => [
   h(ScoreAt, { at: 'r', side: m.right }),
 ];
 /** What else than somebody's water did it. */
-type How = 'ring' | 'sea' | null;
+type How = 'ring' | 'sea' | 'slow' | 'down' | 'up' | null;
+/** What became of someone by themselves, and what someone did to another besides soaking them. */
+const ALONE: Partial<Record<string, string>> = {
+  ring: ' was caught outside the ring',
+  sea: ' ran out of breath',
+  slow: ' wasn’t dried off in time',
+};
+const DID: Partial<Record<string, string>> = { down: 'knocked down', up: 'dried off' };
 const drawLine = ({ key, me, by, on, kind }: Line<How>) => {
   const how = () => {
-    if (kind === 'ring') return ' was caught outside the ring';
-    if (kind === 'sea') return ' ran out of breath';
-    return on ? [' soaked ', h(Name, on)] : ' soaked themselves';
+    const alone = ALONE[kind ?? ''];
+    if (alone) return alone;
+    if (!on) return kind === 'down' ? ' knocked themselves down' : ' soaked themselves';
+    return [` ${DID[kind ?? ''] ?? 'soaked'} `, h(Name, on)];
   };
   return h('p', { key, class: me ? 'me' : '' }, h(Name, by), how());
 };
@@ -360,7 +368,10 @@ export class Hud {
 
 function howOf(s: Splat): How {
   if (s.ring) return 'ring';
-  return s.sea ? 'sea' : null;
+  if (s.sea) return 'sea';
+  if (s.slow) return 'slow';
+  if (s.down) return 'down';
+  return s.up ? 'up' : null;
 }
 /** Everything the panels show that isn't in the view or their own state. */
 function keyOf(s: State) {
@@ -378,5 +389,5 @@ function askOf(s: State, mine: boolean) {
 /** How the words in the middle look: waiting to come back, or a warning. */
 function moodOf(s: State) {
   if (!s.alive && s.v.phase === 'play') return ' back';
-  return s.own.outside && s.alive ? ' warn' : '';
+  return (s.own.outside || s.own.felled) && s.alive ? ' warn' : '';
 }

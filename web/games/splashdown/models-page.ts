@@ -33,7 +33,9 @@ import { gunModel } from './screen/guns.ts';
 import { streakMaterial } from '../../engine/motion-blur.ts';
 import { crate, smoke } from './drops/models.ts';
 import { flames, grapnel, wornHook, wornJets, wornKey } from './gadgets/models.ts';
+import { bar, crawling, towel } from './rescue/models.ts';
 import { worn, wornFin } from './sea/models.ts';
+import { slung } from './sea/slung.ts';
 import * as Park from './parklife/models.ts';
 import { CATCHES } from './parklife/fish.ts';
 import { catching } from './parklife/fishes.ts';
@@ -124,6 +126,29 @@ const held = (list: Partial<Hold>[]) => (b: Boxes) =>
       ...h,
     }),
   );
+/** People down on their hands and knees. */
+const floored = (b: Boxes) =>
+  [0, 1.6, 3.6, 0].forEach((way, i) => {
+    const x = (1.5 - i) * 1.7;
+    const { up = 0, pitch, roll, ...held } = crawling(way);
+    fighter(b.rig.reset().move(x, up, 0).ry(0.5).rx(pitch).rz(-roll).move(0, -1.25, 0), {
+      ...POSE,
+      ...held,
+      c: COLORS[i],
+      team: i % 2,
+      pitch: -pitch,
+    });
+    b.rig.m.set(BACK);
+    slung(b.rig, 0);
+    if (i === 3) towel(b.rig.reset().move(x, 0, 0).ry(0.5), 0.1);
+    bar(
+      b.rig.reset().move(x, 1.45, 0),
+      [1, 0.6, 0.2, 0.7][i],
+      ['#ffcf3f', '#ffcf3f', '#ff5a4a', '#7fe3ff'][i],
+      1,
+      2.65,
+    );
+  });
 /** What is worn or carried, on whoever has it. */
 const wearing = (b: Boxes, yaw: number) =>
   [0, 1, 2, 3, 4].forEach(i => {
@@ -400,6 +425,8 @@ const SHOTS: Record<string, Shot> = {
         find(b.rig.reset().move((2 - i) * 1.75, 0, 0), k, 2 + i * 0.4),
       ),
   },
+  // Down, at three moments of a crawl, with a towel, and the bars over friends.
+  down: { eye: [-3.4, 2.1, -6.4], to: [0, 0.6, 0], fov: 44, size: 7, ground: 0, draw: floored },
   // From behind and from in front: a tank and fins, a jetpack, both, a hook, and a key.
   wearing: { eye: [0, 2.2, -8.6], to: [0, 1, 0], fov: 50, size: 7, ground: 0, draw: b => wearing(b, 0) },
   'wearing-behind': { eye: [0, 2.2, -8.6], to: [0, 1, 0], fov: 50, size: 7, ground: 0, draw: b => wearing(b, Math.PI) },

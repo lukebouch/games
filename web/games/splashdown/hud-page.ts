@@ -228,6 +228,8 @@ const stateOf = (s: Scene, v: K.View, own: K.Own) =>
     carried: carried(s),
     ...(s.state as object),
   }) as unknown as State;
+/** What else than being soaked out may have happened to each of those in the feed. */
+const FELL: Partial<Record<number, object>> = { 2: { down: 1 }, 4: { up: 1 }, 5: { slow: 1 } };
 /** What has just happened, and what is said of it. */
 function said(hud: Hud, s: Scene, v: K.View) {
   if (s.feed) {
@@ -237,7 +239,7 @@ function said(hud: Hud, s: Scene, v: K.View) {
       [-5, -5],
       [-6, -7],
     ])
-      hud.splat(v, { by, on, id: 0 } as never, 1);
+      hud.splat(v, { by, on, ...(s.fell ? FELL[-on] : {}), id: 0 } as never, 1);
   }
   if (s.say) hud.say(s.say as string, 1, 60);
   if (s.mask) hud.mask(5);

@@ -17,6 +17,7 @@ import { newTrip, note, sort, words } from './trip.ts';
 const OFTEN = 0.25;
 const SAYS: Record<Award, (n: number) => [what: string, how: string]> = {
   longest: n => ['Furthest soaking', `${n} m`],
+  helped: n => ['Best friend', n === 1 ? 'dried off 1 friend' : `dried off ${n} friends`],
   miles: n => ['Walked furthest', n < 1000 ? `${n} m` : `${(n / 1000).toFixed(1)} km`],
   places: n => ['Saw most of the island', `${n} places`],
   quiet: n => ['Kept lowest', `${mmss(n)} crouching`],

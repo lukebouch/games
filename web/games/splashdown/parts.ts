@@ -101,6 +101,12 @@ export type Host = {
   wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */
   drown(p: Player): void;
+  /** Nobody dried them off in time, and they are out for the rest of the match. */
+  giveUp(p: Player): void;
+  /** They have been dried off by a friend, and are up again. */
+  helpUp(p: Player, by: Player): void;
+  /** Whether a robot has somebody to fight. */
+  fights(p: Player): boolean;
   /** Everything that G would be for, for them, but for whatever has no `reach` (Part): where each is. */
   reached(p: Player): Spot[];
   /** They can be heard by robots of the other side that far off. */
@@ -172,10 +178,17 @@ export type Part = {
   doused?(p: Player): void;
   /** How far off anyone can be made out now, as a share of how far on a clear day. */
   sight?(): number;
+  /**
+   * They have been soaked through, but are only down until a friend dries them off. Whatever has hold of them lets go,
+   * and they stop what they were at. What they carry stays theirs.
+   */
+  floored?(p: Player): void;
   /** They are out, or gone. What is theirs is let go. */
   out?(p: Player): void;
   /** They were out, but get up again on the other side, where they fell. */
   up?(p: Player): void;
+  /** They have dried a friend off. */
+  helped?(p: Player): void;
   /** What Host.did was told. */
   did?(p: Player, what: Deed, which: number): void;
   /** Water passes through, which stops no shot and sets off no rocket. */

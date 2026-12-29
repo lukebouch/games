@@ -20,6 +20,7 @@ import { parklife } from './parklife/server.ts';
 import type { Host, Part } from './parts.ts';
 import { railway } from './railway/railway.ts';
 import { pylonsOf } from './rides/lines.ts';
+import { rescue } from './rescue/server.ts';
 import { rides } from './rides/rides.ts';
 import { diving } from './sea/diving.ts';
 import { DAYS as SKIES } from './skies/days.ts';
@@ -96,6 +97,7 @@ export function openIsland(host: Host, setting: Setting) {
   const plants = forage(host, SKIES[today[0]].season, wild.herds, toyRoom);
   const storms = tempest(host, sky);
   const soak = soaking(host, setting.smocks);
+  const help = rescue(host);
 
   // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
   const up = balloons(
@@ -120,6 +122,7 @@ export function openIsland(host: Host, setting: Setting) {
   ];
   const buried = hunt(host, setting.island, taken, locals);
   const parts: Part[] = [
+    help,
     up,
     ...[locals, trains, herd, craft, lines, ...loot, ...shore, wild, surprise, guests, dressed, ...others, clothes],
     ...[play, sky, guns, plants, ...storms, soak, tunes, buried],
@@ -130,6 +133,7 @@ export function openIsland(host: Host, setting: Setting) {
     dressed,
     clothes,
     soak,
+    help,
     herds: wild.herds,
     /** What stands about, for whatever still has to find room. */
     taken: [

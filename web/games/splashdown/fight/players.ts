@@ -34,6 +34,8 @@ export type Player = Fighter & {
   /** In an infestation: ticks until they get up on their new side, or 0, and how often they have changed sides. */
   down: number;
   turned: number;
+  /** In any other match: how often they have been soaked through. */
+  downs: number;
 };
 /** Where something stands, and whose it is. */
 export type Bait = { id: number; by: number; x: number; y: number; z: number };
@@ -50,4 +52,5 @@ export const newPlayer = (id: number, color: number): Player => ({
   lasted: -1,
   down: 0,
   turned: 0,
+  downs: 0,
 });

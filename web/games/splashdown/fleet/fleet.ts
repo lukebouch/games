@@ -73,6 +73,10 @@ export const fleet = (host: Host): Part => {
     is: 'craft',
     press: p => seats.press(p),
     reach: p => seats.reach(p),
+    floored(p) {
+      drives.out(p);
+      if (jumper(p).drive || jumper(p).seat) seats.getOut(p);
+    },
     out(p) {
       drives.out(p);
       seats.letGo(p);

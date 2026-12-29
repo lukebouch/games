@@ -50,6 +50,9 @@ export const hostOf = (m: Splashdown): Host => ({
     Object.assign(m.land, to);
   },
   drown: p => m.lose(p, 'sea'),
+  giveUp: p => m.falls.sink(p, true),
+  helpUp: (p, by) => m.falls.helpUp(p, by),
+  fights: p => !!m.crew?.about(p)?.foe,
   hid: (p, from, o) => m.hides(o, p) || m.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z),
   finds: () => m.finds.lying(),
   sweep: covered =>

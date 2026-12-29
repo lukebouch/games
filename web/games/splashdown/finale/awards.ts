@@ -1,16 +1,17 @@
 // What people did best in a match besides winning it, worked out on the server and told to everyone at the end.
 import type { View } from '../protocol.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
+import type { Player } from '../fight/players.ts';
 import { PLACES } from '../places.ts';
 
 /**
- * `longest` is a splat's distance in metres, `miles` metres on foot, `places` how many of PLACES they got to, `quiet`
+ * `longest` is a splat's distance in metres, `helped` how many friends they dried off, `miles` metres on foot, `places` how many of PLACES they got to, `quiet`
  * seconds crouched or lying low, `jumps` how many, and `first` seconds of play until they were down.
  */
-const AWARDS = ['longest', 'miles', 'places', 'quiet', 'jumps', 'first'] as const;
+const AWARDS = ['longest', 'helped', 'miles', 'places', 'quiet', 'jumps', 'first'] as const;
 export type Award = (typeof AWARDS)[number];
 /** The least that is worth telling of each. */
-const LEAST: Record<Award, number> = { longest: 25, miles: 300, places: 3, quiet: 20, jumps: 25, first: 1 };
+const LEAST: Record<Award, number> = { longest: 25, helped: 1, miles: 300, places: 3, quiet: 20, jumps: 25, first: 1 };
 export type Told = {
   /** Once the match is over: which of AWARDS, whose, and how much. */ awards?: [what: Award, id: number, n: number][];
 };
@@ -28,6 +29,7 @@ export const awards = (h: Host): Part => {
         id,
         (t = {
           longest: 0,
+          helped: 0,
           miles: 0,
           places: 0,
           quiet: 0,
@@ -41,6 +43,12 @@ export const awards = (h: Host): Part => {
       );
     return t;
   };
+  function soakedThrough(p: Player) {
+    const by = h.find(p.by);
+    if (!by || by === p) return;
+    const t = of(by.id);
+    t.longest = Math.max(t.longest, Math.hypot(by.body.x - p.body.x, by.body.y - p.body.y, by.body.z - p.body.z));
+  }
   return {
     tick() {
       if (h.ticks % OFTEN) return;
@@ -54,7 +62,7 @@ export const awards = (h: Host): Part => {
         if (b.ground && d < 1.5) t.miles += d;
         t.x = b.x;
         t.z = b.z;
-        if (b.crouch) t.quiet += OFTEN / 60;
+        if (b.crouch && !b.floored) t.quiet += OFTEN / 60;
         if (h.ticks % 30 === 0) {
           PLACES.forEach((q, i) => {
             if (Math.hypot(q.x - b.x, q.z - b.z) < q.r) t.been.add(i);
@@ -69,12 +77,13 @@ export const awards = (h: Host): Part => {
       if (up && !t.up) t.jumps++;
       t.up = up;
     },
+    helped(p) {
+      of(p.id).helped++;
+    },
+    floored: soakedThrough,
     out(p) {
-      const by = h.find(p.by);
-      if (by && by !== p) {
-        const t = of(by.id);
-        t.longest = Math.max(t.longest, Math.hypot(by.body.x - p.body.x, by.body.y - p.body.y, by.body.z - p.body.z));
-      }
+      // Whoever was down already was soaked through a while ago, from somewhere else.
+      if (!jumper(p).floored) soakedThrough(p);
     },
     view(): Partial<View> {
       if (!h.over) return {};

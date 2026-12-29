@@ -94,6 +94,10 @@ export function balloons(
       const share = Math.max(AGAINST, besideOf(c, x, z)) / (Math.sqrt((c.x - x) ** 2 + (c.z - z) ** 2) || 1);
       return { x: x + (c.x - x) * share, y, z: z + (c.z - z) * share };
     },
+    floored(p: Player) {
+      crew.getOut(p);
+      robots.out(p);
+    },
     out(p: Player) {
       const c = crew.gone(p.id);
       const b = jumper(p);

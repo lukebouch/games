@@ -29,6 +29,7 @@ export type Soaking = Part & {
    */
   douse(p: Player, gun: Gun | undefined): boolean;
   /** How wet they are, from 0 to 1. */ of(id: number): number;
+  /** Leaves them this wet from now on. */ leave(id: number, n: number): void;
 };
 const EMPTY_SOAKS: number[] = fixed([]);
 /** `coats` is who wears a raincoat. One that has taken all it can comes off. */
@@ -62,8 +63,16 @@ export const soaking = (h: Host, coats: Set<number>): Soaking => {
     );
     m.spare = m.bag.find(g => g.gun === m.gun)!.spare;
   }
+  /** Nobody dries lying in a puddle. */
+  const isFloored = (id: number) => {
+    const p = h.find(id);
+    return !!p && !!jumper(p).floored;
+  };
   return {
     of: id => wet.get(id)?.n ?? 0,
+    leave(id, n) {
+      wet.set(id, { n, at: h.ticks });
+    },
     douse(p, gun) {
       let n = hitOf(gun);
       if (coats.has(p.id)) {
@@ -90,6 +99,7 @@ export const soaking = (h: Host, coats: Set<number>): Soaking => {
     },
     tick() {
       for (const [id, s] of wet) {
+        if (isFloored(id)) continue;
         if (h.ticks - s.at > DRIPS && (s.n -= DRIES) <= 0) wet.delete(id);
       }
       for (const p of h.players) {

@@ -1,3 +1,4 @@
+import { DEFENSE_ONLY, MAP_NAMES } from '../games/paintball/rules.ts';
 import { GAMES } from './games.ts';
 import {
   card,
@@ -535,7 +536,18 @@ test('Paintball asks for the mode first, and shows only the settings that apply 
   await shown('Teams', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Elytra');
   await mode('Attack & Defend').click();
   await shown('People', 'Time of day', 'Robots', 'Robots are', 'Elytra');
+  const map = g.page.locator('#showcase h3');
+  const next = g.page.getByRole('button', { name: 'Next map' });
+  await expect(g.page.locator('#showcase img')).toHaveCount(DEFENSE_ONLY.size);
+  for (const name of DEFENSE_ONLY) {
+    await next.click();
+    await expect(map).toHaveText(name);
+    await expect.poll(() => g.room!.settings.map).toBe(MAP_NAMES.indexOf(name));
+  }
   await mode('Explore').click();
   await expect(mode('Explore')).toHaveAttribute('aria-pressed', 'true');
   await shown('Time of day', 'Robots', 'Elytra');
+  await expect(map).toHaveText('Surprise me');
+  await next.click();
+  await expect(map).toHaveText('Old Town');
 });

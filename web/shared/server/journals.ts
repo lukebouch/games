@@ -92,6 +92,7 @@ const diagnostics = z.object({
       match: z.int(),
       line: z.int().optional(),
       ticks: z.number(),
+      tickMs: z.number().optional(),
       peakMs: z.number(),
       players: z.array(z.object({ ...rates, id: z.int(), fps: z.number().optional(), rtt: z.number().optional() })),
     }),

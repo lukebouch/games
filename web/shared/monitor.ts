@@ -68,11 +68,21 @@ export type RoomPoint = Rates & {
   at: number;
   players: PlayerPoint[];
   ticks: number;
+  /** The average tick of the whole server, like `ticks`. `peakMs` is this room's alone. */
+  tickMs?: number;
   peakMs: number;
   match: number;
   line?: number;
 };
-export type ServerPoint = Rates & { at: number; ticks: number; peakMs: number; memory: number; cpu: number };
+export type ServerPoint = Rates & {
+  at: number;
+  ticks: number;
+  /** How long a tick took on average, if there were any. */
+  tickMs?: number;
+  peakMs: number;
+  memory: number;
+  cpu: number;
+};
 
 export type RoomSummary = Rates & {
   code: string;

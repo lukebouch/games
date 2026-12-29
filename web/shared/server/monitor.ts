@@ -164,6 +164,7 @@ export class Monitor {
   private cpu = process.cpuUsage();
   private last: number;
   private ticks = 0;
+  private spent = 0;
   private peak = 0;
   private incidents: Incident[] = [];
   constructor(
@@ -305,6 +306,7 @@ export class Monitor {
   /** Timings around real simulation ticks, including the cost of broadcasting. */
   step(ms: number) {
     this.ticks++;
+    this.spent += ms;
     this.peak = Math.max(this.peak, ms);
   }
   roomStep(room: Room, ms: number) {
@@ -340,13 +342,14 @@ export class Monitor {
     const current: ServerPoint = {
       at,
       ticks: Math.round((this.ticks * 1000) / ms),
+      tickMs: this.ticks ? Math.round((this.spent / this.ticks) * 100) / 100 : undefined,
       peakMs: Math.round(this.peak * 10) / 10,
       memory: process.memoryUsage.rss(),
       cpu: Math.round(used / (ms * 10)),
       incoming: 0,
       outgoing: 0,
     };
-    this.ticks = this.peak = 0;
+    this.ticks = this.spent = this.peak = 0;
     for (const r of this.rooms.values()) {
       const s = this.state(r);
       const players = this.players(r);
@@ -379,6 +382,7 @@ export class Monitor {
         at,
         ...net,
         ticks: current.ticks,
+        tickMs: current.tickMs,
         peakMs: Math.round(s.peak * 10) / 10,
         match: r.phase === 'match' ? r.matches : 0,
         line: r.phase === 'match' ? lengthOf(r) || undefined : undefined,

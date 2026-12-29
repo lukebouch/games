@@ -51,6 +51,8 @@ test('read-only snapshots and subsequent events have bounded histories, server, 
   assert.equal(first.server.outgoing, 4);
   assert.equal(first.server.incoming, 2);
   assert.equal(first.server.ticks, 60);
+  assert.equal(first.server.tickMs, 2.51);
+  assert.equal(detail.sample.tickMs, 2.51);
   assert.equal(first.server.peakMs, 2.5);
   assert.equal(detail.sample.peakMs, 1.5);
   assert.equal(detail.sample.players[0].outgoing, 4);

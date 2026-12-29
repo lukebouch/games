@@ -69,6 +69,7 @@ const report = (room: string): Diagnostics => {
         at: 250,
         peakMs: 2.4,
         ticks: 60,
+        tickMs: 1.25,
         match: 1,
         players: [{ id: 1, fps: 48, rtt: 53, incoming: 20, outgoing: 800 }],
         incoming: 80,

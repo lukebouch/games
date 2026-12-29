@@ -222,9 +222,10 @@ export function Server({ data, files }: { data: Data; files?: MatchSummary[] }) 
           <Chart title="Memory" rows={history} lines={[['Resident', p => p.memory]]} format={bytes} />
         </Charts>
         <p class="footnote">
-          The server aims for 60 ticks per second, about 16.7 ms per tick. CPU is measured per core and can exceed 100%.
-          Traffic counts WebSocket payloads in open rooms, including spectators and TVs. It excludes voice audio, page
-          downloads and network overhead.
+          The server aims for 60 ticks per second, which leaves 16.7 ms for each. On the simulation chart, the tick line
+          is the average time a tick took, and reaches the top when it uses all of that. CPU is measured per core and
+          can exceed 100%. Traffic counts WebSocket payloads in open rooms, including spectators and TVs. It excludes
+          voice audio, page downloads and network overhead.
         </p>
       </Section>
       {files && <History files={files} />}

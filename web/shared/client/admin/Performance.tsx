@@ -82,7 +82,7 @@ export function Performance({
       <p class="footnote">
         Select a time on any chart to compare readings and open the related log line. Up to two minutes. Sent and
         received are measured at the server. FPS averages about five seconds of visible play. Round trips are checked
-        every ten seconds. Gaps mean no reading.
+        every ten seconds. Simulation covers every room on the server. Gaps mean no reading.
       </p>
     </>
   );

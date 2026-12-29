@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ATTACK_DEFEND, DEFENSE_ONLY, MAP_NAMES } from '../games/paintball/rules.ts';
 import { games } from '../games/server.ts';
 import { dice, testMatch } from '../kit/testing/match.ts';
 import { seatsFor } from '../shared/protocol.ts';
@@ -53,6 +54,8 @@ test('a run past what is safe, or that could not work, is refused before it star
     ['--game chess', /no game "chess"/],
     ['--game boom-party --players 9', /1 to 8 players/],
     ['--set map=0 --players 20', /1 to 16 players/],
+    [`--set mode=${ATTACK_DEFEND} --set map=0`, /cannot be used together/],
+    [`--set mode=${ATTACK_DEFEND} --players 17`, /1 to 16 players/],
     ['--set fill=9', /takes 0 \(None\)/],
     ['--set fill=', /takes 0 \(None\)/],
     ['--set nope=1', /No game chosen has/],
@@ -65,8 +68,10 @@ test('a run past what is safe, or that could not work, is refused before it star
 
 test('rooms take turns at what is otherwise drawn by lot, among those with seats enough', () => {
   const { info } = games.find(g => g.info.id === 'paintball')!;
-  const maps = (players: number, set = {}) => Array.from({ length: 12 }, (_, i) => settingsFor(info, i, players, set));
-  assert.equal(new Set(maps(6).map(s => s.map)).size, 11);
+  const maps = (players: number, set = {}) => MAP_NAMES.map((_, i) => settingsFor(info, i, players, set));
+  const drawn = (set = {}) => new Set(maps(6, set).map(s => MAP_NAMES[s.map]));
+  assert.deepEqual(drawn(), new Set(MAP_NAMES.filter(name => !DEFENSE_ONLY.has(name))));
+  assert.deepEqual(drawn({ mode: ATTACK_DEFEND }), DEFENSE_ONLY);
   for (const s of maps(24)) assert.equal(seatsFor(info, s), 24);
   assert.deepEqual([...new Set(maps(6, { map: 3 }).map(s => s.map))], [3]);
 });

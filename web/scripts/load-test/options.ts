@@ -1,6 +1,6 @@
 // What `npm run load-test` is asked to do, checked before anything starts.
 import { parseArgs } from 'node:util';
-import { allowed, seatsFor, defaultsOf, type GameInfo, type Settings } from '../../shared/protocol.ts';
+import { allowed, cleanSettings, seatsFor, defaultsOf, type GameInfo, type Settings } from '../../shared/protocol.ts';
 import { LIMITS } from '../../shared/server/limits.ts';
 
 /**
@@ -153,6 +153,8 @@ export function parse(args: string[], games: GameInfo[], now = new Date()): Opti
     rooms.map((r): Run => {
       // A setting that only some of the games have is left out of the others.
       const own = Object.fromEntries(set.filter(s => allowed(g.settings, s.key, s.value)).map(s => [s.key, s.value]));
+      if (Object.keys(cleanSettings(g.settings, own)).length !== Object.keys(own).length)
+        throw new Usage(`Those settings cannot be used together in ${g.name}.`);
       const seats = seatsFor(g, { ...defaultsOf(g.settings), ...own });
       if (players < g.players[0] || players > seats)
         throw new Usage(`${g.name} takes ${g.players[0]} to ${seats} players with these settings, not ${players}.`);

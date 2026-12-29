@@ -1,6 +1,6 @@
 // What a load test's players do in each game, and the settings of each of its rooms.
 import type { ClientMsg, GameInfo, Settings } from '../../shared/protocol.ts';
-import { defaultsOf, seatsFor } from '../../shared/protocol.ts';
+import { defaultsOf, optionsFor, seatsFor } from '../../shared/protocol.ts';
 import * as K from '../../games/splashdown/fight/messages.ts';
 import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import type { Page, Script } from '../bytes/client.ts';
@@ -23,7 +23,7 @@ export function settingsFor(info: GameInfo, room: number, players: number, set: 
   const s = { ...defaultsOf(info.settings), ...set };
   for (const key of TURNS[info.id] ?? []) {
     if (s[key] !== DRAWN) continue;
-    const fit = info.settings[key].options.filter(
+    const fit = optionsFor(info.settings[key], s).filter(
       ([v]) => v !== DRAWN && seatsFor(info, { ...s, [key]: v }) >= players,
     );
     if (fit.length) s[key] = fit[room % fit.length][0];

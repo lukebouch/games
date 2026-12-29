@@ -44,6 +44,8 @@ export type State = {
   scoped: boolean;
   /** The scope is the Rifle's, which shows more around it. */
   wide: boolean;
+  /** Extra drop in pixels per 100 yards for a level sniper shot. */
+  yardStep: number;
   /** Looking through the binoculars. */
   thermal: boolean;
   /** How warm it is just past each side of the binoculars' view, left then right, from 0 to 1. */
@@ -133,7 +135,11 @@ export class Hud {
   private readonly cross: Crosshair;
   private readonly ammo = new AmmoCells('pb-ammo');
   private readonly visor = new Mask('pb-splash');
-  private readonly scope = el('div', 'pb-scope');
+  private readonly yards = [100, 200, 300, 400, 500].map(d => {
+    const label = el('b', '', d + ' yd');
+    return { label, line: el('span', 'pb-yard', label) };
+  });
+  private readonly scope = el('div', 'pb-scope', ...this.yards.map(y => y.line));
   /** The dark around the two views, and the warmth just past each side, shown inside their rims. */
   private readonly lenses = el('div', 'pb-lenses', el('b', ''), el('i', ''));
   /** The hill's marker, or one for each flag, and where each was put last. */
@@ -279,6 +285,15 @@ export class Hud {
     }
     show(this.scope, mine && s.scoped);
     this.scope.classList.toggle('wide', s.wide);
+    if (mine && s.scoped && !s.wide) {
+      // Alternate sides and thin the labels when the lines are close together.
+      this.yards.forEach(({ line, label }, i) => {
+        const y = (i + 1) * s.yardStep;
+        setVar(line, '--drop', y.toFixed(2) + 'px');
+        show(line, s.yardStep >= 2 || i % 2 === 1);
+        show(label, s.yardStep >= 7 || (s.yardStep >= 4 ? i === 1 || i === 4 : i === 3));
+      });
+    }
     this.root.classList.toggle('scoped', mine && s.scoped);
     this.root.classList.toggle('cam', s.cam);
   }

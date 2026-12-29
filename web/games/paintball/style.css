@@ -804,6 +804,38 @@
     linear-gradient(#0b0f18, #0b0f18) 50%/2px 22cqmin no-repeat,
     radial-gradient(circle, #0000 calc(var(--r) - 4px), #0b0f18e6 var(--r));
 }
+.pb-scope.wide .pb-yard {
+  display: none;
+}
+.pb-yard {
+  position: absolute;
+  top: calc(50% + var(--drop));
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 1px;
+  background: #0b0f18;
+  box-shadow: 0 0 1px #fffa;
+}
+.pb-yard:nth-child(even) {
+  width: 26px;
+}
+.pb-yard b {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font: 600 10px/1 monospace;
+  color: #0b0f18;
+  text-shadow:
+    0 0 2px white,
+    0 0 3px white;
+}
+.pb-yard:nth-child(odd) b {
+  left: auto;
+  right: calc(100% + 4px);
+}
 .pb-hud.scoped .pb-cross.true s {
   display: none;
 }

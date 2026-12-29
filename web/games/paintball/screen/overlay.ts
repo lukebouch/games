@@ -8,8 +8,12 @@ import { clamp } from '../../../kit/math.ts';
 import { colorOf } from '../look.ts';
 import { isGun, reaches, spreadOf, type Body, type Weapon } from '../physics.ts';
 import type { FlagView, Vec } from '../protocol.ts';
-import { GRENADE, GUNS, RIFLE, SENTRY, TEAM_COLORS, type Item } from '../rules.ts';
+import { GRENADE, GUNS, RIFLE, SENTRY, SNIPER, TEAM_COLORS, type Item } from '../rules.ts';
 import type { Play } from './play.ts';
+
+// A level shot drops g*t²/2. Divide by distance for the slope to project onto the scope.
+const sniper = GUNS[SNIPER];
+const DROP_PER_100_YARDS = (sniper.gravity * 91.44) / (2 * sniper.speed ** 2);
 
 const COASTER = 'Canyon Coaster';
 /** What the button that zooms does with something else in hand. */
@@ -116,6 +120,7 @@ export class Overlay {
       item: input.item,
       scoped: camera.throughScope,
       wide: camera.rifling,
+      yardStep: camera.sniping ? eyes.across(DROP_PER_100_YARDS, h) : 0,
       thermal: camera.peering,
       heat: dark.heat(),
       light: night ? !!dark.mine : null,

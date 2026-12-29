@@ -63,3 +63,7 @@ _Avoid_: Moderator, superuser
 **Voice call**:
 The room's call, which lasts from match to match. The host is in it as soon as they join, as is an admin; anyone else asks to join, and is in only once the host lets them in. Someone let in stays let in for as long as they stay in the room.
 _Avoid_: Voice chat, channel
+
+**Trim**:
+How much louder or quieter an admin has someone for everyone in the voice call, on top of what each listener set for themselves and of the automatic evening out.
+_Avoid_: Volume (a listener's own setting), gain

@@ -5,6 +5,7 @@ import type { ClientMsg, Person, Relay, RoomView, VoiceLink } from '../protocol.
 import type { Hearing } from './game.ts';
 import { recentCall } from './memory.ts';
 import { gainOf } from './volume.ts';
+import { Speech, gainOfDb } from './speech.ts';
 import { setVoiceLevel, voiceLevel } from './voices.ts';
 import { report, reportError } from './report.ts';
 
@@ -42,23 +43,46 @@ function soundOf(h: Hearing, gain: number): Sound {
   if (typeof h === 'number') return { ...PLAIN, gain: gain * n(h, 0, 1) };
   return { gain: gain * n(h?.gain, 0, 1), pan: n(h?.pan, -1, 0), muffle: n(h?.muffle, 0, 0) };
 }
-/** One person's voice on its way through the mixer: muffled, placed left or right, and turned up or down. */
+/**
+ * Holds down sudden shouting, which evening voices out is too slow for. A compressor also turns everything up by a
+ * fixed amount that can't be switched off, so that is taken off again.
+ */
+const LIMIT = { threshold: -10, knee: 0, ratio: 8, attack: 0.003, release: 0.25 };
+const MADE_UP = -0.6 * LIMIT.threshold * (1 - 1 / LIMIT.ratio);
+/** Seconds over which someone is brought to their even level. */
+const EVENLY = 1;
+
+/**
+ * One person's voice on its way through the mixer: evened out if `even` is there, muffled, placed left or right, and
+ * turned up or down.
+ */
 type Amp = {
-  from: MediaStreamAudioSourceNode;
+  even?: GainNode;
   muffle: BiquadFilterNode;
   pan: StereoPannerNode;
   gain: GainNode;
   all: AudioNode[];
 };
-function amp(mixer: AudioContext, stream: MediaStream): Amp {
+function amp(mixer: AudioContext, stream: MediaStream, evened: boolean): Amp {
   const from = mixer.createMediaStreamSource(stream);
   const muffle = mixer.createBiquadFilter();
   const pan = mixer.createStereoPanner();
   const gain = mixer.createGain();
   muffle.type = 'lowpass';
   muffle.frequency.value = OPEN;
-  from.connect(muffle).connect(pan).connect(gain).connect(mixer.destination);
-  return { from, muffle, pan, gain, all: [from, muffle, pan, gain] };
+  const all: AudioNode[] = [from, muffle, pan, gain];
+  let even: GainNode | undefined;
+  if (evened) {
+    even = mixer.createGain();
+    const limit = mixer.createDynamicsCompressor();
+    const back = mixer.createGain();
+    for (const k of Object.keys(LIMIT) as (keyof typeof LIMIT)[]) limit[k].value = LIMIT[k];
+    back.gain.value = gainOfDb(-MADE_UP);
+    from.connect(even).connect(limit).connect(back).connect(muffle);
+    all.push(even, limit, back);
+  } else from.connect(muffle);
+  muffle.connect(pan).connect(gain).connect(mixer.destination);
+  return { even, muffle, pan, gain, all };
 }
 
 /** The pair of addresses that a connection goes between, if it has settled on one. */
@@ -91,6 +115,8 @@ class Peer {
   private sound = PLAIN;
   /** Whether the game shapes how they sound, so they always go through the mixer. */
   private shaped = false;
+  /** How much louder they are to be to sound as loud as anyone else, in dB, or null while voices aren't evened out. */
+  private even: number | null = null;
   private mixer: AudioContext | null = null;
   private amp: Amp | null = null;
   private post: (n: Note) => void;
@@ -118,7 +144,7 @@ class Peer {
     pc.ontrack = e => {
       audio.srcObject = new MediaStream([e.track]);
       this.unplug();
-      this.loud(this.sound, this.shaped, this.mixer);
+      this.loud(this.sound, this.shaped, this.even, this.mixer);
       this.play();
     };
     // Sent in batches: each costs a message, and the server only takes so many.
@@ -161,19 +187,21 @@ class Peer {
   earshot = true;
   /**
    * Sets how they sound. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything
-   * between off and normal is mixed, as is everyone while a game shapes how they sound: it changes all the time, and
-   * moving between the two would click.
+   * between off and normal is mixed, as is everyone while a game shapes how they sound or voices are evened out: it
+   * changes all the time, and moving between the two would click.
    */
-  loud(sound: Sound, shaped: boolean, mixer: AudioContext | null) {
+  loud(sound: Sound, shaped: boolean, even: number | null, mixer: AudioContext | null) {
+    if (this.amp && !!this.amp.even !== (even !== null)) this.unplug();
     const fresh = !this.amp;
     this.sound = sound;
     this.shaped = shaped;
+    this.even = even;
     this.mixer = mixer;
     const { audio } = this;
     const stream = audio.srcObject as MediaStream | null;
     const { gain } = sound;
-    const mixed = (shaped || (!!gain && gain !== 1)) && mixer?.state === 'running';
-    if (mixed && stream && !this.amp) this.amp = amp(mixer, stream);
+    const mixed = (shaped || even !== null || (!!gain && gain !== 1)) && mixer?.state === 'running';
+    if (mixed && stream && !this.amp) this.amp = amp(mixer, stream, even !== null);
     if (!mixed) this.unplug();
     const a = this.amp;
     if (a) {
@@ -181,6 +209,7 @@ class Peer {
       const t = mixer!.currentTime;
       const to = (p: AudioParam, v: number, k: number) => (fresh ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, k));
       to(a.gain.gain, gain, 0.05);
+      if (a.even) to(a.even.gain, gainOfDb(even!), EVENLY);
       to(a.pan.pan, sound.pan, 0.1);
       to(a.muffle.frequency, OPEN * (MUFFLED / OPEN) ** sound.muffle, 0.1);
     }
@@ -241,8 +270,8 @@ class Peer {
   /** What was counted when it was last measured. */
   private counted = { got: 0, lost: 0 };
   /** How it goes, for an admin to see. */
-  async measure(id: number): Promise<VoiceLink> {
-    const off: VoiceLink = [id, this.lost ? 2 : 0, '??', -1, 0, 0];
+  async measure(id: number, level: number): Promise<VoiceLink> {
+    const off: VoiceLink = [id, this.lost ? 2 : 0, '??', -1, 0, 0, level];
     if (!this.connected) return off;
     try {
       const stats = await this.pc.getStats();
@@ -265,6 +294,7 @@ class Peer {
         typeof rtt === 'number' ? Math.min(60_000, Math.round(rtt * 1000)) : -1,
         got + lost ? Math.round((lost / (got + lost)) * 1000) / 10 : 0,
         got ? 1 : 0,
+        level,
       ];
     } catch {
       return off;
@@ -334,6 +364,8 @@ export class Voice {
   /** When the server is next told how the call goes, and the loudest the microphone has been since the last time. */
   private reportAt = 0;
   private loudest = 0;
+  /** Kept from call to call, as it is the same person at the same microphone. */
+  private speech = new Speech();
   private tries = 0;
   private timer = 0;
   private room: RoomView | null = null;
@@ -542,8 +574,10 @@ export class Voice {
 
   private levels(): void {
     const { shape } = this;
-    for (const { id, name } of this.others()) {
-      const level = gainOf(voiceLevel(name));
+    const evened = !!this.room?.roomSettings.leveling;
+    for (const { id, name, trim = 0, auto = 0 } of this.others()) {
+      const level = gainOf(voiceLevel(name)) * gainOfDb(trim);
+      const even = evened ? auto : null;
       const p = this.peers.get(id);
       let sound = PLAIN;
       if (shape) {
@@ -557,8 +591,8 @@ export class Voice {
       }
       if (p) p.earshot = sound.gain >= HEARD;
       if (level !== 1) sound = { ...sound, gain: sound.gain * level };
-      if ((shape || (sound.gain && sound.gain !== 1)) && !this.mixer) this.startMixer();
-      p?.loud(sound, !!shape, this.mixer);
+      if ((shape || evened || (sound.gain && sound.gain !== 1)) && !this.mixer) this.startMixer();
+      p?.loud(sound, !!shape, even, this.mixer);
     }
   }
   private startMixer() {
@@ -630,6 +664,7 @@ export class Voice {
       node.getFloatTimeDomainData(data);
       const level = Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length);
       this.loudest = Math.max(this.loudest, level);
+      if (this.meter.ctx.state === 'running') this.speech.hear(level);
       if (level > LOUD) {
         this.spoke = now;
         this.ports.spoke();
@@ -657,13 +692,15 @@ export class Voice {
     const { call, meter, mixer, loudest } = this;
     this.loudest = 0;
     const peers = [...this.peers];
+    const names = new Map(this.others().map(p => [p.id, p.name]));
+    const speech = this.speech.report();
     const blocked = (p: Peer) => p.connected && !!p.audio.srcObject && p.audio.paused;
     const held = peers.some(([, p]) => blocked(p)) || mixer?.state === 'suspended';
     // One whose meter isn't running says nothing.
     const silent = !!this.mic && !this.muted && meter?.ctx.state === 'running' && loudest < DEAD_QUIET;
-    const links = await Promise.all(peers.map(([id, p]) => p.measure(id)));
+    const links = await Promise.all(peers.map(([id, p]) => p.measure(id, voiceLevel(names.get(id) ?? ''))));
     if (call !== this.call) return;
-    this.ports.send({ t: 'voice', call, mic: !!this.mic, silent, held, relay: !!this.relay, links });
+    this.ports.send({ t: 'voice', call, mic: !!this.mic, silent, held, relay: !!this.relay, speech, links });
   }
   /**
    * Lights up whoever is speaking, wherever they are on the page. Straight to the page, as it changes too often to draw

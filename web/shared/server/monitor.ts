@@ -227,7 +227,7 @@ export class Monitor {
   }
 
   /** An admin did something for someone, for the room's activity. */
-  helped(room: Room, p: Person, h: Help) {
+  helped(room: Room, p: Person, h: Exclude<Help, { do: 'trim' }>) {
     const did = {
       reload: 'Page reloaded by admin',
       ease: h.do === 'ease' && h.on ? 'Graphics lowered by admin' : 'Graphics put back by admin',
@@ -382,11 +382,13 @@ export class Monitor {
         peakMs: Math.round(s.peak * 10) / 10,
         match: r.phase === 'match' ? r.matches : 0,
         line: r.phase === 'match' ? lengthOf(r) || undefined : undefined,
-        players: connected.map(({ id, net, fps }) => ({
+        players: connected.map(({ id, net, fps, line, muted }) => ({
           id,
           ...rates(net),
           fps: fps?.avg,
           rtt: net.rttMs ?? undefined,
+          said: muted ? undefined : line?.speech?.now,
+          noise: muted ? undefined : line?.speech?.noise,
         })),
       });
       s.peak = 0;
@@ -496,6 +498,7 @@ export class Monitor {
       result: r.match?.result ?? undefined,
       changes: s.changes,
       relay: !!Room.relay(),
+      evened: !!r.roomSettings.leveling,
       net: this.traffic.room(r),
       sample: s.samples.at(-1) ?? { at, ticks: 0, peakMs: 0, incoming: 0, outgoing: 0, match: 0, players: [] },
       lines: lengthOf(r),

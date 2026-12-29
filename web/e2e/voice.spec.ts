@@ -1,17 +1,11 @@
 // The voice call, between real browsers with a pretend microphone that beeps.
 import { create, drawn, endMatch, expect, join, pad, pick, start, test, told, type Guest } from './kit.ts';
 
+/** All the sound each connection has brought so far. Chrome's own total stops for whoever goes through the mixer. */
 const hearing = (g: Guest) =>
-  g.page.evaluate(async () => {
-    const w = window as any;
-    return Promise.all(
-      (w.pcs as RTCPeerConnection[])
-        .filter(p => p.connectionState === 'connected')
-        .map(
-          async p =>
-            [...(await p.getStats()).values()].find((r: any) => r.type === 'inbound-rtp')?.totalAudioEnergy ?? 0,
-        ),
-    );
+  g.page.evaluate(() => {
+    const { pcs, brought } = window as any as { pcs: RTCPeerConnection[]; brought: Map<RTCPeerConnection, number> };
+    return pcs.filter(p => p.connectionState === 'connected').map(p => brought.get(p) ?? 0);
   });
 /** Keeps what they connect with, for `hearing`. */
 async function listenIn(g: Guest) {
@@ -22,6 +16,13 @@ async function listenIn(g: Guest) {
     const Real = RTCPeerConnection;
     const all: RTCPeerConnection[] = [];
     (window as any).pcs = all;
+    const brought = ((window as any).brought = new Map<RTCPeerConnection, number>());
+    setInterval(() => {
+      for (const p of all)
+        for (const r of p.getReceivers())
+          for (const { audioLevel = 0 } of r.getSynchronizationSources())
+            brought.set(p, (brought.get(p) ?? 0) + audioLevel);
+    }, 50);
     window.RTCPeerConnection = class extends Real {
       constructor(c?: RTCConfiguration) {
         super({ ...c, iceServers: [] });
@@ -207,7 +208,13 @@ test('each person has their own volume, kept when they come back and after a rel
   await letIn(a, b);
   await letIn(a, c);
   for (const g of all) await hears(g, 2);
-  expect(await output(a)).toEqual({ loudest: 0, muted: [false, false] });
+  // Evened out, everyone goes through the mixer.
+  await expect.poll(async () => (await output(a)).muted).toEqual([true, true]);
+  expect((await output(a)).loudest).toBeGreaterThan(0.001);
+  await a.page.locator('#openroom').click();
+  await a.page.locator('#roomsettings label', { hasText: 'Even out voices' }).locator('select').selectOption('0');
+  await a.page.locator('#roomsettings').getByRole('button', { name: 'Done' }).click();
+  await expect.poll(() => output(a)).toEqual({ loudest: 0, muted: [false, false] });
 
   await sound.click();
   await expect(slider(b)).toHaveValue('100');
@@ -264,7 +271,7 @@ test('in Paintball, the other team out of earshot is silent until the host turns
   await expect(b.page.locator('#roomoptions')).toHaveCount(0);
   await b.page.keyboard.press('Escape');
   await a.page.locator('#openoptions').click();
-  await expect(a.page.locator('#roomoptions select')).toHaveCount(3);
+  await expect(a.page.locator('#roomoptions select')).toHaveCount(4);
   await choose(a, '#roomoptions', 'Voices carry', 'Not far');
   await expect
     .poll(

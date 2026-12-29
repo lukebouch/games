@@ -151,6 +151,15 @@ export const ROOM_SETTINGS = {
     ],
     when: { proximity: [1] },
   },
+  /** See shared/client/speech.ts. */
+  leveling: {
+    label: 'Even out voices',
+    value: 1,
+    options: [
+      [1, 'On'],
+      [0, 'Off'],
+    ],
+  },
 } satisfies Record<string, Setting>;
 export type RoomSettings = Record<keyof typeof ROOM_SETTINGS, number>;
 
@@ -166,7 +175,8 @@ export type Wire<View = any> = { pack(view: View): unknown; unpack(wire: any): V
 export type Phase = 'pick' | 'setup' | 'match' | 'ended';
 /**
  * `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. `asking` is
- * that they want to join it, and wait for the host to let them in.
+ * that they want to join it, and wait for the host to let them in. `trim` is how much louder an admin has them for
+ * everyone, and `auto` how much louder they are to be to sound as loud as anyone else, both in dB.
  */
 export type Person = {
   id: number;
@@ -176,7 +186,11 @@ export type Person = {
   voice?: number;
   muted?: boolean;
   asking?: true;
+  trim?: number;
+  auto?: number;
 };
+/** How far an admin can turn someone up or down for everyone, and by how much at a time, in dB. */
+export const TRIM = { min: -24, max: 6, step: 3 };
 /**
  * Minutes someone may do nothing in a room before they are let go, so a forgotten tab doesn't hold it open. Quick Play
  * is stricter.
@@ -225,9 +239,10 @@ export type Help =
   | { do: 'rename'; name: string }
   | { do: 'say'; text: string }
   | { do: 'letin' } // into the voice call, if they are asking
+  | { do: 'trim'; db: number } // how much louder they are for everyone in the voice call: see TRIM
   | { do: 'remove' };
 /** Those that their page is told of. */
-export type PageHelp = Exclude<Help, { do: 'letin' | 'remove' }>;
+export type PageHelp = Exclude<Help, { do: 'letin' | 'remove' | 'trim' }>;
 /** The longest message an admin can send someone. */
 export const MAX_SAY = 700;
 /** The browsers told apart, for how to put something right in each. `app` is one inside another app. */
@@ -260,9 +275,24 @@ export type Checked = {
  * How someone's page hears one other person in the voice call, short as there may be many: whose, 0 while it connects, 1
  * connected or 2 when it couldn't, which way it goes, the round trip in ms (-1 if unknown), the percentage of sound
  * lost lately, and 1 if any is arriving. The way is a letter for each end, theirs first: h for its own address, s or p
- * for one seen from outside, r for the relay and ? for unknown.
+ * for one seen from outside, r for the relay and ? for unknown. `level` is where this listener has the other's volume,
+ * from 0 to 100. A page from before it was said leaves it out.
  */
-export type VoiceLink = [id: number, state: 0 | 1 | 2, way: string, rtt: number, lost: number, arriving: 0 | 1];
+export type VoiceLink = [
+  id: number,
+  state: 0 | 1 | 2,
+  way: string,
+  rtt: number,
+  lost: number,
+  arriving: 0 | 1,
+  level?: number,
+];
+/**
+ * How loud someone talks, in dB where 0 is as loud as sound goes: `now` since the last report if they said anything,
+ * `loud` on average, and `noise` what is behind them. `auto` is as in Person. `loud` and `auto` come once they have
+ * talked for a few seconds.
+ */
+export type Speaking = { noise: number; now?: number; loud?: number; auto?: number };
 /** How the voice call goes for someone, for an admin to see. Never anything that is said in it. */
 export type VoiceState = {
   /** Which of the room's calls it is of: see Person.voice. */
@@ -275,6 +305,8 @@ export type VoiceState = {
   held: boolean;
   /** They were given a login to the relay, to use where it is needed. */
   relay: boolean;
+  /** Once their microphone has been open. */
+  speech?: Speaking;
   links: VoiceLink[];
 };
 /** `build` is the page the server serves now, or '' in development. Only protocol determines compatibility. */
@@ -397,6 +429,7 @@ export type Device = {
 export type ClientMsg =
   | ({ t: 'fps'; match: number } & FrameRates & Drawing & FrameDetail)
   | ({ t: 'device'; match: number } & Device) // as their FPS start to be counted, and again with what a 3D game draws on
+  | { t: 'trim'; id: number; db: number } // admin: how much louder someone is for everyone in the voice call: see TRIM
   | { t: 'tune'; id: number; o: Tune } // admin: render switches for someone in the match, replacing any set before
   | ({ t: 'voice' } & VoiceState) // every few seconds in the voice call
   | ({ t: 'checked' } & Checked) // on entering a room with a code, and as it changes

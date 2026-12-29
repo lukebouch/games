@@ -44,7 +44,7 @@ const room = (o: Partial<RoomView> = {}): RoomView => ({
   phase: 'pick',
   game: '',
   settings: {},
-  roomSettings: { proximity: 1, carry: 30, radio: 1 },
+  roomSettings: { proximity: 1, carry: 30, radio: 1, leveling: 1 },
   host: 1,
   players: [person(1), person(2)],
   spectators: 0,

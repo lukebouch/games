@@ -1,7 +1,9 @@
 // The voice call of a room: who may be in it, who lets them in, and what each is sent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Room } from '../server/room.ts';
+import { MOST } from '../server/connection.ts';
+import { read } from '../server/messages.ts';
+import { Room, type Player } from '../server/room.ts';
 import { setup } from './rooms.ts';
 
 test('everyone let into the call is given the relay, and each new login for it', () => {
@@ -221,4 +223,95 @@ test('a new host takes over answering, nobody gets in while there is none, and t
     seen(2).players.map(p => p.asking),
     [undefined, undefined, undefined],
   );
+});
+
+test('how the call goes for someone is only kept for the call they are in', () => {
+  const {
+    room,
+    ps: [a],
+  } = setup(1);
+  room.call(a, true, false);
+  a.line = { call: a.voice!, mic: true, silent: false, held: false, relay: false, links: [] };
+  assert.equal(room.reading(a).line, a.line);
+  room.call(a, false, false);
+  assert.equal(room.reading(a).line, undefined);
+  room.call(a, true, false);
+  assert.equal(room.reading(a).line, undefined);
+});
+
+test('only an admin turns someone up or down for everyone, and it holds if they leave and come back', () => {
+  const {
+    room,
+    ps: [a, b, c],
+    seen,
+    run,
+  } = setup(3);
+  const trim = () => (run(0.1), seen(2).players.find(p => p.name === b.name)?.trim);
+  b.voice = 1;
+  room.trim(a, b.id, -6);
+  assert.equal(trim(), undefined, 'the host isn’t enough');
+  c.admin = true;
+  room.trim(c, a.id, -6);
+  assert.equal(room.reading(a).trim, 0, 'not in the call');
+  room.trim(c, b.id, -6);
+  assert.equal(trim(), -6);
+  assert.ok(room.help(b.id, { do: 'trim', db: -9 }), 'as from the admin page');
+  assert.equal(trim(), -9);
+  assert.equal(Room.restore(room.save(), []).players[1].trim, -9);
+  Object.assign(b, { connected: false });
+  run(16);
+  assert.equal(room.players.length, 2);
+  const back = room.join(b.name, b.token, () => {}) as Player;
+  assert.notEqual(back.id, b.id);
+  room.call(back, true, false);
+  room.help(back.id, { do: 'letin' });
+  assert.equal(trim(), -9);
+  for (const db of [-99, 99, 1.5, '3']) assert.equal(read(JSON.stringify({ t: 'trim', id: 1, db })), null);
+});
+
+test('everyone is told how much to even someone out by, but only for the call they are in', () => {
+  const {
+    room,
+    ps: [a],
+    seen,
+    run,
+  } = setup(2);
+  const auto = () => (run(0.1), seen(1).players[0].auto);
+  const says = (call: number, by?: number) =>
+    room.sounds(a, {
+      call,
+      mic: true,
+      silent: false,
+      held: false,
+      relay: false,
+      links: [],
+      speech: { noise: -60, auto: by },
+    });
+  room.call(a, true, false);
+  says(a.voice! + 1, -5);
+  assert.equal(auto(), undefined);
+  says(a.voice!, -5);
+  assert.equal(auto(), -5);
+  says(a.voice!);
+  assert.equal(auto(), -5, 'after a reload, until they have talked enough again');
+  says(a.voice!, 0);
+  assert.equal(auto(), undefined);
+});
+
+test('what a page says of a full call is short enough to be taken', () => {
+  const links = Array.from({ length: 23 }, (_, i) => [1000 + i, 1, 'rr', 12_345, 12.3, 1, 100]);
+  const speech = { noise: -80, now: -26, loud: -26, auto: -12 };
+  const text = JSON.stringify({
+    t: 'voice',
+    call: 1234,
+    mic: true,
+    silent: false,
+    held: false,
+    relay: true,
+    speech,
+    links,
+  });
+  assert.ok(text.length <= MOST, `${text.length} characters`);
+  assert.ok(read(text));
+  assert.equal(read(text.replace('"rr"', '"<b>"')), null);
 });

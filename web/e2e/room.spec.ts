@@ -499,7 +499,7 @@ test('room settings hold from game to game and into the next room, and only the 
     return g.page.locator('#roomsettings');
   };
   const box = await open(host);
-  await expect(box.locator('select')).toHaveCount(3);
+  await expect(box.locator('select')).toHaveCount(4);
   await box.getByLabel('Voices carry').selectOption({ label: 'Far' });
   const theirs = await open(guest);
   await expect(theirs).toContainText('Only Host can change them.');
@@ -507,13 +507,13 @@ test('room settings hold from game to game and into the next room, and only the 
   await expect(theirs.getByLabel('Voices carry')).toBeDisabled();
   await box.getByLabel('Proximity chat').selectOption({ label: 'Off' });
   // What only matters with it on goes, on both screens.
-  for (const b of [box, theirs]) await expect(b.locator('select')).toHaveCount(1);
+  for (const b of [box, theirs]) await expect(b.locator('select')).toHaveCount(2);
   await box.getByRole('button', { name: 'Done' }).click();
   await pick(host, 'Paintball');
-  await expect.poll(() => guest.room!.roomSettings).toEqual({ proximity: 0, carry: 50, radio: 1 });
+  await expect.poll(() => guest.room!.roomSettings).toEqual({ proximity: 0, carry: 50, radio: 1, leveling: 1 });
   await host.page.locator('#leave').click();
   await create(host);
-  await expect.poll(() => host.room!.roomSettings).toEqual({ proximity: 0, carry: 50, radio: 1 });
+  await expect.poll(() => host.room!.roomSettings).toEqual({ proximity: 0, carry: 50, radio: 1, leveling: 1 });
 });
 
 test('Paintball asks for the mode first, and shows only the settings that apply to it', async ({ visit }) => {

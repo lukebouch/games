@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks';
 import type { Reading, RoomSummary } from '../../monitor.ts';
 import { MAX_SAY, type Help } from '../../protocol.ts';
+import { giveHelp } from './help.ts';
 import { issuesIn, type Issue } from '../checks.ts';
 import { Section } from './ui.tsx';
 
@@ -20,18 +21,7 @@ export function HelpPlayer({ room, p }: { room: RoomSummary; p: Reading }) {
 
   const help = async (h: Help, done: string) => {
     wait(true);
-    let ok = false;
-    try {
-      const res = await fetch(`/admin/api/rooms/${room.code}/players/${p.id}/help`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-admin-action': 'help' },
-        body: JSON.stringify({ instance: room.instance, help: h }),
-      });
-      if (res.status === 401) location.reload();
-      ok = res.ok;
-    } catch {
-      /* said below */
-    }
+    const ok = await giveHelp(room, p.id, h);
     wait(false);
     fail(!ok);
     tell(ok ? done : 'That didn’t work. Check that they’re still connected and try again.');

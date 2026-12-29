@@ -443,12 +443,13 @@ function tell(room: Room, player: Player, message: Message) {
       return room.fps(player, message.match, message);
     case 'device':
       return room.device(player, message.match, message);
+    case 'trim':
+      return room.trim(player, message.id, message.db);
     case 'tune':
       return room.tune(player, message.id, message.o);
     case 'voice': {
       const { t: _, ...state } = message;
-      player.line = state; // for an admin to see, and nobody else
-      return;
+      return room.sounds(player, state);
     }
     case 'checked': {
       const { t: _, ...found } = message;

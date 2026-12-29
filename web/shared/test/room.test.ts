@@ -15,9 +15,7 @@ import {
   type ServerMsg,
   type Setting,
 } from '../protocol.ts';
-import { MOST } from '../server/connection.ts';
 import type { Match } from '../server/match.ts';
-import { read } from '../server/messages.ts';
 import { Room, type Player } from '../server/room.ts';
 import { Fake, fake, setup, views } from './rooms.ts';
 
@@ -122,7 +120,7 @@ test('the room’s own settings hold from game to game, a match included, and on
   } = setup(2);
   room.configureRoom(b, 'radio', 0);
   room.configureRoom(a, 'proximity', 0);
-  assert.deepEqual(room.roomSettings, { proximity: 0, carry: 30, radio: 1 });
+  assert.deepEqual(room.roomSettings, { proximity: 0, carry: 30, radio: 1, leveling: 1 });
   for (const [k, v] of [
     ['carry', 9],
     ['carry', '15'],
@@ -138,7 +136,7 @@ test('the room’s own settings hold from game to game, a match included, and on
   assert.deepEqual(match().calls, [], 'no game is told');
   room.toSetup(a);
   room.pick(a, 'duo');
-  assert.deepEqual(room.roomSettings, { proximity: 0, carry: 50, radio: 1 });
+  assert.deepEqual(room.roomSettings, { proximity: 0, carry: 50, radio: 1, leveling: 1 });
 });
 
 test('a setting applies by what those it goes by are set to, and one that doesn’t apply never limits how many fit', () => {
@@ -709,26 +707,4 @@ test('someone is idle 20 minutes after they last did anything, and never if thei
   assert.deepEqual([room.idle(a), room.idle(b)], [true, false]);
   room.idled(a, 0);
   assert.equal(room.idle(a), false);
-});
-
-test('how the call goes for someone is only kept for the call they are in', () => {
-  const {
-    room,
-    ps: [a],
-  } = setup(1);
-  room.call(a, true, false);
-  a.line = { call: a.voice!, mic: true, silent: false, held: false, relay: false, links: [] };
-  assert.equal(room.reading(a).line, a.line);
-  room.call(a, false, false);
-  assert.equal(room.reading(a).line, undefined);
-  room.call(a, true, false);
-  assert.equal(room.reading(a).line, undefined);
-});
-
-test('what a page says of a full call is short enough to be taken', () => {
-  const links = Array.from({ length: 23 }, (_, i) => [1000 + i, 1, 'rr', 12_345, 12.3, 1]);
-  const text = JSON.stringify({ t: 'voice', call: 1234, mic: true, silent: false, held: false, relay: true, links });
-  assert.ok(text.length <= MOST, `${text.length} characters`);
-  assert.ok(read(text));
-  assert.equal(read(text.replace('"rr"', '"<b>"')), null);
 });

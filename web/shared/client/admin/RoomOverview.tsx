@@ -3,6 +3,7 @@ import { highLatency, slowFrames } from '../../monitor.ts';
 import type { MatchSummary, RoomDetail, RoomSummary } from '../../monitor.ts';
 import { Matches } from './Archive.tsx';
 import { RoomCall } from './VoiceCall.tsx';
+import { VoiceLevels } from './VoiceLevels.tsx';
 import { IssueList } from './Issues.tsx';
 import { MarkIssue } from './Mark.tsx';
 import { LiveLog } from './LiveLog.tsx';
@@ -204,6 +205,7 @@ export function RoomOverview({ room, detail, data, files, refresh }: RoomProps &
         <a href="#players">Players</a>
         {!!issues.length && <a href="#issues">Issues ({issues.length})</a>}
         {!isQuick(room) && <a href="#voice">Voice call</a>}
+        {detail.players.some(p => p.voice) && <a href="#levels">Voice levels</a>}
         <a href="#performance">Performance</a>
         {!!detail.changes.length && <a href="#activity">Activity</a>}
         {!!logs.length && <a href="#matches">Match logs</a>}
@@ -219,6 +221,9 @@ export function RoomOverview({ room, detail, data, files, refresh }: RoomProps &
         <Scoreboard room={room} detail={detail} />
       </Section>
       {!isQuick(room) && <RoomCall room={room} detail={detail} />}
+      {!isQuick(room) && (
+        <VoiceLevels room={room} players={detail.players} points={data.samples} evened={detail.evened} />
+      )}
       {!!issues.length && (
         <div id="issues">
           <Section

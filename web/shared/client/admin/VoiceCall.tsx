@@ -1,6 +1,7 @@
 // The voice call, for the room and for one player in it.
-import type { Reading, RoomDetail, RoomSummary } from '../../monitor.ts';
-import { flow, overall, pairsOf, troubles, wayOf } from './call.ts';
+import type { Reading, RoomDetail, RoomPoint, RoomSummary } from '../../monitor.ts';
+import { flow, levelFor, overall, pairsOf, troubles, wayOf } from './call.ts';
+import { SpeechCharts, TrimPlayer, speechFacts } from './VoiceLevels.tsx';
 import { playerPath } from './routes.ts';
 import { Empty, Facts, Next, Section } from './ui.tsx';
 
@@ -51,10 +52,26 @@ export function RoomCall({ room, detail }: { room: RoomSummary; detail: RoomDeta
 }
 
 /** One player's side of the call, with each other person in it. */
-export function PlayerCall({ p, players }: { p: Reading; players: Reading[] }) {
+export function PlayerCall({
+  room,
+  p,
+  players,
+  points,
+}: {
+  room: RoomSummary;
+  p: Reading;
+  players: Reading[];
+  points: RoomPoint[];
+}) {
   if (!p.voice) return null;
   const pairs = pairsOf(p, players);
   const wrong = troubles(p, players);
+  const { average, noise, auto } = speechFacts(p);
+  const turned = (listener: Reading['id'], by: number) => {
+    const who = players.find(o => o.id === listener);
+    const level = who && levelFor(who, by);
+    return level !== undefined && level < 100 && ` · turned down to ${level}%`;
+  };
   return (
     <Section id="voice" title="Voice call">
       {wrong.map(t => (
@@ -62,6 +79,14 @@ export function PlayerCall({ p, players }: { p: Reading; players: Reading[] }) {
           {t}
         </p>
       ))}
+      <Facts
+        items={{
+          'For everyone': <TrimPlayer room={room} p={p} />,
+          'Talks at, on average': average,
+          'Background noise': noise,
+          'Evened to': auto,
+        }}
+      />
       <div class="sheet call-list">
         {pairs.map(x => (
           <div key={x.other.id}>
@@ -69,9 +94,11 @@ export function PlayerCall({ p, players }: { p: Reading; players: Reading[] }) {
               <b>{x.other.name}</b>
               <small>
                 Hears {x.other.name}: {flow(x.hears)}
+                {turned(p.id, x.other.id)}
               </small>
               <small>
                 Heard by {x.other.name}: {flow(x.heard)}
+                {turned(x.other.id, p.id)}
               </small>
             </span>
             <strong class={wayOf(x) === 'Not connected' ? 'error' : undefined}>{wayOf(x)}</strong>
@@ -79,6 +106,8 @@ export function PlayerCall({ p, players }: { p: Reading; players: Reading[] }) {
         ))}
         {!pairs.length && <Empty>Nobody else is in the call.</Empty>}
       </div>
+      <h3>Volume over time</h3>
+      <SpeechCharts callers={[p]} points={points} />
     </Section>
   );
 }

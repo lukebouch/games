@@ -198,6 +198,36 @@ test('holding a fragile load against the same wall charges one impact',()=>{
   const hits=run(160,{dx:1});
   assert.equal(hits.filter(e=>e.e==='thud').length,1);
 });
+test('holding a fragile load in a corner charges one impact a wall, and coming back later another',()=>{
+  const { h,i,m,run }=setup('lamp');
+  m.x=4.35;
+  h.panels.push({x0:7,x1:7.1,y0:0,y1:12,z0:0,z1:2.4,kind:'brick'},{x0:0,x1:12,y0:8,y1:8.1,z0:0,z1:2.4,kind:'brick'});
+  run(1,{grab:true});
+  const thuds=(hits:P.Hit[])=>hits.filter(e=>e.e==='thud').length;
+  const first=thuds(run(240,{dx:1,dy:1})), { hp }=i;
+  assert.ok(first>=1 && first<=3,`${first} impacts`);
+  assert.ok(hp>30,`${hp} left`);
+  run(40,{dx:-1,dy:-1});
+  assert.ok(thuds(run(120,{dx:1,dy:1}))>=1);
+});
+test('however a light load is taken hold of and turned, nobody slides about and everyone goes where they steer',()=>{
+  for (const kind of ['rug','mattress','tv','chair'] as const) for (let n=0;n<16;n++) for (let f=0;f<8;f++) for (const turns of [0,1,2]) {
+    const { i,m,w,run }=setup(kind), { l,d }=dims(i), where=`${kind} ${n} ${f} ${turns}`;
+    w.items[0].x=15; w.items[0].y=9;
+    const a=n*Math.PI/8, c=Math.cos(a), s=Math.sin(a);
+    const flat=d*Math.abs(c)>l*Math.abs(s), k=flat ? l/2/Math.abs(c) : d/2/Math.abs(s);
+    m.x=15+c*k+(flat ? .45*Math.sign(c) : 0); m.y=9+s*k+(flat ? 0 : .45*Math.sign(s)); m.face=f*Math.PI/4;
+    run(1,{grab:true});
+    if (!m.hold) continue;
+    for (let j=0;j<turns;j++) { run(1,{turn:1}); run(1); }
+    run(45);
+    const { x,y }=m;
+    run(30);
+    assert.ok(Math.hypot(m.x-x,m.y-y)<.02,`${where} slid ${Math.hypot(m.x-x,m.y-y)}`);
+    run(40,{dx:-1});
+    assert.ok(m.hold && x-m.x>1.5 && Math.abs(m.y-y)<.2,`${where} went ${m.x-x}, ${m.y-y}`);
+  }
+});
 
 import { route, heightAt } from './house.ts';
 import { HOUSES } from './houses/index.ts';

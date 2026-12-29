@@ -8,7 +8,8 @@ type Body = Point & { id: number; z: number; vx: number; vy: number; vz: number;
 export type Mover = Body & Control & {
   color: number; face: number; hold: number; hx: number; hy: number; wind: number; flat: number; rest: number; cab: boolean; lock: number; wet: number; twist: number; shove: number;
 };
-export type Item = Body & { kind: number; a: number; w: number; hp: number; stuck: number; asleep: boolean; wet: number; by: number; quiet: number; cool: number; against: number; jam: number; jx: number; jy: number; tries: number; boost: number; toppled: boolean };
+// bumps is how much longer a touch of each surface or thing counts as the same bump. The server alone keeps it.
+export type Item = Body & { bumps?: Record<number,number>; kind: number; a: number; w: number; hp: number; stuck: number; asleep: boolean; wet: number; by: number; quiet: number; jam: number; jx: number; jy: number; tries: number; boost: number; toppled: boolean };
 export type Pet = Point & {
   kind: House['pet']; z: number; vx: number; vy: number; face: number; mood: 'sleep' | 'run' | 'held' | 'chase' | 'rest';
   by: number; timer: number; hold: number;
@@ -31,7 +32,7 @@ export const newMover = (id: number, color: number, x: number, y: number, z = 0)
   ...body(id, x, y, z), ...IDLE, color, face: -Math.PI / 2, hold: 0, hx: 0, hy: 0, wind: 0, flat: 0, rest: 0, cab: false, lock: 0, wet: 0, twist: 0, shove: 0,
 });
 export const newItem = (id: number, kind: number, x: number, y: number, z = 0, a = 0): Item => ({
-  ...body(id, x, y, z), kind, a, w: 0, hp: 100, stuck: 0, asleep: true, wet: 0, by: 0, quiet: 0, cool: 0, against: 0, jam: 0, jx: x, jy: y, tries: 0, boost: 0, toppled: false,
+  ...body(id, x, y, z), kind, a, w: 0, hp: 100, stuck: 0, asleep: true, wet: 0, by: 0, quiet: 0, jam: 0, jx: x, jy: y, tries: 0, boost: 0, toppled: false,
 });
 export const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const cos = Math.cos, sin = Math.sin, abs = Math.abs, max = Math.max, min = Math.min;
@@ -125,12 +126,14 @@ function flat(m: Mover, hits: Hit[]) {
   hits.push({ e:'flat', id:m.id, item:m.hold, x:m.x, y:m.y });
   drop(m,hits); m.flat = FLAT;
 }
+// Seconds without touching something before touching it again is another bump.
+const BUMP = .22;
 function hurt(i: Item, speed: number, hits: Hit[], e: 'thud' | 'fall' = 'thud', against = 0) {
-  if (i.cool && e === 'thud' && against === i.against) { i.cool = .22; return; }
+  const bumps = i.bumps ??= {};
+  if (e === 'thud' && bumps[against]) { bumps[against] = BUMP; return; }
   if (speed < .8) return;
-  i.against = against;
   const k = spec(i);
-  i.cool = .22;
+  if (e === 'thud') bumps[against] = BUMP;
   hits.push({ e, speed, item:i.id, id:i.by, x:i.x, y:i.y });
   i.hp = max(0,i.hp - Math.round(max(0,speed-k.tough)*k.frail));
   if (k.name === 'wardrobe' && speed > 6) i.toppled = true;
@@ -138,7 +141,7 @@ function hurt(i: Item, speed: number, hits: Hit[], e: 'thud' | 'fall' = 'thud', 
 function impact(w: World, h: House, c: Contact, hits: Hit[], predict: boolean) {
   const { a,b,speed } = c, i = a.i, m = a.m, n = b.panel, p = h.panels[n];
   const against = b.i?.id ?? -1-n;
-  if (p && p.kind !== 'brick' && p.kind !== 'riser' && !(i?.cool && i.against===against || m?.rest)) {
+  if (p && p.kind !== 'brick' && p.kind !== 'riser' && !(i?.bumps?.[against] || m?.rest)) {
     const momentum = speed * (i ? spec(i).mass : 2);
     const paper = w.mods.note === 'paper';
     const count = p.kind === 'window' ? +(speed >= 1.4) :
@@ -244,7 +247,7 @@ function controls(w: World, h: House, read: (id:number)=>Control, dt: number, hi
       hits.push({ e:'heave', id:m.id, item:i?.id ?? 0, x:m.x,y:m.y,n });
       if (i) {
         let a = dx || dy ? Math.atan2(dy,dx) : Math.atan2(i.y-m.y,i.x-m.x);
-        i.by = m.id; i.boost = .24; i.cool = 0;
+        i.by = m.id; i.boost = .24; delete i.bumps;
         if (!predict && i.stuck && (hands.length===1 ? ++i.tries>=2 : n===hands.length)) a = escape(i,w,h,hands,hits) ?? a;
         const v = i.stuck ? 0 : 5.6+2.4*(n-1);
         i.vx = cos(a)*v; i.vy = sin(a)*v;
@@ -261,15 +264,29 @@ function walls(h: House,w: World) {
   return housePanels(h,w.truck.x).map((p,n)=>shape(body(0,(p.x0+p.x1)/2,(p.y0+p.y1)/2,p.z0),(p.x1-p.x0)/2,(p.y1-p.y0)/2,p.z1,0,undefined,undefined,n));
 }
 
+// Where whoever holds a light item alone stands, in the item's own frame: an arm's length back from their hands, and
+// clear of it however they took hold or turned it. Any overlap and the item would shove them along for good.
+function stand(m: Mover, q: Shape) {
+  let x = m.hx-.45*cos(m.twist), y = m.hy+.45*sin(m.twist);
+  const u = q.u+RADIUS+.02, v = q.v+RADIUS+.02;
+  if (abs(x)<u && abs(y)<v) {
+    // Out by the side their hands are on.
+    if (q.u-abs(m.hx) < q.v-abs(m.hy)) x = m.hx<0 ? -u : u;
+    else y = m.hy<0 ? -v : v;
+  }
+  return { x,y };
+}
 // A hand drives the velocity of its own attachment point. The lever arm lets the far end lag behind.
 function pin(m: Mover, q: Shape, weld: boolean, hits: Hit[]) {
   const i = q.i!, c = q.c, s = q.s;
-  const x = m.hx*c-m.hy*s, y = m.hx*s+m.hy*c;
+  let x = m.hx*c-m.hy*s, y = m.hx*s+m.hy*c;
   let dx = m.x-i.x-x, dy = m.y-i.y-y;
   const d = Math.hypot(dx,dy);
   if (d > GRIP+RADIUS+.1 || abs(i.z-m.z)>1.7) { drop(m,hits); return; }
   if (weld) {
-    dx += .45*cos(m.face); dy += .45*sin(m.face);
+    const p = stand(m,q);
+    x = p.x*c-p.y*s; y = p.x*s+p.y*c;
+    dx = m.x-i.x-x; dy = m.y-i.y-y;
     i.w = clamp(12*turn(m.face+m.twist-i.a),-7,7);
   } else {
     const f = 1-.44/max(.01,d);
@@ -359,7 +376,8 @@ export function step(w: World,h: House,control: (id:number)=>Control,dt: number,
     }
     if ('cab' in b && b.cab || tr.go && b.aboard) continue;
     if ('kind' in b) {
-      b.cool = max(0,b.cool-dt); b.boost = max(0,b.boost-dt);
+      for (const n of Object.keys(b.bumps ?? {}).map(Number)) if ((b.bumps![n]!-=dt)<=0) delete b.bumps![n];
+      b.boost = max(0,b.boost-dt);
       if (b.vx || b.vy || b.vz || b.w || hands.has(b.id) || b.aboard && spec(b).small ||
         (b.asleep && (abs(b.z-heightAt(h,b.x,b.y,tr.x))>.01 || groundAt(h,b.x,b.y)?.kind==='water' ||
           spec(b).wheels && (groundAt(h,b.x,b.y)?.z2!==undefined || inside(truck(h,tr.x).ramp,b.x,b.y))))) b.asleep = false;

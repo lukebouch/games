@@ -332,7 +332,7 @@ export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
   viewFor(id:number):G.Own { return {ack:this.box(id)?.ack ?? 0}; }
   view():G.View {
     const {name:phase,left}=this.phase, w=this.world, {worth,loaded,total,damage}=pay(w,this.damage,this.pet,this.seconds);
-    const world={movers:w.movers.map(m=>tidy(m)),items:w.items.map(i=>tidy(i)),pet:w.pet && tidy(w.pet),panels:w.panels.slice(),mods:tidy(w.mods),truck:tidy(w.truck)};
+    const world={movers:w.movers.map(m=>tidy(m)),items:w.items.map(({bumps:_,...i})=>tidy(i)),pet:w.pet && tidy(w.pet),panels:w.panels.slice(),mods:tidy(w.mods),truck:tidy(w.truck)};
     return {time:this.time,clock:this.ctx.music.now(),phase,left,house:this.house,world,events:this.events.take(),
       worth,loaded,total:this.invoice?.total ?? total,damage,pet:this.pet,keys:this.keys,driver:this.driver,countdown:this.countdown,invoice:this.invoice};
   }

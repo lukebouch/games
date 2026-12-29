@@ -53,7 +53,7 @@ export class Camera {
     // The last ball out of the Sniper is watched through the scope until it lands, and the reload is under way
     // meanwhile.
     const stays = eyes.staying(dt, !!m && input.zoom && item === SNIPER, SNIPE_FOR, this.snipes);
-    const ready = !!m && (!m.reload || stays) && !m.swing && m.gun === item && !m.down;
+    const ready = !!m && (!m.reload || stays) && m.gun === item && !m.down;
     const up = !!m && input.zoom && (item === THERMAL || ready) && match.view.phase !== 'over';
     eyes.raise(dt, up, item);
     const most = item === THERMAL ? THERMAL_ZOOM : specOf(m?.gun ?? RIFLE).zoom;

@@ -81,7 +81,7 @@ export abstract class Barrage<
   readonly marks: Marks<Paint<Odd>>;
   protected readonly m: Range<P, Gun, Odd>;
   private readonly rules: BarrageRules;
-  protected ballId = 0;
+  private ballId = 0;
   private gearId = 0;
   constructor(m: Range<P, Gun, Odd>, rules: BarrageRules) {
     this.m = m;
@@ -123,7 +123,7 @@ export abstract class Barrage<
     return this.m.teams && o.team === p.team;
   }
   /** Whose colour their paint is: their side's, or without sides their own. */
-  protected colourOf(p: P) {
+  private colourOf(p: P) {
     return this.m.teams ? p.team : p.color;
   }
   /** Sentries of someone's side. */

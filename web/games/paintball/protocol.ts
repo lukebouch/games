@@ -5,7 +5,7 @@ import type * as Match from '../../engine/match/events.ts';
 import { wireOf, type Packed as PackedView } from '../../engine/match/wire.ts';
 import type { Body, Weapon } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { LEVELS, MACHINE, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, PISTOL, SNIPER, RIFLE, type Gun, type Item, type Shooter } from './rules.ts';
 
 export * from '../../engine/control.ts';
 export { ALIVE, AWAY, CROUCHED, SHIELDED } from '../../engine/match/states.ts';
@@ -18,8 +18,8 @@ export { keptUp } from '../../engine/match/wire.ts';
  * their gun, in Capture the Flag. ITEM is what that is: not a press, so that a lost control can't lose a choice. ZOOM
  * is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT
  * while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each
- * for how bright the flashlight and the gun's light are, of LEVELS. BRUSH starts a swipe of the paintbrush, whatever is
- * in hand.
+ * for how bright the flashlight and the gun's light are, of LEVELS. SLOSH throws their bucket of paint, whatever is in
+ * hand.
  */
 export const FIRE = 4;
 export const RELOAD = 8;
@@ -31,7 +31,7 @@ export const BRIGHT = 57344;
 export const GUN_LIGHT = 65536;
 export const GUN_BRIGHT = 917504;
 export const DROP = 1048576;
-export const BRUSH = 2097152;
+export const SLOSH = 2097152;
 export const holding = (item: Item) => item << 4;
 export const itemOf = (k: { b: number }) => ((k.b >> 4) & 7) as Item;
 export const bright = (level: number) => (level << 13) & BRIGHT;
@@ -55,7 +55,7 @@ export type Phase = 'ready' | 'play' | 'switch' | 'over';
  * Rifle. SHINING is their flashlight being on, GUNLIT the light on the gun they
  * look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE
  * and GUN_GLARE are three bits each for how bright those lights are. The rest are the engine's
- * (engine/match/states.ts).
+ * (engine/match/states.ts). SLOSHING is swinging their bucket.
  */
 const SNIPING = 512;
 export const RESPAWNING = 1024;
@@ -66,6 +66,7 @@ const PISTOLING = 16384;
 export const GUNLIT = 32768;
 export const GLARE = 458752;
 export const GUN_GLARE = 3670016;
+export const SLOSHING = 4194304;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => (level << 16) & GLARE;
@@ -91,16 +92,13 @@ export type PlayerView = Match.PlayerView & {
   /** Their match rank, left out at 1. It shows on what they wear. */
   rank?: number;
 };
-export type BallView = Match.BallView<Gun>;
+export type BallView = Match.BallView<Shooter>;
 export type Paint = Match.Paint;
 export type Splat = {
   by: number;
   on: number;
   /** Caught outside Elimination's ring, so `by` is themselves. */
   ring?: 1;
-  /** By paintbrush, and from behind. */
-  brush?: 1;
-  behind?: 1;
 };
 /**
  * How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, away too long, or
@@ -110,15 +108,13 @@ export type Fate = 'splat' | 'ring' | 'away' | 'late';
 
 /** Each has an `id` one higher than the one before, over the whole match. Ignore any id not above the highest seen. */
 export type GameEvent = { id: number } & (
-  | Match.FightEvent<Gun>
+  | Match.FightEvent<Shooter>
   | Match.LifeEvent<Splat>
   /**
    * Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base
-   * or friendly fire rules stopped it counting. With `brush` it was a paintbrush, and there is no ball.
+   * or friendly fire rules stopped it counting.
    */
-  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1; brush?: 1 }
-  /** Someone started a swipe of their paintbrush. */
-  | { e: 'swipe'; by: number; at: Vec }
+  | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }
   /** Something happened to team `of`'s flag. `by` is 0 if it went home by itself. */
   | { e: 'flag'; of: 0 | 1; by: number; did: FlagDid }
   /** The hill changed hands (see Hill.by). */

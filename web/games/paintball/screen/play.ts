@@ -38,15 +38,15 @@ import { lighting } from '../lighting.ts';
 import { colorOf } from '../look.ts';
 import { daylightUrl } from '../maps/daylight.ts';
 import { songOf } from '../music.ts';
+import { swingOf } from '../physics.ts';
 import { Predictor } from '../predict.ts';
-import { GLARE, GUN_BITS, GUN_GLARE, LIT, RESPAWNING, UNARMED, gunBits, gunOf } from '../protocol.ts';
+import { GLARE, GUN_BITS, GUN_GLARE, LIT, RESPAWNING, SLOSHING, UNARMED, gunBits, gunOf } from '../protocol.ts';
 import type { Own, PlayerView, View } from '../protocol.ts';
 import { radiusOf } from '../ring.ts';
 import { BEHIND, EXPLORE, GUESS_AHEAD, TEAM_COLORS, isFlag, isNight, played, specOf, type Settings } from '../rules.ts';
 import type { Input as Sent } from '../wire.ts';
 import { Benchmark } from './benchmark.ts';
 import { toldOf } from './broadcast.ts';
-import { Brushes } from './brushes.ts';
 import { Camera } from './camera.ts';
 import { Cards } from './cards.ts';
 import { Cover, cornerButtons } from './cover.ts';
@@ -70,7 +70,7 @@ import { Visit } from './visit.ts';
 /** In the open air by night. */
 const NIGHT_AIR: Light = [0.07, 0.07, 0.07, 1];
 /** What of PlayerView's `f` your own browser knows better. */
-const MINE = CROUCHED | GROUNDED | CLIMBING | GUN_BITS | UNARMED | LIT | GLARE | GUN_GLARE;
+const MINE = CROUCHED | GROUNDED | CLIMBING | GUN_BITS | UNARMED | SLOSHING | LIT | GLARE | GUN_GLARE;
 
 export class Play {
   readonly ctx: Context<Settings, Sent>;
@@ -118,7 +118,6 @@ export class Play {
   readonly ears: Ears;
   readonly spray: Spray;
   readonly shots: Shots;
-  readonly brushes = new Brushes(this);
   readonly countdown: Countdown;
   readonly teacher: Teacher;
 
@@ -170,7 +169,7 @@ export class Play {
     });
     this.zones = {
       ...touchZones('pb-touch'),
-      brush: touchZone('pb-touch', 'brush', 'Swipe your paintbrush', 'Brush'),
+      slosh: touchZone('pb-touch', 'slosh', 'Slosh your bucket', 'Slosh'),
       ...(this.drops ? { drop: touchZone('pb-touch', 'drop', 'Drop your gun', 'Drop') } : {}),
     };
     this.onlooker = new Onlooker<PlayerView>(this);
@@ -256,6 +255,7 @@ export class Play {
       (m.climb ? CLIMBING : 0) |
       gunBits(m.gun) |
       (m.down ? UNARMED : 0) |
+      (swingOf(m) >= 0 ? SLOSHING : 0) |
       (this.night ? this.dark.mine : 0)
     );
   }
@@ -310,7 +310,6 @@ export class Play {
     const past = lerp(a.time, b.time, f);
     if (rails.move(match.world.coaster, ahead.me?.ride, between.part, past, dt, input)) feel.climb.reset();
     this.bodies.move(now, dt);
-    this.brushes.frame(dt);
     this.bells.frame();
     this.camera.frame(now, dt);
     this.benchmark.frame();

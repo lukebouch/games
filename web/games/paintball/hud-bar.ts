@@ -7,7 +7,13 @@ type Slot = { item: Item; key: number; name: string; n: number | null; on: boole
 /** Their match rank, and the match points they have toward the one after. */
 type Rank = { n: number; points: number };
 /** `light` is whether theirs is on, or null by day. */
-export type Bar = { slots: Slot[]; light: boolean | null; rank: Rank | null };
+export type Bar = {
+  /** Whether their bucket is full, and what throws it. */
+  bucket: { full: boolean; key: string };
+  slots: Slot[];
+  light: boolean | null;
+  rank: Rank | null;
+};
 
 /** `use` is told which item, or the light, was tapped. */
 export const drawBar = (use: (i: Item | 'light') => void) => (m: Bar) => [
@@ -20,6 +26,7 @@ export const drawBar = (use: (i: Item | 'light') => void) => (m: Bar) => [
       s.n ? h('b', null, `×${s.n}`) : null,
     ),
   ),
+  h('div', { key: 'bucket', class: `bucket${m.bucket.full ? '' : ' none'}` }, h('kbd', null, m.bucket.key), 'Bucket'),
   m.light !== null &&
     h(
       'div',

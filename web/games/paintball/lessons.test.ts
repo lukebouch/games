@@ -19,6 +19,7 @@ const NOW: Now = {
   sentries: 0,
   room: true,
   near: null,
+  close: false,
   onHill: false,
   contested: false,
 };
@@ -54,6 +55,12 @@ test('what can’t be done now is passed over', () => {
   assert.equal(up(['move', 'fire', 'reload', 'zoom']), null);
   assert.equal(up(['move'], { safe: true }), 'zoom');
   assert.equal(up(['move'], { item: G.THERMAL }), null);
+});
+
+test('the bucket comes up only while someone is close and paint can leave', () => {
+  assert.equal(up([], { close: true }), 'slosh');
+  assert.equal(up([], { close: true, safe: true }), 'move');
+  assert.equal(up(['slosh'], { close: true }), 'move');
 });
 
 test('only moving is worth hiding how to change guns for', () => {

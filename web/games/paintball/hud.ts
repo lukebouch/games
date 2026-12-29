@@ -50,6 +50,8 @@ export type State = {
   heat: readonly [number, number] | null;
   /** Whether a light of theirs is on, or null by day. */
   light: boolean | null;
+  /** Their bucket is full. */
+  bucket: boolean;
   ammo: number;
   reload: number;
   alive: boolean;
@@ -105,11 +107,10 @@ const drawTop = (m: Top) => {
     h(ScoreAt, { at: 'r', side: m.right }),
   ];
 };
-/** Whether the ring did it, or a brush, and that from behind. */
-type How = { ring: boolean; brush: boolean; behind: boolean };
+/** Whether the ring did it. */
+type How = { ring: boolean };
 const drawLine = ({ key, me, by, on, kind }: Line<How>) => {
-  const did = kind.brush ? ' brushed ' : ' splatted ';
-  const others = on ? [did, h(Name, on), kind.behind && ' from behind. Painted!'] : ' splatted themselves';
+  const others = on ? [' splatted ', h(Name, on)] : ' splatted themselves';
   return h('p', { key, class: me ? 'me' : '' }, h(Name, by), kind.ring ? ' was caught outside the ring' : others);
 };
 
@@ -221,7 +222,7 @@ export class Hud {
         me: s.by === this.myId || s.on === this.myId,
         by: this.who(v, s.by),
         on: s.by === s.on ? null : this.who(v, s.on),
-        kind: { ring: !!s.ring, brush: !!s.brush, behind: !!s.behind },
+        kind: { ring: !!s.ring },
       },
       now,
     );
@@ -307,6 +308,7 @@ export class Hud {
       mine
         ? {
             slots: slotsOf(own.kit ?? { grenades: 0, sentries: 0 }, s.gun, s.item, s.light !== null),
+            bucket: { full: s.bucket, key: device() === 'pad' ? 'RS' : 'X' },
             light: s.light,
             rank: explore ? null : { n: rank.n, points: rank.points - rankStart(rank.n) },
           }
@@ -341,7 +343,7 @@ export class Hud {
 function keyOf(s: State) {
   const watch = s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : '';
   const pick = s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : '';
-  const flags = [s.alive, s.scores, s.safe, s.lift, s.auto].map(Number);
+  const flags = [s.alive, s.bucket, device() === 'pad', s.scores, s.safe, s.lift, s.auto].map(Number);
   return [s.gun, s.item, flags, s.coaster, s.light, s.change, s.bare, s.lesson, s.watching, watch, pick].join('|');
 }
 /** What to tell them to press, the most pressing first. */

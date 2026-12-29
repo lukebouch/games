@@ -119,6 +119,7 @@ export class Overlay {
       thermal: camera.peering,
       heat: dark.heat(),
       light: night ? !!dark.mine : null,
+      bucket: !m?.slosh,
       ammo: m?.ammo ?? 0,
       reload: m?.reload ?? 0,
       hopper: m?.hopper ?? GUNS[RIFLE].hopper,
@@ -140,6 +141,7 @@ export class Overlay {
     const { zones, input, ahead } = this.play;
     zones.duck.classList.toggle('on', input.ducking);
     zones.zoom.classList.toggle('on', input.zoom);
+    zones.slosh.classList.toggle('spent', !!ahead.me?.slosh);
     if (zones.drop) {
       const down = !!ahead.me?.down;
       relabel(zones.drop, down ? 'Pick up' : 'Drop', down ? 'Pick up your gun' : 'Drop your gun');

@@ -1,7 +1,9 @@
 // Watches one match of robots and counts what happens in it.
 import {
+  BUCKET,
   COUNTDOWN,
   CROWDS,
+  SLOSH_FAN,
   START_NADES,
   TEAM_BATTLE,
   TEAM_NAMES,
@@ -12,6 +14,7 @@ import {
   type Crowds,
   type Gun,
   type Settings,
+  type Shooter,
 } from '../rules.ts';
 import type { GameEvent, Vec } from '../protocol.ts';
 import { PaintballMatch, paintball, type Player } from '../match.ts';
@@ -31,7 +34,7 @@ const LOOK = 6;
 const HUNT = 30;
 
 type Life = { start: number; gun: Gun; seen: number; fired: number; shieldEnd: number; trip: number };
-type Ball = { gun: Gun; at: Vec; sentry: boolean; earned: Earned };
+type Ball = { gun: Shooter; at: Vec; sentry: boolean; earned: Earned };
 type EventOf<E extends GameEvent['e']> = Extract<GameEvent, { e: E }>;
 
 /** What is known of someone in the match. */
@@ -143,13 +146,15 @@ export class Watch {
     const { m, t } = this;
     switch (e.e) {
       case 'shot':
-        this.balls.set(e.b, {
-          gun: e.gun as Gun,
-          at: e.at,
-          sentry: !!e.sentry,
-          earned: e.sentry ? this.of(e.by).used.sentry : 'level',
-        });
-        if (e.sentry) return;
+        // Of a slosh only the first ball is told of, and the ids of the rest follow on.
+        for (let i = 0; i < (e.gun === BUCKET ? SLOSH_FAN.n : 1); i++)
+          this.balls.set(e.b + i, {
+            gun: e.gun,
+            at: e.at,
+            sentry: !!e.sentry,
+            earned: e.sentry ? this.of(e.by).used.sentry : 'level',
+          });
+        if (e.sentry || e.gun === BUCKET) return;
         t.shots++;
         this.lastShot = m.ticks;
         return;
@@ -159,9 +164,6 @@ export class Watch {
         return;
       case 'hit':
         return this.struck(e);
-      case 'swipe':
-        t.swipes++;
-        return;
       case 'toss':
         t.tossed++;
         return this.use(e.by, 'grenade');
@@ -196,7 +198,7 @@ export class Watch {
     const { m, t } = this;
     const ball = this.balls.get(e.b);
     if (ball && !ball.sentry) {
-      if (!e.safe) t.hits++;
+      if (!e.safe && ball.gun !== BUCKET) t.hits++;
       const by = m.find(e.by);
       const on = m.find(e.on);
       if (m.teams && by && on && by !== on && by.team === on.team) t.mates++;
@@ -241,11 +243,6 @@ export class Watch {
     t.splats++;
     if (this.lastSplat >= 0) t.gaps.push((m.ticks - this.lastSplat) / SEC);
     this.lastSplat = m.ticks;
-    if (e.brush) {
-      t.brushed++;
-      if (e.behind) t.behind++;
-      return;
-    }
     const ball = hit?.on === e.on ? this.balls.get(hit.ball) : undefined;
     if (!ball) {
       t.other.grenade++;
@@ -255,6 +252,10 @@ export class Watch {
     if (ball.sentry) {
       t.other.sentry++;
       t.splatsBy.sentry[ball.earned]++;
+      return;
+    }
+    if (ball.gun === BUCKET) {
+      t.other.bucket++;
       return;
     }
     const { at } = hit!;

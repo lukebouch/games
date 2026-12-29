@@ -6,7 +6,18 @@ import { TICK } from '../../shared/protocol.ts';
 import type { MatchStats } from '../../shared/server/match.ts';
 import type { PaintballMatch } from './match.ts';
 import type { Player } from './players.ts';
-import { gunBits, mm, PEERING, RESPAWNING, UNARMED, type Own, type PlayerView, type View } from './protocol.ts';
+import { swingOf } from './physics.ts';
+import {
+  gunBits,
+  mm,
+  PEERING,
+  RESPAWNING,
+  SLOSHING,
+  UNARMED,
+  type Own,
+  type PlayerView,
+  type View,
+} from './protocol.ts';
 import { isHill, MODE_NAMES, RING_OUT, specOf, TEAM_NAMES } from './rules.ts';
 
 function bitsOf(p: Player) {
@@ -15,6 +26,7 @@ function bitsOf(p: Player) {
   if (!p.alive) return bits;
   bits |= stateOf(p) | gunBits(p.weapon.gun) | p.shine;
   if (p.weapon.down) bits |= UNARMED;
+  if (swingOf(p.weapon) >= 0) bits |= SLOSHING;
   if (p.peers) bits |= PEERING;
   return bits;
 }

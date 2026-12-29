@@ -3,7 +3,7 @@
 // One JSON object a line, each with `k` for what kind of line it is and `t` for seconds since the match began (the
 // countdown included).
 // The first line says what each kind and field means, so that whoever reads the file needs nothing else.
-import { MODE_NAMES, playSeconds, specOf, ticks } from './rules.ts';
+import { BUCKET, MODE_NAMES, SLOSH_FAN, playSeconds, specOf, ticks } from './rules.ts';
 import type { GameEvent } from './protocol.ts';
 import { MAPS } from './maps/index.ts';
 import { radiusOf } from './ring.ts';
@@ -42,7 +42,6 @@ const LEGEND = {
   out:
     'Someone went out: who splatted whom with what, from how far, how long the one splatted had been in, and what ' +
     'each robot of the two was about just then. In Elimination, or overtime, out is for good.',
-  swipe: 'Someone started a swipe of their paintbrush.',
   toss: 'A grenade thrown.',
   boom: 'A grenade went off.',
   placed: 'A sentry put down.',
@@ -112,7 +111,9 @@ export class Journal {
     switch (e.e) {
       case 'shot':
         this.shots.add(e.by);
-        this.balls.set(e.b, e.sentry ? 'sentry' : specOf(e.gun).name);
+        // Of a slosh only the first ball is told of, and the ids of the rest follow on.
+        if (e.gun === BUCKET) for (let i = 0; i < SLOSH_FAN.n; i++) this.balls.set(e.b + i, 'bucket');
+        else this.balls.set(e.b, e.sentry ? 'sentry' : specOf(e.gun).name);
         return;
       case 'gone':
       case 'ding':
@@ -124,7 +125,7 @@ export class Journal {
         return this.write('back', { id: e.on, at: vec(e.at), ...(p && { gun: this.gun(p) }) });
       }
       case 'hit': {
-        const what = e.brush ? 'brush' : (this.balls.get(e.b) ?? 'grenade');
+        const what = this.balls.get(e.b) ?? 'grenade';
         this.balls.delete(e.b);
         this.hits.set(e.on, what);
         return this.write('hit', { by: e.by, on: e.on, with: what, at: vec(e.at), ...(e.safe && { safe: true }) });
@@ -133,7 +134,6 @@ export class Journal {
         return this.out(e);
       case 'wreck':
         return this.write('wreck', { of: e.of, by: e.by, at: vec(e.at) });
-      case 'swipe':
       case 'toss':
       case 'boom':
       case 'placed':
@@ -163,7 +163,6 @@ export class Journal {
       lasted: this.lasted(on),
       crouched: on.body.crouch,
       gun: this.gun(on),
-      ...(e.behind && { behind: true }),
       ...(by &&
         by !== on && {
           from: at(by.body),

@@ -1,6 +1,7 @@
 // What else than guns a fighter carries, and what shines on them, out of boxes.
 import { C, STEEL } from '../../engine/look.ts';
 import type { Rig } from '../../kit/three/rig.ts';
+import { SLOSH } from './rules.ts';
 
 const { ink, cream, yellow, lens } = C;
 const HOT = '#8c2f39';
@@ -43,6 +44,41 @@ export function binoculars(r: Rig, c: string) {
     .box(0.025, 0.14, 0.025, ink, 0.16, 0.13, 0.08);
   r.box(0.3, 0.1, 0.02, STEEL, 0, 0.01, 0.115);
   for (const s of [-1, 1]) r.box(0.11, 0.11, 0.05, ink, s * 0.085, 0.01, 0.14);
+}
+/** Half of how wide the bucket is at the bottom and at its rim, and how tall it is. */
+const PAIL = { foot: 0.13, rim: 0.17, tall: 0.32 };
+/** A steel bucket on its foot, open at the top, with `c` inside: up to near the rim, or once it is `thrown`, a last bit. */
+export function bucket(r: Rig, c: string, thrown: boolean) {
+  const { foot, rim, tall } = PAIL;
+  const wide = (y: number) => foot + ((rim - foot) * y) / tall;
+  r.up(foot * 2, 0.03, foot * 2, STEEL);
+  for (const s of [-1, 1]) {
+    const x = (foot + rim) / 2;
+    r.up(0.025, tall, x * 2, STEEL, s * x, 0, 0).up(x * 2, tall, 0.025, STEEL, 0, 0, s * x);
+    r.up(0.05, 0.035, rim * 2 + 0.05, ink, s * rim, tall - 0.02, 0);
+    r.up(rim * 2 + 0.05, 0.035, 0.05, ink, 0, tall - 0.02, s * rim);
+    // A band of their colour, and what ran down the outside.
+    r.up(0.03, 0.08, wide(0.16) * 2 + 0.03, c, s * wide(0.16), 0.1, 0);
+    r.up(wide(0.16) * 2 + 0.03, 0.08, 0.03, c, 0, 0.1, s * wide(0.16));
+  }
+  const full = thrown ? 0.05 : tall - 0.07;
+  r.up(wide(full) * 2 - 0.02, 0.02, wide(full) * 2 - 0.02, c, 0, full, 0);
+}
+/** When the paint leaves it, of the way through a swing. */
+const OUT = SLOSH.wind / SLOSH.busy;
+const smooth = (x: number) => {
+  const f = Math.min(1, Math.max(0, x));
+  return f * f * (3 - 2 * f);
+};
+/**
+ * How the bucket is held `u` of the way through a swing: how far it is tipped, back above 0 and out below, how far it is
+ * reached out, how far it is still down out of sight, from 0 to 1, and whether the paint has left it.
+ */
+export function swung(u: number) {
+  const back = smooth(u / (OUT * 0.7));
+  const out = smooth((u - OUT * 0.7) / 0.22);
+  const down = Math.max(1 - smooth(u / (OUT * 0.6)), smooth((u - 0.65) / 0.35));
+  return { tip: back * 0.45 - out * 2.1, reach: out - back * 0.3, down, thrown: u >= OUT };
 }
 /** A flashlight, or the light under a gun. Its lens is drawn apart, as it glows. */
 export function torch(r: Rig): Rig {

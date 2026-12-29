@@ -1,6 +1,7 @@
 // Shows a new player what to try next, while they can and nothing else needs the space or their attention.
 import { climbable, type Climbable } from '../../../engine/screen/lessons.ts';
-import { baseAt, inZone } from '../../../engine/world.ts';
+import { EYE } from '../../../engine/numbers.ts';
+import { baseAt, inZone, sees } from '../../../engine/world.ts';
 import { device } from '../../../kit/input/device.ts';
 import { preference } from '../../../kit/input/store.ts';
 import { Lessons, lessonsIn, type Lesson, type Now } from '../lessons.ts';
@@ -12,6 +13,8 @@ import { sentrySpot } from './sentry-spot.ts';
 const learned = preference<Lesson[]>('paintball:learned', [], lessonsIn);
 /** Seconds between two looks at what is in front of them. */
 const LOOKS = 0.25;
+/** How near someone has to be to be told of the bucket, in metres: a step or two more than it reaches. */
+const CLOSE = 7;
 
 export class Teacher {
   private readonly play: Play;
@@ -20,6 +23,7 @@ export class Teacher {
   /** What they could climb in front of them, and whether a sentry would stand there. */
   private near: Climbable | null = null;
   private room = false;
+  private close = false;
   constructor(play: Play) {
     this.play = play;
   }
@@ -47,6 +51,12 @@ export class Teacher {
       cards.up
     );
   }
+  private someoneBy({ x, y, z }: Body) {
+    const { shots, match } = this.play;
+    const isBy = (o: Body | { x: number; y: number; z: number }) =>
+      Math.hypot(o.x - x, o.y - y, o.z - z) < CLOSE && sees(match.world, x, y + EYE, z, o.x, o.y + 1, o.z);
+    return shots.targets().some(isBy);
+  }
   private now(m: Body & Weapon, now: number, choosing: boolean): Now {
     const { match, input, views } = this.play;
     const { view, world } = match;
@@ -54,6 +64,7 @@ export class Teacher {
     if (now >= this.next) {
       this.next = now + LOOKS;
       this.near = this.lessons.has('climb') ? null : climbable(world, m, input.yaw);
+      this.close = !this.lessons.has('slosh') && !m.slosh && this.someoneBy(m);
       this.room =
         !this.lessons.has('sentry') && sentries > 0 && typeof sentrySpot(this.play, m, input.yaw) !== 'string';
     }
@@ -69,6 +80,7 @@ export class Teacher {
       sentries,
       room: this.room,
       near: this.near,
+      close: this.close,
       onHill: !view.round && !!view.hill && inZone(world.zone, m.x, m.y, m.z),
       contested: view.hill?.state === 'contested',
     };

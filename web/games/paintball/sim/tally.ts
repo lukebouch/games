@@ -33,11 +33,7 @@ export const tally = () => ({
   ms: 0,
   guns: GUNS.map(perGun),
   /** Splats not from a gun in hand, and all of those of the other side. */
-  other: perReward(() => 0),
-  /** Swipes of a brush, and splats by one, and those of them from behind. */
-  swipes: 0,
-  brushed: 0,
-  behind: 0,
+  other: { ...perReward(() => 0), bucket: 0 },
   splats: 0,
   /** Matches won by red, by blue and by neither, and each side's scores. */
   wins: [0, 0, 0],

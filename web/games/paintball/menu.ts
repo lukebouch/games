@@ -18,6 +18,12 @@ import { Guns } from './guns-menu.ts';
 import { EXPLORE, TEAM_NAMES, specOf, type Gun } from './rules.ts';
 import type { Own, View } from './protocol.ts';
 
+/** Everyone's bucket of paint, which goes after firing. */
+const SLOSH_CONTROL: ControlList = {
+  keys: [['Slosh bucket', 'X']],
+  pad: [['Slosh bucket', 'Right stick click']],
+  touch: [['Slosh bucket', 'Slosh']],
+};
 /** Goes after whatever does the zooming. */
 const GUN_CONTROLS = [
   ['Hotbar', '1 to 4, or Q'],
@@ -28,12 +34,6 @@ const ORDER_CONTROLS: ControlList = {
   keys: [['Team orders', 'Hold B + mouse or 1–5']],
   pad: [['Team orders', 'Hold D-pad right + right stick']],
   touch: [['Team orders', 'Drag from Team']],
-};
-/** For everyone. */
-const BRUSH_CONTROLS: ControlList = {
-  keys: [['Paintbrush', 'X']],
-  pad: [['Paintbrush', 'Press right stick']],
-  touch: [['Paintbrush', 'Brush']],
 };
 /** What the night adds to them. */
 const AFTER_DARK: ControlList = {
@@ -59,7 +59,7 @@ const FLAG_CONTROLS: ControlList = {
 type Kind = { night: boolean; exploring: boolean; /** A gun may be put down. */ drops: boolean };
 function controlsFor(d: Device, { night, exploring, drops }: Kind, orders: boolean) {
   const rows = CONTROLS[d].flatMap(row => {
-    if (row[0] === (d === 'touch' ? 'Fire, zoom' : 'Reload')) return [row, ...BRUSH_CONTROLS[d]];
+    if (row[0].startsWith('Fire')) return [row, ...SLOSH_CONTROL[d]];
     if (d === 'keys' && row[0] === 'Zoom, throw, place') return [row, ...GUN_CONTROLS];
     return row[0] === 'Map' && orders && !exploring ? [row, ...ORDER_CONTROLS[d]] : [row];
   });

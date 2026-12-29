@@ -2,13 +2,14 @@
 // engine/ball.ts).
 import {
   BARE_PACE,
-  BRUSH_REST,
-  BRUSH_WIND,
-  BRUSH_WIND_BARE,
+  BUCKET,
   GRENADE,
   GUN_REACH,
   LOOSE,
   RIFLE,
+  SLOSH as SLOSHES,
+  SLOSH_BALL,
+  SLOSH_FAN,
   SNIPER,
   STEADY,
   STILL,
@@ -16,8 +17,9 @@ import {
   specOf,
   type Gun,
   type Item,
+  type Shooter,
 } from './rules.ts';
-import { BRUSH, DROP, FIRE, RELOAD, ZOOM, itemOf, type Control } from './protocol.ts';
+import { DROP, FIRE, RELOAD, SLOSH, ZOOM, itemOf, type Control } from './protocol.ts';
 import { baseAt, cast, type World } from '../../engine/world.ts';
 import { eyeOf, newBody as body, step as walk, type Body as Moving } from '../../engine/body.ts';
 import type { Ball as Flying } from '../../engine/ball.ts';
@@ -44,11 +46,18 @@ export const step = (w: World, b: Body, k: Control, gun: Gun | null = RIFLE, win
   walk(w, b, k, gun === null ? BARE_PACE : specOf(gun).pace, wings, tick);
 
 /**
- * The gun they came in with. `down` is where it lies while they have put it down, and `swing` the ticks left of a swipe
- * of their paintbrush.
+ * The gun they came in with. `down` is where it lies while they have put it down, and `slosh` is ticks until their bucket
+ * is full again.
  */
-export type Weapon = Held<Gun> & { down?: [x: number, y: number, z: number]; swing: number };
-export const newWeapon = (gun: Gun = RIFLE): Weapon => ({ ...unfired(gun, specOf(gun), LOOSE.still), swing: 0 });
+export type Weapon = Held<Gun> & { slosh: number; down?: [x: number, y: number, z: number] };
+export const newWeapon = (gun: Gun = RIFLE): Weapon => ({ ...unfired(gun, specOf(gun), LOOSE.still), slosh: 0 });
+/** How far through a swing of their bucket they are, from 0 to 1, or -1 while it isn't in hand. */
+export function swingOf({ slosh }: Weapon) {
+  const u = (SLOSHES.refill - slosh) / SLOSHES.busy;
+  return u < 1 ? u : -1;
+}
+/** What the ball that leaves this tick is from, once `trigger` says that one does. */
+export const shooterOf = (m: Weapon): Shooter => (swingOf(m) < 0 ? m.gun : BUCKET);
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (item: Item): item is Gun => item < GRENADE;
 
@@ -57,22 +66,19 @@ const STRAY: Stray = { ...LOOSE, slow: STILL, zoomed: ZOOM_STEADY };
 export const looseOf = (b: Body, gun: Gun, zoom: boolean) => strayOf(b, specOf(gun).sway, gun === SNIPER, zoom, STRAY);
 /** How far a ball fired now may stray. */
 export const spreadOf = (m: Weapon) => m.loose * specOf(m.gun).tight;
-/** Runs the paintbrush for one tick. True while a swipe keeps their hands from anything else. */
-function swings(m: Weapon, k: Control) {
-  if (m.swing > 0) m.swing--;
-  else if (k.b & BRUSH) {
-    m.swing = BRUSH_REST + (m.down ? BRUSH_WIND_BARE : BRUSH_WIND);
-    m.reload = 0;
-  }
-  return m.swing > 0;
-}
-/** Whether a swipe lands this tick, once `trigger` has run. */
-export const lands = (m: Weapon) => m.swing === BRUSH_REST;
-/** Runs the gun and the paintbrush for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
+/**
+ * Runs the gun and the bucket for one tick. True if a ball leaves either now, and then `fire` makes the ball. Call after
+ * step(). A swing of the bucket stops a reload, and nothing else is fired or loaded until it is over.
+ */
 export function trigger(m: Weapon, k: Control, b: Body): boolean {
   const holdsGun = isGun(itemOf(k));
   hold(m, looseOf(b, m.gun, !!(k.b & ZOOM) && !m.reload && holdsGun), STEADY);
-  if (swings(m, k)) return false;
+  if (m.slosh) m.slosh--;
+  else if (k.b & SLOSH) {
+    m.slosh = SLOSHES.refill;
+    m.reload = 0;
+  }
+  if (swingOf(m) >= 0) return m.slosh === SLOSHES.refill - SLOSHES.wind;
   return !m.down && pull(m, specOf(m.gun).fire, !!(k.b & FIRE) && holdsGun, !!(k.b & RELOAD));
 }
 
@@ -114,12 +120,14 @@ export function stepAndTrigger(
     m.cool = 0;
   }
   if (!trigger(m, k, b)) return false;
-  if (b.glide) recoil(w, b, k, specOf(m.gun).lift);
+  if (b.glide && shooterOf(m) !== BUCKET) recoil(w, b, k, specOf(m.gun).lift);
   return true;
 }
 
-/** A ball of a gun's at a place, going that way. */
-export function ballOf(gun: Gun, x: number, y: number, z: number, vx: number, vy: number, vz: number): Ball {
+const SPLASH = { fan: SLOSH_FAN, size: SLOSH_BALL.size };
+/** A ball of a gun's or the bucket's at a place, going that way. The bucket's is the first of a fan (`fanned`). */
+export function ballOf(gun: Shooter, x: number, y: number, z: number, vx: number, vy: number, vz: number): Ball {
+  if (gun === BUCKET) return { x, y, z, vx, vy, vz, t: SLOSH_BALL.life, g: SLOSH_BALL.gravity, as: SPLASH };
   const { life, gravity } = specOf(gun);
   return { x, y, z, vx, vy, vz, t: life, g: gravity };
 }
@@ -128,7 +136,8 @@ export function ballOf(gun: Gun, x: number, y: number, z: number, vx: number, vy
  * browser guesses it exactly.
  */
 export function fire(b: Body, m: Weapon, k: Control, id: number, seq: number): Ball {
-  return shot(b.x, eyeOf(b), b.z, k.yaw, k.pitch, id, seq, m.gun, spreadOf(m));
+  const from = shooterOf(m);
+  return shot(b.x, eyeOf(b), b.z, k.yaw, k.pitch, id, seq, from, from === BUCKET ? 0 : spreadOf(m));
 }
 /** A ball from anywhere, spread by `id` and `seq`. */
 export function shot(
@@ -139,10 +148,10 @@ export function shot(
   pitch: number,
   id: number,
   seq: number,
-  gun: Gun,
+  gun: Shooter,
   spread = 0,
 ): Ball {
-  const { speed } = specOf(gun);
+  const { speed } = gun === BUCKET ? SLOSH_BALL : specOf(gun);
   const way = strayed(yaw, pitch, id, seq, spread);
   const flat = Math.cos(way.pitch) * speed;
   return ballOf(gun, x, y, z, -Math.sin(way.yaw) * flat, Math.sin(way.pitch) * speed, -Math.cos(way.yaw) * flat);

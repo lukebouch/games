@@ -9,10 +9,12 @@ import * as probe from '../../../shared/client/probe.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { beacon, torch } from '../gear-models.ts';
+import { TICK } from '../../../shared/protocol.ts';
 import { colorOf } from '../look.ts';
 import { BEACON, BEACON_RANK, LAMP, POSE, fighter, type Pose } from '../models.ts';
-import { LIT, PEERING, UNARMED, gunOf, type PlayerView } from '../protocol.ts';
-import { SOLO, outfitOf } from '../rules.ts';
+import { LIT, PEERING, SLOSHING, UNARMED, gunOf, type PlayerView } from '../protocol.ts';
+import { SLOSH, SOLO, outfitOf } from '../rules.ts';
+import { swingOf } from '../physics.ts';
 import type { Play } from './play.ts';
 
 /** How thick the line round people is, in a look that draws one (style.ts). */
@@ -31,6 +33,8 @@ export class Figures {
   /** Somebody lying where they fell, and the light there. */
   private readonly lying: Pose = { ...POSE };
   private readonly light = new Float32Array(4);
+  /** When each of those swinging their bucket was first seen to. */
+  private readonly swings = new Map<number, number>();
   constructor(play: Play) {
     this.play = play;
     this.pose.wings = this.lying.wings = play.settings.elytra === 1;
@@ -57,7 +61,7 @@ export class Figures {
     const warm = camera.peering;
     const lies = d.out >= 0;
     const other = p.id !== match.myId && !lies;
-    this.strike(p, d);
+    this.strike(p, d, now);
     const light = bodies.lightOn(d, now);
     things.light = warm ? HOT : light;
     // Someone just back blinks until they can be hit.
@@ -103,7 +107,7 @@ export class Figures {
     things.rig.box(0.09, 0.09, 0.02, '#fff6df', 0, 0, -0.16);
   }
   /** Has them stand as they do. */
-  private strike(p: PlayerView, d: Body) {
+  private strike(p: PlayerView, d: Body, now: number) {
     const { pose } = this;
     const f = d.out >= 0 ? 0 : d.f;
     const rank = p.rank ?? 1;
@@ -123,8 +127,21 @@ export class Figures {
     pose.paint = d.paint;
     pose.gun = gunOf(d.f);
     pose.bare = !!(f & UNARMED);
-    pose.swipe = this.play.brushes.of(p.id);
     pose.peer = !!(f & PEERING);
+    pose.slosh = this.swing(p.id, !!(f & SLOSHING), now);
+  }
+  /** How far through a swing of their bucket someone is, or -1. */
+  private swing(id: number, on: boolean, now: number) {
+    const { swings } = this;
+    if (!on) {
+      swings.delete(id);
+      return -1;
+    }
+    const { match, ahead } = this.play;
+    if (id === match.myId && ahead.me) return swingOf(ahead.me);
+    const since = swings.get(id) ?? now;
+    swings.set(id, since);
+    return Math.min(1, (now - since) / (SLOSH.busy * TICK));
   }
   private drawFallen({ x, y, z, yaw, crouch, pitch, at, paint, who }: Fallen<PlayerView>) {
     const { field, camera } = this.play;

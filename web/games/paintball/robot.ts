@@ -2,7 +2,7 @@
 // wall, and take time to turn, notice and aim. How they do all that is the engine's (engine/robots/). This is what
 // there is to do in these matches: the hill, the flags, the ring and a round's point, the guns there are, and the dark.
 // What a side's robots share is in crew.ts, and their raid in raid.ts.
-import { clamp } from '../../kit/math.ts';
+import { angle, clamp } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import type { Body } from '../../engine/body.ts';
 import { IDLE, tidy, type Control } from '../../engine/control.ts';
@@ -16,7 +16,6 @@ import type { Kit } from '../../engine/robots/rover.ts';
 import { amid, type Seen } from '../../engine/robots/scout.ts';
 import { apart, spotOf, toward, type Spot } from '../../engine/robots/spots.ts';
 import { inZone } from '../../engine/world.ts';
-import { touches } from './brush.ts';
 import type { Crew } from './crew.ts';
 import { Wings } from './flying.ts';
 import { GRENADES, SENTRIES } from './gear.ts';
@@ -24,7 +23,7 @@ import type { Player } from './match.ts';
 import type { Assignment } from './orders.ts';
 import { camp, KINDS, open, overlook, trespass, weigh, type Kind } from './plan.ts';
 import { looseOf } from './physics.ts';
-import { bright, BRUSH, FIRE, holding, LIGHT, RELOAD, USE, ZOOM } from './protocol.ts';
+import { bright, FIRE, holding, LIGHT, RELOAD, SLOSH, USE, ZOOM } from './protocol.ts';
 import { flagErrand, Muster, type Role } from './raid.ts';
 import * as G from './rules.ts';
 import { plain, visible } from './sight.ts';
@@ -53,11 +52,6 @@ const LONG = [20, 45] as const;
 const STAYS: ReadonlySet<string> = new Set(['wait', 'cover', 'contest']);
 /** Metres off that a raid may start to go round by the quieter way. */
 const ROUND = 40;
-
-/** How likely each skill is to use the brush on someone who gets within so many metres, and how near it does so. */
-const SLAPS = [0.12, 0.45, 0.7];
-const NEAR = 4;
-const SLAP = 1.6;
 
 export type Plan = AnyPlan<Kind>;
 
@@ -101,8 +95,6 @@ export class Robot extends Fighter<Player, Kind> {
   /** Whether they would have their flashlight on, and ticks until they think again about that. */
   private torch = false;
   private dwell = 0;
-  /** Whether they mean to use the brush on the foe who is near, once that is decided. */
-  private slaps: boolean | null = null;
   constructor(crew: Crew, id: number, team: number) {
     super(crew, KIT, id, team);
     this.wings = new Wings(crew.m, this.hand, this.dice, this.temper.restless);
@@ -119,21 +111,16 @@ export class Robot extends Fighter<Player, Kind> {
     }
     const fights = !!m.find(this.foe)?.alive;
     const k = this.move(p);
-    return tidy({ ...k, b: k.b | holding(this.inHand as G.Item) | this.light(fights) | this.slap(p) });
+    return tidy({ ...k, b: k.b | holding(this.inHand as G.Item) | this.light(fights) | this.slosh(p) });
   }
-  /** A swipe of the brush at a foe right in front of them, for those who think of it. */
-  private slap(p: Player) {
-    const { aim, crew, hand, pocket } = this;
-    const { m } = crew;
-    const foe = m.find(this.foe);
-    if (!foe?.alive || apart(foe.body, p.body) > NEAR) {
-      this.slaps = null;
-      return 0;
-    }
-    this.slaps ??= this.dice.chance(SLAPS[m.settings.skill]);
-    const isReady = aim.seen > aim.react && !aim.hesitate && !p.weapon.swing && pocket.item === null;
-    if (!this.slaps || !isReady || foe.shield) return 0;
-    return touches(m.world, p.body, hand, foe.body, SLAP) ? BRUSH : 0;
+  /** Their bucket, at whoever they are fighting right in front of them. */
+  private slosh(p: Player) {
+    const { m } = this.crew;
+    const foe = this.doing === 'fight' && !p.weapon.slosh ? m.find(this.foe) : undefined;
+    if (!foe?.alive || foe.shield || apart(foe.body, p.body) > G.SLOSH_NEAR) return 0;
+    if (Math.abs(foe.body.y - p.body.y) > 1.5) return 0;
+    const isFacing = Math.abs(angle(toward(p.body, foe.body) - this.hand.yaw)) < 0.35;
+    return isFacing && this.dice.chance(G.SLOSH_ODDS[m.settings.skill]) ? SLOSH : 0;
   }
   /** At night, a light in a fight, and to see who is there when someone is half seen, heard or just lost. */
   private light(fights: boolean) {

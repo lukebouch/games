@@ -1,11 +1,12 @@
 // One tick of what you do: what is pressed, what comes of it at once, and telling the match.
 import { DROP, FIRE, USE } from '../../../engine/screen/bits.ts';
-import { click, empty, reload, swap, swipe } from '../../../engine/screen/gun-sounds.ts';
+import { click, empty, reload, swap } from '../../../engine/screen/gun-sounds.ts';
+import { fanned } from '../../../engine/ball.ts';
 import { tidy, type Control } from '../../../engine/control.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { device } from '../../../kit/input/device.ts';
-import type { Ball, Body, Weapon } from '../physics.ts';
-import { SENTRY, SNIPER, specOf } from '../rules.ts';
+import { shooterOf, swingOf, type Ball, type Body, type Weapon } from '../physics.ts';
+import { BUCKET, SENTRY, SNIPER, specOf } from '../rules.ts';
 import { SNIPE_FOR } from './camera.ts';
 import { soundOf } from './events.ts';
 import type { Play } from './play.ts';
@@ -13,6 +14,8 @@ import { sentrySpot } from './sentry-spot.ts';
 
 /** How far to one side what is in your hands sounds. */
 const SIDE = 0.16;
+/** What a slosh does to the view. */
+const HEAVE = { shake: 0.008, rise: 0, settle: 0, recover: 10 };
 
 export class Turn {
   private readonly play: Play;
@@ -50,15 +53,16 @@ export class Turn {
     const { y, vy } = ahead.me ?? { y: 0, vy: 0 };
     const loading = !!ahead.me && ahead.me.reload > 0;
     const armed = !ahead.me?.down;
-    const swing = ahead.me?.swing ?? 0;
+    const swings = !!ahead.me && swingOf(ahead.me) >= 0;
     const ball = ahead.tick(match.world, k, going, match.myId);
     const sent = ahead.take(match.shownTick());
     if (sent) ctx.send(sent);
     const m = ahead.me;
     if (!m || !going) return;
-    teacher.watch(k, m, !!ball, loading);
+    teacher.watch(k, m, !!ball && shooterOf(m) !== BUCKET, loading);
     if (ball) this.fire(ball, m);
-    if (m.swing > swing) this.swipe();
+    // The gun comes back up once the bucket is put away.
+    if (swings && swingOf(m) < 0) feel.drawn();
     if (!loading && m.reload > 0) ears.tell(reload(m.refill * TICK), SIDE, 0.9);
     if (feel.clicks(!!(k.b & FIRE), m.reload > 0 || !m.ammo)) ears.tell(empty, SIDE);
     this.putDown(k, m, armed);
@@ -66,18 +70,17 @@ export class Turn {
     feel.moved(m, y, vy);
   }
   private fire(ball: Ball, m: Body & Weapon) {
-    const { shots, ahead, struggle, feel, ears, eyes } = this.play;
+    const { shots, ahead, struggle, feel, ears, eyes, teacher } = this.play;
     struggle.fought(performance.now() / 1000);
     const { x, y, z } = ball;
-    const s = shots.fire(ball, m, m.gun, ahead.seq);
-    feel.fired(specOf(m.gun));
-    if (eyes.outside) ears.sound(soundOf(m.gun), x + s.dx, y + s.dy, z + s.dz, 0.8);
-    else ears.tell(soundOf(m.gun), 0.12, 0.8);
-    if (m.gun === SNIPER && m.reload > 0 && eyes.magnified) eyes.watchShot(SNIPE_FOR);
-  }
-  private swipe() {
-    this.play.struggle.fought(performance.now() / 1000);
-    this.play.ears.tell(swipe, SIDE);
+    const from = shooterOf(m);
+    const bucket = from === BUCKET;
+    const [s] = fanned(ball, ahead.seq).map((b, n) => shots.fire(b, m, from, ahead.seq, n));
+    feel.fired(bucket ? HEAVE : specOf(m.gun));
+    if (eyes.outside) ears.sound(soundOf(from), x + s.dx, y + s.dy, z + s.dz, 0.8);
+    else ears.tell(soundOf(from), 0.12, 0.8);
+    if (bucket) teacher.did('slosh');
+    else if (m.gun === SNIPER && m.reload > 0 && eyes.magnified) eyes.watchShot(SNIPE_FOR);
   }
   /** Putting the gun down or picking it up, or trying to from too far away. `armed` is that it was in hand. */
   private putDown(k: Control, m: Weapon, armed: boolean) {

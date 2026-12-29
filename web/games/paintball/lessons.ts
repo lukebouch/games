@@ -6,8 +6,8 @@ import { GRENADE, SENTRY, slotOf, type Gun, type Item } from './rules.ts';
 import { itemOf, type Control } from './protocol.ts';
 import { isGun, type Body, type Weapon } from './physics.ts';
 
-/** In the order they are asked. The first three only come up when they matter, so they go ahead of the basics. */
-export const LESSONS = ['hill', 'sentry', 'grenade', 'move', 'fire', 'reload', 'zoom', 'climb'] as const;
+/** In the order they are asked. The first four only come up when they matter, so they go ahead of the basics. */
+export const LESSONS = ['hill', 'slosh', 'sentry', 'grenade', 'move', 'fire', 'reload', 'zoom', 'climb'] as const;
 export type Lesson = (typeof LESSONS)[number];
 /** Checks what was stored: any lessons in it that there still are. */
 export const lessonsIn = (v: unknown): Lesson[] | undefined =>
@@ -30,6 +30,8 @@ export type Now = {
   room: boolean;
   /** What they could climb right in front of them. */
   near: Climbable | null;
+  /** Someone they could splat is a few steps off, and their bucket is full. */
+  close: boolean;
   /** On the hill, and whether someone else is too. */
   onHill: boolean;
   contested: boolean;
@@ -57,6 +59,8 @@ export class Lessons extends Teacher<Lesson, Now> {
     switch (l) {
       case 'hill':
         return now.onHill && now.contested;
+      case 'slosh':
+        return now.close && !now.safe;
       case 'sentry':
         return now.sentries > 0 && now.room && !now.safe;
       case 'grenade':
@@ -80,6 +84,8 @@ export function words(l: Lesson, now: Now, d: Device): string {
   switch (l) {
     case 'hill':
       return `Hill contested! Splat them to claim it`;
+    case 'slosh':
+      return `${byDevice(d, 'Press X', 'Click the right stick', 'Tap Slosh')} to slosh paint on someone close`;
     case 'sentry':
       return now.item === SENTRY
         ? byDevice(

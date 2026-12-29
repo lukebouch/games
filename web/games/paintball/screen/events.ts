@@ -3,19 +3,20 @@ import * as sounds from '../../../engine/screen/gun-sounds.ts';
 import type { Sound } from '../../../engine/screen/gun-sounds.ts';
 import { replaying } from '../../../shared/client/replay.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { UNARMED, gunOf, type FlagDid, type GameEvent, type Vec, type View } from '../protocol.ts';
-import { BLAST, MACHINE, PISTOL, RIFLE, SNIPER, TEAM_NAMES, specOf, type Gun } from '../rules.ts';
+import { gunOf, type FlagDid, type GameEvent, type Vec, type View } from '../protocol.ts';
+import { BLAST, BUCKET, MACHINE, PISTOL, RIFLE, SNIPER, TEAM_NAMES, specOf, type Shooter } from '../rules.ts';
 import type { Play } from './play.ts';
 
 type Of<Kind extends GameEvent['e']> = Extract<GameEvent, { e: Kind }>;
 
-const SHOTS: Partial<Record<Gun, Sound>> = {
+const SHOTS: Partial<Record<Shooter, Sound>> = {
   [RIFLE]: sounds.shot,
   [SNIPER]: sounds.snipe,
   [PISTOL]: sounds.pop,
   [MACHINE]: sounds.rattle,
+  [BUCKET]: sounds.slosh,
 };
-export const soundOf = (g: Gun) => SHOTS[g] ?? sounds.shot;
+export const soundOf = (g: Shooter) => SHOTS[g] ?? sounds.shot;
 const UP: Vec = [0, 1, 0];
 
 export class Events {
@@ -31,8 +32,6 @@ export class Events {
         return this.shot(e);
       case 'paint':
         return shots.marked(e);
-      case 'swipe':
-        return this.swipe(e);
       case 'toss':
         if (e.by === play.match.myId) play.teacher.did('grenade');
         return ears.sound(sounds.toss, ...e.at, 0.8);
@@ -67,15 +66,9 @@ export class Events {
     shots.heard(e);
     if (e.sentry) ears.sound(sounds.sentry, ...e.at, 0.6);
     else if (e.by !== match.myId) {
-      bodies.of(e.by).kick = 1;
+      if (e.gun !== BUCKET) bodies.of(e.by).kick = 1;
       ears.sound(soundOf(e.gun), ...e.at, 0.7);
     }
-  }
-  private swipe(e: Of<'swipe'>) {
-    const { ears, brushes, match } = this.play;
-    if (e.by === match.myId) return;
-    brushes.swung(e.by, !!((match.player(e.by)?.f ?? 0) & UNARMED));
-    ears.sound(sounds.swipe, ...e.at, 0.6);
   }
   private boom(e: Of<'boom'>) {
     const { ears, spray, colour } = this.play;

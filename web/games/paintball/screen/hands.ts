@@ -3,8 +3,8 @@ import type { Spot } from '../../../engine/screen/eyes.ts';
 import { AT_REST, InHand } from '../../../engine/screen/in-hand.ts';
 import { colorOf } from '../look.ts';
 import { hands, muzzle, type Hold } from '../models.ts';
-import { isGun } from '../physics.ts';
-import { RIFLE, SNIPER, outfitOf, type Gun } from '../rules.ts';
+import { isGun, swingOf } from '../physics.ts';
+import { RIFLE, SNIPER, outfitOf, type Shooter } from '../rules.ts';
 import { EDGE } from './figures.ts';
 import type { Play } from './play.ts';
 
@@ -17,7 +17,7 @@ export class Hands {
     this.inHand = new InHand(play);
   }
   draw(now: number, dt: number) {
-    const { field, ahead, input, match, night, camera, brushes } = this.play;
+    const { field, ahead, input, match, night, camera } = this.play;
     const { held, inHand } = this;
     const m = ahead.me;
     const boxes = field.hands;
@@ -31,14 +31,13 @@ export class Hands {
     held.outfit = outfitOf(match.own.rank?.n ?? 1);
     held.item = armed ? m.gun : input.item;
     held.torch = night && held.item !== SNIPER;
+    held.slosh = swingOf(m);
     // An empty hand where the gun was.
-    held.bare = !!m.down && armed;
-    held.swipe = brushes.of(match.myId);
-    if (held.bare && held.swipe === undefined) return;
+    if (m.down && armed && held.slosh < 0) return;
     if (camera.handsInView) hands(boxes.rig.reset().ry(input.yaw).rx(input.pitch), held);
   }
-  /** Where the end of `gun` is as it is drawn in your hands. */
-  muzzle(gun: Gun): Spot {
+  /** Where the end of `gun`, or the mouth of the bucket, is as it is drawn in your hands. */
+  muzzle(gun: Shooter): Spot {
     const { field, input } = this.play;
     return this.inHand.endOf(muzzle(field.things.rig, this.held, gun, input.yaw, input.pitch, field.cam.fov));
   }

@@ -42,6 +42,7 @@ export class Views {
     if (o.reply && o.reply.at !== reply?.at && !replaying()) this.play.orders.answered(o.reply, now);
     if (!replaying()) setIntensity(this.tension.view(v, o, now, !!o.me && !!baseAt(w, o.me.x, o.me.y, o.me.z)));
     this.carry(o, !!was, now);
+    ahead.see(v.flags, match.mine?.team ?? -1);
     const fresh = ahead.snap(w, o, v.phase === 'play');
     this.catchUp(was, v, now);
     shots.refuse(o.ack);

@@ -16,7 +16,8 @@ export type Flag = Spot & { team: 0 | 1; state: FlagState; by: number; left: num
 /** Something that happened to the flag of team `of`, at the hands of player `by`, or 0 if it went home by itself. */
 export type Happened = { of: 0 | 1; by: number; did: FlagDid };
 
-const touches = (p: Spot, f: Spot) => Math.hypot(p.x - f.x, p.z - f.z) < FLAG_REACH && Math.abs(p.y - f.y) < 1.5;
+/** Whether somebody at `p` is near enough a flag or a stand at `f` to touch it. */
+export const touches = (p: Spot, f: Spot) => Math.hypot(p.x - f.x, p.z - f.z) < FLAG_REACH && Math.abs(p.y - f.y) < 1.5;
 
 export class Flags {
   readonly stands: readonly [Spot, Spot];
@@ -46,6 +47,7 @@ export class Flags {
   drop(p: Player) {
     const f = this.held(p);
     if (!f) return;
+    delete p.weapon.laden;
     const floor = cast(this.world, f.x, f.y + 0.5, f.z, 0, -1, 0, 40);
     if (floor) f.y = floor.y;
     f.state = 'dropped';
@@ -65,6 +67,7 @@ export class Flags {
       if (!p.alive || p.away || p.team < 0) continue;
       if (safe(p)) {
         const f = this.held(p);
+        delete p.weapon.laden;
         if (f) this.home(f, p.id, 'home');
         continue;
       }
@@ -73,6 +76,7 @@ export class Flags {
       if (theirs.state !== 'carried' && touches(p.body, theirs)) {
         theirs.state = 'carried';
         theirs.by = p.id;
+        p.weapon.laden = true;
         p.shield = 0;
         this.say({ of: theirs.team, by: p.id, did: 'take' });
       }
@@ -81,6 +85,7 @@ export class Flags {
       theirs.y = p.body.y;
       theirs.z = p.body.z;
       if (own.state === 'home' && touches(p.body, this.stands[p.team])) {
+        delete p.weapon.laden;
         this.home(theirs, p.id, 'score');
         scored.push(p);
       }

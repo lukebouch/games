@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
+import { touches } from './flags.ts';
+import { RUN } from './rules.ts';
 import { Predictor } from './predict.ts';
 import { AHEAD } from '../../kit/net/predictor.ts';
+import { field } from './testing/match.ts';
 import { testYard } from './maps/test-yard.ts';
 
 const w = testYard();
@@ -115,4 +118,50 @@ test('on a new connection it counts afresh, as the server does, and forgets what
   // The server's whole view, as of before any of the new ones, is not run on top of the old ones.
   ahead.snap(w, { ack: 0, me, life: 1 }, true);
   assert.ok(Math.abs(ahead.me!.z - me.z) < 0.5);
+});
+
+test('taking a flag and scoring without a gun is guessed as the match runs it, so nobody is pulled back', () => {
+  const lag = 9;
+  const w = field();
+  const stands = [P.newBody(0, 0, -14), P.newBody(0, 0, -20)];
+  const flagsOf = (by: number): K.View['flags'] => [
+    { state: 'home', p: [stands[0].x, 0, stands[0].z] },
+    by ? { state: 'carried', p: [0, 0, 0], by } : { state: 'home', p: [stands[1].x, 0, stands[1].z] },
+  ];
+  const run = (sees: boolean) => {
+    const server: P.Body & P.Weapon = { ...P.newBody(0, 0, -26), ...P.newWeapon(), ground: true, down: [0, 0, -26] };
+    const ahead = new Predictor(false, true);
+    const up: K.Packed[][] = [];
+    const down: { own: K.Own; flags: K.View['flags'] }[] = [];
+    let scored = 0;
+    let worst = 0;
+    let slowest = Infinity;
+    for (let t = 0; t < 240; t++) {
+      const told = t < lag ? { own: { ack: 0, me: { ...server }, life: 1 }, flags: flagsOf(0) } : down[t - lag];
+      if (sees) ahead.see(told.flags, 0);
+      ahead.snap(w, told.own, true);
+      ahead.tick(w, K.tidy({ ...K.IDLE, fwd: 1, yaw: Math.PI }), true, 7);
+      worst = Math.max(worst, Math.hypot(ahead.off.x, ahead.off.z));
+      up.push(ahead.take()!.k);
+      let ack = 0;
+      if (t >= lag) {
+        const { seq, k } = K.unpack(up[t - lag][0])!;
+        P.stepAndTrigger(w, server, server, k, false, undefined, true);
+        ack = seq;
+        if (!server.laden && !scored && touches(server, stands[1])) server.laden = true;
+        else if (server.laden && touches(server, stands[0])) {
+          delete server.laden;
+          scored = t;
+        }
+        if (server.laden) slowest = Math.min(slowest, Math.abs(server.vz));
+      }
+      down.push({ own: { ack, me: structuredClone(server), life: 1 }, flags: flagsOf(server.laden ? 7 : 0) });
+      if (scored && t > scored + lag) break;
+    }
+    assert.ok(scored, 'never scored');
+    assert.ok(Math.abs(slowest - RUN) < 0.01, `${slowest}`);
+    return worst;
+  };
+  assert.ok(run(false) > 0.3, 'nothing to guess here');
+  assert.ok(run(true) < 1e-9, `off by ${run(true)}`);
 });

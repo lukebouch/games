@@ -8,6 +8,7 @@ import {
   BRUSH_WIND_BARE,
   GRENADE,
   GUN_REACH,
+  LADEN_PACE,
   LOOSE,
   RIFLE,
   SLOSH as SLOSHES,
@@ -44,15 +45,25 @@ export type Ball = Flying;
 /** Somebody on the field. */
 export type Body = Moving;
 export const newBody: (x: number, y: number, z: number, side?: number) => Body = body;
-/** One tick on foot, on a ladder or in the air, at the pace of the gun they carry, or with none if it is null. */
-export const step = (w: World, b: Body, k: Control, gun: Gun | null = RIFLE, wings = false, tick?: number) =>
-  walk(w, b, k, gun === null ? BARE_PACE : specOf(gun).pace, wings, tick, true);
+/** One tick on foot, on a ladder or in the air, at the pace of the gun they carry. */
+export const step = (w: World, b: Body, k: Control, gun: Gun = RIFLE, wings = false, tick?: number) =>
+  walk(w, b, k, specOf(gun).pace, wings, tick, true);
 
 /**
  * The gun they came in with. `down` is where it lies while they have put it down, and `slosh` is ticks until their bucket
- * is full again.
+ * is full again. `laden` is that they carry the other side's flag (flags.ts), which only slows them without their gun.
  */
-export type Weapon = Held<Gun> & { swing: number; slosh: number; down?: [x: number, y: number, z: number] };
+export type Weapon = Held<Gun> & {
+  swing: number;
+  slosh: number;
+  down?: [x: number, y: number, z: number];
+  laden?: true;
+};
+/** How fast they run with what they have in hand and on their back. */
+export function paceOf(m: Weapon) {
+  if (!m.down) return specOf(m.gun).pace;
+  return m.laden ? LADEN_PACE : BARE_PACE;
+}
 export const newWeapon = (gun: Gun = RIFLE): Weapon => ({
   ...unfired(gun, specOf(gun), LOOSE.still),
   swing: 0,
@@ -134,7 +145,7 @@ export function stepAndTrigger(
   brush = false,
 ): boolean {
   if (drops && k.b & DROP) putDown(w, b, m);
-  step(w, b, k, m.down ? null : m.gun, wings, tick);
+  walk(w, b, k, paceOf(m), wings, tick, true);
   // Their own base hands them a new gun, full, and the one they put down is gone.
   if (m.down && b.side >= 0 && baseAt(w, b.x, b.y, b.z)?.side === b.side) {
     delete m.down;

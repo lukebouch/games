@@ -412,3 +412,20 @@ test('in Capture the Flag a gun put down leaves them twice as fast and unable to
   close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01);
   assert.ok(go({ b: K.FIRE }, 30) > 0);
 });
+
+test('with a flag, someone without their gun runs at normal speed, and someone with one runs as that gun has them', () => {
+  const w = make(() => {});
+  const speed = (gun: G.Gun, bare: boolean, laden: boolean) => {
+    const b = P.newBody(-9, 0, 0);
+    const m = { ...P.newWeapon(gun), ...(bare && { down: [-9, 0, 0] as [number, number, number] }) };
+    if (laden) m.laden = true;
+    const k = K.tidy({ ...K.IDLE, b: K.holding(gun), fwd: 1, yaw: E });
+    for (let i = 0; i < 30; i++) P.stepAndTrigger(w, b, m, k, false, undefined, true);
+    return b.vx;
+  };
+  for (const gun of [G.RIFLE, G.SNIPER, G.PISTOL, G.MACHINE] as const) {
+    close(speed(gun, true, false), G.RUN * G.BARE_PACE, 0.01);
+    close(speed(gun, true, true), G.RUN, 0.01);
+    assert.equal(speed(gun, false, true), speed(gun, false, false));
+  }
+});

@@ -298,3 +298,36 @@ test('their own base gives them a new gun, and takes away the one they put down'
   assert.equal(red.weapon.ammo, red.weapon.hopper);
   assert.equal(m.view().guns, undefined);
 });
+
+test('whoever carries a flag is slowed for just as long as they have it', () => {
+  const { m, go, put, red, blue, rf, bf, splat } = setup();
+  const laden = () => [red, blue].map(p => !!m.find(p.id)!.weapon.laden);
+  const take = () => {
+    put(red, bf.x, bf.z);
+    assert.equal(bf.by, red.id);
+    assert.deepEqual(laden(), [true, false]);
+    assert.equal(m.viewFor(red.id).me!.laden, true, 'their browser is told');
+  };
+  take();
+  put(red, rf.x, rf.z);
+  assert.equal(m.tally[0], 1);
+  assert.deepEqual(laden(), [false, false], 'scored');
+  take();
+  put(red, -20, 0);
+  assert.equal(bf.state, 'home');
+  assert.deepEqual(laden(), [false, false], 'carried into a base');
+  take();
+  put(red, 0, 0);
+  splat(blue, red);
+  assert.equal(bf.state, 'dropped');
+  while (!red.alive) go();
+  assert.deepEqual(laden(), [false, false], 'splatted');
+});
+
+test('on Lakeside Camp neither base of a side is far from its flag', () => {
+  const w = worldOf(MAPS.findIndex(l => l.name === 'Lakeside Camp'));
+  for (const { side, x, z } of w.spawns) {
+    const s = w.stands.find(q => q.side === side)!;
+    assert.ok(Math.hypot(s.x - x, s.z - z) < 85, `${x}, ${z}`);
+  }
+});

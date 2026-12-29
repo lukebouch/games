@@ -186,7 +186,8 @@ const dropGun = (): Step => ({
   title: 'Drop your gun',
   text: say(
     `${by('Press [G]', 'Press [Left]', 'Tap [Drop]')} to put your gun down.`,
-    'Without it you run **twice as fast**, but you can’t fire. It stays there until you are splatted.',
+    'Without it you run **twice as fast**, though only at **normal speed** with a flag, and you can’t fire.',
+    'It stays there until you are splatted.',
     `${by('Press [G]', 'Press [Left]', 'Tap [Pick up]')} beside it to take it back, or get a new one in your base.`,
   ),
   picture: flags,

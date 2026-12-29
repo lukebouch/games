@@ -7,7 +7,7 @@ import type { Errand } from '../../engine/robots/rover.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import { ticks } from '../../engine/numbers.ts';
 
-/** Captures behind at which a side sends nearly everyone on its raid. */
+/** Captures behind at which a side sends all it can on its raid, and keeps only one guard. */
 const BEHIND = 2;
 /** The share of a side's robots that keep with each person on it, at least one and at most three. */
 const PALS = 0.25;
@@ -61,7 +61,7 @@ export class Raids {
    * Who does what. Whoever has the other side's flag, person or robot, is the one the rest go with, and nearly all of
    * them do. Otherwise a robot goes for it, and a few go with it, most of the side once it is two captures behind. A
    * few more keep with each person on the side, so a person is never left to take on the other side alone. One nearest
-   * home stays to guard it on a big side, none on a small one or once behind. Those already at something keep at it, so
+   * home stays to guard it on a big side, even once behind, and none on a small one. Those already at something keep at it, so
    * nobody is sent this way and that.
    */
   private deal(team: 0 | 1, was: Squad | null): Squad {
@@ -76,10 +76,11 @@ export class Raids {
     // everyone this way and that, but only robots are sent. Whoever was going with the last one goes on with the next.
     const side = m.players.filter(o => o.team === team);
     const many = side.filter(o => isRobot(o.id)).length;
-    // Two captures behind, guarding what they have lost already counts for less than getting one back, so most go.
+    // Two captures behind, getting one back counts for more than guarding, so most go. One still stays: with nobody at
+    // home the other side only has to run there and back, and the score runs away.
     const behind = m.tally[1 - team] - m.tally[team] >= BEHIND;
     const busy = [lead.id];
-    const guarding = side.length >= 6 && !behind ? Math.max(1, Math.floor(side.length / 8)) : 0;
+    const guarding = side.length >= 6 ? Math.max(1, behind ? 1 : Math.floor(side.length / 8)) : 0;
     const guards = keep(robots, { was: was?.guards, near: stands[team], most: guarding, busy });
     busy.push(...guards);
     // With the flag on its way home everyone goes with whoever has it; otherwise a few keep with each person not

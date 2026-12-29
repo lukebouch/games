@@ -284,3 +284,26 @@ test('capture the flag: each side has one robot going for the flag with a few go
   );
   assert.ok(near >= 2, `${near} came to me`);
 });
+
+test('capture the flag: a big side keeps one robot at home however far behind it is, and sends most of the rest', async () => {
+  const map = MAPS.findIndex(m => m.name === 'Lakeside Camp');
+  const w = worldOf(map);
+  await learn(w);
+  const { m, go } = setup(1, { map, mode: G.CAPTURE_FLAG, fill: 3 }, w, 1);
+  const crew = m['crew'] as Crew;
+  const parts = (team: number, kind: string) =>
+    m.players.filter(p => p.bot && p.alive && p.team === team && crew.about(p)?.role?.kind === kind).length;
+  for (const tally of [
+    [0, 2],
+    [1, 4],
+  ]) {
+    m.tally[0] = tally[0];
+    m.tally[1] = tally[1];
+    go(G.ticks(1.5));
+    const side = m.players.filter(p => p.team === 0);
+    assert.ok(side.length >= 6, `${side.length} a side`);
+    assert.ok(m.phase.is('play'));
+    assert.equal(parts(0, 'guard'), 1, `${tally}`);
+    assert.ok(parts(0, 'lead') + parts(0, 'escort') > side.length / 2, `${tally}: too few go`);
+  }
+});

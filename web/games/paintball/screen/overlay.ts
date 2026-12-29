@@ -160,10 +160,13 @@ const CHANGE = {
   touch: 'Tap your gun to change it',
 };
 /** How to get back a gun they put down. */
-const bareWords = (m: Body & Weapon) =>
-  reaches(m, m)
-    ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' })} to pick up your gun`
+function bareWords(m: Body & Weapon) {
+  if (reaches(m, m))
+    return `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' })} to pick up your gun`;
+  return m.laden
+    ? 'No gun: you run at normal speed with the flag'
     : 'No gun: you run twice as fast. Go back to it or to your base for one';
+}
 function flagWords(f: FlagView) {
   if (f.state === 'carried') return 'Taken ';
   return f.state === 'dropped' ? `${Math.ceil(f.left ?? 0)}s ` : '';

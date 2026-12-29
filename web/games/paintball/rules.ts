@@ -566,9 +566,11 @@ export const FLAG_REACH = 1.2;
 export const FLAG_HOME = ticks(10);
 /**
  * In Capture the Flag a gun may be put down, where it lies until its owner picks it up again within GUN_REACH metres,
- * gets a new one in their own base, or is out. Without one they run BARE_PACE times as fast, whatever the gun.
+ * gets a new one in their own base, or is out. Without one they run BARE_PACE times as fast, whatever the gun, but only
+ * LADEN_PACE while they carry the other side's flag, so that whoever lost it can catch them.
  */
 export const BARE_PACE = 2;
+export const LADEN_PACE = 1;
 export const GUN_REACH = 1.5;
 
 // At night. Everyone has a flashlight and thermal binoculars, the rifle lights up when they look down it, and the

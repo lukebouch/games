@@ -59,12 +59,11 @@ export function LobbyMessage({ text = '', save }: Props) {
   }
   if (!text && !save) return null;
   return (
-    <div class={text ? 'lobby-message' : 'message-actions'}>
+    <div class={text ? 'lobby-message posted' : 'message-actions'}>
       {text && (
-        <div role="status">
-          <strong>Lobby message</strong>
-          <p dir="auto">{text}</p>
-        </div>
+        <p role="status" dir="auto">
+          {text}
+        </p>
       )}
       {save && (
         <button

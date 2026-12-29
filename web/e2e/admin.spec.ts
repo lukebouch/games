@@ -245,6 +245,7 @@ test('a late arrival sees the lobby message and live edits from the admin page',
   await expect(host.page.getByText('Back at 7!')).toBeVisible();
   await join(guest, code);
   await expect(guest.page.getByText('Back at 7!')).toBeVisible();
+  await expect(guest.page.locator('.lobby-message')).toHaveText('Back at 7!');
   await expect(guest.page.getByRole('button', { name: 'Edit message' })).toHaveCount(0);
   await pick(host, 'Boom Party');
   await signIn(admin.page, '/admin/rooms/' + code);

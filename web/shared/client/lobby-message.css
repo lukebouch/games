@@ -11,14 +11,23 @@
   border-radius: 0.9rem;
   background: var(--soft, var(--tint));
 }
+.lobby-message.posted {
+  background: #ffda64;
+  color: #352507;
+}
+.lobby-message.posted button {
+  border-color: currentColor;
+}
 .lobby-message [role='status'] {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 800;
   flex: 1 1 18rem;
   min-width: 0;
 }
 .lobby-message p {
   max-height: 12em;
   overflow: auto;
-  margin: 0.25rem 0 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
   line-height: 1.5;

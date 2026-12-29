@@ -11,13 +11,16 @@ import type { Feet } from '../../../engine/robots/feet.ts';
 import { Fighter } from '../../../engine/robots/fighter.ts';
 import { choose, planOf, WAYS, type Plan, type Way } from '../../../engine/robots/plans.ts';
 import type { Errand, Kit } from '../../../engine/robots/rover.ts';
-import { apart, toward, type Spot } from '../../../engine/robots/spots.ts';
+import type { Seen } from '../../../engine/robots/scout.ts';
+import { apart, spotOf, toward, type Spot } from '../../../engine/robots/spots.ts';
 import { eyeOf } from '../../../engine/body.ts';
 import { arc, looseOf } from '../fight/guns.ts';
 import { FIRE, holding, RELOAD, USE, ZOOM } from '../fight/messages.ts';
 import * as G from '../fight/numbers.ts';
 import type { Player } from '../fight/players.ts';
 import { GRENADES, SENTRIES } from '../fight/thrown.ts';
+import { jumper } from '../parts.ts';
+import { isUp } from '../rescue/server.ts';
 import type { Crew } from './crew.ts';
 import { weigh } from './plan.ts';
 import { plain } from './sight.ts';
@@ -25,6 +28,10 @@ import { plain } from './sight.ts';
 /** Metres round the middle of the island in which robots on sides don't go looking for the other side, or hold a spot. */
 const MIDDLE = 25;
 const CENTRE = 30;
+/** How many metres further off someone who is down seems to whoever may shoot at them, as they can do no harm. */
+const HARMLESS = 25;
+/** Down, how near a friend they stop crawling, for that one to dry them off. */
+const REACHED = 2.5;
 
 const KIT: Kit = {
   fire: FIRE,
@@ -57,13 +64,22 @@ function armsOf(gun: G.Gun): Arms {
 export class Robot extends Fighter<Player, Way> {
   declare protected readonly crew: Crew;
   declare gun: G.Gun;
+  /** Whether they were down at the last tick. */
+  private isDown = false;
+  /** Of those who are down, whom they leave be, as of which time that one went down. */
+  private readonly left = new Map<number, { downs: number; spares: boolean }>();
+  /** Someone down whom they watch, for whoever comes to help. */
+  private bait: Player | null = null;
   constructor(crew: Crew, id: number, team: number) {
     super(crew, KIT, id, team);
   }
 
   tick(p: Player): Control {
     if (!this.wake(p)) return tidy({ ...IDLE, b: holding(this.gun), yaw: this.hand.yaw });
-    if (this.looking) {
+    const isDown = !!jumper(p).floored;
+    if (isDown !== this.isDown) this.takeStock(p, isDown);
+    if (this.looking && isDown) this.seekHelp(p);
+    else if (this.looking) {
       this.look(p);
       this.seeTo(p);
     }
@@ -101,6 +117,29 @@ export class Robot extends Fighter<Player, Way> {
     const b = p.body;
     return super.inView(p, x, y, z) && !this.crew.m.veils(b.x, eyeOf(b), b.z, x, y, z);
   }
+  /** Whoever is down can wait. */
+  protected override distanceTo(p: Player, { o, d }: Seen<Player>) {
+    if (!jumper(o).floored) return d;
+    return this.leaves(p, o) ? Infinity : d + HARMLESS;
+  }
+  /**
+   * Whether they leave someone who is down be, which they make up their mind about once each time. The patient then lie
+   * in wait there.
+   */
+  private leaves(p: Player, o: Player) {
+    const { dice, temper } = this;
+    let mind = this.left.get(o.id);
+    if (mind?.downs === o.downs) return mind.spares;
+    mind = { downs: o.downs, spares: dice.chance(0.35 + 0.5 * temper.patient) };
+    this.left.set(o.id, mind);
+    if (mind.spares && !this.errand && dice.chance(temper.patient * (this.scoped(p) ? 1 : 0.7))) {
+      this.bait = o;
+      this.plan = null;
+      this.loiter = 0;
+      this.feet?.stop();
+    }
+    return mind.spares;
+  }
   /** What is thrown rather than fired goes up first. */
   protected override bearing(p: Player, o: Body, d: number) {
     const { gun } = p.weapon;
@@ -119,6 +158,10 @@ export class Robot extends Fighter<Player, Way> {
   protected roam(p: Player, feet: Feet): Control {
     const shaking = this.shakeLoose(feet);
     if (shaking) return shaking;
+    if (this.isDown) {
+      if (this.errand && feet.idle) feet.goTo(p.body, this.ground.node(this.errand.to));
+      return this.walk(p.body, feet);
+    }
     this.seekPost(p, feet);
     if (feet.idle) {
       if (this.loiter > 0) {
@@ -174,6 +217,7 @@ export class Robot extends Fighter<Player, Way> {
     const mates = crew.mates(p);
     const { taken, held } = this.survey(mates);
     const { nest, burnt } = memory;
+    const bait = this.baited();
     if (nest) nest.met = true;
     const scoped = this.scoped(p);
     const likes = weigh(this.temper, this.mood, {
@@ -185,7 +229,8 @@ export class Robot extends Fighter<Player, Way> {
     let kind = choose(WAYS, likes, dice.rnd);
     // Picked off twice from afar by the same one, they go round to them.
     if (nest && !scoped) kind = 'flank';
-    const to = nest?.from && kind === 'flank' ? nest.from : this.front(p);
+    if (bait) kind = 'hold';
+    const to = bait ?? (nest?.from && kind === 'flank' ? nest.from : this.front(p));
     const plan = planOf<Way>(kind, to, dice.ticks(0.3, 1.5));
     // On sides, not right in the middle of the island.
     this.workOut(p, plan, held, teams ? (x, z) => (Math.hypot(x, z) < CENTRE ? 20 : 0) : undefined);
@@ -205,6 +250,40 @@ export class Robot extends Fighter<Player, Way> {
     return { x: dice.between(-6, 6), y: 0, z: dice.between(-6, 6) };
   }
 
+  /** Where whoever they watch lies, as long as they do. */
+  private baited(): Spot | null {
+    const { bait } = this;
+    if (bait && bait.alive && jumper(bait).floored) return spotOf(bait.body);
+    this.bait = null;
+    return null;
+  }
+
+  /** They have just gone down, or are up again: either way all they were about is off, but for who did it. */
+  private takeStock(p: Player, isDown: boolean) {
+    this.isDown = isDown;
+    this.foe = this.scrap = this.nade = this.loiter = this.startle = 0;
+    this.duck = this.plan = this.errand = this.bait = null;
+    this.after(null);
+    this.pocket.begin();
+    this.feet?.stop();
+    if (!isDown) return;
+    this.mood.sore = 1;
+    this.mood.by = p.by;
+  }
+  /** Down, they crawl out of the ring's way, or else to the nearest friend who may help. */
+  private seekHelp(p: Player) {
+    if (!this.crew.ground) return;
+    const was = this.errand;
+    const far = (o: Player) => apart(o.body, p.body);
+    const [friend] = this.crew
+      .mates(p)
+      .filter(isUp)
+      .sort((a, b) => far(a) - far(b));
+    this.errand = this.intoRing(p);
+    if (!this.errand && friend && far(friend) > REACHED) this.errand = { what: 'help', to: spotOf(friend.body) };
+    this.setOff(was);
+    if (!this.errand) this.feet?.stop();
+  }
   /** Looks to the ring, and then to what there is to find. */
   private seeTo(p: Player) {
     const was = this.errand;

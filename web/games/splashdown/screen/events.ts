@@ -6,6 +6,7 @@ import { SHOTS, squirt } from '../arms/sounds.ts';
 import { gunOf, type GameEvent, type Vec } from '../fight/messages.ts';
 import { BLAST, ROCKET_BLAST, specOf, type Gun } from '../fight/numbers.ts';
 import type { View } from '../protocol.ts';
+import { raised, slumped } from '../rescue/sounds.ts';
 import type { Play } from './play.ts';
 import { armOf } from './shots.ts';
 import { DROPS } from './streams.ts';
@@ -46,6 +47,10 @@ export class Events {
         return this.hit(e, now);
       case 'out':
         return this.out(e, v, now);
+      case 'down':
+        return this.down(e, v, now);
+      case 'up':
+        return this.up(e, v, now);
       case 'back':
         return this.back(e);
       case 'reload':
@@ -115,6 +120,23 @@ export class Events {
     }
     if (b.shown) spray.burst([b.x, b.y + 1.1, b.z], UP, DROPS, 34, 1.35);
     spectator.notice(e.by, now);
+  }
+  /** Soaked through, but only as far as the ground. */
+  private down({ by, on }: Of<'down'>, v: View, now: number) {
+    const { ears, spray, match, hud, bodies } = this.play;
+    if (!replaying()) hud.splat(v, { by, on, down: 1 }, now);
+    const b = bodies.of(on);
+    if (on === match.myId) return ears.tell(slumped);
+    if (!b.shown) return;
+    ears.sound(slumped, b.x, b.y + 0.5, b.z, 0.9);
+    spray.burst([b.x, b.y + 0.9, b.z], UP, DROPS, 24, 1.1);
+  }
+  private up({ by, on }: Of<'up'>, v: View, now: number) {
+    const { ears, match, hud, bodies } = this.play;
+    if (!replaying()) hud.splat(v, { by, on, up: 1 }, now);
+    const b = bodies.of(on);
+    if (on === match.myId || by === match.myId) ears.tell(raised);
+    else if (b.shown) ears.sound(raised, b.x, b.y + 1, b.z, 0.5);
   }
   private back(e: Of<'back'>) {
     const { ears, match, bodies } = this.play;

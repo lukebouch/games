@@ -63,6 +63,8 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** While they are near a ride that keeps time. */ by?: By;
   /** While they are near the train, or on it. */ train?: Riding;
   /** What they have eaten that is still doing something to them. */ ate?: Ate;
+  /** Soaked through, and down until a friend dries them off: ticks left for that. */ floored?: number;
+  /** Which friend is down at their feet, for E to dry off. */ tends?: number;
 };
 /**
  * One way to get about other than on foot, for one control. The server and browsers both run it, on a tidy control, so

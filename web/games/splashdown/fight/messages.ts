@@ -62,7 +62,7 @@ export function gunOf(f: number): Gun {
 }
 /** `splats` is how many they have soaked through. */
 export type PlayerView = Match.PlayerView & {
-  /** How often somebody has soaked them through, which is once at most but for in an infestation. Left out if never. */
+  /** How often somebody has soaked them through. Left out if never. */
   out?: number;
   /**
    * Where they came by how long they lasted, from 1, in the "over" phase without sides. Those level, such as robots
@@ -80,6 +80,12 @@ export type Splat = {
   ring?: 1;
   /** Ran out of breath under water, likewise. */
   sea?: 1;
+  /** Nobody dried them off in time, likewise. */
+  slow?: 1;
+  /** Not out, but floored, until a friend helps them up. */
+  down?: 1;
+  /** Dried off by `by`, and up again. */
+  up?: 1;
 };
 /**
  * How someone went out for good: splatted, caught outside the ring, out of breath under water, away too long, or they
@@ -92,10 +98,14 @@ export type GameEvent = { id: number } & (
   | Match.FightEvent<Gun, Odd>
   | Match.LifeEvent<Splat>
   /**
-   * Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`, as their shield or
+   * Ball `b` hit a player. `n` faces back along its flight. An `out` or a `down` follows, unless it is `safe`, as their shield or
    * friendly fire rules stopped it counting, or `wet`, as it only got them wetter.
    */
   | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1; wet?: 1 }
+  /** Water of `by`'s has soaked `on` through, who is down but not out. */
+  | { e: 'down'; by: number; on: number }
+  /** `by` has dried `on` off, who is up again. */
+  | { e: 'up'; by: number; on: number }
 );
 
 type Full = Match.Full<Paint, BallView, Splat>;
@@ -106,5 +116,8 @@ export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   ring: Ring;
 };
 export const wire = wireOf<View>();
-/** `down` is ticks until they get up on the side that soaked them through, in an infestation. */
-export type Own = Match.OwnView<Body & Weapon, Fate> & { down?: number };
+/**
+ * `down` is ticks until they get up on the side that soaked them through, in an infestation. `felled` is that `by` has
+ * just floored them, while a friend can still help them up.
+ */
+export type Own = Match.OwnView<Body & Weapon, Fate> & { down?: number; felled?: 1 };

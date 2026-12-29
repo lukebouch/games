@@ -3,13 +3,13 @@
 import type { Light } from '../../../kit/three/boxes.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { clamp } from '../../../kit/math.ts';
-import { ALIVE, FIRING, RELOADING, gunOf, type PlayerView } from '../fight/messages.ts';
+import { ALIVE, FIRING, RELOADING, type PlayerView } from '../fight/messages.ts';
 import type { Show, Shown, Spot, Stage } from '../parts.ts';
 import type { View } from '../protocol.ts';
-import { gunModel } from '../screen/guns.ts';
 import { BACK, FEET } from '../screen/models.ts';
 import { Lungs } from './lungs.ts';
 import { worn, wornFin } from './models.ts';
+import { slung } from './slung.ts';
 import { FIN_ON, TANK_ON } from './swim.ts';
 import { Swimmer } from './swimmer.ts';
 import { Wake } from './wake.ts';
@@ -88,11 +88,7 @@ class SwimmersShow implements Shown {
     const pv = this.players.get(id);
     if (!pv || !this.swimmer(id)?.hang.hands) return;
     r.m.set(BACK);
-    r.move(0.08, -0.08, tanked ? 0.27 : 0.08)
-      .rz(0.6)
-      .rx(-Math.PI / 2)
-      .scale(0.62);
-    gunModel(r, gunOf(pv.f), '#f4ecd6');
+    slung(r, pv.f, tanked ? 0.27 : 0.08);
   }
 
   draw(_now: number, _light: Light, at: (id: number) => Spot | undefined) {

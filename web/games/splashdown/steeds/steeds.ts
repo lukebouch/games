@@ -116,6 +116,10 @@ export const steeds = (host: Host): Steeds => {
       const steed = p?.alive && !isRobot(id) ? saddle.handy(p) : -1;
       return steed < 0 ? {} : { steed };
     },
+    floored(p) {
+      saddled.out(p);
+      if (jumper(p).mount) saddle.off(p);
+    },
     out(p) {
       saddled.out(p);
       const m = stable.of(p);

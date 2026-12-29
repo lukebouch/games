@@ -152,6 +152,9 @@ class Band implements Part {
     this.perches.up(p);
     if (isRobot(p.id)) this.buskers.rest(p);
   }
+  floored(p: Player) {
+    this.out(p);
+  }
   out(p: Player) {
     this.perches.up(p);
     this.buskers.out(p);

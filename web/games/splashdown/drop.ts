@@ -24,6 +24,8 @@ import { ballooned } from './balloons/step.ts';
 import { slidesOn, snowed } from './tempest/snowed.ts';
 import { blowsOn, sailed, whirled } from './tempest/whirled.ts';
 import { digest, fed } from './forage/step.ts';
+import { CRAWL } from './rescue/rules.ts';
+import { kept } from './rescue/step.ts';
 import { keepOut } from './toys/toy.ts';
 import { holdAt } from './hold.ts';
 import type { Jumper, Way } from './jumper.ts';
@@ -110,10 +112,16 @@ export const heightOver = (w: World, b: P.Body, most = 400) =>
 /** Like fight/guns.ts stepAndTrigger, which it calls once nobody is in the air. */
 export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
   const b = body as Jumper;
+  const ball = go(w, b, m, kept(b, k), wings, tick);
+  // Holding E on once a friend is up again isn't a press of it.
+  if (b.tends && k.b & K.GADGET) b.gripped = true;
+  return ball;
+};
+function go(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, tick?: number): boolean {
   const item = K.itemOf(k);
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
-  b.pace = paceOf(b, m);
+  b.pace = paceOf(b, m) * (b.floored ? CRAWL : 1);
   if (w.floors) grip(w, b);
   onward(b);
   blowsOn(b);
@@ -132,12 +140,12 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick) => {
     if (ball !== null) return ball;
   }
   // With a tide, the sea isn't where it was.
-  const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick);
-  const ball = b.ate ? fed(w, b, k, go) : go(k);
+  const onFoot = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick);
+  const ball = b.ate ? fed(w, b, k, onFoot) : onFoot(k);
   if (b.tide) b.wade ||= wading(w, b);
   keepOut(w, b);
   return ball;
-};
+}
 /** Walking about in its hold, and off the ramp of it, or hurried off it at the end. */
 function inPlane(w: World, b: Jumper, was: Aboard, k: K.Control) {
   const a = { ...was, t: was.t + 1, at: { ...was.at } };

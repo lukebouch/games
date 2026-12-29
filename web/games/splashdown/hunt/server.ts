@@ -321,6 +321,10 @@ class Hunt implements Hunting {
         wet.push({ x, y, z });
     }
   }
+  floored(p: Player) {
+    this.digging.forget(p.id);
+    this.robots.forget(p.id);
+  }
   out(p: Player) {
     this.sketches.drop(p);
     this.digging.forget(p.id);

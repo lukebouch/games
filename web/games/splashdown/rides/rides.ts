@@ -42,10 +42,16 @@ export function rides(host: Host): Part {
     const busy = near ? taken(near, p, alive) : isRobot(p.id);
     if (busy !== !!b.by.busy) b.by = busy ? { t: b.by.t, busy } : { t: b.by.t };
   }
+  /** Whatever carries them has them no longer. */
+  function letGo(p: Player) {
+    const b = jumper(p);
+    delete b.rail;
+    delete b.by;
+  }
   /** Whoever steps up to a cannon that is ready gets in. */
   function load(c: Cannon, alive: Player[]) {
     if (host.ticks - (used.get(c.n) ?? -NEXT) < NEXT) return;
-    const p = alive.find(p => !isRobot(p.id) && canGetIn(jumper(p), c));
+    const p = alive.find(p => !isRobot(p.id) && !jumper(p).floored && canGetIn(jumper(p), c));
     if (!p) return;
     const b = jumper(p);
     b.rail = { on: 'barrel', n: c.n, t: 0, x: b.x, y: b.y, z: b.z };
@@ -74,11 +80,8 @@ export function rides(host: Host): Part {
       return q ? [{ seq: 1, k: tidy({ ...still(p), yaw: Math.atan2(-q.dx, -q.dz) }) }] : null;
     },
     safe: p => jumper(p).rail?.on === 'barrel',
-    out(p) {
-      const b = jumper(p);
-      delete b.rail;
-      delete b.by;
-    },
+    floored: letGo,
+    out: letGo,
     blocks: (x, y, z, dx, dy, dz) => hitCar(all.cables, host.ticks, { x, y, z, dx, dy, dz }),
     view() {
       const riders: number[] = [];

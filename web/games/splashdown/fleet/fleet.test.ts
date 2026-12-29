@@ -286,7 +286,7 @@ test('its body stops paint, whoever is at the wheel can be splatted over it, and
   go(2.5);
   const way = [FARM[0] - 9, 0, FARM[1], 18, 0, 0] as const;
   const y = fleet()[2];
-  const over = (h: number) => m.parts[1].blocks!(way[0], y + h, way[2], way[3], 0, 0);
+  const over = (h: number) => m.parts[2].blocks!(way[0], y + h, way[2], way[3], 0, 0);
   assert.ok(over(0.4)! > 0.4 && over(0.4)! < 0.5, 'low down it is in the way');
   assert.equal(over(1.5), null, 'and over its side it is open');
   const at = body(1);

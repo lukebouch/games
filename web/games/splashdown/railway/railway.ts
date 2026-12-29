@@ -123,6 +123,7 @@ export function railway(host: Host, day: Day): Part & { readonly plan: Plan } {
     },
     steps: robots.steps,
     quest: robots.quest,
+    floored: p => robots.out(p),
     out(p) {
       delete jumper(p).train;
       robots.out(p);

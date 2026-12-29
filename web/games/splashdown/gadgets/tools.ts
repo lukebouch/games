@@ -31,6 +31,11 @@ export const tools = (host: Host): Part => ({
       delete b.line;
     }
   },
+  floored(p) {
+    const b = jumper(p);
+    delete b.jet;
+    delete b.line;
+  },
   out(p) {
     const b = jumper(p);
     delete b.jet;

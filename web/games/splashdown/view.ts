@@ -26,7 +26,7 @@ function playerView(m: Splashdown, p: Player): PlayerView {
     color: p.color,
     team: p.team,
     splats: p.splats,
-    ...(p.turned || p.fate === 'splat' ? { out: p.turned + (p.fate === 'splat' ? 1 : 0) } : {}),
+    ...(p.turned || p.downs ? { out: p.turned + p.downs } : {}),
     ...(m.phase.is('over') && !m.teams ? { place: m.placeOf(p) } : {}),
     f: (p.away ? AWAY : 0) | (p.alive ? stateOf(p) | gunBits(p.weapon.gun) : 0),
     life: p.life,
@@ -88,6 +88,7 @@ function statusOf(p: Player) {
   if (p.away) return 'Away';
   if (p.down) return 'Changing sides';
   if (!p.alive) return 'Out';
+  if (b.floored) return 'Down';
   if (b.aboard) return 'Aboard';
   return b.air ? 'Parachuting' : 'In play';
 }

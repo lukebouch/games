@@ -6,6 +6,7 @@ import { AFLOAT, airy, cast, ladderAt, slide, type World } from '../../../engine
 import { TICK } from '../../../shared/protocol.ts';
 import { ACROSS, ALONG, drift, edgeAt, heading, mount, room, type Edge } from '../gadgets/ledge.ts';
 import { burn, hook, refuel } from '../gadgets/step.ts';
+import { CRAWL } from '../rescue/rules.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt, type Surface } from './surface.ts';
 import { LUNGS } from '../forage/plants.ts';
@@ -267,7 +268,21 @@ function strokeOf(w: World, b: Jumper, k: Control, s: Swim, top: Surface): Strok
   if (!lit) refuel(b, DRIP);
   const over = top.y - b.y - EYE_LOW;
   const drawn = spent && !!under && room(w, b, 1, over) >= over - 1e-6;
-  return { k, top, t: s.t, dx, dz, push: !!push, press, dive, under, rise, pace: b.fins ? FINS : PACE, lit, drawn };
+  return {
+    k,
+    top,
+    t: s.t,
+    dx,
+    dz,
+    push: !!push,
+    press,
+    dive,
+    under,
+    rise,
+    pace: (b.fins ? FINS : PACE) * (b.floored ? CRAWL : 1),
+    lit,
+    drawn,
+  };
 }
 /** Whether they are under water by now or at the top, `y` being how high that is, and still on their way up. */
 function depthNow(b: Jumper, { under, rise }: Swim, y: number, dive: boolean): Pick<Swim, 'under' | 'rise'> {

@@ -3,6 +3,7 @@ import type { Lessons, Step, Tutorial } from '../../shared/client/tutorial.ts';
 import * as G from './fight/numbers.ts';
 import { SLOTS, gunWith, inAll } from './gear.ts';
 import { SOLO, TOGETHER, infests, type Settings } from './rules.ts';
+import { TOWEL, lastsFor } from './rescue/rules.ts';
 import { DRIPS } from './soak/rules.ts';
 import { about } from './tutorial/bay.ts';
 import { loot, rare } from './tutorial/finds.ts';
@@ -15,11 +16,21 @@ const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
 /** One paragraph, however many lines it takes here. */
 const lines = (...of: string[]) => of.join(' ');
 
+/** Whether whoever is soaked through can be dried off again. */
+const helps = (s: Settings) => s.party !== SOLO && !infests(s);
 /** How anyone goes out. */
 const SOAKS = lines(
   'You have **one life**. Every hit **soaks** you more, and soaked through, you are out. Keep clear for',
   `**${DRIPS / 60} seconds** and you start to dry.`,
 );
+/** The same on sides, where friends can still help. */
+const downed = () =>
+  lines(
+    'Every hit **soaks** you more. Soaked through, you go **down** and can only crawl, until a friend beside you',
+    `${by('holds [E]', 'holds [RB]', 'holds [Dry off]')} for **${TOWEL / 60} seconds** to dry you off. You are out if`,
+    `nobody comes within **${lastsFor(1) / 60} seconds**, less each time, or if you are soaked again. Keep clear for`,
+    `**${DRIPS / 60} seconds** and you start to dry.`,
+  );
 const INFESTS = lines(
   'Every hit **soaks** whoever it lands on more. Soak someone through and they **get up again on your side**, and',
   `whoever soaks you has you on theirs. Keep clear for **${DRIPS / 60} seconds** and you start to dry. The ring and the`,
@@ -58,12 +69,13 @@ const controls = () =>
     ],
   );
 /** What else there is to press, and to know. */
-const more = (): Tutorial['more'] => ({
+const more = (s: Settings): Tutorial['more'] => ({
   about: 'Other controls and tips',
   chapters: [],
   controls: [
     ['Drop, or swap', by('[Q]', '[Right]', 'Hold one at the bottom')],
     ['Ride, open or use', by('[G]', '[Left]', '[Take]')],
+    ...(helps(s) ? [['Dry off a friend', by('Hold [E]', 'Hold [RB]', 'Hold [Dry off]')] as [string, string]] : []),
     ['Crouch', by('[C] or [Shift]', '[B]', '[Crouch]')],
     ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
     ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
@@ -73,6 +85,9 @@ const more = (): Tutorial['more'] => ({
     ],
   ],
   tips: [
+    ...(helps(s)
+      ? ['Friends who are down show on your map, and have a bar over them for how long they have left.']
+      : []),
     'Your map names what some places are known for: jump there to be sure of finding it.',
     'A red and gold chest needs a golden key, and has the best of what there is.',
     'Under water you can hold your breath for a while. A scuba tank lets you stay down.',
@@ -92,7 +107,7 @@ function lastStep(s: Settings): Step {
   if (s.party === SOLO)
     return { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE };
   if (infests(s)) return { title: 'Win them all over', text: `${INFESTS} ${sidesWin(s)}`, picture: SIDE };
-  return { title: 'Be the last side in', text: `${SOAKS} ${sidesWin(s)}`, picture: SIDE };
+  return { title: 'Be the last side in', text: `${downed()} ${sidesWin(s)}`, picture: SIDE };
 }
 
 export function tutorial(s: Settings): Tutorial {
@@ -173,6 +188,6 @@ export function tutorial(s: Settings): Tutorial {
     controls: controls(),
     chapters: [{ title: 'The basics', steps }],
     tips: [],
-    more: more(),
+    more: more(s),
   };
 }

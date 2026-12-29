@@ -29,6 +29,8 @@ export type Player = Fighter & {
   held: number;
   /** Flags brought home. */
   caps: number;
+  /** Respawns left this round for a defender with a limit. */
+  respawns?: number;
   /** Ticks until they come back, or 0. */
   back: number;
   /** Has fired in this life, which ends the opening choice of gun in Elimination. */
@@ -41,7 +43,7 @@ export type Player = Fighter & {
   points: number;
   rank: number;
   /**
-   * In Elimination: ticks they have been outside the ring, and how they went out for the rest of the match and on which
+   * Ticks outside the ring in Elimination, and how they went out for the rest of the round or match and on which
    * tick, or `''` and -1 while they are still in.
    */
   outside: number;

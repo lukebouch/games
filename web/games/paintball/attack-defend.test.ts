@@ -115,3 +115,38 @@ test('A late defender plays at once, and reconnecting does not bring a splatted 
   join(6);
   assert.ok(m.find(idsOf(m, G.BLUE).find(id => id > 4)!)!.alive);
 });
+
+test('Each defender has their own respawns, refreshed when they defend again', () => {
+  const { m, splat, go, leave, join } = setup(4, { mode: G.ATTACK_DEFEND, defenderRespawns: 1 });
+  const [a] = idsOf(m, G.RED);
+  const [d, other] = idsOf(m, G.BLUE);
+  assert.equal(m.viewFor(a).respawns, undefined);
+  splat(a, d);
+  go({}, m.find(d)!.back);
+  assert.equal(m.viewFor(d).respawns, 0);
+  assert.equal(m.viewFor(other).respawns, 1);
+  splat(a, d);
+  leave(d);
+  join(d);
+  assert.equal(m.viewFor(d).out, 'splat');
+  assert.equal(m.viewFor(d).back, undefined);
+  for (const defender of [a, d]) {
+    m.phase.enter('play', 1);
+    go({}, 1 + G.ticks(G.ROUND_BREAK + G.COUNTDOWN));
+    assert.equal(m.viewFor(defender).respawns, 1);
+    assert.ok(m.find(d)!.alive);
+  }
+});
+
+test('With no defender respawns, attackers still return and must capture', () => {
+  const { m, splat, go } = setup(2, { mode: G.ATTACK_DEFEND, defenderRespawns: 0 });
+  const [a] = idsOf(m, G.RED);
+  const [d] = idsOf(m, G.BLUE);
+  splat(d, a);
+  go({}, m.find(a)!.back);
+  assert.ok(m.find(a)!.alive);
+  splat(a, d);
+  go({}, G.ticks(5));
+  assert.equal(m.viewFor(d).out, 'splat');
+  assert.equal(m.phase.name, 'play');
+});

@@ -177,12 +177,14 @@ export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
 export type WireView = PackedView<View>;
 export const wire = wireOf<View>();
 
-/** `by` is 0 if they were away too long, and `outside` and `out` are for Elimination, though overtime has `out` too. */
+/** `by` is 0 if they were away too long, and `out` lasts until the next round or match. */
 export type Own = Match.OwnView<Body & Weapon, Fate> & {
   /** What came of the order they last gave, for a few seconds. */
   reply?: Reply;
   /** Their match rank (rules.ts rankOf) and whole match points, which last the whole match. */
   rank?: { n: number; points: number };
+  /** Respawns left this round for a defender with a limit. */
+  respawns?: number;
   /** Ticks until they come back. Only while out. */
   back?: number;
   /** The gun they will come back with. Only while out. */

@@ -101,6 +101,7 @@ export function ownOf(p: Player, isChoosing: boolean): Own {
       rank,
       me: { ...p.body, ...p.weapon },
       life: p.life,
+      ...(p.respawns !== undefined && { respawns: p.respawns }),
       shield: p.shield,
       ...(isChoosing ? { pick: 1 as const } : {}),
       ...(p.outside ? { outside: RING_OUT - p.outside } : {}),

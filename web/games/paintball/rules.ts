@@ -107,6 +107,19 @@ export const SETTINGS = {
       [1, 'Night'],
     ],
   },
+  defenderRespawns: {
+    label: 'Defender respawns',
+    value: -1,
+    options: [
+      [-1, 'Unlimited'],
+      [0, 'None'],
+      [1, '1 each'],
+      [2, '2 each'],
+      [3, '3 each'],
+      [5, '5 each'],
+    ],
+    when: { mode: [ATTACK_DEFEND] },
+  },
   /** Rounds have their own clock, and Explore has none. */
   minutes: {
     label: 'Match length',

@@ -278,6 +278,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const { x, y, z, yaw } = this.spawner.place(p);
     p.alive = true;
     p.life++;
+    if (this.defending(p) && this.settings.defenderRespawns >= 0) p.respawns ??= this.settings.defenderRespawns;
     p.back = 0;
     p.shield = this.exploring || this.defending(p) ? 0 : G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = newBody(x, y, z, p.team);
@@ -453,8 +454,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private end(p: Player, fate: K.Fate) {
     p.alive = false;
     p.streak = 0;
-    if (this.ring || this.overtime) this.eliminate(p, fate);
-    else p.back = this.wait(p);
+    if (this.ring || this.overtime || p.respawns === 0) return this.eliminate(p, fate);
+    if (p.respawns !== undefined) p.respawns--;
+    p.back = this.wait(p);
   }
   private eliminate(p: Player, fate: K.Fate) {
     p.fate = fate;
@@ -547,6 +549,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     for (const p of this.players) {
       p.alive = false;
       p.fate = '';
+      p.respawns = undefined;
       p.lasted = -1;
       p.back = p.by = p.busy = p.streak = 0;
     }

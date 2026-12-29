@@ -39,7 +39,12 @@ export type Looking = {
 
 export function statusLine(s: Looking): string {
   const { v } = s;
-  if (v.round && v.phase !== 'over') return roundLine(v, v.round, s.me);
+  if (v.round && v.phase !== 'over') {
+    const line = roundLine(v, v.round, s.me);
+    const n = s.own.respawns;
+    if (v.phase !== 'play' || n === undefined) return line;
+    return line + (n ? ` · ${n} respawn${n === 1 ? '' : 's'} left` : ' · Last life');
+  }
   if (v.phase === 'ready') return MODE_NAMES[v.mode];
   if (v.phase === 'over') return '';
   if (v.overtime && !v.hill && !v.flags) return 'Overtime: the next splat wins';
@@ -114,6 +119,7 @@ const seconds = (ticks: number) => Math.max(1, Math.ceil(ticks / TICKS));
 export function middleWords(s: Looking): Middle {
   const { v, own, alive, spectating } = s;
   if (v.phase === 'ready') return { big: String(Math.max(1, Math.ceil(v.left))), sub: startWords(s) };
+  if (!spectating && own.out && v.round) return { big: 'Out for this round', ...outWords(s, own.out) };
   if (!spectating && own.out) return { big: own.out === 'late' ? 'Watching' : 'Out', ...outWords(s, own.out) };
   if (own.outside && alive)
     return { big: `Get inside the ring! ${seconds(own.outside)}`, sub: 'Head for the middle of the map' };

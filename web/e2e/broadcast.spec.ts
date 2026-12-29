@@ -22,6 +22,11 @@ for (const game of GAMES)
     if (game.small) await host.page.setViewportSize(game.small);
     const rail = tv.page.locator('#broadcast');
     await expect(rail).toHaveAttribute('data-show', game.id);
+    if (game.id === 'doodle-dash') {
+      await told(tv, () => tv.last?.view.phase === 'choose', 'TV reached word choice');
+      expect(tv.last!.own.choices).toBeNull();
+      await host.page.locator('.dd-choice-btn').first().click();
+    }
     await expect(rail.locator('header small')).toHaveText('Live', { timeout: 60000 });
     await told(tv, () => tv.last?.view.phase === game.play, 'TV reached active play', 60000);
     await expect(rail.locator('strong').first()).toBeVisible();
@@ -50,6 +55,13 @@ for (const game of GAMES)
     if (game.id === 'night-shift') {
       await expect(rail.locator('h3')).toContainText('Guard view');
       await expect(rail.locator('svg, canvas')).toHaveCount(0);
+    }
+    if (game.id === 'doodle-dash') {
+      await expect(rail.locator('header')).toContainText(game.name);
+      await expect(rail.locator('h3')).toHaveText('Host is drawing');
+      await expect(rail.locator('.subject strong')).toHaveText('Host');
+      await expect(rail.locator('.subject small')).toHaveText(/\d+ points?/);
+      expect(tv.last!.own.word).toBeNull();
     }
     if (game.id === 'boom-party') {
       // A manual reload goes to the pairing screen. A dropped socket resumes this match.

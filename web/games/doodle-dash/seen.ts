@@ -1,5 +1,7 @@
 // The match as whoever looks at it sees it.
 import type { Own, PlayerView, View } from './rules.ts';
+import { plural } from '../../kit/format.ts';
+import { ranked } from '../../kit/match/standings.ts';
 
 export type Seen = {
   v: View;
@@ -33,4 +35,32 @@ export function placeholderOf({ me, drawing }: Seen) {
 export function noteOf({ drawing, guessed, score }: PlayerView) {
   if (drawing) return `✏️ ${score}`;
   return guessed ? `✓ ${score}` : String(score);
+}
+
+/** The TV follows the drawer, then shows the standings when the turn ends. */
+export function coverageOf(v: View, nameOf: (id: number) => string) {
+  return {
+    phase: v.phase,
+    title: titleOf(v),
+    focus: v.players.find(p => p.drawing)?.id,
+    rows: ranked(v.players, p => p.score).map(({ id, color, score, guessed }) => ({
+      id,
+      color,
+      name: nameOf(id),
+      stat: plural(score, 'point') + (guessed && v.phase !== 'over' ? ' · Guessed it' : ''),
+    })),
+  };
+}
+
+function titleOf({ phase, drawerName }: View) {
+  switch (phase) {
+    case 'choose':
+      return `${drawerName} is choosing a word`;
+    case 'play':
+      return `${drawerName} is drawing`;
+    case 'reveal':
+      return 'Scores so far';
+    case 'over':
+      return 'Final scores';
+  }
 }

@@ -7,7 +7,7 @@ import { Cards } from './cards.ts';
 import { Chat } from './chat.ts';
 import { Header } from './header.ts';
 import { GAME, NAMES, type Event, type Input, type Own, type Phase, type Settings, type View } from './rules.ts';
-import { hintOf, noteOf, placeholderOf, type Seen } from './seen.ts';
+import { coverageOf, hintOf, noteOf, placeholderOf, type Seen } from './seen.ts';
 import * as sounds from './sounds.ts';
 import { tutorial } from './tutorial.ts';
 import { effect, type Kit } from '../../shared/client/audio.ts';
@@ -107,6 +107,7 @@ class Doodle implements Screen<View, Own> {
     ctx.hint(hintOf(seen));
     ctx.banner(over ? 'Match Over!' : '');
     ctx.marks(new Map(v.players.map(p => [p.id, { note: noteOf(p) }])));
+    ctx.broadcast?.(coverageOf(v, id => this.nameOf(id)));
     this.header.show(seen);
     show(brush.root, this.mayDraw);
     if (this.phase !== v.phase) {

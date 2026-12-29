@@ -2657,6 +2657,10 @@ body[data-watching] {
   --ink: #ffb167;
   --paper: #35243b;
 }
+#broadcast[data-show='doodle-dash'] {
+  --ink: #ffe566;
+  --paper: #192c63;
+}
 #broadcast[data-show='jailbreak'] {
   --ink: #ede2ce;
   --paper: #393331;

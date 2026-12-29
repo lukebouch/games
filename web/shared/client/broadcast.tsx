@@ -38,6 +38,7 @@ const shows: Record<string, string> = {
   jailbreak: 'Breakout',
   'night-shift': 'Museum watch',
   'boom-party': 'Tank league',
+  'doodle-dash': 'Doodle Dash',
 };
 const ink = (p: Entry) => (typeof p.color === 'string' ? p.color : COLORS[p.color]);
 

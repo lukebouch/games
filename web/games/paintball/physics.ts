@@ -46,7 +46,7 @@ export type Body = Moving;
 export const newBody: (x: number, y: number, z: number, side?: number) => Body = body;
 /** One tick on foot, on a ladder or in the air, at the pace of the gun they carry, or with none if it is null. */
 export const step = (w: World, b: Body, k: Control, gun: Gun | null = RIFLE, wings = false, tick?: number) =>
-  walk(w, b, k, gun === null ? BARE_PACE : specOf(gun).pace, wings, tick);
+  walk(w, b, k, gun === null ? BARE_PACE : specOf(gun).pace, wings, tick, true);
 
 /**
  * The gun they came in with. `down` is where it lies while they have put it down, and `slosh` is ticks until their bucket

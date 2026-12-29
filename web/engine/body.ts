@@ -142,7 +142,15 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, steps: Steps
  * Moves a player one tick, running at `pace` times RUN unless their body has a pace of its own. Yaw decides where
  * forward is, and nothing depends on other players.
  */
-export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, tick?: number): void {
+export function step(
+  w: World,
+  b: Body,
+  k: K.Control,
+  pace = 1,
+  wings = false,
+  tick?: number,
+  ladderAssist = false,
+): void {
   const twice = tappedTwice(b, k);
   if (b.ride && !leavesRide(w, b, b.ride, k, tick)) return;
   if (w.coaster) waitAtGate(w, b, k);
@@ -166,8 +174,13 @@ export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, t
   spreadWings(b, wings && !held && !b.wade, twice);
   if (!b.glide && (held || len)) speedUp(b, dx, dz, held, b.pace ?? pace);
 
-  const ladder = lift ? null : ladderAt(w, b.x, b.y, b.z, R);
+  const ladder = lift ? null : ladderAt(w, b.x, b.y, b.z, R, ladderAssist ? R : 0);
   const walking = !rise(b, k, dx, dz, lift, ladder) && b.ground;
+  if (ladderAssist && ladder && b.climb && b.vy > 0) {
+    // Guide diagonal approaches onto the rungs without slowing the step onto the landing.
+    if (ladder.nx) b.vz = ((ladder.z0 + ladder.z1) / 2 - b.z) * 5;
+    else b.vx = ((ladder.x0 + ladder.x1) / 2 - b.x) * 5;
+  }
   if (b.glide && !b.climb) fly(b, k);
   else if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
 

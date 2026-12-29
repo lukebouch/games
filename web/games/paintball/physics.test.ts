@@ -164,6 +164,17 @@ test('sheer walls can only be jumped at, but ladders still climb', () => {
   assert.ok(l.climb && l.y > 1);
 });
 
+test('catching the edge of a ladder at an angle carries you onto the platform', () => {
+  const w = make(k => {
+    k.box(4, 4, 4, '#fff', 4, 0, 0);
+    k.ladder(2, 0, 0, 4, 'w');
+  });
+  const b = P.newBody(1.5, 0, 0.7);
+  run(w, b, 90, { fwd: 1, side: 0.5, yaw: E });
+  assert.ok(b.ground && b.x > 2);
+  close(b.y, 4);
+});
+
 test('a ladder is climbed by walking at it, held on to, and climbed down', () => {
   const w = make(k => {
     k.box(4, 4, 4, '#fff', 4, 0, 0);

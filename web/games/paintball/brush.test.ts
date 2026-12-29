@@ -204,7 +204,7 @@ test('with their gun put down they can still swipe, but it winds up for longer',
 
 test('your browser’s guess of a swipe is the server’s', () => {
   const w = field();
-  const ahead = new Predictor(false,false,true);
+  const ahead = new Predictor(false, false, true);
   const server = { ...P.newBody(0, 0, 0), ...P.newWeapon(), ground: true };
   ahead.snap(w, { ack: 0, me: { ...server }, life: 1 }, true);
   for (let i = 0; i < 200; i++) {

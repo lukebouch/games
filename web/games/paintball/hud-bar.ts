@@ -26,7 +26,12 @@ export const drawBar = (use: (i: Item | 'light') => void) => (m: Bar) => [
       s.n ? h('b', null, `×${s.n}`) : null,
     ),
   ),
-  h('div', { key: 'bucket', class: `bucket${m.bucket.full ? '' : ' none'}` }, h('kbd', null, m.bucket.key), m.bucket.brush ? 'Brush' : 'Bucket'),
+  h(
+    'div',
+    { key: 'bucket', class: `bucket${m.bucket.full ? '' : ' none'}` },
+    h('kbd', null, m.bucket.key),
+    m.bucket.brush ? 'Brush' : 'Bucket',
+  ),
   m.light !== null &&
     h(
       'div',

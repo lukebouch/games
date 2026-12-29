@@ -328,7 +328,18 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (!this.phase.is('play') || !p.alive) return;
     const { swing } = p.weapon;
     const wasLoading = p.weapon.reload > 0;
-    if (stepAndTrigger(this.world, p.body, p.weapon, k, this.settings.elytra === 1, this.ticks, !!this.flags, this.settings.melee === 1))
+    if (
+      stepAndTrigger(
+        this.world,
+        p.body,
+        p.weapon,
+        k,
+        this.settings.elytra === 1,
+        this.ticks,
+        !!this.flags,
+        this.settings.melee === 1,
+      )
+    )
       shots.push(...this.shoot(p, k, seq));
     if (p.weapon.swing > swing) this.windUp(p);
     if (lands(p.weapon)) this.swipes.push({ p, k });

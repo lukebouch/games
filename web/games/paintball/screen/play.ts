@@ -171,7 +171,10 @@ export class Play {
     });
     this.zones = {
       ...touchZones('pb-touch'),
-      melee: settings.melee === 1 ? touchZone('pb-touch', 'melee', 'Swipe your paintbrush', 'Brush') : touchZone('pb-touch', 'melee', 'Slosh your bucket', 'Slosh'),
+      melee:
+        settings.melee === 1
+          ? touchZone('pb-touch', 'melee', 'Swipe your paintbrush', 'Brush')
+          : touchZone('pb-touch', 'melee', 'Slosh your bucket', 'Slosh'),
       ...(this.drops ? { drop: touchZone('pb-touch', 'drop', 'Drop your gun', 'Drop') } : {}),
     };
     this.onlooker = new Onlooker<PlayerView>(this);

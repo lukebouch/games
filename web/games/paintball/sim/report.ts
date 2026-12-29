@@ -54,7 +54,8 @@ export function report(title: string, t: Tally, mode: number, forced: Gun[] | nu
   }
   earnings(t);
 }
-const splatsOf = (t: Tally) => sum(t.guns.map(g => g.splats)) + t.other.grenade + t.other.sentry + t.other.bucket + t.brushed;
+const splatsOf = (t: Tally) =>
+  sum(t.guns.map(g => g.splats)) + t.other.grenade + t.other.sentry + t.other.bucket + t.brushed;
 
 function gunTable(t: Tally) {
   const [near, far] = BANDS;

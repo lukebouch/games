@@ -84,24 +84,26 @@ export const gearSteps = (facts: Facts): Step[] => [
     picture: snipe,
   },
   {
-... (facts.s.melee === 1 ? {
-    title: 'Slap someone with a paintbrush',
-    text: say(
-      `Up close, ${by('press [X]', 'press the right stick', 'tap [Brush]')} to swipe your **paintbrush**.`,
-      'One swipe splats, even while your gun is empty. If you miss, you can’t shoot for a moment.',
-      ...(facts.s.mode === EXPLORE ? [] : ['Get someone from behind for extra points.']),
-    ),
-    picture: slap,
-} : {
-    title: 'Slosh your bucket',
-    text: say(
-      'Someone right in front of you?',
-      `${by('Press [X]', 'Click the right stick', 'Tap [Slosh]')} to throw a **bucket of paint** over them.`,
-      'It splats everyone within a few steps ahead of you, even while your hopper is empty.',
-      `You can’t shoot as you swing it, and it takes **${SLOSH.refill * TICK} seconds** to fill again.`,
-    ),
-    picture: slosh,
-}),
+    ...(facts.s.melee === 1
+      ? {
+          title: 'Slap someone with a paintbrush',
+          text: say(
+            `Up close, ${by('press [X]', 'press the right stick', 'tap [Brush]')} to swipe your **paintbrush**.`,
+            'One swipe splats, even while your gun is empty. If you miss, you can’t shoot for a moment.',
+            ...(facts.s.mode === EXPLORE ? [] : ['Get someone from behind for extra points.']),
+          ),
+          picture: slap,
+        }
+      : {
+          title: 'Slosh your bucket',
+          text: say(
+            'Someone right in front of you?',
+            `${by('Press [X]', 'Click the right stick', 'Tap [Slosh]')} to throw a **bucket of paint** over them.`,
+            'It splats everyone within a few steps ahead of you, even while your hopper is empty.',
+            `You can’t shoot as you swing it, and it takes **${SLOSH.refill * TICK} seconds** to fill again.`,
+          ),
+          picture: slosh,
+        }),
   },
   earnGrenades(facts),
   earnSentry(),

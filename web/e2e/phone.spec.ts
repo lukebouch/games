@@ -136,9 +136,15 @@ for (const mode of ['Splat Battle', 'Capture the Flag'])
     await pick(g, 'Paintball');
     await settings(g);
     await g.page.locator('#first').getByRole('button', { name: mode }).click();
+    const melee = g.page.locator('#settings').getByLabel(/^Melee attack/);
+    await expect(melee).toHaveValue('0');
+    const brush = mode === 'Capture the Flag';
+    if (brush) await melee.selectOption({ label: 'Paintbrush slap' });
+    await expect.poll(() => g.room!.settings.melee).toBe(brush ? 1 : 0);
     await g.page.locator('#closerules').click();
     await start(g);
     await expect(g.page.locator('.pb-bar')).toBeVisible();
+    await expect(g.page.locator('.pb-touch.melee')).toHaveText(brush ? 'Brush' : 'Slosh');
     for (const [width, height, notch] of [
       [874, 315, 62],
       [667, 240, 0],

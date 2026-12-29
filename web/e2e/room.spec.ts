@@ -528,14 +528,14 @@ test('Paintball asks for the mode first, and shows only the settings that apply 
       .poll(() => names.evaluateAll(all => all.map(e => e.closest('label')!.firstChild!.textContent)))
       .toEqual(labels);
   await expect(mode('Splat Battle')).toHaveAttribute('aria-pressed', 'true');
-  await shown('Teams', 'People', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Elytra');
+  await shown('Teams', 'People', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Melee attack', 'Elytra');
   await g.page
     .locator('#settings')
     .getByLabel(/^Teams/)
     .selectOption({ label: 'Off' });
-  await shown('Teams', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Elytra');
+  await shown('Teams', 'Time of day', 'Match length', 'Robots', 'Robots are', 'Melee attack', 'Elytra');
   await mode('Attack & Defend').click();
-  await shown('People', 'Time of day', 'Robots', 'Robots are', 'Elytra');
+  await shown('People', 'Time of day', 'Robots', 'Robots are', 'Melee attack', 'Elytra');
   const map = g.page.locator('#showcase h3');
   const next = g.page.getByRole('button', { name: 'Next map' });
   await expect(g.page.locator('#showcase img')).toHaveCount(DEFENSE_ONLY.size);
@@ -546,7 +546,7 @@ test('Paintball asks for the mode first, and shows only the settings that apply 
   }
   await mode('Explore').click();
   await expect(mode('Explore')).toHaveAttribute('aria-pressed', 'true');
-  await shown('Time of day', 'Robots', 'Elytra');
+  await shown('Time of day', 'Robots', 'Melee attack', 'Elytra');
   await expect(map).toHaveText('Surprise me');
   await next.click();
   await expect(map).toHaveText('Old Town');

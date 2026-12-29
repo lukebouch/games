@@ -120,7 +120,14 @@ export class Robot extends Fighter<Player, Kind> {
     }
     const fights = !!m.find(this.foe)?.alive;
     const k = this.move(p);
-    return tidy({ ...k, b: k.b | holding(this.inHand as G.Item) | this.light(fights) | (this.crew.m.settings.melee === 1 ? this.slap(p) : this.slosh(p)) });
+    return tidy({
+      ...k,
+      b:
+        k.b |
+        holding(this.inHand as G.Item) |
+        this.light(fights) |
+        (this.crew.m.settings.melee === 1 ? this.slap(p) : this.slosh(p)),
+    });
   }
   /** Their bucket, at whoever they are fighting right in front of them. */
   private slosh(p: Player) {

@@ -53,7 +53,11 @@ export const step = (w: World, b: Body, k: Control, gun: Gun | null = RIFLE, win
  * is full again.
  */
 export type Weapon = Held<Gun> & { swing: number; slosh: number; down?: [x: number, y: number, z: number] };
-export const newWeapon = (gun: Gun = RIFLE): Weapon => ({ ...unfired(gun, specOf(gun), LOOSE.still), swing: 0, slosh: 0 });
+export const newWeapon = (gun: Gun = RIFLE): Weapon => ({
+  ...unfired(gun, specOf(gun), LOOSE.still),
+  swing: 0,
+  slosh: 0,
+});
 /** How far through a swing of their bucket they are, from 0 to 1, or -1 while it isn't in hand. */
 export function swingOf({ slosh }: Weapon) {
   const u = (SLOSHES.refill - slosh) / SLOSHES.busy;
@@ -88,14 +92,14 @@ export function trigger(m: Weapon, k: Control, b: Body, brush = false): boolean 
   const holdsGun = isGun(itemOf(k));
   hold(m, looseOf(b, m.gun, !!(k.b & ZOOM) && !m.reload && holdsGun), STEADY);
   if (brush) {
-    if (swings(m,k)) return false;
+    if (swings(m, k)) return false;
   } else {
-  if (m.slosh) m.slosh--;
-  else if (k.b & MELEE) {
-    m.slosh = SLOSHES.refill;
-    m.reload = 0;
-  }
-  if (swingOf(m) >= 0) return m.slosh === SLOSHES.refill - SLOSHES.wind;
+    if (m.slosh) m.slosh--;
+    else if (k.b & MELEE) {
+      m.slosh = SLOSHES.refill;
+      m.reload = 0;
+    }
+    if (swingOf(m) >= 0) return m.slosh === SLOSHES.refill - SLOSHES.wind;
   }
   return !m.down && pull(m, specOf(m.gun).fire, !!(k.b & FIRE) && holdsGun, !!(k.b & RELOAD));
 }

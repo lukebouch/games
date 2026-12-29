@@ -76,6 +76,11 @@ function mirrorsOf(place: Place) {
       leaveOut(all, f.scene);
       choose(all, f.cam);
     });
+    // compileAsync also calls updateBefore between frames, when the scene has its WebGL materials back.
+    // Only draw reflections while the field is dressed for the frame that requested them.
+    place.after.push(() => {
+      for (const m of all.list) m.wanted = false;
+    });
     place.dispose.push(() => {
       for (const m of all.list) m.target.dispose();
       all.list.length = 0;

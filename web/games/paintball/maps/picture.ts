@@ -28,7 +28,7 @@ import { Field } from '../../../engine/scene.ts';
 import { pool } from '../../../engine/water.ts';
 import { indexWorld, type World } from '../../../engine/world.ts';
 import { Rig } from '../../../kit/three/rig.ts';
-import { circling, KEEP } from '../dragon.ts';
+import { landmarkOf } from '../capture-scene.ts';
 import { worldOf } from './index.ts';
 import { HAND_BOXES } from '../guns.ts';
 import { TEAM_COLORS } from '../rules.ts';
@@ -105,7 +105,7 @@ async function drawn(w: World, day: World, b: Bake, eye: Eye) {
   aim(f.cam, w, eye, innerWidth, innerHeight);
   f.updateFrustum(innerWidth, innerHeight);
   f.things.begin();
-  if (w.name === KEEP) circling(f.things.rig, 0);
+  landmarkOf(w.name)?.(f.things.rig, 0);
   f.render(1 / 60, false, innerWidth, innerHeight);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   // The first frame activates the chosen quality and resets the fog to its in-game range.
@@ -332,9 +332,10 @@ function baked(day: World, textured = false) {
   return step.value;
 }
 
-// The mother's opening pose, as ordinary scenery for the path tracer.
-function withDragon(w: World): World {
-  if (w.name !== KEEP) return w;
+// Bake moving landmarks in their opening pose for the path tracer.
+function withLandmark(w: World): World {
+  const draw = landmarkOf(w.name);
+  if (!draw) return w;
   const boxes = [...w.boxes];
   const frame = new Matrix4();
   const angle = new Euler();
@@ -358,7 +359,7 @@ function withDragon(w: World): World {
       deco: true,
     });
   });
-  circling(rig, 0);
+  draw(rig, 0);
   return indexWorld({ ...w, boxes });
 }
 
@@ -366,7 +367,7 @@ function withDragon(w: World): World {
 async function draw(id: number, eye: Eye) {
   const w = worldOf(id);
   const day = eye.cut === undefined ? byDay(w) : cutAt(byDay(w), eye.cut);
-  if (onCard()) return traced(day, baked(withDragon(day)), eye);
+  if (onCard()) return traced(day, baked(withLandmark(day)), eye);
   return drawn(w, day, baked(day, eye.cut === undefined && !!daylightUrl(day)), eye);
 }
 Object.assign(globalThis, { drawMap: draw });

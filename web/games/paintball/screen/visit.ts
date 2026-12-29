@@ -4,7 +4,7 @@ import { baseAt } from '../../../engine/world.ts';
 import { saving } from '../../../kit/canvas/battery.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import * as probe from '../../../shared/client/probe.ts';
-import type { CaptureScene } from '../capture-scene.ts';
+import { type CaptureScene, landmarkOf } from '../capture-scene.ts';
 import { drawDragons, KEEP } from '../dragon.ts';
 import { arrival, safeToVisit, visitFor } from '../arrival.ts';
 import { ROUND_BREAK } from '../rules.ts';
@@ -78,6 +78,7 @@ export class Visit {
     field.things.light = air;
     if (capture) shot.draw(field, match.world.zone, ROUND_BREAK - view.left, view, calm);
     else if (match.world.name === KEEP) drawDragons(field, match.world.zone, this.seconds, match.view, calm);
+    else landmarkOf(match.world.name)?.(field.things.rig, calm ? 0 : this.seconds, field);
     field.streaks.begin();
     field.shades.begin();
     field.ghosts.begin();

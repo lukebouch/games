@@ -25,6 +25,9 @@ export const MAP_NAMES = [
   'Gold Rush Gulch',
   'Dragon’s Keep',
   'Operation Sandcastle',
+  'Blast Off',
+  'Deep Freeze',
+  'Soundcheck',
 ];
 /** Which of them are for large teams. */
 export const LARGE = [3, 4, 5, 6, 8, 9];
@@ -47,7 +50,13 @@ export const ELIMINATION = 5;
 export const LAST_STANDING = 6;
 export const EXPLORE = 7;
 export const ATTACK_DEFEND = 8;
-export const DEFENSE_ONLY = new Set(['Dragon’s Keep', 'Operation Sandcastle']);
+export const DEFENSE_ONLY = new Set([
+  'Dragon’s Keep',
+  'Operation Sandcastle',
+  'Blast Off',
+  'Deep Freeze',
+  'Soundcheck',
+]);
 /** The siege fields and the ordinary fields have separate spawns, objectives and seat limits. */
 export const canPlay = (map: number, mode: number) =>
   map === -1 || DEFENSE_ONLY.has(MAP_NAMES[map]) === (mode === ATTACK_DEFEND);

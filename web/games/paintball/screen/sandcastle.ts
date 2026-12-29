@@ -3,6 +3,7 @@
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { CaptureScene } from '../capture-scene.ts';
 import { ROUND_BREAK } from '../rules.ts';
+import { frameCapture } from './capture-frame.ts';
 
 export const SANDCASTLE = 'Operation Sandcastle';
 const foam = '#e8fffa';
@@ -10,16 +11,12 @@ const foam = '#e8fffa';
 export const highTide: CaptureScene = {
   // Look across the wave so the castle is visible both as it breaks and as it recedes.
   camera(cam, zone, _view, _calm, w, h) {
-    const narrow = h > w;
     const x = zone.x,
       y = zone.y + 4,
       z = zone.z + 8;
     cam.position.set(x + 39, y + 28, z + 42);
     cam.lookAt(x, y, z);
-    const visibleWidth = narrow ? w : w * 0.58;
-    const slope = Math.max(narrow ? 0.72 : 0.46, (0.49 * h) / visibleWidth);
-    cam.fov = (Math.atan(slope) * 360) / Math.PI;
-    cam.setViewOffset(w, h, narrow ? 0 : w * 0.21, narrow ? h * 0.23 : 0, w, h);
+    frameCapture(cam, w, h, { across: 0.49, landscape: 0.46, portrait: 0.72 });
     return Math.hypot(39, 28, 42);
   },
   draw({ things }, _zone, elapsed, _view, calm) {

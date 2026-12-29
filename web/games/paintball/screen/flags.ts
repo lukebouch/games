@@ -1,5 +1,6 @@
 // The flags: those that stand on the map, and in Capture the Flag the two that go about on people's backs.
 import { still } from '../../../kit/canvas/motion.ts';
+import { landmarkOf } from '../capture-scene.ts';
 import { drawDragons, KEEP } from '../dragon.ts';
 import { banner, cloth } from '../flag-models.ts';
 import { colorOf } from '../look.ts';
@@ -44,6 +45,7 @@ export class Flags {
       drawDragons(field, match.world.zone, now, match.view, still());
       return;
     }
+    landmarkOf(match.world.name)?.(things.rig, still() ? 0 : now, field);
     for (const f of match.world.flags) {
       if (!field.inView(f.x, f.y + 2, f.z, 3)) continue;
       const held = f.hill && by !== null;

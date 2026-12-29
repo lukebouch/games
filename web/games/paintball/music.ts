@@ -26,6 +26,20 @@ const ironGate = {
   scale: [0, 2, 3, 5, 7, 9, 10],
 } as const;
 const covert = { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] } as const;
+const firstBoatIn = {
+  name: 'first-boat-in',
+  bpm: 100,
+  root: 43,
+  loop: 5080320 / 44100,
+  scale: [0, 2, 4, 5, 7, 9, 11],
+} as const;
+const lastBell = {
+  name: 'last-bell',
+  bpm: 112,
+  root: 50,
+  loop: 4536000 / 44100,
+  scale: [0, 2, 4, 5, 7, 9, 11],
+} as const;
 
 /**
  * Each map's song, in the order of MAP_NAMES. The seed of a cue is the map. `loop` is exactly as long as
@@ -42,18 +56,22 @@ export const SONGS = [
   // Alpine Pass, in D Lydian.
   aboveTheClouds,
   // Harbour Town, First Boat In: a ferry's call, D up to G, over a 3+3+2 lilt in G major.
-  { name: 'first-boat-in', bpm: 100, root: 43, loop: 5080320 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
+  firstBoatIn,
   // Pirate Cove, a shanty in 12/8.
   { name: 'salt-and-rum', bpm: 110, root: 50, loop: 3078982 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Adventure Island, a circus galop in C.
   { name: 'big-top', bpm: 152, root: 48, loop: 2228211 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
   // Lantern Express, an A–D–E departure call over D major.
-  { name: 'last-bell', bpm: 112, root: 50, loop: 4536000 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
+  lastBell,
   // Gold Rush Gulch, a spaghetti western in A minor.
   { name: 'fistful-of-paint', bpm: 126, root: 45, loop: 3360000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   warpath,
   // The beach landing shares Alpine Pass’s theme.
   aboveTheClouds,
+  // Blast Off, Deep Freeze and Soundcheck.
+  ironGate,
+  firstBoatIn,
+  lastBell,
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

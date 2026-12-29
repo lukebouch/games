@@ -61,6 +61,10 @@ Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to 
 3. Give the field two opening shots in `VISITS` in `../arrival.ts`. Each needs a start and end position, a point to look at and a vertical field of view in degrees. Supply a final look point for a pan. Use `NIGHTS` when the night landmark is different. Frame the settings picture separately in `OWN` in `../../../scripts/paintball-pictures.ts`. Its focus point sets the centre and the distance of sharp focus.
 4. Run `node --test games/paintball/level.test.ts games/paintball/land.test.ts games/paintball/arrival.test.ts`. After the last visual change, run `npm run daylight -- <name>` and then `npm run pictures -- <name>`. Check the picture and commit it and the [daylight bake](#ultra-daylight) with the level.
 
+For Attack & Defend, put the map in `DEFENSE_ONLY` in `../rules.ts` and place one `hill-zone`. Set the name of the point, the starting posts and the return paths in `../maps/defense.ts`. Cover each return from the point. A guard already on the way can interrupt a capture, but one splatted at the start of the hold needs longer to return. Test both sides with `node --test games/paintball/defense.test.ts`.
+
+Register the capture scene in `../capture-scene.ts`. Its camera and drawing use the time left in the break between rounds. Leave room for the tally on the right, or below on a phone. Give reduced motion a still pose. If part of the scenery moves during the scene, draw it in its usual pose with `landmark` for play, the opening menu and the settings picture. Keep its collision in the level.
+
 ## Life on the field
 
 Keep new trim and little figures decorative so the same surfaces still catch paint and stop players. The passing vehicles and people in `../../../engine/neighbours.ts` follow routes outside the fence. For a moving exhibit, the station railway in `../pieces/station-railway.ts` shows how to keep a `miniature` track separate from rideable cars.
@@ -74,6 +78,24 @@ The first suitable `windup` or `bell` marker anchors a clockwork surprise. The l
 Attackers wade in from the south on this 112 × 120 m field. The red shovel leads straight to the crown gate. Cross the blue shovel to reach the western arch and the side door. To the east, follow the gold coins under the moat and turn left at the treasure. The passage rises under a footbridge and comes out behind the throne.
 
 Keep the two flank waypoints in `../maps/defense.ts` on the blue shovel and the tunnel floor. The guards start at the castle, then return from behind the outer sandworks. The throne and its umbrella mark the only capture point. The wave in `../screen/sandcastle.ts` runs during the capture recap and leaves the field dry for the next round.
+
+## Blast Off
+
+At sunrise on the salt flats, follow the fuel tankers along the western road, take the exhaust trench or climb the teal gantry to the east. The walk ends at the launch console. Defenders return from the two blockhouses behind the pad on this 96 × 112 m field.
+
+The pad and tower stay put. The rocket, clamps and boarding arm in `../screen/blast-off.ts` move when the console is taken. Keep the rocket lined up with the pad at (0, −26) and check the trench crossings when moving the walk.
+
+## Deep Freeze
+
+The icebreaker Aurora lies broadside across a 100 × 108 m stretch of pack ice. Board at the bow in the west, climb the stern pier in the east or follow the crack in the ice into the hold. Both hatches lead up to the wheel on the open deck, six metres above the ice. The hull screens the returning guards.
+
+The northern lights come out at night. On a capture, look out to sea for the whales in `../screen/deep-freeze.ts`.
+
+## Soundcheck
+
+The stage faces east across a city park, with the gates to the south. Cross the lighting bridge from the mixing tower, slip through the road cases backstage or dash between the speakers on the lawn. The tour trailers shelter returning defenders on this 92 × 104 m field.
+
+Keep the stage floor clear around the flag. The show in `../screen/soundcheck.ts` starts when the attackers take the stage.
 
 ## Lantern Express
 
@@ -125,4 +147,4 @@ High and Ultra share the current map's daylight download. Both start with local 
 
 Medium and above add a finishing pass for sunlight and atmosphere. The opening view also uses depth of field, which switches off once play starts. High with baked daylight and Ultra add contact shading, wet paint and reflections. Water at the same height shares one mirrored view. Reflections skip hidden or tiny patches and exclude players, their shadows, thermal silhouettes and the ring.
 
-Ultra adds volumetric clouds, mist, moving shadows and grass by day, and light from lamps at night. Lantern Express also gets rain and puddles at night. Alpine Pass has northern lights on every setting. Reduced motion and battery saver hold a steady sky and matching illumination near the average brightness of a moving display.
+Ultra adds volumetric clouds, mist, moving shadows and grass by day, and light from lamps at night. Lantern Express also gets rain and puddles at night. Alpine Pass, Dragon’s Keep and Deep Freeze have northern lights on every setting. Reduced motion and battery saver hold a steady sky and matching illumination near the average brightness of a moving display.

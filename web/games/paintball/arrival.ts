@@ -113,9 +113,30 @@ export const VISITS: Record<string, Visit> = {
       [[-9, 7, -5], [-5, 4.2, -7], [0, 4.6, -17], 48],
     ],
   },
+  'Blast Off': {
+    light: 'Salt flat sunrise',
+    shots: [
+      [[-20, 12, 32], [0, 6, 23], [2, 14, -24], 47],
+      [[-15, 8, 0], [-10, 4.5, -6], [0, 2.5, -15], 48],
+    ],
+  },
+  'Deep Freeze': {
+    light: 'Polar sun',
+    shots: [
+      [[-25, 15, 36], [-6, 10, 29], [-2, 9, -14], 49],
+      [[-9, 11, -9], [-3, 8.7, -10], [0, 8.65, -23], 46],
+    ],
+  },
+  Soundcheck: {
+    light: 'Golden hour',
+    shots: [
+      [[44, 11, 6], [38, 8.5, -7], [-2, 7, -13], 50],
+      [[2, 16, 33], [-4, 13, 14], [-4, 7, -10], 48],
+    ],
+  },
 };
 
-// Look above the cable instead of down into the square on a clear winter night.
+// Tip up to catch the northern lights above the cable and the ship.
 const NIGHTS: Record<string, Visit> = {
   'Alpine Pass': {
     light: 'Northern lights',
@@ -123,6 +144,10 @@ const NIGHTS: Record<string, Visit> = {
       [[-21, 16.2, 16], [-14, 14, 10], [7, 22.3, -6], 54],
       [[-64, 12, 6], [-51, 15, 4], [0, 24, -3], 58],
     ],
+  },
+  'Deep Freeze': {
+    light: 'Polar night',
+    shots: [[[-25, 9, 34], [-8, 7, 29], [-2, 15, -15], 49], VISITS['Deep Freeze'].shots[1]],
   },
 };
 

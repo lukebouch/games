@@ -1,5 +1,5 @@
 // Choosing a gun, as a mouse and keyboard player does.
-import { MAP_NAMES } from '../games/paintball/rules.ts';
+import { DEFENSE_ONLY, MAP_NAMES } from '../games/paintball/rules.ts';
 import {
   colors,
   create,
@@ -230,6 +230,30 @@ test(
     expect(await chosen()).toBe('"Medium"');
   },
 );
+
+test('Ultra opens Deep Freeze with the sea in view while the field finishes compiling', async ({ visit }) => {
+  const g = await visit('Host', { viewport: { width: 1120, height: 710 } });
+  await create(g);
+  await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"Ultra"'));
+  await pick(g, 'Paintball');
+  await settings(g);
+  const mode = g.page.locator('#first').getByRole('button', { name: 'Attack & Defend' });
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  const next = g.page.getByRole('button', { name: 'Next map' });
+  for (const name of DEFENSE_ONLY) {
+    await next.click();
+    if (name === 'Deep Freeze') break;
+  }
+  await expect(g.page.locator('#showcase h3')).toHaveText('Deep Freeze');
+  await start(g);
+  const menu = g.page.locator('.pb-menu');
+  // The opening view requests a reflection. Compiling another shader between frames must not draw it again.
+  await expect(menu.locator('h2')).toHaveText('Deep Freeze', { timeout: 60_000 });
+  await menu.getByRole('button', { name: /to play$/ }).click();
+  await expect.poll(() => painted(g), { timeout: 60_000 }).toBeGreaterThan(10);
+  await checkFrame(g);
+});
 
 test('saved Ultra renders Lantern Express at night without fetching daylight', async ({ visit }) => {
   const g = await visit('Host', { viewport: { width: 640, height: 480 } });

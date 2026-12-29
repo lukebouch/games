@@ -4,11 +4,36 @@ import * as G from './rules.ts';
 import { worldOf } from './maps/index.ts';
 import { GUARD, RAID, defenseAt } from './maps/defense.ts';
 import { exposed } from './spawns.ts';
-import { cast } from '../../engine/world.ts';
-import { fits } from '../../engine/body.ts';
-import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
+import { cast, inZone, type Place } from '../../engine/world.ts';
+import { fits, newBody, step } from './physics.ts';
+import { buildNav, flood, nodeAt, type Nav, Walker } from '../../engine/nav.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';
+
+/** Defenders return without a shield. Check what an attacker holding the point can see. */
+function checkReturn(nav: Nav, start: Place) {
+  const w = nav.world;
+  const q = w.zone;
+  const where = JSON.stringify(start);
+  for (let x = q.x - q.w / 2 + 0.5; x < q.x + q.w / 2; x++) {
+    for (let z = q.z - q.d / 2 + 0.5; z < q.z + q.d / 2; z++) {
+      if (fits(w, x, q.y, z))
+        assert.ok(!exposed(w, start, { x, y: q.y, z, crouch: false }), `${where} visible from ${x}, ${z}`);
+    }
+  }
+
+  // Someone already running back can contest. Losing the last guard just as the hold starts costs the point.
+  const walker = new Walker(nav);
+  const b = newBody(start.x, start.y, start.z);
+  assert.ok(walker.go(b, q.x, q.y, q.z), where);
+  let ticks = 0;
+  while (!inZone(q, b.x, b.y, b.z) && ticks < G.ticks(G.CAPTURE_SECONDS)) {
+    step(w, b, walker.control(b));
+    ticks++;
+  }
+  assert.ok(ticks < G.ticks(G.CAPTURE_SECONDS), 'too far from ' + where);
+  assert.ok(ticks + G.ticks(G.defenseRespawn(1)) >= G.ticks(G.CAPTURE_SECONDS), 'too near from ' + where);
+}
 
 for (const name of G.DEFENSE_ONLY)
   test(`${name} has covered approaches and guard posts for both rounds`, () => {
@@ -36,6 +61,7 @@ for (const name of G.DEFENSE_ONLY)
       const distance = Math.hypot(x - zone.x, z - zone.z);
       if (!('side' in s)) {
         assert.ok(distance >= 19 && distance <= 30, where);
+        checkReturn(nav, s);
         continue;
       }
       assert.ok(s.side === GUARD ? distance < guardRange : distance > 35, where);

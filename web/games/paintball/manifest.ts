@@ -20,6 +20,9 @@ const ABOUT = [
   'The bank’s been robbed. Check the saloon, follow the creek past the mine and look behind the waterfall.',
   'Storm the drawbridge, climb the siege tower or follow the crystals through the mountain. Hold the dragon egg until it hatches.',
   'Storm the shovel bridges or follow the coins under the moat. Hold the sand throne beneath the giant umbrella.',
+  'Take the gantry or slip through the exhaust trench. Hold the launch console to send the rocket up.',
+  'Board the icebreaker by the bow or sneak through the cargo hold. Take the ship’s wheel and watch for whales.',
+  'Dash between the speakers or sneak in backstage. Hold the main stage to start the show.',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

@@ -538,10 +538,13 @@ test('Paintball asks for the mode first, and shows only the settings that apply 
   await shown('People', 'Time of day', 'Robots', 'Robots are', 'Melee attack', 'Elytra');
   const map = g.page.locator('#showcase h3');
   const next = g.page.getByRole('button', { name: 'Next map' });
-  await expect(g.page.locator('#showcase img')).toHaveCount(DEFENSE_ONLY.size);
+  // Surprise me has room for four pictures. Check every map's own picture as it comes round.
+  await expect(g.page.locator('#showcase .mosaic img')).toHaveCount(Math.min(4, DEFENSE_ONLY.size));
+  const picture = g.page.locator('#showcase > img');
   for (const name of DEFENSE_ONLY) {
     await next.click();
     await expect(map).toHaveText(name);
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await expect.poll(() => g.room!.settings.map).toBe(MAP_NAMES.indexOf(name));
   }
   await mode('Explore').click();

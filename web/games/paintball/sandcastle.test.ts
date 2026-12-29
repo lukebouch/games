@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Vector3 } from 'three';
-import { guideOf, Walker } from '../../engine/nav.ts';
+import { PerspectiveCamera } from 'three';
 import type { Field } from '../../engine/scene.ts';
-import { inZone, sees, type Place } from '../../engine/world.ts';
+import { sees, type Place } from '../../engine/world.ts';
 import { Rig } from '../../kit/three/rig.ts';
 import { Room } from '../../shared/server/room.ts';
 import { captureScene } from './capture-scene.ts';
-import { defenseAt, GUARD, RAID } from './maps/defense.ts';
+import { GUARD, RAID } from './maps/defense.ts';
 import { worldOf } from './maps/index.ts';
 import { paintball } from './match.ts';
-import { fits, newBody, step } from './physics.ts';
+import { fits } from './physics.ts';
 import * as G from './rules.ts';
 import { SANDCASTLE } from './screen/sandcastle.ts';
 import { exposed } from './spawns.ts';
+import { approach, besideTally, TALLY_SIZES } from './testing/defense.ts';
 import { idsOf, setup } from './testing/match.ts';
 
 const map = G.MAP_NAMES.indexOf(SANDCASTLE);
@@ -32,24 +32,9 @@ test('Operation Sandcastle clears when the host changes mode and cannot be set a
   assert.equal(room.settings.map, -1);
 });
 
-// Follow the robot's controls at rifle pace, with no wings, all the way onto the point.
 function assault(s: Place, flank = false) {
-  const walker = new Walker(guideOf(w, Infinity)!.nav);
-  const b = newBody(s.x, s.y, s.z);
-  const via = flank && defenseAt(w.name)!.flank!(s);
-  let ticks = 0;
-  let crossing;
-  for (const goal of via ? [via, zone] : [zone]) {
-    assert.ok(walker.go(b, goal.x, goal.y, goal.z));
-    while (!walker.arrived && ticks < G.ticks(26)) {
-      step(w, b, walker.control(b));
-      ticks++;
-      if (!crossing && b.z <= 15 && s.z > 15) crossing = { x: b.x, y: b.y };
-    }
-    assert.ok(walker.arrived, JSON.stringify(s));
-  }
-  assert.ok(inZone(zone, b.x, b.y, b.z));
-  return { ticks, crossing };
+  const path = approach(w, s, 26, flank);
+  return { ticks: path.length, crossing: path.find(p => p.z <= 15 && s.z > 15) };
 }
 
 test('Operation Sandcastle has three distinct approaches on foot, over and under the moat', () => {
@@ -121,22 +106,18 @@ test('Operation Sandcastle sends a wave inland only during a successful capture 
   assert.equal(wave(true).length, 0);
   const view = m.view();
   const scene = captureScene(view)!;
-  for (const [width, height] of [
-    [1280, 720],
-    [390, 844],
-  ]) {
+  for (const [width, height] of TALLY_SIZES) {
     const cam = new PerspectiveCamera();
     scene.camera(cam, zone, view, false, width, height);
     cam.updateMatrixWorld();
     // Keep the entrance, both front towers and the crown clear of the tally.
-    for (const point of [
+    for (const [x, y, z] of [
       [0, 2, 0],
       [-11, 11, 0],
       [11, 11, 0],
       [0, 23, -18],
     ]) {
-      const { x, y } = new Vector3(...point).project(cam);
-      assert.ok(x > -1 && y < 1 && (width > height ? x < 0.16 && y > -1 : x < 1 && y > -0.08));
+      besideTally(cam, x, y, z);
     }
   }
   go({}, G.ticks(G.ROUND_BREAK / 2));

@@ -35,6 +35,9 @@ const OWN: Record<string, Partial<Eye>> = {
   'gold-rush-gulch': { yaw: -0.53, el: 0.454, near: 0.501, focus: [-1, 3, 0] },
   'dragons-keep': { yaw: -0.11, el: 0.25, near: 0.585, focus: [0, 13.5, -3] },
   'operation-sandcastle': { yaw: -0.16, el: 0.384, near: 0.38, focus: [0, 5.25, 1] },
+  'blast-off': { yaw: -0.32, el: 0.18, near: 0.4, focus: [1.5, 14.5, -19] },
+  'deep-freeze': { yaw: -0.32, el: 0.31, near: 0.47, focus: [0, 8, -15] },
+  soundcheck: { yaw: 1.26, el: 0.09, near: 0.38, focus: [-6, 7.5, -14] },
 };
 
 mkdirSync(out, { recursive: true });

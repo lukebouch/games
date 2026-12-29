@@ -218,6 +218,45 @@ export const DECOR: Record<string, Decor> = {
     },
     rounds: ({ sail }) => sail(-40, 40, 80, '#fe674d'),
   },
+  'Blast Off': {
+    // A pressure helmet with a gold visor and a radio aerial.
+    hat: r => {
+      r.up(0.46, 0.12, 0.47, '#f9f6ee')
+        .up(0.36, 0.07, 0.38, '#d8e9ef', 0, 0.12)
+        .box(0.36, 0.11, 0.05, ink, 0, 0.046, 0.227)
+        .box(0.32, 0.076, 0.029, gold, 0, 0.045, 0.258)
+        .box(0.1, 0.024, 0.012, cream, -0.082, 0.06, 0.277);
+      for (const s of sides) r.box(0.074, 0.14, 0.15, '#008c93', s * 0.24, 0.012);
+      r.up(0.022, 0.23, 0.022, ink, 0.244, 0.07).box(0.052, 0.052, 0.052, '#f64e28', 0.244, 0.3);
+    },
+    rounds: ({ drive }) => drive('van', -39, 39, 0, '#e55033'),
+  },
+  'Deep Freeze': {
+    aurora: true,
+    // A striped woolly hat with a pompom.
+    hat: r => {
+      r.up(0.47, 0.08, 0.47, '#193a6c')
+        .up(0.41, 0.066, 0.41, '#e84727', 0, 0.08)
+        .up(0.37, 0.04, 0.37, cream, 0, 0.146)
+        .up(0.32, 0.061, 0.32, '#e84727', 0, 0.186)
+        .up(0.16, 0.14, 0.16, '#f7fcff', 0, 0.247)
+        .box(0.205, 0.084, 0.085, '#d0ebff', 0, 0.317);
+    },
+    rounds: ({ sail }) => sail(-32, 32, 83, '#ff6723'),
+  },
+  Soundcheck: {
+    // The sound engineer's headphones.
+    hat: r => {
+      r.up(0.39, 0.065, 0.11, '#29ddd5');
+      for (const s of sides) {
+        r.box(0.066, 0.125, 0.11, ink, s * 0.21, -0.014)
+          .box(0.095, 0.21, 0.21, '#50235d', s * 0.24, -0.145)
+          .box(0.055, 0.157, 0.16, '#fb488f', s * 0.302, -0.145)
+          .box(0.018, 0.078, 0.077, gold, s * 0.33, -0.145);
+      }
+    },
+    rounds: ({ drive }) => drive('camper', -37, 37, 0, '#f44591'),
+  },
   'Pirate Cove': {
     fish: {
       body: '#ff8333',

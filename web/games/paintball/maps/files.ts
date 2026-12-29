@@ -16,4 +16,7 @@ export const FILES = [
   'gold-rush-gulch',
   'dragons-keep',
   'operation-sandcastle',
+  'blast-off',
+  'deep-freeze',
+  'soundcheck',
 ];

@@ -36,5 +36,19 @@ export type SavedRoom = {
   game: string;
   settings: Record<string, Settings>;
   roomSettings?: Settings;
+  lobbyMessage?: string;
   players: { id: number; name: string; color: number; token: string; trusted?: boolean; trim?: number }[];
 };
+
+export function savePlayers(players: Player[]): SavedRoom['players'] {
+  return players
+    .filter(p => p.gone !== Infinity)
+    .map(({ id, name, color, token, trusted, trim }) => ({
+      id,
+      name,
+      color,
+      token,
+      ...(trusted && { trusted }),
+      ...(trim && { trim }),
+    }));
+}

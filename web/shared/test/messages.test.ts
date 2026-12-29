@@ -230,3 +230,9 @@ test('render switches and benchmarks are read, with only known switches and a fe
     }).length < 1024,
   );
 });
+
+test('lobby messages accept a clear and reject malformed or oversized edits', () => {
+  const clear = { t: 'lobbyMessage', text: '' };
+  assert.deepEqual(say(clear), clear);
+  for (const text of [undefined, null, 42, 'x'.repeat(241)]) assert.equal(say({ ...clear, text }), null);
+});

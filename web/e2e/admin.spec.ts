@@ -233,3 +233,27 @@ test('a slow archive still opens while more matches finish and then catches up',
     finish();
   }
 });
+
+test('a late arrival sees the lobby message and live edits from the admin page', async ({ visit }) => {
+  const host = await visit('Ada');
+  const guest = await visit('Bo', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const admin = await visit('Admin');
+  const code = await create(host);
+  await host.page.getByRole('button', { name: 'Add lobby message' }).click();
+  await host.page.getByLabel('Lobby message').fill('Back at 7!');
+  await host.page.getByRole('button', { name: 'Post message' }).click();
+  await expect(host.page.getByText('Back at 7!')).toBeVisible();
+  await join(guest, code);
+  await expect(guest.page.getByText('Back at 7!')).toBeVisible();
+  await expect(guest.page.getByRole('button', { name: 'Edit message' })).toHaveCount(0);
+  await pick(host, 'Boom Party');
+  await signIn(admin.page, '/admin/rooms/' + code);
+  await admin.page.getByRole('button', { name: 'Edit message' }).click();
+  await expect(admin.page.getByLabel('Lobby message')).toHaveValue('Back at 7!');
+  await admin.page.getByLabel('Lobby message').fill('Starting now!');
+  await admin.page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(guest.page.getByText('Starting now!')).toBeVisible();
+  await host.page.getByRole('button', { name: 'Edit message' }).click();
+  await host.page.getByRole('button', { name: 'Clear message' }).click();
+  await expect(guest.page.getByText('Starting now!')).toHaveCount(0);
+});

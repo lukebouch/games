@@ -421,6 +421,9 @@ function tell(room: Room, player: Player, message: Message) {
   switch (message.t) {
     case 'start':
       return room.start(player);
+    case 'lobbyMessage':
+      room.setLobbyMessage(player, message.text);
+      return;
     case 'pick':
       return room.pick(player, message.game, message.settings);
     case 'set':

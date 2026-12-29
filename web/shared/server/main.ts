@@ -118,6 +118,10 @@ function adminOver(monitor: Monitor, password: string): Admin {
     version: () => journals.version,
     read: id => journals.read(id, true),
     details: id => journals.details(id),
+    setLobbyMessage: (code, instance, text) => {
+      const room = rooms.get(code);
+      return !!room && instance === monitor.instance(room) && room.setLobbyMessage('admin', text);
+    },
     makeHost: (code, id, instance) => {
       const room = rooms.get(code);
       const done = !!room && (!instance || instance === monitor.instance(room)) && room.makeHost(id);

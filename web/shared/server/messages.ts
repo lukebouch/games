@@ -1,7 +1,16 @@
 // Reads the outside of what browsers send. What is inside `input` is for its game to read.
 import { z } from 'zod';
 import { flag, id, message, raw } from '../../kit/validate.ts';
-import { BENCH_PARTS, BROWSERS, MAX_PLAYERS, MAX_SAY, MAX_SIGNAL, TRIM, type Help } from '../protocol.ts';
+import {
+  BENCH_PARTS,
+  BROWSERS,
+  MAX_LOBBY_MESSAGE,
+  MAX_PLAYERS,
+  MAX_SAY,
+  MAX_SIGNAL,
+  TRIM,
+  type Help,
+} from '../protocol.ts';
 
 // These forgive. Something that isn't text counts as none, so that the answer is about the name or the code and not the
 // message.
@@ -91,6 +100,7 @@ const KINDS = [
   kind('watch', { protocol: raw, code }),
   kind('tv', { protocol: raw, key: word.transform(s => s.slice(0, 64)), tv: code, code }),
   kind('cast', { tv: code }),
+  kind('lobbyMessage', { text: z.string().max(MAX_LOBBY_MESSAGE) }),
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('set', { key: raw, value: raw }),
   kind('setroom', { key: raw, value: raw }),

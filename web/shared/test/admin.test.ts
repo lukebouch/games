@@ -41,6 +41,7 @@ async function serve(
         if (ok) room.host = id;
         return ok;
       },
+      setLobbyMessage: () => false,
       help: () => false,
       apply,
       password: 'hunter2',
@@ -385,5 +386,28 @@ test('only a signed-in admin can help a player, and only with what is on the lis
   } finally {
     http.close();
     http.closeAllConnections();
+  }
+});
+
+test('changing a lobby message requires an authenticated admin action', async () => {
+  const { http, go, signIn } = await serve(undefined, [], {
+    setLobbyMessage: (code, instance, text) => code === 'AB3' && instance === '0123456789abcdef' && text === 'Hello',
+  });
+  try {
+    const post = async (cookie: string, action = 'message', instance = '0123456789abcdef') =>
+      (
+        await go('/admin/api/rooms/AB3/message', {
+          method: 'POST',
+          headers: { cookie, 'content-type': 'application/json', 'x-admin-action': action },
+          body: JSON.stringify({ instance, text: 'Hello' }),
+        })
+      ).status;
+    assert.equal(await post(''), 401);
+    const cookie = (await signIn('hunter2')).headers.get('set-cookie')!.split(';')[0];
+    assert.equal(await post(cookie, 'help'), 403);
+    assert.equal(await post(cookie, 'message', '123456789abcdef0'), 409);
+    assert.equal(await post(cookie), 200);
+  } finally {
+    await http.close();
   }
 });

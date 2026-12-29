@@ -1,5 +1,6 @@
 import {
   IDLE_MINUTES,
+  MAX_LOBBY_MESSAGE,
   MAX_PLAYERS,
   MAX_SPECTATORS,
   ROOM_SETTINGS,
@@ -29,7 +30,7 @@ import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
 import { helpable, supportOf } from './help.ts';
-import type { Player, SavedRoom } from './player.ts';
+import { savePlayers, type Player, type SavedRoom } from './player.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 import { Reports } from './reports.ts';
 import { MatchViews } from './views.ts';
@@ -73,6 +74,7 @@ export class Room {
   /** How much louder an admin has people for everyone, by their token, so it holds if they leave and come back. */
   private readonly trims = new Map<string, number>();
   host = 0;
+  lobbyMessage = '';
   game: ServerGame | null = null;
   match: Match | null = null;
   /** How many have started. */
@@ -153,16 +155,8 @@ export class Room {
       game: this.game?.info.id ?? '',
       settings: Object.fromEntries(this.saved),
       roomSettings: this.roomSettings,
-      players: this.players
-        .filter(p => p.gone !== Infinity)
-        .map(({ id, name, color, token, trusted, trim }) => ({
-          id,
-          name,
-          color,
-          token,
-          ...(trusted && { trusted }),
-          ...(trim && { trim }),
-        })),
+      ...(this.lobbyMessage && { lobbyMessage: this.lobbyMessage }),
+      players: savePlayers(this.players),
     };
   }
   /**
@@ -182,6 +176,7 @@ export class Room {
       if (g) r.saved.set(id, { ...defaultsOf(g.info.settings), ...cleanSettings(g.info.settings, picks) });
     }
     Object.assign(r.roomSettings, cleanSettings(ROOM_SETTINGS, saved.roomSettings));
+    if (saved.lobbyMessage) r.setLobbyMessage('admin', saved.lobbyMessage);
     r.game = games.find(g => g.info.id === saved.game) ?? null;
     if (r.game && !r.saved.has(r.game.info.id)) r.saved.set(r.game.info.id, defaultsOf(r.game.info.settings));
     r.phase = r.game ? 'setup' : 'pick';
@@ -354,6 +349,15 @@ export class Room {
   /** Whether they may do what the host can: the host, and any admin playing. Nobody runs Quick Play. */
   private runs(p: Player) {
     return !this.playlist && (p.id === this.host || !!p.admin);
+  }
+
+  /** The admin page can post without taking a seat. */
+  setLobbyMessage(by: Player | 'admin', text: string) {
+    if (this.playlist || (by !== 'admin' && !this.runs(by))) return false;
+    if (typeof text !== 'string' || text.length > MAX_LOBBY_MESSAGE) return false;
+    this.lobbyMessage = text.trim();
+    this.dirty = true;
+    return true;
   }
 
   /** `picks` are the remembered settings of whoever picks it, used the first time this room opens the game. */
@@ -772,6 +776,7 @@ export class Room {
       game: this.game?.info.id ?? '',
       settings: this.settings,
       roomSettings: this.roomSettings,
+      ...(this.lobbyMessage && { lobbyMessage: this.lobbyMessage }),
       host: this.host,
       matches: this.matches,
       ...(this.setBy && { setBy: this.setBy }),

@@ -38,6 +38,7 @@ export type Admin = {
   details?(id: string): Promise<Diagnostics | null>;
   /** The rooms open now, newest first. */
   rooms(): OpenRoom[];
+  setLobbyMessage(code: string, instance: string, text: string): boolean;
   /** Makes that player the host of that room, if both are there and the player is connected. Whether it did. */
   makeHost(code: string, id: number, instance?: string): boolean;
   /** Does something for that player. Whether it could be done. */
@@ -98,6 +99,15 @@ export function admin(app: FastifyInstance, panel: Admin, site: Site) {
   serveMatches(context);
   serveRoomLog(context);
   serveMarks(context);
+  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/message', (req, res) => {
+    if (!check(context.login, req, res)) return;
+    if (req.headers['x-admin-action'] !== 'message') return res.code(403).send();
+    const { code } = req.params;
+    const { instance, text } = (req.body ?? {}) as { instance?: unknown; text?: unknown };
+    if (!CODE.test(code) || !matches(KEY, instance) || typeof text !== 'string') return res.code(400).send();
+    const done = panel.setLobbyMessage(code, instance, text);
+    return res.code(done ? 200 : 409).send({ done });
+  });
   serveHelp(context);
   servePages(context);
   serveMakeHost(context);

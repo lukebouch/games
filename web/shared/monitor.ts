@@ -84,6 +84,7 @@ export type RoomSummary = Rates & {
 };
 export type Change = { at: number; text: string; player?: Person; match?: number; game?: string };
 export type RoomDetail = {
+  lobbyMessage?: string;
   code: string;
   instance: string;
   players: Reading[];

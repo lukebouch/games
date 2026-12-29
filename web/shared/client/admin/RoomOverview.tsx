@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { highLatency, slowFrames } from '../../monitor.ts';
 import type { MatchSummary, RoomDetail, RoomSummary } from '../../monitor.ts';
+import { LobbyMessage } from '../LobbyMessage.tsx';
 import { Matches } from './Archive.tsx';
 import { RoomCall } from './VoiceCall.tsx';
 import { VoiceLevels } from './VoiceLevels.tsx';
@@ -210,6 +211,21 @@ export function RoomOverview({ room, detail, data, files, refresh }: RoomProps &
         {!!detail.changes.length && <a href="#activity">Activity</a>}
         {!!logs.length && <a href="#matches">Match logs</a>}
       </nav>
+      {!isQuick(room) && (
+        <LobbyMessage
+          key={room.instance}
+          text={detail.lobbyMessage}
+          save={async text => {
+            const res = await fetch('/admin/api/rooms/' + room.code + '/message', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Admin-Action': 'message' },
+              body: JSON.stringify({ instance: room.instance, text }),
+            });
+            if (res.status === 401) location.reload();
+            if (!res.ok) throw new Error('Could not update lobby message');
+          }}
+        />
+      )}
       {detail.result && <h2 class="result">{detail.result}</h2>}
       {detail.stats && <Facts items={detail.stats.facts} />}
       <Section

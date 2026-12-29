@@ -208,6 +208,7 @@ export type RoomView = {
   game: string;
   settings: Settings;
   roomSettings: RoomSettings;
+  lobbyMessage?: string;
   host: number;
   players: Person[];
   spectators: number;
@@ -243,6 +244,8 @@ export type Help =
   | { do: 'remove' };
 /** Those that their page is told of. */
 export type PageHelp = Exclude<Help, { do: 'letin' | 'remove' | 'trim' }>;
+export const MAX_LOBBY_MESSAGE = 240;
+
 /** The longest message an admin can send someone. */
 export const MAX_SAY = 700;
 /** The browsers told apart, for how to put something right in each. `app` is one inside another app. */
@@ -443,6 +446,7 @@ export type ClientMsg =
   // A TV: the code it had before, kept by `key`, and the room it was showing, if any.
   | { t: 'tv'; protocol?: number; key: string; tv: string; code: string }
   | { t: 'cast'; tv: string } // a player: show this room on that TV
+  | { t: 'lobbyMessage'; text: string } // empty clears it
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
   | { t: 'set'; key: string; value: number } // host: one of the game's settings
   | { t: 'setroom'; key: string; value: number } // host: one of ROOM_SETTINGS, at any time

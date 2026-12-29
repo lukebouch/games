@@ -23,7 +23,7 @@ addEventListener(
 addEventListener(
   'keydown',
   e => {
-    if (!(e.target instanceof Element && e.target.closest('input,select'))) use(false);
+    if (!(e.target instanceof Element && e.target.closest('input,textarea,select'))) use(false);
   },
   true,
 );

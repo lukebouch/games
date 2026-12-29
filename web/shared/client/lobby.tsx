@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
 import { COLORS, type Person } from '../protocol.ts';
+import { LobbyMessage } from './LobbyMessage.tsx';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
 import { blocked, crowd, headcount, hostName, range, sitting } from './facts.ts';
@@ -78,6 +79,13 @@ export function Party({ s, room, v }: In & { v: Voice }) {
           ))}
         </ul>
       </div>
+      {(room.phase === 'pick' || room.phase === 'setup') && (
+        <LobbyMessage
+          key={s.code}
+          text={room.lobbyMessage}
+          save={!s.spectating && mayChange({ s, room }) ? text => s.send({ t: 'lobbyMessage', text }) : undefined}
+        />
+      )}
     </>
   );
 }

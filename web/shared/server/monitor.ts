@@ -493,6 +493,7 @@ export class Monitor {
       code: r.code,
       instance: s.instance,
       players: this.players(r),
+      ...(r.lobbyMessage && { lobbyMessage: r.lobbyMessage }),
       settings,
       stats: scoreboard(r),
       result: r.match?.result ?? undefined,

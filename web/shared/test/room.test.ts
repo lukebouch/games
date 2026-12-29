@@ -708,3 +708,30 @@ test('someone is idle 20 minutes after they last did anything, and never if thei
   room.idled(a, 0);
   assert.equal(room.idle(a), false);
 });
+
+test('the host and admins share one lobby message across games and room restores', () => {
+  const {
+    room,
+    ps: [host, guest, admin],
+    run,
+    seen,
+  } = setup(3);
+  admin.admin = true;
+  room.setLobbyMessage(host, ' Back at 7! ');
+  room.setLobbyMessage(guest, '');
+  run(0.1);
+  assert.equal(seen(1).lobbyMessage, 'Back at 7!');
+  room.pick(host, 'one');
+  room.setLobbyMessage(admin, 'Back at 8!');
+  room.start(host);
+  run(0.1);
+  assert.equal(seen(0).lobbyMessage, 'Back at 8!');
+  const restored = Room.restore(room.save(), [fake('one', [1, 8])]);
+  assert.equal(restored.lobbyMessage, 'Back at 8!');
+  assert.equal(restored.setLobbyMessage('admin', 'x'.repeat(241)), false);
+  assert.equal(restored.lobbyMessage, 'Back at 8!');
+  room.setLobbyMessage(host, '');
+  run(0.1);
+  assert.equal(seen(2).lobbyMessage, undefined);
+  assert.equal(room.save().lobbyMessage, undefined);
+});

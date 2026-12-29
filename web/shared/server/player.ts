@@ -1,5 +1,6 @@
 // What a room knows of each person in it, and what it keeps through a restart.
-import type { Checked, Person, Settings, VoiceState } from '../protocol.ts';
+import type { KeepOpenUntil } from '../monitor.ts';
+import { MAX_PLAYERS, type Checked, type Person, type Settings, type VoiceState } from '../protocol.ts';
 
 /**
  * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole
@@ -32,6 +33,7 @@ export type Player = Person & {
 export type SavedRoom = {
   code: string;
   host: number;
+  keepOpenUntil?: KeepOpenUntil;
   nextId: number;
   game: string;
   settings: Record<string, Settings>;
@@ -51,4 +53,40 @@ export function savePlayers(players: Player[]): SavedRoom['players'] {
       ...(trusted && { trusted }),
       ...(trim && { trim }),
     }));
+}
+
+/** What Quick Play calls people, by color: it shows nobody's own name to strangers. */
+const QUICK_NAMES = ['Falcon', 'Otter', 'Gecko', 'Panda', 'Lynx', 'Toucan', 'Badger', 'Fox'];
+
+/** Someone new, in the first color nobody wears. Quick Play gives them a name to go with it. */
+export function welcome(players: Player[], id: number, name: string | undefined, token: string, trim?: number): Player {
+  const used = players.map(p => p.color);
+  const color = [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!;
+  const player = {
+    id,
+    name: name ?? QUICK_NAMES[color] ?? `Player ${id}`,
+    color,
+    token,
+    send: null,
+    connected: true,
+    gone: 0,
+    trim,
+  };
+  players.push(player);
+  return player;
+}
+
+/** A restart leaves their places open, never their admin privileges. */
+export function restorePlayers(saved: SavedRoom, gone: number): Player[] {
+  return saved.players.slice(0, MAX_PLAYERS).map(({ id, name, color, token, trusted, trim }) => ({
+    id,
+    name,
+    color,
+    token,
+    trusted,
+    trim,
+    send: null,
+    connected: false,
+    gone,
+  }));
 }

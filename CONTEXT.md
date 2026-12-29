@@ -12,6 +12,9 @@ _Avoid_: Game, lobby, session, party
 The three letters or numbers that identify a room, made up by its creator or picked at random.
 _Avoid_: Game code
 
+**Persistent room**:
+A room an admin opens without joining. It can wait empty until a set time or until an admin releases it. The first admin to join as a player becomes host. Only admins inherit the role automatically.
+
 **Game**:
 An individual thing a room can choose to play, such as Boom Party.
 _Avoid_: Mode, title

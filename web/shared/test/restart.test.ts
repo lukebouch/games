@@ -100,3 +100,25 @@ test('rooms kept are taken once, only while fresh, and only if they make sense',
   writeFileSync(f, '{not json');
   assert.deepEqual(takeRooms(f), []);
 });
+
+test('an empty persistent room survives a server swap with its original deadline and message', () => {
+  const f = file();
+  const room = new Room('ABC', games);
+  room.keepOpenUntil = 5000;
+  room.setLobbyMessage('admin', 'At seven');
+  const open = room.save();
+  keepRooms(f, [open, { ...open, keepOpenUntil: undefined }, { ...open, keepOpenUntil: 1500 }], 1000);
+  const saved = takeRooms(f, 2000);
+  assert.deepEqual(saved, [open]);
+  const back = Room.restore(saved[0], games);
+  assert.deepEqual([back.keepOpenUntil, back.lobbyMessage, back.host], [5000, 'At seven', 0]);
+  back.join('Guest', 'a', () => {});
+  back.tick();
+  assert.equal(back.host, 0);
+  back.join('Admin', 'b', () => {}, undefined, false, true);
+  const again = Room.restore(back.save(), games);
+  again.join('Former admin', 'b', () => {});
+  assert.equal(again.host, 0);
+  const admin = again.join('Admin', 'c', () => {}, undefined, false, true) as Player;
+  assert.equal(again.host, admin.id);
+});

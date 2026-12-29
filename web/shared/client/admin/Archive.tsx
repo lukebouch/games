@@ -129,7 +129,7 @@ function GameSummary({ id: game, data, files }: Props & { id: string }) {
       />
       {!!open.length && (
         <Section title="Live rooms">
-          <RoomList rooms={open} />
+          <RoomList rooms={open} now={data.server.at} />
         </Section>
       )}
       {!!issues.length && (

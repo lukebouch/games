@@ -461,6 +461,8 @@ test('a new host is news, and a notice goes once the room moves on', () => {
   assert.equal(p.s.notice, '');
   p.sock().hears({ t: 'room', room: room({ host: 1, phase: 'setup', game: 'x' }) });
   assert.equal(p.s.notice, 'You are the host now.');
+  p.sock().hears({ t: 'room', room: room({ host: 0 }) });
+  assert.equal(p.s.notice, 'Waiting for the host to join.');
 });
 test('what follows from a room', () => {
   const info = (min: number, max: number) => ({ players: [min, max] }) as any;

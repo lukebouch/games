@@ -30,6 +30,11 @@ export type Incident = {
 export type IncidentSummary = Omit<Incident, 'stack'> & { hasStack?: true };
 
 export type Mark = { instance: string; match: number; player?: number; line: number; seconds: number; note: string };
+export type NewRoom = { code: string; text: string; hours: 0 | 1 | 2 | 'manual' };
+/** A deadline in Unix milliseconds, or an admin must release it. A released room still waits for an admin to host. */
+export type KeepOpenUntil = number | 'manual';
+export const keptOpen = (until: KeepOpenUntil | undefined, now: number) =>
+  until === 'manual' || (until !== undefined && until > now);
 export type FrameSample = FrameRates & Drawing & FrameDetail & { t: number; id: number };
 export type Screen = Partial<Device> & { ua?: string };
 /** Rates are per second. In and out are always from the server's point of view. */
@@ -72,6 +77,7 @@ export type ServerPoint = Rates & { at: number; ticks: number; peakMs: number; m
 export type RoomSummary = Rates & {
   code: string;
   instance: string;
+  keepOpenUntil?: KeepOpenUntil;
   game: string;
   phase: Phase;
   host: number;

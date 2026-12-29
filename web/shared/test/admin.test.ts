@@ -35,6 +35,8 @@ async function serve(
     failed: () => {},
     panel: {
       rooms: () => [room],
+      createRoom: () => 'Unavailable',
+      releaseRoom: () => false,
       makeHost: (code, id) => {
         hosts.push([code, id]);
         const ok = code === room.code && room.players.some(p => p.id === id && p.connected);
@@ -409,5 +411,45 @@ test('changing a lobby message requires an authenticated admin action', async ()
     assert.equal(await post(cookie), 200);
   } finally {
     await http.close();
+  }
+});
+
+test('creating and releasing rooms require signed-in actions, valid input and the right room instance', async () => {
+  const instance = '0123456789abcdef';
+  const created: unknown[] = [];
+  const { http, go, signIn } = await serve(undefined, [], {
+    createRoom: (input, ip) => {
+      created.push({ input, ip });
+      return input.code === 'ABC' ? { code: input.code, instance } : 'Already taken';
+    },
+    releaseRoom: (code, key) => code === 'ABC' && key === instance,
+  });
+  try {
+    const post = (cookie: string, action: string, body: object, path = '') =>
+      go('/admin/api/rooms' + path, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json', 'x-admin-action': action },
+        body: JSON.stringify(body),
+      });
+    const release = '/ABC/release';
+    assert.equal((await post('', 'create', {})).status, 401);
+    assert.equal((await post('', 'release', { instance }, release)).status, 401);
+    const cookie = (await signIn('hunter2')).headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await post(cookie, 'message', {})).status, 403);
+    for (const body of [{ code: 'abcd' }, { code: '??!' }, { text: 'a'.repeat(241) }, { hours: -1 }, { hours: true }])
+      assert.equal((await post(cookie, 'create', body)).status, 400);
+    assert.deepEqual(created, []);
+    const response = await post(cookie, 'create', { code: 'abc', text: 'Hey' });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { code: 'ABC', instance });
+    assert.deepEqual(created, [{ input: { code: 'ABC', text: 'Hey', hours: 2 }, ip: 'someone' }]);
+    assert.equal((await post(cookie, 'create', { code: 'XYZ' })).status, 409);
+    assert.equal((await post(cookie, 'create', { instance }, release)).status, 403);
+    assert.equal((await post(cookie, 'release', {}, release)).status, 400);
+    assert.equal((await post(cookie, 'release', { instance: '0000000000000000' }, release)).status, 409);
+    assert.equal((await post(cookie, 'release', { instance }, release)).status, 200);
+  } finally {
+    http.close();
+    http.closeAllConnections();
   }
 });

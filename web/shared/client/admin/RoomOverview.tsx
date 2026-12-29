@@ -2,6 +2,8 @@ import { useState } from 'preact/hooks';
 import { highLatency, slowFrames } from '../../monitor.ts';
 import type { MatchSummary, RoomDetail, RoomSummary } from '../../monitor.ts';
 import { LobbyMessage } from '../LobbyMessage.tsx';
+import { Copy } from '../copy.tsx';
+import { Persistence } from './CreateRoom.tsx';
 import { Matches } from './Archive.tsx';
 import { RoomCall } from './VoiceCall.tsx';
 import { VoiceLevels } from './VoiceLevels.tsx';
@@ -64,7 +66,7 @@ function Roster({ room, detail }: Shown) {
           <Next />
         </a>
       ))}
-      {!detail.players.length && <Empty>Waiting for players to reconnect.</Empty>}
+      {!detail.players.length && <Empty>Waiting for players to join.</Empty>}
     </div>
   );
 }
@@ -97,6 +99,16 @@ function Scoreboard({ room, detail }: Shown) {
 function Actions({ room, detail }: Shown) {
   return (
     <div class="actions">
+      {room.keepOpenUntil !== undefined && !room.host && (
+        <a class="button primary" href={'/#' + room.code} target="_blank" rel="noopener">
+          Join room ↗
+        </a>
+      )}
+      {!isQuick(room) && (
+        <Copy id="copy-invite" link={() => location.origin + '/#' + room.code}>
+          Copy invite link
+        </Copy>
+      )}
       {!isQuick(room) && (
         <a class="button" href={'/?watch#' + room.code} target="_blank" rel="noopener">
           Spectate ↗
@@ -211,6 +223,7 @@ export function RoomOverview({ room, detail, data, files, refresh }: RoomProps &
         {!!detail.changes.length && <a href="#activity">Activity</a>}
         {!!logs.length && <a href="#matches">Match logs</a>}
       </nav>
+      <Persistence key={room.instance} room={room} now={data.server.at} />
       {!isQuick(room) && (
         <LobbyMessage
           key={room.instance}

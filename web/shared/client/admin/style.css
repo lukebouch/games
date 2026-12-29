@@ -846,7 +846,7 @@ main {
   align-items: center;
   min-height: 44px;
 }
-.mark {
+.admin-dialog {
   border-radius: 18px;
   background: var(--paper);
   color: var(--ink);
@@ -854,18 +854,33 @@ main {
   width: min(92vw, 400px);
   padding: 24px;
 }
-.mark::backdrop {
+.admin-dialog::backdrop {
   background: #19181180;
 }
-.mark form {
+.admin-dialog form {
   display: grid;
   gap: 18px;
 }
-.mark input {
-  margin-top: 10px;
+.admin-dialog :is(input, select, textarea) {
+  display: block;
+  margin-top: 6px;
   width: 100%;
 }
-.mark .actions {
+.admin-dialog textarea {
+  resize: vertical;
+}
+.admin-dialog small {
+  margin-top: 5px;
+}
+.persistence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.admin-dialog .actions {
   justify-content: flex-end;
 }
 .facts {

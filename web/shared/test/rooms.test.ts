@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { paintball } from '../../games/paintball/match.ts';
-import { CODE, MAX_SPECTATORS } from '../protocol.ts';
+import { CODE, MAX_PLAYERS, MAX_SPECTATORS } from '../protocol.ts';
 import { LIMITS } from '../server/limits.ts';
 import { quiet } from '../server/log.ts';
 import { RoomManager } from '../server/rooms.ts';
@@ -163,4 +163,96 @@ test('draining blocks only creation and does not charge rejected attempts agains
   match.leave(player);
   assert.deepEqual(rooms.quick('ip', 'token'), { room: match, token: 'token' });
   assert.equal(rooms.size, 2);
+});
+
+test('an admin can post to an empty room before spectators arrive, without replacing an existing room', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const rooms = new RoomManager(options);
+  const input = { code: 'ABC', text: '  Starting at 7! ', hours: 2 } as const;
+  const messages: string[] = [];
+  ok(rooms.wait('ABC', room => messages.push(room.lobbyMessage)));
+  const room = ok(rooms.createForAdmin(input, 'ip'));
+  assert.deepEqual(messages, ['Starting at 7!']);
+  assert.deepEqual([room.population, room.host, room.keepOpenUntil], [0, 0, 7201000]);
+  assert.match(String(rooms.createForAdmin({ ...input, text: 'changed' }, 'ip')), /already in use/);
+  assert.equal(room.lobbyMessage, 'Starting at 7!');
+  assert.equal(ok(rooms.joinOrCreate('ABC', 'ip')).created, false);
+  room.empty = 7199;
+  t.mock.timers.tick(7199000);
+  rooms.closeIfEmpty(room);
+  assert.equal(rooms.get('ABC'), room);
+  assert.deepEqual(rooms.save(), [room.save()]);
+  t.mock.timers.tick(1000);
+  rooms.closeIfEmpty(room);
+  assert.equal(rooms.size, 0);
+  const paused = new RoomManager({ ...options, draining: () => true });
+  assert.match(String(paused.createForAdmin(input, 'ip')), /paused for an update/);
+});
+
+test('persistent rooms wait for an admin, including after the host leaves, and allow an explicit handover', () => {
+  const rooms = new RoomManager(options);
+  const room = ok(rooms.createForAdmin({ code: '', text: 'Wait', hours: 'manual' }, 'ip'));
+  assert.match(room.code, CODE);
+  const join = (name: string, admin = false) => ok(room.join(name, name, () => {}, undefined, false, admin));
+  const guest = join('guest');
+  room.call(guest, true, false);
+  room.pick(guest, 'paintball');
+  room.tick();
+  assert.deepEqual([room.host, room.game, guest.asking], [0, null, true]);
+  assert.equal(room.setLobbyMessage(guest, 'No'), false);
+  const first = join('first', true);
+  const second = join('second', true);
+  assert.equal(room.host, first.id);
+  room.answer(first, guest.id, true);
+  room.leave(first);
+  room.tick();
+  assert.equal(room.host, first.id);
+  assert.equal(join('first', true), first);
+  room.leave(first, true);
+  room.tick();
+  assert.equal(room.host, second.id);
+  room.leave(second, true);
+  room.tick();
+  assert.equal(room.host, 0, 'even a trusted guest cannot inherit the role');
+  const next = join('next', true);
+  room.handOver(next, guest.id);
+  room.tick();
+  assert.equal(room.host, guest.id);
+  room.leave(guest, true);
+  room.tick();
+  assert.equal(room.host, next.id);
+  join('next', false);
+  assert.equal(room.host, 0, 'the same token without admin sign-in cannot keep the role');
+  assert.ok(rooms.release(room));
+  assert.equal(rooms.get(room.code), room);
+  assert.equal(room.host, 0);
+  room.leave(next, true);
+  room.tick();
+  room.empty = 61;
+  rooms.closeIfEmpty(room);
+  assert.equal(rooms.size, 0);
+});
+
+test('one place stays free for the first admin, and a manual hold can be released early', () => {
+  const rooms = new RoomManager(options);
+  const input = { code: 'ABC', hours: 'manual', text: '' } as const;
+  const room = ok(rooms.createForAdmin(input, 'ip'));
+  room.empty = 86400;
+  rooms.closeIfEmpty(room);
+  assert.equal(rooms.get('ABC'), room);
+  assert.ok(rooms.release(room));
+  assert.equal(rooms.size, 0);
+  const next = ok(rooms.createForAdmin(input, 'ip'));
+  assert.equal(rooms.release(room), false);
+  for (let i = 0; i < MAX_PLAYERS - 1; i++) ok(next.join('Guest', String(i), () => {}));
+  assert.equal(
+    next.join('Extra', 'extra', () => {}),
+    'That room is full.',
+  );
+  const admin = ok(next.join('Admin', 'admin', () => {}, undefined, false, true));
+  assert.equal(next.host, admin.id);
+  const normal = ok(rooms.createForAdmin({ ...input, code: '', hours: 0 }, 'ip'));
+  const guest = ok(normal.join('Guest', 'guest', () => {}));
+  assert.equal(normal.host, guest.id);
+  assert.equal(rooms.release(normal), false);
 });

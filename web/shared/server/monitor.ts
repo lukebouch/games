@@ -453,6 +453,7 @@ export class Monitor {
       return {
         code: r.code,
         instance: s.instance,
+        keepOpenUntil: r.keepOpenUntil,
         game: r.game?.info.id ?? '',
         phase: r.phase,
         host: r.host,

@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { keptOpen, type NewRoom } from '../monitor.ts';
 import { MAX_SPECTATORS } from '../protocol.ts';
 import { LIMITS, Window } from './limits.ts';
 import { errorOf, who, type Log } from './log.ts';
@@ -63,6 +64,22 @@ export class RoomManager {
     const existing = this.get(code);
     if (existing) return { room: existing, created: false };
     if (back) return 'That room has closed.';
+    return this.create(code, ip);
+  }
+
+  /** Open the room and post its message before anyone, even a waiting spectator, sees it. */
+  createForAdmin({ code, text, hours }: NewRoom, ip: string) {
+    if (this.get(code)) return 'That room code is already in use. Choose another or leave it blank.';
+    const created = this.create(code, ip);
+    if (typeof created === 'string') return created;
+    const { room } = created;
+    if (hours) room.keepOpenUntil = hours === 'manual' ? hours : Date.now() + hours * 3_600_000;
+    room.setLobbyMessage('admin', text);
+    this.ready(room);
+    return room;
+  }
+
+  private create(code: string, ip: string) {
     const refusal = this.creationRefusal();
     if (refusal) return refusal;
     if ([...this.creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp)
@@ -110,7 +127,7 @@ export class RoomManager {
     };
   }
 
-  /** Only after the first player has joined and been told their code. */
+  /** Once the creator has joined or an admin has finished setting up the empty room. */
   ready(room: Room) {
     const queue = this.waiting.get(room.code);
     this.waiting.delete(room.code);
@@ -125,8 +142,21 @@ export class RoomManager {
     for (const s of room.spectators) s.close();
   }
 
+  /** Stop keeping a room open without interrupting anyone playing or reconnecting. */
+  release(room: Room) {
+    if (this.get(room.code) !== room || !keptOpen(room.keepOpenUntil, Date.now())) return false;
+    room.keepOpenUntil = 0;
+    if (!room.players.length) this.closeEmpty(room);
+    return true;
+  }
+
   closeIfEmpty(room: Room) {
     if (room.playlist ? room.players.length : room.empty <= EMPTY_GRACE) return;
+    if (keptOpen(room.keepOpenUntil, Date.now())) return;
+    this.closeEmpty(room);
+  }
+
+  private closeEmpty(room: Room) {
     this.close(room, 'Everyone left');
     this.options.log('info', 'room.close', { ...room.facts(), rooms: this.size });
   }
@@ -154,6 +184,6 @@ export class RoomManager {
     return [...this.values()]
       .filter(r => !r.playlist)
       .map(r => r.save())
-      .filter(r => r.players.length);
+      .filter(r => r.players.length || keptOpen(r.keepOpenUntil, Date.now()));
   }
 }

@@ -30,7 +30,7 @@ import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
 import { helpable, supportOf } from './help.ts';
-import { savePlayers, type Player, type SavedRoom } from './player.ts';
+import { restorePlayers, savePlayers, welcome, type Player, type SavedRoom } from './player.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 import { Reports } from './reports.ts';
 import { MatchViews } from './views.ts';
@@ -60,8 +60,6 @@ export const EMPTY_GRACE = 60;
 const QUICK_IDLE = 90;
 /** Seconds between one Quick Play match and the next. */
 const BETWEEN_MATCHES = 12;
-/** What Quick Play calls people, by color: it shows nobody's own name to strangers. */
-const QUICK_NAMES = ['Falcon', 'Otter', 'Gecko', 'Panda', 'Lynx', 'Toucan', 'Badger', 'Fox'];
 
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
@@ -75,6 +73,8 @@ export class Room {
   private readonly trims = new Map<string, number>();
   host = 0;
   lobbyMessage = '';
+  /** Persistent rooms wait for an admin to host, even if the time to keep them empty has passed. */
+  keepOpenUntil?: SavedRoom['keepOpenUntil'];
   game: ServerGame | null = null;
   match: Match | null = null;
   /** How many have started. */
@@ -151,6 +151,7 @@ export class Room {
     return {
       code: this.code,
       host: this.host,
+      ...(this.keepOpenUntil !== undefined && { keepOpenUntil: this.keepOpenUntil }),
       nextId: this.nextId,
       game: this.game?.info.id ?? '',
       settings: Object.fromEntries(this.saved),
@@ -180,21 +181,13 @@ export class Room {
     r.game = games.find(g => g.info.id === saved.game) ?? null;
     if (r.game && !r.saved.has(r.game.info.id)) r.saved.set(r.game.info.id, defaultsOf(r.game.info.settings));
     r.phase = r.game ? 'setup' : 'pick';
-    r.players = saved.players.slice(0, MAX_PLAYERS).map(p => ({
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      token: p.token,
-      trusted: p.trusted,
-      trim: p.trim,
-      send: null,
-      connected: false,
-      gone: AWAY_GRACE - RESTORED_GRACE,
-    }));
+    r.players = restorePlayers(saved, AWAY_GRACE - RESTORED_GRACE);
     for (const p of r.players) if (p.trim) r.trims.set(p.token, p.trim);
     r.nextId = Math.max(saved.nextId, ...r.players.map(p => p.id + 1));
-    r.host = saved.host;
-    r.empty = EMPTY_GRACE - RESTORED_GRACE;
+    r.keepOpenUntil = saved.keepOpenUntil;
+    // Admin status is verified on each connection, never restored from a player's token.
+    r.host = r.keepOpenUntil === undefined ? saved.host : 0;
+    r.empty = r.players.length ? EMPTY_GRACE - RESTORED_GRACE : EMPTY_GRACE;
     return r;
   }
 
@@ -263,11 +256,23 @@ export class Room {
   /**
    * `slow` is as for Player. `again` is the same page on a new connection, still in the voice call it was in, if any.
    */
-  join(name: string, token: string, send: (s: string) => void, slow?: () => boolean, again = false): Player | string {
+  join(
+    name: string,
+    token: string,
+    send: (s: string) => void,
+    slow?: () => boolean,
+    again = false,
+    admin = false,
+  ): Player | string {
     const back = this.players.find(p => p.token === token);
-    if (!back && this.players.length >= (this.playlist?.capacity ?? MAX_PLAYERS)) return 'That room is full.';
-    const p = back ?? this.welcome(name, token);
-    Object.assign(p, { send, slow, connected: true, gone: 0 });
+    const persistent = this.keepOpenUntil !== undefined;
+    // Leave a place for the first admin, even if the whole group arrives before them.
+    const reserve = persistent && !this.host && !admin ? 1 : 0;
+    if (!back && this.players.length >= (this.playlist?.capacity ?? MAX_PLAYERS) - reserve) return 'That room is full.';
+    const p =
+      back ?? welcome(this.players, this.nextId++, this.playlist ? undefined : name, token, this.trims.get(token));
+    if (persistent && p.id === this.host && p.admin && !admin) this.host = 0;
+    Object.assign(p, { send, slow, admin, connected: true, gone: 0 });
     if (back) {
       if (!this.playlist) p.name = name;
       // A page that reconnected keeps its place in the call. A new one, after a refresh or in another tab, isn't in it.
@@ -276,6 +281,7 @@ export class Room {
       this.views?.restart(p);
     }
     if (this.playlist) this.activity.set(p.id, this.ticks);
+    else if (persistent) this.passHost();
     else if (!this.players.some(q => q.id === this.host)) this.host = p.id;
     this.joinMatch(p);
     // Back on a new page, the switches an admin set for them still hold.
@@ -284,25 +290,6 @@ export class Room {
     if (p.eased) this.say(p, { t: 'help', help: { do: 'ease', on: true } });
     this.onPresence?.(p, back ? 'return' : 'join');
     this.dirty = true;
-    return p;
-  }
-
-  /** Someone new, in the first color nobody wears. */
-  private welcome(name: string, token: string): Player {
-    const id = this.nextId++;
-    const used = this.players.map(p => p.color);
-    const color = [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!;
-    const p = {
-      id,
-      name: this.playlist ? (QUICK_NAMES[color] ?? `Player ${id}`) : name,
-      color,
-      token,
-      send: null,
-      connected: true,
-      gone: 0,
-      trim: this.trims.get(token),
-    };
-    this.players.push(p);
     return p;
   }
 
@@ -462,10 +449,15 @@ export class Room {
   /** After a match, or partway through to end it early for everyone. */
   toSetup(p: Player) {
     if (!this.runs(p) || (this.phase !== 'match' && this.phase !== 'ended')) return;
+    this.backToLobby('Stopped early');
+  }
+
+  /** Return to the lobby after a match, including one everyone left in a persistent room. */
+  private backToLobby(reason: string) {
     if (this.phase === 'match') {
       this.music.cue('lobby');
       this.log('info', 'match.end', { ...this.facts(), early: true });
-      this.write('Stopped early');
+      this.write(reason);
     } // once ended, lobby music is already on
     this.phase = 'setup';
     this.match = this.views = null;
@@ -633,6 +625,7 @@ export class Room {
   tick() {
     this.forgetGone();
     this.passHost();
+    if (this.match && this.keepOpenUntil !== undefined && this.empty > EMPTY_GRACE) this.backToLobby('Everyone left');
     // The host and admins are always let in, so whoever becomes one while asking is.
     for (const p of this.players) {
       if (p.asking && this.runs(p)) this.enter(p);
@@ -676,7 +669,14 @@ export class Room {
    */
   private passHost() {
     const { players } = this;
-    if (this.playlist || !players.length || players.some(p => p.id === this.host)) return;
+    if (this.playlist || players.some(p => p.id === this.host)) return;
+    if (this.keepOpenUntil !== undefined) {
+      const host = players.find(p => p.connected && p.admin)?.id ?? 0;
+      if (this.host !== host) this.dirty = true;
+      this.host = host;
+      return;
+    }
+    if (!players.length) return;
     const heir =
       players.find(p => p.connected && p.trusted) ??
       players.find(p => p.trusted) ??

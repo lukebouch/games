@@ -1,5 +1,6 @@
 import { History } from './History.tsx';
-import type { MatchSummary, RoomSummary } from '../../monitor.ts';
+import { CreateRoom } from './CreateRoom.tsx';
+import { keptOpen, type MatchSummary, type RoomSummary } from '../../monitor.ts';
 import { Bandwidth, Chart, Charts, Ticks } from './Chart.tsx';
 import type { Data } from './data.ts';
 import { IssueList } from './Issues.tsx';
@@ -23,7 +24,7 @@ import {
   rate,
 } from './ui.tsx';
 
-export function RoomList({ rooms }: { rooms: RoomSummary[] }) {
+export function RoomList({ rooms, now }: { rooms: RoomSummary[]; now: number }) {
   return (
     <div class="sheet rooms">
       {rooms.map(r => {
@@ -35,6 +36,7 @@ export function RoomList({ rooms }: { rooms: RoomSummary[] }) {
               <strong>{roomName(r.code)}</strong>
               <span class={'stage ' + r.phase}>
                 {phase[r.phase]}
+                {keptOpen(r.keepOpenUntil, now) && ' · Persistent'}
                 {r.seconds != null && ' · ' + clock(r.seconds)}
               </span>
             </a>
@@ -47,6 +49,8 @@ export function RoomList({ rooms }: { rooms: RoomSummary[] }) {
                   <>
                     Host <a href={playerPath(r, host.id)}>{host.name}</a>
                   </>
+                ) : r.keepOpenUntil !== undefined ? (
+                  'Waiting for admin'
                 ) : (
                   'No host'
                 )}
@@ -95,6 +99,7 @@ export function Overview({ url, data, files }: { url: URL; data: Data; files: Ma
   return (
     <>
       <Title
+        actions={<CreateRoom />}
         note={
           count(people(rooms), 'player') +
           ' · ' +
@@ -116,7 +121,7 @@ export function Overview({ url, data, files }: { url: URL; data: Data; files: Ma
         </select>
       </div>
       {filtered.length ? (
-        <RoomList rooms={filtered} />
+        <RoomList rooms={filtered} now={server.at} />
       ) : rooms.length ? (
         <Empty>
           No rooms match your search. <a href="/admin">Clear filters</a>
@@ -226,6 +231,7 @@ export function Server({ data, files }: { data: Data; files?: MatchSummary[] }) 
       <Section title="Busiest rooms" link={<a href="/admin">All rooms →</a>}>
         {rooms.length ? (
           <RoomList
+            now={server.at}
             rooms={[...rooms].sort((a, b) => b.incoming + b.outgoing - (a.incoming + a.outgoing)).slice(0, 8)}
           />
         ) : (

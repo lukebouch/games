@@ -60,7 +60,7 @@ export function MarkIssue({ room, detail, player }: { room: RoomSummary; detail:
         </span>
       )}
       {active && <button onClick={start}>Mark issue</button>}
-      <dialog class="mark" ref={modal} aria-labelledby="mark-title" onClose={() => set(undefined)}>
+      <dialog class="admin-dialog" ref={modal} aria-labelledby="mark-title" onClose={() => set(undefined)}>
         <form
           onSubmit={e => {
             e.preventDefault();

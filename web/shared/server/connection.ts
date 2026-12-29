@@ -262,12 +262,11 @@ export class Connection {
     this.room = room;
     const { code } = room;
     const token = known || randomUUID();
-    const player = room.join(name, token, this.outbox.deliver, this.outbox.slow, back === true);
+    const player = room.join(name, token, this.outbox.deliver, this.outbox.slow, back === true, admin);
     if (typeof player === 'string') return this.fail(player);
     const before = all.sockets.get(player);
     this.player = player;
     all.sockets.set(player, ws);
-    player.admin = admin;
     player.ua = userAgent;
     all.traffic?.join(ws, room, player);
     before?.close(4001, 'opened in another tab');

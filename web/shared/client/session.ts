@@ -384,7 +384,11 @@ export class Session {
     if (moved(was, room) && room.phase !== 'pick') this.notice = '';
     this.hooks.room(room, was);
     if (was && was.host !== room.host) {
-      this.notice = room.host === this.id ? 'You are the host now.' : `${hostName(room)} is the host now.`;
+      this.notice = !room.host
+        ? 'Waiting for the host to join.'
+        : room.host === this.id
+          ? 'You are the host now.'
+          : `${hostName(room)} is the host now.`;
       this.hooks.news(this.notice);
     }
     this.hooks.changed();

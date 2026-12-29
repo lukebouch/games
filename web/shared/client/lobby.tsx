@@ -128,7 +128,9 @@ export function Pick({ s, room }: In) {
   };
   return (
     <>
-      <h2 id="pickhead">{host ? 'Choose a game' : `${hostName(room)} is choosing a game`}</h2>
+      <h2 id="pickhead">
+        {host ? 'Choose a game' : room.host ? `${hostName(room)} is choosing a game` : 'Waiting for the host to join'}
+      </h2>
       <div id="shelf">
         <div class="covers">{games.filter(g => !g.author).map(cover)}</div>
         {others.length > 0 && (
@@ -217,7 +219,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
             )}
             {!host && (
               <p id="wait" role="status">
-                {why || `Waiting for ${hostName(room)} to start`}
+                {!room.host ? 'Waiting for the host to join' : why || `Waiting for ${hostName(room)} to start`}
               </p>
             )}
             <button

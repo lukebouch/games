@@ -735,3 +735,18 @@ test('the host and admins share one lobby message across games and room restores
   assert.equal(seen(2).lobbyMessage, undefined);
   assert.equal(room.save().lobbyMessage, undefined);
 });
+
+test('an abandoned match in a persistent room goes back to its lobby and message', () => {
+  const {
+    room,
+    ps: [host],
+    run,
+  } = setup(1);
+  room.keepOpenUntil = 'manual';
+  room.setLobbyMessage('admin', 'Back later');
+  room.pick(host, 'one');
+  room.start(host);
+  room.leave(host, true);
+  run(61);
+  assert.deepEqual([room.host, room.phase, room.match, room.lobbyMessage], [0, 'setup', null, 'Back later']);
+});

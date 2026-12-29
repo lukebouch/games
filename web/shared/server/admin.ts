@@ -3,8 +3,8 @@ import type { IncomingMessage } from 'node:http';
 import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { Diagnostics } from '../monitor.ts';
-import { CODE, type Help, type Phase } from '../protocol.ts';
+import type { Diagnostics, NewRoom } from '../monitor.ts';
+import { CODE, MAX_LOBBY_MESSAGE, type Help, type Phase } from '../protocol.ts';
 import { Login } from './adminLogin.ts';
 import { ALL_ROOMS, gameContent, homeContent, loginPage, panelPage, plainPage, roomContent } from './adminPages.ts';
 import { ID, type Kept } from './journals.ts';
@@ -38,6 +38,8 @@ export type Admin = {
   details?(id: string): Promise<Diagnostics | null>;
   /** The rooms open now, newest first. */
   rooms(): OpenRoom[];
+  createRoom(input: NewRoom, ip: string): { code: string; instance: string } | string;
+  releaseRoom(code: string, instance: string): boolean;
   setLobbyMessage(code: string, instance: string, text: string): boolean;
   /** Makes that player the host of that room, if both are there and the player is connected. Whether it did. */
   makeHost(code: string, id: number, instance?: string): boolean;
@@ -59,6 +61,16 @@ const GAME = /^[a-z-]{1,40}$/;
 const ROOM = /^(?:[A-Z0-9]{3}|quick-[0-9a-f-]{36})$/;
 /** An issue's id, or the one a room has for as long as it is open. */
 const KEY = /^[0-9a-f]{16}$/;
+const NEW_ROOM = z.strictObject({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(code => !code || CODE.test(code))
+    .default(''),
+  text: z.string().max(MAX_LOBBY_MESSAGE).default(''),
+  hours: z.literal([0, 1, 2, 'manual']).default(2),
+});
 const PLAYER = /^-?\d{1,9}$/;
 const COUNT = /^\d{1,9}$/;
 /** Whether one of these was given, and right. A query can hold a list where one was meant. */
@@ -99,8 +111,33 @@ export function admin(app: FastifyInstance, panel: Admin, site: Site) {
   serveMatches(context);
   serveRoomLog(context);
   serveMarks(context);
+  serveRooms(context);
+  serveHelp(context);
+  servePages(context);
+  serveMakeHost(context);
+}
+
+function serveRooms({ app, panel, login }: Context) {
+  app.post('/admin/api/rooms', (req, res) => {
+    if (!check(login, req, res)) return;
+    if (req.headers['x-admin-action'] !== 'create') return res.code(403).send();
+    const input = NEW_ROOM.safeParse(req.body);
+    if (!input.success) return res.code(400).send();
+    const result = panel.createRoom(input.data, panel.visitor(req.raw));
+    if (typeof result === 'string') return res.code(409).send({ error: result });
+    return res.code(201).send(result);
+  });
+  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/release', (req, res) => {
+    if (!check(login, req, res)) return;
+    if (req.headers['x-admin-action'] !== 'release') return res.code(403).send();
+    const { code } = req.params;
+    const { instance } = (req.body ?? {}) as { instance?: unknown };
+    if (!CODE.test(code) || !matches(KEY, instance)) return res.code(400).send();
+    const done = panel.releaseRoom(code, instance);
+    return res.code(done ? 200 : 409).send({ done });
+  });
   app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/message', (req, res) => {
-    if (!check(context.login, req, res)) return;
+    if (!check(login, req, res)) return;
     if (req.headers['x-admin-action'] !== 'message') return res.code(403).send();
     const { code } = req.params;
     const { instance, text } = (req.body ?? {}) as { instance?: unknown; text?: unknown };
@@ -108,9 +145,6 @@ export function admin(app: FastifyInstance, panel: Admin, site: Site) {
     const done = panel.setLobbyMessage(code, instance, text);
     return res.code(done ? 200 : 409).send({ done });
   });
-  serveHelp(context);
-  servePages(context);
-  serveMakeHost(context);
 }
 
 /** Answers a request for data that comes from nobody signed in, and says whether it did not have to. */

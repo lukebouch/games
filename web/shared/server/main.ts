@@ -130,7 +130,8 @@ function adminOver(monitor: Monitor, password: string): Admin {
       if (!room || !player || instance !== monitor.instance(room)) return false;
       if (h.do === 'remove') connections.dismiss(room, player, REMOVED, 'removed');
       else if (!room.help(id, h)) return false;
-      monitor.helped(room, player, h);
+      // Pressed many times over, and shown beside them anyway.
+      if (h.do !== 'trim') monitor.helped(room, player, h);
       log('info', 'room.help', { ...room.facts(), id, do: h.do });
       return true;
     },

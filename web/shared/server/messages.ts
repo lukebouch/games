@@ -1,7 +1,7 @@
 // Reads the outside of what browsers send. What is inside `input` is for its game to read.
 import { z } from 'zod';
 import { flag, id, message, raw } from '../../kit/validate.ts';
-import { BENCH_PARTS, BROWSERS, MAX_PLAYERS, MAX_SAY, MAX_SIGNAL, type Help } from '../protocol.ts';
+import { BENCH_PARTS, BROWSERS, MAX_PLAYERS, MAX_SAY, MAX_SIGNAL, TRIM, type Help } from '../protocol.ts';
 
 // These forgive. Something that isn't text counts as none, so that the answer is about the name or the code and not the
 // message.
@@ -35,6 +35,8 @@ const angle = z
   .min(-1_000)
   .max(1_000)
   .transform(v => Math.round(v * 100) / 100);
+const dB = z.int().min(-100).max(20);
+const trim = z.int().min(TRIM.min).max(TRIM.max);
 const label = (most: number) =>
   z
     .string()
@@ -121,12 +123,21 @@ const KINDS = [
     ...canvas,
   }),
   kind('tune', { id, o: tune }),
+  kind('trim', { id, db: trim }),
   kind('voice', {
     call: id,
     mic: flag,
     silent: flag,
     held: flag,
     relay: flag,
+    speech: z
+      .object({
+        noise: dB,
+        now: dB.optional(),
+        loud: dB.optional(),
+        auto: z.int().min(-12).max(6).optional(),
+      })
+      .optional(),
     links: z
       .array(
         z.tuple([
@@ -136,6 +147,7 @@ const KINDS = [
           z.number().int().min(-1).max(60_000),
           z.number().min(0).max(100),
           z.union([z.literal(0), z.literal(1)]),
+          count(100).optional(),
         ]),
       )
       .max(MAX_PLAYERS),
@@ -168,6 +180,7 @@ const KINDS = [
 export const HELP: z.ZodType<Help> = z.discriminatedUnion('do', [
   z.strictObject({ do: z.enum(['reload', 'mute', 'unmute', 'redial', 'letin', 'remove']) }),
   z.strictObject({ do: z.literal('ease'), on: z.boolean() }),
+  z.strictObject({ do: z.literal('trim'), db: trim }),
   z.strictObject({ do: z.literal('rename'), name: name.pipe(z.string().min(1)) }),
   z.strictObject({ do: z.literal('say'), text: z.string().trim().min(1).max(MAX_SAY) }),
 ]);

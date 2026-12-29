@@ -50,7 +50,7 @@ test('a room comes back with its host, players, seats, game and settings, everyo
     [back.code, back.host, back.game?.info.id, back.phase, back.settings],
     ['ABC', bob.id, 'two', 'setup', { size: 2 }],
   );
-  assert.deepEqual(back.roomSettings, { proximity: 1, carry: 30, radio: 0 });
+  assert.deepEqual(back.roomSettings, { proximity: 1, carry: 30, radio: 0, leveling: 1 });
   assert.deepEqual(
     back.players.map(p => [p.id, p.name, p.color, p.connected, !!p.trusted]),
     [

@@ -96,7 +96,7 @@ export function drawRoomSettings(s: Session) {
       </div>
       <p>
         With proximity chat on, voices in first-person games come from where people stand. Team radio lets teammates
-        hear each other normally from any distance.
+        hear each other normally from any distance. Even out voices brings loud and quiet talkers closer together.
       </p>
       <div class="btns">
         <button class="go" onClick={() => dialog.close()}>

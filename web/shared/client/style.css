@@ -2288,6 +2288,28 @@ body:not([data-phase='ended']) #end {
 body.pad #options :focus {
   outline-color: var(--card-ink);
 }
+#options .everyone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -0.4rem 0 0.8rem;
+  font-size: 0.9rem;
+}
+#options .trim {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+#options .trim output {
+  min-width: 3rem;
+  text-align: center;
+}
+#options .trim button {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  padding: 0;
+  font-size: 1.1rem;
+}
 #options label > span:has(b) {
   display: flex;
   align-items: center;

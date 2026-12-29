@@ -189,7 +189,7 @@ export function Player({ id, ...props }: RoomProps & { id: number }) {
         {found.name ?? 'Player ' + id}
       </Title>
       {p && <HelpPlayer key={id} room={room} p={p} />}
-      {p && <PlayerCall p={p} players={detail.players} />}
+      {p && <PlayerCall room={room} p={p} players={detail.players} points={data.samples} />}
       {(score || link) && (
         <Section title="In the match" link={link}>
           {score && <Facts items={score.stats} />}

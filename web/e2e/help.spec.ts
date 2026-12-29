@@ -151,5 +151,34 @@ test('an admin sees how the voice call goes, both ways, and for whom the microph
   await expect(call.locator('.facts')).toContainText('Not set up');
   await expect(call.locator('.call-list')).toContainText('Bea');
   await call.screenshot({ path: info.outputPath('room-call.png') });
+  // Someone's own slider shows here, and an admin's turning down reaches everyone.
+  await bea.page.locator('#openoptions').click();
+  await bea.page.locator(`#options [data-voice="${host.id}"]`).fill('40');
+  await expect(bea.page.locator('#options .trim')).toHaveCount(0);
+  const levels = admin.page.locator('#levels');
+  await expect(levels.getByRole('table', { name: 'Who has whom turned down' })).toContainText('40%', {
+    timeout: 20_000,
+  });
+  const down = levels.getByRole('button', { name: 'Turn Host down for everyone' });
+  await down.click();
+  await down.click();
+  await told(bea, () => bea.room!.players.find(p => p.id === host.id)!.trim === -6, 'turned down');
+  await expect(levels.getByRole('group', { name: 'Host for everyone' })).toContainText('71%');
+  await expect(levels.locator('.chart').filter({ hasText: 'Host' }).locator('path').first()).toHaveAttribute('d', /L/, {
+    timeout: 20_000,
+  });
+  // Playing as well, they can do it from the game.
+  await join(admin, code);
+  await admin.page.locator('#call').click();
+  await admin.page.locator('#openoptions').click();
+  await admin.page.getByRole('button', { name: 'Turn Host up for everyone' }).click();
+  await told(bea, () => bea.room!.players.find(p => p.id === host.id)!.trim === -3, 'turned up again');
+  await admin.page.locator('#options').screenshot({ path: info.outputPath('options.png') });
+  await admin.page.goto('/admin/rooms/' + code);
+  await levels.getByRole('link', { name: 'Host' }).click();
+  await expect(admin.page.locator('#voice')).toContainText('turned down to 40%', { timeout: 20_000 });
+  await admin.page.locator('#voice').screenshot({ path: info.outputPath('player-levels.png') });
+  await admin.page.locator('.back').click();
+  await levels.screenshot({ path: info.outputPath('levels.png') });
   expect(await admin.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

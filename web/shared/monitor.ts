@@ -43,6 +43,8 @@ export type Reading = Person & {
   asking: boolean;
   /** An admin had their page draw as cheaply as it can. */
   eased: boolean;
+  /** How much louder an admin has them for everyone in the call, in dB. */
+  trim: number;
   checked?: Checked;
   /** How the voice call goes for them, once their page has said. */
   line?: VoiceState;
@@ -55,7 +57,8 @@ export function slowFrames(p: Pick<Reading, 'fps' | 'device'>) {
   return p.fps != null && p.fps.avg < target / 2;
 }
 export const highLatency = (p: Reading) => (p.net.rttMs ?? 0) >= 200;
-type PlayerPoint = Rates & { id: number; fps?: number; rtt?: number };
+/** `said` is how loud they talk, if they do, and `noise` what is behind them, both in dB. */
+type PlayerPoint = Rates & { id: number; fps?: number; rtt?: number; said?: number; noise?: number };
 export type RoomPoint = Rates & {
   at: number;
   players: PlayerPoint[];
@@ -91,6 +94,8 @@ export type RoomDetail = {
   changes: Change[];
   /** Whether there is a relay for voice calls that can't go directly. */
   relay: boolean;
+  /** Whether the room evens out how loud everyone in the call is. */
+  evened: boolean;
   net: RoomTraffic;
   lines: number;
 };

@@ -14,6 +14,8 @@ export type Pair = {
   heard?: VoiceLink;
 };
 const linkTo = (p: Caller, id: number) => p.line?.links.find(l => l[0] === id);
+/** Where a listener has their own slider for someone, from 0 to 100, if their page has said. */
+export const levelFor = (listener: Caller, id: number) => linkTo(listener, id)?.[6];
 /** Either end going by the relay puts the whole of it through there. */
 export const relayed = (l?: VoiceLink) => !!l && l[1] === 1 && l[2].includes('r');
 

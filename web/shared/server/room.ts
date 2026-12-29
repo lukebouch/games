@@ -11,13 +11,11 @@ import {
   defaultsOf,
   seatsFor,
   type Bench,
-  type Checked,
   type Device,
   type Drawing,
   type FrameDetail,
   type FrameRates,
   type Help,
-  type Person,
   type Phase,
   type Relay,
   type RoomSettings,
@@ -31,34 +29,12 @@ import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
 import { helpable, supportOf } from './help.ts';
+import type { Player, SavedRoom } from './player.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 import { Reports } from './reports.ts';
 import { MatchViews } from './views.ts';
 
-/**
- * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole
- * instead. `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it
- * again without asking. `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
- * `admin` is that their connection came from someone signed in to the admin page. They may do all the host can, without
- * being it. It is never shown to anyone. `eased` is that an admin had their page draw as cheaply as it can, `checked` what
- * the page found out about its browser, `line` how the call goes for them, and `satOut` the last match they were here
- * for without a seat.
- */
-export type Player = Person & {
-  token: string;
-  send: ((s: string) => void) | null;
-  gone: number;
-  slow?: () => boolean;
-  trusted?: boolean;
-  wait?: number;
-  noes?: number;
-  admin?: boolean;
-  ua?: string;
-  eased?: boolean;
-  checked?: Checked;
-  line?: VoiceState;
-  satOut?: number;
-};
+export type { Player, SavedRoom } from './player.ts';
 export type Keep = (game: string, text: string, room: Room, reason?: string) => string;
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
 
@@ -70,19 +46,6 @@ const MOST_REFUSED = 15 * 60;
 /** Seconds before someone who stopped asking may ask again, so asking can't flash up again and again for the host. */
 const CANCELLED = 5;
 
-/**
- * What a room keeps through a restart of the server: who is in it, the host, and the game and settings chosen. Never a
- * match.
- */
-export type SavedRoom = {
-  code: string;
-  host: number;
-  nextId: number;
-  game: string;
-  settings: Record<string, Settings>;
-  roomSettings?: Settings;
-  players: { id: number; name: string; color: number; token: string; trusted?: boolean }[];
-};
 /**
  * Seconds a restored room waits for its players to come back, which is longer than a refresh: the swap itself takes a
  * while.
@@ -107,6 +70,8 @@ export class Room {
   phase: Phase = 'pick';
   players: Player[] = [];
   readonly spectators = new Set<Spectator>();
+  /** How much louder an admin has people for everyone, by their token, so it holds if they leave and come back. */
+  private readonly trims = new Map<string, number>();
   host = 0;
   game: ServerGame | null = null;
   match: Match | null = null;
@@ -190,7 +155,14 @@ export class Room {
       roomSettings: this.roomSettings,
       players: this.players
         .filter(p => p.gone !== Infinity)
-        .map(({ id, name, color, token, trusted }) => ({ id, name, color, token, ...(trusted && { trusted }) })),
+        .map(({ id, name, color, token, trusted, trim }) => ({
+          id,
+          name,
+          color,
+          token,
+          ...(trusted && { trusted }),
+          ...(trim && { trim }),
+        })),
     };
   }
   /**
@@ -219,10 +191,12 @@ export class Room {
       color: p.color,
       token: p.token,
       trusted: p.trusted,
+      trim: p.trim,
       send: null,
       connected: false,
       gone: AWAY_GRACE - RESTORED_GRACE,
     }));
+    for (const p of r.players) if (p.trim) r.trims.set(p.token, p.trim);
     r.nextId = Math.max(saved.nextId, ...r.players.map(p => p.id + 1));
     r.host = saved.host;
     r.empty = EMPTY_GRACE - RESTORED_GRACE;
@@ -331,6 +305,7 @@ export class Room {
       send: null,
       connected: true,
       gone: 0,
+      trim: this.trims.get(token),
     };
     this.players.push(p);
     return p;
@@ -599,6 +574,19 @@ export class Room {
     this.log('info', 'match.tune', { ...this.facts(), id, o });
   }
 
+  /** Their page says how the call goes. An admin sees it, and nobody else, but for how much to even them out by. */
+  sounds(p: Player, state: VoiceState) {
+    p.line = state;
+    const auto = state.speech?.auto;
+    if (auto === undefined || !p.voice || state.call !== p.voice || auto === (p.auto ?? 0)) return;
+    p.auto = auto;
+    this.dirty = true;
+  }
+  /** An admin playing here turns someone up or down for everyone in the call. */
+  trim(p: Player, id: number, db: number) {
+    if (p.admin) this.help(id, { do: 'trim', db });
+  }
+
   /**
    * An admin does something for someone here, from the admin page. Whether it could be done. Taking them out is for
    * whoever holds their connection (Connections.dismiss).
@@ -608,6 +596,12 @@ export class Room {
     if (!q || !helpable(q, h, !!this.playlist)) return false;
     if (h.do === 'letin') {
       this.enter(q);
+      return true;
+    }
+    if (h.do === 'trim') {
+      q.trim = h.db;
+      this.trims.set(q.token, h.db);
+      this.dirty = true;
       return true;
     }
     if (h.do === 'ease') q.eased = h.on;
@@ -784,12 +778,12 @@ export class Room {
       result: this.match?.result ?? null,
       music: this.music.cues,
       clock: this.music.now(),
-      players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({
+      players: this.players.map(({ id, name, color, connected, voice, muted, asking, trim, auto }) => ({
         id,
         name,
         color,
         connected,
-        ...(voice && { voice, muted }),
+        ...(voice && { voice, muted, ...(trim && { trim }), ...(auto && { auto }) }),
         ...(asking && { asking }),
       })),
       ...(this.match && { seated: [...this.seated] }),

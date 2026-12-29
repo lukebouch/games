@@ -14,6 +14,7 @@ import { LiveFields, RoomFields, liveSettings, outside } from './settings.tsx';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
 import type { Voice } from './voice.ts';
+import { Trim } from './trim.tsx';
 import { voiceLevel } from './voices.ts';
 import { CHANNELS, MAX, onVolume, setVolume, toggleMute, volume, volumePlace, type Channel } from './volume.ts';
 
@@ -74,7 +75,8 @@ function release(ch: Channel, to: number) {
   }
 }
 const percent = (level: number) => (level ? `${level}%` : 'Off');
-function Voices({ v }: { v: Voice }) {
+/** An admin also gets to turn each person up or down for everyone. */
+function Voices({ v, s }: { v: Voice; s: Session | null }) {
   const people = v.others();
   return people.length ? (
     <section aria-labelledby="voiceshead">
@@ -82,7 +84,7 @@ function Voices({ v }: { v: Voice }) {
       {people.map(p => {
         const level = voiceLevel(p.name);
         const set = (e: { currentTarget: HTMLInputElement }) => v.setLevel(p.name, +e.currentTarget.value);
-        return (
+        const label = (
           <label key={p.id} class="range" data-who={p.id}>
             <span>
               <b>{p.name}</b>
@@ -101,6 +103,16 @@ function Voices({ v }: { v: Voice }) {
             />
             <output>{percent(level)}</output>
           </label>
+        );
+        if (!s?.admin) return label;
+        return (
+          <div key={p.id} class="voice">
+            {label}
+            <div class="everyone">
+              <span>For everyone</span>
+              <Trim name={p.name} db={p.trim ?? 0} set={db => s.send({ t: 'trim', id: p.id, db })} />
+            </div>
+          </div>
         );
       })}
     </section>
@@ -296,7 +308,7 @@ function draw() {
             </label>
           ))}
         </section>
-        {voice && <Voices key="voices" v={voice} />}
+        {voice && <Voices key="voices" v={voice} s={session} />}
         {own && mine.length > 0 && (
           <section key={`game:${own.name}`} id="gameoptions" aria-labelledby="gameoptionshead">
             <h3 id="gameoptionshead">{own.name}</h3>

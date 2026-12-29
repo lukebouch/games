@@ -1547,3 +1547,30 @@ dd {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.trim {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.trim output {
+  min-width: 3.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.trim button {
+  min-width: 44px;
+  padding: 0;
+}
+.levels thead small {
+  display: block;
+  font-weight: 500;
+  color: var(--muted);
+}
+.levels .turned {
+  color: var(--warn);
+  font-weight: 800;
+}
+:is(#levels, #voice) h3 {
+  margin: 22px 0 10px;
+}

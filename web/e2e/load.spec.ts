@@ -237,6 +237,23 @@ test('Splashdown only downloads the island being played, even when the host swit
   }
 });
 
+test('Splashdown’s instruments wait until the island is in', async ({ visit }) => {
+  const g = await visit('Listener');
+  const bank = readdirSync(new URL('../games/splashdown/sound/bank', import.meta.url))
+    .filter(f => f.endsWith('.mp3'))
+    .map(f => f.slice(0, -4));
+  const got = levelsFetched(g, new RegExp(`/assets/(${bank.join('|')})-[^/]*\\.mp3$`));
+  const go = await slow(g, /\/assets\/arena-.*\.js$/);
+  await create(g);
+  await pick(g, 'Splashdown');
+  await start(g);
+  await g.page.waitForTimeout(1500);
+  expect(got).toEqual([]);
+  go();
+  await drawn(g);
+  await expect.poll(() => got.length).toBeGreaterThan(0);
+});
+
 /** Steps the settings' pictures of the maps round to this one, the shorter way. */
 async function chooseMap(g: Guest, name: string) {
   const all = ['Surprise me', ...MAP_NAMES.filter((_, i) => canPlay(i, TEAM_BATTLE))];

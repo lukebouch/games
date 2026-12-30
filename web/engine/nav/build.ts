@@ -1,7 +1,7 @@
 // Works out where feet can get to, with the real limits of body.ts, in slices.
 import { EDGE } from '../numbers.ts';
 import type { World } from '../world.ts';
-import { drain, gridStart, keepSnug, type Nav } from './graph.ts';
+import { drain, gridStart, keepSnug, Nav } from './graph.ts';
 import { drownedCells, Places, type Grid } from './places.ts';
 import { Ways } from './ways.ts';
 
@@ -30,28 +30,25 @@ export function* navSteps(w: World, cell = 0.5): Generator<void, Nav> {
     ways.findRow(k);
     yield;
   }
-  ways.first[places.count] = ways.count;
+  const kept = yield* ways.sets.done();
+  const { count } = places;
+  const xi = places.xi.slice(0, count);
+  const zi = places.zi.slice(0, count);
   yield;
-
-  const nav: Nav = {
+  const nav = new Nav({
     world: w,
-    cell,
-    nx,
-    nz,
-    x: places.x.subarray(0, places.count),
-    y: places.y.subarray(0, places.count),
-    z: places.z.subarray(0, places.count),
-    low: places.low.subarray(0, places.count),
-    off: places.off.subarray(0, places.count),
+    grid,
+    count,
+    xi,
+    zi,
+    yi: places.yi.slice(0, count),
+    heights: places.heights.slice(0, places.heightCount),
+    low: places.low.slice(0, count),
+    off: places.off.slice(0, count),
     wet: ways.wet,
     column: places.column,
-    first: ways.first,
-    to: ways.to.subarray(0, ways.count),
-    kind: ways.kind.subarray(0, ways.count),
-    cost: ways.cost.subarray(0, ways.count),
-    via: ways.via.subarray(0, ways.count),
-    duck: ways.duck.subarray(0, ways.count),
-  };
+    ways: kept,
+  });
   keepSnug(nav, ways.snug);
   return nav;
 }

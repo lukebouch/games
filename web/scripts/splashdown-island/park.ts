@@ -14,7 +14,7 @@ import { HULL } from '../../games/splashdown/parklife/stand.ts';
 
 const w = island();
 const nav = buildNav(w);
-const size = nav.x.length;
+const size = nav.count;
 const place = (name: string) => PLACES.find(p => p.name === name)!;
 function middle({ x, z }: { x: number; z: number }) {
   for (let r = 0; r < 40; r += 0.5) {
@@ -75,10 +75,10 @@ for (let i = 0; i < size; i++) {
     back[i] &&
     !nav.wet[i] &&
     !nav.off[i] &&
-    Math.abs(nav.x[i] - Math.round(nav.x[i])) < 0.3 &&
-    Math.abs(nav.z[i] - Math.round(nav.z[i])) < 0.3
+    Math.abs(nav.x(i) - Math.round(nav.x(i))) < 0.3 &&
+    Math.abs(nav.z(i) - Math.round(nav.z(i))) < 0.3
   ) {
-    const p = { x: nav.x[i], y: round(nav.y[i]), z: nav.z[i] };
+    const p = { x: nav.x(i), y: round(nav.y(i)), z: nav.z(i) };
     if (open(p) && !inTheWay(p.x, p.y, p.z, 1)) floors.push(p);
   }
 }
@@ -164,7 +164,7 @@ for (const p of floors) {
       const z = p.z - Math.cos(i * STEP) * d;
       if (Math.abs(x) > w.w / 2 - 4 || Math.abs(z) > w.d / 2 - 4) break;
       const q = nodeAt(nav, x, lieAt(w, x, z), z, 1.5);
-      if (q >= 0 && there[q] && !nav.wet[q] && sees(w, p.x, p.y + 1.6, p.z, x, nav.y[q] + 1.2, z)) n++;
+      if (q >= 0 && there[q] && !nav.wet[q] && sees(w, p.x, p.y + 1.6, p.z, x, nav.y(q) + 1.2, z)) n++;
     }
     return n;
   });

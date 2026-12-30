@@ -52,8 +52,8 @@ function reached(w: World) {
     .filter(i => i >= 0);
   // What throws people up may land them on anything lower than that close by.
   for (const b of ridesOf(w).bounces) {
-    for (let i = 0; i < nav.x.length; i++) {
-      if (Math.hypot(nav.x[i] - b.x, nav.z[i] - b.z) < 5 && nav.y[i] < b.y + b.up - 0.8 && nav.y[i] > b.y)
+    for (let i = 0; i < nav.count; i++) {
+      if (Math.hypot(nav.x(i) - b.x, nav.z(i) - b.z) < 5 && nav.y(i) < b.y + b.up - 0.8 && nav.y(i) > b.y)
         lands.push(i);
     }
   }
@@ -158,25 +158,25 @@ test('nobody is shut in, or cut off from anywhere', () => {
       const whose = states.find(s => Math.abs(x - s.at[0]) < s.r + 2 && Math.abs(z - s.at[2]) < s.r + 2);
       return `${whose?.id} ${at(Math.round(x / 3) * 3, y, Math.round(z / 3) * 3)}`;
     };
-    for (let i = 0; i < was.nav.x.length; i++) {
+    for (let i = 0; i < was.nav.count; i++) {
       if (!was.there[i] || !was.back[i]) continue;
-      const x = was.nav.x[i];
-      const y = was.nav.y[i];
-      const z = was.nav.z[i];
+      const x = was.nav.x(i);
+      const y = was.nav.y(i);
+      const z = was.nav.z(i);
       if (!fits(w, x, y + 0.02, z)) continue;
       const q = nodeAt(nav, x, y, z, 0.9);
       if (q >= 0 && !(there[q] && back[q]) && waterAt(w, x, y + 0.3, z) === undefined) lost.push(say(x, y, z));
     }
     for (const s of states) {
-      for (let i = 0; i < nav.x.length; i++) {
+      for (let i = 0; i < nav.count; i++) {
         if (
           there[i] &&
           !back[i] &&
-          Math.hypot(nav.x[i] - s.at[0], nav.z[i] - s.at[2]) < s.r &&
-          !swum.near(nav.x[i], nav.y[i] - 1.5, nav.z[i], 3)
+          Math.hypot(nav.x(i) - s.at[0], nav.z(i) - s.at[2]) < s.r &&
+          !swum.near(nav.x(i), nav.y(i) - 1.5, nav.z(i), 3)
         ) {
-          const q = nodeAt(was.nav, nav.x[i], nav.y[i], nav.z[i], 0.3);
-          if (q < 0 || was.back[q]) stuck.push(say(nav.x[i], nav.y[i], nav.z[i]));
+          const q = nodeAt(was.nav, nav.x(i), nav.y(i), nav.z(i), 0.3);
+          if (q < 0 || was.back[q]) stuck.push(say(nav.x(i), nav.y(i), nav.z(i)));
         }
       }
     }

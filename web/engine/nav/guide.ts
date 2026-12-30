@@ -16,8 +16,8 @@ export type Guide = {
   up: number[];
   /** Where they can be sent. */
   good: Uint8Array;
-  /** The same with only what the map itself has on it. */
-  was?: Uint8Array;
+  /** The guide to only what the map itself has on it, which is kept for as long as this is. */
+  of?: Guide;
 };
 
 function* guideSteps(w: World): Generator<void, Guide> {
@@ -27,11 +27,11 @@ function* guideSteps(w: World): Generator<void, Guide> {
   const starts = (w.spawns.length ? w.spawns : w.scattered).map(s => nodeAt(nav, s.x, s.y, s.z));
   const reach = yield* floodSteps(nav, starts);
   const home = yield* floodSteps(nav, starts, { back: true });
-  if (nav.x.length >= REGION_MIN_NODES) yield* regionSteps(nav);
-  const guide: Guide = { nav, under: [], ground: [], up: [], good: new Uint8Array(nav.x.length) };
-  for (let node = 0; node < nav.x.length; node++) {
+  if (nav.count >= REGION_MIN_NODES) yield* regionSteps(nav);
+  const guide: Guide = { nav, under: [], ground: [], up: [], good: new Uint8Array(nav.count) };
+  for (let node = 0; node < nav.count; node++) {
     if ((node & 16383) === 16383) yield;
-    if (!reach[node] || !home[node] || inAnyBase(w.bases, nav.x[node], nav.y[node], nav.z[node])) continue;
+    if (!reach[node] || !home[node] || inAnyBase(w.bases, nav.x(node), nav.y(node), nav.z(node))) continue;
     guide.good[node] = 1;
     if (!nav.off[node] && !nav.low[node] && !nav.wet[node]) guide[levelOf(nav, node)].push(node);
   }
@@ -48,17 +48,28 @@ const jobs = new Map<World, Job>();
 const FORGET = 1000;
 const REST = 10;
 
+let forgetting: NodeJS.Timeout | undefined;
+/** Lets go of those nobody has asked for in a while, and looks again later as long as there are any. */
+function forget() {
+  const now = performance.now();
+  for (const [world, job] of jobs) {
+    if (now - job.last > FORGET) jobs.delete(world);
+  }
+  clearTimeout(forgetting);
+  forgetting = jobs.size ? setTimeout(forget, FORGET) : undefined;
+  // Never what keeps a server, a test or a script running.
+  forgetting?.unref();
+}
+
 /** The guide to a map, made once for every room and worked on for at most `ms` at a time. Null until it is finished. */
 export function guideOf(w: World, ms: number): Guide | null {
   if (w.under) return guideOver(w, w.under, ms);
   const now = performance.now();
-  for (const [world, job] of jobs) {
-    if (world !== w && now - job.last > FORGET) jobs.delete(world);
-  }
   let job = jobs.get(w);
   if (!job) {
     const done = guides.get(w)?.deref() ?? null;
     jobs.set(w, (job = { steps: done ? null : guideSteps(w), done, wait: 0, last: now }));
+    forget();
   }
   job.last = now;
   if (job.done) return job.done;
@@ -100,26 +111,28 @@ const UNDER = 2.2;
  */
 function builtOver(w: World, map: Guide): Guide {
   const n = map.nav;
-  const { x, z } = n;
-  const shut = new Uint8Array(x.length);
+  const floors = w.floors ?? [];
+  const nav = n.over(
+    w,
+    floors.map(f => f.y1),
+  );
+  const { off } = nav;
+  const shut = nav.shut!;
   const good = map.good.slice();
-  const off = n.off.slice();
-  const y = w.floors ? n.y.slice() : n.y;
-  const wet = w.floors ? n.wet.slice() : n.wet;
   const close = (node: number) => {
     shut[node] = off[node] = 1;
     good[node] = 0;
   };
   const filled = (node: number, from: number, to: number) =>
-    overlaps(w, x[node] - HALF, from, z[node] - HALF, x[node] + HALF, to, z[node] + HALF);
+    overlaps(w, n.x(node) - HALF, from, n.z(node) - HALF, n.x(node) + HALF, to, n.z(node) + HALF);
 
   // What there was to stand on under a new floor is on it now, and out of bounds where there is a hole in it.
-  for (const f of w.floors ?? []) {
+  for (const [i, f] of floors.entries()) {
     eachNode(n, f.x0, f.z0, f.x1, f.z1, node => {
-      const inside = x[node] > f.x0 && x[node] < f.x1 && z[node] > f.z0 && z[node] < f.z1;
-      if (!inside || y[node] <= f.y0 - UNDER || y[node] >= f.y1) return;
-      y[node] = f.y1;
-      wet[node] = 0;
+      const { x, y, z } = nav.at(node);
+      const inside = x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1;
+      if (!inside || y <= f.y0 - UNDER || y >= f.y1) return;
+      nav.raise(node, i);
       if (!filled(node, f.y1 - 0.1, f.y1)) close(node);
     });
   }
@@ -127,16 +140,17 @@ function builtOver(w: World, map: Guide): Guide {
   for (const id of addedBoxes(w)) {
     const o = id * 6;
     eachNode(n, b[o] - HALF, b[o + 2] - HALF, b[o + 3] + HALF, b[o + 5] + HALF, node => {
-      if (shut[node] || filled(node, y[node], y[node] + TALL)) close(node);
+      if (shut[node] || filled(node, nav.y(node), nav.y(node) + TALL)) close(node);
     });
   }
   for (const p of w.posts ?? []) {
     const r = p.r + HALF;
     eachNode(n, p.x - r, p.z - r, p.x + r, p.z + r, node => {
-      if (Math.hypot(x[node] - p.x, z[node] - p.z) < r && y[node] < p.y1 && y[node] + TALL > p.y0) close(node);
+      const { x, y, z } = nav.at(node);
+      if (Math.hypot(x - p.x, z - p.z) < r && y < p.y1 && y + TALL > p.y0) close(node);
     });
   }
-  return { ...map, nav: { ...n, y, wet, world: w, off, of: n, shut }, good, was: map.good };
+  return { ...map, nav, good, of: map };
 }
 /** The solid boxes that aren't the map's own, whose come first. */
 function addedBoxes(w: World) {
@@ -154,19 +168,19 @@ function addedBoxes(w: World) {
  * something has come to stand, and gives back what lets them in again once it has gone.
  */
 export function block(
-  { nav: n, good, was }: Guide,
+  { nav: n, good, of: map }: Guide,
   x0: number,
   z0: number,
   x1: number,
   z1: number,
   fills: (x: number, y: number, z: number) => boolean,
 ): () => void {
-  const { shut, off, of } = n;
-  if (!shut || !of || !was) return () => {};
+  const { shut, off } = n;
+  if (!shut || !map) return () => {};
   const blocked: number[] = [];
   eachNode(n, x0, z0, x1, z1, node => {
     // Something else may stand there already, so each is counted.
-    if (shut[node] === 255 || !fills(n.x[node], n.y[node], n.z[node])) return;
+    if (shut[node] === 255 || !fills(n.x(node), n.y(node), n.z(node))) return;
     blocked.push(node);
     shut[node]++;
     off[node] = 1;
@@ -175,8 +189,8 @@ export function block(
   return () => {
     for (const node of blocked) {
       if (--shut[node]) continue;
-      off[node] = of.off[node];
-      good[node] = was[node];
+      off[node] = map.nav.off[node];
+      good[node] = map.good[node];
     }
   };
 }

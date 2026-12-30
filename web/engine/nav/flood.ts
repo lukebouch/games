@@ -3,34 +3,31 @@ import { columnAt, drain, LEAP, type Nav } from './graph.ts';
 
 /**
  * Ways into each node, kept as ways out of it are: those into i come from[first[i]] to from[first[i + 1] - 1]. Running
- * jumps left out. Made once for every room.
+ * jumps left out. Looking at each way is quick, and they take a lot of room, so they aren't kept.
  */
 type Back = { first: Int32Array; from: Int32Array };
-const backs = new WeakMap<Nav, Back>();
 function* backSteps(n: Nav): Generator<void, Back> {
-  if (n.of) return yield* backSteps(n.of);
-  const made = backs.get(n);
-  if (made) return made;
-  const { to, kind } = n;
-  const nodes = n.x.length;
+  const nodes = n.count;
   const first = new Int32Array(nodes + 1);
-  for (let e = 0; e < to.length; e++) {
-    if (kind[e] !== LEAP) first[to[e] + 1]++;
-    if ((e & 65535) === 65535) yield;
+  for (let i = 0; i < nodes; i++) {
+    if ((i & 8191) === 8191) yield;
+    const c = n.columnOf(i);
+    for (let e = n.first(i), end = n.end(i); e < end; e++) {
+      if (n.kind(e) !== LEAP) first[n.to(c, e) + 1]++;
+    }
   }
   for (let i = 1; i <= nodes; i++) first[i] += first[i - 1];
   yield;
   const from = new Int32Array(first[nodes]);
   const next = first.slice();
   for (let i = 0; i < nodes; i++) {
-    if ((i & 16383) === 16383) yield;
-    for (let e = n.first[i], end = n.first[i + 1]; e < end; e++) {
-      if (kind[e] !== LEAP) from[next[to[e]]++] = i;
+    if ((i & 8191) === 8191) yield;
+    const c = n.columnOf(i);
+    for (let e = n.first(i), end = n.end(i); e < end; e++) {
+      if (n.kind(e) !== LEAP) from[next[n.to(c, e)]++] = i;
     }
   }
-  const back = { first, from };
-  backs.set(n, back);
-  return back;
+  return { first, from };
 }
 
 /** `leaps` counts running jumps over gaps too, which can't be followed back. */
@@ -43,8 +40,8 @@ export function* floodSteps(
   from: number[],
   { back = false, leaps = false }: Flood = {},
 ): Generator<void, Uint8Array> {
-  const seen = new Uint8Array(n.x.length);
-  const stack = new Int32Array(n.x.length);
+  const seen = new Uint8Array(n.count);
+  const stack = new Int32Array(n.count);
   let left = 0;
   for (const node of from) {
     if (node >= 0 && !seen[node]) {
@@ -53,16 +50,14 @@ export function* floodSteps(
     }
   }
   const ins = back ? yield* backSteps(n) : null;
-  const first = ins ? ins.first : n.first;
-  const to = ins ? ins.from : n.to;
-  // Ways back have no leaps among them.
-  const kind = back || leaps ? null : n.kind;
   for (let looked = 1; left; looked++) {
     const node = stack[--left];
     if ((looked & 4095) === 0) yield;
-    for (let e = first[node], end = first[node + 1]; e < end; e++) {
-      const next = to[e];
-      if (seen[next] || (kind && kind[e] === LEAP)) continue;
+    const c = n.columnOf(node);
+    for (let e = ins ? ins.first[node] : n.first(node), end = ins ? ins.first[node + 1] : n.end(node); e < end; e++) {
+      const next = ins ? ins.from[e] : n.to(c, e);
+      // Ways back have no leaps among them.
+      if (seen[next] || (!ins && !leaps && n.kind(e) === LEAP)) continue;
       seen[next] = 1;
       stack[left++] = next;
     }
@@ -77,10 +72,10 @@ export function* floodSteps(
  */
 export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Float32Array> {
   const back = yield* backSteps(n);
-  const out = new Float32Array(n.x.length).fill(Infinity);
+  const out = new Float32Array(n.count).fill(Infinity);
   const far = (node: number) => {
-    const dx = n.x[node] - x;
-    const dz = n.z[node] - z;
+    const dx = n.x(node) - x;
+    const dz = n.z(node) - z;
     return Math.sqrt(dx * dx + dz * dz);
   };
   // Metre by metre outwards, so each node is first reached the least far out it can be.

@@ -310,11 +310,16 @@ export class Input extends Controls<Item, Gun, Prefs> {
   }
   protected scroll(steps: number, e: WheelEvent) {
     if (this.command.source) return;
+    if (!this.picking && this.night && e.altKey) {
+      this.dial += this.prefs.wheelUp ? -steps : steps;
+      return;
+    }
+    super.scroll(steps, e);
+  }
+  protected scrollSlots(steps: number) {
     if (this.picking) {
       const count = GUNS.length;
       this.pick(((this.gun + (steps % count) + count) % count) as Gun);
-    } else if (this.night && e.altKey) {
-      this.dial += this.prefs.wheelUp ? -steps : steps;
     } else if (!this.only) {
       // Follow the visible row, including empty slots. Q and LB still skip unavailable gear.
       const row: HotbarSlot[] = [...hotbarItems(this.gun, this.night), 'bucket'];

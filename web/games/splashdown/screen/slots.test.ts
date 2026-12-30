@@ -110,6 +110,18 @@ test('every notch of a wheel is a slot, however fast they come, past the empty o
   assert.equal(input.item, GRENADE);
   done();
 });
+test('reverse scroll changes both wheel and trackpad direction', t => {
+  const { input, wheel, slide, done } = controls(ROW);
+  t.after(() => input.set({ reverseScroll: false }));
+  input.set({ reverseScroll: true });
+  slide(65);
+  assert.equal(input.item, THING + 3);
+  wheel(-1, 300);
+  assert.equal(input.item, PISTOL);
+  wheel(2);
+  assert.equal(input.item, RIFLE);
+  done();
+});
 test('a push on a trackpad is one slot, however hard, and another for every quarter of a second that it goes on', () => {
   const { input, slide, done } = controls(ROW);
   for (let i = 0; i < 12; i++) slide(25);

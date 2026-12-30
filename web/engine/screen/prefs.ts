@@ -6,6 +6,7 @@ export type LookPrefs = {
   /** How fast they look about, and whether up and down are the other way over. */
   sens: number;
   invert: boolean;
+  reverseScroll: boolean;
   /** How far across they see, in degrees, and how much quick turns blur, as a percentage. */
   fov: number;
   blur: number;
@@ -19,7 +20,16 @@ export type LookPrefs = {
 type Range = [min: number, max: number];
 export const SENS: Range = [0.1, 4];
 export const FOV: Range = [60, 100];
-export const LOOK: LookPrefs = { sens: 1, invert: false, fov: 74, blur: 40, view: 0, map: false, raw: false };
+export const LOOK: LookPrefs = {
+  sens: 1,
+  invert: false,
+  reverseScroll: false,
+  fov: 74,
+  blur: 40,
+  view: 0,
+  map: false,
+  raw: false,
+};
 
 export const within = (n: number, [min, max]: Range) => clamp(n, min, max);
 /** What was stored, if it is a number, brought into `range`, or else `usual`. */
@@ -32,6 +42,7 @@ export function lookPrefs(v: unknown): LookPrefs {
   return {
     sens: storedNumber(p.sens, LOOK.sens, SENS),
     invert: p.invert === true,
+    reverseScroll: p.reverseScroll === true,
     fov: storedNumber(p.fov, LOOK.fov, FOV),
     blur: storedNumber(p.blur, LOOK.blur, [0, 100]),
     view: Math.round(storedNumber(p.view, LOOK.view, [0, VIEWS.length - 1])),

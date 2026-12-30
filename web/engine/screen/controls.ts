@@ -194,6 +194,9 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   }
   /** One step per wheel notch, or one per deliberate trackpad push. */
   protected scroll(steps: number, _e: WheelEvent) {
+    this.scrollSlots(this.prefs.reverseScroll ? -steps : steps);
+  }
+  protected scrollSlots(steps: number) {
     for (let n = Math.abs(steps); n > 0; n--) this.swap(steps > 0 ? 1 : -1);
   }
   /** Takes what the keys, a controller and the screen say about the game's own controls. */

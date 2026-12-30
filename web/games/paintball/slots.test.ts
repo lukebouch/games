@@ -81,7 +81,7 @@ function controls() {
     },
   };
 }
-test('the wheel visits every visible slot, including empty ones, without using missing gear', () => {
+test('the wheel visits every visible slot, including empty ones, without using missing gear', t => {
   const { input, done } = controls();
   input.choosing = false;
   input.own(MACHINE);
@@ -121,6 +121,10 @@ test('the wheel visits every visible slot, including empty ones, without using m
   assert.equal(click(), 0);
   assert.equal(input.light, true);
   assert.equal(wheel(-2), THERMAL);
+  t.after(() => input.set({ reverseScroll: false }));
+  input.set({ reverseScroll: true });
+  assert.equal(wheel(1), SENTRY);
+  assert.equal(wheel(-1), THERMAL);
   assert.equal(wheel(-3, true), THERMAL);
   assert.equal(input.light, false);
   input.openMenu();
@@ -128,14 +132,16 @@ test('the wheel visits every visible slot, including empty ones, without using m
   done();
 });
 
-test('scrolling over the gun cards changes the choice without closing them', () => {
+test('scrolling over the gun cards changes the choice without closing them', t => {
   const { input, done } = controls();
   input.own(MACHINE);
   input.openPick();
   page.dispatchEvent(event('wheel', { deltaX: 0, deltaY: 100, deltaMode: 0 }, 1000));
   assert.equal(input.gun, RIFLE);
   assert.equal(input.picking, true);
-  page.dispatchEvent(event('wheel', { deltaX: 0, deltaY: -100, deltaMode: 0 }, 1012));
+  t.after(() => input.set({ reverseScroll: false }));
+  input.set({ reverseScroll: true });
+  page.dispatchEvent(event('wheel', { deltaX: 0, deltaY: 100, deltaMode: 0 }, 1012));
   assert.equal(input.gun, MACHINE);
   done();
 });

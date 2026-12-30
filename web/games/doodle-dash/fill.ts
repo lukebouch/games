@@ -48,15 +48,17 @@ class Area {
   }
 }
 
+/** Gives back the whole canvas as it is afterwards. */
 export function floodFill(g: CanvasRenderingContext2D, x: number, y: number, colorIdx: number) {
   const col = clamp(Math.round(x), 0, CANVAS_W - 1);
   const start = clamp(Math.round(y), 0, CANVAS_H - 1) * CANVAS_W + col;
   const img = g.getImageData(0, 0, CANVAS_W, CANVAS_H);
   const area = new Area(img.data, start, RGB[colorIdx] ?? RGB[BLACK]);
-  if (area.filledAlready) return;
+  if (area.filledAlready) return img;
   const todo = [start];
   while (todo.length) fillRow(area, todo.pop()!, todo);
   g.putImageData(img, 0, 0);
+  return img;
 }
 /** Fills along the row through `at`, and adds to `todo` where to go on in the rows above and below. */
 function fillRow(area: Area, at: number, todo: number[]) {

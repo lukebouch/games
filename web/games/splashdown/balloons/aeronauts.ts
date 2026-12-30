@@ -6,7 +6,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Bait, Player } from '../fight/players.ts';
 import { nodeAt } from '../../../engine/nav.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
-import { ASHORE } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { nowOf } from '../tempest/sway.ts';
 import type { Crew } from './crew.ts';
 import type { One } from './one.ts';
@@ -180,9 +180,10 @@ class Field {
     const { host } = this;
     const isGood = (o: Place) => !host.played || host.inside(o.x, o.z, 100);
     if (to && isGood(to) && spread(to, c.at) > WALKS && aside(c, to) < ASIDE * 1.5) return courseTo(to.x, to.z, c.at.y);
-    let best = ASHORE[0];
+    const { ashore } = chartOf(this.host.world);
+    let best = ashore[0];
     let least = Infinity;
-    for (const o of ASHORE) {
+    for (const o of ashore) {
       const far = spread(o, c.at);
       const cost =
         aside(c, o) + Math.abs(far - 150) * 0.2 + (isGood(o) ? 0 : 500) + (far < WALKS ? 400 : 0) + host.rnd() * 25;

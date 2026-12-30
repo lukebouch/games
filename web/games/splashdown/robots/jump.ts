@@ -10,7 +10,7 @@ import { BEYOND, LIP, PACE, headingOf, ticksOf } from '../flight.ts';
 import type { Splashdown } from '../match.ts';
 import { jumper, type Spot } from '../parts.ts';
 import { steer } from '../pilot.ts';
-import { LOOT, PLACES } from '../places.ts';
+import { chartOf } from '../chart.ts';
 
 /**
  * How far from the plane's line they pick somewhere to land, and how far is far enough from where the other side's
@@ -33,6 +33,7 @@ export class Jumps {
    */
   pick(p: Player) {
     const { flight, players, teams, rnd, world } = this.m;
+    const { loot, places } = chartOf(world);
     const yaw = headingOf(flight);
     const dx = -Math.sin(yaw);
     const dz = -Math.cos(yaw);
@@ -43,8 +44,8 @@ export class Jumps {
     let along = BEYOND;
     let best = -Infinity;
     for (let i = 0; i < 40; i++) {
-      const { x, z } = PLACES[Math.floor(rnd() * PLACES.length)];
-      const near = LOOT[Math.floor(rnd() * LOOT.length)];
+      const { x, z } = places[Math.floor(rnd() * places.length)];
+      const near = loot[Math.floor(rnd() * loot.length)];
       const at = near ? { x: near[0], y: near[1], z: near[2] } : { x, y: lieAt(world, x, z), z };
       const clear = Math.min(SPREAD, ...taken.map(o => Math.hypot(o.x - at.x, o.z - at.z)));
       const aside = Math.abs((at.x - flight.x0) * dz - (at.z - flight.z0) * dx);

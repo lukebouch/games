@@ -1,7 +1,7 @@
 // Which balloons a match has, where they are tied down, and whether one of them is up already.
 import { groundAt, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { ASHORE } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { DESIGNS, GUESTS } from './designs.ts';
 import { resting, type Balloon } from './fly.ts';
 import { courseTo } from './helm.ts';
@@ -48,7 +48,8 @@ export function dealBalloons({ world: w, clear, meet }: Island, winds: Winds, rn
   };
   /** Up already, a good way upwind of somewhere, so that it comes over the island. */
   const adrift = () => {
-    const to = ASHORE[Math.floor(rnd() * ASHORE.length)];
+    const { ashore } = chartOf(w);
+    const to = ashore[Math.floor(rnd() * ashore.length)];
     const y = between(HEIGHT);
     const wind = blowAt(winds, y, { x: 0, z: 0 });
     const far = 60 + rnd() * 90;

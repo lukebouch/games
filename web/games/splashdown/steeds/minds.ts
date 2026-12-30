@@ -4,7 +4,7 @@ import { angle, clamp } from '../../../kit/math.ts';
 import type { Player } from '../fight/players.ts';
 import * as K from '../fight/messages.ts';
 import { jumper, type Host } from '../parts.ts';
-import { inTheWay } from '../railway/line.ts';
+import { onTrack } from '../railway/line.ts';
 import { beside } from '../wildlife/haunts.ts';
 import { route } from '../wildlife/land.ts';
 import { SPEC, type Name } from './kinds.ts';
@@ -45,11 +45,11 @@ function follows({ ticks }: Host, stable: Stable, m: Mount): K.Control | null {
   return { ...K.IDLE, yaw: Math.atan2(x - toX, z - toZ), fwd: Math.min(1, (STROLL[kind] * hurries) / SPEC[kind].top) };
 }
 /** Finds somewhere near by to go next, or stays and grazes. */
-function looksAbout({ ticks, rnd }: Host, stable: Stable, m: Mount) {
+function looksAbout({ ticks, rnd, world }: Host, stable: Stable, m: Mount) {
   const q = m.at;
   m.until = ticks + seconds(stable.span(6, 14));
   const [homeX, homeZ, reach] = m.home;
-  const needs = (inTheWay(q.x, q.y, q.z, 1) ? OVER : NEEDS)[q.kind];
+  const needs = (onTrack(world, q.x, q.y, q.z, 1) ? OVER : NEEDS)[q.kind];
   const far = Math.hypot(homeX - q.x, homeZ - q.z);
   const astray = far > reach + ASTRAY;
   const to = astray ? { x: homeX, z: homeZ } : beside(stable.land, needs, q, 9, rnd, 3);

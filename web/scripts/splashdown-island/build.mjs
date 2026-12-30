@@ -46,6 +46,7 @@ try {
     await run('grounds.ts');
     await run('clearings.ts');
     await run('park.ts');
+    await run('coasts.mjs');
     await run('games/splashdown/island.test.ts', '--test');
   }
 } catch (e) {

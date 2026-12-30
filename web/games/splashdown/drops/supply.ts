@@ -7,8 +7,8 @@ import type { Circle, Stage } from '../fight/ring.ts';
 import * as P from '../fight/guns.ts';
 import { cast, type World } from '../../../engine/world.ts';
 import type { Kind } from '../gear.ts';
-import { CLEARINGS } from '../places.ts';
-import { inTheWay } from '../railway/line.ts';
+import { chartOf } from '../chart.ts';
+import { onTrack } from '../railway/line.ts';
 
 /** `p` is where it lands, `at` the tick it set off, and `done` is there once its golden gun is gone. */
 export type Crate = { id: number; p: [x: number, y: number, z: number]; at: number; done?: 1 };
@@ -63,7 +63,7 @@ export const contents = (rnd: () => number): Kind[] => [
  * Whatever is built on the island later may be in the way of one of CLEARINGS.
  */
 export const isClear = (w: World, p: Crate['p']) =>
-  !inTheWay(...p, 1) &&
+  !onTrack(w, ...p, 1) &&
   [p, ...layout(p)].every(([x, y, z]) => {
     const down = cast(w, x, y + HIGH, z, 0, -1, 0, HIGH + 1);
     return !!down && Math.abs(down.y - y) < 0.3 && P.fits(w, x, y + 0.31, z);
@@ -73,9 +73,9 @@ export const isClear = (w: World, p: Crate['p']) =>
  * is.
  */
 export function landing(w: World, c: Circle, others: readonly Crate[], rnd: () => number): Crate['p'] | null {
-  const free = CLEARINGS.map(([x, y, z]) => [x, y, z] as Crate['p']).filter(
-    p => isClear(w, p) && others.every(o => Math.hypot(o.p[0] - p[0], o.p[2] - p[2]) > 30),
-  );
+  const free = chartOf(w)
+    .clearings.map(([x, y, z]) => [x, y, z] as Crate['p'])
+    .filter(p => isClear(w, p) && others.every(o => Math.hypot(o.p[0] - p[0], o.p[2] - p[2]) > 30));
   const off = (p: Crate['p']) => Math.hypot(p[0] - c.x, p[2] - c.z);
   const inside = free.filter(p => off(p) < c.r * 0.85);
   if (inside.length) return pick(inside, rnd);

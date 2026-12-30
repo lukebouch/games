@@ -1,9 +1,10 @@
-// node scripts/splashdown-soak.ts [matches] [party 0|1|2] [minutes] [first seed] [mode 0|1]
+// MAP=island|cinder|parrot node scripts/splashdown-soak.ts [matches] [party 0|1|2] [minutes] [first seed] [mode 0|1]
 // Plays whole matches of Splashdown with nobody but robots, as fast as it can, three at a time, and says how they went:
 // how long they last, when and how people go out, what they had by then, and what the server's ticks and views cost.
 // Run it before and after a change to see what that did to the game, and to find what only turns up now and then:
 // anything thrown, or anyone who hardly moves, says which seed to look at.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { map } from './splashdown-map.ts';
 import { Splashdown } from '../games/splashdown/match.ts';
 import * as R from '../games/splashdown/rules.ts';
 import * as G from '../games/splashdown/fight/numbers.ts';
@@ -55,7 +56,7 @@ type Told = {
 
 function match(seed: number, party: number, minutes: number, mode: number): Told {
   const ctx = {
-    settings: { ...R.defaults(), party, minutes, mode, fill: 3 },
+    settings: { ...R.defaults(), map, party, minutes, mode, fill: 3 },
     players: () => [],
     music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 },
   } as never;

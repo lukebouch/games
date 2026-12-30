@@ -4,13 +4,11 @@ import { angle } from '../../../kit/math.ts';
 import { fits } from '../../../engine/body.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { cast, lieAt, sees, waterAt, type World } from '../../../engine/world.ts';
-import level from '../levels/island.json' with { type: 'json' };
 import { taken } from '../folk/ground.ts';
 import { level as flat } from '../parklife/ground.ts';
-import { LOOT } from '../places.ts';
-import { inTheWay } from '../railway/line.ts';
+import { chartOf } from '../chart.ts';
+import { onTrack } from '../railway/line.ts';
 
-const PIECES = (level as unknown as { pieces: Placed[] }).pieces;
 /** What a piece is turned by, in radians. */
 export const QUARTER = Math.PI / 2;
 export type Place = { x: number; y: number; z: number };
@@ -20,7 +18,7 @@ export type Clutter = { x: number; z: number; r: number };
 /** The yaw that looks along a way. */
 export const toward = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 /** All the island's pieces of a kind. */
-export const named = (name: string) => PIECES.filter(p => p.piece === name);
+export const named = (w: World, name: string) => chartOf(w).pieces.filter(p => p.piece === name);
 /** How high up a piece was put. */
 export const lies = (w: World, p: Placed) => lieAt(w, p.x, p.z) + (p.y ?? 0);
 /** The floor under a spot, no more than `down` metres below `y`. */
@@ -116,16 +114,16 @@ export function spare(
     const y = floor(w, px, g + 1.7, pz, 3.4);
     if (y === null) continue;
     const at = { x: px, y, z: pz };
-    if (claimed(at, room, not) || !flat(w, at, room) || taken(w, px, y, pz)) continue;
+    if (claimed(w, at, room, not) || !flat(w, at, room) || taken(w, px, y, pz)) continue;
     if (sees(w, x, g + 1.5, z, px, y + 1.2, pz) && !grown(w, at, room)) return at;
   }
   return null;
 }
 /** Whether something else has a place already: the railway, whatever is to be kept clear of, or what is to be found. */
-const claimed = ({ x, y, z }: Place, room: number, not: readonly Clutter[]) =>
-  inTheWay(x, y, z, room) ||
+const claimed = (w: World, { x, y, z }: Place, room: number, not: readonly Clutter[]) =>
+  onTrack(w, x, y, z, room) ||
   not.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + room) ** 2) ||
-  LOOT.some(l => Math.abs(l[0] - x) < 1.1 && Math.abs(l[2] - z) < 1.1 && Math.abs(l[1] - y) < 2);
+  chartOf(w).loot.some(l => Math.abs(l[0] - x) < 1.1 && Math.abs(l[2] - z) < 1.1 && Math.abs(l[1] - y) < 2);
 
 /**
  * Which way something three metres long can be laid out from there under an open sky, or null if there is none: as near

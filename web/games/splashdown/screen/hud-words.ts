@@ -9,6 +9,7 @@ const GO = 0.9;
 const TICKS = 60;
 
 export type Looking = {
+  map?: string;
   v: View;
   own: Own;
   myId: number;

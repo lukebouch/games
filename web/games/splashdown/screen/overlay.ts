@@ -54,6 +54,7 @@ export class Overlay {
       own: match.own,
       now,
       myId: match.myId,
+      map: match.world.name,
       spectating: match.spectating,
       gap: m && isGun(input.item) && !isle.idle() ? eyes.across(spreadOf(m), h) : 0,
       aim,

@@ -128,7 +128,7 @@ class Dealer {
   bands() {
     const gone = new Set<string>();
     const spots = GATHER.flatMap(g =>
-      named(g.at)
+      named(this.w, g.at)
         .slice(0, g.at === 'beach-umbrella' ? 12 : 99)
         .map(p => ({ g, p })),
     );
@@ -167,7 +167,7 @@ class Dealer {
   /** The island's own alphorn is always there to be blown. */
   horns() {
     const { w } = this;
-    for (const p of named('alphorn')) {
+    for (const p of named(w, 'alphorn')) {
       const horn = w.boxes.find(
         b => b.voice === 'alphorn' && Math.hypot((b.x0 + b.x1) / 2 - p.x, (b.z0 + b.z1) / 2 - p.z) < 3,
       );
@@ -196,7 +196,7 @@ class Dealer {
   /** Leaves one by a piece, if it can be. */
   private leave(kind: Kind, [piece, x, z, far]: Haunt): boolean {
     const { w, rnd } = this;
-    const all = named(piece);
+    const all = named(w, piece);
     if (!all.length) return false;
     const p = all[Math.floor(rnd() * all.length)];
     const [dx, dz] = spin(x, z, p.turn ?? 0);

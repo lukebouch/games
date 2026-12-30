@@ -20,6 +20,7 @@ const WAYS = {
 } as const;
 type Way = keyof typeof WAYS;
 export type Trip = {
+  places: readonly Place[];
   /** Metres on foot. */ walked: number;
   /** Where they came down, and seconds of play until then. */ landed: {
     x: number;
@@ -37,7 +38,16 @@ export type Trip = {
   /** Where they have been: x and z in turn, a little apart. */ route: number[];
   /** Seconds of play when they were last in. */ until: number;
 };
-export const newTrip = (): Trip => ({ walked: 0, landed: null, seen: [], high: 0, ways: [], route: [], until: 0 });
+export const newTrip = (): Trip => ({
+  places: PLACES,
+  walked: 0,
+  landed: null,
+  seen: [],
+  high: 0,
+  ways: [],
+  route: [],
+  until: 0,
+});
 /** How far apart the route is written down, in metres, and how many there are at most. */
 const APART = 5;
 const MOST = 1600;
@@ -62,17 +72,17 @@ export function note(t: Trip, b: Body, played: number) {
   for (const w of Object.keys(WAYS) as Way[]) {
     if ((b[w] || b.rail?.on === w) && !t.ways.includes(w)) t.ways.push(w);
   }
-  for (const p of PLACES) {
+  for (const p of t.places) {
     if (Math.hypot(p.x - b.x, p.z - b.z) < p.r && !t.seen.includes(p.name)) t.seen.push(p.name);
   }
 }
 
 const far = (m: number) => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 /** The place nearest to a spot, by its edge, as it is said in the middle of a sentence. */
-export const nearest = (x: number, z: number): string =>
-  PLACES.reduce((a, p) =>
-    Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a,
-  ).name.replace(/^The /, 'the ');
+export const nearest = (x: number, z: number, places: readonly Place[] = PLACES): string =>
+  places
+    .reduce((a, p) => (Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a))
+    .name.replace(/^The /, 'the ');
 /** Where a spot is, in words. */
 export function where(x: number, z: number, places: readonly Place[] = PLACES): string {
   const by = places.reduce((a, p) => (Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a));
@@ -109,7 +119,7 @@ type Say = (...of: string[]) => string;
 /** What the postcard says, a line at a time, put differently from one match to the next. */
 export function words(t: Trip, e: End, rnd: () => number): string[] {
   const say: Say = (...of) => pick(of, rnd);
-  const end = t.route.length ? where(t.route[t.route.length - 2], t.route[t.route.length - 1]) : '';
+  const end = t.route.length ? where(t.route[t.route.length - 2], t.route[t.route.length - 1], t.places) : '';
   const lines = [
     say('Dear all,', 'Dear everyone at home,', 'Hello from the island!', 'Dear diary,', 'To whoever finds this,'),
   ];
@@ -119,7 +129,7 @@ export function words(t: Trip, e: End, rnd: () => number): string[] {
       say('Never got as far as the ground.', 'The plane was lovely. That is all I saw.'),
       say('Next time I will jump.', 'Send a boat.'),
     ];
-  lines.push(landing(t.landed, say));
+  lines.push(landing(t.landed, say, t.places));
   if (t.walked > 60) lines.push(walk(t, say));
   if (t.ways.length) {
     const list = t.ways.slice(0, 3).map(w => WAYS[w]);
@@ -139,15 +149,15 @@ export function words(t: Trip, e: End, rnd: () => number): string[] {
   lines.push(say('Wish you were here.', 'See you soon.', 'Same again tomorrow?', 'Water the plants.'));
   return lines;
 }
-function landing({ x, z, wet }: NonNullable<Trip['landed']>, say: Say) {
-  const there = where(x, z);
+function landing({ x, z, wet }: NonNullable<Trip['landed']>, say: Say, places: readonly Place[]) {
+  const there = where(x, z, places);
   return wet
     ? say(`I came down in the water ${there}.`, `Splashdown! Right in the water ${there}.`)
     : say(`I came down ${there}.`, `Landed ${there}, feet first.`, `A soft landing ${there}.`);
 }
 function walk(t: Trip, say: Say) {
   const saw = t.seen.length;
-  const places = saw > 1 ? ` and saw ${saw} of the ${PLACES.length} places` : '';
+  const places = saw > 1 ? ` and saw ${saw} of the ${t.places.length} places` : '';
   return `I walked ${far(t.walked)}${places}${saw > 8 ? say(', and my feet hurt.', '. What a day!') : '.'}`;
 }
 /** How it ended for them, `end` being where. */

@@ -39,7 +39,7 @@ class Carpenter {
   }
   thrones() {
     const { w } = this;
-    for (const p of named('sea-fort')) {
+    for (const p of named(w, 'sea-fort')) {
       const [dx, dz] = spin(0, -12.2, p.turn ?? 0);
       const x = p.x + dx;
       const z = p.z + dz;
@@ -89,7 +89,7 @@ class Carpenter {
   rockers() {
     const { w, rnd } = this;
     let n = 0;
-    for (const p of shuffle(named('park-house'), rnd)) {
+    for (const p of shuffle(named(w, 'park-house'), rnd)) {
       const set = p.set as { porch?: string; w?: number; d?: number; balcony?: boolean } | undefined;
       const porch = set?.porch === 's' || set?.porch === 'both';
       if (n === CHAIRS || !porch || set.balcony) continue;

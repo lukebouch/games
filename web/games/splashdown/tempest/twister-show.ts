@@ -10,6 +10,7 @@ import type { Mine, Show, Shown, Stage } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import type { Hang } from '../screen/given.ts';
 import type { Pin } from '../screen/minimap.ts';
+import { chartOf } from '../chart.ts';
 import { nearest } from '../finale/trip.ts';
 import { ridesOf } from '../rides/lines.ts';
 import { DAYS } from '../skies/days.ts';
@@ -287,7 +288,7 @@ class TwisterShow implements Shown {
     const { cam } = stage.field;
     stage.tell(gathers, sideOf(cam, foot.x - cam.position.x, foot.z - cam.position.z) * 0.6, 0.85);
     stage.news(
-      `The cloud over ${nearest(foot.x + foot.lx, foot.z + foot.lz)} has started to turn. If a twister comes your way, get indoors or get off to one side.`,
+      `The cloud over ${nearest(foot.x + foot.lx, foot.z + foot.lz, chartOf(this.stage.world()).places)} has started to turn. If a twister comes your way, get indoors or get off to one side.`,
       true,
     );
   }

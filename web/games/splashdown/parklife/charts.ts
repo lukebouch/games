@@ -1,6 +1,6 @@
 // The maps that come up in bottles: each puts a pin on the two best finds near where it was fished up.
 import { KINDS, isGold, type Kind } from '../gear.ts';
-import { LOOT } from '../places.ts';
+import type { Spots } from '../chart.ts';
 import type { Pin } from '../screen/minimap.ts';
 import type { Stand } from './stand.ts';
 
@@ -14,12 +14,12 @@ const PINS = 2;
 type Chart = { x: number; z: number; i: number };
 
 /** Everything worth a pin, the best first, seen from a rod. */
-function worthIt(loot: readonly number[], from: Stand): Chart[] {
+function worthIt(loot: readonly number[], from: Stand, spots: Spots): Chart[] {
   return loot
     .flatMap((k, i) => {
       const kind = KINDS[k - 1];
       if (!k || !(isGold(kind) || RARE.includes(kind))) return [];
-      const [x, , z] = LOOT[i];
+      const [x, , z] = spots[i];
       return [{ x, z, i, far: Math.hypot(x - from.x, z - from.z) + (isGold(kind) ? 0 : GOLD_FIRST) }];
     })
     .sort((a, b) => a.far - b.far);
@@ -31,11 +31,11 @@ export class Charts {
   private seen = 0;
 
   /** `rods` are those that brought you up a map, in the order they did. */
-  read(rods: readonly number[], stands: readonly (Stand | null)[], loot: readonly number[]) {
+  read(rods: readonly number[], stands: readonly (Stand | null)[], loot: readonly number[], spots: Spots) {
     for (const n of rods.slice(this.seen)) {
       const from = stands[n];
       if (!from) continue;
-      const fresh = worthIt(loot, from).filter(p => !this.all.some(c => c.x === p.x && c.z === p.z));
+      const fresh = worthIt(loot, from, spots).filter(p => !this.all.some(c => c.x === p.x && c.z === p.z));
       this.all.push(...fresh.slice(0, PINS));
     }
     this.seen = rods.length;

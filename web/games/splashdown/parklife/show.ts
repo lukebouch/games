@@ -6,6 +6,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import type { Show, Shown, Spot, Stage } from '../parts.ts';
 import type { Own, View } from '../protocol.ts';
 import { Camera } from './camera.ts';
+import { chartOf } from '../chart.ts';
 import { Charts } from './charts.ts';
 import { Good } from './good.ts';
 import { inHand, shining, zipping } from './in-hand.ts';
@@ -96,7 +97,7 @@ class ParkShow {
     if (view.phase !== 'play') return;
     this.good.read(own);
     this.spotted.read(own.spotted ?? []);
-    this.charts.read(own.charts ?? [], this.stands(), view.loot);
+    this.charts.read(own.charts ?? [], this.stands(), view.loot, chartOf(this.stage.world()).loot);
   }
   private begun(u: Use, was: Doing | null, justNow: boolean) {
     const s = this.stands()[u.n];

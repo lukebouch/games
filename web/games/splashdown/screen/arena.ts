@@ -6,8 +6,6 @@ import type { Settings } from '../rules.ts';
 import type { Input } from '../wardrobe/wish.ts';
 import { Play } from './play.ts';
 
-export { prebuild } from './loading.ts';
-
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game. */
 export function arena(ctx: Context<Settings, Input>, say: Say): Screen<View, Own> {
   const play = new Play(ctx, say);

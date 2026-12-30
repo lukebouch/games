@@ -5,7 +5,7 @@ import { bagOf } from '../fight/guns.ts';
 import { GUN_OF, KINDS, NAMES, isPocketed, kindOf, type Kind } from '../gear.ts';
 import { find } from '../models.ts';
 import { plainly, type Mine, type Shown, type Stage } from '../parts.ts';
-import { LOOT } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import type { View } from '../protocol.ts';
 import { REACH } from '../rules.ts';
 import { itemOf, kindIn } from '../slots.ts';
@@ -24,8 +24,9 @@ export class Lying {
     this.parts = parts;
   }
   private each(v: View, f: (kind: Kind, x: number, y: number, z: number) => void) {
+    const { loot } = chartOf(this.stage.world());
     v.loot.forEach((n, i) => {
-      if (n) f(KINDS[n - 1], LOOT[i][0], LOOT[i][1], LOOT[i][2]);
+      if (n) f(KINDS[n - 1], ...loot[i]);
     });
     for (const d of v.dropped) f(d.kind, ...d.p);
     for (const p of this.parts) p.lies?.(f);

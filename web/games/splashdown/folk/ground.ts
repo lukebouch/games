@@ -4,7 +4,7 @@
 import { cast, wadeDepth, type Post, type World } from '../../../engine/world.ts';
 import { fits } from '../../../engine/body.ts';
 import type { Spot } from '../parts.ts';
-import { inTheWay } from '../railway/line.ts';
+import { onTrack } from '../railway/line.ts';
 import { clear, fieldOf, strewn } from '../toys/toy.ts';
 
 /** How high a step they take, up or down, in metres. */
@@ -34,7 +34,7 @@ export function stand(w: World, x: number, z: number, y: number): number | null 
     h.dist < 1e-6 ||
     !fits(w, x, h.y + LITTLE, z, ROOM) ||
     wadeDepth(w, x, h.y + 0.01, z) > WET ||
-    inTheWay(x, h.y, z, -0.2)
+    onTrack(w, x, h.y, z, -0.2)
   )
     return null;
   return h.y;

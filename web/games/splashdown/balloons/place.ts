@@ -1,8 +1,8 @@
 // Where balloons are tied down for a match: open, level, dry ground with nothing over it, that can be walked to. The
 // island is looked over once, and each match picks among what was found.
 import { groundAt, overlaps, waterAt, type World } from '../../../engine/world.ts';
-import { PLACES } from '../places.ts';
-import { inTheWay } from '../railway/line.ts';
+import { chartOf } from '../chart.ts';
+import { onTrack } from '../railway/line.ts';
 import { strungOver } from '../rides/lines.ts';
 import { isRoad, starts, walkable } from '../toys/place.ts';
 import { GROUNDS } from '../visitors/grounds.ts';
@@ -25,7 +25,7 @@ const WALK = 34;
 function opens(w: World, x: number, z: number): boolean {
   if (Math.abs(x) > w.w / 2 - 40 || Math.abs(z) > w.d / 2 - 40) return false;
   const y = groundAt(w, x, z);
-  if (y < 0 || waterAt(w, x, y + 0.02, z) !== undefined || isRoad(w, x, z) || inTheWay(x, y, z, WIDE)) return false;
+  if (y < 0 || waterAt(w, x, y + 0.02, z) !== undefined || isRoad(w, x, z) || onTrack(w, x, y, z, WIDE)) return false;
   for (let a = Math.floor(x - FOOT); a <= x + FOOT; a++) {
     for (let b = Math.floor(z - FOOT); b <= z + FOOT; b++) {
       if (groundAt(w, a + 0.5, b + 0.5) !== y) return false;
@@ -48,7 +48,8 @@ export function survey(w: World): Berth[] {
   for (const m of w.marks ?? []) {
     if (m.kind === 'craft' && m.is === 'balloon') all.push({ x: m.x, y: m.y, z: m.z, field: true });
   }
-  for (const p of [...PLACES.filter(p => !p.sea), ...GROUNDS.map(g => ({ x: g.x, z: g.z, r: 0 }))]) {
+  const { ashore, home } = chartOf(w);
+  for (const p of [...ashore, ...(home ? GROUNDS : []).map(g => ({ x: g.x, z: g.z, r: 0 }))]) {
     for (let x = Math.round((p.x - p.r - ROUND) / STEP) * STEP; x < p.x + p.r + ROUND; x += STEP) {
       for (let z = Math.round((p.z - p.r - ROUND) / STEP) * STEP; z < p.z + p.r + ROUND; z += STEP) {
         const n = x * 4096 + z;

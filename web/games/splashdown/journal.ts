@@ -14,6 +14,7 @@ import type { Player } from './fight/players.ts';
 import { circleOf } from './fight/ring.ts';
 import { kindsOf, manyOf } from './arms/pocket.ts';
 import { KINDS as TUNES } from './band/kinds.ts';
+import { chartOf } from './chart.ts';
 import { where } from './finale/trip.ts';
 import { NAMES, WORN, inAll, kindOf, type Kind } from './gear.ts';
 import { headingOf } from './flight.ts';
@@ -170,7 +171,7 @@ export class Journal {
     return r1(this.m.ticks * TICK - COUNTDOWN);
   }
   private spot(b: { x: number; y: number; z: number }) {
-    return { at: at(b), place: where(b.x, b.z).replace(/^(at|near) /, '') };
+    return { at: at(b), place: where(b.x, b.z, chartOf(this.m.world).places).replace(/^(at|near) /, '') };
   }
   /** Everything they have, by name, and how much of it. */
   private carrying(p: Player) {

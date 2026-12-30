@@ -1,7 +1,7 @@
 // The great wave as it is heard from where one is (sounds.ts): the siren and the gulls, how near and how hard it breaks,
 // and thin water draining off close by.
 import type { Stage } from '../parts.ts';
-import { PLACES } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { sideOf } from '../tempest/ears.ts';
 import { cries, drain, roar, rumble, siren, slam } from './sounds.ts';
 import type { Surf } from './surf.ts';
@@ -10,7 +10,6 @@ import { CELL } from './water.ts';
 
 /** Seconds after it sets off that the lighthouse sounds its siren, each time it does. */
 const WAILS = [0.6, 10.5, 20.5, 30];
-const LIGHT = PLACES.find(p => p.name === 'Lighthouse Point')!;
 /** Between which seconds the gulls cry. */
 const CRIES = [1, 16];
 /** How many cells off thin water is heard running. */
@@ -53,8 +52,10 @@ export class Noises {
     const { field, tell } = this.stage;
     const eye = field.cam.position;
     for (; this.wails < WAILS.length && t >= WAILS[this.wails]; this.wails++) {
-      const x = LIGHT.x - eye.x;
-      const z = LIGHT.z - eye.z;
+      const { ashore } = chartOf(this.stage.world());
+      const light = ashore.find(p => (p.like ?? p.name) === 'Lighthouse Point') ?? ashore[0];
+      const x = light.x - eye.x;
+      const z = light.z - eye.z;
       const near = 1 / (1 + (Math.hypot(x, z) / 170) ** 2);
       tell(siren(near), sideOf(field.cam, x, z), 0.32 + 0.5 * near);
     }

@@ -6,13 +6,20 @@ import type { Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 
-export const NAME = 'Splashdown Island';
+import { ISLAND, MAPS } from './maps.ts';
+
+export const NAME = MAPS[ISLAND].name;
 export const TOGETHER = 0;
 export const SIDES = 1;
 export const SOLO = 2;
 export const LAST = 0;
 export const INFEST = 1;
 export const SETTINGS = {
+  map: {
+    label: 'Map',
+    value: ISLAND,
+    options: MAPS.map(({ name }, i): [number, string] => [i, name]),
+  },
   party: {
     label: 'Sides',
     value: TOGETHER,
@@ -102,7 +109,8 @@ export const INFO: GameInfo = {
   settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
   about: [
-    'Fly over a big island of national parks, jump out of the plane when you like and steer your parachute down.',
+    'Fly over the national parks of Splashdown Island, the crater lake of Cinder Peak or the lagoons of Parrot Keys.',
+    'Jump out of the plane when you like and steer your parachute down. Look for the other islands across the water.',
     'It is a water fight: every hit soaks you a bit more, you dry off when you are left alone for a few seconds, and',
     'once you are soaked through you are out. A raincoat takes the first of it. You land with a Squirter and little',
     'water, so look for more: carry up to three water guns, fill them by standing in any water or from a jug anywhere',

@@ -4,7 +4,7 @@ import { shuffle } from '../../../kit/math.ts';
 import { cast, groundAt, waterAt, type World } from '../../../engine/world.ts';
 import { castable, floats, level } from '../parklife/ground.ts';
 import type { Spot } from '../parts.ts';
-import { CLEARINGS, LOOT } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { isRoad } from '../toys/place.ts';
 import { landOf } from '../wildlife/land.ts';
 import { CASTS, open, patch, stand } from './ground.ts';
@@ -108,7 +108,7 @@ function roomIn(w: World, [hx, hz, hr]: Home, busy: readonly Busy[]): Free {
   // Only what is anywhere near is asked after, as this is asked of thousands of spots while the server stands still.
   const far = hr + YARD * 2 + 12;
   const about = busy.filter(b => Math.abs(b.x - hx) < far + b.r && Math.abs(b.z - hz) < far + b.r);
-  const loot = LOOT.filter(l => Math.abs(l[0] - hx) < far && Math.abs(l[2] - hz) < far);
+  const loot = chartOf(w).loot.filter(l => Math.abs(l[0] - hx) < far && Math.abs(l[2] - hz) < far);
   return (p, r) =>
     about.every(b => off(b, p) > b.r + r) &&
     loot.every(l => Math.abs(l[1] - p.y) > 2 || Math.abs(l[0] - p.x) > r + 0.5 || Math.abs(l[2] - p.z) > r + 0.5) &&
@@ -205,7 +205,7 @@ class Pitch {
 export function settle(w: World, k: Person, home: Home, busy: readonly Busy[], rnd: () => number): Site | null {
   const [hx, hz, hr] = home;
   const from = shuffle(
-    [...LOOT, ...CLEARINGS].filter(([x, , z]) => (x - hx) ** 2 + (z - hz) ** 2 < hr * hr),
+    chartOf(w).havens.filter(([x, , z]) => (x - hx) ** 2 + (z - hz) ** 2 < hr * hr),
     rnd,
   ).slice(0, k.water ? TRIES * 2 : TRIES);
   const free = roomIn(w, home, busy);

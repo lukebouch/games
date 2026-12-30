@@ -1,5 +1,6 @@
 // Games load when they are picked. What happens when that is slow, or goes wrong.
 import { readFileSync, readdirSync } from 'node:fs';
+import { MAPS as ISLANDS } from '../games/splashdown/maps.ts';
 import { FILES } from '../games/paintball/maps/files.ts';
 import { canPlay, LARGE, MAP_NAMES, TEAM_BATTLE } from '../games/paintball/rules.ts';
 import {
@@ -206,14 +207,36 @@ test('half of a game that did not arrive can be tried again too', async ({ visit
 /** Paintball's levels, by the file each is fetched as. */
 const LEVEL = new RegExp(`/assets/(${FILES.join('|')})-[^/]*\\.json$`);
 /** Which levels a page asks for, in order. */
-const levelsFetched = (g: Guest) => {
+const levelsFetched = (g: Guest, pattern = LEVEL) => {
   const got: string[] = [];
   g.page.on('request', r => {
-    const m = r.url().match(LEVEL);
+    const m = r.url().match(pattern);
     if (m) got.push(m[1]);
   });
   return got;
 };
+test('Splashdown only downloads the island being played, even when the host switches for a rematch', async ({
+  visit,
+}) => {
+  const g = await visit('Island hopper');
+  const files = ISLANDS.map(m => m.file).join('|');
+  const got = levelsFetched(g, new RegExp('/assets/(' + files + ')-[^/]*\\.json$'));
+  await create(g);
+  await pick(g, 'Splashdown');
+  const expected: string[] = [];
+  for (const island of ISLANDS.slice(1)) {
+    if (expected.length) await endMatch(g);
+    await settings(g);
+    await hit(g, g.page.getByRole('button', { name: 'Next map' }));
+    await expect(g.page.locator('#showcase h3')).toHaveText(island.name);
+    await start(g);
+    await drawn(g);
+    await expect(g.page.locator('#place')).toHaveText(island.name, { timeout: 60_000 });
+    expected.push(island.file);
+    expect(got).toEqual(expected);
+  }
+});
+
 /** Steps the settings' pictures of the maps round to this one, the shorter way. */
 async function chooseMap(g: Guest, name: string) {
   const all = ['Surprise me', ...MAP_NAMES.filter((_, i) => canPlay(i, TEAM_BATTLE))];

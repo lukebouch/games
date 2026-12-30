@@ -41,8 +41,8 @@ const SEEN = [
   at('floating', 183, 1750, { r: 130, y: 250, turn: -0.2 }),
   at('floating', 197, 2500, { r: 110, y: 420, turn: 0.15 }),
   at('castaway', 200, 452, {}),
-  // South-west: the long green island.
-  at('jungle', 226, 1650, { l: 1040, w: 460, h: 260, turn: -0.6 }),
+  // Beyond Cinder Peak, west of its summit so its rim is clear against the sky.
+  at('jungle', 246, 2490, { l: 1040, w: 460, h: 260, turn: -0.6 }),
   at('range', 214, 5400, { l: 1500, h: 330 }),
   // West: the atoll, and sand beyond it.
   at('atoll', 256, 650, { r: 110 }),

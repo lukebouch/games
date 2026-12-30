@@ -5,7 +5,8 @@ import type { Spot } from '../parts.ts';
 import { dm } from './act.ts';
 import { taken } from './ground.ts';
 import { settle, type Busy, type Site } from './homes.ts';
-import { APART, FOLK, MANY } from './people.ts';
+import { chartOf, original, type Place } from '../chart.ts';
+import { APART, FOLK, MANY, type Home } from './people.ts';
 import { EXITS } from './told.ts';
 import type { Village } from './village.ts';
 
@@ -34,7 +35,20 @@ export function settleIn(village: Village, room: readonly Busy[], only?: readonl
 /** The first of their homes, in no order, that is far enough from everybody else's and has room. */
 function homeFor({ world, rnd, all }: Village, who: number, busy: readonly Busy[]): Site | null {
   const person = FOLK[who];
-  for (const home of shuffle([...person.homes], rnd)) {
+  const { ashore, home: here } = chartOf(world);
+  // Elsewhere look for the same sort of neighbourhood first, then try another village with room.
+  const likes = (p: Place) =>
+    Number(
+      original.places.some(
+        q => q.name === p.like && person.homes.some(([x, z]) => Math.hypot(x - q.x, z - q.z) <= q.r),
+      ),
+    );
+  const visiting = here
+    ? shuffle([...person.homes], rnd)
+    : shuffle([...ashore], rnd)
+        .sort((a, b) => likes(b) - likes(a))
+        .map((p): Home => [p.x, p.z, p.r]);
+  for (const home of visiting) {
     const [x, z] = home;
     if (all.some(f => (f.home.work.x - x) ** 2 + (f.home.work.z - z) ** 2 < APART ** 2)) continue;
     const site = settle(world, person, home, busy, rnd);

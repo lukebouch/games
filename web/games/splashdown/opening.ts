@@ -18,6 +18,7 @@ import { gulls } from './gull/server.ts';
 import { hunt } from './hunt/server.ts';
 import { parklife } from './parklife/server.ts';
 import type { Host, Part } from './parts.ts';
+import { hasRailway } from './railway/line.ts';
 import { railway } from './railway/railway.ts';
 import { pylonsOf } from './rides/lines.ts';
 import { rescue } from './rescue/server.ts';
@@ -82,7 +83,9 @@ export function openIsland(host: Host, setting: Setting) {
   world.posts = host.world.posts = [...pylonsOf(host.world), ...postsOf(play.toys), ...locals.posts];
   // The craft are out before the animals to ride, which keep clear of them, but are asked after them.
   const craft = fleet(host);
-  const trains = railway(host, day);
+  const trains: Part = hasRailway(world)
+    ? railway(host, day)
+    : { view: () => ({ rails: [], riding: [], goods: [], knocks: [0, 0, 0] }) };
   const herd = steeds(host);
   const lines = rides(host);
   const loot = [chests(host, day), drops(host, day)];

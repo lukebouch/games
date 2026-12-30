@@ -1,5 +1,6 @@
 // The server's list of the animals people ride: which are out in a match and where, who is on what, and which are near a
 // place.
+import { chartOf } from '../chart.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import type { Player } from '../fight/players.ts';
 import * as K from '../fight/messages.ts';
@@ -150,19 +151,24 @@ export class Stable {
   }
   private deal() {
     // Some at the rail in Dry Gulch, and the rest out to grass.
-    this.dealHitched();
-    const { rnd } = this.host;
+    const { rnd, world } = this.host;
+    const chart = chartOf(world);
+    if (chart.home) this.dealHitched();
     for (const kind of KINDS) {
-      const { n, often, homes } = LIVES[kind];
+      const { n, often } = LIVES[kind];
+      const homes = chart.home
+        ? LIVES[kind].homes
+        : chart.places.filter(p => !!p.sea === (kind === 'dolphin')).map((p): Home => [p.x, p.z, p.r]);
       const [least, most] = n;
       const left = [...homes];
       if (rnd() * 10 >= often) continue;
       for (let i = least + Math.floor(rnd() * (most - least + 1)); i > 0 && left.length; i--) {
         // One of them is always at the farm, where anyone would look for a horse.
-        const atFarm = kind === 'horse' && left.length === homes.length;
+        const atFarm = chart.home && kind === 'horse' && left.length === homes.length;
         const [home] = left.splice(atFarm ? 0 : Math.floor(rnd() * left.length), 1);
         const at = this.spot(kind, home);
         if (at) this.add(kind, at.x, at.z, rnd() * Math.PI * 2, home);
+        else if (!chart.home) i++; // Try another beach or village that might have room.
       }
     }
   }

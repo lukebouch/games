@@ -4,7 +4,7 @@
 import { fits } from '../fight/guns.ts';
 import { EYE } from '../fight/numbers.ts';
 import { cast, groundAt, sees, waterAt, type World } from '../../../engine/world.ts';
-import { PLACES } from '../places.ts';
+import { chartOf } from '../chart.ts';
 
 /**
  * What fish there are goes by which of these it is: off the beaches and piers, out where it is deep, among Stilt Town's
@@ -15,19 +15,17 @@ export type Water = 'sea' | 'deep' | 'marsh' | 'lake' | 'river' | 'pond' | 'hot'
 export type Float = { x: number; y: number; z: number; deep: number; water: Water };
 type Cast = { x: number; y: number; z: number; yaw: number; out: number };
 
-const near = (name: string, x: number, z: number, more = 0) => {
-  const p = PLACES.find(q => q.name === name);
-  return !!p && Math.hypot(x - p.x, z - p.z) < p.r + more;
-};
+const near = (w: World, name: string, x: number, z: number, more = 0) =>
+  chartOf(w).places.some(p => (p.like ?? p.name) === name && Math.hypot(x - p.x, z - p.z) < p.r + more);
 /** The sea off these is deep. */
 const OUTER = ['Lighthouse Point', 'Sea Fort', 'Smugglers’ Cove', 'Lost Temple'];
 function waterOf(w: World, x: number, y: number, z: number): Water {
   const q = w.water.find(q => q.y === y && x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1);
-  if (near('Geyser Basin', x, z)) return 'hot';
+  if (near(w, 'Geyser Basin', x, z)) return 'hot';
   if (q?.flow) return 'river';
   if (y > 0) return y > 6 ? 'lake' : 'pond';
-  if (near('Stilt Town', x, z, 8)) return 'marsh';
-  return OUTER.some(name => near(name, x, z, 24)) ? 'deep' : 'sea';
+  if (near(w, 'Stilt Town', x, z, 8)) return 'marsh';
+  return OUTER.some(name => near(w, name, x, z, 24)) ? 'deep' : 'sea';
 }
 /** Where a float thrown `out` metres the way they face comes to lie, or null if there is no water to speak of there. */
 export function floats(w: World, { x, y, z, yaw, out }: Cast): Float | null {

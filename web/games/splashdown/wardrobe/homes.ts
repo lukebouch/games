@@ -2,7 +2,7 @@
 // different every match, and the rare ones are high up or hard to get to.
 import * as P from '../fight/guns.ts';
 import { cast, sees, type World } from '../../../engine/world.ts';
-import { LOOT } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { hatNamed, hatOf, type HatName } from './hats.ts';
 
 /**
@@ -126,7 +126,7 @@ function beside(
       )
         continue;
       if (
-        LOOT.some(([a, b, c]) => Math.abs(b - down.y) < 2 && Math.hypot(a - px, c - pz) < 1.5) ||
+        chartOf(w).loot.some(([a, b, c]) => Math.abs(b - down.y) < 2 && Math.hypot(a - px, c - pz) < 1.5) ||
         taken.some(t => Math.hypot(t[0] - px, t[2] - pz) < 4)
       )
         continue;
@@ -152,7 +152,7 @@ export function setOut(w: World, rnd: () => number): { hat: number; p: [number, 
     const scarce = !!hatOf(hat).rare;
     if (out.some(o => o.hat === hat) || (scarce ? rare >= RARE : out.length - rare >= STANDS - RARE)) continue;
     const off = (l: readonly [number, number, number]) => Math.hypot(l[0] - x, (l[1] - y) * 2, l[2] - z);
-    const near = LOOT.reduce((a, l) => (off(l) < off(a) ? l : a));
+    const near = chartOf(w).loot.reduce((a, l) => (off(l) < off(a) ? l : a));
     const p = beside(
       w,
       near,

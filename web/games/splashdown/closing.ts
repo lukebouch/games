@@ -1,6 +1,7 @@
 // How the ring comes in: it closes onto a smaller circle, holds still a while, and closes again, each circle somewhere
 // inside the last.
-import { clamp } from '../../kit/math.ts';
+import { clamp, lerp } from '../../kit/math.ts';
+import { chartOf } from './chart.ts';
 import * as G from './fight/numbers.ts';
 import { groundAt, overlaps, type World } from '../../engine/world.ts';
 import type { Circle, Ring, Stage } from './fight/ring.ts';
@@ -23,27 +24,48 @@ const open = (w: World, x: number, z: number) => {
 /** A ring that takes in all of `w`, and closes over the last `s` seconds of the match. */
 export function closingRing(w: World, s: number, rnd: () => number): Ring {
   const start: Stage = { x: 0, z: 0, r: Math.hypot(w.w, w.d) / 2, from: s, to: s };
+  const steps = CIRCLES.map(([r, closing, still], i) => {
+    const speed = r <= 40 ? 1.5 : FASTEST;
+    const shrink = (i ? CIRCLES[i - 1][0] : start.r) - r;
+    // The shortest matches need a little of the pause to finish the 105 to 40 metre step.
+    const t = Math.max(closing * s, shrink / speed);
+    // Keep each circle inside the last, and its edge slow enough to outrun. The final circle stays centred.
+    const far = r === 15 ? 0 : Math.max(0, Math.min(shrink, speed * t - shrink));
+    return { r, t, hold: Math.max(0, (closing + still) * s - t), far };
+  });
+  const reach = steps.reduce((sum, step) => sum + step.far, 0);
+  // The crater and lagoon take up much of the middle of the new islands. Pick a reachable clearing first so
+  // the last fight doesn't end up under water. Splashdown Island keeps its original draw.
+  const chart = chartOf(w);
+  const ends = chart.home ? [] : chart.clearings.filter(([x, , z]) => Math.hypot(x, z) <= reach);
+  const end = ends.length ? ends[Math.floor(rnd() * ends.length)] : null;
   let stages = [start];
   for (let i = 0; i < 60; i++) {
     let was: Circle = start;
     let left = s;
     stages = [start];
-    for (const [r, closing, still] of CIRCLES) {
-      // As far to one side as keeps it inside the last, and its edge no faster than FASTEST. Slow down for the last two
-      // circles and keep the final one centred.
-      const t = closing * s;
-      const speed = r <= 40 ? 1.5 : FASTEST;
-      const shrink = was.r - r;
-      const far = r === 15 ? 0 : Math.min(shrink, speed * t - shrink);
+    let remaining = reach;
+    for (const { r, t, hold, far } of steps) {
       const a = rnd() * Math.PI * 2;
-      const d = Math.max(0, far) * Math.sqrt(rnd());
-      const x = clamp(was.x + Math.cos(a) * d, -w.w / 4, w.w / 4);
-      const z = clamp(was.z + Math.sin(a) * d, -w.d / 4, w.d / 4);
+      const fraction = Math.sqrt(rnd());
+      const d = far * fraction;
+      let x = clamp(was.x + Math.cos(a) * d, -w.w / 4, w.w / 4);
+      let z = clamp(was.z + Math.sin(a) * d, -w.d / 4, w.d / 4);
+      if (end) {
+        // Follow the line to the clearing. A detour can spend spare distance on this leg and on the way back.
+        const [u, , v] = end;
+        const k = remaining <= far + 1e-6 ? 1 : far / remaining;
+        const spare = remaining - Math.hypot(u - was.x, v - was.z);
+        const off = Math.min(k, 1 - k) * spare * fraction;
+        x = k === 1 ? u : lerp(was.x, u, k) + Math.cos(a) * off;
+        z = k === 1 ? v : lerp(was.z, v, k) + Math.sin(a) * off;
+        remaining -= far;
+      }
       was = { x, z, r };
       stages.push({ ...was, from: left, to: left - t });
-      left -= t + still * s;
+      left -= t + hold;
     }
-    if (open(w, was.x, was.z)) break;
+    if (end || open(w, was.x, was.z)) break;
   }
   const { x, z } = stages.at(-1)!;
   return { x, z, r: start.r, s, stages };

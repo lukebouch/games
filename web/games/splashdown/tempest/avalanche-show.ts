@@ -7,6 +7,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { World } from '../../../engine/world.ts';
 import type { Mine, Show, Shown, Stage } from '../parts.ts';
 import type { Hang } from '../screen/given.ts';
+import { chartOf } from '../chart.ts';
 import { nearest } from '../finale/trip.ts';
 import { want } from '../sound/moments.ts';
 import { Lumps } from '../wave/spray.ts';
@@ -190,7 +191,7 @@ class AvalancheShow implements Shown {
     this.warned = true;
     if (played < WARNS + LATE)
       this.stage.news(
-        `There is a great deal of snow lying above ${placeBelow(pack)}. No loud noises up there, if you please.`,
+        `There is a great deal of snow lying above ${placeBelow(this.stage, pack)}. No loud noises up there, if you please.`,
       );
   }
 
@@ -223,7 +224,7 @@ class AvalancheShow implements Shown {
   private announce(pack: Snowpack) {
     const { field, news, tell } = this.stage;
     const { face } = pack.slide;
-    news(`Avalanche above ${placeBelow(pack)}! Get off to one side of it, or get higher.`, true);
+    news(`Avalanche above ${placeBelow(this.stage, pack)}! Get off to one side of it, or get higher.`, true);
     const x = face.x - field.cam.position.x;
     const z = face.z - field.cam.position.z;
     const near = 1 / (1 + (Math.hypot(x, z) / HEARD) ** 2);
@@ -348,6 +349,7 @@ class AvalancheShow implements Shown {
 }
 
 /** What the place a little way down the hill from a face is called. */
-const placeBelow = ({ slide: { face } }: Snowpack) => nearest(face.x + face.dx * 60, face.z + face.dz * 60);
+const placeBelow = (stage: Stage, { slide: { face } }: Snowpack) =>
+  nearest(face.x + face.dx * 60, face.z + face.dz * 60, chartOf(stage.world()).places);
 const press = () => forDevice({ keys: 'Press Space', pad: 'Press A', touch: 'Tap Jump' });
 const hold = () => forDevice({ keys: 'Hold Space', pad: 'Hold A', touch: 'Hold Jump' });

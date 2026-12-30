@@ -4,7 +4,7 @@ import { TICK } from '../../../../shared/protocol.ts';
 import { isClear, layout } from '../../drops/supply.ts';
 import type { Player } from '../../fight/players.ts';
 import type { Kind as Find } from '../../gear.ts';
-import { CLEARINGS } from '../../places.ts';
+import { chartOf } from '../../chart.ts';
 import { fieldOf } from '../../toys/toy.ts';
 import type { Place } from '../haunts.ts';
 import { GOES, LETS, PRIZE, YIELDS } from '../legends.ts';
@@ -26,14 +26,14 @@ export function yields(b: Body, by: Player) {
   if (to) b.prize = [tenths(to[0]), tenths(to[2]), Math.round(to[1] * 10), b.begun + LETS + PRIZE];
 }
 /** The nearest place with room for a fight over what it leaves. */
-function clearing({ at, host: { world } }: Body): (typeof CLEARINGS)[number] | null {
-  let best: (typeof CLEARINGS)[number] | null = null;
+function clearing({ at, host: { world } }: Body): ReturnType<typeof chartOf>['clearings'][number] | null {
+  let best: ReturnType<typeof chartOf>['clearings'][number] | null = null;
   let near = Infinity;
   const taken = (x: number, z: number) =>
     fieldOf(world)
       ?.near(x, z)
       ?.some(t => Math.hypot(t.x - x, t.z - z) < 4);
-  for (const c of CLEARINGS) {
+  for (const c of chartOf(world).clearings) {
     const [x, y, z] = c;
     const d = Math.hypot(x - at.x, z - at.z);
     if (d <= 5 || d >= near || !isClear(world, [x, y, z]) || taken(x, z)) continue;

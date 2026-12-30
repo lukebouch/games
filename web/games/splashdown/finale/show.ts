@@ -11,6 +11,7 @@ import { today as dayNow } from '../skies/today.ts';
 import { DAYS } from '../twists/days.ts';
 import type { Award } from './awards.ts';
 import { postcard } from './postcard.ts';
+import { chartOf } from '../chart.ts';
 import { newTrip, note, sort, words } from './trip.ts';
 
 /** How often, in seconds, where they are is looked at. */
@@ -116,6 +117,7 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
       last = me();
       if (since < OFTEN || !last) return;
       since = 0;
+      trip.places = chartOf(world()).places;
       note(trip, last, (v.tick - v.since) * TICK);
     },
     keepsake: () => (v?.phase === 'over' ? (made ??= make(v)) : null),

@@ -9,7 +9,7 @@ import { RATE, type Instruments } from './bank.ts';
 import { Conductor, soon, type Now } from './conductor.ts';
 import { MOMENTS, wanted, type Moment } from './moments.ts';
 import { BEATS, barSeconds, sayChords, setKey } from './music.ts';
-import { DISTRICTS } from './regions.ts';
+import { DISTRICTS, REGIONS } from './regions.ts';
 import { CALM, barOf, castOf, chordAt, chordOf, type Chord, type Scene } from './score.ts';
 import type { Ask, Played } from './worker.ts';
 
@@ -20,6 +20,7 @@ import type { Ask, Played } from './worker.ts';
  * has.
  */
 export const ears = {
+  regions: REGIONS,
   known: false,
   x: 0,
   z: 0,
@@ -235,7 +236,11 @@ class Playing implements Performer {
     let fresh = false;
     if (this.at === null) {
       const n = Math.max(0, Math.ceil((now + LEAD * 0.6 - zero) / bar));
-      const first = { ...CALM, at: soon(at.x, at.z, DISTRICTS, Infinity)[0], moment: at.moment?.moment ?? null };
+      const first = {
+        ...CALM,
+        at: soon(at.x, at.z, DISTRICTS, Infinity, at.regions)[0],
+        moment: at.moment?.moment ?? null,
+      };
       // It begins once everyone it begins with is there.
       if (zero + n * bar - now > lead || !house.has(first, seed)) return;
       this.n = n;
@@ -354,7 +359,7 @@ const moment = (m: Moment): Scene => ({ ...CALM, moment: m, level: 1 });
 /** On the way down in order, then wherever they could soon be, then the rest of what may happen. */
 const ahead = (x: number, z: number): Scene[] => [
   ...(['plane', 'fall', 'canopy'] as const).map(moment),
-  ...soon(x, z, DISTRICTS, NEAR).map(at => ({ ...CALM, at })),
+  ...soon(x, z, DISTRICTS, NEAR, ears.regions).map(at => ({ ...CALM, at })),
   ...MOMENTS.map(moment),
 ];
 perform(
@@ -365,6 +370,7 @@ perform(
       c,
       into,
       () => ({
+        regions: ears.regions,
         x: ears.x,
         z: ears.z,
         ring: ears.ring,
@@ -388,7 +394,14 @@ perform(
       () =>
         ears.won === null
           ? null
-          : { x: ears.x, z: ears.z, ring: 0, fight: 0, moment: { moment: ears.won ? 'won' : 'lost', level: 1 } },
+          : {
+              regions: ears.regions,
+              x: ears.x,
+              z: ears.z,
+              ring: 0,
+              fight: 0,
+              moment: { moment: ears.won ? 'won' : 'lost', level: 1 },
+            },
       () => [],
     ),
 );

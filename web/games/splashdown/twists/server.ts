@@ -3,7 +3,7 @@ import { lerp, pick } from '../../../kit/math.ts';
 import { mm, type Vec } from '../../../engine/control.ts';
 import { aheadOf, circleOf } from '../fight/ring.ts';
 import type { Player } from '../fight/players.ts';
-import { CLEARINGS } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { isClear, landing, layout } from '../drops/supply.ts';
 import type { Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
@@ -264,7 +264,7 @@ class Parade implements Part {
   private burst(n: number) {
     const { world, ticks } = this.host;
     const b = balloonAt(this.route, n, ticks);
-    const free = CLEARINGS.filter(([x, y, z]) => isClear(world, [x, y, z]));
+    const free = chartOf(world).clearings.filter(([x, y, z]) => isClear(world, [x, y, z]));
     if (!free.length) return;
     const off = (c: readonly number[]) => Math.hypot(c[0] - b.x, c[2] - b.z);
     const [x, y, z] = free.reduce((a, c) => (off(c) < off(a) ? c : a));

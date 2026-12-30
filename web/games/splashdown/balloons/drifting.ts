@@ -3,7 +3,7 @@
 import { TICK } from '../../../shared/protocol.ts';
 import { groundAt } from '../../../engine/world.ts';
 import type { Host } from '../parts.ts';
-import { ASHORE } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import type { Balloon } from './fly.ts';
 import { courseTo, dry, hold, steer } from './helm.ts';
 import type { One } from './one.ts';
@@ -26,7 +26,7 @@ export function drift(host: Host, c: One): number {
       return 0;
     }
     if (!course.lands && ticks % 240 === 0) {
-      Object.assign(course, comesDownBy(q));
+      Object.assign(course, comesDownBy(w, q));
       if (ticks > c.till + LATE / TICK && dry(w, q.x, q.z)) course.lands = true;
     }
     return steer(w, q, course, ticks);
@@ -36,7 +36,8 @@ export function drift(host: Host, c: One): number {
   if (!far) return hold(q, Math.max(course.up, groundAt(w, q.x, q.z) + 20));
   // Until then it is always on its way to somewhere else.
   if (course.lands || (host.played && ticks % 300 === 0 && !host.inside(course.x, course.z, 60))) {
-    const to = ASHORE[Math.floor(host.rnd() * ASHORE.length)];
+    const { ashore } = chartOf(w);
+    const to = ashore[Math.floor(host.rnd() * ashore.length)];
     Object.assign(course, courseTo(to.x, to.z, course.y));
   }
   return steer(w, q, course, ticks);
@@ -45,10 +46,10 @@ export function drift(host: Host, c: One): number {
  * Wherever it is then, it makes for whatever lies nearest the way it goes, or it might be up there looking for a wind
  * back for the rest of the match.
  */
-function comesDownBy(q: Balloon) {
+function comesDownBy(w: Host['world'], q: Balloon) {
   const x = q.x + q.vx * SOON;
   const z = q.z + q.vz * SOON;
   const off = (o: { x: number; z: number }) => (o.x - x) ** 2 + (o.z - z) ** 2;
-  const to = ASHORE.reduce((a, b) => (off(b) < off(a) ? b : a));
+  const to = chartOf(w).ashore.reduce((a, b) => (off(b) < off(a) ? b : a));
   return { x: to.x, z: to.z };
 }

@@ -8,7 +8,7 @@ import { whirling } from '../tempest/whirled.ts';
 import { landOn, meet } from './boarding.ts';
 import { letGo, ride } from './carried.ts';
 import { ROOF, into, outOf, trainAt, type Spot } from './cars.ts';
-import { beside, inTheWay, newOn, on } from './line.ts';
+import { beside, onTrack, newOn, on } from './line.ts';
 import { railsOf } from './rails.ts';
 
 export { lay, railsOf, type Rails, type Riding } from './rails.ts';
@@ -86,7 +86,7 @@ export function laidOff(
   z: number,
   yaw: number,
 ): [x: number, y: number, z: number, yaw: number] {
-  const spot = inTheWay(x, y, z, 1.6) && beside(x, z);
+  const spot = onTrack(w, x, y, z, 1.6) && beside(x, z);
   if (!spot) return [x, y, z, yaw];
   on(spot.s, here);
   const off = spot.off < 0 ? -VERGE : VERGE;

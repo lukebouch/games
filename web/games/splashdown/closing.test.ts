@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FASTEST, closingRing } from './closing.ts';
 import { island } from './island.ts';
+import { chartOf } from './chart.ts';
+import { SETTINGS, QUIET } from './rules.ts';
+import { CINDER, PARROT } from './maps.ts';
 import { FORETOLD, aheadOf, circleOf, inRing, isClosing, radiusOf } from './fight/ring.ts';
 
 const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -72,5 +75,33 @@ test('robots go by a circle round where it ends, all of which is inside it', () 
       for (let a = 0; a < 6.3; a += 0.3)
         assert.ok(inRing(q, t, q.x + Math.cos(a) * r * 0.999, q.z + Math.sin(a) * r * 0.999));
     }
+  }
+});
+
+test('every island with a crater or a lagoon closes on a clearing at a speed players can outrun', () => {
+  for (const map of [CINDER, PARROT]) {
+    const land = island(map);
+    const { clearings } = chartOf(land);
+    const ends = new Set<string>();
+    for (const [minutes] of SETTINGS.minutes.options) {
+      const s = minutes * 60 * (1 - QUIET);
+      const draw = seeded(s);
+      for (let i = 0; i < 100; i++) {
+        const { stages, x, z } = closingRing(land, s, draw);
+        const end = clearings.find(([u, , v]) => u === x && v === z);
+        assert.ok(end, land.name + ' closed off land');
+        ends.add(end.join());
+        for (let j = 1; j < stages.length; j++) {
+          const a = stages[j - 1],
+            b = stages[j];
+          const shift = Math.hypot(a.x - b.x, a.z - b.z);
+          assert.ok(shift + b.r <= a.r + 1e-6);
+          assert.ok(a.r - b.r + shift <= (b.r <= 40 ? 1.5 : FASTEST) * (b.from - b.to) + 1e-6);
+        }
+        assert.equal(stages.at(-2)!.x, x);
+        assert.equal(stages.at(-2)!.z, z);
+      }
+    }
+    assert.ok(ends.size > 20);
   }
 });

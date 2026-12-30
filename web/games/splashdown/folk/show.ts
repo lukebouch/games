@@ -30,6 +30,7 @@ import { favourOf, hasFlown, isAsleep, isSulking, newOne, type One } from './see
 import { agreed, thanked } from './sounds.ts';
 import { isWorn, thing } from './things.ts';
 import { DONE, OVER, SWAPS, TODO, WARE, WHO, type Told, type ToldOne } from './told.ts';
+import { chartOf } from '../chart.ts';
 import { placeOf, saying } from './words.ts';
 import './style.css';
 
@@ -152,7 +153,7 @@ class FolkShow implements Shown {
       if (at === o.tick) return;
       o.tick = at;
       if (tick - at >= 1.5 / TICK) return;
-      o.words = saying(o.who, line, o.ware, o.at, who, this.toyName);
+      o.words = saying(o.who, line, o.ware, o.at, who, this.toyName, chartOf(this.stage.world()).places);
       o.spoke = this.clock.time;
       o.stays = Math.min(7, 2.3 + o.words.length * 0.05);
       this.noises.says(o, o.words, Math.floor(line / 64));
@@ -309,7 +310,8 @@ class FolkShow implements Shown {
     const me = this.stage.me();
     if (isAsleep(o)) return `to wake ${short}`;
     if (isSulking(o)) return `to say sorry to ${short}`;
-    if (this.isFor(o) && favourOf(o)?.sort === POINT) return `while you look towards ${placeOf(ware.on)}`;
+    if (this.isFor(o) && favourOf(o)?.sort === POINT)
+      return `while you look towards ${placeOf(ware.on, chartOf(this.stage.world()).places)}`;
     if (ware.favour === SWAPS && ware.kind >= 0 && me?.bag && me.bag.length > 1) {
       const mine = kindOf(me);
       const theirs = KINDS[ware.kind];

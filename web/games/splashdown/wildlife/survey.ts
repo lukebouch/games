@@ -1,6 +1,6 @@
 // Works out the ground from the world: once in full, and after that only where something has been added on top.
 import { watersAt, type Box, type Water, type World } from '../../../engine/world.ts';
-import { inTheWay } from '../railway/line.ts';
+import { inTheWay, hasRailway } from '../railway/line.ts';
 import { DESERT, EDGE, GRASS, OTHER, ROCK, SAND, SNOW, WIDEST, WOODS, cellAt, type Land } from './ground.ts';
 
 const CAPS: Record<string, number> = {
@@ -33,6 +33,33 @@ const CAPS: Record<string, number> = {
   '#cb7246': DESERT,
   '#cdbd72': DESERT,
   '#b9b56c': DESERT,
+  // Bare basalt, black sand and clay on the other shores. The planted colours come from the level itself.
+  '#3d3b45': ROCK,
+  '#4a4752': ROCK,
+  '#96452c': ROCK,
+  '#b65a34': ROCK,
+  '#4a4851': SAND,
+  '#57545e': SAND,
+  '#393843': SAND,
+  '#c4683c': DESERT,
+  '#d07c4c': DESERT,
+  '#dba65e': DESERT,
+  '#d9cfb4': ROCK,
+  '#5f6672': ROCK,
+  '#6d7480': ROCK,
+};
+const grown: Record<string, number> = {
+  lush: GRASS,
+  meadow: GRASS,
+  heath: GRASS,
+  dune: GRASS,
+  woods: WOODS,
+  needles: WOODS,
+  dry: DESERT,
+  desert: DESERT,
+  stones: ROCK,
+  sand: SAND,
+  snow: SNOW,
 };
 /** Nothing stands over a floor in here, as far as anyone looks up. */
 const OPEN = 255;
@@ -73,12 +100,16 @@ function survey(w: World): Land {
     thick: new Uint8Array(n),
   };
   for (const o of w.boxes) grow(l, w, o);
+  const kinds = { ...CAPS };
+  for (const [colour, cover] of Object.entries(w.undergrowth ?? {})) {
+    if (colour) kinds[colour] ??= grown[cover] ?? OTHER;
+  }
   for (let c = 0; c < n; c++) {
     stand(l, w, c);
-    l.of[c] = CAPS[cap[c]] ?? OTHER;
+    l.of[c] = kinds[cap[c]] ?? OTHER;
   }
   for (const q of w.water) flood(l, q);
-  measure(l, [0, 0, l.w - 1, l.d - 1]);
+  measure(l, [0, 0, l.w - 1, l.d - 1], hasRailway(w));
   return l;
 }
 
@@ -116,7 +147,7 @@ function patch(w: World, under: World, base: Land): Land {
       });
     }
   }
-  for (const rect of merged(l, touched)) measure(l, rect);
+  for (const rect of merged(l, touched)) measure(l, rect, hasRailway(w));
   return l;
 }
 /** What is in only one of the two. */
@@ -241,7 +272,7 @@ const blocked = (l: Land, c: number, x: number, z: number): boolean =>
   edge(l, c, c - l.w) ||
   edge(l, c, c + l.w);
 /** Works out how much room there is around each of those metres, with the railway in the way and without. */
-function measure(l: Land, rect: Rect) {
+function measure(l: Land, rect: Rect, railway: boolean) {
   const { w: W, d: D, y, wide, open } = l;
   const [x0, z0, x1, z1] = rect;
   for (let z = z0; z <= z1; z++) {
@@ -249,7 +280,7 @@ function measure(l: Land, rect: Rect) {
       const c = z * W + x;
       const shut = blocked(l, c, x, z);
       open[c] = shut ? 0 : WIDEST;
-      wide[c] = shut || inTheWay(x + 0.5 - W / 2, y[c], z + 0.5 - D / 2) ? 0 : WIDEST;
+      wide[c] = shut || (railway && inTheWay(x + 0.5 - W / 2, y[c], z + 0.5 - D / 2)) ? 0 : WIDEST;
     }
   }
   const inner: Rect = [Math.max(1, x0), Math.max(1, z0), Math.min(W - 2, x1), Math.min(D - 2, z1)];

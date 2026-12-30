@@ -9,9 +9,8 @@ import type { Finds } from '../finds.ts';
 import { KINDS, inAll, type Kind } from '../gear.ts';
 import type { Splashdown } from '../match.ts';
 import type { Spot } from '../parts.ts';
-import { LOOT } from '../places.ts';
 import { Roam } from '../roam.ts';
-import { SQUARE, columnOf, inSquare, rowOf } from './squares.ts';
+import { SQUARE } from './squares.ts';
 
 /** How far off robots notice finds, in metres, and how far with no water left. */
 const NOTICE = 80;
@@ -60,6 +59,7 @@ export class Quests {
       left,
       ticks: m.ticks,
       rnd: m.rnd,
+      spots: finds.spots,
       full: i => !!finds.loot[i],
     });
   }
@@ -118,6 +118,7 @@ class Look {
   /** From the square they are in out, ring by ring, until nothing further out can be nearer. */
   private outward() {
     const { x, z } = this.p.body;
+    const { columnOf, rowOf, inSquare } = this.finds.squares;
     const cx = columnOf(x);
     const cz = rowOf(z);
     const most = Math.ceil(this.near / SQUARE) + 1;
@@ -150,7 +151,7 @@ class Look {
     const code = this.finds.loot[i];
     if (!code) return false;
     const kind = KINDS[code - 1];
-    return this.consider(kind, this.finds.loaded(kind), LOOT[i], i);
+    return this.consider(kind, this.finds.loaded(kind), this.finds.spots[i], i);
   }
   /** Takes it for the best if it is. True if it is what they are set on, and still worth having. */
   private consider(kind: Kind, n: number, at: Place, which: number, far?: true): boolean {

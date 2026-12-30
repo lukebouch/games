@@ -1,7 +1,7 @@
 // The land as whatever grows on it knows it: which metres would do for each haunt. Looked over once for an island.
 import { rgb } from '../../../kit/three/color.ts';
 import type { Box, World } from '../../../engine/world.ts';
-import { inTheWay } from '../railway/line.ts';
+import { onTrack } from '../railway/line.ts';
 import { DESERT, GRASS, OTHER, SAND, SNOW, WOODS, cellAt, depthAt, landOf, type Land } from '../wildlife/land.ts';
 import { PLANTS, type Haunt } from './plants.ts';
 
@@ -48,7 +48,7 @@ const bare = (w: World, l: Land, c: number) =>
   !l.thick[c] &&
   l.head[c] >= 19 &&
   Math.abs(l.y[c] - w.terrain.h[c]) <= 0.01 &&
-  !inTheWay((c % l.w) + 0.5 - l.w / 2, l.y[c], Math.floor(c / l.w) + 0.5 - l.d / 2);
+  !onTrack(w, (c % l.w) + 0.5 - l.w / 2, l.y[c], Math.floor(c / l.w) + 0.5 - l.d / 2);
 type Suits = (w: World, l: Land, c: number) => boolean;
 const isOpen = (l: Land, c: number, wide: number) => l.head[c] === 255 && l.wide[c] >= wide;
 const isDry = (l: Land, c: number) => depthAt(l, c) <= 0;

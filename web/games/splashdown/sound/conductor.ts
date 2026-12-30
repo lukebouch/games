@@ -3,7 +3,7 @@
 // water, doesn't.
 import { clamp } from '../../../kit/math.ts';
 import type { Moment } from './moments.ts';
-import { FADE, distance, districtAt, nearness, type District } from './regions.ts';
+import { FADE, distance, districtAt, nearness, type District, type Region } from './regions.ts';
 import { CALM, type Scene } from './score.ts';
 
 /**
@@ -11,6 +11,7 @@ import { CALM, type Scene } from './score.ts';
  * near somebody is playing the tune, how dark it is and how hard it snows, all from 0 to 1.
  */
 export type Now = {
+  regions?: readonly Region[];
   x: number;
   z: number;
   moment: { moment: Moment; level: number } | null;
@@ -49,15 +50,15 @@ export class Conductor {
     return (this.last = want);
   }
   private turn(n: number, now: Now, was: Scene | null): Scene {
-    const { x, z, ring, fight, guest = 0, dark = 0, snow = 0 } = now;
+    const { x, z, regions, ring, fight, guest = 0, dark = 0, snow = 0 } = now;
     const moment = now.moment?.moment ?? null;
     const level = now.moment?.level ?? 0;
     if (!was) {
-      const at = districtAt(x, z);
+      const at = districtAt(x, z, null, regions);
       return {
         ...CALM,
         at,
-        near: nearness(at, x, z),
+        near: nearness(at, x, z, regions),
         since: n,
         moment,
         level,
@@ -70,14 +71,14 @@ export class Conductor {
       };
     }
     let { at, near, since } = was;
-    const to = districtAt(x, z, at);
+    const to = districtAt(x, z, at, regions);
     const back = !!was.moment && !moment && n - was.began >= AWAY;
-    if (to !== at && (n - since >= STAY || moment || back || distance(at, x, z) > FADE)) {
+    if (to !== at && (n - since >= STAY || moment || back || distance(at, x, z, regions) > FADE)) {
       at = to;
-      near = Math.min(ENTER, nearness(at, x, z));
+      near = Math.min(ENTER, nearness(at, x, z, regions));
       since = n;
     } else {
-      near = clamp(nearness(at, x, z), near - EASE, near + EASE);
+      near = clamp(nearness(at, x, z, regions), near - EASE, near + EASE);
     }
     if (back) since = n;
     return {
@@ -96,9 +97,9 @@ export class Conductor {
   }
 }
 /** For the instruments to have ready: the districts someone could soon be in, the nearest first. */
-export const soon = (x: number, z: number, all: readonly District[], within: number) =>
+export const soon = (x: number, z: number, all: readonly District[], within: number, regions?: readonly Region[]) =>
   all
-    .map(at => ({ at, d: distance(at, x, z) }))
+    .map(at => ({ at, d: distance(at, x, z, regions) }))
     .filter(q => q.d < within)
     .sort((a, b) => a.d - b.d)
     .map(q => q.at);

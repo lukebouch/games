@@ -284,7 +284,7 @@ class Avalanche implements Avalanches {
     const { x, y, z } = p.body;
     const had = refuges.get(p.id);
     if (had && host.ticks < had.till && Math.hypot(had.to.x - x, had.to.z - z) > 2) return had.to;
-    const found = nearestHaven({
+    const found = nearestHaven(this.world, {
       from: p.body,
       rnd: () => host.rnd(),
       least: 4,

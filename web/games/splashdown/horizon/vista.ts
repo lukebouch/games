@@ -21,14 +21,18 @@ export class Vista {
   was = 0;
   seed = 0;
   private readonly stage: Pick<Stage, 'field' | 'tell'>;
-  constructor(stage: Pick<Stage, 'field' | 'tell'>, boxes: Boxes, sea: number) {
+  private readonly origin: { x: number; z: number };
+  constructor(stage: Pick<Stage, 'field' | 'tell'>, boxes: Boxes, sea: number, origin = { x: 0, z: 0 }) {
     this.stage = stage;
     this.boxes = boxes;
     this.sea = sea;
+    this.origin = origin;
+    // The things that move, like the land, are all placed on one chart of the ocean.
+    boxes.mesh.position.set(-origin.x, 0, -origin.z);
   }
 
   sees(x: number, y: number, z: number, r: number) {
-    return this.stage.field.inView(x, y, z, r);
+    return this.stage.field.inView(x - this.origin.x, y, z - this.origin.z, r);
   }
   /** The rig at a spot `y` metres over the sea. */
   at(x: number, y: number, z: number) {
@@ -45,8 +49,8 @@ export class Vista {
    */
   hear(s: Sound, x: number, z: number, then: number, loud: number) {
     const { cam } = this.stage.field;
-    const dx = x - cam.position.x;
-    const dz = z - cam.position.z;
+    const dx = x - this.origin.x - cam.position.x;
+    const dz = z - this.origin.z - cam.position.z;
     const due = then + (Math.hypot(dx, dz) || 1) / SOUND;
     if (this.was < due && this.t >= due && this.t - this.was < 1) this.stage.tell(s, sideOf(cam, dx, dz) * 0.75, loud);
   }

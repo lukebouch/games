@@ -2,7 +2,7 @@
 // looking, and out of sight before it is gone.
 import { ticks } from '../../../engine/numbers.ts';
 import type { Player } from '../fight/players.ts';
-import { inTheWay } from '../railway/line.ts';
+import { onTrack } from '../railway/line.ts';
 import { can, cellAt, route, type Needs } from '../wildlife/land.ts';
 import { seen } from './eyes.ts';
 import { RACCOON } from './kinds.ts';
@@ -60,7 +60,7 @@ export function wayBack(pack: Pack, o: One, p: Player): number[] | null {
     const from = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d };
     const cell = cellAt(land, from.x, from.z);
     const floor = land.y[cell];
-    const suits = can(land, FEET, cell) && Math.abs(floor - y) <= 9 && !inTheWay(from.x, floor, from.z, 0.8);
+    const suits = can(land, FEET, cell) && Math.abs(floor - y) <= 9 && !onTrack(h.world, from.x, floor, from.z, 0.8);
     if (!suits || seen(h, from.x, floor, from.z)) continue;
     const way = wayFor(pack, o, from, { x, z }, d * 1.7);
     if (way) return way;

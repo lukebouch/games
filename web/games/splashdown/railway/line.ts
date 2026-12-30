@@ -1,6 +1,21 @@
 // Where the railway goes, and how a train gets along it from one station to the next. All of it is + - * / and square
 // roots, so that the server and every browser agree to the last digit.
+import type { World } from '../../../engine/world.ts';
 import { CROSSINGS, LINE, STATIONS, TUNNELS } from './route.ts';
+
+// No other island has this line. During the survey we check this for every square metre.
+const carries = new WeakMap<World['terrain']['h'], boolean>();
+export function hasRailway(w: World): boolean {
+  const { h } = w.terrain;
+  let yes = carries.get(h);
+  if (yes === undefined) {
+    yes = !!w.marks?.some(m => m.kind === 'railway');
+    carries.set(h, yes);
+  }
+  return yes;
+}
+export const onTrack = (w: World, x: number, y: number, z: number, room = 0) =>
+  hasRailway(w) && inTheWay(x, y, z, room);
 
 const N = LINE.length / 3;
 /** Metres round. */

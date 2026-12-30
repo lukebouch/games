@@ -6,12 +6,13 @@ import { newOn, on } from './line.ts';
 
 /** How many numbers each has in Told.riding: their id, which car they are in, and where they are in it, x, y and z. */
 export const EACH = 5;
+export type Itinerary = readonly [since: number, whole: number, seed: number, ...halts: number[]];
 export type Told = {
   /**
    * The tick play began at, how many it lasts and the number the train was dealt, and then from which tick to which it
    * stands still out on the line, each time, for plan.ts Plan.
    */
-  rails: readonly [since: number, whole: number, seed: number, ...halts: number[]];
+  rails: Itinerary | readonly [];
   /** Who is on it, EACH numbers each. */
   riding: number[];
   /**

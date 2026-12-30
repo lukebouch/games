@@ -1,4 +1,4 @@
-// node scripts/splashdown-visit.ts <folder> <plan.mjs>
+// MAP=island|cinder|parrot node scripts/splashdown-visit.ts <folder> <plan.mjs>
 // Run npm run build first. Plays Splashdown in a real browser against the real server, alone, and goes wherever a plan
 // says, to look at something or try it out. The plan's default export is an async function that is given `t`:
 // await t.put(120, null, 40)            feet at x, y, z in metres, standing still, `null` being the ground or the bed
@@ -25,6 +25,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { map, chosen } from './splashdown-map.ts';
 import { chromium, type Page } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -38,7 +39,7 @@ const port = String(21000 + (process.pid % 9000));
 const [width, height] = (process.env.SIZE ?? '1280x800').split('x').map(Number);
 const robots = Number(process.env.ROBOTS ?? 0);
 mkdirSync(out, { recursive: true });
-const file = join(root, 'games/splashdown/levels/island.json');
+const file = join(root, `games/splashdown/levels/${chosen.file}.json`);
 const level = JSON.parse(readFileSync(file, 'utf8'));
 if (process.env.PIECES) level.pieces.push(...JSON.parse(readFileSync(process.env.PIECES, 'utf8')));
 const text = JSON.stringify(level);
@@ -53,7 +54,7 @@ const PATCH =
   import { readFileSync } from 'node:fs';
   const changed = ${JSON.stringify(process.env.PIECES ? resolve(process.env.PIECES) : '')};
   registerHooks({ load(url, context, next) {
-    if (!changed || !url.endsWith('splashdown/levels/island.json')) return next(url, context);
+    if (!changed || !url.endsWith('splashdown/levels/${chosen.file}.json')) return next(url, context);
     const l = JSON.parse(readFileSync(new URL(url), 'utf8')); l.pieces.push(...JSON.parse(readFileSync(changed, 'utf8')));
     return { format: 'json', source: JSON.stringify(l), shortCircuit: true };
   } });
@@ -282,7 +283,9 @@ try {
   if (process.env.LIGHTING)
     await page.addInitScript(v => localStorage.setItem('paintball:lighting', v), JSON.stringify(process.env.LIGHTING));
   if (process.env.PIECES)
-    await page.route(/\/island[^/]*\.json/, r => r.fulfill({ contentType: 'application/json', body: text }));
+    await page.route(new RegExp('/' + chosen.file + '[^/]*[.]json$'), r =>
+      r.fulfill({ contentType: 'application/json', body: text }),
+    );
   for (let i = 0; i < 100; i++) {
     try {
       await fetch(`http://localhost:${port}/`);
@@ -298,6 +301,12 @@ try {
     .locator('#shelf button')
     .filter({ has: page.getByText('Splashdown', { exact: true }) })
     .click({ timeout: 10_000 });
+  if (map) {
+    await page.locator('#gear').click();
+    for (let i = 0; i < map; i++) await page.getByRole('button', { name: 'Next map' }).click();
+    await page.locator('#showcase').getByText(chosen.name, { exact: true }).waitFor();
+    await page.locator('#closerules').click();
+  }
   await page.locator('#start').click();
   const go = page.locator('#stage').getByRole('button', { name: /to play$/ });
   await go.waitFor({ timeout: 60_000 });

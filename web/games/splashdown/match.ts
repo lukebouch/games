@@ -36,13 +36,13 @@ import { STANDS, flightOver, ticksOf, type Flight } from './flight.ts';
 import { KINDS, WORN, deal, gunWith, hideKeys } from './gear.ts';
 import { hostOf } from './host.ts';
 import { scoutHunt } from './hunt/server.ts';
-import { island, isIsland } from './island.ts';
+import { island, isIsland, isPlayable } from './island.ts';
 import { Journal } from './journal.ts';
 import { openIsland, type Opened } from './opening.ts';
 import { pals } from './pals/server.ts';
 import { isCarried, unaided } from './jumper.ts';
 import { type Host, jumper, plainly, type Part, type Spot } from './parts.ts';
-import { LOOT } from './places.ts';
+import { chartOf } from './chart.ts';
 import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import { Crew } from './robots/crew.ts';
 import { Jumps } from './robots/jump.ts';
@@ -74,7 +74,8 @@ const ownOf = (w: World): World => (w.under ? w : { ...w, under: w });
 /** What there is to find at each of LOOT this time. `day` is one of DAYS, which may swap some of it. */
 function findsFor(w: World, day: number, rnd: () => number) {
   const { swap } = DAYS[day];
-  const loot = stock(deal(LOOT.length, rnd), rnd);
+  const chart = chartOf(w);
+  const loot = stock(deal(chart.loot.length, rnd), rnd, chart);
   const swapped = loot.map(n => (n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n));
   return hideKeys(swapped, marksOf(w, 'chest').filter(isGilded).length, rnd);
 }
@@ -141,7 +142,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   constructor(
     ctx: ServerContext<R.Settings>,
     rnd: () => number = Math.random,
-    field: World = island(),
+    field: World = island(ctx.settings.map),
     town = isIsland(field) ? dealTown(rnd) : [],
     how?: number,
   ) {
@@ -182,7 +183,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.finds = new Finds(this, findsFor(this.world, this.day, rnd));
     const host = this.host();
     this.opened = openIsland(host, {
-      island: isIsland(field) ? field : null,
+      island: isPlayable(field) ? field : null,
       world: this.world,
       flight: this.flight,
       states,
@@ -785,7 +786,7 @@ export const splashdown = R.GAME.server({
   start: ctx => new Splashdown(ctx),
   wire: K.wire as never,
   prepare: s => {
-    const w = island();
+    const w = island(s.map);
     scoutShore(w);
     leavesOf(w);
     scoutToys(w, 1.5);

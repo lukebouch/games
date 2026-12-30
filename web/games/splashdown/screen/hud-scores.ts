@@ -87,7 +87,7 @@ export function endOf(s: Looking): End {
     tally: v.teams?.map((score, t) => ({ score, color: TEAM_COLORS[t] })) ?? null,
     you,
     ...(you === 'lost' && me?.place ? { how: `You came ${ordinal(me.place)}` } : {}),
-    about: NAME,
+    about: s.map ?? NAME,
     players: order.map(p => {
       const place = placeOf(order, p, ...keys);
       return {

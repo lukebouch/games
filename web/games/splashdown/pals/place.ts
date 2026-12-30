@@ -3,8 +3,8 @@
 import { shuffle } from '../../../kit/math.ts';
 import type { World } from '../../../engine/world.ts';
 import { standsOf } from '../parklife/stand.ts';
-import { CLEARINGS, LOOT, PLACES } from '../places.ts';
-import { inTheWay } from '../railway/line.ts';
+import { chartOf } from '../chart.ts';
+import { onTrack } from '../railway/line.ts';
 import { isRoad } from '../toys/place.ts';
 import { strewn } from '../toys/toy.ts';
 import { OTHER, SAND, cellAt, depthAt, landOf, route, type Land, type Needs } from '../wildlife/land.ts';
@@ -63,7 +63,7 @@ function shore(l: Land, x: number, y: number, z: number, yaw: number, most: numb
 /** Which way it would face there, or null if it won't do. */
 function suits(w: World, l: Land, kind: number, x: number, z: number, rnd: () => number): number | null {
   const cell = cellAt(l, x, z);
-  if (cell < 0 || !isItsGround(l, kind, cell) || inTheWay(x, l.y[cell], z, ROOM[kind] + 1)) return null;
+  if (cell < 0 || !isItsGround(l, kind, cell) || onTrack(w, x, l.y[cell], z, ROOM[kind] + 1)) return null;
   const y = l.y[cell];
   if (!isLevel(w, l, kind, x, y, z)) return null;
   if (BY_WATER[kind] !== undefined) return toWater(l, kind, x, y, z);
@@ -113,12 +113,12 @@ const takenBy = (w: World, taken: readonly Taken[]): Taken[] => [
   ...(w.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })),
   ...standsOf(w).flatMap(s => (s ? [{ x: s.x, z: s.z, room: STAND }] : [])),
   ...(w.marks ?? []).map(({ x, z }) => ({ x, z, room: MARK })),
-  ...LOOT.map(([x, , z]) => ({ x, z, room: LOOSE })),
+  ...chartOf(w).loot.map(([x, , z]) => ({ x, z, room: LOOSE })),
 ];
 /** Where people go that has somewhere for that kind near it: by the places it likes, or on the ground it does. */
-function spotsFor(l: Land, { near, on }: Kind) {
-  const places = near && PLACES.filter(p => near.includes(p.name));
-  return [...LOOT, ...CLEARINGS].filter(([x, , z]) =>
+function spotsFor(w: World, l: Land, { near, on }: Kind) {
+  const places = near && chartOf(w).places.filter(p => near.includes(p.like ?? p.name));
+  return chartOf(w).havens.filter(([x, , z]) =>
     places
       ? places.some(p => Math.hypot(p.x - x, p.z - z) < p.r)
       : ABOUT.some(([a, b]) => on.includes(l.of[cellAt(l, x + a, z + b)])),
@@ -155,7 +155,7 @@ export function deal(w: World, rnd: () => number, taken: readonly Taken[] = [], 
   };
   for (const kind of kinds) {
     if (all.length >= MANY) break;
-    const spots = spotsFor(l, KINDS[kind]);
+    const spots = spotsFor(w, l, KINDS[kind]);
     for (let i = 0; i < TRIES && spots.length; i++) {
       const found = tries(kind, spots[Math.floor(rnd() * spots.length)]);
       if (!found) continue;

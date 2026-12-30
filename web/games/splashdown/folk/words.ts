@@ -11,12 +11,12 @@ import { FOLK } from './people.ts';
  */
 export type Ware = { favour: number; kind: number; x: number; y: number; z: number; on: number; has: number };
 /** Whereabouts something is, to somebody standing at `from`. */
-function whereabouts(x: number, z: number, from: { x: number; z: number }): string {
-  const there = nearest(x, z);
-  return there === nearest(from.x, from.z) ? 'just over there' : `by ${there}`;
+function whereabouts(x: number, z: number, from: { x: number; z: number }, places: typeof PLACES): string {
+  const there = nearest(x, z, places);
+  return there === nearest(from.x, from.z, places) ? 'just over there' : `by ${there}`;
 }
 /** A place's name in the middle of a sentence. */
-export const placeOf = (i: number) => (PLACES[i]?.name ?? 'the beach').replace(/^The /, 'the ');
+export const placeOf = (i: number, places = PLACES) => (places[i]?.name ?? 'the beach').replace(/^The /, 'the ');
 const named = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -30,6 +30,7 @@ export function saying(
   at: { x: number; z: number },
   who: readonly number[],
   toy: (i: number) => string,
+  places = PLACES,
 ): string {
   const cue = Math.floor(line / 64);
   const n = line % 64;
@@ -39,9 +40,9 @@ export function saying(
   if (!raw) return '';
   return named(
     raw
-      .replace('{at}', () => whereabouts(ware.x, ware.z, at))
+      .replace('{at}', () => whereabouts(ware.x, ware.z, at, places))
       .replace('{to}', () => FOLK[who[ware.on]]?.short ?? 'a friend')
       .replace('{toy}', () => toy(ware.on))
-      .replace('{place}', () => placeOf(ware.on)),
+      .replace('{place}', () => placeOf(ware.on, places)),
   );
 }

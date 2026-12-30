@@ -5,9 +5,8 @@ import { fixed } from '../../../shared/delta.ts';
 import type { Player } from '../fight/players.ts';
 import type { Kind as Find } from '../gear.ts';
 import { fits } from '../../../engine/body.ts';
-import type { Placed } from '../../../engine/level.ts';
 import { groundAt, sees, type World } from '../../../engine/world.ts';
-import level from '../levels/island.json' with { type: 'json' };
+import { chartOf } from '../chart.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { Known } from './known.ts';
 import { placeAll, scout } from './place.ts';
@@ -220,7 +219,7 @@ class Yard implements Works {
 
 /** `only` is for a page or a test that wants toys of its own, already where they are to stand. */
 export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Part & { readonly toys: readonly Toy[] } {
-  const all = only ?? placeAll(kinds, h.world, (level as { pieces: Placed[] }).pieces, h.rnd);
+  const all = only ?? placeAll(kinds, h.world, chartOf(h.world).pieces, h.rnd);
   const yard = new Yard(h, kinds, all);
   return {
     toys: all,

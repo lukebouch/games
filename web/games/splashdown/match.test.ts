@@ -435,7 +435,7 @@ test('robots land all over, find better guns and play it out to a result', { tim
   assert.ok(m.result, m.phase.name);
 });
 test('it is on the shelf with its own settings', () =>
-  assert.deepEqual(Object.keys(splashdown.info.settings).slice(0, 4), ['party', 'mode', 'minutes', 'fill']));
+  assert.deepEqual(Object.keys(splashdown.info.settings).slice(0, 5), ['map', 'party', 'mode', 'minutes', 'fill']));
 
 test('there are no ranks: splats earn nothing, and nobody is told of a rank', () => {
   const { m, go } = setup({}, 1);

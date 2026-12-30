@@ -4,12 +4,12 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { World } from '../../../engine/world.ts';
 import type { Player } from '../fight/players.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
-import { LOOT } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { ridesOf, type Cable } from '../rides/lines.ts';
 import { DAYS } from '../skies/days.ts';
 import { claim, comesFirst, dread, release } from './great.ts';
 import { EASES, halt, haltsOf } from './halts.ts';
-import { HAVENS, slowness } from './refuge.ts';
+import { slowness } from './refuge.ts';
 import { setNow } from './sway.ts';
 import { whirling } from './whirled.ts';
 import { FAILS, LASTS, REACHES, TOUCHES, Twister, bends, newFoot, twisterOf, type Foot } from './wind.ts';
@@ -165,8 +165,9 @@ class Storm implements Twisters {
       }
       score += 0.5;
       let near = 70;
-      for (let i = 0; i < LOOT.length; i += 3)
-        near = Math.min(near, Math.abs(LOOT[i][0] - foot.x) + Math.abs(LOOT[i][2] - foot.z));
+      const { loot } = chartOf(this.world);
+      for (let i = 0; i < loot.length; i += 3)
+        near = Math.min(near, Math.abs(loot[i][0] - foot.x) + Math.abs(loot[i][2] - foot.z));
       score += (70 - near) / 70;
     }
     return score;
@@ -286,7 +287,7 @@ class Storm implements Twisters {
     let best: Spot = { x, y, z };
     let score = -Infinity;
     const now = Math.hypot(foot.x - x, foot.z - z);
-    for (const [hx, hy, hz] of HAVENS) {
+    for (const [hx, hy, hz] of chartOf(this.world).havens) {
       const d = Math.hypot(hx - x, hz - z);
       if (d < 8 || d > 110 || !host.inside(hx, hz, 30)) continue;
       const off = this.comes(on, hx, hz);

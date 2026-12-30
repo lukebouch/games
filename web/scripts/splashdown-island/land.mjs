@@ -1046,15 +1046,15 @@ const PADS = [
   [154, 172, 36, 44, 1.5, 20],
   [232, 140, 22, 32, 1.5, 14],
 ];
-/**
- * Where each building touches the ground, found by building it on its own: every solid part no higher than a door, and
- * the ground to level round them all.
- */
+// Three decorative animals kept as spacing hints in LEFT_OUT have no solid parts or doors.
+// The live animals replaced them and their model pieces are no longer in the catalogue.
+const retired = s => ['chickens', 'marmot', 'beaver'].includes(s.piece) && LEFT_OUT.has(`${s.piece} ${s.x} ${s.z}`);
+/** The solid parts no higher than a door, and the ground to level round them all. */
 for (const s of SITES) {
   const k = new Kit({ name: s.piece, w: 200, d: 200 });
   const ground = k.surface.bind(k);
   if (s.deck) k.surface = () => -2.5 - s.deck;
-  pieceOf(s.piece).build(k, s.set);
+  if (!retired(s)) pieceOf(s.piece).build(k, s.set);
   k.surface = ground;
   s.parts = k.boxes
     .filter(b => !b.deco && b.y0 < 2.2 && b.y1 > 0.3)
@@ -2808,6 +2808,7 @@ for (const s of SITES) {
   }
 }
 for (const s of SITES) {
+  if (retired(s)) continue;
   for (const [i, side] of ['s', 'west', 'n', 'e'].entries()) {
     for (const [at, w, sill] of (v => (Array.isArray(v) ? v : []))(
       s.set?.[side] ?? pieceOf(s.piece).fields[side]?.is,

@@ -4,7 +4,7 @@ import { isRobot } from '../../kit/robots.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { Player } from './fight/players.ts';
 import { aheadOf, circleOf, type Ring } from './fight/ring.ts';
-import { LOOT } from './places.ts';
+import type { Spots } from './chart.ts';
 
 type Spot = { x: number; y: number; z: number };
 type Bound = {
@@ -34,6 +34,7 @@ type Now = {
   /** Seconds of it left. */ left: number;
   ticks: number;
   rnd: () => number;
+  spots: Spots;
   /** Whether anything still lies at one of LOOT. */ full(i: number): boolean;
 };
 export class Roam {
@@ -42,7 +43,7 @@ export class Roam {
   /**
    * Somewhere for a robot to head now. Null once the ring leaves too little to choose from.
    */
-  next(p: Player, { players, ring, left, ticks, rnd, full }: Now): Spot | null {
+  next(p: Player, { players, ring, left, ticks, rnd, spots, full }: Now): Spot | null {
     const { x, z } = p.body;
     const c = aheadOf(ring, left) ?? circleOf(ring, left);
     const inside = (s: { x: number; z: number }) => Math.hypot(s.x - c.x, s.z - c.z) < c.r * 0.85;
@@ -60,8 +61,8 @@ export class Roam {
     let best: Spot | null = null;
     let most = -Infinity;
     for (let i = 0; i < WEIGHED * 4 && (i < WEIGHED || !best); i++) {
-      const n = Math.floor(rnd() * LOOT.length);
-      const [lx, y, lz] = LOOT[n];
+      const n = Math.floor(rnd() * spots.length);
+      const [lx, y, lz] = spots[n];
       const at = { x: lx, y, z: lz };
       if (!inside(at)) continue;
       const crowd = others.reduce((a, o) => a + (Math.hypot(o.at.x - lx, o.at.z - lz) < APART ? o.k : 0), 0);

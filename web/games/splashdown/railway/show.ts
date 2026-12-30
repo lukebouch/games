@@ -27,6 +27,7 @@ import { Smoke } from './smoke.ts';
 import * as S from './sounds.ts';
 import { inWay } from './in-the-way.ts';
 import { lay, type Rails } from './rails.ts';
+import type { Itinerary } from './told.ts';
 import { Timetable } from './timetable.ts';
 import { PLATFORM } from './told.ts';
 import { FULL, TrainScene, upon } from './train-scene.ts';
@@ -45,6 +46,8 @@ const q = { x: 0, y: 0, z: 0 };
 
 /** Its cars as they were last drawn, front to back, for whatever else is in one. */
 export const drawnTrain: { cars: readonly Frame[] } = { cars: [] };
+
+const runs = (rails: View['rails']): rails is Itinerary => rails.length > 0;
 
 export const showRailway: Show = stage => new RailwayShow(stage).shown();
 
@@ -98,8 +101,9 @@ class RailwayShow {
 
   // ---- What the server tells
   private read(next: View) {
+    if (!runs(next.rails)) return;
     this.view = next;
-    const plan = this.planFrom(next);
+    const plan = this.planFrom(next.rails, next.ring);
     const w = this.stage.world();
     if (w) {
       this.rails = lay(w, plan);
@@ -112,7 +116,7 @@ class RailwayShow {
     if (this.rails) this.marks.view(next, this.rails);
     if (!this.knocks || next.knocks.some((n, i) => n !== this.knocks![i])) this.knocked(next.knocks, plan);
   }
-  private planFrom({ rails, ring }: View): Plan {
+  private planFrom(rails: Itinerary, ring: View['ring']): Plan {
     const planned = rails.join();
     if (planned === this.planned && this.plan) return this.plan;
     this.planned = planned;

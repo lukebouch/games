@@ -3,16 +3,15 @@
 import type { Fog, Mesh } from 'three';
 import { byDay } from '../../engine/lamps.ts';
 import { bake } from '../../engine/bake.ts';
-import { buildLevel } from './level.ts';
-import { type Level } from '../../engine/level.ts';
+import { buildLevel } from './assemble.ts';
+import { ISLAND } from './maps.ts';
 import { Field } from '../../engine/scene.ts';
 import { groundAt, type World } from '../../engine/world.ts';
 import { DAYS } from './skies/days.ts';
 import { dress } from './skies/dress.ts';
 import { showSkies } from './skies/show.ts';
-import { cleared } from './visitors/grounds.ts';
+import { island } from './island-file.ts';
 import type { Shown } from './parts.ts';
-import level from './levels/island.json';
 
 type Point = [x: number, y: number, z: number];
 /**
@@ -20,6 +19,7 @@ type Point = [x: number, y: number, z: number];
  * from top to bottom.
  */
 export type View = {
+  map?: number;
   from: [x: number, y: number | null, z: number];
   to: Point;
   fov?: number;
@@ -30,7 +30,8 @@ export type View = {
 };
 
 let ready: Field | null = null;
-let plain: World | null = null;
+let which: number;
+let plain: World;
 let on: number | undefined | null = null;
 const spent: Record<string, number> = {};
 /** What the live sky is told in place of a match. */
@@ -46,7 +47,6 @@ function field(day?: number) {
   }
   if (on === day) return ready;
   on = day;
-  plain ??= buildLevel(cleared(level as unknown as Level));
   const t = performance.now();
   const w = (dressed = day === undefined ? byDay(plain) : dress(plain, DAYS[day]));
   const begun = performance.now();
@@ -58,9 +58,15 @@ function field(day?: number) {
   return ready;
 }
 const frame = () => new Promise(r => requestAnimationFrame(r));
-async function draw({ from: [x, y, z], to, fov = 50, day, turned, tick = 0, lighting = 'Auto' }: View) {
+async function draw({ map = ISLAND, from: [x, y, z], to, fov = 50, day, turned, tick = 0, lighting = 'Auto' }: View) {
+  if (which !== map) {
+    plain = buildLevel(await island(map));
+    which = map;
+    on = null;
+    live = null;
+  }
   // From high up the clouds would only be in the way of a plain noon.
-  const from: Point = [x, y ?? groundAt(field(day) && plain!, x, z) + 1.65, z];
+  const from: Point = [x, y ?? groundAt(plain, x, z) + 1.65, z];
   const high = from[1] > 200;
   const f = field(day);
   const cam = f.cam;

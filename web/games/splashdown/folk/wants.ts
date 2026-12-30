@@ -1,7 +1,7 @@
 // What the island's people would like done just now, and where that is to be done.
 import { shuffle } from '../../../kit/math.ts';
 import type { Spot } from '../parts.ts';
-import { CLEARINGS, LOOT, PLACES } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { fieldOf } from '../toys/toy.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT, type Favour } from './favours.ts';
 import { open, stand, taken } from './ground.ts';
@@ -53,8 +53,8 @@ const AIMS: Record<Favour['sort'], (village: Village, f: Folk, favour: Favour) =
       const d = apart(p, work);
       return d > 20 && d < 58 && Math.abs(p.y - work.y) < 12;
     };
-    const near = [...LOOT, ...CLEARINGS]
-      .map(([x, y, z]) => ({ x, y, z }))
+    const near = chartOf(world)
+      .havens.map(([x, y, z]) => ({ x, y, z }))
       .filter(
         p =>
           isNear(p) &&
@@ -85,12 +85,14 @@ const AIMS: Record<Favour['sort'], (village: Village, f: Folk, favour: Favour) =
   },
   [POINT](village, f) {
     const { work } = f.home;
-    const far = PLACES.flatMap((p, i) => {
+    const { places } = chartOf(village.world);
+    const far = places.flatMap((p, i) => {
       const d = apart(p, work);
       return !p.sea && d > 60 && d < 330 ? [i] : [];
     });
+    if (!far.length) return null;
     const on = village.some(far);
-    return { at: { x: PLACES[on].x, y: work.y, z: PLACES[on].z }, on };
+    return { at: { x: places[on].x, y: work.y, z: places[on].z }, on };
   },
 };
 

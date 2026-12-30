@@ -69,6 +69,25 @@ const feature = z.discriminatedUnion('kind', [
 // that by `turn` radians, and paints itself. Distances are in metres.
 const off = { x: z.number(), z: z.number(), turn: z.number().optional() };
 const sight = z.discriminatedUnion('kind', [
+  // A distant copy of real terrain. Each cell is two bytes, height above the sea and palette index.
+  z
+    .strictObject({
+      kind: z.literal('coast'),
+      ...off,
+      step: size,
+      cols: z.int().positive().multipleOf(2),
+      cells: z.string(),
+      colours: z.array(colour).min(1).max(256),
+      rock: colour,
+      blocks: z.array(block),
+    })
+    .refine(f => {
+      if (!z.base64().safeParse(f.cells).success) return false;
+      const cells = atob(f.cells);
+      if (!cells.length || cells.length % (4 * f.cols)) return false;
+      for (let i = 1; i < cells.length; i += 2) if (cells.charCodeAt(i) >= f.colours.length) return false;
+      return true;
+    }, 'Incomplete coast or unknown colour'),
   z.strictObject({ kind: z.literal(['volcano', 'snow']), ...off, r: size, h: size }),
   z.strictObject({ kind: z.literal('berg'), ...off, r: size, h: size, arch: z.boolean().optional() }),
   z.strictObject({ kind: z.literal('jungle'), ...off, l: size, w: size, h: size }),
@@ -103,7 +122,14 @@ export const surroundings = z
      * What is out at sea beyond all that, and how far you can see on the day: the sea itself is lost in the haze at
      * `clear`.
      */
-    far: z.strictObject({ clear: size, seen: z.array(sight) }).optional(),
+    far: z
+      .strictObject({
+        clear: size,
+        /** The middle of this field in the coordinates shared by all the sights. */
+        origin: z.strictObject({ x: z.number(), z: z.number() }).optional(),
+        seen: z.array(sight),
+      })
+      .optional(),
   })
   .superRefine(({ features, models }, ctx) => {
     features.forEach((f, i) => {

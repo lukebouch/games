@@ -76,6 +76,7 @@ void main() {
   float kind = light.x, sunlit = light.z;
   #ifdef USE_INSTANCING
     at = instanceMatrix * at;
+    at.xyz += modelMatrix[3].xyz;
     n = normalize(mat3(instanceMatrix) * normal);
     vCol = instanceColor;
   #else

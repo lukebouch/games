@@ -161,7 +161,7 @@ function stamp(g: CanvasRenderingContext2D, x: number, y: number, n: number) {
   g.restore();
 }
 /** Struck over the stamp: where it was sent from, on what day, and wavy lines. */
-function postmark(g: CanvasRenderingContext2D, x: number, y: number, about: string, date: string) {
+function postmark(g: CanvasRenderingContext2D, x: number, y: number, about: string, date: string, name: string) {
   g.save();
   g.translate(x, y);
   g.rotate(-0.12);
@@ -175,7 +175,7 @@ function postmark(g: CanvasRenderingContext2D, x: number, y: number, about: stri
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '800 14px Manrope, sans-serif';
-  const round = 'SPLASHDOWN ISLAND';
+  const round = name.toUpperCase();
   [...round].forEach((c, i) => {
     g.save();
     g.rotate((i - (round.length - 1) / 2) * 0.2);
@@ -240,13 +240,13 @@ export function postcard(
   g.rect(X, Y, W, H);
   g.clip();
   picture(g, w, t, o.won);
-  title(g);
+  title(g, w.name);
   g.restore();
   g.strokeStyle = INK;
   g.lineWidth = 5;
   g.strokeRect(X, Y, W, H);
   stamp(g, R - 134, 36, o.n);
-  postmark(g, R - 170, 118, o.day ?? '', o.date);
+  postmark(g, R - 170, 118, o.day ?? '', o.date, w.name);
   letter(g, lines, from);
   return c;
 }
@@ -337,7 +337,7 @@ function cross(g: CanvasRenderingContext2D) {
   }
 }
 /** Its name across the top, as such cards have. */
-function title(g: CanvasRenderingContext2D) {
+function title(g: CanvasRenderingContext2D, name: string) {
   const say = (s: string, size: number, y: number, fill: string, wide: number) => {
     g.font = `${size}px "Bagel Fat One", sans-serif`;
     g.lineWidth = wide;
@@ -350,7 +350,7 @@ function title(g: CanvasRenderingContext2D) {
   g.textBaseline = 'alphabetic';
   g.lineJoin = 'round';
   say('Greetings from', 34, Y + 46, '#fff', 8);
-  say('Splashdown Island', 66, Y + 108, '#ffcf3f', 14);
+  say(name, 66, Y + 108, '#ffcf3f', 14);
 }
 /** What they have to say, as large as lets it all fit, and who says it. */
 function letter(g: CanvasRenderingContext2D, lines: readonly string[], from: string) {

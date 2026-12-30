@@ -4,6 +4,7 @@ import { hash } from '../../../engine/kit.ts';
 import type { Sight } from '../../../engine/surroundings.ts';
 import { GLOW, SOFT, SOLID, WAGON, bird, castaway, duck, engine, snore, wagon } from './models.ts';
 import { mod, type Of, type Vista } from './vista.ts';
+import { CINDER, MAPS } from '../maps.ts';
 import { drawVolcano } from './volcano.ts';
 
 const { cos, floor, min, sin, PI } = Math;
@@ -16,6 +17,18 @@ type Stirs = { [K in Sight['kind']]?: (v: Vista, f: Of<K>) => void };
 /** In the order they are drawn. */
 const STIRS: Stirs = {
   volcano: drawVolcano,
+  coast(v, f) {
+    // The steam rising from Kettle Lake. All the movement on the horizon shares the same instanced mesh.
+    if (f.x !== MAPS[CINDER].x || !v.sees(f.x - 14, v.sea + 85, f.z - 26, 64)) return;
+    v.boxes.light = SOFT;
+    for (let i = 0; i < 11; i++) {
+      const a = (i + mod(v.t * 0.8, 1)) / 11;
+      const size = (7 + a * 18) * min(1, (1 - a) * 3);
+      v.on(f, 54 + a * 66)
+        .move(-14 + a * a * 42, 0, -26 + 4 * sin(11 * a - v.t))
+        .box(size, size * 0.76, size, '#e4e0db');
+    }
+  },
   viaduct: train,
   stack(v, f) {
     lamp(v, f);

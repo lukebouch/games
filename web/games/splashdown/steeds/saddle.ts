@@ -7,7 +7,7 @@ import * as P from '../fight/guns.ts';
 import { meet } from '../fleet/solid.ts';
 import { HALF, standAt } from '../fleet/stands.ts';
 import { AGAINST, jumper, plainly, type Host, type Spot } from '../parts.ts';
-import { inTheWay } from '../railway/line.ts';
+import { onTrack } from '../railway/line.ts';
 import { route } from '../wildlife/land.ts';
 import { KINDS, SPEC } from './kinds.ts';
 import { GRAZES, SLEEPS, type Steed } from './move.ts';
@@ -79,7 +79,7 @@ export class Saddle {
     const way = near && (kind === 'dolphin' ? [] : route(stable.land, OVER[kind], x, z, near.x, near.z));
     m.home = near && way ? [near.x, near.z, STRAYS] : [x, z, 6];
     // Left on the railway, it doesn't stay to graze.
-    if (way && inTheWay(x, y, z, 1)) {
+    if (way && onTrack(host.world, x, y, z, 1)) {
       m.way = way;
       m.till = host.ticks + seconds(12);
     }

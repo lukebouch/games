@@ -12,7 +12,7 @@ import type { Stage } from '../parts.ts';
 import { FINE, type Day } from './day.ts';
 import { Habitat, KINDS, inCave } from './habitat.ts';
 import { HZ, LOOPS, takesOf, type Call, type Loop } from './nature.ts';
-import { nearness, type District } from './regions.ts';
+import { nearness, regionsOf, REGIONS, type District } from './regions.ts';
 import { HABITS, INSIDE, LOOPING, Wilds, outdoors, type Around, type Habitual } from './wilds.ts';
 import type { Ask, Made } from './worker.ts';
 
@@ -143,6 +143,7 @@ export class Outdoors {
   private wilds = new Wilds();
   private habitat: Habitat | null = null;
   private of: World | null = null;
+  private regions = REGIONS;
   private bed: Bed | null = null;
   private going = new Map<Loop, Going>();
   private wait = 0;
@@ -168,7 +169,7 @@ export class Outdoors {
     up: 0,
     under: 0,
     cave: false,
-    in: (d: District) => nearness(d, this.x, this.z),
+    in: (d: District) => nearness(d, this.x, this.z, this.regions),
     cape: 999,
     parrots: 999,
     fight: 0,
@@ -191,6 +192,7 @@ export class Outdoors {
     if (!w || document.hidden || volume('effects') === 0) return;
     if (this.of !== w) {
       this.of = w;
+      this.regions = regionsOf(w);
       this.habitat = new Habitat(w);
     }
     this.x = p.x;

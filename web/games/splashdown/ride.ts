@@ -35,7 +35,8 @@ import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
 import type { Mine, Seat, Shown, Spot, Stage } from './parts.ts';
 import { smock } from './models.ts';
-import { NAMED } from './stock.ts';
+import { chartOf } from './chart.ts';
+import { namesOf } from './stock.ts';
 import { showDrops } from './drops/show.ts';
 import { showPark } from './parklife/show.ts';
 import { DAYS, isCalled } from './twists/days.ts';
@@ -246,7 +247,9 @@ export function ride(given: Given) {
         !!(m.drive || m.seat || m.rail || m.mount || m.swim || m.glide || m.tumble || m.whirl || m.snow || m.line)
       );
     },
-    names: NAMED,
+    get names() {
+      return namesOf(chartOf(given.world()));
+    },
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
     radio: () => air.on,
     pins: () => parts.flatMap(p => p.pins?.() ?? []),

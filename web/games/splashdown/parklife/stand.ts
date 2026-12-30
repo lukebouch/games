@@ -4,7 +4,7 @@ import type { World } from '../../../engine/world.ts';
 import { ticks } from '../fight/numbers.ts';
 import type { Spot } from '../parts.ts';
 import { castable, floats, level, lookout, type Float } from './ground.ts';
-import { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } from './stands.ts';
+import { chartOf } from '../chart.ts';
 
 export type Kind = 'rod' | 'viewer' | 'fire' | 'spring' | 'stall' | 'kite';
 /**
@@ -41,6 +41,7 @@ export function standsOf(w: World): (Stand | null)[] {
   let all = known.get(w);
   if (all) return all;
   // By the sea at rest, even for someone who joins as a wave is going by.
+  const { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } = chartOf(w).park;
   const { surge } = w;
   w.surge = undefined;
   const at = (kind: Kind, list: readonly (readonly [number, number, number, number])[], r: number) =>

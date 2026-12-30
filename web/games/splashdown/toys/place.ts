@@ -6,8 +6,8 @@ import { fits } from '../../../engine/body.ts';
 import { spin } from '../../../engine/kit.ts';
 import { cast, groundAt, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import type { Placed } from '../../../engine/level.ts';
-import { LOOT, PLACES } from '../places.ts';
-import { inTheWay } from '../railway/line.ts';
+import { chartOf } from '../chart.ts';
+import { onTrack } from '../railway/line.ts';
 import { cents, newToy, type Kind, type Toy, type Where } from './toy.ts';
 
 /** What the ground is made of, by the colours scripts/splashdown-island/land.mjs paints it. */
@@ -39,7 +39,7 @@ function clear(w: World, x: number, z: number, { room, tall, ground, hung }: Whe
   if (!inside(w, x, z)) return null;
   const y = groundAt(w, x, z);
   const r = room + 0.25;
-  if (waterAt(w, x, y + 0.02, z) !== undefined || y < SEA + 0.4 || inTheWay(x, y, z, r)) return null;
+  if (waterAt(w, x, y + 0.02, z) !== undefined || y < SEA + 0.4 || onTrack(w, x, y, z, r)) return null;
   if (ground && !ground.some(g => GROUND[g].includes(capAt(w, x, z)))) return null;
   // Every metre column under it is as high, and none of them is road.
   for (let a = Math.floor(x - r); a <= Math.floor(x + r); a++) {
@@ -78,7 +78,7 @@ function overhead(w: World, x: number, y: number, z: number, low: number, high: 
  * people come in there.
  */
 export function starts(w: World): Spot[] {
-  const all = [...LOOT.map(([x, y, z]) => ({ x, y, z })), ...w.scattered];
+  const all = [...chartOf(w).loot.map(([x, y, z]) => ({ x, y, z })), ...w.scattered];
   return all.filter(s => Math.abs(groundAt(w, s.x, s.z) - s.y) < 0.3 && waterAt(w, s.x, s.y, s.z) === undefined);
 }
 /** Where on the island a piece of it stands, and which way it faces. */
@@ -141,7 +141,9 @@ class Survey {
     for (const q of this.kinds.flatMap(k => k.where)) {
       if (q.on) continue;
       const tries = triesFor(q);
-      const towns = q.at ? PLACES.flatMap((p, i) => (q.at!.includes(p.name) ? [i] : [])) : [-1];
+      const towns = q.at
+        ? chartOf(this.w).places.flatMap((p, i) => (q.at!.includes(p.like ?? p.name) ? [i] : []))
+        : [-1];
       const sites = towns.map((town): Near => ({ town, l: [] }));
       this.sites.set(q, sites);
       const most = typeof q.n === 'number' ? q.n : q.n[1];
@@ -153,12 +155,13 @@ class Survey {
     const { w } = this;
     const rnd = seeded(20261);
     const seeds = starts(w);
-    const wild = seeds.filter(s => PLACES.every(p => Math.hypot(p.x - s.x, p.z - s.z) > p.r + 8));
-    const byPlace = PLACES.map(p => seeds.filter(s => Math.hypot(s.x - p.x, s.z - p.z) < p.r));
+    const { places } = chartOf(w);
+    const wild = seeds.filter(s => places.every(p => Math.hypot(p.x - s.x, p.z - s.z) > p.r + 8));
+    const byPlace = places.map(p => seeds.filter(s => Math.hypot(s.x - p.x, s.z - p.z) < p.r));
     const feet = new Map<number, Spot[]>();
     const searches = this.searches();
     for (const { q, near } of searches) {
-      if (q.by === 'cliff' && !feet.has(near.town)) feet.set(near.town, yield* foot(w, PLACES[near.town], rnd));
+      if (q.by === 'cliff' && !feet.has(near.town)) feet.set(near.town, yield* foot(w, places[near.town], rnd));
     }
     /** Where to set out from. */
     const from = ({ q, near }: Search) => {
@@ -218,7 +221,7 @@ function* foot(w: World, p: { x: number; z: number; r: number }, rnd: () => numb
  * that nothing is built on.
  */
 const unclaimed = (w: World, x: number, z: number, room: number) =>
-  LOOT.every(l => Math.abs(l[0] - x) > LEFT + room || Math.abs(l[2] - z) > LEFT + room) &&
+  chartOf(w).loot.every(l => Math.abs(l[0] - x) > LEFT + room || Math.abs(l[2] - z) > LEFT + room) &&
   !w.marks?.some(m => Math.hypot(m.x - x, m.z - z) < RIDE + room);
 const SIDES = [
   [1, 0],

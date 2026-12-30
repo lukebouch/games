@@ -1,62 +1,44 @@
-// Building the island and lighting it for its day: ahead of the match, while the lobby is up, and for the match itself.
+// Building the chosen island, then lighting it for the day of the match.
 import { lately } from '../../../engine/screen/open.ts';
 import { Baking, MOWING, fetched, putUp } from '../../../engine/screen/loading.ts';
 import { nextPaint } from '../../../engine/scene.ts';
-import type { Level } from '../../../engine/level.ts';
+import type { IslandLevel } from '../chart.ts';
 import type { World } from '../../../engine/world.ts';
 import { reportError } from '../../../shared/client/report.ts';
 import { withDress } from '../dress/world.ts';
 import { island } from '../island-file.ts';
-import { buildLevel } from '../level.ts';
+import { buildLevel } from '../assemble.ts';
 import type { Own, View } from '../protocol.ts';
-import { NAME } from '../rules.ts';
+import { MAPS } from '../maps.ts';
 import { DAYS } from '../skies/days.ts';
 import { dress } from '../skies/dress.ts';
 import { painted } from '../sound/habitat.ts';
-import { landOf } from '../wildlife/land.ts';
 import type { Play } from './play.ts';
 
-/** The island once it has been built. Never change it. */
-let built: World | null = null;
+/** Only hold on to one full island. Each can have hundreds of thousands of boxes. */
+let built: { map: number; world: World } | null = null;
+const ready = (map: number) => (built?.map === map ? built.world : null);
+function assemble(map: number, level: IslandLevel) {
+  const world = buildLevel(level);
+  built = { map, world };
+  dressed = null;
+  return world;
+}
 /**
  * The island as last dressed for its day, and its bake. There are too many days to keep more than one, or more than its
  * one bake.
  */
-let dressed: { key: number; w: World; job: Baking } | null = null;
+let dressed: { base: World; key: number; w: World; job: Baking } | null = null;
 
 /** The island as it looks on the day a match is played on, with everything that can be touched where it was. */
 function dressFor(w: World, { sky: [n], dress: how = 0 }: View) {
   const key = how * DAYS.length + n;
-  if (dressed?.key !== key) {
+  if (dressed?.base !== w || dressed.key !== key) {
     const day = painted(dress(withDress(w, how), DAYS[n]), w);
-    dressed = { key, w: day, job: new Baking(day) };
+    dressed = { base: w, key, w: day, job: new Baking(day) };
   }
   return dressed;
 }
-
-/**
- * Builds the island while the lobby is quiet, so that a match has only to light it, and works out what can be told from
- * it before it is known which day it is. One that can't be fetched is tried again by the match.
- */
-export async function prebuild() {
-  if (built) return;
-  try {
-    await island();
-  } catch {
-    return;
-  }
-  await quiet();
-  if (built) return;
-  const w = (built = buildLevel(await island()));
-  await quiet();
-  landOf(w);
-}
-/** When the page has nothing else to do, or in two seconds. */
-const quiet = () =>
-  new Promise<void>(done => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => done(), { timeout: 2000 });
-    else setTimeout(done, 200);
-  });
 
 /** Has the island up for the match, and keeps what the match says until it is. */
 export class Loading {
@@ -70,7 +52,7 @@ export class Loading {
   hold(v: View, o: Own) {
     if (!this.begun) {
       this.begun = true;
-      this.play.ctx.place(NAME);
+      this.play.ctx.place(MAPS[this.play.ctx.settings.map].name);
       void this.build(v);
     }
     this.waiting.push([v, o]);
@@ -84,10 +66,15 @@ export class Loading {
     const { ctx, say } = this.play;
     const gone = () => ctx.signal.aborted;
     say(MOWING);
-    let level: Level | null = null;
-    if (!built) {
-      // Usually fetched already, in the lobby.
-      level = await fetched(island, { say, gone }, 'splashdown level', () => void this.build(first));
+    let level: IslandLevel | null = null;
+    const { map } = ctx.settings;
+    if (!ready(map)) {
+      level = await fetched(
+        () => island(map),
+        { say, gone },
+        'splashdown level',
+        () => void this.build(first),
+      );
       if (!level || gone()) return;
     }
     let up: World | null;
@@ -105,16 +92,18 @@ export class Loading {
     this.play.show(up, late);
   }
   /** Builds it, if it never was, and puts it up. Null if nobody waits for it any more. */
-  private async raise(first: View, level: Level | null, gone: () => boolean) {
+  private async raise(first: View, level: IslandLevel | null, gone: () => boolean) {
     const { say, field, match, ctx } = this.play;
-    if (!built) {
+    const { map } = ctx.settings;
+    let base = ready(map);
+    if (!base) {
       await nextPaint();
       if (gone()) return null;
-      built = buildLevel(level!);
+      base = ready(map) ?? assemble(map, level!);
       await nextPaint();
       if (gone()) return null;
     }
-    const { w, job } = dressFor(built, first);
+    const { w, job } = dressFor(base, first);
     const { spectating } = match;
     const up = await putUp(field, w, job, { say, gone, night: false, spectating, signal: ctx.signal });
     return up ? w : null;

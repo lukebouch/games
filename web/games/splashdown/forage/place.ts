@@ -2,7 +2,7 @@
 // match's own seed. Browsers are sent only the patches, and work out from those where each plant stands.
 import { hash } from '../../../engine/kit.ts';
 import { overlaps, type World } from '../../../engine/world.ts';
-import { LOOT, PLACES } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import type { Season } from '../skies/days.ts';
 import { cellAt, landOf, type Land } from '../wildlife/land.ts';
 import { SIDES, suits, survey, type Survey } from './haunts.ts';
@@ -169,7 +169,7 @@ class Sower {
       // The first of them is within smelling distance of whoever likes it, if there is anywhere.
       const smelt = first && t < TRIES * 0.7 ? wanted : [];
       const at = p.haunt === 'trunk' ? this.onTrunk(seed) : this.onGround(p, seed, smelt);
-      if (!at || this.isCrowded(kind, at.x, at.z) || (p.haunt === 'nowhere' && !isLonely(at.x, at.z))) continue;
+      if (!at || this.isCrowded(kind, at.x, at.z) || (p.haunt === 'nowhere' && !isLonely(this.w, at.x, at.z))) continue;
       const up = p.haunt === 'trunk' ? Number(this.isClear(at.x, at.z)) : this.fill(p, kind, at);
       if (!up) continue;
       found++;
@@ -204,7 +204,7 @@ class Sower {
   /** Whether nothing else has a use for a place, or lies there. */
   private isClear(x: number, z: number) {
     return (
-      LOOT.every(q => Math.abs(q[0] - x) > LEFT || Math.abs(q[2] - z) > LEFT) &&
+      chartOf(this.w).loot.every(q => Math.abs(q[0] - x) > LEFT || Math.abs(q[2] - z) > LEFT) &&
       this.taken.every(t => Math.hypot(t.x - x, t.z - z) > t.room + 0.4)
     );
   }
@@ -226,6 +226,6 @@ class Sower {
   }
 }
 /** Whether it is as far as can be from every place with a name, and from anything to pick up. */
-const isLonely = (x: number, z: number) =>
-  !PLACES.some(q => !q.sea && Math.hypot(q.x - x, q.z - z) < q.r + WILD) &&
-  !LOOT.some(q => Math.hypot(q[0] - x, q[2] - z) < LONELY);
+const isLonely = (w: World, x: number, z: number) =>
+  !chartOf(w).places.some(q => !q.sea && Math.hypot(q.x - x, q.z - z) < q.r + WILD) &&
+  !chartOf(w).loot.some(q => Math.hypot(q[0] - x, q[2] - z) < LONELY);

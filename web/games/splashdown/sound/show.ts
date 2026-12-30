@@ -13,6 +13,7 @@ import { closeness } from './closeness.ts';
 import { FINE, type Day } from './day.ts';
 import { unask, want, type Moment } from './moments.ts';
 import { ears } from './player.ts';
+import { regionsOf, REGIONS } from './regions.ts';
 import { dark } from './wilds.ts';
 
 /** How near a shot is felt, in metres, how much each one adds, and seconds for that to wear off by two thirds. */
@@ -45,7 +46,17 @@ export const showSound: Show = s => {
   let stale = 0;
   let day: Day = FINE;
   unask();
-  Object.assign(ears, { known: false, ring: 0, fight: 0, under: 0, talk: false, guest: 0, solo: 0, won: null });
+  Object.assign(ears, {
+    regions: REGIONS,
+    known: false,
+    ring: 0,
+    fight: 0,
+    under: 0,
+    talk: false,
+    guest: 0,
+    solo: 0,
+    won: null,
+  });
   signal.addEventListener('abort', () => {
     unask();
     ears.known = false;
@@ -79,10 +90,12 @@ export const showSound: Show = s => {
     },
     frame(dt, tick) {
       const v = view();
-      if (!v || !world()) return;
+      const w = world();
+      if (!v || !w) return;
       const cam = field.cam.position;
       const m = me();
       if ((stale -= dt) <= 0) {
+        ears.regions = regionsOf(w);
         stale = OFTEN;
         day = today(v) ?? FINE;
       }

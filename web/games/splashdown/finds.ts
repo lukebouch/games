@@ -33,10 +33,10 @@ import {
   type Pocketed,
 } from './gear.ts';
 import type { Splashdown } from './match.ts';
-import { LOOT } from './places.ts';
+import { chartOf, type Spots } from './chart.ts';
 import type { Own } from './protocol.ts';
 import { Quests } from './finds/quests.ts';
-import { columnOf, inSquare, rowOf } from './finds/squares.ts';
+import { squaresOf } from './finds/squares.ts';
 import * as R from './rules.ts';
 import { kindIn } from './slots.ts';
 import { DAYS } from './twists/days.ts';
@@ -52,6 +52,8 @@ const AHEAD = 0.8;
 type Lying = { kind: Kind; n: number; p: readonly [x: number, y: number, z: number]; far?: true; take(): void };
 
 export class Finds {
+  readonly spots: Spots;
+  readonly squares: ReturnType<typeof squaresOf>;
   /** What lies at each of LOOT, as in View.loot. */
   readonly loot: number[];
   dropped: Find[] = [];
@@ -71,6 +73,8 @@ export class Finds {
   private seen: number[] | null = null;
   constructor(m: Splashdown, loot: number[]) {
     this.m = m;
+    this.spots = chartOf(m.world).loot;
+    this.squares = squaresOf(this.spots);
     this.loot = loot;
     this.quests = new Quests(m, this);
   }
@@ -103,7 +107,7 @@ export class Finds {
     return {
       kind,
       n,
-      p: LOOT[i],
+      p: this.spots[i],
       take: () => {
         this.loot[i] = 0;
         this.seen = null;
@@ -180,10 +184,11 @@ export class Finds {
       const gun = GUN_OF[kind];
       return gun === undefined ? !stuck && isPocketed(kind) && !manyOf(p, kind) : !bag.some(h => h.gun === gun);
     };
+    const { columnOf, rowOf, inSquare } = this.squares;
     for (let row = rowOf(z - R.REACH); row <= rowOf(z + R.REACH); row++) {
       for (let column = columnOf(x - R.REACH); column <= columnOf(x + R.REACH); column++) {
         for (const i of inSquare(column, row)) {
-          if (!this.loot[i] || !isAtFeet(p, LOOT[i])) continue;
+          if (!this.loot[i] || !isAtFeet(p, this.spots[i])) continue;
           const kind = KINDS[this.loot[i] - 1];
           const n = this.loaded(kind);
           if (fits(kind, n)) all.push(this.dealt(i, kind, n));

@@ -18,7 +18,7 @@ import { Plan } from './plan.ts';
 import { lay } from './rails.ts';
 import { shunted } from './shunt.ts';
 import { trained } from './step.ts';
-import type { Told } from './told.ts';
+import type { Itinerary, Told } from './told.ts';
 import { halting } from './weather.ts';
 
 export type { Told };
@@ -69,7 +69,7 @@ export function railway(host: Host, day: Day): Part & { readonly plan: Plan } {
   const goods = new Goods(host, day);
   let plan = new Plan(NEVER, 60 * 480, seed, host.ring);
   let all = lay(host.world, plan);
-  let rails: Told['rails'] = [NEVER, 0, seed];
+  let rails: Itinerary = [NEVER, 0, seed];
   let knocks: Told['knocks'] = [0, 0, 0];
   let going = false;
   let storm = '';
@@ -77,7 +77,7 @@ export function railway(host: Host, day: Day): Part & { readonly plan: Plan } {
   const train = () => trainAt(plan, host.ticks);
   const robots = passengers(host, () => plan);
 
-  function replan(to: Told['rails']) {
+  function replan(to: Itinerary) {
     const [since, whole, , ...halts] = to;
     rails = to;
     plan = new Plan(since, whole, seed, host.ring, halts);

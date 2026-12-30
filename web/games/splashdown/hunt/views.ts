@@ -5,7 +5,7 @@
 import { angle, round, seeded } from '../../../kit/math.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { groundAt, segment, type World } from '../../../engine/world.ts';
-import { CLEARINGS, LOOT } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { GROUNDS, WIDE } from '../visitors/grounds.ts';
 import {
   DESERT,
@@ -72,9 +72,9 @@ export function diggable(w: World, l: Land, x: number, z: number): boolean {
     Math.abs(l.y[c] - w.terrain.h[c]) > 0.01
   )
     return false;
-  if (GROUNDS.some(g => Math.max(Math.abs(g.x - x), Math.abs(g.z - z)) < WIDE / 2 + 3)) return false;
+  if (chartOf(w).home && GROUNDS.some(g => Math.max(Math.abs(g.x - x), Math.abs(g.z - z)) < WIDE / 2 + 3)) return false;
   return (
-    LOOT.every(q => Math.abs(q[0] - x) > LEFT || Math.abs(q[2] - z) > LEFT) &&
+    chartOf(w).loot.every(q => Math.abs(q[0] - x) > LEFT || Math.abs(q[2] - z) > LEFT) &&
     !w.marks?.some(m => Math.abs(m.x - x) < USED && Math.abs(m.z - z) < USED && Math.abs(m.y - l.y[c]) < 12)
   );
 }
@@ -209,7 +209,7 @@ class Survey {
     const all = yield* knownOn(w, pieces);
     const l = landOf(w);
     yield;
-    const been = yield* walked(l);
+    const been = yield* walked(w, l);
     const spots = yield* spotsBy(w, l, all, been);
     // Once round everything for each view that is wanted of it, so that a match that can't wait has some of all sorts.
     for (let n = 0; n < EACH; n++) {
@@ -284,9 +284,9 @@ function* spotsBy(w: World, l: Land, all: readonly Thing[], been: Uint8Array): G
   return spots;
 }
 /** Every metre that can be walked to from the clearings and back again, without a jump. */
-function* walked(l: Land): Generator<void, Uint8Array> {
+function* walked(w: World, l: Land): Generator<void, Uint8Array> {
   const seen = new Uint8Array(l.y.length);
-  const todo = CLEARINGS.flatMap(([x, y, z]) => {
+  const todo = chartOf(w).clearings.flatMap(([x, y, z]) => {
     const c = cellAt(l, x, z);
     return c >= 0 && Math.abs(l.y[c] - y) < 0.3 ? [c] : [];
   });

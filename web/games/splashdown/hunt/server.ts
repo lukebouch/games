@@ -3,14 +3,13 @@
 import { round, seeded, shuffle } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import type { Control } from '../../../engine/control.ts';
-import type { Placed } from '../../../engine/level.ts';
 import { ticks } from '../../../engine/numbers.ts';
 import { cast, groundAt, type World } from '../../../engine/world.ts';
 import * as K from '../fight/messages.ts';
 import type { Player } from '../fight/players.ts';
 import { GONE, OFF } from '../folk/act.ts';
 import { WHO, type Told as Folk } from '../folk/told.ts';
-import level from '../levels/island.json' with { type: 'json' };
+import { chartOf } from '../chart.ts';
 import { jumper, plainly, type Deed, type Host, type Part, type Spot } from '../parts.ts';
 import { depthAt, landOf, type Land } from '../wildlife/land.ts';
 import { Caches, type Cache, type Taken } from './caches.ts';
@@ -23,9 +22,8 @@ import { Sketches } from './sketches.ts';
 import { BOTTLE, CRAB, DIGS, KEPT, PINNED, TOUCH, met, type Mine } from './told.ts';
 import { scoutViews } from './views.ts';
 
-const { pieces } = level as { pieces: Placed[] };
 /** Gets on with finding places worth a sketch on an island, for that many milliseconds, so that a match needn't. */
-export const scoutHunt = (w: World, ms: number) => scoutViews(w, pieces, ms);
+export const scoutHunt = (w: World, ms: number) => scoutViews(w, chartOf(w).pieces, ms);
 
 /** Clues in a match: the fewest that are dealt, and the most there ever are. */
 const FEWEST = 2;
@@ -145,7 +143,7 @@ class Hunt implements Hunting {
     const { world } = this.host;
     const others = this.lying.all;
     if (how === BOTTLE) return adrift(world, land, rnd, others);
-    if (how === PINNED) return pinned(world, land, pieces, rnd, others);
+    if (how === PINNED) return pinned(world, land, chartOf(world).pieces, rnd, others);
     if (how === CRAB) return beach(world, land, rnd, others);
     const isApart = (o: Lie) => others.every(c => Math.hypot(c.x - o.x, c.z - o.z) > 30);
     return shuffle(this.homes(), rnd).find(isApart) ?? null;

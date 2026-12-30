@@ -1,6 +1,6 @@
 // Getting away from the great wave: uphill if there is time to get there, and otherwise up in a balloon.
 import type { Spot } from '../parts.ts';
-import { CLEARINGS, LOOT } from '../places.ts';
+import { chartOf } from '../chart.ts';
 import { HOVER, IDLE, RUN, WATCH, lasts, newAt, there, where, type Act } from './act.ts';
 import { lieOf, open, same } from './ground.ts';
 import { way } from './way.ts';
@@ -20,8 +20,8 @@ const AHEAD = 60;
 
 /** The nearest places it won't get to, from there. */
 const highs = ({ host }: Village, at: { x: number; z: number }): Spot[] =>
-  [...LOOT, ...CLEARINGS]
-    .map(([x, y, z]) => ({ x, y, z }))
+  chartOf(host.world)
+    .havens.map(([x, y, z]) => ({ x, y, z }))
     .filter(p => p.y >= HIGH && apart(p, at) < FAR && host.inside(p.x, p.z, 60))
     .sort((a, b) => apart(a, at) - apart(b, at))
     .slice(0, TRIED);

@@ -1,5 +1,6 @@
-// The island by ear: which part of it plays which district's music. Go by circles, not by the names on the map, so that
-// anywhere new only needs a line here.
+// The islands by ear. The music and ambient sounds go by the district that surrounds the player.
+import type { World } from '../../../engine/world.ts';
+import { chartOf, original, type Chart } from '../chart.ts';
 import { clamp } from '../../../kit/math.ts';
 
 /** The parts of the island with music of their own (themes.ts). */
@@ -53,18 +54,18 @@ export const SLACK = 14;
 /** How far outside a region somewhere is, in metres, below 0 inside it. */
 const beyond = (q: Region, x: number, z: number) => Math.hypot(x - q.x, z - q.z) - q.r;
 /** How far outside the nearest of a district's regions somewhere is. */
-export function distance(is: District, x: number, z: number) {
+export function distance(is: District, x: number, z: number, regions = REGIONS) {
   let d = Infinity;
-  for (const q of REGIONS) {
+  for (const q of regions) {
     if (q.is === is) d = Math.min(d, beyond(q, x, z));
   }
   return d;
 }
 /** The district somewhere belongs to: `was` until another is nearer by SLACK. */
-export function districtAt(x: number, z: number, was?: District | null): District {
-  let best = REGIONS[0].is;
+export function districtAt(x: number, z: number, was?: District | null, regions = REGIONS): District {
+  let best = regions[0].is;
   let d = Infinity;
-  for (const q of REGIONS) {
+  for (const q of regions) {
     const e = beyond(q, x, z) + (q.is === was ? -SLACK : 0);
     if (e < d) {
       d = e;
@@ -74,4 +75,21 @@ export function districtAt(x: number, z: number, was?: District | null): Distric
   return best;
 }
 /** How much of a district's music there is somewhere: 1 in its regions, down to 0 well outside them. */
-export const nearness = (is: District, x: number, z: number) => clamp(1 - distance(is, x, z) / FADE, 0, 1);
+export const nearness = (is: District, x: number, z: number, regions = REGIONS) =>
+  clamp(1 - distance(is, x, z, regions) / FADE, 0, 1);
+
+const charted = new WeakMap<Chart, readonly Region[]>();
+/** The other shores have their own centres. Nearby villages, forests and peaks sound like their counterparts. */
+export function regionsOf(w: World): readonly Region[] {
+  const chart = chartOf(w);
+  if (chart.home) return REGIONS;
+  let regions = charted.get(chart);
+  if (!regions) {
+    regions = chart.places.map(({ x, z, r, like, sea }) => {
+      const p = original.places.find(q => q.name === like);
+      return { x, z, r, is: !p || sea ? 'coast' : districtAt(p.x, p.z) };
+    });
+    charted.set(chart, regions);
+  }
+  return regions;
+}

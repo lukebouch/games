@@ -99,7 +99,7 @@ class HorizonShow implements Shown {
     const boxes = new Boxes(MOST, farMat(made(this.land[0])!.sky, true));
     boxes.mesh.renderOrder = 1;
     field.stage.add(boxes.mesh);
-    this.vista = new Vista(this.stage, boxes, land?.water ?? 0);
+    this.vista = new Vista(this.stage, boxes, land?.water ?? 0, land?.far?.origin);
   }
 }
 

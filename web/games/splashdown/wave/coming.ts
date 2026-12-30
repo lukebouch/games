@@ -285,7 +285,7 @@ class Coming implements Wave {
       if (host.ticks < had.till && (stays || Math.hypot(had.to.x - x, had.to.z - z) > 3)) return had.to;
       been.push(had.to);
     }
-    const best = nearestHaven({
+    const best = nearestHaven(this.world, {
       from: p.body,
       rnd: () => host.rnd(),
       least: 3,

@@ -35,6 +35,7 @@ export function tank(ammo: number, holds: number, spare = 0) {
 /** Something that runs down and fills up again, such as breath or fuel: `n` from 0 to 1, and `low` once it matters. */
 export type Meter = { label: string; n: number; c: string; low?: boolean };
 export type State = {
+  map?: string;
   v: View;
   own: Own;
   now: number;

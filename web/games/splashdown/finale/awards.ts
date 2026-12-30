@@ -2,7 +2,7 @@
 import type { View } from '../protocol.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import type { Player } from '../fight/players.ts';
-import { PLACES } from '../places.ts';
+import { chartOf } from '../chart.ts';
 
 /**
  * `longest` is a splat's distance in metres, `helped` how many friends they dried off, `miles` metres on foot, `places` how many of PLACES they got to, `quiet`
@@ -64,7 +64,7 @@ export const awards = (h: Host): Part => {
         t.z = b.z;
         if (b.crouch && !b.floored) t.quiet += OFTEN / 60;
         if (h.ticks % 30 === 0) {
-          PLACES.forEach((q, i) => {
+          chartOf(h.world).places.forEach((q, i) => {
             if (Math.hypot(q.x - b.x, q.z - b.z) < q.r) t.been.add(i);
           });
           t.places = t.been.size;

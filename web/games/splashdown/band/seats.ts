@@ -118,7 +118,7 @@ const hangs = (w: World, s: Sit) =>
 function seats(w: World): Sit[] {
   const all: Sit[] = [];
   for (const [piece, spots] of Object.entries(SPOTS)) {
-    for (const p of named(piece)) {
+    for (const p of named(w, piece)) {
       for (const spot of spots(p)) {
         const s = on(w, p, spot);
         if (s) all.push(s);

@@ -8,7 +8,8 @@ import { RoomManager } from '../server/rooms.ts';
 import { fake } from './rooms.ts';
 
 const options = { draining: () => false, playable: () => [paintball], log: quiet, keep: () => 'journal' };
-function ok<T>(result: T | string): T {
+function ok<T>(result: T | string | Promise<T | string>): T {
+  if (result instanceof Promise) assert.fail('it had to ask');
   if (typeof result === 'string') assert.fail(result);
   return result;
 }

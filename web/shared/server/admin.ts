@@ -38,7 +38,10 @@ export type Admin = {
   details?(id: string): Promise<Diagnostics | null>;
   /** The rooms open now, newest first. */
   rooms(): OpenRoom[];
-  createRoom(input: NewRoom, ip: string): { code: string; instance: string } | string;
+  createRoom(
+    input: NewRoom,
+    ip: string,
+  ): { code: string; instance: string } | string | Promise<{ code: string; instance: string } | string>;
   releaseRoom(code: string, instance: string): boolean;
   setLobbyMessage(code: string, instance: string, text: string): boolean;
   /** Makes that player the host of that room, if both are there and the player is connected. Whether it did. */
@@ -118,12 +121,12 @@ export function admin(app: FastifyInstance, panel: Admin, site: Site) {
 }
 
 function serveRooms({ app, panel, login }: Context) {
-  app.post('/admin/api/rooms', (req, res) => {
-    if (!check(login, req, res)) return;
+  app.post('/admin/api/rooms', async (req, res) => {
+    if (!check(login, req, res)) return res;
     if (req.headers['x-admin-action'] !== 'create') return res.code(403).send();
     const input = NEW_ROOM.safeParse(req.body);
     if (!input.success) return res.code(400).send();
-    const result = panel.createRoom(input.data, panel.visitor(req.raw));
+    const result = await panel.createRoom(input.data, panel.visitor(req.raw));
     if (typeof result === 'string') return res.code(409).send({ error: result });
     return res.code(201).send(result);
   });

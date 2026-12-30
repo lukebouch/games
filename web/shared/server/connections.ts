@@ -3,6 +3,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { INACTIVE, MAX_SIGNAL } from '../protocol.ts';
 import { signedInAs } from './adminLogin.ts';
 import { Connection, MOST } from './connection.ts';
+import type { Coordinator } from './coordinator.ts';
 import { LIMITS, Window, trespassing, visitor } from './limits.ts';
 import { who, type Log } from './log.ts';
 import type { Player, Room } from './room.ts';
@@ -17,6 +18,7 @@ type Options = {
   log: Log;
   traffic?: Traffic;
   adminPassword?: string;
+  coordinator?: Pick<Coordinator, 'refuses'>;
 };
 
 /** Every browser connected, and what is kept across them all: who plays on which, and how often each visitor tries. */
@@ -32,24 +34,30 @@ export class Connections {
   /** How to move someone in Quick Play to another room. */
   readonly transfers = new WeakMap<Player, (target: Room) => void>();
   private adminPassword?: string;
+  private coordinator?: Options['coordinator'];
   private server?: WebSocketServer;
   /** How many connections each address has open. */
   private online = new Map<string, number>();
   private connects = new Window(LIMITS.connectsPerMin, 60_000);
 
-  constructor({ rooms, site, log, traffic, adminPassword }: Options) {
+  constructor({ rooms, site, log, traffic, adminPassword, coordinator }: Options) {
     this.rooms = rooms;
     this.site = site;
     this.log = log;
     this.traffic = traffic;
     this.adminPassword = adminPassword;
+    this.coordinator = coordinator;
   }
 
   listen(http: Server) {
     this.server = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
     this.server.shouldHandle = req => {
       const path = req.url?.split('?')[0];
-      return (path === '/ws' || path === '/') && !trespassing(req); // Pages loaded before the switch reconnect at /.
+      // Pages loaded before the switch reconnect at /.
+      if ((path !== '/ws' && path !== '/') || trespassing(req)) return false;
+      if (!this.coordinator?.refuses(req)) return true;
+      this.log('warn', 'misassigned');
+      return false;
     };
     this.server.on('connection', (ws, req) => this.admit(ws, req));
   }

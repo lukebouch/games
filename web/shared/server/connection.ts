@@ -7,6 +7,7 @@ import { read, type Message, type MessageOf } from './messages.ts';
 import { clock } from './music.ts';
 import { Outbox } from './outbox.ts';
 import type { Player, Room, Spectator } from './room.ts';
+import type { Found } from './rooms.ts';
 
 /** The longest message taken, in characters. Only what sets up a call may be longer. */
 export const MOST = 1024;
@@ -46,6 +47,8 @@ export class Connection {
   private spectator?: Spectator;
   /** Stops waiting for a room with the code they gave, while they do. */
   private stopWaiting?: () => void;
+  /** They are getting a room of their own, and wait for its code. */
+  private entering = false;
   /** This socket's code, if it is a TV. A TV never waits for a room: it shows its code until it is given one. */
   private tv = '';
 
@@ -91,15 +94,19 @@ export class Connection {
         this.receive(String(data));
         if (!joined) all.traffic?.received(ws, data);
       } catch (e) {
-        all.log('error', 'message.failed', {
-          msg: this.reading,
-          ...(this.player && { player: this.player.id }),
-          ...this.room?.facts(),
-          ...errorOf(e),
-        });
-        ws.terminate();
+        this.failed(e);
       }
     });
+  }
+
+  private failed(e: unknown) {
+    this.all.log('error', 'message.failed', {
+      msg: this.reading,
+      ...(this.player && { player: this.player.id }),
+      ...this.room?.facts(),
+      ...errorOf(e),
+    });
+    this.ws.terminate();
   }
 
   private ping() {
@@ -159,7 +166,7 @@ export class Connection {
     else if (message.t === 'sync') this.sync(message.at);
     else if (message.t === 'resync') this.resync();
     else if (this.tv) this.fromTv(message);
-    else if (this.spectator || this.stopWaiting) {
+    else if (this.spectator || this.stopWaiting || this.entering) {
       if (message.t === 'leave') this.ws.close(); // anything else is for players
     } else if (!this.player) this.enter(message);
     else if (this.room && this.current) this.fromPlayer(this.room, this.player, message);
@@ -244,14 +251,30 @@ export class Connection {
     this.playQuick(target.room, target.token);
   }
 
-  private enterRoom({ name, code: asked, token: known, back }: MessageOf<'join'>) {
+  private enterRoom(join: MessageOf<'join'>) {
     const { all, ws } = this;
-    const { ip, admin, userAgent } = this.visitor;
+    const { name, code: asked, back } = join;
+    const { ip } = this.visitor;
     if (!name) return this.fail('Enter a name first.');
     if (asked && !CODE.test(asked)) return this.fail(NOT_A_CODE);
     if (all.badCodes.full(ip)) return this.fail(TOO_MANY_TRIES);
     // An unused code starts a new room, so refused ones count as guesses at other people's codes.
-    const found = all.rooms.joinOrCreate(asked, ip, back);
+    const here = () => ws.readyState === ws.OPEN;
+    const found = all.rooms.joinOrCreate(asked, ip, back, here);
+    if (!(found instanceof Promise)) return this.seat(join, found);
+    this.entering = true;
+    found
+      .then(f => {
+        this.entering = false;
+        if (here()) this.seat(join, f);
+      })
+      .catch(e => this.failed(e));
+  }
+
+  /** Into the room they were found, or told why there is none. */
+  private seat({ name, code: asked, token: known, back }: MessageOf<'join'>, found: Found | string) {
+    const { all, ws } = this;
+    const { ip, admin, userAgent } = this.visitor;
     if (typeof found === 'string') {
       if (asked) all.badCodes.take(ip);
       this.fail(found);

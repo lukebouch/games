@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node publish.ts prepare ../dist && wrangler dev --env= --var ORIGIN:http://127.0.0.1:${PORT:-3000} --var EDGE_SECRET:dev",
+    "dev": "node publish.ts prepare ../dist && wrangler dev --env= --var ORIGIN:http://127.0.0.1:${PORT:-3000} --var EDGE_SECRET:dev --var COORDINATOR_KEY:dev",
     "test": "node --test local.test.ts"
   },
   "devDependencies": {

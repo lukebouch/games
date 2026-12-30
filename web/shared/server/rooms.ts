@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { keptOpen, type NewRoom } from '../monitor.ts';
 import { MAX_SPECTATORS, type Unlocked } from '../protocol.ts';
+import type { Directory } from './coordinator.ts';
 import { LIMITS, Window } from './limits.ts';
 import { errorOf, who, type Log } from './log.ts';
 import type { ServerGame } from './match.ts';
@@ -8,8 +9,13 @@ import { fullest } from './quick.ts';
 import { EMPTY_GRACE, Room, type Keep, type Player, type SavedRoom } from './room.ts';
 
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
-const capacity = 200;
+export const capacity = 200;
 const paused = 'New rooms are paused for an update. Join an existing room or try again shortly.';
+const taken = 'That room code is already in use. Choose another or leave it blank.';
+/** For someone who has left in the meantime, so nobody reads it. */
+const gone = 'You left.';
+/** How many random codes are tried when others have them. */
+const TRIES = 5;
 type Ready = (room: Room) => void;
 type Options = {
   draining: () => boolean;
@@ -18,7 +24,19 @@ type Options = {
   locked?: { codes: string[]; games: ServerGame[] };
   log: Log;
   keep: Keep;
+  /** Has the last word on which codes are free. Without one, this server alone does. */
+  directory?: Directory;
   monitoring?: { follow: (room: Room) => void; close: (room: Room) => void };
+};
+
+export type Found = { room: Room; created: boolean };
+/** At once, unless a directory has to be asked. */
+type Soon<T> = T | Promise<T>;
+type Creating = {
+  /** Whether whoever asked is still there once the code is theirs. */
+  wanted?: () => boolean;
+  /** Before anyone else can see the room. */
+  prepare?: (room: Room) => void;
 };
 
 export class RoomManager {
@@ -26,6 +44,8 @@ export class RoomManager {
   private rooms = new Map<string, Room>();
   private creator = new Map<Room, string>();
   private creates = new Window(LIMITS.createsPer10Min, 600_000);
+  /** Codes being asked for, by whom, and what comes of it. */
+  private claiming = new Map<string, { ip: string; done?: Promise<Found | string> }>();
   private waiting = new Map<string, Set<Ready>>();
 
   constructor(options: Options) {
@@ -47,7 +67,7 @@ export class RoomManager {
   private newCode() {
     for (;;) {
       const code = Array.from({ length: 3 }, () => letters[randomInt(letters.length)]).join('');
-      if (!this.rooms.has(code)) return code;
+      if (!this.rooms.has(code) && !this.claiming.has(code)) return code;
     }
   }
 
@@ -59,38 +79,75 @@ export class RoomManager {
 
   private creationRefusal() {
     if (this.options.draining()) return paused;
-    if (this.size >= capacity) return 'The server is full. Try again soon.';
+    if (this.size + this.claiming.size >= capacity) return 'The server is full. Try again soon.';
   }
 
-  joinOrCreate(code: string, ip: string, back = false) {
+  joinOrCreate(code: string, ip: string, back = false, wanted = () => true): Soon<Found | string> {
     const existing = this.get(code);
     if (existing) return { room: existing, created: false };
     if (back) return 'That room has closed.';
-    return this.create(code, ip);
+    // Someone else is just opening it. They go first, and this one joins them, or tries in their place.
+    const first = this.claiming.get(code)?.done;
+    if (first) return first.then(() => (wanted() ? this.joinOrCreate(code, ip, back, wanted) : gone));
+    return this.create(code, ip, { wanted });
   }
 
   /** Open the room and post its message before anyone, even a waiting spectator, sees it. */
-  createForAdmin({ code, text, hours }: NewRoom, ip: string) {
-    if (this.get(code)) return 'That room code is already in use. Choose another or leave it blank.';
-    const created = this.create(code, ip);
-    if (typeof created === 'string') return created;
-    const { room } = created;
-    if (hours) room.keepOpenUntil = hours === 'manual' ? hours : Date.now() + hours * 3_600_000;
-    room.setLobbyMessage('admin', text);
-    this.ready(room);
-    return room;
+  createForAdmin({ code, text, hours }: NewRoom, ip: string): Soon<Room | string> {
+    if (this.get(code) || this.claiming.has(code)) return taken;
+    const prepare = (room: Room) => {
+      if (hours) room.keepOpenUntil = hours === 'manual' ? hours : Date.now() + hours * 3_600_000;
+      room.setLobbyMessage('admin', text);
+      this.ready(room);
+    };
+    const roomOf = (created: Found | string) => (typeof created === 'string' ? created : created.room);
+    const created = this.create(code, ip, { prepare });
+    return created instanceof Promise ? created.then(roomOf) : roomOf(created);
   }
 
-  private create(code: string, ip: string) {
+  private create(code: string, ip: string, how: Creating): Soon<Found | string> {
     const refusal = this.creationRefusal();
     if (refusal) return refusal;
-    if ([...this.creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp)
+    const theirs = [...this.creator.values(), ...[...this.claiming.values()].map(c => c.ip)];
+    if (theirs.filter(v => v === ip).length >= LIMITS.openRoomsPerIp)
       return 'Your network has too many open rooms. Close one, or wait a minute.';
     if (!this.creates.take(ip)) return 'Too many new rooms. Try again in a few minutes.';
+    const { directory } = this.options;
+    if (!directory) return this.open(code || this.newCode(), ip, how);
+    const claiming: { ip: string; done?: Promise<Found | string> } = { ip };
+    claiming.done = this.claim(directory, code, claiming, how);
+    return claiming.done;
+  }
+
+  /** Opens a room once the code is this server's. */
+  private async claim(directory: Directory, asked: string, claiming: { ip: string }, how: Creating) {
+    for (let i = 0; i < TRIES; i++) {
+      const code = asked || this.newCode();
+      this.claiming.set(code, claiming);
+      let answer: Awaited<ReturnType<Directory['claim']>>;
+      try {
+        answer = await directory.claim(code);
+      } finally {
+        this.claiming.delete(code);
+      }
+      if (answer === 'replaced') return 'This server is being replaced. Try again in a minute.';
+      if (answer === 'ok') {
+        const refusal = this.options.draining() ? paused : how.wanted?.() === false ? gone : null;
+        if (!refusal) return this.open(code, claiming.ip, how);
+        directory.release(code);
+        return refusal;
+      }
+      if (asked) return taken;
+    }
+    return 'Couldn’t find a free room code. Try again.';
+  }
+
+  private open(code: string, ip: string, { prepare }: Creating): Found {
     const { playable, log, keep } = this.options;
-    const room = this.register(new Room(code || this.newCode(), playable(), undefined, log, keep));
+    const room = this.register(new Room(code, playable(), undefined, log, keep));
     this.creator.set(room, ip);
     log('info', 'room.open', { room: room.code, who: who(ip), rooms: this.size });
+    prepare?.(room);
     return { room, created: true };
   }
 
@@ -147,7 +204,10 @@ export class RoomManager {
 
   private close(room: Room, reason: string) {
     if (this.options.monitoring) room.abandoned(reason);
-    if (this.get(room.code) === room) this.rooms.delete(room.code);
+    if (this.get(room.code) === room) {
+      this.rooms.delete(room.code);
+      if (!room.playlist) this.options.directory?.release(room.code);
+    }
     this.creator.delete(room);
     this.options.monitoring?.close(room);
     for (const s of room.spectators) s.close();
@@ -182,7 +242,8 @@ export class RoomManager {
     for (const s of saved) {
       try {
         const games = s.unlocked?.length && locked ? [...playable(), ...locked.games] : playable();
-        this.register(Room.restore(s, games, undefined, log, keep));
+        const room = this.register(Room.restore(s, games, undefined, log, keep));
+        this.options.directory?.adopt(room.code);
       } catch (e) {
         log('error', 'room.restore.failed', { room: s.code, ...errorOf(e) });
       }

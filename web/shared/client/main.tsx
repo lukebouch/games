@@ -4,7 +4,7 @@ import './touch.ts'; // says whether a finger is used, before any game has loade
 import { render, type ComponentChild } from 'preact';
 import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
-import { ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
+import { CODE, ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Restarting, Update, refresh, reloadNow } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
@@ -52,7 +52,9 @@ catchAll();
 const now = () => performance.now() / 1000;
 const s = new Session(
   {
-    open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
+    // Which room, so that Cloudflare can tell which server has it (web/edge). Who they are is only said once connected.
+    open: () =>
+      new WebSocket(`${location.origin.replace(/^http/, 'ws')}/ws${CODE.test(s.code) ? `?room=${s.code}` : ''}`),
     now,
     later: (run, ms) => void setTimeout(run, ms),
     tokens,

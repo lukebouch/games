@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { prepare } from './publish.ts';
+import { namespace } from './storage.ts';
 import worker from './worker.ts';
 
 const env = {
@@ -137,4 +138,66 @@ test('only what visitors may have is uploaded', () => {
   } finally {
     rmSync(top, { recursive: true });
   }
+});
+
+test('a connection says which server the coordinator chose, and goes through whatever becomes of that', async t => {
+  const asked = origin(t);
+  const COORDINATOR = namespace();
+  const on = { ...env, COORDINATOR, COORDINATOR_KEY: 'k3y', SERVER_ID: 'main' };
+  const headers = { upgrade: 'websocket', 'x-bonus-room-server': 'forged', 'x-bonus-room-epoch': '99' };
+  const assigned = async (path: string, e: Parameters<typeof worker.fetch>[1]) => {
+    await ask(path, { headers }, e);
+    const got = asked.pop()!.headers;
+    return [got.get('x-bonus-room-server'), got.get('x-bonus-room-epoch')];
+  };
+  const none = [null, null];
+  assert.deepEqual(await assigned('/ws?room=ABC', on), none, 'nobody has registered');
+  const load = { rooms: 0, capacity: 9, players: 0 };
+  const report = { server: 'main', boot: 'b', seq: 1, started: 1, draining: false, stopping: false, rooms: [], load };
+  const say = (body: object, key = 'k3y', what = 'report', e: Parameters<typeof worker.fetch>[1] = on) =>
+    ask(
+      `/coordinator/${what}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: { authorization: `Bearer ${key}` },
+      },
+      e,
+    );
+  // Only with the key, which is for that one server.
+  assert.equal((await say(report, 'guess')).status, 404);
+  assert.equal((await ask('/coordinator/report', {}, on)).status, 404);
+  assert.equal((await say(report, 'k3y', 'route')).status, 404);
+  assert.equal((await say(report, '', 'report', env)).status, 404);
+  assert.equal((await say(report, 'undefined', 'report', { ...on, COORDINATOR_KEY: undefined })).status, 404);
+  assert.equal((await say({ ...report, server: 'other' })).status, 403);
+  assert.deepEqual(await assigned('/ws', on), none);
+  assert.deepEqual(await (await say(report)).json(), { ok: true, epoch: 1, conflicts: [] });
+  for (const path of ['/ws?room=ABC', '/ws', '/', '/ws?room=%22%3B'])
+    assert.deepEqual(await assigned(path, on), ['main', '1'], path);
+  assert.deepEqual(await assigned('/ws', { ...on, COORDINATOR_KEY: '' }), none, 'turned off');
+  assert.deepEqual(await assigned('/ws', { ...on, SERVER_ID: 'other' }), none, 'one it doesn’t know');
+  const broken = (fetch: () => Promise<Response>) => ({ ...on, COORDINATOR: { getByName: () => ({ fetch }) } });
+  assert.deepEqual(
+    await assigned(
+      '/ws',
+      broken(() => Promise.reject(new Error('overloaded'))),
+    ),
+    none,
+  );
+  assert.deepEqual(
+    await assigned(
+      '/ws',
+      broken(async () => new Response('no', { status: 500 })),
+    ),
+    none,
+  );
+  assert.deepEqual(
+    await assigned(
+      '/ws',
+      broken(() => new Promise(() => {})),
+    ),
+    none,
+    'it doesn’t wait for long',
+  );
 });

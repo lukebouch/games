@@ -4,5 +4,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /edge
 COPY package.json package-lock.json ./
 RUN npm ci && npm cache clean --force
-COPY publish.ts worker.ts wrangler.jsonc _headers ./
+COPY publish.ts worker.ts coordinator.ts wrangler.jsonc _headers ./
 ENTRYPOINT ["node", "publish.ts"]

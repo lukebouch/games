@@ -14,6 +14,11 @@ services:
       # EDGE_SECRET, from .env. Without one, that hostname answers nobody.
       ORIGIN_HOST: games-origin.lukebouch.com
       EDGE_SECRET: "${EDGE_SECRET:-}"
+      # The coordinator behind the same Worker, which keeps the directory of rooms and servers. COORDINATOR_KEY, from .env,
+      # turns it on. SERVER_ID is the one in web/edge/wrangler.jsonc. No other server may run with the same two.
+      COORDINATOR_URL: https://games.lukebouch.com/coordinator
+      COORDINATOR_KEY: "${COORDINATOR_KEY:-}"
+      SERVER_ID: main
       LOG_DIR: /app/logs
       RELEASES_DIR: /app/releases
       # The password for /admin, from .env beside this file. Without one there is no admin page.

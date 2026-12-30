@@ -24,10 +24,13 @@ export type Job = {
   country: ReturnType<typeof countryOf>;
 };
 
-/** The smallest power of two from `least` up that holds `vertices`, but no more than a million. */
+/**
+ * The smallest power of two from `least` up that holds `vertices`, but no more than 4 million. Room that is never used
+ * costs nothing, while a mesh that outgrows its room leaves it behind for the page to tidy up.
+ */
 export function roomFor(vertices: number, least: number) {
   let room = least;
-  while (room < vertices && room < 1 << 20) room <<= 1;
+  while (room < vertices && room < 1 << 22) room <<= 1;
   return room;
 }
 

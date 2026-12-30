@@ -1,7 +1,7 @@
 // The ways about a map as a graph: standing places on a grid, and the ways between them.
 import { HALF, STEP_UP } from '../numbers.ts';
 import type { Base, Ladder, World } from '../world.ts';
-import { NARROW, type Ids } from './arrays.ts';
+import { grown, NARROW, type Ids } from './arrays.ts';
 import { DUCK, KIND, levelOf, overOf, type KeptWays } from './sets.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
@@ -142,7 +142,8 @@ export class Nav {
    */
   over(world: World, floors: readonly number[]): Nav {
     const { yi, heights, wet, off } = this;
-    const most = heights.length + floors.length;
+    const all = grown(heights, heights.length + floors.length);
+    all.set(floors, heights.length);
     return new Nav(
       {
         ...this.made,
@@ -150,8 +151,8 @@ export class Nav {
         off: off.slice(),
         ...(floors.length && {
           wet: wet.slice(),
-          yi: most > NARROW ? new Int32Array(yi) : yi.slice(),
-          heights: Float64Array.of(...heights, ...floors),
+          yi: all.length > NARROW ? new Int32Array(yi) : yi.slice(),
+          heights: all,
         }),
       },
       this,

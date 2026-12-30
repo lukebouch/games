@@ -1,7 +1,7 @@
 // How the controls take what is carried, by a page that is only as much of one as they ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRENADE, MACHINE, PISTOL } from './rules.ts';
+import { GRENADE, MACHINE, PISTOL, RIFLE, THERMAL } from './rules.ts';
 import { MELEE, itemOf } from './protocol.ts';
 
 /** A page and a mouse it has caught, with a controller that is held by `pad`. */
@@ -81,6 +81,42 @@ function controls() {
     },
   };
 }
+test('the wheel skips empty slots, wraps both ways and leaves night lights to Alt + wheel', () => {
+  const { input, done } = controls();
+  input.choosing = false;
+  input.own(MACHINE);
+  input.carry(2, 0);
+  let at = 1000;
+  const wheel = (n: number, altKey = false) => {
+    page.dispatchEvent(
+      event('wheel', { deltaX: 0, deltaY: n * 100, wheelDeltaY: -120 * n, deltaMode: 0, altKey }, (at += 12)),
+    );
+    return itemOf(input.tick(1 / 60));
+  };
+  assert.equal(wheel(1), GRENADE);
+  assert.equal(wheel(1), MACHINE);
+  input.night = true;
+  assert.equal(wheel(-1), THERMAL);
+  assert.equal(wheel(2), GRENADE);
+  assert.equal(input.light, false);
+  assert.equal(wheel(1, true), GRENADE);
+  assert.equal(input.light, true);
+  input.openMenu();
+  assert.equal(wheel(1), GRENADE);
+  done();
+});
+
+test('scrolling over the gun cards changes the choice without closing them', () => {
+  const { input, done } = controls();
+  input.own(MACHINE);
+  input.openPick();
+  page.dispatchEvent(event('wheel', { deltaX: 0, deltaY: 100, deltaMode: 0 }, 1000));
+  assert.equal(input.gun, RIFLE);
+  assert.equal(input.picking, true);
+  page.dispatchEvent(event('wheel', { deltaX: 0, deltaY: -100, deltaMode: 0 }, 1012));
+  assert.equal(input.gun, MACHINE);
+  done();
+});
 test('a controller opens and closes the map with its View button, once a press', () => {
   const { input, done } = controls();
   const was = input.prefs.map;

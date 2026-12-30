@@ -323,6 +323,10 @@ export class Hud {
     panels.bar.show(
       mine
         ? {
+            color: colorOf(me),
+            ammo: s.ammo,
+            reloading: s.reload > 0,
+            hopper: s.hopper,
             slots: slotsOf(own.kit ?? { grenades: 0, sentries: 0 }, s.gun, s.item, s.light !== null),
             bucket: { brush: s.settings.melee === 1, full: s.bucket, key: device() === 'pad' ? 'RS' : 'X' },
             light: s.light,
@@ -361,7 +365,21 @@ function keyOf(s: State) {
   const watch = s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : '';
   const pick = s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : '';
   const flags = [s.alive, s.bucket, device() === 'pad', s.scores, s.safe, s.lift, s.auto].map(Number);
-  return [s.gun, s.item, flags, s.coaster, s.light, s.change, s.bare, s.lesson, s.watching, watch, pick].join('|');
+  return [
+    s.gun,
+    s.item,
+    s.ammo,
+    s.reload > 0,
+    flags,
+    s.coaster,
+    s.light,
+    s.change,
+    s.bare,
+    s.lesson,
+    s.watching,
+    watch,
+    pick,
+  ].join('|');
 }
 /** What to tell them to press, the most pressing first. */
 const askOf = (s: State) =>

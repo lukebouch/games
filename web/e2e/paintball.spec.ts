@@ -76,8 +76,17 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await expect(g.page.getByText('Press E to change your gun')).toBeVisible();
   expect(await g.page.evaluate(() => JSON.parse(localStorage.getItem('paintball:learned')!))).toContain('move');
   await expect(cards).toBeHidden();
+  const held = g.page.locator('.pb-bar .on b');
+  await expect(held).toHaveText('Sniper');
+  await g.page.mouse.wheel(0, 100);
+  await expect(held).toHaveText('Grenade');
+  await g.page.mouse.wheel(0, -100);
+  await expect(held).toHaveText('Sniper');
+  await g.page.screenshot({ path: test.info().outputPath('hotbar.png') });
   await g.page.keyboard.press('KeyE');
   await expect(cards).toBeVisible();
+  await g.page.mouse.wheel(0, -100);
+  await expect(cards.locator('.on b')).toHaveText('Rifle');
   await g.page.keyboard.press('Digit3');
   await told(g, () => g.last?.own.me?.gun === 2, 'the server gave them the Pistol');
   await expect(cards).toBeHidden();

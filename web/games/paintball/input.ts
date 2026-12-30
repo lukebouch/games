@@ -279,7 +279,7 @@ export class Input extends Controls<Item, Gun, Prefs> {
   set night(on: boolean) {
     this.stock[THERMAL] = +on;
   }
-  /** Looking down a gun, where the gun's light is the one that T and the wheel work. */
+  /** Looking down a gun, where the gun's light is the one that T and Alt + wheel work. */
   private get scoped() {
     return this.zoom && isGun(this.item);
   }
@@ -287,21 +287,20 @@ export class Input extends Controls<Item, Gun, Prefs> {
   private get sniping() {
     return this.zoom && this.item === SNIPER;
   }
+  protected get scrollWhileBusy() {
+    return this.picking && this.choosing && !this.menu;
+  }
+  protected scroll(steps: number, e: WheelEvent) {
+    if (this.command.source) return;
+    if (this.picking) {
+      const count = GUNS.length;
+      this.pick(((this.gun + (steps % count) + count) % count) as Gun);
+    } else if (this.night && e.altKey) {
+      this.dial += this.prefs.wheelUp ? -steps : steps;
+    } else super.scroll(steps, e);
+  }
   /**
-   * At night the wheel makes the light in use brighter or dimmer, scrolling down for brighter unless they chose up: a
-   * notch a step, or a good push on a trackpad.
-   */
-  protected get wheelWorks() {
-    return this.night;
-  }
-  protected wheelTurned(dy: number) {
-    this.padPushed(Math.sign(dy));
-  }
-  protected padPushed(steps: number) {
-    this.dial += this.prefs.wheelUp ? -steps : steps;
-  }
-  /**
-   * T turns the light in use on or off, and the wheel goes from off through each brightness, so a light turns off below
+   * T turns the light in use on or off, and Alt + wheel goes from off through each brightness, so a light turns off below
    * the dimmest and on at the dimmest from off. Looking down a gun, both work the gun's light, which is off unless they
    * turned it on the last time they did, and the flashlight stays as it was.
    */

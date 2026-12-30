@@ -2,7 +2,6 @@
 import { Controls, type Reading, type Use, type Zones } from '../../../engine/screen/controls.ts';
 import { KEYS } from '../../../engine/screen/keys.ts';
 import { LOOK, lookPrefs, type LookPrefs } from '../../../engine/screen/prefs.ts';
-import { WheelKind } from '../../../engine/wheel.ts';
 import type { Pad } from '../../../shared/client/pad.ts';
 import { touchButton } from '../../../shared/client/touch.ts';
 import { preference } from '../../../kit/input/store.ts';
@@ -11,9 +10,6 @@ import { GADGET, TOSS, holding } from '../fight/messages.ts';
 import { PISTOL, RPG, type Gun, type Item } from '../fight/numbers.ts';
 import { PREFS } from './saved.ts';
 
-const MAC = /Mac/.test(navigator.platform);
-/** Milliseconds between one slot and the next while a trackpad scrolls, as its scrolling comes in a stream. */
-const SCROLL_REST = 250;
 const prefs = preference<LookPrefs>(PREFS, LOOK, lookPrefs);
 
 export class Input extends Controls<Item, Gun, LookPrefs> {
@@ -38,8 +34,6 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
   viewing: (() => boolean) | null = null;
   private gadgetTouched: () => boolean;
   private gadgetHeld = false;
-  /** When a trackpad last changed what is in hand. */
-  private rolled = 0;
 
   constructor(
     canvas: HTMLElement,
@@ -94,17 +88,6 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
 
   // ---- what they press ----
 
-  /** The wheel goes through what they carry: one for every notch, however fast they come. */
-  protected wheelTurned(dy: number, e: WheelEvent) {
-    const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    for (let n = WheelKind.notches((sideways ? {} : e) as { wheelDeltaY?: number }, MAC); n > 0; n--)
-      this.swap(dy > 0 ? 1 : -1);
-  }
-  protected padPushed(pushes: number, e: WheelEvent) {
-    if (e.timeStamp - this.rolled <= SCROLL_REST) return;
-    this.rolled = e.timeStamp;
-    this.swap(pushes > 0 ? 1 : -1);
-  }
   protected get bumperFires() {
     return !this.gadget;
   }

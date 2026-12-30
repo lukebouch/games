@@ -26,6 +26,8 @@ const STICK_SPOT = 450;
 const SENS_STEP = 0.1;
 /** Pixels of scrolling on a trackpad that count as a push. */
 const PUSH = 60;
+/** Minimum time between slots during a continuous trackpad gesture. */
+const SCROLL_REST = 250;
 
 /** What the item in hand does: a gun, something to look through, something thrown or placed, or a gun fired from the map. */
 export type Use = 'gun' | 'glass' | 'thing' | 'mapped';
@@ -98,6 +100,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   private wasTouched = { duck: false, zoom: false, drop: false };
   /** How far a trackpad has scrolled toward a push. */
   private spun = 0;
+  private rolled = -Infinity;
   /** Zoomed in by a press, until the next, rather than for as long as it is held. */
   private zoomed = false;
   private sighting = false;
@@ -166,8 +169,8 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   protected get bumperFires() {
     return true;
   }
-  protected get wheelWorks() {
-    return true;
+  protected get scrollWhileBusy() {
+    return false;
   }
   /** The mouse was let go by something other than us, or caught again. */
   protected lost() {
@@ -189,9 +192,10 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   protected steers(_pad: Pad | null) {
     return false;
   }
-  /** One turn of a mouse's wheel, `dy` below 0 for up, or a push or more on a trackpad. */
-  protected abstract wheelTurned(dy: number, e: WheelEvent): void;
-  protected abstract padPushed(pushes: number, e: WheelEvent): void;
+  /** One step per wheel notch, or one per deliberate trackpad push. */
+  protected scroll(steps: number, _e: WheelEvent) {
+    for (let n = Math.abs(steps); n > 0; n--) this.swap(steps > 0 ? 1 : -1);
+  }
   /** Takes what the keys, a controller and the screen say about the game's own controls. */
   protected readKeys(_r: Reading, _held: (name: string) => boolean) {}
   protected readPad(_r: Reading, _pad: Pad) {}
@@ -255,9 +259,9 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     document.addEventListener(
       'wheel',
       e => {
-        if (!plays(e)) return;
+        if (!this.scrollWhileBusy && !plays(e)) return;
         e.preventDefault();
-        if (this.active && this.wheelWorks) this.scrolled(e);
+        if (this.active || this.scrollWhileBusy) this.scrolled(e);
       },
       { passive: false, signal },
     );
@@ -275,9 +279,11 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
           wheelDeltaY: (e as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX,
         }
       : e;
+    if (!dy) return;
     if (this.wheels.mouse(upright)) {
       this.spun = 0;
-      this.wheelTurned(dy, e);
+      const count = WheelKind.notches(upright as { wheelDeltaY?: number }, /Mac/.test(navigator.platform));
+      this.scroll(Math.sign(dy) * count, e);
       return;
     }
     if (Math.sign(this.spun) !== Math.sign(dy)) this.spun = 0;
@@ -285,7 +291,9 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     const pushes = Math.trunc(this.spun / PUSH);
     if (!pushes) return;
     this.spun = 0;
-    this.padPushed(pushes, e);
+    if (e.timeStamp - this.rolled <= SCROLL_REST) return;
+    this.rolled = e.timeStamp;
+    this.scroll(Math.sign(pushes), e);
   }
   private listenToKeys(signal: AbortSignal) {
     addEventListener(

@@ -1,5 +1,6 @@
 // The bar of what they carry, with their light, and how far they are from their next rank.
 import { h } from '../../kit/ui/parts.ts';
+import { paintIcon } from './hud-icons.ts';
 import { GRENADE, ITEMS, RANK_POINTS, REWARD_POINTS, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 
 /** `n` is how many there are, for what runs out. */
@@ -8,6 +9,10 @@ type Slot = { item: Item; key: number; name: string; n: number | null; on: boole
 type Rank = { n: number; points: number };
 /** `light` is whether theirs is on, or null by day. */
 export type Bar = {
+  color: string;
+  ammo: number;
+  reloading: boolean;
+  hopper: number;
   /** Whether their bucket is full, and what throws it. */
   bucket: { brush: boolean; full: boolean; key: string };
   slots: Slot[];
@@ -15,29 +20,55 @@ export type Bar = {
   rank: Rank | null;
 };
 
+const picture = (item: Parameters<typeof paintIcon>[1], color: string) =>
+  h('canvas', {
+    width: 160,
+    height: 160,
+    'aria-hidden': 'true',
+    ref: (e: HTMLCanvasElement | null) => paintIcon(e, item, color),
+  });
+
 /** `use` is told which item, or the light, was tapped. */
 export const drawBar = (use: (i: Item | 'light') => void) => (m: Bar) => [
   m.slots.map((s, i) =>
     h(
       'div',
-      { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) },
+      {
+        key: i,
+        'aria-label': s.name,
+        class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`,
+        onPointerDown: () => use(s.item),
+      },
+      i === 0 && m.ammo > 0 && h('i', { style: { height: `${(100 * m.ammo) / m.hopper}%` } }),
+      picture(s.item, m.color),
       h('kbd', null, s.key),
-      s.name,
-      s.n ? h('b', null, `×${s.n}`) : null,
+      h('b', null, s.name),
+      i === 0
+        ? h('small', { class: m.ammo <= m.hopper / 5 || m.reloading ? 'low' : '' }, m.reloading ? '…' : m.ammo)
+        : s.n !== null && h('em', null, `×${s.n}`),
     ),
   ),
   h(
     'div',
-    { key: 'bucket', class: `bucket${m.bucket.full ? '' : ' none'}` },
+    {
+      key: 'bucket',
+      'aria-label': m.bucket.brush ? 'Brush' : 'Bucket',
+      class: `bucket${m.bucket.full ? '' : ' none'}`,
+    },
     h('kbd', null, m.bucket.key),
-    m.bucket.brush ? 'Brush' : 'Bucket',
+    picture(m.bucket.brush ? 'brush' : 'bucket', m.color),
   ),
   m.light !== null &&
     h(
       'div',
-      { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') },
+      {
+        key: 'light',
+        'aria-label': m.light ? 'Light on' : 'Light off',
+        class: m.light ? 'lit' : '',
+        onPointerDown: () => use('light'),
+      },
       h('kbd', null, 'T'),
-      m.light ? 'Light on' : 'Light off',
+      picture('light', m.color),
     ),
   m.rank && h(Progress, { key: 'rank', ...m.rank }),
 ];

@@ -5,7 +5,9 @@ import { Kit } from '../../../engine/kit.ts';
 import { pieceOf } from '../pieces/index.ts';
 import type { Surroundings } from '../../../engine/surroundings.ts';
 import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../../engine/world.ts';
+import { ebb, FALL, tidalWater } from '../events/keys.ts';
 import { island } from '../island.ts';
+import { PARROT } from '../maps.ts';
 import type { Dweller, Now } from './life-dwellers.ts';
 import { LENGTH, partsOf, type FishKind } from './life-fish.ts';
 import { STEPS, WIDE, along, depthAt, free, roofed, round } from './life-paths.ts';
@@ -329,6 +331,39 @@ test('a ray goes round whoever is in its way, and never into the sand to do it',
 test('there is nobody where the sea is shallow or there is none', () => {
   const w = island();
   assert.equal(patch(w, 0, -1).length, 0);
+});
+
+test('swimmers clear Pearl Grotto at low tide and come back when the water returns', () => {
+  const sea = island(PARROT);
+  const w = { ...sea, under: sea, ...tidalWater(sea) };
+  const field = {
+    cam: { position: new Vector3(159, -2, -75) },
+    stage: new Scene(),
+    under: false,
+    light() {},
+    inView: (x: number, _: number, z: number) => Math.hypot(x - 161, z + 79) < 5.5,
+  };
+  let t = 0;
+  const shown = showLife({
+    field,
+    world: () => w,
+    view: () => null,
+    me: () => null,
+    now: () => t,
+  } as never) as ReturnType<typeof showLife> & { count(): { solid: number; soft: number; fish: number } };
+  const inside = (offset: number) => {
+    ebb(w, offset);
+    for (let i = 0; i < 240; i++) {
+      t += 1 / 60;
+      shown.frame!(1 / 60, 0, 0);
+    }
+    shown.draw!(t, null as never, () => undefined);
+    const { solid, soft, fish } = shown.count();
+    return solid + soft + fish;
+  };
+  assert.ok(inside(0) > 0);
+  assert.equal(inside(-FALL), 0);
+  assert.ok(inside(0) > 0);
 });
 
 test('dolphins leap beside the boat, wherever it is looked at from', () => {

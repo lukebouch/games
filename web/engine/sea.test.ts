@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DataTexture, PerspectiveCamera } from 'three';
+import { Color, DataTexture, Mesh, PerspectiveCamera } from 'three';
+import { Parts } from './field/parts.ts';
+import { Waters } from './field/waters.ts';
 import { bake, isSea, seaLevel, type Baked } from './bake.ts';
 import { Kit } from './kit.ts';
 import { ABOVE, apart, BELOW, CEILING, CROSSING, curtain, FOOT, SEA, SEA_WHERE, Sea, sea, surfaceAt } from './sea.ts';
@@ -97,6 +99,61 @@ test('the camera is under water below the swell, and not in a dry room down ther
   }
   assert.equal(sea.mode.value, ABOVE);
   assert.ok(sea.level.value < -1e6);
+});
+
+test('the falling tide moves the near and far sea together, leaves ponds and hands off to a wave', () => {
+  const w = pit(true);
+  w.water.push({ x0: 10, x1: 14, z0: 10, z1: 14, y: 2 });
+  const parts = new Parts();
+  const waters = new Waters(new Color());
+  const far = new Mesh();
+  const cam = new PerspectiveCamera();
+  const map = new DataTexture(new Uint8Array(4), 1, 1);
+  const was = sea.on;
+  try {
+    waters.flood(w);
+    waters.fill(w, parts);
+    waters.beyond(far, false);
+    const pond = waters.at(2)!;
+    const ocean = waters.at(-0.6)!;
+    const near = ocean.meshes[0];
+    const geometry = near.geometry;
+    const s = waters.sea!;
+    cam.position.set(5, -2, 5);
+    s.look(cam, 0);
+    assert.ok(s.under);
+    for (const offset of [-1, -2.75, -1.5, -2.75]) {
+      waters.tide(offset);
+      assert.equal(ocean.y, s.level + offset);
+      assert.equal(near.geometry, geometry);
+      assert.equal(near.position.y, offset);
+      assert.equal(far.position.y, offset);
+      assert.equal(waters.moving!.rise(5, 5), offset);
+      assert.equal(pond.y, 2);
+      assert.equal(pond.meshes[0].position.y, 0);
+    }
+    s.look(cam, 0);
+    assert.ok(!s.under);
+    assert.equal(sea.level.value, -3.35);
+    const wave = { map, x: -16, z: -16, w: 32, d: 32, high: 5, top: () => 3, rise: () => 3.6 };
+    waters.move(s.level, wave, parts);
+    assert.equal(waters.moving, wave);
+    assert.equal(near.position.y, 0);
+    assert.equal(far.position.y, 0);
+    assert.equal(sea.level.value, s.level);
+    assert.equal(sea.uniforms.seaHigh.value, wave.high);
+    waters.move(s.level, null, parts);
+    assert.equal(waters.moving, null);
+    s.look(cam, 0);
+    assert.ok(s.under);
+  } finally {
+    waters.ebb();
+    for (const m of waters.empty()) m.dispose();
+    waters.plain.dispose();
+    for (const m of [...parts.water, far]) m.geometry.dispose();
+    map.dispose();
+    sea.on = was;
+  }
 });
 
 test('while a game moves the sea, the camera is under water by where that says it is, and afterwards by where it always lies', () => {

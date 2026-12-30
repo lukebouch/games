@@ -33,12 +33,14 @@ const beds = new WeakMap<World['terrain'], Bed>();
 export function bedOf(w: World): Bed {
   const had = beds.get(w.terrain);
   if (had) return had;
-  const sea = seaOf(w);
+  // Forecasts can start during low tide. Cache the island at rest, even on that first visit.
+  const stillWorld = w.under ?? w;
+  const sea = seaOf(stillWorld);
   const nx = (w.w + 2 * ROOM) / CELL;
   const nz = (w.d + 2 * ROOM) / CELL;
   const high = new Float64Array(nx * nz);
   const rough = new Float64Array(nx * nz);
-  const top = withWaters(w, sea);
+  const top = withWaters(stillWorld, sea);
   for (let k = 0; k < nz; k++) {
     for (let i = 0; i < nx; i++) {
       let sum = 0;

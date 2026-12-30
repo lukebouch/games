@@ -2,6 +2,7 @@
 // way.
 import { TICK } from '../../../shared/protocol.ts';
 import type { World } from '../../../engine/world.ts';
+import { firstWeather } from '../events/islands.ts';
 import type { Player } from '../fight/players.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import type { Surface, Tide } from '../sea/surface.ts';
@@ -131,7 +132,7 @@ class Coming implements Wave {
     const between = ([a, b]: readonly [number, number]) => a + host.rnd() * (b - a);
     const all = host.played + host.left;
     // Where there is a twister, that comes first instead.
-    if (!isFirst(this.world)) plan.push(all * between(FIRST));
+    if (!isFirst(this.world)) plan.push(firstWeather(this.world, all, FIRST, host.rnd()));
     if (all >= LONG_ONE && host.rnd() < AGAIN) plan.push(all * between(SECOND));
   }
 

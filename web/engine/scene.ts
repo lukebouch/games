@@ -384,6 +384,11 @@ export class Field {
     this.waters.move(y, flow, this.site.parts);
   }
 
+  /** Lowers the entire sea by a uniform offset, leaving ponds and rivers at their own levels. */
+  tide(offset: number) {
+    this.waters.tide(offset);
+  }
+
   /**
    * The sky and the air as they are now, in a world with heavens of its own, and how much of the paint out in the open
    * the rain has washed out, 0 to 1. Everything drawn from now on goes by it.
@@ -571,7 +576,7 @@ export class Field {
     const eye = this.cam.position;
     const time = seen.drift.value;
     seen.eye.value.copy(eye);
-    poseMovers(site.parts.moving, f, eye, this.waters.flow, (x, y, z, r) => this.inView(x, y, z, r));
+    poseMovers(site.parts.moving, f, eye, this.waters.moving, (x, y, z, r) => this.inView(x, y, z, r));
     wildlife.begin();
     smoke.begin();
     const lively = !f.low && !f.calm && !f.scoped && outlook.bareEyes;

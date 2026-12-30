@@ -4,6 +4,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { World } from '../../../engine/world.ts';
 import type { Player } from '../fight/players.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
+import { firstWeather } from '../events/islands.ts';
 import { chartOf } from '../chart.ts';
 import { ridesOf, type Cable } from '../rides/lines.ts';
 import { DAYS } from '../skies/days.ts';
@@ -126,7 +127,7 @@ class Storm implements Twisters {
     if (!this.undealt || host.played >= 1) return;
     this.undealt = false;
     const all = host.played + host.left;
-    this.due = turns === null ? all * (BEGINS[0] + host.rnd() * (BEGINS[1] - BEGINS[0])) : all - turns + AFTER;
+    this.due = turns === null ? firstWeather(this.world, all, BEGINS, host.rnd()) : all - turns + AFTER;
   }
 
   /** Looks at one more way it might go, once it is nearly due, and sends it the best way when it is. */

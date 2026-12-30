@@ -184,8 +184,8 @@ export type Geyser = {
   late: number;
 };
 /** Ticks that it rumbles for first, and that it spouts for. */
-const RUMBLE = 270;
-const GUSH = 290;
+export const RUMBLE = 270;
+export const GUSH = 290;
 const geyserOf = (m: Mark, n: number): Geyser => {
   const up = m.n ?? 50;
   const v = 10 + 0.2 * up;

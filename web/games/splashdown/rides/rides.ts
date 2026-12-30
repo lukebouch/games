@@ -102,6 +102,7 @@ function canGetIn(b: Jumper, { at }: Cannon) {
 function toldOf(rail: Exclude<Rail, { on: 'balloon' }>) {
   const { n, along, across } = placeOn(rail);
   const kind = ON.indexOf(rail.on);
+  if (rail.on === 'fair') return [kind, n, rail.start, 0];
   if (rail.on === 'zip') return [kind, n, round(along, 1e5), 0];
   if (rail.on === 'car') return [kind, n, round(along, 100), round(across, 100)];
   return [kind, n, rail.on === 'barrel' ? along : Math.min(along, LONGEST), 0];

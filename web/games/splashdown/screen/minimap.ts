@@ -20,6 +20,8 @@ export type Pin = {
   kind: 'spot' | 'crate' | 'cross' | 'line';
   /** What a spot is called, if it says. */
   name?: string;
+  /** A dig site in place of a diamond, still small enough to leave room for its name. */
+  cross?: boolean;
   /**
    * A line across the field, such as a railway, in metres, how wide it is drawn and, if it is broken, how. It lies under
    * everything else.
@@ -103,17 +105,24 @@ function drawSpot({ g, x, y }: Plan, p: Pin, k: number) {
   g.save();
   g.translate(x(p.x), y(p.z));
   g.scale(k, k);
-  g.beginPath();
-  g.moveTo(0, -7);
-  g.lineTo(6, 0);
-  g.lineTo(0, 7);
-  g.lineTo(-6, 0);
-  g.closePath();
-  g.fillStyle = p.c;
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeStyle = INK;
-  g.stroke();
+  if (p.cross) {
+    g.save();
+    g.scale(0.65, 0.65);
+    cross(g, p.c, INK);
+    g.restore();
+  } else {
+    g.beginPath();
+    g.moveTo(0, -7);
+    g.lineTo(6, 0);
+    g.lineTo(0, 7);
+    g.lineTo(-6, 0);
+    g.closePath();
+    g.fillStyle = p.c;
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = INK;
+    g.stroke();
+  }
   if (p.name) {
     g.font = '800 9px sans-serif';
     g.textAlign = 'center';
@@ -158,6 +167,10 @@ function drawCross({ g, u, x, y }: Plan, p: Pin) {
   g.save();
   g.translate(x(p.x), y(p.z));
   g.scale(u, u);
+  cross(g, p.c, CREAM);
+  g.restore();
+}
+function cross(g: CanvasRenderingContext2D, colour: string, outline: string) {
   g.lineCap = 'round';
   g.beginPath();
   g.moveTo(-7, -7);
@@ -165,10 +178,9 @@ function drawCross({ g, u, x, y }: Plan, p: Pin) {
   g.moveTo(7, -7);
   g.lineTo(-7, 7);
   g.lineWidth = 8;
-  g.strokeStyle = CREAM;
+  g.strokeStyle = outline;
   g.stroke();
   g.lineWidth = 4.5;
-  g.strokeStyle = p.c;
+  g.strokeStyle = colour;
   g.stroke();
-  g.restore();
 }

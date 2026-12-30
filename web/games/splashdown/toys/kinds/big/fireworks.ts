@@ -132,7 +132,7 @@ function climbing(r: Rig, q: Rocket, i: number, t: number) {
   }
 }
 /** Its burst, `a` seconds after it went off. */
-function burst(r: Rig, q: Rocket, i: number, a: number, s: Look) {
+function burst(r: Rig, q: Rocket, i: number, a: number, s: Pick<Look, 'i' | 'c'>) {
   const c = i % 3 ? PARTY[(i * 5 + s.i) % 8] : s.c;
   const c2 = PARTY[(i * 3 + 2) % 8];
   const open = 1 - Math.exp(-a * 3.2);
@@ -170,6 +170,16 @@ function burst(r: Rig, q: Rocket, i: number, a: number, s: Look) {
     const own = inner < 1 ? c2 : c;
     r.box(wide, wide * 1.5, wide, a < 0.12 ? WHITE : own, q.x + x * d, q.up + y * d - drop, q.z + z * d);
   }
+}
+
+/** A single shell, relative to its launch pad. The carnival sets off its own small display
+ * over the park, using the same shells as the fireworks toy. */
+export function shell(r: Rig, i: number, t: number) {
+  const q = rocket(i, 23);
+  q.x = q.z = 0;
+  if (t < 0 || t > q.climb + FADES) return;
+  if (t < q.climb) climbing(r, q, i, t);
+  else burst(r, q, i, t - q.climb, { i: 23, c: '#ffb145' });
 }
 
 export const fireworks: Kind = {

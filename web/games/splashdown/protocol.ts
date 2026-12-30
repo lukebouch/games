@@ -1,5 +1,6 @@
 // Everything the match tells browsers: the fight's messages, and what each part of the island adds to them.
 import type * as K from './fight/messages.ts';
+import type { Told as IslandEvent, Mine as Prizes } from './events/islands.ts';
 import type { Find, Kind } from './gear.ts';
 import type { Told as Soaks } from './soak/server.ts';
 import type { Told as Rescues } from './rescue/server.ts';
@@ -47,6 +48,7 @@ export type View = K.View &
   Chests &
   Drops &
   Wave &
+  IslandEvent &
   Tempest &
   Twist &
   Visitors &
@@ -95,6 +97,7 @@ export type View = K.View &
  */
 export type Own = K.Own &
   ParkOne &
+  Prizes &
   FolkOne &
   SteedOne &
   Foraging &

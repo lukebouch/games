@@ -4,12 +4,12 @@ import type { Rail } from './step.ts';
 /** How many numbers each has in Told.riders. */
 export const EACH = 5;
 /** What Told.riders calls each way of being carried. */
-export const ON = ['zip', 'car', 'barrel', 'shot', 'flung'] as const satisfies readonly Rail['on'][];
+export const ON = ['zip', 'car', 'barrel', 'shot', 'flung', 'fair'] as const satisfies readonly Rail['on'][];
 export type Told = {
   /**
    * Who is on something, EACH numbers each: their id, which of ON, its place as in step.ts Rail (twice that for a car,
-   * and one more for a line's second), then how far along a line they are and nothing, or where in a car, or ticks
-   * since the rest began and nothing.
+   * and one more for a line's second), then how far along a line they are and nothing, where in a car, the boarding tick of
+   * a carnival ride or ticks since the rest began and nothing.
    */
   riders: number[];
 };

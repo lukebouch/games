@@ -2,7 +2,7 @@
 // on the field. Only a world with deep water turns any of this on. All it needs of where the surface is comes from
 // `sea.level` and the swell (water.ts).
 import { isSea } from './bake.ts';
-import type { Bounds, World } from './world.ts';
+import { groundAt, type Bounds, type World } from './world.ts';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -305,6 +305,8 @@ export class Sea {
   /** What the bed is like all round by the fence, on average. */
   private readonly sand = new Color(0, 0, 0);
   private moving: Flow | null = null;
+  /** Uniform tide, in metres relative to the level of the baked water. */
+  offset = 0;
   constructor(w: World, level: number) {
     this.w = w;
     this.level = level;
@@ -331,6 +333,15 @@ export class Sea {
     u.seaHigh.value = f ? Math.max(f.high, this.level + 0.01) : this.level;
     if (f) u.seaMap.value.set(-f.x, -f.z, 1 / f.w, 1 / f.d);
     else u.seaMap.value.set(w / 2, d / 2, 1 / w, 1 / d);
+  }
+  /** A falling tide only translates the existing sea. It needs no new geometry or height texture. */
+  tide(offset: number) {
+    this.offset = offset;
+    uniforms.seaLevel.value = uniforms.seaHigh.value = this.level + offset;
+  }
+  /** What floats on the moving sea comes to rest on the bed in the shallows. */
+  rise(x: number, z: number) {
+    return Math.min(0, Math.max(this.offset, groundAt(this.w, x, z) - this.level));
   }
   private shoal() {
     const {
@@ -366,7 +377,7 @@ export class Sea {
     const { x, y, z } = cam.position;
     u.seaTime.value = time;
     u.seaEye.value.copy(cam.position);
-    const still = this.covers(x, z) ? this.level : null;
+    const still = this.covers(x, z) ? this.level + this.offset : null;
     const top = this.moving ? this.moving.top(x, z) : still;
     const over = top === null ? Infinity : y - top - swellAt(x, z, time);
     const dry = this.airs.some(a => x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1 && z > a.z0 && z < a.z1);

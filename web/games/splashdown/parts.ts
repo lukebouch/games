@@ -241,7 +241,7 @@ export type Stage = Omit<Given, 'me'> & {
   /** The colour someone wears. */
   colour(id: number): string;
   /**
-   * Warns everyone over the radio of something they have to get away from, and is for nothing else. It waits its turn,
+   * Announces island events and hazards over the radio. Each bulletin waits its turn,
    * though what is `urgent` cuts in.
    */
   news(words: string, urgent?: boolean): void;

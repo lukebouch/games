@@ -65,10 +65,11 @@ function drawBoil(n: Now, v: Vent) {
 }
 
 /** What comes out of the chimneys: black, thick at the bottom, and carried off a little as it goes up. */
-export function drawSmoke(n: Now, q: Place) {
+export function drawSmoke(n: Now, q: Place, level: number) {
   const { t, soft } = n;
   if (Math.hypot(q.x - n.x, q.y - n.y, q.z - n.z) > SMOKE || !n.inView(q.x, q.y + 2.5, q.z, 4)) return;
-  const high = min(5, -0.8 - q.y);
+  const high = min(5, level - 0.2 - q.y);
+  if (high <= 0) return;
   soft.light = DAY;
   for (let i = 0; i < PUFFS; i++) {
     const u = (t * 0.2 + i / PUFFS + Math.abs(q.x) * 0.37) % 1;

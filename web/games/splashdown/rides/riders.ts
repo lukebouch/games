@@ -134,6 +134,7 @@ export class Riders {
         if (from?.on === 'zip') zips.letGo(from, own);
         break;
       case 'car':
+      case 'fair':
       case 'balloon':
     }
   }
@@ -246,6 +247,7 @@ export class Riders {
   hang(id: number): Hang | null {
     const r = this.all.get(id);
     if (r?.on === 'zip') return this.sights.zips.hang(r, this.yawOf(id));
+    if (r?.on === 'fair') return { yaw: 0, pitch: 0, roll: 0, sit: true };
     if (r?.on === 'barrel') return this.sights.cannons.hangInside(r);
     if (r?.on === 'shot') return this.sights.cannons.hangShot(r);
     return null;

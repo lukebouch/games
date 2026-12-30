@@ -75,7 +75,7 @@ varying vec3 vChannel;`,
       '#include <begin_vertex>',
       `#include <begin_vertex>
 ${still ? '' : 'transformed.y += swell(position.xz) * channel.w;'}
-vWater = vec4(transformed, shallows);
+vWater = vec4(transformed + modelMatrix[3].xyz, shallows);
 vChannel = channel.xyz;`,
     );
 }

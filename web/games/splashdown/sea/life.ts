@@ -4,6 +4,7 @@ import { MeshLambertMaterial, type Fog } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { lit } from '../../../engine/shading.ts';
 import type { World } from '../../../engine/world.ts';
+import { ebb, FALL, tidalWater } from '../events/keys.ts';
 import type { Show, Spot, Stage } from '../parts.ts';
 import { Dolphins } from './life-dolphins.ts';
 import type { Dweller, Now } from './life-dwellers.ts';
@@ -48,7 +49,13 @@ class Sea {
   );
   private readonly motes: Motes;
   private readonly now: Now;
-  private readonly settling: Settling;
+  private readonly usual: Settling;
+  private low?: Settling;
+  private get settling() {
+    return this.low ?? this.usual;
+  }
+  private fall = 0;
+  private level = 0;
   private readonly noises: Noises;
   private readonly specks: Specks;
   private readonly giant: Giant;
@@ -69,7 +76,7 @@ class Sea {
     scene.add(this.solid.mesh, this.soft.mesh);
     this.motes = new Motes(scene, MOTES, 0.72);
     this.motes.mesh.renderOrder = 2;
-    this.settling = new Settling(w, this.homes);
+    this.usual = new Settling(w, this.homes);
     this.noises = new Noises(stage, this.homes, this.vents);
     this.specks = new Specks(w);
     this.giant = new Giant(w, stage);
@@ -98,7 +105,18 @@ class Sea {
     const { x, y, z } = field.cam.position;
     this.now.dt = Math.min(dt, 0.1);
     this.lamp -= dt;
+    const w = this.stage.world()!;
+    this.level = w.deeps![0].y;
+    this.fall = (w.under?.deeps?.[0]?.y ?? this.level) - this.level;
+    // Paths already chosen for high water can hang in the air over a dry sandbar or grotto.
+    // Find routes below the lowest tide just once, still trying only one per frame.
+    if (this.fall > 0 && !this.low) {
+      const low = { ...w, ...tidalWater(w) };
+      ebb(low, -FALL);
+      this.low = new Settling(low, this.homes);
+    } else if (this.fall <= 0) this.low = undefined;
     this.settling.step(dt, x, y, z);
+    for (const v of this.vents) v.top = this.level;
     this.under = this.settling.near && field.under;
     if (this.under) this.noises.step(dt, x, y, z);
   }
@@ -129,8 +147,12 @@ class Sea {
     const { now: n, under } = this;
     const far = (this.stage.field.stage.fog as Fog | null)?.far ?? CLEAR;
     this.lookWho(at);
-    this.drawDwellers(under ? far + 4 : THROUGH + 6);
-    for (const q of this.smokes) drawSmoke(n, q);
+    const see = under ? far + 4 : THROUGH + 6;
+    // Ease between the two sets of swimmers in the first few centimetres of the ebb.
+    const low = this.low ? Math.min(1, this.fall / 0.12) : 0;
+    if (low < 1) this.drawDwellers(see, this.usual, 1 - low);
+    if (this.low) this.drawDwellers(see, this.low, low);
+    for (const q of this.smokes) drawSmoke(n, q, this.level);
     if (!under) return;
     this.specks.draw(n);
     if (this.giant.draw(n, far)) this.noises.hushWhale(HUSH);
@@ -154,11 +176,11 @@ class Sea {
     n.many++;
   }
   /** Everyone who has settled anywhere within `see` metres. */
-  private drawDwellers(see: number) {
+  private drawDwellers(see: number, places: Settling, scale: number) {
     const { now: n } = this;
     let looked = this.lamp > 0;
     if (!looked) this.lamp = LAMP;
-    for (const q of this.settling.places()) {
+    for (const q of places.places()) {
       for (const d of q.all) {
         const off = Math.hypot(d.x - n.x, d.y - n.y, d.z - n.z) - d.r;
         const far = Math.min(d.far, see);
@@ -168,7 +190,7 @@ class Sea {
           looked = true;
           n.light(d.x, d.y, d.z, d.light);
         }
-        d.draw(n, Math.min(1, (far - Math.max(0, off)) / 6));
+        d.draw(n, scale * Math.min(1, (far - Math.max(0, off)) / 6));
       }
     }
   }
@@ -203,7 +225,7 @@ export const showLife: Show = stage => {
       if (w !== of) {
         of = w;
         sea?.dispose();
-        sea = w?.water.some(q => q.deep) ? new Sea(w, stage) : null;
+        sea = w?.deeps?.length ? new Sea(w, stage) : null;
       }
       sea?.frame(dt);
     },

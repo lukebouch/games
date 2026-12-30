@@ -7,6 +7,7 @@ import { band } from './band/server.ts';
 import { chests } from './chests/chests.ts';
 import { dress } from './dress/server.ts';
 import { statesOf } from './dress/deal.ts';
+import { signature } from './events/server.ts';
 import { drops } from './drops/server.ts';
 import { awards } from './finale/awards.ts';
 import type { Flight } from './flight.ts';
@@ -124,11 +125,12 @@ export function openIsland(host: Host, setting: Setting) {
     ...up.balloons.map(({ at }) => keepOff(at, 4)),
   ];
   const buried = hunt(host, setting.island, taken, locals);
+  const occasion = signature(host, world, setting.island);
   const parts: Part[] = [
     help,
     up,
     ...[locals, trains, herd, craft, lines, ...loot, ...shore, wild, surprise, guests, dressed, ...others, clothes],
-    ...[play, sky, guns, plants, ...storms, soak, tunes, buried],
+    ...[play, sky, guns, plants, ...storms, soak, tunes, buried, occasion],
   ];
   return {
     parts,

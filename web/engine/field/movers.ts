@@ -105,7 +105,7 @@ export function poseMovers(
   moving: readonly Mover[],
   { low, level, coasterTime }: Frame,
   eye: Vector3,
-  flow: Flow | null,
+  flow: Pick<Flow, 'rise'> | null,
   inView: (x: number, y: number, z: number, r: number) => boolean,
 ) {
   const farthest = low ? 28 : level === 'Medium' ? 55 : 95;

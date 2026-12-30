@@ -1,4 +1,4 @@
-// Ranger Radio: warns everyone of what they have to get away from. One thing at a time, so whatever comes meanwhile
+// Ranger Radio announces island events and hazards. One thing at a time, so whatever comes meanwhile
 // waits its turn, and none of it is told late.
 type Line = { words: string; urgent: boolean; at: number };
 /**

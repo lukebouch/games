@@ -1,4 +1,5 @@
 import {
+  Box3,
   type Frustum,
   Matrix4,
   type Mesh,
@@ -18,6 +19,7 @@ import { sees, type World } from './world.ts';
 
 type WaterPlane = { y: number; meshes: Mesh[] };
 const cell = new Sphere();
+const shifted = new Box3();
 
 /**
  * Only mirror a plane if a patch is in view and the eye can see some water. Test nearby cells individually, sampling
@@ -30,7 +32,7 @@ export function visibleWater(w: World, eye: PerspectiveCamera, frustum: Frustum,
   const zoom = eye.projectionMatrix.elements[5];
   for (const m of plane.meshes) {
     const g = m.geometry;
-    const box = g.boundingBox!;
+    const box = m.position.y ? shifted.copy(g.boundingBox!).translate(m.position) : g.boundingBox!;
     if (!m.visible || !frustum.intersectsBox(box)) continue;
     const distance = Math.max(height, box.distanceToPoint(eye.position));
     const index = g.index!;

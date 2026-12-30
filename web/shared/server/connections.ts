@@ -3,7 +3,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { INACTIVE, MAX_SIGNAL } from '../protocol.ts';
 import { signedInAs } from './adminLogin.ts';
 import { Connection, MOST } from './connection.ts';
-import { LIMITS, Window, visitor } from './limits.ts';
+import { LIMITS, Window, trespassing, visitor } from './limits.ts';
 import { who, type Log } from './log.ts';
 import type { Player, Room } from './room.ts';
 import type { RoomManager } from './rooms.ts';
@@ -49,7 +49,7 @@ export class Connections {
     this.server = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
     this.server.shouldHandle = req => {
       const path = req.url?.split('?')[0];
-      return path === '/ws' || path === '/'; // Pages loaded before the switch reconnect at /.
+      return (path === '/ws' || path === '/') && !trespassing(req); // Pages loaded before the switch reconnect at /.
     };
     this.server.on('connection', (ws, req) => this.admit(ws, req));
   }

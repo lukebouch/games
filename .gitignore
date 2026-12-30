@@ -2,6 +2,10 @@ node_modules
 dist
 logs
 .env
+.env.*
+.dev.vars*
+.wrangler
+web/edge/public
 music/*/dl
 music/*/out
 *.pdx

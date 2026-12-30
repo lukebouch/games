@@ -80,6 +80,10 @@ A server only follows the file with its own name, and refuses a page made for an
 - If the script was killed or `releases/` is damaged: `rm releases/live/*` makes the server show the page in its image within a second or so. `scripts/deploy.sh --full` then starts afresh.
 - Never edit files in `releases/<build>-<server>/`. Browsers keep hashed files for a year.
 
+### Cloudflare
+
+The page can be served by Cloudflare, with the game server behind it. This is off until it is set up in the dashboard. With `.env.edge` in the main checkout, `scripts/deploy.sh` also publishes the page there, just before the server shows it. [Rollout, checks and going back](docs/cloudflare.md).
+
 ## Updating browsers and servers
 
 The build ID identifies the files to fetch. The WebSocket protocol decides whether they can play together. Bump `PROTOCOL` in `web/shared/protocol.ts` whenever an old page and new server (or the reverse) could disagree about messages, inputs, view deltas, game rules, settings, levels or available games. Optional fields with safe defaults and cosmetic changes can keep the version. Keep the entry messages and update error readable across versions.

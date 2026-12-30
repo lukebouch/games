@@ -88,6 +88,18 @@ else if (has('cp')) {
   const [c, path] = a[1].split(':'), n = c === 'live' ? box().image : c.slice(5), dist = join(at, 'images', n, 'dist');
   if (a[2] === '-') process.exit(spawnSync('tar', ['-cf', '-', '-C', dist, 'release.json'], { stdio: ['ignore', 'inherit', 'ignore'] }).status);
   cpSync(dist, a[2], { recursive: true });
+} else if (has('build')) out('sha256:edge');
+else if (has('run')) {
+  // Cloudflare, as far as the container that talks to it goes. Its versions are in cloudflare/, and what visitors get in public.
+  const [what, which] = a.slice(a.indexOf('games-edge') + 1);
+  put('edge-calls', get('edge-calls') + what + '\\n');
+  if (existsSync(join(at, 'edge-' + what + '-fails'))) process.exit(1);
+  if (what === 'upload') {
+    const { build } = JSON.parse(readFileSync(join(a[a.indexOf('-v') + 1].split(':')[0], 'release.json'), 'utf8'));
+    const version = build.slice(0, 8) + '-0000-4000-8000-' + String(Date.now()).slice(-12);
+    mkdirSync(join(at, 'cloudflare'), { recursive: true }); put('cloudflare/' + version, build);
+    out('Uploading'); out(version);
+  } else put('public', 'HTTP/2 200\\nx-bonus-room-served: edge\\n\\n<meta name="build" content="' + get('cloudflare/' + which) + '">');
 } else { process.stderr.write('docker: ' + a.join(' ') + '\\n'); process.exit(64); }
 `;
 
@@ -116,7 +128,7 @@ async function setUp() {
   program('docker', DOCKER);
   program(
     'curl',
-    `#!/bin/sh\ncase "$*" in *games.lukebouch.com*) exit 0 ;; esac\nexec ${execFileSync('which', ['curl'], { encoding: 'utf8' }).trim()} "$@"\n`,
+    `#!/bin/sh\ncase "$*" in *games.lukebouch.com*) cat "$FAKE/public" 2>/dev/null; exit 0 ;; esac\nexec ${execFileSync('which', ['curl'], { encoding: 'utf8' }).trim()} "$@"\n`,
   ); // never the real site
   program('sleep', '#!/bin/sh\ncase "$1" in 1|5) set -- 0.2 ;; esac\nexec /bin/sleep "$1"\n');
   if (process.platform === 'darwin') {
@@ -153,9 +165,11 @@ async function setUp() {
   git(dev, 'remote', 'add', 'origin', origin);
   mkdirSync(join(dev, 'scripts'));
   mkdirSync(join(dev, 'releases'));
+  mkdirSync(join(dev, 'web/edge'), { recursive: true });
+  writeFileSync(join(dev, 'web/edge/worker.ts'), '');
   writeFileSync(join(dev, 'releases/.gitkeep'), '');
   cpSync(join(web, '../scripts/deploy.sh'), join(dev, 'scripts/deploy.sh'));
-  writeFileSync(join(dev, '.gitignore'), 'logs\nreleases/*\n!releases/.gitkeep\n');
+  writeFileSync(join(dev, '.gitignore'), 'logs\n.env.*\nreleases/*\n!releases/.gitkeep\n');
   let n = 0;
   /** A new commit on origin's main. */
   const push = ({ compose = 'a', ...src }: Src) => {
@@ -226,6 +240,9 @@ async function setUp() {
     play,
     port,
     at: (f: string) => read(join(repo, f)),
+    /** Which build visitors get from Cloudflare, and a file beside the made-up Docker's. */
+    edge: () => /content="(\w+)"/.exec(read(join(fake, 'public')))?.[1],
+    fake: (f: string) => join(fake, f),
     kept: () =>
       readdirSync(join(repo, 'releases'))
         .filter(f => f.includes('-'))
@@ -468,4 +485,60 @@ describe('scripts/deploy.sh', { concurrency: true }, () => {
       }
     },
   );
+
+  test('Cloudflare gets each page before the server, and goes back when the server does not follow', opts, async () => {
+    const t = await setUp();
+    const calls = () => readFileSync(t.fake('edge-calls'), 'utf8').trim().split('\n').length;
+    try {
+      t.push({ build: A, server: S });
+      t.clone();
+      assert.equal((await t.deploy()).code, 0);
+      assert.equal(t.edge(), undefined, 'not without .env.edge');
+      writeFileSync(join(t.repo, '.env.edge'), '');
+      let r = await t.deploy();
+      assert.match(r.out, /Nothing that is live changed/);
+      assert.deepEqual([r.code, t.edge()], [0, A], r.out);
+      r = await t.deploy();
+      assert.deepEqual([r.code, calls()], [0, 2], 'nor again when it is there already');
+
+      t.push({ build: B, server: S });
+      assert.equal((await t.deploy()).code, 0);
+      assert.deepEqual([t.edge(), (await t.status()).build], [B, B]);
+      // The server alone.
+      t.push({ build: B, server: T });
+      assert.equal((await t.deploy()).code, 0);
+      assert.equal(calls(), 4);
+
+      // Cloudflare doesn't take it, so nothing goes live.
+      for (const what of ['upload', 'activate']) {
+        writeFileSync(t.fake(`edge-${what}-fails`), '');
+        t.push({ build: C, server: S });
+        r = await t.deploy();
+        assert.equal(r.code, 1, r.out);
+        assert.deepEqual([t.edge(), (await t.status()).build, (await t.status()).server], [B, B, T]);
+        rmSync(t.fake(`edge-${what}-fails`));
+      }
+      // Cloudflare takes it, but the server doesn't start.
+      t.push({ build: C, server: S, broken: true });
+      r = await t.deploy();
+      assert.equal(r.code, 2, r.out);
+      assert.match(r.out, /Cloudflare shows the previous page again/);
+      assert.deepEqual([t.edge(), (await t.status()).build], [B, B]);
+
+      // Both back together.
+      t.push({ build: C, server: S });
+      assert.equal((await t.deploy()).code, 0);
+      assert.deepEqual([t.edge(), (await t.status()).server], [C, S]);
+      r = await t.deploy('--rollback', 'server');
+      assert.equal(r.code, 0, r.out);
+      assert.deepEqual([t.edge(), (await t.status()).build, (await t.status()).server], [B, B, T]);
+      t.push({ build: A, server: T });
+      assert.equal((await t.deploy()).code, 0);
+      assert.equal(t.edge(), A);
+      r = await t.deploy('--rollback', 'page');
+      assert.deepEqual([r.code, t.edge(), (await t.status()).build], [0, B, B], r.out);
+    } finally {
+      t.end();
+    }
+  });
 });

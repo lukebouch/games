@@ -64,28 +64,20 @@ test('spectators and TVs contribute to their current room, including live queues
   traffic.join(ws, a, p);
   traffic.join(fan, a);
   traffic.join(tv, a);
-  traffic.pong(ws); // unsolicited
   assert.equal(traffic.room(a).avgRttMs, null);
   for (const s of [ws, fan, tv]) {
-    traffic.ping(s);
     traffic.sent(s, 'view', false);
     traffic.received(s, Buffer.from('request'));
     traffic.resync(s);
   }
-  now = 20;
-  traffic.pong(ws);
-  now = 80;
-  traffic.pong(ws);
-  traffic.pong(tv);
+  traffic.answered(ws, 20);
+  traffic.answered(tv, 80);
   const all = traffic.room(a);
   const one = traffic.player(a, p);
   assert.deepEqual([all.queuedBytes, all.rttSamples, all.avgRttMs, all.maxRttMs], [15, 2, 50, 80]);
   assert.deepEqual([all.bytesOut, all.bytesIn, all.resyncRequests], [12, 21, 3]);
   assert.deepEqual([one.queuedBytes, one.rttMs, one.bytesOut, one.bytesIn, one.resyncRequests], [4, 20, 4, 7, 1]);
-  traffic.ping(tv);
   traffic.join(tv, b);
-  now += 50;
-  traffic.pong(tv);
   tv.bufferedAmount = 7;
   traffic.sent(tv, 'hello', false);
   traffic.leave(fan, true);
@@ -114,9 +106,8 @@ test('replacements and reconnects keep totals, while late callbacks cannot affec
   const back = socket(2);
   traffic.join(old, room, p);
   traffic.sent(old, 'first', false);
-  traffic.ping(old);
   traffic.join(current, room, p);
-  traffic.pong(old);
+  traffic.answered(old, 20);
   traffic.received(old, Buffer.from('late'));
   traffic.input(old);
   traffic.sent(old, 'late', false);
@@ -191,8 +182,7 @@ test('several slow checks cost one blocked view per connection per tick, and clo
   traffic.nextTick();
   traffic.blocked(ws);
   traffic.sent(ws, 'room', true);
-  traffic.ping(ws);
-  traffic.pong(ws);
+  traffic.answered(ws, 1);
   ws.readyState = 2;
   ws.bufferedAmount = 99;
   traffic.sent(ws, 'late', true);

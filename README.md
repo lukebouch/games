@@ -20,8 +20,28 @@ Multiplayer browser games that friends play together in a room. The server runs 
 - Docker: `docker compose up -d --build`. Set `HOST_BIND=0.0.0.0` to allow other computers (add `TRUST_PROXY=1` only if a proxy is the only way in), and `HOST_PORT` to change the port.
 - Deploy: run `scripts/deploy.sh`. See [Deploying](#deploying).
 - Voice goes directly between browsers. For those that can't reach each other, as on some shared networks, set `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` in `.env` (Cloudflare dashboard, Realtime > TURN Server) and Cloudflare relays it, still encrypted. The `voice` log lines show `relay` in `via` when it did.
-- Logs: the server writes one JSON object per line to `logs/YYYY-MM-DD.jsonl` (UTC) in the main checkout, keeps 14 days, and prints the same to `docker compose logs game`. Each line has `t`, `level` and `event`: `server.start`, `release.live` (a new page, on a server that carried on), `release.failed` (a page it wouldn't take), `crash`, `room.open`, `room.close`, `room.crash`, `match.start`, `match.end`, `message.failed`, `http.failed`, `refused`, `relay.ready`, `relay.failed`, `client.error` (from browsers) and `voice` (how each voice connection went, and microphones that failed). No names or addresses: `who` is a hash of the address that changes every restart. For example, `jq 'select(.level == "error")' logs/*.jsonl`. Over 60 of one event in a minute are only counted, in `dropped`.
+- Logs: the server writes one JSON object per line to `logs/YYYY-MM-DD.jsonl` (UTC) in the main checkout, keeps 14 days, and prints the same to `docker compose logs game`. Each line has `t`, `level` and `event`: `server.start`, `release.live` (a new page, on a server that carried on), `release.failed` (a page it wouldn't take), `crash`, `room.open`, `room.close`, `room.crash`, `match.start`, `match.end`, `message.failed`, `http.failed`, `worker.crash` (a thread and the rooms that were on it), `workers.ignored` (a `ROOM_WORKERS` that makes no sense), `refused`, `relay.ready`, `relay.failed`, `client.error` (from browsers) and `voice` (how each voice connection went, and microphones that failed). No names or addresses: `who` is a hash of the address that changes every restart. For example, `jq 'select(.level == "error")' logs/*.jsonl`. Over 60 of one event in a minute are only counted, in `dropped`.
 - Per-visitor connection and room limits are in `web/shared/server/limits.ts`.
+- In Docker, rooms run on 2 threads of their own. `ROOM_WORKERS` in `.env` changes that. See [Running rooms on more cores](#running-rooms-on-more-cores).
+
+## Running rooms on more cores
+
+`ROOM_WORKERS` (up to 16) starts that many threads for rooms, and leaves connections, room codes, limits, TVs, logs and `/admin` to the main one. There is still one process, one port and one set of room codes, and pages can't tell the difference.
+
+A new room goes to the thread with the fewest rooms and stays there until it closes. The one exception is a Quick Play group, which moves when the match it is best off in is on another thread. Each thread runs its own 60 ticks a second, so a heavy room slows only those that share its thread.
+
+| `.env` | Default | |
+| --- | --- | --- |
+| `ROOM_WORKERS` | `2` | Threads for rooms. `0` runs them on the main thread, as does leaving it out when the server is started without Docker. Anything that isn't a whole number from 0 to 16 is logged as `workers.ignored` and counts as `0` |
+| `GAME_HEAP_MB` | `1024` | JavaScript heap. The threads share it out evenly, but each gets at least 256 MB |
+| `GAME_MEMORY` | `4g` | What Docker lets the container use |
+
+- **How many**: leave a core for the main thread, so at most one fewer than the computer has.
+- **Memory**: threads share nothing, so each has its own copy of the games, about 75 MB, and of the navigation of every big Paintball map played on it, about 90 MB each. The defaults suit up to 2. For more, raise both, and watch the memory in `/admin`.
+- **When a thread breaks** or says nothing for 30 seconds, its rooms are lost, as they are when the whole server crashes without threads. The rest carry on, and a new thread takes its place. One that runs out of heap is normally stopped by itself too, but Node can't promise that: it may end the process, and Docker then starts it again.
+- **What it doesn't do**: split one room between cores, or move rooms once they are open. All messages still pass through the main thread.
+
+[Load testing](docs/load-testing.md) has `--room-workers` to compare them.
 
 ## Deploying
 

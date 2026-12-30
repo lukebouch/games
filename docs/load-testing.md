@@ -24,9 +24,11 @@ It can't be pointed at another server. Its server answers only this computer, on
    ```
 3. Sweep again between the last healthy number and the first that wasn't.
 4. Repeat the last healthy one for longer (`--duration 300`), and with people coming and going (`--scenario churn`, then `storm`).
-5. Plan for no more than 70% of the server's one thread, and fewer rooms if step 4 was worse.
+5. Plan for no more than 70% of the server's one thread, or of its busiest with `--room-workers`, and fewer rooms if step 4 was worse.
 
 To compare games, name several, or `all`: `--game all --rooms 10 --players 6`. The table at the end has a line for each run. To compare a change, run the same command before and after it, a few times each, as two runs of the same code differ by a few percent.
+
+To see what [more threads](../README.md#running-rooms-on-more-cores) do, name how many: `--room-workers 0,2,4` runs the same rooms on each. The players need cores as well, so on a small or busy computer the gain looks smaller than it is, or is lost.
 
 | Scenario | What happens while it is measured |
 | --- | --- |
@@ -49,7 +51,7 @@ To compare games, name several, or `all`: `--game all --rooms 10 --players 6`. T
 
 | Line | What it is | Unhealthy |
 | --- | --- | --- |
-| Server | CPU and memory of the server's process alone. Every room runs on **its one thread**, so more cores don't help. The rest is mostly clearing up memory | Memory over the live container's 1536 MB. Noted: CPU above 70%, and memory near that or near the 1024 MB heap |
+| Server | CPU and memory of the server's process alone. Every room runs on **its one thread**, so more cores don't help, unless `--room-workers` gives it more: then it is the busiest of them, with the one for connections apart. The rest is mostly clearing up memory | Memory over the live container's 4096 MB. Noted: CPU above 70%, and memory near that or near the 1024 MB heap, or a thread's share of it |
 | Ticks | How often every room was moved on, and how long that took for all of them, sending included | Under 58 a second, more than 2% of seconds under 55, or 1 in 100 over 16.7 ms |
 | Room, Player | Bytes of messages each second, from the server and to it | Never by itself. Compare with your connection's upload |
 | Answer | The page's own question to the server and back | 1 in 20 over 50 ms |
@@ -61,12 +63,27 @@ Lost connections, errors in the server's log, rooms that never start, and views 
 
 What to do about it:
 
-- **The thread is the limit**: find what a room costs with "a room's part" and compare games, maps and robots. A profile (`node --cpu-prof shared/server/main.ts`) says where it goes.
+- **The thread is the limit**: find what a room costs with "a room's part" and compare games, maps and robots, or try `--room-workers`. A profile (`node --cpu-prof shared/server/main.ts`) says where it goes.
 - **Long ticks at a low average**: one room holds up all the others. Look for "the dearest room", a match starting, or a big map's first use.
 - **Memory is the limit**, as it is for many rooms, or many maps at once: compare `--set map=3` with every map, and fewer robots. In a long run `+` MB should flatten out after a few minutes, as each map is only built once. If it doesn't, something is kept that shouldn't be.
 - **Bandwidth is high**: `npm run bytes` says which part of a view it is.
 
 The JSON file (`logs/load-test/`, or `--out`) has everything, each second of the server, the computer it ran on, and the command that repeats each run. `--check` exits with 1 unless every run is healthy.
+
+## One thread or several
+
+Paintball with Lots of robots and 2 people in each room (`--game paintball --players 2 --set fill=3 --duration 20 --room-workers 0,2,4`), on a 10-core M-series Mac that was also busy with other work. 80 rooms were run twice, and the lines are averages. 140 rooms were run once.
+
+| Rooms | `ROOM_WORKERS` | Busiest thread with rooms | Connections' thread | Ticks a second | 1 tick in 100 over | 1 answer in 20 over | Memory at most |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 80 | 0 | 76% | the same one | 60 | 20 ms | 13 ms | 1.5 GB |
+| 80 | 2 | 45% | 20% | 60 | 15 ms | 10 ms | 2.3 GB |
+| 80 | 4 | 30% | 20% | 60 | 12 ms | 8 ms | 3.3 GB |
+| 140 | 0 | 98% | the same one | **51** | 39 ms | 134 ms | 1.9 GB |
+| 140 | 2 | 71% | 31% | 60 | 24 ms | 19 ms | 2.7 GB |
+| 140 | 4 | 45% | 31% | 60 | 22 ms | 15 ms | 4.1 GB |
+
+Threads cost more CPU in all (86% of a core became 122% with 2, for 80 rooms) and about 0.4 to 0.6 GB each with every map in play. They pay off once one thread is too busy, which on a slower computer is at fewer rooms.
 
 ## What it can't tell you
 
@@ -81,4 +98,4 @@ The JSON file (`logs/load-test/`, or `--out`) has everything, each second of the
 
 ## How it works
 
-`web/scripts/load-test/`: `server.ts` starts `shared/server/main.ts` with `probe.ts` loaded first, which passes on what `Monitor` and `Traffic` measure for the admin page. `worker.ts` is a thread playing some of the rooms. Each `player.ts` is the page's own `Session`, so it joins, reconnects, asks and rebuilds views as a browser does, and plays with the scripts of `npm run bytes` (`scripts/bytes/plans.ts`). `report.ts` has the limits. A new game needs its script in `plans.ts`.
+`web/scripts/load-test/`: `server.ts` starts `shared/server/main.ts` with `probe.ts` loaded first, in every one of its threads, which passes on what `Monitor` and `Traffic` measure for the admin page. `worker.ts` is a thread playing some of the rooms. Each `player.ts` is the page's own `Session`, so it joins, reconnects, asks and rebuilds views as a browser does, and plays with the scripts of `npm run bytes` (`scripts/bytes/plans.ts`). `report.ts` has the limits. A new game needs its script in `plans.ts`.

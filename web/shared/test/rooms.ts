@@ -1,7 +1,13 @@
 // What tests of a room share: games that only write down what they are told, and a room of people playing them.
+import assert from 'node:assert/strict';
+import type { NewRoom } from '../monitor.ts';
 import { type RoomView, type ServerMsg } from '../protocol.ts';
+import { Directory, type Listed } from '../server/directory.ts';
+import type { Link } from '../server/link.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
-import { Room, type Player } from '../server/room.ts';
+import { quickState } from '../server/quick.ts';
+import { Room, type Player, type SavedRoom } from '../server/room.ts';
+import { RoomManager, quickGame } from '../server/rooms.ts';
 import { Views, type Seen } from '../client/views.ts';
 
 /** The views a browser would have made of these messages. */
@@ -98,4 +104,67 @@ export function setup(n: number) {
     match: () => room.match as Fake,
     seen: (i: number) => (got[i].findLast(m => m.t === 'room') as { room: RoomView }).room,
   };
+}
+
+type ServerOptions = Omit<ConstructorParameters<typeof RoomManager>[0], 'closed'> & { draining: () => boolean };
+/** The rooms of one thread and what keeps the codes and limits for all of them, without anyone's connection. */
+export class Rooms {
+  readonly directory: Directory;
+  readonly manager: RoomManager;
+  constructor({ draining, ...options }: ServerOptions) {
+    this.manager = new RoomManager({ ...options, closed: (r, facts) => this.directory.closed(r.code, facts) });
+    const link: Link = {
+      n: 1,
+      busy: 0,
+      post: m => {
+        if (m.t === 'open') void (m.quick ? this.manager.openQuick(m.code) : this.manager.open(m.code, m));
+        if (m.t === 'restore') for (const code of this.manager.restore(m.rooms)) this.directory.closed(code);
+      },
+      ask: async () => undefined,
+    };
+    const quick = quickGame(options.playable());
+    this.directory = new Directory({
+      draining,
+      links: () => [link],
+      quick: () => quick && { game: quick.info.id, capacity: quick.playlist!().capacity },
+      log: options.log,
+    });
+  }
+  /** What each Quick Play room says of itself, as it would by now. */
+  private heard() {
+    for (const r of this.directory.values()) if (r.quick) r.quick = quickState(this.manager.get(r.code)!);
+    return this.directory;
+  }
+  private opened<T extends { room: Listed }>(result: T | string) {
+    return typeof result === 'string' ? result : { ...result, room: this.manager.get(result.room.code)! };
+  }
+  get size() {
+    assert.equal(this.directory.size, this.manager.size);
+    return this.manager.size;
+  }
+  get quickPlayers() {
+    return this.heard().quickPlayers;
+  }
+  get(code: string) {
+    return this.manager.get(code);
+  }
+  joinOrCreate(code: string, ip: string, back = false) {
+    return this.opened(this.directory.joinOrCreate(code, ip, back));
+  }
+  quick(ip: string, token: string) {
+    return this.opened(this.heard().quick(ip, token));
+  }
+  createForAdmin(input: NewRoom, ip: string) {
+    const room = this.directory.createForAdmin(input, ip);
+    return typeof room === 'string' ? room : this.manager.get(room.code)!;
+  }
+  wait(code: string, ready: (room: Room) => void) {
+    return this.directory.wait(code, r => ready(this.manager.get(r.code)!));
+  }
+  ready(room: Room) {
+    this.directory.ready(room.code);
+  }
+  restore(saved: SavedRoom[]) {
+    this.directory.restore(saved);
+  }
 }

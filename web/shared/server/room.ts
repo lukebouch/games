@@ -199,14 +199,9 @@ export class Room {
   get rotating() {
     return !!this.next && this.countdown === 1;
   }
-  /** A move between matches must honor the playlist shown on the results screen. */
-  follows(other: Room) {
-    const promised = other.next?.settings;
-    return (
-      this.phase === 'match' &&
-      !!promised &&
-      Object.entries(promised).every(([key, value]) => this.settings[key] === value)
-    );
+  /** What it plays next, as shown on the results screen. */
+  get upNext() {
+    return this.next?.settings;
   }
   /** Whether they have done nothing for so long that they should be let go. */
   idle(p: Player) {

@@ -21,7 +21,10 @@ services:
       TURN_KEY_ID: "${TURN_KEY_ID:-}"
       TURN_KEY_API_TOKEN: "${TURN_KEY_API_TOKEN:-}"
       # Under mem_limit, leaving room for memory outside the JavaScript heap, so Node reports running out before Docker kills it.
-      NODE_OPTIONS: --max-old-space-size=1024
+      NODE_OPTIONS: "--max-old-space-size=${GAME_HEAP_MB:-1024}"
+      # Threads that run rooms, 2 unless .env says otherwise: 0 is one that does everything. Each thread more needs memory of
+      # its own, so past 2, raise GAME_MEMORY and GAME_HEAP_MB too. See "Running rooms on more cores" in README.md.
+      ROOM_WORKERS: "${ROOM_WORKERS:-2}"
     ports:
       # Local only by default. HOST_BIND=0.0.0.0 opens it to the network.
       - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"
@@ -35,7 +38,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     # Each big Paintball map's robot navigation keeps ~90 MB and needs ~200 MB while built, and several rooms can be on big maps at once.
-    mem_limit: 1536m
+    mem_limit: "${GAME_MEMORY:-4g}"
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 30s

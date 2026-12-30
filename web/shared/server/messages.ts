@@ -199,6 +199,9 @@ export const HELP: z.ZodType<Help> = z.discriminatedUnion('do', [
 const by = new Map<unknown, (typeof KINDS)[number][1]>(KINDS);
 export type Message = NonNullable<ReturnType<(typeof KINDS)[number][1]>>;
 export type MessageOf<T extends Message['t']> = Extract<Message, { t: T }>;
+/** What makes a connection someone's. Each says which protocol its page speaks: one that says none speaks the first. */
+export type Entry = MessageOf<'join' | 'quick' | 'watch' | 'tv'>;
+export const isEntry = (m: Message): m is Entry => m.t === 'join' || m.t === 'quick' || m.t === 'watch' || m.t === 'tv';
 /** Null for anything that isn't a message, or is one that means nothing. */
 export function read(data: string): Message | null {
   let m: unknown;

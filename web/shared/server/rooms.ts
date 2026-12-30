@@ -1,32 +1,23 @@
-import { randomInt, randomUUID } from 'node:crypto';
-import { keptOpen, type NewRoom } from '../monitor.ts';
-import { MAX_SPECTATORS, type Unlocked } from '../protocol.ts';
-import { LIMITS, Window } from './limits.ts';
-import { errorOf, who, type Log } from './log.ts';
+import { keptOpen } from '../monitor.ts';
+import { errorOf, type Fields, type Log } from './log.ts';
 import type { ServerGame } from './match.ts';
-import { fullest } from './quick.ts';
-import { EMPTY_GRACE, Room, type Keep, type Player, type SavedRoom } from './room.ts';
+import { EMPTY_GRACE, Room, type Keep, type SavedRoom } from './room.ts';
 
-const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
-const capacity = 200;
-const paused = 'New rooms are paused for an update. Join an existing room or try again shortly.';
-type Ready = (room: Room) => void;
 type Options = {
-  draining: () => boolean;
   playable: () => ServerGame[];
-  /** Games that rooms can't pick until someone who runs them enters one of these codes. */
-  locked?: { codes: string[]; games: ServerGame[] };
+  /** Games that rooms can't pick until someone who runs them enters a game code. */
+  locked?: ServerGame[];
   log: Log;
   keep: Keep;
+  /** A room closed. `facts` are for the log, if nothing went wrong. */
+  closed?: (room: Room, facts?: Fields) => void;
   monitoring?: { follow: (room: Room) => void; close: (room: Room) => void };
 };
 
+/** The rooms that run on this thread. Whether there may be another, and its code, is for the Directory to say. */
 export class RoomManager {
   private options: Options;
   private rooms = new Map<string, Room>();
-  private creator = new Map<Room, string>();
-  private creates = new Window(LIMITS.createsPer10Min, 600_000);
-  private waiting = new Map<string, Set<Ready>>();
 
   constructor(options: Options) {
     this.options = options;
@@ -40,16 +31,6 @@ export class RoomManager {
   values() {
     return this.rooms.values();
   }
-  sweep() {
-    this.creates.sweep();
-  }
-
-  private newCode() {
-    for (;;) {
-      const code = Array.from({ length: 3 }, () => letters[randomInt(letters.length)]).join('');
-      if (!this.rooms.has(code)) return code;
-    }
-  }
 
   private register(room: Room) {
     this.rooms.set(room.code, room);
@@ -57,98 +38,32 @@ export class RoomManager {
     return room;
   }
 
-  private creationRefusal() {
-    if (this.options.draining()) return paused;
-    if (this.size >= capacity) return 'The server is full. Try again soon.';
-  }
-
-  joinOrCreate(code: string, ip: string, back = false) {
-    const existing = this.get(code);
-    if (existing) return { room: existing, created: false };
-    if (back) return 'That room has closed.';
-    return this.create(code, ip);
-  }
-
-  /** Open the room and post its message before anyone, even a waiting spectator, sees it. */
-  createForAdmin({ code, text, hours }: NewRoom, ip: string) {
-    if (this.get(code)) return 'That room code is already in use. Choose another or leave it blank.';
-    const created = this.create(code, ip);
-    if (typeof created === 'string') return created;
-    const { room } = created;
-    if (hours) room.keepOpenUntil = hours === 'manual' ? hours : Date.now() + hours * 3_600_000;
-    room.setLobbyMessage('admin', text);
-    this.ready(room);
+  open(code: string, { text, keepOpenUntil }: { text?: string; keepOpenUntil?: SavedRoom['keepOpenUntil'] } = {}) {
+    const { playable, log, keep } = this.options;
+    const room = this.register(new Room(code, playable(), undefined, log, keep));
+    room.keepOpenUntil = keepOpenUntil;
+    if (text !== undefined) room.setLobbyMessage('admin', text);
     return room;
   }
 
-  private create(code: string, ip: string) {
-    const refusal = this.creationRefusal();
-    if (refusal) return refusal;
-    if ([...this.creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp)
-      return 'Your network has too many open rooms. Close one, or wait a minute.';
-    if (!this.creates.take(ip)) return 'Too many new rooms. Try again in a few minutes.';
-    const { playable, log, keep } = this.options;
-    const room = this.register(new Room(code || this.newCode(), playable(), undefined, log, keep));
-    this.creator.set(room, ip);
-    log('info', 'room.open', { room: room.code, who: who(ip), rooms: this.size });
-    return { room, created: true };
-  }
-
-  /** Tries a game code. Nothing for someone who doesn't run the room. */
-  unlock(room: Room, by: Player, code: string): Unlocked | undefined {
-    const { locked } = this.options;
-    if (!room.runs(by)) return;
-    if (!locked?.codes.includes(code)) return 'wrong';
-    room.unlock(locked.games);
-    return 'open';
-  }
-
-  quick(ip: string, token: string) {
+  openQuick(code: string) {
     const { playable, log, keep, monitoring } = this.options;
-    const game = playable().find(g => g.info.id === 'paintball' && g.playlist);
-    if (!game) return 'Quick Play is unavailable right now.';
-    const back =
-      token &&
-      [...this.values()].find(r => r.playlist && r.players.some(p => p.token === token && p.gone !== Infinity));
-    if (back) return { room: back, token };
-    const target = fullest(this.values(), game.info.id);
-    if (target) return { room: target };
-    const refusal = this.creationRefusal();
-    if (refusal) return refusal;
-    if (!this.creates.take(ip)) return 'Too many new matches. Try again in a few minutes.';
-    // Outside the code alphabet, so no invitation, spectator or TV can address it.
-    return { room: this.register(Room.quick('quick-' + randomUUID(), game, log, monitoring ? keep : undefined)) };
+    const game = quickGame(playable());
+    if (!game) throw new Error('No Quick Play game');
+    return this.register(Room.quick(code, game, log, monitoring ? keep : undefined));
   }
 
-  get quickPlayers() {
-    let n = 0;
-    for (const r of this.values()) {
-      if (r.playlist) n += r.population;
-    }
-    return n;
+  /** Opens the locked games in it. */
+  unlock(room: Room) {
+    room.unlock(this.options.locked ?? []);
   }
 
-  wait(code: string, ready: Ready) {
-    const queue = this.waiting.get(code) ?? new Set<Ready>();
-    if (queue.size >= MAX_SPECTATORS) return 'That room has too many spectators.';
-    this.waiting.set(code, queue.add(ready));
-    return () => {
-      queue.delete(ready);
-      if (!queue.size && this.waiting.get(code) === queue) this.waiting.delete(code);
-    };
-  }
-
-  /** Once the creator has joined or an admin has finished setting up the empty room. */
-  ready(room: Room) {
-    const queue = this.waiting.get(room.code);
-    this.waiting.delete(room.code);
-    for (const notify of queue ?? []) notify(room);
-  }
-
-  private close(room: Room, reason: string) {
+  private close(room: Room, reason: string, facts?: Fields) {
     if (this.options.monitoring) room.abandoned(reason);
-    if (this.get(room.code) === room) this.rooms.delete(room.code);
-    this.creator.delete(room);
+    if (this.get(room.code) === room) {
+      this.rooms.delete(room.code);
+      this.options.closed?.(room, facts);
+    }
     this.options.monitoring?.close(room);
     for (const s of room.spectators) s.close();
   }
@@ -168,8 +83,7 @@ export class RoomManager {
   }
 
   private closeEmpty(room: Room) {
-    this.close(room, 'Everyone left');
-    this.options.log('info', 'room.close', { ...room.facts(), rooms: this.size });
+    this.close(room, 'Everyone left', room.facts());
   }
 
   crash(room: Room, why: unknown) {
@@ -177,16 +91,20 @@ export class RoomManager {
     this.close(room, 'Room crashed');
   }
 
+  /** Says which couldn't be opened. */
   restore(saved: SavedRoom[]) {
     const { playable, locked, log, keep } = this.options;
+    const failed: string[] = [];
     for (const s of saved) {
       try {
-        const games = s.unlocked?.length && locked ? [...playable(), ...locked.games] : playable();
+        const games = s.unlocked?.length && locked ? [...playable(), ...locked] : playable();
         this.register(Room.restore(s, games, undefined, log, keep));
       } catch (e) {
         log('error', 'room.restore.failed', { room: s.code, ...errorOf(e) });
+        failed.push(s.code);
       }
     }
+    return failed;
   }
 
   save() {
@@ -199,3 +117,5 @@ export class RoomManager {
       .filter(r => r.players.length || keptOpen(r.keepOpenUntil, Date.now()));
   }
 }
+
+export const quickGame = (games: ServerGame[]) => games.find(g => g.info.id === 'paintball' && g.playlist);

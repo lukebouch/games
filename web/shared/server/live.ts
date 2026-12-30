@@ -1,11 +1,13 @@
 import type { ServerResponse } from 'node:http';
 import type { Update } from '../monitor.ts';
 
+type Read = (code: string, first: boolean, issue?: string) => Update | Promise<Update>;
+
 /** Signed-in admin pages. The first message rebuilds the charts, then each second brings one new point. */
 export class Live {
   private pages = new Set<ServerResponse>();
-  private read: (code: string, first: boolean, issue?: string) => Update;
-  constructor(read: (code: string, first: boolean, issue?: string) => Update) {
+  private read: Read;
+  constructor(read: Read) {
     this.read = read;
   }
 
@@ -24,28 +26,34 @@ export class Live {
     let first = true;
     let issue: string | undefined;
     let blocked = 0;
-    const send = () => {
+    let reading = false;
+    const send = async () => {
+      if (reading) return; // a thread that is slow to answer is asked once at a time
       // Give a slow phone time to receive the history, without queuing stale updates behind it.
       if (res.writableNeedDrain) {
         if (++blocked >= 15) res.destroy();
         return;
       }
       blocked = 0;
+      reading = true;
       try {
-        const data = this.read(code, first, issue);
+        const data = await this.read(code, first, issue);
+        if (res.writableEnded || res.destroyed) return;
         res.write(`data: ${JSON.stringify(data)}\n\n`);
         if (data.issues) issue = data.issues.at(-1)?.id;
         first = false;
       } catch {
         res.end();
+      } finally {
+        reading = false;
       } // an unavailable reading must never stop a game
     };
-    const timer = setInterval(send, 1000);
+    const timer = setInterval(() => void send(), 1000);
     res.on('close', () => {
       clearInterval(timer);
       this.pages.delete(res);
     });
-    send();
+    void send();
   }
 
   /** Force fresh authentication on logout, including other open tabs. */

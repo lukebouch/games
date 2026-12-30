@@ -50,14 +50,15 @@ const save = () => {
 save(); // now, rather than find out after an hour that it can't be written
 const over = new Set<string>();
 for (const [i, run] of runs.entries()) {
-  if (over.has(run.game)) continue;
+  const sweep = `${run.game} ${run.threads}`;
+  if (over.has(sweep)) continue;
   if (runs.length > 1) console.log(`Run ${i + 1} of ${runs.length}`);
   const report = await runOnce(run, console.log);
   reports.push(report);
   save();
   console.log(`\n${describe(report)}\n`);
-  if (report.verdict !== 'healthy' && !keepGoing && runs.slice(i + 1).some(r => r.game === run.game)) {
-    over.add(run.game);
+  if (report.verdict !== 'healthy' && !keepGoing && runs.slice(i + 1).some(r => `${r.game} ${r.threads}` === sweep)) {
+    over.add(sweep);
     console.log(`Leaving out more rooms of ${run.game}. --keep-going would go on.\n`);
   }
 }

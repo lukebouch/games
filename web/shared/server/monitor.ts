@@ -26,7 +26,7 @@ import type { Traffic } from './traffic.ts';
 type Rooms = Pick<ReadonlyMap<string, Room>, 'get' | 'size' | 'values'>;
 
 const HISTORY = 120;
-const ISSUES = 200;
+export const ISSUES = 200;
 /** Characters kept of what went wrong, and of where. */
 const MESSAGE = 600;
 const STACK = 3000;
@@ -34,8 +34,8 @@ const STACK = 3000;
 const VOICE = ['outcome', 'after', 'mine', 'theirs', 'state', 'retried', 'via'];
 const only = (from: object, keys: string[]) =>
   Object.fromEntries(Object.entries(from).filter(([k]) => keys.includes(k)));
-const key = () => randomBytes(8).toString('hex');
-const trim = <T>(list: T[], item: T, limit = HISTORY) => {
+export const key = () => randomBytes(8).toString('hex');
+export const trim = <T>(list: T[], item: T, limit = HISTORY) => {
   list.push(item);
   if (list.length > limit) list.shift();
 };
@@ -62,9 +62,25 @@ function scoreboard(r: Room) {
 const settingsOf = (r: Room, own = false): Record<string, Setting> =>
   own ? ROOM_SETTINGS : (r.game?.info.settings ?? {});
 const person = ({ id, name }: Person) => ({ id, name });
-function brief(item: Incident): IncidentSummary {
+export function brief(item: Incident): IncidentSummary {
   const { stack, ...rest } = item;
   return stack ? { ...rest, hasStack: true } : rest;
+}
+
+/** From a line of the log. No addresses, identity hashes, signalling or credentials. */
+export function issueOf(level: 'warn' | 'error', event: string, fields: Fields): Omit<Incident, 'id' | 'at'> {
+  const { error, text, why, reason, where, stack, page, stale, player, detail } = fields;
+  return {
+    event,
+    level,
+    message: String(error || text || why || reason || event).slice(0, MESSAGE),
+    ...(typeof player === 'number' && { player }),
+    ...(typeof where === 'string' && { where }),
+    ...(typeof stack === 'string' && { stack: stack.slice(0, STACK) }),
+    ...(typeof page === 'string' && { build: page }),
+    ...(stale === true && { stale }),
+    ...(event === 'voice' && typeof detail === 'object' && detail !== null && { detail: only(detail, VOICE) }),
+  };
 }
 
 function startProfile(net: { reconnections: number; blockedViews: number }) {
@@ -167,6 +183,10 @@ export class Monitor {
   private spent = 0;
   private peak = 0;
   private incidents: Incident[] = [];
+  /** Hears of each issue, once. */
+  onIssue?: (issue: Incident) => void;
+  /** Hears of each second. */
+  onSample?: (point: ServerPoint) => void;
   constructor(
     rooms: Rooms,
     traffic: Traffic,
@@ -224,6 +244,7 @@ export class Monitor {
       trim(seen.issues, item, 60);
     }
     trim(this.incidents, item, ISSUES);
+    this.onIssue?.(item);
     return item;
   }
 
@@ -264,28 +285,13 @@ export class Monitor {
   }
 
   /**
-   * Only the error itself and the parts that help locate it. No addresses, identity hashes, signalling or credentials.
+   * Only the error itself and the parts that help locate it: see issueOf.
    */
   notice: Log = (level, event, fields = {}) => {
     const r = typeof fields.room === 'string' ? this.rooms.get(fields.room) : undefined;
     if (r) this.keepUp(r, event, fields);
     if (level === 'info') return;
-    const { error, text, why, reason, where, stack, page, stale, player, detail } = fields;
-    const message = String(error || text || why || reason || event).slice(0, MESSAGE);
-    this.issue(
-      {
-        event,
-        level,
-        message,
-        ...(typeof player === 'number' && { player }),
-        ...(typeof where === 'string' && { where }),
-        ...(typeof stack === 'string' && { stack: stack.slice(0, STACK) }),
-        ...(typeof page === 'string' && { build: page }),
-        ...(stale === true && { stale }),
-        ...(event === 'voice' && typeof detail === 'object' && detail !== null && { detail: only(detail, VOICE) }),
-      },
-      r,
-    );
+    this.issue(issueOf(level, event, fields), r);
   };
 
   /** Keeps up with what a room does: its matches, and the settings that are changed. */
@@ -406,6 +412,7 @@ export class Monitor {
       });
     }
     trim(this.history, current);
+    this.onSample?.(current);
   }
 
   archive(r: Room, reason?: string): Diagnostics {
@@ -511,37 +518,66 @@ export class Monitor {
     };
   }
 
-  update(code: string, saved: number, first: boolean, lastIssue?: string): Update {
+  /** The rooms open here, and more of the one with that code: with `first`, also what it has been through. */
+  look(code: string, first: boolean): Look {
     const r = this.rooms.get(code);
-    const server = this.history.at(-1) ?? {
-      at: this.now(),
-      ticks: 0,
-      peakMs: 0,
-      incoming: 0,
-      outgoing: 0,
-      memory: process.memoryUsage.rss(),
-      cpu: 0,
-    };
-    const changed = first || this.incidents.at(-1)?.id !== lastIssue;
-    const since = changed && !first ? this.incidents.findLastIndex(i => i.id === lastIssue) + 1 : 0;
-    const history = first && r && this.state(r);
+    const seen = first && r && this.state(r);
     return {
-      server,
-      boot: this.boot,
-      ...this.version(),
-      uptime: Math.floor(process.uptime()),
-      saved,
       rooms: this.summaries(),
-      detail: r && this.detail(r, server.at),
-      issues: changed ? this.incidents.slice(since).map(brief) : undefined,
-      previous: first
-        ? {
-            server: this.history.slice(0, -1),
-            room: history ? history.samples.slice(0, -1) : [],
-            // Only send room issues that have already fallen out of the global list.
-            issues: history ? history.issues.filter(i => !this.incidents.includes(i)).map(brief) : [],
-          }
-        : undefined,
+      ...(r && { detail: this.detail(r, this.history.at(-1)?.at ?? this.now()) }),
+      ...(seen && { samples: seen.samples.slice(0, -1), issues: seen.issues }),
     };
   }
+
+  update(code: string, saved: number, first: boolean, lastIssue?: string): Update {
+    const { boot, history, incidents } = this;
+    const all = { boot, history, incidents, ...this.version() };
+    return updateOf(all, this.look(code, first), { saved, first, lastIssue, now: this.now() });
+  }
+}
+
+/** What there is to see of one thread's rooms. */
+export type Look = { rooms: RoomSummary[]; detail?: RoomDetail; samples?: RoomPoint[]; issues?: Incident[] };
+type Whole = {
+  boot: string;
+  build: string;
+  serverBuild?: string;
+  history: ServerPoint[];
+  incidents: Incident[];
+};
+/** What an admin page is sent. The first has everything lately, and each after it only what is new. */
+export function updateOf(
+  { history, incidents, ...version }: Whole,
+  { rooms, detail, samples = [], issues = [] }: Look,
+  { saved, first, lastIssue, now }: { saved: number; first: boolean; lastIssue?: string; now: number },
+): Update {
+  const server = history.at(-1) ?? {
+    at: now,
+    ticks: 0,
+    peakMs: 0,
+    incoming: 0,
+    outgoing: 0,
+    memory: process.memoryUsage.rss(),
+    cpu: 0,
+  };
+  const changed = first || incidents.at(-1)?.id !== lastIssue;
+  const since = changed && !first ? incidents.findLastIndex(i => i.id === lastIssue) + 1 : 0;
+  const recent = new Set(incidents.map(i => i.id));
+  return {
+    server,
+    ...version,
+    uptime: Math.floor(process.uptime()),
+    saved,
+    rooms,
+    detail,
+    issues: changed ? incidents.slice(since).map(brief) : undefined,
+    previous: first
+      ? {
+          server: history.slice(0, -1),
+          room: samples,
+          // Only send room issues that have already fallen out of the global list.
+          issues: issues.filter(i => !recent.has(i.id)).map(brief),
+        }
+      : undefined,
+  };
 }

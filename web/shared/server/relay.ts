@@ -40,7 +40,8 @@ type Ports = {
 /** Keeps a login at hand, so nobody waits for one to join a call. `ready` hears of each new one. */
 export class Relays {
   private relay?: Relay;
-  private until = 0;
+  /** When it runs out. */
+  until = 0;
   private failures = 0;
   private id: string;
   private token: string;

@@ -26,7 +26,7 @@ const machine = () =>
 export async function runOnce(run: Run, say: (text: string) => void = () => {}): Promise<Report> {
   let server;
   try {
-    server = await serve();
+    server = await serve(run.threads);
   } catch (e) {
     return failed(run, (e as Error).message);
   }

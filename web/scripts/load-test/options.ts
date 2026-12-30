@@ -2,6 +2,7 @@
 import { parseArgs } from 'node:util';
 import { allowed, cleanSettings, seatsFor, defaultsOf, type GameInfo, type Settings } from '../../shared/protocol.ts';
 import { LIMITS } from '../../shared/server/limits.ts';
+import { MOST_WORKERS } from '../../shared/server/pool.ts';
 
 /**
  * Seconds between each time one player in a room leaves for good and someone new takes their place, and between each
@@ -44,6 +45,8 @@ export type Run = {
   reconnect: number;
   together: boolean;
   seed: number;
+  /** Threads of the server that run its rooms (ROOM_WORKERS). 0 is the one with the connections. */
+  threads: number;
   /** Threads that play the clients. 0 picks. */
   workers: number;
 };
@@ -64,6 +67,8 @@ export const HELP = `Plays real matches over real WebSockets against a server of
   --reconnect   seconds between dropped connections in each room; 0 for none
   --set         a game setting, as key=value, as often as you like: --set map=3 --set fill=3
   --seed        for what players do and when they leave (1)
+  --room-workers  threads the server runs rooms on (its ROOM_WORKERS), or several with commas to compare; 0 for
+                its one (0)
   --workers     threads that play the clients (picked by how many there are)
   --out         where the results go, as JSON (logs/load-test/<time>.json)
   --keep-going  carry on with a sweep after a run that isn't healthy
@@ -101,6 +106,7 @@ export function parse(args: string[], games: GameInfo[], now = new Date()): Opti
         reconnect: text,
         set: { ...text, multiple: true, default: [] as string[] },
         seed: { ...text, default: '1' },
+        'room-workers': { ...text, default: '0' },
         workers: { ...text, default: '0' },
         out: text,
         'keep-going': flag,
@@ -122,6 +128,7 @@ export function parse(args: string[], games: GameInfo[], now = new Date()): Opti
       })(),
   );
   const rooms = [...new Set(v.rooms.split(',').map(r => whole('rooms', r, 1, MOST.rooms)))].sort((a, b) => a - b);
+  const threads = [...new Set(v['room-workers'].split(',').map(n => whole('room-workers', n, 0, MOST_WORKERS)))];
   const players = whole('players', v.players, 1, 24);
   if (!Object.hasOwn(SCENARIOS, v.scenario))
     throw new Usage(`There is no scenario "${v.scenario}". There are ${Object.keys(SCENARIOS).join(', ')}.`);
@@ -149,8 +156,9 @@ export function parse(args: string[], games: GameInfo[], now = new Date()): Opti
     }
   }
 
+  const sizes = threads.flatMap(n => rooms.map(r => [n, r]));
   const runs = chosen.flatMap(g =>
-    rooms.map((r): Run => {
+    sizes.map(([n, r]): Run => {
       // A setting that only some of the games have is left out of the others.
       const own = Object.fromEntries(set.filter(s => allowed(g.settings, s.key, s.value)).map(s => [s.key, s.value]));
       if (Object.keys(cleanSettings(g.settings, own)).length !== Object.keys(own).length)
@@ -175,6 +183,7 @@ export function parse(args: string[], games: GameInfo[], now = new Date()): Opti
         reconnect: every('reconnect'),
         together: !!scenario.together,
         seed: whole('seed', v.seed, 0, 2 ** 31 - 1),
+        threads: n,
         workers: whole('workers', v.workers, 0, MOST.workers),
       };
     }),
@@ -193,6 +202,7 @@ export const commandOf = (r: Run) =>
     'npm run load-test --',
     `--game ${r.game} --rooms ${r.rooms} --players ${r.players} --duration ${r.duration} --ramp ${r.ramp} --warmup ${r.warmup}`,
     `--scenario ${r.scenario} --leave ${r.leave} --reconnect ${r.reconnect} --seed ${r.seed}`,
+    ...(r.threads ? [`--room-workers ${r.threads}`] : []),
     ...(r.workers ? [`--workers ${r.workers}`] : []),
     ...Object.entries(r.set).map(([k, n]) => `--set ${k}=${n}`),
   ].join(' ');

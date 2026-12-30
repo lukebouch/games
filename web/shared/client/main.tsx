@@ -6,6 +6,7 @@ import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
 import { ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
 import * as A from './audio.ts';
+import { Ahead } from './ahead.ts';
 import { Restarting, Update, refresh, reloadNow } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
 import { drawCheck, untold } from './check.tsx';
@@ -14,7 +15,7 @@ import { contain } from './contain.ts';
 import { BUILD, comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
 import type { Manifest } from './game.ts';
-import { gameOf } from './games.ts';
+import { gameOf, partOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
 import { drawPictures } from './howto.tsx';
 import { joinScreen, showCode } from './join.ts';
@@ -78,6 +79,10 @@ const s = new Session(
   },
 );
 const play = new Play(s, roster, draw, of => voice.hearing(of), { give: gameOptions, open: openOptions });
+const ahead = new Ahead(id => {
+  const g = gameOf(id);
+  return g && partOf(g);
+});
 const voice = new Voice({
   send: m => s.send(m),
   changed: draw,
@@ -186,6 +191,7 @@ function update(room: RoomView, was: RoomView | null) {
   again = false;
   if (g && was && inGame(was) && was.matches === room.matches) tellChanges(g, room, was);
   play.saw(room);
+  ahead.saw(room);
   if (g) {
     closeVoiceTest(); // it has the microphone
     showGame(g, room, was, back);
@@ -201,6 +207,7 @@ function left() {
   voice.leftRoom();
   A.stopMusic();
   play.close();
+  ahead.saw(null);
   document.body.dataset.screen = 'join';
   delete document.body.dataset.watching;
   if (document.fullscreenElement) void document.exitFullscreen();

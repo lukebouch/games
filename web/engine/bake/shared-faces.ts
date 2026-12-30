@@ -134,7 +134,8 @@ class Planes {
 }
 const planes = new Planes();
 
-export function sharedFaces(w: World, detail: Uint8Array): SharedFaces {
+/** Yields only while `planes` is empty, as whatever is baked meanwhile uses it too. */
+export function* sharedFaces(w: World, detail: Uint8Array): Generator<void, SharedFaces> {
   const { boxes } = w;
   const bounds = w.grid.b;
   const holes = new Map<number, Rect[]>();
@@ -174,6 +175,7 @@ export function sharedFaces(w: World, detail: Uint8Array): SharedFaces {
     }
     const alongAt = f < 2 ? 2 : 0;
     planes.drain(bounds, alongAt, size => shareGroup(bounds, f, size, alongAt + 3, share));
+    yield;
   }
   shareWithGround(w, standing, omit);
   return { holes, holed, permanent };

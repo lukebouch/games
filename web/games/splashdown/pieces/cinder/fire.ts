@@ -42,7 +42,7 @@ const HOT = ['#2a2229', MAGMA, '#ff7420', '#ffae2c'];
  * Lava lying in a bed that has been dug for it, along `keys`: each an x, a z and how wide it is there. It has a skin
  * thick enough to run over, where it isn't glowing and where it is. It goes over drops in sheets.
  */
-piece('Nature and rock', 'ground', 'Lava flow', { keys: data() }, (k, { keys }) => {
+piece('Nature and rock', 'ground', 'Lava flow', { keys: data() }, function* (k, { keys }) {
   const line = keys as unknown as Point[];
   if (line.length < 2) return;
   const xs = line.map(q => q[0]);
@@ -61,7 +61,10 @@ piece('Nature and rock', 'ground', 'Lava flow', { keys: data() }, (k, { keys }) 
       hot[c] = heat(x, z, off, u);
       high[c] = k.surface(x, z);
     }
+    // Finding what of it is lava takes nearly all of the time.
+    if (z % 16 === 0) yield;
   }
+  yield;
   const at = (x: number, z: number) => (x < x0 || z < z0 || x >= x1 || z >= z1 ? -1 : hot[(z - z0) * w + x - x0]);
   for (let z = z0; z < z1; z++) {
     for (let x = x0; x < x1;) {

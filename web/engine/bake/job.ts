@@ -31,12 +31,14 @@ export function roomFor(vertices: number, least: number) {
   return room;
 }
 
-export function startJob(w: World, quick: boolean): Job {
+export function* startJob(w: World, quick: boolean): Generator<void, Job> {
   const quality = quick ? QUICK : FINE;
   const grid = gridOf(w);
   const detail = quick ? Uint8Array.from(w.boxes, detailOf) : new Uint8Array(w.boxes.length).fill(ALWAYS);
   const solids = new Solids(grid, trimGrid(w, grid.yBase, detail), w.boxes.length);
+  yield;
   const shader = new Shader(w, quality);
+  const shared = yield* sharedFaces(w, detail);
   const out = new MeshOut(roomFor(w.boxes.length * 12 + w.w * w.d, 1 << 15));
   return {
     w,
@@ -44,7 +46,7 @@ export function startJob(w: World, quick: boolean): Job {
     detail,
     solids,
     shader,
-    faces: new Faces(w, quality, solids, shader, sharedFaces(w, detail), out),
+    faces: new Faces(w, quality, solids, shader, shared, out),
     covered: coveredTo(w),
     country: countryOf(w),
   };

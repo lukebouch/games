@@ -215,12 +215,14 @@ const levelsFetched = (g: Guest, pattern = LEVEL) => {
   });
   return got;
 };
-test('Splashdown only downloads the island being played, even when the host switches for a rematch', async ({
+test('Splashdown gets the island chosen, and the day it was dealt, while the room waits, even when the host switches for a rematch', async ({
   visit,
 }) => {
   const g = await visit('Island hopper');
   const files = ISLANDS.map(m => m.file).join('|');
   const got = levelsFetched(g, new RegExp('/assets/(' + files + ')-[^/]*\\.json$'));
+  // It starts on the first island, which is only fetched if a slow machine takes seconds to choose another.
+  const chosen = () => got.filter(file => file !== ISLANDS[0].file);
   await create(g);
   await pick(g, 'Splashdown');
   const expected: string[] = [];
@@ -229,11 +231,14 @@ test('Splashdown only downloads the island being played, even when the host swit
     await settings(g);
     await hit(g, g.page.getByRole('button', { name: 'Next map' }));
     await expect(g.page.locator('#showcase h3')).toHaveText(island.name);
+    expected.push(island.file);
+    await expect.poll(chosen, { timeout: 20_000 }).toEqual(expected);
+    const { sky, dress } = g.room!.ahead as { sky: number; dress: number };
     await start(g);
+    expect([g.last!.view.sky[0], g.last!.view.dress]).toEqual([sky, dress]);
     await drawn(g);
     await expect(g.page.locator('#place')).toHaveText(island.name, { timeout: 60_000 });
-    expected.push(island.file);
-    expect(got).toEqual(expected);
+    expect(chosen()).toEqual(expected);
   }
 });
 

@@ -12,52 +12,61 @@ export type GameMatch<View, Own, Input> = Omit<Match, 'input' | 'view' | 'viewFo
   view(): View;
 } & (null extends Own ? { viewFor?(id: number): Own } : { viewFor(id: number): Own });
 /** What a match is given. */
-export type ServerContext<Settings> = Omit<MatchContext, 'settings'> & { settings: Settings };
+export type ServerContext<Settings, Ahead = unknown> = Omit<MatchContext, 'settings' | 'ahead'> & {
+  settings: Settings;
+  ahead?: Ahead;
+};
 export type ServerHalf<
   Settings,
   View,
   Own,
   Input,
   M extends GameMatch<View, Own, Input> = GameMatch<View, Own, Input>,
+  Ahead = unknown,
 > = {
   input: Parse<Input>;
-  start(ctx: ServerContext<Settings>): M;
+  start(ctx: ServerContext<Settings, Ahead>): M;
   /** How views travel, if not as they are. The client half must be given the same. */
   wire?: Wire<View>;
   /** A little of what a match with these settings will need, done while the room waits to start one. */
   prepare?(settings: Settings): void;
+  /** What is dealt while the room waits, for browsers to get ready for. See ServerGame.ahead. */
+  ahead?: { by: readonly (keyof Settings & string)[]; deal(settings: Settings, room: object): Ahead };
 };
 export type Context<Settings, Input> = Omit<GameContext, 'settings' | 'send'> & {
   settings: Settings;
   send(data: Input): void;
 };
 export type Screen<View, Own> = Omit<GameScreen, 'view'> & { view(view: View, own: Own): void };
-export type ClientHalf<Settings, View, Own, Input> = {
+export type ClientHalf<Settings, View, Own, Input, Ahead = unknown> = {
   art: string;
   tutorial(settings: Settings): ReturnType<ClientGame['tutorial']>;
   open(ctx: Context<Settings, Input>): Screen<View, Own>;
   /** The server half's: what the screen is handed is unpacked. */
   wire?: Wire<View>;
+  /** See ClientGame.prepare. */
+  prepare?(ahead: Ahead | null): void;
 };
 /** A ServerGame whose input the room parses first. It knows its own kind of match, for tests. */
 export type ParsedGame<M = unknown> = Omit<ServerGame, 'start'> & {
   parse: Parse<unknown>;
   start(ctx: MatchContext): M & Match;
 };
-export type Game<Settings, View, Own, Input> = {
+export type Game<Settings, View, Own, Input, Ahead = unknown> = {
   info: GameInfo;
-  server<M extends GameMatch<View, Own, Input>>(half: ServerHalf<Settings, View, Own, Input, M>): ParsedGame<M>;
-  client(half: ClientHalf<Settings, View, Own, Input>): ClientGame;
+  server<M extends GameMatch<View, Own, Input>>(half: ServerHalf<Settings, View, Own, Input, M, Ahead>): ParsedGame<M>;
+  client(half: ClientHalf<Settings, View, Own, Input, Ahead>): ClientGame;
 };
 
 /**
  * In rules.ts: `export const GAME = defineGame<Settings, View, Own, Input>(INFO)`. The two halves are `GAME.server` in
  * match.ts and `GAME.client` in client.ts.
- * Own is null for a game without viewFor. Settings are the room's, which lets through only what INFO lists.
+ * Own is null for a game without viewFor, and Ahead is what `ahead` deals, for a game with that. Settings are the
+ * room's, which lets through only what INFO lists.
  */
-export function defineGame<Settings extends AnySettings, View, Own, Input>(
+export function defineGame<Settings extends AnySettings, View, Own, Input, Ahead = unknown>(
   info: GameInfo,
-): Game<Settings, View, Own, Input> {
+): Game<Settings, View, Own, Input, Ahead> {
   return {
     info,
     server: <M extends GameMatch<View, Own, Input>>({
@@ -65,20 +74,23 @@ export function defineGame<Settings extends AnySettings, View, Own, Input>(
       start,
       wire,
       prepare,
-    }: ServerHalf<Settings, View, Own, Input, M>): ParsedGame<M> => ({
+      ahead,
+    }: ServerHalf<Settings, View, Own, Input, M, Ahead>): ParsedGame<M> => ({
       info,
       parse: input,
       // Its `input` takes only what `parse` let through, which the room's Match can't say.
-      start: ctx => start(ctx as typeof ctx & { settings: Settings }) as unknown as M & Match,
+      start: ctx => start(ctx as ServerContext<Settings, Ahead>) as unknown as M & Match,
       ...(wire && { wire }),
       ...(prepare && { prepare: s => prepare(s as Settings) }),
+      ...(ahead && { ahead: { by: ahead.by, deal: (s, room) => ahead.deal(s as Settings, room) } }),
     }),
-    client: ({ art, tutorial, open, wire }) => ({
+    client: ({ art, tutorial, open, wire, prepare }) => ({
       info,
       art,
       tutorial: s => tutorial(s as Settings),
       open: ctx => open(ctx as typeof ctx & { settings: Settings }) as GameScreen,
       ...(wire && { wire }),
+      ...(prepare && { prepare: ahead => prepare(ahead as Ahead | null) }),
     }),
   };
 }

@@ -226,6 +226,11 @@ export type RoomView = {
    */
   journal?: string;
   next?: { label: string; seconds: number };
+  /**
+   * While the room waits to start: what the game has already dealt of the next match, for browsers to get ready for.
+   * Only its game knows what is inside. See ServerGame.ahead.
+   */
+  ahead?: unknown;
   /** Who last changed a setting: the host, or an admin. */
   setBy?: number;
   /** The locked games a game code has opened in this room, if any. */

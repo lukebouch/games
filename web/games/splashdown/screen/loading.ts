@@ -1,4 +1,5 @@
-// Building the chosen island, then lighting it for the day of the match.
+// Building the chosen island, dressing it for the day of the match and baking that: ahead of the match, while the room
+// waits for it, and for the match itself.
 import { lately } from '../../../engine/screen/open.ts';
 import { Baking, MOWING, fetched, putUp } from '../../../engine/screen/loading.ts';
 import { nextPaint } from '../../../engine/scene.ts';
@@ -7,37 +8,92 @@ import type { World } from '../../../engine/world.ts';
 import { reportError } from '../../../shared/client/report.ts';
 import { withDress } from '../dress/world.ts';
 import { island } from '../island-file.ts';
-import { buildLevel } from '../assemble.ts';
-import type { Own, View } from '../protocol.ts';
-import { MAPS } from '../maps.ts';
+import { levelInSteps } from '../assemble.ts';
+import type { Ahead, Own, View } from '../protocol.ts';
+import { ISLAND, MAPS } from '../maps.ts';
 import { DAYS } from '../skies/days.ts';
-import { dress } from '../skies/dress.ts';
+import { dressInSteps } from '../skies/dress.ts';
 import { painted } from '../sound/habitat.ts';
 import type { Play } from './play.ts';
+import { awake } from './ahead.ts';
+
+/** How many milliseconds of it are done at a time while the room waits. */
+const TINY = 6;
 
 /** Only hold on to one full island. Each can have hundreds of thousands of boxes. */
 let built: { map: number; world: World } | null = null;
 const ready = (map: number) => (built?.map === map ? built.world : null);
-function assemble(map: number, level: IslandLevel) {
-  const world = buildLevel(level);
-  built = { map, world };
-  dressed = null;
-  return world;
+
+/** An island on its way to being put up for one day: built, if it isn't yet, dressed for the day, and baked. */
+class Preparing {
+  readonly key: string;
+  /** The island as it looks that day, with everything that can be touched where it was, and its bake. */
+  got: { w: World; job: Baking } | null = null;
+  private readonly steps: Generator<void, World>;
+  constructor(day: Ahead, level: IslandLevel | null) {
+    this.key = keyOf(day);
+    this.steps = prepared(day, level);
+  }
+  /** Goes on for a good `ms` milliseconds with what comes before the bake. The island, once it is dressed. */
+  dress(ms = Infinity) {
+    for (const from = performance.now(); !this.got && performance.now() - from <= ms;) {
+      const step = this.steps.next();
+      if (step.done) this.got = { w: step.value, job: new Baking(step.value) };
+    }
+    return this.got;
+  }
+  /** Goes on with all of it. True once it is baked. */
+  run(ms: number) {
+    if (this.got) return this.got.job.run(ms);
+    this.dress(ms);
+    return false;
+  }
+  /** Lets the bake go, which is large. Only the same day needs it again. */
+  release() {
+    if (this.got) this.got.job = new Baking(this.got.w);
+  }
+}
+const keyOf = ({ map, sky, dress }: Ahead) => [map, sky, dress].join();
+function* prepared({ map, sky, dress }: Ahead, level: IslandLevel | null): Generator<void, World> {
+  let plain = ready(map);
+  if (!plain) {
+    built = null;
+    plain = yield* levelInSteps(level!);
+    built = { map, world: plain };
+    yield;
+  }
+  const w = withDress(plain, dress);
+  yield;
+  return painted(yield* dressInSteps(w, DAYS[sky]), plain);
 }
 /**
- * The island as last dressed for its day, and its bake. There are too many days to keep more than one, or more than its
- * one bake.
+ * The last one asked for, shared between the lobby and the match, so that a match picks up where the lobby left off.
+ * There are too many days to keep more than one.
  */
-let dressed: { base: World; key: number; w: World; job: Baking } | null = null;
+let latest: Preparing | null = null;
+function preparing(day: Ahead, level: IslandLevel | null) {
+  if (latest?.key !== keyOf(day)) latest = new Preparing(day, level);
+  return latest;
+}
 
-/** The island as it looks on the day a match is played on, with everything that can be touched where it was. */
-function dressFor(w: World, { sky: [n], dress: how = 0 }: View) {
-  const key = how * DAYS.length + n;
-  if (dressed?.base !== w || dressed.key !== key) {
-    const day = painted(dress(withDress(w, how), DAYS[n]), w);
-    dressed = { base: w, key, w: day, job: new Baking(day) };
+/** Gets the island ready for the day of the next match in tiny slices, so that the page stays smooth. */
+export async function prepare(day: Ahead, signal: AbortSignal) {
+  const level = ready(day.map) ? null : await island(day.map);
+  if (signal.aborted) return;
+  const it = preparing(day, level);
+  try {
+    do {
+      await awake(signal);
+      await nextPaint();
+    } while (!signal.aborted && !it.run(TINY));
+  } catch (e) {
+    latest = null;
+    throw e;
   }
-  return dressed;
+}
+/** Nobody waits for a match here any more. */
+export function forget() {
+  latest = built = null;
 }
 
 /** Has the island up for the match, and keeps what the match says until it is. */
@@ -69,6 +125,7 @@ export class Loading {
     let level: IslandLevel | null = null;
     const { map } = ctx.settings;
     if (!ready(map)) {
+      // Usually fetched already, while the room waited.
       level = await fetched(
         () => island(map),
         { say, gone },
@@ -82,6 +139,7 @@ export class Loading {
       up = await this.raise(first, level, gone);
     } catch (e) {
       console.error(e);
+      latest = null;
       reportError('splashdown field', e);
       if (!gone()) say('The field couldn’t be drawn on this device.');
       return;
@@ -91,21 +149,24 @@ export class Loading {
     this.waiting = [];
     this.play.show(up, late);
   }
-  /** Builds it, if it never was, and puts it up. Null if nobody waits for it any more. */
-  private async raise(first: View, level: IslandLevel | null, gone: () => boolean) {
+  /** Does whatever is still to be done to it, and puts it up. Null if nobody waits for it any more. */
+  private async raise({ sky: [sky], dress = 0 }: View, level: IslandLevel | null, gone: () => boolean) {
     const { say, field, match, ctx } = this.play;
     const { map } = ctx.settings;
-    let base = ready(map);
-    if (!base) {
+    const it = preparing({ map, sky, dress }, level);
+    if (!it.got) {
       await nextPaint();
       if (gone()) return null;
-      base = ready(map) ?? assemble(map, level!);
+      it.dress();
       await nextPaint();
       if (gone()) return null;
     }
-    const { w, job } = dressFor(base, first);
+    const { w, job } = it.got!;
     const { spectating } = match;
     const up = await putUp(field, w, job, { say, gone, night: false, spectating, signal: ctx.signal });
-    return up ? w : null;
+    if (!up) return null;
+    // Unless the next match would be on the very same day, and could start straight away.
+    if (map === ISLAND || ctx.settings.sky !== sky) it.release();
+    return w;
   }
 }

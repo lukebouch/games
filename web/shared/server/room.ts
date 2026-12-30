@@ -29,6 +29,7 @@ import {
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
+import { Ahead } from './ahead.ts';
 import { Former } from './former.ts';
 import { helpable, supportOf } from './help.ts';
 import { restorePlayers, savePlayers, shownPlayers, welcome, type Player, type SavedRoom } from './player.ts';
@@ -123,6 +124,7 @@ export class Room {
   /** What Quick Play has on next, once a match is over, and the ticks until then. */
   private next?: ReturnType<Playlist['next']>;
   private countdown = 0;
+  private readonly ahead = new Ahead();
 
   constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep?: Keep) {
     this.code = code;
@@ -357,6 +359,7 @@ export class Room {
     if (!game && id !== '') return;
     this.game = game ?? null;
     this.match = this.views = null;
+    this.ahead.drop();
     this.phase = game ? 'setup' : 'pick';
     if (game && !this.saved.has(game.info.id))
       this.saved.set(game.info.id, { ...defaultsOf(game.info.settings), ...cleanSettings(game.info.settings, picks) });
@@ -418,6 +421,7 @@ export class Room {
         active: (id: number) => this.activity.set(id, this.ticks),
       }),
       admin: id => !!this.players.find(q => q.id === id)?.admin,
+      ...this.ahead.take(this.game!, this.settings, this.music),
     });
     this.phase = 'match';
     this.matches++;
@@ -635,7 +639,7 @@ export class Room {
     if (this.next && this.population) this.countDown(this.next);
     // Waiting to start, the game may get ready for the match its settings make.
     if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected))
-      this.game!.prepare?.(this.next?.settings ?? this.settings);
+      this.dirty = this.ahead.prepare(this.game!, this.next?.settings ?? this.settings, this.music) || this.dirty;
     if (this.phase === 'match') this.tickMatch();
     if (++this.ticks % 2 === 0) this.broadcast();
   }
@@ -789,6 +793,7 @@ export class Room {
       players: shownPlayers(this.players),
       ...(this.match && { seated: [...this.seated] }),
       ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
+      ...this.ahead.told,
       ...(!this.playlist && this.journal && { journal: this.journal }),
     };
   }

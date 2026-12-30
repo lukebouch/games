@@ -27,6 +27,8 @@ deliver(game, match, id, data): void   // what the room does with an input: pars
 - `rules.ts` must export `INFO` and load without the DOM: the build runs it to make the manifest.
 - Take `a` and `seq` off a control before `inbox.push`: controls are spread into views.
 
+If a match takes long to get on screen, `ahead` in the server half deals what the browser needs to know of the next match while the room waits, and `prepare` in the client half gets ready for it. Splashdown does. See `ServerGame.ahead`.
+
 Own is what `viewFor` returns, for spectators too. A heartbeat (`{}` or nothing) counts as news, so a game like that gives its own `Parse`.
 
 A view whose patches would be mostly overhead can travel in another shape: give both halves the same `wire: { pack, unpack }` (`Wire` in shared/protocol.ts). The room sends `pack(view)`, the screen is handed `unpack` of what the browser rebuilt, and nothing else sees the difference. Paintball's `wire` in protocol.ts puts every player's place in one list, so that a view where everyone moved is one patch. The contract holds `unpack` to giving back exactly what was packed.

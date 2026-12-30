@@ -10,7 +10,7 @@ import type { Say } from './open.ts';
  * How many milliseconds of a match's loading are done between one paint and the next. Each paint waited for is time
  * lost, and all that moves by then is a percentage.
  */
-const SLICE = 28;
+const SLICE = 36;
 /** How much of the way baking is, as a percentage. */
 const BAKED = 70;
 export const MOWING = 'Mowing the grass…';

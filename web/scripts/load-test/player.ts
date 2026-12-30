@@ -177,10 +177,7 @@ export class Player {
     if (now() < this.away) return nowhere();
     // Each is a visitor of its own to the server, whose limits are for one home. Only the test's own server believes
     // it.
-    const ws = (this.ws = new WebSocket(this.seat.url, {
-      headers: { 'x-forwarded-for': this.seat.address },
-      perMessageDeflate: false,
-    }));
+    const ws = (this.ws = new WebSocket(this.seat.url, { headers: { 'x-forwarded-for': this.seat.address } }));
     const { use } = this;
     this.opened = now();
     ws.on('error', () => {}); // a close follows

@@ -47,7 +47,14 @@ export class Connections {
   }
 
   listen(http: Server) {
-    this.server = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
+    this.server = new WebSocketServer({
+      server: http,
+      // Also the most a message may unpack to.
+      maxPayload: MAX_SIGNAL + MOST,
+      // Views are about a third of the size, so a slow link keeps up with them. It is left at ws's own settings, as
+      // Safari and Firefox don't offer to change the window, and ws turns away whoever doesn't if it is given a size.
+      perMessageDeflate: true,
+    });
     this.server.shouldHandle = req => {
       const path = req.url?.split('?')[0];
       return path === '/ws' || path === '/'; // Pages loaded before the switch reconnect at /.

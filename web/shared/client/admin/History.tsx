@@ -147,9 +147,9 @@ export function History({ files }: { files: MatchSummary[] }) {
             <ByPlayers key={g.id} game={g} />
           ))}
           <p class="footnote">
-            Each reading covers about one second of room WebSocket payloads, including viewers. Extra player compares
-            averages at adjacent positive counts with at least two matches each. Different viewers, builds and game
-            states can shift the estimate in either direction.
+            Each reading covers about one second of room WebSocket payloads before compression, including viewers. Extra
+            player compares averages at adjacent positive counts with at least two matches each. Different viewers,
+            builds and game states can shift the estimate in either direction.
           </p>
         </>
       )}

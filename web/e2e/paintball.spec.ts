@@ -80,6 +80,14 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await expect(held).toHaveText('Sniper');
   await g.page.mouse.wheel(0, 100);
   await expect(held).toHaveText('Grenade');
+  await g.page.mouse.wheel(0, 100);
+  await expect(g.page.locator('.pb-bar .none.on b')).toHaveText('Sentry');
+  await g.page.mouse.wheel(0, 100);
+  await expect(held).toHaveText('Bucket');
+  await g.page.mouse.wheel(0, -100);
+  await expect(held).toHaveText('Sentry');
+  await g.page.mouse.wheel(0, -100);
+  await expect(held).toHaveText('Grenade');
   await g.page.mouse.wheel(0, -100);
   await expect(held).toHaveText('Sniper');
   await g.page.screenshot({ path: test.info().outputPath('hotbar.png') });

@@ -482,6 +482,9 @@ export const SENTRY = 5;
 export const THERMAL = 6;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
 export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Sentry', 'Thermal'] as const;
+export type HotbarSlot = Item | 'bucket' | 'light';
+export const hotbarItems = (gun: Gun, night: boolean): Item[] =>
+  night ? [gun, GRENADE, SENTRY, THERMAL] : [gun, GRENADE, SENTRY];
 /** The hotbar slot an item is in, which is its number key. */
 export const slotOf = (i: Item) => (i < GRENADE ? 1 : i - GRENADE + 2);
 

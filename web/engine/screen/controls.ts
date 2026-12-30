@@ -558,7 +558,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
       else if (looks) {
         if (r.zoomed) this.zoomed = !this.zoomed;
       } else if (!this.spent && (pressed || fired)) {
-        r.b |= USE;
+        this.useThing(r);
         this.spent = fire || r.sight;
       }
       // Until it is let go, so that throwing the last of something doesn't go on to fire the gun.
@@ -567,6 +567,9 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     this.wasFire = fire;
     this.wasSight = r.sight;
     this.zoom = this.active && looks && !this.spent && (this.zoomed || r.sight);
+  }
+  protected useThing(r: Reading) {
+    r.b |= USE;
   }
   /** Only fired from the map: zoom puts it up or takes it down, and fire puts it up, or with it up, launches. */
   private useMap(pressed: boolean, fired: boolean) {

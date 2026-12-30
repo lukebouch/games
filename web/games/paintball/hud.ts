@@ -24,7 +24,7 @@ import { boardOf, endOf, topScores, type Top } from './hud-scores.ts';
 import { middleWords, statusLine, type Looking } from './hud-words.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
-import { EXPLORE, GUNS, rankStart, type Gun, type Item, type Settings } from './rules.ts';
+import { EXPLORE, GUNS, rankStart, type Gun, type HotbarSlot, type Item, type Settings } from './rules.ts';
 import type { Own, PlayerView, Splat, View } from './protocol.ts';
 
 export { ROLE, drawGun } from './guns-menu.ts';
@@ -40,7 +40,7 @@ export type State = {
   /** Where that is from the middle, in pixels, or null if it can't be seen. */
   aim: { x: number; y: number } | null;
   gun: Gun;
-  item: Item;
+  item: HotbarSlot;
   scoped: boolean;
   /** The scope is the Rifle's, which shows more around it. */
   wide: boolean;
@@ -327,7 +327,8 @@ export class Hud {
             ammo: s.ammo,
             reloading: s.reload > 0,
             hopper: s.hopper,
-            slots: slotsOf(own.kit ?? { grenades: 0, sentries: 0 }, s.gun, s.item, s.light !== null),
+            slots: slotsOf(own.kit ?? { grenades: 0, sentries: 0 }, s.gun, s.light !== null),
+            selected: s.item,
             bucket: { brush: s.settings.melee === 1, full: s.bucket, key: device() === 'pad' ? 'RS' : 'X' },
             light: s.light,
             rank: explore ? null : { n: rank.n, points: rank.points - rankStart(rank.n) },

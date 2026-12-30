@@ -17,7 +17,9 @@ import {
   SENTRY,
   SNIPER,
   THERMAL,
+  hotbarItems,
   slotOf,
+  type HotbarSlot,
   type Gun,
   type Item,
 } from './rules.ts';
@@ -205,10 +207,25 @@ export class Input extends Controls<Item, Gun, Prefs> {
 
   // ---- what they carry ----
 
+  // The last two slots are actions with their own controls, outside the item bits sent to the match.
+  private action: 'bucket' | 'light' | null = null;
+  get selected(): HotbarSlot {
+    return this.action ?? this.item;
+  }
+  pick(i: Item) {
+    if (this.has(i)) this.action = null;
+    super.pick(i);
+  }
   protected isGun = isGun;
   protected useOf(i: Item): Use {
+    if (this.action) return 'thing';
     if (i === THERMAL) return 'glass';
     return isGun(i) ? 'gun' : 'thing';
+  }
+  protected useThing(r: Reading) {
+    if (this.action === 'bucket') this.swiped = true;
+    else if (this.action === 'light') this.flicked = true;
+    else if (this.has(this.item)) super.useThing(r);
   }
   protected mayDraw() {
     return this.changing;
@@ -221,9 +238,10 @@ export class Input extends Controls<Item, Gun, Prefs> {
   }
   /** What they carry now. Back to the gun when the last of something is gone. */
   carry(grenades: number, sentries: number) {
+    const had = this.stock[this.item] > 0;
     this.stock[GRENADE] = grenades;
     this.stock[SENTRY] = sentries;
-    if (!isGun(this.item) && !this.stock[this.item]) this.pick(this.gun);
+    if (had && !isGun(this.item) && !this.stock[this.item]) this.pick(this.gun);
   }
   /** They carry something to place, and have it in hand. */
   get placing() {
@@ -297,7 +315,16 @@ export class Input extends Controls<Item, Gun, Prefs> {
       this.pick(((this.gun + (steps % count) + count) % count) as Gun);
     } else if (this.night && e.altKey) {
       this.dial += this.prefs.wheelUp ? -steps : steps;
-    } else super.scroll(steps, e);
+    } else if (!this.only) {
+      // Follow the visible row, including empty slots. Q and LB still skip unavailable gear.
+      const row: HotbarSlot[] = [...hotbarItems(this.gun, this.night), 'bucket'];
+      if (this.night) row.push('light');
+      const at = row.indexOf(this.selected);
+      const next = row[(at + (steps % row.length) + row.length) % row.length];
+      this.lower();
+      this.action = typeof next === 'string' ? next : null;
+      this.item = typeof next === 'number' ? next : this.gun;
+    }
   }
   /**
    * T turns the light in use on or off, and Alt + wheel goes from off through each brightness, so a light turns off below

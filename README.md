@@ -79,7 +79,7 @@ Code that both use, such as a game's `rules.ts`, usually changes both. A comment
 - `releases/<build>-<server>/` is one built page. It never changes. Files that are the same as the last one's are hard links.
 - `releases/live/<server>` says which page that version of the server shows, and the one before it. The script replaces it with a rename, and the server looks every second.
 
-A server only follows the file with its own name, and refuses a page made for another server or protocol. Without one it shows the page in its image, as with a plain `docker compose up -d --build`. Hashed files of every kept page can still be fetched, so a page opened before an update can load its later parts. Pages that haven't been live for 14 days are removed at the next deploy, except the live one and the one to go back to.
+A server only follows the file with its own name, and refuses a page made for another server or protocol. Without one it shows the page in its image, as with a plain `docker compose up -d --build`. Hashed files of every kept page can still be fetched, so a page opened before an update can load its later parts. Chunks import each other by names that stay the same, and an import map in each page says which files those are, so a deploy renames only the files that changed and returning players fetch only those (`steadyNames` in `web/vite.config.ts`). Pages that haven't been live for 14 days are removed at the next deploy, except the live one and the one to go back to.
 
 `.git/deployed` is the last commit deployed. `.git/deployed-page` and `.git/deployed-server` are the commits that last changed each.
 

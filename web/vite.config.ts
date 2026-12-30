@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import * as zlib from 'node:zlib';
@@ -119,6 +119,49 @@ const chunkList: Plugin = {
 };
 
 /**
+ * Chunks import each other, and their CSS, by names that stay the same from build to build. A map in each page says
+ * which file each name is now (`chunkImportMap` below), so a change renames only the files it is in, and browsers still
+ * have the rest. Vite calls that experimental. This stops a build where it no longer holds, as after an update of Vite:
+ * nothing else would tell, but for everyone downloading everything again, or for games that don't load.
+ */
+const steadyNames: Plugin = {
+  name: 'steady-names',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle: {
+    order: 'post', // Vite's own last touches to the chunks go by the map too.
+    handler(_o, bundle) {
+      const made = Object.values(bundle);
+      const chunks = made.filter(f => f.type === 'chunk');
+      const pages = made.flatMap(f => (f.type === 'asset' && f.fileName.endsWith('.html') ? [f] : []));
+      const names = new Map<string, string>();
+      for (const page of pages) {
+        const html = String(page.source);
+        const map = html.match(/<script type="importmap">(.*?)<\/script>/s);
+        if (!map || map.index! > html.search(/<script[^>]*type="module"|<link[^>]*rel="modulepreload"/))
+          this.error(`${page.fileName} needs an import map before its first module.`);
+        for (const [name, file] of Object.entries<string>(JSON.parse(map[1]).imports)) {
+          if (!bundle[file.slice(2)]) this.error(`${page.fileName} maps ${name} to ${file}, which isn't there.`);
+          names.set(file.slice(2), basename(name));
+        }
+      }
+      const mapped = [...chunks.map(c => c.fileName), ...made.map(f => f.fileName).filter(f => f.endsWith('.css'))];
+      for (const c of chunks) {
+        const other = mapped.find(f => f !== c.fileName && c.code.includes(basename(f)));
+        if (other) this.error(`${c.fileName} names ${other}, so it would change whenever that does.`);
+        for (const later of c.dynamicImports) {
+          for (const css of (bundle[later] as any).viteMetadata.importedCss as Set<string>) {
+            if (!c.code.includes(names.get(css)!)) this.error(`${c.fileName} loads ${later} without its ${css}.`);
+          }
+        }
+      }
+      // The pages hold it.
+      delete bundle['importmap.json'];
+    },
+  },
+};
+
+/**
  * Where brotli's work is kept from one build to the next, for every checkout on this computer. It can be deleted at any
  * time.
  */
@@ -223,7 +266,7 @@ const server = `http://localhost:${process.env.PORT ?? 3000}`;
 export default defineConfig({
   root: join(root, 'shared/client'),
   base: './', // works wherever the page is served from
-  plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, release, privacy],
+  plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, steadyNames, precompress, release, privacy],
   build: {
     outDir: join(root, 'dist'),
     emptyOutDir: true,
@@ -233,6 +276,7 @@ export default defineConfig({
     // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS
     // is still put in the page before the part runs.
     modulePreload: false,
+    chunkImportMap: true, // see steadyNames
     // Named after the game it is for.
     rolldownOptions: {
       input: { index: join(root, 'shared/client/index.html'), admin: join(root, 'shared/client/admin.html') },

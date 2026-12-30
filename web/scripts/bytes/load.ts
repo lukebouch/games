@@ -7,10 +7,19 @@ export function served(dist: string, file: string) {
   const br = join(dist, file + '.br');
   return existsSync(br) ? statSync(br).size : statSync(join(dist, file)).size;
 }
+/** Which file each name that chunks import is of, by the page's import map, as paths from dist. */
+export function importMap(html: string): Map<string, string> {
+  const map = html.match(/<script type="importmap">(.*?)<\/script>/s);
+  const imports: Record<string, string> = map ? JSON.parse(map[1]).imports : {};
+  return new Map(Object.entries(imports).map(([name, file]) => [name.slice(2), file.slice(2)]));
+}
 /** The modules a built file imports statically, as paths from dist. `import(` is left out: that loads later. */
-export function staticImports(js: string, from: string): string[] {
+export function staticImports(js: string, from: string, files = new Map<string, string>()): string[] {
   const dir = from.includes('/') ? from.slice(0, from.lastIndexOf('/') + 1) : '';
-  return [...js.matchAll(/(?:\bfrom|\bimport)\s*["'](\.\/[^"']+)["']/g)].map(m => dir + m[1].slice(2));
+  return [...js.matchAll(/(?:\bfrom|\bimport)\s*["'](\.\/[^"']+)["']/g)].map(m => {
+    const name = dir + m[1].slice(2);
+    return files.get(name) ?? name;
+  });
 }
 /**
  * What the page's <head> has fetched before anything is painted: the entry script, stylesheets, preloaded fonts and the
@@ -47,12 +56,13 @@ export type OneOf = { files: string[]; counted: string };
  */
 export function firstLoad(dist: string, games: string[], oneOf: Record<string, OneOf> = {}) {
   const html = readFileSync(join(dist, 'index.html'), 'utf8');
+  const files = importMap(html);
   const lobby = new Set(['index.html']);
   const todo = fromHtml(html);
   for (let f; (f = todo.pop());) {
     if (lobby.has(f)) continue;
     lobby.add(f);
-    if (f.endsWith('.js')) todo.push(...staticImports(readFileSync(join(dist, f), 'utf8'), f));
+    if (f.endsWith('.js')) todo.push(...staticImports(readFileSync(join(dist, f), 'utf8'), f, files));
   }
   const chunks: Record<string, string[]> = JSON.parse(
     html.match(/<script type="application\/json" id="chunks">(.*?)<\/script>/s)![1],

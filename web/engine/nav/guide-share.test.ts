@@ -145,6 +145,18 @@ test('lobbies give way to a match that starts, and that to one whose robots stan
   for (const l of lobbies) assert.ok(starting.ready <= l.ready, `${starting.ready} after ${l.ready}`);
 });
 
+test('a lobby waits no longer for its guide because of other lobbies', t => {
+  const c = clock(t);
+  const [alone] = run(c, [room(c, field(100), Infinity)]);
+  const from = c.count();
+  const sizes = [40, 60, 80, 100, 60, 40];
+  const ready = run(
+    c,
+    sizes.map(s => room(c, field(s), Infinity)),
+  );
+  assert.ok(ready[3] - from <= alone + 1, `${ready[3] - from} ticks, and ${alone} alone`);
+});
+
 test('lobbies that wait for the same map give no more of a tick to it than one', t => {
   const c = clock(t);
   const w = field(48);

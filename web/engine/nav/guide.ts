@@ -82,16 +82,13 @@ function forget() {
 const sizeOf = ({ w }: Job) => w.w * w.d;
 /**
  * The guide to work on: the one due soonest, and of those due together the one to the smallest map. Made one after another
- * rather than side by side, most are ready sooner and none later.
+ * rather than side by side, most are ready sooner and none later. With nothing due, each lobby works on its `own`.
  */
-function nextJob(now: number): Job | undefined {
+function nextJob(own: Job, now: number): Job {
   const wanted = [...jobs.values()].filter(j => j.steps && now - j.said < RECENT);
   const soonest = Math.min(...wanted.map(j => j.due));
-  let next: Job | undefined;
-  for (const job of wanted) {
-    if (job.due <= soonest + TOGETHER && (!next || sizeOf(job) < sizeOf(next))) next = job;
-  }
-  return next;
+  if (soonest === Infinity) return own;
+  return wanted.filter(j => j.due <= soonest + TOGETHER).reduce((a, b) => (sizeOf(b) < sizeOf(a) ? b : a));
 }
 /** Goes on with it. If it can't be made, only the rooms that ask for it are to hear of that. */
 function workOn(job: Job) {
@@ -121,7 +118,7 @@ function giveTime(job: Job, ms: number, due: number, start: number) {
   let now = start;
   let next: Job | undefined;
   for (; job.steps && now < end; now = performance.now()) {
-    if (!next?.steps) next = nextJob(start)!;
+    if (!next?.steps) next = nextJob(job, start);
     workOn(next);
   }
   spend(now - start);

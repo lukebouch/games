@@ -130,6 +130,33 @@ test('JailBreak: read the prison and town maps with keys and a controller', asyn
   ).toBe(false);
 });
 
+test('JailBreak: follow a private route on foot, then clear it from the map', async ({ visit }) => {
+  const g = await visit('Mabel');
+  await play(g);
+  const plan = panel(g);
+  const pointer = g.page.locator('.ld-compass');
+  await expect(pointer).toBeHidden();
+  await g.page.keyboard.press('KeyM');
+  await plan.getByRole('button', { name: 'Route' }).click();
+  await plan.getByRole('button', { name: 'Keycard Kev' }).click();
+  await expect(pointer).toBeHidden();
+  await g.page.keyboard.press('KeyM');
+  await expect(pointer.getByRole('img', { name: 'Right' })).toBeVisible();
+  const before = await pointer.textContent();
+  await g.page.keyboard.down('KeyD');
+  await told(g, () => me(g).x > 13, 'moved towards Kev');
+  await g.page.keyboard.up('KeyD');
+  await expect(pointer).not.toHaveText(before!);
+  await expect(pointer).toContainText('Keycard Kev');
+  await g.page.keyboard.press('KeyM');
+  await expect(pointer).toBeHidden();
+  await plan.getByRole('button', { name: 'Change' }).click();
+  await plan.getByRole('button', { name: 'Clear route' }).click();
+  await g.page.keyboard.press('KeyM');
+  await expect(plan).toBeHidden();
+  await expect(pointer).toBeHidden();
+});
+
 test('JailBreak keeps the first and last inventory slots tappable on a narrow phone', async ({ visit }) => {
   const g = await visit('Mabel', { hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } });
   await play(g);

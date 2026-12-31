@@ -13,6 +13,7 @@ export class Nav {
   /** Steps from each cell to where the last walker was going, or -1. */
   private dist: Int32Array;
   private queue: Int32Array;
+  private measuredGoal = -1;
   private cell: number;
 
   constructor(walls: readonly Box[], r = 0.45, cell = 0.5) {
@@ -45,7 +46,11 @@ export class Nav {
   route(from: Spot, to: Spot): Spot[] | null {
     const start = this.near(from);
     const goal = this.near(to);
-    if (goal < 0 || start < 0 || !this.measure(goal, start)) return null;
+    if (goal < 0 || start < 0) return null;
+    // While someone follows a route, all the steps nearer the goal are already marked.
+    if (goal !== this.measuredGoal || this.dist[start] < 0) {
+      if (!this.measure(goal, start)) return null;
+    }
     return [this.middle(start), ...this.downhill(start, Infinity).map(c => this.middle(c))];
   }
 
@@ -95,6 +100,7 @@ export class Nav {
   /** Counts the steps to `goal`, spreading out from it until they reach `start`. Says whether they did. */
   private measure(goal: number, start: number) {
     const { cols, dist, queue, free } = this;
+    this.measuredGoal = goal;
     dist.fill(-1);
     dist[goal] = 0;
     let head = 0;

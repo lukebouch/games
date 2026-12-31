@@ -3,6 +3,7 @@ import { EYES, aim, guardShape } from './aim.ts';
 import { Camera } from './camera.ts';
 import { cards } from './cards.ts';
 import { Cast } from './cast.ts';
+import { compass } from './compass.ts';
 import { controls, heading, hint, type Controls } from './controls.ts';
 import { aimedAt } from './crosshair.ts';
 import { happen, type Effects } from './events.ts';
@@ -76,6 +77,7 @@ class Prison implements Screen<View, Own> {
   private input;
   private look: Look;
   private hud: Hud;
+  private compass;
   private menu: Menu;
   private toast: Toast;
   private knockedOut = el('div', 'ld-dead', 'You were knocked out! Waking up in the hall…');
@@ -112,6 +114,8 @@ class Prison implements Screen<View, Own> {
       busy: () => !!this.menu.open,
     });
     this.hud = new Hud(stage, signal);
+    this.compass = compass(stage, signal);
+    this.compass.show(null);
     this.menu = new Menu({
       stage,
       signal,
@@ -339,6 +343,7 @@ class Prison implements Screen<View, Own> {
   private drawHud(seen: View) {
     const { me, own, hud } = this;
     if (!this.playing || !me || !own) {
+      this.compass.show(null);
       hud.hide();
       if (!this.ctx.spectating) this.ctx.hint('');
       return;
@@ -346,6 +351,7 @@ class Prison implements Screen<View, Own> {
     const held = own.inv[hud.slot];
     const target = this.menu.open ? null : this.target(me);
     const aimed = target && aimedAt(target, held ? ITEMS[held[0]].id : null, seen, own);
+    this.compass.show(me.dead || aimed ? null : this.menu.pointer());
     hud.show(me, own, aimed, seconds());
     this.ctx.hint((device() === 'touch' && this.toast.words) || hint(!!this.menu.open));
   }

@@ -1,3 +1,44 @@
+.ld-compass:not([hidden]) {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  left: 50%;
+  bottom: calc(50% + 1.7rem);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.62rem 0.3rem 0.5rem;
+  background: #0b2635ed;
+  color: #edfff7;
+  font:
+    700 0.87rem/1.2 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  border-radius: 0.5rem;
+  box-shadow:
+    0 1px 3px #0004,
+    inset 0 0 0 1px #d1fff933;
+  @media (min-height: 560px) and (min-width: 790px) {
+    top: calc(var(--over-top, 0px) + 0.7rem);
+    bottom: auto;
+  }
+  /* The hotbar is at the top on touch screens. Take the same spot as the action hint,
+     which always has priority when there's something to use. */
+  .touch:not(.pad) & {
+    top: calc(50% + 1.6rem);
+    bottom: auto;
+  }
+  .ld-needle {
+    width: 1.12rem;
+    height: 1.12rem;
+    background: #8ffac4;
+    clip-path: polygon(50% 0, 89% 90%, 50% 71%, 11% 90%);
+  }
+  .ld-here {
+    color: #8ffac4;
+  }
+}
 .ld-bag-title {
   display: flex;
   align-items: center;

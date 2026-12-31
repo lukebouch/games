@@ -18,6 +18,7 @@ import {
 } from './items.ts';
 import { floorPlan, type Plan, type Position, type Selection } from './plan.ts';
 import { Route, type Place } from './directions.ts';
+import { point } from './pointer.ts';
 import { NPCS, outside } from './level.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { nextSpot, reachable } from '../../kit/input/focus.ts';
@@ -112,6 +113,14 @@ export class Menu {
     if (!here) return;
     this.town = outside(here);
     this.turn('map');
+  }
+  /** Keep following a route on foot until the map owner clears it. */
+  pointer() {
+    if (this.open || !this.goal) return null;
+    const p = this.at.position();
+    if (!p) return null;
+    const trip = this.route.find(p, this.goal);
+    return trip && point(p, p.yaw, this.goal, trip);
   }
   private choose(pick: Selection) {
     this.picking = pick === 'choose';

@@ -51,7 +51,7 @@ function shore(g: G) {
   }
 }
 
-function beacon(g: G) {
+export function beacon(g: G) {
   shore(g);
   ellipse(g, -4, -9, 57, 18, '#77b852');
   palm(g, -37, -9, 0.81);
@@ -79,7 +79,7 @@ function beacon(g: G) {
   }
 }
 
-function skiff(g: G) {
+export function skiff(g: G) {
   ellipse(g, 4, 3, 48, 11, '#00697888');
   shape(g, INK, -45, -16, 49, -16, 35, 1, -32, 1);
   shape(g, '#ff7660', -39, -13, 42, -13, 33, -4, -30, -4);

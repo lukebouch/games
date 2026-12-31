@@ -60,13 +60,19 @@ button.pc-sign::before {
 .pc-now {
   color: #ffdb62;
 }
-.pc-book button.go {
+.pc-book header > div {
+  margin-right: auto;
+}
+.pc-book button {
   font-size: 1em;
   min-height: 44px;
   padding: 0.45em 0.9em;
 }
-.pc-book button.go:focus {
+.pc-book button:focus {
   outline-offset: -5px;
+  outline-color: #ffdb62;
+}
+.pc-book button.go:focus {
   outline-color: #123444;
 }
 .pc-book table {

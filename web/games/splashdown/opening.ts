@@ -15,6 +15,7 @@ import { fleet } from './fleet/fleet.ts';
 import { folk } from './folk/server.ts';
 import { forage } from './forage/server.ts';
 import { tools } from './gadgets/tools.ts';
+import { teamCalls } from './calls.ts';
 import { gulls } from './gull/server.ts';
 import { hunt } from './hunt/server.ts';
 import { parklife } from './parklife/server.ts';
@@ -95,7 +96,8 @@ export function openIsland(host: Host, setting: Setting) {
   const surprise = twist(host, setting.day);
   const guests = visitors(host, town);
   const dressed = dress(host, states);
-  const others = [awards(host), gulls(host)];
+  const calls = teamCalls(host);
+  const others = [awards(host), gulls(host), calls];
   const clothes = wardrobe(host);
   const guns = arms(host);
   const plants = forage(host, SKIES[today[0]].season, wild.herds, toyRoom);
@@ -134,6 +136,7 @@ export function openIsland(host: Host, setting: Setting) {
   ];
   return {
     parts,
+    calls,
     guests,
     dressed,
     clothes,

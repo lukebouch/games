@@ -24,7 +24,7 @@ export class Overlay {
     const { play } = this;
     const aim = this.aim(w, h);
     play.names.draw(now, w, h, aim);
-    play.map.draw(now);
+    play.map.draw(now, w, h);
     this.write(now, h, aim);
     if (play.match.spectating) play.spectator.hint();
     this.labelZones();
@@ -90,6 +90,9 @@ export class Overlay {
     const { zones, input, ahead, isle, carrying, camera, ctx } = this.play;
     input.gadget = ahead.me || camera.soul ? isle.gadget() : null;
     ctx.stage.classList.toggle('sd-soul', !!camera.soul);
+    const { match, map } = this.play;
+    input.canPing = !!ahead.me && match.teams && match.view.phase === 'play' && !map.up;
+    show(zones.ping, input.canPing && input.active);
     show(zones.gadget, !!input.gadget);
     if (input.gadget) relabel(zones.gadget, input.gadget);
     zones.duck.classList.toggle('on', input.ducking);

@@ -1,5 +1,6 @@
 // The island from above: your side, whoever of the others was just in plain sight or your radar finds, and the ring.
 import type { Dot } from '../../../engine/screen/field-map.ts';
+import { TeamPing } from '../../../engine/screen/ping.ts';
 import { aheadOf, circleOf } from '../fight/ring.ts';
 import type { View } from '../protocol.ts';
 import { colorOf } from './look.ts';
@@ -12,15 +13,20 @@ const FADE = 2.5;
 export class MatchMap {
   private readonly play: Play;
   private readonly minimap: Minimap;
+  private readonly call: TeamPing;
   constructor(play: Play) {
     this.play = play;
+    this.call = new TeamPing(play.hud.root);
     this.minimap = new Minimap(play.hud.root);
   }
   get up() {
     return !this.minimap.root.hidden;
   }
-  draw(now: number) {
-    const { match, input, strike, isle } = this.play;
+  draw(now: number, w: number, h: number) {
+    const { match, input, strike, isle, hud, eyes } = this.play;
+    const ping = input.active && !input.scores && !strike.aiming ? match.own.ping : undefined;
+    const name = ping && ping.by !== match.myId ? hud.name(ping.by) : 'You';
+    this.call.draw(input.prefs.map ? undefined : ping, name, eyes, w, h);
     const v = match.view;
     if (match.spectating || !(input.prefs.map || strike.aiming) || v.phase === 'over' || !input.active) {
       this.minimap.hide();
@@ -31,6 +37,7 @@ export class MatchMap {
     this.minimap.draw(match.world, {
       dots: this.dots(v, now),
       pins: isle.pins(),
+      ping,
       names: isle.names,
       flood: isle.flood(),
       ring: circleOf(v.ring, left),

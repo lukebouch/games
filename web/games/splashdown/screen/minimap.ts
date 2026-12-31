@@ -1,4 +1,6 @@
 // The whole island from above, over a darkened game: you, your teammates by name, and whatever there is to find.
+import type { Ping } from '../../../engine/match/events.ts';
+import { drawPing } from '../../../engine/screen/ping.ts';
 import { INK } from '../../../engine/from-above.ts';
 import {
   FieldMap,
@@ -33,6 +35,7 @@ export type Pin = {
 export type Frame = {
   dots: Dot[];
   pins: Pin[];
+  ping?: Ping;
   /** The ring as it is now, and `next` the circle it closes to, if that is known. */
   ring: Circle;
   next: Circle | null;
@@ -69,6 +72,7 @@ export class Minimap extends FieldMap<Frame> {
     for (const p of of('crate')) drawCrate(plan, p);
     for (const p of of('cross')) drawCross(plan, p);
     drawDots(plan, f.dots);
+    if (f.ping) drawPing(plan, f.ping);
   }
 }
 

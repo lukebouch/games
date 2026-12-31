@@ -12,12 +12,12 @@ const REACH = 60;
 const AHEAD = 24;
 
 /** Just the scenery, so a ping never detects a hidden opponent. Leave a little room for a robot following an order. */
-export function aimSpot(w: World, p: Fighter, short = 0) {
+export function aimSpot(w: World, p: Fighter, short = 0, reach = REACH) {
   const b = p.body;
   const y = eyeOf(b);
   const dx = -Math.sin(p.yaw) * Math.cos(p.pitch);
   const dz = -Math.cos(p.yaw) * Math.cos(p.pitch);
-  const hit = cast(w, b.x, y, b.z, dx, Math.sin(p.pitch), dz, REACH);
+  const hit = cast(w, b.x, y, b.z, dx, Math.sin(p.pitch), dz, reach);
   const d = hit ? Math.max(0, hit.dist - short) : AHEAD;
   const x = b.x + dx * d;
   const z = b.z + dz * d;
@@ -32,12 +32,12 @@ export class Pings {
   private last = new WeakMap<Fighter, number>();
   private side = new Map<number, Ping>();
 
-  mark(w: World, p: Fighter, now: number) {
+  mark(w: World, p: Fighter, now: number, reach?: number) {
     const old = this.side.get(p.team);
     if (p.away || p.bot || !p.alive || (old && now - old.at < READ_FOR)) return;
     if (now - (this.last.get(p) ?? -BETWEEN) < BETWEEN) return;
     this.last.set(p, now);
-    const spot = aimSpot(w, p);
+    const spot = aimSpot(w, p, 0, reach);
     spot.x = clamp(spot.x, -w.w / 2, w.w / 2);
     spot.z = clamp(spot.z, -w.d / 2, w.d / 2);
     // A second call on your own spot takes it down. A teammate can always leave theirs there instead.

@@ -51,6 +51,7 @@ export type Menu = {
   slow: Heavy | null;
   status: string;
   watching: boolean;
+  teams: boolean;
   device: Device;
   waiting: boolean;
   people: number;
@@ -60,6 +61,8 @@ export type Menu = {
 export const pauseMenu = (act: Actions) => (m: Menu) => {
   const note = companyNote(act.quick, m.people, m.robots);
   const controls = [...CONTROLS[m.device], ...ALSO[m.device]];
+  if (m.teams && !m.watching)
+    controls.push(['Ping a spot', { keys: 'P or middle click', pad: 'Left stick click', touch: 'Tap Ping' }[m.device]]);
   return [
     h(
       'header',

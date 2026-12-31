@@ -114,6 +114,7 @@ export class Play {
     ...touchZones('sd-touch'),
     drop: touchZone('sd-touch', 'drop', 'Take'),
     gadget: touchZone('sd-touch', 'gadget', 'Use'),
+    ping: touchZone('sd-touch', 'ping', 'Ping a spot for your team', 'Ping'),
   };
   readonly hud: Hud;
   readonly board: Board;
@@ -187,6 +188,15 @@ export class Play {
     if (!spectating) ctx.stage.append(...Object.values(this.zones), ...Object.values(corner));
     const cover = () => this.cover.update();
     this.input = new Input(this.canvas, this.zones, () => this.playing, cover, signal);
+    this.zones.ping.hidden = true;
+    this.zones.ping.addEventListener(
+      'pointerdown',
+      e => {
+        e.preventDefault();
+        this.input.ping();
+      },
+      { signal },
+    );
     // There it hides what they play with, so it is never up before they ask for it.
     if (device() === 'touch') this.input.prefs.map = false;
     this.canvas.onclick = () => {

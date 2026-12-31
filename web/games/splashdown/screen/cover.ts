@@ -48,6 +48,7 @@ export class Cover extends Over<Menu> {
       slow: struggle.offer,
       status: matchStatus(match.latest, match.own),
       watching: !!match.own.out,
+      teams: !!match.latest?.teams,
       device: device(),
       waiting: input.waiting,
       people: all.length - robots,

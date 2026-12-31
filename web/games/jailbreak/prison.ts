@@ -331,12 +331,13 @@ class Prison implements Screen<View, Own> {
     const { me, own, hud } = this;
     if (!this.playing || !me || !own) {
       hud.hide();
+      if (!this.ctx.spectating) this.ctx.hint('');
       return;
     }
     const held = own.inv[hud.slot];
     const target = this.menu.open ? null : this.target(me);
     const aimed = target && aimedAt(target, held ? ITEMS[held[0]].id : null, seen, own);
     hud.show(me, own, aimed, seconds());
-    this.ctx.hint(hint(!!this.menu.open));
+    this.ctx.hint((device() === 'touch' && this.toast.words) || hint(!!this.menu.open));
   }
 }

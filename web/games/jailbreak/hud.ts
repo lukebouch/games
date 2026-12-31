@@ -159,6 +159,10 @@ export class Toast {
     this.box.hidden = false;
     this.until = performance.now() / 1000 + seconds;
   }
+  /** On a phone the same notice temporarily takes the place of the controls hint. */
+  get words() {
+    return this.box.hidden ? '' : this.box.textContent;
+  }
   tick() {
     if (!this.until || performance.now() / 1000 <= this.until) return;
     this.until = 0;

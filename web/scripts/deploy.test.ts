@@ -345,7 +345,6 @@ describe('scripts/deploy.sh', { concurrency: true }, () => {
         // Waiting, then an admin says now.
         d = t.start('--when-empty');
         await until(() => t.phase() === 'waiting');
-        assert.match(d.out, /Replacing the server and the page together/);
         const { commit, started } = JSON.parse(t.at('logs/deploy.json'));
         const base = `http://127.0.0.1:${t.port}`;
         const cookie = (
@@ -368,6 +367,8 @@ describe('scripts/deploy.sh', { concurrency: true }, () => {
         );
         let r = await d.done;
         assert.equal(r.code, 0, r.out);
+        // The waiting phase can reach disk before the earlier line arrives on stdout.
+        assert.match(r.out, /Replacing the server and the page together/);
         assert.match(r.out, /immediate swap/);
         assert.equal(ann.closed, 1012);
         assert.notEqual(t.running()!.pid, was!.pid);

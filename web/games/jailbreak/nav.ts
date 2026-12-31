@@ -41,6 +41,14 @@ export class Nav {
     return far;
   }
 
+  /** The whole walk for a map. Unlike a guard, the map must never guess across a wall. */
+  route(from: Spot, to: Spot): Spot[] | null {
+    const start = this.near(from);
+    const goal = this.near(to);
+    if (goal < 0 || start < 0 || !this.measure(goal, start)) return null;
+    return [this.middle(start), ...this.downhill(start, Infinity).map(c => this.middle(c))];
+  }
+
   private middle(c: number): Spot {
     return {
       x: ((c % this.cols) + 0.5) * this.cell,
@@ -103,11 +111,11 @@ export class Nav {
     return dist[start] >= 0;
   }
   /** The next cells on the way from `start`, each a step nearer. */
-  private downhill(start: number) {
+  private downhill(start: number, limit = LOOK_AHEAD) {
     const { cols, dist } = this;
     const path: number[] = [];
     let c = start;
-    while (dist[c] > 0 && path.length < LOOK_AHEAD) {
+    while (dist[c] > 0 && path.length < limit) {
       let best = c;
       for (const n of [c - 1, c + 1, c - cols, c + cols]) {
         if (this.beside(c, n) && dist[n] >= 0 && dist[n] < dist[best]) best = n;

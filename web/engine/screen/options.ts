@@ -54,6 +54,14 @@ export const lookOptions = (input: Chosen, balls: string): Option[] => [
   },
   {
     kind: 'switch',
+    label: 'Toggle crouch',
+    title: 'Press C, Shift or B to crouch. Press again or jump to stand.',
+    hidden: () => device() === 'touch',
+    get: () => input.prefs.toggleCrouch,
+    set: toggleCrouch => input.set({ toggleCrouch }),
+  },
+  {
+    kind: 'switch',
     label: 'Reverse scroll direction',
     title: 'Reverse how the mouse wheel and trackpad cycle through items.',
     hidden: () => device() !== 'keys',

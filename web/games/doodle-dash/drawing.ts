@@ -14,7 +14,9 @@ export class Drawing {
 
   /** Each clear puts a whole canvas aside. A null in the redo stack means "clear again". */
   private cleared: DrawOp[][] = [];
-  private undone: (DrawOp | null)[] = [];
+  private undone: (DrawOp[] | null)[] = [];
+  /** A continuation starts at the previous line's endpoint. Only the server needs to know they undo together. */
+  private readonly continuations = new WeakSet<DrawOp>();
 
   get history() {
     return { undo: !!(this.ops.length || this.cleared.length), redo: this.undone.length > 0 };
@@ -33,11 +35,17 @@ export class Drawing {
   draw(theirs: number, { c, w, p }: Pick<Stroke, 'c' | 'w' | 'p'>) {
     const on = this.ops.at(-1);
     const { open } = this;
-    if (on?.t === 's' && open?.id === on.id && open.theirs === theirs && on.c === c && on.w === w) {
-      on.p = [...on.p, ...p.slice(0, Math.max(0, MAX_POINTS_PER_OP - on.p.length))];
-    } else if (!this.full) {
-      this.open = { theirs, id: this.stroke({ c, w, p: p.slice(0, MAX_POINTS_PER_OP) }) };
+    const continuing = on?.t === 's' && open?.id === on.id && open.theirs === theirs && on.c === c && on.w === w;
+    if (continuing) {
+      const room = MAX_POINTS_PER_OP - on.p.length;
+      if (room) on.p = [...on.p, ...p.slice(0, room)];
+      if (p.length <= room) return;
+      // One input is much smaller than a stroke. Carry its leftover points into the next one, with no gap.
+      p = [...on.p.slice(-2), ...p.slice(room)];
     }
+    if (this.full) return;
+    this.open = { theirs, id: this.stroke({ c, w, p: p.slice(0, MAX_POINTS_PER_OP) }) };
+    if (continuing) this.continuations.add(this.ops.at(-1)!);
   }
   fill(c: number, x: number, y: number) {
     if (this.full) return;
@@ -46,13 +54,16 @@ export class Drawing {
     this.ops.push({ id: ++this.last, t: 'f', c, x, y });
   }
   undo() {
-    const mark = this.ops.pop();
-    if (!mark) {
+    if (this.ops.length) {
+      let first = this.ops.length - 1;
+      while (first > 0 && this.continuations.has(this.ops[first])) first--;
+      this.undone.push(this.ops.splice(first));
+    } else {
       const canvas = this.cleared.pop();
       if (!canvas) return;
       this.ops = canvas;
+      this.undone.push(null);
     }
-    this.undone.push(mark ?? null);
     this.rev++;
     this.open = null;
   }
@@ -61,7 +72,7 @@ export class Drawing {
     if (mark === undefined) return;
     if (mark === null) this.wipe();
     else {
-      this.ops.push(mark);
+      this.ops.push(...mark);
       this.rev++;
     }
   }

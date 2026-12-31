@@ -62,6 +62,19 @@ test('the cup lets an overhit ball roll over the lip', () => {
   assert.ok(!b.in);
 });
 
+test('a ball can pass around every buoy with a full simulation step to spare', () => {
+  for (const h of greens) {
+    for (const buoy of h.buoys) {
+      // A full putt moves just under 3.4 units in a quarter tick.
+      const r = BALL + buoy.r + 4;
+      for (let i = 0; i < 96; i++) {
+        const a = (i * Math.PI) / 48;
+        assert.ok(inside(h, { x: buoy.x + r * Math.cos(a), y: buoy.y + r * Math.sin(a) }), h.name);
+      }
+    }
+  }
+});
+
 test('every direction at full power stays inside the bank and eventually stops', () => {
   for (const h of greens)
     for (let i = 0; i < 48; i++) {

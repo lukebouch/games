@@ -1,13 +1,14 @@
 // Each lesson plays a real putt on one of the holes.
 import type { Picture, Tutorial } from '../../shared/client/tutorial.ts';
 import { ball, flag, green } from './green.ts';
-import { HOLES } from './course.ts';
+import { courseOf } from './courses.ts';
 import { aimAt, ballAt, putt, move } from './roll.ts';
 import { CREAM, disc } from './brush.ts';
 import type { Settings } from './rules.ts';
 
-function shot(n: number): Picture {
-  const hole = HOLES[n];
+function shot(s: Settings, n: number): Picture {
+  const course = courseOf(s);
+  const hole = course.holes[n];
   const b = ballAt(hole.tee);
   putt(b, aimAt(b, hole.pipes?.[0] ?? hole.cup));
   const roll = [{ ...b }];
@@ -20,9 +21,9 @@ function shot(n: number): Picture {
     loop: 4.2,
     still: 1.45,
     draw({ g }, t) {
-      g.fillStyle = '#0999a9';
+      g.fillStyle = course.night ? '#293061' : '#0999a9';
       g.fillRect(0, 0, 960, 540);
-      green(g, hole, false);
+      green(g, hole, false, course.night);
       flag(g, hole, false, n + 1, t);
       const end = Math.min(roll.length - 1, Math.max(0, Math.floor((t - 0.72) * 60)));
       for (let i = 0; i < end; i += 5) disc(g, roll[i].x, roll[i].y, 4, CREAM);
@@ -33,7 +34,7 @@ function shot(n: number): Picture {
 }
 
 export const tutorial = (s: Settings): Tutorial => ({
-  goal: `Play ${s.holes} holes together. Take the fewest strokes to win. You have ${s.seconds} seconds per hole.`,
+  goal: `Play ${s.holes} holes at ${courseOf(s).name}. Take the fewest strokes to win. You have ${s.seconds} seconds per hole.`,
   controls: [
     [
       'Putt',
@@ -53,17 +54,17 @@ export const tutorial = (s: Settings): Tutorial => ({
         {
           title: 'Follow your ball',
           text: 'Look for the **gold arrow**. Everyone plays at once. Balls pass through one another, so putt as soon as yours stops.',
-          picture: shot(0),
+          picture: shot(s, 0),
         },
         {
           title: 'Bank it',
           text: 'The red and white buoys bounce the ball back. Aim for a gap, or try the wooden rail. Sand slows a ball faster than grass.',
-          picture: shot(1),
+          picture: shot(s, courseOf(s).night ? 2 : 1),
         },
         {
           title: 'Take a shortcut',
           text: 'Go in one **blue tunnel** and roll out of the other in the same direction. The dotted line is just for you.',
-          picture: shot(3),
+          picture: shot(s, 3),
         },
       ],
     },

@@ -1,6 +1,40 @@
-import { create, expect, finger, join, pick, start, test, told } from './kit.ts';
+import { create, expect, finger, join, pick, settings, start, test, told } from './kit.ts';
 import { fitCourse } from '../games/putter-cove/fit.ts';
 import { HOLES } from '../games/putter-cove/course.ts';
+
+test('Lantern Bay starts at Moonrise and uses the night greens on the card', async ({ visit }) => {
+  const host = await visit('Coral');
+  await create(host);
+  await pick(host, 'Putter Cove');
+  await settings(host);
+  const { page } = host;
+  await page
+    .locator('#settings')
+    .getByLabel(/^Course/)
+    .selectOption({ label: 'Lantern Bay' });
+  await expect.poll(() => host.room?.settings.course).toBe(1);
+  await start(host);
+  await expect(page.locator('.pc-foot')).toContainText('Shot 1');
+  await expect(page.locator('.pc-sign')).toContainText('Moonrise');
+  await page.keyboard.press('KeyF');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.pc-card')).toContainText('Firefly Bend');
+  await expect(page.locator('.pc-sign')).toContainText('Firefly Bend');
+  await page.keyboard.press('KeyC');
+  const sheet = page.getByRole('dialog', { name: 'Scorecard' });
+  await expect(sheet.getByRole('columnheader', { name: /Moonrise/ })).toBeVisible();
+  await expect(sheet.getByRole('row', { name: /Par/ }).locator('td')).toHaveText([
+    '2',
+    '3',
+    '3',
+    '2',
+    '4',
+    '4',
+    '18',
+    '',
+  ]);
+  await expect(sheet).toContainText('−1');
+});
 
 test('Putter Cove keeps a canceled pull private and the scorecard agrees after turning a phone', async ({ visit }) => {
   const ann = await visit('Ann');

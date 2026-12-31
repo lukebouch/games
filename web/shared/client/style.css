@@ -2557,6 +2557,39 @@ body.pad #letin :focus {
     grid-template-columns: 1fr;
   }
 }
+/* Keep the match actions together on a short screen. Game-specific result
+   boards can still arrange the same controls around their scorecards. */
+@media (max-height: 500px) {
+  #end {
+    padding: 0.65rem 0.9rem;
+  }
+  #end h2 {
+    font-size: 1.46rem;
+    margin-bottom: 0.48rem;
+  }
+  #endbtns {
+    gap: 0.4rem;
+  }
+  :where(#end) button {
+    font-size: 0.94rem;
+    padding: 0.45em 0.7em;
+    min-height: 2.6rem;
+  }
+  #endbtns .go {
+    font-size: 1rem;
+    padding: 0.52em 0.8em;
+  }
+  #endjournal {
+    margin-top: 0.45rem;
+  }
+}
+@media (max-height: 500px) and (min-width: 440px) {
+  #endbtns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
 /* ---- spectating ---- Read from across a room: a wide scoreboard beside the game, and what just happened under it. */
 body[data-watching] {
   --side: clamp(15rem, 20vw, 24rem);
@@ -2908,7 +2941,14 @@ body:where([data-screen='game']:not([data-tv])) {
   /* In the middle of what the bar leaves. */
   & #end {
     z-index: 2;
-    top: calc(50% + var(--over-top, 0px) / 2);
+    /* A long player list can take up the whole top of a phone. Keep the
+       result reachable, even if the winners' names wrap to several lines. */
+    --above: clamp(0px, var(--over-top, 0px), 100% - 10rem);
+    top: calc(50% + var(--above) / 2);
+    max-height: calc(100% - var(--above) - 0.8rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
   }
 }
 :where([data-screen='game']:not([data-tv]) #game) > aside {

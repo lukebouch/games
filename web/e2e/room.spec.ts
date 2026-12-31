@@ -303,6 +303,18 @@ test('a match that ends by itself shows the result, and Rematch plays another', 
     20,
   );
   await told(g, () => g.room!.phase === 'ended', 'a result');
+  const original = g.page.viewportSize()!;
+  const panel = g.page.locator('#end');
+  for (const [width, height] of [
+    [568, 320],
+    [320, 480],
+    [667, 375],
+  ]) {
+    await g.page.setViewportSize({ width, height });
+    await expect(panel).toBeInViewport({ ratio: 0.999 });
+    await expect.poll(() => panel.evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+  }
+  await g.page.setViewportSize(original);
   await expect(g.page.locator('#champ')).toHaveText('Practice over');
   await g.page.locator('#rematch').click();
   await told(g, () => g.room!.matches === 2 && g.room!.phase === 'match', 'another match');

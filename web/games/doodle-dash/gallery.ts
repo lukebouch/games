@@ -1,5 +1,5 @@
 // A sketchbook for this match, made from the paper everyone saw when the answer was revealed.
-import { button, el, show, text } from '../../kit/ui/dom.ts';
+import { el, show, text } from '../../kit/ui/dom.ts';
 import type { View } from './rules.ts';
 import './gallery.css';
 
@@ -40,6 +40,17 @@ export class Gallery {
       },
     };
   }
+}
+
+// Keep keyboard and controller focus in the album after a click. The drawing tools give it back to the game.
+function button(cls: string, press: () => void, ...children: (Node | string)[]) {
+  const b = el('button', cls, ...children);
+  b.type = 'button';
+  b.onclick = () => {
+    b.focus({ preventScroll: true });
+    press();
+  };
+  return b;
 }
 
 function album(sketches: Sketch[]) {

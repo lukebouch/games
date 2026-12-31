@@ -42,6 +42,10 @@ test('the gallery only contains pictures revealed here, and goes away on rematch
   await firstCard.click();
   await expect(gallery.locator('h3')).toHaveText(first);
   await expect.poll(() => gallery.locator('.dd-sheet img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(800);
+  await gallery.getByRole('button', { name: 'Next' }).click();
+  await expect(gallery.locator('h3')).toHaveText(third);
+  await a.page.keyboard.press('ArrowLeft');
+  await expect(gallery.locator('.dd-count')).toHaveText('1 of 3');
   await a.page.keyboard.press('ArrowLeft');
   await expect(gallery.locator('h3')).toHaveText(last);
   await a.page.keyboard.press('Escape');

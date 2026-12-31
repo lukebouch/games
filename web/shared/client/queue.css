@@ -237,33 +237,44 @@
     padding: 0.5rem 0.9rem;
   }
 }
-#end:has(#setupnext) {
-  max-height: calc(100% - 0.8rem);
+/* Two rows even with a fourth action. Leave room for games that put this
+   whole panel in a narrow column beside their scorecard. */
+#end:where(:has(#setupnext)) {
+  max-height: calc(100% - min(var(--over-top, 0px), 50%) - 0.8rem);
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
 }
-@media (width < 560px), (height < 480px) {
-  #end:has(#setupnext) {
-    padding: 0.9rem;
-    & #champ {
-      font-size: 1.55rem;
-      margin-bottom: 0.65rem;
-    }
-    & #endbtns {
-      gap: 0.5rem;
-    }
-    & #endbtns button {
-      font-size: 1rem;
-      padding: 0.45em;
-      min-height: 2.75rem;
-    }
-    & #endjournal {
-      margin-top: 0.6rem;
-    }
+#endbtns:has(#setupnext) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+  & button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    padding: 0.4em 0.56em;
+    line-height: 1.18;
+    min-height: 2.65rem;
   }
 }
 #endbtns #setupnext {
   grid-column: auto;
+  order: 0;
+}
+@media (width < 680px), (height < 500px) {
+  #end:where(:has(#setupnext)) {
+    padding: 0.68rem;
+    & h2 {
+      font-size: 1.45rem;
+      margin-bottom: 0.5rem;
+    }
+  }
+  #endbtns:has(#setupnext) button {
+    font-size: 0.91rem;
+    padding: 0.34em;
+  }
 }
 @media (width < 620px) {
   #shelf .picktitle:has(.queue-open) {

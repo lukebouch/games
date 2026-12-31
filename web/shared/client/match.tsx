@@ -81,10 +81,10 @@ export function End({ s, room }: { s: Session; room: RoomView }) {
           {next && next === g ? 'Rematch · Next in queue' : 'Rematch'}
         </button>
         <button id="again" onClick={() => s.send({ t: 'setup' })}>
-          Change settings
+          {change ? 'Game settings' : 'Change settings'}
         </button>
         <button id="other" onClick={() => s.send({ t: 'pick', game: '' })}>
-          Choose another game
+          {change ? 'All games' : 'Choose another game'}
         </button>
       </div>
       {turns && <p id="endturns">{turns}</p>}

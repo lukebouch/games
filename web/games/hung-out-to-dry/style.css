@@ -883,6 +883,9 @@
     flex-direction: column;
     max-height: calc(100cqh - var(--top) - var(--end, 0px) - max(1.5em, env(safe-area-inset-bottom)));
     padding-bottom: 1em;
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
   }
   & .hd-table {
     min-height: 3em;
@@ -1053,6 +1056,10 @@
     width: var(--wide);
     max-width: none;
     padding: 0 1.3em 1.4em;
+    max-height: max(5em, 100cqh - var(--top) - 7em - env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     animation: hd-foot 0.3s;
     & h2 {
       position: absolute;
@@ -1252,7 +1259,8 @@
     /* The upper half is the winner's. */
     & #stagewrap {
       --wide: calc(100cqw - 2 * var(--in));
-      --top: 42cqh;
+      /* Keep the winner in view, but give a tall set of actions room below the scores. */
+      --top: max(calc(var(--over-top, 0px) + 1em), min(42cqh, 100cqh - var(--end, 0px) - 12em));
     }
     & .hd-result {
       & > .hd-cloth {
@@ -1384,6 +1392,11 @@
       bottom: 6.9em;
     }
     &:has(.hd-result:not([hidden])) {
+      /* The bar is alongside the result here. Its second line needn't push the cloth down. */
+      & #stagewrap {
+        --top: max(1em, env(safe-area-inset-top));
+        --wide: min(28em, 50cqw - var(--r));
+      }
       & #bar {
         right: auto;
         left: var(--l);
@@ -1414,15 +1427,18 @@
   [data-game='hung-out-to-dry'] {
     & #stagewrap {
       --wide: min(28em, 50cqw);
+      --top: calc(var(--over-top, 0px) + 1em);
     }
     &[data-phase='ended'] #end {
       padding-bottom: 0.9em;
       & #endbtns {
-        grid-template-columns: 1fr 1fr;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.35em;
       }
       & #endbtns button:not(.go) {
         padding: 0.35em 0.1em;
+        white-space: normal;
       }
       & #endjournal {
         margin-top: 0.2em;
@@ -1431,6 +1447,17 @@
     & .hd-result {
       & > .hd-cloth {
         padding-top: 0.8em;
+      }
+      /* Keep the names beside the scores on the narrower, half-width cloth. */
+      @media (max-width: 730px) {
+        & .best {
+          display: none;
+        }
+      }
+      @media (max-width: 620px), (max-height: 280px) {
+        & .hd-table:has(.best) :is(thead, td:not(.score, .place)) {
+          display: none;
+        }
       }
       & h2 {
         margin-bottom: 0.1em;

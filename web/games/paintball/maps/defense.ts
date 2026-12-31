@@ -166,8 +166,8 @@ const sites: Record<string, Defense> = {
     site: 'gumball machine',
     flank: ({ x, z }) => (z < 16 ? undefined : x < 0 ? { x: -17, y: 4, z: 6 } : { x: 19, y: -3, z: 6 }),
     guards: [
-      [-6, -7, 's'],
-      [6, -7, 's'],
+      [-6, -8.3, 's'],
+      [6, -8.3, 's'],
       [-2, -14, 's'],
       [2, -14, 's'],
       [-11, -16, 'w'],

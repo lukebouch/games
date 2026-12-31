@@ -91,6 +91,12 @@ The icebreaker Aurora lies broadside across a 100 × 108 m stretch of pack ice. 
 
 The northern lights come out at night. On a capture, look out to sea for the whales in `../screen/deep-freeze.ts`.
 
+## Gumball Grove
+
+The machine at (0, -21) faces south into the square. Its static body and the wafers either side of the point are solid. The handle on its front and the sweets it drops during a capture are in `../screen/gumball.ts`. Keep the mouth and the handle lined up with the panel in `../pieces/gumball.ts`. The sweets bounce back from the inner faces of the wafers, 4.5 m either side.
+
+The west flank follows the biscuit bridge above the stalls. The east flank follows the mint stripes under the shops. Both meet the road in front of the machine. `../gumball.test.ts` walks the direct and flanking routes from each of the eight starting posts and checks the sightlines into the square.
+
 ## Soundcheck
 
 The stage faces east across a city park, with the gates to the south. Cross the lighting bridge from the mixing tower, slip through the road cases backstage or dash between the speakers on the lawn. The tour trailers shelter returning defenders on this 92 × 104 m field.

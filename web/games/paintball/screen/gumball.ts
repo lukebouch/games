@@ -37,11 +37,15 @@ function spill(r: Rig, t: number) {
     }
     const a = 1.03 * Math.sin(2.4 * i);
     const run = (9.1 + 2.22 * Math.cos(i * 1.63)) * (1 - Math.exp(-age * 1.1));
+    // The nearest faces of the two wafer walls are 4.5 m either side of the chute.
+    const edge = 4.5 - radius;
+    const side = run * Math.sin(a);
+    const x = side - Math.sign(side) * 1.68 * Math.max(0, Math.abs(side) - edge);
     const c = colours[i % colours.length];
     r.reset()
-      .move(run * Math.sin(a), y + radius, -16.52 + run * Math.cos(a))
+      .move(x, y + radius, -16.52 + run * Math.cos(a))
       .ry(a)
-      .rx(age * 4.5)
+      .rx(run / radius)
       .scale(radius);
     r.box(1.98, 1.51, 1.43, c)
       .box(1.46, 2, 1.48, c)

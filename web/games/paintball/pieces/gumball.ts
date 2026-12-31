@@ -57,8 +57,9 @@ piece('Landmarks', 'ground', 'Gumball machine', {}, k => {
   k.off(8.75, 0.38, 8.75, gold, 0, 0.66, 0);
   k.off(8, 6.9, 8, berry, 0, 1.04, 0);
   k.off(8.48, 0.4, 8.48, cherry, 0, 7.94, 0);
-  k.off(8.9, 0.5, 8.9, gold, 0, 8.34, 0);
+  k.off(8.9, 0.5, 8.9, gold, 0, 8.34, 0, { voice: 'bell' });
   for (const s of both) {
+    k.lamps.push({ x: 3.6 * s, y: 4.2, z: 5.34, i: 14, night: true });
     k.deco(0.56, 6.9, 8.05, cherry, s * 3.6, 1.04, 0);
     k.deco(8.08, 0.26, 0.15, cream, 0, 7.53, s * 4.06);
     for (let i = 0; i < 10; i++) {
@@ -80,6 +81,7 @@ piece('Landmarks', 'ground', 'Gumball machine', {}, k => {
   // The handle on the front panel turns during a capture.
   k.deco(2.21, 2.2, 0.37, gold, 0, 4.85, 4.13);
   globe(k);
+  k.lamps.push({ x: 0, y: 14, z: 7.1, i: 19, night: true });
   k.off(8.36, 0.48, 8.36, gold, 0, 19.52, 0);
   k.off(8.62, 0.75, 8.62, cherry, 0, 20, 0);
   k.off(7.68, 0.83, 7.68, berry, 0, 20.75, 0);
@@ -134,6 +136,7 @@ piece('Buildings', 'ground', 'Sweet shop', { c: colour(mint) }, (k, { c }) => {
     }
     k.deco(7.36, 2.78, 0.22, cocoa, 0, 0.97, s * 3);
     k.deco(6.89, 2.38, 0.23, ink, 0, 1.18, s * 3.05);
+    k.lantern(0, 3.04, 3.99 * s, 6);
     k.deco(7.76, 0.29, 0.74, cream, 0, 1.02, s * 3.12);
     for (let i = -5; i <= 5; i++) {
       const x = i * 0.73;
@@ -230,6 +233,7 @@ piece('Landmarks', 'ground', 'Sugar arch', {}, k => {
     k.off(2.24, 1, 2.24, cherry, s * 5.85, 0, 0);
     sweet(k, 5.85 * s, 8.36, 0, 1.24, mint);
   }
+  k.lantern(0, 5.98, 0, 11);
   k.off(13.54, 0.55, 2.16, cocoa, 0, 6.81, 0);
   k.off(9.67, 3.95, 1.46, berry, 0, 6.35, 0);
   k.deco(9.1, 3.48, 1.54, jam, 0, 6.57, 0);

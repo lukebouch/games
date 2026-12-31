@@ -171,6 +171,10 @@
     {"piece":"wafer-stack","x":18,"z":-5,"set":{"w":5,"h":2,"icing":"#fff3d1"}},
     {"piece":"wafer-stack","x":-25,"z":0,"turn":1,"set":{"w":5,"h":2,"icing":"#f6395b"}},
     {"piece":"wafer-stack","x":-17,"z":-13,"set":{"w":6,"h":1.5,"icing":"#fff3d1"}},
-    {"piece":"wafer-stack","x":23,"z":-13,"set":{"w":5,"h":1,"icing":"#ff77ae"}}
+    {"piece":"wafer-stack","x":-5.6,"z":-10.75,"turn":1,"set":{"w":3,"h":2.5,"icing":"#ff77ae"}},
+    {"piece":"wafer-stack","x":5.6,"z":-12,"turn":1,"set":{"w":4,"h":2,"icing":"#19bca5"}},
+    {"piece":"wafer-stack","x":0,"z":-2,"set":{"w":5,"h":2,"icing":"#fff3d1"}},
+    {"piece":"wafer-stack","x":23,"z":-13,"set":{"w":5,"h":1,"icing":"#ff77ae"}},
+    {"piece":"golden-duck","x":-17,"z":-13,"y":1.5,"set":{"scarf":"#19bca5"}}
   ]
 }

@@ -41,6 +41,8 @@ export class Ways {
   readonly sets: Sets;
   readonly wet: Uint8Array;
   readonly snug: Uint8Array;
+  /** The places with a way up a ladder to the one at its top. */
+  readonly climbs = new Map<number, number[]>();
 
   private readonly w: World;
   private readonly grid: Grid;
@@ -404,8 +406,12 @@ export class Ways {
       const top = this.ladderTops[l];
       if (top < 0 || y > ladder.y1 - STEP_UP || y < ladder.y0 - 0.6) continue;
       const [fx, fz] = foot(ladder);
-      if (this.clear(x, z, fx, fz, y + 0.02, y + LOW) && fits(w, fx, y + 0.02, fz, ladder.y1 - y + LOW))
+      if (this.clear(x, z, fx, fz, y + 0.02, y + LOW) && fits(w, fx, y + 0.02, fz, ladder.y1 - y + LOW)) {
         this.add(this.places.columnOf(top), top, LADDER, (ladder.y1 - y) * 2, false, l);
+        const feet = this.climbs.get(top);
+        if (feet) feet.push(this.at);
+        else this.climbs.set(top, [this.at]);
+      }
     }
   }
 

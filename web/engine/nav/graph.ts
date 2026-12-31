@@ -29,6 +29,7 @@ type Made = {
   wet: Uint8Array;
   column: Int32Array;
   ways: KeptWays;
+  climbs: ReadonlyMap<number, readonly number[]>;
 };
 
 /**
@@ -131,6 +132,19 @@ export class Nav {
   /** Whether it is only by crouching. */
   ducks(way: number): boolean {
     return (this.whats[way] & DUCK) !== 0;
+  }
+  /** Whether a place has a way, other than a running jump, to that place of a column, from the lowest up. */
+  leads(place: number, column: number, level: number): boolean {
+    const over = column - this.columnOf(place);
+    for (let way = this.first(place), end = this.end(place); way < end; way++) {
+      if (this.overs[way] !== over || this.whats[way] >> LEVEL !== level) continue;
+      if (this.kind(way) !== LEAP) return true;
+    }
+    return false;
+  }
+  /** The places with a way up a ladder to each place there is one to. */
+  get climbs(): ReadonlyMap<number, readonly number[]> {
+    return this.made.climbs;
   }
   ladder(way: number): Ladder | null {
     const l = this.made.ways.ladder.get(way);

@@ -48,6 +48,7 @@ export function* navSteps(w: World, cell = 0.5): Generator<void, Nav> {
     wet: ways.wet,
     column: places.column,
     ways: kept,
+    climbs: ways.climbs,
   });
   keepSnug(nav, ways.snug);
   return nav;

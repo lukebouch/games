@@ -1,36 +1,33 @@
 // Everywhere that can be got to from somewhere, and got back from.
 import { columnAt, drain, LEAP, type Nav } from './graph.ts';
 
-/** How many ways into each node have a place of their own: as many as there are nodes round it. */
-const ROUND = 8;
+/** What is to be known of a node on the way back out: whether to ask about it still, and if a ladder comes up at it. */
+const ASK = 1;
+const TOP = 2;
+function asked(n: Nav) {
+  const ask = new Uint8Array(n.count).fill(ASK);
+  for (const top of n.climbs.keys()) ask[top] |= TOP;
+  return ask;
+}
 /**
- * Where each node can be got to from, running jumps left out: node i from `from[i * ROUND]` on, `count[i]` of them, and
- * those there is no room for there in `more`. They take a lot of room and looking at each way is quick, so they aren't
- * kept.
+ * Finds the nodes with a way to `node`, running jumps left out, of those still to ask about. Ways are only kept by where
+ * they set out from, as the others would take as much room again. But all of these set out next to it, save up a ladder,
+ * and hardly any of those round a node are still to ask about.
  */
-type Back = { count: Uint8Array; from: Int32Array; more: Map<number, number[]> };
-function* backSteps(n: Nav): Generator<void, Back> {
-  const { column } = n;
-  const count = new Uint8Array(n.count);
-  const from = new Int32Array(n.count * ROUND);
-  const more = new Map<number, number[]>();
-  for (let c = 0; c < column.length - 1; c++) {
-    if ((c & 4095) === 4095) yield;
-    for (let i = column[c]; i < column[c + 1]; i++) {
-      for (let e = n.first(i), end = n.end(i); e < end; e++) {
-        if (n.kind(e) === LEAP) continue;
-        const to = n.to(c, e);
-        if (count[to] < ROUND) {
-          from[to * ROUND + count[to]++] = i;
-          continue;
-        }
-        const others = more.get(to);
-        if (others) others.push(i);
-        else more.set(to, [i]);
-      }
+function into(n: Nav, node: number, ask: Uint8Array, found: number[]) {
+  const { column, nx, nz } = n;
+  const c = n.columnOf(node);
+  const i = c % nx;
+  const before = i > 0 ? 1 : 0;
+  const after = i < nx - 1 ? 2 : 1;
+  found.length = 0;
+  for (let mid = c < nx ? c : c - nx, last = c < nx * (nz - 1) ? c + nx : c; mid <= last; mid += nx) {
+    for (let from = column[mid - before], end = column[mid + after]; from < end; from++) {
+      if ((ask[from] & ASK) !== 0 && n.leads(from, c, node - column[c])) found.push(from);
     }
   }
-  return { count, from, more };
+  if ((ask[node] & TOP) === 0) return;
+  for (const foot of n.climbs.get(node)!) if (ask[foot] & ASK) found.push(foot);
 }
 
 /** `leaps` counts running jumps over gaps too, which can't be followed back. */
@@ -43,6 +40,7 @@ export function* floodSteps(
   from: number[],
   { back = false, leaps = false }: Flood = {},
 ): Generator<void, Uint8Array> {
+  if (back) return yield* floodBack(n, from);
   const seen = new Uint8Array(n.count);
   const stack = new Int32Array(n.count);
   let left = 0;
@@ -52,26 +50,9 @@ export function* floodSteps(
       stack[left++] = node;
     }
   }
-  const ins = back ? yield* backSteps(n) : null;
   for (let looked = 1; left; looked++) {
     const node = stack[--left];
     if ((looked & 4095) === 0) yield;
-    if (ins) {
-      const from = node * ROUND;
-      for (let e = from, end = from + ins.count[node]; e < end; e++) {
-        const next = ins.from[e];
-        if (seen[next]) continue;
-        seen[next] = 1;
-        stack[left++] = next;
-      }
-      if (ins.count[node] < ROUND) continue;
-      for (const next of ins.more.get(node) ?? []) {
-        if (seen[next]) continue;
-        seen[next] = 1;
-        stack[left++] = next;
-      }
-      continue;
-    }
     const c = n.columnOf(node);
     for (let e = n.first(node), end = n.end(node); e < end; e++) {
       const next = n.to(c, e);
@@ -83,14 +64,39 @@ export function* floodSteps(
   return seen;
 }
 
+function* floodBack(n: Nav, from: number[]): Generator<void, Uint8Array> {
+  const ask = asked(n);
+  const stack = new Int32Array(n.count);
+  let left = 0;
+  const see = (node: number) => {
+    if ((ask[node] & ASK) === 0) return;
+    ask[node] ^= ASK;
+    stack[left++] = node;
+  };
+  for (const node of from) if (node >= 0) see(node);
+  const found: number[] = [];
+  for (let looked = 1; left; looked++) {
+    if ((looked & 2047) === 0) yield;
+    into(n, stack[--left], ask, found);
+    for (let f = 0; f < found.length; f++) see(found[f]);
+  }
+  for (let node = 0; node < ask.length; node++) {
+    if ((node & 65535) === 0) yield;
+    ask[node] = (ask[node] & ASK) ^ ASK;
+  }
+  return ask;
+}
+
 /**
  * For a ring with its middle at `x`, `z`: from each node, the furthest from the middle that the way in to it on foot
  * has to go, at least, or Infinity where there is none. Never less than how far the node is itself. Up on a ledge whose
  * only way down is outside, that is further than it looks.
  */
 export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Float32Array> {
-  const back = yield* backSteps(n);
   const { shut } = n;
+  const found: number[] = [];
+  const ask = asked(n);
+  yield;
   const out = new Float32Array(n.count).fill(Infinity);
   const far = (node: number) => {
     const dx = n.x(node) - x;
@@ -109,15 +115,15 @@ export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Flo
       const node = nodes[j];
       const reached = out[node];
       if ((reached | 0) !== metre) continue;
-      if ((++looked & 4095) === 0) yield;
-      const others = back.count[node] === ROUND ? back.more.get(node) : undefined;
-      const from = node * ROUND;
-      for (let e = 0, end = back.count[node] + (others?.length ?? 0); e < end; e++) {
-        const next = e < ROUND ? back.from[from + e] : others![e - ROUND];
-        // It is no less far out than here, so mostly there is nothing to work out.
-        if (reached >= out[next] || shut?.[next]) continue;
+      if ((++looked & 2047) === 0) yield;
+      into(n, node, ask, found);
+      for (let f = 0; f < found.length; f++) {
+        const next = found[f];
+        if (shut?.[next]) continue;
         const own = far(next);
         const least = Math.fround(reached > own ? reached : own);
+        // It never gets nearer than it is itself.
+        if (reached <= own) ask[next] &= ~ASK;
         if (least < out[next]) {
           out[next] = least;
           (metres[least | 0] ??= []).push(next);

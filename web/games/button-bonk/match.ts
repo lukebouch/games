@@ -17,7 +17,8 @@ type Seat = Button & {
   color: number;
   /** Opposite seats are dealt in pairs. All rotate one place each round. */
   place: number;
-  shot: Own;
+  shot: Input | null;
+  ack: number;
   think: number;
   /** A newcomer during a slide mustn't get in anyone's way. */
   waiting: boolean;
@@ -66,6 +67,7 @@ class ButtonBonkMatch implements GameMatch<View, Own, Input> {
       ...button(place + this.round - 1),
       waiting: this.phase.is('slide', 'score'),
       shot: null,
+      ack: 0,
       think: thinkTime(),
       gain: 0,
       score: 0,
@@ -82,6 +84,7 @@ class ButtonBonkMatch implements GameMatch<View, Own, Input> {
         color,
         robots => ranked(robots, r => -r.score)[0],
         s => {
+          s.ack = 0;
           if (this.phase.is('aim')) s.shot = null;
         },
       );
@@ -100,9 +103,10 @@ class ButtonBonkMatch implements GameMatch<View, Own, Input> {
   }
 
   input(id: number, shot: Input) {
-    if (!this.phase.is('aim') || shot.round !== this.round || !this.seats.connected(id)) return;
     const s = this.seats.find(id);
-    if (s) s.shot = shot;
+    if (!s || !this.seats.connected(id)) return;
+    s.ack++;
+    if (this.phase.is('aim') && shot.round === this.round) s.shot = shot;
   }
 
   tick() {
@@ -208,7 +212,8 @@ class ButtonBonkMatch implements GameMatch<View, Own, Input> {
     };
   }
   viewFor(id: number): Own {
-    return this.phase.is('aim') ? (this.seats.find(id)?.shot ?? null) : null;
+    const s = this.seats.find(id);
+    return s ? { ack: s.ack, shot: this.phase.is('aim') ? s.shot : null } : null;
   }
 }
 export const buttonBonk = GAME.server({ input: read, start: ctx => new ButtonBonkMatch(ctx) });

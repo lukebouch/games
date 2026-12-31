@@ -75,6 +75,6 @@ export type View = {
   players: Player[];
   hits: Hit[];
 };
-export type Own = Input | null;
+export type Own = { ack: number; shot: Input | null } | null;
 export type { Input };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

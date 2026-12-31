@@ -29,17 +29,17 @@ test('only the owner sees a changed shot and all three screens agree on the land
   await mouse.click(x, y);
   expect(host.inputs).toEqual([]);
   await host.page.keyboard.press('Space');
-  await told(host, () => host.last?.own?.power === 0.43, 'first shot locked');
+  await told(host, () => host.last?.own?.shot?.power === 0.43, 'first shot locked');
   await mouse.move(x, y);
   await mouse.down();
   await mouse.move(x, y - 0.58 * Math.min(220, box.width / 3, box.height / 3), { steps: 6 });
   await expect(host.page.locator('.bb-power strong')).toHaveText('58%');
   expect(host.inputs).toHaveLength(1);
   await mouse.up();
-  await told(host, () => host.last?.own?.power > 0.57, 'updated the shot');
+  await told(host, () => host.last?.own?.shot?.power > 0.57, 'updated the shot');
   for (const other of [guest, fan]) {
     await told(other, () => other.last?.view.players[0].locked, 'saw who is ready');
-    expect(other.last!.own).toBeNull();
+    expect(other.last!.own).toEqual(other === fan ? null : { ack: 0, shot: null });
     expect(JSON.stringify(other.last!.view)).not.toMatch(/"(angle|power|shot)"/);
   }
   await guest.page.keyboard.press('Space');

@@ -19,15 +19,15 @@ test('only the owner sees a locked shot until everybody launches together', () =
   const locked = { ...first, locked: true };
   assert.deepEqual(t.view().players[0], locked);
   assert.deepEqual(t.watch().view.players[0], locked);
-  assert.deepEqual(t.own(1), up);
-  assert.equal(t.own(2), null);
+  assert.deepEqual(t.own(1), { ack: 1, shot: up });
+  assert.deepEqual(t.own(2), { ack: 0, shot: null });
   assert.equal(t.watch().own, null);
   t.input(2, { ...up, angle: Math.PI / 2 });
   t.run(0.2);
   const { players, phase } = t.view();
   assert.equal(phase, 'slide');
   assert.ok(players[0].y < first.y && players[1].y > -first.y);
-  assert.equal(t.own(1), null);
+  assert.deepEqual(t.own(1), { ack: 1, shot: null });
 });
 
 test('a solo player scores once at rest, keeps the total and can play straight through to a result', () => {
@@ -62,8 +62,8 @@ test('a missed turn stays put, and a late message cannot fire next round’s sho
   assert.ok(t.until(() => t.view().round === 2, 5));
   t.input(1, up);
   t.input(2, { ...up, round: 2, power: Infinity });
-  assert.equal(t.own(1), null);
-  assert.equal(t.own(2), null);
+  assert.deepEqual(t.own(1), { ack: 2, shot: null });
+  assert.deepEqual(t.own(2), { ack: 0, shot: null });
   t.run(40);
   assert.equal(t.m.result, 'p1 wins!');
 });
@@ -76,7 +76,7 @@ test('a robot plans without seeing human aim, a person taking the seat gets a fr
   const p = t.join();
   assert.equal(t.view().players.length, 2);
   assert.deepEqual(t.view().players[1], { ...robot, id: p.id, locked: false });
-  assert.equal(t.own(p.id), null);
+  assert.deepEqual(t.own(p.id), { ack: 0, shot: null });
   t.input(1, up);
   t.run(0.5);
   assert.equal(t.view().phase, 'aim');

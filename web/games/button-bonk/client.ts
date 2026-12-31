@@ -31,13 +31,13 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   ctx.stage.append(wrap);
   let latest: View | null = null;
   let me: Player | undefined;
-  let own: Own = null;
+  let locked: Input | null = null;
 
   return {
     view(next, mine) {
       const before = latest;
       latest = next;
-      own = mine;
+      locked = mine?.shot ?? null;
       me = next.players.find(p => p.id === ctx.myId);
       hand.update(next, mine, me);
       if (panel.show(next, me)) board.invalidate();
@@ -70,7 +70,7 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
       if (!latest) return;
       const shot = hand.shot;
       if (shot) panel.power(shot.power);
-      board.draw(dt, latest, me, shot, !!shot && shot.angle === own?.angle && shot.power === own.power);
+      board.draw(dt, latest, me, shot, !!shot && shot.angle === locked?.angle && shot.power === locked.power);
     },
   };
 }

@@ -78,7 +78,8 @@ test('rooms take turns at what is otherwise drawn by lot, among those with seats
 
 for (const game of games)
   test(`${game.info.id}: what players send is taken, run and answered`, () => {
-    const t = testMatch(game, 2, settingsFor(game.info, 0, 2, game.info.id === 'splashdown' ? { fill: 1 } : {}));
+    const settings = settingsFor(game.info, 0, 2, game.info.id === 'splashdown' ? { fill: 1 } : {});
+    const t = testMatch(game, 2, settings);
     const scripts = [1, 2].map(i => scriptFor(game.info.id, dice(i)));
     // Where controls carry no number, `ack` is how many of theirs have been run.
     const counted = [0, 0];
@@ -105,7 +106,11 @@ for (const game of games)
       }
       t.tick();
     }
-    assert.ok(sent > 100 && acked > 100 && acked <= sent, `${acked} of ${sent}`);
+    if (game.info.id === 'button-bonk') {
+      // One shot per player per round. Check every shot, including the one that ended the last round.
+      assert.deepEqual(counted, [settings.rounds, settings.rounds]);
+      assert.equal(acked, settings.rounds);
+    } else assert.ok(sent > 100 && acked > 100 && acked <= sent, `${acked} of ${sent}`);
     if (game.info.id === 'paintball') assert.ok(shots > 0);
   });
 

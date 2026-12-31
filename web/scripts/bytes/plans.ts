@@ -2,6 +2,7 @@
 import type { ClientMsg } from '../../shared/protocol.ts';
 import * as PB from '../../games/paintball/protocol.ts';
 import * as SD from '../../games/splashdown/fight/messages.ts';
+import type { View as ButtonTable } from '../../games/button-bonk/rules.ts';
 import * as DD from '../../games/doodle-dash/rules.ts';
 import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
@@ -335,6 +336,27 @@ export const PLANS: Plan[] = [
         fire: fires(),
         mine: mines(),
       }));
+    },
+  },
+  {
+    game: 'button-bonk',
+    settings: { table: 2, robots: 7, rounds: 7 },
+    people: 4,
+    how: '4 people with scripted browsers (aim at the rings and lock once per round) and 4 robots, on the Pinwheel table.',
+    script: random => {
+      let locked = 0;
+      let think = s(1 + random() * 2);
+      return {
+        tick(c) {
+          const v = c.view as ButtonTable | null;
+          if (v?.phase !== 'aim' || locked === v.round) return null;
+          const b = v.players.find(p => p.id === c.id);
+          if (!b || b.locked || --think > 0) return null;
+          locked = v.round;
+          think = s(1 + random() * 2);
+          return input({ round: v.round, angle: Math.atan2(-b.y, -b.x), power: 0.45 + random() * 0.3 });
+        },
+      };
     },
   },
 ];

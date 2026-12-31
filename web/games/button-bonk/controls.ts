@@ -68,7 +68,7 @@ export function controls(ctx: Context<Settings, Input>, canvas: HTMLCanvasElemen
       } else if (!shot || round !== v.round) {
         round = v.round;
         held = null;
-        shot = own ?? { angle: Math.atan2(-me.y, -me.x), power: 0.43 };
+        shot = own?.shot ?? { angle: Math.atan2(-me.y, -me.x), power: 0.43 };
       }
     },
     reset() {

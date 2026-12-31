@@ -16,6 +16,12 @@ export function spend(ms: number) {
   spare.left -= ms;
   spare.used += ms;
 }
+/** Runs it, and says how many milliseconds it took apart from such work, if anybody wants to know. */
+export function timed(run: () => void, told?: (ms: number) => void) {
+  const before = told ? performance.now() - spare.used : 0;
+  run();
+  told?.(performance.now() - spare.used - before);
+}
 
 /** What all else took in the last two ticks, as only every other one tells people what they see. */
 const rest = [0, 0];

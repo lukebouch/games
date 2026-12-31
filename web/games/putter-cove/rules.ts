@@ -21,6 +21,7 @@ export const SETTINGS = {
     label: 'Holes',
     value: 6,
     options: [
+      [1, '1 · Single hole'],
       [3, '3 · Quick round'],
       [6, '6 · Coastal walk'],
       [9, '9 · Full course'],

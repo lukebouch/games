@@ -1,5 +1,6 @@
 import { courseOf, numberAt } from './courses.ts';
 import { LIMIT, MISS } from './course.ts';
+import { relative } from './score.ts';
 import { nameOf } from './names.ts';
 import type { Input, Player, Settings, View } from './rules.ts';
 import { resting, type Shot } from './roll.ts';
@@ -10,6 +11,7 @@ import { COLORS } from '../../shared/protocol.ts';
 
 export function panels(ctx: Context<Settings, Input>, open: () => void) {
   const course = courseOf(ctx.settings);
+  const single = ctx.settings.holes === 1;
   const round = el('b'),
     place = el('strong'),
     par = el('span');
@@ -38,7 +40,11 @@ export function panels(ctx: Context<Settings, Input>, open: () => void) {
   function scores(v: View) {
     const row = (...items: HTMLElement[]) => el('div', 'pc-row', ...items);
     const last = v.hole === ctx.settings.holes - 1;
-    const title = last ? 'Final scorecard' : `Up next · ${course.holes[v.hole + 1].name}`;
+    const title = single
+      ? course.holes[0].name
+      : last
+        ? 'Final scorecard'
+        : `Up next · ${course.holes[v.hole + 1].name}`;
     const rows = ranked(v.players, s => -s.score);
     const holes = course.holes.slice(0, v.hole + 1);
     card.replaceChildren(
@@ -46,7 +52,7 @@ export function panels(ctx: Context<Settings, Input>, open: () => void) {
       row(
         el('b', '', 'Hole'),
         ...holes.map((_, i) => el('span', '', String(numberAt(course, i)))),
-        el('strong', '', 'All'),
+        el('strong', '', single ? '±' : 'All'),
       ),
       ...rows.map(p => {
         const name = el('b', '', nameOf(ctx, p.id));
@@ -54,7 +60,7 @@ export function panels(ctx: Context<Settings, Input>, open: () => void) {
         return row(
           name,
           ...p.card.map((n, i) => el('span', n === MISS ? 'miss' : n < holes[i].par ? 'under' : '', String(n))),
-          el('strong', '', String(p.score)),
+          el('strong', '', single ? relative(p, holes) : String(p.score)),
         );
       }),
     );
@@ -63,7 +69,7 @@ export function panels(ctx: Context<Settings, Input>, open: () => void) {
     extent,
     view(v: View, me: Player | undefined) {
       const h = course.holes[v.hole];
-      text(round, `${v.hole + 1} / ${ctx.settings.holes}`);
+      text(round, single ? `#${numberAt(course, 0)}` : `${v.hole + 1} / ${ctx.settings.holes}`);
       text(place, h.name);
       text(par, 'Par ' + h.par);
       update('name', v.hole, () => {

@@ -58,7 +58,15 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
       book.view(v);
       ctx.clock(v.phase === 'play' ? Math.ceil(v.left) + 's' : '');
       ctx.hint(
-        ctx.spectating ? '' : v.phase === 'card' ? 'Lowest total wins.' : v.phase === 'over' ? '' : forDevice(HINT),
+        ctx.spectating
+          ? ''
+          : v.phase === 'card'
+            ? ctx.settings.holes === 1
+              ? 'Rematch plays this green again.'
+              : 'Lowest total wins.'
+            : v.phase === 'over'
+              ? ''
+              : forDevice(HINT),
       );
       ctx.broadcast?.({
         title: `${numberAt(layout, v.hole)} · ${layout.holes[v.hole].name}`,

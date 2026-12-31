@@ -142,14 +142,19 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
     this.phase.enter('card', this.last ? 4 : 3.25);
     if (this.last) endMusic(this.ctx, this.best().length === 1 ? 'champ' : 'draw');
   }
+  private soloScore(score: number) {
+    if (this.hole) return `${score} strokes over ${this.hole + 1} holes!`;
+    const name = this.course.holes[0].name;
+    if (score === 1) return `Hole in one on ${name}!`;
+    if (score === MISS) return `${score} on ${name}`;
+    return `${name} in ${score} strokes!`;
+  }
   private next() {
     if (this.last) {
       this.phase.enter('over');
       const [one] = this.seats.list;
       this.result =
-        this.seats.list.length === 1
-          ? `${one.score} strokes over ${this.hole + 1} holes!`
-          : outcome(this.best().map(s => this.seats.name(s.id)));
+        this.seats.list.length === 1 ? this.soloScore(one.score) : outcome(this.best().map(s => this.seats.name(s.id)));
       this.diary.end({ result: this.result, players: this.total() });
       return;
     }

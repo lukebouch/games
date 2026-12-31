@@ -34,7 +34,10 @@ function shot(s: Settings, n: number): Picture {
 }
 
 export const tutorial = (s: Settings): Tutorial => ({
-  goal: `Play ${s.holes} holes at ${courseOf(s).name}, starting at ${courseOf(s).holes[0].name}. Take the fewest strokes to win. You have ${s.seconds} seconds per hole.`,
+  goal:
+    s.holes === 1
+      ? `Play ${courseOf(s).holes[0].name} at ${courseOf(s).name} in the fewest strokes. You have ${s.seconds} seconds. Choose Rematch to try the same green again.`
+      : `Play ${s.holes} holes at ${courseOf(s).name}, starting at ${courseOf(s).holes[0].name}. Take the fewest strokes to win. You have ${s.seconds} seconds per hole.`,
   controls: [
     [
       'Putt',

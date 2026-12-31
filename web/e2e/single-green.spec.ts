@@ -1,0 +1,30 @@
+import { create, expect, pick, settings, start, test, told } from './kit.ts';
+
+test('a single green saves a souvenir and rematches on the same tee', async ({ visit }) => {
+  const host = await visit('Fern');
+  await create(host);
+  await pick(host, 'Putter Cove');
+  await settings(host);
+  const { page } = host;
+  const form = page.locator('#settings');
+  await form.getByLabel(/^Holes/).selectOption('1');
+  await form.getByLabel(/^Course/).selectOption({ label: 'Lantern Bay' });
+  await expect(form.getByLabel(/^Start at/).locator('option:checked')).toHaveText('1 · Moonrise');
+  await start(host);
+  await expect(page.locator('.pc-foot')).toContainText('Shot 1');
+  await page.keyboard.press('KeyF');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#champ')).toHaveText('Hole in one on Moonrise!', { timeout: 12000 });
+  await page.locator('#endaction').click();
+  const card = page.getByRole('dialog', { name: 'Scorecard' });
+  await expect(card.getByRole('row', { name: /Fern/ }).locator('td')).toHaveText(['1', '−1']);
+  const saved = page.waitForEvent('download');
+  await card.getByRole('button', { name: 'Save PNG' }).click();
+  expect((await saved).suggestedFilename()).toBe('putter-cove-lantern-bay-hole-1.png');
+  await card.getByRole('button', { name: 'Done' }).click();
+  await page.locator('#rematch').click();
+  await told(host, () => host.room!.matches === 2 && host.room!.phase === 'match', 'a fresh tee');
+  await expect(page.locator('.pc-foot')).toContainText('Shot 1');
+  await expect(page.locator('.pc-sign')).toContainText('Moonrise');
+  expect(host.last!.view.players[0].card).toHaveLength(0);
+});

@@ -269,7 +269,7 @@ All three share one ocean. Only the selected island is playable in each match. T
 
 <img src="web/games/putter-cove/icon.svg" width="64" height="64" alt="">
 
-Play three, six or nine holes, alone or with up to seven others. Choose Sunny Shoals by day or Lantern Bay after dark. Each has its own nine greens, pars and scorecard. Everyone plays at once. Balls pass through one another.
+Play one, three, six or nine holes, alone or with up to seven others. Choose a single hole and hit Rematch to practice the same green or settle a tie. Choose Sunny Shoals by day or Lantern Bay after dark. Each has its own nine greens, pars and scorecard. Everyone plays at once. Balls pass through one another.
 
 - Tap or click where you want to stop on flat grass. For more control, pull back anywhere and release. Bring your finger back to its starting point to cancel.
 - Left and right turn the putter. Up and down change power. Hold Shift to adjust finely. F faces the flag and Space putts. On a controller use the stick or D-pad, LB for precision, Y for the flag and A to putt.

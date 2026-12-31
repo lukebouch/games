@@ -6,6 +6,7 @@ import { board } from '../../engine/match/boarding.ts';
 import { eyeOf } from '../../engine/body.ts';
 import { ago, isStirring, leaveTrail, look, stepsOf } from '../../engine/match/fighters.ts';
 import { dealSides, placeNewcomer, seatRobots, smallerSide, type Sides } from '../../engine/match/sides.ts';
+import { Pings } from '../../engine/match/pings.ts';
 import { sent } from '../../engine/match/states.ts';
 import { Telling, type Fresh } from '../../engine/match/telling.ts';
 import { guideOf } from '../../engine/nav.ts';
@@ -82,6 +83,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly score = new Score(this);
   /** Null until there are robots. */
   crew: Crew | null = null;
+  private readonly pings = new Pings();
   private readonly hillFight: Hill;
   private readonly spawner: Spawner;
   /** Everything that happens, for working out afterwards how robots played. */
@@ -245,6 +247,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     return smallerSide(this.players, team => this.tally[team], this.rnd);
   }
   private drop(p: Player) {
+    this.pings.forget(p);
     this.flags?.drop(p);
     this.seats.drop(p);
     this.barrage.drop(p.id);
@@ -253,6 +256,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   leave(id: number) {
     const p = this.find(id);
     if (!p) return;
+    this.pings.forget(p);
     p.away = true;
     p.inbox.reset();
     this.diary?.note('leave', p);
@@ -357,6 +361,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       p.peers = peering(k.b);
     }
     if (!this.phase.is('play') || !p.alive) return;
+    if (this.teams && seq && k.b & K.PING) this.pings.mark(this.world, p, this.ticks);
     const { swing } = p.weapon;
     const wasLoading = p.weapon.reload > 0;
     if (
@@ -562,6 +567,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       return;
     }
     // Leave everyone where the round ended until the result has been shown.
+    this.pings.clear();
     this.phase.enter('switch', G.ticks(G.ROUND_BREAK));
     this.barrage.clear();
   }
@@ -614,6 +620,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
     const own = ownOf(p, p.alive && this.isChoosing(p));
+    const ping = this.teams && this.phase.is('play') && this.pings.for(p, this.ticks);
+    if (ping) own.ping = ping;
     return p.alive ? { reply: this.crew?.orders.reply(p, this.ticks), ...own } : own;
   }
   journal() {

@@ -1,5 +1,5 @@
-// Ordering the robots on your side about: the wheel of orders, the button it is dragged from on touch, and their answer.
-import { touchZone } from '../../../engine/screen/stage.ts';
+// Pointing something out to your team, and ordering the robots on your side about.
+import { relabel, touchZone } from '../../../engine/screen/stage.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { el, show } from '../../../kit/ui/dom.ts';
 import { sector } from '../command.ts';
@@ -11,7 +11,7 @@ const OUT = 43;
 
 export class Orders {
   private readonly play: Play;
-  private readonly button = touchZone('pb-touch', 'orders', 'Drag for team orders', 'Team');
+  private readonly button = touchZone('pb-touch', 'orders', 'Tap to ping, drag for team orders', 'Team');
   private readonly middle = el('b');
   private readonly labels = ORDERS.map((name, i) => {
     const label = el('span', '', name);
@@ -36,23 +36,32 @@ export class Orders {
     const { input } = this.play;
     const { command } = input;
     let finger = -1;
+    let tap = false;
     let from = { x: 0, y: 0 };
     button.addEventListener(
       'pointerdown',
       e => {
-        if (!input.active || command.source) return;
+        if (!input.active || !input.canPing || command.source || finger !== -1) return;
         e.preventDefault();
         button.setPointerCapture(e.pointerId);
         finger = e.pointerId;
         from = { x: e.clientX, y: e.clientY };
-        command.open('touch');
+        tap = true;
       },
       { signal },
     );
     button.addEventListener(
       'pointermove',
       e => {
-        if (finger === e.pointerId) command.point('touch', e.clientX - from.x, e.clientY - from.y);
+        if (finger !== e.pointerId) return;
+        const x = e.clientX - from.x;
+        const y = e.clientY - from.y;
+        // Don't flash the wheel for a tap. Returning to the middle after dragging still cancels.
+        if (tap && Math.hypot(x, y) >= 15) {
+          tap = false;
+          if (input.active) command.open('touch');
+        }
+        command.point('touch', x, y);
       },
       { signal },
     );
@@ -62,6 +71,7 @@ export class Orders {
         e => {
           if (e.pointerId !== finger) return;
           finger = -1;
+          if (tap && event === 'pointerup') input.ping();
           command.close('touch', event === 'pointerup' && input.active);
         },
         { signal },
@@ -73,7 +83,13 @@ export class Orders {
     const { match, input } = this.play;
     const side = match.mine?.team;
     const robots = match.teams && v.players.some(q => q.team === side && isRobot(q.id));
-    input.command.enabled = !!o.me && v.phase === 'play' && robots;
+    input.canPing = !!o.me && v.phase === 'play' && match.teams;
+    input.command.enabled = input.canPing && robots;
+    relabel(
+      this.button,
+      robots ? 'Team' : 'Ping',
+      robots ? 'Tap to ping, drag for team orders' : 'Ping a spot for your team',
+    );
   }
   answered({ order, bots }: Reply, now: number) {
     const { hud } = this.play;
@@ -84,8 +100,8 @@ export class Orders {
   /** Puts the wheel up or takes it down, once a tick. */
   tick() {
     const { input } = this.play;
-    const { source, selected, enabled } = input.command;
-    show(this.button, enabled && input.active);
+    const { source, selected } = input.command;
+    show(this.button, input.canPing && input.active);
     const was = this.drawn;
     if (was.source === source && was.selected === selected) return;
     this.drawn = { source, selected };

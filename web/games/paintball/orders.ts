@@ -1,6 +1,5 @@
 // Orders that people give the robots on their side, and which robots take them.
-import { eyeOf } from '../../engine/body.ts';
-import { cast, lieAt } from '../../engine/world.ts';
+import { aimSpot } from '../../engine/match/pings.ts';
 import { isRobot } from '../../kit/robots.ts';
 import type { Crew } from './crew.ts';
 import type { Player } from './match.ts';
@@ -13,10 +12,8 @@ const EVERY = 1;
 const ANSWERED_FOR = 3;
 const HEARD_AFTER = 0.35;
 const NEXT_AFTER = 0.12;
-/** How far off an order reaches, short of what is aimed at, and into open air, in metres. */
-const REACH = 60;
+/** How far short of a wall to stop, in metres. */
 const SHORT = 0.6;
-const AHEAD = 24;
 /** How many robots take each order, for how many seconds, and whether it is for where they aim or where they stand. */
 const TERMS: Record<Order, { most: number; lasts: number; aimed?: boolean }> = {
   'Attack here': { most: 2, lasts: 20, aimed: true },
@@ -39,19 +36,6 @@ export type Assignment = {
   /** Which of those who took it they are. */
   slot: number;
 };
-
-/** Resolve the reticle on the server. A level look into open space means a short advance. */
-function mark(c: Crew, p: Player): Spot {
-  const b = p.body;
-  const y = eyeOf(b);
-  const dx = -Math.sin(p.yaw) * Math.cos(p.pitch);
-  const dz = -Math.cos(p.yaw) * Math.cos(p.pitch);
-  const hit = cast(c.m.world, b.x, y, b.z, dx, Math.sin(p.pitch), dz, REACH);
-  const d = hit ? Math.max(0, hit.dist - SHORT) : AHEAD;
-  const x = b.x + dx * d;
-  const z = b.z + dz * d;
-  return { x, y: hit ? hit.y : lieAt(c.m.world, x, z), z };
-}
 
 export class Orders {
   private jobs = new WeakMap<Player, Assignment>();
@@ -76,7 +60,7 @@ export class Orders {
     if (!this.may(c, p)) return;
     const at = m.ticks;
     const { most, lasts, aimed } = TERMS[order];
-    const target = aimed ? mark(c, p) : spotOf(p.body);
+    const target = aimed ? aimSpot(c.m.world, p, SHORT) : spotOf(p.body);
     const bots = c.mates(p).filter(q => isRobot(q.id) && !m.flags?.held(q));
     for (const q of bots) {
       if (this.jobs.get(q)?.by === p) this.jobs.delete(q);

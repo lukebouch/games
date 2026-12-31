@@ -35,7 +35,7 @@ export class Overlay {
     const { play } = this;
     const aim = this.aim({ w, h });
     play.names.draw(now, w, h, aim);
-    play.map.draw(now);
+    play.map.draw(now, w, h);
     this.markPlaces({ w, h });
     this.write(now, h, aim);
     if (play.match.spectating) play.spectator.hint();

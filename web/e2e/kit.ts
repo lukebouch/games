@@ -338,6 +338,7 @@ export const PAD = {
   right: 15,
   view: 8,
   menu: 9,
+  L3: 10,
 };
 export async function pad(g: Guest, held: (keyof typeof PAD)[], ms: number, [x, y]: Spot = [0, 0]) {
   // Timed in the page: the page reads the controller once a frame, so each state lasts `ms` and a frame at least, and

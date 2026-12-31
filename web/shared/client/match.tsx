@@ -2,7 +2,7 @@
 import { COLORS, type RoomView } from '../protocol.ts';
 import { benched, blocked, runs, sitting } from './facts.ts';
 import { TalkMark } from './call.tsx';
-import type { GameContext } from './game.ts';
+import type { GameContext, GameScreen } from './game.ts';
 import { gameOf } from './games.ts';
 import type { Session } from './session.ts';
 import type { Voice } from './voice.ts';
@@ -56,7 +56,7 @@ export function Journal({ room }: { room: RoomView }) {
     </button>
   );
 }
-export function End({ s, room }: { s: Session; room: RoomView }) {
+export function End({ s, room, action }: { s: Session; room: RoomView; action?: GameScreen['resultAction'] }) {
   const host = runs({ room, id: s.id, admin: s.admin });
   const g = gameOf(room.game);
   const turns = !s.quick && g && sitting(room, g.info);
@@ -85,9 +85,14 @@ export function End({ s, room }: { s: Session; room: RoomView }) {
           Leave
         </button>
       )}
-      {!s.quick && (
+      {(!s.quick || action) && (
         <p id="endjournal">
-          <Journal room={room} />
+          {action && (
+            <button id="endaction" onClick={() => action.open()}>
+              {action.label}
+            </button>
+          )}
+          {!s.quick && <Journal room={room} />}
         </p>
       )}
     </>

@@ -39,6 +39,7 @@ export const tutorial = (s: Settings): Tutorial => ({
       'Putt',
       'Tap or click where you want the ball to stop on flat grass. For a bank shot, drag back anywhere and let go.',
     ],
+    ['Scorecard', 'Tap the hole name, press [C] or use [X] on a controller. The clock keeps going.'],
     ['Keys', '[←] and [→] turn. [↑] and [↓] set power. [Shift] adjusts finely. [F] faces the flag. [Space] putts.'],
     [
       'Controller',

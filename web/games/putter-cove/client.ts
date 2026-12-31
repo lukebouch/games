@@ -7,6 +7,7 @@ import { board } from './board.ts';
 import { club } from './club.ts';
 import { nameOf } from './names.ts';
 import { panels } from './panels.ts';
+import { scorecard } from './scorecard.ts';
 import * as sounds from './sounds.ts';
 import { tutorial } from './tutorial.ts';
 import { Stage } from '../../kit/canvas/stage.ts';
@@ -27,8 +28,9 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
     opaque: true,
     cls: 'pc-board',
   });
-  const panel = panels(ctx);
-  const hand = club(ctx, stage.cv);
+  const book = scorecard(ctx);
+  const panel = panels(ctx, book.open);
+  const hand = club(ctx, stage.cv, book.open);
   const course = board(stage, id => nameOf(ctx, id));
   let camera: Camera | undefined;
   let latest: View | undefined;
@@ -41,6 +43,9 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   watch.observe(ctx.stage);
   ctx.signal.addEventListener('abort', () => watch.disconnect());
   return {
+    get resultAction() {
+      return book.resultAction;
+    },
     view(v, own) {
       const last = latest;
       latest = v;
@@ -49,6 +54,7 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
       const was = me;
       me = ctx.spectating ? undefined : v.players.find(p => p.id === ctx.myId);
       panel.view(v, me);
+      book.view(v);
       ctx.clock(v.phase === 'play' ? Math.ceil(v.left) + 's' : '');
       ctx.hint(
         ctx.spectating ? '' : v.phase === 'card' ? 'Lowest total wins.' : v.phase === 'over' ? '' : forDevice(HINT),

@@ -132,7 +132,7 @@ export class Hud {
   private readonly names: Names;
   private readonly signal: AbortSignal;
   private readonly myId: number;
-  private readonly cross: Crosshair;
+  readonly cross: Crosshair;
   private readonly ammo = new AmmoCells('pb-ammo');
   private readonly visor = new Mask('pb-splash');
   private readonly yards = [100, 200, 300, 400, 500].map(d => {

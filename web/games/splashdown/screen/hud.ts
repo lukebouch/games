@@ -164,7 +164,7 @@ export class Hud {
   private readonly names: Names;
   private readonly signal: AbortSignal;
   private readonly myId: number;
-  private readonly cross: Crosshair;
+  readonly cross: Crosshair;
   private readonly ammo = new AmmoCells('sd-ammo');
   private readonly visor = new Mask('sd-splash', SEE_THROUGH);
   private readonly scope = el('div', 'sd-scope');

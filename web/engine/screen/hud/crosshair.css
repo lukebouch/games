@@ -1,0 +1,70 @@
+.aim-sample {
+  margin-left: auto;
+  display: flex;
+  flex: 0 1 10rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+.aim-sample > span {
+  flex: 1;
+  position: relative;
+  background: #a9dbe8;
+}
+.aim-sample > span + span {
+  background: #374663;
+}
+.aim-sample .aim-cross {
+  position: absolute;
+}
+.aim-cross {
+  --s: 18px;
+  left: 50%;
+  top: 50%;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2);
+}
+.aim-cross s {
+  --length: 7px;
+  --width: 4px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--width);
+  height: var(--length);
+  margin: calc(var(--length) / -2) calc(var(--width) / -2);
+  box-sizing: border-box;
+  background: var(--sight, #fff);
+  border: 1px solid #20283a;
+  transform: rotate(var(--a)) translateY(calc(var(--length) / -2 - var(--g, 2px)));
+}
+/** Grow outwards so the inside edges always mark the same spread. */
+.aim-cross[data-bold] s {
+  --width: 8px;
+  --length: 12px;
+  border: 2px solid #0c1220;
+}
+.aim-cross s:nth-child(1) {
+  --a: 0deg;
+}
+.aim-cross s:nth-child(2) {
+  --a: 90deg;
+}
+.aim-cross s:nth-child(3) {
+  --a: 180deg;
+}
+.aim-cross s:nth-child(4) {
+  --a: 270deg;
+}
+.aim-cross i {
+  position: absolute;
+  inset: -8px;
+  opacity: 0;
+  --c: #fff;
+  background:
+    conic-gradient(from 45deg, #0000 0), linear-gradient(45deg, #0000 47%, var(--c) 47% 53%, #0000 53%),
+    linear-gradient(-45deg, #0000 47%, var(--c) 47% 53%, #0000 53%);
+  -webkit-mask: radial-gradient(circle, #0000 12px, #000 13px);
+  mask: radial-gradient(circle, #0000 12px, #000 13px);
+}

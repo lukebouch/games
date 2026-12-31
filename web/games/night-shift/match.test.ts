@@ -16,7 +16,7 @@ import {
 } from './rules.ts';
 import { NightMatch } from './match.ts';
 import { maps } from './maps/index.ts';
-import { crew } from './robber.ts';
+import { robber } from './robber.ts';
 import { Music } from '../../shared/server/music.ts';
 
 import { setup, stand } from './testing.ts';
@@ -430,10 +430,10 @@ test('simulated nights finish in every museum, alone or with a full room', () =>
   ]) {
     const { night } = setup(n, { map, time: 120 });
     night.guard.id = 0;
-    const play = crew(night.thieves);
+    const rs = night.thieves.map(t => robber(t.id));
     for (let i = 0; i < 140 * 60 && !night.result; i++) {
       if (i % 2 === 0) {
-        play(night);
+        for (const r of rs) r(night);
       }
       night.tick();
     }

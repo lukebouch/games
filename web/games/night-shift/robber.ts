@@ -12,6 +12,9 @@ const NERVE = 5; // how close it lets a guard who is looking its way come
 const STAY_POSED = 60; // turns it stays a statue at least
 const RUN_FOR = 50; // turns it keeps running
 
+/** An independent player for simulations without a coordinated team. */
+export const robber = (id: number) => crew([{ id }]);
+
 /** Each robot uses one ordinary input per tick. Tell the others where it is headed
  * so two raccoons don't spend a whole theft working the same case. */
 export function crew(thieves: readonly Pick<Thief, 'id'>[]) {

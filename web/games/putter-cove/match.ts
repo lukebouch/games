@@ -1,6 +1,7 @@
 import { GAME, NAMES, type Input, type Own, type Phase, type Player, type Settings, type View } from './rules.ts';
 import { read } from './input.ts';
-import { HOLES, LIMIT, MISS } from './course.ts';
+import { LIMIT, MISS } from './course.ts';
+import { courseOf, type Course } from './courses.ts';
 import { ballAt, move, putt, resting, type Shot } from './roll.ts';
 import { choose } from './robot.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
@@ -27,11 +28,13 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
   private phase = new Phases<Phase>('ready', 3);
   private ticks = 0;
   private hole = 0;
+  private readonly course: Course;
   private seats: Seats<Seat>;
   private diary: Journal;
   result: string | null = null;
   constructor(ctx: ServerContext<Settings>) {
     this.ctx = ctx;
+    this.course = courseOf(ctx.settings);
     this.seats = new Seats(ctx, (id, color) => this.player(id, color), NAMES);
     this.seats.addPeople();
     this.seats.staff(ctx.settings.robots);
@@ -43,7 +46,7 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
     return {
       id,
       color,
-      ball: ballAt(HOLES[this.hole].tee),
+      ball: ballAt(this.course.holes[this.hole].tee),
       strokes: 0,
       card: Array<number>(missed).fill(MISS),
       score: missed * MISS,
@@ -102,7 +105,7 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
     } else if (up) this.next();
   }
   private finished(up: boolean) {
-    const h = HOLES[this.hole];
+    const h = this.course.holes[this.hole];
     let done = true;
     let away = false;
     for (const s of this.seats.list) {
@@ -129,7 +132,7 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
     return done && !away;
   }
   private close() {
-    const h = HOLES[this.hole];
+    const h = this.course.holes[this.hole];
     for (const s of this.seats.list) {
       const n = s.ball.in ? s.strokes : MISS;
       s.score += n;
@@ -152,7 +155,7 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
     }
     this.hole++;
     for (const s of this.seats.list) {
-      s.ball = ballAt(HOLES[this.hole].tee);
+      s.ball = ballAt(this.course.holes[this.hole].tee);
       s.strokes = 0;
       s.think = pause();
     }
@@ -172,7 +175,12 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
   }
   monitor() {
     return {
-      facts: { Hole: this.hole + 1, Green: HOLES[this.hole].name, Phase: this.phase.name },
+      facts: {
+        Course: this.course.name,
+        Hole: this.hole + 1,
+        Green: this.course.holes[this.hole].name,
+        Phase: this.phase.name,
+      },
       players: this.seats.list.map(s => ({
         id: s.id,
         name: this.seats.name(s.id),

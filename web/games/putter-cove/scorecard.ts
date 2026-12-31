@@ -1,4 +1,5 @@
-import { HOLES, MISS } from './course.ts';
+import { courseOf } from './courses.ts';
+import { MISS } from './course.ts';
 import { nameOf } from './names.ts';
 import { relative } from './score.ts';
 import { postcard } from './postcard.ts';
@@ -11,7 +12,8 @@ import './scorecard.css';
 
 /** A scorecard for the whole round, available while playing and once the results come up. */
 export function scorecard(ctx: Context<Settings, Input>) {
-  const holes = HOLES.slice(0, ctx.settings.holes);
+  const course = courseOf(ctx.settings);
+  const holes = course.holes.slice(0, ctx.settings.holes);
   const live = el('div', 'pc-now');
   const title = el('h2', '', 'Scorecard');
   title.id = 'pc-title';
@@ -43,8 +45,8 @@ export function scorecard(ctx: Context<Settings, Input>) {
   save.onclick = () => {
     if (!latest || latest.players[0]?.card.length !== holes.length) return;
     const link = el('a');
-    link.download = 'putter-cove-' + holes.length + '-holes.png';
-    link.href = postcard(latest.players, id => nameOf(ctx, id)).toDataURL('image/png');
+    link.download = (course.night ? 'putter-cove-lantern-bay-' : 'putter-cove-') + holes.length + '-holes.png';
+    link.href = postcard(latest.players, id => nameOf(ctx, id), course).toDataURL('image/png');
     link.click();
   };
 
@@ -52,8 +54,11 @@ export function scorecard(ctx: Context<Settings, Input>) {
     const through = v.players[0]?.card.length ?? 0;
     const complete = through === holes.length;
     show(save, complete);
-    const hole = HOLES[v.hole].name;
-    text(live, complete ? 'Final scores' : v.phase === 'play' ? hole + ' · ' + Math.ceil(v.left) + 's' : hole);
+    const hole = holes[v.hole].name;
+    text(
+      live,
+      complete ? course.name + ' · Final scores' : v.phase === 'play' ? hole + ' · ' + Math.ceil(v.left) + 's' : hole,
+    );
     text(
       note,
       complete ? 'All ' + through + ' holes' : through ? 'Through hole ' + through : 'Waiting for the first hole.',
@@ -81,7 +86,7 @@ export function scorecard(ctx: Context<Settings, Input>) {
               name,
               ...scores,
               total,
-              el('td', '', relative(p)),
+              el('td', '', relative(p, holes)),
             );
           }),
         );

@@ -4,7 +4,7 @@ import { relative } from './score.ts';
 import { HOLES, MISS } from './course.ts';
 
 test('the comparison with par counts exactly the holes on the card', () => {
-  const read = (...card: number[]) => relative({ card, score: card.reduce((n, s) => n + s, 0) });
+  const read = (...card: number[]) => relative({ card, score: card.reduce((n, s) => n + s, 0) }, HOLES);
   assert.equal(read(), '–');
   assert.equal(read(1), '−1');
   assert.equal(read(MISS), '+5');

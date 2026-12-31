@@ -6,7 +6,7 @@ import { emptyCells, putBox, type CellBoxes } from './grid.ts';
 const standsSquare = (b: Box) => !(b.axle || b.hide || b.glow || b.rx || b.ry || b.rz);
 
 /** Boxes gone through between one step and the next. */
-const BOXES = 8192;
+const BOXES = 2048;
 /** Decoration near a place: trims and floors that stand a little proud of what balls hit. */
 export type DecoNear = (x: number, z: number) => Box[];
 export const decoNear = (w: World): DecoNear => finish(decoInSteps(w));

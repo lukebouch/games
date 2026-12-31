@@ -1,6 +1,7 @@
 // What the island is like where something is to be left or somebody is to sit: the floor there, what is in the way, and
 // somewhere near by with room for it.
 import { angle } from '../../../kit/math.ts';
+import { finish } from '../../../kit/steps.ts';
 import { fits } from '../../../engine/body.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { cast, lieAt, sees, waterAt, type World } from '../../../engine/world.ts';
@@ -39,12 +40,16 @@ type Box = World['boxes'][number];
 const airy = new WeakMap<object, Map<number, Box[]>>();
 const PATCH = 8;
 const patch = (i: number, k: number) => i * 4096 + k;
-function airyOf(own: World): Map<number, Box[]> {
+/** Boxes gone through between one step and the next, where all of an island's are. */
+export const BOXES = 2048;
+const airyOf = (own: World) => airy.get(own.terrain) ?? finish(airyInSteps(own));
+/** The same, a little at a time. */
+export function* airyInSteps(own: World): Generator<void, Map<number, Box[]>> {
   const had = airy.get(own.terrain);
   if (had) return had;
   const all = new Map<number, Box[]>();
-  airy.set(own.terrain, all);
-  for (const b of own.boxes) {
+  for (const [n, b] of own.boxes.entries()) {
+    if (n % BOXES === BOXES - 1) yield;
     if (!b.deco || b.y1 - b.y0 <= 0.2) continue;
     for (let i = Math.floor(b.x0 / PATCH); i * PATCH < b.x1; i++) {
       for (let k = Math.floor(b.z0 / PATCH); k * PATCH < b.z1; k++) {
@@ -54,6 +59,7 @@ function airyOf(own: World): Map<number, Box[]> {
       }
     }
   }
+  airy.set(own.terrain, all);
   return all;
 }
 /**

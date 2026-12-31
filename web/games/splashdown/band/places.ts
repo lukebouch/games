@@ -6,7 +6,19 @@ import { fits } from '../../../engine/body.ts';
 import { spin } from '../../../engine/kit.ts';
 import type { Placed } from '../../../engine/level.ts';
 import type { Box, World } from '../../../engine/world.ts';
-import { QUARTER, ashore, floor, indoors, named, outward, spare, toward, type Clutter, type Place } from './ground.ts';
+import {
+  BOXES,
+  QUARTER,
+  ashore,
+  floor,
+  indoors,
+  named,
+  outward,
+  spare,
+  toward,
+  type Clutter,
+  type Place,
+} from './ground.ts';
 import type { Kind } from './kinds.ts';
 
 export { make } from './made.ts';
@@ -110,18 +122,25 @@ export function* deal(w: World, rnd: () => number, not: readonly Clutter[] = [])
   const by = new Dealer(w, rnd, not);
   yield* by.bands();
   yield;
-  by.horns();
+  yield* by.horns();
   yield;
   yield* by.lone();
   return by.all;
 }
 /** Which boxes of an island are horns, as it has far too many to go through for every match. */
 const horns = new WeakMap<World, number[]>();
-function hornsOn(w: World) {
+function* hornsOn(w: World): Generator<void, Box[]> {
   const island = w.under ?? w;
   const isHorn = (b: Box) => b.voice === 'alphorn';
   let all = horns.get(island);
-  if (!all) horns.set(island, (all = island.boxes.flatMap((b, i) => (isHorn(b) ? [i] : []))));
+  if (!all) {
+    all = [];
+    for (const [i, b] of island.boxes.entries()) {
+      if (i % BOXES === BOXES - 1) yield;
+      if (isHorn(b)) all.push(i);
+    }
+    horns.set(island, all);
+  }
   // They keep their numbers whatever is put about for a match, but may be put away.
   return all.map(i => w.boxes[i]).filter(isHorn);
 }
@@ -181,10 +200,10 @@ class Dealer {
   }
 
   /** The island's own alphorn is always there to be blown. */
-  horns() {
+  *horns(): Generator<void> {
     const { w } = this;
     for (const p of named(w, 'alphorn')) {
-      const horn = hornsOn(w).find(b => Math.hypot((b.x0 + b.x1) / 2 - p.x, (b.z0 + b.z1) / 2 - p.z) < 3);
+      const horn = (yield* hornsOn(w)).find(b => Math.hypot((b.x0 + b.x1) / 2 - p.x, (b.z0 + b.z1) / 2 - p.z) < 3);
       if (!horn) continue;
       const [dx, dz] = spin(-2.15, 0, p.turn ?? 0);
       const [fx, fz] = spin(1, 0, p.turn ?? 0);

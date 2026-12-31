@@ -6,7 +6,7 @@ import { spin } from '../../../engine/kit.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { cast, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { POSES, type PoseName } from './company.ts';
-import { QUARTER, floor, lies, named } from './ground.ts';
+import { BOXES, QUARTER, floor, lies, named } from './ground.ts';
 
 /**
  * Somewhere to sit: the middle of what they sit on, its top, and the way they face, or null for whichever way they were
@@ -136,13 +136,17 @@ function* seats(w: World): Generator<void, Sit[]> {
     }
   }
   for (const [i, { axle }] of w.boxes.entries()) {
-    if (i % 16_384 === 0) yield;
+    if (i % BOXES === 0) yield;
     if (axle?.kind !== 'rock' || all.some(s => s.x === axle.x && s.z === axle.z)) continue;
     const s = rocking(w, axle);
     if (s) all.push(s);
   }
-  yield;
-  return all.filter(s => s.pose !== EDGE || hangs(w, s));
+  const good: Sit[] = [];
+  for (const [i, s] of all.entries()) {
+    if (i % 64 === 0) yield;
+    if (s.pose !== EDGE || hangs(w, s)) good.push(s);
+  }
+  return good;
 }
 /**
  * What swings and rocks says itself where it hangs from. There is nothing of it for the world to know of, so their feet

@@ -28,8 +28,8 @@ export function hintOf({ v, me, drawing, spectating }: Seen) {
   }
 }
 export function placeholderOf({ me, drawing }: Seen) {
-  if (drawing) return 'You are drawing! (Chat without spoiling)';
-  return me?.guessed ? 'You guessed it! Chat while others guess...' : 'Type your guess here...';
+  if (drawing) return 'Chat without spoilers';
+  return me?.guessed ? 'You got it! Chat here' : 'Type your guess here...';
 }
 /** What stands beside a player's name in the list of them. */
 export function noteOf({ drawing, guessed, score }: PlayerView) {

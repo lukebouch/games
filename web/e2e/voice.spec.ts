@@ -56,6 +56,11 @@ async function letIn(host: Guest, g: Guest) {
   await expect(g.page.locator('#mic')).toBeVisible();
 }
 const speaking = (g: Guest, who: Guest) => g.page.locator(`#seats [data-who="${who.id}"][data-speaking]`);
+/** The microphone beeps every half second, and the light lasts 350 ms. Polling a second apart can miss every flash. */
+const sawSpeaking = (g: Guest, who: Guest) =>
+  expect
+    .poll(() => speaking(g, who).count(), { message: `${g.name} sees ${who.name} speaking`, intervals: [80] })
+    .toBe(1);
 
 test('returning to a room restores a recent call muted, unless they hung up or five minutes passed', async ({
   visit,
@@ -101,8 +106,8 @@ test('a call in the room goes on through games, dropped connections and people c
   await letIn(a, b);
   await letIn(a, c);
   for (const g of all) await hears(g, 2);
-  await expect(speaking(a, b)).toHaveCount(1);
-  await expect(speaking(a, a)).toHaveCount(1);
+  await sawSpeaking(a, b);
+  await sawSpeaking(a, a);
 
   await b.page.keyboard.press('KeyJ');
   await expect(b.page.locator('#mic')).toHaveAttribute('aria-pressed', 'true');
@@ -221,7 +226,7 @@ test('each person has their own volume, kept when they come back and after a rel
   await expect(slider(a)).toHaveCount(0);
   await slider(b).fill('0');
   expect(await output(a)).toEqual({ loudest: 0, muted: expect.arrayContaining([true, false]) });
-  await expect(speaking(a, b)).toHaveCount(1);
+  await sawSpeaking(a, b);
   await slider(b).fill('25');
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(0.001);
   const quiet = (await output(a)).loudest;
@@ -237,7 +242,7 @@ test('each person has their own volume, kept when they come back and after a rel
   });
   await b.page.locator('#call').click();
   await expect(slider(b)).toHaveValue('50');
-  await expect(speaking(a, b)).toHaveCount(1);
+  await sawSpeaking(a, b);
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
   await a.page.locator('#closeoptions').click();
   await a.page.reload();

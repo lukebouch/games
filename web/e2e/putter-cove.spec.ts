@@ -14,6 +14,7 @@ test('Lantern Bay starts at Moonrise and uses the night greens on the card', asy
     .selectOption({ label: 'Lantern Bay' });
   await expect.poll(() => host.room?.settings.course).toBe(1);
   await start(host);
+  await expect(page.locator('.pc-foot')).toBeVisible();
   await expect(page.locator('.pc-foot')).toContainText('Shot 1');
   await expect(page.locator('.pc-sign')).toContainText('Moonrise');
   await page.keyboard.press('KeyF');

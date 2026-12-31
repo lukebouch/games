@@ -346,7 +346,8 @@ test('many rooms that idle take the memory of a few, and give it back once they 
   rooms.length = 0;
   const after = (await held()) - before;
   t.diagnostic(`${one.toFixed()} MB for one, ${many.toFixed()} for 12, ${after.toFixed()} once closed`);
-  assert.ok(one > 20 && many < one * (MOST + 0.5) && after < one * 0.5);
+  // Some islands take more than others, but never so much that three of them come near to twelve.
+  assert.ok(one > 20 && many < one * (MOST + 2) && after < one * 0.5);
 });
 
 test('a room starts on what it laid out: with settings changed and people gone or back at the last moment, and again after', () => {

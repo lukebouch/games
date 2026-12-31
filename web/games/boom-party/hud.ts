@@ -4,18 +4,19 @@ import { SHOUT, type Input, type PlayerView, type Settings } from './rules.ts';
 import { scores } from './teams.ts';
 import { mmss, plural } from '../../kit/format.ts';
 import type { Context } from '../../kit/game.ts';
-import { forDevice } from '../../kit/input/device.ts';
+import { forDevice, device } from '../../kit/input/device.ts';
 
 const HOLD_TO_LOB = { keys: 'Space', pad: 'A', touch: 'the bomb' };
 
 /** `board` is what the match is drawn on, for a TV to show the finish of again. */
 export function makeHud(ctx: Context<Settings, Input>, settings: Settings, board: HTMLCanvasElement) {
   const howToPlay = playHints(settings);
+  const solo = settings.teams ? playHints({ ...settings, teams: 0 }) : howToPlay;
 
   function hint(me: SeenPlayer): string {
     switch (me.life) {
       case 'alive':
-        return forDevice(howToPlay);
+        return forDevice(me.team ? howToPlay : solo);
       case 'ghost':
         if (me.cooldown > 0) return `Next lob in ${Math.ceil(me.cooldown)}`;
         return `You are a ghost. Drive around the rim, hold ${forDevice(HOLD_TO_LOB)} to aim, release to lob.`;
@@ -55,7 +56,8 @@ export function makeHud(ctx: Context<Settings, Input>, settings: Settings, board
     const countIn = team && seen.phase === 'countdown' ? team + ' · ' : '';
     ctx.banner(resultShown ? '' : countIn + banner(seen, settings));
     ctx.stage.dataset.life = me?.life ?? '';
-    ctx.hint(!me || resultShown ? '' : (team ? team + ' · ' : '') + hint(me));
+    const prefix = me?.team && device() === 'touch' ? score.replace(me.team, me.team + ' (you)') : team;
+    ctx.hint(!me || resultShown ? '' : (prefix ? prefix + ' · ' : '') + hint(me));
   };
 }
 

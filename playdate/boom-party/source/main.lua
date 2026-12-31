@@ -90,7 +90,9 @@ local function drawSetup()
 	gfx.setFont(Board.bigFont)
 	gfx.drawTextAligned("BOOM PARTY", 200, 6, kTextAlignment.center)
 	gfx.setFont(Board.smallFont)
-	gfx.drawTextAligned("Bomb through the bricks and trap the robots. Last tank standing wins.", 200, 40, kTextAlignment.center)
+	local goal = settings.teams == 1 and settings.robots > 0 and "Follow your badge. Last team standing wins."
+		or "Bomb through the bricks and trap the robots. Last tank standing wins."
+	gfx.drawTextAligned(goal, 200, 40, kTextAlignment.center)
 	gfx.setFont(gfx.getSystemFont())
 	if row <= #R.SETTINGS then
 		if row < top then top = row end
@@ -154,7 +156,7 @@ local function sounds(events)
 		elseif k == "lob" then Sfx.lob()
 		elseif k == "bounce" then Sfx.bounce()
 		elseif k == "music" then Music.shift(e.mode)
-		elseif k == "over" then Music.finish(e.winner ~= 0 and "champ" or "draw")
+		elseif k == "over" then Music.finish((e.winningTeam or e.winner ~= 0) and "champ" or "draw")
 		end
 	end
 end

@@ -10,7 +10,7 @@ type Pen = ReturnType<typeof pen>;
 type Colored = Pick<PlayerView, 'id' | 'color' | 'reload'>;
 
 /** Draw the two badges as silhouettes so they read even on a monochrome display. */
-export function pennant(g: Ctx, team: Team, x: number, y: number, size: number) {
+export function paintBadge(g: Ctx, team: Team, x: number, y: number, size: number) {
   g.save();
   g.translate(x, y);
   g.scale(size, size);

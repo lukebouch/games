@@ -153,3 +153,23 @@ test('a robot facing its last teammate has nobody left to target', () => {
   }
   assert.equal(crew.about(p)?.doing, 'idle');
 });
+
+test('a robot waits for a teammate to clear its shot when friendly fire is on', () => {
+  const { m, a, b, c, d, lucky } = start();
+  m.settings.friendly = 1;
+  m.settings.bombs = 0;
+  m.map.fill(FLOOR);
+  Object.assign(a, { x: 7.5, y: 7.5, aim: 0 });
+  Object.assign(b, { x: 9.5, y: 7.5 });
+  Object.assign(c, { x: 11.5, y: 7.5 });
+  Object.assign(d, { x: 18.5, y: 0.5 });
+  const crew = new Crew(m);
+  const takesShot = () =>
+    lucky(() => {
+      for (let i = 0; i < 150; i++) if (crew.control(a).f) return true;
+      return false;
+    });
+  assert.equal(takesShot(), false);
+  b.y = 10.5;
+  assert.equal(takesShot(), true);
+});

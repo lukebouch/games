@@ -460,16 +460,20 @@ export class Crew {
   private hits(p: Player, aim: number, foes: Player[]) {
     const { grid, map, bombs, settings } = this.m;
     const s = grid.fire(p, aim, map);
+    // Only opponents are targets. A teammate may be in the way, even after a bounce.
+    const line = settings.friendly && p.team ? this.m.players.list : foes;
     const cell = grid.cellOf(p.x, p.y);
     let armed = false;
     for (let k = 1; k <= SIGHT; k++) {
       if (s.bounces < 0) return false;
-      for (const f of foes) {
+      for (const f of line) {
+        if (f === p || f.life !== 'alive') continue;
         const v = settings.speed * f.go * Math.min(k, 20) * TICK; // nobody drives straight for long
         const x = f.x + Math.cos(f.angle) * v;
         const y = f.y + Math.sin(f.angle) * v;
         const ok = map[grid.cellOf(x, y)] === FLOOR;
-        if (Math.hypot((ok ? x : f.x) - s.x, (ok ? y : f.y) - s.y) < TANK_RADIUS) return !f.shield;
+        if (Math.hypot((ok ? x : f.x) - s.x, (ok ? y : f.y) - s.y) < TANK_RADIUS)
+          return !f.shield && (!p.team || f.team !== p.team);
       }
       const d = Math.hypot(s.x - p.x, s.y - p.y);
       if (d > SHOT_ARM) armed = true;

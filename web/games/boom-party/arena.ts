@@ -9,7 +9,7 @@ import {
   paintGhostBomb,
   paintSteel,
   paintTank,
-  pennant,
+  paintBadge,
 } from './board.ts';
 import type { Field, Seen, SeenPlayer } from './field.ts';
 import type { OwnTank } from './own-tank.ts';
@@ -295,7 +295,7 @@ export class Arena {
     const em = Math.max(NAME, min / eye.k);
     if (p.team) {
       // Centre the symbol over the name so a long name cannot push it off the edge.
-      pennant(g, p.team, 0, -0.55 - 1.39 * em, em);
+      paintBadge(g, p.team, 0, -0.55 - 1.39 * em, em);
     }
     labelAt(g, p.name, 0, -0.55, NAME, {
       font: 'Courier Prime',

@@ -88,6 +88,24 @@ test('JailBreak: a controller can trade and move things', async ({ visit }) => {
   ).toBe(false);
 });
 
+test('JailBreak keeps the first and last inventory slots tappable on a narrow phone', async ({ visit }) => {
+  const g = await visit('Mabel', { hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } });
+  await play(g);
+  const hot = g.page.locator('.ld-hotbar .ld-slot');
+  for (const slot of [hot.first(), hot.last()]) await expect(slot).toBeInViewport({ ratio: 1 });
+  await hot.last().tap();
+  await told(g, () => sent(g).at(-1).slot === 8, 'picked the last slot');
+  await g.page.locator('.ld-pads > *').filter({ hasText: 'Bag' }).tap();
+  const bag = panel(g);
+  await expect(bag).toBeVisible();
+  expect(await bag.evaluate(e => e.scrollWidth - e.clientWidth)).toBe(0);
+  await bag.locator('[data-focus=slot0]').tap();
+  await bag.locator('[data-focus=slot35]').tap();
+  await told(g, () => g.last!.own.inv[35], 'moved the hoe to the far corner');
+  await bag.locator('.ld-close').tap();
+  await expect(bag).toBeHidden();
+});
+
 for (const viewport of [
   { width: 844, height: 390 },
   { width: 390, height: 844 },

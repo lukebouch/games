@@ -140,6 +140,7 @@
     {"piece":"flag-stand","x":-34.5,"z":15.5},
     {"piece":"flag-stand","x":34.5,"z":-15.5,"set":{"team":"blue"}},
     {"piece":"plaza-fountain","x":-40,"z":31},
+    {"piece":"golden-duck","x":-38.5,"z":26.6,"y":0.68,"turn":2,"set":{"scarf":"#2b8983"}},
     {"piece":"plaza-fountain","x":40,"z":-31,"turn":2},
     {"piece":"flower-market","x":-30,"z":-23},
     {"piece":"flower-market","x":30,"z":23,"turn":2},

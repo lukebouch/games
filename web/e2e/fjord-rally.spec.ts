@@ -3,6 +3,9 @@ import { create, endMatch, expect, pick, settings, start, test, told } from './k
 test('Fjord Rally keeps a phone pilot’s gate after a retry', async ({ visit }) => {
   const g = await visit('Lark', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   await create(g);
+  await g.page.evaluate(() =>
+    localStorage.setItem('hd:fjord:best:1', JSON.stringify(Array.from({ length: 11 }, (_, i) => (i + 1) * 5000))),
+  );
   await pick(g, 'Hung Out to Dry');
   await settings(g);
   const form = g.page.locator('#settings');
@@ -13,6 +16,7 @@ test('Fjord Rally keeps a phone pilot’s gate after a retry', async ({ visit })
   await expect(card).toContainText('Lap 1', { timeout: 60_000 });
   await told(g, () => g.last?.view.players[0].score === 1, 'flew through the first gate');
   await expect(card).toContainText('Gate 2/11');
+  await expect(card).toContainText('Best 0:55.00');
   expect(g.last?.own.pins).toBe(0);
   await expect(g.page.locator('.hd-line')).toBeHidden();
   const life = g.last?.own.life;

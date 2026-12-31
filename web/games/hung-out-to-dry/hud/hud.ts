@@ -163,7 +163,7 @@ export class Hud {
   }
 
   // ---- whenever a view comes ----
-  view(view: rules.View, watching: Watching) {
+  view(view: rules.View, watching: Watching, split?: string) {
     const { ctx, layout } = this;
     const over = view.phase === 'over';
     if (!view.rally && !this.counted && view.phase === 'play') {
@@ -173,7 +173,7 @@ export class Hud {
     const id = ctx.spectating ? watching.id : ctx.myId;
     const theirs = over ? undefined : view.players.find(p => p.id === id);
     this.standing.show(view, layout.rows, performance.now() < this.gainTill ? this.gained : 0);
-    this.card?.show(view, theirs);
+    this.card?.show(view, theirs, split);
     this.line.show(view.rally ? null : (theirs ?? null), {
       dye: i => this.about.worn(id, i, +theirs!.kinds[i]),
       span: layout.span,

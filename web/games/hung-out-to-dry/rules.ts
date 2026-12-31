@@ -203,6 +203,15 @@ export function packed(pegs: readonly boolean[]) {
 }
 export const hung = (pegs: string, i: number) => ((parseInt(pegs[Math.floor(i / 5)], 32) >> (i % 5)) & 1) === 1;
 /** For one player: the last of their controls that has been used, and exactly how they are. */
-export type Own = { ack: number; me: Body | null; pins: number; pinIn: number; out: number; life: number };
+export type Own = {
+  /** Last lap on which a robot flew any of this pilot's approaches, numbered from one. */
+  assisted?: number;
+  ack: number;
+  me: Body | null;
+  pins: number;
+  pinIn: number;
+  out: number;
+  life: number;
+};
 export type { Input };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

@@ -150,19 +150,19 @@ export function raceCard(into: HTMLElement, signal: AbortSignal) {
             timer = el;
           },
         }),
-        best && h('small', null, 'Best ', best),
+        best && h('small', { role: 'status' }, best),
       ),
     ],
     { cls: 'hd-race' },
   );
   return {
-    show(view: rules.View, pilot?: rules.Plane) {
+    show(view: rules.View, pilot?: rules.Plane, split?: string) {
       if (!pilot?.rally || view.phase !== 'play') return box.show(null);
       const { since, best } = pilot.rally;
       box.show({
         lap: Math.floor(pilot.score / GATES.length) + 1,
         through: pilot.score % GATES.length,
-        best: best ? lapTime(best) : '',
+        best: split ?? (best ? 'Best ' + lapTime(best) : ''),
       });
       if (timer) text(timer, lapTime(Math.max(0, view.time - since)));
     },

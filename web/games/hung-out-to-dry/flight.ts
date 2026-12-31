@@ -1,6 +1,7 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
 import * as rules from './rules.ts';
 import { gate } from './rally.ts';
+import { LapBook } from './splits.ts';
 import * as land from './land.ts';
 import * as physics from './physics.ts';
 import * as sounds from './sound/sounds.ts';
@@ -89,6 +90,7 @@ class Flight implements Screen<rules.View, rules.Own> {
   private passing: Passing;
   private pads = padReader();
   private lap: Lap | null = null;
+  private times?: LapBook;
   /** The second that was last counted down to. */
   private counted = 0;
   private ready = false;
@@ -100,6 +102,7 @@ class Flight implements Screen<rules.View, rules.Own> {
     const { canvas } = world;
     this.ctx = ctx;
     this.world = world;
+    if (!spectating && ctx.settings.mode === rules.RALLY) this.times = new LapBook();
     this.shown = shown;
     this.box = el('div', 'hd-box', canvas);
     ctx.stage.append(this.box);
@@ -188,7 +191,11 @@ class Flight implements Screen<rules.View, rules.Own> {
     if (was === 'ready' && going) this.go(true);
     else if (!going || shown.left < this.ctx.settings.minutes * 60 - 1) this.go(false);
     const { watched, auto } = viewer;
-    this.hud.view(shown, { id: watched, what: `Watching ${this.who(watched)}`, auto });
+    if (this.times) {
+      const mine = view.players.find(p => p.id === this.ctx.myId);
+      if (mine?.rally) this.times.read(mine.score, mine.rally, own.assisted);
+    }
+    this.hud.view(shown, { id: watched, what: `Watching ${this.who(watched)}`, auto }, this.times?.line(view.time));
     steer.show(going);
     if (shown.phase !== was) steer.offer();
   }

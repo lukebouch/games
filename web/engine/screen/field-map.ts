@@ -1,6 +1,7 @@
 // The whole field from above, over a darkened game: whoever is known to be where, and whatever a game marks on it.
 import { drawWorld, INK } from '../from-above.ts';
 import type { World } from '../world.ts';
+import type { Box as Label } from '../labels.ts';
 import { dotNames } from './dot-names.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
@@ -206,7 +207,7 @@ export function drawRing({ g, s, u, all, x, y }: Plan, ring: Circle) {
 }
 
 /** Everyone, with you on top of everyone else. */
-export function drawDots({ g, u, x, y, shown }: Plan, dots: readonly Dot[]) {
+export function drawDots({ g, u, x, y, shown }: Plan, dots: readonly Dot[], places: readonly Label[] = []) {
   if (dots.some(d => d.name)) {
     const [left, top, w, h] = shown;
     const points = dots.map(d => ({ x: (x(d.x) - left) / u, y: (y(d.z) - top) / u, name: d.name }));
@@ -220,7 +221,8 @@ export function drawDots({ g, u, x, y, shown }: Plan, dots: readonly Dot[]) {
     g.lineWidth = 3;
     g.strokeStyle = INK;
     g.fillStyle = '#fff';
-    const tags = dotNames(points, w / u, h / u, text => g.measureText(text).width);
+    const occupied = places.map(p => ({ x: (p.x - left) / u, y: (p.y - top) / u, w: p.w / u, h: p.h / u }));
+    const tags = dotNames(points, w / u, h / u, text => g.measureText(text).width, occupied);
     for (const tag of tags) inkedText(g, tag.text, tag.x, tag.y);
     g.restore();
   }

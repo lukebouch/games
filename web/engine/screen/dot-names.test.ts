@@ -53,3 +53,15 @@ test('a packed spawn keeps names that fit and gives the rest back when they move
   const free = group.map((d, i) => ({ ...d, x: 40 + (i % 4) * 80, y: 20 + Math.floor(i / 4) * 58 }));
   assert.equal(dotNames(free, 320, 180, () => 43).length, group.length);
 });
+
+test('an island label and its note keep their space as teammates move past', () => {
+  const places = [{ x: 70, y: 78, w: 90, h: 21 }];
+  const show = () => dotNames([{ x: 70, y: 60, name: 'Turnip' }], 180, 120, () => 32, places);
+  const [above] = show();
+  assert.ok(above);
+  assert.ok(!occupied(above, places[0]));
+  assert.equal(places.length, 1);
+  places.push({ x: 70, y: 42, w: 90, h: 21 });
+  const [beside] = show();
+  assert.ok(beside && places.every(label => !occupied(beside, label)));
+});

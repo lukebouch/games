@@ -10,9 +10,11 @@ export function dotNames(
   width: number,
   height: number,
   measure: (name: string) => number,
+  places: readonly Box[] = [],
 ): Tag[] {
   // Each direction line is nine units long before the ink around it.
   const used: Box[] = dots.map(({ x, y }) => ({ x, y, w: 22, h: 22 }));
+  used.push(...places);
   const out: Tag[] = [];
   for (const { x, y, name } of dots) {
     if (!name || x < 0 || y < 0 || x > width || y > height) continue;

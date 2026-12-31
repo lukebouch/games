@@ -1,6 +1,7 @@
 // Everything there is to do in the park: where each thing stands, what someone is doing at it, and how long that takes.
 // The server and browsers both go by this.
 import type { World } from '../../../engine/world.ts';
+import { finish } from '../../../kit/steps.ts';
 import { ticks } from '../fight/numbers.ts';
 import type { Spot } from '../parts.ts';
 import { castable, floats, level, lookout, type Float } from './ground.ts';
@@ -33,34 +34,49 @@ export const HULL = 3.5;
 export const ALONE: readonly Kind[] = ['rod', 'viewer', 'kite'];
 
 const known = new WeakMap<World, (Stand | null)[]>();
+type At = readonly [x: number, y: number, z: number, yaw: number];
+/** Places looked at between one step and the next. */
+const FEW = 8;
+/** Looks at each place by the sea at rest, even for someone who joins as a wave is going by. */
+function* eachOf<T>(w: World, list: readonly T[], look: (at: T) => Stand | null): Generator<void, (Stand | null)[]> {
+  const all: (Stand | null)[] = [];
+  for (let i = 0; i < list.length; i += FEW) {
+    const { surge } = w;
+    w.surge = undefined;
+    all.push(...list.slice(i, i + FEW).map(at => look(at)));
+    w.surge = surge;
+    yield;
+  }
+  return all;
+}
 /**
  * Every place for one, in the same order on the server and in browsers. Null where the island has been built over since
  * stands.ts was written, or has something else there.
  */
-export function standsOf(w: World): (Stand | null)[] {
-  let all = known.get(w);
-  if (all) return all;
-  // By the sea at rest, even for someone who joins as a wave is going by.
+export const standsOf = (w: World): (Stand | null)[] => known.get(w) ?? finish(standsInSteps(w));
+/** The same, a few at a time. */
+export function* standsInSteps(w: World): Generator<void, (Stand | null)[]> {
+  const had = known.get(w);
+  if (had) return had;
   const { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } = chartOf(w).park;
-  const { surge } = w;
-  w.surge = undefined;
-  const at = (kind: Kind, list: readonly (readonly [number, number, number, number])[], r: number) =>
-    list.map(([x, y, z, yaw]) => (level(w, { x, y, z }, r) ? { kind, x, y, z, yaw } : null));
-  all = [
-    ...RODS.map(([x, y, z, yaw, , out]) => {
+  const at =
+    (kind: Kind, r: number) =>
+    ([x, y, z, yaw]: At): Stand | null =>
+      level(w, { x, y, z }, r) ? { kind, x, y, z, yaw } : null;
+  const all: (Stand | null)[] = [
+    ...(yield* eachOf(w, RODS, ([x, y, z, yaw, , out]): Stand | null => {
       const c = { x, y, z, yaw, out };
       const float = castable(w, c) && floats(w, c);
-      return float ? { kind: 'rod' as const, x, y, z, yaw, float } : null;
-    }),
-    ...VIEWERS.map(([x, y, z, yaw]) =>
-      lookout(w, { x, y, z, yaw }) ? { kind: 'viewer' as const, x, y, z, yaw } : null,
-    ),
-    ...at('fire', FIRES, 1.6),
-    ...at('spring', SPRINGS, 2),
-    ...at('stall', STALLS, 1.2),
-    ...at('kite', KITES, 0.6),
+      return float ? { kind: 'rod', x, y, z, yaw, float } : null;
+    })),
+    ...(yield* eachOf(w, VIEWERS, ([x, y, z, yaw]): Stand | null =>
+      lookout(w, { x, y, z, yaw }) ? { kind: 'viewer', x, y, z, yaw } : null,
+    )),
+    ...(yield* eachOf(w, FIRES, at('fire', 1.6))),
+    ...(yield* eachOf(w, SPRINGS, at('spring', 2))),
+    ...(yield* eachOf(w, STALLS, at('stall', 1.2))),
+    ...(yield* eachOf(w, KITES, at('kite', 0.6))),
   ];
-  w.surge = surge;
   // A chest, or where a ride is got on, has the spot to itself, and a boat all its length.
   for (const [i, s] of all.entries()) {
     if (

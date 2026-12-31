@@ -30,9 +30,10 @@ export type ServerHalf<
   wire?: Wire<View>;
   /**
    * A little of what a match with these settings will need, done while the room waits to start one. `ahead` is what was
-   * dealt for it, the very same as the match is given, for a game that deals any.
+   * dealt for it, the very same as the match is given, for a game that deals any and unless that broke. `spent` is the
+   * milliseconds that the thread has put into this tick already.
    */
-  prepare?(settings: Settings, ahead?: Ahead): void;
+  prepare?(settings: Settings, ahead?: Ahead, spent?: number): void;
   /** What is dealt while the room waits, for browsers to get ready for. See ServerGame.ahead. */
   ahead?: { by: readonly (keyof Settings & string)[]; deal(settings: Settings, room: object): Ahead };
 };
@@ -84,7 +85,7 @@ export function defineGame<Settings extends AnySettings, View, Own, Input, Ahead
       // Its `input` takes only what `parse` let through, which the room's Match can't say.
       start: ctx => start(ctx as ServerContext<Settings, Ahead>) as unknown as M & Match,
       ...(wire && { wire }),
-      ...(prepare && { prepare: (s, ahead) => prepare(s as Settings, ahead as Ahead | undefined) }),
+      ...(prepare && { prepare: (s, ahead, spent) => prepare(s as Settings, ahead as Ahead | undefined, spent) }),
       ...(ahead && { ahead: { by: ahead.by, deal: (s, room) => ahead.deal(s as Settings, room) } }),
     }),
     client: ({ art, tutorial, open, wire, prepare }) => ({

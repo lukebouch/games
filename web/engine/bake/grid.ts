@@ -5,7 +5,7 @@ import type { World } from '../world.ts';
 
 const NOWHERE = -1e9;
 /** Rows of the ground, and boxes, gone through between one step and the next. */
-const ROWS = 48;
+const ROWS = 16;
 const BOXES = 4096;
 
 /** Boxes by the 1 m cells they reach into, packed so that going through one cell's reads memory in order. */
@@ -144,6 +144,7 @@ function* makeGrid(w: World): Generator<void, BakeGrid> {
   const yBase = new Int16Array(cells);
   let worldMaxY = NOWHERE;
   for (let c = 0; c < cells; c++) {
+    if (c % (W * ROWS) === W * ROWS - 1) yield;
     if (h[c] > worldMaxY) worldMaxY = h[c];
     yBase[c] = Math.floor(h[c]);
     let solid = 0;
@@ -176,6 +177,9 @@ function* makeGrid(w: World): Generator<void, BakeGrid> {
       if (top > block8Y[block8]) block8Y[block8] = top;
     }
   }
+  yield;
+  const block4ReachY = reachOf(block4Y, bw4, bd4);
+  yield;
   return {
     ...boxes,
     w: W,
@@ -187,7 +191,7 @@ function* makeGrid(w: World): Generator<void, BakeGrid> {
     bw4,
     bd4,
     block4Y,
-    block4ReachY: reachOf(block4Y, bw4, bd4),
+    block4ReachY,
     bw,
     bd,
     blockReachY: reachOf(block8Y, bw, bd),

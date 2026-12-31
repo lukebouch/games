@@ -35,6 +35,7 @@ function* byColumn(
       for (let x = s.x0; x <= s.x1; x++) start[z * w + x + 1]++;
     }
   }
+  yield;
   for (let c = 0; c < w * d; c++) start[c + 1] += start[c];
   yield;
   const ids = new Int32Array(start[w * d]);

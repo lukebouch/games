@@ -13,7 +13,8 @@ import type { Clutter } from './ground.ts';
 import { ABOUT, KINDS, highOf } from './kinds.ts';
 import { plays } from './perch.ts';
 import { Perches, isSit } from './perches.ts';
-import { deal, make, sits, type Left, type Sit } from './places.ts';
+import { deal, make, type Left, type Sit } from './places.ts';
+import { sitsInSteps } from './seats.ts';
 import { lumps } from './solid.ts';
 
 /** How near G reaches an instrument, and somewhere to sit, in metres. */
@@ -49,11 +50,11 @@ class Band implements Part {
   private readonly perches: Perches;
   private readonly friends: Friends;
   private readonly buskers: Buskers;
-  constructor(host: Host, brought: ReturnType<typeof make>, left: readonly Left[]) {
+  constructor(host: Host, brought: ReturnType<typeof make>, left: readonly Left[], seats: readonly Sit[]) {
     const { world } = host;
     this.host = host;
     this.left = left;
-    this.sits = [...sits(world), ...brought.sits];
+    this.sits = [...seats, ...brought.sits];
     this.set = this.left.flatMap(q => [KINDS.indexOf(q.kind), cm(q.x), cm(q.y), cm(q.z), cm(q.yaw), q.look]);
     this.made = brought.made.flatMap(([what, x, y, z, yaw]) => [what, cm(x), cm(y), cm(z), cm(yaw)]);
     this.posts = lumps(this.set, this.made);
@@ -224,5 +225,7 @@ export function* band(host: Host, room: readonly Clutter[] = []): Generator<void
   const chairs = brought.made.map(([what, x, , z]) => ({ x, z, r: what === 1 ? SEESAW : CHAIR }));
   const left = yield* deal(world, rnd, [...room, ...chairs]);
   yield;
-  return new Band(host, brought, left);
+  const seats = yield* sitsInSteps(world);
+  yield;
+  return new Band(host, brought, left, seats);
 }

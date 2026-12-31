@@ -155,6 +155,7 @@ function* patch(w: World, under: World, base: Land): Generator<void, Land> {
   }
   if (w.water !== under.water) {
     for (const q of changes(under.water, w.water)) {
+      yield;
       const rect = metresUnder(l, q);
       if (!rect) continue;
       touched.push(rect);

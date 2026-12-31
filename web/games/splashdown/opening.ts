@@ -82,6 +82,7 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
   const sky = skies(host, setting.sky, setting.seconds);
   if (sky.wind) setting.flight.wind = sky.wind;
   const today = sky.view().sky!;
+  yield;
   // The toys find their places first, and what there is to do in the park keeps clear of them.
   const play = toys(host);
   const toyRoom = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
@@ -101,6 +102,7 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
   yield;
   // The craft are out before the animals to ride, which keep clear of them, but are asked after them.
   const craft = fleet(host);
+  yield;
   const trains: Part = hasRailway(world)
     ? railway(host, day)
     : { view: () => ({ rails: [], riding: [], goods: [], knocks: [0, 0, 0] }) };
@@ -109,26 +111,38 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
   yield;
   const lines = rides(host);
   yield;
-  const loot = [chests(host, day), drops(host, day)];
+  const loot: Part[] = [chests(host, day)];
   yield;
-  const shore = [diving(host), tools(host), coming(host), parklife(host, toyRoom)];
+  loot.push(drops(host, day));
+  yield;
+  const shore: Part[] = [diving(host), tools(host)];
+  yield;
+  shore.push(coming(host));
+  yield;
+  shore.push(parklife(host, toyRoom));
   yield;
   const wild = yield* wildlife(host);
   yield;
   const surprise = twist(host, setting.day);
   yield;
   const guests = visitors(host, town);
+  yield;
   const dressed = dress(host, states);
   yield;
-  const others = [awards(host), gulls(host)];
+  const others: Part[] = [awards(host)];
+  yield;
+  others.push(gulls(host));
   yield;
   const clothes = yield* wardrobe(host);
   yield;
   const guns = arms(host);
+  yield;
   const plants = yield* forage(host, SKIES[today[0]].season, wild.herds, toyRoom);
   yield;
   if (isLaden(today[0])) yield* hillInSteps(host.world);
+  yield;
   const storms = tempest(host, sky);
+  yield;
   const soak = soaking(host, setting.smocks);
   const help = rescue(host);
   yield;

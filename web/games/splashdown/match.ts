@@ -13,7 +13,6 @@ import { guideOf } from '../../engine/nav.ts';
 import type { World } from '../../engine/world.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { endMusic } from '../../kit/match/music.ts';
-import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { outcome, placeOf } from '../../kit/match/standings.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
@@ -33,7 +32,7 @@ import { inRing, type Ring } from './fight/ring.ts';
 import { Finds } from './finds.ts';
 import { STANDS, ticksOf, type Flight } from './flight.ts';
 import { WORN, gunWith } from './gear.ts';
-import { hostOf } from './host.ts';
+import { countdown, hostOf } from './host.ts';
 import { scoutHunt } from './hunt/server.ts';
 import { island, isIsland } from './island.ts';
 import { Journal } from './journal.ts';
@@ -88,7 +87,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   /** Who is visiting and what is different about the places, for the log. */
   readonly today: { visitors: string[]; places: string[] };
   /** Its `left` is in ticks. */
-  readonly phase = new Phases<K.Phase>('ready', G.ticks(G.COUNTDOWN));
+  readonly phase = countdown();
   ticks = 0;
   readonly barrage: Barrage;
   readonly finds: Finds;
@@ -768,16 +767,19 @@ export class Splashdown implements GameMatch<View, Own, Input> {
 
 export const splashdown = R.GAME.server({
   input: read,
-  start: ctx => new Splashdown(ctx, undefined, undefined, undefined, undefined, take(ctx.ahead, ctx.settings)),
+  start: ctx =>
+    new Splashdown(ctx, undefined, undefined, undefined, undefined, take(ctx.ahead, ctx.settings, ctx.failed)),
   wire: K.wire as never,
-  prepare: (s, ahead) => {
+  prepare: (s, ahead, spent = 0) => {
     const w = island(s.map);
     scoutShore(w);
     leavesOf(w);
-    const toys = scoutToys(w, 3);
-    // A match can begin without knowing all there is to hunt for, so that waits.
-    if (!ahead || prepare(ahead, s, toys)) scoutHunt(w, 1.5);
     if (s.fill && guideOf(w, 2)) ashoreIn(w);
+    const toys = scoutToys(w, 1.5);
+    // The match itself comes before finding all there is to hunt for, which one can begin without.
+    if (ahead && !prepare(ahead, s, toys, spent)) return;
+    if (toys) scoutHunt(w, 1.5);
+    else scoutToys(w, 1.5);
   },
   ahead,
 });

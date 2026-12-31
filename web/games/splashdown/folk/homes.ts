@@ -116,13 +116,20 @@ function roomIn(w: World, [hx, hz, hr]: Home, busy: readonly Busy[]): Free {
     !overgrown(w, p, r);
 }
 /** Somewhere to stand at what they do, out of all that is `near`, and the way to face. */
-function workIn(w: World, k: Person, near: readonly Spot[], free: Free, rnd: () => number): Place | null {
+function* workIn(
+  w: World,
+  k: Person,
+  near: readonly Spot[],
+  free: Free,
+  rnd: () => number,
+): Generator<void, Place | null> {
   const spots = shuffle([...near], rnd);
   if (!k.water) {
     const p = spots.slice(0, 160).find(p => free(p, 2) && level(w, p, 1.9) && open(w, p, 30));
     return p ? { ...p, yaw: view(w, p) } : null;
   }
-  for (const p of spots) {
+  for (const [n, p] of spots.entries()) {
+    if (n % 64 === 63) yield;
     if (!free(p, 1.2) || !open(w, p, 14, 0.6)) continue;
     const yaw = EIGHT.find(a => {
       const rod = { ...p, yaw: a, out: CASTS };
@@ -220,22 +227,27 @@ export function* settle(
   const free = roomIn(w, home, busy);
   for (const [x, y, z] of from) {
     yield;
-    const near = patch(w, { x, y, z }, YARD + 6);
-    const work = near.length < LEAST ? null : workIn(w, k, near, free, rnd);
-    if (work) yield;
-    const site = work && pitchBy(w, k, work, free);
+    const near = yield* patch(w, { x, y, z }, YARD + 6);
+    yield;
+    const work = near.length < LEAST ? null : yield* workIn(w, k, near, free, rnd);
+    yield;
+    const site = work && (yield* pitchBy(w, k, work, free));
     if (site) return site;
   }
   return null;
 }
-function pitchBy(w: World, k: Person, work: Place, free: Free): Site | null {
-  const yard = patch(w, work, YARD);
+function* pitchBy(w: World, k: Person, work: Place, free: Free): Generator<void, Site | null> {
+  const yard = yield* patch(w, work, YARD);
   if (yard.length < LEAST) return null;
   const pitch = new Pitch(w, work, yard, free);
+  yield;
   const crate = pitch.crate();
+  yield;
   const way = crate && pitch.wayOut(k.leaves);
+  yield;
   const bed = way && pitch.bed();
   if (!bed) return null;
+  yield;
   // All of it faces the way they do, so that from in front it is all to be seen.
   const { yaw } = work;
   return { work, crate: { ...crate, yaw }, bed: { ...bed, yaw }, ...way, yard: pitch.left() };

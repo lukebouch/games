@@ -56,6 +56,17 @@ export function pasture(l: Land, k: Kind, home: Home, n: number, rnd: () => numb
   }
   return most >= Math.min(8, 3 + n) ? best : null;
 }
+/** Metres or boxes gone through between one step and the next. */
+const MANY = 1024;
+const BOXES = 16_384;
+/** The first `n` that none before them, whether that is among them or not, is too near. */
+function firstOf<T>(all: readonly T[], n: number, near: (before: T, it: T) => boolean): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < all.length && out.length < n; i++) {
+    if (all.findIndex(o => near(o, all[i])) === i) out.push(all[i]);
+  }
+  return out;
+}
 /** Somewhere to stand within `r` of a place that can be walked straight to from it, or null. */
 export function beside(l: Land, n: Needs, at: Place, r: number, rnd: () => number, least = 0): Place | null {
   for (let i = 0; i < 9; i++) {
@@ -90,9 +101,17 @@ export function brink(l: Land, n: Needs, at: Place, r: number, rnd: () => number
   return null;
 }
 /** Dry places by water deep enough to go under in, each with where that is, for whoever lies on the shore. */
-export function shores(l: Land, k: Kind, home: Home, n: number, rnd: () => number): { dry: Place; deep: Place }[] {
+export function* shores(
+  l: Land,
+  k: Kind,
+  home: Home,
+  n: number,
+  rnd: () => number,
+): Generator<void, { dry: Place; deep: Place }[]> {
   const all: { dry: Place; deep: Place }[] = [];
+  let looked = 0;
   for (const c of cells(l, home)) {
+    if (++looked % MANY === 0) yield;
     if (
       depthAt(l, c) > 0 ||
       !can(l, k.needs, c) ||
@@ -122,15 +141,16 @@ export function shores(l: Land, k: Kind, home: Home, n: number, rnd: () => numbe
   if (!all.length) return [];
   // Hauled out together.
   const first = all[Math.floor(rnd() * all.length)];
-  return all
-    .sort((a, b) => gap(a.dry, first.dry) - gap(b.dry, first.dry))
-    .filter((s, i, l) => l.findIndex(o => gap(o.dry, s.dry) < k.size[0] * 0.9) === i)
-    .slice(0, n * 2);
+  yield;
+  all.sort((a, b) => gap(a.dry, first.dry) - gap(b.dry, first.dry));
+  return firstOf(all, n * 2, (o, s) => gap(o.dry, s.dry) < k.size[0] * 0.9);
 }
 /** Ledges to stand on with a long way down beside them, for whoever is not afraid of that. */
-export function ledges(l: Land, k: Kind, home: Home, rnd: () => number): Place[] {
+export function* ledges(l: Land, k: Kind, home: Home, rnd: () => number): Generator<void, Place[]> {
   const out: Place[] = [];
+  let looked = 0;
   for (const c of cells(l, home)) {
+    if (++looked % MANY === 0) yield;
     const y = l.y[c];
     if (y < 6 || l.head[c] < 40 || !k.on.includes(l.of[c]) || depthAt(l, c)) continue;
     let down = 0;
@@ -144,9 +164,13 @@ export function ledges(l: Land, k: Kind, home: Home, rnd: () => number): Place[]
     // A drop on one side, and more often than not a wall on another.
     if (down && (up || rnd() < 0.3)) out.push(middle(l, c));
   }
-  return shuffle(out, rnd).filter(
-    (p, i, all) => i < 1400 && all.findIndex(o => Math.abs(o.x - p.x) < 1.6 && Math.abs(o.z - p.z) < 1.6) === i,
-  );
+  const all = shuffle(out, rnd);
+  const apart: Place[] = [];
+  for (const [i, p] of all.slice(0, 1400).entries()) {
+    if (i % 128 === 0) yield;
+    if (all.findIndex(o => Math.abs(o.x - p.x) < 1.6 && Math.abs(o.z - p.z) < 1.6) === i) apart.push(p);
+  }
+  return apart;
 }
 /** Whether a spring from one place to another clears what is between. */
 export function springs(l: Land, a: Place, b: Place): boolean {
@@ -192,21 +216,20 @@ function perchOn(w: World, l: Land, b: Box, rnd: () => number): Perch | null {
   return { x, y, z, yaw: Math.atan2(-sx, -sz) };
 }
 /** Tops of things to sit up on, well clear of the ground. */
-export function perches(w: World, l: Land, home: Home, n: number, rnd: () => number): Perch[] {
+export function* perches(w: World, l: Land, home: Home, n: number, rnd: () => number): Generator<void, Perch[]> {
   const out: Perch[] = [];
   const [hx, hz, r] = home;
   // There are far too many boxes to look at each for every home, but not at where they are in the grid.
   const at = w.grid.b;
   for (let i = Math.floor(rnd() * 50); i < w.boxes.length; i++) {
+    if (i % BOXES === 0) yield;
     const x = (at[i * 6] + at[i * 6 + 3]) / 2;
     const z = (at[i * 6 + 2] + at[i * 6 + 5]) / 2;
     if ((x - hx) ** 2 + (z - hz) ** 2 > r * r || !sittable(w.boxes[i])) continue;
     const perch = perchOn(w, l, w.boxes[i], rnd);
     if (perch) out.push(perch);
   }
-  return shuffle(out, rnd)
-    .filter((p, i, all) => all.findIndex(o => Math.hypot(o.x - p.x, o.z - p.z, o.y - p.y) < 0.9) === i)
-    .slice(0, n);
+  return firstOf(shuffle(out, rnd), n, (o, p) => Math.hypot(o.x - p.x, o.z - p.z, o.y - p.y) < 0.9);
 }
 /** The highest ground within a home, for those who circle over it. */
 export function summit(l: Land, home: Home): number {

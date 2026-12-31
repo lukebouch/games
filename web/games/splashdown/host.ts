@@ -1,9 +1,28 @@
 // What a match lets the parts of the island do (parts.ts Host).
 import { TICK } from '../../shared/protocol.ts';
+import { Phases } from '../../kit/match/phase.ts';
+import { COUNTDOWN, ticks } from './fight/numbers.ts';
 import { inRing } from './fight/ring.ts';
 import type { Splashdown } from './match.ts';
 import type { Host } from './parts.ts';
+import type { Phase } from './fight/messages.ts';
 
+/** How every match begins. */
+export const countdown = () => new Phases<Phase>('ready', ticks(COUNTDOWN));
+/**
+ * What stands in for a match until there is one, as it is before its first tick. Whatever asks it who is playing, or
+ * anything else that is only settled at the start, would get a wrong answer, so it gets none: it throws.
+ */
+export const nobodyYet = (): Splashdown =>
+  new Proxy({ ticks: 0, phase: countdown() } as Partial<Splashdown> as Splashdown, {
+    get(it, key) {
+      if (Object.hasOwn(it, key)) return Reflect.get(it, key);
+      throw new Error(`Asked for ${String(key)} before there was a match`);
+    },
+    set(_, key) {
+      throw new Error(`Set ${String(key)} before there was a match`);
+    },
+  });
 /** `match` gives the one going on there, which may come only once everything is laid out (ready.ts). */
 export const hostOf = (
   match: () => Splashdown,

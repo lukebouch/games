@@ -136,7 +136,7 @@ class Sower {
       const share = only ? Math.max(0.7, p.ripe[when]) : p.ripe[when];
       const patches = this.patchesOf(p.patches[when], !!only);
       for (let i = 0; i < patches; i++) {
-        const bed = this.find(p, kind, wanted, !i);
+        const bed = yield* this.find(p, kind, wanted, !i);
         if (!bed) continue;
         this.patches.push({ kind, x: bed.x, z: bed.z });
         let ripe = this.ripen(bed.up, share);
@@ -161,11 +161,12 @@ class Sower {
   }
 
   /** Somewhere for a patch, as near as can be to whoever likes it: the best of four for its first, if anyone does. */
-  private find(p: Plant, kind: number, wanted: ReturnType<Lure>, first: boolean): Bed | null {
+  private *find(p: Plant, kind: number, wanted: ReturnType<Lure>, first: boolean): Generator<void, Bed | null> {
     const enough = first && wanted.length ? 4 : 1;
     let best: Bed | null = null;
     let least = Infinity;
     for (let t = 0, found = 0; t < TRIES && found < enough; t++) {
+      if (t % 16 === 15) yield;
       const seed = this.below(65536);
       if (!this.room(p)) break;
       // The first of them is within smelling distance of whoever likes it, if there is anywhere.

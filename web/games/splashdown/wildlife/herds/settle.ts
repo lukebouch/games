@@ -9,35 +9,37 @@ import type { Animal, Herd, Wild } from './wild.ts';
 /** What one of them does first, and what is its own from the start. */
 type First = { act: Act } & Pick<Partial<Animal>, 'perch' | 'dry' | 'deep'>;
 /** Puts `many` of a herd somewhere in its home, or gives null if that is no good to them. */
-type Settle = (w: Wild, h: Herd, many: number) => First[] | null;
+type Settle = (w: Wild, h: Herd, many: number) => Generator<void, First[] | null>;
 
 const sits = (p: Perch): First => ({
   act: [PERCH, 0, tenths(p.x), tenths(p.z), dm(p.y), Math.round(p.yaw * 100)],
   perch: p,
 });
 
-const perch: Settle = (w, h, many) => {
-  h.roosts = perches(w.host.world, w.land, h.home, many * 3, w.rnd);
+const perch: Settle = function* (w, h, many) {
+  h.roosts = yield* perches(w.host.world, w.land, h.home, many * 3, w.rnd);
   return h.roosts.length < many ? null : h.roosts.slice(0, many).map(sits);
 };
-const soar: Settle = ({ land }, { k, home }, many) => {
+const soar: Settle = function* ({ land }, { k, home }, many) {
   const [x, z] = home;
   const [wide, high] = k.wheel!;
   const y = summit(land, home) + high;
+  yield;
   return Array.from({ length: many }, () => ({
     act: [SOAR, 0, dm(x), dm(z), dm(y), dm(x), dm(z), dm(y), dm(wide)],
   }));
 };
-const hang: Settle = (w, h, many) => {
+const hang: Settle = function* (w, h, many) {
   const c = cave(w.host.world, w.land, h.home, many, w.rnd);
   if (!c) return null;
+  yield;
   h.out = c.out;
   h.x = c.roof[0].x;
   h.z = c.roof[0].z;
   return c.roof.map(sits);
 };
-const crag: Settle = ({ land, rnd }, h, many) => {
-  h.crags = ledges(land, h.k, h.home, rnd);
+const crag: Settle = function* ({ land, rnd }, h, many) {
+  h.crags = yield* ledges(land, h.k, h.home, rnd);
   if (h.crags.length < 12) return null;
   const first = h.crags[0];
   const near = [...h.crags].sort((a, b) => gap(a, first) - gap(b, first));
@@ -48,9 +50,9 @@ const crag: Settle = ({ land, rnd }, h, many) => {
     return { act: [LOOK, 0, tenths(p.x), tenths(p.z), Math.round(rnd() * 628)] };
   });
 };
-const shore: Settle = (w, h, many) => {
+const shore: Settle = function* (w, h, many) {
   const { k } = h;
-  const all = shores(w.land, k, h.home, many, w.rnd);
+  const all = yield* shores(w.land, k, h.home, many, w.rnd);
   if (all.length < many) return null;
   const { dry, deep } = all[0];
   h.x = dry.x;
@@ -65,11 +67,12 @@ const shore: Settle = (w, h, many) => {
     .map(p => ({ act: [k.lies ? SLEEP : CALM, 0, tenths(p.dry.x), tenths(p.dry.z)], dry: p.dry, deep: p.deep }));
 };
 const DIGS: readonly string[] = ['rabbit', 'marmot'];
-const ground: Settle = (w, h, many) => {
+const ground: Settle = function* (w, h, many) {
   const { k } = h;
   const { land, rnd } = w;
   const at = pasture(land, k, h.home, many, rnd);
   if (!at) return null;
+  yield;
   h.x = at.x;
   h.z = at.z;
   const long = k.size[0];
@@ -99,7 +102,7 @@ const SETTLES: Record<Life, Settle> = {
 };
 
 /** Puts a herd somewhere in one of its homes. False if there is no room for it there, or for any more at all. */
-function settle(w: Wild, k: Kind, home: Home): boolean {
+function* settle(w: Wild, k: Kind, home: Home): Generator<void, boolean> {
   const [least, most] = k.herd;
   const many = Math.min(MOST - w.all.length, Math.round(w.span(least, most)));
   if (many < least) return false;
@@ -119,8 +122,9 @@ function settle(w: Wild, k: Kind, home: Home): boolean {
     hoard: 0,
     tempt: null,
   };
-  const firsts = SETTLES[k.life](w, h, many);
+  const firsts = yield* SETTLES[k.life](w, h, many);
   if (!firsts) return false;
+  yield;
   const young = k.young ? Math.round(w.span(0, Math.min(k.young, many - 1))) : 0;
   firsts.forEach((first, i) => {
     if (i === 0 && k.led) join(w, h, first, LEADER);
@@ -169,7 +173,7 @@ export function* populate(w: Wild, only?: readonly string[]): Generator<void> {
       let settled = false;
       while (!settled && homes.length) {
         const [home] = homes.splice(Math.floor(rnd() * homes.length), 1);
-        settled = settle(w, k, home);
+        settled = yield* settle(w, k, home);
         yield;
       }
     }

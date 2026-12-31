@@ -1,6 +1,6 @@
 // Who lives on the island this match, and where each of them has settled.
 import { shuffle } from '../../../kit/math.ts';
-import { ROOM, standsOf } from '../parklife/stand.ts';
+import { ROOM, standsInSteps } from '../parklife/stand.ts';
 import type { Spot } from '../parts.ts';
 import { dm } from './act.ts';
 import { taken } from './ground.ts';
@@ -13,7 +13,7 @@ import type { Village } from './village.ts';
 /** `only` is whoever is to be there, if that isn't up to chance. */
 export function* settleIn(village: Village, room: readonly Busy[], only?: readonly number[]): Generator<void> {
   const { world, rnd, all } = village;
-  const stands = standsOf(world).flatMap(s => (s ? [{ x: s.x, z: s.z, r: ROOM[s.kind] }] : []));
+  const stands = (yield* standsInSteps(world)).flatMap(s => (s ? [{ x: s.x, z: s.z, r: ROOM[s.kind] }] : []));
   const busy: Busy[] = [...room, ...stands, ...(world.marks ?? []).map(m => ({ x: m.x, z: m.z, r: 3.4 }))];
   const many = only?.length ?? MANY[0] + Math.floor(rnd() * (MANY[1] - MANY[0] + 1));
   const anyone = () =>
@@ -31,6 +31,7 @@ export function* settleIn(village: Village, room: readonly Busy[], only?: readon
   village.who = all.flatMap(f => [f.who, ...toldOf(f.home)]);
   yield;
   village.litter();
+  yield;
   for (const { home } of all) home.yard = home.yard.filter(q => !taken(world, q.x, q.y, q.z));
 }
 /** The first of their homes, in no order, that is far enough from everybody else's and has room. */

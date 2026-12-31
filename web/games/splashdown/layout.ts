@@ -50,7 +50,11 @@ function findsFor(w: World, day: number, rnd: () => number) {
   return hideKeys(swapped, marksOf(w, 'chest').filter(isGilded).length, rnd);
 }
 
-export function* groundOf(dealt: Dealt, { minutes }: R.Settings, rnd: () => number): Generator<void, Ground> {
+export function* groundOf(
+  dealt: Dealt,
+  { minutes }: Pick<R.Settings, 'minutes'>,
+  rnd: () => number,
+): Generator<void, Ground> {
   const { field, states, town } = dealt;
   const dressed = yield* withDressInSteps(field, states);
   yield;
@@ -63,7 +67,7 @@ export function* groundOf(dealt: Dealt, { minutes }: R.Settings, rnd: () => numb
 /** All that is on that ground. `landings` is there if it has been worked out already. */
 export function* layOut(
   { field, world, sky, states, town }: Ground,
-  { minutes, twist }: R.Settings,
+  { minutes, twist }: Pick<R.Settings, 'minutes' | 'twist'>,
   host: Host,
   landings?: DecoNear,
 ): Generator<void, Layout> {

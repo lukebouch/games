@@ -138,6 +138,7 @@ export function* deal(
   const all: Dealt[] = [];
   const kinds = shuffle(only ?? KINDS.map((_, i) => i), rnd);
   const busy = takenBy(w, taken);
+  yield;
   /** Somewhere near one of those spots, if that will do. */
   const tries = (kind: number, [spotX, spotY, spotZ]: Point): Dealt | null => {
     const a = rnd() * 6.283;
@@ -166,6 +167,7 @@ export function* deal(
     yield;
     const spots = spotsFor(w, l, KINDS[kind]);
     for (let i = 0; i < TRIES && spots.length; i++) {
+      if (i % 32 === 0) yield;
       const found = tries(kind, spots[Math.floor(rnd() * spots.length)]);
       if (!found) continue;
       all.push(found);

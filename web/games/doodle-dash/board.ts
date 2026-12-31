@@ -41,7 +41,7 @@ export class Board {
     canvas.addEventListener('pointerdown', e => this.press(e), { signal });
     canvas.addEventListener('pointermove', e => this.move(e), { signal });
     for (const event of ['pointerup', 'pointercancel'] as const)
-      canvas.addEventListener(event, () => this.lift(), { signal });
+      canvas.addEventListener(event, () => this.finish(), { signal });
   }
   view(v: View) {
     this.sync.sync(this.g, v.draw, v.drawRev, this.drawing);
@@ -87,7 +87,8 @@ export class Board {
     this.last = at;
     this.flush();
   }
-  private lift() {
+  /** Send the end of a drag before an edit, even if the pointer is still down. */
+  finish() {
     if (!this.drawing) return;
     this.drawing = false;
     this.last = null;

@@ -390,7 +390,11 @@
     border-color 0.1s,
     transform 0.08s;
 }
-.dd-tool-btn:hover {
+.dd-tool-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dd-tool-btn:enabled:hover {
   background: #edf2ff;
   border-color: #28428c;
 }
@@ -399,7 +403,7 @@
   border-color: #192c63;
   transform: translateY(-1px);
 }
-.dd-tool-btn.dd-danger:hover {
+.dd-tool-btn.dd-danger:enabled:hover {
   background: #ffe5e5;
   border-color: #d93025;
 }

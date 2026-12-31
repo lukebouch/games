@@ -1,6 +1,6 @@
 // What you draw with: the tool, colour and size chosen, and the buttons that choose them.
-import { PALETTE, WIDTHS } from './rules.ts';
-import { button, el } from '../../kit/ui/dom.ts';
+import { PALETTE, WIDTHS, type Own } from './rules.ts';
+import { button, el, show } from '../../kit/ui/dom.ts';
 
 export type Tool = 'brush' | 'eraser' | 'fill';
 const TOOLS: Record<Tool, [face: string, title: string]> = {
@@ -17,7 +17,7 @@ const PREVIEW_DOT = 0.65;
 const SMALLEST = 6;
 
 /** What the buttons do to the drawing itself. */
-export type Acts = { undo(): void; clear(): void };
+export type Acts = { undo(): void; redo(): void; clear(): void };
 
 export class Brush {
   width = 1;
@@ -46,24 +46,34 @@ export class Brush {
     const [face, title] = TOOLS[tool];
     return { tool, b: toolButton(face, title, () => this.choose({ tool })) };
   });
+  private readonly undo: HTMLButtonElement;
+  private readonly redo: HTMLButtonElement;
+  private readonly clear: HTMLButtonElement;
   readonly root: HTMLElement;
 
   constructor(canvas: HTMLElement, mayDraw: () => boolean, acts: Acts) {
     this.canvas = canvas;
     this.mayDraw = mayDraw;
     this.preview.title = 'Active color & size';
-    const undo = toolButton('↩️', 'Undo (Z)', acts.undo);
-    const clear = toolButton('🗑️', 'Clear canvas (C)', acts.clear, 'dd-tool-btn dd-danger');
+    this.undo = toolButton('↩️', 'Undo (Z)', acts.undo);
+    this.redo = toolButton('↪️', 'Redo (Y)', acts.redo);
+    this.clear = toolButton('🗑️', 'Clear canvas (C)', acts.clear, 'dd-tool-btn dd-danger');
     this.root = el(
       'div',
       'dd-tools',
       this.preview,
       el('div', 'dd-palette', ...this.swatches),
       el('div', 'dd-sizes', ...this.sizes),
-      el('div', 'dd-actions', ...this.tools.map(t => t.b), undo, clear),
+      el('div', 'dd-actions', ...this.tools.map(t => t.b), this.undo, this.redo, this.clear),
     );
     this.root.hidden = true;
     this.show();
+  }
+  edits(history: Own['history'], ink: boolean) {
+    show(this.redo, !!history);
+    enable(this.undo, history?.undo ?? ink);
+    enable(this.redo, !!history?.redo);
+    enable(this.clear, ink);
   }
   get fills() {
     return this.tool === 'fill';
@@ -100,9 +110,13 @@ export class Brush {
     this.canvas.style.cursor = this.mayDraw() ? pointer : 'default';
   }
 }
+function enable(b: HTMLButtonElement, on: boolean) {
+  if (b.disabled === on) b.disabled = !on;
+}
 function toolButton(face: string, title: string, act: () => void, cls = 'dd-tool-btn') {
   const b = button(cls, act, face);
   b.title = title;
+  b.ariaLabel = title.split(' (')[0];
   return b;
 }
 function resize(dot: HTMLElement, across: number) {

@@ -24,6 +24,7 @@ export const read = V.messages({
   draw: { id: V.id, c: V.index(PALETTE.length), w: V.index(WIDTHS.length), p: points },
   fill: { c: V.index(PALETTE.length), x: number.transform(toX), y: number.transform(toY) },
   undo: {},
+  redo: {},
   clear: {},
   guess: { text: V.text(80) },
   react: { up: V.flag },

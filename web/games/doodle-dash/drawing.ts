@@ -12,7 +12,16 @@ export class Drawing {
   /** The stroke still being drawn: what the browser calls it, and its id here. */
   private open: { theirs: number; id: number } | null = null;
 
+  /** Each clear puts a whole canvas aside. A null in the redo stack means "clear again". */
+  private cleared: DrawOp[][] = [];
+  private undone: (DrawOp | null)[] = [];
+
+  get history() {
+    return { undo: !!(this.ops.length || this.cleared.length), redo: this.undone.length > 0 };
+  }
   begin() {
+    this.cleared = [];
+    this.undone = [];
     this.ops = [];
     this.rev++;
     this.open = null;
@@ -33,20 +42,47 @@ export class Drawing {
   fill(c: number, x: number, y: number) {
     if (this.full) return;
     this.open = null;
+    this.undone.length = 0;
     this.ops.push({ id: ++this.last, t: 'f', c, x, y });
   }
   undo() {
-    if (!this.ops.length) return;
-    this.ops.pop();
+    const mark = this.ops.pop();
+    if (!mark) {
+      const canvas = this.cleared.pop();
+      if (!canvas) return;
+      this.ops = canvas;
+    }
+    this.undone.push(mark ?? null);
     this.rev++;
     this.open = null;
   }
+  redo() {
+    const mark = this.undone.pop();
+    if (mark === undefined) return;
+    if (mark === null) this.wipe();
+    else {
+      this.ops.push(mark);
+      this.rev++;
+    }
+  }
   clear() {
-    if (this.ops.length) this.begin();
+    if (!this.ops.length) return;
+    this.undone.length = 0;
+    this.wipe();
+  }
+  private wipe() {
+    this.cleared.push(this.ops);
+    // Keep at most one full canvas behind the current one. Never restore a partial picture.
+    let kept = this.cleared.reduce((n, canvas) => n + canvas.length, 0);
+    while (kept > MAX_OPS) kept -= this.cleared.shift()!.length;
+    this.ops = [];
+    this.open = null;
+    this.rev++;
   }
 
   /** A stroke to go on with by its id, as robots do. */
   stroke(s: Pick<Stroke, 'c' | 'w' | 'p'>) {
+    this.undone.length = 0;
     const id = ++this.last;
     this.ops.push({ id, t: 's', ...s });
     return id;

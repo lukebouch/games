@@ -117,8 +117,8 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
               ? 'Only winners pay. Each set of three different fruit earns 5 extra stars.'
               : forDevice(HINT),
       );
-      if (!draw()) return;
-      ctx.marks(new Map(next.players.map(p => [p.id, { note: p.score + ' ★' }])));
+      if (draw()) ctx.marks(new Map(next.players.map(p => [p.id, { note: p.score + ' ★' }])));
+      // The TV's lineup advances even when the stalls stay the same between bids.
       ctx.broadcast?.({
         phase: next.phase,
         title: `Auction ${next.round} of ${ctx.settings.rounds}`,

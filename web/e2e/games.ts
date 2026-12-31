@@ -76,6 +76,15 @@ const ROWS: Row[] = [
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
   {
+    id: 'moon-market',
+    name: 'Moon Market',
+    play: 'bid',
+    keys: g => hold(g, ['Space'], 120),
+    touch: g => g.page.locator('#mm-lock').tap(),
+    pad: g => pad(g, ['A'], 120),
+    heard: (s, id) => !!by(s.view.players, id)?.locked,
+  },
+  {
     id: 'night-shift',
     name: 'Night Shift',
     play: 'play',

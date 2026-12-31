@@ -36,6 +36,7 @@ const shows: Record<string, string> = {
   splashdown: 'Surf report',
   'hung-out-to-dry': 'The Air Show',
   jailbreak: 'Breakout',
+  'moon-market': 'Moon Market',
   'night-shift': 'Museum watch',
   'boom-party': 'Tank league',
   'doodle-dash': 'Doodle Dash',

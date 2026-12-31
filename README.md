@@ -195,6 +195,20 @@ Boom Party also plays on a [Playdate](https://play.date), alone against robots a
 - The music is the browser's: `npm run playdate:songs` (which `npm run playdate` runs first) works out the notes with `web/shared/music.ts` and writes them to `songs.lua`. `music.lua` plays them and the sound effects on the Playdate's synths.
 - `"Playdate Simulator" BoomParty.pdx autoplay` plays by itself, match after match, and saves the screen to `/tmp/playdate-boom-party/` every 2 seconds with how long frames took. `autoplay crowd` plays 7 hard robots on a huge map.
 
+## Moon Market
+
+Make a secret offer at one of three fruit stalls. Equal offers at the same stall cancel, even if three
+or more people name that price. The highest offer left wins at its own price. Everyone else keeps their
+coins. Each fruit earns its posted stars and every full set of three different fruit earns five more.
+
+Choose a fruit with 1–3 or left and right, change your offer with up and down or + and −, then press
+Enter or Space. On a controller, use the stick or D-pad and A. On a phone, tap the stall, set your price
+and tap Bid. You can replace an offer until everyone has bid or time runs out.
+
+One to eight people can play. By default robots fill the table to four shoppers, bidding lasts up to
+15 seconds and there are seven auctions. You start with nine coins and get three more between auctions,
+up to twelve. Most stars wins. Tied leaders share the win.
+
 ## Night Shift
 
 <img src="web/games/night-shift/icon.svg" width="64" height="64" alt="">

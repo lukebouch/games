@@ -5,6 +5,7 @@ import * as SD from '../../games/splashdown/fight/messages.ts';
 import type { View as ButtonTable } from '../../games/button-bonk/rules.ts';
 import * as DD from '../../games/doodle-dash/rules.ts';
 import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
+import type { View as Auction } from '../../games/moon-market/rules.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
 import { RIFLE } from '../../games/paintball/rules.ts';
@@ -240,6 +241,31 @@ export const PLANS: Plan[] = [
         heave: heaves(),
         turn: r() < 0.01 ? 1 : 0,
       }));
+    },
+  },
+  {
+    game: 'moon-market',
+    settings: { shoppers: 8, rounds: 9 },
+    people: 4,
+    how: '4 people bidding at random after a short think, trading with 4 robots.',
+    script: random => {
+      let sent = 0;
+      let wait = s(1 + random() * 3);
+      return {
+        tick(c) {
+          const v = c.view as Auction | null;
+          if (v?.phase !== 'bid' || sent === v.round) return null;
+          const seat = v.players.find(p => p.id === c.id);
+          if (!seat || seat.locked || --wait > 0) return null;
+          sent = v.round;
+          wait = s(1 + random() * 3);
+          return input({
+            round: v.round,
+            fruit: Math.floor(random() * 3),
+            coins: 1 + Math.floor(random() * seat.coins),
+          });
+        },
+      };
     },
   },
   {

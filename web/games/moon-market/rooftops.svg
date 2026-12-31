@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 152" preserveAspectRatio="none">
+ <defs>
+  <pattern id="eaves" width="420" height="152" patternUnits="userSpaceOnUse">
+   <path fill="#46274c" d="M0 43h52l31 37 48-12 49 16h77l61-58 55 47h47v90H0Z"/>
+   <path fill="#301d43" d="M0 67h52v23h36l53 8h53l46-29 69 22 67-29h44v98H0Z"/>
+   <path d="M0 86h37v-7h26V63h6v16h28v28h11l56-41 46 39h53V92h21v28h46V93l23-12 27 19h40v52H0Z" fill="#241832"/>
+   <path d="M10 93h11v8H10zm39 14h8v12h-8zm21-15h10v13H70zm76 15h8v10h-8zm12 0h8v10h-8zm24 17h8v12h-8zm54-6h10v11h-10zm106-16h8v10h-8zm16 0h8v10h-8zm27 15h8v10h-8z" fill="#ffbd56" opacity=".43"/>
+   <path d="M122 84h12m39-24h14m106 27h7m8-31h10m27 13h6M5 55h7" stroke="#ffc25a" stroke-width="6" opacity=".48"/>
+  </pattern>
+ </defs>
+ <rect width="1200" height="152" fill="url(#eaves)"/>
+</svg>

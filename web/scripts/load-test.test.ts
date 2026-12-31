@@ -106,10 +106,10 @@ for (const game of games)
       }
       t.tick();
     }
-    if (game.info.id === 'button-bonk') {
-      // One shot per player per round. Check every shot, including the one that ended the last round.
+    if (game.info.id === 'button-bonk' || game.info.id === 'moon-market') {
+      // A single shot or bid every round. Check that both players were heard through the last round.
       assert.deepEqual(counted, [settings.rounds, settings.rounds]);
-      assert.equal(acked, settings.rounds);
+      assert.deepEqual([t.own(1)?.ack, t.own(2)?.ack], counted);
     } else assert.ok(sent > 100 && acked > 100 && acked <= sent, `${acked} of ${sent}`);
     if (game.info.id === 'paintball') assert.ok(shots > 0);
   });

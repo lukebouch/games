@@ -134,6 +134,13 @@ export const VISITS: Record<string, Visit> = {
       [[2, 16, 33], [-4, 13, 14], [-4, 7, -10], 48],
     ],
   },
+  'Gumball Grove': {
+    light: 'Sugar pink',
+    shots: [
+      [[-25, 16, 15], [-4, 11, 9], [0, 11, -21], 48],
+      [[28, 13, 3], [20, 11, -6], [0, 6, -14], 51, [0, 15, -21]],
+    ],
+  },
   'Skyline Gardens': {
     light: 'Honey sunlight',
     shots: [

@@ -29,6 +29,7 @@ export const MAP_NAMES = [
   'Deep Freeze',
   'Soundcheck',
   'Skyline Gardens',
+  'Gumball Grove',
 ];
 /** Which of them are for large teams. */
 export const LARGE = [3, 4, 5, 6, 8, 9];
@@ -57,6 +58,7 @@ export const DEFENSE_ONLY = new Set([
   'Blast Off',
   'Deep Freeze',
   'Soundcheck',
+  'Gumball Grove',
 ]);
 /** The siege fields and the ordinary fields have separate spawns, objectives and seat limits. */
 export const canPlay = (map: number, mode: number) =>

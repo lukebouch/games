@@ -9,6 +9,7 @@ import { MAP_NAMES } from './rules.ts';
 import { highTide, SANDCASTLE } from './screen/sandcastle.ts';
 import { blastOff } from './screen/blast-off.ts';
 import { deepFreeze } from './screen/deep-freeze.ts';
+import { jackpot } from './screen/gumball.ts';
 import { soundcheck } from './screen/soundcheck.ts';
 
 export type CaptureScene = {
@@ -25,6 +26,7 @@ const scenes: Record<string, CaptureScene> = {
   'Blast Off': blastOff,
   'Deep Freeze': deepFreeze,
   Soundcheck: soundcheck,
+  'Gumball Grove': jackpot,
 };
 
 export const landmarkOf = (name: string) => scenes[name]?.landmark;

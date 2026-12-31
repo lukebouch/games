@@ -20,6 +20,7 @@ import soundcheck from '../levels/soundcheck.json' with { type: 'json' };
 import skylineGardens from '../levels/skyline-gardens.json' with { type: 'json' };
 
 // JSON imports widen the block tuples to arrays. The level tests check the files against the schema.
+import gumballGrove from '../levels/gumball-grove.json' with { type: 'json' };
 const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [
   oldTown,
   fortPaintball,
@@ -38,6 +39,7 @@ const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [
   deepFreeze,
   soundcheck,
   skylineGardens,
+  gumballGrove,
 ];
 
 /**

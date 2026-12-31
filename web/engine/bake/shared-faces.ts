@@ -78,7 +78,10 @@ class Planes {
   group = new Int32Array(1024);
   begins = new Float64Array(1024);
 
+  /** Empties the table, which is only full if a bake broke off, and makes room for that many. */
   makeRoom(boxes: number) {
+    for (let u = 0; u < this.usedSlots; u++) this.heads[this.used[u]] = -1;
+    this.usedSlots = this.nodes = 0;
     const nodes = boxes * 2 + 16;
     let slots = 1024;
     while (slots < nodes) slots <<= 1;

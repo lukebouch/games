@@ -124,7 +124,7 @@ export class Room {
   /** What Quick Play has on next, once a match is over, and the ticks until then. */
   private next?: ReturnType<Playlist['next']>;
   private countdown = 0;
-  private readonly ahead = new Ahead();
+  private readonly ahead = new Ahead(e => this.log('error', 'ahead.failed', { ...this.facts(), ...errorOf(e) }));
 
   constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep?: Keep) {
     this.code = code;

@@ -8,6 +8,7 @@ import { blocked, crowd, headcount, hostName, range, sitting } from './facts.ts'
 import type { Manifest } from './game.ts';
 import { partOf, shelfOf } from './games.ts';
 import { clear, teach } from './howto.tsx';
+import { Invite, TVInvite } from './invite.tsx';
 import { inviteLink, watchLink } from './links.ts';
 import { picks } from './memory.ts';
 import { HomeTip } from './home.tsx';
@@ -41,6 +42,7 @@ function Seat({ p, me, host, talk }: { p: Person; me: boolean; host: boolean; ta
 /** On a small screen the room folds away under one button, and its code is in the bar at the top. */
 export function Party({ s, room, v }: In & { v: Voice }) {
   const [open, setOpen] = useState(false);
+  const lobby = room.phase === 'pick' || room.phase === 'setup';
   const n = room.players.length;
   return (
     <>
@@ -49,13 +51,15 @@ export function Party({ s, room, v }: In & { v: Voice }) {
         {`Room · ${n} ${n === 1 ? 'player' : 'players'}`}
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
-      <div id="party-room" class={open ? 'open' : ''}>
+      <div id="party-room" class={open || s.isTv ? 'open' : ''}>
         <div id="invite">
+          {s.isTv && lobby && <TVInvite code={s.code} />}
           <p>
             Room code<span id="crowd">{crowd(room)}</span>
           </p>
           <div class="tiles" id="bigcode">
             <Tiles code={s.code} />
+            {!s.isTv && lobby && <Invite key={s.code} code={s.code} />}
           </div>
           <Copy id="copy" link={() => inviteLink(s.code)}>
             Copy invite link
@@ -80,7 +84,7 @@ export function Party({ s, room, v }: In & { v: Voice }) {
           ))}
         </ul>
       </div>
-      {(room.phase === 'pick' || room.phase === 'setup') && (
+      {lobby && (
         <LobbyMessage
           key={s.code}
           text={room.lobbyMessage}

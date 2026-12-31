@@ -1124,7 +1124,8 @@ body:not([data-screen='game']) #mark:before {
   border-radius: 1em;
   white-space: nowrap;
 }
-[data-tv] #invite button {
+[data-tv] #invite button,
+[data-tv] #roomfold {
   display: none;
 }
 [data-watching][data-still],
@@ -1202,7 +1203,7 @@ body:not([data-screen='game']) #mark:before {
 #invite {
   gap: 0.55rem;
 }
-#invite p,
+#invite > p,
 #seats {
   font-size: 0.95rem;
   font-weight: 700;
@@ -1215,11 +1216,12 @@ body:not([data-screen='game']) #mark:before {
 #invite .tiles {
   gap: 0.2rem;
   margin-right: 0.5rem;
+  align-items: center;
 }
 #invite .tiles i {
   font-size: 1.35rem;
 }
-#invite button {
+#invite button:where(:not(#invite-card *)) {
   font-size: 0.87rem;
   padding: 0.6em 0.8em;
 }
@@ -1428,7 +1430,8 @@ body:not([data-phase='setup']) #setup {
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
-  #invite p,
+  #tv-invite,
+  #invite > p,
   #invite .tiles {
     grid-column: 1/-1;
     justify-self: center;
@@ -1436,7 +1439,7 @@ body:not([data-phase='setup']) #setup {
   #openroom {
     grid-column: 1/-1;
   }
-  #invite button {
+  #invite button:where(:not(#invite-card *)) {
     padding: 0.65em 0.25em;
   }
   #invite .tiles i {

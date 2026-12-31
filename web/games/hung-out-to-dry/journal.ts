@@ -57,7 +57,7 @@ const LEGEND = {
   robot: 'A robot came in, to keep the teams even.',
   gone: 'A robot left, to keep the teams even.',
   end:
-    "The result, what each team delivered, and everyone's totals: score (delivered), taken off pegs, " +
+    "The result, what each team delivered, and everyone's totals: score (gates passed in a rally or laundry delivered), taken off pegs, " +
     'caught, banks (trips through the hoop), cuts made and suffered, pieces lost to cuts, crashes and ' +
     'pieces lost to crashes.',
 };
@@ -123,7 +123,7 @@ export class Diary {
   /** What a plane is after, if a robot flies it. */
   private goal(id: number) {
     const seat = this.match.seats.find(id);
-    return seat && this.flown(seat) ? this.mind(seat).goal : undefined;
+    return seat && !seat.rally && this.flown(seat) ? this.mind(seat).goal : undefined;
   }
   private flown(seat: Seat) {
     return this.match.flown(seat);
@@ -247,7 +247,7 @@ export class Diary {
         speed: r1(body.v),
         fuel: r2(body.fuel),
         carrying: seat.kinds.length,
-        pins: seat.pins,
+        pins: seat.rally ? 0 : seat.pins,
         score: seat.score,
         ...(seat.safe && { safe: true }),
         ...(physics.boosting(body, seat.controls) && { boost: true }),

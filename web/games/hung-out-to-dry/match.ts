@@ -28,6 +28,8 @@ type Seat = {
   team: number;
   score: number;
   rally?: rules.Rally;
+  /** Seconds on this approach. Starts over after a retry but the lap clock runs on. */
+  leg: number;
   inbox: Controls;
   controls: physics.Control;
   /** Their plane. scripts/hung-out-visit.ts moves it by this name. */
@@ -144,6 +146,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
           color,
           team,
           score: 0,
+          leg: 0,
           inbox: new Controls(),
           controls: physics.IDLE,
           b: this.racing ? course.rallyStart(color) : this.start(team),
@@ -223,7 +226,12 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
   }
   private staff() {
     this.seats.staff(rules.robotsFor(this.ctx.settings, this.seats.people.length), {
-      worst: r => ranked(r, s => -s.score)[0],
+      worst: r =>
+        ranked(
+          r,
+          s => -s.score,
+          s => -rules.earlier(s),
+        )[0],
       gone: s => this.spill(s, 0),
     });
   }
@@ -304,6 +312,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
       robots,
       r => -this.count(r.team, this.seats.people),
       r => -r.score,
+      r => -rules.earlier(r),
     )[0];
   }
   leave(id: number) {
@@ -408,7 +417,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
         seat.controls = seat.out
           ? physics.IDLE
           : this.racing
-            ? course.steer(seat.b, seat.score, seat.color, this.ctx.settings.skill)
+            ? course.steer(seat.b, seat.score, seat.color, this.ctx.settings.skill, seat.leg)
             : think(seat.id, (look ??= this.look()), seat.brain, this.ctx.settings.skill);
       }
     }
@@ -447,7 +456,6 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
     }
     seat.b.n = seat.kinds.length;
     const from = seat.rally ? { x: seat.b.x, y: seat.b.y, z: seat.b.z } : null;
-    const held = seat.controls.fire;
     const { controls, crashed } = seat.inbox.fly(seat.b, this.flown(seat) ? seat.controls : undefined);
     seat.controls = controls;
     if (crashed) {
@@ -456,11 +464,13 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
     }
     this.skim(seat);
     if (seat.rally && from) {
+      seat.leg += TICK;
       const g = course.gate(seat.score);
       if (course.crosses(g, from, seat.b)) {
+        seat.leg = 0;
         const lap = course.pass(seat.rally, ++seat.score, this.time);
         this.say({ e: 'gate', id: seat.id, score: seat.score, lap, p: this.at(g) }, true);
-      } else if (controls.fire && !held) seat.out = rules.OUT;
+      } else if (controls.fire) seat.out = rules.OUT;
     } else if (seat.controls.fire && seat.pins && !seat.cool) this.fire(seat);
   }
   /** In the air again after a crash. */
@@ -468,6 +478,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
     seat.b = seat.rally ? course.restart(seat.score, seat.color) : this.door(seat.team);
     seat.safe = rules.SHIELD;
     seat.life++;
+    seat.leg = 0;
     seat.trail.reset();
     seat.brain.until = 0;
   }

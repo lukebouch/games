@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GATES, crosses, gate, lapTime, rallyStart, restart, steer } from './rally.ts';
+import { GATES, crosses, gate, lapTime, rallyStart, restart } from './rally.ts';
 import { HOOP, blocked, surface } from './land.ts';
 import { IDLE, step } from './physics.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -54,20 +54,20 @@ test('all eight starting places are level with the first hoop and can fly straig
   assert.equal(starts.size, 1);
 });
 
-test('every lane at every skill can fly two full circuits with the same controls as a person', () => {
-  for (const skill of [0, 1, 2])
-    for (let i = 0; i < 8; i++) {
-      const b = rallyStart(i);
-      let score = 0;
-      for (let tick = 0; tick < 120 / TICK && score < 2 * GATES.length; tick++) {
-        const a = { ...b };
-        const k = steer(b, score, i, skill);
-        assert.ok(Math.abs(k.x) <= 1 && Math.abs(k.y) <= 1 && !k.fire);
-        assert.ok(!step(b, k, TICK), 'crash at ' + [i, skill, score].join('/'));
-        if (crosses(gate(score), a, b)) score++;
-      }
-      assert.equal(score, 2 * GATES.length, 'lane ' + i + ' at skill ' + skill);
+test('robots in every lane finish two laps and the faster levels make tighter turns', () => {
+  let last = 0;
+  for (const skill of [0, 1, 2]) {
+    const t = testMatch(hungOutToDry, 1, { mode: 2, minutes: 3, robots: 7, skill });
+    t.until(m => m.phase.name === 'over');
+    const { players }: View = t.view();
+    for (const p of players) {
+      assert.ok(p.score >= 2 * GATES.length, `lane ${p.color} at skill ${skill} got ${p.score}`);
+      if (skill === 2) assert.equal(p.life, 1);
     }
+    const total = players.reduce((sum, p) => sum + p.score, 0);
+    assert.ok(total > last);
+    last = total;
+  }
 });
 
 test('the rally counts a gate once, does not issue pins or laundry, and starts a retry on the leg just missed', () => {
@@ -99,6 +99,20 @@ test('the rally counts a gate once, does not issue pins or laundry, and starts a
   assert.equal(p.life, 2);
   assert.ok(Math.hypot(p.b.x - gate(0).x, p.b.z - gate(0).z) < 20);
   assert.equal(p.out, 0);
+});
+
+test('a robot that misses a gate can retry it before hitting the mountains', () => {
+  const t = testMatch(hungOutToDry, 1, { mode: 2, minutes: 2, robots: 1 });
+  t.until(m => m.phase.name === 'play');
+  const other = t.m.seats.list.find(s => s.id < 0)!;
+  other.leg = 8;
+  t.tick();
+  assert.ok(other.out > 0);
+  assert.equal(other.score, 0);
+  assert.equal(t.m.tally.crashes, 0);
+  t.run(7);
+  assert.equal(other.life, 2);
+  assert.ok(other.score > 0);
 });
 
 test('a new spectator gets the full standings and fastest lap of all eight pilots', () => {

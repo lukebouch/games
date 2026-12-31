@@ -3,7 +3,7 @@
 import type { Rally } from './rules.ts';
 import { clamp, round, turn } from '../../kit/math.ts';
 import { HOOP, type Spot } from './land.ts';
-import { newBody, PITCH, TURN_IN, type Control, type Body } from './physics.ts';
+import { IDLE, newBody, PITCH, TURN_IN, type Control, type Body } from './physics.ts';
 
 const way = [
   [25, 64, 378],
@@ -51,19 +51,26 @@ export function rallyStart(lane: number) {
   return newBody(b.x + Math.sin(yaw) * distance, b.y, b.z + Math.cos(yaw) * distance, yaw);
 }
 
-/** Aim slightly apart to leave room for someone on the same line. Save boost for the long straights. */
-export function steer(b: Body, score: number, lane: number, skill: number): Control {
+/** Spread out around the opening and change places as the course turns.
+ * Novice pilots take wider turns and sometimes miss. Like a person, they can retry a leg. */
+export function steer(b: Body, score: number, lane: number, skill: number, leg: number): Control {
+  if (leg > 7) return { ...IDLE, fire: true };
+  if (score && skill < 2 && leg < (skill ? 0.18 : 0.32) + (lane % 4) * 0.07) return IDLE;
+  const bank = skill === 0 ? 0.37 : skill === 1 ? 0.68 : 1;
   const aim = gate(score);
-  const offset = ((lane % 8) - 3.5) * 1.4;
+  const angle = ((lane * 3 + score * 2) * Math.PI) / 4;
+  const offset = 11.2 * Math.cos(angle);
   const x = b.x - aim.x - Math.cos(aim.yaw) * offset,
     z = b.z - aim.z + Math.sin(aim.yaw) * offset;
   const far = Math.hypot(x, z);
   const yaw = turn(Math.atan2(x, z) - b.yaw - b.w / TURN_IN);
-  const pitch = Math.atan2(aim.y - b.y, far);
+  // Give a wide turn more headroom over the ridges, then drop to the gate.
+  const clearance = skill === 0 ? 50 * clamp((far - 62) / 85, 0, 1) : 0;
+  const pitch = Math.atan2(aim.y + 11.2 * Math.sin(angle) + clearance - b.y, far);
   return {
-    x: clamp(-yaw * 2.8, -1, 1),
+    x: clamp(-yaw * 2.8, -bank, bank),
     y: clamp((1.32 * pitch - 0.32 * b.pitch) / PITCH, -1, 1),
-    boost: skill > 0 && Math.abs(yaw) < 0.25 && far > (skill === 1 ? 130 : 72) && !b.dry,
+    boost: skill > 0 && Math.abs(yaw) < 0.25 && far > (skill === 1 ? 150 : 72) && !b.dry,
     fire: false,
     roll: false,
   };

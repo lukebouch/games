@@ -148,5 +148,9 @@ export type Manifest = {
    * By the choice's value: a picture's address and a line about it. A choice without a picture, such as one to be
    * surprised, is shown as four of the others.
    */
-  showcase?: { setting: string; choices: Record<number, { picture?: string; about: string }> };
+  showcase?: {
+    setting: string;
+    fit?: 'cover' | 'contain';
+    choices: Record<number, { picture?: string; about: string }>;
+  };
 };

@@ -83,7 +83,15 @@ Paintball with Lots of robots and 2 people in each room (`--game paintball --pla
 | 140 | 2 | 71% | 31% | 60 | 24 ms | 19 ms | 2.7 GB |
 | 140 | 4 | 45% | 31% | 60 | 22 ms | 15 ms | 4.1 GB |
 
-Threads cost more CPU in all (86% of a core became 122% with 2, for 80 rooms) and, when this was measured, about 0.4 to 0.6 GB each with every map in play. Much of that was what robots know of the maps, which has since shrunk to a seventh: 16 rooms on as many maps, with 2 threads, took 1.4 GB before and 0.8 GB after. They pay off once one thread is too busy, which on a slower computer is at fewer rooms.
+**The memory in this table is from before what robots know of the maps shrank to a seventh**, and 80 and 140 rooms haven't been run since. The same with 20 rooms, run once each before and after, held 60 ticks a second every time:
+
+| Rooms | `ROOM_WORKERS` | Memory at most, before | Now |
+| --- | --- | --- | --- |
+| 20 | 0 | 1.0 GB | 0.6 GB |
+| 20 | 2 | 1.5 GB | 0.8 GB |
+| 20 | 4 | 1.9 GB | 1.1 GB |
+
+Threads cost more CPU in all (86% of a core became 122% with 2, for 80 rooms) and 0.1 to 0.15 GB each with 20 rooms on every map. They pay off once one thread is too busy, which on a slower computer is at fewer rooms.
 
 ## What it can't tell you
 

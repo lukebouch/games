@@ -53,7 +53,7 @@ To see what [more threads](../README.md#running-rooms-on-more-cores) do, name ho
 | --- | --- | --- |
 | Server | CPU and memory of the server's process alone. Every room runs on **its one thread**, so more cores don't help, unless `--room-workers` gives it more: then it is the busiest of them, with the one for connections apart. The rest is mostly clearing up memory | Memory over the live container's 4096 MB. Noted: CPU above 70%, and memory near that or near the 1024 MB heap, or a thread's share of it |
 | Ticks | How often every room was moved on, and how long that took for all of them, sending included | Under 58 a second, more than 2% of seconds under 55, or 1 in 100 over 16.7 ms |
-| Room, Player | Bytes of messages each second, from the server and to it, before compression | Never by itself. About a third goes out, to compare with your connection's upload |
+| Room, Player | Bytes of messages each second, from the server and to it | Never by itself. Compare with your connection's upload |
 | Answer | The page's own question to the server and back | 1 in 20 over 50 ms |
 | Control | From sending a control to the view that says it was run. Includes waiting for the next tick and the next view, up to about 50 ms when all is well | Not judged. Compare runs of one game |
 | View gap | Between one view and the next, 33 ms when all is well | 1 in 100 over 100 ms, or under 28 a second |
@@ -91,7 +91,7 @@ Threads cost more CPU in all (86% of a core became 122% with 2, for 80 rooms) an
 - **The players share the computer.** They are other threads in another process, and are counted apart, but they compete for cores, heat and memory.
 - **A room doesn't cost the same at every size.** Computers, Macs most of all, run slower while they have little to do, so a few rooms look dearer than each of many. Rooms also go round the maps, so 5 rooms are on 5 maps and 20 are on all of them; `--set map=3` keeps to one. That makes the estimate after a sweep a place to look next, and only a run there an answer.
 - **There is no network.** No distance, loss or slow phones, so connections hardly ever back up, and times are the least they could be.
-- **Bytes are the messages alone, before compression.** Browsers get them at about a third of the size. WebSocket, TCP and IP headers and encryption add roughly 50 to 100 bytes a message, which matters for small ones: 30 views a second to each player.
+- **Bytes are the messages alone.** WebSocket, TCP and IP headers and encryption add roughly 50 to 100 bytes a message, which matters for small ones: 30 views a second to each player.
 - **It isn't the same match twice.** The seed fixes what players mean to do and when they leave. Robots, and what everyone meets, still differ.
 - **Players are simple.** In Paintball and Splashdown they run at whoever is near and shoot; in Boom Party and Night Shift they wander and press everything; in Hung Out to Dry and JailBreak they only fumble about, and get less far than people do. A match of Splashdown also begins with everyone in a plane, so measure it for at least 2 minutes.
 - **Rooms don't do everything.** There are no page loads, voice calls, spectators, TVs or Quick Play. The admin page's monitoring is on, as it is live, and reading it costs a little.

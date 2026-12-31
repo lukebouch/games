@@ -4,7 +4,7 @@ import { steppy } from '../../shared/delta.ts';
 
 export const utf8 = (s: string) => Buffer.byteLength(s, 'utf8');
 
-/** What the deflated numbers model, written into the results. It is what the server does (connections.ts). */
+/** What the deflated numbers model, written into the results. It is what the server does for whoever it compresses. */
 export const DEFLATE_MODEL =
   'ws permessage-deflate with context takeover: one raw-deflate stream per recipient (zlib level 6, 15-bit window, memLevel 8), Z_SYNC_FLUSH after every message, trailing 00 00 ff ff dropped. Every message is compressed (no 1 KiB threshold). Payload only, no frame headers.';
 

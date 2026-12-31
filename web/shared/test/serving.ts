@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
-import WebSocket, { type ClientOptions } from 'ws';
+import WebSocket from 'ws';
 import type { Update } from '../monitor.ts';
 import { PROTOCOL } from '../protocol.ts';
 
@@ -101,8 +101,8 @@ export async function say(port: number, msg: object, endpoint = '/ws') {
 export const join = (name: unknown, code: unknown) => ({ t: 'join', protocol: PROTOCOL, name, code, token: '' });
 
 /** A connection that keeps everything it hears, having said one thing. */
-export async function connect(port: number, msg: object, options?: ClientOptions) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, options);
+export async function connect(port: number, msg: object, endpoint = '/ws') {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
   const all: any[] = [];
   const closed = once(ws, 'close').then(([code]) => code as number);
   ws.on('message', d => all.push(JSON.parse(String(d))));
@@ -129,12 +129,12 @@ type Served = Awaited<ReturnType<typeof serve>>;
 /** A server, and everyone connected to it, gone again afterwards. */
 export async function using(
   rig: Parameters<typeof serve>[0],
-  play: (s: Served & { go: (m: object, options?: ClientOptions) => Promise<Client> }) => Promise<void>,
+  play: (s: Served & { go: (m: object, endpoint?: string) => Promise<Client> }) => Promise<void>,
 ) {
   const s = await serve(rig);
   const opened: Client[] = [];
-  const go = async (m: object, options?: ClientOptions) => {
-    const c = await connect(s.port, m, options);
+  const go = async (m: object, endpoint?: string) => {
+    const c = await connect(s.port, m, endpoint);
     opened.push(c);
     return c;
   };

@@ -4,6 +4,7 @@ import {
   CAPTURE_SECONDS,
   DEFENDER_LIVES,
   FLAG_HOME,
+  FROZEN,
   MOST_LARGE,
   RESPAWN,
   RING_OUT,
@@ -14,7 +15,7 @@ import {
   together,
 } from '../rules.ts';
 import { outForGood, splattedFor, walk } from './basics.ts';
-import { everyone, flagBack, flags, hill, ring, teams } from './goals.ts';
+import { everyone, flagBack, flags, hill, ring, teams, warmUp } from './goals.ts';
 import { by, say, type Facts } from './words.ts';
 
 /** How a match is won, in a line or two. */
@@ -34,6 +35,11 @@ export function goalText({ s, goal, team }: Facts) {
         `You have one life, and the ring closes to nothing ${end}.`,
         `If the last ${team ? 'players' : 'two'} go out together, they share the win.`,
       );
+    case 'freeze':
+      return say(
+        'Each frozen opponent earns your team a point per second.',
+        `The team with the most points ${end} wins.`,
+      );
     case 'flag':
       return say('Carry the other team’s flag to your own stand.', `The team with the most captures ${end} wins.`);
     case 'hill':
@@ -45,6 +51,15 @@ export function goalText({ s, goal, team }: Facts) {
 
 /** What happens to whoever is hit. */
 export function splattedStep({ goal, team }: Facts): Step {
+  if (goal === 'freeze')
+    return {
+      title: 'One hit freezes you',
+      text: say(
+        `After **${FROZEN} seconds** you return to base.`,
+        'A teammate can bring you back sooner. You rejoin the fight beside them, with a short shield.',
+      ),
+      picture: splattedFor(FROZEN, team, team),
+    };
   if (goal === 'rounds')
     return {
       title: 'One hit splats you',
@@ -93,6 +108,15 @@ export function goalStep({ goal, team }: Facts): Step {
           `Outside it for **${RING_OUT / 60} seconds**, you are out. Step back in to start the count again.`,
         ),
         picture: ring,
+      };
+    case 'freeze':
+      return {
+        title: 'Thaw a teammate',
+        text: say(
+          'Follow the marker to the ice. Stand close to it for **one second** to rescue your teammate.',
+          'Step away or behind a wall and the count starts over.',
+        ),
+        picture: warmUp,
       };
     case 'flag':
       return {
@@ -221,6 +245,8 @@ export function tips(facts: Facts): string[] {
     const map = 'The map shows where it is.';
     out.push(say('The ring’s middle is somewhere different each match.', by(map, map, '')));
   }
+  if (goal === 'freeze')
+    out.push('Two frozen opponents earn you two points a second. Rescue teammates to slow the other team down.');
   if (goal === 'flag') out.push('You can’t hide a flag in a base. Carry it into one and it goes straight home.');
   if (goal === 'hill')
     out.push('The flag on the hill turns the colour of whoever held it last, and the marker shows who holds it now.');

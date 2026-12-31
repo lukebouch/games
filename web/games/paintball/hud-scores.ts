@@ -7,6 +7,7 @@ import { reasonFor, siteOf } from './hud-rounds.ts';
 import type { Looking } from './hud-words.ts';
 import {
   BLUE,
+  FREEZE_TAG,
   MAP_NAMES,
   MODE_NAMES,
   RED,
@@ -63,15 +64,16 @@ function bestFor(v: View, me: PlayerView | undefined) {
 export function boardOf({ v, myId, name }: Looking): Board {
   const hill = isHill(v.mode);
   const flag = isFlag(v.mode);
+  const freeze = v.mode === FREEZE_TAG;
   /** Their points, where they aren't splats. */
   const points = (p: PlayerView) => {
     if (hill) return [`${p.score}s`];
-    return flag ? [p.score] : [];
+    return flag || freeze ? [p.score] : [];
   };
   const rows = (list: PlayerView[]) =>
     ranked(
       list,
-      p => p.score,
+      p => (freeze ? p.score + p.splats : p.score),
       p => p.splats,
       p => -p.outs,
     ).map(p => ({
@@ -85,7 +87,7 @@ export function boardOf({ v, myId, name }: Looking): Board {
       nums: [...points(p), p.splats, p.outs],
     }));
   return {
-    heads: [...(hill ? ['Hill'] : flag ? ['Flags'] : []), 'Splats', 'Out'],
+    heads: [...(hill ? ['Hill'] : flag ? ['Flags'] : freeze ? ['Saves'] : []), 'Splats', 'Out'],
     groups: isTeams(v.mode)
       ? [RED, BLUE].map(t => ({
           label: `${TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`,
@@ -104,7 +106,7 @@ export function endOf(s: Looking): End {
   const byLasting = !teams && isElimination(v.mode);
   const keys = [
     (p: PlayerView) => (byLasting && won.includes(name(p.id)) ? 1 : 0),
-    (p: PlayerView) => p.score,
+    (p: PlayerView) => (v.mode === FREEZE_TAG ? p.score + p.splats : p.score),
     (p: PlayerView) => p.splats,
     (p: PlayerView) => -p.outs,
   ];
@@ -141,6 +143,11 @@ const aboutOf = ({ v, settings }: Looking) =>
 /** What they scored by, in words and in short. */
 function pointsOf(v: View, p: PlayerView) {
   if (isHill(v.mode)) return { points: `${p.score}s on the hill`, short: `${p.score}s` };
+  if (v.mode === FREEZE_TAG)
+    return {
+      points: `${p.splats} ${p.splats === 1 ? 'tag' : 'tags'} · ${p.score} ${p.score === 1 ? 'save' : 'saves'}`,
+      short: `${p.splats} + ${p.score}`,
+    };
   const [n, one] = isFlag(v.mode) ? [p.score, 'flag'] : [p.splats, 'splat'];
   return { points: `${n} ${one}${n === 1 ? '' : 's'}`, short: String(n) };
 }

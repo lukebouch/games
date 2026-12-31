@@ -1,4 +1,4 @@
-// A course stays in the room's settings. The hole number on a card is always relative to its course.
+// The match numbers each turn from zero. The flag and scorecard keep the hole's number on the course.
 import { hole, HOLES, type Hole } from './course.ts';
 import type { Settings } from './rules.ts';
 
@@ -212,9 +212,16 @@ const BAY: Hole[] = [
   ),
 ];
 
-export type Course = { name: string; holes: Hole[]; night: boolean };
+export type Course = { name: string; holes: Hole[]; night: boolean; first: number };
 export const COURSES: Course[] = [
-  { name: 'Sunny Shoals', holes: HOLES, night: false },
-  { name: 'Lantern Bay', holes: BAY, night: true },
+  { name: 'Sunny Shoals', holes: HOLES, night: false, first: 0 },
+  { name: 'Lantern Bay', holes: BAY, night: true, first: 0 },
 ];
-export const courseOf = (s: Pick<Settings, 'course'>) => COURSES[s.course] ?? COURSES[0];
+export function courseOf(s: Settings): Course {
+  const c = COURSES[s.course] ?? COURSES[0];
+  const first = c.night ? s.bayStart : s.sunnyStart;
+  if (!first) return c;
+  return { ...c, first, holes: [...c.holes.slice(first), ...c.holes.slice(0, first)] };
+}
+
+export const numberAt = (c: Course, turn: number) => ((c.first + turn) % c.holes.length) + 1;

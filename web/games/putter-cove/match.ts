@@ -1,7 +1,7 @@
 import { GAME, NAMES, type Input, type Own, type Phase, type Player, type Settings, type View } from './rules.ts';
 import { read } from './input.ts';
 import { LIMIT, MISS } from './course.ts';
-import { courseOf, type Course } from './courses.ts';
+import { courseOf, numberAt, type Course } from './courses.ts';
 import { ballAt, move, putt, resting, type Shot } from './roll.ts';
 import { choose } from './robot.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
@@ -87,7 +87,7 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
     s.strokes++;
     this.diary.write('putt', {
       id: s.id,
-      hole: this.hole + 1,
+      hole: numberAt(this.course, this.hole),
       stroke: s.strokes,
       at: xy(s.ball),
       angle: shot.angle,
@@ -138,7 +138,7 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
       s.score += n;
       s.card.push(n);
     }
-    this.diary.write('card', { hole: this.hole + 1, name: h.name, players: this.total() });
+    this.diary.write('card', { hole: numberAt(this.course, this.hole), name: h.name, players: this.total() });
     this.phase.enter('card', this.last ? 4 : 3.25);
     if (this.last) endMusic(this.ctx, this.best().length === 1 ? 'champ' : 'draw');
   }
@@ -177,7 +177,7 @@ class PutterCoveMatch implements GameMatch<View, Own, Input> {
     return {
       facts: {
         Course: this.course.name,
-        Hole: this.hole + 1,
+        Hole: numberAt(this.course, this.hole),
         Green: this.course.holes[this.hole].name,
         Phase: this.phase.name,
       },

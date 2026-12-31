@@ -274,6 +274,7 @@ Play three, six or nine holes, alone or with up to seven others. Choose Sunny Sh
 - Tap or click where you want to stop on flat grass. For more control, pull back anywhere and release. Bring your finger back to its starting point to cancel.
 - Left and right turn the putter. Up and down change power. Hold Shift to adjust finely. F faces the flag and Space putts. On a controller use the stick or D-pad, LB for precision, Y for the flag and A to putt.
 - Bank off the wooden edge and the striped buoys. Sand slows you down. The blue tunnels take a ball from one mouth to the other with its speed and direction intact. Hit too hard and the ball can roll straight over the cup.
+- Start at any tee. A three-hole round starting on eight plays holes 8, 9 and 1. Each course remembers its own starting tee in the room.
 - Choose 30, 45 or 75 seconds per hole. A putt in motion gets to finish. Take up to six shots. An unfinished or missed hole scores seven. Lowest total wins.
 - The aim guide shows a direction, the path up to a bounce or tunnel, or the whole putt. Only the player aiming sees it. A late arrival can take over a robot and its card.
 

@@ -4,6 +4,13 @@ import type { Input } from './input.ts';
 import type { Ball } from './roll.ts';
 import { COURSES } from './courses.ts';
 
+const startAt = (course: number): Setting => ({
+  label: 'Start at',
+  value: 0,
+  when: { course: [course] },
+  options: COURSES[course].holes.map((h, i) => [i, `${i + 1} · ${h.name}`]),
+});
+
 export const SETTINGS = {
   course: {
     label: 'Course',
@@ -19,6 +26,8 @@ export const SETTINGS = {
       [9, '9 · Full course'],
     ],
   },
+  sunnyStart: startAt(0),
+  bayStart: startAt(1),
   seconds: {
     label: 'Time per hole',
     value: 45,

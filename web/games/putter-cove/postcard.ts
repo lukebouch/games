@@ -2,7 +2,7 @@
 import { COLORS } from '../../shared/protocol.ts';
 import { ranked } from '../../kit/match/standings.ts';
 import { box, CREAM, disc, ellipse, INK, line, scatter, SUN, type G } from './brush.ts';
-import type { Course } from './courses.ts';
+import { numberAt, type Course } from './courses.ts';
 import { nightSky } from './lanterns.ts';
 import { H, MISS, W, type Hole } from './course.ts';
 import { green, flag } from './green.ts';
@@ -50,14 +50,14 @@ function coast(g: G, w: number) {
 }
 
 /** Each column is the green that was played. Keep its flag upright. */
-function miniature(g: G, hole: Hole, i: number, x: number, night: boolean) {
+function miniature(g: G, hole: Hole, n: number, x: number, night: boolean) {
   g.save();
   g.translate(x, 241);
   g.rotate(Math.PI / 2);
   g.scale(0.12, 0.12);
   g.translate(-W / 2, -H / 2);
   green(g, hole, true, night);
-  flag(g, hole, true, i + 1, 0);
+  flag(g, hole, true, n, 0);
   g.restore();
 }
 
@@ -104,8 +104,9 @@ export function postcard(players: Player[], name: (id: number) => string, course
   if (course.night) print(course.name, 85, 197, 24, CREAM, 190, true);
   const col = (i: number) => 328 + i * 74;
   holes.forEach((hole, i) => {
-    miniature(g, hole, i, col(i), course.night);
-    print(i + 1, col(i), 319, 22, CREAM);
+    const n = numberAt(course, i);
+    miniature(g, hole, n, col(i), course.night);
+    print(n, col(i), 319, 22, CREAM);
   });
   print('Hole', 55, 319, 22, CREAM, 125, true);
   print('Total', w - 147, 319, 22, CREAM);

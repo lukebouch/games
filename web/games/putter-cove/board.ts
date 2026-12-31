@@ -1,4 +1,4 @@
-import type { Course } from './courses.ts';
+import { numberAt, type Course } from './courses.ts';
 import { nightSea } from './lanterns.ts';
 import { BALL, LIMIT, type Hole, type Point } from './course.ts';
 import { CREAM, disc, INK, line, SUN, upright, type G } from './brush.ts';
@@ -79,7 +79,7 @@ export function board(stage: Stage, name: (id: number) => string, course: Course
       });
       camera.apply(g);
       const time = still() ? 0 : now;
-      flag(g, hole, turned, v.hole + 1, time);
+      flag(g, hole, turned, numberAt(course, v.hole), time);
       if (shot && mine) {
         if (last !== shot || !path) path = trail(hole, mine.ball, shot, level);
         last = shot;

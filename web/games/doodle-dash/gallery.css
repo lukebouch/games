@@ -54,6 +54,11 @@
   background: #fff;
   border: 2px solid #c1ceed;
 }
+.dd-gallery .dd-save:not(.go) {
+  background: #ffe566;
+  border-color: var(--deep);
+  padding-inline: 1.4rem;
+}
 .dd-gallery button:not(.go):hover {
   border-color: var(--bg);
 }
@@ -111,7 +116,7 @@ body.pad .dd-gallery button:focus {
   overflow: auto;
 }
 .dd-sheet img {
-  width: min(100%, max(12rem, (100dvh - 16rem) * 4 / 3));
+  width: min(100%, max(12rem, (100dvh - 20rem) * 4 / 3));
   box-shadow: 0 0 0 2px var(--deep);
 }
 .dd-caption {
@@ -142,7 +147,7 @@ body.pad .dd-gallery button:focus {
     align-items: end;
   }
   .dd-sheet img {
-    grid-row: span 2;
+    grid-row: span 3;
     width: min(100%, (100dvh - 9rem) * 4 / 3);
   }
   .dd-pages {

@@ -144,6 +144,14 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     ],
     watching: own => assert.deepEqual(own, { ack: 0 }),
   },
+  'button-bonk': {
+    play: 'aim',
+    roster: players,
+    robots: { robots: 7 },
+    colors: true,
+    inputs: (v, _o, id, seq) => [{ round: v?.round ?? 1, angle: way(seq, id) * 1.5, power: 0.62 }],
+    watching: own => assert.equal(own, null),
+  },
 };
 /** Known to be broken. Un-todo each when it is mended. */
 const TODO: Record<string, string[]> = {};

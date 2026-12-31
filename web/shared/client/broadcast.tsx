@@ -39,6 +39,7 @@ const shows: Record<string, string> = {
   'night-shift': 'Museum watch',
   'boom-party': 'Tank league',
   'doodle-dash': 'Doodle Dash',
+  'button-bonk': 'Button Bonk',
   'tanks-rebirth': 'Tabletop Live',
 };
 const ink = (p: Entry) => (typeof p.color === 'string' ? p.color : COLORS[p.color]);

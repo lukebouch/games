@@ -159,6 +159,18 @@ Terms are defined in [CONTEXT.md](CONTEXT.md).
 3. `npm run dev` serves the page and reloads it as you work. Run `npm start` beside it for the server, and again after changing what the server runs.
 4. `npm test`, `npm run check`, `npm run lint`, and `npm run e2e` (once `npx playwright install chromium` has been run).
 
+## Button Bonk
+
+<img src="web/games/button-bonk/icon.svg" width="64" height="64" alt="">
+
+One to eight players flick sewing buttons across a felt table. Everyone aims in secret. When all the shots are in or the clock runs out, the buttons slide together.
+
+- Drag anywhere in the direction you want to go. A longer drag hits harder. Release to lock in, or return to the start of the drag to cancel. You can change a shot until everyone is ready.
+- With the arrow keys, WASD, the left stick or the D-pad, turn left and right and change power with up and down. Lock in with Space or A on a controller.
+- The dotted line shows where a shot would stop on its own, including bounces off the rails and reels. Other buttons can still knock it off course. A button with no shot stays put until something hits it.
+- Score where the center of your button stops. The rings are worth 5, 3 and 1 point from the inside out. Most points after 3, 5 or 7 rounds wins.
+- Open felt has clear lanes. Spool slalom puts four reels between the starts. Pinwheel moves six reels each round. The host can also set the time to aim and how many robots play. Turn robots off to practice alone.
+
 ## Boom Party
 
 <img src="web/games/boom-party/icon.svg" width="64" height="64" alt="">

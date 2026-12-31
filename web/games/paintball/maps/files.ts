@@ -20,4 +20,5 @@ export const FILES = [
   'deep-freeze',
   'soundcheck',
   'skyline-gardens',
+  'gumball-grove',
 ];

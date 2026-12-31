@@ -341,6 +341,18 @@ export const DECOR: Record<string, Decor> = {
       walk([19, -135.25], [25, -135.25], 9, '#317885');
     },
   },
+  'Gumball Grove': {
+    hat: r => {
+      r.up(0.53, 0.08, 0.51, '#e43455')
+        .up(0.43, 0.15, 0.41, cream, 0, 0.08)
+        .up(0.32, 0.08, 0.31, cream, 0, 0.23)
+        .up(0.16, 0.13, 0.16, '#e43455', 0, 0.31);
+    },
+    rounds: ({ drive }) => {
+      drive('van', -41, 63, 0, '#ff5792');
+      drive('cart', 32, -63, 2, '#ffe166');
+    },
+  },
   'Skyline Gardens': {
     flowers: [
       [[-29.25, 1.31, -21.65], [-30.75, 1.31, -20.99], monarch],

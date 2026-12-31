@@ -38,6 +38,7 @@ const OWN: Record<string, Partial<Eye>> = {
   'blast-off': { yaw: -0.32, el: 0.18, near: 0.4, focus: [1.5, 14.5, -19] },
   'deep-freeze': { yaw: -0.32, el: 0.31, near: 0.47, focus: [0, 8, -15] },
   soundcheck: { yaw: 1.26, el: 0.09, near: 0.38, focus: [-6, 7.5, -14] },
+  'gumball-grove': { yaw: -0.47, el: 0.33, near: 0.36, focus: [0, 10, -18] },
   'skyline-gardens': { yaw: -0.43, el: 0.3, near: 0.382, focus: [0, 8, 0] },
 };
 

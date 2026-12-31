@@ -24,6 +24,7 @@ const ABOUT = [
   'Board the icebreaker by the bow or sneak through the cargo hold. Take the ship’s wheel and watch for whales.',
   'Dash between the speakers or sneak in backstage. Hold the main stage to start the show.',
   'Climb the garden bridges or slip through the tunnels below. Can you ring the giant bee?',
+  'Cross the biscuit bridge or follow the striped tunnel under the shops. Hold the machine to let the gumballs loose.',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

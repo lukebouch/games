@@ -41,6 +41,9 @@ const lastBell = {
   scale: [0, 2, 4, 5, 7, 9, 11],
 } as const;
 
+// A circus galop in C for Adventure Island and Gumball Grove.
+const bigTop = { name: 'big-top', bpm: 152, root: 48, loop: 2228211 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] } as const;
+
 /**
  * Each map's song, in the order of MAP_NAMES. The seed of a cue is the map. `loop` is exactly as long as
  * music/paintball made it.
@@ -59,8 +62,7 @@ export const SONGS = [
   firstBoatIn,
   // Pirate Cove, a shanty in 12/8.
   { name: 'salt-and-rum', bpm: 110, root: 50, loop: 3078982 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
-  // Adventure Island, a circus galop in C.
-  { name: 'big-top', bpm: 152, root: 48, loop: 2228211 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
+  bigTop,
   // Lantern Express, an A–D–E departure call over D major.
   lastBell,
   // Gold Rush Gulch, a spaghetti western in A minor.
@@ -74,6 +76,7 @@ export const SONGS = [
   lastBell,
   // Skyline Gardens shares the high meadows of Alpine Pass.
   aboveTheClouds,
+  bigTop,
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

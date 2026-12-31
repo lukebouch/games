@@ -11,6 +11,13 @@ import { kit, type Kit, type Picture, type Lessons, type Step, type Tutorial } f
 
 const showing = new Map<Element, { g: CanvasRenderingContext2D; picture: Picture; kit: Kit }>();
 const all = new Map<Element, Picture>();
+let shown = () => {};
+/** Runs when a picture comes on screen. */
+export const onPictures = (run: () => void) => {
+  shown = run;
+};
+/** Whether any picture is on screen. */
+export const picturing = () => showing.size > 0;
 const watch = new IntersectionObserver(list => {
   for (const { target, isIntersecting } of list) {
     const picture = all.get(target);
@@ -21,6 +28,7 @@ const watch = new IntersectionObserver(list => {
     const g = (target as HTMLCanvasElement).getContext('2d')!;
     showing.set(target, { g, picture, kit: kit(g, picture.view) });
   }
+  if (picturing()) shown();
 });
 /** Draws the pictures that are on screen. Call once a frame. */
 export function drawPictures(now: number) {

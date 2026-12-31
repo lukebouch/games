@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,7 +30,7 @@ for (const on of ['uncaughtException', 'unhandledRejection'] as const)
 /** `DIST_DIR` is only for tests. Without `ADMIN_PASSWORD` there is no admin page, and nothing is measured for one. */
 const { ADMIN_PASSWORD, DIST_DIR, GAME_CODES, LOG_DIR, RELEASES_DIR, ROOM_WORKERS, TURN_KEY_API_TOKEN, TURN_KEY_ID } =
   process.env;
-const port = Number(process.env.PORT ?? 3000);
+const requestedPort = Number(process.env.PORT ?? 3000);
 const besideLogs = (name: string) => (LOG_DIR ? join(LOG_DIR, name) : undefined);
 
 /** What the admin page makes of a line of the log. */
@@ -257,7 +258,8 @@ process.on('SIGTERM', async () => {
   void Promise.all([closed, journals.flush()]).then(() => process.exit(0));
 });
 
-http.listen(port, () => {
+http.listen(requestedPort, () => {
+  const { port } = http.address() as AddressInfo;
   log('info', 'server.start', {
     port,
     build: site.build,

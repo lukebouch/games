@@ -1,4 +1,4 @@
-import { create, expect, join, pad, pick, settings, test, told } from './kit.ts';
+import { create, expect, hit, join, pad, pick, settings, test, told } from './kit.ts';
 
 test('the host can reuse a named setup after a reload and guests only see the choices', async ({ visit }) => {
   const ann = await visit('Ann', { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
@@ -27,6 +27,7 @@ test('the host can reuse a named setup after a reload and guests only see the ch
   await page.locator('#reset').tap();
   await told(bob, () => bob.room?.settings.time === 0 && bob.room?.settings.map === -1, 'defaults');
   await page.reload();
+  await hit(ann, page.locator('#enter'));
   await settings(ann);
   await page.locator('#presets').tap();
   await row.getByRole('button', { name: 'Remove' }).tap();
@@ -78,6 +79,7 @@ test('a preset needs no typing and works for this page when the browser refuses 
   await page.locator('#presets').click();
   await expect(row).toBeVisible();
   await page.reload();
+  await hit(ann, page.locator('#enter'));
   await settings(ann);
   await page.locator('#presets').click();
   await expect(row).toHaveCount(0);

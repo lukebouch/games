@@ -14,12 +14,9 @@ function size(bytes: number) {
   return bytes < 1 << 20 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / (1 << 20)).toFixed(1)} MB`;
 }
 
-/**
- * `built` is the page the build made, or null if there is none. It names its files from where it is, in its tags and in
- * its import map, and this one is shown at any depth under /admin.
- */
+/** `built` is the page the build made, or null if there is none. */
 function fill(built: string | null, panel: string) {
-  const template = built?.replaceAll('"./assets/', '"/assets/') ?? BARE;
+  const template = built?.replaceAll('="./assets/', '="/assets/') ?? BARE;
   return template.replace('<div id="panel"></div>', () => panel);
 }
 

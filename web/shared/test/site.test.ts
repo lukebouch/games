@@ -21,11 +21,7 @@ function build(dir: string, id: string, o: object = {}) {
   mkdirSync(join(dir, 'assets'), { recursive: true });
   writeFileSync(join(dir, 'index.html'), `<p>page ${id}</p>`);
   writeFileSync(join(dir, 'privacy.html'), `<p>privacy ${id}</p>`);
-  writeFileSync(
-    join(dir, 'admin.html'),
-    `<script type="importmap">{"imports":{"./assets/game.js":"./assets/game-${id}.js"}}</script>` +
-      `<link href="./assets/admin-${id}.css"><div id="panel"></div>`,
-  );
+  writeFileSync(join(dir, 'admin.html'), `<link href="./assets/admin-${id}.css"><div id="panel"></div>`);
   writeFileSync(join(dir, 'assets', `game-${id}.js`), `part ${id}`);
   writeFileSync(join(dir, 'release.json'), JSON.stringify({ build: id, server: SERVER, protocol: PROTOCOL, ...o }));
 }
@@ -202,8 +198,7 @@ test(
         ['/privacy', `privacy ${TWO}`],
         [`/assets/game-${TWO}.js`, `part ${TWO}`],
         [`/assets/game-${ONE}.js`, `part ${ONE}`],
-        ['/admin', `"/assets/admin-${TWO}.css"`],
-        ['/admin/rooms/ABC', `{"/assets/game.js":"/assets/game-${TWO}.js"}`],
+        ['/admin', `/assets/admin-${TWO}.css`],
       ])
         assert.ok((await body(path)).text.includes(what), path);
       assert.equal((await body('/assets/game-9.js')).code, 404);

@@ -122,11 +122,16 @@ const chunkList: Plugin = {
  * Chunks import each other, and their CSS, by names that stay the same from build to build. A map in each page says
  * which file each name is now (`chunkImportMap` below), so a change renames only the files it is in, and browsers still
  * have the rest. Vite calls that experimental. This stops a build where it no longer holds, as after an update of Vite:
- * nothing else would tell, but for everyone downloading everything again, or for games that don't load.
+ * nothing else would tell, but for everyone downloading everything again, or for games that don't load. Without
+ * `chunkImportMap`, all of this is off, and chunks name each other's files as ever.
+ *
+ * Browsers that can't go by the map (before Safari 16.4, Chrome 105 and Firefox 108) get every script under another
+ * name, in which the others are named by their files. Nothing else differs, but that they fetch all of it again after
+ * an update.
  */
 const steadyNames: Plugin = {
   name: 'steady-names',
-  apply: 'build',
+  apply: (config, { command }) => command === 'build' && !!config.build?.chunkImportMap,
   enforce: 'post',
   generateBundle: {
     order: 'post', // Vite's own last touches to the chunks go by the map too.
@@ -134,7 +139,7 @@ const steadyNames: Plugin = {
       const made = Object.values(bundle);
       const chunks = made.filter(f => f.type === 'chunk');
       const pages = made.flatMap(f => (f.type === 'asset' && f.fileName.endsWith('.html') ? [f] : []));
-      const names = new Map<string, string>();
+      const files = new Map<string, string>();
       for (const page of pages) {
         const html = String(page.source);
         const map = html.match(/<script type="importmap">(.*?)<\/script>/s);
@@ -142,24 +147,70 @@ const steadyNames: Plugin = {
           this.error(`${page.fileName} needs an import map before its first module.`);
         for (const [name, file] of Object.entries<string>(JSON.parse(map[1]).imports)) {
           if (!bundle[file.slice(2)]) this.error(`${page.fileName} maps ${name} to ${file}, which isn't there.`);
-          names.set(file.slice(2), basename(name));
+          files.set(basename(name), basename(file));
         }
       }
+      const names = new Map([...files].map(([name, file]) => [file, name]));
       const mapped = [...chunks.map(c => c.fileName), ...made.map(f => f.fileName).filter(f => f.endsWith('.css'))];
       for (const c of chunks) {
         const other = mapped.find(f => f !== c.fileName && c.code.includes(basename(f)));
         if (other) this.error(`${c.fileName} names ${other}, so it would change whenever that does.`);
         for (const later of c.dynamicImports) {
           for (const css of (bundle[later] as any).viteMetadata.importedCss as Set<string>) {
-            if (!c.code.includes(names.get(css)!)) this.error(`${c.fileName} loads ${later} without its ${css}.`);
+            const name = names.get(basename(css));
+            if (!name || !c.code.includes(name)) this.error(`${c.fileName} loads ${later} without its ${css}.`);
           }
         }
+      }
+
+      const scripts = new Map(
+        made
+          .filter(f => f.fileName.endsWith('.js'))
+          .map(f => [basename(f.fileName), f.type === 'chunk' ? f.code : String(f.source)]),
+      );
+      const own = (file: string, set: string) => file.replace(/\.js$/, `.${set}.js`);
+      const plain = (code: string, set: string) =>
+        code.replace(/[\w-]+(?:\.[\w-]+)*\.(?:js|css)\b/g, name => {
+          const file = files.get(name) ?? name;
+          return scripts.has(file) ? own(file, set) : file;
+        });
+      // Named after all that is in it, as any of it may name any other.
+      const set = short([...scripts].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([f, code]) => [f, plain(code, '')]));
+      for (const [file, code] of scripts) {
+        const source = plain(code, set);
+        const left = [...files.keys(), ...scripts.keys()].find(name => source.includes(name));
+        if (left) this.error(`${own(file, set)} names ${left}, which older browsers don't have or would run twice.`);
+        this.emitFile({ type: 'asset', fileName: `assets/${own(file, set)}`, source });
+      }
+
+      for (const page of pages) {
+        page.source = String(page.source).replace(
+          /<script type="module"[^>]* src="\.\/assets\/([^"]+)"/,
+          (tag, file) => {
+            return `<script type="module">${startPlain(names.get(file)!, file, own(file, set), set)}</script>\n${tag}`;
+          },
+        );
+        if (!page.source.includes(own('.js', set))) this.error(`${page.fileName} has no start for older browsers.`);
+        // Admin links work at any depth under /admin.
+        if (page.fileName === 'admin.html') page.source = page.source.replaceAll('"./assets/', '"/assets/');
       }
       // The pages hold it.
       delete bundle['importmap.json'];
     },
   },
 };
+/**
+ * Runs before the page's own script. Where the map isn't gone by, it takes that one out, so that it can't run as well,
+ * and starts the one for older browsers.
+ */
+const startPlain = (name: string, file: string, own: string, set: string) => `
+if (import.meta.resolve?.("./assets/${name}") !== new URL("./assets/${file}", document.baseURI).href) {
+  document.implementation.createHTMLDocument().body.append(document.querySelector("script[type=module][src]"));
+  const parts = document.getElementById("chunks");
+  if (parts) parts.textContent = parts.textContent.replaceAll('.js"', '.${set}.js"');
+  import("./assets/${own}");
+}
+`;
 
 /**
  * Where brotli's work is kept from one build to the next, for every checkout on this computer. It can be deleted at any
@@ -227,26 +278,30 @@ const release: Plugin = {
     { tag: 'meta', attrs: { name: 'build', content: ID }, injectTo: 'head' },
     { tag: 'meta', attrs: { name: 'built', content: process.env.BUILT_AT || String(Date.now()) }, injectTo: 'head' },
   ],
-  async generateBundle(_o, bundle) {
-    const files = Object.entries(bundle).sort(([a], [b]) => (a < b ? -1 : 1));
-    const pages = files.flatMap(([name, f]) => (name.endsWith('.html') && f.type === 'asset' ? [f] : []));
-    if (pages.length !== 2) this.error('The pages must be made before they can be named.');
-    const all = files.flatMap(([name, f]) => [
-      name,
-      f.type === 'chunk'
-        ? f.code
-        : name.endsWith('.html')
-          ? String(f.source).replace(/(name="built" content=")\d+/, '$1')
-          : f.source,
-    ]);
-    for (const f of await filesIn(join(root, 'shared/client/public'))) all.push(relative(root, f), await readFile(f));
-    const build = short(all);
-    for (const f of pages) f.source = String(f.source).replace(ID, build);
-    this.emitFile({
-      type: 'asset',
-      fileName: 'release.json',
-      source: JSON.stringify({ build, server: await serverId(), protocol: PROTOCOL } satisfies Release),
-    });
+  // Last, as the pages and chunks are done only then (steadyNames).
+  generateBundle: {
+    order: 'post',
+    async handler(_o, bundle) {
+      const files = Object.entries(bundle).sort(([a], [b]) => (a < b ? -1 : 1));
+      const pages = files.flatMap(([name, f]) => (name.endsWith('.html') && f.type === 'asset' ? [f] : []));
+      if (pages.length !== 2) this.error('The pages must be made before they can be named.');
+      const all = files.flatMap(([name, f]) => [
+        name,
+        f.type === 'chunk'
+          ? f.code
+          : name.endsWith('.html')
+            ? String(f.source).replace(/(name="built" content=")\d+/, '$1')
+            : f.source,
+      ]);
+      for (const f of await filesIn(join(root, 'shared/client/public'))) all.push(relative(root, f), await readFile(f));
+      const build = short(all);
+      for (const f of pages) f.source = String(f.source).replace(ID, build);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'release.json',
+        source: JSON.stringify({ build, server: await serverId(), protocol: PROTOCOL } satisfies Release),
+      });
+    },
   },
 };
 
@@ -276,7 +331,7 @@ export default defineConfig({
     // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS
     // is still put in the page before the part runs.
     modulePreload: false,
-    chunkImportMap: true, // see steadyNames
+    chunkImportMap: true, // see steadyNames. `false` turns it off, and nothing else needs to change.
     // Named after the game it is for.
     rolldownOptions: {
       input: { index: join(root, 'shared/client/index.html'), admin: join(root, 'shared/client/admin.html') },

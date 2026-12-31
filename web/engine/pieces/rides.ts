@@ -98,7 +98,7 @@ function sun(k: Kit, y: number) {
  * peering out through the windows without changing the clearance below. */
 function cabin(k: Kit, x: number, h: number, passengers: boolean) {
   k.deco(3.72, 0.168, 3.56, ivory, x, h - 1.22, 0);
-  k.deco(3.68, 0.174, 3.538, navy, x, h - 3.8, 0);
+  k.deco(3.68, 0.204, 3.538, navy, x, h - 3.83, 0);
   k.deco(0.577, 0.577, 3.587, ivory, x, h - 3.444, 0, { rz: Math.PI / 4 });
   k.deco(0.32, 0.32, 3.658, gold, x, h - 3.315, 0, { rz: Math.PI / 4, glow: true });
   for (const s of [-1, 1]) {

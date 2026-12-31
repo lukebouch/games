@@ -1,6 +1,6 @@
 // Everything that happens in a night, written down as it goes, to work out afterwards how it went and above all how the
 // night manager guarded.
-import { JAM, lootName, type GameEvent } from './rules.ts';
+import { COOP, JAM, lootName, type GameEvent } from './rules.ts';
 import type { NightManager } from './robot.ts';
 import type { NightMatch } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -89,7 +89,7 @@ export class Journal {
       lights: !!s.lights,
       decoys: s.decoys,
       rescue: !!s.rescue,
-      guardBy: s.guard ? 'random' : 'turns',
+      guardBy: s.guard === COOP ? 'manager' : s.guard ? 'random' : 'turns',
       bails: m.bails,
       size: [mu.W, mu.H],
       galleries: mu.galleries.map(([name, x, y, w, h]) => ({ name, from: [x, y], to: [x + w, y + h] })),

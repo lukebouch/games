@@ -4,6 +4,7 @@ import { maps } from './maps/index.ts';
 import type { Input } from './input.ts';
 import { defineGame } from '../../kit/game.ts';
 
+export const COOP = 2;
 export const SETTINGS = {
   map: {
     label: 'Museum',
@@ -16,6 +17,7 @@ export const SETTINGS = {
     options: [
       [0, 'Take turns'],
       [1, 'Random'],
+      [COOP, 'Night manager (co-op)'],
     ],
   },
   time: {

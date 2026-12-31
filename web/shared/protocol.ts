@@ -2,7 +2,7 @@
 import type { Cue } from './music.ts';
 
 /** Bump for incompatible wire or game changes (see README). Unversioned peers always mean v1. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const compatible = (version: unknown = 1) => version === PROTOCOL;
 
 export const TICK = 1 / 60;

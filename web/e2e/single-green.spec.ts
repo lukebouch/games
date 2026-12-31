@@ -11,6 +11,7 @@ test('a single green saves a souvenir and rematches on the same tee', async ({ v
   await form.getByLabel(/^Course/).selectOption({ label: 'Lantern Bay' });
   await expect(form.getByLabel(/^Start at/).locator('option:checked')).toHaveText('1 · Moonrise');
   await start(host);
+  await expect(page.locator('.pc-foot')).toBeVisible();
   await expect(page.locator('.pc-foot')).toContainText('Shot 1');
   await page.keyboard.press('KeyF');
   await page.keyboard.press('Space');
@@ -24,6 +25,7 @@ test('a single green saves a souvenir and rematches on the same tee', async ({ v
   await card.getByRole('button', { name: 'Done' }).click();
   await page.locator('#rematch').click();
   await told(host, () => host.room!.matches === 2 && host.room!.phase === 'match', 'a fresh tee');
+  await expect(page.locator('.pc-foot')).toBeVisible();
   await expect(page.locator('.pc-foot')).toContainText('Shot 1');
   await expect(page.locator('.pc-sign')).toContainText('Moonrise');
   expect(host.last!.view.players[0].card).toHaveLength(0);

@@ -1,3 +1,4 @@
+import type { ComponentChild } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
 import { COLORS, type Person } from '../protocol.ts';
@@ -18,6 +19,7 @@ import { GameCode } from './unlock.tsx';
 import { Journal } from './match.tsx';
 import { mayChange, type In } from './choices.ts';
 import { GameSettings, openRoomSettings } from './settings.tsx';
+import { Ballot, standings, voteCount } from './vote.tsx';
 
 export const Tiles = ({ code }: { code: string }) => (
   <>
@@ -93,7 +95,7 @@ export function Party({ s, room, v }: In & { v: Voice }) {
 
 // ---- choosing a game ----
 /** A game's box, as on the shelf. Its art is our own file, bundled at build time. */
-const Cover = ({ g, note }: { g: Manifest; note: string }) => (
+const Cover = ({ g, note, votes }: { g: Manifest; note: string; votes?: ComponentChild }) => (
   <>
     <div class="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: g.art }} />
     {g.author && (
@@ -104,7 +106,10 @@ const Cover = ({ g, note }: { g: Manifest; note: string }) => (
     <div class="caption">
       <b>{g.info.name}</b>
       <span>{g.info.tagline}</span>
-      <small>{note}</small>
+      <small>
+        {note}
+        {votes}
+      </small>
     </div>
   </>
 );
@@ -114,6 +119,8 @@ export function Pick({ s, room }: In) {
   const host = mayChange({ s, room });
   const games = shelfOf(room);
   const others = games.filter(g => g.author);
+  const canVote = !host && !s.spectating && !!room.votes;
+  const othersCount = Object.values(room.votes ?? {}).filter(v => others.some(g => g.info.id === v)).length;
   const pick = (g: Manifest) => {
     void partOf(g)().catch(() => {});
     s.send({ t: 'pick', game: g.info.id, settings: picks(g.info).get() });
@@ -121,10 +128,23 @@ export function Pick({ s, room }: In) {
   const cover = (g: Manifest) => {
     const why = blocked(room, g.info);
     const turns = headcount(room) > g.info.players[1] ? ' · Take turns' : '';
+    const id = g.info.id;
+    const mine = room.votes?.[s.id] === id;
+    const voters = room.players.filter(p => room.votes?.[p.id] === id);
     // One that doesn't fit still opens, to read how to play and set it up.
     return (
-      <button key={g.info.id} class={why ? 'cover unfit' : 'cover'} disabled={!host} onClick={() => pick(g)}>
-        <Cover g={g} note={why || range(g.info.players) + turns} />
+      <button
+        key={id}
+        class={why ? 'cover unfit' : 'cover'}
+        disabled={!host && !canVote}
+        aria-pressed={canVote ? mine : undefined}
+        onClick={() => (host ? pick(g) : s.send({ t: 'vote', game: mine ? '' : id }))}
+      >
+        <Cover
+          g={g}
+          note={why || range(g.info.players) + turns}
+          votes={(canVote || voters.length > 0) && <Ballot voters={voters} />}
+        />
       </button>
     );
   };
@@ -133,12 +153,22 @@ export function Pick({ s, room }: In) {
       <h2 id="pickhead">
         {host ? 'Choose a game' : room.host ? `${hostName(room)} is choosing a game` : 'Waiting for the host to join'}
       </h2>
+      {room.votes && headcount(room) > 1 && (
+        <p id="votehint" role="status">
+          {canVote
+            ? room.votes[s.id]
+              ? 'Pick another game to change your vote, or the same one to undo it.'
+              : 'Vote for a game. Everyone can see your vote.'
+            : standings(games, room.votes)}
+        </p>
+      )}
       <div id="shelf">
         <div class="covers">{games.filter(g => !g.author).map(cover)}</div>
         {others.length > 0 && (
           <>
             <button id="othersfold" aria-expanded={open} aria-controls="others" onClick={() => setOpen(!open)}>
-              Games by others<span aria-hidden="true">{open ? '▴' : '▾'}</span>
+              Games by others{othersCount > 0 && ' · ' + voteCount(othersCount)}
+              <span aria-hidden="true">{open ? '▴' : '▾'}</span>
             </button>
             <div id="others" class="covers" hidden={!open}>
               {others.map(cover)}

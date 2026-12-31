@@ -67,6 +67,17 @@ export const shownPlayers = (players: Player[]): Person[] =>
     ...(asking && { asking }),
   }));
 
+/** Someone trusted with the call takes precedence even if they are briefly away. Persistent rooms wait for an admin. */
+export function successor(players: Player[], persistent: boolean) {
+  if (persistent) return players.find(p => p.connected && p.admin)?.id ?? 0;
+  const heir =
+    players.find(p => p.connected && p.trusted) ??
+    players.find(p => p.trusted) ??
+    players.find(p => p.connected) ??
+    players[0];
+  return heir?.id;
+}
+
 /** What Quick Play calls people, by color: it shows nobody's own name to strangers. */
 const QUICK_NAMES = ['Falcon', 'Otter', 'Gecko', 'Panda', 'Lynx', 'Toucan', 'Badger', 'Fox'];
 

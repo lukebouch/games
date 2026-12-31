@@ -31,7 +31,8 @@ import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
 import { Former } from './former.ts';
 import { helpable, supportOf } from './help.ts';
-import { restorePlayers, savePlayers, shownPlayers, welcome, type Player, type SavedRoom } from './player.ts';
+import type { Player, SavedRoom } from './player.ts';
+import { restorePlayers, savePlayers, shownPlayers, successor, welcome } from './player.ts';
 import { CANCELLED, MOST_REFUSED, REFUSED } from './limits.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 import { Reports } from './reports.ts';
@@ -87,6 +88,7 @@ export class Room {
   /** A visit can begin and end between samples. Names stay out of the daily server logs. */
   onPresence?: (player: Player, event: 'join' | 'return' | 'disconnect' | 'leave') => void;
 
+  private votes: Record<number, string> = {};
   private games: ServerGame[];
   /** Which of those are locked games that a game code opened here. */
   private unlocked: string[] = [];
@@ -306,6 +308,7 @@ export class Room {
       gone: forGood ? Infinity : 0,
       ...(forGood && { voice: 0, asking: undefined }),
     });
+    delete this.votes[p.id];
     if (this.seated.has(p.id)) this.match?.leave(p.id);
     if (!forGood) this.onPresence?.(p, 'disconnect');
     this.dirty = true;
@@ -347,6 +350,14 @@ export class Room {
     if (!more.length) return;
     this.games = [...this.games, ...more];
     this.unlocked = [...this.unlocked, ...more.map(g => g.info.id)];
+    this.dirty = true;
+  }
+
+  vote(p: Player, game: string) {
+    if (!this.host || this.phase !== 'pick' || this.runs(p) || !p.connected) return;
+    if ((this.votes[p.id] ?? '') === game || (game && !this.games.some(g => g.info.id === game))) return;
+    if (game) this.votes[p.id] = game;
+    else delete this.votes[p.id];
     this.dirty = true;
   }
 
@@ -401,6 +412,7 @@ export class Room {
   private begin() {
     const seats = this.playlist?.capacity ?? seatsFor(this.game!.info, this.settings);
     if (this.population < this.game!.info.players[0]) return;
+    this.votes = {};
     this.seated = new Set();
     this.former.clear();
     this.seats = seats;
@@ -480,6 +492,7 @@ export class Room {
     const q = this.players.find(q => q.id === id && q.connected);
     if (!q) return false;
     this.host = q.id;
+    delete this.votes[q.id];
     // Made host, and the host is always let into the call.
     if (q.asking) this.enter(q);
     this.dirty = true;
@@ -665,26 +678,13 @@ export class Room {
     this.dirty = true;
   }
 
-  /**
-   * The host keeps the role through a refresh; it passes on only once they are gone for good. Someone let into the call
-   * comes first, even if they are away a moment, so the role never goes to whoever else is there and with it the call.
-   */
+  /** The host keeps the role through a refresh. It passes on only once they are gone for good. */
   private passHost() {
-    const { players } = this;
-    if (this.playlist || players.some(p => p.id === this.host)) return;
-    if (this.keepOpenUntil !== undefined) {
-      const host = players.find(p => p.connected && p.admin)?.id ?? 0;
-      if (this.host !== host) this.dirty = true;
-      this.host = host;
-      return;
-    }
-    if (!players.length) return;
-    const heir =
-      players.find(p => p.connected && p.trusted) ??
-      players.find(p => p.trusted) ??
-      players.find(p => p.connected) ??
-      players[0];
-    this.host = heir.id;
+    if (this.playlist || this.players.some(p => p.id === this.host)) return;
+    const host = successor(this.players, this.keepOpenUntil !== undefined) ?? this.host;
+    if (this.host === host) return;
+    this.host = host;
+    delete this.votes[host];
     this.dirty = true;
   }
 
@@ -787,6 +787,7 @@ export class Room {
       music: this.music.cues,
       clock: this.music.now(),
       players: shownPlayers(this.players),
+      ...(this.phase === 'pick' && this.host && { votes: this.votes }),
       ...(this.match && { seated: [...this.seated] }),
       ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
       ...(!this.playlist && this.journal && { journal: this.journal }),

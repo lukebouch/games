@@ -1,4 +1,4 @@
-// A simulated thief, for tests and for trying out balance changes. People play better than this.
+// The raccoon in guard practice, also used to try out balance changes.
 import { steer } from './robot.ts';
 import type { NightMatch } from './match.ts';
 import type { Vec } from './map.ts';
@@ -12,7 +12,7 @@ const NERVE = 5; // how close it lets a guard who is looking its way come
 const STAY_POSED = 60; // turns it stays a statue at least
 const RUN_FOR = 50; // turns it keeps running
 
-/** Plays for one thief: call it with the match every so often. */
+/** Plays for one thief: uses the same one input per tick as a person. */
 export function robber(id: number) {
   const mind = new Robber(id);
   return (night: NightMatch) => mind.play(night);

@@ -13,6 +13,7 @@ import { tutorial } from './tutorial.ts';
 import { You } from './you.ts';
 import art from './art.svg';
 import { effect } from '../../shared/client/audio.ts';
+import { isRobot } from '../../kit/robots.ts';
 import { mmss } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 
@@ -47,11 +48,20 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   function hud(snap: Snap, now: number) {
     const { v, own } = snap;
     const playing = v.phase === 'play';
-    ctx.clock(playing ? `${mmss(v.left)} · ${own.delivered} of ${v.target} stolen` : '');
+    const crew = v.thieves.some(t => isRobot(t.id));
+    const tally = crew
+      ? `${own.delivered}/${v.target} stolen · ${v.thieves.filter(t => t.status === 'jailed').length}/${v.thieves.length} caught`
+      : `${own.delivered} of ${v.target} stolen`;
+    ctx.clock(playing ? `${mmss(v.left)} · ${tally}` : '');
     ctx.broadcast?.({
       phase: v.phase,
       title: `Guard view · ${own.delivered}/${v.target} stolen`,
-      rows: ctx.players().map(({ id, name, color }) => ({ id, name, color, stat: roleOf(v, id) })),
+      rows: [
+        ...ctx.players().map(({ id, name, color }) => ({ id, name, color, stat: roleOf(v, id) })),
+        ...v.thieves
+          .filter(t => isRobot(t.id))
+          .map(({ id, color }) => ({ id, color, name: nameOf(ctx, id), stat: roleOf(v, id) })),
+      ],
     });
     ctx.marks(new Map(ctx.players().map(p => [p.id, mark(v, p.id)])));
     labelTouch(snap);

@@ -37,7 +37,7 @@ import { el } from '../../kit/ui/dom.ts';
 const INK: Ink = { font: BODY, edge: '#0c0d1c', base: 'alphabetic' };
 const DELAY = 0.1; // how far in the past others are drawn
 const AHEAD = 0.1; // how long others keep walking past the newest view, when the next is late
-const GUARD = -1; // the guard's place among the gaits
+const GUARD = 0; // positive ids are people, negative ids are robot raccoons
 const RAYS = 70; // rays the beam is traced with
 const GLOW_RAYS = 64;
 

@@ -193,7 +193,8 @@ One badger guards a dark museum with a flashlight. Everyone else is a raccoon wh
 - Controller: sticks move and aim, A acts, X poses or works the lights, Y drops a decoy. Touch: thumbs and buttons.
 - Raccoons win by carrying enough loot out. The guard wins by locking up everyone at once or lasting until dawn. Grabbing real art stuns the guard.
 - The server sends the guard, and anyone watching, only what the light touches. Alarms and the loot count reach them late.
-- Choose **Night manager (co-op)** under Guard to play together as raccoons. Every player gets a seat on the same team. The robot also guards in solo practice and covers for a guard who leaves.
+- Choose **Night manager (co-op)** under Guard to play together as raccoons. Every player gets a seat on the same team. The robot also guards by default when you play alone and covers for a guard who leaves.
+- Choose **Guard practice** to play alone with the flashlight against three robot raccoons. With friends, the guard takes turns and robots fill the crew to three raccoons. Everyone gets to play, even when there are more than three raccoons.
 - Museums are one data file each. See [adding a museum](web/games/night-shift/maps/README.md). Rules and the host's options (`SETTINGS`) are in `web/games/night-shift/rules.ts`.
 
 ## Paintball

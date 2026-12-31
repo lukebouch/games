@@ -61,3 +61,35 @@ test('friends can all sneak past the night manager while a spectator watches fro
   expect(fan.last!.own.role).toBe('spectator');
   expect(fan.last!.own).not.toHaveProperty('me');
 });
+
+test('Guard practice gives a solo player the flashlight and a crew to spot on CCTV', async ({ visit }) => {
+  const guard = await visit('Sam', { hasTouch: true, isMobile: true, viewport: { width: 740, height: 360 } });
+  const code = await create(guard);
+  const fan = await visit('Lee');
+  await watch(fan, code);
+  await pick(guard, 'Night Shift');
+  await settings(guard);
+  await guard.page
+    .locator('#settings')
+    .getByLabel(/^Guard/)
+    .selectOption({ label: 'Guard practice' });
+  await start(guard, [guard, fan]);
+  await expect(guard.page.getByText(/The crew includes 3 robots/)).toBeVisible();
+  await told(guard, () => guard.last?.view.phase === 'play', 'the first patrol');
+  expect(guard.last!.own.role).toBe('guard');
+  expect(guard.last!.view.guard.id).toBe(guard.id);
+  await expect(guard.page.locator('#clock')).toContainText('0/3 caught');
+  expect(fan.last!.own.role).toBe('spectator');
+  // Thieves start in doorways. The cameras only see them once they reach a gallery.
+  const frames: NonNullable<typeof fan.last>[] = [];
+  fan.onView = s => {
+    if (s.view.guard.camera && s.own.seen.length === 3 && !frames.length) frames.push(s);
+  };
+  await guard.page.getByRole('button', { name: 'Check cameras' }).tap();
+  await told(fan, () => frames.length, 'the scan showed the whole crew');
+  const [{ own, view }] = frames;
+  const id = (p: { id: number }) => p.id;
+  expect(own.seen.map(id)).toEqual(view.thieves.map(id));
+  expect(own).not.toHaveProperty('jams');
+  expect(fan.inputs).toEqual([]);
+});

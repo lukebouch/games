@@ -98,6 +98,8 @@ export type GameContext = {
   openOptions: () => void;
 };
 export type GameScreen = {
+  /** A game can offer something to revisit from the result, for instance the drawings from this match. */
+  resultAction?: { label: string; open(): void };
   /** `view` and `own` come from this game's own match on the server. */
   view: (view: any, own: any) => void;
   /**

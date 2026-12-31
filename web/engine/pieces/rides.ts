@@ -190,6 +190,7 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
   const n = 16;
   for (const bob of [0, 1, -1])
     k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob, lit: true }, () => {
+      if (!bob) k.deco(1.3, 4.2, 1.3, gold, 0, 8.95, 0);
       for (let i = 0; i < n; i++) {
         const a = (TAU * i) / n;
         const c = i % 2 ? cherry : ivory;
@@ -200,7 +201,7 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
           });
         if (!bob) {
           box(3.64, 0.4, 9.1, gold, 4.55, 2);
-          box(0.13, 5.4, 0.13, gold, 7.5, 2.4);
+          box(0.13, 6.85, 0.13, gold, 7.5, 2.4);
           box(4.1, 1, 1.1, cherry, 9.55, 7.6);
           for (const dx of [-1.4, 0, 1.4]) box(0.31, 0.32, 0.3, gold, 10.14, 7.95, dx, true);
           // The cream panels overlap the red ones on both faces of the rotating canopy.

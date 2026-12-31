@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
-import { COLORS, type Person } from '../protocol.ts';
+import { COLORS, applies, optionsFor, seatsFor, type Person, type Settings } from '../protocol.ts';
 import { LobbyMessage } from './LobbyMessage.tsx';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
@@ -165,6 +165,29 @@ const GEAR =
   'a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09' +
   'a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06' +
   'A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z';
+
+/** Enough of this match's rules to see what you're joining without opening the gear. */
+function MatchRules({ g, now }: { g: Manifest; now: Settings }) {
+  const all = g.info.settings;
+  const keys = (g.highlights ?? Object.keys(all)).filter(k => all[k] && applies(all, now, k)).slice(0, 3);
+  if (!keys.length) return null;
+  return (
+    <dl id="matchrules" aria-label="Match settings" aria-live="polite" aria-atomic="true">
+      {keys.map(k => {
+        const option = optionsFor(all[k], now).find(([v]) => v === now[k]);
+        return (
+          option && (
+            <div key={k}>
+              <dt>{all[k].label}</dt>
+              <dd>{option[1]}</dd>
+            </div>
+          )
+        );
+      })}
+    </dl>
+  );
+}
+
 /**
  * Keyed by its game, so each one starts afresh. The page is about the game: its cover, what it is, and how to play.
  * Settings are in a dialog behind the gear, which everyone can open and only the host or an admin can change.
@@ -204,7 +227,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
         Back to games
       </button>
       <div id="chosen">
-        <Cover g={g} note={range(info.players)} />
+        <Cover g={g} note={range([info.players[0], seatsFor(info, room.settings)])} />
         <div id="play">
           <div id="go">
             {host && (
@@ -258,6 +281,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
             </p>
           )}
         </div>
+        <MatchRules g={g} now={room.settings} />
         <p id="about">{info.about}</p>
         <div id="more">
           <button id="learn" onClick={learn}>

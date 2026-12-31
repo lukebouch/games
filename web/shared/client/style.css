@@ -1501,6 +1501,21 @@ body:not([data-phase='setup']) #setup {
   width: 1.2em;
   height: 1.2em;
 }
+#matchrules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem clamp(1rem, 4cqw, 2.25rem);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#matchrules dt {
+  color: var(--sub);
+  font-size: 0.85rem;
+}
+#matchrules dd {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+}
 #about {
   margin: 0;
   max-width: 52ch;

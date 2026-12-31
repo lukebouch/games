@@ -51,6 +51,7 @@ export default {
   info,
   art,
   first,
+  highlights: ['mode', 'map', 'minutes', 'time'],
   showcase,
   load: async () => (await import('./client.ts')).paintball,
 } satisfies Manifest;

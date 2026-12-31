@@ -24,11 +24,16 @@ export class LapBook {
     this.saved = saved;
     this.best = saved.get();
   }
+  get bestMs() {
+    return this.best?.at(-1);
+  }
+  /** True exactly when this update replaces the best lap. */
   read(score: number, { since, last }: Rally, helped = 0) {
     const through = score % GATES.length;
     const finished = Math.floor(score / GATES.length);
     this.assisted = helped > finished;
-    if (score === this.seen) return;
+    if (score === this.seen) return false;
+    let improved = false;
     const next = score === this.seen + 1;
     this.seen = score;
     this.message = '';
@@ -50,6 +55,7 @@ export class LapBook {
         if (!this.best || ms < this.best[i]) {
           this.best = this.splits;
           this.saved.set(this.best);
+          improved = true;
           this.message = 'New best ' + lapTime(ms / 1000);
         }
       }
@@ -59,6 +65,7 @@ export class LapBook {
       this.start = since;
       this.splits = [];
     }
+    return improved;
   }
   line(time: number) {
     if (this.assisted) return 'Assisted lap';

@@ -14,12 +14,21 @@ import { changed } from '../../../kit/ui/dom.ts';
  * Kept before version 2, both were about pulling back to climb being usual, so they are let go and only the mouse is
  * kept.
  */
-type Prefs = { invert: boolean; mouse: boolean; pull: boolean };
-export const kept = preference<Prefs>('hung-out-to-dry:prefs', { invert: false, mouse: false, pull: false }, v => {
-  const p = (v ?? {}) as Partial<Prefs & { version: number }>;
-  const now = p.version === 2;
-  return { invert: now && p.invert === true, mouse: p.mouse === true, pull: now && p.pull === true };
-});
+type Prefs = { invert: boolean; mouse: boolean; pull: boolean; ghost: boolean };
+export const kept = preference<Prefs>(
+  'hung-out-to-dry:prefs',
+  { invert: false, mouse: false, pull: false, ghost: true },
+  v => {
+    const p = (v ?? {}) as Partial<Prefs & { version: number }>;
+    const now = p.version === 2;
+    return {
+      invert: now && p.invert === true,
+      mouse: p.mouse === true,
+      pull: now && p.pull === true,
+      ghost: p.ghost !== false,
+    };
+  },
+);
 type Ctx = Context<rules.Settings, rules.Input>;
 type Flying = {
   /** Whether there is a plane to steer or soon will be. */
@@ -101,7 +110,7 @@ export class Steer {
       mouse: () => this.swapMouse(),
     });
     takeKeysBack(canvas, ctx.signal, flying);
-    if (!ctx.spectating) ctx.options(this.options());
+    if (!ctx.spectating) ctx.options(this.options(ctx.settings.mode === rules.RALLY));
   }
   private set(prefs: Partial<Prefs>) {
     this.prefs = { ...this.prefs, ...prefs };
@@ -123,9 +132,14 @@ export class Steer {
     this.mouse.grab();
   }
   /** What there is in the settings dialog, under the game's name. */
-  private options(): Option[] {
+  private options(racing: boolean): Option[] {
     const swap = () => this.input.name('invert', 'keys');
     return [
+      this.toggle('ghost', {
+        label: 'Show my best lap',
+        title: 'A pale blue plane follows your fastest recorded lap. Only you see it.',
+        hidden: () => !racing,
+      }),
       this.toggle('mouse', {
         label: 'Mouse steers',
         title: 'The game holds the mouse while you fly. Esc lets go, and a click takes it again',

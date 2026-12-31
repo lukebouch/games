@@ -1,5 +1,5 @@
 // What only shows in a real browser with a graphics card: that the lobby gets the first match of Hung Out to Dry ready.
-import { create, drawn, endMatch, expect, pick, start, test, type Guest } from './kit.ts';
+import { create, drawn, endMatch, expect, pick, settings, start, test, told, type Guest } from './kit.ts';
 
 type Page = { shaders: number; contexts: WebGL2RenderingContext[] };
 /** Counts the shaders that are made, and keeps hold of whatever they are made for. */
@@ -62,6 +62,25 @@ test('Hung Out to Dry: a match needs no shader that the lobby didn’t make', as
   expect(await alive(g), 'it goes on with the lobby’s').toBe(before + 1);
   await endMatch(g);
 });
+test('Fjord Rally can draw a saved ghost with only the shaders made in the lobby', async ({ visit }) => {
+  const g = await visit();
+  const { made } = await waiting(g);
+  await settings(g);
+  await g.page.locator('#settings').getByLabel(/^Mode/).selectOption({ label: 'Fjord Rally' });
+  // A second plane flying toward the first gate, ten metres to our right.
+  await g.page.evaluate(() => {
+    const splits = Array.from({ length: 11 }, (_, i) => 5000 * (i + 1));
+    const path = Array.from({ length: 41 }, (_, i) => [100 * i, 12 + i * 0.6, 64, 521 - i * 4, -0.15, 0, 0, 1]);
+    localStorage.setItem('hd:fjord:best:1', JSON.stringify(splits));
+    localStorage.setItem('hd:fjord:ghost:1', JSON.stringify({ ms: 55000, path }));
+  });
+  await start(g);
+  await drawn(g);
+  await told(g, () => g.last?.view.players[0].score >= 1, 'through the first gate');
+  expect(await shaders(g)).toBe(made);
+  await endMatch(g);
+});
+
 test('Hung Out to Dry: what the lobby made is let go once the host picks another game', async ({ visit }) => {
   const g = await visit();
   const { before } = await waiting(g);

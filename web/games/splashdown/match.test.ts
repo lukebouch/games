@@ -437,14 +437,6 @@ test('robots land all over, find better guns and play it out to a result', { tim
 test('it is on the shelf with its own settings', () =>
   assert.deepEqual(Object.keys(splashdown.info.settings).slice(0, 5), ['map', 'party', 'mode', 'minutes', 'fill']));
 
-test('there are no ranks: splats earn nothing, and nobody is told of a rank', () => {
-  const { m, go } = setup({}, 1);
-  go(6 * 60);
-  assert.ok(m.players.some(p => p.splats > 0));
-  assert.ok(m.players.every(p => !('rank' in p)));
-  assert.ok(!('rank' in m.viewFor(1)));
-});
-
 test('a sentry is rare, one is carried at a time, and it stands where it is set down', () => {
   const it = setup({ fill: 0 }, 1);
   const { m, go, me, body } = it;

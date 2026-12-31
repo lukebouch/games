@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { getReady as GetReady } from './ahead.ts';
+import { seen } from './shaders.ts';
 import { save } from '../../kit/canvas/battery.ts';
 
 /** As much of a page as it looks at. */
@@ -13,9 +14,12 @@ let begun = 0;
 let dropped = 0;
 /** How many slices it takes. */
 let work = Infinity;
+/** Whether it throws. */
+let broken = false;
 const half = {
   async prepare(turn: () => Promise<boolean>) {
     begun++;
+    if (broken) throw new Error('no');
     while ((await turn()) && ++slices < work);
   },
   drop: () => void dropped++,
@@ -46,6 +50,7 @@ beforeEach(async () => {
   });
   mock.timers.enable({ apis: ['setTimeout'] });
   parallel = true;
+  broken = false;
   page.hidden = false;
   slices = begun = dropped = 0;
   work = Infinity;
@@ -145,6 +150,28 @@ test('it waits while nobody sees the page, or power is to be saved', async () =>
 });
 test('a browser that can’t compile beside the page is left alone', async () => {
   parallel = false;
+  void getReady(flight);
+  await pass(3000);
+  assert.equal(begun, 0);
+});
+test('a finished one isn’t held for ever, nor made again', async () => {
+  work = 5;
+  void getReady(flight);
+  await pass(110_000);
+  assert.equal(dropped, 0);
+  await pass(15_000);
+  void getReady(flight);
+  await pass(5000);
+  assert.deepEqual([begun, dropped], [1, 1]);
+});
+test('one that goes wrong is forgotten, and nobody hears of it', async () => {
+  broken = true;
+  await Promise.all([getReady(flight), pass(3000)]);
+  assert.deepEqual([begun, dropped], [1, 1]);
+});
+// Last, as it is remembered.
+test('nothing is got ready in a browser that has seen it', async () => {
+  seen();
   void getReady(flight);
   await pass(3000);
   assert.equal(begun, 0);

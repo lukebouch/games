@@ -5,6 +5,31 @@ import { PING } from './fight/messages.ts';
 import { COUNTDOWN } from './fight/numbers.ts';
 import { SIDES, SOLO } from './rules.ts';
 import { setup } from './testing.ts';
+import { read } from './wardrobe/wish.ts';
+
+test('pick a landing point across the island before jumping, even facing the other way', () => {
+  const { m, me, go } = setup({ party: SIDES, fill: 0 }, 4);
+  const friend = m.players.find(q => q.team === me.team && q !== me)!;
+  const mark = { a: 'mark', x: 250, z: 625 } as const;
+  assert.deepEqual(read({ ...mark, y: 500 }), mark);
+  assert.equal(read({ ...mark, z: 1001 }), null);
+  m.input(me.id, mark);
+  go(COUNTDOWN + 0.25);
+  assert.equal(m.viewFor(friend.id).ping, undefined);
+  m.input(me.id, mark);
+  const spot = m.viewFor(friend.id).ping!;
+  assert.ok(spot);
+  assert.ok(Math.abs(spot.p[0] + m.world.w / 4) < 0.002);
+  assert.ok(Math.abs(spot.p[2] - m.world.d / 8) < 0.002);
+  assert.ok(spot.p[1] < m.world.ceiling);
+  assert.equal(m.viewFor(SPECTATOR).ping, undefined);
+  for (const q of m.players.filter(q => q.team !== me.team)) assert.equal(m.viewFor(q.id).ping, undefined);
+  m.input(me.id, { ...mark, x: 500 });
+  assert.deepEqual(m.viewFor(friend.id).ping, spot);
+  go(1.2);
+  m.input(me.id, mark);
+  assert.equal(m.viewFor(friend.id).ping, undefined);
+});
 
 test('from the plane a landing ping reaches the island and stays put as the plane moves', () => {
   const { m, me, go, body } = setup({ party: SIDES, fill: 0 }, 4);
@@ -37,6 +62,7 @@ test('from the plane a landing ping reaches the island and stays put as the plan
 test('nobody can call out a spot in solo play', () => {
   const { m, go } = setup({ party: SOLO, fill: 0 }, 2);
   go(COUNTDOWN + 1);
+  m.input(1, { a: 'mark', x: 500, z: 500 });
   go(TICK, { b: PING });
   assert.equal(m.viewFor(1).ping, undefined);
   assert.equal(m.viewFor(2).ping, undefined);

@@ -2,10 +2,54 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SPECTATOR } from '../../shared/protocol.ts';
 import { PING } from './protocol.ts';
+import { read } from './wire.ts';
 import { FREE_FOR_ALL, ticks } from './rules.ts';
 import { field, idsOf, setup } from './testing/match.ts';
 
 const ping = { b: PING, yaw: 0, pitch: -Math.PI / 4 };
+
+test('the field map takes points on the field and leaves height up to the match', () => {
+  const corner = { a: 'mark', x: 0, z: 1000 };
+  assert.deepEqual(read({ ...corner, y: 100, team: 2 }), corner);
+  for (const n of [-1, 1001, 0.1, NaN, Infinity, '0', null, undefined]) {
+    assert.equal(read({ ...corner, x: n }), null);
+    assert.equal(read({ ...corner, z: n }), null);
+  }
+});
+
+test('a map mark is private to that side and shares a cooldown with a call down the sights', () => {
+  const { m, input, go, put } = setup(4);
+  const [a, b] = idsOf(m, 0);
+  const [c] = idsOf(m, 1);
+  put(c, 16, -14);
+  const mark = { a: 'mark', x: 750, z: 250 };
+  input(a, mark);
+  const spot = m.viewFor(b).ping;
+  assert.deepEqual(spot, { by: a, at: m.ticks, p: [16, 0, -14] });
+  for (const id of [c, SPECTATOR]) assert.equal(m.viewFor(id).ping, undefined);
+  input(b, { ...mark, x: 500 });
+  go({ [a]: ping });
+  assert.deepEqual(m.viewFor(b).ping, spot);
+  go({}, ticks(1));
+  input(a, mark);
+  assert.equal(m.viewFor(b).ping, undefined);
+});
+
+test('a call on the map needs a live player on a side in play', () => {
+  const mark = { a: 'mark', x: 500, z: 500 };
+  const queued = setup(2, {}, field(), false);
+  queued.input(1, mark);
+  while (queued.m.phase.is('ready')) queued.go();
+  assert.equal(queued.m.viewFor(1).ping, undefined);
+  const solo = setup(2, { mode: FREE_FOR_ALL });
+  solo.input(1, mark);
+  assert.equal(solo.m.viewFor(1).ping, undefined);
+  const game = setup(4);
+  const [a, b] = idsOf(game.m, 0);
+  game.m.find(a)!.alive = false;
+  game.input(a, mark);
+  assert.equal(game.m.viewFor(b).ping, undefined);
+});
 
 test('a team ping lands where that press aimed and only goes to that side, never the public view', () => {
   const { m, go, put } = setup(4);

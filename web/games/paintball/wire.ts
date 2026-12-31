@@ -1,10 +1,12 @@
 // What browsers send, read by the server alone. The Inbox checks each packed control, so that one bad one doesn't lose
 // the rest.
+import { MARK } from '../../engine/match/pings.ts';
 import { ORDERS } from './protocol.ts';
 import * as V from '../../kit/validate.ts';
 import { SET_RANKS } from './rules.ts';
 
 const MESSAGES = {
+  mark: MARK,
   order: { order: V.oneOf(ORDERS) },
   /**
    * Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on

@@ -13,6 +13,8 @@
 .team-ping > div {
   position: absolute;
   bottom: 36px;
+  left: var(--tag-x, 0px);
+  box-sizing: border-box;
   translate: -50% 0;
   display: flex;
   gap: 6px;

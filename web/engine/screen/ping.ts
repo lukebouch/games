@@ -1,5 +1,6 @@
 // One call on your side, on the ground where it was made, or pointing the way back to it.
-import { clamp } from '../../kit/math.ts';
+import { device } from '../../kit/input/device.ts';
+import { pinOnScreen } from './pin-position.ts';
 import { el, show, text } from '../../kit/ui/dom.ts';
 import type { Ping } from '../match/events.ts';
 import type { Eyes } from './eyes.ts';
@@ -34,10 +35,8 @@ export class TeamPing {
       at.x = dx * Math.cos(cam.yaw) - dz * Math.sin(cam.yaw) >= 0 ? w : 0;
       at.y = h * 0.55;
     }
-    // Room for the name above its pin, the score above that and the loadout below.
-    const pad = Math.min(70, w / 3);
-    const sx = clamp(at.x, pad, w - pad);
-    const sy = clamp(at.y, Math.min(116, h * 0.38), h - Math.min(86, h * 0.27));
+    const { sx, sy, shift } = pinOnScreen(at.x, at.y, w, h, device() === 'touch');
+    marker.style.setProperty('--tag-x', Math.round(shift) + 'px');
     const edge = sx !== at.x || sy !== at.y;
     marker.classList.toggle('edge', edge);
     this.pin.style.rotate = edge ? `${Math.atan2(at.y - sy, at.x - sx)}rad` : '';

@@ -185,7 +185,7 @@ class Tallies<T>(zero): Map<number, T>   of(id): T              // totals, made 
 
 ### `kit/spare.ts`
 
-`spare.left` is how many milliseconds of this tick are left for slow work, shared by every room on a thread. Do such work in slices, take no longer than that, and subtract what it took. `engine/nav/guide.ts` is the example.
+`spare.left` is how many milliseconds of this tick are left for slow work, shared by every room on a thread. Do such work in slices, take no longer than that, and call `spend(ms)` with what it took. `engine/nav/guide.ts` is the example.
 
 ### `kit/audio`
 

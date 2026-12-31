@@ -29,6 +29,7 @@ import {
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
+import { spare } from '../../kit/spare.ts';
 import { Former } from './former.ts';
 import { helpable, supportOf } from './help.ts';
 import { restorePlayers, savePlayers, shownPlayers, welcome, type Player, type SavedRoom } from './player.ts';
@@ -698,9 +699,9 @@ export class Room {
   }
 
   private tickMatch() {
-    const before = this.onSimulation ? performance.now() : 0;
+    const before = this.onSimulation ? performance.now() - spare.used : 0;
     this.match!.tick();
-    this.onSimulation?.(performance.now() - before);
+    this.onSimulation?.(performance.now() - spare.used - before);
     if (!this.match!.result) return;
     this.finished = this.ticks;
     this.phase = 'ended';

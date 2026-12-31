@@ -1,6 +1,6 @@
 // What robots share about a map: the ways about it, and where on it they can be sent. Slow to work out, so a match does
 // it in slices.
-import { spare } from '../../kit/spare.ts';
+import { spare, spend } from '../../kit/spare.ts';
 import { HALF, TALL } from '../numbers.ts';
 import { overlaps, type World } from '../world.ts';
 import { navSteps } from './build.ts';
@@ -42,12 +42,9 @@ function* guideSteps(w: World): Generator<void, Guide> {
 // Worlds live for the life of the server. Keep builds alive between lobby ticks,
 // but let the last match holding a guide release it when it ends.
 const guides = new WeakMap<World, WeakRef<Guide>>();
-/** What a room wants a guide for: a match that may start, one in its countdown, or one whose robots stand about. */
-const NEEDS = ['later', 'soon', 'now'] as const;
-export type Need = (typeof NEEDS)[number];
 /**
- * A guide being made, or just asked for. It was last asked for at `last`, and at `asked` by rooms that gave time for it,
- * by what they need it for. One that can't be made is `broken`, with why.
+ * A guide being made, or just asked for, at `last`. Robots need it in `due` ticks, as the room that needs it soonest said
+ * at `said`. One that can't be made is `broken`, with why.
  */
 type Job = {
   w: World;
@@ -57,7 +54,8 @@ type Job = {
   last: number;
   /** When a lobby last gave time for it. */
   lobby: number;
-  asked: Partial<Record<Need, number>>;
+  due: number;
+  said: number;
 };
 const jobs = new Map<World, Job>();
 /** How long, in milliseconds, one is kept that nobody asks for, and how soon it is no longer worked on. */
@@ -65,6 +63,8 @@ const FORGET = 1000;
 const RECENT = 50;
 /** How long after one lobby has given time for a guide others that wait for it give none. */
 const REST = 10;
+/** Ticks between guides due as good as together. Those asked for already this tick are one nearer than the others. */
+const TOGETHER = 3;
 
 let forgetting: NodeJS.Timeout | undefined;
 /** Lets go of those nobody has asked for in a while, and looks again later as long as there are any. */
@@ -79,22 +79,17 @@ function forget() {
   forgetting?.unref();
 }
 
-/** How much a guide is needed, by its place in NEEDS, or -1 once no room asks for it any more. */
-const needOf = ({ asked }: Job, now: number) => NEEDS.findLastIndex(n => now - (asked[n] ?? -Infinity) < RECENT);
 const sizeOf = ({ w }: Job) => w.w * w.d;
 /**
- * The guide to work on: the one needed most, and of those the one to the smallest map. Made one after another rather
- * than side by side, most are ready sooner and none later.
+ * The guide to work on: the one due soonest, and of those due together the one to the smallest map. Made one after another
+ * rather than side by side, most are ready sooner and none later.
  */
 function nextJob(now: number): Job | undefined {
+  const wanted = [...jobs.values()].filter(j => j.steps && now - j.said < RECENT);
+  const soonest = Math.min(...wanted.map(j => j.due));
   let next: Job | undefined;
-  let most = 0;
-  for (const job of jobs.values()) {
-    if (!job.steps) continue;
-    const need = needOf(job, now);
-    if (need < most || (need === most && next && sizeOf(next) <= sizeOf(job))) continue;
-    next = job;
-    most = need;
+  for (const job of wanted) {
+    if (job.due <= soonest + TOGETHER && (!next || sizeOf(job) < sizeOf(next))) next = job;
   }
   return next;
 }
@@ -112,34 +107,44 @@ function workOn(job: Job) {
 }
 
 /** Works on guides for up to `ms` of what is left of the tick's, or until `job` is finished. */
-function giveTime(job: Job, ms: number, need: Need, start: number) {
-  job.asked[need] = start;
-  if (need === 'later') {
+function giveTime(job: Job, ms: number, due: number, start: number) {
+  // Another room may need it sooner, for as long as it goes on asking.
+  if (due <= job.due || start - job.said >= RECENT) {
+    job.due = due;
+    job.said = start;
+  }
+  if (due === Infinity) {
     if (start - job.lobby < REST) return;
     job.lobby = start;
   }
   const end = start + Math.min(ms, spare.left);
   let now = start;
-  for (; job.steps && now < end; now = performance.now()) workOn(nextJob(start)!);
-  spare.left -= now - start;
+  let next: Job | undefined;
+  for (; job.steps && now < end; now = performance.now()) {
+    if (!next?.steps) next = nextJob(start)!;
+    workOn(next);
+  }
+  spend(now - start);
 }
 
 /**
  * The guide to a map, made once for every room. Null until it is finished, and until then whoever asks gives up to `ms`
- * of what the tick can spare to whichever guide is needed most, which may be another room's.
+ * of what the tick can spare to whichever guide is due soonest, which may be another room's. Robots need this one in
+ * `due` ticks, if a match has started.
  */
-export function guideOf(w: World, ms: number, need: Need = 'later'): Guide | null {
-  if (w.under) return guideOver(w, w.under, ms, need);
+export function guideOf(w: World, ms: number, due = Infinity): Guide | null {
+  if (w.under) return guideOver(w, w.under, ms, due);
   const start = performance.now();
   let job = jobs.get(w);
   if (!job) {
     const done = guides.get(w)?.deref() ?? null;
-    job = { w, steps: done ? null : guideSteps(w), done, last: start, lobby: -Infinity, asked: {} };
+    const never = -Infinity;
+    job = { w, steps: done ? null : guideSteps(w), done, last: start, lobby: never, due, said: never };
     jobs.set(w, job);
     forget();
   }
   job.last = start;
-  if (ms > 0) giveTime(job, ms, need, start);
+  if (ms > 0) giveTime(job, ms, due, start);
   if (job.broken) throw job.broken.why;
   return job.done;
 }
@@ -147,10 +152,10 @@ export function guideOf(w: World, ms: number, need: Need = 'later'): Guide | nul
 // ---- A map with more on it for one match
 
 const overs = new WeakMap<World, Guide>();
-function guideOver(w: World, map: World, ms: number, need: Need): Guide | null {
+function guideOver(w: World, map: World, ms: number, due: number): Guide | null {
   const made = overs.get(w);
   if (made) return made;
-  const guide = guideOf(map, ms, need);
+  const guide = guideOf(map, ms, due);
   if (!guide) return null;
   const over = builtOver(w, guide);
   overs.set(w, over);

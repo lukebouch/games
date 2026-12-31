@@ -1,9 +1,9 @@
 import { mock, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { renewSpare, spare } from '../../kit/spare.ts';
+import { spare, startTick } from '../../kit/spare.ts';
 import { Kit } from '../kit.ts';
 import type { World } from '../world.ts';
-import { guideOf, type Need } from './guide.ts';
+import { guideOf } from './guide.ts';
 
 /** Milliseconds between ticks here. */
 const TICK = 17;
@@ -23,12 +23,14 @@ function clock(t: TestContext) {
     mock.restoreAll();
   });
   let ticks = 0;
-  /** Each room asks once. Gives back how long that took them all. */
-  const tick = (rooms: (() => unknown)[]) => {
+  /** Each room asks once, after what else they do, which takes `busy`. Gives back how long the tick was. */
+  const tick = (rooms: (() => unknown)[], busy = 0) => {
     now = Math.ceil(now / TICK) * TICK;
     const from = now;
-    renewSpare();
+    const endTick = startTick();
+    now += busy;
     for (const ask of rooms) ask();
+    endTick();
     ticks++;
     return now - from;
   };
@@ -41,13 +43,15 @@ const field = (size: number): World => {
   k.spawn(0, 4 - size / 2, 4 - size / 2);
   return k.done();
 };
-/** A room that asks for a guide until it has it, which was in tick `ready`. */
-function room(c: ReturnType<typeof clock>, w: World, need: Need, ms = need === 'later' ? 2 : 10) {
+const COUNTDOWN = 180;
+/** A room in its lobby, with nothing due, or `due` ticks from the end of its countdown. Its guide came in tick `ready`. */
+function room(c: ReturnType<typeof clock>, w: World, due = COUNTDOWN) {
+  const from = c.count();
   const r = {
     ready: 0,
-    need,
     ask: () => {
-      if (!r.ready && guideOf(w, ms, r.need)) r.ready = c.count() + 1;
+      const left = Math.max(0, due - (c.count() - from));
+      if (!r.ready && guideOf(w, due === Infinity ? 2 : 10, left)) r.ready = c.count() + 1;
     },
   };
   return r;
@@ -61,19 +65,19 @@ function run(c: ReturnType<typeof clock>, rooms: Room[], each: (ms: number) => v
   return rooms.map(r => r.ready);
 }
 
-test('rooms that learn maps at once hold up a tick no longer than one does, whichever asks first', t => {
+test('rooms that learn maps at once share what a tick can spare, whichever asks first', t => {
   const c = clock(t);
   const sizes = [60, 36, 72, 48, 54, 42];
   const most = (rooms: Room[]) => {
     let worst = 0;
     const ready = run(c, rooms, ms => (worst = Math.max(worst, ms)));
     // Each looks at the clock a few times, besides.
-    assert.ok(worst < 10 + rooms.length, `${worst} ms`);
+    assert.ok(worst < 14 + rooms.length, `${worst} ms`);
     return ready;
   };
-  const forward = most(sizes.map(s => room(c, field(s), 'soon')));
+  const forward = most(sizes.map(s => room(c, field(s))));
   const from = c.count();
-  const back = most(sizes.toReversed().map(s => room(c, field(s), 'soon')));
+  const back = most(sizes.toReversed().map(s => room(c, field(s))));
   // The smallest first, and as soon in either order.
   const order = [1, 5, 3, 4, 0, 2];
   for (let i = 1; i < order.length; i++) assert.ok(forward[order[i - 1]] <= forward[order[i]], String(forward));
@@ -82,24 +86,60 @@ test('rooms that learn maps at once hold up a tick no longer than one does, whic
   }
 });
 
+test('there is less of a tick for it where the rooms are busy, but never less than for one room', t => {
+  const c = clock(t);
+  const rooms = [room(c, field(500)), room(c, field(510))];
+  const asks = rooms.map(r => r.ask);
+  for (const [busy, work] of [
+    [0, 14],
+    [2, 12],
+    [6, 10],
+    [30, 10],
+    [0, 14],
+  ]) {
+    // It goes by the ticks before.
+    for (let i = 0; i < 3; i++) c.tick(asks, busy);
+    const { used } = spare;
+    c.tick(asks, busy);
+    const took = spare.used - used;
+    assert.ok(Math.abs(took - work) < 1, `${took} ms beside ${busy}`);
+  }
+  assert.ok(rooms.every(r => !r.ready));
+});
+
+test('a large map gets its guide before the countdown ends, though smaller ones keep coming', t => {
+  const c = clock(t);
+  // It takes about a third of the countdown alone, and all of them together a little longer than it.
+  const large = room(c, field(600));
+  const rooms = [large];
+  for (let i = 0; i < 8; i++) {
+    for (let k = 0; k < 10; k++) c.tick(rooms.map(r => r.ask));
+    rooms.push(room(c, field(300 + i * 2)));
+  }
+  const small = rooms.slice(1);
+  run(c, rooms);
+  assert.ok(large.ready < COUNTDOWN, `in tick ${large.ready}`);
+  for (const r of small) assert.ok(r.ready > large.ready);
+});
+
 test('one room alone, and many on one map, wait no longer than its guide takes', t => {
   const c = clock(t);
-  const [alone] = run(c, [room(c, field(200), 'soon')]);
+  const [alone] = run(c, [room(c, field(200))]);
   assert.ok(alone > 10, `only ${alone} ticks`);
   const from = c.count();
   const w = field(200);
   const many = run(
     c,
-    Array.from({ length: 10 }, () => room(c, w, 'soon')),
+    Array.from({ length: 10 }, () => room(c, w)),
   );
   for (const at of many) assert.ok(at - from <= alone + 1, `${at - from} ticks, and ${alone} alone`);
 });
 
 test('lobbies give way to a match that starts, and that to one whose robots stand about', t => {
   const c = clock(t);
-  const lobbies = [30, 32, 34, 36, 38, 40].map(s => room(c, field(s), 'later'));
-  const starting = room(c, field(66), 'soon');
-  const playing = room(c, field(72), 'now');
+  const lobbies = [30, 32, 34, 36, 38, 40].map(s => room(c, field(s), Infinity));
+  const starting = room(c, field(66));
+  const playing = room(c, field(72), 0);
   run(c, [...lobbies, starting, playing]);
   assert.ok(playing.ready < starting.ready);
   for (const l of lobbies) assert.ok(starting.ready <= l.ready, `${starting.ready} after ${l.ready}`);
@@ -110,21 +150,22 @@ test('lobbies that wait for the same map give no more of a tick to it than one',
   const w = field(48);
   run(
     c,
-    Array.from({ length: 8 }, () => room(c, w, 'later')),
+    Array.from({ length: 8 }, () => room(c, w, Infinity)),
     ms => assert.ok(ms < 2 + 8 * 0.5, `${ms} ms`),
   );
 });
 
 test('a room that closes leaves its map, and the others get theirs', t => {
   const c = clock(t);
-  const small = room(c, field(200), 'soon');
-  const large = room(c, field(210), 'soon');
+  // Nothing is needed sooner than the guide to the one that closes.
+  const small = room(c, field(200), 0);
+  const large = room(c, field(210));
   c.tick([small.ask, large.ask]);
   assert.ok(!small.ready);
   const closed = c.count();
   run(c, [large]);
   const before = c.count();
-  const again = room(c, field(210), 'soon');
+  const again = room(c, field(210));
   run(c, [again]);
   // Only a few ticks went on the one nobody asks for any more.
   assert.ok(large.ready - closed <= again.ready - before + 5);
@@ -135,16 +176,16 @@ test('a map that has no guide breaks only the rooms on it', t => {
   const good = field(48);
   const bad = { ...field(36), spawns: null as never };
   let broke = 0;
-  const other = room(c, good, 'soon');
+  const other = room(c, good);
   const broken = () => {
     try {
-      guideOf(bad, 10, 'soon');
+      guideOf(bad, 10, COUNTDOWN);
     } catch {
       broke++;
     }
   };
   // It is the smaller one, so the other room works on it.
-  run(c, [other, { ready: 1, need: 'soon', ask: broken }]);
+  run(c, [other, { ready: 1, ask: broken }]);
   assert.ok(other.ready);
   assert.ok(broke > 0);
 });

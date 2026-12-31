@@ -218,7 +218,7 @@ export abstract class Crew<P extends Someone, R extends Member<P>> {
     const { m } = this;
     if (!this.ground) {
       // Not learnt before the countdown, the map is learnt in bigger pieces from then on.
-      const guide = guideOf(m.world, GUIDE, m.phase.is('ready') ? 'soon' : 'now');
+      const guide = guideOf(m.world, GUIDE, m.phase.is('ready') ? m.phase.left : 0);
       if (guide) {
         this.ground = this.groundOf(guide);
         this.search = new Search(guide, m.world);

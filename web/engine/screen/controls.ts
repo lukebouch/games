@@ -13,6 +13,7 @@ import { clamp } from '../../kit/math.ts';
 import { DROP, FIRE, RELOAD, USE, ZOOM } from './bits.ts';
 import { heldOf } from './keys.ts';
 import { MouseCatch } from './mouse-catch.ts';
+import type { MapCall } from './map-call.ts';
 import { SENS, within, type LookPrefs } from './prefs.ts';
 
 /** How far a pixel of the mouse turns the view, in radians, and how many of those a finger's is worth. */
@@ -59,6 +60,8 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   prefs: Prefs;
   /** In play on a team, able to point something out. */
   canPing = false;
+  /** While looking at the full map a held ping steers a marker until released. */
+  mapCall?: MapCall;
   ping() {
     if (this.canPing && this.active) this.tapped.add('ping');
   }
@@ -248,8 +251,9 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
         if (e.button === 0) {
           this.mouse = this.clicked = true;
           if (this.locked) e.preventDefault();
-        } else if (e.button === 1 && this.canPing && this.active) {
-          this.ping();
+        } else if (e.button === 1 && (this.canPing || this.mapCall?.ready) && this.active) {
+          if (this.mapCall?.ready) this.mapCall.start('mouse');
+          else this.ping();
           e.preventDefault();
         } else if (e.button === 2) {
           this.sighting = this.sighted = true;
@@ -262,6 +266,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
       'mouseup',
       e => {
         if (e.button === 0) this.mouse = false;
+        else if (e.button === 1) this.mapCall?.finish('mouse');
         else if (e.button === 2) this.sighting = false;
       },
       { signal },
@@ -323,9 +328,16 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
           return;
         }
         if (this.keyDown(e)) return;
-        if (e.code === 'KeyP' && this.canPing && this.active) {
+        if (this.mapCall?.key(e.code)) {
           e.preventDefault();
-          if (!e.repeat) this.ping();
+          return;
+        }
+        if (e.code === 'KeyP' && (this.canPing || this.mapCall?.ready) && this.active) {
+          e.preventDefault();
+          if (!e.repeat) {
+            if (this.mapCall?.ready) this.mapCall.start('keys');
+            else this.ping();
+          }
           return;
         }
         const name = this.keyNames[e.code];
@@ -340,6 +352,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     addEventListener(
       'keyup',
       e => {
+        if (e.code === 'KeyP') this.mapCall?.finish('keys');
         this.keys.delete(e.code);
         this.keyUp(e.code);
       },
@@ -399,6 +412,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     this.changed();
   }
   release() {
+    this.mapCall?.cancel();
     this.keys.clear();
     this.lower();
     this.scores = this.ducked = false;
@@ -427,10 +441,12 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   }
   /** Puts the map up, or takes it down. */
   turnMap() {
+    this.mapCall?.cancel();
     this.set({ map: !this.prefs.map } as Partial<Prefs>);
   }
   private turn(x: number, y: number) {
     if (!this.active || this.steered(x, y)) return;
+    if (this.mapCall?.move(x * this.prefs.sens, y * this.prefs.sens)) return;
     if (this.targeting) {
       this.nudge.x += x * this.prefs.sens;
       this.nudge.y += y * this.prefs.sens;
@@ -454,6 +470,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     const pad = this.pad();
     const steers = this.steers(pad);
     if (pad) this.fromPad(r, pad, steers ? 0 : dt);
+    else if (this.mapCall?.source === 'pad') this.mapCall.cancel();
     this.fromTouch(r);
     if (steers) {
       r.b &= ~(FIRE | PING);
@@ -500,6 +517,10 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
       r.side = pad.left.x;
       r.fwd = -pad.left.y;
     }
+    if (this.mapCall?.ready && this.active && dt) {
+      if (pad.hit('L3')) this.mapCall.start('pad');
+      if (!pad.held('L3')) this.mapCall.finish('pad');
+    } else if (this.canPing && pad.hit('L3')) r.b |= PING;
     if (this.active && dt) this.lookWithStick(pad.right, dt);
     r.b |=
       (pad.held('A') ? JUMP : 0) |
@@ -508,7 +529,6 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
       (pad.held('X') ? RELOAD : 0);
     if (pad.held('Y')) this.scores = true;
     if (this.active) r.sight ||= pad.held('LT');
-    if (this.canPing && pad.hit('L3')) r.b |= PING;
     this.readPad(r, pad);
     if (this.active) {
       if (pad.hit('down')) this.turnView();
@@ -522,9 +542,11 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   private lookWithStick(right: { x: number; y: number }, dt: number) {
     const far = Math.hypot(right.x, right.y);
     if (far <= 0) return;
+    const step = far * STICK_SPOT * this.prefs.sens * dt;
+    if (this.mapCall?.move(right.x * step, right.y * step)) return;
     if (this.targeting) {
-      this.nudge.x += right.x * far * STICK_SPOT * this.prefs.sens * dt;
-      this.nudge.y += right.y * far * STICK_SPOT * this.prefs.sens * dt;
+      this.nudge.x += right.x * step;
+      this.nudge.y += right.y * step;
       return;
     }
     const s = far * STICK * this.prefs.sens * this.scale * this.drag * dt;

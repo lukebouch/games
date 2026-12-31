@@ -47,3 +47,40 @@ test('Paintball teammates can point a spot out to each other with a tap, keys or
   expect(host.last!.own.ping).toBeUndefined();
   expect(host.last!.view.tick - at).toBeLessThan(360); // It was taken down before it could expire.
 });
+
+test('aim a Paintball ping on the map with the keys or right stick, or close it to cancel', async ({ visit }) => {
+  test.slow();
+  const host = await visit('Yuri', { pad: true });
+  await create(host);
+  await pick(host, 'Paintball');
+  await start(host);
+  const { page } = host;
+  await page.locator('.pb-menu .go').first().click();
+  await told(host, () => host.last?.view.phase === 'play', 'in play');
+  const field = page.locator('.map-call');
+  const target = field.locator('i');
+  await page.keyboard.press('KeyY');
+  await expect(field).toBeVisible();
+  await page.keyboard.down('KeyP');
+  await expect(target).toBeVisible();
+  await page.keyboard.press('KeyY');
+  await expect(target).toBeHidden();
+  await page.keyboard.up('KeyP');
+  await page.keyboard.press('KeyY');
+  await expect(field).toBeVisible();
+  expect(host.last!.own.ping).toBeUndefined();
+  await page.keyboard.down('KeyP');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('KeyP');
+  await told(host, () => host.last?.own.ping, 'a mark right of centre');
+  const { at, p } = host.last!.own.ping;
+  expect(p[0]).toBeGreaterThan(0);
+  expect(p[2]).toBe(0);
+  await told(host, () => host.last?.view.tick > at + 60, 'ready to mark again');
+  await page.evaluate(() => (window as any).fakePad.set([0, 0, -1, 0], [10]));
+  await expect(target).toBeVisible();
+  await expect.poll(async () => target.evaluate(e => parseFloat(e.style.left))).toBeLessThan(40);
+  await page.evaluate(() => (window as any).fakePad.set([0, 0, 0, 0], []));
+  await told(host, () => host.last?.own.ping?.at > at, 'a mark left of centre');
+  expect(host.last!.own.ping.p[0]).toBeLessThan(0);
+});

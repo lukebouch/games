@@ -164,6 +164,7 @@ export const tutorial = (s: Settings): Tutorial => ({
     },
   ],
   tips: [
+    'Open the map with [M], View or Bag → Map. The arrow points the way you face. Check both the prison and town.',
     'Open your inventory ([E], Y or Bag). Choose an item, then a slot, to move it onto your hotbar.',
     'A wooden pickaxe can’t mine iron, and it is slow. Save up for the stone one.',
     'Your inventory can fill up: sell something, and whatever is smelting waits for room.',

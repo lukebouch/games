@@ -50,6 +50,14 @@ export const BUILDINGS: readonly { x0: number; y0: number; x1: number; y1: numbe
   { x0: 10, y0: -50, x1: 18, y1: -42, name: '', color: '#8a7a5a' },
   { x0: 24, y0: -54, x1: 32, y1: -46, name: '', color: '#6a8a5a' },
 ];
+/** Streets in town, as left, top, right and bottom. */
+export const STREETS = [
+  [4.4, -15, 57.6, -11],
+  [22, TOP + 0.4, 26, -15],
+  [33, TOP + 0.4, 37, -15],
+  [4.4, -34, 57.6, -30],
+  [4.4, TOP + 0.4, 57.6, -58],
+] as const;
 /** The getaway car, parked by the highway out of town. */
 export const CAR = { x0: 9.5, y0: -57.2, x1: 14.5, y1: -54.8 };
 /** Police walk these rounds in town. */

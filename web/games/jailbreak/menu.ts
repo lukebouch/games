@@ -16,7 +16,8 @@ import {
   type Offer,
   type Slot,
 } from './items.ts';
-import { NPCS } from './level.ts';
+import { floorPlan, type Position } from './plan.ts';
+import { NPCS, outside } from './level.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { nextSpot, reachable } from '../../kit/input/focus.ts';
 import { mount } from '../../kit/ui/mount.ts';
@@ -25,6 +26,7 @@ import { Button, Fragment, h } from '../../kit/ui/parts.ts';
 /** What someone has to look through and trade with. */
 type Carried = { money: number; inv: Slot[]; armor: number };
 type Panel = Carried & { menu: 'bag' | 'shop'; shop: number; picked: number; device: string };
+type MapPanel = { menu: 'map'; device: string; town: boolean; position: Position };
 type Surroundings = {
   stage: HTMLElement;
   signal: AbortSignal;
@@ -32,6 +34,7 @@ type Surroundings = {
   pay: number;
   /** What you carry, once that is known. */
   carried: () => Carried | null;
+  position: () => Position | undefined;
   /** It has just been opened or closed. */
   turned: () => void;
   /** It was closed by its button. */
@@ -44,7 +47,8 @@ const picture = (k: number) => h('img', { src: icon(k), alt: '', draggable: fals
 const small = (words: string) => h('p', { class: 'ld-sub' }, words);
 
 export class Menu {
-  open: 'bag' | 'shop' | null = null;
+  open: 'bag' | 'shop' | 'map' | null = null;
+  private town = false;
   /** Whose shop it is, by their place in NPCS. */
   private npc = -1;
   /** Inventory slots, or -1: chosen to be moved, being dragged, and under the mouse. */
@@ -58,9 +62,26 @@ export class Menu {
 
   constructor(at: Surroundings) {
     this.at = at;
-    this.panel = mount<Panel>(at.stage, at.signal, m => (m.menu === 'bag' ? this.bag(m) : this.shop(m)), {
-      cls: 'ld-panel',
-    });
+    this.panel = mount<Panel | MapPanel>(
+      at.stage,
+      at.signal,
+      m => {
+        if (m.menu === 'map')
+          return floorPlan(
+            m.position,
+            m.town,
+            town => {
+              this.town = town;
+              this.show();
+            },
+            this.closeButton(),
+          );
+        return m.menu === 'bag' ? this.bag(m) : this.shop(m);
+      },
+      {
+        cls: 'ld-panel',
+      },
+    );
     this.panel.root.hidden = true;
     addEventListener('mouseup', () => (this.dragged = -1), { signal: at.signal });
   }
@@ -80,6 +101,13 @@ export class Menu {
   toggleBag() {
     this.turn(this.open ? null : 'bag');
   }
+  toggleMap() {
+    if (this.open === 'map') return this.close();
+    const here = this.at.position();
+    if (!here) return;
+    this.town = outside(here);
+    this.turn('map');
+  }
   private turn(open: Menu['open'], npc = -1) {
     const { root } = this.panel;
     if (!open && root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -87,10 +115,19 @@ export class Menu {
     this.npc = npc;
     this.picked = this.dragged = this.hovered = -1;
     this.show();
+    root.scrollTop = 0;
     this.at.turned();
-    if (open && device() === 'pad') this.buttons()[0]?.focus({ preventScroll: true });
+    if (open && device() === 'pad')
+      this.buttons()
+        .find(b => b.dataset.focus !== 'map')
+        ?.focus({ preventScroll: true });
   }
   show() {
+    if (this.open === 'map') {
+      const position = this.at.position();
+      this.panel.show(position ? { menu: 'map', town: this.town, position, device: device() } : null);
+      return;
+    }
     const carried = this.open && this.at.carried();
     this.panel.show(
       this.open && carried
@@ -148,7 +185,18 @@ export class Menu {
     return h(
       Fragment,
       { key: 'bag' },
-      h('h3', null, 'Inventory'),
+      h(
+        'div',
+        { class: 'ld-bag-title' },
+        h('h3', null, 'Inventory'),
+        h(Button, {
+          cls: 'ld-see-map',
+          focus: 'map',
+          keep: true,
+          act: () => this.toggleMap(),
+          children: forDevice({ keys: 'Map (M)', pad: 'Map (View)', touch: 'Map' }),
+        }),
+      ),
       small(`${how} Money: $${m.money}`),
       small(
         forDevice({

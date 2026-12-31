@@ -88,6 +88,40 @@ test('JailBreak: a controller can trade and move things', async ({ visit }) => {
   ).toBe(false);
 });
 
+test('JailBreak: read the prison and town maps with keys and a controller', async ({ visit }) => {
+  const g = await visit('Mabel', { pad: true });
+  const plan = panel(g);
+  await play(g);
+  await g.page.keyboard.press('KeyM');
+  await expect(plan.getByRole('img', { name: /Prison map/ })).toBeVisible();
+  await expect(plan).toContainText('Hall');
+  await expect(plan).toContainText('Trader');
+  await g.page.keyboard.down('KeyW');
+  const since = g.inputs.length;
+  await told(g, () => g.inputs.length > since + 4, 'still playing with the map open');
+  await g.page.keyboard.up('KeyW');
+  expect(
+    sent(g)
+      .slice(since)
+      .some(k => k.dx || k.dy),
+  ).toBe(false);
+  await g.page.keyboard.press('KeyM');
+  await expect(plan).toBeHidden();
+  await pad(g, ['view'], 120);
+  await expect(plan.getByRole('button', { name: 'Prison' })).toBeFocused();
+  await pad(g, ['right'], 120);
+  await pad(g, ['A'], 120);
+  await expect(plan.getByRole('img', { name: /Town map/ })).toBeVisible();
+  await expect(plan).toContainText('Garage');
+  await pad(g, ['B'], 120);
+  await expect(plan).toBeHidden();
+  expect(
+    sent(g)
+      .slice(since)
+      .some(k => k.deal || k.jump || k.hit),
+  ).toBe(false);
+});
+
 test('JailBreak keeps the first and last inventory slots tappable on a narrow phone', async ({ visit }) => {
   const g = await visit('Mabel', { hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } });
   await play(g);
@@ -102,6 +136,11 @@ test('JailBreak keeps the first and last inventory slots tappable on a narrow ph
   await bag.locator('[data-focus=slot0]').tap();
   await bag.locator('[data-focus=slot35]').tap();
   await told(g, () => g.last!.own.inv[35], 'moved the hoe to the far corner');
+  await bag.getByRole('button', { name: 'Map' }).tap();
+  const map = bag.getByRole('img', { name: /Prison map/ });
+  await expect(map).toBeInViewport({ ratio: 1 });
+  await bag.getByRole('button', { name: 'Town' }).tap();
+  await expect(bag.getByRole('img', { name: /Town map/ })).toBeInViewport({ ratio: 1 });
   await bag.locator('.ld-close').tap();
   await expect(bag).toBeHidden();
 });

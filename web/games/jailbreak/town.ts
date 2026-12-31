@@ -2,19 +2,12 @@
 import { Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, type Object3D } from 'three';
 import { block } from './blocks.ts';
 import { placeOf } from './furniture.ts';
-import { BUILDINGS, CAR, OUT, TOP, TOWN, W } from './level.ts';
+import { BUILDINGS, CAR, OUT, STREETS, TOP, TOWN, W } from './level.ts';
 import { sign } from './signs.ts';
 
 const TARMAC = '#55595e';
 const LAMPLIGHT = '#fff8c0';
 const GLASS = '#bfe3f5';
-const STREETS = [
-  [4.4, -15, 57.6, -11],
-  [22, TOP + 0.4, 26, -15],
-  [33, TOP + 0.4, 37, -15],
-  [4.4, -34, 57.6, -30],
-  [4.4, TOP + 0.4, 57.6, -58],
-];
 const STREET_LAMPS = [
   [20, -12],
   [40, -12],

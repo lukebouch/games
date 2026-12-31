@@ -117,6 +117,10 @@ class Prison implements Screen<View, Own> {
       signal,
       pay: ctx.settings.pay,
       carried: () => this.own && { money: this.own.money, inv: this.own.inv, armor: this.ahead.find(myId)?.armor ?? 0 },
+      position: () => {
+        const me = this.me;
+        return me && { x: me.x, y: me.y, level: me.level, yaw: this.look.yaw };
+      },
       turned: () => this.menuTurned(),
       closed: () => this.look.take(),
     });
@@ -162,6 +166,10 @@ class Prison implements Screen<View, Own> {
           if (!menu.open) return false;
           menu.close();
         },
+        KeyM: whilePlaying(() => {
+          menu.toggleMap();
+          look.take();
+        }),
         KeyV: whilePlaying(() => {
           if (menu.open) return false;
           camera.swap();
@@ -275,6 +283,7 @@ class Prison implements Screen<View, Own> {
       if (menu.open && use.close.hit) menu.close();
     }
     if (use.bag.hit) menu.toggleBag();
+    else if (use.map.hit) menu.toggleMap();
     if (!menu.open) hud.pick(hud.slot + +use.next.hit - +use.prev.hit);
   }
   private faceAsWoken() {

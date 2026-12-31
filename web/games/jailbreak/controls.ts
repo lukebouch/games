@@ -18,6 +18,7 @@ export const controls = (ctx: Context<Settings, Input>, surface: HTMLElement) =>
       hit: button({ mouse: 0, keys: ['KeyF'], pad: ['RT', 'X'], touch: pad('Use') }),
       alt: button({ mouse: 2, keys: ['KeyR'], pad: ['LT'], touch: pad('Wear') }),
       jump: button({ keys: ['Space'], pad: ['A'], touch: pad('Jump') }),
+      map: button({ pad: ['view'] }),
       bag: button({ pad: ['Y'], touch: pad('Bag') }),
       prev: button({ pad: ['LB'] }),
       next: button({ pad: ['RB'] }),
@@ -44,8 +45,8 @@ export function heading(right: number, down: number, { yaw }: Look): Pick<Contro
 const PLAYING = {
   keys:
     'WASD moves, the mouse looks. Click uses what you hold, right click puts on armor, 1–9 picks, E is your ' +
-    'inventory, Space jumps, V changes the view.',
-  pad: 'Left stick moves, right stick looks. RT uses, LT wears or eats, LB and RB pick, Y is your inventory, A jumps.',
+    'inventory, M shows the map, Space jumps, V changes the view.',
+  pad: 'Left stick moves, right stick looks. RT uses, LT wears or eats, LB and RB pick, Y opens the bag, View the map, A jumps.',
   touch: 'Drag on the left to move and on the right to look. Tap a slot to hold it, and Use to use it.',
 };
 const IN_MENU = {

@@ -135,7 +135,8 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
       beam(k, point(i, r, -2.4), point(i, r, 2.4), 0.45, 0.45, navy);
       for (const s of [-1, 1]) {
         const z = s * 2.3;
-        beam(k, point(i, 2, z), point(i, r, z), 0.32, 0.38, ivory);
+        // Reach inside the square axle even as the spokes turn past its narrowest point.
+        beam(k, point(i, 1.3, z), point(i, r, z), 0.32, 0.38, ivory);
         beam(k, point(i, 7, z), point(i + 1, r - 3, z), 0.18, 0.18, c);
         // Alternate the rim depth so adjacent colours overlap cleanly at the joints.
         beam(k, point(i, r, z), point(i + 1, r, z), i % 2 ? 0.62 : 0.68, 0.68, c, true);

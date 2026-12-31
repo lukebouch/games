@@ -16,6 +16,7 @@ test('a custom tee keeps course numbers when the round wraps', async ({ visit })
   await tee.selectOption({ label: '8 · Twin Moons' });
   await expect.poll(() => host.room?.settings.bayStart).toBe(7);
   await start(host);
+  await expect(page.locator('.pc-foot')).toBeVisible();
   await expect(page.locator('.pc-foot')).toContainText('Shot 1');
   await expect(page.locator('.pc-sign')).toContainText('Twin Moons');
   await page.keyboard.press('KeyC');

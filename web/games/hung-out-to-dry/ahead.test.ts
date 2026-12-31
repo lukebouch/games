@@ -20,7 +20,7 @@ const half = {
   },
   drop: () => void dropped++,
 };
-const flight = Object.assign(async () => half, { now: half, ready: () => () => {}, prefetch() {} });
+const flight = Object.assign(async () => half, { now: half, coming: false, ready: () => () => {}, prefetch() {} });
 
 let getReady: typeof GetReady;
 beforeEach(async () => {

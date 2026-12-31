@@ -64,7 +64,16 @@ export type Hooks = {
   left: () => void;
 };
 type Said<T extends ServerMsg['t']> = Extract<ServerMsg, { t: T }>;
-const TRIES = 12;
+/**
+ * A lost connection is tried again every second while the server keeps their place in the room (AWAY_GRACE), and then
+ * every 2, so that a household doesn't connect too often for it (`connectsPerMin`). At about 85 seconds it ends: a room
+ * that everyone lost has closed by then, as it is kept for a minute (EMPTY_GRACE) from when the server notices, which
+ * takes it up to 20 seconds.
+ */
+const TRIES = 50;
+const SOON_TRIES = 15;
+const SOON_MS = 1000;
+const LATER_MS = 2000;
 const OTHER_TAB = 4001;
 /** What the server closes with as it stops to restart, as when an update is applied. */
 const RESTART = 1012;
@@ -81,6 +90,15 @@ const RESTART_MS = 2000;
  */
 const WEAK = 1.5;
 const DEAD = 6;
+/**
+ * Unanswered for SILENT, or for DOUBTED once there is reason to think that it has gone, as when the page wakes, another
+ * is opened beside it. That one takes over if it opens before a word comes on the first, so one that is only slow, or
+ * stuck for a moment, is kept. SILENT is longer than the server itself is ever stuck, when another would be no better. At
+ * most once in SPARING seconds, as the server only takes so many from one house.
+ */
+const SILENT = 3;
+const DOUBTED = 1;
+const SPARING = 10;
 /** Seconds the server may take to answer before the connection is shown as slow. */
 const SLUGGISH = 0.25;
 /** Seconds longer than at best that an answer takes once more is on its way here than the network carries. */
@@ -136,6 +154,11 @@ export class Session {
   /** Whether this page asks for compressed connections, and whether it has asked for one instead of this one. */
   private small = false;
   private shrinking = false;
+  /** How long it may go unanswered before another is opened beside it, and when one last was. */
+  private patience = SILENT;
+  private spared = -Infinity;
+  /** Counts the connections it has moved to, as only the last is watched. It may go back to one. */
+  private turn = 0;
   private tries = 0;
   /** When they last did anything, and when the server was last told how long ago that was. */
   private active = 0;
@@ -153,6 +176,7 @@ export class Session {
       lost: code => this.lost(code),
       alive: () => {
         this.asked = 0;
+        this.patience = SILENT;
         if (this.weak) {
           this.weak = false;
           hooks.changed();
@@ -236,12 +260,13 @@ export class Session {
   }
   /**
    * The network may be back, or the page was asleep and its connection may have gone meanwhile. One being waited for is
-   * tried now, and one that is open is asked whether it is still there.
+   * tried now, and one that is open is asked whether it is still there, and given less time to say so.
    */
   nudge() {
     if (!this.joined && !this.isTv) return;
-    if (!this.connected) this.connect();
-    else this.ping1();
+    if (!this.connected) return this.connect();
+    this.patience = DOUBTED;
+    this.ping1();
   }
   /** A TV only stops showing the room, and shows its code again. */
   leave() {
@@ -291,7 +316,24 @@ export class Session {
     this.late = 0;
     this.shrinking = false;
     this.asked = this.pinged = this.ports.now();
-    this.watch(this.link.mark());
+    const turn = ++this.turn;
+    const here = this.link.mark();
+    this.watch(() => here() && turn === this.turn);
+  }
+  /** Opens another beside one that may have gone. */
+  private spare() {
+    const { asked } = this;
+    const now = this.ports.now();
+    if (!this.joined || !this.connected || now - this.spared < SPARING) return;
+    this.spared = now;
+    this.link.replace(
+      this.small,
+      () => this.asked === asked,
+      () => {
+        if (this.isTv) this.tvReturn = this.code;
+        this.opened();
+      },
+    );
   }
   /**
    * Answers wait behind the views before them, so on a network that is too slow for those each takes longer than the
@@ -312,10 +354,14 @@ export class Session {
       }, 250);
     }
     this.shrinking = true;
-    this.link.shrink(() => {
-      this.small = true;
-      this.opened();
-    });
+    this.link.replace(
+      true,
+      ws => !!ws.extensions,
+      () => {
+        this.small = true;
+        this.opened();
+      },
+    );
   }
   private watch(here: () => boolean, deferred = 0) {
     const scheduled = this.ports.now();
@@ -336,6 +382,8 @@ export class Session {
         this.weak = weak;
         this.hooks.changed();
       }
+      // A page that was held up runs this before it reads what has come.
+      if (this.asked && now - this.asked >= this.patience && now - scheduled < 1) this.spare();
       if (now - this.pinged >= 1) this.sync();
       this.watch(here, deferred);
     }, 500);
@@ -462,7 +510,7 @@ export class Session {
     this.notice = this.status = tv && !this.joined ? 'Can’t reach the server. Trying again…' : 'Reconnecting…';
     if (tv) return this.tryAgain(Math.min(30, this.tries) * 1000);
     // At once the first time, as most drops are a moment's.
-    this.tryAgain(this.tries === 1 ? 0 : 1000);
+    this.tryAgain(this.tries === 1 ? 0 : this.tries <= SOON_TRIES ? SOON_MS : LATER_MS);
   }
   private tryAgain(ms: number) {
     this.weak = false;

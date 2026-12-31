@@ -1,143 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Session } from '../client/session.ts';
-import type { Socket } from '../client/connection.ts';
 import { blocked, canHandOver, heirs, moved, range, runs, sitting } from '../client/facts.ts';
-import { PROTOCOL, SPECTATOR, type ClientMsg, type RoomView, type ServerMsg } from '../protocol.ts';
-
-type Fake = Socket & {
-  said: ClientMsg[];
-  closed: boolean;
-  /** Whether it was to be compressed. */
-  small: boolean;
-  opens(extensions?: string): void;
-  hears(m: ServerMsg): void;
-  dies(code?: number): void;
-};
-function fake(small: boolean): Fake {
-  const f: Fake = {
-    readyState: 0,
-    extensions: '',
-    said: [],
-    closed: false,
-    small,
-    onopen: null,
-    onmessage: null,
-    onclose: null,
-    send: s => {
-      f.said.push(JSON.parse(s));
-    },
-    close: () => {
-      f.closed = true;
-      (f as any).readyState = 2;
-    },
-    opens: (extensions = '') => {
-      (f as any).extensions = extensions;
-      (f as any).readyState = 1;
-      f.onopen?.({});
-    },
-    hears: m => f.onmessage?.({ data: JSON.stringify(m) }),
-    dies: (code = 1006) => {
-      (f as any).readyState = 3;
-      f.onclose?.({ code });
-    },
-  };
-  return f;
-}
-const person = (id: number, connected = true) => ({ id, name: `P${id}`, color: id, connected });
-const room = (o: Partial<RoomView> = {}): RoomView => ({
-  phase: 'pick',
-  game: '',
-  settings: {},
-  roomSettings: { proximity: 1, carry: 30, radio: 1, leveling: 1 },
-  host: 1,
-  players: [person(1), person(2)],
-  spectators: 0,
-  matches: 0,
-  result: null,
-  music: [],
-  clock: 0,
-  ...o,
-});
-function page() {
-  const socks: Fake[] = [];
-  const log: string[] = [];
-  const kept = new Map<string, string>();
-  let due: [() => void, number][] = [];
-  let clock = 5;
-  const s = new Session(
-    {
-      open: small => {
-        const f = fake(small);
-        socks.push(f);
-        return f;
-      },
-      now: () => clock,
-      later: (run, ms) => {
-        due.push([run, ms]);
-      },
-      tokens: {
-        get: c => kept.get(c) ?? '',
-        set: (c, t) => {
-          kept.set(c, t);
-        },
-      },
-      tv: {
-        key: () => 'k',
-        get: () => kept.get('tv') ?? '',
-        set: c => {
-          kept.set('tv', c);
-        },
-      },
-      roomSettings: () => JSON.parse(kept.get('room') ?? '{}'),
-      lasting: () => true,
-      clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
-    },
-    {
-      changed: () => log.push('changed'),
-      entered: (again, restarted) => log.push((again ? 'entered again' : 'entered') + (restarted ? ' restarted' : '')),
-      room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
-      view: (v, own) => log.push(`view ${v} ${own}`),
-      news: t => log.push(`news ${t}`),
-      call: c => log.push(`call ${c}`),
-      nocall: (r, w) => log.push(`nocall ${r} ${w}`),
-      signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`),
-      help: h => log.push(`help ${JSON.stringify(h)}`),
-      tune: (m, o) => log.push(`tune ${m} ${JSON.stringify(o)}`),
-      unlocked: (c, r) => log.push(`unlocked ${c} ${r}`),
-      adrift: () => log.push('adrift'),
-      left: () => log.push('left'),
-    },
-  );
-  const sock = () => socks.at(-1)!;
-  /** Runs what is due. `ms` runs only what was due that soon. */
-  const wait = (ms = Infinity) => {
-    const d = due.filter(([, t]) => t <= ms);
-    due = due.filter(([, t]) => t > ms);
-    for (const [run] of d) run();
-  };
-  return {
-    s,
-    socks,
-    sock,
-    log,
-    kept,
-    take: () => log.splice(0),
-    wait,
-    at: (t: number) => {
-      clock = t;
-    },
-  };
-}
-function inRoom(code = 'ABC') {
-  const p = page();
-  p.s.enter({ code, spectating: false, name: 'Ann' });
-  p.sock().opens();
-  p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
-  p.sock().hears({ t: 'room', room: room() });
-  p.take();
-  return p;
-}
+import { PROTOCOL, SPECTATOR, type ServerMsg } from '../protocol.ts';
+import { inRoom, page, person, room } from './sessions.ts';
 
 test('a room they start begins with the room settings they picked before, and one they join keeps its own', () => {
   for (const created of [true, false]) {
@@ -420,25 +285,51 @@ test('inputs say which match their screen was opened for, and go nowhere but ove
   p.s.sender()('c');
   assert.deepEqual(sent(), [{ t: 'input', match: 4, data: 'c' }]);
 });
-test('it gives up after twelve tries, counted afresh once one works', () => {
+test('it is tried for as long as the server may have the room, about 85 seconds, counted afresh once one works', () => {
   const p = inRoom();
-  const fail = (n: number) => {
-    for (let i = 0; i < n; i++) {
+  /** Fails at once each time, for as long as it is tried. Gives how many tries that was, and the seconds between them. */
+  const offline = (most = Infinity) => {
+    const waits: number[] = [];
+    while (p.s.joined && waits.length < most) {
       p.sock().dies();
-      p.wait();
+      for (let ms = 0; p.s.joined && p.sock().closed === false; ms += 500) {
+        const n = p.socks.length;
+        p.wait(ms);
+        if (p.socks.length === n) continue;
+        waits.push(ms / 1000);
+        break;
+      }
     }
+    return waits;
   };
-  fail(12);
+  offline(40);
   assert.ok(p.s.joined);
   p.sock().opens();
   p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
-  fail(12);
-  assert.ok(p.s.joined);
-  p.sock().dies();
+  const waits = offline();
   assert.deepEqual([p.s.joined, p.s.error, p.s.room], [false, 'Lost the connection.', null]);
+  assert.deepEqual([waits[0], ...new Set(waits.slice(1, 15)), ...new Set(waits.slice(15))], [0, 1, 2]);
+  const seconds = waits.reduce((a, b) => a + b);
+  assert.ok(seconds >= 80 && seconds <= 90, `${seconds} s`);
+  // The server takes 60 connections a minute from one house (connectsPerMin).
+  let at = 0;
+  assert.ok(waits.filter(w => (at += w) < 60).length <= 40);
   const n = p.socks.length;
   p.wait();
   assert.equal(p.socks.length, n);
+});
+test('a room that has closed or filled up meanwhile ends it at once', () => {
+  for (const text of ['That room has closed.', 'That room is full.']) {
+    const p = inRoom();
+    for (let i = 0; i < 20; i++) {
+      p.sock().dies();
+      p.wait();
+    }
+    p.sock().opens();
+    p.sock().hears({ t: 'error', text });
+    p.wait();
+    assert.deepEqual([p.s.joined, p.s.error, p.socks.length], [false, text, 21]);
+  }
 });
 test('the server restarting is waited out, every 2 seconds, for longer than a lost connection, and coming back says so', () => {
   const p = inRoom();

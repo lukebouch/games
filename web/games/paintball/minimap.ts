@@ -1,5 +1,7 @@
 // The whole field from above, over a darkened game: you, your teammates by name, the flags and where they belong, and
 // the hill.
+import type { Ping } from '../../engine/match/events.ts';
+import { drawPing } from '../../engine/screen/ping.ts';
 import { flagGlyph, INK } from '../../engine/from-above.ts';
 import {
   FieldMap,
@@ -23,6 +25,7 @@ export type Pin = {
 export type Frame = {
   dots: Dot[];
   pins: Pin[];
+  ping?: Ping;
   /** Elimination's ring, as it is now. */
   ring?: Circle;
 };
@@ -47,6 +50,7 @@ export class Minimap extends FieldMap<Frame> {
     drawDots(plan, f.dots);
     // Over everyone, so one being carried shows.
     draw('flag', drawFlag);
+    if (f.ping) drawPing(plan, f.ping);
   }
 }
 

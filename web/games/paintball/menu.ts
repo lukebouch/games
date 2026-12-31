@@ -65,11 +65,13 @@ const FLAG_CONTROLS: ControlList = {
   touch: [['Drop or pick up gun', 'Drop']],
 };
 type Kind = { brush: boolean; night: boolean; exploring: boolean; /** A gun may be put down. */ drops: boolean };
-function controlsFor(d: Device, { night, exploring, drops, brush }: Kind, orders: boolean) {
+function controlsFor(d: Device, { night, exploring, drops, brush }: Kind, team: boolean, orders: boolean) {
   const rows = CONTROLS[d].flatMap(row => {
     if (row[0].startsWith('Fire')) return [row, ...(brush ? BRUSH_CONTROLS : SLOSH_CONTROL)[d]];
     if (d === 'keys' && row[0] === 'Zoom, throw, place') return [row, ...GUN_CONTROLS];
-    return row[0] === 'Map' && orders && !exploring ? [row, ...ORDER_CONTROLS[d]] : [row];
+    if (row[0] !== 'Map' || !team || exploring) return [row];
+    const ping = { keys: 'P or middle click', pad: 'Left stick click', touch: 'Tap Team or Ping' };
+    return [row, ['Ping a spot', ping[d]], ...(orders ? ORDER_CONTROLS[d] : [])];
   });
   return [
     // Explore keeps no scores, and there is no button for the map on touch.
@@ -157,7 +159,7 @@ export const pauseMenu = (act: Actions) => (m: Menu) => {
     'div',
     { class: 'pb-keys' },
     !m.arrival && h('h3', null, 'Controls'),
-    controlList(controlsFor(m.device, act, m.team >= 0 && m.robots > 0)),
+    controlList(controlsFor(m.device, act, m.team >= 0, m.robots > 0)),
   );
   const admin: Page[] = [
     ['Ranks', m.ranks && h(Ranks, { ranks: m.ranks, rank: act.rank })],

@@ -139,10 +139,10 @@ export type Manifest = {
   /** Who made it, shown on its cover, if not us. The lobby folds these away under "Games by others". */
   author?: string;
   /**
-   * The setting that is asked first, as buttons at the top of the settings, as it decides which others there are
-   * (Setting.when). `ask` is the question, and `about` a line for each choice's value.
+   * The first question in settings, often the choice that decides which others apply (Setting.when).
+   * A button for each value, with a line about it and optionally its picture.
    */
-  first?: { setting: string; ask: string; about: Record<number, string> };
+  first?: { setting: string; ask: string; about: Record<number, string>; pictures?: Record<number, string> };
   /**
    * One setting shown in pictures above the others, a choice at a time, with arrows to the next, in place of its list.
    * By the choice's value: a picture's address and a line about it. A choice without a picture, such as one to be

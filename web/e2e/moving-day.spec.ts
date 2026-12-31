@@ -17,7 +17,8 @@ const grab = (g: Guest) => g.touch ? g.page.getByRole('button', { name: 'Grab', 
 async function job(host: Guest, wants?: (i: Item) => boolean, others: Guest[] = []) {
   await pick(host, 'Moving Day');
   await settings(host);
-  for (const [label, value] of [['House', '0'], ['Time', '2'], ['Robots', '0'], ['Customer’s note', '0']]) {
+  await host.page.locator('#first button').filter({ hasText: house.name }).click();
+  for (const [label, value] of [['Time', '2'], ['Robots', '0'], ['Customer’s note', '0']]) {
     await host.page.locator('#rules').getByLabel(label).selectOption(value);
   }
   for (let deal = 0; deal < 60; deal++) {

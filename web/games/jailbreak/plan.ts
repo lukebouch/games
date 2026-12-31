@@ -1,5 +1,6 @@
 // The pocket map uses the actual floor and the owner's keys. It never tracks anyone else.
 import './plan.css';
+import { places, type Place, type Trip, type Route } from './directions.ts';
 import {
   BOXES,
   CAR,
@@ -119,12 +120,28 @@ function doorMarks(level: number) {
   });
 }
 
-function prison(p: Position) {
+function trail(trip: Trip | null, town: boolean) {
+  if (!trip) return null;
+  const steps = trip.path.filter(s => (town ? s.y < 1 : s.y > -1));
+  const end = trip.path.at(-1);
+  if (!end || !steps.length) return null;
+  const points = steps.map(s => s.x + ',' + s.y).join(' ');
+  return h(
+    'g',
+    { class: 'ld-trail', fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' },
+    h('polyline', { points, stroke: '#0a2236', 'stroke-width': 1.28 }),
+    h('polyline', { points, stroke: mint, 'stroke-width': 0.76, 'stroke-dasharray': '1.1 1.25' }),
+    outside(end) === town && h('circle', { cx: end.x, cy: end.y, r: 1.8, stroke: mint, 'stroke-width': 0.58 }),
+  );
+}
+
+function prison(p: Position, trip: Trip | null) {
   return [
     rectangle(RED_LINE, 0, W - RED_LINE, 18, '#90374750'),
     h('path', { d: `M${RED_LINE} 0v18`, stroke: '#ff7474', 'stroke-width': 0.6, 'stroke-dasharray': '1 0.6' }),
     CROPS.map(p => rectangle(p.x - 0.7, p.y - 0.7, 1.4, 1.4, '#416f66')),
     buildings(false),
+    trail(trip, false),
     label(7, 12, 'Room 3'),
     label(26, 6, 'No', 2.45),
     label(26, 9, 'Escape', 2.45),
@@ -141,11 +158,12 @@ function prison(p: Position) {
     doorMarks(p.level),
   ];
 }
-function streets(p: Position) {
+function streets(p: Position, trip: Trip | null) {
   return [
     STREETS.map(([x, y, x1, y1]) => rectangle(x, y, x1 - x, y1 - y, '#305e77')),
     rectangle(48, TOWN, 5, -TOWN, '#305e77'),
     buildings(true),
+    trail(trip, true),
     label(CAR.x1 + 14, (CAR.y0 + CAR.y1) / 2, '← Getaway car', 3.1, gold),
     label(OUT.x - 11, -4, 'Prison ↓', 3),
     vendors(true, p),
@@ -178,7 +196,48 @@ const directions = [
   'From the Hall, go east to the Farm and Mine. Go north from the Farm for the Chill room or from the Mine for the Smelter. The keycard doors lead west, then north, then east to the Warden.',
   'Buy a disguise in the southwest, then find the garage in the east. The getaway car is in the northwest.',
 ];
-export function floorPlan(p: Position, town: boolean, change: (town: boolean) => void, close: ComponentChild) {
+export type Selection = 'choose' | 'back' | Place | null;
+
+function planner(goal: Place | null, pick: (p: Selection) => void) {
+  return h(
+    'section',
+    { class: 'ld-plan ld-planner', 'aria-label': 'Directions' },
+    h('h3', null, 'Where to?'),
+    h(
+      'div',
+      { class: 'ld-places' },
+      places.map(p =>
+        h(Button, {
+          act: () => pick(p),
+          keep: true,
+          focus: p.name,
+          pressed: p === goal,
+          children: p.name,
+        }),
+      ),
+      goal && h(Button, { act: () => pick(null), keep: true, focus: 'clear', children: 'Clear route' }),
+      h(Button, { act: () => pick('back'), keep: true, focus: 'back', children: 'Back' }),
+    ),
+  );
+}
+
+function description(trip: Trip | null) {
+  if (!trip) return 'No walking route';
+  if (trip.door)
+    return trip.door.level === 4 ? 'Beat the Warden for the escape key' : 'Need ' + next[trip.door.level - 1];
+  return trip.metres < 2 ? 'You’re here' : Math.round(trip.metres) + ' m on foot';
+}
+
+export type Plan = { position: Position; town: boolean; goal: Place | null; picking: boolean };
+export function floorPlan(
+  { position: p, town, goal, picking }: Plan,
+  route: Route,
+  change: (town: boolean) => void,
+  pick: (choice: Selection) => void,
+  close: ComponentChild,
+) {
+  if (picking) return planner(goal, pick);
+  const trip = goal && route.find(p, goal);
   const tab = (toTown: boolean) =>
     h(Button, {
       act: () => change(toTown),
@@ -198,7 +257,7 @@ export function floorPlan(p: Position, town: boolean, change: (town: boolean) =>
         'aria-label': (town ? 'Town map. ' : 'Prison map. ') + directions[+town],
         viewBox: town ? `0 ${TOP - 2} ${W} ${4 - TOP}` : `-2 -2 ${W + 4} ${H + 4}`,
       },
-      town ? streets(p) : prison(p),
+      town ? streets(p, trip) : prison(p, trip),
       outside(p) === town && arrow(p),
     ),
     h(
@@ -206,7 +265,9 @@ export function floorPlan(p: Position, town: boolean, change: (town: boolean) =>
       { class: 'ld-map-note' },
       h('strong', null, roomAt(p)),
       h('span', { class: 'ld-map-bearing' }, 'Facing ' + facing(p.yaw).toLowerCase()),
-      h('p', null, town ? 'Get keys and gas at the Garage.' : next[p.level]),
+      goal
+        ? h('p', { class: 'ld-destination', role: 'status' }, h('b', null, goal.name), description(trip))
+        : h('p', null, town ? 'Get keys and gas at the Garage.' : next[p.level]),
       h(
         'div',
         { class: 'ld-map-key' },
@@ -220,6 +281,11 @@ export function floorPlan(p: Position, town: boolean, change: (town: boolean) =>
             ],
       ),
     ),
-    close,
+    h(
+      'div',
+      { class: 'ld-plan-actions' },
+      h(Button, { act: () => pick('choose'), keep: true, focus: 'route', children: goal ? 'Change' : 'Route' }),
+      close,
+    ),
   );
 }

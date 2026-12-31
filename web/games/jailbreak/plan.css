@@ -5,6 +5,8 @@
   margin-bottom: 0.3rem;
 }
 .ld-see-map,
+.ld-places button,
+.ld-plan-actions button,
 .ld-map-tabs button {
   font:
     750 0.96rem/1.2 system-ui,
@@ -54,12 +56,75 @@
       sans-serif;
   }
   .ld-close {
-    grid-area: close;
     font-size: 1rem;
     padding: 0.62rem;
     color: #eefaff;
     border-color: #88b4cb;
     background: #224963;
+  }
+}
+.ld-plan-actions {
+  grid-area: close;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 0.4rem;
+  button,
+  .ld-close {
+    padding-inline: 0;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+  [data-focus='route'] {
+    background: #164f4d;
+    color: #acffdc;
+    border-color: #4dba98;
+  }
+}
+.ld-destination b {
+  display: block;
+  color: #8ffac4;
+}
+.ld-plan.ld-planner {
+  grid-template: auto 1fr / 100%;
+  h3 {
+    text-align: center;
+  }
+}
+.ld-places {
+  display: grid;
+  gap: 0.62rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(2.7rem, 1fr);
+  button {
+    padding-inline: 0.24rem;
+    &[aria-pressed='true'] {
+      background: #8ffac4;
+      border-color: #e6fff5;
+      color: #0a3e33;
+    }
+  }
+  [data-focus='clear'] {
+    color: #ffdc7c;
+  }
+  [data-focus='back'] {
+    background: #162f44;
+  }
+}
+@media (max-width: 510px) {
+  .ld-places {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 0.9rem;
+    gap: 0.5rem;
+  }
+}
+@media (max-height: 460px) {
+  .ld-places {
+    grid-auto-rows: minmax(2.25rem, 1fr);
+    gap: 0.4rem;
+    button {
+      padding-block: 0.15rem;
+      font-size: 0.88rem;
+    }
   }
 }
 .ld-map-tabs {

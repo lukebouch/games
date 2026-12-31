@@ -16,7 +16,8 @@ import {
   type Offer,
   type Slot,
 } from './items.ts';
-import { floorPlan, type Position } from './plan.ts';
+import { floorPlan, type Plan, type Position, type Selection } from './plan.ts';
+import { Route, type Place } from './directions.ts';
 import { NPCS, outside } from './level.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { nextSpot, reachable } from '../../kit/input/focus.ts';
@@ -26,7 +27,7 @@ import { Button, Fragment, h } from '../../kit/ui/parts.ts';
 /** What someone has to look through and trade with. */
 type Carried = { money: number; inv: Slot[]; armor: number };
 type Panel = Carried & { menu: 'bag' | 'shop'; shop: number; picked: number; device: string };
-type MapPanel = { menu: 'map'; device: string; town: boolean; position: Position };
+type MapPanel = Plan & { menu: 'map'; device: string };
 type Surroundings = {
   stage: HTMLElement;
   signal: AbortSignal;
@@ -49,6 +50,9 @@ const small = (words: string) => h('p', { class: 'ld-sub' }, words);
 export class Menu {
   open: 'bag' | 'shop' | 'map' | null = null;
   private town = false;
+  private goal: Place | null = null;
+  private picking = false;
+  private route = new Route();
   /** Whose shop it is, by their place in NPCS. */
   private npc = -1;
   /** Inventory slots, or -1: chosen to be moved, being dragged, and under the mouse. */
@@ -68,12 +72,13 @@ export class Menu {
       m => {
         if (m.menu === 'map')
           return floorPlan(
-            m.position,
-            m.town,
+            m,
+            this.route,
             town => {
               this.town = town;
               this.show();
             },
+            pick => this.choose(pick),
             this.closeButton(),
           );
         return m.menu === 'bag' ? this.bag(m) : this.shop(m);
@@ -108,9 +113,27 @@ export class Menu {
     this.town = outside(here);
     this.turn('map');
   }
+  private choose(pick: Selection) {
+    this.picking = pick === 'choose';
+    const focused = this.panel.root.contains(document.activeElement);
+    if (typeof pick === 'object') {
+      this.goal = pick;
+      const here = this.at.position();
+      if (here) this.town = outside(here);
+    }
+    this.show();
+    this.panel.root.scrollTop = 0;
+    if (!focused) return;
+    const buttons = this.buttons();
+    const active = this.picking
+      ? buttons.find(b => b.getAttribute('aria-pressed') === 'true')
+      : buttons.find(b => b.dataset.focus === 'route');
+    (active ?? buttons[0])?.focus({ preventScroll: true });
+  }
   private turn(open: Menu['open'], npc = -1) {
     const { root } = this.panel;
     if (!open && root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    this.picking = false;
     this.open = open;
     this.npc = npc;
     this.picked = this.dragged = this.hovered = -1;
@@ -125,7 +148,11 @@ export class Menu {
   show() {
     if (this.open === 'map') {
       const position = this.at.position();
-      this.panel.show(position ? { menu: 'map', town: this.town, position, device: device() } : null);
+      this.panel.show(
+        position
+          ? { menu: 'map', town: this.town, position, device: device(), goal: this.goal, picking: this.picking }
+          : null,
+      );
       return;
     }
     const carried = this.open && this.at.carried();

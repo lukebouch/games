@@ -291,7 +291,9 @@ test('an admin runs a room they join, and its host stays the host', async ({ vis
 test('a match that ends by itself shows the result, and tapping Rematch after keyboard play starts another', async ({
   visit,
 }) => {
-  const g = await visit('Solo', { hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 } });
+  const g = await visit('Solo', { hasTouch: true, isMobile: true });
+  const lobby = g.page.viewportSize()!;
+  await g.page.setViewportSize({ width: 667, height: 375 });
   await create(g);
   await pick(g, 'Boom Party');
   await settings(g);
@@ -318,6 +320,7 @@ test('a match that ends by itself shows the result, and tapping Rematch after ke
   await finger(g, at, at, 100);
   await told(g, () => g.room!.matches === 2 && g.room!.phase === 'match', 'another match');
   await drawn(g);
+  await g.page.setViewportSize(lobby);
   await endMatch(g);
 });
 

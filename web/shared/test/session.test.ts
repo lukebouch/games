@@ -147,6 +147,29 @@ test('a room they start begins with the room settings they picked before, and on
   }
 });
 
+test('a game from the front page is picked once and only in the new room', () => {
+  const first = { t: 'pick', game: 'boom-party', settings: { lives: 3 } } as const;
+  for (const code of ['', 'XYZ']) {
+    const p = page();
+    p.s.enter({ code, spectating: false, name: 'Ann' }, first);
+    const joined = { t: 'joined', protocol: PROTOCOL, id: 1, code: 'XYZ', token: 'key', created: true } as const;
+    p.sock().opens();
+    p.sock().hears(joined);
+    assert.deepEqual(
+      p.sock().said.filter(m => m.t === 'pick'),
+      code ? [] : [first],
+    );
+    p.sock().dies();
+    p.wait();
+    p.sock().opens();
+    p.sock().hears(joined);
+    assert.deepEqual(
+      p.sock().said.filter(m => m.t === 'pick'),
+      [],
+    );
+  }
+});
+
 test('getting in: who is asking, where, and with the key from last time', () => {
   const p = page();
   p.kept.set('ABC', 'old');

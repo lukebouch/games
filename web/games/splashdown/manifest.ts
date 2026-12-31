@@ -16,4 +16,11 @@ const showcase = {
     MAPS.map(({ file }, i) => [i, { picture: pictures[`./pictures/${file}.webp`], about: about[file] }]),
   ),
 };
-export default { info, art, showcase, load: async () => (await import('./client.ts')).splashdown } satisfies Manifest;
+export default {
+  info,
+  art,
+  showcase,
+  preview:
+    'Parachute into a water fight. Find a water gun, keep your tank full and stay inside the shrinking ring. Get soaked through and you’re out.',
+  load: async () => (await import('./client.ts')).splashdown,
+} satisfies Manifest;

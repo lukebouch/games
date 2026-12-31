@@ -780,22 +780,32 @@ body:not([data-screen='game']) #mark:before {
   margin: 0 0 2.5rem 2%;
   width: 83%;
 }
-#covers img {
+#covers button {
   width: 37%;
   aspect-ratio: 1.38;
-  object-fit: cover;
-  object-position: 80%;
+  padding: 0;
+  overflow: hidden;
   border: clamp(3px, 0.45vw, 6px) solid #fff;
   border-radius: 1rem;
   box-shadow: 0 0.4rem 1rem #231b1026;
   rotate: -12deg;
 }
-#covers img + img {
+#covers img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: 80%;
+}
+#covers button:focus-visible {
+  z-index: 1;
+}
+#covers button + button {
   margin-left: -7%;
   rotate: 2deg;
   translate: 0 -12%;
 }
-#covers img:last-child {
+#covers button:last-child {
   rotate: 12deg;
   translate: 0;
 }
@@ -990,7 +1000,7 @@ body:not([data-screen='game']) #mark:before {
     width: 13rem;
     margin: 0 auto 1.3rem;
   }
-  #covers img {
+  #covers button {
     border-radius: 0.65rem;
   }
   #join header {
@@ -1379,16 +1389,20 @@ body:not([data-phase='setup']) #setup {
 }
 @media (prefers-reduced-motion: no-preference) {
   button.cover,
-  #covers img {
+  #covers button {
     transition:
       translate 0.2s ease,
       box-shadow 0.2s ease;
   }
   @media (hover: hover) {
     button.cover:hover:enabled,
-    #covers img:hover {
+    #covers button:hover {
       translate: 0 -5px;
       box-shadow: 0 12px 24px -8px #231b1038;
+    }
+    #covers button:hover {
+      z-index: 1;
+      translate: 0 -16%;
     }
   }
   button.cover:active:enabled {

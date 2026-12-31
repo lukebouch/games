@@ -1,13 +1,14 @@
 // The front page. The form is in index.html, so that it shows at once. The games' covers follow.
 import { text } from '../../kit/ui/dom.ts';
 import { CODE, QUICK } from '../protocol.ts';
+import { browse } from './browse.tsx';
 import { comingBack } from './fresh.ts';
 import { startAudio } from './audio.ts';
 import { games } from './games.ts';
 import { linked } from './links.ts';
 import { lastRoom, names } from './memory.ts';
 import { $ } from './page.ts';
-import type { Session } from './session.ts';
+import type { FirstGame, Session } from './session.ts';
 
 const nameBox = $<HTMLInputElement>('name');
 const codeBox = $<HTMLInputElement>('room');
@@ -44,7 +45,7 @@ export function joinDraft() {
   return { draft: true, code: codeBox.value, name: nameBox.value, spectating: watching };
 }
 export function joinScreen(s: Session) {
-  function enter(code: string, joining: boolean) {
+  function enter(code: string, joining: boolean, first?: FirstGame) {
     if (!nameBox.reportValidity()) return;
     if (joining && !CODE.test(code)) {
       s.complain('Enter a 3-character room code.');
@@ -55,7 +56,7 @@ export function joinScreen(s: Session) {
     const name = spectating ? undefined : nameBox.value.trim();
     if (name !== undefined) names.set(name);
     startAudio();
-    s.enter({ code, spectating, name });
+    s.enter({ code, spectating, name }, first);
   }
   nameBox.value = s.name;
   codeBox.oninput = showTiles;
@@ -66,13 +67,11 @@ export function joinScreen(s: Session) {
     showMode();
     s.complain('');
   };
-  // As pictures, since art put straight into a page that is hidden later would hide the gradients other copies of it
-  // use.
-  $('covers').replaceChildren(
-    ...games
-      .slice(0, 3)
-      .map(g => Object.assign(new Image(), { alt: '', src: `data:image/svg+xml,${encodeURIComponent(g.art)}` })),
-  );
+  browse(nameBox, first => {
+    watching = false;
+    showMode();
+    enter('', false, first);
+  });
   showMode();
   if (watching) codeBox.focus();
   $('form').onsubmit = e => {

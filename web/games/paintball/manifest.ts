@@ -50,6 +50,8 @@ const first: Manifest['first'] = {
 export default {
   info,
   art,
+  preview:
+    'Tag the other team with paint. Duck through tunnels, climb to the rooftops and sneak away with their flag. Or explore the maps together with the clock off.',
   first,
   showcase,
   load: async () => (await import('./client.ts')).paintball,

@@ -44,10 +44,15 @@ test('friends can all sneak past the night manager while a spectator watches fro
   await watch(fan, code);
   await pick(host, 'Night Shift');
   await settings(host);
+  const pace = host.page.locator('#settings').getByLabel('Manager pace');
+  await expect(pace).toBeHidden();
   await host.page
     .locator('#settings')
     .getByLabel(/^Guard/)
     .selectOption({ label: 'Night manager (co-op)' });
+  await expect(pace).toHaveValue('31');
+  await pace.selectOption({ label: 'Slow' });
+  await expect(pace).toHaveValue('21');
   await start(host, [host, guest, fan]);
   for (const g of [guest, host]) {
     const { view, own } = g.last!;

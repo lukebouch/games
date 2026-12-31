@@ -23,6 +23,16 @@ export const SETTINGS = {
       [PRACTICE, 'Guard practice'],
     ],
   },
+  pace: {
+    label: 'Manager pace',
+    when: { guard: [COOP] },
+    value: 31,
+    options: [
+      [21, 'Slow'],
+      [31, 'Normal'],
+      [37, 'Fast'],
+    ],
+  },
   time: {
     label: 'Night length',
     value: 180,
@@ -95,6 +105,8 @@ export const INTRO = 5;
 export const OVER = 8;
 export const HURRY = 30;
 export const GUARD_SPEED = 3.1;
+/** Tenths of a square per second. A substitute for a missing guard keeps the human pace. */
+export const guardSpeed = (s: Settings) => (s.guard === COOP ? s.pace / 10 : GUARD_SPEED);
 export const THIEF_SPEED = 3; // squares a second
 /** A lone thief is easier on the guard: slower with loot, and the alarm goes off sooner. */
 export const carrySpeed = (thieves: number) => (thieves === 1 ? 2.3 : 2.5);

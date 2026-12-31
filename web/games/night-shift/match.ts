@@ -14,7 +14,7 @@ import {
   GRAB_COOL,
   GRAB_STATUE,
   GRAB_THIEF,
-  GUARD_SPEED,
+  guardSpeed,
   HURRY,
   INTRO,
   JAM,
@@ -348,7 +348,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
     if (g.stun > 0) return;
     if (i.aim !== null) g.aim = i.aim;
     else if (i.dx || i.dy) g.aim = Math.atan2(i.dy, i.dx);
-    this.museum.walk(g, i.dx, i.dy, GUARD_SPEED * TICK);
+    this.museum.walk(g, i.dx, i.dy, guardSpeed(this.settings) * TICK);
     if (pressed.c && g.scans && !g.camera && atPost(this.museum, g)) {
       g.scans--;
       g.camera = CAMERA_TIME;

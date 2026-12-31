@@ -42,6 +42,7 @@ import './sandcastle.ts';
 import './blast-off.ts';
 import './deep-freeze.ts';
 import './soundcheck.ts';
+import './skyline.ts';
 import { PIECES as all } from './piece.ts';
 
 export const PIECES = all.all;

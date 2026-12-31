@@ -108,6 +108,7 @@ const KINDS = [
   kind('setroom', { key: raw, value: raw }),
   kind('host', { id: raw }),
   kind('reset', {}),
+  kind('ready', { revision: id, on: z.boolean() }),
   kind('start', {}),
   kind('setup', {}),
   kind('leave', {}),

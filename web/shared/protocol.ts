@@ -209,6 +209,8 @@ export type RoomView = {
   phase: Phase;
   game: string;
   settings: Settings;
+  /** Guests who are ready for this exact setup. Optional so older servers still have an ordinary lobby. */
+  ready?: { revision: number; ids: number[] };
   roomSettings: RoomSettings;
   lobbyMessage?: string;
   host: number;
@@ -459,6 +461,7 @@ export type ClientMsg =
   | { t: 'set'; key: string; value: number } // host: one of the game's settings
   | { t: 'setroom'; key: string; value: number } // host: one of ROOM_SETTINGS, at any time
   | { t: 'reset' } // host: the game's default settings
+  | { t: 'ready'; revision: number; on: boolean }
   | { t: 'start' } // host: begin, or rematch
   | { t: 'setup' } // host: back to settings, ending any match in progress
   | { t: 'host'; id: number } // host: make someone else the host, outside a match

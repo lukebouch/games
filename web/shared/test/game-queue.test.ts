@@ -82,6 +82,18 @@ test('the queue survives a server restart and forgets games no longer on offer',
   assert.doesNotThrow(() => Room.restore({ ...saved, queue: undefined }, []));
 });
 
+test('Quick Play sticks to its own rotation, even with an admin in the room', () => {
+  const game = fake('one', [1, 8]);
+  const room = Room.quick('TST', {
+    ...game,
+    playlist: () => ({ capacity: 8, next: () => ({ settings: { size: 2 }, label: 'One' }) }),
+  });
+  const admin = room.join('Admin', 'one', () => {}, undefined, false, true);
+  assert.ok(typeof admin !== 'string');
+  room.queueGames(admin, 0, ['one']);
+  assert.equal(room.save().queue, undefined);
+});
+
 test('the queue message bounds the list and requires a revision', () => {
   const q = { t: 'queue', games: ['one', 'two'], revision: 0 };
   assert.deepEqual(read(JSON.stringify(q)), q);

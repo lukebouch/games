@@ -4,6 +4,7 @@ import { benched, blocked, runs, sitting } from './facts.ts';
 import { TalkMark } from './call.tsx';
 import type { GameContext } from './game.ts';
 import { gameOf } from './games.ts';
+import { setUp } from './queue.tsx';
 import type { Session } from './session.ts';
 import type { Voice } from './voice.ts';
 
@@ -59,13 +60,25 @@ export function Journal({ room }: { room: RoomView }) {
 export function End({ s, room }: { s: Session; room: RoomView }) {
   const host = runs({ room, id: s.id, admin: s.admin });
   const g = gameOf(room.game);
+  const next = gameOf(room.queue?.games[0]);
+  const change = next && next !== g;
   const turns = !s.quick && g && sitting(room, g.info);
   return (
     <>
       <h2 id="champ">{room.result ?? ''}</h2>
       <div id="endbtns" hidden={!host}>
-        <button id="rematch" class="go" disabled={!!blocked(room, g?.info)} onClick={() => s.send({ t: 'start' })}>
-          Rematch
+        {change && (
+          <button class="go" id="setupnext" onClick={() => setUp(s, next)}>
+            Set up {next.info.name}
+          </button>
+        )}
+        <button
+          id="rematch"
+          class={change ? '' : 'go'}
+          disabled={!!blocked(room, g?.info)}
+          onClick={() => s.send({ t: 'start' })}
+        >
+          {next && next === g ? 'Rematch · Next in queue' : 'Rematch'}
         </button>
         <button id="again" onClick={() => s.send({ t: 'setup' })}>
           Change settings
@@ -78,7 +91,9 @@ export function End({ s, room }: { s: Session; room: RoomView }) {
       <p id="endwait" hidden={host}>
         {room.next
           ? `${room.next.label} · Starts in ${room.next.seconds}s`
-          : 'Waiting for the host to choose what’s next'}
+          : next
+            ? 'Up next · ' + next.info.name
+            : 'Waiting for the host to choose what’s next'}
       </p>
       {s.quick && (
         <button id="quickleave" onClick={() => s.leave()}>

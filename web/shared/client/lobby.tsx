@@ -19,6 +19,7 @@ import { GameCode } from './unlock.tsx';
 import { Journal } from './match.tsx';
 import { mayChange, type In } from './choices.ts';
 import { GameSettings, openRoomSettings } from './settings.tsx';
+import { NextUp, QueueButton, setUp } from './queue.tsx';
 import { GameShuffle } from './shuffle.ts';
 import { Icon } from './icon.tsx';
 import './shuffle.css';
@@ -128,10 +129,7 @@ export function Pick({ s, room }: In) {
   }, [shuffle, room.game, room.settings]);
   const canVote = !host && !s.spectating && !!room.votes;
   const othersCount = Object.values(room.votes ?? {}).filter(v => others.some(g => g.info.id === v)).length;
-  const pick = (g: Manifest) => {
-    void partOf(g)().catch(() => {});
-    s.send({ t: 'pick', game: g.info.id, settings: picks(g.info).get() });
-  };
+  const pick = (g: Manifest) => setUp(s, g);
   const ours = games.filter(g => !g.author);
   const surprise = () => {
     const game = shuffle.next(
@@ -176,7 +174,9 @@ export function Pick({ s, room }: In) {
             Shuffle
           </button>
         )}
+        {room.phase === 'pick' && <QueueButton key={s.code + host} s={s} room={room} />}
       </div>
+      <NextUp s={s} room={room} />
       {room.votes && headcount(room) > 1 && (
         <p id="votehint" role="status">
           {canVote
@@ -316,6 +316,9 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
             How to play
           </button>
           <Journal room={room} />
+          {room.phase === 'setup' && !!room.queue?.games.length && (
+            <QueueButton key={s.code + host} s={s} room={room} />
+          )}
         </div>
       </div>
       <GameSettings s={s} room={room} g={g} box={box} open={open} flush={flush} closed={() => setOpen(false)} />

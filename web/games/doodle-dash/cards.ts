@@ -1,6 +1,6 @@
 // What covers the canvas between turns: the words to choose from, how the turn went, and the final scores.
 import type { PlayerView } from './rules.ts';
-import type { Seen } from './seen.ts';
+import { podiumOf, type Seen } from './seen.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { ranked } from '../../kit/match/standings.ts';
 import { button, el, keyed, show, text } from '../../kit/ui/dom.ts';
@@ -46,7 +46,7 @@ export class Cards {
         );
         this.scores.replaceChildren(...order.map(p => this.turnOf(p)));
       } else {
-        this.final.replaceChildren(...ranked(players, p => p.score).map((p, i) => this.placeOf(p, i)));
+        this.final.replaceChildren(...podiumOf(players).map(({ player, place }) => this.finalRow(player, place)));
       }
     });
   }
@@ -63,9 +63,9 @@ export class Cards {
     const cls = p.turnScore > 0 ? 'dd-scored' : '';
     return el('li', cls, ...this.who(p), el('span', 'dd-spts', `+${Math.max(0, p.turnScore)}`));
   }
-  private placeOf(p: PlayerView, i: number) {
-    const rank = el('span', 'dd-rank', MEDALS[i] ?? `#${i + 1}`);
-    return el('li', i ? '' : 'dd-winner', rank, ...this.who(p), el('span', 'dd-spts', `${p.score} pts`));
+  private finalRow(p: PlayerView, place: number | null) {
+    const rank = el('span', 'dd-rank', place === null ? '–' : (MEDALS[place - 1] ?? `#${place}`));
+    return el('li', place === 1 ? 'dd-winner' : '', rank, ...this.who(p), el('span', 'dd-spts', `${p.score} pts`));
   }
   private who({ id, color }: PlayerView) {
     const { myId, nameOf } = this.asks;

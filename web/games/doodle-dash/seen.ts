@@ -1,7 +1,7 @@
 // The match as whoever looks at it sees it.
 import type { Own, PlayerView, View } from './rules.ts';
 import { plural } from '../../kit/format.ts';
-import { ranked } from '../../kit/match/standings.ts';
+import { placeOf, ranked } from '../../kit/match/standings.ts';
 
 export type Seen = {
   v: View;
@@ -35,6 +35,16 @@ export function placeholderOf({ me, drawing }: Seen) {
 export function noteOf({ drawing, guessed, score }: PlayerView) {
   if (drawing) return `✏️ ${score}`;
   return guessed ? `✓ ${score}` : String(score);
+}
+
+/** Equal scores share a place. An all-zero match has no winner. */
+export function podiumOf(players: readonly PlayerView[]) {
+  const points = (p: PlayerView) => p.score;
+  const scored = players.some(p => p.score > 0);
+  return ranked(players, points).map(player => ({
+    player,
+    place: scored ? placeOf(players, player, points) : null,
+  }));
 }
 
 /** The TV follows the drawer, then shows the standings when the turn ends. */

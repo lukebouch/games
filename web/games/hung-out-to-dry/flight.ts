@@ -320,7 +320,7 @@ class Flight implements Screen<rules.View, rules.Own> {
     world.planes.put(p, plane, physics.lean(plane), fast, dt);
     if (ours && p.id === this.ctx.myId && this.ghost && this.steer.prefs.ghost && this.sky.shown?.phase === 'play') {
       const at = this.ghost.at(this.sky.time);
-      if (at) world.planes.ghost(p, plane, at);
+      if (at) world.planes.ghost(plane, at);
     }
     this.moments.fly(p.id, plane, dt, fast, ours && viewer.chased);
     const hide = ours || parade ? HIDE : null;

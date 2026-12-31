@@ -12,7 +12,7 @@ import { PROTOCOL } from '../shared/protocol.ts';
 import { parse } from './load-test/options.ts';
 import { Player, Tally } from './load-test/player.ts';
 import { runOnce } from './load-test/run.ts';
-import { serve } from './load-test/server.ts';
+import { LOG_PREFIX, serve } from './load-test/server.ts';
 
 test(
   'a player says which protocol it speaks, and one the server no longer speaks is counted as trouble',
@@ -50,13 +50,15 @@ test(
   },
 );
 
-const folders = () => readdirSync(tmpdir()).filter(f => f.startsWith('load-test-'));
+const folders = () => readdirSync(tmpdir()).filter(f => f.startsWith(LOG_PREFIX));
 test(
   'its server answers this computer only, says so when it dies, and leaves nothing behind',
   { timeout: 60_000 },
   async () => {
+    const before = folders();
     const s = await serve();
     try {
+      assert.equal(folders().filter(f => !before.includes(f)).length, 1);
       const { rooms, players } = await (await fetch(`http://127.0.0.1:${s.port}/status`)).json();
       assert.deepEqual({ rooms, players }, { rooms: 0, players: 0 });
       const other = Object.values(networkInterfaces())
@@ -69,6 +71,10 @@ test(
     } finally {
       await s.stop();
     }
+    assert.deepEqual(
+      folders().filter(f => !before.includes(f)),
+      [],
+    );
   },
 );
 

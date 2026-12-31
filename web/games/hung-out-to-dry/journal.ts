@@ -1,6 +1,7 @@
 // Everything that happens in a match, written down as it goes, to work out afterwards how it went and above all how
 // robots flew.
 // One JSON object a line; kit/match/journal.ts says how lines go. The first says what each kind and field means.
+import { GATES } from './rally.ts';
 import * as rules from './rules.ts';
 import * as land from './land.ts';
 import * as physics from './physics.ts';
@@ -45,6 +46,7 @@ const LEGEND = {
     'byGoal and onGoal are what each robot of the two was after just then.',
   crash:
     'Someone hit the ground, a house or the bridge, and dropped all n they carried. goal is what a robot was after.',
+  gate: 'A pilot passed the next rally gate. score counts all passes. lap gives seconds for a completed circuit or zero.',
   bank: 'Someone flew n pieces through the hoop. score is their total delivered.',
   touch: 'Someone skimmed the ground (scrape) or the sea (splash) without crashing.',
   warn: 'The hoop is about to move, to spot `next`.',
@@ -99,14 +101,18 @@ export class Diary {
     this.match = match;
     this.skill = settings.skill;
     this.journal = journalOf(LEGEND, match, {
-      mode: settings.mode ? 'Two teams' : 'Everyone for themselves',
+      mode: match.racing ? 'Fjord Rally' : match.teams ? 'Two teams' : 'Everyone for themselves',
       minutes: settings.minutes,
       robots: rules.SETTINGS.robots.options.find(o => o[0] === settings.robots)?.[1] ?? settings.robots,
       skill: ['Easy', 'Normal', 'Hard'][settings.skill],
       ...(match.teams && { west: match.west }),
-      lines: land.strung().map(l => [rounded(l.a), rounded(l.b)]),
-      spots: land.spots().map(p => rounded([p.x, p.y, p.z])),
-      hoop: { at: match.hoop.at, next: match.hoop.next },
+      ...(match.racing
+        ? { gates: GATES.map(g => rounded([g.x, g.y, g.z])) }
+        : {
+            lines: land.strung().map(l => [rounded(l.a), rounded(l.b)]),
+            spots: land.spots().map(p => rounded([p.x, p.y, p.z])),
+            hoop: { at: match.hoop.at, next: match.hoop.next },
+          }),
       players: match.seats.list.map(p => this.who(p)),
     });
   }
@@ -169,6 +175,8 @@ export class Diary {
         totals.crashed += e.n;
         return this.journal.write('crash', { id: e.id, n: e.n, at: rounded(e.p), ...(goal && { goal }) });
       }
+      case 'gate':
+        return this.journal.write('gate', { id: e.id, score: e.score, lap: e.lap, at: rounded(e.p) });
       case 'bank':
         this.totals.of(e.id).banks++;
         return this.journal.write('bank', { id: e.id, n: e.n, score: this.match.seats.find(e.id)?.score ?? 0 });
@@ -254,7 +262,7 @@ export class Diary {
     this.journal.write('at', {
       left: r1(match.phase.left),
       players,
-      hoop: { at: hoop.at, left: r1(hoop.left), next: hoop.next },
+      ...(!match.racing && { hoop: { at: hoop.at, left: r1(hoop.left), next: hoop.next } }),
       pegs: match.pegs.filter(p => !p.wait).length,
       loose: match.loose.length,
       lost: match.tally.lost,
@@ -280,7 +288,12 @@ export class Diary {
     this.journal.end({
       result,
       ...(match.teams && { teams: [...match.won] }),
-      players: match.seats.list.map(seat => ({ ...this.who(seat), score: seat.score, ...this.totals.of(seat.id) })),
+      players: match.seats.list.map(seat => ({
+        ...this.who(seat),
+        score: seat.score,
+        ...(seat.rally && { rally: seat.rally }),
+        ...this.totals.of(seat.id),
+      })),
     });
   }
 

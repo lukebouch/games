@@ -1135,12 +1135,37 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
     width: 56px;
     height: 56px;
   }
+  & .ping {
+    left: 136px;
+    bottom: calc(var(--shoot-bottom) + 4px);
+    font-size: 12px;
+  }
+  & .ping[hidden] {
+    display: none;
+  }
+  @container (max-width:355px) {
+    & .sd-touch:is(.shoot, .zoom, .ping) {
+      width: 44px;
+      height: 44px;
+      bottom: calc(var(--shoot-bottom) + 6px);
+    }
+    & .shoot {
+      left: 8px;
+    }
+    & .sd-touch.zoom {
+      left: 58px;
+    }
+    & .ping {
+      left: 108px;
+    }
+  }
   & .zoom {
     left: 80px;
     bottom: calc(var(--shoot-bottom) + 4px);
   }
   & :is(.fire, .shoot, .jump, .duck, .reload, .zoom, .drop, .gadget).held,
   & :is(.duck, .zoom).on,
+  & .ping:active,
   & :is(.sd-gear:active, .sd-chart.on) {
     background: #ffcf3f;
     color: #20283a;

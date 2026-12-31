@@ -1,0 +1,32 @@
+import { create, expect, join, pick, start, test, told } from './kit.ts';
+
+test('Splashdown teammates can mark a landing spot from the plane and find it again on the map', async ({ visit }) => {
+  test.slow();
+  const host = await visit('June');
+  const mate = await visit('Reed', { hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } });
+  await join(mate, await create(host));
+  await pick(host, 'Splashdown');
+  await start(host, [host, mate]);
+  await host.page.locator('.sd-menu .go').first().click();
+  const ping = mate.page.locator('.sd-touch.ping');
+  const there = host.page.locator('.team-ping span');
+  const here = mate.page.locator('.team-ping span');
+  await expect(ping).toBeVisible();
+  await ping.tap();
+  await expect(there).toHaveText(mate.name);
+  await expect(here).toHaveText('You');
+  expect(host.last!.own.ping).toEqual(mate.last!.own.ping);
+  const at = host.last!.own.ping.at;
+  await mate.page.locator('.sd-chart').tap();
+  await expect(mate.page.locator('.sd-map canvas')).toBeVisible();
+  await expect(ping).toBeHidden();
+  await expect(here).toBeHidden();
+  await mate.page.locator('.sd-chart').tap();
+  await expect(here).toBeVisible();
+  await told(host, () => host.last?.view.tick > at + 60, 'ready to call again');
+  await host.page.keyboard.press('KeyP');
+  await expect(here).toHaveText(host.name);
+  await expect(there).toHaveText('You');
+  await expect(here).toBeHidden();
+  expect(mate.last!.own.ping).toBeUndefined();
+});

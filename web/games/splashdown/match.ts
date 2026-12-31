@@ -320,6 +320,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     return p;
   }
   private drop(p: Player) {
+    this.opened.calls.out(p);
     this.seats.drop(p);
     this.barrage.drop(p.id);
   }
@@ -327,6 +328,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const p = this.find(id);
     if (!p) return;
     // Their body stands where it is for a while, so leaving is no way out of trouble.
+    this.opened.calls.out(p);
     p.away = true;
     p.inbox.reset();
     this.diary.note('leave', p);

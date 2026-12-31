@@ -318,6 +318,7 @@ function buttons() {
     ...['Jump', 'Crouch', 'Zoom', 'Take', 'Use'].map((n, i) =>
       el('div', `sd-touch ${['jump', 'duck', 'zoom', 'drop', 'gadget'][i]}`, n),
     ),
+    el('div', 'sd-touch ping', 'Ping'),
     el('div', 'sd-touch reload', svg('<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>')),
     button(
       'sd-gear',
@@ -339,6 +340,7 @@ function pause(stage: HTMLElement, signal: AbortSignal, s: Scene) {
     slow: s.slow ? { now: 'Ultra', to: 'High' } : null,
     status: 'Live · 7:46',
     watching: false,
+    teams: true,
     device: s.touch ? 'touch' : 'keys',
     waiting: false,
     people: 1,

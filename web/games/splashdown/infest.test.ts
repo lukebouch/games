@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from './rules.ts';
+import { PING } from './fight/messages.ts';
 import * as G from './fight/numbers.ts';
 import type { Player } from './fight/players.ts';
 import type { Jumper } from './drop.ts';
@@ -33,6 +34,27 @@ function infestation(settings: Partial<R.Settings> = {}, people = 4) {
   const foes = (p: Player) => m.players.filter(q => q.team !== p.team);
   return { ...it, soak, mate, foes };
 }
+
+test('a team ping cannot follow someone across an infestation or tell their old side where they went', () => {
+  const { m, me, go, soak, mate, foes } = infestation();
+  const friend = mate(me);
+  const [foe, other] = foes(me);
+  go(TICK, { b: PING, pitch: -1 }, me.id);
+  go(TICK, { b: PING, pitch: -1 }, foe.id);
+  assert.equal(m.viewFor(friend.id).ping?.by, me.id);
+  assert.equal(m.viewFor(other.id).ping?.by, foe.id);
+  soak(me, foe);
+  assert.equal(m.viewFor(other.id).ping, undefined);
+  assert.equal(m.viewFor(foe.id).ping, undefined);
+  go(TICK, { b: PING }, foe.id);
+  assert.equal(m.viewFor(me.id).ping?.by, me.id);
+  go(LIE + 0.1);
+  assert.ok(foe.alive);
+  assert.equal(m.viewFor(foe.id).ping?.by, me.id);
+  go(TICK, { b: PING }, foe.id);
+  assert.equal(m.viewFor(me.id).ping?.by, foe.id);
+  assert.equal(m.viewFor(other.id).ping, undefined);
+});
 
 test('whoever is soaked through gets up where they fell, on the side that did it', () => {
   const { m, go, me, soak, foes } = infestation();

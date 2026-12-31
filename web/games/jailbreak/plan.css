@@ -127,6 +127,57 @@
     }
   }
 }
+@media (max-height: 360px) and (min-width: 530px) {
+  .ld-panel:has(.ld-planner) {
+    width: min(54rem, 95%);
+  }
+  .ld-plan.ld-planner {
+    grid-template-rows: 1fr;
+    h3 {
+      display: none;
+    }
+    .ld-places {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-auto-rows: minmax(2rem, 1fr);
+      gap: 0.32rem;
+    }
+  }
+}
+@media (max-height: 310px) and (min-width: 530px) {
+  /* A two-row room bar would leave less than 100px for the plan on a short window. */
+  [data-game='jailbreak']:has(.ld-panel:not([hidden]) .ld-plan) {
+    #bar {
+      gap: 0;
+      padding: 0.25rem 0.5rem;
+    }
+    #tools {
+      grid-area: 1/1/2/-1;
+    }
+    &:not(.touch) #hint {
+      display: none;
+    }
+    #mark,
+    #clock {
+      display: none;
+    }
+  }
+  .ld-panel:has(.ld-plan:not(.ld-planner)) {
+    width: min(34rem, 95%);
+  }
+  .ld-plan:not(.ld-planner) {
+    gap: 0.28rem 0.65rem;
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    button {
+      padding-block: 0.38rem;
+    }
+    .ld-map-note p {
+      margin: 0;
+    }
+    .ld-map-note:has(.ld-destination) strong {
+      display: none;
+    }
+  }
+}
 .ld-map-tabs {
   grid-area: tabs;
   display: flex;

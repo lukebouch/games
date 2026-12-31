@@ -4,6 +4,7 @@ export const SHELF = [
   'splashdown',
   'moving-day',
   'boom-party',
+  'signal-cabin',
   'hung-out-to-dry',
   'night-shift',
   'jailbreak',

@@ -273,6 +273,17 @@ One to sixteen movers empty a house together before the truck leaves. A crew of 
 - To add a house, follow `houses/number-9.ts`. Lay out the rooms, walls, openings and stairs with `houses/build.ts`, mark where each kind of furniture fits and link the routes to the truck. Append its name in `houses/names.ts` and its house in `houses/index.ts` in the same order. `houses/pair.ts` makes the pair for a big crew out of it, which needs a name in `PAIR_NAMES`. Check the routes with `houses.test.ts`.
 - The server and `predict.ts` both step `physics.ts`. Keep it deterministic given the same world, house, controls and time step. Deal any surprises on the server and send them in the world.
 
+## Signal Cabin
+
+<img src="web/games/signal-cabin/icon.svg" width="64" height="64" alt="">
+
+One to eight people run an island railway together. Deliver at least three quarters of the trains to their numbered platforms in one lap each.
+
+- Tap a gold switch or press its letter to turn the arrow. The arrow keys and Space also work. A controller uses the stick or LB and RB to select, then A to turn.
+- Trains leave the red roof clockwise. A, C, E and G are exits. They snap back to the loop after one train. B, D, F and H are forks that stay where you set them.
+- A shift has 8, 16 or 24 trains. Sunday, Local and Express change how often they leave. Every block of eight trains visits each destination once.
+- The crew splits the switches. Robot helpers can take some of them, and a dropped connection gets automatic cover until the player returns.
+
 ## Hung Out to Dry
 
 <img src="web/games/hung-out-to-dry/icon.svg" width="64" height="64" alt="">

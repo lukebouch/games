@@ -349,7 +349,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const p = this.find(id);
     if (!p) return;
     if (i.a === 'wear') this.opened.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 });
-    else if (!p.away) p.inbox.push(i.k, i.t);
+    else if (i.a === 'run' && !p.away) p.inbox.push(i.k, i.t);
+    else if (i.a === 'mark' && this.phase.is('play')) this.opened.calls.onMap(p, i);
   }
 
   // ---- Into the plane, and out of it

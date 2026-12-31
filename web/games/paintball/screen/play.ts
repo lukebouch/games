@@ -186,7 +186,6 @@ export class Play {
       use: i => (i === 'light' ? this.input.flick() : this.cards.use(i)),
       turn: by => this.onlooker.switchTo(by),
     });
-    this.map = new MatchMap(this);
     const corner = cornerButtons(this);
     if (!spectating) ctx.stage.append(...Object.values(this.zones), corner.gear, corner.viewer);
     const cover = () => this.cover.update();
@@ -194,6 +193,7 @@ export class Play {
     // There it hides what they play with, so it is never up before they ask for it.
     if (device() === 'touch') this.input.prefs.map = false;
     this.input.night = this.night;
+    this.map = new MatchMap(this);
     this.canvas.onclick = () => {
       if (this.playing && !this.input.active) this.input.resume();
     };

@@ -4,6 +4,9 @@ export const JUMP = 1;
 export const CROUCH = 2;
 /** Once per press, a call for your side to look where you aim. */
 export const PING = 33554432;
+/** A place on the full map, in thousandths from its north-west corner. */
+export const MAP_UNITS = 1000;
+export type MapMark = { a: 'mark'; x: number; z: number };
 export const BUTTONS = 1073741823;
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {

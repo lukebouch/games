@@ -19,6 +19,7 @@ export class MatchMap {
     this.play = play;
     this.call = new TeamPing(play.hud.root);
     this.minimap = new Minimap(play.hud.root);
+    play.input.mapCall = this.minimap.allowCalls(mark => play.ctx.send(mark));
   }
   get up() {
     return !this.minimap.root.hidden;
@@ -34,12 +35,16 @@ export class MatchMap {
       return;
     }
     const { ring } = v;
-    this.minimap.draw(match.world, {
-      dots: this.dots(v, now),
-      pins: this.pins(v),
-      ping,
-      ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, match.ringLeft()) } } : {}),
-    });
+    this.minimap.draw(
+      match.world,
+      {
+        dots: this.dots(v, now),
+        pins: this.pins(v),
+        ping,
+        ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, match.ringLeft()) } } : {}),
+      },
+      match.teams && !!this.play.ahead.me && v.phase === 'play' && !input.scores,
+    );
   }
   private dots(v: View, now: number) {
     const { match, bodies, names, hud, ahead, eyes, mate } = this.play;

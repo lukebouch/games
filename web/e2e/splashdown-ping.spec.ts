@@ -21,9 +21,18 @@ test('Splashdown teammates can mark a landing spot from the plane and find it ag
   await expect(mate.page.locator('.sd-map canvas')).toBeVisible();
   await expect(ping).toBeHidden();
   await expect(here).toBeHidden();
+  await told(host, () => host.last?.view.tick > at + 60, 'ready to call again');
+  const chart = mate.page.locator('.map-call');
+  const field = (await chart.boundingBox())!;
+  await chart.tap({ position: { x: field.width / 4, y: field.height / 4 } });
+  await told(host, () => host.last?.own.ping?.at > at, 'a teammate marked the map');
+  const mark = host.last!.own.ping;
+  // The island is 640 m by 560 m. A tap lands within a pixel of the requested point.
+  expect(Math.abs(mark.p[0] + 160)).toBeLessThan(4);
+  expect(Math.abs(mark.p[2] + 140)).toBeLessThan(4);
   await mate.page.locator('.sd-chart').tap();
   await expect(here).toBeVisible();
-  await told(host, () => host.last?.view.tick > at + 60, 'ready to call again');
+  await told(host, () => host.last?.view.tick > mark.at + 60, 'ready for a reply');
   await host.page.keyboard.press('KeyP');
   await expect(here).toHaveText(host.name);
   await expect(there).toHaveText('You');

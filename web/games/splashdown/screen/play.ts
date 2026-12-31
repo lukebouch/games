@@ -183,11 +183,11 @@ export class Play {
       if (by) this.onlooker.switchTo(by);
       else this.turn.become();
     });
-    this.map = new MatchMap(this);
     const corner = cornerButtons(this);
     if (!spectating) ctx.stage.append(...Object.values(this.zones), ...Object.values(corner));
     const cover = () => this.cover.update();
     this.input = new Input(this.canvas, this.zones, () => this.playing, cover, signal);
+    this.map = new MatchMap(this);
     this.zones.ping.hidden = true;
     this.zones.ping.addEventListener(
       'pointerdown',

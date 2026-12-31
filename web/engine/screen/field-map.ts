@@ -1,5 +1,7 @@
 // The whole field from above, over a darkened game: whoever is known to be where, and whatever a game marks on it.
 import { drawWorld, INK } from '../from-above.ts';
+import type { MapMark } from '../control.ts';
+import { MapCall } from './map-call.ts';
 import type { World } from '../world.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
@@ -64,6 +66,7 @@ export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
   private base: HTMLCanvasElement | null = null;
   private baseOf: World | null = null;
   private lastDraw = 0;
+  private call?: MapCall;
 
   constructor(parent: HTMLElement, cls: string) {
     this.root = document.createElement('div');
@@ -73,7 +76,12 @@ export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
     this.root.hidden = true;
     parent.append(this.root);
   }
+  allowCalls(send: (mark: MapMark) => void) {
+    this.call = new MapCall(this.root, send);
+    return this.call;
+  }
   hide() {
+    this.call?.hide();
     this.root.hidden = true;
     this.lastDraw = 0;
     this.root.classList.remove('aiming');
@@ -97,7 +105,8 @@ export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
     return c;
   }
 
-  draw(w: World, f: Frame) {
+  draw(w: World, f: Frame, calls = false) {
+    if (!calls || f.aim) this.call?.hide();
     const wasHidden = this.root.hidden;
     this.root.hidden = false;
     this.root.classList.toggle('aiming', !!f.aim);
@@ -115,6 +124,7 @@ export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
     }
     const base = this.bake(w);
     const plan = planOf(g, w, width, height, dpr, f.aim);
+    if (calls && !f.aim) this.call?.show(canvas, plan);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, width, height);
     g.imageSmoothingEnabled = true;

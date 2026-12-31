@@ -1340,6 +1340,10 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
   padding: clamp(3.5rem, 13cqh, 7rem) 4% 4%;
   z-index: 1;
 }
+/* Outside the island the two sticks still work. Only the chart itself takes a ping. */
+.touch:not(.pad) .sd-map .map-call {
+  pointer-events: auto;
+}
 .sd-map canvas {
   display: block;
   width: 100%;

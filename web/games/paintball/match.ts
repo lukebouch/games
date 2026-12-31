@@ -298,7 +298,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (!p || p.away) return;
     if (i.a === 'run') p.inbox.push(i.k, i.t);
     else if (i.a === 'order') this.crew?.orders.issue(this.crew, p, i.order);
-    else if (this.ctx.admin?.(id)) {
+    else if (i.a === 'mark') {
+      if (this.teams && this.phase.is('play')) this.pings.mark(this.world, p, this.ticks, i);
+    } else if (this.ctx.admin?.(id)) {
       const who = this.find(i.id);
       if (who && this.score.rankAs(who, i.n)) this.diary?.ranked(who, i.n, id);
     }

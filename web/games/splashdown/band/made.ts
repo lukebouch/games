@@ -1,6 +1,7 @@
 // What there is this match to sit on that the island hasn't got: a throne in the Sea Fort, a couple of seesaws and some
 // rocking chairs out on porches.
 import { angle, shuffle } from '../../../kit/math.ts';
+import { finish } from '../../../kit/steps.ts';
 import { spin } from '../../../engine/kit.ts';
 import { cast, type World } from '../../../engine/world.ts';
 import { taken } from '../folk/ground.ts';
@@ -109,10 +110,14 @@ class Carpenter {
     }
   }
 }
-export function make(w: World, rnd: () => number): { made: Made[]; sits: Sit[] } {
+export const make = (w: World, rnd: () => number) => finish(makeInSteps(w, rnd));
+/** The same, a little at a time. */
+export function* makeInSteps(w: World, rnd: () => number): Generator<void, { made: Made[]; sits: Sit[] }> {
   const by = new Carpenter(w, rnd);
   by.thrones();
+  yield;
   by.seesaws();
+  yield;
   by.rockers();
   return { made: by.made, sits: by.sits };
 }

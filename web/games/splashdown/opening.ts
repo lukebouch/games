@@ -3,6 +3,7 @@
 import type { World } from '../../engine/world.ts';
 import { arms } from './arms/arms.ts';
 import { balloons } from './balloons/balloons.ts';
+import { surveyInSteps } from './balloons/place.ts';
 import { band } from './band/server.ts';
 import { chests } from './chests/chests.ts';
 import { dress } from './dress/server.ts';
@@ -145,6 +146,8 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
   yield;
   const soak = soaking(host, setting.smocks);
   const help = rescue(host);
+  yield;
+  yield* surveyInSteps(host.world);
   yield;
 
   // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.

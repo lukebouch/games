@@ -127,7 +127,8 @@ function* seats(w: World): Generator<void, Sit[]> {
   const all: Sit[] = [];
   for (const [piece, spots] of Object.entries(SPOTS)) {
     yield;
-    for (const p of named(w, piece)) {
+    for (const [i, p] of named(w, piece).entries()) {
+      if (i % 32 === 31) yield;
       for (const spot of spots(p)) {
         const s = on(w, p, spot);
         if (s) all.push(s);
@@ -140,6 +141,7 @@ function* seats(w: World): Generator<void, Sit[]> {
     const s = rocking(w, axle);
     if (s) all.push(s);
   }
+  yield;
   return all.filter(s => s.pose !== EDGE || hangs(w, s));
 }
 /**

@@ -87,9 +87,11 @@ export function* overInSteps(w: World, more: More): Generator<void, World> {
   yield;
   const around = bounds(w.grid, more.boxes, had);
   yield;
+  const boxes = w.boxes.concat(more.boxes);
+  yield;
   return {
     ...w,
-    boxes: w.boxes.concat(more.boxes),
+    boxes,
     ladders: w.ladders.concat(more.ladders),
     flags: w.flags.concat(more.flags),
     lamps: w.lamps.concat(more.lamps),

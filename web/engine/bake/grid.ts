@@ -58,17 +58,20 @@ export function slicesOf(y0: number, y1: number, base: number) {
 }
 
 /** Room for as many entries as `start` says. Fill it with `putBox`. */
-export function emptyCells(start: Int32Array): CellBoxes {
+export const emptyCells = (start: Int32Array): CellBoxes => finish(emptyInSteps(start));
+/** The same, one list at a time, as clearing that much memory takes a while. */
+function* emptyInSteps(start: Int32Array): Generator<void, CellBoxes> {
   const cells = start.length - 1;
   const entries = start[cells];
-  return {
-    start,
-    cbox: new Float64Array(entries * 6),
-    cid: new Int32Array(entries),
-    cellMaxY: new Float32Array(cells).fill(NOWHERE),
-    cellMinY: new Float32Array(cells).fill(1e9),
-    yMask: new Uint32Array(cells),
-  };
+  const cbox = new Float64Array(entries * 6);
+  yield;
+  const cid = new Int32Array(entries);
+  yield;
+  const cellMaxY = new Float32Array(cells).fill(NOWHERE);
+  yield;
+  const cellMinY = new Float32Array(cells).fill(1e9);
+  yield;
+  return { start, cbox, cid, cellMaxY, cellMinY, yMask: new Uint32Array(cells) };
 }
 /** Write a box, from the world's own packed `bounds`, as one entry of a cell. */
 export function putBox(into: CellBoxes, cell: number, entry: number, id: number, bounds: Float64Array, base: number) {
@@ -152,7 +155,8 @@ function* makeGrid(w: World): Generator<void, BakeGrid> {
     start[c + 1] = start[c] + solid;
   }
   yield;
-  const boxes = emptyCells(start);
+  const boxes = yield* emptyInSteps(start);
+  yield;
   const bw4 = (W + 3) >> 2;
   const bd4 = (D + 3) >> 2;
   const block4Y = new Float32Array(bw4 * bd4).fill(NOWHERE);
@@ -180,6 +184,8 @@ function* makeGrid(w: World): Generator<void, BakeGrid> {
   yield;
   const block4ReachY = reachOf(block4Y, bw4, bd4);
   yield;
+  const blockReachY = reachOf(block8Y, bw, bd);
+  yield;
   return {
     ...boxes,
     w: W,
@@ -194,7 +200,7 @@ function* makeGrid(w: World): Generator<void, BakeGrid> {
     block4ReachY,
     bw,
     bd,
-    blockReachY: reachOf(block8Y, bw, bd),
+    blockReachY,
     worldMaxY,
     boxCol: yield* boxColours(w),
   };

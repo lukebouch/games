@@ -13,7 +13,8 @@ import type { Clutter } from './ground.ts';
 import { ABOUT, KINDS, highOf } from './kinds.ts';
 import { plays } from './perch.ts';
 import { Perches, isSit } from './perches.ts';
-import { deal, make, type Left, type Sit } from './places.ts';
+import { makeInSteps, type make } from './made.ts';
+import { deal, type Left, type Sit } from './places.ts';
 import { sitsInSteps } from './seats.ts';
 import { lumps } from './solid.ts';
 
@@ -220,7 +221,7 @@ export type { Band };
 /** `room` is whatever else stands about, and how much room it takes. */
 export function* band(host: Host, room: readonly Clutter[] = []): Generator<void, Band> {
   const { world, rnd } = host;
-  const brought = make(world, rnd);
+  const brought = yield* makeInSteps(world, rnd);
   yield;
   const chairs = brought.made.map(([what, x, , z]) => ({ x, z, r: what === 1 ? SEESAW : CHAIR }));
   const left = yield* deal(world, rnd, [...room, ...chairs]);

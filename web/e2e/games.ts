@@ -148,6 +148,32 @@ const ROWS: Row[] = [
     },
   },
   {
+    id: 'rapid-rescue',
+    name: 'Rapid Rescue',
+    play: 'play',
+    wait: 10,
+    keys: wander,
+    touch: g => {
+      const d = turn++ % 2 ? 0.1 : -0.1;
+      return finger(g, [0.15, 0.75], turn % 4 < 2 ? [0.15 + d, 0.75] : [0.15, 0.75 + d], 350);
+    },
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
+    heard: (s, id) => acked(s) && !!s.view.players.find((p: any) => p.id === id && (p.dx || p.dy || p.casts)),
+  },
+  {
     id: 'splashdown',
     name: 'Splashdown',
     play: 'play',

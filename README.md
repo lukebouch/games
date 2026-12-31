@@ -236,6 +236,17 @@ Play Paintball in first or third person on eleven regular maps and five built fo
 - At night the northern lights move over Alpine Pass, Dragon’s Keep and Deep Freeze. Their glow lights the mountains, the buildings and the players. Reduced motion and battery saver hold the light steady.
 - The game computes local lighting while the field loads (`bake.ts`). High and Ultra also fetch the current map's precomputed daylight. See [Paintball levels](web/games/paintball/levels/README.md) for the pieces, scenery, opening cameras and lighting. After changing a map's appearance, run `npm run daylight` and then `npm run pictures` in `web/`. Check the settings pictures and commit them with the daylight files.
 
+## Rapid Rescue
+
+<img src="web/games/rapid-rescue/icon.svg" width="64" height="64" alt="">
+
+Share a raft with up to seven friends. Bring home at least three in four otter pups on Pine Creek, Copper Falls or Firefly Gorge. Choose 8, 16 or 24 pups and a current from gentle to white water.
+
+- Paddle with arrows, WASD, the left stick, D-pad or a drag on the left. The river runs up a tall screen or right across a wide one. Paddle upstream to slow down.
+- The raft follows the average of everyone paddling. Let one person steer while the others throw, or steer together. Robot guides take over when everyone rests.
+- Pass close to a pup to pick it up. Further away, throw when it glows. Press Space, click, press A or RT, or tap Throw. Each paddler has a ring and needs a moment to reel it back in.
+- A missed pup or a hit on a rock breaks the streak. Everyone already in tow stays safe.
+
 ## Splashdown
 
 Jump from a plane, hunt for water guns and stay inside a shrinking ring. The last player or side still dry wins. Splashdown lives in `web/games/splashdown` and shares the engine in `web/engine` with Paintball.

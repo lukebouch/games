@@ -37,6 +37,7 @@ const shows: Record<string, string> = {
   'hung-out-to-dry': 'The Air Show',
   jailbreak: 'Breakout',
   'night-shift': 'Museum watch',
+  'rapid-rescue': 'Rapid Rescue',
   'boom-party': 'Tank league',
   'doodle-dash': 'Doodle Dash',
   'tanks-rebirth': 'Tabletop Live',

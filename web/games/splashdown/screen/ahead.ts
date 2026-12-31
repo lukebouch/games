@@ -1,7 +1,9 @@
 // Getting the island of the next match ready while the room waits for it to start, for whoever stays to play it.
+import { isSlow } from '../../../engine/screen/baking.ts';
 import { saving } from '../../../kit/canvas/battery.ts';
 import type { Ahead } from '../protocol.ts';
 import { field } from './open.ts';
+import { roomy } from './roomy.ts';
 
 /**
  * How many milliseconds nothing is begun for, as people pass through and the host tries out maps, and how often to look
@@ -11,9 +13,11 @@ const SETTLED = 2000;
 const LOOK = 1000;
 const later = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 
-/** Waits until somebody can see the page, and power needn't be saved, or it is called off. */
+/** Whether the last match is still on show behind its results, on a device that can't do both without it stuttering. */
+const isBusy = () => isSlow() && document.body.dataset.phase === 'ended';
+/** Waits until somebody can see the page, and there is power and time to spare, or it is called off. */
 export async function awake(signal: AbortSignal) {
-  while (!signal.aborted && (document.hidden || saving())) await later(LOOK);
+  while (!signal.aborted && (document.hidden || saving() || isBusy())) await later(LOOK);
 }
 
 let going = new AbortController();
@@ -23,7 +27,8 @@ export const handOver = () => going.abort();
 export async function getReady(day: Ahead | null) {
   going.abort();
   const { signal } = (going = new AbortController());
-  if (!day) return field.now?.forget();
+  if (!day) return void field.now?.forget();
+  if (!roomy()) return;
   await later(SETTLED);
   await awake(signal);
   if (signal.aborted) return;
@@ -31,6 +36,6 @@ export async function getReady(day: Ahead | null) {
     const { prepare } = await field();
     if (!signal.aborted) await prepare(day, signal);
   } catch {
-    // The match tries again, and says so if it can't either.
+    // It couldn't be fetched. The match tries again, and says so if it can't either.
   }
 }

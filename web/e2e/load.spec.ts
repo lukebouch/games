@@ -39,7 +39,7 @@ const loading = (g: Guest) => g.page.locator('#stage .loading');
 const forgive = (g: Guest) => {
   const all = g.problems.splice(0);
   expect(
-    all.every(p => /Failed to load resource|Failed to fetch|TypeError|is gone/.test(p)),
+    all.every(p => /Failed to load resource|Failed to fetch|TypeError|is gone|sabotage/.test(p)),
     all.join(),
   ).toBe(true);
 };
@@ -215,10 +215,96 @@ const levelsFetched = (g: Guest, pattern = LEVEL) => {
   });
   return got;
 };
+/** Has the browser say that the device has this much memory, in GB. */
+const remembers = (g: Guest, gb: number) =>
+  g.page.addInitScript(
+    value => Object.defineProperty(Navigator.prototype, 'deviceMemory', { configurable: true, get: () => value }),
+    gb,
+  );
+/** Counts what `window.sabotage` breaks: working out any distance, or sorting a baked field into squares, once. */
+const SABOTAGE = () => {
+  const w = window as unknown as { sabotage: string; broken: number };
+  w.broken = 0;
+  const breaks = (what: string) => {
+    if (w.sabotage !== what) return;
+    w.sabotage = '';
+    w.broken++;
+    throw new Error('sabotage');
+  };
+  const { hypot } = Math;
+  Math.hypot = (...all) => {
+    breaks('making');
+    return hypot(...all);
+  };
+  const { fill } = Int32Array.prototype;
+  Int32Array.prototype.fill = function (...all) {
+    if (this.length === 2048) breaks('putting up');
+    return fill.apply(this, all);
+  };
+};
+const sabotage = (g: Guest, what: string) =>
+  g.page.evaluate(is => ((window as unknown as { sabotage: string }).sabotage = is), what);
+const broken = (g: Guest) => g.page.evaluate(() => (window as unknown as { broken: number }).broken);
+const ISLAND_FILE = /\/assets\/island-[^/]*\.json$/;
+
+test('Splashdown is played all the same where memory is short, with nothing got ready while the room waits', async ({
+  visit,
+}) => {
+  const g = await visit();
+  await remembers(g, 4);
+  const got = levelsFetched(g, /\/assets\/(island)-[^/]*\.json$/);
+  await create(g);
+  await pick(g, 'Splashdown');
+  await g.page.waitForTimeout(4000);
+  expect(got).toEqual([]);
+  await start(g);
+  await drawn(g);
+  expect(got).toEqual(['island']);
+});
+test('Splashdown is played all the same if the island can’t be fetched while the room waits', async ({ visit }) => {
+  const g = await visit();
+  await remembers(g, 8);
+  let refused = 0;
+  await g.page.route(ISLAND_FILE, r => (refused++ ? r.continue() : r.abort()));
+  await create(g);
+  await pick(g, 'Splashdown');
+  await expect.poll(() => refused, { timeout: 20_000 }).toBe(1);
+  await start(g);
+  await drawn(g);
+  forgive(g);
+});
+test('Splashdown is played all the same if getting the island ready breaks', async ({ visit }) => {
+  const g = await visit();
+  await remembers(g, 8);
+  await g.page.addInitScript(SABOTAGE);
+  await create(g);
+  await pick(g, 'Splashdown');
+  await g.page.waitForRequest(ISLAND_FILE);
+  await sabotage(g, 'making');
+  await expect.poll(() => broken(g), { timeout: 20_000 }).toBe(1);
+  await start(g);
+  await drawn(g);
+  forgive(g);
+});
+test('Splashdown makes the island again if the one that was ready can’t be put up', async ({ visit }) => {
+  const g = await visit();
+  await remembers(g, 8);
+  await g.page.addInitScript(SABOTAGE);
+  await create(g);
+  await pick(g, 'Splashdown');
+  await (await g.page.waitForResponse(ISLAND_FILE)).finished();
+  await g.page.waitForTimeout(2000);
+  await sabotage(g, 'putting up');
+  await start(g);
+  await drawn(g);
+  expect(await broken(g)).toBe(1);
+  forgive(g);
+});
 test('Splashdown gets the island chosen, and the day it was dealt, while the room waits, even when the host switches for a rematch', async ({
   visit,
 }) => {
   const g = await visit('Island hopper');
+  await remembers(g, 8);
   const files = ISLANDS.map(m => m.file).join('|');
   const got = levelsFetched(g, new RegExp('/assets/(' + files + ')-[^/]*\\.json$'));
   // It starts on the first island, which is only fetched if a slow machine takes seconds to choose another.

@@ -62,3 +62,22 @@ test('what is dealt of the next match while the room waits is told to all, is th
   back.tick();
   assert.deepEqual(heard.at(-1)!.ahead, { n: 7, size: 1 });
 });
+
+test('a room whose next match can’t be dealt says so once, and the match deals its own', () => {
+  const deal = () => {
+    throw new Error('no cards');
+  };
+  const logged: string[] = [];
+  const room = new Room('TST', [{ ...fake('one', [1, 8]), ahead: { by: ['size'], deal } }], undefined, (_, event) =>
+    logged.push(event),
+  );
+  const a = room.join('p0', 't0', () => {}) as Player;
+  room.pick(a, 'one');
+  for (let i = 0; i < 5; i++) room.tick();
+  assert.deepEqual(
+    logged.filter(e => e.startsWith('ahead')),
+    ['ahead.failed'],
+  );
+  room.start(a);
+  assert.ok(room.match && !('ahead' in (room.match as Fake).ctx));
+});

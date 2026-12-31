@@ -1,43 +1,21 @@
 // Gets a field ready to be shown, a slice at a time so that the page stays alive, and says how it is coming.
-import { bake, type Scene } from '../bake.ts';
+import type { Baking } from './baking.ts';
 import { nextPaint, type Field } from '../scene.ts';
 import type { World } from '../world.ts';
 import { Outdated } from '../../shared/client/load.ts';
 import { reportError } from '../../shared/client/report.ts';
 import type { Say } from './open.ts';
 
+export { Baking } from './baking.ts';
+
 /**
  * How many milliseconds of a match's loading are done between one paint and the next. Each paint waited for is time
  * lost, and all that moves by then is a percentage.
  */
-const SLICE = 36;
+const SLICE = 28;
 /** How much of the way baking is, as a percentage. */
 const BAKED = 70;
 export const MOWING = 'Mowing the grass…';
-
-/** A field being baked, which can be left partway and gone back to. */
-export class Baking {
-  /** How far it has got, from 0 to 1, and what came of it, once it is done. */
-  at = 0;
-  shot: Scene | null = null;
-  private readonly work: Generator<number, Scene>;
-  constructor(w: World) {
-    this.work = bake(w, true);
-  }
-  /** Goes on for a good `ms` milliseconds. True once it is done. */
-  run(ms: number) {
-    if (this.shot) return true;
-    for (const from = performance.now(); ;) {
-      const step = this.work.next();
-      if (step.done) {
-        this.shot = step.value;
-        return true;
-      }
-      this.at = step.value;
-      if (performance.now() - from > ms) return false;
-    }
-  }
-}
 
 /** What a level is loaded with: `gone` is that nobody waits for it any more. */
 export type Loader = { say: Say; gone(): boolean };

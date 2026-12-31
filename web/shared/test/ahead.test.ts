@@ -16,6 +16,11 @@ function setup() {
     two: game('two'),
     slow: null,
     plain: {} as ClientGame,
+    broken: {
+      prepare() {
+        throw new Error('broken');
+      },
+    } as unknown as ClientGame,
   };
   const ahead = new Ahead(id =>
     id in loaded
@@ -80,4 +85,12 @@ test('one still loading hears of the last that was dealt, unless the match began
   other.ahead.saw(room('setup', 'plain', { day: 1 }));
   other.ahead.saw(room('setup', 'unknown', { day: 1 }));
   assert.deepEqual(other.heard(), []);
+});
+
+test('a game that breaks as it hears of a match leaves the room as it was', () => {
+  const { ahead, heard } = setup();
+  ahead.saw(room('setup', 'broken', { day: 1 }));
+  ahead.saw(room('match', 'broken'));
+  ahead.saw(room('setup', 'one', { day: 2 }));
+  assert.deepEqual(heard(), [['one', { day: 2 }]]);
 });

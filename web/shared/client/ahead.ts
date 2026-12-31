@@ -3,6 +3,7 @@ import { same } from '../../kit/ui/dom.ts';
 import type { RoomView } from '../protocol.ts';
 import type { ClientGame } from './game.ts';
 import type { Part } from './load.ts';
+import { reportError } from './report.ts';
 
 export class Ahead {
   private game = '';
@@ -32,11 +33,18 @@ export class Ahead {
     this.told = same(ahead);
     this.tell(ahead);
   }
-  /** At once, or when the game has loaded. */
+  /** At once, or when the game has loaded. The room goes on without if it breaks: a match can do it all by itself. */
   private tell(ahead: unknown) {
     this.off();
     const part = this.partOf(this.game);
-    if (part?.now) part.now.prepare?.(ahead);
-    else if (part && ahead !== null) this.off = part.ready(g => g.prepare?.(ahead));
+    const prepare = (g: ClientGame) => {
+      try {
+        g.prepare?.(ahead);
+      } catch (e) {
+        reportError('prepare', e);
+      }
+    };
+    if (part?.now) prepare(part.now);
+    else if (part && ahead !== null) this.off = part.ready(prepare);
   }
 }

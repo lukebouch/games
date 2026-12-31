@@ -21,7 +21,7 @@ export class MapCall {
     this.send = send;
     this.area.hidden = true;
     parent.append(this.area);
-    this.listen();
+    this.listen(parent);
   }
   get ready() {
     return this.cursor.ready;
@@ -87,33 +87,33 @@ export class MapCall {
     this.draw();
     this.send(mark);
   }
-  private listen() {
+  private listen(map: HTMLElement) {
     const { area, cursor } = this;
     const point = (e: PointerEvent) => mapPoint(area.getBoundingClientRect(), e.clientX, e.clientY);
-    area.onpointerdown = e => {
+    map.onpointerdown = e => {
       if (e.pointerType === 'mouse') return;
       const at = point(e);
       if (!at || !cursor.start(e.pointerId, at)) return;
       e.preventDefault();
       this.outside = false;
-      area.setPointerCapture(e.pointerId);
+      map.setPointerCapture(e.pointerId);
       this.draw();
     };
-    area.onpointermove = e => {
+    map.onpointermove = e => {
       if (e.pointerId !== this.source) return;
       const at = point(e);
       this.outside = !at;
       if (at) cursor.at = at;
       this.draw();
     };
-    area.onpointerup = e => {
+    map.onpointerup = e => {
       if (e.pointerId !== this.source) return;
       const at = point(e);
       if (!at) return this.cancel();
       cursor.at = at;
       this.finish(e.pointerId);
     };
-    area.onpointercancel = area.onlostpointercapture = e => {
+    map.onpointercancel = map.onlostpointercapture = e => {
       if (e.pointerId === this.source) this.cancel();
     };
   }

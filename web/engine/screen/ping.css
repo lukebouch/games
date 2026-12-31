@@ -91,9 +91,6 @@
     background: #151c28ec;
   }
 }
-.touch:not(.pad) .map-call {
-  pointer-events: auto;
-}
 @container (max-height: 500px) {
   .map-call > span {
     top: auto;

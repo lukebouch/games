@@ -1,8 +1,8 @@
 // The whole field from above, over a darkened game: whoever is known to be where, and whatever a game marks on it.
 import { drawWorld, INK } from '../from-above.ts';
-import type { World } from '../world.ts';
 import type { MapMark } from '../control.ts';
 import { MapCall } from './map-call.ts';
+import type { World } from '../world.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
 export type Dot = {

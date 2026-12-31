@@ -190,10 +190,10 @@ export class Play {
     if (!spectating) ctx.stage.append(...Object.values(this.zones), corner.gear, corner.viewer);
     const cover = () => this.cover.update();
     this.input = new Input(this.canvas, this.zones, () => this.playing, cover, signal);
-    this.map = new MatchMap(this);
     // There it hides what they play with, so it is never up before they ask for it.
     if (device() === 'touch') this.input.prefs.map = false;
     this.input.night = this.night;
+    this.map = new MatchMap(this);
     this.canvas.onclick = () => {
       if (this.playing && !this.input.active) this.input.resume();
     };

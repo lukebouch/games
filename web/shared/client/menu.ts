@@ -19,6 +19,7 @@ const SPOTS = [
   '#openoptions',
   '#roomfold',
   '#scan',
+  '#past',
   '#shelf button',
   '#setup button',
   '#setup select',
@@ -28,7 +29,7 @@ const SPOTS = [
 ].join(', ');
 const RETRY = '#stage :is(.loading, [data-loading]) button';
 /** Never the first to be on, as they aren't what somebody came for. */
-const ASIDE = ['asks', 'handover', 'reload', 'openoptions', 'call', 'mic', 'hangup', 'roomfold', 'scan'];
+const ASIDE = ['asks', 'handover', 'reload', 'openoptions', 'call', 'mic', 'hangup', 'roomfold', 'scan', 'past'];
 
 const read = padReader({ dialogs: true });
 const stepped = stepping();
@@ -51,7 +52,7 @@ export function menu(now: number) {
     return;
   }
   if (document.body.dataset.screen === 'lobby' && p.right.y)
-    document.getElementById('lobby')!.scrollTop += p.right.y * SCROLL;
+    (dialog?.querySelector('#results ol') ?? document.getElementById('lobby')!).scrollTop += p.right.y * SCROLL;
   const { dx, dy } = steps(p);
   const step = { dx, dy, on: !!stepped(dx, dy, now) };
   const spots = reachable(document.querySelectorAll<Spot>(where));

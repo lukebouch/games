@@ -1,0 +1,76 @@
+#results {
+  width: min(31rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  padding: 0;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1rem 3rem #0003;
+}
+#results[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#results::backdrop {
+  background: #0009;
+}
+#results header,
+#results li {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.6rem, 3vw, 1rem);
+  padding: 1rem clamp(0.9rem, 4vw, 1.4rem);
+}
+#results header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+#results h2 {
+  font: 800 1.35rem/1.2 var(--body);
+  letter-spacing: -0.04em;
+}
+#results header button {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#results ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline-offset: -3px;
+}
+#results li + li {
+  border-top: 1px solid var(--line);
+}
+#results img {
+  width: clamp(3.5rem, 17vw, 6.25rem);
+  aspect-ratio: 1.65;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+#results li div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#results small,
+#results time {
+  font-size: 0.85rem;
+  color: var(--sub);
+  font-weight: 600;
+}
+#results time {
+  font-variant-numeric: tabular-nums;
+}
+#results li b {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 1.08rem;
+  line-height: 1.3;
+}

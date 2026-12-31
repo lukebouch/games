@@ -308,6 +308,15 @@ test('a match that ends by itself shows the result, and Rematch plays another', 
   await told(g, () => g.room!.matches === 2 && g.room!.phase === 'match', 'another match');
   await drawn(g);
   await endMatch(g);
+  const past = g.page.locator('#past');
+  await expect(past).toHaveText('Results · 1');
+  await past.click();
+  const result = g.page.getByRole('dialog', { name: 'Recent results' });
+  await expect(result.getByRole('listitem')).toHaveCount(1);
+  await expect(result).toContainText('#1 · Boom Party');
+  await expect(result).toContainText('Practice over');
+  await g.page.keyboard.press('Escape');
+  await expect(past).toBeFocused();
 });
 
 test('a controller gets around the lobby', async ({ visit }) => {

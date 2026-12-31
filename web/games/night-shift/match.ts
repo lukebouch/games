@@ -59,7 +59,7 @@ import { Footage } from './footage.ts';
 import { reportOf } from './report.ts';
 import { NightManager } from './robot.ts';
 import { isRobot } from '../../kit/robots.ts';
-import { robber } from './robber.ts';
+import { crew } from './robber.ts';
 import { Journal } from './journal.ts';
 import type { Museum, Vec } from './map.ts';
 import { maps } from './maps/index.ts';
@@ -114,7 +114,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
   private outbox: Heard[] = [];
   private bot = new NightManager();
   private botOn = false;
-  private crew: ReturnType<typeof robber>[] = [];
+  private playCrew?: ReturnType<typeof crew>;
   private hurried = false;
   private report: Report | null = null;
   private ledger: Ledger;
@@ -148,7 +148,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
     for (const p of active) if (p.id !== guardId) this.seats.add(p.id, p.color);
     if (this.settings.guard === PRACTICE) {
       this.seats.staff(CREW.length - this.thieves.length);
-      this.crew = this.seats.robots.map(t => robber(t.id));
+      this.playCrew = crew(this.seats.robots);
     }
     this.thieves.forEach((t, i) => Object.assign(t, exits[i % exits.length]));
     this.target = haulFor(this.thieves.length, this.cases.length, this.settings.haul);
@@ -274,7 +274,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
     this.wearOff();
     this.ticks++;
     this.staffGuard();
-    for (const play of this.crew) play(this);
+    this.playCrew?.(this);
     if (this.botOn) this.moveGuard({ ...NO_INPUT, ...this.managerInput() });
     else this.drain(this.guard, i => this.moveGuard(i));
     for (const t of this.thieves) {

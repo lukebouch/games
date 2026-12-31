@@ -12,15 +12,20 @@ const NERVE = 5; // how close it lets a guard who is looking its way come
 const STAY_POSED = 60; // turns it stays a statue at least
 const RUN_FOR = 50; // turns it keeps running
 
-/** Plays for one thief: uses the same one input per tick as a person. */
-export function robber(id: number) {
-  const mind = new Robber(id);
-  return (night: NightMatch) => mind.play(night);
+/** Each robot uses one ordinary input per tick. Tell the others where it is headed
+ * so two raccoons don't spend a whole theft working the same case. */
+export function crew(thieves: readonly Pick<Thief, 'id'>[]) {
+  const minds = thieves.map(t => new Robber(t.id));
+  const claimed = new Set<Vec>();
+  return (night: NightMatch) => {
+    for (const mind of minds) mind.play(night, claimed);
+  };
 }
 
 class Robber {
   private readonly id: number;
   private seq = 0;
+  private claimed?: Vec;
   private posedFor = 0;
   /** Buttons only work when pressed anew, so it holds them every other turn. */
   private flip = false;
@@ -32,14 +37,17 @@ class Robber {
     this.id = id;
   }
 
-  play(night: NightMatch) {
+  play(night: NightMatch, claimed: Set<Vec>) {
+    if (this.claimed) claimed.delete(this.claimed);
+    this.claimed = undefined;
     const t = night.thieves.find(q => q.id === this.id);
     if (!t || !night.phase.is('play')) return;
     this.flip = !this.flip;
-    night.input(this.id, { ...NO_INPUT, seq: ++this.seq, ...this.decide(night, t) });
+    night.input(this.id, { ...NO_INPUT, seq: ++this.seq, ...this.decide(night, t, claimed) });
+    if (this.claimed) claimed.add(this.claimed);
   }
 
-  private decide(night: NightMatch, t: Thief): Partial<Input> {
+  private decide(night: NightMatch, t: Thief, claimed: Set<Vec>): Partial<Input> {
     const { museum: m, guard: g } = night;
     if (t.jailed) return {};
     const threat: Threat = {
@@ -54,7 +62,12 @@ class Robber {
     this.running = threat.away < (threat.facing ? 6 : 2.5) ? RUN_FOR : this.running - 1;
     if (this.running > 0) return this.run(night, t);
     this.refuge = null;
-    return goSteal(night, t);
+    const job = nextJob(night, t, claimed);
+    if (!job) return {};
+    this.claimed = job.place;
+    if (job.action !== 'leave' && Math.hypot(job.spot.x - t.x, job.spot.y - t.y) < 0.2)
+      return job.action === 'steal' && t.decoys ? { c: true } : { a: true };
+    return steer(m, t, m.distances(job.spot), job.spot);
   }
 
   private standStill({ away, facing }: Threat): Partial<Input> {
@@ -81,25 +94,42 @@ class Robber {
 const canPose = (night: NightMatch, t: Thief) =>
   night.museum.plinths.some((p, i) => night.poseOn(i) < 0 && Math.hypot(p.x - t.x, p.y - t.y) < POSE_REACH);
 
-/** Heads for the job to do that is nearest and not beside the guard, and does it. */
-function goSteal(night: NightMatch, t: Thief): Partial<Input> {
+/** Claim the case itself. The crew can approach it from several sides. */
+type Job = { place: Vec; spot: Vec; action: 'leave' | 'rescue' | 'steal' };
+function nextJob(night: NightMatch, t: Thief, claimed: Set<Vec>): Job | undefined {
   const { museum: m, guard: g } = night;
-  const jobs = jobsFor(night, t);
+  if (
+    night.settings.rescue &&
+    !claimed.has(m.door) &&
+    night.thieves.some(q => q.jailed) &&
+    Math.hypot(g.x - m.door.x, g.y - m.door.y) > 6
+  )
+    return { place: m.door, spot: m.door, action: 'rescue' };
   const here = m.distances(t);
   const cost = (p: Vec) => here[m.cellOf(p)] + Math.max(0, 8 - Math.hypot(p.x - g.x, p.y - g.y)) * 3;
-  const goal = jobs.spots.sort((a, b) => cost(a) - cost(b))[0];
-  if (!goal) return {};
-  const there = Math.hypot(goal.x - t.x, goal.y - t.y) < 0.2;
-  if (there && jobs.hold) return jobs.steals && t.decoys ? { c: true } : { a: true };
-  return steer(m, t, m.distances(goal), goal);
-}
-
-/** Where there is something to do, whether it takes holding on, and whether that is to steal. */
-function jobsFor(night: NightMatch, t: Thief): { spots: Vec[]; hold: boolean; steals?: boolean } {
-  const { museum: m, guard: g, settings } = night;
-  const jailed = night.thieves.some(q => q.jailed);
-  if (settings.rescue && jailed && Math.hypot(g.x - m.door.x, g.y - m.door.y) > 6)
-    return { spots: [m.door], hold: true };
-  if (t.carry >= 0) return { spots: m.exits.filter((_, i) => night.jams[i] < 4), hold: false };
-  return { spots: m.cases.filter((_, i) => night.cases[i]).flatMap(p => m.beside(p)), hold: true, steals: true };
+  let best = Infinity;
+  let job: Job | undefined;
+  if (t.carry >= 0) {
+    for (const [i, exit] of m.exits.entries()) {
+      if (claimed.has(exit)) continue;
+      // Carrying loot covers just over two squares per second. A long jam can make it worth the detour.
+      const d = cost(exit) + night.jams[i] * 2;
+      if (d < best) {
+        best = d;
+        job = { place: exit, spot: exit, action: 'leave' };
+      }
+    }
+  } else {
+    for (const [i, place] of m.cases.entries()) {
+      if (!night.cases[i] || claimed.has(place)) continue;
+      for (const spot of m.beside(place)) {
+        const d = cost(spot);
+        if (d < best) {
+          best = d;
+          job = { place, spot, action: 'steal' };
+        }
+      }
+    }
+  }
+  return job;
 }

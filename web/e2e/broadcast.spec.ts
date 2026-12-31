@@ -1,4 +1,18 @@
-import { colors, create, endMatch, expect, hold, pick, screen, settings, start, test, told, until } from './kit.ts';
+import {
+  colors,
+  create,
+  endMatch,
+  expect,
+  hold,
+  join,
+  pick,
+  screen,
+  settings,
+  start,
+  test,
+  told,
+  until,
+} from './kit.ts';
 import { GAMES } from './games.ts';
 
 for (const game of GAMES)
@@ -8,7 +22,7 @@ for (const game of GAMES)
     await tv.page.goto('/tv');
     const tiles = tv.page.locator('#paircode i');
     await expect(tiles.first()).not.toHaveText(' ');
-    await create(host);
+    const code = await create(host);
     await host.page.locator('#cast').click();
     await host.page.locator('#tvcode').fill((await tiles.allTextContents()).join(''));
     await host.page.locator('#castform .go').click();
@@ -17,6 +31,13 @@ for (const game of GAMES)
     if (game.id === 'boom-party') {
       await settings(host);
       await host.page.getByLabel(/^Robots(?! are)/).selectOption('0');
+    }
+    if (game.id === 'moon-market') {
+      // Neither player bids. Nothing on the stalls changes until the auction ends.
+      await join(await visit('Sandy'), code);
+      await settings(host);
+      await host.page.getByLabel(/^Fill with robots/).selectOption('2');
+      await host.page.getByLabel(/^Time to bid/).selectOption('25');
     }
     await start(host);
     if (game.small) await host.page.setViewportSize(game.small);
@@ -28,6 +49,10 @@ for (const game of GAMES)
       await host.page.locator('.dd-choice-btn').first().click();
     }
     await expect(rail.locator('header small')).toHaveText('Live', { timeout: 60000 });
+    if (game.id === 'moon-market') {
+      await expect(rail.locator('h3')).toHaveText('Auction 1 of 7');
+      expect(tv.last?.view.phase).toBe('bid');
+    }
     await told(tv, () => tv.last?.view.phase === game.play, 'TV reached active play', 60000);
     await expect(rail.locator('strong').first()).toBeVisible();
     await expect(host.page.locator('#broadcast')).toHaveCount(0);

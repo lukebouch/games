@@ -10,6 +10,7 @@ export const SHELF = [
   'night-shift',
   'rapid-rescue',
   'jailbreak',
+  'moon-market',
   'doodle-dash',
   'tanks-rebirth',
   'button-bonk',

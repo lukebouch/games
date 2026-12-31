@@ -216,8 +216,8 @@ function across(p: Spot, first: number, second: number, [left, middle, right]: [
   return p.x < second ? middle : right;
 }
 /** Past the red line, where the guards attack. */
-export const pastLine = (p: Spot) => p.y < 18.3 && p.x > RED_LINE && p.x < 32.3;
-export const inArena = (p: Spot) => p.y < 18.3 && p.x > 32.3;
+export const pastLine = (p: Spot) => !outside(p) && p.y < 18.3 && p.x > RED_LINE && p.x < 32.3;
+export const inArena = (p: Spot) => !outside(p) && p.y < 18.3 && p.x > 32.3;
 
 /** Everything in the way of someone with keycards up to `level`. */
 const byLevel = new Map<number, Box[]>();

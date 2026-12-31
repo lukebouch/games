@@ -2,7 +2,7 @@
 import type { Cue } from './music.ts';
 
 /** Bump for incompatible wire or game changes (see README). Unversioned peers always mean v1. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const compatible = (version: unknown = 1) => version === PROTOCOL;
 
 export const TICK = 1 / 60;
@@ -63,6 +63,8 @@ export type Setting = {
   label: string;
   value: number;
   options: [value: number, text: string, most?: number][];
+  /** A line under the list explaining the selected value. */
+  explain?: Record<number, string>;
   live?: true;
   when?: Record<string, number[]>;
   /** Conditions on individual choices. A choice that no longer applies resets to the default. */

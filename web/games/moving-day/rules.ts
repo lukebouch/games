@@ -6,11 +6,30 @@ import type { Hit, World } from './physics.ts';
 
 /** The most a match seats, and the most who share one house. A bigger crew gets a pair: see houses/pair.ts. */
 export const MOST = 16, CREW = 8;
+export const NOTES = {
+  mop: { id: 2, name: 'Just mopped', text: 'Watch your step. The floors are slippery.' },
+  rain: { id: 3, name: "It's raining", text: 'The lawn and road are slick.' },
+  vase: { id: 4, name: "Grandma's vase", text: 'One vase is worth $900. Please take care.' },
+  paper: { id: 5, name: 'Walls like paper', text: 'Plaster breaks in one hit and costs half as much.' },
+  sleeper: { id: 6, name: 'Light sleeper next door', text: 'A loud crash brings the neighbour out for 8 seconds.' },
+  tip: { id: 7, name: 'Big tipper', text: 'Finish early for double the speed bonus.' },
+  collector: { id: 8, name: 'Collector', text: 'Twice the gnomes. Pack them all for $150 extra.' },
+};
+export type Note = keyof typeof NOTES;
+export const noteNames = Object.keys(NOTES) as Note[];
 export const SETTINGS = {
   house: { label: 'House', value: -1, options: [[-1, 'Surprise me'], ...HOUSE_NAMES.map((name, i): [number, string] => [i, name])] },
   time: { label: 'Time', value: 3, options: [[2, '2 minutes'], [3, '3 minutes'], [4, '4 minutes']] },
   robots: { label: 'Robots', value: -1, options: [[-1, 'Fill the crew to three'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [7, '7'], [MOST - 1, 'Fill every seat']] },
-  notes: { label: 'Customer’s note', value: 1, options: [[1, 'Surprise'], [0, 'None']] },
+  notes: {
+    label: 'Customer’s note', value: 1,
+    options: [[1, 'Surprise'], [0, 'None'], ...Object.values(NOTES).map(n => [n.id, n.name] as [number,string])],
+    explain: {
+      1: 'The customer picks a note when the job starts.',
+      0: 'A regular move with no special requests.',
+      ...Object.fromEntries(Object.values(NOTES).map(n => [n.id, n.text])),
+    },
+  },
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
@@ -29,16 +48,6 @@ export const CAT_RANGE = 5, CAT_ESCAPE = 6, GOOSE_REST = 8;
 export const VASE = 900, GNOME_BONUS = 150, NOISE = 7, NEIGHBOUR = 8;
 export const NAMES = ['Dolly', 'Mack', 'Peg', 'Skip', 'Pat', 'Stan', 'Barb', 'Chip',
   'Dot', 'Gus', 'Midge', 'Buck', 'Fern', 'Walt', 'Trudy', 'Ned'];
-export const NOTES = {
-  mop: { name: 'Just mopped', text: 'Watch your step. The floors are slippery.' },
-  rain: { name: "It's raining", text: 'The lawn and road are slick.' },
-  vase: { name: "Grandma's vase", text: 'One vase is worth $900. Please take care.' },
-  paper: { name: 'Walls like paper', text: 'Plaster breaks in one hit and costs half as much.' },
-  sleeper: { name: 'Light sleeper next door', text: 'A loud crash brings the neighbour out for 8 seconds.' },
-  tip: { name: 'Big tipper', text: 'Finish early for double the speed bonus.' },
-  collector: { name: 'Collector', text: 'Twice the gnomes. Pack them all for $150 extra.' },
-};
-export type Note = keyof typeof NOTES;
 export type Mods = { note: Note | null; vase: number; neighbour: number };
 export type Phase = 'ready' | 'play' | 'away' | 'over';
 export const money = (n:number) => (n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-US');

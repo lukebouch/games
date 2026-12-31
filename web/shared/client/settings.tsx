@@ -1,7 +1,7 @@
 // What the host sets: for the room itself, which holds whatever it plays, and for the game it has chosen. Everyone can
 // look, and only the host or an admin can change them. What a player sets for themselves is in options.tsx.
 import { render, type RefObject } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useId, useMemo } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
 import { ROOM_SETTINGS, applies, optionsFor, type Setting, type Settings } from '../protocol.ts';
 import { choose, mayChange, tooFew, type In } from './choices.ts';
@@ -36,26 +36,45 @@ function Fields({
   set: (k: string, value: number) => void;
   skip?: (string | undefined)[];
 }) {
+  const id = useId();
   return (
     <>
       {Object.entries(all)
         .filter(([k]) => !skip.includes(k) && applies(all, now, k))
-        .map(([k, { label }]) => (
-          <label key={k}>
-            {label}
-            <select value={String(now[k])} disabled={!host} onChange={e => set(k, Number(e.currentTarget.value))}>
-              {optionsFor(all[k], now).map(o => {
-                // Too small for everyone here, so some of them would watch.
-                const small = tooFew(o, n);
-                return (
-                  <option key={o[0]} value={String(o[0])}>
-                    {small ? `${o[1]} (seats ${o[2]})` : o[1]}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
-        ))}
+        .map(([k, { label, explain }]) => {
+          const help = explain?.[now[k]];
+          const note = id + '-' + k;
+          const field = (
+            <label key={k}>
+              {label}
+              <select
+                aria-describedby={help ? note : undefined}
+                value={String(now[k])}
+                disabled={!host}
+                onChange={e => set(k, Number(e.currentTarget.value))}
+              >
+                {optionsFor(all[k], now).map(o => {
+                  // Too small for everyone here, so some of them would watch.
+                  const small = tooFew(o, n);
+                  return (
+                    <option key={o[0]} value={String(o[0])}>
+                      {small ? `${o[1]} (seats ${o[2]})` : o[1]}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          );
+          if (!explain) return field;
+          return (
+            <div key={k} class="explained">
+              {field}
+              <small id={note} role="status">
+                {help}
+              </small>
+            </div>
+          );
+        })}
     </>
   );
 }

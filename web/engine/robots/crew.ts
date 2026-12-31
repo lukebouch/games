@@ -22,8 +22,8 @@ const PASS = 1.5;
 /** How far a teammate's shout carries, and how far a teammate's end is heard about. */
 const SHOUT = 45;
 const WARN = 70;
-/** Milliseconds of a tick that may go on learning a map, during the countdown and after. */
-const READY = 10;
+/** Milliseconds of a tick that may go on learning a map, and on working out more about it once it is learnt. */
+const GUIDE = 10;
 export const LEARN = 4;
 
 /** Where paint came from, and whether that was a sentry. */
@@ -217,8 +217,8 @@ export abstract class Crew<P extends Someone, R extends Member<P>> {
   protected learn(): boolean {
     const { m } = this;
     if (!this.ground) {
-      // Not learnt before the countdown, the map is learnt in bigger pieces during it.
-      const guide = guideOf(m.world, m.phase.is('ready') ? READY : LEARN);
+      // Not learnt before the countdown, the map is learnt in bigger pieces from then on.
+      const guide = guideOf(m.world, GUIDE, m.phase.is('ready') ? 'soon' : 'now');
       if (guide) {
         this.ground = this.groundOf(guide);
         this.search = new Search(guide, m.world);

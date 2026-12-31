@@ -1,3 +1,4 @@
+import { renewSpare } from '../../kit/spare.ts';
 import { TICK } from '../protocol.ts';
 import type { RoomHost } from './host.ts';
 import type { Room } from './room.ts';
@@ -14,6 +15,7 @@ export function simulate(host: RoomHost) {
   let owed = 0;
 
   function step() {
+    renewSpare();
     const started = monitor ? performance.now() : 0;
     for (const room of rooms.values()) {
       const before = monitor ? performance.now() : 0;

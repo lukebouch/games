@@ -12,9 +12,12 @@ import type { Snap } from './snap.ts';
 import { tutorial } from './tutorial.ts';
 import { You } from './you.ts';
 import art from './art.svg';
+import { preference } from '../../kit/input/store.ts';
 import { effect } from '../../shared/client/audio.ts';
 import { mmss } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
+
+const closeup = preference('night-shift-closeup', false, v => (typeof v === 'boolean' ? v : undefined));
 
 const SAY = 2.2; // seconds a banner about something that happened stays up
 const START = 1.2; // seconds "Lights out!" does
@@ -25,6 +28,29 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   const floor = new MuseumFloor(ctx, you);
   const input = controls(ctx, floor.canvas);
   const labelTouch = touchLabels(ctx, input);
+  const showZoom = (on: boolean) => {
+    floor.close = on;
+    const button = input.zone('zoom')!;
+    button.ariaLabel = on ? 'Show whole museum' : 'Zoom in';
+    button.textContent = on ? 'Wide' : 'Zoom';
+  };
+  const setZoom = (on: boolean) => {
+    showZoom(on);
+    closeup.set(on);
+  };
+  if (!ctx.spectating) {
+    showZoom(closeup.get());
+    ctx.options([
+      {
+        kind: 'switch',
+        label: 'Close-up',
+        keys: 'Z',
+        title: 'Follow your character around the museum.',
+        get: () => floor.close,
+        set: setZoom,
+      },
+    ]);
+  }
   const showCards = cards(ctx, floor.room, input);
 
   let latest: Snap | null = null;
@@ -81,10 +107,11 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
         ctx.feed('You will play in the next match');
     },
     tick() {
-      const { move, a, b, c, aim } = input.read();
+      const { move, a, b, c, aim, zoom } = input.read();
       const { dx, dy } = move;
       floor.aiming = aim;
       if (!latest || latest.v.phase !== 'play' || latest.own.role === 'spectator') return;
+      if (zoom.hit) setZoom(!floor.close);
       const guard = latest.own.role === 'guard';
       if (guard && latest.v.guard.stun === 0) {
         const walking = dx || dy ? Math.atan2(dy, dx) : you.heading;

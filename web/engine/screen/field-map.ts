@@ -42,6 +42,8 @@ export type Plan = {
   /** All of the field, and as much of it as is shown. */
   all: Box;
   shown: Box;
+  /** Where earlier layers have written, in canvas pixels, so player names can go around them. */
+  labels?: readonly Label[];
   x(metres: number): number;
   y(metres: number): number;
 };
@@ -207,7 +209,7 @@ export function drawRing({ g, s, u, all, x, y }: Plan, ring: Circle) {
 }
 
 /** Everyone, with you on top of everyone else. */
-export function drawDots({ g, u, x, y, shown }: Plan, dots: readonly Dot[], places: readonly Label[] = []) {
+export function drawDots({ g, u, x, y, shown, labels = [] }: Plan, dots: readonly Dot[]) {
   if (dots.some(d => d.name)) {
     const [left, top, w, h] = shown;
     const points = dots.map(d => ({ x: (x(d.x) - left) / u, y: (y(d.z) - top) / u, name: d.name }));
@@ -221,7 +223,7 @@ export function drawDots({ g, u, x, y, shown }: Plan, dots: readonly Dot[], plac
     g.lineWidth = 3;
     g.strokeStyle = INK;
     g.fillStyle = '#fff';
-    const occupied = places.map(p => ({ x: (p.x - left) / u, y: (p.y - top) / u, w: p.w / u, h: p.h / u }));
+    const occupied = labels.map(p => ({ x: (p.x - left) / u, y: (p.y - top) / u, w: p.w / u, h: p.h / u }));
     const tags = dotNames(points, w / u, h / u, text => g.measureText(text).width, occupied);
     for (const tag of tags) inkedText(g, tag.text, tag.x, tag.y);
     g.restore();

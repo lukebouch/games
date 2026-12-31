@@ -9,6 +9,7 @@ import { headcount, hostName, inGame } from './facts.ts';
 import type { Manifest } from './game.ts';
 import { picks, roomPicks } from './memory.ts';
 import { $ } from './page.ts';
+import { PresetPanel } from './preset-panel.tsx';
 import type { Session } from './session.ts';
 import { Showcase, usePreview } from './showcase.tsx';
 
@@ -206,7 +207,11 @@ export function GameSettings({
       }}
     >
       <div id="rulesbody">
-        <h2 id="ruleshead">{first?.ask ?? 'Settings'}</h2>
+        {host && Object.keys(info.settings).length ? (
+          <PresetPanel key={Number(open)} s={s} room={room} g={g} preview={preview} />
+        ) : (
+          <h2 id="ruleshead">{first?.ask ?? 'Settings'}</h2>
+        )}
         {!host && <p>Only {hostName(room)} can change these.</p>}
         {first && <First s={s} room={room} g={g} />}
         {showcase && <Showcase s={s} room={room} g={g} open={open} preview={preview} />}

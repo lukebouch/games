@@ -5,6 +5,7 @@ import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import { reportError } from '../../shared/client/report.ts';
 import * as rules from './rules.ts';
+import { getReady } from './ahead.ts';
 import { Piece, Rope } from './hud/ink.ts';
 import { LEARNING, RULE, flown } from './hud/lesson.ts';
 import { tutorial } from './tutorial/tutorial.ts';
@@ -154,4 +155,13 @@ function open(ctx: Context<rules.Settings, rules.Input>): Screen<rules.View, rul
   };
 }
 
-export const hungOutToDry = rules.GAME.client({ art, tutorial, open, wire });
+export const hungOutToDry = rules.GAME.client({
+  art,
+  // The lobby shows how to play from when the game is chosen, and again whenever its settings change.
+  tutorial: s => {
+    void getReady(flight);
+    return tutorial(s);
+  },
+  open,
+  wire,
+});

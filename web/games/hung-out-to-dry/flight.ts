@@ -11,9 +11,9 @@ import { Hud } from './hud/hud.ts';
 import { HIDE, Pour, Whisks } from './line/airborne.ts';
 import { Colors } from './line/colors.ts';
 import { Pins } from './line/pins.ts';
-import { build, type Built } from './scene/island.ts';
 import { Moments } from './marks/moments.ts';
-import { World } from './scene/scene.ts';
+import { take, type Readying } from './scene/ready.ts';
+import type { World } from './scene/scene.ts';
 import { Ears } from './sound/ears.ts';
 import { Engine } from './sound/engine.ts';
 import { Passing } from './sound/passing.ts';
@@ -28,10 +28,12 @@ import { clamp } from '../../kit/math.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
 import { el } from '../../kit/ui/dom.ts';
 
+export { drop, prepare } from './scene/ready.ts';
+
 type Ctx = Context<rules.Settings, rules.Input>;
 type Say = (words: string | null, part?: number) => void;
 const WASHING = 'Hanging out the washing…';
-/** How long the island is made for at a time, in milliseconds, before the page has a turn. */
+/** How long it is got ready for at a time, in milliseconds, before the page has a turn. */
 const SLICE = 24;
 /** The last seconds of a match, which are counted. */
 const COUNTED = 10;
@@ -42,33 +44,25 @@ const RUNS = 1.35;
 const STEPS = 64;
 const step = (v: number) => Math.round(v * STEPS) / STEPS;
 
-/** The island, a slice at a time, so the page stays alive. Null if the game was left meanwhile. */
-async function raise(signal: AbortSignal, say: Say): Promise<Built | null> {
-  const building = build();
-  let began = performance.now();
-  for (;;) {
-    const { done, value } = building.next();
-    if (done) return signal.aborted ? null : value;
-    if (performance.now() - began <= SLICE) continue;
-    say(WASHING, value);
+/** Gets it ready a slice at a time, so the page stays alive. False if the game was left meanwhile. */
+async function finish(job: Readying, signal: AbortSignal, say: Say) {
+  while (!job.run(SLICE)) {
+    say(WASHING, job.at);
     await new Promise(resolve => setTimeout(resolve));
-    began = performance.now();
-    if (signal.aborted) return null;
+    if (signal.aborted) return false;
   }
+  return true;
 }
 
 export async function flight(ctx: Ctx, say: Say): Promise<Screen<rules.View, rules.Own> | null> {
-  const canvas = document.createElement('canvas');
-  canvas.tabIndex = -1;
-  canvas.setAttribute('aria-label', 'Planes over an island');
-  const world = new World(canvas, on => say(on ? 'The graphics stopped. Waiting for them to come back…' : null));
+  const job = take();
+  const { world } = job;
   ctx.signal.addEventListener('abort', () => world.dispose());
-  say(WASHING);
+  world.told = lost => say(lost ? 'The graphics stopped. Waiting for them to come back…' : null);
+  say(WASHING, job.at);
   sounds.rehearse();
-  const island = await raise(ctx.signal, say);
-  if (!island) return null;
-  world.setLand(island);
-  return new Flight(ctx, world, canvas, () => say(null));
+  if (!(await finish(job, ctx.signal, say))) return null;
+  return new Flight(ctx, world, () => say(null));
 }
 
 class Flight implements Screen<rules.View, rules.Own> {
@@ -100,8 +94,9 @@ class Flight implements Screen<rules.View, rules.Own> {
   /** Our engine has been heard to start. */
   private started = false;
 
-  constructor(ctx: Ctx, world: World, canvas: HTMLCanvasElement, shown: () => void) {
+  constructor(ctx: Ctx, world: World, shown: () => void) {
     const { myId, signal, spectating } = ctx;
+    const { canvas } = world;
     this.ctx = ctx;
     this.world = world;
     this.shown = shown;

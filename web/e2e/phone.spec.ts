@@ -206,17 +206,10 @@ test('Splashdown opens its map on a phone held either way, and never takes the c
   await expect($('.sd-hud.idle')).toBeVisible();
   await expect($('.sd-cross s')).toHaveCount(4);
   for (const arm of await $('.sd-cross s').all()) await expect(arm).toBeVisible();
-  for (const [width, height] of [
-    [667, 375],
-    [390, 780],
-  ]) {
-    await g.page.setViewportSize({ width, height });
-    await g.page.getByLabel('Open the map').tap();
-    await expect($('.sd-map canvas')).toBeVisible();
-    await expect($('.sd-touch.jump')).toBeHidden();
-    await expect($('.stick')).toBeVisible();
-    await g.page.screenshot({ path: info.outputPath(`map-${width}.png`) });
-    const over = await $('.sd-gear,.sd-status,.stick').evaluateAll(nodes =>
+  const clear = async (width: number) => {
+    const over = await $(
+      '.sd-gear,.sd-top,.sd-status,.sd-compass,.stick,.sd-touch:not(.look,.move),.sd-hotbar ol',
+    ).evaluateAll(nodes =>
       nodes
         .filter(e => e.checkVisibility())
         .map(e => {
@@ -233,6 +226,21 @@ test('Splashdown opens its map on a phone held either way, and never takes the c
           )
           .toBe(false);
     }
+  };
+  for (const [width, height] of [
+    [667, 375],
+    [390, 780],
+    [320, 568],
+    [480, 320],
+  ]) {
+    await g.page.setViewportSize({ width, height });
+    await clear(width);
+    await g.page.getByLabel('Open the map').tap();
+    await expect($('.sd-map canvas')).toBeVisible();
+    await expect($('.sd-touch.jump')).toBeHidden();
+    await expect($('.stick')).toBeVisible();
+    await g.page.screenshot({ path: info.outputPath(`map-${width}.png`) });
+    await clear(width);
     await g.page.getByLabel('Close the map').tap();
     await expect($('.sd-map')).toBeHidden();
     await expect($('.sd-touch.jump')).toBeVisible();

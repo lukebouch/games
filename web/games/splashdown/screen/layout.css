@@ -1143,22 +1143,6 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
   & .ping[hidden] {
     display: none;
   }
-  @container (max-width:355px) {
-    & .sd-touch:is(.shoot, .zoom, .ping) {
-      width: 44px;
-      height: 44px;
-      bottom: calc(var(--shoot-bottom) + 6px);
-    }
-    & .shoot {
-      left: 8px;
-    }
-    & .sd-touch.zoom {
-      left: 58px;
-    }
-    & .ping {
-      left: 108px;
-    }
-  }
   & .zoom {
     left: 80px;
     bottom: calc(var(--shoot-bottom) + 4px);
@@ -1228,10 +1212,6 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
     line-height: 1.2;
   }
   @container (max-width:540px) {
-    & .sd-loadout {
-      bottom: 234px;
-      max-width: 96%;
-    }
     & .sd-note {
       top: auto;
       bottom: 322px;

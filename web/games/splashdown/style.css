@@ -69,33 +69,259 @@ body.touch:not(.pad) .sd-meters {
   gap: 3px;
   font-size: 11px;
 }
-@container (max-width:540px) {
-  body.touch:not(.pad) .sd-meters {
-    bottom: calc(234px + var(--s) + 1.6rem + var(--worn));
-  }
-}
 body.touch:not(.pad) .sd-meters i {
   width: 5em;
 }
 [data-game='splashdown'].touch:not(.pad)[data-phase='match'] {
-  /* So does what they are asked, out from under the radio, and over what runs down. */
-  @container (min-width:541px) {
-    & .sd-hud .sd-ask {
-      top: auto;
-      bottom: calc(8px + var(--s) + 1.6rem + var(--worn));
-      max-width: calc(100% - 340px);
+  /* Keep the clock, ring, bearing and prompts in reading order. Their
+     heights change with the type and with what the game has to say. */
+  & .sd-hud:not(:has(.sd-map:not([hidden], .aiming))) {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    & > :is(.sd-top, .sd-status, .sd-compass, .sd-ask, .sd-meters, .sd-radio) {
+      position: relative;
+      inset: auto;
+      flex: none;
+      align-self: center;
+      margin: 0;
+      translate: none;
     }
-    & .sd-hud:has(.sd-meters:not([hidden])) .sd-ask {
-      bottom: calc(32px + var(--s) + 1.6rem + var(--worn));
+    & .sd-top {
+      margin-top: 6px;
     }
-    & .sd-hud:has(.sd-meters:not([hidden]) > :nth-child(2)) .sd-ask {
-      bottom: calc(54px + var(--s) + 1.6rem + var(--worn));
+    & .sd-status {
+      box-sizing: border-box;
+      max-width: 96%;
+      white-space: normal;
+      text-align: center;
+    }
+    & .sd-compass {
+      order: 1;
+    }
+    & .sd-meters {
+      order: 2;
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    & .sd-ask {
+      order: 3;
+      font-size: clamp(12px, 2.1cqh, 17px);
+    }
+    & .sd-radio {
+      order: 4;
+      animation: none;
+    }
+    @container (max-width: 750px) and (height > 440px) {
+      & .sd-feed {
+        position: relative;
+        inset: auto;
+        order: 5;
+        margin: 4px 6px 0;
+      }
+      & .sd-feed p:not(:nth-last-child(-n + 2)) {
+        display: none;
+      }
     }
   }
-  /* Upright, what is said of the ring runs under the buttons at the top. */
-  @container (max-width:540px) {
+  @container (max-width: 540px) {
     & .sd-status {
       top: 52px;
+    }
+  }
+  @container (max-width: 750px) {
+    & .sd-hud:not(:has(.sd-map:not([hidden], .aiming))) .sd-top {
+      margin-bottom: max(0px, 43px - clamp(1.5rem, 4cqh, 2.3rem));
+    }
+  }
+  @container (max-width: 355px) {
+    /* Two buttons on the left, one on the right. */
+    & .sd-top {
+      left: calc(50% + 24px);
+    }
+    & .sd-hud:not(:has(.sd-map:not([hidden], .aiming))) .sd-top {
+      translate: 24px 0;
+    }
+  }
+  @container (max-height: 440px) {
+    & .sd-view {
+      left: 56px;
+      right: auto;
+    }
+    & .sd-chart {
+      left: 104px;
+    }
+    & .sd-hotbar .worn {
+      bottom: calc(100% + 25px);
+    }
+    & .sd-hud:not(:has(.sd-map:not([hidden], .aiming))) {
+      gap: 2px;
+      & .sd-top {
+        margin: 4px 0 0;
+      }
+      & .sd-status {
+        font-size: 11px;
+        max-width: calc(100% - 304px);
+      }
+      & .sd-meters {
+        position: absolute;
+        inset: 4px 8px auto auto;
+        & div {
+          border-width: 2px;
+          padding-block: 0;
+        }
+        flex-direction: column;
+      }
+      & .sd-ask {
+        max-width: calc(100% - 312px);
+        padding: 2px 5px;
+      }
+      &.idle .sd-ask {
+        position: absolute;
+        top: calc(50% + 20px);
+        max-width: calc(100% - 320px);
+      }
+      @container (width > 646px) {
+        & :is(.sd-radio, .sd-ask) {
+          max-width: calc(100% - 380px);
+        }
+        &.idle .sd-ask {
+          max-width: calc(100% - 450px);
+        }
+      }
+      @container (max-width: 646px) {
+        & .sd-radio {
+          max-width: calc(100% - 312px);
+        }
+      }
+      & .sd-radio {
+        padding: 1px 4px;
+        border-width: 2px;
+        font-size: 11px;
+        line-height: 1.15;
+      }
+      & .sd-feed {
+        margin-top: 0;
+        top: 5px;
+        max-width: calc(50cqw - 118px);
+        font-size: 11px;
+      }
+      & .sd-feed p {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      & .sd-feed p:not(:last-child),
+      &:has(.sd-meters:not([hidden])) .sd-feed {
+        display: none;
+      }
+    }
+  }
+  /* Fit both thumbs below six 44px slots in portrait. On a phone
+     turned sideways the slots go between the thumbs instead. */
+  @container (max-width: 646px) {
+    & .sd-hud {
+      --s: 44px;
+    }
+    & .sd-loadout {
+      max-width: 96%;
+      bottom: 158px;
+    }
+    & .sd-hotbar li:first-child b {
+      left: 0;
+      translate: none;
+    }
+    & .sd-hotbar li:last-child b {
+      left: auto;
+      right: 0;
+      translate: none;
+    }
+    & .sd-hotbar .worn {
+      max-width: min(92cqw, 290px);
+      flex-wrap: wrap;
+      justify-content: center;
+      font-size: 11px;
+      bottom: calc(100% + 26px);
+    }
+    & .sd-touch:is(.shoot, .zoom, .ping, .drop, .gadget, .jump, .duck, .reload) {
+      width: 44px;
+      height: 44px;
+      bottom: 110px;
+    }
+    & .shoot {
+      left: 8px;
+    }
+    & .zoom {
+      left: 58px;
+    }
+    & .ping {
+      left: 108px;
+    }
+    & .move:not(.held) .stick {
+      left: 66px;
+      bottom: 56px;
+    }
+    & .fire {
+      width: 80px;
+      bottom: 16px;
+    }
+    & .duck {
+      right: 8px;
+      font-size: 11px;
+    }
+    & .gadget {
+      right: 58px;
+    }
+    & :is(.jump, .reload, .drop) {
+      right: 108px;
+    }
+    & .sd-touch.jump {
+      bottom: 8px;
+    }
+    & .sd-touch.reload {
+      bottom: 59px;
+    }
+  }
+  @container (max-width: 646px) and (440px < height <= 540px) {
+    /* There is room over the sight for what they wear. */
+    & .sd-hotbar .worn {
+      bottom: calc(50cqh - 135px);
+    }
+  }
+  @container (max-height: 440px) and (max-width: 646px) {
+    & .sd-loadout {
+      bottom: 8px;
+    }
+    & .move:not(.held) .stick {
+      left: 49px;
+      width: 78px;
+      height: 78px;
+    }
+    & .fire {
+      width: 68px;
+      right: 12px;
+    }
+    & .sd-touch:is(.shoot, .zoom, .ping) {
+      bottom: 104px;
+    }
+    & .sd-touch.jump {
+      right: 88px;
+      bottom: min(60px, 100cqh - 188px);
+    }
+    & .sd-touch:is(.drop, .reload) {
+      right: 88px;
+      bottom: min(110px, 100cqh - 140px);
+    }
+    & .sd-touch.drop {
+      bottom: min(160px, 100cqh - 92px);
+    }
+    & .sd-touch.duck {
+      bottom: 93px;
+    }
+    & .sd-touch.gadget {
+      right: 8px;
+      bottom: 143px;
     }
   }
   /* Under what is left of the time, which is nearer the top here than on a desktop. */
@@ -168,8 +394,25 @@ body.touch:not(.pad) .sd-meters i {
       bottom: 36px;
     }
   }
+  @container (max-width: 540px) and (max-height: 440px) {
+    & .sd-map {
+      padding: 6px 94px;
+    }
+    & .sd-hud :is(.sd-top, .sd-radio) {
+      display: none;
+    }
+    & .sd-hud .sd-status {
+      left: auto;
+      right: 6px;
+      top: 6px;
+      translate: none;
+      white-space: normal;
+      max-width: 82px;
+      z-index: 2;
+    }
+  }
   /* Upright it is as wide as the phone, under what there is to read. */
-  @container (max-width:540px) {
+  @container (max-width:540px) and (height > 440px) {
     & .sd-map {
       padding: 130px 4% 0;
     }

@@ -10,7 +10,8 @@ export type Line = {
   t: number;
   players: Seat[];
   inmates?: Seat[];
-  raccoons?: Seat[];
+  guard?: { robot?: boolean };
+  raccoons?: (Seat & { robot?: boolean })[];
   crew?: Seat[];
   movers?: Seat[];
   house: number;

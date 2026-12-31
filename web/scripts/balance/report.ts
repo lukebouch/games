@@ -47,7 +47,7 @@ function linesOf(batch: Row[], before?: Before) {
   const used = batch.filter(isUsable);
   const maps = [...new Set(batch.map(r => r.map).filter(Boolean))];
   return [
-    `${game} · ${players} players ${maps.join(', ')}`,
+    `${game} · ${players} ${players === 1 ? 'player' : 'players'} ${maps.join(', ')}`,
     JSON.stringify(settings),
     `${batch.filter(isComplete).length}/${batch.length} complete`,
     ...(CAVEATS[game] ? [CAVEATS[game]] : []),

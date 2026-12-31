@@ -1,5 +1,6 @@
 // More on a map for one match, without building the map again or changing it: the same ground and boxes, and some more
 // boxes after them.
+import { finish } from '../../../kit/steps.ts';
 import type { Box, Flag, Ladder, Lamp, World } from '../../../engine/world.ts';
 
 export type More = { boxes: Box[]; ladders: Ladder[]; flags: Flag[]; lamps: Lamp[] };
@@ -78,15 +79,21 @@ function spliced(grid: Grid, { columns, added }: Put): Pick<Grid, 'start' | 'ids
  * `w` with more on it, which may be a map that already has more on it than its own. Only the columns something stands
  * in are indexed again, and all the rest is copied as it is, which takes a millisecond or two for the whole island.
  */
-export function over(w: World, more: More): World {
+export const over = (w: World, more: More): World => finish(overInSteps(w, more));
+/** The same, a little at a time. */
+export function* overInSteps(w: World, more: More): Generator<void, World> {
   const had = w.boxes.length;
+  const columns = spliced(w.grid, sorted(w, more.boxes, had));
+  yield;
+  const around = bounds(w.grid, more.boxes, had);
+  yield;
   return {
     ...w,
     boxes: w.boxes.concat(more.boxes),
     ladders: w.ladders.concat(more.ladders),
     flags: w.flags.concat(more.flags),
     lamps: w.lamps.concat(more.lamps),
-    grid: { ...spliced(w.grid, sorted(w, more.boxes, had)), ...bounds(w.grid, more.boxes, had) },
+    grid: { ...columns, ...around },
     under: w.under ?? w,
   };
 }

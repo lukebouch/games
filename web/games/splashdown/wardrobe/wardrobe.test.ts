@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import * as P from '../fight/guns.ts';
@@ -112,7 +113,7 @@ test('every canopy shows whose it is as well as the plain one does, from above, 
 });
 test('each hat waits on a stand with room round it, beside somewhere anyone can get to, and not the same ones every match', () => {
   const w = island();
-  const sets = [1, 2, 3].map(seed => setOut(w, dice(seed)));
+  const sets = [1, 2, 3].map(seed => finish(setOut(w, dice(seed))));
   for (const set of sets) {
     assert.ok(set.length > 20);
     assert.equal(new Set(set.map(s => s.hat)).size, set.length);

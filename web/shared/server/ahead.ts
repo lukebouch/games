@@ -14,7 +14,7 @@ export class Ahead {
    */
   prepare(game: ServerGame, settings: Settings, room: object): boolean {
     const isNew = this.deal(game, settings, room);
-    game.prepare?.(settings);
+    game.prepare?.(settings, this.told.ahead);
     return isNew;
   }
   /** Has the game deal, unless it already has for the settings as they are. */

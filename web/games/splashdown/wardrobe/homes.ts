@@ -140,8 +140,8 @@ function beside(
   }
   return best;
 }
-/** The stands of one match and the hat on each, no two hats the same. */
-export function setOut(w: World, rnd: () => number): { hat: number; p: [number, number, number] }[] {
+/** The stands of one match and the hat on each, no two hats the same: a step for each. */
+export function* setOut(w: World, rnd: () => number): Generator<void, { hat: number; p: [number, number, number] }[]> {
   const out: { hat: number; p: [number, number, number] }[] = [];
   const order = HOMES.map(h => ({ h, k: rnd() })).sort((a, b) => a.k - b.k);
   let rare = 0;
@@ -158,6 +158,7 @@ export function setOut(w: World, rnd: () => number): { hat: number; p: [number, 
       near,
       out.map(o => o.p),
     );
+    yield;
     if (!p) continue;
     out.push({ hat, p });
     if (scarce) rare++;

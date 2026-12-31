@@ -1,8 +1,11 @@
 // Makes a map's data into a world: its boxes sorted by the ground they are over, so that questions about it are quick.
+import { finish } from '../../kit/steps.ts';
 import type { Box, Car, ByColumn, World, WorldData } from '../world.ts';
 
 /** How far over a metre's edge a box may be before it is in the next metre too. */
 const TOUCH = 0.01;
+/** Boxes gone through between one step and the next. */
+const BOXES = 8192;
 
 /** The metres of the ground from one place to another, on a map with its middle at 0. */
 type Span = { x0: number; x1: number; z0: number; z1: number };
@@ -14,20 +17,29 @@ const spanOf = (q: Box, w: number, d: number, pad: number): Span => ({
 });
 
 /** Those of the boxes that count, by every metre of ground they are over, each metre's in the boxes' own order. */
-function byColumn(boxes: Box[], w: number, d: number, pad: number, counts: (q: Box) => boolean): ByColumn {
+function* byColumn(
+  boxes: Box[],
+  w: number,
+  d: number,
+  pad: number,
+  counts: (q: Box) => boolean,
+): Generator<void, ByColumn> {
   const start = new Int32Array(w * d + 1);
-  const spans = boxes.map(q => (counts(q) ? spanOf(q, w, d, pad) : null));
-  for (const s of spans) {
-    if (!s) continue;
+  const spans: [id: number, at: Span][] = [];
+  for (const [id, q] of boxes.entries()) {
+    if (counts(q)) spans.push([id, spanOf(q, w, d, pad)]);
+    if (id % BOXES === BOXES - 1) yield;
+  }
+  for (const [, s] of spans) {
     for (let z = s.z0; z <= s.z1; z++) {
       for (let x = s.x0; x <= s.x1; x++) start[z * w + x + 1]++;
     }
   }
   for (let c = 0; c < w * d; c++) start[c + 1] += start[c];
+  yield;
   const ids = new Int32Array(start[w * d]);
   const next = start.slice();
-  for (const [id, s] of spans.entries()) {
-    if (!s) continue;
+  for (const [id, s] of spans) {
     for (let z = s.z0; z <= s.z1; z++) {
       for (let x = s.x0; x <= s.x1; x++) ids[next[z * w + x]++] = id;
     }
@@ -43,12 +55,12 @@ export function indexWorld(data: WorldData): World {
     b.set([q.x0, q.y0, q.z0, q.x1, q.y1, q.z1], i * 6);
     see[i] = q.see ? 1 : 0;
   }
-  const { start, ids } = byColumn(boxes, w, d, TOUCH, q => !q.deco);
+  const { start, ids } = finish(byColumn(boxes, w, d, TOUCH, q => !q.deco));
   const cars = new Set<Car>();
   for (const { axle } of boxes) {
     if (axle?.kind === 'train' && axle.track.coaster) cars.add(axle);
   }
-  const veils = veilsOf(boxes, w, d);
+  const veils = finish(veilsOf(boxes, w, d));
   const deeps = data.water.filter(q => q.deep);
   // Toward the sun. Azimuth runs clockwise from north, elevation up from the horizon.
   const azimuth = (data.palette.azimuth * Math.PI) / 180;
@@ -63,9 +75,10 @@ export function indexWorld(data: WorldData): World {
   };
 }
 
-/** Every box to hide in, by where it is. */
-export function veilsOf(boxes: Box[], w: number, d: number): ByColumn | undefined {
-  return boxes.some(q => q.veil) ? byColumn(boxes, w, d, 0, q => !!q.veil) : undefined;
+/** Every box to hide in, by where it is, worked out a little at a time. */
+export function* veilsOf(boxes: Box[], w: number, d: number): Generator<void, ByColumn | undefined> {
+  const veils = yield* byColumn(boxes, w, d, 0, q => !!q.veil);
+  return veils.ids.length ? veils : undefined;
 }
 
 /** Height of the bare ground, ignoring boxes. Flat at 0 outside. */

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { dice } from '../../../kit/testing/match.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../fight/players.ts';
@@ -33,7 +34,7 @@ import {
   plantOf,
   type Id,
 } from './plants.ts';
-import { forage } from './server.ts';
+import { forage, type Foraging } from './server.ts';
 import { eat } from './step.ts';
 
 const world = island();
@@ -71,7 +72,7 @@ function wild({
       deeds.push([p.id, what, which]);
     },
   };
-  const part = forage(h as unknown as Host, season, herds, [], only);
+  const part = finish(forage(h as unknown as Host, season, herds, [], only));
   return {
     h,
     part,
@@ -101,7 +102,7 @@ test('each kind grows where it would, in its season, out of walls and off the ro
   const before = new Set<string>();
   for (const season of SEASONS) {
     for (const seed of [1, 2, 3]) {
-      const f = sow(world, season, dice(seed + SEASONS.indexOf(season) * 10));
+      const f = finish(sow(world, season, dice(seed + SEASONS.indexOf(season) * 10)));
       const all = grown(land, f);
       const kinds = new Set(all.map(g => g.kind));
       const when = SEASONS.indexOf(season);
@@ -253,7 +254,7 @@ test('a herd comes over to what it likes, eats it, and is up off the ground whil
     let eaten = 0;
     for (const seed of [1, 2]) {
       const h = { world, players: [], rnd: dice(seed), ticks: 100, inside: () => true, finds: () => [] };
-      const herds = new Wild(h as unknown as Host, [who]);
+      const herds = finish(Wild.settled(h as unknown as Host, [who]));
       const w = wild({ only: [id], herds, people: [], seed });
       w.wait(240, () => {
         h.ticks = w.h.ticks;
@@ -272,7 +273,7 @@ test('a herd comes over to what it likes, eats it, and is up off the ground whil
 });
 test('animals keep off whoever reeks of garlic, and cannot throw whoever is stuck fast', () => {
   const h = { world, players: [] as Player[], rnd: dice(4), ticks: 100, inside: () => true, finds: () => [] };
-  const herds = new Wild(h as unknown as Host, ['bison']);
+  const herds = finish(Wild.settled(h as unknown as Host, ['bison']));
   const a = herds.all[0];
   const p = someone(1, a.at.x + 1, a.at.y, a.at.z);
   h.players = [p];
@@ -321,7 +322,7 @@ test('in a real match G eats what is ripe, or is for whoever they look at instea
   go(Math.round((G.COUNTDOWN + 0.2) / TICK));
   const p = m.find(1)!;
   const b = p.body as Jumper;
-  const part = (m.parts as Part[]).find(q => 'plants' in q) as ReturnType<typeof forage>;
+  const part = (m.parts as Part[]).find(q => 'plants' in q) as Foraging;
   const g = part.plants.find(
     g => g.ripe && plantOf(g.kind).does && !['seabed', 'pond', 'trunk'].includes(plantOf(g.kind).haunt),
   )!;

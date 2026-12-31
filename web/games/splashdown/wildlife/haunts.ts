@@ -195,12 +195,13 @@ function perchOn(w: World, l: Land, b: Box, rnd: () => number): Perch | null {
 export function perches(w: World, l: Land, home: Home, n: number, rnd: () => number): Perch[] {
   const out: Perch[] = [];
   const [hx, hz, r] = home;
+  // There are far too many boxes to look at each for every home, but not at where they are in the grid.
+  const at = w.grid.b;
   for (let i = Math.floor(rnd() * 50); i < w.boxes.length; i++) {
-    const b = w.boxes[i];
-    const x = (b.x0 + b.x1) / 2;
-    const z = (b.z0 + b.z1) / 2;
-    if ((x - hx) ** 2 + (z - hz) ** 2 > r * r || !sittable(b)) continue;
-    const perch = perchOn(w, l, b, rnd);
+    const x = (at[i * 6] + at[i * 6 + 3]) / 2;
+    const z = (at[i * 6 + 2] + at[i * 6 + 5]) / 2;
+    if ((x - hx) ** 2 + (z - hz) ** 2 > r * r || !sittable(w.boxes[i])) continue;
+    const perch = perchOn(w, l, w.boxes[i], rnd);
     if (perch) out.push(perch);
   }
   return shuffle(out, rnd)

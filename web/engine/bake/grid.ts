@@ -1,8 +1,12 @@
 // The solid boxes of a map by the square metre of ground they stand on, laid out for the bake's rays and lookups.
+import { finish } from '../../kit/steps.ts';
 import { rgb } from '../../kit/three/color.ts';
 import type { World } from '../world.ts';
 
 const NOWHERE = -1e9;
+/** Rows of the ground, and boxes, gone through between one step and the next. */
+const ROWS = 48;
+const BOXES = 4096;
 
 /** Boxes by the 1 m cells they reach into, packed so that going through one cell's reads memory in order. */
 export type CellBoxes = {
@@ -122,13 +126,16 @@ function reachOf(highest: Float32Array, across: number, down: number) {
   return reach;
 }
 
-function boxColours({ boxes, grid: { see } }: World) {
+function* boxColours({ boxes, grid: { see } }: World): Generator<void, Float32Array> {
   const colours = new Float32Array(boxes.length * 3);
-  for (let i = 0; i < boxes.length; i++) if (!see[i]) colours.set(rgb(boxes[i].c), i * 3);
+  for (let i = 0; i < boxes.length; i++) {
+    if (!see[i]) colours.set(rgb(boxes[i].c), i * 3);
+    if (i % BOXES === BOXES - 1) yield;
+  }
   return colours;
 }
 
-function makeGrid(w: World): BakeGrid {
+function* makeGrid(w: World): Generator<void, BakeGrid> {
   const { start: worldStart, ids, b: bounds, see } = w.grid;
   const { w: W, d: D } = w;
   const { h } = w.terrain;
@@ -143,6 +150,7 @@ function makeGrid(w: World): BakeGrid {
     for (let j = worldStart[c], end = worldStart[c + 1]; j < end; j++) if (!see[ids[j]]) solid++;
     start[c + 1] = start[c] + solid;
   }
+  yield;
   const boxes = emptyCells(start);
   const bw4 = (W + 3) >> 2;
   const bd4 = (D + 3) >> 2;
@@ -151,6 +159,7 @@ function makeGrid(w: World): BakeGrid {
   const bd = (D + 7) >> 3;
   const block8Y = new Float32Array(bw * bd).fill(NOWHERE);
   for (let k = 0; k < D; k++) {
+    if (k % ROWS === 0) yield;
     for (let i = 0; i < W; i++) {
       const c = k * W + i;
       let entry = start[c];
@@ -183,14 +192,16 @@ function makeGrid(w: World): BakeGrid {
     bd,
     blockReachY: reachOf(block8Y, bw, bd),
     worldMaxY,
-    boxCol: boxColours(w),
+    boxCol: yield* boxColours(w),
   };
 }
 
 const grids = new WeakMap<World, BakeGrid>();
-export function gridOf(w: World): BakeGrid {
+export const gridOf = (w: World): BakeGrid => grids.get(w) ?? finish(gridInSteps(w));
+/** The same, a little at a time. */
+export function* gridInSteps(w: World): Generator<void, BakeGrid> {
   let grid = grids.get(w);
-  if (!grid) grids.set(w, (grid = makeGrid(w)));
+  if (!grid) grids.set(w, (grid = yield* makeGrid(w)));
   return grid;
 }
 

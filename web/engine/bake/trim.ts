@@ -1,18 +1,25 @@
 // Decoration: what is drawn but nothing touches.
+import { finish } from '../../kit/steps.ts';
 import type { Box, World } from '../world.ts';
 import { emptyCells, putBox, type CellBoxes } from './grid.ts';
 
 const standsSquare = (b: Box) => !(b.axle || b.hide || b.glow || b.rx || b.ry || b.rz);
 
+/** Boxes gone through between one step and the next. */
+const BOXES = 8192;
 /** Decoration near a place: trims and floors that stand a little proud of what balls hit. */
-export function decoNear(w: World) {
+export type DecoNear = (x: number, z: number) => Box[];
+export const decoNear = (w: World): DecoNear => finish(decoInSteps(w));
+/** The same, a little at a time. */
+export function* decoInSteps(w: World): Generator<void, DecoNear> {
   // In cells of two metres, with a few to spare for what sticks out over the edge.
   const ox = Math.floor(-w.w / 4) - 2;
   const oz = Math.floor(-w.d / 4) - 2;
   const across = Math.ceil(w.w / 2) + 5;
   const down = Math.ceil(w.d / 2) + 5;
   const cells: (Box[] | undefined)[] = new Array(across * down);
-  for (const b of w.boxes) {
+  for (const [n, b] of w.boxes.entries()) {
+    if (n % BOXES === BOXES - 1) yield;
     if (!b.deco || !standsSquare(b)) continue;
     const i0 = Math.max(0, Math.floor(b.x0 / 2) - ox);
     const i1 = Math.min(across - 1, Math.floor(b.x1 / 2) - ox);

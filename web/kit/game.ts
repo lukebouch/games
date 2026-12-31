@@ -28,8 +28,11 @@ export type ServerHalf<
   start(ctx: ServerContext<Settings, Ahead>): M;
   /** How views travel, if not as they are. The client half must be given the same. */
   wire?: Wire<View>;
-  /** A little of what a match with these settings will need, done while the room waits to start one. */
-  prepare?(settings: Settings): void;
+  /**
+   * A little of what a match with these settings will need, done while the room waits to start one. `ahead` is what was
+   * dealt for it, the very same as the match is given, for a game that deals any.
+   */
+  prepare?(settings: Settings, ahead?: Ahead): void;
   /** What is dealt while the room waits, for browsers to get ready for. See ServerGame.ahead. */
   ahead?: { by: readonly (keyof Settings & string)[]; deal(settings: Settings, room: object): Ahead };
 };
@@ -81,7 +84,7 @@ export function defineGame<Settings extends AnySettings, View, Own, Input, Ahead
       // Its `input` takes only what `parse` let through, which the room's Match can't say.
       start: ctx => start(ctx as ServerContext<Settings, Ahead>) as unknown as M & Match,
       ...(wire && { wire }),
-      ...(prepare && { prepare: s => prepare(s as Settings) }),
+      ...(prepare && { prepare: (s, ahead) => prepare(s as Settings, ahead as Ahead | undefined) }),
       ...(ahead && { ahead: { by: ahead.by, deal: (s, room) => ahead.deal(s as Settings, room) } }),
     }),
     client: ({ art, tutorial, open, wire, prepare }) => ({

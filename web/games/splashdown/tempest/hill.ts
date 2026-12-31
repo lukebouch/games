@@ -1,5 +1,6 @@
 // The mountains as a slide of snow meets them, and the faces on them that hold fresh snow which could come down. All of
 // it follows from how the island lies, so the server and browsers find the same.
+import { finish } from '../../../kit/steps.ts';
 import type { World } from '../../../engine/world.ts';
 import { CELL } from './flow.ts';
 import { bareOf } from './great.ts';
@@ -45,17 +46,23 @@ export type Hill = {
 };
 
 const hills = new WeakMap<World['terrain'], Hill>();
-export function hillOf(at: World): Hill {
+export const hillOf = (at: World): Hill => finish(hillInSteps(at));
+/** The same, a little at a time. */
+export function* hillInSteps(at: World): Generator<void, Hill> {
   const w = bareOf(at);
   let h = hills.get(w.terrain);
-  if (!h) hills.set(w.terrain, (h = survey(w)));
+  if (!h) hills.set(w.terrain, (h = yield* survey(w)));
   return h;
 }
-function survey(w: World): Hill {
+/** Rows of cells between one step and the next. */
+const ROWS = 16;
+function* survey(w: World): Generator<void, Hill> {
   const nx = Math.floor(w.w / CELL);
   const nz = Math.floor(w.d / CELL);
-  const { bed, built } = bedOf(w, nx, nz);
+  const { bed, built } = yield* bedOf(w, nx, nz);
+  yield;
   const slopes = slopesOf(bed, nx, nz);
+  yield;
   const fresh = new Float64Array(nx * nz);
   for (let c = 0; c < fresh.length; c++) {
     if (slopes.steep[c] > 0.25 && slopes.even[c] > 8 && !built[c]) fresh[c] = LIES;
@@ -65,10 +72,11 @@ function survey(w: World): Hill {
 }
 
 /** How high each cell is, with whatever is built in it, and in which there is something. */
-function bedOf(w: World, nx: number, nz: number) {
+function* bedOf(w: World, nx: number, nz: number): Generator<void, Pick<Hill, 'bed' | 'built'>> {
   const bed = new Float64Array(nx * nz);
   const built = new Uint8Array(nx * nz);
   for (let k = 0; k < nz; k++) {
+    if (k % ROWS === 0) yield;
     for (let i = 0; i < nx; i++) {
       let ground = 0;
       let house = 0;

@@ -5,7 +5,7 @@ import { overlaps, type World } from '../../../engine/world.ts';
 import { chartOf } from '../chart.ts';
 import type { Season } from '../skies/days.ts';
 import { cellAt, landOf, type Land } from '../wildlife/land.ts';
-import { SIDES, suits, survey, type Survey } from './haunts.ts';
+import { SIDES, suits, survey, surveyInSteps, type Survey } from './haunts.ts';
 import { PATCH, PLANTS, SEASONS, SLOTS, plantOf, type Plant } from './plants.ts';
 
 type Spot = { x: number; y: number; z: number };
@@ -88,16 +88,17 @@ export function grown(l: Land, forage: readonly number[]): Grown[] {
 export type Taken = { x: number; z: number; room: number };
 /** Somewhere a kind had better be near, if it can: animals live there that have a taste for it. */
 export type Lure = (id: string) => readonly { x: number; z: number }[];
-/** What grows this match, `PATCH` numbers for each patch: see plants.ts. */
-export function sow(
+/** What grows this match, `PATCH` numbers for each patch: see plants.ts. A step for each kind. */
+export function* sow(
   w: World,
   season: Season,
   rnd: () => number,
   taken: readonly Taken[] = [],
   lure: Lure = () => [],
   only?: readonly string[],
-): number[] {
-  return new Sower(w, rnd, taken).sow(SEASONS.indexOf(season), lure, only);
+): Generator<void, number[]> {
+  yield* surveyInSteps(w);
+  return yield* new Sower(w, rnd, taken).sow(SEASONS.indexOf(season), lure, only);
 }
 /** Somewhere for a patch, and by bits which of its places something grows at. */
 type Bed = { x: number; z: number; seed: number; up: number };
@@ -123,13 +124,14 @@ class Sower {
     return haunt === 'trunk' ? this.survey.trunks.length : this.survey.at[haunt].length;
   }
 
-  sow(when: number, lure: Lure, only?: readonly string[]): number[] {
+  *sow(when: number, lure: Lure, only?: readonly string[]): Generator<void, number[]> {
     const out: number[] = [];
     // The rarest places are asked for first, as those have the least room to give.
     const order = PLANTS.map((p, kind) => ({ p: p as Plant, kind }))
       .filter(({ p }) => !only || only.includes(p.id))
       .sort((a, b) => this.room(a.p) - this.room(b.p));
     for (const { p, kind } of order) {
+      yield;
       const wanted = lure(p.id);
       const share = only ? Math.max(0.7, p.ripe[when]) : p.ripe[when];
       const patches = this.patchesOf(p.patches[when], !!only);

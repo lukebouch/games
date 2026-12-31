@@ -49,15 +49,10 @@ class Band implements Part {
   private readonly perches: Perches;
   private readonly friends: Friends;
   private readonly buskers: Buskers;
-  /** `room` is whatever else stands about, and how much room it takes. */
-  constructor(host: Host, room: readonly Clutter[]) {
-    const { world, rnd } = host;
+  constructor(host: Host, brought: ReturnType<typeof make>, left: readonly Left[]) {
+    const { world } = host;
     this.host = host;
-    const brought = make(world, rnd);
-    this.left = deal(world, rnd, [
-      ...room,
-      ...brought.made.map(([what, x, , z]) => ({ x, z, r: what === 1 ? SEESAW : CHAIR })),
-    ]);
+    this.left = left;
     this.sits = [...sits(world), ...brought.sits];
     this.set = this.left.flatMap(q => [KINDS.indexOf(q.kind), cm(q.x), cm(q.y), cm(q.z), cm(q.yaw), q.look]);
     this.made = brought.made.flatMap(([what, x, y, z, yaw]) => [what, cm(x), cm(y), cm(z), cm(yaw)]);
@@ -220,4 +215,14 @@ function counted({ body: b, yaw }: Player, q: Left | Sit): Spot {
     : { x: b.x - Math.sin(yaw) * far, y: b.y, z: b.z - Math.cos(yaw) * far };
 }
 
-export const band = (host: Host, room: readonly Clutter[] = []) => new Band(host, room);
+export type { Band };
+/** `room` is whatever else stands about, and how much room it takes. */
+export function* band(host: Host, room: readonly Clutter[] = []): Generator<void, Band> {
+  const { world, rnd } = host;
+  const brought = make(world, rnd);
+  yield;
+  const chairs = brought.made.map(([what, x, , z]) => ({ x, z, r: what === 1 ? SEESAW : CHAIR }));
+  const left = yield* deal(world, rnd, [...room, ...chairs]);
+  yield;
+  return new Band(host, brought, left);
+}

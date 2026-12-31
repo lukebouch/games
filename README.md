@@ -37,7 +37,7 @@ A new room goes to the thread with the fewest rooms and stays there until it clo
 | `GAME_MEMORY` | `4g` | What Docker lets the container use |
 
 - **How many**: leave a core for the main thread, so at most one fewer than the computer has.
-- **Memory**: threads share nothing, so each has its own copy of the games, about 75 MB, and of the navigation of every big Paintball map played on it, about 90 MB each. The defaults suit up to 2. For more, raise both, and watch the memory in `/admin`.
+- **Memory**: threads share nothing, so each has its own copy of the games, about 75 MB, of the navigation of every big Paintball map played on it, about 90 MB each, and of the next match of up to 3 waiting Splashdown rooms, about 50 MB each. The defaults suit up to 2. For more, raise both, and watch the memory in `/admin`.
 - **When a thread breaks** or says nothing for 30 seconds, its rooms are lost, as they are when the whole server crashes without threads. The rest carry on, and a new thread takes its place. One that runs out of heap is normally stopped by itself too, but Node can't promise that: it may end the process, and Docker then starts it again.
 - **What it doesn't do**: split one room between cores, or move rooms once they are open. All messages still pass through the main thread.
 

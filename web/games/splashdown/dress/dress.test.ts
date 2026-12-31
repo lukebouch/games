@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { test } from 'node:test';
 import { afoot, footing, missed, shores, snags, Swum } from '../../../scripts/splashdown-island/reach.ts';
 import { buildNav, flood, nodeAt } from '../../../engine/nav.ts';
@@ -303,7 +304,7 @@ test('all there is to do in the park is still to be done, and nobody who lives h
   const stands = standsOf(usual);
   const bad: string[] = [];
   const able = (w: World) =>
-    FOLK.flatMap(k => k.homes.map(h => [1, 2, 3].filter(n => settle(w, k, h, [], seeded(n))).length));
+    FOLK.flatMap(k => k.homes.map(h => [1, 2, 3].filter(n => finish(settle(w, k, h, [], seeded(n)))).length));
   const had = able(usual);
   for (const { w } of now) {
     for (const [i, s] of standsOf(w).entries()) {
@@ -354,7 +355,7 @@ test('people can sit wherever nothing has been put up, whichever island was aske
     }
     const finds = states.flatMap(s => s.finds.map(([x, , z]) => ({ x, z, r: 1 })));
     for (const n of [1, 2, 3, 4]) {
-      const left = leave(w, seeded(n), finds);
+      const left = finish(leave(w, seeded(n), finds));
       if (left.length < 8) bad.push(`only ${left.length} instruments`);
       for (const q of left) {
         if (!fits(w, q.x, q.y + 0.03, q.z) || (q.look >= 0 && finds.some(f => Math.hypot(f.x - q.x, f.z - q.z) < f.r)))

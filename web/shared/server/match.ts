@@ -71,8 +71,8 @@ export type Playlist = {
  * as they are.
  */
 /**
- * `prepare` is called each tick a room has the game chosen but no match playing, with its settings, to get slow work
- * for a match out of the way.
+ * `prepare` is called each tick a room has the game chosen but no match playing, with its settings and whatever `ahead`
+ * dealt for the match they make, to get slow work for it out of the way.
  */
 export type ServerGame = {
   playlist?: () => Playlist;
@@ -80,7 +80,7 @@ export type ServerGame = {
   start(ctx: MatchContext): Match;
   parse?: (data: unknown) => unknown;
   wire?: Wire;
-  prepare?(settings: Settings): void;
+  prepare?(settings: Settings, ahead?: unknown): void;
   /**
    * What of a match is dealt while the room still waits to start it, so that browsers, which are told, can get ready
    * (ClientGame.prepare). It is dealt afresh for each match, and again when one of the settings in `by` changes. `room`

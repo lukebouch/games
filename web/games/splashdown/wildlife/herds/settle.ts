@@ -155,7 +155,7 @@ function join(w: Wild, h: Herd, first: First, look: number) {
 }
 
 /** Decides who is about this match. `only` names the only kinds there may be, whatever its luck. */
-export function populate(w: Wild, only?: readonly string[]) {
+export function* populate(w: Wild, only?: readonly string[]): Generator<void> {
   const { rnd } = w;
   const about = KINDS.map(k => ({ k: k as Kind, luck: rnd() * 10 })).filter(q =>
     only ? only.includes(q.k.name) : q.luck < q.k.often,
@@ -170,6 +170,7 @@ export function populate(w: Wild, only?: readonly string[]) {
       while (!settled && homes.length) {
         const [home] = homes.splice(Math.floor(rnd() * homes.length), 1);
         settled = settle(w, k, home);
+        yield;
       }
     }
   }

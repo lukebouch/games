@@ -11,7 +11,7 @@ import { EXITS } from './told.ts';
 import type { Village } from './village.ts';
 
 /** `only` is whoever is to be there, if that isn't up to chance. */
-export function settleIn(village: Village, room: readonly Busy[], only?: readonly number[]) {
+export function* settleIn(village: Village, room: readonly Busy[], only?: readonly number[]): Generator<void> {
   const { world, rnd, all } = village;
   const stands = standsOf(world).flatMap(s => (s ? [{ x: s.x, z: s.z, r: ROOM[s.kind] }] : []));
   const busy: Busy[] = [...room, ...stands, ...(world.marks ?? []).map(m => ({ x: m.x, z: m.z, r: 3.4 }))];
@@ -23,17 +23,18 @@ export function settleIn(village: Village, room: readonly Busy[], only?: readonl
     );
   for (const who of only ?? anyone()) {
     if (all.length >= many) break;
-    const home = homeFor(village, who, busy);
+    const home = yield* homeFor(village, who, busy);
     if (!home) continue;
     village.moveIn(who, home);
     busy.push({ x: home.work.x, z: home.work.z, r: 8 });
   }
   village.who = all.flatMap(f => [f.who, ...toldOf(f.home)]);
+  yield;
   village.litter();
   for (const { home } of all) home.yard = home.yard.filter(q => !taken(world, q.x, q.y, q.z));
 }
 /** The first of their homes, in no order, that is far enough from everybody else's and has room. */
-function homeFor({ world, rnd, all }: Village, who: number, busy: readonly Busy[]): Site | null {
+function* homeFor({ world, rnd, all }: Village, who: number, busy: readonly Busy[]): Generator<void, Site | null> {
   const person = FOLK[who];
   const { ashore, home: here } = chartOf(world);
   // Elsewhere look for the same sort of neighbourhood first, then try another village with room.
@@ -51,7 +52,7 @@ function homeFor({ world, rnd, all }: Village, who: number, busy: readonly Busy[
   for (const home of visiting) {
     const [x, z] = home;
     if (all.some(f => (f.home.work.x - x) ** 2 + (f.home.work.z - z) ** 2 < APART ** 2)) continue;
-    const site = settle(world, person, home, busy, rnd);
+    const site = yield* settle(world, person, home, busy, rnd);
     if (site) return site;
   }
   return null;

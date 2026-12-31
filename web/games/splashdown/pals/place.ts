@@ -124,8 +124,16 @@ function spotsFor(w: World, l: Land, { near, on }: Kind) {
       : ABOUT.some(([a, b]) => on.includes(l.of[cellAt(l, x + a, z + b)])),
   );
 }
-/** `taken` is whatever else is about, and `only` the kinds there may be, for tests and for looking at one. */
-export function deal(w: World, rnd: () => number, taken: readonly Taken[] = [], only?: readonly number[]): Dealt[] {
+/**
+ * A step for each kind. `taken` is whatever else is about, and `only` the kinds there may be, for tests and for looking
+ * at one.
+ */
+export function* deal(
+  w: World,
+  rnd: () => number,
+  taken: readonly Taken[] = [],
+  only?: readonly number[],
+): Generator<void, Dealt[]> {
   const l = landOf(w);
   const all: Dealt[] = [];
   const kinds = shuffle(only ?? KINDS.map((_, i) => i), rnd);
@@ -155,6 +163,7 @@ export function deal(w: World, rnd: () => number, taken: readonly Taken[] = [], 
   };
   for (const kind of kinds) {
     if (all.length >= MANY) break;
+    yield;
     const spots = spotsFor(w, l, KINDS[kind]);
     for (let i = 0; i < TRIES && spots.length; i++) {
       const found = tries(kind, spots[Math.floor(rnd() * spots.length)]);

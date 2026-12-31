@@ -17,6 +17,7 @@ import { forage } from './forage/server.ts';
 import { tools } from './gadgets/tools.ts';
 import { gulls } from './gull/server.ts';
 import { hunt } from './hunt/server.ts';
+import { pals } from './pals/server.ts';
 import { parklife } from './parklife/server.ts';
 import type { Host, Part } from './parts.ts';
 import { hasRailway } from './railway/line.ts';
@@ -29,6 +30,8 @@ import { DAYS as SKIES } from './skies/days.ts';
 import { skies } from './skies/skies.ts';
 import { soaking } from './soak/server.ts';
 import { steeds } from './steeds/steeds.ts';
+import { isLaden } from './tempest/avalanche.ts';
+import { hillInSteps } from './tempest/hill.ts';
 import { tempest } from './tempest/tempest.ts';
 import { postsOf } from './toys/toy.ts';
 import { toys } from './toys/toys.ts';
@@ -36,7 +39,7 @@ import { DAYS } from './twists/days.ts';
 import { twist } from './twists/server.ts';
 import { visitors } from './visitors/server.ts';
 import { parties, type Town } from './visitors/town.ts';
-import { wardrobe } from './wardrobe/server.ts';
+import { wardrobe, type Wardrobe } from './wardrobe/server.ts';
 import { coming } from './wave/coming.ts';
 import { wildlife } from './wildlife/wildlife.ts';
 
@@ -56,52 +59,79 @@ type Setting = {
   /** Which of twists/days.ts DAYS and skies/days.ts DAYS it is. */
   day: number;
   sky: number;
-  /** Seconds the match lasts, and the room, for which skies it has had. */
+  /** Seconds the match lasts. */
   seconds: number;
-  room: object;
   /** Who wears a raincoat. */
   smocks: Set<number>;
 };
-export function openIsland(host: Host, setting: Setting) {
+export type Opened = {
+  parts: readonly Part[];
+  guests: ReturnType<typeof visitors>;
+  dressed: ReturnType<typeof dress>;
+  clothes: Wardrobe;
+  soak: ReturnType<typeof soaking>;
+  help: ReturnType<typeof rescue>;
+};
+/**
+ * A step for each part, or a few for one that takes long. It may be done before there is anybody to play, so none of
+ * them may ask the host who is there until the match goes on.
+ */
+export function* openIsland(host: Host, setting: Setting): Generator<void, Opened> {
   const { world, town, states } = setting;
   const day = DAYS[setting.day];
-  const sky = skies(host, setting.sky, setting.seconds, setting.room);
+  const sky = skies(host, setting.sky, setting.seconds);
   if (sky.wind) setting.flight.wind = sky.wind;
   const today = sky.view().sky!;
   // The toys find their places first, and what there is to do in the park keeps clear of them.
   const play = toys(host);
   const toyRoom = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
   const left = statesOf(states).flatMap(s => s.finds.map(([x, , z]) => ({ x, z })));
-  const locals = folk(
+  yield;
+  const locals = yield* folk(
     host,
     today,
     toyRoom.map(({ x, z, room }) => ({ x, z, r: room + 1 })),
   );
-  const tunes = band(host, [
+  yield;
+  const tunes = yield* band(host, [
     ...toyRoom.map(({ x, z, room }) => ({ x, z, r: room })),
     ...left.map(({ x, z }) => ({ x, z, r: 1 })),
   ]);
   world.posts = host.world.posts = [...pylonsOf(host.world), ...postsOf(play.toys), ...locals.posts];
+  yield;
   // The craft are out before the animals to ride, which keep clear of them, but are asked after them.
   const craft = fleet(host);
   const trains: Part = hasRailway(world)
     ? railway(host, day)
     : { view: () => ({ rails: [], riding: [], goods: [], knocks: [0, 0, 0] }) };
+  yield;
   const herd = steeds(host);
+  yield;
   const lines = rides(host);
+  yield;
   const loot = [chests(host, day), drops(host, day)];
+  yield;
   const shore = [diving(host), tools(host), coming(host), parklife(host, toyRoom)];
-  const wild = wildlife(host);
+  yield;
+  const wild = yield* wildlife(host);
+  yield;
   const surprise = twist(host, setting.day);
+  yield;
   const guests = visitors(host, town);
   const dressed = dress(host, states);
+  yield;
   const others = [awards(host), gulls(host)];
-  const clothes = wardrobe(host);
+  yield;
+  const clothes = yield* wardrobe(host);
+  yield;
   const guns = arms(host);
-  const plants = forage(host, SKIES[today[0]].season, wild.herds, toyRoom);
+  const plants = yield* forage(host, SKIES[today[0]].season, wild.herds, toyRoom);
+  yield;
+  if (isLaden(today[0])) yield* hillInSteps(host.world);
   const storms = tempest(host, sky);
   const soak = soaking(host, setting.smocks);
   const help = rescue(host);
+  yield;
 
   // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
   const up = balloons(
@@ -124,7 +154,9 @@ export function openIsland(host: Host, setting: Setting) {
     ...tunes.posts.map(p => keepOff(p, 1.5)),
     ...up.balloons.map(({ at }) => keepOff(at, 4)),
   ];
-  const buried = hunt(host, setting.island, taken, locals);
+  yield;
+  const buried = yield* hunt(host, setting.island, taken, locals);
+  yield;
   const occasion = signature(host, world, setting.island);
   const parts: Part[] = [
     help,
@@ -132,21 +164,19 @@ export function openIsland(host: Host, setting: Setting) {
     ...[locals, trains, herd, craft, lines, ...loot, ...shore, wild, surprise, guests, dressed, ...others, clothes],
     ...[play, sky, guns, plants, ...storms, soak, tunes, buried, occasion],
   ];
-  return {
-    parts,
-    guests,
-    dressed,
-    clothes,
-    soak,
-    help,
-    herds: wild.herds,
-    /** What stands about, for whatever still has to find room. */
-    taken: [
-      ...taken,
-      ...herd.all.map(({ at }) => keepOff(at, 2.5)),
-      ...buried.caches.map(({ view }) => keepOff(view.cross, 1.5)),
-      ...buried.clues.map(c => keepOff(c, 1)),
-    ],
-  };
+  yield;
+  // The small animals that take to people find room among everything else, and are the last that G is for.
+  parts.push(
+    yield* pals(
+      host,
+      [
+        ...taken,
+        ...herd.all.map(({ at }) => keepOff(at, 2.5)),
+        ...buried.caches.map(({ view }) => keepOff(view.cross, 1.5)),
+        ...buried.clues.map(c => keepOff(c, 1)),
+      ],
+      wild.herds,
+    ),
+  );
+  return { parts, guests, dressed, clothes, soak, help };
 }
-export type Opened = ReturnType<typeof openIsland>;

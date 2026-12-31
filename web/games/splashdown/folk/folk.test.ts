@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
 import { type Control, DROP, GADGET, IDLE, TOSS, holding, pack, tidy } from '../fight/messages.ts';
@@ -24,7 +25,7 @@ import { way } from './way.ts';
 import { overgrown } from './homes.ts';
 import { linesOf } from './lines.ts';
 import { APART, DOLLY, FOLK, GUS, HETTY, MANY, NELL, NORMAN, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
-import { folk } from './server.ts';
+import { folk, type Residents } from './server.ts';
 import { BEATEN, DONE, OVER, SWAPS, TODO, WARE } from './told.ts';
 
 const NOON = 3;
@@ -56,7 +57,7 @@ function setup(
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   const m = bare(match(seed, all, { sky }), keep);
   const h = (m as unknown as { host(): Host }).host();
-  const part = folk(change ? change(h) : h, [sky, 0], [{ x: seed, z: 0, r: 0 }], who);
+  const part = finish(folk(change ? change(h) : h, [sky, 0], [{ x: seed, z: 0, r: 0 }], who));
   const seq = new Map<number, number>();
   (m.parts as unknown[]).push(part);
   const go = (seconds: number, k: Partial<Control> = {}, id = 1) => {
@@ -119,7 +120,7 @@ test('a few different people live on the island each match, well apart, on groun
   const met = new Set<number>();
   for (let seed = 1; seed <= 8; seed++) {
     const m = match(seed);
-    const { folk: all } = m.parts.find(p => 'folk' in p) as ReturnType<typeof folk>;
+    const { folk: all } = m.parts.find(p => 'folk' in p) as Residents;
     assert.ok(all.length >= MANY[0] && all.length <= MANY[1], `${all.length} of them`);
     for (const f of all) {
       met.add(f.who);

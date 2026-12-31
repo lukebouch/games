@@ -201,8 +201,17 @@ class Pitch {
   }
 }
 
-/** Somewhere for one of them in one of their homes, or null if there is none that is clear of everything else. */
-export function settle(w: World, k: Person, home: Home, busy: readonly Busy[], rnd: () => number): Site | null {
+/**
+ * Somewhere for one of them in one of their homes, or null if there is none that is clear of everything else. A step for
+ * each place it looks at.
+ */
+export function* settle(
+  w: World,
+  k: Person,
+  home: Home,
+  busy: readonly Busy[],
+  rnd: () => number,
+): Generator<void, Site | null> {
   const [hx, hz, hr] = home;
   const from = shuffle(
     chartOf(w).havens.filter(([x, , z]) => (x - hx) ** 2 + (z - hz) ** 2 < hr * hr),
@@ -210,8 +219,10 @@ export function settle(w: World, k: Person, home: Home, busy: readonly Busy[], r
   ).slice(0, k.water ? TRIES * 2 : TRIES);
   const free = roomIn(w, home, busy);
   for (const [x, y, z] of from) {
+    yield;
     const near = patch(w, { x, y, z }, YARD + 6);
     const work = near.length < LEAST ? null : workIn(w, k, near, free, rnd);
+    if (work) yield;
     const site = work && pitchBy(w, k, work, free);
     if (site) return site;
   }

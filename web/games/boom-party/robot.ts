@@ -148,7 +148,7 @@ export class Crew {
   }
 
   private enemies(p: Player) {
-    return this.m.players.list.filter(q => q.id !== p.id && q.life === 'alive');
+    return this.m.players.list.filter(q => q.life === 'alive' && !this.m.allied(q.id, p.id));
   }
 
   // ---- what will burn ----
@@ -157,7 +157,7 @@ export class Crew {
    */
   private burns(id: number, extra?: Bomb, shots = this.skill.dodge): Burns {
     const { grid, map, settings, bombs, lobs, flames } = this.m;
-    const hurts = (owner: number) => settings.friendly > 0 || owner !== id;
+    const hurts = (owner: number) => settings.friendly > 0 || !this.m.allied(owner, id);
     const out: Burns = new Map();
     const add = (c: number, t: number, length: number, owner: number) => {
       if (!hurts(owner)) return;

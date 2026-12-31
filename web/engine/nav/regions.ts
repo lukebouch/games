@@ -178,7 +178,7 @@ class Patches {
         const next = n.to(c, e);
         if (regionOf[next] !== -1 || square[next] !== square[node] || sort[next] !== sort[node]) continue;
         // Both ways, or not all of it could be got to from all of it.
-        if (!this.walks(e, crouched) || !this.walksTo(next, at, crouched)) continue;
+        if (!this.walks(e, crouched) || !this.walksTo(next, at, end - 1 - e, crouched)) continue;
         regionOf[next] = r;
         before[next] = this.queue[size - 1];
         if (size === this.queue.length) this.queue = grown(this.queue, size * 2);
@@ -190,11 +190,16 @@ class Patches {
   private walks(way: number, crouched: boolean) {
     return this.n.kind(way) === WALK && (crouched || !this.n.ducks(way));
   }
-  private walksTo(from: number, node: number, crouched: boolean) {
+  /** `nth` is which of its ways that is likely to be: in the open the way back is as far from the last as this is on. */
+  private walksTo(from: number, node: number, nth: number, crouched: boolean) {
     const { n } = this;
     const c = n.columnOf(from);
-    for (let e = n.first(from), end = n.end(from); e < end; e++) {
-      if (n.to(c, e) === node && this.walks(e, crouched)) return true;
+    const first = n.first(from);
+    const end = n.end(from);
+    const likely = first + nth;
+    if (likely < end && this.walks(likely, crouched) && n.to(c, likely) === node) return true;
+    for (let e = first; e < end; e++) {
+      if (this.walks(e, crouched) && n.to(c, e) === node) return true;
     }
     return false;
   }

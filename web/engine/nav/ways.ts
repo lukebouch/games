@@ -63,6 +63,14 @@ export class Ways {
   private atZ = 0;
   private atLow = false;
   private atLift: Lift | null = null;
+  /** The highest ground within a body's reach of the places next to it, and where the boxes there are in the grid's. */
+  private ground = -Infinity;
+  private readonly near: Int32Array;
+  private nearCount = 0;
+  /** Those that are at a height that matters, and the column each box was last found from. */
+  private readonly atNear: Int32Array;
+  private atNearCount = 0;
+  private readonly gathered: Int32Array;
   /** Whether there is headroom to step up, and to jump, once that has been found out. */
   private atStepsUp = UNKNOWN;
   private atJumps = UNKNOWN;
@@ -77,6 +85,9 @@ export class Ways {
     this.sets = new Sets(nodes);
     this.wet = new Uint8Array(nodes);
     this.snug = new Uint8Array(nodes);
+    this.near = new Int32Array(w.boxes.length);
+    this.atNear = new Int32Array(w.boxes.length);
+    this.gathered = new Int32Array(w.boxes.length).fill(-1);
   }
 
   /** A way to a node of that column. */
@@ -220,6 +231,7 @@ export class Ways {
       this.atX = ox + i * cell;
       this.atZ = oz + k * cell;
       const level = inner && i > 0 && i < nx - 1 && this.levelAt(this.atX, this.atZ);
+      if (!level) this.gather();
       for (let node = from; node < end; node++) {
         this.at = node;
         this.atY = y[node];
@@ -273,6 +285,7 @@ export class Ways {
     this.atStepsUp = UNKNOWN;
     this.atJumps = this.atLow || this.atLift ? 0 : UNKNOWN;
     this.atLevelWays = 0;
+    this.pickOut();
     for (let di = -1; di <= 1; di++) {
       if (this.atI + di < 0 || this.atI + di >= nx) continue;
       for (let dk = -1; dk <= 1; dk++) {
@@ -439,35 +452,84 @@ export class Ways {
     if (room === STANDING && this.headroom(node, feet + TALL)) return STANDING;
     return room !== BLOCKED && this.headroom(node, feet + LOW) ? CROUCHED : BLOCKED;
   }
-  /** The room along the straight line from here to a node, with feet at a height. */
-  private roomTo(node: number, feet: number): Room {
+  /**
+   * Finds what a body could touch on its way to any place next to this column. Looked up once, as it is asked about for
+   * each of them.
+   */
+  private gather() {
     const { w: W, d: D, terrain, grid } = this.w;
     const { start, ids, b } = grid;
+    const reach = this.grid.cell + HALF;
+    const x0 = this.atX - reach;
+    const x1 = this.atX + reach;
+    const z0 = this.atZ - reach;
+    const z1 = this.atZ + reach;
+    const i0 = metre(x0 + W / 2, W - 1);
+    const i1 = metre(x1 + W / 2, W - 1);
+    const k0 = metre(z0 + D / 2, D - 1);
+    const k1 = metre(z1 + D / 2, D - 1);
+    this.ground = -Infinity;
+    this.nearCount = 0;
+    for (let k = k0; k <= k1; k++) {
+      for (let i = i0; i <= i1; i++) {
+        const c = k * W + i;
+        if (terrain.h[c] > this.ground) this.ground = terrain.h[c];
+        for (let j = start[c], end = start[c + 1]; j < end; j++) {
+          const id = ids[j];
+          const o = id * 6;
+          if (this.gathered[id] === this.atC || !(x0 < b[o + 3] && x1 > b[o] && z0 < b[o + 5] && z1 > b[o + 2]))
+            continue;
+          this.gathered[id] = this.atC;
+          this.near[this.nearCount++] = o;
+        }
+      }
+    }
+  }
+  /** Picks out those at a height that matters to somebody stepping or jumping from this place. */
+  private pickOut() {
+    const { near, atNear } = this;
+    const { b } = this.w.grid;
+    const feet = this.atY + EPS;
+    const head = this.atY + JUMP_UP + TALL;
+    this.atNearCount = 0;
+    for (let m = 0; m < this.nearCount; m++) {
+      const o = near[m];
+      if (b[o + 4] > feet && b[o + 1] < head) atNear[this.atNearCount++] = o;
+    }
+  }
+  /** The room along the straight line from here to a node next to it, with feet at a height it can step or jump to. */
+  private roomTo(node: number, feet: number): Room {
+    if (feet + EPS >= this.ground && !this.atNearCount) return STANDING;
     const x = this.places.x(node);
     const z = this.places.z(node);
     const x0 = Math.min(this.atX, x) - HALF + EPS;
     const x1 = Math.max(this.atX, x) + HALF - EPS;
     const z0 = Math.min(this.atZ, z) - HALF + EPS;
     const z1 = Math.max(this.atZ, z) + HALF - EPS;
+    if (feet + EPS < this.ground && this.isUnderground(x0, z0, x1, z1, feet + EPS)) return BLOCKED;
+    const { b } = this.w.grid;
+    let room: Room = STANDING;
+    for (let m = 0; m < this.atNearCount; m++) {
+      const o = this.atNear[m];
+      if (x0 < b[o + 3] && x1 > b[o] && feet + EPS < b[o + 4] && z0 < b[o + 5] && z1 > b[o + 2]) {
+        if (feet + LOW - EPS > b[o + 1]) return BLOCKED;
+        if (feet + TALL - EPS > b[o + 1]) room = CROUCHED;
+      }
+    }
+    return room;
+  }
+  private isUnderground(x0: number, z0: number, x1: number, z1: number, feet: number) {
+    const { w: W, d: D, terrain } = this.w;
     const i0 = metre(x0 + W / 2, W - 1);
     const i1 = metre(x1 + W / 2, W - 1);
     const k0 = metre(z0 + D / 2, D - 1);
     const k1 = metre(z1 + D / 2, D - 1);
-    let room: Room = STANDING;
     for (let k = k0; k <= k1; k++) {
       for (let i = i0; i <= i1; i++) {
-        const c = k * W + i;
-        if (feet + EPS < terrain.h[c]) return BLOCKED;
-        for (let j = start[c], end = start[c + 1]; j < end; j++) {
-          const o = ids[j] * 6;
-          if (x0 < b[o + 3] && x1 > b[o] && feet + EPS < b[o + 4] && z0 < b[o + 5] && z1 > b[o + 2]) {
-            if (feet + LOW - EPS > b[o + 1]) return BLOCKED;
-            if (feet + TALL - EPS > b[o + 1]) room = CROUCHED;
-          }
-        }
+        if (feet < terrain.h[k * W + i]) return true;
       }
     }
-    return room;
+    return false;
   }
   /** Whether nothing is in the way of a body anywhere along a straight line, between two heights. */
   private clear(ax: number, az: number, bx: number, bz: number, y0: number, y1: number): boolean {

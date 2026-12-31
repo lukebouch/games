@@ -5,27 +5,19 @@
 // each place which one it has. The ways of a set stay in the order they were found, as that settles ties in a search.
 import { grown, NARROW, type Ids } from './arrays.ts';
 
-/**
- * A way in 32 bits: how many columns over it goes in the top 16, which place of that column it goes to in the next 8,
- * its kind in the bottom 3, and whether it is only by crouching just over that.
- */
-export const overOf = (way: number) => way >> 16;
-export const levelOf = (way: number) => (way >> 8) & 255;
+/** What a way is, in one number: its kind in the bottom 3 bits, whether it is only by crouching in the next. */
 export const KIND = 7;
 export const DUCK = 8;
-function pack(over: number, level: number, kind: number) {
-  // Wrong ways would be worse than none. The widest leap over rows of the grid is 7 down, so this takes a field over
-  // 2 km across, or 257 floors.
-  if (over !== (over << 16) >> 16 || level > 255)
-    throw new Error(`The map is too big for robots: a way goes ${over} columns over, to place ${level} of its column`);
-  return (over << 16) | (level << 8) | kind;
-}
+/** The rest says which place it goes to of all those in its column, from the lowest up. */
+export const LEVEL = 4;
 
 /** Those out of place i are first[set[i]] to first[set[i] + 1] - 1. */
 export type KeptWays = {
   set: Ids;
   first: Int32Array;
-  way: Int32Array;
+  /** How many columns of the grid over each way goes, and what it is. */
+  over: Int32Array;
+  what: Int32Array;
   cost: Float64Array;
   /** Which ladder, for those up one. */
   ladder: ReadonlyMap<number, number>;
@@ -37,7 +29,8 @@ export class Sets {
   private count = 0;
   private ways = 0;
   private first = new Int32Array(1024);
-  private way = new Int32Array(8192);
+  private over = new Int32Array(8192);
+  private what = new Int32Array(8192);
   private cost = new Float64Array(8192);
   private readonly ladder = new Map<number, number>();
   private hash = new Int32Array(1024);
@@ -48,7 +41,8 @@ export class Sets {
 
   // The ways out of the place being looked at, and the ladder if one of them is up it.
   private left = 0;
-  private atWay = new Int32Array(64);
+  private atOver = new Int32Array(64);
+  private atWhat = new Int32Array(64);
   private atCost = new Float64Array(64);
   private readonly atLadder = new Map<number, number>();
 
@@ -57,12 +51,14 @@ export class Sets {
   }
 
   add(over: number, level: number, kind: number, cost: number, ladder = -1) {
-    if (this.left === this.atWay.length) {
-      this.atWay = grown(this.atWay, this.left * 2);
+    if (this.left === this.atOver.length) {
+      this.atOver = grown(this.atOver, this.left * 2);
+      this.atWhat = grown(this.atWhat, this.left * 2);
       this.atCost = grown(this.atCost, this.left * 2);
     }
     if (ladder >= 0) this.atLadder.set(this.left, ladder);
-    this.atWay[this.left] = pack(over, level, kind);
+    this.atOver[this.left] = over;
+    this.atWhat[this.left] = (level << LEVEL) | kind;
     this.atCost[this.left] = cost;
     this.left++;
   }
@@ -80,10 +76,10 @@ export class Sets {
   }
 
   private find() {
-    const { left, atWay, atCost } = this;
+    const { left, atOver, atWhat, atCost } = this;
     let h = left;
     for (let e = 0; e < left; e++) {
-      h = Math.imul(h ^ atWay[e], 0x9e3779b1);
+      h = Math.imul(h ^ (atOver[e] << 8) ^ atWhat[e], 0x9e3779b1);
       h = Math.imul(h ^ (h >>> 15) ^ (atCost[e] * 4096), 0x85ebca6b);
     }
     h ^= h >>> 16;
@@ -97,12 +93,13 @@ export class Sets {
     return this.keep(h);
   }
   private isSame(set: number) {
-    const { first, way, cost, left, atWay, atCost } = this;
+    const { first, over, what, cost, left, atOver, atWhat, atCost } = this;
     const from = first[set];
     // Every ladder is somewhere else, so ways up one are never taken for the same as others.
     if (set >= this.count || first[set + 1] - from !== left || this.atLadder.size) return false;
     for (let e = 0; e < left; e++) {
-      if (way[from + e] !== atWay[e] || cost[from + e] !== atCost[e]) return false;
+      const way = from + e;
+      if (over[way] !== atOver[e] || what[way] !== atWhat[e] || cost[way] !== atCost[e]) return false;
     }
     return true;
   }
@@ -111,14 +108,16 @@ export class Sets {
       this.first = grown(this.first, this.first.length * 2);
       this.hash = grown(this.hash, this.hash.length * 2);
     }
-    while (this.ways + this.left > this.way.length) {
-      this.way = grown(this.way, this.way.length * 2);
+    while (this.ways + this.left > this.over.length) {
+      this.over = grown(this.over, this.over.length * 2);
+      this.what = grown(this.what, this.what.length * 2);
       this.cost = grown(this.cost, this.cost.length * 2);
     }
     const set = this.count++;
     if (set === NARROW) this.set = new Int32Array(this.set);
     for (let e = 0; e < this.left; e++) {
-      this.way[this.ways + e] = this.atWay[e];
+      this.over[this.ways + e] = this.atOver[e];
+      this.what[this.ways + e] = this.atWhat[e];
       this.cost[this.ways + e] = this.atCost[e];
     }
     for (const [e, ladder] of this.atLadder) this.ladder.set(this.ways + e, ladder);
@@ -143,10 +142,11 @@ export class Sets {
   *done(): Generator<void, KeptWays> {
     const { set, ladder, ways } = this;
     const first = this.first.slice(0, this.count + 1);
-    const way = this.way.slice(0, ways);
+    const over = this.over.slice(0, ways);
+    const what = this.what.slice(0, ways);
     yield;
     const cost = this.cost.slice(0, ways);
     yield;
-    return { set, first, way, cost, ladder };
+    return { set, first, over, what, cost, ladder };
   }
 }

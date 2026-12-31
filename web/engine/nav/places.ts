@@ -38,8 +38,8 @@ export function drownedCells(w: World): Float32Array | null {
 export class Places {
   count = 0;
   /** Which column of the grid each is in, along each axis. */
-  xi: Uint16Array;
-  zi: Uint16Array;
+  xi: Ids;
+  zi: Ids;
   /** How high each is, and as a number in `heights`: there are few, as most of a field is level or in steps. */
   y: Float64Array;
   yi: Ids;
@@ -72,11 +72,10 @@ export class Places {
     this.grid = grid;
     this.sceneryBox = sceneryBox;
     this.drowned = drowned;
-    if (Math.max(grid.nx, grid.nz) > NARROW) throw new Error('The map is too big for robots');
     const columns = grid.nx * grid.nz;
     const capacity = Math.max(16, Math.ceil(columns * 1.25));
-    this.xi = new Uint16Array(capacity);
-    this.zi = new Uint16Array(capacity);
+    this.xi = grid.nx > NARROW ? new Int32Array(capacity) : new Uint16Array(capacity);
+    this.zi = grid.nz > NARROW ? new Int32Array(capacity) : new Uint16Array(capacity);
     this.y = new Float64Array(capacity);
     this.yi = new Uint16Array(capacity);
     this.low = new Uint8Array(capacity);

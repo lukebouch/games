@@ -1,33 +1,36 @@
 // Everywhere that can be got to from somewhere, and got back from.
 import { columnAt, drain, LEAP, type Nav } from './graph.ts';
 
+/** How many ways into each node have a place of their own: as many as there are nodes round it. */
+const ROUND = 8;
 /**
- * Ways into each node, kept as ways out of it are: those into i come from[first[i]] to from[first[i + 1] - 1]. Running
- * jumps left out. Looking at each way is quick, and they take a lot of room, so they aren't kept.
+ * Where each node can be got to from, running jumps left out: node i from `from[i * ROUND]` on, `count[i]` of them, and
+ * those there is no room for there in `more`. They take a lot of room and looking at each way is quick, so they aren't
+ * kept.
  */
-type Back = { first: Int32Array; from: Int32Array };
+type Back = { count: Uint8Array; from: Int32Array; more: Map<number, number[]> };
 function* backSteps(n: Nav): Generator<void, Back> {
-  const nodes = n.count;
-  const first = new Int32Array(nodes + 1);
-  for (let i = 0; i < nodes; i++) {
-    if ((i & 8191) === 8191) yield;
-    const c = n.columnOf(i);
-    for (let e = n.first(i), end = n.end(i); e < end; e++) {
-      if (n.kind(e) !== LEAP) first[n.to(c, e) + 1]++;
+  const { column } = n;
+  const count = new Uint8Array(n.count);
+  const from = new Int32Array(n.count * ROUND);
+  const more = new Map<number, number[]>();
+  for (let c = 0; c < column.length - 1; c++) {
+    if ((c & 4095) === 4095) yield;
+    for (let i = column[c]; i < column[c + 1]; i++) {
+      for (let e = n.first(i), end = n.end(i); e < end; e++) {
+        if (n.kind(e) === LEAP) continue;
+        const to = n.to(c, e);
+        if (count[to] < ROUND) {
+          from[to * ROUND + count[to]++] = i;
+          continue;
+        }
+        const others = more.get(to);
+        if (others) others.push(i);
+        else more.set(to, [i]);
+      }
     }
   }
-  for (let i = 1; i <= nodes; i++) first[i] += first[i - 1];
-  yield;
-  const from = new Int32Array(first[nodes]);
-  const next = first.slice();
-  for (let i = 0; i < nodes; i++) {
-    if ((i & 8191) === 8191) yield;
-    const c = n.columnOf(i);
-    for (let e = n.first(i), end = n.end(i); e < end; e++) {
-      if (n.kind(e) !== LEAP) from[next[n.to(c, e)]++] = i;
-    }
-  }
-  return { first, from };
+  return { count, from, more };
 }
 
 /** `leaps` counts running jumps over gaps too, which can't be followed back. */
@@ -53,11 +56,26 @@ export function* floodSteps(
   for (let looked = 1; left; looked++) {
     const node = stack[--left];
     if ((looked & 4095) === 0) yield;
+    if (ins) {
+      const from = node * ROUND;
+      for (let e = from, end = from + ins.count[node]; e < end; e++) {
+        const next = ins.from[e];
+        if (seen[next]) continue;
+        seen[next] = 1;
+        stack[left++] = next;
+      }
+      if (ins.count[node] < ROUND) continue;
+      for (const next of ins.more.get(node) ?? []) {
+        if (seen[next]) continue;
+        seen[next] = 1;
+        stack[left++] = next;
+      }
+      continue;
+    }
     const c = n.columnOf(node);
-    for (let e = ins ? ins.first[node] : n.first(node), end = ins ? ins.first[node + 1] : n.end(node); e < end; e++) {
-      const next = ins ? ins.from[e] : n.to(c, e);
-      // Ways back have no leaps among them.
-      if (seen[next] || (!ins && !leaps && n.kind(e) === LEAP)) continue;
+    for (let e = n.first(node), end = n.end(node); e < end; e++) {
+      const next = n.to(c, e);
+      if (seen[next] || (!leaps && n.kind(e) === LEAP)) continue;
       seen[next] = 1;
       stack[left++] = next;
     }
@@ -72,6 +90,7 @@ export function* floodSteps(
  */
 export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Float32Array> {
   const back = yield* backSteps(n);
+  const { shut } = n;
   const out = new Float32Array(n.count).fill(Infinity);
   const far = (node: number) => {
     const dx = n.x(node) - x;
@@ -91,9 +110,12 @@ export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Flo
       const reached = out[node];
       if ((reached | 0) !== metre) continue;
       if ((++looked & 4095) === 0) yield;
-      for (let e = back.first[node], end = back.first[node + 1]; e < end; e++) {
-        const next = back.from[e];
-        if (n.shut?.[next]) continue;
+      const others = back.count[node] === ROUND ? back.more.get(node) : undefined;
+      const from = node * ROUND;
+      for (let e = 0, end = back.count[node] + (others?.length ?? 0); e < end; e++) {
+        const next = e < ROUND ? back.from[from + e] : others![e - ROUND];
+        // It is no less far out than here, so mostly there is nothing to work out.
+        if (reached >= out[next] || shut?.[next]) continue;
         const own = far(next);
         const least = Math.fround(reached > own ? reached : own);
         if (least < out[next]) {

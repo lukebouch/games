@@ -2,7 +2,7 @@
 import { HALF, STEP_UP } from '../numbers.ts';
 import type { Base, Ladder, World } from '../world.ts';
 import { grown, NARROW, type Ids } from './arrays.ts';
-import { DUCK, KIND, levelOf, overOf, type KeptWays } from './sets.ts';
+import { DUCK, KIND, LEVEL, type KeptWays } from './sets.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
 /** What each number that `Nav.kind` gives means. */
@@ -20,8 +20,8 @@ type Made = {
   grid: { cell: number; nx: number; nz: number };
   count: number;
   /** Which column of the grid each place is in, along each axis, and how high it is, as a number in `heights`. */
-  xi: Uint16Array;
-  zi: Uint16Array;
+  xi: Ids;
+  zi: Ids;
   yi: Ids;
   heights: Float64Array;
   low: Uint8Array;
@@ -58,13 +58,14 @@ export class Nav {
   private readonly made: Made;
   private readonly ox: number;
   private readonly oz: number;
-  private readonly xi: Uint16Array;
-  private readonly zi: Uint16Array;
+  private readonly xi: Ids;
+  private readonly zi: Ids;
   private readonly yi: Ids;
   private readonly heights: Float64Array;
   private readonly set: Ids;
   private readonly firsts: Int32Array;
-  private readonly way: Int32Array;
+  private readonly overs: Int32Array;
+  private readonly whats: Int32Array;
   private readonly costs: Float64Array;
 
   constructor(made: Made, of?: Nav) {
@@ -89,7 +90,8 @@ export class Nav {
     this.heights = made.heights;
     this.set = ways.set;
     this.firsts = ways.first;
-    this.way = ways.way;
+    this.overs = ways.over;
+    this.whats = ways.what;
     this.costs = ways.cost;
   }
 
@@ -118,18 +120,17 @@ export class Nav {
   }
   /** Where a way out of a place in that column goes. Many places share a way, and each goes somewhere else by it. */
   to(column: number, way: number): number {
-    const packed = this.way[way];
-    return this.column[column + overOf(packed)] + levelOf(packed);
+    return this.column[column + this.overs[way]] + (this.whats[way] >> LEVEL);
   }
   kind(way: number): number {
-    return this.way[way] & KIND;
+    return this.whats[way] & KIND;
   }
   cost(way: number): number {
     return this.costs[way];
   }
   /** Whether it is only by crouching. */
   ducks(way: number): boolean {
-    return (this.way[way] & DUCK) !== 0;
+    return (this.whats[way] & DUCK) !== 0;
   }
   ladder(way: number): Ladder | null {
     const l = this.made.ways.ladder.get(way);

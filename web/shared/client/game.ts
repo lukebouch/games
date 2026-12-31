@@ -134,6 +134,8 @@ export type ClientGame = {
 /** What the lobby needs of a game before anyone picks it. */
 export type Manifest = {
   info: GameInfo;
+  /** The lobby shows the first three of these that apply. Defaults to the settings in order. */
+  highlights?: readonly string[];
   art: string;
   load: () => Promise<ClientGame>;
   /** Who made it, shown on its cover, if not us. The lobby folds these away under "Games by others". */
@@ -143,8 +145,6 @@ export type Manifest = {
    * (Setting.when). `ask` is the question, and `about` a line for each choice's value.
    */
   first?: { setting: string; ask: string; about: Record<number, string> };
-  /** The lobby shows the first three of these that apply. Defaults to the settings in order. */
-  highlights?: readonly string[];
   /**
    * One setting shown in pictures above the others, a choice at a time, with arrows to the next, in place of its list.
    * By the choice's value: a picture's address and a line about it. A choice without a picture, such as one to be

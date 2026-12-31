@@ -1,13 +1,18 @@
 // The island and everything over it, drawn with three.js. Only flight.ts may import this, or everyone would download
 // three.js.
 import {
+  BackSide,
   DirectionalLight,
   DoubleSide,
   Fog,
   HemisphereLight,
+  MeshDepthMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
+  type InstancedMesh,
+  type Material,
+  type Mesh,
   type Object3D,
   type Vector3,
   type WebGLRenderer,
@@ -24,12 +29,18 @@ import { Island, type Built } from './island.ts';
 import { Pace } from './pace.ts';
 import { Puffs } from '../marks/puffs.ts';
 import { Strokes } from '../marks/strokes.ts';
-import { Village } from './village.ts';
+import { Village, built } from './village.ts';
 import { Washing } from '../line/washing.ts';
 import { Wreck } from '../plane/wreck.ts';
 import { Display } from '../../../kit/three/display.ts';
 import { easing, saving } from '../../../kit/canvas/battery.ts';
 import { still } from '../../../kit/canvas/motion.ts';
+
+/** The layer of whatever is drawn on its own, and how many pixels wide its shadow is, as nobody sees it. */
+const ALONE = 1;
+const TINY = 16;
+/** The most milliseconds to wait for shaders. Any that aren't ready by then hold up the frame that needs them. */
+const PATIENCE = 10_000;
 
 /** Each kind of thing in it has a file of its own. This has the light, the camera, and what draws it all. */
 export class World {
@@ -55,22 +66,27 @@ export class World {
   private display: Display;
   private pace: Pace;
   private drew = 0;
+  /** There is a graphics card, and the browser compiles shaders beside the page. */
+  private parallel: boolean;
+  /** Told when the graphics card takes the canvas away, and when it gives it back. */
+  told: (lost: boolean) => void = () => {};
 
   /** Throws if there is no WebGL to draw with. */
-  constructor(canvas: HTMLCanvasElement, lost: (on: boolean) => void) {
+  constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const test = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     const strong = !!test;
+    this.parallel = !!test?.getExtension('KHR_parallel_shader_compile');
     test?.getExtension('WEBGL_lose_context')?.loseContext();
     this.display = new Display(
       { canvas, antialias: false, alpha: false, depth: false, stencil: false },
       {
-        lost: () => lost(true),
+        lost: () => this.told(true),
         restored: () => {
           this.heavens.repaint();
           this.sunlight();
           this.first = true;
-          lost(false);
+          this.told(false);
         },
       },
     );
@@ -102,6 +118,7 @@ export class World {
     weather.drift.value = 0;
     this.scene.fog = new Fog(look.LIGHT.haze, ...look.FOG);
     this.heavens = new Heavens(this.gl, this.scene, strong);
+    if (!this.parallel) this.heavens.repaint();
 
     this.planes = new Hangar(this.scene, this.time);
     this.washing = new Washing(this.scene, this.craftMat);
@@ -110,13 +127,20 @@ export class World {
     this.wreck = new Wreck(this.scene, this.puffs, this.time);
     this.hoops = new Hoops(this.scene);
   }
+  /** The graphics card has taken the canvas away. */
+  get lost() {
+    return this.display.lost;
+  }
   private sunlight() {
     this.sun.shadow.needsUpdate = true;
     this.gl.shadowMap.needsUpdate = true;
   }
-  setLand(b: Built) {
+  /** Puts it all there, a part at a time. */
+  *setLand(b: Built): Generator<void> {
     this.island = new Island(this.scene, b, this.noise, this.time);
-    this.village = new Village(this.scene, b.shade, this.time, this.noise);
+    yield;
+    const shapes = yield* built();
+    this.village = new Village(this.scene, shapes, b.shade, this.time, this.noise);
     this.sunlight();
   }
   /** Before a frame's planes and washing are put in. */
@@ -158,6 +182,67 @@ export class World {
     this.gl.info.reset();
     if (this.first) this.rehearse();
     this.art.render(() => this.gl.render(this.scene, this.cam));
+  }
+  /**
+   * Has the browser get everything ready that a match ever draws, a little at a time. Gives how far it has got, from 0
+   * to 1, or null while there is nothing to do but wait. Without it all of that is done in the first frame, which holds
+   * up the page for seconds if the browser has never seen these shaders.
+   */
+  *ready(): Generator<number | null, void> {
+    const { gl, scene, cam, sun, art } = this;
+    // In any other browser it saves nothing, and without a graphics card the first frame does it all over again.
+    if (!this.parallel) return;
+    this.planes.spare();
+    this.heavens.compile();
+    art.compile();
+    const each = oneOfEach(scene);
+    const steps = each.length * 2;
+    const shade = new MeshDepthMaterial({ side: BackSide });
+    // All of them are begun before any is waited for, as browsers compile several at once beside the page.
+    for (const [i, mesh] of each.entries()) {
+      if (this.lost) return;
+      art.sketch(() => {
+        gl.compile(mesh, cam, scene);
+        if (mesh.castShadow) this.compileShadow(mesh, shade);
+      });
+      yield i / steps;
+    }
+    const until = performance.now() + PATIENCE;
+    while (!this.lost && !compiled(gl) && performance.now() < until) yield null;
+    this.heavens.repaint();
+    yield 0.5;
+    for (const _ of art.rehearse()) yield 0.5;
+    // Then each is drawn, on its own and as small as can be, as a graphics card only gets the rest ready for what is.
+    const wide = sun.shadow.mapSize.clone();
+    const lit = scene.children.filter(o => 'isLight' in o);
+    sun.shadow.mapSize.set(TINY, TINY);
+    cam.layers.set(ALONE);
+    for (const o of lit) o.layers.enable(ALONE);
+    for (const [i, mesh] of each.entries()) {
+      if (this.lost) break;
+      if (mesh.castShadow) this.sunlight();
+      alone(mesh, () => art.sketch(() => gl.render(scene, cam)));
+      yield 0.5 + i / steps;
+    }
+    for (const o of lit) o.layers.disable(ALONE);
+    cam.layers.set(0);
+    sun.shadow.mapSize.copy(wide);
+    this.sunlight();
+    shade.dispose();
+  }
+  /**
+   * Begins to compile what a shadow is drawn with. That is a material of three.js's own, which shares the shaders of any
+   * like it: `shade`, without fog.
+   */
+  private compileShadow(mesh: Mesh, shade: MeshDepthMaterial) {
+    const { scene } = this;
+    const { material } = mesh;
+    const { fog } = scene;
+    mesh.material = shade;
+    scene.fog = null;
+    this.gl.compile(mesh, this.cam, scene);
+    scene.fog = fog;
+    mesh.material = material;
   }
   private first = true;
   /**
@@ -229,3 +314,37 @@ export class World {
     this.display.dispose();
   }
 }
+
+/** One mesh of each kind that the graphics card is set up for separately. */
+function oneOfEach(scene: Scene): Mesh[] {
+  const kinds = new Map<string, Mesh>();
+  scene.traverse(o => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const shape = Object.entries(mesh.geometry.attributes).map(([name, { itemSize }]) => name + itemSize);
+    const kind = [(mesh.material as Material).uuid, 'isInstancedMesh' in mesh, mesh.castShadow, ...shape].join();
+    if (!kinds.has(kind)) kinds.set(kind, mesh);
+  });
+  return [...kinds.values()];
+}
+/** Runs `draw` with only this on show, wherever it is and even if there is none of it yet. */
+function alone(mesh: Mesh, draw: () => void) {
+  const hidden: Object3D[] = [];
+  for (let o: Object3D | null = mesh; o; o = o.parent) {
+    if (!o.visible) hidden.push(o);
+    o.visible = true;
+  }
+  const { frustumCulled } = mesh;
+  const { count } = mesh as InstancedMesh;
+  mesh.frustumCulled = false;
+  mesh.layers.enable(ALONE);
+  if (count === 0) (mesh as InstancedMesh).count = 1;
+  draw();
+  if (count === 0) (mesh as InstancedMesh).count = 0;
+  mesh.layers.disable(ALONE);
+  mesh.frustumCulled = frustumCulled;
+  for (const o of hidden) o.visible = false;
+}
+/** Whether every shader so far is. Three.js says so at once in a browser that can't tell. */
+const compiled = (gl: WebGLRenderer) =>
+  (gl.info.programs ?? []).every(p => (p as unknown as { isReady(): boolean }).isReady());

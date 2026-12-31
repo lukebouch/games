@@ -5,6 +5,8 @@ import {
   PRACTICE,
   GRAB_STATUE,
   GRAB_THIEF,
+  GUARD_SPEED,
+  guardSpeed,
   JAM,
   LEDGER_DELAY,
   LIGHTS,
@@ -74,6 +76,13 @@ function controls(s: Settings): Tutorial['controls'] {
   return rows;
 }
 
+function chaseTip(s: Settings) {
+  const speed = guardSpeed(s);
+  if (speed < GUARD_SPEED) return 'You can outrun the slow night manager even with loot.';
+  if (speed > GUARD_SPEED) return 'The fast night manager gains on you quickly. Turn a corner and pose as a statue.';
+  return 'The night manager runs a little faster than you. Hide before the flashlight catches you.';
+}
+
 const twoSides = (s: Settings): Step[] => [
   {
     title: 'Who’s who',
@@ -81,7 +90,7 @@ const twoSides = (s: Settings): Step[] => [
       s.guard === PRACTICE
         ? 'You guard alone against three robot raccoons. With friends, take turns guarding. Robots fill in until three raccoons are playing.'
         : s.guard === COOP
-          ? 'The night manager guards every night. You all play on the same side and every treasure you carry out counts toward one goal.'
+          ? 'You all play on the same side. Every treasure counts toward one goal. ' + chaseTip(s)
           : s.guard
             ? 'A random player is the guard in each match. Everyone else is a raccoon.'
             : 'Players take turns being the guard, one match at a time, so everyone gets a turn. If you play alone, ' +

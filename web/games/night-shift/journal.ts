@@ -1,7 +1,7 @@
 // Everything that happens in a night, written down as it goes, to work out afterwards how it went and above all how the
 // night manager guarded.
 import { isRobot } from '../../kit/robots.ts';
-import { COOP, PRACTICE, JAM, lootName, type GameEvent } from './rules.ts';
+import { COOP, PRACTICE, JAM, guardSpeed, lootName, type GameEvent } from './rules.ts';
 import type { NightManager } from './robot.ts';
 import type { NightMatch } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -21,7 +21,7 @@ const LEGEND = {
   match:
     'This line: the museum and its layout, the settings, the loot to win (target), who guards and who are ' +
     'raccoons. statues: the plinths holding real statues. bails: free passes out of jail for a lone ' +
-    'raccoon.',
+    'raccoon. managerSpeed: squares per second in co-op.',
   at:
     'Every half second of play: left (seconds), the guard and every raccoon, delivered so far, cases ' +
     'still full, decoys standing (plinths), jammed exits (seconds till each opens) and the gallery whose ' +
@@ -87,6 +87,7 @@ export class Journal {
       minutes: r2(s.time / 60),
       target: m.target,
       beam: s.beam,
+      ...(s.guard === COOP && { managerSpeed: guardSpeed(s) }),
       lights: !!s.lights,
       decoys: s.decoys,
       rescue: !!s.rescue,

@@ -26,7 +26,7 @@ async function open(from: number, size: number, lighting = 'Auto') {
   const it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
-  field = new Field(canvas, { name: 'splashdown', watery: true });
+  field = new Field(canvas, { name: 'splashdown', watery: true, longSight: true });
   await field.loadWorld(w, r.value, false, false);
   field.lighting = lighting as typeof field.lighting;
   wave[2] = from;

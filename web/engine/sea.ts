@@ -634,6 +634,11 @@ export const CEILING = `
 uniform vec3 seaSand;
 uniform sampler2D seaBed;
 uniform highp vec4 seaFence;
+// The last stretch of clear water before the fixed sheet offshore.
+float offshore(vec3 p) {
+  vec2 margin = seaFence.xy - abs(p.xz);
+  return seaMoves() ? 0. : 1. - smoothstep(0., 18., min(margin.x, margin.y));
+}
 // How deep it is at rest, as at the fence beyond that.
 float seaDepth(vec2 p) { return textureLod(seaBed, (p + seaFence.xy) * seaFence.zw, 0.).g * 25.5; }
 // The surface out beyond the fence, where no bed is drawn to be seen through it: as it would be. col is what shines on it, and slant is 1 looking across it.

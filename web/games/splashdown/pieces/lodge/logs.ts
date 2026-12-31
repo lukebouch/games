@@ -170,7 +170,7 @@ export function chimney(k: Kit, x: number, z: number, h: number, w = 1.5, d = 1.
         0.5,
         d + 0.1,
         RIVER[Math.floor(5 * hash(i, side, 41))],
-        x + side * w * (0.25 + 0.03 * hash(i, 1, 43)),
+        x + side * w * (0.23 + 0.02 * hash(i, 1, 43)),
         y + v,
         z,
       );
@@ -179,7 +179,7 @@ export function chimney(k: Kit, x: number, z: number, h: number, w = 1.5, d = 1.
     }
   }
   k.off(w + 0.3, 0.3, d + 0.3, RIVER[2], x, y + h, z);
-  k.deco(0.4, 0.1, 0.4, C.ink, x, y + h + 0.32, z, { emit: 'smoke' });
+  k.deco(0.4, 0.1, 0.4, C.ink, x, y + h + 0.3, z, { emit: 'smoke' });
 }
 
 /** A fire in a stone hearth against a wall, open to `out`. */
@@ -239,7 +239,7 @@ export function porch(k: Kit, side: 'n' | 's', w: number, d: number, ops: Openin
     }
     const q = xs[i + 1];
     if (q !== undefined && !blocked(x, q)) {
-      k.off(q - x - 0.5, 0.14, 0.14, PLANK, (x + q) / 2, 0.72, edge);
+      k.off(q - x - 0.24, 0.14, 0.14, PLANK, (x + q) / 2, 0.72, edge);
       k.deco(q - x - 0.5, 0.12, 0.12, PLANK, (x + q) / 2, 0.34, edge);
     }
   });
@@ -312,9 +312,9 @@ export type House = Values<typeof PARK_HOUSE>;
 
 export function sign(k: Kit, { sign: text, d, porch: side }: House, walk: boolean) {
   const over = side === 's' || side === 'both';
-  if (walk) board(k, text, 0, 3.1, d / 2 + 2.5, 0.13);
-  else if (over) board(k, text, 0, 2.75, d / 2 + 2.72, 0.13);
-  else board(k, text, 0, 2.5, d / 2 + 0.12, 0.13);
+  if (walk) board(k, text, 0, 3.1, d / 2 + 2.45, 0.13);
+  else if (over) board(k, text, 0, 2.75, d / 2 + 2.78, 0.13);
+  else board(k, text, 0, 2.5, d / 2 + 0.06, 0.13);
 }
 
 /** A walk along the front upstairs, on posts where they are not in the way of a door, and its own stairs. */

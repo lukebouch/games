@@ -122,6 +122,25 @@ test('each is built the same every time, inside its own place, of walls that sto
   assert.deepEqual(wide, []);
 });
 
+test('Mirror Lake freezes to the banks with open water in every fishing hole', () => {
+  const { w, states } = now.find(q => q.states.some(s => s.id === 'frozen'))!;
+  const ice = states.find(s => s.id === 'frozen')!;
+  const [, top] = ice.at;
+  // No original sheet of water should shine through the ice or cover the lower water in a hole.
+  assert.deepEqual(
+    w.water.filter(q => !q.flow && Math.abs(q.y - top) < 0.001),
+    [],
+  );
+  for (const q of ice.wets!) {
+    for (let x = q.x0 + 0.5; x < q.x1; x++) {
+      for (let z = q.z0 + 0.5; z < q.z1; z++) {
+        assert.equal(waterAt(w, x, q.y - 0.05, z), q.y, at(x, q.y, z));
+        assert.ok(!overlaps(w, x - 0.25, q.y - 0.05, z - 0.25, x + 0.25, top, z + 0.25), at(x, q.y, z));
+      }
+    }
+  }
+});
+
 test('the walls of the island all stay, and keep their numbers', () => {
   for (const { w } of now) {
     for (const [i, b] of usual.boxes.entries()) {

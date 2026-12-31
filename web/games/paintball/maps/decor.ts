@@ -341,6 +341,43 @@ export const DECOR: Record<string, Decor> = {
       walk([19, -135.25], [25, -135.25], 9, '#317885');
     },
   },
+  'Skyline Gardens': {
+    flowers: [
+      [[-29.25, 1.31, -21.65], [-30.75, 1.31, -20.99], monarch],
+      [[31.85, 1.31, -36.65], [30.25, 1.31, -35.99], morpho],
+      [[28.7, 1.57, 7.33], [27.3, 1.57, 6.67], copper],
+      [[-35.3, 1.67, 11.33], [-36.7, 1.67, 10.67], morpho],
+      [[-18.3, 2.67, 38.33], [-19.7, 2.67, 37.67], monarch],
+    ],
+    // A little bumblebee cap for the duck floating in the fountain.
+    hat: (r, turn) => {
+      r.up(0.43, 0.052, 0.45, ink)
+        .up(0.36, 0.085, 0.37, gold, 0, 0.052)
+        .up(0.31, 0.04, 0.32, ink, 0, 0.137)
+        .up(0.21, 0.038, 0.22, glint, 0, 0.177);
+      for (const s of sides)
+        r.push()
+          .move(s * 0.09, 0.19, 0.045)
+          .rz(-s * (0.4 + 0.25 * Math.sin(turn * 3)))
+          .up(0.026, 0.12, 0.026, ink)
+          .box(0.064, 0.064, 0.064, ink, 0, 0.12)
+          .pop();
+    },
+    rounds: ({ drive, loop }) => {
+      drive('van', -48, 48, 0, '#ffad29');
+      loop(
+        'camper',
+        '#48b6ab',
+        0,
+        [
+          [-51, 59],
+          [51, 59],
+        ],
+        0.85,
+        4.2,
+      );
+    },
+  },
   'Gold Rush Gulch': {
     // A curled cowboy brim in Gold Rush Gulch
     hat: r => {

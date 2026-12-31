@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { guideOf } from '../../../engine/nav.ts';
 import { seeded } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import * as messages from '../fight/messages.ts';
@@ -292,6 +293,9 @@ test('it carries off whatever else is set down where it is rough, and leaves wha
 });
 test('robots on the shore make for higher ground in time, most of them', { timeout: 60_000 }, () => {
   const { m, go, wave } = setup({ fill: 3 });
+  // Live rooms learn the map in slices of wall time. Finish it before advancing this match's
+  // clock so the same robots reach the beach with the same plans, even on a busy machine.
+  assert.ok(guideOf(m.world, Infinity));
   const robots = () => m.players.filter(p => p.alive && p.id !== 1);
   go(75);
   // Along the beach and in the park behind it.

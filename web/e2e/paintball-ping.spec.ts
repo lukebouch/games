@@ -3,7 +3,7 @@ import { create, expect, join, pad, pick, settings, start, test, told } from './
 test('Paintball teammates can point a spot out to each other with a tap, keys or a stick click', async ({ visit }) => {
   test.slow();
   const host = await visit('June', { pad: true });
-  const mate = await visit('Wilhelmina Long', {
+  const mate = await visit('Wilhelmina Lee', {
     viewport: { width: 667, height: 320 },
     hasTouch: true,
     isMobile: true,
@@ -40,8 +40,10 @@ test('Paintball teammates can point a spot out to each other with a tap, keys or
   await host.page.keyboard.press('KeyY');
   await expect(seen).toBeVisible();
   await ready();
+  const at = host.last!.own.ping.at;
   await pad(host, ['L3'], 100);
   await expect(theirs).toBeHidden();
   await expect(seen).toBeHidden();
   expect(host.last!.own.ping).toBeUndefined();
+  expect(host.last!.view.tick - at).toBeLessThan(360); // It was taken down before it could expire.
 });

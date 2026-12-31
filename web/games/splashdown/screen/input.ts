@@ -34,6 +34,8 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
   viewing: (() => boolean) | null = null;
   private gadgetTouched: () => boolean;
   private gadgetHeld = false;
+  /** A new Space press this tick, separate from the click that also changes who they watch. */
+  pressedSpace = false;
 
   constructor(
     canvas: HTMLElement,
@@ -92,6 +94,7 @@ export class Input extends Controls<Item, Gun, LookPrefs> {
     return !this.gadget;
   }
   protected readKeys(_r: Reading, held: (name: string) => boolean) {
+    this.pressedSpace = this.tapped.has('jump');
     this.gadgetHeld = held('gadget');
     this.tossing = this.tapped.has('toss') || this.dropping;
     this.dropping = false;

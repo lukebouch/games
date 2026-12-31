@@ -348,9 +348,19 @@ export const DECOR: Record<string, Decor> = {
         .up(0.32, 0.08, 0.31, cream, 0, 0.23)
         .up(0.16, 0.13, 0.16, '#e43455', 0, 0.31);
     },
-    rounds: ({ drive }) => {
-      drive('van', -41, 63, 0, '#ff5792');
-      drive('cart', 32, -63, 2, '#ffe166');
+    rounds: ({ drive, loop }) => {
+      drive('van', -32, 32, 0, '#ff5792');
+      loop(
+        'cart',
+        '#ffe166',
+        0,
+        [
+          [-25, 63],
+          [25, 63],
+        ],
+        1.45,
+        2.6,
+      );
     },
   },
   'Skyline Gardens': {

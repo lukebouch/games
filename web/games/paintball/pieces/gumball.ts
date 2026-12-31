@@ -136,7 +136,7 @@ piece('Buildings', 'ground', 'Sweet shop', { c: colour(mint) }, (k, { c }) => {
     }
     k.deco(7.36, 2.78, 0.22, cocoa, 0, 0.97, s * 3);
     k.deco(6.89, 2.38, 0.23, ink, 0, 1.18, s * 3.05);
-    k.lantern(0, 3.04, 3.99 * s, 6);
+    for (const x of [-2.7, 2.7]) k.lantern(x, 3.04, 3.99 * s, 5);
     k.deco(7.76, 0.29, 0.74, cream, 0, 1.02, s * 3.12);
     for (let i = -5; i <= 5; i++) {
       const x = i * 0.73;

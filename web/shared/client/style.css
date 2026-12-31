@@ -1683,6 +1683,72 @@ select:disabled {
 #first [aria-pressed='true'] span {
   color: inherit;
 }
+/* A floor plan needs its whole perimeter visible, including the exits. */
+#rules[data-fit='contain'] {
+  & #showcase {
+    grid-template-rows: clamp(7.5rem, min(49vw, 29dvh), 16rem) auto auto;
+  }
+  & #showcase img,
+  & #map-grid img {
+    object-fit: contain;
+  }
+  & #showcase > img,
+  & #showcase .mosaic {
+    background: #17192b;
+    padding: 0.5rem;
+  }
+  @media (min-width: 501px) {
+    & #showcase:has(.step) > img,
+    & #showcase:has(.step) .mosaic {
+      padding-inline: 3.6rem;
+    }
+  }
+  @media (max-width: 500px) {
+    & #showcase .step {
+      grid-row: 2;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--line);
+      margin-top: 0.3rem;
+      box-shadow: none;
+    }
+  }
+  & #showcase .step {
+    margin-inline: 0.35rem;
+  }
+  & #showcase .note:not(.small) {
+    display: none;
+  }
+  & #showcase ol {
+    grid-row: 2;
+    align-self: center;
+    margin: 0.55rem 0 0;
+    padding: 0;
+    background: transparent;
+  }
+  & #showcase li {
+    background: var(--line);
+  }
+  & #showcase li.on {
+    background: var(--text);
+  }
+  & #showcase .words {
+    grid-row: 3;
+  }
+  @media (min-width: 501px) and (max-height: 470px) {
+    & #showcase {
+      grid-template-columns: 1.2fr 1fr;
+      column-gap: 1rem;
+    }
+    & #showcase .words {
+      grid-area: 1 / 2 / 3;
+      padding-top: 0;
+    }
+    & #showcase p {
+      font-size: 0.88rem;
+    }
+  }
+}
 /* The picture and controls share the first row. Let the caption take as much space as it needs below. */
 #showcase {
   margin-top: 1rem;

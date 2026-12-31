@@ -197,6 +197,7 @@ export function GameSettings({
   return (
     <dialog
       id="rules"
+      data-fit={showcase?.fit}
       ref={box}
       aria-labelledby="ruleshead"
       onPointerDown={outside}

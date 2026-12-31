@@ -1683,30 +1683,27 @@ select:disabled {
 #first [aria-pressed='true'] span {
   color: inherit;
 }
-/* A game's showcase (settings.tsx), under that: the choice's picture, its name large over it, arrows to each side, and a dot for each choice. */
+/* The picture and controls share the first row. Let the caption take as much space as it needs below. */
 #showcase {
-  position: relative;
   margin-top: 1rem;
-  border-radius: 0.6rem;
-  width: 100%;
-  aspect-ratio: 21/9;
-  max-height: 26dvh;
-  overflow: hidden;
   display: grid;
+  grid-template: clamp(8.75rem, min(50vw, 22dvh), 12rem) auto / minmax(0, 1fr);
   place-items: center;
-  background: #1e2622;
-  color: #fff;
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
 }
+#showcase > * {
+  grid-area: 1 / 1;
+}
 #showcase > img,
 #showcase .mosaic {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--soft);
   animation: shown 0.25s ease-out;
 }
 #showcase .mosaic {
@@ -1726,45 +1723,26 @@ select:disabled {
   min-height: 0;
   object-fit: cover;
 }
-#showcase:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: radial-gradient(ellipse at center, #0000 25%, #0007), linear-gradient(#0000 55%, #0008);
-}
-#showcase:has(.mosaic):before {
-  background: #0008;
-}
 #showcase .words {
-  position: relative;
-  z-index: 1;
+  grid-row: 2;
+  padding-top: 0.7rem;
   text-align: center;
-  padding: 0 4.8rem;
-  pointer-events: none;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 #showcase h3 {
   margin: 0;
-  font: 700 clamp(2.1rem, 7vw, 4.4rem)/0.95 var(--body);
+  font: 700 clamp(1.35rem, 4.5vw, 1.75rem)/1.15 var(--body);
   letter-spacing: -0.035em;
-  text-wrap: balance;
-  text-shadow:
-    0 3px 0 #0004,
-    0 8px 40px #000a;
 }
-#rules #showcase p {
-  margin-top: 0.6rem;
-  color: #fff;
-  font-weight: 700;
-  text-shadow: 0 2px 12px #000c;
-  text-wrap: balance;
+#showcase p {
+  margin-top: 0.3rem;
+  font-size: 0.95rem;
 }
 #showcase .note {
-  position: absolute;
   z-index: 1;
-  top: 0.9rem;
-  left: 1rem;
+  place-self: start;
+  margin: 0.65rem 0.85rem;
   padding: 0.2rem 0.65rem;
   border-radius: 1rem;
   background: #fff;
@@ -1777,10 +1755,8 @@ select:disabled {
   color: #fff;
 }
 #showcase .step {
-  position: absolute;
   z-index: 2;
-  top: 50%;
-  translate: 0 -50%;
+  margin: 0 0.85rem;
   width: 3rem;
   height: 3rem;
   padding: 0;
@@ -1796,28 +1772,29 @@ select:disabled {
   background: #fff;
 }
 #showcase .step:active {
-  translate: 0 calc(1px - 50%);
+  translate: 0 1px;
 }
 #showcase .step svg {
   width: 1.3rem;
   height: 1.3rem;
 }
 #showcase .prev {
-  left: 1rem;
+  justify-self: start;
 }
 #showcase .next {
-  right: 1rem;
+  justify-self: end;
 }
 #showcase .step:focus-visible,
 body.pad #showcase .step:focus {
   outline-color: #fff;
 }
 #showcase ol {
-  position: absolute;
   z-index: 1;
-  bottom: 0.85rem;
-  left: 0;
-  right: 0;
+  align-self: end;
+  margin-bottom: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 2rem;
+  background: #17191cbf;
   display: flex;
   justify-content: center;
   gap: 0.4rem;
@@ -2528,27 +2505,16 @@ body.pad #letin :focus {
   #rules {
     padding: 1.2rem;
   }
-  #showcase {
-    aspect-ratio: 16/10;
-  }
   #first {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   #first button {
     padding: 0.55rem 0.7rem;
   }
-  #showcase .words {
-    padding: 0 3.6rem;
-  }
   #showcase .step {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-  #showcase .prev {
-    left: 0.6rem;
-  }
-  #showcase .next {
-    right: 0.6rem;
+    margin: 0 0.6rem;
+    width: 2.75rem;
+    height: 2.75rem;
   }
   .fields label {
     grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);

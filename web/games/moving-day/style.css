@@ -154,3 +154,43 @@
   & .kit-press:last-child{grid-area:2/2;background:#ff8b73}
   & .kit-press.held{background:white}
 }
+
+/* The clipboard doubles as the packing list. Leave the same space for it above the street. */
+.touch[data-game=moving-day]{
+  & .md-page{z-index:3}
+  & .kit-presses{z-index:4}
+}
+.md-open-list{position:relative;pointer-events:auto;padding:0;border:0;background:var(--butter);color:var(--deep);border-radius:0;
+  font:inherit;box-shadow:0 0 0 .18em var(--butter);text-decoration:underline;text-underline-offset:.13em}
+.md-open-list:after{content:"";position:absolute;inset:50% -.4em auto;height:max(40px,1.8em);translate:0 -50%}
+.md-open-list:disabled{background:transparent;box-shadow:none;text-decoration:none}
+.md-open-list:focus-visible,.md-packing button:focus-visible{outline:3px solid var(--deep);outline-offset:1px}
+.md-packing{pointer-events:auto;width:min(28em,calc(100% - 1.8rem));max-height:min(86dvh,44em);overflow:hidden;
+  border:3px solid var(--edge);border-top:.6em solid var(--red);padding:1em 1.1em;color:var(--card-ink);
+  background:var(--card);box-shadow:var(--paper);font:700 clamp(14px,1.8vw,18px)/1.2 var(--body)}
+.md-packing[open]{display:flex;flex-direction:column}
+.md-packing::backdrop{background:#08292599}
+.md-pack-head{display:flex;gap:1em;justify-content:space-between;align-items:center}
+.md-pack-head h2{margin:.15em 0 0;font:700 1.85em/1 var(--display);letter-spacing:0}
+.md-fold{min-height:2.65em;background:var(--go);color:var(--go-ink);border-color:var(--go-edge);padding:.4em .85em}
+.md-packing>span{display:block;color:var(--deep)}
+.md-packing p{margin:.45em 0 .75em;font-weight:400}
+.md-goods{min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scroll-padding:.35em;
+  border-block:2px dashed #9bafa3;padding:.25em}
+.md-good{width:100%;display:grid;grid-template-columns:3.7em 1fr auto;align-items:center;text-align:left;
+  gap:.62em;padding:.52em .35em;border:0;border-bottom:1px solid #c7d5cd;border-radius:0;color:var(--card-ink)}
+.md-good>span{display:grid;gap:.11em;font-weight:400;font-size:.93em}
+.md-good>span:last-child{text-align:right}
+.md-good b{font-size:1.1em}
+[data-game=moving-day] #stage .md-good canvas{width:3.7em;height:2.92em;background:#d0eae3;border-radius:.25em}
+@media(hover:hover){.md-good:hover{background:#e3f5ed}}
+.md-good[aria-pressed=true]{background:var(--butter);box-shadow:inset .26em 0 var(--red)}
+.md-labels .md-find{z-index:3;border:2px solid var(--card);border-radius:.32em;background:var(--red);color:white;
+  font-size:clamp(12px,1.28vw,17px);padding:.3em .55em;max-width:156px;text-align:center;white-space:normal}
+.md-find:not(.edge):after{content:"";position:absolute;top:100%;left:50%;translate:-50% 0;
+  border:.5em solid transparent;border-top:.55em solid var(--red)}
+@media(max-height:430px),(max-width:370px){
+  .md-packing{max-height:95dvh;padding:.6em .7em}
+  .md-good{gap:.42em;padding-inline:.22em}
+  .md-pack-head h2{font-size:1.6em}
+}

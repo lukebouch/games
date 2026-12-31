@@ -11,6 +11,8 @@ import { HOUSES } from './houses/index.ts';
 import { dims, need, spec } from './items.ts';
 import { coverage } from './broadcast.ts';
 import { invoice } from './invoice.ts';
+import { checklist } from './checklist.ts';
+import { pieceName, pointer } from './packing.ts';
 import type { Project } from './scene.ts';
 
 const positions = new WeakMap<HTMLElement, string>();
@@ -23,7 +25,8 @@ function place(node: HTMLElement, { x, y }: Point) {
 
 export function hud(ctx: Context<Settings, Input>) {
   const update = keyed(), seen = new Set<string>();
-  const pay = el('strong'), count = el('b'), list = el('div', 'md-list'), damage = el('span', 'md-red');
+  const book = ctx.spectating || ctx.broadcast ? null : checklist(ctx.signal);
+  const pay = el('strong'), count = book?.open ?? el('b'), list = el('div', 'md-list'), damage = el('span', 'md-red');
   const pet = el('span'), keys = el('b'), note = el('div', 'md-note'), fill = el('i');
   const stars = [0, ...STARS].map(at => {
     const star = el('span'); star.style.left = at * 100 + '%'; return star;
@@ -40,6 +43,7 @@ export function hud(ctx: Context<Settings, Input>) {
   const news = el('div', 'md-news');
   news.setAttribute('aria-live', 'polite'); news.setAttribute('aria-atomic', 'true');
   page.append(news);
+  if (book) page.append(book.sheet);
   ctx.stage.append(page);
   let width = 0, height = 0, until = 0, hint = '', keysUntil = 0, v: View;
   const bounds = new WeakMap<Element, ResizeObserverSize>();
@@ -125,8 +129,11 @@ export function hud(ctx: Context<Settings, Input>) {
     tag(key, 'md-arrow', arrow + ' ' + s, { x: width / 2 + x * scale, y: height / 2 + y * scale });
   }
   return {
+    openList() { book?.display(); },
+    get reading() { return book?.sheet.open ?? false; },
     view(next: View, _own: Own) {
       v = next;
+      book?.view(v);
       const w = v.world, h = HOUSES[v.house], n = w.mods.note && NOTES[w.mods.note];
       for (const m of w.movers) names.set(m.id, name(m.id));
       const clock = mmss(v.left);
@@ -164,6 +171,10 @@ export function hud(ctx: Context<Settings, Input>) {
         left.set(s, (left.get(s) ?? 0) + 1);
       }
       text(count, packed + '/' + w.items.length + ' aboard');
+      if (book) {
+        const label = 'Packing list, ' + count.textContent;
+        if (count.ariaLabel !== label) count.ariaLabel = label;
+      }
       text(remaining, (w.items.length - packed) + ' to go');
       update('list', left, () => {
         const entries = Array.from(left), rest = entries.length > 9 ? entries.splice(8) : [];
@@ -192,7 +203,7 @@ export function hud(ctx: Context<Settings, Input>) {
         held ? 'Grab again to let go. Heave together for a bigger shove.' :
         v.keys ? 'Grab the cab door to start the countdown.' : 'Face an item and press Grab. Each circle needs a mover.');
     },
-    frame(w: World, project: Project, dt: number) {
+    frame(w: World, project: Project, dt: number, bar: number) {
       if (labels.hidden || !width) return;
       live.clear();
       occupied.length = 0;
@@ -209,6 +220,11 @@ export function hud(ctx: Context<Settings, Input>) {
         if (node.dataset.seat !== String(m.color)) { node.dataset.seat = String(m.color); node.style.borderColor = COLORS[m.color]; }
       }
       for (const i of w.items) {
+        if (book?.marked === i.id && !i.aboard && v.phase === 'play') {
+          const p = pointer(project(i.x,i.y,i.z+dims(i).h+.5),width,height,bar);
+          const label = pieceName(w,i);
+          tag('marked', 'md-find' + (p.arrow ? ' edge' : ''), p.arrow ? p.arrow+' '+label : label,p);
+        }
         const holders = w.movers.filter(m => m.hold === i.id);
         if (!holders.length && near !== i && !i.stuck) continue;
         const want = need(i, w.movers.length), missing = Math.max(0, want - holders.length);

@@ -14,9 +14,9 @@ import { saving } from '../../kit/canvas/battery.ts';
 const graphics = preference<Lighting>('moving-day-graphics', 'Auto', oneOf(...LIGHTING));
 
 const hints = {
-  keys: 'WASD or arrows walk · Space grabs · Shift heaves · Q/R turn',
-  pad: 'Left stick walks · A grabs · X heaves · LB/RB turn',
-  touch: 'Drag on the left to walk · Tap Grab or Heave',
+  keys: 'WASD or arrows walk · Space grabs · Shift heaves · Q/R turn · I lists cargo',
+  pad: 'Left stick walks · A grabs · X heaves · LB/RB turn · Y lists cargo',
+  touch: 'Drag on the left to walk · Tap the count for the list',
 };
 
 export function street(ctx: Context<Settings, Input>): Screen<View, Own> {
@@ -33,6 +33,7 @@ export function street(ctx: Context<Settings, Input>): Screen<View, Own> {
   }]);
   ctx.stage.append(canvas);
   const input = actions(ctx, {
+    list: button({ keys: ['KeyI'], pad: ['Y'] }),
     way: stick({ touch: { label: 'Walk' } }),
     left: button({ keys: ['KeyQ'], pad: ['LB'] }),
     right: button({ keys: ['KeyR'], pad: ['RB'], touch: { label: 'Turn', text: 'Turn' } }),
@@ -66,12 +67,14 @@ export function street(ctx: Context<Settings, Input>): Screen<View, Own> {
       for (const e of v.events) hear(e, v, myId);
     },
     tick() {
-      const { way, grab, heave, left, right } = input.read();
+      const { way, grab, heave, left, right, list } = input.read();
+      if (list.hit) page.openList();
       const turn = Number(right.hit) - Number(left.hit) || wheel;
       wheel = 0;
       if (spectating || (snap?.phase !== 'play' && snap?.phase !== 'away')) return;
-      const axis = (v: number) => scene.lost ? 0 : Math.round(v * 16) / 16;
-      ctx.send(ahead.send({ dx: axis(way.x), dy: axis(way.y), grab: !scene.lost && grab.on, heave: !scene.lost && heave.on, turn: scene.lost ? 0 : turn }));
+      const idle = scene.lost || page.reading;
+      const axis = (v: number) => idle ? 0 : Math.round(v * 16) / 16;
+      ctx.send(ahead.send({ dx: axis(way.x), dy: axis(way.y), grab: !idle && grab.on, heave: !idle && heave.on, turn: idle ? 0 : turn }));
     },
     frame(now, dt) {
       if (!snap || scene.lost) return;
@@ -81,7 +84,8 @@ export function street(ctx: Context<Settings, Input>): Screen<View, Own> {
         turnButton.hidden = snap.phase === 'over' || !hold || world.movers.some(m => m.id !== myId && m.hold === hold);
       }
       if (!spectating && snap.phase === 'play') steps(world, myId, dt);
-      scene.frame(world, snap, dt, myId, ctx.covered(canvas).top); page.frame(world, project, dt);
+      const top = ctx.covered(canvas).top;
+      scene.frame(world, snap, dt, myId, top); page.frame(world, project, dt, top);
     },
     rejoined: ahead.restart,
   };

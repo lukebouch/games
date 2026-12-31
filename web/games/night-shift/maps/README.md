@@ -8,3 +8,4 @@
 - `#` wall, `.` floor, `P` plinth, `C` display case, `X` exit (put it in the outer wall).
 - `J` holding cell, `D` the square thieves are freed from, `G` where the guard starts. Use one `D` and one `G`.
 - `galleries` are `[name, x, y, width, height]`. They name the alarms and say how far the room lights reach. Where two overlap, the first wins.
+- `theme: 'aquarium'` trades the portraits for fish tanks. Leave it out for the usual museum walls.

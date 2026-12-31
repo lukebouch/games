@@ -8,6 +8,8 @@ const INK = '#191427';
 const GOLD = '#d8b45f';
 const FLOORS = ['#8a5a46', '#4f6a78', '#6d5b86', '#7a6a42', '#4f7460', '#865368', '#5d6286'];
 
+const TILES = ['#497992', '#36737a', '#615784', '#426484', '#447260', '#805571', '#514e87', '#795847', '#374f6c'];
+
 /** The building with nothing in it, the same for every player. */
 export function paintMuseum(g: Ctx, m: Museum) {
   const { box } = pen(g);
@@ -19,8 +21,11 @@ export function paintMuseum(g: Ctx, m: Museum) {
   for (let y = 0; y < m.H; y++) {
     for (let x = 0; x < m.W; x++) {
       if (!m.wall(x, y)) continue;
-      box(x, y, 1.01, 1.01, '#3a2c54');
-      if (!m.wall(x, y + 1) && y + 1 < m.H) paintWallFront(g, x, y);
+      const tank = m.theme === 'aquarium';
+      box(x, y, 1.01, 1.01, tank ? '#123448' : '#3a2c54');
+      if (m.wall(x, y + 1)) continue;
+      if (tank) paintTank(g, x, y);
+      else paintWallFront(g, x, y);
     }
   }
   for (const e of m.exits) paintExit(g, e, e.x < 1 || e.x > m.W - 1);
@@ -42,7 +47,8 @@ export function paintMuseum(g: Ctx, m: Museum) {
 function paintFloor(g: Ctx, m: Museum, x: number, y: number) {
   const { box } = pen(g);
   const room = m.galleryAt({ x: x + 0.5, y: y + 0.5 });
-  const base = FLOORS[room < 0 ? 6 : room % FLOORS.length];
+  const colours = m.theme === 'aquarium' ? TILES : FLOORS;
+  const base = colours[room < 0 ? 6 : room % colours.length];
   const upright = (x + y) % 2;
   const v = hash(y * m.W + x) * 0.07;
   box(x, y, 1.02, 1.02, shade(base, upright ? v : -0.06 - v));
@@ -58,6 +64,44 @@ function paintFloor(g: Ctx, m: Museum, x: number, y: number) {
       g.lineTo(x + 1, y + i / 3);
     }
     g.stroke();
+  }
+}
+
+// Fish stay still with the rest of the building. Only an animal on the floor can give itself away by moving.
+function paintTank(g: Ctx, x: number, y: number) {
+  const { box, disc, line, pill } = pen(g);
+  const variety = hash(x * 31 + y * 7);
+  box(x, y + 0.18, 1.01, 0.72, '#126085');
+  box(x, y + 0.18, 1.01, 0.23, '#157d9a');
+  box(x, y + 0.18, 1.01, 0.07, '#5adad4');
+  box(x, y + 0.88, 1.01, 0.055, '#d4a359');
+  if (variety < 0.36) {
+    for (const side of [-1, 1]) {
+      line(x + 0.36, y + 0.87, x + 0.36 + side * 0.2, y + 0.56, '#45b499', 0.1);
+    }
+    line(x + 0.36, y + 0.88, x + 0.36, y + 0.36, '#69d0ae', 0.1);
+    disc(x + 0.74, y + 0.55, 0.063, '#a8e8ea');
+    disc(x + 0.83, y + 0.39, 0.036, '#a8e8ea');
+  } else if (variety < 0.52) {
+    const left = x + 0.5;
+    for (const t of [-1, 0, 1]) {
+      const a = left + t * 0.12;
+      line(a, y + 0.54, a + 0.04, y + 0.73 + (t === 0 ? 0.07 : 0), '#c792e8', 0.06);
+    }
+    disc(left, y + 0.5, 0.18, '#ec9fde');
+    pill(left - 0.235, y + 0.46, 0.47, 0.12, 0.06, '#ffceeb');
+    disc(left - 0.06, y + 0.4, 0.035, '#fff7ef');
+  } else if (variety < 0.84) {
+    const cy = y + 0.42 + (variety - 0.52) * 0.86;
+    const dir = hash(x + 8 * y) > 0.5 ? -1 : 1;
+    const gold = variety < 0.65 ? '#ffac40' : '#ff7663';
+    const cx = x + 0.5 + dir * 0.06;
+    for (const side of [-1, 1]) line(cx - dir * 0.19, cy, cx - dir * 0.35, cy + 0.11 * side, gold, 0.12);
+    pill(cx - 0.21, cy - 0.13, 0.42, 0.26, 0.13, gold);
+    box(cx - dir * 0.06 - 0.04, cy - 0.13, 0.08, 0.26, '#fff2bf');
+    disc(cx + dir * 0.102, cy - 0.02, 0.043, INK);
+  } else {
+    for (const dx of [0.25, 0.52]) line(x + dx, y + 0.68, x + dx + 0.19, y + 0.32, '#7fcfe1', 0.06);
   }
 }
 

@@ -218,8 +218,7 @@ export function tips(facts: Facts): string[] {
   out.push(shieldTip(facts));
   if (goal === 'elimination') {
     out.push('If you join after the match has begun, you watch until the next one.');
-    const map = 'The map shows where it is.';
-    out.push(say('The ring’s middle is somewhere different each match.', by(map, map, '')));
+    out.push('The ring’s middle is somewhere different each match. The map shows where it is.');
   }
   if (goal === 'flag') out.push('You can’t hide a flag in a base. Carry it into one and it goes straight home.');
   if (goal === 'hill')

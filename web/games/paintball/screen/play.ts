@@ -188,10 +188,10 @@ export class Play {
     });
     this.map = new MatchMap(this);
     const corner = cornerButtons(this);
-    if (!spectating) ctx.stage.append(...Object.values(this.zones), corner.gear, corner.viewer);
+    if (!spectating) ctx.stage.append(...Object.values(this.zones), corner.gear, corner.viewer, corner.chart);
     const cover = () => this.cover.update();
     this.input = new Input(this.canvas, this.zones, () => this.playing, cover, signal);
-    // There it hides what they play with, so it is never up before they ask for it.
+    // Touch uses the whole screen for the map. Leave it closed until they ask for it.
     if (device() === 'touch') this.input.prefs.map = false;
     this.input.night = this.night;
     this.canvas.onclick = () => {

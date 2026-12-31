@@ -99,7 +99,7 @@ export function controls(facts: Facts): { main: Controls; rest: Controls } {
       ...only(goal === 'flag', [['Drop or pick up gun', by('[G]', '[Left]', '[Drop]')]]),
       ...only(s.elytra === 1, [['Fly', fly()]]),
       ['See yourself', `${by('[V]', '[Down]', '[View]')}. Again for the front, and once more to go back.`],
-      ...by<Controls>([['Map', '[Y]']], [], []),
+      ['Map', by('[Y]', 'View button', '[Map]')],
       ...only(!exploring, [['Scores', by('Hold [Tab]', 'Hold [Y]', 'Tap the scores at the top')]]),
       ['Menu', by('[Esc]', '[Menu]', 'The button with three lines')],
     ],

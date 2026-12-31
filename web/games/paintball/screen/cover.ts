@@ -1,6 +1,6 @@
 // The menu over the game, and the buttons in the corner while there is none.
 import { Cover as Over } from '../../../engine/screen/cover.ts';
-import { cornerButton, gearButton } from '../../../engine/screen/stage.ts';
+import { cornerButton, gearButton, relabel } from '../../../engine/screen/stage.ts';
 import type { Tune } from '../../../shared/protocol.ts';
 import { device } from '../../../kit/input/device.ts';
 import { isRobot } from '../../../kit/robots.ts';
@@ -11,13 +11,14 @@ import type { PlayerView } from '../protocol.ts';
 import { MODE_NAMES, SOLO } from '../rules.ts';
 import type { Play } from './play.ts';
 
+type Corner = Readonly<Record<'gear' | 'viewer' | 'chart', HTMLElement>>;
+
 export class Cover extends Over<Menu> {
   declare protected readonly play: Play;
-  private readonly gear: HTMLElement;
-  private readonly viewer: HTMLElement;
+  private readonly corner: Corner;
   /** The render switches this admin has set for each player this match. */
   private readonly tunes = new Map<number, Tune>();
-  constructor(play: Play, corner: { gear: HTMLElement; viewer: HTMLElement }) {
+  constructor(play: Play, corner: Corner) {
     const { ctx } = play;
     super(
       play,
@@ -37,8 +38,7 @@ export class Cover extends Over<Menu> {
         tune: (id, o) => this.tune(id, o),
       }),
     );
-    this.gear = corner.gear;
-    this.viewer = corner.viewer;
+    this.corner = corner;
   }
   protected get idle() {
     return super.idle && !this.play.input.picking;
@@ -66,8 +66,13 @@ export class Cover extends Over<Menu> {
     if (opened) input.stand();
     // The page that they were on went with what they were looking at.
     if (opened || (visited && !visit.shot && inMenu)) this.focus();
-    show(this.gear, !on && playing);
-    show(this.viewer, !on && playing);
+    const { gear, viewer, chart } = this.corner;
+    const map = input.prefs.map;
+    show(gear, !on && playing);
+    show(viewer, !on && playing);
+    show(chart, !on && playing);
+    chart.classList.toggle('on', map);
+    relabel(chart, map ? 'Close' : 'Map', map ? 'Close the map' : 'Open the map');
     this.tell(on);
   }
   private now(): Menu {
@@ -106,4 +111,5 @@ export class Cover extends Over<Menu> {
 export const cornerButtons = (play: Play) => ({
   gear: gearButton('pb-gear', () => play.input.openMenu()),
   viewer: cornerButton('pb-gear pb-view', () => play.input.turnView(), 'View', 'Change how you see yourself'),
+  chart: cornerButton('pb-gear pb-view pb-chart', () => play.input.turnMap(), 'Map', 'Open the map'),
 });

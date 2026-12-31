@@ -72,8 +72,7 @@ function controlsFor(d: Device, { night, exploring, drops, brush }: Kind, orders
     return row[0] === 'Map' && orders && !exploring ? [row, ...ORDER_CONTROLS[d]] : [row];
   });
   return [
-    // Explore keeps no scores, and there is no button for the map on touch.
-    ...rows.filter(([does]) => !(exploring && does === 'Scores') && !(d === 'touch' && does === 'Map')),
+    ...rows.filter(([does]) => !exploring || does !== 'Scores'),
     ...(night ? AFTER_DARK[d] : []),
     ...(drops ? FLAG_CONTROLS[d] : []),
   ];

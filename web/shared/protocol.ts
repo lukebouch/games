@@ -206,6 +206,8 @@ export const REMOVED = 4005;
 export const MAX_SIGNAL = 12_000;
 /** Sent whenever anything in it changes. `matches` counts those started. */
 export type RoomView = {
+  /** The host's plan for the room. The first game stays until it actually starts. */
+  queue?: GameQueue;
   phase: Phase;
   game: string;
   settings: Settings;
@@ -251,6 +253,8 @@ export type Help =
 /** Those that their page is told of. */
 export type PageHelp = Exclude<Help, { do: 'letin' | 'remove' | 'trim' }>;
 export const MAX_LOBBY_MESSAGE = 240;
+export const MAX_QUEUE = 8;
+export type GameQueue = { revision: number; games: string[] };
 
 /** The longest message an admin can send someone. */
 export const MAX_SAY = 700;
@@ -456,6 +460,7 @@ export type ClientMsg =
   | { t: 'tv'; protocol?: number; key: string; tv: string; code: string }
   | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'lobbyMessage'; text: string } // empty clears it
+  | ({ t: 'queue' } & GameQueue)
   | { t: 'vote'; game: string } // guest: suggest a game, or '' to withdraw it
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
   | { t: 'unlock'; code: string } // host: a game code, to open the locked games in this room

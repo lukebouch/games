@@ -6,6 +6,7 @@ import {
   BROWSERS,
   MAX_LOBBY_MESSAGE,
   MAX_PLAYERS,
+  MAX_QUEUE,
   MAX_SAY,
   MAX_SIGNAL,
   TRIM,
@@ -102,6 +103,7 @@ const KINDS = [
   kind('tv', { protocol: raw, key: word.transform(s => s.slice(0, 64)), tv: code, code }),
   kind('cast', { tv: code }),
   kind('lobbyMessage', { text: z.string().max(MAX_LOBBY_MESSAGE) }),
+  kind('queue', { revision: z.int().nonnegative(), games: z.array(z.string().min(1).max(64)).max(MAX_QUEUE) }),
   kind('vote', { game: z.string() }),
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('unlock', { code: word.transform(gameCodeOf) }),

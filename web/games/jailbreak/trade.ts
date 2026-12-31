@@ -7,7 +7,7 @@ import {
   SHOPS,
   add,
   count,
-  fits,
+  copyBag,
   has,
   item,
   readDeal,
@@ -58,18 +58,18 @@ function trade(s: Seat, { give: [give, giveN], get: [get, getN], all }: Offer, p
   const have = give === '$' ? s.money : count(s.inv, give);
   if (have < giveN) return no(`You need ${name(give, giveN)}.`);
   const times = all ? Math.floor(have / giveN) : 1;
-  if (get !== '$') {
-    if (ITEMS[item(get)].stack === 1 && owns(s, get)) return no(`You already have the ${name(get, 1)}.`);
-    if (!fits(s.inv, [get, getN * times])) return no('No room in your inventory.');
-  }
+  if (get !== '$' && ITEMS[item(get)].stack === 1 && owns(s, get)) return no(`You already have the ${name(get, 1)}.`);
+  // Paying with an entire stack can make room for the purchase. Commit both changes together.
+  const after = get === '$' ? s.inv : copyBag(s.inv);
+  if (give !== '$') take(after, give, giveN * times);
+  if (get !== '$' && add(after, get, getN * times)) return no('No room in your inventory.');
+  s.inv = after;
   if (give === '$') s.money -= giveN * times;
-  else take(s.inv, give, giveN * times);
   if (get === '$') {
     const earned = getN * times * pay;
     s.money += earned;
     return yes(`Sold ${name(give, giveN * times)} for $${earned}`);
   }
-  add(s.inv, get, getN * times);
   if (give === '$') return yes(`Bought the ${name(get, 1)}!`);
   return yes(`Traded ${name(give, giveN * times)} for the ${name(get, 1)}!`);
 }

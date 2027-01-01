@@ -1,7 +1,7 @@
 // A museum's floor plan, and everything that depends only on it: walking, light, and paths.
 export type Vec = { x: number; y: number };
 export type Gallery = [name: string, x: number, y: number, w: number, h: number];
-export type Plan = { name: string; tiles: string; galleries: Gallery[] };
+export type Plan = { name: string; tiles: string; galleries: Gallery[]; theme?: 'aquarium' };
 
 /** How wide a badger or a raccoon is, from its middle. */
 export const RADIUS = 0.3;
@@ -19,6 +19,7 @@ const average = (all: number[]) => all.reduce((sum, v) => sum + v, 0) / all.leng
 export class Museum {
   readonly name: string;
   readonly galleries: Gallery[];
+  readonly theme: Plan['theme'];
   readonly W: number;
   readonly H: number;
   /** One character a square, row by row. See maps/README.md. */
@@ -35,7 +36,8 @@ export class Museum {
   readonly cell: Vec;
   private readonly paths = new Map<number, readonly number[]>();
 
-  constructor({ name, tiles, galleries }: Plan) {
+  constructor({ name, tiles, galleries, theme }: Plan) {
+    this.theme = theme;
     const rows = tiles.trim().split('\n');
     this.name = name;
     this.galleries = galleries;

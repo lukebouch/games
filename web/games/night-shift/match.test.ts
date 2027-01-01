@@ -422,24 +422,21 @@ test('practice alone plays against the night manager', () => {
   assert.equal(night.view().guard.bot, true);
 });
 test('simulated nights finish in every museum, alone or with a full room', () => {
-  for (const [map, n] of [
-    [0, 1],
-    [0, 8],
-    [1, 4],
-    [2, 4],
-  ]) {
-    const { night } = setup(n, { map, time: 120 });
-    night.guard.id = 0;
-    const rs = night.thieves.map(t => robber(t.id));
-    for (let i = 0; i < 140 * 60 && !night.result; i++) {
-      if (i % 2 === 0) {
-        for (const r of rs) r(night);
+  for (const map of maps.keys()) {
+    for (const n of [1, 4, 8]) {
+      const { night } = setup(n, { map, time: 120 });
+      night.guard.id = 0;
+      const rs = night.thieves.map(t => robber(t.id));
+      for (let i = 0; i < 140 * 60 && !night.result; i++) {
+        if (i % 2 === 0) {
+          for (const r of rs) r(night);
+        }
+        night.tick();
       }
-      night.tick();
+      assert.ok(night.result);
+      night.view();
+      JSON.stringify(night.viewFor(1));
     }
-    assert.ok(night.result);
-    night.view();
-    JSON.stringify(night.viewFor(1));
   }
 });
 

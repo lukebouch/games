@@ -8,6 +8,7 @@ const ABOUT = [
   'Three doorways lead to the south wing. Slip through the middle one for a quick rescue.',
   'Cut through the round hall or circle behind the guard. There’s an exit on every side.',
   'The long corridors give the guard a clear view. Hide in a side gallery when the beam swings round.',
+  'Cross the Shark Tunnel to reach the cell, or slip past the fish tanks to a side exit.',
 ];
 const showcase = {
   setting: 'map',

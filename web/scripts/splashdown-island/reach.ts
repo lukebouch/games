@@ -153,16 +153,16 @@ export function shores(w: World, nav: Nav): number[] {
     const q = footing(nav, { x, y: l.y1, z }, 1.8);
     if (q >= 0) out.push(q);
   }
-  for (let i = 0; i < nav.x.length; i++) {
-    if (nav.y[i] > top + 0.7 || nav.y[i] < top - AFLOAT - 0.1 || nav.low[i]) continue;
+  for (let i = 0; i < nav.count; i++) {
+    if (nav.y(i) > top + 0.7 || nav.y(i) < top - AFLOAT - 0.1 || nav.low[i]) continue;
     for (const [a, b] of [
       [1, 0],
       [-1, 0],
       [0, 1],
       [0, -1],
     ]) {
-      const x = nav.x[i] + a;
-      const z = nav.z[i] + b;
+      const x = nav.x(i) + a;
+      const z = nav.z(i) + b;
       const g = groundAt(w, x, z);
       if (
         g < top - AFLOAT &&
@@ -184,7 +184,7 @@ export function afoot(w: World, nav: Nav, p: { x: number; z: number }) {
       const z = p.z + r * Math.sin(a);
       const y = groundAt(w, x, z);
       const q = nodeAt(nav, x, y, z, 0.75);
-      if (q >= 0 && !nav.off[q] && !nav.low[q] && !nav.wet[q] && Math.abs(nav.y[q] - y) < 0.1) return q;
+      if (q >= 0 && !nav.off[q] && !nav.low[q] && !nav.wet[q] && Math.abs(nav.y(q) - y) < 0.1) return q;
     }
   }
   throw new Error(`Nowhere to stand near ${p.x}, ${p.z}`);

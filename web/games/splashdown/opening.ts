@@ -3,6 +3,7 @@
 import type { World } from '../../engine/world.ts';
 import { arms } from './arms/arms.ts';
 import { balloons } from './balloons/balloons.ts';
+import { ROOM as BAND_ROOM } from './band/places.ts';
 import { band } from './band/server.ts';
 import { chests } from './chests/chests.ts';
 import { dress } from './dress/server.ts';
@@ -90,15 +91,24 @@ export function openIsland(host: Host, setting: Setting) {
   const herd = steeds(host);
   const lines = rides(host);
   const loot = [chests(host, day), drops(host, day)];
-  const shore = [diving(host), tools(host), coming(host), parklife(host, toyRoom)];
+  // A guitar or a fiddle has no solid post, but still needs the space where the player stands.
+  const instruments = tunes.left.map(p => keepOff(p, BAND_ROOM[p.kind]));
+  const occupied = [
+    ...toyRoom,
+    ...left.map(p => keepOff(p, 1)),
+    ...instruments,
+    ...tunes.posts.map(p => keepOff(p, p.r)),
+    ...world.posts.map(p => keepOff(p, p.r)),
+  ];
+  const shore = [diving(host), tools(host), coming(host), parklife(host, occupied)];
   const wild = wildlife(host);
   const surprise = twist(host, setting.day);
   const guests = visitors(host, town);
   const dressed = dress(host, states);
   const others = [awards(host), gulls(host)];
-  const clothes = wardrobe(host);
+  const clothes = wardrobe(host, occupied);
   const guns = arms(host);
-  const plants = forage(host, SKIES[today[0]].season, wild.herds, toyRoom);
+  const plants = forage(host, SKIES[today[0]].season, wild.herds, [...occupied, ...clothes.sites]);
   const storms = tempest(host, sky);
   const soak = soaking(host, setting.smocks);
   const help = rescue(host);
@@ -143,6 +153,8 @@ export function openIsland(host: Host, setting: Setting) {
     /** What stands about, for whatever still has to find room. */
     taken: [
       ...taken,
+      ...instruments,
+      ...clothes.sites,
       ...herd.all.map(({ at }) => keepOff(at, 2.5)),
       ...buried.caches.map(({ view }) => keepOff(view.cross, 1.5)),
       ...buried.clues.map(c => keepOff(c, 1)),

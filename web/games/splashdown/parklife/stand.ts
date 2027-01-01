@@ -37,13 +37,18 @@ const known = new WeakMap<World, (Stand | null)[]>();
  * Every place for one, in the same order on the server and in browsers. Null where the island has been built over since
  * stands.ts was written, or has something else there.
  */
-export function standsOf(w: World): (Stand | null)[] {
-  let all = known.get(w);
+export function standsOf(world: World): (Stand | null)[] {
+  let all = known.get(world);
   if (all) return all;
-  // By the sea at rest, even for someone who joins as a wave is going by.
+  // A late arrival should see the equipment placed before the snow, lava or tide moved. Keep this
+  // match's buildings and visitors, and leave its current ground and water untouched.
+  const w: World = { ...world, surge: undefined, high: undefined };
+  const rest = world.under?.deeps?.[0]?.y;
+  if (rest !== undefined && world.deeps && world.deeps[0].y !== rest) {
+    w.water = world.water.map(q => (q.deep ? { ...q, y: rest } : q));
+    w.deeps = w.water.filter(q => q.deep);
+  }
   const { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } = chartOf(w).park;
-  const { surge } = w;
-  w.surge = undefined;
   const at = (kind: Kind, list: readonly (readonly [number, number, number, number])[], r: number) =>
     list.map(([x, y, z, yaw]) => (level(w, { x, y, z }, r) ? { kind, x, y, z, yaw } : null));
   all = [
@@ -60,7 +65,6 @@ export function standsOf(w: World): (Stand | null)[] {
     ...at('stall', STALLS, 1.2),
     ...at('kite', KITES, 0.6),
   ];
-  w.surge = surge;
   // A chest, or where a ride is got on, has the spot to itself, and a boat all its length.
   for (const [i, s] of all.entries()) {
     if (
@@ -72,7 +76,7 @@ export function standsOf(w: World): (Stand | null)[] {
     )
       all[i] = null;
   }
-  known.set(w, all);
+  known.set(world, all);
   return all;
 }
 

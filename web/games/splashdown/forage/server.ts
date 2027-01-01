@@ -89,7 +89,6 @@ export const forage = (
 function takenOn(h: Host, taken: readonly Taken[]): Taken[] {
   return [
     ...taken,
-    ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })),
     ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: BY[s.kind] + FURTHEST }] : [])),
     ...(h.world.marks ?? []).flatMap(m => {
       if (m.kind !== 'chest' && m.kind !== 'craft') return [];

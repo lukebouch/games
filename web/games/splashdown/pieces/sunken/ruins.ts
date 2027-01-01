@@ -121,7 +121,10 @@ function theatre(k: Kit, seed: number, ground: number): Middle {
       );
     }
   }
+  // An unbroken stone for the find, even where some of the paving is missing.
+  k.deco(1.34, 0.1, 2.54, STONE[1], 0, ground, 0.85);
   for (let i = -2; i <= 2; i++) {
+    if (!i) continue;
     for (const j of [0, 1]) {
       if ((i * 3 + j + seed) % 6) k.deco(1.24, 0.1, 1.24, STONE[(i + j + 4) % 3], i * 1.3, ground, j * 1.3 + 0.2);
     }
@@ -216,7 +219,7 @@ type Spot = { i: number; x: number; y: number; z: number; own: number; space: nu
 function grownColumn(k: Kit, { i, x, y, z, own }: Spot, seed: number) {
   const high = 3.4 + 1.6 * hash(i, seed, 259);
   column(k, x, y - 0.1, z, high, 0.46, own);
-  if (own % 2) hanging(k, 's', z + 0.8, x, 1.2, y + high - 0.1, 1.4, own);
+  if (own % 2) hanging(k, 's', z + 0.77, x, 1.2, y + high - 0.1, 1.4, own);
   barnacles(k, 's', z + 0.44, x, y + 0.9, 0.4, 3, own);
 }
 

@@ -236,7 +236,7 @@ function noseTip(k: Kit) {
   pane(k, 'x', 0, COCKPIT + 0.25, 9.97, 2, 1.6, 4, 0.14);
   for (const side of both) k.barrier(0.5, BODY_HEIGHT, 0.12, side * 1.2, COCKPIT, 9.44);
   k.barrier(2.9, 0.4, 0.6, 0, COCKPIT + 1.8, 9.7);
-  log(k, [0.45, COCKPIT + 0.62, 9.3], [0.62, COCKPIT + 0.5, 10.7], 0.14, TYRE, false);
+  log(k, [0.45, COCKPIT + 0.28, 9.3], [0.62, COCKPIT + 0.37, 10.7], 0.14, TYRE, false);
 }
 
 /** The cockpit: two seats, a wheel to each, and dials that still light up. The canopy over it is open at the back. */
@@ -245,11 +245,11 @@ function cockpit(k: Kit) {
     k.off(0.62, 0.42, 0.6, '#8a5a3c', side * 0.97, COCKPIT, 6.8);
     k.deco(0.6, 0.8, 0.16, '#a06a44', side * 0.97, COCKPIT + 0.42, 6.55, { rx: -0.14 });
     k.deco(0.4, 0.2, 0.18, '#a06a44', side * 0.97, COCKPIT + 1.2, 6.45);
-    k.off(0.72, 0.5, 0.24, TYRE, side * 0.92, COCKPIT + 0.75, 7.28);
+    k.off(0.72, 0.5, 0.24, TYRE, side * 0.96, COCKPIT + 0.75, 7.28);
     k.deco(0.5, 0.06, 0.06, INK, side * 0.94, COCKPIT + 0.85, 7.02);
     k.deco(0.06, 0.22, 0.06, INK, side * 0.72, COCKPIT + 0.85, 7.02);
     k.deco(0.06, 0.22, 0.06, INK, side * 1.16, COCKPIT + 0.85, 7.02);
-    k.deco(0.07, 0.6, 0.07, IRON, side * 0.94, COCKPIT + 0.3, 7.08, { rx: 0.2 });
+    k.deco(0.07, 0.6, 0.07, IRON, side * 0.94, COCKPIT + 0.3, 7.08, { rx: -0.2 });
     for (let i = 0; i < 6; i++)
       k.deco(
         0.15,
@@ -305,7 +305,7 @@ function bombBay(k: Kit) {
     }
   }
   log(k, [-1.9, 0.75, -0.6], [-1.7, 0.1, 0.2], 0.5, '#f0503c');
-  k.deco(0.6, 0.6, 0.08, IRON, -1.94, 0.55, -0.72, { rx: 0.6 });
+  k.deco(0.6, 0.6, 0.08, IRON, -1.9, 0.51, -0.66, { rx: 0.6 });
   for (let i = 0; i < 6; i++)
     k.deco(
       0.5 + 0.6 * hash(i, 1, 281),
@@ -313,7 +313,7 @@ function bombBay(k: Kit) {
       0.4 + 0.5 * hash(i, 2, 281),
       '#f0503c',
       -1.7 + 1.8 * (hash(i, 3, 281) - 0.5),
-      0.01 + i * 0.004,
+      -0.024 + i * 0.004,
       0.4 + 1.6 * (hash(i, 4, 281) - 0.5),
       { ry: i },
     );
@@ -339,16 +339,16 @@ function radioRoom(k: Kit) {
 /** The waist, with a gun at each window. */
 function waist(k: Kit) {
   for (const side of both) {
-    log(k, [side * 0.95, WAIST + 0.95, -5.85], [side * 2.7, WAIST + 0.75, -6.05], 0.16, TYRE, false);
-    k.deco(0.6, 0.26, 0.24, IRON, side * 1.05, WAIST + 0.82, -5.86);
+    log(k, [side * 0.95, WAIST + 0.95, -6], [side * 2.7, WAIST + 0.75, -6.2], 0.16, TYRE, false);
+    k.deco(0.6, 0.26, 0.24, IRON, side * 1.05, WAIST + 0.82, -6.02);
   }
   k.off(0.34, 0.5, 0.6, '#7d8a5e', -1.12, WAIST, -3.7);
   for (let i = 0; i < 7; i++)
-    k.deco(0.1, 0.07, 0.26, '#d9a441', -0.86 + 0.12 * i, WAIST + 0.44 - 0.07 * i, -3.7 + 0.04 * (i % 2));
+    k.deco(0.12, 0.08, 0.26, '#d9a441', -0.9 + 0.12 * i, WAIST + 0.42 - 0.07 * i, -3.7 + 0.04 * (i % 2));
   k.deco(1.9, 1.7, 0.1, ZINC, 0, WAIST + 0.2, -6.77);
   k.deco(1.6, 1.4, 0.14, INNER, 0, WAIST + 0.35, -6.77);
   k.deco(0.16, 0.3, 0.2, INK, 0.6, WAIST + 0.9, -6.72);
-  for (const x of [-1, -0.7]) log(k, [x, WAIST + 0.05, -6.4], [x, WAIST + 0.8, -6.4], 0.24, '#ffcf3f', false);
+  for (const x of [-1, -0.7]) log(k, [x, WAIST, -6.4], [x, WAIST + 0.8, -6.4], 0.24, '#ffcf3f', false);
 }
 
 /** Turrets, on its back and under its belly. */
@@ -430,7 +430,7 @@ function westWing(k: Kit, stub: At) {
   for (let i = 0; i < 9; i++)
     beam(
       k,
-      [-5.3, 3.42 + 0.1 * ((i % 3) - 1), 0.3 + i * 0.42],
+      [-5.15, 3.34 + 0.1 * ((i % 3) - 1), 0.18 + i * 0.42],
       [
         -5.8 - 0.8 * hash(i, 1, 282),
         3.3 + 0.5 * (hash(i, 2, 282) - 0.5),
@@ -444,7 +444,7 @@ function westWing(k: Kit, stub: At) {
   for (let i = 0; i < 7; i++)
     beam(
       k,
-      [-7.1, 0.72, -1 + i * 0.42],
+      [-7.2, 0.61, -1 + i * 0.42],
       [-6.4 + 0.5 * hash(i, 4, 282), 0.95 + 0.5 * (hash(i, 5, 282) - 0.3), -0.9 + i * 0.42],
       i % 2 ? 0.3 : 0.12,
       i % 2 ? 0.05 : 0.12,
@@ -521,17 +521,17 @@ function bomberGrowth(k: Kit) {
     [2.6, 3.42, 1, 0.6],
     [6.4, 3.66, 1.4, 0.7],
     [-3, 3.5, 1.4, 0.7],
-    [0.4, 4.7, -4.6, 0.8],
+    [0.4, 4.54, -4.6, 0.8],
     [-11.4, 0, 3, 0.9],
     [7.4, 0, 5.8, 0.7],
     [1.4, 0, 8.8, 0.8],
     [-10.4, 0.6, -1.4, 0.6],
   ])
     coral(k, x, h, u, s, Math.round(x * 5 + u * 3 + 110));
-  hanging(k, 'n', 0.2, 8.6, 3.4, 3.4, 1.4, 51);
+  hanging(k, 'n', 0, 8.6, 3.4, 3.7, 1.4, 51);
   hanging(k, 's', 3.9, 6.4, 1.6, 3.4, 1, 52);
-  hanging(k, 'n', 0, -3.4, 2, 3.1, 1.1, 53);
-  hanging(k, 'e', 1.5, -4.2, 1, 4, 1, 54);
+  hanging(k, 'n', 0, -3.4, 2, 3.25, 1.1, 53);
+  hanging(k, 'e', 1.39, -4.2, 1, 3.94, 1, 54);
   hanging(k, 'n', 9.4, 2.6, 2, 3, 1.2, 55);
   barnacles(k, 'e', 1.52, -1.4, 2.6, 0.8, 9, 56);
   barnacles(k, 'w', 1.52, 2, 2.7, 0.7, 8, 57);
@@ -567,5 +567,5 @@ piece('Landmarks', 'ground', 'Sunken bomber', {}, k => {
   bomberGrowth(k);
   k.mark('loot', 0, COCKPIT, 8.4);
   k.mark('loot', -0.5, RADIO_ROOM, -1.5);
-  k.mark('loot', -6.1, 0, -1.2);
+  k.mark('loot', -5.4, 0, -1.2);
 });

@@ -150,7 +150,7 @@ export function inTheWay(x: number, y: number, z: number, room = 0): boolean {
   const q = beside(x, z, found);
   return !!q && q.off < room + 2 && q.off > -room - 2 && y > q.y - 2.2 && y < q.y + 4.4;
 }
-export const inTunnel = (s: number) => TUNNELS.some(([a, l]) => wrap(s - a) < l);
+export const inTunnel = (s: number, margin = 0) => TUNNELS.some(([a, l]) => wrap(s - a + margin) < l + 2 * margin);
 
 /**
  * The fastest it goes, and the slowest it is on the way up anything, in metres a second. Nobody on foot keeps up with

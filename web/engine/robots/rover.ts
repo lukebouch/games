@@ -383,7 +383,7 @@ export abstract class Rover<P extends Someone, Kind extends string> {
     const cos = Math.cos(yaw);
     const node = nodeAt(nav, x + sin * back + cos * side, y, z + cos * back - sin * side, 2);
     const to = node >= 0 && good[node] ? node : ground.node(o.body);
-    const stops = Math.hypot(vx, vz) < 1 && Math.hypot(nav.x[to] - p.body.x, nav.z[to] - p.body.z) < 3;
+    const stops = Math.hypot(vx, vz) < 1 && Math.hypot(nav.x(to) - p.body.x, nav.z(to) - p.body.z) < 3;
     this.loiter = stops ? this.dice.ticks(0.3, 1.2) : 0;
     return to;
   }

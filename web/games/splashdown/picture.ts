@@ -1,6 +1,6 @@
 // The island drawn as the game draws it, for the previews scripts/splashdown-picture.ts takes. Nothing in the game
 // imports it.
-import type { Fog, Mesh } from 'three';
+import type { Fog } from 'three';
 import { byDay } from '../../engine/lamps.ts';
 import { bake } from '../../engine/bake.ts';
 import { buildLevel } from './assemble.ts';
@@ -42,7 +42,7 @@ function field(day?: number) {
   if (!ready) {
     const canvas = document.body.appendChild(document.createElement('canvas'));
     canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-    ready = new Field(canvas, { name: 'splashdown', watery: true });
+    ready = new Field(canvas, { name: 'splashdown', watery: true, longSight: true });
     ready.lighting = 'Auto';
   }
   if (on === day) return ready;
@@ -74,8 +74,7 @@ async function draw({ map = ISLAND, from: [x, y, z], to, fov = 50, day, turned, 
   const dy = to[1] - from[1];
   const dz = to[2] - from[2];
   f.lighting = lighting;
-  for (const m of (f as unknown as { cloudMeshes?: Mesh[] }).cloudMeshes ?? [])
-    m.layers.set(high && day === undefined ? 1 : 0);
+  f.hideClouds(high && day === undefined);
   // As far as the game itself sees, or the sky, which stands beyond the far islands, would be cut off.
   cam.far = Math.max(cam.far, 2600);
   cam.fov = fov;

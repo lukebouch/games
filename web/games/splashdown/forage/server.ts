@@ -77,19 +77,20 @@ type Eater = { k: Effect; at: number; plant: number };
 export type Foraging = Part & { plants: readonly Grown[]; eats(p: Player, g: Grown): void };
 
 /** `taken` is whatever else has been put about the island for this match, and `only` the kinds a test wants. */
-export const forage = (
+export function* forage(
   h: Host,
   season: Season,
   wild: Herds,
   taken: readonly Taken[] = [],
   only?: readonly string[],
-): Foraging => new Forage(h, season, wild, taken, only);
+): Generator<void, Foraging> {
+  return new Forage(h, wild, yield* sow(h.world, season, h.rnd, takenOn(h, taken), lures(wild), only));
+}
 
 /** Where nothing may grow in this match, and how much room each needs. */
 function takenOn(h: Host, taken: readonly Taken[]): Taken[] {
   return [
     ...taken,
-    ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })),
     ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: BY[s.kind] + FURTHEST }] : [])),
     ...(h.world.marks ?? []).flatMap(m => {
       if (m.kind !== 'chest' && m.kind !== 'craft') return [];
@@ -127,9 +128,9 @@ class Forage implements Foraging {
   private readonly mulls = new Map<number, number>();
   private readonly plans = new Map<number, { g: Grown | null; till: number }>();
 
-  constructor(h: Host, season: Season, wild: Herds, taken: readonly Taken[], only?: readonly string[]) {
+  constructor(h: Host, wild: Herds, sown: number[]) {
     this.host = h;
-    this.sown = fixed(sow(h.world, season, h.rnd, takenOn(h, taken), lures(wild), only));
+    this.sown = fixed(sown);
     this.plants = grown(landOf(h.world), this.sown);
     this.odd = ODD[Math.floor(h.rnd() * ODD.length)];
     const pick = (n: number) => this.pick(n);

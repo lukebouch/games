@@ -1,9 +1,11 @@
 // The ways about a map as a graph: standing places on a grid, and the ways between them.
 import { HALF, STEP_UP } from '../numbers.ts';
 import type { Base, Ladder, World } from '../world.ts';
+import { grown, NARROW, type Ids } from './arrays.ts';
+import { DUCK, KIND, LEVEL, type KeptWays } from './sets.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
-/** What each number in `Nav.kind` means. */
+/** What each number that `Nav.kind` gives means. */
 export const MOVES: Move[] = ['walk', 'jump', 'drop', 'ladder', 'leap', 'lift'];
 export const WALK = 0;
 export const HOP = 1;
@@ -12,35 +14,171 @@ export const LADDER = 3;
 export const LEAP = 4;
 export const LIFT = 5;
 
-/** Standing places on a grid, and the ways between them: those out of i are to[first[i]] to to[first[i + 1] - 1]. */
-export type Nav = {
+/** What a nav is made of. */
+type Made = {
   world: World;
-  cell: number;
-  nx: number;
-  nz: number;
-  x: Float64Array;
-  y: Float64Array;
-  z: Float64Array;
-  /** Only room to crouch, only meant as scenery, and in water deep enough to wade. */
+  grid: { cell: number; nx: number; nz: number };
+  count: number;
+  /** Which column of the grid each place is in, along each axis, and how high it is, as a number in `heights`. */
+  xi: Ids;
+  zi: Ids;
+  yi: Ids;
+  heights: Float64Array;
   low: Uint8Array;
   off: Uint8Array;
   wet: Uint8Array;
-  /** Nodes of a grid column, lowest first: column[c] to column[c + 1] - 1. */
   column: Int32Array;
-  first: Int32Array;
-  to: Int32Array;
-  kind: Uint8Array;
-  cost: Float64Array;
-  via: Int32Array;
-  /** Only by crouching. */
-  duck: Uint8Array;
+  ways: KeptWays;
+  climbs: ReadonlyMap<number, readonly number[]>;
+};
+
+/**
+ * Standing places on a grid, numbered from 0 to `count` - 1, and the ways between them. Those out of a place are the
+ * numbers from `first(place)` to `end(place)` - 1. How it is all kept is nobody else's business: a map can have a
+ * million places, and each of the server's threads has its own (sets.ts).
+ */
+export class Nav {
+  readonly world: World;
+  readonly cell: number;
+  readonly nx: number;
+  readonly nz: number;
+  readonly count: number;
+  /** Only room to crouch, only meant as scenery, and in water deep enough to wade. */
+  readonly low: Uint8Array;
+  readonly off: Uint8Array;
+  readonly wet: Uint8Array;
+  /** Places in a column of the grid, lowest first: column[c] to column[c + 1] - 1. */
+  readonly column: Int32Array;
   /**
    * For one match with more on its map than the map has: the map's own nav, all of whose ways this one shares, and
    * which of its places are built over (guide.ts builtOver).
    */
-  of?: Nav;
-  shut?: Uint8Array;
-};
+  readonly of?: Nav;
+  readonly shut?: Uint8Array;
+
+  private readonly made: Made;
+  private readonly ox: number;
+  private readonly oz: number;
+  private readonly xi: Ids;
+  private readonly zi: Ids;
+  private readonly yi: Ids;
+  private readonly heights: Float64Array;
+  private readonly set: Ids;
+  private readonly firsts: Int32Array;
+  private readonly overs: Int32Array;
+  private readonly whats: Int32Array;
+  private readonly costs: Float64Array;
+
+  constructor(made: Made, of?: Nav) {
+    const { grid, ways } = made;
+    this.made = made;
+    this.world = made.world;
+    this.cell = grid.cell;
+    this.nx = grid.nx;
+    this.nz = grid.nz;
+    this.count = made.count;
+    this.low = made.low;
+    this.off = made.off;
+    this.wet = made.wet;
+    this.column = made.column;
+    this.of = of;
+    this.shut = of && new Uint8Array(made.count);
+    this.ox = gridStart(grid.nx, grid.cell);
+    this.oz = gridStart(grid.nz, grid.cell);
+    this.xi = made.xi;
+    this.zi = made.zi;
+    this.yi = made.yi;
+    this.heights = made.heights;
+    this.set = ways.set;
+    this.firsts = ways.first;
+    this.overs = ways.over;
+    this.whats = ways.what;
+    this.costs = ways.cost;
+  }
+
+  x(place: number): number {
+    return this.ox + this.xi[place] * this.cell;
+  }
+  y(place: number): number {
+    return this.heights[this.yi[place]];
+  }
+  z(place: number): number {
+    return this.oz + this.zi[place] * this.cell;
+  }
+  at(place: number): Spot {
+    return { x: this.x(place), y: this.y(place), z: this.z(place) };
+  }
+  /** The column of the grid a place is in. */
+  columnOf(place: number): number {
+    return this.zi[place] * this.nx + this.xi[place];
+  }
+
+  first(place: number): number {
+    return this.firsts[this.set[place]];
+  }
+  end(place: number): number {
+    return this.firsts[this.set[place] + 1];
+  }
+  /** Where a way out of a place in that column goes. Many places share a way, and each goes somewhere else by it. */
+  to(column: number, way: number): number {
+    return this.column[column + this.overs[way]] + (this.whats[way] >> LEVEL);
+  }
+  kind(way: number): number {
+    return this.whats[way] & KIND;
+  }
+  cost(way: number): number {
+    return this.costs[way];
+  }
+  /** Whether it is only by crouching. */
+  ducks(way: number): boolean {
+    return (this.whats[way] & DUCK) !== 0;
+  }
+  /** Whether a place has a way, other than a running jump, to that place of a column, from the lowest up. */
+  leads(place: number, column: number, level: number): boolean {
+    const over = column - this.columnOf(place);
+    for (let way = this.first(place), end = this.end(place); way < end; way++) {
+      if (this.overs[way] !== over || this.whats[way] >> LEVEL !== level) continue;
+      if (this.kind(way) !== LEAP) return true;
+    }
+    return false;
+  }
+  /** The places with a way up a ladder to each place there is one to. */
+  get climbs(): ReadonlyMap<number, readonly number[]> {
+    return this.made.climbs;
+  }
+  ladder(way: number): Ladder | null {
+    const l = this.made.ways.ladder.get(way);
+    return l === undefined ? null : this.world.ladders[l];
+  }
+
+  /**
+   * The same for one match on `world`, with none of its places shut yet. They may be moved up to any of `floors`, with
+   * `raise`, and then are out of the water.
+   */
+  over(world: World, floors: readonly number[]): Nav {
+    const { yi, heights, wet, off } = this;
+    const all = grown(heights, heights.length + floors.length);
+    all.set(floors, heights.length);
+    return new Nav(
+      {
+        ...this.made,
+        world,
+        off: off.slice(),
+        ...(floors.length && {
+          wet: wet.slice(),
+          yi: all.length > NARROW ? new Int32Array(yi) : yi.slice(),
+          heights: all,
+        }),
+      },
+      this,
+    );
+  }
+  /** Moves a place up to the floor with that number. */
+  raise(place: number, floor: number) {
+    this.yi[place] = this.of!.heights.length + floor;
+    this.wet[place] = 0;
+  }
+}
 export type Spot = { x: number; y: number; z: number };
 
 /** Two heights or places less than this apart are the same one. */
@@ -52,13 +190,6 @@ export const WALKABLE = STEP_UP + E;
 
 /** Where the first column of a grid that is centred on the map stands, along either axis. */
 export const gridStart = (count: number, cell: number) => (-(count - 1) * cell) / 2;
-
-/** The same values with room for more. */
-export function grown<T extends Float64Array | Float32Array | Int32Array | Uint8Array>(old: T, size: number): T {
-  const bigger = new (old.constructor as new (size: number) => T)(size);
-  bigger.set(old);
-  return bigger;
-}
 
 /** Runs something that works in slices to its end. */
 export const drain = <T>(steps: Generator<void, T>): T => {
@@ -110,8 +241,8 @@ export function nodeAt(n: Nav, x: number, y: number, z: number, reach = 1.5, ok?
     for (let i = Math.max(0, ci - r); i <= Math.min(n.nx - 1, ci + r); i++) {
       const c = k * n.nx + i;
       for (let node = n.column[c]; node < n.column[c + 1]; node++) {
-        const up = n.y[node] - y;
-        const d = Math.hypot(n.x[node] - x, n.z[node] - z) + Math.abs(up) * heightWeight(up);
+        const up = n.y(node) - y;
+        const d = Math.hypot(n.x(node) - x, n.z(node) - z) + Math.abs(up) * heightWeight(up);
         if (d < nearest && Math.abs(up) < 6 && (!ok || ok[node]) && !n.shut?.[node]) {
           nearest = d;
           best = node;

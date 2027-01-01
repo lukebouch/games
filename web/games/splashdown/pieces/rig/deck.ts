@@ -113,12 +113,15 @@ export function crane(k: Kit) {
   k.off(1.9, 4.5, 1.9, YEL, X, 0, Z);
   for (let i = 0; i < 5; i++) k.deco(1.94, 0.3, 1.94, INK, X, 0.4 + i * 0.85, Z);
   k.deco(2.4, 0.2, 2.4, STEEL2, X, 0, Z);
-  k.box(3.6, 0.35, 3.4, STEEL2, X, 4.5, Z);
-  k.deco(3.7, 0.12, 3.5, YEL, X, 4.62, Z);
-  k.ladder(X + 0.9, Z + 1.7, 0, 4.85, 's', YEL);
-  bars(k, 'z', X + 1.73, 4.85, Z - 1.7, Z + 1.7, YEL, STEEL2);
-  bars(k, 'x', Z - 1.63, 4.85, X + 0.2, X + 1.8, YEL, STEEL2);
-  bars(k, 'x', Z + 1.63, 4.85, X - 1.8, X + 0.25, YEL, STEEL2);
+  // Climb onto a landing behind the cab, clear of the moving pickup and the lattice of the jib.
+  k.box(3.6, 0.35, 5.3, STEEL2, X, 4.5, Z - 0.95);
+  k.deco(3.7, 0.12, 5.4, YEL, X, 4.62, Z - 0.95);
+  for (const s of both) beam(k, [X + s * 0.8, 2.35, Z - 0.9], [X + s * 1.48, 4.53, Z - 3.25], 0.22, 0.24, STEEL2);
+  k.ladder(X + 0.9, Z - 3.6, 0, 4.85, 'n', YEL);
+  bars(k, 'z', X + 1.73, 4.85, Z - 3.6, Z + 1.7, YEL, STEEL2);
+  bars(k, 'z', X - 1.73, 4.85, Z - 3.6, Z - 1.55, YEL, STEEL2);
+  bars(k, 'x', Z - 3.53, 4.85, X - 1.8, X + 0.25, YEL, STEEL2);
+  bars(k, 'x', Z + 1.63, 4.85, X - 1.8, X + 1.8, YEL, STEEL2);
   // The cab, the winch behind it, and the jib out over the deck.
   k.off(1.4, 1, 1.4, RED, X - 0.95, 4.85, Z - 0.85);
   k.off(1.4, 1, 1.4, GLASS, X - 0.95, 5.85, Z - 0.85);
@@ -128,6 +131,8 @@ export function crane(k: Kit) {
   k.deco(1.6, 0.16, 1.6, CREAM, X - 0.95, 6.85, Z - 0.85);
   k.off(0.9, 0.9, 1, STEEL, X + 1, 4.85, Z - 0.9);
   hoop(k, 'z', 0.42, 1.1, INK, X + 1, 5.5, Z - 0.9);
+  k.off(1.5, 0.6, 1.32, STEEL2, X - 0.85, 4.85, Z + 0.86);
+  k.off(1.52, 0.24, 1.56, STEEL2, X + 1.03, 4.85, Z + 0.6);
   const foot: P3 = [X - 0.8, 5.4, Z + 0.9];
   const tip: P3 = [-3.5, 13.6, 9.3];
   const mast: P3 = [X + 1.1, 9.4, Z + 0.6];
@@ -146,7 +151,7 @@ export function crane(k: Kit) {
   }
   k.deco(0.5, 0.5, 0.5, RED, mast[0], mast[1] - 0.1, mast[2]);
   hoop(k, 'z', 0.4, 0.2, INK, tip[0], tip[1], tip[2]);
-  k.deco(0.26, 0.26, 0.26, '#ff4636', tip[0], tip[1] + 0.55, tip[2], { glow: true });
+  k.deco(0.26, 0.26, 0.26, '#ff4636', tip[0], tip[1] + 0.35, tip[2], { glow: true });
   // Something it has been holding up for years.
   k.moving({ kind: 'rock', x: tip[0], y: tip[1], z: tip[2], yaw: 0, axis: 'across', swing: 0.035, rate: 0.5 }, () => {
     k.deco(0.06, 6.8, 0.06, INK, tip[0], 6.8, tip[2]);
@@ -159,7 +164,7 @@ export function crane(k: Kit) {
       beam(k, [tip[0] + side * 0.7, 4.9, tip[2] - 0.7], [tip[0], 5.95, tip[2]], 0.04, 0.04, INK);
     }
   });
-  k.mark('loot', X + 0.9, 4.85, Z + 0.3);
+  k.mark('loot', X - 0.72, 4.85, Z - 2.57);
 }
 
 function tanks(k: Kit) {
@@ -187,9 +192,13 @@ function tanks(k: Kit) {
   bars(k, 'x', -2.27, 5.15, TANKS + 0.65, TANKS + 1.2, YEL, STEEL2);
   k.ladder(TANKS, -2.2, 0, 5.15, 's', YEL);
   for (const Z of [-8.9, -6.2, -3.5]) valve(k, TANKS + 0.6, 5.15, Z);
-  k.mark('loot', TANKS, 5.15, -9.2);
+  k.mark('loot', TANKS - 0.32, 5.15, -9);
   pipe(k, [TANKS - 1.6, 0.35, -10.4], [TANKS - 1.6, 0.35, -1], 0.16, RED);
   pipe(k, [TANKS - 1.6, 0.35, -1], [TANKS - 1.6, 1.8, -1], 0.16, RED);
+  for (const z of [-8.9, -6.2, -3.5]) {
+    k.deco(0.52, 0.21, 0.28, STEEL, TANKS - 1.6, 0, z);
+    k.deco(0.64, 0.2, 0.2, RED, TANKS - 1.3, 0.25, z);
+  }
   valve(k, TANKS - 1.6, 0.5, -2.2, YEL);
 }
 
@@ -268,15 +277,16 @@ export function stores(k: Kit) {
     k.off(0.72, 1, 0.72, [TEAL, RED, OCHRE, TEAL, RED][i], a, 0, b);
     for (const h of [0.3, 0.64]) k.deco(0.78, 0.07, 0.78, INK, a, h, b);
   }
-  k.crate(12.6, 1.2, 1.4, 0);
-  k.crate(12.4, 2.7, 1.1, 0);
+  // Keep a straight run between the ladders on the tanks and the crane.
+  k.crate(10.6, 1.2, 1.4, 0);
+  k.crate(10.4, 2.7, 1.1, 0);
   k.crate(-0.6, -10.6, 1.3, 0);
   k.crate(0.9, -10.8, 1, 0);
   disc(k, 'deco', 0.7, 0.3, '#d6b475', 3.2, 0, -10.6);
   disc(k, 'deco', 0.36, 0.34, '#a8844a', 3.2, 0, -10.6);
   bunting(k, [-4.5, 5.4, 1.4], [1.1, 4.1, 1], 0.5);
-  bunting(k, [9, 4, 1], [10.4, 4.6, 6.4], 0.4);
+  bunting(k, [9, 4, 1], [10.4, 4.6, 4.45], 0.4);
   flare(k);
-  k.bracket(1.4, 2.2, 0.98, 's');
-  k.bracket(8.6, 2.2, 0.98, 's');
+  k.bracket(1.4, 2.2, 0.87, 's');
+  k.bracket(8.6, 2.2, 0.87, 's');
 }

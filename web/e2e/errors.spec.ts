@@ -11,7 +11,7 @@ const BREAK = `(() => {
   const C = CanvasRenderingContext2D.prototype, parse = JSON.parse;
   wrap(document, 'querySelector', ([q]) => { if (q.startsWith('#stage :is(.loading')) trip('menu'); });
   wrap(C, 'setTransform', (_, g) => { if (g.canvas.closest?.('#howto')) trip('pictures'); });
-  wrap(C, 'setLineDash', ([dash], g) => { if (!dash.length || !g.canvas.closest?.('#stage')) return; trip('frame'); window.drawings++; }); // once a frame, at the map's edge
+  wrap(C, 'clearRect', (_, g) => { if (!g.canvas.closest?.('#stage')) return; trip('frame'); window.drawings++; }); // once a frame, as it begins
   wrap(WebSocket.prototype, 'send', ([m]) => { if (parse(m).t === 'input') trip('tick'); });
   // A view that throws when read, whole or as a change. What comes after a broken one can't be built on it, so the change after
   // it is made to look out of step, and the page asks for everything again.

@@ -22,7 +22,7 @@ export function statue(k: Kit, x: number, y: number, z: number, h: number, seed:
   k.deco(1 * u, 0.7 * u, 0.62 * u, c, x, y + 1.6 * u, z);
   k.deco(1.06 * u, 0.2 * u, 0.2 * u, c2, x, y + 1.9 * u, z + s * 0.28 * u, { rz: 0.5 });
   if (of !== 2) {
-    k.deco(0.46 * u, 0.5 * u, 0.46 * u, c, x, y + 2.36 * u, z);
+    k.deco(0.46 * u, 0.56 * u, 0.46 * u, c, x, y + 2.3 * u, z);
     k.deco(0.54 * u, 0.16 * u, 0.54 * u, of ? GILT : c2, x, y + 2.74 * u, z);
     k.deco(0.12 * u, 0.16 * u, 0.1 * u, c2, x, y + 2.5 * u, z + s * 0.26 * u);
   } else {

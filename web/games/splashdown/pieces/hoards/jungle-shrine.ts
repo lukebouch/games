@@ -222,11 +222,10 @@ function jungleFloor(k: Kit) {
     for (let j = 0; j < 3; j++)
       k.deco(0.14, 0.7, 0.05, MOSS[j], x, 0, z, { ry: angle + j * 1.05, rz: 0.5, breeze: [0, 0.6] });
   }
-  k.lamp(-1.7, FLOOR + 0.55, -2.9, 5);
-  k.lamp(1.7, FLOOR + 0.55, -2.9, 5);
   for (const side of both) {
+    k.lamp(side * 1.7, FLOOR + 0.5, -2.9, 5);
     k.off(0.5, 0.5, 0.5, STONES[2], side * 1.7, FLOOR, -2.9);
-    k.deco(0.24, 0.2, 0.24, '#ff9a3c', side * 1.7, FLOOR + 0.72, -2.9, { glow: true, emit: 'embers' });
+    k.deco(0.24, 0.2, 0.24, '#ff9a3c', side * 1.7, FLOOR + 0.7, -2.9, { glow: true, emit: 'embers' });
   }
 }
 

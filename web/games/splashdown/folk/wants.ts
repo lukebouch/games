@@ -28,10 +28,13 @@ export function offers(village: Village, f: Folk, likely = 0.62) {
   }
   f.offer = { favour: SWAPS, kind, at: f.home.work, on: -1, has: 0 };
 }
-/** Something for each of them to begin with. Somebody always has something they would like done. */
-export function firstOffers(village: Village) {
+/** Something for each of them to begin with, a step for each. Somebody always has something they would like done. */
+export function* firstOffers(village: Village): Generator<void> {
   const { all } = village;
-  for (const f of all) offers(village, f);
+  for (const f of all) {
+    offers(village, f);
+    yield;
+  }
   for (const f of all) {
     if (!all.some(o => o.offer && o.offer.favour !== SWAPS)) offers(village, f, 1);
   }

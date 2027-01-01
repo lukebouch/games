@@ -5,6 +5,7 @@ import type { Room } from './tags.ts';
 /** What words in the world keep clear of. */
 const PANELS = [
   '.hd-line',
+  '.hd-race .hd-cloth',
   '.hd-board .hd-cloth',
   '.hd-rows em',
   '.hd-fuel',

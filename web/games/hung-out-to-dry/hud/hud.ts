@@ -1,11 +1,11 @@
 // What is written and drawn over the game. It only says what it is told, and keeps nothing about the match.
 import * as rules from '../rules.ts';
 import type { Steer } from '../flying/steer.ts';
-import { board, result } from './board.ts';
+import { board, result, raceCard } from './board.ts';
 import { gauges, lineBox } from './gauges.ts';
 import { Hints } from './hints.ts';
 import { Layout } from './layout.ts';
-import { LEARNING, RULE, flown } from './lesson.ts';
+import { LEARNING, RACE, RULE, flown } from './lesson.ts';
 import { menuButton } from './menu.ts';
 import { Signs, type Seen } from './signs.ts';
 import { replaying } from '../../../shared/client/replay.ts';
@@ -45,6 +45,7 @@ export class Hud {
   private layout: Layout;
   private signs: Signs;
   private line: ReturnType<typeof lineBox>;
+  private card?: ReturnType<typeof raceCard>;
   private standing: ReturnType<typeof board>;
   private gauges: ReturnType<typeof gauges>;
   private final: ReturnType<typeof result>;
@@ -84,12 +85,14 @@ export class Hud {
     this.signs = new Signs(under, ctx, about, this.learning);
     this.line = lineBox(root, signal);
     this.standing = board(root, ctx, about.who);
-    this.gauges = gauges(root, signal);
+    const racing = ctx.settings.mode === rules.RALLY;
+    if (racing) this.card = raceCard(root, signal);
+    this.gauges = gauges(root, signal, racing);
     this.final = result(ctx, about.who);
     word.role = 'status';
     back.hidden = cross.hidden = middle.hidden = ask.hidden = true;
     root.append(word, back, middle, cross, ask);
-    this.hints = new Hints(root, signal, about.steer);
+    this.hints = new Hints(root, signal, about.steer, racing);
     this.intro = introduction(ctx, this.learning);
     menuButton(stage, signal);
   }
@@ -139,12 +142,12 @@ export class Hud {
     if (up) {
       // The same on the buttons under a thumb.
       steer.mark('boost', Math.round(up.fuel * 50) / 50, up.dry);
-      steer.mark('fire', own.pins + Math.round(own.pinIn * 10) / 10, !own.pins);
+      if (!snap.rally) steer.mark('fire', own.pins + Math.round(own.pinIn * 10) / 10, !own.pins);
       steer.mark('roll', Math.round((1 - up.roll / 1.5) * 25) / 25, up.roll > 0);
       if (snap.phase === 'play') this.hints.flew(up, own, dt);
       this.fuel = up.fuel;
     }
-    this.hints.show(this.learning && !!up && device() !== 'touch');
+    this.hints.show((this.learning || !!snap.rally) && !!up && device() !== 'touch');
   }
   /** The crosshair, where the mouse steers. */
   private aim(width: number, height: number, down: boolean) {
@@ -163,14 +166,15 @@ export class Hud {
   view(view: rules.View, watching: Watching) {
     const { ctx, layout } = this;
     const over = view.phase === 'over';
-    if (!this.counted && view.phase === 'play') {
+    if (!view.rally && !this.counted && view.phase === 'play') {
       this.counted = true;
       flown.set(Math.min(99, flown.get() + 1));
     }
     const id = ctx.spectating ? watching.id : ctx.myId;
     const theirs = over ? undefined : view.players.find(p => p.id === id);
     this.standing.show(view, layout.rows, performance.now() < this.gainTill ? this.gained : 0);
-    this.line.show(theirs ?? null, {
+    this.card?.show(view, theirs);
+    this.line.show(view.rally ? null : (theirs ?? null), {
       dye: i => this.about.worn(id, i, +theirs!.kinds[i]),
       span: layout.span,
       on: layout.on,
@@ -199,7 +203,9 @@ export class Hud {
         id: p.id,
         name: this.about.who(p.id),
         color: rules.colorOf(p),
-        stat: `${p.score} points · ${p.kinds.length} in tow`,
+        stat: p.rally
+          ? `${p.score} ${p.score === 1 ? 'gate' : 'gates'}`
+          : `${p.score} points · ${p.kinds.length} in tow`,
       })),
     });
   }
@@ -217,8 +223,10 @@ export class Hud {
 }
 
 /** Which team you are on and what it is all about, over the count to the start. */
-function introduction({ stage, signal, spectating }: Ctx, learning: boolean) {
-  const rule = learning || spectating;
+function introduction({ stage, signal, spectating, settings }: Ctx, learning: boolean) {
+  const racing = settings.mode === rules.RALLY;
+  const rule = racing || learning || spectating;
+  const lesson = racing ? RACE : RULE;
   return mount<{ left: number; team: number }>(
     stage,
     signal,
@@ -226,8 +234,8 @@ function introduction({ stage, signal, spectating }: Ctx, learning: boolean) {
       rule || team >= 0
         ? Intro({
             over: team >= 0 ? `You are on the ${rules.TEAM_NAMES[team]} team` : undefined,
-            name: rule ? RULE.name : '',
-            tip: learning && !spectating ? RULE.tip : '',
+            name: rule ? lesson.name : '',
+            tip: (learning || racing) && !spectating ? lesson.tip : '',
           })
         : null,
       Countdown({ left, from: 3 }),

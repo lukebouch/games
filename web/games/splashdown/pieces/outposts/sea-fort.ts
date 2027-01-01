@@ -3,6 +3,7 @@ import { C, door, FLOOR, hash, type Kit, type Opening, type Side, win } from '..
 import { both } from '../../../../engine/pieces/parts.ts';
 import { colour } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { bands } from '../supports.ts';
 import { IRON, ivy, MOSS, OLD, weathered } from './stone.ts';
 
 const cannon = (k: Kit, x: number, y: number, z: number, s = -1) => {
@@ -30,13 +31,16 @@ const VAULTS = VAULTS_TO - VAULTS_FROM;
 
 /** A tower, with a way in from the yard, onto the wall walks and up to its roof. */
 function tower(k: Kit, x: number, z: number, down: Side, walk: Side[]) {
+  // The walks hug the outside edge of each tower. The vaults span its full width.
+  const landing = (side: Side) => (side === 's' || side === 'n' ? Math.sign(x) * 1.25 : z > 0 ? 1.25 : 0);
   const up = Object.fromEntries(
     (['n', 's', 'e', 'w'] as const).map(side => [
       side,
-      walk.includes(side) ? [door(0, 1.6, 2.3)] : [[0, 0.7, 0.9, 2.2] as Opening],
+      walk.includes(side) ? [door(landing(side), 1.6, 2.3)] : [[0, 0.7, 0.9, 2.2] as Opening],
     ]),
   );
-  const wayIn = (s: Side): Opening[] => (s === down ? [door(0, 1.6, 2.3)] : []);
+  // The south tower opens beside the gate wall. The north pair open into the gun vaults.
+  const wayIn = (s: Side): Opening[] => (s === down ? [door(z > 0 ? -1.4 : 0, 1.6, 2.3)] : []);
   k.house(x, z, TOWER, TOWER, {
     fl: 2,
     r: 'flat',
@@ -66,8 +70,14 @@ function tower(k: Kit, x: number, z: number, down: Side, walk: Side[]) {
         );
     }
   }
-  k.deco(TOWER + 0.5, 0.4, TOWER + 0.5, STONE_DARK, x, 5.4, z);
-  k.deco(TOWER + 0.5, 0.6, TOWER + 0.5, STONE_DARK, x, -0.1, z);
+  // Only face the outside. A full slab here hides the floor and cuts through the stairs to the roof.
+  for (const side of both) {
+    const trim = bands(k, 'z', x + side * (TOWER / 2 + 0.1), 0, z, TOWER - 0.1, wayIn(side > 0 ? 'e' : 'w'));
+    trim(-0.1, 0.6, 0.3, STONE_DARK);
+    trim(5.4, 0.4, 0.3, STONE_DARK);
+    k.deco(TOWER + 0.5, 0.6, 0.3, STONE_DARK, x, -0.1, z + side * (TOWER / 2 + 0.1));
+    k.deco(TOWER + 0.5, 0.4, 0.3, STONE_DARK, x, 5.4, z + side * (TOWER / 2 + 0.1));
+  }
   for (const side of both) {
     k.merlons('x', x, z + side * (TOWER / 2 - 0.1), TOWER + 0.2, 6.9, STONE_DARK, [], 0.5, 0.9, 1.75, 0.7);
     k.merlons('z', x + side * (TOWER / 2 - 0.1), z, TOWER - 1.2, 6.9, STONE_DARK, [], 0.5, 0.9, 1.75, 0.7);
@@ -110,8 +120,8 @@ function gunVaults(k: Kit) {
       [0, 0.6, 1.2, 2],
       [6.5, 1.8, 0, 2.3],
     ],
-    e: [],
-    w: [],
+    e: [door(0, 1.6, 2.3)],
+    w: [door(0, 1.6, 2.3)],
   });
   for (const x of [-3.6, 3.6]) k.wall('z', x, -TOWER_Z - 1.2, 2.4, 2.7, [], STONE_DARK);
   k.merlons('x', 0, -HALF_DEEP + 0.15, VAULTS, 3.9, STONE_DARK, [], 0.5, 1.2, 4.2, 0.8);
@@ -159,9 +169,14 @@ function fallenTower(k: Kit) {
 }
 
 function oldWalls(k: Kit) {
-  weathered(k, 's', HALF_DEEP + 0.02, -HALF_WIDE + 0.5, -3.6, 0.3, 2.9, 1);
+  // The walkways are inset 40 cm from the tower faces.
+  const end = HALF_DEEP - TOWER;
+  weathered(k, 's', HALF_DEEP + 0.02, -HALF_WIDE, VAULTS_FROM, 0.3, 2.9, 1);
+  weathered(k, 's', HALF_DEEP - 0.38, VAULTS_FROM, -3.6, 0.3, 2.9, 6);
   weathered(k, 's', HALF_DEEP - 0.38, 3.6, 8.8, 0.3, 2.9, 2);
-  weathered(k, 'w', HALF_WIDE + 0.02, -HALF_DEEP, HALF_DEEP, 0.4, 2.9, 3);
+  weathered(k, 'w', HALF_WIDE + 0.02, -HALF_DEEP, -end, 0.4, 2.9, 3);
+  weathered(k, 'w', HALF_WIDE - 0.38, -end, end, 0.4, 2.9, 7);
+  weathered(k, 'w', HALF_WIDE + 0.02, end, HALF_DEEP, 0.4, 2.9, 8);
   weathered(
     k,
     'n',
@@ -175,21 +190,23 @@ function oldWalls(k: Kit) {
     0.3,
     (u, y) => (Math.abs((Math.abs(u) % 4.2) - (Math.abs(u) > 10.5 ? 9 : 0)) < 1.3 && y > 0.5) || y > 2.3,
   );
-  weathered(k, 'e', HALF_WIDE + 0.02, -HALF_DEEP, 1.8, 0.4, 2.9, 5);
+  weathered(k, 'e', HALF_WIDE + 0.02, -HALF_DEEP, -end, 0.4, 2.9, 5);
+  weathered(k, 'e', HALF_WIDE - 0.38, -end, 1.8, 0.4, 2.9, 9);
   ivy(k, 'w', HALF_WIDE - 0.4, -2, 7, 3.4, 2.8, 1);
   ivy(k, 's', HALF_DEEP - 0.4, -7, 4, 3.4, 2.6, 2);
   ivy(k, 'n', HALF_DEEP, 12.5, 3, 5.5, 4, 3);
-  ivy(k, 's', HALF_DEEP - 11.1, 9, 3, 2.9, 2, 4);
 }
 
 /** The yard: a well house, the powder store and what the garrison left. */
 function fortYard(k: Kit) {
   k.house(7.5, 4.5, 6, 5, { c: '#c9bfa8', rc: '#8a4a35', n: [door(0.8)], s: [win(0)], e: [], w: [door(0.6)] });
+  ivy(k, 's', 7, 9, 2, 2.9, 2, 4);
   k.off(2.2, 0.9, 2.2, STONE_DARK, -4, 0, 3);
   k.deco(1.5, 0.04, 1.5, '#28465a', -4, 0.89, 3);
   for (const side of both) k.off(0.2, 2.3, 0.2, '#6b4a30', -4 + side * 0.95, 0.9, 3);
   k.off(2.6, 0.25, 1.9, '#8a4a35', -4, 3.2, 3);
   k.deco(1.9, 0.18, 0.18, '#6b4a30', -4, 2.7, 3);
+  k.deco(0.055, 0.85, 0.055, '#ddbf8f', -4, 1.88, 3);
   k.deco(0.4, 0.4, 0.4, '#a5733f', -4, 1.5, 3);
   k.crate(-10, 6.5);
   k.crate(-9.4, 8.2, 1.1);
@@ -227,7 +244,7 @@ piece('Landmarks', 'ground', 'Sea fort', { flag: colour('#d8432e') }, (k, { flag
   fortYard(k);
   k.deco(0.2, 5, 0.2, C.dark, -TOWER_X, 6, -TOWER_Z);
   for (let i = 0; i < 4; i++)
-    k.deco(0.62, 1.2 - i * 0.16, 0.06, flag, -TOWER_X + 0.42 + i * 0.6, 9.6 + i * 0.08, -TOWER_Z, {
+    k.deco(0.62, 1.2 - i * 0.16, 0.06, flag, -TOWER_X + 0.37 + i * 0.6, 9.6 + i * 0.08, -TOWER_Z, {
       breeze: 0.2 + i * 0.25,
     });
   k.lamps.push(

@@ -61,7 +61,7 @@ function mess(k: Kit) {
   k.off(2, 0.9, 0.7, '#8a5b36', HOUSE_X + 2.9, 0, -8);
   k.deco(0.5, 0.2, 0.3, RED, HOUSE_X + 2.6, 0.9, -8);
   k.mark('loot', HOUSE_X - 1, 0, -8.6);
-  k.mark('loot', HOUSE_X + 0.6, 0, 0.7);
+  k.mark('loot', HOUSE_X, 0, 0.3);
   k.lamp(HOUSE_X, 2.6, -1.5);
   k.lamp(HOUSE_X, 2.6, -9);
   k.lamp(HOUSE_X, 5.5, -9);
@@ -86,8 +86,8 @@ function controlRoom(k: Kit) {
   k.off(6, 0.85, 0.8, STEEL2, HOUSE_X, 3, 0.55);
   k.deco(6.1, 0.08, 0.9, INK, HOUSE_X, 3.85, 0.55);
   for (let i = 0; i < 6; i++) {
-    k.deco(0.8, 0.5, 0.08, INK, HOUSE_X - 2.5 + i, 3.95, 0.8, { rx: -0.25 });
-    k.deco(0.68, 0.38, 0.06, ['#3ad0a0', '#ffb648', '#58b8ff'][i % 3], HOUSE_X - 2.5 + i, 4.01, 0.75, {
+    k.deco(0.8, 0.5, 0.08, INK, HOUSE_X - 2.5 + i, 3.92, 0.8, { rx: -0.25 });
+    k.deco(0.68, 0.38, 0.06, ['#3ad0a0', '#ffb648', '#58b8ff'][i % 3], HOUSE_X - 2.5 + i, 3.98, 0.75, {
       rx: -0.25,
       glow: true,
     });
@@ -157,7 +157,7 @@ function windSockAndMast(k: Kit, top: number) {
       0.5 - i * 0.08,
       0.5 - i * 0.08,
       i % 2 ? CREAM : ORANGE,
-      HOUSE_X - HOUSE_WIDE / 2 + 0.65 + i * 0.5,
+      HOUSE_X - HOUSE_WIDE / 2 + 0.58 + i * 0.5,
       top + 2.5 - i * 0.06,
       HOUSE_SOUTH - 0.3,
       { breeze: 0.3 + i * 0.2 },

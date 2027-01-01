@@ -37,7 +37,7 @@ services:
       - ./releases:/app/releases:ro
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    # Each big Paintball map's robot navigation keeps ~90 MB and needs ~200 MB while built, and several rooms can be on big maps at once.
+    # What robots know of a big map keeps up to 43 MB in each thread and needs up to ~110 MB while built, and several rooms can be on big maps at once.
     mem_limit: "${GAME_MEMORY:-4g}"
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]

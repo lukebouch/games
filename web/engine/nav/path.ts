@@ -1,5 +1,5 @@
 // The quickest way between two places, as somebody would walk it.
-import { drain, type Nav, type Spot } from './graph.ts';
+import { drain, type Nav } from './graph.ts';
 import { Coarse } from './coarse.ts';
 import { REGION_MIN_NODES } from './regions.ts';
 import { scratch, Search, type Circle, type Goal, type Scratch, type Way } from './search.ts';
@@ -36,10 +36,10 @@ export function* pathSteps(
   if (from === to) return [];
   const search = new Search(n, s, side, most, keep);
   const ways: Way[] = [];
-  const dx = n.x[from] - n.x[to];
-  const dz = n.z[from] - n.z[to];
+  const dx = n.x(from) - n.x(to);
+  const dz = n.z(from) - n.z(to);
   const far = Math.sqrt(dx * dx + dz * dz) >= NEARBY || keep !== null;
-  if (far && n.x.length >= REGION_MIN_NODES && most >= 500) {
+  if (far && n.count >= REGION_MIN_NODES && most >= 500) {
     const coarse = yield* Coarse.of(search);
     const { regionOf } = coarse.regions;
     if (coarse.isShut(regionOf[to])) return null;
@@ -51,8 +51,7 @@ export function* pathSteps(
   if ((yield* search.run(from, exactly(n, to), ways)) < 0) return null;
   return yield* straighten(n, from, ways, search.shut, search.snug);
 }
-const exactly = (n: Nav, node: number): Goal => ({ node, x: n.x[node], z: n.z[node] });
-const spot = (n: Nav, node: number): Spot => ({ x: n.x[node], y: n.y[node], z: n.z[node] });
+const exactly = (n: Nav, node: number): Goal => ({ node, x: n.x(node), z: n.z(node) });
 
 /**
  * A long way across a large map: first the best route through its regions, then along it, straight over open dry ground
@@ -112,15 +111,15 @@ class LongWay {
     const { search, node } = this;
     const { n } = search;
     if (!search.isOpen(node)) return false;
-    const here = spot(n, node);
+    const here = n.at(node);
     const inside = search.isKeptIn(node);
     for (let along = Math.min(this.along + GLIDE_AHEAD, this.route.length - 1); along > this.along; along--) {
       const next = this.stop(along);
       if (next === node || !search.isOpen(next) || (inside && !search.isKeptIn(next))) continue;
-      const dx = n.x[next] - here.x;
-      const dz = n.z[next] - here.z;
+      const dx = n.x(next) - here.x;
+      const dz = n.z(next) - here.z;
       if (dx * dx + dz * dz > GLIDE_FAR * GLIDE_FAR) continue;
-      const there = spot(n, next);
+      const there = n.at(next);
       if (!straight(n, here, there, search.shut, search.snug, true)) continue;
       this.ways.push({ ...there, by: 'walk', low: false, ladder: null });
       this.node = next;

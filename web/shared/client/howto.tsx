@@ -3,13 +3,15 @@ import { render } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Settings } from '../protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
-import { onDevice } from '../../kit/input/device.ts';
-import { fit } from './draw.ts';
+import { device, onDevice } from '../../kit/input/device.ts';
+import { fit, sizeOf } from './draw.ts';
 import type { ClientGame } from './game.ts';
 import { showLoading, type Part } from './load.ts';
 import { kit, type Kit, type Picture, type Lessons, type Step, type Tutorial } from './tutorial.ts';
 
-const showing = new Map<Element, { g: CanvasRenderingContext2D; picture: Picture; kit: Kit }>();
+/** `stood` is what it was last drawn for (`standing`), if it stands still. */
+type Shown = { g: CanvasRenderingContext2D; picture: Picture; kit: Kit; stood?: string };
+const showing = new Map<Element, Shown>();
 const all = new Map<Element, Picture>();
 let shown = () => {};
 /** Runs when a picture comes on screen. */
@@ -30,13 +32,28 @@ const watch = new IntersectionObserver(list => {
   }
   if (picturing()) shown();
 });
-/** Draws the pictures that are on screen. Call once a frame. */
+/** Goes up when what was drawn may be wrong or gone: a font arrived, the canvas was lost, or the tab was away. */
+let stale = 0;
+const spoil = () => void stale++;
+document.fonts.addEventListener('loadingdone', spoil);
+document.addEventListener('contextrestored', spoil, true); // it doesn't bubble
+document.addEventListener('visibilitychange', spoil);
+/** Everything that changes how a picture that stands still looks. Some name keys of the device in use. */
+function standing({ canvas }: CanvasRenderingContext2D) {
+  const { w, h } = sizeOf(canvas);
+  return [w, h, device(), stale].join();
+}
+/** Draws the pictures that are on screen. Call once a frame: one that stands still is only drawn when it has to be. */
 export function drawPictures(now: number) {
-  for (const [cv, { g, picture, kit }] of showing) {
+  for (const [cv, shown] of showing) {
+    const { g, picture, kit } = shown;
     if (!cv.isConnected) {
       showing.delete(cv);
       continue;
     }
+    const stands = still() ? standing(g) : undefined;
+    if (stands && stands === shown.stood) continue;
+    shown.stood = stands;
     const { w } = fit(g);
     const [x, y, wide] = picture.view;
     const k = w / wide;

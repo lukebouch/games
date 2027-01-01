@@ -218,17 +218,20 @@ export function shell(k: Kit, { x, z, g, r }: Place, c: Pair) {
 }
 
 export const tuft = (k: Kit, { x, z, g, s, r }: Place, cs: readonly string[]) => {
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < 6; i++) {
+    const X = x + 0.5 * (r(i + 12) - 0.5);
+    const Z = z + 0.5 * (r(i + 19) - 0.5);
     k.deco(
       0.11,
       s * (0.4 + 0.5 * r(i + 5)),
       0.04,
       cs[i % cs.length],
-      x + 0.5 * (r(i + 12) - 0.5),
-      g - 0.08,
-      z + 0.5 * (r(i + 19) - 0.5),
+      X,
+      Math.min(g, k.surface(X, Z, 'point')) - 0.08,
+      Z,
       { ry: i, rz: 0.5 * (r(i + 26) - 0.5), breeze: [0, 1] },
     );
+  }
 };
 
 /** A lump of rock whose top is crusted with colour. Solid. */

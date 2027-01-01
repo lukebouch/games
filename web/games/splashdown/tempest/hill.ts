@@ -1,5 +1,6 @@
 // The mountains as a slide of snow meets them, and the faces on them that hold fresh snow which could come down. All of
 // it follows from how the island lies, so the server and browsers find the same.
+import { finish } from '../../../kit/steps.ts';
 import type { World } from '../../../engine/world.ts';
 import { CELL } from './flow.ts';
 import { bareOf } from './great.ts';
@@ -45,30 +46,38 @@ export type Hill = {
 };
 
 const hills = new WeakMap<World['terrain'], Hill>();
-export function hillOf(at: World): Hill {
+export const hillOf = (at: World): Hill => finish(hillInSteps(at));
+/** The same, a little at a time. */
+export function* hillInSteps(at: World): Generator<void, Hill> {
   const w = bareOf(at);
   let h = hills.get(w.terrain);
-  if (!h) hills.set(w.terrain, (h = survey(w)));
+  if (!h) hills.set(w.terrain, (h = yield* survey(w)));
   return h;
 }
-function survey(w: World): Hill {
+/** Rows of cells between one step and the next. */
+const ROWS = 16;
+function* survey(w: World): Generator<void, Hill> {
   const nx = Math.floor(w.w / CELL);
   const nz = Math.floor(w.d / CELL);
-  const { bed, built } = bedOf(w, nx, nz);
-  const slopes = slopesOf(bed, nx, nz);
+  const { bed, built } = yield* bedOf(w, nx, nz);
+  yield;
+  const slopes = yield* slopesOf(bed, nx, nz);
+  yield;
   const fresh = new Float64Array(nx * nz);
   for (let c = 0; c < fresh.length; c++) {
     if (slopes.steep[c] > 0.25 && slopes.even[c] > 8 && !built[c]) fresh[c] = LIES;
   }
   const grid: Grid = { ...slopes, nx, nz, x0: -w.w / 2, z0: -w.d / 2, bed, built };
-  return { nx, nz, x0: grid.x0, z0: grid.z0, bed, fresh, built, faces: facesOf(grid) };
+  yield;
+  return { nx, nz, x0: grid.x0, z0: grid.z0, bed, fresh, built, faces: yield* facesOf(grid) };
 }
 
 /** How high each cell is, with whatever is built in it, and in which there is something. */
-function bedOf(w: World, nx: number, nz: number) {
+function* bedOf(w: World, nx: number, nz: number): Generator<void, Pick<Hill, 'bed' | 'built'>> {
   const bed = new Float64Array(nx * nz);
   const built = new Uint8Array(nx * nz);
   for (let k = 0; k < nz; k++) {
+    if (k % ROWS === 0) yield;
     for (let i = 0; i < nx; i++) {
       let ground = 0;
       let house = 0;
@@ -102,16 +111,18 @@ function topOver({ terrain: { h }, grid: { start, ids, b } }: World, c: number) 
   return top;
 }
 
+type Slopes = Record<'even' | 'east' | 'south' | 'steep', Float64Array>;
 /**
  * The hill with its bumps evened out, how fast it rises to the east and to the south, and how steep that is, except
  * right at the edge of the field, where that is all 0.
  */
-function slopesOf(bed: Float64Array, nx: number, nz: number) {
+function* slopesOf(bed: Float64Array, nx: number, nz: number): Generator<void, Slopes> {
   const even = new Float64Array(bed.length);
   const east = new Float64Array(bed.length);
   const south = new Float64Array(bed.length);
   const steep = new Float64Array(bed.length);
   for (let k = 1; k < nz - 1; k++) {
+    if (k % ROWS === 0) yield;
     for (let i = 1; i < nx - 1; i++) {
       let s = 0;
       for (let q = -1; q <= 1; q++) {
@@ -121,6 +132,7 @@ function slopesOf(bed: Float64Array, nx: number, nz: number) {
     }
   }
   for (let k = 3; k < nz - 3; k++) {
+    if (k % ROWS === 0) yield;
     for (let i = 3; i < nx - 3; i++) {
       const c = k * nx + i;
       const x = (east[c] = (even[c + 2] - even[c - 2]) / (4 * CELL));
@@ -131,16 +143,18 @@ function slopesOf(bed: Float64Array, nx: number, nz: number) {
   return { even, east, south, steep };
 }
 
-type Grid = Pick<Hill, 'nx' | 'nz' | 'x0' | 'z0' | 'bed' | 'built'> & ReturnType<typeof slopesOf>;
+type Grid = Pick<Hill, 'nx' | 'nz' | 'x0' | 'z0' | 'bed' | 'built'> & Slopes;
 
 /** The faces most worth watching, best first. */
-function facesOf(g: Grid): Face[] {
+function* facesOf(g: Grid): Generator<void, Face[]> {
   const found: (Face & { worth: number })[] = [];
+  let n = 0;
   for (let k = 8; k < g.nz - 8; k += 4) {
     for (let i = 8; i < g.nx - 8; i += 4) {
       const c = k * g.nx + i;
       if (!holds(g, c)) continue;
       const cells = joinedTo(g, c);
+      if (++n % 16 === 0) yield;
       if (cells.length < FEW) continue;
       const face = faceOf(g, cells);
       const { low, end } = runOut(g, face);

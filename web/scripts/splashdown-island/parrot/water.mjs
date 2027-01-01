@@ -30,6 +30,13 @@ function brim(g) {
     void x;
     void z;
   }
+  // Join the foot of the fall to the second pool. The pool's rounded bank alone stops short of the spray.
+  for (const [c, x, z] of cells([LIP.x - 4, LIP.z, LIP.x + 4, LIP.z + 9])) {
+    if (Math.abs(x - LIP.x) > 2 + (z - LIP.z) * 0.4) continue;
+    wet[c] = step(POOLS[1][3]);
+    Y[c] = Math.round(2 * (wet[c] - 0.9));
+    crag[c] = steep[c] = trail[c] = 0;
+  }
 }
 
 function stream(g) {

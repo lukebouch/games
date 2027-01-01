@@ -88,6 +88,29 @@ test('a sea arch can be swum through at every size', () => {
   }
 });
 
+test('the stones of a sea arch touch all the way from one foot to the other', () => {
+  for (const [w, h] of [
+    [6, 3],
+    [6, 11],
+    [14, 9],
+    [19, 7],
+    [24, 11],
+  ]) {
+    const k = new Kit({ name: 'Arch', w: 40, d: 40 });
+    k.placed(0, 0, 0, 0, () => pieceOf('sea-arch').build(k, { w, h }));
+    const stones = k.boxes.filter(b => !b.deco && !b.hide);
+    const connected = new Set(stones.filter(b => b.y0 <= 0 && b.x1 < 0));
+    for (const a of connected)
+      for (const b of stones)
+        if (a.x1 >= b.x0 && b.x1 >= a.x0 && a.y1 >= b.y0 && b.y1 >= a.y0 && a.z1 >= b.z0 && b.z1 >= a.z0)
+          connected.add(b);
+    assert.ok(
+      [...connected].some(b => b.y0 <= 0 && b.x0 > 0),
+      `${w} by ${h}`,
+    );
+  }
+});
+
 test("a whale's skull is open from its mouth to its ribs, which can be swum between", () => {
   for (const l of [14, 20, 30]) {
     const w = sea([{ p: 'whale-fall', set: { l } }]);

@@ -5,7 +5,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { buildLevel } from '../../games/splashdown/level.ts';
 import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
 import { unpack } from '../../games/splashdown/pieces/country.ts';
-import { fits } from '../../engine/body.ts';
+import { level as flat } from '../../games/splashdown/parklife/ground.ts';
+import { allSeasons, bareGround } from './bare.ts';
 import { onGreen } from './greens.ts';
 import { groundAt, lieAt, overlaps, waterAt } from '../../engine/world.ts';
 
@@ -21,6 +22,8 @@ const land = (x, z) =>
     ),
   ) / 2;
 const w = buildLevel(level);
+// Keep the ice and the holes around the floats on the same shoreline as the generated water.
+const lake = w.water.filter(q => !q.flow && Math.abs(q.y - 9.4) < 0.001);
 const n = buildNav(w);
 const { places, stops } = read('places.json');
 /** How far each place reaches, none into another, and how many things lie there. */
@@ -66,7 +69,8 @@ const STOP = {
   'Gun battery': [15, 4],
   'Mushroom Hollow': [18, 3],
   Swamp: [14, 3],
-  Saucer: [16, 3],
+  // The saucer has one small cabin around its glowing core.
+  Saucer: [16, 3, 2.5],
   'Ice cave': [22, 3],
   'Fall cave': 0,
   'Old workings': [20, 3],
@@ -132,11 +136,14 @@ const offLine = (x, y, z) =>
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
     return Math.hypot(ax + dx * t - x, az + dz * t - z) > 3 || Math.abs(y - ay) > 3;
   });
+const bare = bareGround(w, allSeasons(w));
 const clear = (x, y, z) =>
   apart(x, y, z) &&
   offLine(x, y, z) &&
   !overlaps(w, x - 0.62, y + 0.05, z - 0.62, x + 0.62, y + 1.8, z + 0.62) &&
-  fits(w, x, y + 0.01, z) &&
+  // A navigation node can stand on just the corner of a ledge. The whole pickup base needs a floor.
+  flat(w, { x, y, z }, 0.65) &&
+  bare({ x, y, z }, 0.65) &&
   [
     [-0.5, 0],
     [0.5, 0],
@@ -217,10 +224,10 @@ for (const p of PLACES) {
   say.push(`${p.name} ${got.length} of ${list.length}`);
 }
 for (const s of stops) {
-  const [r, m] = STOP[s.name] || [];
+  const [r, m, gap = 3.5] = STOP[s.name] || [];
   if (!m) continue;
   const list = cand.filter(c => within(s, r)(c) && !own(c));
-  const got = spread(list, m, 3.5);
+  const got = spread(list, m, gap);
   LOOT.push([s.name, got]);
   say.push(`${s.name} ${got.length} of ${list.length}`);
 }
@@ -269,6 +276,10 @@ writeFileSync(
   `// Where things are on the island, in metres: the places named on the map, and the spots where something to pick up can lie.
 export const PLACES: readonly { name: string; x: number; z: number; r: number; /** Out at sea, with nowhere to walk to. */ sea?: true }[] = [
 ${[...PLACES, ...places.filter(p => p.sea).map(p => ({ ...p, r: AT_SEA[p.name] }))].map(p => `  { name: '${p.name.replaceAll("'", "\\'")}', x: ${f(p.x)}, z: ${f(p.z)}, r: ${p.r}${p.sea ? ', sea: true' : ''} },`).join('\n')}
+];
+/** The still water that freezes on Mirror Lake. */
+export const LAKE: readonly (readonly [x0: number, z0: number, x1: number, z1: number])[] = [
+${lake.map(q => `  [${[q.x0, q.z0, q.x1, q.z1].join(', ')}],`).join('\n')}
 ];
 /** Those to walk to and from. */
 export const ASHORE = PLACES.filter(p => !p.sea);

@@ -24,19 +24,24 @@ export type Job = {
   country: ReturnType<typeof countryOf>;
 };
 
-/** The smallest power of two from `least` up that holds `vertices`, but no more than a million. */
+/**
+ * The smallest power of two from `least` up that holds `vertices`, but no more than 4 million. Room that is never used
+ * costs nothing, while a mesh that outgrows its room leaves it behind for the page to tidy up.
+ */
 export function roomFor(vertices: number, least: number) {
   let room = least;
-  while (room < vertices && room < 1 << 20) room <<= 1;
+  while (room < vertices && room < 1 << 22) room <<= 1;
   return room;
 }
 
-export function startJob(w: World, quick: boolean): Job {
+export function* startJob(w: World, quick: boolean): Generator<void, Job> {
   const quality = quick ? QUICK : FINE;
   const grid = gridOf(w);
   const detail = quick ? Uint8Array.from(w.boxes, detailOf) : new Uint8Array(w.boxes.length).fill(ALWAYS);
   const solids = new Solids(grid, trimGrid(w, grid.yBase, detail), w.boxes.length);
+  yield;
   const shader = new Shader(w, quality);
+  const shared = yield* sharedFaces(w, detail);
   const out = new MeshOut(roomFor(w.boxes.length * 12 + w.w * w.d, 1 << 15));
   return {
     w,
@@ -44,7 +49,7 @@ export function startJob(w: World, quick: boolean): Job {
     detail,
     solids,
     shader,
-    faces: new Faces(w, quality, solids, shader, sharedFaces(w, detail), out),
+    faces: new Faces(w, quality, solids, shader, shared, out),
     covered: coveredTo(w),
     country: countryOf(w),
   };

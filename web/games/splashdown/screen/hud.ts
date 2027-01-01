@@ -222,7 +222,7 @@ export class Hud {
       watch: this.panel<Watched & { turns: string | null }>('sd-watch', m =>
         watched(m, m.turns && drawTurns(m.turns, () => turn(0))),
       ),
-      end: this.panel<End>('sd-end', m => h(EndOf, { m, more: this.memento() })),
+      end: this.panel<End>('sd-end hud-podium', m => h(EndOf, { m, more: this.memento() })),
     };
     status.root.role = radio.root.role = 'status';
     feed.root.ariaLive = 'off';

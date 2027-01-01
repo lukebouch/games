@@ -153,7 +153,7 @@ function cloth() {
   return part;
 }
 /** The windsock and the pins. What is left of the boost flies straight out, and the rest hangs. */
-export function gauges(into: HTMLElement, signal: AbortSignal) {
+export function gauges(into: HTMLElement, signal: AbortSignal, racing: boolean) {
   const root = el('div', 'hd-fuel');
   root.hidden = true;
   into.append(root);
@@ -201,7 +201,7 @@ export function gauges(into: HTMLElement, signal: AbortSignal) {
     ) {
       if (root.hidden === !!me) root.hidden = !me;
       if (!me) return;
-      pins.show({ pins: own.pins, next: Math.round(own.pinIn * 10) / 10 });
+      if (!racing) pins.show({ pins: own.pins, next: Math.round(own.pinIn * 10) / 10 });
       sock.show({ dry: me.dry });
       flying = boosting && !still() ? 1 : flying * 0.9 > 0.05 ? flying * 0.9 : 0;
       const at = Math.round(me.fuel * 100);

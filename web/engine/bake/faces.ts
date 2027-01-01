@@ -13,6 +13,9 @@ import type { Solids } from './solids.ts';
 
 /** Edges go on this far into what they meet, to seal the crack. */
 const LAP = 0.0015;
+// On the islands the cliff bands and the stacked layers of rock meet on one plane. A whole millimetre
+// shows as a line of flickering pixels up close. Leave a sliver to cover rounding at T-junctions.
+const ISLAND_LAP = 0.00015;
 /** How far to either side of an edge to look for what it meets. */
 const BESIDE = 0.004;
 /** All four edges of a face, a bit each, as `emit` takes them. */
@@ -63,6 +66,7 @@ export class Faces {
   private readonly probe = [0.5, 0.5, 0.5];
   private readonly bounds = new Float64Array(6);
   private readonly cells = new FaceGrid();
+  private readonly overlap: number;
   private readonly w: World;
   private readonly quality: Quality;
   readonly solids: Solids;
@@ -71,6 +75,7 @@ export class Faces {
 
   constructor(w: World, quality: Quality, solids: Solids, shader: Shader, shared: SharedFaces, out: MeshOut) {
     this.w = w;
+    this.overlap = w.backdrop.land?.far ? ISLAND_LAP : LAP;
     this.quality = quality;
     this.solids = solids;
     this.shader = shader;
@@ -276,7 +281,7 @@ export class Faces {
         const b = (at[6 + k] - middle[k]) * sign;
         const end = middle[k] + (a > b ? a : b) * sign;
         if (!this.meets(f, k, end + sign * BESIDE)) continue;
-        for (let i = k; i < 12; i += 3) if ((at[i] - middle[k]) * sign > 0) at[i] = end + sign * LAP;
+        for (let i = k; i < 12; i += 3) if ((at[i] - middle[k]) * sign > 0) at[i] = end + sign * this.overlap;
       }
     }
   }

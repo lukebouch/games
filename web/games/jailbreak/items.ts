@@ -93,6 +93,13 @@ export function bestCard(inv: readonly Slot[]) {
  * `all` trades as many times as you can afford at once, for selling.
  */
 export type Offer = { give: [ItemId | '$', number]; get: [ItemId | '$', number]; all?: boolean };
+/** Shop buttons and receipts must agree on both sides of a sale, including any incomplete batch. */
+export function quote(o: Offer, have: number, pay: number) {
+  const batches = Math.floor(have / o.give[1]);
+  const times = o.all ? batches : Math.min(1, batches);
+  return { spend: times * o.give[1], receive: times * o.get[1] * (o.get[0] === '$' ? pay : 1) };
+}
+
 export const SHOPS: Record<NpcId, { hello: string; offers: Offer[] }> = {
   trader: {
     hello: 'I buy what you grow and dig. I sell pickaxes.',

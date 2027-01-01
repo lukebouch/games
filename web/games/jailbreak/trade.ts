@@ -11,6 +11,7 @@ import {
   has,
   item,
   readDeal,
+  quote,
   take,
   type ItemId,
   type Offer,
@@ -54,24 +55,27 @@ const name = (what: ItemId | '$', n: number) => {
   if (what === '$') return `$${n}`;
   return `${n > 1 ? `${n} ` : ''}${ITEMS[item(what)].name.toLowerCase()}`;
 };
-function trade(s: Seat, { give: [give, giveN], get: [get, getN], all }: Offer, pay: number): Answer {
+function trade(s: Seat, offer: Offer, pay: number): Answer {
+  const {
+    give: [give, giveN],
+    get: [get],
+  } = offer;
   const have = give === '$' ? s.money : count(s.inv, give);
   if (have < giveN) return no(`You need ${name(give, giveN)}.`);
-  const times = all ? Math.floor(have / giveN) : 1;
+  const { spend, receive } = quote(offer, have, pay);
   if (get !== '$' && ITEMS[item(get)].stack === 1 && owns(s, get)) return no(`You already have the ${name(get, 1)}.`);
   // Paying with an entire stack can make room for the purchase. Commit both changes together.
   const after = get === '$' ? s.inv : copyBag(s.inv);
-  if (give !== '$') take(after, give, giveN * times);
-  if (get !== '$' && add(after, get, getN * times)) return no('No room in your inventory.');
+  if (give !== '$') take(after, give, spend);
+  if (get !== '$' && add(after, get, receive)) return no('No room in your inventory.');
   s.inv = after;
-  if (give === '$') s.money -= giveN * times;
+  if (give === '$') s.money -= spend;
   if (get === '$') {
-    const earned = getN * times * pay;
-    s.money += earned;
-    return yes(`Sold ${name(give, giveN * times)} for $${earned}`);
+    s.money += receive;
+    return yes(`Sold ${name(give, spend)} for $${receive}`);
   }
   if (give === '$') return yes(`Bought the ${name(get, 1)}!`);
-  return yes(`Traded ${name(give, giveN * times)} for the ${name(get, 1)}!`);
+  return yes(`Traded ${name(give, spend)} for the ${name(get, 1)}!`);
 }
 const owns = (s: Seat, id: ItemId) => has(s.inv, id) || PIECES.some(([bit, piece]) => piece === id && s.worn & bit);
 

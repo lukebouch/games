@@ -6,6 +6,7 @@ import {
   HARVEST,
   HOTBAR,
   SHOPS,
+  quote,
   SMELT,
   add,
   count,
@@ -90,6 +91,29 @@ test('the hoe harvests ripe wheat, which grows back', () => {
   assert.equal(count(at(1).inv, 'seeds'), HARVEST.seeds);
   assert.ok(m.yard.crops[0] < 0.1);
 });
+test('the Trader pays exactly the preview on whole batches and keeps the remainder in the bag', () => {
+  for (const pay of [1, 2, 5, 10]) {
+    const { go, at, press, give } = setup(1, { pay });
+    go();
+    const trader = NPCS[npc('trader')];
+    const s = at(1);
+    Object.assign(s, { x: trader.x, y: trader.y + 2 });
+    for (const [i, o] of SHOPS.trader.offers.entries()) {
+      const [id, n] = o.give;
+      if (id === '$') continue;
+      assert.deepEqual(quote(o, n - 1, pay), { spend: 0, receive: 0 });
+      const have = n === 1 ? 132 : n * 2 + 8;
+      give(1, id, have);
+      const preview = quote(o, have, pay);
+      assert.equal(preview.spend, have - (have % n));
+      const before = s.money;
+      press(1, { deal: shopDeal(npc('trader'), i) });
+      assert.equal(s.money - before, preview.receive);
+      assert.equal(count(s.inv, id), have - preview.spend);
+    }
+  }
+});
+
 test('the Trader buys wheat 16 for $1, more with the Money setting, and sells pickaxes', () => {
   for (const pay of [1, 5]) {
     const { go, at, press, give } = setup(1, { pay });

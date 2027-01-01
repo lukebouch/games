@@ -4,6 +4,7 @@
 # its games carry on. Anything else, or anything it can't be sure of, replaces the server, with its page.
 # With --when-empty, it waits until no rooms are open before replacing the server, however long that takes.
 # --drain also waits, pausing new rooms after the build. Neither holds up new files for browsers.
+# With .env.edge beside compose.yaml, the page also goes on Cloudflare, just before the server shows it (docs/cloudflare.md).
 # --full replaces the server whatever changed. --rollback page or --rollback server goes back to the one before. --status only looks.
 set -uo pipefail
 
@@ -29,6 +30,7 @@ drain() {
 ended() {
   # Stopped before it was known to work.
   [ -z "$undo" ] || put_back
+  [ -z "$edge_undo" ] || edge_back
   [ -z "$candidate" ] || docker rm "$candidate" >/dev/null 2>&1
   # The image isn't live, so nothing that starts the server again by hand may pick it up.
   [ -z "$unused" ] || docker tag "$unused" "$image" 2>/dev/null
@@ -55,6 +57,7 @@ building() {
 # Releases: each version of the page, in releases/<build>-<server>, named after its files and the server they were made with.
 # releases/live/<server> says which one that server shows (web/shared/server/site.ts).
 root= common= releases= image= candidate= unused= undo= undo_was= now= previous= kept=
+edge_key= edge_version= edge_undo=
 ID='^[a-f0-9]{12}$'
 # One value of some JSON, or nothing.
 field() { jq -r --arg k "$2" '.[$k] // empty | tostring' <<<"$1" 2>/dev/null; }
@@ -115,6 +118,57 @@ showing() {
   done
   return 1
 }
+# Cloudflare's copy of the page, which visitors get when the Worker's route is on (web/edge). It always goes before the server's: a page
+# that is ahead of the server only has to wait for it, but one told of a newer build that isn't there yet would reload in vain.
+# .git/deployed-edge says what it shows: the build and the Worker's own code, then Cloudflare's id for that version.
+PUBLIC=https://games.lukebouch.com/
+edge_on() { [ -f "$root/.env.edge" ]; }
+in_edge() { local page=$1; shift; docker run --rm --env-file "$root/.env.edge" ${page:+-v "$releases/$page:/page:ro"} games-edge "$@"; }
+edge_shown() { cat "$common/deployed-edge" 2>/dev/null; }
+# Uploads a page, given its release, without showing it, so that there is little left to wait for later.
+edge_upload() {
+  local code
+  edge_version=
+  edge_on || return 0
+  [ -f "$releases/$1/release.json" ] || { echo "releases/$1 is gone." >&2; return 1; }
+  code=$(git rev-parse HEAD:web/edge) && docker build -q -t games-edge web/edge >/dev/null || return 1
+  edge_key="${1%%-*} $code"
+  [ -n "$full" ] || [ "$(edge_shown | cut -d' ' -f1,2)" != "$edge_key" ] || return 0
+  edge_version=$(in_edge "$1" upload /page | tail -1)
+  [[ $edge_version =~ ^[a-f0-9-]{36}$ ]] || { edge_version=; return 1; }
+}
+# Shows what was uploaded, and waits for visitors to get it.
+edge_show() {
+  local n got
+  [ -n "$edge_version" ] || return 0
+  edge_undo=$(edge_shown) edge_undo=${edge_undo:-none}
+  in_edge "" activate "$edge_version" || return 1
+  for n in {1..60}; do
+    got=$(curl -fsS -i --max-time 10 "$PUBLIC" 2>/dev/null)
+    if [ -n "$got" ] && ! grep -qi '^x-bonus-room-served: edge' <<<"$got"; then
+      echo "Cloudflare has the page, but visitors still get the server's: the Worker's route isn't on."
+      break
+    fi
+    grep -qF "content=\"${edge_key%% *}\"" <<<"$got" && break
+    [ "$n" -lt 60 ] || return 1
+    sleep 1
+  done
+  echo "$edge_key $edge_version" >"$common/deployed-edge"
+}
+# The server didn't follow, so Cloudflare goes back to what it showed.
+edge_back() {
+  local was=$edge_undo
+  edge_undo=
+  if [ "$was" != none ] && in_edge "" activate "${was##* }" >&2; then
+    echo "$was" >"$common/deployed-edge"
+    echo "Cloudflare shows the previous page again." >&2
+  else
+    # Nobody knows what it shows, so the next deploy puts its page there whatever it is. The way back stays.
+    if [ "$was" != none ]; then echo "unknown unknown ${was##* }" >"$common/deployed-edge"; fi
+    echo "Warning: couldn't put Cloudflare's page back. If visitors come through the Worker, take its route off (docs/cloudflare.md)." >&2
+  fi
+}
+
 # Makes a page live on the running server, disturbing nobody. Takes the server's name, the page's build, and the build shown now.
 show_page() {
   point "$1" "$2-$1" "$3-$1" || stop "couldn't write releases/live/$1."
@@ -183,6 +237,7 @@ look() {
   echo "Deployed: $(cat "$common/deployed" 2>/dev/null || echo unknown)"
   echo "Page:     ${server:+$(field "$status" build) }from $(cat "$common/deployed-page" 2>/dev/null || cat "$common/deployed" 2>/dev/null || echo unknown), before it $(field "$file" previous)"
   echo "Server:   ${server:-from before releases} from $(cat "$common/deployed-server" 2>/dev/null || cat "$common/deployed" 2>/dev/null || echo unknown)"
+  if edge_on; then echo "Edge:     $(edge_shown | cut -d' ' -f1 | grep . || echo nothing yet)"; fi
   echo "Open:     $(field "$status" rooms) room(s), $(field "$status" players) player(s)"
 }
 
@@ -247,17 +302,28 @@ go_back() {
     [ -n "$id" ] || stop "this server has only shown one page. To go back to the server before, with its page: --rollback server"
     [ -f "$releases/$id/index.html" ] || stop "the page before is gone."
     commit=$(cat "$releases/$id/commit" 2>/dev/null) subject="Back to the page before"
+    edge_upload "$id" && edge_show || stop "couldn't put the page on Cloudflare."
     show_page "$live_server" "${id%%-*}" "$live_build"
+    edge_undo=
     record page "${commit:-unknown}"
   else
     to=$(docker image inspect -f '{{.Id}}' "$previous" 2>/dev/null) || stop "there is no server to go back to."
     [ "$to" != "$old_image" ] || stop "the server before is the one that is running."
     commit=$(cat "$common/deployed-server-previous" 2>/dev/null || echo 0000000) subject="Back to the server before"
+    # It shows the page that was last live with it, or else its own.
+    if edge_on; then
+      candidate=$(docker create "$previous") || stop "can't look at the server before."
+      was=$(release_in "$candidate"); docker rm "$candidate" >/dev/null; candidate=
+      id=$(field "$(cat "$releases/live/$(field "$was" server)" 2>/dev/null)" release)
+      edge_upload "${id:-$(field "$was" build)-$(field "$was" server)}" || stop "couldn't put its page on Cloudflare."
+    fi
     [ -z "$when_empty" ] || wait_empty
+    edge_show || stop "Cloudflare didn't show its page."
+    [ -z "$draining" ] || drain renew >/dev/null
     unused=${kept:+$now}
     docker tag "$previous" "$image" || stop "couldn't choose the old image."
-    # It shows the page that was last live with it, or else its own.
     swap
+    edge_undo=
     was=$(cat "$common/deployed-server" 2>/dev/null)
     record server "$commit"; echo "$was" >"$common/deployed-server-previous"
     id=$(field "$(cat "$releases/live/$(field "$(status_of)" server)" 2>/dev/null)" release)
@@ -357,13 +423,23 @@ main() {
     server) echo "Replacing the server${because:+: $because}. The page stays the same." ;;
     both) echo "Replacing the server and the page together${because:+: $because}." ;;
   esac
+  if edge_on; then
+    [ -n "$new_server" ] || stop "the build doesn't say what it is, so it can't go on Cloudflare."
+    edge_upload "$new_build-$new_server" || stop "couldn't put the page on Cloudflare."
+  fi
   if [ "$what" = page ]; then
+    edge_show || stop "Cloudflare didn't show the new page."
     show_page "$live_server" "$new_build" "$live_build"
   elif [ "$what" != nothing ]; then
     [ -z "$when_empty" ] || wait_empty
+    edge_show || stop "Cloudflare didn't show the new page."
+    [ -z "$draining" ] || drain renew >/dev/null
     if [[ $new_build =~ $ID && $new_server =~ $ID ]]; then swap "$new_server" "$new_build"; else swap; fi
     [ -z "$replaced" ] || [ ! -f "$common/deployed-server" ] || cp "$common/deployed-server" "$common/deployed-server-previous"
+  else
+    edge_show || stop "Cloudflare didn't show the page."
   fi
+  edge_undo=
 
   # For anything that needs to know what's live, such as an automatic deploy.
   # The commit it built, not HEAD, which a pull can move while this runs.
@@ -372,7 +448,7 @@ main() {
   tidy "$new_server"
   tell live
   echo "Live: $(git log -1 --format='%h %s' "$commit")"
-  curl -fsS -o /dev/null --retry 3 --retry-all-errors --max-time 10 https://games.lukebouch.com/ ||
+  curl -fsS -o /dev/null --retry 3 --retry-all-errors --max-time 10 "$PUBLIC" ||
     echo "Warning: the container is healthy, but https://games.lukebouch.com isn't answering." >&2
   exit 0
 }

@@ -5,7 +5,7 @@ import { signedInAs } from './adminLogin.ts';
 import { Connection } from './connection.ts';
 import type { Directory } from './directory.ts';
 import { MOST } from './guest.ts';
-import { LIMITS, Window, visitor } from './limits.ts';
+import { LIMITS, Window, trespassing, visitor } from './limits.ts';
 import type { FromRooms, Link } from './link.ts';
 import { who, type Log } from './log.ts';
 import { Screens } from './screens.ts';
@@ -63,7 +63,7 @@ export class Connections {
       // Before ws looks at what is offered.
       if (!this.shrinks(req)) delete req.headers['sec-websocket-extensions'];
       const path = req.url?.split('?')[0];
-      return path === '/ws' || path === '/'; // Pages loaded before the switch reconnect at /.
+      return (path === '/ws' || path === '/') && !trespassing(req); // Pages loaded before the switch reconnect at /.
     };
     this.server.on('connection', (ws, req) => this.admit(ws, req));
   }

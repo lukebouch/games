@@ -10,6 +10,10 @@ services:
       TRUST_PROXY: "${TRUST_PROXY:-}"
       HOST_BIND: "${HOST_BIND:-127.0.0.1}"
       TUNNEL_HOST: games.lukebouch.com
+      # The tunnel's other hostname, which only the Cloudflare Worker may use (docs/cloudflare.md). It proves itself with
+      # EDGE_SECRET, from .env. Without one, that hostname answers nobody.
+      ORIGIN_HOST: games-origin.lukebouch.com
+      EDGE_SECRET: "${EDGE_SECRET:-}"
       LOG_DIR: /app/logs
       RELEASES_DIR: /app/releases
       # The password for /admin, from .env beside this file. Without one there is no admin page.

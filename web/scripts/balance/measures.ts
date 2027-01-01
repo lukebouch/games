@@ -61,7 +61,11 @@ export const MEASURES: Record<string, (p: Played) => Measures> = {
 
   'night-shift': ({ journal }) => ({
     rates: { 'guard win': journal.end?.winner === 'guard' },
-    metrics: { delivered: journal.of('delivered').length, catches: journal.of('caught').length },
+    metrics: {
+      raccoons: journal.seats.length,
+      delivered: journal.of('delivered').length,
+      catches: journal.of('caught').length,
+    },
   }),
 
   'hung-out-to-dry'({ journal, settings }) {

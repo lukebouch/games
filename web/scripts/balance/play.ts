@@ -44,7 +44,7 @@ export async function play({ game, seed, players, seconds, set }: Scenario) {
   );
   if (game === 'night-shift') {
     const m = t.m as NightMatch;
-    t.leave(m.guard.id);
+    if (m.guard.id) t.leave(m.guard.id);
     const thieves = m.thieves.filter(q => !isRobot(q.id)).map(q => robber(q.id));
     t.until(() => {
       t.lucky(() => {

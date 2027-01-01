@@ -17,8 +17,12 @@ export function analyze(s: Scenario, { journal: text, ...meta }: Run) {
   const journal = new Journal(text);
   const { first, seats } = journal;
   const { map, conditions } = settingOf(s.game, first);
-  // The guard isn't among the raccoons.
-  if (seats.length + Number(s.game === 'night-shift') !== s.players) throw Error('Game changed the requested roster');
+  // Night Shift lists the guard separately and may have added a manager or robot crew.
+  const roster =
+    s.game === 'night-shift'
+      ? (first.raccoons ?? []).filter(p => !p.robot).length + Number(!first.guard?.robot)
+      : seats.length;
+  if (roster !== s.players) throw Error('Game changed the requested roster');
   const { stuck, ...tracks } = tracksOf(s.game, journal);
   const measured = MEASURES[s.game]({
     journal,

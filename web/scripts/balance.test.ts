@@ -47,6 +47,23 @@ test('Moving Day uses the crew and their paths, then scores the final invoice', 
   assert.equal(row.rates['everyone aboard'], false);
 });
 
+test('Night Shift counts the people who joined, including a player guard and excluding a robot crew', async () => {
+  for (const guard of [0, 1, 2, 3]) {
+    for (const players of [1, 2, 4, 8]) {
+      const trial = { ...scenario, game: 'night-shift', players, set: { guard, map: 0 }, seconds: 7 };
+      const run = await play(trial);
+      const row = analyze(trial, run);
+      assert.equal(row.players, players);
+      assert.equal(
+        row.metrics.raccoons,
+        guard === 3 ? Math.max(3, players - 1) : guard === 2 || players === 1 ? players : players - 1,
+      );
+      assert.throws(() => analyze({ ...trial, players: players + 1 }, run), /changed the requested roster/);
+      if (players === 1) assert.match(report([row]).text, /night-shift · 1 player /);
+    }
+  }
+});
+
 test('compare only matched scenarios and use complete outcomes', () => {
   const a = fixture('night-shift', [], { winner: 'guard' }, { players: undefined, raccoons: [{ id: 1 }] });
   const before = { ...a, rates: { 'guard win': false } };

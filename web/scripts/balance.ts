@@ -77,7 +77,7 @@ function simulate() {
   for (const game of games) {
     const counts =
       v.players?.split(',') ?? (game === 'splashdown' ? ['8'] : game === 'night-shift' ? ['2', '4'] : ['4']);
-    for (const count of new Set(counts.map(c => integer(c, 2, 24)))) {
+    for (const count of new Set(counts.map(c => integer(c, game === 'night-shift' ? 1 : 2, 24)))) {
       if (plan.length + runs > 1000) throw Error('At most 1000 trials per batch');
       for (let i = 0; i < runs; i++) plan.push({ game, players: count, seconds, seed: seed + i, set });
     }

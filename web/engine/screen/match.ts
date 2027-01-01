@@ -36,9 +36,8 @@ export class Match<V extends ViewSeen = ViewSeen, O extends OwnSeen = OwnSeen> {
   readonly past = new Timeline<{ time: number; v: V }>();
   private readonly players = new Map<number, V['players'][number]>();
   private readonly lag: Lag;
-  /** When the last view came, and the server's clock from ours, in seconds. */
+  /** When the last view came, in seconds. */
   private arrived = 0;
-  private offset = Infinity;
 
   constructor(myId: number, spectating: boolean, own: O, lag: Lag) {
     this.myId = myId;
@@ -62,7 +61,6 @@ export class Match<V extends ViewSeen = ViewSeen, O extends OwnSeen = OwnSeen> {
     this.arrived = now;
     this.players.clear();
     for (const p of v.players) this.players.set(p.id, p);
-    this.offset = Math.min(this.offset + 0.0002, now - v.tick * TICK);
     this.past.push({ time: v.tick * TICK, v }, now);
   }
 
@@ -86,7 +84,7 @@ export class Match<V extends ViewSeen = ViewSeen, O extends OwnSeen = OwnSeen> {
   }
   /** The tick the server has got to. */
   tickNow() {
-    return (performance.now() / 1000 - this.offset) / TICK;
+    return this.past.time(performance.now() / 1000) / TICK;
   }
   /** The views either side of the moment that others are drawn at, and how far between them it is. */
   shown(now: number) {

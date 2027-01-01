@@ -78,15 +78,18 @@ function walls(line: Line, tunnel: Tunnel) {
 function timbers(line: Line, [from, length]: Tunnel) {
   for (let s = 2.5, set = 0; s < length - 1; s += 4, set++) {
     const at = from + s;
+    const opening = (e: number) => line.places.refuges.some(([a, side]) => refugeBy(line, a, from, s) && side === e);
     for (const e of both) {
-      if (line.places.refuges.some(([a, side]) => refugeBy(line, a, from, s) && side === e)) continue;
+      if (opening(e)) continue;
       line.put(0.3, 3.9, 0.3, PLANKS[0], at, e * 2.62, 0);
       line.beam([at, e * 2.6, 3.2], [at, e * 1.5, 4.6], 0.22, 0.22, PLANKS[1]);
     }
     line.put(0.32, 0.32, 5.3, PLANKS[2], at, 0, 4.7);
     if (set % 3 === 1) {
-      const e = set % 2 ? 1 : -1;
+      const preferred = set % 2 ? 1 : -1;
+      const e = opening(preferred) ? -preferred : preferred;
       const [x, y, z] = line.by(at, e * 2.3, 3);
+      line.put(0.08, 0.08, 0.36, IRON, at, e * 2.45, 3.2);
       line.put(0.24, 0.3, 0.24, LANTERN, at, e * 2.3, 2.9, { glow: true });
       line.put(0.3, 0.08, 0.3, IRON, at, e * 2.3, 3.2);
       line.k.lamps.push({ x, y, z, i: 7 });
@@ -112,7 +115,7 @@ function wayFrame(line: Line, [s, side, width]: Way) {
     line.put(width + 0.7, 0.34, 0.36, PLANKS[2], s, side * out, 2.86);
   }
   line.put(1.9, 0.5, 0.1, '#8a6a45', s, side * 2.84, 3.3);
-  line.put(0.24, 0.3, 0.24, LANTERN, s, side * 2.8, 2.5, { glow: true });
+  line.put(0.24, 0.3, 0.24, LANTERN, s, side * 2.8, 2.56, { glow: true });
   const [x, y, z] = line.by(s, side * 2.6, 2.4);
   line.k.lamps.push({ x, y, z, i: 6 });
 }

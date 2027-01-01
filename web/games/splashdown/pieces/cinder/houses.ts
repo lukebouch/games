@@ -49,6 +49,7 @@ const SIGNS = ['none', 'NOODLES', 'BATHS', 'BOATS', 'TEA', 'GLASS', 'INN', 'MASK
 function board(k: Kit, sign: (typeof SIGNS)[number], x: number, y: number, z: number) {
   if (sign === 'none') return;
   const w = sign.length * 0.5 + 0.6;
+  for (const s of both) k.deco(0.12, 0.14, 1.2, TIMBER2, x + s * (w / 2 - 0.24), y + 0.3, z - 0.6);
   k.deco(w, 0.8, 0.12, INK, x, y, z);
   k.deco(w + 0.14, 0.1, 0.18, BRASS, x, y + 0.76, z);
   k.deco(w + 0.14, 0.1, 0.18, BRASS, x, y - 0.06, z);
@@ -107,9 +108,17 @@ piece(
     }
     swept(k, w, d, top, roof, shade(roof));
     // The cloth and its lanterns.
-    for (let i = 0; i < 3; i++)
-      k.deco(2.7, 0.08, 0.5, i % 2 ? CREAM : v.awning, 0, 2.62 - i * 0.14, d / 2 + 0.26 + i * 0.46, { rx: 0.28 });
-    for (const s of both) lantern(k, s * 1.75, 2.5, d / 2 + 0.55, s > 0 ? EMBER : '#ff5a3a', s > 0);
+    const rx = 0.28;
+    for (let i = 0; i < 3; i++) {
+      // Step along the slope so the stripes meet without sharing a strip of the end face.
+      const y = 2.62 - i * 0.5 * Math.sin(rx);
+      const z = d / 2 + 0.23 + i * 0.5 * Math.cos(rx);
+      k.deco(2.7, 0.08, 0.5, i % 2 ? CREAM : v.awning, 0, y, z, { rx });
+    }
+    for (const s of both) {
+      k.deco(0.12, 0.12, 0.7, TIMBER2, s * 1.75, 2.52, d / 2 + 0.28);
+      lantern(k, s * 1.75, 2.5, d / 2 + 0.55, s > 0 ? EMBER : '#ff5a3a', s > 0);
+    }
     if (n > 1) board(k, v.sign, 0, 3.4, d / 2 + 0.2);
     else board(k, v.sign, 0, top + 0.5, d / 2 + 1.08);
     furnish(k, v.inside, w, d);
@@ -151,6 +160,7 @@ piece(
     const [w, d] = look === 'hall' ? [11, 8] : look === 'stair' ? [8, 8] : [7, 6];
     const plaster = pick(['#b98f7c', '#a9927a', '#9c8f97'], hash(seed, 1, 641));
     const h = look === 'stair' ? 5.6 : 2.9;
+    k.tint(-Math.floor(w / 2), -d / 2, Math.floor(w / 2), d / 2, ash[1]);
     k.wall(
       'x',
       0,

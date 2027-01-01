@@ -1,7 +1,8 @@
 // The first half of making a nav (build.ts): every place on the grid with room for a body to stand or crouch.
 import { AFLOAT, airy, type Lift, type World } from '../world.ts';
 import { HALF, LOW, TALL } from '../numbers.ts';
-import { E, grown } from './graph.ts';
+import { grown, NARROW, type Ids } from './arrays.ts';
+import { E } from './graph.ts';
 
 const EPS = 1e-6;
 const clampIndex = (v: number, last: number) => (v < 0 ? 0 : v > last ? last : v);
@@ -36,9 +37,14 @@ export function drownedCells(w: World): Float32Array | null {
 /** Standing places, found a row of the grid at a time. */
 export class Places {
   count = 0;
-  x: Float64Array;
+  /** Which column of the grid each is in, along each axis. */
+  xi: Ids;
+  zi: Ids;
+  /** How high each is, and as a number in `heights`: there are few, as most of a field is level or in steps. */
   y: Float64Array;
-  z: Float64Array;
+  yi: Ids;
+  heights = new Float64Array(256);
+  heightCount = 0;
   low: Uint8Array;
   off: Uint8Array;
   readonly column: Int32Array;
@@ -55,6 +61,11 @@ export class Places {
   private readonly boxFrom: number[] = [];
   private readonly boxTo: number[] = [];
   private boxCount = 0;
+  private readonly heightNumbers = new Map<number, number>();
+  /** The column being looked at, and the number of the height last found. */
+  private atI = 0;
+  private atK = 0;
+  private atHeight = 0;
 
   constructor(w: World, grid: Grid, sceneryBox: Uint8Array, drowned: Float32Array | null) {
     this.w = w;
@@ -63,18 +74,31 @@ export class Places {
     this.drowned = drowned;
     const columns = grid.nx * grid.nz;
     const capacity = Math.max(16, Math.ceil(columns * 1.25));
-    this.x = new Float64Array(capacity);
+    this.xi = grid.nx > NARROW ? new Int32Array(capacity) : new Uint16Array(capacity);
+    this.zi = grid.nz > NARROW ? new Int32Array(capacity) : new Uint16Array(capacity);
     this.y = new Float64Array(capacity);
-    this.z = new Float64Array(capacity);
+    this.yi = new Uint16Array(capacity);
     this.low = new Uint8Array(capacity);
     this.off = new Uint8Array(capacity);
     this.column = new Int32Array(columns + 1);
   }
 
+  x(node: number): number {
+    return this.grid.ox + this.xi[node] * this.grid.cell;
+  }
+  z(node: number): number {
+    return this.grid.oz + this.zi[node] * this.grid.cell;
+  }
+  columnOf(node: number): number {
+    return this.zi[node] * this.grid.nx + this.xi[node];
+  }
+
   findRow(k: number) {
     const { nx, ox, oz, cell } = this.grid;
     const z = oz + k * cell;
+    this.atK = k;
     for (let i = 0; i < nx; i++) {
+      this.atI = i;
       this.findColumn(ox + i * cell, z);
       this.column[k * nx + i + 1] = this.count;
     }
@@ -112,7 +136,7 @@ export class Places {
     const whole = standI0 === i0 && standI1 === i1 && standK0 === k0 && standK1 === k1;
     const lifted = !!lifts && inShaft(lifts, x, z);
     if (!hasBox && !lifted && whole && (lowest === highest || highest - lowest > EPS)) {
-      if (!this.isDrowned(x, highest, z)) this.add(x, highest, z, 0, 0);
+      if (!this.isDrowned(x, highest, z)) this.add(highest, 0, 0);
       return;
     }
 
@@ -195,7 +219,7 @@ export class Places {
       if (y + LOW - EPS > this.boxFrom[m]) return;
       if (y + TALL - EPS > this.boxFrom[m]) low = 1;
     }
-    if (!this.isDrowned(x, y, z)) this.add(x, y, z, low, this.topOff[t]);
+    if (!this.isDrowned(x, y, z)) this.add(y, low, this.topOff[t]);
   }
 
   private isDrowned(x: number, y: number, z: number) {
@@ -207,20 +231,33 @@ export class Places {
     return inside && this.drowned[k * w.w + i] - y > AFLOAT && !airy(w, x, y + 0.01, z);
   }
 
-  private add(x: number, y: number, z: number, low: number, off: number) {
-    if (this.count === this.x.length) this.grow();
+  private add(y: number, low: number, off: number) {
+    if (this.count === this.y.length) this.grow();
     const node = this.count++;
-    this.x[node] = x;
+    if (!node || y !== this.heights[this.atHeight]) this.atHeight = this.heightNumber(y);
+    this.xi[node] = this.atI;
+    this.zi[node] = this.atK;
     this.y[node] = y;
-    this.z[node] = z;
+    this.yi[node] = this.atHeight;
     this.low[node] = low;
     this.off[node] = off;
   }
+  private heightNumber(y: number) {
+    const had = this.heightNumbers.get(y);
+    if (had !== undefined) return had;
+    const at = this.heightCount++;
+    if (at === this.heights.length) this.heights = grown(this.heights, at * 2);
+    if (at === NARROW) this.yi = new Int32Array(this.yi);
+    this.heights[at] = y;
+    this.heightNumbers.set(y, at);
+    return at;
+  }
   private grow() {
-    const capacity = Math.ceil(this.x.length * 1.5);
-    this.x = grown(this.x, capacity);
+    const capacity = Math.ceil(this.y.length * 1.5);
+    this.xi = grown(this.xi, capacity);
+    this.zi = grown(this.zi, capacity);
     this.y = grown(this.y, capacity);
-    this.z = grown(this.z, capacity);
+    this.yi = grown(this.yi, capacity);
     this.low = grown(this.low, capacity);
     this.off = grown(this.off, capacity);
   }

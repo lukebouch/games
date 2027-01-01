@@ -4,8 +4,9 @@ import './touch.ts'; // says whether a finger is used, before any game has loade
 import { render, type ComponentChild } from 'preact';
 import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
-import { ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
+import { ROOM_SETTINGS, SMALL, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
 import * as A from './audio.ts';
+import { Ahead } from './ahead.ts';
 import { Restarting, Update, refresh, reloadNow } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
 import { drawCheck, untold } from './check.tsx';
@@ -14,9 +15,9 @@ import { contain } from './contain.ts';
 import { BUILD, comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
 import type { Manifest } from './game.ts';
-import { gameOf } from './games.ts';
+import { gameOf, partOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
-import { drawPictures } from './howto.tsx';
+import { drawPictures, onPictures, picturing } from './howto.tsx';
 import { joinScreen, showCode } from './join.ts';
 import { inviteLink, watchLink } from './links.ts';
 import { Party, Pick, Setup } from './lobby.tsx';
@@ -24,7 +25,7 @@ import { End, Roster } from './match.tsx';
 import { lastRoom, names, roomPicks, tokens, tvMemory } from './memory.ts';
 import { menu, onView } from './menu.ts';
 import { followOverlays } from './overlays.ts';
-import { onPad } from './pad.ts';
+import { hasPad, onPad } from './pad.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
 import { Session } from './session.ts';
@@ -40,19 +41,20 @@ import { newRoom, offerCode, tried } from './unlock.tsx';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
+import { resting } from './resting.ts';
 import { capped, ease, saving } from '../../kit/canvas/battery.ts';
 import { FrameCounter } from './frameRates.ts';
 import { device } from './device.ts';
 import * as probe from './probe.ts';
 import { drawing } from '../../kit/three/quality.ts';
-import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
+import { FPS_KEY, countFrame, fpsShown, toggleFps } from './fps.ts';
 
 catchAll();
 
 const now = () => performance.now() / 1000;
 const s = new Session(
   {
-    open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
+    open: small => new WebSocket(location.origin.replace(/^http/, 'ws') + (small ? SMALL : '/ws')),
     now,
     later: (run, ms) => void setTimeout(run, ms),
     tokens,
@@ -60,6 +62,7 @@ const s = new Session(
     roomSettings: roomPicks.get,
     clock: { reset: A.resetClock, sample: A.clockSample },
     updating: swapping,
+    lasting: () => play.lasting && !play.loading,
   },
   {
     changed: draw,
@@ -78,6 +81,10 @@ const s = new Session(
   },
 );
 const play = new Play(s, roster, draw, of => voice.hearing(of), { give: gameOptions, open: openOptions });
+const ahead = new Ahead(id => {
+  const g = gameOf(id);
+  return g && partOf(g);
+});
 const voice = new Voice({
   send: m => s.send(m),
   changed: draw,
@@ -160,6 +167,7 @@ function showGame(g: Manifest, room: RoomView, was: RoomView | null, back: boole
     play.feed('Every seat is taken, so you’re watching. Whoever watched goes first next match.');
 }
 function update(room: RoomView, was: RoomView | null) {
+  wake();
   if (room.phase !== 'match' && (!was || was.phase === 'match') && refresh(s, pendingBuild || s.build)) return;
   // An admin's render switches hold for the match they were set in.
   probe.inMatch(room.phase === 'match' ? `${s.code}/${room.matches}` : '');
@@ -186,6 +194,7 @@ function update(room: RoomView, was: RoomView | null) {
   again = false;
   if (g && was && inGame(was) && was.matches === room.matches) tellChanges(g, room, was);
   play.saw(room);
+  ahead.saw(room);
   if (g) {
     closeVoiceTest(); // it has the microphone
     showGame(g, room, was, back);
@@ -201,6 +210,7 @@ function left() {
   voice.leftRoom();
   A.stopMusic();
   play.close();
+  ahead.saw(null);
   document.body.dataset.screen = 'join';
   delete document.body.dataset.watching;
   if (document.fullscreenElement) void document.exitFullscreen();
@@ -340,8 +350,8 @@ function due(ms: number, cap: number) {
 }
 const menus = contain();
 const pictures = contain();
-function frame(ms: number) {
-  requestAnimationFrame(frame); // first, so that nothing below can be the end of them
+function frame(ms: number, rested: boolean) {
+  if (rested) last = ms - TICK * 1000; // as if it had been drawing all along
   if (saving() && ms - last < SAVING && ms >= last) return;
   const cap = capped();
   if (cap && !due(ms, cap)) return;
@@ -361,7 +371,10 @@ function frame(ms: number) {
   play.frame(now(), dt, owed / TICK);
   probe.frame(interval, performance.now() - busy);
 }
-requestAnimationFrame(frame);
+/** With no game, moving picture, controller or FPS counter, it rests: keys, clicks and messages don't wait for a frame. */
+const wake = resting(() => play.on || picturing() || hasPad() || fpsShown(), frame);
+onPictures(wake);
+addEventListener('gamepadconnected', wake);
 setInterval(() => s.sync(), 2000);
 
 // ---- everywhere ----

@@ -13,7 +13,9 @@ import type { Clutter } from './ground.ts';
 import { ABOUT, KINDS, highOf } from './kinds.ts';
 import { plays } from './perch.ts';
 import { Perches, isSit } from './perches.ts';
-import { deal, make, sits, type Left, type Sit } from './places.ts';
+import { makeInSteps, type make } from './made.ts';
+import { deal, type Left, type Sit } from './places.ts';
+import { sitsInSteps } from './seats.ts';
 import { lumps } from './solid.ts';
 
 /** How near G reaches an instrument, and somewhere to sit, in metres. */
@@ -49,16 +51,11 @@ class Band implements Part {
   private readonly perches: Perches;
   private readonly friends: Friends;
   private readonly buskers: Buskers;
-  /** `room` is whatever else stands about, and how much room it takes. */
-  constructor(host: Host, room: readonly Clutter[]) {
-    const { world, rnd } = host;
+  constructor(host: Host, brought: ReturnType<typeof make>, left: readonly Left[], seats: readonly Sit[]) {
+    const { world } = host;
     this.host = host;
-    const brought = make(world, rnd);
-    this.left = deal(world, rnd, [
-      ...room,
-      ...brought.made.map(([what, x, , z]) => ({ x, z, r: what === 1 ? SEESAW : CHAIR })),
-    ]);
-    this.sits = [...sits(world), ...brought.sits];
+    this.left = left;
+    this.sits = [...seats, ...brought.sits];
     this.set = this.left.flatMap(q => [KINDS.indexOf(q.kind), cm(q.x), cm(q.y), cm(q.z), cm(q.yaw), q.look]);
     this.made = brought.made.flatMap(([what, x, y, z, yaw]) => [what, cm(x), cm(y), cm(z), cm(yaw)]);
     this.posts = lumps(this.set, this.made);
@@ -220,4 +217,16 @@ function counted({ body: b, yaw }: Player, q: Left | Sit): Spot {
     : { x: b.x - Math.sin(yaw) * far, y: b.y, z: b.z - Math.cos(yaw) * far };
 }
 
-export const band = (host: Host, room: readonly Clutter[] = []) => new Band(host, room);
+export type { Band };
+/** `room` is whatever else stands about, and how much room it takes. */
+export function* band(host: Host, room: readonly Clutter[] = []): Generator<void, Band> {
+  const { world, rnd } = host;
+  const brought = yield* makeInSteps(world, rnd);
+  yield;
+  const chairs = brought.made.map(([what, x, , z]) => ({ x, z, r: what === 1 ? SEESAW : CHAIR }));
+  const left = yield* deal(world, rnd, [...room, ...chairs]);
+  yield;
+  const seats = yield* sitsInSteps(world);
+  yield;
+  return new Band(host, brought, left, seats);
+}

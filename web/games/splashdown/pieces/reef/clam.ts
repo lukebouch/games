@@ -32,7 +32,9 @@ piece('Nature and rock', 'ground', 'Giant clam', { seed: num(1, 0, 99, 1) }, (k,
     k.deco(0.72, 0.5, 1.3, SHELL[i & 1], X * 1.1, g - 0.08, Z * 1.1 + HINGE, { ry: a, rx: -0.12 });
     k.deco(0.56, 0.62, 0.34, SHELL[i & 1 ? 0 : 1], X * 1.78, g - 0.02, Z * 1.78 + HINGE, { ry: a, rx: 0.3 });
     // Its lips, frilled between the flutes and lit with spots.
-    k.deco(0.68, 0.24, 0.44, lip, X * 1.52, g + 0.44, Z * 1.52 + HINGE, { ry: a + (i & 1 ? 0.22 : -0.22) });
+    k.deco(0.68, i & 1 ? 0.23 : 0.25, 0.44, lip, X * 1.52, g + 0.44, Z * 1.52 + HINGE, {
+      ry: a + (i & 1 ? 0.22 : -0.22),
+    });
     for (const [q, d, s] of [
       [0.08, 1.56, 0.12],
       [-0.12, 1.43, 0.08],
@@ -71,7 +73,7 @@ piece('Nature and rock', 'ground', 'Giant clam', { seed: num(1, 0, 99, 1) }, (k,
     };
     for (let i = -3; i <= 3; i++) {
       const a = i * 0.36;
-      flap(0.74, 0.2, 1.5, SHELL[i & 1], a, 1, 0.2);
+      flap(0.74, 0.2 + i * 0.01, 1.5, SHELL[i & 1], a, 1, 0.2);
       flap(0.58, 0.3, 0.44, SHELL[i & 1 ? 0 : 1], a, 1.76, 0.12);
       flap(0.66, 0.2, 0.42, lip, a + 0.03, 1.52, 0);
       flap(0.12, 0.05, 0.12, spots, a + 0.06, 1.5, -0.12, { glow: true });
@@ -96,5 +98,6 @@ piece('Nature and rock', 'ground', 'Giant clam', { seed: num(1, 0, 99, 1) }, (k,
     else tuft(k, p, LOOKS.bright.weed);
   }
   home(k, 'clam', 3, 1.5, 3);
-  k.mark('loot', 0, g + 0.5, 0.3);
+  // Leave the pearl and the moving lip clear of the pickup's stand.
+  k.mark('loot', 0, k.surface(0, 1.8, 'point'), 1.8);
 });

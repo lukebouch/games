@@ -2,7 +2,7 @@
 import type { Spot } from './level.ts';
 import type { World } from './scene.ts';
 import { clamp } from '../../kit/math.ts';
-import { el } from '../../kit/ui/dom.ts';
+import { el, show } from '../../kit/ui/dom.ts';
 
 /** Seconds a word drifts up for, and how fast. */
 const DRIFT = 1.3;
@@ -27,9 +27,9 @@ export class Labels {
     return label;
   }
   /** Puts a label over a spot in the world, `up` metres off the floor. Says whether it can be seen. */
-  place(label: HTMLElement, at: Spot, up: number, show: boolean) {
-    const p = show ? this.world.screen(at.x, up, at.y) : null;
-    label.hidden = !p;
+  place(label: HTMLElement, at: Spot, up: number, visible: boolean) {
+    const p = visible ? this.world.screen(at.x, up, at.y) : null;
+    show(label, !!p);
     if (!p) return false;
     label.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     return true;
@@ -60,5 +60,5 @@ export class Labels {
 /** Fills a health bar `hp` of the way, 0 to 1. */
 export function fillBar(fill: HTMLElement, hp: number) {
   fill.style.width = `${Math.round(clamp(hp, 0, 1) * 100)}%`;
-  fill.className = hp < 0.35 ? 'low' : '';
+  fill.classList.toggle('low', hp < 0.35);
 }

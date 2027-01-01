@@ -45,6 +45,18 @@ function Match.new(settings, color)
 		self.byId[id] = p
 	end
 	self.size = count
+	self.teams = s.teams == 1 and count > 1
+	if self.teams then
+		-- The first robot plays against you. Shuffle the robots before alternating sides.
+		local order = {}
+		for i = 1, count do order[i] = self.players[i] end
+		for i = count, 3, -1 do
+			local j = math.random(2, i)
+			order[i], order[j] = order[j], order[i]
+		end
+		local first = math.random(2)
+		for i = 1, count do order[i].team = (i + first) % 2 == 0 and "Sun" or "Moon" end
+	end
 	self.mapChanged = true
 	self.mapGen = 1
 	self.panelDirty = true
@@ -55,6 +67,10 @@ function Match.new(settings, color)
 	self.threatDirty = false
 	self.crew = Crew.new(self)
 	return self
+end
+
+function Match:allied(a, b)
+	return a == b or (self.teams and self.byId[a].team == self.byId[b].team)
 end
 
 function Match:find(id) return self.byId[id] end
@@ -76,6 +92,7 @@ function Match:tick(control)
 	elseif self.phase == "countdown" then self.phase, self.left, self.panelDirty = "play", self.settings.time, true
 	elseif not self.result then
 		local w = self.byId[self.winner]
+		if self.winningTeam then self.result = "Team " .. self.winningTeam .. " wins!"; return end
 		self.result = w and (w.id == Match.ME and "You win!" or (w.name .. " wins!")) or (self.size == 1 and "Practice over" or "Draw!")
 	end
 end
@@ -278,7 +295,7 @@ function Match:play(dt, control)
 			local nfCells = #fCells
 			for j = 1, nPlayers do
 				local p = players[j]
-				if p.life == "alive" and p.shield <= 0 and (friendly or p.id ~= fOwner) then
+				if p.life == "alive" and p.shield <= 0 and (friendly or not self:allied(p.id, fOwner)) then
 					local px, py = p.x, p.y
 					for k = 1, nfCells do
 						local c = fCells[k]
@@ -294,24 +311,27 @@ function Match:play(dt, control)
 		if w < nFlames then self.threatDirty = true end
 	end
 
-	local nStanding, firstStanding = 0, nil
+	local nStanding, firstStanding, opposed = 0, nil, false
 	for i = 1, nPlayers do
 		local p = players[i]
 		if p.life == "alive" or (p.life == "dying" and p.lives > 0) then
 			nStanding += 1
-			if not firstStanding then firstStanding = p end
+			if not firstStanding then firstStanding = p
+			elseif firstStanding.team ~= p.team then opposed = true end
 		end
 	end
 	if self.left < 30 then self:intensify(2)
 	elseif nStanding == 2 and self.size > 2 then self:intensify(1) end
 	-- A short settle lets simultaneous deaths count as a draw. Practice ends only on the last death.
-	if nStanding <= (self.size > 1 and 1 or 0) then self.settle += dt end
+	if (self.teams and not opposed) or nStanding <= (self.size > 1 and 1 or 0) then self.settle += dt end
 	if self.settle > 1 or self.left == 0 then
 		local w
-		if self.settle > 1 then w = firstStanding else w = self:leader() end
+		if self.teams then
+			self.winningTeam = self:winningSide()
+		elseif self.settle > 1 then w = firstStanding else w = self:leader() end
 		self.phase, self.left, self.panelDirty = "over", 4, true
 		if w then self.winner = w.id end
-		self:say({ e = "over", winner = self.winner })
+		self:say({ e = "over", winner = self.winner, winningTeam = self.winningTeam })
 	end
 end
 
@@ -327,6 +347,19 @@ function Match:standingCount()
 		end
 	end
 	return n, first
+end
+
+-- Team lives, then enemy kills (including ghosts). A double knockout always draws.
+function Match:winningSide()
+	local sun, moon, kills = 0, 0, 0
+	for i = 1, #self.players do
+		local p = self.players[i]
+		if p.team == "Sun" then sun += p.lives; kills += p.kills
+		else moon += p.lives; kills -= p.kills end
+	end
+	if sun + moon == 0 then return end
+	local lead = sun ~= moon and sun - moon or kills
+	if lead > 0 then return "Sun" elseif lead < 0 then return "Moon" end
 end
 
 -- Who wins when time runs out: most lives, then most kills. With one life each, surviving isn't enough.
@@ -347,7 +380,7 @@ function Match:leader()
 	if not tied then return best end
 end
 
-function Match:canHit(p, by) return p.life == "alive" and p.shield <= 0 and (self.settings.friendly > 0 or p.id ~= by) end
+function Match:canHit(p, by) return p.life == "alive" and p.shield <= 0 and (self.settings.friendly > 0 or not self:allied(p.id, by)) end
 
 function Match:respawn(p)
 	local grid, map, s = self.grid, self.map, self.settings
@@ -458,7 +491,7 @@ end
 
 function Match:kill(p, by, shot)
 	p.lives -= 1
-	local killer = by ~= p.id and self.byId[by]
+	local killer = not self:allied(by, p.id) and self.byId[by]
 	if killer then killer.kills += 1 end
 	p.life, p.dying, p.holding, p.charge, p.go = "dying", 1.5, 0, 0, 0
 	self.panelDirty = true

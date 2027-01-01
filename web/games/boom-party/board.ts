@@ -1,5 +1,5 @@
 // Draws tanks, bombs and walls. Everything is one square to a unit.
-import { LOB_FUSE, RIM, SHOT_RELOAD, fuseLook, type PlayerView, type Vec } from './rules.ts';
+import { LOB_FUSE, RIM, SHOT_RELOAD, fuseLook, type PlayerView, type Team, type Vec } from './rules.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { pen, shade } from '../../shared/client/draw.ts';
 
@@ -8,6 +8,32 @@ export const KRAFT = '#f0d3a3';
 type Ctx = CanvasRenderingContext2D;
 type Pen = ReturnType<typeof pen>;
 type Colored = Pick<PlayerView, 'id' | 'color' | 'reload'>;
+
+/** Draw the two badges as silhouettes so they read even on a monochrome display. */
+export function paintBadge(g: Ctx, team: Team, x: number, y: number, size: number) {
+  g.save();
+  g.translate(x, y);
+  g.scale(size, size);
+  g.beginPath();
+  g.arc(0, 0, 0.61, 0, 2 * Math.PI);
+  g.fillStyle = INK;
+  g.fill();
+  g.fillStyle = team === 'Sun' ? '#ffdd56' : '#8bdeff';
+  g.beginPath();
+  if (team === 'Sun') {
+    for (let n = 0; n < 16; n++) {
+      const a = (n * Math.PI) / 8,
+        r = n % 2 ? 0.31 : 0.53;
+      g.lineTo(r * Math.cos(a), r * Math.sin(a));
+    }
+  } else {
+    g.arc(0, 0, 0.45, 0.26, Math.PI * 1.44);
+    g.bezierCurveTo(-0.29, -0.05, 0.12, 0.27, 0.44, 0.12);
+  }
+  g.closePath();
+  g.fill();
+  g.restore();
+}
 
 /** An upright ghost at 0,0: its eyes and a small arrow show where it aims. */
 export function paintGhost(g: Ctx, p: Colored, angle: number, now: number) {

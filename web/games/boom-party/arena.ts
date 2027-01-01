@@ -1,5 +1,5 @@
 // The board as it is played on. What moves is drawn over again every frame, on top of what stands still (ground.ts).
-import { INK, paintBlast, paintBomb, paintGhost, paintGhostBomb, paintTank } from './board.ts';
+import { INK, paintBadge, paintBlast, paintBomb, paintGhost, paintGhostBomb, paintTank } from './board.ts';
 import type { Field, Seen, SeenPlayer } from './field.ts';
 import { Ground } from './ground.ts';
 import type { OwnTank } from './own-tank.ts';
@@ -152,9 +152,10 @@ export class Arena {
   private drawDanger(seen: Seen, { now, color }: Frame) {
     const { g } = this.stage;
     const { grid, map } = this.field;
+    const team = this.settings.teams ? seen.players.find(p => p.id === this.ctx.myId)?.team : undefined;
     const slide = still() ? 0 : (now * 0.3) % 0.25;
     for (const b of seen.bombs) {
-      const harmless = !this.settings.friendly && b.color === color;
+      const harmless = !this.settings.friendly && (b.team ? team === b.team : b.color === color);
       for (const c of grid.blast(map, b.cell, b.range).cells) {
         const x = c % grid.W;
         const y = Math.floor(c / grid.W);
@@ -279,6 +280,11 @@ export class Arena {
       ring(0, 0, 0.6, blinking ? SHIELD + '44' : SHIELD, 0.06);
     }
     const min = device() === 'touch' ? 9 * dpr : 12;
+    const em = Math.max(NAME, min / eye.k);
+    if (p.team) {
+      // Centre the symbol over the name so a long name cannot push it off the edge.
+      paintBadge(g, p.team, 0, -0.55 - 1.39 * em, em);
+    }
     labelAt(g, p.name, 0, -0.55, NAME, {
       font: 'Courier Prime',
       edge: INK,

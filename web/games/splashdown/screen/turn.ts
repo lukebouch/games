@@ -48,13 +48,14 @@ export class Turn {
   }
   /**
    * Picking up a controller can dismiss the mouse prompt in the same tick, so Jump has to be let go while watching before
-   * it counts. `wasActive` is that they already played before this tick.
+   * it counts. A fresh Space press after clicking Watch counts even before a frame with no jump in it.
+   * `wasActive` is that they already played before this tick.
    */
   private waitForJump(k: ReturnType<Play['input']['tick']>, wasActive: boolean) {
     const { match, input, camera } = this.play;
     const { out } = match.own;
     if (!out || !wasActive || !input.active || camera.soul) this.mayBecome = false;
-    else if (!(k.b & JUMP)) this.mayBecome = true;
+    else if (!(k.b & JUMP) || input.pressedSpace) this.mayBecome = true;
     if (!out || camera.soul || this.mayBecome || (wasActive && !(k.b & JUMP))) return;
     k.b &= ~JUMP;
     k.go = false;

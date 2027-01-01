@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -40,7 +41,7 @@ const {
 } = process.env;
 /** Without any, or if that makes no sense, every room runs on this thread, beside the connections. */
 const workers = workersIn(ROOM_WORKERS);
-const port = Number(process.env.PORT ?? 3000);
+const requestedPort = Number(process.env.PORT ?? 3000);
 const besideLogs = (name: string) => (LOG_DIR ? join(LOG_DIR, name) : undefined);
 
 /** What the admin page makes of a line of the log. */
@@ -267,7 +268,8 @@ process.on('SIGTERM', async () => {
   void Promise.all([closed, journals.flush()]).then(() => process.exit(0));
 });
 
-http.listen(port, () => {
+http.listen(requestedPort, () => {
+  const { port } = http.address() as AddressInfo;
   log('info', 'server.start', {
     port,
     build: site.build,

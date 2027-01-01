@@ -1,57 +1,87 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { INACTIVE, MAX_SIGNAL } from '../protocol.ts';
+import { MAX_SIGNAL, SMALL } from '../protocol.ts';
 import { signedInAs } from './adminLogin.ts';
-import { Connection, MOST } from './connection.ts';
+import { Connection } from './connection.ts';
+import type { Directory } from './directory.ts';
+import { MOST } from './guest.ts';
 import { LIMITS, Window, trespassing, visitor } from './limits.ts';
+import type { FromRooms, Link } from './link.ts';
 import { who, type Log } from './log.ts';
-import type { Player, Room } from './room.ts';
-import type { RoomManager } from './rooms.ts';
 import { Screens } from './screens.ts';
 import type { Site } from './site.ts';
-import type { Traffic } from './traffic.ts';
 
 type Options = {
-  rooms: RoomManager;
+  rooms: Directory;
   site: Site;
   log: Log;
-  traffic?: Traffic;
+  /** What opens the locked games. */
+  gameCodes?: string[];
   adminPassword?: string;
+  /** How many connections may be compressed at once. */
+  compressed?: number;
 };
 
-/** Every browser connected, and what is kept across them all: who plays on which, and how often each visitor tries. */
+/** Every browser connected, and what is kept across them all: where each one is, and how often each visitor tries. */
 export class Connections {
-  readonly rooms: RoomManager;
+  readonly rooms: Directory;
   readonly site: Site;
   readonly log: Log;
-  readonly traffic?: Traffic;
+  readonly gameCodes: string[];
   readonly screens = new Screens();
   readonly badCodes = new Window(LIMITS.badCodesPerMin, 60_000);
-  /** What each player is connected by now. One opened in another tab has taken the place of the one before. */
-  readonly sockets = new Map<Player, WebSocket>();
-  /** How to move someone in Quick Play to another room. */
-  readonly transfers = new WeakMap<Player, (target: Room) => void>();
   private adminPassword?: string;
+  private compressed: number;
   private server?: WebSocketServer;
+  private open = new Set<Connection>();
+  /** Whose each place in a room is, by its id. */
+  private places = new Map<number, Connection>();
+  private lastId = 0;
   /** How many connections each address has open. */
   private online = new Map<string, number>();
   private connects = new Window(LIMITS.connectsPerMin, 60_000);
 
-  constructor({ rooms, site, log, traffic, adminPassword }: Options) {
+  constructor({ rooms, site, log, gameCodes = [], adminPassword, compressed = 0 }: Options) {
     this.rooms = rooms;
     this.site = site;
     this.log = log;
-    this.traffic = traffic;
+    this.gameCodes = gameCodes;
     this.adminPassword = adminPassword;
+    this.compressed = compressed;
   }
 
   listen(http: Server) {
-    this.server = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
+    this.server = new WebSocketServer({
+      server: http,
+      // Also the most a message may unpack to.
+      maxPayload: MAX_SIGNAL + MOST,
+      // Left at ws's own settings, as Safari and Firefox don't offer to change the window, and ws turns away whoever
+      // doesn't if it is given a size.
+      perMessageDeflate: this.compressed > 0,
+    });
     this.server.shouldHandle = req => {
+      // Before ws looks at what is offered.
+      if (!this.shrinks(req)) delete req.headers['sec-websocket-extensions'];
       const path = req.url?.split('?')[0];
       return (path === '/ws' || path === '/') && !trespassing(req); // Pages loaded before the switch reconnect at /.
     };
     this.server.on('connection', (ws, req) => this.admit(ws, req));
+  }
+
+  /**
+   * Whether to compress a connection that is being made. Views are then about a third of the size, so a slow link keeps
+   * up with them. But it costs several times the work, both ways, and half a megabyte, so only pages that have fallen
+   * behind ask for it, and only so many get it. The others stay on the connection they have.
+   */
+  private shrinks(req: IncomingMessage) {
+    if (req.url !== SMALL) return false;
+    const ip = visitor(req);
+    const { clients } = this.server!;
+    if (clients.size >= LIMITS.connections || (this.online.get(ip) ?? 0) >= LIMITS.perIp || this.connects.full(ip))
+      return false; // it is about to be refused
+    let n = 0;
+    for (const c of clients) if (c.extensions) n++;
+    return n < this.compressed;
   }
 
   private admit(ws: WebSocket, req: IncomingMessage) {
@@ -64,7 +94,9 @@ export class Connections {
     if (open >= LIMITS.perIp || !this.connects.take(ip))
       return this.refuse(ws, ip, 'Too many connections from your network. Try again in a minute.');
     this.online.set(ip, open + 1);
-    new Connection(this, ws, { ip, admin, userAgent });
+    const connection = new Connection(this, ws, { ip, admin, userAgent });
+    this.open.add(connection);
+    ws.on('close', () => this.open.delete(connection));
   }
 
   private refuse(ws: WebSocket, ip: string, text: string) {
@@ -82,28 +114,65 @@ export class Connections {
     else this.online.delete(ip);
   }
 
-  /** Closes a room whose game broke, so the others carry on. */
-  shut(room: Room, why: unknown) {
-    this.rooms.crash(room, why);
-    for (const p of room.players) {
-      const ws = this.sockets.get(p);
-      this.sockets.delete(p); // first, so closing doesn't call back into the broken room
-      ws?.close(1011);
+  get players() {
+    let n = 0;
+    for (const c of this.open) if (c.plays) n++;
+    return n;
+  }
+
+  /** An id for a new place of theirs. */
+  expect(connection: Connection) {
+    this.places.set(++this.lastId, connection);
+    return this.lastId;
+  }
+  forget(id: number) {
+    this.places.delete(id);
+  }
+  /** Bytes waiting to go out to them. */
+  queued(id: number) {
+    return this.places.get(id)?.queued ?? 0;
+  }
+  /** Something for a browser to hear, unless it is elsewhere by now. Gives how much is still waiting to go out to it. */
+  hear(id: number, text: string) {
+    return this.places.get(id)?.hear(text) ?? 0;
+  }
+
+  /** Something from a thread with rooms that is about them or who is in them. */
+  told(link: Link, m: Exclude<FromRooms, [number, string]>) {
+    const { rooms } = this;
+    switch (m.t) {
+      case 'closed':
+        rooms.closed(m.code, m.facts);
+        break;
+      case 'quick': {
+        const room = rooms.get(m.code);
+        if (room) room.quick = m.state;
+        break;
+      }
+      case 'regroup':
+        link.post({ t: 'regroup', code: m.code, to: rooms.regroup(m.code, m)?.code });
+        break;
+      case 'journal':
+      case 'log':
+      case 'issue':
+      case 'sampled':
+        break; // main.ts has those
+      default:
+        this.places.get(m.id)?.told(m);
     }
   }
 
-  /** Lets someone go: as they have done nothing in their room for too long, unless said otherwise. */
-  dismiss(room: Room, player: Player, code = INACTIVE, reason = 'inactive') {
-    const ws = this.sockets.get(player);
-    this.sockets.delete(player);
-    if (ws) this.traffic?.leave(ws);
-    room.leave(player, true);
-    ws?.close(code, reason);
+  /** A thread broke. Everyone in its rooms is let go, and the others carry on. Gives the codes of its rooms. */
+  lost(link: Link) {
+    const codes = this.rooms.lost(link);
+    for (const c of [...this.open]) c.lost(link);
+    return codes;
   }
 
   sweep() {
     this.connects.sweep();
     this.badCodes.sweep();
+    this.rooms.sweep();
   }
 
   closeAll(code: number, reason: string) {

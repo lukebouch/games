@@ -86,7 +86,7 @@ export class Dive {
     const { world } = this.outlook;
     if (!this.bed || !world) return;
     const fromFence = Math.min(world.w / 2 - Math.abs(eye.x), world.d / 2 - Math.abs(eye.z));
-    this.bed.visible = wading || fromFence < 30 + 6 * Math.max(0, eye.y - s.level);
+    this.bed.visible = wading || fromFence < 30 + 6 * Math.max(0, eye.y - s.level - s.offset);
   }
 
   /** `height` is that of the picture in pixels, and `most` how much of what drifts there is drawn, 0 to 1. */
@@ -119,7 +119,7 @@ export class Dive {
     before.far = fog.far;
     // An idea of the water, for materials that know nothing of it.
     const glow = u.seaGlow.value;
-    const depth = Math.max(0, s.level - eye.y);
+    const depth = Math.max(0, s.level + s.offset - eye.y);
     fog.color.setRGB(
       glow.x * Math.exp(-depth * 0.085),
       glow.y * Math.exp(-depth * 0.034),

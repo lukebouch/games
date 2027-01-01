@@ -119,7 +119,7 @@ export class Overlay {
       myId: match.myId,
       spectating: match.spectating,
       gun: m?.gun ?? RIFLE,
-      item: input.item,
+      item: input.selected,
       scoped: camera.throughScope,
       wide: camera.rifling,
       yardStep: camera.sniping ? eyes.across(DROP_PER_100_YARDS, h) : 0,

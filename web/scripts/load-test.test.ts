@@ -127,6 +127,7 @@ test('times keep their percentiles to within 2%, added up from parts too', () =>
 function raw(rate = 60, ms = 2): Raw {
   const times = () => new Histogram().buckets;
   const readings = Array.from({ length: 14 }, (_, i): Reading => ({
+    thread: 0,
     at: i * 1000,
     ticks: Array(rate).fill(ms),
     cpu: i * 300_000,
@@ -188,6 +189,30 @@ test('only the seconds measured count, and the server apart from the players', (
   assert.throws(() => measure({ ...raw(), readings: [] }), /too little/);
 });
 
+test('a server with threads for its rooms is as its slowest and busiest ones are', () => {
+  const one = raw();
+  const on = (thread: number, code: string, by: Raw) =>
+    by.readings.map((r, i): Reading => ({
+      ...r,
+      thread,
+      at: r.at + thread * 100,
+      main: i * thread * 150_000,
+      rooms: r.rooms.map(o => ({ ...o, code })),
+    }));
+  const alone = one.readings.map((r, i): Reading => ({ ...r, main: i * 50_000, ticks: [], rooms: [] }));
+  const run = { ...one.run, rooms: 2, threads: 2 };
+  const m = measure({
+    ...one,
+    run,
+    readings: [...alone, ...on(1, 'AAA', raw(60)), ...on(2, 'BBB', raw(50))].sort((a, b) => a.at - b.at),
+  });
+  assert.deepEqual([m.server.threads, m.server.main, m.server.cpu], [[5, 15, 30], 30, 30]);
+  assert.equal(m.server.rate, 50);
+  assert.ok(m.bandwidth.room.down.n === 2 && m.bandwidth.down > 5000);
+  assert.match(judge(run, m).why[0], /50 of 60 ticks/);
+  assert.throws(() => measure({ ...one, run, readings: alone }), /too little/);
+});
+
 test('a slow server is degraded, and a short computer makes that inconclusive', () => {
   const verdict = (r: Raw, change = (_: ReturnType<typeof measure>) => {}) => {
     const m = measure(r);
@@ -211,9 +236,9 @@ test('a slow server is degraded, and a short computer makes that inconclusive', 
   );
   assert.match(
     verdict(raw(), m => {
-      m.server.rssPeak = 1600;
+      m.server.rssPeak = 4200;
     }).why[0],
-    /live container has 1536/,
+    /live container has 4096/,
   );
   assert.equal(verdict({ ...raw(50), generator: { cpu: 1, rss: 1, machine: 0.99 } }).verdict, 'inconclusive');
   const busy = verdict({ ...raw(), generator: { cpu: 1, rss: 1, machine: 0.99 } });

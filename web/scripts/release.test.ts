@@ -35,6 +35,7 @@ test('every file Node loads to run the server is among its files, and what only 
   const has = (f: string) => traced.includes(join(root, f));
   for (const f of [
     'shared/protocol.ts',
+    'shared/server/thread.ts',
     'games/boom-party/rules.ts',
     'games/paintball/physics.ts',
     'engine/world.ts',

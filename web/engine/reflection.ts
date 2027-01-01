@@ -1,4 +1,7 @@
 import {
+  Box3,
+  DepthTexture,
+  FloatType,
   type Frustum,
   Matrix4,
   type Mesh,
@@ -12,12 +15,14 @@ import {
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { ReversedCamera } from './field/depth.ts';
 import { ABOVE, sea } from './sea.ts';
 import { seen } from './shading.ts';
 import { sees, type World } from './world.ts';
 
 type WaterPlane = { y: number; meshes: Mesh[] };
 const cell = new Sphere();
+const shifted = new Box3();
 
 /**
  * Only mirror a plane if a patch is in view and the eye can see some water. Test nearby cells individually, sampling
@@ -30,7 +35,7 @@ export function visibleWater(w: World, eye: PerspectiveCamera, frustum: Frustum,
   const zoom = eye.projectionMatrix.elements[5];
   for (const m of plane.meshes) {
     const g = m.geometry;
-    const box = g.boundingBox!;
+    const box = m.position.y ? shifted.copy(g.boundingBox!).translate(m.position) : g.boundingBox!;
     if (!m.visible || !frustum.intersectsBox(box)) continue;
     const distance = Math.max(height, box.distanceToPoint(eye.position));
     const index = g.index!;
@@ -53,7 +58,7 @@ export function visibleWater(w: World, eye: PerspectiveCamera, frustum: Frustum,
 
 /** One half-resolution mirror per waterline. Clip away the bed. */
 export class Reflection {
-  private camera = new PerspectiveCamera();
+  private camera?: PerspectiveCamera;
   private target = new WebGLRenderTarget(1, 1, { stencilBuffer: false });
   private plane = new Plane();
   private clip = new Vector4();
@@ -96,7 +101,9 @@ export class Reflection {
     limit: number,
   ) {
     this.enabled.value = false;
-    if (eye.position.y <= y + 0.05 || !this.aim(eye, y)) return;
+    if (eye.position.y <= y + 0.05) return;
+    const cam = this.aim(eye, y);
+    if (!cam) return;
     const { width, height } = gl.domElement;
     const scale = Math.min(0.3, limit / width);
     this.target.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
@@ -118,7 +125,7 @@ export class Reflection {
       for (const u of plain) u.value = 0;
       gl.setRenderTarget(this.target);
       gl.clear();
-      gl.render(scene, this.camera);
+      gl.render(scene, cam);
       this.enabled.value = true;
     } finally {
       sea.mode.value = mode;
@@ -131,8 +138,13 @@ export class Reflection {
     }
   }
 
-  /** Puts the camera where the eye is in the mirror, seeing nothing under the plane. False if that can't be done. */
+  /** Puts the camera where the eye is in the mirror, seeing nothing under the plane. Returns nothing if that can't be done. */
   private aim(eye: PerspectiveCamera, y: number) {
+    const reverse = eye.reversedDepth;
+    if (!this.camera) {
+      this.camera = reverse ? new ReversedCamera() : new PerspectiveCamera();
+      if (reverse) this.target.depthTexture = new DepthTexture(1, 1, FloatType);
+    }
     const cam = this.camera;
     cam.position.copy(eye.position);
     cam.position.y = 2 * y - eye.position.y;
@@ -154,18 +166,18 @@ export class Reflection {
     plane.applyMatrix4(cam.matrixWorldInverse);
     const clip = this.clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
     // Flip X on both sides of the eye's inverse to unproject the mirrored corner.
-    const corner = this.corner.set(-Math.sign(clip.x), Math.sign(clip.y), 1, 1);
+    const corner = this.corner.set(-Math.sign(clip.x), Math.sign(clip.y), reverse ? 0 : 1, 1);
     corner.applyMatrix4(eye.projectionMatrixInverse);
     corner.x = -corner.x;
-    if (clip.dot(corner) <= 0.001) return false;
-    clip.multiplyScalar(2 / clip.dot(corner));
+    if (clip.dot(corner) <= 0.001) return;
+    clip.multiplyScalar((reverse ? -1 : 2) / clip.dot(corner));
     e[2] = clip.x;
     e[6] = clip.y;
-    e[10] = clip.z + 1;
+    e[10] = clip.z + (reverse ? -1 : 1);
     e[14] = clip.w;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     this.projection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    return true;
+    return cam;
   }
 
   dispose() {

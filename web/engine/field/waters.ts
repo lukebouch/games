@@ -97,11 +97,38 @@ export class Waters {
 
   /** Leaves out the water at that height and the open sea while a game moves them, which is while there is a `flow`. */
   move(y: number, flow: Flow | null, parts: Parts) {
-    if (this.sea?.level === y) this.sea.flow((this.flow = flow));
+    if (this.sea?.level === y) {
+      this.tide(0);
+      this.sea.flow((this.flow = flow));
+    }
     // Whether each is drawn at all is for the quality to say.
     const layer = flow ? NOWHERE : 0;
     for (const m of this.at(y)?.meshes ?? []) m.layers.set(layer);
     for (const m of parts.extras) if (m.userData.openSea) m.layers.set(layer);
+  }
+
+  /** What floats goes with the waves or follows the tide down to the bed. */
+  get moving() {
+    return this.flow ?? (this.sea?.offset ? this.sea : null);
+  }
+
+  /** A uniform tide can use the same patches, including the open sea beyond the fence. */
+  tide(offset: number) {
+    const { sea, far } = this;
+    if (!sea || this.flow || sea.offset === offset) return;
+    const plane = this.planes.find(p => p.fast);
+    sea.tide(offset);
+    if (plane) {
+      plane.y = sea.level + offset;
+      for (const m of plane.meshes) {
+        m.position.y = offset;
+        m.updateMatrix();
+      }
+    }
+    if (far) {
+      far.mesh.position.y = offset;
+      far.mesh.updateMatrix();
+    }
   }
 
   clothe(low: boolean) {

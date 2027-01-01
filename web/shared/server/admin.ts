@@ -26,6 +26,11 @@ export type OpenRoom = {
   players: { id: number; name: string; connected: boolean }[];
 };
 
+/** The rooms may be on other threads. */
+type Soon<T> = T | Promise<T>;
+type Later<F> = F extends (...args: infer A) => infer R ? (...args: A) => Soon<R> : never;
+type Readings = Pick<Monitor, 'update' | 'page' | 'snapshot' | 'mark' | 'incident'>;
+
 export type Admin = {
   password: string;
   apply(id: string): boolean;
@@ -33,18 +38,18 @@ export type Admin = {
   games: { id: string; name: string }[];
   list(): Promise<Kept[]>;
   read(id: string): Promise<string | null>;
-  monitor?: Pick<Monitor, 'update' | 'page' | 'snapshot' | 'mark' | 'incident'>;
+  monitor?: { [K in keyof Readings]: Later<Readings[K]> };
   version?(): number;
   details?(id: string): Promise<Diagnostics | null>;
   /** The rooms open now, newest first. */
-  rooms(): OpenRoom[];
-  createRoom(input: NewRoom, ip: string): { code: string; instance: string } | string;
-  releaseRoom(code: string, instance: string): boolean;
-  setLobbyMessage(code: string, instance: string, text: string): boolean;
+  rooms(): Soon<OpenRoom[]>;
+  createRoom(input: NewRoom, ip: string): Soon<{ code: string; instance: string } | string>;
+  releaseRoom(code: string, instance: string): Soon<boolean>;
+  setLobbyMessage(code: string, instance: string, text: string): Soon<boolean>;
   /** Makes that player the host of that room, if both are there and the player is connected. Whether it did. */
-  makeHost(code: string, id: number, instance?: string): boolean;
+  makeHost(code: string, id: number, instance?: string): Soon<boolean>;
   /** Does something for that player. Whether it could be done. */
-  help(code: string, id: number, instance: string, help: Help): boolean;
+  help(code: string, id: number, instance: string, help: Help): Soon<boolean>;
   /** Who is asking, so that wrong passwords can only be tried so often. */
   visitor(req: IncomingMessage): string;
 };
@@ -118,31 +123,31 @@ export function admin(app: FastifyInstance, panel: Admin, site: Site) {
 }
 
 function serveRooms({ app, panel, login }: Context) {
-  app.post('/admin/api/rooms', (req, res) => {
+  app.post('/admin/api/rooms', async (req, res) => {
     if (!check(login, req, res)) return;
     if (req.headers['x-admin-action'] !== 'create') return res.code(403).send();
     const input = NEW_ROOM.safeParse(req.body);
     if (!input.success) return res.code(400).send();
-    const result = panel.createRoom(input.data, panel.visitor(req.raw));
+    const result = await panel.createRoom(input.data, panel.visitor(req.raw));
     if (typeof result === 'string') return res.code(409).send({ error: result });
     return res.code(201).send(result);
   });
-  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/release', (req, res) => {
+  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/release', async (req, res) => {
     if (!check(login, req, res)) return;
     if (req.headers['x-admin-action'] !== 'release') return res.code(403).send();
     const { code } = req.params;
     const { instance } = (req.body ?? {}) as { instance?: unknown };
     if (!CODE.test(code) || !matches(KEY, instance)) return res.code(400).send();
-    const done = panel.releaseRoom(code, instance);
+    const done = await panel.releaseRoom(code, instance);
     return res.code(done ? 200 : 409).send({ done });
   });
-  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/message', (req, res) => {
+  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/message', async (req, res) => {
     if (!check(login, req, res)) return;
     if (req.headers['x-admin-action'] !== 'message') return res.code(403).send();
     const { code } = req.params;
     const { instance, text } = (req.body ?? {}) as { instance?: unknown; text?: unknown };
     if (!CODE.test(code) || !matches(KEY, instance) || typeof text !== 'string') return res.code(400).send();
-    const done = panel.setLobbyMessage(code, instance, text);
+    const done = await panel.setLobbyMessage(code, instance, text);
     return res.code(done ? 200 : 409).send({ done });
   });
 }
@@ -221,12 +226,12 @@ function serveReadings({ app, panel, login }: Context, live: Live | undefined) {
     res.hijack();
     live.open(res.raw, code);
   });
-  app.get<Query>('/admin/api/snapshot', (req, res) => {
+  app.get<Query>('/admin/api/snapshot', async (req, res) => {
     if (!check(login, req, res)) return;
     const code = requestedRoom(req.query.room);
     if (code === null) return res.code(400).send();
     if (!panel.monitor) return res.code(503).send();
-    return res.send(panel.monitor.update(code, panel.version?.() ?? 0, true));
+    return res.send(await panel.monitor.update(code, panel.version?.() ?? 0, true));
   });
 }
 
@@ -245,7 +250,7 @@ function serveMatches({ app, panel, site, login }: Context) {
     const { id } = req.params;
     const { match } = req.query;
     if (!KEY.test(id) || (match !== undefined && !matches(ID, match))) return res.code(400).send();
-    const recent = panel.monitor?.incident(id);
+    const recent = await panel.monitor?.incident(id);
     const issue = recent ?? (match && (await panel.details?.(match))?.issues.find(i => i.id === id));
     return res.send({ issue: issue ?? null });
   });
@@ -271,11 +276,11 @@ function serveRoomLog({ app, panel, login }: Context) {
     if (from !== undefined && !matches(COUNT, from)) return res.code(400).send();
     const place = { room: code, instance, match: Number(match) };
     if (snapshot === '1') {
-      const lines = panel.monitor?.snapshot(place);
+      const lines = await panel.monitor?.snapshot(place);
       if (lines)
         return res.type('application/x-ndjson; charset=utf-8').send(Readable.from(lines, { objectMode: false }));
     } else {
-      const page = panel.monitor?.page(place, from === undefined ? undefined : Number(from));
+      const page = await panel.monitor?.page(place, from === undefined ? undefined : Number(from));
       if (page) return res.send(page);
     }
     // A final request may race an early stop or a rematch. The next live update will link to the saved file.
@@ -286,13 +291,13 @@ function serveRoomLog({ app, panel, login }: Context) {
 
 function serveMarks({ app, panel, login }: Context) {
   const marks = new Window(30, 60_000);
-  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/mark', (req, res) => {
+  app.post<{ Params: { code: string } }>('/admin/api/rooms/:code/mark', async (req, res) => {
     if (!check(login, req, res)) return;
     if (req.headers['x-admin-action'] !== 'mark') return res.code(403).send();
     const parsed = MARK.safeParse(req.body);
     if (!parsed.success || !ROOM.test(req.params.code)) return res.code(400).send();
     if (!marks.take('admin')) return res.code(429).send();
-    const item = panel.monitor?.mark(req.params.code, parsed.data);
+    const item = await panel.monitor?.mark(req.params.code, parsed.data);
     return item ? res.send(item) : res.code(409).send();
   });
 }
@@ -300,7 +305,7 @@ function serveMarks({ app, panel, login }: Context) {
 /** What an admin does on behalf of someone in a room. */
 function serveHelp({ app, panel, login }: Context) {
   type Params = { code: string; player: string };
-  app.post<{ Params: Params }>('/admin/api/rooms/:code/players/:player/help', (req, res) => {
+  app.post<{ Params: Params }>('/admin/api/rooms/:code/players/:player/help', async (req, res) => {
     if (!check(login, req, res)) return;
     if (req.headers['x-admin-action'] !== 'help') return res.code(403).send();
     const { code, player } = req.params;
@@ -308,7 +313,7 @@ function serveHelp({ app, panel, login }: Context) {
     const parsed = HELP.safeParse(help);
     if (!parsed.success || !ROOM.test(code) || !COUNT.test(player) || !matches(KEY, instance))
       return res.code(400).send();
-    const done = panel.help(code, Number(player), instance, parsed.data);
+    const done = await panel.help(code, Number(player), instance, parsed.data);
     return res.code(done ? 200 : 409).send({ done });
   });
 }
@@ -324,9 +329,9 @@ function servePages({ app, panel, site, login }: Context) {
       }
       if (!sound(req.params)) return html(res, 404, plainPage(site.admin, ALL_ROOMS));
       const { code, game } = req.params;
-      if (home || path === '/admin/games') return html(res, 200, page(homeContent(panel.rooms(), panel.games)));
+      if (home || path === '/admin/games') return html(res, 200, page(homeContent(await panel.rooms(), panel.games)));
       if (code) {
-        const room = panel.rooms().find(r => r.code === code);
+        const room = (await panel.rooms()).find(r => r.code === code);
         const instance = new URLSearchParams(req.url.split('?')[1]).get('instance');
         if (replaced(room, instance))
           return html(
@@ -358,12 +363,12 @@ function replaced(room: OpenRoom | undefined, instance: string | null) {
 }
 
 function serveMakeHost({ app, panel, login }: Context) {
-  app.post<{ Params: { code: string } }>('/admin/rooms/:code/host', (req, res) => {
+  app.post<{ Params: { code: string } }>('/admin/rooms/:code/host', async (req, res) => {
     if (!login.has(req)) return res.code(403).send();
     const { code } = req.params;
     if (!CODE.test(code)) return res.code(404).send();
     const id = req.body instanceof URLSearchParams ? Number(field(req, 'id')) : NaN;
-    const done = Number.isInteger(id) && panel.makeHost(code, id, field(req, 'instance') ?? undefined);
+    const done = Number.isInteger(id) && (await panel.makeHost(code, id, field(req, 'instance') ?? undefined));
     if (req.headers.accept === 'application/json')
       return res
         .header('cache-control', 'no-store')

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DataTexture, PerspectiveCamera } from 'three';
+import { Color, DataTexture, Mesh, MeshLambertMaterial, PerspectiveCamera, ShaderLib } from 'three';
+import { lit } from './shading/lit.ts';
+import { Parts } from './field/parts.ts';
+import { Waters } from './field/waters.ts';
 import { bake, isSea, seaLevel, type Baked } from './bake.ts';
 import { Kit } from './kit.ts';
 import { ABOVE, apart, BELOW, CEILING, CROSSING, curtain, FOOT, SEA, SEA_WHERE, Sea, sea, surfaceAt } from './sea.ts';
@@ -99,6 +102,61 @@ test('the camera is under water below the swell, and not in a dry room down ther
   assert.ok(sea.level.value < -1e6);
 });
 
+test('the falling tide moves the near and far sea together, leaves ponds and hands off to a wave', () => {
+  const w = pit(true);
+  w.water.push({ x0: 10, x1: 14, z0: 10, z1: 14, y: 2 });
+  const parts = new Parts();
+  const waters = new Waters(new Color());
+  const far = new Mesh();
+  const cam = new PerspectiveCamera();
+  const map = new DataTexture(new Uint8Array(4), 1, 1);
+  const was = sea.on;
+  try {
+    waters.flood(w);
+    waters.fill(w, parts);
+    waters.beyond(far, false);
+    const pond = waters.at(2)!;
+    const ocean = waters.at(-0.6)!;
+    const near = ocean.meshes[0];
+    const geometry = near.geometry;
+    const s = waters.sea!;
+    cam.position.set(5, -2, 5);
+    s.look(cam, 0);
+    assert.ok(s.under);
+    for (const offset of [-1, -2.75, -1.5, -2.75]) {
+      waters.tide(offset);
+      assert.equal(ocean.y, s.level + offset);
+      assert.equal(near.geometry, geometry);
+      assert.equal(near.position.y, offset);
+      assert.equal(far.position.y, offset);
+      assert.equal(waters.moving!.rise(5, 5), offset);
+      assert.equal(pond.y, 2);
+      assert.equal(pond.meshes[0].position.y, 0);
+    }
+    s.look(cam, 0);
+    assert.ok(!s.under);
+    assert.equal(sea.level.value, -3.35);
+    const wave = { map, x: -16, z: -16, w: 32, d: 32, high: 5, top: () => 3, rise: () => 3.6 };
+    waters.move(s.level, wave, parts);
+    assert.equal(waters.moving, wave);
+    assert.equal(near.position.y, 0);
+    assert.equal(far.position.y, 0);
+    assert.equal(sea.level.value, s.level);
+    assert.equal(sea.uniforms.seaHigh.value, wave.high);
+    waters.move(s.level, null, parts);
+    assert.equal(waters.moving, null);
+    s.look(cam, 0);
+    assert.ok(s.under);
+  } finally {
+    waters.ebb();
+    for (const m of waters.empty()) m.dispose();
+    waters.plain.dispose();
+    for (const m of [...parts.water, far]) m.geometry.dispose();
+    map.dispose();
+    sea.on = was;
+  }
+});
+
 test('while a game moves the sea, the camera is under water by where that says it is, and afterwards by where it always lies', () => {
   const s = new Sea(pit(true), -0.6);
   const cam = new PerspectiveCamera();
@@ -164,6 +222,26 @@ test('the bed goes on beyond the fence from where it is at it, under the water a
     out = Math.max(out, far);
   }
   assert.ok(out > 60);
+});
+
+test('the sea floor meets every metre of the terrain without diagonal cracks', () => {
+  const w = pit(true);
+  for (let i = 0; i < w.terrain.h.length; i++) w.terrain.h[i] = -6 - (i % 5);
+  const floor = seabed(w, -0.6);
+  const pos = floor.getAttribute('position');
+  const ids = floor.index!;
+  let length = 0;
+  for (let i = 0; i < ids.count; i++) {
+    const a = ids.getX(i);
+    const b = ids.getX(i % 3 === 2 ? i - 2 : i + 1);
+    const x = (pos.getX(a) + pos.getX(b)) / 2;
+    const z = (pos.getZ(a) + pos.getZ(b)) / 2;
+    if (Math.max(Math.abs(x), Math.abs(z)) !== 16 || pos.getY(a) !== pos.getY(b)) continue;
+    const c = Math.min(31, Math.floor(z + 16)) * 32 + Math.min(31, Math.floor(x + 16));
+    assert.equal(pos.getY(a), w.terrain.h[c]);
+    length += Math.hypot(pos.getX(b) - pos.getX(a), pos.getZ(b) - pos.getZ(a));
+  }
+  assert.equal(length, 4 * 32);
 });
 
 test('land is parted at the surface of the sea, without losing any of it, and not at all without a sea', () => {
@@ -296,6 +374,24 @@ test('the ring over a sea is as solid as on any map wherever anyone stands, with
   assert.ok(mean(140) === 0);
   // The scene is as solid as the material says times FOOT, so nothing here may be more than whole.
   for (let i = 0; i < tint.count; i++) assert.ok(tint.getW(i) <= 1);
+});
+
+test('the submerged seabed and props receive the same dappled light as terrain', () => {
+  const was = sea.on;
+  try {
+    const material = lit(new MeshLambertMaterial());
+    for (const on of [false, true]) {
+      sea.on = on;
+      const { vertexShader, fragmentShader } = ShaderLib.lambert;
+      type Compile = Parameters<typeof material.onBeforeCompile>;
+      const shader = { vertexShader, fragmentShader, uniforms: {} } as Compile[0];
+      material.onBeforeCompile(shader, {} as Compile[1]);
+      assert.equal(shader.fragmentShader.includes('seaLit(seaAt,'), on);
+    }
+    material.dispose();
+  } finally {
+    sea.on = was;
+  }
 });
 
 test('the shaders declare each of the numbers they use of the sea, once', () => {

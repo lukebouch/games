@@ -186,6 +186,17 @@ async function describe(path: string, bytes: number, companion: boolean): Promis
   return info;
 }
 
+/** One for a match that is over now. */
+export function journalId(game: string, details?: Diagnostics) {
+  const quick = details?.place.room.startsWith('quick-');
+  return `${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}-${
+    game
+      .toLowerCase()
+      .replace(/[^a-z-]/g, '')
+      .slice(0, 40) || 'game'
+  }-${quick ? 'q' : ''}${randomBytes(10).toString('hex')}`;
+}
+
 export class Journals {
   private recent = new Map<string, Recent>();
   private indexed = new Map<string, Kept>();
@@ -200,14 +211,7 @@ export class Journals {
     this.failed = failed;
   }
 
-  keep(game: string, text: string, details?: Diagnostics): string {
-    const quick = details?.place.room.startsWith('quick-');
-    const id = `${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}-${
-      game
-        .toLowerCase()
-        .replace(/[^a-z-]/g, '')
-        .slice(0, 40) || 'game'
-    }-${quick ? 'q' : ''}${randomBytes(10).toString('hex')}`;
+  keep(game: string, text: string, details?: Diagnostics, id = journalId(game, details)): string {
     const file: Kept = { id, ...about(id)!, bytes: Buffer.byteLength(text), ...(details && summary(details)) };
     this.recent.set(id, { text, details, file });
     if (this.recent.size > RECENT) {

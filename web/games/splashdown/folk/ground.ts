@@ -66,7 +66,7 @@ export function over(w: World, x: number, y: number, z: number, i: number, k: nu
 }
 
 /** Everywhere within `r` metres that can be walked to from a place, nearest first, up to `most` metres of it. */
-export function patch(w: World, from: Spot, r: number, most = 900): Spot[] {
+export function* patch(w: World, from: Spot, r: number, most = 900): Generator<void, Spot[]> {
   const x0 = mid(from.x);
   const z0 = mid(from.z);
   const y0 = stand(w, x0, z0, from.y);
@@ -74,6 +74,7 @@ export function patch(w: World, from: Spot, r: number, most = 900): Spot[] {
   const all: Spot[] = [{ x: x0, y: y0, z: z0 }];
   const seen = new Set([keyOf(w, x0, z0, y0)]);
   for (let n = 0; n < all.length && all.length < most; n++) {
+    if (n % 128 === 127) yield;
     const { x, y, z } = all[n];
     for (const [i, k] of [
       [1, 0],

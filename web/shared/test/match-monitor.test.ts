@@ -35,6 +35,7 @@ for (const [id, options] of Object.entries(settings))
     assert.deepEqual(stats.players?.map(p => p.name).sort(), ['p1', 'p2']);
     assert.deepEqual(m.journalPage(), { from: 0, lines, total: lines.length, dropped: 0 });
     assert.deepEqual(m.monitor(), stats);
+    assert.deepEqual(structuredClone(stats), stats, 'it can go to another thread');
     assert.deepEqual(m.journalPage(1)?.lines, lines.slice(1));
     leave(2);
     const next = m.journalPage(lines.length)!;

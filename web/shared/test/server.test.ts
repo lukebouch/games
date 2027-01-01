@@ -1,72 +1,13 @@
 import { PROTOCOL } from '../protocol.ts';
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer, type AddressInfo } from 'node:net';
 import WebSocket from 'ws';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join as path } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Diagnostics, MatchSummary, Update } from '../monitor.ts';
 import { DIST } from '../server/web.ts';
 import { releaseOf } from '../server/site.ts';
 import { Views } from '../client/views.ts';
-
-/** The real server, with rooms that can be made to break: BAD on every tick, BYE when someone leaves. */
-async function serve(logs = mkdtempSync(path(tmpdir(), 'logs-')), password = '') {
-  const s = createServer().listen(0, '127.0.0.1');
-  await once(s, 'listening');
-  const { port } = s.address() as AddressInfo;
-  s.close();
-  await once(s, 'close');
-  const room = new URL('../server/room.ts', import.meta.url).href;
-  const rig = `import { Room } from ${JSON.stringify(room)};
-    for (const [on, code] of [['tick', 'BAD'], ['leave', 'BYE']]) {
-      const real = Room.prototype[on];
-      Room.prototype[on] = function (...a) { if (this.code === code) throw new Error('rigged'); return real.apply(this, a); };
-    }`;
-  const child = spawn(
-    process.execPath,
-    [
-      '--import',
-      'data:text/javascript,' + encodeURIComponent(rig),
-      new URL('../server/main.ts', import.meta.url).pathname,
-    ],
-    {
-      env: { ...process.env, PORT: String(port), LOG_DIR: logs, ADMIN_PASSWORD: password },
-      stdio: ['ignore', 'pipe', 'ignore'],
-    },
-  );
-  await Promise.race([
-    once(child.stdout!, 'data'),
-    once(child, 'exit').then(() => {
-      throw new Error('server did not start');
-    }),
-  ]);
-  child.stdout!.resume();
-  /** Everything it has written down so far. */
-  const logged = () =>
-    readdirSync(logs)
-      .filter(f => f.endsWith('.jsonl'))
-      .flatMap(f => readFileSync(path(logs, f), 'utf8').trimEnd().split('\n'))
-      .map(l => JSON.parse(l));
-  return { child, port, logged, logs };
-}
-/** Sends one message and returns the first thing that comes back and how to watch the socket. */
-async function say(port: number, msg: object, endpoint = '/ws') {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
-  const closed = once(ws, 'close').then(([code]) => code as number);
-  const reply = new Promise<any>(done => {
-    ws.once('message', d => done(JSON.parse(String(d))));
-    closed.then(code => done({ t: 'closed', code }));
-  });
-  await once(ws, 'open');
-  ws.send(JSON.stringify(msg));
-  return { ws, closed, reply: await reply };
-}
-const join = (name: unknown, code: unknown) => ({ t: 'join', protocol: PROTOCOL, name, code, token: '' });
+import { join, say, serve, test } from './serving.ts';
 
 test('gameplay uses /ws and older pages can still reconnect at /', { timeout: 10_000 }, async () => {
   const { child, port } = await serve();
@@ -515,7 +456,7 @@ test(
     first.child.kill('SIGTERM');
     assert.equal(await ann.closed, 1012);
     assert.deepEqual(await exited, [0, null]);
-    const next = await serve(first.logs);
+    const next = await serve({ logs: first.logs });
     try {
       // Coming back as before, on a new connection, is to the same seat in the same room.
       const back = await say(next.port, { ...join('Ann', 'UPD'), token: 'ann-key', back: true });
@@ -599,7 +540,7 @@ test(
   'an interrupted game keeps its reports and Quick Play stays private across a real server restart',
   { timeout: 20_000 },
   async () => {
-    const first = await serve(undefined, 'test');
+    const first = await serve({ password: 'test' });
     const base = (port: number) => 'http://127.0.0.1:' + port;
     let next: typeof first | undefined;
     try {
@@ -646,7 +587,7 @@ test(
       assert.equal(await ann.closed, 1012);
       assert.equal(await quick.closed, 1012);
       assert.deepEqual(await exited, [0, null]);
-      next = await serve(first.logs, 'test');
+      next = await serve({ logs: first.logs, password: 'test' });
       const url = base(next.port);
       const after = await snapshot(next.port);
       assert.notEqual(before.detail?.instance, after.detail?.instance);

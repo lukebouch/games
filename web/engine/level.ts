@@ -1,4 +1,5 @@
 // A level file describes the playing field and the scenery beyond its fence.
+import { finish } from '../kit/steps.ts';
 import { Kit, SUNNY, type KitOptions } from './kit.ts';
 import type { Catalogue, Piece } from './pieces/piece.ts';
 import type { Surroundings } from './surroundings.ts';
@@ -94,7 +95,9 @@ export const standing = (k: Kit, placed: Placed, piece: Piece) =>
 /** Whether a look that draws nature another way is told which boxes a piece is made of. */
 const isNature = (piece: Piece) => piece.group === 'Nature and rock' || piece.id === 'treehouse';
 /** Builds a level out of a game's own pieces. */
-export function buildLevel(l: Level, pieces: Catalogue): World {
+export const buildLevel = (l: Level, pieces: Catalogue): World => finish(levelInSteps(l, pieces));
+/** The same, a piece at a time. */
+export function* levelInSteps(l: Level, pieces: Catalogue): Generator<void, World> {
   const k = new Kit(kitOptions(l));
   const inOrder = l.pieces
     .map(placed => ({ placed, piece: pieces.of(placed.piece) }))
@@ -103,7 +106,8 @@ export function buildLevel(l: Level, pieces: Catalogue): World {
     const { x, z, turn = 0, set } = placed;
     const y = standing(k, placed, piece);
     const from = k.boxes.length;
-    k.placed(x, y, z, turn, () => piece.build(k, set));
+    yield* k.placedInSteps(x, y, z, turn, () => piece.steps(k, set));
+    yield;
     if (!isNature(piece) || k.boxes.length === from) continue;
     const usual = Object.entries(piece.fields).map(([name, field]) => [name, field.is]);
     const part: Part = {
@@ -116,7 +120,7 @@ export function buildLevel(l: Level, pieces: Catalogue): World {
     };
     for (let i = from; i < k.boxes.length; i++) k.boxes[i].part = part;
   }
-  const w = k.done();
+  const w = yield* k.doneInSteps();
   if (l.ringEnds?.length) w.ringEnds = l.ringEnds.map(({ x, z }) => ({ x, z }));
   if (l.sheer) w.sheer = true;
   return w;

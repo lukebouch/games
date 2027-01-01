@@ -27,6 +27,24 @@ export function errorOf(e: unknown): Fields {
 const salt = randomBytes(16);
 export const who = (ip: string) => createHash('sha256').update(salt).update(ip).digest('hex').slice(0, 10);
 
+/** Lets through so many lines of one event a minute. */
+export class Flood {
+  private counts = new Map<string, { minute: number; n: number; dropped: number }>();
+  /** How many were left out just before this one, or null to leave it out too. */
+  take(event: string, now: number) {
+    const minute = Math.floor(now / 60_000);
+    let c = this.counts.get(event);
+    if (!c || c.minute !== minute) this.counts.set(event, (c = { minute, n: 0, dropped: c?.dropped ?? 0 }));
+    if (++c.n > PER_MINUTE) {
+      c.dropped++;
+      return null;
+    }
+    const { dropped } = c;
+    c.dropped = 0;
+    return dropped;
+  }
+}
+
 type Options = {
   /** Where the daily files go. None writes only to `out`. */
   dir?: string;
@@ -49,7 +67,7 @@ export function logger({
   let day = '';
   let fd: number | null = null;
   let broken = false;
-  const counts = new Map<string, { minute: number; n: number; dropped: number }>();
+  const flood = new Flood();
   const fail = (e: unknown) => {
     broken = true;
     if (fd !== null) {
@@ -83,17 +101,13 @@ export function logger({
   };
   return (level, event, fields = {}) => {
     const at = now();
-    const minute = Math.floor(at / 60_000);
-    let c = counts.get(event);
-    if (!c || c.minute !== minute) counts.set(event, (c = { minute, n: 0, dropped: c?.dropped ?? 0 }));
-    if (++c.n > PER_MINUTE) {
-      c.dropped++;
-      return;
-    }
+    const left = flood.take(event, at);
+    if (left === null) return;
     notice?.(level, event, fields);
     const t = new Date(at).toISOString();
-    const extra = c.dropped ? { dropped: c.dropped } : {};
-    c.dropped = 0;
+    // Those that a thread with rooms left out already count too.
+    const dropped = left + (typeof fields.dropped === 'number' ? fields.dropped : 0);
+    const extra = dropped ? { dropped } : {};
     let line: string;
     try {
       line = JSON.stringify({ t, level, event, ...fields, ...extra }) + '\n';

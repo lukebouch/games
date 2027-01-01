@@ -2,7 +2,9 @@
 import type { Cue } from './music.ts';
 
 /** Bump for incompatible wire or game changes (see README). Unversioned peers always mean v1. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
+/** Where a WebSocket is compressed, if the server still has it to spare. At /ws none is. */
+export const SMALL = '/ws?small';
 export const compatible = (version: unknown = 1) => version === PROTOCOL;
 
 export const TICK = 1 / 60;
@@ -226,6 +228,11 @@ export type RoomView = {
    */
   journal?: string;
   next?: { label: string; seconds: number };
+  /**
+   * While the room waits to start: what the game has already dealt of the next match, for browsers to get ready for.
+   * Only its game knows what is inside. See ServerGame.ahead.
+   */
+  ahead?: unknown;
   /** Who last changed a setting: the host, or an admin. */
   setBy?: number;
   /** The locked games a game code has opened in this room, if any. */
@@ -281,9 +288,9 @@ export type Checked = {
 /**
  * How someone's page hears one other person in the voice call, short as there may be many: whose, 0 while it connects, 1
  * connected or 2 when it couldn't, which way it goes, the round trip in ms (-1 if unknown), the percentage of sound
- * lost lately, and 1 if any is arriving. The way is a letter for each end, theirs first: h for its own address, s or p
- * for one seen from outside, r for the relay and ? for unknown. `level` is where this listener has the other's volume,
- * from 0 to 100. A page from before it was said leaves it out.
+ * lost lately, and 1 if any is arriving or, as they are muted, none has to. The way is a letter for each end, theirs
+ * first: h for its own address, s or p for one seen from outside, r for the relay and ? for unknown. `level` is where
+ * this listener has the other's volume, from 0 to 100. A page from before it was said leaves it out.
  */
 export type VoiceLink = [
   id: number,

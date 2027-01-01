@@ -18,7 +18,7 @@ export type Logged = { at: number; level: string; event: string; dropped?: numbe
 export type ServerUnderTest = {
   port: number;
   pid: number;
-  /** One a second, for as long as it runs. */
+  /** One a second from each of its threads, for as long as it runs. */
   readings: Reading[];
   /** Warnings and errors it wrote down. */
   trouble: Logged[];
@@ -30,7 +30,8 @@ export type ServerUnderTest = {
 /** Opens the locked games on it. */
 export const GAME_CODE = 'LOADTEST';
 
-export async function serve(): Promise<ServerUnderTest> {
+/** `threads` are those it runs rooms on, or 0 for the one with the connections. */
+export async function serve(threads = 0): Promise<ServerUnderTest> {
   const logs = mkdtempSync(join(tmpdir(), 'load-test-'));
   // Only what it needs: a TURN key or a real log folder in this shell is nothing to do with it.
   const child = spawn(process.execPath, [`--max-old-space-size=${HEAP}`, '--import', PROBE, MAIN], {
@@ -43,6 +44,8 @@ export async function serve(): Promise<ServerUnderTest> {
       TRUST_PROXY: '1',
       ADMIN_PASSWORD: randomUUID(),
       GAME_CODES: GAME_CODE,
+      ROOM_WORKERS: String(threads),
+      MOST_COMPRESSED: process.env.MOST_COMPRESSED,
     },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });

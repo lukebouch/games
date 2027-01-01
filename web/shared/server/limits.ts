@@ -1,6 +1,16 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 
+/**
+ * How many connections may be compressed at once, from MOST_COMPRESSED. What makes no sense is none, as is 0. Left out,
+ * it is none without worker threads either: unpacking then waits for the rooms, which in a crowd slows controls.
+ */
+export function compressedIn(text = '', workers = 0) {
+  if (!text.trim()) return workers ? 16 : 0;
+  const n = Number(text);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
 export const LIMITS = {
   connections: 500,
   perIp: 24, // a full household or classroom behind one address, with spare tabs

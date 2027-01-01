@@ -6,7 +6,7 @@ import { outside, roomAt } from './level.ts';
 import type { Inmate, Own } from './rules.ts';
 import { forDevice } from '../../kit/input/device.ts';
 import { clamp } from '../../kit/math.ts';
-import { el } from '../../kit/ui/dom.ts';
+import { el, show } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { h } from '../../kit/ui/parts.ts';
 
@@ -89,13 +89,13 @@ export class Hud {
     this.slot = (i + HOTBAR) % HOTBAR;
   }
   hide() {
-    for (const e of [this.hotbar, this.held, this.cross]) e.hidden = true;
+    for (const e of [this.hotbar, this.held, this.cross]) show(e, false);
     this.stats.show(null);
     this.aimed.show(null);
   }
   /** `now` is in seconds, and `aimed` what the crosshair is on. */
   show(body: Inmate, own: Own, aimed: Aimed | null, now: number) {
-    for (const e of [this.hotbar, this.held, this.cross]) e.hidden = false;
+    for (const e of [this.hotbar, this.held, this.cross]) show(e, true);
     this.stats.show({
       money: own.money,
       room: roomAt(body),
@@ -106,12 +106,12 @@ export class Hud {
       smeltT: own.smeltT,
     });
     this.slots.forEach((b, i) => {
-      b.className = `ld-slot${i === this.slot ? ' on' : ''}`;
+      b.classList.toggle('on', i === this.slot);
       fill(b, own.inv[i]);
     });
     this.nameHeld(own.inv[this.slot]?.[0] ?? -1, now);
     this.aimed.show(aimed);
-    this.cross.className = aimed ? 'ld-cross on' : 'ld-cross';
+    this.cross.classList.toggle('on', !!aimed);
   }
   /** Puts up the name of what is in hand for a while, and for as long as it is held if it can be put on. */
   private nameHeld(hand: number, now: number) {
@@ -128,6 +128,7 @@ export class Hud {
         : '';
       this.held.textContent = hand >= 0 ? ITEMS[hand].name + how : '';
     }
+    if (hand < 0) return;
     this.held.style.opacity = String(wearable ? 1 : clamp(NAME_STAYS - (now - this.namedAt), 0, 1));
   }
 }
@@ -158,6 +159,10 @@ export class Toast {
     this.box.className = good ? 'ld-toast' : 'ld-toast bad';
     this.box.hidden = false;
     this.until = performance.now() / 1000 + seconds;
+  }
+  /** On a phone the same notice temporarily takes the place of the controls hint. */
+  get words() {
+    return this.box.hidden ? '' : this.box.textContent;
   }
   tick() {
     if (!this.until || performance.now() / 1000 <= this.until) return;

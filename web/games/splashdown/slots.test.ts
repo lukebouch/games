@@ -269,7 +269,10 @@ test('however much they carry nobody crawls, and it never makes them quicker', (
 test(
   'robots carry about as many guns as they ever did, and a kind of thing or two, which they use',
   { timeout: 120_000 },
-  () => {
+  t => {
+    // The fights in this seeded match depend on which paths finish each tick. Give the robots
+    // the same search budget on a busy machine as on an idle one.
+    t.mock.method(performance, 'now', () => 0);
     const { m: match, go } = alone({ fill: 2 }, true);
     const most = { guns: 0, kinds: 0 };
     let two = 0;

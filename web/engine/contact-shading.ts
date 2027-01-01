@@ -1,6 +1,7 @@
 import {
   DepthTexture,
   type DirectionalLight,
+  FloatType,
   GLSL3,
   LinearFilter,
   Matrix4,
@@ -18,6 +19,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { unprojection } from './field/depth.ts';
 import { BANK } from './heavens.ts';
 import { SEA, sea } from './sea.ts';
 import { seen } from './shading.ts';
@@ -58,7 +60,7 @@ ${SHAFTS}
 #endif
 
 float viewZ(float d) {
-  return -unproj.w / (unproj.z + (d * 2.0 - 1.0));
+  return -unproj.w / (unproj.z + d);
 }
 vec3 pointAt(vec2 uv, float d) {
   float z = viewZ(d);
@@ -224,7 +226,7 @@ vec3 lens(vec3 centre, float z) {
   return mix(centre, result / 11., smoothstep(.0, .28, blur));
 }
 void main() {
-  float z = unproj.w / (unproj.z + 2. * texture2D(depths, coord).x - 1.);
+  float z = unproj.w / (unproj.z + texture2D(depths, coord).x);
   vec3 col = filtered(texture2D(frame, coord).rgb);
   if (focus > 0.) col = lens(col, z);
   #ifdef SEA
@@ -291,7 +293,9 @@ export class ContactShading {
    * `bank` is fog lying low (heavens.ts), for a world that has some. `wet` is for one with deep water, where the shafts
    * of light are the sea's while the eye is under it.
    */
-  constructor(night: boolean, bank = false, wet = false) {
+  constructor(night: boolean, bank = false, wet = false, reversed = false) {
+    // Floating point has its finest steps near zero, now the far side of the picture.
+    if (reversed) this.depths.type = FloatType;
     this.half = new WebGLRenderTarget(1, 1, {
       depthBuffer: false,
       stencilBuffer: false,
@@ -367,7 +371,7 @@ export class ContactShading {
     const p = camera.projectionMatrix.elements;
     this.shift.set(p[8], p[9]);
     this.compositeMaterial.uniforms.focus.value = focus;
-    this.unproj.set(1 / p[0], 1 / p[5], p[10], p[14]);
+    unprojection(camera, this.unproj);
 
     gl.setRenderTarget(this.target);
     gl.clear();
@@ -377,6 +381,7 @@ export class ContactShading {
     this.toWorld.copy(camera.matrixWorld);
     const e = this.toSun.elements;
     this.sunDir.set(-e[2], -e[6], -e[10]).normalize();
+    if (camera.reversedDepth) this.sunDir.negate();
     this.aoMaterial.uniforms.shadow.value = sun.shadow.map!.depthTexture;
 
     gl.setRenderTarget(this.half);

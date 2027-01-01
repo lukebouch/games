@@ -1,13 +1,30 @@
 // The bar of what they carry, with their light, and how far they are from their next rank.
 import { h } from '../../kit/ui/parts.ts';
-import { GRENADE, ITEMS, RANK_POINTS, REWARD_POINTS, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { paintIcon } from './hud-icons.ts';
+import {
+  GRENADE,
+  ITEMS,
+  RANK_POINTS,
+  REWARD_POINTS,
+  SENTRY,
+  hotbarItems,
+  slotOf,
+  type Gun,
+  type HotbarSlot,
+  type Item,
+} from './rules.ts';
 
 /** `n` is how many there are, for what runs out. */
-type Slot = { item: Item; key: number; name: string; n: number | null; on: boolean };
+type Slot = { item: Item; key: number; name: string; n: number | null };
 /** Their match rank, and the match points they have toward the one after. */
 type Rank = { n: number; points: number };
 /** `light` is whether theirs is on, or null by day. */
 export type Bar = {
+  selected: HotbarSlot;
+  color: string;
+  ammo: number;
+  reloading: boolean;
+  hopper: number;
   /** Whether their bucket is full, and what throws it. */
   bucket: { brush: boolean; full: boolean; key: string };
   slots: Slot[];
@@ -15,43 +32,68 @@ export type Bar = {
   rank: Rank | null;
 };
 
+const picture = (item: Parameters<typeof paintIcon>[1], color: string) =>
+  h('canvas', {
+    width: 160,
+    height: 160,
+    'aria-hidden': 'true',
+    ref: (e: HTMLCanvasElement | null) => paintIcon(e, item, color),
+  });
+
 /** `use` is told which item, or the light, was tapped. */
 export const drawBar = (use: (i: Item | 'light') => void) => (m: Bar) => [
   m.slots.map((s, i) =>
     h(
       'div',
-      { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) },
+      {
+        key: i,
+        'aria-label': s.name,
+        class: `${s.item === m.selected ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`,
+        onPointerDown: () => use(s.item),
+      },
+      i === 0 && m.ammo > 0 && h('i', { style: { height: `${(100 * m.ammo) / m.hopper}%` } }),
+      picture(s.item, m.color),
       h('kbd', null, s.key),
-      s.name,
-      s.n ? h('b', null, `×${s.n}`) : null,
+      h('b', null, s.name),
+      i === 0
+        ? h('small', { class: m.ammo <= m.hopper / 5 || m.reloading ? 'low' : '' }, m.reloading ? '…' : m.ammo)
+        : s.n !== null && h('em', null, `×${s.n}`),
     ),
   ),
   h(
     'div',
-    { key: 'bucket', class: `bucket${m.bucket.full ? '' : ' none'}` },
+    {
+      key: 'bucket',
+      'aria-label': m.bucket.brush ? 'Brush' : 'Bucket',
+      class: `bucket${m.selected === 'bucket' ? ' on' : ''}${m.bucket.full ? '' : ' none'}`,
+    },
     h('kbd', null, m.bucket.key),
-    m.bucket.brush ? 'Brush' : 'Bucket',
+    h('b', null, m.bucket.brush ? 'Brush' : 'Bucket'),
+    picture(m.bucket.brush ? 'brush' : 'bucket', m.color),
   ),
   m.light !== null &&
     h(
       'div',
-      { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') },
+      {
+        key: 'light',
+        'aria-label': m.light ? 'Light on' : 'Light off',
+        class: `${m.selected === 'light' ? 'on' : ''}${m.light ? ' lit' : ''}`,
+        onPointerDown: () => use('light'),
+      },
       h('kbd', null, 'T'),
-      m.light ? 'Light on' : 'Light off',
+      h('b', null, m.light ? 'Light on' : 'Light off'),
+      picture('light', m.color),
     ),
   m.rank && h(Progress, { key: 'rank', ...m.rank }),
 ];
 
 /** The gun they have, and everything that isn't one, the binoculars only by night. */
-export function slotsOf(kit: { grenades: number; sentries: number }, gun: Gun, inHand: Item, night: boolean): Slot[] {
+export function slotsOf(kit: { grenades: number; sentries: number }, gun: Gun, night: boolean): Slot[] {
   const count = (i: Item) => {
     if (i === GRENADE) return kit.grenades;
     return i === SENTRY ? kit.sentries : null;
   };
-  return ITEMS.map((name, n): Slot => {
-    const item = n as Item;
-    return { item, name, n: count(item), on: item === inHand, key: slotOf(item) };
-  }).filter(({ item }) => (item === THERMAL ? night : item >= GRENADE || item === gun));
+  return hotbarItems(gun, night).map(item => ({ item, name: ITEMS[item], n: count(item), key: slotOf(item) }));
 }
 
 const icon = (d: string) => h('svg', { viewBox: '0 0 10 10' }, h('path', { d }));

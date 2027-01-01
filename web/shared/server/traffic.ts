@@ -1,7 +1,11 @@
-import type { RawData, WebSocket } from 'ws';
+import type { RawData } from 'ws';
+import type { Socket } from './line.ts';
 import type { Player, Room } from './room.ts';
 
-/** WebSocket message payloads, from the server's point of view. Times of activity are Unix milliseconds. */
+/**
+ * WebSocket message payloads before compression, from the server's point of view. Times of activity are Unix
+ * milliseconds.
+ */
 const empty = {
   bytesIn: 0,
   bytesOut: 0,
@@ -48,7 +52,6 @@ class Meter {
   }
 }
 
-type Socket = Pick<WebSocket, 'OPEN' | 'readyState' | 'bufferedAmount'>;
 class PlayerMeter extends Meter {
   current?: Connection;
 }
@@ -61,7 +64,6 @@ type Connection = {
   room: RoomMeter;
   player?: PlayerMeter;
   counts: Counts[];
-  pingAt?: number;
   rttMs?: number;
   blockedAt?: number;
 };
@@ -123,10 +125,10 @@ export class Traffic {
     this.rooms.delete(room);
   }
 
-  received(ws: Socket, data: RawData) {
+  received(ws: Socket, data: RawData | string) {
     const c = this.sockets.get(ws);
     if (!c) return;
-    const bytes = Array.isArray(data) ? data.reduce((sum, b) => sum + b.byteLength, 0) : data.byteLength;
+    const bytes = Array.isArray(data) ? data.reduce((sum, b) => sum + b.byteLength, 0) : Buffer.byteLength(data);
     const at = Math.round(this.now());
     for (const n of c.counts) {
       n.bytesIn += bytes;
@@ -171,15 +173,10 @@ export class Traffic {
     c.blockedAt = this.tick;
     for (const n of c.counts) n.blockedViews++;
   }
-  ping(ws: Socket) {
+  /** How long it took to answer a ping. */
+  answered(ws: Socket, ms: number) {
     const c = this.sockets.get(ws);
-    if (c) c.pingAt = this.now();
-  }
-  pong(ws: Socket) {
-    const c = this.sockets.get(ws);
-    if (c?.pingAt === undefined) return;
-    c.rttMs = Math.round(this.now() - c.pingAt);
-    c.pingAt = undefined;
+    if (c) c.rttMs = ms;
   }
 
   /** Once per interval for everyone. Reading a room or player never advances the interval. */

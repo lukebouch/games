@@ -83,11 +83,18 @@ export function controls(facts: Facts): { main: Controls; rest: Controls } {
       ['Zoom, throw or place', by('Right-click, or [F]', '[LT]', '[Zoom], which changes with what you hold')],
       [
         'Change item',
-        by(`[1] to [${night ? 4 : 3}], or [Q] for the next one`, '[LB] for the next one', 'Tap it at the bottom'),
+        by(
+          `[1] to [${night ? 4 : 3}], wheel, or [Q] for the next one`,
+          '[LB] for the next one',
+          'Tap it at the bottom',
+        ),
       ],
       ['Change gun', by(`[E] ${when}`, `[LB] ${when}`, `Tap a gun ${when}`)],
       ...only(night, [
-        ['Flashlight', by('[T]. Scroll to make it brighter or dimmer.', '[Up]', 'Tap Light at the bottom')],
+        [
+          'Flashlight',
+          by('[T]. Hold [Alt] and scroll to make it brighter or dimmer.', '[Up]', 'Tap Light at the bottom'),
+        ],
       ]),
       ...only(goal === 'flag', [['Drop or pick up gun', by('[G]', '[Left]', '[Drop]')]]),
       ...only(s.elytra === 1, [['Fly', fly()]]),

@@ -103,7 +103,7 @@ export const showRides: Show = stage => {
       sights.cannons.draw(solid);
       sights.bounces.draw(solid);
       sights.geysers.draw(clear, solid);
-      puffs.draw(clear);
+      puffs.draw(clear, field.cam.position);
       solid.end();
       clear.end();
     },

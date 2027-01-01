@@ -1,5 +1,7 @@
 // Where everything is on Parrot Keys: a broken ring of islands round a lagoon, each a shape you would know from the
 // plane and with one great thing standing on it. Metres from the middle, x east and z south.
+import { BARS as CROSSINGS } from '../../../games/splashdown/events/keys.ts';
+
 export const W = 480;
 export const D = 432;
 export const SEA = -0.6;
@@ -259,24 +261,12 @@ export const BARS = [
       [-110, 84, 5],
     ],
   },
-  // From the mangroves to the beach under the wrecks, only ever waded.
-  {
+  // The gap under the rope bridge and the two eastern crossings dry out at low tide.
+  // Even the middle of each leaves 90 cm for a boat at high water.
+  ...CROSSINGS.map(path => ({
     y: -1.5,
-    line: [
-      [92, 52, 6],
-      [98, 72, 5],
-      [108, 94, 6],
-    ],
-  },
-  // From the falls' beach down towards the moon.
-  {
-    y: -1.5,
-    line: [
-      [150, -62, 6],
-      [154, -50, 5],
-      [158, -28, 6],
-    ],
-  },
+    line: path.map(([x, z], i) => [x, z, i && i < path.length - 1 ? 5 : 6]),
+  })),
 ];
 /** Trails: which island's look they have, how wide, and by way of where. */
 export const TRAILS = [

@@ -12,7 +12,7 @@ const FAST_PCF = `if (shadowMode < .5) {
   vec2 pixel = shadowCoord.xy * shadowMapSize - .5;
   vec2 base = floor(pixel) + .5;
   vec2 f = fract(pixel);
-  float z = shadowCoord.z - .00009;
+  float z = shadowCoord.z + towardLight * .00009;
   if (shadowMode < 1.5) {
     // [1, 2, 1] at the sub-texel position f.
     vec2 a = 3. - 2. * f, b = 1. + 2. * f;
@@ -46,7 +46,13 @@ const FAST_PCF = `if (shadowMode < .5) {
 }`;
 const VOGEL_OLD = /float phi = interleavedGradientNoise\([\s\S]*?\) \* 0\.2;/;
 export const SHADOW_PARS =
-  'uniform float shadowMode;\n' + ShaderChunk.shadowmap_pars_fragment.replace(VOGEL_OLD, FAST_PCF);
+  `uniform float shadowMode;
+#ifdef USE_REVERSED_DEPTH_BUFFER
+const float towardLight = 1.;
+#else
+const float towardLight = -1.;
+#endif
+` + ShaderChunk.shadowmap_pars_fragment.replace(VOGEL_OLD, FAST_PCF);
 /**
  * Skip shadow fetches on surfaces facing away from the light (where dotNL <= 0 makes directLight 0 anyway) or when
  * shadows are off.
@@ -60,7 +66,7 @@ export const SUN_SHADOW = `#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS >
 uniform float detail, lift;
 float sunRadius(float radius) {
   if (detail <= 0.0 || shadowMode < 1.5) return radius;
-  vec4 above = vDirectionalShadowCoord[0] - vec4(0., 0., lift, 0.);
+  vec4 above = vDirectionalShadowCoord[0] + vec4(0., 0., towardLight * lift, 0.);
   float openSky = texture(directionalShadowMap[0], above.xyz);
   return mix(radius, 1.1 + (1. - openSky) * 1.65, detail);
 }

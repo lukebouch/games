@@ -26,7 +26,7 @@ import { stepping } from '../../kit/input/focus.ts';
 import { onKey } from '../../kit/input/guard.ts';
 import { clamp } from '../../kit/math.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
-import { el } from '../../kit/ui/dom.ts';
+import { el, show } from '../../kit/ui/dom.ts';
 
 /** Radians a second the arrow keys and the right stick turn the view, across and up and down. */
 const TURN = 2.6;
@@ -72,6 +72,7 @@ class Prison implements Screen<View, Own> {
   private ahead;
   /** The best keycard you had when the doors were last opened. */
   private level = -1;
+  private short = matchMedia('(max-height: 460px) and (orientation: landscape)');
 
   private input;
   private look: Look;
@@ -213,7 +214,7 @@ class Prison implements Screen<View, Own> {
     if (ctx.spectating) this.watched.view(v, this.seenAt, ctx, id => this.nameOf(id));
     ctx.marks(new Map(v.players.map(s => [s.id, { out: s.dead, note: '' }])));
     this.showCards(v);
-    this.knockedOut.hidden = !me?.dead;
+    show(this.knockedOut, !!me?.dead);
     if (v.phase !== 'play') this.look.free();
     if (this.menu.open && v.phase !== 'play') this.menu.close();
     else this.showMenu();
@@ -331,12 +332,14 @@ class Prison implements Screen<View, Own> {
     const { me, own, hud } = this;
     if (!this.playing || !me || !own) {
       hud.hide();
+      if (!this.ctx.spectating) this.ctx.hint('');
       return;
     }
     const held = own.inv[hud.slot];
     const target = this.menu.open ? null : this.target(me);
     const aimed = target && aimedAt(target, held ? ITEMS[held[0]].id : null, seen, own);
     hud.show(me, own, aimed, seconds());
-    this.ctx.hint(hint(!!this.menu.open));
+    const short = this.short.matches;
+    this.ctx.hint(((device() === 'touch' || short) && this.toast.words) || hint(!!this.menu.open, short));
   }
 }

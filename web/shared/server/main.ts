@@ -1,23 +1,22 @@
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { games } from '../../games/server.ts';
-import { LOCKED, OFF } from '../../games/shelf.ts';
-import { PROTOCOL, REMOVED, gameCodeOf } from '../protocol.ts';
+import { getHeapStatistics } from 'node:v8';
+import { PROTOCOL, gameCodeOf } from '../protocol.ts';
 import type { Admin } from './admin.ts';
 import { Connections } from './connections.ts';
 import { DeployFeed } from './deploy.ts';
+import { Directory } from './directory.ts';
+import type { Shelf } from './host.ts';
 import { Journals } from './journals.ts';
-import { visitor } from './limits.ts';
-import { errorOf, logger } from './log.ts';
-import { Monitor } from './monitor.ts';
+import { compressedIn, visitor } from './limits.ts';
+import type { FromRooms, Link } from './link.ts';
+import { errorOf, logger, type Log } from './log.ts';
+import { Overview } from './overview.ts';
+import { MOST_WORKERS, Pool, heapFor, workersIn } from './pool.ts';
 import { Relays } from './relay.ts';
 import { keepRooms, takeRooms } from './restart.ts';
-import { Room } from './room.ts';
-import { RoomManager } from './rooms.ts';
-import { simulate } from './simulation.ts';
 import { Site } from './site.ts';
-import { Traffic } from './traffic.ts';
 import { DIST, web } from './web.ts';
 
 // Written down before the process goes. Docker starts it again.
@@ -28,15 +27,28 @@ for (const on of ['uncaughtException', 'unhandledRejection'] as const)
   });
 
 /** `DIST_DIR` is only for tests. Without `ADMIN_PASSWORD` there is no admin page, and nothing is measured for one. */
-const { ADMIN_PASSWORD, DIST_DIR, GAME_CODES, LOG_DIR, RELEASES_DIR, TURN_KEY_API_TOKEN, TURN_KEY_ID } = process.env;
+const {
+  ADMIN_PASSWORD,
+  DIST_DIR,
+  GAME_CODES,
+  LOG_DIR,
+  MOST_COMPRESSED,
+  RELEASES_DIR,
+  ROOM_WORKERS,
+  TURN_KEY_API_TOKEN,
+  TURN_KEY_ID,
+} = process.env;
+/** Without any, or if that makes no sense, every room runs on this thread, beside the connections. */
+const workers = workersIn(ROOM_WORKERS);
 const port = Number(process.env.PORT ?? 3000);
 const besideLogs = (name: string) => (LOG_DIR ? join(LOG_DIR, name) : undefined);
 
-let monitor: Monitor | undefined;
+/** What the admin page makes of a line of the log. */
+let notice: Log | undefined;
 const log = logger({
   dir: LOG_DIR || undefined,
   pretty: !!process.stdout.isTTY,
-  notice: (...args) => monitor?.notice(...args),
+  notice: (...args) => notice?.(...args),
 });
 const failed = (event: string) => (e: unknown) => log('error', event, errorOf(e));
 
@@ -49,47 +61,135 @@ setInterval(async () => {
   const from = site.build;
   if (!(await site.look())) return;
   log('info', 'release.live', { build: site.build, from });
+  for (const l of links()) l.post({ t: 'build', build: site.build });
   void deploys.look();
 }, 1000);
 
-const traffic = ADMIN_PASSWORD ? new Traffic() : undefined;
-const playable = games.filter(g => !OFF.includes(g.info.id));
-const rooms = new RoomManager({
-  playable: () => playable.filter(g => !LOCKED.includes(g.info.id)),
-  locked: {
-    codes: (GAME_CODES ?? '').split(',').map(gameCodeOf).filter(Boolean),
-    games: playable.filter(g => LOCKED.includes(g.info.id)),
-  },
+let stopping = false;
+/** The threads that rooms run on now: other ones, or this one. */
+let links: () => readonly Link[] = () => [];
+let shelf: Shelf = { games: [] };
+const rooms = new Directory({
+  draining: () => stopping || deploys.draining,
+  links: () => links(),
+  quick: () => shelf.quick,
   log,
-  keep: (game, text, room, reason) => journals.keep(game, text, monitor?.archive(room, reason)),
-  draining: () => deploys.draining,
-  monitoring: traffic && { follow: room => monitor?.follow(room), close: room => traffic.close(room) },
 });
-monitor = traffic && new Monitor(rooms, traffic, () => ({ build: site.build, serverBuild: site.server }));
-if (monitor) setInterval(() => monitor.sample(), 1000);
+const connections = new Connections({
+  rooms,
+  site,
+  log,
+  gameCodes: (GAME_CODES ?? '').split(',').map(gameCodeOf).filter(Boolean),
+  adminPassword: ADMIN_PASSWORD,
+  compressed: compressedIn(MOST_COMPRESSED, workers ?? 0),
+});
+const version = () => ({ build: site.build, serverBuild: site.server });
+
+let overview: Overview | undefined;
+/** Whatever a thread with rooms says. */
+function told(link: Link, m: Exclude<FromRooms, [number, string]>) {
+  if (m.t === 'journal') journals.keep(m.game, m.text, m.details, m.id);
+  else if (m.t === 'issue') overview?.issue(m.issue);
+  else if (m.t === 'sampled') overview?.sampled(link, m.point);
+  else if (m.t === 'log') {
+    // The thread's own monitor made of it what there is to make, knowing the room.
+    const own = notice;
+    notice = undefined;
+    log(...m.line);
+    notice = own;
+  } else connections.told(link, m);
+}
+
+let relays: Relays | undefined;
+/** Tells a thread the login for the relay, if there is one. */
+function introduce(link: Link) {
+  const relay = relays?.current;
+  if (relay) link.post({ t: 'relay', relay, until: relays!.until });
+}
+
+if (workers === null)
+  log('error', 'workers.ignored', {
+    why: `ROOM_WORKERS is a whole number from 0 to ${MOST_WORKERS}`,
+    was: ROOM_WORKERS,
+  });
+const heap = workers ? heapFor(workers, Math.floor(getHeapStatistics().heap_size_limit / 2 ** 20)) : undefined;
+let pool: Pool | undefined;
+let monitor: (Admin['monitor'] & { summaries: () => ReturnType<Admin['rooms']> }) | undefined;
+if (workers) {
+  const threads = (pool = new Pool(heap!, {
+    hear: (id, text) => connections.hear(id, text),
+    queued: id => connections.queued(id),
+    told,
+    lost: link => connections.lost(link),
+    greet: link => {
+      link.post({ t: 'build', build: site.build });
+      introduce(link);
+    },
+    data: () => ({ monitoring: !!ADMIN_PASSWORD, version: version() }),
+    log,
+  }));
+  if (ADMIN_PASSWORD) {
+    const all = (overview = new Overview(rooms, () => threads.links, version));
+    notice = all.notice;
+    setInterval(() => all.sample(), 1000);
+    monitor = all;
+  }
+  links = () => threads.links;
+  shelf = await threads.start(workers);
+} else {
+  // Only here, as every thread that has the games takes about 75 MB for them.
+  const { RoomHost, shelfOf } = await import('./host.ts');
+  const host = new RoomHost({
+    tell: m => {
+      if (Array.isArray(m)) connections.hear(m[0], m[1]);
+      else told(link, m);
+    },
+    queued: id => connections.queued(id),
+    monitoring: !!ADMIN_PASSWORD,
+    log,
+    version: version(),
+  });
+  const link: Link = {
+    n: 0,
+    busy: 0,
+    post: m => host.receive(m),
+    async ask(what, ...args) {
+      try {
+        const operation = host.operations[what] as (...args: unknown[]) => unknown;
+        return (await operation.apply(host.operations, args)) as never;
+      } catch (e) {
+        log('error', 'message.failed', { msg: what, ...errorOf(e) });
+      }
+    },
+  };
+  monitor = host.monitor;
+  notice = host.monitor?.notice;
+  links = () => [link];
+  shelf = shelfOf();
+  host.start();
+}
+
 /** Where the rooms open when the server stops are kept for the next one, which opens them again. */
 const roomsFile = besideLogs('rooms.json');
 if (roomsFile) rooms.restore(takeRooms(roomsFile));
 
 // Without a key, voice calls only work between browsers that can reach each other.
 if (TURN_KEY_ID && TURN_KEY_API_TOKEN) {
-  const relays = new Relays(TURN_KEY_ID, TURN_KEY_API_TOKEN, {
+  relays = new Relays(TURN_KEY_ID, TURN_KEY_API_TOKEN, {
     ready: () => {
       log('info', 'relay.ready');
-      for (const r of rooms.values()) r.relayed();
+      for (const l of links()) introduce(l);
     },
     failed: failed('relay.failed'),
   });
-  Room.relay = () => relays.current;
   void relays.renew();
 }
 
-const connections = new Connections({ rooms, site, log, traffic, adminPassword: ADMIN_PASSWORD });
 const http = await web({
   site,
   status: () => ({
     rooms: rooms.size,
-    players: connections.sockets.size,
+    players: connections.players,
     build: site.build,
     server: site.server,
     protocol: PROTOCOL,
@@ -104,60 +204,44 @@ const http = await web({
   drain: (id, cancel) => deploys.drain(id, cancel),
 });
 connections.listen(http);
-setInterval(() => {
-  connections.sweep();
-  rooms.sweep();
-}, 60_000);
-const stopSimulation = simulate(connections, monitor);
+setInterval(() => connections.sweep(), 60_000);
 
 /** All the admin page can see and do. */
-function adminOver(monitor: Monitor, password: string): Admin {
+function adminOver(
+  monitor: Admin['monitor'] & { summaries: () => ReturnType<Admin['rooms']> },
+  password: string,
+): Admin {
   return {
     password,
     monitor,
     visitor,
-    games: games.map(g => ({ id: g.info.id, name: g.info.name })),
+    games: shelf.games,
     apply: id => deploys.apply(id),
     rooms: () => monitor.summaries(),
     list: () => journals.list(),
     version: () => journals.version,
     read: id => journals.read(id, true),
     details: id => journals.details(id),
-    createRoom: (input, ip) => {
+    createRoom: async (input, ip) => {
       const room = rooms.createForAdmin(input, ip);
-      return typeof room === 'string' ? room : { code: room.code, instance: monitor.instance(room) };
+      if (typeof room === 'string') return room;
+      const instance = await room.link.ask('instance', room.code);
+      return instance ? { code: room.code, instance } : 'The room didn’t open. Try again.';
     },
-    releaseRoom: (code, instance) => {
-      const room = rooms.get(code);
-      return !!room && monitor.instance(room) === instance && rooms.release(room);
-    },
-    setLobbyMessage: (code, instance, text) => {
-      const room = rooms.get(code);
-      return !!room && instance === monitor.instance(room) && room.setLobbyMessage('admin', text);
-    },
-    makeHost: (code, id, instance) => {
-      const room = rooms.get(code);
-      const done = !!room && (!instance || instance === monitor.instance(room)) && room.makeHost(id);
-      if (done) log('info', 'room.host', { ...room.facts(), by: 'admin' });
-      return done;
-    },
-    help: (code, id, instance, h) => {
-      const room = rooms.get(code);
-      const player = room?.players.find(p => p.id === id);
-      if (!room || !player || instance !== monitor.instance(room)) return false;
-      if (h.do === 'remove') connections.dismiss(room, player, REMOVED, 'removed');
-      else if (!room.help(id, h)) return false;
-      // Pressed many times over, and shown beside them anyway.
-      if (h.do !== 'trim') monitor.helped(room, player, h);
-      log('info', 'room.help', { ...room.facts(), id, do: h.do });
-      return true;
-    },
+    releaseRoom: async (code, instance) => !!(await rooms.get(code)?.link.ask('release', code, instance)),
+    setLobbyMessage: async (code, instance, text) =>
+      !!(await rooms.get(code)?.link.ask('setLobbyMessage', code, instance, text)),
+    makeHost: async (code, id, instance) => !!(await rooms.get(code)?.link.ask('makeHost', code, id, instance)),
+    help: async (code, id, instance, h) => !!(await rooms.get(code)?.link.ask('help', code, id, instance, h)),
   };
 }
 
-function keepOpenRooms(file: string) {
+/** Stops every room, and keeps them for the next server. A thread that is stuck keeps nobody else's from being kept. */
+async function keepOpenRooms(file?: string) {
   try {
-    const open = rooms.save();
+    const saved = await Promise.all(links().map(l => l.ask('save')));
+    if (!file) return;
+    const open = saved.flatMap(s => s ?? []);
     keepRooms(file, open);
     log('info', 'rooms.kept', { rooms: open.length });
   } catch (e) {
@@ -167,12 +251,11 @@ function keepOpenRooms(file: string) {
 
 // Docker stops it this way, as when an update is applied. Its rooms are kept for the server that comes next, and every
 // browser is told the server is restarting (1012), so it waits for it to be back and then comes back into its room.
-let stopping = false;
-process.on('SIGTERM', () => {
+process.on('SIGTERM', async () => {
   if (stopping) return;
   stopping = true;
-  stopSimulation();
-  if (roomsFile) keepOpenRooms(roomsFile);
+  pool?.stop();
+  await keepOpenRooms(roomsFile);
   connections.closeAll(1012, 'restarting');
   deploys.stop();
   // Give sockets a moment to close, and finish any journal written during the restart.
@@ -190,6 +273,8 @@ http.listen(port, () => {
     build: site.build,
     server: site.server,
     logs: LOG_DIR ?? null,
+    workers: workers ?? 0,
+    ...(heap && { workerHeapMb: heap }),
     admin: !!ADMIN_PASSWORD,
     relay: !!(TURN_KEY_ID && TURN_KEY_API_TOKEN),
     ...(rooms.size && { restored: rooms.size }),

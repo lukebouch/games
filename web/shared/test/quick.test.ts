@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { paintball, type PaintballMatch } from '../../games/paintball/match.ts';
 import * as G from '../../games/paintball/rules.ts';
 import { TICK, type RoomView } from '../protocol.ts';
-import { fullest } from '../server/quick.ts';
+import { fullest as choose, quickState } from '../server/quick.ts';
 import { Room } from '../server/room.ts';
 
 test('each public rotation deals every small map and team mode without consecutive repeats', () => {
@@ -21,6 +21,13 @@ test('each public rotation deals every small map and team mode without consecuti
   }
 });
 
+/** As the thread with the connections chooses, from what each room says of itself. */
+const fullest = (rooms: Room[], game: string, from?: Room) =>
+  choose(
+    rooms.filter(r => r.playlist).map(room => ({ room, quick: quickState(room) })),
+    game,
+    from && { population: from.population, next: from.upNext! },
+  )?.room;
 const enter = (r: Room, token: string, send = (_: string) => {}) => {
   const p = r.join('Private', token, send);
   if (typeof p === 'string') throw new Error(p);

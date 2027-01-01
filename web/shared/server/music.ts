@@ -5,7 +5,17 @@ import * as M from '../music.ts';
  * of being sent whole.
  */
 const ms = (t: number) => Math.round(t * 1000) / 1000;
-export const clock = () => ms(performance.now() / 1000);
+/**
+ * Each thread counts from its own start. One given `sharedClock` of another tells the same time, so a browser that goes
+ * from a room on one thread to a room on another, or waits in between, hears nothing jump.
+ */
+let ahead = 0;
+const uptime = () => Number(process.hrtime.bigint()) / 1e6;
+export const sharedClock = () => uptime() - performance.now() - ahead;
+export const setClock = (shared: number) => {
+  ahead = uptime() - performance.now() - shared;
+};
+export const clock = () => ms((performance.now() + ahead) / 1000);
 
 export class Music {
   cues: M.Cue[] = [];

@@ -34,6 +34,7 @@ const AWAY = 70;
 const LENS = Math.tan(((57 / 2) * Math.PI) / 180);
 /** Whoever is this near and behind is looked round at. */
 const BEHIND = 62;
+const NOBODY = -1;
 /** `stick`, `pilot` and `wind` are from stance.ts, and each `joint` from model.ts. */
 const HEAD = `attribute vec4 joint; uniform vec4 stick, pilot, wind;
 mat3 rx(float a) { float s = sin(a), c = cos(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
@@ -133,7 +134,7 @@ export class Hangar {
     for (const { root } of this.crafts.values()) root.visible = false;
     this.props.count = 0;
   }
-  private model({ color, team }: Plane): Model {
+  private model({ color, team }: Pick<Plane, 'color' | 'team'>): Model {
     const key = color + (team + 1) * 100;
     let model = this.models.get(key);
     if (!model) {
@@ -170,6 +171,11 @@ export class Hangar {
     this.crafts.set(id, craft);
     stance.settle();
     return craft;
+  }
+  /** Puts one in the scene that nobody flies and nobody sees, for getting ready what planes are drawn with. */
+  spare() {
+    this.make(NOBODY, this.model({ color: 0, team: -1 })).root.visible = false;
+    this.crafts.delete(NOBODY);
   }
   /** A plane that is somebody else's from now on. */
   renamed(from: number, to: number) {

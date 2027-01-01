@@ -15,7 +15,7 @@ function chooseGun({ goal, base }: Facts): Step {
   return {
     title: 'Choose a gun',
     text: say(
-      `${by('Click a card, or press [1] to [4]', 'Press [LB] for the next one', 'Tap a card')}.`,
+      `${by('Click a card, press [1] to [4], or scroll and press [Enter]', 'Press [LB] for the next one', 'Tap a card')}.`,
       'The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly.',
       'With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly.',
       `You choose ${when}.`,
@@ -165,7 +165,7 @@ export const nightSteps = (): Step[] => [
       `Zoomed in, ${by('[T]', '[Up]', '**Light**')} works the light on your gun instead.`,
       'It is narrower than your flashlight, others can see it too,',
       'and it stays as you leave it for the next time you zoom in.',
-      by('Scroll to make a light brighter or dimmer, or past the dimmest to turn it off.', '', ''),
+      by('Hold [Alt] and scroll to make a light brighter or dimmer, or past the dimmest to turn it off.', '', ''),
       by('A bright one is narrow and reaches far, a dim one is wide.', '', ''),
       'The **sniper** has no light: its scope sees in the dark, but its view is the narrowest of all.',
     ),

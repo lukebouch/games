@@ -1,7 +1,7 @@
 // The voice call of a room: who may be in it, who lets them in, and what each is sent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOST } from '../server/connection.ts';
+import { MOST } from '../server/guest.ts';
 import { read } from '../server/messages.ts';
 import { Room, type Player } from '../server/room.ts';
 import { setup } from './rooms.ts';

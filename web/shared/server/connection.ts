@@ -1,80 +1,78 @@
 import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
-import { CODE, PROTOCOL, QUICK, TV_CODE, compatible, type ServerMsg } from '../protocol.ts';
+import { CODE, TV_CODE, compatible, type ServerMsg } from '../protocol.ts';
 import type { Connections } from './connections.ts';
+import type { Listed } from './directory.ts';
+import { MOST, REPORTS, complaint, outdated, versionOf } from './guest.ts';
+import type { Entrance, FromRooms, Link } from './link.ts';
 import { errorOf, who } from './log.ts';
-import { read, type Message, type MessageOf } from './messages.ts';
+import { isEntry, read, type Message, type MessageOf } from './messages.ts';
 import { clock } from './music.ts';
-import { Outbox } from './outbox.ts';
-import type { Player, Room, Spectator } from './room.ts';
 
-/** The longest message taken, in characters. Only what sets up a call may be longer. */
-export const MOST = 1024;
-/** Messages a second. Characters of `signal` build up while unused, up to the most. */
+/** Messages a second. */
 const MESSAGES = 200;
-const SIGNALS = 100_000;
-const SIGNALS_PER_SECOND = 20_000;
-/** Reports a connection may make in all. */
-const REPORTS = 40;
-/** Players someone in Quick Play may report in a match. */
-const FLAGS = 10;
 /** Sockets that never join a room don't get to hold a slot for longer. */
 const JOIN_WITHIN_MS = 10_000;
 const BEAT_MS = 10_000;
+/** How often someone is sent on to another Quick Play match, if the one chosen for them filled up just before. */
+const TRIES = 5;
 const TOO_MANY_TRIES = 'Too many tries. Try again in a minute.';
 const NOT_A_CODE = 'Room codes are 3 letters or numbers.';
 
-/** What makes a connection someone's. Each says which protocol its page speaks: one that says none speaks the first. */
-type Entry = MessageOf<'join' | 'quick' | 'watch' | 'tv'>;
-const isEntry = (m: Message): m is Entry => m.t === 'join' || m.t === 'quick' || m.t === 'watch' || m.t === 'tv';
-
 /** Who is on the other end. `admin` is that they are signed in to the admin page. */
 type Visitor = { ip: string; admin: boolean; userAgent: string };
+/** Their place in a room, by the id that its thread knows it by. */
+type Place = { id: number; room: Listed; as: Entrance['as'] };
+/** One they are on their way into. */
+type Coming = Place & {
+  created: boolean;
+  refused: (why: string) => void;
+  /** The room had closed by the time they got there. */
+  again: () => void;
+  entered?: () => void;
+};
+type How = Entrance extends infer E ? (E extends Entrance ? Omit<E, 'code' | 'said' | 'who' | 'ua'> : never) : never;
 
 /**
  * One browser's connection. It starts as nobody's, and its first message makes it a player's, a spectator's or a TV's.
- * What it says is untrusted: messages.ts reads it, and this holds it to what someone in its place may say.
+ * From then on what it says goes to its room, which may be on another thread (guest.ts). Here is only what holds between
+ * rooms: who may come in where, waiting for a room, and a TV's code.
  */
 export class Connection {
   private all: Connections;
   private ws: WebSocket;
   private visitor: Visitor;
-  private outbox: Outbox;
 
-  private room?: Room;
-  private player?: Player;
-  private spectator?: Spectator;
+  private at?: Place;
+  private coming?: Coming;
+  /** What they said on their way in, for when they are. */
+  private held: string[] = [];
   /** Stops waiting for a room with the code they gave, while they do. */
   private stopWaiting?: () => void;
   /** This socket's code, if it is a TV. A TV never waits for a room: it shows its code until it is given one. */
   private tv = '';
 
   private messagesLeft = MESSAGES;
-  private signalsLeft = SIGNALS;
   private reportsLeft = REPORTS;
-  /** Players they have reported since they came into this Quick Play room. */
-  private flagged = new Set<number>();
   private alive = true;
+  /** When it was last pinged, and as whom, until it answers. */
+  private pinged?: { at: number; id?: number };
   /** What was being read, for when it goes wrong. */
   private reading = '';
+  private said = '';
 
   constructor(all: Connections, ws: WebSocket, visitor: Visitor) {
     this.all = all;
     this.ws = ws;
     this.visitor = visitor;
-    this.outbox = new Outbox(ws, all.traffic);
     const joinBy = setTimeout(() => {
-      if (!this.player && !this.spectator && !this.stopWaiting && !this.tv) ws.terminate();
+      if (!this.at && !this.coming && !this.stopWaiting && !this.tv) ws.terminate();
     }, JOIN_WITHIN_MS);
     const refill = setInterval(() => {
       this.messagesLeft = MESSAGES;
-      this.signalsLeft = Math.min(SIGNALS, this.signalsLeft + SIGNALS_PER_SECOND);
     }, 1000);
     const beat = setInterval(() => this.ping(), BEAT_MS);
-    ws.on('pong', () => {
-      this.alive = true;
-      all.traffic?.pong(ws);
-    });
+    ws.on('pong', () => this.pong());
     ws.on('error', () => ws.terminate());
     ws.on('close', () => {
       clearTimeout(joinBy);
@@ -82,130 +80,94 @@ export class Connection {
       clearInterval(beat);
       this.closed();
     });
-    ws.on('message', data => {
-      // One visitor's bad message must never take the server down for everyone.
-      try {
-        // Count a join with the room it entered and a leave with the room it left.
-        const joined = this.player || this.spectator;
-        if (joined) all.traffic?.received(ws, data);
-        this.receive(String(data));
-        if (!joined) all.traffic?.received(ws, data);
-      } catch (e) {
-        all.log('error', 'message.failed', {
-          msg: this.reading,
-          ...(this.player && { player: this.player.id }),
-          ...this.room?.facts(),
-          ...errorOf(e),
-        });
-        ws.terminate();
-      }
-    });
+    ws.on('message', data => this.take(String(data)));
+  }
+
+  /** One visitor's bad message must never take the server down for everyone. */
+  private take(text: string) {
+    try {
+      if (--this.messagesLeft < 0) return this.ws.close(4002, 'too many messages');
+      this.receive(text);
+    } catch (e) {
+      this.all.log('error', 'message.failed', { msg: this.reading, ...errorOf(e) });
+      this.ws.terminate();
+    }
   }
 
   private ping() {
     if (!this.alive) this.ws.terminate();
     this.alive = false;
-    this.all.traffic?.ping(this.ws);
+    this.pinged = { at: performance.now(), id: this.at?.id };
     this.ws.ping();
   }
-
-  /** Whether they are a player and this is still what they are connected by, and not a newer tab. */
-  private get current() {
-    return !!this.player && this.all.sockets.get(this.player) === this.ws;
+  private pong() {
+    this.alive = true;
+    const { pinged, at } = this;
+    this.pinged = undefined;
+    if (!pinged || !at || pinged.id !== at.id) return;
+    at.room.link.post({ t: 'rtt', id: at.id, ms: Math.round(performance.now() - pinged.at) });
   }
 
   private closed() {
-    const { all, ws, room, player } = this;
-    all.traffic?.leave(ws, true);
+    const { all, at, coming } = this;
     all.left(this.visitor.ip);
     this.stopWaiting?.();
-    if (this.spectator) room!.unwatch(this.spectator);
-    all.screens.release(this.tv, ws);
-    if (!player || !this.current) return;
-    all.sockets.delete(player);
-    try {
-      room!.leave(player);
-    } catch (e) {
-      all.shut(room!, e);
-    }
+    all.screens.release(this.tv, this.ws);
+    for (const place of [at, coming]) if (place) this.leave(place, true);
+    this.at = this.coming = undefined;
+    // Whoever was putting a room on it still waits to hear how that went.
+    if (this.tv) coming?.refused(`No TV has the code ${this.tv}. Open /tv on the TV to see its code.`);
+  }
+  private leave(place: Place, dropped: boolean) {
+    this.all.forget(place.id);
+    place.room.link.post({ t: 'gone', id: place.id, dropped });
   }
 
-  /** At once, whatever else is waiting to go out. */
-  private send(message: ServerMsg) {
-    this.outbox.send(JSON.stringify(message));
+  /** Whether someone plays on it, for those who count them. */
+  get plays() {
+    return !!this.at && this.at.as !== 'spectator';
   }
-  /** As a room's messages go, unless the connection is stuck. */
-  private deliver(message: ServerMsg) {
-    this.outbox.deliver(JSON.stringify(message));
+
+  private send(message: ServerMsg) {
+    this.ws.send(JSON.stringify(message));
   }
   private fail(text: string) {
-    this.send({ t: 'error', text });
+    if (this.ws.readyState === this.ws.OPEN) this.send({ t: 'error', text });
   }
-  /** What every browser is told as it enters. */
   private get version() {
-    return { protocol: PROTOCOL, build: this.all.site.build };
+    return versionOf(this.all.site.build);
   }
 
-  private receive(data: string) {
-    if (--this.messagesLeft < 0) return this.ws.close(4002, 'too many messages');
-    const message = read(data);
-    if (data.length > MOST && message?.t !== 'signal') return this.ws.close(1009);
-    if (!message || this.ws.readyState !== this.ws.OPEN) return;
-    if (isEntry(message) && !compatible(message.protocol)) return this.outdated();
+  private receive(text: string) {
+    if (this.ws.readyState !== this.ws.OPEN) return;
+    if (this.at) return this.at.room.link.post({ t: 'said', id: this.at.id, text });
+    if (this.coming) {
+      if (this.held.push(text) > MESSAGES) this.ws.close(4002, 'too many messages');
+      return;
+    }
+    const message = read(text);
+    if (text.length > MOST && message?.t !== 'signal') return this.ws.close(1009);
+    if (!message) return;
+    if (isEntry(message) && !compatible(message.protocol)) {
+      this.send(outdated(this.all.site.build));
+      return this.ws.close(4004, 'incompatible protocol');
+    }
     this.reading = message.t;
-    if (message.t === 'leave') this.all.traffic?.leave(this.ws);
-
+    this.said = text;
     if (message.t === 'report') this.report(message);
-    else if (message.t === 'sync') this.sync(message.at);
-    else if (message.t === 'resync') this.resync();
-    else if (this.tv) this.fromTv(message);
-    else if (this.spectator || this.stopWaiting) {
+    // Also how a browser knows it is still connected, so whoever is waiting for a room is answered too.
+    else if (message.t === 'sync') {
+      if (this.tv || this.stopWaiting) this.send({ t: 'sync', at: message.at, clock: clock() });
+    } else if (this.stopWaiting) {
       if (message.t === 'leave') this.ws.close(); // anything else is for players
-    } else if (!this.player) this.enter(message);
-    else if (this.room && this.current) this.fromPlayer(this.room, this.player, message);
+    } else if (!this.tv) this.enter(message);
+    this.said = '';
   }
 
-  private outdated() {
-    this.send({ t: 'error', text: 'Bonus Room needs an update. Reload the page to reconnect.', ...this.version });
-    this.ws.close(4004, 'incompatible protocol');
-  }
-
-  /** Something that went wrong in their browser, or how their voice connection went. */
-  private report({ what, where, text, stack, build: page, detail }: MessageOf<'report'>) {
+  private report(message: MessageOf<'report'>) {
     if (--this.reportsLeft < 0) return;
-    const voiceLevel = detail?.outcome === 'connected' ? 'info' : 'warn';
-    const [level, event] = what === 'voice' ? ([voiceLevel, 'voice'] as const) : (['error', 'client.error'] as const);
-    this.all.log(level, event, {
-      where,
-      text,
-      ...(this.player && { player: this.player.id }),
-      ...(stack && { stack }),
-      ...(detail && { detail }),
-      page,
-      ...(page !== this.all.site.build && { stale: true }),
-      ...this.room?.facts(),
-      who: who(this.visitor.ip),
-      ua: this.visitor.userAgent,
-    });
-  }
-
-  /** Also how a browser knows it is still connected, so whoever is waiting for a room is answered too. */
-  private sync(at: number) {
-    if (this.spectator || this.tv || this.stopWaiting || this.current) this.send({ t: 'sync', at, clock: clock() });
-  }
-
-  private resync() {
-    this.all.traffic?.resync(this.ws);
-    if (this.spectator) this.room!.resync(this.spectator);
-    else if (this.player && this.current) this.room?.resync(this.player);
-  }
-
-  /** Only players say what a TV shows. It can only stop showing it. */
-  private fromTv(message: Message) {
-    if (message.t !== 'leave') return;
-    if (this.spectator) this.room!.unwatch(this.spectator);
-    this.room = this.spectator = undefined;
-    this.showCode();
+    const { ip, userAgent: ua } = this.visitor;
+    this.all.log(...complaint(message, { build: this.all.site.build, who: who(ip), ua }));
   }
 
   /** The first message of a connection that is nobody's yet. */
@@ -219,12 +181,12 @@ export class Connection {
 
   private enterAsTv({ tv, key, code }: MessageOf<'tv'>) {
     const { all, ws } = this;
-    this.tv = all.screens.claim(tv, { key, ws, show: room => this.show(room) });
+    this.tv = all.screens.claim(tv, { key, ws, show: (room, done) => this.show(room, done) });
     this.showCode();
     // Back after reconnecting, to the room it was showing, if that is still open.
     if (!code || !CODE.test(code) || all.badCodes.full(this.visitor.ip)) return;
     const room = all.rooms.get(code);
-    if (room) this.watchOrFail(room);
+    if (room) this.watch(room);
     else all.badCodes.take(this.visitor.ip);
   }
 
@@ -233,20 +195,25 @@ export class Connection {
     if (!CODE.test(code)) return this.fail(NOT_A_CODE);
     if (badCodes.full(this.visitor.ip)) return this.fail(TOO_MANY_TRIES);
     const room = rooms.get(code);
-    if (room) return this.watchOrFail(room);
+    if (room) return this.watch(room);
     badCodes.take(this.visitor.ip); // waiting also tells them nobody is using it
     this.wait(code);
   }
 
-  private enterQuickPlay(token: string) {
+  private enterQuickPlay(token: string, tries = TRIES) {
     const target = this.all.rooms.quick(this.visitor.ip, token);
     if (typeof target === 'string') return this.fail(target);
-    this.playQuick(target.room, target.token);
+    this.playQuick(target.room, target.token, tries);
+  }
+  private playQuick(room: Listed, token: string = randomUUID(), tries = TRIES) {
+    const again = () => this.enterQuickPlay(token, tries - 1);
+    this.go(room, { as: 'quick', token }, { again, refused: why => (tries > 0 ? again() : this.fail(why)) });
   }
 
-  private enterRoom({ name, code: asked, token: known, back }: MessageOf<'join'>) {
-    const { all, ws } = this;
-    const { ip, admin, userAgent } = this.visitor;
+  private enterRoom(message: MessageOf<'join'>) {
+    const { all } = this;
+    const { ip, admin } = this.visitor;
+    const { name, code: asked, token, back } = message;
     if (!name) return this.fail('Enter a name first.');
     if (asked && !CODE.test(asked)) return this.fail(NOT_A_CODE);
     if (all.badCodes.full(ip)) return this.fail(TOO_MANY_TRIES);
@@ -259,219 +226,164 @@ export class Connection {
       return;
     }
     const { room, created } = found;
-    this.room = room;
-    const { code } = room;
-    const token = known || randomUUID();
-    const player = room.join(name, token, this.outbox.deliver, this.outbox.slow, back === true, admin);
-    if (typeof player === 'string') return this.fail(player);
-    const before = all.sockets.get(player);
-    this.player = player;
-    all.sockets.set(player, ws);
-    player.ua = userAgent;
-    all.traffic?.join(ws, room, player);
-    before?.close(4001, 'opened in another tab');
-    this.send({
-      t: 'joined',
-      id: player.id,
-      code,
-      token,
-      created,
-      ...this.version,
-      ...(admin && { admin: true as const }),
-    });
-    if (created) all.rooms.ready(room);
-  }
-
-  private playQuick(room: Room, token: string = randomUUID()) {
-    const { all, ws } = this;
-    const player = room.join('', token, this.outbox.deliver, this.outbox.slow);
-    if (typeof player === 'string') return this.fail(player);
-    const before = all.sockets.get(player);
-    this.room = room;
-    this.player = player;
-    all.sockets.set(player, ws);
-    all.traffic?.join(ws, room, player);
-    before?.close(4001, 'opened in another tab');
-    all.transfers.set(player, next => {
-      all.sockets.delete(player);
-      all.traffic?.leave(ws);
-      room.leave(player, true);
-      this.flagged.clear();
-      this.playQuick(next);
-    });
-    this.deliver({ t: 'joined', id: player.id, code: QUICK, token, created: false, ...this.version });
+    const how = { as: 'player', name, token: token || randomUUID(), back: back === true, admin, created } as const;
+    this.go(room, how, { created, again: () => this.enterRoom(message) });
   }
 
   private wait(code: string) {
     const cancel = this.all.rooms.wait(code, room => {
       this.stopWaiting = undefined;
-      this.watchOrFail(room);
+      this.watch(room);
     });
     if (typeof cancel === 'string') return this.fail(cancel);
     this.stopWaiting = cancel;
-    this.deliver({ t: 'waiting', code, ...this.version });
+    this.send({ t: 'waiting', code, ...this.version });
   }
 
   /** What a TV shows between rooms. */
   private showCode() {
-    this.deliver({ t: 'tv', tv: this.tv, ...this.version });
+    this.send({ t: 'tv', tv: this.tv, ...this.version });
   }
 
+  private watch(room: Listed) {
+    this.go(room, { as: 'spectator', tv: !!this.tv }, { again: () => this.between(room.code) });
+  }
   /** Moves a TV to another room, leaving the one it showed only once it is in. Says why it can't, if it can't. */
-  private show(room: Room) {
-    if (room === this.room) return null;
-    const { room: before, spectator } = this;
-    const refusal = this.watch(room);
-    if (!refusal && spectator) before!.unwatch(spectator);
-    return refusal;
+  private show(room: Listed, done: (refusal: string | null) => void) {
+    if (room === this.at?.room || room === this.coming?.room) return done(null);
+    if (this.coming) return done('The TV is busy. Try again.');
+    this.go(
+      room,
+      { as: 'spectator', tv: true },
+      { entered: () => done(null), refused: done, again: () => done('That room has closed.') },
+    );
+  }
+  /** Out of a room that closed. They wait on the same socket for the next with its code. A TV shows its own again. */
+  private between(code: string) {
+    if (this.ws.readyState !== this.ws.OPEN) return;
+    if (this.tv) this.showCode();
+    else this.wait(code);
   }
 
-  private watchOrFail(room: Room) {
-    const refusal = this.watch(room);
-    if (refusal) this.fail(refusal);
+  private go(room: Listed, how: How, on: Pick<Coming, 'again'> & Partial<Coming>) {
+    const { all, visitor, said } = this;
+    const id = all.expect(this);
+    this.coming = { created: false, refused: why => this.fail(why), ...on, id, room, as: how.as };
+    const { ip, userAgent: ua } = visitor;
+    room.link.post({ t: 'enter', id, how: { ...how, code: room.code, said, who: who(ip), ua } });
   }
 
-  /** Why they can't watch it, if they can't. */
-  private watch(room: Room): string | null {
-    const { code } = room;
-    // When the room closes, they wait on the same socket for the next one with its code. A TV goes back to showing its
-    // code.
-    const close = () => {
-      this.room = this.spectator = undefined;
-      if (this.ws.readyState !== this.ws.OPEN) return;
-      if (this.tv) this.showCode();
-      else this.wait(code);
-    };
-    const spectator: Spectator = { send: this.outbox.deliver, close, slow: this.outbox.slow };
-    const refusal = room.watch(spectator);
-    if (refusal) return refusal;
-    this.room = room;
-    this.spectator = spectator;
-    this.all.traffic?.join(this.ws, room);
-    this.deliver({ t: 'watching', code, ...this.version });
-    return null;
-  }
-
-  private fromPlayer(room: Room, player: Player, message: Message) {
-    if (room.playlist && message.t === 'flag') return this.flag(room, player, message);
-    if (room.playlist && !this.allowedInQuickPlay(message)) return;
-    switch (message.t) {
-      case 'signal':
-        // So that nobody can flood someone else off the server.
-        this.signalsLeft -= message.data.length;
-        if (this.signalsLeft >= 0) room.signal(player, message.to, message.call, message.mine, message.data);
-        else this.signalsLeft = 0;
+  /** Something from the thread of their room about their place in it. */
+  told(m: Exclude<Extract<FromRooms, { id: number }>, { t: 'journal' }>) {
+    const { all, at, coming, ws } = this;
+    switch (m.t) {
+      case 'entered':
+        if (coming?.id !== m.id) return;
+        if (at) this.leave(at, false);
+        this.at = coming;
+        this.coming = undefined;
+        coming.entered?.();
+        if (coming.created) all.rooms.ready(coming.room.code);
+        this.catchUp();
         break;
-      case 'input':
-        this.all.traffic?.input(this.ws);
-        room.input(player, message.match, message.data);
+      case 'refused':
+        if (coming?.id !== m.id) return;
+        all.forget(m.id);
+        this.coming = undefined;
+        if (m.why === undefined) coming.again();
+        else coming.refused(m.why);
+        this.catchUp();
         break;
+      case 'close':
+        this.drop(m.id);
+        if (m.code === undefined) ws.terminate();
+        else ws.close(m.code === 1005 ? undefined : m.code, m.reason);
+        break;
+      case 'released': {
+        const code = at?.room.code;
+        this.drop(m.id);
+        if (at?.id === m.id) this.between(code!);
+        break;
+      }
+      case 'moved': {
+        this.drop(m.id);
+        const room = all.rooms.get(m.to);
+        if (room) this.playQuick(room);
+        else this.enterQuickPlay('');
+        break;
+      }
       case 'cast':
-        this.send({ t: 'cast', text: this.cast(room, message.tv) });
+        this.cast(m.tv);
         break;
       case 'unlock':
-        this.unlock(room, player, message.code);
-        break;
-      case 'leave':
-        this.all.sockets.delete(player);
-        room.leave(player, true);
-        this.player = undefined;
-        this.ws.close();
-        break;
-      default:
-        tell(room, player, message);
+        this.unlock(m.code, m.runs);
+    }
+  }
+  private drop(id: number) {
+    this.all.forget(id);
+    if (this.at?.id === id) this.at = undefined;
+    if (this.coming?.id === id) this.coming = undefined;
+  }
+  /** What they said meanwhile, once it is clear where it goes. */
+  private catchUp() {
+    while (this.held.length && !(this.coming && !this.at)) {
+      try {
+        this.receive(this.held.shift()!);
+      } catch (e) {
+        this.all.log('error', 'message.failed', { msg: this.reading, ...errorOf(e) });
+        return this.ws.terminate();
+      }
     }
   }
 
-  /** Nobody runs a Quick Play room. Its players only play, and say how it runs for them if there is anyone to look. */
-  private allowedInQuickPlay({ t }: Message) {
-    if (t === 'input' || t === 'leave') return true;
-    return !!this.all.traffic && (t === 'fps' || t === 'device' || t === 'bench');
+  /** The thread of a room they are in, or on their way into, broke. */
+  lost(link: Link) {
+    const { at, coming } = this;
+    if (coming?.room.link === link) {
+      this.drop(coming.id);
+      // A TV carries on with what it shows, and whoever sent it the room is told.
+      if (this.tv) coming.again();
+      else return this.ws.close(1011);
+    }
+    if (at?.room.link !== link) return;
+    this.drop(at.id);
+    if (at.as === 'spectator') this.between(at.room.code);
+    else this.ws.close(1011);
   }
 
-  /** Reports another player of a Quick Play match, once each. */
-  private flag(room: Room, player: Player, { match, id, reason }: MessageOf<'flag'>) {
-    const { flagged } = this;
-    if (match !== room.matches || player.id === id || flagged.has(id) || flagged.size >= FLAGS) return;
-    if (!room.players.some(p => p.id === id)) return;
-    flagged.add(id);
-    this.all.log('warn', 'quick.report', {
-      ...room.facts(),
-      by: player.id,
-      player: id,
-      reason,
-      who: who(this.visitor.ip),
-    });
+  /** Something for them to hear. Gives how much is still waiting to go out to them. */
+  hear(text: string) {
+    if (this.ws.readyState === this.ws.OPEN) this.ws.send(text);
+    return this.ws.bufferedAmount;
+  }
+  get queued() {
+    return this.ws.bufferedAmount;
   }
 
   /** Wrong game codes count along with wrong room codes, so that neither can be guessed at. */
-  private unlock(room: Room, player: Player, code: string) {
-    const { badCodes, rooms } = this.all;
-    if (badCodes.full(this.visitor.ip)) return this.send({ t: 'unlocked', code, result: 'wait' });
-    const result = rooms.unlock(room, player, code);
-    if (!result) return;
-    if (result === 'wrong') badCodes.take(this.visitor.ip);
-    this.send({ t: 'unlocked', code, result });
+  private unlock(code: string, runs: boolean) {
+    const { badCodes, gameCodes } = this.all;
+    const { ip } = this.visitor;
+    if (badCodes.full(ip)) return this.send({ t: 'unlocked', code, result: 'wait' });
+    if (!runs || !this.at) return;
+    if (gameCodes.includes(code)) return this.at.room.link.post({ t: 'unlock', id: this.at.id, code });
+    badCodes.take(ip);
+    this.send({ t: 'unlocked', code, result: 'wrong' });
   }
 
-  /** Shows the room on a TV, and says how that went. */
-  private cast(room: Room, tv: string) {
+  /** Shows their room on a TV, and says how that went. */
+  private cast(tv: string) {
     const { badCodes, screens } = this.all;
-    if (!TV_CODE.test(tv)) return 'A TV’s code is 4 letters.';
-    if (badCodes.full(this.visitor.ip)) return TOO_MANY_TRIES;
+    const say = (text: string) => {
+      if (this.ws.readyState === this.ws.OPEN) this.send({ t: 'cast', text });
+    };
+    if (!TV_CODE.test(tv)) return say('A TV’s code is 4 letters.');
+    if (badCodes.full(this.visitor.ip)) return say(TOO_MANY_TRIES);
     const screen = screens.get(tv);
     if (!screen) {
       badCodes.take(this.visitor.ip);
-      return `No TV has the code ${tv}. Open /tv on the TV to see its code.`;
+      return say(`No TV has the code ${tv}. Open /tv on the TV to see its code.`);
     }
-    return screen.show(room) ?? `The TV ${tv} is showing this room.`;
-  }
-}
-
-/** What a player says that is all the room's to judge. */
-function tell(room: Room, player: Player, message: Message) {
-  switch (message.t) {
-    case 'start':
-      return room.start(player);
-    case 'lobbyMessage':
-      room.setLobbyMessage(player, message.text);
-      return;
-    case 'pick':
-      return room.pick(player, message.game, message.settings);
-    case 'set':
-      return room.configure(player, message.key, message.value);
-    case 'setroom':
-      return room.configureRoom(player, message.key, message.value);
-    case 'reset':
-      return room.reset(player);
-    case 'setup':
-      return room.toSetup(player);
-    case 'host':
-      return room.handOver(player, message.id);
-    case 'call':
-      return room.call(player, message.on, message.muted);
-    case 'answer':
-      return room.answer(player, message.id, message.yes);
-    case 'idle':
-      return room.idled(player, message.seconds);
-    case 'fps':
-      return room.fps(player, message.match, message);
-    case 'device':
-      return room.device(player, message.match, message);
-    case 'trim':
-      return room.trim(player, message.id, message.db);
-    case 'tune':
-      return room.tune(player, message.id, message.o);
-    case 'voice': {
-      const { t: _, ...state } = message;
-      return room.sounds(player, state);
-    }
-    case 'checked': {
-      const { t: _, ...found } = message;
-      player.checked = found; // for an admin to see, and nobody else
-      return;
-    }
-    case 'bench':
-      return room.bench(player, message.match, message.map, message.parts);
+    if (this.at) screen.show(this.at.room, refusal => say(refusal ?? `The TV ${tv} is showing this room.`));
   }
 }

@@ -116,7 +116,10 @@ export class GeyserShow {
   draw(clear: Boxes, solid: Boxes) {
     for (const spout of this.spouts) {
       const { geyser: g } = spout;
-      const d = this.scene.far(g.x, g.y, g.z);
+      const eye = this.scene.cam.position;
+      const high = g.h * spout.up;
+      // A rider can be far from the vent while still right beside the spray.
+      const d = this.scene.far(g.x, clamp(eye.y, g.y, g.y + high), g.z);
       if (d > 500 || !this.scene.stage.field.inView(g.x, g.y + g.h / 2, g.z, g.h / 2 + 4)) continue;
       const time = still() ? 0 : this.scene.time;
       clear.light = DAY;
@@ -126,15 +129,20 @@ export class GeyserShow {
       const column = {
         geyser: g,
         time,
-        high: g.h * spout.up,
+        high,
         thin: clamp(spout.up * 2, 0.3, 1),
         wide: Math.max(1, d / 60),
         distant: d > DISTANT,
       };
       solid.light = DAY;
+      // Looking out from inside a column, keep the water just below the eye for the ascent.
+      const riding = d < 10 && Math.hypot(eye.x - g.x, eye.z - g.z) < 2.5;
+      if (riding) column.high = clamp((eye.y - g.y - 2) * 0.9, 0, high);
       jets(solid.rig, column);
-      froth(column.distant ? solid.rig : clear.rig, column);
-      crown(solid.rig, column);
+      if (!riding) {
+        froth(column.distant ? solid.rig : clear.rig, column);
+        crown(solid.rig, column);
+      }
       if (column.distant) steamHead(solid.rig, column);
       splashes(clear.rig, column);
     }

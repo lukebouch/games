@@ -167,6 +167,8 @@ function choose(all: Mirrors, cam: PerspectiveCamera) {
 function inView(m: Mirror, cam: PerspectiveCamera, place: Place) {
   if (!m.meshes.length || !m.meshes[0].layers.test(cam.layers)) return false;
   if (m.moved) return m.meshes.some(q => q.visible) && cam.position.y > m.y + CLEAR_OF;
+  const mesh = m.meshes[0];
+  m.y = mesh.geometry.getAttribute('position').getY(0) + mesh.position.y;
   return visibleWater(place.w, cam, _frustum, m);
 }
 

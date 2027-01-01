@@ -1,12 +1,12 @@
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { TV_CODE } from '../protocol.ts';
-import type { Room } from './room.ts';
+import type { Listed } from './directory.ts';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
-/** Whoever has the `key` a code was given with can have it back. `show` puts a room on it, or says why it can't. */
-type Screen = { key: string; ws: WebSocket; show: (room: Room) => string | null };
+/** Whoever has the `key` a code was given with can have it back. `show` puts a room on it, then says why it couldn't, if so. */
+type Screen = { key: string; ws: WebSocket; show: (room: Listed, done: (refusal: string | null) => void) => void };
 
 /** TVs that are connected, by their code. */
 export class Screens {

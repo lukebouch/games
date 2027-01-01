@@ -1,5 +1,5 @@
 import type { ComponentChild } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
 import { COLORS, type Person } from '../protocol.ts';
 import { LobbyMessage } from './LobbyMessage.tsx';
@@ -19,6 +19,9 @@ import { GameCode } from './unlock.tsx';
 import { Journal } from './match.tsx';
 import { mayChange, type In } from './choices.ts';
 import { GameSettings, openRoomSettings } from './settings.tsx';
+import { GameShuffle } from './shuffle.ts';
+import { Icon } from './icon.tsx';
+import './shuffle.css';
 import { Ballot, standings, voteCount } from './vote.tsx';
 
 export const Tiles = ({ code }: { code: string }) => (
@@ -119,11 +122,24 @@ export function Pick({ s, room }: In) {
   const host = mayChange({ s, room });
   const games = shelfOf(room);
   const others = games.filter(g => g.author);
+  const shuffle = useMemo(() => new GameShuffle(), [s.code]);
+  useLayoutEffect(() => {
+    if (room.game) shuffle.see(room.game, room.settings);
+  }, [shuffle, room.game, room.settings]);
   const canVote = !host && !s.spectating && !!room.votes;
   const othersCount = Object.values(room.votes ?? {}).filter(v => others.some(g => g.info.id === v)).length;
   const pick = (g: Manifest) => {
     void partOf(g)().catch(() => {});
     s.send({ t: 'pick', game: g.info.id, settings: picks(g.info).get() });
+  };
+  const ours = games.filter(g => !g.author);
+  const surprise = () => {
+    const game = shuffle.next(
+      ours.map(g => g.info),
+      headcount(room),
+      info => picks(info).get(),
+    );
+    if (game) pick(ours.find(g => g.info === game)!);
   };
   const cover = (g: Manifest) => {
     const why = blocked(room, g.info);
@@ -149,10 +165,18 @@ export function Pick({ s, room }: In) {
     );
   };
   return (
-    <>
-      <h2 id="pickhead">
-        {host ? 'Choose a game' : room.host ? `${hostName(room)} is choosing a game` : 'Waiting for the host to join'}
-      </h2>
+    <div id="shelf">
+      <div class="picktitle">
+        <h2 id="pickhead">
+          {host ? 'Choose a game' : room.host ? `${hostName(room)} is choosing a game` : 'Waiting for the host to join'}
+        </h2>
+        {host && ours.some(g => !blocked(room, g.info)) && (
+          <button id="shuffle" title="Set up a random game. Try each one before repeating." onClick={surprise}>
+            <Icon d="M2 5h2c5 0 7 10 12 10h2m-3-3 3 3-3 3M2 15h2c1.5 0 2.9-1 4-2.4M12 7.5C13 6 14.5 5 16 5h2m-3-3 3 3-3 3" />
+            Shuffle
+          </button>
+        )}
+      </div>
       {room.votes && headcount(room) > 1 && (
         <p id="votehint" role="status">
           {canVote
@@ -162,22 +186,20 @@ export function Pick({ s, room }: In) {
             : standings(games, room.votes)}
         </p>
       )}
-      <div id="shelf">
-        <div class="covers">{games.filter(g => !g.author).map(cover)}</div>
-        {others.length > 0 && (
-          <>
-            <button id="othersfold" aria-expanded={open} aria-controls="others" onClick={() => setOpen(!open)}>
-              Games by others{othersCount > 0 && ' · ' + voteCount(othersCount)}
-              <span aria-hidden="true">{open ? '▴' : '▾'}</span>
-            </button>
-            <div id="others" class="covers" hidden={!open}>
-              {others.map(cover)}
-            </div>
-          </>
-        )}
-        {host && !room.unlocked && <GameCode s={s} />}
-      </div>
-    </>
+      <div class="covers">{ours.map(cover)}</div>
+      {others.length > 0 && (
+        <>
+          <button id="othersfold" aria-expanded={open} aria-controls="others" onClick={() => setOpen(!open)}>
+            Games by others{othersCount > 0 && ' · ' + voteCount(othersCount)}
+            <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+          </button>
+          <div id="others" class="covers" hidden={!open}>
+            {others.map(cover)}
+          </div>
+        </>
+      )}
+      {host && !room.unlocked && <GameCode s={s} />}
+    </div>
   );
 }
 

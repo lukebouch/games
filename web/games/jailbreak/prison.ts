@@ -26,7 +26,7 @@ import { stepping } from '../../kit/input/focus.ts';
 import { onKey } from '../../kit/input/guard.ts';
 import { clamp } from '../../kit/math.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
-import { el } from '../../kit/ui/dom.ts';
+import { el, show } from '../../kit/ui/dom.ts';
 
 /** Radians a second the arrow keys and the right stick turn the view, across and up and down. */
 const TURN = 2.6;
@@ -213,7 +213,7 @@ class Prison implements Screen<View, Own> {
     if (ctx.spectating) this.watched.view(v, this.seenAt, ctx, id => this.nameOf(id));
     ctx.marks(new Map(v.players.map(s => [s.id, { out: s.dead, note: '' }])));
     this.showCards(v);
-    this.knockedOut.hidden = !me?.dead;
+    show(this.knockedOut, !!me?.dead);
     if (v.phase !== 'play') this.look.free();
     if (this.menu.open && v.phase !== 'play') this.menu.close();
     else this.showMenu();

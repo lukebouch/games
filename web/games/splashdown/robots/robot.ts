@@ -213,7 +213,7 @@ export class Robot extends Fighter<Player, Way> {
    */
   private think(p: Player): Plan<Way> {
     const { crew, dice, memory } = this;
-    const { teams } = crew.m;
+    const { split: teams } = crew.m;
     const mates = crew.mates(p);
     const { taken, held } = this.survey(mates);
     const { nest, burnt } = memory;
@@ -243,9 +243,9 @@ export class Robot extends Fighter<Player, Way> {
   private front(p: Player): Spot {
     const { crew, dice, ground } = this;
     const { m } = crew;
-    const fresh = this.memory.fresh(m.ticks).filter(s => !(m.teams && Math.hypot(s.x, s.z) < MIDDLE));
+    const fresh = this.memory.fresh(m.ticks).filter(s => !(m.split && Math.hypot(s.x, s.z) < MIDDLE));
     if (fresh.length && dice.chance(0.8)) return fresh[fresh.length - 1 - Math.floor(dice.rnd() ** 2 * fresh.length)];
-    if (!m.teams) return ground.at(ground.somewhere(p.body));
+    if (!m.split) return ground.at(ground.somewhere(p.body));
     dice.rnd();
     return { x: dice.between(-6, 6), y: 0, z: dice.between(-6, 6) };
   }

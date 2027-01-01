@@ -86,7 +86,9 @@ export function gunOf(f: number): Gun {
   return f & PISTOLING ? PISTOL : RIFLE;
 }
 export type PlayerView = Match.PlayerView & {
-  /** Their own points: splats, or on the hill modes seconds held, or with flags captures. */
+  /** Where to stand to thaw someone, ticks until they return on their own, and the rescue in progress. */
+  ice?: { p: Vec; left: number; warm: number; by?: number };
+  /** Their own points: splats, seconds held, captures or rescues. */
   score: number;
   outs: number;
   /** Their match rank, left out at 1. It shows on what they wear. */
@@ -113,6 +115,8 @@ export type Fate = 'splat' | 'ring' | 'away' | 'late';
 export type GameEvent = { id: number } & (
   | Match.FightEvent<Shooter>
   | Match.LifeEvent<Splat>
+  /** In Freeze Tag, follows the return of someone a teammate thawed. */
+  | { e: 'thaw'; by: number; on: number }
   /**
    * Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base
    * or friendly fire rules stopped it counting. With `brush` it was a paintbrush, and there is no ball.
@@ -169,7 +173,7 @@ type Full = Match.Full<Paint, BallView, Splat>;
 export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   /**
    * The clock ran out with the outcome still in play, so `play` goes on until it is settled, and `left` is the most
-   * that can take. Nobody splatted now comes back.
+   * that can take. Only in Freeze Tag can someone splatted now come back.
    */
   overtime?: 1;
   /** Index into MAPS, and a mode from rules.ts. Never change during a match. */

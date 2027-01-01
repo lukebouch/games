@@ -28,7 +28,6 @@ import {
   hold,
   lobTo,
   pull,
-  recoil,
   strayOf,
   strayed,
   unfired,
@@ -117,9 +116,7 @@ export function trigger(m: Weapon, k: Control, b: Body): boolean {
  */
 export function stepAndTrigger(w: World, b: Body, m: Weapon, k: Control, wings: boolean, tick?: number): boolean {
   step(w, b, k, 1, wings, tick);
-  if (!trigger(m, k, b)) return false;
-  if (b.glide) recoil(w, b, k, specOf(m.gun).lift);
-  return true;
+  return trigger(m, k, b);
 }
 
 /**

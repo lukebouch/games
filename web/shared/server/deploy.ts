@@ -14,8 +14,11 @@ const SILENT_MS = 15 * 60_000;
 /** How long the end of one stays up. */
 const LIVE_MS = 2 * 60_000;
 const FAILED_MS = 15 * 60_000;
-/** Proxies and the tunnel let go of a connection that has been quiet for a while. */
-const BEAT_MS = 25_000;
+/**
+ * Proxies and the tunnel let go of a connection that has been quiet for a while. And through the Worker (edge/), it only
+ * shows that someone has left when something is next sent to them: until then they count towards their limit.
+ */
+const BEAT_MS = 5000;
 
 /** Without control characters, which nothing it says needs. */
 const text = (v: unknown, most: number) =>

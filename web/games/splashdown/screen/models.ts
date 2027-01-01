@@ -19,7 +19,6 @@ import {
   armsClimbing,
   armsFlung,
   armsSwinging,
-  elytra,
   splatOnChest,
   splatOnFace,
   thrown,
@@ -59,8 +58,6 @@ export type Pose = {
   gun: Gun;
   /** They hold no gun, so their arms swing free. */
   bare?: boolean;
-  /** Wearing wings. */
-  wings?: boolean;
   /** Where their left and right hands are, from the middle of their hips, with no gun in them. */
   hands?: readonly [left: Point, right: Point];
   /**
@@ -129,7 +126,6 @@ export function fighter(r: Rig, p: Pose) {
   if (p.twist) r.ry(p.twist);
   r.rx(-lean);
   o.torso(r, c, p.team);
-  if (p.wings && !dead) elytra(r, c, p.air);
   r.push().move(0, 0.34, 0.2);
   BACK.set(r.m);
   r.pop();

@@ -139,20 +139,32 @@ for (const mode of ['Splat Battle', 'Capture the Flag'])
     const melee = g.page.locator('#settings').getByLabel(/^Melee attack/);
     await expect(melee).toHaveValue('0');
     const brush = mode === 'Capture the Flag';
-    if (brush) await melee.selectOption({ label: 'Paintbrush slap' });
+    if (brush) {
+      await melee.selectOption({ label: 'Paintbrush slap' });
+      await g.page
+        .locator('#settings')
+        .getByLabel(/^Time of day/)
+        .selectOption({ label: 'Night' });
+    }
     await expect.poll(() => g.room!.settings.melee).toBe(brush ? 1 : 0);
     await g.page.locator('#closerules').click();
     await start(g);
     await expect(g.page.locator('.pb-bar')).toBeVisible();
     await expect(g.page.locator('.pb-touch.melee')).toHaveText(brush ? 'Brush' : 'Slosh');
+    // Wait for the opening countdown so Team and the crosshair both take part in the check.
+    await expect(g.page.locator('.pb-touch.orders')).toBeVisible();
     for (const [width, height, notch] of [
       [874, 315, 62],
       [667, 240, 0],
+      [320, 480, 0],
+      [320, 568, 0],
+      [375, 667, 0],
+      [480, 320, 0],
       [390, 780, 0],
     ]) {
       await insets(g, { left: notch, right: notch, bottom: notch && 21 });
       await g.page.setViewportSize({ width, height });
-      await g.page.screenshot({ path: info.outputPath(`play-${width}.png`) });
+      await g.page.screenshot({ path: info.outputPath(`play-${width}x${height}.png`) });
       await expect(g.page.locator('#bar')).toBeHidden();
       expect(await box(g, '.pb-box')).toMatchObject({ l: 0, r: width });
       const controls = await g.page

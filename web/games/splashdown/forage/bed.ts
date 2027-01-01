@@ -5,7 +5,7 @@ import { Boxes } from '../../../kit/three/boxes.ts';
 import { contact, lit, seen } from '../../../engine/shading.ts';
 import { GREEN, PICKED, RIPE, plant, type State } from './models.ts';
 import type { Grown } from './place.ts';
-import { PLANTS, type Haunt, type Id } from './plants.ts';
+import { PLANTS, SHADOW, type Haunt, type Id } from './plants.ts';
 
 /**
  * The most boxes and shadows there are at once, how far off plants are drawn, in metres, how near all there is of one
@@ -39,20 +39,6 @@ const GIVES: Partial<Record<Id, number>> = {
   goosegrass: 0.85,
   rosehip: 0.45,
   nameless: 0.5,
-};
-/** How wide a shadow each has under it, in metres. Nothing under water or on a trunk has any. */
-const SHADOW: Partial<Record<Id, number>> = {
-  pepper: 1.15,
-  lantern: 0.9,
-  clock: 0.9,
-  garlic: 1,
-  puffball: 0.95,
-  bean: 0.8,
-  jack: 0.95,
-  ice: 0.9,
-  goosegrass: 0.85,
-  rosehip: 1.7,
-  nameless: 0.8,
 };
 /** Haunts that no snow falls on. */
 const UNDER: readonly Haunt[] = ['cave', 'seabed', 'pond', 'trunk'];

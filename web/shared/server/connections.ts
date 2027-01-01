@@ -1,11 +1,11 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_SIGNAL } from '../protocol.ts';
+import { MAX_SIGNAL, SMALL } from '../protocol.ts';
 import { signedInAs } from './adminLogin.ts';
 import { Connection } from './connection.ts';
 import type { Directory } from './directory.ts';
 import { MOST } from './guest.ts';
-import { LIMITS, Window, visitor } from './limits.ts';
+import { LIMITS, Window, trespassing, visitor } from './limits.ts';
 import type { FromRooms, Link } from './link.ts';
 import { who, type Log } from './log.ts';
 import { Screens } from './screens.ts';
@@ -18,6 +18,8 @@ type Options = {
   /** What opens the locked games. */
   gameCodes?: string[];
   adminPassword?: string;
+  /** How many connections may be compressed at once. */
+  compressed?: number;
 };
 
 /** Every browser connected, and what is kept across them all: where each one is, and how often each visitor tries. */
@@ -29,6 +31,7 @@ export class Connections {
   readonly screens = new Screens();
   readonly badCodes = new Window(LIMITS.badCodesPerMin, 60_000);
   private adminPassword?: string;
+  private compressed: number;
   private server?: WebSocketServer;
   private open = new Set<Connection>();
   /** Whose each place in a room is, by its id. */
@@ -38,21 +41,47 @@ export class Connections {
   private online = new Map<string, number>();
   private connects = new Window(LIMITS.connectsPerMin, 60_000);
 
-  constructor({ rooms, site, log, gameCodes = [], adminPassword }: Options) {
+  constructor({ rooms, site, log, gameCodes = [], adminPassword, compressed = 0 }: Options) {
     this.rooms = rooms;
     this.site = site;
     this.log = log;
     this.gameCodes = gameCodes;
     this.adminPassword = adminPassword;
+    this.compressed = compressed;
   }
 
   listen(http: Server) {
-    this.server = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
+    this.server = new WebSocketServer({
+      server: http,
+      // Also the most a message may unpack to.
+      maxPayload: MAX_SIGNAL + MOST,
+      // Left at ws's own settings, as Safari and Firefox don't offer to change the window, and ws turns away whoever
+      // doesn't if it is given a size.
+      perMessageDeflate: this.compressed > 0,
+    });
     this.server.shouldHandle = req => {
+      // Before ws looks at what is offered.
+      if (!this.shrinks(req)) delete req.headers['sec-websocket-extensions'];
       const path = req.url?.split('?')[0];
-      return path === '/ws' || path === '/'; // Pages loaded before the switch reconnect at /.
+      return (path === '/ws' || path === '/') && !trespassing(req); // Pages loaded before the switch reconnect at /.
     };
     this.server.on('connection', (ws, req) => this.admit(ws, req));
+  }
+
+  /**
+   * Whether to compress a connection that is being made. Views are then about a third of the size, so a slow link keeps
+   * up with them. But it costs several times the work, both ways, and half a megabyte, so only pages that have fallen
+   * behind ask for it, and only so many get it. The others stay on the connection they have.
+   */
+  private shrinks(req: IncomingMessage) {
+    if (req.url !== SMALL) return false;
+    const ip = visitor(req);
+    const { clients } = this.server!;
+    if (clients.size >= LIMITS.connections || (this.online.get(ip) ?? 0) >= LIMITS.perIp || this.connects.full(ip))
+      return false; // it is about to be refused
+    let n = 0;
+    for (const c of clients) if (c.extensions) n++;
+    return n < this.compressed;
   }
 
   private admit(ws: WebSocket, req: IncomingMessage) {

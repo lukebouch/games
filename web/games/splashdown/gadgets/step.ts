@@ -40,8 +40,6 @@ const ALONG_TOP = 13;
 const LIFT = 40;
 const CATCH = 62;
 const SHOVE = 26;
-/** How hard it drives whoever is on wings, the way they look. */
-const DRIVE = 20;
 /** Fuel comes back this many times as fast as it goes. */
 const REFILL = 1;
 
@@ -65,13 +63,6 @@ export function refuel(b: Jumper, n = REFILL) {
   else b.fuel += n;
 }
 function thrust(b: Jumper, k: K.Control) {
-  if (b.glide) {
-    const c = Math.cos(k.pitch) * DRIVE * TICK;
-    b.vx -= Math.sin(k.yaw) * c;
-    b.vz -= Math.cos(k.yaw) * c;
-    b.vy += Math.sin(k.pitch) * DRIVE * TICK;
-    return;
-  }
   if (b.vy < RISE) b.vy = Math.min(RISE, b.vy + (b.vy < 0 ? CATCH : LIFT) * TICK);
   const [x, z, l] = heading(k);
   if (l && b.vx * x + b.vz * z < ALONG_TOP * l) {
@@ -347,11 +338,6 @@ export const gadgets: Way = (w, b, m, k) => {
   }
   const press = !!(k.b & K.JUMP) && !b.jumping;
   if (b.ground) refuel(b);
-  // A press high up opens wings, if they have them, and then the jetpack drives those.
-  if (press && b.wings && !b.glide) {
-    delete b.jet;
-    return null;
-  }
   // It has the press to itself, or that would be half of a double tap too.
   if (burn(b, k, press)) {
     thrust(b, k);

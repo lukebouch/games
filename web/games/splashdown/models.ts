@@ -299,7 +299,7 @@ export const TINTS: Record<Kind, string> = {
   grenades: TEAL,
   smock: yellow,
   sentry: '#ff5fa2',
-  wings: '#f4ecd6',
+  climbers: '#3f8f5a',
   boots: '#a8502e',
   radar: '#20283a',
   scuba: '#1fa2c9',
@@ -400,24 +400,6 @@ function jug(r: Rig) {
       .box(0.1, 0.09, 0.02, BLUE, 0, 0.215, s * 0.266)
       .box(0.05, 0.06, 0.02, BLUE, 0, 0.28, s * 0.266);
 }
-/** A pair of folded wings with their straps. */
-function pack(r: Rig) {
-  r.box(0.24, 0.42, 0.14, HIDE).box(0.26, 0.06, 0.16, yellow, 0, 0.1, 0).box(0.26, 0.06, 0.16, yellow, 0, -0.12, 0);
-  for (const s of [-1, 1]) {
-    r.push()
-      .move(s * 0.13, 0.16, 0)
-      .rz(s * 0.32);
-    [
-      [0.2, 0.72, cream],
-      [0.18, 0.58, RED],
-      [0.17, 0.44, cream],
-      [0.15, 0.3, BLUE],
-    ].forEach(([w, h, c], i) => {
-      r.box(w as number, h as number, 0.05, c as string, s * (0.09 + i * 0.14), 0.12 - (h as number) / 2, i * 0.012);
-    });
-    r.box(0.62, 0.07, 0.08, SHADE, s * 0.3, 0.13, 0).pop();
-  }
-}
 /** A boot on a coiled spring. */
 function boot(r: Rig) {
   for (let i = 0; i < 3; i++)
@@ -431,6 +413,16 @@ function boot(r: Rig) {
     .up(0.24, 0.34, 0.25, TINTS.boots, 0, 0.45, 0.045)
     .up(0.28, 0.09, 0.29, cream, 0, 0.75, 0.045);
   for (const y of [0.5, 0.6]) r.box(0.18, 0.03, 0.02, yellow, 0, y, -0.09);
+}
+/** A climbing boot: laced up to the ankle, with steel teeth under it and two more out in front. */
+function climber(r: Rig) {
+  for (const z of [-0.24, -0.08, 0.1]) for (const s of [-1, 1]) r.up(0.05, 0.11, 0.05, STEEL, s * 0.09, 0.14, z);
+  for (const s of [-1, 1]) r.box(0.05, 0.05, 0.16, STEEL, s * 0.07, 0.27, -0.36);
+  r.up(0.27, 0.07, 0.5, ink, 0, 0.24, -0.06)
+    .up(0.24, 0.17, 0.46, TINTS.climbers, 0, 0.31, -0.06)
+    .up(0.24, 0.3, 0.25, TINTS.climbers, 0, 0.42, 0.045)
+    .up(0.28, 0.09, 0.29, HIDE, 0, 0.69, 0.045);
+  for (const y of [0.47, 0.55, 0.63]) r.box(0.18, 0.025, 0.02, RED, 0, y, -0.09);
 }
 /** A box with a round green screen and a dish that turns. */
 function radar(r: Rig, t: number) {
@@ -510,11 +502,11 @@ export function afloat(r: Rig, kind: Kind, t: number) {
     r.move(0, -0.5, 0).scale(0.95);
     sentry(r, c, 0, 0, 0);
   } else if (kind === 'paint') jug(r.move(0, -0.3, 0).rz(0.12));
-  else if (kind === 'wings') pack(r);
-  else if (kind === 'boots') {
+  else if (kind === 'boots' || kind === 'climbers') {
     for (const s of [-1, 1]) {
       r.push().move(s * 0.24, -0.35 + s * 0.05, 0);
-      boot(r);
+      if (kind === 'boots') boot(r);
+      else climber(r);
       r.pop();
     }
   } else if (kind === 'key') key(r.move(0, 0.05, 0), 0.95);

@@ -120,6 +120,8 @@ export class Journal {
       case 'ding':
         this.balls.delete(e.b);
         return;
+      case 'thaw':
+        return this.write('thaw', { by: e.by, on: e.on });
       case 'back': {
         const p = this.m.find(e.on);
         this.born.set(e.on, this.m.ticks);
@@ -213,6 +215,7 @@ export class Journal {
       id: p.id,
       alive: false,
       ...(p.back && { back: r1(p.back * TICK) }),
+      ...(p.ice && { frozen: at(p.ice), thawing: p.ice.by }),
       ...(p.fate && { fate: p.fate }),
       ...(p.away && { away: true }),
     };
@@ -285,6 +288,7 @@ export class Journal {
         rank: p.rank,
         points: Math.floor(p.points + 1e-6),
         ...(p.caps && { caps: p.caps }),
+        ...(m.freezeTag && { rescues: p.saves }),
         ...(p.held && { held: r1(p.held * TICK) }),
         ...(p.fate && { fate: p.fate, lasted: r1(p.lasted * TICK) }),
         ...(p.bot && { style: this.robot(p)?.temper.style }),

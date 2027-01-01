@@ -5,8 +5,8 @@ import { overlaps, type World } from '../../../engine/world.ts';
 import { chartOf } from '../chart.ts';
 import type { Season } from '../skies/days.ts';
 import { cellAt, landOf, type Land } from '../wildlife/land.ts';
-import { SIDES, suits, survey, type Survey } from './haunts.ts';
-import { PATCH, PLANTS, SEASONS, SLOTS, plantOf, type Plant } from './plants.ts';
+import { SIDES, suits, survey, surveyInSteps, type Survey } from './haunts.ts';
+import { PATCH, PLANTS, SEASONS, SHADOW, SLOTS, plantOf, type Plant } from './plants.ts';
 
 type Spot = { x: number; y: number; z: number };
 /** One plant of a patch. `n` is its number over the whole island. */
@@ -42,6 +42,20 @@ const ROUND: readonly (readonly [number, number])[] = Array.from({ length: SLOTS
   const a = i * 2.399963;
   return [Math.round(Math.cos(a) * r * 1000) / 1000, Math.round(Math.sin(a) * r * 1000) / 1000];
 });
+/** Leave room for the roots and the shadow. Sea grapes and frogbit have no shadow. */
+export const rootRadius = (kind: number) => (SHADOW[PLANTS[kind].id] ?? 0.72) / 2;
+
+/** Does the entire base rest on the same surface? A plant can straddle a step even with its stem in the clear. */
+function level(l: Land, surface: ArrayLike<number>, { x, y, z }: Spot, r: number) {
+  for (let j = Math.floor(z - r + 1e-6); j < z + r - 1e-6; j++) {
+    for (let i = Math.floor(x - r + 1e-6); i < x + r - 1e-6; i++) {
+      const c = cellAt(l, i + 0.5, j + 0.5);
+      if (c < 0 || Math.abs(surface[c] - y) > 0.01) return false;
+    }
+  }
+  return true;
+}
+
 /** Where the plant at one place of a patch stands, whether or not one does. */
 function spotOf(l: Land, kind: number, x: number, z: number, seed: number, slot: number): Spot {
   const p = plantOf(kind);
@@ -53,7 +67,15 @@ function spotOf(l: Land, kind: number, x: number, z: number, seed: number, slot:
   const off = p.apart * 0.42;
   const sx = Math.round((x + a * p.apart + (hash(seed, slot, 31) - 0.5) * off) * 20) / 20;
   const sz = Math.round((z + b * p.apart + (hash(seed, slot, 32) - 0.5) * off) * 20) / 20;
-  return { x: sx, y: floor(l, p, sx, sz), z: sz };
+  const spot = { x: sx, y: floor(l, p, sx, sz), z: sz };
+  // Tuck small plants back onto their own step. Both ends of the game reconstruct the same position from the patch.
+  const r = rootRadius(kind);
+  if (r <= 0.5 && !level(l, p.haunt === 'pond' ? l.water : l.y, spot, r)) {
+    const inside = (v: number) => Math.max(Math.floor(v) + r, Math.min(Math.floor(v) + 1 - r, v));
+    spot.x = inside(sx);
+    spot.z = inside(sz);
+  }
+  return spot;
 }
 function floor(l: Land, p: Plant, x: number, z: number) {
   const c = cellAt(l, x, z);
@@ -88,16 +110,17 @@ export function grown(l: Land, forage: readonly number[]): Grown[] {
 export type Taken = { x: number; z: number; room: number };
 /** Somewhere a kind had better be near, if it can: animals live there that have a taste for it. */
 export type Lure = (id: string) => readonly { x: number; z: number }[];
-/** What grows this match, `PATCH` numbers for each patch: see plants.ts. */
-export function sow(
+/** What grows this match, `PATCH` numbers for each patch: see plants.ts. A step for each kind. */
+export function* sow(
   w: World,
   season: Season,
   rnd: () => number,
   taken: readonly Taken[] = [],
   lure: Lure = () => [],
   only?: readonly string[],
-): number[] {
-  return new Sower(w, rnd, taken).sow(SEASONS.indexOf(season), lure, only);
+): Generator<void, number[]> {
+  yield* surveyInSteps(w);
+  return yield* new Sower(w, rnd, taken).sow(SEASONS.indexOf(season), lure, only);
 }
 /** Somewhere for a patch, and by bits which of its places something grows at. */
 type Bed = { x: number; z: number; seed: number; up: number };
@@ -123,18 +146,19 @@ class Sower {
     return haunt === 'trunk' ? this.survey.trunks.length : this.survey.at[haunt].length;
   }
 
-  sow(when: number, lure: Lure, only?: readonly string[]): number[] {
+  *sow(when: number, lure: Lure, only?: readonly string[]): Generator<void, number[]> {
     const out: number[] = [];
     // The rarest places are asked for first, as those have the least room to give.
     const order = PLANTS.map((p, kind) => ({ p: p as Plant, kind }))
       .filter(({ p }) => !only || only.includes(p.id))
       .sort((a, b) => this.room(a.p) - this.room(b.p));
     for (const { p, kind } of order) {
+      yield;
       const wanted = lure(p.id);
       const share = only ? Math.max(0.7, p.ripe[when]) : p.ripe[when];
       const patches = this.patchesOf(p.patches[when], !!only);
       for (let i = 0; i < patches; i++) {
-        const bed = this.find(p, kind, wanted, !i);
+        const bed = yield* this.find(p, kind, wanted, !i);
         if (!bed) continue;
         this.patches.push({ kind, x: bed.x, z: bed.z });
         let ripe = this.ripen(bed.up, share);
@@ -159,11 +183,12 @@ class Sower {
   }
 
   /** Somewhere for a patch, as near as can be to whoever likes it: the best of four for its first, if anyone does. */
-  private find(p: Plant, kind: number, wanted: ReturnType<Lure>, first: boolean): Bed | null {
+  private *find(p: Plant, kind: number, wanted: ReturnType<Lure>, first: boolean): Generator<void, Bed | null> {
     const enough = first && wanted.length ? 4 : 1;
     let best: Bed | null = null;
     let least = Infinity;
     for (let t = 0, found = 0; t < TRIES && found < enough; t++) {
+      if (t % 16 === 15) yield;
       const seed = this.below(65536);
       if (!this.room(p)) break;
       // The first of them is within smelling distance of whoever likes it, if there is anywhere.
@@ -195,34 +220,42 @@ class Sower {
       c = cellAt(l, q.x + (this.rnd() - 0.5) * SMELLS, q.z + (this.rnd() - 0.5) * SMELLS);
       if (c < 0 || !s.seen[c] || !suits(this.w, l, p.haunt, c)) return null;
     }
-    return { x: (c % l.w) - l.w / 2 + 0.5, z: Math.floor(c / l.w) - l.d / 2 + 0.5, seed };
+    // Vary the centre within the metre, especially on narrow cave floors with few suitable cells.
+    // Use the same five-centimetre steps that go out to browsers.
+    const shift = (i: number) => Math.round((hash(seed, i, 34) - 0.5) * 8) / 20;
+    return { x: (c % l.w) - l.w / 2 + 0.5 + shift(0), z: Math.floor(c / l.w) - l.d / 2 + 0.5 + shift(1), seed };
   }
   /** Whether another patch is too near, more so if it is of the same kind. */
   private isCrowded(kind: number, x: number, z: number) {
     return this.patches.some(q => Math.hypot(q.x - x, q.z - z) < (q.kind === kind ? SAME : APART));
   }
   /** Whether nothing else has a use for a place, or lies there. */
-  private isClear(x: number, z: number) {
+  private isClear(x: number, z: number, room = 0.4) {
     return (
       chartOf(this.w).loot.every(q => Math.abs(q[0] - x) > LEFT || Math.abs(q[2] - z) > LEFT) &&
-      this.taken.every(t => Math.hypot(t.x - x, t.z - z) > t.room + 0.4)
+      this.taken.every(t => Math.hypot(t.x - x, t.z - z) > t.room + room)
     );
   }
   /** Which places of a patch something grows at, or 0 if there is no room for enough of it. */
   private fill(p: Plant, kind: number, at: { x: number; z: number; seed: number }) {
     const { w, land: l } = this;
     const many = p.many[0] + this.below(p.many[1] - p.many[0] + 1);
-    let has = 0;
+    const r = rootRadius(kind);
+    // A deck could be level with the bank beside it. Roots still belong in the soil.
+    const surface = p.haunt === 'pond' ? l.water : w.terrain.h;
+    const placed: Spot[] = [];
     let up = 0;
-    for (let k = 0; k < SLOTS && has < many; k++) {
+    for (let k = 0; k < SLOTS && placed.length < many; k++) {
       const q = spotOf(l, kind, at.x, at.z, at.seed, k);
       const c = cellAt(l, q.x, q.z);
-      if (c < 0 || this.survey.laid[c] || !suits(w, l, p.haunt, c) || !this.isClear(q.x, q.z)) continue;
-      if (overlaps(w, q.x - 0.12, q.y + 0.05, q.z - 0.12, q.x + 0.12, q.y + 0.6, q.z + 0.12)) continue;
+      if (c < 0 || this.survey.laid[c] || !suits(w, l, p.haunt, c) || !this.isClear(q.x, q.z, Math.max(0.4, r)))
+        continue;
+      if (!level(l, surface, q, r) || overlaps(w, q.x - r, q.y + 0.05, q.z - r, q.x + r, q.y + 0.6, q.z + r)) continue;
+      if (placed.some(b => Math.hypot(b.x - q.x, b.z - q.z) < p.apart * 0.55)) continue;
       up |= 1 << k;
-      has++;
+      placed.push(q);
     }
-    return has < p.many[0] ? 0 : up;
+    return placed.length < p.many[0] ? 0 : up;
   }
 }
 /** Whether it is as far as can be from every place with a name, and from anything to pick up. */

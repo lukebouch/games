@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import serve from '@fastify/static';
 import fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { admin, type Admin } from './admin.ts';
+import { trespassing } from './limits.ts';
 import { say, sendJournal } from './replies.ts';
 import { Site } from './site.ts';
 
@@ -53,6 +54,9 @@ export async function web(options: Options = {}) {
     frameworkErrors: (_e, _req, res) => {
       say(res as unknown as FastifyReply, 404, 'Not found');
     },
+  });
+  app.addHook('onRequest', async (req, res) => {
+    if (trespassing(req.raw)) return say(res, 404, 'Not found');
   });
   await servePages(app, site);
   if (journal) serveJournals(app, journal);

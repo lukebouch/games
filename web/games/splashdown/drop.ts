@@ -37,8 +37,6 @@ import type { Jumper, Way } from './jumper.ts';
 export type Aboard = { f: Flight; /** Ticks since it set off. */ t: number; at: P.Body };
 export type { Jumper };
 
-/** How far off the ground wings open, in metres, so that a hop doesn't waste them. */
-const HIGH = 3;
 /** How fast they run with nothing on them, as a share of the engine's own pace. */
 const BARE = 1.2;
 /** The most of it that what they carry takes off them, as with every slot full and everything on they would crawl. */
@@ -167,24 +165,10 @@ function inAir(w: World, b: Jumper, m: P.Weapon, k: K.Control) {
     delete b.air;
   }
 }
-/** With their feet on the ground, or flying on wings they found, which are gone once they land. */
+/** With their feet on the ground, or off it by themselves. */
 function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, tick?: number) {
   const stood = b.ground;
-  const flew = !!b.glide;
-  if (
-    b.wings &&
-    !flew &&
-    k.b & K.JUMP &&
-    !b.jumping &&
-    !stood &&
-    !b.climb &&
-    !b.ride &&
-    !b.wade &&
-    !cast(w, b.x, b.y, b.z, 0, -1, 0, HIGH)
-  )
-    b.glide = true;
-  const ball = P.stepAndTrigger(w, b, m, k, wings || (!!b.wings && !!b.glide), tick);
-  if (flew && !b.glide) delete b.wings;
+  const ball = P.stepAndTrigger(w, b, m, k, wings, tick);
   if (b.boots && stood && !b.ground && k.b & K.JUMP && b.vy > G.JUMP - 1) b.vy += SPRING;
   if (b.pads) sprung(b, b.pads);
   return ball;

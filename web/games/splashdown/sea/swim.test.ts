@@ -164,6 +164,13 @@ test('a ladder takes them up out of the water', () => {
   go(w, b, 4, { fwd: 1, yaw: E });
   assert.ok(b.x > 24 && b.y > 2.3, `${b.x}, ${b.y}`);
 });
+test('the edge of a ladder caught at an angle takes them up out of the water and onto the quay', () => {
+  const w = sea(k => k.ladder(23.8, 0, -3, 2.4, 'w'));
+  const b = put(22.5, SEA - 1.3, 0.7);
+  go(w, b, 4, { fwd: 1, side: 0.05, yaw: E });
+  assert.ok(b.ground && b.x > 24, `${b.x}, ${b.y}, ${b.z}`);
+  near(b.y, 2.4, 0.01);
+});
 test('holes and hatches of 1.6 m are easy to get through, even a little off the middle', () => {
   const wall = sea(k => {
     k.box(0.4, 13, 19.2, '#777', 12, -13, -10.4);

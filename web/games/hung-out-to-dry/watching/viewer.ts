@@ -1,5 +1,6 @@
 // Who is shown and from where, every frame: your own plane, whoever the director picks for someone looking on, and
 // whoever leads the lap of honor.
+import { gate } from '../rally.ts';
 import * as land from '../land.ts';
 import * as rules from '../rules.ts';
 import type { Aloft } from '../flying/aloft.ts';
@@ -73,12 +74,19 @@ export class Viewer {
     }
   }
   private hoop() {
-    return land.spots()[this.sky.shown!.hoop.at];
+    const view = this.sky.shown!;
+    if (view.rally) return gate(view.players.find(p => p.id === this.watched)?.score ?? 0);
+    return land.spots()[view.hoop.at];
   }
   private subjects() {
     return this.sky.shown!.players.map(p => {
       const plane = this.sky.all.get(p.id);
-      return { id: p.id, n: p.kinds.length, on: !!plane?.on, soon: plane ? reaching(plane, this.hoop()) : Infinity };
+      return {
+        id: p.id,
+        n: p.rally ? p.score : p.kinds.length,
+        on: !!plane?.on,
+        soon: plane && !p.rally ? reaching(plane, this.hoop()) : Infinity,
+      };
     });
   }
   private choose(now: number) {

@@ -21,7 +21,7 @@ import type { Gun, Item } from '../fight/numbers.ts';
 import { Hotbar, type Slots } from './hotbar.ts';
 import { boardOf, endOf, topScores, type Top } from './hud-scores.ts';
 import { middleWords, type Looking } from './hud-words.ts';
-import { colorOf } from './look.ts';
+import { badgeOf, colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
 
 /**
@@ -44,7 +44,7 @@ export type State = {
   /** Seconds a match is played for, and whether its friends asked to be on one side. */
   total: number;
   together: boolean;
-  infests: boolean;
+  infects: boolean;
   /** How far from the middle of the screen the next ball may go, in pixels. */
   gap: number;
   /** Crosshair offset from the middle of the screen, in pixels. */
@@ -222,7 +222,7 @@ export class Hud {
       watch: this.panel<Watched & { turns: string | null }>('sd-watch', m =>
         watched(m, m.turns && drawTurns(m.turns, () => turn(0))),
       ),
-      end: this.panel<End>('sd-end', m => h(EndOf, { m, more: this.memento() })),
+      end: this.panel<End>('sd-end hud-podium', m => h(EndOf, { m, more: this.memento() })),
     };
     status.root.role = radio.root.role = 'status';
     feed.root.ariaLive = 'off';
@@ -263,7 +263,7 @@ export class Hud {
   }
   private who(v: View, id: number): Who {
     const p = v.players.find(q => q.id === id);
-    return { name: this.name(id), team: p?.team ?? -1, color: colorOf(p) };
+    return { name: this.name(id), team: badgeOf(p), color: colorOf(p) };
   }
 
   // ---- the names over their heads, as hud-page.ts puts them up ----

@@ -233,7 +233,7 @@ export function below(k: Kit) {
     hoop(k, 'x', 0.3, 0.2, '#38404e', s * (WALK_X - 0.02), LOW + 0.66, Z + 1.5);
     for (const a of [0, Math.PI / 2])
       k.deco(0.19, 1.14, 0.16, CREAM, s * (WALK_X - 0.02), LOW + 0.09, Z + 1.5, { rx: a });
-    k.deco(0.12, 1.5, 0.12, STEEL2, s * (WALK_X - 0.1), LOW + 0.9, Z - 1);
+    k.deco(0.12, 2.25, 0.12, STEEL2, s * (WALK_X - 0.1), LOW, Z - 1);
     k.lantern(s * (WALK_X - 0.1), LOW + 2.4, Z - 1);
   }
   for (const side of both) {

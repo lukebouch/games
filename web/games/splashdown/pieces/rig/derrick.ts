@@ -65,7 +65,7 @@ function stack(k: Kit) {
   k.deco(0.6, 0.8, 0.6, STEEL, DX, 1.9, DZ);
   for (const side of both) {
     pipe(k, [DX + side * 0.6, 0.9, DZ], [DX + side * 2.6, 0.9, DZ], 0.13, STEEL);
-    valve(k, DX + side * 1.5, 1.05, DZ);
+    valve(k, DX + side * 1.5, 1, DZ);
   }
 }
 
@@ -78,7 +78,8 @@ function derrickLegs(k: Kit) {
     const c = a + 3;
     const col = b % 2 ? CREAM : RED;
     for (const side of both) {
-      for (const q of both) beam(k, at(a, side, q), at(c, side, q), 0.34, 0.34, col);
+      // The painted lengths are collinear. Butt their ends together so the colours do not overlap.
+      for (const q of both) beam(k, at(a, side, q), at(c, side, q), 0.34, 0.34, col, 0);
       beam(k, at(c, -1, side), at(c, 1, side), 0.2, 0.2, col);
       beam(k, at(c, side, -1), at(c, side, 1), 0.2, 0.2, col);
       // The first bay is open to walk in at, front and back.
@@ -131,15 +132,19 @@ function drillersHut(k: Kit) {
   k.off(0.6, 1, 1.4, STEEL2, 8.4, FLOOR, -5.8);
   for (let i = 0; i < 3; i++)
     k.deco(0.06, 0.26, 0.26, [RED, YEL, '#55e08a'][i], 8.1, FLOOR + 0.62, -6.2 + i * 0.4, { glow: true });
-  k.mark('loot', 7.3, FLOOR, -5.8);
+  k.mark('loot', 6.7, FLOOR, -5.8);
 }
 
 /** Up inside it: to the board halfway, and on to the crown. */
 function upInside(k: Kit, zip: P3 | null) {
   const deckAt = (y: number, r: number, hole: [number, number, number, number]) => {
     k.slab([DX - r, DZ - r, DX + r, DZ + r], y, OCHRE2, [hole], 0.2);
-    for (let i = 0; i < 4; i++) {
-      for (const side of both) k.deco(2 * r, 0.1, 0.1, INK, DX, y - 0.28, DZ + side * (0.6 + i * 0.5));
+    for (let i = 0; 0.6 + i * 0.5 < r; i++) {
+      for (const side of both) {
+        const z = DZ + side * (0.6 + i * 0.5);
+        if (z + 0.05 > hole[1] && z - 0.05 < hole[3]) continue;
+        k.deco(2 * r, 0.1, 0.1, INK, DX, y - 0.28, z);
+      }
     }
   };
   k.ladder(DX, DZ - 1.3, FLOOR, BOARD, 'n', YEL);
@@ -154,21 +159,23 @@ function upInside(k: Kit, zip: P3 | null) {
   bars(k, 'z', DX + 2.53, BOARD, DZ - 2.6, DZ + 2.6, YEL, STEEL2);
   bars(k, 'z', DX - 2.53, BOARD, DZ - 2.6, DZ - (zip ? 0.75 : 0), YEL, STEEL2);
   bars(k, 'z', DX - 2.53, BOARD, DZ + (zip ? 0.75 : 0), DZ + 2.6, YEL, STEEL2);
-  k.mark('loot', DX + 1.8, BOARD, DZ - 1);
+  k.mark('loot', DX + 1.2, BOARD, DZ - 1);
 }
 
 /** The wheels everything hangs from, with a light on top, and what it was all for. */
 function crown(k: Kit) {
+  // Room to step through the frame from the ladder to the chest.
+  const beamY = CROWN + 2.1;
   for (const side of both) {
-    k.off(0.24, 1.6, 0.24, RED, DX + side * 0.9, CROWN, DZ);
+    k.off(0.24, beamY - CROWN, 0.24, RED, DX + side * 0.9, CROWN, DZ);
   }
-  k.off(2.1, 0.24, 0.3, RED, DX, CROWN + 1.6, DZ);
-  for (const side of both) hoop(k, 'z', 0.55, 0.16, YEL, DX + side * 0.35, CROWN + 2.2, DZ + side * 0.1, 5);
-  k.off(0.12, 2, 0.12, CREAM, DX, CROWN + 1.8, DZ);
-  k.deco(0.34, 0.34, 0.34, '#ff4636', DX, CROWN + 3.8, DZ, { glow: true });
+  k.off(2.1, 0.24, 0.3, RED, DX, beamY, DZ);
+  for (const side of both) hoop(k, 'z', 0.55, 0.16, YEL, DX + side * 0.35, beamY + 0.6, DZ + side * 0.1, 5);
+  k.off(0.12, 2, 0.12, CREAM, DX, beamY + 0.2, DZ);
+  k.deco(0.34, 0.34, 0.34, '#ff4636', DX, beamY + 2.2, DZ, { glow: true });
   for (const [i, c] of [RED, CREAM, RED].entries())
-    k.deco(1.5 - i * 0.1, 0.3, 0.05, c, DX + 0.85, CROWN + 3.3 - i * 0.3, DZ, { breeze: 0.7 });
-  chestAt(k, DX, CROWN, DZ - 1.15, 'gilded');
+    k.deco(1.5 - i * 0.1, 0.3, 0.05, c, DX + 0.85, beamY + 1.7 - i * 0.3, DZ, { breeze: 0.7 });
+  chestAt(k, DX, CROWN, DZ - 0.8, 'gilded');
 }
 
 /** A line back to the land, off a board on the west side. */
@@ -187,6 +194,7 @@ function zipBoard(k: Kit, zip: P3) {
     k.deco(0.12, 1.2, 0.12, CREAM, ZIP_X, BOARD + 3.3, DZ + side);
   }
   k.off(0.3, 0.3, 2.3, YEL, ZIP_X, BOARD + 2.96, DZ);
+  k.deco(0.12, 0.18, 0.12, STEEL2, ZIP_X, BOARD + 2.8, DZ);
   hoop(k, 'z', 0.22, 0.1, RED, ZIP_X, BOARD + 2.64, DZ);
   k.mark('zip', ZIP_X, BOARD, DZ, { to: [...zip] });
 }

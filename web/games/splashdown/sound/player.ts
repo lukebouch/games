@@ -4,6 +4,7 @@
 import type { Cue } from '../../../shared/music.ts';
 import { perform, type Performer } from '../../../shared/client/stems.ts';
 import { clamp } from '../../../kit/math.ts';
+import { field } from '../screen/open.ts';
 import { LAP, fromClick } from './band.ts';
 import { RATE, type Instruments } from './bank.ts';
 import { Conductor, soon, type Now } from './conductor.ts';
@@ -121,8 +122,12 @@ export class House {
       );
     return c;
   }
-  /** Fetches the first of these there isn't yet, two at a time. Call it often. */
+  /**
+   * Fetches the first of these there isn't yet, two at a time. Call it often. The island comes first: on a slow
+   * connection the instruments would hold it up for seconds.
+   */
   want(list: Iterable<Instruments>) {
+    if (field.coming) return;
     for (const i of list) {
       if (this.coming.size > 1) return;
       if (!this.had.has(i) && !this.coming.has(i) && performance.now() / 1000 > (this.failed.get(i) ?? 0))

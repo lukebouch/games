@@ -81,6 +81,9 @@ export class UltraView {
   readonly lights: Lights;
   private ctx: Ctx;
   private eye = new Eye();
+  // WebGL can leave reversed depth on its hand camera after a dive. Ultra uses ordinary depth,
+  // and its renderer also changes the camera's clip coordinates, so keep the two cameras separate.
+  private handEye = new Eye();
   private pipeline: RenderPipeline;
   private field: ReturnType<typeof pass>;
   private overlay: ReturnType<typeof pass>;
@@ -342,7 +345,8 @@ export class UltraView {
     r.setClearColor(0x000000, 0);
     try {
       r.clear();
-      r.render(f.near, f.nearCam);
+      this.handEye.follow(f.nearCam);
+      r.render(f.near, this.handEye);
     } finally {
       r.setRenderTarget(null);
       r.setClearColor(f.clear, 1);

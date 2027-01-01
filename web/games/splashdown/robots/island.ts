@@ -18,7 +18,7 @@ export class Island extends Ground {
       const x = c.x + ((b.x - c.x) / d) * r + Math.cos(a) * i * 0.5;
       const z = c.z + ((b.z - c.z) / d) * r + Math.sin(a) * i * 0.5;
       const [from, to] = columnAt(nav, x, z);
-      for (let n = from; n < to; n++) if (this.isFit(n) && Math.hypot(nav.x[n] - c.x, nav.z[n] - c.z) < c.r) return n;
+      for (let n = from; n < to; n++) if (this.isFit(n) && Math.hypot(nav.x(n) - c.x, nav.z(n) - c.z) < c.r) return n;
     }
     return this.node({ x: c.x, y: lieAt(this.world, c.x, c.z), z: c.z });
   }

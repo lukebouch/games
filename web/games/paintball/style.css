@@ -65,6 +65,7 @@
 }
 .pb-hud {
   --ink: #20283a;
+  --return-at: 39%;
   font-family: var(--display);
   color: #fff;
   pointer-events: none;
@@ -300,7 +301,7 @@
 }
 .pb-big.back {
   font-size: clamp(1.4rem, 7cqh, 4rem);
-  top: 39%;
+  top: var(--return-at);
 }
 .pb-big.warn {
   font-size: clamp(1.4rem, 7cqh, 4rem);
@@ -323,8 +324,14 @@
 .pb-sub b {
   font-weight: 400;
 }
+/* Keep the last line of a name above the countdown, even as the camera changes. */
 .pb-big.back + .pb-sub {
-  top: 30%;
+  top: auto;
+  bottom: calc(100% - var(--return-at) + 0.45rem);
+  padding-inline: 0.3em;
+  font-size: clamp(1rem, min(4.4cqh, 5.4cqw), 2.6rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .pb-sub .pb-badge {
   margin-right: 0.25em;
@@ -333,18 +340,17 @@
 .pb-hud:has(~ .pb-menu:not([hidden]) .pb-match-state) :is(.pb-big, .pb-sub) {
   visibility: hidden;
 }
-.pb-hud.cam .pb-big.back {
-  top: 23%;
+.pb-hud.cam {
+  --return-at: max(7rem, 23%);
 }
-.pb-hud.cam .pb-big.back + .pb-sub {
-  top: 17%;
+@media (min-width: 601px) {
+  .touch:not(.pad) .pb-hud.cam:has(.pb-pick:not([hidden])) {
+    --return-at: max(10.5rem, 23%);
+  }
 }
 @media (max-width: 600px) {
-  .pb-hud.cam .pb-big.back {
-    top: 37%;
-  }
-  .pb-hud.cam .pb-big.back + .pb-sub {
-    top: 33%;
+  .pb-hud.cam {
+    --return-at: 37%;
   }
 }
 .pb-pick {
@@ -1639,7 +1645,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   & .pb-pick :is(canvas, small) {
     display: none !important;
   }
-  @container (max-height:440px) {
+  @container (max-height:540px) {
     & .pb-hud:has(.pb-pick:not([hidden])) {
       & .pb-big {
         top: max(102px, 38%);
@@ -1647,6 +1653,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
       }
       & .pb-sub {
         top: max(132px, 49%);
+        bottom: auto;
         font-size: 15px;
       }
     }

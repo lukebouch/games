@@ -22,9 +22,13 @@ test(
       const m = t.m as Splashdown;
       t.run(5);
       assert.equal(lines(m).at(-1)!.k, 'stopped');
-      // Keep a person in until the first ring closes so the log includes the fight.
-      m.find(1)!.shield = Infinity;
-      t.run(140);
+      // Keep a person in until the first ring closes so the log includes the fight, wherever it closes.
+      const p = m.find(1)!;
+      p.shield = Infinity;
+      t.until(() => {
+        p.outside = 0;
+        return false;
+      }, 140);
       t.m.leave(1);
       t.until(() => false, 900);
       assert.ok(m.result);

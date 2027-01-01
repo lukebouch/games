@@ -3,7 +3,7 @@ import icon from './icon.svg';
 import type { Controls } from './controls.ts';
 import { maps } from './maps/index.ts';
 import { nameOf } from './names.ts';
-import { OVER, type Input, type Report, type Settings } from './rules.ts';
+import { COOP, OVER, type Input, type Report, type Settings } from './rules.ts';
 import type { Snap } from './snap.ts';
 import type { Context } from '../../kit/game.ts';
 import { mmss } from '../../kit/format.ts';
@@ -134,7 +134,7 @@ function guardCard({ lights }: Settings, input: Controls, { map, target }: Night
   };
 }
 
-function thiefCard({ decoys, rescue }: Settings, input: Controls, { map, target, many }: Night): Card {
+function thiefCard({ decoys, rescue, guard }: Settings, input: Controls, { map, target, many }: Night): Card {
   const [a, b, c] = [input.name('a'), input.name('b'), input.name('c')];
   const jail = () => {
     if (!rescue) return 'Getting caught is for good.';
@@ -142,7 +142,10 @@ function thiefCard({ decoys, rescue }: Settings, input: Controls, { map, target,
   };
   return {
     title: 'You are a raccoon',
-    words: `${map}. Steal ${target} treasures between you.`,
+    words:
+      guard === COOP
+        ? `${map}. Sneak past the night manager and get ${target} treasures out together.`
+        : `${map}. Steal ${target} treasures between you.`,
     items: [
       `Hold ${a} beside a case to steal, then carry it to a green exit. A used exit jams for a while.`,
       `${b} beside an empty plinth turns you into a statue. ${b} again to hop down.`,

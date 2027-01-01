@@ -3,6 +3,7 @@ import {
   BOT_AFTER,
   CAMERA_TIME,
   CLIP_TIME,
+  COOP,
   EXIT_REACH,
   FALL_AFTER,
   FILLED,
@@ -153,9 +154,9 @@ export class NightMatch implements GameMatch<View, Own, Input> {
     this.diary = new Journal(this, () => ({ bot: this.botOn ? this.bot : null, alarm: this.alarm }));
   }
 
-  /** Tonight's guard, or 0 for the night manager: someone alone is a raccoon. */
+  /** The night manager guards in co-op and whenever someone plays alone. */
   private pickGuard(ids: number[]) {
-    if (ids.length < 2) return 0;
+    if (ids.length < 2 || this.settings.guard === COOP) return 0;
     const id = this.settings.guard ? ids[Math.floor(Math.random() * ids.length)] : this.ledger.nextGuard(ids);
     this.ledger.guards(id);
     return id;

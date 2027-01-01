@@ -1,0 +1,44 @@
+import { create, endMatch, expect, pad, pick, settings, start, test, told } from './kit.ts';
+import { HOUSES } from '../games/moving-day/houses/index.ts';
+import { entry, packingOrder } from '../games/moving-day/packing.ts';
+import { money, type View } from '../games/moving-day/rules.ts';
+
+test('find a piece on the phone, clear its mark and return to the street', async ({ visit }) => {
+  const host = await visit('Pat', { viewport: { width: 375, height: 680 }, hasTouch: true, isMobile: true, pad: true });
+  const { page } = host;
+  await create(host);
+  await pick(host, 'Moving Day');
+  await settings(host);
+  await page.locator('#rules').getByLabel('Robots').selectOption('0');
+  await start(host);
+  const view = (): View => host.last!.view;
+  await told(host, () => view().phase === 'play', 'the crew started');
+  const open = page.getByRole('button', { name: /Packing list/ });
+  const list = page.getByRole('dialog', { name: 'Packing list' });
+  const rows = list.locator('.md-good');
+  const marker = page.locator('.md-find');
+  const v = view(),
+    left = packingOrder(v.world);
+  const first = entry(HOUSES[v.house], v.world, left[0]);
+  await open.tap();
+  await expect(list).toBeVisible();
+  await expect(rows).toHaveCount(left.length);
+  for (const label of [first.name, first.room, money(first.price)]) await expect(rows.first()).toContainText(label);
+  await rows.first().tap();
+  await expect(list).toBeHidden();
+  await expect(marker).toContainText(first.name);
+  await page.keyboard.press('KeyI');
+  await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(marker).toBeHidden();
+  await pad(host, ['Y'], 130);
+  await expect(list).toBeVisible();
+  await pad(host, ['B'], 130);
+  await expect(list).toBeHidden();
+  await open.tap();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await endMatch(host);
+  await expect(page.locator('.md-packing')).toHaveCount(0);
+});

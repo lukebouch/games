@@ -1,6 +1,6 @@
 // Alpine Pass moving and watery things: the cableway, becks and falls.
 import { hash } from '../kit.ts';
-import { num, piece } from './piece.ts';
+import { num, piece, yes } from './piece.ts';
 
 const WATER = '#52dfe0';
 export const POUR = '#9eeaf5';
@@ -9,6 +9,8 @@ export const SPRAY = '#f4fdff';
 export const PEBBLE = '#b9b4a8';
 export const BED = '#8e929c';
 
+const fall = { h: num(12, 4, 40, 0.5), w: num(4, 2, 8, 0.5), mist: yes() };
+
 /**
  * Water pouring `h` down a rock face that looks south, `w` across. x, z is the middle of the foot of the face and y
  * where the water lands:
@@ -16,7 +18,7 @@ export const BED = '#8e929c';
  * walked into, but
  * robots see through it. The sheet stands 0.2 to 0.5 m out from the face and the foam 2 m out from it.
  */
-piece('Landmarks', 'ground', 'Waterfall', { h: num(12, 4, 40, 0.5), w: num(4, 2, 8, 0.5) }, (k, { h, w }) => {
+piece('Landmarks', 'ground', 'Waterfall', fall, (k, { h, w, mist }) => {
   // Over the lip: the stream on top, and a roll of white water where it leaves the rock.
   k.deco(w, 0.06, 1.6, WATER, 0, h, -0.8);
   k.deco(w + 0.1, 0.24, 0.36, SPRAY, 0, h - 0.14, 0.2);
@@ -77,7 +79,7 @@ piece('Landmarks', 'ground', 'Waterfall', { h: num(12, 4, 40, 0.5), w: num(4, 2,
     });
     if (i % 2) k.deco(0.8 + 0.6 * r, 0.06, 0.9, FOAM, x * 1.15, 0.02, 1.6 + 1.2 * hash(i, 12));
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; mist && i < 4; i++) {
     const r = hash(i, 13);
     k.deco(
       0.7 + 0.6 * r,

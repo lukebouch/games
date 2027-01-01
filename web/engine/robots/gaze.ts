@@ -132,5 +132,5 @@ export class Gaze {
 /** Whether there is somewhere to stand a few steps off that way that can be seen from here. */
 function isPassage(b: Body, w: World, nav: Nav, yaw: number) {
   const n = nodeAt(nav, b.x - Math.sin(yaw) * 5, b.y, b.z - Math.cos(yaw) * 5, 1);
-  return n >= 0 && Math.abs(nav.y[n] - b.y) < 1 && sees(w, b.x, eyeOf(b), b.z, nav.x[n], nav.y[n] + 1.2, nav.z[n]);
+  return n >= 0 && Math.abs(nav.y(n) - b.y) < 1 && sees(w, b.x, eyeOf(b), b.z, nav.x(n), nav.y(n) + 1.2, nav.z(n));
 }

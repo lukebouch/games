@@ -446,6 +446,11 @@
 .ld-grid.hot {
   margin-bottom: 0.6rem;
 }
+.ld-panel:has(.ld-offers) {
+  width: min(30rem, 94%);
+  top: calc(50% + var(--over-top, 0px) / 2);
+  max-height: calc(100% - var(--over-top, 0px) - 1rem);
+}
 .ld-offers {
   display: flex;
   flex-direction: column;
@@ -454,12 +459,19 @@
 }
 .ld-offer {
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 32px minmax(0, 1fr) fit-content(45%);
   gap: 0.5rem;
   align-items: center;
   background: #ffffff66;
   padding: 0.3rem 0.45rem;
   border-radius: 4px;
+}
+.ld-offer small {
+  display: block;
+  color: #444;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-wrap: balance;
 }
 .ld-offer img {
   width: 32px;
@@ -478,15 +490,39 @@
   color: #fff;
   cursor: pointer;
 }
+.ld-buy {
+  background: #217046;
+  border-color: #185331;
+  min-height: 2.25rem;
+}
 .ld-buy.no {
-  background: #8b8b8b;
-  border-color: #666;
-  color: #eee;
+  background: #ccc;
+  border-color: #888;
+  color: #444;
   cursor: default;
 }
 .ld-close {
   background: #555;
   border-color: #333;
+}
+@media (max-width: 440px) {
+  .ld-panel:has(.ld-offers) {
+    padding: 0.55rem;
+  }
+  .ld-offer {
+    grid-template-columns: 24px minmax(0, 1fr) fit-content(43%);
+    gap: 0.38rem;
+    padding: 0.24rem 0.35rem;
+  }
+  .ld-offer img {
+    width: 24px;
+    height: 24px;
+  }
+  .ld-buy {
+    padding-inline: 0.4rem;
+    text-wrap: balance;
+    line-height: 1.2;
+  }
 }
 .ld-tag.npc {
   color: #ffd75a;

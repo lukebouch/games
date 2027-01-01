@@ -4,6 +4,8 @@ import { receive, write, type Handlers } from './wire.ts';
 /** As much of a WebSocket as is used. */
 export type Socket = {
   readonly readyState: number;
+  /** What the server took of what was offered. Empty if it doesn't compress. */
+  readonly extensions: string;
   send(data: string): void;
   close(): void;
   onopen: ((e: any) => void) | null;
@@ -22,9 +24,12 @@ type Events = {
 /** One connection at a time. Whatever an earlier one still has to say is ignored. */
 export class Connection {
   private ws: Socket | null = null;
-  private open: () => Socket;
+  /** The one before, which is still heard until this one is. */
+  private was: Socket | null = null;
+  private open: (small: boolean) => Socket;
   private on: Events;
-  constructor(open: () => Socket, on: Events) {
+  /** `small` asks the server to compress what goes over it. */
+  constructor(open: (small: boolean) => Socket, on: Events) {
     this.open = open;
     this.on = on;
   }
@@ -34,26 +39,49 @@ export class Connection {
   send(m: ClientMsg) {
     if (this.ready) this.ws!.send(write(m));
   }
-  connect() {
+  connect(small = false) {
     this.drop();
-    const ws = (this.ws = this.open());
+    const ws = this.open(small);
     ws.onopen = () => {
       if (ws === this.ws) this.send(this.on.hello());
     };
+    this.use(ws);
+  }
+  /**
+   * Moves to another connection, if the server compresses it. This one carries on until that is known, and if it
+   * doesn't, and is only let go of once the server speaks on the new one, so to the server they are never gone.
+   */
+  shrink(moved: () => void) {
+    const here = this.mark();
+    const ws = this.open(true);
+    ws.onclose = () => {};
+    ws.onopen = () => {
+      if (!here() || !this.ready || !ws.extensions) return ws.close();
+      this.was = this.ws;
+      this.use(ws);
+      this.send(this.on.hello());
+      moved();
+    };
+  }
+  private use(ws: Socket) {
+    this.ws = ws;
     ws.onmessage = e => {
       if (ws === this.ws) {
+        this.was?.close();
+        this.was = null;
         this.on.alive?.();
-        receive(String(e.data), this.on.heard);
-      }
+      } else if (ws !== this.was) return;
+      receive(String(e.data), this.on.heard);
     };
     ws.onclose = e => {
       if (ws === this.ws) this.on.lost(e.code);
     };
   }
   drop() {
-    const ws = this.ws;
-    this.ws = null;
+    const { ws, was } = this;
+    this.ws = this.was = null;
     ws?.close();
+    was?.close();
   }
   /** Asks, later on, whether it is still the same connection as now. */
   mark() {

@@ -7,12 +7,15 @@ import * as G from './rules.ts';
 test('campaign starts on mission 1, lets player move, shoot, and clear mission', () => {
   const t = testMatch(tanksRebirth, 1, { ...G.defaults(), mode: 0, robots: 0 }, { seed: 42 });
   const m = t.m as TanksRebirthMatch;
+  t.run(0.2);
   assert.equal(t.view().phase, 'intro');
+  assert.equal(t.music.playing()!.mode, 'tanks', 'no shared countdown');
   assert.equal(t.view().mission, 1);
   assert.ok(t.view().enemies.length >= 1);
 
   t.until(() => t.view().phase === 'play', 5);
   assert.equal(t.view().phase, 'play');
+  assert.equal(t.music.playing()!.mode, 'tanks', 'no shared song over the recordings');
 
   const p0 = t.view().players[0];
   t.input(p0.id, { seq: 1, dx: 1, dy: 0, aim: 0, fire: true, mine: true });

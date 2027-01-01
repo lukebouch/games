@@ -86,16 +86,21 @@ class Band {
   }
 }
 
-export function drawCliffs(job: Job) {
+/** How many rows or columns of cells to do at a time. */
+const ROWS = 32;
+
+export function* drawCliffs(job: Job): Generator<void> {
   const { w, d } = job.w;
   const cliffs = new Cliffs(job);
   for (let i = 0; i < w; i++) {
     cliffs.line(0, i);
     cliffs.line(1, i);
+    if (i % ROWS === ROWS - 1) yield;
   }
   for (let k = 0; k < d; k++) {
     cliffs.line(4, k);
     cliffs.line(5, k);
+    if (k % ROWS === ROWS - 1) yield;
   }
   drawBanks(job);
 }

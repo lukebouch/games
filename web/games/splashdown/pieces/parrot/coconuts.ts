@@ -2,6 +2,7 @@
 import { type Kit } from '../../../../engine/kit.ts';
 import { both, link } from '../../../../engine/pieces/parts.ts';
 import { piece } from '../piece.ts';
+import { pendant, support } from '../supports.ts';
 import { thatch, THATCH, WOOD } from './huts.ts';
 import { hash, sculpt, TAU } from './sculpt.ts';
 
@@ -14,6 +15,7 @@ const RED = '#e4573d';
 const NUT = { x: 17, y: 9, r: 7.4 };
 const MILKY = 10;
 const LOFT = 5;
+const EAVES = 8.4;
 
 function coconut(k: Kit) {
   const { x: X, y: Y, r: R } = NUT;
@@ -40,11 +42,21 @@ function coconut(k: Kit) {
   }
   k.off(1.6, 2.2, 1.6, STEEL[1], X, 0.6, 0);
   k.deco(2.4, 0.3, 0.5, RED, X, 1.6, 1);
-  k.off(15, 0.7, 0.7, STEEL[0], X - 8.5, 0.7, 0);
+  k.off(15.6, 0.7, 0.7, STEEL[0], X - 8.2, 0.7, 0);
+  for (const x of [X - 15.5, X - 8.5]) support(k, 0.44, 0.7, 0.44, STEEL[1], x, 0);
   // A straw nobody could lift, striped, with a bend in it.
   for (let i = 0; i < 12; i++) k.off(0.9, 0.9, 0.9, i % 2 ? RED : WHITE, X + 2.6, MILKY + i * 0.9, -2.4);
   for (let i = 0; i < 4; i++)
-    k.deco(1.1, 0.95, 0.95, i % 2 ? WHITE : RED, X + 3.1 + i * 0.9, MILKY + 11 + i * 0.35, -2.4, { rz: 0.37 });
+    k.deco(
+      1.1,
+      i % 2 ? 0.99 : 0.95,
+      i % 2 ? 1 : 0.95,
+      i % 2 ? WHITE : RED,
+      X + 3.1 + i * 0.9,
+      MILKY + 10.62 + i * 0.35,
+      -2.4,
+      { rz: 0.37 },
+    );
   // And a paper umbrella.
   k.off(0.3, 9, 0.3, WOOD[2], X - 2.4, MILKY, 3);
   for (let i = 0; i < 10; i++) {
@@ -58,8 +70,9 @@ function coconut(k: Kit) {
 }
 
 function shed(k: Kit) {
-  const [w, d, h] = [16, 13, 8.4];
+  const [w, d, h] = [16, 13, EAVES];
   const X = -8;
+  k.tint(X - w / 2, -6, X + w / 2, 6, '#c19a6a');
   // Posts, half walls, and three ways in wide enough for a cart.
   for (const i of [-1, 0, 1]) {
     for (const j of both) k.off(0.6, h, 0.6, WOOD[1], X + (i * w) / 2, 0, (j * d) / 2);
@@ -95,16 +108,17 @@ function shed(k: Kit) {
     WOOD[1],
   );
   k.stairs(X + 0.2, 0, -1.3, 2, 10, 'e', WOOD[0]);
-  k.box(1.8, 0.4, 2.2, WOOD[2], X + 7, LOFT - 0.4, -1.3);
+  k.box(2.2, 0.4, 2.2, WOOD[2], X + 7, LOFT - 0.4, -1.3);
+  k.box(0.9, 0.4, 2, WOOD[2], X + 8.05, LOFT - 0.4, -3.6);
   for (const x of [X - 4, X + 2]) k.off(0.4, LOFT - 0.4, 0.4, WOOD[1], x, 0, -2.6);
   // Up over the yard in steps to the rim.
   k.stairs(X + 8.2, LOFT, -3.6, 2, 5, 'e', WOOD[0]);
   const y = LOFT + 2.5;
-  k.box(2.2, 0.4, 6, WOOD[2], X + 12.2, y - 0.4, -1.6);
+  k.box(2.4, 0.4, 6, WOOD[2], X + 12.1, y - 0.4, -1.6);
   for (const s of both) k.off(0.4, y - 0.4, 0.4, WOOD[1], X + 12.2 + s * 0.8, 0, -4.2);
   for (const s of both) k.off(0.4, y - 0.4, 0.4, WOOD[1], X + 12.2 + s * 0.8, 0, 1);
   k.stairs(X + 13.3, y, 0, 2, 5, 'e', WOOD[0]);
-  k.box(2.6, 0.4, 2, WOOD[2], X + 17.5, MILKY - 0.4, 0);
+  k.box(2.8, 0.4, 2, WOOD[2], X + 17.4, MILKY - 0.4, 0);
 }
 
 /** A press as big as a cart, vats, and coconuts everywhere. */
@@ -135,15 +149,15 @@ function works(k: Kit) {
   k.off(2, 0.9, 1.8, HUSK[1], X - 5.8, 0, -4.4);
   k.crate(X - 6.5, -5, 1.3, LOFT);
   k.crate(X + 1, -4.6, 1.1, LOFT);
-  k.lamp(X, 4.4, 1.5, 7);
-  k.lamp(X - 3, 7.8, -4, 6);
+  pendant(k, X, 4.4, 1.5, 7, EAVES);
+  pendant(k, X - 3, 7.8, -4, 6, EAVES);
   // What it is, on the front of it.
   k.deco(6.4, 1.8, 0.2, WOOD[1], X, 6.4, 6.78);
   for (let i = 0; i < 3; i++) {
     k.deco(1.3, 1.3, 0.2, HUSK[i % 3], X + (i - 1) * 1.9, 6.65, 6.9);
     k.deco(0.8, 0.8, 0.2, WHITE, X + (i - 1) * 1.9, 6.9, 6.96);
   }
-  for (let i = 0; i < 5; i++) k.deco(0.5, 0.34, 0.5, THATCH[i % 4], X - 7 + i * 3.4, 0.02, 8 + (i % 2), { ry: i });
+  for (let i = 0; i < 5; i++) k.deco(0.5, 0.34, 0.5, THATCH[i % 4], X - 7 + i * 3.4, 0, 8 + (i % 2), { ry: i });
 }
 
 /** The works, 40 metres from west to east, open on the south and the north. */

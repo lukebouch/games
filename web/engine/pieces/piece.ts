@@ -1,5 +1,6 @@
 // What a piece for a level is. Pieces are built round 0, 0 on ground at 0, with their front to the south, and put down
 // turned by quarters.
+import { finish, isWork } from '../../kit/steps.ts';
 import type { Kit, Opening, Side } from '../kit.ts';
 import type { GROUPS } from './groups.ts';
 
@@ -53,6 +54,8 @@ export type Piece = {
   digs: boolean;
   /** Anything left out of `values` is as its field says. */
   build(k: Kit, values?: Record<string, unknown>): void;
+  /** The same, for a page that has to stay smooth: with pauses, if it is a piece that takes long. */
+  steps(k: Kit, values?: Record<string, unknown>): Generator<void>;
 };
 /**
  * Pieces that levels are built from. One made `on` another has all of that one's too, and nothing put in it shows in
@@ -79,12 +82,17 @@ export class Catalogue {
     layer: Layer,
     name: string,
     fields: F,
+    /** One that takes long is a generator, which yields wherever it may be left for a while. */
     build: (k: Kit, v: Values<F>) => void,
     y = 0,
   ) => {
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const is = Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.is]));
     const phase = PHASES.indexOf(group);
+    const steps: Piece['steps'] = function* (k, values = {}) {
+      const more: unknown = build(k, { ...is, ...values } as Values<F>);
+      if (isWork(more)) yield* more;
+    };
     this.add({
       id,
       name,
@@ -94,7 +102,8 @@ export class Catalogue {
       y,
       phase: phase < 0 ? PHASES.length : phase,
       digs: phase >= 0,
-      build: (k, values = {}) => build(k, { ...is, ...values } as Values<F>),
+      build: (k, values) => finish(steps(k, values)),
+      steps,
     });
   };
 }

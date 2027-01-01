@@ -1,4 +1,5 @@
 // Somebody and some animals on the island, by themselves and not in a match, for the tests here to try them out with.
+import { finish } from '../../../kit/steps.ts';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../fight/players.ts';
@@ -73,7 +74,7 @@ export function setup(only: readonly Name[], seed = 1) {
     },
     did() {},
   } as unknown as Host;
-  const w = new Herds(host, only);
+  const w = finish(Herds.settled(host, only));
   const go = (seconds: number, each?: () => void) => {
     for (let i = 0; i < seconds / TICK; i++) {
       state.ticks++;

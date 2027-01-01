@@ -62,7 +62,15 @@ const KEPT = 512;
 const JUMP = 3;
 /** Stands in for a connection that can't be made. */
 function nowhere(): Socket {
-  const s: Socket = { readyState: 3, send() {}, close() {}, onopen: null, onmessage: null, onclose: null };
+  const s: Socket = {
+    readyState: 3,
+    extensions: '',
+    send() {},
+    close() {},
+    onopen: null,
+    onmessage: null,
+    onclose: null,
+  };
   queueMicrotask(() => s.onclose?.({ code: 1006 }));
   return s;
 }
@@ -109,7 +117,7 @@ export class Player {
     const { tally } = seat;
     this.session = new Session(
       {
-        open: () => this.open(),
+        open: small => this.open(small),
         now: () => now() / 1000,
         later: (run, ms) => {
           const t = setTimeout(() => {
@@ -126,6 +134,7 @@ export class Player {
         },
         tv: { key: () => '', get: () => '', set: () => {} },
         roomSettings: () => ({}),
+        lasting: () => true,
         clock: { reset: () => {}, sample: at => tally.take(tally.sync, now() - at * 1000) },
       },
       {
@@ -173,18 +182,19 @@ export class Player {
     return this.session.joined && this.session.connected;
   }
 
-  private open(): Socket {
+  private open(small: boolean): Socket {
     if (now() < this.away) return nowhere();
     // Each is a visitor of its own to the server, whose limits are for one home. Only the test's own server believes
     // it.
-    const ws = (this.ws = new WebSocket(this.seat.url, {
+    const ws = new WebSocket(this.seat.url + (small ? '?small' : ''), {
       headers: { 'x-forwarded-for': this.seat.address },
-      perMessageDeflate: false,
-    }));
+    });
+    if (!small) this.ws = ws;
     const { use } = this;
     this.opened = now();
     ws.on('error', () => {}); // a close follows
     ws.on('message', (data: Buffer) => {
+      this.ws = ws; // a small one only once it is what they are on
       if (this.from !== null) use.down += data.length;
     });
     const send = ws.send.bind(ws);

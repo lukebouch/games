@@ -1,10 +1,12 @@
 // Everywhere on the island that people can sit, worked out from the pieces it is built of.
 import { angle } from '../../../kit/math.ts';
+import { finish } from '../../../kit/steps.ts';
 import { fits } from '../../../engine/body.ts';
 import { spin } from '../../../engine/kit.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { cast, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { POSES, type PoseName } from './company.ts';
+import { BOXES } from '../scenery.ts';
 import { QUARTER, floor, lies, named } from './ground.ts';
 
 /**
@@ -94,12 +96,19 @@ const found = new WeakMap<object, Sit[]>();
  * Everywhere on the island to sit, but for what is built over this match. Its own parts are all there is to go by, so
  * the rest is the same for every match.
  */
-export function sits(w: World): Sit[] {
+export const sits = (w: World): Sit[] => finish(sitsInSteps(w));
+/** The same, a little at a time. */
+export function* sitsInSteps(w: World): Generator<void, Sit[]> {
   const own = w.under ?? w;
-  const had = found.get(own.terrain);
-  const all = had ?? seats(own);
-  if (!had) found.set(own.terrain, all);
-  return own === w ? all : all.filter(s => stays(w, own, s));
+  let all = found.get(own.terrain);
+  if (!all) found.set(own.terrain, (all = yield* seats(own)));
+  if (own === w) return all;
+  const left: Sit[] = [];
+  for (const [i, s] of all.entries()) {
+    if (i % 64 === 0) yield;
+    if (stays(w, own, s)) left.push(s);
+  }
+  return left;
 }
 /** Whether they can still sit there, with whatever has been put up on the island since. */
 function stays(w: World, own: World, s: Sit): boolean {
@@ -115,22 +124,30 @@ function stays(w: World, own: World, s: Sit): boolean {
 /** Nobody hangs their feet over dry land. */
 const hangs = (w: World, s: Sit) =>
   cast(w, s.x - Math.sin(s.yaw!) * 0.75, s.y + 0.4, s.z - Math.cos(s.yaw!) * 0.75, 0, -1, 0, 1.2) === null;
-function seats(w: World): Sit[] {
+function* seats(w: World): Generator<void, Sit[]> {
   const all: Sit[] = [];
   for (const [piece, spots] of Object.entries(SPOTS)) {
-    for (const p of named(w, piece)) {
+    yield;
+    for (const [i, p] of named(w, piece).entries()) {
+      if (i % 32 === 31) yield;
       for (const spot of spots(p)) {
         const s = on(w, p, spot);
         if (s) all.push(s);
       }
     }
   }
-  for (const { axle } of w.boxes) {
+  for (const [i, { axle }] of w.boxes.entries()) {
+    if (i % BOXES === 0) yield;
     if (axle?.kind !== 'rock' || all.some(s => s.x === axle.x && s.z === axle.z)) continue;
     const s = rocking(w, axle);
     if (s) all.push(s);
   }
-  return all.filter(s => s.pose !== EDGE || hangs(w, s));
+  const good: Sit[] = [];
+  for (const [i, s] of all.entries()) {
+    if (i % 64 === 0) yield;
+    if (s.pose !== EDGE || hangs(w, s)) good.push(s);
+  }
+  return good;
 }
 /**
  * What swings and rocks says itself where it hangs from. There is nothing of it for the world to know of, so their feet

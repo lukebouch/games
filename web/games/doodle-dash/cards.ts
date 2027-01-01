@@ -3,7 +3,7 @@ import type { PlayerView } from './rules.ts';
 import type { Seen } from './seen.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { ranked } from '../../kit/match/standings.ts';
-import { button, el, show } from '../../kit/ui/dom.ts';
+import { button, el, keyed, show, text } from '../../kit/ui/dom.ts';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -22,6 +22,7 @@ export class Cards {
   readonly all = [this.choose, this.reveal, this.podium];
   /** The words that there are buttons for. */
   private offered = '';
+  private readonly update = keyed();
 
   constructor(asks: Asks) {
     this.asks = asks;
@@ -33,22 +34,25 @@ export class Cards {
     show(this.podium, phase === 'over');
     if (phase === 'choose') this.offer(s);
     else this.offered = '';
-    if (phase === 'reveal') {
-      this.word.textContent = mask;
-      const order = ranked(
-        players,
-        p => p.turnScore,
-        p => p.score,
-      );
-      this.scores.replaceChildren(...order.map(p => this.turnOf(p)));
-    }
-    if (phase === 'over') {
-      this.final.replaceChildren(...ranked(players, p => p.score).map((p, i) => this.placeOf(p, i)));
-    }
+    if (phase !== 'reveal' && phase !== 'over') return;
+    if (phase === 'reveal') text(this.word, mask);
+    const rows = players.map(p => [p.id, this.asks.nameOf(p.id), p.color, p.score, p.turnScore]);
+    this.update(phase, rows, () => {
+      if (phase === 'reveal') {
+        const order = ranked(
+          players,
+          p => p.turnScore,
+          p => p.score,
+        );
+        this.scores.replaceChildren(...order.map(p => this.turnOf(p)));
+      } else {
+        this.final.replaceChildren(...ranked(players, p => p.score).map((p, i) => this.placeOf(p, i)));
+      }
+    });
   }
   private offer({ v, own, drawing }: Seen) {
     const words = (drawing && own.choices) || null;
-    this.title.textContent = words ? 'Choose a word to draw!' : `${v.drawerName} is choosing a word...`;
+    text(this.title, words ? 'Choose a word to draw!' : `${v.drawerName} is choosing a word...`);
     // The buttons stay the same ones, or a click on one could be lost.
     const offered = words ? words.join('|') : 'wait';
     if (offered === this.offered) return;

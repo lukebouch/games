@@ -2,6 +2,7 @@
 // on one, drawn by scripts/splashdown-island/land.mjs.
 import { hash, type Kit } from '../../../engine/kit.ts';
 import { colour, data, num } from '../../../engine/pieces/piece.ts';
+import { CAP } from '../../../engine/world.ts';
 import { type Values, piece } from './piece.ts';
 
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -73,8 +74,9 @@ const DRAWN = {
   snow: colour('#e8eff7'),
 };
 type Drawn = Values<typeof DRAWN>;
+// Keep the layers in front of the cliff even from the far shore with a fixed-point depth buffer.
+const FACING = 0.1;
 const THICK = 0.06;
-const INSET = 0.35;
 const LEAST = [0, 2, 1, 3];
 /** The side of a bed that has no colour of its own. */
 const BANK = '#8f8f90';
@@ -84,7 +86,7 @@ function sheet(v: Drawn, key: number, put: (y0: number, y1: number, colour: stri
   const kind = key % 4;
   const heights = (key - kind) / 4;
   const layers = (kind === 3 ? v.stone : v.strata) as string[];
-  const top = Math.floor(heights / 1000) / 2 - INSET;
+  const top = Math.floor(heights / 1000) / 2 - CAP;
   const low = ((heights % 1000) - 100) / 2;
   if (kind === 2) {
     put(low, top, v.snow);
@@ -119,7 +121,7 @@ function facesAlongX(
         while (end < w && faceAt(column + end - i, column + end - i + side * w) === key) end++;
         const z = j - halfDeep + (side > 0 ? 1 : 0);
         sheet(v, key, (y0, y1, colour) =>
-          k.deco(end - i, y1 - y0, THICK, colour, (i + end) / 2 - halfWide, y0, z + (side * THICK) / 2),
+          k.deco(end - i, y1 - y0, FACING, colour, (i + end) / 2 - halfWide, y0, z + (side * FACING) / 2),
         );
       }
       i = end;
@@ -144,7 +146,7 @@ function facesAlongZ(
         while (end < d && faceIn(end) === key) end++;
         const x = i - halfWide + (side > 0 ? 1 : 0);
         sheet(v, key, (y0, y1, colour) =>
-          k.deco(THICK, y1 - y0, end - j, colour, x + (side * THICK) / 2, y0, (j + end) / 2 - halfDeep),
+          k.deco(FACING, y1 - y0, end - j, colour, x + (side * FACING) / 2, y0, (j + end) / 2 - halfDeep),
         );
       }
       j = end;

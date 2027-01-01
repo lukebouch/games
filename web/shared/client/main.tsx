@@ -16,7 +16,7 @@ import { benched, crowd, hostName, inGame, moved } from './facts.ts';
 import type { Manifest } from './game.ts';
 import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
-import { drawPictures } from './howto.tsx';
+import { drawPictures, onPictures, picturing } from './howto.tsx';
 import { joinScreen, showCode } from './join.ts';
 import { inviteLink, watchLink } from './links.ts';
 import { Party, Pick, Setup } from './lobby.tsx';
@@ -24,7 +24,7 @@ import { End, Roster } from './match.tsx';
 import { lastRoom, names, roomPicks, tokens, tvMemory } from './memory.ts';
 import { menu, onView } from './menu.ts';
 import { followOverlays } from './overlays.ts';
-import { onPad } from './pad.ts';
+import { hasPad, onPad } from './pad.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
 import { Session } from './session.ts';
@@ -40,12 +40,13 @@ import { newRoom, offerCode, tried } from './unlock.tsx';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
+import { resting } from './resting.ts';
 import { capped, ease, saving } from '../../kit/canvas/battery.ts';
 import { FrameCounter } from './frameRates.ts';
 import { device } from './device.ts';
 import * as probe from './probe.ts';
 import { drawing } from '../../kit/three/quality.ts';
-import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
+import { FPS_KEY, countFrame, fpsShown, toggleFps } from './fps.ts';
 
 catchAll();
 
@@ -160,6 +161,7 @@ function showGame(g: Manifest, room: RoomView, was: RoomView | null, back: boole
     play.feed('Every seat is taken, so you’re watching. Whoever watched goes first next match.');
 }
 function update(room: RoomView, was: RoomView | null) {
+  wake();
   if (room.phase !== 'match' && (!was || was.phase === 'match') && refresh(s, pendingBuild || s.build)) return;
   // An admin's render switches hold for the match they were set in.
   probe.inMatch(room.phase === 'match' ? `${s.code}/${room.matches}` : '');
@@ -340,8 +342,8 @@ function due(ms: number, cap: number) {
 }
 const menus = contain();
 const pictures = contain();
-function frame(ms: number) {
-  requestAnimationFrame(frame); // first, so that nothing below can be the end of them
+function frame(ms: number, rested: boolean) {
+  if (rested) last = ms - TICK * 1000; // as if it had been drawing all along
   if (saving() && ms - last < SAVING && ms >= last) return;
   const cap = capped();
   if (cap && !due(ms, cap)) return;
@@ -361,7 +363,10 @@ function frame(ms: number) {
   play.frame(now(), dt, owed / TICK);
   probe.frame(interval, performance.now() - busy);
 }
-requestAnimationFrame(frame);
+/** With no game, moving picture, controller or FPS counter, it rests: keys, clicks and messages don't wait for a frame. */
+const wake = resting(() => play.on || picturing() || hasPad() || fpsShown(), frame);
+onPictures(wake);
+addEventListener('gamepadconnected', wake);
 setInterval(() => s.sync(), 2000);
 
 // ---- everywhere ----

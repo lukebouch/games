@@ -83,7 +83,7 @@ function gunPit(k: Kit, paint: string) {
   k.deco(1, 1, 1.6, '#555d6d', 0, 1.5, -7);
   for (const side of both) {
     k.off(0.2, 1.5, 1.8, paint, side * 1.4, 1.2, -5.3);
-    k.deco(0.12, 0.8, 0.8, '#d8452b', side * 0.8, 1.4, -4, { rx: 0.4 });
+    k.deco(0.12, 0.8, 0.8, '#d8452b', side * 0.74, 1.4, -4, { rx: 0.4 });
   }
   for (const [x, z, y] of [
     [-3.8, -4, 0],
@@ -95,11 +95,15 @@ function gunPit(k: Kit, paint: string) {
 
 /** Bunks and shells inside, and a stair down that has been filled in. */
 function quarters(k: Kit, paint: string) {
-  k.off(2.2, 0.5, 0.9, paint, -5, 0, 7.6 + 0.3);
-  k.deco(2.1, 0.12, 0.8, '#d9cdb0', -5, 0.5, 7.6 + 0.3);
-  k.off(2.2, 0.12, 0.9, paint, -5, 1.4, 7.6 + 0.3);
-  k.deco(2.1, 0.12, 0.8, '#d9cdb0', -5, 1.52, 7.6 + 0.3);
-  k.off(1.6, 0.9, 0.8, C.wood, 3, 0, 8);
+  // Between the entrance and the partition, with an aisle to the doorway.
+  k.off(2.2, 0.5, 0.9, paint, -2, 0, 7.9);
+  k.deco(2.1, 0.12, 0.8, '#d9cdb0', -2, 0.5, 7.9);
+  for (const x of [-3, -1]) {
+    for (const z of [7.52, 8.28]) k.deco(0.12, 1, 0.12, paint, x, 0.45, z);
+  }
+  k.off(2.2, 0.12, 0.9, paint, -2, 1.4, 7.9);
+  k.deco(2.1, 0.12, 0.8, '#d9cdb0', -2, 1.52, 7.9);
+  k.off(1.6, 0.9, 0.8, C.wood, 2.5, 0, 8);
   k.off(1, 1, 1, '#6f7a55', 5.9, 0, 7.9);
   k.off(0.9, 0.9, 0.9, '#7d8a6a', 5.8, 0, 2);
   k.deco(1.2, 0.8, 0.05, '#e9e0c4', 3, 1.4, 8.57);

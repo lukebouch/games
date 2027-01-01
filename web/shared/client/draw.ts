@@ -13,13 +13,16 @@ export const hash = (c: number) => {
   return v - Math.floor(v);
 };
 
+/** How large the canvas is on screen, in pixels. */
+export function sizeOf(cv: HTMLCanvasElement) {
+  const r = cv.getBoundingClientRect();
+  const dpr = devicePixelRatio || 1;
+  return { w: Math.round(r.width * dpr), h: Math.round(r.height * dpr) };
+}
 /** Matches the canvas to its size on screen, clears it, and returns that size in pixels. */
 export function fit(g: CanvasRenderingContext2D) {
   const cv = g.canvas;
-  const r = cv.getBoundingClientRect();
-  const dpr = devicePixelRatio || 1;
-  const w = Math.round(r.width * dpr);
-  const h = Math.round(r.height * dpr);
+  const { w, h } = sizeOf(cv);
   if (cv.width !== w || cv.height !== h) {
     cv.width = w;
     cv.height = h;

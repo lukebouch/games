@@ -1,11 +1,12 @@
 // A map's nav in the rough: patches of ground that can be walked all over, and the ways between them. The way across a
 // large map is found here first (path.ts), and then node by node only near it.
-import { inBase, grown, DROP, HOP, LEAP, snugOf, WADING, WALK, type Nav } from './graph.ts';
+import { grown, NARROW, type Ids } from './arrays.ts';
+import { inBase, DROP, HOP, LEAP, snugOf, WADING, WALK, type Nav } from './graph.ts';
 
 /** Patches of places that can all be walked to from each other, in one square of the grid and all of one sort. */
 export type Regions = {
   count: number;
-  regionOf: Int32Array;
+  regionOf: Ids;
   x: Float64Array;
   z: Float64Array;
   /** The most open node near the middle of each. */
@@ -36,8 +37,8 @@ export function* regionSteps(n: Nav): Generator<void, Regions> {
     yield;
   }
   const patches = new Patches(n, sorts);
-  for (let node = 0; node < n.x.length; node += 2048) {
-    patches.gather(node, Math.min(n.x.length, node + 2048));
+  for (let node = 0; node < n.count; node += 2048) {
+    patches.gather(node, Math.min(n.count, node + 2048));
     yield;
   }
   const borders = new Borders(n, patches);
@@ -50,14 +51,14 @@ export function* regionSteps(n: Nav): Generator<void, Regions> {
   const { count } = patches;
   const regions: Regions = {
     count,
-    regionOf: patches.regionOf,
-    x: patches.x.subarray(0, count),
-    z: patches.z.subarray(0, count),
-    rep: patches.rep.subarray(0, count),
-    baseMask: patches.baseMask.subarray(0, count),
+    regionOf: count > NARROW ? patches.regionOf : new Uint16Array(patches.regionOf),
+    x: patches.x.slice(0, count),
+    z: patches.z.slice(0, count),
+    rep: patches.rep.slice(0, count),
+    baseMask: patches.baseMask.slice(0, count),
     first: borders.first,
-    to: borders.to.subarray(0, borders.count),
-    cost: borders.cost.subarray(0, borders.count),
+    to: borders.to.slice(0, borders.count),
+    cost: borders.cost.slice(0, borders.count),
   };
   regionsMap.set(n, regions);
   return regions;
@@ -71,11 +72,12 @@ class Sorts {
   private readonly n: Nav;
   constructor(n: Nav) {
     this.n = n;
-    this.square = new Int32Array(n.x.length);
-    this.sort = new Uint8Array(n.x.length);
+    this.square = new Int32Array(n.count);
+    this.sort = new Uint8Array(n.count);
   }
   sortRows(from: number, end: number) {
-    const { nx, column, low, wet, x, y, z } = this.n;
+    const { n } = this;
+    const { nx, column, low, wet } = n;
     const { bases } = this.n.world;
     const across = Math.ceil(nx / SQUARE);
     for (let k = from; k < end; k++) {
@@ -84,7 +86,7 @@ class Sorts {
         for (let node = column[k * nx + i]; node < column[k * nx + i + 1]; node++) {
           let sides = 0;
           for (let b = 0; b < bases.length; b++) {
-            if (inBase(bases[b], x[node], y[node], z[node])) sides |= 1 << bases[b].side;
+            if (inBase(bases[b], n.x(node), n.y(node), n.z(node))) sides |= 1 << bases[b].side;
           }
           this.square[node] = square;
           this.sort[node] = low[node] | (wet[node] << 1) | (sides << 2);
@@ -116,9 +118,9 @@ class Patches {
     this.n = n;
     this.sorts = sorts;
     this.snug = snugOf(n);
-    this.regionOf = new Int32Array(n.x.length).fill(-1);
-    this.before = new Int32Array(n.x.length);
-    const capacity = Math.max(64, Math.ceil(n.x.length / 32));
+    this.regionOf = new Int32Array(n.count).fill(-1);
+    this.before = new Int32Array(n.count);
+    const capacity = Math.max(64, Math.ceil(n.count / 32));
     this.x = new Float64Array(capacity);
     this.z = new Float64Array(capacity);
     this.rep = new Int32Array(capacity);
@@ -146,37 +148,37 @@ class Patches {
     if (this.count === this.x.length) this.grow();
     const r = this.count++;
     const size = this.spread(node, r);
-    const { x, z, low, wet } = this.n;
+    const { n } = this;
     let sumX = 0;
     let sumZ = 0;
     for (let q = 0; q < size; q++) {
-      sumX += x[this.queue[q]];
-      sumZ += z[this.queue[q]];
+      sumX += n.x(this.queue[q]);
+      sumZ += n.z(this.queue[q]);
     }
     this.x[r] = sumX / size;
     this.z[r] = sumZ / size;
     this.last[r] = this.queue[size - 1];
     this.baseMask[r] = this.sorts.sort[node] >> 2;
-    this.factor[r] = (low[node] ? 2 : 1) * (wet[node] ? WADING : 1);
+    this.factor[r] = (n.low[node] ? 2 : 1) * (n.wet[node] ? WADING : 1);
     this.rep[r] = this.mostOpen(size, this.x[r], this.z[r]);
   }
   /** Spreads a region from a node as far as it goes. Leaves its nodes in the queue, and says how many there are. */
   private spread(node: number, r: number) {
-    const { first, to, low } = this.n;
-    const { regionOf, before } = this;
+    const { n, regionOf, before } = this;
     const { square, sort } = this.sorts;
-    const crouched = low[node] === 1;
+    const crouched = n.low[node] === 1;
     let size = 1;
     this.queue[0] = node;
     regionOf[node] = r;
     before[node] = -1;
     for (let q = 0; q < size; q++) {
       const at = this.queue[q];
-      for (let e = first[at], end = first[at + 1]; e < end; e++) {
-        const next = to[e];
+      const c = n.columnOf(at);
+      for (let e = n.first(at), end = n.end(at); e < end; e++) {
+        const next = n.to(c, e);
         if (regionOf[next] !== -1 || square[next] !== square[node] || sort[next] !== sort[node]) continue;
         // Both ways, or not all of it could be got to from all of it.
-        if (!this.walks(e, crouched) || !this.walksTo(next, at, crouched)) continue;
+        if (!this.walks(e, crouched) || !this.walksTo(next, at, end - 1 - e, crouched)) continue;
         regionOf[next] = r;
         before[next] = this.queue[size - 1];
         if (size === this.queue.length) this.queue = grown(this.queue, size * 2);
@@ -186,24 +188,30 @@ class Patches {
     return size;
   }
   private walks(way: number, crouched: boolean) {
-    return this.n.kind[way] === WALK && (crouched || !this.n.duck[way]);
+    return this.n.kind(way) === WALK && (crouched || !this.n.ducks(way));
   }
-  private walksTo(from: number, node: number, crouched: boolean) {
-    const { first, to } = this.n;
-    for (let e = first[from], end = first[from + 1]; e < end; e++) {
-      if (to[e] === node && this.walks(e, crouched)) return true;
+  /** `nth` is which of its ways that is likely to be: in the open the way back is as far from the last as this is on. */
+  private walksTo(from: number, node: number, nth: number, crouched: boolean) {
+    const { n } = this;
+    const c = n.columnOf(from);
+    const first = n.first(from);
+    const end = n.end(from);
+    const likely = first + nth;
+    if (likely < end && this.walks(likely, crouched) && n.to(c, likely) === node) return true;
+    for (let e = first; e < end; e++) {
+      if (this.walks(e, crouched) && n.to(c, e) === node) return true;
     }
     return false;
   }
   private mostOpen(size: number, middleX: number, middleZ: number) {
-    const { x, z, off } = this.n;
+    const { n } = this;
     let best = this.queue[0];
     let least = Infinity;
     for (let q = 0; q < size; q++) {
       const node = this.queue[q];
-      const dx = x[node] - middleX;
-      const dz = z[node] - middleZ;
-      const score = (off[node] ? 1000 : 0) + this.snug[node] * 100 + dx * dx + dz * dz;
+      const dx = n.x(node) - middleX;
+      const dz = n.z(node) - middleZ;
+      const score = (n.off[node] ? 1000 : 0) + this.snug[node] * 100 + dx * dx + dz * dz;
       if (score < least) {
         least = score;
         best = node;
@@ -250,21 +258,24 @@ class Borders {
     }
   }
   private findOut(r: number) {
-    const { first, to, kind } = this.n;
+    const { n } = this;
     const { last, before, regionOf } = this.patches;
     for (let node = last[r]; node !== -1; node = before[node]) {
-      for (let e = first[node], end = first[node + 1]; e < end; e++) {
-        const other = regionOf[to[e]];
-        if (kind[e] !== LEAP && other !== r) this.keep(r, other, this.extra(node, e));
+      const c = n.columnOf(node);
+      for (let e = n.first(node), end = n.end(node); e < end; e++) {
+        const next = n.to(c, e);
+        const other = regionOf[next];
+        if (n.kind(e) !== LEAP && other !== r) this.keep(r, other, this.extra(node, next, e));
       }
     }
   }
   /** What a way costs over walking as far. */
-  private extra(node: number, way: number) {
-    const { kind, duck, low, cost, to, cell } = this.n;
-    if (kind[way] === WALK) return duck[way] && !low[node] && !low[to[way]] ? 1 : 0;
-    if (kind[way] === HOP || kind[way] === DROP) return Math.max(0, cost[way] - cell);
-    return cost[way];
+  private extra(node: number, to: number, way: number) {
+    const { n } = this;
+    const kind = n.kind(way);
+    if (kind === WALK) return n.ducks(way) && !n.low[node] && !n.low[to] ? 1 : 0;
+    const cost = n.cost(way);
+    return kind === HOP || kind === DROP ? Math.max(0, cost - n.cell) : cost;
   }
   private keep(r: number, other: number, extra: number) {
     if (this.foundBy[other] === r) {

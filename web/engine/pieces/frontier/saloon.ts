@@ -201,7 +201,9 @@ function parlour(k: Kit, saloon: boolean, siding: string) {
     for (let i = -3; i <= 3; i++) {
       const tint = i % 2 ? c : IVORY;
       k.deco(0.45, 0.14, 0.98, tint, x + 0.45 * i, 5.68, 5.9, { rx: 0.34 });
-      k.deco(0.45, 0.19, 0.09, tint, x + 0.45 * i, 5.39, 6.33);
+      // Tuck the two ends of the valance inside the sloping blind. Their side faces otherwise coincide.
+      const inset = Math.abs(i) === 3 ? 0.03 : 0;
+      k.deco(0.45 - inset, 0.19, 0.09, tint, x + 0.45 * i - (Math.sign(i) * inset) / 2, 5.39, 6.33);
     }
     k.deco(3.03, 0.17, 0.25, c, x, 3.84, 5.61);
     k.deco(3.03, 0.15, 0.27, IVORY, x, 3.96, 5.61);

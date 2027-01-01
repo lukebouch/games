@@ -1,9 +1,13 @@
 // Where hats are to be found: on a stand each, somewhere you would expect one like it. Which of the stands there are is
 // different every match, and the rare ones are high up or hard to get to.
-import * as P from '../fight/guns.ts';
-import { cast, sees, type World } from '../../../engine/world.ts';
+import { cast, overlaps, sees, type World } from '../../../engine/world.ts';
+import { sceneryNear } from '../scenery.ts';
+import { level } from '../parklife/ground.ts';
+import { ROOM, standsOf } from '../parklife/stand.ts';
 import { chartOf } from '../chart.ts';
 import { hatNamed, hatOf, type HatName } from './hats.ts';
+
+export type Taken = { x: number; z: number; room: number };
 
 /**
  * About where, in metres. It goes beside whichever of LOOT is nearest, as anyone can get to those, so it need not be
@@ -81,6 +85,8 @@ const HOMES: readonly Home[] = [
 ];
 /** How many stands there are in a match, and how many of those have something rare. */
 const STANDS = 26;
+/** Metres to leave free for the base and the hat on top. */
+export const HAT_ROOM = 0.55;
 export const RARE = 6;
 /** How far a stand is from the find it goes beside: near enough to see, but not in its place, in metres. */
 const BESIDE = [2, 2.6, 3.2, 1.6];
@@ -95,6 +101,29 @@ const WAYS: readonly (readonly [number, number])[] = [
   [0.7071, -0.7071],
 ];
 
+/** A doorway scores highly for being near walls. Leave space on both sides of the lintel to walk through. */
+function crowded(w: World, x: number, y: number, z: number) {
+  return sceneryNear(w, x, z, 1.2, b => {
+    if (b.deco) {
+      return (
+        !b.hide &&
+        !b.form &&
+        b.y1 > y + 0.07 &&
+        b.y0 < y + 1.9 &&
+        x > b.x0 - 0.5 &&
+        x < b.x1 + 0.5 &&
+        z > b.z0 - 0.5 &&
+        z < b.z1 + 0.5
+      );
+    }
+    if (!b.panel || Math.abs(b.panel.y0 - y) > 0.6) return false;
+    const alongX = b.x1 - b.x0 > b.z1 - b.z0;
+    const dx = alongX ? 0.4 : 1.2;
+    const dz = alongX ? 1.2 : 0.4;
+    return x > b.x0 - dx && x < b.x1 + dx && z > b.z0 - dz && z < b.z1 + dz;
+  });
+}
+
 /**
  * Room for one there: a level floor under it, headroom, nothing between it and the find, and as near a wall as can be,
  * to be out of the way.
@@ -102,7 +131,7 @@ const WAYS: readonly (readonly [number, number])[] = [
 function beside(
   w: World,
   [x, y, z]: readonly [number, number, number],
-  taken: readonly number[][],
+  taken: readonly Taken[],
 ): [number, number, number] | null {
   let best: [number, number, number] | null = null;
   let most = -Infinity;
@@ -114,25 +143,20 @@ function beside(
       if (
         !down ||
         Math.abs(down.y - y) > 0.6 ||
-        !P.fits(w, px, down.y + 0.05, pz) ||
+        overlaps(w, px - 0.5, down.y + 0.05, pz - 0.5, px + 0.5, down.y + 1.9, pz + 0.5) ||
         !sees(w, x, y + 1, z, px, down.y + 1, pz)
       )
         continue;
-      if (
-        WAYS.some(([a, b]) => {
-          const g = cast(w, px + a * 0.4, down.y + 1, pz + b * 0.4, 0, -1, 0, 1.3);
-          return !g || Math.abs(g.y - down.y) > 0.25;
-        })
-      )
-        continue;
+      const here = { x: px, y: down.y, z: pz };
+      if (!level(w, here, 0.4)) continue;
       if (
         chartOf(w).loot.some(([a, b, c]) => Math.abs(b - down.y) < 2 && Math.hypot(a - px, c - pz) < 1.5) ||
-        taken.some(t => Math.hypot(t[0] - px, t[2] - pz) < 4)
+        taken.some(t => (t.x - px) ** 2 + (t.z - pz) ** 2 < t.room ** 2)
       )
         continue;
       const wall = WAYS.reduce((n, [a, b]) => n + (cast(w, px, down.y + 0.8, pz, a, 0, b, 1.6) ? 1 : 0), 0);
       const score = Math.min(3, wall) - far * 0.3;
-      if (score > most) {
+      if (score > most && !crowded(w, px, down.y, pz)) {
         most = score;
         best = [px, down.y, pz];
       }
@@ -141,7 +165,14 @@ function beside(
   return best;
 }
 /** The stands of one match and the hat on each, no two hats the same. */
-export function setOut(w: World, rnd: () => number): { hat: number; p: [number, number, number] }[] {
+export function setOut(
+  w: World,
+  rnd: () => number,
+  occupied: readonly Taken[] = [],
+): { hat: number; p: [number, number, number] }[] {
+  // Leave half a metre for the base and the hat on top, even at a site that isn't in use today.
+  const taken = occupied.map(({ x, z, room }) => ({ x, z, room: room + HAT_ROOM }));
+  for (const s of standsOf(w)) if (s) taken.push({ x: s.x, z: s.z, room: ROOM[s.kind] + HAT_ROOM });
   const out: { hat: number; p: [number, number, number] }[] = [];
   const order = HOMES.map(h => ({ h, k: rnd() })).sort((a, b) => a.k - b.k);
   let rare = 0;
@@ -152,14 +183,18 @@ export function setOut(w: World, rnd: () => number): { hat: number; p: [number, 
     const scarce = !!hatOf(hat).rare;
     if (out.some(o => o.hat === hat) || (scarce ? rare >= RARE : out.length - rare >= STANDS - RARE)) continue;
     const off = (l: readonly [number, number, number]) => Math.hypot(l[0] - x, (l[1] - y) * 2, l[2] - z);
-    const near = chartOf(w).loot.reduce((a, l) => (off(l) < off(a) ? l : a));
-    const p = beside(
-      w,
-      near,
-      out.map(o => o.p),
-    );
+    const { loot } = chartOf(w);
+    const nearest = (spots: typeof loot) => spots.reduce((a, l) => (off(l) < off(a) ? l : a));
+    const near = nearest(loot);
+    let p = beside(w, near, taken);
+    // Several homes can point to the same cramped spot on the smaller islands.
+    if (!p && loot.length > 1) {
+      const next = nearest(loot.filter(l => l !== near));
+      p = beside(w, next, taken);
+    }
     if (!p) continue;
     out.push({ hat, p });
+    taken.push({ x: p[0], z: p[2], room: 4 });
     if (scarce) rare++;
   }
   return out;

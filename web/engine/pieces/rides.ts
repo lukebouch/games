@@ -98,7 +98,7 @@ function sun(k: Kit, y: number) {
  * peering out through the windows without changing the clearance below. */
 function cabin(k: Kit, x: number, h: number, passengers: boolean) {
   k.deco(3.72, 0.168, 3.56, ivory, x, h - 1.22, 0);
-  k.deco(3.68, 0.174, 3.538, navy, x, h - 3.8, 0);
+  k.deco(3.68, 0.204, 3.538, navy, x, h - 3.83, 0);
   k.deco(0.577, 0.577, 3.587, ivory, x, h - 3.444, 0, { rz: Math.PI / 4 });
   k.deco(0.32, 0.32, 3.658, gold, x, h - 3.315, 0, { rz: Math.PI / 4, glow: true });
   for (const s of [-1, 1]) {
@@ -135,7 +135,8 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
       beam(k, point(i, r, -2.4), point(i, r, 2.4), 0.45, 0.45, navy);
       for (const s of [-1, 1]) {
         const z = s * 2.3;
-        beam(k, point(i, 2, z), point(i, r, z), 0.32, 0.38, ivory);
+        // Reach inside the square axle even as the spokes turn past its narrowest point.
+        beam(k, point(i, 1.3, z), point(i, r, z), 0.32, 0.38, ivory);
         beam(k, point(i, 7, z), point(i + 1, r - 3, z), 0.18, 0.18, c);
         // Alternate the rim depth so adjacent colours overlap cleanly at the joints.
         beam(k, point(i, r, z), point(i + 1, r, z), i % 2 ? 0.62 : 0.68, 0.68, c, true);
@@ -190,6 +191,7 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
   const n = 16;
   for (const bob of [0, 1, -1])
     k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob, lit: true }, () => {
+      if (!bob) k.deco(1.3, 4.2, 1.3, gold, 0, 8.95, 0);
       for (let i = 0; i < n; i++) {
         const a = (TAU * i) / n;
         const c = i % 2 ? cherry : ivory;
@@ -200,7 +202,7 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
           });
         if (!bob) {
           box(3.64, 0.4, 9.1, gold, 4.55, 2);
-          box(0.13, 5.4, 0.13, gold, 7.5, 2.4);
+          box(0.13, 6.85, 0.13, gold, 7.5, 2.4);
           box(4.1, 1, 1.1, cherry, 9.55, 7.6);
           for (const dx of [-1.4, 0, 1.4]) box(0.31, 0.32, 0.3, gold, 10.14, 7.95, dx, true);
           // The cream panels overlap the red ones on both faces of the rotating canopy.

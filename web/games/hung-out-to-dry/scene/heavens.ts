@@ -27,6 +27,10 @@ export class Heavens {
   private dome: Mesh;
   private strip: WebGLRenderTarget;
   private paint: ShaderMaterial;
+  /** What the strip is painted from, and with. */
+  private sheet = new Scene();
+  private quad: Mesh;
+  private cam = new OrthographicCamera();
   private gl: WebGLRenderer;
   constructor(gl: WebGLRenderer, scene: Scene, strong: boolean) {
     this.gl = gl;
@@ -84,19 +88,21 @@ gl_FragColor = vec4(textureLod(t, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 0.5;
     scene.add(this.dome);
-    this.repaint();
+    this.quad = new Mesh(new PlaneGeometry(2, 2), this.paint);
+    this.quad.frustumCulled = false;
+    this.sheet.add(this.quad);
   }
-  /** Again when the graphics card has lost it. */
-  repaint() {
-    const all = new PlaneGeometry(2, 2);
-    const quad = new Mesh(all, this.paint);
-    const scene = new Scene();
-    quad.frustumCulled = false;
-    scene.add(quad);
+  /** Begins to compile what it is painted with. */
+  compile() {
     this.gl.setRenderTarget(this.strip);
-    this.gl.render(scene, new OrthographicCamera());
+    this.gl.compile(this.sheet, this.cam);
     this.gl.setRenderTarget(null);
-    all.dispose();
+  }
+  /** Once, before anything is drawn, and again when the graphics card has lost it. */
+  repaint() {
+    this.gl.setRenderTarget(this.strip);
+    this.gl.render(this.sheet, this.cam);
+    this.gl.setRenderTarget(null);
   }
   /** It goes wherever the camera does. */
   update(cam: Vector3) {
@@ -104,6 +110,7 @@ gl_FragColor = vec4(textureLod(t, vec2(atan(v.x, -v.z) / 6.28318 + .5, clamp((v.
   }
   dispose() {
     this.paint.dispose();
+    this.quad.geometry.dispose();
     (this.dome.material as ShaderMaterial).dispose();
     this.dome.geometry.dispose();
     this.strip.dispose();

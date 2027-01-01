@@ -165,6 +165,7 @@ export class Play {
       lighting: lighting.get(),
       sides: TEAM_COLORS,
       watery: true,
+      longSight: true,
       hands: HAND_BOXES,
     });
     this.match = new Match(myId, spectating, { ack: 0 }, { behind: BEHIND, guess: GUESS_AHEAD });

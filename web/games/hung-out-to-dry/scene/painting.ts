@@ -187,26 +187,40 @@ export class Painting {
     this.ink.uniforms.pen.value = 1.2 * clamp(scale, 0.8, 1.4);
     this.ink.uniforms.look.value = [width / scale, 900];
   }
-  render(draw: () => void) {
+  /** Begins to compile what each step is drawn with. */
+  compile() {
+    for (const material of [this.brush, this.ink, this.smooth]) {
+      this.quad.material = material;
+      this.gl.compile(this.scene, this.cam);
+    }
+  }
+  /** Has `draw` draw, or compile, what is to be painted. */
+  sketch(draw: () => void) {
     const { gl } = this;
     gl.setRenderTarget(this.view);
     gl.clear();
     draw();
-    if (this.brushed) {
-      this.quad.material = this.brush;
-      gl.setRenderTarget(this.strokes);
-      gl.render(this.scene, this.cam);
-    }
+    gl.setRenderTarget(null);
+  }
+  render(draw: () => void) {
+    this.sketch(draw);
+    if (this.brushed) this.step(this.brush, this.strokes);
     this.ink.uniforms.brushed.value = +this.brushed;
     // Whoever can't afford the brush gets the ink as it is.
-    this.quad.material = this.ink;
-    gl.setRenderTarget(this.brushed ? this.inked : null);
-    gl.render(this.scene, this.cam);
-    if (this.brushed) {
-      this.quad.material = this.smooth;
-      gl.setRenderTarget(null);
-      gl.render(this.scene, this.cam);
-    }
+    this.step(this.ink, this.brushed ? this.inked : null);
+    if (this.brushed) this.step(this.smooth, null);
+  }
+  private step(material: RawShaderMaterial, to: WebGLRenderTarget | null) {
+    this.quad.material = material;
+    this.gl.setRenderTarget(to);
+    this.gl.render(this.scene, this.cam);
+  }
+  /** Takes every step it ever may, one at a time, so that the graphics card is ready for them. */
+  *rehearse(): Generator<void> {
+    yield this.step(this.brush, this.strokes);
+    yield this.step(this.ink, this.inked);
+    yield this.step(this.smooth, null);
+    yield this.step(this.ink, null);
   }
   dispose() {
     this.view.depthTexture?.dispose();

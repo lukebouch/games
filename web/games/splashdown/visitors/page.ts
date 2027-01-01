@@ -28,7 +28,7 @@ function open(id: string) {
   document.querySelector('canvas')?.remove();
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  field = new Field(canvas, { name: 'splashdown', watery: true });
+  field = new Field(canvas, { name: 'splashdown', watery: true, longSight: true });
   field.lighting = 'High';
   const it = bake(w, true);
   let r = it.next();

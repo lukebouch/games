@@ -1,5 +1,9 @@
 // What grows on Cinder Peak and lies about on it, where people come down, and what there is to find.
+import { groundAt, overlaps } from '../../../engine/world.ts';
+import { buildLevel } from '../../../games/splashdown/level.ts';
+import { bareGround, fitsPlinth } from '../bare.ts';
 import { clamp, fbm, hash } from '../sums.mjs';
+import { baseOf, bedIn } from '../props.mjs';
 import { inLane } from '../lanes.ts';
 import { CHESTS, SECRETS, SUNKEN } from './hoard.mjs';
 import { TUBE } from './sites.mjs';
@@ -104,7 +108,6 @@ const PROPS = [
   ['barrel-store', 41, 122, 0],
   ['freight', -58, 126, 1, { c: '#ee5a3a' }],
   ['boat', 52, 145, 1, { l: 9, c: '#1fae9f' }],
-  ['log-pile', 64, 74, 0],
   ['wagon', 90, 98, 1, { load: 'open' }],
   ['cover-block', 80, 80, 0, { w: 4, c: '#6a6675' }],
   ['cover-block', 91, 70, 1, { w: 4, c: '#6a6675' }],
@@ -140,7 +143,6 @@ const PROPS = [
   ['hand-cart', -140, -14, 1, { load: 'flowers' }],
   ['crate-stack', -126, 14, 0],
   ['cover-block', -143, 36, 0, { w: 4, c: '#8a5a38' }],
-  ['swing-tree', -76, 88, 0],
   ['fallen-log', -96, 80, 0, { l: 8 }],
   ['crate-stack', -88, 66, 1],
   ['canoe', -122, 104, 1, { c: '#ee5a3a' }],
@@ -163,7 +165,11 @@ class Ground {
     this.lines = this.sites.filter(s => s.to);
     this.ramps = this.sites.filter(s => s.piece === 'stunt-ramp');
     this.doors = this.sites.filter(s => s.piece === 'ember-house');
-    for (const s of this.sites) for (const [c] of cells(s.foot)) this.stood[c] = 1;
+    for (const s of this.sites) {
+      for (const [c] of cells(s.foot)) this.stood[c] = 1;
+      // Outlying walls and pillars can extend beyond the levelled ground.
+      for (const part of s.parts) for (const [c] of cells(part)) this.stood[c] = 1;
+    }
     for (let i = 1; i < TUBE.length; i++) {
       const [a, b] = [TUBE[i - 1], TUBE[i]];
       for (let u = 0; u <= 1; u += 0.2) this.take(a[0] + (b[0] - a[0]) * u, a[2] + (b[2] - a[2]) * u, 5);
@@ -175,14 +181,17 @@ class Ground {
     }
   }
   /** Whether a circle there is open ground: nothing built, no water or lava, and if `off`, not on a way either. */
-  open(x, z, r, off = true, slope = 3) {
+  open(x, z, r, off = true, slope = 3, base) {
     let low = 1e3;
     let high = -1e3;
-    for (const [c, X, Z] of cells([x - r - 1, z - r - 1, x + r + 1, z + r + 1])) {
-      if (Math.hypot(X - x, Z - z) > r + 0.5) continue;
+    const area = base
+      ? [x + base[0] - 0.35, z + base[1] - 0.35, x + base[2] + 0.35, z + base[3] + 0.35]
+      : [x - r - 1, z - r - 1, x + r + 1, z + r + 1];
+    for (const [c, X, Z] of cells(area)) {
+      if (!base && Math.hypot(X - x, Z - z) > r + 0.5) continue;
       if (this.set[c] || this.stood[c] || this.lava[c] || !Number.isNaN(this.wet[c]) || this.inland[c] < 1)
         return false;
-      if (this.crag[c] || (off && this.trail[c])) return false;
+      if (this.crag[c] || (off && this.trail[c]) || (base && this.Y[c] < 0)) return false;
       low = Math.min(low, this.Y[c]);
       high = Math.max(high, this.Y[c]);
     }
@@ -212,11 +221,11 @@ class Ground {
     return Math.hypot(x - HILL[0], z - HILL[1]) < 5 + r;
   }
   /** The nearest open spot to there, on a half metre, if there is one within `most`. */
-  near(x, z, r, slope, tall, most = 9) {
+  near(x, z, r, slope, tall, most = 9, base) {
     for (let d = 0; d < most; d += 0.75) {
       for (let a = 0; a < 6.28; a += d ? 0.5 : 7) {
         const [X, Z] = [Math.round(2 * (x + d * Math.cos(a))) / 2, Math.round(2 * (z + d * Math.sin(a))) / 2];
-        if (this.open(X, Z, r, true, slope) && !(tall && this.inTheWay(X, Z, r / 2, tall))) return [X, Z];
+        if (this.open(X, Z, r, true, slope, base) && !(tall && this.inTheWay(X, Z, r / 2, tall))) return [X, Z];
       }
     }
     return null;
@@ -247,6 +256,7 @@ function zone(g, c, x, z) {
 }
 
 function plant(g, put) {
+  const bridges = g.pieces.filter(p => p.piece.endsWith('-bridge'));
   const step = 3.9;
   for (let j = 0; j * step < D; j++) {
     for (let i = 0; i * step < W; i++) {
@@ -265,8 +275,22 @@ function plant(g, put) {
       const [, piece, room, of] = list.find(l => (u -= l[0]) < 0) ?? list[0];
       if (!g.open(x, z, room, true, piece === 'flower-meadow' ? 6 : 4) || g.inTheWay(x, z, room, TALL[piece] ?? 2.5))
         continue;
+      // A palm on a lower bank can put its whole crown through the road.
+      if (
+        piece === 'coconut-palm' &&
+        bridges.some(p => {
+          const [a, b] = p.turn ? [z - p.z, x - p.x] : [x - p.x, z - p.z];
+          return Math.abs(a) < p.set.l / 2 + 4.2 && Math.abs(b) < p.set.w / 2 + 4.2;
+        })
+      )
+        continue;
+      const prop = { piece, x, z, set: of(r), turn: Math.floor(r(15) * 4) };
+      if (['vegetable-patch', 'hand-cart', 'lobster-pots'].includes(piece)) {
+        if (!g.open(x, z, room, true, 2, baseOf(prop))) continue;
+        bedIn(prop, g.Y, cellOf, cells);
+      }
       g.take(x, z, piece === 'flower-meadow' ? 1 : room);
-      put(piece, x, z, of(r), Math.floor(r(15) * 4));
+      put(piece, x, z, prop.set, prop.turn);
     }
   }
 }
@@ -293,7 +317,12 @@ function treasure(g, put) {
   const found = [];
   for (const q of CHESTS) {
     const inside = q.up !== undefined || q.y !== undefined || q.floor !== undefined || q.sea;
-    const [x, z] = inside ? [q.x, q.z] : near(q.x, q.z, 1.2);
+    let [x, z] = inside ? [q.x, q.z] : near(q.x, q.z, 1.2);
+    if (!inside && ![-0.65, 0.65].every(a => [-0.4, 0.4].every(b => g.floorAt(x + a, z + b) === g.floorAt(x, z)))) {
+      const flat = g.near(q.x, q.z, 1.2, 0, 0) ?? g.near(q.x, q.z, 0.85, 0, 0, 12);
+      if (!flat) throw new Error('No level spot for the chest at ' + q.at);
+      [x, z] = flat;
+    }
     const base = g.floorAt(x, z);
     const y = q.up ?? (q.y !== undefined ? q.y - base : q.floor !== undefined ? q.floor - base : 0);
     if (!inside) g.take(x, z, 1.4);
@@ -304,7 +333,11 @@ function treasure(g, put) {
     const [x, z] = inside ? [s.x, s.z] : near(s.x, s.z, 2.4);
     if (!inside) g.take(x, z - 1, 2.6);
     put('mark', x, z, { kind: 'secret', n: s.n }, 0, s.up);
-    for (const [piece, dx, dz, own, turn] of s.with) put(piece, x + dx, z + dz, own, turn, s.up);
+    for (const [piece, dx, dz, set, turn] of s.with) {
+      if (piece === 'beach-umbrella' || piece === 'picnic-table')
+        bedIn({ piece, x: x + dx, z: z + dz, set, turn }, g.Y, cellOf, cells);
+      put(piece, x + dx, z + dz, set, turn, s.up);
+    }
     found.push({ n: s.n, name: s.name, x, z });
   }
   let n = 0;
@@ -321,11 +354,39 @@ function treasure(g, put) {
   return { found, sunken: n };
 }
 
+/** A spiral over a wreck can land inside a vent, a mast or the kelp. Look on the finished sea bed nearby. */
+export function settleFinds(level) {
+  const w = buildLevel(level);
+  const clear = bareGround(w);
+  const taken = w.marks.filter(m => m.kind === 'loot' || m.kind === 'chest');
+  for (const p of level.pieces) {
+    if (p.piece !== 'mark' || p.set?.kind !== 'loot' || groundAt(w, p.x, p.z) > SEA - 2.5) continue;
+    let best;
+    for (let dx = -5; dx <= 5; dx++) {
+      for (let dz = -5; dz <= 5; dz++) {
+        const d = dx * dx + dz * dz;
+        if (best && d >= best.d) continue;
+        const x = p.x + dx;
+        const z = p.z + dz;
+        const y = groundAt(w, x, z);
+        if (y > SEA - 2.5 || !clear({ x, y, z }, 0.5, 1.5) || !fitsPlinth(w, x, y, z)) continue;
+        if (overlaps(w, x - 0.5, y + 0.04, z - 0.5, x + 0.5, y + 1.5, z + 0.5)) continue;
+        if (taken.some(m => (m.x !== p.x || m.z !== p.z) && Math.hypot(x - m.x, z - m.z) < 2)) continue;
+        best = { x, z, d };
+      }
+    }
+    if (!best) throw new Error(`No clear sea bed near ${p.x}, ${p.z}`);
+    p.x = best.x;
+    p.z = best.z;
+    if (best.d) taken.push(p);
+  }
+}
+
 /** Things only somebody with a glider comes to: on the tops of the columns and the teeth of the rim. */
 function aloft(g, put) {
   const tops = [];
   for (const [c, x, z] of cells([-200, -190, 200, 180])) {
-    if (!g.crag[c] || c % 3) continue;
+    if (!g.crag[c] || g.stood[c] || c % 3) continue;
     const y = g.Y[c];
     const far = [c - 1, c + 1, c - W, c + W].map(q => g.Y[q]);
     if (far.some(q => Math.abs(q - y) > 0)) continue;
@@ -361,13 +422,23 @@ export function grow(from) {
   put('hill-zone', ...HILL, { w: 6, d: 4 });
   const { found, sunken } = treasure(g, put);
   const missed = [];
-  for (const [piece, x, z, turn, set] of PROPS) {
-    const at = g.near(x, z, 1.5, 2, 3, 11);
+  for (const [piece, x, z, facing, set] of PROPS) {
+    let turn = facing;
+    let at;
+    let radius;
+    for (let i = 0; i < 4; i++) {
+      turn = (facing + i) % 4;
+      const base = baseOf({ piece, turn, set });
+      radius = Math.max(1.5, ...base.map(Math.abs));
+      at = g.near(x, z, radius, 2, 3, 18, base);
+      if (at) break;
+    }
     if (!at) {
       missed.push(`${piece} ${x},${z}`);
       continue;
     }
-    g.take(...at, 1.8);
+    bedIn({ piece, x: at[0], z: at[1], turn, set }, g.Y, cellOf, cells);
+    g.take(...at, radius + 0.3);
     put(piece, ...at, set, turn);
   }
   const down = spawns(g, put);

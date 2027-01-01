@@ -62,7 +62,16 @@ export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
   if (!country) return { parts: [], moving: [], water: null };
   const { ground, features } = country;
   const quick = bound < Infinity;
-  const key = JSON.stringify([w.w, w.d, w.sun, w.backdrop.ground, ground, features, quick ? bound : 0]);
+  const key = JSON.stringify([
+    w.w,
+    w.d,
+    w.sun,
+    w.backdrop.ground,
+    ground,
+    features,
+    country.openSea,
+    quick ? bound : 0,
+  ]);
   const had = kept.find(k => k.key === key);
   if (had) return had.vista;
 

@@ -26,6 +26,7 @@ import {
   type Tune,
   type VoiceState,
 } from '../protocol.ts';
+import { timed } from '../../kit/spare.ts';
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -702,9 +703,7 @@ export class Room {
   }
 
   private tickMatch() {
-    const before = this.onSimulation ? performance.now() : 0;
-    this.match!.tick();
-    this.onSimulation?.(performance.now() - before);
+    timed(() => this.match!.tick(), this.onSimulation);
     if (!this.match!.result) return;
     this.finished = this.ticks;
     this.phase = 'ended';

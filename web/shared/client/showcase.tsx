@@ -148,7 +148,7 @@ function useSwipe(on: boolean, step: (by: number) => void) {
 }
 
 /**
- * Its choice large, with its name over it. The host steps through the choices with the arrows, the arrow keys, or a
+ * The choice’s picture and caption. The host steps through the choices with the arrows, the arrow keys, or a
  * swipe, past any too small for everyone here. Pictures are only fetched while the settings are open.
  */
 export function Showcase({

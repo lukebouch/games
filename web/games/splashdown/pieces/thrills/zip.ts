@@ -121,9 +121,9 @@ function cableMasts(k: Kit, h: number) {
 /** Helmets for those who are careful, hung along the rail. */
 function helmets(k: Kit, h: number) {
   for (const [i, c] of [CORAL, SUN, TEAL, C.blue].entries()) {
-    k.deco(0.26, 0.2, 0.3, c, -DECK + 0.3, h + 0.68, -1.5 + i * 0.45);
-    k.deco(0.08, 0.05, 0.3, c, -DECK + 0.46, h + 0.68, -1.5 + i * 0.45);
-    k.deco(0.27, 0.05, 0.08, CREAM, -DECK + 0.3, h + 0.84, -1.5 + i * 0.45);
+    k.deco(0.26, 0.23, 0.3, c, -DECK + 0.26, h + 0.68, -1.5 + i * 0.45);
+    k.deco(0.08, 0.05, 0.3, c, -DECK + 0.42, h + 0.68, -1.5 + i * 0.45);
+    k.deco(0.27, 0.05, 0.08, CREAM, -DECK + 0.26, h + 0.84, -1.5 + i * 0.45);
   }
 }
 
@@ -153,7 +153,7 @@ piece('Getting about', 'ground', 'Zip landing', {}, k => {
   // Low enough at every side to run straight over, whichever way they come in.
   k.box(3.1, 0.3, 5.4, '#2f7de0', 0, 0, 0);
   k.deco(3.16, 0.1, 5.46, CREAM, 0, 0.1, 0);
-  for (const z of [-1.35, 0, 1.35]) k.deco(3.12, 0.32, 0.05, '#235fae', 0, 0, z);
+  for (const z of [-1.35, 0, 1.35]) k.deco(3.12, 0.31, 0.05, '#235fae', 0, 0, z);
   disc(k, 'deco', 1.3, 0.02, CREAM, 0, 0.3, 0);
   disc(k, 'deco', 1, 0.035, CORAL, 0, 0.3, 0);
   disc(k, 'deco', 0.66, 0.05, CREAM, 0, 0.3, 0);

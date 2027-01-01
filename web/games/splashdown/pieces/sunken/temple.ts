@@ -354,7 +354,7 @@ function naveRooms(k: Kit) {
   }
   drift(k, 5.8, 3.9, 2.8, 2, 0.5, 1, FLOOR);
   weed(k, 6.6, FLOOR, 3.4, 1.8, 11);
-  beam(k, [-6.8, FLOOR + 0.3, 4.4], [-2.6, FLOOR + 2.7, 3.9], 0.45, 0.5, '#8a6a4a', true);
+  beam(k, [-6.8, FLOOR + 0.15, 4.4], [-2.6, FLOOR + 2.7, 3.9], 0.45, 0.5, '#8a6a4a', true);
   coral(k, -6.4, FLOOR, 2.9, 0.9, 3);
   k.off(0.9, 0.6, 0.8, STONE[1], -4.6, FLOOR, 2.4);
   jar(k, 4.4, FLOOR, 1, 3, true);
@@ -365,9 +365,9 @@ function naveRooms(k: Kit) {
 /** Under it: carvings, and crystals that lead on to the pool. */
 function passages(k: Kit) {
   for (const [x, z, s] of [
-    [-1.42, 1.6, 1],
-    [1.42, -2, -1],
-    [-1.42, -1.6, 1],
+    [-1.48, 1.6, 1],
+    [1.48, -2, -1],
+    [-1.48, -1.6, 1],
   ]) {
     for (let i = 0; i < 3; i++) {
       k.deco(0.06, 0.16, 0.7, PATINA[i], x, 0.8 + i * 0.3, z, { rx: i % 2 ? 0.25 : -0.25 });
@@ -377,7 +377,7 @@ function passages(k: Kit) {
   crystals(k, 1.1, 0, -4.9, 0.9, 1);
   crystals(k, -1.1, 0, 0.2, 0.7, 2);
   crystals(k, 11.1, 0, -0.9, 0.6, 4);
-  hanging(k, 'e', -1.46, -4.4, 2.6, CEILING, 1.9, 31);
+  hanging(k, 'e', -1.5, -4.4, 2.6, CEILING, 1.9, 31);
   hanging(k, 'e', 11.4, 0, 2.8, CEILING + 0.3, 1.1, 32);
   hanging(k, 'n', 16.4, -5.9, 2.8, CEILING + 0.3, 1.5, 33);
   crystals(k, -6.6, 0, -5.2, 0.5, 6, '#c9a2ff', '#8f8bff');
@@ -512,7 +512,7 @@ function templeGrowth(k: Kit) {
     const side = (hash(i, 1, 243) * 4) | 0;
     const along = hash(i, 2, 243) - 0.5;
     const x = side < 2 ? (side ? 12.7 : -12.7) : along * 24;
-    const z = side < 2 ? -3 + along * 27 : side === 2 ? -17 : 11.6;
+    const z = side < 2 ? -3 + along * 27 : side === 2 ? -16.6 : 11.3;
     if ((side === 3 && Math.abs(x) < 6.2) || (side === 1 && Math.abs(z) < 2) || (side === 2 && x > -8 && x < -4))
       continue;
     if (i % 3) weed(k, x, 0.3, z, 1 + 1.6 * hash(i, 3, 243), i);
@@ -562,6 +562,6 @@ piece('Landmarks', 'ground', 'Drowned temple', {}, k => {
   chestAt(k, 0, FLOOR + 0.3, -9.6, 'gilded');
   k.mark('loot', 5.8, FLOOR, -4.6);
   k.mark('loot', -5.9, FLOOR, -2.6);
-  k.mark('loot', 5.6, FLOOR, 2.4);
+  k.mark('loot', 5.6, FLOOR, 2);
   k.mark('loot', -5.9, FLOOR, -9.8);
 });

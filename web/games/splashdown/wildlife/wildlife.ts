@@ -26,16 +26,13 @@ export type Told = {
   };
   legend: Legend;
 };
+export type Wildlife = Part & { herds: Herds; legend: Fable };
 /**
- * `only` is for trying some kinds out: the only ones there are, whatever the luck of the match. `which` does the same
+ * A step for each herd that settles. `only` is for trying some kinds out: the only ones there are, whatever the luck of the match. `which` does the same
  * for the legend.
  */
-export const wildlife = (
-  host: Host,
-  only?: readonly string[],
-  which?: number,
-): Part & { herds: Herds; legend: Fable } => {
-  const w = new Herds(host, only);
+export function* wildlife(host: Host, only?: readonly string[], which?: number): Generator<void, Wildlife> {
+  const w = yield* Herds.settled(host, only);
   const kinds = w.all.map(a => numberOf(a.k.name as Name) * 4 + a.look);
   const l = new Fable(host, w, which);
   /** Whether the legend was what a ball last met, rather than one of the animals. */
@@ -101,7 +98,7 @@ export const wildlife = (
     },
     view: () => ({ wild: tell(), legend: l.told() }),
   };
-};
+}
 
 /** Has the animals go round the toys, but for any that one of them already stands by, and gives the land with those on it. */
 function roundToys(host: Host, w: Herds): Land {

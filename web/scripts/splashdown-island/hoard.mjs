@@ -81,4 +81,5 @@ export const ROOFS = [
   'pirate-wreck',
   'cave-mesa',
   'red-barn',
+  'hoodoo',
 ];

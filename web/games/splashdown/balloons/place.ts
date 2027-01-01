@@ -1,5 +1,6 @@
 // Where balloons are tied down for a match: open, level, dry ground with nothing over it, that can be walked to. The
 // island is looked over once, and each match picks among what was found.
+import { finish } from '../../../kit/steps.ts';
 import { groundAt, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { chartOf } from '../chart.ts';
 import { onTrack } from '../railway/line.ts';
@@ -39,7 +40,9 @@ function opens(w: World, x: number, z: number): boolean {
 }
 const known = new WeakMap<object, Berth[]>();
 /** Every such spot on an island, more or less. */
-export function survey(w: World): Berth[] {
+export const survey = (w: World): Berth[] => known.get(w.terrain) ?? finish(surveyInSteps(w));
+/** The same, a little at a time. */
+export function* surveyInSteps(w: World): Generator<void, Berth[]> {
   const at = known.get(w.terrain);
   if (at) return at;
   const all: Berth[] = [];
@@ -51,6 +54,7 @@ export function survey(w: World): Berth[] {
   const { ashore, home } = chartOf(w);
   for (const p of [...ashore, ...(home ? GROUNDS : []).map(g => ({ x: g.x, z: g.z, r: 0 }))]) {
     for (let x = Math.round((p.x - p.r - ROUND) / STEP) * STEP; x < p.x + p.r + ROUND; x += STEP) {
+      yield;
       for (let z = Math.round((p.z - p.r - ROUND) / STEP) * STEP; z < p.z + p.r + ROUND; z += STEP) {
         const n = x * 4096 + z;
         if (seen.has(n) || (x - p.x) ** 2 + (z - p.z) ** 2 > (p.r + ROUND) ** 2) continue;

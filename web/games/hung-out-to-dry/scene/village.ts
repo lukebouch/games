@@ -88,6 +88,15 @@ function slender() {
   masts(p);
   return p.build();
 }
+/** The shapes of all that is built there, which take a while to work out. */
+export function* built() {
+  const buildings = new Buildings();
+  yield;
+  const shapes = buildings.build();
+  yield;
+  return shapes;
+}
+type Shapes = ReturnType<Buildings['build']>;
 export class Village {
   private trash: { dispose(): void }[] = [];
   private fleet: Fleet;
@@ -96,7 +105,7 @@ export class Village {
   /** What stays where it is, and so may be out of sight at first. */
   readonly still: Mesh[] = [];
   /** `shade` is where the land keeps the sun off, from shadow.ts. */
-  constructor(scene: Scene, shade: DataTexture, time: { value: number }, noise: Texture) {
+  constructor(scene: Scene, { all, lit }: Shapes, shade: DataTexture, time: { value: number }, noise: Texture) {
     this.fleet = new Fleet(scene, shade, time, { value: noise });
     this.creatures = new Creatures(scene);
     this.smoke = new Smoke(scene, flues(land.houses()), shade, time, { value: noise });
@@ -104,7 +113,6 @@ export class Village {
     lamp.position.set(land.LIGHT.x, land.LIGHT.y + 14.7, land.LIGHT.z);
     scene.add(lamp);
     this.trash.push(lamp.geometry, lamp.material);
-    const { all, lit } = new Buildings().build();
     this.stand(scene, lit, painted({ color: '#d98a3c', emissive: '#ff7d1e', emissiveIntensity: 1.5 }));
     const thin = this.stand(
       scene,

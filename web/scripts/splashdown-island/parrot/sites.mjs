@@ -2,6 +2,7 @@
 // level ground made for it: half its size each way, how high it is, how far round it that eases off, how far the land
 // is made to go on beyond it, and how far it is from the piece's own middle.
 import { ofShell } from './plan.mjs';
+import { LIP } from './pools.mjs';
 
 const pad = (a, b, y, skirt = 6, land = 0, ox = 0, oz = 0) => ({ a, b, y, skirt, land, ox, oz });
 const S = (piece, x, z, more = {}) => ({ piece, x, z, turn: 0, ...more });
@@ -25,7 +26,7 @@ export const SITES = [
   S('keyhole-arch', 42, -147, { set: { l: 48, gap: 24, sea: 12, deep: 10 }, y: 12, sea: true }),
   // ---- Seven Pools and the Conch Light
   S('conch-light', 190, -164, { floor: [12, 12, 'coralsand', 'pave'], pad: pad(13, 13, 13, 8) }),
-  S('waterfall', 112, -145, { set: { h: 12, w: 4 }, y: 11.4, free: true }),
+  S('waterfall', LIP.x, LIP.z, { set: { h: 12, w: 4, mist: false }, y: 11.4, free: true }),
   S('thatch-hut', 158, -116, { set: { look: 'home', c: '#5fae4f' }, turn: 1, pad: pad(5, 5, 7, 7) }),
   S('thatch-hut', 100, -72, { set: { look: 'bar', c: '#2f9fb8' }, pad: pad(5, 5, 2, 6) }),
   S('swing-tree', 143, -92, {}),
@@ -42,15 +43,17 @@ export const SITES = [
   S('thatch-hut', 46, 182, { set: { look: 'shop', c: '#f2a23a', w: 9 }, turn: 2, pad: pad(6, 5, 2, 5) }),
   S('fish-auction', 36, 169, { pad: pad(7, 5, 2, 5) }),
   // ---- Shellback
-  S('shellback-head', HEAD[0], HEAD[1], { set: { heading: -38 }, pad: pad(8, 8, 1.5, 4) }),
+  S('shellback-head', HEAD[0], HEAD[1], { set: { heading: -38 }, pad: pad(9, 9, 1.5, 4) }),
   S('thatch-hut', PEAK[0], PEAK[1], { set: { look: 'open', w: 6, d: 6 }, pad: pad(5, 5, 16, 5) }),
+  S('giant-nest', -103, 158, { set: { r: 3, eggs: 3 }, pad: pad(4, 4, 3.5, 3) }),
   // ---- Coconut Works
   S('coconut-works', -196, 120, { floor: [9, 8, 'path', 'path2', -8, 0], pad: pad(22, 10, 3.5, 7, 0, 4) }),
   S('thatch-hut', -178, 90, { set: { look: 'home', c: '#f2c14a' }, turn: 3, pad: pad(5, 5, 2.5, 6) }),
   S('balloon-field', -196, 153, { pad: pad(8, 8, 4, 6) }),
   S('thatch-hut', -178, 169, { set: { look: 'bar', c: '#5fae4f' }, turn: 2, pad: pad(5, 5, 1.5, 5) }),
   // ---- Hush Cove
-  S('thatch-hut', -172, 5, { set: { look: 'bar', c: '#2f9fb8', w: 6 }, turn: 1, pad: pad(4, 5, 1, 3) }),
+  // Keep the apron south of the bar, leaving a half-metre step onto the sand at the mouth of Hush Grotto.
+  S('thatch-hut', -172, 4, { set: { look: 'bar', c: '#2f9fb8', w: 6 }, turn: 1, pad: pad(4, 5, 1, 3, 0, 1) }),
   S('tiki-head', -213, -6, { set: { h: 7, c: '#8b8f94' }, turn: 3, pad: pad(3, 3, 17, 4) }),
   S('tiki-head', -196, -27, { set: { h: 6, c: '#8b8f94' }, turn: 0, pad: pad(3, 3, 17, 4) }),
   S('tiki-head', -151, -15, { set: { h: 5.5, c: '#8b8f94' }, turn: 1, pad: pad(3, 3, 10, 4) }),
@@ -61,7 +64,7 @@ export const SITES = [
   S('lifeguard-tower', -38, -2, { turn: 1 }),
   S('beach-umbrella', -4, -3, {}),
   S('beach-umbrella', -30, 16, { set: { c: '#2f9fb8' } }),
-  S('beach-umbrella', -27, -14, { set: { c: '#f2c14a' } }),
+  S('beach-umbrella', -30, -3, { set: { c: '#f2c14a' } }),
   // ---- Tangle Key, on stilts
   S('stilt-house', 66, 21, { set: { look: 'home', ladder: 's', c: '#5fb7b0' }, y: 1.5, free: true }),
   S('stilt-house', 90, 44, { set: { look: 'fish', ladder: 's', c: '#e8a35a' }, y: 1.5, free: true }),
@@ -203,6 +206,7 @@ export const WALKS = [
 ];
 /** The ground at the ends of those: x, z, half its size, how high, how far it eases off and how far the land goes on. */
 export const ENDS = [
+  [-48, -143.5, 5, 2, 5, 4, 3], // Foot of the stairs west of the banyan.
   [-116, -147, 4, 4, 7, 7, 5],
   [-88, -154, 4, 3.6, 7, 3, 3],
   [-65, -156, 4, 4, 7, 8, 5],
@@ -245,7 +249,7 @@ export const DOCKS = [
   { x: 152, z: -12, dir: [-1, 0], l: 18, boats: 'mixed' },
   { x: 124, z: 96, dir: [0, -1], l: 18, boats: 'mixed' },
   { x: 34, z: 168, dir: [0, -1], l: 20, boats: 'speedboat' },
-  { x: -176, z: 113, dir: [1, 0], l: 18, boats: 'jetskis' },
+  { x: -176, z: 112, dir: [1, 0], l: 18, boats: 'jetskis' },
   { x: -7, z: -1, dir: [1, 0], l: 20, boats: 'sub' },
   { x: -49, z: -5, dir: [0, 1], l: 14, boats: 'pedalos' },
 ];

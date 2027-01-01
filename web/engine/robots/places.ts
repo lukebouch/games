@@ -49,8 +49,8 @@ export function perch(g: Guide, b: Body, { front, temper: t, scoped, avoid, wors
   let top = -Infinity;
   for (let i = 0; i < 6; i++) {
     const node = spots[Math.floor(rnd() * spots.length)];
-    const x = nav.x[node];
-    const z = nav.z[node];
+    const x = nav.x(node);
+    const z = nav.z(node);
     let score =
       -0.3 * Math.abs(Math.hypot(x - b.x, z - b.z) - (scoped ? 8 : 18)) -
       0.5 * Math.abs(Math.hypot(x - front.x, z - front.z) - (scoped ? 28 : 16));
@@ -117,7 +117,7 @@ export function post(g: Guide, b: Body, want: Post, dice: Dice): { node: number;
   let best: { node: number; yaw: number } | null = null;
   let top = 1;
   for (const node of postsToTry(g, b, want.must, dice)) {
-    const at = { x: nav.x[node], y: nav.y[node], z: nav.z[node] };
+    const at = nav.at(node);
     for (const yaw of likelyWays(at, want)) {
       // A long walk there is time the sentry isn't watching.
       const score = seenFrom(nav.world, at, yaw, want) - 0.03 * apart(at, b);
@@ -137,7 +137,7 @@ function postsToTry(g: Guide, b: Body, must: readonly Spot[], { rnd }: Dice) {
   const tries: number[] = [];
   for (let i = 0; i < 300 && tries.length < 28; i++) {
     const node = all[Math.floor(rnd() * all.length)];
-    if (Math.hypot(nav.x[node] - b.x, nav.z[node] - b.z) < 45) tries.push(node);
+    if (Math.hypot(nav.x(node) - b.x, nav.z(node) - b.z) < 45) tries.push(node);
   }
   for (const s of must) {
     for (let i = 0; i < 12; i++) {

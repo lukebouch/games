@@ -208,8 +208,8 @@ function clapboard(k: Kit, v: Building, up: Partial<Record<Side, Opening[]>>) {
 function floorLamps(k: Kit, v: Building) {
   const { storeys, w } = v;
   for (let floor = 0; floor < storeys; floor++) {
-    k.lamp(w > 13 ? w / 4 : 0, floor * FLOOR + (floor < storeys - 1 || v.roof === 'gable' ? 2.55 : 2.45), 0, 6);
-    if (w > 13) k.lamp(-w / 4, floor * FLOOR + (floor < storeys - 1 || v.roof === 'gable' ? 2.55 : 2.45), 0, 6);
+    const ceiling = floor < storeys - 1 ? 2.8 : v.roof === 'gable' ? 3 : 2.7;
+    for (const x of w > 13 ? [-w / 4, w / 4] : [0]) k.lamp(x, floor * FLOOR + ceiling - 0.2, 0, 6);
   }
 }
 

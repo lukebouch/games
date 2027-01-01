@@ -188,29 +188,35 @@ export const grab = picture(3.2, 1.1, (k, t) => {
 });
 
 const HOOP: land.Spot = { x: 15, y: 58, z: 386, yaw: 0.75 };
-const delivering = film(3, () => {
-  const { x, z, yaw } = HOOP;
-  const me = actor({ x: x + Math.sin(yaw) * 20, y: 57, z: z + Math.cos(yaw) * 20, yaw, color: 0, many: 7 });
-  let at = -1;
-  return t => {
-    fly(me);
-    if (at < 0 && t > 1.25) {
-      at = t;
-      me.kinds = [];
-    }
-    return { me: still(me), at };
-  };
-});
+const approach = (many: number) =>
+  film(3, () => {
+    const { x, z, yaw } = HOOP;
+    const me = actor({ x: x + Math.sin(yaw) * 20, y: 57, z: z + Math.cos(yaw) * 20, yaw, color: 0, many });
+    let at = -1;
+    return t => {
+      fly(me);
+      if (at < 0 && t > 1.25) {
+        at = t;
+        me.kinds = [];
+      }
+      return { me: still(me), at };
+    };
+  });
 /** They are behind the hoop until they are through it. */
-export const deliver = picture(3, 0.7, (k, t) => {
-  const pen = close(k);
-  const { me, at } = delivering(t);
-  const through = at >= 0;
-  if (through) draw(pen, me, t);
-  hoop(pen, HOOP);
-  if (!through) draw(pen, me, t);
-  else if (t < at + 1.4) done(k, '+7');
-});
+function crossing(race: boolean) {
+  const delivering = approach(race ? 0 : 7);
+  return picture(3, 0.7, (k, t) => {
+    const pen = close(k);
+    const { me, at } = delivering(t);
+    const through = at >= 0;
+    if (through) draw(pen, me, t);
+    hoop(pen, HOOP);
+    if (!through) draw(pen, me, t);
+    else if (t < at + 1.4) done(k, race ? '+1' : '+7');
+  });
+}
+export const deliver = crossing(false);
+export const gate = crossing(true);
 
 /** What is left of 3 seconds, as a ring that runs down. */
 function clock(k: Kit, x: number, y: number, t: number) {

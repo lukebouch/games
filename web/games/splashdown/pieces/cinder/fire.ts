@@ -3,6 +3,7 @@ import { hash, type Kit } from '../../../../engine/kit.ts';
 import { data, num } from '../../../../engine/pieces/piece.ts';
 import { type Column, type Key, SHEET, sheet, stalactite, toHalf, Way } from '../caves/way.ts';
 import { piece } from '../piece.ts';
+import { support } from '../supports.ts';
 import { BASALT, both, EMBER, FLAME, MAGMA, pick, TAU } from './stone.ts';
 
 type Point = readonly number[];
@@ -42,7 +43,7 @@ const HOT = ['#2a2229', MAGMA, '#ff7420', '#ffae2c'];
  * Lava lying in a bed that has been dug for it, along `keys`: each an x, a z and how wide it is there. It has a skin
  * thick enough to run over, where it isn't glowing and where it is. It goes over drops in sheets.
  */
-piece('Nature and rock', 'ground', 'Lava flow', { keys: data() }, (k, { keys }) => {
+piece('Nature and rock', 'ground', 'Lava flow', { keys: data(), bed: data() }, (k, { keys, bed }) => {
   const line = keys as unknown as Point[];
   if (line.length < 2) return;
   const xs = line.map(q => q[0]);
@@ -53,11 +54,17 @@ piece('Nature and rock', 'ground', 'Lava flow', { keys: data() }, (k, { keys }) 
   const w = x1 - x0;
   const hot = new Int8Array(w * (z1 - z0)).fill(-1);
   const high = new Float32Array(hot.length);
+  // Each run is [west, north, east), with the same integer corners as the terrain.
+  for (const [a, z, b] of bed as unknown as Point[]) {
+    const row = (z - z0) * w;
+    hot.fill(0, row + a - x0, row + b - x0);
+  }
   for (let z = z0; z < z1; z++) {
     for (let x = x0; x < x1; x++) {
-      const { off, u, long } = across(line, x + 0.5, z + 0.5);
-      if (off > 1.02 || u > long - 0.5) continue;
       const c = (z - z0) * w + x - x0;
+      if (bed.length && hot[c] < 0) continue;
+      const { off, u, long } = across(line, x + 0.5, z + 0.5);
+      if (!bed.length && (off > 1.02 || u > long - 0.5)) continue;
       hot[c] = heat(x, z, off, u);
       high[c] = k.surface(x, z);
     }
@@ -130,7 +137,7 @@ piece('Nature and rock', 'ground', 'Glowing crack', { l: num(8, 3, 20), seed: nu
     const wide = 0.24 + 0.5 * Math.sin((Math.PI * (i + 0.5)) / n) * (0.5 + r(522));
     k.deco(
       Math.hypot(l / n, z - was) + 0.2,
-      0.06,
+      i % 2 ? 0.06 : 0.08,
       wide,
       pick([MAGMA, '#ff7420', '#ffae2c'], r(523)),
       x,
@@ -174,8 +181,8 @@ piece('Nature and rock', 'ground', 'Fumarole', { seed: num(1, 0, 99, 1) }, (k, {
       { ry: a },
     );
   }
-  k.off(1, 0.5, 0.9, '#c98f3a', 0.5, -0.1, 0.3);
-  k.off(0.8, 0.8, 0.8, '#e0b93a', -0.4, -0.1, -0.3);
+  support(k, 1, 0.4, 0.9, '#c98f3a', 0.5, 0.3);
+  support(k, 0.8, 0.7, 0.8, '#e0b93a', -0.4, -0.3);
   k.deco(0.5, 0.06, 0.5, INSIDE, 0.05, 0.42, 0.02);
   k.deco(0.4, 0.2, 0.4, '#fff', 0, 0.7, 0, { hide: true, emit: 'smoke' });
 });
@@ -242,7 +249,7 @@ function tubeWalls(tube: Tube) {
           i ? l : 0.06,
           '#ff7420',
           c.x + (i ? 0.5 + i * 0.4 : l / 2),
-          y + 0.55,
+          Math.min(y + 0.55, top - 0.15),
           c.z + (j ? 0.5 + j * 0.4 : l / 2),
           { glow: true },
         );
@@ -308,14 +315,15 @@ piece('Underground', 'underground', 'Lava tube', { keys: data(), seed: num(1, 0,
   k.deco(0.28, tall - 1.2, 0.28, FLAME, x + 0.14, y + 0.9, z + 0.1, { glow: true, breeze: 0.08 });
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * TAU + 0.3;
-    pillarBit(k, x + Math.cos(a) * r * 1.45, y, z + Math.sin(a) * r * 1.45, i);
+    pillarBit(k, x + Math.cos(a) * r * 1.45, z + Math.sin(a) * r * 1.45, i);
   }
   k.lamps.push(
     { x: x + r * 1.3, y: y + 2.4, z, i: 12, halo: '#ff8a3a' },
     { x: x - r * 1.3, y: y + 2.4, z, i: 12, halo: '#ff8a3a' },
   );
 });
-function pillarBit(k: Kit, x: number, y: number, z: number, n: number) {
+function pillarBit(k: Kit, x: number, z: number, n: number) {
+  const y = k.height(x, z);
   const h = 0.5 + 0.8 * hash(n, 3, 554);
   k.off(0.8, h, 0.7, BASALT[n % 4], x, y, z);
 }

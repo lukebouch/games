@@ -362,6 +362,8 @@ test('paintball shows the basics for the device in use, and keeps the rest under
     await expect(more).toHaveAttribute('open');
   };
   await mode('Capture the Flag', 'Capture their flag');
+  await mode('Freeze Tag', 'Thaw a teammate');
+  await expect(page.locator('ol').first()).toContainText('9 seconds');
   await mode('Explore', 'Go underground');
   await mode('Elimination', 'Stay inside the ring');
 

@@ -50,6 +50,7 @@ export const ELIMINATION = 5;
 export const LAST_STANDING = 6;
 export const EXPLORE = 7;
 export const ATTACK_DEFEND = 8;
+export const FREEZE_TAG = 9;
 export const DEFENSE_ONLY = new Set([
   'Dragon’s Keep',
   'Operation Sandcastle',
@@ -64,6 +65,7 @@ const MODES: Setting['options'] = [
   [TEAM_BATTLE, 'Splat Battle'],
   [CAPTURE_HILL, 'King of the Hill'],
   [CAPTURE_FLAG, 'Capture the Flag'],
+  [FREEZE_TAG, 'Freeze Tag'],
   [ELIMINATION, 'Elimination'],
   [ATTACK_DEFEND, 'Attack & Defend', MOST_TEAMS],
   [EXPLORE, 'Explore', MOST],
@@ -72,7 +74,7 @@ const MODES: Setting['options'] = [
 const EITHER = [TEAM_BATTLE, CAPTURE_HILL, ELIMINATION];
 /** The mode comes first, and says which of the others apply (`when`). */
 export const SETTINGS = {
-  /** Explore uses individual colours. Other modes except Capture the Flag and Attack & Defend have a solo variant. */
+  /** Explore uses individual colours. Other modes except Capture the Flag, Freeze Tag and Attack & Defend have a solo variant. */
   mode: {
     label: 'Mode',
     value: 0,
@@ -95,7 +97,7 @@ export const SETTINGS = {
       [0, 'Split between teams'],
       [1, 'All on one team'],
     ],
-    when: { mode: [...EITHER, CAPTURE_FLAG, ATTACK_DEFEND], teams: [1] },
+    when: { mode: [...EITHER, CAPTURE_FLAG, FREEZE_TAG, ATTACK_DEFEND], teams: [1] },
   },
   map: {
     label: 'Map',
@@ -126,7 +128,7 @@ export const SETTINGS = {
       [8, '8 min'],
       [12, '12 min'],
     ],
-    when: { mode: [...EITHER, CAPTURE_FLAG] },
+    when: { mode: [...EITHER, CAPTURE_FLAG, FREEZE_TAG] },
   },
   /**
    * How full robots make the map, as each map says in its level's `robots`. Not `robots`, so that numbers kept from
@@ -150,7 +152,7 @@ export const SETTINGS = {
       [1, 'Normal'],
       [2, 'Hard'],
     ],
-    when: { mode: [...EITHER, CAPTURE_FLAG, ATTACK_DEFEND], fill: [1, 2, 3] },
+    when: { mode: [...EITHER, CAPTURE_FLAG, FREEZE_TAG, ATTACK_DEFEND], fill: [1, 2, 3] },
   },
   melee: {
     label: 'Melee attack',
@@ -208,10 +210,11 @@ export const MODE_NAMES = [
   'Last One Standing',
   'Explore',
   'Attack & Defend',
+  'Freeze Tag',
 ];
 /**
- * The mode played, from the mode chosen and whether there are teams. Capture the Flag and Attack & Defend always have
- * them.
+ * The mode played, from the mode chosen and whether there are teams. Capture the Flag, Freeze Tag and Attack &
+ * Defend always have them.
  */
 const modeOf = (s: { mode: number; teams?: number }) =>
   s.teams === 0 && (s.mode === TEAM_BATTLE || s.mode === CAPTURE_HILL || s.mode === ELIMINATION) ? s.mode + 1 : s.mode;
@@ -221,6 +224,7 @@ export const isTeams = (mode: number) =>
   mode === TEAM_BATTLE ||
   mode === CAPTURE_HILL ||
   mode === CAPTURE_FLAG ||
+  mode === FREEZE_TAG ||
   mode === ELIMINATION ||
   mode === ATTACK_DEFEND;
 /**
@@ -294,6 +298,10 @@ export const outfitOf = (rank: number) => Math.min(Math.max(rank, 1), OUTFIT_NAM
 
 /** Seconds out after a splat. Paint goes through the splatter's own team. */
 export const RESPAWN = 5;
+/** Back at base after this many seconds, or beside a teammate who stays in reach for a second. */
+export const FROZEN = 9;
+export const THAW = ticks(1);
+export const THAW_REACH = 2.6;
 /**
  * The same for defenders in Attack & Defend. Small teams need time to run back. On crowded points, staggered returns can
  * otherwise reset every capture.
@@ -492,7 +500,7 @@ export const slotOf = (i: Item) => (i < GRENADE ? 1 : i - GRENADE + 2);
  * Match points for a splat, what one by brush from behind adds, an assist, a second on the hill, bringing a flag home and returning your own. They are kept
  * through being splatted, for the whole match.
  */
-export const POINTS = { splat: 10, behind: 5, assist: 5, held: 1, cap: 60 } as const;
+export const POINTS = { splat: 10, save: 10, behind: 5, assist: 5, held: 1, cap: 60 } as const;
 /**
  * Every REWARD_POINTS match points earn a grenade, except that every RANK_POINTS, a whole number of those, earn the
  * next rank and a sentry instead. Ranks never run out.

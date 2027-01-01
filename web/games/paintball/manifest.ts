@@ -41,6 +41,7 @@ const first: Manifest['first'] = {
     0: 'The most splats wins',
     2: 'Hold the hill the longest',
     4: 'Bring their flag home',
+    9: 'Freeze rivals and thaw friends',
     5: 'One life, closing ring',
     8: 'Storm or hold the point',
     7: 'Roam with no score or clock',

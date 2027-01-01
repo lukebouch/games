@@ -59,6 +59,7 @@ export class Score {
     return this.m.onHill && !this.m.round;
   }
   of(p: Player) {
+    if (this.m.freezeTag) return p.saves;
     if (this.isTimed) return seconds(p.held);
     return this.m.flags ? p.caps : p.splats;
   }
@@ -68,7 +69,7 @@ export class Score {
     const isIn = (team: number) => m.players.filter(p => p.team === team && !p.fate).length;
     if (m.ring) return [isIn(RED), isIn(BLUE)];
     const [red, blue] = m.tally;
-    return this.isTimed ? [seconds(red), seconds(blue)] : [red, blue];
+    return this.isTimed || m.freezeTag ? [seconds(red), seconds(blue)] : [red, blue];
   }
   /** Sides with anyone still in. */
   private get standing() {

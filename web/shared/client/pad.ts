@@ -1,5 +1,7 @@
 // Xbox-style controllers, through the browser's Gamepad API.
 
+import { onPointerUse } from './pointer.ts';
+
 /** Where each button sits in the standard layout. */
 export const B = {
   A: 0,
@@ -49,11 +51,12 @@ function use(on: boolean) {
 }
 /** Whether the controller, rather than the keyboard or mouse, was used last. */
 export const usingPad = () => using;
-for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => use(false), true);
+addEventListener('keydown', () => use(false), true);
+onPointerUse(() => use(false));
 addEventListener(
   'pointermove',
   e => {
-    if (e.movementX || e.movementY) use(false);
+    if (e.pointerType !== 'touch' && (e.movementX || e.movementY)) use(false);
   },
   true,
 );

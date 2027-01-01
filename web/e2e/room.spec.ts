@@ -7,6 +7,7 @@ import {
   drawn,
   endMatch,
   expect,
+  finger,
   hold,
   join,
   pad,
@@ -287,8 +288,12 @@ test('an admin runs a room they join, and its host stays the host', async ({ vis
   await expect(host.page.locator('#start')).toBeVisible();
 });
 
-test('a match that ends by itself shows the result, and Rematch plays another', async ({ visit }) => {
-  const g = await visit('Solo');
+test('a match that ends by itself shows the result, and tapping Rematch after keyboard play starts another', async ({
+  visit,
+}) => {
+  const g = await visit('Solo', { hasTouch: true, isMobile: true });
+  const lobby = g.page.viewportSize()!;
+  await g.page.setViewportSize({ width: 667, height: 375 });
   await create(g);
   await pick(g, 'Boom Party');
   await settings(g);
@@ -304,9 +309,18 @@ test('a match that ends by itself shows the result, and Rematch plays another', 
   );
   await told(g, () => g.room!.phase === 'ended', 'a result');
   await expect(g.page.locator('#champ')).toHaveText('Practice over');
-  await g.page.locator('#rematch').click();
+  // Tap near the lower edge. If the page swaps to the touch layout at
+  // pointerdown, Change settings can be under the same finger at click time.
+  const b = (await g.page.locator('#rematch').boundingBox())!;
+  const stage = (await g.page.locator('#stage').boundingBox())!;
+  const at: [number, number] = [
+    (b.x + b.width / 4 - stage.x) / stage.width,
+    (b.y + b.height - 6 - stage.y) / stage.height,
+  ];
+  await finger(g, at, at, 100);
   await told(g, () => g.room!.matches === 2 && g.room!.phase === 'match', 'another match');
   await drawn(g);
+  await g.page.setViewportSize(lobby);
   await endMatch(g);
 });
 

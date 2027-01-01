@@ -165,7 +165,10 @@
 .ld-click {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--over-bottom, 0px) + 1.2rem);
+  bottom: calc(var(--over-bottom, 0px) + 6.4rem);
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
   translate: -50% 0;
   z-index: 2;
   pointer-events: none;
@@ -579,6 +582,88 @@
 .ld-panel button:focus {
   outline: 3px solid #1f5fd0;
   outline-offset: 1px;
+}
+/* With a shop or tool in reach, leave room for its prompt. */
+[data-game='jailbreak']:has(.ld-aim:not([hidden])) .ld-click {
+  display: none;
+}
+/* Leave the crosshair and action label between the stats and the hotbar in a short window. */
+@media (max-height: 460px) and (orientation: landscape) {
+  [data-game='jailbreak'][data-phase='match']:not([data-watching], [data-tv]):is(:not(.touch), .pad) {
+    #mark,
+    #clock,
+    .ld-toast {
+      display: none;
+    }
+    #bar {
+      padding: 0.24rem 0.5rem;
+      gap: 0;
+    }
+    #tools {
+      grid-area: 1/1/2/-1;
+      gap: 0.3rem;
+      button {
+        padding: 0.25em 0.52em;
+        font-size: 0.88rem;
+      }
+    }
+    /* The pointer prompt uses the same line as the key list. Keep that space reserved
+       when the player takes the mouse so the hotbar stays put. News comes first. */
+    .ld-click {
+      bottom: 0.3rem;
+      font-size: 0.84rem;
+      padding: 0.1rem 0.8rem;
+    }
+    &:has(.ld-toast:not([hidden])) .ld-click {
+      display: none;
+    }
+    &:has(.ld-click:not([hidden])):not(:has(.ld-toast:not([hidden]), .ld-aim:not([hidden]))) #hint {
+      visibility: hidden;
+    }
+    #hint {
+      font-size: 0.84rem;
+      bottom: 0.3rem;
+    }
+    &:has(.ld-toast:not([hidden])) #hint {
+      color: #8ef06a;
+      background: #1c1e22ed;
+    }
+    &:has(.ld-toast.bad:not([hidden])) #hint {
+      color: #ff9286;
+    }
+    .ld-hud {
+      min-width: 0;
+      width: 9rem;
+      font-size: 0.75rem;
+      padding: 0.35rem 0.45rem;
+    }
+    .ld-hearts {
+      font-size: 0.8rem;
+    }
+    .ld-held {
+      bottom: auto;
+      top: calc(var(--over-top, 0px) + 0.4rem);
+      font-size: 0.85rem;
+      max-width: calc(100% - 20rem);
+      text-align: center;
+    }
+    .ld-hotbar {
+      bottom: calc(var(--over-bottom, 0px) + 0.26rem);
+    }
+    .ld-hotbar .ld-slot {
+      width: clamp(1.75rem, 11cqh, 2.6rem);
+      height: clamp(1.75rem, 11cqh, 2.6rem);
+      img {
+        max-width: 100%;
+        height: auto;
+      }
+    }
+    .ld-aim {
+      top: calc(50% + 1.1rem);
+      padding: 0.13rem 0.44rem;
+      font-size: 0.8rem;
+    }
+  }
 }
 /* Two rows of buttons for the right thumb, with the hotbar up out of its way, and tapped to pick from. */
 .touch:not(.pad, [data-watching]) .ld-pads {

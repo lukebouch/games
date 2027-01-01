@@ -1,3 +1,4 @@
+import { spare, startTick } from '../../kit/spare.ts';
 import { TICK } from '../protocol.ts';
 import type { RoomHost } from './host.ts';
 import type { Room } from './room.ts';
@@ -14,9 +15,10 @@ export function simulate(host: RoomHost) {
   let owed = 0;
 
   function step() {
+    const endTick = startTick();
     const started = performance.now();
     for (const room of inTurn(rooms.values())) {
-      const before = monitor ? performance.now() : 0;
+      const before = monitor ? performance.now() - spare.used : 0;
       try {
         letIdleGo(room, host);
         if (room.playlist && !host.regroup(room)) continue;
@@ -26,9 +28,11 @@ export function simulate(host: RoomHost) {
         host.shut(room, e);
         continue;
       }
-      monitor?.roomStep(room, performance.now() - before);
+      // Slow work may have been for another room, so it only counts for the thread.
+      monitor?.roomStep(room, performance.now() - spare.used - before);
       rooms.closeIfEmpty(room);
     }
+    endTick();
     monitor?.step(performance.now() - started);
   }
 

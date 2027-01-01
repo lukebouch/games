@@ -4,7 +4,11 @@ import { finish } from '../../../kit/steps.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import * as P from '../fight/guns.ts';
-import { cast } from '../../../engine/world.ts';
+import { cast, overlaps } from '../../../engine/world.ts';
+import { bareGround } from '../../../scripts/splashdown-island/bare.ts';
+import { MAPS } from '../maps.ts';
+import { chartOf } from '../chart.ts';
+import { level } from '../parklife/ground.ts';
 import { canopy } from '../chute.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
@@ -111,27 +115,41 @@ test('every canopy shows whose it is as well as the plain one does, from above, 
     });
   }
 });
-test('each hat waits on a stand with room round it, beside somewhere anyone can get to, and not the same ones every match', () => {
-  const w = island();
-  const sets = [1, 2, 3].map(seed => finish(setOut(w, dice(seed))));
-  for (const set of sets) {
-    assert.ok(set.length > 20);
-    assert.equal(new Set(set.map(s => s.hat)).size, set.length);
-    assert.equal(set.filter(s => hatOf(s.hat).rare).length, RARE);
-    for (const {
-      p: [x, y, z],
-      hat,
-    } of set) {
-      assert.ok(P.fits(w, x, y + 0.05, z), hatOf(hat).name);
-      assert.ok(Math.abs(cast(w, x, y + 1, z, 0, -1, 0, 2)!.y - y) < 0.01);
-      assert.ok(
-        LOOT.some(l => Math.hypot(l[0] - x, l[2] - z) < 4 && Math.abs(l[1] - y) < 1),
-        hatOf(hat).name,
-      );
+for (const [map, { name }] of MAPS.entries()) {
+  test(`${name} puts hats on clear floors beside finds and out of doorways, with a different selection each match`, () => {
+    const w = island(map);
+    const { loot } = chartOf(w);
+    const bare = bareGround(w);
+    const lintels = w.boxes.filter(b => b.panel && b.y0 - b.panel.y0 >= 1.65);
+    const sets = [1, 2, 3].map(seed => finish(setOut(w, dice(seed))));
+    for (const set of sets) {
+      assert.equal(set.length, 26);
+      assert.equal(new Set(set.map(s => s.hat)).size, set.length);
+      assert.equal(set.filter(s => hatOf(s.hat).rare).length, RARE);
+      for (const {
+        p: [x, y, z],
+        hat,
+      } of set) {
+        const at = `${hatOf(hat).name} at ${x}, ${y}, ${z}`;
+        assert.ok(P.fits(w, x, y + 0.05, z), at);
+        assert.ok(level(w, { x, y, z }, 0.35) && bare({ x, y, z }, 0.4), at);
+        assert.ok(!overlaps(w, x - 0.5, y + 0.08, z - 0.5, x + 0.5, y + 1.88, z + 0.5), at);
+        for (const b of lintels) {
+          if (Math.abs(b.panel!.y0 - y) > 0.5) continue;
+          // A player approaching from either side can see and walk through the middle of the opening.
+          assert.ok(x < b.x0 - 1 || x > b.x1 + 1 || z < b.z0 || z > b.z1, at);
+          assert.ok(z < b.z0 - 1 || z > b.z1 + 1 || x < b.x0 || x > b.x1, at);
+        }
+        assert.ok(Math.abs(cast(w, x, y + 1, z, 0, -1, 0, 2)!.y - y) < 0.01);
+        assert.ok(
+          loot.some(l => Math.hypot(l[0] - x, l[2] - z) < 4 && Math.abs(l[1] - y) < 1),
+          hatOf(hat).name,
+        );
+      }
     }
-  }
-  assert.notDeepEqual(sets[0].map(s => s.hat).sort(), sets[1].map(s => s.hat).sort());
-});
+    assert.notDeepEqual(sets[0].map(s => s.hat).sort(), sets[1].map(s => s.hat).sort());
+  });
+}
 test('whoever walks up to a hat wears it and leaves their own there, and can have it back once they have been away', () => {
   const { m, put, wait, at, on, off } = match();
   const [x, y, z] = at(0);

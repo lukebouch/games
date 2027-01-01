@@ -6,7 +6,8 @@ import { spin } from '../../../engine/kit.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { cast, overlaps, waterAt, type World } from '../../../engine/world.ts';
 import { POSES, type PoseName } from './company.ts';
-import { BOXES, QUARTER, floor, lies, named } from './ground.ts';
+import { BOXES } from '../scenery.ts';
+import { QUARTER, floor, lies, named } from './ground.ts';
 
 /**
  * Somewhere to sit: the middle of what they sit on, its top, and the way they face, or null for whichever way they were

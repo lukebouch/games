@@ -10,6 +10,7 @@ import * as G from '../fight/numbers.ts';
 import { overlaps, waterAt } from '../../../engine/world.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
+import { MAPS } from '../maps.ts';
 import { Splashdown } from '../match.ts';
 import type { Host, Part } from '../parts.ts';
 import { LOOT } from '../places.ts';
@@ -19,7 +20,7 @@ import type { Herds } from '../wildlife/herds.ts';
 import { Herds as Wild } from '../wildlife/herds.ts';
 import { cellAt, depthAt, landOf } from '../wildlife/land.ts';
 import { GRAZED, lifted } from './beasts.ts';
-import { grown, sow } from './place.ts';
+import { grown, rootRadius, sow } from './place.ts';
 import {
   HOP,
   LIGHT,
@@ -29,6 +30,7 @@ import {
   PUFFBALL,
   REEK,
   SEASONS,
+  SLOTS,
   STUCK,
   numberOf,
   plantOf,
@@ -133,6 +135,35 @@ test('each kind grows where it would, in its season, out of walls and off the ro
     }
   }
 });
+for (const [map, { name }] of MAPS.entries()) {
+  test(name + ' keeps whole plants and their shadows on one level in every season', () => {
+    const w = island(map);
+    const l = landOf(w);
+    for (const [when, season] of SEASONS.entries()) {
+      const all = grown(l, finish(sow(w, season, dice(when * 10 + 1))));
+      assert.ok(all.length > 60, season);
+      for (const [i, g] of all.entries()) {
+        const p = PLANTS[g.kind];
+        if (p.haunt === 'trunk') continue;
+        const r = rootRadius(g.kind) - 1e-5;
+        const at = `${p.name} at ${g.x}, ${g.y}, ${g.z} in ${season}`;
+        for (let x = Math.floor(g.x - r); x <= g.x + r; x++) {
+          for (let z = Math.floor(g.z - r); z <= g.z + r; z++) {
+            const c = cellAt(l, x + 0.5, z + 0.5);
+            const y: number = p.haunt === 'pond' ? l.water[c] : w.terrain.h[c];
+            assert.ok(Math.abs(y - g.y) <= 0.01, at);
+          }
+        }
+        assert.ok(!overlaps(w, g.x - r, g.y + 0.05, g.z - r, g.x + r, g.y + 0.6, g.z + r), at);
+        // Moving a plant off a step must not pile it on top of another in the same patch.
+        for (let j = i - 1; j >= 0 && Math.floor(all[j].n / SLOTS) === Math.floor(g.n / SLOTS); j--) {
+          assert.ok(Math.hypot(g.x - all[j].x, g.z - all[j].z) >= p.apart / 2, at);
+        }
+      }
+    }
+  });
+}
+
 test('somebody beside something ripe eats it with a press, is told of it once, and what they had before is over', () => {
   const w = wild({ only: ['garlic', 'clock'] });
   const a = w.all.find(g => g.ripe && plantOf(g.kind).id === 'garlic')!;
@@ -238,11 +269,13 @@ test('a puffball goes off underfoot or when it is splatted, takes its neighbours
   assert.ok(!across() && !told(w).puffs.length);
   const far = w.all.find(o => o.ripe && Math.hypot(o.x - g.x, o.z - g.z) > 20);
   if (far) {
-    const f = w.part.blocks!(far.x - 2, far.y + 0.3, far.z, 4, 0, 0);
+    // Shoot down through just this puffball. A horizontal shot can hit the next one in the patch.
+    const shot = () => w.part.blocks!(far.x, far.y + 2.3, far.z, 0, -4, 0);
+    const f = shot();
     assert.ok(f! > 0.3 && f! < 0.5);
     w.part.hit!(w.by, [0, 0, 0]);
     assert.ok(told(w).puffs.length);
-    assert.equal(w.part.blocks!(far.x - 2, far.y + 0.3, far.z, 4, 0, 0), null);
+    assert.equal(shot(), null);
   }
 });
 test('a herd comes over to what it likes, eats it, and is up off the ground while it lasts', () => {

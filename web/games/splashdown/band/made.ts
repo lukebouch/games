@@ -7,8 +7,9 @@ import { cast, type World } from '../../../engine/world.ts';
 import { taken } from '../folk/ground.ts';
 import { level as flat } from '../parklife/ground.ts';
 import { MAKES, PLANK, POSES } from './company.ts';
-import { QUARTER, airyInSteps, floor, lies, named, spare, type Place } from './ground.ts';
+import { QUARTER, floor, lies, named, spare, type Place } from './ground.ts';
 import type { Sit } from './seats.ts';
+import { sceneryInSteps } from '../scenery.ts';
 
 type Made = readonly [make: number, x: number, y: number, z: number, yaw: number];
 /** The most seesaws there are, and rocking chairs. */
@@ -114,7 +115,7 @@ export const make = (w: World, rnd: () => number) => finish(makeInSteps(w, rnd))
 /** The same, a little at a time. */
 export function* makeInSteps(w: World, rnd: () => number): Generator<void, { made: Made[]; sits: Sit[] }> {
   const by = new Carpenter(w, rnd);
-  yield* airyInSteps(w.under ?? w);
+  yield* sceneryInSteps(w.under ?? w);
   by.thrones();
   yield;
   by.seesaws();

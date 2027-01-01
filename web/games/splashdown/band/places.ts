@@ -6,19 +6,8 @@ import { fits } from '../../../engine/body.ts';
 import { spin } from '../../../engine/kit.ts';
 import type { Placed } from '../../../engine/level.ts';
 import type { Box, World } from '../../../engine/world.ts';
-import {
-  BOXES,
-  QUARTER,
-  ashore,
-  floor,
-  indoors,
-  named,
-  outward,
-  spare,
-  toward,
-  type Clutter,
-  type Place,
-} from './ground.ts';
+import { BOXES } from '../scenery.ts';
+import { QUARTER, ashore, floor, indoors, named, outward, spare, toward, type Clutter, type Place } from './ground.ts';
 import type { Kind } from './kinds.ts';
 
 export { make } from './made.ts';
@@ -100,7 +89,7 @@ const LONE: Partial<Record<Kind, readonly Haunt[]>> = {
   ],
 };
 /** How much room each needs round whoever plays it, in metres. */
-const ROOM: Record<Kind, number> = {
+export const ROOM: Record<Kind, number> = {
   guitar: 0.7,
   bass: 0.7,
   washboard: 0.65,

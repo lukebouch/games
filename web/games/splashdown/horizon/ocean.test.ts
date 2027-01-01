@@ -2,12 +2,29 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { facing, farOf } from '../../../engine/far/far.ts';
+import { countryOf } from '../../../engine/land.ts';
 import { surroundings } from '../../../engine/surroundings.ts';
 import { finish } from '../../../kit/steps.ts';
 import { island } from '../island.ts';
 import { MAPS } from '../maps.ts';
 import profiles from './coasts.json' with { type: 'json' };
 import { LANES, WHALES, along } from './routes.ts';
+
+test('the open sea continues around every corner of all three maps', () => {
+  for (const [map, { name }] of MAPS.entries()) {
+    const w = island(map);
+    const coast = countryOf(w)!;
+    for (const east of [-1, 1])
+      for (const south of [-1, 1]) {
+        for (let i = 0.5; i < 16; i++)
+          for (let j = 0.5; j < 16; j++) {
+            const x = east * (w.w / 2 + i);
+            const z = south * (w.d / 2 + j);
+            assert.ok(coast.block(x, z, 1) < coast.ground.water, `${name} has land at ${x}, ${z}`);
+          }
+      }
+  }
+});
 
 test('every shore sees the other two in their true positions, facing the same way', () => {
   for (const [map, here] of MAPS.entries()) {

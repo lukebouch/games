@@ -3,6 +3,7 @@ import { loops, type Engine } from './engine.ts';
 import { Company } from './company.ts';
 import { Surroundings } from './surroundings.ts';
 import { CALM, OPENING, Tension, intensity, type Flyer } from './tension.ts';
+import { gate } from '../rally.ts';
 import { spots } from '../land.ts';
 import type { View } from '../rules.ts';
 import type { Drawn } from '../flying/drawn.ts';
@@ -77,8 +78,9 @@ export class Ears {
     others.length = 0;
     for (const { id, kinds } of view.players) {
       const plane = all.get(id);
-      if (id === watched) me.n = kinds.length;
-      else if (plane?.on) others.push({ x: plane.x, y: plane.y, z: plane.z, yaw: plane.yaw, n: kinds.length });
+      if (id === watched) me.n = view.rally ? 4 : kinds.length;
+      else if (plane?.on)
+        others.push({ x: plane.x, y: plane.y, z: plane.z, yaw: plane.yaw, n: view.rally ? 4 : kinds.length });
     }
     const plane = all.get(watched);
     if (plane) {
@@ -90,7 +92,8 @@ export class Ears {
     if (view.phase === 'ready') this.tension.level = OPENING;
     else {
       const flying = view.phase === 'play' && plane?.on;
-      this.tension.toward(flying ? intensity(me, others, spots()[view.hoop.at], view.left) : CALM, dt);
+      const target = view.rally ? gate(view.players.find(p => p.id === watched)?.score ?? 0) : spots()[view.hoop.at];
+      this.tension.toward(flying ? intensity(me, others, target, view.left) : CALM, dt);
     }
     if (!replaying()) setIntensity(this.tension.level);
   }

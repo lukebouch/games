@@ -53,8 +53,8 @@ function reached(w: World) {
     .filter(i => i >= 0);
   // What throws people up may land them on anything lower than that close by.
   for (const b of ridesOf(w).bounces) {
-    for (let i = 0; i < nav.x.length; i++) {
-      if (Math.hypot(nav.x[i] - b.x, nav.z[i] - b.z) < 5 && nav.y[i] < b.y + b.up - 0.8 && nav.y[i] > b.y)
+    for (let i = 0; i < nav.count; i++) {
+      if (Math.hypot(nav.x(i) - b.x, nav.z(i) - b.z) < 5 && nav.y(i) < b.y + b.up - 0.8 && nav.y(i) > b.y)
         lands.push(i);
     }
   }
@@ -123,6 +123,25 @@ test('each is built the same every time, inside its own place, of walls that sto
   assert.deepEqual(wide, []);
 });
 
+test('Mirror Lake freezes to the banks with open water in every fishing hole', () => {
+  const { w, states } = now.find(q => q.states.some(s => s.id === 'frozen'))!;
+  const ice = states.find(s => s.id === 'frozen')!;
+  const [, top] = ice.at;
+  // No original sheet of water should shine through the ice or cover the lower water in a hole.
+  assert.deepEqual(
+    w.water.filter(q => !q.flow && Math.abs(q.y - top) < 0.001),
+    [],
+  );
+  for (const q of ice.wets!) {
+    for (let x = q.x0 + 0.5; x < q.x1; x++) {
+      for (let z = q.z0 + 0.5; z < q.z1; z++) {
+        assert.equal(waterAt(w, x, q.y - 0.05, z), q.y, at(x, q.y, z));
+        assert.ok(!overlaps(w, x - 0.25, q.y - 0.05, z - 0.25, x + 0.25, top, z + 0.25), at(x, q.y, z));
+      }
+    }
+  }
+});
+
 test('the walls of the island all stay, and keep their numbers', () => {
   for (const { w } of now) {
     for (const [i, b] of usual.boxes.entries()) {
@@ -159,25 +178,25 @@ test('nobody is shut in, or cut off from anywhere', () => {
       const whose = states.find(s => Math.abs(x - s.at[0]) < s.r + 2 && Math.abs(z - s.at[2]) < s.r + 2);
       return `${whose?.id} ${at(Math.round(x / 3) * 3, y, Math.round(z / 3) * 3)}`;
     };
-    for (let i = 0; i < was.nav.x.length; i++) {
+    for (let i = 0; i < was.nav.count; i++) {
       if (!was.there[i] || !was.back[i]) continue;
-      const x = was.nav.x[i];
-      const y = was.nav.y[i];
-      const z = was.nav.z[i];
+      const x = was.nav.x(i);
+      const y = was.nav.y(i);
+      const z = was.nav.z(i);
       if (!fits(w, x, y + 0.02, z)) continue;
       const q = nodeAt(nav, x, y, z, 0.9);
       if (q >= 0 && !(there[q] && back[q]) && waterAt(w, x, y + 0.3, z) === undefined) lost.push(say(x, y, z));
     }
     for (const s of states) {
-      for (let i = 0; i < nav.x.length; i++) {
+      for (let i = 0; i < nav.count; i++) {
         if (
           there[i] &&
           !back[i] &&
-          Math.hypot(nav.x[i] - s.at[0], nav.z[i] - s.at[2]) < s.r &&
-          !swum.near(nav.x[i], nav.y[i] - 1.5, nav.z[i], 3)
+          Math.hypot(nav.x(i) - s.at[0], nav.z(i) - s.at[2]) < s.r &&
+          !swum.near(nav.x(i), nav.y(i) - 1.5, nav.z(i), 3)
         ) {
-          const q = nodeAt(was.nav, nav.x[i], nav.y[i], nav.z[i], 0.3);
-          if (q < 0 || was.back[q]) stuck.push(say(nav.x[i], nav.y[i], nav.z[i]));
+          const q = nodeAt(was.nav, nav.x(i), nav.y(i), nav.z(i), 0.3);
+          if (q < 0 || was.back[q]) stuck.push(say(nav.x(i), nav.y(i), nav.z(i)));
         }
       }
     }

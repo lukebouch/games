@@ -135,8 +135,6 @@ export class Cast {
     const a = this.cops.get(c.id) ?? this.dress(this.cops, c.id, 'cop', copFigure(c), c);
     follow(a, c, dt);
     stride(a.fig, c.moving ? (chasing ? 1 : 0.6) : 0, dt);
-    a.tag.dataset.note = chasing ? '!' : '';
-    a.fill.parentElement!.hidden = true;
     this.labels.place(a.tag, a, 2.2, chasing);
   }
   /** Takes away whoever has left. `here` is where you are, if you are playing. */
@@ -172,6 +170,11 @@ export class Cast {
       table === this.inmates
         ? el('div', 'ld-tag', el('span', '', this.told.nameOf(id)), bar)
         : el('div', 'ld-tag guard', bar);
+    // A police tag is only ever shown during a chase.
+    if (table === this.cops) {
+      tag.dataset.note = '!';
+      bar.hidden = true;
+    }
     this.labels.add(tag);
     const { x, y, face } = start;
     a = { fig, key, x, y, face, hurt: 0, slam: 0, fall: 0, tag, fill, seen: true };

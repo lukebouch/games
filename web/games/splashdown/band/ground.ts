@@ -1,10 +1,10 @@
 // What the island is like where something is to be left or somebody is to sit: the floor there, what is in the way, and
 // somewhere near by with room for it.
 import { angle } from '../../../kit/math.ts';
-import { finish } from '../../../kit/steps.ts';
 import { fits } from '../../../engine/body.ts';
 import type { Placed } from '../../../engine/level.ts';
 import { cast, lieAt, sees, waterAt, type World } from '../../../engine/world.ts';
+import { sceneryNear } from '../scenery.ts';
 import { taken } from '../folk/ground.ts';
 import { level as flat } from '../parklife/ground.ts';
 import { chartOf } from '../chart.ts';
@@ -35,58 +35,27 @@ export function ashore(w: World, x: number, z: number) {
   return false;
 }
 
-type Box = World['boxes'][number];
-/** Whatever of the island's own can be walked through, by the PATCH metres it is over. */
-const airy = new WeakMap<object, Map<number, Box[]>>();
-const PATCH = 8;
-const patch = (i: number, k: number) => i * 4096 + k;
-/** Boxes gone through between one step and the next, where all of an island's are. */
-export const BOXES = 2048;
-const airyOf = (own: World) => airy.get(own.terrain) ?? finish(airyInSteps(own));
-/** The same, a little at a time. */
-export function* airyInSteps(own: World): Generator<void, Map<number, Box[]>> {
-  const had = airy.get(own.terrain);
-  if (had) return had;
-  const all = new Map<number, Box[]>();
-  for (const [n, b] of own.boxes.entries()) {
-    if (n % BOXES === BOXES - 1) yield;
-    if (!b.deco || b.y1 - b.y0 <= 0.2) continue;
-    for (let i = Math.floor(b.x0 / PATCH); i * PATCH < b.x1; i++) {
-      for (let k = Math.floor(b.z0 / PATCH); k * PATCH < b.z1; k++) {
-        const there = all.get(patch(i, k));
-        if (there) there.push(b);
-        else all.set(patch(i, k), [b]);
-      }
-    }
-  }
-  airy.set(own.terrain, all);
-  return all;
-}
 /**
  * Whether something is there that can be walked through but would be in their face, such as standing corn. The room a
  * `form` takes is not, being mostly air.
  */
 function grown(w: World, { x, y, z }: Place, room: number): boolean {
-  const own = w.under ?? w;
-  const near = (b: Box) =>
-    !b.form &&
-    b.x0 < x + room &&
-    b.x1 > x - room &&
-    b.z0 < z + room &&
-    b.z1 > z - room &&
-    b.y0 < y + 1.8 &&
-    b.y1 > y + 0.35;
-  const all = airyOf(own);
-  for (let i = Math.floor((x - room) / PATCH); i * PATCH < x + room; i++) {
-    for (let k = Math.floor((z - room) / PATCH); k * PATCH < z + room; k++) {
-      if (all.get(patch(i, k))?.some(near)) return true;
-    }
-  }
-  // What was put up for the match comes after all the island's.
-  for (let i = own.boxes.length; i < w.boxes.length; i++) {
-    if (w.boxes[i].deco && near(w.boxes[i])) return true;
-  }
-  return false;
+  return sceneryNear(
+    w,
+    x,
+    z,
+    room,
+    (b, added) =>
+      !!b.deco &&
+      (added || b.y1 - b.y0 > 0.2) &&
+      !b.form &&
+      b.x0 < x + room &&
+      b.x1 > x - room &&
+      b.z0 < z + room &&
+      b.z1 > z - room &&
+      b.y0 < y + 1.8 &&
+      b.y1 > y + 0.35,
+  );
 }
 
 /** How many places are tried before it is given up. */

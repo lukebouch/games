@@ -37,14 +37,10 @@ const known = new WeakMap<World, (Stand | null)[]>();
 type At = readonly [x: number, y: number, z: number, yaw: number];
 /** Places looked at between one step and the next. */
 const FEW = 8;
-/** Looks at each place by the sea at rest, even for someone who joins as a wave is going by. */
-function* eachOf<T>(w: World, list: readonly T[], look: (at: T) => Stand | null): Generator<void, (Stand | null)[]> {
+function* eachOf<T>(list: readonly T[], look: (at: T) => Stand | null): Generator<void, (Stand | null)[]> {
   const all: (Stand | null)[] = [];
   for (let i = 0; i < list.length; i += FEW) {
-    const { surge } = w;
-    w.surge = undefined;
     all.push(...list.slice(i, i + FEW).map(at => look(at)));
-    w.surge = surge;
     yield;
   }
   return all;
@@ -55,27 +51,35 @@ function* eachOf<T>(w: World, list: readonly T[], look: (at: T) => Stand | null)
  */
 export const standsOf = (w: World): (Stand | null)[] => known.get(w) ?? finish(standsInSteps(w));
 /** The same, a few at a time. */
-export function* standsInSteps(w: World): Generator<void, (Stand | null)[]> {
-  const had = known.get(w);
+export function* standsInSteps(world: World): Generator<void, (Stand | null)[]> {
+  const had = known.get(world);
   if (had) return had;
+  // A late arrival should see the equipment placed before the snow, lava or tide moved. Keep this
+  // match's buildings and visitors, and leave its current ground and water untouched.
+  const w: World = { ...world, surge: undefined, high: undefined };
+  const rest = world.under?.deeps?.[0]?.y;
+  if (rest !== undefined && world.deeps && world.deeps[0].y !== rest) {
+    w.water = world.water.map(q => (q.deep ? { ...q, y: rest } : q));
+    w.deeps = w.water.filter(q => q.deep);
+  }
   const { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } = chartOf(w).park;
   const at =
     (kind: Kind, r: number) =>
     ([x, y, z, yaw]: At): Stand | null =>
       level(w, { x, y, z }, r) ? { kind, x, y, z, yaw } : null;
   const all: (Stand | null)[] = [
-    ...(yield* eachOf(w, RODS, ([x, y, z, yaw, , out]): Stand | null => {
+    ...(yield* eachOf(RODS, ([x, y, z, yaw, , out]): Stand | null => {
       const c = { x, y, z, yaw, out };
       const float = castable(w, c) && floats(w, c);
       return float ? { kind: 'rod', x, y, z, yaw, float } : null;
     })),
-    ...(yield* eachOf(w, VIEWERS, ([x, y, z, yaw]): Stand | null =>
+    ...(yield* eachOf(VIEWERS, ([x, y, z, yaw]): Stand | null =>
       lookout(w, { x, y, z, yaw }) ? { kind: 'viewer', x, y, z, yaw } : null,
     )),
-    ...(yield* eachOf(w, FIRES, at('fire', 1.6))),
-    ...(yield* eachOf(w, SPRINGS, at('spring', 2))),
-    ...(yield* eachOf(w, STALLS, at('stall', 1.2))),
-    ...(yield* eachOf(w, KITES, at('kite', 0.6))),
+    ...(yield* eachOf(FIRES, at('fire', 1.6))),
+    ...(yield* eachOf(SPRINGS, at('spring', 2))),
+    ...(yield* eachOf(STALLS, at('stall', 1.2))),
+    ...(yield* eachOf(KITES, at('kite', 0.6))),
   ];
   // A chest, or where a ride is got on, has the spot to itself, and a boat all its length.
   for (const [i, s] of all.entries()) {
@@ -88,7 +92,7 @@ export function* standsInSteps(w: World): Generator<void, (Stand | null)[]> {
     )
       all[i] = null;
   }
-  known.set(w, all);
+  known.set(world, all);
   return all;
 }
 

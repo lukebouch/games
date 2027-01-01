@@ -1,21 +1,10 @@
-// The board as it is played on, drawn over again every frame.
-import {
-  INK,
-  paintBlast,
-  paintBomb,
-  paintCrate,
-  paintFloor,
-  paintGhost,
-  paintGhostBomb,
-  paintSteel,
-  paintTank,
-} from './board.ts';
+// The board as it is played on. What moves is drawn over again every frame, on top of what stands still (ground.ts).
+import { INK, paintBlast, paintBomb, paintGhost, paintGhostBomb, paintTank } from './board.ts';
 import type { Field, Seen, SeenPlayer } from './field.ts';
+import { Ground } from './ground.ts';
 import type { OwnTank } from './own-tank.ts';
 import {
   BLINK,
-  BOX,
-  FLOOR,
   LOB_FLIGHT,
   LOB_FUSE,
   SHOT_RADIUS,
@@ -48,6 +37,7 @@ const TOUCH_CELL = 14; // page pixels a square keeps on a touch screen; if the m
 const EDGE = 2.2; // squares kept around the map, for the rim
 const AHEAD = 0.1; // how long other tanks keep going past the newest view, when the next is later still
 const TURNING = 1 / 0.035; // how quickly a hull turns to where it is heading
+const AWAY = 1; // seconds without a frame after which the page must have been out of sight
 const BLAST_FADE = 0.4; // seconds a blast takes to fade out
 const NAME = 0.48; // a name's height in squares
 
@@ -75,6 +65,9 @@ export class Arena {
   private readonly bits = new Particles({ max: 400, calm: 3 });
   private readonly timeline = new Timeline<Seen>();
   private readonly stage: Stage;
+  private readonly ground = new Ground();
+  /** When the last frame was drawn. */
+  private last = 0;
   private readonly pen: ReturnType<typeof pen>;
   private readonly ctx: Context<Settings, Input>;
   private readonly settings: Settings;
@@ -93,6 +86,7 @@ export class Arena {
     this.pen = pen(this.stage.g);
     if (settings.turrets && !ctx.spectating) this.canvas.style.cursor = 'crosshair';
     ctx.stage.append(board);
+    ctx.signal.addEventListener('abort', () => this.ground.close());
   }
 
   show(seen: Seen, now: number) {
@@ -114,16 +108,22 @@ export class Arena {
   }
 
   frame(now: number, dt: number, part: number) {
-    const { latest, stage } = this;
+    const { latest, stage, ground } = this;
     if (!stage.begin() || !latest || !this.field.map.length) return;
     const color = this.ctx.players().find(p => p.id === this.ctx.myId)?.color;
     const frame: Frame = { now, dt, part, own: this.own.drawnAt(part), color };
     this.eye = this.camera(frame.own);
-    this.eye.apply(stage.g, this.shake.step(dt, this.eye.k * 0.8));
+    const shake = this.shake.step(dt, this.eye.k * 0.8);
+    const off = { x: Math.round(shake.x), y: Math.round(shake.y) };
+    this.eye.apply(stage.g, off);
 
-    paintFloor(stage.g, this.field.grid.W, this.field.grid.H);
+    // Not every browser says so when it has thrown away what was on a canvas of a page out of sight.
+    if (now - this.last > AWAY) ground.forget();
+    this.last = now;
+    const { grid, map } = this.field;
+    ground.drawFloor(stage.g, this.eye, off, grid);
     this.drawDanger(latest, frame);
-    this.drawWalls();
+    ground.drawWalls(stage.g, this.eye, off, grid, map);
     this.drawBooms(now);
     this.drawBits(dt);
     this.drawBombs(latest);
@@ -144,7 +144,8 @@ export class Arena {
     if (!focus || device() !== 'touch') return whole;
     const k = Math.max(whole.k, TOUCH_CELL * stage.dpr);
     const mid = within(focus, stage, k, { x: -EDGE, y: -EDGE, w: W + EDGE * 2, h: H + EDGE * 2 });
-    return new View(k, stage.w / 2 - mid.x * k, stage.h / 2 - mid.y * k);
+    // In whole pixels, so that the ground can be moved about without being painted again.
+    return new View(k, Math.round(stage.w / 2 - mid.x * k), Math.round(stage.h / 2 - mid.y * k));
   }
 
   /** Squares about to be blasted get red stripes that darken as the fuse runs down. */
@@ -179,18 +180,6 @@ export class Arena {
         g.restore();
       }
     }
-  }
-
-  private drawWalls() {
-    const { g } = this.stage;
-    const { grid, map } = this.field;
-    map.forEach((v, c) => {
-      if (v === FLOOR) return;
-      const x = c % grid.W;
-      const y = Math.floor(c / grid.W);
-      if (v === BOX) paintCrate(g, x, y);
-      else paintSteel(g, x, y);
-    });
   }
 
   private drawBooms(now: number) {

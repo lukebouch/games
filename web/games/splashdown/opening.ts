@@ -4,6 +4,7 @@ import type { World } from '../../engine/world.ts';
 import { arms } from './arms/arms.ts';
 import { balloons } from './balloons/balloons.ts';
 import { surveyInSteps } from './balloons/place.ts';
+import { ROOM as BAND_ROOM } from './band/places.ts';
 import { band } from './band/server.ts';
 import { chests } from './chests/chests.ts';
 import { dress } from './dress/server.ts';
@@ -116,11 +117,20 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
   yield;
   loot.push(drops(host, day));
   yield;
+  // A guitar or a fiddle has no solid post, but still needs the space where the player stands.
+  const instruments = tunes.left.map(p => keepOff(p, BAND_ROOM[p.kind]));
+  const occupied = [
+    ...toyRoom,
+    ...left.map(p => keepOff(p, 1)),
+    ...instruments,
+    ...tunes.posts.map(p => keepOff(p, p.r)),
+    ...world.posts.map(p => keepOff(p, p.r)),
+  ];
   const shore: Part[] = [diving(host), tools(host)];
   yield;
   shore.push(coming(host));
   yield;
-  shore.push(parklife(host, toyRoom));
+  shore.push(parklife(host, occupied));
   yield;
   const wild = yield* wildlife(host);
   yield;
@@ -134,11 +144,11 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
   yield;
   others.push(gulls(host));
   yield;
-  const clothes = yield* wardrobe(host);
+  const clothes = yield* wardrobe(host, occupied);
   yield;
   const guns = arms(host);
   yield;
-  const plants = yield* forage(host, SKIES[today[0]].season, wild.herds, toyRoom);
+  const plants = yield* forage(host, SKIES[today[0]].season, wild.herds, [...occupied, ...clothes.sites]);
   yield;
   if (isLaden(today[0])) yield* hillInSteps(host.world);
   yield;
@@ -188,6 +198,8 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
       host,
       [
         ...taken,
+        ...instruments,
+        ...clothes.sites,
         ...herd.all.map(({ at }) => keepOff(at, 2.5)),
         ...buried.caches.map(({ view }) => keepOff(view.cross, 1.5)),
         ...buried.clues.map(c => keepOff(c, 1)),

@@ -211,6 +211,6 @@ piece('Landmarks', 'ground', 'Fallen colossus', {}, k => {
   giantArm(k);
   giantHand(k);
   giantGrowth(k);
-  k.mark('loot', 7.6, 1.2, 0.2);
-  k.mark('loot', 2.9, 0, 1.9);
+  k.mark('loot', 8.2, 1.2, 0.2);
+  k.mark('loot', 2.9, 0, 1.5);
 });

@@ -88,7 +88,8 @@ export function setup(only: readonly Name[], seed = 1) {
   /** Somewhere to stand `d` metres from an animal, that it could walk to. */
   const beside = (a: Animal, d: number) => {
     for (let i = 0; i < 32; i++) {
-      const t = i * 0.785;
+      // Try the eight compass directions first, then the gaps between them on a narrow ledge.
+      const t = (i % 8) * (Math.PI / 4) + Math.floor(i / 8) * (Math.PI / 16);
       const x = a.at.x + Math.sin(t) * d;
       const z = a.at.z + Math.cos(t) * d;
       if (can(L, { ...a.k.needs, wide: 0 }, cellAt(L, x, z)) && Math.abs(floorAt(L, x, z) - a.at.y) < 1.2) {

@@ -1,8 +1,9 @@
 // Things to come across on the island that crashed, died or washed up there.
 import { C, hash, type Opening } from '../../../../engine/kit.ts';
-import { both } from '../../../../engine/pieces/parts.ts';
+import { both, link } from '../../../../engine/pieces/parts.ts';
 import { colour, num } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { bands } from '../supports.ts';
 import { IRON, leg, TAU } from './wood.ts';
 
 const BONE = ['#f1ead8', '#e3d9c0', '#fbf6ea'];
@@ -76,29 +77,37 @@ piece('Landmarks', 'ground', 'Flying saucer', { glow: colour('#7dffb2') }, (k, {
 
 /** The bones of a whale on the sand, its ribs a hall to run down. It lies along x, 15 m long. */
 piece('Landmarks', 'ground', 'Whale bones', {}, k => {
+  let last: [number, number, number] = [-5, 1, 0];
   for (let i = 0; i < 9; i++) {
     const x = -3.4 + i * 1.15;
     const h = 3 * Math.sin(((i + 2) / 11.5) * Math.PI) + 0.6;
     const w = 1.7 * Math.sin(((i + 2) / 11.5) * Math.PI) + 0.4;
-    const g = k.surface(x, 0);
+    const g = k.surface(x, 0, 'point');
+    const joint: [number, number, number] = [x, g + h * 0.86 + 0.18, 0];
+    link(k, last, joint, 0.25, 0.23, BONE[1]);
+    last = joint;
     for (const side of both) {
-      k.off(0.3, h * 0.72, 0.34, BONE[i % 3], x, g - 0.3, side * w);
-      k.deco(0.28, h * 0.45, 0.3, BONE[(i + 1) % 3], x, g + h * 0.55, side * w * 0.82, { rx: -side * 0.65 });
+      const z = side * w;
+      const knee = g + h * 0.72 - 0.3;
+      const foot = Math.min(g, k.surface(x, z, 'point')) - 0.3;
+      k.footing(0.3, knee - foot, 0.34, BONE[i % 3], x, foot, z);
+      const bend: [number, number, number] = [x, joint[1] - 0.13, z * 0.64];
+      link(k, [x, knee - 0.06, z], bend, 0.28, 0.3, BONE[(i + 1) % 3]);
+      link(k, bend, joint, 0.28, 0.28, BONE[i % 3]);
     }
     k.deco(0.75, 0.42, 0.6, BONE[i % 3], x, g + h * 0.86, 0);
     k.deco(0.2, 0.5, 0.16, BONE[1], x, g + h * 0.86 + 0.36, 0);
   }
-  for (let i = 0; i < 5; i++)
-    k.deco(
-      0.6,
-      0.36 - i * 0.04,
-      0.4,
-      BONE[i % 3],
-      7.2 + i * 0.7,
-      k.surface(7.2 + i * 0.7, 0) + 0.5 - i * 0.1,
-      0.1 * i,
-      { ry: 0.1 * i },
-    );
+  for (let i = 0; i < 5; i++) {
+    const x = 7.2 + i * 0.7;
+    const z = 0.1 * i;
+    const y = k.surface(x, z, 'point') + 0.5 - i * 0.1;
+    const joint: [number, number, number] = [x, y + 0.1, z];
+    link(k, last, joint, 0.18, 0.16, BONE[1]);
+    last = joint;
+    k.deco(0.6, 0.36 - i * 0.04, 0.4, BONE[i % 3], x, y, z, { ry: z });
+  }
+  link(k, last, [10.8, k.surface(10.8, 0.5) + 0.1, 0.5], 0.16, 0.14, BONE[1]);
   k.deco(0.5, 0.2, 2.6, BONE[0], 10.8, k.surface(10.8, 0.5), 0.5, { ry: 0.2 });
   k.off(2.6, 1.5, 2.2, BONE[0], -5.6, -0.3, 0);
   k.off(2, 0.7, 1.4, BONE[1], -7.8, -0.2, 0);
@@ -165,7 +174,7 @@ piece('Cover and props', 'ground', 'Totem pole', { seed: num(0, 0, 9, 1) }, (k, 
     ['#2f5f9c', '#e0a93c'],
     ['#3f7d4a', '#d8652e'],
   ];
-  k.off(1.3, 5.4, 1.2, '#8a5a3a', 0, -0.4, 0);
+  k.footing(1.3, 5.4, 1.2, '#8a5a3a', 0, -0.4, 0);
   for (let i = 0; i < 3; i++) {
     const [a, b] = set[(i + seed) % 3];
     const y = 0.15 + i * 1.62;
@@ -185,7 +194,7 @@ piece('Cover and props', 'ground', 'Totem pole', { seed: num(0, 0, 9, 1) }, (k, 
   }
   for (const side of both) {
     for (let i = 0; i < 3; i++)
-      k.deco(0.85, 0.34, 0.16, set[(seed + 2) % 3][i % 2], side * (1.1 + i * 0.5), 4 + i * 0.22, -0.1, {
+      k.deco(0.85, 0.34, 0.16 + i * 0.04, set[(seed + 2) % 3][i % 2], side * (1.1 + i * 0.5), 4 + i * 0.22, -0.1, {
         rz: side * 0.3,
       });
   }
@@ -240,15 +249,16 @@ piece('Landmarks', 'ground', 'Balloon wreck', { c: colour('#ea4057'), c2: colour
   for (let i = 0; i < 9; i++) {
     const x = -4 + i;
     const cc = i % 2 ? c2 : c;
+    const crown = 3 + 0.35 * Math.sin((i / 8) * Math.PI);
     for (const side of both) {
-      k.off(1.02, 1.7, 0.24, cc, x, 0, side * 2.9);
-      k.off(1.02, 1.2, 0.3, cc, x, 1.6, side * 2.45);
-      k.off(1.02, 0.3, 1.3, cc, x, 2.7, side * 1.9);
+      k.off(1, 1.7, 0.28, cc, x, 0, side * 2.9);
+      k.off(1, 1.2, 0.4, cc, x, 1.6, side * 2.6);
+      k.off(1, crown - 2.65, 1.3, cc, x, 2.7, side * 1.9);
     }
-    k.off(1.02, 0.3, 2.9, cc, x, 3 + 0.35 * Math.sin((i / 8) * Math.PI), 0);
+    k.off(1, 0.3, 2.9, cc, x, crown, 0);
   }
   for (let i = 0; i < 6; i++)
-    k.deco(1.6, 0.16, 1.2, i % 2 ? c2 : c, 5.4 + i * 0.8, 0.05 + 0.1 * (i % 2), 1.6 * Math.sin(i * 1.4), {
+    k.deco(1.6, 0.16, 1.2, i % 2 ? c2 : c, 5.4 + i * 0.8, 0.02 * (i % 2), 1.6 * Math.sin(i * 1.4), {
       ry: i * 0.5,
     });
   k.off(1.5, 1.4, 1.5, '#b98d5a', -7, 0, 1.2);
@@ -310,22 +320,12 @@ piece('Landmarks', 'ground', 'Submarine', { c: colour('#ffc93c') }, (k, { c }) =
   const c2 = '#e8a92c';
   const F = 0.4;
   k.box(9, 0.6, 2.6, c2, 0, F - 0.6, 0);
-  k.wall(
-    'x',
-    0,
-    1.6,
-    9,
-    2.2,
-    [
-      [-2.2, 1.4, 0, 2.05],
-      [0.6, 0.8, 0.9, 1.6],
-      [2.4, 0.8, 0.9, 1.6],
-    ],
-    c,
-    F,
-    0.3,
-    '#e2483d',
-  );
+  const south: Opening[] = [
+    [-2.2, 1.4, 0, 2.05],
+    [0.6, 0.8, 0.9, 1.6],
+    [2.4, 0.8, 0.9, 1.6],
+  ];
+  k.wall('x', 0, 1.6, 9, 2.2, south, c, F, 0.3, '#e2483d');
   k.wall(
     'x',
     0,
@@ -343,7 +343,7 @@ piece('Landmarks', 'ground', 'Submarine', { c: colour('#ffc93c') }, (k, { c }) =
     '#e2483d',
   );
   for (const side of both) {
-    k.deco(8.8, 1.2, 0.3, c2, 0, F + 0.35, side * 1.82).y1 -= 0.7;
+    bands(k, 'x', 0, F, side * 1.82, 8.8, side > 0 ? south : [])(0.35, 0.5, 0.3, c2);
     k.off(1.4, 2, 2.6, c, side * 5.1, F - 0.1, 0);
     k.off(0.9, 1.3, 1.8, c2, side * 6.1, F + 0.2, 0);
   }

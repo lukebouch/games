@@ -74,10 +74,11 @@ export class Shader {
     this.tops = new Array<readonly number[]>(w.w * w.d);
     const [x, y, z] = w.sun;
     this.toSun = new Ray().along(x, y, z, quality.sunFar);
-    const expected = w.boxes.length * 3 + ((w.w * w.d) >> 1);
+    // Room for all of it from the start, as whatever is outgrown is left behind for the page to tidy up.
+    const expected = w.boxes.length * 6 + ((w.w * w.d) >> 1);
     let slots = 1 << 15;
-    while (slots < expected && slots < 1 << 18) slots <<= 1;
-    this.quickCache = new ShadeCache(quality.quick ? slots : 1);
+    while (slots < expected && slots < 1 << 21) slots <<= 1;
+    this.quickCache = new ShadeCache(quality.quick ? slots * 2 : 1);
     this.light = new Uint32Array(slots);
     this.bounce = new Uint32Array(slots);
   }

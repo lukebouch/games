@@ -356,7 +356,7 @@ piece('Furniture', 'ground', 'Bedroll', {}, k => {
 });
 
 piece('Nature and rock', 'ground', 'Sagebrush', { k: num(1, 0.5, 2) }, (k, { k: s }) => {
-  k.off(1.5 * s, 0.6 * s, 1.2 * s, SAGE, 0, 0, 0, { breeze: 0.06 });
+  k.footing(1.5 * s, 0.6 * s, 1.2 * s, SAGE, 0, 0, 0, { breeze: 0.06 });
   k.off(0.9 * s, 0.3 * s, 0.8 * s, '#b4c49c', 0.1 * s, 0.6 * s, -0.05 * s, { breeze: 0.24 });
   for (const [x, z] of [
     [-0.5, 0.3],

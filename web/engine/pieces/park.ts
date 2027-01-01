@@ -216,7 +216,7 @@ piece(
   (k, { h, look }) => {
     const dry = look === 'bleached';
     const trunk = dry ? '#d9c2a0' : '#4c354b';
-    k.off(1.35, 3.3, 1.35, trunk, 0, 0, 0);
+    k.footing(1.35, 3.3, 1.35, trunk, 0, 0, 0);
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4;
       const x = Math.sin(a);

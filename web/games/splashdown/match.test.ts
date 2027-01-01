@@ -330,9 +330,9 @@ test(
       for (const a of [0, Math.PI / 2]) {
         const y = groundAt(w, q.x, q.z);
         const ends = [a, a + Math.PI].map(t => nodeAt(nav, q.x + Math.sin(t) * 3, y, q.z + Math.cos(t) * 3, 0.6, good));
-        if (ends.some(n => n < 0 || Math.abs(nav.y[n] - y) > 1.2)) continue;
+        if (ends.some(n => n < 0 || Math.abs(nav.y(n) - y) > 1.2)) continue;
         const [from, to] = ends;
-        const b = P.newBody(nav.x[from], nav.y[from] + 0.01, nav.z[from]) as Jumper;
+        const b = P.newBody(nav.x(from), nav.y(from) + 0.01, nav.z(from)) as Jumper;
         const feet = new Walker(nav);
         const gun = P.newWeapon(G.PISTOL);
         // Only those with a short way round: over a wall or a cliff is another matter.

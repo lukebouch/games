@@ -30,7 +30,7 @@ export class Boxes {
     this.job = job;
     const { quick } = job.quality;
     this.near = quick ? new MeshOut(roomFor(job.w.boxes.length * 8, 1 << 13)) : null;
-    this.mid = quick ? new MeshOut(1 << 14) : null;
+    this.mid = quick ? new MeshOut(roomFor(job.w.boxes.length * 4, 1 << 14)) : null;
     this.rideLight = job.shader.sunny ? DAY : RIDE;
   }
 

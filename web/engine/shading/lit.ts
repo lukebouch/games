@@ -33,6 +33,11 @@ if (day && shadowMode > .5) {
 // Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
 if (day) reflectedLight.indirectDiffuse += diffuseColor.rgb * vBounce * (2.0 * BOUNCE);
 #endif`;
+const SUBMERGED = `
+#ifndef SEA_SURFACE
+// Whatever is a lamp itself is as bright down there.
+if (vLight.a > .02 && seaWets(seaAt + normal * mat3(viewMatrix) * .3)) seaLit(seaAt, reflectedLight.directDiffuse, reflectedLight.indirectDiffuse);
+#endif`;
 const AIR = `#include <fog_fragment>
 #ifdef USE_FOG
   float viewDist = length(vViewPosition);
@@ -121,7 +126,7 @@ vBounce = bounce.rgb;
         'sunRadius(directionalLightShadow.shadowRadius),',
       ).replace('spotLightShadow.shadowRadius,', '0.0,'),
     )
-    .replace('#include <aomap_fragment>', LAMPLIGHT)
+    .replace('#include <aomap_fragment>', sea.on ? LAMPLIGHT + SUBMERGED : LAMPLIGHT)
     .replace('#include <fog_fragment>', AIR)
     .replace('#include <dithering_fragment>', VISION);
 }
@@ -141,14 +146,6 @@ bool seaIn = seaBelow();
 #ifndef SEA_SURFACE
 vec3 seaAt = fieldEye - vViewPosition * mat3(viewMatrix);
 #endif`,
-    )
-    .replace(
-      'reflectedLight.directDiffuse *= 0.8 +',
-      `#ifndef SEA_SURFACE
-// Whatever is a lamp itself is as bright down there.
-if (vLight.a > .02 && seaWets(seaAt + normal * mat3(viewMatrix) * .3)) seaLit(seaAt, reflectedLight.directDiffuse, reflectedLight.indirectDiffuse);
-#endif
-reflectedLight.directDiffuse *= 0.8 +`,
     )
     .replace(
       '#include <opaque_fragment>',

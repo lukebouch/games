@@ -1,4 +1,4 @@
-import { grown } from './graph.ts';
+import { grown } from './arrays.ts';
 
 /** Nodes waiting to be looked at in a search, the most promising first. Four to a branch, which is quickest. */
 export class Heap {

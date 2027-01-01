@@ -13,8 +13,8 @@ function judgeSpecks(w: World, nav: Nav, found: Found, say: Say) {
     nav,
     w.spawns.map(s => nodeAt(nav, s.x, s.y, s.z, 0.75)),
   );
-  const first = nav.x.findIndex((_, i) => !nav.off[i] && !reached[i]);
-  const at = first < 0 ? undefined : { x: nav.x[first], y: nav.y[first], z: nav.z[first] };
+  const first = nav.off.findIndex((off, i) => !off && !reached[i]);
+  const at = first < 0 ? undefined : nav.at(first);
   const text = `${count} places to stand, in bits too small to show, can't be got to from the spawns`;
   say('reach', `${text}${at ? `, the first at ${where(at)}` : ''}.`, at);
 }

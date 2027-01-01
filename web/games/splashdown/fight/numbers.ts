@@ -37,7 +37,7 @@ export const ROBOTS = [
 ];
 
 /**
- * Team 0 is red and team 1 blue. Without sides everyone is team -1. In an infestation with every man standing, each
+ * Team 0 is red and team 1 blue. Without sides everyone is team -1. In an infection with every man standing, each
  * begins on a side of their own, which goes by their colour (campOf).
  */
 export const RED = 0;

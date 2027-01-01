@@ -99,7 +99,7 @@ export function statsOf(m: Splashdown): MatchStats {
     facts: {
       Map: m.world.name,
       Sides: SETTINGS.party.options[m.split ? party : SOLO][1],
-      ...(m.infests && { Mode: 'Infestation' }),
+      ...(m.infects && { Mode: 'Infection' }),
       Surprise: DAYS[m.day].name,
       Weather: SKIES[m.sky].name,
       Phase: m.phase.name,

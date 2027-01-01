@@ -246,7 +246,7 @@ test('it is only for the settings it was laid out by, and those that have no par
   }
   const day = dealt();
   prepare(day, s, true);
-  assert.ok(take(day, { ...s, fill: 0, skill: 2, mode: R.INFEST, party: R.SIDES }));
+  assert.ok(take(day, { ...s, fill: 0, skill: 2, mode: R.INFECT, party: R.SIDES }));
   assert.equal(take(day, s), undefined, 'one is only for one match');
   assert.equal(take(undefined, s), undefined);
 });

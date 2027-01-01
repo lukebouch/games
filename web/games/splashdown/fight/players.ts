@@ -31,7 +31,7 @@ export type Player = Fighter & {
   outside: number;
   fate: Fate | '';
   lasted: number;
-  /** In an infestation: ticks until they get up on their new side, or 0, and how often they have changed sides. */
+  /** In an infection: ticks until they get up on their new side, or 0, and how often they have changed sides. */
   down: number;
   turned: number;
   /** In any other match: how often they have been soaked through. */

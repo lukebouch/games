@@ -79,7 +79,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   readonly teams: boolean;
   readonly split: boolean;
   /** Whoever is soaked through joins the side that did it, rather than going out. */
-  readonly infests: boolean;
+  readonly infects: boolean;
   readonly ring: Ring;
   readonly flight: Flight;
   /** What is different today: one of DAYS. */
@@ -160,7 +160,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
 
     this.teams = R.hasSides(settings);
     this.split = settings.party !== R.SOLO;
-    this.infests = R.infests(settings);
+    this.infects = R.infects(settings);
     this.seats = new Seats(ctx, newPlayer, [], this.split ? undefined : G.MOST);
     this.seats.addPeople();
     const { people } = this.seats;
@@ -527,8 +527,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.falls.abandon();
     const remaining = this.players.filter(p => !p.fate);
     // The clock stays at zero in overtime. Only solo practice ends on time.
-    // An infestation could go back and forth for ever, so there the bigger side wins once time is up.
-    const isUp = this.alone || (this.infests && this.camping.leads());
+    // An infection could go back and forth for ever, so there the bigger side wins once time is up.
+    const isUp = this.alone || (this.infects && this.camping.leads());
     const isDecided =
       (isUp && !this.phase.left) || (!this.alone && new Set(remaining.map(p => this.sideOf(p))).size <= 1);
     // Robots alone play to a decision. In a room, it stops when the last person is out.
@@ -630,7 +630,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     delete b.floored;
     for (const kind of WORN) delete b[kind];
   }
-  /** Soaked through in an infestation: from now on they are on `team`, and lie there a moment before they get up. */
+  /** Soaked through in an infection: from now on they are on `team`, and lie there a moment before they get up. */
   private turn(p: Player, team: number, by: Player | undefined) {
     // Robots of the side they leave hear of it, as they would of anyone going out.
     if (by && isRobot(p.id)) this.crew?.warn(p, by);
@@ -686,11 +686,11 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const q = this.find(by);
     // Whoever was down already has been counted.
     const counts = !jumper(p).floored;
-    if (counts && !this.infests) p.downs++;
+    if (counts && !this.infects) p.downs++;
     if (!this.falls.floors(p, by)) {
       this.fall(p, by);
       p.near.clear();
-      if (this.infests) this.turn(p, blow.team, q);
+      if (this.infects) this.turn(p, blow.team, q);
       else this.eliminate(p, 'splat');
       this.tellOut({ by, on: p.id });
     }
@@ -733,7 +733,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     return placeOf(this.players, p, stood);
   }
   /**
-   * Whichever side, or person, lasted longest. With both sides still in, as when only robots are left or an infestation
+   * Whichever side, or person, lasted longest. With both sides still in, as when only robots are left or an infection
    * runs out of time, the one with more.
    */
   private winners(): string[] {

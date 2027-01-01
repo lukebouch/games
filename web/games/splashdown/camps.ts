@@ -1,4 +1,4 @@
-// The sides of an infestation that everyone began alone: each person begins one of their own, and whoever they soak
+// The sides of an infection that everyone began alone: each person begins one of their own, and whoever they soak
 // through joins it.
 import { isRobot } from '../../kit/robots.ts';
 import type { Camp } from './fight/messages.ts';
@@ -14,7 +14,7 @@ export class Camps {
     this.match = match;
   }
   private get isOn() {
-    return this.match.infests && !this.match.split;
+    return this.match.infects && !this.match.split;
   }
   /** Each that anyone is still in on, with how many, the biggest first, or null in any other match. */
   get all(): Camp[] | null {
@@ -40,7 +40,7 @@ export class Camps {
       if (isRobot(p.id) && crew) crew.robot(p).team = p.team;
     }
   }
-  /** Whether one side has more still in than any other, in an infestation of any kind. */
+  /** Whether one side has more still in than any other, in an infection of any kind. */
   leads() {
     const [first, second = 0] = this.all?.map(c => c.left) ?? [...this.match.left].sort((a, b) => b - a);
     return first !== second;

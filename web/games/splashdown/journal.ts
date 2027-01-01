@@ -41,7 +41,7 @@ const LEGEND = {
   match:
     "This line: the day's weather and surprise, the settings, the way the plane flew, and who played on which " +
     'side. Side 0 is Red, 1 is Blue, and -1 means everyone alone. Any other is one that somebody began alone in an ' +
-    'infestation. In ring, each stage is a circle that it closes ' +
+    'infection. In ring, each stage is a circle that it closes ' +
     'to between `from` and `to` seconds left.',
   jump: 'Someone left the plane: how many seconds into play, and how high up.',
   land: 'Their parachute came down: where, how many seconds they were in the air, and whether in water.',
@@ -61,7 +61,7 @@ const LEGEND = {
   out:
     'Someone went out for good. by and with: who soaked them through and what with, how far off that one was, and ' +
     'what each robot of the two was about just then. turned: they weren’t out, but got up again on that side a moment ' +
-    'later, as this is an infestation. Otherwise why: ring (caught outside it), sea (ran out of ' +
+    'later, as this is an infection. Otherwise why: ring (caught outside it), sea (ran out of ' +
     'breath) or away (gone too long). carrying is what they left behind.',
   down:
     'Someone was soaked through but not out, as they had a friend still up: they crawl about until one dries them ' +
@@ -146,7 +146,7 @@ export class Journal {
       surprise: DAYS[m.day].name,
       ...m.today,
       sides: SETTINGS.party.options[s.party][1],
-      ...(m.infests && { mode: 'Infestation' }),
+      ...(m.infects && { mode: 'Infection' }),
       minutes: s.minutes,
       robots: SETTINGS.fill.options[s.fill][1],
       skill: SETTINGS.skill.options[s.skill][1],

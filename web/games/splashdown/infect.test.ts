@@ -10,9 +10,9 @@ import { isRobot } from '../../kit/robots.ts';
 import { setup } from './testing.ts';
 
 const LIE = R.LIES * TICK;
-/** An infestation, under way, with everyone standing about in the open and `me` on Red. */
-function infestation(settings: Partial<R.Settings> = {}, people = 4) {
-  const it = setup({ party: R.SIDES, mode: R.INFEST, fill: 0, ...settings }, people);
+/** An infection, under way, with everyone standing about in the open and `me` on Red. */
+function infection(settings: Partial<R.Settings> = {}, people = 4) {
+  const it = setup({ party: R.SIDES, mode: R.INFECT, fill: 0, ...settings }, people);
   const { m, go } = it;
   go(G.COUNTDOWN + 0.1);
   for (const p of m.players) {
@@ -35,7 +35,7 @@ function infestation(settings: Partial<R.Settings> = {}, people = 4) {
 }
 
 test('whoever is soaked through gets up where they fell, on the side that did it', () => {
-  const { m, go, me, soak, foes } = infestation();
+  const { m, go, me, soak, foes } = infection();
   const [foe] = foes(me);
   foe.weapon.bag = [gunWith(G.PISTOL), gunWith(G.MACHINE)];
   soak(me, foe);
@@ -63,7 +63,7 @@ test('whoever is soaked through gets up where they fell, on the side that did it
 });
 
 test('they can be won back, and it is over once everyone is on one side', () => {
-  const { m, go, me, soak, mate, foes } = infestation();
+  const { m, go, me, soak, mate, foes } = infection();
   const friend = mate(me);
   const [a, b] = foes(me);
   soak(me, a);
@@ -80,7 +80,7 @@ test('they can be won back, and it is over once everyone is on one side', () => 
 });
 
 test('once time is up the bigger side wins, and level sides play on', () => {
-  const { m, go, me, soak, foes } = infestation();
+  const { m, go, me, soak, foes } = infection();
   m.phase.left = 1;
   go(0.2);
   assert.ok(m.phase.is('play'), 'two a side');
@@ -91,7 +91,7 @@ test('once time is up the bigger side wins, and level sides play on', () => {
 });
 
 test('the ring still puts them out for good', () => {
-  const { m, go, me } = infestation();
+  const { m, go, me } = infection();
   // The ring has nearly closed by then.
   m.phase.left = G.ticks(40);
   Object.assign(me.body, { x: m.ring.x + 100 });
@@ -102,7 +102,7 @@ test('the ring still puts them out for good', () => {
 });
 
 test('a robot fights for the side it is on now', () => {
-  const { m, go, me, soak } = infestation({ party: R.TOGETHER, fill: 1 }, 1);
+  const { m, go, me, soak } = infection({ party: R.TOGETHER, fill: 1 }, 1);
   const bot = m.players.find(p => isRobot(p.id) && p.team !== me.team)!;
   soak(me, bot);
   go(LIE + 0.05);
@@ -112,7 +112,7 @@ test('a robot fights for the side it is on now', () => {
 });
 
 test('otherwise one life is all there is', () => {
-  const { me, soak, foes } = infestation({ mode: R.LAST });
+  const { me, soak, foes } = infection({ mode: R.LAST });
   const [foe] = foes(me);
   // Once down and once for good (rescue/).
   soak(me, foe);
@@ -122,11 +122,11 @@ test('otherwise one life is all there is', () => {
 });
 
 // ---- With every one of them standing alone at first
-const alone = (settings: Partial<R.Settings> = {}, people = 4) => infestation({ party: R.SOLO, ...settings }, people);
+const alone = (settings: Partial<R.Settings> = {}, people = 4) => infection({ party: R.SOLO, ...settings }, people);
 
 test('alone, each begins a side of their own, and whoever they soak through joins it', () => {
   const { m, go, me, soak, foes } = alone();
-  assert.ok(m.infests);
+  assert.ok(m.infects);
   assert.equal(new Set(m.players.map(p => p.team)).size, 4);
   assert.equal(m.view().teams, undefined);
   assert.deepEqual(
@@ -181,7 +181,7 @@ test('alone, robots begin sides too, and fight for the one they are on', () => {
 });
 
 test('alone, whoever comes before it starts gets a side as well', () => {
-  const { m } = setup({ party: R.SOLO, mode: R.INFEST, fill: 1 }, 1);
+  const { m } = setup({ party: R.SOLO, mode: R.INFECT, fill: 1 }, 1);
   m.join(9, 3);
   assert.equal(new Set(m.players.map(p => p.team)).size, m.players.length);
   for (const p of m.players) {

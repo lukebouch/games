@@ -13,7 +13,7 @@ export const TOGETHER = 0;
 export const SIDES = 1;
 export const SOLO = 2;
 export const LAST = 0;
-export const INFEST = 1;
+export const INFECT = 1;
 export const SETTINGS = {
   map: {
     label: 'Map',
@@ -34,7 +34,7 @@ export const SETTINGS = {
     value: LAST,
     options: [
       [LAST, 'Last in wins'],
-      [INFEST, 'Infestation'],
+      [INFECT, 'Infection'],
     ],
   },
   minutes: {
@@ -79,9 +79,9 @@ export const SETTINGS = {
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
 /** Whether whoever is soaked through gets up again on the side that did it, rather than going out. */
-export const infests = (s: Settings) => s.mode === INFEST;
-/** Whether anyone can have others on their side: with every man standing, only as an infestation spreads. */
-export const hasSides = (s: Pick<Settings, 'party' | 'mode'>) => s.party !== SOLO || s.mode === INFEST;
+export const infects = (s: Settings) => s.mode === INFECT;
+/** Whether anyone can have others on their side: with every man standing, only as an infection spreads. */
+export const hasSides = (s: Pick<Settings, 'party' | 'mode'>) => s.party !== SOLO || s.mode === INFECT;
 
 /** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
 export const QUIET = 0.3;
@@ -100,7 +100,7 @@ export const RADAR = 80;
 /** Ticks of safety on landing, and once a hit has been kept off somebody altogether. */
 export const LANDED = G.ticks(2);
 export const SAVED = G.ticks(0.6);
-/** Ticks that whoever is soaked through in an infestation lies there before they get up on the other side. */
+/** Ticks that whoever is soaked through in an infection lies there before they get up on the other side. */
 export const LIES = G.ticks(3);
 
 export const INFO: GameInfo = {
@@ -119,7 +119,7 @@ export const INFO: GameInfo = {
     'to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are',
     'the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave',
     'comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against',
-    'robots, split in two, or every man standing: everyone alone, and the last one in wins. In an infestation',
+    'robots, split in two, or every man standing: everyone alone, and the last one in wins. In Infection,',
     'whoever you soak through gets up again on your side, until everyone is on one. Out early? Watch the',
     'others or become a seagull and collect fries together.',
   ].join(' '),

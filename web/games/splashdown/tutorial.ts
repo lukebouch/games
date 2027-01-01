@@ -2,7 +2,7 @@ import { forDevice } from '../../kit/input/device.ts';
 import type { Lessons, Step, Tutorial } from '../../shared/client/tutorial.ts';
 import * as G from './fight/numbers.ts';
 import { SLOTS, gunWith, inAll } from './gear.ts';
-import { SOLO, TOGETHER, infests, type Settings } from './rules.ts';
+import { SOLO, TOGETHER, infects, type Settings } from './rules.ts';
 import { TOWEL, lastsFor } from './rescue/rules.ts';
 import { DRIPS } from './soak/rules.ts';
 import { about } from './tutorial/bay.ts';
@@ -17,7 +17,7 @@ const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
 const lines = (...of: string[]) => of.join(' ');
 
 /** Whether whoever is soaked through can be dried off again. */
-const helps = (s: Settings) => s.party !== SOLO && !infests(s);
+const helps = (s: Settings) => s.party !== SOLO && !infects(s);
 /** How anyone goes out. */
 const SOAKS = lines(
   'You have **one life**. Every hit **soaks** you more, and soaked through, you are out. Keep clear for',
@@ -31,13 +31,13 @@ const downed = () =>
     `nobody comes within **${lastsFor(1) / 60} seconds**, less each time, or if you are soaked again. Keep clear for`,
     `**${DRIPS / 60} seconds** and you start to dry.`,
   );
-const INFESTS = lines(
+const INFECTS = lines(
   'Every hit **soaks** whoever it lands on more. Soak someone through and they **get up again on your side**, and',
   `whoever soaks you has you on theirs. Keep clear for **${DRIPS / 60} seconds** and you start to dry. The ring and the`,
   'sea still put you out for good.',
 );
 function sidesWin(s: Settings) {
-  const wins = infests(s)
+  const wins = infects(s)
     ? 'The side that has everyone wins, or the bigger one when time runs out.'
     : 'Your side wins if anyone on it is still in at the end.';
   if (s.party === SOLO) return `Everyone starts **alone**. ${wins}`;
@@ -105,15 +105,15 @@ const more = (s: Settings): Tutorial['more'] => ({
 });
 
 function lastStep(s: Settings): Step {
-  if (s.party === SOLO && !infests(s))
+  if (s.party === SOLO && !infects(s))
     return { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE };
-  if (infests(s)) return { title: 'Win them all over', text: `${INFESTS} ${sidesWin(s)}`, picture: SIDE };
+  if (infects(s)) return { title: 'Win them all over', text: `${INFECTS} ${sidesWin(s)}`, picture: SIDE };
   return { title: 'Be the last side in', text: `${downed()} ${sidesWin(s)}`, picture: SIDE };
 }
 
 export function tutorial(s: Settings): Tutorial {
   const last = `be the last ${s.party === SOLO ? 'one' : 'side'} still in`;
-  const goal = infests(s) ? 'soak everyone over to your side' : last;
+  const goal = infects(s) ? 'soak everyone over to your side' : last;
   const take = by('press [G]', 'press [Left]', 'tap [Take]');
   const pistol = gunWith(G.PISTOL);
   const steps: Step[] = [

@@ -114,14 +114,14 @@ type Full = Match.Full<Paint, BallView, Splat>;
 export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   /** How many [red, blue] have still in, with sides. */
   teams?: [number, number];
-  /** In an infestation that everyone began alone: each side with anyone still in, the biggest first. */
+  /** In an infection that everyone began alone: each side with anyone still in, the biggest first. */
   camps?: Camp[];
   /** The ring, the same all match. How far it reaches now is worked out from `left` (ring.ts). */
   ring: Ring;
 };
 export const wire = wireOf<View>();
 /**
- * `down` is ticks until they get up on the side that soaked them through, in an infestation. `felled` is that `by` has
+ * `down` is ticks until they get up on the side that soaked them through, in an infection. `felled` is that `by` has
  * just floored them, while a friend can still help them up.
  */
 export type Own = Match.OwnView<Body & Weapon, Fate> & { down?: number; felled?: 1 };

@@ -77,7 +77,7 @@ export function boardOf({ v, myId, name }: Looking): Board {
       : [
           {
             label: v.camps
-              ? `Infestation: ${v.camps.length} ${v.camps.length === 1 ? 'side' : 'sides'} left`
+              ? `Infection: ${v.camps.length} ${v.camps.length === 1 ? 'side' : 'sides'} left`
               : 'Last One Standing',
             rows: rows(v.players),
           },

@@ -469,42 +469,6 @@ body.touch:not(.pad) .sd-meters i {
 .sd-hud:has(.sd-map:not([hidden], .aiming)) .sd-compass {
   display: none;
 }
-/* What a gull did to you (gull/show.ts): down from the top of the screen, and gone in a few seconds. */
-.sd-poop {
-  inset: 0 0 auto;
-  height: 42%;
-  pointer-events: none;
-  opacity: 0;
-  animation: sd-poop 4.5s linear;
-}
-.sd-poop[hidden] {
-  display: none;
-}
-.sd-poop svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform-origin: top;
-}
-@keyframes sd-poop {
-  0%,
-  60% {
-    opacity: 0.94;
-  }
-  to {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .sd-poop svg {
-    animation: sd-runs 4.5s cubic-bezier(0.1, 0.9, 0.3, 1);
-  }
-  @keyframes sd-runs {
-    from {
-      transform: scaleY(0.15);
-    }
-  }
-}
 
 /* A gull's bearing to the nearest fries, clear of the two thumb controls. */
 .sd-feast {

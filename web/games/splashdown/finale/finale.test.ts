@@ -29,9 +29,9 @@ test('a trip is kept from landing on: how far on foot, what was seen, and how el
   assert.ok(t.seen.includes(p.name));
   // Being thrown right across the island isn't walking it.
   const was = t.walked;
-  note(t, { x: -100, y: 40, z: 200, ground: true, glide: true }, 300);
+  note(t, { x: -100, y: 40, z: 200, ground: true, swim: true }, 300);
   assert.equal(t.walked, was);
-  assert.deepEqual(t.ways, ['glide']);
+  assert.deepEqual(t.ways, ['swim']);
   assert.equal(t.high, 40);
 });
 
@@ -51,7 +51,7 @@ test('a postcard says something fit to read, however the match went', () => {
         { ...END, fate: 'splat', by: 'Crumpet' },
         { ...END, fate: 'ring' },
         { ...END, fate: 'sea' },
-        { ...END, fate: 'splat', gull: [s % 4, s % 3] as const },
+        { ...END, fate: 'splat', gull: s % 4 },
         { ...END, fate: 'away' },
       ]) {
         const l = words(t, e, seeded(s));

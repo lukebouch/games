@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { deal, withTown } from '../visitors/town.ts';
 import { dread } from '../tempest/great.ts';
@@ -64,7 +65,7 @@ test('which are about differs from match to match, and there are never too many'
         seed,
       ),
     )
-    .map(({ host }) => new Herds(host))
+    .map(({ host }) => finish(Herds.settled(host)))
     .map(w => {
       assert.ok(w.all.length <= 96 && w.herds.length > 12, `${w.all.length} in ${w.herds.length}`);
       return [...new Set(w.herds.map(h => h.k.name))].sort().join();
@@ -355,7 +356,7 @@ test('stepping out of the way of a charge is enough', () => {
 });
 test('a robot in the way of a charge steps aside, and does nothing about animals that are not coming at it', () => {
   const { host, p, near, go, w: calm, state } = setup(['bison'], 2);
-  const part = wildlife(host, ['bison']);
+  const part = finish(wildlife(host, ['bison']));
   const w = part.herds;
   const a = w.all.find(a => a.look !== YOUNG)!;
   void go;

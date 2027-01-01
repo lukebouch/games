@@ -125,6 +125,8 @@ const keep = (x: number, z: number, r: number) => {
     }
   }
 };
+// A spawn has no boxes. Keep both sides of the starting square clear of a bank raised by the show.
+for (const p of w.scattered) keep(p.x, p.z, 1);
 for (const m of w.marks ?? []) {
   const to = m.to && { x: m.to[0], y: m.to[1], z: m.to[2] };
   keep(m.x, m.z, 3);

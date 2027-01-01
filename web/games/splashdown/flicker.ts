@@ -126,7 +126,8 @@ function landAlong(ray: Ray, to: Vector3, w: World, most: number) {
 /** What is there on the island at one pixel, the nearest first. */
 function spotAt(cam: PerspectiveCamera, w: World, x: number, y: number): Pick<Spot, 'at' | 'far' | 'hits'> {
   const to = new Vector3(x, y, 0.5).unproject(cam);
-  const ray = new Ray(cam.position.clone(), to.sub(cam.position).normalize());
+  // landAlong reuses "to" at every step. It mustn't overwrite the ray's direction.
+  const ray = new Ray(cam.position.clone(), to.clone().sub(cam.position).normalize());
   const hit = w.boxes
     .filter(b => !b.hide)
     .map(b => [into(ray, b), b] as const)

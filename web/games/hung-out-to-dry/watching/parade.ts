@@ -2,7 +2,7 @@
 // Each browser flies it alone, as the server has stopped by then.
 import * as rules from '../rules.ts';
 import * as land from '../land.ts';
-import { ranked } from '../../../kit/match/standings.ts';
+import { leaders, ranked } from '../../../kit/match/standings.ts';
 import { clamp } from '../../../kit/math.ts';
 
 /**
@@ -88,7 +88,7 @@ function along(s: number) {
 }
 
 type Place = { x: number; y: number; z: number; yaw: number; pitch: number; w: number };
-type Flier = Pick<rules.Plane, 'id' | 'team' | 'score' | 'color'>;
+type Flier = Pick<rules.Plane, 'id' | 'team' | 'score' | 'color' | 'rally'>;
 /** Who won: everybody on the side that did, or everybody who tied. Nobody, if nothing was delivered. */
 export function champions(all: readonly Flier[], teams: readonly number[]) {
   if (teams.length) {
@@ -96,7 +96,7 @@ export function champions(all: readonly Flier[], teams: readonly number[]) {
     return best ? all.filter(p => teams[p.team] === best) : [];
   }
   const best = Math.max(0, ...all.map(p => p.score));
-  return best ? all.filter(p => p.score === best) : [];
+  return best ? leaders(all, p => p.score, rules.earlier) : [];
 }
 /** How far behind the front somebody flies, how far to its right and how much higher. */
 type Slot = { back: number; side: number; up: number };
@@ -116,6 +116,7 @@ export class Parade {
     const rest = ranked(
       all.filter(p => !first.includes(p)),
       p => p.score,
+      rules.earlier,
     );
     this.lead = first[0]?.id ?? 0;
     this.front = Math.max(1, first.length);
@@ -125,7 +126,7 @@ export class Parade {
       const out = Math.ceil(i / 2) * (i % 2 ? -1 : 1);
       this.slots.set(id, { back: Math.abs(out) * BEHIND, side: out * ABREAST, up: Math.abs(out) * -1.5 });
     });
-    for (const { id, score } of won) this.lines.set(id, washing(score));
+    for (const { id, score, rally } of won) if (!rally) this.lines.set(id, washing(score));
     const wide = Math.ceil((first.length - 1) / 2) * ABREAST;
     rest.forEach(({ id }, i) => {
       const row = i >> 1;

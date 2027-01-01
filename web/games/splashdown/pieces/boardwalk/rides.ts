@@ -2,6 +2,7 @@
 import { both, word } from '../../../../engine/pieces/parts.ts';
 import { colour, num } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { support } from '../supports.ts';
 import { BULB, bulbs, glow, GOLD, marquee, MIX, NAVY, PAINT, PLANK, RED, TEAL } from './paint.ts';
 
 /**
@@ -70,11 +71,13 @@ piece('Landmarks', 'ground', 'Swing ride', { c: colour(TEAL) }, (k, { c }) => {
       const a = (i * Math.PI) / 6;
       const box = (w: number, h: number, d: number, q: string, r: number, y: number, x = 0, f = {}) =>
         k.deco(w, h, d, q, Math.sin(a) * r + Math.cos(a) * x, y, Math.cos(a) * r - Math.sin(a) * x, { ry: a, ...f });
-      box(2.6, 0.5, 4.8, i % 2 ? PAINT : c, 2.6, 11.2);
+      // Adjacent radial panels overlap. Alternate the relief on both faces so their colours never fight for depth.
+      const lip = i % 2 ? 0.035 : 0;
+      box(2.6, 0.5 + 2 * lip, 4.8, i % 2 ? PAINT : c, 2.6, 11.2 - lip);
       box(2.8, 0.7, 0.3, i % 2 ? c : PAINT, 5, 10.9);
       box(0.3, 0.3, 0.2, BULB, 5.2, 11.1, 0, glow);
-      box(1.4, 0.6, 2.6, i % 2 ? c : PAINT, 1.4, 11.7);
-      for (const side of both) box(0.05, 5.9, 0.05, '#6d7280', 6.05, 5.2, side * 0.32, { rx: -0.36 });
+      box(1.4, 0.65 + 2 * lip, 2.6, i % 2 ? c : PAINT, 1.4, 11.65 - lip);
+      for (const side of both) box(0.05, 6.34, 0.05, '#6d7280', 6.05, 4.94, side * 0.32, { rx: -0.34, xFirst: true });
       box(0.8, 0.14, 0.7, MIX[i % 6], 7.1, 5.1);
       box(0.8, 0.7, 0.12, MIX[i % 6], 6.75, 5.2);
     }
@@ -82,9 +85,14 @@ piece('Landmarks', 'ground', 'Swing ride', { c: colour(TEAL) }, (k, { c }) => {
   k.deco(1.4, 1.4, 1.4, GOLD, 0, 12.3, 0, glow);
   k.flag(0, 13.6, 0, RED);
   for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + 0.39;
+    const a = (i * Math.PI) / 4 + Math.PI / 8;
     k.off(0.2, 1, 0.2, RED, 7.4 * Math.sin(a), 0, 7.4 * Math.cos(a));
-    k.deco(4, 0.1, 0.1, PAINT, 6.85 * Math.sin(a + 0.39), 0.8, 6.85 * Math.cos(a + 0.39), { ry: a + 0.39 });
+    // Leave the south side open for boarding.
+    if (i < 7) {
+      const mid = a + Math.PI / 8;
+      const r = 7.4 * Math.cos(Math.PI / 8);
+      k.deco(2 * 7.4 * Math.sin(Math.PI / 8), 0.1, 0.1, PAINT, r * Math.sin(mid), 0.8, r * Math.cos(mid), { ry: mid });
+    }
   }
 });
 
@@ -120,8 +128,8 @@ piece('Landmarks', 'ground', 'Bumper cars', {}, k => {
     const d = t ? 2.3 : 1.5;
     k.off(w, 0.75, d, MIX[i % 6], x, 0.15, z);
     k.off(t ? 1.3 : 0.7, 0.55, t ? 0.7 : 1.3, MIX[i % 6], x + (t ? 0 : -0.7), 0.9, z + (t ? -0.7 : 0));
-    k.deco(w + 0.2, 0.26, d + 0.2, '#2b2f36', x, 0.2, z);
-    k.deco(0.08, 2.4, 0.08, '#c4cad0', x + (t ? 0 : -1), 1, z + (t ? -1 : 0));
+    k.deco(w + 0.2, 0.4, d + 0.2, '#2b2f36', x, 0.06, z);
+    k.deco(0.08, 2.6, 0.08, '#c4cad0', x + (t ? 0 : -1), 1, z + (t ? -1 : 0));
     k.deco(0.5, 0.2, 0.5, GOLD, x + (t ? 0 : 0.7), 0.9, z + (t ? 0.7 : 0), glow);
   });
   k.off(W + 1.4, 0.4, D + 1.4, NAVY, 0, 3.6, 0);
@@ -144,11 +152,11 @@ piece('Landmarks', 'ground', 'Boardwalk gate', {}, k => {
     k.deco(0.6, 0.6, 0.6, BULB, side * 8.2, 10.2, 0, glow);
     for (const t of both) {
       bulbs(k, side * 8.2 - 0.9, side * 8.2 + 0.9, 7.6, t * 1.16, 0.45);
-      marquee(k, 'BOARDWALK', 0, 5.4, t * 0.3, 0.36, RED, t);
     }
     k.off(3, 1.3, 1.4, TEAL, side * 11.2, 0, 0);
     k.deco(3.2, 0.14, 1.6, PAINT, side * 11.2, 1.3, 0);
   }
+  for (const side of both) marquee(k, 'BOARDWALK', 0, 5.4, side * 0.3, 0.36, RED, side);
   k.off(14.4, 0.5, 0.7, NAVY, 0, 4.85, 0);
 });
 
@@ -177,7 +185,7 @@ piece('Cover and props', 'ground', 'Beach huts', { n: num(4, 2, 6, 1), seed: num
 /** A lifeguard's chair on stilts, up a ladder. */
 piece('Cover and props', 'ground', 'Lifeguard tower', {}, k => {
   for (const x of both) {
-    for (const z of both) k.off(0.24, 2.4, 0.24, PAINT, x * 1.2, 0, z * 1.2);
+    for (const z of both) support(k, 0.24, 2.4, 0.24, PAINT, x * 1.2, z * 1.2);
   }
   k.box(3, 0.25, 3, PLANK, 0, 2.25, 0);
   k.railing([-1.5, -1.5, 1.5, 1.5], 2.5, [['n', 0, 1.4]], 0.75, RED);
@@ -187,8 +195,9 @@ piece('Cover and props', 'ground', 'Lifeguard tower', {}, k => {
   }
   k.off(3.6, 0.22, 3.6, RED, 0, 4.6, 0);
   k.off(2, 0.24, 2, PAINT, 0, 4.82, 0);
-  k.deco(2.2, 0.9, 0.06, PAINT, 0, 2.5, 1.6);
-  for (const side of both) k.deco(0.8, 0.22, 0.08, RED, 0, 2.84, 1.62, { rz: side < 0 ? Math.PI / 2 : 0 });
+  k.deco(2.2, 0.9, 0.16, PAINT, 0, 2.45, 1.53);
+  k.deco(0.22, 0.72, 0.08, RED, 0, 2.54, 1.65);
+  for (const side of both) k.deco(0.25, 0.22, 0.08, RED, side * 0.235, 2.79, 1.65);
   k.flag(1.3, 5, 1.3, RED);
 });
 
@@ -198,8 +207,11 @@ piece('Cover and props', 'ground', 'Ticket booth', { c: colour(RED) }, (k, { c }
   for (const x of [-0.8, 0, 0.8]) k.deco(0.36, 2.5, 2.26, c, x, 0, 0);
   k.deco(1.2, 0.8, 2.34, NAVY, 0, 1.15, 0);
   for (let i = 0; i < 4; i++) k.off(3 - i * 0.7, 0.32, 3 - i * 0.7, i % 2 ? PAINT : c, 0, 2.5 + i * 0.32, 0);
-  k.deco(0.4, 0.4, 0.4, BULB, 0, 3.8, 0, glow);
-  for (const side of both) word(k, 'TICKETS', 0, 2.2, side * 1.2, 0.065, GOLD, side);
+  k.deco(0.4, 0.4, 0.4, BULB, 0, 3.78, 0, glow);
+  for (const side of both) {
+    k.deco(2.04, 0.48, 0.12, NAVY, 0, 1.96, side * 1.12);
+    word(k, 'TICKETS', 0, 2.2, side * 1.2, 0.065, GOLD, side);
+  }
 });
 
 /** A pier on piles, its deck at 0, with lamps down it and gaps in its rails. It runs north. */
@@ -252,6 +264,7 @@ piece('Cover and props', 'ground', 'Station wagon', { c: colour('#6fb7c9') }, (k
 
 /** A dugout for a ball team: a bench under a roof, open to the south with a rail to lean on. */
 piece('Buildings', 'ground', 'Dugout', { c: colour(RED) }, (k, { c }) => {
+  k.tint(-6, -2, 6, 2, '#c2916a');
   k.off(11, 2.4, 0.4, c, 0, 0, -1.6);
   for (const side of both) {
     k.off(0.4, 1.2, 2.2, c, side * 5.3, 0, -0.5);
@@ -262,7 +275,7 @@ piece('Buildings', 'ground', 'Dugout', { c: colour(RED) }, (k, { c }) => {
   k.off(11.8, 0.3, 4.2, NAVY, 0, 2.4, 0);
   k.deco(11.9, 0.12, 4.3, PAINT, 0, 2.68, 0);
   for (const x of [-3, 3]) k.hang(x, 2.4, 0, 0.35);
-  for (let i = 0; i < 5; i++) k.deco(0.09, 0.9, 0.09, '#d9b27c', -4.6 + i * 0.22, 0.05, -1.3, { rx: 0.2 });
+  for (let i = 0; i < 5; i++) k.deco(0.09, 0.9, 0.09, '#d9b27c', -4.6 + i * 0.22, -0.01, -1.3, { rx: 0.2 });
 });
 
 /** The screen behind home plate, round a corner to its northwest. Paint and sight go through. */
@@ -274,7 +287,7 @@ piece('Walls and forts', 'ground', 'Backstop', {}, k => {
     const w = t ? 0.12 : l;
     const d = t ? l : 0.12;
     k.off(w, 5, d, '#fff', x, 0, z, { hide: true, see: true });
-    k.off(t ? 0.3 : l, 1, t ? l : 0.3, '#2f7d4a', x, 0, z);
+    support(k, t ? 0.3 : l, 1, t ? l : 0.3, '#2f7d4a', x, z);
     for (let y = 1.6; y < 5; y += 0.7) k.deco(t ? 0.05 : l, 0.05, t ? l : 0.05, '#c9d0d6', x, y, z);
     for (let u = -l / 2; u <= l / 2 + 0.01; u += 1.5)
       k.deco(0.12, 5, 0.12, '#2f7d4a', x + (t ? 0 : u), 0, z + (t ? u : 0));
@@ -287,7 +300,7 @@ piece('Landmarks', 'ground', 'Scoreboard', {}, k => {
   k.off(12.4, 4.6, 0.5, '#24553a', 0, 3.4, 0);
   k.deco(12.8, 0.3, 0.7, PAINT, 0, 8, 0);
   k.deco(12.8, 0.3, 0.7, PAINT, 0, 3.2, 0);
-  bulbs(k, -6, 6, 8.35, 0.2, 1);
+  bulbs(k, -6, 6, 8.29, 0.2, 1);
   word(k, 'VISITOR', -2.9, 6.55, 0.27, 0.16, PAINT);
   word(k, 'HOME', -3.86, 4.7, 0.27, 0.16, PAINT);
   for (const [y, s] of [

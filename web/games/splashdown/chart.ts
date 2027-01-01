@@ -34,7 +34,30 @@ const known = new WeakMap<World['terrain']['h'], ReturnType<typeof index>>();
 
 /** The original island keeps its chart in places.ts and parklife/stands.ts. The others carry it in their level. */
 export function charted(w: World, level: IslandLevel) {
-  known.set(w.terrain.h, index(level.chart ?? original, level.pieces));
+  const chart = level.chart ?? original;
+  known.set(w.terrain.h, index(chart, level.pieces));
+  // The island builder surveys the ground before it assigns the park sites. Once assigned, keep those
+  // patches clear even on days when the campsite or stall is packed away.
+  if (chart.park) {
+    const { SPRINGS, STALLS, FIRES, KITES, RODS, VIEWERS } = chart.park;
+    const clear =
+      (radius: number) =>
+      ([x, y, z]: readonly [number, number, number, ...unknown[]]) =>
+        [x, y, z, radius] as const;
+    const mown = [
+      ...SPRINGS.map(clear(2.8)),
+      ...FIRES.map(clear(2.1)),
+      ...STALLS.map(clear(1.9)),
+      ...KITES.map(clear(1.1)),
+      ...RODS.map(clear(1)),
+      ...VIEWERS.map(clear(0.85)),
+      ...chart.loot.map(clear(0.7)),
+    ];
+    for (const m of w.marks ?? []) {
+      if (m.kind === 'loot' || m.kind === 'chest') mown.push([m.x, m.y, m.z, 0.7]);
+    }
+    w.mown = mown;
+  }
   return w;
 }
 

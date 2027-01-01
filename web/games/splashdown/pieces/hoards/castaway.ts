@@ -180,8 +180,9 @@ function coconut(k: Kit) {
 function raft(k: Kit, chance: (n: number) => number, seed: number) {
   for (let i = 0; i < 5; i++) {
     const length = 3 + 0.4 * chance(i + 60);
-    k.off(length, 0.36, 0.38, i % 2 ? '#a07c52' : '#93703f', 4 + 0.15 * (chance(i + 70) - 0.5), 0.1, 0.4 + i * 0.4);
-    k.deco(0.02, 0.26, 0.28, '#e0bd86', 4 + length / 2 + 0.05, 0.15, 0.4 + i * 0.4);
+    const x = 4 + 0.15 * (chance(i + 70) - 0.5);
+    k.footing(length, 0.46, 0.38, i % 2 ? '#a07c52' : '#93703f', x, 0, 0.4 + i * 0.4);
+    k.deco(0.02, 0.26, 0.28, '#e0bd86', x + length / 2, 0.15, 0.4 + i * 0.4);
   }
   for (const x of [3, 5]) {
     k.off(0.22, 0.16, 2.3, '#7d6546', x, 0.46, 1.2);
@@ -195,8 +196,8 @@ function raft(k: Kit, chance: (n: number) => number, seed: number) {
   k.deco(2.7, 0.34, 0.36, '#a98a5c', 3.9, 0, 2.95, { ry: 0.12 });
   k.deco(0.7, 0.12, 0.5, ROPE, 2.2, 0, 0.6);
   k.deco(0.42, 0.14, 0.26, '#c9b585', 2.2, 0.1, 0.6, { ry: 0.6 });
-  k.deco(0.5, 0.07, 0.07, C.wood, 5.4, 0.63, 1.55, { ry: 0.8 });
-  k.deco(0.16, 0.16, 0.28, '#6d5138', 5.55, 0.6, 1.4, { ry: 0.8 });
+  k.deco(0.5, 0.07, 0.07, C.wood, 4.52, 0.46, 1.55, { ry: 0.8 });
+  k.deco(0.16, 0.16, 0.28, '#6d5138', 4.67, 0.46, 1.4, { ry: 0.8 });
 }
 
 /** For whoever flies over. */

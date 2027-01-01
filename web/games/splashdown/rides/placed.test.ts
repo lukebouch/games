@@ -3,9 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as K from '../fight/messages.ts';
 import * as P from '../fight/guns.ts';
-import { overlaps } from '../../../engine/world.ts';
+import { CLIMB, HALF, TALL, ticks } from '../../../engine/numbers.ts';
+import { cast, groundAt, overlaps, waterAt } from '../../../engine/world.ts';
+import { spin } from '../../../engine/kit.ts';
+import { chartOf } from '../chart.ts';
 import { step, type Jumper } from '../drop.ts';
 import { island } from '../island.ts';
+import { MAPS } from '../maps.ts';
 import { seaAt } from '../sea/surface.ts';
 import { balloonAt, routeOver } from '../twists/sky.ts';
 import { LASTS } from '../wave/wave.ts';
@@ -16,7 +20,7 @@ const w = island();
 const all = ridesOf(w);
 const IDLE = K.tidy({ ...K.IDLE, b: K.holding(P.newWeapon().gun) });
 const at = (b: { x: number; y: number; z: number }) => `${b.x.toFixed(1)}, ${b.y.toFixed(1)}, ${b.z.toFixed(1)}`;
-function person(x: number, y: number, z: number, t = 0) {
+function person(x: number, y: number, z: number, t = 0, world = w) {
   const b: Jumper = { ...P.newBody(x, y, z), ground: true };
   const m = P.newWeapon();
   const it = {
@@ -24,7 +28,7 @@ function person(x: number, y: number, z: number, t = 0) {
     t,
     tick(k: Partial<K.Control> = {}) {
       it.t++;
-      step(w, b, m, { ...IDLE, ...k, b: IDLE.b | (k.b ?? 0) }, false, it.t);
+      step(world, b, m, { ...IDLE, ...k, b: IDLE.b | (k.b ?? 0) }, false, it.t);
     },
     until(done: () => boolean, most: number, k?: Partial<K.Control>) {
       for (let i = 0; i < most; i++) {
@@ -286,6 +290,72 @@ test('every cannon and geyser on the island throws people to somewhere to stand'
     settled(r, `the geyser at ${g.x}, ${g.z}`);
   }
 });
+for (const [map, { name }] of MAPS.entries()) {
+  test(name + ' lets a player walk both ways across every bridge, pier and run of planks', () => {
+    const world = island(map);
+    type Point = [number, number];
+    for (const p of chartOf(world).pieces) {
+      const dock = p.piece === 'boat-dock';
+      const planks = p.piece === 'plank-walk';
+      if (!dock && !planks && !['rim-bridge', 'basalt-bridge', 'log-bridge', 'park-covered-bridge'].includes(p.piece))
+        continue;
+      const deck = groundAt(world, p.x, p.z) + (p.y ?? 0);
+      const walk = ([a, b]: Point, [c, d]: Point) => {
+        const yaw = Math.atan2(a - c, b - d);
+        // On a winding path stop just inside each turn. On a bridge start on the bank.
+        const inset = planks ? HALF + 0.1 : 0;
+        const x = p.x + a - inset * Math.sin(yaw);
+        const z = p.z + b - inset * Math.cos(yaw);
+        const u = p.x + c + inset * Math.sin(yaw);
+        const v = p.z + d + inset * Math.cos(yaw);
+        const floor = cast(world, x, deck + 1.8, z, 0, -1, 0, 4.5);
+        assert.ok(floor, `missing approach at ${x}, ${z}`);
+        const r = person(x, floor.y + 0.05, z, 0, world);
+        r.b.ground = false;
+        assert.ok(
+          r.until(
+            () => Math.hypot(u - r.b.x, v - r.b.z) < 0.2 && !r.b.swim && Math.abs(r.b.y - deck) < 1.6,
+            ticks(2 + Math.hypot(x - u, z - v) / 3),
+            { fwd: 1, yaw },
+          ),
+          `${p.piece} from ${x}, ${z} to ${u}, ${v} stopped at ${at(r.b)}`,
+        );
+      };
+      const half = Number(p.set?.l) / 2;
+      const path = planks
+        ? (p.set!.keys as Point[])
+        : [-half - 2.6, dock ? half - 2 : half + 2.6].map(d => (dock ? [0, d] : [d, 0]) as Point);
+      const points = path.map(([x, z]) => spin(x, z, p.turn ?? 0));
+      for (let n = 1; n < points.length; n++) {
+        walk(points[n - 1], points[n]);
+        walk(points[n], points[n - 1]);
+      }
+    }
+  });
+
+  test(name + ' has room to climb each ladder and step onto its landing', () => {
+    const world = island(map);
+    for (const l of world.ladders) {
+      // Start facing the middle rung, close enough to take hold. A bank can cover the first rung.
+      const x = (l.x0 + l.x1) / 2 + l.nx * 0.22;
+      const z = (l.z0 + l.z1) / 2 + l.nz * 0.22;
+      if (waterAt(world, x, l.y1 + TALL, z) !== undefined) continue; // Swim over submerged wrecks.
+      let y = l.y0;
+      for (const dx of [-HALF, HALF]) for (const dz of [-HALF, HALF]) y = Math.max(y, groundAt(world, x + dx, z + dz));
+      const r = person(x, y + 0.06, z, 0, world);
+      r.b.ground = false;
+      const start = at(r.b);
+      assert.ok(P.fits(world, x, r.b.y, z), `blocked ladder at ${start}`);
+      assert.ok(
+        r.until(() => r.b.ground && r.b.y >= l.y1 - 0.01, ticks((l.y1 - l.y0) / CLIMB + 1), {
+          fwd: 1,
+          yaw: Math.atan2(l.nx, l.nz),
+        }),
+        `climbing from ${start} to ${l.y1}, stuck at ${at(r.b)}`,
+      );
+    }
+  });
+}
 test('whoever swims into a ladder of the oil rig climbs out of the sea onto it', () => {
   const low = w.ladders.filter(
     l => l.y0 < -1 && l.x0 > 250 && l.z0 > 200 && seaAt(w, (l.x0 + l.x1) / 2 + l.nx * 2, (l.z0 + l.z1) / 2 + l.nz * 2),

@@ -5,8 +5,9 @@ import { Kit, spin } from '../../engine/kit.ts';
 import { pack } from '../../games/splashdown/pieces/country.ts';
 import { pieceOf } from '../../games/splashdown/pieces/index.ts';
 import '../../games/splashdown/pieces/cinder.ts';
+import { bedIn, bridgeBanks, decks } from './props.mjs';
 import { bedCover, seaBed } from './cinder/bed.mjs';
-import { grow } from './cinder/growth.mjs';
+import { grow, settleFinds } from './cinder/growth.mjs';
 import { BECK, CRATER, D, FLOWS, N, SEA, W, cellOf, cells, draw, lakeOff } from './cinder/land.mjs';
 import { PLACES, SITES, TUBE } from './cinder/sites.mjs';
 import { layWays } from './cinder/ways.mjs';
@@ -382,7 +383,11 @@ function build() {
   const g = draw(pads, layWays);
   const Y = inSteps(g);
   const set = levelled(g, Y, sites);
+  const crossings = bridges(g.ways);
+  bridgeBanks([...sites, ...crossings], Y, cells);
   const { bed, raised } = flooded(g, Y, set);
+  decks(sites, Y, cellOf, cells);
+  for (const s of sites) if (s.piece === 'outrigger') bedIn(s, Y, cellOf, cells);
   const ground = covered(g, Y, sites);
 
   // ---- What stands on it
@@ -416,15 +421,30 @@ function build() {
   }
   P('lava-tube', 0, 0, { keys: TUBE, seed: 3 }, 0, -floorAt(0, 0));
   for (const s of bed.flats) P(s.piece, s.x, s.z, s.set, s.turn, s.y - floorAt(s.x, s.z) || undefined);
-  for (const flow of FLOWS) P('lava-flow', 0, 0, { keys: flow.keys.map(q => q.map(r2)) }, 0, -floorAt(0, 0));
-  bridges(g.ways, P, floorAt);
+  // Keep the actual banks, including their irregular edges. Drawing a second channel from the centreline put
+  // patches of lava on top of the roads, with walls of lava running down from them.
+  for (const [i, flow] of FLOWS.entries()) {
+    const bed = [];
+    for (let c = 0; c < N; c++) {
+      if (g.lava[c] !== i + 1) continue;
+      const x = (c % W) - W / 2;
+      const z = Math.floor(c / W) - D / 2;
+      const last = bed.at(-1);
+      if (last && last[1] === z && last[2] === x) last[2]++;
+      else bed.push([x, z, x + 1]);
+    }
+    P('lava-flow', 0, 0, { keys: flow.keys.map(q => q.map(r2)), bed }, 0, -floorAt(0, 0));
+  }
+  for (const s of crossings) P(s.piece, s.x, s.z, s.set, s.turn, r2(s.deck - floorAt(s.x, s.z)));
   const stood = new Uint8Array(N);
   const extra = grow({ ...g, ...ground, Y, id, set, sites, stood, pieces, floorAt });
   pieces.push(...extra.pieces);
+  const level = levelOf(g, Y, ground, pieces);
+  settleFinds(level);
 
   const pick = ({ name, x, z, r, sea, like, n }) => ({ name, x, z, r, ...(sea ? { sea } : {}), like, n });
   return {
-    level: levelOf(g, Y, ground, pieces),
+    level,
     places: PLACES.map(pick),
     ways: g.ways.map(w => ({ kind: w.kind, line: w.line.map(p => p.map(r2)), spans: w.spans })),
     notes: { raised, counts: extra.counts, sites: sites.map(({ piece, x, z, foot }) => ({ piece, x, z, foot })) },
@@ -516,7 +536,8 @@ function fillHollows(Y, lie, wet, set, crag, lava) {
 }
 
 /** A bridge wherever a way goes over water or lava. */
-function bridges(ways, P, floorAt) {
+function bridges(ways) {
+  const crossings = [];
   for (const { kind, w, line, spans } of ways) {
     for (const { of, a, b, y } of spans) {
       const [p, q] = [line[a], line[b]];
@@ -525,16 +546,18 @@ function bridges(ways, P, floorAt) {
       const z = Math.round((p[1] + q[1]) / 2);
       const l = Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])) / 2) * 2 + 4;
       if (kind === 'trail' && of === 'water') continue;
-      P(
-        of === 'lava' ? 'basalt-bridge' : 'log-bridge',
+      crossings.push({
+        piece: of === 'lava' ? 'basalt-bridge' : 'log-bridge',
         x,
         z,
-        { l: Math.min(34, l), w: w + 1 },
-        alongX ? 0 : 1,
-        y - floorAt(x, z),
-      );
+        set: { l: Math.min(34, l), w: w + 1 },
+        turn: alongX ? 0 : 1,
+        // The last half-metre of river bank is higher than the water alongside it. Sit the timbers proud of it.
+        deck: of === 'water' ? y + 0.08 : y,
+      });
     }
   }
+  return crossings;
 }
 
 /** Still and running water, in as few strips as cover it, and white water where it steps down. */

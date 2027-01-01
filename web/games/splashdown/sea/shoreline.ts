@@ -108,9 +108,9 @@ class Chart {
     const { nav, good } = this.guide;
     const { shoal, open } = this;
     for (const walked of [false, true]) {
-      for (let i = 0; i < nav.x.length; i++) {
+      for (let i = 0; i < nav.count; i++) {
         if (!nav.wet[i] || nav.low[i] || !!good[i] !== walked) continue;
-        const c = cellOf(this.w, nav.x[i], nav.z[i]);
+        const c = cellOf(this.w, nav.x(i), nav.z(i));
         if (!open[c] && !this.under[c]) shoal[c] = walked ? 0 : 1;
       }
     }
@@ -153,10 +153,10 @@ class Chart {
     const { w, open, level } = this;
     const { nav, good } = this.guide;
     const isByWater = (c: number) => AROUND.some(([i, k]) => open[c + k * w.w + i]);
-    for (let i = 0; i < nav.x.length; i++) {
-      if (!good[i] || nav.y[i] <= level - AFLOAT - 0.05 || nav.y[i] > level + REACH) continue;
-      const c = cellOf(w, nav.x[i], nav.z[i]);
-      if (isByWater(c)) this.startFrom(c, nav.x[i], nav.z[i]);
+    for (let i = 0; i < nav.count; i++) {
+      if (!good[i] || nav.y(i) <= level - AFLOAT - 0.05 || nav.y(i) > level + REACH) continue;
+      const c = cellOf(w, nav.x(i), nav.z(i));
+      if (isByWater(c)) this.startFrom(c, nav.x(i), nav.z(i));
     }
   }
   private startFromLadders() {

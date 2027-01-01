@@ -5,7 +5,8 @@ import { angle, shuffle } from '../../../kit/math.ts';
 import { fits } from '../../../engine/body.ts';
 import { spin } from '../../../engine/kit.ts';
 import type { Placed } from '../../../engine/level.ts';
-import type { World } from '../../../engine/world.ts';
+import type { Box, World } from '../../../engine/world.ts';
+import { BOXES } from '../scenery.ts';
 import { QUARTER, ashore, floor, indoors, named, outward, spare, toward, type Clutter, type Place } from './ground.ts';
 import type { Kind } from './kinds.ts';
 
@@ -88,7 +89,7 @@ const LONE: Partial<Record<Kind, readonly Haunt[]>> = {
   ],
 };
 /** How much room each needs round whoever plays it, in metres. */
-const ROOM: Record<Kind, number> = {
+export const ROOM: Record<Kind, number> = {
   guitar: 0.7,
   bass: 0.7,
   washboard: 0.65,
@@ -102,13 +103,35 @@ const ROOM: Record<Kind, number> = {
 };
 /** The most places there are with enough of them for a band. */
 const BANDS = 3;
-/** Deals out a match's instruments: two or three places with enough of them for a band, and the rest here and there. */
-export function deal(w: World, rnd: () => number, not: readonly Clutter[] = []): Left[] {
+/**
+ * Deals out a match's instruments, in a few steps: two or three places with enough of them for a band, and the rest here
+ * and there.
+ */
+export function* deal(w: World, rnd: () => number, not: readonly Clutter[] = []): Generator<void, Left[]> {
   const by = new Dealer(w, rnd, not);
-  by.bands();
-  by.horns();
-  by.lone();
+  yield* by.bands();
+  yield;
+  yield* by.horns();
+  yield;
+  yield* by.lone();
   return by.all;
+}
+/** Which boxes of an island are horns, as it has far too many to go through for every match. */
+const horns = new WeakMap<World, number[]>();
+function* hornsOn(w: World): Generator<void, Box[]> {
+  const island = w.under ?? w;
+  const isHorn = (b: Box) => b.voice === 'alphorn';
+  let all = horns.get(island);
+  if (!all) {
+    all = [];
+    for (const [i, b] of island.boxes.entries()) {
+      if (i % BOXES === BOXES - 1) yield;
+      if (isHorn(b)) all.push(i);
+    }
+    horns.set(island, all);
+  }
+  // They keep their numbers whatever is put about for a match, but may be put away.
+  return all.map(i => w.boxes[i]).filter(isHorn);
 }
 class Dealer {
   readonly all: Left[] = [];
@@ -125,7 +148,7 @@ class Dealer {
     this.busy.push({ x: at.x, z: at.z, r: ROOM[kind] });
   }
 
-  bands() {
+  *bands(): Generator<void> {
     const gone = new Set<string>();
     const spots = GATHER.flatMap(g =>
       named(this.w, g.at)
@@ -135,6 +158,7 @@ class Dealer {
     for (const { g, p } of shuffle(spots, this.rnd)) {
       if (gone.size === BANDS || gone.has(g.at)) continue;
       if (this.band(g, p)) gone.add(g.at);
+      yield;
     }
   }
   /** Leaves some at a piece where a band would have been, unless there is room for no more than one. */
@@ -165,12 +189,10 @@ class Dealer {
   }
 
   /** The island's own alphorn is always there to be blown. */
-  horns() {
+  *horns(): Generator<void> {
     const { w } = this;
     for (const p of named(w, 'alphorn')) {
-      const horn = w.boxes.find(
-        b => b.voice === 'alphorn' && Math.hypot((b.x0 + b.x1) / 2 - p.x, (b.z0 + b.z1) / 2 - p.z) < 3,
-      );
+      const horn = (yield* hornsOn(w)).find(b => Math.hypot((b.x0 + b.x1) / 2 - p.x, (b.z0 + b.z1) / 2 - p.z) < 3);
       if (!horn) continue;
       const [dx, dz] = spin(-2.15, 0, p.turn ?? 0);
       const [fx, fz] = spin(1, 0, p.turn ?? 0);
@@ -183,7 +205,7 @@ class Dealer {
   }
 
   /** The rest, each on its own, but for those there are enough of already. */
-  lone() {
+  *lone(): Generator<void> {
     const { rnd } = this;
     for (const kind of shuffle(Object.keys(LONE) as Kind[], rnd)) {
       const had = this.all.some(q => q.kind === kind && q.look >= 0);
@@ -191,6 +213,7 @@ class Dealer {
       for (const at of shuffle(LONE[kind]!, rnd)) {
         if (this.leave(kind, at)) break;
       }
+      yield;
     }
   }
   /** Leaves one by a piece, if it can be. */

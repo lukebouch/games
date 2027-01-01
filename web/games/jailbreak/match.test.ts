@@ -18,7 +18,7 @@ import {
   type ItemId,
   type Slot,
 } from './items.ts';
-import { CAR, CROPS, FURNACES, NPCS, ORES, OUT, roomAt, type NpcId, type Spot } from './level.ts';
+import { CAR, CROPS, FURNACES, NPCS, ORES, OUT, inArena, roomAt, type NpcId, type Spot } from './level.ts';
 import { IDLE, apart, type Control } from './physics.ts';
 import { EYES, aim } from './aim.ts';
 import { jailbreak } from './match.ts';
@@ -289,6 +289,32 @@ test('past the red line the guards attack, and the sword knocks one out in four 
   assert.equal(g.state, 'down');
   t.run(120);
   assert.equal(g.state, 'down', 'and stays down');
+});
+test('prison guards ignore players on the exit road and in town, even in line with a guard post', () => {
+  const { t, m, go, at, give } = setup(1);
+  go();
+  give(1, 'escape', 1);
+  m.guards.fell(
+    m.guards.list.find(g => g.warden)!,
+    at(1),
+  );
+  const guards = m.guards.list.filter(g => !g.warden);
+  for (const spot of [
+    { x: OUT.x, y: -5 },
+    { x: 27, y: -13 },
+    { x: 24, y: -32 },
+  ]) {
+    assert.equal(inArena(spot), false);
+    Object.assign(at(1), spot);
+    t.tick();
+    assert.equal(guards.filter(g => g.state === 'chase').length, 0, roomAt(spot));
+  }
+  Object.assign(at(1), { x: 23, y: 9 });
+  t.tick();
+  assert.ok(
+    guards.some(g => g.state === 'chase'),
+    'coming back across the line still draws the guards',
+  );
 });
 test('the Warden fights alone: he calls nobody, and the line guards stay out of his room', () => {
   const { t, m, go, at, give } = setup(1);

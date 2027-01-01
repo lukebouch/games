@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { farOf } from '../../../engine/far/far.ts';
 import { surroundings, type Surroundings } from '../../../engine/surroundings.ts';
+import { finish } from '../../../kit/steps.ts';
 import { PACE, rampAt } from '../flight.ts';
 import { FIRST, bang } from './eruption.ts';
 import { LANES, WHALES, along } from './routes.ts';
@@ -13,7 +14,7 @@ const land = horizon(-0.6);
 const seen = land.far!.seen;
 /** The middle of each face of everything out there, and how low and high it goes. */
 const faces = seen.flatMap(f =>
-  farOf({ ...land, far: { clear: 1, seen: [f] } }, [-0.4, 0.72, 0.57]).flatMap(m =>
+  finish(farOf({ ...land, far: { clear: 1, seen: [f] } }, [-0.4, 0.72, 0.57])).flatMap(m =>
     Array.from({ length: m.pos.length / 12 }, (_, i) => {
       const at = (j: number) => [0, 3, 6, 9].map(k => m.pos[i * 12 + k + j]);
       const mid = (v: number[]) => v.reduce((a, b) => a + b) / 4;

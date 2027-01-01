@@ -2,6 +2,7 @@
 import { type Kit } from '../../../../engine/kit.ts';
 import { both, link } from '../../../../engine/pieces/parts.ts';
 import { piece } from '../piece.ts';
+import { pendant } from '../supports.ts';
 import { WOOD } from './huts.ts';
 import { hash, sculpt } from './sculpt.ts';
 
@@ -78,7 +79,7 @@ function inside(k: Kit) {
   k.box(2, 0.5, 25, PALE, 0, HIGH - 0.5, 2.5);
   k.box(2, 0.5, 2.4, PALE, 0, HIGH - 0.5, -12.2);
   k.ladder(0, -11, 4.5, HIGH, 's', PALE);
-  for (const z of [-2, 3, 9.6]) k.lamp(0, 6.4, z, 8);
+  for (const z of [-2, 3, 9.6]) pendant(k, 0, 6.4, z, 8, 10);
   for (let z = -15; z <= 15; z += 3) {
     const w = skin(4, z) - 1;
     for (const s of both) {
@@ -89,6 +90,11 @@ function inside(k: Kit) {
 }
 
 piece('Landmarks', 'ground', 'Keelhaul hall', {}, k => {
+  // Run the deck right out to the curved hull, leaving the sand outside.
+  for (let z = -LONG; z < LONG; z++) {
+    const side = Math.round(beam(z + 0.5));
+    k.tint(-side, z, side, z + 1, z % 2 ? '#b28258' : '#bf9062');
+  }
   hull(k);
   inside(k);
   // Her rudder and what is left of her bowsprit.
@@ -99,11 +105,12 @@ piece('Landmarks', 'ground', 'Keelhaul hall', {}, k => {
     const z = (hash(i, 1, 71) - 0.5) * 30;
     const y = 7.6 + 2 * hash(i, 2, 71);
     const s = i % 2 ? 1 : -1;
-    k.deco(0.5, 0.4, 0.5, i % 3 ? PALE : '#7f9a62', s * (skin(y, z) + 0.05), y, z, { ry: i });
+    k.deco(0.5, 0.4, 0.5, i % 3 ? PALE : '#7f9a62', s * (skin(y, z) - 0.16), y, z, { ry: i });
   }
   // The sign: a fish with a mug.
   for (const s of both) k.off(0.3, 4.4, 0.3, PLANK[2], s * 2.6, 0, LONG + 3.4);
   k.deco(5.8, 0.3, 0.3, PLANK[2], 0, 4.4, LONG + 3.4);
+  for (const s of both) k.deco(0.09, 0.3, 0.09, PLANK[1], s * 0.85, 4.16, LONG + 3.4);
   k.deco(3, 1.3, 0.24, '#2f9fb8', -0.2, 2.9, LONG + 3.4);
   k.deco(1, 1, 0.22, '#2f9fb8', 1.6, 3.05, LONG + 3.4, { rz: 0.78 });
   for (const s of both) k.deco(0.3, 0.3, 0.06, PALE, -1.1, 3.6, LONG + 3.4 + s * 0.14);

@@ -8,6 +8,7 @@ import {
   SLOTS,
   count,
   item,
+  quote,
   shopDeal,
   swapDeal,
   unequipDeal,
@@ -247,11 +248,21 @@ export class Menu {
     const have = give === '$' ? m.money : count(m.inv, give);
     const thing = item((get === '$' ? give : get) as ItemId);
     const price = what(give, giveN);
+    const words = offerWords(o, have, this.at.pay);
     return h(
       'div',
       { key: i, class: 'ld-offer' },
       picture(thing),
-      h('span', null, o.all ? `Sell ${price} for $${getN * this.at.pay}` : `${itemName(thing)} for ${price}`),
+      h(
+        'span',
+        null,
+        o.all
+          ? [
+              itemName(thing),
+              h('small', null, `$${getN * this.at.pay} ${giveN === 1 ? 'each' : `per ${giveN}`} · ${have} in bag`),
+            ]
+          : `${itemName(thing)} for ${price}`,
+      ),
       h(Button, {
         cls: have >= giveN ? 'ld-buy' : 'ld-buy no',
         keep: true,
@@ -259,14 +270,19 @@ export class Menu {
         act: () => {
           this.deal = shopDeal(m.shop, i);
         },
-        children: offerWords(o, have),
+        label: `${words}, ${itemName(thing)}`,
+        children: words,
       }),
     );
   }
 }
 /** What the button of an offer says to someone who has so many of what it asks for. */
-function offerWords({ give: [give, n], all }: Offer, have: number) {
-  if (all) return have >= n ? `Sell all (${have})` : `You have ${have}`;
-  if (have < n) return `Need ${what(give, n)}`;
+function offerWords(o: Offer, have: number, pay: number) {
+  const [give, n] = o.give;
+  if (have < n) return give === '$' ? `$${n - have} short` : `Need ${n - have} more`;
+  if (o.all) {
+    const { spend, receive } = quote(o, have, pay);
+    return `Sell ${spend} for $${receive}`;
+  }
   return give === '$' ? 'Buy' : 'Trade';
 }

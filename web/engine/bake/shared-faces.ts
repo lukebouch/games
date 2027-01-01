@@ -78,7 +78,10 @@ class Planes {
   group = new Int32Array(1024);
   begins = new Float64Array(1024);
 
+  /** Empties the table, which is only full if a bake broke off, and makes room for that many. */
   makeRoom(boxes: number) {
+    for (let u = 0; u < this.usedSlots; u++) this.heads[this.used[u]] = -1;
+    this.usedSlots = this.nodes = 0;
     const nodes = boxes * 2 + 16;
     let slots = 1024;
     while (slots < nodes) slots <<= 1;
@@ -134,7 +137,8 @@ class Planes {
 }
 const planes = new Planes();
 
-export function sharedFaces(w: World, detail: Uint8Array): SharedFaces {
+/** Yields only while `planes` is empty, as whatever is baked meanwhile uses it too. */
+export function* sharedFaces(w: World, detail: Uint8Array): Generator<void, SharedFaces> {
   const { boxes } = w;
   const bounds = w.grid.b;
   const holes = new Map<number, Rect[]>();
@@ -174,6 +178,7 @@ export function sharedFaces(w: World, detail: Uint8Array): SharedFaces {
     }
     const alongAt = f < 2 ? 2 : 0;
     planes.drain(bounds, alongAt, size => shareGroup(bounds, f, size, alongAt + 3, share));
+    yield;
   }
   shareWithGround(w, standing, omit);
   return { holes, holed, permanent };

@@ -49,8 +49,14 @@ const makes: { [K in Sight['kind']]: (s: Sheet, f: Sight & { kind: K }) => void 
 export const facing = (f: Sight) => Math.atan2(-f.x, -f.z) + (f.turn ?? 0);
 /** Which eighth of the way round something is. */
 const wedge = (x: number, z: number) => (Math.round(Math.atan2(x, -z) / (Math.PI / 4)) + 8) % 8;
-/** All of it, in a mesh for each eighth of the way round that has any, so that what is behind you isn't drawn. */
-export function farOf(land: Pick<Surroundings, 'far' | 'water'>, sun: readonly [number, number, number]): Far[] {
+/**
+ * All of it, in a mesh for each eighth of the way round that has any, so that what is behind you isn't drawn. A sight
+ * at a time.
+ */
+export function* farOf(
+  land: Pick<Surroundings, 'far' | 'water'>,
+  sun: readonly [number, number, number],
+): Generator<void, Far[]> {
   const sheets = new Map<number, Sheet>();
   const origin = land.far?.origin ?? { x: 0, z: 0 };
   for (const f of land.far?.seen ?? []) {
@@ -61,6 +67,7 @@ export function farOf(land: Pick<Surroundings, 'far' | 'water'>, sun: readonly [
     if (!s) sheets.set(way, (s = new Sheet(sun)));
     s.rig.reset().move(x, land.water, z).ry(facing(f));
     (makes[f.kind] as (s: Sheet, f: Sight) => void)(s, f);
+    yield;
   }
   return [...sheets.values()].filter(s => s.faces).map(s => s.done());
 }

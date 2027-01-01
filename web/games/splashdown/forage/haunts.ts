@@ -1,4 +1,5 @@
 // The land as whatever grows on it knows it: which metres would do for each haunt. Looked over once for an island.
+import { finish } from '../../../kit/steps.ts';
 import { rgb } from '../../../kit/three/color.ts';
 import type { Box, World } from '../../../engine/world.ts';
 import { onTrack } from '../railway/line.ts';
@@ -97,8 +98,11 @@ function near(l: Land, c: number, of: number, r: number): boolean {
   }
   return false;
 }
+/** Between one step and the next: metres or boxes gone through, and rows of metres. */
+const MANY = 8192;
+const ROWS = 32;
 /** Every metre that can be walked, waded or swum to, a jump up at a time. */
-function reached(w: World, l: Land): Uint8Array {
+function* reached(w: World, l: Land): Generator<void, Uint8Array> {
   const seen = new Uint8Array(l.y.length);
   const todo: number[] = [];
   const add = (c: number) => {
@@ -111,7 +115,8 @@ function reached(w: World, l: Land): Uint8Array {
     const c = cellAt(l, s.x, s.z);
     if (Math.abs(s.y - l.y[c]) < 0.7) add(c);
   }
-  while (todo.length) {
+  for (let n = 1; todo.length; n++) {
+    if (n % MANY === 0) yield;
     const c = todo.pop()!;
     const x = c % l.w;
     const up = Math.max(l.y[c], l.water[c] - 0.4) + 1.05;
@@ -126,8 +131,9 @@ function reached(w: World, l: Land): Uint8Array {
  * Marks where something lies flat on the ground that can be walked over, as rails and their sleepers, mats and painted
  * lines do, out of the world's boxes from `from` on.
  */
-function markCovered(w: World, l: Land, laid: Uint8Array, from = 0): void {
+function* markCovered(w: World, l: Land, laid: Uint8Array, from = 0): Generator<void> {
   for (let idx = from; idx < w.boxes.length; idx++) {
+    if (idx % MANY === 0) yield;
     const b = w.boxes[idx];
     if (Math.max(b.x1 - b.x0, b.z1 - b.z0) < 1 || b.y1 - b.y0 > 0.6) continue;
     const c = cellAt(l, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
@@ -159,9 +165,10 @@ function isTrunk(b: Box) {
  * The bark of something with room for a comb on it, out of all that is as thick and as brown as a trunk and has
  * something over it.
  */
-function trunks(w: World, l: Land, seen: Uint8Array): Survey['trunks'] {
+function* trunks(w: World, l: Land, seen: Uint8Array): Generator<void, Survey['trunks']> {
   const all: [number, number, number][] = [];
-  for (const b of w.boxes) {
+  for (const [n, b] of w.boxes.entries()) {
+    if (n % MANY === 0) yield;
     if (!isTrunk(b)) continue;
     const wx = b.x1 - b.x0;
     const wz = b.z1 - b.z0;
@@ -185,16 +192,18 @@ function trunks(w: World, l: Land, seen: Uint8Array): Survey['trunks'] {
   }
   return all;
 }
-function surveyBase(w: World): Survey {
+/** What there is of each haunt on the island before anything was put on it, which is the longest part: once is enough. */
+export function* surveyBase(w: World): Generator<void, Survey> {
   const l = landOf(w);
   let s = known.get(l);
   if (s) return s;
-  const seen = reached(w, l);
+  const seen = yield* reached(w, l);
   const laid = new Uint8Array(l.y.length);
-  markCovered(w, l, laid);
+  yield* markCovered(w, l, laid);
   const at = {} as Record<Haunt, Int32Array>;
   const some: number[] = [];
   for (let k = 14; k < l.d - 14; k++) {
+    if (k % ROWS === 0) yield;
     for (let i = 14; i < l.w - 14; i++) {
       const c = k * l.w + i;
       if (seen[c] && !laid[c] && bare(w, l, c)) some.push(c);
@@ -207,23 +216,26 @@ function surveyBase(w: World): Survey {
     }
     const all: number[] = [];
     const any = h === 'nowhere' || h === 'cave' || h === 'seabed' || h === 'pond';
-    for (const c of some) {
-      if ((any || l.of[c] !== OTHER) && suits(w, l, h, c)) all.push(c);
+    for (const [n, c] of some.entries()) {
+      if (n % MANY === 0) yield;
+      if ((any || l.of[c] !== OTHER) && SUITS[h](w, l, c)) all.push(c);
     }
     at[h] = Int32Array.from(all);
   }
-  known.set(l, (s = { at, seen, laid, trunks: trunks(w, l, seen) }));
+  known.set(l, (s = { at, seen, laid, trunks: yield* trunks(w, l, seen) }));
   return s;
 }
 /** The island as it is, or as it was with whatever has been put on it since laid over it. */
-export function survey(w: World): Survey {
-  if (!w.under || w.under === w) return surveyBase(w);
+export const survey = (w: World): Survey => finish(surveyInSteps(w));
+/** The same, a little at a time. */
+export function* surveyInSteps(w: World): Generator<void, Survey> {
+  if (!w.under || w.under === w) return yield* surveyBase(w);
   const l = landOf(w);
   let s = known.get(l);
   if (s) return s;
-  const base = surveyBase(w.under);
+  const base = yield* surveyBase(w.under);
   const laid = base.laid.slice();
-  markCovered(w, l, laid, w.under.boxes.length);
+  yield* markCovered(w, l, laid, w.under.boxes.length);
   known.set(l, (s = { at: base.at, seen: base.seen, laid, trunks: base.trunks }));
   return s;
 }

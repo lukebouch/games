@@ -17,11 +17,11 @@ export const STEEL2 = '#5f6878';
 export type P3 = readonly [x: number, y: number, z: number];
 
 /** Decoration: a beam from a to b, `w` across and `h` deep, turned to lie along the line between them. */
-export function beam(k: Kit, a: P3, b: P3, w: number, h: number, c: string) {
+export function beam(k: Kit, a: P3, b: P3, w: number, h: number, c: string, lap = 0.04) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
-  k.deco(Math.hypot(dx, dy, dz) + 0.04, h, w, c, a[0] + dx / 2, a[1] + (dy - h) / 2, a[2] + dz / 2, {
+  k.deco(Math.hypot(dx, dy, dz) + lap, h, w, c, a[0] + dx / 2, a[1] + (dy - h) / 2, a[2] + dz / 2, {
     ry: Math.atan2(-dz, dx),
     rz: Math.atan2(dy, Math.hypot(dx, dz)),
   });
@@ -49,8 +49,10 @@ export function hoop(k: Kit, ax: Axis, r: number, t: number, c: string, x: numbe
     const a = (i * Math.PI) / n;
     const l = 2 * r * Math.cos(Math.PI / 2 / n);
     const w = 2 * r * Math.sin(Math.PI / 2 / n);
-    if (ax === 'x') k.deco(t, w, l, c, x, y - w / 2, z, { rx: a });
-    else k.deco(l, w, t, c, x, y - w / 2, z, { rz: a });
+    // The spokes cross in the middle. Step both faces back towards the axle as they go round.
+    const depth = t - i * 0.006;
+    if (ax === 'x') k.deco(depth, w, l, c, x, y - w / 2, z, { rx: a });
+    else k.deco(l, w, depth, c, x, y - w / 2, z, { rz: a });
   }
 }
 
@@ -77,8 +79,12 @@ export function bunting(k: Kit, a: P3, b: P3, sag = 0.3, cs: readonly string[] =
   ];
   for (let i = 0; i < 4; i++) beam(k, at(i / 4), at((i + 1) / 4), 0.03, 0.03, INK);
   for (let i = 0; i < n; i++) {
-    const [x, y, z] = at((i + 0.5) / n);
-    k.deco(0.24, 0.24, 0.03, cs[i % cs.length], x, y - 0.3, z, { ry, rz: Math.PI / 4, breeze: 0.4 });
+    // The flags touch the four straight lengths of string, even on a long, steep run.
+    const u = (i + 0.5) / n;
+    const [x, , z] = at(u);
+    const j = Math.floor(u * 4);
+    const y = at(j / 4)[1] * (j + 1 - u * 4) + at((j + 1) / 4)[1] * (u * 4 - j);
+    k.deco(0.24, 0.24, 0.03, cs[i % cs.length], x, y - 0.28, z, { ry, rz: Math.PI / 4, breeze: 0.4 });
   }
 }
 

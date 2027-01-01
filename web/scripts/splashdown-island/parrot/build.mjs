@@ -5,6 +5,7 @@ import { pack } from '../../../games/splashdown/pieces/country.ts';
 import { pieceOf } from '../../../games/splashdown/pieces/index.ts';
 import '../../../games/splashdown/pieces/parrot.ts';
 import { horizon } from '../horizon.mjs';
+import { bedIn, decks } from '../props.mjs';
 import { near } from '../sums.mjs';
 import { CAVES, SEA_CAVES } from './caves.mjs';
 import { DRESSING, torches } from './dressing.mjs';
@@ -146,6 +147,10 @@ export function build() {
   bed(l, docks);
   l.drown();
   l.fillHollows();
+  decks([...docks, ...SITES], l.Y, cellOf, cells);
+  for (const s of [...SITES, ...DRESSING]) {
+    if (['beach-huts', 'beach-umbrella', 'canoe'].includes(s.piece)) bedIn(s, l.Y, cellOf, cells);
+  }
   const { cover, rock } = l.paint();
   lay(cover, l);
   shelve(l, cover);

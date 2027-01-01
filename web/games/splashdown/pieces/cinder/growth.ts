@@ -43,7 +43,7 @@ piece(
       const [x, z] = [far * Math.cos(a), far * Math.sin(a)];
       const w = 0.4 + tall * 0.17;
       const g = k.surface(x, z, 'point');
-      k.off(w, tall * 0.84, w * 0.8, i % 2 ? '#262235' : '#1f1c2c', x, g - 0.1, z);
+      k.footing(w, tall * 0.84, w * 0.8, i % 2 ? '#262235' : '#1f1c2c', x, g - 0.1, z);
       k.deco(w * 1.05, tall, w * 0.7, i % 2 ? '#39325a' : '#2d2747', x, g - 0.1, z, {
         ry: r(4) * 2,
         rz: 0.3 * (r(5) - 0.5),
@@ -88,7 +88,7 @@ const HULLS = ['#e8543c', '#1fae9f', '#f6c667', '#e98fa0'];
 /** A canoe with a float out to one side and a sail with a red sun on it, drawn up on a beach. 8 m long. */
 piece('Cover and props', 'ground', 'Outrigger', { seed: num(1, 0, 99, 1) }, (k, { seed }) => {
   const c = HULLS[Math.floor(seed) % 4];
-  k.off(5.4, 0.75, 1, c, 0, 0.1, 0);
+  k.off(5.4, 0.85, 1, c, 0, 0, 0);
   k.deco(5.5, 0.14, 1.12, '#fbf0da', 0, 0.74, 0);
   k.deco(4.8, 0.06, 0.7, INK, 0, 0.86, 0);
   for (const s of [-1, 1]) {
@@ -96,7 +96,7 @@ piece('Cover and props', 'ground', 'Outrigger', { seed: num(1, 0, 99, 1) }, (k, 
     k.deco(0.3, 0.5, 0.3, '#d9a441', s * 3.9, 1.3, 0);
     link(k, [s * 1.3, 0.86, 0], [s * 1.3, 0.4, 2.7], 0.16, 0.16, '#6b4429');
   }
-  k.off(4.6, 0.4, 0.4, '#c08a55', 0, 0.14, 2.7);
+  k.off(4.6, 0.54, 0.4, '#c08a55', 0, 0, 2.7);
   k.off(0.2, 5, 0.2, '#6b4429', 0.6, 0.8, 0);
   for (let i = 0; i < 6; i++)
     k.deco(2.7 - i * 0.4, 0.66, 0.06, i === 2 ? '#f0705a' : '#fbf0da', -0.86 + i * 0.2, 1.7 + i * 0.65, 0, {

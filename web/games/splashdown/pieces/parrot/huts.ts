@@ -111,7 +111,7 @@ piece(
           : { n: 'low', e: 'none', w: 'none' },
     });
     if (look !== 'open') goods(k, look, w, d, c);
-    k.lamp(0, 2.9, 0, 5);
+    k.lamp(0, 3, 0, 5);
     if (look === 'bar' || look === 'shop') {
       // An awning in two colors out over whoever is waiting.
       for (let i = 0; i < 6; i++)
@@ -155,10 +155,10 @@ piece('Landmarks', 'ground', 'Tiki head', { h: num(5, 3, 9, 0.5), c: colour('#8f
     k.deco(
       0.42 * u,
       1.3 * u,
-      0.2,
+      i % 2 ? 0.2 : 0.24,
       ['#e4573d', '#f2c14a', '#2f9fb8'][i % 3],
       Math.sin(a) * 1.1 * u,
-      (4.8 + 0.3 * Math.cos(a)) * u,
+      (4.53 + 0.3 * Math.cos(a)) * u,
       0,
       { rz: -a, breeze: [0, 0.2] },
     );

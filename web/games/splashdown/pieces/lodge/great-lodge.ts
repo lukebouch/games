@@ -80,7 +80,7 @@ function fireAndLamps(k: Kit) {
   hearth(k, 0, -INNER_Z, 0.04, 's', 3.2);
   k.deco(2.6, 4.2, 0.5, RIVER[3], 0, 1.7, -INNER_Z + 0.25);
   for (const x of [-3, 3]) {
-    k.deco(0.06, 1.2, 0.06, C.ink, x, 4.6, 0);
+    k.deco(0.06, 1.4, 0.06, C.ink, x, 4.6, 0);
     k.deco(1.5, 0.16, 1.5, BEAM, x, 4.45, 0);
     for (const east of both) {
       for (const south of both) k.deco(0.18, 0.28, 0.18, '#ffe3a0', x + east * 0.6, 4.6, south * 0.6, { glow: true });
@@ -149,7 +149,7 @@ function terrace(k: Kit) {
     k.off(0.8, 0.9, 0.8, RIVER[Math.abs(Math.round(x)) % 5], x, 0, HALF_DEEP + 2.5);
   }
   outsideStairs(k, -7, HALF_DEEP + 1.4, FLOOR, 1.8, 'n', PLANK);
-  board(k, 'LODGE', 0, 3.1, HALF_DEEP + 2.9, 0.2);
+  board(k, 'LODGE', 0, 3.1, HALF_DEEP + 2.85, 0.2);
 }
 
 /** The stone tower at the east end, four storeys to a lookout. */
@@ -170,7 +170,7 @@ function lookoutTower(k: Kit) {
     stair: 'e',
   });
   for (let floor = 0; floor < 4; floor++) {
-    k.lamp(TOWER_X, floor * 3 + 2.5, TOWER_Z, 5);
+    k.lamp(TOWER_X, floor * 3 + (floor === 3 ? 2.5 : 2.6), TOWER_Z, 5);
     for (let i = 0; i < 9; i++) {
       for (const side of both) {
         const u = -2.6 + 5.2 * hash(i, floor, 81 + side);

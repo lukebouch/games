@@ -199,29 +199,50 @@ function prop({ k }: Cave, { x, z, floor, wide, top, alongX }: Prop) {
   const out = wide / 2 - 0.25;
   for (const e of both) k.deco(0.3, top, 0.3, PROP, alongX ? x : x + e * out, floor, alongX ? z + e * out : z);
   k.deco(alongX ? 0.36 : wide + 0.4, 0.32, alongX ? wide + 0.4 : 0.36, BEAM, x, floor + top - 0.1, z);
-  k.deco(0.24, 0.3, 0.24, LAMP, x, floor + top - 0.42, z, { glow: true });
+  k.deco(0.24, 0.3, 0.24, LAMP, x, floor + top - 0.39, z, { glow: true });
   k.lamps.push({ x, y: floor + top - 0.6, z, i: 6 });
 }
 
 /** Gold in the wall. */
-function gold({ k, colours }: Cave, { x, z, floor, nx, nz }: Spot) {
-  for (let i = 0; i < 4; i++)
-    k.deco(0.26, 0.2, 0.26, colours.glow[i % 3], x + 0.35 * nx, floor + 0.7 + 0.35 * i, z + 0.35 * nz + (i % 2) * 0.3, {
-      ry: i,
-      rz: i,
-    });
+function gold(cave: Cave, { x, z, nx, nz }: Spot) {
+  // Follow the normal to the last open cell. The rock face runs along its edge, even on a bend.
+  let c = cave.under(x, z);
+  for (let d = 0.1; d <= 1; d += 0.1) {
+    const next = cave.under(x + nx * d, z + nz * d);
+    if (!next) break;
+    c = next;
+  }
+  if (!c) return;
+  for (const [i, j] of [
+    [Math.sign(nx), 0],
+    [0, Math.sign(nz)],
+  ]) {
+    if (cave.at(c.x + i, c.z + j)) continue;
+    for (let n = 0; n < 4; n++) {
+      const u = n % 2 ? 0.15 : -0.15;
+      const X = c.x + 0.5 + i * (0.5 - SHEET) + j * u;
+      const Z = c.z + 0.5 + j * (0.5 - SHEET) + i * u;
+      cave.k.deco(0.26, 0.2, 0.26, cave.colours.glow[n % 3], X, c.y + 0.7 + 0.35 * n, Z, { ry: n, rz: n });
+    }
+    return;
+  }
 }
 
-function mushrooms({ k, colours: { glow } }: Cave, { n, x, z, floor, nx, nz }: Spot) {
+function mushrooms(cave: Cave, { n, x, z, floor, nx, nz }: Spot) {
+  const {
+    k,
+    colours: { glow },
+  } = cave;
   for (let i = 0; i < 3; i++) {
     const a = i * 2.1 + n;
     const size = i ? 0.55 : 1;
     const px = x + 0.45 * Math.cos(a) * (i ? 1 : 0);
     const pz = z + 0.45 * Math.sin(a) * (i ? 1 : 0);
+    const base = cave.under(px, pz)?.y ?? floor;
     const colour = glow[(n + (i > 1 ? 1 : 0)) % 3];
-    k.deco(0.18 * size, 1.1 * size, 0.18 * size, '#e8e4d6', px, floor, pz);
-    k.deco(0.95 * size, 0.24 * size, 0.95 * size, colour, px, floor + 1.05 * size, pz, { glow: true });
-    k.deco(0.6 * size, 0.18 * size, 0.6 * size, colour, px, floor + 1.28 * size, pz, { glow: true });
+    k.deco(0.18 * size, 1.1 * size, 0.18 * size, '#e8e4d6', px, base, pz);
+    k.deco(0.95 * size, 0.24 * size, 0.95 * size, colour, px, base + 1.05 * size, pz, { glow: true });
+    k.deco(0.6 * size, 0.18 * size, 0.6 * size, colour, px, base + 1.28 * size, pz, { glow: true });
   }
   k.lamps.push({ x: x - nx * 0.4, y: floor + 0.9, z: z - nz * 0.4, i: 6, halo: glow[n % 3] });
 }

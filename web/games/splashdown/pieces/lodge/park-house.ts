@@ -2,6 +2,7 @@
 import { C, door, FLOOR, type Kit, type Opening, type Side, win } from '../../../../engine/kit.ts';
 import { both } from '../../../../engine/pieces/parts.ts';
 import { piece } from '../piece.ts';
+import { pendant } from '../supports.ts';
 import {
   balcony,
   BEAM,
@@ -187,8 +188,11 @@ piece('Buildings', 'ground', 'Park house', PARK_HOUSE, (k, v) => {
     k.deco(w - 0.8, 0.05, d - 0.8, PLANK, 0, top - 0.05, 0);
     for (let x = -w / 2 + 2; x < w / 2 - 1; x += 2.4) k.deco(0.22, 0.2, d - 0.8, BEAM, x, top - 0.25, 0);
   }
-  for (let floor = 0; floor < storeys; floor++)
-    k.lamp(0, floor * FLOOR + (floor < storeys - 1 ? 2.6 : flat ? 2.5 : 2.55), 0, 9);
+  for (let floor = 0; floor < storeys; floor++) {
+    const last = floor === storeys - 1;
+    if (last && !flat) pendant(k, 0, floor * FLOOR + 2.55, 0, 9, top - 0.05);
+    else k.lamp(0, floor * FLOOR + (last ? 2.5 : 2.6), 0, 9);
+  }
   if (v.inside !== 'none') {
     for (let floor = 0; floor < storeys; floor++)
       furnish(k, insideOf(v.inside, floor), w, d, floor * FLOOR, storeys > 1 || flat ? undefined : ways);

@@ -29,19 +29,20 @@ const PORT = [
   S('cable-station', -46, 104, 0, { h: 10 }, { to: [-34, 20, 88], pad: [11, 10] }),
   S('lantern-line', -14, 107, 3, { l: 12 }, { pad: false }),
   S('lantern-line', 6, 110.5, 1, { l: 13 }, { pad: false }),
-  S('lantern-line', 23, 111, 1, { l: 13 }, { pad: false }),
+  S('lantern-line', 23, 110, 1, { l: 10 }, { pad: false }),
   S('fire-gate', 66, 113, 1, { w: 8 }, { pad: false }),
   S('fire-gate', -52, 117, 1, { w: 6 }, { pad: false }),
   S('boat-dock', -8, 143, 0, { l: 20, boats: 'mixed' }, { deck: 0, pad: false }),
   S('boat-dock', 20, 146, 0, { l: 20, boats: 'speedboat' }, { deck: 0, pad: false }),
-  S('outrigger', -30, 133, 0, { seed: 1 }, { pad: false }),
-  S('outrigger', 4, 131, 0, { seed: 2 }, { pad: false }),
+  S('outrigger', -27, 136, 0, { seed: 1 }, { pad: false }),
+  S('outrigger', 3, 132, 0, { seed: 2 }, { pad: false }),
   S('food-cart', -20, 118, 2, undefined, { pad: false }),
   S('castle-well', 22, 118, 0, undefined, { pad: false }),
   S('stunt-ramp', 60, 137, 1, { w: 6, h: 2 }, { pad: [7, 40, 0, -8] }),
   mat(38, 131),
 ];
 const ASHEN = [
+  S('log-pile', 65.5, 68, 1),
   S('ashen-house', 67, 82, 0, { look: 'hall', seed: 1 }),
   S('ashen-house', 68, 98, 3, { look: 'corner', seed: 5 }),
   S('ashen-house', 102, 80, 1, { look: 'stair', seed: 3, chest: true }),
@@ -59,8 +60,8 @@ const BLACKSAND = [
   house(130, 106, 3, 11, 8, 2, MINT, 'NOODLES', 'shop'),
   house(128, 121, 2, 8, 7, 1, ROSE, 'none', 'store'),
   house(132, 70, 3, 8, 7, 2, HONEY),
-  S('stilt-house', 174, 118, 3, { look: 'fish', c: '#e98fa0' }, { deck: 0.4, pad: false }),
-  S('stilt-house', 176, 84, 3, { look: 'store', c: '#8fd0c8' }, { deck: 0.4, pad: false }),
+  S('stilt-house', 174, 118, 2, { look: 'fish', c: '#e98fa0' }, { deck: 0.4, pad: false }),
+  S('stilt-house', 176, 84, 2, { look: 'store', c: '#8fd0c8' }, { deck: 0.4, pad: false }),
   S(
     'plank-walk',
     163,
@@ -69,7 +70,7 @@ const BLACKSAND = [
     {
       keys: [
         [-3, 0],
-        [6.6, 0],
+        [6.5, 0],
       ],
       w: 2,
     },
@@ -83,7 +84,7 @@ const BLACKSAND = [
     {
       keys: [
         [-3, 0],
-        [6.6, 0],
+        [6.5, 0],
       ],
       w: 2,
     },
@@ -91,8 +92,8 @@ const BLACKSAND = [
   ),
   S('boat-dock', 169, 100, 3, { l: 20, boats: 'jetskis' }, { deck: 0, pad: false }),
   S('stunt-ramp', 153, 112, 0, { w: 6, h: 2 }, { pad: [7, 40, 0, -8] }),
-  S('outrigger', 146, 124, 1, { seed: 3 }, { pad: false }),
-  S('outrigger', 158, 72, 1, { seed: 4 }, { pad: false }),
+  S('outrigger', 152, 124, 1, { seed: 3 }, { pad: false }),
+  S('outrigger', 157, 72, 1, { seed: 4 }, { pad: false }),
   S('lantern-line', 139, 99, 1, { l: 9, c: '#ff5a3a' }, { pad: false }),
   S('circus-cannon', 118, 73, 3, undefined, { to: [121, -74], pad: [7, 7] }),
   mat(140, 49),
@@ -132,10 +133,10 @@ const STEPS = [
   S('launch-geyser', 22, -102, 0, { up: 55 }, { pad: [7, 7] }),
   S('launch-geyser', 108, -102, 0, { up: 45 }, { pad: [7, 7] }),
   S('fumarole', 34, -103, 0, { seed: 3 }, { pad: false }),
-  S('fumarole', 98, -92, 0, { seed: 6 }, { pad: false }),
+  S('fumarole', 100, -94, 0, { seed: 6 }, { pad: false }),
   S('fumarole', 56, -118, 0, { seed: 9 }, { pad: false }),
   S('fumarole', 92, -124, 0, { seed: 12 }, { pad: false }),
-  S('boat-dock', 62, -166, 2, { l: 18, boats: 'mixed' }, { deck: 0, pad: false }),
+  S('boat-dock', 62, -165, 2, { l: 20, boats: 'mixed' }, { deck: 0, pad: false }),
 ];
 const ORGAN = [
   S('gun-battery', -52, -146, 1, { paint: '#4a4752' }),
@@ -149,7 +150,7 @@ const FACE = [
   S('fire-gate', -126, -85, 1, { w: 6 }, { pad: false }),
   S('obsidian-shards', -114, -70, 0, { h: 6, seed: 3 }, { pad: false }),
   S('obsidian-shards', -112, -101, 0, { h: 4, seed: 5 }, { pad: false }),
-  S('hollow-log', -138, -96, 1, { l: 11, seed: 3 }, { pad: false }),
+  S('hollow-log', -138, -96, 1, { l: 11, seed: 3 }),
 ];
 const TERRACES = [
   house(-150, 24, 1, 10, 8, 2, HONEY, 'TEA', 'shop'),
@@ -188,19 +189,21 @@ const HOLLOW = [
     },
     { y: 7, pad: false },
   ),
+  // The last tree stands down the slope. Keep its lowest branches above the walk and ladder.
   ...[
-    [-102, 58],
-    [-102, 78],
-    [-84, 78],
-    [-84, 94],
-  ].map(([x, z], i) => S('sequoia', x, z, i, { h: 22 + (i % 2) * 3 }, { pad: false })),
+    [-102, 58, 22],
+    [-102, 78, 25],
+    [-84, 78, 22],
+    [-84, 94, 29],
+  ].map(([x, z, h], i) => S('sequoia', x, z, i, { h }, { pad: false })),
   S('bounce-mushroom', -92, 48, 0, { up: 14, seed: 1 }, { pad: [5, 5] }),
   S('bounce-mushroom', -76, 74, 0, { up: 12, seed: 2 }, { pad: [5, 5] }),
   S('bounce-mushroom', -108, 86, 0, { up: 10, seed: 3 }, { pad: [5, 5] }),
+  S('swing-tree', -67.5, 73, 1, undefined, { pad: [8, 4, 1.5, 0.5] }),
   S('giant-mushrooms', -84, 86, 0, { c: 'red', h: 5, seed: 2 }, { pad: false }),
   S('giant-mushrooms', -112, 66, 0, { c: 'gold', h: 4, seed: 5 }, { pad: false }),
   S('hidden-shrine', -70, 88, 0, { look: 'jungle' }),
-  S('hollow-log', -84, 70, 0, { l: 10, seed: 1 }, { pad: false }),
+  S('hollow-log', -84, 70, 0, { l: 10, seed: 1 }),
   house(-110, 46, 0, 8, 7, 1, MINT),
 ];
 const TURTLE = [
@@ -220,11 +223,11 @@ const TURTLE = [
     },
     { deck: 0.4, pad: false },
   ),
-  S('boat-dock', -133, 111, 0, { l: 10, boats: 'pedalos' }, { deck: 0, pad: false }),
+  S('boat-dock', -133, 109, 0, { l: 14, boats: 'pedalos' }, { deck: 0, pad: false }),
   S('boat-dock', -193, 74, 1, { l: 22, boats: 'sub' }, { deck: 0, pad: false }),
   house(-134, 92, 0, 9, 7, 1, ROSE, 'BOATS', 'store'),
   S('beach-huts', -176, 92, 1, { n: 4, seed: 2 }, { pad: [11, 4] }),
-  S('stilt-house', -128, 146, 1, { look: 'home', c: '#f4a27c' }, { deck: 2, pad: false }),
+  S('stilt-house', -134, 141, 0, { look: 'home', ladder: 'e', c: '#f4a27c' }, { deck: 2.25, pad: false }),
   S('castaway-camp', -179, 108, 0, { seed: 4 }, { pad: [11, 8] }),
   S('lifeguard-tower', -182, 122, 1, undefined, { pad: [4, 4] }),
 ];
@@ -236,7 +239,8 @@ const HEIGHTS = [
   S('ember-gantry', -27, -87, 2, { h: 3 }, { to: [-24, -128], mat: 0.3, pad: false }),
   S('ember-gantry', 12, 26, 0, { h: 3 }, { to: [38, 131], mat: 0.3, pad: false }),
   S('cable-station', -34, 21, 0, { h: 1 }, { to: [-46, 104, 18], pad: false }),
-  ...NOTCHES.map(([at, half]) => {
+  // The southern notch already carries the road's basalt bridge.
+  ...NOTCHES.filter(([at]) => at !== 180).map(([at, half]) => {
     const [x, z] = round(at, RIM);
     const off = Math.abs(((at - 50 + 540) % 360) - 180);
     return S('rim-bridge', Math.round(x), Math.round(z), 0, { l: half * 2 + 5, w: 3 }, { pad: false, on: crest(off) });

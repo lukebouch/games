@@ -3,6 +3,7 @@ import { C, type Kit } from '../../../engine/kit.ts';
 import { word } from '../../../engine/pieces/parts.ts';
 import { choice, num } from '../../../engine/pieces/piece.ts';
 import { piece } from './piece.ts';
+import { pendant } from './supports.ts';
 
 const PLANK = '#c39a68';
 const PLANK2 = '#b0885a';
@@ -43,7 +44,7 @@ function link(
 
 /** An old tyre hung flat against a side that looks along x. */
 function tyre(k: Kit, x: number, y: number, z: number) {
-  for (let i = 0; i < 2; i++) k.deco(0.16, 0.62, 0.62, TYRE, x, y - 0.31, z, { rx: (i * Math.PI) / 4 });
+  for (let i = 0; i < 2; i++) k.deco(i ? 0.14 : 0.16, 0.62, 0.62, TYRE, x, y - 0.31, z, { rx: (i * Math.PI) / 4 });
   k.deco(0.18, 0.26, 0.26, PLANK2, x, y - 0.13, z);
 }
 
@@ -81,16 +82,21 @@ function dockDeck(k: Kit, { l, shore }: Dock) {
 }
 
 /** Piles down to the bottom in pairs, standing up over the deck with white tops and a rope from each to the next. */
-function piles(k: Kit, { l, shore }: Dock) {
-  const pairs = Math.max(2, Math.round(l / 4) + 1);
+function piles(k: Kit, { l, shore, end }: Dock) {
+  const pairs = Math.max(2, Math.round((l - 0.6) / 4) + 1);
+  const span = (l - 0.6) / (pairs - 1);
+  // Leave room between the piles for the rungs. Don't run ropes across either ladder.
+  const next = Math.max(shore + 2, end - 7.2);
+  const nearest = shore + 0.3 + Math.round((next - shore - 0.3) / span) * span;
+  const boarding = Math.abs(nearest - next) < 0.8 ? nearest - 0.8 : next;
   for (let i = 0; i < pairs; i++) {
-    const z = shore + 0.3 + (i * (l - 0.6)) / (pairs - 1);
+    const z = shore + 0.3 + i * span;
     for (const x of [-1.62, 1.62]) {
       k.off(0.3, PILE + 0.75, 0.3, POST, x, -PILE, z).c = POST;
       k.deco(0.36, 0.14, 0.36, WHITE, x, 0.72, z);
       k.deco(0.36, 0.08, 0.36, ROPE, x, 0.3, z);
-      if (i && !(i === pairs - 1)) {
-        const was = z - (l - 0.6) / (pairs - 1);
+      const was = z - span;
+      if (i && i !== pairs - 1 && (boarding < was || boarding > z)) {
         const mid = (z + was) / 2;
         if ((i + (x > 0 ? 1 : 0)) % 2) {
           link(k, [x, 0.6, was], [x, 0.34, mid], 0.05, ROPE);
@@ -100,12 +106,13 @@ function piles(k: Kit, { l, shore }: Dock) {
     }
     if (i % 2) link(k, [-1.55, -1.7, z], [1.55, -0.4, z], 0.12, POST);
   }
+  return boarding;
 }
 
 /** Two ladders down into the water, to climb out by, and tyres to come alongside. */
-function laddersAndTyres(k: Kit, { shore, end }: Dock) {
+function laddersAndTyres(k: Kit, { shore, end }: Dock, boarding: number) {
   for (const s of [-1, 1]) {
-    k.ladder(s * 1.5, end - 7.2 < shore + 1 ? shore + 1 : end - 7.2, -2.4, 0, s < 0 ? 'w' : 'e', WHITE);
+    k.ladder(s * 1.5, boarding, -2.4, 0, s < 0 ? 'w' : 'e', WHITE);
     for (const z of [end - 2.6, end - 5.4]) {
       if (z > shore + 0.6) tyre(k, s * 1.62, -0.12, z);
     }
@@ -140,12 +147,13 @@ function boatsArch(k: Kit, { shore }: Dock) {
   for (const y of [2.16, 2.88]) k.deco(3.06, 0.07, 0.16, WHITE, 0, y, shore + 0.7);
   k.off(0.7, 0.5, 0.5, BLUE, 1, 0, shore + 0.9);
   k.deco(0.74, 0.12, 0.54, WHITE, 1, 0.5, shore + 0.9);
+  for (const s of [-1, 1]) k.deco(0.05, 0.04, 0.05, TIN, 1 + s * 0.125, 0.62, shore + 0.9);
   k.deco(0.3, 0.05, 0.05, TIN, 1, 0.66, shore + 0.9);
   for (let i = 0; i < 3; i++)
     k.deco(0.44 - i * 0.05, 0.07, 0.44 - i * 0.05, ROPE, -1, i * 0.07, shore + 3.2, { ry: i * 0.5 });
-  k.deco(0.05, 1.5, 0.05, POST, 1.3, 0, shore + 2.3, { rz: 0.12 });
-  k.deco(0.05, 1.1, 0.05, POST, 1.3, 0, shore + 2.6, { rz: 0.1 });
-  k.deco(0.26, 0.5, 0.05, ORANGE, 1.2, 1.35, shore + 2.3, { rz: 0.12 });
+  k.deco(0.05, 1.5, 0.05, POST, 1.3, 0, shore + 1.3, { rz: 0.12 });
+  k.deco(0.05, 1.1, 0.05, POST, 1.3, 0, shore + 1.55, { rz: 0.1 });
+  k.deco(0.26, 0.5, 0.075, ORANGE, 1.2, 1.35, shore + 1.3, { rz: 0.12 });
 }
 
 /**
@@ -162,8 +170,8 @@ piece(
     const end = l / 2;
     const dock: Dock = { l, shore, end };
     dockDeck(k, dock);
-    piles(k, dock);
-    laddersAndTyres(k, dock);
+    const boarding = piles(k, dock);
+    laddersAndTyres(k, dock, boarding);
     lampAndFlag(k, dock, boats);
     boatsArch(k, dock);
     const kind = {
@@ -229,7 +237,7 @@ piece('Buildings', 'ground', 'Buggy shed', { c: choice('red', 'red', 'blue', 'gr
   // A bench with tools over it, a drum, a jack, tyres in a pile and one lamp.
   k.off(3, 0.85, 0.7, POST, -2.2, 0, -3.2);
   k.deco(3.1, 0.08, 0.76, PLANK, -2.2, 0.85, -3.2);
-  k.deco(2.6, 1, 0.05, '#d8c49a', -2.2, 1.35, -3.62);
+  k.deco(2.6, 1, 0.08, '#d8c49a', -2.2, 1.35, -3.62);
   [
     [-3.2, 0.5, METAL],
     [-2.8, 0.36, RED],
@@ -250,7 +258,7 @@ piece('Buildings', 'ground', 'Buggy shed', { c: choice('red', 'red', 'blue', 'gr
   for (let i = 0; i < 3; i++)
     k.deco(0.92, 0.22, 0.92, i & 1 ? '#20242c' : TYRE, 2.3, i * 0.3, -3.1, { ry: 0.4 + i * 0.5 });
   k.deco(0.4, 0.02, 0.4, YELLOW, 2.3, 0.9, -3.1);
-  k.lamp(0, H - 0.3, -0.6);
+  pendant(k, 0, H - 0.3, -0.6, 9, H + 1);
   k.mark('craft', 0, 0, 0, { is: 'buggy', yaw: Math.PI });
 });
 
@@ -274,7 +282,7 @@ piece(
     // A low wall behind, a striped awning on white posts, and flags along its front.
     k.off(7.8, 0.85, 0.24, paint, 0, 0, -2.7);
     k.deco(7.9, 0.1, 0.34, WHITE, 0, 0.85, -2.7);
-    k.deco(7.2, 0.6, 0.06, paint, 0, 0.78, -2.62, { hide: true });
+    k.deco(7.2, 0.74, 0.1, paint, 0, 0.94, -2.62);
     for (const s of [-1, 1]) {
       k.off(0.18, 2.9, 0.18, WHITE, s * 3.8, 0, -2.6);
       k.off(0.18, 2.6, 0.18, WHITE, s * 3.8, 0, 1.9);
@@ -330,7 +338,7 @@ piece('Landmarks', 'ground', 'Balloon field', {}, k => {
     [1.9, RED],
   ] as const) {
     for (let i = 0; i < 4; i++)
-      k.deco(r * 2 * 0.96, 0.02 + (7 - r) * 0.006, r * 0.8, c, 0, 0, 0, { ry: (i * Math.PI) / 4 });
+      k.deco(r * 2 * 0.96, 0.02 + (7 - r) * 0.012 - i * 0.0015, r * 0.8, c, 0, 0, 0, { ry: (i * Math.PI) / 4 });
   }
   // White stones round the edge, with gaps to walk in by, and pegs with a flag each.
   for (let i = 0; i < 24; i++) {
@@ -351,7 +359,7 @@ piece('Landmarks', 'ground', 'Balloon field', {}, k => {
   // A windsock, to see which way it will go, gas bottles and a basket for a picnic.
   k.off(0.12, 4, 0.12, WHITE, -5.6, 0, -3.4);
   for (let i = 0; i < 4; i++)
-    k.deco(0.42, 0.44 - i * 0.07, 0.44 - i * 0.07, i & 1 ? WHITE : ORANGE, -5.3 + i * 0.4, 3.6 - i * 0.05, -3.4, {
+    k.deco(0.42, 0.44 - i * 0.07, 0.44 - i * 0.07, i & 1 ? WHITE : ORANGE, -5.36 + i * 0.4, 3.6 - i * 0.05, -3.4, {
       breeze: 0.2 + i * 0.1,
     });
   for (let i = 0; i < 3; i++) {
@@ -377,7 +385,7 @@ piece('Getting about', 'ground', 'Stunt ramp', { w: num(5, 3, 8), h: num(2, 1, 4
   const at = (t: number) => [t * h, z1 - 0.5 - t * long] as const;
   for (let i = 0; i < 6; i++) {
     const [y, z] = at((i + 0.5) / 6);
-    k.deco(w, 0.14, len / 6 + 0.02, i & 1 ? WHITE : ORANGE, 0, y + 0.02, z + 0.5, { rx: slope });
+    k.deco(w, 0.14, len / 6, i & 1 ? WHITE : ORANGE, 0, y + 0.02, z + 0.5, { rx: slope });
   }
   // Chevrons up the middle, a red lip, trestles under it and tyres at the sides.
   for (let i = 0; i < 3; i++) {
@@ -390,7 +398,9 @@ piece('Getting about', 'ground', 'Stunt ramp', { w: num(5, 3, 8), h: num(2, 1, 4
     for (let i = 1; i <= Math.ceil(h); i++) {
       const t = i / Math.ceil(h);
       const [y, z] = at(t);
-      k.deco(0.14, y, 0.14, POST, s * (w / 2 - 0.1), 0, z + 0.6);
+      const x = s * (w / 2 - 0.1);
+      const foot = Math.min(0, k.surface(x, z + 0.6, 'point'));
+      k.deco(0.14, y - foot, 0.14, POST, x, foot, z + 0.6);
       if (i > 1) {
         const [a, b] = at((i - 1) / Math.ceil(h));
         link(k, [s * (w / 2 - 0.1), 0.1, b + 0.6], [s * (w / 2 - 0.1), Math.max(0.3, y - 0.2), z + 0.6], 0.08, POST);

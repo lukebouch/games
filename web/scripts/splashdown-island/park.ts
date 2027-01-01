@@ -3,6 +3,7 @@
 // into games/splashdown/parklife/stands.ts. Run it after changing the island.
 // Anything the island has grown over since is left out of a match (parklife/ground.ts), so forgetting to only costs a
 // rod or two.
+import { allSeasons, bareGround, clearCast, fitsKite, fitsSpring, fitsStall, offRoad } from './bare.ts';
 import { inTheWay } from '../../games/splashdown/railway/line.ts';
 import { writeFileSync } from 'node:fs';
 import { island } from '../../games/splashdown/island.ts';
@@ -33,34 +34,7 @@ const back = flood(nav, from, { back: true });
 type At = { x: number; y: number; z: number; yaw: number };
 const round = (n: number, k = 100) => Math.round(n * k) / k;
 const off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-/**
- * Leaves, flowers and the like, which nothing stops at but which would grow through whatever is put there, by the
- * metre.
- */
-const leaves = new Map<number, typeof w.boxes>();
-for (const q of w.boxes) {
-  if (q.deco && q.y1 - q.y0 > 0.25) {
-    for (let x = Math.floor(q.x0); x <= q.x1; x++) {
-      for (let z = Math.floor(q.z0); z <= q.z1; z++) {
-        const k = x * 4096 + z;
-        const l = leaves.get(k);
-        if (l) l.push(q);
-        else leaves.set(k, [q]);
-      }
-    }
-  }
-}
-const bare = (p: { x: number; y: number; z: number }, r: number) => {
-  for (let x = Math.floor(p.x - r); x <= p.x + r; x++) {
-    for (let z = Math.floor(p.z - r); z <= p.z + r; z++) {
-      for (const q of leaves.get(x * 4096 + z) ?? []) {
-        if (q.x1 > p.x - r && q.x0 < p.x + r && q.z1 > p.z - r && q.z0 < p.z + r && q.y1 > p.y + 0.15 && q.y0 < p.y + 2)
-          return false;
-      }
-    }
-  }
-  return true;
-};
+const bare = bareGround(w, allSeasons(w));
 const open = (p: { x: number; y: number; z: number }) => !cast(w, p.x, p.y + 1.8, p.z, 0, 1, 0, 30);
 /** Clear of where loot lies and drops land, and of chests and rides. */
 const free = (p: { x: number; z: number }, r: number) =>
@@ -79,7 +53,7 @@ for (let i = 0; i < size; i++) {
     Math.abs(nav.z(i) - Math.round(nav.z(i))) < 0.3
   ) {
     const p = { x: nav.x(i), y: round(nav.y(i)), z: nav.z(i) };
-    if (open(p) && !inTheWay(p.x, p.y, p.z, 1)) floors.push(p);
+    if (open(p) && !inTheWay(p.x, p.y, p.z, 1) && level(w, p, 0.65)) floors.push(p);
   }
 }
 /** The best of them, none within `apart` of another. */
@@ -106,6 +80,7 @@ const keep = <T extends At>(l: T[]) => {
 const NEAR = { sea: 34, deep: 34, marsh: 24, lake: 26, river: 30, pond: 20, hot: 20 } satisfies Record<Water, number>;
 const MANY = { sea: 7, deep: 6, marsh: 4, lake: 6, river: 7, pond: 2, hot: 1 } satisfies Record<Water, number>;
 type Rod = At & { water: Water; out: number };
+const clear = clearCast(w);
 const rods: Record<string, { at: Rod; k: number }[]> = {};
 for (const p of floors) {
   for (let i = 0; i < 16; i++) {
@@ -113,7 +88,7 @@ for (const p of floors) {
     for (const out of [7, 5.5, 4.2]) {
       const at = { ...p, yaw, out };
       const f = floats(w, at);
-      if (!f || !castable(w, at) || !free(p, 2)) continue;
+      if (!f || !castable(w, at) || !free(p, 2) || !clear(at, f)) continue;
       const pier = p.y - groundAt(w, p.x, p.z) > 0.4;
       // Room behind them for the camera, to either side as well.
       const cramped = [0, 0.45, -0.45, 0.9, -0.9].filter(a =>
@@ -210,7 +185,7 @@ const LIT = LEVEL.pieces.filter(p => p.piece === 'campfire');
 const flat = (r: number, most: number) =>
   floors.filter(
     p =>
-      Math.round(p.x) % 1 === 0 &&
+      offRoad(w, p, r) &&
       level(w, p, r) &&
       level(w, p, r - 0.6) &&
       bare(p, r) &&
@@ -219,7 +194,7 @@ const flat = (r: number, most: number) =>
   );
 const jitter = (p: { x: number; z: number }) => Math.sin(p.x * 12.9 + p.z * 78.2);
 const turned = (p: { x: number; z: number }) => round(Math.sin(p.x * 7.7 + p.z * 31.3) * 3);
-const around = flat(2.2, 2.8).filter(p => p.y - groundAt(w, p.x, p.z) < 0.1);
+const around = flat(2.2, 2.8);
 const FIRES = keep(
   choose(
     around
@@ -231,19 +206,26 @@ const FIRES = keep(
         };
       })
       .filter(q => q.k > -9),
-    34,
+    30,
     12,
   ),
 );
-const pools = flat(2.6, 3.4).filter(p => p.y - groundAt(w, p.x, p.z) < 0.1);
+const pools = flat(2.6, 3.4).filter(p => fitsSpring(w, p));
 const basin = place('Geyser Basin');
 const inBasin = pools.filter(p => off(p, basin) < basin.r + 6);
 const hills = pools.filter(p =>
   ['Thunder Peaks', 'Granite Valley', 'Giant Grove', 'Fern Gorge'].some(n => off(p, place(n)) < place(n).r + 14),
 );
 const score = (p: { x: number; y: number; z: number }) => ({ at: { ...p, yaw: turned(p) }, k: jitter(p) });
-const SPRINGS = keep([...choose(inBasin.map(score), 14, 5), ...choose(hills.map(score), 45, 5)]);
-const shop = flat(1.7, 2.2);
+// Where the roads leave too little level ground in the passes, continue along the high ground to the east.
+const high = choose(hills.map(score), 45, 5);
+const ridge = pools.filter(p => p.y >= 9 && p.z < -45);
+const SPRINGS = keep([
+  ...choose(inBasin.map(score), 14, 5),
+  ...high,
+  ...choose(ridge.map(score), 45, 5 - high.length, high),
+]);
+const shop = flat(1.7, 2.2).filter(p => fitsStall(w, bare, p));
 const STALLS = keep(
   [
     'Boardwalk Park',
@@ -270,6 +252,7 @@ const STALLS = keep(
   }),
 );
 const windy = flat(1.4, 2.4).filter(p => {
+  if (!fitsKite(w, bare, p)) return false;
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4;
     if (cast(w, p.x, p.y + 1.6, p.z, Math.cos(a) * 0.86, 0.51, Math.sin(a) * 0.86, 40)) return false;

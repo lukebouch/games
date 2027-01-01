@@ -57,6 +57,8 @@
   bottom: 0.5rem;
   translate: -50% 0;
   padding: 1.2rem 2rem 1.4rem;
+  max-height: calc(100% - var(--over-top, 0px) - 8rem);
+  overflow: auto;
 }
 [data-game='night-shift'] #end h2 {
   font-size: 1.9rem;
@@ -124,7 +126,7 @@
 [data-phase='ended'] .ns-card {
   top: calc(var(--over-top, 0px) + 0.5rem);
   translate: -50% 0;
-  max-height: calc(100% - var(--over-top, 0px) - 15.5rem);
+
   padding: 0.9rem 1.6rem;
 }
 [data-phase='ended'] .ns-report b {
@@ -134,12 +136,22 @@
   width: min(94%, 46rem);
   max-width: none;
   font-size: 0.92rem;
-  columns: 2;
-  column-gap: 1.5rem;
+  max-height: calc(100% - var(--over-top, 0px) - var(--over-end, 0px) - 2rem);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  column-gap: 1rem;
 }
 [data-game='night-shift'][data-phase='ended'] .ns-report table {
   margin: 0;
-  break-inside: avoid;
+  align-self: start;
+  & th {
+    white-space: normal;
+  }
+  & td {
+    padding-right: 0;
+  }
 }
 
 /* ---- touch ---- Thumbs get the space beside the museum, or under it when upright, so they never cover anyone hiding there. */
@@ -227,8 +239,10 @@
   }
   & .ns-card {
     padding: 0.8rem 1.1rem;
-    max-height: calc(100% - var(--over-top));
     font-size: 0.9rem;
+  }
+  &:not([data-phase='ended']) .ns-card {
+    max-height: calc(100% - var(--over-top));
   }
   & .ns-card b {
     font-size: 1.4rem;
@@ -317,11 +331,6 @@
     & .ns-act {
       min-height: 3.4rem;
     }
-    &[data-phase='ended'] .ns-report {
-      max-height: 52%;
-      padding: 0.4rem 0.8rem;
-      font-size: 0.72rem;
-    }
     & #end {
       padding: 0.6rem 1.4rem;
     }
@@ -331,8 +340,66 @@
     }
   }
 }
-@media (max-width: 560px) {
-  [data-game='night-shift'][data-phase='ended'] .ns-report {
-    columns: 1;
+@media (max-width: 680px), (max-height: 500px) {
+  [data-game='night-shift'][data-phase='ended'] {
+    & .ns-report {
+      grid-template-columns: minmax(0, 1fr);
+      font-size: 0.85rem;
+      padding: 0.6rem 0.75rem;
+      & th {
+        padding-right: 0.4rem;
+      }
+      & td,
+      & th {
+        padding-block: 0.12rem;
+      }
+    }
+    & #end {
+      padding: 0.65rem 0.8rem;
+    }
+    & #end h2 {
+      font-size: 1.35rem;
+      margin-bottom: 0.5rem;
+    }
+    & #endbtns {
+      gap: 0.4rem;
+    }
+    & #endbtns button {
+      font-size: 0.96rem;
+      min-height: 2.7rem;
+      padding: 0.35rem 0.55rem;
+    }
+    & #endjournal {
+      margin-top: 0.45rem;
+    }
+    & #endjournal button {
+      font-size: 0.92rem;
+    }
+  }
+}
+/* On short screens the list and the rematch choices can each use the full height. */
+@media (min-width: 520px) and (max-height: 500px) {
+  [data-game='night-shift'][data-phase='ended'] {
+    & .ns-report,
+    & #end {
+      top: calc(var(--over-top, 0px) + 0.7rem);
+      bottom: auto;
+      max-height: calc(100% - var(--over-top, 0px) - 1.4rem);
+      translate: none;
+    }
+    & .ns-report {
+      left: 0.7rem;
+      width: calc(56% - 1.2rem);
+      padding: 0.42rem 0.65rem;
+      font-size: clamp(0.75rem, 2vw, 0.92rem);
+    }
+    & #end {
+      left: auto;
+      right: 0.7rem;
+      width: calc(44% - 1.2rem);
+    }
+    & #endbtns {
+      grid-template-columns: 1fr;
+    }
   }
 }

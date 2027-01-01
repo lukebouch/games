@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Walker, buildNav, check, nodeAt, path, pathSteps, problems, scratch } from '../../engine/nav.ts';
+import { Walker, buildNav, check, nodeAt, path, pathSteps, problems, scratch, type Nav } from '../../engine/nav.ts';
 import { newBody, step } from './physics.ts';
 import { CROUCH, IDLE, JUMP } from './protocol.ts';
 import { Kit, win } from '../../engine/kit.ts';
@@ -17,6 +17,9 @@ const make = (f: (k: Kit) => void): World => {
   f(k);
   return k.done();
 };
+/** Where the ways out of a node go, in order. */
+const waysOut = (n: Nav, node: number) =>
+  Array.from({ length: n.end(node) - n.first(node) }, (_, e) => n.to(n.columnOf(node), n.first(node) + e));
 
 test('everything in the test yard can be walked to and left again', () => {
   const r = check(testYard());
@@ -112,14 +115,13 @@ test('a step up past the corner of a drop is gone round square, not across the d
     }
     assert.ok(feet.arrived && least > 1.9, `from ${a} to ${b}: down to ${least}`);
   }
-  const one = (i: number) => Array.from({ length: n.first[i + 1] - n.first[i] }, (_, e) => n.to[n.first[i] + e]);
-  for (let i = 0; i < n.x.length; i++) {
-    if (n.x[i] > 0.2 && Math.abs(n.y[i] - 2) < 0.01) {
-      for (const q of one(i)) {
-        if (Math.abs(n.y[q] - 2.55) < 0.01)
+  for (let i = 0; i < n.count; i++) {
+    if (n.x(i) > 0.2 && Math.abs(n.y(i) - 2) < 0.01) {
+      for (const q of waysOut(n, i)) {
+        if (Math.abs(n.y(q) - 2.55) < 0.01)
           assert.ok(
-            n.x[i] === n.x[q] || n.z[i] === n.z[q] || (n.z[q] < 0.3 && n.z[i] < 0.3),
-            `${n.x[i]},${n.z[i]} to ${n.x[q]},${n.z[q]}`,
+            n.x(i) === n.x(q) || n.z(i) === n.z(q) || (n.z(q) < 0.3 && n.z(i) < 0.3),
+            `${n.x(i)},${n.z(i)} to ${n.x(q)},${n.z(q)}`,
           );
       }
     }
@@ -174,11 +176,11 @@ test('a walker gets anywhere in the yard with real physics, up stairs and ladder
   ];
   let seed = 11;
   const rnd = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
-  const up = [...nav.x.keys()].filter(i => !nav.off[i] && (nav.y[i] > 2 || nav.y[i] < -1 || nav.low[i]));
+  const up = [...nav.off.keys()].filter(i => !nav.off[i] && (nav.y(i) > 2 || nav.y(i) < -1 || nav.low[i]));
   const nodes = [...spots.map(p => nodeAt(nav, ...p)), ...Array.from({ length: 80 }, () => up[rnd(up.length)])];
   for (const [i, to] of nodes.entries()) {
-    const name = `${i}: ${nav.x[to]}, ${nav.y[to]}, ${nav.z[to]}`;
-    if (i < spots.length) assert.ok(Math.abs(nav.y[to] - spots[i][1]) < 0.3, name);
+    const name = `${i}: ${nav.x(to)}, ${nav.y(to)}, ${nav.z(to)}`;
+    if (i < spots.length) assert.ok(Math.abs(nav.y(to) - spots[i][1]) < 0.3, name);
     assert.ok(walker.goTo(b, to), `no way to ${name}`);
     for (let t = 0; t < 3600 && !walker.arrived; t++) step(w, b, walker.control(b));
     assert.ok(walker.arrived, `stuck at ${b.x}, ${b.y}, ${b.z} going to ${name}`);
@@ -285,7 +287,7 @@ test('one space for searches does for search after search, and a search that loo
   const s = scratch(n);
   let seed = 5;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const any = () => Math.floor(rnd() * n.x.length);
+  const any = () => Math.floor(rnd() * n.count);
   for (let i = 0; i < 30; i++) {
     const a = any();
     const b = any();
@@ -297,20 +299,19 @@ test('one space for searches does for search after search, and a search that loo
   assert.equal(finish(pathSteps(n, a, b, s, -1, 50)), null);
 });
 
-test('a lift with many stops keeps every link when the navigation buffers grow', () => {
+test('a lift with many stops keeps every way, in order', () => {
   const stops = Array.from({ length: 12 }, (_, i) => 3 * i);
   const n = buildNav(
     make(k => k.lift(-12, -12, 12, 12, stops)),
     2,
   );
-  assert.ok(n.to.length > 8 * n.x.length);
-  for (const links of [n.to, n.kind, n.cost, n.via, n.duck]) assert.equal(links.length, n.first[n.x.length]);
-  for (const i of [0, n.x.length - 1]) {
-    const targets = n.to.subarray(n.first[i], n.first[i + 1]);
-    const floors = [...targets].filter(j => n.x[j] === n.x[i] && n.z[j] === n.z[i]).map(j => n.y[j]);
+  for (const i of [0, n.count - 1]) {
+    const targets = waysOut(n, i);
+    assert.ok(targets.length > 8);
+    const floors = targets.filter(j => n.x(j) === n.x(i) && n.z(j) === n.z(i)).map(j => n.y(j));
     assert.deepEqual(
       floors,
-      stops.filter(y => y !== n.y[i]),
+      stops.filter(y => y !== n.y(i)),
     );
   }
 });

@@ -51,18 +51,18 @@ type Meant = { dig: Cache } | { clue: Clue };
 const spotOf = (m: Meant): Spot => ('dig' in m ? m.dig.view.cross : m.clue);
 
 /**
- * `about` is whatever else has been put about for this match and how much room it takes. `real` is the island as it was
+ * Takes a step for each clue. `about` is whatever else has been put about for this match and how much room it takes. `real` is the island as it was
  * built, or null anywhere that isn't it, where there are no hunts. `only` is for a test that wants clues of these
  * sorts.
  */
-export function hunt(
+export function* hunt(
   host: Host,
   real: World | null,
   about: readonly Taken[] = [],
   locals: Locals = null,
   only?: readonly number[],
-): Hunting {
-  return real ? new Hunt(host, real, about, locals, only) : NO_HUNT;
+): Generator<void, Hunting> {
+  return real ? yield* Hunt.dealt(host, real, about, locals, only) : NO_HUNT;
 }
 const NO_HUNT: Hunting = {
   is: 'hunt',
@@ -88,7 +88,7 @@ class Hunt implements Hunting {
   private readonly buried: Caches;
   private readonly sketches: Sketches;
   private readonly digging: Digging;
-  private readonly robots: HuntingRobots;
+  private robots!: HuntingRobots;
   private due: { at: number; act(): void }[] = [];
   /** When the great wave last came over the land, or -1, and where it has been that a bottle could lie. */
   private soakedAt = -1;
@@ -96,7 +96,27 @@ class Hunt implements Hunting {
   /** The clue in the way of the ball last asked about, or -1. */
   private struck = -1;
 
-  constructor(host: Host, real: World, about: readonly Taken[], locals: Locals, only?: readonly number[]) {
+  static *dealt(
+    host: Host,
+    real: World,
+    about: readonly Taken[],
+    locals: Locals,
+    only?: readonly number[],
+  ): Generator<void, Hunt> {
+    const it = new Hunt(host, real, about, locals);
+    yield* it.deal(only);
+    // The last of them to roll the dice.
+    it.robots = new HuntingRobots({
+      host,
+      rnd: it.rnd,
+      clues: it.lying,
+      sketches: it.sketches,
+      digging: it.digging,
+      floor: it.floor,
+    });
+    return it;
+  }
+  private constructor(host: Host, real: World, about: readonly Taken[], locals: Locals) {
     this.host = host;
     this.real = real;
     this.locals = locals;
@@ -106,12 +126,11 @@ class Hunt implements Hunting {
     let ids = 0;
     const nextId = () => ++ids;
     const ready = () => this.buried.plenty || scoutHunt(real, 0);
-    const floor = (x: number, y: number, z: number) =>
-      cast(host.world, x, y + 0.4, z, 0, -1, 0, 6)?.y ?? groundAt(host.world, x, z);
+    const { floor } = this;
     const clues = (this.lying = new Clues(host, nextId, floor));
     const caches = (this.buried = new Caches(host, real, this.land, about, rnd, nextId));
     const sketches = (this.sketches = new Sketches(host, clues, caches, ready, floor));
-    const digging = (this.digging = new Digging({
+    this.digging = new Digging({
       host,
       rnd,
       clues,
@@ -121,19 +140,20 @@ class Hunt implements Hunting {
       floor,
       later: (seconds, act) => this.later(seconds, act),
       dugUp: p => this.robots.forget(p.id),
-    }));
-    this.deal(only);
-    this.robots = new HuntingRobots({ host, rnd, clues, sketches, digging, floor });
+    });
     this.clues = clues.all;
     this.caches = caches.all;
   }
 
   // ---- Where they are this match
-  private deal(only?: readonly number[]) {
+  private readonly floor = (x: number, y: number, z: number) =>
+    cast(this.host.world, x, y + 0.4, z, 0, -1, 0, 6)?.y ?? groundAt(this.host.world, x, z);
+  private *deal(only?: readonly number[]): Generator<void> {
     const { rnd } = this;
     const sorts =
       only ?? shuffle([BOTTLE, PINNED, CRAB, KEPT], rnd).slice(0, FEWEST + Math.floor(rnd() * (MOST - FEWEST + 1)));
     for (const how of sorts) {
+      yield;
       const at = this.placeFor(how);
       if (at) this.lying.add(how, at);
     }

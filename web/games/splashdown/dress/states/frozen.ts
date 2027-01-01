@@ -24,6 +24,9 @@ import {
   type P3,
 } from '../../visitors/models/parts.ts';
 import { chance, type Chance, type Ground, type State } from '../state.ts';
+import { castTo } from '../../parklife/ground.ts';
+import { RODS } from '../../parklife/stands.ts';
+import { LAKE } from '../../places.ts';
 import { scrape, waltz } from '../sounds.ts';
 
 /**
@@ -31,15 +34,6 @@ import { scrape, waltz } from '../sounds.ts';
  * clear of the river that runs in and the falls it leaves by.
  */
 const ICE_TOP = 9.4;
-const LAKE: readonly Rect[] = [
-  [-163, -51, -136, 26],
-  [-136, -52, -133, 25],
-  [-133, -53, -131, 25],
-  [-131, -57, -48, 24],
-  [-48, -25, -40, 7],
-  [-40, -16, -38, 5],
-  [-38, -13, -36, 2],
-];
 const SNOW = '#f1f6fb';
 const DRIFT = '#dce9f3';
 const PALE = '#b4d8ea';
@@ -63,12 +57,10 @@ const inRink = (x: number, z: number, more = 0) => {
 const POOL = [-112, 4] as const;
 const HOLES: readonly Rect[] = [
   [-114, 2, -110, 6],
-  [-77, -1, -74, 2],
-  [-141, -2, -139, 0],
-  [-66, -23, -64, -21],
-  [-94, -47, -91, -44],
-  [-99, -25, -97, -23],
-  [-43, -5, -40, -2],
+  ...RODS.filter(r => r[4] === 'lake').map(([x, , z, yaw, , out]): Rect => {
+    const f = castTo({ x, z, yaw, out });
+    return [Math.floor(f.x - 1), Math.floor(f.z - 1), Math.ceil(f.x + 1), Math.ceil(f.z + 1)];
+  }),
 ];
 const BISON: P3 = [-88, ICE_TOP, -30];
 const COCOA: P3 = [-50.5, ICE_TOP, -5];
@@ -582,7 +574,7 @@ function drifts(k: Kit) {
     [-110, 12, 3.6, 'x'],
     [-151, -12, 4.2, 'z'],
     [-76, -27, 4.2, 1],
-    [-48.5, 6.5, 3.4, -1],
+    [-52, 4, 3.4, -1],
     [-128, 1, 4, 1],
     [-96, 9, 3.8, 'x'],
     [-122, -12, 3.6, 'z'],

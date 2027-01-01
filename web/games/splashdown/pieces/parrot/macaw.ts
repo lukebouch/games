@@ -3,6 +3,7 @@
 import { type Kit } from '../../../../engine/kit.ts';
 import { both } from '../../../../engine/pieces/parts.ts';
 import { piece } from '../piece.ts';
+import { pendant } from '../supports.ts';
 import { hash, lerp, sculpt, smooth, spiral, table, TAU } from './sculpt.ts';
 
 const RED = ['#dd4632', '#cf3d2c'];
@@ -50,7 +51,7 @@ function hollow(x: number, y: number, z: number) {
   if (y > 31 && y < 33 && Math.abs(x + 4.5) < 1.3) return true;
   if (y > 29 && y < 32 && Math.abs(z) < 1.6 && x > -12.8) return true;
   // The ladders.
-  if (y > 0 && y < 14 && Math.abs(x - 3.5) < 1 && Math.abs(z + 3) < 1) return true;
+  if (y > 0 && y < 14 && Math.abs(x - 3) < 1 && Math.abs(z + 3) < 1) return true;
   return y > 34 && x > -2 && x < 0 && Math.abs(z - 2) < 1;
 }
 /** The blade of a wing: how far down it from the shoulder, 0 to 1, or nothing off it. */
@@ -153,7 +154,7 @@ piece('Landmarks', 'ground', 'Macaw rock', {}, k => {
   // The balcony on its nape.
   k.box(4, 0.5, 4, STUMP[2], 5.4, 29, 0);
   for (const s of both) k.off(4, 0.8, 0.25, GOLD[0], 5.4, 29.5, s * 1.9);
-  k.ladder(4.5, -3, 0, 13, 'w', IVORY);
+  k.ladder(4, -3, 0, 13, 'w', IVORY);
   k.ladder(-1, 3, 29.5, 42, 'n', IVORY);
 
   // Feathers over its breast, the light in its eyes, and what has grown on it.
@@ -162,9 +163,9 @@ piece('Landmarks', 'ground', 'Macaw rock', {}, k => {
     const [mid, long, wide] = FIGURE(y);
     for (let i = -3; i <= 3; i++) {
       const a = Math.PI + (i + (row % 2) * 0.5) * 0.24;
-      const x = mid + Math.cos(a) * long * 1.02;
-      const z = Math.sin(a) * wide * 1.02;
-      k.deco(0.5, 1.7, 1.5, row % 2 ? '#e85a3f' : '#f06a45', x, y, z, { ry: -a, rz: 0.16 });
+      const x = mid + Math.cos(a) * long;
+      const z = Math.sin(a) * wide;
+      k.deco(0.92, 1.7, 1.5, row % 2 ? '#e85a3f' : '#f06a45', x, y, z, { ry: -a, rz: 0.16 });
     }
   }
   for (const s of both) {
@@ -181,7 +182,7 @@ piece('Landmarks', 'ground', 'Macaw rock', {}, k => {
     const [mid, long, wide] = FIGURE(y);
     if (Math.abs(Math.cos(a)) > 0.93) continue;
     const l = 1 + 2.4 * hash(i, 3, 9);
-    k.deco(0.6, l, 0.6, MOSS[i % 3], mid + Math.cos(a) * long * 1.05, y - l / 2, Math.sin(a) * (wide * 1.05 + 1), {
+    k.deco(0.6, l, 0.6, MOSS[i % 3], mid + Math.cos(a) * long, y - l / 2, Math.sin(a) * (wide + 0.1), {
       breeze: 0.06,
     });
   }
@@ -191,7 +192,7 @@ piece('Landmarks', 'ground', 'Macaw rock', {}, k => {
   k.crate(0.6, 0.8, 1.5, 13);
   k.crate(-0.8, -0.6, 1.1, 13);
   k.crate(-4.6, 2.4, 1.1, 29.5);
-  k.lamp(0, 4.2, 0, 6);
-  k.lamp(0, 23.6, 0, 9);
-  k.lamp(-3, 35.1, 0, 7);
+  pendant(k, 0, 4.2, 0, 6, 5);
+  pendant(k, 0, 23.6, 0, 9, 29);
+  pendant(k, -3, 35.1, 0, 7, 36);
 });

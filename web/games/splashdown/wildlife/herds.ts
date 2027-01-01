@@ -54,9 +54,11 @@ export class Herds extends Wild {
   /** Whether the great wave is on its way. */
   private wave = false;
 
-  constructor(host: Host, only?: readonly string[]) {
-    super(host);
-    populate(this, only);
+  /** Those of a match, each herd in its home. `only` names the only kinds there may be. */
+  static *settled(host: Host, only?: readonly string[]): Generator<void, Herds> {
+    const w = new Herds(host);
+    yield* populate(w, only);
+    return w;
   }
 
   tick() {

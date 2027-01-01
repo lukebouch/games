@@ -90,8 +90,10 @@ export const makers: Record<string, Maker> = {
     const foot = attribute('foot', 'float');
     const reach = reference('value', 'float', r.far as object);
     const up = at.y.sub(foot).max(0);
-    const stands = smoothstep(reach.mul(0.72), reach, at.xz.sub(cameraPosition.xz).length()).oneMinus();
-    t.positionNode = inWind(vec3(at.x, foot.add(up.mul(stands)), at.z), up.mul(1.6).min(1).oneMinus());
+    const fade = smoothstep(reach.mul(0.72), reach, at.xz.sub(cameraPosition.xz).length());
+    const y = mix(at.y, foot.sub(0.04), fade);
+    t.positionNode = inWind(vec3(at.x, y, at.z), up.mul(1.6).min(1).oneMinus());
+    t.maskNode = positionWorld.xz.sub(cameraPosition.xz).length().lessThan(reach);
     return t;
   },
   // Feather a single instanced footprint, strongest just under the feet.

@@ -137,6 +137,186 @@ test('a call in the room goes on through games, dropped connections and people c
   for (const g of [a, b]) await hears(g, 1);
 });
 
+/** Packets of sound sent so far, to everyone they are connected to. */
+const sent = (g: Guest) =>
+  g.page.evaluate(async () => {
+    let n = 0;
+    for (const p of (window as any).pcs as RTCPeerConnection[])
+      if (p.connectionState === 'connected')
+        for (const s of (await p.getStats()).values()) if (s.type === 'outbound-rtp') n += s.packetsSent;
+    return n;
+  });
+/** Over a second and a half. */
+async function sending(g: Guest) {
+  const before = await sent(g);
+  await g.page.waitForTimeout(1500);
+  return (await sent(g)) - before;
+}
+/** How long sound waits in their browser before it is played, in seconds, over a second and a half. */
+async function late(g: Guest) {
+  const waited = () =>
+    g.page.evaluate(async () => {
+      const [p] = ((window as any).pcs as RTCPeerConnection[]).filter(c => c.connectionState === 'connected');
+      for (const s of (await p.getStats()).values())
+        if (s.type === 'inbound-rtp') return [s.jitterBufferDelay, s.jitterBufferEmittedCount] as [number, number];
+      throw new Error('nothing arrives');
+    });
+  const [delay, played] = await waited();
+  await g.page.waitForTimeout(1500);
+  const [then, more] = await waited();
+  return (then - delay) / (more - played);
+}
+/** What their page tells the server of how it hears the only other person: whether sound arrives, and how much is lost. */
+function linked(g: Guest) {
+  const said: { arriving: number; lost: number }[] = [];
+  g.page.on('websocket', ws =>
+    ws.on('framesent', f => {
+      const m = JSON.parse(String(f.payload));
+      if (m.t === 'voice') for (const l of m.links) if (l[1] === 1) said.push({ arriving: l[5], lost: l[4] });
+    }),
+  );
+  return said;
+}
+
+test('muted, nothing is sent, and unmuted, they are heard, also after a reload, a dropped connection or quick presses', async ({
+  visit,
+}) => {
+  const a = await visit('Ann');
+  const b = await visit('Bea');
+  for (const g of [a, b]) await listenIn(g);
+  const reports = linked(a);
+  const code = await create(a);
+  await join(b, code);
+  await a.page.locator('#call').click();
+  await letIn(a, b);
+  for (const g of [a, b]) await hears(g, 1);
+  expect(await sending(b)).toBeGreaterThan(5);
+
+  const mic = b.page.locator('#mic');
+  const muted = (g: Guest) => expect(g.page.locator('#mic')).toHaveAttribute('aria-pressed', 'true');
+  await mic.click();
+  await muted(b);
+  await expect.poll(() => sending(b)).toBe(0);
+  // It goes on for long enough to be reported, and isn't taken for a broken call.
+  const from = reports.length;
+  await expect.poll(() => reports.length, { timeout: 30_000 }).toBeGreaterThan(from + 1);
+  await mic.click();
+  await hears(a, 1);
+  // Chrome plays what follows a gap a second late when it is made by taking the microphone out.
+  expect(await late(a)).toBeLessThan(0.5);
+  const back = reports.length;
+  await expect.poll(() => reports.length, { timeout: 30_000 }).toBeGreaterThan(back + 1);
+  expect(reports.slice(from)).toEqual(reports.slice(from).map(() => ({ arriving: 1, lost: 0 })));
+
+  for (let i = 0; i < 6; i++) await mic.click();
+  await hears(a, 1);
+  for (let i = 0; i < 5; i++) await mic.click();
+  await muted(b);
+  await expect.poll(() => sending(b)).toBe(0);
+  await expect(speaking(a, b)).toHaveCount(0);
+
+  const { sock } = b;
+  await b.page.evaluate(() => (window as any).dropAll());
+  await told(b, () => b.sock !== sock, 'back');
+  await expect(a.page.locator(`#seats [data-who="${b.id}"] .talk`)).toHaveClass(/muted/);
+  await expect.poll(() => sending(b)).toBe(0);
+  await hears(b, 1);
+  await mic.click();
+  await hears(a, 1);
+  await mic.click();
+  await b.page.reload();
+  await join(b, code);
+  await muted(b);
+  await hears(b, 1);
+  await expect.poll(() => sending(b)).toBe(0);
+  await mic.click();
+  await hears(a, 1);
+  expect(await sending(a)).toBeGreaterThan(5);
+});
+
+test('with the microphone open in a quiet room only a few packets are sent, and it isn’t taken for a broken call', async ({
+  visit,
+}) => {
+  const a = await visit('Ann');
+  const b = await visit('Bea');
+  for (const g of [a, b]) await listenIn(g);
+  await b.page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const to = ctx.createMediaStreamDestination();
+      // A quiet room is faint noise. A steady tone, however faint, is sent as sound.
+      const room = ctx.createBufferSource();
+      room.buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const noise = room.buffer.getChannelData(0);
+      for (let i = 0; i < noise.length; i++) noise[i] = (Math.random() - 0.5) * 0.001;
+      room.loop = true;
+      room.connect(to);
+      room.start();
+      const voice = ctx.createOscillator();
+      const loud = ctx.createGain();
+      loud.gain.value = 0.3;
+      voice.connect(loud).connect(to);
+      voice.start();
+      (window as any).talks = (on: boolean) => {
+        loud.gain.value = on ? 0.3 : 0;
+      };
+      return to.stream;
+    };
+  });
+  const reports = linked(a);
+  await join(b, await create(a));
+  await a.page.locator('#call').click();
+  await letIn(a, b);
+  await hears(b, 1);
+  // Quiet is told by how loud they talk, so first they have to have talked.
+  await expect(speaking(a, b)).toHaveCount(1);
+  await b.page.evaluate(() => (window as any).talks(false));
+  await expect.poll(() => sending(b)).toBeLessThan(15);
+  const from = reports.length;
+  await expect.poll(() => reports.length, { timeout: 30_000 }).toBeGreaterThan(from + 2);
+  expect(reports.slice(from)).toEqual(reports.slice(from).map(() => ({ arriving: 1, lost: 0 })));
+  await expect(speaking(a, b)).toHaveCount(0);
+  await b.page.evaluate(() => (window as any).talks(true));
+  await expect(speaking(a, b)).toHaveCount(1);
+  expect(await sending(b)).toBeGreaterThan(60);
+});
+
+test('in a browser that refuses to send less, the call works as it did, and nobody muted is heard', async ({
+  visit,
+}) => {
+  const a = await visit('Ann');
+  const b = await visit('Bea');
+  for (const g of [a, b]) await listenIn(g);
+  await b.page.addInitScript(() => {
+    const w = window as any;
+    w.refused = [];
+    const agree = RTCPeerConnection.prototype.setRemoteDescription as any;
+    RTCPeerConnection.prototype.setRemoteDescription = async function (this: RTCPeerConnection, d: any) {
+      if (d.sdp.includes('usedtx')) {
+        w.refused.push('dtx');
+        throw new DOMException('', 'OperationError');
+      }
+      return agree.call(this, d);
+    } as any;
+    RTCRtpSender.prototype.setParameters = async () => {
+      w.refused.push('stop');
+      throw new DOMException('', 'InvalidModificationError');
+    };
+  });
+  await join(b, await create(a));
+  await a.page.locator('#call').click();
+  await letIn(a, b);
+  for (const g of [a, b]) await hears(g, 1);
+  await b.page.locator('#mic').click();
+  await expect.poll(() => b.page.evaluate(() => (window as any).refused)).toEqual(['dtx', 'stop']);
+  expect(await sending(b)).toBeGreaterThan(60);
+  const heard = await hearing(a);
+  await a.page.waitForTimeout(1500);
+  expect((await hearing(a))[0] - heard[0]).toBeLessThan(0.01);
+  await b.page.locator('#mic').click();
+  await hears(a, 1);
+});
+
 const output = (g: Guest) =>
   g.page.evaluate(async () => {
     // The newest mixed voice, and whether each person's own <audio> is muted. Chrome's own count of sound received

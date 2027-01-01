@@ -1,0 +1,34 @@
+import { create, endMatch, expect, join, pick, settings, start, test, told } from './kit.ts';
+
+test('drawing and reacting leave the clue in place until the answer appears', async ({ visit }) => {
+  const artist = await visit('Sara');
+  const player = await visit('Victor');
+  await join(player, await create(artist));
+  await pick(artist, 'Doodle Dash');
+  await settings(artist);
+  const rules = artist.page.locator('#settings');
+  await rules.getByLabel('Robots').selectOption('0');
+  await rules.getByLabel('Hints').selectOption('0');
+  await start(artist, [artist, player]);
+  await artist.page.locator('.dd-choice-btn').first().click();
+  const clue = player.page.locator('.dd-blank').first();
+  await expect(clue).toBeVisible();
+  const blank = await clue.elementHandle();
+  await artist.page.locator('.dd-canvas').click();
+  await told(player, g => g.last?.view.draw.length, 'the mark arrived');
+  const like = player.page.getByTitle('Like this drawing', { exact: true });
+  await like.click();
+  await expect(like).toHaveClass(/active/);
+  expect(await blank.evaluate(el => el.isConnected)).toBe(true);
+  const word = artist.last!.own.word;
+  const chat = player.page.locator('.dd-input');
+  await chat.fill(word);
+  await chat.press('Enter');
+  await expect(player.page.locator('.dd-reveal-word')).toHaveText(word);
+  expect(await blank.evaluate(el => el.isConnected)).toBe(false);
+  const row = await player.page.locator('.dd-reveal li').first().elementHandle();
+  const views = player.views;
+  await told(player, g => g.views >= views + 4, 'clock advances on the reveal');
+  expect(await row.evaluate(el => el.isConnected)).toBe(true);
+  await endMatch(artist);
+});

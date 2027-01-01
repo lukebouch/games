@@ -113,7 +113,7 @@ piece(
         const [x, z] = [1.5 * Math.cos(a), 1.3 * Math.sin(a)];
         const c = pick(GLASS, r(i, 3));
         k.off(s, s * 0.7, s * 0.7, c, x, k.surface(x, z, 'point') + s * 0.15, z, { glow: true });
-        k.off(s * 0.7, s, s * 0.7, c, x, k.surface(x, z, 'point'), z, { glow: true });
+        k.footing(s * 0.7, s, s * 0.7, c, x, k.surface(x, z, 'point'), z, { glow: true });
         k.off(s * 0.7, s * 0.7, s, c, x, k.surface(x, z, 'point') + s * 0.15, z, { glow: true });
       }
       k.lamps.push({ x: 0, y: 2, z: 0, i: 5, night: true, halo: '#ffc83d' });
@@ -125,15 +125,18 @@ piece(
 piece('Buildings', 'ground', 'Glass hall', {}, k => {
   const [w, d] = [16, 9];
   k.deco(w - 0.8, 0.04, d - 0.8, '#6a6570', 0, 0, 0);
+  // The gallery sits above the lower openings. Build each storey separately so its sill doesn't fill the doorway.
+  const back = -d / 2 + 0.25;
+  k.wall('x', 0, back, w, 3, [door(-4), win(0), win(4)], BRICKS[1], 0, 0.5);
   k.wall(
     'x',
     0,
-    -d / 2 + 0.25,
+    back,
     w,
-    5.6,
-    [door(-4), win(0), win(4), [-4, 1.6, 4, 5], [0, 1.6, 4, 5], [4, 1.6, 4, 5]],
+    2.6,
+    [-4, 0, 4].map(x => [x, 1.6, 1, 2]),
     BRICKS[1],
-    0,
+    3,
     0.5,
   );
   for (const s of both) k.wall('z', s * (w / 2 - 0.25), 0, d - 1, 5.6, [door(1.6), [-2, 1.6, 4, 5]], BRICKS[0], 0, 0.5);
